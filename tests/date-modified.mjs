@@ -20,6 +20,9 @@
  *   dm10 the published file passes the pinned engine's lint and hash, and its reader keeps every date
  *   dm11 CONTROL, holds before the change: an Undo of a delete still works across a publish that wrote dates into
  *        the draft
+ *   dm12 an opened catalog says when each reply was last edited: the journal's time, else the edition's date while the
+ *        reply is as it was there; a reply with no known day, undated there or changed by hand since, has none, and an
+ *        act's own answer says the new times
  *
  * Every word in the fixtures is invented. Node only, no window, no network. Exit 0 when every check holds, 1 when any
  * fails.
@@ -37,7 +40,7 @@ import { publishAt } from "./plain-publish.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "date-modified");
-const EXPECTED = 12;
+const EXPECTED = 13;
 
 let asserted = 0, failed = 0;
 function check(cond, line) {
@@ -253,12 +256,26 @@ async function main(argv) {
 
   /* ---- dm11 CONTROL: Undo of a delete across a publish ---- */
   await S.saveCard(dir, id.Cleat, { body: { en: "The cleat answer, once more." } });
-  await S.deleteCard(dir, id.Dock);
+  const unpub = (await S.addCard(dir, shelfId, "Temporary card", "Will be deleted.")).card.id;
+  await S.deleteCard(dir, unpub);
   await publish("seven");
   let undo = null, why = "";
   try { undo = await S.undoDelete(dir); } catch (e) { why = String(e && e.message || e); }
-  check(!!undo && undo.undone === true && draft().cards.some(c => c.id === id.Dock),
+  check(!!undo && undo.undone === true && draft().cards.some(c => c.id === unpub),
     "dm11 CONTROL an Undo of a delete still works across a publish: " + (why || "undone"));
+
+  /* ---- dm12: the Last edit column's times ---- */
+  await S.saveCard(dir, id.Anchor, { body: { en: "The anchor answer, after seven." } });
+  const byHand = draft(), handCard = byHand.cards.find(c => c.id === id.Dock), handHad = handCard.changedAt || "";
+  handCard.body = { en: "The dock answer, typed into the file by hand." };
+  writeJson(path.join(dir, DRAFT_FILE), byHand);
+  const times = (await S.openProject(dir)).edits || {}, cleat = draft().cards.find(c => c.id === id.Cleat).changedAt;
+  const added = await S.addCard(dir, shelfId, "Ebb", "The ebb answer, in full.");
+  check(times[id.Anchor] === cardAt(id.Anchor) && shape(cleat) && times[id.Cleat] === cleat
+        && !(id.Buoy in times) && shape(handHad) && !(id.Dock in times)
+        && shape((added.edits || {})[added.card.id]) && (added.edits || {})[id.Cleat] === cleat,
+    "dm12 each reply's last edit: " + JSON.stringify({ saved: times[id.Anchor] || null, published: times[id.Cleat] || null,
+      undated: times[id.Buoy] || null, byHand: times[id.Dock] || null, added: (added.edits || {})[added.card.id] || null }));
 
   check(asserted === EXPECTED - 1, "dm every check ran: " + (asserted + 1) + " of " + EXPECTED);
   process.stdout.write("\ndate-modified  " + asserted + " assertion(s), " + failed + " failure(s)\n");

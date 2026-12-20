@@ -87,11 +87,11 @@ async function main(argv) {
       up: document.querySelector("#scrim").hidden && !!document.querySelector("#main .newcat"),
       h2: (document.querySelector("#main .newcat h1") || {}).textContent || "",
       lede: (document.querySelector("#main .newcat .lede") || {}).textContent || "",
-      label: (document.querySelector("#main .newcat .kv .k") || {}).textContent || "",
+      label: (document.querySelector("#main .newcat .sx-row .t b") || {}).textContent || "",
       focused: document.activeElement ? document.activeElement.id : "",
       buttons: Array.from(document.querySelectorAll("#main .newcat .nc-acts button")).map(e => e.textContent),
     })`));
-    check(cover.up && cover.h2 === "New catalog" && cover.label === "Catalog",
+    check(cover.up && cover.h2 === "New catalog" && cover.label === "Name",
       "1a the New catalog page comes up in its tab, no cover, with the canvas's own heading and field label");
     check(/A catalog is one folder on disk/.test(cover.lede) && cover.focused === "newName",
       "1b saying what a project is, with the one field ready to type into");
@@ -106,9 +106,9 @@ async function main(argv) {
     fs.mkdirSync(path.join(projects, "z"));
     await type("#newName", "Z");
     await press('[data-act="do-new"]', 500);
-    await settleOn(page, '((document.querySelector("#main .newcat .kv .n") || {}).textContent || "").indexOf("already a folder") >= 0', { bound: 30000 });
+    await settleOn(page, '((document.querySelector("#main .newcat .nc-err") || {}).textContent || "").indexOf("already a folder") >= 0', { bound: 30000 });
     const refused = await page.evaluate(
-      "(document.querySelector('#main .newcat .kv .n') || {}).textContent || ''");
+      "(document.querySelector('#main .newcat .nc-err') || {}).textContent || ''");
     check(fs.readdirSync(projects).join(",") === "z" && /already a folder/.test(refused),
       "1d a name whose folder is already there is refused, and no other folder is made: "
       + JSON.stringify(String(refused).slice(0, 70)));
@@ -118,7 +118,7 @@ async function main(argv) {
     const field = async () => JSON.parse(await page.evaluate(`JSON.stringify({
       name: (document.querySelector("#newName") || {}).value,
       code: (document.querySelector("#newProjLang") || {}).value,
-      langs: Array.from(document.querySelectorAll("#main .newcat .ls .lsk")).map(e => e.textContent) })`));
+      langs: Array.from(document.querySelectorAll("#main .newcat .nc-pill .mono")).map(e => e.textContent) })`));
     const afterRefusal = await field();
     check(afterRefusal.name === "Z",
       "1e the refused name is still in its field to be corrected: " + JSON.stringify(afterRefusal.name));
@@ -126,7 +126,7 @@ async function main(argv) {
     await type("#newName", NAME);
     await type("#newProjLang", "uk");
     await press('[data-act="new-lang-add"]', 400);
-    await settleOn(page, 'Array.from(document.querySelectorAll("#main .newcat .ls .lsk")).some(p => p.textContent.indexOf("UK") >= 0)', { bound: 30000 });
+    await settleOn(page, 'Array.from(document.querySelectorAll("#main .newcat .nc-pill .mono")).some(p => p.textContent.indexOf("UK") >= 0)', { bound: 30000 });
     const added = await field();
     await press('[data-act="new-lang-rm"][data-v="uk"]', 400);
     const removed = await field();
@@ -138,7 +138,7 @@ async function main(argv) {
     /* A CLOSED PAGE TAKES ITS LANGUAGES WITH IT (bug hunt 3, item 12, when it was a cover). */
     await type("#newProjLang", "uk");
     await press('[data-act="new-lang-add"]', 400);
-    await settleOn(page, 'Array.from(document.querySelectorAll("#main .newcat .ls .lsk")).some(p => p.textContent.indexOf("UK") >= 0)', { bound: 30000 });
+    await settleOn(page, 'Array.from(document.querySelectorAll("#main .newcat .nc-pill .mono")).some(p => p.textContent.indexOf("UK") >= 0)', { bound: 30000 });
     const beforeCancel = await field();
     await press('#main .newcat [data-act="close-screen"][data-v="new"]', 400);
     await press('[data-act="new-tab"]', 500);
@@ -164,9 +164,9 @@ async function main(argv) {
       "2a the page gives way and the new project opens in the editor in its tab (screen=" + ready.screen + ")");
     check(band.tabs.some(t => t.indexOf(NAME) === 0 && /rev 0/.test(t)),
       "2b it is a tab in the band at rev 0: " + JSON.stringify(band.tabs));
-    check(band.rail.slice(0, 3).join("|") === "Cards0|Intents0|Categories0",
+    check(band.rail.slice(0, 3).join("|") === "Replies0|Scenarios0|Categories0",
       "2c and the rail counts nothing in it yet: " + JSON.stringify(band.rail.slice(0, 3)));
-    check(/^0 cards\./.test(band.lede),
+    check(/^0 replies\./.test(band.lede),
       "2d with the same count under the table: " + JSON.stringify(band.lede));
     check(!/since the last publish/.test(band.lede),
       "2d2 and it does not speak of a last publish on a project never published (item 29)");
@@ -178,9 +178,9 @@ async function main(argv) {
     await press('[data-act="new-tab"]', 400);
     await type("#newName", NAME);
     await press('[data-act="do-new"]', 700);
-    await settleOn(page, '((document.querySelector("#main .newcat .kv .n") || {}).textContent || "").indexOf("already a folder") >= 0', { bound: 30000 });
+    await settleOn(page, '((document.querySelector("#main .newcat .nc-err") || {}).textContent || "").indexOf("already a folder") >= 0', { bound: 30000 });
     const twice = await page.evaluate(
-      "(document.querySelector('#main .newcat .kv .n') || {}).textContent || ''");
+      "(document.querySelector('#main .newcat .nc-err') || {}).textContent || ''");
     check(/already a folder/.test(twice)
       && Buffer.compare(was, fs.readFileSync(path.join(projects, FOLDER, DRAFT_FILE))) === 0,
       "2e the same name a second time is refused by the folder that is already there, and the"
@@ -192,7 +192,7 @@ async function main(argv) {
     const escaped = await page.evaluate(() => ({ up: !!document.querySelector("#main .newcat"),
       said: /already a folder/.test(document.body.innerText) }));
     await press('[data-act="new-tab"]', 400);
-    const fresh = await page.evaluate(() => document.querySelectorAll("#main .newcat .kv .n").length);
+    const fresh = await page.evaluate(() => document.querySelectorAll("#main .newcat .nc-err").length);
     check(!escaped.up && !escaped.said && fresh === 0,
       "2e2 Cancel closes the page and the refusal with it, on the screen and on the next page: "
       + JSON.stringify({ escaped, refusalsOnNextPage: fresh }));

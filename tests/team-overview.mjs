@@ -10,8 +10,7 @@
  *   3  two teams (folder and relay) are returned with their connection, lead print, catalogs, project and count against 30
  *   4  a foreign catalog shows name and edition only, with foreign: true, and no content
  *   5  no team key, card or secret reaches the page
- *   6  the Overview with no catalog and no team shows the start block and Make a team (moved 2026-11-29 to the canvas; was: "the
- *      overview HTML at nothing connected shows the two branches, relay and shared folder, and ways to connect")
+ *   6  the Overview with no catalog and no team shows the start block and Make a team on the canvas
  *   7  the Overview at 15 teammates names every desk on its team's card, each with its rev, the new edition's and the older
  *      one's apart, and the legend's words (moved 2026-11-29; was: "the overview HTML at 15 teammates draws map A with four
  *      rows, trunk and four columns")
@@ -39,6 +38,8 @@
  *      A team with a teammate or a catalog draws no End. An empty team's End leaves the key backup holding the team's key.
  *  974e1  an empty sealed team on the relay draws End, and its read counts no invitation.
  *  974m8  a lead holding a linked copy is shown it, and a catalog with no copy still offers to make one
+ *  mv1  the move cover chooses the team only where there is more than one other, says the move in one line naming the team
+ *      chosen, and draws Confirm as its solid press, as the exports' question does
  */
 import "./reg-stand-on.mjs";
 import { licensedOpts } from "./licensed.mjs";
@@ -55,6 +56,7 @@ import { seatEnv } from "./seated.mjs";
 
 import { publishAt } from "./plain-publish.mjs";
 import { markHolder } from "./plant-copy.mjs";
+import { dropEntry } from "./cache-drop.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 /* The string table's pairs (ui/lang.js, its PL block): a settled sentence is found by its key, whole or by its opening words,
@@ -200,7 +202,7 @@ async function driveLeave({ ud, vault, trash }) {
     return load.apply(this, arguments);
   };
   try {
-    delete req.cache[MAIN_PATH];
+    dropEntry(MAIN_PATH);
     req(MAIN_PATH);
     if (!handlers["studio:follow-leave"]) throw new Error("studio:follow-leave handler not registered");
     const fakeEvt = { senderFrame: { parent: null, url: pathToFileURL(path.resolve(ROOT, "ui", "index.html")).href } };
@@ -208,7 +210,7 @@ async function driveLeave({ ud, vault, trash }) {
     return { res, calls };
   } finally {
     Module._load = load;
-    delete req.cache[MAIN_PATH];
+    dropEntry(MAIN_PATH);
   }
 }
 
@@ -292,7 +294,7 @@ async function baseTakeOutcome(mainPath, labName) {
   teamDoc = TeamMod.withChannel(teamDoc, { kind: "relay", rt, url: Relay.RELAY_URL }, { format: 1, kind: "etiuda-ring", keys: [] });
   teamDoc = TeamMod.withDesk(teamDoc, { id: mine.id, key: mine.key, box: mine.box }, "Office");
   teamDoc.roster.find((e) => e.desk.id === mine.id).wrap = Engine.hpkeRules().wrapTeamKey(teamKey, mine.box, teamId, 1, mine.id);
-  K.keepFollowing(otf, oVault, teamId, { channel: "relay", relay: { rt, url: Relay.RELAY_URL }, member: mine.id, leadName: "Lead" },
+  K.keepFollowing(otf, oVault, teamId, { relay: { rt, url: Relay.RELAY_URL }, member: mine.id, leadName: "Lead" },
     { lead: { keyId: cKey.keyId, public: cKey.public }, chain: [], keys: { 1: teamKey.toString("hex") } });
   K.markFollowing(otf, teamId, "following");
   await TeamMod.writeTeam(share, teamDoc, { key: cKeyAt, passphrase: PASS });
@@ -360,14 +362,14 @@ async function baseTakeOutcome(mainPath, labName) {
 
   let res = null;
   try {
-    delete req.cache[mainPath];
+    dropEntry(mainPath);
     req(mainPath);
     if (!handlers["studio:base-take"]) throw new Error("studio:base-take handler not registered");
     const fakeEvt = { senderFrame: { parent: null, url: pathToFileURL(path.resolve(treeRoot, "ui", "index.html")).href } };
     res = await handlers["studio:base-take"](fakeEvt, catId);
   } finally {
     Module._load = load;
-    delete req.cache[mainPath];
+    dropEntry(mainPath);
     for (const k of Object.keys(envWas)) {
       if (envWas[k] === undefined) delete process.env[k];
       else process.env[k] = envWas[k];
@@ -402,8 +404,7 @@ async function main(argv) {
   clearScratch(SCRATCH);
 
   const ud = path.join(SCRATCH, "ud");
-  /* Team 1 is on the relay, its folder the mirror the reader looks in (was: a team kept for a shared folder; the shared-folder team is
-     removed, and what is held of one is fh1 to fh3 below). */
+  /* Team 1 is on the relay, its folder the mirror the reader looks in. */
   const rt1 = "11112222333344445555666677778888";
   const share1 = path.join(ud, "relay", rt1);
   const share2 = path.join(SCRATCH, "share2");
@@ -609,7 +610,29 @@ async function main(argv) {
     return !!(withPass && withPass.version === "2.0.4" && withPass.statistics);
   });
 
-  // --- Claim 2: A relay mirror away (was: a shared folder away; a team kept for a folder is held, fh1) ---
+  /* A desk's statistics sealed to the same lead for another of their teams, left in this team's folder, give no version and no statistics;
+     the file is put back as this team's after, its stamp moved on so the cache reads it again. */
+  await leg("974s5 statistics sealed for another of the lead's teams give this team's desk no version", async () => {
+    if (!Reader || !Reader.readAllTeams) return false;
+    const statsAt = path.join(share1, "desks", alice.id, "stats.estat");
+    const stamp = (n) => { const at = new Date(fs.statSync(statsAt).mtimeMs + n); fs.utimesSync(statsAt, at, at); };
+    const read = async () => {
+      const res = await Reader.readAllTeams({ userData: ud, teamsFile: teamsJsonPath, projectsRoot, keyFile: leadKeyPath, passphrase: PASS, teamKeys: teamKeysMap });
+      const t1 = res.teams.find((t) => t.id === team1Id);
+      return t1 && t1.teammates.find((m) => m.id === alice.id);
+    };
+    try {
+      writeStatsDoc(statsAt, leadBox.public, leadKey.keyId, team2Id, alice, "2.0.9");
+      stamp(7000);
+      const other = await read();
+      return !!other && other.version === "" && !other.statistics;
+    } finally {
+      writeStatsDoc(statsAt, leadBox.public, leadKey.keyId, team1Id, alice, "2.0.4");
+      stamp(9000);
+    }
+  });
+
+  // --- Claim 2: A relay mirror away ---
   await leg("2 a relay mirror that is away shows last known from teams.json, marked as away (was: a folder that is away)", async () => {
     if (!Reader || !Reader.readAllTeams) return false;
     const awayUd = path.join(SCRATCH, "away-ud");
@@ -646,8 +669,8 @@ async function main(argv) {
     return t.away === true && t.id === awayTeamId && t.teammates.length === 1 && t.teammates[0].name === "AwayDesk";
   });
 
-  // --- Claim 3: Two teams, both on the relay (was: folder and relay; the folder one is held, fh1) ---
-  await leg("3 two relay teams returned with connection, lead print and catalogs (was: a folder team and a relay team)", async () => {
+  // --- Claim 3: Two teams, both on the relay ---
+  await leg("3 two relay teams returned with connection, lead print and catalogs", async () => {
     if (!Reader || !Reader.readAllTeams) return false;
     const res = await Reader.readAllTeams({
       userData: ud,
@@ -663,122 +686,20 @@ async function main(argv) {
       && first.leadPrint.length === 16 && first.catalogs.includes("c-harbour") && relayTeam.teammates.length === 1);
   });
 
-  /* THE SHARED-FOLDER TEAM IS HELD, NOT SYNCED (the folder team's removal):
-     a team in teams.json with a folder and no relay is named from the copy Studio kept and marked `held`, nothing is read from or
-     written to its folder, the watch passes it by, and the screens say once that it no longer syncs. fh1 to fh3. */
-  const heldUd = path.join(SCRATCH, "held-ud");
-  const heldShare = path.join(SCRATCH, "held-share");
-  const heldTeamId = "t-00000000000000f1", heldRelayId = "t-00000000000000f2", heldRt = "abcdef1234567890abcdef1234567890";
-  const heldCarol = newDesk("Carol");
-  fs.mkdirSync(heldUd, { recursive: true });
-  fs.mkdirSync(path.join(heldShare, "desks", heldCarol.id), { recursive: true });
-  const heldKey = crypto.randomBytes(32);
-  const heldDoc = {
-    format: 1, kind: "etiuda-team", id: heldTeamId, epoch: 1, rev: 1, sealed: true, exportsSealed: true,
-    lead: { keyId: leadKey.keyId, public: leadKey.public, box: leadBox.public }, catalogs: ["c-harbour"], channel: { kind: "folder" },
-    roster: [{ desk: heldCarol.block, name: "Carol", wrap: Engine.hpkeRules().wrapTeamKey(heldKey, heldCarol.block.box, heldTeamId, 1, heldCarol.id) }]
-  };
-  const heldSigned = await signDocument(heldDoc, { privateKey: leadUnlocked.privateKey, keyId: leadUnlocked.keyId });
-  fs.writeFileSync(path.join(heldShare, "etiuda-team.json"), JSON.stringify(heldSigned, null, 1) + "\n");
-  writeEc(path.join(heldShare, "desks", heldCarol.id, "in-use.ec"), { id: heldTeamId, key: heldKey, epoch: 1 },
-    inUseDoc(heldCarol, { id: "c-harbour", rev: 14, title: "Harbourlight Insurance" }));
-  writeStatsDoc(path.join(heldShare, "desks", heldCarol.id, "stats.estat"), leadBox.public, leadKey.keyId, heldTeamId, heldCarol, "2.0.4");
-  fs.writeFileSync(path.join(heldShare, "extra.txt"), "keep\n");
-  const heldTeamsPath = path.join(heldUd, "teams.json");
-  fs.writeFileSync(heldTeamsPath, JSON.stringify({ format: 1, kind: "etiuda-studio-teams", teams: {
-    [heldTeamId]: { folder: heldShare, sealed: true, file: heldSigned },
-    [heldRelayId]: { folder: path.join(heldUd, "relay", heldRt), relay: { rt: heldRt, url: "https://etiuda.dev" }, sealed: true, file: signedTeam2 }
-  } }, null, 1) + "\n");
-  /* Every file under a folder, by name, size and time: a listing before and after says nothing on disk changed. */
-  const listing = (dir) => {
-    const out = [];
-    const walk = (d) => {
-      for (const e of fs.readdirSync(d, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
-        const at = path.join(d, e.name), st = fs.statSync(at);
-        out.push(path.relative(dir, at) + ":" + (e.isDirectory() ? "dir" : st.size) + ":" + Math.round(st.mtimeMs));
-        if (e.isDirectory()) walk(at);
-      }
-    };
-    walk(dir);
-    return out.join("\n");
-  };
-  const heldReadAll = () => Reader.readAllTeams({ userData: heldUd, teamsFile: heldTeamsPath, projectsRoot, keyFile: leadKeyPath, passphrase: PASS,
-    teamKeys: { [heldTeamId]: { 1: heldKey } } });
-
-  /* MOVED 2026-12-02 (the legacy purge's item 9, the owner's word: nothing kept for an older build): was "fh1 a team kept for a shared
-     folder is held: the reader marks it held with no teammate, reads nothing under its folder and changes nothing there". */
-  await leg("fh1 a team kept for a shared folder is not listed: the reader passes it by, reads nothing under its folder and changes nothing there", async () => {
-    if (!Reader || !Reader.readAllTeams) return false;
-    const before = listing(heldShare);
-    const under = path.resolve(heldShare).toLowerCase();
-    const reads = [], writes = [];
-    const tapped = ["readFileSync", "readdirSync", "openSync", "statSync", "lstatSync", "existsSync", "readFile", "readdir", "opendirSync",
-      "writeFileSync", "appendFileSync", "mkdirSync", "rmSync", "unlinkSync", "renameSync", "copyFileSync", "utimesSync"];
-    const writeSet = new Set(["writeFileSync", "appendFileSync", "mkdirSync", "rmSync", "unlinkSync", "renameSync", "copyFileSync", "utimesSync"]);
-    const kept = {};
-    for (const n of tapped) {
-      kept[n] = fs[n];
-      fs[n] = function (p, ...a) {
-        const at = path.resolve(String(p)).toLowerCase();
-        if (at === under || at.startsWith(under + path.sep)) (writeSet.has(n) ? writes : reads).push(n + ":" + p);
-        return kept[n].call(this, p, ...a);
-      };
-    }
-    let res = null;
-    try { res = await heldReadAll(); } finally { for (const n of tapped) fs[n] = kept[n]; }
-    const t = res && res.teams.find((x) => x.id === heldTeamId);
-    const r = res && res.teams.find((x) => x.id === heldRelayId);
-    const ok = !t && reads.length === 0 && writes.length === 0 && listing(heldShare) === before && !!r && r.held !== true;
-    if (!ok) process.stderr.write("fh1 " + JSON.stringify({ held: t && t.held, teammates: t && t.teammates.length, reads: reads.length, writes: writes.length,
-      same: listing(heldShare) === before, relayHeld: r && r.held }) + "\n");
-    return ok;
-  });
-
-  await leg("fh2 the watch passes a held folder team by and admits nobody at its folder, and says why", async () => {
+  /* A row whose key is kept and whose relay is not yet: a team being made. */
+  await leg("fh1 a team whose relay is not kept yet is passed by: the reader lists only the team on its relay and the watch looks at that one alone", async () => {
     const Store = await import("../src/team-store.mjs");
-    const Studio = await import("../src/studio.mjs");
-    const watched = Store.watchedTeams(heldTeamsPath).map((x) => x.team);
-    const before = listing(heldShare);
-    const got = await Studio.watchAdmit(heldShare, leadKeyPath, PASS, { teamKeys: { [heldTeamId]: { 1: heldKey } }, teamsFile: heldTeamsPath });
-    const after = listing(heldShare);
-    const ok = watched.length === 1 && watched[0] === heldRelayId && !!got && got.admitted.length === 0 && got.reason === "folder" && after === before;
-    if (!ok) process.stderr.write("fh2 " + JSON.stringify({ watched, admitted: got && got.admitted, reason: got && got.reason, same: after === before }) + "\n");
-    return ok;
-  });
-
-  /* fh3's "Connections map" is the held team's card on the canvas since 2026-11-29. */
-  /* MOVED 2026-12-02 (item 9): was "fh3 the Connections map and the Team screen say once, in English and Polish, that a held folder team no longer
-     syncs, and draw no roster, map or folder row for it"; a folder team is no team now, so nothing is drawn or said of one anywhere, and the
-     catalog's own page at that folder offers the teams to put it on. The held team is the reader's shape before item 9, handed in by hand. */
-  await leg("fh3 the canvas and the Team page draw and say nothing of a team kept for a shared folder, in English and Polish, and a catalog at that folder is offered the teams", async () => {
-    const held = { id: heldTeamId, connection: "folder", held: true, folder: heldShare, relay: null, leadPrint: "", catalogs: ["c-harbour"], sealed: false, led: false,
-      project: null, projects: [], teammates: [], count: 0, away: false, liveInvites: 0 };
-    const sentence = (lang, name) => lang === "pl"
-      ? name + " korzysta ze wspólnego folderu, którego Etiuda Studio już nie obsługuje: to, co to Studio ma z tego zespołu, zostaje bez zmian, a nowe zaproszenie od lidera zespołu przywróci zespół."
-      // MOVED (wording): : name + " works through a shared folder, which Etiuda Studio no longer follows: what this Studio has of it stays as it is, and a new invitation from the team's lead brings the team back.";
-      : name + " works through a shared folder, which Etiuda Studio no longer follows: what this Studio has of it stays as it is, and a new invitation from the team leader brings the team back.";
-    const lib = [{ dir: "C:\\Harbour", id: "c-harbour", name: "Harbourlight Insurance", counts: { cards: 1 }, rev: 14, folder: heldShare }];
-    const seen = {};
-    for (const lang of ["en", "pl"]) {
-      const P = loadPage({ uiLang: lang === "pl" ? "pl" : undefined, api: { teams: () => Promise.resolve({ teams: [held] }), projects: () => Promise.resolve({ root: "C:\\Projects", projects: lib }) } });
-      Object.assign(P.page.S, { screen: "projects", home: "team", projects: lib, teams: [held], teamTab: 0, host: { tour: { offered: true } } });
-      P.page.paintTeams();
-      const teamHtml = P.node("#main").innerHTML;
-      Object.assign(P.page.S, { home: "overview" });
-      P.page.paintProjects();
-      const mapHtml = P.node("#main").innerHTML;
-      const plain = (h) => h.replace(/&#39;/g, "'").replace(/&amp;/g, "&");
-      const once = (h) => plain(h).indexOf("works through a shared folder") < 0 && plain(h).indexOf("korzysta ze wspólnego folderu") < 0 && plain(h).indexOf(sentence(lang, "Harbourlight Insurance")) < 0;
-      /* The project's own Team screen at that folder: the same one line, once, and no roster. */
-      P.page.S.teams = [held];
-      const bodyHtml = P.page.__get("desksBodyHtml")({ team: { id: heldTeamId, catalogs: 1, roster: [] }, folder: heldShare, requests: [] }, "C:\\Harbour");
-      seen[lang] = once(teamHtml) && once(mapHtml) && once(bodyHtml) && !/Roster|Asking to join|Lista członków/.test(bodyHtml) && teamHtml.indexOf("data-held-folder") < 0
-        && /data-no-team/.test(bodyHtml)
-        && !/Roster|Asking to join|Who can read what you publish|Lista członków|Shared folder|Wspólny folder|reads this folder|czyta ten folder/.test(teamHtml)
-        && mapHtml.indexOf("fam15") < 0 && !/reads this folder|czyta ten folder/.test(mapHtml);
-    }
-    if (!(seen.en && seen.pl)) process.stderr.write("fh3 " + JSON.stringify(seen) + "\n");
-    return seen.en && seen.pl;
+    const ud1 = path.join(SCRATCH, "making-ud"), making = "t-00000000000000f1", made = "t-00000000000000f2", rt = "abcdef1234567890abcdef1234567890";
+    fs.mkdirSync(path.join(ud1, "relay", rt), { recursive: true });
+    const file = path.join(ud1, "teams.json");
+    fs.writeFileSync(file, JSON.stringify({ format: 1, kind: "etiuda-studio-teams", teams: {
+      [making]: { folder: path.join(ud1, "elsewhere"), sealed: true },
+      [made]: { folder: path.join(ud1, "relay", rt), relay: { rt, url: "https://etiuda.dev" }, sealed: true, file: signedTeam2 }
+    } }, null, 1) + "\n");
+    const res = await Reader.readAllTeams({ userData: ud1, teamsFile: file, projectsRoot, keyFile: leadKeyPath, passphrase: PASS, teamKeys: {} });
+    const listed = res.teams.map((t) => t.id).join(), watched = Store.watchedTeams(file).map((t) => t.team).join();
+    if (listed !== made || watched !== made) process.stderr.write("fh1 " + JSON.stringify({ listed, watched }) + "\n");
+    return listed === made && watched === made;
   });
 
   // --- Claim 4: Foreign catalog shows name and edition only, no content ---
@@ -819,7 +740,7 @@ async function main(argv) {
   });
 
   // --- Claim 6: Overview HTML at nothing connected ---
-  await leg("6 the Overview with no catalog and no team shows the start block and Make a team, and no shared folder (was: the map's relay branch, until 2026-11-29)", async () => {
+  await leg("6 the Overview with no catalog and no team shows the start block and Make a team", async () => {
     const P = loadPage({ api: { teams: () => Promise.resolve({ teams: [] }), projects: () => Promise.resolve({ root: "C:\\Projects", projects: [] }) } });
     P.page.S.screen = "projects";
     P.page.S.projects = [];
@@ -827,7 +748,7 @@ async function main(argv) {
     P.page.paintProjects();
     const html = P.node("#main").innerHTML;
     /* the canvas: the start block, its .none, and Make a team while the Studio leads none; the map's branches went
-       with the map, and no shared folder is offered anywhere */
+       with the map */
     const hasStart = html.includes('class="none"') && html.includes('data-act="new"');
     const hasMake = html.includes('data-act="team-new"');
     const hasFolder = !html.includes("A shared folder") && !html.includes("teammates share one folder");
@@ -874,8 +795,8 @@ async function main(argv) {
   });
 
   // --- Claim 8: Overview HTML at 17 teammates ---
-  await leg("8 the Overview at 17 teammates names sixteen desks on the team's card and stands the seventeenth as a dot (was: and N more teammates, until 2026-11-29)", async () => {
-    const t17Teammates = Array.from({ length: 17 }, (_, i) => ({
+  await leg("8 the Overview at 17 teammates names sixteen desks on the team's card and says how many more, with the way to Team; at a thousand the card is no larger (counted in elements)", async () => {
+    const mates = (n) => Array.from({ length: n }, (_, i) => ({
       id: "k-" + (2000 + i),
       name: "Teammate " + (i + 1),
       kind: "desk",
@@ -885,6 +806,17 @@ async function main(argv) {
       lastHeard: "2026-11-04T12:00:00.000Z",
       statistics: true
     }));
+    const t17Teammates = mates(17);
+    const cardFor = (list) => {
+      const t = { id: "t-team17", connection: "relay", folder: "", relay: { rt: "0123456789abcdef0123456789abcdef", url: "https://etiuda.dev" }, leadPrint: "7f3a19c2e04b0000",
+        catalogs: ["c-harbour"], project: { id: "c-harbour", name: "Harbourlight Insurance", dir: "C:\\Harbour", rev: 14 }, teammates: list, count: list.length };
+      const Q = loadPage({ api: { teams: () => Promise.resolve({ teams: [t] }), projects: () => Promise.resolve({ root: "C:\\Projects", projects: [{ dir: "C:\\Harbour", name: "Harbourlight Insurance", counts: { cards: 312 }, rev: 14 }] }) } });
+      Q.page.S.screen = "projects";
+      Q.page.S.projects = [{ dir: "C:\\Harbour", name: "Harbourlight Insurance", counts: { cards: 312 }, rev: 14 }];
+      Q.page.S.teams = [t];
+      Q.page.paintProjects();
+      return Q.node("#main").innerHTML;
+    };
     const team17 = {
       id: "t-team17",
       connection: "relay",
@@ -902,8 +834,11 @@ async function main(argv) {
     P.page.S.teams = [team17];
     P.page.paintProjects();
     const html = P.node("#main").innerHTML;
-    /* sixteen by name, the rest as dots, on the team's card; the team's header is the way to Team */
-    const hasMore = (html.match(/<i class="pip/g) || []).length === 1 && html.includes('data-act="ov-team"');
+    /* sixteen by name and one line for the rest, which leads to Team; a thousand computers draw no more than a few elements beyond that */
+    const moreLine = (h, n) => new RegExp('<a class="dk more" data-act="ov-team" data-i="0" tabindex="0">more:\\s' + n + "</a>").test(h);
+    const big = cardFor(mates(1000));
+    const hasMore = moreLine(html, 1) && !html.includes('class="pip') && moreLine(big, 984) && !big.includes('class="pip')
+      && (big.match(/<[a-z]/g) || []).length < (html.match(/<[a-z]/g) || []).length + 20;
     const hasTeammate1 = html.includes("Teammate 1<");
     const hasTeammate16 = html.includes("Teammate 16") && !html.includes("Teammate 17");
     return hasMore && hasTeammate1 && hasTeammate16;
@@ -1490,7 +1425,7 @@ async function main(argv) {
     };
     P.node("#main").innerHTML = P.page.settingsPageHtml();
     const joinEn = unesc(P.node("#main").innerHTML);
-    const joinEnOk = joinEn.includes("Led by Ada") && joinEn.includes("the Etiuda relay")
+    const joinEnOk = joinEn.includes("Led by Ada") && joinEn.includes("Etiuda's servers")
       && joinEn.includes(tableSaid("Waiting for the team leader to accept this Studio").en)
       && (joinEn.includes("Harbour lamps, rev 2") || joinEn.includes("Harbour lamps, rev\u00a02"))
       && joinEn.includes("Make a linked copy")
@@ -1503,7 +1438,7 @@ async function main(argv) {
     };
     Pl.node("#main").innerHTML = Pl.page.settingsPageHtml();
     const joinPl = unesc(Pl.node("#main").innerHTML);
-    const joinPlOk = joinPl.includes("Prowadzi: Ada") && joinPl.includes("przekaźnik Etiudy")
+    const joinPlOk = joinPl.includes("Prowadzi: Ada") && joinPl.includes("serwery Etiudy")
       && joinPl.includes("Oczekiwanie na przyjęcie przez lidera zespołu")
       && (joinPl.includes("Harbour lamps, wer. 2") || joinPl.includes("Harbour lamps, wer.\u00a02"))
       && joinPl.includes("Utwórz połączoną kopię") && joinPl.includes("Opuść zespół");
@@ -1656,7 +1591,7 @@ async function main(argv) {
   });
 
   await leg("962s6u3 on the Team page: each listed catalog of a sealed team a link to the Library and no catalog press; the orphan shown by its title or id with its one press;"
-    + " an empty team; the move cover's heading, three counts and Review first; a refusal shows its sentence; the two toasts; in both languages", async () => {
+    + " an empty team; the move cover's heading and its one line of what the move does, with no counts and no Review first; a refusal shows its sentence; the two toasts; in both languages", async () => {
     const TID1 = "t-00000000000000a1", TID2 = "t-00000000000000a2", TID_EMPTY = "t-00000000000000a3", PID = "t-00000000000000b2";
     const left = [], moved = [];
     let leaveResult = { error: null, team: { id: TID1 }, removed: 1, relay: false };
@@ -1781,20 +1716,15 @@ async function main(argv) {
       getAttribute: (k) => (k === "data-dir" ? "C:\\Second" : k === "data-team" ? TID1 : k === "data-cat" ? "c-second" : null)
     });
     const dlgEn = P.node("#dlg").innerHTML;
-    /* the question and the two counts that changed, read from the table with this fixture's names */
-    const FROM1 = { FROM: "Harbourlight Insurance, Second Light", N: 1 }, nb = (h) => h.replace(/\u00a0/g, " ");
+    /* the question and the one line of what the move does, read from the table with this fixture's names; the three counts and the
+       side-trip to Review are gone */
+    const nb = (h) => h.replace(/\u00a0/g, " ");
     const moveAsk = tableSaid("Move {CATALOG} to another team?", { CATALOG: "Second Light" });
-    const using1 = tableSaid("Team members on {FROM} using", FROM1), waiting1 = tableSaid("Team members on {FROM} with changes", FROM1);
-    const receiving2 = tableSaid("Team members on {TO} who will receive", { TO: "Other Catalog", N: 2 });
+    const outcome = tableSaid("Team members on {TO} receive the catalog.", { TO: "Other Catalog", FROM: "Harbourlight Insurance, Second Light" });
     const coverHeading = nb(dlgEn).includes(moveAsk.en);
-    const count1 = nb(dlgEn).includes(using1.en);
-    const count2 = nb(dlgEn).includes(waiting1.en);
-    const reviewFirst = /data-act="move-review-first"/.test(dlgEn) && /Review first/.test(dlgEn);
-    const count3 = nb(dlgEn).includes(receiving2.en);
-
-    // Press Review first
-    await P.page.ACTS["move-review-first"]();
-    const reviewed = P.page.S.section === "proposals" && P.page.S.cover === null;
+    const outcomeLine = nb(dlgEn).includes(outcome.en) && (dlgEn.match(/<p class="lede"/g) || []).length === 1;
+    const noCounts = !/move-review-first|Review first|using this catalog|who will receive|waiting in Review, withdrawn/.test(dlgEn)
+      && !P.page.ACTS["move-review-first"];
 
     // Reopen move cover and test refusal then success
     P.page.S.screen = "projects"; P.page.S.home = "team"; P.page.S.teamTab = 0;
@@ -1838,18 +1768,62 @@ async function main(argv) {
     });
     const dlgPl = P_PL.node("#dlg").innerHTML;
     const coverHeadingPl = nb(dlgPl).includes(moveAsk.pl);
-    const count1Pl = nb(dlgPl).includes(using1.pl);
-    const count2Pl = nb(dlgPl).includes(waiting1.pl);
-    const reviewFirstPl = /Najpierw przejrzyj/.test(dlgPl) /* was „Najpierw przegląd” until 2026-11-29 */;
-    const count3Pl = nb(dlgPl).includes(receiving2.pl);
+    const outcomePl = nb(dlgPl).includes(outcome.pl) && !/Najpierw przejrzyj/.test(dlgPl);
     const moveBtnPl = dlgPl.includes(tableSaid("Confirm").pl);
 
     const f = {
       bothPresses, orphanTitle, orphanNoTitle, emptyTeamSaid, plainOffersNone, leftOrphan, toastLeave,
-      coverHeading, count1, count2, reviewFirst, count3, reviewed, refusalShown, movedOk, toastMove,
-      pressesPl, orphanTitlePl, orphanNoTitlePl, emptyTeamPl, coverHeadingPl, count1Pl, count2Pl, reviewFirstPl, count3Pl, moveBtnPl
+      coverHeading, outcomeLine, noCounts, refusalShown, movedOk, toastMove,
+      pressesPl, orphanTitlePl, orphanNoTitlePl, emptyTeamPl, coverHeadingPl, outcomePl, moveBtnPl
     };
     if (!Object.keys(f).every((k) => f[k])) process.stderr.write("962s6u3 " + JSON.stringify(f) + "\n");
+    return Object.keys(f).every((k) => f[k]);
+  });
+
+  await leg("mv1 the move cover chooses the team only where there is more than one other, says the move in one line naming the team chosen,"
+    + " and draws Confirm as its solid press and Cancel plain, as the exports' question does; the choice moves to the team pressed", async () => {
+    const team = (id, name) => ({ id, connection: "relay", folder: "", relay: { rt: "0123456789abcdef0123456789abcdef", url: "https://etiuda.dev" },
+      sealed: true, led: true, leadPrint: "aaaa111122223333", catalogs: [], name, project: null, projects: [], teammates: [], count: 0 });
+    const A = team("t-00000000000000c1", "Harbour desks"), B = team("t-00000000000000c2", "Night shift"), C = team("t-00000000000000c3", "Day shift");
+    const moved = [];
+    const open = (teams, lang) => {
+      const box = loadPage({ uiLang: lang || "en", api: { teamMoveCatalog: (dir, to) => { moved.push([dir, to]); return Promise.resolve({ error: null, team: { id: to } }); } } });
+      if (lang === "pl") box.sandbox.STUDIO_T.force("pl");
+      Object.assign(box.page.S, { screen: "projects", home: "team", teams, projects: [], teamTab: 0, host: { tour: { offered: true } } });
+      return box;
+    };
+    const press = (box) => box.page.ACTS["team-catalog-move"]({ getAttribute: (k) => (k === "data-dir" ? "C:\\Harbour" : k === "data-team" ? A.id : k === "data-cat" ? "c-harbour" : null) });
+    const buttons = (h) => Array.from(h.matchAll(/<button class="([^"]*)" data-act="([^"]+)"/g), (m) => m[2] + (/\bsolid\b/.test(m[1]) ? ":solid" : ""));
+    const line = (to) => tableSaid("Team members on {TO} receive the catalog.", { TO: to, FROM: "Harbour desks" });
+    const nb = (h) => h.replace(/\u00a0/g, " ").replace(/&#39;/g, "'");
+
+    /* one other team: no choice, the line names it */
+    const one = open([A, B]);
+    await press(one);
+    const h1 = one.node("#dlg").innerHTML;
+    const oneOk = !/data-move-team|team-move-pick/.test(h1) && nb(h1).includes(line("Night shift").en)
+      && buttons(h1).join(",") === "cover-close,do-team-move-catalog:solid";
+
+    /* two other teams: the choice, the first chosen; a press on the second moves the choice and the line */
+    const two = open([A, B, C]);
+    await press(two);
+    const h2 = two.node("#dlg").innerHTML;
+    const offered = /data-move-team/.test(h2) && /data-act="team-move-pick" data-v="t-00000000000000c2"/.test(h2)
+      && /data-act="team-move-pick" data-v="t-00000000000000c3"/.test(h2) && !/data-v="t-00000000000000c1"/.test(h2)
+      && nb(h2).includes(line("Night shift").en) && buttons(h2).join(",") === "cover-close,do-team-move-catalog:solid";
+    two.page.ACTS["team-move-pick"]({ getAttribute: (k) => (k === "data-v" ? C.id : null) });
+    const h3 = two.node("#dlg").innerHTML;
+    const picked = nb(h3).includes(line("Day shift").en) && two.page.S.teamMove.targetId === C.id;
+    await two.page.ACTS["do-team-move-catalog"]();
+    const sent = moved.length === 1 && moved[0][0] === "C:\\Harbour" && moved[0][1] === C.id && two.page.S.cover === null;
+
+    /* in Polish, the line is the table's */
+    const pl = open([A, B], "pl");
+    await press(pl);
+    const plOk = nb(pl.node("#dlg").innerHTML).includes(line("Night shift").pl);
+
+    const f = { oneOk, offered, picked, sent, plOk };
+    if (!Object.keys(f).every((k) => f[k])) process.stderr.write("mv1 " + JSON.stringify(f) + " " + JSON.stringify([buttons(h1), buttons(h2)]) + "\n");
     return Object.keys(f).every((k) => f[k]);
   });
 
@@ -1995,7 +1969,8 @@ async function main(argv) {
       getAttribute: (k) => (k === "data-dir" ? "C:\\Second" : k === "data-team" ? TID1 : k === "data-cat" ? "c-second" : null)
     });
     const coverOpenPl = P_PL.page.S.cover === "team-leave" && left.length === 0;
-    const dlgPl = P_PL.node("#dlg").innerHTML;
+    /* the question hangs as a bubble, which binds its Polish one-letter words (STUDIO_T.bound): read as the table writes them */
+    const dlgPl = P_PL.node("#dlg").innerHTML.replace(/\u00a0/g, " ");
     const headingPl = dlgPl.includes(offAsk("Second Light").pl);
     const line1Pl = dlgPl.includes(offLine1.pl);
     const line2Pl = dlgPl.includes(offLine2.pl);
@@ -2028,7 +2003,7 @@ async function main(argv) {
       getAttribute: (k) => (k === "data-dir" ? "" : k === "data-team" ? TID1 : k === "data-cat" ? "c-orphan-title" : null)
     });
     const orphanCoverOpenPl = P_PL.page.S.cover === "team-leave" && left.length === 0;
-    const dlgOrphanPl = P_PL.node("#dlg").innerHTML;
+    const dlgOrphanPl = P_PL.node("#dlg").innerHTML.replace(/\u00a0/g, " ");
     const orphanHeadingPl = dlgOrphanPl.includes(offAsk("Orphan Book").pl);
     const orphanLine1Pl = dlgOrphanPl.includes(offLine1.pl);
     const orphanLine2Pl = dlgOrphanPl.includes(offLine2.pl);
@@ -2044,7 +2019,7 @@ async function main(argv) {
     await P_PL.page.ACTS["team-catalog-leave"]({
       getAttribute: (k) => (k === "data-dir" ? "" : k === "data-team" ? TID1 : k === "data-cat" ? "c-orphan-notitle" : null)
     });
-    const dlgOrphanNoTitlePl = P_PL.node("#dlg").innerHTML;
+    const dlgOrphanNoTitlePl = P_PL.node("#dlg").innerHTML.replace(/\u00a0/g, " ");
     const orphanNoTitleHeadingPl = dlgOrphanNoTitlePl.includes(offAsk("c-orphan-notitle").pl);
     await P_PL.page.ACTS["do-team-catalog-leave"]();
     const orphanNoTitleCalledPl = left.length === 1
@@ -2318,19 +2293,16 @@ async function main(argv) {
     return Object.keys(f).every((k) => f[k]);
   });
 
-  /* THE DECIDING LINES OF fh1 TO fh3, each proved in a scratch copy of the tree: with the line lifted, its leg is red and the
+  /* THE DECIDING LINES OF 974s5 AND mv1, each proved in a scratch copy of the tree: with the line lifted, its leg is red and the
      checkout is unchanged. Not run with ETIUDA_PLANTS=off or for one leg. */
   const FH_PLANTS = [
-    ["fh-held-reader", "src/team-reader.mjs", "fh1", "    if (isRelay === null) continue;"],
-    ["fh-watch-relay-only", "src/team-store.mjs", "fh2",
-      "  return Object.keys(doc.teams).filter(t => TEAM_ID.test(t) && doc.teams[t] && typeof doc.teams[t].folder === \"string\" && doc.teams[t].folder)"],
-    ["fh-admit-held", "src/studio.mjs", "fh2", "  if (false) return Object.assign(none, { reason: \"folder\" });"],
-    /* RE-AIMED 2026-12-02 (item 9): fh-held-map and fh-held-team went with the held line; fh-held-desks now lifts the folder team's offer of the
-       teams on its catalog's page. */
-    ["fh-held-desks", "ui/app.js", "fh3", "    if (false) return teamlessHtml(dir);"],
+    ["stats-team-reader", "src/team-reader.mjs", "974s5", "              if (sdoc && sdoc.kind === \"etiuda-stats-sealed\") {"],
+    /* the move cover: its team choice offered with one other team, and its Cancel drawn solid in Confirm's place */
+    ["move-pick-one", "ui/team-page.js", "mv1", "    const teamPicker = otherTeams.length > 0"],
+    ["move-solid", "ui/team-page.js", "mv1", "      + '<button class=\"btn\" data-act=\"do-team-move-catalog\">' + esc(T(\"Confirm\")) + \"</button></div>\";"],
   ];
   if (process.env.ETIUDA_PLANTS !== "off" && !ONLY) {
-    await leg("fhP the deciding lines of fh1 to fh3 each turn their leg red in a scratch copy, and the checkout is unchanged", async () => {
+    await leg("fhP the deciding lines of 974s5 and mv1 each turn their leg red in a scratch copy, and the checkout is unchanged", async () => {
       const { plantsTree, treeSha, dropPlantsTree } = await import("./plants-tree.mjs");
       const was = treeSha(ROOT), copy = plantsTree(ROOT, "team-overview-fh");
       const bad = [];

@@ -133,7 +133,7 @@ async function main() {
   const lintRow = (open.lint.rows || []).some((r) => r.card === id && r.kind === "commitment" && r.severity === "suggestion");
   check(!!sug && sug.lang === "en" && lintRow
         && /<div class="mg-field"><div class="mg-mirror" aria-hidden="true">Thank you for waiting\. <span class="mg-w">We<\/span> <span class="mg-w">will<\/span>/.test(html)
-        && /<textarea class="ta" data-rp="1" data-l="en" aria-label="Reply\u00a02 EN" aria-description="Checks: “We will send you a replacement today” reads like a commitment\.">/.test(html)
+        && /<textarea class="ta" data-rp="1" data-l="en" aria-label="Alternative\u00a02 EN" aria-description="Checks: “We will send you a replacement today” reads like a commitment\.">/.test(html)
         && /<div class="mg-slot" data-mg="r1-en"><div class="bub mg-bub"[^>]*><span class="bub-tip"><\/span><p>Reads like /.test(html)
         && /data-act="mg-mark"/.test(html) && /data-act="mg-not"/.test(html) && /<kbd>F8<\/kbd>: next/.test(html)
         && count(html, /class="bub mg-bub"/g) === 1 && count(html, /class="mg-slot" data-mg="r/g) === 4 && count(html, /class="mg-w"/g) === 7
@@ -237,7 +237,7 @@ async function main() {
   const painted = String(node("#cardEditor").outerHTML);
   await P.flush();
   const nb = ((saved[saved.length - 1] || {}).replies || { blocks: [] }).blocks;
-  check(nb.length === 2 && nb[1].text.en === kept && /class="n rp-warn">A blank line would split this reply in two/.test(painted)
+  check(nb.length === 2 && nb[1].text.en === kept && /class="n rp-warn">A blank line would split this text in two/.test(painted)
         && painted.indexOf("Still the same reply.</textarea>") > 0
         && draft().body.en.split("\n\n")[1] === "[alt]\nDear {NAME}, thank you for waiting.\nStill the same reply.",
     "rx7 a keystroke that brings a reply's note while no save waits is kept: the block is painted again from the words typed,"
@@ -252,18 +252,17 @@ async function main() {
   Object.assign(bodyBox.attrs, { "data-f": "body", "data-l": "en" });
   bodyBox.value = "Hello {"; bodyBox.selectionStart = bodyBox.selectionEnd = 7; bodyBox.setSelectionRange = (a) => { bodyBox.caret = a; };
   bodyBox.previousElementSibling = { classList: { contains: (k) => k === "mg-mirror" }, isConnected: true, innerHTML: "Hello.\n" };
-  const chips = node('[data-chips="en"]'); chips.innerHTML = "as painted for Hello.";
   const bodyHolder = node("holder en"); bodyHolder.attrs["data-vr-ins"] = "en"; bodyHolder.innerHTML = "";
   doc.querySelectorAll = (sel) => (sel === "[data-vr-ins]" ? holders.concat([bodyHolder]) : wasAll.call(doc, sel));
   saved.length = 0;
   type(bodyBox, "{");
   const bodyOpened = /class="vr-menu vr-insm"/.test(bodyHolder.innerHTML) && !holders.some((h) => /vr-insm/.test(h.innerHTML));
   await tick();
-  const keyed = { chips: chips.innerHTML, mirror: bodyBox.previousElementSibling.innerHTML };
+  const keyed = { mirror: bodyBox.previousElementSibling.innerHTML };
   P.ACTS["vr-ins"](el({ "data-v": "NAME" }));
   doc.querySelectorAll = wasAll;
   await tick();
-  const took = { chips: chips.innerHTML, mirror: bodyBox.previousElementSibling.innerHTML };
+  const took = { mirror: bodyBox.previousElementSibling.innerHTML };
   await P.flush();
   const plainCard = JSON.parse(fs.readFileSync(path.join(dir, "draft.json"), "utf8")).cards.find((x) => x.id === plainId);
   check(/<textarea class="ta tall" data-f="body" data-l="en">Hello\.<\/textarea><\/div><div class="mg-slot" data-mg="en">/.test(plainEd)
@@ -271,11 +270,10 @@ async function main() {
         && !/rp-row/.test(plainEd) && bodyOpened && bodyBox.value === "Hello {NAME}" && bodyBox.caret === 12
         && saved.length >= 1 && saved.every((p) => p.body && !p.replies) && plainCard.body.en === "Hello {NAME}"
         && ["alts", "steps"].indexOf(plainCard.bodyShape) < 0
-        && keyed.chips === String(P.chipsFor("Hello {", "en")) && keyed.mirror === "Hello {\n"
-        && took.chips === String(P.chipsFor("Hello {NAME}", "en")) && /\{NAME\}/.test(took.chips) && took.mirror === "Hello {NAME}\n",
+        && keyed.mirror === "Hello {\n" && took.mirror === "Hello {NAME}\n" && !/data-chips/.test(plainEd),
     "rx8 CONTROL: a one-reply card keeps its body's box, its { opening the body's menu and the variable saved as the body, its"
-    + " chips and mirror following the key and the variable: "
-    + JSON.stringify({ opened: bodyOpened, body: plainCard.body.en, patches: saved.length, mirror: took.mirror, chips: took.chips.length }));
+    + " mirror following the key and the variable, and no list of variables beside it (moved: its chips followed them too): "
+    + JSON.stringify({ opened: bodyOpened, body: plainCard.body.en, patches: saved.length, mirror: took.mirror }));
 
   /* ---- one copy of each rule -------------------------------------------------------------------------------------- */
   /* read with its comments taken out, so a rule kept only in a comment counts as none (the test architect's read of E3) */
@@ -467,7 +465,7 @@ async function main() {
   const h17 = edOf(k17);
   const presses17 = [...h17.matchAll(/data-act="vr-insert" data-l="(en|pl)" data-vr-at="(\d)"/g)].map((m) => m[2] + m[1]).sort().join();
   const places17 = [...h17.matchAll(/<span data-vr-ins="([^"]+)"><\/span>/g)].map((m) => m[1]).sort().join();
-  check(cardIn(k17).bodyShape === "steps" && /Add a step/.test(h17) && presses17 === "0en,0pl,1en,1pl"
+  check(cardIn(k17).bodyShape === "steps" && /Add a step/.test(h17) && /aria-label="Step\u00a02 EN"/.test(h17) && presses17 === "0en,0pl,1en,1pl"
         && places17 === "r0-en,r0-pl,r1-en,r1-pl" && count(h17, /class="vr-or"/g) === 2 && !/data-f="body"/.test(h17),
     "rx17 a card shaped as steps has Insert variable under each of its two replies in each language: "
     + JSON.stringify({ shape: cardIn(k17).bodyShape, presses: presses17, places: places17 }));

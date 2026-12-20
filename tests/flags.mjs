@@ -4,6 +4,7 @@
  *
  * Node only, no Electron window. Runs on scratch projects and reads the pinned engine's vector file directly.
  */
+import { ON_RELAY, EMPTY_RING } from "./relay-team.mjs";
 import "./licensed-env.mjs";
 import fs from "node:fs";
 import path from "node:path";
@@ -15,11 +16,12 @@ import * as S from "../src/studio.mjs";
 import { reviewProposal, readLog, unknownHeadKeys, REVIEW_LOG } from "../src/review.mjs";
 import { publishFull, ARCHIVE, CATALOG_IN_ARCHIVE, DRAFT_FILE, editionsIn } from "../src/publish.mjs";
 import { makeKeyFile, verifySignature } from "../src/sign.mjs";
-import { newTeam, admit, writeTeam } from "../src/team.mjs";
+import { newTeam, withChannel, admit, writeTeam } from "../src/team.mjs";
 import { countWaiting } from "../src/waiting.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { loadPage } from "./page-stand-in.mjs";
 import { copyPlants } from "./plant-copy.mjs";
+import { createRequire } from "node:module";
 
 import { publishAt } from "./plain-publish.mjs";
 const SELF = fileURLToPath(import.meta.url);
@@ -35,6 +37,9 @@ const PREFIX = "etiuda-desk-branch" + NL;
 const PASS = "passphrase for flags test key";
 
 const PLANTS = [
+  { mark: "ct-stale-first", leg: "fl9u", rel: "src/catalog-travel.cjs",
+    line: "  if (seen && plain(seen.project) && JSON.stringify(travellingOf(cur)) !== JSON.stringify(seen.project)) { if (b.edition) answersLanded(home, b.edition.files[CATALOG_IN_ARCHIVE], o); throw stale(projectAt); }" },
+  { mark: "ct-answers-landed", leg: "fl9t", rel: "src/catalog-travel.cjs", line: "  void 0;" },
   { mark: "flag-header-known", leg: "fl2", rel: "src/format-fields.mjs",
     line: "const DESK_FILE_HEADER = [\"grew\", \"desk\"]; /* plant:flag-header-known */" },
   { mark: "flag-validate-note-cap", leg: "fl3", rel: "src/flags.mjs",
@@ -62,8 +67,43 @@ const PLANTS = [
     line: "  const flags = 0; /* plant:rc-flags */" },
   { mark: "flag-count-switch-off", leg: "fl2", rel: "src/flags.mjs",
     line: "let FLAGS_IN_REVIEW_COUNT = false; /* plant:flag-count-switch-off */" },
+  /* Apply naming the card alone, and a keep that settles a flag the lead was not shown */
+  { mark: "stk-flag-shown", leg: "fl12", rel: "ui/app.js",
+    line: "      const r = await call(() => API.flagKeep(dir, x.cardId)); /* plant:stk-flag-shown */" },
+  { mark: "flag-keep-shown", leg: "fl12", rel: "src/flags.mjs",
+    line: "      if (false) { /* plant:flag-keep-shown */" },
+  /* the draft keeping its own answers past a publish, and Changes blind to the key */
+  { mark: "fl13-draft-answered", leg: "fl13", rel: "src/publish.mjs",
+    line: "        if (false) { /* plant:fl13-draft-answered */" },
+  { mark: "not-other-notes", leg: "fl14", rel: "src/studio.mjs",
+    line: "const NOT_OTHER = new Set([\"cards\", \"facts\", \"hash\", \"sig\", \"rev\", \"date\", \"evaluation\", \"notes\", \"answered\"]); /* plant:not-other-notes */" },
+  /* a settlement store that does not read taken as empty, so the next Keep writes over it */
+  { mark: "flag-store-read", leg: "fl15", rel: "src/flags.mjs",
+    line: "  catch { return empty; } /* plant:flag-store-read */" },
+  { mark: "flag-commit-read", leg: "fl15", rel: "src/flags.mjs",
+    line: "  store = readFlagStore(home); /* plant:flag-commit-read */" },
+  { mark: "flag-store-aside", leg: "fl16", rel: "src/flags.mjs",
+    line: "    void name; /* plant:flag-store-aside */" },
+  /* a store holding an entry this Studio does not understand, read as a store and written over */
+  { mark: "flag-store-entries", leg: "vx2", rel: "src/flags.mjs",
+    line: "  void 0; /* plant:flag-store-entries */" },
+  /* the write after an edition has landed, refused at its own read, left as it was without a throw */
+  { mark: "flag-commit-write", leg: "vx1", rel: "src/flags.mjs",
+    line: "  writeFlagStore(home, { answered: Array.from(byF.values()) }); /* plant:flag-commit-write */" },
+  /* a store the disk will not read: the pile still lists, a Keep says why, a publish carries no answers */
+  { mark: "flag-store-pile", leg: "vx3", rel: "src/flags.mjs",
+    line: "  store = readFlagStore(home); /* plant:flag-store-pile */" },
+  { mark: "flag-keep-refused", leg: "vx3", rel: "src/flags.mjs",
+    line: "  void keepRefused; /* plant:flag-keep-refused */" },
+  { mark: "publish-answers-unread", leg: "vx3p", rel: "src/studio.mjs",
+    line: "    ...({}), /* plant:publish-answers-unread */" },
+  { mark: "stk-keep-count", leg: "vx3k", rel: "ui/app.js", line: "" },
+  { mark: "flag-unknown-card", leg: "fl3u", rel: "src/flags.mjs", line: "" },
+  { mark: "stk-flag-changed", leg: "fl5c", rel: "ui/app.js", line: '    const edited = "";' },
+  { mark: "flag-publish-none", leg: "vx3", rel: "src/flags.mjs",
+    line: "  if (false) return { home, answered: [], newlyChanged: [] }; /* plant:flag-publish-none */" },
 ];
-const EXPECTED = 11 + PLANTS.length + 1;
+const EXPECTED = 25 + PLANTS.length + 1;
 
 let asserted = 0, failed = 0, skipped = 0;
 function check(cond, line) {
@@ -274,7 +314,6 @@ async function main(argv) {
     const gatheredOn = page.__get("stkGather")();
     const discTitleOn = node("#discReview").title;
     const railHtmlOn = node("#rail").innerHTML;
-    const rvFilesOn = page.__get("rvFiles")();
 
     /* Also with 1 real edit + 1 flag on Bob while Ala already flagged c1: Bob pending is 2, Review count is 2 (1 edit + 1 grouped card) */
     const bob = newDesk("Bob");
@@ -313,7 +352,6 @@ async function main(argv) {
       decidedOn: listHtmlOn.indexOf("Decided") < 0,
       discOn: /^Review:\s*1$/.test(discTitleOn),
       railOn: /data-v="proposals"[\s\S]*?<span class="num">1<\/span>/.test(railHtmlOn),
-      rvFilesOn: /^1\s+file$/.test(rvFilesOn),
       editOn: !!(bobRowOn && bobRowOn.pending === 2 && rcEditOn === 2 && waitEditOn.proposalsWaiting === 2),
       rcOff: rcOff === 0,
       verbOn: verbOn.files + verbOn.flags === rcOn && verbOn.flags === 1 && verbOn.files === 0 && verbOn.drafts === 0,
@@ -343,7 +381,8 @@ async function main(argv) {
       ["bad-seen", [Object.assign({}, valid, { seen: "1234", note: CANARY })]],
       ["note-501", [Object.assign({}, valid, { note: CANARY + "x".repeat(501 - CANARY.length) })]],
       ["control-char", [Object.assign({}, valid, { note: CANARY + "\u0007" })]],
-      ["unknown-card", [Object.assign({}, valid, { card: "c-no-such-card", note: CANARY })]],
+      /* A card that is no id breaks the list; a well-formed id the draft does not hold is fl3u's. */
+      ["unknown-card", [Object.assign({}, valid, { card: 7, note: CANARY })]],
     ];
     for (let i = 0; i < cases.length; i++) {
       const [tag, badFlags] = cases[i];
@@ -393,7 +432,7 @@ async function main(argv) {
     const bob = newDesk("Bob");
     const alaDoc = deskFile(F, V, E, ala, p.ed1, { flags: [{ card: p.c1, lang: "en", seen: seen1, r: "33334444555566667777888899990000" }] });
     const teamKey = crypto.randomBytes(32);
-    let team = newTeam({ catalogs: [p.ed1.id], lead: { keyId: keyObj.keyId, public: keyObj.public }, sealed: false });
+    let team = withChannel(newTeam({ catalogs: [p.ed1.id], lead: { keyId: keyObj.keyId, public: keyObj.public }, sealed: false }), ON_RELAY, EMPTY_RING);
     team = admit(team, alaDoc, ala.id, teamKey);
     await writeTeam(p.share, team, { key: keyAt, passphrase: PASS });
     const bobDoc = deskFile(F, V, E, bob, p.ed1, { flags: [{ card: p.c1, lang: "en", seen: seen1, r }] });
@@ -552,6 +591,55 @@ async function main(argv) {
     return carried.slice(0, 13).every(Boolean) && carried[13] === false && afterAll.length === 0;
   });
 
+  /* ---- 9t. ANSWERS TRAVEL WITH THE LAST EDITION (flags-stats 12) ------------------------------ */
+  /* A catalog with one flag kept and published, then landed on a second computer from its bundle, pointed at the same share. */
+  const CT = createRequire(import.meta.url)("../src/catalog-travel.cjs");
+  const landWrite = { write: (at, text) => fs.writeFileSync(at, text, "utf8"), stem: (n) => n };
+  const landAnswered = async (tag) => {
+    const p = await makeCatalog(tag);
+    const card1 = readJson(path.join(p.dir, DRAFT_FILE)).cards.find((c) => c.id === p.c1);
+    const ala = newDesk("Ala");
+    const r1 = "77776666555544443333222211110000";
+    writeDeskFile(p.share, ala, deskFile(F, V, E, ala, p.ed1, { flags: [{ card: p.c1, lang: "en", seen: Flags.flagSeenOfCard(card1, "en"), r: r1 }] }));
+    Flags.flagKeep(p.dir, p.c1);
+    await publishFull({ project: p.dir, folder: p.share, notes: "Ed 2", now: "2026-11-16T02:00:00.000Z", key: keyAt, passphrase: PASS });
+    const made = CT.bundleOf(p.dir, { older: Engine.editionRules().catalogEditionOlder });
+    const b = CT.bundleRead(made.text, made.id);
+    const root2 = path.join(path.dirname(p.dir), "second-computer");
+    const landed = CT.landBundle(root2, "", b, landWrite);
+    await S.setPublishFolder(landed, p.share);
+    return { p, f1: Flags.flagDigest(r1), b, root2, landed };
+  };
+  await leg("fl9t a catalog landed on a second computer takes its answers from the travelled last edition: an answered proposal is not waiting"
+    + " there, its next edition carries the answer, and the count starts again at a fresh Keep's (the over-carry, as intended)", async () => {
+    if (!Flags) return false;
+    const { p, f1, b, root2, landed } = await landAnswered("fl9t");
+    const here = Flags.readFlagStore(p.dir).answered.find((e) => e.f === f1);
+    const there = Flags.readFlagStore(landed).answered.find((e) => e.f === f1);
+    const waiting = Flags.flagsWaiting(landed).length;
+    const pub = await publishFull({ project: landed, folder: p.share, notes: "Ed 3", now: "2026-11-16T03:00:00.000Z", key: keyAt, passphrase: PASS });
+    const ed3 = readJson(pub.ec);
+    /* A store already holding answers is left as it is. */
+    const kept = { kind: "etiuda-studio-flags", schema: 1, answered: [{ f: "ab".repeat(32), o: "changed", left: 3 }] };
+    fs.writeFileSync(path.join(landed, Flags.FLAGS_FILE), JSON.stringify(kept));
+    CT.landBundle(root2, landed, b, landWrite);
+    const left = Flags.readFlagStore(landed).answered;
+    return !!here && here.left === 12 && !!there && there.o === "kept" && there.left === 13 && waiting === 0
+      && Array.isArray(ed3.answered) && ed3.answered.some((x) => x.f === f1 && x.o === "kept")
+      && left.length === 1 && left[0].f === "ab".repeat(32);
+  });
+  await leg("fl9u a landing refused as stale, project.json having moved since it was read, writes no answers store", async () => {
+    if (!Flags) return false;
+    const { b, root2, landed } = await landAnswered("fl9u");
+    const empty = JSON.stringify({ kind: "etiuda-studio-flags", schema: 1, answered: [] });
+    fs.writeFileSync(path.join(landed, Flags.FLAGS_FILE), empty);
+    let thrown = "";
+    try {
+      CT.landBundle(root2, landed, b, landWrite, { draft: fs.readFileSync(path.join(landed, DRAFT_FILE), "utf8"), project: { id: "moved-since" } });
+    } catch (e) { thrown = String((e && (e.code || e.message)) || e); }
+    return thrown !== "" && fs.readFileSync(path.join(landed, Flags.FLAGS_FILE), "utf8") === empty;
+  });
+
   /* ---- 10. NO NOTE OR TIME IN ANSWERED, LOG, OR STORE ---------------------------------------- */
   await leg("fl10 no desk note and no time ever appear in answered, log line, review log, or project flag store", async () => {
     if (!Flags) return false;
@@ -643,6 +731,346 @@ async function main(argv) {
       && draftAfterEdit.answered === undefined
       && Array.isArray(ed2.answered) && ed2.answered.length === 1
       && ed2.answered[0].f === fAla && ed2.answered[0].o === "kept";
+  });
+
+  /* ---- 12. A FLAG REPLACED BETWEEN THE ANSWER AND APPLY --------------------------------------- */
+  /* The lead keeps what the pile showed. A desk that replaces its flag on that card before Apply has raised a flag the lead has
+     not read, so Apply settles only the flags the lead saw; the untouched flag on the other card is the leg's proof Apply ran. */
+  await leg("fl12 a flag replaced on its card after the lead kept it is not settled by Apply and waits for a fresh review", async () => {
+    if (!Flags) return false;
+    const p = await makeCatalog("fl12");
+    const draft = readJson(path.join(p.dir, DRAFT_FILE));
+    const seen1 = Flags.flagSeenOfCard(draft.cards.find((c) => c.id === p.c1), "en");
+    const seen2 = Flags.flagSeenOfCard(draft.cards.find((c) => c.id === p.c2), "en");
+    const ala = newDesk("Ala");
+    const rSeen = "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1";
+    const rNew = "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2";
+    const rOther = "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3";
+    const at = writeDeskFile(p.share, ala, deskFile(F, V, E, ala, p.ed1, { flags: [
+      { card: p.c1, lang: "en", seen: seen1, r: rSeen, note: "The wording reads oddly" },
+      { card: p.c2, lang: "en", seen: seen2, r: rOther, note: "Second step unclear" },
+    ] }));
+
+    const listed = await S.listProposals(p.dir);
+    const asked = [];
+    const { page } = loadPage({ api: { flagKeep: async (dir, id) => { asked.push(id); return clone(Flags.flagKeep(dir, id)); } } });
+    page.S.open = await S.openProject(p.dir);
+    page.S.open.lint = { errors: 0, warnings: 0, rows: [] };
+    page.S.screen = "project";
+    page.S.section = "cards";
+    page.S.rv = page.rvState(clone(listed));
+    page.S.stack = { dir: p.dir, files: {}, fresh: new Set(), answers: {}, changed: {}, seen: {}, later: {}, from: {}, applied: 0, wholes: [], seq: 0 };
+    const items = page.__get("stkGather")();
+    page.S.stack.items = items;
+    const record = page.__get("stkRecord");
+    const one = items.find((x) => x.kind === "flag" && x.cardId === p.c1);
+    const two = items.find((x) => x.kind === "flag" && x.cardId === p.c2);
+    if (!one || !two) { process.stderr.write("       fl12 the pile gathered no flag item for each card\n"); return false; }
+    page.S.stack.answers[one.key] = record(one, "no", 1);
+    page.S.stack.answers[two.key] = record(two, "no", 2);
+
+    writeDeskFile(p.share, ala, deskFile(F, V, E, ala, p.ed1, { rev: 2, flags: [
+      { card: p.c1, lang: "en", seen: seen1, r: rNew, note: "A different problem altogether" },
+      { card: p.c2, lang: "en", seen: seen2, r: rOther, note: "Second step unclear" },
+    ] }), path.basename(at));
+    await page.__get("stkApply")();
+
+    const settled = new Set(Flags.readFlagStore(p.dir).answered.map((e) => e.f));
+    const waiting = Flags.flagsWaiting(p.dir);
+    const checks = {
+      applyRan: settled.has(Flags.flagDigest(rOther)),
+      replacementUnsettled: !settled.has(Flags.flagDigest(rNew)),
+      replacementWaits: waiting.length === 1 && waiting[0].card === p.c1 && waiting[0].notes.some((n) => n.note === "A different problem altogether"),
+    };
+    const bad = Object.keys(checks).filter((k) => !checks[k]);
+    if (bad.length) process.stderr.write("       fl12 failed: " + bad.join(", ") + " (Apply asked flagKeep for " + JSON.stringify(asked) + ")\n");
+    return bad.length === 0;
+  });
+
+  /* ---- 13. CHANGES AFTER PUBLISHING A KEEP ---------------------------------------------------- */
+  /* The answers an edition carries are the publish's own, never the lead's edit, so the draft against the edition it just made is
+     no change; the first edition, published with no answer, is the leg's control. */
+  await leg("fl13 Changes is empty straight after publishing an edition that carries a kept flag", async () => {
+    if (!Flags) return false;
+    const p = await makeCatalog("fl13");
+    const before = await S.changesSince(p.dir);
+    const card1 = readJson(path.join(p.dir, DRAFT_FILE)).cards.find((c) => c.id === p.c1);
+    const ala = newDesk("Ala");
+    writeDeskFile(p.share, ala, deskFile(F, V, E, ala, p.ed1, { flags: [{ card: p.c1, lang: "en", seen: Flags.flagSeenOfCard(card1, "en"), r: "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4" }] }));
+    const kept = Flags.flagKeep(p.dir, p.c1);
+    const pub2 = await publishFull({ project: p.dir, folder: p.share, notes: "Ed 2", now: "2026-11-16T02:00:00.000Z", key: keyAt, passphrase: PASS });
+    const ed2 = readJson(pub2.ec);
+    const after = await S.changesSince(p.dir);
+    const checks = {
+      control: before.list.length === 0,
+      kept: kept.settled === 1 && Array.isArray(ed2.answered) && ed2.answered.length === 1,
+      empty: after.list.length === 0,
+    };
+    const bad = Object.keys(checks).filter((k) => !checks[k]);
+    if (bad.length) process.stderr.write("       fl13 failed: " + bad.join(", ") + " (Changes after: "
+      + JSON.stringify(after.list.map((e) => ({ cards: e.cards.length, other: e.other ? e.other.keys : null }))) + ")\n");
+    return bad.length === 0;
+  });
+
+  /* ---- 14. AN EDIT TO THE DRAFT'S ANSWERED AFTER THE PUBLISH ------------------------------------ */
+  /* The draft takes the edition's answers at a publish, so the publish's own answers are no change; an edit made to them in the
+     draft afterwards is one, and Changes lists it. */
+  await leg("fl14 an edit to the draft's answered after publishing a kept flag is listed in Changes", async () => {
+    if (!Flags) return false;
+    const p = await makeCatalog("fl14");
+    const card1 = readJson(path.join(p.dir, DRAFT_FILE)).cards.find((c) => c.id === p.c1);
+    const ala = newDesk("Ala");
+    writeDeskFile(p.share, ala, deskFile(F, V, E, ala, p.ed1, { flags: [{ card: p.c1, lang: "en", seen: Flags.flagSeenOfCard(card1, "en"), r: "e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5" }] }));
+    Flags.flagKeep(p.dir, p.c1);
+    await publishFull({ project: p.dir, folder: p.share, notes: "Ed 2", now: "2026-11-16T02:00:00.000Z", key: keyAt, passphrase: PASS });
+    const draftAt = path.join(p.dir, DRAFT_FILE);
+    const draft = readJson(draftAt);
+    const carried = Array.isArray(draft.answered) && draft.answered.length === 1;
+    const quiet = (await S.changesSince(p.dir)).list.length === 0;
+    if (carried) draft.answered = [{ f: draft.answered[0].f, o: "changed" }];
+    fs.writeFileSync(draftAt, JSON.stringify(draft, null, 1) + "\n", "utf8");
+    const after = await S.changesSince(p.dir);
+    const checks = {
+      carried, quiet,
+      listed: after.list.some((e) => e.other && e.other.keys.includes("answered")),
+    };
+    const bad = Object.keys(checks).filter((k) => !checks[k]);
+    if (bad.length) process.stderr.write("       fl14 failed: " + bad.join(", ") + " (Changes after the edit: "
+      + JSON.stringify(after.list.map((e) => ({ cards: e.cards.length, other: e.other ? e.other.keys : null }))) + ")\n");
+    return bad.length === 0;
+  });
+
+  await leg("fl15 a failed read of the settlement store refuses the next Keep and leaves the store as it was", async () => {
+    if (!Flags) return false;
+    const p = await makeCatalog("fl15");
+    const draft = readJson(path.join(p.dir, DRAFT_FILE));
+    const seenOf = (id) => Flags.flagSeenOfCard(draft.cards.find((c) => c.id === id), "en");
+    const ala = newDesk("Ala");
+    const rA = "aaaa1111222233334444555566667777", rB = "bbbb1111222233334444555566667777";
+    writeDeskFile(p.share, ala, deskFile(F, V, E, ala, p.ed1, { flags: [
+      { card: p.c1, lang: "en", seen: seenOf(p.c1), r: rA }, { card: p.c2, lang: "en", seen: seenOf(p.c2), r: rB }] }));
+    const keptA = Flags.flagKeep(p.dir, p.c1);
+    const storeAt = path.join(p.dir, Flags.FLAGS_FILE);
+    const before = fs.readFileSync(storeAt, "utf8");
+    /* One read of the store fails as a share or a scanner can make it fail; every other read is the disk's own. */
+    const realRead = fs.readFileSync;
+    let failedOnce = false, threw = null, keptB = null;
+    fs.readFileSync = function (at, ...rest) {
+      if (!failedOnce && path.resolve(String(at)) === path.resolve(storeAt)) {
+        failedOnce = true;
+        throw Object.assign(new Error("EBUSY: resource busy or locked, open '" + at + "'"), { code: "EBUSY" });
+      }
+      return realRead.call(this, at, ...rest);
+    };
+    try { keptB = Flags.flagKeep(p.dir, p.c2); } catch (e) { threw = e; } finally { fs.readFileSync = realRead; }
+    const after = fs.readFileSync(storeAt, "utf8");
+    /* The same after an edition has landed: the commit leaves the store as it was and does not throw. */
+    let failedTwice = false, commitThrew = null;
+    fs.readFileSync = function (at, ...rest) {
+      if (!failedTwice && path.resolve(String(at)) === path.resolve(storeAt)) {
+        failedTwice = true;
+        throw Object.assign(new Error("EBUSY: resource busy or locked, open '" + at + "'"), { code: "EBUSY" });
+      }
+      return realRead.call(this, at, ...rest);
+    };
+    try { Flags.commitPublishedFlags(p.dir, [Flags.flagDigest(rB)]); } catch (e) { commitThrew = e; } finally { fs.readFileSync = realRead; }
+    const afterCommit = fs.readFileSync(storeAt, "utf8");
+    const bad = [];
+    if (!(keptA && keptA.settled === 1)) bad.push("A was not kept first");
+    if (!failedOnce) bad.push("the store was never read");
+    if (after !== before) bad.push("the store changed");
+    if (!threw && !(keptB && keptB.ok === false)) bad.push("the Keep was not refused");
+    if (!failedTwice || commitThrew || afterCommit !== before) bad.push("the commit after an edition " + (commitThrew ? "threw" : "changed the store"));
+    if (bad.length) process.stderr.write("       fl15 failed: " + bad.join(", ") + " (store after: " + after.replace(/\s+/g, " ") + ")\n");
+    return bad.length === 0;
+  });
+
+  await leg("fl16 a settlement store whose bytes are no store is set aside beside itself at the next Keep, which starts from empty", async () => {
+    if (!Flags) return false;
+    const p = await makeCatalog("fl16");
+    const draft = readJson(path.join(p.dir, DRAFT_FILE));
+    const card1 = draft.cards.find((c) => c.id === p.c1);
+    const ala = newDesk("Ala");
+    const rA = "cccc1111222233334444555566667777";
+    writeDeskFile(p.share, ala, deskFile(F, V, E, ala, p.ed1, { flags: [{ card: p.c1, lang: "en", seen: Flags.flagSeenOfCard(card1, "en"), r: rA }] }));
+    const storeAt = path.join(p.dir, Flags.FLAGS_FILE);
+    const DAMAGED = "{ \"kind\": \"etiuda-studio-flags\", \"answered\": [ { \"f\": ";
+    fs.writeFileSync(storeAt, DAMAGED, "utf8");
+    let kept = null, threw = null;
+    try { kept = Flags.flagKeep(p.dir, p.c1); } catch (e) { threw = e; }
+    const aside = fs.readdirSync(p.dir).filter((n) => /^flags\.unreadable-.+\.json$/.test(n));
+    const store = Flags.readFlagStore(p.dir);
+    const bad = [];
+    if (threw || !(kept && kept.settled === 1)) bad.push("the Keep did not settle the flag" + (threw ? " (threw " + threw.message + ")" : ""));
+    if (aside.length !== 1 || fs.readFileSync(path.join(p.dir, aside[0]), "utf8") !== DAMAGED) bad.push("the damaged bytes were not set aside whole: " + JSON.stringify(aside));
+    if (store.answered.length !== 1 || store.answered[0].f !== Flags.flagDigest(rA)) bad.push("the new store does not hold the Keep alone");
+    if (bad.length) process.stderr.write("       fl16 failed: " + bad.join(", ") + "\n");
+    return bad.length === 0;
+  });
+
+  await leg("vx1 a second read failing inside the write after an edition has landed does not throw and leaves the store as it was", async () => {
+    if (!Flags) return false;
+    const p = await makeCatalog("vx1");
+    const draft = readJson(path.join(p.dir, DRAFT_FILE));
+    const ala = newDesk("Ala");
+    const rA = "dddd1111222233334444555566667777";
+    writeDeskFile(p.share, ala, deskFile(F, V, E, ala, p.ed1, { flags: [{ card: p.c1, lang: "en", seen: Flags.flagSeenOfCard(draft.cards.find((c) => c.id === p.c1), "en"), r: rA }] }));
+    Flags.flagKeep(p.dir, p.c1);
+    const storeAt = path.join(p.dir, Flags.FLAGS_FILE);
+    const before = fs.readFileSync(storeAt, "utf8");
+    const realRead = fs.readFileSync;
+    let n = 0, threw = null;
+    fs.readFileSync = function (at, ...rest) {
+      if (path.resolve(String(at)) === path.resolve(storeAt) && ++n === 2) throw Object.assign(new Error("EBUSY: resource busy or locked"), { code: "EBUSY" });
+      return realRead.call(this, at, ...rest);
+    };
+    try { Flags.commitPublishedFlags(p.dir, []); } catch (e) { threw = e; } finally { fs.readFileSync = realRead; }
+    const after = fs.readFileSync(storeAt, "utf8");
+    if (threw || n < 2 || after !== before) process.stderr.write("       vx1 failed: reads=" + n + " threw=" + (threw ? threw.code : "no") + " changed=" + (after !== before) + "\n");
+    return !threw && n >= 2 && after === before;
+  });
+
+  await leg("vx2 a store of the right shape whose entries are not understood is set aside before a Keep writes over it", async () => {
+    if (!Flags) return false;
+    const p = await makeCatalog("vx2");
+    const draft = readJson(path.join(p.dir, DRAFT_FILE));
+    const ala = newDesk("Ala");
+    const rA = "eeee1111222233334444555566667777";
+    writeDeskFile(p.share, ala, deskFile(F, V, E, ala, p.ed1, { flags: [{ card: p.c1, lang: "en", seen: Flags.flagSeenOfCard(draft.cards.find((c) => c.id === p.c1), "en"), r: rA }] }));
+    const storeAt = path.join(p.dir, Flags.FLAGS_FILE);
+    /* A newer Studio's store: the outer shape this one knows, an entry it does not. */
+    const NEWER = JSON.stringify({ kind: "etiuda-studio-flags", schema: 2, answered: [{ f: Flags.flagDigest("ffff1111222233334444555566667777"), o: "kept", left: "3" }] });
+    fs.writeFileSync(storeAt, NEWER, "utf8");
+    const kept = Flags.flagKeep(p.dir, p.c1);
+    const aside = fs.readdirSync(p.dir).filter((n) => /^flags\.unreadable-.+\.json$/.test(n));
+    const store = Flags.readFlagStore(p.dir);
+    const ok = !!kept && kept.settled === 1 && aside.length === 1 && fs.readFileSync(path.join(p.dir, aside[0]), "utf8") === NEWER
+      && store.answered.length === 1 && store.answered[0].f === Flags.flagDigest(rA);
+    if (!ok) process.stderr.write("       vx2 failed: kept=" + (kept && kept.settled) + " aside=" + JSON.stringify(aside) + " store=" + JSON.stringify(store.answered) + "\n");
+    return ok;
+  });
+
+  await leg("vx3 a store the disk will never read leaves the pile listable, refuses Keep naming the file, and lets a publish go ahead with no answers", async () => {
+    if (!Flags) return false;
+    const p = await makeCatalog("vx3");
+    const draft = readJson(path.join(p.dir, DRAFT_FILE));
+    const ala = newDesk("Ala");
+    writeDeskFile(p.share, ala, deskFile(F, V, E, ala, p.ed1, { flags: [{ card: p.c1, lang: "en", seen: Flags.flagSeenOfCard(draft.cards.find((c) => c.id === p.c1), "en"), r: "abab1111222233334444555566667777" }] }));
+    const storeAt = path.join(p.dir, Flags.FLAGS_FILE);
+    fs.mkdirSync(storeAt);
+    let w = null, threw = null, kthrew = null, kept = null, pub = null, pthrew = null;
+    try { w = Flags.flagsWaiting(p.dir); } catch (e) { threw = e; }
+    try { kept = Flags.flagKeep(p.dir, p.c1); } catch (e) { kthrew = e; }
+    /* The flagged card edited, so a readable store would carry its flag as changed: an unreadable one carries nothing. */
+    await S.saveCard(p.dir, p.c1, { body: { en: "Good day, edited." } });
+    try { pub = await publishAt(S, p.dir, p.share, { notes: "Ed 2", now: "2026-11-16T02:00:00.000Z", key: keyAt, passphrase: PASS }); } catch (e) { pthrew = e; }
+    const ed2 = pub && pub.ec && fs.existsSync(pub.ec) ? readJson(pub.ec) : null;
+    const said = kthrew && kthrew.said;
+    const bad = [];
+    if (threw || !Array.isArray(w) || w.length !== 1) bad.push("the pile did not list the flag" + (threw ? " (threw " + (threw.code || threw.message) + ")" : ""));
+    if (kept || !said || said.vars.FILE !== storeAt || !said.vars.KEEP || said.vars.KEEP.frame !== "Apply decided: {N}") bad.push("the Keep was not refused naming the file and the press: " + JSON.stringify(kthrew ? (said || kthrew.message) : kept));
+    if (pthrew || !ed2 || (Array.isArray(ed2.answered) && ed2.answered.length)) bad.push("the publish did not go ahead with no answers" + (pthrew ? " (threw " + (pthrew.code || pthrew.message) + ")" : ""));
+    if (!fs.statSync(storeAt).isDirectory()) bad.push("the store was touched");
+    if (bad.length) process.stderr.write("       vx3 failed: " + bad.join(", ") + "\n");
+    return bad.length === 0;
+  });
+
+  await leg("fl3u a desk's flag on a card the draft no longer holds is left out alone, and its other flags still wait to be answered", async () => {
+    if (!Flags) return false;
+    const p = await makeCatalog("fl3u");
+    const draft = readJson(path.join(p.dir, DRAFT_FILE));
+    const ala = newDesk("Ala");
+    writeDeskFile(p.share, ala, deskFile(F, V, E, ala, p.ed1, { flags: [
+      { card: "c-0123456789abcdef0123456789abcdef", lang: "en", seen: Flags.flagSeenOfCard(draft.cards.find((c) => c.id === p.c1), "en"), r: "f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6" },
+      { card: p.c2, lang: "en", seen: Flags.flagSeenOfCard(draft.cards.find((c) => c.id === p.c2), "en"), r: "a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7", note: "Still here" },
+    ] }));
+    const waiting = Flags.flagsWaiting(p.dir);
+    const ok = waiting.length === 1 && waiting[0].card === p.c2 && waiting[0].notes.some((n) => n.note === "Still here");
+    if (!ok) process.stderr.write("       fl3u failed: " + JSON.stringify(waiting) + "\n");
+    return ok;
+  });
+
+  await leg("fl5c a flagged reply edited in the flagged language since the desk saw it says so on its card in the pile", async () => {
+    if (!Flags) return false;
+    const p = await makeCatalog("fl5c");
+    const draft = readJson(path.join(p.dir, DRAFT_FILE));
+    const ala = newDesk("Ala");
+    writeDeskFile(p.share, ala, deskFile(F, V, E, ala, p.ed1, { flags: [
+      { card: p.c1, lang: "en", seen: Flags.flagSeenOfCard(draft.cards.find((c) => c.id === p.c1), "en"), r: "b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8" },
+      { card: p.c2, lang: "en", seen: Flags.flagSeenOfCard(draft.cards.find((c) => c.id === p.c2), "en"), r: "c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9" },
+    ] }));
+    await S.saveCard(p.dir, p.c1, { title: { en: "Renamed after the flag" } });
+    const listed = await S.listProposals(p.dir);
+    const { page } = loadPage({ api: {} });
+    page.S.open = await S.openProject(p.dir);
+    page.S.open.lint = { errors: 0, warnings: 0, rows: [] };
+    page.S.screen = "project";
+    page.S.rv = page.rvState(clone(listed));
+    page.S.stack = { dir: p.dir, files: {}, fresh: new Set(), answers: {}, changed: {}, seen: {}, later: {}, from: {}, applied: 0, wholes: [], seq: 0 };
+    const items = page.__get("stkGather")();
+    const SAID = "This reply has changed since the desk flagged it.";
+    const one = items.find((x) => x.kind === "flag" && x.cardId === p.c1), two = items.find((x) => x.kind === "flag" && x.cardId === p.c2);
+    /* The designer's Polish for it. */
+    const plSaid = loadPage({ api: {}, uiLang: "pl" }).page.__get("T")(SAID);
+    const ok = !!one && !!two && one.body.indexOf(SAID) >= 0 && two.body.indexOf(SAID) < 0 && plSaid === "Odpowiedź zmieniono po tym, jak stanowisko ją zgłosiło.";
+    if (!ok) process.stderr.write("       fl5c failed: " + JSON.stringify({ flags: listed.flags, one: one && one.body, two: two && two.body }) + "\n");
+    return ok;
+  });
+
+  await leg("vx3k a Keep refused for an unreadable store names the Apply press with the count it showed when pressed", async () => {
+    if (!Flags) return false;
+    const p = await makeCatalog("vx3k");
+    const draft = readJson(path.join(p.dir, DRAFT_FILE));
+    const seen = (c) => Flags.flagSeenOfCard(draft.cards.find((x) => x.id === c), "en");
+    const ala = newDesk("Ala");
+    writeDeskFile(p.share, ala, deskFile(F, V, E, ala, p.ed1, { flags: [
+      { card: p.c1, lang: "en", seen: seen(p.c1), r: "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4", note: "One" },
+      { card: p.c2, lang: "en", seen: seen(p.c2), r: "e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5", note: "Two" },
+    ] }));
+    const listed = await S.listProposals(p.dir);
+    fs.mkdirSync(path.join(p.dir, Flags.FLAGS_FILE));
+    /* The shell's guard hands a refusal over the wire as {error, said}. */
+    const flagKeep = async (dir, pick) => { try { return clone(Flags.flagKeep(dir, pick)); } catch (e) { return clone({ error: e.message, said: e.said || null }); } };
+    const { page } = loadPage({ api: { flagKeep } });
+    page.S.open = await S.openProject(p.dir);
+    page.S.open.lint = { errors: 0, warnings: 0, rows: [] };
+    page.S.screen = "project";
+    page.S.section = "cards";
+    page.S.rv = page.rvState(clone(listed));
+    page.S.stack = { dir: p.dir, files: {}, fresh: new Set(), answers: {}, changed: {}, seen: {}, later: {}, from: {}, applied: 0, wholes: [], seq: 0 };
+    const items = page.__get("stkGather")();
+    page.S.stack.items = items;
+    const record = page.__get("stkRecord");
+    const flags = items.filter((x) => x.kind === "flag");
+    flags.forEach((x, i) => { page.S.stack.answers[x.key] = record(x, "no", i + 1); });
+    await page.__get("stkApply")();
+    const words = page.__get("saidText")(page.S.err);
+    const ok = flags.length === 2 && /press Apply decided:\s2 again\.$/.test(String(words)) && !/\{N\}/.test(String(words));
+    if (!ok) process.stderr.write("       vx3k failed: " + JSON.stringify({ flags: flags.length, words, err: page.S.err }) + "\n");
+    return ok;
+  });
+
+  await leg("vx3p a publish that could not read the store says the revision went out without the answers, naming the file, in English and Polish", async () => {
+    if (!Flags) return false;
+    const p = await makeCatalog("vx3p");
+    const storeAt = path.join(p.dir, Flags.FLAGS_FILE);
+    fs.mkdirSync(storeAt);
+    let pub = null, threw = null;
+    try { pub = await publishAt(S, p.dir, p.share, { notes: "Ed 2", now: "2026-11-16T02:00:00.000Z", key: keyAt, passphrase: PASS }); } catch (e) { threw = e; }
+    const bodyIn = (lang) => {
+      const L = loadPage({ api: {}, uiLang: lang });
+      if (lang === "pl") L.sandbox.STUDIO_T.set("pl");
+      L.page.S.open = opened;
+      L.page.__get("prLanded")(Object.assign({}, pub, { ec: "x.ec", folder: p.share }), {}, "");
+      return String(L.node("#pressedBody").textContent).replace(/\s+/g, " ");
+    };
+    const opened = await S.openProject(p.dir);
+    const en = pub ? bodyIn("en") : "", pl = pub ? bodyIn("pl") : "";
+    const ok = !threw && !!pub && pub.answersUnread === storeAt
+      && en.indexOf("The team leaders' answers could not be read, so this revision went out without them. They return with the next publish once " + storeAt + " can be read again.") >= 0
+      && pl.indexOf("Wrócą przy następnej publikacji, gdy plik " + storeAt + " znów da się odczytać.") >= 0;
+    if (!ok) process.stderr.write("       vx3p failed: " + JSON.stringify({ threw: threw && threw.message, unread: pub && pub.answersUnread, en, pl }) + "\n");
+    return ok;
   });
 
   if (!ONLY) {

@@ -47,8 +47,7 @@ import { copyPlants } from "./plant-copy.mjs";
 import * as Studio from "../src/studio.mjs";
 import * as TeamStore from "../src/team-store.mjs";
 import { newTeam as plainNewTeam, writeTeam, withRecovery, recoveryOf, withDesk, withoutDesk, revFloor, revsFile, withChannel } from "../src/team.mjs";
-/* Every fixture team is on the relay: Studio no longer admits at a team kept for a shared folder (the folder team's removal), so the watch's limits
-   are those of a relay team (was: a team with no channel, which is the folder's). */
+/* Every fixture team is on the relay, so the watch's limits are those of a relay team. */
 const newTeam = (o) => withChannel(plainNewTeam(o), { kind: "relay", rt: "5a".repeat(16), url: "https://etiuda.dev" }, { format: 1, kind: "etiuda-ring", keys: [] });
 import { uiScripts } from "./ui-code.mjs";
 
@@ -137,7 +136,7 @@ async function doorSeat() {
     root.privateKey, "etiuda-root-test");
   doorKit = {
     seat: (desk, deskKey) => {
-      const cert = { kind: "etiuda-seat-certificate", format: 1, licence: DOOR_REF, desk: deskKey, person: DOOR_PERSON, code: DOOR_CODE,
+      const cert = { kind: "etiuda-seat-certificate", format: 1, licence: DOOR_REF, desk: deskKey, person: DOOR_PERSON, mark: "4d".repeat(32),
         issued: now - 60000, until: now - 60000 + 30 * day, via, sig: { alg: "Ed25519", keyId: serviceId } };
       cert.sig.value = crypto.sign(null, Buffer.from(Q.seatCertBytes(cert)), service.privateKey).toString("hex");
       return { format: 2, desk, certificate: cert };

@@ -17,8 +17,8 @@
  *   5  a variable made from nothing: its name refused until it is one, refused when taken, kept once it is; its rules
  *      added, conditioned, worded, moved and deleted, Otherwise last throughout
  *   6  the hours: a moved evening is kept, an order that cannot be is not, and Etiuda's own is said under it
- *   7  a card using variables: Insert variable, the chips with what they write for the test customer, the inline form
- *      explained rule by rule, Another customer, and a token taken in where the { was typed
+ *   7  a card using variables: Insert variable, no list of its variables beside the text, and a token taken in where the { was
+ *      typed
  *   8  the lint knows a team's token, says a short inline form, and lists no card's own address any more
  *  10  a variables save that lands takes back a forced close, as every other saver does
  *  11  Etiuda's own are the pinned engine's two lists, the address is {NAME_VOCATIVE}'s, and nothing offers {PAX}
@@ -40,7 +40,7 @@ import * as Engine from "../src/engine.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { loadPage } from "./page-stand-in.mjs";
 import { loadEngineText, dropEngineText } from "./engine-text.mjs";
-import { LINT_FRAMES } from "../src/lint-said.mjs";
+import { LINT_FRAMES, displayLintSaid } from "../src/lint-said.mjs";
 import { DRAFT_FILE } from "../src/publish.mjs";
 import { tokensMet } from "../src/placeholders.mjs";
 import { copyPlants } from "./plant-copy.mjs";
@@ -50,7 +50,7 @@ import { licensedOpts } from "./licensed.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "variables-page");
-const EXPECTED = 47 + 7 + 10;
+const EXPECTED = 47 + 7 + 10 + 3 + 2 + 4 + 1 + 1 + 1 + 1 + 2 + 3 + 3 + 2 + 3 + 6 + 2 - 3;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 
 let asserted = 0, failed = 0;
@@ -80,14 +80,14 @@ function engineVars() {
 /* THE COPYWRITER'S PAIRS, as the draft writes them. A key ending " ##" and a word is one English sentence with two Polish ones. */
 const WORDS = [
   ["A1", "Variables", "Zmienne"],
-  ["A2", "Words a desk writes in as a card is copied, chosen by the hour, the language, the customer's name and gender, the intent and the agent. Change Etiuda's own, or make your own.", "Słowa, które stanowisko wstawia w chwili kopiowania karty, dobrane do godziny, języka, imienia i płci klienta, intencji i agenta. Wbudowane można zmieniać, a własne tworzyć od zera."],
+  ["A2", "Words a desk writes in as a reply is copied, chosen by the hour, the language, the customer's name and gender, the scenario and the agent. Change Etiuda's own, or make your own.", "Słowa, które stanowisko wstawia w chwili kopiowania odpowiedzi, dobrane do godziny, języka, imienia i płci klienta, sytuacji i agenta. Wbudowane można zmieniać, a własne tworzyć od zera."],
   ["A3", "New variable", "Nowa zmienna"], ["A4", "Etiuda's own", "Wbudowane"], ["A5", "Your team's", "Własne"],
   ["A6", "Your team's variables gather here.", "Tu pojawią się własne zmienne zespołu."],
   ["A7", "Etiuda's own ##chip", "wbudowana"], ["A8", "your team's", "własna"], ["A9", "changed", "zmieniona"], ["A10", "new", "nowa"],
   ["A11", "Greeting by the hour", "Powitanie dobrane do godziny"], ["A12", "The customer, addressed", "Zwrot do klienta"],
   ["A13", "The customer's full name, for a mention", "Imię i nazwisko klienta, do wzmianki"],
   ["A14", "Words by the customer's gender", "Słowa dobrane do płci klienta"], ["A15", "Words by the time of day", "Słowa dobrane do pory dnia"],
-  ["A16", "The intent picked", "Wybrana intencja"], ["A17", "The chat's topic", "Temat rozmowy"],
+  ["A16", "The chosen scenario in the instrumental", "Wybrana sytuacja w narzędniku"], ["A17", "The chosen scenario in the nominative", "Wybrana sytuacja w mianowniku"],
   ["A18", "The agent's name as customers see it", "Imię agenta widoczne dla klientów"], ["A19", "The agent's initials", "Inicjały agenta"],
   ["A20", "Who is on the chat, for a note", "Kto jest po drugiej stronie czatu, do notatki"], ["A21", "What was done, for a note", "Co zrobiono, do notatki"],
   ["A23", "Back to Etiuda's own", "Przywróć ustawienia domyślne"], ["A24", "Restored Etiuda's own {VAR}.", "Przywrócono domyślne ustawienia {VAR}."],
@@ -95,10 +95,10 @@ const WORDS = [
   ["A27", "Name, in capitals", "Nazwa wielkimi literami"], ["A28", "What it is for", "Do czego służy"],
   ["A29", "Capital letters and digits, starting with a letter.", "Wielkie litery i cyfry, na początku litera."],
   ["A30", "{VAR} is already a variable here.", "Zmienna {VAR} już tu jest."],
-  ["A31", "How the team addresses customers", "Jak zespół zwraca się do klientów"], ["A32", "Polish cards", "Karty po polsku"],
+  ["A31", "How the team addresses customers", "Jak zespół zwraca się do klientów"], ["A32", "Polish replies", "Odpowiedzi po polsku"],
   ["A33", "First name ##address", "Po imieniu"], ["A34", "Pani or Pan, with the first name", "Pani lub Pan z imieniem"],
   ["A35", "Pani or Pan, with the surname", "Pani lub Pan z nazwiskiem"], ["A36", "No name", "Bez imienia"],
-  ["A37", "English cards", "Karty po angielsku"], ["A38", "Title and surname", "Tytuł i nazwisko"],
+  ["A37", "English replies", "Odpowiedzi po angielsku"], ["A38", "Title and surname", "Tytuł i nazwisko"],
   ["A39", "The desk reads the customer's gender from the first name, and the agent corrects it in one click.", "Płeć klienta stanowisko odczytuje z imienia, a agent poprawia ją jednym kliknięciem."],
   ["A41", "Rules: the first that fits writes its words", "Reguły: słowa wstawia pierwsza pasująca"],
   ["A42", "If", "Jeśli"], ["A43", "Write", "Wstaw"], ["A44", "or", "lub"], ["A45", "and", "i"], ["A46", "Add a condition", "Dodaj warunek"],
@@ -106,9 +106,9 @@ const WORDS = [
   ["A50", "Drag to change the order", "Przeciągnij, aby zmienić kolejność"], ["A51", "Remove this rule", "Usuń tę regułę"],
   ["A52", "Choose a condition", "Wybierz warunek"], ["A53", "Etiuda's own: {VALUE}", "Domyślnie: {VALUE}"], ["A54", "left blank", "puste"],
   ["A55", "The clock", "Zegar"], ["A56", "Time", "Godzina"], ["A57", "Day of the week", "Dzień tygodnia"], ["A58", "Date", "Data"],
-  ["A59", "Time of day", "Pora dnia"], ["A60a", "The card", "Karta"], ["A60b", "Language", "Język"], ["A61", "The customer", "Klient"],
+  ["A59", "Time of day", "Pora dnia"], ["A60a", "The reply", "Odpowiedź"], ["A60b", "Language", "Język"], ["A61", "The customer", "Klient"],
   ["A62", "Full name", "Imię i nazwisko"], ["A63", "First name", "Imię"], ["A64", "Gender", "Płeć"], ["A65", "The chat", "Rozmowa"],
-  ["A66", "Intent", "Intencja"], ["A67", "Number of intents", "Liczba intencji"], ["A68", "Topic", "Temat"], ["A69", "The desk", "Stanowisko"],
+  ["A66", "Scenario, instrumental", "Sytuacja, narzędnik"], ["A67", "Number of scenarios", "Liczba sytuacji"], ["A68", "Scenario, nominative", "Sytuacja, mianownik"], ["A69", "The desk", "Stanowisko"],
   ["A70", "Agent", "Agent"], ["A71", "Role", "Rola"],
   ["A72", "is", "to"], ["A73", "is not", "to nie"], ["A74", "is one of", "jest wśród"], ["A75", "is before", "przed"], ["A76", "is after", "po"],
   ["A77", "is more than", "jest większa niż"], ["A78", "is less than", "jest mniejsza niż"], ["A79", "is set", "ma wartość"],
@@ -119,17 +119,16 @@ const WORDS = [
   ["A90", "The hours, shared with {DAYPART}", "Godziny pór dnia, wspólne z {DAYPART}"],
   ["A91", "Morning from", "Ranek od"], ["A92", "Afternoon from", "Popołudnie od"], ["A93", "Evening from", "Wieczór od"],
   ["A94", "first name, vocative", "imię w wołaczu"], ["A95", "first name", "imię"], ["A96", "surname", "nazwisko"],
-  ["A97", "the intent's own words", "słowa intencji"], ["A98", "the intents, joined with “and”", "intencje połączone słowem „oraz”"],
-  ["A99", "In a card", "W karcie"], ["A100", "{WORDS} ({DAY}, {TIME})", "{WORDS} ({DAY}, {TIME})"],
-  ["A101", "This card's own words, rule by rule:", "Własne słowa karty, reguła po regule:"],
+  ["A97", "the chosen scenario in the instrumental", "wybrana sytuacja w narzędniku"], ["A98", "the chosen scenarios in the instrumental, joined with “and”", "wybrane sytuacje w narzędniku, połączone słowem „oraz”"],
+  ["A99", "In a reply", "W odpowiedzi"], ["A100", "{WORDS} ({DAY}, {TIME})", "{WORDS} ({DAY}, {TIME})"],
+  ["A101", "This reply's own words, rule by rule:", "Własne słowa odpowiedzi, reguła po regule:"],
   ["E1", "Insert variable", "Wstaw zmienną"], ["E2", "or type { in the text", "lub wpisz { w tekście"],
   ["E3", "words by gender", "słowa według płci"], ["E4", "words by the hour", "słowa według pory dnia"],
   ["E5", "As {NAME} would read them on {DAY} at {TIME}", "Tak przeczyta je {NAME}: {DAY}, {TIME}"],
   ["E7", "Another customer", "Inny klient"],
-  ["E8", "{TOKEN} gives this card's own words to each rule of {VAR}, in order:", "{TOKEN} daje kolejnym regułom zmiennej {VAR} własne słowa tej karty:"],
-  ["E9", "{RULE}: {WORDS}", "{RULE}: {WORDS}"], ["E10", "{RULE}: the first words stand in", "{RULE}: wstawiane są pierwsze słowa"],
-  ["L1", "This card gives {VAR} fewer words than it has rules; the rest write the first.", "Ta karta podaje dla {VAR} mniej słów, niż zmienna ma reguł; w pozostałych wstawiane są pierwsze."],
-  ["L2", "This card gives {GENDER} no words for nonbinary, so for a nonbinary customer the desk leaves that place to the agent.", "Ta karta nie podaje słów {GENDER} dla płci niebinarnej, więc przy płci niebinarnej stanowisko zostawi to miejsce agentowi."],
+  /* E8 to E10, the inline form's lines beside the text, went with the list of variables (the owner's ruling). */
+  ["L1", "This reply gives {VAR} fewer words than it has rules; the rest write the first.", "Ta odpowiedź podaje dla {VAR} mniej słów, niż zmienna ma reguł; w pozostałych wstawiane są pierwsze."],
+  ["L2", "This reply gives {GENDER} no words for nonbinary, so for a nonbinary customer the desk leaves that place to the agent.", "Ta odpowiedź nie podaje słów {GENDER} dla płci niebinarnej, więc przy płci niebinarnej stanowisko zostawi to miejsce agentowi."],
   ["N1", "The customer's first name, in the genitive", "Imię klienta w dopełniaczu"],
   ["N2", "The customer's first name, as written", "Imię klienta bez odmiany"], ["N3", "first name, genitive", "imię w dopełniaczu"],
 ];
@@ -171,7 +170,7 @@ async function main(argv) {
     const off = WORDS.filter(([, e, p]) => en.T(e) !== e.replace(/ ##[a-z]+$/, "") || pl.T(e) !== p).map(r => r[0]);
     check(off.length === 0, "1a each of the draft's " + WORDS.length + " pairs is ui/lang.js's, English as written and Polish as written"
       + (off.length ? "; off: " + off.join(", ") : ""));
-    const frames = LINT_FRAMES.map(f => f[0]);
+    const frames = LINT_FRAMES.map(([frame]) => displayLintSaid({ frame }).frame);
     check(["L1", "L2"].every(id => frames.indexOf(WORDS.find(w => w[0] === id)[1]) >= 0)
           && !frames.some((f) => f.indexOf("{PAX}") >= 0),
       "1b the lint's two lines are frames, so a Polish screen says them, and no frame names {PAX}");
@@ -308,6 +307,30 @@ async function main(argv) {
     check(hoursCount === 1 && hCount === 0 && list.length === 2 && P.S.vr.name === "HOURS" && mainAfter === mainBefore,
       "5g typing HOURS letter by letter keeps one variable, HOURS, with no intermediate variables and no repaint dropping focus");
 
+    // 5r: a former token's name typed letter by letter (rename review 12) is refused with a usable correction and leaves no INTEN behind
+    P.ACTS["vr-new"]();
+    const before5r = JSON.stringify(((file().variables || { list: [] }).list || []).map((x) => x.name));
+    ["I", "IN", "INT", "INTE", "INTEN", "INTENT"].forEach((s) => { P.vrInput(nameEl(s)); });
+    await P.flushVars();
+    const after5r = JSON.stringify(((file().variables || { list: [] }).list || []).map((x) => x.name));
+    const said5r = P.vrNameSaid("INTENT", null);
+    check(after5r === before5r && !!P.S.vr.fresh && P.S.vr.name === "" && /\{INTENT\}/.test(said5r),
+      "5r a former token's name is refused, and the letters typed on the way leave no definition: "
+      + JSON.stringify({ before5r, after5r, said5r, name: P.S.vr.name }));
+    P.vrInput(nameEl("INTENT_X"));
+    await P.flushVars();
+    check(((file().variables || { list: [] }).list || []).some((x) => x.name === "INTENT_X") && P.S.vr.name === "INTENT_X",
+      "5s typing on past the refused name keeps the variable as typed");
+    /* 5t: once the field is left, a later refused name puts the variable back to INTENT_X, the name it had when that typing began */
+    P.vrNameLeave({ target: nameEl("INTENT_X") });
+    P.vrInput(nameEl("INTENT"));
+    await P.flushVars();
+    const after5t = ((file().variables || { list: [] }).list || []).map((x) => x.name);
+    check(after5t.indexOf("INTENT_X") >= 0 && P.S.vr.name === "INTENT_X" && !P.S.vr.fresh,
+      "5t a name refused after the field was left puts back the name the variable had when that typing began, never an older one: "
+      + JSON.stringify({ after5t, name: P.S.vr.name }));
+    P.ACTS["vr-del"](); await P.flushVars(); P.S.undo = null; P.S.vr.name = "HOURS";
+
     // 5h: picking another variable while a new draft has text in it asks before discarding
     P.ACTS["vr-new"]();
     P.vrInput(nameEl("draftName"));
@@ -326,6 +349,32 @@ async function main(argv) {
     P.ACTS["vr-open"](el({ "data-v": "NAME_VOCATIVE" }));
     check(!P.S.cover && P.S.vr.fresh === null && P.S.vr.name === "NAME_VOCATIVE",
       "5i picking another variable on an empty draft opens without asking");
+
+    // 5j (rename review 5): New variable pressed again over a draft with text asks first; Cancel keeps the draft, Confirm starts a new one
+    const draftNow = () => JSON.stringify([P.S.vr.fresh, P.S.vr.typedName || ""]);
+    P.ACTS["vr-new"]();
+    P.vrInput(nameEl("draftKeep"));
+    const typed = draftNow();
+    P.ACTS["vr-new"]();
+    const askedNew = P.S.cover === "vr-discard" && draftNow() === typed;
+    P.ACTS["cover-close"]();
+    const keptNew = P.S.cover === null && draftNow() === typed && P.S.vr.name === "";
+    P.ACTS["vr-new"]();
+    P.ACTS["vr-discard-go"]();
+    const startedNew = P.S.cover === null && !!P.S.vr.fresh && draftNow() !== typed && !P.S.vr.typedName && P.S.vr.name === "";
+    // and a Jump from Checks to a variable over such a draft asks the same, Cancel keeping it
+    P.vrInput(nameEl("draftJump"));
+    const typed2 = draftNow();
+    P.ACTS.jump(el({ "data-sec": "variables", "data-id": "NAME_VOCATIVE" }));
+    const askedJump = P.S.cover === "vr-discard" && draftNow() === typed2 && P.S.vr.name === "";
+    P.ACTS["cover-close"]();
+    const keptJump = P.S.cover === null && draftNow() === typed2 && P.S.vr.name === "";
+    P.ACTS.jump(el({ "data-sec": "variables", "data-id": "NAME_VOCATIVE" }));
+    P.ACTS["vr-discard-go"]();
+    const wentJump = P.S.cover === null && P.S.vr.fresh === null && P.S.vr.name === "NAME_VOCATIVE";
+    check(askedNew && keptNew && startedNew && askedJump && keptJump && wentJump,
+      "5j New variable, or a Jump from Checks to a variable, over a draft with text asks before discarding it; Cancel keeps the draft: "
+      + JSON.stringify({ askedNew, keptNew, startedNew, askedJump, keptJump, wentJump }));
   }
 
   /* ---- 6. THE HOURS --------------------------------------------------------------------------------------------------- */
@@ -354,7 +403,7 @@ async function main(argv) {
   {
     await wire(S.saveVariables(dir, { list: [{ name: "NAME_VOCATIVE", rules: VARS.varAddressRules("titleFirst", "first") },
       { name: "REPLYBY", rules: [{ when: [{ fact: "gender", op: "is", value: "m" }], write: { pl: "jutro" } }, { when: [], write: { pl: "dziś" } }] }] }));
-    /* The card's {NAME_VOCATIVE} is the team's address; the chips are the pinned engine's fill(). */
+    /* The card's {NAME_VOCATIVE} is the team's address. */
     const { home, P } = pageIn("en");
     await openIn(P, "cards");
     P.S.sel = cardId;
@@ -365,24 +414,14 @@ async function main(argv) {
     const ed = P.editorHtml(P.cardById(cardId));
     check(ed.indexOf('data-act="vr-insert"') >= 0 && text(ed).indexOf("Insert variable") >= 0 && text(ed).indexOf("or type { in the text") >= 0,
       "7a under the text, Insert variable and the line beside it");
-    const chips = P.chipsFor(body, "pl", P.cardById(cardId));
-    const pairs = [...chips.matchAll(/<span class="vr-pair"><span class="chip">([^<]*)<\/span><span class="vr-val">([^<]*)<\/span><\/span>/g)]
-      .map(m => text(m[1]) + "=" + text(m[2]));
-    check(pairs.join("|") === "{GREET}=Dzień dobry|{NAME_VOCATIVE}=Pani Anno|{GENDER:otrzymał Pan|otrzymała Pani}=otrzymała Pani|{REPLYBY}=dziś"
-          && /<span class="chip err">\{NOPE\}<\/span>/.test(chips),
-      "7b each chip says what it writes for Anna on Tuesday at 17:20, and a token nobody defines stays an error (moved: the chips are the pinned engine's fill() for the card, not Studio's own evaluation): " + JSON.stringify(pairs));
-    /* The customer is said inside the preview's bubble alone (tests/card-window-desk.mjs), never beside the chips. */
-    check(text(chips).indexOf("Anna Kowalska") < 0 && text(chips).indexOf("Shown for") < 0 && !/data-act="vr-test"/.test(chips),
-      "7c the chips name no customer and carry no Another customer: the preview's bubble says who reads the card");
-    const inl = text(chips);
-    check(inl.indexOf("{GENDER:otrzymał Pan|otrzymała Pani} gives this card's own words to each rule of {GENDER}, in order:") >= 0
-          && inl.indexOf("Male: otrzymał Pan") >= 0 && inl.indexOf("Female: otrzymała Pani") >= 0
-          && inl.indexOf("This card gives {GENDER} no words for nonbinary") >= 0,
-      "7d the inline form explained rule by rule, the nonbinary place left to the agent said");
+    /* No list of the card's variables (the owner's ruling): what a token writes is the preview's bubble alone. */
+    const edV = String(P.editorHtml(Object.assign({}, P.cardById(cardId), { body: { pl: body, en: body } })));
+    /* the editor drawn at all, its text field holding the body, so an empty answer cannot pass for one listing nothing */
+    check(edV.indexOf('data-f="body"') >= 0 && edV.indexOf("{REPLYBY}") >= 0
+      && edV.indexOf("data-chips") < 0 && edV.indexOf('class="chips"') < 0 && edV.indexOf("vr-inl") < 0,
+      "7b the editor lists none of the card's variables and explains no inline form beside the text (moved: was 7b to 7e, the chips"
+      + " with what each writes for the test customer, the inline form rule by rule, and Another customer turning them)");
     P.ACTS["vr-test"]();
-    const chips2 = P.chipsFor(body, "pl", P.cardById(cardId));
-    check(chips2.indexOf(">Panie Tomaszu<") >= 0 && chips2.indexOf(">jutro<") >= 0 && text(chips2).indexOf("Tomasz Nowak") < 0,
-      "7e Another customer turns the chips to Tomasz, his address and the team's own word for him (moved: by the pinned fill(), as 7b)");
     dropEngineText(ET);
     P.S.vrTest = 0;
     const menu = P.vrInsHtml("pl");
@@ -394,7 +433,7 @@ async function main(argv) {
     const ta = { value: "Dzień dobry {", selectionStart: 13, selectionEnd: 13, focus() {}, setSelectionRange() {} };
     const doc = home.doc, was = doc.querySelector;
     doc.querySelector = (sel) => (/textarea\[data-f="body"\]/.test(sel) ? ta : was.call(doc, sel));
-    P.S.vrIns = { l: "pl", brace: true };
+    P.S.vrIns = { l: "pl", brace: true, card: cardId };
     P.vrInsTake("NAME");
     doc.querySelector = was;
     check(ta.value === "Dzień dobry {NAME}" && P.cardById(cardId).body.pl === "Dzień dobry {NAME}" && P.S.vrIns === null,
@@ -486,12 +525,12 @@ async function main(argv) {
         rail: (/data-v="variables"[^>]*>.*?<span class="num">(\d+)<\/span>/.exec(home.node("#rail").innerHTML) || [])[1] };
     };
     const en = await pageOn(["en"]);
-    check(en.t.indexOf("English cards") >= 0 && en.t.indexOf("Polish cards") < 0 && en.t.indexOf("Pani or Pan") < 0
+    check(en.t.indexOf("English replies") >= 0 && en.t.indexOf("Polish replies") < 0 && en.t.indexOf("Pani or Pan") < 0
           && en.listed.indexOf("NAME_GENITIVE") < 0 && en.offered.indexOf("NAME_GENITIVE") < 0 && en.listed.indexOf("NAME_NOMINATIVE") >= 0 && en.rail === "12",
       "12a a catalog in English alone shows the address's English block only, and neither lists nor offers {NAME_GENITIVE}: "
       + JSON.stringify({ listed: en.listed, rail: en.rail }));
     const pl = await pageOn(["pl"]);
-    check(pl.t.indexOf("Polish cards") >= 0 && pl.t.indexOf("English cards") < 0 && pl.listed.indexOf("NAME_GENITIVE") >= 0
+    check(pl.t.indexOf("Polish replies") >= 0 && pl.t.indexOf("English replies") < 0 && pl.listed.indexOf("NAME_GENITIVE") >= 0
           && pl.offered.indexOf("NAME_GENITIVE") >= 0 && pl.rail === "13",
       "12b a catalog in Polish alone shows the Polish block only, and offers {NAME_GENITIVE}: " + JSON.stringify({ rail: pl.rail }));
   }
@@ -517,6 +556,61 @@ async function main(argv) {
           && rows.every((r) => JSON.stringify(r.page) === JSON.stringify(r.desk)),
       "12c in a Polish catalog a woman named Ingrid or Astrid is written as typed in every case, Stanislaw takes his letters and declines,"
       + " and each is what the pinned desk writes for that customer: " + JSON.stringify(rows));
+  }
+
+  /* ---- 12d. A SCENARIO'S TWO FORMS AS THE DESK FILLS THEM: each borrows the other in its own language ------------------- */
+  {
+    const fresh = await S.newProject(root, "Scenario forms", [{ code: "pl" }, { code: "en" }]);
+    const s0 = (await S.addTag(fresh.dir, "request", { en: "booking a seat" }, { pl: "rezerwacja miejsca" })).tag;
+    const s1 = (await S.addTag(fresh.dir, "request", { pl: "zmianą lotu" }, { en: "flight change" })).tag;
+    const { P } = pageIn("en");
+    Object.assign(P.S, { open: await wire(S.openProject(fresh.dir)), screen: "project", section: "variables", lang: "both" });
+    const ET = await loadEngineText();
+    const TOK = ["{SCENARIO_INSTRUMENTAL}", "{SCENARIO_NOMINATIVE}"];
+    const rows = [];
+    for (const [k, tag] of [[0, s0], [1, s1]]) for (const L of ["pl", "en"]) {
+      const t = { name: "Anna Kowalska", g: "f", day: 2, hm: [17, 20], intent: k };
+      const ctx = { clock: { minutes: 17 * 60 + 20, weekday: "2", date: "12-01" }, langs: ["pl", "en"], lang: L, vars: P.S.open.draft.variables || null,
+        greet: ET.G.greetTableOf(null), pax: t.name, role: "", agent: "Ola", gender: "f",
+        intents: [{ id: tag.id, clause: Object.assign({ pl: "", en: "" }, tag.clause), topic: Object.assign({ pl: "", en: "" }, tag.topic), cmt: { pl: "", en: "" } }],
+        intentText: "" };
+      rows.push({ k, L, page: TOK.map((x) => P.vrValue(x, t, L)), desk: TOK.map((x) => ET.I.fill(x, { [L]: x }, false, L, ctx)) });
+    }
+    dropEngineText(ET);
+    const want = [["rezerwacja miejsca", "rezerwacja miejsca"], ["booking a seat", "booking a seat"], ["zmianą lotu", "zmianą lotu"], ["flight change", "flight change"]];
+    check(JSON.stringify(rows.map((r) => r.page)) === JSON.stringify(want) && rows.every((r) => JSON.stringify(r.page) === JSON.stringify(r.desk)),
+      "12d a scenario with one form in a language writes that form for both tokens there, never another language's, and each is what the"
+      + " pinned desk writes: " + JSON.stringify(rows));
+    const named = ["INTENT", "TOPIC", "Z", "ZONE"].map((n) => P.vrNameSaid(n, null));
+    const about = ["SCENARIO_INSTRUMENTAL", "SCENARIO_NOMINATIVE"].map((n) => { try { return P.__get("vrAbout")(n); } catch (e) { return null; } });
+    check(JSON.stringify(about) === JSON.stringify(["The chosen scenario in the instrumental", "The chosen scenario in the nominative"]),
+      "12f the list names the scenario's two tokens by the designer's labels, each its hint capitalised: " + JSON.stringify(about));
+    const NM = (n) => n + " was the name of Etiuda's scenario variable, so a team's own variable cannot take it. Choose another name.";
+    const namedPl = loadPage({ api, uiLang: "pl", vars: VARS }).page.__get("T")("{NAME} was the name of Etiuda's scenario variable, so a team's own variable cannot take it. Choose another name.", { NAME: "{INTENT}" });
+    check(JSON.stringify(named) === JSON.stringify([NM("{INTENT}"), NM("{TOPIC}"), NM("{Z}"), ""])
+          && namedPl === "{INTENT} to dawna nazwa zmiennej sytuacji w Etiudzie, więc własna zmienna zespołu nie może jej nosić. Należy wybrać inną nazwę.",
+      "12e a new variable named INTENT, TOPIC or Z is refused in the designer's sentence, which offers nothing in its place, in English and Polish; CONTROL: ZONE is free: "
+      + JSON.stringify(named));
+  }
+
+  /* ---- 12g. A VARIABLE'S z BEFORE THE INSTRUMENTAL AGREES AS THE DESK WRITES IT (rename review 9) -------------------------- */
+  {
+    const fresh = await S.newProject(root, "Scenario agreement", [{ code: "pl" }, { code: "en" }]);
+    const tag = (await S.addTag(fresh.dir, "request", { pl: "zmianą lotu" }, { en: "flight change" })).tag;
+    const { P } = pageIn("en");
+    Object.assign(P.S, { open: await wire(S.openProject(fresh.dir)), screen: "project", section: "variables", lang: "both" });
+    P.S.open.draft.variables = { list: [{ name: "WITHV", about: "", rules: [{ when: [], write: { pl: "z {SCENARIO_INSTRUMENTAL}", en: "with {SCENARIO_INSTRUMENTAL}" } }] }] };
+    const ET = await loadEngineText();
+    const t = { name: "Anna Kowalska", g: "f", day: 2, hm: [17, 20], intent: 0 };
+    const ctx = { clock: { minutes: 17 * 60 + 20, weekday: "2", date: "12-01" }, langs: ["pl", "en"], lang: "pl", vars: P.S.open.draft.variables,
+      greet: ET.G.greetTableOf(null), pax: t.name, role: "", agent: "Ola", gender: "f",
+      intents: [{ id: tag.id, clause: Object.assign({ pl: "", en: "" }, tag.clause), topic: Object.assign({ pl: "", en: "" }, tag.topic), cmt: { pl: "", en: "" } }],
+      intentText: "" };
+    const page = P.vrValue("{WITHV}", t, "pl"), desk = ET.I.fill("{WITHV}", { pl: "{WITHV}" }, false, "pl", ctx);
+    dropEngineText(ET);
+    check(page === "ze zmianą lotu" && page === desk,
+      "12g a variable's z before the scenario's instrumental is written ze where the desk writes it, in the Variables preview and Insert variable alike: "
+      + JSON.stringify({ page, desk }));
   }
 
   /* ---- 13. {PAX} RENAMED AS A CATALOG OPENS ------------------------------------------------------------------------------- */
@@ -569,7 +663,7 @@ async function main(argv) {
     const backRaw = fs.readFileSync(path.join(d2, DRAFT_FILE), "utf8");
     const again = await wire(S.openProject(d2));
     const keptOn = JSON.parse(fs.readFileSync(path.join(d2, "project.json"), "utf8")).namesKept === true;
-    check(/Replaced:.11.places \(3.cards, Variables\)\./.test(bar) && backRaw === rawBefore && again.renamed === null && keptOn
+    check(/Replaced:.11.places \(3.replies, Variables\)\./.test(bar) && backRaw === rawBefore && again.renamed === null && keptOn
           && fs.readFileSync(path.join(d2, DRAFT_FILE), "utf8") === rawBefore,
       "13c the undo bar says the change, its Undo puts the file back byte for byte, and the next open leaves it as the person chose: "
       + JSON.stringify({ bar, back: backRaw === rawBefore, again: again.renamed, still: fs.readFileSync(path.join(d2, DRAFT_FILE), "utf8") === rawBefore }));
@@ -722,6 +816,146 @@ async function main(argv) {
     }
   }
 
+  /* ---- 14. THE SCENARIO TOKENS' FORMER SPELLINGS RENAMED AS A CATALOG OPENS -------------------------------------------- */
+  {
+    const m = await S.newProject(root, "Old scenario tokens", [{ code: "pl" }, { code: "en" }]);
+    const d4 = m.dir;
+    const sh = (await S.addTag(d4, "shelf", { pl: "Dostawa", en: "Delivery" })).tag.id;
+    const add = async (title, pl, en, more) => {
+      const id = (await S.addCard(d4, sh, title, "x")).card.id;
+      await S.saveCard(d4, id, Object.assign({ body: { pl, en } }, more || {}));
+      return id;
+    };
+    const one = await add("Stara", "Pomoc z {INTENT}. Temat: {TOPIC:sprawa}. {Z} {INTENT}. Kod {{Z}} i {{INTENT}}.",
+      "Hello,{Z} {INTENT}. Re {Z}. About {TOPIC}. Keep {Z}\nnext {Z}{INTENT}. a{Z}b. Ask {Z} {Z} now. End {Z}",
+      { title: { pl: "Plan {Z}", en: "Plan {INTENT}" } });
+    const two = await add("Bloki", "x", "x", { replies: { shape: "alts", blocks: [{ label: { en: "Short", pl: "Krótko" },
+      text: { en: "Re {Z} {TOPIC}.", pl: "Dot. {Z}{INTENT}." } }] } });
+    const still = await add("Nowa", "Pomoc z {SCENARIO_INSTRUMENTAL}.", "About {SCENARIO_NOMINATIVE}.");
+    await S.saveVariables(d4, { list: [{ name: "SIGN", rules: [{ when: [], write: { pl: "piszemy z {INTENT}", en: "about {TOPIC}" } }] }] });
+    await S.saveFacts(d4, "Ask about {TOPIC}.");
+    const draftAt = () => JSON.parse(fs.readFileSync(path.join(d4, DRAFT_FILE), "utf8"));
+    const rawBefore = fs.readFileSync(path.join(d4, DRAFT_FILE), "utf8"), before = JSON.parse(rawBefore);
+    const quiet = await wire(S.openProject(d4, { noStamp: true }));
+    const r = await wire(S.openProject(d4));
+    const after = draftAt(), card = (id) => after.cards.find((c) => c.id === id);
+    const lintOld = ((r.lint && r.lint.rows) || []).filter((x) => /is no longer a token/.test(x.why));
+    check(!r.error && quiet.renamed === null && r.renamed && r.renamed.kind === "replace" && !r.renamed.names && r.renamed.cards === 2
+          && r.renamed.vars === 1 && !r.renamed.facts && r.changes === quiet.changes + 1
+          && card(one).body.pl === "Pomoc z {SCENARIO_INSTRUMENTAL}. Temat: {SCENARIO_NOMINATIVE:sprawa}. z {SCENARIO_INSTRUMENTAL}. Kod {{Z}} i {{INTENT}}."
+          && JSON.stringify(card(one).title) === JSON.stringify({ pl: "Plan {Z}", en: "Plan {INTENT}" })
+          && card(one).body.en === "Hello, {SCENARIO_INSTRUMENTAL}. Re. About {SCENARIO_NOMINATIVE}. Keep\nnext {SCENARIO_INSTRUMENTAL}. a b. Ask now. End"
+          && card(two).body.en === "[alt:Short]\nRe {SCENARIO_NOMINATIVE}." && card(two).body.pl === "[alt:Krótko]\nDot. z{SCENARIO_INSTRUMENTAL}."
+          && after.variables.list[0].rules[0].write.pl === "piszemy z {SCENARIO_INSTRUMENTAL}" && after.variables.list[0].rules[0].write.en === "about {SCENARIO_NOMINATIVE}"
+          && after.facts === "Ask about {TOPIC}." && JSON.stringify(card(still)) === JSON.stringify(before.cards.find((c) => c.id === still))
+          && lintOld.length === 0 && JSON.stringify(r.draft) === JSON.stringify(after),
+      "14a an open renames {INTENT}, {TOPIC} and their inline forms, and writes {Z} as z in Polish and deletes it elsewhere with one space"
+      + " beside it, never joining what had space between, where a desk fills"
+      + " them: replies, reply blocks and variables' words, as one change; a title, the quick facts and a doubled brace are left as written;"
+      + " an open that writes nothing renames nothing: "
+      + JSON.stringify({ quiet: quiet.renamed, renamed: r.renamed, one: card(one) && [card(one).body, card(one).title], facts: after.facts, two: card(two) && card(two).body, lintOld: lintOld.map((x) => x.why) }));
+    const { home, P } = pageIn("en");
+    P.landOn(r);
+    P.paintUndo();
+    const bar = text(home.node("#undo").innerHTML);
+    const line = P.__get("chgLine")({ did: r.renamed, cards: [] });
+    const plLine = pageIn("pl").P.__get("chgLine")({ did: r.renamed, cards: [] });
+    await P.ACTS["card-undo"]();
+    const backRaw = fs.readFileSync(path.join(d4, DRAFT_FILE), "utf8");
+    const kept = JSON.parse(fs.readFileSync(path.join(d4, "project.json"), "utf8")).namesKept === true;
+    const again = await wire(S.openProject(d4));
+    check(/^Replaced:.\d+.places \(2.replies, Variables\)\./.test(bar) && backRaw === rawBefore && !kept && again.renamed && again.renamed.cards === 2
+          && line.line === "Replaced “{INTENT}” with “{SCENARIO_INSTRUMENTAL}”; Replaced “{TOPIC}” with “{SCENARIO_NOMINATIVE}”; Replaced “{Z}” with “z”; Deleted “{Z}”"
+          && / Usunięto „\{Z\}”$/.test(plLine.line),
+      "14b the undo bar and Changes say the rename in the words of a replace, its Undo puts the file back byte for byte, and since no desk reads"
+      + " a former spelling the next open renames it again: " + JSON.stringify({ bar, line, plLine, back: backRaw === rawBefore, kept, again: again.renamed }));
+  }
+
+  /* ---- 14c. A SCENARIO'S FORMS ARE WRITTEN INTO A REPLY, SO THE OPEN RENAMES THEM TOO ------------------------------------ */
+  {
+    const m = await S.newProject(root, "Old scenario forms", [{ code: "pl" }, { code: "en" }]);
+    const file = path.join(m.dir, DRAFT_FILE), dd = JSON.parse(fs.readFileSync(file, "utf8"));
+    dd.tags = (dd.tags || []).concat([{ id: "t-old-forms", kind: "request", clause: { pl: "{Z} rezerwacją", en: "booking {INTENT:a|b}" },
+      topic: { pl: "Temat {TOPIC}", en: "{Z} Topic" }, action: { en: "noted {INTENT}" } }]);
+    fs.writeFileSync(file, JSON.stringify(dd, null, 1) + "\n");
+    const r = await wire(S.openProject(m.dir));
+    const t = ((r.draft && r.draft.tags) || []).find((x) => x.id === "t-old-forms") || {};
+    const lintOld = ((r.lint && r.lint.rows) || []).filter((x) => /is no longer a/.test(x.why));
+    const size = r.renamed ? pageIn("en").P.__get("chgLine")({ did: r.renamed, cards: [] }).size : null;
+    check(!r.error && r.renamed && r.renamed.scenarios === 1 && !r.renamed.cards && !r.renamed.vars && r.renamed.places === 5
+          && JSON.stringify([t.clause, t.topic, t.action]) === JSON.stringify([{ pl: "z rezerwacją", en: "booking {SCENARIO_INSTRUMENTAL:a|b}" },
+            { pl: "Temat {SCENARIO_NOMINATIVE}", en: "Topic" }, { en: "noted {SCENARIO_INSTRUMENTAL}" }])
+          && lintOld.length === 0 && size === "Scenarios",
+      "14c an open renames the former spellings in a scenario's instrumental, nominative and action as it does in a reply, and Changes counts"
+      + " Scenarios among the places: " + JSON.stringify({ renamed: r.renamed, forms: [t.clause, t.topic, t.action], lintOld: lintOld.map((x) => x.why), size }));
+  }
+
+  /* ---- 14d. A REPLY'S LABEL IS NOT RENAMED AS A CATALOG OPENS (rename review 10): the marker's line is no copyable text ----------- */
+  {
+    const m = await S.newProject(root, "Old label", [{ code: "en" }]);
+    const sh = (await S.addTag(m.dir, "shelf", { en: "Delivery" })).tag.id;
+    const id = (await S.addCard(m.dir, sh, "Labelled", "x")).card.id;
+    await S.saveCard(m.dir, id, { replies: { shape: "alts", blocks: [{ label: { en: "{Z}" }, text: { en: "A {Z} b" } }] } });
+    const r = await wire(S.openProject(m.dir));
+    const c = ((JSON.parse(fs.readFileSync(path.join(m.dir, DRAFT_FILE), "utf8")).cards) || []).find((x) => x.id === id) || {};
+    const old = ((r.lint && r.lint.rows) || []).filter((x) => /\{Z\}/.test(x.why)).map((x) => x.why);
+    check(c.body && c.body.en === "[alt:{Z}]\nA b" && old.length > 0,
+      "14d an open renames {Z} in a reply's text and leaves the label on its marker line as written, which Checks still names: "
+      + JSON.stringify({ body: c.body, label: c.replies && c.replies.blocks, old }));
+  }
+
+  /* ---- 15. A VARIABLE NAMED BY A FORMER SPELLING IS REACHED FROM ITS FINDING ------------------------------------------- */
+  {
+    const m = await S.newProject(root, "Old variable name", [{ code: "pl" }, { code: "en" }]);
+    const file = path.join(m.dir, DRAFT_FILE), dd = JSON.parse(fs.readFileSync(file, "utf8"));
+    dd.variables = { list: [{ name: "INTENT", rules: [{ when: [], write: { pl: "czymś", en: "something" } }] }] };
+    fs.writeFileSync(file, JSON.stringify(dd, null, 1) + "\n");
+    const open = await wire(S.openProject(m.dir));
+    const row = ((open.lint && open.lint.rows) || []).find((x) => /^variables INTENT: /.test(x.why)) || {};
+    const { P } = pageIn("en");
+    Object.assign(P.S, { open, screen: "project", section: "cards", lang: "both" });
+    const attrs = { "data-sec": row.go && row.go.section, "data-id": row.go && row.go.id, "data-fld": "", "data-l": "" };
+    try { P.ACTS.jump({ getAttribute: (k) => (k in attrs ? attrs[k] : null) }); } catch (e) { void e; }
+    check(row.severity === "error" && row.go && row.go.section === "variables" && row.go.id === "INTENT"
+          && P.S.section === "variables" && P.S.vr && P.S.vr.name === "INTENT",
+      "15a a variable named INTENT is an error whose Jump opens the variables page on that variable: "
+      + JSON.stringify({ why: row.why, go: row.go, section: P.S.section, vr: P.S.vr && P.S.vr.name }));
+  }
+
+  /* ---- 13l. A LONG INLINE FORMER SPELLING IS READ WHOLE BY THE LIVE NOTE (rename review 13): its fix keeps every word ------------- */
+  {
+    const { P } = pageIn("en");
+    const raw = "{INTENT:" + "a".repeat(34) + "}";
+    const toks = P.__get("mlTokens")("Hello " + raw + " there", P.__get("mlKnown")({}));
+    const fix = toks.length === 1 ? P.__get("mlRetired")(toks[0].raw, "en") : null;
+    const ck = ("seen " + raw).match(P.__get("CK_TOKEN"));
+    check(toks.length === 1 && toks[0].raw === raw && fix === "{SCENARIO_INSTRUMENTAL:" + "a".repeat(34) + "}" && !!ck && ck[0] === raw,
+      "13l a former inline spelling with a long argument is one token to the live note and the finding's jump, and its fix keeps all of it: "
+      + JSON.stringify({ toks: toks.map((x) => x.raw.length), fix, ck: ck && ck[0].length }));
+  }
+
+  /* ---- 16. A VARIABLE WRITES ONLY THE LANGUAGES THE CATALOG DECLARES (rename review 7) ------------------------------------ */
+  {
+    const m = await S.newProject(root, "English alone", [{ code: "en" }]);
+    const { P } = pageIn("en");
+    const open = await wire(S.openProject(m.dir));
+    Object.assign(P.S, { open, screen: "project", section: "variables", lang: "both", vr: { name: "NAME_NOMINATIVE" } });
+    P.__get("vrEdit")("NAME_NOMINATIVE", (d) => { d.rules[0].write = Object.assign({}, d.rules[0].write, { en: "X" }); });
+    await P.flushVars();
+    const wrote = (JSON.parse(fs.readFileSync(path.join(m.dir, DRAFT_FILE), "utf8")).variables || {}).list || [];
+    const langsWritten = [...new Set(wrote.flatMap((d) => (d.rules || []).flatMap((r) => Object.keys(r.write || {}))))];
+    const lintAfter = (((await wire(S.openProject(m.dir))).lint || {}).rows || []).filter((x) => /^variables /.test(x.why)).map((x) => x.why);
+    const two = await S.newProject(root, "Two then one", [{ code: "en" }, { code: "pl" }]);
+    const tf = path.join(two.dir, DRAFT_FILE), td = JSON.parse(fs.readFileSync(tf, "utf8"));
+    td.variables = { list: [{ name: "LINE", rules: [{ when: [], write: { en: "the line", pl: "infolinia" } }] }] };
+    fs.writeFileSync(tf, JSON.stringify(td, null, 1) + "\n");
+    await S.removeLang(two.dir, "pl", { confirm: true }).catch((e) => ({ error: e.message }));
+    const left = ((JSON.parse(fs.readFileSync(tf, "utf8")).variables || {}).list || [])[0] || {};
+    check(JSON.stringify(langsWritten) === '["en"]' && lintAfter.length === 0 && JSON.stringify(left.rules && left.rules[0].write) === '{"en":"the line"}',
+      "16a a built-in edited in an English-only catalog is written in English alone, and removing a language takes it off the variables'"
+      + " words: " + JSON.stringify({ langsWritten, lintAfter, left }));
+  }
+
   copyPlants({
     root: ROOT, self: fileURLToPath(import.meta.url), label: "variables-page", onlyVar: "VARIABLES_PAGE_ONLY", check,
     skip: (line) => { asserted++; process.stdout.write("  skip " + line + (PLANTS_OFF ? "" : " (plants on, yet skipped)") + "\n"); },
@@ -735,7 +969,26 @@ async function main(argv) {
       { mark: "note-not-change", leg: "13k", rel: "ui/app.js", line: "  const chgNote = () => false;" },
       { mark: "ml-near-polish", leg: "13i", rel: "ui/app.js", line: "    const drop = (set) => set;" },
       { mark: "lint-near-polish", leg: "13i", rel: "src/placeholders.mjs", line: "  const nearOf = tokens;" },
+      { mark: "scenario-form-instrumental", leg: "12d", rel: "ui/app.js", line: '    if (f === "clause") return w("clause", L);' },
+      { mark: "scenario-form-nominative", leg: "12d", rel: "ui/app.js", line: '    return w("topic", L) || w("topic", commentLangOf(S.open && S.open.draft, langs()));' },
+      { mark: "open-scenario-rename", leg: "14a", rel: "src/studio.mjs", line: "  if (false) {" },
+      { mark: "open-z-outside-polish", leg: "14a", rel: "src/studio.mjs", line: "        else { put = \"{Z}\"; }" },
+      { mark: "open-paired", leg: "14a", rel: "src/studio.mjs", line: "        if ((m[1] === \"Z\" && m[2] != null) || at < read) continue;" },
+      { mark: "open-z-space", leg: "14a", rel: "src/studio.mjs", line: '  if (ZCUT_SP.test(prev)) return [at, end, ""];' },
+      { mark: "open-scenario-forms", leg: "14c", rel: "src/studio.mjs", line: "  void 0;" },
+      { mark: "var-jump", leg: "15a", rel: "src/studio.mjs", line: "    void 0;" },
       { mark: "vr-name-gender", leg: "12c", rel: "ui/app.js", line: "    const firstVoc = L === \"pl\" && v.plVocative ? v.plVocative(first) : first;" },
+      { mark: "vr-new-asks", leg: "5j", rel: "ui/app.js", line: "" },
+      { mark: "vr-jump-asks", leg: "5j", rel: "ui/app.js", line: "      const keepDraft = false;" },
+      { mark: "vr-own-langs", leg: "16a", rel: "ui/app.js", line: "" },
+      { mark: "lang-off-variables", leg: "16a", rel: "src/studio.mjs", line: "" },
+      { mark: "open-label-kept", leg: "14d", rel: "src/studio.mjs", line: "" },
+      { mark: "vr-name-former", leg: "12e", rel: "ui/app.js", line: "    if (s !== was && ML_RETIRED[\"{\" + s + \"}\"]) return T(\"{OLD} is no longer a token. Write {NEW} in its place.\", { OLD: \"{\" + s + \"}\", NEW: ML_RETIRED[\"{\" + s + \"}\"] });" },
+      { mark: "vr-name-back", leg: "5r", rel: "ui/app.js", line: "      if (false) {" },
+      { mark: "vr-name-leave", leg: "5t", rel: "ui/app.js", line: "    if (false) return;" },
+      { mark: "vr-z-agrees", leg: "12g", rel: "ui/app.js", line: "    if (false) out = out;" },
+      { mark: "ml-token-long", leg: "13l", rel: "ui/app.js", line: "  const ML_TOKEN = /\\{([^{}\\r\\n]{1,40})\\}/g;" },
+      { mark: "ck-token-long", leg: "13l", rel: "ui/app.js", line: "  const CK_TOKEN = /\\{[^{}\\r\\n]{1,40}\\}/;" },
     ],
   });
 

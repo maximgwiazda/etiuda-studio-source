@@ -45,7 +45,7 @@ const ROOT = path.resolve(HERE, "..");
 const TOOL = path.join(ROOT, "tools", "release.mjs");
 const KEEP = process.argv.indexOf("--keep") > -1;
 /* The floor: every leg below runs, or the tally says so rather than reading as a short green. */
-const EXPECTED = 61;
+const EXPECTED = 74;
 
 let asserted = 0, failed = 0;
 /* A plant proof is not run under ETIUDA_PLANTS=off (rule 6): it is skipped by name and counted, so the floor still holds. */
@@ -93,6 +93,12 @@ async function makeApp(name, extra) {
   await createRequire(import.meta.url)("@electron/asar").createPackage(src, out);
   return out;
 }
+/* A LINUX PROCESS ON ANY HOST, for the release alone (15): process.platform reads linux, and on Windows the one command the release starts by
+   platform, /bin/sh, goes to cmd.exe as the win32 branch does. The gates' own children are ordinary processes. A no-op on a Linux host. */
+const LINUX_AS = path.join(APPS, "linux-as.cjs");
+fs.writeFileSync(LINUX_AS, 'if (process.platform === "win32") {\n  Object.defineProperty(process, "platform", { value: "linux" });\n'
+  + '  const cp = require("node:child_process"), spawn = cp.spawn;\n'
+  + '  cp.spawn = function (c, a, o) { return c === "/bin/sh" ? spawn("cmd.exe", ["/d", "/s", "/c", a[1]], o) : spawn.apply(this, arguments); };\n}\n');
 const APP_OK = await makeApp("ok", false);
 const APP_EXTRA = await makeApp("extra", true);
 const PUT_APP = asarFile => 'fs.mkdirSync(path.join(dist, "win-unpacked", "resources"), { recursive: true });\n'
@@ -115,6 +121,8 @@ function setupLab(kind, testScript) {
   /* tools/sellable.mjs reads a package's asar through it (the test service build). */
   const TS_TOOL = path.join(ROOT, "tools", "test-service.cjs");
   if (fs.existsSync(TS_TOOL)) fs.copyFileSync(TS_TOOL, path.join(lab, "tools", "test-service.cjs"));
+  /* tools/release.mjs asks its plan of tools/release-linux.mjs, which names the Linux test build's mark from tools/linux-test.cjs. */
+  for (const f of ["release-linux.mjs", "linux-test.cjs"]) fs.copyFileSync(path.join(ROOT, "tools", f), path.join(lab, "tools", f));
   /* It and electron-builder.js require the eSigner route's module (tools/esigner.cjs). */
   const ES_TOOL = path.join(ROOT, "tools", "esigner.cjs");
   if (fs.existsSync(ES_TOOL)) fs.copyFileSync(ES_TOOL, path.join(lab, "tools", "esigner.cjs"));
@@ -193,9 +201,13 @@ function runRelease(lab, argv, dist, runs, more, how) {
   if (how.edit) fs.appendFileSync(path.join(lab, how.edit), "// edited after the lab was committed\n");
   const env = Object.assign({}, process.env);
   for (const k of SIGNING_VARS) delete env[k];
+  /* Whatever host this runs on, the legs ask the release for the Windows plan they were written against, unless one names another. */
+  env.ETIUDA_RELEASE_PLATFORM = "win32";
+  /* how.linux: the release is started as a Linux process (LINUX_AS), not given the override, which a real run refuses on Windows. */
+  if (how.linux) delete env.ETIUDA_RELEASE_PLATFORM;
   for (const k of ["GIT_DIR", "GIT_INDEX_FILE", "GIT_WORK_TREE"]) delete env[k];
   if (how.bare) env.GIT_CEILING_DIRECTORIES = path.dirname(lab);
-  return spawnSync(process.execPath, ["tools/release.mjs"].concat(argv), {
+  return spawnSync(process.execPath, (how.linux ? ["--require", LINUX_AS] : []).concat(["tools/release.mjs"], argv), {
     cwd: lab,
     encoding: "utf8",
     env: Object.assign(env, more || {}, {
@@ -1021,6 +1033,91 @@ function main() {
     const runFP = runRelease(tsFP.lab, [], tsFP.dist, tsFP.runs);
     check(plantedFP !== bytesFP && runFP.status === 0, "14d with plant:release-ts-file put in another form the same package runs every gate green, exit " + runFP.status);
   }
+
+  /* ---- 15. ON LINUX THE PACKAGE GATE BUILDS TEST PACKAGES, AND THE WINDOWS GATES ARE NOT RUN --------- */
+  /* The plan is injected (ETIUDA_RELEASE_PLATFORM), so these legs run the same on any host; the package stub stands in for
+     tools/package.mjs on Linux and writes what that writes, named as the test build asks (tools/linux-test.cjs). */
+  const LIN = undefined, LINHOW = { linux: true };
+  const DEB = "Etiuda-Studio-Test-Linux-0.1.0-amd64.deb", IMG = "Etiuda-Studio-Test-Linux-0.1.0-x86_64.AppImage";
+  const linuxStub = (lab, body) => fs.writeFileSync(path.join(lab, "tools", "pkg-stub.mjs"),
+    REC("package") + 'import fs from "node:fs";\nimport path from "node:path";\n'
+    + 'const dist = process.env.ETIUDA_STUDIO_DIST;\nfs.mkdirSync(dist, { recursive: true });\n'
+    + 'fs.writeFileSync(path.join(dist, "ran-package"), process.env.ETIUDA_PACK_LINUX_TEST || "unset");\n'
+    + body + 'console.log("  ok   package stub");\n');
+  const BOTH = 'fs.writeFileSync(path.join(dist, ' + JSON.stringify(DEB) + '), "deb-bytes");\n'
+    + 'fs.writeFileSync(path.join(dist, ' + JSON.stringify(IMG) + '), "appimage-bytes");\n';
+  const lin = setupLab("linux", "ok.mjs");
+  linuxStub(lin.lab, BOTH);
+  const linRun = runRelease(lin.lab, [], lin.dist, lin.runs, LIN, LINHOW);
+  const linOut = combined(linRun);
+  const linBy = {};
+  for (const j of jsonLines(lin.runs)) linBy[j.line.gate] = j.line;
+  check(linRun.status === 0 && /Gates green/.test(linOut) && Object.keys(linBy).sort().join(",") === "package,test",
+    "15a on Linux the run is the test gate and the package gate, and no installer or packaged-launch gate: exit " + linRun.status
+    + ", gates " + Object.keys(linBy).sort().join(","));
+  check(fs.readFileSync(path.join(lin.dist, "ran-package"), "utf8") === "1" && !fs.existsSync(path.join(lin.lab, "ran-installer"))
+    && !fs.existsSync(path.join(lin.lab, "ran-packaged")) && installers(lin.dist).length === 0,
+    "15b the package script is handed ETIUDA_PACK_LINUX_TEST, and no installer or packaged launch is run");
+  const linPk = linBy.package && linBy.package.packages || [];
+  const sha = s => createHash("sha256").update(s).digest("hex");
+  check(linPk.length === 2 && linPk.some(p => p.name === DEB && p.sha256 === sha("deb-bytes") && p.bytes === 9)
+    && linPk.some(p => p.name === IMG && p.sha256 === sha("appimage-bytes") && p.bytes === 14) && linBy.package.countsFrom === "test packages",
+    "15c the package gate records each test package with its size and SHA-256, hashed here from the bytes the stub wrote");
+  check(/No scratch home on Linux/.test(linOut) && /stood down on Linux/.test(linOut) && !/The scratch home, which every gate inherits/.test(linOut)
+    && !fs.readdirSync(lin.root).some(d => /^etiuda-release-home-/.test(d)),
+    "15d no scratch home is made on Linux, and what is stood down is said");
+  check(/the Windows installer's and program's gates were not run/.test(linOut), "15e the closing line says the Windows gates were not run");
+  const linDry = setupLab("linux-dry", "ok.mjs");
+  linuxStub(linDry.lab, BOTH);
+  const linDryRun = runRelease(linDry.lab, ["--dry"], linDry.dist, linDry.runs, LIN, LINHOW);
+  check(linDryRun.status === 0 && !fs.existsSync(path.join(linDry.dist, "ran-package")), "15f --dry on Linux runs the test gate and builds nothing, exit " + linDryRun.status);
+  const linPlain = setupLab("linux-plain", "ok.mjs");
+  linuxStub(linPlain.lab, 'fs.writeFileSync(path.join(dist, "etiuda-studio-0.1.0-amd64.deb"), "x");\nfs.writeFileSync(path.join(dist, "etiuda-studio-0.1.0-x86_64.AppImage"), "x");\n');
+  const linPlainRun = runRelease(linPlain.lab, [], linPlain.dist, linPlain.runs, LIN, LINHOW);
+  check(linPlainRun.status === 2 && /not named as a test build/.test(combined(linPlainRun)), "15g packages with the ordinary names are refused at the package gate, exit " + linPlainRun.status);
+  const linNone = setupLab("linux-none", "ok.mjs");
+  linuxStub(linNone.lab, 'fs.writeFileSync(path.join(dist, ' + JSON.stringify(DEB) + '), "deb-bytes");\n');
+  const linNoneRun = runRelease(linNone.lab, [], linNone.dist, linNone.runs, LIN, LINHOW);
+  check(linNoneRun.status === 2 && /no fresh \.AppImage was written/.test(combined(linNoneRun)), "15h a run that writes no AppImage is refused, exit " + linNoneRun.status);
+  const linTs = setupLab("linux-ts", "ok.mjs");
+  linuxStub(linTs.lab, BOTH + 'fs.mkdirSync(path.join(dist, "linux-unpacked", "resources"), { recursive: true });\n'
+    + 'fs.writeFileSync(path.join(dist, "linux-unpacked", "resources", "test-service.json"), "{}\\n");\n');
+  const linTsRun = runRelease(linTs.lab, [], linTs.dist, linTs.runs, LIN, LINHOW);
+  check(linTsRun.status === 2 && /test-service\.json is in the package/.test(combined(linTsRun)), "15i a Linux package carrying a test service file is refused, exit " + linTsRun.status);
+  /* 15l, the asar's own fields: a Linux package whose app.asar carries etiudaTestService is refused with no loose file beside it. */
+  const asarSrc = path.join(lin.root, "linux-asar-src"), asarFile = path.join(lin.root, "linux-asar", "app.asar");
+  fs.mkdirSync(asarSrc, { recursive: true }); fs.mkdirSync(path.dirname(asarFile), { recursive: true });
+  fs.writeFileSync(path.join(asarSrc, "package.json"), JSON.stringify({ name: "etiuda-studio", etiudaTestService: { service: "https://etiuda.dev/licence-staging/v1/" } }));
+  /* @electron/asar's own packing, in a child so this block stays synchronous. */
+  spawnSync(process.execPath, ["-e", "require('@electron/asar').createPackage(process.argv[1], process.argv[2])", asarSrc, asarFile], { cwd: ROOT, encoding: "utf8" });
+  const putAsar = lab => linuxStub(lab, BOTH + 'fs.mkdirSync(path.join(dist, "linux-unpacked", "resources"), { recursive: true });\n'
+    + 'fs.copyFileSync(' + JSON.stringify(asarFile) + ', path.join(dist, "linux-unpacked", "resources", "app.asar"));\n');
+  const linAs = setupLab("linux-asar", "ok.mjs");
+  putAsar(linAs.lab);
+  const linAsRun = runRelease(linAs.lab, [], linAs.dist, linAs.runs, LIN, LINHOW);
+  check(linAsRun.status === 2 && /app\.asar carries the test service fields/.test(combined(linAsRun)),
+    "15l a Linux package whose asar carries the test service fields is refused at the package gate, exit " + linAsRun.status);
+  if (PLANTS_OFF) { plantsSkipped++; process.stdout.write("  skip 15m the planted release-ts-linux (ETIUDA_PLANTS=off)\n"); }
+  else {
+    const linAsP = setupLab("linux-asar-planted", "ok.mjs");
+    putAsar(linAsP.lab);
+    const toolLP = path.join(linAsP.lab, "tools", "release.mjs"), bytesLP = fs.readFileSync(toolLP, "utf8");
+    const plantedLP = bytesLP.replace(/\.concat\(testServiceProblems\(\{ resources: join\(DIST, "linux-unpacked", "resources"\) \}\)\); \/\* plant:release-ts-linux \*\//,
+      "; /* plant:release-ts-linux */");
+    fs.writeFileSync(toolLP, plantedLP);
+    const runLP = runRelease(linAsP.lab, [], linAsP.dist, linAsP.runs, LIN, LINHOW);
+    check(plantedLP !== bytesLP && runLP.status === 0, "15m with plant:release-ts-linux put in another form the same Linux package runs every gate green, exit " + runLP.status);
+  }
+  const linCust = setupLab("linux-customer", "ok.mjs");
+  linuxStub(linCust.lab, BOTH);
+  const linCustRun = runRelease(linCust.lab, ["--customer", "--dry"], linCust.dist, linCust.runs, LIN, LINHOW);
+  check(linCustRun.status === 5 && /not built on Linux/.test(combined(linCustRun)) && !fs.existsSync(path.join(linCust.dist, "ran-package")),
+    "15j a customer build on Linux stops as gate sellable, exit " + linCustRun.status + ", before anything is tested or built");
+  const winPlan = setupLab("win-plan", "ok.mjs");
+  const winPlanRun = runRelease(winPlan.lab, [], winPlan.dist, winPlan.runs);
+  check(winPlanRun.status === 0 && installers(winPlan.dist).length === 1 && fs.existsSync(path.join(winPlan.lab, "ran-installer"))
+    && /The scratch home, which every gate inherits/.test(combined(winPlanRun)) && !/stood down/.test(combined(winPlanRun)),
+    "15k the Windows plan on the same lab is as before: scratch home, installer and packaged launch, nothing stood down, exit " + winPlanRun.status);
 
   if (!KEEP) labs.push(APPS);
   /* A LAB STILL HELD IS SAID, not swallowed (board 801): tests/scratch.mjs retries and then names it. */

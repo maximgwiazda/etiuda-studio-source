@@ -63,13 +63,14 @@ import { standInD1 } from "./d1-stand-in.mjs";
 import { copyPlants } from "./plant-copy.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { uiCode, UI_TABLE } from "./ui-code.mjs";
+import { loadPage } from "./page-stand-in.mjs";
 
 const SELF = fileURLToPath(import.meta.url);
 const ROOT = path.resolve(path.dirname(SELF), "..");
 const SERVICE = path.join(ROOT, "service", "licence");
 const SCRATCH = path.join(ROOT, "scratch", "signin-renewal");
 const ONLY = process.env.SIGNIN_RENEWAL_ONLY || "";
-const EXPECTED = 58; /* + 2 (the plants handover-call-extra, handover-ho-assigned); + sr12e (a lead not freed moves to its own new key); 41 before sr12b and its five plants, sr12's lead-seat-studio, sr12c and its two plants, then sr12d and its three */
+const EXPECTED = 86; /* + sr18 and its seven plants (a sign-in ended from elsewhere); + sr16d and its two plants (the account button's dot for the sign-in); + sr16c and its plant (the daily check tells the page too); + sr16b and its three plants (the page told at once); + sr16 and its five plants (sign out everywhere, live); + 2 (the plants handover-call-extra, handover-ho-assigned); + sr12e (a lead not freed moves to its own new key); 41 before sr12b and its five plants, sr12's lead-seat-studio, sr12c and its two plants, then sr12d and its three */
 
 /* The pin's catalog-v2.js is an ES module in a folder whose package.json says CommonJS; read by its syntax, as
    tests/licence-service.mjs reads it. */
@@ -187,7 +188,7 @@ const db = standInD1(fs.readFileSync(path.join(SERVICE, "schema.sql"), "utf8"));
 const service = Core.makeService({ rules: W.RULES, roots: [ROOTK.public], clock: () => clock.now, fetch: jwksFetch });
 const env = { DB: db, SERVICE_KEY: SERVICEK.privateKey.export({ type: "pkcs8", format: "der" }).toString("hex"), DELEGATION: JSON.stringify(DELEGATION),
   HASH_KEY: crypto.randomBytes(32).toString("hex"), PROVIDERS: JSON.stringify([{ id: "microsoft", clientId: MS_CLIENT, service: MS_SERVICE }]) };
-/* The organisation's paid licence, one lead seat and five desk seats, admitting its tenant as admits keeps it (the keyed form,
+/* The organisation's paid licence of five seats, one per person, admitting its tenant as admits keeps it (the keyed form,
    restated with node's own HMAC: "etiuda-licence-org", then the provider and the tenant, a newline between each). */
 const ORG_KEYED = crypto.createHmac("sha256", Buffer.from(env.HASH_KEY, "hex")).update("etiuda-licence-org\nmicrosoft\n" + TENANT).digest("hex");
 const LICENCE_ID = Number(db.raw.prepare("INSERT INTO licences (key_hash, email_hash, org, seats, updates_until, paid_until, lead_seats) VALUES (?, ?, ?, ?, ?, ?, ?)")
@@ -215,7 +216,7 @@ globalThis.fetch = async () => { throw new Error("the runtime's fetch was called
 /* Studio: its key, its sealing, the provider it signs in with, and the files take() writes. */
 const LEAD = keyOf(crypto.generateKeyPairSync("ed25519").privateKey), OTHER = keyOf(crypto.generateKeyPairSync("ed25519").privateKey);
 const COLLEAGUE = keyOf(crypto.generateKeyPairSync("ed25519").privateKey);
-/* A colleague in the same tenant signs in for the licence's one lead seat, as Studio's signIn sends it. */
+/* A colleague in the same tenant signs in for a seat on the licence, as Studio's signIn sends it. */
 const colleagueSignsIn = async () => {
   const seed = crypto.randomBytes(32).toString("hex");
   return C.signIn(ask, COLLEAGUE, "microsoft", idToken({ sub: "colleague-person", nonce: await Q.signinNonce(COLLEAGUE.public, seed) }), clock.now, seed);
@@ -231,14 +232,16 @@ const ctx = () => ({ lead: LEAD.public, now: clock.now, licenceFile: path.join(S
 const io = { tokenAsk, ask, seal: (t) => C.sealRefresh(vault, t), unseal: (s) => vault.open(Buffer.from(String(s), "base64")) };
 const CODE_RE = /^[0-9A-HJKMNP-TV-Z]{16}$/;
 const sha = (s) => crypto.createHash("sha256").update(s).digest("hex");
-const leadSeat = () => db.raw.prepare("SELECT * FROM seats WHERE kind = 'lead' ORDER BY rowid LIMIT 1").get() || null;
+/* One seat per person: the lead's is the seat of the person signed in as "lead-person", keyed as LEAD_PERSON is. */
+const personKeyed = (sub) => crypto.createHmac("sha256", Buffer.from(env.HASH_KEY, "hex")).update(["etiuda-licence-person", "https://login.microsoftonline.com/" + TENANT + "/v2.0", sub].join("\n")).digest("hex");
+const leadSeat = () => db.raw.prepare("SELECT * FROM seats WHERE person = ?").get(LEAD_PERSON) || null;
 /* What the shell keeps of the activation (licence-service.json), as licenceAct writes it for a sign-in. */
 let st = null;
 const seatsListed = async () => {
   const t = clock.now + Math.floor(Math.random() * 1000);
   const r = JSON.parse(Buffer.from((await ask("seat/list", Buffer.from(JSON.stringify({ lead: LEAD.public, t,
     sig: crypto.sign(null, Buffer.from(Q.seatListBytes({ lead: LEAD.public, t })), LEAD.privateKey).toString("hex") })))).bytes).toString("utf8"));
-  return r && r.counts && r.counts.lead ? r.counts.lead.held : "none";
+  return r && r.counts && Number.isInteger(r.counts.held) ? r.counts.held : "none";
 };
 
 /* ---- the scenario ------------------------------------------------------------------------------------------------- */
@@ -323,7 +326,7 @@ await leg("sr5", "a desk signs its person in to the service itself: seated, with
   clock.now += 5 * MIN;
   const renewal = await deskCall(idToken({ sub: "desk-person" }), deskPair);
   const elsewhere = await deskCall(idToken({ sub: "desk-person" }), otherPair);
-  const seat = db.raw.prepare("SELECT proved_at FROM seats WHERE kind = 'desk' ORDER BY rowid LIMIT 1").get();
+  const seat = db.raw.prepare("SELECT proved_at FROM seats WHERE person = ?").get(personKeyed("desk-person"));
   /* What the lead's Studio makes of the seat.json the desk writes. */
   const cert = renewal.certificate || {};
   const take = (doc, o) => D.checkSeat(doc, Object.assign({ desk, deskKey: deskPub, ref: st.licenceRef, now: clock.now, trustedKey: ROOTK.public }, o || {}));
@@ -344,17 +347,26 @@ await leg("sr6", "the provider refusing while the proof is only due changes noth
   const a = await C.quietCheck(ask, LEAD, clock.now);
   const before = JSON.stringify(st);
   const after = await C.afterCheck(io, MS, a, st, LEAD, () => clock.now);
-  const ok = a.ok === true && a.proof === "due" && after.answer === a && JSON.stringify(after.state) === before;
+  /* Unchanged but for what the check's own answer says afresh (keepWho: the licences administered and their seats held among them). */
+  const kept = C.keepWho(JSON.parse(before), a);
+  delete kept.signinNoLicence;
+  const ok = a.ok === true && a.proof === "due" && after.answer === a && JSON.stringify(after.state) === JSON.stringify(kept)
+    && after.state.refreshSealed === st.refreshSealed && !!st.refreshSealed && after.state.signinAsk === undefined;
   st = after.state;
   /* The shell takes the check's own answer, as it would any ok check. */
   if (after.answer.ok === true) await C.take(after.answer, ctx());
-  return { ok, said: [a.ok ? "ok" : a.reason, "proof:" + a.proof, after.answer === a ? "check-taken" : "OTHER", JSON.stringify(after.state) === before ? "unchanged" : "CHANGED"].join(" ") };
+  return { ok, said: [a.ok ? "ok" : a.reason, "proof:" + a.proof, after.answer === a ? "check-taken" : "OTHER", JSON.stringify(after.state) === JSON.stringify(kept) ? "unchanged" : "CHANGED"].join(" ") };
 });
 
 await leg("sr7", "at day 30 the check answers \"signin\", the seat stops counting (a colleague refused a minute before takes it now), the seal is forgotten and the cover asks the lead, the licence file where it was and active", async () => {
   const proved = leadSeat().proved_at;
   licenceBytes = fs.existsSync(ctx().licenceFile) ? fs.readFileSync(ctx().licenceFile, "utf8") : "";
   clock.now = proved + 30 * DAY - MIN;
+  /* One seat per person: the licence is made full a minute before, the seats it counts then being all it has, so the colleague is refused. */
+  const was = db.raw.prepare("SELECT seats FROM licences WHERE id = ?").get(LICENCE_ID).seats;
+  const full = db.raw.prepare("SELECT COUNT(*) AS n FROM seats s JOIN licences l ON l.id = s.licence WHERE s.licence = ? "
+    + "AND s.seen_at > ? - l.grace_days * ? AND s.proved_at > ?").get(LICENCE_ID, clock.now, DAY, clock.now - 30 * DAY).n;
+  db.raw.prepare("UPDATE licences SET seats = ? WHERE id = ?").run(full, LICENCE_ID);
   const before = await seatsListed();
   const colleagueBefore = await colleagueSignsIn();
   clock.now = proved + 30 * DAY;
@@ -362,17 +374,18 @@ await leg("sr7", "at day 30 the check answers \"signin\", the seat stops countin
   const after = await C.afterCheck(io, MS, a, st, LEAD, () => clock.now);
   /* The lapsed owner lists nothing now (seat/list needs a proved seat), so the count is read as the service's seatCounts reads it. */
   const ownerList = await seatsListed();
-  const counted = db.raw.prepare("SELECT COUNT(*) AS n FROM seats s JOIN licences l ON l.id = s.licence WHERE s.licence = ? AND s.kind = 'lead' "
-    + "AND s.seen_at > ? - l.grace_days * ? AND s.proved_at > ?").get(LICENCE_ID, clock.now, DAY, clock.now - 30 * DAY).n;
+  const counted = db.raw.prepare("SELECT COUNT(*) AS n FROM seats s JOIN licences l ON l.id = s.licence WHERE s.licence = ? AND s.person = ? "
+    + "AND s.seen_at > ? - l.grace_days * ? AND s.proved_at > ?").get(LICENCE_ID, LEAD_PERSON, clock.now, DAY, clock.now - 30 * DAY).n;
   clock.now += MIN;
   const colleagueAfter = await colleagueSignsIn();
+  db.raw.prepare("UPDATE licences SET seats = ? WHERE id = ?").run(was, LICENCE_ID);
   const file = fs.existsSync(ctx().licenceFile) ? fs.readFileSync(ctx().licenceFile, "utf8") : "";
   const kept = await L.licenceState(L.readLicenceFile(ctx().licenceFile), { file: ctx().licenceFile, trustedKey: ROOTK.public, now: new Date(clock.now).toISOString() });
-  return { ok: before === 1 && a.ok === false && a.reason === "signin" && after.answer.reason === "signin-ask" && after.state.signinAsk === true
+  return { ok: full >= 1 && before === full && a.ok === false && a.reason === "signin" && after.answer.reason === "signin-ask" && after.state.signinAsk === true
     /* No licence file is there to stay, since the licence file goes as an everyday entitlement; it was the file where it was, and active. */
     && after.state.refreshSealed === undefined && after.state.by === "signin" && counted === 0 && ownerList === "none" && file === licenceBytes && file === ""
     && kept.status === "none" && colleagueBefore.reason === "signin-full" && colleagueAfter.ok === true,
-  said: ["counted-before:" + before, "check:" + (a.ok ? "ok" : a.reason), "after:" + after.answer.reason, "ask:" + after.state.signinAsk,
+  said: ["counted-before:" + before + "/" + full, "check:" + (a.ok ? "ok" : a.reason), "after:" + after.answer.reason, "ask:" + after.state.signinAsk,
     "seal:" + (after.state.refreshSealed === undefined ? "forgotten" : "KEPT"), "counted:" + counted, "owner-list:" + ownerList, "licence-file:" + (file === licenceBytes ? "unchanged" : "CHANGED"),
     "licence:" + kept.status, "colleague-before:" + (colleagueBefore.ok ? "SEATED" : colleagueBefore.reason), "colleague-after:" + (colleagueAfter.ok ? "seated" : colleagueAfter.reason)].join(" ") };
 });
@@ -562,7 +575,7 @@ await leg("sr11", "its team on the pinned relay: Studio's lead channel and its s
   return { ok: made.status === 200 && enrol.status === 200 && opened && !bare && told.indexOf("refused") >= 0 && /^[0-9a-f]{64}$/.test(states) && statesBare === "" && memberSessionAsPinned(member.status),
     said: ["made " + made.status, "lead channel " + opened + "/" + bare, "states " + (states ? "session" : "none") + "/" + (statesBare ? "session" : "none"), "member " + member.status, "pin knows the mark " + PIN_MEMBER].join(" ") };
 });
-await leg("sr12", "the role removed: the renewal answers no-role, which the client keeps; once a colleague proved past the lead's certificate, its sessions are refused; Account says it in the desk's words, Polish too", async () => {
+await leg("sr12", "the role removed: the renewal answers no-role, which the client keeps, and one holding the Agent role alone is taken; once a colleague proved past the lead's certificate, its sessions are refused; Account says it in the desk's words, Polish too", async () => {
   /* The provider renews the refresh token with a token that no longer carries the role. */
 
 
@@ -586,14 +599,15 @@ await leg("sr12", "the role removed: the renewal answers no-role, which the clie
   const hc = JSON.parse((await postRelay("/t/" + RT + "/hello", {})).bytes.toString("utf8")).challenge;
   const ch = await postRelay("/t/" + RT + "/session", { challenge: hc, key: cm, pub: CK.public, seat: coCert, sig: crypto.sign(null, R2.core.helloBytes(RT, hc, cm), CK.privateKey).toString("hex") });
   const refused = await Rl.leadSession({ request: relayReq, url: RELAY_URL, rt: RT, open: eopen, seat: () => est.seatCerts.lead });
-  /* The same renewal where the token holds the Agent role and not the Lead's: its own words, kept as a removal alike. */
+  /* The same renewal where the token holds the Agent role and not the Lead's: one seat per person, so Etiuda.Agent seats a Studio as it
+     seats a desk, and the renewal is taken with no removal kept. */
   const back = await eSignIn(["Etiuda.Lead"]);
   const afterAgent = await C.afterCheck(Object.assign({}, io, { ask: managedAsk(ELEAD, "entra-lead", ["Etiuda.Agent"]), member: () => EMEMBER.public, tokenAsk: async (url, form) => {
     const fm = new URLSearchParams(Buffer.from(form).toString("utf8"));
     if (fm.get("grant_type") !== "refresh_token") return tokenAsk(url, form);
     return { status: 200, bytes: Buffer.from(JSON.stringify({ token_type: "Bearer", id_token: idToken({ sub: "entra-lead", tid: TENANT2 }), refresh_token: "rt-entra-3" })) };
   } }), MS, { ok: true, proof: "due" }, Object.assign({}, est, { refreshSealed: C.sealRefresh(vault, "rt-entra") }), ELEAD, () => clock.now);
-  const agentKept = back.ok === true && afterAgent.state.signinNoRole === true;
+  const agentKept = back.ok === true && afterAgent.answer.ok === true && afterAgent.state.signinNoRole === undefined;
   const appText = uiCode(ROOT, { except: [UI_TABLE] }), lang = fs.readFileSync(path.join(ROOT, "ui", "lang.js"), "utf8");
   const words = ["Your organisation no longer gives this account access to Etiuda.", "This account's sign-in needs renewing."];
   const pl = ["Organizacja nie przyznaje już temu kontu dostępu do Etiudy.", "Logowanie tego konta wymaga odnowienia."];
@@ -601,7 +615,7 @@ await leg("sr12", "the role removed: the renewal answers no-role, which the clie
   const wired = /seat: \(\) => leadSeatNow\(\)/.test(shell) && /return seatCertNow\("lead"\) \|\| seatCertNow\("studio"\)/.test(shell) && /seat: \(\) => seatCertNow\("member"\)/.test(shell) && /seat: x\.seat, seatRenew: x\.seatRenew/.test(mem)
     && /relaySeat: st\.by === "signin" && relaySeatRefused\.size \? \(st\.signinNoRole === true \? "removed" : "renew"\)/.test(shell);
   return { ok: lost.signinNoRole === true && agentKept && co.ok === true && ch.status === 200 && refused === "" && words.every((w) => appText.indexOf(w) > 0 && lang.indexOf(w) > 0) && pl.every((w) => lang.indexOf(w) > 0) && wired,
-    said: ["renewal " + (after2.answer.ok ? "ok" : after2.answer.reason), "noRole " + lost.signinNoRole, "agent " + back.ok + " " + afterAgent.state.signinNoRole, "colleague " + (co.ok ? "ok" : co.reason), "colleague session " + ch.status,
+    said: ["renewal " + (after2.answer.ok ? "ok" : after2.answer.reason), "noRole " + lost.signinNoRole, "agent " + back.ok + " " + (afterAgent.answer.ok ? "ok" : afterAgent.answer.reason) + " " + afterAgent.state.signinNoRole, "colleague " + (co.ok ? "ok" : co.reason), "colleague session " + ch.status,
       "lead session " + (refused ? "opened" : "refused"), "wired " + wired].join(" ") };
 });
 
@@ -659,7 +673,7 @@ const shellFn = (text, name) => {
 await leg("sr12c", "an administrator's Studio holds no lead seat: no certificate goes with its calls, the relay refuses them for the seat in Studio's words, and its renewal asks nothing; the grant and the create carry the lead's certificate, a door refused for it asks a renewal, and a sync says that refusal once", async () => {
   const shell = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8").replace(/\r\n/g, "\n");
   let held = null;
-  const leadSeatNowOf = new Function("readServiceState", shellFn(shell, "seatCertNow") + shellFn(shell, "leadSeatNow") + "return leadSeatNow;")(() => held);
+  const leadSeatNowOf = new Function("readServiceState", "asLead", shellFn(shell, "seatCertNow") + shellFn(shell, "leadSeatNow") + "return leadSeatNow;")(() => held, { getStore: () => null });
   held = Object.assign({}, est, { by: "signin" });
   const signedIn = leadSeatNowOf() === est.seatCerts.lead;
   held = { by: "admin", provider: "microsoft", lead: ELEAD.public, adminCard: { org: "Org" } };
@@ -743,7 +757,7 @@ db.raw.prepare("INSERT INTO admits (licence, provider, org) VALUES (?, ?, ?)").r
 await leg("sr12e", "a lead not freed moves its team to its own new key through Studio's handover, ordinary and Entra, the shell's runHandover held to the calls and values the leg makes: signed in on key A it makes its team and opens its session there, signed in again on key B its handover carries B's lead certificate as the shell's leadSeatNow gives it and B's grant, the pinned relay hands the team to B, and B's session opens", async () => {
   const shell = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8").replace(/\r\n/g, "\n");
   const seatsHeld = { st: null };
-  const leadSeatNowOf = new Function("readServiceState", shellFn(shell, "seatCertNow") + shellFn(shell, "leadSeatNow") + "return leadSeatNow;")(() => seatsHeld.st);
+  const leadSeatNowOf = new Function("readServiceState", "asLead", shellFn(shell, "seatCertNow") + shellFn(shell, "leadSeatNow") + "return leadSeatNow;")(() => seatsHeld.st, { getStore: () => null });
   const fresh = () => keyOf(crypto.generateKeyPairSync("ed25519").privateKey);
   const openOf = (k) => ({ keyId: keyId(k), public: k.public, privateKey: k.privateKey });
   const signIns = {
@@ -772,12 +786,12 @@ await leg("sr12e", "a lead not freed moves its team to its own new key through S
   const bare = (s) => s.replace(/\/\* plant:[A-Za-z0-9_-]+ \*\//g, "").replace(/\s+/g, " ").trim();
   const WHOLE = ["Rl.handoverLead({", "request,", "url: ho.url,", "rt: ho.rt,", "newKeyId: ho.newKeyId,", "newPub: ho.newPub,", "t: Date.now(),",
     "oldOpen: oldKey.opened,", "grant: ho.grant,", "seat: () => leadSeatNow(),", "leadRole: () => leadRoleNow()"].join(" ");
-  const litAt = run.indexOf("const ho = {"), litEnd = litAt < 0 ? -1 : run.indexOf("\n    };\n", litAt);
+  const litAt = run.indexOf("const ho = {"), litEnd = litAt < 0 || run.slice(litAt).search(/\n[ \t]*\};\n/) < 0 ? -1 : litAt + run.slice(litAt).search(/\n[ \t]*\};\n/);
   const between = litEnd < 0 || callAt < litEnd ? null : run.slice(litEnd, callAt + call.length);
   const wholeCall = bare(call) === WHOLE;
   const noAssign = between !== null && !/\bho\s*(\.\w+|\[[^\]]*\])?\s*=(?!=)|Object\.assign\(\s*ho\b/.test(between);
   const sessionAt = run.indexOf("Rl.leadSession({ request, url: ho.url, rt: ho.rt, open: currentOpen, seat: () => leadSeatNow() })");
-  const shellRuns = wholeCall && noAssign && ["let grant = Rl.readGrant(currentKeyFile);", "newPub: currentKeyDoc.public,", "newKeyId: currentKeyDoc.keyId,", "      grant,\n"].every((x) => run.indexOf(x) > 0)
+  const shellRuns = wholeCall && noAssign && ["let grant = Rl.readGrant(currentKeyFile);", "newPub: currentKeyDoc.public,", "newKeyId: currentKeyDoc.keyId,"].every((x) => run.indexOf(x) > 0) && /\n[ \t]*grant,\n/.test(run)
     && sessionAt > 0 && callAt > sessionAt
     && ["newKeyId: ho.newKeyId,", "newPub: ho.newPub,", "oldOpen: oldKey.opened,", "grant: ho.grant,", "seat: () => leadSeatNow()"].every((x) => call.indexOf(x) > 0);
   const out = { shellRuns }, okOf = [shellRuns];
@@ -910,11 +924,328 @@ await leg("sr15", "the service asks a fresh proof of a certificate the old paid 
       "cert until " + certDay(after.state)].join(" ") };
 });
 
+/* ---- SIGN OUT EVERYWHERE, LIVE: Studio's half ----------------------------------------------------------------------------------------------
+   A Studio online on a team, signed out everywhere by its licence's owner: the relay ends its sessions and refuses its certificates at the
+   service's freed notice (the engine's relay-seats s36a and s36b), and its channel tells the shell "refused" at its next cycle. The shell's own
+   relaySeatTold, seatRenewNow and seatRenewStep are run here over this file's service, the throttle stamped by a renewal ten minutes before. */
+const MAIN_TEXT = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
+const mainFn = (name) => {
+  let at = MAIN_TEXT.indexOf("\nfunction " + name + "(");
+  if (at < 0) at = MAIN_TEXT.indexOf("\nasync function " + name + "(");
+  return at < 0 ? "" : MAIN_TEXT.slice(at + 1, MAIN_TEXT.indexOf("\n}\n", at) + 2);
+};
+const mainLine = (head) => { const at = MAIN_TEXT.indexOf("\n" + head); return at < 0 ? "" : MAIN_TEXT.slice(at + 1, MAIN_TEXT.indexOf("\n", at + 1)); };
+/** The shell's seat functions over `box` (box.st the service state kept, box.key the Studio's key), the provider this file's. */
+function seatShell(box) {
+  const stands = { Date: { now: () => clock.now }, readServiceState: () => box.st, writeServiceState: (s) => { box.st = s; },
+    licenceClient: async () => Object.assign({}, C, { providerOf: () => MS }), leadOpen: async () => box.key, signInIo: async () => io,
+    accountRenewed: async () => {}, replacingNext: () => "", followSignal: () => {}, licenceSignal: () => { box.signals = (box.signals || 0) + 1; } };
+  const names = Object.keys(stands);
+  const text = [mainLine("const SEAT_RENEW_MS"), mainLine("const SEAT_TAKEN_FRESH_MS"), "let seatRenewAt = 0, seatTakenAt = 0;", "const relaySeatRefused = new Set();"]
+    .concat(["seatCertNow", "sameSignIn", "seatRenewStep", "seatRenewNow", "relaySeatTold", "seatTaken"].map(mainFn)).join("\n")
+    + "\nreturn { relaySeatTold, seatRenewNow };";
+  return new Function(...names, text)(...names.map((n) => stands[n]));
+}
+/** The owner `key` signs `persons` (by their pseudonyms on licence `id`) out everywhere, naming licence `id` by its public reference, as
+ *  every administrative act names its licence (the gate admits on that licence alone). */
+const signOutEverywhere = (key, persons, id) => {
+  const t = clock.now + Math.floor(Math.random() * 1000), licence = refOfLicence(id);
+  return ask("person/signout", Buffer.from(JSON.stringify({ persons, lead: key.public, t, licence, sig: crypto.sign(null, Buffer.from(Q.personSignoutBytes({ persons, lead: key.public, t, licence })), key.privateKey).toString("hex") })));
+};
+const refOfLicence = (id) => crypto.createHmac("sha256", Buffer.from(env.HASH_KEY, "hex")).update("etiuda-licence-ref\n" + id).digest("hex").slice(0, 32);
+const personOf = (sub, tid) => crypto.createHmac("sha256", Buffer.from(env.HASH_KEY, "hex")).update(["etiuda-licence-person", "https://login.microsoftonline.com/" + tid + "/v2.0", sub].join("\n")).digest("hex");
+const personOut = (id, person) => crypto.createHmac("sha256", Buffer.from(env.HASH_KEY, "hex")).update("etiuda-licence-person-out\n" + id + "\n" + person).digest("hex");
+/** Until `done()` or a second of the process's own time: the shell's renewal runs on its own, as the channel's onSeat leaves it. */
+const settled = async (done) => { for (let i = 0; i < 200 && !done(); i++) await new Promise((r) => setTimeout(r, 5)); return done(); };
+
+await leg("sr16", "sign out everywhere, live: a Studio online on a team it leads, a renewal asked ten minutes before, whose relay refuses its certificate thirty seconds after its owner signs it out everywhere, renews at once past the hour, and the service's signin asks it to sign in (the seal forgotten) and tells the page, once; signed in again and signed out everywhere again five minutes later, on a team it follows, the same; every other refusal keeps the hour (one met just after a renewal asks none, and of two after reopened sessions only the first asks)", async () => {
+  clock.now = T0 + 200 * DAY;
+  const tid = "ffff1111-2222-aaaa-3333-bbbb44445555", sub = "so-live", { key, st: st0 } = await trialLead(sub, tid);
+  clock.now += DAY;
+  await attachPaid("so-live-buy", st0.signinCode, tid, clock.now + 365 * DAY);
+  const box = { st: (await renewNow(st0, key)).state, key }, sh = seatShell(box);
+  const lic = db.raw.prepare("SELECT id FROM licences WHERE owner = ? AND paid_until > ?").get(personOf(sub, tid), clock.now);
+  const seatedFirst = seatedOn(box.st, key);
+  clock.now += 10 * MIN;
+  await sh.seatRenewNow();
+  const round = async (team, after) => {
+    clock.now += after;
+    const out = await signOutEverywhere(key, [personOut(lic && lic.id, personOf(sub, tid))], lic && lic.id);
+    clock.now += 30 * 1000;
+    provider.asked.length = 0;
+    sh.relaySeatTold(team, "refused");
+    const asked = await settled(() => box.st.signinAsk === true);
+    return { out: out.status, renewed: provider.asked.join(","), asked, sealed: !!box.st.refreshSealed, told: box.signals || 0 };
+  };
+  const led = await round("t-led", 10 * MIN);
+  /* Signed in again on this computer, the led team's channel opening on the certificate that brings. */
+  clock.now += MIN;
+  const seed = crypto.randomBytes(32).toString("hex");
+  const again = await C.signIn(ask, key, "microsoft", idToken({ sub, tid, nonce: await Q.signinNonce(key.public, seed) }), clock.now, seed);
+  provider.refresh.set("rt-" + sub + "-2", sub);
+  box.st = Object.assign({ by: "signin", provider: "microsoft", lead: key.public, checked: clock.now, tried: clock.now, refreshSealed: C.sealRefresh(vault, "rt-" + sub + "-2") }, C.keepWho({}, again));
+  sh.relaySeatTold("t-led", "open");
+  const signedIn = again.ok === true && seatedOn(box.st, key);
+  const followed = await round("t-followed", 5 * MIN);
+  /* Every other refusal keeps the hour: signed in again two hours on, a refusal met five seconds after a renewal asks none; one after a
+     reopened session asks one, which the service answers with a certificate; another after the next reopened session asks none. */
+  clock.now += 2 * 60 * MIN;
+  const seed3 = crypto.randomBytes(32).toString("hex");
+  const third = await C.signIn(ask, key, "microsoft", idToken({ sub, tid, nonce: await Q.signinNonce(key.public, seed3) }), clock.now, seed3);
+  provider.refresh.set("rt-" + sub + "-3", sub);
+  box.st = Object.assign({ by: "signin", provider: "microsoft", lead: key.public, checked: clock.now, tried: clock.now, refreshSealed: C.sealRefresh(vault, "rt-" + sub + "-3") }, C.keepWho({}, third));
+  sh.relaySeatTold("t-followed", "open");
+  const refusedAgain = async (gap) => {
+    clock.now += gap;
+    provider.asked.length = 0;
+    sh.relaySeatTold("t-other", "refused");
+    await settled(() => provider.asked.length > 0 && !!box.st.seatCerts);
+    await settled(() => false);
+    sh.relaySeatTold("t-other", "open");
+    return provider.asked.join(",");
+  };
+  await sh.seatRenewNow();
+  const others = { fresh: await refusedAgain(5000), first: await refusedAgain(2 * MIN), next: await refusedAgain(2 * MIN), sealed: !!box.st.refreshSealed, ask: box.st.signinAsk === true, told: box.signals || 0 };
+  const ok = !!lic && seatedFirst && led.out === 200 && led.renewed === "refresh_token" && led.asked && !led.sealed && led.told === 1
+    && signedIn && followed.out === 200 && followed.renewed === "refresh_token" && followed.asked && !followed.sealed && followed.told === 2
+    && others.told === 2 && third.ok === true && others.fresh === "" && others.first === "refresh_token" && others.next === "" && others.sealed && !others.ask;
+  return { ok, said: JSON.stringify({ licence: !!lic, seatedFirst, led, signedIn, followed, others }) };
+});
+
+/** The shell's own licenceStep over `box` {st, key, signals}, the service asked through `door` (else ask). */
+function checkShell(box, door) {
+  const stands = { Date: { now: () => clock.now }, readServiceState: () => box.st, writeServiceState: (x) => { box.st = x; },
+    licenceClient: async () => Object.assign({}, C, { providerOf: () => MS }), leadOpen: async () => box.key, leadPub: async () => box.key.public,
+    signInIo: async () => Object.assign({}, io, door ? { ask: door } : {}), accountRenewed: async () => {}, keyEndOwedStep: async () => {}, revokedSerialNow: async () => 0, keepRevokedSerial: async () => {},
+    licenceCtx: async () => ctx(), wire: { licenceRequest: door || ask }, process: { stderr: { write: () => true } }, seatedNow: async () => false,
+    seatRenewNow: async () => {}, leadStoreLook: () => {}, relaySync: () => {}, relayBusy: false, erasedStep: async () => {},
+    licenceSignal: () => { box.signals++; } };
+  const names = Object.keys(stands);
+  return new Function(...names, mainFn("sameSignIn") + "\n" + mainFn("licenceStep") + "\nreturn licenceStep;")(...names.map((n) => stands[n]));
+}
+/* The daily check tells the page the same way: signed out everywhere with no relay to say so, the shell's own licenceStep, forced as Check
+   now forces it, meets the service's signin, asks for the sign-in and sends the one licence signal. */
+await leg("sr16c", "the daily check tells the page as the renewal does: a Studio signed out everywhere whose own check meets the service's signin asks for the sign-in (the seal forgotten) and sends the page the same licence signal, once", async () => {
+  clock.now = T0 + 230 * DAY;
+  const tid = "abab1111-2222-cdcd-3333-efef44445555", sub = "so-daily", { key, st: st0 } = await trialLead(sub, tid);
+  clock.now += DAY;
+  await attachPaid("so-daily-buy", st0.signinCode, tid, clock.now + 365 * DAY);
+  const box = { st: (await renewNow(st0, key)).state, key, signals: 0 };
+  const lic = db.raw.prepare("SELECT id FROM licences WHERE owner = ? AND paid_until > ?").get(personOf(sub, tid), clock.now);
+  clock.now += 10 * MIN;
+  const out = await signOutEverywhere(key, [personOut(lic && lic.id, personOf(sub, tid))], lic && lic.id);
+  clock.now += MIN;
+  const step = checkShell(box);
+  provider.asked.length = 0;
+  const got = await step(true);
+  const ok = !!lic && out.status === 200 && !!got && got.reason === "signin-ask" && box.st.signinAsk === true && !box.st.refreshSealed
+    && provider.asked.join(",") === "refresh_token" && box.signals === 1;
+  return { ok, said: JSON.stringify({ licence: !!lic, out: out.status, check: got && (got.reason || got.plan), asked: box.st.signinAsk === true, sealed: !!box.st.refreshSealed,
+    renewed: provider.asked.join(","), signals: box.signals }) };
+});
+
+/* The page learns it at once: an Account page open when the shell's signal comes reads the licence again and asks for the sign-in, with
+   no visit elsewhere; the shell sends the signal, the preload hears it and boot hands it the handler. */
+await leg("sr16b", "the page learns at once: Account open on a Studio signed in, the shell's licence signal makes the page read the licence again and Account asks for the sign-in, with no visit elsewhere; the shell sends it, the preload hears it and boot hands it the handler", async () => {
+  const held = { licence: { status: "active", trial: null, unusable: null }, grant: { until: "2027-12-20", paid: true }, by: "signin", checked: "2027-06-01",
+    checkedAt: clock.now, unanswered: false, keyChanged: false, keyUnread: false, signIn: ["microsoft"], provider: "microsoft", signinAsk: false,
+    signinCode: "7K3M9QX2RT8VW4ZA", signinOwner: true, signinKeeps: true, hasKey: true, signing: { keyId: "k1", problem: null, print: "ab" }, relayTeams: [] };
+  let reads = 0;
+  const P = loadPage({ api: { licence: () => { reads++; return Promise.resolve(Object.assign({ error: null }, JSON.parse(JSON.stringify(held)))); },
+    signing: () => Promise.resolve({ error: null, signing: held.signing }), licenceSeats: () => Promise.resolve({ error: null, seats: [], counts: {} }),
+    seatNames: () => Promise.resolve({ error: null, names: {} }) } });
+  const page = P.page, get = (n) => { try { return page.__get(n); } catch { return null; } };
+  page.S.host = { version: "0.1.0", tour: { offered: true }, langs: [], signing: held.signing, signIn: held.signIn };
+  page.S.screen = "projects";
+  await get("signInLoad")();
+  page.S.screen = "settings"; page.S.sx = { sec: "account", q: "" };
+  P.node("#main").innerHTML = get("settingsPageHtml")();
+  const ASK = "This Studio could not renew its sign-in.";
+  const shown = () => String(P.node("#sxPage").innerHTML || P.node("#main").innerHTML).replace(/&#39;/g, "'");
+  const before = shown().indexOf(ASK) < 0, readsBefore = reads;
+  held.signinAsk = true;
+  const handler = get("licenceChanged");
+  if (typeof handler === "function") await handler();
+  const after = shown().indexOf(ASK) >= 0 && reads === readsBefore + 1;
+  const read = (rel) => fs.readFileSync(path.join(ROOT, rel), "utf8");
+  const shell = read("shell/main.js"), preload = read("shell/preload.js"), app = uiCode(ROOT);
+  const sends = /function licenceSignal\(\) \{[\s\S]{0,200}webContents\.send\("studio:licence-changed"\)/.test(shell);
+  const bridge = /onLicenceChanged: \(fn\) => ipcRenderer\.on\("studio:licence-changed"/.test(preload);
+  const booted = /\n\s*if \(API\.onLicenceChanged\) API\.onLicenceChanged\(licenceChanged\);/.test(app);
+  return { ok: before && after && sends && bridge && booted, said: JSON.stringify({ before, handler: typeof handler, after, reads: reads - readsBefore, sends, bridge, booted }) };
+});
+
+await leg("sr16d", "the account button carries the dot where a renewal asks for the sign-in, named Sign in again in English and Polish with no tooltip of its own, painted on the licence signal with Account closed", async () => {
+  const seen = async (uiLang) => {
+    const held = { licence: { status: "active", trial: null, unusable: null }, grant: { until: "2027-12-20", paid: true }, by: "signin", checked: "2027-06-01",
+      checkedAt: clock.now, unanswered: false, keyChanged: false, keyUnread: false, signIn: ["microsoft"], provider: "microsoft", signinAsk: false,
+      signinCode: "7K3M9QX2RT8VW4ZA", signinOwner: true, signinKeeps: true, hasKey: true, signing: { keyId: "k1", problem: null, print: "ab" }, relayTeams: [] };
+    const P = loadPage({ uiLang, api: { licence: () => Promise.resolve(Object.assign({ error: null }, JSON.parse(JSON.stringify(held)))),
+      signing: () => Promise.resolve({ error: null, signing: held.signing }), licenceSeats: () => Promise.resolve({ error: null, seats: [], counts: {} }),
+      seatNames: () => Promise.resolve({ error: null, names: {} }) } });
+    const page = P.page, get = (n) => { try { return page.__get(n); } catch { return null; } };
+    page.S.host = { version: "0.1.0", tour: { offered: true }, langs: [], signing: held.signing, signIn: held.signIn };
+    page.S.screen = "projects";
+    /* The stand-in's classList records nothing; this one keeps the button's classes. */
+    const btn = P.node("#btnAcct"), on = new Set();
+    btn.classList = { add: (c) => on.add(c), remove: (c) => on.delete(c), contains: (c) => on.has(c),
+      toggle: (c, f) => { if (f === undefined ? !on.has(c) : !!f) on.add(c); else on.delete(c); return on.has(c); } };
+    await get("signInLoad")();
+    const paint = get("paintAcctPop");
+    if (typeof paint === "function") paint();
+    const at = () => ({ dot: on.has("si-ask-dot"), name: btn.getAttribute("aria-label"), title: btn.getAttribute("title"), shown: btn.hidden === false });
+    const before = at();
+    held.signinAsk = true;
+    const handler = get("licenceChanged");
+    if (typeof handler === "function") await handler();
+    return { before, after: at(), pop: page.S.acctPop === true };
+  };
+  const en = await seen("en"), pl = await seen("pl");
+  const ok = en.before.shown && !en.before.dot && en.before.name === "Account" && en.after.dot && en.after.name === "Sign in again" && en.after.title === "Account"
+    && !en.pop && pl.after.dot && pl.after.name === "Zaloguj się ponownie" && pl.after.title === "Konto" && !pl.before.dot;
+  return { ok, said: JSON.stringify({ en, pl }) };
+});
+
+/* A TRIAL'S COLLEAGUE LEFT WITHOUT A SEAT (attach.mjs step 5): a colleague seated through Studio on its owner's trial, the owner then paying
+   for one seat, which the owner's own takes. The colleague's next check renews, the service answers "trial-full", and Account says the
+   designer's sentence where it asks for the sign-in, never the lead-seat text or the bare re-ask. */
+const TRIAL_FULL_SAID = "The trial this account had a seat on has ended, and the licence bought after it has no free seat for this account.";
+await leg("sr17", "a colleague seated through Studio on a trial whose owner paid for too few seats: the next check's renewal is answered trial-full, and Account says the designer's sentence, not the lead-seat text", async () => {
+  const tid = "abab1212-3434-cdcd-5656-efef78789090";
+  const owner = await trialLead("tf-owner", tid);
+  const trial = (db.raw.prepare("SELECT licence FROM seats WHERE person = ?").get(personOf("tf-owner", tid)) || {}).licence;
+  db.raw.prepare("INSERT INTO admits (licence, provider, org) VALUES (?, 'microsoft', ?) ON CONFLICT DO NOTHING").run(trial, "person:" + personOf("tf-colleague", tid));
+  db.raw.prepare("INSERT INTO admitted_by (licence, person, lead) VALUES (?, ?, ?) ON CONFLICT DO NOTHING").run(trial, personOf("tf-colleague", tid), personOf("tf-owner", tid));
+  clock.now += 60000;
+  const mate = await trialLead("tf-colleague", tid);
+  const seatedTrial = (db.raw.prepare("SELECT licence FROM seats WHERE person = ?").get(personOf("tf-colleague", tid)) || {}).licence === trial;
+  clock.now += 60000;
+  const end = clock.now + 365 * DAY, day = new Date(end).toISOString().slice(0, 10);
+  const made = Attach.attachStatements({ tag: "tf-buy", run: "run-tf-buy", now: clock.now, code: owner.st.signinCode, deskOnly: false,
+    org: { provider: (q) => q("microsoft"), org: (q) => q(orgKeyed(tid)) },
+    raise: (q) => "paid_until = MAX(paid_until, " + q(end) + "), updates_until = MAX(updates_until, " + q(day) + ")",
+    fresh: { org: "Few Seats", seats: (q) => q(1), leadSeats: (q) => q(0), paidUntil: (q) => q(end), updatesUntil: (q) => q(day),
+      invoicedUntil: (q) => q(end), invoicedUpdatesUntil: (q) => q(day), orgDesks: (q) => q(1) },
+    noKey: Core.NO_KEY, personPrefix: Core.PERSON, personal: Core.PERSONAL });
+  await db.batch(made.statements.map((x) => db.prepare(x.sql).bind(...x.values)));
+  clock.now += 2 * DAY;
+  const a = await C.quietCheck(ask, mate.key, clock.now);
+  const after = await C.afterCheck(io, MS, a, mate.st, mate.key, () => clock.now);
+  const st = after.state || {};
+  /* Account, as the page draws it from what the shell hands it for that state. */
+  const held = { licence: { status: "active", trial: null, unusable: null }, grant: null, by: "signin", checked: "2027-06-01", checkedAt: clock.now,
+    unanswered: false, keyChanged: false, keyUnread: false, signIn: ["microsoft"], provider: "microsoft", signinAsk: st.signinAsk === true,
+    signinTrialFull: st.signinTrialFull === true, signinCode: mate.st.signinCode, signinOwner: false, signinKeeps: true, hasKey: true,
+    signing: { keyId: "k1", problem: null, print: "ab" }, relayTeams: [] };
+  const P = loadPage({ api: { licence: () => Promise.resolve(Object.assign({ error: null }, JSON.parse(JSON.stringify(held)))),
+    signing: () => Promise.resolve({ error: null, signing: held.signing }), licenceSeats: () => Promise.resolve({ error: null, seats: [], counts: {} }),
+    seatNames: () => Promise.resolve({ error: null, names: {} }) } });
+  const page = P.page, get = (n) => { try { return page.__get(n); } catch { return null; } };
+  page.S.host = { version: "0.1.0", tour: { offered: true }, langs: [], signing: held.signing, signIn: held.signIn };
+  await get("signInLoad")();
+  page.S.screen = "settings"; page.S.sx = { sec: "account", q: "" };
+  P.node("#main").innerHTML = get("settingsPageHtml")();
+  const shown = String(P.node("#sxPage").innerHTML || P.node("#main").innerHTML).replace(/&#39;/g, "'");
+  const said = { seatedTrial, check: a.ok === true ? "ok " + a.proof : a.reason, answer: after.answer && after.answer.reason, ask: st.signinAsk === true,
+    trialFull: st.signinTrialFull === true, sentence: shown.indexOf(TRIAL_FULL_SAID) >= 0, leadSeat: shown.indexOf("no free team leader seat") >= 0,
+    bare: shown.indexOf("This Studio could not renew its sign-in.") >= 0,
+    handed: /\n\s*signinTrialFull: st\.signinAsk === true && st\.signinTrialFull === true,/.test(MAIN_TEXT) };
+  return { ok: seatedTrial && said.answer === "signin-trial-full" && said.ask && said.trialFull && said.sentence && !said.leadSeat && !said.bare && said.handed,
+    said: JSON.stringify(said) };
+});
+
+/* THE SIGN-IN HERE ENDED FROM ELSEWHERE: signed out everywhere, this computer's key ended from another, or the person removed. What the service
+   says of it is kept as signinOut, whatever certificate still runs, with all that is the person's; a passing refusal, or a provider's, is none. */
+await leg("sr18", "a sign-in ended from elsewhere is kept as ended, told once, with the person, their certificate and their catalogs' mark as they were; a passing refusal is no end, and a check that finds the seat standing takes it back", async () => {
+  clock.now = T0 + 250 * DAY;
+  const person = "0123456789abcdef0123456789abcdef", Travel = module.createRequire(import.meta.url)("../src/catalog-travel.cjs");
+  const markOf = (s) => new Function("readServiceState", "CatalogTravel", mainFn("catalogMark") + "\nreturn catalogMark();")(() => s, Travel);
+  const overOf = (s, lic) => new Function(mainFn("studioWorks") + "\n" + mainFn("signInOver") + "\nreturn signInOver;")()(s, lic);
+  const said = {}, none = { status: "none" };
+  const lead = async (sub, tid) => {
+    const { key, st: st0 } = await trialLead(sub, tid);
+    clock.now += DAY;
+    await attachPaid(sub + "-buy", st0.signinCode, tid, clock.now + 365 * DAY);
+    const box = { st: Object.assign({ signinPerson: person }, (await renewNow(st0, key)).state), key, signals: 0 };
+    clock.now += 10 * MIN;
+    return box;
+  };
+  const read = (box, was) => ({ out: box.st.signinOut || "", over: overOf(box.st, none), told: box.signals, by: box.st.by, code: box.st.signinCode === was.signinCode,
+    seated: seatedOn(box.st, box.key), mark: !!markOf(was) && markOf(box.st) === markOf(was) });
+  const stands = (x, why) => x.out === why && x.over === why && x.told === 1 && x.by === "signin" && x.code && x.seated && x.mark;
+  /* a: signed out everywhere, met by the daily check; asked again later, told no second time */
+  const tid = "cdcd1111-2222-efef-3333-abab44445555", a = await lead("over-all", tid), wasA = a.st;
+  const lic = db.raw.prepare("SELECT id FROM licences WHERE owner = ? AND paid_until > ?").get(personOf("over-all", tid), clock.now);
+  await signOutEverywhere(a.key, [personOut(lic && lic.id, personOf("over-all", tid))], lic && lic.id);
+  clock.now += MIN;
+  await checkShell(a)(true);
+  clock.now += MIN;
+  await checkShell(a)(true);
+  said.everywhere = read(a, wasA);
+  /* b: this computer's key ended, as another of the person's computers ends it */
+  const b = await lead("over-key", "cdcd1111-2222-efef-3333-abab44446666"), wasB = b.st, t = clock.now;
+  await ask("keys/end", Buffer.from(JSON.stringify({ key: b.key.public, lead: b.key.public, t, sig: crypto.sign(null, Buffer.from(Q.keysEndBytes({ key: b.key.public, lead: b.key.public, t })), b.key.privateKey).toString("hex") })));
+  clock.now += MIN;
+  await checkShell(b)(true);
+  said.key = read(b, wasB);
+  /* c: what the service answers to a renewal, stood in: a check's own answer first, then the renewal's */
+  const c = await lead("over-said", "cdcd1111-2222-efef-3333-abab44447777"), wasC = c.st;
+  const doc = (status, d) => ({ status, bytes: Buffer.from(JSON.stringify(d)) });
+  const met = async (checked, renewed) => {
+    c.st = JSON.parse(JSON.stringify(wasC)); c.signals = 0;
+    const rt = "rt-over-said-" + crypto.randomBytes(4).toString("hex");
+    provider.refresh.set(rt, "over-said");
+    c.st.refreshSealed = C.sealRefresh(vault, rt);
+    await checkShell(c, async (route) => {
+      if (route === "check") return checked;
+      if (!renewed) throw new Error("unreached");
+      return renewed;
+    })(true);
+    return read(c, wasC);
+  };
+  const DUE = doc(200, { ok: true, licence: null, grant: null, proof: "due" }), LAPSED = doc(403, { ok: false, reason: "signin" });
+  said.removed = await met(LAPSED, doc(403, { ok: false, reason: "removed" }));
+  const roleGone = doc(403, { ok: false, reason: "no-role", managed: true });
+  said.role = await met(LAPSED, roleGone);
+  const passing = {};
+  for (const [name, r] of Object.entries({ unreached: null, "slow-down": doc(429, { ok: false, reason: "slow-down" }), unavailable: doc(503, { ok: false, reason: "unavailable" }),
+    token: doc(403, { ok: false, reason: "token" }) })) passing[name] = (await met(LAPSED, r)).out;
+  provider.refuse = true;
+  passing.provider = (await met(LAPSED, null)).out;
+  provider.refuse = false;
+  passing.roleDue = (await C.afterCheck(Object.assign({}, io, { ask: async () => roleGone }), MS, { ok: true, proof: "due" }, Object.assign({}, wasC, { refreshSealed: C.sealRefresh(vault, [...provider.refresh.keys()].pop()) }), c.key, () => clock.now)).state.signinOut || "";
+  const administers = [{ licence: "ab".repeat(16), name: null, role: "coadmin", held: 1, of: 2 }];
+  passing.seatless = (await met(doc(200, { ok: true, licence: null, grant: null, released: true, administers }), null)).out;
+  /* a seat the licence has no room for now: the service says released and names the person, whose key is bound still */
+  passing.full = (await met(doc(200, { ok: true, licence: null, grant: null, released: true, me: wasC.signinCode, owner: false }), null)).out;
+  /* d: a removal met while the proof was only due */
+  const rtD = "rt-over-due"; provider.refresh.set(rtD, "over-said");
+  const due = await C.afterCheck(Object.assign({}, io, { ask: async () => doc(403, { ok: false, reason: "removed" }) }), MS, { ok: true, proof: "due" }, Object.assign({}, wasC, { refreshSealed: C.sealRefresh(vault, rtD) }), c.key, () => clock.now);
+  said.removedDue = due.state.signinOut === "removed" && due.state.signinRemoved === true;
+  /* e: a later check that finds the seat standing takes it back, and the page is told */
+  c.st = Object.assign({}, wasC, { signinOut: "ended", signinAsk: true }); c.signals = 0;
+  clock.now += 2 * 60 * MIN;
+  await checkShell(c)(true);
+  said.back = [c.st.signinOut === undefined, c.signals];
+  /* f: a licence the root signed by hand works with nobody signed in, so an ended sign-in shows no door there */
+  said.root = overOf(a.st, { status: "active", root: true });
+  said.passing = passing;
+  const handed = /\n\s*signinOut: signInOver\(st, lic\),/.test(mainFn("licenceNow"));
+  const forgets = handed && /delete next\.signinOut;/.test(mainFn("licenceAct")) && /"signinOut"/.test(mainLine("const SIGNED_IN_STATE"));
+  return { ok: stands(said.everywhere, "ended") && stands(said.key, "ended") && stands(said.removed, "removed") && stands(said.role, "role")
+    && Object.values(passing).every((x) => x === "") && said.removedDue === true && said.back[0] === true && said.back[1] === 1 && said.root === "" && forgets,
+  said: JSON.stringify(Object.assign({ forgets }, said)) };
+});
+
 /* ---- planted faults, each in a scratch copy ------------------------------------------------------------------------ */
 if (!ONLY) {
   copyPlants({ root: ROOT, self: SELF, label: "signin-renewal", onlyVar: "SIGNIN_RENEWAL_ONLY",
     check: (ok, line) => check("plants", ok, line), skip, plants: [
       { mark: "h-due", leg: "sr3", rel: "src/licence-client.mjs", line: "  const due = false;" },
+      { mark: "renew-trial-full", leg: "sr17", rel: "service/licence/core.mjs", line: "        : await spendOnly(c.db, spend, c.now) ? noSeat() : badToken();" },
+      { mark: "h-trial-full", leg: "sr17", rel: "src/licence-client.mjs", line: "  const trialFull = false;" },
+      { mark: "reask-trial-full", leg: "sr17", rel: "ui/settings-and-signin.js", line: '    const why = T("This Studio could not renew its sign-in. Sign in again below.");' },
+      { mark: "shell-trial-full", leg: "sr17", rel: "shell/main.js", line: "    signinTrialFull: false," },
       { mark: "h-renew-body", leg: "sr3", rel: "src/licence-client.mjs", line: '  const a = await call(ask, "signin", Object.assign({ provider: String(provider), idToken: String(idToken), lead, t,' },
       { mark: "c1-keep-certs", leg: "sr10", rel: "src/licence-client.mjs", line: "  void certs;" },
       { mark: "c1-member-alone", leg: "sr10b", rel: "src/licence-client.mjs", line: "  if (!lead) return null;" },
@@ -950,6 +1281,24 @@ if (!ONLY) {
       { mark: "cert-until-kept", leg: "sr15", rel: "service/licence/core.mjs", line: '      const certUntil = "0";' },
       { mark: "handover-call-extra", leg: "sr12e", rel: "shell/main.js", line: "        leadRole: () => leadRoleNow(), seat2: () => leadSeatNow()" },
       { mark: "handover-ho-assigned", leg: "sr12e", rel: "shell/main.js", line: "    ho.grant = null; writeStore(Object.assign({}, readStore(), { handover: ho }));" },
+      { mark: "seat-taken", leg: "sr16", rel: "shell/main.js", line: "  void was;" },
+      { mark: "seat-taken-fresh", leg: "sr16", rel: "shell/main.js", line: "  void SEAT_TAKEN_FRESH_MS;" },
+      { mark: "seat-taken-once", leg: "sr16", rel: "shell/main.js", line: "  void seatTakenAt;" },
+      { mark: "seat-taken-rearm", leg: "sr16", rel: "shell/main.js", line: "  return seatRenewNow(true);" },
+      { mark: "h-due-signin", leg: "sr16", rel: "src/licence-client.mjs", line: "  void r;" },
+      { mark: "licence-told", leg: "sr16", rel: "shell/main.js", line: "  void st;" },
+      { mark: "licence-told-check", leg: "sr16c", rel: "shell/main.js", line: "  void was;" },
+      { mark: "so-stands-again", leg: "sr18", rel: "src/licence-client.mjs", line: "  void a;" },
+      { mark: "so-key-ended", leg: "sr18", rel: "src/licence-client.mjs", line: "  const keyEnded = !!a && a.ok === true && a.released === true && !a.licence && !administersOf(a.administers).length;" },
+      { mark: "so-due-removed", leg: "sr18", rel: "src/licence-client.mjs", line: "  const removed = !due && !!r.answer && r.answer.reason === \"signin-removed\";" },
+      { mark: "so-out-ended", leg: "sr18", rel: "src/licence-client.mjs", line: "  void freed;" },
+      { mark: "so-out-removed", leg: "sr18", rel: "src/licence-client.mjs", line: "  void removed;" },
+      { mark: "so-out-role", leg: "sr18", rel: "src/licence-client.mjs", line: "  void r;" },
+      { mark: "so-out-handed", leg: "sr18", rel: "shell/main.js", line: "    signinOut: \"\"," },
+      { mark: "licence-heard", leg: "sr16b", rel: "ui/app.js", line: "    /* the licence signal not heard */" },
+      { mark: "licence-reread", leg: "sr16b", rel: "ui/app.js", line: "    void r;" },
+      { mark: "acct-reask-dot", leg: "sr16d", rel: "ui/app.js", line: "      const reask = false;" },
+      { mark: "acct-reask-name", leg: "sr16d", rel: "ui/app.js", line: "      void reask;" },
     ] });
 }
 

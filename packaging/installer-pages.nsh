@@ -33,10 +33,11 @@
   !endif
   # CANCEL STOPS THE TURNING. MUI calls these last in .onUserAbort, after any abort warning box, so none is defined
   # (MUI_ABORTWARNING, MUI_UNABORTWARNING, MUI_FINISHPAGE_CANCEL_ENABLED): the box would run with the timer live.
+  # etiudaUserAbort and .onInstFailed are the pin's (etiudaCatchAllFunctions, which its customHeader compiles).
   !ifdef BUILD_UNINSTALLER
     !define MUI_CUSTOMFUNCTION_UNABORT un.TurnStill # plant:turn-unabort-still
   !else
-    !define MUI_CUSTOMFUNCTION_ABORT TurnStill # plant:turn-abort-still
+    !define MUI_CUSTOMFUNCTION_ABORT etiudaUserAbort # plant:turn-abort-still
   !endif
 
 # THE TURNING SIDEBAR AND HEADER. Looping frames, one every ${TURN_INTERVAL} ms. Frame 0 is the still
@@ -116,7 +117,54 @@
 !macroend
 
 !macro customUnInit
+  # The folder this uninstaller was started from: un.onInit's SetOutPath took it from $INSTDIR, as the restart from the temp folder hands
+  # it over (_?=), and initMultiUser has since put the running account's own folder in $INSTDIR. Before any SetOutPath here.
+  StrCpy $UninstallerFrom $OUTDIR
   StrCpy $UnRemoveData "0"
+  # --delete-app-data asks for what the box asks: the data step clears as if it were ticked (un.RemoveUserData), and the page is not shown.
+  # Only the switch whole, between spaces and outside quotes: GetOptions would take "--delete-app-data=false" and any longer name for it.
+  Push $R0
+  Push $R1
+  Push $R2
+  Push $R3
+  Push $R4
+  ${GetParameters} $R0
+  StrCpy $R2 " "
+  StrCpy $R3 ""
+  unFlagScan:
+    StrCmp $R0 "" unFlagDone
+    StrCpy $R1 $R0 1
+    StrCmp $R1 '"' unFlagQuote
+    StrCmp $R3 "in" unFlagNext
+    StrCmp $R2 " " unFlagHere
+    StrCmp $R2 "$\t" unFlagHere unFlagNext
+  unFlagHere:
+    StrCpy $R4 $R0 17
+    StrCmp $R4 "--delete-app-data" 0 unFlagNext
+    StrCpy $R4 $R0 1 17
+    StrCmp $R4 "" unFlagSet
+    StrCmp $R4 " " unFlagSet
+    StrCmp $R4 "$\t" unFlagSet unFlagNext
+  unFlagQuote:
+    StrCmp $R3 "in" unFlagClose
+    StrCpy $R3 "in"
+    Goto unFlagNext
+  unFlagClose:
+    StrCpy $R3 ""
+  unFlagNext:
+    StrCpy $R2 $R1
+    StrCpy $R0 $R0 "" 1
+    Goto unFlagScan
+  unFlagSet:
+    StrCpy $UnRemoveData "1"
+    Goto unFlagDone
+  unFlagDone:
+  ClearErrors
+  Pop $R4
+  Pop $R3
+  Pop $R2
+  Pop $R1
+  Pop $R0
   ${IfNot} ${Silent}
     InitPluginsDir
     CreateDirectory "$PLUGINSDIR\turn"
@@ -543,7 +591,20 @@ Var TurnReady
 !ifdef BUILD_UNINSTALLER
 Var UnRemoveData
 Var UnRemoveCheckbox
-Var UnRemoveLabel
+!endif
+!ifdef BUILD_UNINSTALLER
+Var UninstallerFrom
+!endif
+# The template's own reading of --delete-app-data stays out of the uninstaller (tools/patch-nsis.cjs): customUnInit reads the flag
+# for this file's data step, and the template's section would otherwise take the whole folder, key included, as the elevated account.
+!ifdef BUILD_UNINSTALLER
+  !define ETIUDA_OWN_DELETE_APP_DATA
+!endif
+# The failure log's file, which the pinned hooks define for the installer pass alone; un.etiudaLeftLog writes it in the uninstaller's.
+!ifdef BUILD_UNINSTALLER
+  !ifndef ETIUDA_FAIL_LOG
+    !define ETIUDA_FAIL_LOG "etiuda-setup-failure.log"
+  !endif
 !endif
 
 # THE PER-USER COPY'S UNINSTALLER RUN AS ITS OWN ACCOUNT (board 995), the desk's three macros from the pin's
@@ -844,10 +905,10 @@ Var UnRemoveLabel
     LangString TurnWelcomeTitle ${ID} "Witamy w Etiuda Studio"
     LangString TurnWelcomeText ${ID} "W Etiuda Studio katalog zespołu powstaje, jest sprawdzany i trafia do stanowisk.$\r$\n$\r$\nEtiudę Studio można zainstalować dla tego konta Windows, bez uprawnień administratora w folderze proponowanym przez instalator, albo dla wszystkich użytkowników tego komputera, co ich wymaga. Jeśli Etiuda Studio jest otwarta, instalator najpierw poprosi o jej zamknięcie.$\r$\n$\r$\nAby kontynuować, wystarczy nacisnąć Dalej."
     LangString TurnUnWelcomeTitle ${ID} "Usuwanie: Etiuda Studio"
-    LangString TurnUnWelcomeText ${ID} "Program Etiuda Studio zostanie usunięty z tego komputera. Jego katalogi i ustawienia zostają na miejscu, więc po ponownej instalacji będą takie jak wcześniej.$\r$\n$\r$\nAby kontynuować, wystarczy nacisnąć Dalej."
+    LangString TurnUnWelcomeText ${ID} "Program Etiuda Studio zostanie usunięty z tego komputera. Jego dane zostaną zachowane na potrzeby ponownej instalacji, chyba że na następnej stronie zostanie wybrane ich usunięcie.$\r$\n$\r$\nAby kontynuować, należy nacisnąć Dalej."
     LangString etiudaUninstallLeft ${ID} "Część plików programu ${PRODUCT_NAME} jest wciąż w użyciu, więc folder $INSTDIR na razie zostaje. Po ponownym uruchomieniu komputera wystarczy jeszcze raz usunąć program ${PRODUCT_NAME} w Ustawieniach systemu Windows." ; placeholder
     LangString RemoveDataCheckbox ${ID} "Usuń także dane z tego komputera"
-    LangString RemoveDataSubtext ${ID} "Usuwa również pamięć podręczną Etiudy Studio z tego komputera. Zostają: licencja i okres próbny, klucz podpisu, zespoły, miejsce biblioteki, język i motyw oraz foldery katalogów."
+    LangString RemoveDataSubtext ${ID} "Katalogi zapisane w samodzielnie wybranym folderze nie zostaną usunięte."
   !else
     !ifndef BUILD_UNINSTALLER
     LangString RecogniseOlderText ${ID} "${PRODUCT_NAME} $InstalledVersion is installed on this computer, and this installer holds ${VERSION}, which is newer. Update to ${VERSION}?$\r$\n$\r$\nData on this computer and the licence stay as they are."
@@ -862,10 +923,10 @@ Var UnRemoveLabel
     LangString TurnWelcomeTitle ${ID} "Welcome to Etiuda Studio"
     LangString TurnWelcomeText ${ID} "Etiuda Studio is where a team's catalog is written, checked and published to its desks.$\r$\n$\r$\nEtiuda Studio can be installed for this Windows account, with no administrator rights in the folder Setup suggests, or for everyone on this computer, which needs them. If Etiuda Studio is open, Setup asks for it to be closed first.$\r$\n$\r$\nPress Next to go on."
     LangString TurnUnWelcomeTitle ${ID} "Removing Etiuda Studio"
-    LangString TurnUnWelcomeText ${ID} "This removes Etiuda Studio from this computer. Its catalogs and settings stay where they are, so installing it again finds them as they were.$\r$\n$\r$\nPress Next to go on."
+    LangString TurnUnWelcomeText ${ID} "This removes Etiuda Studio from this computer. Its data is kept for a later installation, unless its removal is chosen on the next page.$\r$\n$\r$\nPress Next to go on."
     LangString etiudaUninstallLeft ${ID} "Some of ${PRODUCT_NAME}'s files are still in use, so the folder $INSTDIR stays for now. Once the computer has restarted, removing ${PRODUCT_NAME} again in Windows Settings finishes the job." ; placeholder
     LangString RemoveDataCheckbox ${ID} "Remove my data"
-    LangString RemoveDataSubtext ${ID} "Also removes Etiuda Studio's caches on this computer. What stays: the licence and the trial, the signing key, the teams, the library's place, the language and theme, and the catalogs' own folders."
+    LangString RemoveDataSubtext ${ID} "Catalogs in a folder you chose are not removed."
   !endif
 !macroend
 !insertmacro TurnLang 1033
@@ -932,56 +993,195 @@ Var UnRemoveLabel
   FunctionEnd
   !insertmacro TurnEmit "un."
   !define MUI_PAGE_CUSTOMFUNCTION_SHOW un.TurnUnWelcomeShow
-  !define MUI_PAGE_CUSTOMFUNCTION_LEAVE un.TurnUnWelcomeLeave
   !insertmacro MUI_UNPAGE_WELCOME
   Function un.TurnUnWelcomeShow
     SendMessage $mui.WelcomePage.Title ${WM_SETTEXT} 0 "STR:$(TurnUnWelcomeTitle)"
     SendMessage $mui.WelcomePage.Text ${WM_SETTEXT} 0 "STR:$(TurnUnWelcomeText)"
-    # THE BOX AND ITS NOTE STAND IN THE TEXT COLUMN, made the way MUI2's own finish page makes its checkboxes: nsDialogs controls on
-    # the welcome dialog, in DIALOG UNITS, on the page's own colours. They were raw CreateWindowEx windows in PIXELS (120, 155,
-    # 320 wide) on whichever "#32770" FindWindow met first, and the box took no click at all: 120 px is 80u, inside the side picture (0u to 109u), while the column starts at 120u; the
-    # note had no width set against it and no colours, so it showed grey and cut. tests/uninstaller-page.mjs holds the rectangles.
-    # The welcome text label is 195u by 130u from 45u and would run under them, so it is shortened to 60u (its six lines at most),
-    # the rectangle given in units to MapDialogRect and moved with MoveWindow. The box then stands at 108u, its note at 124u to 184u,
-    # inside the page's 193u.
-    Push $0
-    Push $1
-    Push $2
-    Push $3
-    Push $4
-    System::Call '*(i 120, i 45, i 315, i 105) p .r1'
-    System::Call 'user32::MapDialogRect(p $mui.WelcomePage, p r1)'
-    System::Call '*$1(i .r2, i .r3, i .r4, i .r0)'
-    System::Free $1
-    IntOp $4 $4 - $2
-    IntOp $0 $0 - $3
-    System::Call 'user32::MoveWindow(p $mui.WelcomePage.Text, i r2, i r3, i r4, i r0, i 1)'
-    ${NSD_CreateCheckbox} 120u 108u 195u 12u "$(RemoveDataCheckbox)"
-    Pop $UnRemoveCheckbox
-    SetCtlColors $UnRemoveCheckbox "${MUI_TEXTCOLOR}" "${MUI_BGCOLOR}"
-    ${NSD_CreateLabel} 120u 124u 195u 60u "$(RemoveDataSubtext)"
-    Pop $UnRemoveLabel
-    SetCtlColors $UnRemoveLabel "${MUI_TEXTCOLOR}" "${MUI_BGCOLOR}"
-    Pop $4
-    Pop $3
-    Pop $2
-    Pop $1
-    Pop $0
   FunctionEnd
-  Function un.TurnUnWelcomeLeave
-    ${If} $UnRemoveCheckbox != 0
-      SendMessage $UnRemoveCheckbox 0x00F0 0 0 $0 # BM_GETCHECK
-      ${If} $0 == 1
-        StrCpy $UnRemoveData "1"
-      ${Else}
-        StrCpy $UnRemoveData "0"
-      ${EndIf}
+  # THE CHOICE STANDS ON A PAGE OF ITS OWN straight after Welcome, laid out as the desk's (shell/installer.nsh un.RemoveDataCreate): the
+  # box at the top, the note under it at the page's full width, the same positions. Silent runs skip it and keep the data (the variable
+  # stays "0"). tests/uninstaller-page.mjs holds the rectangles.
+  Function un.RemoveDataCreate
+    ${If} ${Silent}
+      Abort
+    ${EndIf}
+    ${If} $UnRemoveData == "1"
+      Abort
+    ${EndIf}
+    !insertmacro MUI_HEADER_TEXT "$(TurnUnWelcomeTitle)" "$(RemoveDataCheckbox)"
+    nsDialogs::Create 1018
+    Pop $0
+    ${NSD_CreateCheckbox} 0 0 100% 12u "$(RemoveDataCheckbox)"
+    Pop $UnRemoveCheckbox
+    ${NSD_CreateLabel} 0 18u 100% 60u "$(RemoveDataSubtext)"
+    Pop $0
+    nsDialogs::Show
+  FunctionEnd
+  Function un.RemoveDataLeave
+    SendMessage $UnRemoveCheckbox 0x00F0 0 0 $0 # BM_GETCHECK
+    ${If} $0 == 1
+      StrCpy $UnRemoveData "1"
+    ${Else}
+      StrCpy $UnRemoveData "0"
     ${EndIf}
     # The last page before the uninstall's files page, which the template's install-mode page (a custom page, no section) alone
     # stands between: the turning stops here, as the installer's does on its files page.
     Call un.TurnStill # plant:turn-unfiles-still
   FunctionEnd
+  UninstPage custom un.RemoveDataCreate un.RemoveDataLeave
   !ifdef BUILD_UNINSTALLER
+  # WHAT REMOVE MY DATA COULD NOT TAKE, the entry on the stack, is named in the failure log (etiudaFailLog's file, in the temp folder
+  # of the account that ran the removal), one block an entry; the uninstall goes on. The desk's un.etiudaLeftLog, line for line.
+  Function un.etiudaLeftLog
+    Exch $R0
+    Push $R1
+    Push $R2
+    Push $R3
+    Push $R4
+    Push $R5
+    Push $R6
+    Push $R7
+    System::Alloc 16
+    Pop $R7
+    System::Call 'kernel32::GetLocalTime(p R7)'
+    System::Call '*$R7(&i2 .R1, &i2 .R2, &i2, &i2 .R3, &i2 .R4, &i2 .R5, &i2 .R6)'
+    System::Free $R7
+    IntFmt $R2 "%02d" $R2
+    IntFmt $R3 "%02d" $R3
+    IntFmt $R4 "%02d" $R4
+    IntFmt $R5 "%02d" $R5
+    IntFmt $R6 "%02d" $R6
+    ClearErrors
+    FileOpen $R7 "$TEMP\${ETIUDA_FAIL_LOG}" a
+    IfErrors unLeftLogDone
+      FileSeek $R7 0 END
+      FileWrite $R7 "${PRODUCT_NAME} uninstall left data$\r$\n"
+      FileWrite $R7 "time: $R1-$R2-$R3 $R4:$R5:$R6$\r$\n"
+      FileWrite $R7 "code: 0$\r$\n"
+      FileWrite $R7 "step: $R0 could not be removed$\r$\n"
+      FileWrite $R7 "windows: none$\r$\n$\r$\n"
+      FileClose $R7
+    unLeftLogDone:
+    ClearErrors
+    Pop $R7
+    Pop $R6
+    Pop $R5
+    Pop $R4
+    Pop $R3
+    Pop $R2
+    Pop $R1
+    Pop $R0
+  FunctionEnd
+  # A PER-USER COPY'S DATA IS ITS OWN ACCOUNT'S: where the folder this uninstaller was started from ($UninstallerFrom) is not the one the
+  # running account's own registration names (another account's copy, or no registration), the data step clears nothing and names it.
+  # Never $INSTDIR, which the template fills from that same registration. The step's "1" or "0" pushed; the same, or "0", on the stack after.
+  Function un.etiudaOwnInstall
+    Exch $R0
+    Push $R1
+    Push $R2
+    StrCmp $R0 "1" 0 unOwnDone
+    ReadRegStr $R1 HKCU "${INSTALL_REGISTRY_KEY}" InstallLocation
+    ClearErrors
+    StrCpy $R2 $UninstallerFrom
+    unOwnTrimKept:
+      StrCpy $R0 $R1 1 -1
+      StrCmp $R0 "\" 0 unOwnTrimFrom
+      StrCpy $R1 $R1 -1
+      Goto unOwnTrimKept
+    unOwnTrimFrom:
+      StrCpy $R0 $R2 1 -1
+      StrCmp $R0 "\" 0 unOwnCompare
+      StrCpy $R2 $R2 -1
+      Goto unOwnTrimFrom
+    unOwnCompare:
+    StrCpy $R0 "1"
+    StrCmp $R1 "" unOwnNot
+    StrCmp $R1 $R2 unOwnDone
+    unOwnNot:
+    StrCpy $R0 "0"
+    Push "the data of the Windows account this copy was installed for"
+    Call un.etiudaLeftLog
+    unOwnDone:
+    Pop $R2
+    Pop $R1
+    Exch $R0
+  FunctionEnd
+  # The shipped Studio's alone, as its one caller is: makensis warns of a function nothing calls.
+  !if "${APP_ID}" == "app.etiuda.studio"
+  # "unread" on the stack where a file the mask finds in the folder is there and cannot be opened (locked, or barred to this account),
+  # which findstr would answer as not found; "read" otherwise. Pushed: the folder, then the mask.
+  Function un.etiudaAllRead
+    Exch $R1
+    Exch
+    Exch $R0
+    Push $R2
+    Push $R3
+    Push $R4
+    Push $R5
+    StrCpy $R4 "read"
+    FindFirst $R2 $R3 "$R0\$R1"
+    unAllReadEach:
+      StrCmp $R3 "" unAllReadDone
+      ClearErrors
+      FileOpen $R5 "$R0\$R3" r
+      IfErrors 0 unAllReadClose
+    StrCpy $R4 "unread"
+      Goto unAllReadNext
+    unAllReadClose:
+      FileClose $R5
+    unAllReadNext:
+      FindNext $R2 $R3
+      Goto unAllReadEach
+    unAllReadDone:
+    FindClose $R2
+    StrCpy $R1 $R4
+    Pop $R5
+    Pop $R4
+    Pop $R3
+    Pop $R2
+    Pop $R0
+    Exch $R1
+  FunctionEnd
+  !endif
+  # THE DEFAULT LIBRARY FOLDER, Documents\Etiuda Studio, as Studio finds it (shell/main.js projectsRoot): only where studio.json names no
+  # library folder of the person's choosing and no catalog pointed at, and never where it is a link; a link inside is removed as itself, never entered. Only the
+  # shipped Studio's: a test build shares the folder with it.
+  !if "${APP_ID}" == "app.etiuda.studio"
+  Function un.ClearStudioDocs
+    Push $R0
+    Push $R1
+    StrCpy $R0 "$DOCUMENTS\Etiuda Studio"
+    System::Call 'kernel32::GetFileAttributesW(w R0) i .R1'
+    IntCmp $R1 -1 unStudioDocsDone
+    IntOp $R1 $R1 & 0x410
+    IntCmp $R1 0x10 0 unStudioDocsDone unStudioDocsDone
+    # A studio.json that is there and cannot be read keeps the folder: findstr would answer it as not found.
+    Push "$APPDATA\${APP_PACKAGE_NAME}"
+    Push "studio.json"
+    Call un.etiudaAllRead
+    Pop $R1
+    StrCmp $R1 "read" 0 unStudioDocsDone
+    # Any "root" in studio.json counts as chosen, and so does its "placed" key: a catalog pointed at may lie deeper inside this folder
+    # (shell/main.js placedMap). A search that cannot run keeps the folder.
+    nsExec::Exec `"$SYSDIR\findstr.exe" /M /C:root /C:"\"placed\"" "$APPDATA\${APP_PACKAGE_NAME}\studio.json"`
+    Pop $R1
+    StrCmp $R1 "1" 0 unStudioDocsDone
+    # A studio.json locked while findstr searched reads "not found" too: it is looked at again after its answer.
+    Push "$APPDATA\${APP_PACKAGE_NAME}"
+    Push "studio.json"
+    Call un.etiudaAllRead
+    Pop $R1
+    StrCmp $R1 "read" 0 unStudioDocsDone
+    Push $R0
+    Call un.etiudaRemoveTree
+    IfFileExists $R0 0 unStudioDocsDone
+      Push $R0
+      Call un.etiudaLeftLog
+    unStudioDocsDone:
+    Pop $R1
+    Pop $R0
+  FunctionEnd
+  !endif
     !insertmacro studioRemoveUserDataSection
   !endif
 !macroend
@@ -1023,37 +1223,33 @@ Var UnRemoveLabel
 # THE BUILD'S OWN FOLDER AND NO OTHER: ${APP_PACKAGE_NAME} is the package name electron-builder was given (etiuda-studio; etiuda-studio-qa for the
 # test build, tools/test-identity.cjs), as the desk's data step names it, so a test build's uninstaller cannot remove a shipped Studio's data
 # tests/uninstaller-page.mjs uw5 holds it; tests/reset-studio.mjs rs9 holds that it is the package name.
-!macro studioRemoveUserDataSection
-Section "un.RemoveUserData"
-  ${IfNot} ${isUpdated} /* plant:uninstaller-update-guard */
-    ${If} $UnRemoveData == "1"
-      ${If} $installMode == "all"
-        SetShellVarContext current
+# THE WALK, in the profile $APPDATA names where it runs. What it could not take is named in the failure log (un.etiudaLeftLog), and
+# the folder goes once nothing is left in it. EVERYTHING IN THE FOLDER GOES, with no entry kept by name: the signing key, retired keys,
+# keys set aside under any account (kept-work) and backups beside the settings, which then exist only where the person saved a copy or
+# the account's store holds one. Reset Studio keeps a list (shell/main.js RESET_KEEP_NAMES); this step has none.
+!macro studioDataClear
+      # The folder itself before anything else: one that is a link is left and named, with nothing read or removed through it, since what
+      # it leads to is not a folder Studio made. The library folder stays with it.
+      StrCpy $R3 "$APPDATA\${APP_PACKAGE_NAME}"
+      System::Call 'kernel32::GetFileAttributesW(w R3) i .R4'
+      # No such folder: there is nothing to enter, and the library folder still goes.
+      ${If} $R4 = -1
+        StrCpy $R4 0x10
       ${EndIf}
-      FindFirst $R1 $R2 "$APPDATA\${APP_PACKAGE_NAME}\*.*"
-      ${Do}
-        StrCmp $R2 "" 0 +2
-        ${ExitDo}
-        ${If} $R2 != "."
-        ${AndIf} $R2 != ".."
-          StrCpy $R3 $R2 11
-          StrCpy $R4 $R2 17
-          # Kept with the signing key: the licence files, the teams and their keys, the revision floor,
-          # Local State, relay, folder-mirror, and studio.json (the same set Reset Studio keeps, shell/main.js RESET_KEEP_NAMES).
-          ${If} $R3 != "signing-key" /* plant:uninstaller-keep-key */
-          ${AndIf} $R4 != "etiuda-studio-key"
-          ${AndIf} $R2 != "etiuda-studio-license.js" /* plant:uninstaller-one-list */
-          ${AndIf} $R2 != "licence-service.json"
-          ${AndIf} $R2 != "etiuda-studio-revoked.json"
-          ${AndIf} $R2 != "etiuda-studio-revoked-kept.json"
-          ${AndIf} $R2 != "relay-grant.json"
-          ${AndIf} $R2 != "teams.json"
-          ${AndIf} $R2 != "team-revs.json"
-          ${AndIf} $R2 != "member-key.json"
-          ${AndIf} $R2 != "Local State"
-          ${AndIf} $R2 != "relay"
-          ${AndIf} $R2 != "folder-mirror"
-          ${AndIf} $R2 != "studio.json"
+      IntOp $R4 $R4 & 0x410
+      ${If} $R4 <> 0x10
+        Push $R3
+        Call un.etiudaLeftLog
+      ${Else}
+        !if "${APP_ID}" == "app.etiuda.studio"
+          Call un.ClearStudioDocs
+        !endif
+        FindFirst $R1 $R2 "$APPDATA\${APP_PACKAGE_NAME}\*.*"
+        ${Do}
+          StrCmp $R2 "" 0 +2
+          ${ExitDo}
+          ${If} $R2 != "."
+          ${AndIf} $R2 != ".."
             ${If} ${FileExists} "$APPDATA\${APP_PACKAGE_NAME}\$R2\*.*"
               # The walk, not RMDir /r, which follows a junction into its target: the pin's un.etiudaRemoveTree.
               Push "$APPDATA\${APP_PACKAGE_NAME}\$R2"
@@ -1061,11 +1257,89 @@ Section "un.RemoveUserData"
             ${Else}
               Delete "$APPDATA\${APP_PACKAGE_NAME}\$R2"
             ${EndIf}
+            ${If} ${FileExists} "$APPDATA\${APP_PACKAGE_NAME}\$R2"
+              Push "$APPDATA\${APP_PACKAGE_NAME}\$R2"
+              Call un.etiudaLeftLog
+            ${EndIf}
           ${EndIf}
+          FindNext $R1 $R2
+        ${Loop}
+        FindClose $R1
+        RMDir "$APPDATA\${APP_PACKAGE_NAME}"
+      ${EndIf}
+!macroend
+# Run as the person (etiudaAsUser), as the desk's etiudaDeskDataRun: the elevated instance's own $APPDATA in $R8, another profile is
+# cleared here and $R9 reads "ran"; the same profile is left to the elevated instance, which clears it as before.
+!macro studioDataRun
+  ${If} $installMode == "all"
+    SetShellVarContext current
+  ${EndIf}
+  ${If} $APPDATA == $R8
+    StrCpy $R9 "same"
+  ${Else}
+    !insertmacro studioDataClear
+    StrCpy $R9 "ran"
+  ${EndIf}
+  ${If} $installMode == "all"
+    SetShellVarContext all
+  ${EndIf}
+!macroend
+!macro studioRemoveUserDataSection
+Section "un.RemoveUserData"
+  # Before anything is cleared: the template's own section asks only after this one. Cancel quits there, with the data and the program
+  # both kept. A silent run has asked in un.onInit.
+  ${IfNot} ${Silent}
+    Call un.checkAppRunning
+  ${EndIf}
+  ${IfNot} ${isUpdated} /* plant:uninstaller-update-guard */
+    # An update's or a reinstall's uninstall keeps everything: the template runs the old uninstaller with /KEEP_APP_DATA, and with
+    # --delete-app-data beside it where the installer was given that, or with --updated. Read before the flag's or the box's "1".
+    Push $R0
+    Push $R1
+    Push $R2
+    StrCpy $R0 $CMDLINE
+    unStudioScan:
+      StrCpy $R1 $R0 14
+      StrCmp $R1 "/KEEP_APP_DATA" unStudioKeep
+      StrCpy $R1 $R0 9
+      StrCmp $R1 "--updated" unStudioKeep
+      StrLen $R2 $R0
+      IntCmp $R2 0 unStudioScanDone
+      StrCpy $R0 $R0 "" 1
+      Goto unStudioScan
+    unStudioKeep:
+      StrCpy $UnRemoveData "0"
+    unStudioScanDone:
+    Pop $R2
+    Pop $R1
+    Pop $R0
+    StrCmp $installMode "all" unStudioOwnDone
+    Push $UnRemoveData
+    Call un.etiudaOwnInstall
+    Pop $UnRemoveData
+    unStudioOwnDone:
+    ${If} $UnRemoveData == "1"
+      ${If} $installMode == "all"
+        SetShellVarContext current
+      ${EndIf}
+      # THE PERSON'S OWN PROFILE, where an administrator of another account answered the elevation prompt: the instance that started
+      # this one runs as the person and clears there (studioDataRun). The same account, or no such instance, clears here as before.
+      Push $R8
+      Push $R9
+      StrCpy $R8 $APPDATA
+      !insertmacro etiudaAsUser studioDataRun
+      ${If} $R9 != "ran"
+        # An elevated instance whose hand-off to the person's failed clears nothing: never the administrator's own profile in its place.
+        ${If} $R9 == "same"
+        ${OrIfNot} ${UAC_IsInnerInstance}
+          !insertmacro studioDataClear
+        ${Else}
+          Push "the data of the Windows account that started the uninstall"
+          Call un.etiudaLeftLog
         ${EndIf}
-        FindNext $R1 $R2
-      ${Loop}
-      FindClose $R1
+      ${EndIf}
+      Pop $R9
+      Pop $R8
       # The data step switched an all-users uninstall to the current user. Put that
       # context back before electron-builder's uninstall section writes the registry
       # and the shortcuts, or the machine registration and the all-users shortcuts stay.

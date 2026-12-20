@@ -151,6 +151,29 @@ function datesFor(o) {
 }
 
 /**
+ * When each card was last edited, by id, for the replies' own column: the edition's date while the card is as that edition
+ * has it, else the newest standing entry of the list of changes that touched it. A card that is neither, changed by hand or
+ * by another computer and touched by no entry of the list, has no day anybody recorded, so it has no key here and the old date it
+ * carries is not told. One saved here and changed by hand after that keeps the day of the save.
+ *   o.editions  the cards by id of each edition the draft may stand on, the one a publish dates against first.
+ */
+function editedOf(o) {
+  const same = sameOf(o.F), at = new Map(), out = {}, list = o.list || [];
+  list.forEach((e, i) => {
+    const d = dateOk(e && e.at);
+    if (!d || !Array.isArray(e.cards) || !standing(e, same, i, list)) return;
+    e.cards.forEach(c => { if (c && !(at.get(String(c.id)) > d)) at.set(String(c.id), d); });
+  });
+  (o.cards || []).forEach(c => {
+    if (!c || c.id == null) return;
+    const id = String(c.id), as = o.editions.map(m => m.get(id)).find(x => x && same(x, c));
+    const d = as ? dateOk(as[DATE_KEY]) : at.get(id) || (o.editions.length ? "" : dateOk(c[DATE_KEY]));
+    if (d) out[id] = d;
+  });
+  return out;
+}
+
+/**
  * `draft` with each card and tag that is the same as the edition's, dates aside, carrying the edition's date, so the
  * draft holds what the edition holds after a publish. Null where nothing moves. An object the person changed while the
  * publish ran is left as it is: its date is the next publish's to give.
@@ -175,4 +198,4 @@ function datesIntoDraft(draft, edition, F) {
 }
 
 export { DATE_KEY, DATED_KINDS, CHANGES_FILE, dateOk, undated, undatedDoc, sameOf, standing, noted, tagsMoved, datesFor,
-         datesIntoDraft };
+         datesIntoDraft, editedOf };

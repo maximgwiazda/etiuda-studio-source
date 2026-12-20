@@ -65,7 +65,8 @@ import path from "node:path";
 import crypto from "node:crypto";
 import module, { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { olderFolderTeam } from "./older-folder-team.mjs";
+import { relayTeamAt } from "./relay-team.mjs";
+import { cacheMark, dropSince, dropEntry } from "./cache-drop.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SELF = fileURLToPath(import.meta.url);
@@ -291,8 +292,8 @@ async function loadShell(ud, svc, relayT, thread, env0) {
   Object.assign(env, await seatEnv(ud, true, env0, grantKit.ROOT.privateKey), env0);
   const was = {};
   for (const k of Object.keys(env)) { was[k] = process.env[k]; if (env[k] === null) delete process.env[k]; else process.env[k] = env[k]; }
-  delete nodeRequire.cache[nodeRequire.resolve(path.join(ROOT, "src", "wire.cjs"))];
-  const load = Module._load, write = process.stderr.write, before = new Set(Object.keys(nodeRequire.cache));
+  dropEntry(nodeRequire.resolve(path.join(ROOT, "src", "wire.cjs")));
+  const load = Module._load, write = process.stderr.write, before = cacheMark();
   Module._load = function (req) {
     if (req === "electron") return electron;
     if (req === "node:child_process" || req === "child_process") return cp;
@@ -308,13 +309,12 @@ async function loadShell(ud, svc, relayT, thread, env0) {
     if (restore.did) return;
     restore.did = true;
     Module._load = load; process.stderr.write = write;
-    delete nodeRequire.cache[main];
-    for (const k of Object.keys(nodeRequire.cache)) if (!before.has(k)) delete nodeRequire.cache[k];
+    dropSince(before, main);
     for (const k of Object.keys(was)) { if (was[k] === undefined) delete process.env[k]; else process.env[k] = was[k]; }
   };
   let opened = false;
   try {
-    delete nodeRequire.cache[main];
+    dropEntry(main);
     nodeRequire(main);
     /* The shell holds src/wire.cjs's exports and reads relayConnect from them at each sync: the lab's socket in its place. */
     nodeRequire(path.join(ROOT, "src", "wire.cjs")).relayConnect = relayT.connect;
@@ -354,9 +354,8 @@ async function leadWorld(lab) {
   const shelf = (await Studio.addTag(dir, "shelf", { en: "Openers" })).tag.id;
   await Studio.addCard(dir, shelf, "Warm opening", "Good morning, and welcome to Quillmoor.");
   Studio.setPublishFolder(dir, mirror);
-  /* The team at the relay mirror is made by the fixture, as relay-studio makes it: Studio's Sealed switch writes no team at a folder
-     (the folder team's removal). WAS: await Studio.setTeamSealed(dir, true, { ...the same options }). */
-  await olderFolderTeam(dir, { relay: true, key: keyAt, passphrase: pass, teamId, teamKeys: K.teamKeysOf(teamsFile, vault) });
+  /* The team at the relay mirror is made by the fixture, as relay-studio makes it. */
+  await relayTeamAt(dir, { key: keyAt, passphrase: pass, teamId, teamKeys: K.teamKeysOf(teamsFile, vault) });
   const sealed = (await heldTeam(mirror, { key: keyAt })).team;
   const written = (await writeTeam(mirror, withChannel(sealed, { kind: "relay", rt, url: Relay.RELAY_URL }, RING), { key: keyAt, passphrase: pass })).team;
   K.chooseSealed(teamsFile, teamId, true, mirror, written);

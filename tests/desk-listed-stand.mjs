@@ -105,10 +105,9 @@ export async function deskReads(scratch, tag, edition, keyAt, open) {
   fs.cpSync(path.join(PINNED, "shell"), path.join(app, "shell"), { recursive: true });
   const ud = path.join(lab, "ud"); fs.mkdirSync(ud, { recursive: true });
   const LEAD = { keyId: open.keyId, public: open.public };
-  /* A TEAM WORKS OVER THE RELAY ONLY (engine fold 131: no folder is read as a team). A desk that follows one is written as an invitation
+  /* A TEAM WORKS OVER THE RELAY ONLY (no folder is read as a team). A desk that follows one is written as an invitation
      leaves it: desk.json pins the lead, names the relay and shows the team with the relay's mirror, <userData>/relay/<token>, as its
-     folder; the signed team file, which carries the team's ring, is in that mirror. Was: the team file and a ring file in a shared folder,
-     carried to the desk by the folder syncer, which a desk no longer runs for a team. */
+     folder; the signed team file, which carries the team's ring, is in that mirror. */
   const team = "t-" + crypto.randomBytes(8).toString("hex"), key = crypto.randomBytes(32);
   const rt = crypto.createHash("sha256").update("relay-token\n" + team).digest("hex").slice(0, 32);
   const mirror = path.join(ud, "relay", rt);

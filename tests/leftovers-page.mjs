@@ -132,14 +132,14 @@ const cell = (h) => {
 const MIRROR = "C:" + B + "ud" + B + "relay" + B + "a".repeat(32);
 const pub = { folder: MIRROR, fileName: "invoices-and-payments.ec" };
 const w1 = has(M.writtenTo) ? cell(M.writtenTo(pub)) : {};
-check(w1.file === "invoices-and-payments.ec" && w1.where === "the Etiuda relay" && w1.title === null,
+check(w1.file === "invoices-and-payments.ec" && w1.where === "Etiuda's servers" && w1.title === null,
   "W1 a published project's cell gives the file's name and the relay it goes through, with no path on hover: " + JSON.stringify(w1));
 const w5 = has(M.writtenTo) ? cell(M.writtenTo({ folder: "" })) : {};
 const w5b = has(M.writtenTo) ? cell(M.writtenTo({ folder: "S:" + B + "Shared", fileName: "x.ec" })) : {};
 check(w5.all === "no team yet" && w5.title === null && w5b.all === "no team yet" && w5b.title === null,
   "W5 no team, and a folder that is no relay's, say no team yet, with no hover: " + JSON.stringify([w5, w5b]));
 const plw = has(pl.M.writtenTo) ? [cell(pl.M.writtenTo(pub)), cell(pl.M.writtenTo({ folder: "" }))] : [{}, {}];
-check(plw[0].where === pl.page.T("the Etiuda relay") && plw[1].all === pl.page.T("no team yet") && plw[1].all !== "no team yet",
+check(plw[0].where === pl.page.T("Etiuda's servers") && plw[1].all === pl.page.T("no team yet") && plw[1].all !== "no team yet",
   "W6 in Polish: the relay's name and no team yet as the table has them: " + JSON.stringify(plw.map((x) => x.where || x.all)));
 Object.assign(S, { screen: "projects", home: "library", pfilter: "all", q: "", err: null, rootMissing: false, root: "C:" + B + "p",
   projects: [Object.assign({ dir: dirs[0], name: names[0], counts: { cards: 3 }, rev: 2, published: "2026-10-05T14:12:00Z" }, pub),
@@ -166,14 +166,14 @@ Object.assign(S, { screen: "project", section: "cards", lang: "en", sel: null, f
   open: { dir: dirs[0], name: names[0], project: { rev: 2 }, lint: { errors: 0, warnings: 0 }, editions: [], draft: { langs: [{ code: "en" }], tags: [{ id: "t-a", kind: "shelf", label: { en: "A" } }],
     cards: [card("one"), card("two"), card("three", true)] } } });
 const head = has(M.headHtml) ? M.headHtml() : "";
-const th = (/<th>Card(<span class="viewbar">[\s\S]*?<\/span>)?<\/th>/.exec(head) || [])[1] || "";
-check(/<div class="seg" role="radiogroup" aria-label="Cards shown">/.test(th)
+const th = (/<th>Reply(<span class="viewbar">[\s\S]*?<\/span>)?<\/th>/.exec(head) || [])[1] || "";
+check(/<div class="seg" role="radiogroup" aria-label="Replies shown">/.test(th)
     && text(th).replace(/\u00a0/g, " ") === "Active 2Retired 1All 3"
     && /class="on" role="radio" aria-checked="true" data-act="card-view" data-v="active"/.test(th),
   "R1 with a card retired the switch is in the Card column's heading, named Cards shown for a screen reader, Active on: "
   + JSON.stringify(text(th)));
 S.open.draft.cards[2].retired = false;
-check(has(M.headHtml) && /<th>Card<\/th>/.test(M.headHtml()) && !/viewbar|card-view/.test(M.headHtml()),
+check(has(M.headHtml) && /<th>Reply<\/th>/.test(M.headHtml()) && !/viewbar|card-view/.test(M.headHtml()),
   "R2 with none retired the heading reads Card and nothing more");
 S.cardView = "retired";
 if (has(en.page.paintCards)) en.page.paintCards();
@@ -186,11 +186,11 @@ check(S.cardView === "all" && en.page.visibleCards().length === 3, "R4 CONTROL: 
 const plCtx = pl.page.S;
 Object.assign(plCtx, { screen: "project", section: "cards", lang: "pl", sel: null, find: null, cardView: "active", open: S.open });
 const plHead = has(pl.M.headHtml) ? pl.M.headHtml() : "";
-check(/aria-label="Pokazywane karty"/.test(plHead) && /<th>Karta<span class="viewbar">/.test(plHead)
+check(/aria-label="Pokazywane odpowiedzi"/.test(plHead) && /<th>Odpowiedź<span class="viewbar">/.test(plHead)
     && /Aktywne\u00a02/.test(plHead) && /Wycofane\u00a01/.test(plHead) && /Wszystkie\u00a03/.test(plHead),
-  "R5 in Polish: Karta, Aktywne, Wycofane, Wszystkie, and Pokazywane karty heard");
+  "R5 in Polish: Karta, Aktywne, Wycofane, Wszystkie, and Pokazywane odpowiedzi heard");
 const appNow = uiCode(ROOT);
-check(!/const strip = viewBar\(\)/.test(appNow) && /esc\(T\("Card"\)\) \+ viewBar\(\)/.test(appNow),
+check(!/const strip = viewBar\(\)/.test(appNow) && /esc\(T\("Reply"\)\) \+ viewBar\(\)/.test(appNow),
   "R6 the strip over the table no longer carries the switch; the heading does");
 
 console.log(legs + " leg(s), " + failures + " failure(s)");

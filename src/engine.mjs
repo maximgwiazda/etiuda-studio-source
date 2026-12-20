@@ -859,6 +859,28 @@ function fileStem() {
     { where: "the pinned engine", file: "src/modules/catalog-file.js", names: ["catalogFileStem"] }).catalogFileStem;
 }
 
+/* A POLISH NAME'S DRAWING, read before the engine's English hints, first match wins. A stem matches at the start of a word, Polish letters
+ * counting as letters (\b does not), and the order matters: a car before a plane, a split and a link before a booking. The desk holds the same
+ * list (src/modules/icons.js), and a name gets the same drawing in both programs. */
+const CAT_ICON_HINTS_PL = [
+  [/(?<![\p{L}\p{N}])(?:bagaż|waliz)/iu,"bag"], [/(?<![\p{L}\p{N}])(?:prezent|upomin|bon podar|bony)/iu,"gift"],
+  [/(?<![\p{L}\p{N}])(?:miejsc)/iu,"seat"], [/(?<![\p{L}\p{N}])(?:rodo|prywatn|prawn[yaeiąę]|danych|dane osob)/iu,"lock"],
+  [/(?<![\p{L}\p{N}])(?:bezpiecz|weryfik|tożsam)/iu,"shield"], [/(?<![\p{L}\p{N}])(?:zwrot)/iu,"undo"],
+  [/(?<![\p{L}\p{N}])(?:płatn|faktur|rachun|opłat)/iu,"card"], [/(?<![\p{L}\p{N}])(?:nazwisk|paszport)/iu,"idcard"],
+  [/(?<![\p{L}\p{N}])(?:reklamac|skarg|dokument|formularz)/iu,"doc"], [/(?<![\p{L}\p{N}])(?:odpraw)/iu,"pass"],
+  [/(?<![\p{L}\p{N}])(?:podział|rozdziel)/iu,"split"], [/(?<![\p{L}\p{N}])(?:powiąz)/iu,"link"],
+  [/(?<![\p{L}\p{N}])(?:rezerwac)/iu,"calendar"], [/(?<![\p{L}\p{N}])(?:konto|konta|logowan|hasł)/iu,"key"],
+  [/(?<![\p{L}\p{N}])(?:profil|klient|pasażer)/iu,"person"], [/(?<![\p{L}\p{N}])(?:opóźn|odwoł|anulow|strajk|zakłóc)/iu,"bolt"],
+  [/(?<![\p{L}\p{N}])(?:samoch|parking|taks)/iu,"car"], [/(?<![\p{L}\p{N}])(?:samolot|podróż|(?:lot|loty|lotów|lotu)(?![\p{L}\p{N}]))/iu,"plane"],
+  [/(?<![\p{L}\p{N}])(?:asyst|niepełnospr|szczególn)/iu,"access"], [/(?<![\p{L}\p{N}])(?:powit|otwar|początk|wstęp)/iu,"bubble"],
+  [/(?<![\p{L}\p{N}])(?:zakończ|pożegn|zamkn)/iu,"check"], [/(?<![\p{L}\p{N}])(?:przepros|eskalac)/iu,"heart"],
+  [/(?<![\p{L}\p{N}])(?:notat|wewnętrzn|komentarz)/iu,"note"], [/(?<![\p{L}\p{N}])(?:partner|agencj|pośredni)/iu,"circles"],
+  [/(?<![\p{L}\p{N}])(?:dziec|niemowl|rodzin|małolet)/iu,"child"], [/(?<![\p{L}\p{N}])(?:oczekiw|czekan|wstrzym)/iu,"pause"],
+  [/(?<![\p{L}\p{N}])(?:przypomn|termin(?!al|olog)|godzin)/iu,"clock"], [/(?<![\p{L}\p{N}])(?:zmian)/iu,"undo"],
+  [/(?<![\p{L}\p{N}])(?:dostaw|wysyłk|kurier)/iu, "truck"], [/(?<![\p{L}\p{N}])(?:paczk|przesyłk|zamówien)/iu, "parcel"], [/(?<![\p{L}\p{N}])(?:uszkodz|stłucz|usterk|awari)/iu, "broken"],
+  [/(?<![\p{L}\p{N}])(?:paragon|rozlicz)/iu, "receipt"], [/(?<![\p{L}\p{N}])(?:gwaranc)/iu, "shield"], [/(?<![\p{L}\p{N}])(?:naprawa|napraw|czyszcz|pielęgn)/iu, "brush"],
+];
+
 /* THE DRESS A DESK GIVES A CATEGORY, SLICED: the hue slot it deals and the drawing it wears, by the engine's
  * own order of authority (src/modules/cat-identity.js catSlot and catIconKey): what the catalog declares, then
  * the category's place among the shelves for the hue, its primary name read against the hints for the drawing,
@@ -879,8 +901,8 @@ function catLooks() {
     const hue = Number.isFinite(declared) && cycle.indexOf(declared) >= 0 ? declared
       : cycle[(at > -1 ? at : catHash(id)) % cycle.length];
     let key = typeof tag.icon === "string" && icons.CAT_ICONS[tag.icon] ? tag.icon : "";
-    for (let i = 0; !key && i < icons.CAT_ICON_HINTS.length; i++)
-      if (icons.CAT_ICON_HINTS[i][0].test(String(name || id))) key = icons.CAT_ICON_HINTS[i][1];
+    for (const list of key ? [] : [CAT_ICON_HINTS_PL, icons.CAT_ICON_HINTS])
+      for (let i = 0; !key && i < list.length; i++) if (list[i][0].test(String(name || id))) key = list[i][1];
     if (!key) key = icons.CAT_ICON_MUSIC[catHash(id) % icons.CAT_ICON_MUSIC.length];
     return { hue, icon: icons.catIconInner(key) };
   }
@@ -968,9 +990,8 @@ function polishRules() {
 /* THE CHECKS THE DESK JUDGES A TEAM'S FILES WITH (board 945 stage 3 (b)), the desk's own, cut from its shell/main.js with node's
  * crypto as the desk file's rule is: a team file whole under its lead (teamWhole), a catalog's signature under one key
  * (catalogSigValid, asked with the key), a lead handed on one genuine step at a time (handedTo, handedPath) and a lead key
- * shown in two hands (forkIn). So a team file Studio follows is one a desk follows, by the same lines (src/member.mjs). The folder
- * syncer that these once served went out of the engine with the shared folder and Studio runs none: nothing of the engine's
- * folder directory is fetched, required or shipped. */
+ * shown in two hands (forkIn). So a team file Studio follows is one a desk follows, by the same lines (src/member.mjs). Nothing
+ * of the engine's folder directory is fetched, required or shipped. */
 function folderRulesFrom(src, where) {
   return rulesFrom(src, FOLDER_TRUST_DECLS, { where, file: "shell/main.js", inject: NODE(),
     names: ["teamWhole", "catalogSigValid", "handedTo", "handedPath", "forkIn"] });
@@ -982,12 +1003,12 @@ function folderRules() {
   return FOLDER; /* plant:fsg-syncer */
 }
 
-/* THE BODY'S MARKERS AS THE PINNED ENGINE WRITES THEM: v2Mark and the
-   marker's one shape, sliced from catalog-v2.js as the signature's rules are, so Studio never writes a marker of its own. */
-const BODY_DECLS = ["function v2Str(", "const V2_MARKER_RE=", "function v2Mark("];
+/* THE BODY'S MARKERS AS THE PINNED ENGINE WRITES AND READS THEM: v2Mark, the
+   marker's one shape, the lines in brackets of a text and the marker line a reply of one text holds, sliced from catalog-v2.js as the signature's rules are, so Studio never writes a marker of its own. */
+const BODY_DECLS = ["function v2Str(", "const V2_MARKER_RE=", "function v2Mark(", "function v2BracketLines(", "function v2PlainMarker("];
 function bodyRules() {
   return rulesFrom(fs.readFileSync(at("src", "modules", "catalog-v2.js"), "utf8"), BODY_DECLS,
-    { where: "the pinned engine", file: "src/modules/catalog-v2.js", names: ["v2Mark", "V2_MARKER_RE"] });
+    { where: "the pinned engine", file: "src/modules/catalog-v2.js", names: ["v2Mark", "V2_MARKER_RE", "v2BracketLines", "v2PlainMarker"] });
 }
 
 /* CARD FLAGS, AS THE PINNED ENGINE HASHES THEM (card-flag.js): seen over the card's words in one language, and f over r. */

@@ -180,10 +180,10 @@ async function main(argv) {
     "2b naming the edition it belongs to and the one before it: " + JSON.stringify(rec.edition)
     + " after " + JSON.stringify(rec.previous) + ", rev " + rec.rev);
   check(rec.person && rec.person.verified === false
-        && /not verified/.test(String(rec.person.statement || ""))
-        && text.split("not verified").length - 1 === 1,
+        && /does not prove which person/.test(String(rec.person.statement || ""))
+        && text.split("does not prove which person").length - 1 === 1,
     "2c with the unverified statement written into the file once (" +
-    (text.split("not verified").length - 1) + " occurrence(s))");
+    (text.split("does not prove which person").length - 1) + " occurrence(s))");
   check(rowsFor(TAKEN_A).length === 1 && rowsFor(TAKEN_B).length === 1
         && rowsFor(TAKEN_A)[0].key === K.a && rowsFor(TAKEN_B)[0].key === K.b,
     "2d each accepted card carries its acceptance, by the key the queue printed");

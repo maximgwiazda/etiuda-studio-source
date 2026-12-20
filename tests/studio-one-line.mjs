@@ -50,7 +50,8 @@ const MIME = {
 
 /* Baseline measurements captured from main (commit d8a00351) at 1280x820 on the synthetic catalog below. */
 const MAIN_DARK = {
-  menu: { width: 230, height: 101.75, overflowX: "visible", overflowY: "visible", resize: "none", shadow: "rgba(0, 0, 0, 0.28) 0px 18px 48px 0px", radius: "10px" },
+  /* MOVED (Quit in the Menu): a line and its last row stand under the list, 137 high (was 101.75). */
+  menu: { width: 230, height: 137, overflowX: "visible", overflowY: "visible", resize: "none", shadow: "rgba(0, 0, 0, 0.28) 0px 18px 48px 0px", radius: "10px" },
   /* MOVED (About in Settings): the plain cover measured is the new language's, 520 by 281.25 (was the About's, 620 by 470.25). */
   dlg: { width: 520, height: 281.25, overflowX: "hidden", overflowY: "hidden", resize: "none", shadow: "rgba(0, 0, 0, 0.28) 0px 18px 48px 0px", radius: "12px" },
   vrmenu: { width: 280, height: 420, overflowX: "auto", overflowY: "auto", resize: "none", shadow: "rgba(0, 0, 0, 0.28) 0px 18px 48px 0px", radius: "10px" },
@@ -182,7 +183,9 @@ function bridgeScript(theme) {
         facts: "",
         variables: { list: [{ name: "TIER", about: "Customer tier", rules: [{ when: [{ fact: "channel", op: "is", value: "email" }], write: { en: "Gold" } }, { when: [], write: { en: "Standard" } }] }] },
       },
-      langs: { rows: [{ code: "en", name: "English", active: true }], primary: "en" },
+      /* moved: was without its counts (of) and the archive unanswered, when the Checks and Changes pages gave the walk its panes; Catalog
+         details and the Archive now paint theirs from these */
+      langs: { rows: [{ code: "en", name: "English", active: true, cards: 2, intents: 2 }], primary: "en", of: { cards: 2, intents: 2 } },
       counts: { cards: 2, intents: 2, cats: 1, trash: 0 },
       editions: [],
       lint: { errors: 0, warnings: 0, awaiting: 0, suggestions: 0, list: [] },
@@ -210,6 +213,7 @@ function bridgeScript(theme) {
       seatNames: async () => [],
       lintProject: async () => [],
       shortcuts: async () => ({}),
+      archive: async () => ({ editions: [{ rev: 1, edition: "2026-12-01", cards: 2, notes: "" }] }),
     };
     window.STUDIO = new Proxy({}, {
       get(_t, k) {
@@ -382,10 +386,10 @@ function checkDarkEdge(name, { info, img, ox, oy }, dpr, extra = {}, fails = [])
   return { topRuns, cornerRuns, footRatio, topPeak, footPeak, gLum };
 }
 
-/* THE GROUP BORDERS. The rim also lies over the hairline of Settings' groups (.sx-card) and Maintenance's groups and tiles
-   (.mt-card, .mt-tile) in dark, and in light the same surfaces carry the desk's reply shadow. The read is computed style on the
-   Settings and Maintenance screens: dark, the computed background holds the falling gradient (RIM_GROUP) on every one of them, except
-   the Settings card with a 3px accent on its left border (.si-ask), which keeps that border as it is; light, the box shadow is the
+/* THE GROUP BORDERS. The rim also lies over the hairline of Settings' groups (.sx-card) and Maintenance's sections and tiles
+   (.mt-sec, .mt-h) in dark, and in light the same surfaces carry the desk's reply shadow. The read is computed style on the
+   Settings and Maintenance screens: dark, the computed background holds the falling gradient (RIM_GROUP) on every one of them (the
+   accent-bordered card it once spared left Account with the violet spines); light, the box shadow is the
    reply's, 0 1px 2px at .05. The controls are two plants (the Maintenance tile's dark rule and its light rule, each given a selector
    that matches nothing). */
 const RIM_GROUP = "linear-gradient(rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.09) 16px, rgba(255, 255, 255, 0.07) calc(100% - 16px), rgba(255, 255, 255, 0.04))";
@@ -393,14 +397,14 @@ const SOFT_GROUP = /rgba\(15, 23, 42, 0\.05\) 0px 1px 2px 0px/;
 async function groupReads(browser, url, theme) {
   const page = await openCatalogPage(browser, url, theme, 1);
   try {
-    const read = () => page.evaluate(() => [...document.querySelectorAll(".sx-card,.mt-card,.mt-tile")].filter((e) => {
+    const read = () => page.evaluate(() => [...document.querySelectorAll(".sx-card,.mt-sec,.mt-h")].filter((e) => {
       const q = e.getBoundingClientRect();
       if (q.width < 4 || q.height < 4) return false;
       for (let p = e; p; p = p.parentElement) { const c = getComputedStyle(p); if (c.display === "none" || c.visibility === "hidden") return false; }
       return true;
     }).map((e) => {
       const cs = getComputedStyle(e);
-      return { kind: e.classList.contains("sx-card") ? "sx-card" : e.classList.contains("mt-card") ? "mt-card" : "mt-tile", ask: e.classList.contains("si-ask"),
+      return { kind: e.classList.contains("sx-card") ? "sx-card" : e.classList.contains("mt-sec") ? "mt-sec" : "mt-h",
         bg: cs.backgroundImage, shadow: cs.boxShadow, bw: cs.borderTopWidth, blw: cs.borderLeftWidth, blc: cs.borderLeftColor, btc: cs.borderTopColor };
     }));
     /* The catalog is open: back to the Overview, whose rail holds Settings. */
@@ -412,24 +416,27 @@ async function groupReads(browser, url, theme) {
     await page.evaluate(() => new Promise((r) => setTimeout(r, 900)));
     const settings = await read();
     await page.evaluate(() => document.querySelector('[data-act="to-screen"][data-v="maintenance"]').click());
-    await page.waitForSelector(".mt-tile", { timeout: 10000 });
+    await page.waitForSelector(".mt-h", { timeout: 10000 });
     await page.evaluate(() => new Promise((r) => setTimeout(r, 900)));
-    const maint = await read();
+    const tiles = await read();
+    /* the sections stand on the pages beside Health */
+    await page.evaluate(() => document.querySelector('.sx-nav a[data-act="mt-page"][data-v="studio"]').click());
+    await page.waitForSelector(".mt-sec", { timeout: 10000 });
+    await page.evaluate(() => new Promise((r) => setTimeout(r, 900)));
+    const maint = tiles.concat(await read());
     return { settings, maint };
   } finally {
     await page.close();
   }
 }
 function groupFails(reads, theme, dpr, fails) {
-  const sx = reads.settings.filter((x) => x.kind === "sx-card"), mc = reads.maint.filter((x) => x.kind === "mt-card"), mt = reads.maint.filter((x) => x.kind === "mt-tile");
+  const sx = reads.settings.filter((x) => x.kind === "sx-card"), mc = reads.maint.filter((x) => x.kind === "mt-sec"), mt = reads.maint.filter((x) => x.kind === "mt-h");
   const tag = `${theme} groups (${dpr}x)`;
-  if (sx.length < 4 || mt.length < 4) fails.push(`${tag}: too few surfaces seen (sx-card ${sx.length}, mt-card ${mc.length}, mt-tile ${mt.length})`);
-  for (const [kind, rows] of [["sx-card", sx], ["mt-card", mc], ["mt-tile", mt]]) {
+  if (sx.length < 4 || mt.length < 4) fails.push(`${tag}: too few surfaces seen (sx-card ${sx.length}, mt-sec ${mc.length}, mt-h ${mt.length})`);
+  for (const [kind, rows] of [["sx-card", sx], ["mt-sec", mc], ["mt-h", mt]]) {
     if (theme === "dark") {
-      const missing = rows.filter((x) => !x.ask && !x.bg.includes(RIM_GROUP));
+      const missing = rows.filter((x) => !x.bg.includes(RIM_GROUP));
       if (missing.length) fails.push(`${tag}: ${missing.length} of ${rows.length} ${kind} do not carry the rim`);
-      const ask = rows.filter((x) => x.ask && (parseFloat(x.blw) < 3 || x.blc === "rgba(0, 0, 0, 0)"));
-      if (ask.length) fails.push(`${tag}: ${ask.length} .si-ask lost its 3px accent border`);
     } else {
       const bare = rows.filter((x) => !SOFT_GROUP.test(x.shadow));
       if (bare.length) fails.push(`${tag}: ${bare.length} of ${rows.length} ${kind} lack the reply's soft shadow`);
@@ -438,42 +445,44 @@ function groupFails(reads, theme, dpr, fails) {
 }
 
 /* THE GROUP BORDERS, SECOND PIECE. The same rim lies over the hairline of the panes (.pane wherever it stands: the cards table's frame,
-   Checks, Changes, Archive, Catalog details, Team) and of the other group surfaces: the Statistics counting period
-   (section.sp), the team screen's box (.teams-screen .sec-box), the commitments' groups (.bk-g), the list of people who signed in
+   Archive, Catalog details, Team) and of the other group surfaces: the Statistics counting period
+   (section.sp), the team screen's box (.teams-screen .sec-box), the list of people who signed in
    (.si-people) and the publish cover's panes (.pwc-pane). The read is computed style, as above. The panes are read on the pages this
-   leg's stub reaches; the other five live on pages it cannot reach, so each is read on a node of its own class laid in the page.
+   leg's stub reaches; the other four live on pages it cannot reach, so each is read on a node of its own class laid in the page.
    Light: a pane keeps its drop shadow (the reply's, 0 1px 2px at .05, as a filter), the counting period keeps its own, the rest gain the
-   reply's box shadow. The controls are three plants (the pane's dark rule, the commitments group's dark rule and its light rule). */
+   reply's box shadow. The controls are three plants (the pane's dark rule, the people list's dark rule and its light rule). */
 const PANE_FILTER = /drop-shadow\(rgba\(15, 23, 42, 0\.05\) 0px 1px 2px\)/;
-const PROBES = [["sp", '<section class="sp"></section>'], ["sec-box", '<div class="teams-screen"><div class="sec-box"></div></div>'], ["bk-g", '<section class="bk-g"></section>'],
+const PROBES = [["sp", '<section class="sp"></section>'], ["sec-box", '<div class="teams-screen"><div class="sec-box"></div></div>'], 
   ["si-people", '<div class="si-people"></div>'], ["pwc-pane", '<section class="pwc-pane"></section>']];
 async function paneReads(browser, url, theme) {
   const page = await openCatalogPage(browser, url, theme, 1);
   try {
     const read = (probe) => page.evaluate((probe) => [...document.querySelectorAll(probe ? "[data-probe] *" : ".pane")].filter((e) => {
-      if (probe && !e.matches("section.sp,.sec-box,.bk-g,.si-people,.pwc-pane")) return false;
+      if (probe && !e.matches("section.sp,.sec-box,.si-people,.pwc-pane")) return false;
       const q = e.getBoundingClientRect();
       if (q.width < 4 || q.height < 4) return false;
       for (let p = e; p; p = p.parentElement) { const c = getComputedStyle(p); if (c.display === "none" || c.visibility === "hidden") return false; }
       return parseFloat(getComputedStyle(e).borderTopWidth) >= 1;
     }).map((e) => {
       const cs = getComputedStyle(e);
-      return { kind: e.matches(".pane") ? "pane" : e.matches("section.sp") ? "sp" : [...e.classList].find((c) => /^(sec-box|bk-g|si-people|pwc-pane)$/.test(c)),
+      return { kind: e.matches(".pane") ? "pane" : e.matches("section.sp") ? "sp" : [...e.classList].find((c) => /^(sec-box|si-people|pwc-pane)$/.test(c)),
         bg: cs.backgroundImage, shadow: cs.boxShadow, filter: cs.filter, btc: cs.borderTopColor };
     }), probe);
     const press = (sel) => page.evaluate((s) => { const e = document.querySelector(s); if (e) e.click(); return !!e; }, sel);
     const settle = () => page.evaluate(() => new Promise((r) => setTimeout(r, 700)));
     const seen = [];
     await press('a[data-act="section"][data-v="cards"]'); await settle(); await press('[data-act="cards-as"][data-v="table"]'); await settle();
-    for (const sec of ["cards", "lint", "changes", "archive", "stats", "settings"]) {
-      await press(`a[data-act="section"][data-v="${sec}"]`); await settle();
+    const missed = [];
+    for (const sec of ["cards", "proposals", "archive", "stats", "settings"]) {
+      if (!(await press(`a[data-act="section"][data-v="${sec}"]`))) missed.push(sec);
+      await settle();
       for (const r of await read(false)) seen.push({ ...r, sec });
     }
     await page.evaluate((probes) => { const h = document.createElement("div"); h.setAttribute("data-probe", ""); h.style.cssText = "position:fixed;left:8px;top:8px;width:240px;z-index:99";
       h.innerHTML = probes.map(([, html]) => html).join(""); document.body.appendChild(h);
-      for (const e of h.querySelectorAll("section.sp,.sec-box,.bk-g,.si-people,.pwc-pane")) e.style.cssText += ";width:200px;height:30px;display:block"; }, PROBES);
+      for (const e of h.querySelectorAll("section.sp,.sec-box,.si-people,.pwc-pane")) e.style.cssText += ";width:200px;height:30px;display:block"; }, PROBES);
     const probed = await read(true);
-    return { seen, probed };
+    return { seen, probed, missed };
   } finally {
     await page.close();
   }
@@ -482,6 +491,7 @@ function paneFails(reads, theme, dpr, fails) {
   const tag = `${theme} panes (${dpr}x)`;
   const panes = reads.seen.filter((x) => x.kind === "pane");
   if (panes.length < 3) fails.push(`${tag}: too few panes seen (${panes.length})`);
+  if ((reads.missed || []).length) fails.push(`${tag}: no section to press for ${reads.missed.join(", ")}`);
   const rows = [["pane", panes], ...PROBES.map(([k]) => [k, reads.probed.filter((x) => x.kind === k)])];
   for (const [kind, list] of rows) {
     if (kind !== "pane" && list.length !== 1) { fails.push(`${tag}: ${kind} probe not read`); continue; }
@@ -503,11 +513,10 @@ function paneFails(reads, theme, dpr, fails) {
 
 /* THE FIELD STYLE HAS NO EXCEPTION AMONG THE ORDINARY FIELDS. At rest a field is one 1px edge all round with the firmer foot inside; focused,
    the foot is 2px in the mark's colour, with no ring, no outline, and the edge keeps its colour. The reference is an input.field; a select
-   and the Settings search (.sx-search, a wrapper that holds its input) are read against it, in height, corners, edge, foot and focus.
-   Each is a node laid in the page, since the pages that draw them are out of this leg's stub's reach. Two plants (the select's focus
-   rule and the search's focus rule, each given a selector that matches nothing). */
-const FIELD_NODES = '<input class="field" id="zfRef"><select class="field" id="zfSel"><option>One</option></select>'
-  + '<label class="sx-search" id="zfSearch"><svg class="ic" viewBox="0 0 24 24"></svg><input class="field" type="search" id="zfSearchIn"></label>';
+   is read against it, in height, corners, edge, foot and focus, laid in the page as a node. The search bar (#q, the catalog's own) is
+   read against it in corners, edge, foot and focus; its height is its own, held by tests/band-contrast.mjs bc5. Two plants (the select's
+   focus rule given a selector that matches nothing, and a 1px focus foot laid on the bar). */
+const FIELD_NODES = '<input class="field" id="zfRef"><select class="field" id="zfSel"><option>One</option></select>';
 async function fieldReads(browser, url, theme) {
   const page = await openCatalogPage(browser, url, theme, 1);
   try {
@@ -520,7 +529,7 @@ async function fieldReads(browser, url, theme) {
       const focus = await page.evaluate((src, id, wid) => { const e = document.getElementById(id); e.focus(); const o = eval(src)(e, wid ? document.getElementById(wid) : null); e.blur(); return o; }, sig, id, wrapId);
       return { rest, focus };
     };
-    return { ref: await read("zfRef"), select: await read("zfSel"), search: await read("zfSearchIn", "zfSearch") };
+    return { ref: await read("zfRef"), select: await read("zfSel"), bar: await read("q") };
   } finally {
     await page.close();
   }
@@ -529,8 +538,10 @@ function fieldFails(r, theme, dpr, fails) {
   const tag = `${theme} fields (${dpr}x)`;
   const mark = /rgb\(\d+, \d+, \d+\) 0px -2px 0px 0px inset/;
   if (!mark.test(r.ref.focus.shadow) || r.ref.focus.outline !== "none") fails.push(`${tag}: the reference field's focus is not the 2px foot with no outline (${r.ref.focus.shadow}, ${r.ref.focus.outline})`);
-  for (const [kind, x] of [["select", r.select], ["search", r.search]]) {
-    if (x.rest.h !== r.ref.rest.h) fails.push(`${tag}: ${kind} is ${x.rest.h}px high at rest, a field ${r.ref.rest.h}px`);
+  if (!r.bar) fails.push(`${tag}: no search bar to read`);
+  for (const [kind, x] of [["select", r.select], ["bar", r.bar]]) {
+    if (!x) continue;
+    if (kind !== "bar" && x.rest.h !== r.ref.rest.h) fails.push(`${tag}: ${kind} is ${x.rest.h}px high at rest, a field ${r.ref.rest.h}px`);
     if (x.rest.radius !== r.ref.rest.radius) fails.push(`${tag}: ${kind} has corners ${x.rest.radius}, a field ${r.ref.rest.radius}`);
     if (x.rest.bc !== r.ref.rest.bc || x.rest.bbc !== r.ref.rest.bbc) fails.push(`${tag}: ${kind} edge ${x.rest.bc}/${x.rest.bbc} at rest, a field ${r.ref.rest.bc}/${r.ref.rest.bbc}`);
     if (x.rest.shadow !== r.ref.rest.shadow) fails.push(`${tag}: ${kind} rest foot ${x.rest.shadow}, a field ${r.ref.rest.shadow}`);
@@ -798,22 +809,22 @@ try {
       html.replace("</head>", "<style>:root[data-theme=dark] .pm-panel::before{content:\"\";position:absolute;top:2px;left:2px;width:12px;height:12px;"
         + "border-top:1px solid rgba(255,255,255,.45);border-left:1px solid rgba(255,255,255,.45);border-top-left-radius:10px;pointer-events:none}</style></head>"));
     /* The group borders: the Maintenance tile's dark rule and its light rule, each given a selector that matches nothing. */
-    await runPlant(browser, url, "group-rim-removed", /dark groups [(]1x[)]: \d+ of \d+ mt-tile do not carry the rim/, (h) => overrideHtml = h, (html) =>
-      html.replace(":root[data-theme=dark] .mt-tile{", ":root[data-theme=dark] .never-mt-tile{"));
-    await runPlant(browser, url, "group-shadow-removed", /light groups [(]1x[)]: \d+ of \d+ mt-tile lack the reply's soft shadow/, (h) => overrideHtml = h, (html) =>
-      html.replace(":root:not([data-theme=dark]) .mt-tile{box-shadow", ":root:not([data-theme=dark]) .never-mt-tile{box-shadow"));
-    /* The panes and the other group surfaces: the pane's dark rule, the commitments group's dark rule and its light rule. */
+    await runPlant(browser, url, "group-rim-removed", /dark groups [(]1x[)]: \d+ of \d+ mt-h do not carry the rim/, (h) => overrideHtml = h, (html) =>
+      html.replace(":root[data-theme=dark] .mt-h{", ":root[data-theme=dark] .never-mt-h{"));
+    await runPlant(browser, url, "group-shadow-removed", /light groups [(]1x[)]: \d+ of \d+ mt-h lack the reply's soft shadow/, (h) => overrideHtml = h, (html) =>
+      html.replace(":root:not([data-theme=dark]) .mt-h{box-shadow", ":root:not([data-theme=dark]) .never-mt-h{box-shadow"));
+    /* The panes and the other group surfaces: the pane's dark rule, the people list's dark rule and its light rule. */
     await runPlant(browser, url, "pane-rim-removed", /dark panes [(]1x[)]: \d+ of \d+ pane do not carry the rim/, (h) => overrideHtml = h, (html) =>
       html.replace(":root[data-theme=dark] .pane,\n", ":root[data-theme=dark] .never-pane,\n"));
-    await runPlant(browser, url, "bk-g-rim-removed", /dark panes [(]1x[)]: 1 of 1 bk-g do not carry the rim/, (h) => overrideHtml = h, (html) =>
-      html.replace(":root[data-theme=dark] .bk-g,\n", ":root[data-theme=dark] .never-bk-g,\n"));
-    await runPlant(browser, url, "bk-g-shadow-removed", /light panes [(]1x[)]: 1 of 1 bk-g lack the reply's soft shadow/, (h) => overrideHtml = h, (html) =>
-      html.replace(":root:not([data-theme=dark]) .bk-g,\n", ":root:not([data-theme=dark]) .never-bk-g,\n"));
-    /* The field style: the select's focus rule and the search's focus rule. */
+    await runPlant(browser, url, "si-people-rim-removed", /dark panes [(]1x[)]: 1 of 1 si-people do not carry the rim/, (h) => overrideHtml = h, (html) =>
+      html.replace(":root[data-theme=dark] .si-people,\n", ":root[data-theme=dark] .never-si-people,\n"));
+    await runPlant(browser, url, "si-people-shadow-removed", /light panes [(]1x[)]: 1 of 1 si-people lack the reply's soft shadow/, (h) => overrideHtml = h, (html) =>
+      html.replace(":root:not([data-theme=dark]) .si-people,\n", ":root:not([data-theme=dark]) .never-si-people,\n"));
+    /* The field style: the select's focus rule, and the bar's focus foot. */
+    await runPlant(browser, url, "bar-focus-foot-thin", /dark fields [(]1x[)]: bar focus foot/, (h) => overrideHtml = h, (html) =>
+      html.replace(".qbar>#q{height:41px;padding:0 40px 0 12px;font-size:16.5px}", ".qbar>#q{height:41px;padding:0 40px 0 12px;font-size:16.5px}.qbar>#q:focus{box-shadow:inset 0 -1px 0 0 var(--mark)}"));
     await runPlant(browser, url, "select-focus-foot-removed", /dark fields [(]1x[)]: select focus foot/, (h) => overrideHtml = h, (html) =>
       html.replace("input.field:focus,select.field:focus,textarea.ta:focus,", "input.field:focus,select.never:focus,textarea.ta:focus,").replace("input.field:focus-visible,select.field:focus-visible,", "input.field:focus-visible,select.never:focus-visible,"));
-    await runPlant(browser, url, "search-focus-foot-thin", /dark fields [(]1x[)]: search focus foot/, (h) => overrideHtml = h, (html) =>
-      html.replace(".sx-search:focus-within{box-shadow:inset 0 -2px 0 0 var(--mark)}", ".sx-search:focus-within{box-shadow:inset 0 -1px 0 0 var(--mark)}"));
     /* The space between stacked groups: the rule for a pane after a pane. */
     await runPlant(browser, url, "pane-gap-removed", /stacked groups [(]1x[)]: 14px between pane and pane/, (h) => overrideHtml = h, (html) =>
       html.replace(".pad>.pane+.pane,\n", ".pad>.never-pane+.pane,\n"));

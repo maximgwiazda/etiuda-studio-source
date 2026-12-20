@@ -2,8 +2,7 @@
  *
  * This was tools/adapt.mjs alone, and electron-builder ships no part of tools/, so the four
  * export shapes a support platform hands a customer had no door in the installed program at
- * all: the tour said "point this at a spreadsheet or an export" and the picker could not even
- * see a .json. The rules are unchanged and moved here whole; tools/adapt.mjs is now the command
+ * all: the picker could not even see a .json. The rules are unchanged and moved here whole; tools/adapt.mjs is now the command
  * line's door over them, and src/source.mjs reads a JSON file through `shapeOf` and `adapt`,
  * so a picked export becomes the same seven columns the command line writes as a CSV.
  *

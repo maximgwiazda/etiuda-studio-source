@@ -43,7 +43,7 @@
 # 100 MB postinstall for a binary nothing below launches. Measured both ways in the clean clone:
 # exit 0, node_modules/electron/dist empty, and the eight gates green with it empty.
 #
-# THE BUDGET is ten minutes of a private repository's free Actions quota. The gates are 38 s on
+# THE BUDGET is ten minutes, on the public source repository alone. The gates are 38 s on
 # this desk; the rest is checkout, setup-node and npm ci. timeout-minutes is the hard stop.
 #
 # AND A LINUX JOB(board item 629). WHY A SECOND JOB RATHER THAN A MATRIX: the
@@ -81,7 +81,9 @@ permissions:
   contents: read
 
 jobs:
+  # On the public source repository alone (.publish-remote), where a run costs nothing: on any other this job is skipped.
   gates:
+    if: github.repository == 'maximgwiazda/etiuda-studio-source'
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
@@ -176,7 +178,9 @@ jobs:
   # THE SAME TREE-ONLY GATES ON LINUX. See the header: this job adds no assertion about the
   # product and one about the harness, which is whether any of these carries a Windows assumption
   # a patched process.platform on the desk could not see.
+  # On the public source repository alone (.publish-remote), where a run costs nothing: on any other this job is skipped.
   gates-linux:
+    if: github.repository == 'maximgwiazda/etiuda-studio-source'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

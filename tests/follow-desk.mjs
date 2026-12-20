@@ -9,12 +9,12 @@
  *      nothing of it but the panel takes a pointer, the panel is not modal, and the tour stands down while a cover is up, as
  *      the desk's goes behind its windows (no window travels to its card under the tour: to-projects)
  *   2  the tour's keys are its own only while the keyboard is in its panel; elsewhere Tab and Escape are the page's
- *   3  a paint while the tour stands places it again, without scrolling, and never in the middle of showing a step
+ *   3  a paint while the tour stands asks it to place its bubble again (tourRepaint), and a paint with none stands asks for the invite
  *   4  the maximise button pictures the window's state: two glyphs, the desk's own, one shown by the body's class, and its name
  *      Maximise or Restore, in the desk's words in both languages (the shell's half is tests/shell-guards.mjs 13)
  *   5  after a publish lands the status bar says the rev that went out, until the next save; a refused publish and another
  *      project say what they said before
- * The window legs that read the same things are tests/tour.mjs (5c, the keys, and 3, the walk) and the press's window legs.
+ * The legs that read the same things on the live page are tests/tour-walk.mjs and the press's window legs.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -25,7 +25,7 @@ import * as Studio from "../src/studio.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
-const EXPECTED = 26;
+const EXPECTED = 25;
 const NB = String.fromCharCode(160);
 
 let asserted = 0, failed = 0;
@@ -106,7 +106,7 @@ const tourRules = rules.filter((r) => TOUR_SEL.test(r.sel));
     "1c nothing of the tour but its panel takes a pointer, there is no shade, and the panel is not modal: held "
     + JSON.stringify(held) + ", shade " + shade + ", " + JSON.stringify(card.replace(/\s+/g, " ")));
   const down = (what) => rules.some((r) => r.sel.split(",").some((s) => s.includes(":root:has(" + what + ":not([hidden]))")
-    && /#tourRoot$/.test(s.trim())) && decl(r.decls, "visibility") === "hidden");
+    && /#tourRoot(?::not\(\.over\))?$/.test(s.trim())) && decl(r.decls, "visibility") === "hidden");
   check(down("#scrim"), "1d the tour stands down while a cover is up: " + down("#scrim"));
   /* controls: the same readers over a doctored sheet */
   const old = rulesOf(css + "\n.tour-hole{box-shadow:0 0 0 9999px rgba(8,12,20,.739),0 0 0 2.5px var(--bub)}"
@@ -160,18 +160,16 @@ const keyEvent = (key, o) => Object.assign({ key, shiftKey: false, ctrlKey: fals
   const { P } = page();
   const placed = [];
   const set = (n, v) => { try { P.__set(n, v); } catch (e) { thrown.push("no " + n + " in the page"); } };
-  set("tourPaint", (scroll) => { placed.push(scroll); return Promise.resolve(null); });
+  const invited = [];
+  set("tourRepaint", () => { placed.push(true); });
+  set("tourInvitePaint", () => { invited.push(true); });
   P.S.tour = 3;
   P.paint();
-  check(placed.length === 1 && placed[0] === false, "3a a paint while the tour stands places it again, without scrolling: " + JSON.stringify(placed));
+  check(placed.length === 1 && invited.length === 0, "3a a paint while the tour stands asks it to place its bubble again, and offers no invite: " + JSON.stringify([placed, invited]));
   placed.length = 0;
-  set("tourBusy", true);
-  P.paint();
-  check(placed.length === 0, "3b and not while a step is being shown: " + JSON.stringify(placed));
-  set("tourBusy", false);
   P.S.tour = null;
   P.paint();
-  check(placed.length === 0, "3C CONTROL: with no tour a paint places nothing: " + JSON.stringify(placed));
+  check(placed.length === 0 && invited.length === 1, "3C CONTROL: with no tour a paint places nothing and offers the invite: " + JSON.stringify([placed, invited]));
 }
 
 /* ---- 4. the maximise button ----------------------------------------------------------------------- */
@@ -241,33 +239,37 @@ async function publishOnce(o) {
   P.S.tabs = [{ dir: DIR, name: "Mirabelka", rev: 7 }];
   P.S.cover = "publish";
   P.S.plan = { dir: DIR, next: 8, lint: { errors: 0 }, langs: ["en"] };
-  const before = P.statusLeftHtml();
+  P.paintStatus();   /* the project is open and has been painted, as it is when the press is made */
+  const before = home.node("#sbEvent").innerHTML;
   try { await P.ACTS["do-publish"](); } catch (e) { thrown.push("do-publish: " + String(e && e.stack || e).slice(0, 300)); }
   await settle(30);
-  const after = P.statusLeftHtml();
+  const after = home.node("#sbEvent").innerHTML;
   const out = { before, after, P, home, DIR, OTHER };
   return out;
 }
 const stateOf = (html) => (/<span class="sb-st" data-state="(\w+)">([^<]*)<\/span>/.exec(html) || []).slice(1).join(" ");
 
+/* MOVED (the status bar went, board 1081): the bar said "draft saved" before the press and the rev after it; the status text says nothing
+   before the press and the rev that went out as an event after it. */
 const landed = await publishOnce({});
-check(/draft saved/.test(stateOf(landed.before)) && stateOf(landed.after) === "saved published rev 8 (2026-10-16a)",
-  "5a after the press lands the bar says the rev that went out: before " + JSON.stringify(stateOf(landed.before))
+check(landed.before === "" && stateOf(landed.after) === "saved published rev" + NB + "8 (2026-10-16a)",
+  "5a after the press lands the status text says the rev that went out: before " + JSON.stringify(stateOf(landed.before))
   + ", after " + JSON.stringify(stateOf(landed.after)));
 {
   const P = landed.P;
   const was = P.S.open;
   P.S.open = Object.assign({}, was, { dir: landed.OTHER });
-  const other = stateOf(P.statusLeftHtml());
+  P.paintStatus();
+  const other = landed.home.node("#sbEvent").innerHTML;
   P.S.open = was;
-  check(other === "saved draft saved", "5b another project's bar says what it said before: " + JSON.stringify(other));
+  check(other === "", "5b another project's text does not say the rev that went out: " + JSON.stringify(other));
   P.S.saving++; P.paintStatus(); P.S.saving--; P.paintStatus();
-  const edited = stateOf(P.statusLeftHtml());
+  const edited = stateOf(landed.home.node("#sbEvent").innerHTML);
   check(edited === "saved draft saved", "5c the next save makes it the draft's again: " + JSON.stringify(edited));
 }
 const refused = await publishOnce({ refuse: true });
-check(stateOf(refused.after) === "saved draft saved",
-  "5D CONTROL: a publish the folder refused leaves the bar as it was: " + JSON.stringify(stateOf(refused.after)));
+check(refused.after === "",
+  "5D CONTROL: a publish the folder refused says nothing: " + JSON.stringify(stateOf(refused.after)));
 const pl = await publishOnce({ lang: "pl" });
 check(stateOf(pl.after) === "saved wersja" + NB + "8 (2026-10-16a) opublikowana",
   "5e in Polish: " + JSON.stringify(stateOf(pl.after)));

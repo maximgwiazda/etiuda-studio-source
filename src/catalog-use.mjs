@@ -346,7 +346,7 @@ function listUses(o) {
     const library = libraryOfUse(inner, member.id, opts.ledger); /* plant:tp-lib-read */
     const held = acceptUse(inner, member.id, opts.ledger);
     /* The teammate's working copies sealed to the lead's box (board 962, stage 3), unlisted ones. They stand apart from in-use.ec:
-       a desk that ejected, cleared or bent its in-use file keeps its copies on the share, so they are read for every roster desk. */
+       a desk that ejected, cleared or bent its in-use file keeps its copies on the mirror, so they are read for every roster desk. */
     const got = boxCopiesOf(folder, member.id, { deskKeys: opts.deskKeys, box: opts.box, team: opts.team });
     const withCopies = (row) => {
       if (got.copies.length) row.copies = got.copies;
@@ -670,7 +670,7 @@ function askSigned(ask, deskId, lead) {
 }
 
 /* WHICH ANSWER MAY LAND (by, board 890 condition). An answer is sealed for the team, or to
-   the lead's box, whose public half the team file carries, and anyone who can write the share can write an ask, so what the
+   the lead's box, whose public half the team file carries, and anyone who can write the mirror can write an ask, so what the
    files carry is checked beside who signed them. An answer lands only where all of this holds:
    - it is signed by its desk's roster key over the ask and the team it answers, under either seal (board 962, stages 0 and 0b);
    - under the team key, it is at the team's current key (`epoch`), unless the removal record holds it, and about a catalog
@@ -1035,7 +1035,7 @@ function watchFolder(folder, onChange, o) {
 
 /** The watches worth keeping. A handle that did not arm, or whose watcher closed on an error since, is
  *  closed and taken out of `watchers`, so the next pass arms that folder again: a team folder no desk has
- *  asked to join yet has no desks/, and a share may be away when Studio starts. The keys taken out. */
+ *  asked to join yet has no desks/, and a mirror may be away when Studio starts. The keys taken out. */
 function dropUnarmed(watchers) {
   const out = [];
   for (const [key, h] of Array.from(watchers)) {

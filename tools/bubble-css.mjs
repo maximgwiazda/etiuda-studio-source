@@ -22,7 +22,7 @@
  *      equal the bytes of the pin, which is the claim that actually matters when the pin moves.
  *
  * WHAT IT COSTS is one chore: after `node tools/engine-fetch.mjs` at a new pin, run this. That is
- * the chore the pin already imposes and tests/tour.mjs refuses a page that has skipped it, so it
+ * the chore the pin already imposes and tests/tour-words.mjs refuses a page that has skipped it, so it
  * is a loud chore rather than a silent one.
  *
  * NOTHING BETWEEN THE MARKERS IS EDITED HERE. The family is defined in the engine's

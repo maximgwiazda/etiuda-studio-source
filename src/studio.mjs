@@ -20,30 +20,31 @@ import { importCsv, writeImport, awaitingCards, NO_PRIMARY } from "./import.mjs"
 import { pasteCsv, PASTE_NAME, pasteAccount, isPasteFile, pasteFileIn } from "./paste.mjs";
 import { attempt, looksLikeZip } from "./source.mjs";
 import { FIELDS, mapHeaders } from "./mapping.mjs";
-import { translate, unknownTokens, tokensMet, untold } from "./placeholders.mjs";
-import { lintSaid } from "./lint-said.mjs";
+import { translate, unknownTokens, tokensMet, untold, noteless } from "./placeholders.mjs";
+import { lintSaid, displayLintSaid, importLintSaid } from "./lint-said.mjs";
 import { likelyCommitment } from "./commitment.mjs";
 import { cardNumbers, syncChangedWatches, changedNumberRows, dismissWatches } from "./numbers.mjs";
 import { newCardId, findRows, replaceRows, unknownIds, retireMany, moveMany, deleteMany } from "./bulk.mjs";
 import { patchFromSheet, sheetDiff } from "./sheet.mjs";
 import { exportCsv } from "./export-csv.mjs";
+import { personName } from "./full-name.mjs";
 import { reviewProposal, putAway, unknownHeadKeys, readLog, besideOf, deskOf, openedDeskFile, deskLabel, deskFilesIn, DECIDED, DESKS, REVIEW_LOG, teamKeyOf, recordAccepted } from "./review.mjs";
 import * as Drafts from "./model-drafts.mjs";
 /* THE MARKS ARE src/import-text.mjs's AND SO IS THE ARITHMETIC ON THEM. This module cuts a
    body at them and puts one back; neither operation is written twice. */
 import { markSegments, revertMark, writeTextImport, knownFiling, importPieceCount } from "./import-text.mjs";
 import { decode, cellText } from "./csv.mjs";
-import { diffCatalogs, diffLines, diffRows, summary,
+import { diffCatalogs, diffLines, diffRows, diffCounts, DIFFERS_EVERY_TIME, summary,
          readCatalogDocument, catalogFromText } from "./diff.mjs";
 import { auditFor, writePack } from "./audit.mjs";
 import { readKeyFile, defaultKeyFile, keyIdFor, unlockKey, pairOf, openLeadBox, statsKeysOf, signCatalog, signatureHolds, ensureLeadBox, keepLeadBox, recoverySecret } from "./sign.mjs";
 import { handUpsDue, KEPT_DIR } from "./move.mjs";
 import { openLeadBook, sealLeadBook } from "./lead-book.mjs";
 import { readTeam, heldTeam, heldCopy, newTeam, withName, teamNameOf, withSealed, withCatalog, withoutCatalog, withExportsSealed, withSharing, withSignin, withChannel, withHandover, writeTeam, teamPath, newEpoch, withRecovery, openRecovery, recoveryOf,
-  rosterName, revsFile, conflictSiblingName, revFloor, raiseRevFloor, forkRevFloor } from "./team.mjs";
+  rosterName, withFullNames, revsFile, conflictSiblingName, revFloor, raiseRevFloor, forkRevFloor } from "./team.mjs";
 import { HEAD_NAME, headOf, headGone, editionsLed, readGrant } from "./relay.mjs";
 import { RING_KIND, RING_FORMAT, readRingFile, ringPath, addToRing, entryFor } from "./ring.mjs";
-import { listJoins, refuseJoin, admitWaiting, closeRequest, seatAsked } from "./join.mjs";
+import { listJoins, admitWaiting, closeRequest, seatAsked } from "./join.mjs";
 import { markRemoved, clearKeyPending, teamsFile, folderHere, placeFor, askedOf, askedDoorDesks,
   REFUSAL_TEAMS_UNREADABLE, studioTeammates, keptTeam, teamHeldBy, endTeam } from "./team-store.mjs";
 import { hintOf, readSeat, checkSeat } from "./desk-seat.mjs";
@@ -51,7 +52,7 @@ import { removedHeld, deskSnapshot } from "./removed.mjs";
 import { FLAGS_FILE, validateDeskFlags, deskAllowedForFlags, readFlagStore, settledSetOf, unsettledDeskFlags, aggregateWaitingFlags,
   flagsInReviewCount, flagsWaiting, flagKeep, flagsAnswered } from "./flags.mjs";
 import { defaultLicenceFile, readLicenceFile, licenceState, localDay } from "./licence.mjs";
-import { seatHolds } from "./publish.mjs";
+import { seatHolds, draftPrint } from "./publish.mjs";
 import { readStatsAll, readSpan, writeSpan, rowOf, HEAD, refusalLines, viewsOf,
          viewBlocks, spanKept, spanCounted, spanTrackOf, spanPresetRows, ymd } from "./stats.mjs";
 import { writeStatsBook } from "./stats-book.mjs";
@@ -63,21 +64,27 @@ import * as Link from "./link.mjs";
    of two things: the sentence names a flag or a tool and can only come from a command line, or
    it reports a fault in this program rather than in what a person did. See src/refusal.mjs. */
 import { refuse, refusalOf, noteOf, counted, say, langNamed } from "./refusal.mjs";
+import { plainMarkerIn, plainMarkerAmong, replyName, heldMarkerSaid, MARKER_HERE, MARKER_THERE } from "./plain-marker.mjs";
 import { ENGINE_FLOOR, minEngineFor, versionBelow, versionParts } from "./engine-floor.mjs";
 import { readJson } from "./plain-json.mjs";
 /* DATE MODIFIED (board 982): a card's or a tag's date is written at publish and is never a change, so every comparison of
    the draft with an edition here goes through sameOf, which leaves it out (src/dated.mjs). */
-import { CHANGES_FILE, DATE_KEY, sameOf, standing, noted, undated, undatedDoc } from "./dated.mjs";
+import { CHANGES_FILE, DATE_KEY, editedOf, sameOf, standing, noted, undated, undatedDoc } from "./dated.mjs";
 import { findingKey, cardHash, findingsLeftOf, withoutLeft, withLeft } from "./findings-left.mjs";
 import { writeWhole, renamePatiently, OWNER_ONLY, BUSY } from "./whole-write.cjs";
+import { createRequire } from "node:module";
 import { HOLD_FILE } from "./root-hold.cjs";
-import { cloudOf, onSystemDisk } from "./where.cjs";
+/* Required, not imported: the shell does not load these two at start, and a CommonJS file reached only by an ES import is
+   linked and run apart, so a require cache cleared between the two leaves newer Node asserting. */
+const requireHere = createRequire(import.meta.url);
+const { redoOnStale, STALE_MS, STALE_PAUSE_MAX_MS } = requireHere("./stale-redo.cjs");
+const { cloudOf, onSystemDisk } = requireHere("./where.cjs");
 import {
-  publishFull, catalogAsItStands, signedEarlier, carryEdition, readProject, editionsIn, archivedCatalog, lintOf, awaitingOf, stampEdition, editionRules,
+  publishFull, catalogAsItStands, signedEarlier, revAhead, leadPubOf, keptIn, owedHeld, elsewhereIn, unsentIn, sentIn, sentRecord, teamKnown, revisionsIn, revisionAt, newerHeld, nextEdition, carryEdition, readProject, editionsIn, archivedCatalog, lintOf, awaitingOf, editionRules,
   viewInput,
   json, primaryOf, fileSlug, suggestFileName, fixedName, projectName, holdsId, EMPTY_SLUG_REFUSAL,
   DEVICE_NAME,
-  PROJECT_FILE, DRAFT_FILE, plainName, ARCHIVE, CATALOG_IN_ARCHIVE, NOTES_IN_ARCHIVE, REPORT_IN_ARCHIVE,
+  PROJECT_FILE, DRAFT_FILE, plainName, ARCHIVE, CATALOG_IN_ARCHIVE, NOTES_IN_ARCHIVE, NO_NOTES, REPORT_IN_ARCHIVE,
 } from "./publish.mjs";
 
 /* TWO ACTS MINT AN ID FROM WORDS AND BOTH REFUSE IN THE SAME WORDS, so the frame is named once: a
@@ -117,15 +124,11 @@ const LANG_NONE_REFUSAL = "a catalog speaks at least one language, and none was 
 const LANG_LAST_REFUSAL = "{CODE} is the only language this catalog declares, and a catalog"
   + " speaks at least one";
 /* words: placeholder. "Cards pinned to it: {PINS}." is new in both sentences; the rest is unchanged. */
-const LANG_GOING_REFUSAL = "removing {CODE} discards its text and nothing else holds a copy:"
-  + " {CARDS}, {INTENTS}, {CATS}. Cards pinned to it: {PINS}. Ask again to remove it.";
+const LANG_GOING_REFUSAL = "removing {CODE} discards its text and nothing else holds a copy: {CARDS}, {INTENTS}, {CATS}. Replies pinned to it: {PINS}. Ask again to remove it.";
 /* Said only when an archived edition still holds text in this language,
    so the sentence above would be false. */
-const LANG_GOING_HELD_REFUSAL = "removing {CODE} discards its text from the draft: {CARDS},"
-  + " {INTENTS}, {CATS}. Cards pinned to it: {PINS}. A published revision keeps a copy, and the"
-  + " removal can be undone from Changes. Ask again to remove it.";
-const LANG_PRIMARY_REFUSAL = "every card must carry the primary language, and some have no {CODE}"
-  + " text: {CARDS}. Ask again to make it the primary.";
+const LANG_GOING_HELD_REFUSAL = "removing {CODE} discards its text from the draft: {CARDS}, {INTENTS}, {CATS}. Replies pinned to it: {PINS}. A published revision keeps a copy, and the removal can be undone from the list of changes in the Publish window. Ask again to remove it.";
+const LANG_PRIMARY_REFUSAL = "every reply must carry the primary language, and some have no {CODE} text: {CARDS}. Ask again to make it the primary.";
 
 
 /* A PROJECT FILE THAT WILL NOT PARSE IS SAID TO BE DAMAGED, BY NAME, AND LEFT AS IT IS (sense pass
@@ -166,29 +169,23 @@ function readOrRefuse(at, seen) {
 }
 
 /* A SAVE THAT FOUND THE DRAFT CHANGED UNDER IT READS IT AGAIN AND REDOES ITS CHANGE ON WHAT IS THERE. Two Studios on one projects
-   root (src/whole-write.cjs says how a write finds out) take turns this way and neither reverts the other. It is asked again
-   for as long as STALE_MS, a little apart and by chance with the pause growing, so that two writers do not meet at the same
+   root (src/whole-write.cjs says how a write finds out) take turns this way and neither reverts the other. It is asked again by
+   redoOnStale (stale-redo.cjs) for as long as STALE_MS, a little apart and by chance with the pause growing, so that two writers do not meet at the same
    moment for ever; a draft that still is not free after that, or another Studio's lock that will not let go, is a refusal
    marked as the disk's, so the page keeps the edit and sends it with the next save and at the close. The budget is a time
    and not a count: twelve tries a few milliseconds apart ran out in about
    300 ms, and a second Studio rewriting the draft every millisecond through a slow share met every one of them. The time is
    the lock's own wait (whole-write.cjs, LOCK_WAIT_MS). The sentence is the engineer's, a placeholder for the copywriter. */
-const STALE_MS = 2000, STALE_PAUSE_MAX_MS = 120;
 async function unlessStale(dir, once) {
   const home = path.resolve(dir);
-  const busy = () => Object.assign(refuse("Another copy of Studio is saving this catalog in {DIR}, so this change is not saved yet. It is "
-    + "saved with the next change or on leaving the catalog.", { DIR: home }), { disk: true });
-  const until = Date.now() + STALE_MS;
-  for (let ceiling = 8; ; ceiling = Math.min(ceiling * 2, STALE_PAUSE_MAX_MS)) {
-    try { return await once(); }
-    catch (e) {
-      if (!(e && (e.stale || e.locked || e.stuck))) throw e;
-      if (e.stuck) throw Object.assign(refuse("Studio could not remove the folder {LOCK}, left by a copy of Studio that stopped while saving, "
-        + "so this change is not saved yet. Once that folder is deleted, it is saved with the next change "
-        + "or on leaving the catalog.", { LOCK: e.stuck }), { disk: true });
-      if (e.locked || Date.now() >= until) throw busy(); /* plant:esv-retry */
-      await new Promise((r) => setTimeout(r, 1 + Math.floor(Math.random() * ceiling)));
-    }
+  try { return await redoOnStale(once); }
+  catch (e) {
+    if (!(e && (e.stale || e.locked || e.stuck))) throw e;
+    if (e.stuck) throw Object.assign(refuse("Studio could not remove the folder {LOCK}, left by a copy of Studio that stopped while saving, "
+      + "so this change is not saved yet. Once that folder is deleted, it is saved with the next change "
+      + "or on leaving the catalog.", { LOCK: e.stuck }), { disk: true });
+    throw Object.assign(refuse("Another copy of Studio is saving this catalog in {DIR}, so this change is not saved yet. It is "
+      + "saved with the next change or on leaving the catalog.", { DIR: home }), { disk: true });
   }
 }
 
@@ -291,22 +288,30 @@ function langUses(draft, code) {
   const intents = tags.filter(t => t.kind === "request"
     && (inLang(t.clause, code) || inLang(t.topic, code) || inLang(t.action, code))).length; /* plant:f2-uses */
   const cats = tags.filter(t => t.kind === "shelf" && inLang(t.label, code)).length;
+  /* A variable counts where any rule writes words in the language, since removeLang takes them all. */
+  const vars = variablesOf(draft).filter(d => d && Array.isArray(d.rules) && d.rules.some(r => r && inLang(r.write, code))).length;
   /* The same predicate the clearing uses, so the confirmation cannot name a number the act then disproves. */
   const pins = cards.filter(c => c.lockLang === code).length; /* plant:f2-pins */
   return {
     code,
     cards: cards.filter(c => inLang(c.title, code) || inLang(c.body, code)
                              || inLang(c.note, code)).length,
-    titles, bodies, notes, intents, cats, pins,
+    titles, bodies, notes, intents, cats, vars, pins,
     greet: !!(draft.greet && draft.greet[code]),
     stop: !!(draft.stop && draft.stop[code]),
-    total: titles + bodies + notes + intents + cats,
+    total: titles + bodies + notes + intents + cats + vars,
   };
 }
 
-/** Cards a language could not be the primary of: no title or no body in it. */
+const variablesOf = (draft) => (draft.variables && Array.isArray(draft.variables.list) ? draft.variables.list : []);
+
+/** What a language could not be the primary of: replies with no title or no body in it, scenarios with neither form, categories with no name. */
 function langLacking(draft, code) {
-  return (draft.cards || []).filter(c => !inLang(c.title, code) || !inLang(c.body, code)).length;
+  const tags = draft.tags || [];
+  const cards = (draft.cards || []).filter(c => !inLang(c.title, code) || !inLang(c.body, code)).length;
+  const intents = tags.filter(t => t.kind === "request" && !inLang(t.clause, code) && !inLang(t.topic, code)).length;
+  const cats = tags.filter(t => t.kind === "shelf" && !inLang(t.label, code)).length;
+  return { cards, intents, cats, total: cards + intents + cats };
 }
 
 /** Languages an archived edition still holds text in. "No other copy" is true only when this
@@ -348,7 +353,7 @@ function langState(draft, home) {
        be a word nobody translated. */
     reads: builtIn.join(", "),
     commentLang: draft.commentLang || "",
-    of: countsOf(draft),
+    of: Object.assign(countsOf(draft), { vars: variablesOf(draft).length }),
     rows: declared.map((l, i) => Object.assign(langUses(draft, l.code), {
       /* THE NAME IS THE ENGINE'S ENDONYM WHERE IT HAS ONE and the declared label otherwise,
          which is the order the engine itself uses: `langEndonym` falls back to the code's own
@@ -367,7 +372,7 @@ function langState(draft, home) {
 }
 
 function lastPublishOf(dir) {
-  const eds = editionsIn(dir);
+  const eds = sentIn(dir);
   if (!eds.length) return null;
   const last = eds[eds.length - 1];
   const at = path.join(dir, ARCHIVE, last, REPORT_IN_ARCHIVE);
@@ -410,20 +415,25 @@ function listProjects(root, o) {
     try { found = projectAt(dir); }
     catch (e) { unreadable = e && e.said ? String(e.said.vars.FILE) : path.join(dir, PROJECT_FILE); }
     if (!found && !unreadable) continue;
+    /* ONLY THE SIGNED-IN ACCOUNT'S CATALOGS ARE LISTED (`o.account`, shell/main.js catalogMark): one in the catalogs folder marked to
+       another account is passed over and stays as it is; one marked to none is listed. */
+    if (found && !placed && o && typeof o.account === "string" && typeof found.project.account === "string" && found.project.account
+      && found.project.account !== o.account) continue; /* plant:ct-list-theirs */
     const at = process.platform === "win32" ? path.resolve(dir).toLowerCase() : path.resolve(dir);
     if (placed && (seen.has(at) || (found && found.project.id && seen.has("id:" + found.project.id)))) continue;
     seen.add(at);
     if (found && found.project.id) seen.add("id:" + found.project.id);
     if (found) {
-      try { draft = readOrRefuse(path.join(dir, found.draftName)); }
+      /* A draft whose lists are not lists reads as JSON and still cannot be counted: it is a damaged one, not a fault of the whole list. */
+      try { draft = readOrRefuse(path.join(dir, found.draftName)); countsOf(draft); }
       catch (e) { unreadable = path.join(dir, found.draftName); }
     }
-    const last = lastPublishOf(dir);
+    const last = lastPublishOf(dir), record = found ? sentRecord(dir, found.project) : null;
     if (unreadable) {
       out.push({ dir, id: "", name: n, fileName: null, rev: 0, edition: "",
         counts: { cards: 0, intents: 0, cats: 0 }, lastEdition: last ? last.edition : "",
         folder: folderHere(found && found.project, o) || null,
-        published: (found && found.project.published) || null, requested: null, opened: null,
+        published: (record && record.published) || null, requested: null, opened: null,
         away: false, editions: last ? last.editions : 0, unreadable,
         langs: [], edited: null, changes: null });
       continue;
@@ -431,8 +441,8 @@ function listProjects(root, o) {
     out.push({
       dir, id: found.project.id, name: projectName(dir, found.project),
       fileName: fixedName(dir, found.project, String(draft.id || found.project.id)),
-      rev: found.project.rev || 0,
-      edition: found.project.edition || "",
+      rev: record.rev || 0,
+      edition: record.edition || "",
       counts: countsOf(draft),
       langs: (Array.isArray(draft.langs) ? draft.langs : []).map((l) => l && l.code).filter(Boolean),
       edited: found.project.edited || null,
@@ -444,7 +454,7 @@ function listProjects(root, o) {
          archive is what was actually written. */
       lastEdition: last ? last.edition : "",
       folder: folderHere(found.project, o) || null,
-      published: found.project.published || null,
+      published: record.published || null,
       /* WHEN THE DESKS WERE LAST ASKED, and null before they ever were: the channel draft's own
          rule for the desk's sync row (7.2) is that a row reading "never" opens on what is
          missing, and the list obeys it by leaving the cell empty. */
@@ -453,6 +463,9 @@ function listProjects(root, o) {
       away: !!found.project.away,
       editions: last ? last.editions : 0,
       linked: linkedRow(found.project),
+      practice: !!found.project.id && found.project.id === sampleId(),
+      team: !!found.project.sealedTeam,
+      ...(Array.isArray(found.project.owed) && found.project.owed.length ? { owed: true } : {}),
     });
   }
   return made ? { root, projects: out } : { root, made: false, projects: out };
@@ -567,6 +580,13 @@ async function openProject(dir, o) {
      that writes nothing (noStamp) leaves it, and so does a catalog whose rename was undone (namesKeep). A {PAX} left in place is
      said on Changes once, in the rename's own line or, where nothing was renamed, in a line of its own (namesSaid). */
   let renamed = null;
+  /* THE SCENARIO TOKENS' FORMER SPELLINGS GO FIRST, one change of their own; an open that writes nothing leaves them. */
+  if (!(o && o.noStamp) && scenarioRename(JSON.parse(JSON.stringify(draft)))) { /* plant:open-scenario-rename */
+    try {
+      const r = await changeMany(home, (d) => { const did = scenarioRename(d); return did ? { did } : { refused: "no changes" }; });
+      if (!r.refused) { renamed = r.did; draft = r.draft; }
+    } catch { /* a folder that refuses the write opens as it stands */ }
+  }
   const plan = !(o && o.noStamp) && !(found.project || {}).namesKept ? paxRename(JSON.parse(JSON.stringify(draft))) : null;
   if (plan && plan.places) {
     try {
@@ -584,10 +604,12 @@ async function openProject(dir, o) {
      without writing, so that it writes nothing into a folder it holds no hold on (shell/main.js, the hold). */
   if (!(o && o.noStamp)) {
     project.opened = new Date().toISOString();
+    /* A catalog marked to no account takes the mark of the account that opens it first (`o.account`, shell/main.js catalogMark). */
+    if (o && typeof o.account === "string" && o.account && !project.account) project.account = o.account;
     writeProject(home, project);
   }
   const awaits = await awaitingFor(draft);
-  const shown = Object.assign({}, project);
+  const shown = Object.assign({}, sentRecord(home, project));
   const here = folderHere(shown, o);
   if (here) shown.folder = here;
   const env = (o && o.env) || process.env;
@@ -599,16 +621,20 @@ async function openProject(dir, o) {
     cloud,
     counts: countsOf(draft),
     langs: langState(draft, home),
-    editions: editionsIn(home),
-    lint: findings(draft, awaits.classed, awaits.rows, project.notPromises, project.endsMeant, project.findingsLeft, project.changedNumbers),
+    editions: sentIn(home),
+    /* What the next publish makes, past every revision the Archive shows. */
+    next: revAhead(home, project, {}).rev,
+    /* How many revisions the Archive shows, another computer's and those that never reached the team among them. */
+    kept: revisionsIn(home).length,
+    publishedCards: Array.from((await historiesOf(home)).have.keys()),
+    lint: findings(draft, awaits.classed, awaits.rows, project.notPromises, project.findingsLeft, project.changedNumbers),
     awaiting: awaits.rows,
     tokens: Engine.cardTokens().tokens,
     likely: likelyAll(draft, project.notPromises),
     looks: looksOf(draft),
-    /* The icons and the colours a category's fields offer (board 1018, piece A; src/engine.mjs catLooks), and the forms a
-       card's own address may take (piece B). */
-    offered: Object.assign({}, (LOOKS || (LOOKS = Engine.catLooks())).offered, { address: Engine.addressForms() }),
-    changes: await changesCount(home),
+    /* The icons and the colours a category's fields offer (board 1018, piece A; src/engine.mjs catLooks). */
+    offered: (LOOKS || (LOOKS = Engine.catLooks())).offered,
+    ...(await changesAndEdits(home, draft, project)),
     /* A LINKED COPY'S LINK, null on any other catalog: what the details screen's sign and press read (src/link.mjs). A copy
        taken from a followed team's catalog is read against o.followed, which the shell hands over. */
     linked: Link.linkState(home, o),
@@ -699,8 +725,7 @@ function discardUntouched(dir) {
 function claimProjectDir(root, name, numbered) {
   fs.mkdirSync(root, { recursive: true });
   for (let n = 1; n < 100; n++) {
-    const named = n === 1 ? name : name + " " + n;
-    const dir = newProjectDir(root, named);
+    const { named, dir } = numberedDir(root, name, n);
     try { fs.mkdirSync(dir); return { named, dir }; }
     catch (e) {
       if (e.code !== "EEXIST") throw e;
@@ -708,6 +733,25 @@ function claimProjectDir(root, name, numbered) {
     }
   }
   throw refuse("there is already a folder at {DIR}", { DIR: newProjectDir(root, name + " 99") });
+}
+/* The nth candidate of a name, 1 being the name itself: the one rule claimProjectDir and catalogFolder both follow. */
+function numberedDir(root, name, n) {
+  const named = n === 1 ? name : name + " " + n;
+  return { named, dir: newProjectDir(root, named) };
+}
+/** The folder a catalog named `name` would be made in, by the making's own rule, and nothing written: {dir, exists}. `numbered`
+ *  takes the next free number as a linked copy's making does, so its `dir` is a free one; without it `dir` is the name's folder,
+ *  `exists` where that is taken (the making refuses it). No name gives the catalogs folder alone. */
+function catalogFolder(root, name, numbered) {
+  const clean = String(name == null ? "" : name).trim();
+  if (!clean) return { dir: path.join(String(root)), exists: false, blank: true };
+  const taken = (dir) => { try { fs.lstatSync(dir); return true; } catch (e) { if (e.code === "ENOENT" || e.code === "ENOTDIR") return false; throw e; } };
+  for (let n = 1; n < 100; n++) {
+    const { dir } = numberedDir(root, clean, n);
+    if (!taken(dir)) return { dir, exists: false };
+    if (!numbered) return { dir, exists: true };
+  }
+  return { dir: numberedDir(root, clean, 99).dir, exists: true };
 }
 
 /* ---- the lint list ---------------------------------------------------------------------------
@@ -741,9 +785,13 @@ function claimProjectDir(root, name, numbered) {
 const CARD_IX_AT = /^card (\d+)(?: \("([^]*?)"\))?: ([^]*)$/;
 const CARD_ID_AT = /^card ([a-z0-9][a-z0-9-]{2,63})(?: \(([a-z]{2,3})\))?: ([^]*)$/;
 const INTENT_AT = /^intent (\d+)(?: \("([^]*?)"\))? ([^]*)$/;
-const TAG_AT = /^tag ([a-z0-9][a-z0-9-]{2,63}): ([^]*)$/;
+const TAG_AT = /^tag ([a-z0-9][a-z0-9-]{2,63})(?: \(([a-z]{2,3})\))?: ([^]*)$/;
+/* Studio's line about a former spelling in one of a scenario's forms (src/placeholders.mjs tokensMet): it names the field. */
+const TAG_FORM_AT = /^tag ([a-z0-9][a-z0-9-]{2,63}) (clause|topic|action) \(([a-z]{2,3})\): /;
 const CAT_NAMED_AT = /names a category that does not exist: "([^"]*)"|^categoriesPl\["([^"]*)"\]/;
 const FAV_AT = /^"fav" is a reserved category key/;
+/* A line about one of the catalog's variables, the pinned reader's or Studio's own: it jumps to that variable's row. */
+const VAR_AT = /^variables ([A-Za-z][A-Za-z0-9_]*)(?: rule \d+ \([a-z]{2,8}(?:-[a-z0-9]{1,8})*\))?: /;
 const COVERS_AT = new RegExp("^(?:categoriesPl|categories:([a-z]{2,3})) covers [0-9]+ of [0-9]+"
   + " categories; the rest fall back to [A-Z]{2,3}: (.+)$");
 
@@ -801,17 +849,30 @@ function whereTo(line, draft) {
     const code = /invisible in ([A-Za-z]{2,3}) mode/.exec(m[3]);
     return tag(t, "clause", code ? code[1].toLowerCase() : primary);
   }
+  m = TAG_FORM_AT.exec(s);
+  if (m) return tag(tags.find(x => x.id === m[1]), m[2], m[3]);
   m = TAG_AT.exec(s);
   if (m) {
     const t = tags.find(x => x.id === m[1]);
-    const lang = /no clause in ([a-z]{2,3})/.exec(m[2]);
-    return tag(t, "clause", lang ? lang[1] : "");
+    const lang = m[2] || (/no clause in ([a-z]{2,3})/.exec(m[3]) || [])[1] || "";
+    return tag(t, "clause", lang);
   }
   m = CAT_NAMED_AT.exec(s);
   if (m) return tag(tags.find(x => x.id === (m[1] || m[2])), "label", primary);
   if (FAV_AT.test(s)) return tag(tags.find(x => x.id === "fav"), "label", primary);
+  m = VAR_AT.exec(s);
+  if (m && ((draft.variables && Array.isArray(draft.variables.list)) ? draft.variables.list : []).some(v => v && v.name === m[1]))
+    return { section: "variables", id: m[1], field: "", lang: "" }; /* plant:var-jump */
   m = COVERS_AT.exec(s);
   if (m) return tag(tags.find(x => x.id === m[2].split(", ")[0]), "label", m[1] || "pl");
+  /* Lines about the catalog as a whole, placed on the page that mends them; any other such line names nothing Studio opens. */
+  if (s === "no cards") return { section: "cards", id: "", field: "", lang: "" };
+  if (s === "no categories declared") return { section: "categories", id: "", field: "", lang: "" };
+  if (/^facts: /.test(s)) return { section: "facts", id: "", field: "", lang: "" };
+  m = /^(?:notes|greet|stop)\.([a-z]{2,3}): a language this catalog does not declare$/.exec(s) || /^langs: (?:([a-z]{2,3}) )?/.exec(s);
+  if (m) return { section: "settings", id: "", field: "langs", lang: m[1] || "" };
+  if (/^variables\.hours: /.test(s)) return { section: "variables", id: "DAYPART", field: "", lang: "" };
+  if (/^greet(?:\.[a-z]{2,3})?: /.test(s)) return { section: "variables", id: "GREET", field: "", lang: "" };
   return null;
 }
 
@@ -860,7 +921,43 @@ function emptyReplies(draft) {
   });
   return out;
 }
-function findings(draft, classed, awaits, dismissed, endsMeant, left, changedNumbers) {
+/* A LINE STUDIO PLACES ON NOTHING IS NEVER A CARD IN REVIEW. The reader refusing the file's own identity (its id or rev), a field
+   Studio never writes into a draft (notes, grew, desk) or its hash is the file damaged: the whole catalog's state (`damaged`), not a
+   finding. A frame fault in what Studio does write (the variables, the stop words, a tag's or a reply's id) and a line about the
+   runtime shape the engine maps from a file it reads can only come of Studio's own writing, a Studio bug, and are not shown; an
+   error of that kind, which the publish refuses, is `studioFault`, a state of its own at Publish. Any other line placed on nothing,
+   such as a role listed twice, stays a finding with Leave as it is and Later. */
+const DAMAGE_PARTS = [
+  "catalog is not an object$",
+  "id: |rev: ", /* plant:dmg-identity */
+  "notes: not a table of text by language$|notes\\.[a-z]{2,3}: not text$|(?:grew|desk): not an entry$|(?:grew|desk)\\.[a-z]+: ", /* plant:dmg-unwritten */
+  "hash: ", /* plant:dmg-hash */
+];
+const DAMAGE_LINE = new RegExp("^(?:" + DAMAGE_PARTS.join("|") + ")");
+const STUDIO_WROTE_LINE = new RegExp("^(?:intents\\.\\S+ length \\d+ != |\\S+ names a category that does not exist: \""
+  + "|\\S+ must be an object keyed by category id$|variables(?:\\[\\d+\\])?: not an entry$|variables\\.list: not a list$"
+  + "|stop: not a table of words by language$|stop\\.[a-z]{2,3}: not a list of words$|(?:tags|cards)\\[\\d+\\]\\.id: absent$)");
+/** What a line placed on nothing is: "damage", "studio" (Studio's own bug) or null, a finding as any other. */
+function unplacedKind(line) {
+  const s = String(line);
+  return DAMAGE_LINE.test(s) ? "damage" : STUDIO_WROTE_LINE.test(s) ? "studio" : null; /* plant:unplaced-kind */
+}
+/** Studio's own fault lines as a person may copy them to report it: the frame each matched, and what follows only where that is an
+ *  id. Anything else (a reply's words, a name) is cut, so the details never carry the catalog's text. */
+function faultLines(lines) {
+  return (lines || []).map((l) => { const s = String(l), m = STUDIO_WROTE_LINE.exec(s), tail = m ? s.slice(m[0].length) : ""; return m ? m[0] + (/^"?[A-Za-z0-9_.-]{0,64}"?$/.test(tail) ? tail : "\u2026") : "\u2026"; }); /* plant:fault-scrub */
+}
+/** A draft the reader cannot take for a catalog at all: no object, no list of replies, or not the pinned format (`F`, else the one
+ *  awaitingFor kept). */
+const notCatalog = (draft, F) => {
+  const fm = F || FORMAT;
+  return !draft || typeof draft !== "object" || Array.isArray(draft) || !Array.isArray(draft.cards)
+    || (!!fm && (+draft.format !== fm.FORMAT || draft.kind !== fm.KIND)); /* plant:dmg-format */
+};
+/** The lint of a file that is damaged as a whole: no finding, only the state. */
+const damagedLint = () => ({ errors: 0, warnings: 0, awaiting: 0, suggestions: 0, rows: [], damaged: true, studioFault: [] });
+function findings(draft, classed, awaits, dismissed, left, changedNumbers) {
+  if (notCatalog(draft)) return damagedLint();
   const held = classed || new Set();
   const all = lintOf(withHash(draft));
   const tokens = Engine.cardTokens().tokens;
@@ -875,45 +972,50 @@ function findings(draft, classed, awaits, dismissed, endsMeant, left, changedNum
     const named = go && go.section === "cards"
       ? (draft.cards || []).find(c => c.id === go.id) : null;
     const cov = COVERS_AT.exec(String(line));
-    const said = cov ? coversSaid(lintSaid(String(line)), draft, cov)
-      : lintSaid(m ? m[3] : String(line));
+    const held = heldMarkerSaid(Engine.bodyRules, draft, line);
+    const said = displayLintSaid(cov ? coversSaid(lintSaid(String(line)), draft, cov)
+      : lintSaid(m ? m[3] : String(line)));
     return {
       severity,
-      what: cov && said ? say(said.frame, said.vars) : m ? m[3] : String(line),
+      what: said ? say(said.frame, said.vars) : m ? m[3] : String(line),
       /* The two sentences as frames where src/lint-said.mjs has one, for a Polish screen. */
       said,
-      whySaid: m ? lintSaid(String(line)) : said,
+      whySaid: m ? displayLintSaid(lintSaid(String(line))) : said,
       where: named ? cardTitle(draft, named) : (m ? (m[2] || "") : ""),
       /* Kept beside `go` because it is what the row has always carried and what says, in one
          field, whether this finding is about a card at all. */
       card: go && go.section === "cards" ? go.id : null,
       go,
       why: String(line),
+      /* What Publish says of a marker line no note publishes over. */
+      ...(held ? { heldSaid: held } : {}),
     };
   };
   const waiting = (awaits || []).map(a => ({
     severity: "awaiting",
     lang: a.lang, cards: a.cards, ids: a.ids || null,
     what: "awaiting its " + String(a.lang).toUpperCase() + " text"
-      + (a.cards == null ? "" : " on " + a.cards + " card(s)"),
+      + (a.cards == null ? "" : ", replies: " + a.cards),
     where: "", card: null, go: null,
     why: a.said || "",
   }));
-  const suggested = suggestionsOf(draft, dismissed, endsMeant)
+  const suggested = suggestionsOf(draft, dismissed)
     .concat(changedNumberRows(draft, changedNumbers, cardTitle));
-  /* A PATH'S END IS LISTED AND NOT COUNTED (paths-terminus-noise, the Studio batch of 2026-10-12): most paths are meant to
-     end, so `suggestions` counts the likely commitments alone and `ends` the path ends the list still shows. */
-  const ends = suggested.filter(s => s.kind === "ends").length;
   /* A FINDING LEFT AS IT IS (src/findings-left.mjs) is neither listed nor counted; `left` is project.json's findingsLeft. */
   const keep = leftOut(draft, left);
   /* A NUMBERS WARNING IS LEFT BY THE SAME RULE (not every change requires a correction in both languages): its
      fingerprint is its own line of numbers, so it comes back when the numbers change, and, like any left finding, when its card does. */
   const numberWarns = keep(numbersWarnings(draft)); /* plant:left-numbers */
-  const errors = keep(r.errors.map(l => one(l, "error"))), warnings = keep(r.warnings.map(l => one(l, "warning")));
+  const kindOf = (l) => (whereTo(l, draft) ? null : unplacedKind(l));
+  const shown = (l) => !kindOf(l);
+  const damaged = r.errors.concat(r.warnings).some(l => kindOf(l) === "damage"); /* plant:dmg-verdict */
+  const errors = keep(r.errors.filter(shown).map(l => one(l, "error"))), warnings = keep(r.warnings.filter(shown).map(l => one(l, "warning")));
   return {
     errors: errors.length, warnings: warnings.length + numberWarns.length, awaiting: waiting.length,
-    suggestions: suggested.length - ends, ends,
+    suggestions: suggested.length,
     rows: errors.concat(warnings).concat(numberWarns).concat(waiting).concat(suggested),
+    damaged,
+    studioFault: damaged ? [] : faultLines(r.errors.filter(l => kindOf(l) === "studio")),
   };
 }
 
@@ -969,54 +1071,38 @@ async function leaveFinding(dir, id, why, reason) {
   if (!card) throw refuse(NO_CARD, { ID: JSON.stringify(id) });
   const awaits = await awaitingFor(draft);
   const p = found.project, key = findingKey(lintSaid(String(why)), String(why));
-  const now = findings(draft, awaits.classed, awaits.rows, p.notPromises, p.endsMeant, p.findingsLeft, p.changedNumbers);
-  const there = now.rows.some(r => (r.severity === "error" || r.severity === "warning") && r.card === id
+  const now = findings(draft, awaits.classed, awaits.rows, p.notPromises, p.findingsLeft, p.changedNumbers);
+  /* What no note publishes over is never left either (src/placeholders.mjs noteless). */
+  const there = !noteless(why) && now.rows.some(r => (r.severity === "error" || r.severity === "warning") && r.card === id
     && findingKey(lintSaid(String(r.why)), r.why) === key);
   if (!there) return { id, left: false, lint: now };
   const kept = withLeft(findingsLeftOf(p), String(id), key, cardHash(FORMAT, undated(card)), reason);
   writeProject(home, Object.assign({}, p, { draft: found.draftName, findingsLeft: kept }));
-  return { id, left: true, lint: findings(draft, awaits.classed, awaits.rows, p.notPromises, p.endsMeant, kept, p.changedNumbers) };
+  return { id, left: true, lint: findings(draft, awaits.classed, awaits.rows, p.notPromises, kept, p.changedNumbers) };
 }
 
 /* THE FOURTH KIND, A SUGGESTION (board 814, S3e), and it is Studio's own: the pinned engine's lint never writes one, so
    none of these comes through `one()` or the engine's sentences, and `errors` and `warnings` count exactly what they
-   counted before. Two findings, in the copywriter's words (L1 to L7):
-     - a likely commitment, src/commitment.mjs's reading through likelyOf(), so a ticked card and one dismissed for the
-       same words have none here either, as they have none in the editor;
-     - a path that ends: a card another card links to and that links to none, the editor's own rule (ui/app.js,
-       nextHtml). A card nothing links to is on no path and gets nothing.
-   A RETIRED CARD GETS NEITHER: no desk offers it, so nobody needs a decision about it; a retired card that links still
-   counts as a card before it on the path, as it does in the editor, because its link comes back with it.
+   counted before. A likely commitment, src/commitment.mjs's reading through likelyOf(), so a ticked card and one dismissed
+   for the same words have none here either, as they have none in the editor. A path's end is no finding: most paths are
+   meant to end. A RETIRED CARD GETS NONE: no desk offers it, so nobody needs a decision about it.
    A SUGGESTION NEVER HOLDS UP PUBLISHING: src/publish.mjs's verdict is the engine's alone and the cover's note is gated
-   on `errors`. `what` and `why` are the English a command line prints; the page words its own row from `phrase`,
-   `ruleKind` and `from`, in the order one card's rows sit together, as the cards table has them. */
+   on `errors`. `what` and `why` are the English a command line prints; the page words its own card from `phrase` and
+   `ruleKind`. */
 const RULE_KIND_EN = { later: "a promise for later", dated: "a thing promised by a date", waived: "a charge waived",
   wording: "a promise in so many words", condition: "a promise on a condition", done: "an act reported as done" };
 
-function suggestionsOf(draft, dismissed, endsMeant) {
-  const cards = draft.cards || [];
-  const linksTo = (x) => (Array.isArray(x.next) ? x.next : []).map(e => e && e.to).filter(t => typeof t === "string");
+function suggestionsOf(draft, dismissed) {
   const out = [];
-  for (const c of cards) {
+  for (const c of draft.cards || []) {
     if (!c || c.retired) continue;
-    const where = cardTitle(draft, c);
     const lk = likelyOf(draft, c, dismissed);
     if (lk) out.push({
       severity: "suggestion", kind: "commitment",
       phrase: lk.phrase, rule: lk.rule, ruleKind: lk.kind, lang: lk.lang,
       what: "“" + lk.phrase + "” reads like a commitment",
-      where, card: c.id, go: { section: "cards", id: c.id, field: "commits", lang: lk.lang },
+      where: cardTitle(draft, c), card: c.id, go: { section: "cards", id: c.id, field: "commits", lang: lk.lang },
       why: "recognised by: " + (RULE_KIND_EN[lk.kind] || lk.rule),
-    });
-    if (linksTo(c).length) continue;
-    const before = cards.filter(x => x && x.id !== c.id && linksTo(x).indexOf(c.id) >= 0);
-    if (!before.length || endCovered(endsMeant, c.id, before.map(x => x.id))) continue;
-    const from = before.map(x => cardTitle(draft, x));
-    out.push({
-      severity: "suggestion", kind: "ends", from, fromIds: before.map(x => x.id),
-      what: "terminus: nothing comes next on the path",
-      where, card: c.id, go: { section: "cards", id: c.id, field: "next", lang: "" },
-      why: "before it on the path: " + from.join(", "),
     });
   }
   return out;
@@ -1041,9 +1127,13 @@ async function lintProject(dir) {
   const home = path.resolve(dir);
   const found = projectAt(home);
   if (!found) throw refuse("no catalog in {DIR}", { DIR: home });
-  const draft = readJson(path.join(home, found.draftName));
+  /* A draft that no longer parses is the file damaged, as one the reader refuses is; a fault of the disk is thrown as it came. */
+  let draft;
+  try { draft = readJson(path.join(home, found.draftName)); }
+  catch (e) { if (e instanceof SyntaxError) return damagedLint(); throw e; } /* plant:dmg-parse */
+  if (notCatalog(draft, await Engine.format())) return damagedLint();
   const awaits = await awaitingFor(draft);
-  return findings(draft, awaits.classed, awaits.rows, found.project.notPromises, found.project.endsMeant,
+  return findings(draft, awaits.classed, awaits.rows, found.project.notPromises,
     found.project.findingsLeft, found.project.changedNumbers);
 }
 
@@ -1059,11 +1149,11 @@ async function lintProject(dir) {
    given one in the editor carry the same bytes. */
 const REPLY_SHAPES = ["plain", "steps", "alts"];
 function repliesBody(shape, given) {
-  if (REPLY_SHAPES.indexOf(shape) < 0) throw refuse("a card holds one reply, alternatives or steps");
+  if (REPLY_SHAPES.indexOf(shape) < 0) throw refuse("a reply holds one text, alternatives or steps");
   const blocks = (Array.isArray(given) ? given : []).map(b => ({
     label: b && b.label && typeof b.label === "object" ? b.label : {},
     text: b && b.text && typeof b.text === "object" ? b.text : {} }));
-  if (!blocks.length) throw refuse("a card needs at least one reply with text in it");
+  if (!blocks.length) throw refuse("a reply needs at least one text that is not empty");
   const flat = (v) => String(v == null ? "" : v).replace(/\r\n?/g, "\n").trim();
   const one = (v) => flat(v).replace(/\n\s*\n/g, "\n").trim();
   const langs = [];
@@ -1110,7 +1200,7 @@ async function saveCardOnce(dir, id, patch) {
   const seen = {};
   const draft = readOrRefuse(draftAt, seen);
   const card = (draft.cards || []).find(c => c.id === id);
-  if (!card) throw refuse("no card {ID} in {FILE}",
+  if (!card) throw refuse("no reply {ID} in {FILE}",
     { ID: JSON.stringify(id), FILE: draftAt });
   const cardWas = JSON.parse(JSON.stringify(card)), hashWas = draft.hash;
 
@@ -1132,6 +1222,8 @@ async function saveCardOnce(dir, id, patch) {
     card.bodyShape = patch.replies.shape;
     card.body = body;
   }
+  const marker = plainMarkerIn(Engine.bodyRules(), card, cardWas, true);
+  if (marker) throw refuse(MARKER_HERE, { LINE: marker }); /* plant:marker-save */
   /* A NOTE EMPTIED IN ONE LANGUAGE IS TAKEN OFF IN THAT LANGUAGE, and the whole field when none
      is left, by `k`'s reason below: a note is optional, and "" where nothing was moves the hash. */
   if (patch.note && typeof patch.note === "object") {
@@ -1154,7 +1246,7 @@ async function saveCardOnce(dir, id, patch) {
   if (Array.isArray(patch.requests)) {
     const want = patch.requests.map(String).filter((v, i, a) => a.indexOf(v) === i);
     for (const tid of want) if (!known("request", tid))
-      throw refuse("no intent {ID} in this catalog", { ID: JSON.stringify(tid) });
+      throw refuse("no scenario {ID} in this catalog", { ID: JSON.stringify(tid) });
     if (want.length) card.requests = want; else delete card.requests;
   }
   /* THE CARDS THAT FOLLOW, AS IDS IN ORDER (board 814, S3b). An entry already on the card is kept whole, so a key a
@@ -1172,42 +1264,17 @@ async function saveCardOnce(dir, id, patch) {
   if (typeof patch.commits === "boolean") {
     if (patch.commits) card.commits = true; else delete card.commits;
   }
-  /* THE CARD'S OWN FLAGS, ADDRESS AND LANGUAGE (board 1018, piece B), every field the format names on a card that had no
-     write path here (catalog-v2.js V2_CARD_NAMED), each by the format's own reading. The three intent and name flags are
-     true or absent, as `commits` is. `paxVoc` and `paxOwn` are 1, 0 or absent, and absent is not off: a desk derives it
-     (card-fields.js paxVocOn, paxOwnOn), so null hands the card back to the derived value. `address` holds a form per
-     grammar language, en and pl alone: a form the desk offers or the one the card already wears, and "" takes that
-     language off, the whole key when none is left. `lockLang` is a language this catalog declares, or "" for none. */
+  /* THE CARD'S OWN FLAGS AND LANGUAGE (board 1018, piece B), every field the format names on a card that had no
+     write path here (catalog-v2.js V2_CARD_NAMED), each by the format's own reading. The two intent flags are
+     true or absent, as `commits` is. `lockLang` is a language this catalog declares, or "" for none. */
   /* A field of these given in a shape the format cannot hold is refused, never skipped (the test architect's F1). */
-  for (const f of ["firstOnly", "allIntents", "intentTop"])
+  for (const f of ["allIntents", "intentTop"])
     if (f in patch && typeof patch[f] !== "boolean") throw refuse("{FIELD} cannot be {VALUE}", { FIELD: f, VALUE: JSON.stringify(patch[f]) }); /* plant:f1-card-types */
-  if ("address" in patch && (!patch.address || typeof patch.address !== "object" || Array.isArray(patch.address)
-      || Object.keys(patch.address).some(k => patch.address[k] != null && typeof patch.address[k] !== "string")))
-    throw refuse("{FIELD} cannot be {VALUE}", { FIELD: "address", VALUE: JSON.stringify(patch.address) }); /* plant:f1-card-address */
   if ("lockLang" in patch && typeof patch.lockLang !== "string")
     throw refuse("{FIELD} cannot be {VALUE}", { FIELD: "lockLang", VALUE: JSON.stringify(patch.lockLang) }); /* plant:f1-card-lock */
-  for (const f of ["firstOnly", "allIntents", "intentTop"]) {
+  for (const f of ["allIntents", "intentTop"]) {
     if (typeof patch[f] !== "boolean") continue;
     if (patch[f]) card[f] = true; else delete card[f]; /* plant:b1018-flags */
-  }
-  for (const f of ["paxVoc", "paxOwn"]) {
-    if (!(f in patch)) continue;
-    const v = patch[f];
-    if (v === null) delete card[f];
-    else if (typeof v === "boolean" || v === 0 || v === 1) card[f] = v ? 1 : 0; /* plant:b1018-pax */
-    else throw refuse("{FIELD} is on, off or left for the desk to work out, not {VALUE}", { FIELD: f, VALUE: JSON.stringify(v) });
-  }
-  if (patch.address && typeof patch.address === "object" && !Array.isArray(patch.address)) {
-    const forms = Engine.addressForms();
-    const ad = Object.assign({}, card.address && typeof card.address === "object" ? card.address : {});
-    for (const L of Object.keys(patch.address)) {
-      const v = String(patch.address[L] == null ? "" : patch.address[L]);
-      if (L !== "en" && L !== "pl") throw refuse("forms of address exist for en and pl only, not {CODE}", { CODE: L });
-      if (!v) delete ad[L];
-      else if (forms[L].indexOf(v) >= 0 || v === ad[L]) ad[L] = v; /* plant:b1018-address */
-      else throw refuse("{FORM} is not a form of address this version of Etiuda offers", { FORM: JSON.stringify(v) });
-    }
-    if (Object.keys(ad).length) card.address = ad; else delete card.address;
   }
   if (typeof patch.lockLang === "string") {
     const l = patch.lockLang.trim();
@@ -1217,18 +1284,23 @@ async function saveCardOnce(dir, id, patch) {
     else throw refuse("this catalog has no language {CODE}", { CODE: l });
   }
 
+  delete card.firstOnly;
+  delete card.paxVoc;
+  delete card.paxOwn;
+  delete card.address;
+
   const F = await Engine.format();
   delete draft.hash; delete draft.sig;
   draft.hash = F.contentHash(draft);
   writeWhole(draftAt, json(draft), { was: seen.raw });
-  journal(home, null, { cards: [cardWas], facts: draft.facts, hash: hashWas }, { cards: [card], facts: draft.facts, hash: draft.hash }, F,
+  const listed = journal(home, null, { cards: [cardWas], facts: draft.facts, hash: hashWas }, { cards: [card], facts: draft.facts, hash: draft.hash }, F,
     (draft.cards || []).indexOf(card));
 
   const changedNumbers = syncChangedWatches(draft.cards, cardWas, card, found.project.changedNumbers,
     draft.langs || draft.languages);
   const edited = new Date().toISOString();
   const project = stampProject(home, found.project, (cur) => {
-    const project = Object.assign({}, cur, { draft: found.draftName, id: draft.id, edited });
+    const project = Object.assign({}, cur, { draft: found.draftName, id: draft.id }, editedStamp(cur, draft.id, edited));
     if (changedNumbers.length) project.changedNumbers = changedNumbers;
     else delete project.changedNumbers;
     return project;
@@ -1239,8 +1311,8 @@ async function saveCardOnce(dir, id, patch) {
      count all follow the file rather than waiting for the next open. */
   const awaits = await awaitingFor(draft);
   return { card, hash: draft.hash, counts: countsOf(draft), changes: await changesCount(home),
-           lint: findings(draft, awaits.classed, awaits.rows, project.notPromises, project.endsMeant, project.findingsLeft, project.changedNumbers), awaiting: awaits.rows,
-           edited: project.edited, likely: likelyOf(draft, card, project.notPromises) };
+           lint: findings(draft, awaits.classed, awaits.rows, project.notPromises, project.findingsLeft, project.changedNumbers), awaiting: awaits.rows,
+           edited: project.edited, likely: likelyOf(draft, card, project.notPromises), unlisted: !listed };
 }
 
 /* ---- a likely commitment, suggested and never written (board 814, step 11, S3b) ----
@@ -1279,43 +1351,8 @@ async function dismissLikely(dir, id, phrase) {
   /* THE LINT TRAVELS WITH THE DISMISSAL (S3e): the list's suggestion row for this card goes with it, and the page takes
      the answer's lint rather than waiting for the next verb that happens to carry one. */
   const awaits = await awaitingFor(draft);
-  return { id, dismissed: true, lint: findings(draft, awaits.classed, awaits.rows, kept, found.project.endsMeant,
+  return { id, dismissed: true, lint: findings(draft, awaits.classed, awaits.rows, kept,
     found.project.findingsLeft, found.project.changedNumbers) };
-}
-
-/* ---- a path's end turned down (board 814, S3e-2) ----
- * A card others link to and that links to none is a suggestion (suggestionsOf, "ends"), and the last card of every chain
- * is one by design, so the lead can say "this path is meant to end here". The answer is the project's, as a likely
- * commitment's is (`endsMeant` in project.json, card id to the ids of the cards that linked to it when it was dismissed),
- * never the catalog's. It covers those cards only: a card that links to it later brings the row back, because a new way
- * in is a new question; a card that stops linking keeps it dismissed. */
-function endsMeantOf(project) {
-  const m = project && project.endsMeant;
-  const out = {};
-  if (!m || typeof m !== "object" || Array.isArray(m)) return out;
-  for (const k of Object.keys(m)) if (Array.isArray(m[k])) out[k] = m[k].filter(x => typeof x === "string");
-  return out;
-}
-function endCovered(endsMeant, id, beforeIds) {
-  const kept = endsMeantOf({ endsMeant })[id];
-  return !!kept && beforeIds.every(x => kept.indexOf(x) >= 0);
-}
-async function dismissEnd(dir, id) {
-  const home = path.resolve(dir);
-  const found = projectAt(home);
-  if (!found) throw refuse("no catalog in {DIR}", { DIR: home });
-  const draft = readOrRefuse(path.join(home, found.draftName));
-  const cards = draft.cards || [];
-  if (!cards.some(c => c.id === id)) throw refuse(NO_CARD, { ID: JSON.stringify(id) });
-  const before = cards.filter(x => x && x.id !== id && (Array.isArray(x.next) ? x.next : []).some(e => e && e.to === id))
-    .map(x => x.id);
-  const kept = endsMeantOf(found.project);
-  kept[String(id)] = before;
-  const project = Object.assign({}, found.project, { draft: found.draftName, endsMeant: kept });
-  writeProject(home, project);
-  const awaits = await awaitingFor(draft);
-  return { id, dismissed: true, endsMeant: kept,
-           lint: findings(draft, awaits.classed, awaits.rows, project.notPromises, kept, project.findingsLeft, project.changedNumbers) };
 }
 
 /** Dismisses a changed-number review suggestion for one listed card, kept in project.json and never in the draft. */
@@ -1332,7 +1369,7 @@ async function dismissChangedNumber(dir, id, numberKey, fromId) {
   writeProject(home, project);
   const awaits = await awaitingFor(draft);
   return { id, dismissed: true,
-           lint: findings(draft, awaits.classed, awaits.rows, project.notPromises, project.endsMeant, project.findingsLeft, project.changedNumbers) };
+           lint: findings(draft, awaits.classed, awaits.rows, project.notPromises, project.findingsLeft, project.changedNumbers) };
 }
 
 /* ---- a team's arrow turned down on the Paths map (board 814, S3c) ----
@@ -1499,7 +1536,7 @@ function intoProject(into) {
 
 async function importPlan(root, file, override, into) {
   const at = path.resolve(String(file || ""));
-  if (!fs.existsSync(at)) throw refuse("no file at {P}", { P: at });
+  if (!fs.existsSync(at)) throw refuse(FILE_GONE, { P: at });
   const target = intoProject(into);
   const seen = shaOf(fs.readFileSync(at));
   const facts = fileFacts(at);
@@ -1571,21 +1608,24 @@ async function importPlan(root, file, override, into) {
 }
 
 /* A paste is the customer's own text, so its file goes once it has landed; a refused landing leaves it for the next try. */
-async function importLand(root, file, override, into, fingerprint) {
-  const landed = await landImport(root, file, override, into, fingerprint);
+/* `asNew`, "Add every row as a new reply": a row carrying the id of a card the catalog already holds lands as a new card under a
+   fresh id. Without it such a row is a change to that card, the default of an import into a catalog. */
+async function importLand(root, file, override, into, fingerprint, asNew) {
+  const landed = await landImport(root, file, override, into, fingerprint, asNew === true);
   if (isPasteFile(path.resolve(String(file || "")))) fs.rmSync(path.resolve(String(file || "")), { force: true }); /* plant:paste-gone */
   return landed;
 }
-async function landImport(root, file, override, into, fingerprint) {
+async function landImport(root, file, override, into, fingerprint, asNew) {
   const at = path.resolve(String(file || ""));
-  if (!fs.existsSync(at)) throw refuse("no file at {P}", { P: at });
+  if (!fs.existsSync(at)) throw refuse(FILE_GONE, { P: at });
   const seen = shaOf(fs.readFileSync(at));
   const shown = fingerprint == null ? "" : String(fingerprint);
   /* One line, so a plant can lift the comparison. An empty shown is a caller with no cover. */
   if (shown && shown !== seen) throw refuse(FILE_CHANGED); /* plant:file-changed */
   const target = intoProject(into);
   const F = await Engine.format();
-  const { catalog, report, stem } = await importCsv({ file: at, override: override || {},
+  const taken = target && asNew ? new Set((target.draft.cards || []).map(c => c && c.id)) : null;
+  const { catalog, report, stem } = await importCsv({ file: at, override: override || {}, taken, fresh: newCardId, /* plant:bp-as-new */
                                                 id: target ? undefined : newCatalogId(F) });
   if (shaOf(fs.readFileSync(at)) !== seen) throw refuse(FILE_CHANGED);
 
@@ -1621,11 +1661,26 @@ async function landImport(root, file, override, into, fingerprint) {
       }
     }
     fs.mkdirSync(inbox, { recursive: true });
-    fs.writeFileSync(proposalAt, json(catalog), "utf8");
-    fs.writeFileSync(proposalAt.replace(/\.ec$/, ".lint.json"), json(report), "utf8");
+    /* THE PROPOSAL LANDS WITH ITS REPORT OR NOT AT ALL: one left without it would wait in the inbox and refuse the same
+       import's next try. Only what this call wrote goes; a report already standing beside the name is left. */
+    const lintAt = proposalAt.replace(/\.ec$/, ".lint.json");
+    let wrote = false;
+    try {
+      fs.writeFileSync(proposalAt, json(catalog), "utf8");
+      wrote = true;
+      fs.writeFileSync(lintAt, json(report), "utf8");
+    } catch (e) {
+      try { fs.rmSync(proposalAt, { force: true }); if (wrote) fs.rmSync(lintAt, { force: true }); } /* plant:import-proposal-whole */
+      catch { /* the first fault is the one the person is told */ }
+      throw e;
+    }
     return { into: true, dir: target.dir, name: target.name, file: proposalAt,
              proposal: path.basename(proposalAt), id: catalog.id, report };
   }
+
+  /* Into a catalog the review refuses such a reply by itself; a new catalog would be one no desk opens. */
+  const marked = plainMarkerAmong(Engine.bodyRules(), null, catalog.cards);
+  if (marked) throw refuse(isPaste ? MARKER_THERE.paste : MARKER_THERE.file, { TITLE: replyName(catalog, marked.card), LINE: marked.line }); /* plant:marker-import */
 
   let dir = newProjectDir(root, stem);
   if (isPaste) {
@@ -1641,9 +1696,20 @@ async function landImport(root, file, override, into, fingerprint) {
     if (fs.existsSync(dir)) throw refuse("there is already a folder at {DIR}; an import never writes"
       + " over a catalog that is already there", { DIR: dir });
   }
-  const { draftAt } = writeImport(dir, catalog, report, path.basename(dir));
-  writeProject(dir, { id: catalog.id, rev: 0,
-    edition: "", draft: path.basename(draftAt), folder: null });
+  /* A NEW CATALOG LANDS WHOLE OR NOT AT ALL, as the sample does (seedSample): it is made in a folder beside where it will
+     stand and moved into place at the end, so a write that fails half way leaves no folder to refuse the next try. */
+  fs.mkdirSync(root, { recursive: true });
+  const stage = fs.mkdtempSync(path.join(root, ".importing-"));
+  try {
+    const made = path.join(stage, path.basename(dir)); /* plant:import-staged */
+    const { draftAt } = writeImport(made, catalog, report, path.basename(dir));
+    writeProject(made, { id: catalog.id, rev: 0,
+      edition: "", draft: path.basename(draftAt), folder: null });
+    renamePatiently(made, dir);
+  } finally {
+    try { fs.rmSync(stage, { recursive: true, force: true }); }
+    catch { /* the staging folder is empty or goes with the next start's look */ }
+  }
   return Object.assign(await openProject(dir), { report });
 }
 
@@ -1891,20 +1957,22 @@ async function readInbox(home, teamKeys, removed, o) {
   const countFlags = flagsInReviewCount();
   /* THE PROJECT, THE LOG AND THE CANONICAL FORM ONCE FOR THE WHOLE LISTING. Where the project
      will not read, every file is reviewed on its own as before and says why. */
-  let look = null, headStamp = null, desks = [], formerly = {}, teamRoster = null, cardsById = new Map(), cardIds = new Set(), settled = new Set();
+  let look = null, headStamp = null, desks = [], formerly = {}, teamRoster = null, team = null, cardsById = new Map(), cardIds = new Set(), settled = new Set();
   try {
     const head = readProject(home);
     head.draft = held(kept, head.draft);
     look = { head, log: readLog(home), canon: canonKept(await Engine.format()) };
     cardsById = new Map((head.draft.cards || []).filter(c => c && c.id).map(c => [String(c.id), c]));
     cardIds = new Set(cardsById.keys());
-    settled = settledSetOf(readFlagStore(home));
+    /* A store the disk will not read lists every flag as waiting; a Keep says why it cannot settle one (src/flags.mjs). */
+    try { settled = settledSetOf(readFlagStore(home)); } catch { settled = new Set(); }
     const folder = folderHere(head.project, o) || null;
     desks = deskFilesIn(folder); /* plant:s2-edit */
     formerly = removed && folder ? removedHeld(folder, removed) : {};
     const teamRead = folder ? await readTeam(folder) : null;
     if (teamRead && teamRead.team && Array.isArray(teamRead.team.roster)) {
       teamRoster = new Set(teamRead.team.roster.map(e => e && e.desk && e.desk.id).filter(Boolean).map(String));
+      team = ownTeam(teamRead, o);
     }
     headStamp = [stampOf(head.draftAt), head.draft.hash, head.project.id, head.project.rev,
       stampOf(path.join(home, REVIEW_LOG)), stampOf(path.join(home, FLAGS_FILE)),
@@ -1977,7 +2045,7 @@ async function readInbox(home, teamKeys, removed, o) {
     try {
       r = await reviewProposal(Object.assign({ project: home, file, rules: [], write: false },
         look || {}, doc ? { proposal: doc } : {}, stamps[i][1] === "-" ? { beside: false } : {},
-        desk ? { deskName: deskLabel(desk) } : {}));
+        desk ? { deskName: deskLabel(desk, rosterName(team, desk.id)) } : {}));
     }
     catch (e) { refusal = e && e.message ? e.message : String(e); said = (e && e.said) || null; }
     if (r && !r.ok) { refusal = r.refusal; said = r.said || null; }
@@ -2015,13 +2083,13 @@ async function readInbox(home, teamKeys, removed, o) {
       /* A FILE THE IMPORTER WROTE, a sheet's or a paste's (its report beside it): the review door's "Imported" with `foreign`. */
       imported: !!(r && r.ok && (r.importedFrom || r.paste)),
       /* WHOSE OWN FILE IT IS, where it is a desk's: the name it goes by here and its id. */
-      desk: r && r.ok && r.desk ? { id: r.desk.id, name: deskLabel(r.desk) } : null,
+      desk: r && r.ok && r.desk ? { id: r.desk.id, name: deskLabel(r.desk, rosterName(team, r.desk.id)) } : null,
       /* THE ORIGINAL'S ID, where this is the file a linked copy's press brought (src/link.mjs). */
       linked: (r && r.ok && r.linked) || null,
     };
     if (gone) row.removed = true; /* plant:f2-queue-mark */
     const identity = desk && doc && typeof doc.id === "string" && doc.id ? desk.id + "\n" + doc.id : null;
-    const flagEntry = desk && deskFlags.length ? { deskId: desk.id, deskLabel: deskLabel(desk), deskName: desk.name || "", flags: deskFlags } : null;
+    const flagEntry = desk && deskFlags.length ? { deskId: desk.id, deskLabel: deskLabel(desk, rosterName(team, desk.id)) || desk.id, deskName: deskLabel(desk, rosterName(team, desk.id)), flags: deskFlags } : null;
     proposals.push(row);
     identities.push(identity);
     flagEntries.push(flagEntry);
@@ -2161,6 +2229,23 @@ function alsoOf(c, lang, head, proposal, named) {
 
 /** One proposal as rows a person decides, each carrying the key the command line prints.
  *  `o.lang` is the screen's reading language, where it names one the catalog declares. */
+/** A team file read from a mirror, where it is this Studio's own team: it verifies and names the lead key this Studio signs with
+ *  (`o.key`, the signing key file). A file any other key signed, or none where no key is given, is no one's roster. */
+function ownTeam(read, o) {
+  try {
+    const key = o && o.key ? readKeyFile(o.key) : null, t = read && read.valid ? read.team : null;
+    return key && t && t.lead && t.lead.keyId === key.keyId && t.lead.public === key.public ? t : null;
+  } catch { return null; }
+}
+/** The roster of the team file in the folder a project is published to, where ownTeam takes it: what names a desk that
+ *  names none itself. Null otherwise. */
+async function rosterTeam(project, o) {
+  try {
+    const folder = folderHere(project, o);
+    return ownTeam(folder ? await readTeam(folder) : null, o);
+  } catch { return null; }
+}
+
 async function openProposal(dir, file, o) {
   const home = path.resolve(dir);
   const at = path.resolve(file);
@@ -2168,6 +2253,7 @@ async function openProposal(dir, file, o) {
   const r = await reviewProposal({ project: home, file: at, rules: [], write: false, teamKeys: (o && o.teamKeys) || null,
     inbox: path.join(home, INBOX) });
   const name = path.basename(at);
+  const team = r.ok && r.desk ? await rosterTeam(p.project, o) : null;
   if (!r.ok) return { ok: false, refusal: r.refusal, said: r.said || null, file: at, name };
   const known = new Set(r.known.map(k => k.c.key));
   const head = p.draft;
@@ -2188,8 +2274,8 @@ async function openProposal(dir, file, o) {
     /* A paste, so the queue can say so beside the file's own name. Absent is not a paste. */
     paste: !!r.paste,
     /* A DESK'S OWN FILE: the name it goes by, which the attribution field starts from. */
-    desk: r.desk ? { id: r.desk.id, name: deskLabel(r.desk) } : null,
-    deskName: r.desk ? deskLabel(r.desk) : null,
+    desk: r.desk ? { id: r.desk.id, name: deskLabel(r.desk, rosterName(team, r.desk.id)) } : null,
+    deskName: r.desk ? deskLabel(r.desk, rosterName(team, r.desk.id)) : null,
     /* The head pane's four facts. `fromCatalog` is null where the file is this project's own
        catalog come back from a desk, and the pane says so in its own words rather than showing
        an empty cell. */
@@ -2204,12 +2290,14 @@ async function openProposal(dir, file, o) {
        counted in src/review.mjs over the rows of this queue. */
     reworded: r.reworded || 0,
     changes: r.changes.map(c => {
-      const [was, becomes] = rowSides(c, lang, c.marks);
+      /* An order is read by the names of what it orders. */
+      const names = (ids) => ids.map(id => rowTitle(head, r.proposal, { scope: "tag", id }, lang) || id).join(", ");
+      const [was, becomes] = c.scope === "header" && c.op === "move" ? [names(c.from), names(c.to)] : rowSides(c, lang, c.marks);
       const mine = marksShown(c, lang, c.marks) ? c.marks[lang] : null;
       const cardLang = (c.to && c.to.body && Object.keys(c.to.body)[0]) || (c.to && c.to.title && Object.keys(c.to.title)[0]) || lang || "en";
       return { key: c.key, op: c.op, scope: c.scope, kind: c.kind || null, id: c.id,
                path: c.path, title: rowTitle(head, r.proposal, c, lang),
-               was, becomes, decided: known.has(c.key), conflict: !!c.conflict,
+               was, becomes, decided: known.has(c.key), conflict: !!c.conflict, fingerprint: c.fingerprint,
                also: alsoOf(c, lang, head, r.proposal, named),
                cardLang, origLang: cardLang, to: copyOf(c.to),
                /* THE LANGUAGE THE SIDE IS IN, so the press that puts a passage back can name
@@ -2295,7 +2383,7 @@ async function revertProposalMarks(dir, file, reverts) {
   want.forEach(w => {
     const id = String(w.card), lang = String(w.lang);
     const card = (catalog.cards || []).find(c => c && String(c.id) === id);
-    if (!card || !card.body) throw new Error("no card " + id + " in " + path.basename(at));
+    if (!card || !card.body) throw refuse("no reply {ID} in {FILE}", { ID: id, FILE: path.basename(at) });
     const entry = (report.marks || []).find(m => m && String(m.card) === id
                                                 && String(m.lang) === lang);
     /* A PASSAGE NAMED BY ITS WORDS, AND THE BODY IT WAS READ IN (board 1016 item 7, the test architect's N1): the page sends
@@ -2388,9 +2476,14 @@ async function revertProposalMarks(dir, file, reverts) {
   return { ok: true, reverted, wrote: [at, lintAt], hash: catalog.hash };
 }
 
-/** The ticks, as the rules `node tools/review.mjs` would have been given. `o.teamKeys` opens a desk's sealed file. */
+/** The ticks, as the rules `node tools/review.mjs` would have been given. `o.teamKeys` opens a desk's sealed file; `o.seen`, each
+ *  ticked row's fingerprint as the screen showed it, leaves waiting a row that has moved since. */
 async function decideProposal(dir, file, decisions, from, note, o) {
   const teamKeys = (o && o.teamKeys) || null;
+  /* `o.seen`, the rows' fingerprints as shown: none sent decides as before; anything but a plain object is refused, never read as none. */
+  const sent = o ? o.seen : undefined;
+  if (sent != null && (typeof sent !== "object" || Array.isArray(sent))) throw new TypeError("decideProposal wants the rows' fingerprints as a plain object"); /* plant:decide-seen-shape */
+  const seen = sent != null ? sent : null;
   const home = path.resolve(dir);
   const d = decisions || {};
   /* Sorted by key, which changes no outcome - the patterns are exact and share no key, so the
@@ -2398,16 +2491,23 @@ async function decideProposal(dir, file, decisions, from, note, o) {
   const rules = Object.keys(d).sort()
     .filter(k => d[k] === "accept" || d[k] === "reject")
     .map(k => ({ verb: d[k], pattern: k }));
-  const deskName = (() => {
+  const deskName = await (async () => {
     try { let doc = readCatalogDocument(path.resolve(file));
           if (teamKeys) doc = openedDeskFile(doc, file, teamKeys, Engine.sealRules(), path.join(home, INBOX));
           const dk = deskOf(doc, file, Engine.deskRules());
-          return dk ? deskLabel(dk) : null; } catch { return null; }
+          return dk ? deskLabel(dk, rosterName(await rosterTeam(readProject(home).project, o), dk.id)) : null; } catch { return null; }
   })();
-  const r = await reviewProposal({ project: home, file: path.resolve(file), rules,
-    from: typeof from === "string" ? from : null, deskName, teamKeys, inbox: path.join(home, INBOX),
-    note: typeof note === "string" ? note : null, write: true });
+  /* Read, decided and written again from the draft as it is where another writer saved between (src/stale-redo.cjs redoOnStale);
+     `head` is the read of the attempt that wrote, the draft the accepted change is journalled over. */
+  let head = null;
+  const r = await redoOnStale(() => reviewProposal({ project: home, file: path.resolve(file), rules, head: (head = readProject(home)),
+    from: typeof from === "string" ? from : null, deskName, by: o && o.by, teamKeys, inbox: path.join(home, INBOX),
+    note: typeof note === "string" ? note : null, seen, write: true }));
   if (!r.ok) return { ok: false, refusal: r.refusal, said: r.said || null };
+  /* What was accepted into the draft is a change on the Changes list like any edit, so a rollback's Undo counts it and asks
+     before dropping it. The draft before is the one the review read and applied over. */
+  const did = { kind: "accept" }, when = r.entry && r.entry.at;
+  const listed = !r.catalog || journal(home, did, head.draft, r.catalog, await Engine.format(), null, when); /* plant:cl-accept-journal */
   /* A FILE WITH NOTHING LEFT WAITING LEAVES THE INBOX (item 19), and only a file in this
      project's inbox: a review of a file somewhere else moves nothing that is not the project's. */
   const at = path.resolve(file);
@@ -2417,7 +2517,7 @@ async function decideProposal(dir, file, decisions, from, note, o) {
     && fs.existsSync(at) ? putAway(home, at) : null;
   return { ok: true, applied: r.applied, skipped: r.skipped,
            accepted: r.accepted.map(c => c.key), rejected: r.rejected.map(c => c.key),
-           pending: r.pending.map(c => c.key), wrote: r.wrote, decidedTo };
+           pending: r.pending.map(c => c.key), wrote: r.wrote, decidedTo, unlisted: !listed };
 }
 
 /* ---- a linked copy, and the one press that brings it up to its original (src/link.mjs) ------------------------------- */
@@ -2459,16 +2559,22 @@ async function takeBase(catalog, o) {
  * changes, and the one thing a rollback must not do is hand a desk a file that is nearly the
  * one it had.
  */
+/** A revision's note, "" where it was given none, and null where the archive does not say. */
 function editionNotes(at) {
-  try { return fs.readFileSync(path.join(at, NOTES_IN_ARCHIVE), "utf8").trim(); }
-  catch { return ""; }
+  try { const said = fs.readFileSync(path.join(at, NOTES_IN_ARCHIVE), "utf8").trim(); return said === NO_NOTES ? "" : said; }
+  catch { return null; }
 }
 
-function archiveTimeline(dir) {
+/** The Archive's revisions, oldest first, one another computer published marked `elsewhere`, or `fromOther` once it has landed in the archive
+ *  itself, and one of this computer's that never reached the team `unsent`. With `o` naming this computer's teams file,
+ *  team keys and lead key, a newer one the team holds is taken in first. */
+function archiveTimeline(dir, o) {
   const home = path.resolve(dir);
-  const eds = editionsIn(home);
-  const editions = eds.map(edition => {
-    const at = path.join(home, ARCHIVE, edition);
+  if (o && o.leadKey) try { newerFor(home, readProject(home), o); } catch { /* a draft that does not read has its own screen; the archive is still listed */ }
+  const kept = keptIn(home), others = new Set(kept.filter(e => !e.landed).map(e => e.key)), unsent = new Set(unsentIn(home));
+  const landed = new Set(kept.filter(e => e.landed).map(e => e.key));
+  const editions = revisionsIn(home).map(edition => {
+    const at = revisionAt(home, edition), notes = editionNotes(at);
     let report = null;
     try { report = readJson(path.join(at, REPORT_IN_ARCHIVE)); } catch { report = null; }
     /* An archive written before the report existed, or one somebody copied in by hand, still
@@ -2487,38 +2593,86 @@ function archiveTimeline(dir) {
       hash: report ? report.hash : null,
       lint: report ? report.lint : null,
       override: report ? report.override : null,
-      notes: editionNotes(at),
+      notes: notes || "",
+      ...(notes === "" || (notes === null && others.has(edition)) ? { noNote: true } : {}),
       at, file: path.join(at, CATALOG_IN_ARCHIVE),
+      ...(others.has(edition) ? { elsewhere: true } : unsent.has(edition) ? { unsent: true } : landed.has(edition) ? { fromOther: true } : {}),
     };
   });
   return { dir: home, editions };
 }
 
+/* THE ROWS OF A COMPARISON FOR A SCREEN THAT NAMES THINGS BY THEIR TITLES: each row's item (src/diff.mjs) keeps its verb, kind, field
+   and the title of the reply, category or scenario it is about, in the first language of the newer revision, else the older one; the
+   ids a row's two sides hold (a reply's category, its scenarios and next replies, the order of scenarios) and the codes of the
+   languages become titles and codes, and no id is left in the item. A side that is not there is empty, a yes/no field says "true" or "false"
+   (an absent one "false"), and the rows of the catalog details that differ every time are left out. The line a row came from stays as it was. */
+function titledRows(rows, cats) {
+  const nameOf = (kind, id) => {
+    for (const cat of [cats[1], cats[0]]) {
+      const lang = primaryOf(cat);
+      const x = ((kind === "reply" ? cat.cards : cat.tags) || []).find(t => t && t.id === id);
+      if (!x) continue;
+      const field = kind === "reply" ? x.title : x.kind === "shelf" ? x.label : x.clause;
+      const text = field && typeof field === "object"
+        ? String(field[lang] || "").trim() || Object.values(field).map(v => String(v || "").trim()).find(Boolean) || "" : "";
+      if (text) return text;
+    }
+    return "";
+  };
+  const names = (kind, ids) => (Array.isArray(ids) ? ids : []).map(id => nameOf(kind, String(id))).filter(Boolean).join(", ");
+  return rows.filter(r => !(r.item && r.item.kind === "header" && DIFFERS_EVERY_TIME.has(r.item.field))).map(r => {
+    const it = r.item;
+    if (!it) return r;
+    const out = Object.assign({}, r, { cut: null });
+    const item = { verb: it.verb, kind: it.kind, field: it.field || "", rest: it.rest || "", title: it.id ? nameOf(it.kind, it.id) : "" };
+    if (it.verb === "moved") { out.was = nameOf("category", String(it.from)); out.becomes = nameOf("category", String(it.to)); }
+    else if (it.verb === "order") { out.was = names("scenario", it.from); out.becomes = names("scenario", it.to); }
+    else if (it.verb === "changed" && !it.rest && (it.field === "requests" || it.field === "next")) {
+      const kind = it.field === "requests" ? "scenario" : "reply";
+      const ids = (v) => (Array.isArray(v) ? v : []).map(x => (x && typeof x === "object" ? x.to : x));
+      out.was = names(kind, ids(it.from)); out.becomes = names(kind, ids(it.to));
+    } else if (it.kind === "header" && it.field === "langs") {
+      const codes = (v) => (Array.isArray(v) ? v : []).map(l => String((l && l.code) || "").toUpperCase()).filter(Boolean).join(", ");
+      out.was = codes(it.from); out.becomes = codes(it.to);
+    } else out.cut = r.cut;
+    if (it.verb === "changed" && [it.from, it.to].some(v => typeof v === "boolean")) {
+      out.was = it.from === true ? "true" : "false"; out.becomes = it.to === true ? "true" : "false"; out.cut = null; item.bool = true;
+    } else {
+      if (it.from == null && it.verb === "changed") out.was = "";
+      if (it.to == null && it.verb === "changed") out.becomes = "";
+    }
+    out.item = item;
+    return out;
+  });
+}
+
 /** Two archived editions, compared over the format's own structure. */
 async function diffEditions(dir, a, b) {
   const home = path.resolve(dir);
-  const have = editionsIn(home);
+  const have = revisionsIn(home);
   for (const e of [a, b]) if (have.indexOf(e) < 0)
     throw refuse("the archive at {P} has no revision {E}; it has {LIST}",
       { P: path.join(home, ARCHIVE), E: e, LIST: have.join(", ") || "none" });
   const F = await Engine.format();
-  const d = diffCatalogs(archivedCatalog(home, a), archivedCatalog(home, b), F.canonical,
-    { values: true });
-  const cuts = [];
-  const lines = diffLines(d, { values: true, width: 70, cuts });
+  const [catA, catB] = [archivedCatalog(home, a), archivedCatalog(home, b)];
+  const d = diffCatalogs(catA, catB, F.canonical, { values: true });
+  const cuts = [], items = [];
+  const lines = diffLines(d, { values: true, width: 70, cuts, items });
   /* The lines AND the same lines in three columns (board 479). Both, because the columns are
      parsed from the lines and a reader of either has to be able to check one against the other -
      which is what tests/archive-screen.mjs does against `node tools/diff.mjs`. */
-  return { a, b, same: d.same, summary: summary(d), lines, rows: diffRows(lines, cuts) };
+  const rows = titledRows(diffRows(lines, cuts, items), [catA, catB]);
+  return { a, b, same: d.same || !rows.length, summary: summary(d), counts: diffCounts(d), lines, rows };
 }
 
 /** One archived edition, written where the person chose, byte for byte. */
 function exportEdition(dir, edition, to, o) {
   const home = path.resolve(dir);
-  if (editionsIn(home).indexOf(edition) < 0)
+  if (revisionsIn(home).indexOf(edition) < 0)
     throw refuse("the archive at {P} has no revision {E}",
       { P: path.join(home, ARCHIVE), E: edition });
-  const from = path.join(home, ARCHIVE, edition, CATALOG_IN_ARCHIVE);
+  const from = path.join(revisionAt(home, edition), CATALOG_IN_ARCHIVE);
   if (!fs.existsSync(from)) throw refuse("no archived catalog file at {P}", { P: from });
   const at = path.resolve(String(to || ""));
   if (!at || at === from) throw refuse("an export needs a file to write, and not the archived"
@@ -2602,18 +2756,23 @@ async function saveDrafts(root, into, o) {
  * with. The hash and the signature are withDraft's to write over what the draft now holds, and the evaluation
  * mark is the edition's stamp, so the draft does not keep it. project.json is not
  * touched beyond withDraft's edited stamp, so the file name, the folder, the team and the sealing stay as they were.
+ *
+ * WHAT THE DRAFT WAS MADE FROM FOLLOWS IT. A whole revision of another computer's makes the draft one made from that revision
+ * (project.json `draftFrom`, which revAhead reads and a publish clears); any other takes the mark off, and either Undo puts back
+ * the mark there was (`from` in the change). A single text restored moves nothing.
  */
 const OWN_ON_ROLLBACK = ["id", "rev", "date", "notes"];
 
 async function restoreEdition(dir, edition) {
   const home = path.resolve(dir);
-  const have = editionsIn(home), want = String(edition == null ? "" : edition);
+  const have = revisionsIn(home), want = String(edition == null ? "" : edition);
   if (have.indexOf(want) < 0)
     throw refuse("the archive at {P} has no revision {E}; it has {LIST}",
       { P: path.join(home, ARCHIVE), E: want, LIST: have.join(", ") || "none" });
   const kept = archivedCatalog(home, want);
   const rev = editionHead(home, want, kept).rev;
-  return changeMany(dir, (draft, F) => {
+  const other = keptIn(home).find((e) => e.key === want), from = other ? other.rev : 0, was = (projectNow(home) || {}).draftFrom | 0;
+  const out = await changeMany(dir, (draft, F) => {
     const own = {};
     OWN_ON_ROLLBACK.forEach((k) => { if (k in draft) own[k] = draft[k]; });
     const next = JSON.parse(JSON.stringify(kept));
@@ -2624,8 +2783,11 @@ async function restoreEdition(dir, edition) {
     if (F.canonical(undatedDoc(bare)) === F.canonical(undatedDoc(next))) return { refused: "no changes" };
     Object.keys(draft).forEach((k) => { delete draft[k]; });
     Object.assign(draft, next);
-    return { did: { kind: "rollback", edition: want, rev }, restored: want, rev };
-  });
+    return { did: Object.assign({ kind: "rollback", edition: want, rev }, was || from ? { from: was } : {}), restored: want, rev };
+  }, { from, was });
+  /* The draft already held that content: it is made from it all the same. */
+  if (out.refused === "no changes" && was !== from) stampProject(home, projectAt(home).project, (cur) => madeFrom(Object.assign({}, cur), from));
+  return out;
 }
 
 /* ---- the audit pack ---------------------------------------------------------------------------
@@ -2708,12 +2870,29 @@ function freeId(draft, base) {
     const id = base.slice(0, 64 - suffix.length) + suffix;
     if (!taken.has(id)) return id;
   }
-  throw refuse("a thousand intents and categories already have an id made from {BASE}; a name with different letters makes a new one, since capitals, accents and punctuation do not count", { BASE: JSON.stringify(base) });
+  throw refuse("a thousand scenarios and categories already have an id made from {BASE}; a name with different letters makes a new one, since capitals, accents and punctuation do not count", { BASE: JSON.stringify(base) });
 }
 
 /* The one read-change-write for every verb below. A function that throws leaves the file exactly
    as it was, because nothing is written until it has returned; a function that answers a refusal
    returns it to the screen with the draft untouched. */
+/* THE PRACTICE CATALOG COUNTS AS UNTOUCHED AGAIN WHEN ITS ONE EDIT IS UNDONE (catalog-travel `pristine` reads `edited`, and a catalog
+   with an `edited` travels between a person's computers as their own work). Only for a catalog with the sample's id, the first stamp
+   notes that `edited` was unset before it (`editedFirst`), and an act that stamps without leaving a journal entry, an undo apart,
+   notes that something else was changed (`editedOther`); undoChange takes `edited` out again where neither of those has happened to
+   anything else, no change is left in the journal and no edition has been published. */
+function editedStamp(cur, id, edited, o) {
+  const out = { edited };
+  if (!id || id !== sampleId()) return out;
+  if (!cur.edited) out.editedFirst = edited;
+  if (o && o.journal === false && !o.undo) out.editedOther = true;
+  return out;
+}
+/** The project with the revision its draft was made from set to another computer's `from`, or the mark gone for 0; left alone with none given. */
+function madeFrom(project, from) {
+  if (from > 0) project.draftFrom = from; else if (from === 0) delete project.draftFrom;
+  return project;
+}
 function withDraft(dir, act, o) { return unlessStale(dir, () => withDraftOnce(dir, act, o)); }
 async function withDraftOnce(dir, act, o) {
   const home = path.resolve(dir);
@@ -2729,23 +2908,30 @@ async function withDraftOnce(dir, act, o) {
   const before = o && o.journal === false ? null : JSON.parse(JSON.stringify(draft));
   const out = act(draft, F) || {};
   if (out.refused) return Object.assign({ dir: home }, out);
+  /* Every act but an Undo, which puts back what was here. */
+  const marked = before && plainMarkerAmong(Engine.bodyRules(), before.cards, draft.cards);
+  const kind = out.did && out.did.kind;
+  if (marked) throw out.made ? refuse(MARKER_HERE, { LINE: marked.line })
+    : refuse(out.restored ? MARKER_THERE.restore : kind === "replace" ? MARKER_THERE.replace : kind === "sheet" ? MARKER_THERE.sheet : MARKER_THERE.other,
+      { TITLE: replyName(draft, marked.card), LINE: marked.line }); /* plant:marker-acts */
   delete draft.hash; delete draft.sig;
   draft.hash = F.contentHash(draft);
   /* `o.exact` is the bytes to write, where the caller has them whole (undoBulk's): written under the same lock and compare as any save. */
   writeWhole(draftAt, o && o.exact ? o.exact : json(draft), { was: seen.raw });
-  if (before) journal(home, out.did || null, before, draft, F);
+  const listed = !before || journal(home, out.did || null, before, draft, F);
   const edited = new Date().toISOString();
-  stampProject(home, found.project, (cur) => Object.assign({}, cur, { draft: found.draftName, id: draft.id, edited }));
+  stampProject(home, found.project, (cur) => madeFrom(Object.assign({}, cur, { draft: found.draftName, id: draft.id },
+    editedStamp(cur, draft.id, edited, o)), o ? o.from : undefined));
   /* THE AWAITING STATE TRAVELS WITH EVERY VERB THAT TOUCHES THE DRAFT, not with the save alone:
      a new card in a two-language catalog is a card awaiting the second one from the moment it
      exists, and a rail that dropped the state on New card would have counted differently
      depending on which act a person had last performed. */
   const awaits = await awaitingFor(draft);
-  return Object.assign({ refused: null, dir: home, tags: draft.tags || [], looks: looksOf(draft), changes: await changesCount(home),
+  return Object.assign({ refused: null, dir: home, tags: draft.tags || [], looks: looksOf(draft), ...(await changesAndEdits(home, draft, found.project)),
     counts: countsOf(draft), langs: langState(draft, home),
-    lint: findings(draft, awaits.classed, awaits.rows, found.project.notPromises, found.project.endsMeant,
+    lint: findings(draft, awaits.classed, awaits.rows, found.project.notPromises,
       found.project.findingsLeft, found.project.changedNumbers),
-    awaiting: awaits.rows, hash: draft.hash, edited }, out);
+    awaiting: awaits.rows, hash: draft.hash, edited }, listed ? {} : { unlisted: true }, out);
 }
 
 /* The primary language in a refusal: its English name, which is what a command line prints; the page says it in the interface's
@@ -2756,7 +2942,7 @@ function primarySaid(code) {
   return langNamed(code, name && name.toLowerCase() !== String(code).toLowerCase() ? name : String(code).toUpperCase()); /* plant:lang-said-name */
 }
 
-/** The text of a tag, trimmed, and refused when the primary language is empty. */
+/** The text of a tag, trimmed; a category's is refused when the primary language is empty, a scenario's by scenarioForms. */
 function textFor(draft, kind, text, was) {
   const primary = primaryOf(draft);
   const out = Object.assign({}, was || {});
@@ -2767,23 +2953,34 @@ function textFor(draft, kind, text, was) {
   /* TWO FRAMES AND NOT ONE WITH THE NOUN AS A VARIABLE. The noun takes an article in English
      and a gender in Polish, and the sentence built by concatenation had been saying "a intent"
      since it was written. */
-  if (!out[primary]) throw refuse(kind === "shelf"
-    ? "a category needs a name in {LANG}, the catalog's primary language"
-    : "an intent needs a clause in {LANG}, the catalog's primary language",
+  if (!out[primary] && kind === "shelf") throw refuse("a category needs a name in {LANG}, the catalog's primary language",
     { LANG: primarySaid(primary) });
   return out;
 }
+/* A SCENARIO NEEDS ONE OF ITS TWO FORMS IN THE PRIMARY LANGUAGE, either, as the pinned format checks it (catalog-v2.js
+   v2Problems): the desk fills the missing one from the other. Refused only where neither is there. */
+function scenarioForms(draft, clause, topic) {
+  const primary = primaryOf(draft);
+  if (!String((clause || {})[primary] || "").trim() && !String((topic || {})[primary] || "").trim())
+    throw refuse("a scenario needs its nominative or its instrumental in {LANG}, the catalog's primary language",
+      { LANG: primarySaid(primary) });
+}
 
-async function addTag(dir, kind, text) {
+/** A new tag. A scenario may arrive with its nominative (`topic`) beside its instrumental, and either alone names it. */
+async function addTag(dir, kind, text, topic) {
   if (kind !== "shelf" && kind !== "request")
     throw new Error("a tag is a shelf or a request, not " + JSON.stringify(kind));
   return withDraft(dir, (draft, F) => {
-    const body = textFor(draft, kind, text, null);
-    const id = freeId(draft, F.tagId(body[primaryOf(draft)]));
+    const body = textFor(draft, kind, text, null), primary = primaryOf(draft);
+    const tp = kind === "request" && topic != null ? optionalText(draft, wordsMap("topic", topic), null) : {};
+    if (kind === "request") scenarioForms(draft, body, tp);
+    const words = body[primary] || tp[primary];
+    const id = freeId(draft, F.tagId(words));
     if (!F.idOk(id)) throw refuse(ID_REFUSAL,
-      { TEXT: JSON.stringify(body[primaryOf(draft)]), ID: JSON.stringify(id) });
+      { TEXT: JSON.stringify(words), ID: JSON.stringify(id) });
     const tag = { id, kind };
-    tag[TEXT_OF[kind]] = body;
+    if (Object.keys(body).length) tag[TEXT_OF[kind]] = body;
+    if (Object.keys(tp).length) tag.topic = tp;
     draft.tags = (draft.tags || []).concat([tag]);
     return { tag };
   });
@@ -2839,17 +3036,19 @@ async function saveTag(dir, id, patch) {
     const own = TAG_FIELDS[tag.kind] || [];
     const name = TEXT_OF[tag.kind];
     if (tag.kind !== "shelf" && ["icon", "hue", "supporting"].some(f => f in p)) /* plant:a1018-intent-look */
-      throw refuse("an intent has no icon, colour or supporting mark; only a category has them");
+      throw refuse("a scenario has no icon, colour or supporting mark; only a category has them");
     const stray = Object.keys(p).find(k => k !== "text" && own.indexOf(k) < 0); /* plant:f1-tag-stray */
-    if (stray) throw refuse(tag.kind === "shelf" ? "a category has no field {FIELD}" : "an intent has no field {FIELD}", { FIELD: stray });
+    if (stray) throw refuse(tag.kind === "shelf" ? "a category has no field {FIELD}" : "a scenario has no field {FIELD}", { FIELD: stray });
     for (const f of ["text", name, "topic", "action"]) if (f in p) wordsMap(f, p[f]); /* plant:f1-tag-words */
     if ("supporting" in p && typeof p.supporting !== "boolean") throw typeRefusal("supporting", p.supporting); /* plant:f1-tag-supporting */
     const text = isMap(p.text) ? p.text : (isMap(p[name]) ? p[name] : null);
-    if (text) tag[name] = textFor(draft, tag.kind, text, tag[name]);
-    for (const f of ["topic", "action"]) {
-      if (!isMap(p[f])) continue;
-      const m = optionalText(draft, p[f], tag[f]);
-      if (Object.keys(m).length) tag[f] = m; else delete tag[f]; /* plant:a1018-text */
+    const named = text ? textFor(draft, tag.kind, text, tag[name]) : tag[name];
+    const more = {};
+    for (const f of ["topic", "action"]) if (isMap(p[f])) more[f] = optionalText(draft, p[f], tag[f]);
+    if (tag.kind === "request" && (text || "topic" in more)) scenarioForms(draft, named, "topic" in more ? more.topic : tag.topic);
+    if (text) { if (Object.keys(named).length) tag[name] = named; else delete tag[name]; }
+    for (const f of Object.keys(more)) {
+      if (Object.keys(more[f]).length) tag[f] = more[f]; else delete tag[f]; /* plant:a1018-text */
     }
     if (tag.kind === "shelf") {
       const offered = (LOOKS || (LOOKS = Engine.catLooks())).offered;
@@ -2901,20 +3100,53 @@ async function deleteTag(dir, id) {
     const at = tags.findIndex(t => t.id === id);
     if (at < 0) throw refuse("no tag {ID} in this catalog", { ID: JSON.stringify(id) });
     const tag = tags[at];
-    const used = cardsUsing(draft, tag);
-    if (used.length) {
-      const name = tagWords(tag, primaryOf(draft), primaryOf(draft)) || tag.id;
-      /* The category half of this sentence is the engine's own, from its Library: the wording a
-         person already meets when they try to delete a category that still has cards in it. */
-      return Object.assign({ refused: "in use", tag: { id: tag.id, kind: tag.kind, name },
-        cards: used },
-        refusalOf(tag.kind === "shelf"
-          ? "{TAG} is on {CARDS}. Move or delete cards in this category first."
-          : "{TAG} is on {CARDS}. Take it off them first.",
-          { TAG: name, CARDS: counted(used.length, "{N} card", "{N} cards") }));
-    }
+    const held = tagInUse(draft, tag);
+    if (held) return held;
     tags.splice(at, 1);
     return { tag: { id: tag.id, kind: tag.kind }, deleted: true };
+  });
+}
+
+/** The names of the variables whose rules ask for this scenario (the `intent` fact), none for a category. */
+function variablesUsing(draft, tag) {
+  if (tag.kind !== "request") return [];
+  const asks = (c) => c && c.fact === "intent" && (Array.isArray(c.value) ? c.value : [c.value]).some(v => String(v) === tag.id);
+  return variablesOf(draft).filter(d => d && Array.isArray(d.rules) && d.rules.some(r => r && Array.isArray(r.when) && r.when.some(asks)))
+    .map(d => String(d.name));
+}
+
+/** The refusal of a tag some reply or some variable's rule still uses, or null where none does. */
+function tagInUse(draft, tag) {
+  const used = cardsUsing(draft, tag), vars = variablesUsing(draft, tag);
+  if (!used.length && !vars.length) return null;
+  const name = tagWords(tag, primaryOf(draft), primaryOf(draft)) || tag.id;
+  if (!used.length) return Object.assign({ refused: "in use", tag: { id: tag.id, kind: tag.kind, name }, cards: used, variables: vars },
+    refusalOf("The scenario “{TAG}” was not deleted, because rules of these variables use it: {VARIABLES}. Remove it from those rules first.", { TAG: name, VARIABLES: vars.join(", ") }));
+  /* The category half of this sentence is the engine's own, from its Library: the wording a
+     person already meets when they try to delete a category that still has cards in it. */
+  return Object.assign({ refused: "in use", tag: { id: tag.id, kind: tag.kind, name },
+    cards: used },
+    refusalOf(tag.kind === "shelf"
+      ? "{TAG} is on {CARDS}. Move or delete replies in this category first."
+      : "{TAG} is on {CARDS}. Take it off them first.",
+      { TAG: name, CARDS: counted(used.length, "{N} reply", "{N} replies") }));
+}
+
+/* SEVERAL SCENARIOS OR CATEGORIES DELETED AS ONE CHANGE, one or many, which the undo bar takes back whole (undoBulk). Those some
+   reply still uses stay, named in `kept`; where every one named is in use nothing is written and the first one's refusal is the
+   answer, as deleteTag gives it. */
+function deleteTags(dir, ids) {
+  return changeMany(dir, (draft) => {
+    const tags = draft.tags || [], list = (Array.isArray(ids) ? ids : []).map(String);
+    const miss = list.find((id) => !tags.some((t) => t.id === id));
+    if (miss !== undefined) throw refuse("no tag {ID} in this catalog", { ID: JSON.stringify(miss) });
+    const named = list.map((id) => tags.find((t) => t.id === id));
+    const held = named.map((t) => tagInUse(draft, t)).filter(Boolean);
+    const gone = named.filter((t) => !tagInUse(draft, t));
+    if (!gone.length) return Object.assign({}, held[0], { kept: held.map((h) => h.tag) });
+    draft.tags = tags.filter((t) => gone.indexOf(t) < 0);
+    return { did: { kind: "tags-delete", of: gone[0].kind, tags: gone.length }, deleted: gone.map((t) => ({ id: t.id, kind: t.kind })),
+      kept: held.map((h) => h.tag) };
   });
 }
 
@@ -2959,7 +3191,7 @@ async function addCard(dir, shelf, title, body, shape, more) {
   return withDraft(dir, (draft, F) => {
     const primary = primaryOf(draft);
     const words = String(title == null ? "" : title).trim();
-    if (!words) throw refuse("a card needs a title in {LANG}, the catalog's primary language", { LANG: primarySaid(primary) });
+    if (!words) throw refuse("a reply needs a title in {LANG}, the catalog's primary language", { LANG: primarySaid(primary) });
     const tid = String(shelf || "");
     if (!(draft.tags || []).some(t => t.id === tid && t.kind === "shelf"))
       throw refuse("no category {ID} in this catalog", { ID: JSON.stringify(tid) });
@@ -2967,7 +3199,7 @@ async function addCard(dir, shelf, title, body, shape, more) {
        lead says so once, at the start. No shape, "" and "plain" are the card this verb has always made; a word the format
        has not got is refused in saveCard's words, before anything is written. */
     const form = shape == null || shape === "" ? "plain" : String(shape);
-    if (REPLY_SHAPES.indexOf(form) < 0) throw refuse("a card holds one reply, alternatives or steps");
+    if (REPLY_SHAPES.indexOf(form) < 0) throw refuse("a reply holds one text, alternatives or steps");
     const id = freeId(draft, newCardId());
     /* The key order the importer writes a card in, so that two cards in one file cannot differ
        by the order of their fields alone. */
@@ -2991,7 +3223,7 @@ async function addCard(dir, shelf, title, body, shape, more) {
     if (Array.isArray(m.requests)) {
       const want = m.requests.map(String).filter((v, i, a) => a.indexOf(v) === i);
       for (const rid of want) if (!(draft.tags || []).some(t => t.id === rid && t.kind === "request"))
-        throw refuse("no intent {ID} in this catalog", { ID: JSON.stringify(rid) });
+        throw refuse("no scenario {ID} in this catalog", { ID: JSON.stringify(rid) });
       if (want.length) card.requests = want;
     }
     draft.cards = (draft.cards || []).concat([card]);
@@ -3003,7 +3235,7 @@ async function duplicateCard(dir, id) {
   return withDraft(dir, (draft, F) => {
     const cards = draft.cards || [];
     const at = cards.findIndex(c => c.id === id);
-    if (at < 0) throw refuse("no card {ID} in this catalog", { ID: JSON.stringify(id) });
+    if (at < 0) throw refuse("no reply {ID} in this catalog", { ID: JSON.stringify(id) });
     const copy = JSON.parse(JSON.stringify(cards[at]));
     /* A copy is never born retired; it keeps `commits` and its own outgoing `next` (the same
        reply), and no card gains a link to it (the lead engineer's ruling, board 834). */
@@ -3084,8 +3316,21 @@ function changesEdit(home, mutate) {
     }
   }
 }
-/* The list written whole on purpose: a publish starts it again, whatever it held, so nothing of it is read (journalFrom). */
-const keepChanges = (home, j) => { try { writeWhole(path.join(home, CHANGES_FILE), json(j)); } catch { /* a journal never fails the act it records */ } };
+/* The list written whole on purpose: a publish starts it again, whatever it held, so nothing of it is read (journalFrom). False where it
+   could not be written: a journal never fails the act it records, and the act's answer says so (`unlisted`). */
+const keepChanges = (home, j) => { try { writeWhole(path.join(home, CHANGES_FILE), json(j)); return true; } catch { return false; } };
+/* WHAT THE LIST DOES NOT HOLD. Every write of it names the draft it followed (`draft`, the draft's hash), so a change whose entry could
+   not be written shows: as a draft that is not the one named, or, once a later change is listed over it, as that entry's `gap`.
+   `since`, where given, looks only after that entry. A list written before it named its draft says nothing. A draft another road brought
+   (a catalog from another of the person's computers, a newer hand-up) is missing from this list too, and no write failed there. */
+function unlistedIn(j, hash, since) {
+  return !!(j.draft && j.draft !== hash) || j.list.some(e => e.gap && (since == null || e.n > since));
+}
+function hashNow(draft, F) {
+  const bare = Object.assign({}, draft);
+  delete bare.hash; delete bare.sig;
+  return F.contentHash(bare);
+}
 /* A CHANGE STILL STANDING is src/dated.mjs's `standing` since board 982, where a publish dates what it touched. */
 const changesCount = async (home) => {
   const F = await Engine.format();
@@ -3093,14 +3338,26 @@ const changesCount = async (home) => {
   const j = changesOf(home);
   return j.list.filter((e, i, a) => standing(e, same, i, a)).length;
 };
+/* The count, and when each reply was last edited (src/dated.mjs editedOf), from one read of the list. The list dates nothing once the
+   project has moved to a revision it was not started from, as a publish leaves it out then. The act it answers for is written already,
+   so days that cannot be read leave `edits` out and fail nothing: the page keeps the ones it had. */
+async function changesAndEdits(home, draft, project) {
+  try {
+    const F = await Engine.format(), same = sameOf(F), j = changesOf(home), h = await historiesOf(home);
+    const ours = j.since == null || (+j.since || 0) === (+(project || {}).rev || 0);
+    return { changes: j.list.filter((e, i, a) => standing(e, same, i, a)).length,
+      edits: editedOf({ cards: draft.cards, list: ours ? j.list : [], editions: h.newest, F }) };
+  } catch { return { changes: await changesCount(home) }; }
+}
 const copyOf = (x) => (x === undefined ? null : JSON.parse(JSON.stringify(x)));
 /* THE REST OF THE CATALOG: its categories, requests, variables, languages and whatever else it holds beside its cards and
    quick facts, read key by key at the top level, so that a change there is a change too (the test architect's read of
    2026-10-07: a category renamed or added after a publish left the page saying the draft was the same as the edition).
-   The hash and signature are the engine's, an edition's rev and date are the publish's stamps, and evaluation
-   is the mark a publish stamps on an edition, so none is a change.
+   The hash and signature are the engine's, an edition's rev and date are the publish's stamps, evaluation
+   is the mark a publish stamps on an edition, and notes is the lead's note for the desks, the edition's own and never the
+   draft's (OWN_ON_ROLLBACK), so none is a change.
    A key a side lacks is left out of that side, so an undo can take it off again. */
-const NOT_OTHER = new Set(["cards", "facts", "hash", "sig", "rev", "date", "evaluation"]);
+const NOT_OTHER = new Set(["cards", "facts", "hash", "sig", "rev", "date", "evaluation", "notes"]); /* plant:not-other-notes */
 function otherMoved(was, now, same) {
   const keys = Array.from(new Set(Object.keys(was || {}).concat(Object.keys(now || {}))))
     .filter(k => !NOT_OTHER.has(k) && !same((was || {})[k], (now || {})[k])).sort();
@@ -3114,7 +3371,9 @@ function fieldsMoved(was, now, same) {
   const keys = new Set(Object.keys(was || {}).concat(Object.keys(now || {})));
   return Array.from(keys).filter(k => k !== DATE_KEY && !same((was || {})[k], (now || {})[k])).sort();
 }
-function journal(home, did, before, after, F, at) {
+/* `when`, where given, is the entry's time: an acceptance's is the review log's, so the publish dates its cards by the acceptance. False
+   where the change is not on the list because the list could not be written. */
+function journal(home, did, before, after, F, at, when) {
   const same = sameOf(F);
   const was = new Map((before.cards || []).map((c, i) => [c && c.id, { c, i }]));
   const now = new Map((after.cards || []).map((c, i) => [c && c.id, { c, i }]));
@@ -3125,33 +3384,37 @@ function journal(home, did, before, after, F, at) {
   now.forEach((y, id) => { if (!was.has(id)) cards.push({ id, at: y.i, was: null, now: copyOf(y.c) }); });
   const facts = same(before.facts, after.facts) ? null : { was: copyOf(before.facts), now: copyOf(after.facts) };
   const other = otherMoved(before, after, same);
-  if (!cards.length && !facts && !other) return;
-  changesEdit(home, (j) => {
-    const last = j.list[j.list.length - 1], stamp = new Date().toISOString();
+  if (!cards.length && !facts && !other) return true;
+  return changesEdit(home, (j) => {
+    const gap = !!(j.draft && before.hash && j.draft !== before.hash);
+    const last = j.list[j.list.length - 1], stamp = when || new Date().toISOString();
     if (!did && !facts && !other && last && !last.did && !last.facts && !last.other && cards.length === 1 && last.cards.length === 1
         && last.cards[0].id === cards[0].id && last.hash === before.hash && Date.parse(stamp) - Date.parse(last.at) < COALESCE_MS
         && fieldsMoved(last.cards[0].was, last.cards[0].now, same).join() === fieldsMoved(cards[0].was, cards[0].now, same).join()) {
       last.cards[0].now = cards[0].now; last.at = stamp; last.hash = after.hash;
     } else {
       j.n = (j.n | 0) + 1;
-      const entry = Object.assign({ n: j.n, at: stamp, cards, hash: after.hash }, facts ? { facts } : {}, other ? { other } : {}, did ? { did } : {});
+      const entry = Object.assign({ n: j.n, at: stamp, cards, hash: after.hash }, facts ? { facts } : {}, other ? { other } : {}, did ? { did } : {}, gap ? { gap } : {});
       /* A later edit makes the field diff refuse, saying the card has changed since. The draft as it
          was before the rollback is what Changes puts back, including after that edit. */
       if (did && did.kind === "rollback") entry.snap = copyOf(before);
       j.list.push(entry);
     }
+    j.draft = after.hash;
   });
 }
 /** The last change taken out of the list, when the undo bar has just put the draft back from it. */
-function unjournal(home, hash) {
+function unjournal(home, hash, now) {
   changesEdit(home, (j) => {
     const last = j.list[j.list.length - 1];
     if (!(last && last.hash === hash)) return false;
     j.list.pop();
+    /* a change not listed before the one taken back is still not listed, and the draft named stays the one before it */
+    if (!last.gap) j.draft = now;
   });
 }
 /** The list starts again from a new edition. */
-function journalFrom(home, rev) { keepChanges(home, { kind: "etiuda-studio-changes", n: 0, list: [], since: rev }); }
+function journalFrom(home, rev) { return keepChanges(home, { kind: "etiuda-studio-changes", n: 0, list: [], since: rev }); }
 
 /** Every change since the last edition, newest first, with the edition's rev and what the next publish makes. */
 async function changesSince(dir) {
@@ -3161,12 +3424,12 @@ async function changesSince(dir) {
   const draft = readOrRefuse(path.join(home, found.draftName));
   const F = await Engine.format();
   const same = sameOf(F);
-  const j = changesOf(home), rev = found.project.rev | 0, eds = editionsIn(home);
-  /* Undoing a rollback drops every journal entry after it. The page asks before that drop
-     when the count is not zero. A copy, so the count is not written into changes.json. */
+  const j = changesOf(home), record = sentRecord(home, found.project), rev = record.rev | 0, eds = sentIn(home), hash = hashNow(draft, F);
+  /* Undoing a rollback drops every journal entry after it, and any later change the list does not hold (`unlisted`). The page asks
+     before that drop when there is either. A copy, so the count is not written into changes.json. */
   const list = j.list.filter((e, i, a) => standing(e, same, i, a) || noted(e)).map((e) => { /* plant:note-listed */
     if (!(e.did && e.did.kind === "rollback" && e.snap)) return e;
-    return Object.assign({ later: j.list.filter((x) => x.n > e.n).length }, e);
+    return Object.assign({ later: j.list.filter((x) => x.n > e.n).length, unlisted: unlistedIn(j, hash, e.n) }, e);
   });
   if (eds.length) {
     let base = null;
@@ -3190,9 +3453,10 @@ async function changesSince(dir) {
       other: otherMoved(keys.reduce((m, k) => { if (k in base) m[k] = base[k]; return m; }, {}),
         keys.reduce((m, k) => { if (k in draft) m[k] = draft[k]; return m; }, {}), same) });
   }
-  return { rev, next: rev + 1, published: found.project.published || null, list: list.slice().reverse(), n: j.n | 0, note: changesNote(home) };
+  return { rev, next: revAhead(home, found.project, {}).rev, published: record.published || null, list: list.slice().reverse(), n: j.n | 0, note: changesNote(home) || (unlistedIn(j, hash) ? { kind: "unlisted" } : null) };
 }
-/** WHAT THE CHANGES SCREEN SAYS ABOUT THE LIST ITSELF, once, quietly: null while all is well; `set-aside` where a damaged list was copied
+/** WHAT THE CHANGES SCREEN SAYS ABOUT THE LIST ITSELF, once, quietly: null while all is well, or where changes are missing from a list that
+ *  reads (changesSince's own `unlisted`); `set-aside` where a damaged list was copied
  *  aside and a new one begun (the copy's name and when), `unread` where the list on disk cannot be read and was left as it is, which is
  *  also where a damaged one could not be copied aside (changesEdit). A publish starts the list again and the note goes with the old one. */
 function changesNote(home) {
@@ -3207,8 +3471,11 @@ function changesNote(home) {
   return e && typeof e.file === "string" ? { kind: "set-aside", file: path.join(home, path.basename(e.file)), at: String(e.at || "") } : null;
 }
 
-/** One change undone on its own, or one place of a replace: refused where what it changed has changed since. */
-async function undoChange(dir, n, spot) {
+/** The catalog's project.json as it stands now, or null where the folder holds none. */
+function projectNow(home) { const f = projectAt(home); return f ? f.project : null; }
+/** One change undone on its own, or one place of a replace: refused where what it changed has changed since. `sure` is the person's yes to
+ *  a rollback's Undo dropping later changes the list does not hold; without it such an Undo is refused and nothing is written. */
+async function undoChange(dir, n, spot, sure) {
   const home = path.resolve(dir);
   const listed = await changesSince(home);
   const e = listed.list.find(x => x.n === +n);
@@ -3218,26 +3485,31 @@ async function undoChange(dir, n, spot) {
   /* The rollback keeps the whole pre-restore draft. A later edit does not close this way back:
      the field diff would refuse, and the draft comes back as it was, later edits included in
      that return only as what is left behind. Entries from before the rollback stand again.
-     The Changes screen asks first when journal entries sit after this one. This drop is the yes. */
+     The Changes screen asks first when journal entries sit after this one. This drop is the yes. What the list does not hold
+     is in no count the person was shown, so the drop of that is refused here without its own yes. */
   const rawRoll = changesOf(home).list.find(x => x.n === e.n);
   if (!one && rawRoll && rawRoll.snap && rawRoll.did && rawRoll.did.kind === "rollback") {
-    const out = await withDraft(home, (draft) => {
+    const out = await withDraft(home, (draft, F) => {
+      if (sure !== true && unlistedIn(changesOf(home), hashNow(draft, F), rawRoll.n)) /* plant:cl-undo-unlisted */
+        throw refuse("the draft holds later changes that would be dropped too, so the restore was not undone");
       Object.keys(draft).forEach((k) => { delete draft[k]; });
       Object.assign(draft, copyOf(rawRoll.snap));
       return { undone: e.n };
-    }, { journal: false });
+    }, { journal: false, from: rawRoll.did.from });
     if (out.refused) return out;
-    changesEdit(home, (j) => { j.list = j.list.filter((x) => x.n < rawRoll.n); });
+    if (!changesEdit(home, (j) => { j.list = j.list.filter((x) => x.n < rawRoll.n); if (!rawRoll.gap) j.draft = out.hash; })) out.unlisted = true;
     const found = projectAt(home);
     const back = readOrRefuse(path.join(home, found.draftName));
-    return Object.assign(out, { draft: back, changes: await changesCount(home),
+    return Object.assign(out, { draft: back, ...(await changesAndEdits(home, back, found.project)),
       likely: likelyAll(back, found.project.notPromises) });
   }
-  const SINCE = "the card has changed since, so this change can no longer be undone on its own";
-  let after = null;
+  const SINCE = "the reply has changed since, so this change can no longer be undone on its own";
+  const was = projectNow(home);
+  let after = null, rawDraft = "";
   const out = await withDraft(home, (draft, F) => {
     const same = sameOf(F);
     const cards = draft.cards || (draft.cards = []);
+    rawDraft = hashNow(draft, F);
     if (one) {
       const card = one.id ? cards.find(c => c.id === one.id) : null;
       const text = one.id ? String(((card || {})[one.field] || {})[one.lang] || "") : String(draft.facts || "");
@@ -3266,44 +3538,66 @@ async function undoChange(dir, n, spot) {
     if (e.other && e.other.keys.some(k => !same(draft[k], e.other.now[k])))
       throw refuse("the catalog has changed there since, so this change can no longer be undone on its own");
     const tagsWere = draft.tags || [];
+    const made = new Set();
     e.cards.slice().sort((a, b) => a.at - b.at).forEach((c) => {
       const i = cards.findIndex(x => x.id === c.id);
       if (c.now === null) cards.splice(Math.min(c.at, cards.length), 0, copyOf(c.was));
-      else if (c.was === null) cards.splice(i, 1);
+      else if (c.was === null) { cards.splice(i, 1); made.add(c.id); }
       else fieldsMoved(c.was, c.now, same).forEach((k) => { if (c.was[k] === undefined) delete cards[i][k]; else cards[i][k] = copyOf(c.was[k]); });
     });
+    /* a reply this change made leaves no link to it behind, as a delete leaves none */
+    if (made.size) dropLinksTo(draft, made);
     if (e.facts) { if (e.facts.was == null) delete draft.facts; else draft.facts = e.facts.was; }
     if (e.other) e.other.keys.forEach((k) => { if (k in e.other.was) draft[k] = copyOf(e.other.was[k]); else delete draft[k]; });
     /* a category this change made, with cards in it since, stays: the cards would name a category the draft lacks */
     const kept = new Set((draft.tags || []).map(t => t && t.id));
     if (tagsWere.some(t => t && !kept.has(t.id) && cardsUsing(draft, t).length))
-      throw refuse("a card is in a category this change made, so the change can no longer be undone on its own");
+      throw refuse("a reply is in a category this change made, so the change can no longer be undone on its own");
     return { undone: e.n };
-  }, { journal: false });
+  }, { journal: false, undo: true });
   if (out.refused) return out;
-  changesEdit(home, (j) => {
-    const k = j.list.findIndex(x => x.n === e.n);
-    if (k < 0) return false;
+  let held = true; /* a change found against the edition alone has no entry to take out, and the list only follows the draft */
+  if (!changesEdit(home, (j) => {
+    const k = j.list.findIndex(x => x.n === e.n), follows = j.draft === rawDraft;
+    if (follows) j.draft = out.hash; /* a change missing before this Undo is still missing after it */
+    if (k < 0) { held = follows; return follows ? undefined : false; }
     if (one) {
       const kept = j.list[k], s = kept.did.spots, to = String(kept.did.to);
       s[+spot].undone = true;
       s.forEach((x) => { if (x !== s[+spot] && !x.undone && x.id === one.id && x.field === one.field && x.lang === one.lang && x.at > one.at)
         x.at += String(one.was).length - to.length; });
       const c = one.id ? kept.cards.find(x => x.id === one.id) : null;
-      if (c) c.now = copyOf(after);
-      if (!one.id && kept.facts) kept.facts.now = after;
+      /* Only this place goes back into what the replace left: the field, or the quick facts, as it stands now may hold typing
+         made since, and the card's other fields as they stand now are not what the replace left either; the whole undo would
+         put either back. A place whose text moved is refused above, so one.at still points into what the replace left. */
+      const left = c ? Object.assign({}, (c.now || {})[one.field]) : null;
+      if (left) left[one.lang] = String(left[one.lang] || "").slice(0, one.at) + one.was + String(left[one.lang] || "").slice(one.at + to.length); /* plant:esv-spot-splice */
+      if (c) c.now = Object.assign({}, c.now, { [one.field]: left }); /* plant:esv-spot-field */
+      if (!one.id && kept.facts) kept.facts.now = String(kept.facts.now || "").slice(0, one.at) + one.was + String(kept.facts.now || "").slice(one.at + to.length); /* plant:esv-spot-facts */
       kept.hash = out.hash;
-    } else j.list.splice(k, 1);
-  });
+    } else {
+      /* a change missing from before the one undone is still missing: the next entry says so, or the draft named stays another than this one */
+      const [gone] = j.list.splice(k, 1);
+      if (gone.gap) { if (j.list[k]) j.list[k].gap = true; else j.draft = rawDraft; } /* plant:es-gap-kept */
+    }
+  }) && held) out.unlisted = true;
   if (!one && e.did && e.did.names) namesKeep(home);
   const found = projectAt(home);
-  return Object.assign(out, { draft: readOrRefuse(path.join(home, found.draftName)), changes: await changesCount(home),
-    likely: likelyAll(readOrRefuse(path.join(home, found.draftName)), found.project.notPromises) });
+  /* The practice catalog's one edit undone: it is untouched again (see editedStamp), unless the draft holds a change its list could not take. */
+  const whole = !unlistedIn(changesOf(home), out.hash); /* plant:es-sample-edited */
+  const left = await changesCount(home);
+  if (was && was.editedFirst && !was.editedOther && was.edited && !editionsIn(home).length && left === 0 && whole)
+    stampProject(home, found.project, (cur) => { const p = Object.assign({}, cur); delete p.edited; delete p.editedFirst; delete p.editedOther; return p; });
+  const back = readOrRefuse(path.join(home, found.draftName));
+  return Object.assign(out, { draft: back, ...(await changesAndEdits(home, back, found.project)), likely: likelyAll(back, found.project.notPromises) });
 }
 
 /* The last delete per project, kept here and not in the page: the card, its place and the draft's
    hash as the delete left it. Undo is offered only while that hash is still the draft's. */
 const GONE = new Map();
+/* An Undo no second press can mend, the catalog changed since or nothing remembered: `said.why` tells the page to take its offer away.
+   Any other fault, a busy disk above all, leaves what is remembered here as it was, so the offer stands. */
+const undoOver = (e) => { e.said.why = "undo-over"; return e; }; /* plant:es-undo-over-said */
 
 /* A DELETED CARD LEAVES NO LINK TO IT BEHIND (board 834, step 11, S3a). A card's `next` names the cards that
  * may follow it, so once a card is gone every entry whose `to` is that card names nothing, and the pinned lint
@@ -3325,11 +3619,20 @@ function dropLinksTo(draft, goneIds) {
 
 async function deleteCard(dir, id) {
   const home = path.resolve(dir);
+  const found = projectAt(home);
+  if (!found) throw refuse("no catalog in {DIR}", { DIR: home });
+  const draft = readOrRefuse(path.join(home, found.draftName));
+  const card = (draft.cards || []).find(c => c.id === id);
+  if (!card) throw refuse("no reply {ID} in this catalog", { ID: JSON.stringify(id) });
+  const published = (await historiesOf(home)).have;
+  if (published.has(String(id))) {
+    throw refuse("reply {ID} has already been published, so it can only be retired, not deleted", { ID: JSON.stringify(id) }); /* plant:del-pub-refuse */
+  }
   let gone = null;
   const out = await withDraft(dir, (draft) => {
     const cards = draft.cards || [];
     const at = cards.findIndex(c => c.id === id);
-    if (at < 0) throw refuse("no card {ID} in this catalog", { ID: JSON.stringify(id) });
+    if (at < 0) throw refuse("no reply {ID} in this catalog", { ID: JSON.stringify(id) });
     const card = cards[at];
     gone = { card, at, title: cardTitle(draft, card) };
     cards.splice(at, 1);
@@ -3350,11 +3653,11 @@ async function deleteCard(dir, id) {
 async function undoDelete(dir) {
   const home = path.resolve(dir);
   const gone = GONE.get(home);
-  if (!gone) throw refuse("Studio no longer remembers the deleted card, so the deletion cannot be undone");
+  if (!gone) throw undoOver(refuse("Studio no longer remembers the deleted reply, so the deletion cannot be undone"));
   const out = await withDraft(dir, (draft) => {
     if (draft.hash !== gone.hash) {
       GONE.delete(home);
-      throw refuse("the catalog has changed since the card was deleted, so the deletion can no longer be undone");
+      throw undoOver(refuse("the catalog has changed since the reply was deleted, so the deletion can no longer be undone"));
     }
     const cards = draft.cards || [];
     cards.splice(Math.min(gone.at, cards.length), 0, gone.card);
@@ -3370,18 +3673,32 @@ async function undoDelete(dir) {
              relinked: gone.links.map(was => ({ id: was.id, next: was.next || null })) };
   }, { journal: false });
   GONE.delete(home);
-  unjournal(home, gone.hash);
+  unjournal(home, gone.hash, out.hash);
   /* the count read after the entry has left the list, never inside withDraft before it */
-  return Object.assign(out, { changes: await changesCount(home) });
+  let back = null, project = null;
+  try { const found = projectAt(home); project = found.project; back = readOrRefuse(path.join(home, found.draftName)); } catch { back = null; }
+  return Object.assign(out, back ? await changesAndEdits(home, back, project) : { changes: await changesCount(home) });
 }
 
 /* ---- retiring a card and restoring it (board 834, step 6, C07) ----
  * A retired card is the card with `retired: true`, and nothing else about it changes. The flag is
  * `true` or absent, never `false`, which the engine's reader refuses (tests/format-pass.mjs fp3b). */
-function flagCard(dir, id, on) {
+async function flagCard(dir, id, on) {
+  const home = path.resolve(dir);
+  if (on) {
+    const found = projectAt(home);
+    if (!found) throw refuse("no catalog in {DIR}", { DIR: home });
+    const draft = readOrRefuse(path.join(home, found.draftName));
+    const card = (draft.cards || []).find(c => c.id === id);
+    if (!card) throw refuse("no reply {ID} in this catalog", { ID: JSON.stringify(id) });
+    const published = (await historiesOf(home)).have;
+    if (!published.has(String(id))) {
+      throw refuse("reply {ID} has never been published, so it can only be deleted, not retired", { ID: JSON.stringify(id) }); /* plant:ret-unpub-refuse */
+    }
+  }
   return withDraft(dir, (draft) => {
     const card = (draft.cards || []).find(c => c.id === id);
-    if (!card) throw refuse("no card {ID} in this catalog", { ID: JSON.stringify(id) });
+    if (!card) throw refuse("no reply {ID} in this catalog", { ID: JSON.stringify(id) });
     if (on) card.retired = true; else delete card.retired;
     return { card, changed: true };
   });
@@ -3446,25 +3763,93 @@ function paxRename(draft) {
   if (!n) return kept ? Object.assign({ places: 0, cards: 0, facts: 0, vars: 0, kept }, said) : null;
   return Object.assign({ places: n, cards, facts, vars, kept }, said);
 }
-/* An Undo of that rename, from the undo bar or from Changes, is kept with the catalog (namesKept): it is not renamed again.
+/* THE SCENARIO TOKENS' FORMER SPELLINGS, renamed as the pinned engine's converter renames them (tools/catalog-v2/v1-to-v2.mjs):
+ * {INTENT} and {TOPIC} with their inline forms, and {Z} as z in Polish and deleted elsewhere (zCut). Only where a desk fills a token
+ * or writes the words into a reply: a card's body and reply blocks, the variables' words and a scenario's forms; a title, the quick
+ * facts and a doubled brace, {{Z}}, are left as written.
+ * No desk reads one, so nothing is kept and an Undo is not remembered. Answers the change as a replace naming each rename made, or
+ * null where there is none. */
+const SCENARIO_OLD = /\{(Z|INTENT|TOPIC)(:[^{}]*)?\}/g;
+/** Where a {Z} at [at, end) of `s` is deleted outside Polish: [from, to, written in its place]. It goes with one space beside it, the
+ *  one after where both sides are space; what had space between keeps one, and a mark that closes a sentence takes none before it.
+ *  ui/app.js mlZCut is the page's copy. */
+const ZCUT_SP = /[ \t]/, ZCUT_HUG = /[.,;:!?)\]}»”"'…\r\n]/;
+function zCut(s, at, end) {
+  const prev = s.charAt(at - 1), next = s.charAt(end), edge = !prev || prev === "\n" || prev === "\r";
+  if (ZCUT_SP.test(next)) return edge || ZCUT_SP.test(prev) ? [at, end + 1, ""] : [at, end, ""];
+  if (ZCUT_SP.test(prev)) return !next || ZCUT_HUG.test(next) ? [at - 1, end, ""] : [at, end, ""]; /* plant:open-z-space */
+  return edge || !next || ZCUT_HUG.test(next) ? [at, end, ""] : [at, end, " "];
+}
+function scenarioRename(draft) {
+  const places = [];
+  const strings = (o, out) => { if (o && typeof o === "object") Object.keys(o).forEach((k) => { if (typeof o[k] === "string") out.push([o, k, k]); }); return out; };
+  (draft.cards || []).forEach((c) => {
+    if (!c || typeof c !== "object") return;
+    const at = strings(c.body, []);
+    (c.replies && Array.isArray(c.replies.blocks) ? c.replies.blocks : []).forEach((b) => { if (b) strings(b.text, at); });
+    places.push({ kind: "card", at });
+  });
+  const list = draft.variables && Array.isArray(draft.variables.list) ? draft.variables.list : [];
+  list.forEach((d) => { if (d) places.push({ kind: "var", at: (Array.isArray(d.rules) ? d.rules : []).reduce((out, r) => strings(r && r.write, out), []) }); });
+  (draft.tags || []).forEach((t) => { if (t && t.kind === "request") places.push({ kind: "scenario", at: ["clause", "topic", "action"].reduce((out, f) => strings(t[f], out), []) }); }); /* plant:open-scenario-forms */
+  const made = new Map();
+  const did = (find, to) => made.set(find + ">" + to, [find, to]);
+  /* A reply's marker line, [alt:label], is no copyable text: its label is left as written, for Checks to name (rename review 10). */
+  const MARK = Engine.bodyRules().V2_MARKER_RE;
+  const onMarker = (s, at) => { const a = s.lastIndexOf("\n", at - 1) + 1, e = s.indexOf("\n", at); return MARK.test(s.slice(a, e < 0 ? s.length : e).trim()); };
+  let n = 0, cards = 0, vars = 0, scenarios = 0;
+  places.forEach((pl) => {
+    let hit = false;
+    pl.at.forEach(([o, k, code]) => {
+      const s = o[k];
+      let out = "", read = 0, m;
+      SCENARIO_OLD.lastIndex = 0;
+      while ((m = SCENARIO_OLD.exec(s)) !== null) {
+        const at = m.index, end = at + m[0].length;
+        if ((s.charAt(at - 1) === "{" && s.charAt(end) === "}") || (m[1] === "Z" && m[2] != null) || at < read) continue; /* plant:open-paired */
+        if (pl.kind === "card" && onMarker(s, at)) continue; /* plant:open-label-kept */
+        let from = at, to = end, put;
+        if (m[1] !== "Z") {
+          put = (m[1] === "INTENT" ? "{SCENARIO_INSTRUMENTAL" : "{SCENARIO_NOMINATIVE") + (m[2] || "") + "}";
+          did("{" + m[1] + "}", m[1] === "INTENT" ? "{SCENARIO_INSTRUMENTAL}" : "{SCENARIO_NOMINATIVE}");
+        } else if (code === "pl") { put = "z"; did("{Z}", "z"); }
+        else { [from, to, put] = zCut(s, at, end); did("{Z}", ""); } /* plant:open-z-outside-polish */
+        out += s.slice(read, Math.max(read, from)) + put;
+        read = to; n++; hit = true;
+      }
+      o[k] = out + s.slice(read);
+    });
+    if (hit) { if (pl.kind === "card") cards++; else if (pl.kind === "scenario") scenarios++; else vars++; }
+  });
+  if (!n) return null;
+  const order = ["{INTENT}>{SCENARIO_INSTRUMENTAL}", "{TOPIC}>{SCENARIO_NOMINATIVE}", "{Z}>z", "{Z}>"];
+  const pairs = order.filter((k) => made.has(k)).map((k) => made.get(k));
+  return { kind: "replace", find: pairs[0][0], to: pairs[0][1], pairs, places: n, cards, facts: 0, vars, scenarios };
+}
+
+/* An Undo of that rename, from the undo bar or from the publish window's list, is kept with the catalog (namesKept): it is not renamed again.
    namesSaid: a {PAX} left in place has been said on Changes. */
 function namesKeep(home, key) {
   const k = key || "namesKept", found = projectAt(home);
   if (found && !(found.project || {})[k]) writeProject(home, Object.assign({}, found.project, { draft: found.draftName, [k]: true }));
 }
 
-async function changeMany(dir, act) {
+/** Every reply, scenario and category a draft holds, by id. */
+const entriesOf = (draft) => (draft.cards || []).concat(draft.tags || []).map((x) => x.id);
+/* `restores` is what this change took out, by id, read from the draft on disk: the entries its Undo brings back. */
+async function changeMany(dir, act, o) {
   const home = path.resolve(dir);
   const found = projectAt(home);
   const was = {};
-  let kept = null;
+  let kept = null, had = [];
   const out = await withDraft(dir, (draft, F) => {
-    kept = draft;
+    kept = draft; had = entriesOf(draft);
     return act(draft, F);
-  }, { seen: was });
+  }, { seen: was, from: o ? o.from : undefined });
   if (out.refused) return out;
-  UNDO.set(home, { raw: was.raw, file: found.draftName, hash: out.hash });
-  return Object.assign(out, { draft: kept, undoable: true, likely: likelyAll(kept, found.project.notPromises) });
+  UNDO.set(home, { raw: was.raw, file: found.draftName, hash: out.hash, from: o ? o.was : undefined });
+  const now = new Set(entriesOf(kept));
+  return Object.assign(out, { draft: kept, undoable: true, restores: had.filter((id) => !now.has(id)), likely: likelyAll(kept, found.project.notPromises) });
 }
 
 function draftOn(dir) {
@@ -3474,7 +3859,7 @@ function draftOn(dir) {
   return readOrRefuse(path.join(home, found.draftName));
 }
 
-const NO_CARD = "no card {ID} in this catalog";
+const NO_CARD = "no reply {ID} in this catalog";
 function knownCards(draft, ids) {
   const list = (Array.isArray(ids) ? ids : []).map(String);
   const miss = unknownIds(draft, list)[0];
@@ -3482,21 +3867,30 @@ function knownCards(draft, ids) {
   return list;
 }
 
-/** The places the typed text has in the draft on disk, row by row: a read, nothing is written. */
+/** A found row's print: its places and the whole text of each field that holds one, so a replace can tell the row it was shown. */
+function rowPrint(draft, r) {
+  const card = r.kind === "facts" ? null : draft.cards.find((c) => c.id === r.id), texts = {};
+  r.places.forEach((p) => { texts[p.field + "\n" + p.lang] = card ? card[p.field][p.lang] : draft.facts; });
+  return sha256Text(JSON.stringify([texts, r.places.map((p) => [p.field, p.lang, p.start, p.end])]));
+}
+/** The places the typed text has in the draft on disk, row by row, each row with its print: a read, nothing is written. */
 async function findPlaces(dir, opts) {
   const o = opts || {};
-  const r = findRows(draftOn(dir), o);
+  const draft = draftOn(dir), r = findRows(draft, o);
   return { places: r.places, rows: r.rows.map(x => ({ key: x.key, kind: x.kind, id: x.id, title: x.title,
-    retired: x.retired, places: x.places.map(p => ({ field: p.field, lang: p.lang, pre: p.pre, hit: p.hit,
+    retired: x.retired, print: rowPrint(draft, x), places: x.places.map(p => ({ field: p.field, lang: p.lang, pre: p.pre, hit: p.hit,
       post: p.post })) })) };
 }
 
-/** Replaces in the rows named, as one change. */
+/** Replaces in the rows named, as one change. `opts.prints`, by row, is what the person was shown (findPlaces): where any row named is no
+ *  longer that, nothing is written and the answer is refused as "changed". */
 function replacePlaces(dir, opts, keys) {
   const o = opts || {};
   return changeMany(dir, (draft) => {
     const want = new Set((keys || []).map(String)), to = String(o.replace == null ? "" : o.replace), spots = [];
-    findRows(draft, o).rows.filter(r => want.has(r.key)).forEach((r) => {
+    const rows = findRows(draft, o).rows.filter(r => want.has(r.key));
+    if (o.prints && (rows.length !== want.size || rows.some((r) => rowPrint(draft, r) !== o.prints[r.key]))) return { refused: "changed" }; /* plant:rp-prints */
+    rows.forEach((r) => {
       const by = new Map();
       r.places.forEach((p) => { const k = p.field + "\n" + p.lang; if (!by.has(k)) by.set(k, []); by.get(k).push(p); });
       by.forEach((ps) => {
@@ -3515,10 +3909,20 @@ function replacePlaces(dir, opts, keys) {
   });
 }
 
-function retireCards(dir, ids) {
-  return changeMany(dir, (draft) => {
-    const list = knownCards(draft, ids);
-    const n = retireMany(draft, list);
+async function retireCards(dir, ids) {
+  const home = path.resolve(dir);
+  const found = projectAt(home);
+  if (!found) throw refuse("no catalog in {DIR}", { DIR: home });
+  const draft = readOrRefuse(path.join(home, found.draftName));
+  const list = knownCards(draft, ids);
+  const published = (await historiesOf(home)).have;
+  const unpub = list.find(id => !published.has(String(id)));
+  if (unpub !== undefined) {
+    throw refuse("reply {ID} has never been published, so it can only be deleted, not retired", { ID: JSON.stringify(unpub) }); /* plant:ret-bulk-unpub */
+  }
+  return changeMany(dir, (d) => {
+    const l = knownCards(d, ids);
+    const n = retireMany(d, l);
     if (!n) return { refused: "no changes" };
     return { did: { kind: "retire", cards: n } };
   });
@@ -3536,11 +3940,21 @@ function moveCards(dir, ids, shelf) {
   });
 }
 
-function deleteCards(dir, ids) {
-  return changeMany(dir, (draft) => {
-    const list = knownCards(draft, ids);
-    const n = deleteMany(draft, list);
-    dropLinksTo(draft, new Set(list));    /* Undo here is the snapshot of the bytes, which holds every link as it was */
+async function deleteCards(dir, ids) {
+  const home = path.resolve(dir);
+  const found = projectAt(home);
+  if (!found) throw refuse("no catalog in {DIR}", { DIR: home });
+  const draft = readOrRefuse(path.join(home, found.draftName));
+  const list = knownCards(draft, ids);
+  const published = (await historiesOf(home)).have;
+  const pub = list.find(id => published.has(String(id)));
+  if (pub !== undefined) {
+    throw refuse("reply {ID} has already been published, so it can only be retired, not deleted", { ID: JSON.stringify(pub) }); /* plant:del-bulk-pub */
+  }
+  return changeMany(dir, (d) => {
+    const l = knownCards(d, ids);
+    const n = deleteMany(d, l);
+    dropLinksTo(d, new Set(l));    /* Undo here is the snapshot of the bytes, which holds every link as it was */
     return { did: { kind: "delete", cards: n } };
   });
 }
@@ -3569,7 +3983,7 @@ async function dismissMany(dir, pairs) {
   list.forEach(([id, phrase]) => { kept[id] = phrase; });
   writeProject(home, Object.assign({}, found.project, { draft: found.draftName, notPromises: kept }));
   const awaits = await awaitingFor(draft);
-  return { dismissed: list.length, lint: findings(draft, awaits.classed, awaits.rows, kept, found.project.endsMeant,
+  return { dismissed: list.length, lint: findings(draft, awaits.classed, awaits.rows, kept,
     found.project.findingsLeft, found.project.changedNumbers),
            likely: likelyAll(draft, kept) };
 }
@@ -3578,7 +3992,7 @@ async function dismissMany(dir, pairs) {
 async function undoBulk(dir) {
   const home = path.resolve(dir);
   const u = UNDO.get(home);
-  if (!u) throw refuse("Studio no longer remembers this change, so it cannot be undone");
+  if (!u) throw undoOver(refuse("Studio no longer remembers this change, so it cannot be undone"));
   let kept = null;
   /* NOT JOURNALLED, as undoDelete and undoChange are not: the act taken back is the journal's last entry and leaves it
      below (unjournal), where a reversal journalled as a change of its own stayed on the Changes page beside it while
@@ -3586,21 +4000,21 @@ async function undoBulk(dir) {
   const out = await withDraft(dir, (draft) => {
     if (draft.hash !== u.hash) {
       UNDO.delete(home);
-      throw refuse("the catalog has changed since, so this change can no longer be undone");
+      throw undoOver(refuse("the catalog has changed since, so this change can no longer be undone"));
     }
     Object.keys(draft).forEach(k => { delete draft[k]; });
     Object.assign(draft, JSON.parse(u.raw.toString("utf8").replace(/^﻿/, "")));
     kept = draft;
     return { undone: true };
-  }, { journal: false, exact: u.raw });
+  }, { journal: false, exact: u.raw, from: u.from });
   /* THE BYTES THE DRAFT HAD ARE WRITTEN BACK, not the draft written afresh: the hash is the same either way
      (it is the engine's, over the content), and the file is then exactly what the person had. They are the one write above
      (`exact`), under the lock and the compare, where a second write after it left a gap another Studio's save could fall in. */
   UNDO.delete(home);
-  unjournal(home, u.hash);
+  unjournal(home, u.hash, out.hash);
   if (u.names) namesKeep(home);
   const found = projectAt(home);
-  return Object.assign(out, { changes: await changesCount(home), draft: kept, likely: likelyAll(kept, found ? found.project.notPromises : null) });
+  return Object.assign(out, { ...(await changesAndEdits(home, kept, found ? found.project : null)), draft: kept, likely: likelyAll(kept, found ? found.project.notPromises : null) });
 }
 
 /** The ticked cards, or every card where none are named, as the importer's three files in `folder`. */
@@ -3611,11 +4025,15 @@ async function exportCards(dir, ids, folder) {
   return { folder: path.resolve(folder), cards: r.cards, files: [r.macros, r.categories, path.join(path.resolve(folder), "intents.csv")] };
 }
 
-const SHEET_NO_ID = "Rows are matched to cards by an id column, and this sheet has none; every sheet exported from Studio"
-  + " has one, headed id";
+const SHEET_NO_ID = "Rows are matched to replies by an id column, and this sheet has none; every sheet exported from Studio has one, headed id";
+/* A heading two columns carry: on a sheet the first column's edits would be dropped unseen, so the sheet is refused. */
+const SHEET_TWICE_HEADED = "More than one column is headed \"{NAME}\", so the sheet was not imported. Give each its own name in the file,"
+  + " then import again.";
 const SHEET_SHOWN = 20;
 const SHEET_CHANGED = "the sheet has changed since it was shown, so nothing from it has gone into the draft; chosen again, it shows"
   + " what it holds now";
+/* A file chosen and gone before it was read: the designer's words, said by every road that reads a chosen file. */
+const FILE_GONE = "The file is no longer at {P}, so nothing was imported.";
 const FILE_CHANGED = "the file has changed since it was shown, so nothing from it has gone in; chosen again, it shows"
   + " what it holds now";
 const CATALOG_CHANGED = "the catalog has changed since the sheet was shown, so nothing from the sheet has gone into the draft; chosen"
@@ -3633,25 +4051,38 @@ async function sheetOver(dir, file) {
   const F = await Engine.format();
   const minted = new Set();
   const mint = () => { const id = newCardId(); minted.add(id); return id; };
+  if (!fs.existsSync(file)) throw refuse(FILE_GONE, { P: path.resolve(String(file)) });
   const sheet = shaOf(fs.readFileSync(file));
   const inc = await importCsv({ file, primary: primaryOf(draft), mintId: mint, id: SHEET_CATALOG_ID });
   /* a sheet saved again while it was being read is not the one this answers for */
   if (shaOf(fs.readFileSync(file)) !== sheet) throw refuse(SHEET_CHANGED);
   if (!inc.report.columns.some(c => c.field === "id")) throw refuse(SHEET_NO_ID);
+  if (inc.twiceHeaded.length) throw refuse(SHEET_TWICE_HEADED, { NAME: inc.twiceHeaded[0] }); /* plant:sheet-twice-headed */
   const r = patchFromSheet(draft, inc, { minted, mint });
   return { draft, F, inc, r, minted, fingerprint: sheet + ":" + draft.hash, sheet };
 }
 
-/** What a sheet would do to the open project: nothing is written. */
+/** What a sheet would do to the open project: nothing is written. A sheet refused for a heading two columns carry answers
+ *  `refused: "headings"` with the refusal, rather than throwing, so the page can tell it from a file that is no sheet at all
+ *  (no id column), which goes on to the ordinary import. */
 async function sheetPlan(dir, file) {
-  const { draft, F, inc, r, fingerprint } = await sheetOver(dir, file);
+  let over;
+  try { over = await sheetOver(dir, file); }
+  catch (e) {
+    if (e && e.said && e.said.frame === SHEET_TWICE_HEADED) return { file: path.basename(String(file)), refused: "headings", error: e.message, said: e.said };
+    throw e;
+  }
+  const { draft, F, inc, r, fingerprint } = over;
   const d = sheetDiff(draft, r.patched, F);
+  const known = new Set((draft.cards || []).map(c => c.id));
+  const ambiguous = r.changed.length + r.unchanged.length > 0
+    && inc.ownIds.some(id => id && !known.has(id.replace(/_/g, "-")));
   return { file: path.basename(String(file)), fingerprint, rows: inc.catalog.cards.length,
     counts: { changed: r.changed.length, added: r.added.length, unchanged: r.unchanged.length,
       missing: r.missing.length },
     same: d.same && !r.added.length, diff: { same: d.same, rows: d.rows }, added: r.added,
     notRead: inc.report.columns.some(c => c.field === "requests" || c.field === "role"),
-    missing: r.missing.slice(0, SHEET_SHOWN), notes: r.notes, skippedLangs: r.skippedLangs };
+     missing: r.missing.slice(0, SHEET_SHOWN), notes: r.notes, skippedLangs: r.skippedLangs, ambiguous };
 }
 
 /** The same, put into the draft as one change, and only if the sheet and the catalog are those the fingerprint was made of. */
@@ -3661,7 +4092,10 @@ async function sheetLand(dir, file, fingerprint) {
   if (shown.slice(0, 65) !== sheet + ":") throw refuse(SHEET_CHANGED);
   if (shown.slice(65) !== String(draft.hash)) throw refuse(CATALOG_CHANGED);
   if (!r.changed.length && !r.added.length) return { refused: "no changes", dir: path.resolve(dir) };
+  const read = String(draft.hash);
   return changeMany(dir, (draft) => {
+    /* The sheet is laid over the whole draft as it was read: a draft another Studio saved since is refused rather than put back. */
+    if (String(draft.hash) !== read) throw refuse(CATALOG_CHANGED); /* plant:esv-sheet-hash */
     Object.keys(draft).forEach(k => { delete draft[k]; });
     Object.assign(draft, r.patched);
     return { did: { kind: "sheet", cards: r.changed.length + r.added.length } };
@@ -3676,7 +4110,7 @@ const HISTORY = new Map();
 function firstLine(text) { return String(text || "").split(/\r?\n/)[0].trim(); }
 
 function editionHead(home, edition, cat) {
-  const at = path.join(home, ARCHIVE, edition);
+  const at = revisionAt(home, edition);
   let rev = null;
   try { rev = readJson(path.join(at, REPORT_IN_ARCHIVE)).rev; } catch { rev = null; }
   if (rev == null) rev = Number.isFinite(+cat.rev) ? +cat.rev : null;
@@ -3694,20 +4128,22 @@ function kindsOf(was, card, same) {
   return kinds;
 }
 
+/* A revision of another computer's is a step in a card's history, so its text can be restored, and no publish of the card here: `have`
+   and `last` are this computer's own that reached the team, and so is `retired`, the edition each retired card's retirement began in. */
 async function historiesOf(home) {
-  const eds = editionsIn(home);
+  const eds = revisionsIn(home), others = new Set(elsewhereIn(home).map(e => e.key)), unsent = unsentIn(home), apart = new Set([...others, ...unsent]);
   const stamp = eds.map(e => {
     try {
-      const s = fs.statSync(path.join(home, ARCHIVE, e, CATALOG_IN_ARCHIVE));
+      const s = fs.statSync(path.join(revisionAt(home, e), CATALOG_IN_ARCHIVE));
       return e + ":" + s.size + ":" + s.mtimeMs;
     } catch { return e + ":-"; }
-  }).join("|");
+  }).concat(unsent).join("|");
   const kept = HISTORY.get(home);
   if (kept && kept.stamp === stamp) return kept;
   const F = await Engine.format();
   const same = sameOf(F);
-  const byId = new Map(), have = new Map();
-  let prev = new Map(), last = null;
+  const byId = new Map(), have = new Map(), retired = new Map();
+  let prev = new Map(), last = null, own = null;
   for (const edition of eds) {
     let cat;
     try { cat = archivedCatalog(home, edition); } catch { continue; }
@@ -3718,13 +4154,18 @@ async function historiesOf(home) {
       const kinds = kindsOf(prev.get(id), card, same);
       if (kinds.length) {
         if (!byId.has(id)) byId.set(id, []);
-        byId.get(id).push({ edition, rev: head.rev, kinds, note: head.note });
+        byId.get(id).push(Object.assign({ edition, rev: head.rev, kinds, note: head.note }, others.has(edition) ? { elsewhere: true } : {}));
       }
+      if (apart.has(edition)) return;
       have.set(id, head);
+      if (!card.retired) retired.delete(id); else if (!retired.has(id)) retired.set(id, head); /* plant:txrd-rd7-6 */
     });
-    prev = cur; last = head;
+    prev = cur;
+    if (!apart.has(edition)) { last = head; own = cur; }
   }
-  const out = { stamp, byId, have, last };
+  /* The cards of the newest edition of this computer's that reached the team, then of the newest the Archive shows. */
+  const newest = [own, prev !== own && prev.size ? prev : null].filter(Boolean);
+  const out = { stamp, byId, have, last, retired, newest };
   HISTORY.set(home, out);
   return out;
 }
@@ -3733,36 +4174,52 @@ async function historiesOf(home) {
 async function cardHistory(dir, id) {
   const home = path.resolve(dir);
   const h = await historiesOf(home);
-  const asc = (h.byId.get(String(id)) || []).slice();
-  let retiredIn = null, retiredRev = null;
-  asc.forEach(r => {
-    if (r.kinds.indexOf("retired") >= 0) { retiredIn = r.edition; retiredRev = r.rev == null ? null : r.rev; } /* plant:txrd-rd7-6 */
-    if (r.kinds.indexOf("restored") >= 0) { retiredIn = null; retiredRev = null; }
-  });
-  return { id: String(id), rows: asc.slice().reverse(), retiredIn, retiredRev,
+  const gone = h.retired.get(String(id)) || null;
+  return { id: String(id), rows: (h.byId.get(String(id)) || []).slice().reverse(), retiredIn: gone && gone.edition, retiredRev: gone && gone.rev,
            last: h.have.get(String(id)) || null };
 }
 
-/** An older edition's title and bodies written into the draft's card whole, as one new change. */
+/** A text kept in a reply whose shape changes under it. It is ONE text first: steps joined, and of alternatives the first alone, since a
+ *  customer is sent one of them and never the others after it. One text takes that as it is; steps or alternatives take it as one block. */
+function reshaped(value, shape) {
+  const R = Engine.bodyRules(), isMark = (line) => R.V2_MARKER_RE.test(line.trim());
+  const lines = String(value || "").replace(/\r\n?/g, "\n").split("\n"), marks = lines.filter(isMark);
+  let one = String(value || "");
+  if (marks.length) {
+    const blocks = [[]];
+    lines.forEach(l => (isMark(l) ? blocks.push([]) : blocks[blocks.length - 1].push(l)));
+    const texts = blocks.map(b => b.join("\n").trim()).filter(Boolean);
+    one = (/^\[alt/.test(marks[0].trim()) ? texts.slice(0, 1) : texts).join("\n\n"); /* plant:cl-first-alt */
+  }
+  if (shape !== "steps" && shape !== "alts") return one;
+  return (shape === "steps" ? "[step]" : "[alt]") + "\n" + one.replace(/\r\n?/g, "\n").replace(/\n\s*\n/g, "\n").trim();
+}
+/** An older edition's title and bodies written into the draft's card, as one new change: each language the edition held a text in and the
+ *  catalog still has. A translation written since in any other language stays, and the shape is the edition's. */
 async function restoreText(dir, id, edition) {
   const home = path.resolve(dir);
-  const have = editionsIn(home);
+  const have = revisionsIn(home);
   if (have.indexOf(edition) < 0)
     throw refuse("the archive at {P} has no revision {E}; it has {LIST}",
       { P: path.join(home, ARCHIVE), E: edition, LIST: have.join(", ") || "none" });
   const kept = archivedCatalog(home, edition), keptRev = Number.isFinite(+kept.rev) && kept.rev !== null && kept.rev !== "" ? +kept.rev : null;
   const was = (kept.cards || []).find(c => c && c.id === id);
   /* Board 902: the rev first and the dated edition in parentheses after it, or the dated edition where there is no rev. */
-  if (!was && keptRev !== null) throw refuse("rev {R} holds no card {ID}, so there is no text in it to restore", /* plant:txrd-rd7 */
+  if (!was && keptRev !== null) throw refuse("rev {R} holds no reply {ID}, so there is no text in it to restore", /* plant:txrd-rd7 */
     { R: keptRev + " (" + edition + ")", ID: JSON.stringify(id) });
-  if (!was) throw refuse("revision {E} holds no card {ID}, so there is no text in it to restore",
+  if (!was) throw refuse("revision {E} holds no reply {ID}, so there is no text in it to restore",
     { E: edition, ID: JSON.stringify(id) });
   return withDraft(dir, (draft) => {
     const card = (draft.cards || []).find(c => c.id === id);
-    if (!card) throw refuse("no card {ID} in this catalog", { ID: JSON.stringify(id) });
+    if (!card) throw refuse("no reply {ID} in this catalog", { ID: JSON.stringify(id) });
+    const langs = draft.langs || [], shapeOf = (c) => (c.bodyShape === "steps" || c.bodyShape === "alts" ? c.bodyShape : "plain");
+    const on = (l) => !langs.length || langs.some(x => x && x.code === l); /* plant:cl-restore-off */
+    const from = shapeOf(card), to = shapeOf(was);
     for (const f of ["title", "body"]) {
-      if (was[f] !== undefined) card[f] = JSON.parse(JSON.stringify(was[f]));
-      else delete card[f];
+      const held = Object.keys(was[f] || {}).filter(l => on(l) && String(was[f][l] || "").trim());
+      if (f === "body" && from !== to) Object.keys(card.body || {}).filter(l => held.indexOf(l) < 0 && String(card.body[l] || "").trim())
+        .forEach((l) => { card.body[l] = reshaped(card.body[l], to); });
+      if (held.length) card[f] = held.reduce((m, l) => Object.assign(m, { [l]: was[f][l] }), Object.assign({}, card[f])); /* plant:cl-restore-later */
     }
     if (was.bodyShape !== undefined) card.bodyShape = was.bodyShape;
     else delete card.bodyShape;
@@ -3773,7 +4230,7 @@ async function restoreText(dir, id, edition) {
 /** Two editions compared over one card: the Archive's own diff over a catalog holding only that card. */
 async function diffCardEditions(dir, id, a, b) {
   const home = path.resolve(dir);
-  const have = editionsIn(home);
+  const have = revisionsIn(home);
   for (const e of [a, b]) if (have.indexOf(e) < 0)
     throw refuse("the archive at {P} has no revision {E}; it has {LIST}",
       { P: path.join(home, ARCHIVE), E: e, LIST: have.join(", ") || "none" });
@@ -3785,10 +4242,10 @@ async function diffCardEditions(dir, id, a, b) {
   };
   const [x, y] = [only(a), only(b)];
   const d = diffCatalogs(x.doc, y.doc, F.canonical, { values: true });
-  const cuts = [];
-  const lines = diffLines(d, { values: true, width: 70, cuts });
+  const cuts = [], items = [];
+  const lines = diffLines(d, { values: true, width: 70, cuts, items });
   return { id, a, b, heads: { a: editionHead(home, a, x.cat), b: editionHead(home, b, y.cat) },
-           same: d.same, summary: summary(d), lines, rows: diffRows(lines, cuts) };
+           same: d.same, summary: summary(d), counts: diffCounts(d), lines, rows: titledRows(diffRows(lines, cuts, items), [x.cat, y.cat]) };
 }
 
 /* ---- a catalog file opened as a project -------------------------------------------------------
@@ -3862,7 +4319,7 @@ async function bringKind(file) {
 }
 async function upgradeOf(file) {
   const at = path.resolve(String(file || ""));
-  if (!fs.existsSync(at)) throw refuse("no file at {P}", { P: at });
+  if (!fs.existsSync(at)) throw refuse(FILE_GONE, { P: at });
   const F = await Engine.format();
   let doc = null;
   try { doc = readCatalogDocument(at); } catch { doc = null; }
@@ -3970,8 +4427,21 @@ function upgradeFacts(root, u) {
     langs: (v2.langs || []).map(l => l.code),
     declared: u.declared,
     problems: u.problems,
+    /* Each problem as the page says it: a reader's refusal of the file in the desk's words, else as written. */
+    problemsSaid: u.problems.map(l => importLintSaid(l, path.basename(u.at)) || null), /* plant:up-problems-said */
     differs: u.differs,
+    brackets: bracketLines(v2),
   };
+}
+/* The lines in brackets that divide nothing, in replies of steps or alternatives, where one may be a marker mistyped: the first with its
+   reply, and how many more, as the desk's question on a catalog file has them. Null where none. */
+function bracketLines(v2) {
+  const R = Engine.bodyRules(), found = [];
+  (v2.cards || []).forEach((c) => {
+    if (c && (c.bodyShape === "steps" || c.bodyShape === "alts")) (v2.langs || []).forEach((l) => R.v2BracketLines((c.body || {})[l.code], false)
+      .forEach((line) => found.push({ title: replyName(v2, c), line })));
+  });
+  return found.length ? Object.assign({ more: found.length - 1 }, found[0]) : null;
 }
 
 async function upgradePlan(root, file) {
@@ -3980,6 +4450,8 @@ async function upgradePlan(root, file) {
 
 async function upgradeLand(root, file, name, o) {
   const u = await upgradeOf(file);
+  const marked = plainMarkerAmong(Engine.bodyRules(), null, u.v2.cards);
+  if (marked) throw refuse(MARKER_THERE.catalog, { TITLE: replyName(u.v2, marked.card), LINE: marked.line }); /* plant:marker-file */
   const facts = upgradeFacts(root, u);
   /* THE BRACKETED PLURAL IS GONE FROM BOTH (board 523): a count is a counted noun, and the
      count stands at the head as the subject because Polish can put it nowhere else. */
@@ -4000,15 +4472,15 @@ async function upgradeLand(root, file, name, o) {
      format 1 catalog has been published before, its `version` label became the edition and its
      revision is whatever the converter carried, so the next publish from here is the next
      revision of the same catalog rather than its first. */
-  /* Desks may already read this catalog under the file it came from, so its first publish suggests that. A desk's catalog
-     landed by an answer came from no file a desk reads, so its caller names it (`o`, landCatalog). */
+  /* A catalog brought in from a file is named from its title on its first publish, so the file it came from is not recorded.
+     A caller landing a numbered copy names the un-numbered name its file takes (`o`, landCatalog). */
   const shown = o && typeof o.displayName === "string" ? { displayName: o.displayName } : {};
   /* A member's desk file made into a catalog: who it came from, kept with the project until it joins a team (chooseTeam). */
   const from = (o && o.adoptedFrom) || u.adoptedFrom;
   const came = from && from.desk && from.original ? { adoptedFrom: { desk: String(from.desk), original: String(from.original) } } : {};
   writeProject(dir, Object.assign({ id: u.v2.id, rev: +u.v2.rev || 0,
     edition: u.v2.date || "", draft: DRAFT_FILE, folder: null,
-    fileNameFrom: o && typeof o.fileNameFrom === "string" ? o.fileNameFrom : path.basename(u.at) }, shown, came));
+    fileNameFrom: o && typeof o.fileNameFrom === "string" ? o.fileNameFrom : undefined }, shown, came)); /* plant:fn-title-first */
   return Object.assign(await openProject(dir), { upgrade: facts });
 }
 
@@ -4021,24 +4493,79 @@ async function upgradeLand(root, file, name, o) {
    end, so a failure half way leaves no catalog behind, and the answer says where it landed. The folder's name is the catalog's name
    in the list, in the language of the interface (words: placeholders). */
 const SAMPLE_NAMES = { en: "Sample catalog", pl: "Przykładowy katalog" };
-async function seedSample(root, lang) {
+/* THE PRACTICE CATALOG'S REVIEW. When it is placed, every reply the check raises as a possible commitment is recorded as already
+   answered "Not a commitment" (project.json's notPromises, as dismissLikely writes it), except these, which stay for Review to
+   answer, the first of them being the one the tour's step on Review takes. Computed from the draft as landed, so it follows the
+   sample's text whichever pin is held; it sets no `edited`, so a fresh copy still counts as untouched (catalog-travel pristine). */
+const SAMPLE_REVIEW = ["c-holding-the-answer-by-email", "c-holding-an-answer-by-a-set-time", "c-orders-late-leaving-the-studio"];
+let sampleIdMemo = null;
+/** The pinned sample's id, or "" where there is none; `file` reads another sample (a leg's own copy). */
+function sampleId(file) {
+  if (file) { try { return String(JSON.parse(fs.readFileSync(file, "utf8")).id || ""); } catch { return ""; } }
+  if (sampleIdMemo === null) {
+    try { sampleIdMemo = String(JSON.parse(fs.readFileSync(Engine.sampleCatalog(), "utf8")).id || ""); } catch { sampleIdMemo = ""; }
+  }
+  return sampleIdMemo;
+}
+function noteSampleReview(dir, account) {
+  const found = projectAt(dir);
+  if (!found) return;
+  const draft = readOrRefuse(path.join(dir, found.draftName));
+  const kept = Object.assign({}, found.project.notPromises);
+  const raised = likelyAll(draft, kept);
+  for (const id of Object.keys(raised)) if (SAMPLE_REVIEW.indexOf(id) < 0) kept[id] = raised[id].phrase;
+  /* The account signed in is the copy's from its first moment, so another account on this computer is not shown it and does not take it. */
+  const mark = typeof account === "string" && account ? { account } : {};
+  writeProject(dir, Object.assign({}, found.project, { draft: found.draftName, notPromises: kept }, mark));
+}
+/** Lands the sample in a staging folder beside `root` and moves it into place under `name`; the practice catalog's review is recorded. */
+async function landSample(root, file, name, account) {
+  fs.mkdirSync(root, { recursive: true });
+  const stage = fs.mkdtempSync(path.join(root, ".seeding-"));
+  try {
+    const landed = await upgradeLand(stage, file, name); /* plant:seed-road */
+    /* The file carries a revision and a date, which upgradeLand keeps for a catalog that was published before; the sample never was, so
+       it begins as a new catalog does: revision 0, no edition. */
+    const F = await Engine.format(), draftAt = path.join(landed.dir, DRAFT_FILE);
+    const draft = JSON.parse(fs.readFileSync(draftAt, "utf8"));
+    draft.rev = 0; delete draft.date; delete draft.hash; delete draft.sig;
+    draft.hash = F.contentHash(draft);
+    fs.writeFileSync(draftAt, json(draft), "utf8");
+    writeProject(landed.dir, Object.assign({}, projectAt(landed.dir).project, { rev: 0, edition: "" }));
+    noteSampleReview(landed.dir, account);
+    const to = path.join(root, path.basename(landed.dir));
+    renamePatiently(landed.dir, to);
+    return to;
+  } finally {
+    try { fs.rmSync(stage, { recursive: true, force: true }); } /* plant:seed-clean */
+    catch { /* the staging folder is empty or goes with the next start's look */ }
+  }
+}
+async function seedSample(root, lang, o) {
   let held = null;
   try { held = fs.readdirSync(root); } catch (e) { if (!e || e.code !== "ENOENT") throw e; }
   /* Studio's own hold file (a synced or shared folder has one, root-hold.cjs) is not another file: Documents on a synced drive is Studio's folder all the same. */
   if (held && held.some((n) => n !== HOLD_FILE)) return { seeded: false, why: "not-empty" }; /* plant:seed-not-empty */
   const file = Engine.sampleCatalog();
   if (!fs.existsSync(file)) return { seeded: false, why: "no-file" };
-  fs.mkdirSync(root, { recursive: true });
-  const stage = fs.mkdtempSync(path.join(root, ".seeding-"));
-  try {
-    const landed = await upgradeLand(stage, file, SAMPLE_NAMES[lang] || SAMPLE_NAMES.en); /* plant:seed-road */
-    const to = path.join(root, path.basename(landed.dir));
-    renamePatiently(landed.dir, to);
-    return { seeded: true, dir: to };
-  } finally {
-    try { fs.rmSync(stage, { recursive: true, force: true }); } /* plant:seed-clean */
-    catch { /* the staging folder is empty or goes with the next start's look */ }
-  }
+  return { seeded: true, dir: await landSample(root, file, SAMPLE_NAMES[lang] || SAMPLE_NAMES.en, o && o.account) };
+}
+/* "ADD THE PRACTICE CATALOG", for a person who removed it: the same landing, on the person's asking, where no catalog with the sample's
+   id is in the folder already (that one is answered, never a second), and never over a folder that stands: a taken name is numbered, as a
+   catalog landed beside another is. Only the catalogs this account is shown count (`o.list`, what the person's own list is given: the
+   account and the catalogs pointed at), so another account's copy does not stop it. `o.file` names another sample (a leg's own copy). */
+async function addSample(root, lang, o) {
+  const file = (o && o.file) || Engine.sampleCatalog();
+  if (!fs.existsSync(file)) return { added: false, why: "no-file" };
+  const id = sampleId(o && o.file);
+  const listOpts = o && o.list ? o.list : undefined;
+  const there = listProjects(root, listOpts).projects.find((p) => p && p.id && p.id === id);
+  if (id && there) return { added: false, why: "there", dir: there.dir };
+  const base = SAMPLE_NAMES[lang] || SAMPLE_NAMES.en;
+  let name = base;
+  for (let n = 2; n < 100 && fs.existsSync(projectDir(root, Engine.fileStem()(name))); n++) name = base + " " + n;
+  if (fs.existsSync(projectDir(root, Engine.fileStem()(name)))) return { added: false, why: "folder-there" };
+  return { added: true, dir: await landSample(root, file, name, listOpts && listOpts.account) };
 }
 
 /* ---- quick facts ------------------------------------------------------------------------------
@@ -4125,6 +4652,8 @@ async function renameProject(dir, name, o) {
     }
     throw e;
   }
+  /* The Undo of a delete or of a bulk act follows the folder, as the page's offer of it does. */
+  if (to !== home) [GONE, UNDO].forEach((m) => { if (m.has(home)) { m.set(to, m.get(home)); m.delete(home); } }); /* plant:es-move-undo */
   return { dir: to, was: home, name: clean, id: found.project.id };
 }
 
@@ -4246,11 +4775,11 @@ async function moveLang(dir, code, delta, opts) {
     const was = langs[0].code;
     const keep = langs[at]; langs[at] = langs[to]; langs[to] = keep;
     const head = langs[0].code;
-    const lacking = head === was ? 0 : langLacking(draft, head);
-    if (lacking && !o.confirm) return Object.assign({ refused: "not confirmed", moved: false,
-      lang: head, lacking, of: (draft.cards || []).length },
+    const gap = head === was ? null : langLacking(draft, head);
+    if (gap && gap.total && !o.confirm) return Object.assign({ refused: "not confirmed", moved: false,
+      lang: head, lacking: gap.cards, lackingIntents: gap.intents, lackingCats: gap.cats, of: (draft.cards || []).length },
       refusalOf(LANG_PRIMARY_REFUSAL,
-        { CODE: head, CARDS: counted(lacking, "{N} card", "{N} cards") }));
+        { CODE: head, CARDS: counted(gap.cards, "{N} reply", "{N} replies") }));
     return { lang: keep, moved: true, primary: head };
   });
 }
@@ -4258,7 +4787,7 @@ async function moveLang(dir, code, delta, opts) {
 /* REMOVING A LANGUAGE DISCARDS ITS TEXT FROM THE DRAFT. Where no archived edition holds that
  * language, nothing else has a copy, and the warning says so. Where one does, that sentence
  * would be false: the edition still holds what was published, and the warning says that instead.
- * Either way the screen says the draft's text can be put back from Changes. The act takes
+ * Either way the screen says the draft's text can be put back from the publish window's list. The act takes
  * `confirm` and refuses without it, carrying the same counts the screen showed, so a script,
  * an agent and a person all meet a warning that is true.
  *
@@ -4278,13 +4807,13 @@ async function removeLang(dir, code, opts) {
     const uses = langUses(draft, code);
     if (!o.confirm) {
       const held = langsHeldInArchive(path.resolve(dir)).has(code);
-      return Object.assign({ refused: "not confirmed", uses, removed: false, held },
+      return Object.assign({ refused: "not confirmed", uses, removed: false, held, langs: langState(draft, path.resolve(dir)) },
         refusalOf(held ? LANG_GOING_HELD_REFUSAL : LANG_GOING_REFUSAL, {
           CODE: code,
-          CARDS: counted(uses.cards, "{N} card", "{N} cards"),
-          INTENTS: counted(uses.intents, "{N} intent", "{N} intents"),
+          CARDS: counted(uses.cards, "{N} reply", "{N} replies"),
+          INTENTS: counted(uses.intents, "{N} scenario", "{N} scenarios"),
           CATS: counted(uses.cats, "{N} category", "{N} categories"),
-          PINS: counted(uses.pins, "{N} card", "{N} cards"),
+          PINS: counted(uses.pins, "{N} reply", "{N} replies"),
         }));
     }
     langs.splice(at, 1);
@@ -4301,6 +4830,9 @@ async function removeLang(dir, code, opts) {
     for (const c of draft.cards || []) if (c.lockLang === code) delete c.lockLang; /* plant:f2-pin */
     if (draft.greet) delete draft.greet[code];
     if (draft.stop) delete draft.stop[code];
+    /* The variables' words in the language go too, as a reply's do; a rule left with none stays, for the desk to write nothing (rename review 7). */
+    for (const d of (draft.variables && Array.isArray(draft.variables.list) ? draft.variables.list : []))
+      for (const r of (d && Array.isArray(d.rules) ? d.rules : [])) if (r && r.write && typeof r.write === "object") delete r.write[code]; /* plant:lang-off-variables */
     if (draft.commentLang === code) draft.commentLang = langs[0].code;
     return { uses, removed: true, primary: langs[0].code };
   });
@@ -4414,6 +4946,7 @@ function deskVersions(folder, team, keyFile, secret) {
     let doc = null;
     try { doc = JSON.parse(fs.readFileSync(path.join(folder, "desks", id, "stats.estat"), "utf8").replace(/^\uFEFF/, "")); }
     catch { continue; }
+    if (!doc || typeof doc !== "object" || doc.team !== String(team.id)) continue; /* plant:p5-version-team */
     const text = statsOpenAny(R, keys, statsEnvelopeByName(doc), id);
     if (text == null) continue;
     let answer = null;
@@ -4437,11 +4970,10 @@ function teamSummary(team, id, versions, minEngine) {
     recovery: team.recovery !== undefined,
     ...(teamNameOf(team) ? { name: teamNameOf(team) } : {}), /* plant:summary-team-name */
     ...(team.sharing === "off" ? { sharing: "off" } : {}),
-    ...(team.channel && team.channel.kind === "relay" ? { relay: true } : {}),
     /* The 16 hex a desk shows the agent to compare once it is let in: the pinned shell's leadPrint, made from the public half. */
     leadPrint: leadPrintOf(team.lead.public),
     roster: team.roster.filter(e => e && e.desk).map(e => {
-      const own = typeof e.desk.name === "string" ? e.desk.name : "", named = rosterName(team, e.desk.id);
+      const own = personName(e.desk.name), named = personName(rosterName(team, e.desk.id));
       /* What the member says it is, and the door it came by: a label each, granting nothing (board 885, S2). An admitted
          member with no door came by the only door there was before, its request and its code. */
       return { id: e.desk.id, name: named || own || e.desk.id, own: named && own && own !== named ? own : "",
@@ -4545,11 +5077,32 @@ function ownRecovery(team, teamKeys, keyFile, secret) {
   return teamKey ? withRecovery(team, teamKey, recoveryOf(keyFile, secret)) : team;
 }
 
-const REFUSAL_FOLDER_TEAM = "Nothing was changed: Etiuda Studio makes a team on the Etiuda relay, not in a shared folder. Make a team starts one there.";
+/* A TEAM WRITE THAT MET ANOTHER WRITER'S FILE (writeTeam's `stale`: the relay's sync, or another Studio of the lead, landed a newer
+   team file between the act's read and its write) runs the act once more from a fresh read, so its change lands on top of the
+   other's and neither is lost; the later of two renames stands. A second meeting is thrown as it came. */
+async function againIfStale(act) {
+  try { return await act(); }
+  catch (e) { if (!(e && e.stale)) throw e; } /* plant:team-write-again */
+  return act();
+}
+/* The same for a member change, unless the file that landed moved the team to the key number the key kept for this change names:
+   made again, it would take that file for its own write and seal under the wrong key. It is thrown as it came, and the shell keeps
+   a relay team's removal waiting for keysAndRemovals, which makes it on top of the newest file. */
+async function againIfStaleSameKey(dir, keyFile, o, act) {
+  try { return await act(); }
+  catch (e) {
+    if (!(e && e.stale)) throw e;
+    const opts = o || {};
+    if (opts.nextEpoch != null) {
+      const h = await heldAtProject(dir, keyFile, opts);
+      if (h.team && Number(h.team.epoch) === Number(opts.nextEpoch)) throw e; /* plant:team-write-same-key */
+    }
+  }
+  return act();
+}
 
-/** Seal what this project's folder publishes, or not. Sealed and no team at the folder makes one, sealed by default, with
- *  this catalog and nobody on its roster; a team this Studio kept for the folder (`o.kept`) is put back where its file has
- *  gone. Plain writes the team saying so and makes this project forget it sealed. `o.key` and `o.passphrase`, the key's
+/** Seal what this project's team publishes, or not. No team is made here: with none at the project's place a Sealed is refused, and
+ *  a team this Studio kept for it (`o.kept`) is put back where its file has gone. Plain writes the team saying so and makes this project forget it sealed. `o.key` and `o.passphrase`, the key's
  *  secret, sign; `o.teamKeys` refresh the recovery copy. */
 async function setTeamSealed(dir, sealed, o) {
   const opts = o || {}, home = path.resolve(dir), on = sealed === true;
@@ -4569,17 +5122,13 @@ async function setTeamSealed(dir, sealed, o) {
   if (!read.team && fs.existsSync(read.at))
     throw refuse("The team file in {FOLDER} does not read whole, so it is left as it is.", { FOLDER: shown });
   let base = null;
-  /* `o.fresh` writes a new team over a whole one another key leads, never over this Studio's own or a broken file: the K8
-     cost of a lost key with no backup copy, every desk asking to join the new team. */
-  const fresh = on && opts.fresh === true && !!read.team && read.valid;
   if (read.team) {
-    /* An older file of this Studio's own team put back on the share is neither written over nor taken for another's. */
+    /* An older file of this Studio's own team put back is neither written over nor taken for another's. */
     const held = await heldTeam(folder, { key: opts.key });
     if (held.older) throw refuse("The team file in {FOLDER} is older than one this Studio has already seen, so it is left as it is.",
       { FOLDER: shown });
-    if (!fresh && !held.team) throw refuse("The team file in {FOLDER} is not this Studio's own, so it is left as it is.", { FOLDER: shown });
-    if (fresh && held.team) throw new Error("the team in " + folder + " is this Studio's own; nothing was written");
-    if (!fresh) base = held.team;
+    if (!held.team) throw refuse("The team file in {FOLDER} is not this Studio's own, so it is left as it is.", { FOLDER: shown });
+    base = held.team;
   } else if (opts.kept) {
     const copy = await heldCopy(opts.kept, { key: opts.key });
     if (!copy.team) throw new Error("the team file this Studio kept for " + folder + " does not hold: " + copy.reason);
@@ -4588,15 +5137,9 @@ async function setTeamSealed(dir, sealed, o) {
   if (!on && base && Array.isArray(base.catalogs) && base.catalogs.length > 1) { /* plant:td-plain-two */
     throw refuse("Publishing cannot be set to Plain for a team with more than one catalog. Nothing was changed.");
   }
-  if (!base && on && !/^t-[0-9a-f]{16}$/.test(String(opts.teamId || "")))
-    throw new Error("a new team is named by the id its key was kept under, and none was given; nothing was written");
-  const team = base ? withSealed(base, on, id) : on
-    ? newTeam({ id: opts.teamId, catalogs: [id], lead: { keyId: key.keyId, public: key.public }, sealed: true, exportsSealed: true })
-    : null;
-  /* A TEAM IS WRITTEN ON THE RELAY ALONE (the folder team's removal): a new team at a
-     plain folder, and a rewrite of a folder team's file, are refused with nothing written. A team is started on the relay by its own verb
-     (startRelayTeam); no path is added here to move one. The sentence is English until the copywriter words it. */
-  if (team && !(team.channel && team.channel.kind === "relay")) throw refuse(REFUSAL_FOLDER_TEAM); /* plant:fh-seal-relay-only */
+  /* A team is started by its own verb (startRelayTeam), never by sealing a catalog that is on none. */
+  if (!base && on) throw refuse("Assign this catalog to a team before publishing.");
+  const team = base ? withSealed(base, on, id) : null;
   let written = null;
   if (team) {
     if (!opts.passphrase) throw notOpened();
@@ -4612,7 +5155,7 @@ async function setTeamSealed(dir, sealed, o) {
     }
   }
   /* The lead choosing Sealed marks the project now, not at the first sealed publish: between the two the team file alone
-     decided, and a file taken off the share sent that publish out in the clear (the test architect's read; tests/team-desks.mjs
+     decided, and a file taken away sent that publish out in the clear (the test architect's read; tests/team-desks.mjs
      td2i). exportEdition keys on the same mark. */
   if (on && written) writeProject(home, Object.assign({}, found.project, { draft: found.draftName, sealedTeam: written.id }));
   if (!on && found.project.sealedTeam) {
@@ -4620,11 +5163,11 @@ async function setTeamSealed(dir, sealed, o) {
     delete next.sealedTeam;
     writeProject(home, next);
   }
-  return { folder: shown, created: !base && !!written, team: written ? teamSummary(written, id) : null,
+  return { folder: shown, team: written ? teamSummary(written, id) : null,
            written: written ? JSON.parse(JSON.stringify(written)) : null };
 }
 
-/** A team, made on the Etiuda relay (board 926): the lead's choice at the place a team is first made, in place of a shared folder.
+/** A team, made on the Etiuda relay (board 926).
  *  The shell has kept the team's key (`o.teamId`, epoch 1) and the mirror (`o.mirror`, named by `o.rt`; src/team-store.mjs
  *  keepRelay) before it calls, and `o.url` is where this build makes new teams (src/relay.mjs NEW_TEAMS_URL). This writes the
  *  signed team file into the mirror, sealed by default as a new team is, with the relay as its channel and the ring inside it
@@ -4634,7 +5177,7 @@ async function setTeamSealed(dir, sealed, o) {
  *  The relay's own space is not made here: the runner makes it for every kept relay team (src/relay.mjs relayRunner). A failure
  *  leaves nothing behind: the team file this call wrote goes, and the mirror folder where this call made it and it is empty. */
 async function startRelayTeam(dir, o) {
-  if (dir != null && dir !== "") throw new Error("a team on the relay is made on its own and takes no catalog; a catalog joins it by chooseTeam, and nothing was written"); /* plant:ton-own */
+  if (dir != null && dir !== "") throw new Error("a team on the server is made on its own and takes no catalog; a catalog joins it by chooseTeam, and nothing was written"); /* plant:ton-own */
   const opts = o || {};
   const key = readKeyFile(opts.key);
   if (!key) throw refuse("A team file is signed with this Studio's signing key, and Settings shows there is none yet.");
@@ -4642,7 +5185,7 @@ async function startRelayTeam(dir, o) {
     throw new Error("a new team is named by the id its key was kept under, and none was given; nothing was written");
   const mirror = path.resolve(String(opts.mirror || ""));
   if (!/^[0-9a-f]{32}$/.test(String(opts.rt || "")) || path.basename(mirror) !== String(opts.rt))
-    throw new Error("a team on the relay is kept at the mirror named by its relay team id, and none was given; nothing was written");
+    throw new Error("a team on the server is kept in the folder named by its id there, and none was given; nothing was written");
   if (!opts.passphrase) throw notOpened();
   /* A name typed in the cover, its whitespace collapsed as the pinned engine collapses it; none typed leaves the team unnamed. */
   const typed = opts.name == null || opts.name === "" ? "" : Engine.teamNameRules().v2TeamNameClean(opts.name);
@@ -4656,7 +5199,8 @@ async function startRelayTeam(dir, o) {
   try {
     written = (await writeTeam(mirror, team, { key: opts.key, passphrase: opts.passphrase })).team;
   } catch (e) {
-    try { fs.unlinkSync(teamPath(mirror)); } catch { /* never written */ }
+    /* A refusal before the write (another writer's file, or one that will not be read) leaves that file where it is. */
+    if (!(e && (e.stale || e.unreadable))) { try { fs.unlinkSync(teamPath(mirror)); } catch { /* never written */ } }
     if (madeDir) { try { fs.rmdirSync(mirror); } catch { /* not empty, or gone */ } } /* plant:rs926-undo */
     throw e;
   }
@@ -4670,10 +5214,10 @@ const CHOOSE_NOT_SEALED = "This team's catalogs go out in the clear, so another 
 const CHOOSE_TAKEN = "{FOLDER} already holds {FILE}, which is another catalog, so this catalog did not join the team. Under another file name it can.";
 const CHOOSE_ON_ANOTHER = "This catalog is on another team this Studio leads, so it did not join this one.";
 
-/** A catalog with no team joins a sealed team this Studio leads (board 962 stage 5, 3.1), on a folder or the relay. The shell has
+/** A catalog with no team joins a sealed team this Studio leads (board 962 stage 5, 3.1). The shell has
  *  checked what only it knows (no move or handover under way, the relay told, the grant) inside the team's lock, and names the
- *  team's place: `o.teamId`, `o.folder` (what the project will publish to: the share, or the relay's mirror), `o.work` (where
- *  the team file is read and written, the folder's work copy or the mirror), `o.relay` {rt, url} on the relay, `o.elsewhere` the
+ *  team's place: `o.teamId`, `o.folder` (what the project will publish to, the relay's mirror), `o.work` (where
+ *  the team file is read and written), `o.relay` {rt, url}, `o.elsewhere` the
  *  catalog ids other teams of this Studio list, `o.key`, `o.passphrase` and `o.teamKeys`.
  *
  *  IN THIS ORDER, SO A STOP AT ANY POINT LEAVES NOTHING A DESK MISREADS AND A SECOND PRESS FINISHES IT: the refusals, before
@@ -4713,8 +5257,7 @@ async function chooseTeam(dir, o) {
   const held = await heldTeam(work, { key: opts.key });
   if (!held.team || held.team.id !== teamId) throw refuse(CHOOSE_NOT_OURS, { FOLDER: shown }); /* plant:choose-ours */
   if (held.team.sealed !== true) throw refuse(CHOOSE_NOT_SEALED); /* plant:choose-sealed */
-  if (held.team.channel && held.team.channel.kind === "relay" && (!opts.relay || held.team.channel.rt !== String(opts.relay.rt)))
-    throw refuse(CHOOSE_NOT_OURS, { FOLDER: shown });
+  if (!opts.relay || held.team.channel.rt !== String(opts.relay.rt)) throw refuse(CHOOSE_NOT_OURS, { FOLDER: shown });
   /* 3. The file name this catalog publishes under, where it is fixed, must not be another catalog's file at the team's root. */
   const name = fixedName(home, found.project, id, home);
   if (name && fs.existsSync(path.join(work, name)) && !holdsId(path.join(work, name), id, opts.teamKeys)) /* plant:choose-taken */
@@ -4742,14 +5285,11 @@ async function chooseTeam(dir, o) {
   if (opts.stopAfter === 4) throw new Error("stopped after step 4, as the gate asked");
   /* 5. The latest published edition comes along, sealed under the team key (CARRY_TAKEN_REFUSAL refuses another catalog's file). */
   const carried = await carryEdition({ project: home, folder: work, key: opts.key, teamKeys: opts.teamKeys }); /* plant:choose-carry */
-  /* The head names what the team leads, and the relay's runner writes it at its next sync, from the root this choose leaves behind.
-     A team kept in a folder is no longer written here: Studio writes no head, and no ring, at a shared folder (the folder team's removal).
-     plant:choose-head stood on that write, which is gone; the mark stays until the plant guard has a way to retire one. */
+  /* The head names what the team leads, and the relay's runner writes it at its next sync, from the root this choose leaves behind. */
   if (opts.stopAfter === 5) throw new Error("stopped after step 5, as the gate asked");
   /* 6. The project publishes to the team's place from now on. */
-  const next = Object.assign({}, found.project, { draft: found.draftName, folder: shown, sealedTeam: teamId });
-  if (opts.relay) next.relay = { rt: String(opts.relay.rt), url: String(opts.relay.url || ""), lead: key.public };
-  else delete next.relay;
+  const next = Object.assign({}, found.project, { draft: found.draftName, folder: shown, sealedTeam: teamId,
+    relay: { rt: String(opts.relay.rt), url: String(opts.relay.url || ""), lead: key.public } });
   /* A catalog move under way (board 962 stage 6, 3.2) ends here: the catalog is on its team, the one the press aimed at. */
   delete next.moving; /* plant:choose-drops-moving */
   writeProject(home, next); /* plant:choose-project */
@@ -4760,11 +5300,11 @@ async function chooseTeam(dir, o) {
 const LEAVE_NOT_OURS = "The team file in {FOLDER} is not the team this Studio leads, so the catalog was not taken off it. Nothing was changed.";
 const LEAVE_OLDER = "The team file in {FOLDER} is older than one this Studio has already seen, so it is left as it is."; // the choose's own sentence
 
-/** A catalog leaves its team (board 962 stage 6, 3.1), on a folder or the relay: `dir` is its project, or null for a catalog the
+/** A catalog leaves its team (board 962 stage 6, 3.1): `dir` is its project, or null for a catalog the
  *  team lists whose project is not in this library, named then by `o.catalog`. The shell has checked what only it knows inside the
  *  team's lock (no move or handover of the team under way, the relay told, the grant) and names the team's place as it does for
- *  chooseTeam: `o.teamId`, `o.folder` (the share, or the relay's mirror), `o.work` (where the team's files are read and written),
- *  `o.relay` {rt, url} on the relay, `o.root` the library (every project of the team on this catalog is let go, not only `dir`),
+ *  chooseTeam: `o.teamId`, `o.folder` (the relay's mirror), `o.work` (where the team's files are read and written),
+ *  `o.relay` {rt, url}, `o.root` the library (every project of the team on this catalog is let go, not only `dir`),
  *  `o.moving` {from, to} where the leave is the first half of a catalog move (written into the project before anything else),
  *  `o.key`, `o.passphrase` and `o.teamKeys`.
  *
@@ -4773,11 +5313,10 @@ const LEAVE_OLDER = "The team file in {FOLDER} is older than one this Studio has
  *  2. the team file no longer listing the catalog, nor vouching any key for it in its ring, rev plus one; a stale refusal reads the
  *     file once more. From here no desk's headView names the catalog and no desk seals a copy of it under the team key;
  *  3. the head rewritten to the editions the team still leads, or deleted where it leads none, by the relay's runner at its next sync,
- *     from the root this leave leaves behind (nothing is written at a shared folder);
+ *     from the root this leave leaves behind;
  *  4. the catalog's files at the team's root taken out: each .ec sealed for this team that opens, under a key this Studio holds, as
  *     this catalog, and nothing else. The relay's runner owes each as a deletion, after its writes;
- *  5. the catalog's entries in etiuda-ring.json at the root dropped, on either channel: a stale one vouches only the lead's own key,
- *     and on the relay the runner would copy it back into the team file's ring (ringIn);
+ *  5. the catalog's entries in etiuda-ring.json at the root dropped: the runner would copy a stale one back into the team file's ring (ringIn);
  *  6. every library project of the team on this catalog no longer naming the team or its place: no folder, no seal mark, no relay,
  *     no place. It publishes nowhere until it is given a team or a folder, and stage 5's choose takes it as a catalog with no team.
  *  A second press finds the id unlisted and skips the team write, and finds no file to take out. */
@@ -4806,8 +5345,7 @@ async function leaveTeam(dir, o) {
   const held = await heldTeam(work, { key: opts.key });
   if (held.older) throw refuse(LEAVE_OLDER, { FOLDER: shown });
   if (!held.team || held.team.id !== teamId) throw refuse(LEAVE_NOT_OURS, { FOLDER: shown }); /* plant:leave-ours */
-  if (held.team.channel && held.team.channel.kind === "relay" && (!opts.relay || held.team.channel.rt !== String(opts.relay.rt)))
-    throw refuse(LEAVE_NOT_OURS, { FOLDER: shown });
+  if (!opts.relay || held.team.channel.rt !== String(opts.relay.rt)) throw refuse(LEAVE_NOT_OURS, { FOLDER: shown });
   if (!opts.passphrase) throw notOpened();
   /* 2. The team stops listing the catalog, and its ring stops vouching for it. */
   const listsIt = (t) => t.catalogs.indexOf(id) >= 0 || (!!t.ring && Array.isArray(t.ring.keys) && t.ring.keys.some((k) => k && String(k.catalog) === id));
@@ -4830,8 +5368,7 @@ async function leaveTeam(dir, o) {
   }
   if (opts.stopAfter === 2) throw new Error("stopped after step 2, as the gate asked");
   /* 3. The head names only what the team still leads, and the relay's runner rewrites it at its next sync, from the root this leave
-     leaves behind. Studio writes no head at a shared folder any more (the folder team's removal), so there is nothing to do here.
-     plant:leave-head and plant:leave-head-gone stood on those writes, which are gone; the marks stay until the plant guard has a way to retire one. */
+     leaves behind, so there is nothing to do here. */
   if (opts.stopAfter === 3) throw new Error("stopped after step 3, as the gate asked");
   /* 4. The catalog's files at the root go: sealed for this team and opening as this catalog, nothing else. */
   let removed = 0, names = [];
@@ -4881,13 +5418,13 @@ async function leaveTeam(dir, o) {
  *  or twice. A team is made on its own and no project is read or written, so the first argument is always null; given a
  *  catalog's folder this refuses, as startRelayTeam does. */
 async function undoRelayTeam(dir, o) {
-  if (dir != null && dir !== "") throw new Error("a team on the relay is made on its own and takes no catalog, so none is put back; nothing was changed"); /* plant:ton-undo-own */
+  if (dir != null && dir !== "") throw new Error("a team on the server is made on its own and takes no catalog, so none is put back; nothing was changed"); /* plant:ton-undo-own */
   const opts = o || {};
   if (!/^t-[0-9a-f]{16}$/.test(String(opts.teamId || "")))
     throw new Error("a team to take back is named by its id, and none was given; nothing was changed");
   const mirror = path.resolve(String(opts.mirror || ""));
   if (!/^[0-9a-f]{32}$/.test(String(opts.rt || "")) || path.basename(mirror) !== String(opts.rt))
-    throw new Error("a team on the relay is kept at the mirror named by its relay team id, and none was given; nothing was changed");
+    throw new Error("a team on the server is kept in the folder named by its id there, and none was given; nothing was changed");
   const read = await readTeam(mirror);
   if (read.team && read.team.id === opts.teamId) fs.unlinkSync(teamPath(mirror)); /* plant:rs926-unlink */
   try { fs.rmdirSync(mirror); } catch { /* not empty, or gone */ }
@@ -4901,6 +5438,44 @@ async function undoRelayTeam(dir, o) {
  *  "other-hands", or no reason (the behaviour before the ruling), gives the new key a box of its own, so once the team's keys
  *  next change the old key opens nothing published after that. Returns { team, written, box: "kept" or "fresh", desks }, where
  *  `desks` are the admitted desks on the roster at the handover, whom a fresh box may leave behind. */
+/* The folders under `root`, and the absolute ones in `placed`, where a project may be. */
+function projectDirsUnder(root, placed) {
+  let names = [];
+  if (root) { try { names = fs.readdirSync(path.resolve(String(root)), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name); } catch { names = []; } }
+  return names.map((n) => path.join(path.resolve(String(root)), n))
+    .concat((Array.isArray(placed) ? placed : []).filter((d) => typeof d === "string" && path.isAbsolute(d)).map((d) => path.resolve(d)));
+}
+
+/* THE CATALOGS BEHIND THE SEALED FILES A HANDOVER COULD NOT OPEN, each once: [{catalog, name}]. A sealed file cannot be read, so
+   it is matched to a project in `dirs` by the name a publish of that project writes (fixedName), else to the team catalog id its
+   file name begins with (`<id>.ec`, `<id>-2.ec`). The name is the project's (projectName: its displayName, else its folder's);
+   with no project, the catalog id, else the file's own stem. */
+function unsignedCatalogs(files, catalogs, dirs) {
+  if (!files.length) return [];
+  const projects = [];
+  for (const dir of dirs) {
+    let f = null;
+    try { f = projectAt(dir); } catch { f = null; }
+    if (f && f.project && !projects.some((x) => path.resolve(x.dir) === path.resolve(dir))) projects.push({ dir, project: f.project });
+  }
+  const out = [], seen = new Set();
+  for (const file of files) {
+    const stem = file.replace(/\.ec$/i, "");
+    let p = projects.find((x) => { try { return fixedName(x.dir, x.project, String(x.project.id || "")) === file; } catch { return false; } }) || null;
+    let id = p ? String(p.project.id || "") : "";
+    if (!p) {
+      id = catalogs.map(String).filter((c) => stem === c || stem.startsWith(c + "-")).sort((a, b) => b.length - a.length)[0] || "";
+      p = id ? projects.find((x) => String(x.project.id || "") === id) || null : null;
+    }
+    const name = p ? projectName(p.dir, p.project) : (id || stem);
+    const key = id ? "id:" + id : "name:" + name;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ catalog: id, name });
+  }
+  return out;
+}
+
 /* The projects under `root` whose project.json names team `teamId` as sealed: [{dir, project}], the project as projectAt reads it
    with its draft's name, so writeProject keeps it whole. None where no root is given. */
 function teamProjects(root, teamId, placed) {
@@ -4920,7 +5495,8 @@ function teamProjects(root, teamId, placed) {
   return out;
 }
 
-async function handoverTeam(dir, o) {
+async function handoverTeam(dir, o) { return againIfStale(() => handoverTeamOnce(dir, o)); }
+async function handoverTeamOnce(dir, o) {
   const opts = o || {}, home = path.resolve(String(dir || "."));
   const found = projectAt(home);
   const resolved = found ? folderHere(found.project, opts) : null;
@@ -4934,8 +5510,26 @@ async function handoverTeam(dir, o) {
   if (!newRead) throw new Error("no new key at " + opts.key);
   const newOpen = unlockKey(newRead, opts.passphrase);
 
+  /* The file as this handover reads it, taken first: writeTeam's own look cannot see a change landed under the old lead's key, as the
+     file it replaces names another lead, so the write replaces only these bytes. */
+  let readFirst = null;
+  try { readFirst = fs.readFileSync(teamPath(folder)); } catch { readFirst = null; }
   const heldOld = await heldTeam(folder, { key: opts.oldKey });
-  if (!heldOld.team) throw new Error("old team leader does not hold team at " + folder + (heldOld.reason ? ": " + heldOld.reason : ""));
+  if (!heldOld.team) {
+    /* A handover stopped after its team file landed is finished from the re-sign: the step is not signed or written again. */
+    const handed = await handedAlready(folder, opts, oldOpen, newOpen); /* plant:handover-resume */
+    if (handed) {
+      const oldBox = openLeadBox(oldRead, oldOpen), newBox = openLeadBox(newRead, newOpen);
+      return finishHandover({ home, found, folder, opts, oldRead, newOpen, written: handed, held: handed,
+        tk: openRecovery(handed, recoverySecret(newOpen)) || teamKeyFor(handed, opts.key, opts.passphrase, "", opts.teamKeys),
+        box: oldBox && newBox && newBox.public === oldBox.public ? "kept" : "fresh", desks: rosterDesks(handed) });
+    }
+    throw new Error("old team leader does not hold team at " + folder + (heldOld.reason ? ": " + heldOld.reason : ""));
+  }
+  /* The team key at the held epoch, opened once here and used again by the re-sign below. Where none opens, the handover still
+     completes (it is how a lead recovers from a lost computer): those editions are left as they are and named in `unsigned`. */
+  const tk = openRecovery(heldOld.team, recoverySecret(oldOpen))
+    || teamKeyFor(heldOld.team, opts.oldKey, opts.oldPassphrase, "", opts.teamKeys);
 
   const newLead = { keyId: newOpen.keyId, public: newOpen.public };
   const oldBox = openLeadBox(oldRead, oldOpen);
@@ -4960,8 +5554,7 @@ async function handoverTeam(dir, o) {
   }
   if (leadBox && leadBox.public) newLead.box = leadBox.public;
   const boxSaid = oldBox && leadBox && leadBox.public === oldBox.public ? "kept" : "fresh";
-  const atHandover = (Array.isArray(heldOld.team.roster) ? heldOld.team.roster : [])
-    .filter((e) => e && e.desk && e.wrap !== undefined).map((e) => String(e.desk.id));
+  const atHandover = rosterDesks(heldOld.team);
 
   const step = {
     format: 1,
@@ -4973,7 +5566,7 @@ async function handoverTeam(dir, o) {
   };
   const blob = Engine.relayRules().blob;
   const bytes = blob.handoverSignedBytes(step);
-  step.sig.value = crypto.sign(null, bytes, oldOpen.privateKey).toString("hex"); /* plant:folder-handover-step */
+  step.sig.value = crypto.sign(null, bytes, oldOpen.privateKey).toString("hex");
   if (!blob.handoverGenuine(step, heldOld.team.id, oldOpen)) throw new Error("handover step could not be verified");
 
   let teamDoc = withHandover(heldOld.team, step, newLead);
@@ -4983,8 +5576,6 @@ async function handoverTeam(dir, o) {
   if (true) {
     const oldRec = recoverySecret(oldOpen);
     const newRec = recoverySecret(newOpen);
-    const tk = openRecovery(heldOld.team, oldRec)
-      || teamKeyFor(heldOld.team, opts.oldKey, opts.oldPassphrase, "", opts.teamKeys);
     if (tk && heldOld.team.recovery) {
       teamDoc = withRecovery(teamDoc, tk, newRec);
     }
@@ -4994,7 +5585,7 @@ async function handoverTeam(dir, o) {
     }
   }
 
-  /* Update ring: folder ring and/or relay team.ring */
+  /* Update both rings: the file beside the catalogs, and the one inside the team file. */
   const catalogs = Array.isArray(teamDoc.catalogs) ? teamDoc.catalogs : [];
   const ringFile = ringPath(folder);
   for (const catId of catalogs) {
@@ -5004,26 +5595,45 @@ async function handoverTeam(dir, o) {
     } catch { /* folder may not have ring file yet */ }
   }
 
-  if (teamDoc.channel && teamDoc.channel.kind === "relay") {
-    let ringDoc = teamDoc.ring;
-    if (!ringDoc || !Array.isArray(ringDoc.keys)) {
-      ringDoc = { format: RING_FORMAT, kind: RING_KIND, keys: [] };
-    } else {
-      ringDoc = { format: RING_FORMAT, kind: RING_KIND, keys: ringDoc.keys.slice() };
+  const ringDoc = { format: RING_FORMAT, kind: RING_KIND, keys: teamDoc.ring && Array.isArray(teamDoc.ring.keys) ? teamDoc.ring.keys.slice() : [] };
+  for (const catId of catalogs) {
+    if (!ringDoc.keys.some((e) => e && e.catalog === catId && e.public === newOpen.public)) {
+      ringDoc.keys.push({ catalog: catId, keyId: newOpen.keyId, alg: "Ed25519", public: newOpen.public });
     }
-    for (const catId of catalogs) {
-      if (!ringDoc.keys.some((e) => e && e.catalog === catId && e.public === newOpen.public)) {
-        ringDoc.keys.push({ catalog: catId, keyId: newOpen.keyId, alg: "Ed25519", public: newOpen.public });
-      }
-    }
-    teamDoc = withChannel(teamDoc, teamDoc.channel, ringDoc);
   }
+  teamDoc = withChannel(teamDoc, teamDoc.channel, ringDoc);
 
   /* Carry over rev floor across handover */
   const hadFloor = revFloor(opts.oldKey, heldOld.team.id) || { epoch: heldOld.team.epoch, rev: (heldOld.team && heldOld.team.rev) || 0 };
   raiseRevFloor(opts.key, Object.assign({}, heldOld.team, hadFloor));
 
-  const written = (await writeTeam(folder, teamDoc, { key: opts.key, passphrase: opts.passphrase })).team;
+  const written = (await writeTeam(folder, teamDoc, Object.assign({ key: opts.key, passphrase: opts.passphrase }, readFirst ? { was: readFirst } : {}))).team; /* plant:handover-was */
+  return finishHandover({ home, found, folder, opts, oldRead, newOpen, written, held: heldOld.team, tk, box: boxSaid, desks: atHandover });
+}
+
+/* The desks the team's key is wrapped for, by id. */
+function rosterDesks(team) {
+  return (Array.isArray(team && team.roster) ? team.roster : []).filter((e) => e && e.desk && e.wrap !== undefined).map((e) => String(e.desk.id));
+}
+
+/* The team at `folder` held under the new key, only where its handover list holds this very step from the old key to the new
+   one, signed by the old key: the handover's own team file, landed by an earlier call that stopped after it. Else null. */
+async function handedAlready(folder, opts, oldOpen, newOpen) {
+  let held = null;
+  try { held = (await heldTeam(folder, { key: opts.key })).team; } catch { held = null; }
+  if (!held) return null;
+  const same = (a, b) => !!a && a.keyId === b.keyId && a.public === b.public;
+  const step = (Array.isArray(held.handover) ? held.handover : []).find((s) => s && same(s.from, oldOpen) && same(s.to, newOpen));
+  return step && Engine.relayRules().blob.handoverGenuine(step, held.id, oldOpen) ? held : null;
+}
+
+/* THE HANDOVER AFTER ITS TEAM FILE LANDED: the old key's floor, the re-sign and every project's lead. A second call runs this
+   alone; an edition the new lead already signed is not the old lead's, so the re-sign passes over it. `held` is the team as
+   the old lead held it, `written` as the new lead's file names it. */
+async function finishHandover(c) {
+  const { home, found, folder, opts, oldRead, newOpen, written, held, tk } = c;
+  const catalogs = Array.isArray(written.catalogs) ? written.catalogs : [];
+  const unsigned = [];
 
   /* Keep old key's floor raised to the handover rev so older pre-handover files cannot be held or signed */
   /* plant:handover-rev-carry */
@@ -5035,7 +5645,6 @@ async function handoverTeam(dir, o) {
   /* plant:handover-resign */
   if (true) {
     const seal = Engine.sealRules();
-    const tk = teamKeyFor(heldOld.team, oldRead, opts.oldPassphrase, "", opts.teamKeys);
     let ecFiles = [];
     try { ecFiles = fs.readdirSync(folder).filter((n) => /\.ec$/i.test(n)).sort(); } catch { ecFiles = []; }
     for (const ecFile of ecFiles) {
@@ -5050,10 +5659,11 @@ async function handoverTeam(dir, o) {
       let catDoc = parsed;
       if (parsed.kind === seal.SEALED_KIND) {
         wasSealed = true;
-        if (!tk) continue;
+        /* Sealed for this team at its epoch and not opened: still the old lead's, which desks pinning the new lead refuse. */
+        const ours = String(parsed.team) === String(held.id) && Number(parsed.epoch) === Number(held.epoch);
         let text = null;
-        try { text = seal.openSealed(tk, parsed); } catch { text = null; }
-        if (typeof text !== "string") continue;
+        if (tk) { try { text = seal.openSealed(tk, parsed); } catch { text = null; } }
+        if (typeof text !== "string") { if (ours) unsigned.push(ecFile); continue; }
         try { catDoc = JSON.parse(text); } catch { continue; }
       }
       if (!catDoc || typeof catDoc !== "object" || Array.isArray(catDoc)) continue;
@@ -5074,7 +5684,8 @@ async function handoverTeam(dir, o) {
       }
     }
 
-    /* Re-sign etiuda-head.json if head exists or led editions present */
+    /* Re-sign etiuda-head.json if head exists or led editions present. The editions re-signed above open under `tk`, so the head
+       names them from the files themselves; the old lead's head is read only for a file that does not open (editionsLed). */
     const headPath = path.join(folder, HEAD_NAME);
     const keys = tk ? { [written.epoch]: tk } : null;
     const editions = editionsLed(folder, written, keys, { leads: [oldRead.public, newOpen.public] });
@@ -5108,7 +5719,9 @@ async function handoverTeam(dir, o) {
     other.project.relay.lead = newOpen.public; /* plant:handover-every-lead */
     writeProject(other.dir, other.project);
   }
-  return { team: teamSummary(written, String(catalogs[0] || "")), written, box: boxSaid, desks: atHandover };
+  const dirs = [home].concat(projectDirsUnder(opts.projectsRoot, opts.placed));
+  return { team: teamSummary(written, String(catalogs[0] || "")), written, box: c.box, desks: c.desks,
+    unsigned: unsignedCatalogs(unsigned, catalogs, dirs) };
 }
 
 /* A DESK'S stats.estat ENVELOPE, ITS FIELDS TAKEN BY NAME (updates 4). The pinned engine's openStatsSealed asks for exactly
@@ -5131,7 +5744,8 @@ function periodOnDay(token, ymdText) {
   return spanCounted(token, new Date(+m[1], +m[2] - 1, +m[3], 12, 0, 0));
 }
 /** The answer counts this span: the lead's own days, or the same rolling length, month or
- *  range ending on an earlier day. A different length or shape does not. No days matches nothing. */
+ *  range ending on an earlier day that is still inside the span's days. A different length or shape does not, nor one that
+ *  ends before the span begins, which shares none of its days. No days matches nothing. */
 function periodMatches(r, span) {
   const days = span && span.days;
   if (!days || !days.from || !days.to) return false;
@@ -5142,6 +5756,7 @@ function periodMatches(r, span) {
   if (from === days.from && to === days.to) return true;
   const token = span && span.span;
   if (!token || to > days.to) return false;
+  if (to < days.from) return false; /* plant:span-559-disjoint */
   if (token === "last-month") return false;
   if (token === "this-month" && from !== days.from) return false;
   const onEnd = periodOnDay(token, to);
@@ -5151,7 +5766,7 @@ function periodMatches(r, span) {
 function spanDeskName(team, r) {
   const id = r && r.name ? String(r.name) : "";
   const named = rosterName(team, id);
-  if (named) return named;
+  if (personName(named)) return personName(named);
   const desk = r && r.data && typeof r.data.desk === "string" ? r.data.desk.trim() : "";
   if (desk && desk !== "-") return desk;
   return id;
@@ -5175,7 +5790,7 @@ async function statsFor(dir, o) {
   const statsAt = folderHere(found.project, opts);
   const shown = statsAt ? path.resolve(statsAt) : null;
   const folder = shown || null;
-  const bare = { folder: shown, head: [], rows: [], refused: [], quiet: [],
+  const bare = { folder: shown, head: [], rows: [], refused: [], quiet: [], unknown: [],
                  live: { n: 0, time: "-" }, span: "rolling-30", days: null,
                  refusal: null,
                  /* the team's arrows the lead turned down on the Paths map (dismissPair), beside the totals they hide */
@@ -5216,6 +5831,8 @@ async function statsFor(dir, o) {
   const opener = keys.length
     ? (doc, deskId) => {
       const R = Engine.statsRules();
+      /* The seal binds the team it was sealed for; another team sharing this leader and desk is not this team (flags-stats 16). */
+      if (!doc || typeof doc !== "object" || doc.team !== String(held.team.id)) return null; /* plant:stats-team-bound */
       const text = statsOpenAny(R, keys, statsEnvelopeByName(doc), deskId); /* plant:u4-envelope */
       if (text == null) return null;
       let answer = null;
@@ -5243,12 +5860,14 @@ async function statsFor(dir, o) {
   const track = spanTrackOf(got.rows, opts.now);
   const presets = spanPresetRows(opts.now, track.first);
   const quiet = (got.quiet || []).map((q) => ({ desk: rosterName(held.team, q.desk) || q.desk, since: q.since || "-" }));
+  const unknown = (got.unknown || []).map((q) => ({ desk: rosterName(held.team, q.desk) || q.desk }));
   return Object.assign(bare, {
     head: HEAD.split("\t"),
-    rows: got.rows.map(r => Object.assign({ name: r.name, cells: rowOf(r.data).split("\t") }, r.removed ? { removed: true } : {})),
+    rows: got.rows.map(r => Object.assign({ name: r.name, person: spanDeskName(held.team, r), cells: rowOf(r.data).split("\t") },
+      r.removed ? { removed: true } : {})),
     refused: got.refused.map(r => ({ name: r.name, lines: refusalLines(r), extra: r.extra,
                                      keys: r.keys })),
-    quiet, live: got.live, span: span.span, days: span.days, removedLeft,
+    quiet, unknown, live: got.live, span: span.span, days: span.days, removedLeft,
     views,
     blocks: viewBlocks(views),
     spanOmit: omit, spanTrack: track, spanPresets: presets,
@@ -5297,7 +5916,10 @@ function tagWords(tag, lang, primary) {
 /** The workbook for the period the Statistics view is showing. The figures are statsFor's,
  *  unread and unrecounted. A number is written as a number. Language totals are the team's,
  *  once, on the last row of the cards sheet. A card's language cells are the counts the desks
- *  sent for that card and language, and a language a desk did not count stays empty. */
+ *  sent for that card and language, and a language a desk did not count stays empty.
+ *  Every sheet reads the team's figures whose Uses the view paints, whether or not the desks named
+ *  their languages. The cards rank as on the screen, by the answers counted by day; the copies the
+ *  total holds beyond them, from answers that hold every copy, are one row of their own. */
 async function exportStatsBook(dir, file, words, o) {
   const said = words && typeof words === "object" && !Array.isArray(words) ? words : {};
   const word = (k) => String(said[k] == null ? "" : said[k]);
@@ -5313,9 +5935,7 @@ async function exportStatsBook(dir, file, words, o) {
   const asked = word("lang");
   const lang = codes.indexOf(asked) >= 0 ? asked : primary;
   const views = facts.views;
-  const periodTeam = (views.periodTeam && views.periodTeam.langs && views.periodTeam.langs.length)
-    ? views.periodTeam : (views.team || { misses: 0, intents: [], langs: [] });
-  const team = periodTeam;
+  const team = views.team || { uses: 0, misses: 0, intents: [], langs: [] }; /* plant:sxe9-one-total */
   const langs = Array.isArray(team.langs) ? team.langs : [];
   const sent = views.cardLangs && typeof views.cardLangs === "object" && !Array.isArray(views.cardLangs)
     ? views.cardLangs : {};
@@ -5350,10 +5970,10 @@ async function exportStatsBook(dir, file, words, o) {
     body.push([title, shelf ? tagWords(shelf, lang, primary) : "", "", 0].concat(langCells(id)));
   }
   const heads = [word("title"), word("category"), word("status"), word("copies")].concat(langs.map((l) => langHead(word("copiesLang"), l.code)));
+  const rankedCopies = body.reduce((sum, r) => sum + (Number(r[3]) || 0), 0);
+  const periodCopies = Number.isFinite(team.uses) ? team.uses : rankedCopies;
+  if (periodCopies > rankedCopies) body.push([word("unranked"), "", "", periodCopies - rankedCopies].concat(langs.map(() => null)));
   const cardRows = [heads].concat(body);
-  const periodCopies = Number.isFinite(periodTeam.uses)
-    ? periodTeam.uses
-    : body.reduce((sum, r) => sum + (Number(r[3]) || 0), 0);
   cardRows.push([word("totals"), "", "", periodCopies].concat(langs.map((l) => {
     const n = Number(l.n);
     return Number.isFinite(n) ? n : 0;
@@ -5425,22 +6045,58 @@ async function licenceLine(o) {
     : { status: "none", canPublish: false, unusable: read.status === "none" ? read.unusable : null };
   return { status: st.status, canPublish: !!st.canPublish, paused: !!st.paused, file: at,
            org: st.org || null, seats: st.seats || null, devicesEach: st.devicesEach || null,
-           updatesUntil: st.updatesUntil || null,
+           updatesUntil: st.updatesUntil || null, paidUntil: st.paidUntil || null,
            trial: st.trial || null, unusable: st.unusable || null };
+}
+
+/** The team's newer revision of the catalog `p` (readProject) at `home`, as the publisher finds it (src/publish.mjs newerHeld), taken into the
+ *  Archive: {ahead, newer}, `ahead` the publisher's own count. `name` is the file's, the fixed one where none is given. */
+function newerFor(home, p, opts, name) {
+  const o = opts || {}, id = String(p.draft.id || p.project.id || "");
+  const at = folderHere(p.project, opts), file = name || fixedName(home, p.project, String(p.draft.id));
+  return newerHeld(home, p.project, { ecAt: at && file ? path.join(path.resolve(at), file) : "", id, teamKeys: o.teamKeys, leadPub: leadPubOf(o.leadKey) }); /* plant:r2x-plan-rev */
+}
+/** This computer's revision of the catalog that never reached the team, another computer's having come first, for the one notice of it
+ *  (shell/main.js relayLapses), or null: its rev, the next, whether the team's opens here, and what stands as published instead (`sent`). */
+function unsentRevision(dir, opts) {
+  const home = path.resolve(dir), p = readProject(home), { ahead, newer } = newerFor(home, p, opts);
+  if (!newer || !newer.unsent) return null;
+  const record = sentRecord(home, p.project);
+  return { id: String(p.draft.id || p.project.id || ""), name: projectName(home, p.project), rev: newer.unsent, next: ahead.rev, theirs: newer.rev, opens: newer.opens,
+    sent: { rev: record.rev | 0, edition: record.edition || "", editions: sentIn(home), kept: revisionsIn(home).length } };
+}
+/** The relay holds the team's file as it stands here: the edition of this computer's that file is, owed no more, or "" where it is none owed. */
+function owedSent(dir, opts) {
+  const home = path.resolve(dir), p = readProject(home), o = opts || {}, at = folderHere(p.project, opts), file = fixedName(home, p.project, String(p.draft.id));
+  const e = at && file ? owedHeld(home, p.project, { ecAt: path.join(path.resolve(at), file), id: String(p.draft.id || p.project.id || ""), teamKeys: o.teamKeys }) : "";
+  return e && publishSent(home, e) ? e : "";
+}
+/** The relay holds this computer's edition `edition`, and with it nothing is owed: what publishProject noted is taken off. */
+function publishSent(dir, edition) {
+  const home = path.resolve(dir), p = projectAt(home);
+  if (!p || !Array.isArray(p.project.owed) || !p.project.owed.includes(edition)) return false;
+  stampProject(home, p.project, (cur) => { const next = Object.assign({}, cur); delete next.owed; return next; });
+  return true;
 }
 
 async function publishPlan(dir, opts) {
   const home = path.resolve(dir);
-  const p = readProject(home);
+  /* A DAMAGED FILE IS NO PLAN: the window says so in its place and offers nothing that writes (`damaged`). */
+  let p;
+  try { p = readProject(home); }
+  catch (e) { if (e instanceof SyntaxError) return { dir: home, damaged: true }; throw e; }
+  if (notCatalog(p.draft, await Engine.format())) return { dir: home, damaged: true };
   /* WHAT THE DRAFT IS AWAITING, BY THE SAME CLASSIFIER THE PUBLISHER WILL ASK (board 510), and
      through the one door the open and the save go through since board 548. */
   const awaits = await awaitingFor(p.draft);
+  /* NO FINDING IS LEFT OUT HERE: the cover asks for the note over every error, as src/publish.mjs refuses without one. */
+  const lint = findings(p.draft, awaits.classed, awaits.rows, p.project.notPromises, null, p.project.changedNumbers);
+  if (lint.damaged) return { dir: home, damaged: true }; /* plant:dmg-plan */
+  /* An error the publish refuses that is Studio's own fault: its state, with what a person may copy to report it. */
+  if (lint.studioFault.length) return { dir: home, studioFault: { id: String(p.draft.id || ""), rev: p.draft.rev, lines: lint.studioFault } }; /* plant:fault-plan */
   const awaiting = awaits.rows;
   const rules = editionRules(null);
   const taken = editionsIn(home);
-  const rev = (Number.isFinite(+p.project.rev) ? +p.project.rev : 0) + 1;
-  const edition = stampEdition(rules, p.project.edition || p.draft.date || "", taken);
-  const after = stampEdition(rules, edition, taken.concat([edition]));
   const name = projectName(home, p.project);
   const fixed = fixedName(home, p.project, String(p.draft.id));
   const planAt = folderHere(p.project, opts);
@@ -5448,19 +6104,29 @@ async function publishPlan(dir, opts) {
   const suggested = fixed || await suggestFileName(
     typeof p.project.fileNameFrom === "string" ? p.project.fileNameFrom : name,
     planFolder, String(p.draft.id));
+  /* The rev the publish will stamp, by the publisher's own count: past the record, the archive and the file it would replace. */
+  const { ahead, newer } = newerFor(home, p, opts, suggested);
+  const edition = nextEdition(rules, p.project.edition || p.draft.date || "", home, taken);
+  const after = nextEdition(rules, edition, home, taken.concat([edition])), record = sentRecord(home, p.project);
   return {
     dir: home, name, fileName: suggested, fileFixed: !!fixed, id: p.draft.id,
-    rev: p.project.rev || 0, next: rev,
+    rev: record.rev || 0, next: ahead.rev,
+    /* A revision the team holds that is newer than the one this draft was made from, which publishing goes over: {rev, from, opens, unsent}, or null. */
+    newer,
+    /* The draft's print as this plan read it, and `folder` below, the place: the cover hands both back with Confirm, and the press
+       publishes only that draft (src/publish.mjs coverOutdated), only to that place (publishProject). */
+    print: draftPrint(p.draft, await Engine.format()),
     /* The dated edition the last publish was stamped with, for the rev it stands beside (board 902). */
-    was: String(p.project.edition || ""),
+    was: String(record.edition || ""),
     edition, after,
-    published: p.project.published || null,
+    published: record.published || null,
+    /* What this computer knows of the team's newest revision of the catalog, and the key that signed it ("" where unsigned): the words for
+       the team's computers, which load by themselves only a revision signed under that same key (ui/app.js prLater). */
+    ...(() => { const k = teamKnown(home, p.project, { ecAt: planFolder ? path.join(planFolder, suggested) : "", id: String(p.draft.id || p.project.id || ""), teamKeys: opts && opts.teamKeys }); return { toTeamBefore: !!k, lastKeyId: k ? k.keyId : "" }; })(),
     folder: planFolder,
-    editions: taken.length,
+    editions: sentIn(home).length,
     counts: countsOf(p.draft),
-    /* NO FINDING IS LEFT OUT HERE: the cover asks for the note over every error, as src/publish.mjs refuses without one. */
-    lint: findings(p.draft, awaits.classed, awaits.rows, p.project.notPromises, p.project.endsMeant, null,
-      p.project.changedNumbers),
+    lint,
     awaiting,
     /* The codes the lead's note can be written in, one box each on the cover. */
     langs: (p.draft.langs || []).map(l => l.code),
@@ -5485,7 +6151,7 @@ const cardKind = (c, w, base, same) => (!liveCard(c) ? (liveCard(w) ? "r" : null
 async function stripFor(home, draft) {
   const F = await Engine.format();
   const same = sameOf(F);
-  const eds = editionsIn(home);
+  const eds = sentIn(home);
   let base = null;
   if (eds.length) { try { base = archivedCatalog(home, eds[eds.length - 1]); } catch { base = null; } }
   const shelves = (cat) => ((cat && cat.tags) || []).filter(t => t && t.kind === "shelf");
@@ -5531,7 +6197,7 @@ async function changedSince(dir) {
   const draft = readOrRefuse(path.join(home, found.draftName));
   const F = await Engine.format();
   const same = sameOf(F);
-  const eds = editionsIn(home);
+  const eds = sentIn(home);
   let base = null; /* plant:cds-first */
   if (eds.length) { try { base = archivedCatalog(home, eds[eds.length - 1]); } catch { base = null; } }
   const out = { dir: home, first: !base, edition: base ? eds[eds.length - 1] : "", cards: [], intents: [], categories: [], counts: { n: 0, c: 0, r: 0 } };
@@ -5574,12 +6240,18 @@ async function publishProject(dir, o) {
   const beforeFolder = p.project.folder ? String(p.project.folder) : null;
   const relayTeam = !!(p.project.relay && /^[0-9a-f]{32}$/.test(String(p.project.relay.rt || "")));
   const resolved = folderHere(p.project, opts);
-  /* NO CALLER NAMES THE FOLDER (the folder remnants' retirement). This line was `opts.folder ? String(opts.folder) : resolved`, which published
-     in the clear to whatever plain share a caller named; the shell never passed it, only legs did, and tests/publish-no-plain.mjs holds it out.
+  /* NO CALLER NAMES THE FOLDER: one a caller named would be published to in the clear. tests/publish-no-plain.mjs holds it out.
      A catalog publishes to its own place: the relay team's mirror on this computer, or the folder its project names. */
   const folder = resolved; /* plant:h2-publish */ /* plant:pnp-ignore */
   if (!folder) throw refuse("Assign this catalog to a team before publishing.");
   const work = path.resolve(folder);
+  /* WHERE THE COVER SAID IS WHERE IT GOES: a catalog bound to another place since the cover read it is not published, to either,
+     and the page shows the cover again over the place it has now (an edition cannot be recalled). No folder handed back, no check. */
+  if (typeof opts.coverFolder === "string") {
+    const shownAt = opts.coverFolder ? path.resolve(opts.coverFolder) : "";
+    const same = process.platform === "win32" ? shownAt.toLowerCase() === work.toLowerCase() : shownAt === work;
+    if (!same) return { refused: "changed" };
+  }
   let done;
   try {
     done = await publishFull({
@@ -5604,30 +6276,46 @@ async function publishProject(dir, o) {
       unsealed: opts.unsealed,
       key: opts.key,
       passphrase: opts.passphrase,
+      coverShowed: typeof opts.coverShowed === "string" ? opts.coverShowed : null,
+      coverNewer: Number.isSafeInteger(opts.coverNewer) ? opts.coverNewer : null,
     });
   } catch (e) {
     if (e && e.refusal === "lint") return { refused: "lint", errors: e.lint.errors, message: e.message };
+    /* The draft changed while the cover was open: nothing went out, and the page shows the cover again over a fresh plan. */
+    if (e && e.refusal === "changed") return { refused: "changed" };
     throw e;
   }
   /* WHEN, written here and not by the publisher. The publisher's own record carries no clock
      because two publishes of one project must give the same bytes; a project's "last publish"
      is Studio's fact about its own folder, so it lives in project.json where a byte comparison
      never looks. */
-  const after = projectAt(home);
-  if (after) writeProject(home, Object.assign({}, after.project,
-    { draft: after.draftName, folder: relayTeam ? beforeFolder : path.resolve(folder), published: new Date().toISOString() }));
-  journalFrom(home, done.rev);
+  /* The edition is in the folder by now: a record or a journal that will not take it is said with the result, never thrown as a
+     failed publish (src/publish.mjs, recordFault). */
+  let recordFault = done.recordFault || null, listed = true;
+  try {
+    const after = projectAt(home);
+    if (after) writeProject(home, Object.assign({}, after.project,
+      { draft: after.draftName, folder: relayTeam ? beforeFolder : path.resolve(folder), published: new Date().toISOString() },
+      /* Owed until the relay is known to hold it (publishSent), so one it set aside can be told from one sent before. */
+      relayTeam ? { owed: (Array.isArray(after.project.owed) ? after.project.owed : []).concat([done.edition]).slice(-50) } : {}));
+    listed = journalFrom(home, done.rev);
+  } catch (e) { recordFault = recordFault || String(e && e.message || e); }
   /* An Undo of a delete or of a bulk act still stands across a publish that wrote the edition's dates into the draft:
      the draft is the one the act left, dates aside, so the hash it is remembered by follows (board 982). */
   if (done.draftHash) [GONE, UNDO].forEach((m) => { const u = m.get(home); if (u && u.hash === done.draftHash.was) u.hash = done.draftHash.now; });
   return {
-    refused: null, rev: done.rev, edition: done.edition,
+    refused: null, rev: done.rev, edition: done.edition, unlisted: !listed,
     ec: work !== path.resolve(folder) && done.ec ? path.join(path.resolve(folder), path.basename(done.ec)) : done.ec, archive: done.archive,
     counts: done.counts, folder: path.resolve(folder),
     lint: { errors: done.lint.errors.length, warnings: done.lint.warnings.length },
-    editions: editionsIn(home).length,
+    editions: sentIn(home).length,
     /* A newer edition of this catalog the folder already held, which this one went above. */
     ...(done.folderNewer ? { folderNewer: done.folderNewer } : {}),
+    ...(recordFault ? { recordFault } : {}),
+    /* The review log or the flag store would not take the edition's mark; the edition is out all the same (src/publish.mjs, marksFault). */
+    ...(done.marksFault ? { marksFault: done.marksFault } : {}),
+    /* The flag store could not be read, so this edition went out without the answers it carried. */
+    ...(done.answersUnread ? { answersUnread: done.answersUnread } : {}), /* plant:publish-answers-unread */
   };
 }
 
@@ -5727,6 +6415,8 @@ function relayRowsCarried(rows) {
     const built = { team, rt, epoch };
     if (typeof row.url === "string" && /^https:\/\//.test(row.url)) built.url = row.url;
     if (typeof row.sealed === "boolean") built.sealed = row.sealed;
+    /* The former signing key that still leads it, where one does (src/replace-keys.cjs). */
+    if (/^[0-9a-f]{64}$/.test(String(row.lead))) built.lead = row.lead;
     out.push(built);
   }
   return out;
@@ -5801,6 +6491,16 @@ function storeCopy(keyFile, secret, o) {
   if (member) copy.member = member; /* plant:962s7n-backup */
   const people = peopleRowCarried(o && o.people);
   if (people) copy.people = people;
+  /* The former keys that still lead a team travel with the new one, so whichever computer is left can finish handing those teams over. */
+  const former = [];
+  for (const f of Array.isArray(o && o.formers) ? o.formers : []) {
+    const was = openedPair(f.file, f.secret), row = { keyId: was.keyId, public: was.public, der: was.der, spared: f.spared || {} };
+    if (was.box) row.box = was.box;
+    former.push(row);
+  }
+  if (former.length) copy.formers = former; /* plant:rk-copy-formers */
+  if (plainObject(o && o.replacing)) copy.replacing = o.replacing;
+  if (plainObject(o && o.again)) copy.again = o.again;
   return { copy, public: pair.public };
 }
 /** The key a carried copy holds, as the shell keeps it again for this computer: {keyId, public, der, box}, with `relays` (each with
@@ -5835,6 +6535,12 @@ function storeOpen(copy) {
   if (member) pair.member = member;
   const people = peopleRowCarried(plainObject(c.people) ? plainCopy(c.people) : null);
   if (people) pair.people = people;
+  const formers = (Array.isArray(c.formers) ? c.formers : []).filter((f) => plainObject(f) && f.public !== c.public).map((f) => {
+    try { return Object.assign(storeOpen(Object.assign({}, f, { kind: CARRIED_KIND, format: 1, formers: undefined })), { spared: plainObject(f.spared) ? plainCopy(f.spared) : {} }); } catch { return null; }
+  }).filter(Boolean);
+  if (formers.length) pair.formers = formers;
+  if (plainObject(c.replacing)) pair.replacing = plainCopy(c.replacing);
+  if (plainObject(c.again)) pair.again = plainCopy(c.again);
   return pair;
 }
 
@@ -5873,7 +6579,9 @@ function joinsSigner(keyFile, secret) {
   try { return unlockKey(readKeyFile(keyFile), secret); } catch { throw notOpened(); }
 }
 const END_NOT_LEAD = "This Studio does not lead that team, so the team was not ended.";
-/** Drops the local slot of a team this key leads. The share's team file is left where it is. */
+const END_HOLDS = "The team was not ended. It has members or a catalog added on another computer, which this one has only now received; they are shown on this page. A team can be ended once it has no members and no catalog.";
+/** Drops the local slot of a team this key leads. The mirror's team file is left where it is. A team that holds a member or a catalog is
+ *  refused with `o.refuseHeld` and answered {ended: null, kept} with `o.onlyEmpty`. */
 async function endLedTeam(teamId, keyFile, o) {
   const id = String(teamId || "");
   const opts = o || {};
@@ -5882,26 +6590,22 @@ async function endLedTeam(teamId, keyFile, o) {
   const key = readKeyFile(keyFile);
   if (!kept || !key || !key.public) throw refuse(END_NOT_LEAD);
   let leads = !!(kept.file && kept.file.lead && kept.file.lead.public === key.public && kept.file.lead.keyId === key.keyId);
-  let roster = kept.file && Array.isArray(kept.file.roster) ? kept.file.roster : [];
+  let stands = kept.file;
   if (kept.folder) {
     const at = kept.folder;
     if (fs.existsSync(path.join(at, "etiuda-team.json"))) {
       const held = await heldTeam(at, { key: keyFile });
       leads = !!(held.team && held.team.id === id && held.team.lead && held.team.lead.public === key.public);
-      if (held.team && Array.isArray(held.team.roster)) roster = held.team.roster;
+      if (held.team) stands = held.team;
     }
   }
   if (!leads) throw refuse(END_NOT_LEAD);
-  /* `onlyEmpty`: a team made for a move that went before it was named is ended only while no desk is on its roster. */
-  if (opts.onlyEmpty === true && roster.some((e) => e && e.desk)) return { ended: null, kept: id }; /* plant:mv-end-empty */
+  const listed = (k) => (stands && Array.isArray(stands[k]) ? stands[k] : []), holds = listed("roster").some((e) => e && e.desk) || listed("catalogs").length > 0;
+  if (opts.refuseHeld === true && holds) throw refuse(END_HOLDS); /* plant:te-held */
+  /* `onlyEmpty`: a team made for a move that went before it was named is ended only while it holds nothing. */
+  if (opts.onlyEmpty === true && holds) return { ended: null, kept: id }; /* plant:mv-end-empty */
   endTeam(tf, id);
   return { ended: id, teamsCount: studioTeammates(tf, opts).teamsCount };
-}
-async function refuseDeskJoin(dir, keyFile, id, o) {
-  const h = await heldAtProject(dir, keyFile, o);
-  if (!h.team) throw refuse("there is no team here this Studio leads, so there is nothing to refuse");
-  refuseJoin(h.folder, h.team, String(id || ""), joinsSigner(keyFile, (o || {}).passphrase));
-  return desksFor(dir, keyFile, o);
 }
 /** The team key this Studio does not hold for the team at the project's folder, out of the team's recovery copy under the
  *  signing key (P2): how a key restored from its backup brings the team back. Null where it holds the key already, there
@@ -5939,7 +6643,8 @@ async function teamKeyFromFile(folder, keyFile, secret, o) {
 }
 /** Whether a desk's Export of the team's sealed catalog stays sealed or goes out in the clear (23b-B): the team file's
  *  `exportsSealed`, which the desk's shell reads. Signed with the key `secret` opens; `written` is as writeTeam gives it. */
-async function setTeamExports(dir, keyFile, sealed, secret, o) {
+async function setTeamExports(dir, keyFile, sealed, secret, o) { return againIfStale(() => setTeamExportsOnce(dir, keyFile, sealed, secret, o)); }
+async function setTeamExportsOnce(dir, keyFile, sealed, secret, o) {
   const h = await heldAtProject(dir, keyFile, o);
   if (!h.team) throw new Error("no team this Studio leads is at this project's folder (" + h.reason + "); nothing was written");
   if (!String(secret == null ? "" : secret)) throw notOpened();
@@ -5950,7 +6655,8 @@ async function setTeamExports(dir, keyFile, sealed, secret, o) {
 
 /** Whether the desks may share a card with a named teammate (board 1013, piece 6): the team file's `sharing`, which the desks'
  *  shells read where they read the roster. Signed with the key `secret` opens; `written` is as writeTeam gives it. */
-async function setTeamSharing(dir, keyFile, on, secret, o) {
+async function setTeamSharing(dir, keyFile, on, secret, o) { return againIfStale(() => setTeamSharingOnce(dir, keyFile, on, secret, o)); }
+async function setTeamSharingOnce(dir, keyFile, on, secret, o) {
   const h = await heldAtProject(dir, keyFile, o);
   if (!h.team) throw new Error("no team this Studio leads is at this project's folder (" + h.reason + "); nothing was written");
   if (!String(secret == null ? "" : secret)) throw notOpened();
@@ -5962,7 +6668,8 @@ async function setTeamSharing(dir, keyFile, on, secret, o) {
 /** The team's name (the lead's Rename), its whitespace collapsed as the pinned engine collapses a typed name, and refused unless the
  *  engine's rule takes it: the team file re-signed with it, which the relay carries to the desks as it carries a roster change. Signed
  *  with the key `secret` opens; `written` is as writeTeam gives it. */
-async function setTeamName(dir, keyFile, name, secret, o) {
+async function setTeamName(dir, keyFile, name, secret, o) { return againIfStale(() => setTeamNameOnce(dir, keyFile, name, secret, o)); }
+async function setTeamNameOnce(dir, keyFile, name, secret, o) {
   const h = await heldAtProject(dir, keyFile, o);
   if (!h.team) throw new Error("no team this Studio leads is at this project's folder (" + h.reason + "); nothing was written");
   if (!String(secret == null ? "" : secret)) throw notOpened();
@@ -5989,6 +6696,8 @@ async function heldAtFolder(folder, keyFile) {
 function teamKeyFor(team, keyFile, secret, recovery, teamKeys) {
   const kept = teamKeyOf(teamKeys, team.id, team.epoch);
   if (kept) return kept;
+  /* A path, never the opened key: recoveryOf would read the object as a file name and the catch below would hide it as no key. */
+  if (typeof keyFile !== "string") throw new TypeError("teamKeyFor wants the signing key's file path");
   let own = null;
   try { own = openRecovery(team, recoveryOf(keyFile, secret)); } catch { own = null; }
   return own || (recovery ? openRecovery(team, recovery) : null);
@@ -6135,19 +6844,18 @@ function freedDesks(o, keyFile) {
 }
 
 /** The watch's admission, nobody present (src/join.mjs admitWaiting, at `o.now`): every desk asking to join the team this
- *  Studio leads at `folder`, on the relay, whose request names a known person's desk (below). A team kept for a shared folder admits nobody (`reason` "folder"). The team is signed with the key `secret` opens. With
+ *  Studio leads at `folder`, on the relay, whose request names a known person's desk (below). The team is signed with the key `secret` opens. With
  *  no secret (a key that needs its passphrase) nothing is let in and `needKey` says so; with no team key, `needRecovery`.
  *  Answers {folder, team, admitted, skipped, doors, dropDoors, written}, `doors` the
  *  desks let in at a relay team's standing door ({desk, door, box}, for the lead's answer) and `dropDoors` the door requests refused
  *  ({desk, door}, to be dropped at the relay); nothing is written where nobody was let in. */
-async function watchAdmit(folder, keyFile, secret, o) {
+async function watchAdmit(folder, keyFile, secret, o) { return againIfStale(() => watchAdmitOnce(folder, keyFile, secret, o)); }
+async function watchAdmitOnce(folder, keyFile, secret, o) {
   const opts = o || {};
   const named = folder ? path.resolve(String(folder)) : null;
   const h = await heldAtFolder(named, keyFile);
   const none = { folder: named, team: null, admitted: [], skipped: [], written: null };
   if (!h.team) return Object.assign(none, { reason: h.reason });
-  /* A team kept for a shared folder is held, not watched: nothing is written there (the folder team's removal). */
-  if (!(h.team.channel && h.team.channel.kind === "relay")) return Object.assign(none, { reason: "folder" }); /* plant:fh-admit-held */
   const team = { id: h.team.id, epoch: h.team.epoch };
   if (!String(secret == null ? "" : secret)) return Object.assign(none, { team, needKey: true });
   const teamKey = teamKeyFor(h.team, keyFile, secret, "", opts.teamKeys);
@@ -6156,8 +6864,7 @@ async function watchAdmit(folder, keyFile, secret, o) {
   /* NO PLACE IS COUNTED HERE: a team is as large as the seats its licence holds, and a desk whose person finds no seat free is told so by
      its own sign-in (the licence service's "full"), never held back by a count of this Studio's (src/team-store.mjs). */
   const canAdmit = null; /* plant:nc-watch */
-  /* A KNOWN PERSON'S DESK, NOBODY ACTING (board 980, the person's own sign-in; A4 at a relay team's standing door, as A3 was on a folder team
-     before its removal): a desk asking to join whose seat certificate stands for this Studio's licence and names a person a
+  /* A KNOWN PERSON'S DESK, NOBODY ACTING (board 980, the person's own sign-in; A4 at a relay team's standing door): a desk asking to join whose seat certificate stands for this Studio's licence and names a person a
      roster desk's certificate names now, or one the lead admitted by code, is let in as automatic joining would let it in. A person
      marked removed is not, whatever another of their desks holds, until the lead admits them again. */
   const ref = seatRefOf(opts);
@@ -6197,14 +6904,15 @@ async function watchAdmit(folder, keyFile, secret, o) {
 }
 
 /** THE DESKS' SEATS, AT THE WATCH (board 980; src/desk-seat.mjs): for the team this Studio leads at `folder`, each roster desk's
- *  desks/<id>/seat.json, read where the verbs read (the share's mirror, or the relay's), its seat certificate checked under the
+ *  desks/<id>/seat.json, read where the verbs read (the relay's mirror), its seat certificate checked under the
  *  delegation against `o.ref` (this Studio's licence reference) and the roster's key for that desk (checkSeat, with `o.revoked`).
  *  Where `o.hint` is given (desk-seat.mjs hintFor, null for a lead that did not sign in) and the team file says otherwise, the
  *  team file is signed again with the key `secret` opens, saying it, so a desk already in learns which provider admits it; that is
  *  the one write, and nothing here adds, removes or re-keys a desk: a seat is never the roster's business. Answers
  *  {folder, team: {id, epoch}, opened: {desk id: {key, got}}, hinted}, `got` checkSeat's answer or null where the desk has no
  *  seat.json; {team: null, reason} where no team is held here, and `needKey` where no secret was given. */
-async function seatProofs(folder, keyFile, secret, o) {
+async function seatProofs(folder, keyFile, secret, o) { return againIfStale(() => seatProofsOnce(folder, keyFile, secret, o)); }
+async function seatProofsOnce(folder, keyFile, secret, o) {
   const opts = o || {};
   const named = folder ? path.resolve(String(folder)) : null;
   const h = await heldAtFolder(named, keyFile);
@@ -6225,6 +6933,18 @@ async function seatProofs(folder, keyFile, secret, o) {
   return { folder: named, team: { id: team.id, epoch: team.epoch }, opened: seatsOfRoster(h.folder, team, opts), hinted };
 }
 
+/** THE MEMBERS' FULL NAMES, AT THE WATCH: `o.names` ({desk id: its person's full name}, the shell's match) written on the roster of the team
+ *  this Studio leads at `folder`, so every member is shown by it; `o.fill` names only the desks that have none. The team file is signed again
+ *  only where a name moves, and no catalog is touched. Answers whether it was written. */
+async function keepNames(folder, keyFile, secret, o) { return againIfStale(() => keepNamesOnce(folder, keyFile, secret, o)); }
+async function keepNamesOnce(folder, keyFile, secret, o) {
+  const opts = o || {}, h = await heldAtFolder(folder ? path.resolve(String(folder)) : null, keyFile);
+  const next = h.team && String(secret == null ? "" : secret) ? withFullNames(h.team, opts.names, opts.fill === true) : null;
+  if (!next) return { written: false };
+  await writeTeam(h.folder, ownRecovery(next, opts.teamKeys, keyFile, secret), { key: keyFile, passphrase: secret });
+  return { written: true };
+}
+
 /** THE HAND-UP TAKEN UP (the catalog goes with the team): for the relay team this Studio leads at `folder`, each member desk's hand-up of
  *  a move in `o.moves` (src/move.mjs handUpsDue judges it, the higher revision of two) lands as a new draft in the projects folder `o.root`,
  *  named for the team the members came from (`o.names`, {move id: name}), keeping the catalog's id and revision so this Studio's next
@@ -6241,7 +6961,6 @@ async function takeUpHandUps(folder, keyFile, secret, o) {
   const h = await heldAtFolder(named, keyFile);
   const none = { taken: [], replaced: [], closed: [], refused: [], locked: false };
   if (!h.team) return Object.assign(none, { reason: h.reason });
-  if (!(h.team.channel && h.team.channel.kind === "relay")) return Object.assign(none, { reason: "folder" });
   const fresh = Array.isArray(opts.moves) ? opts.moves.map(String) : [];
   const open = opts.open && typeof opts.open === "object" ? opts.open : {};
   if (!fresh.length && !Object.keys(open).length) return none;
@@ -6458,10 +7177,13 @@ async function sealAfterTeam(folder, team, keyFile, secret, plan, teamKey) {
       if (undone[i].prev === null) fs.rmSync(undone[i].at, { force: true });
       else writeWhole(undone[i].at, undone[i].prev);
     }
-    if (teamWas != null) writeWhole(at, teamWas);
-    else { try { fs.rmSync(at, { force: true }); } catch { /* none */ } }
-    if (revsWas != null) writeWhole(revsAt, revsWas);
-    else { try { fs.rmSync(revsAt, { force: true }); } catch { /* none */ } }
+    /* A team write refused as stale wrote nothing, and the file there is another writer's, which putting this call's read back would undo. */
+    if (!(e && e.stale)) { /* plant:seal-after-stale-kept */
+      if (teamWas != null) writeWhole(at, teamWas);
+      else { try { fs.rmSync(at, { force: true }); } catch { /* none */ } }
+      if (revsWas != null) writeWhole(revsAt, revsWas);
+      else { try { fs.rmSync(revsAt, { force: true }); } catch { /* none */ } }
+    }
     throw e;
   }
   return { written };
@@ -6469,7 +7191,7 @@ async function sealAfterTeam(folder, team, keyFile, secret, plan, teamKey) {
 
 /** THE RESEAL A REMOVAL OR A KEY MOVE LEFT UNFINISHED, COMPLETED WITH NO ACT BY THE LEAD (board 974, C2). Once a removal's or a
  *  move's team file has landed, an edition whose reseal was then refused (held open by another program past whole-write's
- *  patience, a share gone away) stays at the key number just closed: the removed desk's key still opens the newest edition,
+ *  patience, a mirror gone away) stays at the key number just closed: the removed desk's key still opens the newest edition,
  *  and a desk admitted since cannot open it. A newer edition this lead's other Studio sealed at the old key number, reaching
  *  this folder after the removal, is the same case. The watch calls this (shell/main.js watchOnce) at start, at each look that
  *  finds the folder changed, which a removal's team file does, and at every look after one that left something owed. The
@@ -6478,7 +7200,7 @@ async function sealAfterTeam(folder, team, keyFile, secret, plan, teamKey) {
  *  file that does not open with a key held here is left as it is (editionsToReseal's skipUnopened); a file that changed since
  *  it was read is left for the next look, so a newer copy that just landed is never overwritten. `owed` is true where
  *  anything was left, and the watch asks again. A file named in `o.skip` is left alone and not counted as owed (the shell's
- *  resealSkip: the share no longer lists it, or holds its own copy waiting for a key). */
+ *  resealSkip: the mirror no longer lists it, or holds its own copy waiting for a key). */
 async function resealBehind(folder, keyFile, o) {
   const opts = o || {};
   const named = folder ? path.resolve(String(folder)) : null;
@@ -6509,9 +7231,9 @@ async function resealBehind(folder, keyFile, o) {
 /** AN EDITION SEALED UNDER A KEY SET ASIDE (the ruling, the key this Studio made under a number a fork
  *  gave to the other computer's file): each catalog file in `folder` sealed for team `teamId` at key number `epoch` that does not open
  *  with the key that stands there (`newKey`) and does open with the one set aside (`oldKey`) is sealed again under `newKey`, at the same
- *  number, so a member holding only the standing key reads it, and a removal's reseal opens it. A file that opens with neither is left
- *  as it is. {resealed: [names]}. */
-function resealAside(folder, teamId, epoch, oldKey, newKey) {
+ *  number, so a member holding only the standing key reads it, and a removal's reseal opens it; `to` is the number of `newKey` where none
+ *  stands at `epoch` here. A file that opens with neither is left as it is. {resealed: [names]}. */
+function resealAside(folder, teamId, epoch, oldKey, newKey, to) {
   const S = Engine.sealRules(), named = path.resolve(String(folder || "")), resealed = [];
   const was = oldKey ? Buffer.from(oldKey) : null, now = newKey ? Buffer.from(newKey) : null;
   if (!was || !now || !Number.isSafeInteger(Number(epoch))) return { resealed };
@@ -6530,7 +7252,7 @@ function resealAside(folder, teamId, epoch, oldKey, newKey) {
     if (text == null) continue;
     try {
       if (fs.readFileSync(at, "utf8") !== raw) continue;
-      writeWhole(at, json(S.sealCatalog(now, String(teamId), Number(epoch), text))); /* plant:rmo-reseal-aside */
+      writeWhole(at, json(S.sealCatalog(now, String(teamId), Number(to || epoch), text))); /* plant:rmo-reseal-aside */
       resealed.push(ent.name);
     } catch { /* left as it was; the next pass that sets the key aside finds it again */ }
   }
@@ -6543,7 +7265,8 @@ function resealAside(folder, teamId, epoch, oldKey, newKey) {
  *  is true. Where `o.nextKey` is given it is the new epoch's key, already kept for `o.nextEpoch`. `teamKey` in the
  *  answer is for the shell to keep, and to strip before the page sees it. This does not end an invitation: the caller
  *  has already marked the one it is cancelling. */
-async function moveEpoch(dir, keyFile, teamId, secret, o) {
+async function moveEpoch(dir, keyFile, teamId, secret, o) { return againIfStaleSameKey(dir, keyFile, o, () => moveEpochOnce(dir, keyFile, teamId, secret, o)); }
+async function moveEpochOnce(dir, keyFile, teamId, secret, o) {
   const opts = o || {};
   if (opts.confirm !== true) {
     let facts = {};
@@ -6585,20 +7308,24 @@ async function moveEpoch(dir, keyFile, teamId, secret, o) {
 
 /* A removal whose team file has landed, and whose reseal was then refused (board 978). The teammate is already
    removed. {FILE} is the catalog still owed, and resealBehind finishes it at the next look. */
-const REMOVAL_RESEAL_OWED = "{NAME} is off the team. One catalog, {FILE}, has not yet been sealed again for the team as it now stands. Studio tries again each time it checks the team's folder, and at its next start, so it finishes by itself while Studio is open.";
+const REMOVAL_RESEAL_OWED_MANY = "Removed from the team: {N}. One catalog, {FILE}, has not yet been sealed again for the team as it now stands. Studio tries again by itself while it is open.";
+const REMOVAL_RESEAL_OWED = "{NAME} is off the team. One catalog, {FILE}, has not yet been sealed again for the team as it now stands. Studio tries again by itself while it is open.";
 
 /** Takes `memberId` off the team at the project's folder, forward only. A new epoch and a new team key, wrapped again
  *  for every admitted member who remains (a named desk with no wrap is left unwrapped, as a new epoch already does, so
  *  a removal does not hand the key to a desk that was never admitted), and the newest sealed edition of each catalog
  *  at the epoch just closed sealed again under the new key. The team file is written before any of those editions. The
- *  member's own request to join, where it is still on the share, is marked as a removed member's old request (src/join.mjs
+ *  member's own request to join, where it is still on the mirror, is marked as a removed member's old request (src/join.mjs
  *  closeRequest), so the Desks screen does not list the
  *  desk as asking again. Nothing is written unless `o.confirm` is true. A write that fails before the team file lands
  *  puts back every file written before it, the invitation and its secret included. Once that file has landed, the
  *  removal stands: its record is kept, and a reseal still owed is finished by resealBehind. Where `o.nextKey` is given it is the new epoch's key,
  *  already kept for `o.nextEpoch`, and a removal makes its own only where none was handed in. `teamKey` in the answer
- *  is for the shell to keep, and to strip before the page sees it. */
-async function removeMember(dir, keyFile, teamId, memberId, secret, o) {
+ *  is for the shell to keep, and to strip before the page sees it.
+ *  `memberId` may be a list: all of them leave by the one new key and the one team file, or, where any of them is not on the roster
+ *  or the file cannot be written, none does. The answer's `removed` is then the list. `removedDesks` holds each one's record. */
+async function removeMember(dir, keyFile, teamId, memberId, secret, o) { return againIfStaleSameKey(dir, keyFile, o, () => removeMemberOnce(dir, keyFile, teamId, memberId, secret, o)); }
+async function removeMemberOnce(dir, keyFile, teamId, memberId, secret, o) {
   const opts = o || {};
   if (opts.confirm !== true) {
     let facts = {};
@@ -6610,14 +7337,20 @@ async function removeMember(dir, keyFile, teamId, memberId, secret, o) {
   if (!h.team) throw refuse("there is no team here led from this Studio, so there is nobody to remove");
   if (String(h.team.id) !== String(teamId || ""))
     throw refuse("This folder holds a different team, so nobody was removed.");
-  const member = String(memberId || "");
-  const onRoster = h.team.roster.some((e) => e && e.desk && e.desk.id === member);
+  const many = Array.isArray(memberId), members = Array.from(new Set((many ? memberId : [memberId]).map((m) => String(m || ""))));
+  const entryOf = (id) => h.team.roster.find((e) => e && e.desk && e.desk.id === id);
+  const onRoster = members.length > 0 && members.every(entryOf); /* plant:rmm-all-on */
   const completing = opts.nextEpoch != null && Number(opts.nextEpoch) === h.team.epoch;
   if (!onRoster && !completing)
     throw refuse("This member is not on the team's list, so nothing changed.");
   if (!String(secret == null ? "" : secret)) throw notOpened();
-  const leaving = h.team.roster.find((e) => e && e.desk && e.desk.id === member);
-  /* The shell keeps this key before it asks, and a stop after the share moves must still open with it. A removal
+  const recordsNow = () => members.map((id) => {
+    const e = entryOf(id);
+    return { id, key: e ? String(e.desk.key || "") : "", files: deskSnapshot(h.folder, id) };
+  });
+  const recordOf = (list) => (many ? { removed: members, removedDesks: list }
+    : { removed: members[0], removedDesks: list, removedDesk: { id: list[0].id, key: list[0].key }, removedFiles: list[0].files });
+  /* The shell keeps this key before it asks, and a stop after the mirror moves must still open with it. A removal
      this module runs on its own makes the key here, as it always did. */
   const handed = opts.nextKey == null ? null : Buffer.from(opts.nextKey);
   if (handed && handed.length !== 32)
@@ -6632,7 +7365,7 @@ async function removeMember(dir, keyFile, teamId, memberId, secret, o) {
     if (!targetKey) throw new Error("no team key held for key number " + targetEpoch);
     next = { team: h.team, teamKey: targetKey };
   } else {
-    next = await newEpoch(h.team, Object.assign({ key: keyFile, remove: member, secret }, targetKey ? { teamKey: targetKey } : {}));
+    next = await newEpoch(h.team, Object.assign({ key: keyFile, remove: members, secret }, targetKey ? { teamKey: targetKey } : {}));
   }
   const reseal = editionsToReseal(h.folder, next.team, opts.teamKeys, next.teamKey, next.team.epoch);
   const signer = completing ? null : joinsSigner(keyFile, secret);
@@ -6640,8 +7373,10 @@ async function removeMember(dir, keyFile, teamId, memberId, secret, o) {
   let written = null;
   try {
     if (!completing) {
-      const mark = closeRequest(h.folder, h.team, member, signer);
-      if (mark) undone.push(mark);
+      for (const id of members) {
+        const mark = closeRequest(h.folder, h.team, id, signer);
+        if (mark) undone.push(mark);
+      }
     }
     written = (await sealAfterTeam(h.folder, next.team, keyFile, secret, reseal.plan, next.teamKey)).written;
   } catch (e) {
@@ -6657,29 +7392,26 @@ async function removeMember(dir, keyFile, teamId, memberId, secret, o) {
        is written here so a caller that does not load the shell still has it. The shell writes the same record again,
        which keeps the first one. */
     const file = path.basename(String(e.path || ""));
-    const shown = (leaving && leaving.desk && (rosterName(h.team, member) || String(leaving.desk.name || ""))) || member;
+    const first = entryOf(members[0]), shown = (first && (personName(rosterName(h.team, members[0])) || personName(first.desk.name))) || { frame: "This person", vars: {} };
     e.resealOwed = file;
-    e.said = refusalOf(REMOVAL_RESEAL_OWED, { NAME: shown, FILE: file }).said;
-    e.removed = member;
-    e.removedDesk = leaving && leaving.desk ? { id: member, key: String(leaving.desk.key || "") } : { id: member, key: "" };
-    e.removedFiles = deskSnapshot(h.folder, member);
+    e.said = (many ? refusalOf(REMOVAL_RESEAL_OWED_MANY, { N: members.length, FILE: file }) : refusalOf(REMOVAL_RESEAL_OWED, { NAME: shown, FILE: file })).said;
+    Object.assign(e, recordOf(recordsNow()));
     e.removedAt = Date.now();
     e.epoch = next.team.epoch;
     e.team = { id: h.team.id, epoch: next.team.epoch };
     e.folder = h.folder;
     e.teamKey = next.teamKey;
     try { e.written = JSON.parse(fs.readFileSync(teamPath(h.folder), "utf8")); } catch { e.written = null; }
-    if (typeof opts.teamsFile === "string" && opts.teamsFile && /^[0-9a-f]{64}$/.test(String(e.removedDesk.key))) {
-      try { markRemoved(opts.teamsFile, h.team.id, e.removedDesk, e.removedAt, next.team.epoch, e.removedFiles); }
+    for (const d of typeof opts.teamsFile === "string" && opts.teamsFile ? e.removedDesks : []) {
+      if (!/^[0-9a-f]{64}$/.test(d.key)) continue;
+      try { markRemoved(opts.teamsFile, h.team.id, d, e.removedAt, next.team.epoch, d.files); }
       catch { /* the shell records the same removal where this write did not land */ }
     }
     throw e;
   }
   return Object.assign(await desksFor(dir, keyFile, opts), {
-    removed: member,
-    /* The removed desk's key and what its folder holds, for the shell to keep as its record (board 900, F2). */
-    removedDesk: leaving && leaving.desk ? { id: member, key: String(leaving.desk.key || "") } : { id: member, key: "" },
-    removedFiles: deskSnapshot(h.folder, member),
+    /* Each removed desk's key and what its folder holds, for the shell to keep as its record (board 900, F2). */
+    ...recordOf(recordsNow()),
     removedAt: Date.now(),
     written: written ? JSON.parse(JSON.stringify(written)) : null,
     teamKey: next.teamKey,
@@ -6706,7 +7438,7 @@ async function removeMember(dir, keyFile, teamId, memberId, secret, o) {
  *  publish suggests its file name from the same name, never from the temporary file's. */
 const LANDED_NAME = {
   en: { desk: "{DESK}'s catalog", none: "A desk's catalog" },
-  pl: { desk: "Katalog ze stanowiska {DESK}", none: "Katalog ze stanowiska" },
+  pl: { desk: "Katalog od: {DESK}", none: "Katalog od osoby nieznanej z nazwiska" },
 };
 /** Text fit for a name: no control character and no bidirectional override or isolate (U+202A to U+202E, U+2066 to
  *  U+2069), trimmed, and at most 120 characters counted by code point, so a character outside the basic plane is never
@@ -6734,7 +7466,7 @@ function unopenedCopy(reason, said) {
      architect's condition 2 on 27a7110). */
   const clean = !!framed && wordsFree(framed);
   const e = new Error("the copy the desk answered with does not open as a catalog" + (line && clean ? ": " + line : "")); /* plant:txau-clean */
-  e.unopened = { why: clean ? framed : null };
+  e.unopened = { why: clean ? displayLintSaid(framed) : null };
   return e;
 }
 function landedName(catalog, o) {
@@ -6759,7 +7491,7 @@ async function landCatalog(root, catalog, tempDir, o) {
 }
 async function landCopy(root, catalog, tempDir, o) {
   const cards = Array.isArray(catalog && catalog.cards) ? catalog.cards : [];
-  if (!cards.length) throw unopenedCopy("", { frame: "it holds no card", vars: {} });
+  if (!cards.length) throw unopenedCopy("", { frame: "it holds no reply", vars: {} });
   const F = await Engine.format();
   const name = "brought-" + crypto.randomBytes(4).toString("hex");
   const at = path.join(path.resolve(String(tempDir || "")), name + ".ec");
@@ -6848,13 +7580,13 @@ async function modelDraftDiscard(dir, id) {
    addCard in the category chosen, its other languages and its intents set after. The decision goes into the review log
    (src/review.mjs recordAccepted) naming the model and the service, edited or not, so the audit pack says who accepted
    what a model wrote. A refusal (a category gone, a card deleted meanwhile) keeps the draft. */
-async function modelDraftAccept(dir, id, edit) {
+async function modelDraftAccept(dir, id, edit, o) {
   const home = path.resolve(String(dir || ""));
   const d = Drafts.draftFind(home, id);
   /* The copywriter's words ("Accepting a model's draft"), this refusal and the empty text's below. */
   if (!d) throw refuse("the draft is no longer waiting, so nothing was accepted");
   /* The shell hands the fields as lists of strings (shell/main.js studio:ai-draft-accept): the languages, a title and a body
-     for each, the category ("" for the model's) and the intents. Each is read below by its type. */
+     for each, the category ("" for the model's), the intents, and the text a language's draft may go over. Each is read below by its type. */
   const got = edit && typeof edit === "object" ? edit : {};
   const ls = Array.isArray(got.langs) ? got.langs.map(String) : [];
   const e = { title: {}, body: {} };
@@ -6874,9 +7606,14 @@ async function modelDraftAccept(dir, id, edit) {
     const patch = { body: { [l]: body } };
     const draft = readOrRefuse(path.join(home, projectAt(home).draftName));
     const card = (draft.cards || []).find(c => c.id === d.card);
+    if (!(draft.langs || []).some(x => x && x.code === l)) throw refuse("this catalog has no language {CODE}", { CODE: l });
     /* A CARD THAT TOOK STEPS OR ALTERNATIVES SINCE THE DRAFT WAS ASKED FOR: its body is
        the replies block's, which a drafted text cannot fill, so the draft is refused and waits for Discard. */
-    if (card && Drafts.shapedCard(card)) throw refuse("the card now holds steps or alternatives, and a draft is a single text, so nothing was accepted");
+    /* A LANGUAGE THAT TOOK A TEXT WHILE ITS DRAFT WAITED keeps it: the draft goes over exactly the text the person was shown and chose to
+       replace (`over`), and over no other. */
+    const there = String(((card || {}).body || {})[l] || ""), over = typeof got.over === "string" ? got.over : "";
+    if (there.trim() && over !== there) throw refuse("the reply now has a text in this language, so nothing was accepted; the draft can replace it in the reply's window"); /* plant:ai-accept-over */
+    if (card && Drafts.shapedCard(card)) throw refuse("the reply now holds steps or alternatives, and a draft is a single text, so nothing was accepted");
     if (card && !String((card.title || {})[l] || "").trim() && title.trim()) patch.title = { [l]: title };
     out = await saveCard(home, d.card, patch);
     keys = Object.keys(patch).map(k => "card:" + d.card + ":" + k + "." + l);
@@ -6898,31 +7635,31 @@ async function modelDraftAccept(dir, id, edit) {
   /* The copywriter's record, "Drafted by the model {MODEL} at {SERVICE}, {EDITED}", in the log's English: who accepted it and
      when are the log's own `by` and `at`, as for every decision. */
   const from = "Drafted by the model " + String(d.model || "") + " at " + String(d.service || "") + (d.host ? " (" + d.host + ")" : "");
-  recordAccepted(home, keys, from, edited ? "edited before accepting" : "not edited", "model draft " + d.id);
+  recordAccepted(home, keys, from, edited ? "edited before accepting" : "not edited", "model draft " + d.id, o && o.by);
   Drafts.draftDrop(home, d.id);
   return Object.assign({}, out, { accepted: d.id, edited, drafts: Drafts.draftsRead(home) });
 }
 
-export { listProjects, openProject, newProject, discardUntouched, saveCard, setPublishFolder, bringKind, seedSample, folderCheck, cloudOf, teamFacts, setTeamSealed, startRelayTeam, chooseTeam, leaveTeam, undoRelayTeam, letGoTeam, handoverTeam, lintProject, rootFor, pointCheck,
+export { listProjects, openProject, newProject, catalogFolder, discardUntouched, saveCard, setPublishFolder, bringKind, seedSample, addSample, sampleId, SAMPLE_REVIEW, folderCheck, cloudOf, teamFacts, setTeamSealed, startRelayTeam, chooseTeam, leaveTeam, undoRelayTeam, letGoTeam, handoverTeam, lintProject, faultLines, rootFor, pointCheck,
          keptTabs, openTabs, signingKey, defaultKeyFile, defaultLicenceFile,
-         publishPlan, publishProject, countsOf, findings, importPlan, importLand, writePaste, landCatalog,
+         publishPlan, publishProject, countsOf, findings, whereTo, unplacedKind, importPlan, importLand, writePaste, landCatalog,
          setStatsSpan, statsFor, exportStatsBook,
          listProposals, reviewCounts, openProposal, decideProposal, revertProposalMarks,
          flagsWaiting, flagKeep, flagsAnswered,
          marksShown, INBOX, DECIDED, proposalName,
-         addTag, renameTag, saveTag, moveTag, deleteTag, cardsUsing,
+         addTag, renameTag, saveTag, moveTag, deleteTag, deleteTags, cardsUsing,
          addCard, duplicateCard, deleteCard, undoDelete, retireCard, restoreCard,
          findPlaces, replacePlaces, retireCards, moveCards, deleteCards, undoBulk, exportCards, commitCards, dismissMany, changesCount, changesSince, changedSince, undoChange,
          sheetPlan, sheetLand,
          cardHistory, restoreText, diffCardEditions,
          upgradePlan, upgradeLand, saveFacts, saveVariables,
-         archiveTimeline, diffEditions, exportEdition, exportCatalogFile, saveDrafts, restoreEdition, renameProject, changeFileName,
+         archiveTimeline, unsentRevision, publishSent, owedSent, diffEditions, exportEdition, exportCatalogFile, saveDrafts, restoreEdition, renameProject, changeFileName,
          addLang, moveLang, removeLang, setCommentLang, langState, langUses,
          builtLangs, agreementText, MIN_ENGINE,
          auditEdition, exportAuditPack,
-         desksFor, refuseDeskJoin, removeMember, moveEpoch, moveEpoch as moveTeamKey, resealBehind, resealAside, setTeamExports, setTeamSharing, setTeamName, teamKeyBack, teamKeyFromFile,
-         inviteTarget, watchAdmit, takeUpHandUps, seatProofs, savePolicy, policyValues,
+         desksFor, removeMember, moveEpoch, moveEpoch as moveTeamKey, resealBehind, resealAside, setTeamExports, setTeamSharing, setTeamName, teamKeyBack, teamKeyFromFile,
+         inviteTarget, watchAdmit, takeUpHandUps, seatProofs, keepNames, savePolicy, policyValues,
          storeCopy, storeOpen,
-         dismissLikely, dismissPair, dismissEnd, leaveFinding, dismissChangedNumber, alsoOf,
+         dismissLikely, dismissPair, leaveFinding, dismissChangedNumber, alsoOf,
          readAllTeams, makeLinkedCopy, linkedState, bringUpToOriginal, takeBase, endLedTeam,
          modelJobParts, modelDrafts, modelDraftKeep, modelDraftDiscard, modelDraftAccept, modelImportKeep };

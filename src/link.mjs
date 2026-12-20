@@ -332,15 +332,16 @@ async function bringUp(dir, o) {
   fs.mkdirSync(path.join(home, LINK_DIR), { recursive: true });
   if (!fs.existsSync(keptAt(home, rev))) writeWhole(keptAt(home, rev), text);
   /* The base is what the copy has seen: the earlier file's, while that file still waits undecided. */
-  const base = pendingHere(home, link) ? (link.pending.base == null ? null : Number(link.pending.base)) : was;
+  const waits = pendingHere(home, link);
+  const base = waits ? (link.pending.base == null ? null : Number(link.pending.base)) : was;
   const F = await Engine.format();
   const doc = JSON.parse(text.replace(/^﻿/, ""));
   doc.id = String(p.draft.id || p.project.id || "");
   doc.rev = Number(p.project.rev) || 0;
   delete doc.sig; delete doc.hash; delete doc.evaluation; delete doc.modified;
   doc.hash = F.contentHash(doc);
-  const stem = src.stem();
-  const file = path.join(home, INBOX, stem + SYNC_TAIL);
+  /* A file still waiting is replaced under its own name, whatever the original's is called now: two would wait, the older with no base. */
+  const file = path.join(home, INBOX, waits ? path.basename(link.pending.file) : src.stem() + SYNC_TAIL);
   fs.mkdirSync(path.join(home, INBOX), { recursive: true });
   const bytes = json(doc);
   writeWhole(file, bytes);

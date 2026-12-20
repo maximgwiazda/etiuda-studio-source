@@ -115,7 +115,7 @@ function polishOf(limit) {
    cannot drift apart. Each denial stands against a fact read from the code. The relay and the licence service are read where
    0-net reads them, and refuse when not found. The clipboard read is searched for across shell/ and src/, and Studio has none
    today, so that denial is held only once one exists; the search is held to the clipboard writes it must find beside it, so a
-   pattern that reads nothing refuses rather than passes. While the relay exists both pages also name it, its sealing and the EU.
+   pattern that reads nothing refuses rather than passes. While the relay exists both pages also name our servers, the sealing and the EU.
    Studio ships no helper executable, so the engine's caret.exe has no pair here. Text is read with its line breaks folded,
    because a page wraps "Unii\nEuropejskiej". */
 function pagesTrue() {
@@ -136,11 +136,11 @@ function pagesTrue() {
     ["clipboard", /(never|does not|doesn't) reads? the clipboard|only writes? (to )?the clipboard/i],
     ["clipboard", /nie (czyta|odczytuje) schowka|do schowka tylko zapisuje/i],
   ];
-  const NAME = { en: [/\brelay\b/i, /\bsealed\b/i, /European Union/], pl: [/przekaźnik/i, /zapieczętowan/i, /Unii Europejskiej/] };
+  const NAME = { en: [/\bservers\b/i, /\bsealed\b/i, /European Union/], pl: [/serwery/i, /zapieczętowan/i, /Unii Europejskiej/] };
   const said = (raw, lang) => {
     const text = String(raw).replace(/\s+/g, " ");
     return DENY.filter(([f, re]) => facts[f] && re.test(text)).map(([f, re]) => f + " denied (" + text.match(re)[0] + ")")
-      .concat(facts.relay ? NAME[lang].filter(re => !re.test(text)).map(re => "the relay's " + re.source + " not named") : []);
+      .concat(facts.relay ? NAME[lang].filter(re => !re.test(text)).map(re => "our servers' " + re.source + " not named") : []);
   };
   const bad = ["relay", "licence"].filter(f => !facts[f]).map(f => "the code fact " + f + " is not where this check reads it");
   if (!writes) bad.push("the clipboard search finds not even the writes, so it reads nothing");
@@ -149,18 +149,18 @@ function pagesTrue() {
   ["en", "pl"].forEach(l => said(pages[l], l).forEach(x => bad.push("license_" + l + ".txt: " + x)));
   /* The control, on a clean sentence: it passes, and one planted denial in each language, the relay struck, and a sentence
      broken across lines are each read as they should be. */
-  const CLEAN = { en: "Files pass through the relay sealed and are stored in the European Union.",
-                  pl: "Pliki przechodzą przez przekaźnik zapieczętowane i są przechowywane w Unii Europejskiej." };
+  const CLEAN = { en: "Files pass through our servers sealed and are stored in the European Union.",
+                  pl: "Pliki przechodzą przez nasze serwery zapieczętowane i są przechowywane w Unii Europejskiej." };
   const planted = [said(CLEAN.en, "en").length, said(CLEAN.pl, "pl").length,
                    said(CLEAN.en + " The program makes no network connection.", "en").length,
                    said(CLEAN.pl + " Program nie łączy się z siecią.", "pl").length,
-                   said(CLEAN.en.replace(/relay/gi, "service"), "en").length,
+                   said(CLEAN.en.replace(/servers/gi, "service"), "en").length,
                    said(CLEAN.pl.replace("Unii Europejskiej", "Unii\nEuropejskiej"), "pl").length,
                    said(CLEAN.en + " It checks no\nlicence.", "en").length];
   if (planted.join() !== "0,0,1,1,1,0,1") bad.push("the control reads " + planted.join() + ", not 0,0,1,1,1,0,1");
   check(!bad.length, "0-netp both licence pages deny none of " + Object.keys(facts).filter(f => facts[f]).join(", ")
-    + " and name the relay, its sealing and the EU; clipboard read in the code " + facts.clipboard + " (writes found in "
-    + writes + " file(s)); a planted denial in each language, the relay struck and a wrapped line are each read right"
+    + " and name our servers, their sealing and the EU; clipboard read in the code " + facts.clipboard + " (writes found in "
+    + writes + " file(s)); a planted denial in each language, the servers struck and a wrapped line are each read right"
     + (bad.length ? ": " + bad.join("; ") : ""));
 }
 
@@ -265,6 +265,16 @@ async function main(argv) {
         && packB.counts.accepted === 1 && packB.counts.written === 0,
     "1d and the counts follow the rows: typed " + JSON.stringify(packA.counts)
     + ", queued " + JSON.stringify(packB.counts));
+  /* THE SAME ACCEPTANCE, THE WORDS REWRITTEN BEFORE THE PUBLISH: the record holds an acceptance of the card, and the edition no longer holds
+     what was accepted, so it is not credited to the sender; it reads as the owner's own change. */
+  const rewritten = await project("rewritten", csv, "audit-pile");
+  await publishFull(Object.assign({ project: rewritten.dir, folder: path.join(SCRATCH, "out-rewritten"), notes: "the first", now: CLOCK }, KEY));
+  const decidedC = spawnSync(process.execPath, ["tools/review.mjs", rewritten.dir, proposalAt, "--from", WHO, "--accept", KEYNAME], { cwd: ROOT, encoding: "utf8" });
+  await saveCard(rewritten.dir, MOVED, { body: { en: cardOf(readJson(path.join(rewritten.dir, DRAFT_FILE)), MOVED).body.en + " Rewritten after the acceptance." } });
+  const secondC = await publishFull(Object.assign({ project: rewritten.dir, folder: path.join(SCRATCH, "out-rewritten"), notes: "the second", now: CLOCK }, KEY));
+  const c = rowFor(await auditFor(rewritten.dir, secondC.edition, { keyFile: keyAt }), MOVED);
+  check(decidedC.status === 0 && c.how === "written" && c.by === null && c.keys.length === 0,
+    "1d2 an accepted change whose words were rewritten before the publish is not credited to its sender: " + JSON.stringify({ how: c.how, keys: c.keys }));
   /* UNCHANGED IS NOT A SYNONYM FOR APPROVED. Both projects' first editions were an import with
      no decision behind any card, so every unchanged card traces back to a card written there;
      a pack that counted 13 unchanged beside 0 unaccounted for and said nothing else would read
@@ -291,7 +301,7 @@ async function main(argv) {
         && packA.signature.keyId === readJson(keyAt).keyId,
     "2b and its signature is valid through the engine's own v2SigState against the key file's"
     + " public half, key " + packA.signature.keyId + " (" + packA.signature.rule + ")");
-  check(packA.person.verified === false && /not verified/.test(packA.person.statement)
+  check(packA.person.verified === false && /does not prove which person/.test(packA.person.statement)
         && packA.limits.length === 3 && packA.limits.every(l => l.length > 40),
     "2c the pack carries the unverified-account statement and all three of board 607's limits");
 
@@ -336,12 +346,12 @@ async function main(argv) {
     "3c and so is the acceptance record");
   const readme = fs.readFileSync(path.join(out, README_IN_PACK), "utf8");
   check(LIMITS.every(l => readme.includes(l.split("\n")[0].slice(0, 40)))
-        && readme.includes("not verified")
+        && readme.replace(/\s+/g, " ").includes("does not prove which person")
         && names.every(n => readme.includes(n)),
-    "3d the README states all three limits, says the name is not verified, and names each of"
+    "3d the README states all three limits, says a name does not prove the person, and names each of"
     + " the " + names.length + " files");
   const rows = table(fs.readFileSync(path.join(out, RECORD_CSV), "utf8")).rows;
-  const csvRow = rows.find(r => r.card === MOVED);
+  const csvRow = rows.find(r => r.reply === MOVED);
   check(rows.length === 14 && csvRow && csvRow["how it got here"] === "accepted"
         && csvRow["who decided"] === ACCOUNT,
     "3e the approval record is one row per card read back through this tree's own CSV reader ("
@@ -454,8 +464,7 @@ async function main(argv) {
    * under A's id, and a stranger's verifyPack then read an untouched catalog as INVALID. The key
    * that goes into a pack is the one whose id the signature names: the key file when it is that
    * key, else the ring beside the published catalog, else none, and none reads `unknown`.
-   * A relay team keeps that ring inside the signed team file. A folder team may keep the ring
-   * file in the primed work mirror rather than on the share a person is shown.
+   * A relay team keeps that ring inside the signed team file.
    */
   const keyA = path.join(SCRATCH, "key-a.json"), keyB = path.join(SCRATCH, "key-b.json");
   fs.writeFileSync(keyA, JSON.stringify(await makeKeyFile({ passphrase: PASS }), null, 1) + "\n");

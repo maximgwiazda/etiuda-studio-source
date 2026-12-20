@@ -24,7 +24,7 @@ const KEY_ID = "lead-harbour";
 const A = "k-a11ce0a11ce0a111";
 const B = "k-b22df0b22df0b222";
 const QUIET = "No new figures from Harbour since -.";
-const QUIET_PL = "Stanowisko Harbour: brak nowych danych od -.";
+const QUIET_PL = "Brak nowych danych od -: Harbour.";
 
 let asserted = 0, failed = 0;
 function check(cond, line) {

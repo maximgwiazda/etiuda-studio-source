@@ -39,6 +39,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { withoutComments } from "./source-text.mjs";
 import { plantText } from "./plant-copy.mjs";
 import { seatEnv } from "./seated.mjs";
+import { dropEntry, dropWhere } from "./cache-drop.mjs";
 
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -57,7 +58,7 @@ const PRE_TO = 'open: (dir) => ipcRenderer.invoke("studio:open", String(dir || "
    it makes whatever object the page's text describes. */
 const GUARD_LAST = new Set(["String", "Number", "Boolean", "OPTS", "LIST", "keptTabs", "folderAt",
   "applyTheme", "catalogKind", "took", "stringify", "isArray", "studioSpanToken",
-  "projectDir", "projectPlace", "teamKeyFor", "confinedTabs", "proposalFile", "importInto", "shownPath"]);
+  "projectDir", "projectPlace", "teamKeyFor", "confinedTabs", "proposalFile", "importInto", "shownPath", "shownFingerprints"]);
 /* The sinks: the thread (thread.call, and bringBack and desksNow, which call it), a file read or
    write, a child process, the shell, the clipboard, the dialogs, and the key and the vault, which
    are the team store's and the signing library's calls (src/team-store.mjs, src/sign.mjs) that main
@@ -81,6 +82,7 @@ const SENT = [
   ["studio:proposal-decide", "decisions", "the verdicts by pattern; decideProposal keeps only the values accept and reject"],
   ["studio:proposal-revert", "reverts", "the marks to put back, once seen to be an array; revertProposalMarks keeps only entries whose marks are an array"],
   ["studio:tag-add", "text", "the tag's name by language; textFor makes each a string and refuses a missing primary"],
+  ["studio:tag-add", "topic", "a new scenario's nominative by language; addTag holds it to a map of words (wordsMap) and reads it as saveTag reads a topic"],
   ["studio:tag-rename", "text", "the renamed tag's name by language, read by textFor as for a new tag"],
   ["studio:tag-save", "patch", "the tag's edited fields; saveTag reads only the fields it knows, each by its type (board 1018)"],
   ["studio:publish", "o", "four fields copied by name (notes, leadNotes, override, fileName), each typed by publishProject; shell-guards 2i and 2j hold the rest out"],
@@ -681,7 +683,8 @@ function audit() {
       full: pageToMain ? (handler && paramHoles.length === 0 ? "yes" : "no") : "page receives it",
     });
   }
-  const explainedOk = unexplained.length === 0 && explained.length === 1 && explained[0] === "importDropped";
+  /* the closed list of members that shape what the page hands them, each saying why: the drop's path, and the editors' flag as a word */
+  const explainedOk = unexplained.length === 0 && JSON.stringify(explained.slice().sort()) === JSON.stringify(["editorsUnsaved", "importDropped"]);
   const ok = holes.length === 0 && explainedOk && members.length > 40 && pass + explained.length === members.length;
   return { ok, holes, unexplained, explained, guarded, unread, pass, members: members.length, rows,
     handlers: handlers.filter(h => h.channel).length };
@@ -872,7 +875,7 @@ async function behaviour() {
     return null;
   };
   try {
-    delete require.cache[MAIN];
+    dropEntry(MAIN);
     require(MAIN);
     for (let i = 0; i < 1000 && !windows.length; i++) await new Promise(r => setTimeout(r, 25));
     const obj = { bad: true }, arr = ["pl"], num = 7, nul = "a\0b";
@@ -983,6 +986,10 @@ async function behaviour() {
     }
     await ask("studio:find-places", "d", { find: "a", replace: "b", whole: false, matchCase: true });
     keep("opts object", last("findPlaces")[2], { find: "a", replace: "b", whole: false, matchCase: true });
+    await ask("studio:replace-places", "d", { find: "a", replace: "b", prints: { k: "0a", m: 3, n: { x: 1 } } }, ["k"]);
+    keep("a replace's prints", last("replacePlaces")[2], { find: "a", replace: "b", whole: true, matchCase: false, prints: { k: "0a", m: "", n: "" } });
+    await ask("studio:replace-places", "d", { find: "a", prints: "abc" }, ["k"]);
+    keep("a replace's prints that are no table", last("replacePlaces")[2], { find: "a", replace: "", whole: true, matchCase: false });
     /* Hole 2: a non-string path is refused, and the log names its type, rather than String() throwing.
        The picker is answered first, so the gate holds a choice to compare against and reads the value. */
     await ask("studio:csv-pick", "t");
@@ -1077,9 +1084,7 @@ function replaceOnce(file, from, to, rel) {
 function dropLoaded(tree) {
   if (!tree) return;
   const prefix = path.resolve(tree).toLowerCase();
-  for (const key of Object.keys(require.cache)) {
-    if (path.resolve(key).toLowerCase().startsWith(prefix)) delete require.cache[key];
-  }
+  dropWhere((key) => path.resolve(key).toLowerCase().startsWith(prefix));
 }
 
 async function main() {

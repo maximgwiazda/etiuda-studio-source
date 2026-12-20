@@ -48,8 +48,9 @@ import * as Store from "../src/team-store.mjs";
 import * as Relay from "../src/relay.mjs";
 import * as Studio from "../src/studio.mjs";
 import { clearScratch } from "./scratch.mjs";
-import { seatEnv } from "./seated.mjs";
+import { seatEnv, keyConfirmed } from "./seated.mjs";
 import { uiCode } from "./ui-code.mjs";
+import { cacheMark, dropSince } from "./cache-drop.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
@@ -147,8 +148,8 @@ async function loadShell(ud, thread, more) {
   const was = {};
   Object.assign(env, await seatEnv(ud, true, (more || {})), (more || {}));
   for (const k of Object.keys(env)) { was[k] = process.env[k]; process.env[k] = env[k]; }
-  const load = Module._load, before = new Set(Object.keys(nodeRequire.cache));
-  const dropCache = () => { delete nodeRequire.cache[main]; for (const k of Object.keys(nodeRequire.cache)) if (!before.has(k)) delete nodeRequire.cache[k]; };
+  const load = Module._load, before = cacheMark();
+  const dropCache = () => dropSince(before, main);
   Module._load = function (req) {
     if (req === "electron") return electron;
     if (req === "node:child_process" || req === "child_process") return cp;
@@ -161,7 +162,7 @@ async function loadShell(ud, thread, more) {
     const shell = nodeRequire(main);
     const event = { senderFrame: { parent: null, url: pathToFileURL(ui).href }, sender: got.windows[0] && got.windows[0].webContents };
     return { shell, clip: got.clip, has: (ch) => typeof got.handlers[ch] === "function",
-      ask: async (ch, ...a) => { const fn = got.handlers[ch]; if (!fn) throw new Error("no handler for " + ch); return fn(event, ...a); },
+      ask: async (ch, ...a) => { const fn = got.handlers[ch]; if (!fn) throw new Error("no handler for " + ch); keyConfirmed(shell, ch); return fn(event, ...a); },
       done: async () => { try { if (shell.endRelay) await Promise.race([shell.endRelay(), new Promise((r) => setTimeout(r, 3000))]); } catch { /* exit stops it */ } restore(); } };
   } catch (err) { restore(); throw err; }
 }
@@ -256,7 +257,7 @@ await leg("ton13", async () => {
   const RETIRED = ["Without a team, editions can also be published to a plain folder", "Choose the folder your team reads from",
     "publishes nowhere until it is given a team or a folder", "Plain: any desk that reads this folder can open it.", "Where the team meets",
     "Give this folder its catalog files in the clear", "Seal what this folder is given", "Start a new team in this folder",
-    /* the pass over the retired folder mechanics, 2026-11-26: the key the first publish made, the control the folder sentences named, the folder team's own caption */
+    /* the pass over the retired folder mechanics, 2026-11-26: the key the first publish made, the control the folder sentences named, the folder's own caption */
     "Publishing makes this Studio's signing key and signs the edition with it", "Studio made its signing key, and signs every edition with it from now on.",
     "Change folder beside Writes to chooses", "choose the folder the team reads from first", "Publishing needs the folder the team reads from",
     "The edition is in the team's folder.", "This catalog has a team already, so no other was started."];
@@ -359,6 +360,21 @@ await leg("ton9", async () => {
   const acts = actsIn(cover), text = textOf(cover);
   const shown = no.P.S.cover === "team" && no.P.S.teamWant === "new" && text.indexOf(REFUSED) >= 0 && acts.join() === "cover-close"
     && /Close/.test(text) && !/<input/.test(cover) && !/Start a team/.test(text);
+  /* Said once: the box of the page behind keeps every other refusal, on Team and on the Overview alike. */
+  const inBox = () => no.main().indexOf(REFUSED) >= 0, boxes = [];
+  for (const home of ["team", "overview"]) {
+    no.P.S.home = home; no.P.S.cover = "team"; no.P.S.teamWant = "new"; no.P.paintProjects(); boxes.push(inBox());
+    no.P.S.cover = null; no.P.S.teamWant = ""; no.P.paintProjects(); boxes.push(inBox());
+  }
+  const once = boxes.join() === "false,true,false,true";
+  /* Where a sign-in mends it the bubble offers one, which goes on in Account, where the wait for the browser is shown. */
+  const asked = [], KEPT = { error: REFUSED, said: { frame: REFUSED, vars: {}, why: "signin-again" } };
+  const si = await homeTeam([], [], { api: { teamNew: async () => KEPT, licenceSignIn: async (p) => { asked.push(p); return { error: "stopped", said: null }; } } });
+  si.P.S.host.signIn = ["microsoft"]; si.P.S.lic = { by: "signin", provider: "microsoft", signIn: ["microsoft"] };
+  await si.P.ACTS["team-new"](); await wait();
+  const offered = /data-act="sign-again" data-v="microsoft"[^>]*>Sign in again</.test(si.P.teamCoverHtml ? si.P.teamCoverHtml() : "");
+  if (si.P.ACTS["sign-again"]) await si.P.ACTS["sign-again"]({ getAttribute: (k) => (k === "data-v" ? "microsoft" : null) });
+  const signs = offered && asked.join() === "microsoft" && si.P.S.cover === null && si.P.S.sx.sec === "account";
   const h = await homeTeam([], []);
   await h.P.ACTS["team-new"](); await wait(); await wait();
   const landed = h.calls.length === 1 && h.args.join() === "0" && h.calls[0] === "teamNew" && h.P.S.cover === null && (h.P.S.teams || []).length === 1 && h.P.S.teamTab === 0
@@ -366,8 +382,8 @@ await leg("ton9", async () => {
        (team-add-catalog); a team with no catalog offers Assign a catalog in the Library. */
     && /data-team-page/.test(h.main()) && (h.P.S.desks && h.P.S.desks.team ? h.P.S.desks.team.id : "t-0123456789abcdef") === "t-0123456789abcdef"
     && /data-act="tp-lib" data-dir=""/.test(h.main()) && actsIn(h.main()).indexOf("team-add-catalog") < 0;
-  if (!(shown && landed)) process.stderr.write("ton9 " + said({ shown, landed, refused: text.replace(/\s+/g, " ").slice(0, 200), acts, cover: h.P.S.cover, calls: h.calls, args: h.args, main: actsIn(h.main()) }) + NL);
-  check(shown && landed, "ton9 Make a team asks nothing: its press makes the team through teamNew with no name and lands on that team, which offers Assign a catalog in the Library; a refusal opens the team bubble saying it, with Close and no field");
+  if (!(shown && landed && once && signs)) process.stderr.write("ton9 " + said({ shown, landed, boxes, offered, asked, refused: text.replace(/\s+/g, " ").slice(0, 200), acts, cover: h.P.S.cover, calls: h.calls, args: h.args, main: actsIn(h.main()) }) + NL);
+  check(shown && landed && once && signs, "ton9 Make a team asks nothing: its press makes the team through teamNew with no name and lands on that team, which offers Assign a catalog in the Library; a refusal opens the team bubble saying it, with Close and no field, and the page behind does not say it again; one that a sign-in mends offers it");
 });
 
 await leg("ton10", async () => {
@@ -532,9 +548,9 @@ await leg("tib4", async () => {
 await leg("tib5", async () => {
   const h = await bareHome({}, "pl");
   const html = h.main(), text = textOf(html), acts = actsIn(html);
-  const ok = acts.indexOf("invite-new") < 0 && /Zaproś/.test(html) && !/Invite a teammate|Invitations|Each invitation/.test(text);
+  const ok = acts.indexOf("invite-new") < 0 && /data-person-invite [^>]*placeholder="Imię i nazwisko lub adres e-mail"/.test(html) && !/Invite a teammate|Invitations|Each invitation/.test(text);
   if (!ok) process.stderr.write("tib5 " + said({ acts, text: text.replace(/\s+/g, " ").slice(0, 400) }) + NL);
-  check(ok, "tib5 Polish: a team with no catalog offers Zaproś and carries none of the English");
+  check(ok, "tib5 Polish: a team with no catalog draws the invitation field with its Polish placeholder and carries none of the English");
 });
 
 /* A team with no catalog moves to a new key by its id, as a used invitation's cancel does (the thread's moveEpoch, which reads its team at the mirror). */
@@ -623,11 +639,11 @@ await leg("tib10", async () => {
   const html = P.settingsPageHtml(), text = textOf(html), out = {};
   const at = html.indexOf("data-tech"), groups = html.split('class="sx-group"').length - 1;
   out.group = at >= 0 && /Technical details/.test(text) && html.lastIndexOf('class="sx-group"') < at && groups >= 2;
-  out.rows = text.indexOf("0123456789abcdef0123456789abcdef") >= 0 && text.indexOf("fe".repeat(16)) >= 0 && text.split("https://relay.etiuda.test/relay/v1").length - 1 === 2
-    && /Relay address/.test(text) && /Team id/.test(text) && /Refunds/.test(text);
+  out.rows = text.indexOf("0123456789abcdef0123456789abcdef") >= 0 && text.indexOf("fe".repeat(16)) >= 0 && text.split("relay.etiuda.test").length - 1 === 2 && text.indexOf("https://") < 0 && text.indexOf("/relay/v1") < 0
+    && /Server address/.test(text) && !/Relay address/.test(text) && /Team id/.test(text) && /Refunds/.test(text);
   await P.ACTS["tech-copy"]({ classList: { add() {}, remove() {} }, getAttribute: () => null });
   const c = copied[0] || "";
-  out.copy = copied.length === 1 && c.indexOf("0123456789abcdef0123456789abcdef") >= 0 && c.indexOf("fe".repeat(16)) >= 0 && /Relay address: https:\/\/relay\.etiuda\.test/.test(c) && /Refunds/.test(c);
+  out.copy = copied.length === 1 && c.indexOf("0123456789abcdef0123456789abcdef") >= 0 && c.indexOf("fe".repeat(16)) >= 0 && /Server address: relay\.etiuda\.test\n/.test(c) && c.indexOf("/relay/v1") < 0 && /Refunds/.test(c);
   const ok = Object.values(out).every((v) => v === true);
   if (!ok) process.stderr.write("tib10 " + said(out) + " copied=" + said(copied).slice(0, 300) + " text=" + text.replace(/\s+/g, " ").slice(-500) + NL);
   check(ok, "tib10 Settings, Teams and keys ends in Technical details: each team this Studio leads with its relay address and team id, and Copy for support puts every team's block on the clipboard as text");
@@ -671,13 +687,95 @@ await leg("tib12", async () => {
     const e = await homeTeam([lib("Lantern")], [team], { uiLang: lang, api: { desks: async () => JSON.parse(JSON.stringify(facts)) } });
     e.P.S.teamDir = "C:\\catalogs\\Lantern";
     await e.P.desksLoad("C:\\catalogs\\Lantern"); await wait();
-    const relay = h.P.T("the Etiuda relay"), roster = h.P.T("One roster for every catalog that publishes through the relay.");
+    const relay = h.P.T("Etiuda's servers"), roster = h.P.T("One roster for every catalog that publishes through the relay.");
     out[lang] = [h.main(), e.main()].every((html) => html.indexOf(relay) < 0 && html.indexOf(roster) < 0 && !/class="lede where"/.test(html))
       && /Team settings|Ustawienia zespołu/.test(textOf(e.main())); /* MOVED 2026-12-02: was /Who can read what you publish|Kto odczyta/ */
   }
   const ok = Object.values(out).every((v) => v === true);
   if (!ok) process.stderr.write("tib12 " + said(out) + NL);
   check(ok, "tib12 the Team page draws no line naming the relay under its tabs, for a team with a catalog and one without, English and Polish");
+});
+
+/* A LIST OF ADDRESSES PASTED INTO THE INVITATION FIELD: one request an address that needs one, one after another and once each, and one row each
+   with its outcome; a repeat, a non-address and a person already on the team send nothing; the servers silent once, nothing more is sent and the rest
+   is "not sent"; Try again sends only those; the page is busy and the field shut while it runs. */
+await leg("tib13", async () => {
+  const MIRA = "a".repeat(64), NEWER = "b".repeat(64), out = {};
+  const refused = (why, vars) => ({ error: "x", said: { frame: why, vars: vars || {}, why } });
+  const answers = { "ada@example.com": { invite: "c3".repeat(16) }, "silent@example.com": refused("unreached"), "late@example.com": { invite: "c4".repeat(16) },
+    "held@example.com": refused("already-invited-named", { NAME: "Ada Lead" }), "newer@example.com": { invite: "c5".repeat(16) },
+    "a1@example.com": { invite: "d1".repeat(16) }, "a2@example.com": { invite: "d2".repeat(16) }, "a3@example.com": { invite: "d3".repeat(16) }, "a4@example.com": { invite: "d4".repeat(16) },
+    "ewa@new.example.com": { invite: "e1".repeat(16) }, "zed@example.com": { invite: "e2".repeat(16) } };
+  let up = false, limited = false, gate = null, release = null;
+  const sent = [];
+  const facts = tibFacts([]);
+  facts.team.roster = [{ id: "k-1111222233334444", key: "ab".repeat(32), name: "Mira Lantern", admitted: true, kind: "desk", door: "invitation" }];
+  facts.seats = { signedIn: true, desks: { "k-1111222233334444": { state: "seated", held: true, free: false, person: MIRA, joined: Date.now() } }, removal: {} };
+  const h = await bareHome({ api: {
+    desks: async () => JSON.parse(JSON.stringify(facts)),
+    /* The shell's own shape: the people already admitted or seated are left out of `people`, and their addresses ride in `members`. */
+    peopleList: async () => ({ people: [], members: ["mira@example.com"],
+      invites: [{ invite: "b2".repeat(16), address: "kit@example.com", at: Date.now() }], confirms: [], relay: true }),
+    personInvite: async (d, address) => {
+      sent.push(address);
+      if (gate && address === "ada@example.com") await gate;
+      if (limited && address === "a2@example.com") return refused("slow-down");
+      if (up && address === "silent@example.com") return { invite: "c6".repeat(16) };
+      return answers[address] || refused("unreached");
+    },
+  } });
+  Object.assign(h.P.S, { lic: { by: "signin", provider: "microsoft", signIn: ["microsoft"] } });
+  h.P.S.desks = null; h.P.S.desksLoadedFor = ""; h.P.S.people = null;
+  await h.P.desksLoad(); await wait(); await wait();
+  const field = () => h.home.node("#main input[data-person-invite]");
+  const rows = () => [...h.main().matchAll(/data-invite-row="\d+" data-outcome="([a-z]*)"/g)].map((m) => m[1]);
+  const words = () => textOf(h.main()).replace(/\s+/g, " ");
+  const T = (k, v) => h.P.T(k, v).replace(/\s+/g, " ");
+  gate = new Promise((r) => { release = r; });
+  field().value = "Ada <ada@example.com>\nADA@example.com; nobody@, mira@example.com kit@example.com silent@example.com late@example.com";
+  const running = h.P.ACTS["person-invite"]();
+  await wait();
+  out.busy = /data-invite-list aria-busy="true"/.test(h.main()) && /data-person-invite [^>]*disabled/.test(h.main());
+  await h.P.ACTS["person-invite"](); /* a second press while it runs sends nothing */
+  field().value = "again@example.com"; await h.P.ACTS["person-invite"](); out.once = sent.length === 1;
+  release(); await running; await wait();
+  out.asked = sent.join() === "ada@example.com,silent@example.com";
+  out.outcomes = rows().join() === "invited,dup,bad,team,mine,unsent,unsent";
+  out.said = [T("Invited"), T("More than once in the list, counted once"), T("Not an email address"), T("Already invited, waiting for an answer"), T("Already on the team"),
+    T("Not sent: Etiuda's servers did not answer")].every((w) => words().indexOf(w) >= 0) && words().indexOf(T("Invited: {N}. Not invited: {M}.", { N: 1, M: 5 })) >= 0;
+  out.retryOffered = actsIn(h.main()).indexOf("invite-list-retry") >= 0 && !/aria-busy/.test(h.main());
+  out.fieldFree = !/data-person-invite [^>]*disabled/.test(h.main());
+  /* A repaint keeps the list. */
+  h.P.paint(); out.kept = rows().length === 7;
+  up = true;
+  await h.P.ACTS["invite-list-retry"](); await wait(); await wait();
+  out.retry = sent.slice(2).join() === "silent@example.com,late@example.com" && rows().join() === "invited,dup,bad,team,mine,invited,invited"
+    && actsIn(h.main()).indexOf("invite-list-retry") < 0 && words().indexOf(T("Invited: {N}. Not invited: {M}.", { N: 3, M: 3 })) >= 0;
+  /* The team's own member goes as "on the team" when the roster names the address, and another leader's invitation is said by name. */
+  field().value = "mira@example.com, held@example.com; newer@example.com";
+  await h.P.ACTS["person-invite"](); await wait(); await wait();
+  out.team = rows().join() === "team,held,invited";
+  out.named = words().indexOf(T("Already invited by {NAME}", { NAME: "Ada Lead" })) >= 0 && sent.slice(4).join() === "held@example.com,newer@example.com";
+  await h.P.ACTS["invite-list-dismiss"](); out.dismissed = rows().length === 0 && !/data-invite-list/.test(h.main());
+  /* The hourly limit is true of every address after it: the rest are not asked, each row says so, nothing is said once above the rows, and Try again
+     sends exactly those. */
+  limited = true;
+  field().value = "a1@example.com, a2@example.com, a3@example.com, a4@example.com";
+  await h.P.ACTS["person-invite"](); await wait(); await wait();
+  out.limitAsked = sent.slice(6).join() === "a1@example.com,a2@example.com";
+  out.limitRows = rows().join() === "invited,limit,limit,limit" && !/data-invite-stop/.test(h.main())
+    && words().split(T("Not sent: the limit for one hour has been reached")).length === 4 && actsIn(h.main()).indexOf("invite-list-retry") >= 0;
+  limited = false;
+  await h.P.ACTS["invite-list-retry"](); await wait(); await wait();
+  out.limitRetry = sent.slice(8).join() === "a2@example.com,a3@example.com,a4@example.com" && rows().join() === "invited,invited,invited,invited";
+  /* A name written before <address> is not an address: an address used as a name, or a contact written with its own address, is asked once. */
+  field().value = "ewa@old.example.com <ewa@new.example.com>, zed@example.com <zed@example.com>";
+  await h.P.ACTS["person-invite"](); await wait(); await wait();
+  out.names = sent.slice(11).join() === "ewa@new.example.com,zed@example.com" && rows().join() === "invited,invited";
+  const ok = Object.values(out).every((v) => v === true);
+  if (!ok) process.stderr.write("tib13 " + said(out) + " sent=" + sent.length + " rows=" + rows().join() + NL);
+  check(ok, "tib13 a pasted list asks once for each address that needs it, one after another, says every outcome, stops asking once the servers are silent and"
+    + " sends only those again; the page is busy meanwhile, the list survives a repaint and goes on Dismiss");
 });
 
 /* Each plant is the line carrying its mark, replaced in a scratch copy; the copy's own run of the one leg must go red (tests/plant-copy.mjs). */

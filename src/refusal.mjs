@@ -18,7 +18,7 @@
  *
  * A COUNT IS NOT A NUMBER IN THE SENTENCE, IT IS A COUNTED NOUN. `card(s)` is a sentence that
  * has given up in front of the reader, and Polish cannot write one at all: 1 karta, 2 karty,
- * 5 kart. So a count goes in as `counted(n, "{N} card", "{N} cards")` - the two English forms
+ * 5 kart. So a count goes in as `counted(n, "{N} reply", "{N} replies")` - the two English forms
  * are the table's keys, the Polish few form is in the table's own PL_FEW - and each side picks
  * the form its language needs. THE PHRASE THAT COMES BACK IS NOMINATIVE AND CAN STAND NOWHERE
  * ELSE (the copywriter's rule, `copywriter-studio-pass-2.md` section 4.2): "2 karty" cannot
@@ -41,6 +41,13 @@ export function counted(n, one, many) {
 
 const isCount = (v) => v !== null && typeof v === "object" && typeof v.n === "number";
 
+/** A counted() value, or a bare number, with its number grouped in thousands where said: the page groups it as the screen's
+ *  language does, a command line as English does. The noun stays in the counted() call, where tests/few-forms.mjs reads it. */
+export function grouped(v) {
+  return Object.assign(isCount(v) ? { ...v } : { n: Number(v) || 0 }, { group: true });
+}
+const groupedNumber = (n) => { try { return new Intl.NumberFormat("en-GB").format(n); } catch { return String(n); } };
+
 /** A language for a slot in a frame: a sentence names it, never by its code. `name` is what a command line prints; the page
  *  says the language by the word its language tabs show for `lang`, so the sentence and the tab cannot disagree. */
 export function langNamed(code, name) {
@@ -54,14 +61,15 @@ const isLang = (v) => v !== null && typeof v === "object" && typeof v.lang === "
  *  page says the frame again through its own C() and T(), which bind a number to its word with a
  *  no-break space in every language; a command line is not laid out in lines, so here it is not. */
 export function say(frame, vars) {
-  return String(frame).replace(/\{(\w+)\}/g, (m, k) => {
+  return String(frame).replace(/ ##[a-z]+$/, "").replace(/\{(\w+)\}/g, (m, k) => {
     if (!vars || !Object.prototype.hasOwnProperty.call(vars, k)) return m;
     const v = vars[k];
     /* A value that is itself a frame, a lint line inside an import's note, is said in place. */
     if (v && typeof v === "object" && typeof v.frame === "string") return say(v.frame, v.vars);
     if (isLang(v)) return String(v.name || v.lang.toUpperCase());
     if (!isCount(v)) return String(v);
-    return String(v.n === 1 ? v.one : v.many).replace("{N}", String(v.n));
+    const form = v.many === undefined ? "{N}" : v.n === 1 ? v.one : v.many;
+    return String(form).replace("{N}", v.group ? groupedNumber(v.n) : String(v.n));
   });
 }
 

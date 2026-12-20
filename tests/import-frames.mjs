@@ -32,6 +32,9 @@
  *   r3  Nothing is lost: note count, severities and order match base fixtures.
  *   r4  Completeness scan of src/ finds no unframed joined note() call, proved with a planted line.
  *   r5  Unframed engine lines stay verbatim inside "Etiuda's checks: {LINE}" in EN and PL.
+ *   r6  The duplicate check's ceiling note groups its numbers as each language does: "4,000,206", "4 000 206".
+ *   r7  The wizard's rail leaves out an encoding the reader never reached, rather than joining an empty part.
+ *   r8  Every reason the model import's check can refuse a proposal for has a sentence in the table, in EN and PL.
  *
  * Rule 4 blind spots (named rather than silent):
  *   - A message joined into a variable before calling note(), noteOf(), engineNote() or
@@ -48,9 +51,10 @@ import { zip } from "../tools/fixtures/workbook.mjs";
 import { examine } from "../src/source.mjs";
 import { mapHeaders } from "../src/mapping.mjs";
 import { importCsv, awaitingOver } from "../src/import.mjs";
-import { importText } from "../src/import-text.mjs";
+import { importText, REFUSAL_WHY_FRAME } from "../src/import-text.mjs";
 import * as LintSaid from "../src/lint-said.mjs";
 import { noteOf } from "../src/refusal.mjs";
+import { findDuplicates } from "../src/dedupe.mjs";
 import * as Engine from "../src/engine.mjs";
 import { loadPage } from "./page-stand-in.mjs";
 import { withoutComments } from "./source-text.mjs";
@@ -87,8 +91,8 @@ const tableSentence = (part) => {
 };
 const WORDS_LIST1 = {
   "1": {
-    en: "ask a model to find the cards in the text",
-    pl: "poproś model o znalezienie kart w tekście",
+    en: "ask a model to find the replies in the text",
+    pl: "poproś model o znalezienie odpowiedzi w tekście",
   },
   "2": {
     en: "every sheet in this workbook is empty",
@@ -99,8 +103,8 @@ const WORDS_LIST1 = {
     pl: "arkusze z zawartością w tym skoroszycie: {N}. Odczytano tylko \u201E{SHEET}\u201D; pozostałe należy zaimportować osobno",
   },
   "4": {
-    en: "not read on a sheet: {WHAT} (parts: {N}). Such content cannot become cards",
-    pl: "nie odczytano z arkusza: {WHAT} (części: {N}). Z takiej zawartości nie da się utworzyć kart",
+    en: "not read on a sheet: {WHAT} (parts: {N}). Such content cannot become replies",
+    pl: "nie odczytano z arkusza: {WHAT} (części: {N}). Z takiej zawartości nie da się utworzyć odpowiedzi",
   },
   "5": {
     en: "the cell {REF} is formatted as a date and was read as the number the file holds, not converted, because a workbook counts its dates from a starting day of its own",
@@ -127,25 +131,25 @@ const WORDS_LIST1 = {
     pl: "w arkuszu nie ma żadnej komórki z zawartością",
   },
   "12-count": {
-    en: "this draft is waiting for its {LANG} text: the catalog declares {LANGS}, and cards lacking {LANG}: {N} of {TOTAL}. A language beyond the first is optional, so the import stands as it is and the gap is shown here once rather than on every card. It publishes as it stands, and what is still missing is counted on the publish cover and in the release notes.",
-    pl: "ten szkic czeka na tekst w języku {LANG}: katalog deklaruje {LANGS}, a karty bez języka {LANG}: {N} z {TOTAL}. Język inny niż pierwszy jest opcjonalny, więc import zostaje taki, jaki jest, a brak widać tu raz, a nie przy każdej karcie. Katalog publikuje się w tej postaci, a to, czego jeszcze brakuje, jest podane na ekranie publikacji i w informacjach o wydaniu.",
+    en: "this draft is waiting for its {LANG} text: the catalog declares {LANGS}, and replies lacking {LANG}: {N} of {TOTAL}. A language beyond the first is optional, so the import stands as it is and the gap is shown here once rather than on every reply. It publishes as it stands, and what is still missing is counted on the publish cover and in the release notes.",
+    pl: "ten szkic czeka na treść w języku {LANG}: katalog deklaruje {LANGS}, a odpowiedzi bez języka {LANG}: {N} z {TOTAL}. Język inny niż pierwszy jest opcjonalny, więc import zostaje taki, jaki jest, a brak widać tu raz, a nie przy każdej odpowiedzi. Katalog publikuje się w tej postaci, a to, czego jeszcze brakuje, jest podane na ekranie publikacji i w informacjach o wydaniu.",
   },
   "12-says": {
-    en: 'this draft is waiting for its {LANG} text: the catalog declares {LANGS}, and the engine says "{SAYS}". A language beyond the first is optional, so the import stands as it is and the gap is shown here once rather than on every card. It publishes as it stands, and what is still missing is counted on the publish cover and in the release notes.',
-    pl: "ten szkic czeka na tekst w języku {LANG}: katalog deklaruje {LANGS}, a silnik podaje: \u201E{SAYS}\u201D. Język inny niż pierwszy jest opcjonalny, więc import zostaje taki, jaki jest, a brak widać tu raz, a nie przy każdej karcie. Katalog publikuje się w tej postaci, a to, czego jeszcze brakuje, jest podane na ekranie publikacji i w informacjach o wydaniu.",
+    en: 'this draft is waiting for its {LANG} text: the catalog declares {LANGS}, and the engine says "{SAYS}". A language beyond the first is optional, so the import stands as it is and the gap is shown here once rather than on every reply. It publishes as it stands, and what is still missing is counted on the publish cover and in the release notes.',
+    pl: "ten szkic czeka na treść w języku {LANG}: katalog deklaruje {LANGS}, a silnik podaje: „{SAYS}”. Język inny niż pierwszy jest opcjonalny, więc import zostaje taki, jaki jest, a brak widać tu raz, a nie przy każdej odpowiedzi. Katalog publikuje się w tej postaci, a to, czego jeszcze brakuje, jest podane na ekranie publikacji i w informacjach o wydaniu.",
   },
   "14": tableSentence("no category was made for them: {N} ({LIST})"),
   "15": {
-    en: "intent clauses declared in intents.csv that no row names: {N} ({LIST}{MORE})",
-    pl: "frazy intencji zadeklarowane w intents.csv, których nie wskazuje żaden wiersz: {N} ({LIST}{MORE})",
+    en: "scenario instrumentals declared in intents.csv that no row names: {N} ({LIST}{MORE})",
+    pl: "narzędniki sytuacji zadeklarowane w intents.csv, których nie wskazuje żaden wiersz: {N} ({LIST}{MORE})",
   },
   "17-plain": {
-    en: "cards with search keywords: {K} of {C}. Keywords in all: {W}; found nowhere in the card's own title, body, note or category label: {O}. Only those add anything: every other keyword repeats a word the card already says, and the card is found without it. The keywords found only there are content, and content belongs in the card's text.",
-    pl: "karty ze słowami kluczowymi: {K} z {C}. Słowa kluczowe łącznie: {W}; niewystępujące w tytule, treści, notatce ani nazwie kategorii karty: {O}. Tylko one coś dodają: każde inne słowo kluczowe powtarza słowo, które karta już zawiera, i karta znajduje się bez niego. Słowa kluczowe, które są tylko tam, to treść, a treść powinna być w tekście karty.",
+    en: "replies with search keywords: {K} of {C}. Keywords in all: {W}; found nowhere in the reply's own title, text, note or category label: {O}. Only those add anything: every other keyword repeats a word the reply already says, and the reply is found without it. The keywords found only there are content, and content belongs in the reply's text.",
+    pl: "odpowiedzi ze słowami kluczowymi: {K} z {C}. Słowa kluczowe łącznie: {W}; niewystępujące w tytule, treści, notatce ani nazwie kategorii odpowiedzi: {O}. Tylko one coś dodają: każde inne słowo kluczowe powtarza słowo, które odpowiedź już zawiera, i odpowiedź znajduje się bez niego. Słowa kluczowe, które są tylko tam, to treść, a treść powinna być w tekście odpowiedzi.",
   },
   "17-repeats": {
-    en: "cards with search keywords: {K} of {C}. Keywords in all: {W}; found nowhere in the card's own title, body, note or category label: {O}. Only those add anything: every other keyword repeats a word the card already says, and the card is found without it. Cards whose keywords only repeat the card, and could be emptied with nothing lost: {R}. The keywords found only there are content, and content belongs in the card's text.",
-    pl: "karty ze słowami kluczowymi: {K} z {C}. Słowa kluczowe łącznie: {W}; niewystępujące w tytule, treści, notatce ani nazwie kategorii karty: {O}. Tylko one coś dodają: każde inne słowo kluczowe powtarza słowo, które karta już zawiera, i karta znajduje się bez niego. Karty, których słowa kluczowe tylko powtarzają kartę i można je usunąć bez straty: {R}. Słowa kluczowe, które są tylko tam, to treść, a treść powinna być w tekście karty.",
+    en: "replies with search keywords: {K} of {C}. Keywords in all: {W}; found nowhere in the reply's own title, text, note or category label: {O}. Only those add anything: every other keyword repeats a word the reply already says, and the reply is found without it. Replies whose keywords only repeat the reply, and could be emptied with nothing lost: {R}. The keywords found only there are content, and content belongs in the reply's text.",
+    pl: "odpowiedzi ze słowami kluczowymi: {K} z {C}. Słowa kluczowe łącznie: {W}; niewystępujące w tytule, treści, notatce ani nazwie kategorii odpowiedzi: {O}. Tylko one coś dodają: każde inne słowo kluczowe powtarza słowo, które odpowiedź już zawiera, i odpowiedź znajduje się bez niego. Odpowiedzi, których słowa kluczowe tylko powtarzają odpowiedź i można je usunąć bez straty: {R}. Słowa kluczowe, które są tylko tam, to treść, a treść powinna być w tekście odpowiedzi.",
   },
   "25": { en: "a drawing or a floating image", pl: "rysunek lub obraz pływający" },
   "26": { en: "a chart", pl: "wykres" },
@@ -156,16 +160,16 @@ const WORDS_LIST1 = {
   "31": { en: "a pivot table", pl: "tabela przestawna" },
   "32": { en: "an embedded object", pl: "osadzony obiekt" },
   "34": {
-    en: "the file is not valid UTF-8 and was read as {ENC}; byte sequences a UTF-8 reader would have replaced: {N}. Check the letters of any card that looked wrong before this catalog goes out",
-    pl: "plik nie jest poprawnym UTF-8 i odczytano go jako {ENC}; sekwencje bajtów, które czytnik UTF-8 by zastąpił: {N}. Przed wysłaniem katalogu należy sprawdzić litery w kartach, które wyglądały źle",
+    en: "the file is not valid UTF-8 and was read as {ENC}; byte sequences a UTF-8 reader would have replaced: {N}. Check the letters of any reply that looked wrong before this catalog goes out",
+    pl: "plik nie jest poprawnym UTF-8 i odczytano go jako {ENC}; sekwencje bajtów, które czytnik UTF-8 by zastąpił: {N}. Przed wysłaniem katalogu należy sprawdzić litery w odpowiedziach, które wyglądały źle",
   },
   "35": {
-    en: "joins proposed by the joining pass and refused, because their pieces are not one unbroken stretch of the file: {N}. Those cards are in the queue as the first pass proposed them",
-    pl: "połączenia zaproponowane podczas łączenia i odrzucone, bo ich części nie tworzą jednego ciągłego fragmentu pliku: {N}. Te karty są w kolejce w postaci z pierwszego przebiegu",
+    en: "joins proposed by the joining pass and refused, because their pieces are not one unbroken stretch of the file: {N}. Those replies are in the queue as the first pass proposed them",
+    pl: "połączenia zaproponowane podczas łączenia i odrzucone, bo ich części nie tworzą jednego ciągłego fragmentu pliku: {N}. Te odpowiedzi są w kolejce w postaci z pierwszego przebiegu",
   },
   "36": {
-    en: "a card came back with no title and was given its own first line; proposal {I}",
-    pl: "karta wróciła bez tytułu, więc jej tytułem został jej pierwszy wiersz; propozycja {I}",
+    en: "a proposed reply had no title and was given its own first line; proposal {I}",
+    pl: "proponowana odpowiedź nie miała tytułu, więc jej tytułem został jej pierwszy wiersz; propozycja {I}",
   },
   "39": {
     en: "a proposal was refused before it reached the queue: {WHY}{LANGPART}{SPAN}",
@@ -196,8 +200,8 @@ const WORDS_LIST1 = {
     pl: "etykiety zmienione przez plik categories.csv obok pliku: {N}. {LIST}{MORE}",
   },
   "48": {
-    en: "the file is not valid UTF-8 and was read as {ENC}; byte offsets a UTF-8 reader would have replaced: {LIST}. Check the letters of any card that looked wrong before this catalog goes out",
-    pl: "plik nie jest poprawnym UTF-8 i odczytano go jako {ENC}; pozycje bajtów, które czytnik UTF-8 by zastąpił: {LIST}. Przed wysłaniem katalogu należy sprawdzić litery w kartach, które wyglądały źle",
+    en: "the file is not valid UTF-8 and was read as {ENC}; byte offsets a UTF-8 reader would have replaced: {LIST}. Check the letters of any reply that looked wrong before this catalog goes out",
+    pl: "plik nie jest poprawnym UTF-8 i odczytano go jako {ENC}; pozycje bajtów, które czytnik UTF-8 by zastąpił: {LIST}. Przed wysłaniem katalogu należy sprawdzić litery w odpowiedziach, które wyglądały źle",
   },
 };
 
@@ -251,8 +255,8 @@ const WORDS_LIST2 = {
     pl: "kategoria otwierająca wskazuje kategorię, która nie istnieje: \u201E{K}\u201D",
   },
   "92": {
-    en: "the intents' fields {K} and {PRIMARY} hold different numbers of entries ({A} against {N}). Entries are matched by place, so a slipped row pairs the wrong ones",
-    pl: "pola {K} i {PRIMARY} w intencjach mają różną liczbę pozycji ({A} wobec {N}). Pozycje są dopasowywane według kolejności, więc przesunięty wiersz łączy niewłaściwe pary",
+    en: "the scenarios' fields {K} and {PRIMARY} hold different numbers of entries ({A} against {N}). Entries are matched by place, so a slipped row pairs the wrong ones",
+    pl: "pola {K} i {PRIMARY} w sytuacjach mają różną liczbę pozycji ({A} wobec {N}). Pozycje są dopasowywane według kolejności, więc przesunięty wiersz łączy niewłaściwe pary",
   },
   "97": {
     en: "the title ({KEY}) is required",
@@ -267,20 +271,20 @@ const WORDS_LIST2 = {
     pl: "nieznana kategoria: \u201E{C}\u201D",
   },
   "101": {
-    en: "the intent link {X} is out of range: the intents run from 0 to {MAX}",
-    pl: "powiązanie z intencją {X} jest poza zakresem: intencje mają numery od 0 do {MAX}",
+    en: "the scenario link {X} is out of range: the scenarios run from 0 to {MAX}",
+    pl: "powiązanie z sytuacją {X} jest poza zakresem: sytuacje mają numery od 0 do {MAX}",
   },
   "102": {
-    en: 'the intent link "{X}" is not a number. It works on this computer but can break in a file passed to others',
-    pl: "powiązanie z intencją \u201E{X}\u201D nie jest liczbą. Działa na tym komputerze, ale w pliku przekazanym innym może przestać działać",
+    en: 'the scenario link "{X}" is not a number. It works on this computer but can break in a file passed to others',
+    pl: "powiązanie z sytuacją „{X}” nie jest liczbą. Działa na tym komputerze, ale w pliku przekazanym innym może przestać działać",
   },
   "103": {
-    en: "the intent link {X} is out of range",
-    pl: "powiązanie z intencją {X} jest poza zakresem",
+    en: "the scenario link {X} is out of range",
+    pl: "powiązanie z sytuacją {X} jest poza zakresem",
   },
   "108": {
-    en: "Steps without Alternatives do nothing: the blocks split only when the card has Alternatives",
-    pl: "Kroki bez Wariantów niczego nie zmieniają: bloki dzielą się tylko wtedy, gdy karta ma Warianty",
+    en: "Steps without Alternatives do nothing: the blocks split only when the reply has Alternatives",
+    pl: "Kroki bez Wariantów niczego nie zmieniają: bloki dzielą się tylko wtedy, gdy odpowiedź ma Warianty",
   },
   "110": {
     en: "the {PRIMARY} text has blocks: {BASE}, and the {LANG} text: {N}. Copies at the same place will not match",
@@ -294,10 +298,10 @@ const WORDS_LIST2 = {
   "116": { en: "its text is not in the file", pl: "jej tekstu nie ma w pliku" },
   "117": { en: "one of its parts is empty", pl: "jeden z jej fragmentów jest pusty" },
   "118": { en: "its text is not in the file", pl: "jej tekstu nie ma w pliku" },
-  "119": { en: "it reworded the text, which was not asked for", pl: "przeredagowała tekst, o co nie proszono" },
+  "119": { en: "the AI service reworded the text, which was not asked for", pl: "usługa AI przeredagowała tekst, o co nie proszono" },
   "120": { en: "it has no text", pl: "nie ma tekstu" },
-  "121": { en: "it has no reply text", pl: "nie ma treści odpowiedzi" },
-  "122": { en: "a reply text has no language code", pl: "treść odpowiedzi nie ma kodu języka" },
+  "121": { en: "it has no text", pl: "nie ma treści" },
+  "122": { en: "a text has no language code", pl: "treść nie ma kodu języka" },
 };
 
 const put = (tpl, vars) => {
@@ -660,10 +664,10 @@ async function rule1(enPage, plPage) {
   assertPair("14", byEn(sibRep.report.findings, /^category keys /),
     put(WORDS_LIST1["14"].en, { N: 2, LIST: "unused1, unused2" }),
     put(WORDS_LIST1["14"].pl, { N: 2, LIST: "unused1, unused2" }));
-  assertPair("15", byEn(sibRep.report.findings, /^intent clauses declared/),
+  assertPair("15", byEn(sibRep.report.findings, /^scenario instrumentals declared/),
     put(WORDS_LIST1["15"].en, { N: 7, LIST: "i1; i2; i3; i4; i5; i6", MORE: ", and the rest: 1" }),
     put(WORDS_LIST1["15"].pl, { N: 7, LIST: "i1; i2; i3; i4; i5; i6", MORE: ", pozostałe: 1" }));
-  assertPair("17-plain", byEn(sibRep.report.findings, /^cards with search keywords/),
+  assertPair("17-plain", byEn(sibRep.report.findings, /^replies with search keywords/),
     put(WORDS_LIST1["17-plain"].en, { K: 9, C: 9, W: 18, O: 9 }),
     put(WORDS_LIST1["17-plain"].pl, { K: 9, C: 9, W: 18, O: 9 }));
 
@@ -671,7 +675,7 @@ async function rule1(enPage, plPage) {
     dir: SCRATCH,
     text: "Title,Body,Keywords\nOne,Refund today please,refund\nTwo,Delivery tomorrow,custom\n",
   });
-  assertPair("17-repeats", byEn(repCsv.report.findings, /^cards with search keywords/),
+  assertPair("17-repeats", byEn(repCsv.report.findings, /^replies with search keywords/),
     put(WORDS_LIST1["17-repeats"].en, { K: 2, C: 2, W: 2, O: 1, R: 1 }),
     put(WORDS_LIST1["17-repeats"].pl, { K: 2, C: 2, W: 2, O: 1, R: 1 }));
 
@@ -738,7 +742,7 @@ async function rule1(enPage, plPage) {
   assertPair("48", byEn(refOut.report.findings, /^the file is not valid UTF-8/),
     put(WORDS_LIST1["48"].en, { ENC: "windows-1252", LIST: txtHead.length }),
     put(WORDS_LIST1["48"].pl, { ENC: "windows-1252", LIST: txtHead.length }));
-  assertPair("36", byEn(refOut.report.findings, /^a card came back with no title/),
+  assertPair("36", byEn(refOut.report.findings, /^a proposed reply had no title/),
     put(WORDS_LIST1["36"].en, { I: 0 }),
     put(WORDS_LIST1["36"].pl, { I: 0 }));
   assertPair("40", byEn(refOut.report.findings, /^proposed bodies/),
@@ -832,28 +836,28 @@ async function rule1(enPage, plPage) {
     put(WORDS_LIST2["92"].pl, { K: "cat", PRIMARY: "clause", A: 2, N: 3 }));
 
   const l97 = 'card 1 ("T1"): title (t) is required';
-  engCheck("E97", l97, 'card 1 ("T1"): ' + put(WORDS_LIST2["97"].en, { KEY: "t" }), 'karta 1 ("T1"): ' + put(WORDS_LIST2["97"].pl, { KEY: "t" }));
+  engCheck("E97", l97, 'reply 1 ("T1"): ' + put(WORDS_LIST2["97"].en, { KEY: "t" }), 'odpowiedź 1 ("T1"): ' + put(WORDS_LIST2["97"].pl, { KEY: "t" }));
   const d98 = baseCat(); d98.cards[0].en = "";
   const l98 = lintCatalog(d98).errors.find(e => /is required/.test(e));
-  engCheck("E98", l98, 'card 1 ("T1"): ' + put(WORDS_LIST2["98"].en, { LANG: "English", KEY: "en" }), 'karta 1 ("T1"): ' + put(WORDS_LIST2["98"].pl, { LANG: "Angielski", KEY: "en" }));
+  engCheck("E98", l98, 'reply 1 ("T1"): ' + put(WORDS_LIST2["98"].en, { LANG: "English", KEY: "en" }), 'odpowiedź 1 ("T1"): ' + put(WORDS_LIST2["98"].pl, { LANG: "Angielski", KEY: "en" }));
   engCheck("E99", 'card 1 ("T1"): unknown category "cat-x"',
-    'card 1 ("T1"): ' + put(WORDS_LIST2["99"].en, { C: "cat-x" }),
-    'karta 1 ("T1"): ' + put(WORDS_LIST2["99"].pl, { C: "cat-x" }));
+    'reply 1 ("T1"): ' + put(WORDS_LIST2["99"].en, { C: "cat-x" }),
+    'odpowiedź 1 ("T1"): ' + put(WORDS_LIST2["99"].pl, { C: "cat-x" }));
   engCheck("E101", 'card 1 ("T1"): intent link 9 is out of range (0..2)',
-    'card 1 ("T1"): ' + put(WORDS_LIST2["101"].en, { X: 9, MAX: 2 }),
-    'karta 1 ("T1"): ' + put(WORDS_LIST2["101"].pl, { X: 9, MAX: 2 }));
+    'reply 1 ("T1"): ' + put(WORDS_LIST2["101"].en, { X: 9, MAX: 2 }),
+    'odpowiedź 1 ("T1"): ' + put(WORDS_LIST2["101"].pl, { X: 9, MAX: 2 }));
   engCheck("E102", 'card 1 ("T1"): intent link "i:x" is not numeric - fine locally, fragile in a distributed file',
-    'card 1 ("T1"): ' + put(WORDS_LIST2["102"].en, { X: "i:x" }),
-    'karta 1 ("T1"): ' + put(WORDS_LIST2["102"].pl, { X: "i:x" }));
+    'reply 1 ("T1"): ' + put(WORDS_LIST2["102"].en, { X: "i:x" }),
+    'odpowiedź 1 ("T1"): ' + put(WORDS_LIST2["102"].pl, { X: "i:x" }));
   engCheck("E103", 'card 1 ("T1"): intent link i:7 is out of range',
-    'card 1 ("T1"): ' + put(WORDS_LIST2["103"].en, { X: "i:7" }),
-    'karta 1 ("T1"): ' + put(WORDS_LIST2["103"].pl, { X: "i:7" }));
+    'reply 1 ("T1"): ' + put(WORDS_LIST2["103"].en, { X: "i:7" }),
+    'odpowiedź 1 ("T1"): ' + put(WORDS_LIST2["103"].pl, { X: "i:7" }));
   engCheck("E108", 'card 1 ("T1"): seq without alt does nothing (blocks only split when alt is set)',
-    'card 1 ("T1"): ' + WORDS_LIST2["108"].en,
-    'karta 1 ("T1"): ' + WORDS_LIST2["108"].pl);
+    'reply 1 ("T1"): ' + WORDS_LIST2["108"].en,
+    'odpowiedź 1 ("T1"): ' + WORDS_LIST2["108"].pl);
   engCheck("E110", 'card 1 ("T1"): 2 EN blocks vs 1 PL blocks - copies at the same index will diverge',
-    'card 1 ("T1"): ' + put(WORDS_LIST2["110"].en, { PRIMARY: "English", BASE: 2, LANG: "Polish", N: 1 }),
-    'karta 1 ("T1"): ' + put(WORDS_LIST2["110"].pl, { PRIMARY: "Angielski", BASE: 2, LANG: "Polski", N: 1 }));
+    'reply 1 ("T1"): ' + put(WORDS_LIST2["110"].en, { PRIMARY: "English", BASE: 2, LANG: "Polish", N: 1 }),
+    'odpowiedź 1 ("T1"): ' + put(WORDS_LIST2["110"].pl, { PRIMARY: "Angielski", BASE: 2, LANG: "Polski", N: 1 }));
   const d112 = baseCat(); d112.who = ["Alex", "alex"];
   const l112 = lintCatalog(d112).warnings.find(w => /duplicate entry/.test(w));
   engCheck("E112", l112, put(WORDS_LIST2["112"].en, { W: "alex" }), put(WORDS_LIST2["112"].pl, { W: "alex" }));
@@ -867,14 +871,11 @@ function rule2(enPage, plPage) {
     ["3", (n) => noteOf(WORDS_LIST1["3"].en, { N: n, SHEET: "S" })],
     ["4", (n) => noteOf(WORDS_LIST1["4"].en, { WHAT: { frame: "a chart" }, N: n })],
     ["9", (n) => noteOf(WORDS_LIST1["9"].en, { N: n })],
-    ["12", (n) => noteOf("{FIRST} {THEN}", {
-      FIRST: { frame: "this draft is waiting for its {LANG} text: the catalog declares {LANGS}, and cards lacking {LANG}: {N} of {TOTAL}.", vars: { LANG: { frame: "Polish" }, LANGS: "en", N: n, TOTAL: 9 } },
-      THEN: { frame: "A language beyond the first is optional, so the import stands as it is and the gap is shown here once rather than on every card. It publishes as it stands, and what is still missing is counted on the publish cover and in the release notes." },
-    })],
+    ["12", (n) => noteOf(WORDS_LIST1["12-count"].en, { LANG: { frame: "Polish" }, LANGS: "en", N: n, TOTAL: 9 })],
     ["14", (n) => noteOf(WORDS_LIST1["14"].en, { N: n, LIST: "a" })],
     ["15", (n) => noteOf(WORDS_LIST1["15"].en, { N: n, LIST: "a", MORE: "" })],
     ["15-more", (n) => noteOf(WORDS_LIST1["15"].en, { N: 10, LIST: "a", MORE: { frame: ", and the rest: {M}", vars: { M: n } } })],
-    ["17", (n) => noteOf(WORDS_LIST1["17-repeats"].en.replace(" Cards", " {R}").replace("The keywords", "The keywords"), { K: n, C: 9, W: n, O: n, R: n })],
+    ["17", (n) => noteOf(WORDS_LIST1["17-repeats"].en, { K: n, C: 9, W: n, O: n, R: n })],
     ["34", (n) => noteOf(WORDS_LIST1["34"].en, { ENC: "windows-1252", N: n })],
     ["35", (n) => noteOf(WORDS_LIST1["35"].en, { N: n })],
     ["40", (n) => noteOf(WORDS_LIST1["40"].en, { N: n })],
@@ -1006,12 +1007,66 @@ function rule5(enPage, plPage) {
   }
 }
 
+/* ---- Rule 6: the ceiling's numbers grouped, Rule 7: the rail's facts with no empty part -------- */
+
+function rule6(enPage, plPage) {
+  const f = findDuplicates(new Array(2829).fill({}), (x) => x).skipped;
+  const sp = (x) => String(x).replace(/[\s\u00a0\u202f]/g, " ");
+  const en = sp(enPage.noteText(f)), pl = sp(plPage.noteText(f));
+  check(!!f && en === "2,829 rows is 4,000,206 pairs, over this check's limit of 4,000,000, so the check was skipped"
+        && pl === "2829 wierszy daje 4 000 206 par, ponad limit tego sprawdzenia: 4 000 000. Sprawdzenie pominięto."
+        && sp(f.message) === en,
+    "r6 the ceiling note groups its numbers in EN and PL, and the command line's English as EN: " + JSON.stringify([en, pl, f && f.message]));
+}
+
+function rule7() {
+  const rail = (uiLang) => {
+    const h = loadPage({ api: {}, uiLang }), P = h.page;
+    P.S.screen = "import"; P.S.section = "import";
+    P.S.wiz = { file: "C:/x/macros.csv", base: "macros.csv", plan: null, step: 0, override: {},
+      no: { rows: 0, cols: 0, encoding: "", read: { source: "csv" } } };
+    P.__get("wizRail")();
+    const all = String(h.node("#rail").innerHTML);
+    const at = all.indexOf('<div class="num"');
+    return all.slice(at).replace(/<[^>]*>/g, "").replace(/[\s\u00a0]+/g, " ").trim();
+  };
+  const en = rail("en"), pl = rail("pl");
+  check(en === "0 rows, 0 columns" && pl === "0 wierszy, 0 kolumn",
+    "r7 the rail's facts leave out an encoding never read, with no trailing separator, in EN and PL: " + JSON.stringify([en, pl]));
+}
+
+/* ---- Rule 8: every refusal reason the check can emit is said from the table --------------------- */
+
+/* The reasons are read from the source: each `why: "..."` of the check, and each literal of a `return { refused: ... }` the anchor
+   resolver gives, which reaches the check's `why`. The joining pass's own reason (its line names `pieces:`) is only counted, never said. */
+function rule8(enPage, plPage) {
+  const src = withoutComments(fs.readFileSync(path.join(ROOT, "src", "import-text.mjs"), "utf8"));
+  const reasons = new Set();
+  src.split("\n").forEach((line) => {
+    if (/pieces:/.test(line)) return;
+    for (const m of line.matchAll(/why: "([^"]+)"/g)) reasons.add(m[1]);
+    if (/return \{ refused: /.test(line)) for (const m of line.matchAll(/"([^"]+)"/g)) reasons.add(m[1]);
+  });
+  const T = (page) => page.__get("T");
+  const bad = Array.from(reasons).filter((r) => {
+    const frame = REFUSAL_WHY_FRAME[r];
+    const english = frame && frame.replace(/ ##[a-z]+$/, "");
+    return !frame || T(plPage)(frame) === english || T(enPage)(frame) !== english;
+  });
+  check(reasons.size >= 10 && bad.length === 0,
+    "r8 every reason the check can refuse for (" + reasons.size + ") has a sentence in the table, in EN and PL; without one: " + JSON.stringify(bad));
+}
+
 const PLANTS = [
   { mark: "hidden-read", leg: "r1", rel: "src/source.mjs", line: "    void sheet;" },
   { mark: "frames-count", leg: "r2", rel: "ui/lang.js", line: '      if (vars && vars.N === 1) return s + " (one)";' },
   { mark: "sibling-label", leg: "r3", rel: "src/import.mjs", line: "    void shelfOrder;" },
   { mark: "frames-scan", leg: "r4", rel: "src/import-text.mjs", line: '  if (false) note("warning", "rows: " + n);' },
   { mark: "frames-unframed", leg: "r5", rel: "src/lint-said.mjs", line: '  if (!said) return { frame: "other", vars: {} };' },
+  { mark: "why-anchor-short", leg: "r8", rel: "src/import-text.mjs", line: "" },
+  { mark: "said-grouped", leg: "r6", rel: "ui/app.js", line: "        ? C(v.n, v.one, v.many)" },
+  { mark: "rail-no-enc", leg: "r7", rel: "ui/app.js",
+    line: '            : T("{ROWS}, {COLS}, {ENC}", { ROWS: C(p.rows, "{N} row", "{N} rows"), COLS: C(p.cols, "{N} column", "{N} columns"), ENC: "" }))' },
 ];
 
 async function main() {
@@ -1024,6 +1079,9 @@ async function main() {
   if (want("r3")) await rule3();
   if (want("r4")) rule4();
   if (want("r5")) rule5(enPage, plPage);
+  if (want("r6")) rule6(enPage, plPage);
+  if (want("r7")) rule7();
+  if (want("r8")) rule8(enPage, plPage);
   if (!ONLY) {
     copyPlants({ root: ROOT, self: SELF, label: "import-frames", onlyVar: "IMPORT_FRAMES_ONLY", plants: PLANTS, check, skip });
   }

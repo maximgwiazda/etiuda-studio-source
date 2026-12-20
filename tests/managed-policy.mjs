@@ -35,6 +35,9 @@
  *        path is reachable and the trial still is not
  *   mp12 unset, byte for byte: the Account, the band's panel, the door, the Licence cover and the team cover's trial with no policy
  *        and with the all-off answer; the providers, the authorize address and the loopback's readings the same
+ *   mp16 the shell's own sign-in on a managed computer that is not shared: a sign-in ended from elsewhere holds nobody, so another
+ *        account signs in, held still to the tenant and to a work account; signed in, lapsed, its licence ended or the service not reached,
+ *        another account is refused "signin-other" as before
  *   mp13 each guard red under its plant, planted in memory (the plant:mp-* marks), nothing on disk changed
  */
 import "./reg-stand-on.mjs";
@@ -47,6 +50,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { loadPage } from "./page-stand-in.mjs";
 import { textHolder } from "./ui-code.mjs";
 import { markHolder } from "./plant-copy.mjs";
+import { dropEntry } from "./cache-drop.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
@@ -113,6 +117,8 @@ function idToken(p, extra) {
 const tokenRes = (tok, refresh) => ({ status: 200, bytes: Buffer.from(JSON.stringify(Object.assign({ id_token: tok }, refresh ? { refresh_token: refresh } : {}))) });
 const keys = crypto.generateKeyPairSync("ed25519");
 const open = { privateKey: keys.privateKey, public: keys.publicKey.export({ format: "der", type: "spki" }).subarray(-32).toString("hex") };
+const computerKeys = crypto.generateKeyPairSync("ed25519");
+const computerOpen = { privateKey: computerKeys.privateKey, public: computerKeys.publicKey.export({ format: "der", type: "spki" }).subarray(-32).toString("hex") };
 const CODE_A = "7K3MQ9TV2XRBHN4W", CODE_B = "D9FA4KXM7RWC3TPB";
 const policy = (values) => MP.managedPolicyFrom(regText(values));
 const MANAGED = [["Managed", "REG_DWORD", "0x1"]];
@@ -341,7 +347,7 @@ async function shellOn(policyText, state, mainText) {
   for (const [k, v] of Object.entries(env)) { was[k] = process.env[k]; if (v === null) delete process.env[k]; else process.env[k] = v; }
   const main = path.join(ROOT, "shell", "main.js"), load = Module._load;
   /* The wire is loaded afresh with each shell, so what it sends is this shell's `sent`. */
-  delete require.cache[path.join(ROOT, "src", "wire.cjs")];
+  dropEntry(path.join(ROOT, "src", "wire.cjs"));
   let reads = 0;
   Module._load = function (req) {
     if (req === "electron") return electron;
@@ -467,10 +473,14 @@ async function pageHolds(source) {
     /* Moved for board 1017: old "no code in the band's panel managed, the code there unmanaged"; new: no code in it either way. */
     noCode: !/data-signin-code|data-act="lic-code-copy"/.test(ma + m.pop) && m.pop.replace(/\s+/g, "").indexOf(CODE_A) < 0 && u.pop.replace(/\s+/g, "").indexOf(CODE_A) < 0,
     // Moved (wording): seat: mt.indexOf("Seat Given to this account by your organisation. Etiuda Studio, lead seat") >= 0,
-    seat: mt.indexOf("Seat Given to this account by your organisation. Etiuda Studio, team leader seat") >= 0,
+    /* MOVED (the designer's notes of 15 December): the seat is the person's card's first cell, its line under the cells. */
+    seat: mt.indexOf("Seat Seat on the organisation's licence") >= 0 && mt.indexOf("Given to this account by your organisation.") > mt.indexOf("Seat Seat on the organisation's licence"),
     /* Moved (Account's acts): Last checked is shown with no Check now (was: `/data-act="acct-check"/.test(ma)`). */
     lastChecked: /data-row="checked"/.test(ma) && !/data-act="acct-check"/.test(ma),
-    noOwner: !/data-lead-seats|data-act="lic-seat-free"|data-seat-name/.test(ma) && /data-lead-seats/.test(u.account),
+    /* MOVED (the designer's notes of 15 December): the owner's seat list is Administration's, so Account holds it neither way (was: shown unmanaged). */
+    noOwner: !/data-lead-seats|data-act="lic-seat-free"|data-seat-name/.test(ma) && !/data-lead-seats|data-act="lic-seat-free"/.test(u.account)
+      /* and Administration, where the owner's seats are, is the Menu's unmanaged and not managed */
+      && !/data-act="to-admin"/.test(m.menu) && /data-act="to-admin"/.test(u.menu),
     cover: !/data-act="lic-way"|id="licKey"|data-act="lic-key"|data-act="lic-code"|data-act="lic-confirm"/.test(m.cover)
       && !/data-act="lic-way"|id="licKey"|data-act="lic-key"/.test(u.cover) && u.cover.length > 0
       && /data-act="lic-check"/.test(m.cover),
@@ -530,7 +540,11 @@ async function m1Holds(source) {
    seat by pseudonym. */
 /* Moved (one Sign out): Sign out is no longer among the acts a managed computer drops (it stood here as 'data-act="acct-signout"'). */
 /* Moved (Account's acts): "Use another account" ('data-act="lic-signin" data-v="provider" data-other') is gone from every Studio. */
-const ACCOUNT_ACTS = ['data-act="lic-seat-free" data-v="' + PERSON_B + '"']; /* team-trial retired in S-3 */
+/* MOVED (the designer's notes of 15 December): the owner's Free left Account for Administration's Release seat, so no account act is left to drop. */
+/* The Menu offers Administration since the owner's findings of 16 December, and managed holds no owner (mp-page-owner), so the owner's
+   Administration is the one account act managed takes away. */
+const ACCOUNT_ACTS = ['data-act="to-admin"']; /* team-trial retired in S-3 */
+void PERSON_B;
 async function m2Holds(source) {
   const set = (s) => { const out = new Map(); for (const a of acts(s.account + s.pop + s.cover + s.door + s.menu).concat(s.trial ? ["team-trial"] : [])) out.set(a, (out.get(a) || 0) + 1); return out; };
   const u = set(await surfaces(SIGNED, { source })), m = set(await surfaces(Object.assign({}, SIGNED, { policy: pol(MANAGED) }), { source }));
@@ -630,6 +644,54 @@ function landHolds(mainText) {
   check(all(o), "mp15 the browser's landing offers another account only off a managed computer; a Cancel is a Cancel either way: " + parts(o));
 }
 
+/* ---- mp16, who is held at the shell's own sign-in ------------------------------------------------------------------------- */
+/** shell/main.js signInAsked over the state `st`, its flow the client's own, the browser answered by `sub` of the tenant `tid`. */
+async function heldHolds(mainText) {
+  const at = mainText.indexOf("\nasync function signInAsked("), end = mainText.indexOf("\n}\n", at);
+  if (at < 0 || end < 0) return { sliced: false };
+  const run = async (st, sub, tid, values) => {
+    C.setSigninPolicy(policy(values || MANAGED));
+    try {
+      const p = C.signInProviders([MS], {})[0];
+      let sent = 0, pending = null, out = null;
+      const io = {
+        listen: async () => { let resolve; const caught = new Promise((r) => { resolve = r; }); pending = resolve; return { port: 50123, caught, close() {} }; },
+        openPage: async (url) => { const u = new URL(url); io.nonce = u.searchParams.get("nonce"); pending("?code=c0de&state=" + encodeURIComponent(u.searchParams.get("state"))); return true; },
+        tokenAsk: async () => tokenRes(idToken(MS, { sub, tid: tid || TID, nonce: io.nonce }), "rt"),
+        ask: async () => { sent++; return { status: 200, bytes: Buffer.from(JSON.stringify({ ok: true, me: sub === "person-a" ? CODE_A : CODE_B })) }; },
+        seal: (t) => "S:" + t, page: () => "<p></p>",
+      };
+      const shared = (values || []).some((v) => v[0] === "SharedComputer");
+      const stands = { Date: { now: () => NOW }, SIGNIN_PREVIEW_ASKED: false, signInRun: null, signInLoop: null, signInOpened: "", refusal: async () => ({ refuse: (w) => new Error(String(w)) }),
+        licenceClient: async () => Object.assign({}, C, { providerOf: () => p }), licenceSaid: (w) => w, signInIo: async () => io, readServiceState: () => st,
+        /* The profile, the kept work and this computer's own key, none of them this part's subject. */
+        app: { getPath: () => "" }, keyNone: async () => false, Kept: { lastOf: () => "" }, computerFor: async () => ({ open: computerOpen, doc: {} }), computerKeep: async () => {}, signInKeyFor: async () => null,
+        writeServiceState: () => {}, managedHere: () => true, sharedHere: () => shared, signInLanding: () => "",
+        licenceAct: async (way, act, kept) => { out = { answer: await act(C, open, NOW), kept: kept() }; throw new Error("read"); } };
+      const names = Object.keys(stands);
+      await new Function(...names, mainText.slice(at, end + 3) + "\nreturn signInAsked;")(...names.map((n) => stands[n]))({ sender: null }, "microsoft").catch((e) => { if (e.message !== "read") throw e; });
+      return out.answer.ok === true ? (sent === 1 && out.kept.who === C.whoOf(idToken(MS, { sub, tid: tid || TID })) ? "in" : "in, not kept") : out.answer.reason + (sent ? " sent" : "");
+    } finally { C.setSigninPolicy(null); }
+  };
+  const a = { by: "signin", provider: "microsoft", signinWho: C.whoOf(idToken(MS, { sub: "person-a" })), signinCode: CODE_A }, b = "person-b";
+  const old = Object.assign({}, a, { signinWho: undefined }), but = (st, x) => Object.assign({}, st, { signinAsk: true }, x);
+  const refuses = async (st) => (await run(st, b)) === "signin-other" && (await run(st, "person-a")) === "in";
+  const takes = async (st) => (await run(st, b)) === "in" && (await run(st, "person-a")) === "in";
+  return { sliced: true,
+    signedIn: await refuses(a), lapsed: await refuses(but(a)), lapsedByCode: (await run(but(old), b)) === "signin-other sent",
+    licenceEnded: await refuses(Object.assign({}, a, { signinEnded: true })), unreached: await refuses(Object.assign({}, a, { checked: 1, tried: NOW })),
+    ended: await takes(but(a, { signinOut: "ended" })), removed: await takes(but(a, { signinOut: "removed", signinRemoved: true })), role: await takes(but(a, { signinOut: "role" })),
+    endedByCode: await takes(but(old, { signinOut: "ended" })),
+    /* the next account is held to the organisation's tenant and to a work account all the same */
+    tenant: (await run(but(a, { signinOut: "ended" }), b, OTHER_TID, MANAGED.concat([["SigninTenant", "REG_SZ", TID]]))) === "signin-tenant",
+    work: (await run(but(a, { signinOut: "ended" }), b, MSA)) === "signin-tenant" };
+}
+{
+  const o = await heldHolds(TEXT.main);
+  check(all(o), "mp16 a managed computer that is not shared lets another account in once the sign-in here has ended from elsewhere, still held to the tenant"
+    + " and to a work account; signed in, lapsed, its licence ended or the service not reached, another account is refused: " + parts(o));
+}
+
 /* ---- mp13, each guard red under its plant --------------------------------------------------------------------------------- */
 /** `text` with the line holding plant:`tag` changed from `from` to `to`, or null where the mark or `from` is not there once. */
 function planted(textIn, tag, from, to) {
@@ -665,11 +727,12 @@ const PLANTS = [
   /* the shell */
   ["main", "mp-owner", " && !managedHere()", "", async (t) => all(await shellHolds(t))],
   ["main", "mp-refuse", "if (managedHere())", "if (false)", async (t) => all(await shellHolds(t))],
+  ["main", "mp-held-out", " && !st0.signinOut", "", async (t) => all(await heldHolds(t))],
   /* section 11.11: the remembered "access-token" answer left behind at sign-out */
   /* Re-anchored for the account's picture, the same fault: old, ', "signinAccess"]' to "]", signinAccess the list's last; new, signinName and
      signinPerson after it, so the anchor names them. Re-anchored again for the paid end, the same fault: signinEnded now stands last, so the
      anchor names it too (was: ', "signinAccess", "signinName", "signinPerson"]', which no longer matched, the plant reading "anchor"). */
-  ["main", "ma-signout", ', "signinAccess", "signinName", "signinPerson", "signinEnded"]', ', "signinName", "signinPerson", "signinEnded"]', async (t) => all(await shellHolds(t))],
+  ["main", "ma-signout", ', "signinAccess", "signinName", "signinPerson", "signinEnded", "signinLeft"]', ', "signinName", "signinPerson", "signinEnded", "signinLeft"]', async (t) => all(await shellHolds(t))],
   /* the page */
   ["app", "mp-page-owner", " && !managedOn()", "", async (t) => all(await pageHolds(t))],
   /* the door's Use another account, held back on a managed computer that is not shared */

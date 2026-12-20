@@ -1,0 +1,140 @@
+/* ONE ACCOUNT'S WORK SET ASIDE ON THIS COMPUTER. What Studio keeps here for an account (its signing key, teams, mirrors, the store's
+ * state and the books beside them: shell/main.js WORK_NAMES and WORK_FIELDS) belongs to the account recorded with it. While nobody or another account is signed in, it waits whole
+ * in kept-work/<account>/ under Studio's own data folder, and comes back when that account signs in here. Nothing is deleted here: every
+ * step is a rename inside that folder, done at a start, before anything reads what it moves.
+ *
+ *   require("./kept-work.cjs").workMover({ ud, names, fields, state, read, write })
+ *
+ * `names(name)` whether an entry of `ud` is the account's work; `fields` the keys of studio.json that are; `state` the files that say who
+ * is signed in, which a second account's sign-in leaves in its own folder until its work is in place; `read()` / `write(doc)` studio.json,
+ * `read` answering null where it cannot be changed. */
+"use strict";
+const fs = require("node:fs");
+const path = require("node:path");
+
+const OWNER_NAME = "work-owner.json", KEPT_DIR = "kept-work", MOVE_MARK = ".work-pending", FIELDS_NAME = "studio-fields.json", LAST_NAME = "last-account";
+/* Work that stood here with no account recorded, met by an account whose own work waits here. */
+const UNOWNED = "unowned";
+const PERSON_RE = /^[0-9a-f]{32}$/;
+const plain = (v) => !!v && typeof v === "object" && !Array.isArray(v);
+const person = (v) => (PERSON_RE.test(String(v || "")) ? String(v) : "");
+/* A row of studio.json that holds nothing: none, an empty list, or tabs with none open. */
+const blank = (v) => v === undefined || v === null || (Array.isArray(v) ? !v.length : plain(v) && Array.isArray(v.open) && !v.open.length);
+const folderName = (v) => (v === UNOWNED ? UNOWNED : person(v));
+
+const readJson = (at) => { try { const d = JSON.parse(fs.readFileSync(at, "utf8")); return plain(d) ? d : null; } catch { return null; } };
+/** The account the work in `ud` belongs to, {person}, or null where none is recorded. */
+function ownerOf(ud) {
+  const d = readJson(path.join(ud, OWNER_NAME)), who = d ? person(d.person) : "";
+  return who ? { person: who } : null;
+}
+const ownerText = (who) => JSON.stringify({ person: who });
+const keptAt = (ud, who) => { const n = folderName(who); return n ? path.join(ud, KEPT_DIR, n) : ""; };
+/** The account whose work was set aside last, whose key a sign-in starts under; "" where none. */
+function lastOf(ud) {
+  let who = "";
+  try { who = person(fs.readFileSync(path.join(ud, KEPT_DIR, LAST_NAME), "utf8").trim()); } catch { who = ""; }
+  return who && fs.existsSync(keptAt(ud, who)) ? who : "";
+}
+
+function workMover(o) {
+  const ud = path.resolve(o.ud), put = (at, text) => { const tmp = at + ".tmp"; fs.writeFileSync(tmp, text, { mode: 0o600 }); fs.renameSync(tmp, at); };
+  const isWork = (n) => n !== OWNER_NAME && o.names(n) === true;
+  const list = (dir) => { try { return fs.readdirSync(dir); } catch { return []; } };
+  /* A file a scanner still holds lets go within moments: three tries, then the caller undoes what it moved. */
+  function move(from, to) {
+    for (let i = 0; ; i++) {
+      try { fs.renameSync(from, to); return; } catch (e) { if (i >= 2) throw e; Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 120); }
+    }
+  }
+  /* Never over what is there already: that steps aside under a name of its own first. */
+  function clearWay(at) {
+    if (!fs.existsSync(at)) return;
+    let n = 1;
+    while (fs.existsSync(at + ".was-" + n)) n++;
+    move(at, at + ".was-" + n);
+  }
+  /** The work here moved to `who`'s folder, the owner's record last, so a stop between two steps leaves the rest still this account's and
+   *  the next start goes on. A move that fails is undone and answers false: the work stays here whole. */
+  function away(who) {
+    const dir = keptAt(ud, who), done = [];
+    if (!dir) return true;
+    const names = list(ud).filter(isWork);
+    const doc = o.read(), fields = {};
+    if (doc) for (const k of o.fields) if (!blank(doc[k])) fields[k] = doc[k];
+    if (!ownerOf(ud)) {
+      if (!names.length && !Object.keys(fields).length) return true;
+      put(path.join(ud, OWNER_NAME), ownerText(who));
+    }
+    let taken = false;
+    try {
+      fs.mkdirSync(dir, { recursive: true });
+      /* The rows of studio.json copied first and taken out of it before the owner's record goes: while that stands here, the next start goes on. */
+      if (Object.keys(fields).length) put(path.join(dir, FIELDS_NAME), JSON.stringify(Object.assign({}, readJson(path.join(dir, FIELDS_NAME)), fields)));
+      for (const n of names.concat([OWNER_NAME])) {
+        if (n === OWNER_NAME && Object.keys(fields).length) { /* plant:kw-fields-first */
+          const next = Object.assign({}, doc);
+          for (const k of Object.keys(fields)) delete next[k];
+          taken = true;
+          o.write(next);
+        }
+        clearWay(path.join(dir, n));
+        move(path.join(ud, n), path.join(dir, n));
+        done.push(n);
+      }
+    } catch {
+      if (taken) { try { o.write(doc); } catch { /* the copy in the folder holds them */ } }
+      for (const n of done.reverse()) { try { move(path.join(dir, n), path.join(ud, n)); } catch { /* the next start brings it back */ } }
+      return false;
+    }
+    if (person(who)) { try { put(path.join(ud, KEPT_DIR, LAST_NAME), who); } catch { /* a sign-in then starts under a key of its own */ } }
+    return true;
+  }
+  /** What waits for `who` brought back, the owner's record first and who is signed in last. What stands here under a name already is
+   *  left, with what waits for it. False where something could not be moved: the next start goes on. */
+  function bring(who) {
+    const dir = keptAt(ud, who);
+    if (!dir || !fs.existsSync(dir)) return true;
+    const waits = list(dir), signs = o.state.filter((n) => waits.indexOf(n) >= 0);
+    try {
+      for (const n of waits.filter((x) => x === OWNER_NAME).concat(waits.filter(isWork)))
+        if (!fs.existsSync(path.join(ud, n))) move(path.join(dir, n), path.join(ud, n));
+      const fields = readJson(path.join(dir, FIELDS_NAME)), doc = fields ? o.read() : null;
+      if (doc) { o.write(Object.assign({}, doc, Object.fromEntries(o.fields.filter((k) => fields[k] !== undefined && blank(doc[k])).map((k) => [k, fields[k]])))); fs.unlinkSync(path.join(dir, FIELDS_NAME)); }
+      if (signs.length) {
+        /* Who was signed in before goes with its token: the state is written whole for the account that signed in. */
+        for (const n of o.state.filter((x) => signs.indexOf(x) < 0)) fs.rmSync(path.join(ud, n), { force: true });
+        for (const n of signs) move(path.join(dir, n), path.join(ud, n));
+      }
+    } catch { return false; }
+    try { fs.rmdirSync(dir); } catch { /* something waits still */ }
+    return true;
+  }
+  /** At a start: the move asked for done, or the rest of one a stop cut short. */
+  function settle() {
+    const at = path.join(ud, MOVE_MARK);
+    if (!fs.existsSync(at)) { const own = ownerOf(ud); if (own) bring(own.person); return false; }
+    const m = readJson(at) || {}, from = folderName(m.away), to = person(m.to), own = ownerOf(ud);
+    /* `to`'s work already here is a stop part way through bringing it: there is nothing more to set aside. */
+    if (from && from !== to && !(to && own && own.person === to) && !away(from)) { try { fs.unlinkSync(at); } catch { /* asked again at the next start */ } return false; } /* plant:kw-away */
+    if (to && !bring(to)) return false;
+    try { fs.unlinkSync(at); } catch { /* asked again, with nothing left to move */ }
+    return true;
+  }
+  /** Whether work of `who`'s still waits in their own folder that a start would bring in: one a stop or a held file cut short. */
+  function waits(who) {
+    const dir = keptAt(ud, who);
+    return !!dir && list(dir).some((n) => isWork(n) && !fs.existsSync(path.join(ud, n)));
+  }
+  return { settle, waits, isWork: (n) => n === OWNER_NAME || isWork(n) };
+}
+/** The move asked for at the next start: the work here set aside for the account `from` ("" for none), and `to`'s brought in. */
+function moveAtNextStart(ud, from, to) {
+  fs.writeFileSync(path.join(ud, MOVE_MARK), JSON.stringify({ away: folderName(from), to: person(to) }), "utf8");
+}
+
+/** A move asked for and not yet made is asked no more: the account signed in again before the next start. A mark that stays throws, since the
+ *  next start would make the move. */
+function moveDropped(ud) { try { fs.unlinkSync(path.join(ud, MOVE_MARK)); } catch (e) { if (!e || e.code !== "ENOENT") throw e; } }
+
+module.exports = { moveDropped, OWNER_NAME, KEPT_DIR, MOVE_MARK, FIELDS_NAME, LAST_NAME, UNOWNED, ownerOf, ownerText, keptAt, lastOf, workMover, moveAtNextStart };

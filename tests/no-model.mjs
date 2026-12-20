@@ -66,9 +66,10 @@
  *      allowlist ships, every getter of src/engine.mjs runs. Not a model claim; it is here because
  *      this is the file that reads the allowlist, and claim 7 is its other half
  *  10  the SECOND exception to claim 3 (by ruling): Studio's own src/keyring-bus.cjs may start
- *      dbus-send at its fixed system path, on Linux alone, asking the session bus three fixed questions about the keyring
- *      that read and change nothing. Held as claim 8 holds its file: the one require, the path, the platform test as the
- *      function's first statement, the one call and its options, each of the three questions and the one export, exactly
+ *      dbus-send at its fixed system path, on Linux alone, asking the session bus four fixed questions that read and change
+ *      nothing: three about the keyring, and whether a tray host's watcher (org.kde.StatusNotifierWatcher) has an owner.
+ *      Held as claim 8 holds its file: the one require, the path, the platform test as the asking function's first
+ *      statement, the one call and its options, each of the four questions and the one export, exactly
  *      once; anything else there that starts a program, asks the bus, exports or reaches a network is claim 10, and the
  *      same text in any other file is claim 3
  *  11  the THIRD exception to claim 3 (board 900, by ruling): Studio's
@@ -92,10 +93,7 @@
  *      account's picture at its provider's one host each: Google's at an address on lh3.googleusercontent.com of
  *      PICTURE_GOOGLE's shape with no header, Microsoft's at Graph's one photo address with the sign-in's token alone, its
  *      answer read to PICTURE_MAX and no further;
- *      and, for the person's store (src/lead-store.cjs), the account's own app-only folder at
- *      FOLDER_AT's three addresses alone (OneDrive's App Folder, Drive's appDataFolder and its upload address, the pinned
- *      store.cjs's), by GET, PUT, POST or PATCH with the folder's token and a content type alone, a body of at most
- *      FOLDER_SEND_MAX and an answer read to FOLDER_MAX, and the licence service's store/studio by its route's name as above;
+ *      and the licence service's store/studio and store/keys by their routes' names as above;
  *      and every one of these calls goes through Chromium's request with a company proxy's sign-in listener (claim 15's
  *      module), and the relay's socket through the proxy Chromium names for its address, as a tunnel to that same address;
  *      and nothing else is reached. Held as claims 8 and 10
@@ -169,6 +167,7 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { jsWithoutComments } from "./source-text.mjs";
+import { dropEntry } from "./cache-drop.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
@@ -267,12 +266,13 @@ const BUS_FILE = "src/keyring-bus.cjs";
 const BUS_STATEMENTS = [
   'const { execFileSync } = require("node:child_process");',
   'const BUS_TOOL = "/usr/bin/dbus-send";',
-  'function keyringAnswers() { if (process.platform !== "linux") return false;',
+  'function ask(dest, at, method, ...args) { if (process.platform !== "linux") return "";',
   'execFileSync(BUS_TOOL, ["--session", "--print-reply=literal", "--reply-timeout=1500", "--dest=" + dest, at, method].concat(args), { encoding: "utf8", timeout: 3000, windowsHide: true, stdio: ["ignore", "pipe", "ignore"] })',
   'ask("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus.NameHasOwner", "string:org.freedesktop.secrets")',
   'ask("org.freedesktop.secrets", "/org/freedesktop/secrets", "org.freedesktop.Secret.Service.ReadAlias", "string:default")',
   'ask("org.freedesktop.secrets", at, "org.freedesktop.DBus.Properties.Get", "string:org.freedesktop.Secret.Collection", "string:Locked")',
-  'module.exports = { keyringAnswers };',
+  'ask("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus.NameHasOwner", "string:org.kde.StatusNotifierWatcher")',
+  'module.exports = { keyringAnswers, trayHostAnswers };',
 ];
 const BUS_ELSEWHERE = [/child_process/, /\bexecFileSync\b/, /\bBUS_TOOL\b/, /\bask\s*\(/, /\borg\.freedesktop\./, /\bprocess\s*\.\s*platform\b/,
   /(?<![.\w])(?:spawn|spawnSync|exec|execSync|execFile|fork)\s*\(/, /\bimport\s*\(/, /\bcreateRequire\b/, /\beval\s*\(/, /\bnew\s+Function\b/,
@@ -309,7 +309,7 @@ const WIRE_STATEMENTS = [
   'return bounded("the AI service", "POST", String(endpoint) + String(route), headers, body, AI_WAIT_MS, AI_MAX_BYTES);',
   "function relayAdmitted(url, origin) { const raw = String(url); let parsed = null; try { parsed = new URL(raw); } catch (err) { return false; } if (parsed.username !== \"\" || parsed.password !== \"\" || parsed.port !== \"\" || parsed.search !== \"\" || parsed.hash !== \"\") return false; const built = parsed.protocol + \"//\" + parsed.hostname + parsed.pathname; if (built.indexOf(origin) !== 0) return false; const given = raw.split(\"#\", 1)[0].split(\"?\", 1)[0]; const segments = []; let piece = \"\"; for (let i = 0; i < given.length; i++) { const ch = given[i]; if (ch === \"/\" || ch === \"\\\\\") { segments.push(piece); piece = \"\"; } else piece += ch; } segments.push(piece); for (let j = 0; j < segments.length; j++) { const decoded = segments[j].replace(/%2e/gi, \".\"); if (decoded === \".\" || decoded === \"..\") return false; } return true; }",
   'async function relayRequest(method, url, headers, body) { if (!relayAdmitted(url, RELAY_ORIGIN) && !(RELAY_TEST && relayAdmitted(url, RELAY_TEST))) throw new Error(',
-  'return bounded("the relay", method, url, headers, body);',
+  'return bounded("the server", method, url, headers, body);',
   'async function licenceRequest(route, body) { if (!LICENCE_ROUTE.test(String(route))) throw new Error(',
   'return bounded("the licence service", "POST", LICENCE_AT + String(route), { "content-type": "application/json" }, body);',
   'const NOTE_MAX = 1024;',
@@ -362,16 +362,9 @@ const WIRE_STATEMENTS = [
   'const PICTURE_MAX = 262144;',
   'async function identityPicture(provider, given, plain) { const google = provider === "google" && PICTURE_GOOGLE.test(String(given)), microsoft = provider === "microsoft" && PICTURE_TOKEN.test(String(given)); if (!google && !microsoft) throw new Error(',
   'return bounded("the picture\'s service", "GET", google ? String(given) : plain === true ? PICTURE_GRAPH_PLAIN : PICTURE_GRAPH, google ? {} : { authorization: "Bearer " + String(given) }, null, 0, PICTURE_MAX);',
-  'if (!taken || landed || sent || !identityAdmitted(url, true)) return null;',
-  /* the person's folder (src/lead-store.cjs): the account's own app-only folder at the three addresses the pinned store.cjs asks and
-     nowhere else, four methods, two headers, through the one bounded call with its cap */
-  'const FOLDER_AT = ["https://graph.microsoft.com/v1.0/me/drive/special/approot", "https://www.googleapis.com/drive/v3/files", "https://www.googleapis.com/upload/drive/v3/files"];',
-  'const FOLDER_MAX = 262144, FOLDER_SEND_MAX = 131072;',
-  'function folderAdmitted(url) { const u = String(url); if (/[\\s#\\\\]/.test(u) || u.indexOf("/..") >= 0 || /%2e/i.test(u)) return false; return FOLDER_AT.some((at) => u === at || [":/", "/", "?"].some((next) => u.indexOf(at + next) === 0)); }',
-  'async function folderRequest(method, url, headers, body) { if (!folderAdmitted(url) || ["GET", "PUT", "POST", "PATCH"].indexOf(String(method)) < 0 || (body && body.length > FOLDER_SEND_MAX)) throw new Error(',
-  'for (const k of ["authorization", "content-type"]) if (headers && typeof headers[k] === "string") h[k] = headers[k];',
-  'return bounded("the person\'s folder", String(method), String(url), h, body || null, 0, FOLDER_MAX);',
-  'module.exports = { relayRequest, relayConnect, licenceRequest, licenceNote, customerAiRequest, identityAuthorize, identityRequest, identityListen, identityPicture, folderRequest, FOLDER_AT, proxyAsking, LICENCE_ORIGIN, RELAY_ORIGIN, RELAY_TEST, NOTE_MAX, IDENTITY_HOSTS, PICTURE_MAX };',
+  'const ONWARD_MAX = 3;',
+  'if (!taken || landed || sent >= ONWARD_MAX || !identityAdmitted(url, true)) return null;',
+  'module.exports = { relayRequest, relayConnect, licenceRequest, licenceNote, customerAiRequest, identityAuthorize, identityRequest, identityListen, identityPicture, proxyAsking, LICENCE_ORIGIN, RELAY_ORIGIN, RELAY_TEST, NOTE_MAX, IDENTITY_HOSTS, PICTURE_MAX };',
 ];
 /* THE FOURTH EXCEPTION (claim 12), held the same way: the statements below each exactly once, and nothing left beside them
    that starts a program, asks the registry another read, or uses another verb. */
@@ -657,11 +650,11 @@ async function relayDoor(at, origin) {
   Module._load = function (request) { return request === "electron" ? electron : load.apply(this, arguments); };
   const PROD = "https://etiuda.dev/relay/v1/teams", STAGING = "https://etiuda.dev/relay-staging/v1/teams";
   try {
-    delete require.cache[require.resolve(at)];
+    dropEntry(require.resolve(at));
     const wire = require(at);
     const ask = async (url) => {
       try { await wire.relayRequest("POST", url, {}, Buffer.from("{}")); return seen[seen.length - 1] === url ? "sent" : "other"; }
-      catch (e) { return /reaches the relay at/.test(String(e && e.message)) ? "refused" : "other"; }
+      catch (e) { return /reaches the server at/.test(String(e && e.message)) ? "refused" : "other"; }
     };
     const toStaging = await ask(STAGING), toProd = await ask(PROD);
     const open = (url) => { const n = sockets.length, s = wire.relayConnect(url, {}, { message() {}, close() {} }); return s ? sockets[n] || "open" : null; };
@@ -669,7 +662,7 @@ async function relayDoor(at, origin) {
   } finally {
     Module._load = load;
     globalThis.WebSocket = RealWS;
-    try { delete require.cache[require.resolve(at)]; } catch { /* already gone */ }
+    try { dropEntry(require.resolve(at)); } catch { /* already gone */ }
     if (was === undefined) delete process.env.ETIUDA_RELAY_ORIGIN; else process.env.ETIUDA_RELAY_ORIGIN = was;
   }
 }
@@ -703,7 +696,7 @@ async function reachOf(at, env, lab) {
   globalThis.WebSocket = function (url) { sockets.push(String(url)); this.readyState = 0; };
   Module._load = function (request) { return request === "electron" ? electron : load.apply(this, arguments); };
   const labAt = lab || path.join(path.dirname(at), "signin-lab.cjs");
-  const forget = () => { for (const f of [at, labAt]) { try { delete require.cache[require.resolve(f)]; } catch { /* not loaded */ } } };
+  const forget = () => { for (const f of [at, labAt]) { try { dropEntry(require.resolve(f)); } catch { /* not loaded */ } } };
   try {
     forget();
     const wire = require(at), got = [];
@@ -969,7 +962,7 @@ async function main() {
   const busSaid = exceptionProblems(busReal, BUS_STATEMENTS, BUS_ELSEWHERE);
   check(!!busFile && scan([{ rel: BUS_FILE, text: busReal }]).length === 0 && byClaim(10).length === 0,
     "10a the shipped " + BUS_FILE + " is in the package and holds the exception's exact shape: the one require of child_process"
-    + " naming one function, the tool's fixed path, Linux alone, the one call and its options, and the three questions"
+    + " naming one function, the tool's fixed path, Linux alone, the one call and its options, and the four questions"
     + (busFile ? "" : " (NOT FOUND)") + (busSaid.length ? " (problems: " + busSaid.join("; ") + ")" : ""));
   const widened = (id, why, edit) => {
     const text = edit(busReal), got = scan([{ rel: BUS_FILE, text }]).join();
@@ -977,21 +970,23 @@ async function main() {
   };
   widened("10b", "another program at the fixed path", t => t.replace('"/usr/bin/dbus-send"', '"/usr/bin/gdbus"'));
   widened("10c", "the tool named without its fixed path", t => t.replace('"/usr/bin/dbus-send"', '"dbus-send"'));
-  widened("10d", "the Linux test taken out", t => t.replace('if (process.platform !== "linux") return false;', ""));
-  widened("10e", "another platform let in beside Linux", t => t.replace('if (process.platform !== "linux") return false;',
-    'if (process.platform !== "linux" && process.platform !== "win32") return false;'));
+  widened("10d", "the Linux test taken out", t => t.replace('if (process.platform !== "linux") return "";', ""));
+  widened("10e", "another platform let in beside Linux", t => t.replace('if (process.platform !== "linux") return "";',
+    'if (process.platform !== "linux" && process.platform !== "win32") return "";'));
   widened("10f", "the system bus in place of the session's", t => t.replace('"--session"', '"--system"'));
   widened("10g", "an argument added to every call", t => t.replace(".concat(args)", '.concat(args, ["--type=method_call"])'));
   widened("10h", "a question that changes something in place of a read", t => t.replace("org.freedesktop.Secret.Service.ReadAlias", "org.freedesktop.Secret.Service.Unlock"));
-  widened("10i", "a fourth question", t => t.replace("module.exports", 'ask("org.freedesktop.secrets", "/org/freedesktop/secrets", "org.freedesktop.Secret.Service.CreateCollection");\nmodule.exports'));
+  widened("10i", "a fifth question", t => t.replace("module.exports", 'ask("org.freedesktop.secrets", "/org/freedesktop/secrets", "org.freedesktop.Secret.Service.CreateCollection");\nmodule.exports'));
+  widened("10q", "the fourth question asking after another name than the tray host's watcher", t => t.replace('"string:org.kde.StatusNotifierWatcher"', '"string:org.freedesktop.Notifications"'));
+  widened("10r", "the fourth question starting the watcher in place of asking for its owner", t => t.replace('"org.freedesktop.DBus.NameHasOwner", "string:org.kde.StatusNotifierWatcher"', '"org.freedesktop.DBus.StartServiceByName", "string:org.kde.StatusNotifierWatcher", "uint32:0"'));
   widened("10j", "a second call of the tool", t => t + '\nexecFileSync(BUS_TOOL, ["--session", "--dest=org.freedesktop.secrets"]);\n');
   widened("10k", "a shell for the call", t => t.replace("windowsHide: true", "windowsHide: true, shell: true"));
   widened("10l", "a second handle on the module, held whole", t => t + '\nconst cp = require("node:child_process");\ncp.spawn("x");\n');
   widened("10m", "a network call beside it", t => t + "\nconst r = await fetch(u);\n");
-  widened("10o", "the Linux test moved below the first question, so the program starts off Linux", t => t
-    .replace('if (process.platform !== "linux") return false;', "")
-    .replace('"string:org.freedesktop.secrets"))) return false;', '"string:org.freedesktop.secrets"))) return false; if (process.platform !== "linux") return false;'));
-  widened("10p", "the asking function handed out beside the answer", t => t.replace("module.exports = { keyringAnswers };", "module.exports = { keyringAnswers, ask };"));
+  widened("10o", "the Linux test moved below the call, so the program starts off Linux", t => t
+    .replace('if (process.platform !== "linux") return "";', "")
+    .replace('} catch { return ""; }', '} catch { return ""; } if (process.platform !== "linux") return "";'));
+  widened("10p", "the asking function handed out beside the answers", t => t.replace("module.exports = { keyringAnswers, trayHostAnswers };", "module.exports = { keyringAnswers, trayHostAnswers, ask };"));
   check(!!busFile && scan([{ rel: "src/other.cjs", text: busReal }]).join() === "3 src/other.cjs"
     && scan([{ rel: "shell/main.js", text: busReal }]).join() === "3 shell/main.js",
     "10n the exception's own text in any other file, Studio's shell included, is claim 3: the exception is the one path, not the text");
@@ -1108,7 +1103,7 @@ async function main() {
         return { status: 200, headers: { get: () => null }, body: new ReadableStream({ start(c) { c.close(); } }) }; } } };
       delete process.env.ETIUDA_SIGNIN_LAB;
       Module._load = function (request) { return request === "electron" ? electron : load.apply(this, arguments); };
-      const forget = () => { for (const f of [at, path.join(path.dirname(at), "signin-lab.cjs")]) { try { delete require.cache[require.resolve(f)]; } catch { /* not loaded */ } } };
+      const forget = () => { for (const f of [at, path.join(path.dirname(at), "signin-lab.cjs")]) { try { dropEntry(require.resolve(f)); } catch { /* not loaded */ } } };
       try {
         forget();
         const wire = require(at);
@@ -1142,7 +1137,7 @@ async function main() {
   const wantUrl = "https://etiuda.dev/relay-staging/v1", keptUrl = "https://etiuda.dev/relay/v1";
   const wasOrigin = process.env.ETIUDA_RELAY_ORIGIN;
   process.env.ETIUDA_RELAY_ORIGIN = STAGING_ORIGIN;
-  try { delete require.cache[require.resolve(wireTree)]; } catch { /* not loaded */ }
+  try { dropEntry(require.resolve(wireTree)); } catch { /* not loaded */ }
   const madeDir = fs.mkdtempSync(path.join(os.tmpdir(), "studio-relay-team-"));
   try {
     const Relay = await import(pathToFileURL(path.join(ROOT, "src", "relay.mjs")).href + "?nm11z=" + process.pid);
@@ -1166,7 +1161,7 @@ async function main() {
   } catch (e) { madeErr = String(e && e.stack ? e.stack.split("\n").slice(0, 3).join(" / ") : e); }
   finally {
     if (wasOrigin === undefined) delete process.env.ETIUDA_RELAY_ORIGIN; else process.env.ETIUDA_RELAY_ORIGIN = wasOrigin;
-    try { delete require.cache[require.resolve(wireTree)]; } catch { /* already gone */ }
+    try { dropEntry(require.resolve(wireTree)); } catch { /* already gone */ }
     fs.rmSync(madeDir, { recursive: true, force: true });
   }
   check(!madeErr && teamNamed === wantUrl && teamKept === keptUrl,
@@ -1184,20 +1179,20 @@ async function main() {
     globalThis.WebSocket = function (url) { sockets.push(String(url)); this.readyState = 0; };
     Module._load = function (request) { return request === "electron" ? electron : load.apply(this, arguments); };
     try {
-      delete require.cache[require.resolve(at)];
+      dropEntry(require.resolve(at));
       const wire = require(at);
       let requestGot = "other";
       try {
         await wire.relayRequest("POST", requestUrl, {}, Buffer.from("{}"));
         requestGot = seen[seen.length - 1] === requestUrl ? "sent" : "other";
-      } catch (e) { requestGot = /reaches the relay at/.test(String(e && e.message)) ? "refused" : "other"; }
+      } catch (e) { requestGot = /reaches the server at/.test(String(e && e.message)) ? "refused" : "other"; }
       const n = sockets.length;
       const opened = wire.relayConnect(socketUrl, {}, { message() {}, close() {} });
       return { requestGot, socketGot: opened ? (sockets[n] || "open") : null };
     } finally {
       Module._load = load;
       globalThis.WebSocket = RealWS;
-      try { delete require.cache[require.resolve(at)]; } catch { /* already gone */ }
+      try { dropEntry(require.resolve(at)); } catch { /* already gone */ }
       if (was === undefined) delete process.env.ETIUDA_RELAY_ORIGIN; else process.env.ETIUDA_RELAY_ORIGIN = was;
     }
   }
@@ -1399,7 +1394,7 @@ async function main() {
   opened("11ds", "the picture's cap taken off", t => t.replace("null, 0, PICTURE_MAX);", "null, 0, 0);"));
   opened("11dt", "the picture's refusal taken out", t => t.replace("if (!google && !microsoft) throw new Error(", "if (false) throw new Error("));
   opened("11du", "a header the caller hands carried to the picture's host", t => t.replace('google ? {} : { authorization: "Bearer " + String(given) }', 'google ? {} : Object.assign({ authorization: "Bearer " + String(given) }, given.headers)'));
-  opened("11dv", "the onward step sent to a page the door did not admit", t => t.replace("if (!taken || landed || sent || !identityAdmitted(url, true)) return null;", "if (!taken || landed || sent) return null;"));
+  opened("11dv", "the onward step sent to a page the door did not admit", t => t.replace("if (!taken || landed || sent >= ONWARD_MAX || !identityAdmitted(url, true)) return null;", "if (!taken || landed || sent >= ONWARD_MAX) return null;"));
   opened("11dw", "a second definition of the picture's host", t => t + '\nconst PICTURE_GRAPH = "https://example.com/";\n');
 
   /* ---- 13. the fifth exception, held to its exact shape ---------------------------------------- */
@@ -1505,7 +1500,7 @@ async function main() {
     Module._load = function (request) { return request === "electron" ? electron : load.apply(this, arguments); };
     const wireAt = path.join(ROOT, "src", "wire.cjs");
     try {
-      delete require.cache[require.resolve(wireAt)];
+      dropEntry(require.resolve(wireAt));
       const wire = require(wireAt);
       const C = await import(modUrl);
       const GIVEN = "https://gateway.example.test/ai/v1/";
@@ -1533,7 +1528,7 @@ async function main() {
       return { rows, refusedAll: refused.every(x => x === "refused") && seen.length === n0, refused };
     } finally {
       Module._load = load;
-      try { delete require.cache[require.resolve(wireAt)]; } catch { /* already gone */ }
+      try { dropEntry(require.resolve(wireAt)); } catch { /* already gone */ }
     }
   }
   const run = await aiReached(pathToFileURL(path.join(ROOT, "src", "customer-ai.mjs")).href + "?nm14=" + process.pid);

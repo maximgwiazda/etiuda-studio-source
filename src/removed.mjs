@@ -4,7 +4,7 @@
  *
  * The ruling: a file a desk stored before its removal counts as a record of what it said while
  * trusted: its statistics stay in the totals, never as live state, and its row says 'from a desk since removed'. Nothing it
- * sends after the removal lands. The same on a folder and on the relay.
+ * sends after the removal lands.
  *
  * WHAT COUNTS AS STORED BEFORE is what Studio itself can place before the removal, never the desk's own word.
  * At the removal Studio keeps the sha256 of
@@ -52,7 +52,7 @@ function deskSnapshot(folder, id) {
   return out;
 }
 
-/* The channel layer's record beside a mirror (<mirror>.json), as the layer reads it back, or null on a folder. */
+/* The channel layer's record beside a mirror (<mirror>.json), as the layer reads it back, or null where there is none. */
 function layerRecord(folder) {
   const at = path.resolve(String(folder || ".")) + ".json";
   let x = null;

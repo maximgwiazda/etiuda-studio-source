@@ -1,4 +1,4 @@
-/* A folder team's place, relative to the sync root (board 945, item 4). Node only, no window.
+/* A published folder's place, relative to the sync root (board 945, item 4). Node only, no window.
  * It starts no program of its own: fp9 and fp11 stand a require in, and src/sync-roots.cjs gets a stand-in (below).
  *
  *     node tests/folder-place.mjs

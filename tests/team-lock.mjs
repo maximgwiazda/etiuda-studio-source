@@ -8,15 +8,14 @@
  * 2. tl2: two teams' acts do not wait on each other
  * 3. tl3: a nested same-key act throws, and with its plant lifted it times out
  * 4. tl5: a watch started during an act runs outside it once the act ends, and admits a known person's desk at the door with no
- *    nested act (its syncer half went with Studio's shared-folder syncer, A-S5)
+ *    nested act
  * 5. tl6: a runner write during an act completes (board 962 stage 5, T3)
  * 6. tl7: a lend that outlives its act, the lent write and the next act never overlapping (T3 round two)
  * 7. tl8: a sync run once inside an act finishes its team write, every relayOnce in an act lent (T3 round two)
- * 8. tl9: a folder team an older Studio kept a mirror of (A-S5): that mirror, its owed outbox and a newer team file in it, is left
- *    byte for byte through a start, a watch look and the Desks screen, which reads the team at its folder and not the mirror
- * 9. tlP: plants proved in scratch copy (team-act, team-act-nested, team-watch-exit, team-lend, team-act-inline, relay-once-lent)
+ * 8. tlP: plants proved in scratch copy (team-act, team-act-nested, team-watch-exit, team-lend, team-act-inline, relay-once-lent)
  */
 import "./reg-stand-on.mjs";
+import { ON_RELAY } from "./relay-team.mjs";
 import "./scrypt-once.mjs";
 import fs from "node:fs";
 import path from "node:path";
@@ -33,6 +32,7 @@ import * as Ring from "../src/ring.mjs";
 import * as Studio from "../src/studio.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { seatEnv } from "./seated.mjs";
+import { cacheMark, dropSince, dropEntry } from "./cache-drop.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
@@ -40,7 +40,7 @@ const SCRATCH = path.join(ROOT, "scratch", "team-lock");
 const nodeRequire = createRequire(import.meta.url);
 const NL = "\n";
 const TEAM_NAME = "etiuda-team.json";
-const EXPECTED = 9;
+const EXPECTED = 8;
 const ONLY = process.env.TEAM_LOCK_ONLY || "";
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 
@@ -219,8 +219,8 @@ async function loadShellForLock(ud, mockRelay) {
   Object.assign(env, await seatEnv(ud, true, env, ROOTK.privateKey), env);
   for (const k of Object.keys(env)) { was[k] = process.env[k]; process.env[k] = env[k]; }
 
-  delete nodeRequire.cache[nodeRequire.resolve(path.join(ROOT, "src", "wire.cjs"))];
-  const load = Module._load, write = process.stderr.write, before = new Set(Object.keys(nodeRequire.cache));
+  dropEntry(nodeRequire.resolve(path.join(ROOT, "src", "wire.cjs")));
+  const load = Module._load, write = process.stderr.write, before = cacheMark();
 
   Module._load = function (req) {
     if (req === "electron") return electron;
@@ -229,10 +229,7 @@ async function loadShellForLock(ud, mockRelay) {
     return load.apply(this, arguments);
   };
 
-  const dropCache = () => {
-    delete nodeRequire.cache[main];
-    for (const k of Object.keys(nodeRequire.cache)) if (!before.has(k)) delete nodeRequire.cache[k];
-  };
+  const dropCache = () => dropSince(before, main);
 
   const restore = () => {
     Module._load = load;
@@ -318,18 +315,13 @@ async function makeTestWorld(tag, o = {}) {
   fs.writeFileSync(path.join(projDir, "project.json"), JSON.stringify(projectJson, null, 1) + "\n");
 
   const ringDoc = { format: Ring.RING_FORMAT, kind: Ring.RING_KIND, keys: [{ catalog: "cat1", keyId: keyDoc.keyId, public: keyDoc.public }] };
-  /* newTeam names no channel, so a relay world's team file is put on the relay here (it was a folder team's file, and a watch that no longer
-     admits at a folder said nothing of the difference until tl5 moved to the relay; the folder team's removal). */
-  const plainTeam = Team.newTeam({
+  const initialTeam = Team.withChannel(Team.newTeam({
     id: teamId,
     catalogs: ["cat1"],
     lead: { keyId: keyDoc.keyId, public: keyDoc.public },
     sealed: true,
     exportsSealed: true,
-    channel: o.relay ? { kind: "relay", rt, url: Relay.RELAY_URL } : { kind: "folder" },
-    ring: o.relay ? ringDoc : undefined,
-  });
-  const initialTeam = o.relay ? Team.withChannel(plainTeam, { kind: "relay", rt, url: Relay.RELAY_URL }, ringDoc) : plainTeam;
+  }), o.relay ? { kind: "relay", rt, url: Relay.RELAY_URL } : ON_RELAY, ringDoc);
 
   fs.writeFileSync(path.join(workDir, Relay.RING_FILE), JSON.stringify(ringDoc, null, 1) + "\n");
 
@@ -380,7 +372,7 @@ async function doorSeat(ud, teamId) {
   fs.writeFileSync(path.join(ud, "licence-service.json"), JSON.stringify({ by: "signin", provider: "microsoft", licenceRef: DOOR_REF }));
   fs.writeFileSync(path.join(ud, "team-people.json"), JSON.stringify({ [teamId]: { [DOOR_PERSON]: { code: "NEKA0123456789AB", at: now - day } } }));
   return (desk, deskKey) => {
-    const cert = { kind: "etiuda-seat-certificate", format: 1, licence: DOOR_REF, desk: deskKey, person: DOOR_PERSON, code: "NEKA0123456789AB",
+    const cert = { kind: "etiuda-seat-certificate", format: 1, licence: DOOR_REF, desk: deskKey, person: DOOR_PERSON, mark: "4d".repeat(32),
       issued: now - 60000, until: now - 60000 + 30 * day, via, sig: { alg: "Ed25519", keyId: DOOR_SERVICE.id } };
     cert.sig.value = crypto.sign(null, Buffer.from(Q.seatCertBytes(cert)), DOOR_SERVICE.privateKey).toString("hex");
     return { format: 2, desk, certificate: cert };
@@ -563,7 +555,6 @@ await leg("tl3 a nested same-key act throws, and with its plant lifted it times 
 
 await leg("tl5 a watch started during an act runs outside it once the act ends, and admits with no nested act", async () => {
   clearScratch(path.join(SCRATCH, "tl5"));
-  /* On the relay (was: a team kept for a shared folder, which the watch no longer looks at; the folder team's removal). */
   const w = await makeTestWorld("tl5", { relay: true });
   const seatFor = await doorSeat(w.ud, w.teamId);
   const sh = await loadShellForLock(w.ud);
@@ -758,56 +749,6 @@ async function runPlantProof(tag, legId, fileRel, timeoutMs, hangs) {
   if (hits === 1 && !red && back && why) return { skip: why };
   return hits === 1 && red && back;
 }
-
-/* A-S5: Studio keeps no mirror of a team's folder since its shared-folder syncer went. What an older build left under
-   folder-mirror/<team>/ is the lead's own (an edition its outbox still owed among it), so it is neither read as the team, nor
-   written, nor removed; the team is read and written at its folder, as it always was where no mirror ran. */
-await leg("tl9 an older Studio's mirror of a folder team, its owed outbox and a newer team file in it, is left byte for byte through a start, a watch look and the Desks screen, which reads the team at its folder", async () => {
-  clearScratch(path.join(SCRATCH, "tl9"));
-  const w = await makeTestWorld("tl9");
-  const mirror = path.join(w.ud, "folder-mirror", w.teamId);
-  fs.mkdirSync(mirror, { recursive: true });
-  const atShare = (await Team.heldTeam(w.shareDir, { key: path.join(w.ud, Sign.KEY_FILE) })).team;
-  /* Signed by the lead's key from a copy of its file elsewhere, so the revision floor kept beside the real one does not rise. */
-  const keyCopy = path.join(SCRATCH, "tl9-older-build", Sign.KEY_FILE);
-  fs.mkdirSync(path.dirname(keyCopy), { recursive: true });
-  fs.copyFileSync(path.join(w.ud, Sign.KEY_FILE), keyCopy);
-  await Team.writeTeam(mirror, Team.withCatalog(atShare, "mirror-only"), { key: keyCopy, passphrase: "passphrase" });
-  fs.writeFileSync(path.join(mirror, ".primed"), "");
-  fs.writeFileSync(path.join(mirror, "unsent.ec"), "an edition the older build had not sent yet.");
-  fs.writeFileSync(path.join(mirror, ".outbox.json"), JSON.stringify({ kind: "etiuda-folder-outbox", format: 1,
-    owed: { "unsent.ec": { owe: true, sha: crypto.createHash("sha256").update("an edition the older build had not sent yet.").digest("hex") } } }));
-  /* Every entry under the mirror, folders included, by its path, mtime and (for a file) sha256. */
-  const treeNow = () => {
-    const out = [];
-    const walk = (dir) => fs.readdirSync(dir).sort().forEach((n) => {
-      const at = path.join(dir, n), st = fs.statSync(at), rel = path.relative(mirror, at);
-      if (st.isDirectory()) { out.push([rel + "/", st.mtimeMs]); walk(at); }
-      else out.push([rel, st.mtimeMs, crypto.createHash("sha256").update(fs.readFileSync(at)).digest("hex")]);
-    });
-    walk(mirror);
-    return JSON.stringify(out);
-  };
-  const before = treeNow();
-  const sh = await loadShellForLock(w.ud);
-  try {
-    for (let i = 0; i < 200; i++) {
-      if (!sh.shell.teamWatchNow()) break;
-      await new Promise((r) => setTimeout(r, 25));
-    }
-    await within(25000, sh.shell.teamWatch(w.shareDir));
-    const reply = await within(15000, sh.ask("studio:desks", w.projDir));
-    const after = treeNow();
-    const atFolder = !!reply && !reply.error && !!reply.team && reply.team.id === w.teamId && reply.team.catalogs === atShare.catalogs.length
-      && path.resolve(String(reply.folder || "")) === path.resolve(w.shareDir);
-    const ok = before === after && atFolder;
-    if (!ok) process.stderr.write("tl9 " + JSON.stringify({ same: before === after, atFolder, error: reply && reply.error,
-      catalogs: reply && reply.team && reply.team.catalogs, folder: reply && reply.folder }) + NL);
-    return ok;
-  } finally {
-    await stopShell(sh);
-  }
-});
 
 if (PLANTS_OFF) {
   skip("tlP plants proved in scratch copy (ETIUDA_PLANTS=off)");

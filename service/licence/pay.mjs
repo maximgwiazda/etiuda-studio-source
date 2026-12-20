@@ -80,7 +80,8 @@ const DAY = 24 * 3600000;
 /* How long a later payment of a subscription not known here is retried, from the provider's own event time: long enough for its first
    payment to land out of order, a Stripe binding's lag and an outage of ours; after it, held and listed (payment, review 47's finding 11). */
 const UNKNOWN_RETRY_MS = DAY;
-const PAY_KINDS = Object.freeze(["lead", "desk", "desk-only"]);
+/* One seat, the desk and Studio in one package, at one price: every price a provider's map names buys seats. */
+const PAY_KINDS = Object.freeze(["seat"]);
 /* A new licence's name where the order page sent no organisation: the copywriter's word, both languages, is owed. */
 const ORG_DEFAULT = "Etiuda";
 const ORG_MAX = 200;
@@ -115,6 +116,8 @@ const reply = (status, obj) => new Response(JSON.stringify(obj), {
 const unsigned = () => reply(401, { ok: false, reason: "signature" });
 const fault = () => reply(500, { ok: false, reason: "fault" });
 const done = () => reply(200, { ok: true });
+/* A refund's batch that found its subscription row changed since its read, and how many reads a refund makes before it answers a fault. */
+const CHANGED = Symbol("changed"), REFUND_TRIES = 3;
 const notThere = () => new Response(null, { status: 404, headers: { "cache-control": "no-store" } });
 
 /** The raw body, read to `max` bytes and no further: the bytes, or null where it is longer or absent. */
@@ -175,30 +178,29 @@ const subOnlyExpr = rowPrefix => {
   const pre = rowPrefix ? rowPrefix + "." : "";
   return "(substr(" + pre + "key_hash, 1, 7) IN ('paddle:', 'stripe:') AND COALESCE(" + pre + "invoiced_until, 0) = 0)";
 };
+/* THE INVOICED SEATS PAST THEIR END: the seats no subscription holds are the invoices', and they count only until invoiced_until. Past it
+   they are taken off as a passed subscription's are, whatever a subscription beside them keeps the licence's date at. */
+const invoicedPassed = (col, licExpr, nowExpr, rowPrefix) => {
+  const pre = rowPrefix ? rowPrefix + "." : "";
+  return "(CASE WHEN COALESCE(" + pre + "invoiced_until, 0) > 0 AND " + pre + "invoiced_until <= " + nowExpr + " THEN MAX(0, " + pre + col
+    + " - COALESCE((SELECT SUM(" + col + ") FROM pay_subs WHERE licence = " + licExpr + "), 0)) ELSE 0 END)"; /* plant:pay-invoiced-passed */
+};
 const baseInForceCol = (col, licExpr, nowExpr, rowPrefix) => {
   const p = (rowPrefix ? rowPrefix + "." : "") + col;
-  return "MAX(1, " + p + " - COALESCE((SELECT SUM(" + col + ") FROM " + passedWhere(licExpr, nowExpr) + "), 0))"; /* plant:pay-in-force */
+  return "MAX(1, " + p + " - COALESCE((SELECT SUM(" + col + ") FROM " + passedWhere(licExpr, nowExpr) + "), 0) - " + invoicedPassed(col, licExpr, nowExpr, rowPrefix) + ")"; /* plant:pay-in-force */
 };
-/** SQL expression for a licence's `col` (`seats` or `lead_seats`) in force at `nowExpr`: stored count less passed cancelled subscriptions, never
- *  below one; for lead seats alone, 0 where the licence is subscription-only and its live subscriptions hold none. */
-/* THE OWNER'S DESK COMES WITH THE LEAD SEAT (review 47, by ruling: a lead-only purchase is a valid licence and the owner's own desk comes with
-   the lead seat): desk seats keep the floor of one, as a new licence is written with (Math.max(1, desk)), so a licence file always states
-   a seat Studio reads; review 44's mend 5 counts lead seats are counted from live subscriptions only. */
+/** SQL expression for a licence's `seats` in force at `nowExpr`: stored count less passed subscriptions and invoiced seats past their
+ *  end, never below one, so a licence file always states a seat its owner's programs read. `col` is always "seats", the one count. */
 const inForceCol = (col, licExpr, nowExpr, rowPrefix, exceptSql) => {
   const p = (rowPrefix ? rowPrefix + "." : "") + col;
-  const base = exceptSql
-    ? "MAX(1, " + p + " - COALESCE((SELECT SUM(" + col + ") FROM " + passedWhere(licExpr, nowExpr, exceptSql) + "), 0))"
+  return exceptSql
+    ? "MAX(1, " + p + " - COALESCE((SELECT SUM(" + col + ") FROM " + passedWhere(licExpr, nowExpr, exceptSql) + "), 0) - " + invoicedPassed(col, licExpr, nowExpr, rowPrefix) + ")"
     : baseInForceCol(col, licExpr, nowExpr, rowPrefix);
-  if (col !== "lead_seats") return base; /* plant:pay-desk-floor */
-  const liveSum = "(SELECT COALESCE(SUM(" + col + "), 0) FROM " + liveSubsWhere(licExpr, nowExpr, exceptSql) + ")";
-  return "(CASE WHEN " + subOnlyExpr(rowPrefix) + " AND EXISTS (SELECT 1 FROM " + liveSubsWhere(licExpr, nowExpr, exceptSql) + ") AND " + liveSum + " = 0 " /* plant:pay-live-floor */
-    + "THEN 0 ELSE " + base + " END)";
 };
-/** The licence's lead and desk counts in force at `now`. */
+/** The licence's seats in force at `now`. */
 async function inForceOf(db, row, now) {
-  if (!db || row.id === undefined) return { seats: row.seats, lead_seats: row.lead_seats };
-  return (await db.prepare("SELECT " + inForceCol("seats", "id", "?2") + " AS seats, " + inForceCol("lead_seats", "id", "?2")
-    + " AS lead_seats FROM licences WHERE id = ?1").bind(row.id, now).first()) || { seats: row.seats, lead_seats: row.lead_seats };
+  if (!db || row.id === undefined) return { seats: row.seats };
+  return (await db.prepare("SELECT " + inForceCol("seats", "id", "?2") + " AS seats FROM licences WHERE id = ?1").bind(row.id, now).first()) || { seats: row.seats };
 }
 /** Statements settling the subscriptions on licence `L(q)` whose paid time has passed at `now`, cancelled or not, guarded by `G(q)` if given. */
 function settleStatements(L, now, G, except) {
@@ -206,11 +208,10 @@ function settleStatements(L, now, G, except) {
   const ex = q => (except ? "(provider = " + q(except.provider) + " AND sub = " + q(except.sub) + ")" : "");
   const s = q => g(q) + (except ? " AND NOT " + ex(q) : "");
   return [
-    statement(q => "UPDATE licences SET seats = MAX(1, " + inForceCol("seats", "licences.id", q(now), undefined, ex(q)) + "), " /* plant:pay-settle-lic */
-      + "lead_seats = MAX(1, " + inForceCol("lead_seats", "licences.id", q(now), undefined, ex(q)) + ")"
-      + " WHERE id = " + L(q) + " AND EXISTS (SELECT 1 FROM " + passedWhere(L(q), q(now), ex(q)) + " AND (seats > 0 OR lead_seats > 0))" + g(q)),
-    statement(q => "UPDATE pay_subs SET seats = 0, lead_seats = 0, updated_at = " + q(now) /* plant:pay-settle-zero */
-      + " WHERE licence = " + L(q) + " AND paid_until <= " + q(now) + " AND (seats > 0 OR lead_seats > 0)" + s(q)),
+    statement(q => "UPDATE licences SET seats = MAX(1, " + inForceCol("seats", "licences.id", q(now), undefined, ex(q)) + ")" /* plant:pay-settle-lic */
+      + " WHERE id = " + L(q) + " AND EXISTS (SELECT 1 FROM " + passedWhere(L(q), q(now), ex(q)) + " AND seats > 0)" + g(q)),
+    statement(q => "UPDATE pay_subs SET seats = 0, updated_at = " + q(now) /* plant:pay-settle-zero */
+      + " WHERE licence = " + L(q) + " AND paid_until <= " + q(now) + " AND seats > 0" + s(q)),
   ];
 }
 
@@ -263,7 +264,7 @@ function makePayRoute(o) {
     const s = statement(q => "INSERT INTO pay_events (provider, event_id, type, occurred_at, outcome, at, act, sub, person) SELECT " + q(c.p.name) + ", " + q(c.ev.id)
       + ", " + q(c.ev.type) + ", " + q(c.ev.occurred) + ", o.v, " + q(c.now) + ", " + q(c.what ? c.what.act : null) + ", " + q(typeof c.sub === "string" ? c.sub : null)
       + ", CASE WHEN o.v LIKE 'held:%' THEN " + (c.code ? "(SELECT person FROM persons WHERE code = " + q(c.code) + ")" : "NULL") + " END" /* plant:pay-event-person */
-      + " FROM (SELECT " + outcomeSql(q) + " AS v) o WHERE true ON CONFLICT (provider, event_id) DO NOTHING");
+      + " FROM (SELECT " + outcomeSql(q) + " AS v) o WHERE o.v IS NOT NULL ON CONFLICT (provider, event_id) DO NOTHING");
     return c.db.prepare(s.sql).bind(...s.values);
   };
   const eventRow = (c, outcome) => eventStatement(c, q => q(outcome));
@@ -277,21 +278,20 @@ function makePayRoute(o) {
 
   /* ---- a payment ------------------------------------------------------------------------------------------------------- */
 
-  /** What the subscription's items buy, by kind, or {held} naming why not. Every item a price the provider's map names. */
+  /** The seats the subscription's items buy, {seats}, or {held} naming why not. Every item a price the provider's map names; while the
+   *  seat price is unset the map names none, so every payment is held "price" and writes no seat. */
   function itemsOf(prices, items) {
     if (!Array.isArray(items) || items.length > 100) return { held: "items" };
-    const n = { lead: 0, desk: 0, "desk-only": 0 };
+    let seats = 0;
     for (const it of items) {
-      const kind = prices.get(it.price);
-      if (!kind) return { held: "price" }; /* plant:paddle-price-known */
+      if (!prices.get(it.price)) return { held: "price" }; /* plant:paddle-price-known */
       if (!Number.isSafeInteger(it.quantity) || it.quantity < 1 || it.quantity > 10000) return { held: "quantity" };
-      n[kind] += it.quantity;
+      seats += it.quantity;
     }
-    if (n.lead + n.desk + n["desk-only"] === 0) return { held: "no-items" };
-    if (n["desk-only"] > 0 && n.lead + n.desk > 0) return { held: "mixed" };
-    return n;
+    if (seats === 0) return { held: "no-items" };
+    return { seats };
   }
-  /** What this payment's own lines bill, by kind, or {held}: per price the most any line bills, since a proration's line for the time
+  /** The seats this payment's own lines bill, {seats, seen}, or {held}: per price the most any line bills, since a proration's line for the time
    *  remaining carries the whole new quantity beside the credit for the old (the provider leaves credits out). */
   function billedOf(prices, lines) {
     if (!Array.isArray(lines) || lines.length > 200) return { held: "lines" };
@@ -301,13 +301,9 @@ function makePayRoute(o) {
       if (!Number.isSafeInteger(l.quantity) || l.quantity < 0 || l.quantity > 10000) return { held: "quantity" };
       per.set(l.price, Math.max(per.get(l.price) || 0, l.quantity));
     }
-    const b = { lead: 0, desk: 0, "desk-only": 0 }, seen = { lead: false, desk: false, "desk-only": false };
-    for (const [price, qty] of per) {
-      const kind = prices.get(price);
-      b[kind] += qty;
-      seen[kind] = true;
-    }
-    return Object.assign(b, { seen });
+    let seats = 0;
+    for (const qty of per.values()) seats += qty;
+    return { seats, seen: per.size > 0 };
   }
 
   /* A HOLD RAISED INSIDE readPayment (board 1020) names what the read had learned, as a hold
@@ -360,15 +356,13 @@ function makePayRoute(o) {
     const b = billedOf(cfg.prices, r.billed);
     if (b.held) return held(c, b.held);
     const onTop = r.origin === "rise" && r.wholeRise !== true;
-    const capped = kind => (onTop ? n[kind] : Math.min(n[kind], b[kind])); /* plant:pay-billed-cap */
-    const keepKind = kind => r.origin === "rise" && r.wholeRise === true && n[kind] > 0 && !b.seen[kind]; /* plant:pay-rise-keep-unbilled */
-    const deskOnly = n["desk-only"] > 0; /* plant:paddle-desk-only */
-    const lead = deskOnly ? 0 : keepKind("lead") ? null : capped("lead");
-    const desk = deskOnly ? (keepKind("desk-only") ? null : capped("desk-only")) : (keepKind("desk") ? null : capped("desk"));
-    if ((lead || 0) + (desk || 0) === 0) return held(c, "unbilled");
+    const capped = onTop ? n.seats : Math.min(n.seats, b.seats); /* plant:pay-billed-cap */
+    const keepUnbilled = r.origin === "rise" && r.wholeRise === true && !b.seen; /* plant:pay-rise-keep-unbilled */
+    const seats = keepUnbilled ? null : capped;
+    if ((seats || 0) === 0) return held(c, "unbilled");
     const subId = r.subscription;
-    /* An organisation typed on the provider's page, bound at the binding, names a team's new licence; a one-person licence ignores it. */
-    if (!deskOnly && typeof r.teamOrg === "string" && r.teamOrg) name = r.teamOrg;
+    /* An organisation typed on the provider's page, bound at the binding, names the new licence. */
+    if (typeof r.teamOrg === "string" && r.teamOrg) name = r.teamOrg;
 
     const buyer = await db.prepare("SELECT person, provider FROM persons WHERE code = ?1").bind(code).first();
     if (!buyer) return held(c, "unknown-code"); /* plant:paddle-code-known */
@@ -392,19 +386,17 @@ function makePayRoute(o) {
       + "OR EXISTS (SELECT 1 FROM person_desks d JOIN persons p ON p.person = d.person WHERE d.person = ?1 AND p.provider = a.provider AND d.org = a.org)) LIMIT 1")
       .bind(buyer.person, PERSON.length, PERSON).first()) return held(c, "managed"); /* plant:pay-managed */
     const end = r.periodEnd + GRACE_DAYS * DAY, endDay = dayOf(end), run = runId();
-    const k = { id, subId, code, row, lead, desk, deskOnly, end, endDay, tag, run, status: r.status, applied, origin: r.origin,
-      onTop: onTop ? { lead: deskOnly ? 0 : b.lead, desk: deskOnly ? b["desk-only"] : b.desk } : null,
-      subNow: { lead: n.lead, desk: deskOnly ? n["desk-only"] : n.desk } };
+    const k = { id, subId, code, row, seats, end, endDay, tag, run, status: r.status, applied, origin: r.origin,
+      onTop: onTop ? b.seats : null, subNow: n.seats };
     if (row) return knownSubscription(c, k);
-    /* A FIRST PURCHASE. The organisation: the buyer's lead seat, else their desk seat or desk sign-in (matching line 278's managed
-       check), else the buyer by name (core.mjs personOf). */
-    const seat = deskOnly ? null : await db.prepare("SELECT provider, org FROM seats WHERE person = ?1 ORDER BY (kind = 'lead') DESC LIMIT 1").bind(buyer.person).first() /* plant:pay-desk-org */
+    /* A FIRST PURCHASE. The organisation: the buyer's seat, else their desk sign-in (matching the managed check above), else the buyer by
+       name (core.mjs personOf). */
+    const seat = await db.prepare("SELECT provider, org FROM seats WHERE person = ?1").bind(buyer.person).first() /* plant:pay-desk-org */
       || await db.prepare("SELECT p.provider AS provider, d.org AS org FROM person_desks d JOIN persons p ON p.person = d.person WHERE d.person = ?1 AND d.org IS NOT NULL ORDER BY d.signed_at DESC LIMIT 1").bind(buyer.person).first(); /* plant:pay-desk-org-pd */
-    const orgPaid = deskOnly ? null
-      : await db.prepare("SELECT l.id AS id, l.owner AS owner FROM admits a JOIN licences l ON l.id = a.licence WHERE a.provider = ?1 AND a.org = ?2 "
+    const orgPaid = await db.prepare("SELECT l.id AS id, l.owner AS owner FROM admits a JOIN licences l ON l.id = a.licence WHERE a.provider = ?1 AND a.org = ?2 "
         + "AND l.trial_ends IS NULL AND l.refunded = 0 ORDER BY a.licence LIMIT 1").bind(seat ? seat.provider : buyer.provider, seat ? seat.org : PERSON + buyer.person).first();
-    const ownPaid = deskOnly || (!!orgPaid && orgPaid.owner === buyer.person) ? null
-      : await db.prepare("SELECT id FROM licences WHERE owner = ?1 AND desk_only = 0 AND trial_ends IS NULL AND refunded = 0 "
+    const ownPaid = !!orgPaid && orgPaid.owner === buyer.person ? null
+      : await db.prepare("SELECT id FROM licences WHERE owner = ?1 AND trial_ends IS NULL AND refunded = 0 "
         + "AND NOT EXISTS (SELECT 1 FROM admits a WHERE a.licence = licences.id AND substr(a.org, 1, ?2) <> ?3) ORDER BY id LIMIT 1")
         .bind(buyer.person, PERSON.length, PERSON).first();
     /* A TEAM IS ITS LEAD'S OWN (board 1000, decision 47, decision 45, held for a ruling): a buyer
@@ -416,37 +408,37 @@ function makePayRoute(o) {
 
     const OWNER = q => "(SELECT person FROM persons WHERE code = " + q(code) + ")";
     const tenant = {
-      provider: q => "COALESCE((SELECT provider FROM seats WHERE person = " + OWNER(q) + " ORDER BY (kind = 'lead') DESC LIMIT 1), (SELECT provider FROM persons WHERE code = " + q(code) + "))", /* plant:pay-desk-org-prov */
-      org: q => "COALESCE((SELECT org FROM seats WHERE person = " + OWNER(q) + " ORDER BY (kind = 'lead') DESC LIMIT 1), (SELECT org FROM person_desks WHERE person = " + OWNER(q) + " AND org IS NOT NULL ORDER BY signed_at DESC LIMIT 1), " + q(PERSON) + " || " + OWNER(q) + ")", /* plant:pay-desk-org-sql */
+      provider: q => "COALESCE((SELECT provider FROM seats WHERE person = " + OWNER(q) + "), (SELECT provider FROM persons WHERE code = " + q(code) + "))", /* plant:pay-desk-org-prov */
+      org: q => "COALESCE((SELECT org FROM seats WHERE person = " + OWNER(q) + "), (SELECT org FROM person_desks WHERE person = " + OWNER(q) + " AND org IS NOT NULL ORDER BY signed_at DESC LIMIT 1), " + q(PERSON) + " || " + OWNER(q) + ")", /* plant:pay-desk-org-sql */
     };
     /* The buyer's own licence admits the buyer by name alone, and is the one the buyer owns that admits no organisation. */
-    const org = deskOnly ? null : keepOwn ? { provider: tenant.provider, org: q => q(PERSON) + " || " + OWNER(q) } : tenant; /* plant:paddle-own-admits */
+    const org = keepOwn ? { provider: tenant.provider, org: q => q(PERSON) + " || " + OWNER(q) } : tenant; /* plant:paddle-own-admits */
     const ORG_PAID = q => "(SELECT a.licence FROM admits a JOIN licences l ON l.id = a.licence WHERE a.provider = " + tenant.provider(q) + " AND a.org = "
       + tenant.org(q) + " AND l.trial_ends IS NULL AND l.refunded = 0 ORDER BY a.licence LIMIT 1)";
-    const OWN_PAID = q => "(SELECT id FROM licences WHERE owner = " + OWNER(q) + " AND desk_only = 0 AND trial_ends IS NULL AND refunded = 0 "
+    const OWN_PAID = q => "(SELECT id FROM licences WHERE owner = " + OWNER(q) + " AND trial_ends IS NULL AND refunded = 0 "
       + "AND NOT EXISTS (SELECT 1 FROM admits a WHERE a.licence = licences.id AND substr(a.org, 1, " + q(PERSON.length) + ") <> " + q(PERSON) + ") ORDER BY id LIMIT 1)";
-    const made = attachStatements({ tag, run, now, code, deskOnly, org, noKey: NO_KEY, personPrefix: PERSON, personal: PERSONAL,
+    const made = attachStatements({ tag, run, now, code, org, noKey: NO_KEY, personPrefix: PERSON, personal: PERSONAL,
       paid: keepOwn ? OWN_PAID : undefined,
       /* The conditions read above, held again inside the statement that records the order (core.mjs's rule: nothing reads and
          then writes on a decision): the organisation's licence the buyer's own, or another's (or already owning one's own) for a licence of the buyer's own. */
-      orderWhere: (q, e) => (deskOnly ? "" : keepOwn ? "(EXISTS (SELECT 1 FROM licences WHERE id = " + ORG_PAID(q) + " AND owner IS NOT " + e.OWNER(q) + ") OR " + OWN_PAID(q) + " IS NOT NULL) AND " : "NOT EXISTS (SELECT 1 FROM licences WHERE id = " + e.PAID(q) + " AND owner IS NOT " + e.OWNER(q) + ") AND ") /* plant:paddle-second-buyer-sql */
+      orderWhere: (q, e) => (keepOwn ? "(EXISTS (SELECT 1 FROM licences WHERE id = " + ORG_PAID(q) + " AND owner IS NOT " + e.OWNER(q) + ") OR " + OWN_PAID(q) + " IS NOT NULL) AND " : "NOT EXISTS (SELECT 1 FROM licences WHERE id = " + e.PAID(q) + " AND owner IS NOT " + e.OWNER(q) + ") AND ") /* plant:paddle-second-buyer-sql */
         + "NOT EXISTS (SELECT 1 FROM pay_subs WHERE provider = " + q(p.name) + " AND sub = " + q(subId) + ")"
         + " AND NOT EXISTS (SELECT 1 FROM pay_subs WHERE licence = " + e.PAID(q) + " AND " + payingWhere() + ")", /* plant:pay-one-subscription */
       /* The subscription is new here, so it held nothing before: its seats are added whole, after any passed cancelled subscriptions
          are settled; one whose paid time has run out holds no seat anybody pays for, so it starts from this purchase's (a sole
          subscription's cancel leaves its seats to lapse with it(review 6)). */
-      raise: q => (deskOnly ? "" : "lead_seats = CASE WHEN paid_until <= " + q(now) + " THEN " + q(Math.max(1, lead)) + " WHEN " + subOnlyExpr("") + " THEN MAX(1, COALESCE((SELECT SUM(lead_seats) FROM " + liveSubsWhere("licences.id", q(now)) + "), 0) + " + q(lead) + ") ELSE lead_seats + " + q(lead) + " END, ") + "seats = CASE WHEN paid_until <= " + q(now) + " THEN " + q(Math.max(1, desk)) + " WHEN " + subOnlyExpr("") + " THEN MAX(1, COALESCE((SELECT SUM(seats) FROM " + liveSubsWhere("licences.id", q(now)) + "), 0) + " + q(desk) + ") ELSE seats + " + q(desk) + " END, " /* plant:pay-raise-lapsed */
+      raise: q => "seats = CASE WHEN paid_until <= " + q(now) + " THEN " + q(Math.max(1, seats)) + " WHEN " + subOnlyExpr("") + " THEN MAX(1, COALESCE((SELECT SUM(seats) FROM " + liveSubsWhere("licences.id", q(now)) + "), 0) + " + q(seats) + ") ELSE seats + " + q(seats) + " END, " /* plant:pay-raise-lapsed */
         + "paid_until = MAX(paid_until, " + q(end) + "), updates_until = MAX(updates_until, " + q(endDay) + ")",
-      fresh: { org: name, seats: q => q(Math.max(1, desk)), leadSeats: q => q(Math.max(1, lead)), paidUntil: q => q(end), updatesUntil: q => q(endDay), invoicedUntil: q => q(0), invoicedUpdatesUntil: q => q(null),
-        orgDesks: deskOnly ? undefined : q => q(ORG_DESKS_DEFAULT ? 1 : 0) } });
+      fresh: { org: name, seats: q => q(Math.max(1, seats)), paidUntil: q => q(end), updatesUntil: q => q(endDay), invoicedUntil: q => q(0), invoicedUpdatesUntil: q => q(null),
+        orgDesks: q => q(ORG_DESKS_DEFAULT ? 1 : 0) } });
     const E = made.expr;
     /* Settle any passed cancelled subscriptions on a still-paid licence, and zero all rows on a lapsed licence, before raise runs. */
-    made.statements.splice(1, 0, ...settleStatements(E.PAID, now, E.G), statement(q => "UPDATE pay_subs SET seats = 0, lead_seats = 0, updated_at = " + q(now) + " WHERE licence = " + E.PAID(q)
+    made.statements.splice(1, 0, ...settleStatements(E.PAID, now, E.G), statement(q => "UPDATE pay_subs SET seats = 0, updated_at = " + q(now) + " WHERE licence = " + E.PAID(q)
       + " AND (SELECT paid_until FROM licences WHERE id = " + E.PAID(q) + ") <= " + q(now) + " AND " + E.G(q)));
-    const sub = statement(q => "INSERT INTO pay_subs (provider, sub, licence, person, lead_seats, seats, paid_until, status, txn, updated_at) SELECT "
-      + [q(p.name), q(subId), E.L(q), E.OWNER(q), q(lead), q(desk), q(end), q(r.status), q(id), q(now)].join(", ") + " WHERE " + E.G(q) + " ON CONFLICT (provider, sub) DO NOTHING");
+    const sub = statement(q => "INSERT INTO pay_subs (provider, sub, licence, person, seats, paid_until, status, txn, updated_at) SELECT "
+      + [q(p.name), q(subId), E.L(q), E.OWNER(q), q(seats), q(end), q(r.status), q(id), q(now)].join(", ") + " WHERE " + E.G(q) + " ON CONFLICT (provider, sub) DO NOTHING");
     /* The first payment begins the subscription's first period (knownSubscription's "WHAT THIS PAYMENT PAID FOR"). */
-    const part = statement(q => "UPDATE orders SET sub = " + q(subId) + ", part_of = " + q(id) + ", lead_added = " + q(lead) + ", desk_added = " + q(desk) + ", ends = " + q(end)
+    const part = statement(q => "UPDATE orders SET sub = " + q(subId) + ", part_of = " + q(id) + ", desk_added = " + q(seats) + ", ends = " + q(end)
       + ", given_back = 0 WHERE tag = " + q(tag) + " AND run = " + q(run) + " AND " + E.G(q));
     await db.batch(bound(db, made.statements.concat([sub, part])).concat([eventStatement(c, q => "CASE WHEN " + E.G(q) + " THEN " + q(applied) + " "
       + "WHEN EXISTS (SELECT 1 FROM orders WHERE tag = " + q(tag) + ") THEN 'once' "
@@ -467,14 +459,13 @@ function makePayRoute(o) {
      A rise for a subscription already refunded restores nothing, held and listed; a renewal is not that hold (review 4, finding 8). */
   async function knownSubscription(c, k) {
     const { db, p, now } = c;
-    const lic = await db.prepare("SELECT desk_only, refunded, trial_ends FROM licences WHERE id = ?1").bind(k.row.licence).first();
+    const lic = await db.prepare("SELECT refunded, trial_ends FROM licences WHERE id = ?1").bind(k.row.licence).first();
     /* A NEW PERIOD PAID AFTER A REFUND (review 6): the key reads only, so a refund cannot stop the provider renewing,
        and a renewal held "licence-ended" took a customer's money for nothing. A licence this subscription's own refund ended (its row
        "refunded") is given back by the subscription's renewal of a later period: its seats the renewal's, listed "restored" for review.
        A licence ended any other way (refund-licence.mjs, an operator's act) stays ended, and so does one renewed for the refunded period. */
     const restore = !!lic && lic.refunded === 1 && lic.trial_ends === null && k.row.status === "refunded" && k.origin === "renewal" && k.end > k.row.paid_until; /* plant:pay-restore */
     if (!lic || (lic.refunded && !restore) || lic.trial_ends !== null) return held(c, "licence-ended");
-    if ((lic.desk_only === 1) !== k.deskOnly) return held(c, "kind-changed");
     /* A rise after this subscription's own refund (review 4, finding 8): the licence may still be live from another subscription,
        and the rise would put seats back on a payment the customer has been given back. A renewal is not held here. */
     if (k.origin === "rise" && k.row.status === "refunded") return held(c, "refunded-subscription"); /* plant:pay-refunded-rise */
@@ -486,8 +477,8 @@ function makePayRoute(o) {
       return held(c, "second-subscription"); /* plant:pay-recovered-second */
     const R = (q, col) => "(SELECT " + col + " FROM pay_subs WHERE provider = " + q(p.name) + " AND sub = " + q(k.subId) + ")";
     const G = q => "EXISTS (SELECT 1 FROM orders WHERE tag = " + q(k.tag) + " AND run = " + q(k.run) + ")";
-    /* The counts this payment buys: the subscription's, capped by what it billed, or kept from pay_subs where a whole rise or reduction
-       left that kind off its invoice, or for a rise billed on top, by what was held. An earlier period, or an older notice below the
+    /* The seats this payment buys: the subscription's, capped by what it billed, or kept from pay_subs where a whole rise or reduction
+       left them off its invoice, or for a rise billed on top, by what was held. An earlier period, or an older notice below the
        subscription's present items while those items are still what this period holds, keeps the count already held. In the period
        already paid, the count is the higher of what is held and what the notice names, so an addition lands and a reduction waits.
        A later period's payment carries its own count, lower or higher. */
@@ -498,8 +489,7 @@ function makePayRoute(o) {
       const carried = "CASE WHEN " + q(k.end) + " > " + R(q, "paid_until") + " THEN " + noticeSql + " ELSE MAX(" + held + ", " + noticeSql + ") END"; /* plant:pay-seat-carry */
       return "CASE WHEN " + earlier + behind + " THEN " + held + " ELSE " + carried + " END"; /* plant:pay-seat-kept */
     };
-    const LEAD = q => keptSeat(q, "lead_seats", k.lead === null ? R(q, "lead_seats") : k.onTop ? "MIN(" + q(k.lead) + ", " + R(q, "lead_seats") + " + " + q(k.onTop.lead) + ")" : q(k.lead), k.lead, k.subNow.lead);
-    const DESK = q => keptSeat(q, "seats", k.desk === null ? R(q, "seats") : k.onTop ? "MIN(" + q(k.desk) + ", " + R(q, "seats") + " + " + q(k.onTop.desk) + ")" : q(k.desk), k.desk, k.subNow.desk); /* plant:pay-rise-on-top */
+    const DESK = q => keptSeat(q, "seats", k.seats === null ? R(q, "seats") : k.onTop !== null ? "MIN(" + q(k.seats) + ", " + R(q, "seats") + " + " + q(k.onTop) + ")" : q(k.seats), k.seats, k.subNow); /* plant:pay-rise-on-top */
     const exSub = q => "(provider = " + q(p.name) + " AND sub = " + q(k.subId) + ")";
     /* Whether this payment begins a period: a renewal of the same or a later end, a rise only past the period's end (review 6). */
     const BEGINS = q => "(" + q(k.end) + (k.origin === "rise" ? " > " : " >= ") + R(q, "paid_until") + ")"; /* plant:pay-rise-begins */
@@ -515,17 +505,19 @@ function makePayRoute(o) {
          than none. An older period's late notice is a part of nothing, and its refund is held "not-current-period" as before. */
       statement(q => "UPDATE orders SET sub = " + q(k.subId) + ", ends = " + q(k.end) + ", given_back = 0, part_of = CASE WHEN " + BEGINS(q) + " THEN " + q(k.id)
         + (k.origin === "rise" ? " ELSE " + R(q, "txn") /* plant:pay-rise-part */ : " ELSE NULL") + " END, "
-        + "lead_added = CASE WHEN " + BEGINS(q) + " THEN " + LEAD(q) + (k.origin === "rise" ? " ELSE MAX(0, " + LEAD(q) + " - " + R(q, "lead_seats") + ")" : " ELSE NULL") + " END, "
         + "desk_added = CASE WHEN " + BEGINS(q) + " THEN " + DESK(q) + (k.origin === "rise" ? " ELSE MAX(0, " + DESK(q) + " - " + R(q, "seats") + ")" : " ELSE NULL") + " END"
+        /* A RISE'S OWN COUNT, by which a refund orders the period's rises (migrations/0051_rise_count.sql): what its own invoice bills whole, or,
+           for a rise billed on top, the count it brought what was held to. */
+        + (k.origin === "rise" ? ", rose_to = CASE WHEN " + BEGINS(q) + " THEN NULL ELSE " + (k.seats !== null && k.onTop === null ? q(k.seats) : DESK(q)) + " END" : "") /* plant:pay-rise-own-count */
         + " WHERE tag = " + q(k.tag) + " AND run = " + q(k.run)),
       ...settleStatements(q => R(q, "licence"), now, G, { provider: p.name, sub: k.subId }), /* plant:pay-settle-except */
       /* Given back: its counts are this renewal's, not the floor of one the refund left, and the subscription's contribution is set to
          them first, so the seat difference below moves nothing more. */
-      ...(restore ? [statement(q => "UPDATE licences SET refunded = 0, refunded_at = NULL, seats = MAX(1, " + DESK(q) + ")" + (k.deskOnly ? "" : ", lead_seats = MAX(1, " + LEAD(q) + ")")
+      ...(restore ? [statement(q => "UPDATE licences SET refunded = 0, refunded_at = NULL, seats = MAX(1, " + DESK(q) + ")"
         + " WHERE id = " + R(q, "licence") + " AND refunded = 1 AND " + R(q, "status") + " = 'refunded' AND " + G(q)),
-      statement(q => "UPDATE pay_subs SET seats = " + DESK(q) + ", lead_seats = " + LEAD(q) + " WHERE provider = " + q(p.name) + " AND sub = " + q(k.subId)
+      statement(q => "UPDATE pay_subs SET seats = " + DESK(q) + " WHERE provider = " + q(p.name) + " AND sub = " + q(k.subId)
         + " AND status = 'refunded' AND " + G(q))] : []),
-      statement(q => "UPDATE licences SET " + (k.deskOnly ? "" : "lead_seats = CASE WHEN " + subOnlyExpr("") + " THEN MAX(1, " + liveOther(q, "lead_seats") + " + " + LEAD(q) + ") ELSE MAX(1, lead_seats + " + LEAD(q) + " - " + R(q, "lead_seats") + ") END, ") /* plant:pay-live-lead */
+      statement(q => "UPDATE licences SET "
         + "seats = CASE WHEN " + subOnlyExpr("") + " THEN MAX(1, " + liveOther(q, "seats") + " + " + DESK(q) + ") ELSE MAX(1, seats + " + DESK(q) + " - " + R(q, "seats") + ") END, " /* plant:paddle-seat-diff */
         + "paid_until = MAX(paid_until, " + q(k.end) + "), updates_until = MAX(updates_until, " + q(k.endDay) + ") " /* plant:paddle-paid-max */
         + "WHERE id = " + R(q, "licence") + " AND " + G(q)),
@@ -534,7 +526,7 @@ function makePayRoute(o) {
         + "), 0)) WHERE tag = " + q(k.tag) + " AND run = " + q(k.run)),
       /* THE PERIOD'S PAYMENT (review 6): txn names the payment that began the current period. A renewal of the same or a
          later end takes it; a rise bills inside a period already bought, so it takes it only where it reaches past that period's end. */
-      statement(q => "UPDATE pay_subs SET lead_seats = " + LEAD(q) + ", seats = " + DESK(q) + ", txn = CASE WHEN " + q(k.end) + (k.origin === "rise" ? " > " : " >= ") + "paid_until THEN " /* plant:pay-rise-txn */
+      statement(q => "UPDATE pay_subs SET seats = " + DESK(q) + ", txn = CASE WHEN " + q(k.end) + (k.origin === "rise" ? " > " : " >= ") + "paid_until THEN " /* plant:pay-rise-txn */
         + q(k.id) + " ELSE txn END, paid_until = MAX(paid_until, " + q(k.end) + "), status = " + q(k.status) + ", updated_at = " + q(now)
         + " WHERE provider = " + q(p.name) + " AND sub = " + q(k.subId) + " AND " + G(q)),
     ]).concat([eventStatement(c, q => "CASE WHEN " + G(q) + " THEN " + q(restore ? "restored" : k.applied) + " "
@@ -586,13 +578,24 @@ function makePayRoute(o) {
   /* ---- a refund, or a chargeback lost ---------------------------------------------------------------------------------- */
 
   async function refund(c, id) {
-    const { db, p, cfg, now } = c;
+    const { p, cfg } = c;
     const a = await p.readRefund(io, cfg, id, c.what);
     c.sub = a.subscription; /* plant:pay-refund-sub */
     if (a.held) return held(c, a.held);
     if (a.listed) { await eventRow(c, a.listed).run(); return done(); }
-    const subId = a.subscription, txn = a.payment, tag = p.name + ":" + id, run = runId();
-    const row = await db.prepare("SELECT licence, txn, status, seats, lead_seats, paid_until, updated_at FROM pay_subs WHERE provider = ?1 AND sub = ?2").bind(p.name, subId).first();
+    const subId = a.subscription, txn = a.payment, tag = p.name + ":" + id;
+    /* A REFUND THAT LOSES ITS WRITE CONDITION (the cold review's finding 1: a status update landed between its read and its batch) is read
+       again and applied afresh, and where that keeps failing nothing is recorded and the route answers a fault, so the provider's next
+       delivery of the same event is handled rather than ignored as seen. */
+    for (let tries = 1; ; tries++) {
+      const r = await refundOnce(c, a, subId, txn, tag, runId());
+      if (r !== CHANGED) return r;
+      if (tries >= REFUND_TRIES) throw retry("refund changed");
+    }
+  }
+  async function refundOnce(c, a, subId, txn, tag, run) {
+    const { db, p, now } = c;
+    const row = await db.prepare("SELECT licence, txn, status, seats, paid_until, updated_at FROM pay_subs WHERE provider = ?1 AND sub = ?2").bind(p.name, subId).first();
     /* A REFUND OF A PAYMENT NOT STORED HERE is held as "payment-unknown", apart from an older period's: it changes nothing now, and
        the payment, when it arrives, reads the refund back and grants nothing (readPayment, review 6). */
     const unknown = async () => !await db.prepare("SELECT 1 AS o FROM orders WHERE tag = ?1").bind(p.name + ":" + txn).first();
@@ -606,7 +609,7 @@ function makePayRoute(o) {
        less its period's standing rises. Nothing standing: the subscription is given back whole, as before (status "refunded", and the licence
        ended where it is the sole source). A payment that is a part of no period here (an older period's late notice, a rise paid before
        0029) is held "not-current-period" or "refund-rise" as before. */
-    const parts = ((await db.prepare("SELECT tag, part_of, lead_added, desk_added, ends, given_back FROM orders WHERE sub = ?1 AND part_of IS NOT NULL "
+    const parts = ((await db.prepare("SELECT tag, part_of, desk_added, rose_to, ends, given_back FROM orders WHERE sub = ?1 AND part_of IS NOT NULL "
       + "AND substr(tag, 1, ?2) = ?3").bind(subId, (p.name + ":").length, p.name + ":").all()).results || []).map(o => Object.assign({}, o, { id: o.tag.slice(p.name.length + 1) }));
     const mine = parts.find(o => o.id === txn);
     const period = row.txn === txn;
@@ -615,7 +618,7 @@ function makePayRoute(o) {
     if (row.status === "refunded" || (!!mine && mine.given_back === 1)) { await eventRow(c, "once").run(); return done(); } /* plant:pay-refund-period-once */
     const back = o => o.given_back === 1 || o.id === txn;
     const periods = parts.filter(o => o.part_of === o.id);
-    if (!periods.some(o => o.id === row.txn)) periods.push({ id: row.txn, part_of: row.txn, lead_added: null, desk_added: null, ends: row.paid_until, given_back: 0 });
+    if (!periods.some(o => o.id === row.txn)) periods.push({ id: row.txn, part_of: row.txn, desk_added: null, ends: row.paid_until, given_back: 0 });
     const holding = per => {
       const of = parts.filter(o => o.part_of === per.id && o.id !== per.id);
       const rises = of.filter(o => !back(o));
@@ -625,13 +628,21 @@ function makePayRoute(o) {
       const inRow = of.filter(o => o.given_back !== 1);
       const own = (col, rowCol) => (back(per) ? 0 : Number.isSafeInteger(per[col]) ? per[col] : per.id === row.txn ? Math.max(0, row[rowCol] - sum(inRow, col)) : 0); /* plant:pay-refund-legacy */
       const ends = Math.max(Number.isSafeInteger(per.ends) ? per.ends : row.paid_until, ...rises.map(o => (Number.isSafeInteger(o.ends) ? o.ends : 0)));
-      return { id: per.id, lead: own("lead_added", "lead_seats") + sum(rises, "lead_added"), desk: own("desk_added", "seats") + sum(rises, "desk_added"), ends: Math.min(ends, row.paid_until) };
+      /* EACH RISE ITS OWN SEATS (the cold review's finding 3): where every rise of the period kept its own count, they are ordered by it from the
+         period's count, given back or not, and each holds the seats between it and the next lower, whichever arrived first; else what each found held. */
+      const base = Number.isSafeInteger(per.desk_added) ? per.desk_added : per.id === row.txn ? Math.max(0, row.seats - sum(inRow, "desk_added")) : 0;
+      const added = new Map(of.map(o => [o.id, Number.isSafeInteger(o.desk_added) ? o.desk_added : 0]));
+      if (of.every(o => Number.isSafeInteger(o.rose_to))) { /* plant:pay-refund-own-count */
+        let top = base;
+        for (const o of of.slice().sort((x, y) => x.rose_to - y.rose_to || (x.id < y.id ? -1 : 1))) { added.set(o.id, Math.max(0, o.rose_to - top)); top = Math.max(top, o.rose_to); }
+      }
+      return { id: per.id, seats: own("desk_added", "seats") + rises.reduce((n, o) => n + added.get(o.id), 0), ends: Math.min(ends, row.paid_until) };
     };
     const holdings = periods.map(holding), latest = Math.max(...holdings.map(h => h.ends));
     /* A period stands while its time runs. The latest period's grace is a late renewal's due and counts (H1 of the re-read); a period a
        later one superseded stands only while its own paid time runs, never on seats a later period's refund took back (S23d, S23e). */
-    const stand = holdings.filter(h => (h.ends >= latest ? h.ends : h.ends - GRACE_DAYS * DAY) > now && h.lead + h.desk > 0).sort((x, y) => y.ends - x.ends)[0] || null; /* plant:pay-refund-stands */
-    const left = stand ? { lead: Math.min(stand.lead, row.lead_seats), desk: Math.min(stand.desk, row.seats), until: stand.ends, txn: stand.id } : null;
+    const stand = holdings.filter(h => (h.ends >= latest ? h.ends : h.ends - GRACE_DAYS * DAY) > now && h.seats > 0).sort((x, y) => y.ends - x.ends)[0] || null; /* plant:pay-refund-stands */
+    const left = stand ? { seats: Math.min(stand.seats, row.seats), until: stand.ends, txn: stand.id } : null; /* plant:pay-refund-one-count */
     const G = q => "EXISTS (SELECT 1 FROM orders WHERE tag = " + q(tag) + " AND run = " + q(run) + ")";
     const R = (q, col) => "(SELECT " + col + " FROM pay_subs WHERE provider = " + q(p.name) + " AND sub = " + q(subId) + ")";
     const others = q => "FROM pay_subs o WHERE o.licence = licences.id AND NOT (o.provider = " + q(p.name) + " AND o.sub = " + q(subId) + ")";
@@ -641,11 +652,11 @@ function makePayRoute(o) {
     const sole = q => (left ? "0 AND " : "") + "substr(key_hash, 1, 7) IN ('paddle:', 'stripe:') AND COALESCE(invoiced_until, 0) = 0 "
       + "AND NOT EXISTS (SELECT 1 " + others(q) + " AND o.status <> 'refunded' AND o.paid_until > " + q(now) + ")"; /* plant:paddle-sole */
     const L = q => R(q, "licence");
-    const LEFT = (q, col) => q(left ? (col === "seats" ? left.desk : left.lead) : 0);
-    const OFF = (q, col) => R(q, col) + " - " + LEFT(q, col);
+    const LEFT = q => q(left ? left.seats : 0);
+    const OFF = q => R(q, "seats") + " - " + LEFT(q);
     const KEPT_UNTIL = q => q(left ? left.until : 0);
     /* Read, then written only if the row and this payment's order are as read (core.mjs's rule: nothing reads and then writes on a decision). */
-    const same = q => "provider = " + q(p.name) + " AND sub = " + q(subId) + " AND txn = " + q(row.txn) + " AND seats = " + q(row.seats) + " AND lead_seats = " + q(row.lead_seats)
+    const same = q => "provider = " + q(p.name) + " AND sub = " + q(subId) + " AND txn = " + q(row.txn) + " AND seats = " + q(row.seats)
       + " AND paid_until = " + q(row.paid_until) + " AND updated_at = " + q(row.updated_at) + " AND status <> 'refunded' AND NOT EXISTS (SELECT 1 FROM orders WHERE tag = "
       + q(p.name + ":" + txn) + " AND given_back = 1)";
     await db.batch(bound(db, [
@@ -653,8 +664,7 @@ function makePayRoute(o) {
         + " WHERE EXISTS (SELECT 1 FROM pay_subs WHERE " + same(q) + ") ON CONFLICT (tag) DO NOTHING"), /* plant:paddle-refund-once */
       ...settleStatements(L, now, G),
       statement(q => "UPDATE licences SET refunded = 1, refunded_at = COALESCE(refunded_at, " + q(now) + ") WHERE id = " + L(q) + " AND " + G(q) + " AND " + sole(q)),
-      statement(q => "UPDATE licences SET seats = CASE WHEN " + subOnlyExpr("") + " THEN MAX(1, COALESCE((SELECT SUM(seats) FROM " + liveSubsWhere("licences.id", q(now), exThis(q)) + "), 0) + " + LEFT(q, "seats") + ") ELSE MAX(1, seats - (" + OFF(q, "seats") + ")) END, "
-        + "lead_seats = CASE WHEN " + subOnlyExpr("") + " THEN MAX(1, COALESCE((SELECT SUM(lead_seats) FROM " + liveSubsWhere("licences.id", q(now), exThis(q)) + "), 0) + " + LEFT(q, "lead_seats") + ") ELSE MAX(1, lead_seats - (" + OFF(q, "lead_seats") + ")) END "
+      statement(q => "UPDATE licences SET seats = CASE WHEN " + subOnlyExpr("") + " THEN MAX(1, COALESCE((SELECT SUM(seats) FROM " + liveSubsWhere("licences.id", q(now), exThis(q)) + "), 0) + " + LEFT(q) + ") ELSE MAX(1, seats - (" + OFF(q) + ")) END "
         + "WHERE id = " + L(q) + " AND " + G(q)),
       /* Where the licence stays, its dates are what the sources still paying cover (never leave a date that
          no remaining payment covers; the updates go with it too, since the money for that period went back): the
@@ -665,8 +675,8 @@ function makePayRoute(o) {
         + "updates_until = MIN(updates_until, MAX(COALESCE(invoiced_updates_until, ''), COALESCE((SELECT MAX(date(o.paid_until / 1000, 'unixepoch')) " + others(q)
         + " AND o.status <> 'refunded'), ''), " + (left ? "date(" + KEPT_UNTIL(q) + " / 1000, 'unixepoch')" : "'1970-01-01'") + ", '1970-01-01')) " /* plant:paddle-refund-updates */
         + "WHERE id = " + L(q) + " AND refunded = 0 AND " + G(q)), /* plant:paddle-refund-date */
-      statement(q => "UPDATE pay_subs SET " + (left ? "seats = " + q(left.desk) + ", lead_seats = " + q(left.lead) + ", paid_until = " + q(left.until) + ", txn = " + q(left.txn)
-        : "seats = 0, lead_seats = 0, status = 'refunded'") + ", updated_at = " + q(now) + " WHERE provider = " + q(p.name) + " AND sub = " + q(subId) + " AND " + G(q)),
+      statement(q => "UPDATE pay_subs SET " + (left ? "seats = " + q(left.seats) + ", paid_until = " + q(left.until) + ", txn = " + q(left.txn)
+        : "seats = 0, status = 'refunded'") + ", updated_at = " + q(now) + " WHERE provider = " + q(p.name) + " AND sub = " + q(subId) + " AND " + G(q)),
       /* This payment marked given back, on its own order, written where its purchase left none (an attach). */
       statement(q => "INSERT INTO orders (tag, run, at, licence, sub, part_of, given_back) SELECT " + q(p.name + ":" + txn) + ", " + q(run) + ", " + q(now) + ", " + L(q) + ", " + q(subId)
         + ", " + q(txn) + ", 1 WHERE " + G(q) + " ON CONFLICT (tag) DO UPDATE SET given_back = 1"), /* plant:pay-refund-given-back */
@@ -675,8 +685,9 @@ function makePayRoute(o) {
         + "), 0)) WHERE tag = " + q(tag) + " AND run = " + q(run)),
     ]).concat([eventStatement(c, q => "CASE WHEN " + G(q) + " AND (SELECT refunded FROM licences WHERE id = " + L(q) + ") = 1 THEN 'applied' "
       + "WHEN " + G(q) + " AND " + R(q, "status") + " <> 'refunded' THEN 'refund-part' "
-      + "WHEN " + G(q) + " THEN 'refund-one-source' WHEN EXISTS (SELECT 1 FROM orders WHERE tag = " + q(tag) + ") THEN 'once' ELSE 'held:changed' END")]));
-    return done();
+      + "WHEN " + G(q) + " THEN 'refund-one-source' WHEN EXISTS (SELECT 1 FROM orders WHERE tag = " + q(tag) + ") THEN 'once' ELSE NULL END")])); /* plant:pay-refund-changed */
+    const recorded = await db.prepare("SELECT 1 AS r FROM pay_events WHERE provider = ?1 AND event_id = ?2").bind(p.name, c.ev.id).first();
+    return recorded ? done() : CHANGED;
   }
 
   /* ---- a binding, where a provider names the buyer only at checkout ---------------------------------------------------- */
@@ -747,13 +758,14 @@ function makePayRoute(o) {
  * the answer and outside every signature, as `trials` is; each key absent where it has nothing to say, so an answer to anyone who has
  * paid nothing is byte for byte as before.
  *
- *   pays   {team?, deskOnly?}, each {provider, portal?}: a licence of that kind this person owns that a paying subscription (active or
+ *   pays   {team}, {provider, portal?}: a licence this person owns that a paying subscription (active or
  *          trialing) holds, the licence neither refunded nor a trial, whatever its paid date (ownedPayingWhere): the hold's own condition,
  *          so a named owner who did not buy the subscription, and a licence lapsed while its subscription still pays, are told. ONE SUBSCRIPTION PER
  *          LICENCE: such a person buys more seats as a change of quantity
  *          on that subscription, which the route applies to the same licence as a renewal's seats (knownSubscription, a rise), never by
  *          a second checkout, which it holds "second-subscription". `portal` is where that change is made, the provider's own customer
- *          portal as the deployment configures it (pay-stripe.mjs stripePortal), absent where none is.
+ *          portal as the deployment configures it (pay-stripe.mjs stripePortal), absent where none is and for an owner who took the licence
+ *          (owner/take) and is not the subscription's payer, who is told `previousOwner: true` and `until`, the licence's paid date (ms), instead.
  *   held   [{kind, provider, at}], newest first, at most BUYER_HELD_MAX: a payment the route holds naming this person (its row's person,
  *          eventStatement), newest per subscription, within HELD_SHOWN_DAYS and not yet settled, settled meaning a later refund of that
  *          subscription or a later payment of it applied (a cancel moves no money, so it settles nothing held), or an operator attach that records
@@ -771,14 +783,18 @@ const HELD_SHOWN_DAYS = 30, PENDING_MS = 3600000, BUYER_HELD_MAX = 5; /* plant:b
 const BUYER_KINDS = Object.freeze({ "second-subscription": "already-pays", managed: "managed" });
 async function buyerFacts(db, person, now, portals) {
   if (!db || typeof person !== "string" || !person || !Number.isSafeInteger(now)) return {};
-  const paying = (await db.prepare("SELECT s.provider AS provider, l.desk_only AS desk_only FROM pay_subs s JOIN licences l ON l.id = s.licence WHERE "
+  const paying = (await db.prepare("SELECT s.provider AS provider, s.person AS payer, l.paid_until AS until, "
+    + "EXISTS (SELECT 1 FROM admin_acts a WHERE a.licence = l.id AND a.act = 'owner/take' AND a.actor = ?1) AS took " /* plant:buyer-took */
+    + "FROM pay_subs s JOIN licences l ON l.id = s.licence WHERE "
     + ownedPayingWhere("s", "l", "?1") + " ORDER BY l.paid_until DESC, l.id DESC LIMIT 8").bind(person).all()).results || []; /* plant:buyer-pays */
   const pays = {};
   for (const r of paying) {
-    const kind = r.desk_only === 1 ? "deskOnly" : "team";
-    if (pays[kind]) continue;
-    const portal = portals && typeof portals[r.provider] === "string" ? portals[r.provider] : null;
-    pays[kind] = Object.assign({ provider: r.provider }, portal ? { portal } : {});
+    if (pays.team) continue;
+    /* An owner who took the licence (owner/take) and did not buy its subscription is told the date it is paid to, on the previous owner's
+       account, and pointed at no portal; any other owner, one the operator attached included, keeps the portal. */
+    const own = r.payer === person || !r.took; /* plant:buyer-payer-portal */
+    const portal = own && portals && typeof portals[r.provider] === "string" ? portals[r.provider] : null;
+    pays.team = Object.assign({ provider: r.provider }, portal ? { portal } : {}, own ? {} : { previousOwner: true, until: r.until }); /* plant:buyer-previous-owner */
   }
   const holds = (await db.prepare("SELECT e.provider AS provider, e.sub AS sub, e.outcome AS outcome, e.at AS at FROM pay_events e "
     + "WHERE e.person = ?1 AND e.act = 'payment' AND e.outcome LIKE 'held:%' AND e.at > ?2 " /* plant:buyer-held */

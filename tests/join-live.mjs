@@ -62,7 +62,7 @@ function seatOf(id, pub) {
   const issued = Date.now() - 60000;
   const via = L.createTestDelegation({ key: { id: SVC_ID, pub: SVC_PUB }, may: ["licence", "relay-grant"], from: issued - 60 * DAY,
     until: issued + 300 * DAY }, ROOT_KEY.privateKey, "etiuda-root-test");
-  const c = { kind: "etiuda-seat-certificate", format: 1, licence: REF, desk: pub, person: PERSON, code: CODE,
+  const c = { kind: "etiuda-seat-certificate", format: 1, licence: REF, desk: pub, person: PERSON, mark: "4d".repeat(32),
     issued, until: issued + 30 * DAY, via, sig: { alg: "Ed25519", keyId: SVC_ID } };
   c.sig.value = crypto.sign(null, Buffer.from(Q.seatCertBytes(c)), SVC.privateKey).toString("hex");
   return { format: 2, desk: id, certificate: c };
@@ -102,7 +102,6 @@ async function checkLive() {
   fs.writeFileSync(keyAt, JSON.stringify(lead, null, 1) + "\n");
   const teamKey = crypto.randomBytes(32);
   let team = newTeam({ catalogs: ["quay-lamps"], lead: { keyId: lead.keyId, public: lead.public } });
-  /* On the relay (was: a team kept for a shared folder, which Studio no longer admits at; the folder team's removal). */
   team = withChannel(team, { kind: "relay", rt: "7e".repeat(16), url: "https://etiuda.dev" }, { format: 1, kind: "etiuda-ring", keys: [] });
   team = withRecovery(team, teamKey, PASS);
   team = (await writeTeam(share0, team, { key: keyAt, passphrase: PASS })).team;

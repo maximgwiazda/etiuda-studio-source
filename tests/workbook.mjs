@@ -190,8 +190,8 @@ async function main(argv) {
      pass 3, item 32). One cell of 96 MB of spaces packs to about 100 KB; the lying copy is the
      same file with its directory saying the sheet is 1 KB. */
   const one = oneColumn(["Ustuma"]);
-  const small = book([{ name: "Cards", rows: one.rows }], one.strings);
-  const packed = book([{ name: "Cards", rows: [{ r: 1, cells: [one.rows[0].cells[0],
+  const small = book([{ name: "Replies", rows: one.rows }], one.strings);
+  const packed = book([{ name: "Replies", rows: [{ r: 1, cells: [one.rows[0].cells[0],
     { ref: "B1", inline: " ".repeat(96 * 1024 * 1024) }] }] }], one.strings);
   const honest = refusalOf(() => readWorkbook(packed));
   check(packed.length < 1024 * 1024 && honest && /unpacks to more than/.test(honest.message)

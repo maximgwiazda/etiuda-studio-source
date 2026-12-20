@@ -205,7 +205,6 @@
   "tests/call-shape.mjs": 0,
   "tests/card-intents.mjs": 0,
   "tests/card-life-wiring.mjs": 0,
-  "tests/checks-promise-line.mjs": 0,
   "tests/commitment.mjs": 0,
   "tests/control-bytes.mjs": 0,
   "tests/copy-screen.mjs": 0,

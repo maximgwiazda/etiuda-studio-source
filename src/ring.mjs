@@ -32,8 +32,8 @@
  * ring` is the other door, for a lead who knows the id before the first publication or who is
  * writing a ring for a catalog published elsewhere.
  *
- * THE RING BESIDE THE CATALOG IS AS TRUSTWORTHY AS THE SHARE. Anybody who can replace the .ec on
- * a share can replace the ring beside it. A desk outside any team reads this one file in its own
+ * THE RING BESIDE THE CATALOG IS AS TRUSTWORTHY AS THE FOLDER. Anybody who can replace the .ec in
+ * a folder can replace the ring beside it. A desk outside any team reads this one file in its own
  * catalog folder and trusts what it lists; a desk that has joined a team trusts the lead key it
  * pinned when it joined, and the ring adds nothing for it (the engine's catalogLeadOk, and its
  * badge too once the engine's trust-pin lands). Nobody carries this file by hand.
@@ -133,14 +133,14 @@ async function entryFor(read, catalogId, note) {
  *
  * MERGING IS APPENDING, AND THAT IS THE WHOLE POINT OF ITEM 2. A rotation leaves the old key
  * trusted while the editions it signed are still in use, so a second entry for one catalog must
- * leave the first exactly where it was; and a second publisher writing into a shared folder must
+ * leave the first exactly where it was; and a second publisher writing into the same folder must
  * not remove the first one's. Nothing here ever deletes an entry. Taking a key OUT of a ring is
  * an administrator's act on their own copy, with a text editor, and docs/signing-keys.md says so.
  *
- * IT IS READ-MODIFY-WRITE AND IT IS NOT ATOMIC. Two publishes into one share folder at the same
+ * IT IS READ-MODIFY-WRITE AND IT IS NOT ATOMIC. Two publishes into one folder at the same
  * instant can lose the later entry, and on a folder one manager publishes into that cannot
- * happen. A lock is the wrong answer on a network share (a stale one strands the folder); the
- * right one, the day two publishers share a folder, is to write a second file rather than merge
+ * happen. A lock is the wrong answer on a network drive (a stale one strands the folder); the
+ * right one, the day two publishers write into one folder, is to write a second file rather than merge
  * into one, and the desk reads one ring, in its catalog folder, so that would be a format
  * decision rather than a locking one. Named here because a silent loss of trust material is
  * exactly the kind of thing that gets found a year late.
@@ -169,7 +169,7 @@ function addToRing(file, entry, o) {
   /* A DRY RUN IS EVERY CHECK AND NO WRITE, and it exists for publish: every refusal this module
      can raise is raised from what is on disk before the publish writes its first byte, so a
      corrupt ring or an id the format would drop costs the person nothing, exactly as a wrong
-     passphrase does. The real call then re-reads, because the file is on a share somebody else
+     passphrase does. The real call then re-reads, because the file is in a folder somebody else
      may have written to in between, and the merge has to be over what is there now. */
   if (dry) return { file: at, doc, added: true, entries: keys.length, dry: true,
                     why: "would " + (had ? "add to" : "write") + " the ring at " + at };

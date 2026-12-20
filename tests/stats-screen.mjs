@@ -45,6 +45,7 @@
  * The request the desks were once asked with (etiuda-request.ereq, Ask desks) is gone from the app
  * since board 891, and its legs with it; tests/stats-live-studio.mjs 891si holds that it stays gone.
  */
+import { ON_RELAY, EMPTY_RING } from "./relay-team.mjs";
 import "./licensed-env.mjs";
 import fs from "node:fs";
 import path from "node:path";
@@ -57,8 +58,9 @@ import * as Engine from "../src/engine.mjs";
 import { importCsv } from "../src/import.mjs";
 import { json, PROJECT_FILE, DRAFT_FILE, publishFull, ARCHIVE,
          CATALOG_IN_ARCHIVE } from "../src/publish.mjs";
-import { makeKeyFile } from "../src/sign.mjs";
-import { newTeam, withDesk, writeTeam } from "../src/team.mjs";
+import { makeKeyFile, readKeyFile, unlockKey } from "../src/sign.mjs";
+import { writeSpan } from "../src/stats.mjs";
+import { newTeam, withChannel, withDesk, writeTeam } from "../src/team.mjs";
 import { jsonText } from "../src/plain-json.mjs";
 import { emitter, answerFrom } from "./desk-emitter.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
@@ -77,8 +79,9 @@ function check(cond, line) {
   else { failed++; process.stderr.write("  FAIL " + line + "\n"); }
 }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-/* A table's head case-blind: the screen capitalises its words and the sheet upper-cases both. */
-const normHead = (s) => String(s).toLowerCase().replace(/\bteammate\b/g, "desk").replace(/\bteammates\b/g, "desks");
+/* A table's head case-blind, with the screen's "team member" read as the command line's "desk" and its "revision" as "rev":
+   the screen capitalises its words and the sheet upper-cases both. */
+const normHead = (s) => String(s).toLowerCase().replace(/\b(?:teammate|team member)(s?)\b/g, "desk$1").replace(/\brevision\b/g, "rev");
 const same = (a, b, i) => i === 0 ? normHead(a) === normHead(b) : a === b;
 
 /* ---- THE TEAM AND ITS DESKS ----------------------------------------------------------------- */
@@ -97,7 +100,7 @@ function deskPair(fill) {
 /* The team this Studio leads on a share: `desks` is [pair, roster name], written under the lead's
    key, which mints the lead's box into the key file the first time and keeps it after. */
 async function teamOn(share, catalog, desks, lead) {
-  let team = newTeam({ catalogs: [catalog], lead: { keyId: lead.keyId, public: lead.public } });
+  let team = withChannel(newTeam({ catalogs: [catalog], lead: { keyId: lead.keyId, public: lead.public } }), ON_RELAY, EMPTY_RING);
   for (const [p, label] of desks)
     team = withDesk(team, { id: p.id, key: p.key, box: crypto.randomBytes(32).toString("hex") }, label);
   return (await writeTeam(share, team, { key: KEY_AT, passphrase: PASS })).team;
@@ -298,6 +301,12 @@ async function main(argv) {
   const share2 = path.join(SCRATCH, "share-views");
   const V = await plantViews(projects, share2, pilePath(), lead);
   const S1 = await answerShare(share, lead);
+  /* THE COUNTING PERIOD IS THE ANSWERS' OWN. Unpinned, the first read writes the rolling thirty days
+     to today, and statsFor leaves out every answer whose declared period is another: both doors then
+     agree on a team of nought and nothing here is tested. */
+  const opened = unlockKey(readKeyFile(KEY_AT), PASS);
+  writeSpan(share, "range-2026-09-01-2026-09-17", opened);
+  writeSpan(share2, "range-2026-09-05-2026-09-19", opened);
 
   check(/^[0-9a-f]{64}$/.test(String(S1.team.lead.box || "")) && !!S1.wicker.since
         && S1.wicker.cards.length === 2,
@@ -326,6 +335,8 @@ async function main(argv) {
       await pressWhen(page, sel, { who: "tests/stats-screen.mjs" });
       await sleep(ms || 400);
     };
+    /* The Overview lists a catalog only once it has been opened, so the planted one is opened from the Library. */
+    await press('#rail [data-act="home"][data-v="library"]', 400);
     await pressWhen(page, '[data-act="open"]', { who: "tests/stats-screen.mjs", attr: ["data-dir", dir] });
     await settleOn(page, 'Array.from(document.querySelectorAll("#rail a")).some(a => /^Statistics/.test(a.textContent))', { bound: 30000 });
 
@@ -387,7 +398,9 @@ async function main(argv) {
     const intentLines = asLines(cliTeam[1] || "-", ",", x => x.replace(/:(\d+)$/, " $1"));
     const langLines = asLines(cliTeam[3] || "-", " ",
       x => x.replace(/^([^=]+)=(\d+)$/, (m, c, n) => c.toUpperCase() + " " + n));
-    check(screen.team.length === 2 && screen.team[0].toLowerCase() === teamCli[0]
+    /* The command line prints the engine's own keys; the screen says them in the interface's words. */
+    const asScreenWords = (h) => String(h).replace(/\bintents\b/g, "scenarios").replace(/\bcard\b/g, "reply");
+    check(screen.team.length === 2 && screen.team[0].toLowerCase() === asScreenWords(teamCli[0])
           && team[0] === cliTeam[0] && team[2] === cliTeam[2]
           && JSON.stringify(screen.teamLines[1]) === JSON.stringify(intentLines)
           && JSON.stringify(screen.teamLines[3]) === JSON.stringify(langLines)
@@ -412,7 +425,7 @@ async function main(argv) {
     /* THE TEAM'S NEWEST TIME IS ON THE LIVE LINE, AND IT IS THE ONLY TIME. */
     const newestSync = syncs.slice().sort().pop();
     check(screen.folder === share && screen.num === String(cliLines.length - 1)
-          && /Live from 2 (?:desks|teammates), as of /.test(screen.where)
+          && /Live from 2 team members, as of /.test(screen.where)
           && screen.where.indexOf(newestSync) >= 0,
       "2e it says which folder it read, the rail says how many desks answered, and the live line"
       + " gives the team's newest time: " + JSON.stringify(screen.folder) + ", "
@@ -420,10 +433,14 @@ async function main(argv) {
 
     /* A ROSTER DESK WITH NOTHING NEW IS NAMED ON BOTH DOORS AND COUNTED IN NEITHER TABLE. */
     const cliQuiet = cliBlocks(cli.stdout).find(b => /^no new figures: /.test(b[0])) || [];
-    check(screen.quiet.length === 1 && screen.quiet[0] === "No new figures from Ember lamp since -."
-          && cliQuiet.join("\n") === "no new figures: 1\nEmber lamp"
-          && screen.lines.every(l => l.indexOf("Ember") < 0 && l.indexOf(EMBER.id) < 0),
-      "2h the roster desk with no answer is named on the screen and by the command line, and is no"
+    /* Two desks are quiet: Ember has a folder with nothing in it, and Cinder, a roster member with no folder yet, counts as quiet too.
+       They are ordered by desk id, which puts Cinder first. */
+    check(screen.quiet.length === 2 && screen.quiet[0] === "No new figures from Cinder lamp since -."
+          && screen.quiet[1] === "No new figures from Ember lamp since -."
+          && cliQuiet.join("\n") === "no new figures: 2\nCinder lamp\nEmber lamp"
+          && screen.lines.every(l => l.indexOf("Ember") < 0 && l.indexOf(EMBER.id) < 0
+            && l.indexOf("Cinder") < 0 && l.indexOf(CINDER.id) < 0),
+      "2h the two roster desks with no answer, one with an empty folder and one with none, are named on the screen and by the command line, and are no"
       + " row: " + JSON.stringify(screen.quiet) + ", " + JSON.stringify(cliQuiet));
 
     /* THE LAST COLUMNS, THE PERIOD AND ITS FIRST COUNTED DAY, MUST BE READ, so where their

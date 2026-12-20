@@ -82,31 +82,32 @@ const blockOf = (html) => { const m = /<div class="(?:dashed )?none">/.exec(html
   /* Was: 1b the empty block shows New catalog (solid), Bring in your replies, and the plain sample press above the folder line. */
   /* Moved: the start block is the handoff's list, Open a catalog file between New catalog and Bring in your replies. Was:
      acts.join() === 'data-act="new",data-act="bring"' (and the same rows in 1c, with pick-root after them in 1d). */
-  check(acts.join() === 'data-act="new",data-act="open-catalog",data-act="bring"'
+  /* Then: the practice catalog's press, last, since the sample was ruled an ordinary catalog a person may add again (tests/practice-catalog.mjs). */
+  check(acts.join() === 'data-act="new",data-act="open-catalog",data-act="bring",data-act="practice-add"'
         && block.indexOf('class="btn solid" data-act="new"') >= 0
         && block.indexOf('class="btn" data-act="bring"') >= 0
         && block.indexOf("sample") < 0,
-    "1b the empty block shows New catalog (solid), Open a catalog file and Bring in your replies above the folder line, and no sample press: " + JSON.stringify(acts));
+    "1b the empty block shows New catalog (solid), Open a catalog file, Bring in your replies and Add the practice catalog above the folder line, and no sample press: " + JSON.stringify(acts));
   S.home = "library";
   take(P.page, "paintProjects")();
   const libEmpty = blockOf(P.node("#main").innerHTML);
   const libActs = (libEmpty.match(/data-act="[^"]+"/g) || []);
-  check(libActs.join() === 'data-act="new",data-act="open-catalog",data-act="bring"',
+  check(libActs.join() === 'data-act="new",data-act="open-catalog",data-act="bring",data-act="practice-add"',
     "1c and Library shows the same rows when no project exists: " + JSON.stringify(libActs));
   S.home = "overview";
   take(P.page, "paintProjects")();
   S.rootMissing = true;
   take(P.page, "paintProjects")();
   const missing = blockOf(P.node("#main").innerHTML);
-  check(/is not there yet/.test(missing) && (missing.match(/data-act="[^"]+"/g) || []).filter((a) => a !== 'data-act="team-new"').join() === 'data-act="new",data-act="open-catalog",data-act="bring",data-act="pick-root"',
+  check(/is not there yet/.test(missing) && (missing.match(/data-act="[^"]+"/g) || []).filter((a) => a !== 'data-act="team-new"').join() === 'data-act="new",data-act="open-catalog",data-act="bring",data-act="practice-add",data-act="pick-root"',
     "1d the folder-missing twin keeps Change folder below the folder line: " + JSON.stringify(missing.match(/data-act="[^"]+"/g)));
   P.page.paintChrome();
   P.page.paintRail();
   const chrome = P.node("#chrome").innerHTML;
   const rail = P.node("#rail").innerHTML;
   check(!/data-act="new"/.test(chrome) && !/data-act="bring"/.test(chrome) && !/data-act="pick-root"/.test(chrome)
-        && /data-act="bring"/.test(rail) && /data-act="pick-root"/.test(rail) && /id="q"/.test(chrome),
-    "1E CONTROL: the chrome above it holds Search catalogs alone (the band's plus makes a catalog) and the rail holds Bring in your replies and Change catalogs folder (it was Open a folder)");
+        && /data-act="bring"/.test(rail) && !/data-act="pick-root"/.test(rail) && /id="q"/.test(chrome),
+    "1E CONTROL: the chrome above it holds Search catalogs alone (the band's plus makes a catalog) and the rail holds Import replies and no Change catalogs folder (that stays in Settings)");
 
   const syncs = asked.filter((a) => a[0] === "sync");
   check(syncs.length === 4 && syncs.every((a) => a[1] === P.node("#main .projects>.none")),
@@ -241,9 +242,9 @@ const blockOf = (html) => { const m = /<div class="(?:dashed )?none">/.exec(html
     "7b the empty Projects screen's mark is given the band's own clock, on each paint: " + syncs.length + " ask(s)");
   check(launch.phase === bandClock && launch.still === motionOff, "7c and so is the launch");
   band.outerHTML = '<svg class="mark"><path d="turned"/></svg>';
-  const about = take(P.page, "markHtml")(), status = String(take(P.page, "statusRightHtml")());
-  check(/d="standing"/.test(about) && !/turned/.test(about) && /d="standing"/.test(status) && !/turned/.test(status),
-    "7d the About's head and the status bar keep the band's mark as it stands, while the band's own turns");
+  const about = take(P.page, "markHtml")();
+  check(/d="standing"/.test(about) && !/turned/.test(about),
+    "7d the About's head keeps the band's mark as it stands, while the band's own turns (MOVED: the status bar kept it too and went, board 1081)");
 
   const N = withMark();
   put(N.P.page, "clockModule", () => Promise.reject(new Error("no clock")));

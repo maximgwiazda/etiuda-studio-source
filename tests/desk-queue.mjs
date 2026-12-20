@@ -6,7 +6,7 @@
  * to. Studio lists it beside the inbox; where it is genuine and grew from the project, it is that
  * desk's proposal against the edition its grew pins, so its removals are offered and the lead's
  * edits since are left out; a refused row comes back only when the desk changes it; the desk is
- * named by itself, and no team file's roster renames it, whoever signed the file. Opened as a project, a desk's
+ * named by the full name the leader's own roster gives its person, else by itself, and no other key's roster names it. Opened as a project, a desk's
  * file is a new catalog that starts its own lineage, no grew. Section 1 is the design note's oracle.
  *
  * HOW A DESK FILE IS MADE HERE, so the fixture is not the code under test: the published edition is
@@ -15,6 +15,7 @@
  * engine's signed bytes (sigRules), with node's own crypto. Nothing below calls a desk-file function
  * of Studio's to build one.
  */
+import { ON_RELAY, EMPTY_RING } from "./relay-team.mjs";
 import "./licensed-env.mjs";
 import fs from "node:fs";
 import path from "node:path";
@@ -32,7 +33,7 @@ import { publishAt } from "./plain-publish.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "desk-queue");
-const EXPECTED = 23;
+const EXPECTED = 27;
 const NL = String.fromCharCode(10);
 const PREFIX = "etiuda-desk-branch" + NL;
 const PASS = "a passphrase for the lead's key in this gate";
@@ -284,22 +285,23 @@ async function main(argv) {
   await leg("dq3a the team file Studio writes, with Ala on its roster as Front desk, reads whole by the engine's"
     + " own reader and verifies under its lead's key", async () => {
     const T = await import("../src/team.mjs");
-    const team = T.withDesk(T.newTeam({ catalogs: [projectId], lead: { keyId: keyFile.keyId, public: keyFile.public } }),
+    const team = T.withDesk(T.withChannel(T.newTeam({ catalogs: [projectId], lead: { keyId: keyFile.keyId, public: keyFile.public } }), ON_RELAY, EMPTY_RING),
       ala.block, "Front desk");
     await T.writeTeam(SHARE, team, { key: keyAt, passphrase: PASS });
     const R = Engine.teamRules(), read = R.v2TeamRead(fs.readFileSync(teamAt, "utf8"));
     return read.team && !read.problems.length && await R.v2TeamSigState(read.team) === R.states.valid
       && read.team.roster.length === 1 && read.team.roster[0].name === "Front desk";
   });
-  await leg("dq3b a roster that verifies, naming Ala Front desk, renames nobody in the queue: the list's row, the"
-    + " opened file's attribution and the record of a decision taken with no name typed all say Ala", async () => {
-    const row = (await S.listProposals(dir)).proposals.find(p => p.file === alaAt);
-    const open = await S.openProposal(dir, alaAt, {});
+  await leg("dq3b the leader's own roster names Ala's person, and the list's row, the opened file's attribution and the record of a"
+    + " decision taken with no name typed all say that name, not the short one the desk gives itself", async () => {
+    const by = { key: keyAt };
+    const row = (await S.listProposals(dir, by)).proposals.find(p => p.file === alaAt);
+    const open = await S.openProposal(dir, alaAt, by);
     const copyN = path.join(projects, "named");
     fs.cpSync(dir, copyN, { recursive: true });
-    await S.decideProposal(copyN, alaAt, { [X_GOES]: "reject" }, "", "");
+    await S.decideProposal(copyN, alaAt, { [X_GOES]: "reject" }, "", "", by);
     const log = readLog(copyN), entry = log.reviews[log.reviews.length - 1];
-    return row.desk.name === "Ala" && open.deskName === "Ala" && entry.from === "Ala";
+    return row.desk.name === "Front desk" && open.deskName === "Front desk" && entry.from === "Front desk";
   });
   const teamBytes = fs.existsSync(teamAt) ? fs.readFileSync(teamAt, "utf8") : "";
   await leg("dq3d a team file is written only with the key it names as the lead's: another key is refused and the"
@@ -318,7 +320,7 @@ async function main(argv) {
     async () => {
     const T = await import("../src/team.mjs");
     const otherKey = path.join(SCRATCH, "other-key.json"), theirs = readJson(otherKey);
-    const forged = T.withDesk(T.newTeam({ catalogs: [projectId], lead: { keyId: theirs.keyId, public: theirs.public } }),
+    const forged = T.withDesk(T.withChannel(T.newTeam({ catalogs: [projectId], lead: { keyId: theirs.keyId, public: theirs.public } }), ON_RELAY, EMPTY_RING),
       ala.block, "Mallory");
     await T.writeTeam(SHARE, forged, { key: otherKey, passphrase: PASS });
     const verifies = (await T.readTeam(SHARE)).valid;
@@ -333,6 +335,67 @@ async function main(argv) {
       && row.desk.name, open.deskName, entry.from]) + NL);
     return verifies && row && row.desk && row.desk.name === "Ala" && open.deskName === "Ala" && entry.from === "Ala";
   });
+
+  /* A DESK THAT NAMES ITSELF NOT AT ALL has no name until the lead's roster gives it one; its id is never a name, so nothing
+     starts the attribution from it and no arrival says it by name (board 908, sense pass finding 4). */
+  const uno = newDesk("");
+  const unoDoc = deskFile(uno, rev4, { edit: d => { d.cards.find(c => c.id === ids.y).body.en = "The y answer, as the unnamed desk has it."; } });
+  const unoAt = place(SHARE, unoDoc, path.relative(SHARE, fileOf(uno)));
+  await leg("dq3f a desk with no name of its own and none on the roster is listed and opened with no name, and a decision"
+    + " taken with no name typed is refused, never recorded under its id", async () => {
+    const row = (await S.listProposals(dir)).proposals.find(p => p.file === unoAt);
+    const open = await S.openProposal(dir, unoAt, {});
+    const copyU = path.join(projects, "unnamed");
+    fs.cpSync(dir, copyU, { recursive: true });
+    const said = await S.decideProposal(copyU, unoAt, { [Y_CHANGES]: "accept" }, "", "");
+    const log = readLog(copyU);
+    process.stdout.write("       row " + JSON.stringify(row && row.desk) + ", opened " + JSON.stringify(open.deskName) + NL);
+    return row && row.ok && row.desk.id === uno.id && row.desk.name === "" && open.ok && !open.deskName
+      && said && said.ok === false && !log.reviews.some(e => e.from === uno.id);
+  });
+  await leg("dq3g the lead's roster names a desk that names itself not, and the name stands in the list, the opened file and"
+    + " the record of a decision taken with no name typed", async () => {
+    const T = await import("../src/team.mjs");
+    const was = (await T.heldTeam(SHARE, { key: keyAt })).team;
+    await T.writeTeam(SHARE, T.withDesk(was, uno.block, "Back desk"), { key: keyAt, passphrase: PASS });
+    try {
+      const row = (await S.listProposals(dir, { key: keyAt })).proposals.find(p => p.file === unoAt);
+      const open = await S.openProposal(dir, unoAt, { key: keyAt });
+      const copyV = path.join(projects, "rostered");
+      fs.cpSync(dir, copyV, { recursive: true });
+      await S.decideProposal(copyV, unoAt, { [Y_CHANGES]: "reject" }, "", "", { key: keyAt });
+      const log = readLog(copyV), entry = log.reviews[log.reviews.length - 1];
+      return row && row.desk.name === "Back desk" && open.deskName === "Back desk" && entry.from === "Back desk";
+    } finally { fs.writeFileSync(teamAt, teamBytes); }
+  });
+  await leg("dq3h a roster is the lead's own or it names no one: a team file signed by another key naming the desk, and"
+    + " this Studio's own file read with no key given, show no name in the list, the opened file and a decision taken with no"
+    + " name typed, which is refused", async () => {
+    const T = await import("../src/team.mjs");
+    const otherKey = path.join(SCRATCH, "other-key.json"), theirs = readJson(otherKey);
+    const own = T.withChannel(T.newTeam({ catalogs: [projectId], lead: { keyId: keyFile.keyId, public: keyFile.public } }), ON_RELAY, EMPTY_RING);
+    const forged = T.withDesk(T.withChannel(T.newTeam({ catalogs: [projectId], lead: { keyId: theirs.keyId, public: theirs.public } }), ON_RELAY, EMPTY_RING),
+      uno.block, "Mallory");
+    const seen = async (key, label) => {
+      const o = key ? { key } : {};
+      const row = (await S.listProposals(dir, o)).proposals.find(p => p.file === unoAt);
+      const open = await S.openProposal(dir, unoAt, o);
+      const copyW = path.join(projects, "forged-" + label);
+      fs.cpSync(dir, copyW, { recursive: true });
+      const said = await S.decideProposal(copyW, unoAt, { [Y_CHANGES]: "accept" }, "", "", o);
+      return row && row.desk.name === "" && !open.deskName && said && said.ok === false;
+    };
+    try {
+      await T.writeTeam(SHARE, forged, { key: otherKey, passphrase: PASS });
+      const verifies = (await T.readTeam(SHARE)).valid;
+      const bad = await seen(keyAt, "other");
+      await T.writeTeam(SHARE, T.withDesk(own, uno.block, "Back desk"), { key: keyAt, passphrase: PASS });
+      const keyless = await seen(null, "keyless");
+      process.stdout.write("       the forged file verifies " + verifies + ", names no one " + bad + ", read with no key names no one " + keyless + NL);
+      return verifies && bad && keyless;
+    } finally { fs.writeFileSync(teamAt, teamBytes); }
+  });
+  fs.rmSync(unoAt);
 
   /* ---- 4. A DESK'S FILE OPENED AS A PROJECT IS A NEW CATALOG (item B of step 7c) ------------------ */
 
@@ -413,9 +476,9 @@ async function main(argv) {
     const { page } = loadPage({ api: {} });
     page.S.stack = { from: {} };
     const stkFrom = page.__get("stkFrom");
-    const first = stkFrom("desk.ec", { deskName: "Front desk", importedFrom: null, name: "desk.ec" });
+    const first = stkFrom(page.S.stack, "desk.ec", { deskName: "Front desk", importedFrom: null, name: "desk.ec" });
     page.S.stack.from["desk.ec"] = "Typed by hand";
-    const typed = stkFrom("desk.ec", { deskName: "Ola", importedFrom: null, name: "desk.ec" });
+    const typed = stkFrom(page.S.stack, "desk.ec", { deskName: "Ola", importedFrom: null, name: "desk.ec" });
     return first === "Front desk" && typed === "Typed by hand";
   });
   await leg("dq6b the list says a desk row's name beside From a team member", async () => {
@@ -425,6 +488,15 @@ async function main(argv) {
         pending: 2, desk: { id: ala.id, name: "Front desk" } }] });
     page.paintProposalList();
     return /From a team member<\/span> Front desk/.test(node("#main").innerHTML);
+  });
+
+  await leg("dq6c the stack starts a nameless desk's attribution from nothing, neither its file's name nor its id, and a"
+    + " file with no desk from its name as before", async () => {
+    const { page } = loadPage({ api: {} });
+    page.S.stack = { from: {} };
+    const stkFrom = page.__get("stkFrom");
+    return stkFrom(page.S.stack, "k.ec", { deskName: "", desk: { id: "k-0123456789abcdef", name: "" }, importedFrom: null, name: "k.ec" }) === ""
+      && stkFrom(page.S.stack, "plain.ec", { importedFrom: null, name: "plain.ec" }) === "plain.ec";
   });
 
   /* ---- 7. WHAT THE QUEUE NEVER DOES ------------------------------------------------------------ */

@@ -42,11 +42,10 @@
  * ceiling below is still the stated one.
  */
 
-/* THE REFUSALS A PERSON MEETS AT A SCREEN GO THROUGH refuse(), which keeps the English as
-   the Error's message and carries the frame and its variables beside it so the page can say
-   the same thing in Polish (board 523, src/refusal.mjs). A plain `throw new Error` below
-   names a flag or reports a fault in this program, and stays English on purpose. */
-import { refuse, counted } from "./refusal.mjs";
+/* THE NOTE A PERSON MEETS AT A SCREEN IS BUILT BY noteOf(), which keeps the English and carries
+   the frame and its variables beside it so the page can say the same thing in Polish (board 523,
+   src/refusal.mjs). */
+import { noteOf, counted, grouped } from "./refusal.mjs";
 
 const TITLE_NEAR = 0.85;
 const BODY_NEAR = 0.85;
@@ -126,14 +125,11 @@ function candidates(pr, group, t, n, out) {
 }
 
 /** `items` are `{ ref, shelf, title, body }`; `slug` is the engine's, handed in rather than
- *  imported so this file has no opinion about where the engine lives. */
+ *  imported so this file has no opinion about where the engine lives. Past the ceiling nothing is
+ *  checked and `skipped` carries the note saying so: the rows still import, every one of them. */
 function findDuplicates(items, slug) {
   const n = items.length;
-  if ((n * (n - 1)) / 2 > PAIR_CEILING)
-    throw refuse("{ROWS} is {PAIRS}, over this check's limit of {N}, so the check was skipped", {
-        ROWS: counted(n, "{N} row", "{N} rows"),
-        PAIRS: counted(Math.round((n * (n - 1)) / 2), "{N} pair", "{N} pairs"),
-        N: PAIR_CEILING });
+  if ((n * (n - 1)) / 2 > PAIR_CEILING) return overCeiling(n); /* plant:dup-ceiling-skip */
   const norm = items.map(it => ({
     ref: it.ref, shelf: String(it.shelf || ""),
     title: slug(String(it.title || ""), 200),
@@ -182,6 +178,14 @@ function findDuplicates(items, slug) {
                     : (t >= TITLE_NEAR ? "title" : "body") });
   });
   return { exact, near, thresholds: { title: TITLE_NEAR, body: BODY_NEAR } };
+}
+
+function overCeiling(n) {
+  return { exact: [], near: [], thresholds: { title: TITLE_NEAR, body: BODY_NEAR },
+    skipped: noteOf("{ROWS} is {PAIRS}, over this check's limit of {N}, so the check was skipped", {
+      ROWS: grouped(counted(n, "{N} row", "{N} rows")),
+      PAIRS: grouped(counted(Math.round((n * (n - 1)) / 2), "{N} pair", "{N} pairs")),
+      N: grouped(PAIR_CEILING) }) };
 }
 
 export { findDuplicates, dice, bigrams, candidates, profile, TITLE_NEAR, BODY_NEAR,

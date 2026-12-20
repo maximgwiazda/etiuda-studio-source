@@ -11,6 +11,9 @@
  *      invitation's name rule, the place rules and the join rules still load
  * fsg4 the place rules hand back what Studio calls and nothing else (placeOf, placeResolve, syncRootsFrom, readSyncRecords,
  *      driveSeen): placeCandidates, placeKept and placeJoin are the pin's own business inside placeResolve
+ * fsg5 nothing Studio ships or runs names a team's shared folder: no file of src/, shell/, ui/ or tools/ says the words in code, a comment or a
+ *      sentence, in English or in Polish. A person's own catalogs folder on a synced drive or a network share is another matter and is said
+ *      in other words
  * and, in a scratch copy, plant:fsg-syncer turns fsg2 red
  */
 import fs from "node:fs";
@@ -24,7 +27,7 @@ import { copyPlants } from "./plant-copy.mjs";
 
 const SELF = fileURLToPath(import.meta.url);
 const ROOT = path.resolve(path.dirname(SELF), "..");
-const EXPECTED = 5;
+const EXPECTED = 6;
 const ONLY = process.env.FOLDER_SIDE_ONLY || "";
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 let asserted = 0, failed = 0;
@@ -81,6 +84,17 @@ try {
     const keys = P ? Object.keys(P).filter((k) => k !== "from").sort() : [];
     check(!!P && JSON.stringify(keys) === JSON.stringify(["driveSeen", "placeOf", "placeResolve", "readSyncRecords", "syncRootsFrom"]),
       "fsg4 the place rules hand back what Studio calls (placeOf, placeResolve, syncRootsFrom, readSyncRecords, driveSeen) and no other: " + JSON.stringify(keys));
+  }
+
+  /* fsg5 */
+  if (only("fsg5")) {
+    const PLACES = ["src", "shell", "ui", "tools"];
+    const SAID = /\bshared[- ]folder(?! has one)|\bfolder teams?\b|folder-mirror|\bteam (?:kept|held) (?:for|at) a (?:shared )?folder|wspóln\w* folder/i;
+    const hits = [], files = PLACES.flatMap((d) => fs.readdirSync(path.join(ROOT, d), { recursive: true }).map((n) => path.join(d, String(n))))
+      .filter((n) => /\.(?:mjs|cjs|js|html|css|txt|json|nsh)$/.test(n));
+    for (const n of files) read(n).split("\n").forEach((l, i) => { if (SAID.test(l)) hits.push(n + ":" + (i + 1)); });
+    check(files.length > 100 && hits.length === 0 && SAID.test("a team's shared folder") && SAID.test("we wspólnym folderze"),
+      "fsg5 no file Studio ships or runs names a team's shared folder: " + files.length + " files read, named in " + JSON.stringify(hits.slice(0, 8)));
   }
 
   /* The guard, lifted in a scratch copy. */

@@ -33,13 +33,14 @@ const WIRES = [
   ["moveCards", "studio:cards-move", "moveCards"],
   ["deleteCards", "studio:cards-delete", "deleteCards"],
   ["undoBulk", "studio:cards-undo", "undoBulk"],
+  ["deleteTags", "studio:tags-delete", "deleteTags"],
   ["exportCards", "studio:csv-export", "exportCards"],
   ["sheetPlan", "studio:sheet-plan", "sheetPlan"],
   ["sheetLand", "studio:sheet-land", "sheetLand"],
 ];
 
-const ACTS_NEW = ["tick", "tick-all", "bulk-untick", "bulk-retire", "bulk-delete", "bulk-export", "find-open", "find-close", "find-whole",
-  "find-case", "find-tick", "find-tick-all", "find-do", "csv-export-all", "sheet-pick", "sheet-cancel", "sheet-land"];
+const ACTS_NEW = ["tick", "tick-all", "bulk-untick", "bulk-retire", "bulk-delete", "bulk-restore", "sel-show", "sel-more", "find-open", "find-close", "find-whole",
+  "find-case", "find-tick", "find-tick-all", "find-do", "wiz-sheet-route", "wiz-cancel", "wiz-patch-land"];
 
 const wireFaults = [];
 for (const [verb, channel, api] of WIRES) {
@@ -65,9 +66,10 @@ check(gated.length === 0,
   + JSON.stringify(gated));
 
 const page = loadPage({ api: {}, uiLang: "en" }).page;
-/* an act is written either as a literal attribute, through seg(), or as the act handed to a tick (tickCell, findTick) */
+/* an act is written either as a literal attribute, through seg(), as the act handed to a tick (tickCell, findTick), or as an act of the
+   bar of the rows selected (its `bar`) */
 const appLines = app.split("\n");
-const writtenActs = ACTS_NEW.filter(a => app.indexOf('data-act="' + a + '"') >= 0 || app.indexOf('seg("' + a + '"') >= 0
+const writtenActs = ACTS_NEW.filter(a => app.indexOf('data-act="' + a + '"') >= 0 || app.indexOf('seg("' + a + '"') >= 0 || app.indexOf('bar: "' + a + '"') >= 0
   || appLines.some(l => l.indexOf('"' + a + '"') >= 0 && /tickCell\(|findTick\(/.test(l)));
 check(ACTS_NEW.every(a => typeof page.ACTS[a] === "function") && writtenActs.length === ACTS_NEW.length,
   "bw4 each of the " + ACTS_NEW.length + " acts the new markup writes is a function in the page's act table, and each is written into"

@@ -26,6 +26,10 @@ contextBridge.exposeInMainWorld("STUDIO", {
   minimize: () => ipcRenderer.send("studio:window", "minimize"),
   maximize: () => ipcRenderer.send("studio:window", "maximize"),
   close: () => ipcRenderer.send("studio:window", "close"),
+  /* The editors' close question (ui/app.js leaveWindow): whether they hold changes, and the question confirmed.
+     The flag is shaped into one of two fixed words here because studio:window takes only its own words, never a page's value. */
+  editorsUnsaved: (on) => ipcRenderer.send("studio:window", on ? "unsaved" : "saved"),
+  closeQuit: () => ipcRenderer.send("studio:window", "close-quit"),
   zoom: (how) => ipcRenderer.send("studio:zoom", how),
   size: (how) => ipcRenderer.invoke("studio:size", how),
   onMaximized: (fn) => ipcRenderer.on("studio:maximized", (_e, v) => fn(v)),
@@ -55,6 +59,8 @@ contextBridge.exposeInMainWorld("STUDIO", {
   /* The projects open in the band and the one on screen, sent whole at every change. */
   tabs: (v) => ipcRenderer.invoke("studio:tabs", v),
   newProject: (name, langs, opts) => ipcRenderer.invoke("studio:new", name, langs, opts),
+  newFolder: (name, numbered) => ipcRenderer.invoke("studio:new-folder", name, numbered),
+  practiceAdd: () => ipcRenderer.invoke("studio:practice-add"),
   /* A closed tab's project, removed only where "+" made it and nobody touched it (src/studio.mjs discardUntouched). */
   discardUntouched: (dir) => ipcRenderer.invoke("studio:discard-untouched", dir),
   maintenance: () => ipcRenderer.invoke("studio:maintenance"),
@@ -67,7 +73,7 @@ contextBridge.exposeInMainWorld("STUDIO", {
   saveCard: (dir, id, patch) => ipcRenderer.invoke("studio:save-card", dir, id, patch),
   importPick: (title, kinds) => ipcRenderer.invoke("studio:import-pick", title, kinds),
   importPlan: (file, override, into) => ipcRenderer.invoke("studio:import-plan", file, override, into),
-  importLand: (file, override, into, fingerprint) => ipcRenderer.invoke("studio:import-land", file, override, into, fingerprint),
+  importLand: (file, override, into, fingerprint, asNew) => ipcRenderer.invoke("studio:import-land", file, override, into, fingerprint, asNew),
   /* The paste's plain text and its HTML, as the clipboard offered them. The shell writes the
      CSV. Neither argument is turned into a string here, so a value keeps its shape until the
      shell reads it (tests/ipc-coerce.mjs). */
@@ -95,13 +101,11 @@ contextBridge.exposeInMainWorld("STUDIO", {
   teamLetGo: (dir) => ipcRenderer.invoke("studio:team-let-go", dir),
   teamMoveCatalog: (dir, teamId) => ipcRenderer.invoke("studio:team-move-catalog", dir, teamId),
   teamHandover: (dir, why) => ipcRenderer.invoke("studio:team-handover", dir, why),
-  deskRefuse: (dir, id) => ipcRenderer.invoke("studio:desk-refuse", dir, id),
   memberRemove: (dir, team, member, confirm) => ipcRenderer.invoke("studio:member-remove", dir, team, member, confirm),
+  adminRefusedSeen: (n) => ipcRenderer.invoke("studio:admin-refused-seen", n),
   teamExports: (dir, sealed) => ipcRenderer.invoke("studio:team-exports", dir, sealed),
   teamSharing: (dir, on) => ipcRenderer.invoke("studio:team-sharing", dir, on),
   teamRename: (dir, name) => ipcRenderer.invoke("studio:team-name", dir, name),
-  /* The team moved to a new key. */
-  teamKeyMove: (dir) => ipcRenderer.invoke("studio:team-key-move", dir),
   /* For the IT department: the desk's Group Policy template saved, filled in with the lead's
      key, into a folder the shell asks for; or the value put on the clipboard by the shell. */
   policySave: (dir, title) => ipcRenderer.invoke("studio:policy-save", dir, title),
@@ -131,31 +135,42 @@ contextBridge.exposeInMainWorld("STUDIO", {
   proxyAsks: () => ipcRenderer.invoke("studio:proxy-asks"),
   proxyAnswer: (id, username, password) => ipcRenderer.invoke("studio:proxy-answer", id, username, password),
   /* Settings, Account (board 980): sign out on this computer and the door's Not now. */
-  licenceSignOut: (how) => ipcRenderer.invoke("studio:licence-signout", how),
+  licenceSignOut: () => ipcRenderer.invoke("studio:licence-signout"),
+  /* Another account signed in while editors hold changes: "go" once they are let go, "now" without waiting for a save, "stay" where its question is cancelled. */
+  accountSwitch: (act) => ipcRenderer.invoke("studio:account-switch", act),
   signinDoorClose: () => ipcRenderer.invoke("studio:signin-door"),
   /* The owner's lead seats (decision 15), each by the person's pseudonym, never a code (board 1017); one freed. */
   licenceSeats: () => ipcRenderer.invoke("studio:licence-seats"),
   licenceSeatFree: (person) => ipcRenderer.invoke("studio:licence-seat-free", person),
   /* The owner's teams, each with its team leader and members, for the Administration tab. */
   licenceTeams: () => ipcRenderer.invoke("studio:licence-teams"),
+  licenceChoose: (ref) => ipcRenderer.invoke("studio:licence-choose", ref),
+  licenceTransferCancel: (to, shown) => ipcRenderer.invoke("studio:licence-transfer-cancel", to, shown),
+  licenceLapseDismiss: (lapse, shown) => ipcRenderer.invoke("studio:licence-lapse-dismiss", lapse, shown),
+  licenceTake: (shown) => ipcRenderer.invoke("studio:licence-take", shown),
+  licenceCoadminWithdraw: (coadmin, shown) => ipcRenderer.invoke("studio:licence-coadmin-withdraw", coadmin, shown),
+  /* The acts on one person: found by name or address; a co-administrator added ({person} or {address}) or removed; ownership transferred; removed.
+     Each administrative act carries `shown`, the licence the tab showed, which the shell refuses where it no longer acts on it. */
+  licenceSeatFind: (q) => ipcRenderer.invoke("studio:licence-seat-find", q),
+  licenceCoadminAdd: (who, shown) => ipcRenderer.invoke("studio:licence-coadmin-add", who, shown),
+  licenceCoadminRemove: (person, shown) => ipcRenderer.invoke("studio:licence-coadmin-remove", person, shown),
+  licenceTransfer: (to, shown) => ipcRenderer.invoke("studio:licence-transfer", to, shown),
+  licencePersonRemove: (person, shown) => ipcRenderer.invoke("studio:licence-person-remove", person, shown),
+  licencePersonSignout: (person, shown) => ipcRenderer.invoke("studio:licence-person-signout", person, shown),
   licenceTeamLeader: (team, to) => ipcRenderer.invoke("studio:licence-team-leader", team, to),
   /* The computers this account is signed in on (Account's Signed in on), and another one signed out after a fresh sign-in. */
   licenceKeys: () => ipcRenderer.invoke("studio:licence-keys"),
   licenceKeyEnd: (key) => ipcRenderer.invoke("studio:licence-key-end", key),
-  /* Board 1017: a lead named by address or from the licence's people, a naming withdrawn, a candidate confirmed. */
-  licenceNameAddress: (address) => ipcRenderer.invoke("studio:licence-name-address", address),
-  licenceNamePerson: (person) => ipcRenderer.invoke("studio:licence-name-person", person),
-  licenceNamingWithdraw: (naming) => ipcRenderer.invoke("studio:licence-naming-withdraw", naming),
-  licenceConfirm: (naming, person) => ipcRenderer.invoke("studio:licence-candidate-confirm", naming, person),
-  /* The named person's own Accept of a naming (board 1011). */
-  licenceAccept: () => ipcRenderer.invoke("studio:licence-accept"),
+  /* The keys replaced: what the press is asked over, and the press, which also goes on with one that waits for a sign-in. */
+  keysReplaceAbout: () => ipcRenderer.invoke("studio:keys-replace-about"),
+  keysReplace: () => ipcRenderer.invoke("studio:keys-replace"),
   licenceTeam: () => ipcRenderer.invoke("studio:licence-team"),
   licenceSwitch: (on) => ipcRenderer.invoke("studio:licence-switch", on),
   /* The lead's list of people who signed in, on a team's screen, each by pseudonym, and one admitted from the list (board 980, 1017). */
   peopleList: (dir) => ipcRenderer.invoke("studio:people-list", dir),
   personAdmit: (dir, person, from) => ipcRenderer.invoke("studio:person-admit", dir, person, from),
   /* Board 1017's member invitation: an address invited, withdrawn, and an unvouched Join confirmed or declined. */
-  personInvite: (dir, address) => ipcRenderer.invoke("studio:person-invite", dir, address),
+  personInvite: (dir, address, list) => ipcRenderer.invoke("studio:person-invite", dir, address, list === true),
   personInviteWithdraw: (dir, invite) => ipcRenderer.invoke("studio:person-invite-withdraw", dir, invite),
   personConfirm: (dir, ask) => ipcRenderer.invoke("studio:person-confirm", dir, ask),
   personDecline: (dir, ask) => ipcRenderer.invoke("studio:person-decline", dir, ask),
@@ -172,19 +187,21 @@ contextBridge.exposeInMainWorld("STUDIO", {
   relayLapse: () => ipcRenderer.invoke("studio:relay-lapse"),
   relayLapseSeen: (seen) => ipcRenderer.invoke("studio:relay-lapse-seen", seen),
   onRelayLapse: (fn) => ipcRenderer.on("studio:relay-lapse-due", (_e, v) => fn(v)),
+  /* A revision that was still to be sent has been: {dir, edition}. */
+  onPublishSent: (fn) => ipcRenderer.on("studio:publish-sent", (_e, v) => fn(v)),
   onRelaySyncNote: (fn) => ipcRenderer.on("studio:relay-sync-note", (_e, v) => fn(v)),
   proposalOpen: (dir, file, lang) => ipcRenderer.invoke("studio:proposal-open", dir, file, lang),
-  proposalDecide: (dir, file, decisions, from, note) => ipcRenderer.invoke("studio:proposal-decide", dir, file, decisions, from, note),
+  proposalDecide: (dir, file, decisions, from, note, seen) => ipcRenderer.invoke("studio:proposal-decide", dir, file, decisions, from, note, seen),
   /* THE SIBLING OF proposalDecide (604): the marked passages a person pressed, put back into
      the proposal before the ticks land. A list of {card, lang, marks}. */
   proposalRevert: (dir, file, reverts) => ipcRenderer.invoke("studio:proposal-revert", dir, file, reverts),
   flagKeep: (dir, id) => ipcRenderer.invoke("studio:flag-keep", dir, id),
 
-  addTag: (dir, kind, text) => ipcRenderer.invoke("studio:tag-add", dir, kind, text),
+  addTag: (dir, kind, text, topic) => ipcRenderer.invoke("studio:tag-add", dir, kind, text, topic),
   renameTag: (dir, id, text) => ipcRenderer.invoke("studio:tag-rename", dir, id, text),
   saveTag: (dir, id, patch) => ipcRenderer.invoke("studio:tag-save", dir, id, patch),
   moveTag: (dir, id, delta) => ipcRenderer.invoke("studio:tag-move", dir, id, delta),
-  deleteTag: (dir, id) => ipcRenderer.invoke("studio:tag-delete", dir, id),
+  deleteTags: (dir, ids) => ipcRenderer.invoke("studio:tags-delete", dir, ids),
 
   addLang: (dir, code, label) => ipcRenderer.invoke("studio:lang-add", dir, code, label),
   moveLang: (dir, code, delta, confirm) => ipcRenderer.invoke("studio:lang-move", dir, code, delta, confirm),
@@ -209,7 +226,6 @@ contextBridge.exposeInMainWorld("STUDIO", {
   undoDelete: (dir) => ipcRenderer.invoke("studio:card-undo", dir),
   dismissLikely: (dir, id, phrase) => ipcRenderer.invoke("studio:card-not-promise", dir, id, phrase),
   dismissPair: (dir, from, to) => ipcRenderer.invoke("studio:pair-not-path", dir, from, to),
-  dismissEnd: (dir, id) => ipcRenderer.invoke("studio:end-not-path", dir, id),
   leaveFinding: (dir, id, why, reason) => ipcRenderer.invoke("studio:finding-left", dir, id, why, reason),
   dismissChangedNumber: (dir, id, key, from) => ipcRenderer.invoke("studio:number-dismiss", dir, id, key, from),
   cardHistory: (dir, id) => ipcRenderer.invoke("studio:card-history", dir, id),
@@ -226,7 +242,7 @@ contextBridge.exposeInMainWorld("STUDIO", {
   dismissMany: (dir, pairs) => ipcRenderer.invoke("studio:cards-not-promise", dir, pairs),
   changesSince: (dir) => ipcRenderer.invoke("studio:changes", dir),
   changedSince: (dir) => ipcRenderer.invoke("studio:changed-since", dir),
-  undoChange: (dir, n, spot) => ipcRenderer.invoke("studio:change-undo", dir, n, spot),
+  undoChange: (dir, n, spot, sure) => ipcRenderer.invoke("studio:change-undo", dir, n, spot, sure),
   csvPick: (title) => ipcRenderer.invoke("studio:csv-pick", title),
   exportCards: (dir, ids, folder) => ipcRenderer.invoke("studio:csv-export", dir, ids, folder),
   draftsSave: (folder) => ipcRenderer.invoke("studio:drafts-save", folder),
@@ -235,13 +251,14 @@ contextBridge.exposeInMainWorld("STUDIO", {
 
   renameProject: (dir, name) => ipcRenderer.invoke("studio:rename", dir, name),
   changeFileName: (dir, name) => ipcRenderer.invoke("studio:file-name", dir, name),
-  linkedCopy: (dir) => ipcRenderer.invoke("studio:linked-copy", dir),
+  linkedCopy: (dir, name) => ipcRenderer.invoke("studio:linked-copy", dir, name),
   bringUp: (dir) => ipcRenderer.invoke("studio:bring-up", dir),
   /* Board 962 stage 7: a Studio on another Studio's team. */
   followLeave: () => ipcRenderer.invoke("studio:follow-leave"),
   followState: () => ipcRenderer.invoke("studio:follow-state"),
   /* The followed team's state moved (an admission, a refusal, a removal, a move): the page reads followState again. */
   onFollowChanged: (fn) => ipcRenderer.on("studio:follow-changed", (_e, v) => fn(v)),
+  onLicenceChanged: (fn) => ipcRenderer.on("studio:licence-changed", (_e, v) => fn(v)),
   baseTake: (catalog) => ipcRenderer.invoke("studio:base-take", catalog),
   archive: (dir) => ipcRenderer.invoke("studio:archive", dir),
   diffEditions: (dir, a, b) => ipcRenderer.invoke("studio:diff", dir, a, b),
@@ -281,7 +298,7 @@ contextBridge.exposeInMainWorld("STUDIO", {
   aiJobLine: (dir, job, card, lang, text, shelf) => ipcRenderer.invoke("studio:ai-job-line", dir, job, card, lang, text, shelf),
   aiJobSend: (dir, job, card, lang, text, shelf, stamp) => ipcRenderer.invoke("studio:ai-job-send", dir, job, card, lang, text, shelf, stamp),
   aiDrafts: (dir) => ipcRenderer.invoke("studio:ai-drafts", dir),
-  aiDraftAccept: (dir, id, langs, titles, bodies, shelf, requests) => ipcRenderer.invoke("studio:ai-draft-accept", dir, id, langs, titles, bodies, shelf, requests),
+  aiDraftAccept: (dir, id, langs, titles, bodies, shelf, requests, over) => ipcRenderer.invoke("studio:ai-draft-accept", dir, id, langs, titles, bodies, shelf, requests, over),
   aiDraftDiscard: (dir, id) => ipcRenderer.invoke("studio:ai-draft-discard", dir, id),
   aiJobCancel: (dir, job) => ipcRenderer.invoke("studio:ai-job-cancel", dir, job),
   onAiImportProgress: (fn) => ipcRenderer.on("studio:ai-import-progress", (_e, v) => fn(v)),

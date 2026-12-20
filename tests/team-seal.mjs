@@ -17,6 +17,7 @@
  * file is made as tests/desk-queue.mjs makes one: the engine's projection of an edition, edited, signed under the desk
  * prefix with node's own crypto.
  */
+import { ON_RELAY, EMPTY_RING } from "./relay-team.mjs";
 import "./licensed-env.mjs";
 import fs from "node:fs";
 import path from "node:path";
@@ -33,7 +34,7 @@ import { publishAt } from "./plain-publish.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "team-seal");
-const EXPECTED = 29;
+const EXPECTED = 27;
 const NL = String.fromCharCode(10);
 const PREFIX = "etiuda-desk-branch" + NL;
 const PASS = "a passphrase for the lead's key in this gate";
@@ -260,7 +261,7 @@ async function main(argv) {
   const lead = await makeKeyFile({ passphrase: PASS }), other = await makeKeyFile({ passphrase: PASS });
   fs.writeFileSync(keyAt, JSON.stringify(lead, null, 1) + "\n");
   fs.writeFileSync(otherAt, JSON.stringify(other, null, 1) + "\n");
-  const team = T.newTeam({ catalogs: [projectId], lead: { keyId: lead.keyId, public: lead.public } });
+  const team = T.withChannel(T.newTeam({ catalogs: [projectId], lead: { keyId: lead.keyId, public: lead.public } }), ON_RELAY, EMPTY_RING);
   const LK = crypto.randomBytes(32), leadKeys = { [team.id]: { 1: LK } };
   const pub = (o) => publishFull(Object.assign({ project: dir, folder: SHARE, key: keyAt, passphrase: PASS }, o));
   const archived = () => fs.readFileSync(path.join(dir, ARCHIVE, editionsIn(dir).slice(-1)[0], CATALOG_IN_ARCHIVE), "utf8");
@@ -320,7 +321,7 @@ async function main(argv) {
   await leg("ts2d a team file at the folder that seals this catalog and is not this Studio's own, signed by another lead"
     + " key or changed after signing, or one that does not read whole, writes nothing (red where it is published in the"
     + " clear)", async () => {
-    const theirs = T.newTeam({ catalogs: [projectId], lead: { keyId: other.keyId, public: other.public } });
+    const theirs = T.withChannel(T.newTeam({ catalogs: [projectId], lead: { keyId: other.keyId, public: other.public } }), ON_RELAY, EMPTY_RING);
     theirs.sealed = true;
     const ours = fs.readFileSync(T.teamPath(SHARE), "utf8");
     await T.writeTeam(SHARE, theirs, { key: otherAt, passphrase: PASS });
@@ -440,11 +441,7 @@ async function main(argv) {
     return found.length === 0 && filesUnder(SCRATCH).length > 10;
   });
 
-  /* ---- fh4 to fh6: STUDIO WRITES NO TEAM AT A SHARED FOLDER (the folder team's removal) ----
-     setTeamSealed, the verb behind the Sealed and Plain switches and the shell's studio:team-sealed, used to make a new team at a plain folder
-     and to rewrite a folder team's file. It writes a team on the relay alone now; a folder asked for either is refused in one sentence and
-     nothing is written. No move path is added: a team is started on the relay by its own verb (studio:team-relay). */
-  const FH_REFUSED = /makes a team on the Etiuda relay, not in a shared folder/;
+  /* ---- fh4 and fh6: THE SEAL MAKES NO TEAM: a team is started by its own verb, and Sealed or Plain only rewrites one. ---- */
   const fhKeyAt = path.join(SCRATCH, "fh-lead-key.json");
   fs.writeFileSync(fhKeyAt, JSON.stringify(await makeKeyFile({ passphrase: PASS }), null, 1) + "\n");
   const fhLead = readKeyFile(fhKeyAt);
@@ -454,30 +451,16 @@ async function main(argv) {
     S.setPublishFolder(d, share);
     return { dir: d, catalog: readJson(path.join(d, "draft.json")).id };
   };
-  const fhTeamFor = (catalog, relay) => {
-    let t = T.newTeam({ catalogs: [catalog], lead: { keyId: fhLead.keyId, public: fhLead.public }, sealed: true, exportsSealed: true });
-    if (relay) t = T.withChannel(t, { kind: "relay", rt: "8c".repeat(16), url: "https://etiuda.dev" }, { format: 1, kind: "etiuda-ring", keys: [] });
-    return t;
-  };
-  await leg("fh4 Sealed at a folder with no team writes no team: the verb refuses in one sentence, no team file lands and the project keeps no seal mark (was: it made a new team there)", async () => {
+  await leg("fh4 Sealed at a place with no team writes no team: the verb refuses in one sentence, no team file lands and the project keeps no seal mark", async () => {
     const share = path.join(SCRATCH, "fh4-share"), p = await fhProject("Fh four", share);
     const said = await throwsOn(() => S.setTeamSealed(p.dir, true, { key: fhKeyAt, passphrase: PASS, teamId: "t-" + crypto.randomBytes(8).toString("hex") }));
-    const ok = FH_REFUSED.test(said) && !fs.existsSync(T.teamPath(share)) && !readJson(path.join(p.dir, "project.json")).sealedTeam;
+    const ok = said === "Assign this catalog to a team before publishing." && !fs.existsSync(T.teamPath(share)) && !readJson(path.join(p.dir, "project.json")).sealedTeam;
     if (!ok) process.stderr.write("fh4 " + JSON.stringify({ said, file: fs.existsSync(T.teamPath(share)) }) + NL);
     return ok;
   });
-  await leg("fh5 Plain on a team kept for a folder is refused and the team file's bytes stay as they were (was: the file was rewritten at that folder)", async () => {
-    const share = path.join(SCRATCH, "fh5-share"), p = await fhProject("Fh five", share);
-    await T.writeTeam(share, fhTeamFor(p.catalog, false), { key: fhKeyAt, passphrase: PASS });
-    const before = fs.readFileSync(T.teamPath(share), "utf8");
-    const said = await throwsOn(() => S.setTeamSealed(p.dir, false, { key: fhKeyAt, passphrase: PASS }));
-    const ok = FH_REFUSED.test(said) && fs.readFileSync(T.teamPath(share), "utf8") === before;
-    if (!ok) process.stderr.write("fh5 " + JSON.stringify({ said, same: fs.readFileSync(T.teamPath(share), "utf8") === before }) + NL);
-    return ok;
-  });
-  await leg("fh6 THE CONTROL: Plain on a team on the relay is written as before, the file still naming the relay", async () => {
+  await leg("fh6 Plain on a team is written, the file still naming its relay", async () => {
     const share = path.join(SCRATCH, "fh6-share"), p = await fhProject("Fh six", share);
-    await T.writeTeam(share, fhTeamFor(p.catalog, true), { key: fhKeyAt, passphrase: PASS });
+    await T.writeTeam(share, T.withChannel(T.newTeam({ catalogs: [p.catalog], lead: { keyId: fhLead.keyId, public: fhLead.public }, sealed: true, exportsSealed: true }), ON_RELAY, EMPTY_RING), { key: fhKeyAt, passphrase: PASS });
     const before = fs.readFileSync(T.teamPath(share), "utf8");
     const r = await S.setTeamSealed(p.dir, false, { key: fhKeyAt, passphrase: PASS });
     const now = readJson(T.teamPath(share));
@@ -485,32 +468,6 @@ async function main(argv) {
     if (!ok) process.stderr.write("fh6 " + JSON.stringify({ written: r.written && r.written.sealed, channel: now.channel }) + NL);
     return ok;
   });
-
-  /* THE DECIDING LINE OF fh4 AND fh5, proved in a scratch copy: lifted, both legs are red and the checkout is unchanged. */
-  if (process.env.ETIUDA_PLANTS === "off") {
-    asserted++; process.stdout.write("  SKIP fhP the deciding line of fh4 and fh5 turns them red in a scratch copy (ETIUDA_PLANTS=off)" + NL);
-  } else {
-    await leg("fhP the deciding line of fh4 and fh5 turns each red in a scratch copy, and the checkout is unchanged", async () => {
-      const { spawnSync } = await import("node:child_process");
-      const { plantsTree, treeSha, dropPlantsTree } = await import("./plants-tree.mjs");
-      const was = treeSha(ROOT), copy = plantsTree(ROOT, "team-seal-fh"), bad = [];
-      try {
-        const at = path.join(copy, "src", "studio.mjs"), text = fs.readFileSync(at, "utf8"), lines = text.split(NL);
-        const hits = lines.map((l, i) => (l.indexOf("/* plant:fh-seal-relay-only */") >= 0 ? i : -1)).filter((i) => i >= 0);
-        if (hits.length !== 1) bad.push("on " + hits.length + " lines");
-        else {
-          const planted = lines.slice(); planted[hits[0]] = "  void 0;";
-          fs.writeFileSync(at, planted.join(NL));
-          const child = spawnSync(process.execPath, [path.join(copy, "tests", "team-seal.mjs")], { cwd: copy, encoding: "utf8", timeout: 170000,
-            env: Object.assign({}, process.env, { ETIUDA_PLANTS: "off" }) });
-          for (const id of ["fh4", "fh5"]) if (String(child.stderr || "").indexOf("FAIL " + id) < 0) bad.push("left " + id + " green");
-          if (String(child.stderr || "").indexOf("FAIL fh6") >= 0) bad.push("turned the control red");
-        }
-      } finally { dropPlantsTree(copy, ROOT); }
-      if (bad.length) process.stderr.write("fhP " + bad.join("; ") + NL);
-      return !bad.length && treeSha(ROOT) === was;
-    });
-  }
 
   if (argv.indexOf("--keep") < 0) dropScratch(SCRATCH, "team-seal");
   process.stdout.write("#counts checks=" + asserted + " failed=" + failed + " expected=" + EXPECTED + "\n");

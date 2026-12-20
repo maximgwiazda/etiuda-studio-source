@@ -5,9 +5,10 @@
  * A real project published through src/studio.mjs, read by publishPlan's strip, and the press painted on
  * tests/page-stand-in.mjs. What it holds: the strip reads every card against the last edition (new, changed, retired,
  * as it was), and before a first edition every card is new; the press says the revision, the edition, the strip's
- * counts, its gates and where the file goes, sealed or plain, and turns Polish whole; Publish writes the file and the
- * window lands on the new rev with the bubble under its tab, a press finishing the drawing; and a refusal leaves the
- * press where it was, ready to press again. Markup, state and files only: the motion and the look are the vendor's.
+ * counts, its gates and where the file goes, and turns Polish whole; Publish writes the file and the one note, to the
+ * desks by language and to the archive, and the window lands on the new rev with the bubble under its tab, a press
+ * finishing the drawing; a refusal leaves the press where it was, ready to press again; warnings, an empty note and desks
+ * below the edition ask nothing, and the first publish names the file from the title. Markup, state and files only: the motion and the look are the vendor's.
  */
 import "./licensed-env.mjs";
 import { licensedOpts } from "./licensed.mjs";
@@ -36,7 +37,7 @@ const tableSaid = (start, vars) => {
   return { en: fill(k[0]), pl: fill(TABLE.get(k[0])) };
 };
 const SCRATCH = path.join(ROOT, "scratch", "publish-press");
-const EXPECTED = 32; /* 32 at the merge base, and pr2s and pr2t on main, one retired by the folder removal, and pr3i retired with the folder team's branch of the map */
+const EXPECTED = 49; /* 32 before, and pr3t, pr3u, pw1, pn1, pn2 and pf1 with the simpler publish window, pr3v, pr3w, pr2e2 and pr2e3, and pr3e in each language, pr3x and pr3y, and pr3z in each language */
 
 /* ETIUDA_PLANTS=off (a merge's area run) skips the plant legs pr3i, pr3l and pr3n and counts them toward EXPECTED;
    the release profile runs with plants on, so they still run there. */
@@ -85,7 +86,11 @@ async function main(argv) {
     await S.saveCard(dir, id.b, { title: { en: "Card B, changed", pl: "Karta B" } });
     await S.retireCard(dir, id.c, true);
     id.e = (await S.addCard(dir, close, "Card E", "Good morning.")).card.id;
-    await S.deleteCard(dir, id.d);
+    /* A published card cannot be removed via deleteCard; the draft file is written directly to simulate a card gone from the draft as if edited on another computer or before the rule. */
+    const draftPath = path.join(dir, "draft.json");
+    const draft = JSON.parse(fs.readFileSync(draftPath, "utf8"));
+    draft.cards = (draft.cards || []).filter((c) => c.id !== id.d);
+    fs.writeFileSync(draftPath, JSON.stringify(draft, null, 2) + "\n", "utf8");
     const moved = (await S.publishPlan(dir)).strip;
     check(same.first === false && kinds(same).join("|") === "uu|uu" && kinds(moved).join("|") === "uc|rnr",
       "pr1b after a publish every card is as it was; then a changed, a retired, a new and a deleted card read c, r, n and r;"
@@ -116,32 +121,149 @@ async function main(argv) {
     const legend = said((/id="pwcLegend">([\s\S]*?)<\/div>/.exec(h) || [])[1]);
     const line = said((/<p class="pwc-line">([\s\S]*?)<\/p>/.exec(h) || [])[1]);
     check(P.S.cover === "publish" && /<h2>Publish Press<\/h2>/.test(h) && said((/aria-label="(rev[^"]*)"/.exec(h) || [])[1]) === "rev 1 becomes rev 2"
-          && /^1 new card 1 card changed 2 cards retired 1 card as in rev 1 \(\S+\) 3 cards go out in rev 2 \(\S+\)$/.test(legend)
+          && /^1 new reply 1 reply changed 2 replies retired 1 reply as in rev 1 \(\S+\) 3 replies go out in rev 2 \(\S+\)$/.test(legend)
           && line === "Every desk that reads the folder is offered this revision, and nothing changes for anyone until they accept it.",
       "pr2a the press names the project, the revision it makes, the strip's counts and the line under the title: "
       + JSON.stringify([legend, line]));
     const gates = [...h.matchAll(/<div class="pwc-gate" data-gate="[a-z]+"><span class="g ([a-z]+)"/g)].map(m => m[1]);
-    check(gates.length === 7 && gates.every(g => g === "ok") && /7 of 7/.test(said(h)) && /id="notes"/.test(h)
-          && /id="leadNote-en"/.test(h) && /id="leadNote-pl"[^>]* hidden/.test(h) && /data-act="pr-lead" data-v="pl"/.test(h),
-      "pr2b seven gates pass, the signature's among them, the notes and the lead's note in each language are there, one language's box shown at a time: "
-      + gates.join(","));
-    check(/<span class="pw-chip">[\s\S]*?Sealed<\/span>/.test(h) && !/Plain/.test(said(h)) && !/class="kdisc/.test(h),
-      "pr2c with no team facts the press says Sealed and never Plain, and prints no key (was: it said the edition is plain)");
+    const gateNames = [...h.matchAll(/data-gate="([a-z]+)"/g)].map(m => m[1]).join(",");
+    check(gates.length === 5 && gates.every(g => g === "ok") && /5 of 5/.test(said(h)) && !/id="notes"/.test(h)
+          && /id="leadNote-en"/.test(h) && /id="leadNote-pl"[^>]* hidden/.test(h) && /data-act="pr-lead" data-v="pl"/.test(h)
+          && gateNames === "lint,langs,file,sign,licence",
+      "pr2b five gates pass, the signature's among them, and none for the seal or the archive copy; one note box in each language, one shown at a time, and no second box: "
+      + gateNames);
+    check(!/Plain|Sealed/.test(said(h)) && !/class="kdisc/.test(h) && /<span class="stamp mono" data-stamp>\S+<\/span>/.test(h)
+          && !/<span class="k">Revision<\/span>/.test(h),
+      "pr2c the press says neither Plain nor Sealed and prints no key; the dated stamp is small print under the rev, not a column of its own (was: a Revision column)");
     desks.value = { team: { sealed: true, epoch: 3, leadPrint: "87ad0879ac3e9ff6", roster: [
       { name: "Ola", admitted: true }, { name: "Jan", admitted: true }, { name: "Ewa", admitted: false }] } };
     await P.ACTS.publish();
     const hs = home.node("#dlg").innerHTML;
-    check(!/class="kdisc"|87ad 0879/.test(hs) && said(hs).indexOf("Where it goes 2 team members") >= 0
-          && said(hs).indexOf("Sealed for the team: only an admitted team member can open it.") >= 0
+    check(!/class="kdisc"|87ad 0879/.test(hs) && said(hs).indexOf("Where it goes Computers on the team: 2") >= 0
           && !/epoch/i.test(said(hs))
           && said(hs).indexOf("Sealed for the team, epoch 3: only an admitted desk opens it.") < 0,
       "pr2d sealed, it hides the key print and counts the admitted desks");
+    /* THE WORDS FOR A FIRST PUBLISH AND FOR A LATER ONE: a computer loads a team's next revision by itself, and asks first about a catalog
+       new to it. So the window says each desk asks for a first publish, and that the computers load it for one that follows a revision
+       which reached this team; a catalog sent before only as a file, or to another team, is a first one for the team's computers. */
+    const later = path.join(SCRATCH, "later-copy");
+    fs.cpSync(dir, later, { recursive: true });
+    const lastEd = fs.readdirSync(path.join(later, "archive")).filter((n) => !n.startsWith(".")).sort().pop();
+    const reportAt = path.join(later, "archive", lastEd, "report.json"), projectAtLater = path.join(later, "project.json");
+    const aim = async (sealed, keyId) => {
+      const r = JSON.parse(fs.readFileSync(reportAt, "utf8"));
+      fs.writeFileSync(reportAt, JSON.stringify(Object.assign(r, { sealed, sig: keyId ? { alg: "ed25519", keyId } : null })));
+      const pr = JSON.parse(fs.readFileSync(projectAtLater, "utf8"));
+      fs.writeFileSync(projectAtLater, JSON.stringify(Object.assign(pr, { sealedTeam: "t-0123456789abcdef" })));
+      return wire(S.publishPlan(later, licence));
+    };
+    const THIS = { team: "t-0123456789abcdef", epoch: 1 }, K1 = "k-1111111111111111", K2 = "k-2222222222222222";
+    const asFile = await aim(null, K1), toOther = await aim({ team: "t-ffffffffffffffff", epoch: 1 }, K1);
+    const unsignedBefore = await aim(THIS, null), toThis = await aim(THIS, K1);
+    const signedBy = (plan2, signing) => Object.assign({}, plan2, { signing });
+    const withK1 = signedBy(toThis, { opens: true, keyId: K1 });
+    const headOf = (pg, plan2, folder) => { pg.S.plan = Object.assign({}, plan2, { folder }); return said((/<p class="pwc-line">([\s\S]*?)<\/p>/.exec(pg.coverHtml()) || [])[1]); };
+    const relayAt = path.join(SCRATCH, "relay", "0123456789abcdef0123456789abcdef");
+    const firstEn = "Every computer on the team is offered this revision, and nothing changes for anyone until they accept it.";
+    const laterEn = "Every computer on the team loads this revision by itself, between conversations. One that is not using this catalog yet asks first.";
+    const folderLaterEn = "Every desk on the team loads this revision by itself, between conversations. Any other desk that reads the folder asks first.";
+    const savedPlan = P.S.plan;
+    check(asFile.toTeamBefore === false && toOther.toTeamBefore === false && toThis.toTeamBefore === true
+          && headOf(P, asFile, relayAt) === firstEn && headOf(P, toOther, relayAt) === firstEn
+          && headOf(P, withK1, relayAt) === laterEn && headOf(P, withK1, share) === folderLaterEn
+          && headOf(P, asFile, share) === "Every desk that reads the folder is offered this revision, and nothing changes for anyone until they accept it."
+          && P.__get("pdWords")({ dots: true, state: "held", n: 26, have: 0, later: true }).replace(/\u00a0/g, " ") === "Ready for all 26 computers. Each loads it between conversations, once Etiuda Desk is open."
+          && P.__get("pdWords")({ dots: true, state: "held", n: 1, have: 0, later: true }).replace(/\u00a0/g, " ") === "Ready for the team's one computer. It loads between conversations, once Etiuda Desk is open."
+          && (headOf(P, withK1, relayAt), /Each loads the revision between conversations, never during one\./.test(said(P.coverHtml())))
+          && (headOf(P, asFile, relayAt), /Each offers the revision to the person at it; none takes it by itself\./.test(said(P.coverHtml()))),
+      "pr2f a revision after one that reached this team says the computers load it by itself; a first one, a catalog sent before only as a file and one going to another team than last time keep the sentence that each asks: "
+      + JSON.stringify([asFile.toTeamBefore, toOther.toTeamBefore, toThis.toTeamBefore]));
+    /* THE DESK LOADS BY ITSELF ONLY A REVISION SIGNED UNDER THE KEY IT ALREADY HOLDS: an unsigned one, one signed with another key than the last
+       edition's, and one after an edition that was itself unsigned are asked about, so they keep the first publish's sentences. */
+    check(headOf(P, signedBy(toThis, { opens: false, keyId: K1 }), relayAt) === firstEn && headOf(P, signedBy(toThis, { opens: false }), relayAt) === firstEn
+          && headOf(P, signedBy(toThis, { opens: true, keyId: K2 }), relayAt) === firstEn && headOf(P, toThis, relayAt) === firstEn
+          && headOf(P, signedBy(unsignedBefore, { opens: true, keyId: K1 }), relayAt) === firstEn && headOf(P, withK1, relayAt) === laterEn,
+      "pr2g an unsigned revision, one signed with another key than the last edition's, one after an unsigned edition, and one whose signing is not known keep the sentences that each asks; the same key says the computers load it");
+    /* THE LEADER'S OTHER COMPUTER: what this computer knows of the team's newest revision counts, kept from another computer or not. A computer that
+       knows of none says the first's sentences. */
+    const away = path.join(SCRATCH, "away-copy");
+    fs.cpSync(dir, away, { recursive: true });
+    const awayEd = fs.readdirSync(path.join(away, "archive")).filter((n) => !n.startsWith(".")).sort().pop();
+    const awayAt = path.join(away, "elsewhere", "from-the-other-computer");
+    fs.mkdirSync(path.dirname(awayAt), { recursive: true });
+    fs.renameSync(path.join(away, "archive", awayEd), awayAt);
+    for (const n of fs.readdirSync(path.join(away, "archive"))) fs.rmSync(path.join(away, "archive", n), { recursive: true, force: true });
+    const awayReport = JSON.parse(fs.readFileSync(path.join(awayAt, "report.json"), "utf8"));
+    const awayPlan = async (sealed, keyId) => {
+      fs.writeFileSync(path.join(awayAt, "report.json"), JSON.stringify(Object.assign(awayReport, { sealed, sig: keyId ? { alg: "ed25519", keyId } : null })));
+      fs.writeFileSync(path.join(away, "project.json"), JSON.stringify(Object.assign(JSON.parse(fs.readFileSync(path.join(away, "project.json"), "utf8")), { sealedTeam: THIS.team })));
+      return wire(S.publishPlan(away, licence));
+    };
+    const kept = await awayPlan(THIS, K1), keptOther = await awayPlan({ team: "t-ffffffffffffffff", epoch: 1 }, K1);
+    fs.rmSync(awayAt, { recursive: true, force: true });
+    const none = await wire(S.publishPlan(away, licence));
+    check(headOf(P, signedBy(kept, { opens: true, keyId: K1 }), relayAt) === laterEn && headOf(P, signedBy(keptOther, { opens: true, keyId: K1 }), relayAt) === firstEn
+          && headOf(P, signedBy(none, { opens: true, keyId: K1 }), relayAt) === firstEn,
+      "pr2h an edition another computer of the leader published to this team, kept here, counts: the computers load the next by themselves; one kept for another team, or none known, keeps the first's sentences: "
+      + JSON.stringify([kept.toTeamBefore, keptOther.toTeamBefore, none.toTeamBefore]));
+    /* A REVISION NOT YET SENT DOES NOT COUNT: one this computer owes the team, after one that reached it under another key, leaves the team's
+       computers meeting a revision under a key they do not hold yet. */
+    const owedDir = path.join(SCRATCH, "owed-copy");
+    fs.cpSync(dir, owedDir, { recursive: true });
+    const sentEd = fs.readdirSync(path.join(owedDir, "archive")).filter((n) => !n.startsWith(".")).sort().pop();
+    const owedEd = toThis.edition;
+    fs.cpSync(path.join(owedDir, "archive", sentEd), path.join(owedDir, "archive", owedEd), { recursive: true });
+    const owedReport = path.join(owedDir, "archive", owedEd, "report.json"), sentReport = path.join(owedDir, "archive", sentEd, "report.json");
+    const sentDoc = JSON.parse(fs.readFileSync(sentReport, "utf8"));
+    fs.writeFileSync(sentReport, JSON.stringify(Object.assign(sentDoc, { sealed: THIS, sig: { alg: "ed25519", keyId: K1 } })));
+    fs.writeFileSync(owedReport, JSON.stringify(Object.assign({}, sentDoc, { rev: (+sentDoc.rev || 1) + 1, edition: owedEd, sealed: THIS, sig: { alg: "ed25519", keyId: K2 } })));
+    const owedProject = path.join(owedDir, "project.json");
+    const owedWith = async (owed) => {
+      fs.writeFileSync(owedProject, JSON.stringify(Object.assign(JSON.parse(fs.readFileSync(owedProject, "utf8")), { sealedTeam: THIS.team }, owed ? { owed: [owedEd] } : { owed: undefined })));
+      return wire(S.publishPlan(owedDir, licence));
+    };
+    const oweing = await owedWith(true), sent2 = await owedWith(false);
+    check(oweing.lastKeyId === K1 && headOf(P, signedBy(oweing, { opens: true, keyId: K2 }), relayAt) === firstEn
+          && sent2.lastKeyId === K2 && headOf(P, signedBy(sent2, { opens: true, keyId: K2 }), relayAt) === laterEn,
+      "pr2i a revision this computer still owes the team does not count as one the team has: after a sent revision under one key and an owed one under another, signing with the second keeps the sentences that each asks, and once it is sent they say the computers load it: "
+      + JSON.stringify([oweing.lastKeyId, sent2.lastKeyId]));
+    P.S.plan = savedPlan;
     const plan = P.S.plan;
     P.S.plan = Object.assign({}, plan, { lint: Object.assign({}, plan.lint, { errors: 1, rows: [{ severity: "error", why: "Two cards"
       + " carry one title." }] }) });
     const he = P.coverHtml();
-    check(/<span class="g stop"/.test(he) && /id="override"/.test(he) && /6 of 7/.test(said(he)) && /Two cards carry one title\./.test(he),
-      "pr2e CONTROL: an error stops the lint gate, shows the engine's sentence and asks for the note; six of seven pass");
+    check(/<span class="g stop"/.test(he) && /id="override"/.test(he) && /4 of 5/.test(said(he)) && /Two cards carry one title\./.test(he),
+      "pr2e CONTROL: an error stops the lint gate, shows the engine's sentence and asks for the note; four of five pass");
+    P.S.plan = Object.assign({}, plan, { lint: Object.assign({}, plan.lint, { errors: 2, rows: [{ severity: "error", why: "Two cards"
+      + " carry one title." }, { severity: "error", why: "card c-one (en): {INTENT} is no longer a token. Write {SCENARIO_INSTRUMENTAL} in its place." }] }) });
+    const hh = P.coverHtml();
+    const footSay = (h) => said((/<div class="foot pwc-foot"><span class="say">([^]*?)<\/span>/.exec(h) || [])[1] || "").trim();
+    const OLD_EN = "An old variable cannot be published: Etiuda no longer fills it, so the customer would see it as typed. Mend it in its reply first.";
+    const OLD_PL = "Starej zmiennej nie można opublikować: Etiuda już jej nie wypełnia, więc klient zobaczyłby ją dosłownie. Należy ją najpierw poprawić w odpowiedzi.";
+    const plHome = loadPage({ api, uiLang: "pl" });
+    Object.assign(plHome.page.S, { open: opened, screen: "project", section: "cards", lang: "pl", sel: null, plan: P.S.plan,
+      tabs: [{ dir, name: "Press", rev: 1 }], host: { tour: { offered: true }, langs: S.builtLangs() } });
+    let hp = "";
+    try { hp = plHome.page.coverHtml(); } catch (e) { hp = String(e && e.message); }
+    check(/<span class="g stop"/.test(hh) && !/id="override"/.test(hh) && !/needs a note/.test(hh) && !/data-act="do-publish"/.test(hh)
+          && /data-act="cover-close"/.test(hh) && said(hh).indexOf(OLD_EN) >= 0 && said(hp).indexOf(OLD_PL) >= 0 && !/data-act="do-publish"/.test(hp)
+          && /\{INTENT\} is no longer a token\./.test(hh) && /Two cards carry one title\./.test(hh)
+          && footSay(hh) === "Esc goes back to the replies." && footSay(hp) === "Esc wraca do odpowiedzi.",
+      "pr2e2 a former scenario token among the errors stops the lint gate with no note offered and no Confirm, the designer's sentence saying why"
+      + " in English and Polish, and the foot says only how to go back: " + JSON.stringify({ en: said(hh).indexOf(OLD_EN), pl: said(hp).indexOf(OLD_PL),
+        foot: [footSay(hh), footSay(hp)] }));
+    P.S.plan = Object.assign({}, plan, { lint: Object.assign({}, plan.lint, { errors: 1, rows: [{ severity: "error",
+      why: "tag t-late topic (en): {INTENT} is no longer a token. Write {SCENARIO_INSTRUMENTAL} in its place." }] }) });
+    const ht = P.coverHtml();
+    const SC_EN = "An old variable cannot be published: Etiuda no longer fills it, so the customer would see it as typed. Mend it in the scenario's nominative or instrumental first.";
+    const SC_PL = "Starej zmiennej nie można opublikować: Etiuda już jej nie wypełnia, więc klient zobaczyłby ją dosłownie. Należy ją najpierw poprawić w mianowniku lub narzędniku sytuacji.";
+    plHome.page.S.plan = P.S.plan;
+    let htp = "";
+    try { htp = plHome.page.coverHtml(); } catch (e) { htp = String(e && e.message); }
+    check(/<span class="g stop"/.test(ht) && !/id="override"/.test(ht) && !/data-act="do-publish"/.test(ht) && said(ht).indexOf(SC_EN) >= 0
+          && said(ht).indexOf(OLD_EN) < 0 && said(htp).indexOf(SC_PL) >= 0 && said(htp).indexOf(OLD_PL) < 0,
+      "pr2e3 a former scenario token in a scenario's name stops the lint gate the same way, with no note offered and no Confirm, the designer's"
+      + " sentence sending it to the scenario's forms in English and Polish, where a reply's says its reply: " + JSON.stringify({ en: said(ht).indexOf(SC_EN), pl: said(htp).indexOf(SC_PL) }));
     /* THE SIGNATURE'S GATE (key out of sight): hidden when this computer can sign; otherwise one plain line without prints. */
     const signGateHtml = (sg) => { P.S.plan = Object.assign({}, plan, { signing: sg });
       return (/data-gate="sign">([^]*?)<\/div><\/div>/.exec(P.coverHtml()) || [])[1] || ""; };
@@ -168,7 +290,7 @@ async function main(argv) {
     const stOpen = signStop({ keyId: "studio-87ad0879ac3e9ff6", print: "87ad0879ac3e9ff6", opens: true }, true);
     const stFirst = signStop(shutKey, false);
     const refusedLine = tableSaid("Earlier revisions of this catalog were signed.").en;
-    check(stShut.stop && stShut.said.indexOf(refusedLine) >= 0 && !/Restore the key/.test(stShut.said) && stShut.count === "6"
+    check(stShut.stop && stShut.said.indexOf(refusedLine) >= 0 && !/Restore the key/.test(stShut.said) && stShut.count === "4"
           && stNone.stop && stNone.said.indexOf(refusedLine) >= 0
           && !stOpen.hasRow && !stOpen.stop
           && !stFirst.stop && /could not sign/.test(stFirst.said),
@@ -181,21 +303,21 @@ async function main(argv) {
     Object.assign(pl.page.S, { open: opened, screen: "project", section: "cards", lang: "en", uiLang: "pl", plan, planDesks: desks.value,
       cover: "publish" });
     const ph = said(pl.page.coverHtml());
-    const english = ["Publish", "Checks", "Note for this revision", "What it passes", "What you write", "Where it goes",
-      "Rev", "Revision", "Last published", "Second today", "card", "go out", "Sealed", "admitted", "Change folder",
-      "Enter publishes", "of 6", "Every desk that reads the folder is offered this revision",
+    const english = ["Publish", "Before publishing", "Note for this revision", "What it passes", "What you write", "Where it goes",
+      "Rev", "Revision", "Last published", "Second today", "reply", "go out", "Sealed", "admitted", "Change folder",
+      "Enter publishes", "of 5", "Every desk that reads the folder is offered this revision",
       "rev "].filter(w => ph.indexOf(w) >= 0);
-    check(pl.sandbox.STUDIO_T.ready("publish") && english.length === 0 && /Kontrola/.test(ph) && !/Przez co przechodzi/.test(ph)
-          && !/Opis wydania/.test(ph) && /7 z 7/.test(ph)
-          && /3 karty wycofane|2 karty wycofane/.test(ph) && /Przyjęci członkowie zespołu czytający ten folder: 2\./.test(ph)
+    check(pl.sandbox.STUDIO_T.ready("publish") && english.length === 0 && /Przed publikacją/.test(ph) && !/Przez co przechodzi/.test(ph)
+          && !/Opis wydania/.test(ph) && /5 z 5/.test(ph)
+          && /3 odpowiedzi wycofane|2 odpowiedzi wycofane/.test(ph) && /Komputery w zespole: 2\./.test(ph)
           && ph.indexOf("Notatka do tego wydania") >= 0
           && ph.indexOf("Każde stanowisko, które czyta ten folder, dostanie propozycję tego wydania, a u nikogo nic się nie zmieni, dopóki jej nie przyjmie.") >= 0
-          && ph.indexOf("Zapieczętowane dla zespołu: otworzy je tylko przyjęty członek zespołu.") >= 0 && !/epok/i.test(ph),
+          && !/epok/i.test(ph),
       "pr2f the press turns Polish whole, its counted words in their few forms: " + JSON.stringify(english));
 
     /* ---- 3. PUBLISH: the file, the drawing, the landing ---------------------------------------------------------- */
-    home.doc.absent = new Set(["#fileName", "#override"]);    /* a name fixed by the first publish has no box */
-    home.node("#notes").value = "The courier hours.";
+    home.doc.absent = new Set(["#override"]);
+    home.node("#leadNote-en").value = "The courier hours.";
     home.node("#leadNote-pl").value = "Kurier o 15:00.";
     const going = P.ACTS["do-publish"]();
     await new Promise(f => setTimeout(f, 300));
@@ -205,58 +327,81 @@ async function main(argv) {
     await going;
     const pub = calls.find(c => c[0] === "publish");
     const proj = JSON.parse(fs.readFileSync(path.join(dir, "project.json"), "utf8"));
-    check(busyMid === true && coverMid === "publish" && pub && pub[1].notes === "The courier hours." && pub[1].leadNotes && pub[1].leadNotes.pl === "Kurier o 15:00."
+    /* ONE NOTE, BOTH PLACES: the boxes' words go into the edition by language, and the publish makes the archive's notes of them. */
+    const archNote = (() => { try { return fs.readFileSync(path.join(dir, "archive", proj.edition, "notes.md"), "utf8"); } catch { return ""; } })();
+    check(busyMid === true && coverMid === "publish" && pub && pub[1].leadNotes && pub[1].leadNotes.en === "The courier hours." && pub[1].leadNotes.pl === "Kurier o 15:00."
+          && pub[1].notes === undefined && archNote === "EN: The courier hours.\n\nPL: Kurier o 15:00.\n"
           && proj.rev === 2 && P.S.cover === null && P.S.tabs[0].rev === 2 && P.__get("prBusy") === false,
-      "pr3a Publish writes rev 2 with the notes typed, and the window lands once the drawing is finished: "
-      + JSON.stringify([busyMid, coverMid, proj.rev, P.S.cover, P.S.tabs[0].rev]));
-    check(home.node("#pressed").hidden === false && said(home.node("#pressedTitle").textContent) === "Rev 2 is in the folder."
-          && /^Revision \S+\. 2 team members admitted read this folder\. 1 more is named/.test(said(home.node("#pressedBody").textContent))
-          && /^Rev 2 \(\S+\) is in the folder\.$/.test(said(home.node("#said").textContent)),
-      "pr3b the bubble under the tab says the new rev is in the folder and where, and a reader is told: "
+      "pr3a Publish writes rev 2 with the one note typed, in each language for the desks and the same words in the archive's notes, and the window lands once the drawing is finished: "
+      + JSON.stringify([busyMid, coverMid, proj.rev, P.S.cover, P.S.tabs[0].rev, archNote.trim()]));
+    check(home.node("#pressed").hidden === false && said(home.node("#pressedTitle").textContent) === "Written to share."
+          && /^Revision \S+\. Computers on the team:\s2\. 1 more is named/.test(said(home.node("#pressedBody").textContent))
+          && said(home.node("#said").textContent) === "Written to share.",
+      "pr3b the bubble under the tab says the revision is written to the folder and where, and a reader is told: "
       + JSON.stringify([home.node("#pressedTitle").textContent, home.node("#pressedBody").textContent, home.node("#said").textContent, home.node("#pressed").hidden]));
-    const bodyWithout = said(home.node("#pressedBody").textContent);
-    P.__get("prLanded")({ rev: 2, edition: "2026-10-22", ec: "press.ec", folder: share, syncPending: true }, {}, P.__get("prDeskLine")());
-    const bodyWith = said(home.node("#pressedBody").textContent);
-    const pubLine = tableSaid("Revision published.").en;
-    check(!bodyWithout.includes(pubLine)
-          && bodyWith.includes(pubLine),
-      "pr3e a publish reply with syncPending shows the pending sentence beside the landed notice, and one without does not: "
-      + JSON.stringify([bodyWithout.includes("shortly"), bodyWith.includes("shortly")]));
 
-    /* (a) the press caption says W2's caption, in English and in Polish. MOVED 2026-11-26 with the folder team's branch of the map: was "the press caption on a relay
-       team says W2's caption and a folder team's says today's" ("The edition is in the team's folder." / "Wydanie jest już w folderze zespołu."); the caption is one now, the
-       relay's, whatever place the page is handed. */
+    /* (a) the window's words under the field, in English and in Polish (the designer's), by what the press has answered */
     const relayFolder = path.join(SCRATCH, "relay", "0123456789abcdef0123456789abcdef");
-    const capOf = (page, dir) => { try { return page.__get("prPressCap")(dir); } catch { return ""; } };
-    const enRelayCap = capOf(P, relayFolder);
-    const enFolderCap = capOf(P, share);
-    const plRelayCap = capOf(pl.page, relayFolder);
-    const w2RelayEn = "Each running desk takes the file once the relay has it and offers it to the person at it; a desk that is closed finds it when it next starts.";
-    const w2FolderEn = "The edition is in the team's folder.";
-    const w2RelayPl = "Każde włączone stanowisko weźmie plik, gdy tylko dotrze on do przekaźnika, i zaproponuje go osobie, która przy nim pracuje; wyłączone znajdzie go przy następnym uruchomieniu.";
-    const w2FolderPl = "Wydanie jest już w folderze zespołu.";
-    check(enRelayCap === w2RelayEn && enFolderCap === w2RelayEn && plRelayCap === w2RelayPl,
-      "pr3f the press caption says W2's relay caption in English and in Polish, whatever place the page is handed (no folder team's caption is left): "
-      + JSON.stringify([enRelayCap === w2RelayEn, enFolderCap === w2RelayEn, plRelayCap === w2RelayPl]));
+    const words = (page, o) => page.__get("pdWords")(Object.assign({ dots: true, box: "Etiuda's servers", n: 26, have: 0 }, o));
+    const wantEn = { sending: "Sending to Etiuda's servers…", held: "Ready for all 26 computers. Each is offered it when Etiuda Desk is next open.",
+      later: "9 of 26 computers have it", all: "All 26 computers have it", way: "Sending to Etiuda's servers…",
+      offline: "Saved on this computer. Studio sends it when it next connects, unless another computer publishes a revision before then.", one: "Ready for the team's one computer. Etiuda Desk offers it there when it is next open.",
+      oneHas: "The team's one computer has it", none: "Ready on Etiuda's servers. Etiuda Desk offers it on each computer that joins the team.", folder: "Written to share." };
+    const wantPl = { sending: "Wysyłanie na serwery Etiudy…", held: "Wydanie gotowe dla wszystkich komputerów (26). Etiuda Desk zaproponuje je na każdym z nich przy najbliższym otwarciu.",
+      later: "Komputery, które mają to wydanie: 9 z 26", all: "To wydanie mają wszystkie komputery (26)", way: "Wysyłanie na serwery Etiudy…",
+      offline: "Zapisano na tym komputerze. Studio wyśle wydanie przy najbliższym połączeniu, chyba że wcześniej nowe wydanie opublikuje inny komputer.", one: "Wydanie gotowe dla jedynego komputera w zespole. Etiuda Desk zaproponuje je przy najbliższym otwarciu.",
+      oneHas: "Jedyny komputer w zespole ma to wydanie", none: "Wydanie jest gotowe na serwerach Etiudy. Etiuda Desk zaproponuje je na każdym komputerze, który dołączy do zespołu.", folder: "Zapisano w folderze share." };
+    const cases = { sending: { state: "sending" }, held: { state: "held" }, later: { state: "held", have: 9 }, all: { state: "held", have: 26 }, way: { state: "way" },
+      offline: { state: "offline" }, one: { state: "held", n: 1 }, oneHas: { state: "held", n: 1, have: 1 }, none: { state: "held", n: 0 },
+      folder: { dots: false, state: "written", box: "share" } };
+    const gotEn = {}, gotPl = {};
+    Object.keys(cases).forEach((k) => { gotEn[k] = words(P, cases[k]).replace(/\u00a0/g, " "); gotPl[k] = words(pl.page, cases[k]).replace(/\u00a0/g, " "); });
+    check(Object.keys(cases).every((k) => gotEn[k] === wantEn[k] && gotPl[k] === wantPl[k]),
+      "pr3f the window's words under the field are the designer's, in English and in Polish, for sending, held, some, all, still on its way, could not connect, one computer, none yet and a folder: "
+      + JSON.stringify(Object.keys(cases).filter((k) => gotEn[k] !== wantEn[k] || gotPl[k] !== wantPl[k])));
 
+    const nbsp = (x) => String(x).replace(/\u00a0/g, " ");
+    /* THE TITLE FOLLOWS THE REVISION: published only once the servers hold it, which a later sync may say while the bubble stands. */
+    const TITLE = { en: { held: "Revision 2 is published.", way: "Revision 2 is being sent.", offline: "Revision 2 is saved, not yet sent." },
+      pl: { held: "Wersja 2 została opublikowana.", way: "Wersja 2 jest wysyłana.", offline: "Wersja 2 jest zapisana, jeszcze niewysłana." } };
+    const bubble = (box) => ({ title: said(box.node("#pressedTitle").textContent), told: said(box.node("#said").textContent), body: said(box.node("#pressedBody").textContent), status: statusOf(box) });
+    /* The status text over the page, by the same state: its words and the colour of its dot. */
+    const STATUS = { en: { held: "published rev 2 (2026-10-22)", way: "rev 2 (2026-10-22) being sent", offline: "rev 2 (2026-10-22) saved, not yet sent" },
+      pl: { held: "wersja 2 (2026-10-22) opublikowana", way: "wersja 2 (2026-10-22) w trakcie wysyłania", offline: "wersja 2 (2026-10-22) zapisana, jeszcze niewysłana" } };
+    const statusOf = (box) => { const h = String(box.page.__get("stxSavedHtml")(true)); return [said((/class="sb-st"[^>]*>([^<]*)</.exec(h) || [])[1] || ""), (/class="dot ([a-z]+)"/.exec(h) || [])[1]]; };
+    const titled = (box, flags) => { const r = Object.assign({ rev: 2, edition: "2026-10-22", ec: "press.ec", folder: relayFolder }, flags); box.page.S.published = { dir: box.page.S.open.dir, rev: 2, edition: "2026-10-22", r }; box.page.__get("prLanded")(r, {}, ""); return bubble(box); };
+    for (const [lang, box] of [["en", home], ["pl", pl]]) {
+      const W = TITLE[lang], dir = box.page.S.open.dir, sentNow = (v) => { box.page.__get("pressSent")(v); return bubble(box); };
+      const heldAt = titled(box, { held: true }), asked = titled(box, {}), lateHeld = titled(box, { syncPending: true, held: true }), way = titled(box, { syncPending: true });
+      const other = sentNow({ dir, edition: "2026-10-21" }), wayThen = sentNow({ dir, edition: "2026-10-22" });
+      box.page.__set("prSent", null);
+      const off = titled(box, { syncFailed: true }), offThen = sentNow({ dir, edition: "2026-10-22" });
+      box.page.__set("prSent", null);
+      const told = (b, w) => b.title === w && b.told.replace(/ \(2026-10-22\)/, "") === w;
+      check([heldAt, lateHeld, wayThen, offThen].every((b) => told(b, W.held)) && [asked, way, other].every((b) => told(b, W.way)) && told(off, W.offline)
+            && /computer|komputer/i.test(off.body) && !/computer|komputer/i.test(offThen.body) && [way, off].every((b) => !/published|opublikowan/i.test(b.title + " " + b.body)),
+        "pr3e " + lang + " the title after a publish is by where the revision is, says published only once the servers hold it, and follows a later sync while it stands: "
+        + JSON.stringify([heldAt.title, asked.title, lateHeld.title, way.title, other.title, wayThen.title, off.title, offThen.title, off.body]));
+      const at = (b, k, dot) => nbsp(b.status[0]) === STATUS[lang][k] && b.status[1] === dot;
+      check([heldAt, lateHeld, wayThen, offThen].every((b) => at(b, "held", "saved")) && [asked, way, other].every((b) => at(b, "way", "wait")) && at(off, "offline", "wait"),
+        "pr3z " + lang + " the status text says the same of the revision, its dot green only for a published one: " + JSON.stringify([heldAt, asked, way, wayThen, off, offThen].map((b) => b.status)));
+    }
+
+    const w2FolderEn = "The edition is in the team's folder.", w2FolderPl = "Wydanie jest już w folderze zespołu.";
     /* (b) a publish reply with syncFailed shows the W2 failure sentence in English and Polish, and a sync that outlasts the wait still says today's sentence */
     P.__get("prLanded")({ rev: 2, edition: "2026-10-22", ec: "press.ec", folder: relayFolder, syncFailed: true }, {}, P.__get("prDeskLine")());
     const bodyFailedEn = said(home.node("#pressedBody").textContent);
     pl.page.__get("prLanded")({ rev: 2, edition: "2026-10-22", ec: "press.ec", folder: relayFolder, syncFailed: true }, {}, pl.page.__get("prDeskLine")());
     const bodyFailedPl = said(pl.node("#pressedBody").textContent);
-    const { en: failLineEn, pl: failLinePl } = tableSaid("Studio could not connect. The revision is saved");
+    const { en: failLineEn, pl: failLinePl } = tableSaid("Saved on this computer. Studio sends it when it next connects");
     check(bodyFailedEn.includes(failLineEn) && !bodyFailedEn.includes("shortly")
           && !bodyFailedEn.includes(w2FolderEn)
           && bodyFailedPl.includes(failLinePl) && !bodyFailedPl.includes("za chwilę")
-          && !bodyFailedPl.includes(w2FolderPl)
-          && bodyWith.includes(pubLine)
-          && !bodyWith.includes(failLineEn),
-      "pr3g a publish reply with syncFailed shows the W2 failure sentence in English and Polish, and a sync that outlasts the wait still says today's sentence: "
+          && !bodyFailedPl.includes(w2FolderPl),
+      "pr3g a publish reply with syncFailed shows the W2 failure sentence in English and Polish: "
       + JSON.stringify([bodyFailedEn.includes("could not be reached"), bodyFailedPl.includes("Nie udało się teraz połączyć")]));
 
-    /* (c) pr3o: the rolled-forward sentence is gone with the team file and head a folder publish no longer writes (the folder team's
-       removal). A reply that still carries ringHeadLater, as an older shell's would, says nothing of it: the ordinary folder sentence stands.
-       plant:w4-ring-head-later (twice: in the page and in this leg's plant, pr3p) stood on that sentence's line, which is gone; plant:w4-ring-head-later the mark stays until the plant guard has a way to retire one. */
+    /* (c) pr3o: a reply is said by what the page knows, so a field it does not know adds no sentence. */
     const w4LaterEn = "The edition is in the team's folder. The team's own records could not be brought up to date this time, so they follow with the next publish; nothing needs doing now.";
     const w4LaterPl = "Wydanie jest już w folderze zespołu. Zapisów zespołu nie udało się tym razem zaktualizować, więc zostaną uzupełnione przy następnej publikacji; teraz nic nie trzeba robić.";
     P.__get("prLanded")({ rev: 2, edition: "2026-10-22", ec: "press.ec", folder: share, ringHeadLater: true }, {}, P.__get("prDeskLine")());
@@ -284,28 +429,26 @@ async function main(argv) {
       "pr3q a publish that went above a newer edition in the folder says the folder held rev 5, in English and Polish, and an ordinary publish"
       + " does not: " + JSON.stringify([bodyAboveEn.includes(r2En), bodyAbovePl.includes(r2Pl)]));
 
-    /* MOVED 2026-11-26 with the folder team's branch of the map. Was: "a folder map says what that desk wrote back and does not send the edition on, and a relay map still
-       names the new edition" (prHeldLine, the key's folderHonest, prFliesToDesks's folder). Now the map has one kind of team: it names the new edition, sends it on, and the
-       folder team's lines are gone from the page. */
-    let keyRelay = "", flyRelay = null, noFolderBranch = false, mapUses = false, goUses = false, heldWhy = "";
-    const gone = (name) => { try { P.__get(name); return false; } catch { return true; } };
-    const savedPlan = P.S.plan, savedDesks = P.S.planDesks;
-    try {
-      P.S.plan = { folder: relayFolder, rev: 1, next: 2, edition: "2026-10-22", was: "2026-09-01", fileName: "press.ec" };
-      P.S.planDesks = { team: { sealed: true, roster: [
-        { name: "Ola", admitted: true }, { name: "Jan", admitted: true }, { name: "Ewa", admitted: false },
-      ] }, uses: [{ name: "Ola", kind: "edition", rev: 1, n: "2026-09-01" }] };
-      keyRelay = P.__get("prMapKey")(false);
-      flyRelay = P.__get("prFliesToDesks")();
-      noFolderBranch = gone("prHeldLine") && gone("prFolderWritten") && String(P.__get("prMapOpts")).indexOf("folderHonest") < 0
-        && String(P.__get("deskMap")).indexOf("folderHonest") < 0 && P.__get("prMapOpts")(true).folderHonest === undefined;
-      mapUses = String(P.__get("deskMap")).indexOf("prMapParts") >= 0;
-      goUses = String(P.__get("prGo")).indexOf("prFliesToDesks") >= 0;
-    } catch (e) { heldWhy = e && e.message ? e.message : String(e); }
-    finally { P.S.plan = savedPlan; P.S.planDesks = savedDesks; }
-    check(keyRelay.indexOf("has the new revision") >= 0 && keyRelay.indexOf("reads this folder") >= 0 && flyRelay === true && noFolderBranch && mapUses && goUses,
-      "pr3h the map has one kind of team: its key names the new edition, the chip flies on to the desks, and the folder team's lines (what a desk wrote back, folderHonest, the folder sentence) are gone from the page: "
-      + JSON.stringify([keyRelay, flyRelay, noFolderBranch, mapUses, goUses, heldWhy]));
+    /* (e) a publish whose edition went out while the catalog's own record could not take it (recordFault) says so in the bubble,
+       in English and Polish (the designer's words), and an ordinary publish does not. */
+    const recEn = tableSaid("The catalog's own record could not be updated").en, recPl = tableSaid("The catalog's own record could not be updated").pl;
+    P.__get("prLanded")({ rev: 2, edition: "2026-10-22", ec: "press.ec", folder: share, recordFault: "EIO" }, {}, P.__get("prDeskLine")());
+    const bodyRecEn = said(home.node("#pressedBody").textContent);
+    pl.page.__get("prLanded")({ rev: 2, edition: "2026-10-22", ec: "press.ec", folder: share, recordFault: "EIO" }, {}, pl.page.__get("prDeskLine")());
+    const bodyRecPl = said(pl.node("#pressedBody").textContent);
+    check(!!recEn && !!recPl && bodyRecEn.includes(recEn) && bodyRecPl.includes(recPl) && !bodyOrdEn.includes(recEn) && !bodyOrdPl.includes(recPl),
+      "pr3v a publish whose record could not be written says the record lags in the bubble, in English and Polish, and an ordinary publish"
+      + " does not: " + JSON.stringify([bodyRecEn.includes(recEn), bodyRecPl.includes(recPl)]));
+
+    /* The field is one dot a computer at the largest pitch at which all fit in 224 by 56 px, and one bar past that. */
+    const fieldOf = (n, have) => P.__get("fieldHtml")(n, have, true, "words", false);
+    const pitches = [[3, 14], [12, 14], [26, 14], [80, 10], [200, 6], [400, 5], [700, 4], [784, 4], [785, 0], [2400, 0]].map(([n, q]) => P.__get("fieldPitch")(n) === q);
+    const f26 = fieldOf(26, 9), f2400 = fieldOf(2400, 900), f0 = fieldOf(0, 0);
+    const dotsOf = (h) => (h.match(/<u/g) || []).length, onOf = (h) => (h.match(/<u class="on"/g) || []).length;
+    check(pitches.every(Boolean) && dotsOf(f26) === 26 && onOf(f26) === 9 && /role="img" aria-label="words"/.test(f26) && /class="pd-fld rd"/.test(f26)
+          && dotsOf(f2400) === 0 && /class="br"><b style="width:37\.5%"/.test(f2400) && dotsOf(f0) === 0,
+      "pr3h the field is one dot a computer at the largest pitch at which all fit, filled from the first, one bar past 784, and one picture for a reader with the words as its label: "
+      + JSON.stringify([pitches, dotsOf(f26), onOf(f26), dotsOf(f2400)]));
 
     const appPath = path.join(ROOT, "ui", "app.js");
     const goodApp = fs.readFileSync(appPath);
@@ -322,9 +465,6 @@ async function main(argv) {
       if (back !== goodHash) throw new Error("sha256 restore failed");
       return { red, why };
     };
-    /* pr3i RETIRED 2026-11-26 with the folder team's branch of the map: removing the folder sentence (plant:f2-folder-written), the still-on-the-desk guard (plant:f2-folder-flies)
-       or the written-back line (plant:f2-folder-held) made that claim again. The three lines are gone from the page; their marks stay as comments there. */
-
     /* The plant of pr3q: the press's sentence for a newer edition in the folder taken out turns it red. */
     if (PLANTS_OFF) {
       skip("pr3r the sentence for a newer edition in the folder planted out turns pr3q red, and the file is unchanged (ETIUDA_PLANTS=off)");
@@ -338,6 +478,21 @@ async function main(argv) {
         });
       check(above.red && crypto.createHash("sha256").update(fs.readFileSync(appPath)).digest("hex") === goodHash,
         "pr3r the sentence for a newer edition in the folder planted out turns pr3q red, and the file is unchanged: " + JSON.stringify(above));
+    }
+
+    /* The plant of pr3v (pl2-bubble): the bubble's sentence for a record that lags taken out turns it red. */
+    if (PLANTS_OFF) {
+      skip("pr3w the sentence for a record that lags planted out turns pr3v red, and the file is unchanged (ETIUDA_PLANTS=off)");
+    } else {
+      const lag = plantOne(
+        '+ (r && r.recordFault ? " " + T("The catalog\'s own record could not be updated, so Studio still shows the previous revision and date."',
+        '+ (false ? " " + T("The catalog\'s own record could not be updated, so Studio still shows the previous revision and date."',
+        (page, box) => {
+          page.__get("prLanded")({ rev: 2, edition: "2026-10-22", ec: "press.ec", folder: share, recordFault: "EIO" }, {}, "2 teammates admitted read this folder.");
+          return said(box.node("#pressedBody").textContent).includes(recEn);
+        });
+      check(lag.red && crypto.createHash("sha256").update(fs.readFileSync(appPath)).digest("hex") === goodHash,
+        "pr3w the sentence for a record that lags planted out turns pr3v red, and the file is unchanged: " + JSON.stringify(lag));
     }
 
     /* The plant of pr2s: the cover's reading of an earlier signed edition lifted turns it red. */
@@ -357,87 +512,60 @@ async function main(argv) {
         "pr2t the cover's reading of an earlier signed edition planted out turns pr2s red, and the file is unchanged: " + JSON.stringify(stopped));
     }
 
-    /* A publish whose relay sync failed or is pending stops at the relay, leaving every desk unmarked.
-       A successful relay sync marks each desk as having the edition. */
-    const marksFor = async (reply) => {
+    /* THE SERVERS' BOX IS LIT ONLY BY THEIR ANSWER. The window starts at Confirm, before the press answers: until then it says it is sending
+       and holds nothing; a pending or failed sync never shows the servers holding the revision; a good one fills the dots from the reports
+       Studio has, and a computer's dot is filled only for a report of this revision or a later one. */
+    const press = async (reply, folder, teams) => {
       const box = loadPage({ api, uiLang: "en" });
-      const page = box.page, doc = box.doc;
-      doc.createElementNS = (ns, tag) => doc.createElement(tag);
-      const dm = doc.querySelector("#pwcBig .dm");
-      dm.clientWidth = 1000; dm.clientHeight = 600;
-      page.S.plan = { folder: relayFolder, rev: 1, next: 2, edition: "2026-10-30", fileName: "press.ec", langs: ["en"] };
-      page.S.planDesks = { team: { sealed: true, roster: [{ name: "Ola", admitted: true }, { name: "Jan", admitted: true }] } };
-      let marks = [], sent = false, finished = false, keysText = "";
-      const realDm = page.__get("deskMap");
-      page.__set("deskMap", (root, o) => {
-        const api = realDm(root, o);
-        const kEl = (root.children || []).find((c) => c && c.className === "dm-keys");
-        if (kEl) keysText = kEl.innerHTML;
-        return {
-          ...api,
-          send(dur) { sent = true; return api.send(dur); },
-          finish() { finished = true; return api.finish(); },
-          destroy() {
-            const paths = root.children[1] ? root.children[1].children : [];
-            marks = paths.map((p) => p.getAttribute("marker-end")).filter(Boolean);
-            api.destroy();
-          },
-        };
-      });
-      const p = page.__get("prGo")(reply);
+      const page = box.page;
+      page.S.plan = { folder, rev: 1, next: 2, edition: "2026-10-30", fileName: "press.ec", langs: ["en"] };
+      page.S.planDesks = { team: { id: "t-0123456789abcdef", sealed: true, roster: [{ name: "Ola", admitted: true }, { name: "Jan", admitted: true }, { name: "Ewa", admitted: false }] } };
+      page.S.teams = teams || [];
+      box.node("#prCancel").hidden = false; box.node("#prGo").setAttribute("data-act", "do-publish");
+      const live = page.__get("pdStart")(), button = () => [box.node("#prGo").getAttribute("data-act"), said(box.node("#prGo").innerHTML.replace(/<[^>]+>/g, "")), box.node("#prCancel").hidden], before = button();
+      const first = live ? { state: live.state, have: live.have, words: page.__get("pdWords")(live), dots: live.dots, n: live.n } : null;
+      let last = null;
+      const realDrop = page.__get("pdDrop");
+      page.__set("pdDrop", () => { const l = page.__get("pdLive"); if (l && !last) last = { state: l.state, have: l.have, html: l.frame.innerHTML, words: page.__get("pdWords")(l), button: button() }; realDrop(); });
+      const run = page.__get("prGo")(reply);
       page.__get("prSkip")();
-      await p;
-      return { marks, sent, finished, flies: page.__get("prFliesToDesks")(reply), keysText };
+      await run;
+      return { first, last, before, after: page.__get("pdLive") };
     };
+    const reported = [{ id: "t-0123456789abcdef", teammates: [{ admitted: true, catalog: { rev: 2 } }, { admitted: true, catalog: { rev: 1 } }, { admitted: false, catalog: { rev: 2 } }] }];
+    const rGood = await press({ rev: 2, edition: "2026-10-30", ec: "press.ec", held: true }, relayFolder, reported);
+    const rPending = await press({ rev: 2, edition: "2026-10-30", ec: "press.ec", syncPending: true }, relayFolder, reported);
+    const rFailed = await press({ rev: 2, edition: "2026-10-30", ec: "press.ec", syncFailed: true }, relayFolder, reported);
+    const rFolder = await press({ rev: 2, edition: "2026-10-30", ec: "press.ec" }, share);
+    check([rGood, rPending, rFailed].every((x) => x.first && x.first.state === "sending" && x.first.have === 0 && x.first.dots && x.first.n === 2
+            && nbsp(x.first.words) === wantEn.sending)
+          && rPending.last.state === "way" && rPending.last.have === 0 && !/pd-fld rd/.test(rPending.last.html) && nbsp(rPending.last.words) === wantEn.way
+          && rFailed.last.state === "offline" && rFailed.last.have === 0 && nbsp(rFailed.last.words) === wantEn.offline
+          && rGood.last.state === "held" && rGood.last.have === 1 && nbsp(rGood.last.words) === "1 of 2 computers have it" && rGood.after === null,
+      "pr3j the window starts before the press answers and holds nothing until it does: sending with no dot full; still on its way and could not connect never show the servers holding"
+      + " the revision; a good answer shows it, and fills one dot of two for the one report of this revision, not for the older one or the one not admitted: "
+      + JSON.stringify([rGood.first, rPending.last, rFailed.last && rFailed.last.state, rGood.last && [rGood.last.state, rGood.last.have, rGood.last.words], rGood.after]));
+    check([rGood, rPending, rFailed, rFolder].every((x) => x.before[0] === "do-publish" && x.before[2] === false && x.last.button.join() === "cover-close,Close,true")
+          && [rGood, rPending, rFailed].every((x) => /^<h3 class="pd-title"[^>]*>Revision 2 is being sent\.<\/h3><div class="pd-row">/.test(nbsp(x.last.html))) && !/pd-title/.test(rFolder.last.html),
+      "pr3x the window has its title over the drawing from the press on, and once the answer is in its button closes it and Cancel is gone: "
+      + JSON.stringify([rGood, rPending, rFailed, rFolder].map((x) => [x.before, x.last.button, x.last.html.slice(0, 90)])));
+    check(rFolder.first && rFolder.first.dots === false && rFolder.first.words === "" && rFolder.last.state === "written" && nbsp(rFolder.last.words) === "Written to share."
+          && !/pd-fld|pd-arm b/.test(rFolder.last.html) && />share</.test(rFolder.last.html),
+      "pr3k a catalog on no team publishes to a folder: the chip, one line and a box named for the folder's last part, no dots, and once the file is written the one line says where: "
+      + JSON.stringify([rFolder.first, rFolder.last && rFolder.last.words]));
 
-    const mapFailed = await marksFor({ rev: 2, edition: "2026-10-30", ec: "press.ec", syncFailed: true });
-    const mapPending = await marksFor({ rev: 2, edition: "2026-10-30", ec: "press.ec", syncPending: true });
-    const mapGood = await marksFor({ rev: 2, edition: "2026-10-30", ec: "press.ec" });
-
-    check(mapFailed.flies === false && mapFailed.marks.length === 0 && !mapFailed.sent && !mapFailed.finished
-          && mapGood.flies === true && mapGood.marks.length === 2 && mapGood.sent && mapGood.finished,
-      "pr3j a failed sync leaves every desk unmarked on the relay publish map: "
-      + JSON.stringify([mapFailed.flies, mapFailed.marks, mapGood.flies, mapGood.marks]));
-
-    check(mapPending.flies === false && mapPending.marks.length === 0 && !mapPending.sent && !mapPending.finished
-          && mapGood.flies === true && mapGood.marks.length === 2 && mapGood.sent && mapGood.finished,
-      "pr3k a pending sync leaves every desk unmarked on the relay publish map: "
-      + JSON.stringify([mapPending.flies, mapPending.marks, mapGood.flies, mapGood.marks]));
-
-    check(mapFailed.keysText.indexOf("has the new revision") < 0
-          && mapPending.keysText.indexOf("has the new revision") < 0
-          && mapGood.keysText.indexOf("has the new revision") >= 0
-          && P.__get("prMapKey")(false, { syncFailed: true }).indexOf("has the new revision") < 0
-          && P.__get("prMapKey")(false, { syncPending: true }).indexOf("has the new revision") < 0
-          && P.__get("prMapKey")(false).indexOf("has the new revision") >= 0,
-      "pr3m a failed or pending sync drops 'has the new revision' from the publish map key: "
-      + JSON.stringify([mapFailed.keysText, mapPending.keysText, mapGood.keysText]));
-
-    if (PLANTS_OFF) {
-      skip("pr3l removing the failed or pending sync map guard sends the edition to the desks when the relay does not hold it, and the file is unchanged (ETIUDA_PLANTS=off)");
-      skip("pr3n removing the failed or pending sync map key guard keeps 'has the new revision' on the map key, and the file is unchanged (ETIUDA_PLANTS=off)");
-    } else {
-      const syncMapPlant = plantOne(
-        "return !(r && (r.syncFailed || r.syncPending)); /* plant:w3-sync-map */",
-        "return true; /* plant:w3-sync-map */",
-        (page) => page.__get("prFliesToDesks")({ syncFailed: true }) === false
-          && page.__get("prFliesToDesks")({ syncPending: true }) === false);
-      const treeW3 = crypto.createHash("sha256").update(fs.readFileSync(appPath)).digest("hex");
-      check(syncMapPlant.red && treeW3 === goodHash,
-        "pr3l removing the failed or pending sync map guard sends the edition to the desks when the relay does not hold it, and the file is unchanged: "
-        + JSON.stringify({ syncMap: syncMapPlant.red, why: syncMapPlant.why }));
-
-      const syncKeyPlant = plantOne(
-        'if (!(r && (r.syncFailed || r.syncPending))) parts.push(["ln", T("has the new revision")]); /* plant:w3-sync-key */',
-        'parts.push(["ln", T("has the new revision")]); /* plant:w3-sync-key */',
-        (page) => page.__get("prMapKey")(false, { syncFailed: true }).indexOf("has the new revision") < 0
-          && page.__get("prMapKey")(false, { syncPending: true }).indexOf("has the new revision") < 0);
-      const treeW3k = crypto.createHash("sha256").update(fs.readFileSync(appPath)).digest("hex");
-      check(syncKeyPlant.red && treeW3k === goodHash,
-        "pr3n removing the failed or pending sync map key guard keeps 'has the new revision' on the map key, and the file is unchanged: "
-        + JSON.stringify({ syncKey: syncKeyPlant.red, why: syncKeyPlant.why }));
-
-    }
+    /* WHERE IT GOES: computers, never desks, and each one's offer said of the revision. */
+    const WHERE = { en: ["Any computer", "Computers on the team: 2. Each offers the revision to the person at it; none takes it by itself. 1 more is named"],
+      pl: ["Każdy komputer", "Komputery w zespole: 2. Każdy proponuje wydanie osobie, która przy nim pracuje; żaden nie przyjmuje go sam."] };
+    const whereOf = ["en", "pl"].map((lang) => {
+      const page = loadPage({ api, uiLang: lang }).page;
+      Object.assign(page.S, { open: P.S.open, screen: "project", section: "cards", lang: "en", cover: "publish", planDesks: null, plan: Object.assign({}, plan, { folder: relayFolder }) });
+      const any = page.__get("prDesks")().map((d) => d.name);
+      page.S.planDesks = { team: { id: "t-0123456789abcdef", sealed: true, roster: [{ name: "Ola", admitted: true }, { name: "Jan", admitted: true }, { name: "Ewa", admitted: false }] } };
+      return { any, line: nbsp(said((/<span class="n pwc-dline">([\s\S]*?)<\/span>/.exec(page.coverHtml()) || [])[1] || "")), want: WHERE[lang] };
+    });
+    check(whereOf.every((w) => w.any.join() === [w.want[0], w.want[0], w.want[0]].join() && w.line.startsWith(w.want[1])),
+      "pr3y the map under Where it goes names computers, and the line under it says each offers the revision, in English and Polish: " + JSON.stringify(whereOf.map((w) => [w.any[0], w.line])));
 
     /* a refusal: the folder holds another catalog's file under the name this one would take */
     const other = await S.newProject(root, "Other", [{ code: "en", name: "English" }]);
@@ -447,34 +575,70 @@ async function main(argv) {
     oOpen.project.sealedTeam = "t-0123456789abcdef";
     Object.assign(P.S, { open: oOpen, tabs: [{ dir: other.dir, name: "Other", rev: 0 }] });
     home.doc.absent = new Set(["#override"]);
+    ["en", "pl"].forEach((code) => { home.node("#leadNote-" + code).value = ""; });
     await P.ACTS.publish();
-    home.node("#fileName").value = path.basename(proj.fileName || "press.ec").replace(/\.ec$/, "");
+    const firstCover = home.node("#dlg").innerHTML;
+    /* The refusal is the shell's, stood in: the file name is no longer typed, so a name taken in the folder cannot be asked for. */
+    const realPublish = api.publish;
+    api.publish = (d, o) => { calls.push(["publish", o]); return Promise.resolve({ error: "the folder refused the file" }); };
     calls.length = 0;
     await P.ACTS["do-publish"]();
+    api.publish = realPublish;
     const refused = home.node("#dlg").innerHTML;
     check(calls.length === 1 && P.S.cover === "publish" && /data-err/.test(refused) && P.__get("prBusy") === false
           && JSON.parse(fs.readFileSync(path.join(other.dir, "project.json"), "utf8")).rev !== 1,
       "pr3c CONTROL: a refused publish leaves the press up with the refusal said in it, nothing written, and the button free: "
       + said((/<div class="pw-refuse" data-err>([\s\S]*?)<\/div>/.exec(refused) || [])[1] || ""));
+    /* A REFUSED PUBLISH SHOWS NONE OF THE ANIMATION'S SUCCESS: the window has started at Confirm, saying it is sending, and nothing answers it; it is taken
+       away whole, the panes are as they were and the refusal's own sentence is said. */
+    const savedFolder = P.S.plan.folder, savedDesks = P.S.planDesks;
+    const spy = { answered: 0, during: [], after: [] };
+    const realAnswer = P.__get("pdAnswer");
+    P.__set("pdAnswer", (l, r) => { spy.answered++; return realAnswer(l, r); });
+    P.S.plan.folder = relayFolder;
+    P.S.planDesks = { team: { id: "t-0123456789abcdef", roster: [{ name: "Ola", admitted: true }] } };
+    for (const reply of [{ error: "the folder refused the file" }, { refused: "no", message: "The folder refused the file." }]) {
+      api.publish = () => { const l = P.__get("pdLive"); spy.during.push(l ? [l.state, l.have, l.dots] : null); return Promise.resolve(reply); };
+      await P.ACTS["do-publish"]();
+      spy.after.push([P.__get("pdLive"), P.S.cover, P.__get("prBusy"), /data-err/.test(home.node("#dlg").innerHTML)]);
+    }
+    api.publish = realPublish; P.__set("pdAnswer", realAnswer); P.S.plan.folder = savedFolder; P.S.planDesks = savedDesks;
+    check(spy.answered === 0 && spy.during.length === 2 && spy.during.every((d) => d && d[0] === "sending" && d[1] === 0 && d[2] === true)
+          && spy.after.every((a) => a[0] === null && a[1] === "publish" && a[2] === false && a[3] === true),
+      "pr3m a refused publish shows none of the animation's success: the window had only started and said it was sending, the press's answer never reached it, and it is gone, with the refusal said in the press: "
+      + JSON.stringify([spy.answered, spy.during, spy.after]));
     const ec = fs.readdirSync(share).filter(n => /\.ec$/.test(n));
     check(ec.length === 1,
       "pr3d the share holds the one catalog published, and the refused one wrote nothing beside it: " + ec.join(","));
+    /* THE FIRST PUBLISH NAMES THE FILE FROM THE TITLE, and an empty note publishes: no box for the name, none sent, and the
+       file in the share under the title's slug; the archive's notes say none was given. */
+    calls.length = 0;
+    await P.ACTS["do-publish"]();
+    const oProj = JSON.parse(fs.readFileSync(path.join(other.dir, "project.json"), "utf8"));
+    const oPub = calls.find(c => c[0] === "publish");
+    const oNote = (() => { try { return fs.readFileSync(path.join(other.dir, "archive", oProj.edition, "notes.md"), "utf8"); } catch { return ""; } })();
+    check(!/id="fileName"/.test(firstCover) && /data-gate="file">[\s\S]*?<span class="mono">other\.ec<\/span>/.test(firstCover)
+          && oPub && oPub[1].fileName === undefined && oProj.fileName === "other.ec" && fs.existsSync(path.join(share, "other.ec")),
+      "pr3t the first publish names the file from the catalog's title: the press shows other.ec with no box to type in, sends no name, and the share holds other.ec: "
+      + JSON.stringify([oProj.fileName, oPub && oPub[1].fileName]));
+    check(oPub && oPub[1].notes === undefined && oPub[1].leadNotes === undefined && oProj.rev === 1 && P.S.cover === null
+          && /No notes were given/.test(oNote),
+      "pr3u with every note box empty the first press publishes rev 1, sending no note, and the archive's notes say none was given: "
+      + JSON.stringify([oPub && oPub[1].notes, oProj.rev, P.S.cover, oNote.trim()]));
 
-    /* ---- 4. WARNED BEFORE IT PUBLISHES (updates 6; the version policy, point 5) ----------------------------------------
-       The test architect's conditions: "Warning before publishing under "newer" is a defect fix: confirm, and say every desk
-       will show the evaluation mark", and "Before a publish that raises minEngine above any active desk, or that stamps
-       "newer", the lead is warned." The mark went with the "newer" state (a paid licence that ends
-       stops Studio), so only the first half is left, and a build released after the licence's updates publishes at the first
-       press like any other. The press is painted from a plan of its own; the shell's publish is a stand-in that
-       records the call and refuses, so nothing is written. */
-    const pressOf = (src, lang, licence, roster) => {
+    /* ---- 4. TOLD BEFORE IT PUBLISHES, ASKED NOTHING (updates 6; the version policy, point 5) ----------------------------
+       The test architect's condition: "Before a publish that raises minEngine above any active desk, or that stamps "newer",
+       the lead is warned." The warning is a line beside the press, said before it is pressed; the first press publishes.
+       The press is painted from a plan of its own; the shell's publish is a stand-in that records the call and refuses, so
+       nothing is written. */
+    const pressOf = (src, lang, licence, roster, lint) => {
       const pressed = [];
       const h = loadPage({ api: { publish: (d, o) => { pressed.push(o); return Promise.resolve({ error: "the stand-in publishes nothing" }); } },
         uiLang: lang, source: src });
       if (lang === "pl") h.sandbox.STUDIO_T.set("pl");
       const Q = h.page;
-      Object.assign(Q.S, { open: opened, screen: "project", section: "cards", lang: "en", uiLang: lang, cover: "publish", prSure: false,
-        plan: Object.assign({}, plan, { licence: licence, lint: Object.assign({}, plan.lint, { errors: 0, rows: [] }) }),
+      Object.assign(Q.S, { open: opened, screen: "project", section: "cards", lang: "en", uiLang: lang, cover: "publish",
+        plan: Object.assign({}, plan, { licence: licence, lint: Object.assign({}, plan.lint, lint || { errors: 0, rows: [] }) }),
         planDesks: { minEngine: "2.0.0", team: { sealed: true, epoch: 1, leadPrint: "87ad0879ac3e9ff6", roster } } });
       return { h, Q, pressed };
     };
@@ -482,57 +646,91 @@ async function main(argv) {
     const ACTIVE = { status: "active", canPublish: true, org: "Harbour Ltd", seats: 2, devicesEach: 2, updatesUntil: "2027-06-30" };
     const UP = [{ name: "Ola", admitted: true, version: "2.0.0", below: false }];
     const OLD = UP.concat([{ name: "Older lamp", admitted: true, version: "1.9.0", below: true }]);
+    /* The foot of the press: from its own div to the press itself, where a line beside the press stands. */
+    const footOf = (h) => ((/<div class="foot pwc-foot">([\s\S]*?)<button class="btn solid" data-act="do-publish"/.exec(h) || [])[1] || "");
     const u6a = async (src) => {
       const { h, Q, pressed } = pressOf(src, "en", ENDED, UP);
       await Q.ACTS["do-publish"]();
-      return pressed.length === 1 && !Q.S.prSure && !/data-sure/.test(h.node("#dlg").innerHTML);
+      return pressed.length === 1 && !/data-older|data-sure/.test(h.node("#dlg").innerHTML);
     };
     const u6b = async (src) => {
       const { Q, pressed } = pressOf(src, "en", ACTIVE, UP);
+      const before = Q.coverHtml();
       await Q.ACTS["do-publish"]();
-      return pressed.length === 1 && !Q.S.prSure;
+      return pressed.length === 1 && !/data-older/.test(before);
     };
     const p5c = async (src) => {
-      const { h, Q, pressed } = pressOf(src, "en", ACTIVE, OLD);
+      const { Q, pressed } = pressOf(src, "en", ACTIVE, OLD);
+      const h = Q.coverHtml(), foot = said(footOf(h));
       await Q.ACTS["do-publish"]();
-      const ask = said(h.node("#dlg").innerHTML), asked = pressed.length;
-      Q.ACTS["pr-sure-no"]();
-      const after = said(h.node("#dlg").innerHTML);
-      /* the bubble's question and its line, read from the table, with Confirm to answer it */
-      const sure = tableSaid("Publish anyway?").en;
-      return asked === 0 && ask.indexOf(tableSaid("This revision needs Etiuda {VERSION}", { VERSION: "2.0.0", NAMES: "Older lamp (1.9.0)" }).en) >= 0
-        && ask.indexOf(sure) >= 0 && ask.indexOf(tableSaid("Confirm").en) >= 0
-        && ask.indexOf("reported") < 0
-        && ask.indexOf("Ola (") < 0 && !Q.S.prSure && after.indexOf(sure) < 0 && pressed.length === 0;
+      return /data-older/.test(footOf(h)) && foot.indexOf(tableSaid("This revision needs Etiuda Desk {VERSION}", { VERSION: "2.0.0", NAMES: "Older lamp (1.9.0)" }).en) >= 0
+        && foot.indexOf("Ola (") < 0 && foot.indexOf("reported") < 0 && !/data-sure|Publish anyway/.test(h)
+        && pressed.length === 1;
     };
-    /* p5d: the members admitted that have not reported a version, counted after the warning's two sentences (the copywriter,
-       2026-11-01, f21c8b89), one and more, in English and in Polish; a desk not admitted is not counted. */
+    /* p5d: the members admitted that have not reported a version, counted after the line's two sentences (the copywriter,
+       f21c8b89), one and more, in English and in Polish; a desk not admitted is not counted. */
     const QUIET = { name: "Quiet lamp", admitted: true, version: "", below: false };
     const p5d = async (src) => {
       const two = OLD.concat([QUIET, Object.assign({}, QUIET, { name: "Second quiet" }), Object.assign({}, QUIET, { name: "Asking", admitted: false })]);
-      const asks = [];
+      const lines = [];
       for (const [lang, roster] of [["en", OLD.concat([QUIET])], ["en", two], ["pl", OLD.concat([QUIET])], ["pl", two]]) {
-        const { h, Q } = pressOf(src, lang, ACTIVE, roster);
-        await Q.ACTS["do-publish"]();
-        asks.push(said(h.node("#dlg").innerHTML));
+        const { Q } = pressOf(src, lang, ACTIVE, roster);
+        lines.push(said(footOf(Q.coverHtml())));
       }
-      process.stdout.write("       " + asks.map((a) => { const i = a.indexOf(tableSaid("Publish anyway?").en) >= 0 ? a.indexOf("Cancel") : a.indexOf("Anuluj"); return a.slice(Math.max(0, i - 110), i); }).join(" | ") + "\n");
-      return asks[0].indexOf("installed there. 1 desk has not reported its version yet, so it may need a newer Etiuda too.") >= 0
-        && asks[1].indexOf("installed there. Desks that have not reported their version yet: 2. Some of them may need a newer Etiuda too.") >= 0
-        && asks[2].indexOf("nowsza Etiuda. Jedno stanowisko nie podało jeszcze wersji, więc także ono może potrzebować nowszej Etiudy.") >= 0
-        && asks[3].indexOf("nowsza Etiuda. Stanowiska, które nie podały jeszcze wersji: 2. Także one mogą potrzebować nowszej Etiudy.") >= 0;
+      process.stdout.write("       " + lines.map((a) => a.slice(Math.max(0, a.length - 110))).join(" | ") + "\n");
+      return lines[0].indexOf("installed there. 1 computer on the team has not reported its version yet, so it may need a newer Etiuda Desk too.") >= 0
+        && lines[1].indexOf("installed there. Computers on the team that have not reported their version yet: 2. Some of them may need a newer Etiuda Desk too.") >= 0
+        && lines[2].indexOf("nowsza Etiuda Desk. Jeden komputer w zespole nie podał jeszcze wersji, więc także on może potrzebować nowszej Etiudy Desk.") >= 0
+        && lines[3].indexOf("nowsza Etiuda Desk. Komputery w zespole, które nie podały jeszcze wersji: 2. Także one mogą potrzebować nowszej Etiudy Desk.") >= 0;
+    };
+    /* pw1: warnings ask for nothing: no tick on the press, and the first press publishes over them. */
+    const pw1 = async (src) => {
+      const { Q, pressed } = pressOf(src, "en", ACTIVE, UP, { errors: 0, warnings: 3, rows: [] });
+      const h = Q.coverHtml();
+      await Q.ACTS["do-publish"]();
+      return /3 findings/.test(said(h)) && !/class="cbx|data-act="warn"|role="checkbox"/.test(h) && pressed.length === 1;
+    };
+    /* pn1: the one note: typed in two languages, it is sent by language and only so; the archive's words are the publish's. */
+    const pn1 = async (src) => {
+      const { h, Q, pressed } = pressOf(src, "en", ACTIVE, UP);
+      h.node("#leadNote-en").value = " The courier hours. ";
+      h.node("#leadNote-pl").value = "Kurier o 15:00.";
+      await Q.ACTS["do-publish"]();
+      const o = pressed[0] || {};
+      return pressed.length === 1 && JSON.stringify(o.leadNotes) === JSON.stringify({ en: "The courier hours.", pl: "Kurier o 15:00." })
+        && o.notes === undefined && !("fileName" in o && o.fileName !== undefined);
+    };
+    /* pn2: with every note box empty the first press publishes, and Enter in the empty note box is that press. */
+    const pn2 = async (src) => {
+      const { Q, pressed } = pressOf(src, "en", ACTIVE, UP);
+      await Q.ACTS["do-publish"]();
+      return pressed.length === 1 && pressed[0].notes === undefined && pressed[0].leadNotes === undefined;
+    };
+    /* pf1: the first publish names the file from the title: the plan's suggestion shown as text, no box, no name sent. */
+    const pf1 = async (src) => {
+      const { Q, pressed } = pressOf(src, "en", ACTIVE, UP);
+      Q.S.plan = Object.assign({}, Q.S.plan, { fileName: "press-room.ec", fileFixed: false });
+      const h = Q.coverHtml();
+      await Q.ACTS["do-publish"]();
+      return /data-gate="file">[\s\S]*?<span class="mono">press-room\.ec<\/span>/.test(h) && !/id="fileName"|<input/.test(h)
+        && pressed.length === 1 && pressed[0].fileName === undefined;
     };
     check(await u6a(undefined), "u6a a build released after the licence's updates ended publishes at the first press, as any other does,"
-      + " and nothing is asked: no mark is stamped any more");
-    check(await u6b(undefined), "u6b CONTROL: under a licence whose updates cover the build, and no desk below the edition, the first press"
-      + " publishes and nothing is asked");
-    check(await p5c(undefined), "p5c an edition asking for a newer Etiuda than a member reports asks first, naming that member and its version"
-      + " and not the one up to date, and Cancel leaves the press with nothing published (red where it publishes unasked)");
-    check(await p5d(undefined), "p5d the members admitted that have not reported a version are counted after the warning, one and two, in"
+      + " and nothing is said: no mark is stamped any more");
+    check(await u6b(undefined), "u6b CONTROL: under a licence whose updates cover the build, and no desk below the edition, no line"
+      + " stands beside the press and the first press publishes");
+    check(await p5c(undefined), "p5c an edition asking for a newer Etiuda than a member reports is said by a line beside the press, naming"
+      + " that member and its version and not the one up to date, and the first press publishes, with no question and no second press");
+    check(await p5d(undefined), "p5d the members admitted that have not reported a version are counted in that line, one and two, in"
       + " English and in Polish, in the copywriter's words (red where the count is not said)");
-    /* u6p: each guard removed from the page's source, in memory, turns its leg red. */
+    check(await pw1(undefined), "pw1 warnings ask for nothing: the press counts them, offers no tick, and the first press publishes");
+    check(await pn1(undefined), "pn1 one note: typed in English and Polish it goes to the desks by language and, the same words led by"
+      + " their codes, to the archive's note");
+    check(await pn2(undefined), "pn2 with every note box empty the first press publishes, sending no note");
+    check(await pf1(undefined), "pf1 the first publish shows the file name from the title as text, with no box, and sends no name");
+    /* u6p: each guard removed from the page's source, or the old ask put back, in a scratch copy, turns its leg red. */
     if (PLANTS_OFF) {
-      skip("u6p the plants of p5c, p5d (plants off)");
+      skip("u6p the plants of p5c, p5d, pw1, pn1, pn2 and pf1 (plants off)");
     } else {
       const { plantsTree, treeSha, dropPlantsTree } = await import("./plants-tree.mjs");
       const before = treeSha(ROOT), copy = plantsTree(ROOT, "publish-press-u6");
@@ -547,13 +745,23 @@ async function main(argv) {
           fs.writeFileSync(at, buf);
           return red && crypto.createHash("sha256").update(fs.readFileSync(at)).digest("hex") === want;
         };
-        reds.push(await cut("u6-ask", () => "", p5c));
+        /* the second press put back where the old ask stood */
+        reds.push(await cut("u6-ask", () => "      if (prBelow().length && !S.prAsked) { S.prAsked = true; return; }", p5c));
         reds.push(await cut("p5-below", (l) => l.replace(/=> [^;]*;/, "=> [];"), p5c));
         reds.push(await cut("p5-unreported", (l) => l.replace(/= prRoster\(\)[^;]*;/, "= 0;"), p5d));
+        reds.push(await cut("p5-older-line", (l) => l.replace("prOlderHtml()", '""'), p5c));
+        /* the warnings' tick put back on the lint gate */
+        reds.push(await cut("pw-no-tick", (l) => l.replace(': ""));', ': f.warnings > 0 ? \'<span class="cbx" role="checkbox" data-act="warn"></span>\' : ""));'), pw1));
+        /* the note not sent, then an empty note refused */
+        reds.push(await cut("pn-one-note", () => '      const sent = undefined;', pn1));
+        reds.push(await cut("pn-one-note", (l) => l + " if (!sent) return;", pn2));
+        /* the typed name put back */
+        reds.push(await cut("pf-title-name", (l) => l.replace("'<span class=\"mono\">' + esc(p.fileName) + \"</span>\"", "'<input class=\"field mono\" id=\"fileName\">'"), pf1));
       } finally { dropPlantsTree(copy, ROOT); }
       reds.push(treeSha(ROOT) === before);
-      check(reds.every(Boolean), "u6p removing the ask, the desks below or the unreported count, each in a scratch copy put back"
-        + " by its sha256, turns p5c, p5c and p5d red, and this checkout is unchanged: " + JSON.stringify(reds));
+      check(reds.every(Boolean), "u6p the second press put back, the desks below, the unreported count or the line beside the press removed,"
+        + " the tick put back, the note not sent, an empty note refused and the typed name put back, each in a scratch copy put back"
+        + " by its sha256, turn p5c, p5c, p5d, p5c, pw1, pn1, pn2 and pf1 red, and this checkout is unchanged: " + JSON.stringify(reds));
     }
   } catch (e) {
     check(false, "the legs stopped after " + asserted + " checks: " + (e && e.stack || e));

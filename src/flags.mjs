@@ -7,11 +7,12 @@ import path from "node:path";
 import * as Engine from "./engine.mjs";
 import { deskOf, openedDeskFile, deskLabel, deskFilesIn, recordFlagKept } from "./review.mjs";
 import { removedHeld } from "./removed.mjs";
-import { conflictSiblingName } from "./team.mjs";
+import { conflictSiblingName, relayOf } from "./team.mjs";
 import { folderHere } from "./team-store.mjs";
 import { readJson, jsonText as json } from "./plain-json.mjs";
 import { writeWhole } from "./whole-write.cjs";
 import { catalogFromText } from "./diff.mjs";
+import { refuse } from "./refusal.mjs";
 
 const FLAGS_FILE = "flags.json";
 const FLAGS_KIND = "etiuda-studio-flags";
@@ -58,7 +59,8 @@ function flagDigest(r) {
   return Engine.flagRules().flagDigest(r);
 }
 
-/** Validate a desk file's `flags` array. Breaks any rule -> ignore whole list and log one line with desk id and rule, never the note. */
+/** Validate a desk file's `flags` array. Breaks any rule -> ignore whole list and log one line with desk id and rule, never the note.
+ *  A flag on a card not in `cardIds` breaks no rule and is left out by itself. */
 function validateDeskFlags(flags, deskId, cardIds) {
   if (flags === undefined) return { ok: true, flags: [], reason: null };
   const fail = (reason) => {
@@ -78,7 +80,7 @@ function validateDeskFlags(flags, deskId, cardIds) {
     for (let k = 0; k < keys.length; k++) {
       if (!ALLOWED_KEYS.has(keys[k])) return fail("extra key " + keys[k]);
     }
-    if (typeof e.card !== "string" || !cardIds.has(e.card)) return fail("unknown card"); /* plant:flag-unknown-card */
+    if (typeof e.card !== "string") return fail("unknown card");
     if (typeof e.lang !== "string" || !e.lang || CONTROL_RE.test(e.lang)) return fail("bad lang");
     if (typeof e.seen !== "string" || !SEEN_RE.test(e.seen)) return fail("bad seen");
     if (typeof e.r !== "string" || !R_RE.test(e.r)) return fail("bad r");
@@ -89,6 +91,9 @@ function validateDeskFlags(flags, deskId, cardIds) {
       if (CONTROL_RE.test(e.note)) return fail("note control character");
       note = e.note;
     }
+    /* A well-formed flag on a card this draft does not hold (an earlier edition restored over it) is left out alone; the desk's other
+       flags stay answerable, and it comes back with its card. */
+    if (!cardIds.has(e.card)) continue; /* plant:flag-unknown-card */
     const rec = { card: e.card, lang: e.lang, seen: e.seen, r: e.r };
     if (note) rec.note = note;
     out.push(rec);
@@ -102,26 +107,45 @@ function deskAllowedForFlags(deskId, gone, teamRoster) {
   return !dropped;
 }
 
-/** Read the project's flag settlement store (`flags.json`). Holds only `{ f, o, left }`, never notes or times. */
+/** The store a text holds, or null where it is no store: not JSON, not the store's shape, or holding an entry this Studio does not
+ *  understand (a newer Studio's), which is set aside whole rather than written over without it. */
+function storeOf(text) {
+  let raw;
+  try { raw = JSON.parse(String(text).replace(/^\uFEFF/, "")); } catch { return null; }
+  if (!raw || typeof raw !== "object" || Array.isArray(raw) || !Array.isArray(raw.answered)) return null;
+  const understood = (e) => e && typeof e === "object" && !Array.isArray(e)
+    && SEEN_RE.test(String(e.f || ""))
+    && (e.o === "kept" || e.o === "changed")
+    && Number.isInteger(e.left) && e.left >= 0;
+  if (!raw.answered.every(understood)) return null; /* plant:flag-store-entries */
+  const answered = raw.answered.filter(understood).map((e) => ({ f: e.f, o: e.o, left: e.left }));
+  return { kind: FLAGS_KIND, schema: 1, answered };
+}
+
+/** Read the project's flag settlement store (`flags.json`). Holds only `{ f, o, left }`, never notes or times.
+ *  A store not there, or one whose bytes are no store, reads as empty; a read the disk refuses throws, so no Keep or publish
+ *  writes over the answers it holds. */
 function readFlagStore(dir) {
   const at = path.join(path.resolve(String(dir || "")), FLAGS_FILE);
   const empty = { kind: FLAGS_KIND, schema: 1, answered: [] };
   if (!fs.existsSync(at)) return empty;
-  try {
-    const raw = readJson(at);
-    if (!raw || typeof raw !== "object" || Array.isArray(raw) || !Array.isArray(raw.answered)) return empty;
-    const answered = raw.answered
-      .filter((e) => e && typeof e === "object" && !Array.isArray(e)
-        && SEEN_RE.test(String(e.f || ""))
-        && (e.o === "kept" || e.o === "changed")
-        && Number.isInteger(e.left) && e.left >= 0)
-      .map((e) => ({ f: e.f, o: e.o, left: e.left }));
-    return { kind: FLAGS_KIND, schema: 1, answered };
-  } catch { return empty; }
+  let text;
+  try { text = fs.readFileSync(at, "utf8"); }
+  catch (e) { if (e && e.code === "ENOENT") return empty; throw e; } /* plant:flag-store-read */
+  return storeOf(text) || empty;
 }
 
+/* A STORE WHOSE BYTES ARE NO STORE IS SET ASIDE, NEVER WRITTEN OVER: copied beside itself as flags.unreadable-<time>.json before the
+   new store is written, and where the copy cannot be made nothing is written. A read the disk refuses throws, as readFlagStore does. */
 function writeFlagStore(dir, store) {
-  const at = path.join(path.resolve(String(dir || "")), FLAGS_FILE);
+  const home = path.resolve(String(dir || ""));
+  const at = path.join(home, FLAGS_FILE);
+  let text = null;
+  try { text = fs.readFileSync(at, "utf8"); } catch (e) { if (!e || e.code !== "ENOENT") throw e; }
+  if (text !== null && !storeOf(text)) {
+    const name = "flags.unreadable-" + new Date().toISOString().replace(/[:.]/g, "-") + ".json";
+    fs.copyFileSync(at, path.join(home, name), fs.constants.COPYFILE_EXCL); /* plant:flag-store-aside */
+  }
   const clean = {
     kind: FLAGS_KIND,
     schema: 1,
@@ -151,10 +175,11 @@ function aggregateWaitingFlags(entries, cardsById) {
       const key = rec.card; /* plant:flag-group-card */
       let g = groups.get(key);
       if (!g) {
-        g = { card: rec.card, langs: new Set(), desks: new Map(), changed: false, notes: [] };
+        g = { card: rec.card, langs: new Set(), desks: new Map(), changed: false, notes: [], f: new Set() };
         groups.set(key, g);
       }
       g.langs.add(rec.lang);
+      g.f.add(flagDigest(rec.r));
       if (!g.desks.has(entry.deskId) || (!g.desks.get(entry.deskId) && deskName)) {
         g.desks.set(entry.deskId, deskName);
       }
@@ -178,6 +203,7 @@ function aggregateWaitingFlags(entries, cardsById) {
         langs: Array.from(g.langs).sort(),
         count: g.desks.size,
         changed: g.changed,
+        f: Array.from(g.f).sort(),
         desk: deskList.length ? deskList[0].name : "",
         notes: g.notes.sort((a, b) => a.label.localeCompare(b.label)
           || (a.desk < b.desk ? -1 : a.desk > b.desk ? 1 : 0)
@@ -196,27 +222,11 @@ function readProjectSync(dir) {
 function teamRosterSync(folder) {
   if (!folder) return null;
   const T = Engine.teamRules();
-  const root = path.resolve(String(folder));
-  const at = path.join(root, T.V2_TEAM_FILE);
-  let best = null;
-  const tryFile = (p) => {
-    try {
-      const text = fs.readFileSync(p, "utf8").replace(/^\uFEFF/, "");
-      const read = T.v2TeamRead(text);
-      if (!read || !read.team) return;
-      if (!best || read.team.epoch > best.epoch || (read.team.epoch === best.epoch && (read.team.rev | 0) > (best.rev | 0))) {
-        best = read.team;
-      }
-    } catch { /* absent or unreadable */ }
-  };
-  tryFile(at);
-  try {
-    for (const name of fs.readdirSync(root).sort()) {
-      if (conflictSiblingName(T.V2_TEAM_FILE, name)) tryFile(path.join(root, name));
-    }
-  } catch { /* ignore */ }
-  if (!best || !Array.isArray(best.roster)) return null;
-  return new Set(best.roster.map((e) => e && e.desk && e.desk.id).filter(Boolean).map(String));
+  let team = null;
+  try { team = T.v2TeamRead(fs.readFileSync(path.join(path.resolve(String(folder)), T.V2_TEAM_FILE), "utf8").replace(/^\uFEFF/, "")).team; }
+  catch { /* absent or unreadable */ }
+  if (!relayOf(team) || !Array.isArray(team.roster)) return null;
+  return new Set(team.roster.map((e) => e && e.desk && e.desk.id).filter(Boolean).map(String));
 }
 
 function betterFile(a, b, names) {
@@ -235,11 +245,14 @@ function collectDeskFlags(dir, opts) {
   const cardIds = new Set(cardsById.keys());
   const ownId = String(draft.id || project.id || "");
   const folder = o.folder ? path.resolve(String(o.folder)) : (folderHere(project, o) || null);
-  const store = readFlagStore(home);
+  /* A STORE THE DISK WILL NOT READ lists the pile as if nothing were settled; `refused` tells a Keep to refuse and a publish to
+     carry no answers, so a side store never stops a publication. */
+  let store = { kind: FLAGS_KIND, schema: 1, answered: [] }, refused = null;
+  try { store = readFlagStore(home); } catch (e) { refused = e; } /* plant:flag-store-pile */
   const settled = settledSetOf(store);
-  if (!folder) return { home, project, draft, cardsById, store, entries: [] };
+  if (!folder) return { home, project, draft, cardsById, store, refused, entries: [] };
   const desks = deskFilesIn(folder);
-  if (!desks.length) return { home, project, draft, cardsById, store, entries: [] };
+  if (!desks.length) return { home, project, draft, cardsById, store, refused, entries: [] };
   const D = Engine.deskRules();
   const S = o.teamKeys ? Engine.sealRules() : null;
   const formerly = o.removed ? removedHeld(folder, o.removed) : {};
@@ -272,10 +285,11 @@ function collectDeskFlags(dir, opts) {
     const validated = best.doc.flags !== undefined ? validateDeskFlags(best.doc.flags, best.desk.id, cardIds) : { ok: true, flags: [] };
     const waiting = unsettledDeskFlags(validated.flags, settled);
     if (waiting.length) {
-      entries.push({ deskId: best.desk.id, deskLabel: deskLabel(best.desk), deskName: best.desk.name || "", flags: waiting });
+      const name = deskLabel(best.desk);
+      entries.push({ deskId: best.desk.id, deskLabel: name || best.desk.id, deskName: name, flags: waiting });
     }
   }
-  return { home, project, draft, cardsById, store, entries };
+  return { home, project, draft, cardsById, store, refused, entries };
 }
 
 /** Piece 2: every flagged card waiting on the lead, one item per card. */
@@ -284,19 +298,36 @@ function flagsWaiting(project, opts) {
   return aggregateWaitingFlags(entries, cardsById);
 }
 
-/** Piece 3: settle every flag currently waiting on `cardId` as `kept`, remembering each by its `f` and logging the decision. */
-function flagKeep(project, cardId, opts) {
-  const id = String(cardId == null ? "" : cardId);
-  const { home, store, entries } = collectDeskFlags(project, opts);
+/** Piece 3: settle flags waiting on a card as `kept`, remembering each by its `f` and logging the decision. `pick` is either the
+ *  card's id, settling every flag waiting on it, or `{ card, f }` naming the digests the lead was shown: a flag on that card
+ *  outside `f` was raised after the lead saw it, so it stays waiting, counted in `unseen` with `by` naming its desk. */
+function flagKeep(project, pick, opts) {
+  const shown = pick && typeof pick === "object" && !Array.isArray(pick)
+    ? new Set((Array.isArray(pick.f) ? pick.f : []).filter((f) => typeof f === "string" && SEEN_RE.test(f))) : null;
+  const card = shown ? pick.card : pick;
+  const id = String(card == null ? "" : card);
+  const { home, store, refused, entries } = collectDeskFlags(project, opts);
+  /* The designer's words. KEEP is the press that wrote: a flag's Keep only waits in the stack until Apply decided, whose label the
+     page completes with the count it showed. */
+  const keepRefused = refused ? refuse("{FILE} could not be read, so this answer was not saved. Publishing still works, only without the"
+    + " answers to proposals. Check that the catalog's folder can be reached and that no other program has the file open, then press {KEEP} again.",
+  { FILE: path.join(home, FLAGS_FILE), KEEP: { frame: "Apply decided: {N}", vars: {} } }) : null;
+  if (keepRefused) throw keepRefused; /* plant:flag-keep-refused */
   const settled = settledSetOf(store);
   const keptF = [];
   const desks = new Set();
+  let unseen = 0, by = "";
   for (let i = 0; i < entries.length; i++) {
     const entry = entries[i];
     for (let j = 0; j < entry.flags.length; j++) {
       const rec = entry.flags[j];
       if (rec.card !== id) continue;
       const f = flagDigest(rec.r);
+      if (shown && !shown.has(f) && !settled.has(f)) { /* plant:flag-keep-shown */
+        unseen += 1;
+        by = by || String(entry.deskName || "").trim() || entry.deskLabel;
+        continue;
+      }
       if (!settled.has(f)) {
         settled.add(f);
         keptF.push(f);
@@ -304,19 +335,20 @@ function flagKeep(project, cardId, opts) {
       }
     }
   }
-  if (!keptF.length) return { ok: true, card: id, settled: 0, f: [] };
+  if (!keptF.length) return { ok: true, card: id, settled: 0, f: [], unseen, by };
   const next = store.answered.slice();
   for (let i = 0; i < keptF.length; i++) {
     next.push({ f: keptF[i], o: "kept", left: ANSWER_EDITIONS_AFTER + 1 });
   }
   writeFlagStore(home, { answered: next });
-  recordFlagKept(home, id, keptF, Array.from(desks));
-  return { ok: true, card: id, settled: keptF.length, f: keptF };
+  recordFlagKept(home, id, keptF, Array.from(desks), opts && opts.by);
+  return { ok: true, card: id, settled: keptF.length, f: keptF, unseen, by };
 }
 
 /** Compute `{ home, answered, newlyChanged }` for `catalogDoc` (or draft when null). */
 function answeredForCatalog(project, catalogDoc, opts) {
-  const { home, draft, store, entries } = collectDeskFlags(project, opts);
+  const { home, draft, store, refused, entries } = collectDeskFlags(project, opts);
+  if (refused) return { home, answered: [], newlyChanged: [], unread: path.join(home, FLAGS_FILE) }; /* plant:flag-publish-none */
   const doc = catalogDoc || draft;
   const cardsById = new Map(((doc && doc.cards) || []).filter((c) => c && c.id).map((c) => [String(c.id), c]));
   const byF = new Map();
@@ -355,7 +387,9 @@ function flagsAnswered(project, opts) {
 /** Update `flags.json` after a published edition lands: decrement carried counts and record newly-changed flags. */
 function commitPublishedFlags(dir, newlyChanged) {
   const home = path.resolve(String(dir || ""));
-  const store = readFlagStore(home);
+  /* The edition has landed: a store the disk will not read now is left as it is, missing one edition's count, never overwritten. */
+  let store;
+  try { store = readFlagStore(home); } catch { return; } /* plant:flag-commit-read */
   const changed = Array.isArray(newlyChanged) ? newlyChanged : [];
   if (!store.answered.length && !changed.length) return;
   const byF = new Map();
@@ -367,7 +401,8 @@ function commitPublishedFlags(dir, newlyChanged) {
     const f = changed[i];
     if (!byF.has(f)) byF.set(f, { f, o: "changed", left: ANSWER_EDITIONS_AFTER });
   }
-  writeFlagStore(home, { answered: Array.from(byF.values()) });
+  /* Its own read, its set-aside copy and its write refused alike leave the store as it was: the publish that called it has delivered. */
+  try { writeFlagStore(home, { answered: Array.from(byF.values()) }); } catch { return; } /* plant:flag-commit-write */
 }
 
 export {

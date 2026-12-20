@@ -100,7 +100,7 @@ async function checkIn3() {
   const en = await landed(w, catalogDoc("pier-desk-own"), { desk: "Quay desk", lang: "en" });
   const pl = await landed(w, catalogDoc("pier-desk-own"), { desk: "Quay desk", lang: "pl" });
   const bare = await landed(w, catalogDoc("pier-desk-own"), { lang: "en" });
-  const enName = "Quay desk's catalog", plName = "Katalog ze stanowiska Quay desk";
+  const enName = "Quay desk's catalog", plName = "Katalog od: Quay desk";
   const ok = en.got.name === enName && en.plan.fileName === await slugOf(enName)
     && pl.got.name === plName && pl.plan.fileName === await slugOf(plName)
     && bare.got.name === "A desk's catalog"
@@ -161,8 +161,8 @@ function checkIn5() {
   const a = src.indexOf("async function landDue(");
   const b = src.indexOf("\nfunction ", a + 1);
   const body = a >= 0 ? src.slice(a, b < 0 ? src.length : b) : "";
-  const call = /S\.landCatalog\(root, item\.catalog, temp, \{ title: item\.title, desk: deskName \|\| item\.desk, lang: recoveryLang\(\) \}\)/.test(body);
-  const named = /const deskName = entry \? String\(entry\.name \|\| entry\.desk\.name \|\| ""\)\.trim\(\) : "";/.test(body)
+  const call = /S\.landCatalog\(root, item\.catalog, temp, \{ title: item\.title, desk: deskName, lang: recoveryLang\(\) \}\)/.test(body);
+  const named = /const deskName = entry \? fullName\(entry\.name\) \|\| fullName\(entry\.desk\.name\) : "";/.test(body)
     && /String\(e\.desk\.id\) === item\.desk/.test(body);
   if (!(call && named)) return no("in5", JSON.stringify({ call, named, found: a >= 0 }));
   return true;
@@ -219,7 +219,8 @@ const PLANTS = [
   ["in2", "src/studio.mjs", NEW_RETURN, OLD_RETURN],
   ["in3", "src/studio.mjs", NEW_RETURN, OLD_RETURN],
   ["in1", "src/studio.mjs", "const own = nameText(opts.title) || nameText(catalog && catalog.name);", "const own = nameText(catalog && catalog.name);"],
-  ["in2", "src/studio.mjs", 'for (let n = 2; n < 100 && fs.existsSync(', 'for (let n = 2; false && fs.existsSync('],
+  ["in2", "src/studio.mjs", 'for (let n = 2; n < 100 && fs.existsSync(projectDir(root, Engine.fileStem()(named)))',
+    'for (let n = 2; false && fs.existsSync(projectDir(root, Engine.fileStem()(named)))'],
   ["in2", "src/studio.mjs", "{ displayName: named, fileNameFrom: base, adoptedFrom", "{ displayName: named, fileNameFrom: named, adoptedFrom"],
   ["in3", "src/studio.mjs", "const words = LANDED_NAME[opts.lang] || LANDED_NAME.en,", "const words = LANDED_NAME.en,"],
   ["in4", "src/catalog-use.mjs", 'title: named && typeof use.catalog.title === "string" ? use.catalog.title : "",', 'title: "",'],

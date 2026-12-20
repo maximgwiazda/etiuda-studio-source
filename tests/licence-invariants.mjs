@@ -1,11 +1,12 @@
-/* THE LICENCE SERVICE'S STANDING INVARIANTS. Three properties, each general across the service rather than one per finding:
+/* THE LICENCE SERVICE'S STANDING INVARIANTS. Three properties, each general across the service rather than one per finding, read from a whole
+ * run of licence-service.mjs that must itself pass (i0):
  *
  *   i1 A REFUSAL WRITES NOTHING. tests/licence-service.mjs is run whole in a child process, every world's database hashed table by
  *      table before and after each call; every answer of 400 or more may change only the bookkeeping a refusal is meant to keep:
  *      the rate limit's hits and the replay record's seen. Anything else a refusal leaves is a finding, listed by route,
  *      status, reason and table. The leg grows with the suite: every refusal any leg of licence-service.mjs provokes is judged.
  *   i2 A DEGENERATE BODY MEETS THE FULL BODY'S GATES. A route's empty or clearing form is refused wherever its full form is, save
- *      for an exception the record names: s91's lapsed lead clearing its own doors. Today: door/set's empty clear on a refunded
+ *      for an exception the record names: s91's lapsed lead closing its own doors. Today: door/set's closing on a refunded
  *      licence against its full set.
  *   i3 A STORED VALUE IS JUDGED BY ITS READER'S RULE, and one writer cannot crowd out another. door/set keeps a relay address a
  *      desk will later connect to, so the service's store-time rule and the desk's own must agree on a shared list of samples; and a
@@ -34,27 +35,21 @@ const ALWAYS = ["hits", "seen"];
 const NAMED = []
   /* A managed installation (decision 49, held for a ruling; the role check is the service's and fails closed):
      a token of a tenant whose licence follows Entra, without the role its seat needs, frees the seat it would prove ("a renewal whose token lost the role frees the seat"), so a person removed in Entra stops counting at once, not a window later; and its
-     pooled places are named to the relay as freed. The removal marks the person's company store there lost (stores.role_gone_at),
-     which the Worker's schedule ends ENTRA_PROOF_DAYS on unless a token bearing a seat role comes in; a Studio token bearing only the agent
-     role is answered "no-role" too, and as such a token it clears that mark (core.mjs roleKept). The roles that token carried are kept on persons (core.mjs keepRoles), so a team's lead sees a member
+     pooled places are named to the relay as freed. The person's company store there is untouched: its
+     end counts from the Worker's next daily run (core.mjs storeEnds). The roles that token carried are kept on persons (core.mjs keepRoles), so a team's lead sees a member
      no longer given the Agent role (person/list's `agent`) and can remove them. A lead's removal so also ends every key of the person
      (bindings proved_at 0, core.mjs endedLeadKeys) until a fresh sign-in, as a customer owner's removal does. */
-  .concat(["signin", "signin/renew", "signin/desk"].map(route => ({ route, status: 403, reason: "no-role", tables: ["seats", "desk_keys", "removals", "stores", "freed_desks", "persons", "bindings", "team_ties"],
-    why: "a token without the role frees the seat it proves on a licence whose seats follow Entra and marks its company store lost, one bearing the agent role clears that mark, a lead's removal ends their keys, and the roles it carried are kept, and a tie whose admission has already ended is stamped ended at this read as at any (core.mjs tiesEnded)" })))
-  /* A COMPANY STORE FOLLOWS ITS PERSON'S ROLE (core.mjs roleKept): a token bearing a seat role, proved and spent, keeps the person's company store
-     on the licence whose seats follow Entra (its mark of a loss seen, stores.role_gone_at, cleared) though no seat is free for it: Studio answered "full", a desk answered "replaced". */
-  .concat(["signin", "signin/renew"].map(route => ({ route, status: 409, reason: "full", tables: ["stores"],
-    why: "a token bearing a seat role keeps its person's company store though no lead seat is free" })))
-  .concat([{ route: "signin/desk", status: 403, reason: "replaced", tables: ["stores"],
-    why: "a token bearing a seat role keeps its person's company store though its desk's place was taken" }])
-  /* And a renewal bearing a seat role that its freed seat answers "signin" (the desk's, and Studio's, whose access token is then spent). */
-  .concat(["signin/desk", "signin/renew"].map(route => ({ route, status: 403, reason: "signin", tables: ["stores"],
-    why: "a renewal bearing a seat role keeps its person's company store though its seat was freed" })))
+  .concat(["signin", "signin/renew", "signin/desk"].map(route => ({ route, status: 403, reason: "no-role", tables: ["seats", "desk_keys", "removals", "freed_desks", "persons", "bindings", "team_ties", "directory_cards"],
+    why: "a token without the role frees the seat it proves on a licence whose seats follow Entra, a lead's removal ends their keys, and the roles it carried are kept, and a tie whose admission has already ended is stamped ended at this read as at any (core.mjs tiesEnded); a token without Etiuda.Admin ends the person's administrator's cards (core.mjs noRole)" })))
+  /* The administrator's card refused for want of Etiuda.Admin ends every card of its person, on any key (core.mjs licence/admin and
+     directoryOf), so a role taken away in the directory ends that person's reads of the seats and teams at that check, not a window later. */
+  .concat([{ route: "licence/admin", status: 403, reason: "no-role", tables: ["directory_cards"],
+    why: "the administrator's card refused for want of the role ends every card of its person, so their reads end at once" }])
   /* Studio's sign-in answered "no-licence" makes the person's code where they have none, in the batch that spends the token, as a desk's
      answer of no licence does (an erasure never leaves a person
      unable to become a customer again, and a payment binds to the code). */
-  /* What is kept of the person goes with it: their search terms, and the addresses a Studio finds them by (person_finds, keyed). */
-  .concat([{ route: "signin", status: 403, reason: "no-licence", tables: ["persons", "person_terms", "person_finds"],
+  /* What is kept of the person goes with it: their search terms. */
+  .concat([{ route: "signin", status: 403, reason: "no-licence", tables: ["persons", "person_terms"],
     why: "a person no licence admits, their trial had, is answered with a code made for them, so they can still be bought for" }]);
 
 /* The reader's rule for a door's relay address (i3) is the desk's own door rule decision 31 (by decision):
@@ -106,8 +101,10 @@ const INV = globalThis.__licenceInvariantsStore;
   once(`      const res = await service.fetch(new Request((co.base || "https://licence.test") + (co.prefix || "/licence/v1/") + route + (co.query || ""), init), env);
       const text = await res.text();`,
     `      let pre = INV.snap(db), preSeats = INV.seats(db), preLeft = INV.leftState(db), preInv = INV.invState(db, env.HASH_KEY);
+      const early = new Set();
       const act = { overlapped: INV.active > 0, leg: INV.leg };
       act.rebase = () => { pre = INV.snap(db); preSeats = INV.seats(db); preLeft = INV.leftState(db); preInv = INV.invState(db, env.HASH_KEY); };
+      act.cut = () => { const at = INV.snap(db); for (const k of Object.keys(at)) if (at[k] !== pre[k]) early.add(k); };
       INV.active++; if (INV.cur) INV.cur.overlapped = true; const was = INV.cur; INV.cur = act;
       let res;
       try { res = await service.fetch(new Request((co.base || "https://licence.test") + (co.prefix || "/licence/v1/") + route + (co.query || ""), init), env); }
@@ -116,12 +113,12 @@ const INV = globalThis.__licenceInvariantsStore;
       let said = null; try { said = JSON.parse(text); } catch {}
       const named = res.status < 400 && !!said && said.ok === true && typeof said.reason === "string" && said.reason !== "";
       if (res.status >= 400 || named) { const post = INV.snap(db);
-        INV.rows.push({ route, status: res.status, reason: (said && said.reason) || "", wait: named, tables: Object.keys(post).filter(k => post[k] !== pre[k]),
+        INV.rows.push({ route, status: res.status, reason: (said && said.reason) || "", wait: named, tables: Object.keys(post).filter(k => post[k] !== pre[k] || early.has(k)),
           took: named ? INV.took(preSeats, INV.seats(db)) : [], left: named ? INV.left(preLeft, INV.leftState(db), init.body) : [], overlapped: act.overlapped,
           taken: named ? INV.taken(preInv, INV.invState(db, env.HASH_KEY)) : false, leg: act.leg }); }`);
   /* THE LEG THE CALL CAME FROM, named in a finding's line, so a red points at its scene. */
-  once("  const leg = async (id, fn) => {\n    if (LEGS_ONLY && !LEGS_ONLY.some(x => id.startsWith(x))) return;\n    try { await fn(); }",
-    "  const leg = async (id, fn) => {\n    if (LEGS_ONLY && !LEGS_ONLY.some(x => id.startsWith(x))) return;\n    try { INV.leg = id; await fn(); }");
+  once("    LEG_NOW = id;\n    try { await fn(); }",
+    "    LEG_NOW = id;\n    try { INV.leg = id; await fn(); }");
   /* OA12'S INJECTED ACT (on i1w): the leg makes its race by a write of its own inside the sign-in's call,
      after the invitation's read (a refund by raw SQL, or a withdrawal through another call, which marks the call overlapped and sets it aside);
      the watch's baseline for that call is taken again after the act, so only what the sign-in itself writes from there is judged. A write
@@ -129,7 +126,13 @@ const INV = globalThis.__licenceInvariantsStore;
   /* Every leg that injects an act this way (OA12 and AN12, at the Join since board 1017): each such line, at least one. */
   const every = (x, y) => { if (src.split(x).length < 2) { blind.push(x.slice(0, 70)); return; } src = src.split(x).join(y); };
   every("if (!done && r) { done = true; await act(); } return r; };", "if (!done && r) { done = true; await act(); if (INV.cur && INV.cur.rebase) INV.cur.rebase(); } return r; };");
-  once("  try { await legs(real, check); } finally { globalThis.fetch = realFetch; }",
+  /* A RACE STAGED BY beforeBatch (LR11, VX1 and their kin): a payment by raw SQL lands inside the renewal's call, before its seat batch.
+     The call keeps every table it changed before that act; the act's own writes are set aside by a fresh baseline, so what the call
+     writes from its batch on is still judged. */
+  once("      if (!fired && stmts.some(x => re.test(String(x.sql)))) { fired = true; db.batch = real; await between(); }",
+    "      if (!fired && stmts.some(x => re.test(String(x.sql)))) { fired = true; db.batch = real; const cur = INV.cur; if (cur && cur.cut) cur.cut();"
+    + " await between(); if (cur && cur.rebase) cur.rebase(); }");
+  once("  try { await legs(real, (cond, line) => { const id = String(line).split(\" \")[0]; if (LEG_NOW) { if (!LEG_OF.has(id)) LEG_OF.set(id, new Set()); LEG_OF.get(id).add(LEG_NOW); } return check(cond, line); }); }\n  finally { globalThis.fetch = realFetch; }",
     `  try { await legs(real, check);
     await globalThis.__licenceInvariants(real, { world, attach, signin, setDoors, doorFor, deskSignin, onTeams, msToken, handed, doorLines, newKey, TENANT_A, MS, DAY });
   } finally { globalThis.fetch = realFetch; }`);
@@ -138,7 +141,7 @@ const INV = globalThis.__licenceInvariantsStore;
 
 async function scenarios(K, h) {
   const out = {};
-  /* i2: door/set's empty clear and its full set, on a licence refunded after the lead set a door. */
+  /* i2: door/set's closing and its full set, on a licence refunded after the lead set a door. */
   {
     const w = h.world(K);
     const lic = await h.attach(w, { tenant: h.TENANT_A, leadSeats: 3, seats: 9, order: "INV-I2" });
@@ -147,7 +150,7 @@ async function scenarios(K, h) {
     const kept = await h.setDoors(w, lead, [h.doorFor(lead, "inv-i2-a")]);
     w.db.raw.prepare("UPDATE licences SET refunded = 1 WHERE id = ?").run(lic.id);
     const full = await h.setDoors(w, lead, [h.doorFor(lead, "inv-i2-b")]);
-    const empty = await h.setDoors(w, lead, []);
+    const empty = await h.setDoors(w, lead, [], { closed: [h.doorFor(lead, "inv-i2-a").team] });
     const rows = w.db.raw.prepare("SELECT COUNT(*) AS n FROM doors").get().n;
     out.i2 = { kept: kept.status, full: full.status, fullReason: full.body && full.body.reason || full.text.slice(0, 40), empty: empty.status,
       emptyReason: empty.body && (empty.body.reason || (empty.body.ok ? "ok" : "")) || empty.text.slice(0, 40), rowsAfter: rows };
@@ -186,14 +189,19 @@ async function scenarios(K, h) {
 }
 
 /* THIS LEG'S PLANTS (i1w's teeth), each named alone: LICENCE_INVARIANTS_PLANT=<name> node tests/licence-invariants.mjs, expected red on i1w.
-   inv-admit-without-invite: a wait that takes an invitation writes its admission but leaves the invitation row, so admits and admitted_by
-   change with no invites row gone; the widening must not cover it. inv-wait-touches-licences: every wait's batch writes licences where one
-   is refunded, which OA12b's call meets after its injected refund; the rebased baseline must still catch it. */
+   inv-wait-touches-invites: the take at sign-in is gone (Join is the only way), so no wait may touch invites; a wait's batch writing an
+   invitation row must be named, with no allowance for a wait that took one. inv-wait-touches-licences: every wait's batch also writes licences,
+   a table no wait may write. inv-race-call-touches-licences: the seat
+   batch of a renewal that carries the licence end its reads saw (opt.runs) also writes its licence, in the batch a race staged by
+   beforeBatch (LR11, VX1) lands before; the baseline taken after that act must still catch it, so the step sets aside the act's
+   writes and not the call's own. */
 const INV_PLANTS = [
-  { name: "inv-admit-without-invite", from: 'q => "DELETE FROM invites WHERE licence = " + q(inv.licence) + " AND address = " + q(inv.address) + " AND " + held(q)',
-    to: 'q => "DELETE FROM invites WHERE 0 AND licence = " + q(inv.licence) + " AND address = " + q(inv.address) + " AND " + held(q)' },
-  { name: "inv-wait-touches-licences", from: 'const base = [c.db.prepare("DELETE FROM seen WHERE until < ?1").bind(c.now), personRow(c.db, s, c.now, spend.digest)]',
-    to: 'const base = [c.db.prepare("DELETE FROM seen WHERE until < ?1").bind(c.now), c.db.prepare("UPDATE licences SET grace_days = grace_days + 1 WHERE refunded = 1"), personRow(c.db, s, c.now, spend.digest)]' },
+  { name: "inv-wait-touches-invites", from: 'const base = [c.db.prepare("DELETE FROM seen WHERE until < ?1").bind(c.now)].concat(stillHeld, [personRow(c.db, s, c.now, spend.digest)])',
+    to: 'const base = [c.db.prepare("DELETE FROM seen WHERE until < ?1").bind(c.now), c.db.prepare("INSERT OR REPLACE INTO invites (licence, address, lead, team, at) SELECT id, \'x\', \'x\', NULL, 1 FROM licences LIMIT 1")].concat(stillHeld, [personRow(c.db, s, c.now, spend.digest)])' },
+  { name: "inv-wait-touches-licences", from: 'const base = [c.db.prepare("DELETE FROM seen WHERE until < ?1").bind(c.now)].concat(stillHeld, [personRow(c.db, s, c.now, spend.digest)])',
+    to: 'const base = [c.db.prepare("DELETE FROM seen WHERE until < ?1").bind(c.now), c.db.prepare("UPDATE licences SET grace_days = grace_days + 1")].concat(stillHeld, [personRow(c.db, s, c.now, spend.digest)])' },
+  { name: "inv-race-call-touches-licences", from: '      + " AND " + taken(q, true))); /* plant:removal-cleared */',
+    to: '      + " AND " + taken(q, true)));\n    if (opt.runs) stmts.push(statement(q => "UPDATE licences SET grace_days = grace_days + 1 WHERE id = " + q(licence)));' },
 ];
 
 function installHook() {
@@ -211,32 +219,31 @@ function installHook() {
      wait's write is judged by what it means and not by the table. */
   store.seats = (db) => {
     const o = {};
-    for (const r of db.raw.prepare("SELECT kind, person, licence, seen_at, proved_at FROM seats").all()) o[r.kind + "|" + r.person] = r;
+    for (const r of db.raw.prepare("SELECT person, licence, seen_at, proved_at FROM seats").all()) o[r.person] = r;
     return o;
   };
   store.took = (pre, post) => Object.keys(post).filter((k) => {
     const a = pre[k], b = post[k];
     if (!(b.seen_at > 0 && b.proved_at > 0)) return false;
     return !a || a.seen_at !== b.seen_at || a.proved_at !== b.proved_at || a.licence !== b.licence;
-  }).map((k) => k.split("|")[0]);
+  }).map(() => "seat");
   /* WHAT A WAIT MAY WRITE FOR A REMOVAL: a wait by a person the company no longer assigns comes after
      their removal from its licence (tests/licence-service.mjs Q13b), so removals and stores rows may change only for a (licence, person)
      whose desk seat on a licence following Entra went from seen to unseen in that call, and freed_desks rows only for that person's keys
      held there before the call. Anything else such a row says is named.
      AND A RELEASE NAMES WHAT IT FREES: a wait that releases a person's seat on a licence of their own from before
      the turn (releaseBefore: proved before the call, unproved after, on a licence not following Entra) may write freed_desks rows on that
-     licence for what that seat's kind frees: a desk seat, the person's desk keys there; a lead seat, their Studio keys bound there and their
-     member keys; nothing else. Only the waiting person's own seats: the person whose desk the request names and whose row for it the wait
+     licence for what that seat frees: the person's desk keys there, their Studio keys bound there and their member keys; nothing else. Only the waiting person's own seats: the person whose desk the request names and whose row for it the wait
      stamped latest (person_desks); a seat of anyone else unproved in a wait is named. */
   /* A table or column a base tree (E6's) has not yet reads as empty: nothing of it can change there. */
   const rowsOr = (db, sql) => { try { return db.raw.prepare(sql).all(); } catch { return []; } };
   store.leftState = (db) => ({
-    seats: rowsOr(db, "SELECT s.person, s.licence, s.seen_at, l.seat_source AS source FROM seats s JOIN licences l ON l.id = s.licence WHERE s.kind = 'desk'"),
+    seats: rowsOr(db, "SELECT s.person, s.licence, s.seen_at, l.seat_source AS source FROM seats s JOIN licences l ON l.id = s.licence"),
     keys: rowsOr(db, "SELECT licence, person, desk_key FROM desk_keys"),
     removals: rowsOr(db, "SELECT * FROM removals"),
     stores: rowsOr(db, "SELECT * FROM stores"),
     freed: rowsOr(db, "SELECT * FROM freed_desks"),
-    proved: rowsOr(db, "SELECT s.person, s.licence, s.kind, s.proved_at, l.seat_source AS source FROM seats s JOIN licences l ON l.id = s.licence"),
+    proved: rowsOr(db, "SELECT s.person, s.licence, s.proved_at, l.seat_source AS source FROM seats s JOIN licences l ON l.id = s.licence"),
     binds: rowsOr(db, "SELECT licence, person, lead FROM bindings WHERE person IS NOT NULL"),
     members: rowsOr(db, "SELECT person, member AS key FROM member_keys UNION SELECT person, was_member FROM member_keys WHERE was_member IS NOT NULL"),
     desks: rowsOr(db, "SELECT person, desk_key, signed_at FROM person_desks"),
@@ -248,22 +255,18 @@ function installHook() {
     const changed = (a, b, key) => { const was = new Map(a.map((r) => [key(r), JSON.stringify(r)])), now = new Map(b.map((r) => [key(r), JSON.stringify(r)]));
       return [...new Set([...was.keys(), ...now.keys()])].filter((k) => was.get(k) !== now.get(k)).map((k) => JSON.parse(now.get(k) || was.get(k))); };
     const off = [];
-    for (const r of changed(pre.removals, post.removals, (x) => x.licence + "|" + x.person + "|" + x.kind)) if (!gone.has(r.licence + "|" + r.person)) off.push("removals " + r.licence);
+    for (const r of changed(pre.removals, post.removals, (x) => x.licence + "|" + x.person)) if (!gone.has(r.licence + "|" + r.person)) off.push("removals " + r.licence);
     let desk = null; try { desk = JSON.parse(String(body)).desk; } catch { desk = null; }
     const mine = (post.desks || []).filter((d) => typeof desk === "string" && d.desk_key === desk).sort((a, b) => b.signed_at - a.signed_at)[0];
     const waiter = mine ? mine.person : null;
-    /* A waiter's token bearing a seat role keeps their own company store (core.mjs roleKept): its mark of a loss seen clears, and nothing else of it. */
-    const roleOnly = (r) => { const a = pre.stores.find((x) => x.rt === r.rt), b = post.stores.find((x) => x.rt === r.rt);
-      return !!a && !!b && b.person === waiter && a.role_gone_at > 0 && b.role_gone_at === 0
-        && JSON.stringify(Object.assign({}, a, { role_gone_at: 0 })) === JSON.stringify(Object.assign({}, b, { role_gone_at: 0 })); };
-    for (const r of changed(pre.stores, post.stores, (x) => x.rt)) if (!gone.has(r.licence + "|" + r.person) && !roleOnly(r)) off.push("stores " + String(r.rt).slice(0, 6));
-    const was = new Map((pre.proved || []).map((r) => [r.person + "|" + r.licence + "|" + r.kind, r]));
-    const unproved = (post.proved || []).filter((r) => { const a = was.get(r.person + "|" + r.licence + "|" + r.kind); return !!a && a.proved_at > 0 && r.proved_at === 0; });
-    for (const r of unproved) if (r.person !== waiter) off.push("an unproved " + r.kind + " seat " + r.licence + " of another person");
+    for (const r of changed(pre.stores, post.stores, (x) => x.rt)) if (!gone.has(r.licence + "|" + r.person)) off.push("stores " + String(r.rt).slice(0, 6));
+    /* A person's one seat is released from a licence by unproving it there or by moving it to another licence. */
+    const now = new Map((post.proved || []).map((r) => [r.person + "|" + r.licence, r]));
+    const unproved = (pre.proved || []).filter((a) => { const r = now.get(a.person + "|" + a.licence); return a.proved_at > 0 && (!r || r.proved_at === 0); });
+    for (const r of unproved) if (r.person !== waiter) off.push("an unproved seat " + r.licence + " of another person");
     const released = unproved.filter((r) => r.person === waiter && r.source !== "entra");
-    const releasedKey = (r) => released.some((x) => String(x.licence) === String(r.licence) && (x.kind === "desk"
-      ? pre.keys.some((k) => k.person === x.person && k.licence === x.licence && k.desk_key === r.desk_key)
-      : (pre.binds || []).some((b) => b.person === x.person && b.licence === x.licence && b.lead === r.desk_key)
+    const releasedKey = (r) => released.some((x) => String(x.licence) === String(r.licence) && (pre.keys.some((k) => k.person === x.person && k.licence === x.licence && k.desk_key === r.desk_key)
+      || (pre.binds || []).some((b) => b.person === x.person && b.licence === x.licence && b.lead === r.desk_key)
         || (pre.members || []).some((m) => m.person === x.person && m.key === r.desk_key)));
     for (const r of changed(pre.freed, post.freed, (x) => x.licence + "|" + x.desk_key))
       if (!pre.keys.some((k) => k.licence === r.licence && k.desk_key === r.desk_key && gone.has(k.licence + "|" + k.person)) && !releasedKey(r)) off.push("freed_desks " + r.licence);
@@ -346,6 +349,8 @@ async function parent() {
     return 2;
   }
 
+  check(code === 0, "i0 licence-service.mjs, run whole with the watch and its plants off, passes: exit " + code);
+
   /* i1 */
   let notJudgedW = 0;
   const allowed = (r) => r.tables.filter((t) => ALWAYS.indexOf(t) < 0 && !NAMED.some((n) => n.route === r.route && n.status === r.status
@@ -368,7 +373,7 @@ async function parent() {
      a wait on their own licence by a person the company no longer assigns comes after their
      removal from the company's licence, which writes removals, freed_desks and stores, as a no-role does (tests/licence-service.mjs Q13b):
      admitted only where they serve that removal (store.left). */
-  const WAIT_ROWS = ["persons", "person_desks", "person_terms", "person_finds", "seen", "hits", "seats", "desk_keys", "removals", "freed_desks", "stores"];
+  const WAIT_ROWS = ["persons", "person_desks", "person_terms", "seen", "hits", "seats", "desk_keys", "removals", "freed_desks", "stores"];
   /* By ruling ("Join is the only way (board 1017). Nobody is put on a team or a licence at sign-in by another
      person's act alone") no sign-in takes an invitation, so a wait never writes admits, admitted_by or invites: the earlier allowance
      for a wait that took one (R12) is gone, and the control below now holds that none did (store.taken still reads the call's rows). */
@@ -389,7 +394,7 @@ async function parent() {
     check(off.length === 0, "i1w a named wait writes the person, the person's desk and the spent token, a freed seat proved again or a release and the keys it frees, and for a"
       + " person removed from a licence following Entra only that removal's rows; it leaves no seat counted that was not: " + waits.length + " wait(s) judged ("
       + [...new Set(waits.map((r) => r.route + " " + r.reason))].join(", ") + ")" + (off.length ? "; off: " + off.map((r) => (r.leg ? r.leg + ": " : "") + r.route + " " + r.reason + " -> " + r.tables.join(",")
-      + ((r.took || []).length ? " took a " + r.took.join(" and a ") + " seat" : "") + ((r.left || []).length ? " changed " + r.left.join(", ") + ", which no removal or release of its own explains" : "")).join("; ") : ""));
+      + ((r.took || []).length ? " took a seat" : "") + ((r.left || []).length ? " changed " + r.left.join(", ") + ", which no removal or release of its own explains" : "")).join("; ") : ""));
     check(waits.some((r) => r.tables.indexOf("removals") > -1), "i1w control: a wait that writes removals for its own removal is among those judged, so the removal rule is not judging nothing: "
       + waits.filter((r) => r.tables.indexOf("removals") > -1).length + " of " + waits.length);
     check(waits.some((r) => r.tables.indexOf("seats") > -1), "i1w control: a wait that writes the seats table is among those judged, so the seat rule is not judging nothing: "
@@ -401,7 +406,7 @@ async function parent() {
   /* i2 */
   const s = got.scenarios;
   check(s.i2.kept === 200 && s.i2.full >= 400 && s.i2.empty >= 400,
-    "i2 door/set's empty clear meets the full set's gates: on a refunded licence the full set is refused (" + s.i2.full + " " + s.i2.fullReason
+    "i2 door/set's closing meets the full set's gates: on a refunded licence the full set is refused (" + s.i2.full + " " + s.i2.fullReason
     + ") and so is the empty clear (" + s.i2.empty + " " + s.i2.emptyReason + "), rows " + s.i2.rowsAfter + " (s91's lapsed clear is the named exception)");
 
   /* i3 */

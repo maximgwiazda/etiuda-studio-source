@@ -5,7 +5,7 @@
  * gate-kind: node
  *
  * The pinned shell measures a team file and leaves it unread past 1 MiB. Studio's reader of that
- * file, a conflict sibling, the openings file and a desk's request does the same: one byte over
+ * file, the openings file and a desk's request does the same: one byte over
  * is never read, and a file of exactly 1 MiB is.
  */
 import fs from "node:fs";
@@ -51,7 +51,6 @@ function place(dir, bytes) {
   fs.mkdirSync(path.join(dir, "desks", DESK), { recursive: true });
   const files = [
     path.join(dir, TEAM_NAME),
-    path.join(dir, TEAM_NAME.replace(/\.json$/i, " (1).json")),
     path.join(dir, JOINS_NAME),
     path.join(dir, "desks", DESK, "join.json"),
   ];
@@ -118,18 +117,20 @@ const fitMissed = fitFiles.filter((f) => seen.indexOf(f) < 0);
 const readTeamBody = fnBody(teamSrc, "readTeam");
 const closeBody = fnBody(joinSrc, "closeRequest");
 const leadBody = fnBody(relaySrc, "mirrorLead");
+const mirrorBody = fnBody(relaySrc, "teamInMirror");
 const epochBody = fnBody(relaySrc, "mirrorEpoch");
 const sentBody = fnBody(shell, "relayTeamSent");
 const editionBody = fnBody(shell, "relayHoldsEdition");
 const readers = readTeamBody.includes("readWithin(") && !readTeamBody.includes("readFileSync")
   && closeBody.includes("readWithin(") && !closeBody.includes("readFileSync")
-  && leadBody.includes("teamFileText(") && !leadBody.includes("readFileSync")
-  && epochBody.includes("teamFileText(") && !epochBody.includes("readFileSync")
+  && mirrorBody.includes("teamFileText(") && !mirrorBody.includes("readFileSync")
+  && leadBody.includes("teamInMirror(") && !leadBody.includes("readFileSync")
+  && epochBody.includes("teamInMirror(") && !epochBody.includes("readFileSync")
   && sentBody.includes("readWithin(path.join(row.folder, \"etiuda-team.json\"),")
   && editionBody.includes("readWithin(teamPath,");
 const ok = overRead.length === 0 && fitMissed.length === 0 && readers && !thrown;
 
-check(ok, "sc1 a team file, its conflict copy, the openings file and a join request are unread past 1 MiB and read at 1 MiB");
+check(ok, "sc1 a team file, the openings file and a join request are unread past 1 MiB and read at 1 MiB");
 if (!ok) {
   process.stderr.write("       over " + JSON.stringify(overRead.map((f) => path.basename(f)))
     + " missed " + JSON.stringify(fitMissed.map((f) => path.basename(f)))

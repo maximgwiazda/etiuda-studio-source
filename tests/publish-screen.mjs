@@ -47,6 +47,7 @@ import { json, PROJECT_FILE, DRAFT_FILE, ARCHIVE, CATALOG_IN_ARCHIVE,
          RELEASE_IN_ARCHIVE, NOTES_IN_ARCHIVE, REPORT_IN_ARCHIVE } from "../src/publish.mjs";
 import { createTestLicence, localDay, LICENCE_KIND } from "../src/licence.mjs";
 import { makeKeyFile } from "../src/sign.mjs";
+import { teamsFile, chooseSealed } from "../src/team-store.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { pressWhen, settleOn } from "./press.mjs";
 
@@ -54,13 +55,16 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "publish-screen");
 const NOTES = "Krenesk ondrave: plasule zubynt mirqondo.";
+const NOTES_PL = "Zubynt mirqondo: krenesk ondrave plasule.";
 const WHY = "Norvan ustave brumor: greleth plasib zubess ondrork.";
 
 let asserted = 0, failed = 0;
+/* Each failure is said again at the end, so a log that keeps only the run's last lines still names it. */
+const failures = [];
 function check(cond, line) {
   asserted++;
   if (cond) process.stdout.write("  ok   " + line + "\n");
-  else { failed++; process.stderr.write("  FAIL " + line + "\n"); }
+  else { failed++; failures.push(line); process.stderr.write("  FAIL " + line + "\n"); }
 }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const sha = p => crypto.createHash("sha256").update(fs.readFileSync(p)).digest("hex");
@@ -89,6 +93,20 @@ async function plant(root, folder, csv, id, name, hurt, drop) {
     json({ id: made.catalog.id, name, rev: 0, edition: "", draft: DRAFT_FILE, folder: dir }),
     "utf8");
   return { dir, catalog: made.catalog };
+}
+
+/* A TEAM FOR THE PAGE, PLAIN FOR THE PUBLISH. The page opens the publish window only for a catalog its record puts on a team
+   (ui/app.js, the no-team step), so the window's copies carry a team mark, as tests/publish-press.mjs gives its page. The window's
+   profile keeps that team as Plain (src/team-store.mjs chooseSealed), as tests/team-leave.mjs does, so the edition goes out in the
+   clear, which is what the command line writes and what 3c compares; a Plain publish leaves the mark off the record after it. */
+const TEAM = "t-0123456789abcdef";
+function onTeam(dir, userData) {
+  const at = path.join(dir, PROJECT_FILE);
+  const p = JSON.parse(fs.readFileSync(at, "utf8"));
+  fs.writeFileSync(at, json(Object.assign(p, { sealedTeam: TEAM })), "utf8");
+  if (!userData) return;
+  fs.mkdirSync(userData, { recursive: true });
+  chooseSealed(teamsFile(userData), TEAM, false, p.folder);
 }
 
 
@@ -128,6 +146,7 @@ async function main(argv) {
      STUDIO_KEY_PASSPHRASE; Ed25519 is deterministic, so section 3 compares the same signed bytes. */
   const KEY_AT = path.join(SCRATCH, "twin-key.json"), KEY_WORDS = "Ondrave plasule zubynt for both doors";
   fs.writeFileSync(KEY_AT, JSON.stringify(await makeKeyFile({ passphrase: KEY_WORDS }), null, 1) + "\n");
+  for (const d of [a.dir, broken.dir, waiting.dir]) onTeam(d, path.join(SCRATCH, "ud"));
   const studio = await openStudio("tests/publish-screen.mjs", { words: true,
     projects, userDataDir: path.join(SCRATCH, "ud"), env: { STUDIO_SIGNING_KEY: KEY_AT, STUDIO_KEY_PASSPHRASE: KEY_WORDS },
   });
@@ -138,7 +157,7 @@ async function main(argv) {
        goes ahead, Escape finishes the drawing as a person's would, so what is read next is the window landed. */
     const press = async (sel, ms) => {
       await pressWhen(page, sel, { who: "tests/publish-screen.mjs" });
-      if (sel === '[data-act="do-publish"]') await page.evaluate(() => { if (document.querySelector("#prGo[aria-busy]"))
+      if (sel === '[data-act="do-publish"]') await page.evaluate(() => { if (document.querySelector('#prGo[aria-busy], #prGo[data-act="cover-close"]'))
         document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
       await sleep(ms || 400);
     };
@@ -170,7 +189,7 @@ async function main(argv) {
         rev: rev ? rev.getAttribute("aria-label").split(String.fromCharCode(160)).join(" ") : "" } : null;
     });
     /* The line under the title is the offer (board 873): every desk that reads the folder is offered this edition. */
-    check(cover && cover.up && /Checks/.test(cover.text) && /Where it goes/.test(cover.text)
+    check(cover && cover.up && /Before publishing/.test(cover.text) && /Where it goes/.test(cover.text)
           && /Every desk that reads the folder is offered this revision, and nothing changes for anyone until they accept it\./.test(cover.text),
       "1a the press comes up on Publish with its checks, where it goes, and the line under the title");
     check(cover && cover.rev === "rev 0 becomes rev 1",
@@ -187,7 +206,10 @@ async function main(argv) {
           && !/Asks the desks|Ask for statistics|etiuda-request/.test(cover.text),
       "1g the cover keeps nothing of the request for statistics, which is on the Statistics"
       + " screen since 560: fields " + kept.fields + ", button " + kept.button);
-    await put("#notes", NOTES);
+    /* THE ONE NOTE IN BOTH LANGUAGES: it goes into the catalog by language and into the archive, and section 3 gives the
+       command line the same words as --notes-en and --notes-pl, so the compare holds the note too. */
+    await put("#leadNote-en", NOTES);
+    await put("#leadNote-pl", NOTES_PL);
 
     /* THE COVER WRITES THE CATALOG AND NOTHING BESIDE IT: no second output is offered, by its
        control or by the name of a file it would write. */
@@ -198,10 +220,9 @@ async function main(argv) {
     check(!second.box && !second.html,
       "1e the cover offers no second output: box " + second.box + ", an .html name " + second.html);
 
-    /* 2k now sees only a cover with warnings, since the waiting fixture carries one, so the
-       other half of item 35 is held here: the twin has none, and the tick is not offered. */
+    /* Warnings ask for nothing, so no tick stands on the cover, here over none and in 2k over some. */
     const warnTick = await page.evaluate(() => !!document.querySelector('#dlg [data-act="warn"]'));
-    check(!warnTick, "1h the warnings tick is not offered over no warnings (item 35): tick "
+    check(!warnTick, "1h no warnings tick is offered: tick "
       + warnTick + ", " + JSON.stringify((/\d+ errors?[^]{0,40}?\d+ warnings?/.exec(cover.text) || [""])[0]));
 
     await press('[data-act="do-publish"]', 4000);
@@ -209,26 +230,27 @@ async function main(argv) {
     /* THE FILE IS NAMED BY THE SLUG OF THE FOLDER'S NAME (the record's own `name` is an older key nothing reads), fixed at the first publish (board 18), and not by the catalog id. */
     const ecA = path.join(a.dir, "twin.ec");
     check(fs.existsSync(ecA), "1c the screen wrote the catalog into the folder chosen for it, the project's own");
-    const after = await page.evaluate(() => (document.querySelector('[data-act="publish"]')
-      || {}).textContent || "");
+    /* Publish is a disc in the corner whose words are its label, not its text (board 938, U1). */
+    /* moved: was read with an ordinary space; a number is bound to its word by a no-break space (tests/polish.mjs 8), read as one */
+    const after = await page.evaluate(() => { const b = document.querySelector('[data-act="publish"]');
+      return (b ? b.getAttribute("aria-label") || b.textContent || "" : "").split(String.fromCharCode(160)).join(" "); });
     check(/rev 2/.test(after), "1d and the screen now offers the next revision: "
       + JSON.stringify(after));
 
     /* ---- 2. THE BROKEN ONE, AND THE NOTE THE COVER ASKS FOR ---------------------------------- */
 
     await openNamed(broken.dir);
-    await press('[data-act="section"][data-v="lint"]', 500);
-    await settleOn(page, 'document.querySelectorAll("#main tbody tr").length > 0', { bound: 30000 });
+    /* The engine's errors wait in Review, each a card of its own; the note publishing over them needs is the cover's (2c on). */
+    await press('[data-act="section"][data-v="proposals"]', 600);
+    /* The cards are .stk-card.stk-check; the stack's head carries a filter button of the same kind (.stk-kc.stk-check), not a card. */
+    await settleOn(page, 'document.querySelectorAll("#main #stk .stk-card.stk-check").length > 0', { bound: 30000 });
     const lint = await page.evaluate(() => ({
-      rows: document.querySelectorAll("#main tbody tr").length,
-      chips: Array.from(document.querySelectorAll("#main .chip")).map(c => c.textContent),
-      tail: (document.querySelector("#main .dashed") || {}).textContent || "",
+      rows: document.querySelectorAll("#main #stk .stk-card.stk-check").length,
+      tags: Array.from(document.querySelectorAll("#main #stk .stk-card.stk-check .stk-tag")).map(c => c.textContent),
     }));
-    check(lint.rows > 0 && lint.chips.indexOf("Error") >= 0,
-      "2a the lint list shows the pinned engine's errors (" + lint.rows + " row(s), chips "
-      + JSON.stringify(lint.chips.slice(0, 3)) + ")");
-    check(/needs a note saying why/.test(lint.tail),
-      "2b and says publishing over them needs a note");
+    check(lint.rows > 0 && lint.tags.length === lint.rows,
+      "2a Review holds the pinned engine's errors, one card each (" + lint.rows + " card(s), tags "
+      + JSON.stringify(lint.tags.slice(0, 3)) + ")");
 
     await press('[data-act="publish"]', 700);
     await settleOn(page, '!!document.querySelector("#override")', { bound: 30000 });
@@ -281,64 +303,38 @@ async function main(argv) {
     await settleOn(page, '((document.querySelector("#dlg .pwc-gate[data-gate=\\"lint\\"]") || {}).textContent || "").trim() !== ""', { bound: 30000 });
     const wait = await page.evaluate(() => {
       const gate = (n) => (document.querySelector('#dlg .pwc-gate[data-gate="' + n + '"]') || {}).textContent || "";
-      return { checked: gate("lint") + " " + gate("langs"),
+      /* moved: was read with ordinary spaces; the count is bound to its words by no-break spaces (tests/polish.mjs 8), read as one */
+      return { checked: (gate("lint") + " " + gate("langs")).split(String.fromCharCode(160)).join(" "),
                asks: !!document.querySelector("#override"),
-               /* Every tick on the cover with the words beside it. The warnings tick stands on
-                  this cover, so the claim is that no tick is about the awaiting state, not that
-                  the cover has no tick at all. */
+               /* Every tick on the cover with the words beside it: none stands, the awaiting state's or the warnings'. */
                ticks: Array.from(document.querySelectorAll("#dlg .cbx"))
                  .map(b => ((b.parentNode || {}).textContent || "").trim()) };
     });
-    check(/Awaiting its PL text on 12 cards\./.test(wait.checked),
+    check(/Awaiting its PL text on 12 replies\./.test(wait.checked),
       "2h the cover counts what the draft is awaiting, naming the language by its code (532 and"
       + " 549), beside the lint counts: "
       + JSON.stringify(wait.checked));
     check(!wait.asks && !wait.ticks.some(w => /waiting|awaiting|language/i.test(w)),
       "2i and it asks for nothing: no override box, and no tick on the cover is about the"
       + " awaiting state (" + JSON.stringify(wait.ticks) + ")");
-    const warnN = +((/(\d+) warnings?/.exec(wait.checked) || [])[1] || 0);
-    check(wait.ticks.some(w => /warnings unfixed/.test(w)) === warnN > 0,
-      "2k the warnings tick is offered only over warnings (item 35): " + warnN + " warning(s), ticks "
-      + JSON.stringify(wait.ticks));
+    /* The cover counts findings in one word ("{N} findings", "Usterki: {N}"): errors, warnings and suggestions together, so the
+       warnings are read from the catalog's own lint, and the cover must count them. */
+    const lintW = await (await import("../src/studio.mjs")).lintProject(waiting.dir);
+    const m2k = /(\d+) findings?|Usterki: (\d+)/.exec(wait.checked) || [];
+    const shownN = +(m2k[1] || m2k[2] || 0), warnN = lintW.warnings | 0;
+    check(warnN > 0 && shownN === (lintW.errors | 0) + warnN + (lintW.suggestions | 0) && wait.ticks.length === 0,
+      "2k no tick is offered over warnings either, as warnings ask for nothing: " + warnN + " warning(s) in the lint, " + shownN
+      + " findings on the cover, ticks " + JSON.stringify(wait.ticks));
 
-    /* A TICK IS SEEN IN BOTH THEMES (sense pass item 28): the warnings box, ticked and
-       then unticked, its two fills read off the page in each theme and held at 4.5:1 or more,
-       and its state said to a screen reader. Put back unticked, which is how 2j expects it. */
-    const lum = (rgb) => {
-      const c = (rgb.match(/\d+(\.\d+)?/g) || []).slice(0, 3).map(Number).map(v => v / 255)
-        .map(v => v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
-      return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
-    };
-    const ratio = (a, b) => { const x = lum(a), y = lum(b);
-      return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
-    const fills = {};
-    const theme0 = await page.evaluate(() => document.documentElement.getAttribute("data-theme"));
-    for (const th of ["light", "dark"]) {
-      await page.evaluate((t) => document.documentElement.setAttribute("data-theme", t), th);
-      await press('#dlg [data-act="warn"]', 250);
-      await settleOn(page, '(document.querySelector("#dlg [data-act=\\"warn\\"]") || {}).getAttribute("aria-checked") === "true"', { bound: 30000 });
-      const on = await page.evaluate(() => { const b = document.querySelector('#dlg [data-act="warn"]');
-        return { bg: getComputedStyle(b).backgroundColor, aria: b.getAttribute("aria-checked") }; });
-      await press('#dlg [data-act="warn"]', 250);
-      await settleOn(page, '(document.querySelector("#dlg [data-act=\\"warn\\"]") || {}).getAttribute("aria-checked") === "false"', { bound: 30000 });
-      const off = await page.evaluate(() => { const b = document.querySelector('#dlg [data-act="warn"]');
-        return { bg: getComputedStyle(b).backgroundColor, aria: b.getAttribute("aria-checked") }; });
-      fills[th] = { ratio: +ratio(on.bg, off.bg).toFixed(2), on: on.bg, off: off.bg,
-                    aria: on.aria + "/" + off.aria };
-    }
-    await page.evaluate((t) => document.documentElement.setAttribute("data-theme", t), theme0);
-    check(fills.light.ratio >= 4.5 && fills.dark.ratio >= 4.5,
-      "2l a ticked box differs from an empty one at 4.5:1 or more in both themes: "
-      + JSON.stringify(fills));
-    check(fills.light.aria === "true/false" && fills.dark.aria === "true/false",
-      "2m and the box says its state as a checkbox, ticked then not: " + fills.light.aria);
+    /* RETIRED: 2l and 2m, "a ticked box differs from an empty one at 4.5:1 or more in both themes" and "the box says its state
+       as a checkbox", measured on the warnings tick, which is gone; warnings ask for nothing. */
     await press('[data-act="do-publish"]', 2500);
     const ecW = path.join(waiting.dir, "d-waiting.ec");
     const edsW = fs.existsSync(path.join(waiting.dir, ARCHIVE))
       ? fs.readdirSync(path.join(waiting.dir, ARCHIVE)) : [];
     const notesW = edsW.length
       ? fs.readFileSync(path.join(waiting.dir, ARCHIVE, edsW[0], RELEASE_IN_ARCHIVE), "utf8") : "";
-    check(fs.existsSync(ecW) && notesW.indexOf("- awaiting: pl, 12 card(s) lacking text") >= 0
+    check(fs.existsSync(ecW) && notesW.indexOf("- awaiting: pl, replies lacking text: 12") >= 0
           && notesW.indexOf("on an override note") < 0,
       "2j pressing Publish with no note at all writes the catalog, and the archive's release"
       + " notes carry the same count per language ["
@@ -351,7 +347,7 @@ async function main(argv) {
 
   /* ---- 3. THE SAME PROJECT, THROUGH THE COMMAND LINE ----------------------------------------- */
 
-  const cli = spawnSync(process.execPath, ["tools/publish.mjs", b.dir, "--notes", NOTES, "--key", KEY_AT],
+  const cli = spawnSync(process.execPath, ["tools/publish.mjs", b.dir, "--notes-en", NOTES, "--notes-pl", NOTES_PL, "--key", KEY_AT],
     { cwd: ROOT, encoding: "utf8", env: Object.assign({}, process.env, { STUDIO_KEY_PASSPHRASE: KEY_WORDS }) });
   check(cli.status === 0, "3a node tools/publish.mjs published the twin, exit " + cli.status
     + (cli.status === 0 ? "" : ": " + cli.stderr.trim()));
@@ -380,6 +376,14 @@ async function main(argv) {
       "3c " + what + " is the same bytes from the screen and from the command line ("
       + sx.slice(0, 16) + ")");
   }
+  /* Equal bytes with the note lost on both sides would pass 3c, so the note is read off each side's catalog and archive. */
+  const carried = [path.join(a.dir, "twin.ec"), ecTwin].map((f) => (fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, "utf8")).notes : null));
+  const archived = [a.dir, b.dir].map((d, i) => { const f = path.join(d, ARCHIVE, [edA, edB][i][0] || "", NOTES_IN_ARCHIVE);
+    return fs.existsSync(f) ? fs.readFileSync(f, "utf8") : null; });
+  check(carried.every((n) => JSON.stringify(n) === JSON.stringify({ en: NOTES, pl: NOTES_PL }))
+        && archived.every((t) => t === "EN: " + NOTES + "\n\nPL: " + NOTES_PL + "\n"),
+    "3f both doors carry the note into the catalog by language and the same words into the archive: "
+    + JSON.stringify({ carried, archived }));
 
   /* ---- 4. THE CATALOG AND NOTHING BESIDE IT ------------------------------------------------ */
 
@@ -416,6 +420,8 @@ async function main(argv) {
     issued: "2024-06-01", updatesUntil: "2025-06-01" }, pair.privateKey, "vendor-root-test");
   fs.writeFileSync(licAt, "window.E_LICENSE = " + JSON.stringify(lapsed) + ";" + String.fromCharCode(10), "utf8");
   const edsBefore = fs.readdirSync(path.join(a.dir, ARCHIVE)).length;
+  /* The Plain publish of section 1 left the mark off the record, so it is put back for the publish window to open. */
+  onTeam(a.dir);
   const coverRead = async (page, press) => {
     await page.setViewport({ width: 1280, height: 860, deviceScaleFactor: 1 });
     const who = "tests/publish-screen.mjs 5";
@@ -442,7 +448,8 @@ async function main(argv) {
       return { said: said ? said.textContent : "", inView: !!(r && v && r.top >= v.top - 0.5
                  && r.bottom <= v.bottom + 0.5 && r.bottom <= innerHeight),
                top: r ? Math.round(r.top) : null, fold: v ? Math.round(v.bottom) : null,
-               licence: kv ? kv.textContent : "",
+               /* moved: was read with ordinary spaces; a count is bound to its colon by a no-break space (tests/polish.mjs 8) */
+               licence: kv ? kv.textContent.split(String.fromCharCode(160)).join(" ") : "",
                screen: (window.STUDIO_READY || {}).screen || "",
                h2: (document.querySelector("#dlg h2") || {}).textContent || "",
                opens: document.querySelectorAll('[data-act="open"]').length };
@@ -510,15 +517,21 @@ async function main(argv) {
     + " (was, since S-1b: the door said only that the licence file could not be used): "
     + JSON.stringify([nokey.door.slice(0, 240), nokey.opens]));
 
-  /* ---- 6. the folder changed on the cover (bug hunt 3, item 14) -----------------------------
-     A folder changed on the Publish cover and then cancelled was forgotten by the project's
-     Settings, and a change the disk refused said nothing. STUDIO_TEST_FOLDER answers the pick. */
+  /* ---- 6. the folder on the cover (bug hunt 3, item 14) -------------------------------------
+     A folder changed on the Publish cover and then cancelled was forgotten by the project's Settings, and a change the disk
+     refused said nothing. RE-AIMED: the cover's Change folder and Settings' folder row are retired, as a team is the only place a
+     catalog publishes, so 6a holds that neither the cover nor Settings offers a folder to change and the record keeps its folder,
+     and 6b that Settings says no plain folder as where the catalog writes to. STUDIO_TEST_FOLDER still answers a pick, so a press
+     that reached the picker would move the record and turn 6a red. */
   const elsewhere = path.join(SCRATCH, "elsewhere");
   fs.mkdirSync(elsewhere, { recursive: true });
+  onTeam(waiting.dir);
   const folderWin = await openStudio("tests/publish-screen.mjs folder", { projects,
     userDataDir: path.join(SCRATCH, "ud-folder"), env: { STUDIO_TEST_FOLDER: elsewhere } });
   const projAt = path.join(waiting.dir, PROJECT_FILE);
-  let moved = null, refusedMove = null;
+  const folderWas = JSON.parse(fs.readFileSync(projAt, "utf8")).folder;
+  const FOLDER_PRESSES = '[data-act="change-folder"], [data-act="settings-folder"], [data-act="team-where"]';
+  let onCover = null, inSettings = null;
   try {
     const page = folderWin.page;
     const click = async (sel, ms) => {
@@ -528,29 +541,34 @@ async function main(argv) {
     await click('#rail [data-act="home"][data-v="library"]', 400);
     await click('[data-act="open"][data-dir="' + waiting.dir.replace(/\\/g, "\\\\") + '"]', 900);
     await click('[data-act="publish"]', 900);
-    await click('[data-act="change-folder"]', 700);
+    await settleOn(page, `(window.STUDIO_READY || {}).cover === "publish" && !!document.querySelector("#dlg h2")`, { bound: 30000 });
+    onCover = await page.evaluate((sel) => ({ up: !!document.querySelector("#dlg h2"),
+      presses: document.querySelectorAll("#dlg :is(" + sel + ")").length }), FOLDER_PRESSES);
     await click('[data-act="cover-close"]', 400);
     await pressWhen(page, '[data-act="section"][data-v="settings"]', { who: "tests/publish-screen.mjs 6" });
-    await settleOn(page, `Array.from(document.querySelectorAll("#main .mono")).some((e) => e.textContent === ${JSON.stringify(elsewhere)})`, { bound: 30000 });
-    moved = await page.evaluate(() => Array.from(document.querySelectorAll("#main .mono"))
-      .map((e) => e.textContent));
-    try {
-      fs.chmodSync(projAt, 0o444);
-      await click('[data-act="publish"]', 900);
-      await pressWhen(page, '[data-act="change-folder"]', { who: "tests/publish-screen.mjs 6" });
-      await settleOn(page, '((document.querySelector("#dlg [data-err]") || {}).textContent || "").trim() !== ""', { bound: 30000 });
-      refusedMove = await page.evaluate(() =>
-        (document.querySelector("#dlg [data-err]") || {}).textContent || "");
-    } finally { fs.chmodSync(projAt, 0o666); }
-  } finally { fs.chmodSync(projAt, 0o666); await folderWin.shut(); }
-  check(moved.indexOf(elsewhere) >= 0
-        && JSON.parse(fs.readFileSync(projAt, "utf8")).folder === elsewhere,
-    "6a a folder changed on the cover and then cancelled is the folder Settings shows, as it is"
-    + " the one on disk: " + JSON.stringify(moved));
-  check(refusedMove !== "",
-    "6b a change the disk refuses is said on the cover: " + JSON.stringify(refusedMove));
+    await settleOn(page, 'document.querySelectorAll("#main .kv").length > 0', { bound: 30000 });
+    inSettings = await page.evaluate((sel) => ({
+      presses: document.querySelectorAll("#main :is(" + sel + ")").length,
+      rows: Array.from(document.querySelectorAll("#main .kv")).map((r) => [(r.querySelector(".k") || {}).textContent || "", r.textContent]),
+    }), FOLDER_PRESSES);
+  } finally { await folderWin.shut(); }
+  check(onCover.up && onCover.presses === 0 && inSettings.presses === 0
+        && JSON.parse(fs.readFileSync(projAt, "utf8")).folder === folderWas,
+    "6a neither the publish cover nor Settings offers a folder to change, and the record keeps the folder it had (was: a folder"
+    + " changed on the cover and then cancelled is the folder Settings shows, as it is the one on disk): "
+    + JSON.stringify([onCover, inSettings.presses]));
+  /* The Catalog folder row names where the catalog itself is kept, which here is the folder its record names too. */
+  const placeRows = inSettings.rows.filter(([k]) => k !== "Catalog folder");
+  check(inSettings.rows.some(([k]) => k === "Catalog folder") && placeRows.length > 0
+        && placeRows.every(([, t]) => t.indexOf(folderWas) < 0 && t.indexOf(elsewhere) < 0),
+    "6b Settings names no plain folder as where the catalog writes to, beside the row that says where it is kept (was: a change"
+    + " the disk refuses is said on the cover): " + JSON.stringify(inSettings.rows.map(([k]) => k)));
 
   if (!keep) dropScratch(SCRATCH, "publish-screen");
+  if (failures.length) {
+    process.stdout.write("publish-screen  failed assertions:\n");
+    for (const f of failures) process.stdout.write("  FAIL " + f + "\n");
+  }
   process.stdout.write("publish-screen  " + asserted + " assertion(s), " + failed + " failure(s)\n");
   process.exit(failed ? 1 : 0);
 }

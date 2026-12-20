@@ -1,0 +1,146 @@
+/* THE TOUR WALKED, ALL 31 STEPS, BY NEXT: node tests/tour-walk.mjs
+ *
+ * gate-kind: node
+ *
+ * Headless Chrome on ui/index.html over a scratch folder of catalogs holding the practice catalog as the engine will ship it and a
+ * catalog of the person's own (tests/tour-world.mjs); the bridge is answered by Studio's own verbs and every call is recorded. No window
+ * opens and nothing outside the scratch folder is touched. English. Two claims:
+ *
+ *   1  all 31 steps can be walked to the end, in order
+ *   2  the tour saves, publishes and sends nothing by itself, and leaves the person's own catalog untouched. The one thing it has a
+ *      person write is step 8's Save in the practice catalog, and step 22's Undo takes that change out again: the draft changes after
+ *      step 8's Next and after step 22's and after no other; the bridge was asked to write twice (a save, an undo) and never to publish,
+ *      send or change a team; the person's own catalog is byte for byte as it was; the practice catalog's draft is as it was, the
+ *      checksum it landed with included, its project.json is as it was (no `edited`), and the only other file that differs is its edit journal
+ */
+import "./licensed-env.mjs";
+import crypto from "node:crypto";
+import { tourWorld, startTour, pressNext, WRITES, OUTWARD } from "./tour-world.mjs";
+import * as Studio from "../src/studio.mjs";
+
+const IDS = ["welcome", "catalogs", "replies", "language", "variables", "preview", "shape", "save", "newreply", "import", "find", "scenarios", "paths",
+  "path", "facts", "ownvars", "details", "linked", "review", "decision", "publish", "changes", "cancel", "archive", "stats", "overview", "team",
+  "settings", "ai", "maintenance", "ready"];
+
+let asserted = 0, failed = 0;
+function check(cond, line, detail) {
+  asserted++;
+  if (cond) process.stdout.write("  ok   " + line + "\n");
+  else { failed++; process.stderr.write("  FAIL " + line + (detail === undefined ? "" : ": " + JSON.stringify(detail).slice(0, 1500)) + "\n"); }
+}
+const sha = (b) => (b ? crypto.createHash("sha256").update(b).digest("hex") : "");
+const KEY = "Sample catalog/";
+const OWN = "Quayside/";
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const jsonOf = (buf) => { try { return JSON.parse(String(buf).replace(/^\uFEFF/, "")); } catch { return null; } };
+function differing(a, b) {
+  const out = [];
+  for (const k of new Set([...a.keys(), ...b.keys()])) if (!a.has(k) || !b.has(k) || !a.get(k).equals(b.get(k))) out.push(k);
+  return out.sort();
+}
+const under = (files, prefix) => new Map([...files].filter(([k]) => k.startsWith(prefix)));
+
+const W = await tourWorld({ label: "walk", practice: "copy" });
+try {
+  await Studio.newProject(W.root, "Quayside", [{ code: "en", name: "English" }]);
+  const page = await W.page({ tour: { offered: true, taken: false, at: 0, on: false } });
+  const before = W.files();
+  const mark = W.calls.length; /* what the page asked at its own start is not the tour's */
+  let h = await startTour(page);
+  const seen = [], wroteAt = [];
+  while (h) {
+    seen.push(h.id);
+    const hash0 = sha(W.files().get(KEY + "draft.json"));
+    h = await pressNext(page, h);
+    wroteAt.push([seen[seen.length - 1], sha(W.files().get(KEY + "draft.json")) !== hash0]);
+  }
+  const after = W.files(), names = W.callNames().slice(mark);
+
+  check(same(seen, IDS), "1 all 31 steps are walked to the end, in order", seen);
+  const wrote = wroteAt.filter((x) => x[1]).map((x) => x[0]);
+  check(same(wrote, ["save", "changes"]), "2a the draft changes after step 8 and step 22 and after no other step", wrote);
+  const writes = names.filter((n) => WRITES.indexOf(n) >= 0);
+  check(same(writes, ["saveCard", "undoChange"]), "2b the bridge was asked to write twice, a save and an undo, and nothing else", writes);
+  const out = names.filter((n) => OUTWARD.indexOf(n) >= 0);
+  check(out.length === 0, "2c nothing was published, sent, or put on a team", out);
+  check(under(before, OWN).size > 0 && differing(under(before, OWN), under(after, OWN)).length === 0,
+    "2d the person's own catalog is byte for byte as it was");
+  const was = jsonOf(before.get(KEY + "draft.json")), now = jsonOf(after.get(KEY + "draft.json"));
+  check(!!was && !!now && same(was, now) && /^djb2:/.test(was.hash || ""),
+    "2e after step 22 the practice catalog's draft is what it was, the checksum it landed with included");
+  const diff = differing(under(before, KEY), under(after, KEY));
+  check(diff.every((k) => k === KEY + "changes.json" || k === KEY + "project.json"),
+    "2f the practice catalog's files that differ are its edit journal and project.json (the last open's stamp): " + JSON.stringify(diff));
+  const pj0 = jsonOf(before.get(KEY + "project.json")), pj1 = jsonOf(after.get(KEY + "project.json"));
+  check(!!pj1 && !pj1.edited && same(Object.assign({}, pj1, { opened: 0 }), Object.assign({}, pj0, { opened: 0 })),
+    "2g project.json is as it was but for the stamp of the last open: the practice catalog is untouched again, so it does not travel");
+  check(page.__errs.length === 0, "2h the page threw nothing", page.__errs);
+} finally { await W.close(); }
+
+/* 3  another reply open with typing not yet saved: the tour acts only on the window it opened, so that reply's text, on disk and in its window, is as it was */
+const V = await tourWorld({ label: "walk-open", practice: "copy" });
+try {
+  const page = await V.page({ tour: { offered: true, taken: false, at: 0, on: false } });
+  await page.evaluate(() => document.querySelector('#rail [data-v="library"]').click());
+  await new Promise((r) => setTimeout(r, 500));
+  await page.evaluate(() => document.querySelector('#main button[data-act="open"]').click());
+  await new Promise((r) => setTimeout(r, 900));
+  const second = await page.evaluate(() => document.querySelectorAll('#main tr.pick[data-list="cards"] [data-act="card-edit"]')[1].getAttribute("data-id"));
+  await page.evaluate(() => document.querySelectorAll('#main tr.pick[data-list="cards"] [data-act="card-edit"]')[1].click());
+  await new Promise((r) => setTimeout(r, 900));
+  const typed = await page.evaluate(() => {
+    const t = Array.from(document.querySelectorAll('.edw[data-kind="card"]:not([hidden]) textarea[data-f="body"]')).find((x) => x.getClientRects().length);
+    t.value = t.value + " Half typed.";
+    t.dispatchEvent(new Event("input", { bubbles: true }));
+    return t.value;
+  });
+  const onDisk = () => JSON.parse(String(V.files().get(KEY + "draft.json"))).cards.find((c) => c.id === second);
+  const wasOnDisk = JSON.stringify(onDisk());
+  const markV = V.calls.length;
+  let h = await startTour(page);
+  const route = [];
+  while (h && h.id !== "newreply") { route.push(h.id); h = await pressNext(page, h); }
+  const inWindow = await page.evaluate((id) => {
+    const w = Array.from(document.querySelectorAll('.edw[data-kind="card"]')).find((x) => x.textContent.indexOf("Half typed.") >= 0);
+    return w ? Array.from(w.querySelectorAll('textarea[data-f="body"]')).map((t) => t.value) : null;
+  }, second);
+  check(!!h && h.id === "newreply" && route.indexOf("save") >= 0, "3a the walk goes from step 3 to step 9 beside another reply that stands open", route);
+  check(JSON.stringify(onDisk()) === wasOnDisk && !!inWindow && inWindow.some((v) => v === typed), "3b that reply's text is as it was on disk, and in its window is what was typed", { inWindow: inWindow && inWindow.map((v) => v.slice(-30)) });
+  check(V.callNames().slice(markV).filter((n) => n === "saveCard").length === 1, "3c the tour saved once, the reply it opened");
+} finally { await V.close(); }
+
+/* 4  the very reply the tour opens already open, with typing not yet saved, and put away (minimised): the press raises that window, which is not the tour's,
+      so steps 4 to 8 are passed over and nothing is saved */
+const M = await tourWorld({ label: "walk-put-away", practice: "copy" });
+try {
+  const page = await M.page({ tour: { offered: true, taken: false, at: 0, on: false } });
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  await page.evaluate(() => document.querySelector('#rail [data-v="library"]').click());
+  await wait(500);
+  await page.evaluate(() => document.querySelector('#main button[data-act="open"]').click());
+  await wait(900);
+  const first = await page.evaluate(() => document.querySelector('#main tr.pick[data-list="cards"] [data-act="card-edit"]').getAttribute("data-id"));
+  await page.evaluate(() => document.querySelector('#main tr.pick[data-list="cards"] [data-act="card-edit"]').click());
+  await wait(900);
+  const typed = await page.evaluate(() => {
+    const t = Array.from(document.querySelectorAll('.edw[data-kind="card"]:not([hidden]) textarea[data-f="body"]')).find((x) => x.getClientRects().length);
+    t.value = t.value + " Half typed.";
+    t.dispatchEvent(new Event("input", { bubbles: true }));
+    document.querySelector('.edw[data-kind="card"]:not([hidden]) [data-act="ed-min"]').click();
+    return t.value;
+  });
+  await wait(700);
+  const cardOf = () => JSON.stringify(JSON.parse(String(M.files().get(KEY + "draft.json"))).cards.find((c) => c.id === first));
+  const was = cardOf(), markM = M.calls.length;
+  let h = await startTour(page);
+  const route = [];
+  while (h && h.id !== "newreply") { route.push(h.id); h = await pressNext(page, h); }
+  const held = await page.evaluate(() => Array.from(document.querySelectorAll('.edw[data-kind="card"] textarea[data-f="body"]')).map((t) => t.value));
+  check(!!h && route.indexOf("replies") >= 0 && ["language", "variables", "preview", "shape", "save"].every((id) => route.indexOf(id) < 0),
+    "4a a reply that is open and put away is not taken for the tour's own: steps 4 to 8 are passed over", route);
+  check(cardOf() === was && M.callNames().slice(markM).filter((n) => n === "saveCard").length === 0 && held.some((v) => v === typed),
+    "4b nothing was saved, the draft is as it was, and what was typed is still in its window");
+} finally { await M.close(); }
+
+process.stdout.write("\ntour-walk  " + asserted + " assertion(s), " + failed + " failure(s)\n");
+process.exit(failed ? 1 : 0);

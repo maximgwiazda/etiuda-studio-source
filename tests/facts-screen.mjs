@@ -110,6 +110,7 @@ async function main(argv) {
     };
     const state = async (js) => JSON.parse(await page.evaluate("JSON.stringify(" + js + ")"));
 
+    await press('#rail [data-act="home"][data-v="library"]', 500); /* the start screen is the Overview: a catalog's row is in Catalogs */
     await press('[data-act="open"][data-dir="' + dir.replace(/\\/g, "\\\\") + '"]', 900);
     await press('[data-act="section"][data-v="facts"]', 500);
     await settleOn(page, '(window.STUDIO_READY || {}).screen === "facts"', { bound: 30000 });
@@ -151,30 +152,34 @@ async function main(argv) {
     await type("#main textarea[data-facts]", FACTS);
     await sleep(900);
 
-    /* ---- 4. ONE NUMBER FOR THE LINT, WHICHEVER SAVE WROTE IT LAST -------------------------- */
-    const railNum = () => state(`+((document.querySelector('#rail a[data-v="lint"] .num') || {}).textContent || "-1")`);
+    /* ---- 4. ONE READING OF THE CHECKS, WHICHEVER SAVE WROTE IT LAST ---------------------------
+       What the cards strip says is awaiting, and Review's count of findings, read on the cards section. */
+    const railNum = async () => {
+      await press('[data-act="section"][data-v="cards"]', 600);
+      await settleOn(page, '(window.STUDIO_READY || {}).screen === "cards"', { bound: 30000 });
+      return JSON.stringify(await state(`{
+        strip: ((Array.from(document.querySelectorAll("#main .strip")).find((s) => s.querySelector('[data-act="await-filter"]')) || {}).textContent || "").replace(/\\s+/g, " ").trim(),
+        review: +((document.querySelector('#rail a[data-v="proposals"] .num') || {}).textContent || 0) }`));
+    };
     await press('[data-act="to-projects"]', 700);
     await press('[data-act="open"][data-dir="' + waitDir.replace(/\\/g, "\\\\") + '"]', 900);
-    await press('[data-act="section"][data-v="lint"]', 600);
-    await settleOn(page, '(window.STUDIO_READY || {}).screen === "lint"', { bound: 30000 });
-    const table = await state(`{ rows: document.querySelectorAll("#main tr .chip").length,
-      awaiting: document.querySelectorAll("#main tr .chip.await").length }`);
     const before = await railNum();
-    check(table.awaiting > 0 && before === table.rows,
-      "4a CONTROL: before any save the rail's Lint number is the Lint table's rows, a language"
-      + " awaiting among them (" + before + " on the rail, " + table.rows + " rows, "
-      + table.awaiting + " awaiting)");
+    check(JSON.parse(before).strip !== "",
+      "4a CONTROL: before any save the cards strip says a language is awaiting: " + before);
     await press('[data-act="section"][data-v="facts"]', 500);
     await type("#main textarea[data-facts]", "Ondrave plasule.");
     await sleep(900);
     const afterFacts = await railNum();
-    check(afterFacts === table.rows,
-      "4b a quick-facts save leaves the rail on the table's number: " + afterFacts);
+    check(afterFacts === before,
+      "4b a quick-facts save leaves the strip and Review's count as they were: " + afterFacts);
     await press('[data-act="section"][data-v="categories"]', 500);
-    await type('#main input[data-tag][data-l="en"]', "Greeting, renamed");
+    /* a category is renamed in its editor, which the first row's pencil opens (the rows hold no field) */
+    await press('#main tr.tag-row[data-list="shelf"] [data-act="tw-open"]', 500);
+    await settleOn(page, '!!document.querySelector(\'.edw.ed-front input[data-tw="text"][data-l="en"]\')', { bound: 30000 });
+    await type('.edw.ed-front input[data-tw="text"][data-l="en"]', "Greeting, renamed");
     await sleep(900);
     const afterTag = await railNum();
-    check(afterTag === table.rows,
+    check(afterTag === before,
       "4c and so does a category rename: " + afterTag);
   } finally {
     await studio.shut();

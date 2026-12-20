@@ -22,7 +22,7 @@ import { publishAt } from "./plain-publish.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "catalog-id");
-const EXPECTED = 20;
+const EXPECTED = 21;
 
 let asserted = 0, failed = 0;
 function check(cond, line) {
@@ -247,6 +247,17 @@ async function main(argv) {
   /* Board 902: the rev first and the dated edition after it, in parentheses. */
   check(!!ed3.date && head3 === "# " + folderName + " rev " + ed3.rev + " (" + ed3.date + ")",
     "6f and the release notes of the edition published from it are headed by the folder's name: " + JSON.stringify(head3));
+
+  /* A DRAFT WHOSE TAGS ARE NOT A LIST reads as JSON and cannot be counted: its row is the damaged one's, and the list still holds the others. */
+  const hurt = (await S.newProject(root, "Hand damaged")).dir;
+  const hurtAt = path.join(hurt, DRAFT_FILE);
+  fs.writeFileSync(hurtAt, JSON.stringify(Object.assign(readJson(hurtAt), { tags: { shelf: "General" } })));
+  let rows7 = null, said7 = "";
+  try { rows7 = S.listProjects(root).projects; } catch (e) { said7 = String(e && e.message || e); }
+  const row7 = rows7 && rows7.find((p) => p.dir === hurt);
+  check(!!rows7 && !!row7 && row7.unreadable === hurtAt && rows7.some((p) => p.dir !== hurt && !p.unreadable),
+    "7a a draft whose tags are not a list keeps its row as a damaged one, naming the file, and the other catalogs are listed: "
+    + JSON.stringify({ said7, rows: rows7 && rows7.length, unreadable: row7 && row7.unreadable }));
 
   process.stdout.write("\ncatalog-id  " + asserted + " assertion(s), " + failed + " failure(s)\n");
   if (asserted !== EXPECTED) {

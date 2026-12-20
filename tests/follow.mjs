@@ -38,7 +38,7 @@
  *   962s7p  leaving a relay team takes the member's files off the lead's mirror before its channel stops, drops channel state
  *           and forgets the record
  *   (962s7q retired with the hand-carried link: it held a second join of the same team by a new invitation)
- *   962s7r  a followed team with no member key id, a folder team with an empty folder, or a relay team with no relay is refused,
+ *   962s7r  a followed team with no member key id, or with no relay a desk would read, is refused,
  *           and a restored record naming another member is not kept
  *   974c17  a following Studio is told of the team's lapse. One joining while the relay answers 403 team-lapsed
  *           waits for the renewal. One already following sees the step a desk sees, with the dates, and the renewal is
@@ -69,8 +69,6 @@
  *           the host in capitals, the default port) and leaves the record byte for byte; the known relay is taken
  *   skr5    keepFollowing refuses a record naming such a relay and writes nothing, and a backup copy's is not restored
  *   (skr6 retired with the hand-carried link: it held an invitation naming such a relay)
- *   (as4-8a, as4-8b and as4-6b retired: each started from a folder-followed record, a team file naming the folder channel or a
- *           folder invitation, which only a build older than the first public release can make)
  *   c6f17   a following Studio with no member certificate is refused at the relay's seat wall and reads no team file; the follow
  *           state carries the ask (signin, renew or removed) and the row says it in English and Polish; holding one, the same run
  *           opens and reads it (review 47)
@@ -189,12 +187,12 @@ LEGS["962s7a"] = async () => {
   K.keepTeamKey(tf, vault, ledRelay, 1, crypto.randomBytes(32));
   K.keepRelay(tf, ledRelay, hex(16), "https://etiuda.dev/relay/v1");
   const lead = keyPair(false);
-  K.keepFollowing(tf, vault, followed, { channel: "relay", relay: { rt: hex(16), url: Relay.RELAY_URL }, member: "k-" + hex(8), leadName: "Central" },
+  K.keepFollowing(tf, vault, followed, { relay: { rt: hex(16), url: Relay.RELAY_URL }, member: "k-" + hex(8), leadName: "Central" },
     { lead: { keyId: lead.keyId, public: lead.pub }, chain: [], keys: { 1: hex(32) } });
   const relayIds = K.relayTeams(tf).map((t) => t.team), watched = K.watchedTeams(tf).map((t) => t.team);
   const mates = K.studioTeammates(tf), keyed = Object.keys(K.teamKeysOf(tf, vault)), f = K.followingOf(tf, vault);
   const apart = relayIds.indexOf(followed) < 0 && watched.indexOf(followed) < 0 && keyed.indexOf(followed) < 0 && mates.ok && mates.teamsCount === 2;
-  /* The led team kept for a folder is held, not watched (was: watched.indexOf(led) >= 0; the folder team's removal); the relay one is. */
+  /* The led team whose relay is not kept is not watched; the relay one is. */
   const own = relayIds.indexOf(ledRelay) >= 0 && watched.indexOf(ledRelay) >= 0 && watched.indexOf(led) < 0 && keyed.length === 2;
   check(apart && own && !!f && f.team === followed && f.state === "joining" && !!f.lead && f.lead.public === lead.pub,
     "962s7a a followed team reaches none of relayTeams, watchedTeams, teamKeysOf or the three-team count (teams counted " + mates.teamsCount
@@ -228,7 +226,7 @@ async function officeOnRoster(c, o) {
   const team = withDesk(h, { id: me.id, key: me.key, box: me.box }, "Office Studio");
   team.roster.find((e) => e.desk.id === me.id).wrap = Engine.hpkeRules().wrapTeamKey(c.teamKey, me.box, c.teamId, h.epoch, me.id);
   await writeTeam(c.mirror, team, { key: c.keyAt, passphrase: PASS });
-  K.keepFollowing(o.tf, o.vault, c.teamId, { channel: "relay", relay: { rt: c.rt, url: Relay.RELAY_URL }, member: me.id, leadName: "Central lead" },
+  K.keepFollowing(o.tf, o.vault, c.teamId, { relay: { rt: c.rt, url: Relay.RELAY_URL }, member: me.id, leadName: "Central lead" },
     { lead: { keyId: c.open.keyId, public: c.open.public }, chain: [], keys: { 1: c.teamKey.toString("hex") } });
   K.markFollowing(o.tf, c.teamId, "following");
   return { member: me.id };
@@ -355,8 +353,32 @@ LEGS["962s7e"] = async () => {
   try { M.ensureMember(o2.memberFile, o2.vault, { signingPublic: o2.open.public }); }
   catch (e) { refusedSame = String(e && e.message || e); }
   const nothing = !fs.existsSync(path.join(path.dirname(o2.tf), "following"));
-  check(apart && refusedSame === M.MEMBER_SAID.apart && nothing,
-    "962s7e the member key is never the signing key: a k- id " + /^k-/.test(pub.id) + " beside the signing key's studio- id, other halves "
+  /* A vault that cannot seal: the refusal says the platform's own cause and fix, in both languages (the table pairs them). */
+  const sealless = Object.assign({}, o.vault, { available: () => false }), platformWas = Object.getOwnPropertyDescriptor(process, "platform");
+  const noVaultOn = (platform) => {
+    Object.defineProperty(process, "platform", { value: platform, configurable: true });
+    try { M.ensureMember(o.memberFile + ".none", sealless, { signingPublic: o.open.public }); return ""; }
+    catch (e) { return String(e && e.message || e); } finally { Object.defineProperty(process, "platform", platformWas); }
+  };
+  const LINUX_NO_VAULT = "Asking to join a team needs a keyring, and none is open on this computer, so no request was sent. Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Studio, makes it available.";
+  const WINDOWS_NO_VAULT = "No request to join was sent: Windows could not seal a key for this account. Signing out of Windows and back in, then reopening Etiuda Studio, may clear this.";
+  const langText = fs.readFileSync(path.join(ROOT, "ui", "lang.js"), "utf8");
+  const pairedPl = (en, pl) => langText.indexOf(JSON.stringify(en) + ":\n      " + JSON.stringify(pl)) >= 0;
+  const noVaultSaid = noVaultOn("linux") === LINUX_NO_VAULT && noVaultOn("win32") === WINDOWS_NO_VAULT
+    && pairedPl(LINUX_NO_VAULT, "Prośba o dołączenie do zespołu wymaga magazynu kluczy, a na tym komputerze żaden nie jest otwarty, więc jej nie wysłano. Po zainstalowaniu lub odblokowaniu GNOME Keyring albo Portfela KDE i ponownym otwarciu programu będzie to możliwe.")
+    && pairedPl(WINDOWS_NO_VAULT, "Nie wysłano prośby o dołączenie: system Windows nie mógł zapieczętować klucza dla tego konta. Pomóc może wylogowanie z systemu Windows, ponowne zalogowanie i ponowne otwarcie programu.");
+  /* A member key that will not open, with the vault able to seal, says so and not that no keyring is open, on every platform. */
+  const deaf = Object.assign({}, o.vault, { open: () => { throw new Error("will not open"); } });
+  const UNOPENED = "This Studio's member key could not be opened, so no request to join was sent.";
+  const unopenedOn = (platform) => {
+    Object.defineProperty(process, "platform", { value: platform, configurable: true });
+    try { M.ensureMember(o.memberFile, deaf, { signingPublic: o.open.public + "00" }); return ""; }
+    catch (e) { return String(e && e.message || e); } finally { Object.defineProperty(process, "platform", platformWas); }
+  };
+  const unopenedSaid = unopenedOn("linux") === UNOPENED && unopenedOn("win32") === UNOPENED && M.MEMBER_SAID.unopened === UNOPENED
+    && langText.indexOf(JSON.stringify(UNOPENED) + ":\n      " + JSON.stringify("Nie udało się otworzyć klucza członka zespołu w tym Studiu, więc nie wysłano prośby o dołączenie.")) >= 0;
+  check(apart && refusedSame === M.MEMBER_SAID.apart && nothing && noVaultSaid && unopenedSaid,
+    "962s7e a vault that cannot seal refuses a request to join in the platform's words, English and Polish, and a member key that will not open says so on every platform; the member key is never the signing key: a k- id " + /^k-/.test(pub.id) + " beside the signing key's studio- id, other halves "
     + (pub.key !== o.open.public) + "; a member key equal to the signing key is refused when opened (" + (refusedSame ? "refused" : "opened") + ") and nothing is written " + nothing);
   await c.runner.stop();
 };
@@ -540,33 +562,21 @@ LEGS["962s7p"] = async () => {
 
 /* RETIRED with the hand-carried link: 962s7q, a second join of the same team by a new invitation. */
 
-/* A RECORD AN OLDER STUDIO KEPT FOR A SHARED FOLDER, seeded as that Studio left it: keepFollowing makes none any more (the folder team's
-   removal), so a relay record is kept and its channel turned to the folder in the file itself. */
-function seedFolderFollowed(tf, vault, team, plain, sealed) {
-  K.keepFollowing(tf, vault, team, Object.assign({}, plain, { channel: "relay", relay: { rt: "9d".repeat(16), url: Relay.RELAY_URL } }), sealed);
-  const doc = JSON.parse(fs.readFileSync(tf, "utf8").replace(/^\uFEFF/, ""));
-  const rec = doc.following[team];
-  rec.channel = "folder"; delete rec.relay; rec.folder = path.resolve(plain.folder);
-  fs.writeFileSync(tf, JSON.stringify(doc, null, 1) + "\n");
-}
-
 LEGS["962s7r"] = async () => {
   const lab = labDir("follow-r"), ud = path.join(lab, "office");
   fs.mkdirSync(ud, { recursive: true });
   const tf = K.teamsFile(ud), vault = makeVault(), lead = keyPair(false), team = "t-" + hex(8);
   const sealed = { lead: { keyId: lead.keyId, public: lead.pub }, chain: [], keys: {} };
   const refusedBy = (plain) => { try { K.keepFollowing(tf, vault, team, plain, sealed); return false; } catch { return true; } };
-  /* A record for a shared folder is no longer made at all, empty or named (was: an empty folder was refused, a named one kept). */
-  const emptyFolder = refusedBy({ channel: "folder", folder: "", member: "k-" + hex(8) });
-  const folderNamed = refusedBy({ channel: "folder", folder: path.join(lab, "share"), member: "k-" + hex(8) });
-  const noMember = refusedBy({ channel: "relay", relay: { rt: "9d".repeat(16), url: Relay.RELAY_URL }, member: "studio-" + hex(8) });
-  const noRelay = refusedBy({ channel: "relay", relay: { rt: "nope", url: "http://x" }, member: "k-" + hex(8) });
+  const unsaid = refusedBy({ member: "k-" + hex(8) });
+  const noMember = refusedBy({ relay: { rt: "9d".repeat(16), url: Relay.RELAY_URL }, member: "studio-" + hex(8) });
+  const noRelay = refusedBy({ relay: { rt: "nope", url: "http://x" }, member: "k-" + hex(8) });
   const nothing = !K.followingOf(tf, vault);
-  const row = { team, channel: "folder", folder: path.join(lab, "share"), member: "k-" + hex(8), leadName: "", lead: sealed.lead, chain: [], keys: {} };
+  const row = { team, relay: { rt: "9d".repeat(16), url: Relay.RELAY_URL }, member: "k-" + hex(8), leadName: "", lead: sealed.lead, chain: [], keys: {} };
   const other = M.followFromBackup(tf, vault, row, "k-" + hex(8));
-  check(emptyFolder && folderNamed && noMember && noRelay && nothing && other === false,
-    "962s7r a record for a shared folder is not made, empty or named " + (emptyFolder && folderNamed) + " (was: an empty folder was refused), a member id that is no member key's " + noMember
-    + ", a relay team with no relay " + noRelay + ", and nothing is kept " + nothing
+  check(unsaid && noMember && noRelay && nothing && other === false,
+    "962s7r a record naming no relay is not made " + unsaid + ", a member id that is no member key's " + noMember
+    + ", a relay a desk would not read " + noRelay + ", and nothing is kept " + nothing
     + "; a restored record naming another member is not kept " + (other === false));
 };
 
@@ -597,7 +607,7 @@ async function followedRelay(name, relay) {
   const lab = labDir(name), o = await office(lab);
   const me = M.ensureMember(o.memberFile, o.vault, { signingPublic: o.open.public });
   const lead = keyPair(false), team = "t-" + hex(8), rt = Relay.relayId();
-  K.keepFollowing(o.tf, o.vault, team, { channel: "relay", relay: { rt, url: Relay.RELAY_URL }, member: me.id, leadName: "Central lead" },
+  K.keepFollowing(o.tf, o.vault, team, { relay: { rt, url: Relay.RELAY_URL }, member: me.id, leadName: "Central lead" },
     { lead: { keyId: lead.keyId, public: lead.pub }, chain: [], keys: { 1: hex(32) } });
   const run = M.startFollow({ teamsFile: o.tf, vault: o.vault, memberFile: o.memberFile, seat: memberSeat(o.memberFile), signingPublic: o.open.public,
     request: relay.request, pollMs: 1e9, watch: false });
@@ -701,7 +711,7 @@ LEGS["974ce"] = async () => {
     const view = M.followView(w.o.tf, w.o.vault);
     const en = view ? followPaint(view, "") : "", pl = view ? followPaint(view, "pl") : "";
     const line = tableSaid("This team has ended. Its members were moved to another team leader.");
-    const deleted = tableSaid("The relay deleted this team's copy on {SWEPT}");
+    const deleted = tableSaid("This team's copy was deleted from Etiuda's servers on {SWEPT}");
     const stem = (s) => s.split("{SWEPT}")[0].trim();
     const licenceLines = ["The licence ended on {DATE}.", "The team works until {DATE}.", "The team's copy is kept until {DATE}.",
       "Waiting for the team leader to renew the team's licence."].map((k) => tableSaid(k));
@@ -748,35 +758,13 @@ LEGS["974c1a"] = async () => {
     for (let i = 0; i < 3; i++) { await kicks(f, 2); }
     const view = M.followView(o.tf, o.vault);
     const rev = view && (view.catalogs || []).find((x) => x.catalog === "harbour-lamps");
-    const reached = !!(view && view.channel === "relay" && rev && rev.rev === 2);
+    const reached = !!(view && rev && rev.rev === 2);
     const rec = K.followingOf(o.tf, o.vault);
     check(reached && !!rec && rec.relay && rec.relay.rt === rt2,
       "974c1a after the team file names a second relay, a published rev+1 and sync reach that rev on the second relay: state "
-      + (view && view.state) + ", channel " + (view && view.channel) + ", catalog rev " + (rev && rev.rev)
+      + (view && view.state) + ", catalog rev " + (rev && rev.rev)
       + ", team rev " + (nextTeam && nextTeam.rev) + ", rt matched " + !!(rec && rec.relay && rec.relay.rt === rt2));
 
-    let movedState = "", movedErr = "";
-    try {
-      await f.stop();
-      const side = path.join(w.lab, "side-folder");
-      fs.mkdirSync(side, { recursive: true });
-      const held = await heldTeam(mirror2, { key: c.keyAt });
-      await writeTeam(side, withChannel(held.team, { kind: "folder" }), { key: c.keyAt, passphrase: PASS });
-      fs.copyFileSync(path.join(side, "etiuda-team.json"), path.join(M.followMirror(o.tf, c.teamId), "etiuda-team.json"));
-      const me = M.openMember(o.memberFile, o.vault, { signingPublic: o.open.public });
-      movedState = M.heed(o.tf, o.vault, me);
-    } catch (e) { movedErr = String(e && e.message || e); }
-    const after = M.followView(o.tf, o.vault);
-    /* Moved (legacy purge): was "a higher rev whose channel is the folder leaves following and the page names the move"
-       ("Central lead's team now works through a shared folder, which Etiuda Studio does not follow: ..."). A team file naming a folder is one only
-       an older Studio writes, so it moves the record nowhere and the page names no folder. */
-    const shown = after || { team: c.teamId, channel: "relay", leadName: "Central lead", state: "following", catalogs: [] };
-    const en = paintFollow(shown);
-    const pl = paintFollow(shown, "pl");
-    const words = !en.includes("works through a shared folder") && !pl.includes("ze wspólnego folderu");
-    check(movedState !== "moved" && !!after && after.state !== "moved" && words,
-      "974c1a a higher rev whose file names a folder moves the followed team nowhere and the page names no folder: heed " + movedState
-      + ", state " + (after && after.state) + ", page " + words + (movedErr ? ", " + movedErr : ""));
   } finally {
     try { await f.stop(); } catch { /* already down */ }
     try { await c.runner.stop(); } catch { /* already down */ }
@@ -900,7 +888,7 @@ LEGS["989a"] = async () => {
   const lab = labDir("follow-989a"), o = await office(lab);
   const me = M.ensureMember(o.memberFile, o.vault, { signingPublic: o.open.public });
   const lead = keyPair(false), team = "t-" + hex(8), rt = Relay.relayId();
-  K.keepFollowing(o.tf, o.vault, team, { channel: "relay", relay: { rt, url: Relay.RELAY_URL }, member: me.id, leadName: "Central lead" },
+  K.keepFollowing(o.tf, o.vault, team, { relay: { rt, url: Relay.RELAY_URL }, member: me.id, leadName: "Central lead" },
     { lead: { keyId: lead.keyId, public: lead.pub }, chain: [], keys: { 1: hex(32) } });
   K.markFollowing(o.tf, team, "following");
   const relay = answeringRelay(), sock = { mode: "fail", made: 0, on: null };
@@ -958,7 +946,7 @@ LEGS["989b"] = async () => {
   const lab = labDir("follow-989b"), o = await office(lab);
   const me = M.ensureMember(o.memberFile, o.vault, { signingPublic: o.open.public });
   const lead = keyPair(false), team = "t-" + hex(8), rt = Relay.relayId();
-  K.keepFollowing(o.tf, o.vault, team, { channel: "relay", relay: { rt, url: Relay.RELAY_URL }, member: me.id, leadName: "Central lead" },
+  K.keepFollowing(o.tf, o.vault, team, { relay: { rt, url: Relay.RELAY_URL }, member: me.id, leadName: "Central lead" },
     { lead: { keyId: lead.keyId, public: lead.pub }, chain: [], keys: { 1: hex(32) } });
   K.markFollowing(o.tf, team, "following");
   const relay = answeringRelay(), sock = { mode: "refuse", made: 0 };
@@ -1008,7 +996,7 @@ const timesIn = (html, s) => html.split(s).length - 1;
 /* The row says it once in each language, {TEAM} filled as the desk fills it, and never names the address. */
 function skrRow(view, lead) {
   const en = view ? followPaint(view, "") : "", pl = view ? followPaint(view, "pl") : "";
-  const said = timesIn(en, SKR_EN.replace("{TEAM}", lead + "'s team")) === 1, saidPl = timesIn(pl, SKR_PL.replace("{TEAM}", "Zespół osoby " + lead)) === 1;
+  const said = timesIn(en, SKR_EN.replace("{TEAM}", lead + "'s team")) === 1, saidPl = timesIn(pl, SKR_PL.replace("{TEAM}", "„" + lead + "”")) === 1;
   return { said, saidPl, hidden: en.indexOf(ELSEWHERE_HOST) < 0 && pl.indexOf(ELSEWHERE_HOST) < 0, none: en.indexOf(SKR_EN.slice(30, 90)) < 0 };
 }
 /* Every address the office's run is handed, recorded before the transport `t` sees it. */
@@ -1055,7 +1043,7 @@ LEGS["skr1"] = async () => {
   const { c, o, f, sent } = w;
   try {
     const fo = K.followingOf(o.tf, o.vault);
-    const ready = !!fo && fo.state === "following" && fo.channel === "relay" && M.followedEditions(o.tf, o.vault).length === 1;
+    const ready = !!fo && fo.state === "following" && M.followedEditions(o.tf, o.vault).length === 1;
     const before = shaOf(o.tf), run = f.run, cats = JSON.stringify((M.followView(o.tf, o.vault) || {}).catalogs), asked = sent.urls.length;
     const held = (await heldTeam(c.mirror, { key: c.keyAt })).team;
     const a = await leadWrites(w, held, { kind: "relay", rt: c.rt, url: ELSEWHERE }, c.mirror, 2);
@@ -1063,8 +1051,8 @@ LEGS["skr1"] = async () => {
     await kicks(f, 2);
     const view = M.followView(o.tf, o.vault), row = skrRow(view, "Central lead");
     const same = shaOf(o.tf) === before;
-    const kept = !!view && view.state === "following" && view.channel === "relay" && JSON.stringify(view.catalogs) === cats && view.elsewhere === true;
-    const conn = f.run === run && !!run && f.channel === "relay" && sent.urls.length > asked;
+    const kept = !!view && view.state === "following" && JSON.stringify(view.catalogs) === cats && view.elsewhere === true;
+    const conn = f.run === run && !!run && sent.urls.length > asked;
     const nothing = sent.urls.length > 0 && sent.urls.every(atRelay) && !sent.urls.some((u) => u.indexOf(ELSEWHERE_HOST) >= 0) && w.world.foreign.length === 0;
     process.stdout.write("       through the relay " + a.landed + "; addresses " + sent.urls.length + " (" + (sent.urls.length - asked) + " since the file), "
       + sent.urls.filter((u) => !atRelay(u)).length + " not the relay's, foreign " + w.world.foreign.length + "\n");
@@ -1094,7 +1082,7 @@ async function followedRecord(name) {
   const lab = labDir(name), o = await office(lab);
   const me = M.ensureMember(o.memberFile, o.vault, { signingPublic: o.open.public });
   const lead = keyPair(false), team = "t-" + hex(8), rt = Relay.relayId();
-  K.keepFollowing(o.tf, o.vault, team, { channel: "relay", relay: { rt, url: Relay.RELAY_URL }, member: me.id, leadName: "Central lead" },
+  K.keepFollowing(o.tf, o.vault, team, { relay: { rt, url: Relay.RELAY_URL }, member: me.id, leadName: "Central lead" },
     { lead: { keyId: lead.keyId, public: lead.pub }, chain: [], keys: { 1: hex(32) } });
   K.markFollowing(o.tf, team, "following");
   return { lab, o, team, rt };
@@ -1152,19 +1140,19 @@ LEGS["skr4"] = async () => {
   const lab = labDir("follow-skr4"), ud = path.join(lab, "office");
   fs.mkdirSync(ud, { recursive: true });
   const tf = K.teamsFile(ud), vault = makeVault(), lead = keyPair(false), team = "t-" + hex(8);
-  K.keepFollowing(tf, vault, team, { channel: "relay", relay: { rt: Relay.relayId(), url: Relay.RELAY_URL }, member: "k-" + hex(8), leadName: "Central lead" },
+  K.keepFollowing(tf, vault, team, { relay: { rt: Relay.relayId(), url: Relay.RELAY_URL }, member: "k-" + hex(8), leadName: "Central lead" },
     { lead: { keyId: lead.keyId, public: lead.pub }, chain: [], keys: {} });
   const host = new URL(Relay.RELAY_URL + "/").host;
   const forms = [ELSEWHERE, "https://etiuda.dev/relay-staging/v1", Relay.RELAY_URL.replace(/\/v1$/, "/x/../v1"),
     Relay.RELAY_URL.replace("://" + host, "://" + host.toUpperCase()), Relay.RELAY_URL.replace("://" + host, "://" + host + ":443")]
     .filter((u) => u.replace(/\/$/, "") !== Relay.RELAY_URL);
   const refused = forms.map((url) => {
-    const before = shaOf(tf), r = K.retargetFollowing(tf, team, { channel: "relay", relay: { rt: Relay.relayId(), url } });
+    const before = shaOf(tf), r = K.retargetFollowing(tf, team, { relay: { rt: Relay.relayId(), url } });
     return r === false && shaOf(tf) === before;
   });
   const rtA = Relay.relayId(), rtB = Relay.relayId();
-  const slash = K.retargetFollowing(tf, team, { channel: "relay", relay: { rt: rtA, url: Relay.RELAY_URL + "/" } }) === true && K.followingOf(tf, vault).relay.rt === rtA;
-  const exact = K.retargetFollowing(tf, team, { channel: "relay", relay: { rt: rtB, url: Relay.RELAY_URL } }) === true && K.followingOf(tf, vault).relay.rt === rtB;
+  const slash = K.retargetFollowing(tf, team, { relay: { rt: rtA, url: Relay.RELAY_URL + "/" } }) === true && K.followingOf(tf, vault).relay.rt === rtA;
+  const exact = K.retargetFollowing(tf, team, { relay: { rt: rtB, url: Relay.RELAY_URL } }) === true && K.followingOf(tf, vault).relay.rt === rtB;
   check(forms.length >= 4 && refused.every(Boolean) && slash && exact,
     "skr4 retargetFollowing alone refuses each of " + forms.length + " addresses this build does not know (another host, staging's in an ordinary build,"
     + " a dot segment, the host in capitals, the default port), the record byte for byte: " + JSON.stringify(refused) + "; the known relay is taken with its"
@@ -1177,7 +1165,7 @@ LEGS["skr5"] = async () => {
   const lab = labDir("follow-skr5"), lead = keyPair(false);
   const place = (name) => { const ud = path.join(lab, name); fs.mkdirSync(ud, { recursive: true }); return { tf: K.teamsFile(ud), vault: makeVault() }; };
   const sealed = { lead: { keyId: lead.keyId, public: lead.pub }, chain: [], keys: {} };
-  const kept = (p, url) => { try { K.keepFollowing(p.tf, p.vault, "t-" + hex(8), { channel: "relay", relay: { rt: Relay.relayId(), url }, member: "k-" + hex(8), leadName: "" }, sealed); return true; } catch { return false; } };
+  const kept = (p, url) => { try { K.keepFollowing(p.tf, p.vault, "t-" + hex(8), { relay: { rt: Relay.relayId(), url }, member: "k-" + hex(8), leadName: "" }, sealed); return true; } catch { return false; } };
   const a = place("keep-elsewhere"), b = place("keep-known");
   const keepRefused = !kept(a, ELSEWHERE) && !fs.existsSync(a.tf);
   const keepKnown = kept(b, Relay.RELAY_URL) && !!K.followingOf(b.tf, b.vault);
@@ -1266,7 +1254,7 @@ LEGS.fj1 = async () => {
   const lab = labDir("follow-fj1"), o = await office(lab);
   const me = M.ensureMember(o.memberFile, o.vault, { signingPublic: o.open.public });
   const lead = keyPair(false);
-  const keep = (team) => K.keepFollowing(o.tf, o.vault, team, { channel: "relay", relay: { rt: Relay.relayId(), url: Relay.RELAY_URL }, member: me.id, leadName: "Central lead" },
+  const keep = (team) => K.keepFollowing(o.tf, o.vault, team, { relay: { rt: Relay.relayId(), url: Relay.RELAY_URL }, member: me.id, leadName: "Central lead" },
     { lead: { keyId: lead.keyId, public: lead.pub }, chain: [], keys: { 1: hex(32) } });
   const a = "t-" + hex(8), b = "t-" + hex(8);
   keep(a);
@@ -1285,6 +1273,56 @@ LEGS.fj1 = async () => {
   check(!!was && was.state === "joining" && !!ended && ended.team === a && gone && left === null && !!held && held.team === b && held.state === "following" && wired,
     "fj1 a follow left in the joining state ends, its record gone and its mirror handed back " + !!(ended && ended.mirror) + "; one that is following is kept "
     + (!!held && held.team === b) + "; the shell ends it before the run starts and before the row is read " + wired);
+};
+
+/* A followed record that names no relay (an older Studio's folder record) starts nothing: no run, no mirror folder made, no throw. */
+LEGS.fj2 = async () => {
+  const lab = labDir("follow-fj2"), o = await office(lab);
+  const me = M.ensureMember(o.memberFile, o.vault, { signingPublic: o.open.public });
+  const lead = keyPair(false), team = "t-" + hex(8);
+  K.keepFollowing(o.tf, o.vault, team, { relay: { rt: Relay.relayId(), url: Relay.RELAY_URL }, member: me.id, leadName: "Central lead" },
+    { lead: { keyId: lead.keyId, public: lead.pub }, chain: [], keys: { 1: hex(32) } });
+  const doc = JSON.parse(fs.readFileSync(o.tf, "utf8"));
+  delete doc.following[team].relay;
+  fs.writeFileSync(o.tf, JSON.stringify(doc, null, 1) + "\n");
+  const rec = K.followingOf(o.tf, o.vault);
+  let run = "not called", threw = "";
+  try { run = M.startFollow({ teamsFile: o.tf, vault: o.vault, memberFile: o.memberFile, signingPublic: o.open.public, request: () => null, connect: () => null, pollMs: 1e9, watch: false }); }
+  catch (e) { threw = String(e && e.message || e); }
+  if (run && typeof run.stop === "function") await run.stop();
+  const made = fs.existsSync(path.join(path.dirname(o.tf), "following"));
+  check(!!rec && rec.relay === null && run === null && !threw && !made,
+    "fj2 a followed record that names no relay starts no run: it answers null " + (run === null) + ", throws nothing " + JSON.stringify(threw)
+    + ", makes no mirror folder " + !made);
+};
+
+/* The server's own sentences name the relay until it is changed: a refusal carrying one reaches the page and the log without the word,
+   said by its reason code; one that does not name it is shown as it came, and an unlisted code that does is said by its status. */
+LEGS.rw1 = async () => {
+  const W = /relay|przeka[zź]ni/i;
+  const answer = (status, body) => async () => ({ status, bytes: Buffer.from(typeof body === "string" ? body : JSON.stringify(body), "utf8") });
+  const refused = async (status, body) => Relay.renewGrant({ request: answer(status, body), url: Relay.RELAY_URL, rt: hex(16), grant: {} });
+  const rules = Engine.relayRules();
+  const named = Object.entries(rules.blob.REASONS).filter(([, said]) => W.test(said));
+  const through = [];
+  for (const [reason, said] of named.concat([["fault", "The relay could not answer that."], ["unavailable", "The relay could not answer that."]])) {
+    const r = await refused(403, { error: reason, said });
+    through.push([reason, r.reason === reason && typeof r.said === "string" && r.said.length > 0 && !W.test(r.said) && !/^The server answered/.test(r.said)
+      && TABLE.has(r.said) && !W.test(TABLE.get(r.said)) && TABLE.get(r.said) !== r.said]);
+  }
+  const lost = through.filter(([, ok]) => !ok).map(([reason]) => reason);
+  const odd = await refused(418, { error: "an-unlisted-code", said: "The relay does not take that." });
+  const plain = await refused(403, { error: "removed", said: "That desk is no longer on the team." });
+  const fresh = await refused(403, { error: "blob-size", said: "That file is larger than the server accepts." });
+  const bare = await refused(503, "not json");
+  const missing = await refused(403, { error: "team-lapsed" });
+  check(named.length >= 10 && lost.length === 0 && odd.said === "The server answered 418." && odd.reason === "an-unlisted-code"
+      && plain.said === "That desk is no longer on the team." && fresh.said === "That file is larger than the server accepts."
+      && bare.said === "The server answered 503." && missing.said === "The server answered 403.",
+    "rw1 a refusal carrying a server sentence that names the relay is said without the word, by its reason code: " + named.length
+    + " sentences of the pinned engine's table and the server's own, lost " + JSON.stringify(lost) + "; an unlisted code is said by its status "
+    + JSON.stringify(odd.said) + "; a sentence without the word, or the new server's, is shown as it came " + JSON.stringify([plain.said, fresh.said])
+    + "; no body, " + JSON.stringify(bare.said) + ", and no sentence, " + JSON.stringify(missing.said));
 };
 
 /* ---- the run -------------------------------------------------------------------------------------------------------- */

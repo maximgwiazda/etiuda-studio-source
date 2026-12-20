@@ -1552,17 +1552,17 @@ async function perUserAtSignIn(rec) {
    fresh per-user install with a planted data folder. A person found the box on this page drawn out of the text column and impossible to click.
    Pass ticked: the box is found among the window's controls, Windows says the box itself stands under its centre (WindowFromPoint), a click
    there ticks it and a second clears it, the dialog's own Tab reaches it and Space ticks it, Next is pressed and the uninstaller runs to its end;
-   then every planted file the page's note says goes is gone and every one it says stays is still there, byte for byte, and a catalog outside
-   the folder is untouched. Pass unticked: the same, the box cleared by keyboard before Next, and the whole folder reads as it did before.
+   then every planted file is gone, the keys among them, and a catalog outside the folder is untouched.
+   Pass unticked: the same, the box cleared by keyboard before Next, and the whole folder reads as it did before.
    The rectangles are read in pixels at THIS runner's scaling (the dpi it reports is a fact of the run); the box and the note must stand in the
    text column's x range, clear of the picture and of the welcome text, and inside the page. The other scalings are held in units by
    tests/uninstaller-page.mjs. What is not measured here: the paint (grey or white), which no message answers.
    THE FOLDER THE UNINSTALLER NAMES IS THE BUILD'S OWN, ${APP_PACKAGE_NAME}: etiuda-studio-qa for this test build. The leg plants there, and plants a
    shipped Studio's folder (etiuda-studio) beside it, which must come through both passes byte for byte: a test build never removes a shipped
    Studio's data. It refuses where either folder already stands: a runner has neither. */
-const UD_GOES = ["Cache\\data_0", "GPUCache\\index", "Code Cache\\js\\a.bin", "session-note.txt", "Network\\Cookies"];
-const UD_STAYS = ["etiuda-studio-license.js", "licence-service.json", "teams.json", "studio.json", "signing-key-a.json", "member-key.json", "Local State",
-  "relay\\grant.json", "folder-mirror\\mirror.json"];
+const UD_FILES = ["Cache\\data_0", "GPUCache\\index", "Code Cache\\js\\a.bin", "session-note.txt", "Network\\Cookies", "etiuda-studio-license.js", "licence-service.json",
+  "teams.json", "studio.json", "signing-key.json", "signing-key.old-a.json", "etiuda-studio-key-a.json", "member-key.json", "Local State", "relay\\grant.json",
+  "kept-work\\" + "a".repeat(32) + "\\signing-key.json"];
 async function uninstallData(rec) {
   const wall = windowWallRefusal(WHO);
   if (wall) throw new NoVerdict("the leg opens the uninstaller's window and the window wall refuses: " + wall[0]);
@@ -1581,7 +1581,7 @@ async function uninstallData(rec) {
     const un = exeOf(valueOf(regKey(KU.uninstall), "UninstallString")) || path.join(inst.dir, UNINSTALLER);
     if (!fs.existsSync(un)) throw new NoVerdict(tag + ": no uninstaller at " + un);
     for (const d of [data, shipped]) fs.rmSync(d, { recursive: true, force: true });
-    for (const r of UD_GOES.concat(UD_STAYS)) { plant(r); plant(r, shipped); }
+    for (const r of UD_FILES) { plant(r); plant(r, shipped); }
     fs.mkdirSync(path.dirname(catalog), { recursive: true }); fs.writeFileSync(catalog, "a person's catalog");
     const before = manifest(data), beforeShipped = manifest(shipped), catSha = E.sha256(catalog);
     const jsonOut = path.join(LAB, "drive-" + tag + ".json");
@@ -1635,14 +1635,12 @@ async function uninstallData(rec) {
       if (d.stateAtNext !== (final === "ticked" ? 1 : 0)) bad.push("the box stood at " + d.stateAtNext + " at Next, not " + (final === "ticked" ? 1 : 0));
     }
     const left = (rel) => fs.existsSync(path.join(data, rel));
-    const sameAfter = (rel) => holds(path.join(data, rel), "planted " + rel);
     if (!(gone > 0)) bad.push("the install folder was still there 90 s after Next");
     const after = manifest(data), diff = manifestDiff(before, after);
     if (final === "ticked") {
-      const stillThere = UD_GOES.filter(left), lost = UD_STAYS.filter((r) => !sameAfter(r));
-      rec.f(tag + "-goes-left", stillThere.length ? few(stillThere) : 0); rec.f(tag + "-stays-lost", lost.length ? few(lost) : 0);
-      if (stillThere.length) bad.push("the note says these go and they are still there: " + few(stillThere));
-      if (lost.length) bad.push("the note says these stay and they are gone or changed: " + few(lost));
+      const stillThere = UD_FILES.filter(left);
+      rec.f(tag + "-goes-left", stillThere.length ? few(stillThere) : 0);
+      if (stillThere.length) bad.push("these were to go and they are still there: " + few(stillThere));
     } else {
       rec.f(tag + "-changed", diff.changed.length + diff.gone.length + diff.added.length);
       if (diff.changed.length || diff.gone.length || diff.added.length) bad.push("with the box cleared the folder still changed: gone " + few(diff.gone) + ", changed " + few(diff.changed) + ", added " + few(diff.added));
@@ -1662,7 +1660,7 @@ async function uninstallData(rec) {
   rec.f("unticked-faults", unticked.length);
   rec.end(!ticked.length && !unticked.length,
     !ticked.length && !unticked.length
-      ? "the uninstaller's first page: the Remove my data box stands in the text column and takes a mouse click and Tab with Space; ticked, the planted data the note says goes is gone and what it says stays is still there; cleared, nothing in the folder changed"
+      ? "the uninstaller's first page: the Remove my data box stands in the text column and takes a mouse click and Tab with Space; ticked, all the planted data is gone, the keys with it; cleared, nothing in the folder changed"
       : ["ticked: " + ticked.join("; "), "unticked: " + unticked.join("; ")].join(" | "));
 }
 

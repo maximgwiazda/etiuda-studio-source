@@ -25,6 +25,12 @@ tests/engine.js
 tests/test.js
 tests/shell-code.cjs
 
+# The pinned tests/engine.js preloads the first two before it loads the shell, so that a crash dialog never opens and the
+# registry the shell reads is a stand-in; the preload requires the third. Studio's lint runs through tests/engine.js.
+tests/no-crash-dialog.js
+tests/reg-stand-preload.cjs
+tests/reg-stand.cjs
+
 # The shell's main process, where the desk states the rules about files on disk: the counts its
 # Library row shows (ecCounts, ecBlocks), a desk's own file, the team key's wrap, the sealed
 # envelope and a request to join. The package does not ship it (electron-builder.js); the fetch
@@ -45,7 +51,7 @@ shell/tray.cjs
 shell/sample-catalog.ec
 
 # The desk's Group Policy template, the ADMX and its ADML in each language, which the Desks screen's "For your IT
-# department" row saves filled in with the team's folder and the lead's key (src/studio.mjs savePolicy), and which the
+# department" row saves filled in with the team and the lead's key (src/studio.mjs savePolicy), and which the
 # Windows installer carries beside the program (electron-builder.js). Read as data; Studio writes no template of its own.
 shell/policy/
 

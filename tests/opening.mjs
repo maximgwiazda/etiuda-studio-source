@@ -26,7 +26,7 @@ const require = createRequire(import.meta.url);
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
-const EXPECTED = 35;
+const EXPECTED = 36;
 
 let asserted = 0, failed = 0;
 function check(cond, line) {
@@ -163,7 +163,8 @@ process.on("unhandledRejection", (e) => { thrown.push(String(e && e.stack || e).
   /* Was, between the first row and the folder line: a row with the Open the sample catalog press and its note (the sample is an
      ordinary catalog now). THE CANVAS: the head, the start block as the Library's, and Make a team while the Studio leads none. Until then the
      expected screen was the old Overview's: its lede, the start block, the Connections heading and the unconnected map (noneHtml). */
-  const EXPECTED_EMPTY = "<div class=\"pad projects ov\"><div class=\"ov-head\"><div class=\"ov-title\"><h1>Overview</h1><p class=\"lede\">Your open catalogs, the teams they are published to, and what waits for you in each.</p></div></div><div class=\"none\"><div class=\"e-fifth-spot\"></div><div class=\"row2\"><button type=\"button\" class=\"btn solid\" data-act=\"new\">New catalog</button><button type=\"button\" class=\"btn\" data-act=\"open-catalog\">Open a catalog file…</button><button type=\"button\" class=\"btn\" data-act=\"bring\">Bring in your replies</button></div><div class=\"none-dir\">Catalogs are kept in C:\\Projects.</div></div><div class=\"row2 ov-make\"><button class=\"btn\" data-act=\"team-new\"><svg class=\"ic\" aria-hidden=\"true\" focusable=\"false\" xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12.5 5.5v14M5.5 12.5h14\"/></svg>Make a team</button></div></div>";
+  /* The third press says Import replies since the owner's findings of 16 December; was Bring in your replies. */
+  const EXPECTED_EMPTY = "<div class=\"pad projects ov\"><div class=\"ov-head\"><div class=\"ov-title\"><h1>Overview</h1><p class=\"lede\">Your open catalogs, the teams they are published to, and what waits for you in each.</p></div></div><div class=\"none\"><div class=\"e-fifth-spot\"></div><div class=\"row2\"><button type=\"button\" class=\"btn solid\" data-act=\"new\">New catalog</button><button type=\"button\" class=\"btn\" data-act=\"open-catalog\">Open a catalog file…</button><button type=\"button\" class=\"btn\" data-act=\"bring\">Import replies…</button></div><div class=\"none-dir\">Catalogs are kept in C:\\Projects.</div></div><div class=\"row2 ov-make\"><button class=\"btn\" data-act=\"team-new\"><svg class=\"ic\" aria-hidden=\"true\" focusable=\"false\" xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12.5 5.5v14M5.5 12.5h14\"/></svg>Make a team</button></div></div>";
 
   if (emptyHtml !== EXPECTED_EMPTY) {
     let k = 0; while (k < emptyHtml.length && emptyHtml[k] === EXPECTED_EMPTY[k]) k++;
@@ -482,6 +483,21 @@ function launchLab(o) {
   } catch (e) { got7f = "threw: " + (e && e.message || e); }
   const ok7f = Array.isArray(got7f) && got7f[0] === true && got7f[1] === true && got7f[2] === true && got7f[3] === true;
   check(ok7f, "7f 60 Hz after a duplicate stamp, 144 Hz, 144 Hz after one, and 360 Hz all land on time by the clock, not by the failsafe, and at 360 Hz every step equals the frame's own dt: " + JSON.stringify(got7f));
+
+  // Leg 7g
+  let got7g = null;
+  try {
+    const L = launchLab();
+    const h = L.launch(); L.ready();
+    L.play(2950);
+    const veil = L.doc.body.children.filter(c => String(c.className || "").indexOf("e-launch-veil") >= 0)[0];
+    L.dispatch("pointerdown", { target: veil, clientX: 1240, clientY: 760, button: 0, stopPropagation() {}, preventDefault() {} });
+    const finishing = h.ended && !!veil && !veil.classList.contains("e-going");
+    L.timersTo(L.now() + 650); // no frame comes: a window minimised in the finish
+    got7g = [!!veil, finishing, !!(veil && veil.classList.contains("e-going"))];
+  } catch (e) { got7g = "threw: " + (e && e.message || e); }
+  const ok7g = Array.isArray(got7g) && got7g.every(v => v === true);
+  check(ok7g, "7g a press in the corner's finish with no frame after it still shows the window within 650 ms: " + JSON.stringify(got7g));
 }
 
 /* ---- 8: launch review triage legs (board 957, items 1, 2, 4, 7, 8) ---- */

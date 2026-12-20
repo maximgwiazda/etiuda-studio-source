@@ -17,8 +17,7 @@
 #             windows_date opens the window wall for running-1618.
 #
 # Nothing secret is handed to the runner: contents: read, no credential kept in the checkout, no catalog, no name list.
-# The repository is private, so its logs are too; they are still scanned against the name list before anything from them
-# is quoted.
+# It runs on the public source repository alone, at a commit tools/publish-tree.mjs put there, so its logs are public.
 name: installer-runner
 
 run-name: installer-runner ${{ inputs.stage }} at ${{ inputs.sha }}
@@ -55,7 +54,9 @@ permissions:
   contents: read
 
 jobs:
+  # On the public source repository alone (.publish-remote), where a run costs nothing: on any other this job is skipped.
   installer:
+    if: github.repository == 'maximgwiazda/etiuda-studio-source'
     runs-on: windows-latest
     timeout-minutes: 90
     steps:

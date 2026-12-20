@@ -1,13 +1,12 @@
 /* DESKS ASKING TO JOIN A TEAM, ON THE LEAD'S SIDE. Board 834, step 12, slice 5.
  *
- *     import { listJoins, refuseJoin, admitWaiting, closeRequest } from "./src/join.mjs";
+ *     import { listJoins, admitWaiting, closeRequest } from "./src/join.mjs";
  *
  * NO CODE IS TYPED HERE (board 1017). On the relay a request at the standing door is let in where its certificate names a person
- * this team knows: admitWaiting, the watch's admission. The six digits a desk once showed and a lead typed, the opening and the reveal that made them,
- * went with the shared folder's join: a team is joined over the relay alone.
+ * this team knows: admitWaiting, the watch's admission. A team is joined over the relay alone.
  *
  * THE OLD REQUEST OF A MEMBER SINCE REMOVED IS NOT AN ASK (board 885, S1). A desk admitted may leave its request
- * on the share until it next runs, and once it is off the roster that request would read as asking again. A removal marks
+ * in the mirror until it next runs, and once it is off the roster that request would read as asking again. A removal marks
  * it in the file of openings, `removed: true` beside whatever its entry held, so the engine's joinOpening answers the desk
  * exactly as before and listJoins leaves that request out. A request the desk makes anew commits to a new nonce, which no
  * mark names, and is listed, opened and admitted as any request is.
@@ -28,7 +27,7 @@ import { parsePlain } from "./plain-json.mjs";
 import { readWithin, TEAM_READ_MAX } from "./share-read.cjs";
 
 
-/* A share file past the team-file cap is unread and counts as absent. Anything that will not parse does too. */
+/* A mirror file past the team-file cap is unread and counts as absent. Anything that will not parse does too. */
 function readJson(file) {
   try {
     const text = readWithin(file, TEAM_READ_MAX).toString("utf8").replace(/^\uFEFF/, "");
@@ -133,17 +132,13 @@ const DOOR_FILE_GRACE_MS = 10 * 60 * 1000;
  *  admission. A request is let in only where `known(id, doc)` says its desk carries a seat certificate naming a person this
  *  team already admitted (the person's own sign-in, board 980), and its kind is one AUTO_ADMIT_KINDS names ("kind" where it is
  *  not); otherwise it is left, and `refused` lists each request `known` refused, and each other request whose served door id
- *  this computer holds that the pass did not let in ({desk, door}). A team not on the relay is let nobody in. `skipped` says,
+ *  this computer holds that the pass did not let in ({desk, door}). `skipped` says,
  *  per desk, why it waits; `doors` lists each desk let in at the standing door ({desk, door, box}). `askedDesks` names the desks
  *  whose request the door served, so one whose file never lands is judged too. Nothing is written. */
 function admitWaiting(folder, team, teamKey, now, asked, canAdmit, known, askedDesks) {
   const root = path.resolve(String(folder || "."));
   let out = team;
   const admitted = [], skipped = [], doors = [], refused = [];
-  const onRelay = !!(team && team.channel && team.channel.kind === "relay");
-  /* A team kept for a shared folder is held and admits nobody (the folder team's removal): nothing is read, nothing is written.
-     plant:a3-known stood on the folder team's known-person door, which is gone with it; the mark stays until the plant guard has a way to retire one. */
-  if (!onRelay) return { team: out, admitted, skipped, doors, refused }; /* plant:fh-admit-wait */
   const askedOf = (id) => (typeof asked === "function" ? asked(id) : (asked && typeof asked === "object" ? asked[id] : null));
   const bound = (id) => { const r = askedOf(id); return !!r && typeof r === "object" && typeof r.id === "string" && r.id !== ""; };
   for (const { id, doc } of asking(root, team).sort((a, b) => orderWaiting(a, b, bound))) {
@@ -201,16 +196,7 @@ function admitWaiting(folder, team, teamKey, now, asked, canAdmit, known, askedD
   return { team: out, admitted, skipped, doors, refused };
 }
 
-/** Says no to a desk's request, in the file of openings signed by `signer`. */
-function refuseJoin(folder, team, id, signer) {
-  const J = Engine.joinRules(), doc = requestOf(folder, String(id));
-  if (!doc || !team || doc.team !== team.id || !J.joinGenuine(doc, String(id)))
-    throw new Error("there is no genuine request to join this team from desk " + id + "; nothing was refused");
-  putOpening(folder, team, { desk: doc.desk.id, commit: doc.commit, refused: true }, signer);
-  return listJoins(folder, team);
-}
-
-/** Marks the request to join that desk `id` still has on the share, if it has one for this team, as the old request of a
+/** Marks the request to join that desk `id` still has in the mirror, if it has one for this team, as the old request of a
  *  member since removed, keeping whatever its entry in the file of openings held where the lead signed it, the file signed by
  *  `signer`, and forgets any opening held for it.
  *  Answers {at, prev}, the file of openings and its text before (null where there was none), for a caller that must put it
@@ -240,4 +226,4 @@ function seatAsked(folder, id) {
   return doc.seat;
 }
 
-export { listJoins, refuseJoin, admitWaiting, closeRequest, seatAsked, AUTO_ADMIT_KINDS };
+export { listJoins, admitWaiting, closeRequest, seatAsked, AUTO_ADMIT_KINDS };

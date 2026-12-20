@@ -27,6 +27,10 @@
  *   sm6 THE ACCOUNT TEST OF tools/patch-nsis.cjs FIX 5 RUNS: its whoami | findstr line, through cmd.exe as nsExec passes it, hands
  *       whoami's output to findstr (Windows alone, else not run)
  *   sm7 ONE SETUP AT A TIME writes the failure log through the pinned etiudaFailLog macro on refusal, never a copy of its body; a cut without the macro reads red
+ *   sm8 A RUN NSIS ITSELF ENDS IS CAUGHT by the pin's catch-all (the engine's installer-mends im18), in Studio's installer too:
+ *       .onInstFailed and etiudaUserAbort, compiled once, by the pin's customHeader in the installer pass, Cancel chained to etiudaUserAbort,
+ *       28 boxed, Cancel (29, the person's choice) boxed nowhere, nor by the outer copy (tools/patch-nsis.cjs fix 1, applied to a copy),
+ *       and the codes 28 and 29 used nowhere else and listed in docs/silent-install.md
  * Each check is followed by its controls: one deciding line changed in memory, which must read red alone. */
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -297,7 +301,8 @@ try {
   /* ---- sm4b: the silent uninstall keeps the data ---- */
   const keeps = nsh => {
     const init = code(macro(nsh, "customUnInit")), sec = code(macro(nsh, "studioRemoveUserDataSection"));
-    const ones = (nsh.match(/StrCpy \$UnRemoveData "1"/g) || []).length;
+    /* The box's "1", and --delete-app-data's in customUnInit, which a silent run without it never reaches. */
+    const ones = (nsh.match(/StrCpy \$UnRemoveData "1"/g) || []).length - (macro(nsh, "customUnInit").split("StrCpy $UnRemoveData \"1\"").length === 2 ? 1 : 0);
     const box = /\n\s*SendMessage \$UnRemoveCheckbox 0x00F0 0 0 \$0 # BM_GETCHECK\n\s*\$\{If\} \$0 == 1\n\s*StrCpy \$UnRemoveData "1"\n/.test(nsh);
     return { ok: init.indexOf("StrCpy $UnRemoveData \"0\"") > -1 && ones === 1 && box && sec.indexOf("${If} $UnRemoveData == \"1\"") > -1, ones, box };
   };
@@ -308,13 +313,16 @@ try {
     "sm4b control: the data removed by default, a silent uninstall then taking it, reads red");
 
   /* ---- sm5: ".." resolved before the Program Files prefix ---- */
+  /* The reading is etiudaFolderJudge, which the page calls once the product's name is on the path and a silent run calls with its
+     folder (allusers-folder af8). */
   const resolvesFirst = text => {
     const leave = code((/Function etiudaFolderLeave\n([\s\S]*?)FunctionEnd/.exec(text) || [])[1] || "");
-    const full = leave.indexOf("System::Call 'kernel32::GetFullPathNameW(w r0, i ${NSIS_MAX_STRLEN}, w .r1, i 0) i .r2'");
-    const take = leave.indexOf("StrCpy $0 $1", full), prefix = leave.indexOf("StrLen $3 $PROGRAMFILES64");
-    const guard = full > -1 && leave[full + 1] === "${If} $2 > 0" && leave[full + 2] === "${AndIf} $2 < ${NSIS_MAX_STRLEN}" && leave[full + 3] === "StrCpy $0 $1";
-    const named = leave.indexOf("StrCpy $0 \"$0\\${APP_FILENAME}\"");
-    return { ok: full > named && named > -1 && guard && take > full && prefix > take, full, take, prefix, guard };
+    const judge = code((/Function etiudaFolderJudge\n([\s\S]*?)FunctionEnd/.exec(text) || [])[1] || "");
+    const full = judge.indexOf("System::Call 'kernel32::GetFullPathNameW(w r0, i ${NSIS_MAX_STRLEN}, w .r1, i 0) i .r2'");
+    const take = judge.indexOf("StrCpy $0 $1", full), prefix = judge.indexOf("StrLen $3 $PROGRAMFILES64");
+    const guard = full > -1 && judge[full + 1] === "${If} $2 > 0" && judge[full + 2] === "${AndIf} $2 < ${NSIS_MAX_STRLEN}" && judge[full + 3] === "StrCpy $0 $1";
+    const named = leave.indexOf("StrCpy $0 \"$0\\${APP_FILENAME}\""), call = leave.indexOf("Call etiudaFolderJudge");
+    return { ok: call > named && named > -1 && judge[0] === "Exch $0" && guard && take > full && prefix > take, full, take, prefix, guard, call };
   };
   const pf = "C:\\Program Files", given = "C:\\Program Files\\..\\Users\\Public\\Etiuda Studio", resolved = path.win32.resolve(given);
   const why = given.startsWith(pf + "\\") && !resolved.startsWith(pf + "\\");
@@ -375,7 +383,9 @@ const oneSetupLogs = (nsh, cut) => {
   const logAt = m.findIndex(l => l.replace(/\s+#.*$/, "") === call);
   const errAt = m.indexOf("SetErrorLevel 1618");
   const quitAt = m.findIndex(l => /^Quit\b/.test(l));
-  const noOwnBody = !/!macro[ \t]+etiudaFailLog\b/.test(nsh) && !/etiuda-setup-failure\.log/.test(nsh);
+  /* The one other naming of the file is the uninstaller pass's, where the cut's define is not compiled, for un.etiudaLeftLog (uninstaller-page uw8). */
+  const unPassName = /\n!ifdef BUILD_UNINSTALLER\n[ \t]*!ifndef ETIUDA_FAIL_LOG\n[ \t]*!define ETIUDA_FAIL_LOG "etiuda-setup-failure\.log"\n[ \t]*!endif\n!endif\n/;
+  const noOwnBody = !/!macro[ \t]+etiudaFailLog\b/.test(nsh) && !/etiuda-setup-failure\.log/.test(("\n" + nsh).replace(unPassName, "\n"));
   const guardedOk = logAt > -1 && m[logAt - 1] !== "!ifmacrondef etiudaFailLog";
   return {
     ok: hasLogMacro && incAt > -1 && oneAt > incAt && loopAt > -1 && logAt > loopAt && guardedOk && errAt > logAt && quitAt > errAt && noOwnBody,
@@ -399,7 +409,80 @@ if (process.env.ETIUDA_PLANTS === "off") {
     "sm7 control: the failure log call taken out of etiudaOneSetup reads red");
 }
 
-const EXPECTED = 32 - notRun;
+/* ---- sm8: the pin's catch-all in Studio's installer ---- */
+const SILENT_DOC = read("docs/silent-install.md");
+const CATCH = { failed: { fn: ".onInstFailed", code: "28" }, cancel: { fn: "etiudaUserAbort", code: "29" } };
+const catchAllOwn = (pages, doc, cut = CUT) => {
+  const unplant = l => l.replace(/\s+[#;] ?plant:\S+$/, "");
+  const body = macro(cut, "etiudaCatchAllFunctions");
+  const fnBody = name => (new RegExp("\\n[ \\t]*Function " + name.replace(/\./g, "\\.") + "\\n([\\s\\S]*?)\\n[ \\t]*FunctionEnd").exec("\n" + body) || [])[1] || "";
+  /* As the engine's installer-mends im18: the turning stopped before any box, the log, the stage taken back, its empty folder removed
+     under the stage's guard, the box after that guard (for Cancel none at all), the code set last. */
+  const shape = (ls, c, boxed) => {
+    const at = x => ls.indexOf(x), still = ls.findIndex(l => l === "Call TurnStill");
+    const log = ls.findIndex(l => l.startsWith("!insertmacro etiudaFailLog " + c + " "));
+    const abort = at("!insertmacro etiudaStageAbort"), guard = at("${If} $etiudaStage != \"\""), rm = at("RMDir \"$etiudaStage\"");
+    const box = at("!insertmacro etiudaFailBox " + c), end = guard > -1 ? ls.indexOf("${EndIf}", guard) : -1;
+    const inGuard = k => guard > -1 && k > guard && k < end;
+    const boxes = ls.filter(l => /^!insertmacro etiudaFailBox\b/.test(l)).length;
+    return still > -1 && log > still && abort > log && rm > abort && inGuard(rm) && (boxed ? box > end && boxes === 1 : boxes === 0)
+      && ls[ls.length - 1] === "SetErrorLevel " + c && ls.filter(l => /^SetErrorLevel /.test(l)).length === 1;
+  };
+  const failed = code(fnBody(CATCH.failed.fn)).map(unplant), cancel = code(fnBody(CATCH.cancel.fn)).map(unplant);
+  const shaped = shape(failed, "28", true) && /^\$\{IfNot\} \$\{Silent\}$/.test(failed[0] || "") && shape(cancel, "29", false) && cancel[0] === "Call TurnStill";
+  /* Compiled once, by the cut's customHeader in the installer pass, and no copy of Studio's beside it. */
+  const top = code(pages).map(unplant).join("\n");
+  const own = !/etiudaCatchAllFunctions/.test(pages.replace(/^[ \t]*#.*$/gm, ""));
+  const header = code(macro(cut, "customHeader")).join("\n");
+  const compiled = /\n!ifndef BUILD_UNINSTALLER\n(?:(?!\n!ifn?def ).)*\n!ifmacrodef etiudaCatchAllFunctions\n!insertmacro etiudaCatchAllFunctions\n!endif\n/s.test("\n" + header + "\n");
+  const chained = /\n!ifdef BUILD_UNINSTALLER\n!define MUI_CUSTOMFUNCTION_UNABORT [^\n]+\n!else\n!define MUI_CUSTOMFUNCTION_ABORT etiudaUserAbort\n!endif\n/.test("\n" + top + "\n");
+  const defs = (text, n) => (text.match(new RegExp("^[ \\t]*Function " + n.replace(/\./g, "\\.") + "\\s*$", "gm")) || []).length;
+  const all = pages + "\n" + FOLDER + "\n" + cut;
+  const once = defs(all, ".onUserAbort") === 0 && defs(all, ".onInstFailed") === 1 && defs(all, "etiudaUserAbort") === 1;
+  const studioCodes = new Set(((pages + "\n" + FOLDER + "\n" + cut.replace(body, "") + "\n" + read("tools/patch-nsis.cjs"))
+    .match(/(?:SetErrorLevel|etiudaFailLog|etiudaFailBox) \d+|etiudaWholeCode "\d+"/g) || []).map(m => m.replace(/\D+/g, "")));
+  const unique = !studioCodes.has("28") && !studioCodes.has("29") && studioCodes.size >= 8;
+  const listed = ["28", "29"].every(c => new RegExp("^\\| " + c + " \\| [^|\\n]+\\| [^|\\n]+\\|$", "m").test(doc));
+  return { ok: shaped && own && compiled && chained && once && unique && listed, shaped, own, compiled, chained, once, unique, listed };
+};
+const c8 = catchAllOwn(PAGES, SILENT_DOC);
+check(c8.ok, "sm8 the pin's catch-all in Studio's installer: a section's abort ends 28 (.onInstFailed) and Cancel 29"
+  + " (etiudaUserAbort, chained through MUI_CUSTOMFUNCTION_ABORT), each after the turning stops, logged, the stage taken back and its folder"
+  + " removed where empty, the code set last, 28 with the box and Cancel with none; compiled once, by the pin's"
+  + " customHeader; both codes used nowhere else and listed in docs/silent-install.md", JSON.stringify(c8));
+/* The outer copy as tools/patch-nsis.cjs fix 1 leaves multiUserUi.nsh, applied to a copy of node_modules' template in whichever state it is
+   in: the elevated child's code read, 0 quitting, and the did-not-finish box for every other code but 0x666666 and Cancel's 29. */
+const outerOf = () => {
+  const outerLab = fs.mkdtempSync(path.join(os.tmpdir(), "studio-installer-mends-outer-"));
+  try {
+    const tool = require(path.join(ROOT, "tools", "patch-nsis.cjs")), from = tool.getPaths(ROOT), to = tool.getPaths(outerLab);
+    fs.mkdirSync(path.dirname(to.multiUserUi), { recursive: true });
+    fs.copyFileSync(from.multiUserUi, to.multiUserUi);
+    fs.copyFileSync(from.installSection, to.installSection);
+    tool.applyNsisPatches(outerLab);
+    return fs.readFileSync(to.multiUserUi, "utf8").replace(/\r\n/g, "\n");
+  } catch (e) { return ""; } finally { fs.rmSync(outerLab, { recursive: true, force: true }); }
+};
+const outerSkips = ui => /\n\$\{If\} \$1 = 1\n\$\{If\} \$2 = 0\nQuit\b[^\n]*\n\$\{ElseIf\} \$2 <> 0x666666\n\$\{AndIf\} \$2 <> 29\nMessageBox [^\n]*"\$\(etiudaSetupNotFinished\)"[^\n]*\n\$\{EndIf\}\n/
+  .test("\n" + code(ui).join("\n") + "\n");
+const OUTER = outerOf();
+check(outerSkips(OUTER), "sm8 the outer copy of an elevated run shows its did-not-finish box for the child's code, except 0 (it quits), 0x666666"
+  + " (the template's own) and 29, a Cancel the person chose", OUTER ? "" : "the patched copy could not be read");
+{
+  const ctl = (pages, doc, what, cut = CUT) => check((pages !== PAGES || doc !== SILENT_DOC || cut !== CUT) && !catchAllOwn(pages, doc, cut).ok, "sm8 control: " + what + " reads red");
+  ctl(PAGES + "\n!macro etiudaCatchAllFunctions\n!macroend\n", SILENT_DOC, "a copy of Studio's own beside the pin's");
+  ctl(PAGES, SILENT_DOC, "the catch-all never compiled", CUT.replace("    !insertmacro etiudaCatchAllFunctions\n", ""));
+  ctl(PAGES.replace("!define MUI_CUSTOMFUNCTION_ABORT etiudaUserAbort", "!define MUI_CUSTOMFUNCTION_ABORT TurnStill"), SILENT_DOC, "Cancel left to the turning alone");
+  ctl(PAGES, SILENT_DOC, "Cancel's catch-all that leaves the turning running", CUT.replace("Function etiudaUserAbort\n  Call TurnStill\n", "Function etiudaUserAbort\n"));
+  ctl(PAGES, SILENT_DOC, "the section's abort left at NSIS's own 2", CUT.replace("SetErrorLevel 28 # plant:code-inst-failed", "SetErrorLevel 2"));
+  ctl(PAGES, SILENT_DOC, "Cancel showing the box",
+    CUT.replace("  SetErrorLevel 29 # plant:code-user-abort\n", "  !insertmacro etiudaFailBox 29\n  SetErrorLevel 29 # plant:code-user-abort\n"));
+  ctl(PAGES, SILENT_DOC.replace(/^\| 28 \|[^\n]*\n/m, ""), "28 missing from docs/silent-install.md");
+  const boxed29 = OUTER.replace(/\n[ \t]*\$\{AndIf\} \$2 <> 29\r?\n/, "\n");
+  check(boxed29 !== OUTER && !outerSkips(boxed29), "sm8 control: the outer copy's box shown for 29 reads red");
+}
+
+const EXPECTED = 42 - notRun;
 if (asserted !== EXPECTED) { failed++; console.log("  FAIL ran " + asserted + " checks, expected " + EXPECTED); }
 console.log("\n#counts checks=" + asserted + " failed=" + failed + " notRun=" + notRun);
 console.log("studio-installer-mends " + (failed ? failed + " failure(s)" : "passed " + asserted + " check(s)"));

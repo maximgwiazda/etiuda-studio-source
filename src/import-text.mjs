@@ -777,6 +777,31 @@ function clauseKey(s) { return String(s == null ? "" : s).trim(); }
  * @param o.placeholders  normalise platform tokens; marked and reversible like a rewording
  * @param o.id, o.primary, o.rev  the draft's own identity, as src/import.mjs takes them
  */
+/* Why a proposal was refused by the check, as the person reads it; a reason with no entry is said as it stands. */
+const REFUSAL_WHY_FRAME = {
+  "no spans": "it points at no part of the file",
+  "invented": "its text is not in the file",
+  "an empty span": "one of its parts is empty",
+  "reworded, which was not asked for": "the AI service reworded the text, which was not asked for",
+  "no text": "it has no text",
+  "no bodies": "it has no text ##reply",
+  "no language code on a body": "a text has no language code",
+  "two bodies in one language": "it has two texts in the same language",
+  "anchor shorter than 40": "fewer than 40 characters were quoted to mark where the reply starts or ends", /* plant:why-anchor-short */
+  "anchor without a length": "the reply's length was not given",
+};
+const whyOf = (why) => (REFUSAL_WHY_FRAME[why] ? { frame: REFUSAL_WHY_FRAME[why] } : why);
+
+/* Every proposal refused, so nothing came in: the first refusal's reason is said, as its note in a report would say it. The
+   thrown Error also carries every refusal as `refusedRows`. */
+const NONE_KEPT = "None of the proposed replies reached Review. Refused: {N}. The first was refused because {WHY}{LANGPART}.";
+function noneKept(refused) {
+  const r = refused[0];
+  const e = refuse(NONE_KEPT, { N: refused.length, WHY: whyOf(r.why), LANGPART: r.lang ? " (" + r.lang + ")" : "" });
+  e.refusedRows = refused;
+  return e;
+}
+
 async function importText(o) {
   const opts = o || {};
   const file = opts.file ? path.resolve(opts.file) : null;
@@ -808,9 +833,7 @@ async function importText(o) {
   };
   if (dec.encoding !== "utf-8") {
     const named = (dec.offsets && dec.offsets.length) ? dec.offsets.join(", ") : String(dec.replaced);
-    note("warning", noteOf("the file is not valid UTF-8 and was read as {ENC}; byte offsets a"
-      + " UTF-8 reader would have replaced: {LIST}. Check the letters of any card that looked"
-      + " wrong before this catalog goes out", { ENC: dec.encoding, LIST: named }));
+    note("warning", noteOf("the file is not valid UTF-8 and was read as {ENC}; byte offsets a UTF-8 reader would have replaced: {LIST}. Check the letters of any reply that looked wrong before this catalog goes out", { ENC: dec.encoding, LIST: named }));
   }
 
   const ask = opts.ask;
@@ -942,6 +965,8 @@ async function importText(o) {
     for (const b of bodies) {
       const lang = String((b && b.lang) || "").trim().toLowerCase();
       if (!/^[a-z]{2,3}$/.test(lang)) { bad = { i, why: "no language code on a body" }; break; }
+      /* A card holds one body per language: a second would overwrite the first while both were counted. */
+      if (out.some(o => o.lang === lang)) { bad = { i, lang, why: "two bodies in one language" }; break; } /* plant:text-one-body-per-lang */
       const r = checkSpans(b && b.spans, source, { reword, cursor, opens: !out.length });
       if (!r.ok) { bad = { i, lang, why: r.why, at: r.at == null ? null : r.at,
                            anchor: !!r.anchor }; break; }
@@ -994,9 +1019,7 @@ async function importText(o) {
              unanswered: asks.filter(x => !x.ok).length, asks,
              proposed: runs.length, applied: done.applied.length, absorbed: done.absorbed,
              refused: done.refused.length, refusedRows: done.refused };
-    if (join.refused) note("warning", noteOf("joins proposed by the joining pass and refused,"
-      + " because their pieces are not one unbroken stretch of the file: {N}. Those cards are"
-      + " in the queue as the first pass proposed them", { N: join.refused }));
+    if (join.refused) note("warning", noteOf("joins proposed by the joining pass and refused, because their pieces are not one unbroken stretch of the file: {N}. Those replies are in the queue as the first pass proposed them", { N: join.refused }));
   }
 
   /* ---- placeholders, which are a change like any other ----------------------------------- */
@@ -1141,8 +1164,7 @@ async function importText(o) {
       const first = k.bodies[0];
       title[first ? first.lang : primary] =
         String((first ? first.body : "")).split(/\n/)[0].slice(0, 60).trim() || "Untitled";
-      note("warning", noteOf("a card came back with no title and was given its own first line;"
-        + " proposal {I}", { I: k.i }));
+      note("warning", noteOf("a proposed reply had no title and was given its own first line; proposal {I}", { I: k.i }));
     }
     const wanted = F.cardId(k.shelfKey + "-" + (title[primary] || Object.values(title)[0] || ""));
     const c = claim(wanted, "card from proposal " + k.i);
@@ -1181,6 +1203,7 @@ async function importText(o) {
              after: after < 0 ? null : cards[after].id };
   });
 
+  if (!cards.length && refused.length) throw noneKept(refused); /* plant:text-none-kept-why */
   if (!cards.length) throw refuse("nothing in the answer survived the check that every proposed"
     + " span is in the file it came from, so no proposal was written");
 
@@ -1210,18 +1233,9 @@ async function importText(o) {
   engineLint.warnings.forEach(w => note("warning", engineNote(w)));
   awaits.rows.forEach(f => findings.push(f));
 
-  const REFUSAL_WHY_FRAME = {
-    "no spans": "it points at no part of the file",
-    "invented": "its text is not in the file",
-    "an empty span": "one of its parts is empty",
-    "reworded, which was not asked for": "it reworded the text, which was not asked for",
-    "no text": "it has no text",
-    "no bodies": "it has no reply text",
-    "no language code on a body": "a reply text has no language code",
-  };
   refused.forEach(r => note("error", noteOf("a proposal was refused before it reached the queue:"
     + " {WHY}{LANGPART}{SPAN}", {
-      WHY: REFUSAL_WHY_FRAME[r.why] ? { frame: REFUSAL_WHY_FRAME[r.why] } : r.why,
+      WHY: whyOf(r.why),
       LANGPART: r.lang ? " (" + r.lang + ")" : "",
       SPAN: r.at == null ? "" : { frame: ", span {AT}", vars: { AT: r.at } },
     })));
@@ -1359,7 +1373,7 @@ function writeTextImport(outDir, proposalName, catalog, report) {
   return { at, lintAt };
 }
 
-export { importText, writeTextImport, checkSpans, parseProposal, pieceAt, holdBack,
+export { REFUSAL_WHY_FRAME, importText, writeTextImport, checkSpans, parseProposal, pieceAt, holdBack,
          importPieceCount,
          markSegments, revertMark, revertBody, promptFor,
          joinCandidates, joinQuestion, parseJoins, mergeRuns, applyJoins, weaveRuns,

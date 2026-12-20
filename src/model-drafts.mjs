@@ -38,11 +38,13 @@ export function cardText(card, lang) {
 }
 /** Whether a card holds steps or alternatives: its body is then the replies block's, which a drafted text cannot fill. */
 export const shapedCard = (card) => !!card && (card.bodyShape === "steps" || card.bodyShape === "alts");
-/** A tag's name in `lang`, else in the first language that has one, else its id. */
+/** A tag's name in `lang`, else in the first language that has one, else its id. A scenario holding only its nominative is
+ *  named by that. */
 export function tagName(tag, lang, langs) {
-  const words = tag.kind === "request" ? tag.clause : tag.label;
-  if (said(words, lang).trim()) return said(words, lang).trim();
-  for (const l of langs || []) if (said(words, l).trim()) return said(words, l).trim();
+  for (const words of tag.kind === "request" ? [tag.clause, tag.topic] : [tag.label]) {
+    if (said(words, lang).trim()) return said(words, lang).trim();
+    for (const l of langs || []) if (said(words, l).trim()) return said(words, l).trim();
+  }
   return String(tag.id);
 }
 
@@ -79,7 +81,7 @@ export function jobParts(draft, job, o) {
       .slice(0, SITUATION_EXAMPLES)
       .map((c) => langs.filter((l) => cardText(c, l)).map((l) => "[" + l + "]\n" + cardText(c, l)).join("\n\n"));
     const names = "Categories: " + tags.filter((t) => t.kind === "shelf").map((t) => tagName(t, primary, langs)).join("; ")
-      + "\nIntents: " + tags.filter((t) => t.kind === "request").map((t) => tagName(t, primary, langs)).join("; ");
+      + "\nScenarios: " + tags.filter((t) => t.kind === "request").map((t) => tagName(t, primary, langs)).join("; ");
     const named = (kind) => tags.filter((t) => t.kind === kind).map((t) => ({ id: String(t.id), name: tagName(t, primary, langs) }));
     return { job, shelf: shelf ? shelf.id : "", category: shelf ? tagName(shelf, primary, langs) : "", langs,
       langNames: langs.map(langName), shelves: named("shelf"), intents: named("request"), text, examples, names,

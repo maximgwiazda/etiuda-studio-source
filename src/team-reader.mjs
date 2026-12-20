@@ -12,6 +12,7 @@
  * Nothing returned holds a team key or a card.
  * A foreign catalog shows name and edition only.
  */
+import { personName } from "./full-name.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import * as Engine from "./engine.mjs";
@@ -177,9 +178,8 @@ export async function readAllTeams(opts) {
     if (!entry || typeof entry !== "object") continue;
 
     const isRelay = !!(entry.relay && entry.relay.rt);
-    /* A TEAM KEPT FOR A SHARED FOLDER IS NOT LISTED (the folder team's removal, by ruling; nothing is kept for an older build):
-       only an older Studio wrote one, so it is passed by, nothing read from its folder, not even to see whether it is there. */
-    if (!isRelay) continue; /* plant:fh-held-reader */
+    /* A row with no relay is a team being made: its key is kept just before its relay is, so there is no mirror to read yet. */
+    if (!isRelay) continue;
     const folder = relayMirror(tf, entry.relay.rt);
 
     let away = false;
@@ -286,7 +286,7 @@ export async function readAllTeams(opts) {
     for (const m of roster) {
       if (!m || !m.desk || !DESK_ID.test(String(m.desk.id))) continue;
       const deskId = String(m.desk.id);
-      const name = String(m.name || m.desk.name || deskId).trim();
+      const name = personName(m.name) || personName(m.desk.name) || deskId;
       const kind = typeof m.desk.kind === "string" && m.desk.kind === "studio" ? "studio" : "desk";
       /* Admitted where the lead wrapped the team key for it, as teamSummary reads it; a desk only named is not, so the cover does not
          count it among the teammates that never reported a version (board 962 stage 5, T5). */
@@ -329,7 +329,7 @@ export async function readAllTeams(opts) {
             let ver = "", statPresent = false;
             try {
               const sdoc = JSON.parse(fs.readFileSync(statsPath, "utf8").replace(/^\uFEFF/, ""));
-              if (sdoc && sdoc.kind === "etiuda-stats-sealed") {
+              if (sdoc && sdoc.kind === "etiuda-stats-sealed" && sdoc.team === String(teamObj.id)) { /* plant:stats-team-reader */
                 statPresent = true;
                 if (haveBox) {
                   let text = null;

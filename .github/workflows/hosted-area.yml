@@ -90,7 +90,9 @@ env:
   DESK_ONLY: tests/sbom.mjs,tests/studio-one-line.mjs
 
 jobs:
+  # On the public source repository alone (.publish-remote), where a run costs nothing: on any other this job is skipped.
   area:
+    if: github.repository == 'maximgwiazda/etiuda-studio-source'
     runs-on: windows-latest
     timeout-minutes: 120
     strategy:
@@ -223,7 +225,7 @@ jobs:
   # line and every FAIL line, in the job summary and the log. Red where any shard was.
   joined:
     needs: area
-    if: always()
+    if: always() && github.repository == 'maximgwiazda/etiuda-studio-source'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

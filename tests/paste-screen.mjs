@@ -104,6 +104,7 @@ async function main(argv) {
     await sleep(ms || 400);
   };
   try {
+    await pressWhen(page, '#rail [data-act="home"][data-v="library"]', { who: "tests/paste-screen.mjs" }); await sleep(500); /* the start screen is the Overview: a catalog's row is in Catalogs */
     await pressWhen(page, '[data-act="open"]', { who: "tests/paste-screen.mjs", attr: ["data-dir", home] });
     await sleep(700);
     await press('[data-act="import"]', 400);
@@ -114,9 +115,9 @@ async function main(argv) {
       return !!(go && go.disabled);
     });
     check(door.met && doorText.indexOf("Paste text") >= 0 && doorText.indexOf("Choose a file") >= 0
-      && doorText.indexOf("Split into cards") >= 0 && doorText.indexOf("Replies to bring in") >= 0
+      && doorText.indexOf("Split into replies") >= 0 && doorText.indexOf("Replies to bring in") >= 0
       && doorText.indexOf("in text with no headings") >= 0
-      && doorText.indexOf("Split into cards opens once text is pasted above.") >= 0
+      && doorText.indexOf("Split into replies opens once text is pasted above.") >= 0
       && waiting,
       "1 the Import row opens the paste door, and the press waits: " + JSON.stringify(doorText.slice(0, 80)));
 

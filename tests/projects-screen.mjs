@@ -20,6 +20,7 @@ const SCRATCH = path.join(ROOT, "scratch", "projects-screen");
 const LONG_PATH = "D:\\Shares\\Team catalogs\\onboarding-and-recovery\\published";
 const LONG_NAME = "Onboarding, account recovery and the first ninety days for new business customers";
 const SIZES = [[900, 560], [1280, 880], [1920, 1080]];
+const MID_NAME = "Obsługa klienta i reklamacje";
 
 let asserted = 0, failed = 0;
 function check(cond, line) {
@@ -46,7 +47,7 @@ async function plant(root, F, id, name, extra) {
   const cat = { format: F.FORMAT, kind: F.KIND, id, rev: 0,
     langs: [{ code: "en", label: "EN" }, { code: "pl", label: "PL" }], commentLang: "en",
     tags: [shelf], minEngine: "2.0.0",
-    cards: [{ id: "c-1", shelf: shelf.id, bodyShape: "plain", title: { en: "Card", pl: "Karta" },
+    cards: [{ id: "c-1", shelf: shelf.id, bodyShape: "plain", title: { en: "Reply", pl: "Karta" },
               body: { en: "Widuma tosork.", pl: "Widuma tosork." } }] };
   cat.hash = F.contentHash(cat);
   fs.writeFileSync(path.join(dir, DRAFT_FILE), json(cat), "utf8");
@@ -64,11 +65,11 @@ async function launch(tag, projects, theme, lang) {
 }
 const size = async (page, w, h) => { await page.setViewport({ width: w, height: h }); await sleep(350); };
 
-/* The row is the Open (board 901) and the name is a span until a rename starts. The 180px floor is
+/* The row holds its Open and the name is a span until a rename starts. The 180px floor is
    the column, which is what used to be the field's box; the cut is the span, whose ink can run past it. */
 const TABLE = `(() => {
   const pane = document.querySelector("#main .pane"), pr = pane.getBoundingClientRect();
-  const opens = Array.from(document.querySelectorAll('#main tr[data-act="open"]'));
+  const opens = Array.from(document.querySelectorAll('#main tr[data-list="library"]'));
   const names = Array.from(document.querySelectorAll("#main .pn[data-proj]"));
   const cells = names.map(n => n.closest("td"));
   return {
@@ -77,6 +78,11 @@ const TABLE = `(() => {
     sideways: pane.scrollWidth - pane.clientWidth,
     narrowest: Math.min.apply(null, cells.map(td => td.clientWidth)),
     cut: names.filter(n => n.scrollWidth > n.clientWidth).map(n => n.textContent),
+    over: names.filter(n => n.scrollWidth > n.clientWidth).map(n => {
+      const r = n.getBoundingClientRect(), acts = n.closest("tr").querySelector("td.lib-acts");
+      return { name: n.textContent, titled: n.getAttribute("title") === n.textContent, faded: n.classList.contains("is-cut") && n.classList.contains("cut-r"),
+        under: r.right > n.closest("td").getBoundingClientRect().right + 0.5 || (!!acts && r.right > acts.getBoundingClientRect().left + 0.5) };
+    }),
     rail: Math.round(document.querySelector("#rail").getBoundingClientRect().height),
   };
 })()`;
@@ -115,19 +121,56 @@ async function several(root, lang, theme) {
       + " scrolls the pane, or squeezes the names (" + ctl.out + " out, " + ctl.sideways
       + "px over, narrowest name " + ctl.narrowest + "px)");
 
-    check(all.every(t => t.narrowest >= 180 && t.cut.length === 1 && t.cut[0] === LONG_NAME),
-      "2a " + lang + ": every name column is at least 180px at every size and every name but the"
-      + " control is whole in it: narrowest " + JSON.stringify(Object.keys(seen).map(w => seen[w].narrowest))
-      + ", cut " + JSON.stringify(all[1].cut.map(n => n.slice(0, 20))));
+    /* THE DESIGN'S RULE FOR A NAME: every name cell is at least 160px (the shed trigger); a name wider than its cell fades at its end,
+       never a hard cut, and never sits under the control (the Open button's cell); the long control fades too. The mid-length Polish
+       name is the one the sheds can leave wider than the cell at 1280, so it is read there explicitly. */
+    const mid1280 = all[1].over.find(o => o.name === MID_NAME);
+    check(all.every(t => t.narrowest >= 160 && t.over.every(o => o.faded && o.titled && !o.under)),
+      "2a " + lang + ": every name column is at least 160px at every size, and a name wider than its cell fades at its end, keeps its whole name"
+      + " as its title and never sits under the control: narrowest " + JSON.stringify(Object.keys(seen).map(w => seen[w].narrowest))
+      + ", wider than the cell " + JSON.stringify(all.map(t => t.over.map(o => o.name.slice(0, 20) + (o.faded ? " fades" : " CUT") + (o.under ? " UNDER" : "") + (o.titled ? "" : " NO TITLE")))));
+    check((lang !== "pl" || !!mid1280) && (!mid1280 || (mid1280.faded && mid1280.titled && !mid1280.under)),
+      "2a " + lang + ": at 1280 \"" + MID_NAME + "\" fades at its end, carries its whole name as its title and is not under the control" + (lang === "pl" ? " (it is wider than its cell there)" : "")
+      + ": " + JSON.stringify(mid1280 || "fits its cell"));
     check(all[1].cut.indexOf(LONG_NAME) >= 0,
       "2b CONTROL " + lang + ": the " + LONG_NAME.length + "-character name reads as cut, so the"
       + " cut measure bites");
+
+    /* At the narrowest window the name keeps the 160 px floor, every row's Open is drawn inside its row and the pane, the long
+       name fades at its end with its whole self as the tooltip, and where Published and Reaches have become the line under the
+       name each line reads by itself. Teams cannot be planted here; tests/library-screen.mjs l17 holds a twelve-team row. */
+    await size(page, 900, 560);
+    const nar = await state(`(() => {
+      const pane = document.querySelector("#main .lib-pane"), pr = pane.getBoundingClientRect();
+      const rows = Array.from(pane.querySelectorAll("tr[data-dir]"));
+      const long = Array.from(pane.querySelectorAll(".pn")).find(n => n.textContent === ${JSON.stringify(LONG_NAME)});
+      const subs = Array.from(pane.querySelectorAll(".lib-sub:not(.lib-err)")).filter(s => s.getClientRects().length > 0).map(s => s.textContent.replace(/\\u00a0/g, " "));
+      return { name: Math.round(pane.querySelector("th.col-name").getBoundingClientRect().width), sideways: pane.scrollWidth - pane.clientWidth,
+        sheds: Array.from(pane.classList).filter(c => /^lib-(no|bare|tight|two)/.test(c)),
+        opens: rows.map(tr => { const b = tr.querySelector('button[data-act="open"]'); if (!b) return false;
+          const r = b.getBoundingClientRect(), t = tr.getBoundingClientRect();
+          return b.getClientRects().length > 0 && r.right <= pr.right + 0.5 && r.top >= t.top - 0.5 && r.bottom <= t.bottom + 0.5; }),
+        faded: !!long && long.classList.contains("is-cut") && long.classList.contains("cut-r") && long.getAttribute("title") === ${JSON.stringify(LONG_NAME)},
+        readable: rows.filter(tr => !tr.classList.contains("unread")).length, subs,
+        damaged: Array.from(pane.querySelectorAll("tr.unread td.t-title .lib-sub.lib-err")).filter(s => s.getClientRects().length > 0).length };
+    })()`);
+    const subRe = lang === "pl" ? /^(wersja \d+|nieopublikowany) · (trafia do: .+|nie trafia jeszcze do nikogo)$/
+      : /^(rev \d+|not published) · (reaches: .+|reaches nobody yet)$/;
+    const twoOn = nar.sheds.indexOf("lib-two") >= 0, tightOn = nar.sheds.indexOf("lib-tight") >= 0;
+    check(nar.name >= 160 && nar.sideways <= 0 && nar.opens.length >= 5 && nar.opens.every(Boolean) && nar.faded
+      && (twoOn ? nar.subs.length === nar.readable && nar.subs.every(s => subRe.test(s)) : nar.subs.length === 0)
+      && nar.damaged === (tightOn ? nar.opens.length - nar.readable : 0),
+      "7a " + lang + ": at 900x560 the name column is " + nar.name + "px (floor 160), every row's Open is inside its row and the pane,"
+      + " the long name fades at its end with its whole self as tooltip, the line under the name, where shown, reads by itself, and from the"
+      + " compact cells on the damaged row's message is the line under its name: "
+      + JSON.stringify({ sheds: nar.sheds, opens: nar.opens, faded: nar.faded, subs: nar.subs, damaged: nar.damaged }));
+    await size(page, 1280, 880);
 
     const rows = await state(`Array.from(document.querySelectorAll("#main tr")).slice(1).map(tr => ({
       name: (tr.querySelector(".pn") || {}).textContent || "",
       unread: tr.classList.contains("unread"),
       edge: getComputedStyle(tr.children[0], "::before").borderLeftStyle,
-      cells: Array.from(tr.children).slice(1).map(td => td.textContent.trim()) }))`);
+      cells: Array.from(tr.children).slice(2).map(td => td.textContent.trim()) }))`);
     const bad = rows.find(r => r.name === "half-copied") || {};
     const good = rows.find(r => r.name === "Support desk") || {};
     const damaged = lang === "pl" ? /^Plik project\.json jest uszkodzony/ : /^project\.json is damaged/;
@@ -159,14 +202,15 @@ async function several(root, lang, theme) {
       "4b CONTROL " + lang + ": a readable project's row carries neither the edge nor the lock");
 
     const revs = rows.filter(r => !r.unread).map(r => (r.cells[6] || "").replace(/\u00a0/g, " ").replace(/\s+/g, " "));
-    check(lang === "pl" ? revs.indexOf("14") >= 0 && revs.every(v => !/rev/.test(v))
-      : revs.indexOf("rev 14") >= 0,
+    /* The cell is the rev, then the dated edition after it in its own span. */
+    check(lang === "pl" ? revs.indexOf("wersja 14 2026-09-19") >= 0 && revs.every(v => !/\brev\b/.test(v))
+      : revs.indexOf("rev 14 2026-09-19") >= 0,
       "5a " + lang + ": the revision cells read " + JSON.stringify(revs)
       + (lang === "pl" ? ", with no English under WERSJA" : ", unchanged in English"));
 
     /* A REFUSAL IS HEARD AND THE HAND STAYS ON ITS ROW (sense pass 3, item 26). The damaged
        project's Open is pressed from the keyboard; its refusal repaints the list. */
-    const badOpen = '#main tr.unread[data-act="open"]';
+    const badOpen = '#main tr.unread [data-act="open"]';
     await page.focus(badOpen);
     await page.keyboard.press("Enter");
     await settleOn(page, '((document.querySelector("#main .dashed") || {}).textContent || "").trim() !== ""', { bound: 30000 });
@@ -193,7 +237,7 @@ async function several(root, lang, theme) {
       await page.keyboard.press("Tab");
       if (await page.evaluate(() => {
         const e = document.activeElement;
-        return !!(e && e.matches && e.matches('#main tr[data-act="open"]'));
+        return !!(e && e.matches && e.matches('#main tr[data-list="library"]'));
       })) break;
     }
     const ink = await state(`(() => {
@@ -202,7 +246,7 @@ async function several(root, lang, theme) {
       const root = getComputedStyle(document.documentElement);
       const probe = document.createElement("span"); document.body.appendChild(probe);
       const colour = v => { probe.style.color = v; return getComputedStyle(probe).color; };
-      const out = { fv: !!(f && f.matches && f.matches('#main tr[data-act="open"]:focus-visible')),
+      const out = { fv: !!(f && f.matches && f.matches('#main tr[data-list="library"]:focus-visible')),
         ring: cs.outlineColor, style: cs.outlineStyle, width: cs.outlineWidth,
         panel: pane.backgroundColor,
         miss: getComputedStyle(document.querySelector("#main .miss")).color,

@@ -21,7 +21,9 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { writeWhole } = require("./whole-write.cjs");
-const { cloudOf, onSystemDisk } = require("./where.cjs");
+/* Required when first asked, not at load: src/studio.mjs imports this file and where.cjs both, and Node evaluating an ES module's
+   CommonJS imports in turn hands a require made at load a sibling it has linked but not yet run, whose exports are still empty. */
+const where = () => require("./where.cjs");
 
 const HOLD_FILE = ".etiuda-studio-hold";
 const BEAT_MS = 10000, STALE_MS = 45000;
@@ -31,6 +33,7 @@ const BEAT_MS = 10000, STALE_MS = 45000;
  *  taken there, and nothing is written into it. */
 function needed(root, env) {
   const at = path.resolve(String(root));
+  const { cloudOf, onSystemDisk } = where();
   return !!cloudOf(at, env || process.env) || /^[\\/]{2}/.test(at) || !onSystemDisk(at, env || process.env);
 }
 
@@ -73,7 +76,8 @@ function live(file, d, me) {
   return ageOf(file) <= STALE_MS; /* plant:rh-age */
 }
 
-/** Take the hold on `root`, or find who has it. { state: "mine" } | { state: "other", by } | { state: "free" } (nothing can be held
+/** Take the hold on `root`, or find who has it. { state: "mine", anew } (`anew` false only where its own file was there to renew, so nobody
+ *  can have held it in between) | { state: "other", by } | { state: "free" } (nothing can be held
  *  there) | { state: "trouble", file, why }. */
 function take(root, me) {
   const file = holdAt(root);
@@ -82,7 +86,7 @@ function take(root, me) {
     try { bytes = fs.readFileSync(file); }
     catch (e) {
       if (!e || e.code !== "ENOENT") return trouble(file, e); /* plant:rh-trouble */
-      try { fs.writeFileSync(file, textOf(me), { flag: "wx" }); return { state: "mine" }; }
+      try { fs.writeFileSync(file, textOf(me), { flag: "wx" }); return { state: "mine", anew: true }; }
       catch (w) {
         if (w && w.code === "EEXIST") continue;
         return w && UNHOLDABLE.indexOf(w.code) >= 0 ? { state: "free" } : trouble(file, w);
@@ -92,7 +96,7 @@ function take(root, me) {
     if (d && d.id === me.id) {
       try { writeWhole(file, textOf(me), { was: bytes }); } /* plant:rh-cas-beat */
       catch (e) { if (e && (e.stale || e.locked)) continue; /* the file changed under the beat: look again */ /* a beat that missed: the next one tries again */ }
-      return { state: "mine" };
+      return { state: "mine", anew: false };
     }
     if (live(file, d, me)) return { state: "other", by: byOf(d) }; /* plant:rh-other */
     try { writeWhole(file, textOf(me), { was: bytes }); } /* plant:rh-cas-take */
@@ -100,9 +104,17 @@ function take(root, me) {
       if (e && (e.stale || e.locked)) continue; /* another Studio took it first, or is taking it now: look at what it wrote */
       return trouble(file, e);
     }
-    return { state: "mine" };
+    return { state: "mine", anew: true };
   }
   return trouble(file, new Error("the hold changed under every look"));
+}
+
+/** Who else has a live hold on `root`, read without taking one: { host, pid, since }, or null where nobody has or it cannot be read. */
+function heldBy(root, me) {
+  const file = holdAt(root);
+  let d = null;
+  try { d = parse(fs.readFileSync(file, "utf8")); } catch { return null; }
+  return d && d.id !== me.id && live(file, d, me) ? byOf(d) : null;
 }
 
 /** Let go: the file goes only if it is still this Studio's. */
@@ -114,4 +126,4 @@ function drop(root, me) {
   } catch { /* gone, or not readable: nothing of ours to remove */ }
 }
 
-module.exports = { holder, take, drop, needed, holdAt, HOLD_FILE, BEAT_MS, STALE_MS };
+module.exports = { holder, take, heldBy, drop, needed, holdAt, HOLD_FILE, BEAT_MS, STALE_MS };

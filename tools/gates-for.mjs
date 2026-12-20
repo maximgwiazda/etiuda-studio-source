@@ -181,6 +181,7 @@ export const SCANS = {
   "tests/tick-label.mjs": ["ui/index.html", "ui/app.js"],
   "tests/licence.mjs": ["packaging/license_en.txt", "packaging/license_pl.txt", "ui/lang.js", "packaging/*"],
   "tests/linux-build.mjs": ["packaging/etiuda-studio.ico", "shell/main.js"],
+  "tests/release-linux.mjs": ["tools/release.mjs", "tools/release-linux.mjs", "tools/linux-test.cjs", "electron-builder.js"],
   "tests/format-said.mjs": ["ui/lang.js"],
   "tests/editor-sticky.mjs": ["ui/index.html"],
   "tests/thread-electron.mjs": ["src/**/*.{mjs,js,cjs}"],
@@ -269,6 +270,7 @@ export const SCANS = {
   /* The payment route (the Paddle design, B1): its legs load the service by joined paths and copy these files for each plant. */
   "tests/licence-stripe.mjs": ["service/licence/*.{mjs,sql}", "service/licence/scripts/attach-seats.mjs", "src/licence.mjs", "tools/engine-pin"],
   "tests/licence-paddle.mjs": ["service/licence/*.{mjs,sql}", "service/licence/scripts/attach-seats.mjs", "src/licence.mjs", "tools/engine-pin"],
+  "tests/privacy-sends.mjs": ["packaging/license_en.txt", "packaging/license_pl.txt", "service/licence/*", "src/licence-client.mjs"],
   "tests/licence-invariants.mjs": ["service/licence/*", "tests/licence-service.mjs", "tests/fixtures/door-relays.json"],
   /* The service run in workerd by wrangler dev (board 980): its modules load by joined paths and its runtime settings are read
      from wrangler.toml as text, so the reads are named here. */

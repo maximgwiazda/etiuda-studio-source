@@ -42,7 +42,7 @@
  *        AADSTS65004, a pending approval 90094 or 90095, the scope, interaction required, a code no rule names) is asked once more without
  *        it and seats the person with the initial; refused again, the sign-in ends with its own reason; the person turning the whole sign-in
  *        down (access_denied with no consent or approval code, with words or without) is asked nothing more: one page, cancelled
- *   ap15 an account switch: A's picture file is dropped when B signs in, whether B has a picture or not
+ *   ap15 an account switch: A's picture waits with A's work when B signs in, whether B has a picture or not
  *   ap12 the page: the band's button, its panel and Settings' Account draw the picture where there is one, else the initial of the full
  *        name, else the person mark; the card is headed by the full name with "Signed in with ..." under it, or by that line alone; no
  *        provider's mark; Polish the same
@@ -64,12 +64,13 @@ import { clearScratch, dropScratch } from "./scratch.mjs";
 import { seatEnv } from "./seated.mjs";
 import { copyPlants } from "./plant-copy.mjs";
 import { loadPage } from "./page-stand-in.mjs";
+import { dropEntry } from "./cache-drop.mjs";
 
 const SELF = fileURLToPath(import.meta.url);
 const ROOT = path.resolve(path.dirname(SELF), "..");
 const SCRATCH = path.join(ROOT, "scratch", "account-picture");
 const ONLY = process.env.ACCOUNT_PICTURE_ONLY || "";
-const EXPECTED = 15 + 42 + 1;
+const EXPECTED = 15 + 41 + 1;
 const require = createRequire(import.meta.url);
 
 let asserted = 0, failed = 0;
@@ -443,7 +444,7 @@ async function shellOn(o = {}) {
     return load.apply(this, arguments);
   };
   let mod = null;
-  try { delete require.cache[main]; mod = require(main); } finally { Module._load = load; }
+  try { dropEntry(main); mod = require(main); } finally { Module._load = load; }
   const ev = { senderFrame: { parent: null, url: pathToFileURL(path.join(o.root, "ui", "index.html")).href }, sender: undefined };
   const ask = async (ch, ...a) => { if (!handlers[ch]) throw new Error("no channel " + ch); return handlers[ch](ev, ...a); };
   const file = (name) => path.join(ud, name);
@@ -474,7 +475,7 @@ async function pressSignIn(sh, provider, setNonce, reply) {
   return { said, pages: b.pages };
 }
 /* The administrator's sign-in (decision 49): the one path a stand-in service can seat without a licence the root signed. */
-const ADMIN = { service: { ok: false, reason: "no-role", admin: true }, admin: { ok: true, admin: true, org: "Harbour Lamps", seats: { lead: { held: 1, of: 5 }, desk: { held: 2, of: 20 } } } };
+const ADMIN = { service: { ok: false, reason: "no-role", admin: true }, admin: { ok: true, admin: true, org: "Harbour Lamps", seats: { held: 3, of: 25 } } };
 const readJson = (at) => { try { return JSON.parse(fs.readFileSync(at, "utf8")); } catch { return null; } };
 let SHELL = null;
 {
@@ -494,11 +495,12 @@ await leg("ap9", "a sign-in keeps the account's name and hash, fetches its pictu
     const out = await sh.ask("studio:licence-signout");
     const stOut = readJson(sh.file("licence-service.json")) || {};
     /* A lead's sign-in keeps the account the same way, through the same accountKept the administrator's does (ap8 drives it); the stand-in
-       service cannot seat a lead without a licence the root signed, so that branch is held by its text: in licenceAct, after keepWho. */
+       service cannot seat a lead without a licence the root signed, so that branch is held by its text: in licenceAct, after keepWho.
+       The sign-in's own marks are cleared first, a seatless administrator's among them. */
     const mainText = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
     const actAt = mainText.indexOf("async function licenceAct("), actEnd = mainText.indexOf("\n}\n", actAt), act = actAt < 0 ? "" : mainText.slice(actAt, actEnd);
     const leadKept = /Object\.assign\(next, C\.keepWho\(\{\}, a\)\);[\s\S]{0,300}if \(keep && keep\.account\) Object\.assign\(next, C\.accountKept\(\{\}, keep\.account\)\);/.test(act)
-      && /delete next\.signinName;\s*delete next\.signinPerson;\s*delete next\.signinNoLicence;\s*if \(way === "signin"\) \{/.test(act);
+      && /delete next\.signinName;\s*delete next\.signinPerson;\s*delete next\.signinNoLicence;\s*delete next\.signinSeatless;\s*if \(way === "signin"\) \{/.test(act);
     const parts = { leadKept, scope: pages.length === 1 && scopeOf(pages[0]).endsWith(" User.Read"), taken: !!said && said.by === "admin" && said.accountName === NAME,
       answered: !!said && typeof said.picture === "string" && /^data:image\/png;base64,/.test(said.picture), graphOnce: graph === 1,
       kept: st.signinName === NAME && /^[0-9a-f]{32}$/.test(st.signinPerson || "") && !JSON.stringify(st).includes(EMAIL),
@@ -613,7 +615,7 @@ await leg("ap14", "a refusal of the request that asked User.Read that is not the
 });
 
 /* ---- ap15, an account switch --------------------------------------------------------------------------------------------- */
-await leg("ap15", "when another account signs in, the last account's picture file is dropped, with a picture for the new one or none", async () => {
+await leg("ap15", "when another account signs in, the last account's picture is shown no more and waits with that account's work, with a picture for the new one or none", async () => {
   const sh = await shellOn({ root: SHELL });
   try {
     await sh.mod.makeKey();
@@ -623,11 +625,16 @@ await leg("ap15", "when another account signs in, the last account's picture fil
     /* B's token names no User.Read, so nothing is asked for a picture of B's: A's must still go. */
     setNonce = standIn(MS, Object.assign({ scope: "openid profile email offline_access", claims: { name: "Bea Harbourlamp", sub: "another-person" } }, ADMIN));
     const b = await pressSignIn(sh, "microsoft", setNonce, (q) => ok(q.get("state")));
+    /* Moved for work set aside by account (src/kept-work.cjs): old, B was seated at once and A's picture file deleted; new, the two change
+       places at the start the sign-in ends in, and A's picture waits with the rest of A's. */
+    const ends = !!b.said && b.said.restarts === true, waits = (readJson(sh.file("licence-service.json")) || {}).signinPerson === (first || {}).person;
+    sh.mod.workMoverOf(path.dirname(sh.file("x"))).settle();
     const st = readJson(sh.file("licence-service.json")) || {};
     const left = readJson(sh.file("account-picture.json"));
-    const shown = (await sh.ask("studio:licence")).picture;
-    const parts = { first: !!first, switched: !!b.said && b.said.by === "admin" && b.said.accountName === "Bea Harbourlamp",
-      dropped: left === null && !fs.existsSync(sh.file("account-picture.json")), shown: shown === "", person: /^[0-9a-f]{32}$/.test(st.signinPerson || "") && (!first || st.signinPerson !== first.person) };
+    const said = await sh.ask("studio:licence"), shown = said.picture;
+    const parts = { first: !!first, ends, waits, switched: said.by === "admin" && said.accountName === "Bea Harbourlamp",
+      dropped: left === null && !fs.existsSync(sh.file("account-picture.json")), aside: !!first && !!readJson(sh.file(path.join("kept-work", first.person, "account-picture.json"))),
+      shown: shown === "", person: /^[0-9a-f]{32}$/.test(st.signinPerson || "") && (!first || st.signinPerson !== first.person) };
     return { ok: Object.values(parts).every(Boolean), said: Object.entries(parts).map(([k, v]) => k + "=" + v).join(" ") + (b.said && b.said.threw ? " threw:" + b.said.threw : "") };
   } finally { sh.done(); }
 });
@@ -776,7 +783,6 @@ if (!ONLY) {
       { mark: "st-picture-retry-any", leg: "ap14", rel: "src/licence-client.mjs", line: "  return sameText(q.get(\"state\") || \"\", pending.state) && !!q.get(\"error\") && !(q.get(\"error\") === \"access_denied\" && !DECLINED_CODE.test(String(q.get(\"error_description\") || \"\")));" }, /* an administrator's pending approval read as the person's cancel */
       { mark: "st-picture-retry-any", leg: "ap14", rel: "src/licence-client.mjs", line: "  return false;" }, /* no refusal asked again */
       { mark: "st-picture-managed", leg: "ap4", rel: "src/licence-client.mjs", line: "  const askPicture = provider.id === \"microsoft\" && !extra && io.pictureOff !== true;" }, /* a Managed-policy computer with no service id asks User.Read */
-      { mark: "st-picture-switch", leg: "ap15", rel: "shell/main.js", line: "    void kept;" }, /* the last account's picture file left on disk after another signs in */
       { mark: "st-av-button", leg: "ap12", rel: "ui/app.js", line: '      if (shown) bandBtn(btn, I("user"), T("Account"));' },
     ] });
 }

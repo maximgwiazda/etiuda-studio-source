@@ -4,23 +4,24 @@
  *
  *     node tests/reset-studio.mjs
  *
- *   rs1  Maintenance tab carries "Reset Studio" row; in Polish "Zresetuj Studio"
+ *   rs1  Maintenance tab carries the "Reset Etiuda Studio" row; in Polish "Zresetuj Etiudę Studio"
  *   rs2  pressing the row opens cover: heading "Reset Studio?", what goes line, what stays line
  *        (key and documents stay), the no-Undo line, typed word "RESET" required
  *   rs3  press is disabled until "RESET" is typed (case-insensitive), enabled once typed
  *   rs4  confirming calls API.resetStudio, cover shows restart lede
  *   rs5  shell reset keeps licence files, signing key with backups, teams.json, team-revs.json,
- *        member-key.json, Local State, relay/ and folder-mirror/, removes caches and other data,
+ *        member-key.json, Local State and relay/, removes caches and any folder it does not know,
  *        never touches sibling project folder
  *   rs6  shell reset refuses if path falls outside userData, changing nothing
  *   rs7  after reset, studio.json is rewritten keeping only root, other settings removed, a first-run day an older Studio wrote included
  *        (was: trialFrom kept, so the evaluation period did not restart; the evaluation period is gone)
  *   rs8  uninstaller script packaging/installer-pages.nsh carries "Remove my data" checkbox,
- *        off by default, in English and Polish with words saying the licence stays
+ *        off by default, in English and Polish with the note saying what is not removed
  *   rs9  uninstaller uses %APPDATA%\${APP_PACKAGE_NAME}, the build's own package name (etiuda-studio here, the package.json name), not "Etiuda Studio",
  *        and no shipped folder spelled out (was: %APPDATA%\etiuda-studio spelled out, until 2026-11-23, when a test build's uninstaller was
  *        made unable to touch a shipped Studio's data; tests/uninstaller-page.mjs uw5)
- *   rs10 one keep-set: uninstaller keep-list matches shell keep-list from one definition
+ *   rs10 the uninstaller's walk names none of Reset's list (shell/main.js RESET_KEEP_NAMES), nor a key's file by its stem: Remove my data
+ *        keeps nothing in Studio's folder (tests/uninstaller-page.mjs uw20 runs it)
  *   rs11 uninstaller update path is guarded (${IfNot} ${isUpdated}) so update never removes data
  *   rs12 reset writes .reset-pending marker and ends with relaunch and quit; next start performs
  *        delete before reading/writing; marker is kept while any path stays undone
@@ -35,8 +36,8 @@
  *        in is gone once landed or refused
  *   rs19 the Maintenance tab asks for its facts once and settles on an error where the shell has no such verb or answers
  *        nothing, rather than asking again until the stack or the loop runs out
- *   rs13 plants: plant:uninstaller-keep-key, plant:uninstaller-update-guard, plant:uninstaller-one-list,
- *        plant:reset-keep-team-revs, plant:reset-keep-folder-mirror, plant:reset-marker-kept-on-fail,
+ *   rs13 plants: plant:uninstaller-update-guard,
+ *        plant:reset-keep-team-revs, plant:reset-marker-kept-on-fail,
  *        plant:login-own-name, plant:login-strays, plant:work-swept, plant:temp-swept, plant:paste-gone, plant:brought-gone, plant:temp-aged
  *
  * Node only, no window, no Electron. Exit 0 when all checks pass, 1 when any fails.
@@ -52,6 +53,7 @@ import { copyPlants } from "./plant-copy.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { useRunKey, startsAtSignIn, studioOn, STUDIO_EXE, DESK_EXE } from "./login-run-stub.mjs";
 import OffWindows from "./off-windows.cjs";
+import { cacheMark, dropSince, dropEntry } from "./cache-drop.mjs";
 
 const nodeRequire = createRequire(import.meta.url);
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -212,8 +214,8 @@ async function loadShellLab(ud, opts = {}) {
   const was = {};
   for (const k of Object.keys(env)) { was[k] = process.env[k]; process.env[k] = env[k]; }
 
-  delete nodeRequire.cache[nodeRequire.resolve(path.join(ROOT, "src", "wire.cjs"))];
-  const load = Module._load, write = process.stderr.write, before = new Set(Object.keys(nodeRequire.cache));
+  dropEntry(nodeRequire.resolve(path.join(ROOT, "src", "wire.cjs")));
+  const load = Module._load, write = process.stderr.write, before = cacheMark();
 
   Module._load = function (req) {
     if (req === "electron") return electron;
@@ -222,10 +224,7 @@ async function loadShellLab(ud, opts = {}) {
     return load.apply(this, arguments);
   };
 
-  const dropCache = () => {
-    delete nodeRequire.cache[MAIN];
-    for (const k of Object.keys(nodeRequire.cache)) if (!before.has(k)) delete nodeRequire.cache[k];
-  };
+  const dropCache = () => dropSince(before, MAIN);
 
   const restore = () => {
     Module._load = load;
@@ -286,28 +285,28 @@ async function main() {
       const P = home.page;
       P.S.host = { tour: { offered: true }, langs: [{ code: "en" }], version: "0.1.0" };
       P.S.mt = { openCatalogs: 1, libraryFolder: path.join(SCRATCH, "lib"), signingKey: "present" };
-      P.S.screen = "maintenance";
+      P.S.mtPage = "storage"; P.S.screen = "maintenance";
       P.paint();
       await sleep(50);
 
       /* rs1: Maintenance row */
       if (want("rs1")) {
         const html = home.node("#main").innerHTML.replace(/&#39;/g, "'");
-        check(html.indexOf("Reset Studio") >= 0
+        check(html.indexOf("Reset Etiuda Studio") >= 0
               && html.indexOf(tableSaid("Returns Studio to a fresh install").en) >= 0
               && html.indexOf('data-act="reset-studio-ask"') >= 0,
-          "rs1a English Maintenance tab carries Reset Studio row and description");
+          "rs1a English Maintenance tab carries the Reset Etiuda Studio row and description");
 
         const plLab = loadPage({ api: mockApi, uiLang: "pl" });
         plLab.page.S.host = { tour: { offered: true }, langs: [{ code: "pl" }], version: "0.1.0" };
         plLab.page.S.mt = { openCatalogs: 1, libraryFolder: path.join(SCRATCH, "lib"), signingKey: "present" };
-        plLab.page.S.screen = "maintenance";
+        plLab.page.S.mtPage = "storage"; plLab.page.S.screen = "maintenance";
         plLab.page.paint();
         await sleep(50);
         const plHtml = plLab.node("#main").innerHTML.replace(/&#39;/g, "'");
-        check(plHtml.indexOf("Zresetuj Studio") >= 0
+        check(plHtml.indexOf("Zresetuj Etiudę Studio") >= 0
               && plHtml.indexOf(tableSaid("Returns Studio to a fresh install").pl) >= 0,
-          "rs1b Polish Maintenance tab carries Zresetuj Studio and description");
+          "rs1b Polish Maintenance tab carries Zresetuj Etiudę Studio and description");
       }
 
       /* rs2: Cover contents */
@@ -330,11 +329,11 @@ async function main() {
         const plCoverLab = loadPage({ api: mockApi, uiLang: "pl" });
         plCoverLab.page.S.host = { tour: { offered: true }, langs: [{ code: "pl" }], version: "0.1.0" };
         plCoverLab.page.S.mt = { openCatalogs: 1, libraryFolder: path.join(SCRATCH, "lib"), signingKey: "present" };
-        plCoverLab.page.S.screen = "maintenance";
+        plCoverLab.page.S.mtPage = "storage"; plCoverLab.page.S.screen = "maintenance";
         plCoverLab.page.paint();
         await sleep(50);
         if (typeof plCoverLab.page.ACTS["reset-studio-ask"] === "function") await plCoverLab.page.ACTS["reset-studio-ask"]();
-        const plDlgHtml = plCoverLab.node("#dlg").innerHTML.replace(/&#39;/g, "'");
+        const plDlgHtml = plCoverLab.node("#dlg").innerHTML.replace(/&#39;/g, "'").replace(/\u00a0|&nbsp;/g, " ");
         check(said("pl").every((t) => plDlgHtml.indexOf(t) >= 0)
               && plDlgHtml.indexOf("Zostają zespoły") < 0,
           "rs2c Polish cover displays the table's Polish for the question, what goes, the no-Undo line and the typed word's label");
@@ -385,7 +384,7 @@ async function main() {
       fs.mkdirSync(path.join(ud, "Cache"), { recursive: true });
       fs.mkdirSync(path.join(ud, "Local Storage", "leveldb"), { recursive: true });
       fs.mkdirSync(path.join(ud, "relay"), { recursive: true });
-      fs.mkdirSync(path.join(ud, "folder-mirror", "team-1"), { recursive: true });
+      fs.mkdirSync(path.join(ud, "unknown-folder", "team-1"), { recursive: true });
       fs.mkdirSync(siblingProjects, { recursive: true });
 
       const keptFiles = {
@@ -400,9 +399,10 @@ async function main() {
         "teams.json": JSON.stringify({ teams: [{ id: "t1", name: "Team 1" }] }),
         "team-revs.json": JSON.stringify({ format: 1, kind: "etiuda-studio-team-revs", teams: { t1: { rev: 42 } } }),
         "member-key.json": JSON.stringify({ memberId: "m1" }),
+        "computer-key.json": JSON.stringify({ kind: "etiuda-studio-computer-key", key: "c1" }),
+        "lead-copy.json": JSON.stringify({ keys: "sealed" }),
         "Local State": JSON.stringify({ os_crypt: { encrypted_key: "stand-in" } }),
         [path.join("relay", "runner.json")]: JSON.stringify({ state: "running" }),
-        [path.join("folder-mirror", "team-1", "outbox.txt")]: "pending outbox write",
       };
       for (const [rel, content] of Object.entries(keptFiles)) {
         fs.mkdirSync(path.dirname(path.join(ud, rel)), { recursive: true });
@@ -414,6 +414,7 @@ async function main() {
         [path.join("Dictionaries", "pl-PL.dic")]: "dictionary words\n",
         [path.join("Cache", "data_0")]: "cached binary data",
         [path.join("Local Storage", "leveldb", "000001.log")]: "storage log",
+        [path.join("unknown-folder", "team-1", "notes.txt")]: "a folder Studio does not know",
       };
       for (const [rel, content] of Object.entries(deletedFiles)) {
         fs.mkdirSync(path.dirname(path.join(ud, rel)), { recursive: true });
@@ -477,7 +478,7 @@ async function main() {
           }
         }
         check(allKeptIdentical,
-          "rs5b each licence file, the signing key with its backups, the teams with their keys, revision floors, Local State, relay/ and folder-mirror/ are byte-identical");
+          "rs5b each licence file, the signing key with its backups, the teams with their keys, revision floors, Local State and relay/ are byte-identical");
 
         let allDeletedGone = true;
         for (const rel of Object.keys(deletedFiles)) {
@@ -623,7 +624,7 @@ async function main() {
         if (typeof pl.page.resetUnfinishedAsk === "function" && names.indexOf("stuck.bin") >= 0) {
           pl.page.resetUnfinishedAsk({ resetUnfinished: { blocked: names } });
           pl.page.paint();
-          const plHtml = pl.node("#dlg").innerHTML.replace(/&#39;/g, "'");
+          const plHtml = pl.node("#dlg").innerHTML.replace(/&#39;/g, "'").replace(/\u00a0|&nbsp;/g, " ");
           plCarries = plHtml.indexOf("Reset Etiudy Studio nie został dokończony. Nie udało się usunąć elementów, których być może używa inny program albo otwarty folder: stuck.bin.") >= 0
             && plHtml.indexOf("Ponowna próba dokończy reset po ich zamknięciu; przerwanie zostawi Studio w obecnym stanie.") >= 0
             && plHtml.indexOf("Spróbuj ponownie") >= 0
@@ -757,7 +758,7 @@ async function main() {
           && !/!macro studioRemoveUserDataSection\r?\nSection "un\.RemoveUserData"/.test(code);
         const unPage = (/!macro customUnWelcomePage\b[\s\S]*?!macroend/.exec(code) || [""])[0];
         const inserted = /!insertmacro studioRemoveUserDataSection\b/.test(unPage);
-        const varsGuarded = /!ifdef BUILD_UNINSTALLER\r?\nVar UnRemoveData\r?\nVar UnRemoveCheckbox\r?\nVar UnRemoveLabel\r?\n!endif/.test(code);
+        const varsGuarded = /!ifdef BUILD_UNINSTALLER\r?\nVar UnRemoveData\r?\nVar UnRemoveCheckbox\r?\n!endif/.test(code);
         const noHeaderFont = !/\$mui\.Header\.Font\b/.test(code);
         check(!topSection && inserted && varsGuarded && noHeaderFont,
           "rs8c the uninstaller script compiles where it is included: the data section declared from customUnWelcomePage, the uninstaller's"
@@ -767,13 +768,13 @@ async function main() {
       /* rs8: Uninstaller carries checkbox, off by default, words say licence stays */
       if (want("rs8")) {
         const hasEn = nshText.indexOf("Remove my data") >= 0
-          && nshText.indexOf("Also removes Etiuda Studio's caches on this computer. What stays: the licence and the trial, the signing key, the teams, the library's place, the language and theme, and the catalogs' own folders.") >= 0;
+          && nshText.indexOf("Catalogs in a folder you chose are not removed.") >= 0;
         const hasPl = nshText.indexOf("Usuń także dane z tego komputera") >= 0
-          && nshText.indexOf("Usuwa również pamięć podręczną Etiudy Studio z tego komputera. Zostają: licencja i okres próbny, klucz podpisu, zespoły, miejsce biblioteki, język i motyw oraz foldery katalogów.") >= 0;
+          && nshText.indexOf("Katalogi zapisane w samodzielnie wybranym folderze nie zostaną usunięte.") >= 0;
         const offByDefault = /StrCpy\s+\$UnRemoveData\s+"0"/i.test(nshText);
 
         check(hasEn && hasPl && offByDefault,
-          "rs8 uninstaller script carries Remove my data checkbox, off by default, and words state the licence stays");
+          "rs8 uninstaller script carries Remove my data checkbox, off by default, and the note saying what is not removed");
       }
 
       /* rs9: the uninstaller's data folder is the build's own package name (${APP_PACKAGE_NAME}, which electron-builder sets from package.json's
@@ -791,7 +792,7 @@ async function main() {
           "rs9 uninstaller uses %APPDATA%\\${APP_PACKAGE_NAME} (the package name, " + pkgName + "), no shipped folder spelled out, not 'Etiuda Studio'");
       }
 
-      /* rs10: One keep-set compared between shell definition and uninstaller script */
+      /* rs10: Reset keeps a list and the uninstaller keeps none, on purpose. */
       if (want("rs10")) {
         const dummyUd = path.join(SCRATCH, "ud-check-keep");
         fs.mkdirSync(dummyUd, { recursive: true });
@@ -799,18 +800,10 @@ async function main() {
         const shellKept = (labKeep.mainExports && labKeep.mainExports.RESET_KEEP_NAMES) || [];
         labKeep.restore();
 
-        const keepsKeyPrefix = /StrCmp\s+\$R3\s+"signing-key"/i.test(nshText) || /\$R3\s+!=\s+"signing-key"/i.test(nshText);
-        let allShellItemsCovered = shellKept.length > 0 && keepsKeyPrefix;
-        for (const item of shellKept) {
-          if (item === "signing-key.json") continue;
-          if (nshText.indexOf(`$R2 != "${item}"`) < 0) {
-            allShellItemsCovered = false;
-            process.stderr.write("uninstaller missing keep item: " + item + "\n");
-          }
-        }
-
-        check(allShellItemsCovered,
-          "rs10 one keep-set: uninstaller keep-list checks every entry in shell's RESET_KEEP_NAMES (" + shellKept.length + " items)");
+        const walk = (/\n!macro studioDataClear\r?\n([\s\S]*?)\n!macroend/.exec("\n" + nshText) || [])[1] || "";
+        const named = shellKept.concat(["signing-key", "etiuda-studio-key"]).filter(n => walk.replace(/^[ \t]*#.*$/gm, "").indexOf('"' + n + '"') >= 0);
+        check(walk !== "" && shellKept.length > 0 && named.length === 0,
+          "rs10 the uninstaller's walk names none of the " + shellKept.length + " names Reset keeps, nor a key's file: " + JSON.stringify(named));
       }
 
       /* rs11: Silent update path never removes data */
@@ -825,16 +818,10 @@ async function main() {
           copyPlants({
             root: ROOT, self: SELF, label: "reset-studio", onlyVar: "RESET_STUDIO_ONLY", check, skip,
             plants: [
-              { mark: "uninstaller-keep-key", leg: "rs10", rel: "packaging/installer-pages.nsh",
-                line: '          ${If} $R3 != "not-a-signing-key" /* plant:uninstaller-keep-key */' },
               { mark: "uninstaller-update-guard", leg: "rs11", rel: "packaging/installer-pages.nsh",
                 line: '  ${If} ${isUpdated} /* plant:uninstaller-update-guard */' },
-              { mark: "uninstaller-one-list", leg: "rs10", rel: "packaging/installer-pages.nsh",
-                line: '          ${AndIf} $R2 != "not-a-licence-file" /* plant:uninstaller-one-list */' },
               { mark: "reset-keep-team-revs", leg: "rs5", rel: "shell/main.js",
                 line: '  if (name === "not-team-revs.json") return true; /* plant:reset-keep-team-revs */' },
-              { mark: "reset-keep-folder-mirror", leg: "rs5", rel: "shell/main.js",
-                line: '  if (name === "not-folder-mirror") return true; /* plant:reset-keep-folder-mirror */' },
               { mark: "reset-marker-kept-on-fail", leg: "rs12", rel: "shell/main.js",
                 line: '  let canUnlink = true; /* plant:reset-marker-kept-on-fail */' },
               { mark: "login-own-name", leg: "rs16", rel: "shell/main.js",

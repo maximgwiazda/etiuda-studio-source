@@ -11,6 +11,7 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { uiCode, UI_TABLE } from "./ui-code.mjs";
+import { copyPlants } from "./plant-copy.mjs";
 
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -207,6 +208,7 @@ async function run() {
     "console",
     [
       "let studioTray = null;",
+      "function trayHostShown() { return true; }",
       ensureTraySrc,
       closeHeldSrc,
       "return (win, e) => closeHeld(win, e);",
@@ -235,6 +237,84 @@ async function run() {
   const heldWithThrow = makeCloseHeld(ThrowingTray)(fakeWin, fakeEvent);
   check(heldWithThrow === false && !prevented && !hidden,
     "ts1j closeHeld: tray creation made to throw, close is not hidden");
+
+  /* Leg 1k: A HIDE TO THE TRAY IS NOT A CLOSE (shell/main.js closeHeld, hideToTray): with a working tray the window hides at once and the
+     page is asked nothing, only told that it hid, whether or not an editor holds changes. */
+  const hideSrc = extractFunction(mainText, "hideToTray");
+  const heldWith = (asked) => new Function(
+    "decideClose", "createTray", "Tray", "Menu", "trayIcon", "trayWords", "trayMenuItems", "showStudio", "theWindow", "trayQuit",
+    "readQuitOnClose", "quitting", "maybeFirstClose", "console", "askPage", "HIDE_WAIT_MS", "firstCloseNote", "goAway",
+    ["let studioTray = null;", "function trayHostShown() { return true; }", ensureTraySrc, closeHeldSrc, hideSrc || "",
+      "return (win, e) => closeHeld(win, e);"].join("\n")
+  )(decideClose, createTray, fakeElec.Tray, fakeElec.Menu, () => ({ isEmpty: () => false }),
+    () => ({ trayOpen: "Open", trayTip: "Tip", trayQuit: "Quit" }), () => [], () => {}, {}, () => {}, () => false, false, () => {},
+    { error() {}, log() {}, warn() {} },
+    (win, what, ms, arg) => { asked.push(what + (arg ? ":" + arg : "")); return Promise.resolve(true); },
+    15000, () => {}, () => {});
+  const trayClose = async (unsaved) => {
+    const asked = [], seen = { prevented: false, hidden: false };
+    const win = { etiudaEditorsUnsaved: unsaved, hide() { seen.hidden = true; } };
+    const kept = heldWith(asked)(win, { preventDefault() { seen.prevented = true; } });
+    await new Promise((r) => setTimeout(r, 0));
+    return { kept, prevented: seen.prevented, hidden: seen.hidden, asked };
+  };
+  const hid1 = await trayClose(true), hid2 = await trayClose(false);
+  check(!!hideSrc && [hid1, hid2].every((x) => x.kept && x.prevented && x.hidden && JSON.stringify(x.asked) === JSON.stringify(["hidden"])),
+    "ts1k the tray's hide asks nothing, over editors holding changes as over none: the window hides and the page is told it hid: " + JSON.stringify({ hid1, hid2 }));
+
+  /* Leg 1l: THE PAGE'S QUESTION CONFIRMED (shell/main.js, the studio:window acts): close-quit quits whatever reset `quitting` while it
+     asked; the editors' state is kept on the window for a switch of account. */
+  const winActs = (() => {
+    const at = mainText.indexOf('hear("studio:window", ');
+    const end = at < 0 ? -1 : mainText.indexOf("\n});", at);
+    return at < 0 || end < 0 ? "" : mainText.slice(at + 'hear("studio:window", '.length, end + 2).replace(/\)\s*;?\s*$/, "");
+  })();
+  const actsRun = (() => {
+    const out = { quitting: false, quit: 0, goes: 0 };
+    const app = { quit() { out.quit++; } };
+    const fw = { isDestroyed: () => false, close() {}, minimize() {}, maximize() {}, isMaximized: () => false, unmaximize() {} };
+    let fn = null;
+    try {
+      fn = new Function("BrowserWindow", "app", "out", "switchGoes", "let quitting = false; const f = " + winActs
+        + "; return (act) => { f({ sender: null }, act); out.quitting = quitting; };")(
+        { fromWebContents: () => fw }, app, out, () => { out.goes++; });
+    } catch (e) { return { error: e.message }; }
+    fn("unsaved"); const unsaved = fw.etiudaEditorsUnsaved, early = out.goes;
+    fn("saved"); const saved = fw.etiudaEditorsUnsaved, goes = early === 0 && out.goes === 1;
+    fn("close-quit");
+    return { unsaved, saved, goes, quitting: out.quitting, quit: out.quit, closeOk: !!fw.etiudaCloseOk };
+  })();
+  check(actsRun.unsaved === true && actsRun.saved === false && actsRun.goes && actsRun.quitting && actsRun.quit === 1 && actsRun.closeOk,
+    "ts1l the page's close question confirmed: close-quit quits and lets the close through, and the editors' state"
+    + " is kept on the window, a waiting switch of account told once they are saved: " + JSON.stringify(actsRun));
+
+  /* Leg 1m: THE MENU'S QUIT (ui/app.js, the quit act) sends close-quit, the act the close question's Confirm sends, so it goes the one way
+     Studio quits: with the tray setting on or off the window that is then closed is not hidden, and the program quits. The X, with the
+     setting on and before any quit, still hides. */
+  const quitUnder = (stay) => {
+    const out = { quit: 0, hidden: 0, prevented: 0 };
+    const win = { isDestroyed: () => false, close() {}, minimize() {}, maximize() {}, isMaximized: () => false, unmaximize() {},
+      hide() { out.hidden++; } };
+    const api = new Function("BrowserWindow", "app", "decideClose", "createTray", "Tray", "Menu", "trayIcon", "trayWords", "trayMenuItems",
+      "showStudio", "theWindow", "trayQuit", "readQuitOnClose", "maybeFirstClose", "console", "askPage", "HIDE_WAIT_MS", "firstCloseNote", "goAway",
+      ["let quitting = false;", "let studioTray = null;", "function trayHostShown() { return true; }", ensureTraySrc, closeHeldSrc, hideSrc || "",
+        "const f = " + winActs + ";",
+        "return { act: (a) => f({ sender: null }, a), close: (w, e) => closeHeld(w, e) };"].join("\n")
+    )({ fromWebContents: () => win }, { quit() { out.quit++; } }, decideClose, createTray, fakeElec.Tray, fakeElec.Menu,
+      () => ({ isEmpty: () => false }), () => ({ trayOpen: "Open", trayTip: "Tip", trayQuit: "Quit" }), () => [], () => {}, {}, () => {},
+      () => !stay, () => {}, { error() {}, log() {}, warn() {} }, () => Promise.resolve("none"), 15000, () => {}, () => {});
+    const ev = { preventDefault() { out.prevented++; } };
+    const before = api.close(win, ev), hidBefore = out.hidden;
+    out.hidden = 0; out.prevented = 0;
+    api.act("close-quit");
+    const after = api.close(win, ev);
+    return { before, hidBefore, after, quit: out.quit, hiddenAfter: out.hidden, preventedAfter: out.prevented };
+  };
+  const qOn = quitUnder(true), qOff = quitUnder(false);
+  check(qOn.before === true && qOn.hidBefore === 1 && qOn.after === false && qOn.quit === 1 && qOn.hiddenAfter === 0 && qOn.preventedAfter === 0
+        && qOff.before === false && qOff.hidBefore === 0 && qOff.after === false && qOff.quit === 1 && qOff.hiddenAfter === 0 && qOff.preventedAfter === 0,
+    "ts1m the Menu's quit (close-quit) ends Studio with the tray setting on or off and hides nothing; the X before it hides with the setting on and quits with it off: "
+    + JSON.stringify({ qOn, qOff }));
 
   /* Leg 2: --update-close with the window hidden ends the process */
   check(mainText.includes("updateClose") && /updateClose\(argv\)\)?\s*\{\s*quitting\s*=\s*true;\s*app\.quit\(\);/.test(mainText),
@@ -595,6 +675,112 @@ async function run() {
       check(mainText.includes("plant:bubble-dark") && fillOf(docOf(cutOf("bubble-dark"), true)) !== "#6d3fc4", "tbs22 control: cutting plant:bubble-dark leaves the dark theme's bubble in the light violet: " + fillOf(docOf(cutOf("bubble-dark"), true)));
     }
   }
+
+  /* THE TRAY THAT IS NOT SHOWN: on Linux an icon shows only where a StatusNotifier host runs, and Electron makes a tray
+     whether or not one does, so a close into it could strand the person. The shell's own trayShown, trayHostShown and
+     readQuitOnClose, run with the platform and the bus's answer stood in, then decideClose: Linux with no host, or no
+     answer to be had, quits; Linux with a host stays; Windows stays and asks nothing. Settings reads the same answer. */
+  {
+    const fnOf = (src, name) => extractFunction(src, name) || "";
+    const NO_BUS = new Error("no session bus");
+    const closeOf = (src, platform, answer) => {
+      let asked = 0;
+      try {
+        const read = new Function("process", "trayHostAnswers", "readStore", [
+          "let quitOnClose = false;", "let quitOnCloseKnown = false;", "let trayHostSeen = null;",
+          fnOf(src, "trayShown"), fnOf(src, "trayHostShown"), fnOf(src, "readQuitOnClose"), "return readQuitOnClose;"].join("\n"))(
+          { platform }, () => { asked++; if (answer === NO_BUS) throw NO_BUS; return answer; }, () => ({}));
+        return { decision: decideClose({ stayInTray: !read() }), asked };
+      } catch (err) { return { decision: "threw: " + err.message, asked }; }
+    };
+    const say = (r) => JSON.stringify(r);
+    const lin0 = closeOf(mainText, "linux", false), lin1 = closeOf(mainText, "linux", true), linX = closeOf(mainText, "linux", NO_BUS);
+    const win = closeOf(mainText, "win32", false);
+    check(lin0.decision === "quit" && lin0.asked === 1, "tsh1 on Linux with no tray host on the session bus a close quits, as Quit on close would: " + say(lin0));
+    check(lin1.decision === "hide" && lin1.asked === 1, "tsh2 on Linux with a tray host a close stays in the tray, as today: " + say(lin1));
+    check(linX.decision === "quit", "tsh3 on Linux where the bus cannot be asked a close quits: " + say(linX));
+    check(win.decision === "hide" && win.asked === 0, "tsh4 CONTROL: on Windows a close stays in the tray and the bus is asked nothing: " + say(win));
+    check(/studioTray = createTray\([\s\S]*?\);\s*trayHostShown\(true\);/.test(fnOf(mainText, "ensureTray")) && /trayHostShown\(true\);\s*const win = createWindow\(\);/.test(mainText)
+      && (mainText.match(/quitOnClose: readQuitOnClose\(\)/g) || []).length === 3,
+      "tsh5 the host is asked at start and again when the tray is made, and Settings' row reads the close as it will happen, at boot and after a change");
+    /* A start with --hidden (the login item's) shows no window only where the tray shows; with no host it opens visible. */
+    const hiddenOf = (src, platform, answer) => {
+      let asked = 0;
+      try {
+        const hid = new Function("process", "trayHostAnswers", ["let trayHostSeen = null;",
+          fnOf(src, "trayShown"), fnOf(src, "trayHostShown"), fnOf(src, "launchHidden"), "return launchHidden;"].join("\n"))(
+          { platform, argv: ["studio", "--hidden"] }, () => { asked++; return answer; });
+        return { hidden: hid(), asked };
+      } catch (err) { return { hidden: "threw: " + err.message, asked }; }
+    };
+    const hid0 = hiddenOf(mainText, "linux", false), hid1 = hiddenOf(mainText, "linux", true), hidW = hiddenOf(mainText, "win32", false);
+    check(hid0.hidden === false, "tsh9 on Linux with no tray host a start with --hidden opens its window: " + say(hid0));
+    check(hid1.hidden === true, "tsh10 on Linux with a tray host a start with --hidden stays hidden: " + say(hid1));
+    check(hidW.hidden === true && hidW.asked === 0, "tsh11 CONTROL: on Windows a start with --hidden stays hidden and the bus is asked nothing: " + say(hidW));
+    check(/const \{ keyringAnswers, trayHostAnswers \} = require\(path\.join\(ROOT, "src", "keyring-bus\.cjs"\)\);/.test(mainText) && !/function trayHostAnswers\(/.test(mainText),
+      "tsh12 the shell's answer is src/keyring-bus.cjs trayHostAnswers, the fourth ruled question to the session bus");
+    /* src/keyring-bus.cjs trayHostAnswers over a stand-in dbus-send: a watcher with an owner, none, a failed or absent tool. */
+    const busAnswer = (platform, reply) => {
+      const cp = nodeRequire("node:child_process"), was = cp.execFileSync, pw = Object.getOwnPropertyDescriptor(process, "platform");
+      const BUS = path.join(ROOT, "src", "keyring-bus.cjs"), calls = [];
+      cp.execFileSync = (file, argv) => { calls.push([file, ...argv].join(" ")); if (reply instanceof Error) throw reply; return reply; };
+      Object.defineProperty(process, "platform", { value: platform, configurable: true });
+      try { delete nodeRequire.cache[nodeRequire.resolve(BUS)]; return { answer: nodeRequire(BUS).trayHostAnswers(), calls }; }
+      catch (err) { return { answer: "threw: " + err.message, calls }; }
+      finally { cp.execFileSync = was; Object.defineProperty(process, "platform", pw); delete nodeRequire.cache[nodeRequire.resolve(BUS)]; }
+    };
+    const b1 = busAnswer("linux", "   boolean true\n"), b0 = busAnswer("linux", "   boolean false\n"), bX = busAnswer("linux", new Error("ENOENT")), bW = busAnswer("win32", "   boolean true\n");
+    check(b1.answer === true && b0.answer === false && bX.answer === false && bW.answer === false && bW.calls.length === 0
+      && b1.calls.length === 1 && b1.calls[0] === "/usr/bin/dbus-send --session --print-reply=literal --reply-timeout=1500 --dest=org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus.NameHasOwner string:org.kde.StatusNotifierWatcher",
+      "tsh14 src/keyring-bus.cjs trayHostAnswers: an owner is a host; none, or a dbus-send that fails or is not there, is no host; off Linux nothing is asked: "
+      + say([b1.answer, b0.answer, bX.answer, bW.answer, bW.calls.length]));
+    if (!PLANTS_OFF) {
+      const cutH =mainText.split("\n").filter((l) => l.indexOf("plant:hidden-tray") < 0).join("\n"), p4 = hiddenOf(cutH, "linux", false);
+      check(mainText.includes("plant:hidden-tray") && p4.hidden === true, "tsh13 control: cutting plant:hidden-tray starts hidden into a tray Linux does not show: " + say(p4));
+    }
+    if (PLANTS_OFF) console.log("  NOT RUN tsh6 to tsh8 and tsh13, the tray host's plant proofs (ETIUDA_PLANTS=off)");
+    else {
+      const cutOf = (tag) => mainText.split("\n").filter((l) => l.indexOf("plant:" + tag) < 0).join("\n");
+      const p1 = closeOf(cutOf("tray-host-quit"), "linux", false), p2 = closeOf(cutOf("tray-shown-host"), "linux", true), p3 = closeOf(cutOf("tray-shown-platform"), "win32", false);
+      check(mainText.includes("plant:tray-host-quit") && p1.decision === "hide", "tsh6 control: cutting plant:tray-host-quit hides into a tray Linux does not show: " + say(p1));
+      check(mainText.includes("plant:tray-shown-host") && p2.decision === "quit", "tsh7 control: cutting plant:tray-shown-host quits where a host answers: " + say(p2));
+      check(mainText.includes("plant:tray-shown-platform") && (p3.decision !== "hide" || p3.asked > 0), "tsh8 control: cutting plant:tray-shown-platform asks the bus on Windows: " + say(p3));
+    }
+  }
+
+  /* Leg 8: THE JUMP LIST HOLDS NO ACT TO CHANGE THE CATALOGS FOLDER: that act stays in Settings, General, and on the page of a catalog
+     whose folder is gone. updateJumpList is run with its names stood in and the tasks it hands Windows are read; the start-up
+     switch and the page's task handler no longer know it, and the tray's words carry no name for it. */
+  {
+    const fnOf = (src, name) => {
+      const at = src.search(new RegExp("^(async )?function " + name + "\\(", "m"));
+      const end = at < 0 ? -1 : src.indexOf("\n}", at);
+      return end < 0 ? "" : src.slice(at, end + 2);
+    };
+    let handed = null;
+    const said = new Proxy({}, { get: (_t, k) => String(k) });
+    const list = new Function("app", "trayWords", "studio", "projectsRoot", "readStore", "path", "setJumpList", "harnessLaunch", "listOpts",
+      fnOf(mainText, "updateJumpList") + "\nreturn updateJumpList;")({ setJumpList() {}, getPath: () => "C:\\lab" }, () => said,
+      async () => ({ listProjects: () => ({ projects: [] }) }), () => "C:\\lab\\projects", () => ({}), path, (_app, l) => { handed = l; }, () => false, () => ({}));
+    await list();
+    const tasks = handed ? handed.tasks.map((t) => t.title + " " + t.args) : null;
+    check(!!tasks && tasks.join() === "trayNewCatalog --new-catalog,trayLibrary --library,traySettings --settings",
+      "ts8a the jump list's tasks are New catalog, Catalogs and Settings, and none changes the catalogs folder: " + JSON.stringify(tasks));
+    const parse = new Function(fnOf(mainText, "parseTaskArg") + "\nreturn parseTaskArg;")();
+    check(parse(["--open-folder"]) === null && parse(["--library"]) === "library" && !/trayOpenFolder/.test(mainText),
+      "ts8b the start-up switch --open-folder is no task, --library still is, and the tray's words name no folder act");
+    check(!/["']open-folder["']/.test(uiCode(ROOT)), "ts8c the page's task handler knows no open-folder task");
+  }
+
+  /* the editors' close marks, each put wrong in a scratch copy of the tree, turn ts1k or ts1l red */
+  if (!process.env.TRAY_MAIN) copyPlants({
+    root: ROOT, self: fileURLToPath(import.meta.url), label: "tray-studio", onlyVar: "TRAY_STUDIO_ONLY", check,
+    skip: (line) => console.log("  NOT RUN " + line),
+    plants: [
+      { mark: "es-hidden-reset", leg: "ts1k", rel: "shell/main.js", line: "  void 0;" },
+      { mark: "es-close-quit", leg: "ts1l", rel: "shell/main.js", line: "  else if (act === \"close-quit\") { if (!win.isDestroyed()) win.close(); }" },
+    ],
+  });
 
   console.log("\n#counts checks=" + checks + " failures=" + failed);
   process.exit(failed ? 1 : 0);

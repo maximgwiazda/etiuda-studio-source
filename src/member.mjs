@@ -29,6 +29,7 @@ import crypto from "node:crypto";
 import { createRequire } from "node:module";
 import * as Engine from "./engine.mjs";
 import * as Store from "./team-store.mjs";
+import { relayOf } from "./team.mjs";
 import { socketWatch } from "./socket-watch.mjs";
 import { relayKnown } from "./relay-known.mjs";
 
@@ -48,11 +49,15 @@ const X_SPKI = Buffer.from("302a300506032b656e032100", "hex");
 
 /* The words a refusal says. */
 const SAID = {
-  noVault: "This computer cannot keep a key sealed for this account, so no request to join was sent.",
+  noVault: "Asking to join a team needs a keyring, and none is open on this computer, so no request was sent. Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Studio, makes it available.",
+  noVaultWindows: "No request to join was sent: Windows could not seal a key for this account. Signing out of Windows and back in, then reopening Etiuda Studio, may clear this.",
+  unopened: "This Studio's member key could not be opened, so no request to join was sent.",
   apart: "This Studio's member key is the same as its signing key, so no request to join was sent.",
   none: "This Studio is not a team member on any team.",
   notOwn: "A team member writes only its request to join and the catalog it has in use, so nothing else was written.",
 };
+/* The refusal for a vault that cannot seal, in the words of the platform's own cause. */
+const noVaultLine = () => (process.platform === "win32" ? SAID.noVaultWindows : SAID.noVault);
 function refused(line) { const e = new Error(line); e.said = { frame: line, vars: {} }; return e; }
 
 const rawPublic = (k) => k.export({ type: "spki", format: "der" }).subarray(-32).toString("hex");
@@ -104,11 +109,11 @@ function openMember(file, vault, o) {
  *  and where the key there is this Studio's signing key. A key there that does not open is never replaced in silence: it is
  *  refused, so the lead learns this Studio rejoins under a new key only by being told. */
 function ensureMember(file, vault, o) {
-  if (!vaultCan(vault)) throw refused(SAID.noVault);
+  if (!vaultCan(vault)) throw refused(noVaultLine());
   const was = readMemberDoc(file);
   if (was) {
     const open = openMember(file, vault, o);
-    if (!open) throw refused(apartFrom(was.key, o && o.signingPublic) ? SAID.noVault : SAID.apart);
+    if (!open) throw refused(apartFrom(was.key, o && o.signingPublic) ? SAID.unopened : SAID.apart);
     return { id: open.id, key: open.key, box: open.box };
   }
   const s = crypto.generateKeyPairSync("ed25519"), b = crypto.generateKeyPairSync("x25519");
@@ -174,8 +179,11 @@ function judgeTeam(doc, team, pin) {
   handed = F.handedTo(doc, pin); /* plant:962s7c-chain */
   return handed ? { doc, path: F.handedPath(doc, pin) } : null;
 }
+/* The followed mirror's team file, or null where there is none that reads and names a relay. */
 function teamFileIn(mirror) {
-  try { return JSON.parse(fs.readFileSync(path.join(mirror, TEAM_NAME), "utf8").replace(/^\uFEFF/, "")); } catch { return null; }
+  let doc = null;
+  try { doc = JSON.parse(fs.readFileSync(path.join(mirror, TEAM_NAME), "utf8").replace(/^\uFEFF/, "")); } catch { return null; }
+  return relayOf(doc) ? doc : null;
 }
 /* A RELAY THIS BUILD DOES NOT KNOW (by ruling, mirroring the desk's rule). A followed team whose
    genuine file, at or above the floor, names a relay src/relay-known.mjs does not take is not followed there: heed uses nothing
@@ -186,11 +194,11 @@ function fileElsewhere(f, doc) {
   if (!f || !f.lead || !doc || !judgeTeam(doc, f.team, f.lead)) return false;
   const rev = Engine.teamFileRules().teamRevOf(doc);
   if (rev === null || (!!f.floor && (doc.epoch < f.floor.epoch || (doc.epoch === f.floor.epoch && rev < f.floor.rev)))) return false;
-  const ch = Engine.teamFileRules().teamChannelOf(doc);
-  return !!ch && ch.kind === "relay" && !relayKnown(ch.url);
+  const ch = relayOf(doc);
+  return !!ch && !relayKnown(ch.url);
 }
 /* Whether the record `f` itself names a relay this build does not know. */
-const recordElsewhere = (f) => !!f && f.channel === "relay" && !!f.relay && !relayKnown(f.relay.url);
+const recordElsewhere = (f) => !!f && !!f.relay && !relayKnown(f.relay.url);
 /** Every edition of the followed team the mirror holds that counts, the newest of each catalog: [{catalog, rev, date, title, file,
  *  epoch, text}], `title` the catalog's own ("" where it has none). A file counts only as a sealed envelope for this team that opens with a kept key and whose catalog verifies under the
  *  pinned lead or a key of the chain; a plain catalog, another team's envelope and anything signed by another key count for
@@ -229,11 +237,6 @@ function followedEditions(teamsFile, vault) {
 function heed(teamsFile, vault, me) {
   const f = Store.followingOf(teamsFile, vault);
   if (!f) return null;
-  /* A record that follows through a folder (an older Studio's) is read by nothing now: the state it has, nothing moved, nothing
-     retargeted, whatever its mirror holds. */
-  let onRelay = false;
-  onRelay = f.channel === "relay"; /* plant:as4-8a-heed */
-  if (!onRelay) return f.state;
   if (!f.lead) return "not-reached";
   const mirror = followMirror(teamsFile, f.team), doc = teamFileIn(mirror);
   if (!doc) return f.state;
@@ -259,12 +262,11 @@ function heed(teamsFile, vault, me) {
     });
   }
   /* A channel the file names and this record does not. A relay this build knows is followed (one it does not know returned
-     above, and the store refuses it besides): the record points at it and the run re-arms on its next look. A folder, while
-     this record is on the relay, cannot be followed, because the file names no folder. */
-  const ch = Engine.teamFileRules().teamChannelOf(doc);
+     above, and the store refuses it besides): the record points at it and the run re-arms on its next look. */
+  const ch = relayOf(doc);
   let retarget = false;
-  retarget = !!(ch && ch.kind === "relay" && !(f.channel === "relay" && f.relay && f.relay.rt === ch.rt)); /* plant:974c1a-retarget */
-  if (retarget) Store.retargetFollowing(teamsFile, f.team, { channel: "relay", relay: { rt: ch.rt, url: ch.url } });
+  retarget = !!(ch && !(f.relay && f.relay.rt === ch.rt)); /* plant:974c1a-retarget */
+  if (retarget) Store.retargetFollowing(teamsFile, f.team, { relay: { rt: ch.rt, url: ch.url } });
   const mine = (doc.roster || []).find((e) => e && e.desk && e.desk.id === me.id);
   if (mine) {
     const key = mine.wrap && mine.wrap.epoch === doc.epoch ? Engine.hpkeRules().unwrapTeamKey(me.boxKey, mine.wrap, f.team, doc.epoch, me.id) : null;
@@ -300,16 +302,15 @@ function agreeOf(boxKey) {
 }
 
 /** Keeps the followed team in step: on the relay the pinned channel layer as a desk runs it, place desk:<member id>, agreeing by
- *  the member box. A record whose channel is not the relay (an older folder record) starts nothing, reads nothing from its folder
- *  and writes nothing. `o` {teamsFile, vault, memberFile, signingPublic, request, connect, say, clock, pollMs, watch, onState}.
- *  Answers {team, channel, mirror, kick, idle, stop, heed, answer(), run} or null where nothing is followed, its channel is not
- *  the relay, or the member key does not open. */
+ *  the member box. A record that names no relay (an older folder record) starts nothing, makes no folder, reads nothing from
+ *  its old folder and writes nothing. `o` {teamsFile, vault, memberFile, signingPublic, request, connect, say, clock, pollMs, watch, onState}.
+ *  Answers {team, mirror, kick, idle, stop, heed, answer(), run} or null where nothing is followed or the
+ *  member key does not open. */
 function startFollow(o) {
   const x = o || {};
   const f = Store.followingOf(x.teamsFile, x.vault);
-  let onRelay = false;
-  onRelay = !!f && f.channel === "relay"; /* plant:as4-8a-start */
-  if (!f || !onRelay) return null;
+  if (!f) return null;
+  if (!f.relay) return null;
   const me = openMember(x.memberFile, x.vault, { signingPublic: x.signingPublic });
   if (!me) return null;
   const mirror = followMirror(x.teamsFile, f.team);
@@ -335,15 +336,14 @@ function startFollow(o) {
     return s;
   }
   /* Only toward a relay the record names, and only one this build knows: a record that names another (a hand's edit while this
-     runs) keeps the channel it has, which a switch would stop for one that never opens. A folder the file names, while the
-     record is on the relay, has no path to arm. */
+     runs) keeps the channel it has, which a switch would stop for one that never opens. */
   function needsSwitch(rec) {
     if (!rec || !transport || stopped || rec.state === "moved" || rec.state === "removed" || rec.state === "refused") return false;
-    if (rec.channel !== "relay" || !rec.relay || !rec.relay.rt) return false;
+    if (!rec.relay || !rec.relay.rt) return false;
     let known = true;
     known = !recordElsewhere(rec); /* plant:skr-switch */
     if (!known) return false;
-    return transport.kind !== "relay" || transport.rt !== rec.relay.rt;
+    return transport.rt !== rec.relay.rt;
   }
   /* Each relay channel is watched between it and the door, so the row can say when the socket does not get through (board 989,
      src/socket-watch.mjs).
@@ -411,7 +411,6 @@ function startFollow(o) {
   transport = armRelay(f);
   return {
     team: f.team,
-    get channel() { return (now() || f).channel; },
     mirror,
     get run() { return transport ? transport.run : null; },
     kick: () => { if (transport && !stopped) transport.kick(); },
@@ -430,11 +429,6 @@ function writeInUse(o) {
   const f = Store.followingOf(x.teamsFile, x.vault);
   const me = openMember(x.memberFile, x.vault, { signingPublic: x.signingPublic });
   if (!f || !f.lead || !me) throw refused(SAID.none);
-  /* A record that follows through a folder (an older Studio's) is followed by nothing now, so nothing is written for it, not even
-     into the mirror: the shell's inUseUp takes a refusal as "waits for the next take". */
-  let onRelay = false;
-  onRelay = f.channel === "relay"; /* plant:as4-8a-inuse */
-  if (!onRelay) throw refused(SAID.none);
   const eps = Object.keys(f.keys).map(Number);
   if (!eps.length) throw refused(SAID.none);
   const epoch = Math.max(...eps), c = x.catalog || {};
@@ -486,7 +480,7 @@ function followFromBackup(teamsFile, vault, row, memberId) {
   const keys = {};
   for (const ep of Object.keys(row.keys || {})) if (/^[1-9][0-9]*$/.test(ep) && HEX64.test(String(row.keys[ep]))) keys[ep] = String(row.keys[ep]);
   try {
-    Store.keepFollowing(teamsFile, vault, row.team, { channel: row.channel, folder: row.folder || "", relay: row.relay || null, member: row.member,
+    Store.keepFollowing(teamsFile, vault, row.team, { relay: row.relay || null, member: row.member,
       leadName: row.leadName }, { lead: { keyId: String(row.lead.keyId), public: String(row.lead.public) }, chain: Array.isArray(row.chain) ? row.chain : [], keys, invite: null,
       floor: row.floor || null });
     Store.markFollowing(teamsFile, row.team, "following");
@@ -508,7 +502,7 @@ function followLapseOf(teamsFile, team) {
   return { step, until: st.lapse.until, readOnly: st.lapse.readOnly, swept: st.lapse.swept };
 }
 
-/** The followed team as a page may see it: {team, channel, leadName, state, catalogs: [{catalog, rev, date, title}],
+/** The followed team as a page may see it: {team, leadName, state, catalogs: [{catalog, rev, date, title}],
  *  pending: [catalog id]}, and, where the state is not-reached, `cause`: "unread" where the sealed record does not open on this
  *  computer (followingOf's `unopened`), "unverified" where it opens and the team file did not judge, or no lead is known; and,
  *  where the relay has told a lapse, lapse {step, until, readOnly, swept} as a desk shows it, and
@@ -527,7 +521,7 @@ function followView(teamsFile, vault) {
   for (const catalogId of listed) {
     if (typeof catalogId === "string" && catalogId && !held.has(catalogId) && pending.indexOf(catalogId) < 0) pending.push(catalogId);
   }
-  const view = { team: f.team, channel: f.channel, leadName: f.leadName, state: f.state,
+  const view = { team: f.team, leadName: f.leadName, state: f.state,
     catalogs: editions.map((e) => ({ catalog: e.catalog, rev: e.rev, date: e.date, title: e.title })), /* plant:cz-title */
     pending };
   /* NOT REACHED HAS TWO CAUSES, which a page words apart: the record itself does not open here, so nothing of the team can be
@@ -535,12 +529,12 @@ function followView(teamsFile, vault) {
   let cause = "";
   cause = f.state !== "not-reached" ? "" : f.unopened === true ? "unread" : "unverified"; /* plant:cz-cause */
   if (cause) view.cause = cause;
-  const lapse = f.channel === "relay" ? followLapseOf(teamsFile, f.team) : null;
+  const lapse = followLapseOf(teamsFile, f.team);
   if (lapse) view.lapse = lapse;
   /* True while the record, or the team's genuine file, names a relay this build does not know: the row says that the team is not
      followed there, never the address. Gone once a file names a known one again. */
   let elsewhere = false;
-  elsewhere = f.channel === "relay" && (recordElsewhere(f) || fileElsewhere(f, doc)); /* plant:skr-view */
+  elsewhere = recordElsewhere(f) || fileElsewhere(f, doc); /* plant:skr-view */
   if (elsewhere) view.elsewhere = true;
   return view;
 }

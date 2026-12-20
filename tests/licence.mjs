@@ -67,9 +67,9 @@ async function main() {
   const paras = (t) => t.trim().split(/\n\s*\n/);
   const ruled = (t) => paras(t).slice(0, -1).join("\n\n");
   // Moved (wording): check(words(ruled(en)) === 575 && words(ruled(pl)) === 521,
-  check(words(ruled(en)) === 576 && words(ruled(pl)) === 522,
+  check(words(ruled(en)) === 961 && words(ruled(pl)) === 859,
     "1a the two licence files are the ruled text whole, by the copywriter's own count - "
-    + words(ruled(en)) + " English words and " + words(ruled(pl)) + " Polish, against her 575 and 520 (the relay's Privacy paragraph of 2026-10-19 added 97 and 90, and its sentence on the relay's pass of 2026-10-25 50 and 37), and the seller named as the business, \"Stardust Maxim Gwiazda\", one word more in each than \"Maxim Gwiazda\" was, and the team leader's public key one word more in each than the lead's");
+    + words(ruled(en)) + " English words and " + words(ruled(pl)) + " Polish, against her 575 and 520 (the relay's Privacy paragraph of 2026-10-19 added 97 and 90, and its sentence on the relay's pass of 2026-10-25 50 and 37), and the seller named as the business, \"Stardust Maxim Gwiazda\", one word more in each than \"Maxim Gwiazda\" was, and the team leader's public key one word more in each than the lead's, and then the signed change to the programs' names and to the Privacy paragraph: the programs' AI service, the relay's list, the licence service and the key of a person's travelling catalogs, then the word for the relay taken out of the Privacy paragraph, and then what is encrypted before it is sent and the keys the licence service keeps");
 
   /* THE THREE RULED NUMBERS, each asked for in both languages: a draft that lost one of
      them would still pass the word count if something else had grown. */
@@ -77,8 +77,8 @@ async function main() {
     ["three devices", /up to three devices/, /do trzech urządzeń/],
     ["twelve months of updates", /twelve months after purchase/, /dwunastu miesięcy od zakupu/],
     ["a fourteen-day trial", /for fourteen days/, /przez czternaście dni/],
-    ["the business as seller, its NIP and country, no address", /Stardust Maxim Gwiazda, NIP 5242711262, Poland\. This licence covers Etiuda and Etiuda Studio\./,
-      /Stardust Maxim Gwiazda, NIP 5242711262, Polska\. Licencja obejmuje Etiudę i Etiudę Studio\./],
+    ["the business as seller, its NIP and country, no address", /Stardust Maxim Gwiazda, NIP 5242711262, Poland\. This licence covers Etiuda: its two programs, Etiuda Desk and Etiuda Studio\./,
+      /Stardust Maxim Gwiazda, NIP 5242711262, Polska\. Licencja obejmuje Etiudę: jej dwa programy, Etiudę Desk i Etiudę Studio\./],
   ];
   const missing = RULED.filter(([, a, b]) => !a.test(enF) || !b.test(plF)).map(([n]) => n);
   check(missing.length === 0,

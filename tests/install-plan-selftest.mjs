@@ -458,7 +458,7 @@ ok(P.uninstallContextFault(contextCut) !== "", "6b a script that never switches 
   const listed = {};
   const docText = fs.existsSync(path.join(ROOT, DOC)) ? fs.readFileSync(path.join(ROOT, DOC), "utf8") : "";
   for (const m of docText.matchAll(/^\|\s*(\d+)\s*\|\s*([^|]+)\|/gm)) listed[m[1]] = m[2].trim();
-  ok(Object.keys(listed).sort().join(",") === "0,1618,2,20,21,22,23,24,25,26,740", "12a the list IT reads (" + DOC + ") gives exactly 0, 1618, 740, 2 and 20 to 26: "
+  ok(Object.keys(listed).sort().join(",") === "0,1618,2,20,21,22,23,24,25,26,27,28,29,740", "12a the list IT reads (" + DOC + ") gives exactly 0, 1618, 740, 2 and 20 to 29: "
     + Object.keys(listed).join(", "));
   ok(/still open/.test(listed["1618"] || "") && /another [\w ]*installer/.test(listed["1618"] || "") && /administrator/.test(listed["740"] || ""),
     "12b and says 1618 for the app still open or another installer running, 740 for no administrator rights");
@@ -701,6 +701,19 @@ ok(P.uninstallContextFault(contextCut) !== "", "6b a script that never switches 
       });
       return out;
     };
+    /* Run as the person too: the hand-off's per-user uninstaller (etiudaHandoffRun), the one program it runs, inserted only into the
+       uninstaller's close check and run there only without administrator rights, at that account's own sign-in, from the path
+       that account's HKCU UninstallString names. Its lines count only while all of that holds. */
+    const handoffLines = hooks => {
+      const ho = code(macro(hooks, "etiudaHandoffRun")).join("\n");
+      const held = (String(hooks).match(/!insertmacro etiudaHandoffRun\b/g) || []).length === 1
+        && /\n[ \t]*!ifdef BUILD_UNINSTALLER & ETIUDA_HANDOFF_SWITCH\r?\n[ \t]*!insertmacro etiudaHandoffRun\r?\n/.test(macro(hooks, "customCheckAppRunning"))
+        && /\$\{AndIfNot\} \$\{UAC_IsAdmin\}\n(?:DeleteRegValue [^\n]*\n)?Exec `\$R0 \/currentuser \/S \/KEEP_APP_DATA`\n/.test(ho + "\n")
+        && (ho.match(new RegExp(EXEC.source, "g")) || []).length === 1
+        && (ho.slice(0, ho.indexOf("Exec `$R0")).match(/^(?:StrCpy|ReadRegStr|Pop|Exch) \$R0\b.*$/gm) || [])
+          .every(l => /^ReadRegStr \$R0 HKCU "\$\{UNINSTALL_REGISTRY_KEY(?:_2)?\}" UninstallString$/.test(l));
+      return held ? macroLines(hooks, ["etiudaHandoffRun"]) : new Set();
+    };
     const execStray = (tpl, nsh, hooks = HOOKS) => {
       const stray = [];
       /* The template's own close check, inserted only where no customCheckAppRunning is, which the pin's cut defines. */
@@ -712,12 +725,13 @@ ok(P.uninstallContextFault(contextCut) !== "", "6b a script that never switches 
       const viaAsUser = [...new Set((allOwn.match(/!insertmacro etiudaAsUser (\w+)/g) || []).map(s => s.split(" ").pop()))]
         .filter(n => !new RegExp("!insertmacro " + n + "\\b").test(allOwn));
       const asUserOwn = macroLines(nsh, viaAsUser), asUserHooks = macroLines(hooks, viaAsUser);
+      const handoff = handoffLines(hooks);
       for (const { f, i, l } of live(tpl, nsh, hooks)) {
         if (!EXEC.test(l) || /^!define\b/.test(l) || f === "include/StdUtils.nsh" || f === "include/UAC.nsh") continue;
         if (f === "include/allowOnlyOneInstallerInstance.nsh" && unused.has(i)) continue;
         if (/\$\{StdUtils\.ExecShellAsUser\}/.test(l)) continue;
         if (f === "include/installUtil.nsh" && /^ExecWait '"\$uninstallerFileName(Temp)?" \/S \/KEEP_APP_DATA \$0 _\?=\$installationDir' \$R0$/.test(l)) continue;
-        if ((f === PAGES && asUserOwn.has(i)) || (f === CUT && asUserHooks.has(i))) continue;
+        if ((f === PAGES && asUserOwn.has(i)) || (f === CUT && (asUserHooks.has(i) || handoff.has(i)))) continue;
         if (/^nsExec::Exec `"\$(SYSDIR\\[\w.]+\.exe|CmdPath|PowerShellPath)"/.test(l)) continue;
         if ((f === PAGES || f === CUT || f === TURN)
           && /^nsExec::Exec(\s+\/TIMEOUT=\d+)? `"\$(SYSDIR\\[\w.]+\.exe|INSTDIR\\\$\{APP_EXECUTABLE_FILENAME\}|etiudaStage\\\$\{APP_EXECUTABLE_FILENAME\})"/.test(l)) continue;
@@ -784,6 +798,8 @@ ok(P.uninstallContextFault(contextCut) !== "", "6b a script that never switches 
       "14a control: a program run from a template line the inventory does not know reads red");
     ok(execStray(T, NSH, HOOKS.replace("!insertmacro etiudaAsUser etiudaAskCloseRun", "!insertmacro etiudaAskCloseRun")).length >= 1,
       "14a control: etiudaAskCloseRun inserted directly instead of through etiudaAsUser reads red");
+    ok(execStray(T, NSH, HOOKS.replace("    ${AndIfNot} ${UAC_IsAdmin}\n      DeleteRegValue HKCU", "      DeleteRegValue HKCU")).length === 1,
+      "14a control: the hand-off's per-user uninstaller run with administrator rights as well reads red");
 
     /* 14b: RMDir /r, which follows a junction, is used only over the installer's own $PLUGINSDIR; Studio's Remove my data
        and the template's --delete-app-data removal go through the pin's walk. */
@@ -791,7 +807,7 @@ ok(P.uninstallContextFault(contextCut) !== "", "6b a script that never switches 
       .filter(({ l }) => /^RMDir\s+\/r\b/i.test(l) && !/^RMDir\s+\/r\s+"?\$PLUGINSDIR\\/i.test(l)).map(({ f, i, l }) => f + ":" + i + " " + l);
     const rs = rmdirStray(T, NSH);
     /* The folder is named by its package define, as the desk's step names it; the literal is the older spelling. */
-    const dataWalks = /Push "\$APPDATA\\(?:etiuda-studio|\$\{APP_PACKAGE_NAME\})\\\$R2"\r?\n\s*Call un\.etiudaRemoveTree/.test(macro(NSH, "studioRemoveUserDataSection"));
+    const dataWalks = /Push "\$APPDATA\\(?:etiuda-studio|\$\{APP_PACKAGE_NAME\})\\\$R2"\r?\n\s*Call un\.etiudaRemoveTree/.test(macro(NSH, "studioDataClear"));
     ok(rs.length === 0 && dataWalks && status.asItsOwnerPatched === true,
       "14b no RMDir /r runs over anything but the installer's own $PLUGINSDIR: Studio's Remove my data, the install folder and"
       + " the template's --delete-app-data removal go through the walk: " + JSON.stringify(rs));
@@ -875,8 +891,11 @@ ok(P.uninstallContextFault(contextCut) !== "", "6b a script that never switches 
     /* The Finish page's Run step, the template's own line copied into customFinishPage: it opens the shortcut the installer wrote ($launchLink),
        never a program by name, and 18b holds the copy equal to the template's. Only that line, exactly. */
     const START_APP = '${StdUtils.ExecShellAsUser} $0 "$launchLink" "open" "$1"';
+    /* The hand-off's run (14a, handoffLines): $R0 is the UninstallString that account's HKCU holds, which the template writes as
+       the uninstaller's full path in quotes, run as that account without administrator rights. Only that line, held as 14a holds it. */
+    const handoffRuns = files => handoffLines(files[CUT] || "");
     const unnamed = files => {
-      const out = [];
+      const out = [], handoff = handoffRuns(files);
       for (const [f, text] of Object.entries(files)) String(text).split(/\r?\n/).forEach((raw, i) => {
         const l = raw.trim();
         if (!l || /^[#;]/.test(l) || /^!(define|macro)\b/.test(l) || !RUNS.test(l)) return;
@@ -885,6 +904,7 @@ ok(P.uninstallContextFault(contextCut) !== "", "6b a script that never switches 
         const cmd = after.replace(/^`/, "").replace(/`.*$/, "");
         const first = (/^("[^"]*"|'[^']*'|\S+)/.exec(cmd) || [""])[0];
         if ((f === PAGES && asUserRuns.nsh.has(i + 1) || f === CUT && asUserRuns.hooks.has(i + 1)) && /^"?\$R4"?$/i.test(first)) return;
+        if (f === CUT && handoff.has(i + 1) && l === "Exec `$R0 /currentuser /S /KEEP_APP_DATA`") return;
         const progs = [first];
         if (/\\cmd\.exe"?$/i.test(first)) {
           const rest = cmd.slice(first.length);
@@ -915,6 +935,19 @@ ok(P.uninstallContextFault(contextCut) !== "", "6b a script that never switches 
       "14e control: a program in a folder its user can write, from Studio's own file, reads red");
     ok(NSH.includes(START_APP) && unnamed(own(NSH.replace(START_APP, START_APP.replace('"$launchLink"', '"x.exe"')), HOOKS)).length === 1,
       "14e control: the Run step's launch line given any other program reads red");
+    ok(unnamed(own(NSH, HOOKS.replace("    ${AndIfNot} ${UAC_IsAdmin}\n      DeleteRegValue HKCU", "      DeleteRegValue HKCU"))).length === 1,
+      "14e control: the hand-off's run of the program HKCU names, no longer held to an account without administrator rights, reads red");
+
+    /* 14f: the template's own reading of --delete-app-data, whose section would take the roaming folder whole after Studio's data
+       step and as the elevated account, is held off by the patch tool's row under the define Studio's uninstaller pass carries;
+       customUnInit reads the flag for Studio's own step (tests/uninstaller-page.mjs uw10). */
+    const flagSets = (tpl, nsh) => live(tpl, nsh, HOOKS).filter(({ f, l }) => f === "uninstaller.nsh" && l === 'StrCpy $isDeleteAppData "1"').length;
+    const passDefines = /\n!ifdef BUILD_UNINSTALLER\n[ \t]*!define ETIUDA_OWN_DELETE_APP_DATA\n!endif\n/.test("\n" + NSH);
+    ok(flagSets(T, NSH) === 0 && passDefines && status.ownDataFlagPatched === true,
+      "14f the template's --delete-app-data reading never compiles into Studio's uninstaller, so its section takes nothing: "
+      + JSON.stringify({ live: flagSets(T, NSH), passDefines, ownDataFlagPatched: status.ownDataFlagPatched }));
+    ok(flagSets(T, NSH.replace(/!define ETIUDA_OWN_DELETE_APP_DATA\b/, "!define ETIUDA_OWN_DELETE_APP_DATA_GONE")) === 2,
+      "14f control: the define gone from Studio's include, the template's reading compiles again and reads red");
   }
 }
 
@@ -1142,7 +1175,8 @@ ok(P.uninstallContextFault(contextCut) !== "", "6b a script that never switches 
 
   /* 16f. Where the swap's macros live: in the installer compile alone, after customUnInstall, inside the pinned cut. */
   const placed = nsh => {
-    const un = at(nsh, "\n!macro customUnInstall\n"), block = at(nsh, "\n!ifndef BUILD_UNINSTALLER\n!define ETIUDA_STAGE_SUFFIX");
+    /* The stage's and the file list's names are the uninstaller's too, defined before the block; the block opens on its walk's root. */
+    const un = at(nsh, "\n!macro customUnInstall\n"), block = at(nsh, "\n!ifndef BUILD_UNINSTALLER\nVar etiudaWalkRoot");
     const last = at(nsh, "\n!macro etiudaDropAside\n"), end = last < 0 ? -1 : nsh.indexOf("\n!endif\n", last);
     const fn = at(nsh, "\nFunction etiudaDropOldFiles\n");
     return un > -1 && block > un && end > block && (fn < 0 || (fn > block && fn < end)) && ["etiudaTrimSlashes", "etiudaFailBox", "etiudaStageAbort", "etiudaStageBegin", "etiudaStageEnd",
@@ -1150,7 +1184,7 @@ ok(P.uninstallContextFault(contextCut) !== "", "6b a script that never switches 
       .every(n => { const i = at(nsh, "\n!macro " + n + "\n") > -1 ? at(nsh, "\n!macro " + n + "\n") : at(nsh, "\n!macro " + n + " "); return i > block && i < end; });
   };
   ok(placed(HOOKS), "16f the swap's macros are defined for the installer compile alone, after customUnInstall, in the pinned cut");
-  ok(!placed(HOOKS.replace("\n!ifndef BUILD_UNINSTALLER\n!define ETIUDA_STAGE_SUFFIX", "\n!define ETIUDA_STAGE_SUFFIX")),
+  ok(!placed(HOOKS.replace("\n!ifndef BUILD_UNINSTALLER\nVar etiudaWalkRoot", "\nVar etiudaWalkRoot")),
     "16f control: the block compiled into the uninstaller too reads red");
 
   /* 16g. The gate looks where the installer writes, and IT is told what an upgrade now does. */
@@ -1478,6 +1512,7 @@ ok(P.uninstallContextFault(contextCut) !== "", "6b a script that never switches 
       if (op === "${Else}" || op === "!else") { const f = frames[frames.length - 1]; f.v = f.on && !f.v; continue; }
       if (op === "${EndIf}" || op === "!endif") { frames.pop(); continue; }
       if (op === "!ifmacrodef") { frames.push({ v: t.slice(1).filter(x => x !== "&").every(x => (w.macros || []).includes(x)), on }); continue; }
+      if (op === "!ifdef") { frames.push({ v: t.slice(1).filter(x => x !== "&").every(x => (w.defines || []).includes(x)), on }); continue; }
       if (!on) continue;
       if (op === "!insertmacro" && (w.expand || []).includes(t[1])) {
         if (!(w.macros || []).includes(t[1])) throw new Error("no macro " + t[1]);
@@ -1567,7 +1602,10 @@ ok(P.uninstallContextFault(contextCut) !== "", "6b a script that never switches 
     "16m control: the refusal taken out, the only copy then removed with the copy aside, reads red");
 
   /* 16n. The running Studio is asked to close through a copy of the program the run can reach, and no program a non-administrator
-     may write runs elevated (repairs 3 and 3b). */
+     may write runs elevated (repairs 3 and 3b). An installer started elevated, and an uninstaller with administrator rights, start
+     no program at all: the taskkill after the segment closes the copy by its process. This tree's cut defines the stage's names and
+     etiudaAskClose, so its installer and uninstaller are the cases below that carry them; a script without UAC.nsh asks through
+     $INSTDIR's program alone. */
   const closeSeg = nsh => {
     const m = code(macro(nsh, "customCheckAppRunning"));
     const own = at(m, "/FI \"USERNAME eq %USERNAME%\" /FI \"IMAGENAME eq");
@@ -1581,6 +1619,7 @@ ok(P.uninstallContextFault(contextCut) !== "", "6b a script that never switches 
     const seg = closeSeg(nsh);
     if (!seg) return false;
     const swap = ["etiudaAskClose", "_UAC_IsInnerInstance", "etiudaStageBegin", "etiudaAsUser"], expand = ["etiudaAskClose"];
+    const defs = ["ETIUDA_ASIDE_SUFFIX", "UAC_IsAdmin"];
     const V = { $INSTDIR: "N", $R4: "", $R8: "", $R9: "msg", $etiudaStage: "N.setup-staging", $0: "" };
     const plainV = { $INSTDIR: "N", $R4: "", $R8: "", $R9: "msg", $0: "" };
     const stage = withApp("N.setup-staging");
@@ -1600,16 +1639,29 @@ ok(P.uninstallContextFault(contextCut) !== "", "6b a script that never switches 
         emptyKey: asked(run({ V, macros: swap, inner: true, outer: true, reg: {} }, { files: ["\\Etiuda Studio.exe"] })),
         noMacro: asked(run({ V: plainV, macros: [] }, withApp("N"))),
         noMacroMoved: asked(run({ V: plainV, macros: [], reg: { HKCU: "U" } }, withApp("U"))),
+        elevated: asked(run({ V, macros: swap, defines: defs, admin: true }, join(withApp("N"), stage))),
+        elevatedMoved: asked(run({ V, macros: swap, defines: defs, admin: true, reg: { HKCU: "U" } }, join(withApp("U"), stage))),
+        innerAdmin: asked(run({ V, macros: swap, defines: defs, admin: true, inner: true, outer: true, reg: { HKCU: "U" } }, join(withApp("N"), withApp("U"), stage))),
+        uninstaller: asked(run({ V: plainV, macros: ["_UAC_IsAdmin"], defines: defs }, withApp("N"))),
+        uninstallerAdmin: asked(run({ V: plainV, macros: ["_UAC_IsAdmin"], defines: defs, admin: true }, withApp("N"))),
+        noStageAdmin: asked(run({ V: plainV, macros: ["_UAC_IsAdmin"], defines: ["UAC_IsAdmin"], admin: true }, withApp("N"))),
       };
     } catch (e) { return false; }
     return kept && r.inPlace === "N\\Etiuda Studio.exe" && r.moved === "N.setup-staging\\Etiuda Studio.exe"
       && r.toAllUsers === "U\\Etiuda Studio.exe (as the person)" && r.innerInPlace === "N\\Etiuda Studio.exe (as the person)"
       && r.innerStale === "N.setup-staging\\Etiuda Studio.exe (as the person)" && r.unreached === "" && r.emptyKey === ""
-      && r.noMacro === "N\\Etiuda Studio.exe" && r.noMacroMoved === "";
+      && r.noMacro === "N\\Etiuda Studio.exe" && r.noMacroMoved === ""
+      && r.elevated === "" && r.elevatedMoved === "" && r.innerAdmin === "N\\Etiuda Studio.exe (as the person)"
+      && r.uninstaller === "N\\Etiuda Studio.exe" && r.uninstallerAdmin === "" && r.noStageAdmin === "N\\Etiuda Studio.exe";
   };
   ok(closesThrough(NSH), "16n --update-close goes, in the inner instance of an all-users install, from the unelevated one as the person"
     + " ($INSTDIR's program, else the one that person's HKCU names, else the staged one; nothing where it cannot be reached); in any other"
-    + " run through $INSTDIR's program, else the staged one, never HKCU's; and without the macro through $INSTDIR's alone");
+    + " run through $INSTDIR's program, else the staged one, never HKCU's; the uninstaller, and a script without the macro, through"
+    + " $INSTDIR's alone; an installer started elevated, and the uninstaller with administrator rights, through none");
+  ok(!closesThrough(NSH.replace("  ${Else}\n    ${IfNot} ${UAC_IsAdmin}\n      ${If} $R4 == \"instdir\"", "  ${Else}\n    ${IfNot} 1 = 0\n      ${If} $R4 == \"instdir\"")),
+    "16n control: an installer started elevated asking through $INSTDIR's program again reads red");
+  ok(!closesThrough(NSH.replace("            ${If} ${UAC_IsAdmin}\n              StrCpy $R4 \"\"\n", "            ${If} 1 = 0\n              StrCpy $R4 \"\"\n")),
+    "16n control: the uninstaller with administrator rights asking through $INSTDIR's program again reads red");
   ok(!closesThrough(NSH.replace("    !insertmacro etiudaAsUser etiudaAskCloseRun\n", "    !insertmacro etiudaAskCloseRun\n")),
     "16n control: the HKCU program run in the elevated instance, as f4cc93fb did (board 995's class), reads red");
   ok(!closesThrough(NSH.replace("        !ifmacrodef etiudaAskClose & _UAC_IsInnerInstance\n          !insertmacro etiudaAskClose\n        !else\n", "        !insertmacro etiudaAskClose\n        !ifmacrodef etiudaAskClose_none\n")),
@@ -2160,7 +2212,9 @@ function turnTemplates() {
   return out;
 }
 {
-  const T = fs.readFileSync(T18_FILE, "utf8"), TPL = turnTemplates();
+  /* Cancel's function is the pin's, in the macro its customHeader compiles into this installer: read beside Studio's own file. */
+  const CATCH_ALL = (/^!macro etiudaCatchAllFunctions[^\n]*\n[\s\S]*?\n!macroend/m.exec(fs.readFileSync(path.join(ROOT, "engine", "pinned", ".installer-hooks.nsh"), "utf8")) || [""])[0];
+  const T = fs.readFileSync(T18_FILE, "utf8") + "\n" + CATCH_ALL + "\n", TPL = turnTemplates();
   const r = turnExits(T, TPL);
   const say = (k) => r.rows[k].ok ? "ok" : (r.rows[k].fn ? r.rows[k].fn + ": " : "") + r.rows[k].why;
   ok(r.rows.finish.ok, "18b Finish, Run ticked or not: the page's LEAVE kills the timer before anything that pumps (" + say("finish") + ")");

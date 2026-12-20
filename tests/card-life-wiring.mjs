@@ -56,19 +56,19 @@ const PAGE_WORDS = ["Active {N}", "Retired {N}", "All {N}", "retired", "Retire",
   "Retired in this draft. Once the draft is published, the desks keep it out of sight, together with its stars, own edits and counts, until it is restored.",
   "History", "From the published revisions in the archive, as far back as the first.",
   "added", "title", "text", "restored", "details", "“{NOTE}”", "Compare", "Restore this text",
-  "Deleted the card “{TITLE}”.", "Card history: {TITLE}", "Pick any two revs to compare them in the Archive's table.",
+  "Deleted the reply “{TITLE}”.", "Reply history: {TITLE}", "Pick any two revs to compare them in the Archive's table.",
   "Restore the text of rev {N}",
   "It comes back as a new change in the draft. Nothing in the archive changes.",
   "Restore to the draft…", tableSaid("Restore rev {R} to the draft?").en, tableSaid("Restore this revision to the draft?").en,
   tableSaid("The draft takes this revision's").en,
   "The next Publish sends it out as revision {N}.",
   "Nothing in the archive changes, and every revision already published stays as it is.",
-  "The restore can be undone from Changes, even after a later edit: the draft comes back as it was just before the restore, its unpublished changes included.",
+  "The restore can be undone from the list of changes in the Publish window, even after a later edit: the draft comes back as it was just before the restore, its unpublished changes included.",
   "Restored rev {R} ({EDITION}) to the draft.", "Restored revision {EDITION} to the draft.",
   "The draft already holds this revision's content."];
-const REFUSALS = ["Studio no longer remembers the deleted card, so the deletion cannot be undone",
-  "the catalog has changed since the card was deleted, so the deletion can no longer be undone",
-  "revision {E} holds no card {ID}, so there is no text in it to restore"];
+const REFUSALS = ["Studio no longer remembers the deleted reply, so the deletion cannot be undone",
+  "the catalog has changed since the reply was deleted, so the deletion can no longer be undone",
+  "revision {E} holds no reply {ID}, so there is no text in it to restore"];
 const ACTS_NEW = ["card-view", "card-retire", "card-restore", "card-undo", "hist-compare", "hist-restore",
   "hist-pick", "hist-back", "arch-restore", "arch-restore-go"];
 

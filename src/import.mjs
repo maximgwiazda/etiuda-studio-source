@@ -136,11 +136,29 @@ function sibling(dir, name, keyCol, valCol) {
   if (!all.length || !all.some(used))
     throw refuse("{FILE}, beside the imported file, is empty. Fill it in or move it to another folder, then import again. Without it, the imported file is read on its own.",
       { FILE: name });
-  const t = table(text, delim);
+  const t = table(text, delim, name);
   const out = new Map();
   t.rows.forEach(r => {
     const k = cellText(r[keyCol] || "");
     if (k) out.set(k, cellText(r[valCol] == null ? "" : r[valCol]));
+  });
+  return out;
+}
+
+/* BOTH FORMS OF EACH SCENARIO, where intents.csv carries a topic_<primary> column (src/export-csv.mjs writes one where a scenario
+   has a nominative): a Map from the name the rows use, the primary instrumental or else the primary nominative, to
+   { clause, topic } by language. null where there is no such column, so an older pile is read as before. */
+function scenarioForms(dir, primary, codes) {
+  const p = path.join(dir, "intents.csv");
+  if (!fs.existsSync(p)) return null;
+  const text = decode(fs.readFileSync(p)).text;
+  const t = table(text, delimiterOf(text), "intents.csv");
+  if (!t.head.includes("topic_" + primary)) return null; /* plant:csv-read-nominative */
+  const out = new Map();
+  t.rows.forEach(r => {
+    const form = (field) => codes.reduce((o, code) => { const v = cellText(r["" + field + "_" + code] || ""); if (v) o[code] = v; return o; }, {});
+    const clause = form("clause"), topic = form("topic"), key = clause[primary] || topic[primary];
+    if (key && !out.has(key)) out.set(key, { clause, topic });
   });
   return out;
 }
@@ -276,17 +294,9 @@ function awaitingOver(catalog, base, lintCatalog, builtIn, contentHash) {
   const rows = [], notes = [], classed = new Set();
   const row = (code, cards, lines) => {
     const n = cards == null
-      ? noteOf("this draft is waiting for its {LANG} text: the catalog declares {LANGS}, and the"
-          + " engine says \"{SAYS}\"."
-          + " A language beyond the first is optional, so the import stands as it is and the"
-          + " gap is shown here once rather than on every card. It publishes as it stands, and what is"
-          + " still missing is counted on the publish cover and in the release notes.",
+      ? noteOf("this draft is waiting for its {LANG} text: the catalog declares {LANGS}, and the engine says \"{SAYS}\". A language beyond the first is optional, so the import stands as it is and the gap is shown here once rather than on every reply. It publishes as it stands, and what is still missing is counted on the publish cover and in the release notes.",
           { LANG: langFrame(code), LANGS: declaredList, SAYS: String(lines[0]) })
-      : noteOf("this draft is waiting for its {LANG} text: the catalog declares {LANGS}, and cards"
-          + " lacking {LANG}: {N} of {TOTAL}."
-          + " A language beyond the first is optional, so the import stands as it is and the"
-          + " gap is shown here once rather than on every card. It publishes as it stands, and what is"
-          + " still missing is counted on the publish cover and in the release notes.", /* plant:wf-tail */
+      : noteOf("this draft is waiting for its {LANG} text: the catalog declares {LANGS}, and replies lacking {LANG}: {N} of {TOTAL}. A language beyond the first is optional, so the import stands as it is and the gap is shown here once rather than on every reply. It publishes as it stands, and what is still missing is counted on the publish cover and in the release notes.", /* plant:wf-tail */
           { LANG: langFrame(code), LANGS: declaredList, N: cards, TOTAL: nCards });
     rows.push({
       severity: "awaiting", lang: code, cards, engineFindings: lines.length, sample: lines[0],
@@ -413,7 +423,7 @@ function lintBlock(engineLint, awaits) {
 }
 
 const FIELD_WORD = {
-  title: "Title", body: "Text", shelf: "Categories", requests: "Intents",
+  title: "Title", body: "Text", shelf: "Categories", requests: "Scenarios",
   role: "Who", id: "Identifier", keys: "Keywords", k: "Keywords", note: "Note",
 };
 
@@ -473,9 +483,7 @@ async function importCsv(opts) {
   const src = examine({ buf, provider: o.provider || null });
   const dec = { encoding: src.encoding, replaced: src.replaced, offsets: src.offsets || [] };
   if (dec.encoding !== "utf-8")
-    note("warning", noteOf("the file is not valid UTF-8 and was read as {ENC}; byte sequences a"
-      + " UTF-8 reader would have replaced: {N}. Check the letters of any card that looked wrong"
-      + " before this catalog goes out", { ENC: dec.encoding,
+    note("warning", noteOf("the file is not valid UTF-8 and was read as {ENC}; byte sequences a UTF-8 reader would have replaced: {N}. Check the letters of any reply that looked wrong before this catalog goes out", { ENC: dec.encoding,
         N: dec.offsets.length ? dec.offsets.join(", ") : dec.replaced }));
   const isTableTwice = n => (n.said && n.said.frame && n.said.frame.startsWith("Some names appear more than once in the heading row"))
     || (typeof n.what === "string" && n.what.startsWith("Some names appear more than once in the heading row"));
@@ -567,10 +575,7 @@ async function importCsv(opts) {
         + " was kept, so either the heading or the content is wrong and only a person can say"
         + " which", { NAME: JSON.stringify(header), CODE: code, READS: said.verdict }));
     if (header && filled < t.rows.length)
-      note("warning", noteOf("rows with no {CODE} text in {NAME}: {MISSING} of {TOTAL};"
-        + " the engine refuses a card with no text in a language the"
-        + " catalog declares, so those cards will fail the checks until"
-        + " they are filled or {CODE} is dropped",
+      note("warning", noteOf("rows with no {CODE} text in {NAME}: {MISSING} of {TOTAL}; the engine refuses a reply with no text in a language the catalog declares, so those replies will fail the checks until they are filled or {CODE} is dropped",
         { CODE: code, NAME: JSON.stringify(header), MISSING: t.rows.length - filled,
           TOTAL: t.rows.length }), code);
     return { code, column: header, rows: filled, detected: said.verdict,
@@ -586,8 +591,7 @@ async function importCsv(opts) {
 
   const idCol = one("id"), shelfCol = one("shelf"), reqCol = one("requests"), roleCol = one("role");
   const keysCol = one("keys");
-  if (!shelfCol) note("warning", noteOf("no column names a category, so every card lands on"
-    + " one shelf"));
+  if (!shelfCol) note("warning", noteOf("no column names a category, so every reply lands on one shelf"));
 
   const catLabels = sibling(dir, "categories.csv", "key", "label");
   const declaredClauses = sibling(dir, "intents.csv", "clause_" + primary, "clause_" + primary);
@@ -601,6 +605,7 @@ async function importCsv(opts) {
     ? others.map(code => [code, sibling(dir, "categories.csv", "key", "label_" + code)]) : [];
   const otherClauses = declaredClauses
     ? others.map(code => [code, sibling(dir, "intents.csv", "clause_" + primary, "clause_" + code)]) : [];
+  const formsOf = declaredClauses || fs.existsSync(path.join(dir, "intents.csv")) ? scenarioForms(dir, primary, [primary].concat(others)) : null;
 
   const seenIds = new Map();
   /* The engine's own rule for a taken id, and the engine's own reason: handing the second
@@ -647,8 +652,7 @@ async function importCsv(opts) {
        lose a card, and a shelf labelled with its key is visibly wrong rather than invisibly
        absent. */
     const orphan = shelfOrder.filter(k => !catLabels.has(k));
-    orphan.forEach(k => note("warning", noteOf("cards are filed under the category key {KEY}, which categories.csv does not declare. The "
-      + "category was created and named {KEY}, which it shows until it is renamed",
+    orphan.forEach(k => note("warning", noteOf("replies are filed under the category key {KEY}, which categories.csv does not declare. The category was created and named {KEY}, which it shows until it is renamed",
       { KEY: JSON.stringify(k) })));
     const unused = Array.from(catLabels.keys()).filter(k => !shelfOrder.includes(k));
     if (unused.length) note("note", noteOf("category keys in categories.csv used by no row, so no category was made for them: {N} ({LIST}). "
@@ -664,14 +668,21 @@ async function importCsv(opts) {
   clauseOrder.forEach(cl => {
     const c = claim(F.tagId(cl), "request " + cl);
     requestOf[cl] = c.id;
+    const both = formsOf && formsOf.get(cl);
+    if (both) {
+      const tag = { id: c.id, kind: "request" };
+      if (Object.keys(both.clause).length) tag.clause = both.clause;
+      if (Object.keys(both.topic).length) tag.topic = both.topic;
+      tags.push(tag);
+      return;
+    }
     const clause = {}; clause[primary] = cl;
     otherClauses.forEach(([code, m]) => { if (m.get(cl)) clause[code] = m.get(cl); });
     tags.push({ id: c.id, kind: "request", clause });
   });
   if (declaredClauses) {
     const unused = Array.from(declaredClauses.keys()).filter(k => !clauseOrder.includes(k));
-    if (unused.length) note("note", noteOf("intent clauses declared in intents.csv that no row"
-      + " names: {N} ({LIST}{MORE})", {
+    if (unused.length) note("note", noteOf("scenario instrumentals declared in intents.csv that no row names: {N} ({LIST}{MORE})", {
         N: unused.length,
         LIST: unused.slice(0, 6).join("; "),
         MORE: unused.length > 6 ? { frame: ", and the rest: {M}", vars: { M: unused.length - 6 } } : "",
@@ -695,8 +706,11 @@ async function importCsv(opts) {
        minted as c-imported-<title>, freezing the fallback shelf's word into every identity. */
     /* A CALLER THAT MEANS THE ROW AS A NEW CARD IN A CATALOG IN USE hands a mint of its own (a
        sheet brought back by id, C09); the command line and the wizard mint from the title as ever. */
-    const wanted = F.idOk(ownOk) ? ownOk
+    /* A ROW WHOSE ID, ITS OWN OR THE ONE MINTED FOR IT, IS A CARD THE CATALOG IT LANDS IN ALREADY HOLDS (o.taken) takes a fresh id
+       (o.fresh) where the caller means every row as a new card: kept, the id would make the row a change to that card. */
+    const asked = F.idOk(ownOk) ? ownOk
       : (typeof o.mintId === "function" ? o.mintId() : F.cardId((shelfCol ? shelfKey + "-" : "") + titleRaw));
+    const wanted = o.taken && o.taken.has(asked) && typeof o.fresh === "function" ? o.fresh() : asked;
     const c = claim(wanted, "card at row " + r.__row);
     if (c.collided) note("error", noteOf("row {ROW} claims the id {TAKEN}, which is taken; it was"
       + " given {ID} so the file still loads, but two rows asking for one identity is a merge"
@@ -747,9 +761,7 @@ async function importCsv(opts) {
      named, which is enough to see what kind of id the file carries. */
   /* THE COUNT AFTER A COLON, where Polish can say it (src/refusal.mjs); the rows named after it
      are the file's own values and are not words. */
-  if (lostIds.length) note("warning", noteOf("rows whose id is not 3 to 64 of a-z, 0-9 and the"
-    + " hyphen, each given a new one under which every desk files that card from now on: {N}."
-    + " The first of them: {FIRST}", { N: lostIds.length,
+  if (lostIds.length) note("warning", noteOf("rows whose id is not 3 to 64 of a-z, 0-9 and the hyphen, each given a new one under which every desk files that reply from now on: {N}. The first of them: {FIRST}", { N: lostIds.length,
       FIRST: lostIds.slice(0, 3).map(x => x.row + " " + JSON.stringify(x.own) + " -> " + x.id)
         .join(", ") }));
 
@@ -759,12 +771,10 @@ async function importCsv(opts) {
     ref: c.id, shelf: c.shelf,
     title: (c.title || {})[primary] || "", body: (c.body || {})[primary] || "",
   })), F.slug);
+  if (dups.skipped) note("warning", dups.skipped);
   dups.exact.forEach(d => note("error", d.on === "body"
-    ? noteOf("card {TWIN} has the same text as {OF}, ignoring letter case, accents and punctuation. Both are "
-      + "imported as separate cards. If they are one answer, they can be merged", { TWIN: d.twin, OF: d.of })
-    : noteOf("cards {TWIN} and {OF} share one title in one category, ignoring letter case, accents and "
-      + "punctuation. Both are imported as separate cards and look alike at the desk until one is "
-      + "retitled or the two are merged",
+    ? noteOf("reply {TWIN} has the same text as {OF}, ignoring letter case, accents and punctuation. Both are imported as separate replies. If they are one reply, they can be merged", { TWIN: d.twin, OF: d.of })
+    : noteOf("replies {TWIN} and {OF} share one title in one category, ignoring letter case, accents and punctuation. Both are imported as separate replies and look alike at the desk until one is retitled or the two are merged",
       { TWIN: d.twin, OF: d.of })));
   dups.near.forEach(d => note("warning", noteOf("near duplicate: {TWIN} and {OF} score title"
     + " {TITLE}, body {BODY} against thresholds {T1} and {T2} ({ON})", { TWIN: d.twin, OF: d.of,
@@ -781,9 +791,7 @@ async function importCsv(opts) {
     return Array.from(out.entries()).map(([token, n]) => ({ token, n }))
       .sort((a, b) => b.n - a.n || a.token.localeCompare(b.token));
   };
-  byToken(flagged).forEach(x => note("warning", noteOf("the platform placeholder {TOKEN} has no"
-    + " engine equivalent and was left in the text exactly as it stands, {USES}; a card carrying"
-    + " it shows it to the customer", { TOKEN: x.token,
+  byToken(flagged).forEach(x => note("warning", noteOf("the platform placeholder {TOKEN} has no engine equivalent and was left in the text exactly as it stands, {USES}; a reply carrying it shows it to the customer", { TOKEN: x.token,
       USES: counted(x.n, "{N} use", "{N} uses") })));
 
   /* ---- the draft ------------------------------------------------------------------------- */
@@ -825,16 +833,8 @@ async function importCsv(opts) {
        which is where somebody works through them. The note is what tells them to look. */
     const vars = { K: bagRows.length, C: cards.length, W: bagWords, O: bagOnlyWords };
     note("note", bagRepeats.length
-      ? noteOf("cards with search keywords: {K} of {C}. Keywords in all: {W}; found nowhere in"
-          + " the card's own title, body, note or category label: {O}. Only those add anything: every"
-          + " other keyword repeats a word the card already says, and the card is found without it."
-          + " Cards whose keywords only repeat the card, and could be emptied with"
-          + " nothing lost: {R}."
-          + " The keywords found only there are content, and content belongs in the card's text.", { ...vars, R: bagRepeats.length })
-      : noteOf("cards with search keywords: {K} of {C}. Keywords in all: {W}; found nowhere in"
-          + " the card's own title, body, note or category label: {O}. Only those add anything: every"
-          + " other keyword repeats a word the card already says, and the card is found without it."
-          + " The keywords found only there are content, and content belongs in the card's text.", vars));
+      ? noteOf("replies with search keywords: {K} of {C}. Keywords in all: {W}; found nowhere in the reply's own title, text, note or category label: {O}. Only those add anything: every other keyword repeats a word the reply already says, and the reply is found without it. Replies whose keywords only repeat the reply, and could be emptied with nothing lost: {R}. The keywords found only there are content, and content belongs in the reply's text.", { ...vars, R: bagRepeats.length })
+      : noteOf("replies with search keywords: {K} of {C}. Keywords in all: {W}; found nowhere in the reply's own title, text, note or category label: {O}. Only those add anything: every other keyword repeats a word the reply already says, and the reply is found without it. The keywords found only there are content, and content belongs in the reply's text.", vars));
   }
 
   /* ---- the engine's own lint over the draft ---------------------------------------------- */
@@ -917,8 +917,9 @@ async function importCsv(opts) {
     pin: Engine.pin().commit,
   };
   /* `rowNumbers` are the sheet's own row numbers, `ownIds` the ids it wrote and `ownShelves` the category
-     keys it wrote (blank where it wrote none), one per card in the draft's order. */
-  return { catalog, report, stem, rowNumbers: t.rows.map(r => r.__row),
+     keys it wrote (blank where it wrote none), one per card in the draft's order; `twiceHeaded` the headings
+     more than one column carries, of which only the last column was read. */
+  return { catalog, report, stem, rowNumbers: t.rows.map(r => r.__row), twiceHeaded: t.duplicateHeaders.slice(),
            ownIds: t.rows.map(r => String(idCol ? (r[idCol] || "") : "").trim()),
            ownShelves: t.rows.map(r => String(shelfCol ? (r[shelfCol] || "") : "").trim()) };
 }

@@ -92,7 +92,11 @@ async function main(argv) {
     /* ---- 1. the five the program already toggles -------------------------------------------- */
     for (const sel of OWN) {
       const r = await run(PROBE, sel);
-      check(!r.missing && r.shown.rects >= 1 && r.shown.display !== "none"
+      /* #chrome takes no box of its own (display:contents), so shown it has no rect: its
+         display is what proves the attribute is not what hides it, and "none" is what does. */
+      const boxless = sel === "#chrome";
+      check(!r.missing && (boxless ? r.shown.display === "contents" && r.shown.rects === 0
+              : r.shown.rects >= 1 && r.shown.display !== "none")
             && r.gone.rects === 0 && r.gone.display === "none",
         "1 " + sel + " has a box without the attribute and none with it: "
         + (r.missing ? "the element is not in the page"

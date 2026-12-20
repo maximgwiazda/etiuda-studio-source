@@ -23,14 +23,14 @@
  *   mk5   an empty reply of a card of alternatives: that reply's box described by the finding, the first not; the Reply label waved
  *   mk6   a Category finding stands on the Category head in place of its summary, shut and open
  *   mk7   an Intents finding stands on the Intents head in place of its summary, shut and open
- *   mk8   the terminus stands on the Next cards head while it is shut; open, the head says its summary and the fold holds the line
+ *   mk8   a card with nothing after it carries no terminus: the Next cards head says its summary, shut and open, and the fold no line
  *   mk9   a finding that names no field stands on the window's head beside the card's name, and Content shut does not count it
  *   mk10  a likely commitment keeps the margin's wave and its bubble with Mark as a commitment; on the other language's tab, its own
  *         language's tab is waved; Content shut counts it
  *   mk11  a card with no finding carries no mark anywhere, while other cards hold findings
- *   mk12  the Checks list's Jump lands on the marks: a Category finding opens that fold and focuses the category, a body finding opens
+ *   mk12  a finding's Jump lands on the marks: a Category finding opens that fold and focuses the category, a body finding opens
  *         a shut Content on the finding's language and focuses that box
- *   mk13  on a card of alternatives, the Checks list's Jump lands on the reply its finding names: an unknown variable in the third
+ *   mk13  on a card of alternatives, Review's Mend lands on the reply its finding names: an unknown variable in the third
  *         reply on the third, and an empty second reply, Content shut, opens Content on the second
  *   mk14  one findings bubble a window, shown untouched: on the first box holding findings, and on the box in hand where it holds them
  *   mk15  a language with a model's draft waiting keeps the Title label's wave
@@ -241,7 +241,7 @@ async function main(argv) {
 
   /* ---- mk5: an empty reply ---- */
   const h5 = await open(A.alt, "en");
-  check(/aria-description="Finding: reply.2.is empty/.test(box(h5, "en", 1)) && !/reply.2.is empty/.test(box(h5, "en", 0)) && waved(h5, "r"),
+  check(/aria-description="Finding: box.2.is empty/.test(box(h5, "en", 1)) && !/box.2.is empty/.test(box(h5, "en", 0)) && waved(h5, "r"),
     "mk5 an empty reply's box is described by its finding, the first reply's not, and the Reply label is waved: "
     + J({ second: box(h5, "en", 1).slice(0, 200), first: box(h5, "en", 0).slice(0, 220), label: lab(h5, "r"), labs: (h5.match(/data-ck-lab="r"/g) || []).length }));
 
@@ -254,11 +254,11 @@ async function main(argv) {
   check(/intent link/.test(plain(head(h7, "intents"))) && /chip warn/.test(head(h7, "intents")) && /intent link/.test(plain(head(h7o, "intents"))),
     "mk7 an Intents finding stands on its head in place of its summary, shut and open: " + J({ shut: plain(head(h7, "intents")), open: plain(head(h7o, "intents")) }));
 
-  /* ---- mk8: the terminus ---- */
+  /* ---- mk8: no terminus ---- */
   const ends = (P.S.open.lint.rows || []).some((r) => r.card === A.end && r.kind === "ends");
   const h8 = await open(A.end, "en"), h8o = unfold("next");
-  check(ends && /terminus/i.test(plain(head(h8, "next"))) && plain(head(h8o, "next")) === "none" && /class="cn-end"/.test(h8o),
-    "mk8 the terminus stands on the Next cards head while shut; open, the head says none and the fold holds its line: "
+  check(!ends && plain(head(h8, "next")) === "none" && plain(head(h8o, "next")) === "none" && !/terminus|cn-end/i.test(h8 + h8o),
+    "mk8 a card with nothing after it carries no terminus: the Next cards head says none, shut and open, and the fold no line: "
     + J({ lint: ends, shut: plain(head(h8, "next")), open: plain(head(h8o, "next")), line: /class="cn-end"/.test(h8o) }));
 
   /* ---- mk9: no field ---- */
@@ -287,7 +287,7 @@ async function main(argv) {
     "mk11 a card with no finding carries no mark, its shut Content saying its languages, while other cards hold findings: "
     + J({ others, waves: (h11.match(/mg-w/g) || []).length, content: plain(head(h11s, "content")) }));
 
-  /* ---- mk12: the Checks list's Jump ---- */
+  /* ---- mk12: a finding's Jump ---- */
   await open(A.cat, "en");
   focusedSel.length = 0;
   await press("jump", { "data-id": A.cat, "data-sec": "cards", "data-fld": "shelf", "data-l": "" });
@@ -297,29 +297,27 @@ async function main(argv) {
   await press("jump", { "data-id": A.hrs, "data-sec": "cards", "data-fld": "body", "data-l": "pl" });
   const bodyOpen = !!win() && (win().folds || {}).content !== false, bodyLang = win() && win().lang, bodyFocus = focusedSel[focusedSel.length - 1] || "";
   check(catOpen && /\[data-f="shelf"\]/.test(catFocus) && bodyOpen && bodyLang === "pl" && /\[data-f="body"\]\[data-l="pl"\]/.test(bodyFocus),
-    "mk12 the Checks list's Jump opens the Category fold on its finding and focuses it, and a shut Content on the body's language, focusing that box: "
+    "mk12 a finding's Jump opens the Category fold on its finding and focuses it, and a shut Content on the body's language, focusing that box: "
     + J({ catOpen, catFocus, bodyOpen, bodyLang, bodyFocus }));
 
-  /* ---- mk13: the Jump on a card of alternatives ---- */
-  P.S.section = "lint"; P.paint();
-  const lintHtml = String(node("#main").innerHTML || "");
-  const rowOf = (id, has) => lintHtml.split("<tr").find((x) => x.indexOf('data-act="jump" data-id="' + id + '"') >= 0 && has.test(x)) || "";
-  const jumpOf = (row) => {
-    const b = (/<button[^>]*data-act="jump"[^>]*>/.exec(row) || [""])[0], a = {};
-    b.replace(/(data-[a-z]+)="([^"]*)"/g, (m, k, v) => { a[k] = v; return m; });
-    return a;
-  };
-  const jz = jumpOf(rowOf(A.three, /\{OLDZ\}/)), je = jumpOf(rowOf(A.alt, /reply.2.is empty/));
+  /* ---- mk13: Review's Mend on a card of alternatives ---- */
+  const rows13 = P.S.open.lint.rows || [];
+  const said13 = (r) => [r.what, r.why, r.said && JSON.stringify(r.said)].join(" ");
+  const fz = rows13.find((r) => r.card === A.three && /\{OLDZ\}/.test(said13(r))), fe = rows13.find((r) => r.card === A.alt && /box.2.is empty/.test(said13(r)));
+  const jumped = [], jump0 = P.ACTS.jump;
+  P.ACTS.jump = (el) => { const a = {}; ["data-id", "data-sec", "data-fld", "data-l", "data-rp"].forEach((k) => { a[k] = el.getAttribute(k); }); jumped.push(a); return jump0(el); };
+  const mend = async (r) => { P.S.stack = P.S.stack || { stale: false }; get("stkMend")({ kind: "check", finding: r }); await sleep(0); return jumped[jumped.length - 1] || {}; };
   await open(A.three, "en");
   focusedSel.length = 0;
-  await press("jump", jz);
+  const jz = fz ? await mend(fz) : {};
   const zFocus = focusedSel[focusedSel.length - 1] || "";
   await open(A.alt, "en"); shut("content");
   focusedSel.length = 0;
-  await press("jump", je);
+  const je = fe ? await mend(fe) : {};
+  P.ACTS.jump = jump0;
   const eOpen = !!win() && (win().folds || {}).content !== false, eFocus = focusedSel[focusedSel.length - 1] || "";
   check(jz["data-rp"] === "2" && /textarea\[data-rp="2"\]\[data-l="en"\]/.test(zFocus) && je["data-rp"] === "1" && eOpen && /textarea\[data-rp="1"\]\[data-l="en"\]/.test(eFocus),
-    "mk13 on a card of alternatives the Jump lands on the reply its finding names: the third's variable on the third, the empty second, Content shut, on the second with Content open: "
+    "mk13 on a card of alternatives Review's Mend lands on the reply its finding names: the third's variable on the third, the empty second, Content shut, on the second with Content open: "
     + J({ third: jz["data-rp"], zFocus, empty: je["data-rp"], eOpen, eFocus }));
 
   /* ---- mk14: one bubble a window ---- */
@@ -428,7 +426,7 @@ async function main(argv) {
       { mark: "ck-whole", leg: "mk2", rel: "ui/app.js", line: "      .find((p) => t);" },
       { mark: "ck-bubble", leg: "mk3", rel: "ui/app.js", line: "    if (!w || !w.id || w.ckAt !== ckKeyOf(l, i, t) || !list.length || pvOf(c)) return \"\";" },
       { mark: "ck-tip", leg: "mk2", rel: "ui/app.js", line: "    return '<span class=\"n\" data-ck-lab=\"' + (t ? \"t\" : \"r\") + '\">' + (p ? '<span class=\"mg-w lit\">' + esc(word) + \"</span>\" : esc(word)) + pill + \"</span>\";" },
-      { mark: "ck-jump-rp", leg: "mk13", rel: "ui/app.js", line: "          + '\" data-l=\"' + esc(r.go.lang) + '\"'" },
+      { mark: "ck-jump-rp", leg: "mk13", rel: "ui/app.js", line: "      at[\"data-rp\"] = null;" },
       { mark: "ck-shown", leg: "mk14", rel: "ui/app.js", line: "    void 0;" },
       { mark: "ck-ai-labs", leg: "mk15", rel: "ui/app.js", line: "      + \"\"" },
       { mark: "pv-tab", leg: "mk16", rel: "ui/app.js", line: "      void 0;" },

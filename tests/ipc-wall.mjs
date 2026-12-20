@@ -48,6 +48,8 @@ import { plantText } from "./plant-copy.mjs";
 import * as Sign from "../src/sign.mjs";
 import * as Store from "../src/team-store.mjs";
 import { seatEnv } from "./seated.mjs";
+import { ON_RELAY } from "./relay-team.mjs";
+import { dropEntry, dropWhere } from "./cache-drop.mjs";
 
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -259,11 +261,9 @@ async function loadShell(label, watch) {
   if (unc) {
     const srcRoot = path.join(ROOT, "src") + path.sep;
     const shellRoot = path.join(ROOT, "shell") + path.sep;
-    for (const key of Object.keys(require.cache)) {
-      if (key.startsWith(srcRoot) || key.startsWith(shellRoot)) delete require.cache[key];
-    }
+    dropWhere((key) => key.startsWith(srcRoot) || key.startsWith(shellRoot));
   }
-  delete require.cache[mainPath];
+  dropEntry(mainPath);
   require(mainPath);
   for (let i = 0; i < 1000 && !windows.length; i++) await new Promise((r) => setTimeout(r, 25));
   const event = () => ({
@@ -276,7 +276,7 @@ async function loadShell(label, watch) {
   };
   const done = () => {
     Module._load = load;
-    delete require.cache[mainPath];
+    dropEntry(mainPath);
     /* The junction goes by rmdir, which removes the link and never what it points at. */
     if (through) { try { realFs.rmdirSync(jump); } catch { /* left for the temp sweep */ } }
     for (const k of Object.keys(was)) {
@@ -1165,6 +1165,10 @@ async function iw8(mainPath) {
       lead: { keyId: keyDoc.keyId, public: keyDoc.public },
       catalogs: ["cat-orphan", "cat-listed"],
     });
+    /* A team is kept with its relay, or the act refuses it as none this Studio leads; the address starts no runner here. */
+    const kept = JSON.parse(fs.readFileSync(Store.teamsFile(shell.ud), "utf8").replace(/^\uFEFF/, ""));
+    kept.teams[teamId].relay = { rt: ON_RELAY.rt, url: ON_RELAY.url };
+    fs.writeFileSync(Store.teamsFile(shell.ud), JSON.stringify(kept, null, 1) + "\n");
     const hostile = hostileOf(shell.projects);
     fs.writeFileSync(path.join(hostile.away, "project.json"), JSON.stringify({ id: "cat-away", sealedTeam: teamId, folder: share }) + "\n");
     fs.writeFileSync(path.join(shell.projects, "project.json"), JSON.stringify({ id: "cat-root", sealedTeam: teamId, folder: share }) + "\n");

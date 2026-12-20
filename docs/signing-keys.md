@@ -16,19 +16,15 @@ has none and can keep one, and nothing points to another key: the folder holds n
 or broken, this Studio kept no team for it, and the project remembers no seal. That edition is
 the first one signed, and every desk offers your later editions as updates. Settings and the Desks
 screen also make one at a press. Where the folder's team trusts a key this computer has not got,
-Studio makes none: the publish cover and the Desks screen name that key and offer to restore it
-first.
+Studio makes none.
 
 **Studio never writes over a key.** A key already there, or a file it cannot read, is left exactly
 as it is, and there is no `--force`.
 
-**The backup copy is the one thing to keep.** It is a file saved wherever you choose, a USB stick or
-a drive someone you trust can reach, under a passphrase typed for it. **The passphrase is not
-stored and cannot be recovered.** With the copy and its passphrase, Restore brings the key back on
-a new computer, and every team key with it: each team file keeps a recovery copy of its team key
-sealed under the signing key. After Studio makes the key by itself, the first publish that lands
-suggests a backup copy, once; Settings offers one for as long as none exists, and once a desk is
-admitted the backup disc stands in the corner until one is made.
+**The key is kept with your account.** Studio keeps the signing key, the teams you lead and their keys in
+a copy of their own, sealed on your computer, and Etiuda's licence service keeps what opens that copy.
+This happens whatever the sync setting is. Signing in to Studio on another computer brings them there,
+and no file has to be kept. Studio makes a team only once the licence service and the copy hold the key.
 
 ## The ring
 
@@ -125,16 +121,14 @@ ring, which is why the second entry is added rather than substituted. In a team,
 
 ### The key is lost: the file is gone, or the computer is
 
-**Restore it from its backup copy:** Settings, Restore a backup, or the publish cover and the Desks
-screen, which name the key a team trusts and offer Restore first. The key comes back under this
-computer's sign-in, every team key with it, and every desk carries on as before.
+**Sign in to Studio with the same account.** The key comes back under that computer's sign-in, every team
+key with it, and every desk carries on as before.
 
-**With no backup copy, you cannot sign anything new with that key. Everything already published
-goes on verifying.** There is no recovery: the private half existed in one place, and no part of
-Studio can reconstruct it from the public half or from a signed catalog. Do what the previous case
-says. On a folder with no team, the next publish makes the new key by itself; on a folder whose
-team trusts the lost key, Studio makes none until you choose a new key yourself, since a new key
-there costs every desk its place in the team.
+**A key that never reached the account cannot be recovered.** That is the key of a Studio nobody was signed
+in to since it was made. Everything already published goes on verifying, and nothing new can be signed with
+it. Do what the previous case says. On a folder with no team, the next publish makes the new key by itself;
+on a folder whose team trusts the lost key, Studio makes none until you choose a new key yourself, since a
+new key there costs every desk its place in the team.
 
 ### The key is leaked
 

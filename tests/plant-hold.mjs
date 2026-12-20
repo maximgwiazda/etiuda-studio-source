@@ -41,7 +41,7 @@ import { jsLiterals } from "./js-literals.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const WATCH = ["src/relay.mjs", "src/invite.mjs", "src/studio.mjs"];
-const SKIP = new Set(["node_modules", ".git", "scratch", ".plant-hold", "engine"]);
+const SKIP = new Set(["node_modules", ".git", "scratch", ".plant-hold", "engine", "dist"]);
 
 let asserted = 0, failed = 0;
 function check(cond, line) {
@@ -1061,10 +1061,11 @@ export function plantMarkerReport(violations) {
    source. A mark that sits only in a comment, the tag some other proof lifts or prose about one, is not quoted and does
    not make a proof; nor does a "plant" property or a word like "how.plant", which are code and not a mark in a literal.
    Such a proof must read ETIUDA_PLANTS or PLANTS_OFF in its code, comments set aside, so a comment saying it honours the
-   switch does not pass; ETIUDA_PLANTS_COPY is another variable and does not count. This file is exempt: its marks are
+   switch does not pass; ETIUDA_PLANTS_COPY is another variable and does not count. A call of copyPlants in its code passes too:
+   plant-copy.mjs reads the switch for every plant it lifts, so a proof that plants through it honours it there. This file is exempt: its marks are
    fixtures for the marker guard above, not a lifted guard of the product. Files under tests/ ending .mjs, .js or .cjs. */
 const PLANT_MARK = /plant:(?:[A-Za-z0-9_-]|$)/;
-const READS = /\bETIUDA_PLANTS\b|\bPLANTS_OFF\b/;
+const READS = /\bETIUDA_PLANTS\b|\bPLANTS_OFF\b|\bcopyPlants\s*\(/;
 const PLANTS_OFF_SELF = "tests/plant-hold.mjs";
 export { jsLiterals };
 
@@ -1112,6 +1113,8 @@ function pk4() {
       "regex.mjs": ["const cut = src.replace(/\\r?\\n[^\\n]*" + Q + "lab-re[^\\n]*/g, \"\");\n", true],
       "deep/nested.cjs": ["const mark = '" + Q + "lab-nested';\n", true],
       "said-only.mjs": ["/* honours ETIUDA_PLANTS=off */\nconst mark = \"" + Q + "lab-said\";\n// PLANTS_OFF\n", true],
+      "via-copy.mjs": ["copyPlants({ plants: P });\nconst mark = \"" + Q + "lab-via\";\n", false],
+      "via-copy-said.mjs": ["// copyPlants(\nconst mark = \"" + Q + "lab-via-said\";\n", true],
       "copy-only.mjs": ["if (process.env.ETIUDA_PLANTS_COPY) {}\nconst mark = \"" + Q + "lab-copy\";\n", true],
       "reads.mjs": ["const PLANTS_OFF = process.env.ETIUDA_PLANTS === \"off\";\nconst mark = \"" + Q + "lab-reads\";\n", false],
       "reads-env.mjs": ["if (process.env.ETIUDA_PLANTS !== \"off\") run(\"/* " + Q + "lab-env */\");\n", false],

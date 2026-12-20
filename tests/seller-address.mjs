@@ -90,8 +90,8 @@ const throws = fn => { try { fn(); return ""; } catch (e) { return String(e && e
 const CASES = {};
 /* The seller's line as decided: the business's name, the NIP and the country, no address; each page's first paragraph after its title, unwrapped. */
 const SELLER = {
-  "license_en.txt": "Stardust Maxim Gwiazda, NIP 5242711262, Poland. This licence covers Etiuda and Etiuda Studio.",
-  "license_pl.txt": "Stardust Maxim Gwiazda, NIP 5242711262, Polska. Licencja obejmuje Etiudę i Etiudę Studio.",
+  "license_en.txt": "Stardust Maxim Gwiazda, NIP 5242711262, Poland. This licence covers Etiuda: its two programs, Etiuda Desk and Etiuda Studio.",
+  "license_pl.txt": "Stardust Maxim Gwiazda, NIP 5242711262, Polska. Licencja obejmuje Etiudę: jej dwa programy, Etiudę Desk i Etiudę Studio.",
 };
 const BOM = String.fromCharCode(0xfeff);
 const sellerLine = text => (String(text).replace(BOM, "").split(/\r?\n\s*\n/)[1] || "").replace(/\s+/g, " ").trim();
@@ -193,7 +193,7 @@ CASES.step = () => {
 /* sa7: the builder's config names the tool, and its beforePack says the step's line. */
 CASES.wired = () => {
   const text = fs.readFileSync(path.join(ROOT, "electron-builder.js"), "utf8");
-  return /module\.exports = sellerAddress\.sellerConfig\(/.test(text) && /\}, process\.env, __dirname\), process\.env, __dirname, output\);\s*$/.test(text)
+  return /module\.exports = linuxTest\.linuxTestConfig\(sellerAddress\.sellerConfig\(/.test(text) && /\}, process\.env, __dirname\), process\.env, __dirname, output\), process\.env\);\s*$/.test(text)
     && /console\.log\(sellerAddress\.sellerStep\(process\.env, module\.exports\.directories\.buildResources\)\)/.test(text);
 };
 

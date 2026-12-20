@@ -15,12 +15,14 @@
  *   tgs5  a rename still keeps every field it does not name, and goes through the same verb
  *   tgs6  reopened, the draft carries every field and the open answer the icons and colours offered
  *   tgs7  published, the edition carries every field, and the pinned reader loads it with each in its runtime column
- *   tgs8  the Intents table holds a field per language for the topic, the clause and the action; the Categories table an
- *         icon, a colour and the supporting tick, each showing what the tag holds
+ *   tgs8  the Intents table shows per language the topic, the clause and the action; the Categories table the icon, the
+ *         colour and the supporting tick, each showing what the tag holds (moved: the table held a field for each until the owner's
+ *         notes of 16 December, which made the table read and the editor the place they are changed)
  *   tgs9  a topic typed in the page goes through the one save verb and lands in the file; a name typed alone still goes as
  *         a rename
- *   tgs10 an icon, a colour and the tick chosen in the page land in the file, and the page's tag follows it
- *   tgs11 the name's field is still the only input that answers `input[data-tag]`, so a finding, F2 and the window legs find it
+ *   tgs10 an icon, a colour and the tick chosen in the category's editor land in the file, and the page's tag follows it
+ *   tgs11 neither table holds a field: what is typed goes in the entry's editor (moved: was "the name's field is still the only
+ *         input that answers `input[data-tag]`")
  *   tgs13 a field the verb does not write is refused, never answered as saved (the test architect's F1)
  *   tgs14 the published edition goes through the desk's own reader and writer and comes back unchanged (F4)
  *   tgs15 a tag save is undone from Changes (F4)
@@ -54,7 +56,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SELF = fileURLToPath(import.meta.url);
 const SCRATCH = path.join(ROOT, "scratch", "tag-save");
-const EXPECTED = 33;
+const EXPECTED = 37;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -192,19 +194,22 @@ async function main(argv) {
   P.S.screen = "project"; P.S.lang = "both"; P.S.q = "";
   const paintTags = P.__get("paintTags");
   const table = (kind) => { P.S.section = kind === "request" ? "intents" : "categories"; paintTags(kind, "x"); return P.__get("$")("#main").innerHTML; };
-  const rowOf = (html, id) => html.split('<tr data-ctx="tag"').slice(1).find((r) => r.indexOf('data-id="' + id + '"') >= 0) || "";
-  const iRow = rowOf(table("request"), r1), iRow2 = rowOf(table("request"), r2);
-  const field = (row, f, l) => (new RegExp('data-tf="' + f + '" data-l="' + l + '" value="([^"]*)"').exec(row) || [])[1];
-  check(field(iRow, "topic", "en") === "Berth change" && field(iRow, "topic", "pl") === "" && field(iRow, "action", "pl") === "zmieniono miejsce"
-        && /data-l="en" value="moving your berth"/.test(iRow) && /data-tf="topic" data-l="pl" value="" placeholder="zmianą miejsca"/.test(iRow)
-        && field(iRow2, "topic", "en") === "",
-    "tgs8a the Intents table holds the topic, the clause and the action per language, and an empty topic shows the clause"
-    + " as its placeholder: " + J([field(iRow, "topic", "en"), field(iRow, "action", "pl")]));
-  const cRow = rowOf(table("shelf"), shelf);
-  check(new RegExp('data-act="tag-icon"[^>]*>.*<option value="' + icon + '" selected>').test(cRow)
-        && new RegExp('data-act="tag-hue"[^>]*>.*<option value="' + hue + '" selected>').test(cRow)
-        && /class="cbx on"[^>]*data-act="tag-supporting"/.test(cRow),
-    "tgs8b the Categories table holds an icon, a colour and the supporting tick, each showing what the tag holds");
+  const rowOf = (html, id) => html.split('<tr class="tag-row').slice(1).find((r) => r.indexOf('data-id="' + id + '"') >= 0) || "";
+  const iTable = table("request"), iRow = rowOf(iTable, r1), iRow2 = rowOf(iTable, r2);
+  /* the row's cells after its tick, as text: the topic per language, the clause per language, the action per language */
+  const cells = (row) => row.split("<td").slice(2).map((c) => c.replace(/^[^>]*>/, "").replace(/<[^>]+>/g, "").trim());
+  const ic = cells(iRow), ic2 = cells(iRow2);
+  check(ic[0] === "Berth change" && ic[1] === "zmianą miejsca" && /<td><span class="n">zmianą miejsca<\/span><\/td>/.test(iRow)
+        && ic[2] === "moving your berth" && ic[5] === "zmieniono miejsce" && /<span class="n">/.test(iRow2.split("<td")[2] || ""),
+    "tgs8a the Intents table shows the topic, the clause and the action per language, and an empty topic shows the clause dimmed"
+    + " in its place: " + J([ic, ic2]));
+  const cTable = table("shelf"), cRow = rowOf(cTable, shelf), hueName = (offered.hues.find((h) => h.slot === hue) || {}).name;
+  /* the icon by the designer's name for it, not its code (moved: was the code) */
+  const iconSaid = { flat: "Flat" }[icon] || "?";
+  check(new RegExp('<svg class="tg-ic"[^>]*>.*</svg><span>' + iconSaid + "</span>").test(cRow)
+        && new RegExp('<i class="tg-dot" data-ec="' + hue + '"></i><span>' + hueName + "</span>").test(cRow)
+        && /class="tg-sup"/.test(cRow),
+    "tgs8b the Categories table shows the icon drawn, the colour's dot and the supporting tick, each showing what the tag holds");
 
   calls.length = 0;
   P.queueTagSave(r2, "en", "Tide times", "topic");
@@ -222,25 +227,30 @@ async function main(argv) {
 
   calls.length = 0;
   const icon2 = offered.icons[5], hue2 = offered.hues[4].slot;
-  const sel = (act, id, value) => ({ getAttribute: (n) => ({ "data-act": act, "data-id": id })[n] || null, value });
-  await P.ACTS["tag-icon"](sel("tag-icon", other, icon2)); await settle();
-  await P.ACTS["tag-hue"](sel("tag-hue", other, String(hue2))); await settle();
-  await P.ACTS["tag-supporting"](sel("tag-supporting", other)); await settle();
+  /* MOVED (the owner's notes of 16 December): the table's own icon, colour and supporting controls went with its fields, so these are
+     chosen in the category's editor (tw-icon, tw-hue, tw-sup), whose look goes through the same one verb. Was: tag-icon, tag-hue and
+     tag-supporting on the row. */
+  const sel = (act, v) => ({ getAttribute: (n) => ({ "data-act": act, "data-v": v })[n] == null ? null : ({ "data-act": act, "data-v": v })[n] });
+  P.S.tagWin = P.tagWinOpen(other);
+  await P.ACTS["tw-icon"](sel("tw-icon", icon2)); await settle();
+  await P.ACTS["tw-hue"](sel("tw-hue", String(hue2))); await settle();
+  await P.ACTS["tw-sup"](sel("tw-sup")); await settle();
+  /* moved: the editor holds what is chosen until its Save, so the Save is pressed (was: each choice wrote at once) */
+  await P.ACTS["tw-save"](); await settle();
   const pt = P.S.open.draft.tags.find((t) => t.id === other) || {};
   check(tagIn(other).icon === icon2 && tagIn(other).hue === hue2 && tagIn(other).supporting === true
         && pt.icon === icon2 && pt.hue === hue2 && pt.supporting === true && calls.every((c) => c[0] === "saveTag"),
-    "tgs10a an icon, a colour and the tick chosen in the page land in the file through the one verb, and the page's tag follows: " + J(calls));
-  await P.ACTS["tag-hue"](sel("tag-hue", other, "")); await settle();
-  await P.ACTS["tag-supporting"](sel("tag-supporting", other)); await settle();
+    "tgs10a an icon, a colour and the tick chosen in the category's editor land in the file through the one verb, and the page's tag follows: " + J(calls));
+  await P.ACTS["tw-hue"](sel("tw-hue", "")); await settle();
+  await P.ACTS["tw-sup"](sel("tw-sup")); await settle();
+  await P.ACTS["tw-save"](); await settle();
   check(!("hue" in tagIn(other)) && !("supporting" in tagIn(other)) && tagIn(other).icon === icon2,
     "tgs10b Automatic takes the colour off and a second press takes the mark off, the icon staying: " + J(tagIn(other)));
 
-  /* The topic and the action carry their tag in data-tg, so every `input[data-tag]` selector (a finding's focus, F2's rename,
-     the window legs) still finds the name's field alone, one per language. */
-  const tagged = (iRow.match(/<input[^>]*data-tag="[^"]*"[^>]*>/g) || []);
-  check(tagged.length === 2 && tagged.every((x) => x.indexOf("data-tf") < 0) && /data-tg="[^"]*" data-tf="topic"/.test(iRow),
-    "tgs11 the name's field is the one input per language that carries data-tag, the topic and the action carry data-tg: "
-    + tagged.length + " tagged");
+  /* What is typed goes in the entry's editor (tests/tag-window.mjs): neither table holds a field. */
+  const fields = (iTable.match(/<(input|select|textarea)\b/g) || []).length + (cTable.match(/<(input|select|textarea)\b/g) || []).length;
+  const rowsHeld = (iTable.match(/<tr class="tag-row/g) || []).length + (cTable.match(/<tr class="tag-row/g) || []).length;
+  check(rowsHeld >= 3 && fields === 0, "tgs11 neither the Intents nor the Categories table holds a field, and both hold rows (" + rowsHeld + "): " + fields);
 
   /* ---- after the test architect's read (F1, F2, F4) ------------------------------------------------ */
   const b13 = bytes();
@@ -291,22 +301,64 @@ async function main(argv) {
     "tgs16b removing Polish takes it off every topic and action, a topic left with no language goes whole, and the other"
     + " language's words stay: " + J(left.map((t) => [t.id, t.topic, t.action])));
 
+  /* tgs17: either form names a scenario in the primary language, and neither is refused, whichever verb would empty the last */
+  const NEITHER = "a scenario needs its nominative or its instrumental in {LANG}, the catalog's primary language";
+  const r4 = (await S.addTag(dir, "request", {}, { en: "Fuel stop" })).tag;
+  const b17 = bytes();
+  const noNew = await wire(S.addTag(dir, "request", { en: " " }, { en: "" }));
+  const noTopic = await wire(S.saveTag(dir, r4.id, { topic: { en: "" } }));
+  const same17 = Buffer.compare(bytes(), b17) === 0;
+  const toTopic = await wire(S.saveTag(dir, r1, { text: { en: "" } }));
+  const lastGone = await wire(S.saveTag(dir, r1, { topic: { en: "" } }));
+  check(J(r4.topic) === J({ en: "Fuel stop" }) && !("clause" in r4) && /fuel-stop/.test(r4.id)
+        && noNew.said && noNew.said.frame === NEITHER && noTopic.said && noTopic.said.frame === NEITHER && same17
+        && !toTopic.error && !("clause" in tagIn(r1)) && J(tagIn(r1).topic) === J({ en: "Berth change" })
+        && lastGone.said && lastGone.said.frame === NEITHER && J(tagIn(r1).topic) === J({ en: "Berth change" }),
+    "tgs17 a scenario made or kept with its nominative alone stands, named by it; one left with neither form is refused, made or"
+    + " saved, and the file keeps what it had: " + J({ r4, noNew: noNew.said, noTopic: noTopic.said, toTopic: toTopic.error, r1: tagIn(r1), lastGone: lastGone.said }));
+
+  /* Rename review Studio 3: an instrumental erased in the page goes from the page's tag too, so its preview borrows the nominative as the
+     desk does, never the words deleted. */
+  calls.length = 0;
+  P.queueTagSave(r2, "en", "", "text");
+  P.queueTagSave(r2, "pl", "", "text");
+  await P.__get("flushTag")(); await settle();
+  const paged = P.S.open.draft.tags.find((t) => t.id === r2) || {};
+  check(!("clause" in tagIn(r2)) && !("clause" in paged) && !!paged.topic && J(paged.topic) === J(tagIn(r2).topic),
+    "tgs18 an instrumental erased in the page leaves the page's tag with none, as the file has it: " + J({ file: tagIn(r2), page: paged, calls }));
+
   copyPlants({
     root: ROOT, self: SELF, label: "tag-save", onlyVar: "TAG_SAVE_ONLY", check, skip,
     plants: [
-      { mark: "a1018-text", leg: "tgs1", rel: "src/studio.mjs", line: "      void m;" },
+      { mark: "a1018-text", leg: "tgs1", rel: "src/studio.mjs", line: "      void 0;" },
       { mark: "a1018-icon", leg: "tgs3", rel: "src/studio.mjs", line: "        else if (offered.icons.indexOf(ic) >= 0 || ic === tag.icon) void 0;" },
       { mark: "a1018-hue", leg: "tgs3", rel: "src/studio.mjs", line: "        else if (Number.isInteger(n) && offered.hues.some(h => h.slot === n)) void 0;" },
       { mark: "a1018-supporting", leg: "tgs3", rel: "src/studio.mjs", line: "        void 0;" },
       { mark: "a1018-intent-look", leg: "tgs4", rel: "src/studio.mjs", line: "    if (false)" },
       { mark: "a1018-tag-call", leg: "tgs9a", rel: "ui/app.js", line: "    more.forEach(() => {});" },
-      { mark: "a1018-tag-row", leg: "tgs8b", rel: "ui/app.js", line: '      + (req ? ls.map((l) => tf(t, "action", l, "")).join("") : "")' },
+      { mark: "a1018-tag-row", leg: "tgs8b", rel: "ui/app.js", line: '      + (req ? ls.map((l) => td(esc(tagFieldShown(t, "action", l)))).join("") : "")' },
       { mark: "f1-tag-stray", leg: "tgs13", rel: "src/studio.mjs", line: '    const stray = "";' },
       { mark: "f1-tag-words", leg: "tgs13", rel: "src/studio.mjs", line: "    void 0;" },
       { mark: "f1-tag-supporting", leg: "tgs13", rel: "src/studio.mjs", line: "    void 0;" },
       { mark: "f2-uses", leg: "tgs16a", rel: "src/studio.mjs", line: "    && inLang(t.clause, code)).length;" },
+      { mark: "tag-clause-follows", leg: "tgs18", rel: "ui/app.js", line: '      if (r.tag.label) t.label = r.tag.label; if (r.tag.clause) t.clause = r.tag.clause;' },
     ],
   });
+
+  /* A Polish name takes its drawing by Polish stems before the English hints, the desk's own list: "Loteria" and "Pilot" hold "lot" and are no plane. */
+  {
+    const looks = Engine.catLooks(), drawn = (n) => looks.lookOf({ id: "t-glyph" }, 0, n).icon, named = (k) => looks.lookOf({ id: "t-glyph", icon: k }, 0, "").icon;
+    const want = { "Bagaż": "bag", "Bony podarunkowe": "gift", "RODO": "lock", "Zwroty i wymiany": "undo", "Płatności": "card", "Reklamacje": "doc",
+      "Rezerwacje": "calendar", "Konto i newsletter": "key", "Pożegnanie": "check", "Dzieci i rodziny": "child", "Lot": "plane", "Loty zagraniczne": "plane",
+      "Opóźnienia lotów": "bolt", "Refunds": "undo", "Parking": "car", "Pomoc dla niepełnosprawnych": "access", "Podział rezerwacji": "split",
+      "Powiązane rezerwacje": "link", "Zmiana rezerwacji": "calendar", "Parking lot": "car", "A lot": "plane", "Terminology": "note", "Annotations": "circles",
+      "Doradztwo prawne": "lock", "Dostawa": "truck", "Paczki": "parcel", "Uszkodzone lampy": "broken", "Paragon": "receipt", "Gwarancja": "shield",
+      "Naprawa": "brush", "Gwarancja i naprawa": "shield" };
+    const pool = drawn("zzzz");
+    const wrong = Object.keys(want).filter((n) => drawn(n) !== named(want[n]));
+    check(!wrong.length && drawn("Loteria") !== named("plane") && drawn("Pilot") !== named("plane") && ["Terminal", "Prawn", "Prawns", "Sklepy"].every((n) => drawn(n) === pool),
+      "tgs19 a Polish category name is drawn by the Polish stems, an English one as before, and \"Loteria\", \"Pilot\", \"Terminal\" and \"Prawn\" are not drawn by a Polish stem: " + JSON.stringify(wrong));
+  }
 
   check(asserted + skipped + 1 === EXPECTED,
     "tgs12 every leg ran: " + (asserted + skipped + 1) + " of " + EXPECTED + (skipped ? ", " + skipped + " skipped" : ""));

@@ -9,7 +9,7 @@
  *   lp2  the cover says the licence publishing acts on, the relay grant's end (shown nowhere else),
  *        as a trial where the grant is not paid, "not open" where there is none, and when it was last checked, with Check
  *        now only once activated
- *   lp3  signing in is the one way to a seat (board 980, stage 4): where a provider is offered and nobody signed in, the cover
+ *   lp3  MOVED (a signed-out Studio shows its door alone, so the cover's own way in is gone): where a provider is offered and nobody signed in, the cover
  *        offers the door's Sign in, which opens the door; a Studio activated before sign-in (by a purchase key, an address's code
  *        or a trial by code) is told its licence is now kept by signing in; signed in, or with no provider, there is no way in
  *        here; and nowhere a field or a solid press; Settings' Account says the same to a Studio activated before sign-in
@@ -17,7 +17,7 @@
  *        the cover with nothing else changed
  *   lp7  in Polish every word of the cover is the table's pair, the screen is ready, and a seat is "miejsce", never a desk's word
  *   lp8  the publish cover's licence line says why a revoked licence is not used, a trial and its end,
- *        a file that could not be read, and, for no licence, nothing the page invents;
+ *        a file that could not be read, and, with no licence or after its end, that and where to go;
  *        a build released after a licence's updates reads as any licence does, with no mark, in English and in Polish
  *   lp9  plants: each line of the cover a careless edit would break, changed in a copy of the page, turns its leg red
  */
@@ -91,18 +91,18 @@ async function legs(source, ck) {
     const h = text(w.dlg());
     ck(h.indexOf("Kappa Tools, seats: 2, devices per seat: 3, updates until 2027-11-02") >= 0,
       "lp2a the licence row is the publish cover's own line: " + JSON.stringify(h.slice(0, 160)));
-    ck(h.indexOf("Open until 9 December 2026") >= 0 && h.indexOf("for the trial") < 0
+    ck(h.indexOf("Until 9 December 2026") >= 0 && h.indexOf("for the trial") < 0
       && h.indexOf("The quiet check renews it while the licence is paid.") >= 0,
       "lp2b the relay row names the grant's end, the day the lead would otherwise not see");
     ck(h.indexOf("25 October 2026") >= 0 && /data-act="lic-check"/.test(w.dlg()),
       "lp2c the last check is named, with Check now beside it");
     const t = pageWith(source, { licence: () => Object.assign({ error: null }, clone(HELD), { grant: { until: "2026-11-08", paid: false }, by: "trial" }) });
     await t.P.ACTS.licence();
-    ck(text(t.dlg()).indexOf("Open until 8 November 2026, for the trial") >= 0, "lp2d a grant not paid is said as the trial's");
+    ck(text(t.dlg()).indexOf("Until 8 November 2026, for the trial") >= 0, "lp2d a grant not paid is said as the trial's");
     const n = pageWith(source, {});
     await n.P.ACTS.licence();
     const nh = text(n.dlg());
-    ck(nh.indexOf("Not open for this Studio") >= 0 && nh.indexOf("not yet") >= 0 && !/data-act="lic-check"/.test(n.dlg())
+    ck(nh.indexOf("None for this Studio") >= 0 && nh.indexOf("not yet") >= 0 && !/data-act="lic-check"/.test(n.dlg())
       && !/Evaluation|evaluation/.test(nh),
       "lp2e with nothing held: no licence line, the relay not open, not yet checked, and no Check now");
   });
@@ -110,20 +110,22 @@ async function legs(source, ck) {
   await leg("lp3", async () => {
     const MOVED = "Licences are now held by signing in. This Studio's licence file stays where it is but no longer counts: publishing needs this Studio signed in, and signing in brings the licence this account holds.";
     const offered = { signIn: ["microsoft", "google"] };
-    const m = pageWith(source, { licence: () => Object.assign({ error: null }, clone(HELD), offered, { signinMoved: true }) });
+    const m = pageWith(source, { licence: () => Object.assign({ error: null }, clone(HELD), offered, { signinMoved: true, works: true }) });
     await m.P.ACTS.licence();
     const mh = text(m.dlg());
-    ck(/data-lic-signin/.test(m.dlg()) && mh.indexOf(MOVED) >= 0 && /data-act="door-open">Sign in<\/button>/.test(m.dlg())
-      && mh.indexOf("Kappa Tools") >= 0 && mh.indexOf("Open until 9 December 2026") >= 0,
-      "lp3a a Studio activated before sign-in keeps what it holds and is told its licence is now kept by signing in, with Sign in beside: "
+    ck(m.P.S.cover === "licence" && !/data-act="door-open"/.test(m.dlg()) && mh.indexOf("Kappa Tools") >= 0 && mh.indexOf("Until 9 December 2026") >= 0,
+      "lp3a a Studio that works on a licence the root signed by hand, nobody signed in: the cover says what it holds, with no way in of its own: "
       + JSON.stringify(mh.slice(0, 240)));
-    const n = pageWith(source, { licence: () => Object.assign({ error: null }, clone(NONE), offered) });
+    const atDoor = (w) => w.P.S.cover === null && !w.dlg() && /data-signin-door/.test(w.home.node("#main").innerHTML);
+    const o = pageWith(source, { licence: () => Object.assign({ error: null }, clone(HELD), offered, { signinMoved: true, works: false }) });
+    await o.P.ACTS.licence();
+    const n0 = pageWith(source, { licence: () => Object.assign({ error: null }, clone(NONE), offered) });
+    await n0.P.ACTS.licence();
+    ck(atDoor(o) && atDoor(n0), "lp3b nobody signed in and Studio not working, an activation before sign-in included: the door stands, and no cover");
+    await n0.P.ACTS["door-open"]();
+    ck(atDoor(n0) && n0.P.S.signDoor === "open", "lp3c the door stays the door: " + JSON.stringify([n0.P.S.cover, n0.P.S.signDoor]));
+    const n = pageWith(source, { licence: () => Object.assign({ error: null }, clone(NONE), offered, { works: true }) });
     await n.P.ACTS.licence();
-    ck(/data-lic-signin/.test(n.dlg()) && text(n.dlg()).indexOf("Not signed in") >= 0 && text(n.dlg()).indexOf(MOVED) < 0
-      && /data-act="door-open">Sign in<\/button>/.test(n.dlg()),
-      "lp3b nobody signed in, nothing held: Not signed in, and Sign in");
-    await n.P.ACTS["door-open"]();
-    ck(n.P.S.cover === null && n.P.S.signDoor === "open", "lp3c Sign in closes the cover and opens the door: " + JSON.stringify([n.P.S.cover, n.P.S.signDoor]));
     const z = pageWith(source, { licence: () => Object.assign({ error: null }, clone(NONE)) });
     await z.P.ACTS.licence();
     const zm = pageWith(source, { licence: () => Object.assign({ error: null }, clone(HELD), { signinMoved: true }) });
@@ -154,26 +156,26 @@ async function legs(source, ck) {
       && text(w.dlg()).indexOf("Use another account") < 0 && text(w.dlg()).indexOf("which needs the old key") < 0,
       "lp6a a key made again is said: the licence was issued before the signing changed, and signing in again renews it");
     await w.P.ACTS["lic-check"]();
-    ck(w.calls[1] && w.calls[1][0] === "licenceCheck" && text(w.dlg()).indexOf("Open until 9 December 2026") >= 0,
+    ck(w.calls[1] && w.calls[1][0] === "licenceCheck" && text(w.dlg()).indexOf("Until 9 December 2026") >= 0,
       "lp6b Check now asks the shell and repaints what it answers");
     const said = "The licence service could not be reached, so nothing was changed. Try again later.";
     const r = pageWith(source, { licence: () => Object.assign({ error: null }, clone(HELD)), licenceCheck: () => ({ error: said, said: { frame: said, vars: {} } }) });
     await r.P.ACTS.licence();
     await r.P.ACTS["lic-check"]();
     const rh = text(r.dlg());
-    ck(rh.indexOf(said) >= 0 && rh.indexOf("Open until 9 December 2026") >= 0 && rh.indexOf("Kappa Tools") >= 0,
+    ck(rh.indexOf(said) >= 0 && rh.indexOf("Until 9 December 2026") >= 0 && rh.indexOf("Kappa Tools") >= 0,
       "lp6c a refusal of Check now is said in the cover, and what is held stays as it was");
   });
 
   await leg("lp7", async () => {
-    const w = pageWith(source, { licence: () => Object.assign({ error: null }, clone(HELD), { signIn: ["microsoft"], signinMoved: true }) }, "pl");
+    const w = pageWith(source, { licence: () => Object.assign({ error: null }, clone(HELD), { signIn: ["microsoft"], works: true }) }, "pl");
     await w.P.ACTS.licence();
     const all = text(w.dlg());
     const T = w.home.sandbox.STUDIO_T;
-    ck(T.ready("licence") === true && all.indexOf("Licencja") >= 0 && all.indexOf("Otwarty do 9 grudnia 2026") >= 0
-      && all.indexOf("Sprawdź teraz") >= 0 && all.indexOf("Zaloguj się") >= 0 && all.indexOf("Licencje są teraz utrzymywane przez logowanie.") >= 0,
+    ck(T.ready("licence") === true && all.indexOf("Licencja") >= 0 && all.indexOf("Do 9 grudnia 2026") >= 0
+      && all.indexOf("Sprawdź teraz") >= 0,
       "lp7a in Polish the cover is the table's words, and the screen is ready: " + JSON.stringify(all.slice(0, 200)));
-    const english = ["Licence", "Open until", "Sign in", "Licences are now kept", "Checked", "Check now"]
+    const english = ["Licence", "Until", "Sign in", "Licences are now kept", "Checked", "Check now"]
       .filter((x) => new RegExp("(^|[^A-Za-z])" + x + "([^A-Za-z]|$)").test(all));
     ck(english.length === 0 && /miejsca: 2/.test(all) && !/stanowisk/.test(all),
       "lp7b no English is left, and the seats are \"miejsca\", never a desk's word: " + JSON.stringify(english));
@@ -202,10 +204,16 @@ async function legs(source, ck) {
       "lp8c and in Polish they are the table's pairs: " + JSON.stringify([text(plLive.v), text(plEnded.v)]));
     const noneEn = w.P.licenceSaid({ status: "none", canPublish: false, paused: false, file: "C:/x/etiuda-studio-license.js", trial: null, unusable: null });
     const nonePl = pl.P.licenceSaid({ status: "none", canPublish: false, paused: false, file: null, trial: null, unusable: null });
-    ck(text(noneEn.v) === "" && text(nonePl.v) === "" && text(noneEn.where).indexOf("A licence file goes at C:/x/etiuda-studio-license.js.") >= 0
-      && !/valuation/.test(text(noneEn.v) + text(noneEn.where) + text(nonePl.v)),
-      "lp8d with no licence the line says nothing of an evaluation or a pause, and the cover still names where the file goes: "
-      + JSON.stringify([text(noneEn.v), text(noneEn.where)]));
+    const over = (p, until) => p.P.licenceSaid({ status: "paid-ended", canPublish: false, paused: true, file: "C:/x/etiuda-studio-license.js", paidUntil: until, trial: null, unusable: null });
+    const pair = (x) => [text(x.v), text(x.where)];
+    const states = [pair(noneEn), pair(nonePl), pair(over(w, "2026-12-01")), pair(over(pl, "2026-12-01")), pair(over(w, null)), pair(over(pl, null))];
+    const IN_EN = "Sign in with an account that holds a licence, from the Menu, under Settings, then Account.", IN_PL = "Należy zalogować się kontem z licencją, z menu, w Ustawieniach, w części Konto.";
+    const AGAIN_EN = "A licence is bought or renewed by the person who orders for the organisation: from the Menu, under Settings, then Account.", AGAIN_PL = "Licencję kupuje lub przedłuża osoba, która składa zamówienia w organizacji: z menu, w Ustawieniach, w części Konto.";
+    ck(JSON.stringify(states) === JSON.stringify([["No licence", IN_EN], ["Brak licencji", IN_PL],
+      ["The licence ended on 2026-12-01", AGAIN_EN], ["Licencja wygasła dnia 2026-12-01", AGAIN_PL], ["The licence has ended", AGAIN_EN], ["Licencja wygasła", AGAIN_PL]])
+      && said.v === "No licence" && text(said.where).indexOf("etiuda-studio-license.js was not used") === 0 && text(said.where).indexOf("C:/x") < 0 && live.where === "",
+      "lp8d with no licence, and after a paid one's end, the cover says so and where to go, and names a licence file only where one was found and not used: "
+      + JSON.stringify(states));
     const HELD_EN = "The licence file could not be read just now, perhaps because another program has it open. Publishing goes on as normal, and Studio tries again at its next look.";
     const HELD_PL = "Nie udało się teraz odczytać pliku licencji, być może dlatego, że ma go otwartego inny program. Publikowanie działa normalnie, a Studio spróbuje ponownie przy następnym sprawdzeniu.";
     const heldLic = { licence: { status: "held", canPublish: true, paused: false, org: null, seats: null,
@@ -231,8 +239,8 @@ async function legs(source, ck) {
     const lapsedEn = w.P.licenceSaid(lapsed), lapsedPl = pl.P.licenceSaid(lapsed);
     ck(text(lapsedEn.v) === "Kappa Tools, seats: 2, devices per seat: 3, updates until 2025-06-01"
       && text(lapsedPl.v) === "Kappa Tools, miejsca: 2, urządzenia na miejsce: 3, aktualizacje do 2025-06-01"
-      && text(lapsedEn.where) === "C:/x/etiuda-studio-license.js" && !/valuation|oceny/.test(text(lapsedEn.v) + text(lapsedEn.where) + text(lapsedPl.v) + text(lapsedPl.where)),
-      "lp8f a licence whose updates ended long ago reads as any licence, in English and in Polish, with no mark and the file named: "
+      && lapsedEn.where === "" && !/valuation|oceny/.test(text(lapsedEn.v) + text(lapsedEn.where) + text(lapsedPl.v) + text(lapsedPl.where)),
+      "lp8f a licence whose updates ended long ago reads as any licence, in English and in Polish, with no mark and no file named: "
       + JSON.stringify([text(lapsedEn.v), text(lapsedPl.v), text(lapsedEn.where)]));
   });
 }
@@ -240,12 +248,12 @@ async function legs(source, ck) {
 /* One line of ui/app.js, changed in a copy. `reds` are the legs that must read red against it. */
 const PLANTS = [
   { name: "no-door", reds: ["lp1a"], from: "sxRow(\"licence\", \"licence\", T(\"Licence\"), \"\", sxBtn(\"licence\", T(\"Licence…\")))", to: "\"\"" },
-  { name: "no-end", reds: ["lp2b"], from: "      : g.paid ? esc(T(\"Open until {DATE}\", { DATE: day(g.until) }))", to: "      : g.paid ? esc(T(\"Open\"))" },
-  { name: "trial-as-paid", reds: ["lp2d"], from: "      : esc(T(\"Open until {DATE}, for the trial\", { DATE: day(g.until) }));",
-    to: "      : esc(T(\"Open until {DATE}\", { DATE: day(g.until) }));" },
+  { name: "no-end", reds: ["lp2b"], from: "      : g.paid ? esc(T(\"Until {DATE}\", { DATE: day(g.until) }))", to: "      : g.paid ? esc(T(\"Until\"))" },
+  { name: "trial-as-paid", reds: ["lp2d"], from: "      : esc(T(\"Until {DATE}, for the trial\", { DATE: day(g.until) }));",
+    to: "      : esc(T(\"Until {DATE}\", { DATE: day(g.until) }));" },
   { name: "refusal-unsaid", reds: ["lp6c"], from: "    if (!r || r.error) { S.err = errOf(r); paintCover(); return false; }", to: "    if (!r || r.error) { S.err = null; paintCover(); return false; }" },
   { name: "acct-moved-unsaid", reds: ["lp3g"], from: "const why = n.signinMoved === true ?", to: "const why = false ?" },
-  { name: "moved-unsaid", reds: ["lp3a"], from: "esc(moved || T(\"Not signed in\"))", to: "esc(T(\"Not signed in\"))" },
+  { name: "door-not-alone", reds: ["lp3b"], from: "const signedOut = () => !!S.lic && studioDoorState(S).state === \"first\";", to: "const signedOut = () => false;" },
   { name: "rekey-unsaid", reds: ["lp6a"], from: "(n.keyChanged ?", to: "(false ?" },
   { name: "trial-as-evaluation", reds: ["lp8b", "lp8c"], from: "      : l.status === \"trial-ended\" && tr ? T(", to: "      : false ? T(" },
   { name: "held-as-evaluation", reds: ["lp8i", "lp8j"], from: "      : l.status === \"held\" ? T(", to: "      : false ? T(" },

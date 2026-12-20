@@ -119,14 +119,15 @@ import * as Engine from "../src/engine.mjs";
 import * as Studio from "../src/studio.mjs";
 import { readCatalogDocument } from "../src/diff.mjs";
 import { dropScratch } from "./scratch.mjs";
-import { seatEnv, standGateOpen, SEAT_SIGN } from "./seated.mjs";
+import { seatEnv, standGateOpen, keyConfirmed, SEAT_SIGN } from "./seated.mjs";
 import { licensedOpts } from "./licensed.mjs";
 import { withoutComments } from "./source-text.mjs";
 import { WINDOWS_VAR, WINDOWS_DAY } from "./window-wall.mjs";
-import { olderFolderTeam } from "./older-folder-team.mjs"; /* a team at a folder is made by the fixture; Studio makes none (the folder team's removal) */
+import { ON_RELAY, EMPTY_RING, relayTeamAt } from "./relay-team.mjs";
 import { denyBinds, LIST } from "./deny-binds.mjs";
 import { textHolder, uiSources } from "./ui-code.mjs";
 import { markHolder } from "./plant-copy.mjs";
+import { dropEntry } from "./cache-drop.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
@@ -144,7 +145,7 @@ const require = createRequire(import.meta.url);
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 /* RETIRED (B1b, the key screens go): five checks with plants and without, 2r, 904c, 904d, 904e and 19e, so 229 - 5 = 224 and 271 - 5 = 266. */
 /* RETIRED with the hand-carried link: 18h (the screen's read letting in a request that proved an invitation), so 224 - 1. */
-const EXPECTED = PLANTS_OFF ? 211 - 6 + 5 + 9 + 5 + 1 + 4 - 5 - 1 : 240 - 6 + 8 + 9 + 5 + 5 + 4 + 2 + 4 - 5 - 1; /* and four of the review count's (2l2, 12j, 12k, 12l) */ /* two of main's (5b, and with plants 5c: N14, showOverwriteConfirmation) and two of this branch's (17d, and with plants 17q); 212 and 241, less 2o and 2p (the code door, P2), 2c (the chosen folder), 2m, 2n, 19a1, 19c, 19i and 19j (studio:team-sealed and the key the first publish made, 2026-11-26), and 12i and 12j added; and 25a to 25i, with plants 25j's five (Point to this catalog's folder) */
+const EXPECTED = PLANTS_OFF ? 216 - 6 + 5 + 9 + 5 + 1 + 4 - 5 - 1 + 1 + 1 : 245 - 6 + 8 + 9 + 5 + 5 + 4 + 2 + 4 - 5 - 1 + 1 + 1; /* and 2l3 */ /* and 24t to 24x, a hold taken anew */ /* and 14g, the tray host's question */ /* and four of the review count's (2l2, 12j, 12k, 12l) */ /* two of main's (5b, and with plants 5c: N14, showOverwriteConfirmation) and two of this branch's (17d, and with plants 17q); 212 and 241, less 2o and 2p (the code door, P2), 2c (the chosen folder), 2m, 2n, 19a1, 19c, 19i and 19j (studio:team-sealed and the key the first publish made, 2026-11-26), and 12i and 12j added; and 25a to 25i, with plants 25j's five (Point to this catalog's folder) */
 let LR_PROBE = null; /* 21b probe of the refused licence file name, kept for 22h10 */
 const REG_TOOL = "C:\\Windows\\System32\\reg.exe";
 const REG_KEY = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings";
@@ -428,9 +429,9 @@ async function loadShell(name, o) {
   const argvWas = process.argv.slice();
   if (opts.argv) process.argv.push(...opts.argv); /* a start with Windows: --hidden (section 24) */
   try {
-    delete require.cache[main];
-    delete require.cache[path.join(path.dirname(main), "..", "engine", "pinned", "shell", "win-proxy.cjs")];
-    delete require.cache[path.join(path.dirname(main), "..", "src", "keyring-bus.cjs")];
+    dropEntry(main);
+    dropEntry(path.join(path.dirname(main), "..", "engine", "pinned", "shell", "win-proxy.cjs"));
+    dropEntry(path.join(path.dirname(main), "..", "src", "keyring-bus.cjs"));
     got.mod = require(main);
     for (let i = 0; i < 1250 && !got.windows.length; i++) await settle();
     opened = true;
@@ -465,7 +466,7 @@ async function loadShell(name, o) {
   got.fire = async (on, t, ...a) => { for (const fn of (got.win[on][t] || [])) fn(...a); await settle(); };
   got.event = { senderFrame: { parent: null, url: pathToFileURL(ui).href },
                 sender: got.win && got.win.webContents };
-  got.ask = (ch, ...a) => got.handlers[ch](got.event, ...a);
+  got.ask = (ch, ...a) => { keyConfirmed(got.mod, ch); return got.handlers[ch](got.event, ...a); };
   return got;
 }
 
@@ -786,7 +787,7 @@ async function main() {
       ipcRenderer: { invoke: async (ch, ...a) => { heard.push([ch].concat(a)); return null; }, send() {}, on() {} } };
     const load = Module._load;
     Module._load = function (req) { return req === "electron" ? stub : load.apply(this, arguments); };
-    try { delete require.cache[PRELOAD]; require(PRELOAD); } finally { Module._load = load; }
+    try { dropEntry(PRELOAD); require(PRELOAD); } finally { Module._load = load; }
     for (const given of [real, "C:/Users/someone/elsewhere.csv", { path: "C:/Users/someone/elsewhere.csv" }])
       await stub.api.importDropped(given);
     check(JSON.stringify(heard) === JSON.stringify([["studio:import-dropped", files.get(real)], ["studio:import-dropped", ""],
@@ -815,7 +816,6 @@ async function main() {
           && o.notes === "archive words" && o.override === "an override" && o.fileName === "first.ec",
       "2i the publish channel hands the thread the lead's note for the edition as sent, beside the notes, the override and the file name: "
       + JSON.stringify([o.notes, o.leadNotes, o.override, o.fileName]));
-    /* No `mirrors` since Studio's shared-folder syncer went (A-S5): every team's place is read where it is. */
     /* seat and seen joined (review xi): this Studio's own seat certificate and what it has seen, both the process's, never the page's. */
     check(got.length === 1 && Object.keys(o).filter((k) => o[k] !== undefined).sort().join() === "fileName,leadKey,leadNotes,licenceFile,notes,override,pendingKeys,seen,teamKeys,unsealed,userData"
           && o.licenceFile !== "C:/page/own.js" && !("licence" in o) && !("trustedKey" in o) && !("released" in o)
@@ -1096,7 +1096,9 @@ async function main() {
     await s.ask("studio:review-count", "d");
     const proposal = path.join(ud, "Etiuda Studio", "d", "inbox", "f");
     await s.ask("studio:proposal-open", "d", proposal, "en");
-    await s.ask("studio:proposal-decide", "d", proposal, {}, "", null);
+    /* More ticked rows than any small cap: an import has no row limit of its own. */
+    const shown = Object.fromEntries(Array.from({ length: 20000 }, (_, i) => ["card:c-" + String(i).padStart(32, "0") + ":body.en", "f" + i]));
+    await s.ask("studio:proposal-decide", "d", proposal, {}, "", null, shown);
     s.done();
     const call = (v) => s.calls.find((c) => c[0] === v) || [];
     const keyIn = (o) => !!o && !!o.teamKeys && !!o.teamKeys[TEAM] && !!o.teamKeys[TEAM][2] && Buffer.from(o.teamKeys[TEAM][2]).equals(key);
@@ -1110,6 +1112,10 @@ async function main() {
     check(keyIn(call("listProposals")[2]) && keyIn(call("openProposal")[3]) && keyIn(call("decideProposal")[6]),
       "2l the review queue's listing, opening and deciding are each handed the same key, so a desk's sealed file is a row: "
       + JSON.stringify([keyIn(call("listProposals")[2]), keyIn(call("openProposal")[3]), keyIn(call("decideProposal")[6])]));
+    const handed = (call("decideProposal")[6] || {}).seen || {};
+    check(Object.keys(handed).length === 20000 && JSON.stringify(handed) === JSON.stringify(shown),
+      "2l3 a decision on 20,000 ticked rows hands the thread every row's fingerprint as the page showed it, so none past a cap reads as changed: "
+      + Object.keys(handed).length);
   }
 
   /* RETIRED 2026-11-26 with studio:team-sealed (the pass over the retired folder mechanics), 2m and 2n, THE SWITCH'S ORDER (board 834, the sealed team): "2m Sealed on a
@@ -1287,12 +1293,12 @@ async function main() {
     const TEAM = "t-" + crypto.randomBytes(8).toString("hex");
     const key1 = crypto.randomBytes(32);
     const invite = crypto.randomBytes(8).toString("hex");
-    let team = T.newTeam({ id: TEAM, catalogs: [opened.draft.id], lead: { keyId: pair.keyId, public: pair.public },
-      sealed: true, exportsSealed: true });
+    let team = T.withChannel(T.newTeam({ id: TEAM, catalogs: [opened.draft.id], lead: { keyId: pair.keyId, public: pair.public },
+      sealed: true, exportsSealed: true }), ON_RELAY, EMPTY_RING);
     team = T.admit(team, ownFile(nia), nia.id, key1);
     team.roster.find((e) => e.desk.id === nia.id).invite = invite;
     await T.writeTeam(share, team, { key: keyAt, passphrase: pair.der });
-    /* A catalog the lead signed, as a folder team's mirror takes only a genuine edition (board 945 stage 3 (b)). */
+    /* A catalog the lead signed. */
     const edition = await Sg.signDocument({ format: 2, kind: "etiuda-catalog", id: "c-cedar-press", rev: 1, edition: "2026-10-04" },
       Sg.unlockKey(Sg.readKeyFile(keyAt), pair.der));
     fs.writeFileSync(path.join(share, "cedar-press.ec"), jsonText(Engine.sealRules().sealCatalog(key1, TEAM, 1, JSON.stringify(edition))));
@@ -1311,7 +1317,6 @@ async function main() {
       return { verb };
     } });
     const first = await s.ask("studio:member-remove", opened.dir, TEAM, nia.id, true);
-    /* A folder team's removal writes its mirror, and the share takes it from the outbox (board 945 stage 3 (b)): waited out. */
     for (let i = 0; i < 500; i++) {
       let e2 = false;
       try { e2 = JSON.parse(fs.readFileSync(path.join(share, "etiuda-team.json"), "utf8")).epoch === 2
@@ -1335,8 +1340,7 @@ async function main() {
       + JSON.stringify([first && first.error, epoch2, keyHeld]));
   }
 
-  /* 2ze A RESEAL REFUSED AFTER THE TEAM FILE LANDED IS COMPLETED BY THE WATCH (board 974, C2): the removal runs for real on a
-     folder team, and the write of the edition it reseals is refused EBUSY at its sibling (src/whole-write.cjs writeWhole) for as
+  /* 2ze A RESEAL REFUSED AFTER THE TEAM FILE LANDED IS COMPLETED BY THE WATCH (board 974, C2): the removal runs for real, and the write of the edition it reseals is refused EBUSY at its sibling (src/whole-write.cjs writeWhole) for as
      long as the press runs, so the press answers with the refusal while the team file at key number 2 has landed. With the
      refusal gone, one focus, and no publish, puts that edition on the share sealed at key number 2: the key this Studio kept
      opens it and key number 1, which the removed desk still holds, does not. */
@@ -1373,7 +1377,7 @@ async function main() {
     const key1 = crypto.randomBytes(32);
     let team = T.newTeam({ id: TEAM, catalogs: [opened.draft.id], lead: { keyId: pair.keyId, public: pair.public },
       sealed: true, exportsSealed: true });
-    team = T.withChannel(team, { kind: "relay", rt: "6d".repeat(16), url: "https://etiuda.dev" }, { format: 1, kind: "etiuda-ring", keys: [] }); /* on the relay (was: a team kept for a shared folder, which the watch no longer looks at; the folder team's removal) */
+    team = T.withChannel(team, { kind: "relay", rt: "6d".repeat(16), url: "https://etiuda.dev" }, { format: 1, kind: "etiuda-ring", keys: [] });
     team = T.admit(T.admit(team, ownFile(ivo), ivo.id, key1), ownFile(ema), ema.id, key1);
     await T.writeTeam(share, team, { key: keyAt, passphrase: pair.der });
     const edition = await Sg.signDocument({ format: 2, kind: "etiuda-catalog", id: "c-juniper-press", rev: 1, edition: "2026-10-04" },
@@ -1387,7 +1391,7 @@ async function main() {
     const readEnv = (file) => { try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return null; } };
     const opens = (file, k) => { try { return k ? Engine.sealRules().openSealed(k, readEnv(file)) : null; } catch { return null; } };
     /* The team is on the relay and no relay is reached: the switch counts the catch-up as run and the move as held, so the removal goes ahead
-       and stands, as it did on the shared folder this leg was written on (a Remove on a relay team waits otherwise). */
+       and stands (a Remove on a relay team waits otherwise). */
     const s = await loadShell(name, { thread: realThread, env: Object.assign({ STUDIO_TEST_RELAY_CAUGHT_UP: "1" }, projectsBeside(opened.dir)) });
     const realOpen = fs.openSync;
     let refusedAt = "";
@@ -1438,7 +1442,7 @@ async function main() {
   }
 
   /* 2zf A STRAY EDITION SEALED AT THE OLD KEY NUMBER IS SEALED AGAIN AT THE NEXT LOOK, NOT THE NEXT START (board 974, C2, the
-     test architect's E1 on 586d4a2b): the removal completes on a folder team, and then a newer revision sealed at key number 1
+     test architect's E1 on 586d4a2b): the removal completes, and then a newer revision sealed at key number 1
      by this lead's other Studio reaches the share, as that Studio's syncer would put it there. Nothing about the team file or
      the desks changes, so before this only a restart looked at it, and the removed desk's key opened the newest edition. One
      focus now lands it in the mirror, sees the root edition change, and puts it on the share at key number 2. */
@@ -1475,7 +1479,7 @@ async function main() {
     const key1 = crypto.randomBytes(32);
     let team = T.newTeam({ id: TEAM, catalogs: [opened.draft.id], lead: { keyId: pair.keyId, public: pair.public },
       sealed: true, exportsSealed: true });
-    team = T.withChannel(team, { kind: "relay", rt: "6d".repeat(16), url: "https://etiuda.dev" }, { format: 1, kind: "etiuda-ring", keys: [] }); /* on the relay (was: a team kept for a shared folder, which the watch no longer looks at; the folder team's removal) */
+    team = T.withChannel(team, { kind: "relay", rt: "6d".repeat(16), url: "https://etiuda.dev" }, { format: 1, kind: "etiuda-ring", keys: [] });
     team = T.admit(T.admit(team, ownFile(ivo), ivo.id, key1), ownFile(ema), ema.id, key1);
     await T.writeTeam(share, team, { key: keyAt, passphrase: pair.der });
     const signed = (rev, edition) => Sg.signDocument({ format: 2, kind: "etiuda-catalog", id: "c-rowan-press", rev, edition },
@@ -1652,7 +1656,7 @@ async function main() {
       const made = await s.mod.makeKey();
       const secret = vaultSecret(keyAt);
       const early = await storePlace(s);
-      const team = Tm.newTeam({ catalogs: ["harbour-lamp"], lead: { keyId: made.keyId, public: made.public } });
+      const team = Tm.withChannel(Tm.newTeam({ catalogs: ["harbour-lamp"], lead: { keyId: made.keyId, public: made.public } }), ON_RELAY, EMPTY_RING);
       const wrote = await Tm.writeTeam(share, team, { key: keyAt, passphrase: secret });
       const boxPub = wrote.team.lead.box;
       const sealed = R.sealStatsLead(boxPub, wrote.team.id, wrote.team.lead.keyId, deskId, payload);
@@ -1749,7 +1753,7 @@ async function main() {
       const aside = asideNames.length === 1 ? Sg.readKeyFile(path.join(path.dirname(freshAt), asideNames[0])) : null;
       let teamWrote = null, writeError = "";
       try {
-        const team = Tm.newTeam({ catalogs: ["harbour-lamp"], lead: { keyId: made.keyId, public: made.public } });
+        const team = Tm.withChannel(Tm.newTeam({ catalogs: ["harbour-lamp"], lead: { keyId: made.keyId, public: made.public } }), ON_RELAY, EMPTY_RING);
         teamWrote = await Tm.writeTeam(share, team, { key: freshAt, passphrase: vaultSecret(freshAt) });
       } catch (e) { writeError = String(e && e.message || e); }
       const leadBox = teamWrote && teamWrote.team && teamWrote.team.lead && teamWrote.team.lead.box;
@@ -1988,7 +1992,7 @@ async function main() {
                    ipcRenderer: { invoke: (ch, ...a) => s.ask(ch, ...a), send() {}, on() {} } };
     const load = Module._load;
     Module._load = function (req) { return req === "electron" ? stub : load.apply(this, arguments); };
-    try { delete require.cache[PRELOAD]; require(PRELOAD); } finally { Module._load = load; }
+    try { dropEntry(PRELOAD); require(PRELOAD); } finally { Module._load = load; }
     /* A PAGE'S VALUE IS A STRING THAT ALSO ANSWERS AS AN OBJECT, so one value serves a title, a
        name and the import's pair of names alike without this leg knowing which picker takes
        which: String() of it is its word, and .files and .all are two more. */
@@ -2030,7 +2034,7 @@ async function main() {
                      ipcRenderer: { invoke: (ch, ...a) => s.ask(ch, ...a), send() {}, on() {} } };
       const load = Module._load;
       Module._load = function (req) { return req === "electron" ? stub : load.apply(this, arguments); };
-      try { delete require.cache[PRELOAD]; require(PRELOAD); } finally { Module._load = load; }
+      try { dropEntry(PRELOAD); require(PRELOAD); } finally { Module._load = load; }
       for (const m of fs.readFileSync(PRELOAD, "utf8").matchAll(/(\w+):\s*\(([^)]*)\)\s*=>\s*ipcRenderer\.invoke\("([^"]+)"/g)) {
         if (chans.indexOf(m[3]) < 0 || !bridge || typeof bridge[m[1]] !== "function") continue;
         const takes = m[2].split(",").map(x => x.trim()).filter(Boolean).length;
@@ -2443,6 +2447,21 @@ async function main() {
      now reads that the press was not refused for want of a keyring, which is the refusal it is the first to meet. */
   {
     const K = await import(pathToFileURL(path.join(ROOT, "src", "team-store.mjs")).href);
+    /* The words, in both languages: what the shell refuses with, and the Polish the table pairs with it. */
+    const FIX_EN = "Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Studio, makes it available.";
+    const FIX_PL = "Po zainstalowaniu lub odblokowaniu GNOME Keyring albo Portfela KDE i ponownym otwarciu programu będzie to możliwe.";
+    const WIN_EN = "Signing out of Windows and back in, then reopening Etiuda Studio, may clear this.";
+    const WIN_PL = "Pomóc może wylogowanie z systemu Windows, ponowne zalogowanie i ponowne otwarcie programu.";
+    const TEAM_WIN_EN = "This computer cannot keep a team key for this Windows account. " + WIN_EN;
+    const TEAM_WIN_PL = "Na tym komputerze nie da się przechować klucza zespołu dla tego konta Windows. " + WIN_PL;
+    const SIGN_WIN_EN = "This computer cannot keep a signing key for this Windows account. " + WIN_EN;
+    const SIGN_WIN_PL = "Na tym komputerze nie da się przechować klucza podpisu dla tego konta Windows. " + WIN_PL;
+    const TEAM_EN = "A team key needs a keyring to be kept, and none is open on this computer. " + FIX_EN;
+    const TEAM_PL = "Przechowanie klucza zespołu wymaga magazynu kluczy, a na tym komputerze żaden nie jest otwarty. " + FIX_PL;
+    const SIGN_EN = "A signing key needs a keyring to be kept, and none is open on this computer. " + FIX_EN;
+    const SIGN_PL = "Przechowanie klucza podpisu wymaga magazynu kluczy, a na tym komputerze żaden nie jest otwarty. " + FIX_PL;
+    const langTable = fs.readFileSync(path.join(ROOT, "ui", "lang.js"), "utf8");
+    const pairedPl = (en, pl) => langTable.indexOf(JSON.stringify(en) + ": " + JSON.stringify(pl)) >= 0;
     const storage = (backend) => Object.assign({}, FAKE_VAULT_STORAGE,
       backend === undefined ? {} : { getSelectedStorageBackend: () => backend });
     const run = async (name, backend, platform) => {
@@ -2456,7 +2475,7 @@ async function main() {
       const asked = s.calls.some((c) => c[0] === "startRelayTeam");
       s.done();
       const at = K.teamsFile(path.join(SCRATCH, name));
-      return { canKeep: desks.canKeep, noKeyring: desks.noKeyring, error: String(made.error || ""), noKeyringSaid: /no keyring is open to seal it/.test(String(made.error || "")),
+      return { canKeep: desks.canKeep, noKeyring: desks.noKeyring, error: String(made.error || ""), noKeyringSaid: String(made.error || "") === TEAM_EN,
                windowsSaid: /cannot keep a team key for this Windows account/.test(String(made.error || "")), asked,
                kept: fs.existsSync(at) ? Object.keys(JSON.parse(fs.readFileSync(at, "utf8")).teams || {}).length : 0 };
     };
@@ -2482,13 +2501,12 @@ async function main() {
        unavailable. That is no vault, the screen says no keyring and how to have one, and Make a signing key refuses so. */
     const dumb = (name, platform) => loadShell(name, { platform,
       safeStorage: Object.assign({}, FAKE_VAULT_STORAGE, { isEncryptionAvailable: () => false, getSelectedStorageBackend: () => "gnome_libsecret" }) });
-    const HOW = "To have one, install GNOME Keyring (the gnome-keyring package) or KDE Wallet, sign in again and reopen Studio.";
     const askMake = (x) => x.mod.makeKey().catch((e) => ({ error: String(e && e.message || e), said: e && e.said }));
     const deaf = await dumb("vault-deaf", "linux");
     const deafSigning = (await deaf.ask("studio:signing")).signing || {}, deafMake = await askMake(deaf);
     const deafSaid = deaf.said.filter((l) => /keyring backend/.test(l));
     deaf.done();
-    check(deafSigning.canKeep === false && deafSigning.noKeyring === true && String(deafMake.error).endsWith("no keyring is open to seal it. " + HOW)
+    check(deafSigning.canKeep === false && deafSigning.noKeyring === true && String(deafMake.error) === SIGN_EN && pairedPl(SIGN_EN, SIGN_PL) && pairedPl(TEAM_EN, TEAM_PL)
       && JSON.stringify(deafSaid) === JSON.stringify(["studio  keyring backend gnome_libsecret, encryption available false"]),
       "10f a keyring asked for that does not answer is no vault: no keyring on the screen, Make a signing key refused with how"
       + " to have one, and the backend and availability said once: " + JSON.stringify([deafSigning.canKeep, deafSigning.noKeyring, deafMake.error, deafSaid]));
@@ -2497,8 +2515,9 @@ async function main() {
     const winSaid = deafWin.said.filter((l) => /keyring/.test(l));
     deafWin.done();
     check(winSigning.canKeep === false && winSigning.noKeyring === undefined
-      && winMake.error === "This computer cannot keep a signing key for this Windows account." && winSaid.length === 0,
-      "10g CONTROL: the same storage on Windows refuses as it did, in the Windows account's words, and says nothing of a keyring: "
+      && winMake.error === SIGN_WIN_EN && pairedPl(SIGN_WIN_EN, SIGN_WIN_PL) && pairedPl(TEAM_WIN_EN, TEAM_WIN_PL)
+      && fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8").split(JSON.stringify(TEAM_WIN_EN)).length === 3 && winSaid.length === 0,
+      "10g CONTROL: the same storage on Windows refuses in the Windows account's words, with the Windows fix sentence, in both languages, and says nothing of a keyring: "
       + JSON.stringify([winSigning.noKeyring, winMake.error, winSaid]));
   }
 
@@ -2565,7 +2584,7 @@ async function main() {
                    ipcRenderer: { invoke() {}, send() {}, on() {} } };
     const load = Module._load;
     Module._load = function (req) { return req === "electron" ? stub : load.apply(this, arguments); };
-    try { delete require.cache[PRELOAD]; require(PRELOAD); } finally { Module._load = load; }
+    try { dropEntry(PRELOAD); require(PRELOAD); } finally { Module._load = load; }
     /* READ WITH ITS COMMENTS TAKEN OUT (board 858, the lead engineer's carve): a call kept only in a
        comment is not a call, and 12e and 12f plant one each. Strings stay, by tests/source-text.mjs. */
     const page = fs.readdirSync(path.join(ROOT, "ui")).filter(f => /\.(js|html)$/.test(f))
@@ -2645,9 +2664,9 @@ async function main() {
     const countDropped = PRELOAD_TEXT.replace(COUNT_LINE, "");
     check(COUNT_LINE.test(PRELOAD_TEXT) && countDropped !== PRELOAD_TEXT && !countWired(bridgeOf(countDropped)),
       "12k CONTROL: a preload with reviewCount dropped fails 12j");
-    /* 12l THE REVIEW COUNT IS A READ THE WORKER DOES NOT QUEUE BEHIND A WRITE (src/studio-thread-body.mjs READS): it lists the inbox, lints the draft and
-       reads the drafts' file, and writes nothing; queued, a count would wait behind every save while the Overview says it is counting. */
-    const BODY_TEXT = fs.readFileSync(path.join(ROOT, "src", "studio-thread-body.mjs"), "utf8");
+    /* 12l THE REVIEW COUNT IS A READ THE WORKER DOES NOT QUEUE BEHIND A WRITE (src/studio-thread.cjs READS, which the worker's body takes): it lists the
+       inbox, lints the draft and reads the drafts' file, and writes nothing; queued, a count would wait behind every save while the Overview says it is counting. */
+    const BODY_TEXT = fs.readFileSync(path.join(ROOT, "src", "studio-thread.cjs"), "utf8");
     const READS_LIST = (/const READS = new Set\(\[([^\]]*)\]\)/.exec(BODY_TEXT) || [])[1] || "";
     check(/"reviewCounts"/.test(READS_LIST) && /"listProposals"/.test(READS_LIST),
       "12l the worker's READS set lists reviewCounts beside listProposals, so a count does not queue behind a save: " + JSON.stringify(READS_LIST.replace(/\s+/g, " ")));
@@ -2708,6 +2727,10 @@ async function main() {
       const s = await loadShell(name, Object.assign({ platform, env: Object.assign({}, CLEAR, env), bus: RING }, o || {})); s.done(); return s; };
     const store = (s) => s.switched.filter((w) => /password-store/.test(w));
     const told = (s) => s.said.filter((l) => /keyring/.test(l));
+    /* The fourth question, whether a tray host's watcher has an owner, is asked at start on Linux whatever the desktop (14g);
+       the keyring's legs count the other three. */
+    const WATCHER = "string:org.kde.StatusNotifierWatcher";
+    const ringCalls = (s) => s.busCalls.filter((a) => a.indexOf(WATCHER) < 0);
     const SAID = "studio  this desktop names no keyring Chromium knows, so Studio asks for one by name: --password-store=gnome-libsecret";
     const basic = [];
     for (const [i, env] of [{}, { XDG_CURRENT_DESKTOP: "LXQt" }, { XDG_CURRENT_DESKTOP: "sway" }, { DESKTOP_SESSION: "kde" }].entries())
@@ -2720,18 +2743,18 @@ async function main() {
       { XDG_CURRENT_DESKTOP: "KDE" }, { XDG_CURRENT_DESKTOP: "X-Cinnamon" }, { XDG_CURRENT_DESKTOP: "XFCE" },
       { XDG_CURRENT_DESKTOP: "MATE", DESKTOP_SESSION: "mate" }, { XDG_CURRENT_DESKTOP: "COSMIC" }].entries())
       kept.push(await as("ring-kept-" + i, "linux", env));
-    check(kept.every((s) => store(s).length === 0 && told(s).length === 0 && s.busCalls.length === 0),
+    check(kept.every((s) => store(s).length === 0 && told(s).length === 0 && ringCalls(s).length === 0),
       "14b where Chromium names a keyring for the desktop (GNOME, KDE 4 and 6, Cinnamon, XFCE, MATE, COSMIC) Studio changes"
-      + " nothing and asks the bus nothing, so a key sealed there stays open: " + JSON.stringify(kept.map((s) => [store(s).length, s.busCalls.length])));
+      + " nothing and asks the bus nothing about a keyring, so a key sealed there stays open: " + JSON.stringify(kept.map((s) => [store(s).length, ringCalls(s).length])));
     const NONE = "studio  this desktop names no keyring Chromium knows, and none answers unlocked on the session bus, so none is asked for";
     const deaf = [];
     for (const [i, b] of [bus(false, "/", true), bus(true, "/", false), bus(true, "/org/freedesktop/secrets/collection/login", true), null].entries())
       deaf.push(await as("ring-deaf-" + i, "linux", { XDG_CURRENT_DESKTOP: "LXQt" }, { bus: b }));
     check(deaf.every((s) => store(s).length === 0 && JSON.stringify(told(s)) === JSON.stringify([NONE]))
-      && deaf[0].busCalls.length === 1 && deaf[0].busCalls[0].indexOf("org.freedesktop.DBus.NameHasOwner") > -1,
+      && ringCalls(deaf[0]).length === 1 && ringCalls(deaf[0])[0].indexOf("org.freedesktop.DBus.NameHasOwner") > -1,
       "14f on LXQt where no keyring answers unlocked (none running, where only its name is asked, so none is started; one with"
       + " no default collection; one locked; no bus at all) nothing is asked for and Studio says so: "
-      + JSON.stringify(deaf.map((s) => [store(s).length, s.busCalls.length])));
+      + JSON.stringify(deaf.map((s) => [store(s).length, ringCalls(s).length])));
     const named = [await as("ring-named", "linux", { XDG_CURRENT_DESKTOP: "LXQt" }, { switches: ["password-store"] }),
       await as("ring-selection", "linux", { XDG_CURRENT_DESKTOP: "LXQt" }, { switches: ["enable-encryption-selection"] })];
     check(named.every((s) => store(s).length === 0),
@@ -2739,6 +2762,14 @@ async function main() {
     const win = await as("ring-windows", "win32", {});
     check(JSON.stringify(win.switched) === '["no-proxy-server"]' && told(win).length === 0 && win.busCalls.length === 0,
       "14D CONTROL: on Windows, with no desktop named, Studio's switches are the proxy's alone, as before: " + JSON.stringify(win.switched));
+    /* The fourth ruled question, held whole: on Linux the session bus is asked whether the tray host's watcher has an owner,
+       read-only, with the keyring's options, and nothing else beside the keyring's three; on Windows nothing is asked. */
+    const Q = ["--session", "--print-reply=literal", "--reply-timeout=1500"];
+    const FOURTH = JSON.stringify(Q.concat(["--dest=org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus.NameHasOwner", WATCHER]));
+    const asked = [...basic, ...kept, ...deaf].map((s) => s.busCalls.filter((a) => a.indexOf(WATCHER) > -1).map((a) => JSON.stringify(a)));
+    check(asked.every((a) => a.length >= 1 && a.every((x) => x === FOURTH)) && win.busCalls.length === 0,
+      "14g on Linux the session bus is asked the fourth ruled question, whether the tray host's watcher has an owner, read-only and"
+      + " nothing more, at every start; on Windows nothing: " + JSON.stringify(asked.map((a) => a.length)));
     const APPEND = "app.commandLine.appendSwitch(...KEYRING_SWITCH);", TEXT = fs.readFileSync(MAIN, "utf8");
     const at = path.join(SCRATCH, "ring-cut");
     for (const d of ["shell", "src", "ui", "engine/pinned/shell"]) fs.cpSync(path.join(ROOT, d), path.join(at, d), { recursive: true });
@@ -2855,7 +2886,7 @@ async function main() {
       ipcRenderer: { invoke: async (ch, ...a) => { heard.push([ch].concat(a)); return null; }, send() {}, on() {} } };
     const load = Module._load;
     Module._load = function (req) { return req === "electron" ? stub : load.apply(this, arguments); };
-    try { delete require.cache[PRELOAD]; require(PRELOAD); } finally { Module._load = load; }
+    try { dropEntry(PRELOAD); require(PRELOAD); } finally { Module._load = load; }
     await stub.api.addCard("d", "sh", "Widuma", "Sarnesk.", "alts");
     await stub.api.addCard("d", "sh", "Widuma", "Sarnesk.");
     await stub.api.addCard("d", "sh", "Widuma", "Sarnesk.", offered);
@@ -3057,7 +3088,7 @@ async function main() {
       until: Date.now() + 300 * DOOR_DAY }, SEAT_SIGN, "etiuda-root-test");
     const seatOf = (word) => (id, pub) => {
       const issued = Date.now() - 60000;
-      const c = { kind: "etiuda-seat-certificate", format: 1, licence: DOOR_REF, desk: pub, person: personOf(word), code: "NEKA0123456789AB",
+      const c = { kind: "etiuda-seat-certificate", format: 1, licence: DOOR_REF, desk: pub, person: personOf(word), mark: "4d".repeat(32),
         issued, until: issued + 30 * DOOR_DAY, via: svcVia, sig: { alg: "Ed25519", keyId: svcId } };
       c.sig.value = crypto.sign(null, Buffer.from(Qi.seatCertBytes(c)), svc.privateKey).toString("hex");
       return { format: 2, desk: id, certificate: c };
@@ -3092,19 +3123,19 @@ async function main() {
     const rosterOf = (share) => { try { return JSON.parse(fs.readFileSync(path.join(share, Ei.teamRules().V2_TEAM_FILE), "utf8")).roster || []; } catch (e) { return []; } };
     const moved = (sh, share) => (sh.sent || []).filter((a) => Array.isArray(a) && a[0] === "studio:team-moved" && a[1] === path.resolve(share)).length;
 
-    /* A team kept in a teams file with its key, made by the fixture (was: made by the shell's Sealed press at the plain folder, which Studio no longer
-       does, tests/team-seal.mjs fh4); `o.relay` puts it on the relay, which is where the watch looks. */
-    const mint = async (project, who, teamsAt, o) => {
+    /* A team kept in a teams file with its key, made by the fixture. Its relay is one this build does not reach, so the
+       runner asks the thread nothing while the watch is read. */
+    const mint = async (project, who, teamsAt) => {
       const id = "t-" + crypto.randomBytes(8).toString("hex"), tk = crypto.randomBytes(32);
       Kst.keepTeamKey(teamsAt, vault, id, 1, tk);
-      return olderFolderTeam(project, Object.assign({ key: who.at, passphrase: who.secret, teamId: id, teamKeys: { [id]: { 1: tk } }, teamsFile: teamsAt }, o || {}));
+      return relayTeamAt(project, { key: who.at, passphrase: who.secret, teamId: id, teamKeys: { [id]: { 1: tk } }, teamsFile: teamsAt, url: "https://etiuda.dev" });
     };
     const ud = path.join(SCRATCH, "invite-page"), key = await osKey(ud);
     signedIn(ud);
     const dir = await signProject("invite-page-project"), share = path.join(SCRATCH, "invite-page-project", "share");
     const at = Kst.teamsFile(ud);
     const s = await loadShell("invite-page", { thread: realThread, env: projectsBeside(dir) });
-    const sealed = await mint(dir, key, at, { relay: true });
+    const sealed = await mint(dir, key, at);
     const tid = sealed.team.id;
     keepPerson(ud, tid);
     /* 18a, a leg of the link's removal: red where any of these handlers stands. */
@@ -3141,7 +3172,7 @@ async function main() {
       w = await loadShell("invite-watch", { thread: realThread, env: projectsBeside(dir2) });
       for (let i = 0; i < 1250 && ticks.indexOf(300000) < 0; i++) await settle();
     } finally { global.setInterval = setI; }
-    const sealed2 = await mint(dir2, key2, Kst.teamsFile(ud2), { relay: true });
+    const sealed2 = await mint(dir2, key2, Kst.teamsFile(ud2));
     const tid2 = sealed2.team.id;
     keepPerson(ud2, tid2);
     const autoCalls = () => w.calls.filter((c) => c[0] === "watchAdmit").length;
@@ -3172,9 +3203,7 @@ async function main() {
        it starts in callbacks whose stacks no longer reach it: desksNow, teamFactsRead, readInbox, and the three verbs it may ask).
        The name is only a filter. Each read it lets through is kept, and the path has to be one measured for that check: the team
        file and the file of openings, the desks folder, each desk's join, statistics and catalog files, and the ask folder beside
-       them. A path outside that set is red, as is a read from anything else, and so is any other verb. While Studio kept a mirror
-       of a folder team (until A-S5) both went to the mirror, which this tap did not count; now they go to the team's folder, as
-       they do to a relay team's mirror. */
+       them. A path outside that set is red, as is a read from anything else, and so is any other verb. */
     const under = path.resolve(share2), reads = [], exempted = [], tapped = ["readFileSync", "readdirSync", "openSync", "readFile", "readdir", "opendirSync"];
     const inside = (at) => at === under || at.indexOf(under + path.sep) === 0;
     const deskListing = (n, p) => n === "readdirSync" && path.dirname(p) === path.join(under, "desks") && /^k-[0-9a-f]{16}$/.test(path.basename(p));
@@ -3223,8 +3252,7 @@ async function main() {
       + " listProposals, teamFacts and listProjects, and the watch asks the thread nothing: "
       + JSON.stringify([reads.slice(0, 4), stray.slice(0, 6), watchOnly, added]));
     const told0 = moved(w, share2);
-    /* A folder team's look reads its mirror after a fresh listing, and its admission reaches the share from the outbox (board
-       945 stage 3 (b)): each step is waited out, up to twenty-five seconds, before it is counted. A step that sees the condition stops. */
+    /* Each step is waited out, up to twenty-five seconds, before it is counted. A step that sees the condition stops. */
     const d2 = asks(share2, tid2, known);
     await w.fire("winOn", "focus"); await drained();
     await settled(() => moved(w, share2) > told0 && rosterOf(share2).some((e) => e.desk && e.desk.id === d2));
@@ -3287,7 +3315,7 @@ async function main() {
     const dir3 = await signProject("invite-wait-project"), share3 = path.join(SCRATCH, "invite-wait-project", "share");
     const tid3 = "t-" + crypto.randomBytes(8).toString("hex"), tk3 = crypto.randomBytes(32), at3 = Kst.teamsFile(ud3);
     Kst.keepTeamKey(at3, vault, tid3, 1, tk3);
-    const made3 = await olderFolderTeam(dir3, { key: key3, passphrase: "pass-word-here", teamId: tid3, teamKeys: { [tid3]: { 1: tk3 } }, relay: true, teamsFile: at3 });
+    const made3 = await relayTeamAt(dir3, { key: key3, passphrase: "pass-word-here", teamId: tid3, teamKeys: { [tid3]: { 1: tk3 } }, teamsFile: at3 });
     Kst.chooseSealed(at3, tid3, true, share3, made3.written);
     keepPerson(ud3, tid3);
     const d4 = asks(share3, tid3, known);
@@ -3354,12 +3382,12 @@ async function main() {
     fs.writeFileSync(otherAt, JSON.stringify(Sg2.osFile(other, FAKE_VAULT_STORAGE.encryptString(other.der)), null, 1));
     const leadB = await St2.newProject(path.join(SCRATCH, "first-key-theirs-project", "lead"), "Lead", [{ code: "en", name: "English" }]);
     await St2.setPublishFolder(leadB.dir, shareB);
-    await olderFolderTeam(leadB.dir, { key: otherAt, passphrase: String(other.der), teamId: "t-" + crypto.randomBytes(8).toString("hex") });
+    await relayTeamAt(leadB.dir, { key: otherAt, passphrase: String(other.der), teamId: "t-" + crypto.randomBytes(8).toString("hex") });
     /* The other lead's team is Plain, so an edition of a catalog it does not list may go out in the clear there: since board 962
        stage 6 (U1) a sealed team's folder refuses one (src/publish.mjs clearRefused, tests/team-leave.mjs 962s6d). */
     const TmB = await import(pathToFileURL(path.join(ROOT, "src", "team.mjs")).href);
     const heldB = (await TmB.heldTeam(shareB, { key: otherAt })).team;
-    await TmB.writeTeam(shareB, TmB.withSealed(heldB, false, null), { key: otherAt, passphrase: String(other.der) }); /* the fixture's Plain (was Studio's switch, which writes no folder team now) */
+    await TmB.writeTeam(shareB, TmB.withSealed(heldB, false, null), { key: otherAt, passphrase: String(other.der) });
     const sB = await loadShell("first-key-theirs", { signedIn: true, thread: realThread, env: projectsBeside(dirB) });
     const atB = keyAt("first-key-theirs");
     const planB = await sB.ask("studio:publish-plan", dirB);
@@ -3371,9 +3399,6 @@ async function main() {
       "19b where the folder's team trusts another key, no key is made: the plan names that key for Restore, and the edition"
       + " goes out unsigned with no nudge: " + JSON.stringify([fs.existsSync(atB), sgB.makes, sgB.restore === printB, !!ecB, !!(ecB && ecB.sig),
         !!(rB && rB.keyNudge)]));
-
-    /* 19c RETIRED 2026-11-26 with studio:team-sealed: "Sealed at a plain folder with no key is refused in one sentence and no team is made (was: it made the key and the
-       team under it, and the publish after asked the nudge once)". The verb is gone from the shell (12i), and the thread's refusal of a new team at a folder is team-seal fh4. */
 
     /* 19d CONTROL: a computer that cannot keep a key publishes unsigned as before, with nothing made and nothing refused */
     const dirD = await signProject("first-key-novault-project");
@@ -3402,7 +3427,7 @@ async function main() {
       const lead = await St2.newProject(path.join(SCRATCH, tag + "-lead"), "Lead", [{ code: "en", name: "English" }]);
       await St2.setPublishFolder(lead.dir, share);
       const before = new Set(fs.readdirSync(share));
-      await olderFolderTeam(lead.dir, { key: otherKey, passphrase: String(pair.der), teamId: "t-" + crypto.randomBytes(8).toString("hex") });
+      await relayTeamAt(lead.dir, { key: otherKey, passphrase: String(pair.der), teamId: "t-" + crypto.randomBytes(8).toString("hex") });
       const name = fs.readdirSync(share).find((f) => !before.has(f));
       return name ? path.join(share, name) : null;
     };
@@ -3440,8 +3465,8 @@ async function main() {
     const dirH = await signProject("first-key-g3-project"), shareH = path.join(SCRATCH, "first-key-g3-project", "share");
     const beforeH = new Set(fs.readdirSync(shareH));
     const KstH = await import(pathToFileURL(path.join(ROOT, "src", "team-store.mjs")).href);
-    const sealedH = await olderFolderTeam(dirH, { key: atH, passphrase: String(pairH.der), teamId: "t-" + crypto.randomBytes(8).toString("hex"),
-      teamsFile: KstH.teamsFile(path.join(SCRATCH, "first-key-g3")) }); /* the team this Studio kept (was: made by the Sealed press, which writes no folder team now) */
+    const sealedH = await relayTeamAt(dirH, { key: atH, passphrase: String(pairH.der), teamId: "t-" + crypto.randomBytes(8).toString("hex"),
+      teamsFile: KstH.teamsFile(path.join(SCRATCH, "first-key-g3")) }); /* the team this Studio kept */
     const teamH = fs.readdirSync(shareH).find((f) => !beforeH.has(f));
     fs.renameSync(atH, atH + ".aside");
     if (teamH) fs.renameSync(path.join(shareH, teamH), path.join(SCRATCH, "first-key-g3-team-aside.json"));
@@ -3563,11 +3588,11 @@ async function main() {
       fs.mkdirSync(share, { recursive: true });
       await St2.setPublishFolder(dir, share);
       const keyMade = await s.mod.makeKey();
-      /* The team is made by the fixture (was: by the shell's Sealed press at the plain folder, which Studio no longer does, team-seal fh4), under the
+      /* The team is made by the fixture under the
          key the shell just made: its secret is what the stand-in vault sealed. */
       const teamId = "t-" + crypto.randomBytes(8).toString("hex"), teamKey0 = crypto.randomBytes(32);
       K.keepTeamKey(teamsAt, vault, teamId, 1, teamKey0);
-      await olderFolderTeam(dir, { key: keyAt, passphrase: String(FAKE_VAULT_STORAGE.decryptString(Buffer.from(JSON.parse(fs.readFileSync(keyAt, "utf8")).private, "base64"))),
+      await relayTeamAt(dir, { key: keyAt, passphrase: String(FAKE_VAULT_STORAGE.decryptString(Buffer.from(JSON.parse(fs.readFileSync(keyAt, "utf8")).private, "base64"))),
         teamId, teamKeys: { [teamId]: { 1: teamKey0 } }, teamsFile: teamsAt, relay: true });
       const first = await s.ask("studio:publish", dir, { notes: "first" });
       if (!first || first.error || !first.ec) throw new Error("first publish: " + (first && first.error));
@@ -3769,7 +3794,7 @@ async function main() {
     const trialOff = asFile(await L.createTestTrialLicence({ issued: "2026-01-01", ends: Date.parse("2026-01-15T00:00:00Z") },
       pair.privateKey, "test-root"));
     const SIGNED = { by: "signin", provider: "microsoft" };
-    const ADMIN = { by: "admin", provider: "microsoft", adminCard: { org: "Org", seats: { lead: { held: 1, of: 2 }, desk: { held: 0, of: 5 } } } };
+    const ADMIN = { by: "admin", provider: "microsoft", adminCard: { org: "Org", seats: { held: 1, of: 7 } } };
     /* [what the state is, licence-service.json, the licence file's text, the store, STUDIO_RELEASED, held, works, the status] */
     /* Since the ruling (review xi) a licence the root signed by hand works with no sign-in, the one narrow path, so
        the rows with nobody signed in, an administrator and an activation by key under such a licence now work (were: did not). This
@@ -3919,7 +3944,8 @@ async function main() {
       "studio:audit-pack-pick", "studio:audit-pack", "studio:stats-export-pick", "studio:stats-export"];
     /* MOVED 2026-12-02: a desk's Free seat left Studio (the owner's ruling), its channel with it; the four that remain. */
     /* MOVED (the hand-carried link removed): studio:invite-cancel is no longer a channel, so it left this list. */
-    const TAKES_AWAY = ["studio:member-remove", "studio:team-key-move", "studio:follow-leave"];
+    /* MOVED (the page's last press of it gone with the hand-carried link): studio:team-key-move is no longer a channel, so it left this list. */
+    const TAKES_AWAY = ["studio:member-remove", "studio:follow-leave"];
     const sideOf = (text, list) => {
       const op = tableOf(text, "OPEN_STOPPED"), cl = tableOf(text, "CLOSED_STOPPED");
       return { op, cl, wrong: list.filter((c) => !op.includes(c) || cl.includes(c)) };
@@ -3929,8 +3955,7 @@ async function main() {
       "22a the way out's ten channels (the library's list the projects are named from, an edition, a sheet of cards, the archive's"
       + " list, an audit pack and the statistics workbook, with their pickers) are on the open side of the table and on no other: wrong " + JSON.stringify(side.wrong));
     check(sideAway.wrong.length === 0 && sideAway.op.length > 0,
-      "22a2 the four acts that only take away (removing a member, cancelling an invitation, moving the team key, leaving a"
-      + " followed team) are on the open side of the table and on no other: wrong " + JSON.stringify(sideAway.wrong));
+      "22a2 the acts that only take away (removing a member, leaving a followed team) are on the open side of the table and on no other: wrong " + JSON.stringify(sideAway.wrong));
 
     const stoppedShape = (r) => !!(r && r.error && r.said && r.said.why === "stopped");
     const treeHash = (dir) => {
@@ -4081,7 +4106,7 @@ async function main() {
       const s = await loadShell("gate-away-" + tag, { works: false, main, thread: realThread, env: { STUDIO_PROJECTS: lib.root } });
       try {
         const shut = [];
-        for (const [ch, ...a] of [["studio:member-remove", lib.a, "", "nobody", true], ["studio:team-key-move", lib.a], ["studio:follow-leave"]]) {
+        for (const [ch, ...a] of [["studio:member-remove", lib.a, "", "nobody", true], ["studio:follow-leave"]]) {
           /* MOVED 2026-12-02 (Free seat leaves Studio, the ruling): studio:seat-free is no longer a channel, so it left this list. */
           let r = null;
           try { r = await s.ask(ch, ...a); } catch (e) { r = { error: "threw" }; }
@@ -4093,8 +4118,7 @@ async function main() {
     let away = null;
     try { away = await awayProbe(MAIN, "real"); } catch (e) { away = ["threw " + String(e && e.stack || e).slice(0, 300)]; }
     check(away.length === 0,
-      "22e the acts that only take away (removing a member, cancelling an invitation, moving the team key, leaving a"
-      + " followed team) are answered while Studio does not work, as themselves and never as a stop: " + JSON.stringify(away));
+      "22e the acts that only take away (removing a member, leaving a followed team) are answered while Studio does not work, as themselves and never as a stop: " + JSON.stringify(away));
 
     /* 22f: the background acts. At launch and at each look Studio starts the team watch (it admits desks), the followed team, the
        catalog watches, the relay's sync and the waiting check; each reads the team record or asks the thread. Run on a Studio that
@@ -4192,7 +4216,7 @@ async function main() {
         async () => (await hostProbe(copyMain, "p7", false)) !== 0, "22g");
       await planted(8, "export-edition off the open side of the table", textOut('"studio:export-pick", "studio:export-edition",', '"studio:export-pick",'),
         async () => (await outProbe(copyMain, "p8")).length > 0, "22d");
-      await planted(9, "follow-leave off the open side of the table", textOut('"studio:team-key-move", "studio:follow-leave"]);', '"studio:team-key-move"]);'),
+      await planted(9, "follow-leave off the open side of the table", textOut('"studio:member-remove", "studio:follow-leave",\n', '"studio:member-remove",\n'),
         async () => (await awayProbe(copyMain, "p9")).length > 0, "22e");
       await planted(10, "the refused licence file name left off the answer (plant:lr-file-name)", textOut("file: lic.unusable.file ? path.basename(lic.unusable.file) : null", "file: null"),
         async () => (await LR_PROBE(copyMain, "p10")) !== "etiuda-studio-license.js", "21b");
@@ -4264,6 +4288,30 @@ async function main() {
     const kept = fs.existsSync(storeOfName("hold-pick")) ? JSON.parse(fs.readFileSync(storeOfName("hold-pick"), "utf8")) : {};
     check(picked && picked.said && picked.said.frame === OTHER && picked.said.vars.ROOT === rootE && !("root" in kept),
       "23e choosing a folder another live Studio holds is refused with the sentence and the projects folder stays what it was: " + JSON.stringify({ error: picked && picked.error, root: kept.root }));
+
+    /* 23g: a catalog pointed at outside the catalogs folder, in a folder that can be shared. */
+    const far = await Studio.newProject(shared("pointed-at"), "Far catalog", [{ code: "en", name: "English" }]);
+    const fileG = path.join(far.dir, HOLD), upG = path.join(path.dirname(far.dir), HOLD);
+    const storeG = storeOfName("hold-placed");
+    fs.mkdirSync(path.dirname(storeG), { recursive: true });
+    fs.writeFileSync(storeG, JSON.stringify({ placed: { [far.draft.id]: far.dir } }));
+    const draftG = () => fs.readFileSync(path.join(far.dir, "draft.json"), "utf8"), wasG = draftG();
+    const sG = await shell("hold-placed", local);
+    const refusedG = async (file, frame, vars) => {
+      fs.writeFileSync(file, held());
+      const r = [await sG.ask("studio:open", far.dir), await sG.ask("studio:variables", far.dir, { list: [] })];
+      fs.unlinkSync(file);
+      return r.every((x) => x && x.error && x.disk === true && x.said.frame === shellConst(frame) && JSON.stringify(x.said.vars) === JSON.stringify(vars)) && draftG() === wasG;
+    };
+    const itself = await refusedG(fileG, "HOLD_CATALOG", { COMPUTER: "another-computer", DIR: far.dir });
+    const above = await refusedG(upG, "HOLD_AT", { ROOT: path.dirname(far.dir), COMPUTER: "another-computer" });
+    const openG = await sG.ask("studio:open", far.dir);
+    const oursG = fs.existsSync(fileG) && JSON.parse(fs.readFileSync(fileG, "utf8")).pid === process.pid;
+    await sG.ask("studio:tabs", { open: [{ dir: far.dir, name: "Far catalog", rev: 0 }], on: far.dir });
+    await sG.ask("studio:tabs", { open: [], on: "" });
+    check(itself && above && openG && !openG.error && oursG && !fs.existsSync(fileG) && fs.readdirSync(local).length === 0,
+      "23g a catalog pointed at outside the catalogs folder is opened and saved by one Studio at a time: refused while another holds it or the folder above it,"
+      + " each with its own sentence, held here once opened, let go when its tab closes: " + JSON.stringify({ itself, above, open: openG && openG.error, ours: oursG, left: fs.existsSync(fileG) }));
 
     const pl = (await import("./page-stand-in.mjs")).loadPage({ api: {}, uiLang: "pl" }).page;
     check(pl.T(OTHER) !== OTHER && pl.T(TROUBLE) !== TROUBLE,
@@ -4396,6 +4444,100 @@ async function main() {
     };
     const back = await probeBack(MAIN, "s24-back");
     check(back.held, "24g the person brings the window back while the page is still sending: the hold is kept, not let go behind them: " + JSON.stringify(back));
+
+    /* 24t to 24x: a hold lost and taken anew. The real page (ui/app.js on the stand-in) over the real preload and this shell; the other
+       Studio is its hold file and the real verbs on the same folder. */
+    const until = async (cond) => { for (let i = 0; i < 200 && !cond(); i++) await sleep(20); return !!cond(); };
+    const { loadPage } = await import("./page-stand-in.mjs");
+    const joined = async (tag, beat) => {
+      const root = synced(tag), made = await Studio.newProject(root, "Harbour", [{ code: "en", name: "English" }]);
+      const told = [], box = { h: null };
+      const page = (src) => {
+        if (/STUDIO_HOLD\.shown/.test(src)) told.push(src);
+        return box.h && box.h.sandbox ? new Function("window", "return " + src)(box.h.sandbox) : true;
+      };
+      const s = await shell(tag, root, { tray: true, page, env: { STUDIO_HOLD_BEAT_MS: String(beat) } });
+      const bridge = {};
+      new Function("require", "process", "console", fs.readFileSync(path.join(ROOT, "shell", "preload.js"), "utf8"))(
+        () => ({ contextBridge: { exposeInMainWorld: (k, v) => { bridge[k] = v; } }, webUtils: {},
+          ipcRenderer: { invoke: async (ch, ...a) => (box.h ? s.ask(ch, ...JSON.parse(JSON.stringify(a))) : { error: "ended" }), send() {}, on() {}, sendSync: () => null } }), process, console);
+      box.h = {};
+      const api = new Proxy(bridge.STUDIO, { get: (o, k) => (typeof o[k] === "function" && typeof k === "string" ? o[k] : async () => ({ error: "not in this leg" })) });
+      const h = box.h = loadPage({ api, uiLang: "en" }), P = h.page;
+      P.S.host = { tour: { offered: true }, langs: { builtIn: ["en", "pl"], endonyms: { en: "English", pl: "Polski" } } };
+      await s.ask("studio:projects");
+      const open = async () => P.landOn(await api.open(made.dir));
+      await open();
+      await api.tabs({ open: [{ dir: made.dir, name: "Harbour", rev: 0 }], on: made.dir });
+      const one = (name) => ({ name, rules: [{ when: [], write: { en: name.toLowerCase() } }] });
+      const names = () => ((JSON.parse(fs.readFileSync(path.join(made.dir, "draft.json"), "utf8")).variables || {}).list || []).map((d) => d.name);
+      const onDisk = () => JSON.parse(fs.readFileSync(path.join(made.dir, "draft.json"), "utf8")).variables;
+      /* the page's own timers outlive the leg and the environment is the next shell's, so the page is cut off and the hold let go first */
+      const end = async () => { box.h = null; await s.fire("winOn", "close", ev()); await until(() => holdOf(root) === null); s.done(); };
+      return { s, P, end, root, dir: made.dir, told, names, open, file: path.join(root, HOLD), save: () => P.__get("flushVars")(),
+        add: (name) => { const v = P.S.open.draft.variables || {}; P.__get("vrPut")({ hours: v.hours, list: (v.list || []).concat([one(name)]) }); },
+        theirs: (name) => { const v = onDisk() || {}; return Studio.saveVariables(made.dir, { hours: v.hours, list: (v.list || []).concat([one(name)]) }); } };
+    };
+    {
+      const A = await joined("s24-beat-again", 40), out = {};
+      try {
+        fs.writeFileSync(A.file, held({ host: "DESK-OF-ANA" }));
+        out.told = await until(() => A.told.some((x) => /DESK-OF-ANA/.test(x)));
+        out.shut = A.P.S.screen === "unopened" && !A.P.S.open;
+        fs.unlinkSync(A.file);
+        out.back = listed(await A.s.ask("studio:projects")) && (holdOf(A.root) || {}).pid === process.pid;
+        const was = (holdOf(A.root) || {}).beat;
+        out.beats = await until(() => (holdOf(A.root) || {}).beat !== was);
+      } finally { await A.end(); }
+      check(out.told && out.shut && out.back && out.beats,
+        "24t a beat that finds another Studio's hold tells the page at once, and the open catalog is shut with the sentence; the hold taken again once it is let go is kept fresh: " + JSON.stringify(out));
+    }
+    {
+      const A = await joined("s24-shown-again", 10000), out = {};
+      try {
+        A.add("HARBOUR_ONE"); await A.save();
+        await A.s.fire("winOn", "close", ev());
+        out.away = await until(() => holdOf(A.root) === null);
+        await A.theirs("HARBOUR_TWO");
+        A.s.win.show();
+        await until(() => A.P.__get("vrTeam")().length === 2);
+        A.add("HARBOUR_THREE"); await A.save();
+        out.names = A.names();
+      } finally { await A.end(); }
+      check(out.away && out.names.join() === "HARBOUR_ONE,HARBOUR_TWO,HARBOUR_THREE",
+        "24u a window shown again reads its open catalog again: a variable another Studio added while it was hidden stands beside the one saved here after: " + JSON.stringify(out));
+    }
+    {
+      const A = await joined("s24-beat-anew", 40), out = {};
+      try {
+        await A.theirs("HARBOUR_TWO");
+        fs.unlinkSync(A.file);
+        A.add("HARBOUR_THREE");
+        out.again = await until(() => A.told.length > 0);
+        await until(() => A.names().length > 1); await A.save();
+        out.names = A.names(); out.shown = A.P.__get("vrTeam")().map((d) => d.name);
+      } finally { await A.end(); }
+      check(out.again && out.names.join() === "HARBOUR_TWO,HARBOUR_THREE" && out.shown.join() === out.names.join(),
+        "24v a hold the beat takes anew has the open catalog read again before the edit waiting in it is saved, and both writers' variables stand: " + JSON.stringify(out));
+    }
+    {
+      const A = await joined("s24-act-anew", 10000), out = {}, clock = Date.now;
+      try {
+        await A.theirs("HARBOUR_TWO");
+        fs.unlinkSync(A.file);
+        A.add("HARBOUR_THREE");
+        /* the computer slept past the hold's age: the hold's own look at the clock alone, as a licence reads a clock that jumps as wound back */
+        Date.now = () => clock() + (/holdFresh/.test(new Error().stack) ? 60000 : 0);
+        const asked = await A.s.ask("studio:variables", A.dir, { list: [] });
+        out.refused = !!asked && !!asked.error && asked.disk === true;
+        await until(() => A.names().length > 1); await A.save();
+        out.told = A.told.length; out.names = A.names(); out.err = A.P.S.err;
+        out.open = await A.s.ask("studio:facts", A.dir, "A fact.");
+        out.open = !!out.open && !out.open.error;
+      } finally { Date.now = clock; await A.end(); }
+      check(out.refused && out.told === 1 && out.names.join() === "HARBOUR_TWO,HARBOUR_THREE" && !out.err && out.open,
+        "24x after a sleep an act that takes the hold anew is refused and nothing of it is written until the page has read the catalog again: " + JSON.stringify(out));
+    }
 
     /* 24r: a quit from the tray that the page holds back (a close it holds once) is cancelled with the window hidden: the window is shown
        and the quit forgotten, so the Studio is not left half quitting with no one to see why, taking the hold again for what it lands on its own. */
@@ -4632,7 +4774,7 @@ async function main() {
       await planted(4, "hold-shown", "", async () => { const r = await probeHide(copyMain, "p4"); return !r.taken; }, "24f");
       await planted(5, "hold-kept", "", async () => { const r = await probeBack(copyMain, "p5"); return !r.held; }, "24g");
       await planted(6, "hold-disk", "", async () => { const r = await probeNames(copyMain, "p6"); return !(r.at && r.at.disk === true); }, "24c");
-      await planted(7, "hold-beat", "    if (r.state === \"mine\" && !timer) {", async () => { const r = await probeBeat(copyMain, "p7"); return !(r.free && r.trouble); }, "24i");
+      await planted(7, "hold-beat", "  if (h.state === \"mine\" && !h.timer) {", async () => { const r = await probeBeat(copyMain, "p7"); return !(r.free && r.trouble); }, "24i");
       await planted(8, "hold-direct", '  return thread.call("leaveFinding", String(dir || ""), String(id || ""), String(why || ""), reason == null ? null : String(reason));',
         async () => { const r = await probeDirect(copyMain, "p8"); return !(r.left && r.left.said && r.left.said.frame === AT && r.reached.length === 0); }, "24j");
       await planted(9, "hold-land", "", async () => { const s2 = shapeOf(fs.readFileSync(copyMain, "utf8")); return !s2.land; }, "24k");
@@ -4642,7 +4784,7 @@ async function main() {
       await planted(14, "hold-resume-look", "", async () => { const r = await probeResume(copyMain, "p14"); return r.look !== "ran"; }, "24p");
       await planted(15, "hold-quit-reset", "", async () => { const r = await probeQuit(copyMain, "p15"); return !(r.shown === 1 && r.awayAgain === true); }, "24r");
       await planted(16, "hold-max-shown", "", async () => { const r = await probeMax(copyMain, "p16"); return !r.taken; }, "24s");
-      await planted(17, "hold-shown-arg", "  askPage(win, \"shown\", HIDE_WAIT_MS).catch(() => {});", async () => { const r = await probeHide(copyMain, "p17"); return !(r.shownSrcs.length === 2 && /DESK-OF-ANA/.test(r.shownSrcs[1])); }, "24q");
+      await planted(17, "hold-shown-arg", "  askPage(w, \"shown\", HIDE_WAIT_MS).catch(() => {});", async () => { const r = await probeHide(copyMain, "p17"); return !(r.shownSrcs.length === 2 && /DESK-OF-ANA/.test(r.shownSrcs[1])); }, "24q");
       await planted(11, "hold-nostamp-shell", '  return thread.call("openProject", home, withHere());', async () => { const r = await probeQuiet(copyMain, "p11"); return !r.unchanged; }, "24n");
     }
   }

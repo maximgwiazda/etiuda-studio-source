@@ -42,6 +42,12 @@
  *        draft fills the cover marked
  *   as19 every drafting-job row the page says is the copywriter's
  *   as20 Publishing says the drafts waiting as information, and every gate stands as it did without them
+ *   as52 the message and the instruction the shell hands the network are the ones the line was given to show, at every service and for
+ *        every kind of request
+ *   as53 the shell refuses a send whose text, category, host or model is not what was shown, or that names nothing shown
+ *   as54 a change to anything a request carries takes Send away until Ask is pressed again
+ *   as56 an import's part that is no stretch of the text shown is not sent
+ *   as55 the line shows the whole message and the whole instruction, before Send
  *
  * Node only, no window, no network, nothing starts Studio. Exit 0 when every check holds, 1 otherwise.
  */
@@ -49,12 +55,12 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import vm from "node:vm";
-import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { loadPage } from "./page-stand-in.mjs";
-import { pageLine } from "./plant-copy.mjs";
+import { copyPlants, pageLine } from "./plant-copy.mjs";
 import { uiCode, UI_TABLE } from "./ui-code.mjs";
 import { dropScratch } from "./scratch.mjs";
+import { aiShellSection, MAIN_TEXT } from "./ai-shell-section.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
@@ -218,19 +224,8 @@ await block(async () => {
   check(off.length === 0, "as6 the " + STAGE3.length + " rows of Stage 3 are the copywriter's, English and Polish" + (off.length ? "; OFF: " + JSON.stringify(off) : ""));
 });
 
-/* ---- as21 to as24, the sentences made true (the copywriter's lines for "Reset
+/* ---- as22 to as24, the sentences made true (the copywriter's lines for "Reset
    defaults and Clear local memory keep the AI service and its key") ------------------------------------------------------ */
-// MOVED (wording): const TOUR_TAIL = ["Beyond that, Studio connects to etiuda.dev for its licence and, about once an hour, to see whether a newer version is out, which an administrator can switch off; it never downloads or installs anything by itself. Where an AI service is set, a job the lead starts sends to that service alone, and only once the lead has seen what goes. What the lead sends to it may include customers' own words, where the lead chose them; etiuda.dev never receives them in a form it can read.",
-const TOUR_TAIL = ["Beyond that, Studio connects to etiuda.dev for its licence and, about once an hour, to see whether a newer version is out, which an administrator can switch off; it never downloads or installs anything by itself. Where an AI service is set, a job the team leader starts sends to that service alone, and only once the team leader has seen what goes. What the team leader sends to it may include customers' own words, where the team leader chose them; etiuda.dev never receives them in a form it can read.",
-  "Poza tym Studio łączy się z etiuda.dev w sprawie licencji oraz mniej więcej co godzinę, by sprawdzić, czy jest nowsza wersja, co administrator może wyłączyć; niczego samo nie pobiera ani nie instaluje. Jeśli ustawiono usługę AI, zadanie rozpoczęte przez lidera zespołu wysyła tekst tylko do niej i dopiero wtedy, gdy lider zespołu zobaczy, co zostanie wysłane. Wysyłany tam tekst może zawierać słowa klientów, jeśli wybrał je lider zespołu; do etiuda.dev nigdy nie trafiają one w postaci możliwej do odczytania."];
-await block(async () => {
-  const keys = Array.from(TABLE).filter((k) => k.indexOf("A catalog is one folder on disk holding") >= 0);
-  const en = keys[0] || "";
-  check(keys.length === 1 && en.endsWith(" " + TOUR_TAIL[0]) && box.STUDIO_T.T(en).endsWith(" " + TOUR_TAIL[1]) && APP.indexOf(TOUR_TAIL[0]) >= 0
-    && APP.indexOf("connects only to etiuda.dev") < 0,
-  "as21 the tour's first step ends in the copywriter's tail from \"Beyond that\", English on the page and Polish in the table:"
-    + " the licence, the hourly version look an administrator can switch off, the AI service's jobs, nothing a customer wrote");
-});
 await block(async () => {
   const policy = settingsPage(Object.assign({}, SET, { managed: { provider: false, endpoint: false, model: false, key: true } })).html();
   const own = settingsPage(SET).html(), none = settingsPage(Object.assign({}, SET, { hasKey: false })).html();
@@ -285,60 +280,19 @@ await block(async () => {
   "as38 the card says, in the copywriter's words, that the key saved for the address before was removed, when the save answers keyDropped");
 });
 /* ==== STAGE 4, THE DRAFTING JOBS ====================================================================================
-   The shell's AI section is run as it stands in shell/main.js, from its head to the quiet check's, in a context holding
-   what it names: the real src/customer-ai.mjs and src/refusal.mjs, src/studio.mjs's verbs as the thread runs them, a user
-   data folder and a project in scratch, a stand-in seal for the key, Group Policy read as nothing, and a door that records
-   every request and answers as the check asks. Nothing reaches a network. */
-const MAIN_TEXT = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
-const SECTION = ["/* THE CUSTOMER'S OWN AI SERVICE (board 992;", "/* THE QUIET CHECK."];
+   The shell's AI section is run as it stands in shell/main.js (tests/ai-shell-section.mjs), over a project in scratch and a door
+   that records every request and answers as the check asks. Nothing reaches a network. */
 const Studio = await import(pathToFileURL(path.join(ROOT, "src", "studio.mjs")).href);
 const SCRATCH = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-studio-ai-surfaces-"));
-const requireHere = createRequire(import.meta.url);
 const CHOSEN = { file: "" };
-function shellSection(policyFn, mainOverride) {
-  const src = typeof mainOverride === "string" ? mainOverride : MAIN_TEXT;
-  const at = src.indexOf(SECTION[0]), end = src.indexOf(SECTION[1], at);
-  if (at < 0 || end < 0) throw new Error("ai-surfaces: the AI section of shell/main.js has moved");
-  const handlers = {}, sent = [];
-  let answerWith = () => ({ status: 200, bytes: Buffer.from("{}") });
-  const userData = fs.mkdtempSync(path.join(SCRATCH, "ud-"));
-  const sentEvents = [];
-  const box = {
-    console, Buffer, Date, JSON, Object, Array, String, Number, Promise, URL, process,
-    ROOT, path, fs,
-    require: (p) => (/ai-policy\.cjs$/.test(String(p)) ? { aiPolicyText: () => (typeof policyFn === "function" ? policyFn() : "") } : requireHere(p)),
-    lazy: (file) => { let m = null; return async () => m || (m = await import(pathToFileURL(path.join(ROOT, "src", file)).href)); },
-    app: { getPath: () => userData },
-    writeWhole: requireHere(path.join(ROOT, "src", "whole-write.cjs")).writeWhole,
-    vault: { available: () => true, seal: (t) => Buffer.from(String(t), "utf8").reverse(), open: (b) => Buffer.from(b).reverse().toString("utf8") },
-    answer: (channel, fn) => { handlers[channel] = fn; },
-    guard: async (fn) => { try { return Object.assign({ error: null }, await fn()); } catch (e) { return { error: e && e.message ? e.message : String(e), said: (e && e.said) || null }; } },
-    wire: { customerAiRequest: async (endpoint, route, headers, body) => {
-      const b = Buffer.from(body).toString("utf8");
-      sent.push({ to: endpoint + route, headers, body: b });
-      return answerWith(b);
-    } },
-    thread: { call: async (verb, ...a) => Studio[verb](...a) },
-    /* the import's picker (src/chosen.cjs): only the file a leg says was chosen */
-    chosen: { took: (kind, f) => kind === "import" && !!CHOSEN.file && f === CHOSEN.file },
-    /* shell/main.js's own guard for a catalog's folder (the second wall, review 26), defined before the section: a direct child of
-       the projects root, which here is this leg's `root`. The wall's own leg is tests/ipc-wall.mjs. */
-    projectDir: (d) => {
-      const home = path.resolve(String(d == null ? "" : d));
-      if (!d || path.dirname(home) !== path.resolve(root)) throw new Error("That catalog is not one Studio lists.");
-      return home;
-    },
-    /* shell/main.js's own guard for a list, defined after the section */
-    LIST: (a) => (Array.isArray(a) ? a.map(String) : []),
-    theWindow: { isDestroyed: () => false, webContents: { send: (ch, ...args) => { sentEvents.push({ ch, args }); } } },
-  };
-  box.refusal = box.lazy("refusal.mjs");
-  vm.createContext(box);
-  vm.runInContext(src.slice(at, end), box, { filename: "shell/main.js (the AI section)" });
-  return { handlers, sent, answer: (fn) => { answerWith = fn; }, userData, sentEvents, theWindow: box.theWindow };
-}
+const shellSection = (policyFn, mainOverride) => aiShellSection({ root, scratch: SCRATCH, chosen: CHOSEN, Studio, policyFn, mainOverride });
 const chat = (content) => ({ status: 200, bytes: Buffer.from(JSON.stringify({ choices: [{ index: 0, message: { role: "assistant", content }, finish_reason: "stop" }] })) });
 const call = (sh, channel, ...a) => sh.handlers[channel]({}, ...a);
+/** Send as the page makes it: the line asked for first, its stamp passed with the same words. */
+async function press(sh, ...a) {
+  const l = await call(sh, "studio:ai-job-line", ...a);
+  return call(sh, "studio:ai-job-send", ...a, (l.line && l.line.stamp) || "");
+}
 const readDraft = (dir) => fs.readFileSync(path.join(dir, "draft.json"), "utf8");
 const cardIn = (dir, id) => JSON.parse(readDraft(dir)).cards.find((c) => c.id === id);
 
@@ -385,7 +339,7 @@ let langDraft = null;
 await block(async () => {
   const before = readDraft(dir);
   sh.answer(() => chat('```json\n{"title": "Spóźniony zwrot", "body": "Zwracamy pieniądze w ciągu pięciu dni od otrzymania paczki."}\n```'));
-  const r = await call(sh, "studio:ai-job-send", dir, "language", lone, "pl", "", "");
+  const r = await press(sh, dir, "language", lone, "pl", "", "");
   const req = sh.sent[0] || { body: "{}" }, doc = JSON.parse(req.body), user = (doc.messages || [])[1] || {}, system = (doc.messages || [])[0] || {};
   const examples = both.map((id) => { const c = cardIn(dir, id); return c.title.pl + "\n\n" + c.body.pl; });
   langDraft = r.draft;
@@ -411,7 +365,7 @@ await block(async () => {
   const got = [];
   for (const [want, fn] of tries) {
     sh.answer(fn);
-    const r = await call(sh, "studio:ai-job-send", dir, "language", lone, "pl", "", "");
+    const r = await press(sh, dir, "language", lone, "pl", "", "");
     got.push(want + "=" + (r.failed ? r.failed.why : r.draft ? "DRAFT" : "?"));
   }
   check(got.every((g) => g.split("=")[0] === g.split("=")[1]) && readDraft(dir) === before
@@ -455,11 +409,11 @@ await block(async () => {
   sh.answer(() => chat(JSON.stringify({ title: { en: "Damaged return", pl: "Uszkodzony zwrot" },
     body: { en: "We are sorry. We refund in full.", pl: "Przepraszamy. Zwracamy całą kwotę." }, category: "returns", intents: ["Asks for a refund", "Nobody's intent"] })));
   const n = sh.sent.length;
-  const r = await call(sh, "studio:ai-job-send", dir, "situation", "", "", "A parcel was returned damaged. We refund in full.", returns);
+  const r = await press(sh, dir, "situation", "", "", "A parcel was returned damaged. We refund in full.", returns);
   const user = JSON.parse(sh.sent[n].body).messages[1].content;
   sitDraft = r.draft;
   check(!r0.error && r0.line.examples === 4 && r0.line.category === "Returns" && r0.line.chars === 49 && sh.sent.length === n + 1
-    && /Categories: Returns; Billing/.test(user) && /Intents: Asks for a refund; Asks where the parcel is/.test(user)
+    && /Categories: Returns; Billing/.test(user) && /Scenarios: Asks for a refund; Asks where the parcel is/.test(user)
     && user.indexOf("Invoice") < 0 && r.draft && r.draft.fields.shelf === returns && r.draft.fields.requests.join() === refundIntent
     && readDraft(dir) === before,
   "as12 a situation's line counts the description and the four cards of Returns; Send sends those and the names of the"
@@ -467,7 +421,7 @@ await block(async () => {
 });
 await block(async () => {
   const before = readDraft(dir);
-  const extra = (await call(sh, "studio:ai-job-send", dir, "language", lone, "pl", "", "")).draft;
+  const extra = (await press(sh, dir, "language", lone, "pl", "", "")).draft;
   const gone = await call(sh, "studio:ai-draft-discard", dir, extra ? extra.id : "none");
   const f = sitDraft.fields;
   const r = await call(sh, "studio:ai-draft-accept", dir, sitDraft.id, ["en", "pl"], [f.title.en, f.title.pl], [f.body.en, f.body.pl], f.shelf, f.requests);
@@ -483,7 +437,7 @@ await block(async () => {
   sh.answer(() => chat('{"title": "Inny", "body": "Inna treść."}'));
   const lone2 = (await Studio.addCard(dir, returns, "Lost parcel", "We look for it with the carrier.")).card.id;
   const before = readDraft(dir);
-  const d = (await call(sh, "studio:ai-job-send", dir, "language", lone2, "pl", "", "")).draft;
+  const d = (await press(sh, dir, "language", lone2, "pl", "", "")).draft;
   const gone = await call(sh, "studio:ai-draft-discard", dir, d.id);
   check(gone.discarded === true && gone.drafts.length === 0 && readDraft(dir) === before && !cardIn(dir, lone2).body.pl,
     "as14 Discard takes the draft away and leaves the card as it was, its Polish still empty");
@@ -494,7 +448,7 @@ await block(async () => {
   const got = {};
   for (const [name, word] of [["reset", "net::ERR_CONNECTION_RESET"], ["refused", "net::ERR_CONNECTION_REFUSED"], ["dns", "net::ERR_NAME_NOT_RESOLVED"]]) {
     sh.answer(() => { throw new Error(word); });
-    got[name] = (await call(sh, "studio:ai-job-send", dir, "language", lone3, "pl", "", "")).failed || {};
+    got[name] = (await press(sh, dir, "language", lone3, "pl", "", "")).failed || {};
   }
   check(got.reset.why === "dropped" && got.reset.sent === true && got.reset.said === null && /ERR_CONNECTION_RESET/.test(got.reset.code)
     && got.refused.why === "unreached" && got.refused.sent === false && got.dns.why === "unreached" && got.dns.sent === false,
@@ -518,7 +472,7 @@ await block(async () => {
   const n = sh.sent.length, before = readDraft(dir), was = inboxNames();
   const line = await call(sh, "studio:ai-job-line", dir, "import", "", "", PASTED, "");
   const quiet = sh.sent.length === n && inboxNames().join() === was.join();
-  const r = await call(sh, "studio:ai-job-send", dir, "import", "", "", PASTED, "");
+  const r = await press(sh, dir, "import", "", "", PASTED, "");
   const req = sh.sent[n] || { body: "{}", to: "" }, doc = JSON.parse(req.body), msgs = doc.messages || [];
   const wrote = inboxNames().filter((x) => was.indexOf(x) < 0);
   const report = r.proposal ? JSON.parse(fs.readFileSync(r.proposal.file.replace(/\.ec$/, ".lint.json"), "utf8")) : {};
@@ -555,12 +509,12 @@ await block(async () => {
 await block(async () => {
   const was = inboxNames(), n = sh.sent.length;
   sh.answer(() => ({ status: 401, bytes: Buffer.from('{"error":{"message":"bad key"}}') }));
-  const key = await call(sh, "studio:ai-job-send", dir, "import", "", "", PASTED, "");
+  const key = await press(sh, dir, "import", "", "", PASTED, "");
   sh.answer(() => chat("I could not find any replies in this."));
-  const prose = await call(sh, "studio:ai-job-send", dir, "import", "", "", PASTED, "");
+  const prose = await press(sh, dir, "import", "", "", PASTED, "");
   const unchanged = inboxNames().join() === was.join();
   sh.answer(() => chat(IMPORT_ANSWER));
-  const late = await call(sh, "studio:ai-job-send", dir, "import", "", "", PASTED, "");
+  const late = await press(sh, dir, "import", "", "", PASTED, "");
   const took = await call(sh, "studio:ai-draft-discard", dir, "import:" + late.proposal.name);
   const notOurs = await call(sh, "studio:ai-draft-discard", dir, "import:../draft.json");
   check(key.failed && key.failed.why === "key" && key.failed.sent === true && prose.failed && prose.failed.why === "unusable" && prose.failed.sent === true
@@ -574,7 +528,7 @@ await block(async () => {
   const changes = () => { try { return JSON.parse(fs.readFileSync(path.join(dir, "changes.json"), "utf8")).list; } catch { return []; } };
   sh.answer(() => chat(JSON.stringify({ title: { en: "Broken item", pl: "Uszkodzony towar" }, body: { en: "We replace it.", pl: "Wymieniamy go." },
     category: "Returns", intents: ["Asks for a refund"] })));
-  const d = (await call(sh, "studio:ai-job-send", dir, "situation", "", "", "An item arrived broken. We replace it.", returns)).draft;
+  const d = (await press(sh, dir, "situation", "", "", "An item arrived broken. We replace it.", returns)).draft;
   const before = changes().length, f = d.fields;
   const r = await call(sh, "studio:ai-draft-accept", dir, d.id, ["en", "pl"], [f.title.en, f.title.pl], [f.body.en, f.body.pl], f.shelf, f.requests);
   const after = changes(), last = after[after.length - 1] || { cards: [] }, born = (last.cards[0] || {}).now || {};
@@ -590,11 +544,11 @@ await block(async () => {
 await block(async () => {
   sh.answer(() => chat('{"title": "Zgubiona", "body": "Szukamy jej."}'));
   const id = (await Studio.addCard(dir, returns, "Missing", "We look for it.")).card.id;
-  const d = (await call(sh, "studio:ai-job-send", dir, "language", id, "pl", "", "")).draft;
+  const d = (await press(sh, dir, "language", id, "pl", "", "")).draft;
   await Studio.saveCard(dir, id, { replies: { shape: "steps", blocks: [{ text: { en: "We look for it." } }, { text: { en: "We tell you." } }] } });
   const before = readDraft(dir), n = sh.sent.length;
   const line = await call(sh, "studio:ai-job-line", dir, "language", id, "pl", "", "");
-  const sent = await call(sh, "studio:ai-job-send", dir, "language", id, "pl", "", "");
+  const sent = await press(sh, dir, "language", id, "pl", "", "");
   const acc = await call(sh, "studio:ai-draft-accept", dir, d.id, ["pl"], [d.fields.title.pl], [d.fields.body.pl], "", []);
   check(line.line === null && line.refused === "shaped" && sent.draft === null && sh.sent.length === n
     && /steps or alternatives/.test(String(acc.error)) && readDraft(dir) === before && Studio.modelDrafts && (await Studio.modelDrafts(dir)).drafts.some((x) => x.id === d.id),
@@ -607,7 +561,7 @@ await block(async () => {
 function cardPage(ai, api, uiLang, source) {
   const asked = [];
   const P = loadPage({ api: Object.assign({
-    aiJobLine: async (...a) => { asked.push(["line"].concat(a)); return { error: null, line: { host: "gateway.example.test", model: "m-7", service: "compatible", managed: false, chars: 1240, examples: 3, category: "", refusal: null } }; },
+    aiJobLine: async (...a) => { asked.push(["line"].concat(a)); return { error: null, line: { host: "gateway.example.test", model: "m-7", service: "compatible", managed: false, chars: 1240, examples: 3, category: "", refusal: null, message: "The reply, in English:\n\nLate refund", instruction: "Write it in Polish.", stamp: "s-1" } }; },
     aiJobSend: async (...a) => { asked.push(["send"].concat(a)); return { error: null, draft: null, failed: { why: "key", said: null, sent: true, host: "gateway.example.test" } }; },
   }, api || {}), uiLang: uiLang || "en", source });
   const S = P.page.__get("S");
@@ -642,7 +596,7 @@ await block(async () => {
   S.ai = Object.assign({}, SET, { managed: { provider: true, endpoint: true, model: true, key: true } });
   const managed = textOf(editor());
   check(asked.filter((a) => a[0] === "send").length === 1 && asked[0].slice(0, 4).join("|") === "line|D|language|c1"
-    && /Sends this card \(1,?240[\s ]characters\) to gateway\.example\.test, model m-7, with 3[\s ]cards already written in that language as examples\./.test(line)
+    && /Sends this reply \(1,?240[\s ]characters\) to gateway\.example\.test, model m-7, with 3[\s ]replies already written in that language as examples\./.test(line)
     && /<span class="mono">gateway\.example\.test<\/span>/.test(html) && /data-act="ai-send"/.test(html) && /data-act="ai-cancel"/.test(html)
     && /data-act="ai-ask"/.test(back) && !/data-act="ai-send"/.test(back)
     && /gateway\.example\.test<\/span> did not accept the key, so nothing was drafted\./.test(failed) && /data-act="ai-settings"/.test(failed)
@@ -687,16 +641,16 @@ await block(async () => {
   const some = textOf(lineOf("situation", { host: "h.test", model: "m", chars: 50, examples: 4, category: "Returns" })).replace(/ ([,.)])/g, "$1");
   check(/The connection to gateway\.example\.test broke before an answer came, so nothing was drafted\./.test(drop) && !/Could not reach/.test(drop)
     && /title="net::ERR_CONNECTION_RESET"/.test(fail({ why: "dropped", said: null, code: "net::ERR_CONNECTION_RESET", host: "g" }, ""))
-    && /^Sends the description \(50[\s ]characters\) and the names of the categories and intents to h\.test, model m\.$/.test(none.trim())
-    && /4[\s ]cards from Returns as examples/.test(some),
+    && /^Sends the description \(50[\s ]characters\) and the names of the categories and scenarios to h\.test, model m\.$/.test(none.trim())
+    && /4[\s ]replies from Returns as examples/.test(some),
   "as28 a drop says the connection broke and nothing was drafted, its network word in the title; a situation with no category's"
     + " cards names no examples (\"" + none.trim() + "\"), one with them names them");
 });
 /* ---- job 1 on the page ---- */
-function importPage(ai, api, uiLang) {
+function importPage(ai, api, uiLang, source) {
   const asked = [];
-  const P = loadPage({ api: Object.assign({
-    aiJobLine: async (...a) => { asked.push(["line"].concat(a)); return { error: null, line: { host: "gateway.example.test", model: "m-7", service: "compatible", managed: false, chars: 18400, examples: 0, category: "", file: a[2] ? "replies.txt" : "", refusal: null } }; },
+  const P = loadPage({ source, api: Object.assign({
+    aiJobLine: async (...a) => { asked.push(["line"].concat(a)); return { error: null, line: { host: "gateway.example.test", model: "m-7", service: "compatible", managed: false, chars: 18400, examples: 0, category: "", file: a[3] ? "replies.txt" : "", refusal: null, message: a[4] || "the file's text", instruction: "Find the replies.", stamp: "s-1" } }; },
     aiJobSend: async (...a) => { asked.push(["send"].concat(a)); return { error: null, draft: null, proposal: { file: "D/inbox/model-import.ec", name: "model-import.ec", cards: 12 }, failed: null }; },
     proposals: async () => { asked.push(["proposals"]); return { error: null, inbox: "D/inbox", proposals: [] }; },
     proposalOpen: async (...a) => { asked.push(["open"].concat(a)); return { error: null, ok: true, changes: [], known: [], pending: [], notes: [], file: a[1] }; },
@@ -740,7 +694,7 @@ await block(async () => {
   const wiz = S.wiz;
   await ACTS["ai-send"](b);
   check(asked[0].slice(0, 6).join("|") === "line|D|import|||Some replies" && sends0 === 0
-    && /Sends this text \(18,?400[\s\u00a0]characters\) and the names of the categories and intents to gateway\.example\.test, model m-7\./.test(line)
+    && /Sends this text \(18,?400[\s\u00a0]characters\) and the names of the categories and scenarios to gateway\.example\.test, model m-7\./.test(line)
     && /data-act="wiz-paste-go"/.test(back) && !/data-act="ai-send"/.test(back)
     && asked.filter((a) => a[0] === "send").length === 1 && asked.find((a) => a[0] === "send").slice(1, 3).join("|") === "D|import"
     && S.wiz === null && S.section === "proposals" && asked.some((a) => a[0] === "open" && a[2] === "D/inbox/model-import.ec")
@@ -755,13 +709,42 @@ await block(async () => {
   await ACTS["ai-ask"](b);
   S.aiJob[P_KEY] = { state: "drafting", line: {} };
   const splitting = door();
-  S.aiJob[P_KEY] = { state: "line", line: { host: "gateway.example.test", model: "m-7", chars: 12, file: "" }, words: "Some replies", shelf: "" };
+  delete S.aiJob[P_KEY];
+  await ACTS["ai-ask"](b);
   await ACTS["ai-send"](b);
   const failed = door();
   check(/Splitting…/.test(splitting) && /data-act="ai-cancel"/.test(splitting) && /<textarea class="ta" id="wizPaste" rows="14" readonly>/.test(splitting)
     && /The answer could not be used\. Nothing was added\./.test(textOf(failed)) && /data-act="wiz-paste-go"/.test(failed) && !/readonly/.test(failed),
   "as35 while it splits the row says Splitting… with Cancel and the box is read-only; after a failure the sentence stands with the"
     + " row, Split into cards still there");
+});
+/* as35b: an answer every proposal of which was refused says why in the failure's line itself, not only in its title. */
+const NONE_KEPT_SAID = { frame: "None of the proposed replies reached Review. Refused: {N}. The first was refused because {WHY}{LANGPART}.",
+  vars: { N: 1, WHY: { frame: "it has two texts in the same language" }, LANGPART: " (en)" } };
+async function as35bRun(source, uiLang) {
+  const { S, door, ACTS } = importPage(SET, { aiJobSend: async () => ({ error: null, draft: null, proposal: null,
+    failed: { why: "unusable", said: NONE_KEPT_SAID, sent: true, host: "gateway.example.test" } }) }, uiLang, source);
+  S.wiz.pasteText = "Some replies";
+  const b = btn("import", "", "");
+  await ACTS["ai-ask"](b);
+  delete S.aiJob[P_KEY];
+  await ACTS["ai-ask"](b);
+  await ACTS["ai-send"](b);
+  const seen = textOf(door()).replace(/\s+/g, " ");
+  const want = uiLang === "pl" ? "Pierwszą odrzucono, ponieważ ma dwie treści w tym samym języku (en)."
+    : "The first was refused because it has two texts in the same language (en).";
+  return { ok: seen.indexOf(want) >= 0, said: seen.slice(0, 240) };
+}
+await block(async () => {
+  const en = await as35bRun(), pl = await as35bRun(undefined, "pl");
+  check(en.ok && pl.ok, "as35b an import whose every proposal was refused says the first one's reason in the visible line, in English and"
+    + " Polish: " + JSON.stringify([en.said, pl.said]));
+});
+await block(async () => {
+  if (process.env.ETIUDA_PLANTS === "off") { process.stdout.write("  NOT RUN as35bp plant:ai-fail-reason proof (ETIUDA_PLANTS=off)\n"); return; }
+  const src = pageLine(ROOT, "ai-fail-reason", "    const [said, act] = lines[f.why] || [own, fix];");
+  const r = src ? await as35bRun(src) : null;
+  check(!!r && !r.ok, "as35bp plant:ai-fail-reason as the generic line turns as35b red: " + JSON.stringify(r));
 });
 await block(async () => {
   const { S, P } = cardPage(SET);
@@ -817,15 +800,15 @@ await block(async () => {
 
 const JOB1 = [
   ["Split with the organisation's model", "Podział przez model organizacji"],
-  ["Sends this text ({CHARS}) and the names of the categories and intents to {HOST}, model {MODEL}.", "Do {HOST}, model {MODEL}, trafi ten tekst ({CHARS}) oraz nazwy kategorii i intencji."],
-  ["Sends the text of {FILE} ({CHARS}) and the names of the categories and intents to {HOST}, model {MODEL}.", "Do {HOST}, model {MODEL}, trafi tekst pliku {FILE} ({CHARS}) oraz nazwy kategorii i intencji."],
+  ["Sends this text ({CHARS}) and the names of the categories and scenarios to {HOST}, model {MODEL}.", "Do {HOST}, model {MODEL}, trafi ten tekst ({CHARS}) oraz nazwy kategorii i sytuacji."],
+  ["Sends the text of {FILE} ({CHARS}) and the names of the categories and scenarios to {HOST}, model {MODEL}.", "Do {HOST}, model {MODEL}, trafi tekst pliku {FILE} ({CHARS}) oraz nazwy kategorii i sytuacji."],
   ["Splitting…", "Dzielenie…"],
-  ["Sends this text ({CHARS}), in {PARTS}, and the names of the categories and intents to {HOST}, model {MODEL}.", "Do {HOST}, model {MODEL}, trafi ten tekst ({CHARS}), podzielony na części: {N}, oraz nazwy kategorii i intencji."],
-  ["Sends the text of {FILE} ({CHARS}), in {PARTS}, and the names of the categories and intents to {HOST}, model {MODEL}.", "Do {HOST}, model {MODEL}, trafi tekst pliku {FILE} ({CHARS}), podzielony na części: {N}, oraz nazwy kategorii i intencji."],
+  ["Sends this text ({CHARS}), in {PARTS}, and the names of the categories and scenarios to {HOST}, model {MODEL}.", "Do {HOST}, model {MODEL}, trafi ten tekst ({CHARS}), podzielony na części: {N}, oraz nazwy kategorii i sytuacji."],
+  ["Sends the text of {FILE} ({CHARS}), in {PARTS}, and the names of the categories and scenarios to {HOST}, model {MODEL}.", "Do {HOST}, model {MODEL}, trafi tekst pliku {FILE} ({CHARS}), podzielony na części: {N}, oraz nazwy kategorii i sytuacji."],
   ["Splitting… part {N} of {TOTAL}", "Dzielenie… część {N} z {TOTAL}"],
   /* the Polish was "… są w kolejce do przeglądu." before Review became „Do przejrzenia” in Studio's Polish */
-  ["{N} of {TOTAL} parts were sent before Cancel; the rest were not. Their cards are in the review queue.", "Przed anulowaniem wysłano części: {N} z {TOTAL}; pozostałych nie wysłano. Karty z nich czekają w części Do przejrzenia."],
-  ["This text is {CHARS}, and one import carries at most {MAX}, so nothing was sent. A shorter part of it can be brought in instead, or the whole of it split with Split into cards, which sends nothing.", "Ten tekst ma {CHARS}, a jeden import obejmuje najwyżej {MAX}, więc nic nie zostało wysłane. Zamiast tego można wczytać jego krótszą część albo podzielić całość przyciskiem Podziel na karty, który niczego nie wysyła."],
+  ["{N} of {TOTAL} parts were sent before Cancel; the rest were not. Their replies are in the review queue.", "Przed anulowaniem wysłano części: {N} z {TOTAL}; pozostałych nie wysłano. Odpowiedzi z nich czekają w części Do przejrzenia."],
+  ["This text is {CHARS}, and one import carries at most {MAX}, so nothing was sent. A shorter part of it can be brought in instead, or the whole of it split with Split into replies, which sends nothing.", "Ten tekst ma {CHARS}, a jeden import obejmuje najwyżej {MAX}, więc nic nie zostało wysłane. Zamiast tego można wczytać jego krótszą część albo podzielić całość przyciskiem Podziel na odpowiedzi, który niczego nie wysyła."],
 ];
 await block(async () => {
   const off = rowsOff(JOB1);
@@ -835,19 +818,19 @@ await block(async () => {
 const STAGE4 = [
   ["Draft with the organisation's model", "Szkic przez model organizacji"],
   ["What happened, and what does the team do about it?", "Co się stało i co zespół z tym robi?"],
-  ["Sends this card ({CHARS}) to {HOST}, model {MODEL}, with {CARDS} already written in that language as examples.",
-    "Do {HOST}, model {MODEL}, trafi ta karta ({CHARS}), a jako przykłady karty już napisane w tym języku: {N}."],
-  ["Sends the description ({CHARS}), {CARDS} from {CATEGORY} as examples, and the names of the categories and intents to {HOST}, model {MODEL}.",
-    "Do {HOST}, model {MODEL}, trafi opis ({CHARS}), nazwy kategorii i intencji, a jako przykłady karty z kategorii {CATEGORY}: {N}."],
-  ["Send", "Wyślij"], ["Drafting…", "Szkicowanie…"], ["model", "model"], ["other language", "drugi język"], ["new card", "nowa karta"],
+  ["Sends this reply ({CHARS}) to {HOST}, model {MODEL}, with {CARDS} already written in that language as examples.",
+    "Do {HOST}, model {MODEL}, trafi ta odpowiedź ({CHARS}), a jako przykłady odpowiedzi już napisane w tym języku: {N}."],
+  ["Sends the description ({CHARS}), {CARDS} from {CATEGORY} as examples, and the names of the categories and scenarios to {HOST}, model {MODEL}.",
+    "Do {HOST}, model {MODEL}, trafi opis ({CHARS}), nazwy kategorii i sytuacji, a jako przykłady odpowiedzi z kategorii {CATEGORY}: {N}."],
+  ["Send", "Wyślij"], ["Drafting…", "Szkicowanie…"], ["model", "model"], ["other language", "drugi język"], ["new reply", "nowa odpowiedź"],
   ["no source: written by the model", "bez źródła: napisane przez model"],
   ["Written by the model, not yet accepted", "Napisane przez model, jeszcze nie przyjęte"],
   ["Drafts waiting to be accepted, not in this revision: {N}", "Szkice czekające na przyjęcie, poza tym wydaniem: {N}"],
   ["Could not reach {HOST}, so nothing was drafted.", "Nie udało się połączyć z {HOST}, więc nic nie powstało."],
   ["{HOST} did not accept the key, so nothing was drafted.", "{HOST} nie przyjął klucza, więc nic nie powstało."],
   ["{HOST} is busy and asked for a pause, so nothing was drafted.", "{HOST} jest zajęty i poprosił o przerwę, więc nic nie powstało."],
-  ["No answer came in time. The text was sent; nothing was added.", "Odpowiedź nie nadeszła na czas. Tekst został wysłany; nic nie dodano."],
-  ["The answer could not be used. Nothing was added.", "Odpowiedzi nie dało się wykorzystać. Nic nie dodano."],
+  ["No answer came in time. The text was sent; nothing was added.", "Usługa AI nie odpowiedziała na czas. Tekst został wysłany; nic nie dodano."],
+  ["The answer could not be used. Nothing was added.", "Tego, co przysłała usługa AI, nie dało się wykorzystać. Nic nie dodano."],
   ["{HOST} answered with an error, so nothing was drafted.", "{HOST} odpowiedział błędem, więc nic nie powstało."],
   ["Open Settings", "Otwórz Ustawienia"], ["Cancel", "Anuluj"], ["Accept", "Przyjmij"], ["Discard", "Odrzuć"], ["Try again", "Spróbuj ponownie"],
 ];
@@ -911,9 +894,9 @@ await block(async () => {
   const s20k1 = textOf(aiLineHtml("import", l20k1.line || {})).replace(/ ([,.)])/g, "$1");
   const s61k = textOf(aiLineHtml("import", l61k.line || {})).replace(/ ([,.)])/g, "$1");
   check(l20k.line && l20k.line.parts === 1 && l20k1.line && l20k1.line.parts === 2 && l61k.line && l61k.line.parts === 4
-    && /Sends this text \(20,?000[\s\u00a0]characters\) and the names of the categories and intents to gateway\.example\.test, model m-7\./.test(s20k)
-    && /Sends this text \(20,?001[\s\u00a0]characters\), in 2 parts, and the names of the categories and intents to gateway\.example\.test, model m-7\./.test(s20k1)
-    && /Sends this text \(61,?300[\s\u00a0]characters\), in 4 parts, and the names of the categories and intents to gateway\.example\.test, model m-7\./.test(s61k),
+    && /Sends this text \(20,?000[\s\u00a0]characters\) and the names of the categories and scenarios to gateway\.example\.test, model m-7\./.test(s20k)
+    && /Sends this text \(20,?001[\s\u00a0]characters\), in 2 parts, and the names of the categories and scenarios to gateway\.example\.test, model m-7\./.test(s20k1)
+    && /Sends this text \(61,?300[\s\u00a0]characters\), in 4 parts, and the names of the categories and scenarios to gateway\.example\.test, model m-7\./.test(s61k),
   "as40 the line's part count equals importText's cut, for 20,000 (1), 20,001 (2) and 61,300 (4) characters");
 });
 
@@ -922,7 +905,7 @@ await block(async () => {
   const was = sh.sent.length;
   wasEvents = (sh.sentEvents || []).length;
   sh.answer((b) => answerPieceCards(b));
-  const r = await call(sh, "studio:ai-job-send", dir, "import", "", "", T61300, "");
+  const r = await press(sh, dir, "import", "", "", T61300, "");
   const asks = sh.sent.length - was;
   check(!r.error && r.proposal && asks === 4,
   "as41 one Send makes exactly that many asks: 4 asks for 61,300 characters");
@@ -944,7 +927,7 @@ await block(async () => {
     return answerPieceCards(b);
   });
   const was = inboxNames();
-  const r = await call(sh, "studio:ai-job-send", dir, "import", "", "", T61300, "");
+  const r = await press(sh, dir, "import", "", "", T61300, "");
   const asks = askedCount;
   const { S, door, ACTS } = importPage(SET, {
     aiJobSend: async () => r
@@ -957,14 +940,38 @@ await block(async () => {
   const cancelledText = textOf(door()).replace(/\u00a0/g, " ").replace(/ ([,.)])/g, "$1");
   const wrote = inboxNames().filter((x) => was.indexOf(x) < 0);
   check(asks === 2 && r.proposal && wrote.some((x) => x.endsWith(".ec"))
-    && /2 of 4 parts were sent before Cancel; the rest were not\. Their cards are in the review queue\./.test(cancelledText),
+    && /2 of 4 parts were sent before Cancel; the rest were not\. Their replies are in the review queue\./.test(cancelledText),
   "as43 Cancel after piece 2 of 4 makes no third ask, its line says 2 of 4, and the two answered pieces' proposals are in the queue");
+});
+
+/* Cancel pressed while Send is still reading the line and the service, before the first piece is asked: nothing is asked. */
+const earlyCancel = async (s) => {
+  let asked = 0;
+  s.answer((b) => { asked++; return answerPieceCards(b); });
+  const line = (await call(s, "studio:ai-job-line", dir, "import", "", "", T61300, "")).line;
+  const sending = call(s, "studio:ai-job-send", dir, "import", "", "", T61300, "", line && line.stamp);
+  await call(s, "studio:ai-job-cancel", dir, "import");
+  const r = await sending;
+  return { ok: asked === 0 && !(r && r.proposal), asked, proposal: !!(r && r.proposal), cancelled: !!(r && r.cancelled) };
+};
+await block(async () => {
+  const r = await earlyCancel(sh);
+  check(r.ok,
+  "as43b Cancel pressed before the first piece is asked sends nothing and keeps no proposal: " + JSON.stringify({ asked: r.asked, proposal: r.proposal, cancelled: r.cancelled }));
+  if (process.env.ETIUDA_PLANTS === "off") { process.stdout.write("  NOT RUN as43bp plant:ai-import-run proof (ETIUDA_PLANTS=off)\n"); return; }
+  /* The run's record made without being registered, so Cancel finds none: the pieces all go. */
+  const planted = MAIN_TEXT.replace(/^.*\/\* plant:ai-import-run \*\/.*$/m, '  const run = j === "import" ? { cancelled: false } : null;');
+  const sp = shellSection(null, planted);
+  await call(sp, "studio:ai-save", "compatible", "https://gateway.example.test/llm/v1/", "m-7", "k-secret-77", false);
+  const pr = await earlyCancel(sp);
+  check(planted !== MAIN_TEXT && !pr.ok && pr.asked > 0,
+  "as43bp plant: a Send's run not registered for Cancel turns as43b red, every piece asked (" + pr.asked + ")");
 });
 
 await block(async () => {
   const was = sh.sent.length;
   const line = await call(sh, "studio:ai-job-line", dir, "import", "", "", T200001, "");
-  const send = await call(sh, "studio:ai-job-send", dir, "import", "", "", T200001, "");
+  const send = await press(sh, dir, "import", "", "", T200001, "");
   const { S, door, ACTS } = importPage(SET, {
     aiJobLine: async () => line,
     aiJobSend: async () => send,
@@ -1109,7 +1116,7 @@ await block(async () => {
     sh3.answer(() => chat('{"title": "Spóźniona paczka", "body": "Paczka jest spóźniona."}'));
     const lPol = await call(sh3, "studio:ai-job-line", dir, "language", lone4, "pl", "", "");
     policyText = makePolicy("https://gw-two.example.test/v1/");
-    const sPol = await call(sh3, "studio:ai-job-send", dir, "language", lone4, "pl", "", "");
+    const sPol = await call(sh3, "studio:ai-job-send", dir, "language", lone4, "pl", "", "", lPol.line && lPol.line.stamp);
     const polSentWhileStale = sh3.sent.length;
     const lPol2 = await call(sh3, "studio:ai-job-line", dir, "language", lone4, "pl", "", "");
     const sPol2 = await call(sh3, "studio:ai-job-send", dir, "language", lone4, "pl", "", "", lPol2.line && lPol2.line.stamp);
@@ -1119,7 +1126,7 @@ await block(async () => {
     const lEx = await call(sh3, "studio:ai-job-line", dir, "situation", "", "", "Parcel delayed at depot.", returns);
     await Studio.saveCard(dir, both[0], { body: { en: "Updated return label text." } });
     const nEx = sh3.sent.length;
-    const sEx = await call(sh3, "studio:ai-job-send", dir, "situation", "", "", "Parcel delayed at depot.", returns);
+    const sEx = await call(sh3, "studio:ai-job-send", dir, "situation", "", "", "Parcel delayed at depot.", returns, lEx.line && lEx.line.stamp);
     const exSentWhileStale = sh3.sent.length - nEx;
     const lEx2 = await call(sh3, "studio:ai-job-line", dir, "situation", "", "", "Parcel delayed at depot.", returns);
     const sEx2 = await call(sh3, "studio:ai-job-send", dir, "situation", "", "", "Parcel delayed at depot.", returns, lEx2.line && lEx2.line.stamp);
@@ -1131,10 +1138,10 @@ await block(async () => {
     CHOSEN.file = swapFile;
     sh3.answer(() => chat(JSON.stringify({ cards: [{ title: { en: "Refund" }, category: "returns", categoryLabel: { en: "Returns" },
       intents: [], bodies: [{ lang: "en", spans: [{ text: SECOND_FILE }] }] }] })));
-    await call(sh3, "studio:ai-job-line", dir, "import", swapFile, "", "", "");
+    const lFile = await call(sh3, "studio:ai-job-line", dir, "import", swapFile, "", "", "");
     fs.writeFileSync(swapFile, SECOND_FILE, "utf8");
     const nFile = sh3.sent.length;
-    const sFile = await call(sh3, "studio:ai-job-send", dir, "import", swapFile, "", "", "");
+    const sFile = await call(sh3, "studio:ai-job-send", dir, "import", swapFile, "", "", "", lFile.line && lFile.line.stamp);
     const fileSentWhileStale = sh3.sent.length - nFile;
     const lFile2 = await call(sh3, "studio:ai-job-line", dir, "import", swapFile, "", "", "");
     const sFile2 = await call(sh3, "studio:ai-job-send", dir, "import", swapFile, "", "", "", lFile2.line && lFile2.line.stamp);
@@ -1167,7 +1174,7 @@ await block(async () => {
 
   if (process.env.ETIUDA_PLANTS === "off") process.stdout.write("  NOT RUN as48p plant:ai-line-changed proof (ETIUDA_PLANTS=off)\n");
   else {
-    const plantedMain = MAIN_TEXT.replace("if (shownStamp && got.stamp !== shownStamp) { /* plant:ai-line-changed */", "if (false) {");
+    const plantedMain = MAIN_TEXT.replace(/^.*\/\* plant:ai-line-changed \*\/.*$/m, "");
     const pr48 = await probeChanged(plantedMain);
     check(plantedMain !== MAIN_TEXT && !pr48.ok && pr48.polSentWhileStale === 1 && pr48.exSentWhileStale === 1 && pr48.fileSentWhileStale === 1,
       "as48p plant: bypassing the stamp check in studio:ai-job-send turns as48 red with all three changed sends going out ("
@@ -1240,7 +1247,7 @@ async function as50run(source) {
   ACTS["card-new"]();
   typeIn(P, byId("newCard"), "Parcel arrived damaged");
   typeIn(P, byId("newCardSituation"), "The parcel came crushed; the team sends a replacement.");
-  S.aiJob["situation||"] = { state: "line", line: { host: "gateway.example.test", model: "m-7", chars: 54, examples: 0 }, words: S.aiSituation, shelf: "returns" };
+  await ACTS["ai-ask"](btn("situation", "", ""));
   const going = ACTS["ai-send"](btn("situation", "", ""));
   typeIn(P, byId("newCardBody"), "We are sorry. A replacement leaves today.");
   sent.res({ error: null, draft: { id: "d-9", job: "situation", fields: { title: { en: "Damaged parcel" }, body: { en: "Model words." }, shelf: "returns", requests: [] } } });
@@ -1260,7 +1267,7 @@ async function as51run(source) {
     saveCard: (dir, id, patch) => { const d = later(); saves.push({ patch, d }); return d.p; } }, "en", source);
   const field = liveFields(P, "#cardEditor"), en = () => field((f) => f.attrs["data-f"] === "body" && f.attrs["data-l"] === "en");
   P.node("#cardEditor").outerHTML = P.page.__get("editorHtml")(P.page.__get("cardById")("c1"));
-  S.aiJob["language|c1|pl"] = { state: "line", line: { host: "gateway.example.test", model: "m-7", chars: 27, examples: 0 }, words: "", shelf: "" };
+  await ACTS["ai-ask"](btn("language", "c1", "pl"));
   const going = ACTS["ai-send"](btn("language", "c1", "pl"));
   typeIn(P, en(), "We refund within five days. A");
   await wait(420);                                    /* the 350 ms pause: save 1 goes with "... A" */
@@ -1305,6 +1312,246 @@ await block(async () => {
         + " green (" + (green && green.ok) + ")");
     });
   }
+}
+
+/* ==== WHAT THE LINE SHOWS IS WHAT GOES ==============================================================================
+   as52 to as54, the shell's side; the page's own drawing and a real hand in the boxes are tests/ai-line.mjs. */
+const SERVICES = [["openai", ""], ["anthropic", ""], ["google", ""], ["azure", "https://az.example.test/openai/v1/"], ["compatible", "https://gateway.example.test/llm/v1/"]];
+/** A recorded request's own strings: the instruction, the message, and every other string its body holds, by path. */
+function requestSays(body) {
+  const doc = JSON.parse(body), rest = {};
+  const chatLike = Array.isArray(doc.messages);
+  const system = chatLike && doc.messages[0].role === "system" ? doc.messages[0].content : doc.system !== undefined ? doc.system : doc.system_instruction;
+  const user = chatLike ? doc.messages[doc.messages.length - 1].content : doc.input;
+  (function walk(v, at) {
+    if (typeof v === "string") { if (v !== system && v !== user) rest[at] = v; } else if (v && typeof v === "object") Object.keys(v).forEach((k) => walk(v[k], at + "." + k));
+  })(doc, "");
+  return { system, user, rest, turns: chatLike ? doc.messages.length : 1 };
+}
+const ODD = "Kiedy paczka wraca \u2028 \"uszkodzona\" <b>&amp;</b>\r\nzwracamy\tca\u0142o\u015b\u0107 \ud83d\udce6.";
+async function shownRun(mainOverride) {
+  const s = shellSection(null, mainOverride), off = [];
+  const id = (await Studio.addCard(dir, returns, "Two lines", "First line.\r\nSecond \"line\" <i>here</i>.")).card.id;
+  const JOBS = [["language", id, "pl", "", ""], ["situation", "", "", ODD, returns], ["situation", "", "", "Nothing chosen.", ""], ["import", "", "", PASTED, ""], ["import", "", "", T61300, ""]];
+  for (const [provider, endpoint] of SERVICES) {
+    await call(s, "studio:ai-save", provider, endpoint, "m-9", "k-secret-99", false);
+    for (const job of JOBS) {
+      const n = s.sent.length, named = provider + " " + job[0] + " " + (job[3] || job[1]).slice(0, 12);
+      s.answer((b) => { const t = requestSays(b); const x = JSON.stringify({ cards: (String(t.user).match(/Customer reply \d+:\n[^\n]+/g) || []).map((m, i) =>
+        ({ title: { en: "R" + i }, category: "returns", categoryLabel: { en: "Returns" }, intents: [], bodies: [{ lang: "en", spans: [{ text: m.split("\n")[1] }] }] })) });
+        return { status: 200, bytes: Buffer.from(JSON.stringify(provider === "anthropic" ? { content: [{ type: "text", text: x }] }
+          : provider === "google" ? { status: "completed", steps: [{ type: "model_output", content: [{ type: "text", text: x }] }] } : { choices: [{ message: { content: x } }] })) }; });
+      const l = (await call(s, "studio:ai-job-line", dir, ...job)).line || {};
+      if (s.sent.length !== n) off.push(named + ": the line sent something");
+      await call(s, "studio:ai-job-send", dir, ...job, l.stamp);
+      const went = s.sent.slice(n).map((r) => requestSays(r.body));
+      let upTo = 0;
+      went.forEach((r, i) => {
+        if (typeof l.instruction !== "string" || r.system !== l.instruction) off.push(named + ": the instruction sent is not the one shown");
+        if (job[0] === "import") {
+          const at = String(l.message).indexOf(r.user); /* a part asked twice is the same stretch */
+          if (typeof l.message !== "string" || at < 0 || l.message.slice(upTo, Math.max(upTo, at)).trim()) off.push(named + ": part " + i + " is not a stretch of what was shown"); else upTo = Math.max(upTo, at + r.user.length);
+        } else if (r.user !== l.message) off.push(named + ": the message sent is not the one shown");
+        const beside = Object.keys(r.rest).filter((k) => !/role$/.test(k));
+        if (beside.join() !== ".model" || r.rest[".model"] !== l.model || r.turns > 2) off.push(named + ": beside it went " + JSON.stringify(r.rest));
+      });
+      if (!went.length || (job[0] === "import" ? upTo !== String(l.message).length : went.length !== 1)) off.push(named + ": " + went.length + " request(s), " + upTo + " characters");
+      if (job[3] && typeof l.message === "string" && l.message.indexOf(job[3].replace(/\r\n/g, "\n").trim()) < 0) off.push(named + ": the words asked with are not shown whole");
+    }
+  }
+  return off;
+}
+await block(async () => {
+  const off = await shownRun();
+  check(off.length === 0, "as52 for each of the " + SERVICES.length + " services and each kind of request the message and the instruction the shell hands the"
+    + " network are, character for character, the ones the line was given to show, an import's parts stretches of the text that together are all of"
+    + " it, and the model's name is the only other string in the body: " + JSON.stringify(off.slice(0, 4)));
+});
+async function refusedRun(mainOverride) {
+  const s = shellSection(null, mainOverride);
+  const set = (ep, model) => call(s, "studio:ai-save", "compatible", ep, model, "k-1", false);
+  const A = "https://one.example.test/v1/", out = {};
+  s.answer(() => chat("{}"));
+  await set(A, "m-1");
+  const words = "The parcel came late.", line = async (w, cat) => (await call(s, "studio:ai-job-line", dir, "situation", "", "", w, cat)).line.stamp;
+  const send = async (name, w, cat, stamp) => { const n = s.sent.length; const r = await call(s, "studio:ai-job-send", dir, "situation", "", "", w, cat, stamp);
+    out[name] = (r.failed && r.failed.why) + " " + (s.sent.length - n); };
+  await send("no stamp", words, returns, "");
+  const st = await line(words, returns);
+  await send("other words", words + " Twice.", returns, st);
+  await send("other category", words, other, st);
+  await set(A, "m-2"); await send("other model", words, returns, st);
+  await set("https://two.example.test/v1/", "m-1"); await send("other host", words, returns, st);
+  await set(A, "m-1");
+  const tag = (await Studio.addTag(dir, "request", { en: "Asks for a pickup", pl: "Prosi o odbiór" })).tag.id;
+  await send("other scenarios", words, returns, st);
+  await Studio.deleteTag(dir, tag);
+  const im = (await call(s, "studio:ai-job-line", dir, "import", "", "", PASTED, "")).line.stamp, n = s.sent.length;
+  const r = await call(s, "studio:ai-job-send", dir, "import", "", "", PASTED + " More.", "", im);
+  out["other import text"] = (r.failed && r.failed.why) + " " + (s.sent.length - n);
+  await send("as shown", words, returns, st);
+  return out;
+}
+const REFUSED = ["no stamp", "other words", "other category", "other model", "other host", "other scenarios", "other import text"];
+await block(async () => {
+  const r = await refusedRun();
+  check(REFUSED.every((k) => r[k] === "changed 0") && /^\w+ 1$/.test(r["as shown"]) && !/^changed/.test(r["as shown"]),
+  "as53 the shell makes no request whose text, host or model is not the one shown, nor one that names nothing shown, and makes the one that is: " + JSON.stringify(r));
+});
+/* as56: the importer handed a text that is not the one shown, a fault put in on purpose: its parts are judged one by one. */
+async function partRun(mainOverride) {
+  const swapped = (mainOverride || MAIN_TEXT).replace("      text: got.parts.text,\n      ask: counted,", '      text: "Words nobody was shown.",\n      ask: counted,');
+  const s = shellSection(null, swapped);
+  await call(s, "studio:ai-save", "compatible", "https://one.example.test/v1/", "m-1", "k-1", false);
+  s.answer(() => chat(IMPORT_ANSWER));
+  const r = await press(s, dir, "import", "", "", PASTED, "");
+  return { put: swapped !== (mainOverride || MAIN_TEXT), sent: s.sent.length, why: r.failed && r.failed.why };
+}
+await block(async () => {
+  const r = await partRun();
+  check(r.put && r.sent === 0 && r.why === "changed", "as56 an import's part that is no stretch of the text shown is not sent, though the press was right: " + JSON.stringify(r));
+});
+/* as54: the page. `kinds` are the ways what a request carries can change under a standing line; none leaves Send on the screen or makes a send. */
+async function droppedRun(source) {
+  const left = [], words = "The parcel came crushed.";
+  const fire = (P, type, target) => P.doc.heard.filter((h) => h.type === type).forEach((h) => h.fn({ type, target, preventDefault() {}, stopPropagation() {} }));
+  const situation = async (name, change) => {
+    const { S, P, ACTS, asked } = cardPage(SET, {}, "en", source);
+    const field = liveFields(P, "#edw-card"), byId = (id) => field((f) => f.id === id);
+    S.open.counts = { cards: 2, intents: 0, cats: 2, langs: 2 };
+    S.open.draft.tags.push({ id: "billing", kind: "shelf", label: { en: "Billing" } });
+    S.err = null;
+    ACTS["card-new"]();
+    typeIn(P, byId("newCardSituation"), words);
+    const b = btn("situation", "", ""), drawn = () => P.page.__get("aiJobHtml")("situation", {});
+    await ACTS["ai-ask"](b);
+    if (!/data-act="ai-send"/.test(drawn())) { left.push(name + ": no line to begin with"); return; }
+    await change({ S, P, ACTS, byId });
+    const still = !!(S.aiJob["situation||"] && S.aiJob["situation||"].state === "line"), seen = /data-act="ai-send"/.test(drawn());
+    await ACTS["ai-send"](b);
+    if (still || seen || asked.some((a) => a[0] === "send")) left.push(name + ": line " + still + ", Send drawn " + seen + ", sent " + asked.filter((a) => a[0] === "send").length);
+  };
+  await situation("typing", ({ P, byId }) => typeIn(P, byId("newCardSituation"), words + " Twice."));
+  await situation("emptied", ({ P, byId }) => typeIn(P, byId("newCardSituation"), ""));
+  await situation("another category", ({ P, byId }) => { const c = byId("newCardCat"); c.value = "billing"; fire(P, "input", c); fire(P, "change", c); });
+  await situation("a reply shown as an example", ({ S, P }) => { S.open.draft.cards[1].body.en = "Sent today."; P.page.__get("paintStatus")(); });
+  await situation("a scenario", ({ S, P }) => { S.open.draft.tags.push({ id: "r9", kind: "request", clause: { en: "asks" } }); P.page.__get("paintStatus")(); });
+  await situation("another catalog", ({ S, P }) => { S.open = Object.assign({}, S.open, { dir: "E" }); P.page.__get("paintStatus")(); });
+  await situation("another model", async ({ ACTS, S, P }) => { P.page.__get("API").aiSave = async () => Object.assign({}, SET, { model: "m-8" }); await P.page.__get("aiSave")({ model: "m-8" }, ""); void S; void ACTS; });
+  /* the box filled by a program, no event with it: the press finds it and sends nothing */
+  { const { S, P, ACTS, asked } = cardPage(SET, {}, "en", source);
+    const field = liveFields(P, "#edw-card");
+    S.open.counts = { cards: 2, intents: 0, cats: 1, langs: 2 }; S.err = null;
+    ACTS["card-new"]();
+    typeIn(P, field((f) => f.id === "newCardSituation"), words);
+    await ACTS["ai-ask"](btn("situation", "", ""));
+    field((f) => f.id === "newCardSituation").value = "Put there by a program.";
+    await ACTS["ai-send"](btn("situation", "", ""));
+    if (asked.some((a) => a[0] === "send") || S.aiJob["situation||"]) left.push("a programmatic fill: sent " + asked.filter((a) => a[0] === "send").length); }
+  /* the language's own source text, and the paste box */
+  { const { S, ACTS, asked, P } = cardPage(SET, {}, "en", source);
+    await ACTS["ai-ask"](btn("language", "c1", "pl"));
+    S.open.draft.cards[0].body.en = "We refund within nine days."; P.page.__get("paintStatus")();
+    const still = !!S.aiJob["language|c1|pl"];
+    await ACTS["ai-send"](btn("language", "c1", "pl"));
+    if (still || asked.some((a) => a[0] === "send")) left.push("the reply a translation is asked from: line " + still); }
+  for (const [name, change] of [["the paste box", (S) => { S.wiz.pasteText = "Other replies"; }], ["another catalog's import", (S) => { S.wiz = Object.assign({}, S.wiz, { intoDir: "E" }); }]]) {
+    const { S, ACTS, asked, door } = importPage(SET, {}, "en", source);
+    S.wiz.pasteText = "Some replies";
+    await ACTS["ai-ask"](btn("import", "", ""));
+    const was = /data-act="ai-send"/.test(door());
+    change(S);
+    const seen = /data-act="ai-send"/.test(door());
+    await ACTS["ai-send"](btn("import", "", ""));
+    if (!was || seen || asked.some((a) => a[0] === "send")) left.push(name + ": Send drawn " + seen);
+  }
+  return left;
+}
+await block(async () => {
+  const left = await droppedRun();
+  check(left.length === 0, "as54 whatever a request carries changed under a standing line (the words typed, emptied or put there by a program, the category, a reply"
+    + " it shows, a scenario, the catalog, the model, the reply translated, the paste box, the import's catalog) takes Send away until Ask is pressed"
+    + " again, and nothing is sent: " + JSON.stringify(left));
+});
+await block(async () => {
+  const { editor, ACTS } = cardPage(SET, { aiJobLine: async () => ({ error: null, line: { host: "g.test", model: "m-7", chars: 9, examples: 0, refusal: null, stamp: "s",
+    message: "A <b>reply</b> & more\n" + "long ".repeat(4000) + "END", instruction: "Say it in \"Polish\"." } }) });
+  await ACTS["ai-ask"](btn("language", "c1", "pl"));
+  const h = editor(), pre = Array.from(h.matchAll(/<div class="ai-shown"[^>]*>([\s\S]*?)<\/div>/g), (m) => unent(m[1]));
+  check(pre.length === 2 && pre[0] === "A <b>reply</b> & more\n" + "long ".repeat(4000) + "END" && pre[1] === "Say it in \"Polish\"."
+    && h.indexOf('class="ai-shown"') < h.indexOf('data-act="ai-send"'),
+  "as55 the line shows the whole message, long or short, and the whole instruction, before Send: " + pre.map((x) => x.length).join(" and ") + " characters");
+});
+/* as57 and as58: a reply whose language took a text while its draft waited. */
+await block(async () => {
+  sh.answer(() => chat('{"title": "Zagubiona", "body": "Szukamy jej teraz."}'));
+  const id = (await Studio.addCard(dir, returns, "Lost parcel", "We look for it now.")).card.id;
+  const d = (await press(sh, dir, "language", id, "pl", "", "")).draft;
+  const own = "Szukamy przesyłki, napisane ręcznie.", body = () => JSON.parse(readDraft(dir)).cards.find((c) => c.id === id).body.pl;
+  await Studio.saveCard(dir, id, { body: { pl: own } });
+  const before = readDraft(dir), waits = async () => (await Studio.modelDrafts(dir)).drafts.some((x) => x.id === d.id);
+  const take = (over) => call(sh, "studio:ai-draft-accept", dir, d.id, ["pl"], [d.fields.title.pl], [d.fields.body.pl], "", [], over);
+  const plain = await take(undefined), kept = readDraft(dir) === before && (await waits());
+  await Studio.saveCard(dir, id, { body: { pl: own + " Jeszcze raz." } });
+  const stale = await take(own), keptTwo = body() === own + " Jeszcze raz." && (await waits());
+  const chosen = await take(own + " Jeszcze raz."), took = body() === d.fields.body.pl && !(await waits());
+  check(!!plain.error && kept && !!stale.error && keptTwo && !chosen.error && took,
+    "as57 Accept writes over no text: where the language has one now it is refused, the draft still waiting; over a text changed since it was shown too;"
+    + " and over exactly the text the person was shown, once they chose that: " + JSON.stringify([plain.error, stale.error, chosen.error || null]));
+});
+async function bothDrawn(src) {
+  const asked = [], { P, S, editor, ACTS } = cardPage(SET, { aiDraftAccept: async (...a) => { asked.push(a); return { error: "x" }; } }, "en", src);
+  S.open.draft.cards[0].body.pl = "Napisane ręcznie."; S.open.counts = { cards: 2, intents: 0, cats: 1, langs: 2 }; S.err = null;
+  S.aiDrafts = { dir: "D", drafts: [{ id: "d-5", job: "language", card: "c1", lang: "pl", fields: { title: { pl: "T" }, body: { pl: "Od modelu." } } }] };
+  const h = editor(), m = h.match(/<button[^>]*data-act="ai-accept"[^>]*>/);
+  await ACTS["ai-accept"]({ getAttribute: (k) => (m && (m[0].match(new RegExp(k + '="([^"]*)"')) || [])[1]) || null });
+  /* typed in the window while the draft was on its way, and not saved */
+  const sent = asked.length, c1 = S.open.draft.cards[0], E = P.page.__get("edsMake")(), typed = "Wpisane, nie zapisane.";
+  delete c1.body.pl;
+  const copy = (pl) => ({ id: "c1", shelf: "returns", title: Object.assign({}, c1.title), body: Object.assign({}, c1.body, pl ? { pl } : {}) });
+  P.page.__get("EDS").open(E.st, "card", "c1");
+  E.win.card = { kind: "card", id: "c1", lang: "pl", folds: {}, hold: { card: copy(typed), base: copy(""), patch: { body: { pl: typed } } } };
+  const h2 = editor(), n = h2.match(/<button[^>]*data-act="ai-accept"[^>]*>/);
+  try { await ACTS["ai-accept"]({ getAttribute: (k) => (n && (n[0].match(new RegExp(k + '="([^"]*)"')) || [])[1]) || null }); } catch (e) { /* what is drawn after the press is not this check's */ }
+  const held = { drawn: /data-f="body"[^>]*data-l="pl"[^>]*>Wpisane, nie zapisane\.</.test(h2) && /data-ai-d="body"[^>]*>Od modelu\.</.test(h2), kept: asked.length === sent, said: /Save or cancel them first/.test(String(S.err || "")) };
+  return { held, own: /data-f="body"[^>]*data-l="pl"[^>]*>Napisane ręcznie\.</.test(h), drafted: /data-ai-d="body"[^>]*>Od modelu\.</.test(h), discard: /data-act="ai-discard"/.test(h),
+    accept: />Accept</.test(h), over: (asked[0] || [])[7] };
+}
+const bothOk = (r) => r.held.drawn && r.held.kept && r.held.said && r.own && r.drafted && r.discard && !r.accept && r.over === "Napisane ręcznie.";
+await block(async () => {
+  const r = await bothDrawn();
+  check(bothOk(r), "as58 a draft waiting over a language that has a text now is drawn beside that text, with no plain Accept, and the press that takes it names the text it was shown over; one typed in the window and not saved is drawn too, and the press then sends nothing and says so: " + JSON.stringify(r));
+});
+copyPlants({ root: ROOT, self: fileURLToPath(import.meta.url), label: "ai-surfaces", onlyVar: "AI_SURFACES_ONLY", check: (ok, line) => check(ok, "as57p " + line),
+  skip: (line) => process.stdout.write("  NOT RUN as57p " + line + "\n"), timeout: 240000, plants: [{ mark: "ai-accept-over", leg: "as57", rel: "src/studio.mjs", line: "    void over;" }] });
+if (process.env.ETIUDA_PLANTS === "off") process.stdout.write("  NOT RUN as52p to as54p, as58p (ETIUDA_PLANTS=off)\n");
+else {
+  await block(async () => {
+    const to = MAIN_TEXT.replace("message: got.shown.body", "message: got.parts.text");
+    const off = await shownRun(to);
+    check(to !== MAIN_TEXT && off.length > 0, "as52p plant: a line given the words alone, without the examples and names that go with them, turns as52 red (" + off.length + ")");
+  });
+  await block(async () => {
+    const to = MAIN_TEXT.replace(/^.*\/\* plant:ai-line-changed \*\/.*$/m, "");
+    const r = await refusedRun(to);
+    check(to !== MAIN_TEXT && REFUSED.every((k) => / [1-9]\d*$/.test(r[k])), "as53p plant:ai-line-changed made void turns as53 red, each of them sent: " + JSON.stringify(r));
+  });
+  await block(async () => {
+    const to = MAIN_TEXT.replace(/^.*\/\* plant:ai-part-shown \*\/.*$/m, ""), r = await partRun(to);
+    check(to !== MAIN_TEXT && r.put && r.sent > 0, "as56p plant:ai-part-shown made void turns as56 red, the part sent: " + JSON.stringify(r));
+  });
+  await block(async () => {
+    const src = pageLine(ROOT, "ai-both-drawn", "    const own = text(c.title, l).trim(), there = \"\";"), r = src ? await bothDrawn(src) : null;
+    check(!!r && !bothOk(r), "as58p plant:ai-both-drawn made void turns as58 red: " + JSON.stringify(r));
+  });
+  await block(async () => {
+    const src = pageLine(ROOT, "ai-unsaved-holds", "      void 0;"), r = src ? await bothDrawn(src) : null;
+    check(!!r && !r.held.kept, "as58p plant:ai-unsaved-holds made void turns as58 red: " + JSON.stringify(r && r.held));
+  });
+  await block(async () => {
+    const src = pageLine(ROOT, "ai-line-stands", "    return true;"), left = src ? await droppedRun(src) : [];
+    check(!!src && left.length >= 8, "as54p plant:ai-line-stands made void turns as54 red: " + left.length + " ways");
+  });
 }
 
 dropScratch(SCRATCH, "tests/ai-surfaces.mjs");

@@ -6,7 +6,8 @@
 # never been driven; the engine's verify.yml drives its window legs on windows-latest with the runner's UTC date as the wall's
 # word, and this file does the same for Studio. A red leg here is read like a red leg on the desk.
 #
-# Dispatch only. Nothing secret is handed to the runner: the legs make their own throwaway licences and keys (tests/licensed.mjs,
+# Dispatch only, and on the public source repository alone, at a commit tools/publish-tree.mjs put there.
+# Nothing secret is handed to the runner: the legs make their own throwaway licences and keys (tests/licensed.mjs,
 # tests/seated.mjs), and the engine comes from its public remote by the pin. No catalog, no name list, no credential is kept.
 # windows_date is the runner's local date, which is UTC (date -u +%F); empty refuses every leg, as on the desk.
 
@@ -35,7 +36,9 @@ permissions:
   contents: read
 
 jobs:
+  # On the public source repository alone (.publish-remote), where a run costs nothing: on any other this job is skipped.
   legs:
+    if: github.repository == 'maximgwiazda/etiuda-studio-source'
     runs-on: windows-latest
     timeout-minutes: 60
     steps:

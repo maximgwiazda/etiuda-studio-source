@@ -20,7 +20,8 @@
  *          (was: amber exactly then; amber is the changed-since mark now, edh27)
  *   edh7   with two minimised the button opens the showcase, both at half size, the last used ringed; a digit picks one back
  *   edh8   a press on the dim minimises every editor and puts the table in front: nothing modal, the dim gone, the button counts 2
- *   edh9   a short Esc is the X of the window in hand: a saved one ends as Done does (the typing on disk), a new one ends with
+ *   edh9   a short Esc is the X of the window in hand: a saved one ends as Cancel does (its typing not written, kept for the Undo
+ *          bar; moved: it ended as Done, its typing on disk), a new one ends with
  *          its typing kept for the Undo bar, whose Undo brings the window back with it; a saved intent opened while a new one
  *          holds typing opens its own window beside it, the new one keeping its typing and nothing going to the Undo bar (moved
  *          with the windows keyed by entry: was "a saved intent takes the intent window: the staged one goes to the Undo bar")
@@ -46,19 +47,24 @@
  *          its typing and says why the catalog stayed open; edh21b, the middle button the same
  *   edh22  Create whose tab went away while the name was being made still writes the rest (an intent's Name and Comment action)
  *          before its window ends there
- *   edh23  a minimised window brought back after its entry was changed in the table shows the entry as it now stands
+ *   edh30  stepping on from a category's or a scenario's window holding changes leaves them on the Undo bar, which brings them back;
+ *          nothing is written
+ *   edh30b with words in the search bar the step goes to the next category the table shows, and at the last one the button is off
+ *   edh23  a minimised window brought back after its entry was changed elsewhere shows the entry as it now stands
+ *   edh23b a window showing while its entry is changed elsewhere is drawn again with the entry as it now stands
  *   edh24  a Jump on a finding about an intent or a category opens that entry's window over the table, on the finding's language,
  *          the field it names focused; an entry no longer in the draft opens none; edh24b the category's, beside the intent's;
  *          edh24c a Jump from inside a window to a card minimises the windows it came from and opens the card's window in front
  *          (moved with board 1018, H, the editor windows: was "minimises the editors first and shows the card on the table")
  *   edh25  an intent chip's name on a card opens the intent's window
- *   edh26  a saved entry's foot says Saving while its own typing waits, the retry line while the disk has refused it, and Saved to
- *          the draft once the retry took, each said in place; another entry's save does not move it
+ *   edh26  a saved entry's foot says nothing while the window holds its typing (moved: it said Saving while the typing waited to
+ *          save), the retry line while the disk has refused its Save, and Saved to the draft once the retry took, each said in place;
+ *          another entry's save does not move it
  *   edh27  the button is amber and says "unpublished: N" for the minimised windows whose entry the changed-since read names new or
  *          changed, and nothing for the ones it does not name; a window still showing is not counted
  *   edh27b a publish (the catalog's rev moving) asks the read again, so the count and the mark go
  *   edh28  two windows of one kind: a second intent opens its own window beside the first, its fields' ids its own (-w2), and a
- *          key in each window's field saves that window's intent
+ *          key in each window's field, then its Save, saves that window's intent
  *   edh18  every leg ran
  *
  * WHAT IT CANNOT SEE, said rather than implied: how the windows look, the real heights a window measures, the focus and the
@@ -83,7 +89,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SELF = fileURLToPath(import.meta.url);
 const SCRATCH = path.join(ROOT, "scratch", "editor-host");
-const EXPECTED = 66 + 8 + 4 + 1 + 1;
+const EXPECTED = 68 + 8 + 4 + 1 + 1 + 1;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const pinShortcuts = fs.readFileSync(path.join(ROOT, "engine", "pinned", "src", "modules", "shortcuts.js"), "utf8");
 const source = process.env.EDITOR_HOST_APP ? fs.readFileSync(path.resolve(process.env.EDITOR_HOST_APP), "utf8") : undefined;
@@ -124,7 +130,7 @@ async function main(argv) {
   const A = await project("Harbour"), B = await project("Marina");
   const known = {
     addTag: (...a) => wire(S.addTag(...a)), saveTag: (...a) => wire(S.saveTag(...a)), renameTag: (...a) => wire(S.renameTag(...a)),
-    deleteTag: (...a) => wire(S.deleteTag(...a)), cardHistory: (d, i) => wire(S.cardHistory(d, i)),
+    deleteTag: (...a) => wire(S.deleteTag(...a)), deleteTags: (...a) => wire(S.deleteTags(...a)), cardHistory: (d, i) => wire(S.cardHistory(d, i)),
   };
   /* Whatever else the page asks of the shell answers as a shell with nothing to say would. */
   const api = new Proxy(known, { get: (o, k) => (k in o ? o[k] : typeof k === "string" ? async () => ({ error: "not in this leg" }) : undefined) });
@@ -189,10 +195,10 @@ async function main(argv) {
   await press("tag-new");
   const e1 = eds();
   check(P.S.cover === null && node("#dlg").innerHTML === dlgBefore && !!e1 && e1.st.wins.length === 1 && node("#eds").hidden === false
-        && /<h2 class="edw-t" id="edwT-intent">New intent<\/h2>/.test(html("intent")) && /data-act="ed-min" data-k="intent"/.test(html("intent"))
+        && /<h2 class="edw-t" id="edwT-intent">New scenario<\/h2>/.test(html("intent")) && /data-act="ed-min" data-k="intent"/.test(html("intent"))
         && /data-act="ed-x" data-k="intent"/.test(html("intent")) && /data-act="tw-create"/.test(html("intent"))
         && lay().mode === "alone" && at() === "intent 360 190" && modal(),
-    "edh1 New intent opens the intent window's new mode in the host, not the cover: one window, alone, centred at 1280 (x 360, top 190"
+    "edh1 New scenario opens the intent window's new mode in the host, not the cover: one window, alone, centred at 1280 (x 360, top 190"
     + " for a window 500 high): " + J({ cover: P.S.cover, mode: lay().mode, at: at() }));
 
   /* ---- edh2: a second kind, side by side at 1280 ---------------------------------------------------- */
@@ -258,9 +264,9 @@ async function main(argv) {
   /* ---- edh8: the dim ---------------------------------------------------------------------------------- */
   await press("eds-fab");                  /* the intent back, both showing */
   await press("eds-rest");
-  check(eds().st.rest && lay().mode === "rest" && !modal() && node("#edsDim").hidden === true && lay().items.length === 0
+  check(eds().st.rest && lay().mode === "rest" && !modal() && node("#edsDim").hidden === false && lay().items.length === 0
         && /<b class="eb" aria-hidden="true">2<\/b>/.test(fab().innerHTML) && P.S.cover === null,
-    "edh8 a press on the dim minimises every editor and puts the table in front: nothing modal, the dim gone, the button counts 2: "
+    "edh8 a press on the dim minimises every editor and puts the table in front: nothing modal, the dim left drawn to fade out clear (its fade is eld18 of tests/editors-like-desk.mjs), the button counts 2: "
     + J({ mode: lay().mode, modal: modal() }));
 
   /* ---- edh9: a short Esc is the X ------------------------------------------------------------------------ */
@@ -272,9 +278,12 @@ async function main(argv) {
   const replaced = P.S.undo && P.S.undo.eds ? P.S.undo.eds.length : 0;
   const besides = { keys: eds().st.wins.map((r) => r.key + ":" + r.id).sort(), typed: ((eds().win.intent || {}).staged || {}).topic };
   P.S.undo = null;
+  const topicWas = (readJson(A.file).tags.find((t) => t.id === A.r1).topic || {}).en || null;
   typeIn("#tw-topic-en-w2", "en", "topic", "Berth change");
   key("Escape"); await until(() => !eds().win["intent-2"]);
-  const savedOne = { gone: !eds().win["intent-2"], topic: (readJson(A.file).tags.find((t) => t.id === A.r1).topic || {}).en };
+  const savedOne = { gone: !eds().win["intent-2"], topic: (readJson(A.file).tags.find((t) => t.id === A.r1).topic || {}).en || null,
+    kept: !!(P.S.undo && P.S.undo.eds && P.S.undo.eds.some((x) => x.w && x.w.id === A.r1)) };
+  P.S.undo = null;
   await press("tag-new");                  /* a new intent, typed, then Esc */
   typeIn("#tw-text-en", "en", "text", "asking about the crane");
   key("Escape"); await sleep(0);
@@ -282,9 +291,10 @@ async function main(argv) {
   await press("card-undo");
   const back = eds().win.intent;
   check(replaced === 0 && J(besides.keys) === J(["category:" + A.shelf, "intent-2:" + A.r1, "intent:new"]) && (besides.typed || {}).en === "Fuel stop"
-        && savedOne.gone && savedOne.topic === "Berth change" && offered.gone && offered.undo && offered.said === "Editor closed"
+        && savedOne.gone && savedOne.topic === topicWas && topicWas !== "Berth change" && savedOne.kept && offered.gone && offered.undo && offered.said === "Editor closed"
         && !!back && back.id === null && back.staged.text.en === "asking about the crane" && /value="asking about the crane"/.test(html("intent")),
-    "edh9 a short Esc closes a saved window as Done (its typing on disk) and a new one with its typing kept for Undo, which brings it back: "
+    "edh9 a short Esc closes a saved window as Cancel does (its typing not written, kept for Undo) and a new one with its typing kept for"
+    + " Undo, which brings it back: "
     + J({ replaced, besides, savedOne, offered }));
 
   /* ---- edh10: Esc held ------------------------------------------------------------------------------------- */
@@ -384,6 +394,36 @@ async function main(argv) {
     "edh17b in Polish the window's head says Zmieniona, one item's form, and the list's chip keeps Zmienione; back in English, Changed: "
     + J({ plHead, plChip }));
 
+  /* ---- edh30: a step keeps what the window held, and follows the table's search ---------------------------------- */
+  const kinds30 = [["category", "categories", A.shelf, A.shelf2, "#tw-name-en"], ["intent", "intents", A.r1, A.r2, "#tw-text-en"]];
+  const step30 = {};
+  for (const [kind, sec, from, to, field] of kinds30) {
+    key("Escape", { repeat: true }); P.S.undo = null; P.S.err = null; P.S.section = sec;
+    const disk = J(readJson(A.file).tags);
+    await press("tw-open", { "data-id": from }); await sleep(10);
+    typeIn(field, "en", "text", "Stepped from " + kind);
+    await press("ed-step", { "data-k": kind, "data-d": 1 }); await sleep(10);
+    const on = eds().win[kind].id === to, offered = !!(P.S.undo && P.S.undo.eds && P.S.undo.eds.length === 1);
+    if (offered) { get("edUndo")(); await sleep(10); }
+    const back = Object.keys(eds().win).map((k) => eds().win[k]).find((w) => w.id === from);
+    step30[kind] = { on, offered, typed: back ? back.staged.text.en : null, disk: J(readJson(A.file).tags) === disk };
+  }
+  check(kinds30.every(([k]) => step30[k].on && step30[k].offered && step30[k].typed === "Stepped from " + k && step30[k].disk),
+    "edh30 a step from a category's or a scenario's window holding changes leaves them on the Undo bar, which brings them back, nothing written: "
+    + J(step30));
+  key("Escape", { repeat: true }); P.S.undo = null; P.S.err = null;
+  const far = (await S.addTag(A.dir, "shelf", { en: "Mooring lines", pl: "Liny cumownicze" })).tag.id;
+  P.landOn(await opened(A)); P.S.section = "categories"; P.S.q = "mooring";
+  await press("tw-open", { "data-id": A.shelf }); P.paint(); await sleep(10);
+  const ends = () => (html("category").match(/data-act="ed-step"[^>]*/g) || []).map((x) => / disabled/.test(x));
+  const first30 = ends();
+  await press("ed-step", { "data-k": "category", "data-d": 1 }); await sleep(10); P.paint(); await sleep(10);
+  const took30 = eds().win.category.id, last30 = ends();
+  check(J(first30) === J([true, false]) && took30 === far && J(last30) === J([false, true]),
+    "edh30b with words in the search bar the step goes to the next category the table shows, and its button is off at either end: "
+    + J({ first30, took30, far, last30 }));
+  P.S.q = ""; P.S.section = "intents";
+
   /* ---- edh19: the focus stays in the window in front ---------------------------------------------------------- */
   /* Three controls of the window in front, as the page finds them, and one on the table beneath; a focus() moves the stand-in's focus. */
   const ctl = (name) => { const c = { name, disabled: false, hidden: false, getClientRects: () => [1], closest: () => null, getAttribute: () => null };
@@ -465,14 +505,22 @@ async function main(argv) {
   await press("tw-open", { "data-id": A.r2 });
   const before23 = /id="tw-text-en"[^>]*value="asking about the tide"/.test(html("intent"));
   await press("ed-min", { "data-k": "intent" });
-  const cell = node("#tbl-r2"); cell.attrs["data-tag"] = A.r2; cell.attrs["data-l"] = "en"; cell.value = "asking about the spring tide";
-  h.doc.heard.filter((x) => x.type === "input").forEach((x) => x.fn({ target: cell }));
+  /* the clause changed by the page's own save while the window is minimised (moved: it was typed in the table's field, which went with
+     the owner's notes of 16 December, the table holding none) */
+  get("queueTagSave")(A.r2, "en", "asking about the spring tide");
   await get("flushTag")(); await sleep(0); P.paint(); await sleep(0);
   await press("eds-fab");
   const back23 = html("intent");
   check(before23 && /id="tw-text-en"[^>]*value="asking about the spring tide"/.test(back23) && !/value="asking about the tide"/.test(back23),
-    "edh23 a minimised intent window brought back after its clause was changed in the table shows the clause as it now stands: "
+    "edh23 a minimised intent window brought back after its clause was changed elsewhere shows the clause as it now stands: "
     + J({ before23, back: (/id="tw-text-en"[^>]*value="([^"]*)"/.exec(back23) || [])[1] }));
+  /* the same change made while the window shows: its rebase draws it again (moved: was typed in the table's field, as edh23) */
+  get("queueTagSave")(A.r2, "en", "asking about the neap tide");
+  await get("flushTag")(); await sleep(0); P.paint(); await sleep(0);
+  const shown23 = html("intent");
+  check(/id="tw-text-en"[^>]*value="asking about the neap tide"/.test(shown23),
+    "edh23b an intent window showing while its clause is changed elsewhere is drawn again with the clause as it now stands: "
+    + J({ shown: (/id="tw-text-en"[^>]*value="([^"]*)"/.exec(shown23) || [])[1] }));
 
   /* ---- edh24: a Jump on an intent or a category opens its window ------------------------------------------------ */
   /* Was, in tests/lint-jump.mjs (a window leg): the Jump put the caret in the rail section's own name field, input[data-tag]. */
@@ -525,19 +573,31 @@ async function main(argv) {
   const feet = () => [footOf("intent"), footOf("category")].join(" | ");
   const SAVED = "Saved to the draft", SAVING = "Saving", RETRY = "Not saved yet; Studio tries again";
   const f0 = feet();
+  const clauseOf = () => { const t = readJson(A.file).tags.find((x) => x.id === A.r2) || {}; return J([t.label || null, t.clause || null]); };
+  const clauseWas = clauseOf();
   typeIn("#tw-text-en", "en", "text", "asking about the tide today");
   const f1 = feet();
+  await get("flushTag")(); await sleep(0);
+  const clauseHeld = clauseOf();
   const renameWas = known.renameTag;
   known.renameTag = () => wire(Promise.reject(Object.assign(new Error("the disk is full"), { disk: true })));
-  await get("flushTag")(); await sleep(0);
+  await press("tw-save"); await sleep(0);
   const f2 = feet();
   known.renameTag = renameWas;
   await get("flushTag")(); await sleep(0);
   const f3 = feet();
-  const clauseOnDisk = (readJson(A.file).tags.find((t) => t.id === A.r2) || {}).label;
-  check(f0 === SAVED + " | " + SAVED && f1 === SAVING + " | " + SAVED && f2 === RETRY + " | " + SAVED && f3 === f0,
-    "edh26 a saved entry's foot says Saving while its own typing waits, the retry line while the disk has refused it, and Saved to the draft"
-    + " once the retry took, in place, and another entry's foot is not moved by it: " + J([f0, f1, f2, f3, clauseOnDisk]));
+  const clauseOnDisk = clauseOf();
+  /* Saving, while a save of the entry waits: the window clean, the page's own save queued (moved: was the table's own cell typed in,
+     as edh23) */
+  get("queueTagSave")(A.r2, "en", "asking about the tide tonight");
+  P.paint(); await sleep(0);
+  const f4 = feet();
+  await get("flushTag")(); await sleep(0); P.paint(); await sleep(0);
+  const f5 = feet();
+  check(clauseHeld === clauseWas && f0 === SAVED + " | " + SAVED && f1 === " | " + SAVED && f2 === RETRY + " | " + SAVED && f3 === f0
+        && f4 === SAVING + " | " + SAVED && f5 === f0 && clauseOnDisk !== clauseWas && /asking about the tide today/.test(clauseOnDisk),
+    "edh26 a saved entry's foot says nothing while the window holds its typing, the retry line while the disk has refused its Save, and Saved to the draft"
+    + " once the retry took, in place, Saving while a save of the entry waits, and another entry's foot is not moved by it: " + J([f4, f5, f0, f1, f2, f3, clauseOnDisk]));
 
   /* ---- edh27: the button's count of changed ------------------------------------------------------------------------------ */
   key("Escape", { repeat: true }); P.S.undo = null; P.S.err = null;
@@ -585,14 +645,14 @@ async function main(argv) {
   await press("tw-open", { "data-id": A.r1 });
   await press("tw-open", { "data-id": A.r2 });
   const keys28 = eds().st.wins.map((r) => r.key + ":" + r.id), h1 = html("intent"), h2 = html("intent-2"), mode28 = lay().mode;
-  pressIn("intent"); typeIn("#tw-topic-en", "en", "topic", "Quay change");
-  pressIn("intent-2"); typeIn("#tw-topic-en-w2", "en", "topic", "Tide change");
+  pressIn("intent"); typeIn("#tw-topic-en", "en", "topic", "Quay change"); await press("tw-save");
+  pressIn("intent-2"); typeIn("#tw-topic-en-w2", "en", "topic", "Tide change"); await press("tw-save");
   await get("flushTag")(); await sleep(10);
   const topic28 = (id) => (readJson(A.file).tags.find((t) => t.id === id).topic || {}).en;
   const r28 = { keys28, mode28, ids1: /id="tw-topic-en"/.test(h1) && !/-w2"/.test(h1), ids2: /id="tw-topic-en-w2"/.test(h2) && /data-act="ed-x" data-k="intent-2"/.test(h2),
     r1: topic28(A.r1), r2: topic28(A.r2) };
   check(J(keys28) === J(["intent:" + A.r1, "intent-2:" + A.r2]) && mode28 === "row" && r28.ids1 && r28.ids2 && r28.r1 === "Quay change" && r28.r2 === "Tide change",
-    "edh28 a second intent opens its own window beside the first, its ids its own, and each window's field saves its own intent: " + J(r28));
+    "edh28 a second intent opens its own window beside the first, its ids its own, and each window's Save writes its own intent: " + J(r28));
 
   /* ---- edh29: the editor's chords, from an intent's window ----------------------------------------------------------- */
   key("Escape", { repeat: true }); P.S.undo = null; P.S.err = null;
@@ -684,7 +744,7 @@ async function main(argv) {
       { mark: "edh-tab-key", leg: "edh20", rel: "ui/app.js", line: "    if (S.cover || S.tour != null) return \"\";" },
       { mark: "edh-close-held", leg: "edh21", rel: "ui/app.js", line: "    void 0;" },
       { mark: "edh-create-away", leg: "edh22", rel: "ui/app.js", line: "    if (Object.keys(patch).length && onDir(dir)) {" },
-      { mark: "edh-back-stale", leg: "edh23", rel: "ui/app.js", line: "    const stale = false;" },
+      { mark: "edh-rebase-draw", leg: "edh23b", rel: "ui/app.js", line: "    Object.keys(e.win).filter((k) => edKindOf(k) !== \"card\").forEach((k) => { tagWinRebase(e.win[k]); });" },
       { mark: "edh-ch-word", leg: "edh17b", rel: "ui/app.js", line: "      + '<span class=\"edw-ch\">' + esc(T(\"Changed\")) + \"</span>\"" },
       { mark: "ij-jump-open", leg: "edh24", rel: "ui/app.js", line: "    if (false) return edJumpTag(id, field, lang);" },
       { mark: "ij-jump-lang", leg: "edh24b", rel: "ui/app.js", line: "    void 0;" },

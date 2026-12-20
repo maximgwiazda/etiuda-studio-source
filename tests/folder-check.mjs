@@ -198,8 +198,8 @@ async function main() {
   P_local.paintProjectSettings();
   const settingsLocalEn = node_local("#main").innerHTML;
 
-  const enWarn = "This folder is inside Google Drive, and its syncing can lose what Studio writes here. The catalog is safer on this computer's own disk, with only the team's shared folder in Google Drive.";
-  const plWarn = "Ten folder leży w usłudze Google Drive, a jej synchronizacja może zgubić to, co Studio tu zapisuje. Katalog jest bezpieczniejszy na dysku tego komputera, a w tej usłudze wystarczy trzymać wspólny folder zespołu.";
+  const enWarn = "This folder is inside Google Drive, and its syncing can lose what Studio writes here. The catalog is safer on this computer's own disk.";
+  const plWarn = "Ten folder leży w usłudze Google Drive, a jej synchronizacja może zgubić to, co Studio tu zapisuje. Katalog jest bezpieczniejszy na dysku tego komputera.";
 
   /* The page writes the sentence through esc(), so its apostrophes arrive in the markup escaped. */
   const asHtml = (t) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
@@ -209,7 +209,7 @@ async function main() {
   const controlNoWarn = !localHtmlEn.includes(enWarn) && !localHtmlEn.includes(asHtml(enWarn)) && !/data-cloud-project/.test(localHtmlEn) && !settingsLocalEn.includes(enWarn) && !settingsLocalEn.includes(asHtml(enWarn));
 
   check(hasCloudWarnEn && hasSettingsWarnEn && hasCloudWarnPl && controlNoWarn,
-    "fc12 Studio says, when a project folder itself is opened on a cloud path (cloudOf non-empty), that the project should live on the local disk with only its team folder on Drive: "
+    "fc12 Studio says, when a project folder itself is opened on a cloud path (cloudOf non-empty), that the catalog is safer on this computer's own disk: "
     + JSON.stringify([hasCloudWarnEn, hasSettingsWarnEn, hasCloudWarnPl, controlNoWarn]));
 
   /* fc13: unit leg: openProject returns cloud directly, and no English copy of the words (the page's T() is their one source) */

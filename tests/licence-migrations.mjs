@@ -25,6 +25,26 @@
  *   m11  every post-0016 writer of orders (attach.mjs create/raise/explicit-year, pay.mjs first/renewal/rise/refund) records
  *        orders.licence, and 0016 backfills orders.licence where licences.key_hash = orders.tag
  *   m13  0040 keeps every invitation whole under the key per inviting lead, a second lead's beside the first, and its indexes
+ *   m16  0053 starts a key's own certificate end at its seat's only where the seat's last proof was that key's own
+ *   m17  0054 keeps every departure whole and its index, and takes a second why, 'no-seat', and no other
+ *   m18  0055 keeps every administrative act whole across admin_acts' rebuild, its row count the same, takes a co-administrator's, still refuses any other
+ *        via, makes its two indexes again, and its undo drops the five new tables and keeps every act
+ *   m19  0056 keeps every co-administrator's row whole and makes the removals' table with its key and index; its undo drops both
+ *   m20  0057 keeps every administrator's proof whole and makes the cards' table, one row per key, with its two indexes; its undo drops them
+ *   m21  0058 keeps every co-administrator's row whole and makes the table of lines telling who took an erased owner's licence, with its
+ *        three indexes; its undo drops them; m21b applied a second time it changes nothing
+ *   m22  0059 starts every store with no count and as one whose person held a paid seat, drops the moments a role's loss was seen and keeps
+ *        the rest; its undo makes a store the count ended live again, keeps one its person ended, and drops both columns
+ *   m23  0060 records one row for each team: of several doors the one on a running licence, of two doors naming one relay team one, and the
+ *        whole orders, leaderless and ended teams beside them; its undo drops the table and the four columns and keeps every order
+ *   m24  0061 starts with no computer, every desk with no sign-in in the browser and every registered key under no computer; a leader's key whose
+ *        proof ends or whose binding goes takes its computers with it, and no other's; its undo puts the two tables back as they were
+ *   m25  0062 gives every store its kind, a licence's "company" and the rest "own", and starts with no keys kept; one row stands for a person and
+ *        kind, and a company one for each licence; its undo leaves every store as it was
+ *   m26  0063 starts with no team's key; one goes with its lists as its team ends or is left on no licence, and a person is struck as their
+ *        admission to that team goes or names another, and at no other change; its undo leaves teams and admitted_by as they were
+ *   m27  0065 empties every plain label, a move's kept door's included, and changes nothing else; a team's sealed name goes as its team ends or is
+ *        left on no licence and no other's does; its undo takes the table and its trigger and leaves the rest as it stood
  */
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -47,9 +67,13 @@ const SCRATCH = path.join(ROOT, "scratch", "licence-migrations-legs");
 const NL = "\n";
 const DAY = 24 * 3600000;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 12 + 19;
+/* The last terms: m23, the record of a team, and its plant; m24, each computer's own key; m25 and m26, the keys kept with each account and team; m27, each
+   team's sealed name. */
+const EXPECTED = 12 + 19 + 6 + 6 + 2 + 2 + 2 + 2 + 2 + 2 + 2 + 2 + 2 + 1 + 1 + 1 + 1;
 /* The last migration applied on the test service (0010 to 0020 were, 2026-11-17): what m12 calls yesterday's database. */
 const APPLIED = "0020";
+/* The one-seat fold, which changes rows by design: m15 holds what it changes, and the legs before it run up to it. */
+const ONE_SEAT = "0050";
 
 let asserted = 0, failed = 0, skipped = 0;
 function check(cond, line) {
@@ -255,8 +279,22 @@ async function runLegs(migDir, checkFn, mods) {
   const makePayFn = (mods && mods.makePayRoute) || makePayRoute;
   const migs = listMigrations(migDir);
   const pre = migs.filter(f => f < "0010");
-  const post = migs.filter(f => f >= "0010");
+  /* The legs m1 to m6 and m12 to m14 read the two kinds of seat, so they run up to the one-seat fold; m7 and m8 take it and every later one. */
+  const post = migs.filter(f => f >= "0010" && f < ONE_SEAT);
+  const fold = migs.filter(f => f >= ONE_SEAT);
   const now = Date.now();
+  await oneSeatLegs(migDir, checkFn, migs, now);
+  await keyCertLegs(migDir, checkFn, migs, now);
+  await noSeatLegs(migDir, checkFn, migs, now);
+  await revokesLegs(migDir, checkFn, migs, now);
+  await cardsLegs(migDir, checkFn, migs, now);
+  await notesLegs(migDir, checkFn, migs, now);
+  await storeSeatLegs(migDir, checkFn, migs, now);
+  await teamRecordLegs(migDir, checkFn, migs, now);
+  await computerLegs(migDir, checkFn, migs, now);
+  await storeKeyLegs(migDir, checkFn, migs, now);
+  await teamKeyLegs(migDir, checkFn, migs, now);
+  await teamNameLegs(migDir, checkFn, migs);
 
   /* ---- Main 0009 -> 0020 database ---- */
   const db = standInD1("");
@@ -348,12 +386,13 @@ async function runLegs(migDir, checkFn, mods) {
     "m6 explicit revenue_year survives every migration after 0016 (0017..0020), including year(at) + 1: got=" + JSON.stringify({ expDiff, expY1 }) + " expected=[2024,2026]");
 
   /* m7: final schema equals schema.sql */
+  for (const f of fold) db.raw.exec(fs.readFileSync(path.join(migDir, f), "utf8"));
   checkFn(shapeOf(db.raw) === schemaShapeOf(SCHEMA),
     "m7 final migrated database schema equals service/licence/schema.sql");
 
   /* m8: purgeRetention at +31 days removes only stamped seats' rows, nothing of an owner or a proved seat */
   await purgeRetention(db, now + 31 * DAY);
-  const hasSeat = (kind, p) => !!db.raw.prepare("SELECT 1 FROM seats WHERE kind = ? AND person = ?").get(kind, p);
+  const hasSeat = (_was, p) => !!db.raw.prepare("SELECT 1 FROM seats WHERE person = ?").get(p);
   const hasPer = p => !!db.raw.prepare("SELECT 1 FROM persons WHERE person = ?").get(p);
   const hasBind = k => !!db.raw.prepare("SELECT 1 FROM bindings WHERE lead = ?").get(k);
   const hasDoor = k => !!db.raw.prepare("SELECT 1 FROM doors WHERE lead = ?").get(k);
@@ -486,7 +525,7 @@ async function runLegs(migDir, checkFn, mods) {
   const colsY = Object.fromEntries(tablesY.map(tb => [tb, dbY.raw.prepare("PRAGMA table_info(\"" + tb + "\")").all().map(c => c.name)]));
   const rowsOf = (tb, cols) => JSON.stringify(dbY.raw.prepare("SELECT " + cols.map(c => "\"" + c + "\"").join(", ") + " FROM \"" + tb + "\" ORDER BY rowid").all());
   const yesterday = Object.fromEntries(tablesY.map(tb => [tb, rowsOf(tb, colsY[tb])]));
-  const later = migs.filter(x => x > APPLIED + "~");
+  const later = migs.filter(x => x > APPLIED + "~" && x < ONE_SEAT);
   for (const f of later) dbY.raw.exec(fs.readFileSync(path.join(migDir, f), "utf8"));
   const changed = tablesY.filter(tb => rowsOf(tb, colsY[tb]) !== yesterday[tb]);
   const added = [];
@@ -536,6 +575,430 @@ async function runLegs(migDir, checkFn, mods) {
   checkFn(migs.includes("0040_invites_per_lead.sql") && keptI && besideI && ownI && idxI === "invites_by_address,invites_by_lead,invites_by_person",
     "m13 0040 keeps every invitation whole, lets a second lead's invitation to an address stand beside the first, still refuses a lead's second"
     + " to the same address, and makes the three indexes again: " + JSON.stringify({ keptI, besideI, ownI, idxI }));
+  /* m18: CO-ADMINISTRATORS (0055_co_admins.sql). A database before 0055 holding an owner's and a directory administrator's acts takes 0055: every
+     row is kept with every value, its id included, a co-administrator's act may then be written, another via is still refused, and the two
+     indexes are made again; its undo then drops the three new tables and keeps every act, the co-administrator's included. */
+  const dbC = standInD1("");
+  for (const f of migs.filter(x => x < "0055")) dbC.raw.exec(fs.readFileSync(path.join(migDir, f), "utf8"));
+  const addC = dbC.raw.prepare("INSERT INTO admin_acts (id, licence, act, actor, via, whom, team, what, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
+  addC.run(7, 1, "seat/free", "actor-o", "owner", "whom-1", null, null, now - DAY);
+  addC.run(9, 2, "person/withdraw:team", "actor-a", "admin", "whom-2", "t-00000000000000a1", "x", now - 2 * DAY);
+  const actRows = () => JSON.stringify(dbC.raw.prepare("SELECT id, licence, act, actor, via, whom, team, what, at FROM admin_acts WHERE via <> 'coadmin' ORDER BY id").all());
+  const countC = () => dbC.raw.prepare("SELECT COUNT(*) AS n FROM admin_acts").get().n;
+  const beforeC = actRows(), nBeforeC = countC();
+  for (const f of migs.filter(x => x >= "0055" && x <= "0055~")) dbC.raw.exec(fs.readFileSync(path.join(migDir, f), "utf8"));
+  const nAfterC = countC(), keptC = actRows() === beforeC && nBeforeC === 2 && nAfterC === nBeforeC;
+  let coC = false, otherC = false;
+  try { dbC.raw.prepare("INSERT INTO admin_acts (licence, act, actor, via, at) VALUES (1, 'coadmin/add', 'actor-c', 'coadmin', ?)").run(now); coC = true; } catch { coC = false; }
+  try { dbC.raw.prepare("INSERT INTO admin_acts (licence, act, actor, via, at) VALUES (1, 'coadmin/add', 'actor-c', 'lead', ?)").run(now); otherC = false; } catch { otherC = true; }
+  const idxC = dbC.raw.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'admin_acts' AND name NOT LIKE 'sqlite_%' ORDER BY name").all().map(r => r.name).join();
+  const undoC = path.join(SERVICE, "undo", "0055_co_admins.sql");
+  if (fs.existsSync(undoC)) dbC.raw.exec(fs.readFileSync(undoC, "utf8"));
+  const leftC = dbC.raw.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('co_admins', 'ownership_moves', 'admin_proofs', 'licence_exclusions', 'admin_lapses')").all().length;
+  const allC = dbC.raw.prepare("SELECT COUNT(*) AS n FROM admin_acts").get().n;
+  checkFn(migs.includes("0055_co_admins.sql") && keptC && coC && otherC && idxC === "admin_acts_by_licence,admin_acts_by_whom" && fs.existsSync(undoC) && leftC === 0 && allC === 3,
+    "m18 0055 keeps every administrative act whole, takes a co-administrator's, still refuses any other via, makes the two indexes again, and"
+    + " its undo drops the five new tables and keeps every act: " + JSON.stringify({ nBeforeC, nAfterC, keptC, coC, otherC, idxC, leftC, allC }));
+}
+
+/* m15: THE ONE-SEAT FOLD (0050_one_seat.sql) over a database just before it, filled with every combination the split could hold: a lead seat
+   alone, a desk seat alone, both on one licence (the owner, a trial's, a personal trial's), both on two licences either way round, a freed
+   lead seat beside a live desk seat, a licence whose seats follow Entra, and a desk-only licence; with removals, choices of who stays, a
+   subscription and asks of both kinds. */
+async function oneSeatLegs(migDir, checkFn, migs, now) {
+  const db = standInD1("");
+  for (const f of migs.filter(x => x < ONE_SEAT)) db.raw.exec(fs.readFileSync(path.join(migDir, f), "utf8"));
+  const old = now - 10 * DAY, later = now - 2 * DAY, paid = now + 300 * DAY;
+  const lic = db.raw.prepare("INSERT INTO licences (key_hash, email_hash, org, seats, updates_until, paid_until, lead_seats, trial_ends, trial_unit, owner, desk_only, seat_source) "
+    + "VALUES (?, ?, ?, ?, '2030-01-01', ?, ?, ?, ?, ?, ?, ?)");
+  const L = {
+    a: Number(lic.run("attach:A", NO_KEY, "A Co", 5, paid, 2, null, null, "oA", 0, "admit").lastInsertRowid),
+    b: Number(lic.run("attach:B", NO_KEY, "B Co", 3, paid, 1, null, null, "oB", 0, "admit").lastInsertRowid),
+    t: Number(lic.run("signin:T", NO_KEY, "Trial", 30, 0, 1, now + 10 * DAY, PERSON + "pT", "pT", 0, "admit").lastInsertRowid),
+    p: Number(lic.run("signin:P", NO_KEY, "Trial", 3, 0, 1, now + 10 * DAY, PERSON + "pP", "pP", 0, "admit").lastInsertRowid),
+    d: Number(lic.run("attach:D", NO_KEY, "D Co", 2, paid, 1, null, null, "oD", 1, "admit").lastInsertRowid),
+    e: Number(lic.run("attach:E", NO_KEY, "E Co", 10, paid, 2, null, null, null, 0, "entra").lastInsertRowid),
+  };
+  const people = ["oA", "x1", "x2", "x3", "x4", "x5", "pT", "pP", "oD", "e1", "e2"];
+  const per = db.raw.prepare("INSERT INTO persons (person, provider, code, made) VALUES (?, 'microsoft', ?, ?)");
+  people.forEach((p, i) => per.run(p, "CODE" + String(i).padStart(12, "0"), old));
+  const seat = db.raw.prepare("INSERT INTO seats (kind, person, licence, provider, org, seated_at, seen_at, proved_at, code, cert_until) "
+    + "VALUES (?, ?, ?, 'microsoft', 'org', ?, ?, ?, ?, ?)");
+  const codeOf = p => "CODE" + String(people.indexOf(p)).padStart(12, "0");
+  seat.run("lead", "oA", L.a, old, later, later, codeOf("oA"), later + 30 * DAY);
+  seat.run("desk", "oA", L.a, old - DAY, old, old, null, old + 30 * DAY);
+  seat.run("lead", "x1", L.a, old, later, later, codeOf("x1"), 0);
+  seat.run("desk", "x2", L.a, old, later, later, null, 0);
+  seat.run("lead", "x3", L.a, old, old, old, codeOf("x3"), 0);
+  seat.run("desk", "x3", L.b, old, later, later, null, 0);
+  seat.run("lead", "x4", L.b, old, later, later, codeOf("x4"), 0);
+  seat.run("desk", "x4", L.a, old, old, old, null, 0);
+  seat.run("lead", "x5", L.a, old, 0, 0, codeOf("x5"), 0);
+  seat.run("desk", "x5", L.a, old, later, later, null, 0);
+  seat.run("lead", "pT", L.t, old, later, later, codeOf("pT"), 0);
+  seat.run("desk", "pT", L.t, old, later, later, null, 0);
+  seat.run("lead", "pP", L.p, old, later, later, codeOf("pP"), 0);
+  seat.run("desk", "pP", L.p, old, later, later, null, 0);
+  seat.run("desk", "oD", L.d, old, later, later, null, 0);
+  seat.run("lead", "e1", L.e, old, later, later, codeOf("e1"), 0);
+  seat.run("desk", "e1", L.e, old, later, later, null, 0);
+  seat.run("desk", "e2", L.e, old, later, later, null, 0);
+  db.raw.prepare("INSERT INTO lead_names (licence, person, named_by, at, accepted_at) VALUES (?, 'x1', 'oA', ?, ?)").run(L.a, old, old);
+  const rem = db.raw.prepare("INSERT INTO removals (licence, person, kind, at) VALUES (?, ?, ?, ?)");
+  rem.run(L.a, "x5", "lead", old);
+  rem.run(L.a, "gone", "desk", old);
+  rem.run(L.a, "gone", "lead", later);
+  const stay = db.raw.prepare("INSERT INTO seat_stays (licence, kind, person, at, by) VALUES (?, ?, ?, ?, 'oA')");
+  stay.run(L.a, "desk", "x2", old + 2);
+  stay.run(L.a, "lead", "x1", old + 1);
+  stay.run(L.a, "desk", "x1", old + 3);
+  db.raw.prepare("INSERT INTO pay_subs (provider, sub, licence, person, lead_seats, seats, paid_until, status, txn, updated_at) VALUES ('paddle', 'sub_a', ?, 'oA', 2, 5, ?, 'active', 'txn_a', ?)").run(L.a, paid, old);
+  const ask = db.raw.prepare("INSERT INTO asks (id, licence, person, lead, kind, key, source, at) VALUES (?, ?, ?, 'oA', ?, 'k', 'org', ?)");
+  ask.run("a1", L.a, "x2", "desk", old);
+  ask.run("a2", L.b, "x2", "studio", old);
+  const licBefore = Object.fromEntries(db.raw.prepare("SELECT id, seats, lead_seats, desk_only FROM licences").all().map(r => [r.id, r]));
+
+  for (const f of migs.filter(x => x >= ONE_SEAT)) db.raw.exec(fs.readFileSync(path.join(migDir, f), "utf8"));
+
+  const seats = Object.fromEntries(db.raw.prepare("SELECT * FROM seats").all().map(r => [r.person, r]));
+  const where = { oA: L.a, x1: L.a, x2: L.a, x3: L.b, x4: L.b, x5: L.a, pT: L.t, pP: L.p, oD: L.d, e1: L.e, e2: L.e };
+  const rowsPer = db.raw.prepare("SELECT COUNT(*) AS n FROM seats").get().n;
+  const placed = Object.keys(where).filter(p => !seats[p] || seats[p].licence !== where[p] || !(seats[p].proved_at > 0) || seats[p].seen_at !== later);
+  checkFn(rowsPer === people.length && placed.length === 0,
+    "m15a one seat per person after the fold, each proved and seen as before on the licence they had, a person on two licences on the one seen"
+    + " latest: " + JSON.stringify({ rowsPer, placed }));
+  const oA = seats.oA;
+  checkFn(oA.seated_at === old - DAY && oA.proved_at === old && oA.code === codeOf("oA") && oA.cert_until === later + 30 * DAY
+    && seats.x2.code === codeOf("x2") && seats.x3.code === codeOf("x3"),
+    "m15b a folded seat keeps the earlier seating and proof, the later certificate end, the lead row's code, and a former desk seat takes its"
+    + " person's code: " + JSON.stringify({ oA, x2: seats.x2.code, x3: seats.x3.code }));
+  const leaders = db.raw.prepare("SELECT licence, person, named_by FROM lead_names ORDER BY licence, person").all().map(r => r.licence + ":" + r.person + ":" + r.named_by);
+  const roles = db.raw.prepare("SELECT person, roles FROM persons WHERE person IN ('e1', 'e2') ORDER BY person").all().map(r => r.person + ":" + r.roles);
+  const wantLeaders = [L.a + ":x1:oA", L.b + ":x4:migration"].sort();
+  checkFn(JSON.stringify(leaders) === JSON.stringify(wantLeaders) && JSON.stringify(roles) === JSON.stringify(["e1:2", "e2:null"]),
+    "m15c every proved lead seat that is the person's kept seat is a team leader after the fold (the owners lead from the start), a lead seat left"
+    + " behind on another licence or freed is none, and Entra's lead keeps its role's bit: " + JSON.stringify({ leaders, wantLeaders, roles }));
+  const counts = Object.fromEntries(db.raw.prepare("SELECT id, seats FROM licences").all().map(r => [r.id, r.seats]));
+  const want = { [L.a]: 6, [L.b]: 4, [L.t]: 30, [L.p]: 3, [L.d]: 2, [L.e]: 11 };
+  const above = Object.keys(counts).filter(id => counts[id] > licBefore[id].seats + (licBefore[id].desk_only ? 0 : licBefore[id].lead_seats));
+  checkFn(JSON.stringify(counts) === JSON.stringify(want) && above.length === 0,
+    "m15d each licence counts one number, its desk and lead seats less one for each person who held both, a trial 30 (3 personal), a desk-only"
+    + " licence its desk seats, and no count rises above what was paid: " + JSON.stringify({ counts, want, above }));
+  const rems = db.raw.prepare("SELECT licence, person, at FROM removals ORDER BY licence, person").all().map(r => r.licence + ":" + r.person + ":" + r.at);
+  const stays = db.raw.prepare("SELECT licence, person, at FROM seat_stays ORDER BY at").all().map(r => r.person + ":" + r.at);
+  const subs = db.raw.prepare("SELECT * FROM pay_subs").all();
+  const askRows = db.raw.prepare("SELECT * FROM asks ORDER BY id").all();
+  const gone = ["lead_invites", "lead_candidates"].filter(t => db.raw.prepare("SELECT 1 FROM sqlite_master WHERE name = ?").get(t));
+  checkFn(JSON.stringify(rems) === JSON.stringify([L.a + ":gone:" + later]) && JSON.stringify(stays) === JSON.stringify(["x1:" + (old + 1), "x2:" + (old + 2)])
+    && subs.length === 1 && subs[0].seats === 7 && !("lead_seats" in subs[0]) && askRows.length === 2 && askRows.every(r => !("kind" in r)) && gone.length === 0,
+    "m15e removals keep one per person and licence, the latest, and none for a seat held there; who stays keeps each person's earliest choice; a"
+    + " subscription counts its lead seats in its seats; every ask stays with no kind; the naming by address's tables go: "
+    + JSON.stringify({ rems, stays, subs, asks: askRows.length, gone }));
+  const dump = () => JSON.stringify(db.raw.prepare("SELECT type, name, sql FROM sqlite_master ORDER BY name").all())
+    + db.raw.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all()
+      .map(t => JSON.stringify(db.raw.prepare("SELECT * FROM \"" + t.name + "\" ORDER BY rowid").all())).join(NL);
+  const firstRun = dump();
+  let refused = false;
+  for (const f of migs.filter(x => x >= ONE_SEAT && x < "0051")) {
+    try { db.raw.exec(fs.readFileSync(path.join(migDir, f), "utf8")); } catch { refused = true; }
+  }
+  checkFn(refused && dump() === firstRun,
+    "m15f the fold's second run is refused before it writes and changes nothing: " + JSON.stringify({ refused, same: dump() === firstRun }));
+}
+
+/* m16: EACH KEY'S OWN CERTIFICATE END (0053_key_cert_until.sql) over a database just before it: a key whose own last proof is its person's
+   seat's last proof starts at the seat's cert_until, the end that proof was given; a key of the same person proved before it, a key whose
+   person's desk proved since, and a key bound through nobody start at 0, which the check reads as unknown. */
+async function keyCertLegs(migDir, checkFn, migs, now) {
+  const db = standInD1("");
+  for (const f of migs.filter(x => x < "0053")) db.raw.exec(fs.readFileSync(path.join(migDir, f), "utf8"));
+  const lic = Number(db.raw.prepare("INSERT INTO licences (key_hash, email_hash, org, seats, updates_until, paid_until) VALUES (?, ?, 'A Co', 5, '2030-01-01', ?)")
+    .run("attach:K", NO_KEY, now + 300 * DAY).lastInsertRowid);
+  const t1 = now - 3 * DAY, t2 = now - DAY, cut = now + 5 * DAY, full = now + 28 * DAY;
+  const seat = db.raw.prepare("INSERT INTO seats (person, licence, provider, org, seated_at, seen_at, proved_at, code, cert_until) VALUES (?, ?, 'microsoft', 'o', ?, ?, ?, ?, ?)");
+  seat.run("pA", lic, t1, t1, t1, "CODEA", cut);
+  seat.run("pB", lic, t1, t2, t2, "CODEB", full);
+  const bind = db.raw.prepare("INSERT INTO bindings (lead, licence, bound_at, seen_at, person, proved_at) VALUES (?, ?, ?, ?, ?, ?)");
+  bind.run("kA", lic, t1, t1, "pA", t1);
+  bind.run("kA0", lic, t1 - DAY, t1 - DAY, "pA", t1 - DAY);
+  bind.run("kB", lic, t1, t1, "pB", t1);
+  bind.run("kN", lic, t1, t1, null, 0);
+  for (const f of migs.filter(x => x >= "0053")) db.raw.exec(fs.readFileSync(path.join(migDir, f), "utf8"));
+  const got = Object.fromEntries(db.raw.prepare("SELECT lead, cert_until FROM bindings ORDER BY lead").all().map(r => [r.lead, r.cert_until]));
+  checkFn(migs.includes("0053_key_cert_until.sql") && got.kA === cut && got.kA0 === 0 && got.kB === 0 && got.kN === 0,
+    "m16 0053 starts a key's own certificate end at its seat's where the seat's last proof was that key's own, and every other key at 0: " + JSON.stringify(got));
+}
+
+/* m17: A TRIAL'S PERSON LEFT WITHOUT A SEAT (0054_departures_no_seat.sql) over a database just before it: every departure kept whole, its index
+   made again, and the table taking 'no-seat' beside 'own-licence' and refusing any other why. */
+async function noSeatLegs(migDir, checkFn, migs, now) {
+  const db = standInD1("");
+  for (const f of migs.filter(x => x < "0054")) db.raw.exec(fs.readFileSync(path.join(migDir, f), "utf8"));
+  db.raw.prepare("INSERT INTO departures (licence, person, to_licence, why, at) VALUES (1, 'pA', 2, 'own-licence', ?)").run(now - DAY);
+  db.raw.prepare("INSERT INTO departures (licence, person, to_licence, why, at) VALUES (3, 'pB', 4, 'own-licence', ?)").run(now);
+  const rows = () => JSON.stringify(db.raw.prepare("SELECT licence, person, to_licence, why, at FROM departures ORDER BY licence").all());
+  const before = rows();
+  for (const f of migs.filter(x => x >= "0054")) db.raw.exec(fs.readFileSync(path.join(migDir, f), "utf8"));
+  const kept = rows() === before;
+  let noSeat = false, other = true;
+  try { db.raw.prepare("INSERT INTO departures (licence, person, to_licence, why, at) VALUES (5, 'pC', 6, 'no-seat', ?)").run(now); noSeat = true; } catch { noSeat = false; }
+  try { db.raw.prepare("INSERT INTO departures (licence, person, to_licence, why, at) VALUES (7, 'pD', 8, 'gone', ?)").run(now); } catch { other = false; }
+  const idx = db.raw.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'departures' AND name NOT LIKE 'sqlite_%'").all().map(r => r.name).join();
+  checkFn(migs.includes("0054_departures_no_seat.sql") && kept && noSeat && !other && idx === "departures_by_person",
+    "m17 0054 keeps every departure whole and its index, and takes 'no-seat' beside 'own-licence' and no other why: " + JSON.stringify({ kept, noSeat, other, idx }));
+}
+
+/* m19: A CO-ADMINISTRATOR'S REMOVAL KEPT (0056_coadmin_revokes.sql) over a database just before it: every co-administrator's row kept whole,
+   the table made with its key and its index; its undo drops both and keeps every co-administrator's row. */
+async function revokesLegs(migDir, checkFn, migs, now) {
+  const db = standInD1("");
+  for (const f of migs.filter(x => x < "0056")) db.raw.exec(fs.readFileSync(path.join(migDir, f), "utf8"));
+  db.raw.prepare("INSERT INTO co_admins (licence, person, address, added_by, added_at, became_at) VALUES (1, 'pA', NULL, 'pO', ?, ?)").run(now - DAY, now - DAY);
+  db.raw.prepare("INSERT INTO co_admins (licence, person, address, added_by, added_at, became_at) VALUES (1, NULL, 'kB', 'pO', ?, NULL)").run(now);
+  const rows = () => JSON.stringify(db.raw.prepare("SELECT licence, person, address, added_by, added_at, became_at FROM co_admins ORDER BY rowid").all());
+  const before = rows();
+  for (const f of migs.filter(x => x >= "0056")) db.raw.exec(fs.readFileSync(path.join(migDir, f), "utf8"));
+  const kept = rows() === before;
+  let one = false, twice = true;
+  try { db.raw.prepare("INSERT INTO coadmin_revokes (licence, person, at) VALUES (1, 'pA', ?)").run(now); one = true; } catch { one = false; }
+  try { db.raw.prepare("INSERT INTO coadmin_revokes (licence, person, at) VALUES (1, 'pA', ?)").run(now + 1); } catch { twice = false; }
+  const idx = db.raw.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'coadmin_revokes' AND name NOT LIKE 'sqlite_%'").all().map(r => r.name).join();
+  db.raw.exec(fs.readFileSync(path.join(SERVICE, "undo", "0056_coadmin_revokes.sql"), "utf8"));
+  const gone = db.raw.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE name LIKE 'coadmin_revokes%'").get().n === 0;
+  checkFn(migs.includes("0056_coadmin_revokes.sql") && kept && one && !twice && idx === "coadmin_revokes_by_person" && gone && rows() === before,
+    "m19 0056 keeps every co-administrator's row whole and makes the removals' table, one row per licence and person, with its index; its undo"
+    + " drops both and keeps every row: " + JSON.stringify({ kept, one, twice, idx, gone }));
+}
+
+/* m20: THE ADMINISTRATOR'S CARD KEPT ON ITS KEY (0057_directory_cards.sql) over a database just before it: every administrator's proof kept
+   whole, the table made with its key and its two indexes; its undo drops them and keeps every proof. */
+async function cardsLegs(migDir, checkFn, migs, now) {
+  const db = standInD1("");
+  for (const f of migs.filter(x => x < "0057")) db.raw.exec(fs.readFileSync(path.join(migDir, f), "utf8"));
+  db.raw.prepare("INSERT INTO admin_proofs (lead, licence, person, proved_at) VALUES ('kA', 1, 'pA', ?)").run(now);
+  const rows = () => JSON.stringify(db.raw.prepare("SELECT lead, licence, person, proved_at FROM admin_proofs ORDER BY rowid").all());
+  const before = rows();
+  for (const f of migs.filter(x => x >= "0057")) db.raw.exec(fs.readFileSync(path.join(migDir, f), "utf8"));
+  const kept = rows() === before;
+  let one = false, twice = true;
+  try { db.raw.prepare("INSERT INTO directory_cards (lead, licence, person, proved_at) VALUES ('kA', 1, 'pA', ?)").run(now); one = true; } catch { one = false; }
+  try { db.raw.prepare("INSERT INTO directory_cards (lead, licence, person, proved_at) VALUES ('kA', 2, 'pB', ?)").run(now + 1); } catch { twice = false; }
+  const idx = db.raw.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'directory_cards' AND name NOT LIKE 'sqlite_%' ORDER BY name").all().map(r => r.name).join();
+  db.raw.exec(fs.readFileSync(path.join(SERVICE, "undo", "0057_directory_cards.sql"), "utf8"));
+  const gone = db.raw.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE name LIKE 'directory_cards%'").get().n === 0;
+  checkFn(migs.includes("0057_directory_cards.sql") && kept && one && !twice && idx === "directory_cards_by_licence,directory_cards_by_person" && gone && rows() === before,
+    "m20 0057 keeps every administrator's proof whole and makes the cards' table, one row per key, with its two indexes; its undo drops them"
+    + " and keeps every proof: " + JSON.stringify({ kept, one, twice, idx, gone }));
+}
+
+/* m21: WHO TOOK AN ERASED OWNER'S LICENCE, TOLD (0058_owner_notes.sql) over a database just before it: every co-administrator's row kept
+   whole, the table made with its three indexes; its undo drops them and keeps every row. */
+async function notesLegs(migDir, checkFn, migs, now) {
+  const db = standInD1("");
+  for (const f of migs.filter(x => x < "0058")) db.raw.exec(fs.readFileSync(path.join(migDir, f), "utf8"));
+  db.raw.prepare("INSERT INTO co_admins (licence, person, added_by, added_at, became_at) VALUES (1, 'pA', 'pO', ?, ?)").run(now, now);
+  const rows = () => JSON.stringify(db.raw.prepare("SELECT licence, person, added_by, added_at, became_at FROM co_admins ORDER BY rowid").all());
+  const before = rows();
+  for (const f of migs.filter(x => x >= "0058")) db.raw.exec(fs.readFileSync(path.join(migDir, f), "utf8"));
+  const kept = rows() === before;
+  let one = false;
+  try { db.raw.prepare("INSERT INTO owner_notes (licence, person, taker, at) VALUES (1, 'pA', 'pB', ?)").run(now); one = true; } catch { one = false; }
+  const idx = db.raw.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'owner_notes' AND name NOT LIKE 'sqlite_%' ORDER BY name").all().map(r => r.name).join();
+  db.raw.exec(fs.readFileSync(path.join(SERVICE, "undo", "0058_owner_notes.sql"), "utf8"));
+  const gone = db.raw.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE name LIKE 'owner_notes%'").get().n === 0;
+  checkFn(migs.includes("0058_owner_notes.sql") && kept && one && idx === "owner_notes_by_licence,owner_notes_by_person,owner_notes_by_taker" && gone && rows() === before,
+    "m21 0058 keeps every co-administrator's row whole and makes the table of lines telling who took an erased owner's licence, with its three"
+    + " indexes; its undo drops them and keeps every row: " + JSON.stringify({ kept, one, idx, gone }));
+  /* Applied twice, as a deploy run again applies it: the second changes nothing and keeps every line. */
+  const db2 = standInD1("");
+  for (const f of migs.filter(x => x < "0059")) db2.raw.exec(fs.readFileSync(path.join(migDir, f), "utf8"));
+  db2.raw.prepare("INSERT INTO owner_notes (licence, person, taker, at) VALUES (1, 'pA', 'pB', ?)").run(now);
+  const shape = () => JSON.stringify([db2.raw.prepare("SELECT name, sql FROM sqlite_master WHERE tbl_name = 'owner_notes' ORDER BY name").all(),
+    db2.raw.prepare("SELECT * FROM owner_notes").all()]);
+  const first = shape();
+  let again = "";
+  try { db2.raw.exec(fs.readFileSync(path.join(migDir, "0058_owner_notes.sql"), "utf8")); } catch (e) { again = String(e && e.message || e); }
+  checkFn(!again && shape() === first, "m21b 0058 applied a second time changes nothing and keeps every line: " + JSON.stringify({ again, same: shape() === first }));
+}
+
+/* m22: A STORE KEPT WHILE ITS PERSON'S SEAT IS HELD (0059_store_seat.sql) over a database just before it: a live store, one whose person's role
+   was seen lost and one its person ended; its undo leaves nothing the count ended for a Worker that would post it unasked. */
+async function storeSeatLegs(migDir, checkFn, migs, now) {
+  const db = standInD1("");
+  for (const f of migs.filter(x => x < "0059")) db.raw.exec(fs.readFileSync(path.join(migDir, f), "utf8"));
+  const put = db.raw.prepare("INSERT INTO stores (rt, person, code, lead, licence, made_at, ended_at, role_gone_at) VALUES (?, 'p', 'c', ?, 1, ?, ?, ?)");
+  put.run("a-live", "S1", now - 400 * DAY, 0, 0); put.run("b-lost", "S2", now - 400 * DAY, 0, now - 30 * DAY); put.run("c-over", "S3", now - 400 * DAY, now - DAY, 0);
+  const rows = () => JSON.stringify(db.raw.prepare("SELECT rt, person, code, lead, licence, made_at, ended_at FROM stores ORDER BY rt").all());
+  const before = rows();
+  for (const f of migs.filter(x => x >= "0059")) db.raw.exec(fs.readFileSync(path.join(migDir, f), "utf8"));
+  const kept = rows() === before, has = migs.includes("0059_store_seat.sql");
+  const fresh = has && db.raw.prepare("SELECT COUNT(*) AS n FROM stores WHERE unseated_at = 0 AND trial_only = 0 AND role_gone_at = 0").get().n === 3;
+  let undone = false, gone = false;
+  if (has) {
+    db.raw.prepare("UPDATE stores SET unseated_at = ?, ended_at = ? WHERE rt = 'b-lost'").run(now - 90 * DAY, now);
+    db.raw.exec(fs.readFileSync(path.join(SERVICE, "undo", "0059_store_seat.sql"), "utf8"));
+    undone = rows() === before;
+    db.raw.exec(fs.readFileSync(path.join(SERVICE, "undo", "0059_store_seat_columns.sql"), "utf8"));
+    undone = undone && rows() === before;
+    gone = !db.raw.prepare("SELECT * FROM stores LIMIT 1").columns().some(c => c.name === "unseated_at" || c.name === "trial_only");
+  }
+  checkFn(has && kept && fresh && undone && gone, "m22 0059 starts every store with no count and as one whose person held a paid seat, and drops the moments a role's loss was seen;"
+    + " its undo's first step makes a store the count ended live again and keeps one its person ended, and its last drops both columns: " + JSON.stringify({ has, kept, fresh, undone, gone }));
+}
+/* m23: THE LASTING RECORD OF A TEAM (0060_teams.sql) over a database just before it. t-01 has a newer door on a licence that has ended and an older one on a running
+   one; t-02 and t-03 name one relay team, t-03's the newer; t-04's key names no person; t-05 ended there; t-06 waits on a whole order; t-07 has no leader. */
+async function teamRecordLegs(migDir, checkFn, migs, now) {
+  const db = standInD1(""), has = migs.includes("0060_teams.sql");
+  for (const f of migs.filter(x => x < "0060")) db.raw.exec(fs.readFileSync(path.join(migDir, f), "utf8"));
+  const run = (sql, ...v) => db.raw.prepare(sql).run(...v);
+  for (const [id, paid] of [[1, now + 90 * DAY], [2, now - DAY]]) run("INSERT INTO licences (id, key_hash, email_hash, org, seats, updates_until, paid_until) VALUES (?, ?, 'e', 'Acme Tools', 5, '2027-11-02', ?)", id, "k" + id, paid);
+  for (const [lead, lic, person] of [["ka", 1, "pa"], ["kb", 2, "pb"], ["kc", 1, "pc"], ["kn", 1, null]]) run("INSERT INTO bindings (lead, licence, bound_at, seen_at, person) VALUES (?, ?, 1, 1, ?)", lead, lic, person);
+  const doors = [[1, "ka", "t-01", "r1", 10], [2, "kb", "t-01", "r1b", 20], [1, "ka", "t-02", "r2", 10], [1, "kc", "t-03", "r2", 20], [1, "kn", "t-04", "r4", 10], [1, "ka", "t-05", "r5", 10]];
+  for (const [l, k, t, rt, at] of doors) run("INSERT INTO doors (licence, lead, team, rt, url, key_id, box, at) VALUES (?, ?, ?, ?, 'https://r', 'i', 'b', ?)", l, k, t, rt, at);
+  run("INSERT INTO teams_ended (licence, team, at) VALUES (1, 't-05', 77)");
+  run("INSERT INTO move_orders (id, licence, team, rt, url, from_person, to_person, whole, at) VALUES ('o6', 1, 't-06', 'r6', 'https://r', 'pa', 'pc', 1, 5)");
+  run("INSERT INTO teams_left (licence, team, rt, url, at) VALUES (1, 't-07', 'r7', 'https://r', 5)");
+  run("INSERT INTO admin_acts (licence, act, actor, via, at) VALUES (1, 'team/leader', 'pa', 'owner', 3)");
+  const acts = () => JSON.stringify(db.raw.prepare("SELECT * FROM admin_acts").all()), acts0 = acts();
+  const orders = () => JSON.stringify(db.raw.prepare("SELECT id, licence, team, rt, from_person, to_person, whole, at FROM move_orders").all()), before = orders();
+  for (const f of migs.filter(x => x >= "0060")) db.raw.exec(fs.readFileSync(path.join(migDir, f), "utf8"));
+  const got = has ? db.raw.prepare("SELECT team, rt, person, licence, at, ended_at FROM teams ORDER BY team").all().map(r => [r.team, r.rt, r.person, r.licence, r.at, r.ended_at].join(" ")) : [];
+  /* 0064: no record from before it says its leader ended the team. */
+  const own = !migs.includes("0064_team_ended_own.sql") || db.raw.prepare("SELECT COUNT(*) AS n FROM teams WHERE ended_own <> 0").get().n === 0;
+  const want = ["t-01 r1 pa 1  0", "t-03 r2 pc 1  0", "t-05   1  77", "t-06 r6 pa 1  0", "t-07 r7  1  0"];
+  const says = has ? fs.readFileSync(path.join(migDir, "0060_teams.sql"), "utf8").split("\n").filter(l => /^-- +(SELECT COUNT|UNION SELECT)/.test(l)).map(l => l.slice(2)).join(" ") : "";
+  let pairs = -1, undone = false;
+  try { pairs = db.raw.prepare(says).get().pairs; } catch { pairs = -1; }
+  if (has) {
+    db.raw.exec(fs.readFileSync(path.join(SERVICE, "undo", "0060_teams.sql"), "utf8"));
+    const cols = t => db.raw.prepare("SELECT * FROM " + t + " LIMIT 1").columns().map(c => c.name);
+    undone = orders() === before && acts() === acts0 && !db.raw.prepare("SELECT 1 AS t FROM sqlite_master WHERE name = 'teams'").get()
+      && !cols("move_orders").some(c => ["kept", "from_lead", "to_lead"].includes(c)) && !cols("move_desks").includes("added");
+  }
+  checkFn(has && JSON.stringify(got) === JSON.stringify(want) && pairs === 1 && undone && own, "m23 0060 records one row for each team that stood, its leader and licence from the door on a running licence, one of two teams naming"
+    + " one relay team, a door whose key names nobody left to its next set, an ended team as ended with no relay team and, by 0064, with nobody named as ending it; the query its header gives counts that pair; its undo drops what it made and keeps every order and every act: "
+    + JSON.stringify({ has, got, pairs, undone, own }));
+}
+
+/* m24: A KEY OF EACH COMPUTER'S OWN (0061_computers.sql) over a database just before it: one desk and one registered key. Then two computers under
+   one leader's key and one under another's; the first key's proof is ended, and its binding taken away. */
+async function computerLegs(migDir, checkFn, migs, now) {
+  const db = standInD1(""), has = migs.includes("0061_computers.sql");
+  for (const f of migs.filter(x => x < "0061")) db.raw.exec(fs.readFileSync(path.join(migDir, f), "utf8"));
+  const run = (sql, ...v) => db.raw.prepare(sql).run(...v), all = sql => JSON.stringify(db.raw.prepare(sql).all());
+  run("INSERT INTO licences (id, key_hash, email_hash, org, seats, updates_until, paid_until) VALUES (1, 'k1', 'e', 'Acme Tools', 5, '2027-11-02', ?)", now + DAY);
+  for (const [lead, person] of [["ka", "pa"], ["kb", "pb"]]) run("INSERT INTO bindings (lead, licence, bound_at, seen_at, person, proved_at) VALUES (?, 1, 1, 1, ?, 5)", lead, person);
+  run("INSERT INTO desk_keys (licence, person, desk_key, seen_at) VALUES (1, 'pa', 'd1', 7)");
+  run("INSERT INTO proofs (lead, proof) VALUES ('ka', 'p1')");
+  const shape = () => all("SELECT name, sql FROM sqlite_master WHERE name IN ('desk_keys', 'proofs') ORDER BY name").replace(/\"/g, "").replace(/\\/g, ""), before = shape();
+  const kept = () => all("SELECT licence, person, desk_key, seen_at FROM desk_keys") + all("SELECT lead, proof FROM proofs"), rows = kept();
+  let got = null, undone = false;
+  if (has) {
+    db.raw.exec(fs.readFileSync(path.join(migDir, "0061_computers.sql"), "utf8"));
+    const start = [all("SELECT COUNT(*) AS n FROM computers"), all("SELECT fresh_at FROM desk_keys"), all("SELECT computer FROM proofs")].join("");
+    for (const [key, person, lead, ended] of [["c1", "pa", "ka", 0], ["c2", "pa", "ka", 9], ["c3", "pb", "kb", 0]])
+      run("INSERT INTO computers (key, person, lead, fresh_at, proved_at, seen_at, ended_at) VALUES (?, ?, ?, 5, 5, 5, ?)", key, person, lead, ended);
+    const live = () => db.raw.prepare("SELECT key, proved_at, fresh_at FROM computers ORDER BY key").all().map(r => r.key + r.proved_at + r.fresh_at).join();
+    run("UPDATE bindings SET proved_at = 0 WHERE lead = 'ka'");
+    const ended = live();
+    run("DELETE FROM bindings WHERE lead = 'ka'");
+    got = { kept: kept() === rows, start, ended, gone: live() };
+    db.raw.exec(fs.readFileSync(path.join(SERVICE, "undo", "0061_computers.sql"), "utf8"));
+    undone = kept() === rows && shape().replace("proofs_by_lead", "proofs") === before && !db.raw.prepare("SELECT 1 AS t FROM sqlite_master WHERE name LIKE 'computers%'").get();
+  }
+  checkFn(has && got.kept && got.start === '[{"n":0}][{"fresh_at":0}][{"computer":""}]' && got.ended === "c100,c200,c355" && got.gone === "c200,c355" && undone,
+    "m24 0061 starts with no computer, no desk fresh and the registered key under no computer; a leader's key whose proof ends ends its computers', one whose binding goes takes its standing ones, and"
+    + " another key's stay; its undo leaves desk_keys and proofs as they were: " + JSON.stringify({ has, got, undone }));
+}
+
+/* m25: THE KEYS KEPT WITH EACH ACCOUNT (0062_store_keys.sql) over a database just before it, with a store of each sort. */
+async function storeKeyLegs(migDir, checkFn, migs, now) {
+  const db = standInD1(""), file = "0062_store_keys.sql", has = migs.includes(file);
+  for (const f of migs.filter(x => x < "0062")) db.raw.exec(fs.readFileSync(path.join(migDir, f), "utf8"));
+  const run = (sql, ...v) => db.raw.prepare(sql).run(...v), all = sql => JSON.stringify(db.raw.prepare(sql).all());
+  run("INSERT INTO licences (id, key_hash, email_hash, org, seats, updates_until, paid_until) VALUES (1, 'k1', 'e', 'Acme Tools', 5, '2027-11-02', ?)", now + DAY);
+  for (const [rt, licence] of [["r1", null], ["r2", 1]]) run("INSERT INTO stores (rt, person, code, lead, licence, made_at) VALUES (?, 'pa', 'c', 'S', ?, 5)", rt, licence);
+  const shape = () => all("SELECT name, sql FROM sqlite_master WHERE tbl_name = 'stores' ORDER BY name"), before = shape();
+  const kept = () => all("SELECT rt, person, code, lead, licence, made_at, ended_at, unseated_at, trial_only FROM stores ORDER BY rt"), rows = kept();
+  let got = null, undone = false;
+  if (has) {
+    db.raw.exec(fs.readFileSync(path.join(migDir, file), "utf8"));
+    const row = (kind, licence) => { try { run("INSERT INTO store_keys (person, kind, licence, rt, rev, sealed, sealed_by, at) VALUES ('pa', ?, ?, 'r', 1, 'x', 1, 1)", kind, licence); return 1; } catch { return 0; } };
+    got = { kinds: all("SELECT rt, kind FROM stores ORDER BY rt"), kept: kept() === rows, none: all("SELECT COUNT(*) AS n FROM store_keys"),
+      rows: [row("own", null), row("own", null), row("lead", null), row("company", 1), row("company", 1), row("company", 2), row("company", null), row("own", 1), row("team", null)].join("") };
+    db.raw.exec(fs.readFileSync(path.join(SERVICE, "undo", file), "utf8"));
+    undone = kept() === rows && shape() === before && !db.raw.prepare("SELECT 1 AS t FROM sqlite_master WHERE name LIKE 'store_key%'").get();
+  }
+  checkFn(has && got.kinds === '[{"rt":"r1","kind":"own"},{"rt":"r2","kind":"company"}]' && got.kept && got.none === '[{"n":0}]' && got.rows === "101101000" && undone,
+    "m25 0062 gives each store its kind and starts with no keys kept; one row stands for a person and kind, a company one for each licence and none without; its undo leaves the stores as they were: "
+    + JSON.stringify({ has, got, undone }));
+}
+
+/* m26: EACH TEAM'S KEY (0063_team_keys.sql) over a database just before it, with three teams and their members. */
+async function teamKeyLegs(migDir, checkFn, migs, now) {
+  const db = standInD1(""), file = "0063_team_keys.sql", has = migs.includes(file);
+  for (const f of migs.filter(x => x < "0063")) db.raw.exec(fs.readFileSync(path.join(migDir, f), "utf8"));
+  const run = (sql, ...v) => db.raw.prepare(sql).run(...v), all = sql => JSON.stringify(db.raw.prepare(sql).all());
+  run("INSERT INTO licences (id, key_hash, email_hash, org, seats, updates_until, paid_until) VALUES (1, 'k1', 'e', 'Acme Tools', 5, '2027-11-02', ?)", now + DAY);
+  for (const t of ["t1", "t2", "t3"]) run("INSERT INTO teams (team, rt, url, person, licence, at) VALUES (?, ?, 'u', 'pl', 1, 1)", t, "r" + t);
+  for (const [person, lead, team] of [["pa", "pl", "t3"], ["pb", "pl", "t3"], ["pc", "pl", "t3"], ["pd", "pl", "t3"], ["pd", "po", "t3"]]) run("INSERT INTO admitted_by (licence, person, lead, team) VALUES (1, ?, ?, ?)", person, lead, team);
+  const kept = () => all("SELECT * FROM teams ORDER BY team") + all("SELECT * FROM admitted_by ORDER BY person, lead"), rows = kept();
+  const shape = () => all("SELECT name, sql FROM sqlite_master WHERE tbl_name IN ('teams', 'admitted_by') ORDER BY name"), before = shape();
+  let got = null, undone = false;
+  if (has) {
+    db.raw.exec(fs.readFileSync(path.join(migDir, file), "utf8"));
+    const none = all("SELECT COUNT(*) AS n FROM team_keys");
+    for (const t of ["t1", "t2", "t3"]) { run("INSERT INTO team_keys (team, epoch, rev, sealed, sealed_by, at) VALUES (?, 1, 1, 'x', 1, 1)", t); run("INSERT INTO team_key_removed (team, desk_key) VALUES (?, 'd')", t); }
+    for (const [t, p] of [["t1", "pa"], ["t2", "pa"], ["t3", "pa"], ["t3", "pb"], ["t3", "pc"], ["t3", "pd"]]) run("INSERT INTO team_key_people (team, person) VALUES (?, ?)", t, p);
+    const is = () => db.raw.prepare("SELECT k.team AS t, (SELECT COUNT(*) FROM team_key_removed r WHERE r.team = k.team) AS r, (SELECT group_concat(person, '') FROM (SELECT person FROM team_key_people p WHERE p.team = k.team ORDER BY person)) AS p FROM team_keys k ORDER BY k.team")
+      .all().map(r => r.t + r.r + (r.p || "")).join(), rest = t => all("SELECT COUNT(*) AS n FROM team_key_people WHERE team = '" + t + "'");
+    db.raw.exec("BEGIN");
+    run("UPDATE teams SET licence = 1, person = NULL WHERE team = 't3'"); const same = is();
+    run("UPDATE teams SET ended_at = 5 WHERE team = 't1'"); run("UPDATE teams SET licence = NULL WHERE team = 't2'"); const gone = is() + rest("t1") + rest("t2");
+    run("UPDATE admitted_by SET lead = 'left:t3' WHERE person = 'pa'"); const led = is();
+    run("DELETE FROM admitted_by WHERE person = 'pa'"); run("UPDATE admitted_by SET team = NULL WHERE person = 'pb'"); run("UPDATE admitted_by SET team = 't9' WHERE person = 'pc'");
+    run("DELETE FROM admitted_by WHERE person = 'pd' AND lead = 'po'"); const struck = is();
+    db.raw.exec("ROLLBACK");
+    got = { none, same, gone, led, struck };
+    db.raw.exec(fs.readFileSync(path.join(SERVICE, "undo", file), "utf8"));
+    undone = kept() === rows && shape() === before && !db.raw.prepare("SELECT 1 AS t FROM sqlite_master WHERE name LIKE 'team_key%'").get();
+  }
+  checkFn(has && got.none === '[{"n":0}]' && got.same === "t11pa,t21pa,t31papbpcpd" && got.gone === 't31papbpcpd[{"n":0}][{"n":0}]' && got.led === "t31papbpcpd" && got.struck === "t31pd" && undone,
+    "m26 0063 starts with no team's key; one goes with its lists as its team ends or is left on no licence, and a person is struck as their admission to that team goes or names another, one admitted to it twice only"
+    + " once neither does, and never for a leader gone; its undo leaves teams and admitted_by as they were: " + JSON.stringify({ has, got, undone }));
+}
+
+/* m27: EACH TEAM'S SEALED NAME (0065_team_names.sql) over a database just before it, a name in plain in every place that once had one. */
+async function teamNameLegs(migDir, checkFn, migs) {
+  const db = standInD1(""), file = "0065_team_names.sql", has = migs.includes(file), NAME = "Lantern quay";
+  for (const f of migs.filter(x => x < "0065")) db.raw.exec(fs.readFileSync(path.join(migDir, f), "utf8"));
+  const run = (sql, ...v) => db.raw.prepare(sql).run(...v), TABLES = ["teams", "doors", "teams_left", "move_orders", "move_ended", "move_kept"];
+  const rows = () => JSON.stringify(TABLES.map(t => db.raw.prepare("SELECT * FROM " + t + " ORDER BY 1, 2").all())), bare = s => s.split(JSON.stringify(NAME)).join("null").split(',\\"label\\":\\"' + NAME + '\\"').join("");
+  run("INSERT INTO licences (id, key_hash, email_hash, org, seats, updates_until, paid_until) VALUES (1, 'k1', 'e', 'Acme Tools', 5, '2027-11-02', 9)");
+  for (const t of ["t1", "t2", "t3"]) run("INSERT INTO teams (team, rt, url, person, licence, at) VALUES (?, ?, 'u', 'pl', 1, 1)", t, "r" + t);
+  for (const [t, label] of [["t1", NAME], ["t2", null]]) {
+    run("INSERT INTO doors (licence, lead, team, rt, url, key_id, box, at, label) VALUES (1, 'k', ?, ?, 'u', 'i', 'b', 1, ?)", t, "r" + t, label);
+    run("INSERT INTO teams_left (licence, team, rt, url, label, at) VALUES (1, ?, ?, 'u', ?, 1)", t, "r" + t, label);
+    run("INSERT INTO move_orders (id, licence, team, rt, url, to_person, label, whole, at) VALUES (?, 1, ?, ?, 'u', 'pb', ?, 1, 1)", "o" + t, t, "r" + t, label);
+    run("INSERT INTO move_ended (id, licence, team, from_person, to_person, label, whole, how, leads, at) VALUES (?, 1, ?, 'pl', 'pb', ?, 1, 'back', 1, 1)", "e" + t, t, label);
+    run("INSERT INTO move_kept (id, kind, person, lead, team, data) VALUES (?, 'door', NULL, 'k', ?, ?)", "o" + t, t, JSON.stringify(label ? { rt: "r" + t, at: 1, label } : { rt: "r" + t, at: 1 }));
+  }
+  const before = rows(), shape = () => JSON.stringify(db.raw.prepare("SELECT name, sql FROM sqlite_master ORDER BY name").all()), was = shape();
+  let got = null;
+  if (has) {
+    db.raw.exec(fs.readFileSync(path.join(migDir, file), "utf8"));
+    const after = rows(), named = () => db.raw.prepare("SELECT group_concat(team) AS t FROM team_names").get().t;
+    for (const t of ["t1", "t2", "t3"]) run("INSERT INTO team_names (team, sealed, sealed_by, at) VALUES (?, 'x', 1, 1)", t);
+    db.raw.exec("BEGIN");
+    run("UPDATE teams SET person = NULL WHERE team = 't3'"); const kept = named();
+    run("UPDATE teams SET ended_at = 5 WHERE team = 't1'"); const ended = named();
+    run("UPDATE teams SET licence = NULL WHERE team = 't2'"); const left = named();
+    db.raw.exec("ROLLBACK");
+    db.raw.exec(fs.readFileSync(path.join(SERVICE, "undo", file), "utf8"));
+    got = { clear: before.includes(NAME) && !after.includes(NAME) && after === bare(before), kept, ended, left, undone: shape() === was && rows() === after };
+  }
+  checkFn(has && JSON.stringify(got) === JSON.stringify({ clear: true, kept: "t1,t2,t3", ended: "t2,t3", left: "t3", undone: true }),
+    "m27 0065 empties every place that held a team's name in plain and changes nothing else; a team's sealed name goes as its team ends or is left on no licence, and not for a leader gone; its undo leaves the rest as it stood: " + JSON.stringify({ has, got }));
 }
 
 const PLANTS = [
@@ -576,12 +1039,51 @@ const PLANTS = [
     from: "ALTER TABLE persons ADD COLUMN name TEXT;", to: "DELETE FROM persons; ALTER TABLE persons ADD COLUMN name TEXT;" },
   { name: "names-vouched-null", reds: ["m12"], file: "0021_person_names.sql",
     from: "ALTER TABLE persons ADD COLUMN vouched INTEGER CHECK (vouched IN (0, 1));", to: "ALTER TABLE persons ADD COLUMN vouched INTEGER DEFAULT 1 CHECK (vouched IN (0, 1)); UPDATE persons SET vouched = 1;" },
+  { name: "co-admins-acts-rows", reds: ["m18"], file: "0055_co_admins.sql",
+    from: "INSERT INTO admin_acts_via (id, licence, act, actor, via, whom, team, what, at) SELECT id, licence, act, actor, via, whom, team, what, at FROM admin_acts;", to: "" },
   { name: "invites-per-lead-rows", reds: ["m13"], file: "0040_invites_per_lead.sql",
     from: "INSERT INTO invites_per_lead (licence, address, lead, team, at, person) SELECT licence, address, lead, team, at, person FROM invites;", to: "" },
   { name: "pay-refund-orders-licence", reds: ["m11"], file: "pay.mjs",
     from: "statement(q => \"INSERT INTO orders (tag, run, at, licence) SELECT \" + q(tag) + \", \" + q(run) + \", \" + q(now) + \", \" + L(q)",
     to: "statement(q => \"INSERT INTO orders (tag, run, at) SELECT \" + q(tag) + \", \" + q(run) + \", \" + q(now)" },
   /* A key's own proof (0039): left at the column's default, every key would be asked to sign in the day it ships. */
+  /* The one-seat fold (0050): the seat seen latest kept, the person held both subtracted once, the leaders written, the code filled, a held
+     seat's removal dropped, the second run refused. */
+  { name: "one-seat-latest", reds: ["m15a"], file: "0050_one_seat.sql",
+    from: "ORDER BY seen_at DESC, (kind = 'lead') DESC", to: "ORDER BY seen_at ASC, (kind = 'lead') DESC" },
+  { name: "one-seat-both", reds: ["m15d"], file: "0050_one_seat.sql",
+    from: "  - (SELECT COUNT(*) FROM seats d JOIN seats l", to: "  - 0 * (SELECT COUNT(*) FROM seats d JOIN seats l" },
+  { name: "one-seat-leaders", reds: ["m15c"], file: "0050_one_seat.sql",
+    from: "WHERE s.kind = 'lead' AND s.proved_at > 0 AND l.seat_source = 'admit' AND l.owner IS NOT s.person", to: "WHERE 0" },
+  { name: "one-seat-code", reds: ["m15b"], file: "0050_one_seat.sql",
+    from: "      (SELECT p.code FROM persons p WHERE p.person = s.person)),", to: "      NULL)," },
+  { name: "one-seat-removal-held", reds: ["m15e"], file: "0050_one_seat.sql",
+    from: "  WHERE NOT EXISTS (SELECT 1 FROM seats s WHERE s.person = r.person AND s.licence = r.licence AND s.proved_at > 0) GROUP BY", to: "  GROUP BY" },
+  { name: "one-seat-asks", reds: ["m15e", "m7"], file: "0050_one_seat.sql",
+    from: "ALTER TABLE asks DROP COLUMN kind;\n", to: "" },
+  /* Each key's own certificate end (0053): left at 0, a key cut short when it ships is never asked its fresh proof. */
+  { name: "key-cert-seed", reds: ["m16"], file: "0053_key_cert_until.sql",
+    from: "UPDATE bindings SET cert_until = COALESCE((SELECT s.cert_until FROM seats s WHERE s.person = bindings.person AND s.proved_at = bindings.proved_at), 0)\n  WHERE person IS NOT NULL AND proved_at > 0;", to: "" },
+  /* A trial's person left without a seat (0054): the table made again under the old rule refuses the second why. */
+  { name: "no-seat-why", reds: ["m17"], file: "0054_departures_no_seat.sql",
+    from: "  why TEXT NOT NULL CHECK (why IN ('own-licence', 'no-seat')),", to: "  why TEXT NOT NULL CHECK (why IN ('own-licence'))," },
+  /* A co-administrator's removal kept (0056): with no index on the person, an erasure reads the whole table. */
+  { name: "revokes-index", reds: ["m19"], file: "0056_coadmin_revokes.sql",
+    from: "CREATE INDEX IF NOT EXISTS coadmin_revokes_by_person ON coadmin_revokes (person);", to: "" },
+  /* The administrator's card kept (0057): with no index on the person, an erasure reads the whole table. */
+  { name: "cards-index", reds: ["m20"], file: "0057_directory_cards.sql",
+    from: "CREATE INDEX IF NOT EXISTS directory_cards_by_person ON directory_cards (person);", to: "" },
+  { name: "notes-index", reds: ["m21"], file: "0058_owner_notes.sql",
+    from: "CREATE INDEX IF NOT EXISTS owner_notes_by_taker ON owner_notes (taker);", to: "" },
+  /* The lines' table made unconditionally: a second application throws. */
+  { name: "notes-twice", reds: ["m21b"], file: "0058_owner_notes.sql",
+    from: "CREATE TABLE IF NOT EXISTS owner_notes (", to: "CREATE TABLE owner_notes (" },
+  /* A store's count (0059): a role's loss seen before it is left, so a Worker from before it, deployed again, would end that store by it. */
+  { name: "store-role-marks", reds: ["m22"], file: "0059_store_seat.sql",
+    from: "UPDATE stores SET role_gone_at = 0 WHERE role_gone_at > 0;", to: "" },
+  /* The record of a team (0060): the door on a running licence before any other. */
+  { name: "teams-running-first", reds: ["m23"], file: "0060_teams.sql",
+    from: "ORDER BY (l.refunded = 0 AND COALESCE(l.trial_ends, l.paid_until) > CAST(strftime('%s', 'now') AS INTEGER) * 1000) DESC, d.at DESC", to: "ORDER BY d.at DESC" },
   { name: "key-proof-seed", reds: ["m14"], file: "0039_key_proof.sql",
     from: "UPDATE bindings SET proved_at = COALESCE((SELECT s.proved_at FROM seats s WHERE s.kind = 'lead' AND s.person = bindings.person), 0) WHERE person IS NOT NULL;", to: "" },
 ];

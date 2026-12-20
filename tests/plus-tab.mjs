@@ -41,7 +41,7 @@ import * as S from "../src/studio.mjs";
 import { DRAFT_FILE } from "../src/publish.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { loadPage } from "./page-stand-in.mjs";
-import { olderFolderTeam } from "./older-folder-team.mjs"; /* the folder team is made by the fixture, not by Studio (the folder team's removal) */
+import { relayTeamAt } from "./relay-team.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
@@ -391,7 +391,7 @@ async function main(argv) {
   fs.writeFileSync(keyAt, JSON.stringify(await makeKeyFile({ passphrase: PASS }), null, 1));
   fs.mkdirSync(sealAt, { recursive: true });
   S.setPublishFolder(sealedOnly, sealAt);
-  await olderFolderTeam(sealedOnly, { key: keyAt, passphrase: PASS, teamId: "t-0123456789abcdef" });
+  await relayTeamAt(sealedOnly, { key: keyAt, passphrase: PASS, teamId: "t-0123456789abcdef" });
   S.setPublishFolder(sealedOnly, null);
   const sealedJson = read(sealedOnly, "project.json") || {};
   await close(sealedOnly);

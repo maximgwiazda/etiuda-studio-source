@@ -277,7 +277,7 @@ async function main(argv) {
   const askBytes = bytes(askAt);
   const askedAt = await S.moveLang(ask.dir, "en", 1);
   check(askedAt.refused === "not confirmed" && askedAt.lang === "pl" && askedAt.lacking === 1
-        && /some have no pl text: 1 card\./.test(askedAt.message)
+        && /some have no pl text: 1 reply\./.test(askedAt.message)
         && Buffer.compare(askBytes, bytes(askAt)) === 0,
     "2d moving English down under an incomplete Polish asks first, names the one card, and"
     + " writes nothing: " + JSON.stringify(askedAt.message));
@@ -396,13 +396,13 @@ async function main(argv) {
     .replace(/&amp;/g, "&").replace(/\s+/g, " ");
   const s3html = s3shown(s3page.node("#main").innerHTML);
   const s3lie = /no other copy|nothing else holds a copy/i;
-  const s3backSentence = "The removal can be undone from Changes.";
+  const s3backSentence = "The removal can be undone from the list of changes in the Publish window.";
   checkS3(s3warn.refused === "not confirmed" && !s3lie.test(String(s3warn.message || ""))
         && !s3lie.test(s3html)
-        && /the removal can be undone from Changes/i.test(String(s3warn.message || ""))
+        && /the removal can be undone from the list of changes in the Publish window/i.test(String(s3warn.message || ""))
         && s3html.indexOf(s3backSentence) >= 0,
     "s3a an archived edition holds pl, so the warning drops \"no other copy\" and says the removal"
-    + " can be undone from Changes: " + JSON.stringify(s3warn.message));
+    + " can be undone from the list of changes in the Publish window: " + JSON.stringify(s3warn.message));
   const s3fresh = await S.newProject(s3root, "Never published");
   const s3freshWarn = await S.removeLang(s3fresh.dir, "pl");
   const s3freshOpen = await S.openProject(s3fresh.dir);
@@ -413,7 +413,7 @@ async function main(argv) {
   s3freshPage.page.paintProjectSettings();
   const s3freshHtml = s3shown(s3freshPage.node("#main").innerHTML);
   checkS3(/nothing else holds a copy/.test(String(s3freshWarn.message || ""))
-        && !/the removal can be undone from Changes/i.test(String(s3freshWarn.message || ""))
+        && !/the removal can be undone from the list of changes in the Publish window/i.test(String(s3freshWarn.message || ""))
         && s3freshHtml.indexOf("no other copy") >= 0
         && s3freshHtml.indexOf(s3backSentence) >= 0,
     "s3b a catalog with no edition still says nothing else holds a copy, the refusal frame"
@@ -452,6 +452,7 @@ async function main(argv) {
       await pressWhen(page, sel, { who: "tests/langs.mjs" });
       await sleep(ms || 350);
     };
+    await pressWhen(page, '#rail [data-act="home"][data-v="library"]', { who: "tests/langs.mjs" }); await sleep(500); /* the start screen is the Overview: a catalog's row is in Catalogs */
     await pressWhen(page, '[data-act="open"]', { who: "tests/langs.mjs", attr: ["data-dir", wide.dir] });
     await sleep(900);
     await press('[data-act="section"][data-v="settings"]', 500);
@@ -515,11 +516,13 @@ async function main(argv) {
        the row's content box, because scrollWidth is the row's own arithmetic and a child that
        hangs out of a wrapped flex line is what is actually being ruled out. */
     const measure = `(() => {
-      const bar = document.querySelector("#chrome");
+      /* THE ROW IS #topline: #chrome is display:contents and has no box, so its children are the row's items */
+      const bar = document.querySelector("#topline");
       const cs = getComputedStyle(bar);
       const box = bar.getBoundingClientRect();
       const right = box.right - parseFloat(cs.paddingRight);
-      const kids = Array.from(bar.children);
+      const kids = Array.from(bar.children).flatMap(e => getComputedStyle(e).display === "contents"
+        ? Array.from(e.children) : [e]);
       const items = Array.from(bar.querySelectorAll(".seg.langs span"));
       const q = document.querySelector("#chrome #q");
       return {
@@ -542,14 +545,14 @@ async function main(argv) {
     await page.evaluate(`document.querySelector("#screen").style.width = "900px"`);
     await sleep(250);
     const at900 = await state(measure);
-    check(at900.items === 17 && at900.over === 0 && at900.out === 0 && at900.itemsOut === 0
+    check(at900.items === 16 && at900.over === 0 && at900.out === 0 && at900.itemsOut === 0
           && at900.qW >= 180,
       "5c at Studio's own 900px minimum with sixteen declared languages the row clips nothing:"
       + " " + at900.items + " items, overflow " + at900.over + "px, " + at900.itemsOut
       + " item(s) past the content box, search field " + at900.qW + "px");
-    check(at900.last === "All",
-      "5d and the last item reads All rather than Both, which is simply wrong of sixteen and is"
-      + " the dual in Polish: " + JSON.stringify(at900.last));
+    check(at900.last === "NO",
+      "5d and the last item is the sixteenth language, NO, with no All or Both after it: "
+      + JSON.stringify(at900.last));
 
     /* THE CONTROL, AND IT IS A MUTATION RATHER THAN AN ABSENCE. The two rules added for this
        item are taken off in the page and the same measurement is repeated: if the row could not
@@ -561,10 +564,12 @@ async function main(argv) {
     })()`);
     await sleep(250);
     const bare = await state(measure);
-    check(before5 && bare.over > 0 && bare.qW < 180,
-      "5e CONTROL: with the field's floor and the segment's wrap taken off in the page, the same"
-      + " row at the same width overflows by " + bare.over + "px with the search field down to "
-      + bare.qW + "px, which is what 5c is preventing");
+    /* On #topline the row has room to absorb the change by squeezing the field rather than overflowing, so the control asks
+       that 5c's own condition fails on the mutated row, by whichever of its measures. */
+    const holds5c = (m) => m.items === 16 && m.over === 0 && m.out === 0 && m.itemsOut === 0 && m.qW >= 180;
+    check(before5 && !holds5c(bare),
+      "5e CONTROL: with the field's floor and the segment's wrap taken off in the page, 5c's condition fails on the same"
+      + " row at the same width: overflow " + bare.over + "px, search field " + bare.qW + "px");
 
     /* AND THE ORDINARY CASE IS UNTOUCHED. The segment measured 127px at two declared
        languages and 165 at three; if either rule had moved a pixel there, this is
@@ -575,6 +580,7 @@ async function main(argv) {
        English in section 3, so the row has no segment at all to measure. */
     await pressWhen(page, '[data-act="to-projects"]', { who: "tests/langs.mjs" });
     await sleep(500);
+    await pressWhen(page, '#rail [data-act="home"][data-v="library"]', { who: "tests/langs.mjs" }); await sleep(500); /* the start screen is the Overview: a catalog's row is in Catalogs */
     await pressWhen(page, '[data-act="open"]', { who: "tests/langs.mjs", attr: ["data-dir", dir] });
     await sleep(900);
     await page.evaluate(`document.querySelector("#screen").style.width = "900px"`);
@@ -595,6 +601,7 @@ async function main(argv) {
     await page.evaluate(`document.querySelector("#screen").style.width = ""`);
     await pressWhen(page, '[data-act="to-projects"]', { who: "tests/langs.mjs" });
     await sleep(500);
+    await pressWhen(page, '#rail [data-act="home"][data-v="library"]', { who: "tests/langs.mjs" }); await sleep(500); /* the start screen is the Overview: a catalog's row is in Catalogs */
     await pressWhen(page, '[data-act="open"]', { who: "tests/langs.mjs", attr: ["data-dir", wide.dir] });
     await sleep(900);
     await press('[data-act="section"][data-v="settings"]', 500);
@@ -616,6 +623,7 @@ async function main(argv) {
     /* ---- 6. the second ask on the screen, on the row that would become the primary ----------- */
     await page.setViewport({ width: 1300, height: 900, deviceScaleFactor: 1 });
     await press('[data-act="to-projects"]', 500);
+    await pressWhen(page, '#rail [data-act="home"][data-v="library"]', { who: "tests/langs.mjs" }); await sleep(500); /* the start screen is the Overview: a catalog's row is in Catalogs */
     await pressWhen(page, '[data-act="open"]', { who: "tests/langs.mjs", attr: ["data-dir", ask.dir] });
     await sleep(900);
     await press('[data-act="section"][data-v="settings"]', 500);
@@ -628,7 +636,7 @@ async function main(argv) {
       return { on: row ? row.textContent : "", text: b ? b.textContent : "",
                codes: Array.from(document.querySelectorAll("#main .ls .lsk")).map(e => e.textContent) };
     })()`);
-    check(block.on === "PL" && /Without text in this one: 1 card\./.test(block.text)
+    check(block.on === "PL" && /Without text in this one: 1 reply\./.test(block.text)
           && block.codes.join(",") === "EN,PL" && Buffer.compare(shotBefore, bytes(askAt)) === 0,
       "6a one press opens the block on the row that would become the primary, naming the card,"
       + " and the file is untouched: " + JSON.stringify(block));
@@ -645,6 +653,7 @@ async function main(argv) {
        than by its id. */
     await S.addLang(ask.dir, "uk");
     await press('[data-act="to-projects"]', 500);
+    await pressWhen(page, '#rail [data-act="home"][data-v="library"]', { who: "tests/langs.mjs" }); await sleep(500); /* the start screen is the Overview: a catalog's row is in Catalogs */
     await pressWhen(page, '[data-act="open"]', { who: "tests/langs.mjs", attr: ["data-dir", ask.dir] });
     await sleep(900);
     await press('[data-act="section"][data-v="cards"]', 500);

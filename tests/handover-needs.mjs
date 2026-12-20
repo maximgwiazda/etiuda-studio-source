@@ -25,17 +25,15 @@ function check(cond, line) {
 }
 
 const ho = {
-  kind: "relay", step: "(iii)", team: "t-0123456789abcdef",
+  step: "(iii)", team: "t-0123456789abcdef",
   oldKeyFile: "C:/keys/signing-key.old.json", rt: "ab".repeat(16),
 };
 const fn = Relay.handoverNeedsOldKey;
 const got = typeof fn === "function" ? fn(ho) : null;
 const said = got && got.said;
 const early = typeof fn === "function" ? fn(Object.assign({}, ho, { step: "(ii)" })) : "missing";
-const folder = typeof fn === "function" ? fn(Object.assign({}, ho, { kind: "folder" })) : "missing";
 const ok = !!got
   && got.handover.step === "(iii)"
-  && got.handover.kind === "relay"
   && got.handover.team === ho.team
   && got.handover.oldKeyFile === ho.oldKeyFile
   && /old signing key/.test(String(got.handover.needs || ""))
@@ -45,16 +43,14 @@ const ok = !!got
   && !/at its next start/.test(said)
   && !/Studio cannot finish it/.test(said)
   && !/open Studio again|[Bb]ring the old/.test(said)
-  && early === null
-  && folder === null;
+  && early === null;
 
 check(ok, "hn1 a relay handover at step (iii) with the old key gone records what that step still needs, and the Desks screen is given one line");
 if (!ok) {
   process.stderr.write("       fn " + typeof fn
     + " needs " + JSON.stringify(got && got.handover && got.handover.needs)
     + " said " + JSON.stringify(said)
-    + " early " + JSON.stringify(early)
-    + " folder " + JSON.stringify(folder) + NL);
+    + " early " + JSON.stringify(early) + NL);
 }
 
 process.stdout.write("#counts checks=" + asserted + " failed=" + failed + " expected=" + EXPECTED + NL);

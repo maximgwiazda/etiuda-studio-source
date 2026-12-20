@@ -12,6 +12,7 @@
  * must print PLANT-RED, and the source is put back by its sha256 before the next plant. The green
  * run is this process, which loaded the modules before any plant.
  */
+import { ON_RELAY, EMPTY_RING } from "./relay-team.mjs";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -22,7 +23,7 @@ import * as Engine from "../src/engine.mjs";
 import * as Studio from "../src/studio.mjs";
 import * as Use from "../src/catalog-use.mjs";
 import { makeKeyFile, readKeyFile, unlockKey, openLeadBox, signDocument } from "../src/sign.mjs";
-import { newTeam, withDesk, writeTeam, heldTeam } from "../src/team.mjs";
+import { newTeam, withChannel, withDesk, writeTeam, heldTeam } from "../src/team.mjs";
 import { folderStamp, WATCH_MS } from "../src/team-watch.mjs";
 import { jsonText } from "../src/plain-json.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
@@ -35,7 +36,7 @@ const SELF = fileURLToPath(import.meta.url);
 let tree = null;
 const ONLY = process.env.STATS_LIVE_ONLY || "";
 const PASS = "harbour-gate-pass";
-const IDS = ["891sa", "891sb", "891sd", "891se", "891sf", "891sg", "891sh", "891si", "891sj", "891sk", "u4a", "u4b"];
+const IDS = ["891sa", "891sb", "891sd", "891se", "891sf", "891sg", "891sh", "891si", "891sj", "891sk", "891sl", "vxs", "vxu", "vxt", "u4a", "u4b"];
 /* ETIUDA_PLANTS=off (a merge's area run) skips the plants of u4a and u4b, which quote their marks, and says so; the release
    profile runs with plants on, so they still run there. */
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
@@ -68,13 +69,15 @@ function signed(obj, deskId, by) {
   out.sig.value = crypto.sign(null, Engine.statsRules().statsAnswerSignedBytes(out), pairOf(by || deskId).priv).toString("hex");
   return out;
 }
+/* The project led() made last: a desk's answer names its catalog by that id, as a desk on it does. */
+let CATALOG_ID = "";
 function answer(desk, cards) {
   return {
     format: 1, kind: "etiuda-desk-stats", desk, engine: "test",
     period: { from: "2026-09-16", to: "2026-10-15" }, sync: "2026-10-07 09:00",
     cards: cards || [{ id: "c-harbour", n: 4, at: "2026-10-03" }],
     intents: [], misses: 0, langs: { en: 1 }, since: "2026-10-01", pairs: [],
-    catalog: { id: "c-harbour-lamp", rev: 2 }, hash: "h-harbour",
+    catalog: { id: CATALOG_ID, rev: 2 }, hash: "h-harbour",
   };
 }
 function sealTo(share, team, deskId, obj, o) {
@@ -97,7 +100,8 @@ async function led(name) {
   const keyAt = path.join(base, "lead-key.json");
   const lead = await makeKeyFile({ passphrase: PASS });
   fs.writeFileSync(keyAt, JSON.stringify(lead, null, 1) + "\n");
-  const team = newTeam({ catalogs: ["harbour-lamps"], lead: { keyId: lead.keyId, public: lead.public } });
+  CATALOG_ID = made.draft.id;
+  const team = withChannel(newTeam({ catalogs: [made.draft.id], lead: { keyId: lead.keyId, public: lead.public } }), ON_RELAY, EMPTY_RING);
   return { base, dir: made.dir, share, keyAt, lead, team };
 }
 const opts = (g) => ({ key: g.keyAt, passphrase: PASS, now: new Date(2026, 9, 15, 12, 0, 0) });
@@ -354,9 +358,65 @@ async function checkOtherFormat() {
   return true;
 }
 
+/* A member on the roster whose desk has made no folder yet (newly joined) waits among the quiet, beside a desk that answered. */
+async function checkNewMember() {
+  const g = await led("891sl");
+  const wrote = await writeTeam(g.share, withDesk(withDesk(g.team, block(A), "Live lamp"), block(B), "New lamp"), opts(g));
+  sealTo(g.share, wrote.team, A, answer("Live lamp"));
+  const got = await Studio.statsFor(g.dir, opts(g));
+  const quiet = (got.quiet || []).map((q) => q.desk);
+  const ok = (got.rows || []).length === 1 && got.live.n === 1 && quiet.length === 1 && quiet[0] === "New lamp"
+    && !fs.existsSync(path.join(g.share, "desks", B));
+  if (!ok) return no("891sl", JSON.stringify({ rows: (got.rows || []).length, live: got.live, quiet, refusal: got.refusal }));
+  return true;
+}
+
+/* The desks' folder that cannot be listed (here a file where the folder is) says nobody is quiet: each member on the roster is
+   unknown, which is not the same as having answered nothing. */
+async function checkUnlisted() {
+  const g = await led("vxs");
+  const wrote = await writeTeam(g.share, withDesk(withDesk(g.team, block(A), "Live lamp"), block(B), "New lamp"), opts(g));
+  void wrote;
+  fs.writeFileSync(path.join(g.share, "desks"), "not a folder");
+  const got = await Studio.statsFor(g.dir, opts(g));
+  const quiet = (got.quiet || []).map((q) => q.desk), unknown = (got.unknown || []).map((q) => q.desk);
+  const ok = (got.rows || []).length === 0 && quiet.length === 0 && unknown.join(",") === "Live lamp,New lamp" && !got.refusal;
+  if (!ok) return no("vxs", JSON.stringify({ rows: (got.rows || []).length, quiet, unknown, refusal: got.refusal }));
+  return true;
+}
+
+/* A desk whose answer is there but cannot be read (here a folder where the file is) is unknown, never quiet: nothing is known of what it
+   copied. CONTROL: a member with no folder yet stays quiet beside it. */
+async function checkUnreadable() {
+  const g = await led("vxu");
+  await writeTeam(g.share, withDesk(withDesk(g.team, block(A), "Live lamp"), block(B), "New lamp"), opts(g));
+  fs.mkdirSync(path.join(g.share, "desks", A, "stats.estat"), { recursive: true });
+  const got = await Studio.statsFor(g.dir, opts(g));
+  const quiet = (got.quiet || []).map((q) => q.desk), unknown = (got.unknown || []).map((q) => q.desk);
+  const ok = (got.rows || []).length === 0 && quiet.join(",") === "New lamp" && unknown.join(",") === "Live lamp" && !got.refusal;
+  if (!ok) return no("vxu", JSON.stringify({ rows: (got.rows || []).length, quiet, unknown, refusal: got.refusal }));
+  return true;
+}
+
+/* A desk's genuine answer sealed for another team that shares this leader and desk opens under the same box, but names that team, so it
+   is not this team's and the desk is quiet (flags-stats 16). */
+async function checkOtherTeam() {
+  const g = await led("vxt");
+  const wrote = await writeTeam(g.share, withDesk(g.team, block(A), "Lamp A"), opts(g));
+  const other = "t-" + "9e".repeat(8);
+  const env = Engine.statsRules().sealStatsLead(wrote.team.lead.box, other, wrote.team.lead.keyId, A, JSON.stringify(signed(answer("Lamp A"), A)));
+  fs.mkdirSync(path.join(g.share, "desks", A), { recursive: true });
+  fs.writeFileSync(path.join(g.share, "desks", A, "stats.estat"), jsonText(env));
+  const got = await Studio.statsFor(g.dir, opts(g));
+  const ok = (got.rows || []).length === 0 && got.live.n === 0 && (got.quiet || []).map((q) => q.desk).join(",") === "Lamp A";
+  if (!ok) return no("vxt", JSON.stringify({ rows: (got.rows || []).length, quiet: got.quiet, live: got.live, refusal: got.refusal }));
+  return true;
+}
+
 const CHECKS = {
   "891sa": checkBox, "891sb": checkSpan, "891sd": checkOpen, "891se": checkTeamKey,
   "891sf": checkOff, "891sg": checkMoved, "891sh": checkWatch, "891si": checkAsk, "891sj": checkTotals, "891sk": checkSigned,
+  "891sl": checkNewMember, "vxs": checkUnlisted, "vxu": checkUnreadable, "vxt": checkOtherTeam,
   "u4a": checkNewerDesk, "u4b": checkOtherFormat,
 };
 
@@ -371,6 +431,10 @@ const PLANTS = [
   ["891sh", "src/catalog-use.mjs", '["in-use.ec", "catalog-answer.ec", "join.json", "stats.estat"]', '["in-use.ec", "catalog-answer.ec", "join.json"]'],
   ["891si", "ui/app.js", 'data-act="stats-span"', 'data-act="ask-desks"'],
   ["891sj", "src/stats.mjs", "uses += (c && c.n) | 0", "uses += 0"],
+  ["891sl", "src/stats.mjs", "if (!there.has(id)) quiet.push({ desk: id, since: \"-\" });", "if (false) quiet.push({ desk: id, since: \"-\" });"],
+  ["vxs", "src/stats.mjs", "listed = made; /* plant:stats-unlisted */", "listed = true; /* plant:stats-unlisted */"],
+  ["vxu", "src/stats.mjs", "if (e && e.code !== \"ENOENT\") unknown.push({ desk: id }); /* plant:stats-unreadable */", "if (false && e) unknown.push({ desk: id }); /* plant:stats-unreadable */"],
+  ["vxt", "src/studio.mjs", "if (!doc || typeof doc !== \"object\" || doc.team !== String(held.team.id)) return null;", "if (false) return null;"],
   ["891sk", "src/studio.mjs", "return R.statsAnswerGenuine(answer, deskId, keyOf.get(String(deskId)) || \"\") ? text : null;", "return text;"],
 ];
 /* Updates 4's guards, each found by its mark: the judge kept strict, the envelope handed over as it came, the format let through. */

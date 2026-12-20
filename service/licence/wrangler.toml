@@ -17,6 +17,13 @@
 # Without all three, or with a delegation that is not the root's, does not certify that key or is not running, every route
 # answers "unavailable" and nothing is signed or kept.
 #
+# One more for the keys kept with each account and each team (keep.mjs), put the same way and never written here:
+#   KEEP_KEYS               {"now": <version>, "keys": {"<version>": "<32 random bytes in hex>"}}, made and changed by
+#                           node service/licence/scripts/keep-keys.mjs --root <root key file> --execute; KEEP_KEYS_NEXT, the same shape, is
+#                           there only while that changes it
+# Without it store/keys and team/key answer "unavailable", no team key is handed out, and every other route is untouched. It is NEVER drawn again
+# while a row is sealed under it, and after a change nobody rolls back to a version of the Worker from before it.
+#
 # Two more for payments through Paddle (service/licence/pay.mjs and pay-paddle.mjs), put the same way and never written here:
 #   PADDLE_WEBHOOK_SECRET   the secret key of the notification destination Paddle signs each notification with
 #   PADDLE_API_KEY          the read-only API key (transaction, subscription and adjustment reads), pdl_sdbx_apikey_ or pdl_live_apikey_
@@ -26,10 +33,13 @@
 #   STRIPE_WEBHOOK_SECRET   the event destination's signing secret, whsec_
 #   STRIPE_API_KEY          a RESTRICTED key, rk_test_ or rk_live_, reading Checkout Sessions, Invoices, Invoice Payments, Subscriptions,
 #                           Charges, Payment Intents, Payment Methods and Disputes, and writing nothing
-# and its two variables below: STRIPE_PRICES, each price id (price_...) to "lead", "desk" or
-# "desk-only" as PADDLE_PRICES; and STRIPE_VERSION, the API version pinned on every read, which the event destination is made on too.
+# and its two variables below: STRIPE_PRICES, each price id (price_...) to "seat" as PADDLE_PRICES; and STRIPE_VERSION, the API version pinned on every read, which the event destination is made on too.
 # A payment provider answers only where the variable PAY_PROVIDERS names it (decision 48, by ruling): unset, as here until
 # configured, every POST .../pay/<provider> is "not there" (404) and reads nothing.
+#
+# One optional variable, COMPUTER_KEYS (core.mjs, computerNo): set to exactly "required", a Studio's request that names no computer is refused,
+# its check asked to sign in. Unset, a Studio from before computers had keys of their own works on, and a computer signed out elsewhere can still
+# pass for one; set it once every Studio in use has signed in with a key of its computer's own.
 #
 # One optional variable, STORE_OFFER (core.mjs, signin/desk): set to exactly "closed", no answer of signin/desk says "storeOffer", so
 # sync ends on every desk at its next seating answer, a daily renewal included, with no deploy of code and no pin move (store/grant
@@ -54,8 +64,8 @@ API_PREFIX = "/licence-staging/v1/"
 # is no secret. A provider with no client id is not trusted. A third provider is one more entry stating every field.
 PROVIDERS = '[{"id":"microsoft","clientId":""},{"id":"google","clientId":""}]'
 # Payments through Paddle (pay-paddle.mjs), answered only once PAY_PROVIDERS names "paddle": Paddle's sandbox or live API, which the API key's prefix must match; and each price id to what it buys,
-# "lead" (a lead's seat with Studio), "desk" (a desk seat on a team's licence) or "desk-only" (one person's desk licence), monthly
-# and yearly each its own price. A price not named here is held; with none named, every payment is.
+# "seat" (one person's seat, the desk and Studio in one), monthly and yearly each its own price. While the seat price is unset, none is
+# named here and every payment is held, writing no seat.
 PADDLE_ENV = "sandbox"
 PADDLE_PRICES = '{}'
 # Payments through Stripe (pay-stripe.mjs), answered only once PAY_PROVIDERS names "stripe": 2025-03-31.basil is the version whose

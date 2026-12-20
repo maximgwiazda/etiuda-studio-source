@@ -4,7 +4,7 @@
  *
  * gate-kind: node
  *
- * tc1   on a folder team, catalog B joins A's team: rev plus one listing both, the share's ring vouching both, B's edition sealed
+ * tc1   catalog B joins A's team: rev plus one listing both, the share's ring vouching both, B's edition sealed
  *       under the team key at the root, B's project pointed at the share under the team, and the head's editions naming both
  * tc2   on a relay mirror, B joins A's team: the ring inside the signed team file vouches both, the project names the relay and lead
  * tc3   refused by its sentence with nothing written: B has a team, another key's team, a Plain team, B's id on another team of
@@ -18,11 +18,19 @@
  * tc8   writeTeam refuses to write over a team file it cannot read (T3 round two)
  * 962s5v writeTeam handed a team below the file's rev refuses it as stale and writes nothing, under this key file and under a
  *       copy of the key with no floor beside it (the lead's other computer)
+ * 962s5w writeTeam whose file another writer replaces between its read and its write (a sync landing the relay's newer file) refuses it
+ *       as stale and leaves that writer's file standing, rather than signing over it under a fresh or the same rev
+ * 962s5x the lead's Rename, Sharing and Exports, each meeting another writer's file once between its read and its write, read the
+ *       team again and land on top of it: both changes stand
+ * 962s5y a removal meeting another writer's rename lands on top of it at the next key number, the rename standing; one meeting another
+ *       writer's move to the key number kept for it is refused as stale, the other writer's file standing
+ * 962s5z a handover meeting a change the old lead's key landed reads the team again and hands that file on: the new lead, the change standing
+ * 962s5j a catalog joining the team, and one leaving it, each meeting another writer's file once, read the team again and land on top of
+ *       it: the catalog listed, then not, the other writer's names standing
  * 1013sw1 the lead's switch for sharing cards (board 1013, piece 6): off writes sharing "off" into the signed team file, on takes it
  *       out, a team file with no field reads on and its bytes do not change, and the verb answers the screen's facts
  * 962s5k a handover writes relay.lead into every library project of the team, not only the one pressed
- * tc9   on a folder team, the choose writes no head: none stood before and none stands after, the catalog still carried (was: the head named
- *       the joining catalog at the choose, before any publish, beside the team's other catalog; Studio writes no head at a shared folder now)
+ * tc9   the choose writes no head, which is the runner's: none stood before and none stands after, the catalog still carried
  * tc1015a (board 1015) a team catalog made from a member's genuine desk file is listed in the team file's `adopted` as {catalog, desk, original},
  *       original the SHA-256 of the personal id, never the id; the pinned engine reads the file whole and its answers do not move
  * tcP   plants proved in a scratch copy
@@ -46,7 +54,8 @@ import * as Studio from "../src/studio.mjs";
 import { clearScratch } from "./scratch.mjs";
 import { seatEnv } from "./seated.mjs";
 import { publishAt } from "./plain-publish.mjs";
-import { olderFolderTeam } from "./older-folder-team.mjs"; /* the folder team is made by the fixture, not by Studio (the folder team's removal) */
+import { cacheMark, dropSince } from "./cache-drop.mjs";
+import { ON_RELAY, relayTeamAt } from "./relay-team.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
@@ -56,7 +65,7 @@ const NL = "\n";
 const PASS = "harbour-lamp-passphrase";
 const ONLY = process.env.TEAM_CHOOSE_ONLY || "";
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 14;
+const EXPECTED = 19;
 
 let asserted = 0, failed = 0, skipped = 0;
 function check(cond, line) {
@@ -97,8 +106,8 @@ const TEST_VAULT = {
   decryptString: (b) => { const t = Buffer.from(b).toString("utf8"); if (!t.startsWith("sealed:")) throw new Error("not sealed here"); return Buffer.from(t.slice(7), "hex").reverse().toString("utf8"); },
 };
 
-/* A Studio with catalog A on a sealed folder team that has published, and catalog B published to a place of its own, with no team. */
-async function folderWorld(tag, o) {
+/* A Studio with catalog A on a sealed team that has published, its place `share` standing for the mirror, and catalog B published to a place of its own, with no team. */
+async function placeWorld(tag, o) {
   const ud = path.join(SCRATCH, tag);
   clearScratch(ud);
   const projects = path.join(ud, "projects");
@@ -121,7 +130,7 @@ async function folderWorld(tag, o) {
   const teamId = "t-" + crypto.randomBytes(8).toString("hex"), teamKey = crypto.randomBytes(32);
   Store.keepTeamKey(tf, TEST_VAULT, teamId, 1, teamKey);
   const teamKeys = { [teamId]: { 1: teamKey } };
-  const sealed = await olderFolderTeam(A, { key: keyPath, passphrase: PASS, teamId, teamKeys });
+  const sealed = await relayTeamAt(A, { key: keyPath, passphrase: PASS, teamId, teamKeys });
   Store.chooseSealed(tf, teamId, true, share, sealed.written);
   const signed = { leadKey: keyPath, key: keyPath, passphrase: PASS, ...(await licensedOpts()) };
   if (!(o && o.quietA)) await publishAt(Studio, A, share, Object.assign({ notes: "A one.", now: "2026-11-08T07:00:00.000Z", teamKeys }, signed));
@@ -130,12 +139,12 @@ async function folderWorld(tag, o) {
   return { ud, projects, keyPath, keyDoc, share, own, A, B, tf, teamId, teamKey, teamKeys, idA: idOf(A), idB: idOf(B) };
 }
 const chooseOpts = (w, more) => Object.assign({ key: w.keyPath, passphrase: PASS, teamId: w.teamId, folder: w.share, work: w.share,
-  relay: null, elsewhere: [], teamKeys: w.teamKeys, userData: w.ud }, more || {});
+  relay: { rt: ON_RELAY.rt, url: ON_RELAY.url }, elsewhere: [], teamKeys: w.teamKeys, userData: w.ud }, more || {});
 const projectOf = (dir) => JSON.parse(fs.readFileSync(path.join(dir, "project.json"), "utf8"));
 
 /* A relay team for A, started as the shell starts one, with B published to a place of its own. */
 async function relayWorld(tag) {
-  const w = await folderWorld(tag);
+  const w = await placeWorld(tag);
   const C = await Studio.newProject(w.projects, "Gamma", [{ code: "en", name: "English" }]);
   const shelf = (await Studio.addTag(C.dir, "shelf", { en: "General" })).tag.id;
   await Studio.addCard(C.dir, shelf, "Gamma card", "The answer, in full.");
@@ -188,8 +197,8 @@ async function loadShell(ud, thread, more) {
   /* A Studio that works, as a lead's does (the gate refuses a closed channel of one that does not). */
   Object.assign(env, await seatEnv(ud, true, (more || {})), (more || {}));
   for (const k of Object.keys(env)) { was[k] = process.env[k]; process.env[k] = env[k]; }
-  const load = Module._load, before = new Set(Object.keys(nodeRequire.cache));
-  const dropCache = () => { delete nodeRequire.cache[main]; for (const k of Object.keys(nodeRequire.cache)) if (!before.has(k)) delete nodeRequire.cache[k]; };
+  const load = Module._load, before = cacheMark();
+  const dropCache = () => dropSince(before, main);
   Module._load = function (req) {
     if (req === "electron") return electron;
     if (req === "node:child_process" || req === "child_process") return cp;
@@ -208,8 +217,8 @@ async function loadShell(ud, thread, more) {
 const studioThread = (verb, ...a) => { if (typeof Studio[verb] === "function") return Studio[verb](...a); throw new Error("no verb " + verb); };
 
 // ---- the legs ----------------------------------------------------------------------------------------------------------------------
-await leg("tc1 on a folder team, B joins A's team: rev plus one listing both, the ring vouching both, B sealed at the root, B pointed at the share, the head naming both", async () => {
-  const w = await folderWorld("tc1");
+await leg("tc1 B joins A's team: rev plus one listing both, the ring vouching both, B sealed at the root, B pointed at the share, the head naming both", async () => {
+  const w = await placeWorld("tc1");
   const before = (await Team.readTeam(w.share)).team;
   const r = await Studio.chooseTeam(w.B, chooseOpts(w));
   const after = (await Team.heldTeam(w.share, { key: w.keyPath })).team;
@@ -219,7 +228,7 @@ await leg("tc1 on a folder team, B joins A's team: rev plus one listing both, th
   const name = Pub.fixedName(w.B, projectOf(w.B), w.idB, w.B);
   const sealedThere = !!name && Pub.holdsId(path.join(w.share, name), w.idB, w.teamKeys) && !Pub.holdsId(path.join(w.share, name), w.idB, {});
   const p = projectOf(w.B);
-  const pointed = path.resolve(p.folder) === path.resolve(w.share) && p.sealedTeam === w.teamId && !p.relay;
+  const pointed = path.resolve(p.folder) === path.resolve(w.share) && p.sealedTeam === w.teamId && !!p.relay && p.relay.rt === ON_RELAY.rt;
   const eds = Relay.editionsLed(w.share, after, w.teamKeys[w.teamId]).map((e) => e && e.catalog).sort();
   const head = eds.indexOf(w.idA) >= 0 && eds.indexOf(w.idB) >= 0;
   const ok = listed && vouched && sealedThere && pointed && head && r.carried === true;
@@ -242,7 +251,7 @@ await leg("tc2 on a relay mirror, B joins A's team: the ring inside the signed t
 });
 
 await leg("tc3 refused by its sentence with nothing written: has a team, another key's team, a Plain team, the id on another team, a same-named file", async () => {
-  const w = await folderWorld("tc3");
+  const w = await placeWorld("tc3");
   const look = () => snap({ share: w.share, b: w.B, own: w.own });
   const out = {};
   /* B has a team: its project names one. */
@@ -266,7 +275,6 @@ await leg("tc3 refused by its sentence with nothing written: has a team, another
   out.taken = await refusedBy(Studio.chooseTeam(w.B, chooseOpts(w)), "{FOLDER} already holds {FILE}, which is another catalog, so this catalog did not join") === true && look() === was;
   fs.renameSync(path.join(w.share, name), path.join(w.ud, "moved-aside.ec"));
   /* A Plain team: no catalog can choose it. */
-  /* Written by the fixture (was: Studio's Plain switch; it writes no folder team now, team-seal fh5). */
   const held0 = (await Team.heldTeam(w.share, { key: w.keyPath })).team;
   await Team.writeTeam(w.share, Team.withSealed(held0, false, null), { key: w.keyPath, passphrase: PASS });
   was = look();
@@ -294,7 +302,7 @@ await leg("tc4 through the shell: a handover under way, a team not kept here, pa
     { const was = look(); const r = await sh.ask("studio:team-choose", w.B, "t-0123456789abcdef");
       out.notKept = !!r && !!r.error && JSON.stringify(r).indexOf("This Studio does not lead that team as a sealed one") >= 0 && look() === was ? true : r; }
     Store.markRelay(w.tf, w.relayTeam, { lapse: { state: "read-only", until: Date.now() - 86400000, readOnly: Date.now() - 3600000, swept: Date.now() + 86400000 * 30, at: Date.now() } });
-    out.grant = await refusedWith("The relay licence for this team has ended");
+    out.grant = await refusedWith("The team's licence has ended");
     Store.markRelay(w.tf, w.relayTeam, { lapse: null });
     /* A licence the relay no longer accepts has its own line, the shell's, whether Studio is still fetching a new one or not. */
     const mainText = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
@@ -316,7 +324,7 @@ await leg("tc4 through the shell: a handover under way, a team not kept here, pa
 });
 
 await leg("tc5 a choose stopped after step 4 and after step 5, then pressed again, ends whole", async () => {
-  const w4 = await folderWorld("tc5a");
+  const w4 = await placeWorld("tc5a");
   let stop4 = false;
   try { await Studio.chooseTeam(w4.B, chooseOpts(w4, { stopAfter: 4 })); } catch (e) { stop4 = /step 4/.test(String(e && e.message)); }
   const mid4 = (await Team.heldTeam(w4.share, { key: w4.keyPath })).team;
@@ -326,7 +334,7 @@ await leg("tc5 a choose stopped after step 4 and after step 5, then pressed agai
   await Studio.chooseTeam(w4.B, chooseOpts(w4));
   const end4 = (await Team.heldTeam(w4.share, { key: w4.keyPath })).team;
   const whole4 = end4.rev === mid4.rev && fs.existsSync(path.join(w4.share, name4)) && projectOf(w4.B).sealedTeam === w4.teamId;
-  const w5 = await folderWorld("tc5b");
+  const w5 = await placeWorld("tc5b");
   let stop5 = false;
   try { await Studio.chooseTeam(w5.B, chooseOpts(w5, { stopAfter: 5 })); } catch (e) { stop5 = /step 5/.test(String(e && e.message)); }
   const name5 = Pub.fixedName(w5.B, projectOf(w5.B), w5.idB, w5.B);
@@ -339,7 +347,7 @@ await leg("tc5 a choose stopped after step 4 and after step 5, then pressed agai
 });
 
 await leg("962s5v writeTeam handed a team below the file's rev refuses it as stale and writes nothing, under this key file and under a copy of the key with no floor beside it", async () => {
-  const w = await folderWorld("s5v");
+  const w = await placeWorld("s5v");
   const old = (await Team.heldTeam(w.share, { key: w.keyPath })).team;
   await Team.writeTeam(w.share, Team.withExportsSealed(old, !old.exportsSealed), { key: w.keyPath, passphrase: PASS });
   const bytes = fs.readFileSync(Team.teamPath(w.share));
@@ -360,8 +368,135 @@ await leg("962s5v writeTeam handed a team below the file's rev refuses it as sta
   return ok;
 });
 
+await leg("962s5w writeTeam whose file another writer replaces between its read and its write refuses it as stale and leaves that writer's file standing", async () => {
+  const w = await placeWorld("s5w");
+  const old = (await Team.heldTeam(w.share, { key: w.keyPath })).team, at = Team.teamPath(w.share), was = fs.readFileSync(at);
+  /* The other writer's file: the next rev, signed by the lead, then the folder put back as it was read. */
+  await Team.writeTeam(w.share, Team.withExportsSealed(old, !old.exportsSealed), { key: w.keyPath, passphrase: PASS });
+  const theirs = fs.readFileSync(at);
+  fs.writeFileSync(at, was);
+  /* The lead's other computer, with no floor beside its key, writes from the copy it read; the other writer's file lands once that
+     read is taken, before the write. */
+  const away = path.join(w.ud, "other-computer");
+  fs.mkdirSync(away, { recursive: true });
+  const awayKey = path.join(away, Sign.KEY_FILE);
+  fs.copyFileSync(w.keyPath, awayKey);
+  const copy = (await Team.heldCopy(JSON.parse(JSON.stringify(old)), { key: awayKey })).team;
+  const tryWrite = async (land) => {
+    fs.writeFileSync(at, was);
+    const writing = Team.writeTeam(w.share, Team.withName(copy, "Harbour from the other computer"), { key: awayKey, passphrase: PASS });
+    if (land === "read") fs.writeFileSync(at, theirs);
+    let got = null;
+    try { await writing; got = "written"; } catch (e) { got = e && e.stale === true ? "stale" : String(e && e.message); }
+    return { got, standing: sha(fs.readFileSync(at)) === sha(theirs) };
+  };
+  /* Landed as its read is taken, and landed after its signing, just before its last look. */
+  const read = await tryWrite("read");
+  Team.landBeforeNextWrite(() => fs.writeFileSync(at, theirs), "last");
+  const last = await tryWrite("last");
+  const ok = read.got === "stale" && read.standing && last.got === "stale" && last.standing;
+  if (!ok) process.stderr.write("962s5w " + JSON.stringify({ read, last }) + NL);
+  return ok;
+});
+
+/* Another writer's file landing once, at the start of the next writeTeam (src/team.mjs landBeforeNextWrite): `change` is made on the
+   team the folder holds then, signed by `key`. `landed.n` counts the landings. */
+const landed = { n: 0 };
+const landOnce = (key, change) => Team.landBeforeNextWrite(async (folder) => {
+  const t = (await Team.heldTeam(folder, { key })).team;
+  await Team.writeTeam(folder, change(t), { key, passphrase: PASS });
+  landed.n++;
+});
+const teamAt = async (w, folder) => (await Team.heldTeam(folder || w.share, { key: w.keyPath })).team;
+function rawKeys() {
+  const p = crypto.generateKeyPairSync("ed25519"), b = crypto.generateKeyPairSync("x25519");
+  const key = Buffer.from(p.publicKey.export({ format: "jwk" }).x, "base64url").toString("hex");
+  return { id: Engine.joinRules().branchIdOf(key), key, box: Buffer.from(b.publicKey.export({ format: "jwk" }).x, "base64url").toString("hex") };
+}
+
+await leg("962s5x the lead's Rename, Sharing and Exports, each meeting another writer's file once between its read and its write, read the team again and land on top of it: both changes stand", async () => {
+  const w = await placeWorld("s5x"), o = { teamKeys: w.teamKeys, userData: w.ud };
+  const n0 = landed.n, out = {};
+  landOnce(w.keyPath, (t) => Team.withSharing(t, false));
+  await Studio.setTeamName(w.A, w.keyPath, "Harbour lamps", PASS, o);
+  let t = await teamAt(w);
+  out.rename = t.name === "Harbour lamps" && t.sharing === "off";
+  landOnce(w.keyPath, (x) => Team.withName(x, "Harbour lights"));
+  await Studio.setTeamSharing(w.A, w.keyPath, true, PASS, o);
+  t = await teamAt(w);
+  out.sharing = t.name === "Harbour lights" && t.sharing !== "off";
+  const sealedWas = t.exportsSealed;
+  landOnce(w.keyPath, (x) => Team.withName(x, "Harbour beacons"));
+  await Studio.setTeamExports(w.A, w.keyPath, !sealedWas, PASS, o);
+  t = await teamAt(w);
+  out.exports = t.name === "Harbour beacons" && t.exportsSealed === !sealedWas;
+  out.landed = landed.n - n0 === 3;
+  const ok = Object.values(out).every((v) => v === true);
+  if (!ok) process.stderr.write("962s5x " + JSON.stringify(out) + NL);
+  return ok;
+});
+
+await leg("962s5y a removal meeting another writer's rename lands on top of it at the next key number, the rename standing; one meeting a move to the key number kept for it is refused as stale, that file standing", async () => {
+  const out = {};
+  for (const [tag, move] of [["s5y", false], ["s5y-key", true]]) {
+    const w = await placeWorld(tag), x = rawKeys(), y = rawKeys();
+    const base = await teamAt(w);
+    await Team.writeTeam(w.share, Team.withDesk(Team.withDesk(base, x, "Desk X"), y, "Desk Y"), { key: w.keyPath, passphrase: PASS });
+    const n0 = landed.n;
+    if (!move) landOnce(w.keyPath, (t) => Team.withName(t, "Harbour lamps"));
+    const nextKey = crypto.randomBytes(32);
+    if (move) {
+      Team.landBeforeNextWrite(async (folder) => {
+        const t = (await Team.heldTeam(folder, { key: w.keyPath })).team;
+        const moved = await Team.newEpoch(t, { key: w.keyPath, secret: PASS });
+        await Team.writeTeam(folder, moved.team, { key: w.keyPath, passphrase: PASS });
+        landed.n++;
+      });
+    }
+    let got = null;
+    try { await Studio.removeMember(w.A, w.keyPath, w.teamId, x.id, PASS, { confirm: true, teamKeys: w.teamKeys, nextKey, nextEpoch: base.epoch + 1, userData: w.ud }); got = "removed"; }
+    catch (e) { got = e && e.stale ? "stale" : String(e && e.message); }
+    const t = await teamAt(w), on = (d) => t.roster.some((e) => e && e.desk && e.desk.id === d.id);
+    if (!move) out.reapplied = got === "removed" && t.epoch === base.epoch + 1 && !on(x) && on(y) && t.name === "Harbour lamps" && landed.n - n0 === 1;
+    else out.sameKey = got === "stale" && t.epoch === base.epoch + 1 && on(x) && on(y) && landed.n - n0 === 1;
+    out[tag] = { got, epoch: t.epoch, base: base.epoch, x: on(x), y: on(y), name: t.name || null, landed: landed.n - n0 };
+  }
+  const ok = out.reapplied === true && out.sameKey === true;
+  if (!ok) process.stderr.write("962s5y " + JSON.stringify(out) + NL);
+  return ok;
+});
+
+await leg("962s5z a handover meeting a change the old lead's key landed reads the team again and hands that file on: the new lead, the change standing", async () => {
+  const w = await relayWorld("s5z");
+  const newKey = path.join(w.ud, "new-key.json");
+  fs.writeFileSync(newKey, JSON.stringify(await Sign.makeKeyFile({ passphrase: PASS }), null, 1) + NL);
+  const fresh = Sign.readKeyFile(newKey), n0 = landed.n;
+  landOnce(w.keyPath, (t) => Team.withName(t, "Harbour lamps"));
+  await Studio.handoverTeam(w.C, { key: newKey, passphrase: PASS, oldKey: w.keyPath, oldPassphrase: PASS, folder: w.mirror, projectsRoot: w.projects,
+    userData: w.ud, teamKeys: w.teamKeys });
+  const t = (await Team.heldTeam(w.mirror, { key: newKey })).team;
+  const ok = !!t && t.lead.public === fresh.public && t.name === "Harbour lamps" && landed.n - n0 === 1;
+  if (!ok) process.stderr.write("962s5z " + JSON.stringify({ held: !!t, lead: !!t && t.lead.public === fresh.public, name: t && t.name, landed: landed.n - n0 }) + NL);
+  return ok;
+});
+
+await leg("962s5j a catalog joining the team, and one leaving it, each meeting another writer's file once, read the team again and land on top of it: the catalog listed, then not, the other writer's names standing", async () => {
+  const w = await placeWorld("s5j"), n0 = landed.n;
+  landOnce(w.keyPath, (t) => Team.withName(t, "Harbour lamps"));
+  await Studio.chooseTeam(w.B, chooseOpts(w));
+  const joined = await teamAt(w);
+  landOnce(w.keyPath, (t) => Team.withName(t, "Harbour lights"));
+  await Studio.leaveTeam(w.B, chooseOpts(w, { root: w.projects }));
+  const left = await teamAt(w);
+  const out = { joined: joined.catalogs.indexOf(w.idB) >= 0 && joined.name === "Harbour lamps",
+    left: left.catalogs.indexOf(w.idB) < 0 && left.catalogs.indexOf(w.idA) >= 0 && left.name === "Harbour lights", landed: landed.n - n0 === 2 };
+  const ok = Object.values(out).every((v) => v === true);
+  if (!ok) process.stderr.write("962s5j " + JSON.stringify(out) + NL);
+  return ok;
+});
+
 await leg("1013sw1 the lead's switch for sharing cards: off writes sharing off into the signed team file, on takes the field out, a team file with no field reads on and its bytes do not change", async () => {
-  const w = await folderWorld("sw1");
+  const w = await placeWorld("sw1");
   const o = { teamKeys: w.teamKeys };
   const strip = (t) => { const x = JSON.parse(JSON.stringify(t)); delete x.sig; delete x.rev; delete x.sharing; delete x.recovery; return x; };
   const was = (await Team.heldTeam(w.share, { key: w.keyPath })).team;
@@ -394,7 +529,7 @@ await leg("962s5k a handover writes relay.lead into every library project of the
 });
 
 await leg("tc6 a publish from the screen runs inside the team's lock and writes no team file (was: it wrote the team file inside the lock and kept it as teams.json's entry.file)", async () => {
-  const w = await folderWorld("tc6", { quietA: true });
+  const w = await placeWorld("tc6", { quietA: true });
   signedIn(w.ud);
   const sh = await loadShell(w.ud, studioThread);
   try {
@@ -414,7 +549,7 @@ await leg("tc6 a publish from the screen runs inside the team's lock and writes 
     await act;
     const r = await pub;
     const revs = revsNow();
-    /* The publish writes no team file at a shared folder any more (the folder team's removal), so the team file stays at its rev and the
+    /* The publish writes no team file, so the team file stays at its rev and the
        page is handed none (was: the file it wrote was kept as teams.json's entry.file, at a rev above 1). */
     const hidden = !!r && r.teamWritten === undefined;
     const ok = waited && !!r && !r.error && !r.refused && Math.max(...revs) === 1 && hidden;
@@ -424,7 +559,7 @@ await leg("tc6 a publish from the screen runs inside the team's lock and writes 
 });
 
 await leg("tc7 a team file at the catalog's own place that cannot be read refuses the choose, the target team and the project unchanged", async () => {
-  const w = await folderWorld("tc7");
+  const w = await placeWorld("tc7");
   /* A team file that will not read: a folder in its place, so reading it throws as an unreadable file does. */
   fs.mkdirSync(path.join(w.own, "etiuda-team.json"), { recursive: true });
   const was = snap({ share: w.share, b: w.B });
@@ -435,7 +570,7 @@ await leg("tc7 a team file at the catalog's own place that cannot be read refuse
 });
 
 await leg("tc8 writeTeam refuses to write over a team file it cannot read, and leaves it there", async () => {
-  const w = await folderWorld("tc8");
+  const w = await placeWorld("tc8");
   const t = (await Team.heldTeam(w.share, { key: w.keyPath })).team;
   const odd = path.join(w.ud, "odd-place");
   fs.mkdirSync(path.join(odd, "etiuda-team.json"), { recursive: true });
@@ -447,8 +582,8 @@ await leg("tc8 writeTeam refuses to write over a team file it cannot read, and l
   return ok;
 });
 
-await leg("tc9 on a folder team, the choose writes no head: none stood before and none stands after, and the catalog is still carried (was: the head named the joining catalog at the choose)", async () => {
-  const w = await folderWorld("tc9");
+await leg("tc9 the choose writes no head: none stood before and none stands after, and the catalog is still carried", async () => {
+  const w = await placeWorld("tc9");
   const headIds = () => { try { return (JSON.parse(fs.readFileSync(path.join(w.share, Relay.HEAD_NAME), "utf8")).editions || []).map((e) => e.catalog).sort(); } catch { return null; } };
   const before = headIds();
   const r = await Studio.chooseTeam(w.B, chooseOpts(w));
@@ -506,7 +641,7 @@ async function genuineDeskFile() {
   return { doc, deskId: id };
 }
 await leg("tc1015a a team catalog made from a member's desk file is listed in `adopted` as {catalog, desk, sha256 of the original}, signed, whole and heeded by the pinned engine as without it, its lineage and listing answers unmoved; a catalog not made from one adds no entry", async () => {
-  const w = await folderWorld("tc1015a");
+  const w = await placeWorld("tc1015a");
   const E = Engine, T = Engine.teamRules();
   const beforeText = fs.readFileSync(Team.teamPath(w.share), "utf8");
   const { doc, deskId } = await genuineDeskFile();
@@ -562,6 +697,13 @@ await leg("tc1015a a team catalog made from a member's desk file is listed in `a
 // ---- plants, each proved in a scratch copy ----------------------------------------------------------------------------------------
 const PLANTS = [
   ["stale-team", "src/team.mjs", "962s5v", "  if (false)"],
+  ["stale-team-landed", "src/team.mjs", "962s5w", "  if (false)"],
+  ["stale-team-early", "src/team.mjs", "962s5z", "  ;"],
+  ["team-write-again", "src/studio.mjs", "962s5x", "  catch (e) { throw e; }"],
+  ["team-write-same-key", "src/studio.mjs", "962s5y", "      ;"],
+  ["stale-team-epoch", "src/team.mjs", "962s5y", "  ;"],
+  ["seal-after-stale-kept", "src/studio.mjs", "962s5y", "    if (true) {"],
+  ["handover-was", "src/studio.mjs", "962s5z", "  const written = (await writeTeam(folder, teamDoc, { key: opts.key, passphrase: opts.passphrase })).team;"],
   ["with-catalog-ring", "src/team.mjs", "tc2", "    ;"],
   ["choose-has-team", "src/studio.mjs", "tc3", "  ;"],
   ["choose-elsewhere", "src/studio.mjs", "tc3", "  ;"],

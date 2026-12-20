@@ -181,7 +181,13 @@ async function main() {
     nsh.indexOf("etiuda-files.ini") > -1 ? ["etiudaAsideList", "etiudaListWalkFunction"] : []).concat(
     /* From engine 72e41b41, whose installer gives each step that ends a run its own code and leaves a failure log in the temp folder:
        the two probes that read Windows' code for the step, and the log's macro. Was: those above. Now, for such a pin: those and these three. */
-    nsh.indexOf("!macro etiudaFailLog") > -1 ? ["etiudaProbeMake", "etiudaProbeOpen", "etiudaFailLog"] : []);
+    nsh.indexOf("!macro etiudaFailLog") > -1 ? ["etiudaProbeMake", "etiudaProbeOpen", "etiudaFailLog"] : []).concat(
+    /* From engines d0a94a61 and f5894d5b, whose all-users install gives the folders it makes to Administrators: the hand-over, and
+       the test of a folder this run made. From engine 701338e8, the hand-off of other accounts' per-user copies: its three macros. */
+    nsh.indexOf("!macro etiudaOwnAdmins") > -1 ? ["etiudaMadeThisRun", "etiudaOwnAdmins"] : []).concat(
+    nsh.indexOf("!macro etiudaHandoffRun") > -1 ? ["etiudaHandoffSet", "etiudaHandoffClear", "etiudaHandoffRun"] : []).concat(
+    /* A pin whose installer catches a run NSIS ends itself: the macro customHeader compiles .onInstFailed and etiudaUserAbort from. */
+    nsh.indexOf("!macro etiudaCatchAllFunctions") > -1 ? ["etiudaCatchAllFunctions"] : []);
   const INCLUDED_HOOKS = HOOKS.concat(SWAP_HOOKS);
   /* From engine 86c4cf78 the desk's turning block also defines the one-Setup guard and the two files-page hooks that stop the turning
      while a section runs. Was: the six. Now, for such a pin: those and these three, none of them in the cut. */
@@ -190,17 +196,25 @@ async function main() {
     /* From engine ed3ac19f the desk's turning block also defines its Finish page, the template's own with a LEAVE that stops the turning
        timer before the Run step. Was: those above. Now, for such a pin: those and this one, not in the cut; Studio's own is
        packaging/installer-pages.nsh's. */
-    nsh.indexOf("!macro customFinishPage") > -1 ? ["customFinishPage"] : []);
+    nsh.indexOf("!macro customFinishPage") > -1 ? ["customFinishPage"] : []).concat(
+    /* A pin whose uninstaller clears the desk's data in the profile of the person who started it: both macros stand by the turning block,
+       and only the desk's data step, which Studio's OWN_UNINSTALL_DATA_STEP leaves out, names them. Not in the cut. */
+    nsh.indexOf("!macro etiudaDeskDataRun") > -1 ? ["etiudaDeskDataClear", "etiudaDeskDataRun"] : []);
   const KNOWN = INCLUDED_HOOKS.concat(DESK);
   const run = bodyOf(hookText, "customCheckAppRunning") || [];
   const kills = run.filter(l => /taskkill/i.test(l));
   const runOk = kills.length === 1 && kills[0].indexOf('/IM "${APP_EXECUTABLE_FILENAME}"') > -1 && !/\s\/F\b/i.test(kills[0])
     && run.filter(l => /IMAGENAME eq/i.test(l)).every(l => l.indexOf("IMAGENAME eq ${APP_EXECUTABLE_FILENAME}") > -1);
   const rm = bodyOf(hookText, "customRemoveFiles") || [];
-  /* The folder goes through the pin's walk (un.etiudaRemoveTree), which removes a link as itself, not RMDir /r. */
-  const rmAt = rm.indexOf("Push $INSTDIR");
-  const rmOk = rmAt > 0 && rm[rmAt + 1] === "Call un.etiudaRemoveTree" && !rm.some(l => /^RMDir\b/i.test(l))
-    && /^\$\{IfNot\} \$\{isUpdated\}/.test(rm[0] || "") && rm.indexOf("${EndIf}") > rmAt;
+  /* The folder goes through the pin's walk (un.etiudaRemoveTree), which removes a link as itself, not RMDir /r, inside a fresh
+     install's own guard with nothing but SetOutPath before it there. A pin may clear what a run left beside the folder first
+     (un.etiudaBesideClear), under a guard of its own. */
+  const fresh = l => /^\$\{IfNot\} \$\{isUpdated\}/.test(l || "");
+  const rmAt = rm.findIndex((l, i) => l === "Push $INSTDIR" && rm[i + 1] === "Call un.etiudaRemoveTree");
+  const rmGuard = rmAt < 0 ? -1 : rm.slice(0, rmAt).map(fresh).lastIndexOf(true);
+  const besideOk = rm.every((l, i) => l !== "Call un.etiudaBesideClear" || (rm[i - 1] === "Push $INSTDIR" && fresh(rm[i - 2])));
+  const rmOk = rmAt > 0 && rmGuard > -1 && rm.slice(rmGuard + 1, rmAt).every(l => /^SetOutPath\b/.test(l)) && besideOk
+    && !rm.some(l => /^RMDir\b/i.test(l)) && rm.indexOf("${EndIf}", rmAt) > rmAt;
   const un = bodyOf(hookText, "customUnInstall") || [];
   /* A block's own !endif, counted by depth: the guard holds blocks of its own (!ifndef ETIUDA_EC_EXT), whose !endif comes first. */
   const endOf = (u, at) => { if (at < 0) return -1; let d = 0; for (let i = at; i < u.length; i++) {

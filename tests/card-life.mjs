@@ -10,13 +10,16 @@ import { publishFull, editionsIn, archivedCatalog, ARCHIVE, DRAFT_FILE, PROJECT_
 import * as S from "../src/studio.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { buildProject } from "./card-life-fixture.mjs";
+import { copyPlants } from "./plant-copy.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
+const SELF = fileURLToPath(import.meta.url);
 const SCRATCH = path.join(ROOT, "scratch", "card-life");
-const EXPECTED = 49;
+const EXPECTED = 64;
 
-let asserted = 0, failed = 0;
+let asserted = 0, failed = 0, skipped = 0;
+const skip = (line) => { skipped++; process.stdout.write("  skip " + line + "\n"); };
 function check(cond, line) {
   asserted++;
   if (cond) process.stdout.write("  ok   " + line + "\n");
@@ -37,6 +40,8 @@ function treeHash(dir) {
   walk(dir);
   return out.join("\n");
 }
+
+const copy9 = (v) => JSON.parse(JSON.stringify(v));
 
 async function main(argv) {
   clearScratch(SCRATCH);
@@ -77,29 +82,32 @@ async function main(argv) {
   check(res.card.retired === undefined && !("retired" in draftOf(dir).cards.find(c => c.id === ids.charlie)),
     "cl1e Restore takes the key off the card, and does not write `retired: false`, which the engine refuses");
   const none = await refusal(S.retireCard(dir, "c-nobody"));
-  check(none && none.said && /^no card/.test(none.said.frame),
+  check(none && none.said && /^no reply/.test(none.said.frame),
     "cl1f CONTROL: a card that is not there is refused, in a frame, and nothing is written");
   await S.retireCard(dir, ids.charlie);                    /* back to retired: rev 13's state */
 
   /* ---- 2. DELETE, AND UNDO ------------------------------------------------------------------- */
 
+  const bytesClean = fs.readFileSync(path.join(dir, DRAFT_FILE));
+  const shelf = draftOf(dir).tags.find(t => t.kind === "shelf").id;
+  const unpub = (await S.addCard(dir, shelf, "Bravo, shorter", "Unpublished body.")).card.id;
   const bytes0 = fs.readFileSync(path.join(dir, DRAFT_FILE));
   const order0 = draftOf(dir).cards.map(c => c.id);
-  const del = await S.deleteCard(dir, ids.bravo);
+  const del = await S.deleteCard(dir, unpub);
   check(del.deleted === true && del.undoable === true && del.title === "Bravo, shorter"
-        && draftOf(dir).cards.every(c => c.id !== ids.bravo),
+        && draftOf(dir).cards.every(c => c.id !== unpub),
     "cl2a Delete answers that it can be taken back and with the title the bar will say");
   const undone = await S.undoDelete(dir);
   check(Buffer.compare(fs.readFileSync(path.join(dir, DRAFT_FILE)), bytes0) === 0
-        && undone.undone === true && undone.card.id === ids.bravo,
+        && undone.undone === true && undone.card.id === unpub,
     "cl2b delete then Undo: the draft is byte for byte what it was before the delete (" + bytes0.length + " bytes)");
   check(draftOf(dir).cards.map(c => c.id).join() === order0.join()
-        && undone.at === order0.indexOf(ids.bravo),
+        && undone.at === order0.indexOf(unpub),
     "cl2c the card is back at the place it stood, which the answer names: " + undone.at);
   const nothing = await refusal(S.undoDelete(dir));
-  check(nothing && nothing.said && /no longer remembers the deleted card/.test(nothing.said.frame),
+  check(nothing && nothing.said && /no longer remembers the deleted reply/.test(nothing.said.frame),
     "cl2d CONTROL: Undo twice is refused, in a frame: the card is not put back a second time");
-  await S.deleteCard(dir, ids.charlie);
+  await S.deleteCard(dir, unpub);
   await S.saveCard(dir, ids.delta, { note: { en: "A note typed after the delete." } });
   const bytes1 = fs.readFileSync(path.join(dir, DRAFT_FILE));
   const late = await refusal(S.undoDelete(dir));
@@ -107,12 +115,13 @@ async function main(argv) {
         && Buffer.compare(fs.readFileSync(path.join(dir, DRAFT_FILE)), bytes1) === 0,
     "cl2e once anything else changes the draft Undo is refused, in a frame, and writes nothing");
   fs.writeFileSync(path.join(dir, DRAFT_FILE), bytes0);        /* the project as it was, for 2f */
-  const dA = await S.deleteCard(dir, ids.alpha), dB = await S.deleteCard(dir, ids.bravo);
+  const unpub2 = (await S.addCard(dir, shelf, "Unpublished 2", "Body 2.")).card.id;
+  const dA = await S.deleteCard(dir, unpub), dB = await S.deleteCard(dir, unpub2);
   const back = await S.undoDelete(dir);
-  check(dA.deleted && dB.deleted && back.card.id === ids.bravo
-        && draftOf(dir).cards.every(c => c.id !== ids.alpha) && draftOf(dir).cards.some(c => c.id === ids.bravo),
+  check(dA.deleted && dB.deleted && back.card.id === unpub2
+        && draftOf(dir).cards.every(c => c.id !== unpub) && draftOf(dir).cards.some(c => c.id === unpub2),
     "cl2f two deletes in a row: Undo puts back the last one only, and the first stays deleted");
-  fs.writeFileSync(path.join(dir, DRAFT_FILE), bytes0);        /* and again, for what follows */
+  fs.writeFileSync(path.join(dir, DRAFT_FILE), bytesClean);        /* and again, for what follows */
 
 
   /* ---- 3. A DUPLICATE ------------------------------------------------------------------------ */
@@ -209,7 +218,7 @@ async function main(argv) {
   const un = await refusal(S.restoreText(dir, ids.bravo, "1999-01-01"));
   const nocard = await refusal(S.restoreText(dir, "c-nobody", published[4]));
   check(un && un.said && /has no revision/.test(un.said.frame) && nocard && nocard.said
-        && /holds no card/.test(nocard.said.frame),
+        && /holds no reply/.test(nocard.said.frame),
     "cl5e CONTROL: an edition that is not there, and a card the edition does not hold, are refused in frames");
   check(lintCatalog(draftOf(dir)).errors.length === 0, "cl5f the draft after it is a catalog the pinned lint reads");
 
@@ -224,7 +233,7 @@ async function main(argv) {
   const cmp = await S.diffCardEditions(dir, ids.bravo, published[4], published[9]);
   const whole = await S.diffEditions(dir, published[4], published[9]);
   check(!cmp.same && cmp.rows.length >= 1
-        && cmp.rows.every(r => r.what.indexOf(ids.bravo) >= 0) && cmp.rows.some(r => /body\.en/.test(r.what)),
+        && cmp.rows.every(r => r.what.indexOf(ids.bravo) >= 0) && cmp.rows.some(r => /text\.en/.test(r.what)),
     "cl6a the comparison of rev 4 and rev 9 for a card has rows for that card alone, the body among them: "
     + JSON.stringify(cmp.rows.map(r => r.what)));
   check(whole.rows.length > cmp.rows.length && whole.rows.some(r => r.what.indexOf(ids.delta) >= 0),
@@ -313,9 +322,130 @@ async function main(argv) {
     "cl7i the next publish sends rev 4's content as a new edition, rev " + out7.rev + " after rev 15, and every earlier"
     + " edition's files stay as they were");
 
-  process.stdout.write("\ncard-life  " + asserted + " assertion(s), " + failed + " failure(s)\n");
-  if (asserted !== EXPECTED) {
-    process.stderr.write("card-life  expected " + EXPECTED + " assertions, ran " + asserted + "\n");
+  /* ---- 8. AN IMPORT ACCEPTED AFTER A ROLLBACK, AND THE ROLLBACK UNDONE ------------------------- */
+
+  /* Accepting an imported card after a rollback is a change made after it: the rollback's Undo either counts it, so the page
+     asks before the drop, or keeps the card. */
+  const roll8 = await S.restoreEdition(dir, published[4]);
+  const csv8 = path.join(SCRATCH, "incoming.csv");
+  fs.writeFileSync(csv8, "title,body\nIncoming card,A card the sheet brings in.\n", "utf8");
+  const into8 = await S.importLand(root, csv8, {}, dir);
+  const queue8 = await S.openProposal(dir, into8.file);
+  const ticks8 = {};
+  (queue8.changes || []).forEach(c => { if (!c.decided) ticks8[c.key] = "accept"; });
+  const took8 = await S.decideProposal(dir, into8.file, ticks8, "The lead", null);
+  const incoming = () => draftOf(dir).cards.find(c => c.title && c.title.en === "Incoming card");
+  const accepted8 = !!(took8 && took8.ok && incoming());
+  const entry8 = (await S.changesSince(dir)).list.find(e => e.did && e.did.kind === "rollback");
+  const later8 = entry8 ? entry8.later : null;
+  const undo8 = entry8 && !later8 ? await S.undoChange(dir, entry8.n).catch(e => ({ error: String(e && e.message || e) })) : null;
+  check(!!roll8 && accepted8 && !!entry8 && (later8 > 0 || !!incoming()),
+    "cl8a a card accepted from an import after a rollback is counted after the rollback, so its Undo asks first, or the Undo keeps"
+    + " the card: " + JSON.stringify({ accepted8, later8, undone: !!undo8 && !undo8.error, kept: !!incoming() }));
+
+  /* ---- 9. WHAT CHANGES AND THE ARCHIVE SAY AFTER A PUBLISH ---------------------------------------- */
+
+  /* The note for the desks is the edition's own, never a change of the draft that Changes could offer to undo. */
+  const share8 = path.join(SCRATCH, "share");
+  fs.mkdirSync(share8, { recursive: true });
+  const lang8 = draftOf(dir).langs[0].code;
+  S.setPublishFolder(dir, share8);
+  await S.publishProject(dir, { notes: "With a note for the desks.", leadNotes: { [lang8]: "A note for the desks." },
+    now: "2026-09-27T10:00:00.000Z" });
+  const listed8 = (await S.changesSince(dir)).list;
+  check(listed8.length === 0,
+    "cl8c right after a publish with a note for the desks, Changes lists nothing: "
+    + JSON.stringify(listed8.map(e => (e.other ? e.other.keys : []).concat(e.cards.map(c => c.id)))));
+
+  /* Intent order is content (the desk links an intent by position), so two editions that differ only in it differ. */
+  const r1 = (await S.addTag(dir, "request", { [lang8]: "Where is my order" })).tag.id;
+  const r2 = (await S.addTag(dir, "request", { [lang8]: "How do I pay" })).tag.id;
+  const ordered = await S.publishProject(dir, { notes: "Two intents.", now: "2026-09-28T10:00:00.000Z" });
+  await S.moveTag(dir, r2, -1);
+  const reordered = await S.publishProject(dir, { notes: "The intents swapped.", now: "2026-09-29T10:00:00.000Z" });
+  const swapped = archivedCatalog(dir, reordered.edition).tags.filter(t => t.kind === "request").map(t => t.id);
+  const cmp8 = await S.diffEditions(dir, ordered.edition, reordered.edition);
+  check(swapped.indexOf(r2) < swapped.indexOf(r1) && cmp8.lines.some(l => !/^header +(date|rev) /.test(l)),
+    "cl8d two editions whose only difference is the order of two intents show a line for it beside their rev and date: "
+    + JSON.stringify({ order: swapped.filter(id => id === r1 || id === r2), same: cmp8.same, lines: cmp8.lines }));
+
+  /* ---- 10. RESTORE THIS TEXT OVER LATER LANGUAGES ------------------------------------------------ */
+
+  /* Only what the revision held is put back: a text in a language it had none in is later work, and a language taken off since stays off. */
+  const dir9 = (await S.newProject(root, "Later languages", [{ code: "en", name: "English" }, { code: "pl", name: "Polish" }])).dir;
+  const shelf9 = (await S.addTag(dir9, "shelf", { en: "General", pl: "Ogolne" })).tag.id;
+  const id9 = (await S.addCard(dir9, shelf9, "Lamp", "Lit at dusk.")).card.id, half9 = (await S.addCard(dir9, shelf9, "Rope", "In the shed.")).card.id;
+  await S.saveCard(dir9, id9, { title: { pl: "Lampa" }, replies: { shape: "steps", blocks: [{ text: { en: "Light it.", pl: "Zapal." } }, { text: { en: "Hang it.", pl: "Zawies." } }] } });
+  const was9 = copy9(draftOf(dir9).cards.find(c => c.id === id9));
+  await publishFull({ project: dir9, notes: "First.", now: "2026-09-10T10:00:00.000Z" });
+  const ed9 = editionsIn(dir9)[0], card9 = (id) => draftOf(dir9).cards.find(c => c.id === id);
+  await S.addLang(dir9, "de");
+  await S.saveCard(dir9, id9, { title: { en: "Lamp two", pl: "Lampa dwa", de: "Lampe" },
+    replies: { shape: "plain", blocks: [{ text: { en: "Lit at noon.", pl: "O dwunastej.", de: "Mittags." } }] } });
+  await S.saveCard(dir9, half9, { title: { pl: "Lina" },
+    replies: { shape: "steps", blocks: [{ text: { en: "On the quay.", pl: "W szopie." } }, { text: { en: "Tie it.", pl: "Zwiaz." } }] } });
+  await S.restoreText(dir9, id9, ed9);
+  await S.restoreText(dir9, half9, ed9);
+  const back9 = card9(id9), rope9 = card9(half9);
+  check(F.canonical(back9.title) === F.canonical(Object.assign({}, was9.title, { de: "Lampe" })) && back9.body.en === was9.body.en && back9.body.pl === was9.body.pl
+      && back9.body.de === "[step]\nMittags." && back9.bodyShape === "steps" && rope9.body.en === "In the shed." && rope9.body.pl === "W szopie.\n\nZwiaz." && !/steps|alts/.test(String(rope9.bodyShape)) && rope9.title.pl === "Lina",
+    "cl9a Restore this text puts back every language the revision held a text in and leaves the translations written since, the shape the revision's and theirs with it: "
+    + JSON.stringify({ title: back9.title, body: back9.body, shape: back9.bodyShape, rope: rope9.body }));
+  await S.removeLang(dir9, "pl", { confirm: true });
+  await S.restoreText(dir9, id9, ed9);
+  const off9 = card9(id9);
+  check(!("pl" in off9.title) && !("pl" in off9.body) && off9.body.en === was9.body.en && off9.body.de === "[step]\nMittags.",
+    "cl9b a language taken off the catalog since does not come back with the text: " + JSON.stringify(Object.keys(off9.body)));
+
+  /* Alternatives are one or another, never all: kept in a language the revision had none in, they give the one text, or the one step, their
+     first alone, with no label in it. */
+  const dir10 = (await S.newProject(root, "Later alternatives", [{ code: "en", name: "English" }, { code: "pl", name: "Polish" }])).dir;
+  const shelf10 = (await S.addTag(dir10, "shelf", { en: "General", pl: "Ogolne" })).tag.id;
+  const one10 = (await S.addCard(dir10, shelf10, "Greeting", "Good day.")).card.id, step10 = (await S.addCard(dir10, shelf10, "Mooring", "")).card.id;
+  await S.saveCard(dir10, step10, { replies: { shape: "steps", blocks: [{ text: { en: "Slow down." } }, { text: { en: "Tie up." } }] } });
+  await publishFull({ project: dir10, notes: "First.", now: "2026-09-10T10:00:00.000Z" });
+  const alts10 = { shape: "alts", blocks: [["Hello.", "Witaj.", "Cieplo"], ["Hi.", "Czesc.", ""], ["Morning.", "Dzien dobry.", ""]].map(([en, pl, label]) => ({ text: { en, pl }, label: label ? { pl: label } : {} })) };
+  for (const id of [one10, step10]) { await S.saveCard(dir10, id, { title: { pl: "Tytul" }, replies: alts10 }); }
+  const before10 = [one10, step10].map(id => draftOf(dir10).cards.find(c => c.id === id).body.pl), ed10 = editionsIn(dir10)[0];
+  for (const id of [one10, step10]) await S.restoreText(dir10, id, ed10);
+  const after10 = [one10, step10].map(id => draftOf(dir10).cards.find(c => c.id === id).body.pl);
+  check(before10.every(b => b.startsWith("[alt:Cieplo]\nWitaj.") && b.includes("Dzien dobry.")) && after10[0] === "Witaj." && after10[1] === "[step]\nWitaj.",
+    "cl9c alternatives kept under a restored single text, or under restored steps, give their first alone and no label, never one after another: " + JSON.stringify(after10));
+
+  /* ---- 11. A RESTORE'S UNDO OVER A CHANGE THE LIST COULD NOT TAKE --------------------------------- */
+
+  /* The Undo puts the whole draft back, so a later change no list shows would go with nobody told: it is refused until the person says yes. */
+  const file11 = path.join(dir10, "changes.json"), bytes11 = () => fs.readFileSync(path.join(dir10, "draft.json"), "utf8");
+  await S.restoreEdition(dir10, ed10);
+  fs.renameSync(file11, file11 + ".aside"); fs.mkdirSync(file11);
+  const missed11 = await S.saveCard(dir10, one10, { body: { en: "Written after the restore." } });
+  fs.rmdirSync(file11); fs.renameSync(file11 + ".aside", file11);
+  const roll11 = (await S.changesSince(dir10)).list.find(e => e.did && e.did.kind === "rollback"), held11 = bytes11();
+  const no11 = await S.undoChange(dir10, roll11.n).then(() => null, e => String(e && e.message || e)), same11 = bytes11() === held11;
+  const yes11 = same11 && await S.undoChange(dir10, roll11.n, null, true).then(r => r.undone === roll11.n, () => false);
+  check(missed11.unlisted === true && roll11.unlisted === true && roll11.later === 0 && !!no11 && same11 && held11.includes("Written after the restore.") && yes11,
+    "cl10a a restore's Undo is refused, the draft unchanged, while the draft holds a later change its list could not take, and goes on the yes: "
+    + JSON.stringify({ missed: missed11.unlisted, row: [roll11.later, roll11.unlisted], refused: no11, same: same11, yes: yes11 }));
+
+  /* ---- PLANTS: each deciding line made void in a scratch copy turns its own leg red ------------------------------------- */
+  copyPlants({
+    root: ROOT, self: SELF, label: "card-life", onlyVar: "CARD_LIFE_ONLY", check, skip, timeout: 240000,
+    plants: [
+      { mark: "cl-accept-journal", leg: "cl8a", rel: "src/studio.mjs", line: "  void 0;" },
+      { mark: "cl-restore-later", leg: "cl9a", rel: "src/studio.mjs", line: "      if (was[f]) card[f] = JSON.parse(JSON.stringify(was[f]));" },
+      { mark: "cl-first-alt", leg: "cl9c", rel: "src/studio.mjs", line: "    one = texts.join(\"\\n\\n\");" },
+      { mark: "cl-undo-unlisted", leg: "cl10a", rel: "src/studio.mjs", line: "      if (!rawRoll)" },
+      { mark: "cl-restore-off", leg: "cl9b", rel: "src/studio.mjs", line: "    const on = () => true;" },
+      { mark: "not-other-notes", leg: "cl8c", rel: "src/studio.mjs",
+        line: 'const NOT_OTHER = new Set(["cards", "facts", "hash", "sig", "rev", "date", "evaluation"]);' },
+      { mark: "diff-request-order", leg: "cl8d", rel: "src/diff.mjs",
+        line: "  const order = null;" },
+    ],
+  });
+
+  process.stdout.write("\ncard-life  " + asserted + " assertion(s), " + skipped + " skipped, " + failed + " failure(s)\n");
+  if (asserted + skipped !== EXPECTED) {
+    process.stderr.write("card-life  expected " + EXPECTED + " assertions, ran " + (asserted + skipped) + "\n");
     failed++;
   }
   if (!argv.includes("--keep")) dropScratch(SCRATCH, "card-life");

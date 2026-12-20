@@ -47,6 +47,7 @@ import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { copyPlants } from "./plant-copy.mjs";
 import { uiCode } from "./ui-code.mjs";
+import { dropEntry } from "./cache-drop.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SELF = fileURLToPath(import.meta.url);
@@ -103,9 +104,9 @@ function loadWire(electron) {
   globalThis.WebSocket = function (url) { sockets.push(String(url)); this.readyState = 0; this.send = () => {}; this.close = () => {}; };
   Module._load = function (request) { return request === "electron" ? electron : load.apply(this, arguments); };
   let wire = null;
-  try { delete require.cache[require.resolve(WIRE)]; wire = require(WIRE); }
+  try { dropEntry(require.resolve(WIRE)); wire = require(WIRE); }
   finally { Module._load = load; }
-  return { wire, sockets, done: () => { globalThis.WebSocket = RealWS; delete require.cache[require.resolve(WIRE)]; } };
+  return { wire, sockets, done: () => { globalThis.WebSocket = RealWS; dropEntry(require.resolve(WIRE)); } };
 }
 
 const PROXY_AUTH = { isProxy: true, scheme: "basic", host: "proxy.example.test", port: 8080, realm: "office" };
@@ -304,7 +305,7 @@ LEGS.ps4 = async () => {
   const own = () => ({ senderFrame: { parent: null, url: pathToFileURL(UI).href }, sender: {} });
   const foreign = () => ({ senderFrame: { parent: null, url: "https://example.com/" }, sender: {} });
   try {
-    delete require.cache[MAIN];
+    dropEntry(MAIN);
     require(MAIN);
     for (let i = 0; i < 400 && !windows.length; i++) await wait(25);
     const ok = !!hands && typeof hands.ask === "function" && typeof handlers["studio:proxy-asks"] === "function" && typeof handlers["studio:proxy-answer"] === "function";
@@ -493,7 +494,7 @@ async function doorScene({ packaged, present }) {
     console.error = wasErr;
     globalThis.WebSocket = wasWS;
     Module._load = load;
-    try { delete require.cache[require.resolve(at)]; } catch { /* not loaded */ }
+    try { dropEntry(require.resolve(at)); } catch { /* not loaded */ }
     fs.rmSync(dir, { recursive: true, force: true });
   } };
 }

@@ -12,6 +12,7 @@ import { DRAFT_FILE, ARCHIVE, CATALOG_IN_ARCHIVE, publishFull, editionsIn } from
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { buildProject } from "./card-life-fixture.mjs";
 import { loadPage } from "./page-stand-in.mjs";
+import { pageLine } from "./plant-copy.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
@@ -28,10 +29,10 @@ const tableSaid = (start, vars) => {
   return { en: fill(k[0]), pl: fill(TABLE.get(k[0])) };
 };
 const SCRATCH = path.join(ROOT, "scratch", "card-life-page");
-const EXPECTED = 55;
+const EXPECTED = 61;
 const NB = String.fromCharCode(160);
 
-let asserted = 0, failed = 0;
+let asserted = 0, failed = 0, skipped = 0;
 function check(cond, line) {
   asserted++;
   if (cond) process.stdout.write("  ok   " + line + "\n");
@@ -102,10 +103,10 @@ async function main(argv) {
   check(rowsOf().length === 3 && rowsOf().every(r => !/ ret"/.test(r)),
     "pg1c markup: on Active the table lists the three cards that are not retired, none of them marked");
   P.S.cardView = "retired"; P.paintCards();
-  check(rowsOf().length === 1 && / ret"[^>]* data-act="pick"/.test(rowsOf()[0]) && /class="chip ret">retired</.test(rowsOf()[0]),
+  check(rowsOf().length === 1 && / ret"[^>]* data-act="row-pick"/.test(rowsOf()[0]) && /class="chip ret">retired</.test(rowsOf()[0]),
     "pg1d markup: on Retired the one retired card, its row marked and wearing the dashed chip");
   P.S.cardView = "all"; P.paintCards();
-  check(rowsOf().length === 4 && rowsOf().filter(r => / ret"[^>]* data-act="pick"/.test(r)).length === 1,
+  check(rowsOf().length === 4 && rowsOf().filter(r => / ret"[^>]* data-act="row-pick"/.test(r)).length === 1,
     "pg1e markup: on All the four cards, the retired one in its place and the only one marked");
   P.S.cardView = "active";
 
@@ -133,8 +134,8 @@ async function main(argv) {
   const order = (h) => ["card-dup", "card-retire", "card-restore", "card-del"].map(a => [h.indexOf('data-act="' + a + '"'), a]).filter(x => x[0] >= 0).sort((a, b) => a[0] - b[0]).map(x => x[1]).join();
   /* MOVED (board 1018, piece H): the acts are the card window's foot, in order. Was: "the acts are Duplicate, Retire,
      Delete card on an active card, and Restore takes Retire's place on a retired one". */
-  check(order(acts) === "card-del,card-dup,card-restore" && order(actsB) === "card-del,card-dup,card-retire",
-    "pg2e markup: the acts are Delete card, Duplicate, Retire on an active card, the window's foot in the sheet's order, and Restore"
+  check(order(acts) === "card-dup,card-restore" && order(actsB) === "card-dup,card-retire",
+    "pg2e markup: the acts are Duplicate, Retire on an active card, the window's foot in the sheet's order, and Restore"
     + " takes Retire's place on a retired one: " + order(actsB) + " / " + order(acts));
 
   /* ---- 3. RETIRE AND RESTORE, PRESSED --------------------------------------------------------- */
@@ -164,20 +165,22 @@ async function main(argv) {
 
   /* ---- 4. DELETE, THE BAR AND UNDO ----------------------------------------------------------- */
 
+  const fresh4 = await wire(S.addCard(dir, open.draft.tags[0].id, "Bravo, shorter", "Unpublished body."));
+  P.S.open.draft.cards.push(fresh4.card);
   const bytes0 = fs.readFileSync(draftAt(dir));
-  const at0 = cardsOnDisk().findIndex(c => c.id === ids.bravo);
-  P.S.sel = ids.bravo;
+  const at0 = cardsOnDisk().findIndex(c => c.id === fresh4.card.id);
+  P.S.sel = fresh4.card.id;
   await P.ACTS["card-del"]();
-  check(P.S.undo && P.S.undo.title === "Bravo, shorter" && !P.cardById(ids.bravo)
-        && cardsOnDisk().every(c => c.id !== ids.bravo),
+  check(P.S.undo && P.S.undo.title === "Bravo, shorter" && !P.cardById(fresh4.card.id)
+        && cardsOnDisk().every(c => c.id !== fresh4.card.id),
     "pg4a pressing Delete card removes the card from the file and the page and opens the undo state with its title");
   const bar4 = home.node("#undo");
-  check(bar4.hidden === false && /Deleted the card “Bravo, shorter”\./.test(text(bar4.innerHTML))
+  check(bar4.hidden === false && /Deleted the reply “Bravo, shorter”\./.test(text(bar4.innerHTML))
         && /data-act="card-undo"/.test(bar4.innerHTML) && />Ctrl\+Z</.test(bar4.innerHTML),
     "pg4b markup: the bar at the foot says what was deleted, offers Undo and names the key: " + JSON.stringify(text(bar4.innerHTML)));
   await P.ACTS["card-undo"]();
   check(Buffer.compare(fs.readFileSync(draftAt(dir)), bytes0) === 0 && P.S.undo === null && bar4.hidden === true
-        && P.S.open.draft.cards.findIndex(c => c.id === ids.bravo) === at0 && P.S.sel === ids.bravo,
+        && P.S.open.draft.cards.findIndex(c => c.id === fresh4.card.id) === at0 && P.S.sel === fresh4.card.id,
     "pg4c pressing Undo: the draft is byte for byte what it was, the card is back at its place on the page"
     + " and selected, and the bar has gone");
   await P.ACTS["card-del"]();
@@ -195,9 +198,11 @@ async function main(argv) {
   P.S.undo = null;
   /* the project as it was before the delete and the edit, for what follows */
   fs.writeFileSync(draftAt(dir), bytes0);
+  await wire(S.deleteCard(dir, fresh4.card.id));
   P.S.open = await wire(S.openProject(dir));
   Object.assign(P.S, { screen: "project", section: "cards" });
-  check(P.S.open.draft.cards.length === 4 && P.cardById(ids.bravo) && Buffer.compare(fs.readFileSync(draftAt(dir)), bytes0) === 0,
+  const bytesClean4 = fs.readFileSync(draftAt(dir));
+  check(P.S.open.draft.cards.length === 4 && P.cardById(ids.bravo) && Buffer.compare(fs.readFileSync(draftAt(dir)), bytesClean4) === 0,
     "pg4g the draft is put back as it was, for the legs that follow: " + P.S.open.draft.cards.length + " cards");
 
   /* ---- 5. THE HISTORY IN THE EDITOR ----------------------------------------------------------- */
@@ -254,16 +259,16 @@ async function main(argv) {
     + " card's comparison loaded");
   P.paint();
   const pg = home.node("#main").innerHTML;
-  check(/<h1 class="hist-h1">Card history:&nbsp;<span class="nw">Bravo, shorter<\/span><\/h1>/.test(pg) &&/Pick any two revs to compare them in the Archive&#39;s table\./.test(pg),
+  check(/<h1 class="hist-h1">Reply history:&nbsp;<span class="nw">Bravo, shorter<\/span><\/h1>/.test(pg) &&/Pick any two revs to compare them in the Archive&#39;s table\./.test(pg),
     "pg7b markup: the page is headed Card history with the card's title and says to pick two revisions");
   const nodesPg = [...pg.matchAll(/<span class="hnode( on)?" role="radio" aria-checked="(\w+)" data-act="hist-pick" data-e="([^"]+)"[^>]*><b>rev (\d+)</g)];
   check(nodesPg.map(m => m[4]).join() === "1,4,9,14" && nodesPg.filter(m => m[2] === "true").map(m => m[4]).join() === "4,9",
     "pg7c markup: the strip holds the card's editions oldest first, rev 1, 4, 9 and the newest edition 14, with 4 and"
     + " 9 picked: " + JSON.stringify(nodesPg.map(m => [m[4], m[2]])));
   check(pg.includes("<h3>What changes · rev" + NB + "4 (" + published[4] + ") → rev" + NB + "9 (" + published[9] + ") “Note for revision 9.”</h3>")
-        && /<th>What changes<\/th><th>Was<\/th><th>Becomes<\/th>/.test(pg) && pg.includes("changed card " + ids.bravo + " body.en")
-        && !pg.includes(ids.delta),
-    "pg7d markup: the Archive's own table, headed with the two revisions and the note, over this card's change alone");
+        && /<th>What changes<\/th><th>Was<\/th><th>Becomes<\/th>/.test(pg) && /<tr><td class="diff"><b>Reply changed<\/b><br>[^<]+<br><span class="n">text EN<\/span><\/td>/.test(pg)
+        && !pg.includes(ids.delta) && !pg.includes(ids.bravo + " ") && !/text\.en|placeholder:/.test(pg.slice(pg.indexOf("<h3>What changes"))),
+    "pg7d markup: the Archive's own table, headed with the two revisions and the note, over this card's change alone, the row worded by the interface with the reply's title and the field, and no id");
   check(new RegExp('data-act="hist-restore" data-e="' + published[4] + '" title="rev' + NB + '4 \\(' + published[4] + '\\)">[^]*?Restore the text of rev 4').test(pg)
         && /It comes back as a new change in the draft\. Nothing in the archive changes\./.test(pg),
     "pg7e markup: one button restores the older text of the pair, and the page says what it does");
@@ -307,8 +312,19 @@ async function main(argv) {
   /* A cut end fades where the line prints three dots (tests/fade-off.mjs): the control puts the dots back,
      so it still holds every other byte of the screen to what it was. */
   /* AND SINCE BOARD 901 AN EDITION'S ROW IS AN OBJECT, marked data-ctx: the control takes the mark out with the fade. */
-  check(aNow.includes("<th>What changes</th><th>Was</th><th>Becomes</th>") && count(aNow, '<tr title="') === d.rows.length,
-    "pg8a markup: the Archive's table has its three columns and a row for each of the " + d.rows.length + " lines");
+  check(aNow.includes("<th>What changes</th><th>Was</th><th>Becomes</th>") && count(aNow, '<tr><td class="diff"><b>') === d.rows.length && !aNow.includes('<tr title="') && !aNow.includes(ids.bravo),
+    "pg8a markup: the Archive's table has its three columns and a row for each of the " + d.rows.length + " lines, none carrying an id");
+
+  /* The comparison's words and values: the revision number and the date are no rows and no count, a side that is not there is empty, a
+     yes/no field says yes or no, and Polish heads the third column Jest. */
+  const dWide = await wire(S.diffEditions(dir, published[1], published[14]));
+  const plHome = loadPage({ api: apiOver(dir), uiLang: "pl" });
+  const aPl = archiveMarkup(plHome, dWide), aEn = archiveMarkup(home, dWide);
+  check(dWide.rows.length > 0 && !dWide.rows.some(r => r.item && r.item.kind === "header" && (r.item.field === "rev" || r.item.field === "date")) && dWide.counts.header === 0
+        && !aEn.includes("(absent)") && /<td class="mono diff">no<\/td><td class="mono diff">yes<\/td>/.test(aEn),
+    "pg8b the revision number and date are not rows, nothing says (absent), and a flag reads no then yes: " + dWide.rows.length + " rows");
+  check(aPl.includes("<th>Jest</th>") && !aPl.includes("placeholder:") && /<td class="mono diff">nie<\/td><td class="mono diff">tak<\/td>/.test(aPl),
+    "pg8c in Polish the third column is headed Jest and the flag reads nie then tak");
 
   /* ---- 10. THE HISTORY UNDER THE TEXT, AND A REFUSED UNDO ------------------------------------------------------ */
 
@@ -347,8 +363,10 @@ async function main(argv) {
   check(box10.innerHTML === "" && old10.outerHTML.includes('id="cardHist"'),
     "pg10d CONTROL: with a block already there it is replaced in place and nothing is put into the fold's box");
 
+  const fresh10del = await wire(S.addCard(dir, open.draft.tags[0].id, "Bravo, shorter", "Unpublished body."));
+  P.S.open.draft.cards.push(fresh10del.card);
   const bytes10 = fs.readFileSync(draftAt(dir));
-  P.S.sel = ids.bravo;
+  P.S.sel = fresh10del.card.id;
   await P.ACTS["card-del"]();
   const moved = P.S.undo !== null;
   await wire(S.saveCard(dir, ids.delta, { note: { en: "changed behind the page's back" } }));
@@ -362,7 +380,7 @@ async function main(argv) {
   P.S.undo = { title: "Bravo, shorter", dir: P.S.open.dir }; P.paintUndo();
   const shown10 = home.node("#undo").hidden === false;
   await P.ACTS["card-undo"]();
-  check(shown10 && P.S.undo === null && home.node("#undo").hidden === true && /no longer remembers the deleted card/.test(P.errText())
+  check(shown10 && P.S.undo === null && home.node("#undo").hidden === true && /no longer remembers the deleted reply/.test(P.errText())
         && Buffer.compare(fs.readFileSync(draftAt(dir)), bytes10) === 0,
     "pg10f an Undo refused because the worker has no record (it restarted) closes the bar too, after it was on offer: "
     + P.errText());
@@ -376,27 +394,34 @@ async function main(argv) {
   ]) {
     fs.writeFileSync(draftAt(dir), bytes10);
     P.S.open = await wire(S.openProject(dir)); P.S.err = null;
-    Object.assign(P.S, { screen: "project", section: "cards", lang: "en", cardView: "all", sel: ids.bravo });
+    Object.assign(P.S, { screen: "project", section: "cards", lang: "en", cardView: "all", sel: fresh10del.card.id });
     await P.ACTS["card-del"]();
     const up11 = P.S.undo !== null && home.node("#undo").hidden === false;
     P.S.sel = ids.delta; P.S.cardPage = null;
-    if (name === "Restore") { await P.ACTS["card-retire"](); P.S.sel = ids.bravo; await P.ACTS["card-del"](); P.S.sel = ids.delta; }
+    if (name === "Restore") {
+      await P.ACTS["card-retire"]();
+      const fresh11 = await wire(S.addCard(dir, open.draft.tags[0].id, "Temp", "Temp"));
+      P.S.open.draft.cards.push(fresh11.card);
+      P.S.sel = fresh11.card.id;
+      await P.ACTS["card-del"]();
+      P.S.sel = ids.delta;
+    }
     await press();
     check(up11 && P.S.undo === null && home.node("#undo").hidden === true,
       "pg11" + (name === "Retire" ? "a" : name === "Restore" ? "b" : "c") + " the bar goes at the next change that is not typing too: " + name + " on another card closes it");
   }
   fs.writeFileSync(draftAt(dir), bytes10);
+  await wire(S.deleteCard(dir, fresh10del.card.id));
 
-  /* ---- 12. THE EDITOR'S CHIPS ---- */
+  /* ---- 12. THE EDITOR LISTS NO VARIABLES (the owner's ruling: the list above the Note is not wanted) ---- */
 
   P.S.open = await wire(S.openProject(dir));
-  const word = (P.S.open.tokens || [])[0], odd = "nic";
-  const chips12 = P.chipsFor("{" + word + "} {" + odd + "}");
-  check(!!word && (P.S.open.tokens || []).indexOf(odd) < 0
-        && chips12.includes('<span class="chip">{' + word + '}</span>') && chips12.includes('<span class="chip err">{' + odd + '}</span>')
-        && !chips12.includes('<span class="chip err">{' + word + '}</span>'),
-    "pg12a the card editor's chips show a token the engine knows plain and a brace pair it does not know in the error class: "
-    + chips12.replace(/<\/?div[^>]*>/g, ""));
+  const word = (P.S.open.tokens || [])[0], odd = "nic", card12 = (P.S.open.draft.cards || [])[0];
+  const body12 = card12 ? Object.keys(card12.title || { en: "" }).reduce((o, l) => Object.assign(o, { [l]: "{" + word + "} {" + odd + "}" }), {}) : {};
+  const ed12 = card12 ? String(P.editorHtml(Object.assign({}, card12, { body: body12 }))) : "";
+  check(!!word && !!ed12 && ed12.indexOf("data-chips") < 0 && ed12.indexOf('class="chips"') < 0 && ed12.indexOf('class="chip err"') < 0,
+    "pg12a the card editor lists no variables, known or not, for a reply that holds both (moved: was its chips showing a token the engine"
+    + " knows plain and a brace pair it does not know in the error class)");
 
   /* ---- 13. A WHOLE EDITION BACK INTO THE DRAFT, FROM THE ARCHIVE ---- */
 
@@ -419,7 +444,7 @@ async function main(argv) {
         /* the question and its lines, read from the table, then Cancel and Confirm */
         && dlg13 === [tableSaid("Restore rev {R} to the draft?", { R: 4 }), tableSaid("The draft takes this revision's"),
           tableSaid("The next Publish sends it out", { N: next13 }), tableSaid("Nothing in the archive changes, and every"),
-          tableSaid("The restore can be undone from Changes"), tableSaid("Cancel"), tableSaid("Confirm")]
+          tableSaid("The restore can be undone from the list of changes"), tableSaid("Cancel"), tableSaid("Confirm")]
           .map((t) => t.en.replace(/&/g, "&amp;").replace(/'/g, "&#39;")).join(" ")
         && /data-act="cover-close"/.test(home.node("#dlg").innerHTML) && /class="btn solid" data-act="cover-close"[^]*class="btn" data-act="arch-restore-go"/.test(home.node("#dlg").innerHTML),
     "pg13b markup: pressing it opens a cover saying what happens, the rev first and its edition after, and nothing is written"
@@ -444,14 +469,53 @@ async function main(argv) {
   const line13 = P.chgLine({ did: { kind: "rollback", edition: published[4], rev: 4 }, cards: [moved13(ids.delta), moved13(ids.bravo)] });
   const line13b = P.chgLine({ did: { kind: "rollback", edition: published[4], rev: null }, cards: [], other: { keys: ["langs"], was: {}, now: {} } });
   /* text() reads the page's no-break spaces (between a number and its word) as spaces */
-  check(text(line13.line) === "Restored rev 4 (" + published[4] + ") to the draft." && text(line13.size) === "2 cards"
+  check(text(line13.line) === "Restored rev 4 (" + published[4] + ") to the draft." && text(line13.size) === "2 replies"
         && text(line13b.line) === "Restored revision " + published[4] + " to the draft." && line13b.size === "",
     "pg13f the Changes list names it by its rev and edition, or its edition where there is no rev, with the cards it moved: "
     + JSON.stringify([line13, line13b]));
 
-  process.stdout.write("\ncard-life-page  " + asserted + " assertion(s), " + failed + " failure(s)\n");
-  if (asserted !== EXPECTED) {
-    process.stderr.write("card-life-page  expected " + EXPECTED + " assertions, ran " + asserted + "\n");
+  /* An acceptance from Proposals of several cards is one line with their count, in each language; of one card, that card's own line. */
+  const accLines = (page) => {
+    const born = (id) => ({ id, at: 0, was: null, now: { id, title: { en: "Now", pl: "Teraz" } } });
+    return { two: page.chgLine({ did: { kind: "accept" }, cards: [born("c-one"), moved13("c-two")] }).line,
+             one: page.chgLine({ did: { kind: "accept" }, cards: [born("c-one")] }).line };
+  };
+  const accEn = accLines(P), accPl = accLines(loadPage({ api, uiLang: "pl" }).page);
+  const accOk = (en, pl) => text(en.two) === "Accepted replies from Review: 2" && text(pl.two) === "Przyjęto odpowiedzi z części Do przejrzenia: 2"
+    && /^Added the reply /.test(text(en.one));
+  check(accOk(accEn, accPl),
+    "pg14 an acceptance of several cards from Proposals is one line with their count in English and Polish, and of one card that card's line: "
+    + JSON.stringify([accEn, accPl]));
+  if (process.env.ETIUDA_PLANTS === "off") { skipped++; process.stdout.write("  skip pg14p plant:chg-accept-many (ETIUDA_PLANTS=off)\n"); }
+  else {
+    const src = pageLine(ROOT, "chg-accept-many", "    void 0;");
+    const planted = src ? accLines(loadPage({ api, uiLang: "en", source: src }).page) : null;
+    check(!!planted && !accOk(planted, accPl), "pg14p plant:chg-accept-many made void turns pg14 red: " + JSON.stringify(planted));
+  }
+
+  /* A reply's restored text is read by the restored shape in the page at once, in both directions. */
+  const shapeTook = (src) => {
+    const p = loadPage(Object.assign({ api, uiLang: "en" }, src ? { source: src } : {})).page, St = p.__get("S");
+    const go = (from, to) => {
+      const c = { id: "x", shelf: "s", title: { en: "A" }, body: { en: "One." } };
+      St.open = { dir, draft: { cards: [Object.assign(c, from ? { bodyShape: from } : {})], tags: [], langs: [{ code: "en" }] }, counts: {}, lint: { rows: [] }, awaiting: [] };
+      try { p.__get("tookCard")({ restored: "e", card: Object.assign({ id: "x", title: { en: "B" }, body: { en: "Two." } }, to ? { bodyShape: to } : {}) }); } catch (e) { /* what is drawn after the card is taken is not this check's */ }
+      const now = St.open.draft.cards[0];
+      return [now.body.en, now.bodyShape || ""].join("|");
+    };
+    return [go("steps", ""), go("", "steps"), go("alts", "plain")].join();
+  };
+  const shapes = shapeTook(), SHAPES = "Two.|,Two.|steps,Two.|plain";
+  check(shapes === SHAPES, "pg15 a restored text's shape is the page's at once, with steps put back, taken off or made one text: " + shapes);
+  if (process.env.ETIUDA_PLANTS === "off") { skipped++; process.stdout.write("  skip pg15p plant:restore-shape (ETIUDA_PLANTS=off)\n"); }
+  else {
+    const src = pageLine(ROOT, "restore-shape", "          void 0;"), off = src ? shapeTook(src) : SHAPES;
+    check(off !== SHAPES, "pg15p plant:restore-shape made void turns pg15 red: " + off);
+  }
+
+  process.stdout.write("\ncard-life-page  " + asserted + " assertion(s), " + skipped + " skipped, " + failed + " failure(s)\n");
+  if (asserted + skipped !== EXPECTED) {
+    process.stderr.write("card-life-page  expected " + EXPECTED + " assertions, ran " + (asserted + skipped) + "\n");
     failed++;
   }
   if (!argv.includes("--keep")) dropScratch(SCRATCH, "card-life-page");

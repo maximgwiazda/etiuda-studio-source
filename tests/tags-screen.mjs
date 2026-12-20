@@ -139,12 +139,12 @@ function missingMembers(seen, required, ordered) {
 /* MOVED AT BOARD 1018, PIECES C AND A (not run by the builder: this is a window leg). Was: the Intents table's heads before
    Cards are the shown languages alone, ["English"]. Now an intent's row holds its name (the topic), its clause and its
    comment action, a field each per shown language, so the heads before Cards are those three for English. */
-const TAG_HEADS = ["Name (English)", "Cards"];
-const TAG_LANGS = ["Name (English)", "Clause (English)", "Comment action (English)"];
+const TAG_HEADS = ["Nominative (English)", "Replies"];
+const TAG_LANGS = ["Nominative (English)", "Instrumental (English)", "Comment action (English)"];
 function tagHeadsHeld(heads) {
   const list = (heads || []).map(s => String(s));
   const missing = missingMembers(list, TAG_HEADS, true);
-  const cardsAt = list.indexOf("Cards");
+  const cardsAt = list.indexOf("Replies");
   const before = (cardsAt < 0 ? list : list.slice(0, cardsAt)).filter(s => s !== "");
   if (before.length !== TAG_LANGS.length || before.some((s, i) => s !== TAG_LANGS[i])) {
     before.forEach(s => { if (TAG_LANGS.indexOf(s) < 0) missing.push(s); });
@@ -188,6 +188,13 @@ async function main(argv) {
       await sleep(150);
     };
     const state = async (js) => JSON.parse(await page.evaluate("JSON.stringify(" + js + ")"));
+    /* THE ROWS HOLD NO FIELD since the owner's notes of 16 December: a scenario's clause is read from its row's third cell (the
+       tick, the topic, then the clause, one language showing), its id from the row, and a rename is typed in the scenario's editor,
+       which the row's pencil opens. Was: one input[data-tag] per clause, read and typed in the table. */
+    const CLAUSES = 'Array.from(document.querySelectorAll("#main tr.tag-row td:nth-child(3)")).map(e => e.textContent)';
+    const ROW_IDS = 'Array.from(document.querySelectorAll("#main tr.tag-row")).map(e => e.getAttribute("data-id"))';
+    const ROWS = 'document.querySelectorAll("#main tr.tag-row").length';
+    const IN_FRONT = (l) => '.edw.ed-front input[data-tw="text"][data-l="' + l + '"]';
 
     /* From the Library (board 982 E, 2026-11-11): Overview shows a catalog only once it has been opened, so a planted one is
        opened from there. */
@@ -199,18 +206,18 @@ async function main(argv) {
     const first = await state(`{
       rows: document.querySelectorAll("#main tbody tr, #main table tr").length,
       heads: Array.from(document.querySelectorAll("#main th")).map(e => e.textContent),
-      fields: Array.from(document.querySelectorAll("#main input[data-tag]")).map(e => e.value),
+      fields: ${CLAUSES},
       h1: (document.querySelector("#main h1") || {}).textContent || "",
       add: (document.querySelector('[data-act="tag-new"]') || {}).textContent || "",
     }`);
-    check(first.h1 === "Intents" && first.add === "New intent"
+    check(first.h1 === "Scenarios" && first.add === "New scenario"
       && first.fields.join("|") === "Asked twice|Baggage|Cancelled",
-      "1a the Intents section lists the three intents as fields, under the rail's own word: "
+      "1a the Scenarios section lists the three scenarios as rows, under the rail's own word: "
       + JSON.stringify(first.fields));
     const heads1 = tagHeadsHeld(first.heads);
     check(heads1.ok,
       /* Was: "1b one column per shown language, the count of cards beside it". */
-      "1b the name, the clause and the comment action per shown language, the count of cards beside them"
+      "1b the name, the clause and the comment action per shown language, the count of replies beside them"
       + (heads1.missing.length ? ", missing " + heads1.missing.join(", ") : "")
       + ": " + JSON.stringify(first.heads));
 
@@ -222,7 +229,7 @@ async function main(argv) {
       note: (document.querySelector("#main .dashed") || {}).textContent || "",
       cards: Array.from(document.querySelectorAll("#main .pane:last-of-type .t-title")).map(e => e.textContent),
       jumps: document.querySelectorAll('[data-act="jump"]').length,
-      fields: Array.from(document.querySelectorAll("#main input[data-tag]")).map(e => e.value),
+      fields: ${CLAUSES},
     }`);
     refusal = refused.note; refusedCards = refused.cards;
     check(refused.fields.length === 3 && Buffer.compare(before, fs.readFileSync(draftAt)) === 0,
@@ -258,10 +265,10 @@ async function main(argv) {
       "3z a refused name is still in its field beside the refusal: " + JSON.stringify(kept));
     await type("#tw-text-en", NEW_INTENT);
     await press('[data-act="tw-create"]', 800);
-    await settleOn(page, 'document.querySelectorAll("#main input[data-tag]").length === 4', { bound: 30000 });
+    await settleOn(page, ROWS + ' === 4', { bound: 30000 });
     const added = await state(`{
-      fields: Array.from(document.querySelectorAll("#main input[data-tag]")).map(e => e.value),
-      ids: Array.from(document.querySelectorAll("#main input[data-tag]")).map(e => e.getAttribute("data-tag")),
+      fields: ${CLAUSES},
+      ids: ${ROW_IDS},
       rail: (document.querySelector('#rail a[data-v="intents"] .num') || {}).textContent || "",
       /* MOVED (board 1018): the editors' host stands open while any window does (the card Jump opened stays), so "nothing
          left up" is the old cover hidden and no window still in new mode. Was: #scrim and #eds both hidden. */
@@ -273,23 +280,30 @@ async function main(argv) {
     idAfterRename = added.ids[added.ids.length - 1];
     check(!added.cover && added.fields.length === 4 && added.rail === "4",
       "3a the new intent lands at the foot of the list and the rail's count follows it (rail "
-      + added.rail + ", " + added.fields.length + " fields, cover " + added.cover + ", windows " + JSON.stringify(added.wins) + ")");
+      + added.rail + ", " + added.fields.length + " rows, cover " + added.cover + ", windows " + JSON.stringify(added.wins) + ")");
     check(added.ids[3] === F.tagId(NEW_INTENT),
       "3b with the id the pinned format's own tagId gives its name: " + added.ids[3]);
 
     /* MOVED (the language segment lost Both and All): one language shows at a time, so each field is typed and read while
-       its own language shows, and the leg returns to English for the arrows and the delete below. Was: both read at once. */
-    await type('input[data-tag="' + added.ids[3] + '"][data-l="en"]', RENAMED_EN);
+       its own language shows. Was: both read at once.
+       MOVED AGAIN (the owner's notes of 16 December): the rename is typed in the scenario's editor, English then the Polish tab,
+       and Done closes it; the table's row is read after. Was: the row's own field, under the page's language segment.
+       MOVED (an editor holds its typing until Save): Save writes both languages; was Done, which the window no longer has. */
+    await press('#main [data-act="tw-open"][data-id="' + added.ids[3] + '"]', 500);
+    await settleOn(page, '!!document.querySelector(' + JSON.stringify(IN_FRONT("en")) + ')', { bound: 30000 });
+    await type(IN_FRONT("en"), RENAMED_EN);
     await sleep(700);
-    await press('[data-act="lang"][data-v="pl"]', 450);
-    await type('input[data-tag="' + added.ids[3] + '"][data-l="pl"]', RENAMED_PL);
+    await press('.edw.ed-front [data-act="tw-tab"][data-v="pl"]', 450);
+    await settleOn(page, '!!document.querySelector(' + JSON.stringify(IN_FRONT("pl")) + ')', { bound: 30000 });
+    await type(IN_FRONT("pl"), RENAMED_PL);
     await sleep(900);
-    const plSide = await state(`(document.querySelector('input[data-tag="${added.ids[3]}"][data-l="pl"]') || {}).value || ""`);
+    const plSide = await state(`(document.querySelector(${JSON.stringify(IN_FRONT("pl"))}) || {}).value || ""`);
+    await press('.edw.ed-front [data-act="tw-save"]', 600);
     await press('[data-act="lang"][data-v="en"]', 450);
-    await settleOn(page, "!!document.querySelector('#main input[data-tag][data-l=\"en\"]')", { bound: 30000 });
+    await settleOn(page, CLAUSES + '[3] === ' + JSON.stringify(RENAMED_EN), { bound: 30000 });
     const renamed = await state(`{
-      ids: Array.from(document.querySelectorAll('#main input[data-tag][data-l="en"]')).map(e => e.getAttribute("data-tag")),
-      en: (document.querySelector('input[data-tag="${added.ids[3]}"][data-l="en"]') || {}).value || "",
+      ids: ${ROW_IDS},
+      en: ${CLAUSES}[3] || "",
     }`);
     renamed.pl = plSide;
     check(renamed.en === RENAMED_EN && renamed.pl === RENAMED_PL
@@ -316,8 +330,8 @@ async function main(argv) {
       + (wrongArrow ? ": " + JSON.stringify(wrongArrow) : ""));
 
     await press('[data-act="tag-up"][data-id="' + added.ids[3] + '"]', 700);
-    await settleOn(page, 'Array.from(document.querySelectorAll(\'#main input[data-tag][data-l="en"]\')).map(e => e.value).indexOf(' + JSON.stringify(RENAMED_EN) + ') === 2', { bound: 30000 });
-    orderOnScreen = (await state(`Array.from(document.querySelectorAll('#main input[data-tag][data-l="en"]')).map(e => e.value)`));
+    await settleOn(page, CLAUSES + '.indexOf(' + JSON.stringify(RENAMED_EN) + ') === 2', { bound: 30000 });
+    orderOnScreen = await state(CLAUSES);
     check(orderOnScreen.join("|") === "Asked twice|Baggage|" + RENAMED_EN + "|Cancelled",
       "3d one press of the up arrow moves it one place among the intents: "
       + JSON.stringify(orderOnScreen));
@@ -326,12 +340,12 @@ async function main(argv) {
     await press('[data-act="tag-new"]', 450);
     await type("#tw-text-en", THROWAWAY);
     await press('[data-act="tw-create"]', 800);
-    await settleOn(page, 'document.querySelectorAll(\'#main input[data-tag][data-l="en"]\').length === 5', { bound: 30000 });
-    const five = await state(`document.querySelectorAll('#main input[data-tag][data-l="en"]').length`);
+    await settleOn(page, ROWS + ' === 5', { bound: 30000 });
+    const five = await state(ROWS);
     await press('[data-act="tag-del"][data-id="' + F.tagId(THROWAWAY) + '"]', 800);
-    await settleOn(page, 'document.querySelectorAll(\'#main input[data-tag][data-l="en"]\').length === 4', { bound: 30000 });
+    await settleOn(page, ROWS + ' === 4', { bound: 30000 });
     const four = await state(`{
-      n: document.querySelectorAll('#main input[data-tag][data-l="en"]').length,
+      n: ${ROWS},
       rail: (document.querySelector('#rail a[data-v="intents"] .num') || {}).textContent || "",
     }`);
     check(five === 5 && four.n === 4 && four.rail === "4",
@@ -351,9 +365,9 @@ async function main(argv) {
     catRefusal = cat.note;
     check(cat.h1 === "Categories" && cat.add === "New category"
       && cat.cards.join("|") === "Card 1|Card 2",
-      "4a a category two cards sit in is refused the same way, and names them: "
+      "4a a category two replies sit in is refused the same way, and names them: "
       + JSON.stringify(cat.cards));
-    check(/Move or delete cards in this category first/.test(cat.note),
+    check(/Greeting is on 2 replies\. Move or delete replies in this category first\./.test(cat.note),
       "4b in the engine's own sentence for that refusal: " + JSON.stringify(cat.note));
   } finally {
     await studio.shut();
@@ -408,13 +422,13 @@ async function main(argv) {
 
   /* THE BRACKETED PLURAL IS GONE SINCE BOARD 523: a count in a refusal is a counted noun, in
      English as on a screen, because Polish cannot write "2 karta(y)" at all. */
-  check(/Asked twice is on 2 cards\./.test(refusal),
-    "7a the intent refusal names the tag and the number of cards: " + JSON.stringify(refusal));
+  check(/Asked twice is on 2 replies\. Take it off them first\./.test(refusal),
+    "7a the scenario refusal names the tag and the number of replies: " + JSON.stringify(refusal));
   check(refusedCards.length === 2 && jumped && jumped.screen === "cards"
     && jumped.title.trim() === "Card 1",
-    "7b and Jump goes from the refusal to the first of those cards, opened in the editor (screen "
+    "7b and Jump goes from the refusal to the first of those replies, opened in the editor (screen "
     + (jumped && jumped.screen) + ", " + JSON.stringify(jumped && jumped.title) + ")");
-  check(catRefusal.indexOf("Greeting is on 2 cards.") === 0,
+  check(catRefusal.indexOf("Greeting is on 2 replies.") === 0,
     "7c the category refusal is the same shape: " + JSON.stringify(catRefusal));
 
   if (!keep) dropScratch(SCRATCH, "tags-screen");

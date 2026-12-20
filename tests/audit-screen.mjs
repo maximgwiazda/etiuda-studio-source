@@ -154,6 +154,7 @@ async function main(argv) {
     };
     const state = async (js) => JSON.parse(await page.evaluate("JSON.stringify(" + js + ")"));
 
+    await press('#rail [data-act="home"][data-v="library"]', 500); /* the start screen is the Overview: a catalog's row is in Catalogs */
     await press('[data-act="open"][data-dir="' + dir.replace(/\\/g, "\\\\") + '"]', 900);
     /* EACH READ WAITS FOR THE SCREEN IT READS (board 801): the audit section and an edition's
        pick both ask the disk and paint when the answer comes, so the fact is the screen painted
@@ -255,16 +256,16 @@ async function main(argv) {
     + " by " + JSON.stringify(flat(dec[3])) + " at " + JSON.stringify(flat(dec[4]))
     + ", so 2a is a leg on the word rather than on the table having a third column");
   const tiles = (shown.tiles || []).map(t => flat(t[0]) + " " + flat(t[1]) + " " + flat(t[2]));
-  check(tiles.length === 5 && tiles[0] === "cards 10 Cards in this revision"
+  check(tiles.length === 5 && tiles[0] === "cards 10 Replies in this revision"
         && tiles[1] === "accepted 1 Accepted from a proposal"
-        && tiles[2] === "written 1 Written here by the owner"
+        && tiles[2] === "written 1 Changed in this Studio"
         && tiles[3] === "unchanged 8 Unchanged since an earlier revision"
         && tiles[4] === "unaccounted 0 Unaccounted for",
     "2c and the five counts above the table say the same: " + JSON.stringify(tiles));
 
   /* ---- 3. THE STATEMENT, MEASURED ABOVE THE FOLD ------------------------------------------------- */
 
-  check(/not verified/.test(shown.say) && shown.sayBox && shown.firstCellBox
+  check(/does not prove which person/.test(shown.say) && shown.sayBox && shown.firstCellBox
         && shown.sayBox.bottom <= shown.firstCellBox.top,
     "3a the statement about the names ends at y=" + (shown.sayBox || {}).bottom + " and the"
     + " first cell of data begins at y=" + (shown.firstCellBox || {}).top + ", so it is read"

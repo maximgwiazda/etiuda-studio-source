@@ -15,6 +15,7 @@
  *
  * No window. The tables on the screen are held to this tool's output by tests/stats-screen.mjs.
  */
+import { ON_RELAY, EMPTY_RING } from "./relay-team.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
@@ -23,7 +24,7 @@ import { fileURLToPath } from "node:url";
 import * as Engine from "../src/engine.mjs";
 import * as Studio from "../src/studio.mjs";
 import { makeKeyFile, readKeyFile, unlockKey, openLeadBox } from "../src/sign.mjs";
-import { newTeam, withDesk, writeTeam } from "../src/team.mjs";
+import { newTeam, withChannel, withDesk, writeTeam } from "../src/team.mjs";
 import { jsonText } from "../src/plain-json.mjs";
 import { emitter, answerFrom } from "./desk-emitter.mjs";
 import { readStats, rowOf, HEAD, viewsOf, viewBlocks, teamOf, writeSpan } from "../src/stats.mjs";
@@ -33,7 +34,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "stats-read-legs");
 const TOOL = path.join(ROOT, "tools", "stats-read.mjs");
-const EXPECTED = 29;
+const EXPECTED = 33;
 const PASS = "Brindle quarvy lantern for the reading door";
 const WRONG = "Not the lantern words";
 /* Every stream a run of the tool wrote, and the passphrase files this leg wrote itself, for 5a. */
@@ -66,7 +67,7 @@ async function led(name, desks, o) {
   const keyAt = path.join(base, "lead-key.json");
   const lead = await makeKeyFile({ passphrase: PASS });
   fs.writeFileSync(keyAt, JSON.stringify(lead, null, 1) + "\n");
-  let team = newTeam({ catalogs: ["lantern-stall"], lead: { keyId: lead.keyId, public: lead.public } });
+  let team = withChannel(newTeam({ catalogs: ["lantern-stall"], lead: { keyId: lead.keyId, public: lead.public } }), ON_RELAY, EMPTY_RING);
   for (const [p, label] of desks) team = withDesk(team, { id: p.id, key: p.key, box: crypto.randomBytes(32).toString("hex") }, label);
   const wrote = await writeTeam(share, team, { key: keyAt, passphrase: PASS });
   if (o && o.quiet) for (const p of o.quiet) fs.mkdirSync(path.join(share, "desks", p.id), { recursive: true });
@@ -227,6 +228,22 @@ async function lineLegs() {
         && placed.join("|") === [D1.id + " (nested too deep)", "quiet Deeper lamp"].sort().join("|"),
     "1e an answer nested 1,000 deep is refused as nested too deep, one nested 5,000 deep opens to nothing and its desk"
     + " is quiet, and the good desk's row stays: " + (deepThrew || (deepGot.rows.length + " row(s), " + JSON.stringify(placed))));
+
+  /* ANOTHER TEAM'S GENUINE ANSWER IS NOT THIS TEAM'S (flags-stats 16). Two teams share a leader and a desk: the desk's answer
+     sealed for the other team, under the same box, and laid in this team's folder opens, but names the other team, so it is
+     not counted here and the desk is quiet. */
+  const T1 = deskPair(0x68);
+  const twin = await led("twin", [[T1, "Twin lamp"]]);
+  const other = "t-" + "9e".repeat(8);
+  const inner = Object.assign({}, answer("dtest-twin"), { sig: { alg: "Ed25519", keyId: T1.id } });
+  inner.sig.value = crypto.sign(null, Engine.statsRules().statsAnswerSignedBytes(inner), T1.priv).toString("hex");
+  const twinEnv = Engine.statsRules().sealStatsLead(twin.team.lead.box, other, twin.team.lead.keyId, T1.id, JSON.stringify(inner));
+  fs.mkdirSync(path.join(twin.share, "desks", T1.id), { recursive: true });
+  fs.writeFileSync(path.join(twin.share, "desks", T1.id, "stats.estat"), jsonText(twinEnv));
+  const twinGot = await Studio.statsFor(twin.dir, { key: twin.keyAt, passphrase: PASS });
+  check(twinGot && twinGot.rows.length === 0 && (twinGot.quiet || []).some((q) => q.desk === "Twin lamp"),
+    "1f a desk's genuine answer sealed for another team that shares this leader is not counted here, and the desk is quiet: "
+    + JSON.stringify({ rows: twinGot && twinGot.rows.map((r) => r.cells[0]), quiet: twinGot && twinGot.quiet }));
 }
 
 /* ---- SECTION 3: AN ANSWER COUNTED BY DAY AND ONE COUNTED FOR LIFE, SIDE BY SIDE ------------------------------------
@@ -371,6 +388,37 @@ async function bothAnswers() {
         && vAug.team.uses === 4,
     "3k viewing August, the removed desk's August uses are counted: window "
     + vAug.window.from + ".." + vAug.window.to + ", uses " + vAug.team.uses);
+
+  /* Only the removed desk answered the period: its four copies are the total, as in the ranking, and nothing is live (flags-stats 7). */
+  const vGone = viewsOf([removedRow], {
+    cards: CARDS.map((id) => ({ id, title: id })),
+    editions: [{ edition: "2026-08-01a", rev: 1, ids: CARDS.slice(0, 5) }],
+    catalogId: "lamp-shop" });
+  const ranked = (vGone.top.every.find((r) => r[0] === "c-two") || [])[2];
+  check(vGone.team.uses === 4 && vGone.window.from === "2026-08-01" && vGone.adoption.answers === 0,
+    "3l a period only a removed desk answered counts its copies in the total as the ranking does, and none as live: uses "
+    + vGone.team.uses + ", ranked " + ranked + ", window " + vGone.window.from + ", live answers " + vGone.adoption.answers);
+
+  /* A desk on a copy of another catalog keeps its card ids: its use credits this catalog's cards with nothing (flags-stats 2). */
+  const ans = (desk, cat, n) => ({ name: desk, data: { format: 1, kind: "etiuda-statistics", desk, since: "2026-08-01",
+    period: { from: "2026-08-01", to: "2026-08-31" }, sync: "2026-08-31 12:00", cards: [{ id: "c-two", n, at: "2026-08-15" }], catalog: { id: cat, rev: 1 } } });
+  const vCopy = viewsOf([ans("d-mine", "lamp-shop", 0), ans("d-copy", "other-shop", 6)], {
+    cards: CARDS.map((id) => ({ id, title: id })),
+    editions: [{ edition: "2026-07-01a", rev: 1, ids: CARDS }],
+    catalogId: "lamp-shop" });
+  const copyRanked = vCopy.top.every.some((r) => r[0] === "c-two");
+  check(!copyRanked && vCopy.coverage.used === 0 && vCopy.adoption.other === 1,
+    "3m a desk on another catalog's copy credits none of this catalog's cards, in the ranking or the coverage: "
+    + JSON.stringify({ ranked: copyRanked, used: vCopy.coverage.used, other: vCopy.adoption.other }));
+
+  /* With only a copy's answers there is nothing to judge a card unused by, and its path pairs are not this catalog's. */
+  const vOnly = viewsOf([{ name: "d-copy", data: Object.assign({}, ans("d-copy", "other-shop", 6).data, { pairs: [{ from: "c-two", to: "c-three", n: 4 }] }) }], {
+    cards: CARDS.map((id) => ({ id, title: id })),
+    editions: [{ edition: "2026-07-01a", rev: 1, ids: CARDS }],
+    catalogId: "lamp-shop" });
+  check(vOnly.rotting.all === 0 && vOnly.coverage.rotting === 0 && vOnly.team.pairs.length === 0,
+    "3n answers from another catalog alone leave no card called unused and no pair on the path map: "
+    + JSON.stringify({ rotting: vOnly.rotting.all, pairs: vOnly.team.pairs.length, why: vOnly.rotting.why }));
 
   pinSpan(g, "range-2026-09-01-2026-09-30");
   const printed = runRead(g);

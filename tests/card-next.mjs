@@ -7,6 +7,7 @@
  * lead's dismissal of it, kept in project.json and never in the draft; and the editor as tests/page-stand-in.mjs
  * paints it and presses it. Markup and files only: the drag, the bubble's place and the look are judged by eye.
  */
+import { ON_RELAY, EMPTY_RING } from "./relay-team.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
@@ -14,7 +15,7 @@ import { fileURLToPath } from "node:url";
 import * as S from "../src/studio.mjs";
 import * as Engine from "../src/engine.mjs";
 import { makeKeyFile } from "../src/sign.mjs";
-import { newTeam, withDesk, writeTeam } from "../src/team.mjs";
+import { newTeam, withChannel, withDesk, writeTeam } from "../src/team.mjs";
 import { jsonText } from "../src/plain-json.mjs";
 import { DRAFT_FILE } from "../src/publish.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
@@ -24,7 +25,7 @@ import { uiCode, UI_TABLE } from "./ui-code.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "card-next");
-const EXPECTED = 53;
+const EXPECTED = 54;
 
 let asserted = 0, failed = 0;
 function check(cond, line) {
@@ -64,6 +65,9 @@ async function main(argv) {
     id[k] = (await S.addCard(dir, sh, "Card " + k.toUpperCase(), body)).card.id;
   }
   await S.saveCard(dir, id.f, { title: { pl: "Zwrot pieniędzy" } });
+  const edDir = path.join(dir, "archive", "2026-10-01-a");
+  fs.mkdirSync(edDir, { recursive: true });
+  fs.writeFileSync(path.join(edDir, "catalog.ec"), JSON.stringify({ rev: 1, cards: [{ id: id.r }] }), "utf8");
   await S.retireCard(dir, id.r);
   const lintOf = () => (Engine.lint().lintCatalog(disk()) || []);
   const linkFindings = () => JSON.stringify(lintOf()).match(/next\[|commits is/g) || [];
@@ -89,7 +93,7 @@ async function main(argv) {
     "cn1c the card itself and a repeat are left out, and the answer is the list as written: " + JSON.stringify(r.card.next));
   const before1d = sha(draftAt);
   const no = await refusalOf(S.saveCard(dir, id.a, { next: [id.b, "c-nowhere"] }));
-  check(no && /no card "c-nowhere" in this catalog/.test(no.message) && sha(draftAt) === before1d,
+  check(no && /no reply "c-nowhere" in this catalog/.test(no.message) && sha(draftAt) === before1d,
     "cn1d a card that is not in the catalog is refused with the catalog's own sentence, and the file is untouched: "
     + (no && no.message));
   await S.saveCard(dir, id.a, { next: [] });
@@ -151,7 +155,7 @@ async function main(argv) {
     check(JSON.stringify(bulk.likely) === JSON.stringify(open.likely),
       "cn2g an act on many cards answers the whole map, the same one the open gives: " + JSON.stringify(Object.keys(bulk.likely || {})));
     const noCard = await refusalOf(S.dismissLikely(dir, "c-nowhere", "x"));
-    check(noCard && /no card "c-nowhere"/.test(noCard.message),
+    check(noCard && /no reply "c-nowhere"/.test(noCard.message),
       "cn2h CONTROL: a dismissal for a card that is not there is refused");
     await S.undoBulk(dir);
 
@@ -169,6 +173,14 @@ async function main(argv) {
     check(JSON.stringify(del2.unlinked) === JSON.stringify([{ id: id.a, next: [{ to: id.b }] }, { id: id.d, next: null }]),
       "cn3c a list left empty is named with no list: " + JSON.stringify(del2.unlinked));
     await S.undoDelete(dir);
+    const x3d = (await S.addCard(dir, shelf, "Card X", PLAIN_EN)).card.id;
+    await S.saveCard(dir, id.d, { next: [id.c, x3d] });
+    const row3d = (await S.changesSince(dir)).list.find(e => e.cards.some(c => c.id === x3d && c.was === null));
+    const un3d = row3d ? await wire(S.undoChange(dir, row3d.n)) : { error: "no row" };
+    check(!un3d.error && !un3d.refused && !onDisk(x3d) && JSON.stringify(onDisk(id.d).next) === JSON.stringify([{ to: id.c }])
+          && linkFindings().length === 0,
+      "cn3d undoing a reply's creation from Changes drops the links other replies had to it, as a delete does: "
+      + JSON.stringify([un3d.error, onDisk(id.d).next]));
 
     /* ---- 4. THE EDITOR AS THE PAGE PAINTS IT ------------------------------------------------------ */
 
@@ -200,9 +212,9 @@ async function main(argv) {
           && door[1].indexOf('data-id="' + id.a + '"') >= 0 && /Show on the Paths map/.test(ed),
       "cn4d the door to the Paths map is drawn, open, and names the card it opens the map at");
     const C = P.cardById(id.c), Q = P.cardById(id.q), Pc = P.cardById(id.p);
-    check(/Terminus: nothing comes next on the path\./.test(P.nextHtml(C)) && !/cn-end/.test(P.nextHtml(Q))
-          && !/cn-row/.test(P.nextHtml(C)) && /data-act="next-pick"/.test(P.nextHtml(Q)),
-      "cn4e an empty list says the path ends only on a card another card leads to; both offer Add a card");
+    check(!/Terminus|cn-end/.test(P.nextHtml(C)) && !/cn-end/.test(P.nextHtml(Q))
+          && !/cn-row/.test(P.nextHtml(C)) && /data-act="next-pick"/.test(P.nextHtml(C)) && /data-act="next-pick"/.test(P.nextHtml(Q)),
+      "cn4e an empty list says nothing of a path's end, on a card another card leads to as on one none does; both offer Add a card");
     /* Since In the margin (board 862) the suggestion sits under the text box of its language when that box is on screen
        (tests/vision-gamma.mjs section 2), and under the tick, as before, when it is not. */
     /* With no Checks section, a suggestion whose box is off screen is marked on that language's tab (tests/card-window-marks.mjs); the
@@ -310,21 +322,21 @@ async function main(argv) {
     check(typeof S.dismissLikely === "function" && handler && offered && app.indexOf("API.dismissLikely(") >= 0
           && main.split('answer("studio:card-not-promise"').length === 2,
       "cn7a the dismissal is exported, answered on one channel through the worker, offered by the preload and called by the page");
-    const WORDS = ["Commitment", "This card commits the firm", "Desks then show it with a stamp.",
-      "For a card that tells the customer what the firm will do, or has done: a refund, a parcel sent, a date kept.",
-      "Checks: “{PHRASE}” reads like a commitment.", "Dismiss", "Terminus: nothing comes next on the path.",
+    const WORDS = ["Commitment", "This reply commits the firm", "Desks then show it with a stamp.",
+      "For a reply that tells the customer what the firm will do, or has done: a refund, a parcel sent, a date kept.",
+      "Checks: “{PHRASE}” reads like a commitment.", "Dismiss",
       // MOVED (wording): "Commitment: the customer can hold the firm to this.", "Next cards",
-      "Commitment: the firm is bound by this.", "Next cards",
-      "After this card, every desk offers these in this order. Drag to reorder.", "Show on the Paths map",
-      "Take it off this list", "Add a card", "Find a card by its title",
-      "No card's title holds that."];
+      "Commitment: the firm is bound by this.", "Next replies",
+      "After this reply, every desk offers these in this order. Drag to reorder.", "Show on the Paths map",
+      "Take it off this list", "Add a reply", "Find a reply by its title",
+      "No reply's title holds that."];
     const missing = WORDS.filter(w => lang.indexOf(JSON.stringify(w) + ":") < 0 || app.indexOf(JSON.stringify(w).slice(0, 30)) < 0);
     check(missing.length === 0,
       "cn7b every word the editor gains is asked for by the page and has its Polish in ui/lang.js: " + JSON.stringify(missing));
     const pl = loadPage({ api, uiLang: "pl" }).page;
     Object.assign(pl.S, { open, screen: "project", section: "cards", lang: "en", sel: id.a, uiLang: "pl" });
     const plEd = pl.editorHtml(pl.cardById(id.a));
-    check(/Następne karty/.test(plEd) && /Zobowiązuje firmę/.test(plEd) && !/Next cards|Commits the firm/.test(plEd),
+    check(/Kolejne odpowiedzi/.test(plEd) && /Zobowiązuje firmę/.test(plEd) && !/Next replies|Commits the firm/.test(plEd),
       "cn7c the editor's new parts turn Polish whole with the screen");
 
     /* ---- 8. THE TEAM'S CANDIDATES IN THE EDITOR (S3c carve A) -------------------------------------------- */
@@ -343,7 +355,7 @@ async function main(argv) {
     const deskPriv = crypto.createPrivateKey({ key: Buffer.concat([PKCS8_ED25519, Buffer.alloc(32, 0x4d)]), format: "der", type: "pkcs8" });
     const deskKey = crypto.createPublicKey(deskPriv).export({ type: "spki", format: "der" }).subarray(-32).toString("hex");
     const desk8 = "k-" + crypto.createHash("sha256").update(Buffer.from(deskKey, "hex")).digest("hex").slice(0, 16);
-    let team8 = newTeam({ catalogs: ["card-next"], lead: { keyId: lead8.keyId, public: lead8.public } });
+    let team8 = withChannel(newTeam({ catalogs: [made.draft.id], lead: { keyId: lead8.keyId, public: lead8.public } }), ON_RELAY, EMPTY_RING);
     team8 = withDesk(team8, {
       id: desk8, key: deskKey, box: crypto.randomBytes(32).toString("hex"),
     }, "Lamp desk");
@@ -353,7 +365,7 @@ async function main(argv) {
       format: 1, kind: "etiuda-statistics", desk: "dtest-one", engine: "2.0.0-dev",
       period: { from: "2026-09-01", to: "2026-09-30" }, sync: "2026-09-30 13:00",
       cards: [{ id: id.a, n: 3 }], intents: [], misses: 0, langs: { en: 3 },
-      pairs: pairs.map(([from, to, n]) => ({ from, to, n })), catalog: { id: "card-next", rev: 1 }, hash: "djb2:0" };
+      pairs: pairs.map(([from, to, n]) => ({ from, to, n })), catalog: { id: made.draft.id, rev: 1 }, hash: "djb2:0" };
     inner8.sig = { alg: "Ed25519", keyId: desk8 };
     inner8.sig.value = crypto.sign(null, Engine.statsRules().statsAnswerSignedBytes(inner8), deskPriv).toString("hex");
     const env8 = Engine.statsRules().sealStatsLead(wrote8.team.lead.box, wrote8.team.id, wrote8.team.lead.keyId, desk8, JSON.stringify(inner8));

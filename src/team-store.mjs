@@ -1,7 +1,7 @@
 /* THE TEAMS THIS STUDIO LEADS, BETWEEN SESSIONS (board 834): <userData>/teams.json, never studio.json. Each epoch's key is
  * sealed for this Windows account by `vault` (Electron's safeStorage in the shell, as the desk keeps its own), and a key it
  * will not open is handed to nobody. `sealed: false` is the lead's own Plain, which src/publish.mjs takes as `unsealed`:
- * the share's team file cannot say it, since anybody who writes the share can write one. `file` is the last team file this
+ * the mirror's team file cannot say it, since anybody who writes the mirror can write one. `file` is the last team file this
  * Studio wrote, public halves and wraps only, so one taken away can be put back. */
 import fs from "node:fs";
 import path from "node:path";
@@ -10,7 +10,7 @@ import { writeWhole } from "./whole-write.cjs";
 import Saved from "./saved-format.cjs";
 import { shownName } from "./invite.mjs";
 import * as Engine from "./engine.mjs";
-import { conflictSiblingName, revFloor } from "./team.mjs";
+import { relayOf, revFloor } from "./team.mjs";
 import { relayKnown } from "./relay-known.mjs";
 
 const TEAMS_FILE = "teams.json";
@@ -52,6 +52,9 @@ function readTeams(file, forWrite) {
   if (forWrite) throw new Error(file + " is not a teams file this Studio reads, and it is left as it is; nothing was written");
   return { format: 1, kind: KIND, teams: {} };
 }
+/** The teams in `file`, {team: entry}, none where there is no file. One that does not read, or that a newer Studio wrote, throws: whatever
+ *  is copied or counted from it must never take it for a Studio with no teams. */
+function teamsRead(file) { return readTeams(file, true).teams; }
 /* Every write of the file, stamped with the format and this Studio's version (src/saved-format.cjs). */
 function putTeams(file, doc) { writeWhole(file, JSON.stringify(Saved.stamped(doc), null, 1) + "\n"); }
 /** Null where this Studio reads `file`; else {format, version} of the newer Studio that wrote it (updates 2). */
@@ -79,8 +82,9 @@ function keepTeamKey(file, vault, team, epoch, key) {
   if (!Number.isInteger(epoch) || epoch < 1) throw new Error("a team key is kept under a whole number from 1");
   let can = false;
   try { can = !!vault && vault.available(); } catch { can = false; }
-  if (!can) throw new Error("this computer cannot keep a key sealed for this " + (process.platform === "win32" ? "Windows " : "")
-    + "account, so no team key was kept");
+  if (!can) throw new Error(process.platform === "win32"
+    ? "this computer cannot keep a key sealed for this Windows account, so no team key was kept. Signing out of Windows and back in, then reopening Etiuda Studio, may clear this."
+    : "A team key needs a keyring to be kept, and none is open on this computer. Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Studio, makes it available.");
   const doc = readTeams(file, true), e = entry(doc, String(team));
   const was = Object.prototype.hasOwnProperty.call(e.keys, String(epoch)) ? openOne(vault, e.keys[String(epoch)]) : null;
   if (Object.prototype.hasOwnProperty.call(e.keys, String(epoch)) && !(was && was.equals(k)))
@@ -89,7 +93,7 @@ function keepTeamKey(file, vault, team, epoch, key) {
   putTeams(file, doc);
 }
 
-/** Take a team out of the file whole: only for one that was never written to a share. */
+/** Take a team out of the file whole: only for one that was never written to a mirror. */
 function forgetTeam(file, team) {
   const doc = readTeams(file, true);
   if (!Object.prototype.hasOwnProperty.call(doc.teams, String(team))) return;
@@ -110,8 +114,9 @@ function keyBackupTable(doc) {
   const t = doc && doc[KEY_BACKUP];
   return t && typeof t === "object" && !Array.isArray(t) ? t : {};
 }
-/** End a team this Studio leads: the local slot goes, and the share's team file stays where it is. The team's keys move
- *  to the key backup table, still sealed, so a later backup copy holds them. */
+/** End a team this Studio leads: the local slot goes, and the mirror's team file stays where it is. The team's keys move
+ *  to the key backup table, still sealed, so a later backup copy holds them; a relay team's row there is `owed` until the licence
+ *  service has taken the end (endsOwed, endTold). */
 function endTeam(file, team) {
   const doc = readTeams(file, true);
   const id = String(team);
@@ -123,6 +128,7 @@ function endTeam(file, team) {
     const row = { keys: seals };
     const pending = pendingList(e);
     if (pending.length) row.pending = pending;
+    if (e.relay && e.relay.created === true) row.owed = true; /* plant:te-owed */
     table[id] = row;
     doc[KEY_BACKUP] = table;
   }
@@ -166,7 +172,37 @@ function asideTeamKeysOf(file, vault) {
   return out;
 }
 
-/* A key kept before the team file moves (a removal keeps the next epoch's key, then asks the share to write). Until that
+/* A KEY MADE HERE THAT THE RELAY HAS NOT BEEN SEEN TO TAKE: the numbers on the team's entry, `unsent`. Another computer of the leader may
+   have made its own key under that number at once, and the team file the relay took decides which stands. */
+function unsentOf(file, team) {
+  const doc = readTeams(file, false), e = Object.prototype.hasOwnProperty.call(doc.teams, String(team)) ? doc.teams[String(team)] : null;
+  return (e && Array.isArray(e.unsent) ? e.unsent : []).filter((n) => Number.isInteger(n) && n >= 1);
+}
+function markUnsent(file, team, epoch, on) {
+  const was = unsentOf(file, team), list = was.filter((n) => n !== epoch).concat(on ? [epoch] : []);
+  if (list.length === was.length && (on || !was.length)) return;
+  const doc = readTeams(file, true), e = entry(doc, String(team));
+  if (list.length) e.unsent = list; else delete e.unsent;
+  putTeams(file, doc);
+}
+
+/* TEAM FILES KEPT TO MAKE AN EDIT AGAIN (src/relay.mjs editAgain), on the team's entry: `stood`, the last one this computer and the relay
+   both held, and `lost`, one passed over for the other computer's. `seen` is the clash last dealt with, by its time, and `told` what the
+   two computers changed differently, for the page to say once. Null takes one off. */
+const EDIT_ROWS = ["stood", "lost", "seen", "told"];
+function editRows(file, team) {
+  const doc = readTeams(file, false), e = Object.prototype.hasOwnProperty.call(doc.teams, String(team)) ? doc.teams[String(team)] : null;
+  return Object.assign({ stood: null, lost: null, seen: null, told: null }, e && e.edits && typeof e.edits === "object" ? e.edits : {});
+}
+function keepEditRows(file, team, rows) {
+  const doc = readTeams(file, true), e = Object.prototype.hasOwnProperty.call(doc.teams, String(team)) ? doc.teams[String(team)] : null;
+  if (!e) return;
+  const was = e.edits && typeof e.edits === "object" ? e.edits : {};
+  e.edits = Object.fromEntries(EDIT_ROWS.map((k) => [k, rows[k] !== undefined ? rows[k] : was[k]]).filter(([, v]) => v !== null && v !== undefined));
+  putTeams(file, doc);
+}
+
+/* A key kept before the team file moves (a removal keeps the next epoch's key, then asks the mirror to write). Until that
    write lands the epoch is pending: it still opens what is sealed for it, and it is not treated as the current epoch. */
 function pendingList(e) {
   const raw = e && Array.isArray(e.pending) ? e.pending : [];
@@ -212,6 +248,22 @@ function pendingEpochsOf(file) {
   return out;
 }
 
+/** The ids of the teams ended on this computer, which another computer's place in the person's store does not bring back. */
+function endedHere(file) {
+  const doc = readTeams(file, false);
+  return Object.keys(keyBackupTable(doc)).filter((t) => TEAM_ID.test(t) && !Object.prototype.hasOwnProperty.call(doc.teams, t));
+}
+/** The teams ended here whose end the licence service has not taken yet, and one it has. */
+function endsOwed(file) {
+  const table = keyBackupTable(readTeams(file, false));
+  return endedHere(file).filter((t) => table[t] && table[t].owed === true);
+}
+function endTold(file, team) {
+  const doc = readTeams(file, true), row = keyBackupTable(doc)[String(team)];
+  if (!row || row.owed !== true) return;
+  delete row.owed;
+  putTeams(file, doc);
+}
 /* Keys the backup table still holds after a team was ended, opened the same way as a live team's. A seal that does not
    open is absent. A live team is not read here. */
 function endedKeysOf(file, vault) {
@@ -318,8 +370,8 @@ function teamForFolder(file, folder) {
 
 /* ---- the relay (board 900, relay slice 1, step 5) ---------------------------------------------------------------------
  * A team on the relay keeps {rt, url} under its entry, and its folder is the mirror the channel layer keeps in step with the
- * relay, <the user data folder>/relay/<rt>/, so the watch, the Desks screen and every led-team read find it as they find a
- * share. Beside them the lead's bookkeeping of the relay's own calls: whether its space was made, the last enrolled set of
+ * relay, <the user data folder>/relay/<rt>/, so the watch, the Desks screen and every led-team read find it in
+ * its place. Beside them the lead's bookkeeping of the relay's own calls: whether its space was made, the last enrolled set of
  * desks and its rev, the last head written. A desk taken off the team keeps a
  * record (`removed`): its key, when, at which new key number, and the files its folder held then, which stay the record of
  * what it said while trusted (the ruling). */
@@ -328,7 +380,7 @@ const relayIn = (e) => !!e && !!e.relay && typeof e.relay === "object" && RELAY_
 
 /** Where the mirror of the relay team `rt` sits for the Studio whose teams file is `file`. */
 function relayMirror(file, rt) {
-  if (!RELAY_RT.test(String(rt))) throw new Error("a relay team id is 32 lower-case hex characters");
+  if (!RELAY_RT.test(String(rt))) throw new Error("a team's id on the server is 32 lower-case hex characters");
   return path.join(path.dirname(path.resolve(String(file))), "relay", String(rt));
 }
 
@@ -378,7 +430,7 @@ async function placeForLooked(folder, opts) {
 }
 /* The folder this computer reads a project from. A relay team's shared project.json keeps the folder of the computer
    that made the team. Another computer of the same lead names its own mirror, from the relay team id and its own teams
-   file, and nothing here writes that path back. With no teams file named, the stored folder stands. A folder team whose
+   file, and nothing here writes that path back. With no teams file named, the stored folder stands. A project with no relay whose
    record carries a place is read from this computer's root of that kind; how "ask" keeps the stored path, and the
    existing picker is the ask. */
 function folderHere(project, opts) {
@@ -400,7 +452,7 @@ const samePath = (a, b) => (process.platform === "win32" ? a.toLowerCase() === b
 /** Record that `team` works through the relay team `rt` at `url`: its folder becomes the mirror, which is answered. */
 function keepRelay(file, team, rt, url) {
   const doc = readTeams(file, true), e = entry(doc, String(team));
-  if (relayIn(e) && e.relay.rt !== String(rt)) throw new Error("team " + team + " is on another relay team already; nothing was written");
+  if (relayIn(e) && e.relay.rt !== String(rt)) throw new Error("team " + team + " is on another team on the server already; nothing was written");
   e.relay = Object.assign({}, relayIn(e) ? e.relay : {}, { rt: String(rt), url: String(url) });
   e.folder = relayMirror(file, rt); /* plant:rs-mirror */
   putTeams(file, doc);
@@ -420,7 +472,7 @@ function keepRelay(file, team, rt, url) {
    `syncNote`, the refusal the relay's last look gave this team's background sync (team-size, out-of-step, out-of-step-3
    or rate), "" once a later look succeeds, or "elsewhere" for a team whose relay this build does not reach (src/relay.mjs); `syncStreak`, how many out-of-step looks have followed one another;
    `licenceHeld`, true once the relay refused a trial's grant over the team's running paid licence ("trial-over-paid"), until it takes
-   a grant or none is owed.
+   a grant or none is owed; `serviceEnded`, true once the licence service said the team was ended there.
    Each is null or "" where nothing was kept, as for a team made before these were kept. */
 const HEX64 = /^[0-9a-f]{64}$/;
 /* `granted` also keeps the grant's `issued` and `news`, the digest of what the relay acts on beside the end (grantNews), so a grant of
@@ -457,8 +509,9 @@ const syncStreakKept = (v) => (Number.isSafeInteger(v) && v > 0 ? v : 0);
    "<64 hex>:<32 hex>,<32 hex>", or "" where this Studio never posted one. */
 const doorKept = (v) => (typeof v === "string" && /^[0-9a-f]{64}:(?:[0-9a-f]{32}(?:,[0-9a-f]{32}){0,3})?$/.test(v) ? v : "");
 
-/** Every team on the relay: {team, rt, url, folder, created, devicesRev, enrolled, headAt, headStamp, granted, lapse, lapseShown, lead,
- *  refusedLead, remade, taken, takenUntil, takenFirst, grantKey, revoked, revokedNone, syncNote, syncStreak, door, licenceHeld}. */
+/** Every team on the relay: {team, rt, url, folder, created, devicesRev, enrolled, headAt, headStamp, granted, lapse, lapseShown, unsentShown, lead,
+ *  refusedLead, remade, taken, takenUntil, takenFirst, grantKey, revoked, revokedNone, syncNote, syncStreak, door, licenceHeld, serviceEnded}, `unsentShown`
+ *  the revisions never sent that the lead was told of, one key a mark. */
 function relayTeams(file) {
   const doc = readTeams(file, false);
   return Object.keys(doc.teams).filter(t => TEAM_ID.test(t) && relayIn(doc.teams[t])).map(t => {
@@ -466,12 +519,12 @@ function relayTeams(file) {
     return { team: t, rt: r.rt, url: r.url, folder: relayMirror(file, r.rt), created: r.created === true,
       devicesRev: Number.isSafeInteger(r.devicesRev) ? r.devicesRev : 0, enrolled: String(r.enrolled || ""),
       headAt: Number.isFinite(r.headAt) ? r.headAt : 0, headStamp: String(r.headStamp || ""),
-      granted: grantedOf(r.granted), lapse: lapseKept(r.lapse), lapseShown: String(r.lapseShown || ""),
+      granted: grantedOf(r.granted), lapse: lapseKept(r.lapse), lapseShown: String(r.lapseShown || ""), unsentShown: Array.isArray(r.unsentShown) ? r.unsentShown.map(String) : [],
       lead: HEX64.test(String(r.lead || "")) ? String(r.lead) : "", refusedLead: HEX64.test(String(r.refusedLead || "")) ? String(r.refusedLead) : "",
       remade: r.remade === true, taken: r.taken === true, takenUntil: Number.isSafeInteger(r.takenUntil) ? r.takenUntil : 0,
       takenFirst: r.takenFirst === true, grantKey: HEX64.test(String(r.grantKey || "")) ? String(r.grantKey) : "", revoked: r.revoked === true, revokedNone: r.revokedNone === true,
       syncNote: syncNoteKept(r.syncNote), syncStreak: syncStreakKept(r.syncStreak),
-      door: doorKept(r.door), licenceHeld: r.licenceHeld === true };
+      door: doorKept(r.door), licenceHeld: r.licenceHeld === true, serviceEnded: r.serviceEnded === true };
   });
 }
 
@@ -548,14 +601,16 @@ function askedDoorDesks(file, team) {
 }
 
 /** The lead's bookkeeping of the relay's calls for `team`, merged: created, devicesRev, enrolled, headAt, headStamp, granted, lapse,
- *  lapseShown, lead, refusedLead, remade, taken, takenUntil, takenFirst, grantKey, revoked, revokedNone, syncNote, syncStreak, licenceHeld. */
+ *  lapseShown, lead, refusedLead, remade, taken, takenUntil, takenFirst, grantKey, revoked, revokedNone, syncNote, syncStreak, licenceHeld, serviceEnded. */
 function markRelay(file, team, patch) {
   const doc = readTeams(file, true);
   const e = Object.prototype.hasOwnProperty.call(doc.teams, String(team)) ? doc.teams[String(team)] : null;
   if (!relayIn(e)) return false;
   const p = patch || {};
   for (const k of ["created", "devicesRev", "enrolled", "headAt", "headStamp", "lapseShown", "lead", "refusedLead", "remade", "taken", "takenUntil", "takenFirst", "grantKey", "revoked", "revokedNone"]) if (p[k] !== undefined) e.relay[k] = p[k];
+  if (p.unsentShown !== undefined) e.relay.unsentShown = (Array.isArray(e.relay.unsentShown) ? e.relay.unsentShown : []).concat([String(p.unsentShown)]).slice(-100);
   if (p.licenceHeld !== undefined) e.relay.licenceHeld = p.licenceHeld === true;
+  if (p.serviceEnded !== undefined) e.relay.serviceEnded = p.serviceEnded === true;
   if (p.door !== undefined) e.relay.door = doorKept(p.door);
   if (p.granted !== undefined) e.relay.granted = grantedOf(p.granted);
   if (p.lapse !== undefined) e.relay.lapse = lapseKept(p.lapse);
@@ -588,35 +643,79 @@ function markRemoved(file, team, desk, at, epoch, files) {
 
 /* A REMOVAL THAT WAITS (the ruling): Remove records the lead's intent at once, and the epoch moves only
    when this Studio holds the relay's current team file. The intent stays until the team file the relay holds no longer names the
-   desk, so a removal made offline, behind, or in a fork is applied again on top of the newest file, by itself. {desk id: {name, at}}. */
-function addRemoval(file, team, desk, name, at, key) {
-  if (!DESK_ID.test(String(desk))) throw new Error("a removal is named by the desk's id");
+   desk, so a removal made offline, behind, or in a fork is applied again on top of the newest file, by itself. {desk id: {name, at}}.
+   Several are kept by one write, all or none. `epoch` and `asked` are the team's key number and the desk's own request to join as the
+   press found them, by which a desk that left and joined again since is told from the one the press named. `person` is the pseudonym the
+   press found for the desk, kept because the seat book forgets a desk once it is off the file, and the licence service is still owed the word. */
+function addRemovals(file, team, list, at) {
+  if (!list.every((d) => DESK_ID.test(String(d.desk)))) throw new Error("a removal is named by the desk's id");
   const doc = readTeams(file, true), e = entry(doc, String(team));
-  const was = e.removals && typeof e.removals === "object" && !Array.isArray(e.removals) ? e.removals : {};
-  if (Object.prototype.hasOwnProperty.call(was, String(desk))) return false;
-  was[String(desk)] = { name: String(name || "").slice(0, 200), at: Number.isSafeInteger(at) ? at : Date.now() };
-  if (typeof key === "string" && key) was[String(desk)].key = key.slice(0, 200);
+  const was = e.removals && typeof e.removals === "object" && !Array.isArray(e.removals) ? e.removals : {}, before = JSON.stringify(was);
+  for (const d of list) {
+    const id = String(d.desk);
+    if (!Object.prototype.hasOwnProperty.call(was, id)) {
+      was[id] = { name: String(d.name || "").slice(0, 200), at: Number.isSafeInteger(at) ? at : Date.now() };
+      if (typeof d.key === "string" && d.key) was[id].key = d.key.slice(0, 200);
+    }
+    else if (Number.isSafeInteger(at) && at !== was[id].at) was[id].pressed = at;
+    /* pressed again, the removal means the desk as it stands now */
+    if (/^[0-9a-f]{64}$/.test(String(d.person || ""))) was[id].person = String(d.person);
+    if (Number.isSafeInteger(d.epoch) && d.epoch > 0) { was[id].epoch = d.epoch; was[id].asked = String(d.asked || "").slice(0, 200); }
+  }
+  if (JSON.stringify(was) === before) return false;
   e.removals = was;
   putTeams(file, doc);
   return true;
 }
-/** The removals waiting for `team`: [{desk, name, at, key}], oldest first; `key` is the desk's key print where it was kept, else "". */
+/** The removals waiting for `team`: [{desk, name, at, pressed, person, key, epoch, asked}], oldest first; `pressed` is the last press's time,
+ *  `at` the first's; `key` is the desk's key print and `person` its pseudonym where kept, else ""; `epoch` is 0 where none was kept. */
 function removalsOf(file, team) {
   const doc = readTeams(file, false), e = Object.prototype.hasOwnProperty.call(doc.teams, String(team)) ? doc.teams[String(team)] : null;
   const was = e && e.removals && typeof e.removals === "object" && !Array.isArray(e.removals) ? e.removals : {};
   return Object.keys(was).filter((d) => DESK_ID.test(d) && was[d] && typeof was[d] === "object")
     .map((d) => ({ desk: d, name: typeof was[d].name === "string" ? was[d].name : "", at: Number(was[d].at) || 0,
-      key: typeof was[d].key === "string" ? was[d].key : "" }))
+      pressed: Number(was[d].pressed) || Number(was[d].at) || 0, person: typeof was[d].person === "string" ? was[d].person : "",
+      key: typeof was[d].key === "string" ? was[d].key : "", epoch: Number(was[d].epoch) || 0, asked: typeof was[d].asked === "string" ? was[d].asked : "" }))
     .sort((a, b) => a.at - b.at);
 }
-/** The removal of `desk` is done: the team file the relay holds no longer names it. */
+/** The removal of `desk`, one id or a list, is done: the team file the relay holds no longer names it. */
 function dropRemoval(file, team, desk) {
   const doc = readTeams(file, true);
   if (!Object.prototype.hasOwnProperty.call(doc.teams, String(team))) return false;
   const e = doc.teams[String(team)];
-  if (!e || !e.removals || typeof e.removals !== "object" || !Object.prototype.hasOwnProperty.call(e.removals, String(desk))) return false;
-  delete e.removals[String(desk)];
+  if (!e || !e.removals || typeof e.removals !== "object") return false;
+  const ids = [].concat(desk).map(String).filter((d) => Object.prototype.hasOwnProperty.call(e.removals, d));
+  if (!ids.length) return false;
+  ids.forEach((d) => { delete e.removals[d]; });
   if (!Object.keys(e.removals).length) delete e.removals;
+  putTeams(file, doc);
+  return true;
+}
+/** Keep the catalogs a handover could not sign again under the new lead, [{catalog, name}], on the team: they stay until each is
+ *  published again (dropUnsigned) or the next handover replaces the list. An empty list clears it. */
+function setUnsigned(file, team, list) {
+  const rows = (Array.isArray(list) ? list : []).filter((u) => u && typeof u.name === "string" && u.name)
+    .map((u) => ({ catalog: typeof u.catalog === "string" ? u.catalog.slice(0, 200) : "", name: u.name.slice(0, 200) }));
+  const doc = readTeams(file, true);
+  if (!rows.length && !Object.prototype.hasOwnProperty.call(doc.teams, String(team))) return;
+  const e = entry(doc, String(team));
+  if (rows.length) e.unsigned = rows; else delete e.unsigned;
+  putTeams(file, doc);
+}
+/** The catalogs kept by setUnsigned for `team`, [{catalog, name}]; [] where none. */
+function unsignedOf(file, team) {
+  const doc = readTeams(file, false), e = Object.prototype.hasOwnProperty.call(doc.teams, String(team)) ? doc.teams[String(team)] : null;
+  return (e && Array.isArray(e.unsigned) ? e.unsigned : []).filter((u) => u && typeof u.name === "string" && u.name)
+    .map((u) => ({ catalog: typeof u.catalog === "string" ? u.catalog : "", name: u.name }));
+}
+/** Catalog `catalog` was published again: it leaves the team's list. */
+function dropUnsigned(file, team, catalog) {
+  const doc = readTeams(file, true);
+  const e = Object.prototype.hasOwnProperty.call(doc.teams, String(team)) ? doc.teams[String(team)] : null;
+  if (!e || !Array.isArray(e.unsigned) || !catalog) return false;
+  const rest = e.unsigned.filter((u) => !(u && u.catalog === String(catalog)));
+  if (rest.length === e.unsigned.length) return false;
+  if (rest.length) e.unsigned = rest; else delete e.unsigned;
   putTeams(file, doc);
   return true;
 }
@@ -657,16 +756,16 @@ function removedOfStrict(file, team) {
   return removedOf(file, team, { strict: true });
 }
 
-/** The teams the watch looks at: every team on the relay, whose folder is its mirror. A team kept for a shared folder is held and
- *  no longer watched: Studio reads nothing there and writes nothing there (the folder team's removal). */
+/** The teams the watch looks at: each team with its relay and its mirror kept. A row whose key was kept just before its relay is (a
+ *  team being made) is passed by. */
 function watchedTeams(file) {
   const doc = readTeams(file, false);
-  return Object.keys(doc.teams).filter(t => TEAM_ID.test(t) && doc.teams[t] && relayIn(doc.teams[t]) && typeof doc.teams[t].folder === "string" && doc.teams[t].folder) /* plant:fh-watch-relay-only */
+  return Object.keys(doc.teams).filter(t => TEAM_ID.test(t) && doc.teams[t] && relayIn(doc.teams[t]) && typeof doc.teams[t].folder === "string" && doc.teams[t].folder)
     .map(t => ({ team: t, folder: doc.teams[t].folder }));
 }
 
 /** How many desks this Studio has admitted, over every team's kept file: what makes the backup disc matter (K9c), read
- *  without a share, and rising when an admission writes the kept copy again. */
+ *  without a mirror, and rising when an admission writes the kept copy again. */
 function admittedOf(file) {
   const doc = readTeams(file, false), seen = new Set();
   Object.keys(doc.teams).forEach(t => {
@@ -681,7 +780,7 @@ function verifyTeamSync(content, expectedLead) {
     const T = Engine.teamRules();
     const v = T.v2TeamRead(content);
     const t = v && v.team;
-    if (!t || !t.sig || !t.sig.value || !t.lead || !t.lead.public) return null;
+    if (!relayOf(t) || !t.sig || !t.sig.value || !t.lead || !t.lead.public) return null;
     if (expectedLead) {
       const expPub = typeof expectedLead === "string" ? expectedLead : expectedLead.public;
       const expKeyId = typeof expectedLead === "object" ? expectedLead.keyId : null;
@@ -707,22 +806,6 @@ function floorKeyFile(teamsPath, opts) {
   return path.join(path.dirname(path.resolve(String(teamsPath || "."))), "signing-key.json");
 }
 
-/* A file's place in the order heldTeam uses: a higher epoch, or the same epoch and a higher rev. */
-function teamRank(teamObj) {
-  if (!teamObj || typeof teamObj !== "object") return null;
-  const rev = Engine.teamFileRules().teamRevOf(teamObj);
-  if (!Number.isInteger(teamObj.epoch) || teamObj.epoch < 1 || rev === null) return null;
-  return { epoch: teamObj.epoch, rev };
-}
-
-function teamIsNewer(candidate, current) {
-  const next = teamRank(candidate), had = teamRank(current);
-  if (!next) return false;
-  if (!had) return true;
-  if (next.epoch !== had.epoch) return next.epoch > had.epoch;
-  return next.rev > had.rev;
-}
-
 /* True where the file is older than the floor kept for it, or its rev is not a whole number. With no floor kept, nothing is below one. */
 function revBelowFloor(teamObj, keyFile) {
   if (!teamObj || typeof teamObj !== "object" || !teamObj.id) return false;
@@ -733,29 +816,16 @@ function revBelowFloor(teamObj, keyFile) {
   return teamObj.epoch < floor.epoch || (teamObj.epoch === floor.epoch && rev < floor.rev); /* plant:962s5-floor */
 }
 
-/* The newest genuine file in the folder for this team: the canonical file, or a conflict sibling ahead of it, as readTeam takes. */
-function newestVerifiedTeam(folder, teamId, expectedLead) {
-  let names = [];
-  try { names = fs.readdirSync(folder); } catch { return null; }
-  const canonical = "etiuda-team.json";
-  let best = null;
-  const consider = (name) => {
-    let text = null;
-    try { text = fs.readFileSync(path.join(folder, name), "utf8"); } catch { return; }
-    const verified = verifyTeamSync(text, expectedLead);
-    if (!verified || verified.id !== teamId) return;
-    if (!best || teamIsNewer(verified, best)) best = verified;
-  };
-  if (names.indexOf(canonical) >= 0) consider(canonical);
-  for (const name of names) {
-    if (name === canonical || !conflictSiblingName(canonical, name)) continue;
-    consider(name);
-  }
-  return best;
+/* The mirror's team file, where it is this team's and genuine under the lead expected, or null. */
+function verifiedTeamIn(folder, teamId, expectedLead) {
+  let text = null;
+  try { text = fs.readFileSync(path.join(folder, "etiuda-team.json"), "utf8"); } catch { return null; }
+  const verified = verifyTeamSync(text, expectedLead);
+  return verified && verified.id === teamId ? verified : null;
 }
 
 /** The teammates and teams this Studio leads across teams.json: distinct roster desk IDs and open invitations.
- *  A share file below the floor kept for that team is not counted; the kept copy is, where it clears the floor.
+ *  A mirror's file below the floor kept for that team is not counted; the kept copy is, where it clears the floor.
  *  Where every copy is below the floor, the read is unreadable and an admission is refused. */
 function studioTeammates(file, opts) {
   const o = opts || {};
@@ -797,7 +867,7 @@ function studioTeammates(file, opts) {
     }
 
     const expectedLead = (ent.file && ent.file.lead) || ent.lead || (ent.relay && ent.relay.lead ? { public: ent.relay.lead } : null);
-    const diskTeam = folder ? newestVerifiedTeam(folder, tid, expectedLead) : null;
+    const diskTeam = folder ? verifiedTeamIn(folder, tid, expectedLead) : null;
     const kept = ent.file && typeof ent.file === "object" ? ent.file : null;
     const diskOk = diskTeam && !revBelowFloor(diskTeam, keyFile) ? diskTeam : null;
     const keptOk = kept && !revBelowFloor(kept, keyFile) ? kept : null;
@@ -830,12 +900,11 @@ function studioTeammates(file, opts) {
  * A Studio may sit on another Studio's team as a teammate, with a member key of its own (src/member.mjs), as a desk does.
  * That team is kept in a table of its own, `following`, beside `teams` and never inside it, so every reader of `teams`
  * (relayTeams, watchedTeams, studioTeammates and the three-team count, teamKeysOf, the relay runner) reads
- * only the teams this Studio leads, and cannot run a followed team as led. A record is {channel: "relay", relay {rt, url}, member (the member key's id), leadName, joined, state, seal}. What the trust of the team
+ * only the teams this Studio leads, and cannot run a followed team as led. A record is {relay {rt, url}, member (the member key's id), leadName, joined, state, seal}. What the trust of the team
  * rests on, the lead pinned at the join, the chain of leads it was handed through, every team key by its number and the
  * invitation while the join is under way, is in `seal` alone, sealed by the vault as a team key is, so a hand edit of the
  * plain file cannot swap the lead. A record carrying any of those in plain, or a
- * seal that does not open as this team's, reads as not reached. One followed team per Studio (stage 7's question 4). A record an older
- * Studio kept with channel "folder" is still read, held as it is and said once on its row, and no new one is written. */
+ * seal that does not open as this team's, reads as not reached. One followed team per Studio (stage 7's question 4). */
 const FOLLOW_TABLE = "following"; /* plant:962s7a-table */
 const FOLLOW_STATES = ["joining", "following", "not-reached", "removed", "refused", "moved"];
 const followTable = (doc) => (doc && doc[FOLLOW_TABLE] && typeof doc[FOLLOW_TABLE] === "object" && !Array.isArray(doc[FOLLOW_TABLE]) ? doc[FOLLOW_TABLE] : {});
@@ -871,9 +940,9 @@ function followSealOf(vault, sealed) {
 }
 function vaultCan(vault) { try { return !!vault && vault.available(); } catch { return false; } }
 
-/** Starts following `team`: `plain` {channel: "relay", relay {rt, url}, member, leadName}, `sealed` {lead, chain, keys, invite}.
+/** Starts following `team`: `plain` {relay {rt, url}, member, leadName}, `sealed` {lead, chain, keys, invite}.
  *  Refused where the vault cannot seal, where this Studio leads that team, where it follows another team already, where the
- *  member id is not a member key's, and where the team is not on a relay (a record for a shared folder is no longer made). The same team
+ *  member id is not a member key's, and where no relay is named. The same team
  *  kept again is replaced whole: a new join starts from its own invitation and nothing of the last one's seal. */
 function keepFollowing(file, vault, team, plain, sealed) {
   if (!TEAM_ID.test(String(team))) throw new Error("a team id is t- and 16 lower-case hex characters");
@@ -883,17 +952,13 @@ function keepFollowing(file, vault, team, plain, sealed) {
   const table = followTable(doc);
   if (Object.keys(table).some((t) => t !== String(team))) throw new Error("this Studio follows another team already; nothing was written");
   if (!DESK_ID.test(String(p.member || ""))) throw new Error("a followed team is kept under a member key's id; nothing was written");
-  /* A team is followed through the relay alone. A record an older Studio kept for a shared folder is still read (followingOf) and said
-     once on its row, and is never written again. plant:962s7r-folder stood on the folder record's absolute-path check, which is gone with
-     the record; the mark stays until the plant guard has a way to retire one. */
-  if (p.channel !== "relay") throw new Error("a team is followed through the relay alone; nothing was written");
-  if (!p.relay || !RELAY_RT.test(String(p.relay.rt)) || !/^https:\/\//.test(String(p.relay.url))) throw new Error("a followed relay team names its relay; nothing was written");
+  if (!p.relay || !RELAY_RT.test(String(p.relay.rt)) || !/^https:\/\//.test(String(p.relay.url))) throw new Error("a followed team names its server, and this one does not; nothing was written");
   /* Only a relay this build knows (src/relay-known.mjs): an invitation, a restored backup or any later caller naming another
      is refused here, the last wall, so no record is written pointing elsewhere. */
   let known = true;
   known = relayKnown(p.relay.url); /* plant:skr-keep */
-  if (!known) throw new Error("a followed relay team names a relay this build does not use; nothing was written");
-  const rec = { channel: "relay", member: String(p.member || ""),
+  if (!known) throw new Error("a followed team names a server this version does not use; nothing was written");
+  const rec = { member: String(p.member || ""),
     leadName: typeof p.leadName === "string" ? p.leadName : "", joined: String(p.joined || new Date().toISOString()), state: "joining" };
   rec.relay = { rt: String(p.relay.rt || ""), url: String(p.relay.url || "") };
   rec.seal = followSealOf(vault, { team: String(team), lead: s.lead, chain: Array.isArray(s.chain) ? s.chain : [], keys: s.keys || {},
@@ -903,7 +968,7 @@ function keepFollowing(file, vault, team, plain, sealed) {
   putTeams(file, doc);
 }
 
-/** The team this Studio follows, or null: {team, channel, folder, relay, member, leadName, joined, state, lead, chain, keys,
+/** The team this Studio follows, or null: {team, relay, member, leadName, joined, state, lead, chain, keys,
  *  invite}, `keys` as {epoch: 32 bytes}. A record whose seal does not open as its own reads with state "not-reached" and no
  *  lead, chain, keys or invite. */
 function followingOf(file, vault) {
@@ -911,8 +976,7 @@ function followingOf(file, vault) {
   const team = Object.keys(table).filter((t) => TEAM_ID.test(t)).sort()[0];
   if (!team) return null;
   const rec = table[team] || {};
-  const out = { team, channel: rec.channel === "relay" ? "relay" : "folder", folder: rec.channel === "relay" ? null : String(rec.folder || ""),
-    relay: rec.channel === "relay" && rec.relay ? { rt: String(rec.relay.rt || ""), url: String(rec.relay.url || "") } : null,
+  const out = { team, relay: rec.relay ? { rt: String(rec.relay.rt || ""), url: String(rec.relay.url || "") } : null,
     member: String(rec.member || ""), leadName: typeof rec.leadName === "string" ? rec.leadName : "", joined: String(rec.joined || ""),
     state: FOLLOW_STATES.indexOf(rec.state) >= 0 ? rec.state : "joining", lead: null, chain: [], keys: {}, invite: null, floor: null };
   const s = vault ? followSealOpen(vault, team, rec) : null;
@@ -933,23 +997,20 @@ function markFollowing(file, team, state) {
   return true;
 }
 
-/** Points a followed team at a relay the signed team file named. The seal and the state stay. A folder move is not
- *  retargeted here: the file names no folder. False where the record is missing, or the relay is not one this store keeps,
+/** Points a followed team at the relay `plain.relay` the signed team file named. The seal and the state stay. False where the record is missing, or the relay is not one this store keeps,
  *  or not one this build knows (src/relay-known.mjs): the store is the last wall, whoever calls it, and the record is then left
  *  byte for byte. */
 function retargetFollowing(file, team, plain) {
   const doc = readTeams(file, true), table = followTable(doc);
   if (!own(table, String(team))) return false;
   const p = plain || {};
-  if (p.channel !== "relay" || !p.relay || !RELAY_RT.test(String(p.relay.rt)) || !/^https:\/\//.test(String(p.relay.url))) return false;
+  if (!p.relay || !RELAY_RT.test(String(p.relay.rt)) || !/^https:\/\//.test(String(p.relay.url))) return false;
   let known = true;
   known = relayKnown(p.relay.url); /* plant:skr-store */
   if (!known) return false;
   const rec = table[String(team)], rt = String(p.relay.rt), url = String(p.relay.url);
-  if (rec.channel === "relay" && rec.relay && rec.relay.rt === rt && rec.relay.url === url) return false;
-  rec.channel = "relay";
+  if (rec.relay && rec.relay.rt === rt && rec.relay.url === url) return false;
   rec.relay = { rt, url };
-  delete rec.folder;
   putTeams(file, doc);
   return true;
 }
@@ -997,19 +1058,19 @@ function forgetFollowing(file, team) {
   return true;
 }
 
-/** The followed team's record as the backup copy carries it: {team, channel, folder, relay, member, leadName, lead, chain, keys
+/** The followed team's record as the backup copy carries it: {team, relay, member, leadName, lead, chain, keys
  *  (hex)}, or null where none is followed or its seal does not open. The invitation is not carried. */
 function followBackupRow(file, vault) {
   const f = followingOf(file, vault);
   if (!f || !f.lead) return null;
   const keys = {};
   for (const ep of Object.keys(f.keys)) keys[ep] = f.keys[ep].toString("hex");
-  return { team: f.team, channel: f.channel, folder: f.folder, relay: f.relay, member: f.member, leadName: f.leadName, lead: f.lead,
+  return { team: f.team, relay: f.relay, member: f.member, leadName: f.leadName, lead: f.lead,
     chain: f.chain, keys, floor: f.floor };
 }
 
-export { grantNews, TEAMS_FILE, teamsFile, teamsNewer, keepTeamKey, markKeyPending, clearKeyPending, pendingEpochsOf, epochRowsOf, forgetTeam, endTeam, chooseSealed, teamKeysOf, asideTeamKeysOf, unsealedOf, keptTeam, teamHeldBy, teamForFolder, admittedOf, studioTeammates,
+export { teamsRead, grantNews, setUnsigned, unsignedOf, dropUnsigned, TEAMS_FILE, teamsFile, teamsNewer, keepTeamKey, markKeyPending, clearKeyPending, unsentOf, markUnsent, editRows, keepEditRows, pendingEpochsOf, epochRowsOf, endedHere, endsOwed, endTold, forgetTeam, endTeam, chooseSealed, teamKeysOf, asideTeamKeysOf, unsealedOf, keptTeam, teamHeldBy, teamForFolder, admittedOf, studioTeammates,
   watchedTeams,
   relayMirror, folderHere, folderSaid, placeFor, placeForLooked, keepRelay, relayTeams, markRelay, markAsked, markAskedDone, askedOf, askedDoorDesks, markRemoved, removedOf, removedOfStrict,
-  addRemoval, removalsOf, dropRemoval, setAsideTeamKey,
+  addRemovals, removalsOf, dropRemoval, setAsideTeamKey,
   keepFollowing, followingOf, markFollowing, retargetFollowing, resealFollowing, keepFollowKey, forgetFollowing, followBackupRow };

@@ -70,7 +70,7 @@ const W = {
   rule: { en: "One person, on up to three computers.", pl: "Jedna osoba, najwyżej na trzech komputerach." },
   more: { en: "What signing in does", pl: "Co daje logowanie" },
   less: { en: "Show less", pl: "Zwiń" },
-  points: both2("The sign-in is checked at etiuda.dev.", "The licence owner sees", "If the account has no licence"),
+  points: both2("The sign-in is checked at etiuda.dev.", "The licence's owner and administrators see", "If the account has no licence"),
   cap: { en: "A work, school or personal account.", pl: "Konto służbowe, szkolne lub osobiste." },
   ms: { en: "Sign in with Microsoft", pl: "Zaloguj się kontem Microsoft" },
   gg: { en: "Sign in with Google", pl: "Zaloguj się kontem Google" },
@@ -88,7 +88,7 @@ const W = {
   save: { en: "Save the drafts as files…", pl: "Zapisz szkice jako pliki…" },
   mLine: said("Sign in with a work Microsoft account"),
   mRule: said("One person, up to three computers"),
-  mPoints: both2("The sign-in is checked at etiuda.dev.", "Team leaders and the organisation's Etiuda administrator", "The organisation holds the licence."),
+  mPoints: both2("The sign-in is checked at etiuda.dev.", "The organisation's Etiuda administrator and the leader of a team", "The organisation holds the licence."),
   mRefused: { en: "Your organisation has not assigned this account an Etiuda role, so it cannot sign in here. Your IT department can assign one.",
     pl: "Organizacja nie przypisała temu kontu roli Etiudy, więc nie może się ono tu zalogować. Rolę może przypisać dział IT organizacji." },
 };

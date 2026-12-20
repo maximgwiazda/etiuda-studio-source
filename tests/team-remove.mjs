@@ -7,6 +7,7 @@
  * old request to join still on the share, and sealed editions, and no window. A removal made to fail is made to fail by a
  * folder planted where src/whole-write.cjs puts its sibling, which no system lets a file be opened over.
  */
+import { ON_RELAY, EMPTY_RING } from "./relay-team.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
@@ -20,7 +21,7 @@ import { clearScratch, dropScratch } from "./scratch.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "team-remove");
-const EXPECTED = 20;
+const EXPECTED = 22;
 const ONLY = process.env.TEAM_REMOVE_ONLY || "";
 const NL = String.fromCharCode(10);
 const PASS = "a passphrase for the lead's key in this gate";
@@ -118,8 +119,8 @@ async function main() {
   const TEAM = "t-" + crypto.randomBytes(8).toString("hex");
   const key1 = crypto.randomBytes(32);
   const ala = newDesk("Ala"), ola = newDesk("Ola"), uma = newDesk("Uma");
-  let team = Object.assign(T.newTeam({ id: TEAM, catalogs: [catId], lead: { keyId: lead.keyId, public: lead.public },
-    sealed: true, exportsSealed: true }));
+  let team = Object.assign(T.withChannel(T.newTeam({ id: TEAM, catalogs: [catId], lead: { keyId: lead.keyId, public: lead.public },
+    sealed: true, exportsSealed: true }), ON_RELAY, EMPTY_RING));
   team = T.admit(T.admit(T.admit(team, ownFile(ala), ala.id, key1), ownFile(ola), ola.id, key1), ownFile(uma), uma.id, key1);
   team = T.withRecovery(team, key1, T.recoveryOf(keyAt, PASS));
   await T.writeTeam(SHARE, team, { key: keyAt, passphrase: PASS });
@@ -521,8 +522,8 @@ async function main() {
 
   /* Board 978. Once the team file has landed, the removal is recorded and the cover says so, whatever the reseal does.
      A team file that never lands records nothing and keeps the disk refusal the cover has now. */
-  const OWED_EN = "{NAME} is off the team. One catalog, {FILE}, has not yet been sealed again for the team as it now stands. Studio tries again each time it checks the team's folder, and at its next start, so it finishes by itself while Studio is open.";
-  const OWED_PL = "{NAME} nie jest już członkiem zespołu. Jeden katalog, plik {FILE}, nie został jeszcze ponownie zapieczętowany dla zespołu w nowym składzie. Studio ponawia próbę przy każdym sprawdzeniu folderu zespołu i przy następnym uruchomieniu, więc dokończy to samo, gdy będzie otwarte.";
+  const OWED_EN = "{NAME} is off the team. One catalog, {FILE}, has not yet been sealed again for the team as it now stands. Studio tries again by itself while it is open.";
+  const OWED_PL = "{NAME} nie jest już członkiem zespołu. Jeden katalog, plik {FILE}, nie został jeszcze ponownie zapieczętowany dla zespołu w nowym składzie. Gdy Studio jest otwarte, samo ponawia próbę.";
   const fillSaid = (frame, vars) => String(frame).replace(/\{(\w+)\}/g, (m, k) =>
     vars && Object.prototype.hasOwnProperty.call(vars, k) ? String(vars[k]) : m);
   const htmlText = (html) => String(html == null ? "" : html).replace(/<[^>]*>/g, " ")
@@ -671,6 +672,58 @@ async function main() {
     } finally {
       putBack();
     }
+  });
+
+  /* SEVERAL REMOVED TOGETHER: one new key for all who leave, or nobody leaves. Ola and Ala each still have their request on the share, so
+     each has a mark of their own to write before the team file. */
+  const callTwo = (extra) => S.removeMember(dir, keyAt, TEAM, [ola.id, ala.id], PASS, Object.assign({ confirm: true, teamKeys: keys, nextKey, nextEpoch: 2, teamsFile: teamsAt }, extra || {}));
+  const bothAsked = () => {
+    fs.mkdirSync(path.join(SHARE, "desks", ala.id), { recursive: true });
+    fs.writeFileSync(path.join(SHARE, "desks", ala.id, "join.json"), JSON.stringify(oldRequest(ala, TEAM, lead).doc, null, 1) + NL);
+  };
+  await leg("rmS1 of two people removed together, where the second one's record, or the team file, cannot be written, or one is not on the team,"
+    + " nobody is removed: the team file, the file of openings, every catalog and the teams file stay byte for byte", async () => {
+    const putBack = holdShare("rmS1");
+    try {
+      bothAsked();
+      const was = snap(SHARE), teamsWas = fs.readFileSync(teamsAt, "utf8"), realOpen = fs.openSync;
+      const failNth = async (name, nth) => {
+        let n = 0;
+        fs.openSync = (p, ...a) => {
+          if (typeof p === "string" && p.startsWith(path.join(SHARE, name) + ".") && p.endsWith(".tmp") && (n += 1) === nth)
+            throw Object.assign(new Error("simulated write refusal"), { code: "EISDIR" });
+          return realOpen.call(fs, p, ...a);
+        };
+        let said = "";
+        try { said = await throwsOn(() => callTwo()); } finally { fs.openSync = realOpen; }
+        return { said: said.slice(0, 60), reached: n >= nth, same: snap(SHARE) === was && fs.readFileSync(teamsAt, "utf8") === teamsWas };
+      };
+      const second = await failNth(J.JOINS_NAME, 2), file = await failNth("etiuda-team.json", 1);
+      const stranger = await throwsOn(() => S.removeMember(dir, keyAt, TEAM, [ola.id, "k-" + "ab".repeat(8)], PASS, { confirm: true, teamKeys: keys }));
+      const f = { second: /simulated/.test(second.said) && second.reached && second.same, file: /simulated/.test(file.said) && file.reached && file.same,
+        stranger: /not on the team's list/.test(stranger) && snap(SHARE) === was };
+      const ok = Object.keys(f).every((k) => f[k]);
+      if (!ok) process.stderr.write("  rmS1 " + JSON.stringify({ f, second, file, stranger: stranger.slice(0, 80) }) + NL);
+      return ok;
+    } finally { putBack(); }
+  });
+  await leg("rmS2 two people removed together leave under one new key number: both off the team file, the record of each kept, and the one who"
+    + " stays opens the newest catalogs with that key", async () => {
+    const putBack = holdShare("rmS2");
+    try {
+      bothAsked();
+      const r = await callTwo(), t = readJson(path.join(SHARE, "etiuda-team.json")), rec = K.removedOf(teamsAt, TEAM) || {};
+      for (const d of r.removedDesks || []) K.markRemoved(teamsAt, TEAM, d, r.removedAt, r.epoch, d.files);
+      const kept = K.removedOf(teamsAt, TEAM) || {};
+      const uk = W.unwrapTeamKey(uma.boxKey, t.roster.find((e) => e.desk.id === uma.id).wrap, TEAM, t.epoch, uma.id);
+      const f = { one: t.epoch === 2 && r.epoch === 2, off: t.roster.map((e) => e.desk.id).join() === uma.id,
+        said: JSON.stringify(r.removed) === JSON.stringify([ola.id, ala.id]), none: !rec[ala.id],
+        kept: !!kept[ola.id] && !!kept[ala.id] && kept[ala.id].key === ala.block.key && kept[ola.id].epoch === 2 && kept[ala.id].epoch === 2,
+        opens: !!uk && uk.equals(nextKey) && !!openAt(path.join(SHARE, "harbour.ec"), uk) };
+      const ok = Object.keys(f).every((k) => f[k]);
+      if (!ok) process.stderr.write("  rmS2 " + JSON.stringify({ f, epoch: t.epoch, removed: r.removed }) + NL);
+      return ok;
+    } finally { putBack(); }
   });
 
   /* Tau 2 of the review of 2026-11-22 (verified A): Remove of a person with more than one computer, where one computer's

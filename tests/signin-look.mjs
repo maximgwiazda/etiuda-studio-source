@@ -35,7 +35,7 @@ function check(ok, line, detail) {
   process.stdout.write((ok ? "  ok   " : "  FAIL ") + line + (!ok && detail !== undefined ? ": " + JSON.stringify(detail) : "") + "\n");
 }
 
-/* The page's world, invented: a catalog, its team of two in a shared folder, a lead signed in with Microsoft. */
+/* The page's world, invented: a catalog, its team of two, a lead signed in with Microsoft. */
 const OPEN = { dir: "C:/studio/harbour", name: "Harbour lamps", fileName: null,
   project: { id: "p-harbour", rev: 0, edition: "", draft: "draft.json", folder: null, displayName: "Harbour lamps", opened: "2026-11-12T01:45:20.910Z" },
   draft: { format: 2, kind: "etiuda-catalog", id: "p-harbour", rev: 0, langs: [{ code: "en", label: "English" }, { code: "pl", label: "Polski" }], commentLang: "en", tags: [], cards: [], minEngine: "2.0.0" },
@@ -65,7 +65,7 @@ async function pageOf(browser, o) {
     const no = () => {};
     const lic = o.lic || { error: null, licence: { status: "none" }, signIn: ["microsoft", "google"] };
     window.STUDIO = new Proxy({
-      host: async () => ({ version: "0.1.0", tour: { offered: true, taken: true, at: 0 }, signIn: ["microsoft", "google"], signinDoor: true }),
+      host: async () => ({ version: "0.1.0", tour: { offered: true, taken: true, at: 0 }, signIn: ["microsoft", "google"], signinDoor: true, lang: o.lang }),
       projects: async () => ({ root: "C:/studio", projects: catalogs, sample: "" }), teams: async () => ({ teams: [] }),
       open: async () => open, desks: async () => desks, licence: async () => lic, licenceCheck: async () => lic, licenceSeats: async () => seats,
       seatNames: async () => ({ error: null, names: { M2HXC7RK9BTE5VQD: "Ada" } }), peopleList: async () => people,
@@ -79,18 +79,13 @@ async function pageOf(browser, o) {
   return pg;
 }
 const press = (pg, sel) => pg.evaluate((s) => { const e = document.querySelector(s); if (e) e.click(); return !!e; }, sel);
-async function toLang(pg, lang) {
-  await press(pg, "#btnMenu"); await W(300);
-  await press(pg, '#menuList [data-act="settings"]'); await W(500);
-  await press(pg, '[data-act="set-lang"][data-v="' + lang + '"]'); await W(500);
-  await pg.evaluate(() => { const t = document.querySelector('[data-act="to-projects"]'); t && t.click(); }); await W(500);
-}
 async function toTeam(pg) {
   await pg.evaluate(() => { const t = document.querySelector('[data-act="to-projects"]'); t && t.click(); }); await W(400);
   /* The Overview no longer draws a closed catalog on no team, so the catalog is opened from Catalogs. */
   await press(pg, '#rail [data-act="home"][data-v="library"]'); await W(600);
   await press(pg, '#main [data-act="open"]'); await W(1500);
-  await press(pg, '#rail [data-act="to-team"]'); await W(1200);
+  /* MOVED: the catalog's left menu no longer carries the row to its team, so the act the Team buttons still carry is pressed by name. */
+  await pg.evaluate(() => { const b = document.createElement("button"); b.setAttribute("data-act", "to-team"); document.body.appendChild(b); b.click(); b.remove(); }); await W(1200);
 }
 
 const browser = await puppeteer.launch({ executablePath, headless: true, args: ["--hide-scrollbars", "--allow-file-access-from-files"],
@@ -119,8 +114,8 @@ try {
 
   /* L2: the door's answer to the organisation's refusal, in both languages, and what its button does. */
   for (const [lang, word] of [["en", "another account can be used meanwhile"], ["pl", "można użyć innego konta"]]) {
-    const pg = await pageOf(browser, { signin: "signin-org" });
-    await toLang(pg, lang);
+    /* MOVED: the language came from Settings, which a signed-out Studio does not open; the shell hands it. */
+    const pg = await pageOf(browser, { signin: "signin-org", lang });
     const pressed = await press(pg, '[data-signin-door] [data-act="lic-signin"][data-v="microsoft"]'); await W(700);
     const b = await pg.evaluate(() => {
       const f = document.querySelector("[data-signin-door] [data-signin-fact]");

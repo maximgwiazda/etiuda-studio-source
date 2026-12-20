@@ -11,10 +11,10 @@ let doorButtonsWere = false;
 
 (window.STUDIO_SCREENS = window.STUDIO_SCREENS || {}).settings = function (core) {
   const {
-    $, ACTS, API, I, PREF_DEFAULTS, S, T, TOUR, aiHost, announce, applyAnimations, applyDensity, applyTheme, chordSaid, errOf,
-    errText, esc, heldLinked, landOn, licenceSaid, loadProjects, localDay, localMinute, markHtml, monoSaid, monoVars, newerNote,
+    $, ACTS, API, I, PREF_DEFAULTS, S, T, TOUR, aiHost, announce, applyAnimations, applyDensity, applyTheme, chordSaid, coverCancel, edDropUnsaved, edsClear,
+    doorDown, edUnsavedAll, errOf, errText, esc, heldLinked, landOn, licenceSaid, loadProjects, localDay, localMinute, markHtml, monoSaid, monoVars, newerNote,
     newerOut, newerStands, onScreen, paint, paintAcctPop, paintCover, paintMain, paintNewPage, paintOverview, proxyAskHang,
-    saidOn, saidOnIn, saidText, sayOnly, screenOpen, searchFold, seg, sizeAsk, teamName, tell, tourState, updateOffer,
+    saidOn, saidOnIn, saidText, samePath, sayOnly, screenOpen, searchFold, seg, signOutGo, sizeAsk, switchAsk, teamDefaultName, teamName, teamOwnName, tell, tourState, updateOffer,
     updateSeeHtml
   } = core;
 
@@ -74,7 +74,7 @@ let doorButtonsWere = false;
       groups: () => [{ rows: [sxLicenceRow(), followedRowHtml()].filter(Boolean) }].concat(sxTechRows().length ? [sxTechGroup()] : []),
       note: () => T("A catalog's own team and invitations are on its Team screen, and its name, folder and languages in its Catalog details.") },
     { id: "ai", glyph: "external-link", name: () => T("AI service"),
-      lede: () => T("Studio can use an AI service chosen by the organisation to import old replies, draft a card's other language, or draft a new card from a short description. Nothing is sent until the team leader starts a job and selects Send, and then only to the address below."),
+      lede: () => T("Studio can use an AI service chosen by the organisation to import old replies, draft a reply's other language, or draft a new reply from a short description. Nothing is sent until the team leader starts a job and selects Send, and then only to the address below."),
       rows: () => sxAiRows() },
     { id: "data", glyph: "backup", name: () => T("Data and defaults"),
       lede: () => T("Default settings, and what Studio keeps on this computer."), rows: () => [sxResetRow()] },
@@ -86,16 +86,17 @@ let doorButtonsWere = false;
      each team this Studio leads on the relay, its relay address and its team id in monospace and selectable, and one Copy for support
      that puts every team's block on the clipboard as plain text. */
   const techTeams = () => (S.teams || []).filter((t) => t && t.led !== false && t.relay && (t.relay.url || t.relay.rt));
-  const techValues = (t) => ({ url: String((t.relay && t.relay.url) || ""), id: String((t.relay && t.relay.rt) || t.id || "") });
+  const techHost = (u) => { const m = /^[a-z][a-z0-9+.-]*:\/\/([^/?#]*)/i.exec(String(u || "")); return m ? m[1] : ""; };
+  const techValues = (t) => ({ url: techHost(t.relay && t.relay.url), id: String((t.relay && t.relay.rt) || t.id || "") });
   function sxTechRows() {
     return techTeams().map((t, i) => {
       const v = techValues(t);
       const line = (k, val) => '<div class="kline"><span class="spacer">' + esc(k) + ' <span class="mono sx-val" data-tech-val>' + esc(val) + "</span></span></div>";
-      return sxRow("tech-" + i, "sync", teamName(t), "", "", line(T("Relay address"), v.url) + line(T("Team id"), v.id)); /* plant:tech-row */
+      return sxRow("tech-" + i, "sync", teamName(t), "", "", line(T("Server address"), v.url) + line(T("Team id"), v.id)); /* plant:tech-row */
     });
   }
   /** Every team's block as plain text, in the page's language, for a message to support. */
-  const techText = () => techTeams().map((t) => { const v = techValues(t); return [teamName(t), T("Relay address") + ": " /* few-forms: a name, not a count */ + v.url, T("Team id") + ": " /* few-forms: a name, not a count */ + v.id].join(String.fromCharCode(10)); })
+  const techText = () => techTeams().map((t) => { const v = techValues(t); return [teamName(t), T("Server address") + ": " /* few-forms: a name, not a count */ + v.url, T("Team id") + ": " /* few-forms: a name, not a count */ + v.id].join(String.fromCharCode(10)); })
     .join(String.fromCharCode(10, 10));
   function sxTechGroup() {
     const copy = '<button class="btn sm si-copy" data-act="tech-copy" title="' + esc(T("Copies these details as plain text, to paste into a message to support.")) + '">' + I("copy")
@@ -126,11 +127,14 @@ let doorButtonsWere = false;
       + sxBtn("pick-root", T("Change folder…"), "change"));
   }
   function sxStartWinRow() {
-    if (!S.host || S.host.platform !== "win32") return "";
+    const plat = S.host && S.host.platform;
+    if (plat !== "win32" && plat !== "linux") return "";
     const on = !!(S.host && S.host.loginItem && S.host.loginItem.openAtLogin);
-    return sxRow("startwin", "forward", T("Start with Windows"),
-      T("Etiuda Studio starts in the tray when this Windows account signs in."),
-      seg("set-start-win", [["no", T("Off")], ["yes", T("On")]], on ? "yes" : "no", "", T("Start with Windows")));
+    const label = plat === "linux" ? T("Start on signing in") : T("Start with Windows");
+    return sxRow("startwin", "forward", label,
+      plat === "linux" ? T("Etiuda Studio opens each time this account signs in to the desktop.")
+        : T("Etiuda Studio starts in the tray when this Windows account signs in."),
+      seg("set-start-win", [["no", T("Off")], ["yes", T("On")]], on ? "yes" : "no", "", label));
   }
   function sxCloseHowRow() {
     const now = S.quitOnClose ? "quit" : "stay";
@@ -249,17 +253,33 @@ let doorButtonsWere = false;
     home = S.screen === "projects" && S.home === "overview" && !S.cover; /* plant:cz-repaint */
     if (home) { if (S.places) S.places.repaint = true; else paintOverview(true); }
   }
+  /* A QUIET RENEWAL ASKED FOR THE SIGN-IN (shell/main.js licenceSignal): the licence is read again, and Account, the Licence cover and
+     the band's account button and panel say it at once; on any other screen the next paint shows it. */
+  async function licenceChanged() {
+    if (!API || !API.licence) return;
+    let r = null;
+    try { r = await API.licence(); } catch { r = null; }
+    if (!r || r.error) return;
+    const door = S.home === "door"; /* plant:so-back-signal */
+    S.lic = r; /* plant:licence-reread */
+    switchAsk();
+    if (signedOut()) { paint(); return; } /* plant:so-signal-door */
+    if (door) { await doorDown(); paint(); return; }
+    if (S.screen === "settings" && !S.cover) sxPagePaint();
+    else if (S.cover === "licence") paintCover();
+    paintAcctPop();
+  }
   function followedRowHtml() {
     const f = S.follow;
     if (!f) return "";
     const lead = T("Led by {NAME}", { NAME: f.leadName || "" });
-    const conn = f.channel === "relay" ? T("the Etiuda relay") : T("a shared folder");
-    /* {TEAM} is filled as the desk fills it, "{LEAD}'s team" or "Team" (the copywriter's note: the Polish opens on it). */
-    const teamName = f.leadName ? T("{LEAD}'s team", { LEAD: f.leadName }) : T("Team");
+    const conn = T("Etiuda's servers");
+    /* {TEAM} is filled as the desk fills it, by the leader's name; "this team" where that is not known. */
+    const teamName = teamDefaultName(f.leadName);
     /* The team's relay refused this Studio's seat (the shell's seatAsk, src/member.mjs seatAskOf): the row asks for the sign-in and says
        why, in place of the wait for the lead or a quiet row. */
     let seatAsk = "";
-    seatAsk = f.channel === "relay" && (f.state === "joining" || f.state === "following") ? String(f.seatAsk || "") : ""; /* plant:c6-row */
+    seatAsk = (f.state === "joining" || f.state === "following") ? String(f.seatAsk || "") : ""; /* plant:c6-row */
     const seatAskLine = seatAsk === "signin" ? T("This Studio has no licence. Sign in under Account to use a licence or start a trial.")
       : seatAsk === "renew" ? T("This account's sign-in needs renewing.")
       : seatAsk === "removed" ? T("Your organisation no longer gives this account access to Etiuda.") : "";
@@ -282,14 +302,15 @@ let doorButtonsWere = false;
     /* The team names a relay this build does not know (src/member.mjs fileElsewhere): one line, the copywriter's, the address never
        shown; the state and the catalogs stay as they were, and the line goes once the team names a known relay again. */
     let elsewhere = "";
-    elsewhere = f.channel === "relay" && f.elsewhere === true ? '<div class="sx-line" data-elsewhere>' + esc(T("{TEAM} uses a service this Etiuda Studio does not support, so this Studio no longer receives its updates. Leave the team.", { TEAM: teamName })) + "</div>" : ""; /* plant:skr-row */
+    elsewhere = f.elsewhere === true ? '<div class="sx-line" data-elsewhere>' + esc(teamName ? T("{TEAM} uses a service this Etiuda Studio does not support, so this Studio no longer receives its updates. Leave the team.", { TEAM: teamName })
+      : T("This team uses a service this Etiuda Studio does not support, so this Studio no longer receives its updates. Leave the team.")) + "</div>" : ""; /* plant:skr-row */
     /* The relay's socket does not get through on this network while the asking does (board 989): one line, its hover saying
        why and that nothing needs doing. Gone once the socket opens. */
-    const notLive = !seatAskLine && f.notLive === true && f.channel === "relay" && (f.state === "following" || f.state === "joining")
+    const notLive = !seatAskLine && f.notLive === true && (f.state === "following" || f.state === "joining")
       ? '<div class="sx-line" data-not-live title="' + esc(T("This network blocks the live connection. Studio checks for updates about once a minute instead."))
         + '">' + esc(T("On this network the team's updates arrive about once a minute, not live.")) + "</div>"
       : "";
-    const waiting = !seatAskLine && f.channel === "relay" && f.state === "following" && Array.isArray(f.pending) && f.pending.length
+    const waiting = !seatAskLine && f.state === "following" && Array.isArray(f.pending) && f.pending.length
       ? '<div class="sx-line" data-waiting-edition>' + esc(T("Waiting for the team leader to publish the first revision.")) + "</div>"
       : "";
     const catsHtml = (f.catalogs || []).map((c) => {
@@ -388,7 +409,8 @@ let doorButtonsWere = false;
   function sxKeysRows() {
     if (typeof StudioKeys === "undefined" || !StudioKeys.SHORTCUTS) return [];
     const cap = StudioKeys.captureState ? StudioKeys.captureState() : { id: null, slot: 1 };
-    return StudioKeys.SHORTCUTS.map((d) => {
+    /* Administration's key is listed only for one who may open Administration. */
+    return StudioKeys.SHORTCUTS.filter((d) => d.id !== "administration" || (typeof core.adminOn === "function" && core.adminOn())).map((d) => {
       const isListening1 = cap.id === d.id && cap.slot === 1;
       const isListening2 = cap.id === d.id && cap.slot === 2;
       const c1 = StudioKeys.scChord ? StudioKeys.scChord(d.id) : d.def;
@@ -442,8 +464,10 @@ let doorButtonsWere = false;
     const q = String(S.sx.q || "").trim();
     if (q) {
       const want = searchFold(q); /* plant:sx-fold-query */
-      const found = want ? listed.map((x) => ({ x, rows: x.rows().filter((h) => sxWords(h).indexOf(want) >= 0) })).filter((f) => f.rows.length) : [];
-      return '<div class="sx-crumb">' + esc(T("Settings")) + "</div>" + err
+      /* A word matching a section's own name brings the whole section. */
+      const found = want ? listed.map((x) => ({ x, rows: searchFold(x.name()).indexOf(want) >= 0 ? x.rows() : x.rows().filter((h) => sxWords(h).indexOf(want) >= 0) })).filter((f) => f.rows.length) : [];
+      /* THE FOUND PAGE (the designer's notes of 15 December): the words typed as the heading, with no crumb above it. */
+      return "<h2 data-found-words>" + esc(q) + "</h2>" + err
         + (found.length ? found.map((f) => '<div class="sx-group"><h3>' + esc(f.x.name()) + '</h3><div class="sx-card">'
             + f.rows.join("") + "</div></div>").join("")
           : '<p class="sx-none">' + esc(T("No setting matches this search.")) + "</p>");
@@ -454,12 +478,13 @@ let doorButtonsWere = false;
     }
     const sec = listed.find((x) => x.id === S.sx.sec) || listed[0];
     if (!sec) return err;
-    return '<a class="sx-crumb sx-back" href="#settings" data-act="sx-all">' + esc(T("All settings")) + "</a><h2>" + esc(sec.name()) /* plant:sx-crumb-plain */
+    /* NOTHING STANDS ABOVE A SECTION'S TITLE: the way back to every section is the side list's All settings, there at every width. */
+    return "<h2>" + esc(sec.name()) /* plant:sx-crumb-gone */
       + '</h2><p class="lede">' + esc(sec.lede()) + "</p>"
       + err + sxGroupsHtml(sec)
       + (sec.note ? '<div class="sx-note">' + (typeof sec.noteHtml === "function" ? sec.noteHtml() : esc(sec.note())) + "</div>" : "");
   }
-  /** The Settings tab's whole page: the section list with its search, and the page beside it. */
+  /** The Settings tab's whole page: the section list, and the page beside it; its search is the bar's (paintChrome). */
   function settingsPageHtml() {
     onScreen("settings");
     const listed = sxListed();
@@ -470,9 +495,7 @@ let doorButtonsWere = false;
     const maintIsDef = maintDef && maintChord && StudioKeys.chordsEqual(maintChord, maintDef.def);
     const maintText = maintChord && (maintChord.code || maintChord.key) ? (maintIsDef ? "Ctrl+Shift+M" : StudioKeys.formatChord(maintChord)) : "";
     return '<div class="sxp"><nav class="sx-nav" aria-label="' + esc(T("Settings")) + '"><div class="grp">' + esc(T("Settings")) + "</div>"
-      + '<label class="sx-search">' + I("search") + '<input class="field" id="sxQ" type="search" autocomplete="off" placeholder="'
-      + esc(T("Search settings")) + '" aria-label="' + esc(T("Search settings")) + '" value="' + esc(S.sx.q || "") + '"></label>'
-      + "<a" + saidOn("page", !searching && S.sx.sec === "all") + ' data-act="sx-all" tabindex="0">' + I("facts") + "<span>" + esc(T("All settings")) + "</span></a>" /* plant:sx-all-row */
+      + "<a" + saidOn("page", !searching && S.sx.sec === "all") + ' data-act="sx-all" tabindex="0">' + I("all") + "<span>" + esc(T("All settings")) + "</span></a>" /* plant:sx-all-row */
       + listed.map((x) => "<a" + saidOn("page", !searching && x.id === S.sx.sec) + ' data-act="sx-sec" data-v="' + x.id + '" tabindex="0">' /* plant:sx-all-two-marks */
         + I(x.glyph) + "<span>" + esc(x.name()) + "</span></a>").join("")
       + '<div class="sx-foot"><a class="sx-nav-link" data-act="to-screen" data-v="maintenance" tabindex="0" title="'
@@ -487,6 +510,7 @@ let doorButtonsWere = false;
     const page = $("#sxPage");
     if (!page) return paintMain();
     page.innerHTML = newerOut(sxPageHtml());
+    acctListsWire();
     const searching = !!String(S.sx.q || "").trim();
     const allLink = document.querySelector('.sx-nav a[data-act="sx-all"]');
     if (allLink) saidOnIn(allLink, "page", !searching && S.sx.sec === "all");
@@ -497,7 +521,7 @@ let doorButtonsWere = false;
   /** The screen tab in front, painted into the work area. While saved data a newer Studio wrote stand, its acts that make or
    *  replace an identity are taken out and said, as on every screen and cover (newerOut, updates 2). */
   function paintScreenTab() {
-    if (S.screen === "settings") $("#main").innerHTML = newerOut(settingsPageHtml());
+    if (S.screen === "settings") { $("#main").innerHTML = newerOut(settingsPageHtml()); acctListsWire(); }
     else if (S.screen === "maintenance") paintMaintenanceTab();
     else if (S.screen === "new") paintNewPage();
   }
@@ -517,14 +541,17 @@ let doorButtonsWere = false;
     if (S.screen === "maintenance") paintScreenTab();
   }
 
+  /* A repaint of the same page and words (the readings arriving, a Re-read) keeps the page's place; another page or search starts at the top. */
+  let mtPainted = "";
   function paintMaintenanceTab() {
     onScreen("maintenance");
     const main = $("#main");
     if (!main) return;
-    /* A repaint keeps the page's place, so a control pressed low on it (Reset Studio) is still where its question hangs. */
-    const was = main.querySelector(".mt-page"), top = was ? was.scrollTop : 0;
+    const was = main.querySelector("#mtPage"), key = String(S.mtQ || "").trim() ? "find:" + S.mtQ : S.mtPage;
+    const top = was && mtPainted === key ? was.scrollTop : 0;
     main.innerHTML = newerOut(maintenancePageHtml(S.mt));
-    const now = main.querySelector(".mt-page");
+    mtPainted = key;
+    const now = main.querySelector("#mtPage");
     if (now && top) now.scrollTop = top; /* plant:mt-keep-scroll */
     if (!S.mt && !S.mtLoading) loadMaintenance();
   }
@@ -562,9 +589,9 @@ let doorButtonsWere = false;
     let hRelay = unav;
     if (d.health && d.health.relay) {
       if (d.health.relay.indexOf("out of reach") >= 0 || d.health.relay === "out-of-reach") {
-        hRelay = T("relay out of reach");
+        hRelay = T("out of reach");
       } else if (d.health.relay.indexOf("reachable") >= 0 || d.health.relay === "reachable") {
-        hRelay = T("relay reachable");
+        hRelay = T("reachable");
       } else {
         hRelay = d.health.relay;
       }
@@ -604,7 +631,7 @@ let doorButtonsWere = false;
       T("Health") + ":",
       ["- " + T("Catalogs") + ":", hLib].join(" "),
       ["- " + T("Signing key") + ":", hKey].join(" "),
-      ["- " + T("Relay") + ":", hRelay].join(" "),
+      ["- " + T("Etiuda's servers ##tile") + ":", hRelay].join(" "),
       ["- " + T("Background work") + ":", hBg].join(" "),
       ["- " + T("Last start") + ":", hStart].join(" "),
       ["- " + T("Last crash") + ":", hCrash].join(" "),
@@ -612,80 +639,93 @@ let doorButtonsWere = false;
     return lines.join("\n");
   }
 
+  /* THE DESK'S MAINTENANCE IN SETTINGS' FRAME: the pages at the left with Copy report at their foot, the page's name, lede and
+     readings at the right, the reset row pinned under the page, the search the bar's. Health shows the tiles; the others show
+     their readings under section headings. */
+  const MT_PAGES = [
+    { id: "health", glyph: "health", name: () => T("Health") },
+    { id: "studio", glyph: "desks", name: () => T("Studio and display"), lede: () => T("What runs Etiuda Studio here, and what the screen offers it.") },
+    { id: "catalogs", glyph: "categories", name: () => T("Catalogs and teams"), lede: () => T("The catalogs this Studio holds, and its teams.") },
+    { id: "storage", glyph: "data", name: () => T("Storage"), lede: () => T("Where Studio keeps its data on this computer.") },
+  ];
+
+  /** Every reading the tab shows, as the pages draw them: the tiles, and each page's sections of rows as markup. */
+  function maintenanceModel(data) {
+    const d = data || {}, h = d.health || {}, unav = T("unavailable");
+    const said = (v) => (v === "not recorded" ? T("not recorded") : v);
+    const row = (k, v) => '<div class="mt-row"><span class="k">' + esc(k) + '</span><span class="v">' + esc(v == null || v === "" ? unav : String(v)) + "</span></div>";
+    const out = !!h.relay && (h.relay.indexOf("out of reach") >= 0 || h.relay === "out-of-reach");
+    const up = !out && !!h.relay && (h.relay.indexOf("reachable") >= 0 || h.relay === "reachable");
+    const lib = catalogsHealth(d);
+    const tile = (id, k, v, own, bad) => ({ id, k, v, own, bad: !!bad || v === unav });
+    const tiles = [
+      tile("library", T("Catalogs"), lib || unav, true, h.library === "missing"),
+      tile("key", T("Signing key"), d.keyPrint ? T("present") : unav, true),
+      tile("servers", T("Etiuda's servers ##tile"), out ? T("out of reach") : up ? T("reachable") : unav, true, out),
+      tile("background", T("Background work"), h.background === "stopped" ? T("stopped") : h.background ? T("running") : unav, true, h.background === "stopped"),
+      tile("start", T("Last start"), h.lastStart ? said(h.lastStart) : d.lastStart ? said(d.lastStart) : unav),
+      tile("crash", T("Last crash"), h.lastCrash ? said(h.lastCrash) : d.lastCrash ? said(d.lastCrash) : unav),
+    ];
+    const win = d.window ? d.window.replace("(maximised)", T("(maximised)")) : "";
+    const notif = d.notifications === "supported" ? T("supported") : d.notifications === "unsupported" ? "" : d.notifications;
+    const reread = '<div class="mt-row mt-act"><span class="k"><b>' + esc(T("Re-read the catalogs")) + "</b><small>"
+      + esc(T("Reads every catalog's folder again, as at a start.")) + '</small></span><span class="v"><button class="btn sm" data-act="reread-library">'
+      + I("change") + esc(T("Re-read")) + "</button></span></div>";
+    const secs = {
+      studio: [
+        { name: T("Studio"), rows: [row(T("Version"), d.version), row("Electron", d.electron), row("Windows", d.windows), row(T("engine"), d.enginePin), row(T("spelling"), d.spelling)] },
+        { name: T("Display"), rows: [row(T("window"), win), row(T("notifications"), notif)] },
+      ],
+      catalogs: [
+        { name: T("Catalogs"), rows: [row(T("open catalogs"), d.openCatalogs), row(T("catalogs folder"), d.libraryFolder), reread] },
+        { name: T("Teams"), rows: [row(T("teams"), d.teamsCount), row(T("team members"), d.teammatesCount)] },
+      ],
+      storage: [
+        { name: T("Storage"), rows: [row(T("data folder"), d.dataFolder), row(T("local memory used"), d.localMemory)] },
+        { name: T("Starts"), rows: [row(T("Last start"), said(d.lastStart)), row(T("Last crash"), said(d.lastCrash))] },
+      ],
+    };
+    const reset = '<div class="mt-reset" id="mtResetRow"><div class="t"><b>' + esc(T("Reset Etiuda Studio")) + "</b><small>"
+      + esc(T("Returns Studio to a fresh install, keeping the licence, the teams and the catalog folders. To restore only the settings, use Reset defaults in Settings."))
+      + '</small></div><div class="c"><button class="btn danger" data-act="reset-studio-ask">' + esc(T("Reset Etiuda Studio")) + "</button></div></div>";
+    return { tiles, reset, pages: MT_PAGES.map((p) => ({ id: p.id, glyph: p.glyph, name: p.name(), lede: p.lede ? p.lede() : "", secs: secs[p.id] || [] })) };
+  }
+
+  const mtTileHtml = (t) => '<div class="mt-h' + (t.bad ? " mt-bad" : "") + '" data-mt-h="' + t.id + '"><i></i><div><b>' + esc(t.k) + "</b><small>" + esc(t.v) + "</small></div></div>";
+  const mtSecHtml = (s) => '<div class="mt-sec"><h3>' + esc(s.name) + "</h3>" + s.rows.join("") + "</div>";
+
   function maintenancePageHtml(data) {
-    const d = data || {};
-    const unav = T("unavailable");
-    const libTile = catalogsHealth(d) || unav;
-    const keyTile = d.keyPrint ? T("present") : unav;
-    const relayTile = (d.health && d.health.relay && (d.health.relay.indexOf("out of reach") >= 0 || d.health.relay === "out-of-reach"))
-      ? T("relay out of reach")
-      : ((d.health && d.health.relay && (d.health.relay.indexOf("reachable") >= 0 || d.health.relay === "reachable")) ? T("relay reachable") : unav);
-    const bgTile = (d.health && d.health.background === "stopped")
-      ? T("stopped")
-      : ((d.health && d.health.background) ? T("running") : unav);
-    const startTile = (d.health && d.health.lastStart)
-      ? (d.health.lastStart === "not recorded" ? T("not recorded") : esc(d.health.lastStart))
-      : (d.lastStart ? (d.lastStart === "not recorded" ? T("not recorded") : esc(d.lastStart)) : unav);
-    const crashTile = (d.health && d.health.lastCrash)
-      ? (d.health.lastCrash === "not recorded" ? T("not recorded") : esc(d.health.lastCrash))
-      : (d.lastCrash ? (d.lastCrash === "not recorded" ? T("not recorded") : esc(d.lastCrash)) : unav);
+    const m = maintenanceModel(data), q = String(S.mtQ || "").trim();
+    const page = m.pages.find((p) => p.id === S.mtPage) || m.pages[0];
+    const nav = '<nav class="sx-nav" aria-label="' + esc(T("Maintenance")) + '"><div class="grp">' + esc(T("Maintenance")) + "</div>"
+      + m.pages.map((p) => "<a" + saidOn("page", !q && p.id === page.id) + ' data-act="mt-page" data-v="' + p.id + '" tabindex="0">' + I(p.glyph)
+        + "<span>" + esc(p.name) + "</span></a>").join("")
+      + '<div class="sx-foot"><a class="sx-nav-link" data-act="copy-report" role="button" tabindex="0" title="'
+      + esc(T("Copy the report: counts and environment only, never your content")) + '">' + I("statistics")
+      + '<span class="sx-name">' + esc(T("Copy report")) + "</span></a></div></nav>";
+    const frame = (find, inner) => '<div class="sxp mt-screen" data-page="' + (find ? "find" : page.id) + '">' + nav
+      + '<div class="sx-page" id="mtPage">' + inner + "</div></div>";
 
-    const row = (lbl, val) => '<div class="mt-row"><span class="k">' + esc(lbl) + '</span><span class="v">' + (val || unav) + '</span></div>';
-    const teamsVal = (d.teamsCount != null && d.teammatesCount != null)
-      ? T("teams: {T} · team members: {N}", { T: d.teamsCount, N: d.teammatesCount })
-      : unav;
-    const startVal = d.lastStart ? (d.lastStart === "not recorded" ? T("not recorded") : esc(d.lastStart)) : unav;
-    const crashVal = d.lastCrash ? (d.lastCrash === "not recorded" ? T("not recorded") : esc(d.lastCrash)) : unav;
-    const winVal = d.window ? esc(d.window.replace("(maximised)", T("(maximised)"))) : unav;
-    const notifVal = d.notifications === "unsupported" ? unav : (d.notifications === "supported" ? T("supported") : (d.notifications ? esc(d.notifications) : unav));
-
-    return '<div class="mt-page">'
-      + '<div class="mt-head">'
-      + '<div class="mt-head-copy"><h1>' + esc(T("Maintenance")) + '</h1>'
-      + '<p class="lede">' + esc(T("Diagnostics and repair.")) + '</p></div>'
-      + '</div>'
-      + '<div class="mt-strip">'
-      + '<div class="mt-tile"><span class="mt-tile-k">' + esc(T("Catalogs")) + '</span><span class="mt-tile-v">' + esc(libTile) + '</span></div>'
-      + '<div class="mt-tile"><span class="mt-tile-k">' + esc(T("Signing key")) + '</span><span class="mt-tile-v">' + esc(keyTile) + '</span></div>'
-      + '<div class="mt-tile"><span class="mt-tile-k">' + esc(T("Relay")) + '</span><span class="mt-tile-v">' + esc(relayTile) + '</span></div>'
-      + '<div class="mt-tile"><span class="mt-tile-k">' + esc(T("Background work")) + '</span><span class="mt-tile-v">' + esc(bgTile) + '</span></div>'
-      + '<div class="mt-tile"><span class="mt-tile-k">' + esc(T("Last start")) + '</span><span class="mt-tile-v">' + esc(startTile) + '</span></div>'
-      + '<div class="mt-tile"><span class="mt-tile-k">' + esc(T("Last crash")) + '</span><span class="mt-tile-v">' + esc(crashTile) + '</span></div>'
-      + '</div>'
-      + '<div class="mt-group">'
-      + '<h3>' + esc(T("Readings")) + '</h3>'
-      + '<div class="mt-card">'
-      + row(T("open catalogs"), d.openCatalogs != null ? esc(String(d.openCatalogs)) : unav)
-      + row(T("teams"), esc(teamsVal))
-      + row(T("engine"), d.enginePin ? '<span class="mono">' + esc(d.enginePin) + '</span>' : unav)
-      + row(T("spelling"), d.spelling ? esc(d.spelling) : unav)
-      + row(T("window"), winVal)
-      + row(T("notifications"), notifVal)
-      + row(T("local memory used"), d.localMemory ? esc(d.localMemory) : unav)
-      + row(T("Last start"), startVal)
-      + row(T("Last crash"), crashVal)
-      + row(T("catalogs folder"), d.libraryFolder ? '<span class="mono">' + esc(d.libraryFolder) + '</span>' : unav)
-      + row(T("data folder"), d.dataFolder ? '<span class="mono">' + esc(d.dataFolder) + '</span>' : unav)
-      + '</div>'
-      + '</div>'
-      + '<div class="mt-group">'
-      + '<div class="mt-card">'
-      + '<div class="mt-act-row">'
-      + '<div class="t"><b>' + esc(T("Copy report")) + '</b><small>' + esc(T("Every reading above as text, for whoever helps.")) + '</small></div>'
-      + '<div class="c"><button class="btn sm" data-act="copy-report">' + I("copy") + esc(T("Copy report")) + '</button></div>'
-      + '</div>'
-      + '<div class="mt-act-row">'
-      + '<div class="t"><b>' + esc(T("Re-read the catalogs")) + '</b><small>' + esc(T("Reads every catalog's folder again, as at a start.")) + '</small></div>'
-      + '<div class="c"><button class="btn sm" data-act="reread-library">' + I("change") + esc(T("Re-read")) + '</button></div>'
-      + '</div>'
-      + '<div class="mt-act-row">'
-      + '<div class="t"><b>' + esc(T("Reset Studio")) + '</b><small>' + esc(T("Returns Studio to a fresh install, keeping the licence, the teams and the catalog folders.")) + '</small></div>'
-      + '<div class="c"><button class="btn sm" data-act="reset-studio-ask">' + esc(T("Reset Studio")) + '</button></div>'
-      + '</div>'
-      + '</div>'
-      + '</div>'
-      + '<p class="mt-note">' + esc(T("Reset defaults is in Settings, under Data and defaults.")) + '</p>'
-      + '</div>';
+    /* THE FOUND PAGE: the words typed as the heading, what matched under its section, a
+       section whose own name matches whole, the reset row where it matches; with nothing matched, the one line. */
+    if (q) {
+      const want = searchFold(q), hit = (h) => sxWords(h).indexOf(want) >= 0;
+      const tilesHit = m.tiles.filter((t) => t.own && hit(mtTileHtml(t)));
+      const secsHit = [];
+      m.pages.forEach((p) => p.secs.forEach((s) => {
+        const rows = searchFold(s.name).indexOf(want) >= 0 ? s.rows : s.rows.filter(hit);
+        if (rows.length) secsHit.push({ name: s.name, rows });
+      }));
+      const resetHit = hit(m.reset);
+      return frame(true, "<h2 data-found-words>" + esc(q) + "</h2>"
+        + (tilesHit.length ? '<div class="mt-health">' + tilesHit.map(mtTileHtml).join("") + "</div>" : "")
+        + (secsHit.length ? '<div class="mt-grid">' + secsHit.map(mtSecHtml).join("") + "</div>" : "")
+        + (resetHit ? m.reset : "")
+        + (tilesHit.length || secsHit.length || resetHit ? "" : '<p class="sx-none" data-mt-none>' + esc(T("Nothing in Maintenance matches this search.")) + "</p>"));
+    }
+    return frame(false, "<h2>" + esc(page.name) + "</h2>" + (page.id === "health"
+      ? '<p class="mt-sub">' + esc(T("What this computer reports, and ways to set things right.")) + '</p><div class="mt-health">' + m.tiles.map(mtTileHtml).join("") + "</div>"
+      : '<p class="lede">' + esc(page.lede) + '</p><h3 class="mt-readings">' + esc(T("Readings")) + '</h3><div class="mt-grid">' + page.secs.map(mtSecHtml).join("") + "</div>" + (page.id === "storage" ? m.reset : "")));
   }
 
   /* ---- the licence (board 936, S6) ---------------------------------------------------------------------------------------
@@ -697,29 +737,24 @@ let doorButtonsWere = false;
    * the copywriter (ui/lang.js). */
   function licenceCoverHtml() {
     onScreen("licence");
-    const n = S.lic || {}, l = n.licence || { status: "none" }, ds = studioDoorState(S);
+    const n = S.lic || {}, l = n.licence || { status: "none" };
     const row = (k, v, note, act) => '<div class="kv"><span class="k">' + esc(k) + '</span><div class="row2"><span class="v spacer">'
       + v + "</span>" + (act || "") + "</div>" + (note ? '<span class="n">' + note + "</span>" : "") + "</div>";
     const g = n.grant;
     const day = (iso) => aboutDay(iso) || String(iso || "");
-    const relay = !g ? '<span class="miss">' + esc(T("Not open for this Studio")) + "</span>"
-      : g.paid ? esc(T("Open until {DATE}", { DATE: day(g.until) }))
-      : esc(T("Open until {DATE}, for the trial", { DATE: day(g.until) }));
-    /* Activated before sign-in (shell/main.js signinMoved): said where a way to sign in stands beside it. */
-    const moved = n.signinMoved === true ? T("Licences are now held by signing in. This Studio's licence file stays where it is but no longer counts: publishing needs this Studio signed in, and signing in brings the licence this account holds.") : "";
-    const seat = ds.state === "first"
-      ? '<div class="kv" data-lic-signin><div class="row2"><span class="v spacer">' + esc(moved || T("Not signed in")) + "</span>"
-        + '<button class="btn sm" data-act="door-open">' + esc(T("Sign in")) + "</button></div>" + previewLine() + "</div>" : "";
-    const licLine = ds.state !== "none" && l.status === "none" ? "" : licenceSaid(Object.assign({ file: null }, l)).v;
+    const relay = !g ? '<span class="miss">' + esc(T("None for this Studio")) + "</span>"
+      : g.paid ? esc(T("Until {DATE}", { DATE: day(g.until) }))
+      : esc(T("Until {DATE}, for the trial", { DATE: day(g.until) }));
+    const licLine = l.status === "none" ? "" : licenceSaid(Object.assign({ file: null }, l)).v;
     return "<h2>" + esc(T("Licence")) + "</h2>"
       + '<div class="body">'
       + row(T("Licence"), esc(licLine))
-      + row(T("The Etiuda relay"), relay, g ? esc(T("The quiet check renews it while the licence is paid.")) : "")
+      + row(T("Access to Etiuda's servers"), relay, g ? esc(T("The quiet check renews it while the licence is paid.")) : "")
       + (Array.isArray(n.relayTeams) ? n.relayTeams.map(lapseRowHtml).join("") : "") /* plant:g2s-page-cover */
       + row(T("Checked"), n.checked ? esc(day(n.checked)) : '<span class="miss">' + esc(T("not yet")) + "</span>", "",
           n.by ? '<button class="btn sm" data-act="lic-check">' + I("restore") + esc(T("Check now")) + "</button>" : "")
       + (n.keyChanged ? '<div class="kv" data-key-changed><span class="n">' + esc(T("This Studio's licence was issued before its signing changed. Sign in again to renew it.")) /* plant:g2s-key-said */ + "</span></div>" : "")
-      + (newerStands() ? '<div class="kv">' + newerNote() + "</div>" /* plant:u2-hold-licence */ : seat)
+      + (newerStands() ? '<div class="kv">' + newerNote() + "</div>" /* plant:u2-hold-licence */ : "")
       + (S.err ? '<div class="kv" data-err><span class="n">' + esc(errText()) + signInBeside() + "</span></div>" : "")
       + "</div>"
       + '<div class="foot"><span class="spacer"></span>'
@@ -816,6 +851,7 @@ let doorButtonsWere = false;
   const signedIn = () => signInOffered().length > 0 && !!(S.lic && S.lic.by === "signin" && SIGN_IN_NAMES[S.lic.provider]);
   /* An administrator of a licence whose seats follow Entra, signed in and holding no seat (decision 49): Account is the licence's
      card, and every paid act waits as it does for a Studio nobody signed in to. */
+  const seatlessOn = () => studioDoorState(S).seatless === true;
   const adminIn = () => signInOffered().length > 0 && !!(S.lic && S.lic.by === "admin" && S.lic.admin && SIGN_IN_NAMES[S.lic.provider]);
   const signedWith = () => T("Signed in with {PROVIDER}", { PROVIDER: (S.lic && SIGN_IN_NAMES[S.lic.provider]) || "" });
   /* THE ACCOUNT ITSELF (shell/main.js licenceNow, accountName and picture), wherever Studio stands for the person signed in: the band's
@@ -831,29 +867,15 @@ let doorButtonsWere = false;
   }
   /** The card's who: [the bold line, the line under it], the account's full name over "Signed in with ...", or that line alone. */
   const acctWho = (said) => (acctName() ? [acctName(), said] : [said, ""]); /* plant:st-account-name-card */
-  /* No screen shows, asks, copies or sends a code to sign in by (BOARD 1017, by ruling). A person is shown by the name and address their provider gave;
-     following the designer's layout and the copywriter's words. */
-  const whoHtml = (name, address) => '<span class="si-who">' + (name ? "<b>" + esc(name) + "</b>" : "")
-    + (address ? '<span class="ad">' + esc(address) + "</span>" : "") + "</span>";
   /** Whether text has an email address's shape, as the service reads one (core.mjs addressOf). */
   const addressShaped = (v) => { const a = String(v || "").trim(); return a.length <= 254 && /^[^\s@\x00-\x1f\x7f]{1,64}@[^\s@\x00-\x1f\x7f]+\.[^\s@\x00-\x1f\x7f.]+$/.test(a); };
-  /** What the provider says of a person, as three facts, and the line above them, for the Confirm row (the sheet's violet row). */
-  function confirmSub(c, member) {
+  /** What the provider says of a person who asked to join on an address nobody vouched: the copywriter's short line, then who the account
+   *  says they are, a work account's verified domain beside the name (the Team page's Waiting; the address invited heads the row). */
+  function confirmSub(c) {
     const prov = SIGN_IN_NAMES[c.provider] || "";
-    /* On the Team page's Waiting, the copywriter's short line, then who the account says they are; the address invited heads the row. */
-    if (member) {
-      const who = [c.name || "", c.account === "work" && c.domain ? c.domain : ""].filter((x) => !!x);
-      return '<span class="si-said">' + esc(prov ? T("Address not verified by {PROVIDER}. Account details:", { PROVIDER: prov }) : T("Address not verified. Account details:")) + "</span>" /* plant:tp-unverified */
-        + (who.length ? '<span class="si-facts" data-confirm-facts>' + who.map((x) => "<span>" + esc(x) + "</span>").join("") + "</span>" : "");
-    }
-    const line = member ? ""
-      : T("{PROVIDER} does not vouch for this address, so the seat is taken only once you confirm this is the colleague you named. What {PROVIDER} says of the account:", { PROVIDER: prov });
-    /* A work account's verified domain, where the provider gives one (Microsoft's xms_edov, Google's hd), stands beside the account kind, so two
-       people claiming one address can be told apart. */
-    const facts = [c.name ? T("Name {PERSON}", { PERSON: c.name }) : "", prov ? T("Signed in with {PROVIDER}", { PROVIDER: prov }) : "",
-      c.account === "personal" ? T("Account personal, not an organisation's") : c.account === "work" ? T("Account an organisation's") : "",
-      c.account === "work" && c.domain ? c.domain : ""].filter(Boolean);
-    return '<span class="si-said">' + esc(line) + "</span>" + (facts.length ? '<span class="si-facts" data-confirm-facts>' + facts.map((x) => "<span>" + esc(x) + "</span>").join("") + "</span>" : "");
+    const who = [c.name || "", c.account === "work" && c.domain ? c.domain : ""].filter((x) => !!x);
+    return '<span class="si-said">' + esc(prov ? T("Address not verified by {PROVIDER}. Account details:", { PROVIDER: prov }) : T("Address not verified. Account details:")) + "</span>" /* plant:tp-unverified */
+      + (who.length ? '<span class="si-facts" data-confirm-facts>' + who.map((x) => "<span>" + esc(x) + "</span>").join("") + "</span>" : "");
   }
   /** The door's one state from S.lic, S.host and whether someone is signed in: "none" (works or no provider offered),
    *  "first", "trial-over", "admin", or "stopped-other", with the facts the door, the Seat row and the Licence cover read. */
@@ -868,6 +890,9 @@ let doorButtonsWere = false;
     const isAdmin = offered.length > 0 && by === "admin" && !!(n && n.admin && SIGN_IN_NAMES[n.provider]);
     const works = n && typeof n.works === "boolean" ? n.works
       : (isSignedIn && (!l || status === "trial" || status === "active" || status === "held"));
+    /* A co-administrator signed in with no seat (the service's seatless answer, src/licence-client.mjs keepWho): the door and Account say so, and offer no Buy. */
+    const adminsHeld = n && Array.isArray(n.administers) ? n.administers.length : 0;
+    const seatless = isSignedIn && !works && status === "none" && !(l && l.unusable) && !(l && l.unseated) && adminsHeld > 0; /* plant:seatless-state */
     const trials = n && n.trials && typeof n.trials === "object" ? n.trials : null;
     const tr = l && l.trial && typeof l.trial === "object" ? l.trial : null;
     const toDay = (v) => (typeof v === "number" && Number.isFinite(v) ? new Date(v).toISOString().slice(0, 10) : typeof v === "string" ? v : "");
@@ -882,6 +907,8 @@ let doorButtonsWere = false;
       const nowMs = n && Number.isFinite(Number(n.now)) ? Number(n.now) : Date.now();
       if (Number.isFinite(endMs)) day = Math.max(1, Math.min(14, 14 - Math.round((endMs - nowMs) / 86400000)));
     }
+    /* The sign-in here ended from elsewhere (shell/main.js signInOver): as after Sign out, whatever certificate is left. */
+    const out = isSignedIn && typeof n.signinOut === "string" ? n.signinOut : ""; /* plant:so-out-door */
     let state = "none";
     if (offered.length > 0 && !works) { /* plant:s3-door-state */
       if (isAdmin) state = "admin";
@@ -889,10 +916,16 @@ let doorButtonsWere = false;
       else if (status === "trial-ended") state = "trial-over";
       else state = "stopped-other";
     }
-    return { state, status, by, studioEnd, deskEnd, day, until, unusable: (l && l.unusable) || null };
+    if (out) state = "first";
+    return { state, out, status, by, seatless, studioEnd, deskEnd, day, until, unusable: (l && l.unusable) || null,
+      unseated: l && typeof l.unseated === "string" ? l.unseated : "" };
   }
-  /** Whether the door stands in place of Overview whenever Studio does not work. */
+  /** Whether nobody is signed in to a Studio that needs it, once the licence has been read: the door then stands alone (ui/app.js
+   *  signedOutHome), whatever was open. */
+  const signedOut = () => !!S.lic && studioDoorState(S).state === "first";
+  /** Whether the door stands: over everything while signed out, else in place of Overview whenever Studio does not work. */
   function doorShown() {
+    if (signedOut()) return true;
     if (S.screen !== "projects" || S.wiz) return false;
     return studioDoorState(S).state !== "none"; /* plant:s3-no-later */
   }
@@ -912,10 +945,14 @@ let doorButtonsWere = false;
     /* No code in it (board 1017): the copywriter's line in place of the one that named it. */
     if (f.why === "signin-no-licence") return [T("No Etiuda licence has a seat for this account."),
       T("Signed in. A licence bought by this account, or a team leader's assignment or invitation to its email address, gives it a seat. Another account can be used instead.")];
+    /* A trial this account was on ended and the licence bought after it has no seat free for it (the service's "trial-full"): the designer's words. */
+    if (f.why === "signin-trial-full") return [T("The trial this account had a seat on has ended, and the licence bought after it has no free seat for this account."), T("The licence's owner or an administrator can add seats or admit you again.") + " " + T("Your work stays on this computer.")];
     if (f.why === "signin-full") return [T("This licence has no free team leader seat."),
-      T("The licence's owner can free one in Studio, from the Menu, under Settings, then Account.")];
+      T("The licence's owner can release one in Studio, from the Menu, under Settings, then Account.")];
     /* Another account than the one this computer's team licence belongs to, which is not named: the copywriter's words. */
     if (f.why === "signin-other-account") return [T("This computer's team licence belongs to another account."), T("Sign in with that account instead. To use this one here, first sign out, from the Menu, under Settings, then Account.")]; /* plant:other-account-fact */
+    /* Removed from the licence by its owner or a co-administrator (the service's "removed"): the designer's words in their two sentences. */
+    if (f.why === "signin-removed") return [T("An administrator has removed you from this licence."), T("To work on it again, ask them to add you back.")];
     /* Signed in, but the token carries no Etiuda role (decision 49): the copywriter's sentence in its two halves. */
     if (f.why === "signin-no-role") return [T("This account has no Etiuda role in its organisation, so it holds no seat."),
       T("Its IT department assigns the roles.")];
@@ -941,9 +978,12 @@ let doorButtonsWere = false;
   /* THE SIGN-IN'S COPY, the code's and the link's alike: "Copy" and "Copied" stacked in one cell, so the button keeps the wider
      label's width and nothing moves when "Copied" stands in for COPIED_MS after a copy the shell took (copiedOn). */
   const COPIED_MS = 1500;
-  function signInCopyBtn(act) {
-    return '<button class="btn sm si-copy" data-act="' + esc(act) + '">' + I("copy") + '<span class="si-copy-l"><span>' + esc(T("Copy"))
-      + "</span><span>" + esc(T("Copied")) + "</span></span></button>";
+  /** A copy button, the sign-in's by default; `o` names another's class, its two labels and whether it carries the copy icon. */
+  function signInCopyBtn(act, o) {
+    const x = o || {};
+    return '<button' + (x.type ? ' type="button"' : "") + ' class="' + (x.cls || "btn sm") + ' si-copy" data-act="' + esc(act) + '">'
+      + (x.icon === false ? "" : I("copy")) + '<span class="si-copy-l"><span>' + esc(x.label || T("Copy"))
+      + "</span><span>" + esc(x.done || T("Copied")) + "</span></span></button>";
   }
   /** The pressed Copy `el` reads "Copied" for COPIED_MS where the shell's answer `r` says it copied; true then. */
   function copiedOn(el, r) {
@@ -972,6 +1012,16 @@ let doorButtonsWere = false;
   /* THE REFUSED LICENCE FILE: where Studio stops because the licence file it holds was refused, the door and Account's
      seat row name the file (its name, as the shell sends it), say why in plain words and say what to do. Words: the copywriter's.
      A literal T() in every arm. */
+  /* THIS STUDIO'S OWN SEAT, HELD BUT NOT TAKEN: the shell's reason (licenceShown's `unseated`) as the door's and the Seat row's sentence,
+     so a live trial or licence whose certificate this Studio does not take is never told it holds no licence. The copywriter's
+     words. A literal T() in every arm; "" for any other reason. */
+  function unseatedWords(why) {
+    return why === "update" ? T("This account's seat needs a newer version of Studio, so catalogs cannot be opened. Install the latest version.") /* plant:unseated-update */
+      : why === "refused" ? T("This account's seat on this computer could not be confirmed, so catalogs cannot be opened. Check now tries again.")
+      : why === "expired" ? T("This account's seat on this computer has lapsed, so catalogs cannot be opened. Check now renews it.")
+      : why === "key" ? T("Catalogs open again after a fresh sign-in on this computer.")
+      : "";
+  }
   function licenceRefusedWords(u) {
     const r = u && u.reason, file = u && typeof u.file === "string" ? u.file : "";
     const why = r === "nokey" ? T("this copy of Studio cannot check a licence yet") /* plant:lr-why */
@@ -1004,18 +1054,19 @@ let doorButtonsWere = false;
    *  fourth, on its computers, is the rule line here). The Polish ties "z działu IT" and "okresu próbnego" with no-break spaces (lang.js). */
   function doorPoints(managed) {
     if (managed) return [T("The sign-in is checked at etiuda.dev."), /* plant:door-managed-points */
-      T("Team leaders and the organisation's Etiuda administrator see your name and work address. Without a role or team, both are deleted 30 days after the last sign-in."),
+      T("The organisation's Etiuda administrator and the leader of a team you join or ask to join see your name and work address. Other team leaders and people on your team see the name only. Without a role or team, both are deleted 30 days after the last sign-in."),
       T("The organisation holds the licence. Its IT department gives access by assigning an Etiuda role.")];
     return [T("The sign-in is checked at etiuda.dev."),
-      T("The licence owner sees the account's name and email address. Other team leaders do not."),
+      T("The licence's owner and administrators see the account's name and email address. Other team leaders and the people on your teams see the name only."),
       T("If the account has no licence, signing in starts a 14-day trial.")];
   }
-  /** The left column: the heading, `line` in ink, and in a first-run moment the rule and the press (`S.doorMore` holds it open). */
-  function doorLeft(line, first) {
+  /** The left column: the heading (`head`, else Sign in to Etiuda Studio), `line` in ink, and in a first-run moment the rule and the press
+   *  (`S.doorMore` holds it open). */
+  function doorLeft(line, first, head) {
     const managed = managedOn(), open = first && S.doorMore === true;
     const rule = managed ? T("One person, up to three computers. Shared computers count as one.") /* plant:door-managed-rule */
       : T("One person, on up to three computers.");
-    return '<div class="l"><span class="mk">' + markHtml() + "</span><h1>" + esc(T("Sign in to Etiuda Studio")) + '</h1><p class="lede">' + esc(line) + "</p>"
+    return '<div class="l"><span class="mk">' + markHtml() + "</span><h1>" + esc(head || T("Sign in to Etiuda Studio")) + '</h1><p class="lede">' + esc(line) + "</p>"
       + (first ? '<p class="dz-rule" data-door-rule>' + DOOR_COMPUTERS + "<span>" + esc(rule) + "</span></p>" /* plant:door-press */
         + '<button type="button" class="dz-more" data-act="door-more" aria-expanded="' + open + '"' + (open ? ' aria-controls="doorFull"' : "") + "><span>"
         + esc(open ? T("Show less") : T("What signing in does")) + "</span>" + doorChevron(open) + "</button>"
@@ -1044,7 +1095,7 @@ let doorButtonsWere = false;
     if (managed) return managed.filter(Boolean).join(" ");
     if (f.why === "unreached") return T("Cannot reach the licence service."); /* plant:door-unreached */
     if (f.why === "stale") return T("This computer's clock is more than five minutes wrong. Correct it and try again."); /* plant:door-clock */
-    if (["signin-org", "signin-no-licence", "signin-full", "signin-no-role", "signin-agent-role", "signin-other-account"].indexOf(f.why) >= 0) return signInFact(f).filter(Boolean).join(" ");
+    if (["signin-org", "signin-no-licence", "signin-full", "signin-trial-full", "signin-no-role", "signin-agent-role", "signin-other-account", "signin-removed"].indexOf(f.why) >= 0) return signInFact(f).filter(Boolean).join(" ");
     return (f.why ? saidText(f.said) : "") || T("{PROVIDER} sign-in did not complete.", { PROVIDER: SIGN_IN_NAMES[f.provider] || "" });
   }
   /** Whether this computer says it is offline: the door's first run then says so in place of the buttons, which come back by themselves. */
@@ -1060,6 +1111,11 @@ let doorButtonsWere = false;
     return (managedOn() && !sharedOn() ? "" : '<button class="btn sm" data-act="lic-signin" data-v="' + esc(prov) + '" data-other>' /* plant:mp-acts */
       + esc(T("Use another account")) + "</button>") + '<button class="btn sm q" data-act="acct-signout">' + esc(T("Sign out")) + "</button>";
   }
+  /** Why the sign-in here ended from elsewhere, over the buttons, a removal and a role taken away in Account's own sentences; "" where
+   *  the person signed out here. */
+  const doorWhy = (out) => (out === "removed" ? T("An administrator has removed you from this licence. To work on it again, ask them to add you back.")
+    : out === "role" ? T("Your organisation no longer gives this account access to Etiuda.")
+    : out === "ended" ? T("The sign-in on this computer was ended. The work is still here, kept for the account that was signed in.") : "");
   function doorHtml() {
     onScreen("door");
     const ds = studioDoorState(S);
@@ -1075,7 +1131,9 @@ let doorButtonsWere = false;
         + T("Catalogs open only for an account with a seat. The licence is managed from the Menu, under Settings, then Account.");
     } else if (ds.state === "stopped-other") {
       /* placeholder */
-      line = ds.unusable ? licenceRefusedWords(ds.unusable)
+      line = ds.seatless ? T("This account manages the licence but has no seat on it.")
+        : ds.unusable ? licenceRefusedWords(ds.unusable)
+        : ds.status === "none" && unseatedWords(ds.unseated) ? unseatedWords(ds.unseated) /* plant:unseated-door */
         : ds.status === "none" ? T("This account holds no licence on this computer, so no catalog opens yet.")
         /* Reached only by a paid licence that ended ("paid-ended": a sign-in's or a check's answer, or a licence the root signed, past its
            paid date): the copywriter's line, which names no status. */
@@ -1109,22 +1167,29 @@ let doorButtonsWere = false;
          line under the row. And where a paid licence has ended, the same Buy or portal, so an owner whose paid time is over renews from here. */
       const buyAt = ds.state === "trial-over" || ds.status === "paid-ended" ? buyFor() : ""; /* plant:buy-door */
       const buyBtn = buyAt && typeof buyAt === "object" && buyAt.btn ? buyBtnHtml(buyAt) : "";
-      right = doorWho() + '<div class="si-acts" style="margin-top:0">' + buyBtn + '<button class="btn sm' + (buyBtn ? "" : " solid")
+      /* A co-administrator with no seat goes on to the Administration tab from here, the door standing in place of the tabs. */
+      /* A co-administrator with no seat is offered the drafts' way out only where this computer's library, listed at start, holds a catalog. */
+      const saveShown = !ds.seatless || (S.projects || []).length > 0; /* plant:seatless-drafts */
+      const tab = ds.seatless ? '<button class="btn sm solid" data-act="to-admin">' + esc(T("Open Administration")) + "</button>" : ""; /* plant:seatless-door-tab */
+      right = doorWho() + '<div class="si-acts" style="margin-top:0">' + buyBtn + tab + '<button class="btn sm' + (buyBtn || tab ? "" : " solid")
         + '" data-act="acct-check">' + esc(T("Check now")) + "</button>" + acts + "</div>"
         + (!buyAt ? "" : typeof buyAt === "string" ? buyAt : buyBlock(buyAt, true))
         + (S.acctCheckSaid ? '<p class="si-cap">' + esc(saidText(S.acctCheckSaid)) + "</p>" : "")
-        + '<div class="si-door-out" style="margin-top:18px;padding-top:18px;border-top:1px solid var(--line)">'
+        + (saveShown ? '<div class="si-door-out" style="margin-top:18px;padding-top:18px;border-top:1px solid var(--line)">'
+        /* said before the press, and only while an editor holds what those files will not */
+        + (edUnsavedAll().length ? '<p class="si-cap" style="margin:0 0 10px" data-door-held>' + esc(T("The files hold the drafts as last saved, without the unsaved text in open editors. That text stays in the editors until Studio is closed or restarted or this account signs out, and can be reached once this account has a working licence and a seat.")) + "</p>" : "")
         + '<button type="button" class="btn" data-act="door-save" data-door-save>' + esc(T("Save the drafts as files…")) + "</button>"
-        + '<p class="si-cap">' + esc(T("Each catalog's draft can still be saved to a chosen folder as a catalog file, with its cards as a CSV file. Published revisions are already files in each catalog's archive on this computer.")) + "</p>"
+        + '<p class="si-cap">' + esc(T("Each catalog's draft can still be saved to a chosen folder as a catalog file, with its replies as a CSV file. Published revisions are already files in each catalog's archive on this computer.")) + "</p>"
         + (S.sent ? '<p class="si-cap">' + esc(S.sent) + "</p>" : "")
         + (S.err ? '<p class="si-cap">' + esc(errText()) + "</p>" : "")
-        + "</div>";
+        + "</div>" : S.err ? '<p class="si-cap">' + esc(errText()) + "</p>" : "");
     } else if (doorOffline()) { /* plant:door-offline */
       right = '<p class="lede" data-door-offline>' + esc(T("Signing in needs an internet connection. The sign-in buttons appear when this computer is online.")) + "</p>";
     } else {
-      right = doorProvs();
+      const why = doorWhy(ds.out); /* plant:so-out-why */
+      right = (why ? '<p class="lede" data-signin-why>' + esc(why) + "</p>" : "") + doorProvs();
     }
-    return '<div class="si-door" data-signin-door>' + doorLeft(line, first) + '<div class="r">' + right + "</div></div>";
+    return '<div class="si-door" data-signin-door>' + doorLeft(line, first, ds.seatless ? T("Etiuda Studio administration") : "") + '<div class="r">' + right + "</div></div>";
   }
   function doorFocus() {
     let b = null;
@@ -1153,7 +1218,10 @@ let doorButtonsWere = false;
    *  needs the person again, the card's own acts, and the providers' buttons, which are Account's to draw. */
   function acctReaskHtml(top, ident, acts, tag) {
     const who = acctWho(signedWith());
-    return top(ident(who[0], T("This Studio could not renew its sign-in. Sign in again below."), false, false, tag + (who[1] ? '<small data-signed-with>' + esc(who[1]) + "</small>" : ""))
+    /* The service's "trial-full" on the renewal: the designer's words in place of the bare re-ask; a person removed from the licence is told so. */
+    const why = S.lic && S.lic.signinRemoved === true ? T("An administrator has removed you from this licence. To work on it again, ask them to add you back.")
+      : S.lic && S.lic.signinTrialFull === true ? [T("The trial this account had a seat on has ended, and the licence bought after it has no free seat for this account."), T("The licence's owner or an administrator can add seats or admit you again."), T("Your work stays on this computer.")].join(" ") : T("This Studio could not renew its sign-in. Sign in again below."); /* plant:reask-trial-full */
+    return top(ident(who[0], why, false, false, tag + (who[1] ? '<small data-signed-with>' + esc(who[1]) + "</small>" : ""))
       + acts + "<div>" + signInButtons(true) + "</div>", true);
   }
   function acctTopHtml() {
@@ -1174,37 +1242,41 @@ let doorButtonsWere = false;
         + '<span class="a"><button class="btn sm" data-act="signin-again">' + I("external-link") + esc(T("Open the browser again")) + "</button>"
         + '<button class="btn sm" data-act="signin-stop">' + esc(T("Cancel")) + "</button></span>" + previewLine() + signInLinkHtml(w), signInPreviewing());
     }
-    /* Sign out is the card's one act, on every computer, a managed one included. While a sign-out waits for the account, or the shell
-       is still finding out what it would meet, it cannot be pressed again. */
-    const waitingOut = n.signOutWaiting && typeof n.signOutWaiting === "object" ? n.signOutWaiting : null;
-    const acts = '<span class="a"><button class="btn sm" data-act="acct-signout"' + (waitingOut || S.soBusy ? " disabled" : "") + ">"
+    /* Sign out is the card's one act, on every computer, a managed one included, and cannot be pressed again while it runs. */
+    const acts = '<span class="a"><button class="btn sm" data-act="acct-signout"' + (S.soBusy ? " disabled" : "") + ">"
       + esc(T("Sign out")) + "</button></span>";
     if (adminIn()) return adminTopHtml(f, acts, top, ident);
     if (on && f) return top(ident(signInFact(f)[0], signInFact(f)[1], true) + acts);
     if (on && n.signinAsk) return acctReaskHtml(top, ident, acts, tag);
     /* Where the system seals nothing for real (shell/main.js signinKeeps), no refresh token is kept, and the next renewal asks. */
+    /* One fix sentence to a block: where the store's line follows with its own, this one says the cause alone. */
+    const storeFixes = !!n.store && typeof n.store === "object" && (n.store.line === "keyring" || n.store.line === "windows-seal");
+    const winUnkept = n.signinUnkept === "windows-seal";
     const unkept = n.signinKeeps === false ? '<p class="si-cap si-unkept" data-signin-unkept>'
-      + esc(T("No keyring is open on this computer, so the sign-in is not kept: each renewal asks for it again.")) + "</p>" : "";
-    /* The person's store (shell/main.js leadStoreShown): the line where the folder was refused or a step blocked, and the notice that
-       another computer opened this signing key. placeholder: the copywriter's words of the sync piece, until "Forget my other computers". */
+      + esc(winUnkept
+        ? (storeFixes ? T("The sign-in is not kept: Windows could not seal it for this account, so each renewal asks for it again.") : T("The sign-in is not kept: Windows could not seal it for this account, so each renewal asks for it again. Signing out of Windows and back in, then reopening Etiuda Studio, may clear this."))
+        : storeFixes ? T("No keyring is open on this computer, so the sign-in is not kept and each renewal asks for it again.")
+        : T("No keyring is open on this computer, so the sign-in is not kept and each renewal asks for it again. Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Studio, keeps it.")) + "</p>" : "";
+    /* The person's store (shell/main.js leadStoreShown): the line where its keys cannot be kept or fetched here, and the new computer's.
+       A sign-in here needs no sign-out first, so the sign-in line has the press beside it. */
     const storeHtml = (s) => {
       if (!s || typeof s !== "object") return "";
-      const line = s.line === "org" ? T("This computer only. The organisation does not allow Etiuda's storage in this account, so teams and catalogs do not sync.")
-        : s.line === "blocked" ? T("This computer only. A sign-in step was blocked, so teams and catalogs do not sync.") : "";
-      const n = s.notice && Number.isFinite(Number(s.notice.at)) ? s.notice : null, d = n ? new Date(Number(n.at)) : null;
-      const when = d ? { DATE: localDay(d.getTime()), TIME: String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0") } : null;
-      const said = !n ? "" : n.host ? T("{COMPUTER} opened it on {DATE} at {TIME}. If that was not you, write to contact@etiuda.dev.", Object.assign({ COMPUTER: String(n.host) }, when))
-        : T("A new computer opened it on {DATE} at {TIME}. If that was not you, write to contact@etiuda.dev.", when);
-      const stays = s.stays === true ? '<p class="si-cap" data-store-stays>' + esc(T("Your organisation's policy keeps the teams led from this computer here.")) + "<br>"
-        + esc(T("They are not synced to other computers.")) + "</p>" : "";
-      return stays + (line ? '<p class="si-cap" data-store-line>' + esc(line) + "</p>" : "")
-        + (n ? '<p class="si-cap" data-store-notice><b>' + esc(T("Your account was signed in on a new computer")) + "</b> " + esc(said) + "</p>" : "");
+      /* A replacement of the keys that waits for a sign-in says so itself, with its own press. */
+      const ours = replaceState().state === "signin" && (s.line === "signin" || s.line === "replaced");
+      const line = ours ? "" : s.line === "signin" ? T("This computer's teams and catalogs are not yet kept with the account. Sign in again, and they will be.")
+        : s.line === "replaced" ? T("The keys to your synced copy were replaced on another computer. Sign in again in the browser to go on syncing. Changes made here that were not yet sent are kept, and are sent afterwards.")
+        : s.line === "keyring" ? T("Taking your catalogs, edits and settings to your other computers needs a keyring, and none is open on this computer. Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Studio, makes it available.")
+        : s.line === "windows-seal" ? T("Your catalogs, edits and settings are not being taken to your other computers: Windows could not seal them for this account. Signing out of Windows and back in, then reopening Etiuda Studio, may clear this.") : "";
+      const stays = s.stays === true ? '<p class="si-cap" data-store-stays>' + esc(T("The organisation's policy keeps catalogs on this computer. The teams led from it can still be led from any computer this account signs in on.")) + "</p>" : "";
+      /* A catalog too large to travel, named in one line (src/catalog-travel.cjs bigNames). */
+      const big = Array.isArray(s.big) && s.big.length ? '<p class="si-cap" data-store-big>' + esc(T("Too large to sync, so on this computer only: {NAMES}.", { NAMES: s.big.map(String).join(", ") })) + "</p>" : "";
+      const said = line ? '<p class="si-cap" data-store-line>' + esc(line) + "</p>" : "";
+      return stays + big + (line && (s.line === "signin" || s.line === "replaced") ? '<div class="si-again">' + said + '<button class="btn sm" data-act="lic-signin" data-v="' + esc(n.provider || "") + '"' + (S.signing ? " disabled" : "") + ">"
+          + esc(T("Sign in again")) + "</button></div>" : said) + newComputerHtml("si-cap");
     };
     if (on) {
       const who = acctWho(off ? signedWith() + " · " + T("service not reached just now") : signedWith());
-      const waiting = waitingOut ? '<p class="si-cap" data-signout-waiting>' + esc(T("Studio signs out once your changes are synced. Remaining: {N}. Keep Studio open.",
-        { N: String(Number(waitingOut.owed) || 1) })) + "</p>" : "";
-      return top(ident(who[0], managed ? managedSaid() : "", false, false, tag + (who[1] ? '<small data-signed-with>' + esc(who[1]) + "</small>" : "")) + acts + waiting + unkept + storeHtml(n.store));
+      return top(ident(who[0], managed ? managedSaid() : "", false, false, tag + (who[1] ? '<small data-signed-with>' + esc(who[1]) + "</small>" : "")) + acts + unkept + storeHtml(n.store));
     }
     const fact = f ? signInFact(f) : null;
     /* Managed, the organisation's refusal or an account with no role is the card's whole content: the fact, its line and Try again,
@@ -1213,28 +1285,13 @@ let doorButtonsWere = false;
       return top(ident(fact[0], fact[1], true) + '<div class="si-acts"><button class="btn sm solid" data-act="lic-signin" data-v="' + esc(f.provider || "")
         + '">' + esc(T("Try again")) + "</button></div>", true); /* plant:mp-m1 */
     const shown = !f || f.why !== "signin-preview";
-    /* A sign-out the licence service could not be told of (shell/main.js doorsClosedAtSignOut): said once,
-       under the card, until the next answer from the shell replaces S.lic. placeholder */
-    const doorsLeft = n.doorsLeft === true ? '<p class="si-cap" data-signout-doors>'
-      + esc(T("Signed out here. The licence service could not be told yet, so new computers on this licence may still find this Studio's relay teams until Studio next reaches it.")) + "</p>" : "";
     /* A Sign out whose key the service has not ended yet (shell/main.js keyEndOwedStep): said until it has. placeholder: the copywriter's */
     const keyLeft = n.keyEndOwed === true ? '<p class="si-cap" data-signout-key>' /* plant:acct-key-owed */
       + esc(T("Signed out on this computer. Until Studio next connects, the licence service still counts it as signed in.")) + "</p>" : "";
     const why = n.signinMoved === true ? T("Licences are now held by signing in. This Studio's licence file stays where it is but no longer counts: publishing needs this Studio signed in, and signing in brings the licence this account holds.")
       : T("Sign in to use Etiuda Studio.");
     return top((fact ? ident(fact[0], fact[1], true, shown) : managed ? ident(T("Not signed in"), managedSaid(), false, false, tag) : ident(T("Not signed in"), why, false))
-      + doorsLeft + keyLeft + buyRefusedHtml(f) + "<div>" + (shown ? previewLine() : "") + signInButtons(true) + signInCaption() + "</div>", true);
-  }
-  /* SIGNING OUT (the product designer's sheet 3, one act since the owner's ruling): Sign out signs out at once and asks nothing. The one
-     bubble is off line, with changes not yet on the account: the person stays signed in, the default, unless they choose to lose them.
-     `S.so`: the shell's {owed, reach} that brought it. */
-  function signOutCoverHtml() {
-    onScreen("settings");
-    const err = S.err ? '<div class="kv" data-err><span class="n">' + esc(errText()) + "</span></div>" : "";
-    const btn = (act, word, solid, id) => '<button class="btn' + (solid ? " solid" : "") + '" data-act="' + act + '"' + (id ? ' id="' + id + '"' : "") + ">" + esc(word) + "</button>";
-    return "<h2>" + esc(T("Sign out without the latest changes?")) + "</h2>"
-      + '<div class="body"><p>' + esc(T("They have not reached your account, and this computer is offline.")) + "</p>" + err + "</div>"
-      + '<div class="foot"><span class="spacer"></span>' + btn("cover-close", T("Cancel"), true, "soDefault") + btn("so-lose", T("Confirm")) + "</div>"; /* plant:so-stay-default */
+      + keyLeft + buyRefusedHtml(f) + "<div>" + (shown ? previewLine() : "") + signInButtons(true) + signInCaption() + "</div>", true);
   }
   /** "today, 14:02", or the day and minute where it was not today. */
   function acctWhen(ms) {
@@ -1243,34 +1300,17 @@ let doorButtonsWere = false;
     if (d.toDateString() !== now.toDateString()) return localMinute(ms);
     return T("today, {TIME}", { TIME: String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0") });
   }
-  /* A sign-out asked of the shell: `how` is its (studio:licence-signout). An answer that still holds the person signed in is waiting for
-     the account (the card says so, and the licence is read again until it is done) or off line (the bubble asks); any other is the
-     person signed out, and closes any bubble. */
-  async function signOutAsk(how) {
+  /* A sign-out asked of the shell, which signs out whatever the account has or has not got and starts Studio again. */
+  async function signOutAsk() {
     if (!API || !API.licenceSignOut) return;
     S.soBusy = true; S.err = null; paint();
-    const r = await API.licenceSignOut(how);
+    const r = await API.licenceSignOut();
     S.soBusy = false;
-    if (!r || r.error) { S.err = errOf(r); if (S.cover === "signout") paintCover(); else paint(); return; }
-    if (r.signOut && r.by === "signin") { /* plant:so-page-stays */
-      S.lic = r;
-      if (r.signOutWaiting) { S.cover = null; S.so = null; paint(); signOutWatch(); return; }
-      S.so = r.signOut; S.cover = "signout"; paint(); return;
-    }
+    if (!r || r.error) { S.err = errOf(r); paint(); return; }
+    edDropUnsaved(); /* plant:so-drop-confirmed */
     S.lic = r; S.err = null; S.signFail = null; S.acctPop = false; S.acctUnreached = false; S.acctCheckSaid = null;
-    S.licSeats = null; S.licSeatsCounts = null; S.licFreed = null; S.licSeatErr = null; S.admTeams = null; S.cover = null; S.so = null;
+    S.licSeats = null; S.licSeatsCounts = null; S.licFreed = null; S.licSeatErr = null; S.admTeams = null; S.cover = null;
     paint();
-  }
-  /* While a clearing sign-out waits for the account, the licence is read again every few seconds, so the count under the card is
-     today's and the card follows the shell's sign-out once it is done. */
-  let signOutTimer = null;
-  function signOutWatch() {
-    if (signOutTimer || !API || !API.licence) return;
-    signOutTimer = setInterval(async () => {
-      const r = await API.licence();
-      if (r && !r.error) { S.lic = r; paint(); }
-      if (!r || r.error || !r.signOutWaiting) { clearInterval(signOutTimer); signOutTimer = null; }
-    }, 4000);
   }
   /* ---- BUY (board 1020) -------------------------------------------------------------------------------------------------------
      The shell says whether Buy goes anywhere, what this account pays for (the team licence, with the provider's portal as a yes or no)
@@ -1288,6 +1328,8 @@ let doorButtonsWere = false;
   /** Buy's line and button for the shell's view `b`, or null where Buy has nothing to offer or say. */
   function buyWords(b, trialOver) {
     if (!b) return null;
+    /* An owner who is not the subscription's payer: the date it is paid to, on the previous owner's account, the one line, with no button. */
+    if (b.pays && b.pays.previousOwner) return { line: T("The licence is paid until {DATE}, on the previous owner's account.", { DATE: payDay(b.pays.until) }), btn: "" }; /* plant:buy-previous-owner-line */
     if (b.pays) return b.pays.portal /* plant:buy-pays-first */
       ? { line: T("This account already pays for its licence, so this opens its subscription at {PROVIDER} instead of a second order; seats are added there.", { PROVIDER: payName(b.pays.provider) }), btn: T("Add seats…") } /* plant:buy-portal-btn */
       : { line: T("This account already pays for its licence, and a licence holds one subscription, so no second order is taken."), btn: "" };
@@ -1303,7 +1345,7 @@ let doorButtonsWere = false;
    *  a lead seated on a licence another pays for is not offered one of their own here. */
   function buyRowShown(ds) {
     const b = buyNow();
-    return !!b && (!!b.pays || (b.offer === true && ds.status !== "active"));
+    return !!b && !seatlessOn() && (!!b.pays || (b.offer === true && ds.status !== "active")); /* plant:seatless-buy */
   }
   /** At the door: Buy or Add seats where there is one, and the line under it; where Buy goes nowhere (a build with no order page), one
    *  plain sentence in its place, as the desk's door says it (by ruling); "" otherwise. */
@@ -1315,7 +1357,7 @@ let doorButtonsWere = false;
     const v = S.lic && S.lic.buy && typeof S.lic.buy === "object" && signedIn() ? S.lic.buy : null;
     if (v && (managedOn() || v.barred === true)) return '<p class="si-cap" data-buy-managed>' + esc(T("The organisation holds the Etiuda licence for this account. Its IT department assigns the seat.")) + "</p>"; /* plant:buy-managed-line */
     const b = buyNow(), w = buyWords(b, true);
-    if (!w) return b ? '<p class="si-cap" data-buy-none>' + esc(T("Buying is not available in this build of Etiuda Studio. A licence owner can assign this account a team leader seat. The assignment appears under Account.")) + "</p>" : ""; /* plant:buy-none */ /* words: the copywriter's, words-studio-buy-2026-11-22.md addendum */
+    if (!w) return b ? '<p class="si-cap" data-buy-none>' + esc(T("Buying is not available in this build of Etiuda Studio. A licence owner can give this account a seat, which then appears under Account.")) + "</p>" : ""; /* plant:buy-none */ /* the designer's words */
     return w;
   }
   const buyBtnHtml = (w) => '<button class="btn sm solid" data-act="buy-open" data-buy-open>' + I("external-link") + esc(w.btn) + "</button>";
@@ -1352,6 +1394,16 @@ let doorButtonsWere = false;
     return sxRow("payment", "clock", T("Payment"),
       line({ DATE: payDay(h.at), PROVIDER: payName(h.provider) }), "");
   }
+  /** The Seat cell's value, and the account bubble's: one reading of the door's state and the licence. The shell sends no owner flag where
+   *  the service has not said whether this account owns the licence, and the line then claims neither. */
+  function seatValue(ds, n) {
+    if (ds.status === "trial") return T("Trial, day {N} of 14", { N: String(ds.day || 1) });
+    if (ds.state === "trial-over") return T("Trial ended");
+    if (ds.state === "stopped-other") return T("No seat");
+    if (managedOn(n) || n.signinCause === "assigned") return T("Seat on the organisation's licence");
+    if (n.signinOwner === true) return T("This account's licence");
+    return n.signinOwner === false ? T("Seat on a licence this account does not own") : T("Seat on this licence");
+  }
   /* Studio's own rows under the card, while signed in: the seat, and the last check, which Studio makes as it opens (the code row went,
      board 1017). */
   function acctRowsHtml() {
@@ -1364,23 +1416,23 @@ let doorButtonsWere = false;
     /* Seat row: Studio's trial (states 4, 5, 6, 6a), a paid seat (S4), or stopped for another reason, all read from studioDoorState. */
     const ds = studioDoorState(S);
     const stEnd = ds.studioEnd ? signDay(ds.studioEnd) : "", dkEnd = ds.deskEnd ? signDay(ds.deskEnd) : "";
-    let seatLine, seatVal;
+    let seatLine;
+    const seatVal = seatValue(ds, n);
     if (ds.status === "trial") { /* plant:s3-seat-trial */
-      seatVal = T("Trial, day {N} of 14", { N: String(ds.day || 1) });
       seatLine = dkEnd
-        ? T("Etiuda Studio's own fourteen days, until {STUDIO_END}. Etiuda on this account runs on them too: its own fourteen days ended on {DESK_END}.", { STUDIO_END: stEnd, DESK_END: dkEnd })
+        ? T("Etiuda Studio's own fourteen days, until {STUDIO_END}. Etiuda Desk on this account runs on them too: its own fourteen days ended on {DESK_END}.", { STUDIO_END: stEnd, DESK_END: dkEnd })
         : T("Trial until {DATE}", { DATE: stEnd });
     } else if (ds.state === "trial-over") {
-      seatVal = T("Trial ended");
       seatLine = dkEnd && stEnd
-        ? T("Etiuda Studio's trial ended on {STUDIO_END}, and Etiuda's on {DESK_END}. Catalogs open again once a licence is bought. Each catalog's draft can be saved as a catalog file meanwhile.", { STUDIO_END: stEnd, DESK_END: dkEnd })
+        ? T("Etiuda Studio's trial ended on {STUDIO_END}, and Etiuda Desk's on {DESK_END}. Catalogs open again once a licence is bought. Each catalog's draft can be saved as a catalog file meanwhile.", { STUDIO_END: stEnd, DESK_END: dkEnd })
         : stEnd
           ? T("Etiuda Studio's trial ended on {STUDIO_END}. Catalogs open again once a licence is bought. Each catalog's draft can be saved as a catalog file meanwhile.", { STUDIO_END: stEnd })
           : T("Etiuda Studio's trial has ended. Catalogs open again once a licence is bought. Each catalog's draft can be saved as a catalog file meanwhile.");
     } else if (ds.state === "stopped-other") {
       /* placeholder */
-      seatVal = T("No seat");
-      seatLine = ds.unusable ? licenceRefusedWords(ds.unusable)
+      seatLine = ds.seatless ? T("This account manages the licence but has no seat on it.")
+        : ds.unusable ? licenceRefusedWords(ds.unusable)
+        : ds.status === "none" && unseatedWords(ds.unseated) ? unseatedWords(ds.unseated) /* plant:unseated-seat-row */
         : ds.status === "none" ? T("This account holds no licence on this computer, so no catalog opens yet.")
         : T("The licence for this account has ended, so catalogs do not open. Studio checks the licence each time it opens.");
     } else {
@@ -1388,9 +1440,14 @@ let doorButtonsWere = false;
         ? T("Your organisation's licence follows the roles its IT department assigns, and this account has none, so it keeps its seat on the licence bought before.")
         : n.signinCause === "assigned" ? T("Your organisation has given this account a role, so it uses the organisation's licence; its seat on the licence bought before is not used meanwhile.")
         : managedOn() ? T("Given to this account by your organisation.") : "";
-      seatVal = n.signinOwner === true && n.orgDesks !== null && n.orgDesks !== undefined ? T("Etiuda Studio, team leader seat · owner") : T("Etiuda Studio, team leader seat");
     }
-    rows.push(sxRow("seat", "accept", T("Seat"), seatLine, '<span class="si-val">' + esc(seatVal) + "</span>"));
+    /* The person's card: the seat, the last check and the computers as three cells under the name, the seat's own line under them. */
+    const all = computersCount(n);
+    const cell = (k, head, val, tip) => '<div data-row="' + k + '"' + (tip ? ' title="' + esc(tip) + '"' : "") + "><small>" + esc(head) + "</small><span" + (k === "seat" ? " data-seat-val" : "") + ">" + esc(val) + "</span></div>";
+    rows.push('<div class="ac-kv" data-acct-cells>' + cell("seat", T("Seat ##cell"), seatVal)
+      + cell("checked", T("Last checked"), n.checkedAt ? acctWhen(n.checkedAt) : "")
+      + (all ? cell("computers", T("Computers with Studio"), T("{N} of {TOTAL} ##computers", { N: all, TOTAL: 3 }), T("A fourth computer takes the place of the one unused longest.")) : "") + "</div>");
+    if (seatLine) rows.push('<p class="ac-n" data-seat-line>' + esc(seatLine) + "</p>");
     /* Board 1020: Buy, or the way an owner who already pays adds seats, where it applies; and a payment held naming this account. */
     if (buyRowShown(ds)) { /* plant:buy-row-seat */
       const w = buyWords(buyNow(), ds.status !== "trial");
@@ -1399,187 +1456,174 @@ let doorButtonsWere = false;
     }
     const heldR = payHeldRow();
     if (heldR) rows.push(heldR);
-    const namingR = namingRow();
-    if (namingR) rows.push(namingR);
-    for (const r of signedOnRows(n)) rows.push(r);
-    rows.push(sxRow("checked", "clock", T("Last checked"),
-      off ? T("The sign-in service cannot be reached just now. Studio keeps working with the catalogs it has.") : "",
-      n.checkedAt ? '<span class="si-val">' + esc(acctWhen(n.checkedAt)) + "</span>" : "",
-      S.acctCheckSaid ? '<span class="n">' + esc(saidText(S.acctCheckSaid)) + "</span>" : ""));
+    if (off) rows.push('<p class="ac-n" data-checked-off>' + esc(T("The sign-in service cannot be reached just now. Studio keeps working with the catalogs it has.")) + "</p>");
+    if (S.acctCheckSaid) rows.push('<p class="ac-n" data-checked-said><span class="n">' + esc(saidText(S.acctCheckSaid)) + "</span></p>");
     return rows;
   }
-  /* SIGNED IN ON: every computer this account is signed in on, as the service lists the person's keys, by its platform and dates and
-     never its name; each with Sign out. This computer's is the card's Sign out; another's asks for a fresh sign-in in the browser first
-     (shell/main.js studio:licence-key-end). Words: placeholders for the copywriter. */
+  /* COMPUTERS: every computer this account is signed in on, as the service lists the person's keys, by its platform and dates and never
+     its name; another's with Sign out, which asks for a fresh sign-in in the browser first (shell/main.js studio:licence-key-end). This
+     computer has no Sign out of its own: the person's card holds it. */
   const KEY_PLATFORM_NAMES = { windows: "Windows", mac: "macOS", linux: "Linux" };
-  /* One place for the person's computers: the count is the service's list where it was read, else the person's store's Studios, this one
-     included and a desk not counted; neither, no row. */
-  function signedOnRows(n) {
+  /* The count is the service's list where it was read, else the person's store's Studios, this one included and a desk not counted. */
+  function computersCount(n) {
     const keys = signedIn() && Array.isArray(S.licKeys) ? S.licKeys : [];
     const store = n && n.store && typeof n.store === "object" ? n.store : null;
     const stored = store && Number(store.computers) > 0 /* plant:acct-computers */
       ? (Array.isArray(store.others) ? store.others : []).filter((c) => c && c.kind !== "desk").length + 1 : 0; /* plant:fg-studios-count */
-    const all = keys.length || stored;
-    if (!all) return [];
+    return keys.length || stored;
+  }
+  /* A computer's dates in their one form: today and yesterday with the time, any other day alone. */
+  function keyWhen(ms) {
+    const d = new Date(ms), was = new Date();
+    was.setDate(was.getDate() - 1);
+    return d.toDateString() === was.toDateString() ? T("yesterday, {TIME}", { TIME: String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0") })
+      : d.toDateString() === new Date().toDateString() ? acctWhen(ms) : localDay(ms);
+  }
+  const computerName = (k) => KEY_PLATFORM_NAMES[k.platform] || T("Computer");
+  /* A new computer the keys of the person's teams were handed to (shell/main.js leadNewComputer), on Account and on Team: the designer's words. */
+  function newComputerHtml(cls) {
+    const n = S.lic && S.lic.store && typeof S.lic.store === "object" ? S.lic.store.notice : null;
+    return n && Number.isFinite(n.at) ? '<p class="' + cls + '" data-store-notice>' + esc(T("A new computer signed in to this account: {SYSTEM}, {TIME}. If it was not you, sign it out and replace the keys, from the Menu, under Settings, then Account.",
+      { SYSTEM: computerName({ platform: n.system }), TIME: acctWhen(n.at) }) + " " + T("Change your Google or Microsoft password first.")) + "</p>" : "";
+  }
+  /* SIGNING OUT ANOTHER COMPUTER is asked first, in a bubble from its row: what it still can do until the keys are replaced, for a team leader and
+     for anyone else. Signing it out with the keys replaced opens the window that asks of the keys, since that signs out every other computer.
+     The designer's words; the 30 days are PROOF_DAYS (service/licence/core.mjs): change both together. */
+  function keyAskHtml(keys) {
+    const k = S.keyAsk ? keys.find((x) => x.key === S.keyAsk && !x.you) : null;
+    if (!k) return "";
+    const leads = (Array.isArray(S.teams) ? S.teams : []).some((t) => t && t.led === true);
+    return window.STUDIO_T.bound(() => '<div class="bub adm-bub" id="keyEndBub" role="dialog" aria-modal="false" aria-labelledby="keyEndH" aria-describedby="keyEndW" data-side="none"><h3 id="keyEndH">'
+      + esc(T("Sign out this computer?")) + '</h3><p class="vb-which" id="keyEndW" data-key-which>' + esc(k.signedIn && k.seen
+        ? T("{SYSTEM}, signed in {DATE}, last used {USED}", { SYSTEM: computerName(k), DATE: keyWhen(k.signedIn), USED: keyWhen(k.seen) }) : computerName(k)) + '</p><p class="vb-out">'
+      + esc(leads ? T("It is signed out of this account. Until the keys are replaced, it can still lead your teams and read their files. If the computer is lost or stolen, replace the keys too.")
+        : T("It is signed out of this account. Until the keys are replaced, it can still open what it already holds, and for up to 30 days it can go on receiving new revisions from your teams. If the computer is lost or stolen, replace the keys too."))
+      + " " + esc(T("Change your Google or Microsoft password first."))
+      + '</p><div class="tour-actions"><button type="button" class="btn sm tour-skip" data-act="key-end-close">' + esc(T("Cancel")) + "</button>"
+      + '<button type="button" class="btn sm" data-act="keys-replace-ask" data-key-replace' + (S.keyEnding || S.signing ? " disabled" : "") + ">" + esc(T("Sign out and replace the keys")) + "</button>"
+      + '<button type="button" class="btn sm primary" data-act="key-end-go" data-v="' + esc(k.key) + '"' + (S.keyEnding ? " disabled" : "") + ">" + esc(T("Sign out ##computer")) + "</button></div></div>");
+  }
+  /* The bubble hung from its row's button after each paint, under the row or over it, never beside: the row it asks about stays readable. Escape is Cancel. */
+  let keyUnhang = null, keyEscWired = false;
+  const keyAskAnchor = () => Array.from(document.querySelectorAll('[data-act="key-end"]')).find((b) => b.getAttribute("data-v") === S.keyAsk) || null;
+  function keyAskHang() {
+    if (keyUnhang) { keyUnhang(); keyUnhang = null; }
+    const el = $("#keyEndBub");
+    if (!el || !keyAskAnchor()) return;
+    if (!keyEscWired) {
+      keyEscWired = true;
+      document.addEventListener("keydown", (e) => { if (S.keyAsk && e.key === "Escape") { S.keyAsk = null; paint(); } });
+    }
+    core.bubbleModule().then((m) => { if (el.isConnected) { if (keyUnhang) keyUnhang(); keyUnhang = m.hangBubble(el, keyAskAnchor, { width: 390, prefer: "below" }); } }, () => {});
+  }
+  /* REPLACE THE KEYS (shell/main.js replaceShown): the press, or how the one under way stands, at the foot of the computers. A replacement that waits
+     for a sign-in, one let go before it began, and the copies and teams left under their old keys, are warnings that stay while they are true. The copies'
+     sends the person to another computer, so it has no press of its own beside it. The designer's words. */
+  const replaceState = () => (S.lic && S.lic.replacing && typeof S.lic.replacing === "object" ? S.lic.replacing : {});
+  function keysReplaceRows() {
+    if (!signedIn()) return [];
+    const r = replaceState(), kept = Array.isArray(r.kept) ? r.kept : [], off = S.signing || S.keysAsking ? " disabled" : "";
+    const ask = '<button class="btn sm" data-act="keys-replace-ask"' + off + ">" + esc(T("Replace the keys…")) + "</button>";
+    const row = (mark, said, btn, warn) => '<div class="ac-n ac-act' + (warn ? " ac-warn" : "") + '"' + mark + "><p>" + esc(said) + "</p>" + btn + "</div>";
+    if (r.state === "signin") return [row(" data-keys-halfway", T("The keys are only partly replaced. Studio on your other computers and Etiuda Desk on all of them are already signed out, and your teams and this computer go on working. Until it is finished, a computer that held the old keys may still open your files and act as the leader of teams that have not been moved yet. If you have not yet changed the password of your Google or Microsoft account, do that first. Then sign in again in the browser to finish; Studio carries on from where it stopped."),
+      '<button class="btn sm" data-act="keys-replace-go"' + off + ">" + esc(T("Sign in to finish")) + "</button>", true)];
+    if (r.state === "running") return [row(" data-keys-running", T("Replacing the keys… Teams and this computer go on working meanwhile."), "")];
+    const named = kept.map((k) => k.name || teamName((Array.isArray(S.teams) ? S.teams : []).find((t) => t && t.id === k.team) || { id: k.team })).join(", ");
+    const missed = r.missed === true, copies = Array.isArray(r.copies) ? r.copies.length : 0;
+    const out = missed ? [row(" data-keys-missed", T("The keys were not replaced, because the licence service did not answer in time. The old keys still work, also on a lost computer, so the replacement has to be started again."), ask, true)]
+      : copies ? [row(" data-keys-copies", copies > 1
+        ? T("The teams have new keys, but both synced copies, your own and the organisation's, still have the old ones, because the organisation does not allow synced copies on this computer. A lost computer can still open them. To prevent this, replace the keys again on a computer where syncing is on.")
+        : r.copies[0] === "company"
+          ? T("The teams have new keys, but the organisation's synced copy still has the old ones, because the organisation does not allow synced copies on this computer. A lost computer can still open that copy. To prevent this, replace the keys again on a computer where syncing is on.")
+          : T("The teams have new keys, but your own synced copy still has the old ones, because the organisation does not allow synced copies on this computer. A lost computer can still open that copy. To prevent this, replace the keys again on a computer where syncing is on, or delete the synced copy in Etiuda Desk on such a computer."), "", true)]
+      : r.done === true ? [row(" data-keys-done", T("The keys were replaced. Sign in again in Studio on your other computers, and in Etiuda Desk on every computer when it asks, which can take up to a day."), "")] : [];
+    if (kept.length) return out.concat(row(" data-keys-kept", T("These teams keep their old key, because they are on another licence or were being moved: {NAMES}. Until that changes, a computer that held the old key may still open these teams and act as their leader. Replace the keys again once it has changed.", { NAMES: named }), missed ? "" : ask, true));
+    return out.length && !(copies && !missed && r.done !== true) ? out : out.concat(row(" data-keys-ask", "", ask));
+  }
+  /* The question, in a window. The teams another computer's key leads come back without their catalogs, so they are named before the press,
+     and only where there are any; the sentence before them then speaks of this computer's teams alone. */
+  function keysReplaceCoverHtml() {
+    onScreen("settings");
+    const apart = S.keysAsk && Array.isArray(S.keysAsk.apart) ? S.keysAsk.apart : [], part = (lead, said) => '<p class="lede"><b>' + esc(lead) + "</b> " + esc(said) + "</p>";
+    const mine = T("Every computer of yours will ask you to sign in again: Etiuda Desk on all of them, this one included, and Studio on the others.") + " "
+      + (apart.length ? T("Nothing of yours is deleted: the teams led from this computer, their members and their catalogs stay as they are, and changes in Etiuda Desk that were not yet sent come back after you sign in.")
+        : T("Nothing of yours is deleted: your teams, their members and their catalogs stay as they are, and changes in Etiuda Desk that were not yet sent come back after you sign in."));
+    const theirs = !apart.length ? "" : " " + (apart.every((n) => !!n)
+      ? T("The teams led from another computer ({NAMES}) come under the new key with their members. Each one's catalog comes back from a member's computer; if no member has it, it does not come back.", { NAMES: apart.join(", ") })
+      : T("Teams led from another computer come under the new key with their members. Each one's catalog comes back from a member's computer; if no member has it, it does not come back."));
+    return "<h2>" + esc(T("Replace the keys?")) + '</h2><div class="body" data-keys-replace>'
+      + part(T("First, secure the account."), T("Change the password of your Google or Microsoft account and sign the lost computer out there. Otherwise whoever has it can sign in to Etiuda again and receive the new keys."))
+      + part(T("What it does."), T("Etiuda makes new keys for your teams and your synced copy. Once it has finished, the old ones open nothing new anywhere. What a lost computer has already received stays on it; replacing the keys cannot delete that."))
+      + part(T("What it means for you."), mine + theirs)
+      + '</div><div class="foot"><span class="spacer"></span><button class="btn" id="keysStay" data-act="cover-close">' + esc(T("Cancel")) + "</button>"
+      + '<button class="btn solid" data-act="keys-replace-go">' + esc(T("Replace the keys")) + "</button></div>";
+  }
+  function computersGroup() {
+    const keys = signedIn() && Array.isArray(S.licKeys) ? S.licKeys : [], replace = keysReplaceRows();
+    /* With the list of computers not read, how a replacement stands is said all the same. */
+    if (!keys.length) return replace.length ? { cardCls: "ac", rows: replace } : null;
     const err = S.licKeyErr, ended = S.licKeyEnded;
-    const out = [sxRow("signed-on", "desks", T("Signed in on"), ended ? T("That computer is signed out.") : "", /* plant:acct-signed-on */
-      '<span class="si-val">' + esc(T("Signed in: {ALL}, including this one", { ALL: String(all) })) + "</span>")];
-    for (const k of keys) {
-      const os = KEY_PLATFORM_NAMES[k.platform] || T("Computer");
-      const dates = T("signed in {SIGNED} · last used {SEEN}", { SIGNED: k.signedIn ? acctWhen(k.signedIn) : "", SEEN: k.seen ? acctWhen(k.seen) : "" });
-      const btn = k.you ? '<button class="btn sm" data-act="acct-signout"' + (S.soBusy ? " disabled" : "") + ">" + esc(T("Sign out")) + "</button>"
-        : '<button class="btn sm" data-act="key-end" data-v="' + esc(k.key) + '"' + (S.keyEnding ? " disabled" : "") + ">" + esc(T("Sign out")) + "</button>";
-      const said = err && err === k.key ? '<span class="n" data-key-refused>' + esc(T("That computer is still signed in. Signing it out needs a fresh sign-in in the browser.")) + "</span>" : "";
-      out.push('<div class="sx-row si-seat" data-key-row="' + esc(k.key) + '"' + (k.you ? " data-key-you" : "") + ">" + I("desks") + '<div class="t"><span>'
-        + esc(k.you ? T("{SYSTEM}, this computer", { SYSTEM: os }) : os) + '</span><span class="tag">' + esc(dates) + '</span></div><div class="c">' + btn + "</div>"
-        + (said ? '<div class="sx-sub">' + said + "</div>" : "") + "</div>");
-    }
-    return out;
+    const rows = ['<div class="ac-h" data-computers><h3>' + esc(T("Computers with Studio")) + "</h3><span>" + esc(T("Where this account is signed in to Etiuda Studio.")) + "</span></div>", /* plant:acct-signed-on */
+      '<div class="ac-g c4 th" aria-hidden="true"><span>' + esc(T("Computer")) + "</span><span>" + esc(T("Signed in")) + "</span><span>" + esc(T("Last used ##computer")) + "</span><span></span></div>"];
+    const list = keys.map((k) => {
+      const os = computerName(k);
+      const btn = k.you ? "" : '<button class="btn sm" data-act="key-end" data-v="' + esc(k.key) + '"' + (S.keyEnding ? " disabled" : "") + ">" + esc(T("Sign out ##computer")) + "</button>";
+      const said = err && err === k.key ? '<span class="n ac-said" data-key-refused>' + esc(T("That computer is still signed in. Signing it out needs a fresh sign-in in the browser.")) + "</span>" : "";
+      return '<div class="ac-g c4' + (k.you ? " ac-me" : "") + '" data-key-row="' + esc(k.key) + '"' + (k.you ? " data-key-you" : "") + '><span><b>' + esc(os) + "</b>"
+        + (k.you ? '<span class="ac-ok">' + I("accept") + esc(T("This computer")) + "</span>" : "") + '</span><span class="d">' + esc(k.signedIn ? keyWhen(k.signedIn) : "")
+        + '</span><span class="d">' + esc(k.seen ? keyWhen(k.seen) : "") + "</span><span>" + btn + "</span>" + said + "</div>";
+    }).join("");
+    rows.push('<div class="ac-rows" data-acct-computers>' + list + "</div>");
+    const ask = keyAskHtml(keys);
+    if (ask) rows.push(ask);
+    if (ended) rows.push('<p class="ac-n" data-key-ended>' + esc(T("That computer is signed out.")) + "</p>");
+    rows.push(...replace);
+    return { cardCls: "ac", rows };
   }
-  /* THE OWNER'S LEADS (decision 15 (b); a team is its lead's own, decision 47; board 1017, the designer's layout): the
-     licence's owner sees its own seat and each lead by the name and address their provider gave, each with their team's size and when they
-     were named, and unnames one by one press, with no confirmation. Each naming by address waits in sight (grey) with Withdraw, and a
-     person whose provider did not vouch the address waits for the owner's confirmation (the one row in the mark colour), shown with what the
-     provider says of them. While a lead seat is free, one field names a lead by an email address or a name from the licence's teams, the
-     matches offered as typed, and Name as lead is the one press. Anyone else is shown none. The copywriter's words. */
-  const ownerSeats = () => (ownerOn() && Array.isArray(S.licSeats) ? S.licSeats : []);
-  const ownerNamings = () => (ownerOn() && Array.isArray(S.licNamings) ? S.licNamings : []);
-  /* How many leads are named, the owner counted, how many namings wait, and how many the licence holds; an older service says (decision 47)
-     neither. A naming waiting holds no seat, but the service counts it before naming another, so the field is drawn as it does. */
-  function namedOf() {
-    const seats = ownerSeats(), c = S.licSeatsCounts && S.licSeatsCounts.lead, of = c ? Number(c.of) : NaN;
-    const named = seats.some((x) => typeof x.named === "boolean") ? seats.filter((x) => x.named === true).length : NaN;
-    const waiting = ownerNamings().length;
-    return { named, of, waiting, free: Number.isFinite(named) && Number.isFinite(of) && named + waiting < of };
+  /* YOUR TEAM, only for someone who leads one: each team this Studio leads, as Studio names it, with the seats it holds where that is known
+     for each, else one row with the total; the licence's seats shared by every team at the foot, after who assigns team leaders for a team
+     leader who is not the owner. */
+  function yourTeamGroup() {
+    const led = (Array.isArray(S.teams) ? S.teams : []).filter((t) => t && t.led === true);
+    const owner = !!(S.lic && S.lic.signinOwner === true);
+    const named = !owner && S.licTeam && typeof S.licTeam === "object" ? S.licTeam : null;
+    if (!led.length && !(named && Number.isInteger(named.team))) return null;
+    const mine = owner ? (Array.isArray(S.licSeats) ? S.licSeats : []).find((x) => x && x.you) : null;
+    const total = named && Number.isInteger(named.team) ? named.team : mine && Number.isInteger(mine.team) ? mine.team : null;
+    const sizes = S.admTeams && Array.isArray(S.admTeams.teams) ? new Map(S.admTeams.teams.map((x) => [x.team, x.size])) : new Map();
+    const each = led.length > 1 && led.every((t) => Number.isInteger(sizes.get(t.id)));
+    const row = (id, name, n) => '<div class="yt" data-acct-team-row="' + esc(id) + '" data-name="' + esc(name) + '"><div class="t"><b>' + esc(name) + "</b>"
+      + (Number.isInteger(n) ? "<small>" + esc(T("Seats held: {N}", { N: String(n) })) + "</small>" : "") + "</div>"
+      + '<button class="btn sm" data-act="acct-team-open" data-v="' + esc(id) + '">' + esc(T("Open the Team page")) + "</button></div>";
+    const one = led.length === 1 && Number.isInteger(sizes.get(led[0].id)) ? sizes.get(led[0].id) : total;
+    const list = each ? led.map((t) => row(t.id, teamName(t), sizes.get(t.id)))
+      : [row(led.length ? led[0].id : "", led.length ? led.map((t) => teamName(t)).join(", ") : T("Team"), one)];
+    const c = named && named.desks ? named.desks : S.licSeatsCounts;
+    const held = c ? Number(c.held) : NaN, of = c ? Number(c.of) : NaN;
+    const foot = [named ? T("The licence's owner assigns team leaders.") : "",
+      Number.isFinite(held) && Number.isFinite(of) ? T("All teams share the licence's seats: {HELD} of {OF} in use.", { HELD: String(held), OF: String(of) }) : ""].filter(Boolean).join(" ");
+    return { cardCls: "ac", rows: ['<div class="ac-h" data-acct-team><h3>' + esc(T("Your team")) + "</h3></div>", '<div class="ac-rows" data-acct-teams>' + list.join("") + "</div>"]
+      .concat(foot ? ['<p class="ac-n" data-acct-team-foot>' + esc(foot) + "</p>"] : []) };
   }
-  /** The field's matches as the owner types (the sheet's "On your teams"): people of the owner's teams by name or address, leads left out,
-   *  and under them, while what is typed is not an address, the line that says so. */
-  function leadSugHtml(typed) {
-    const q = String(typed || "").trim().toLowerCase(), pick = S.licNamePick;
-    if (!q || (pick && pick.name === String(typed || ""))) return "";
-    const leads = new Set(ownerSeats().map((x) => x.person));
-    const hits = (Array.isArray(S.licPeople) ? S.licPeople : []).filter((p) => p && p.person && !leads.has(p.person)
-      && ((p.name && p.name.toLowerCase().indexOf(q) >= 0) || (p.address && p.address.toLowerCase().indexOf(q) >= 0))).slice(0, 6);
-    const hint = addressShaped(typed) ? "" : '<div class="si-sug-hint" data-lead-not-address>' + esc(T("\"{TYPED}\" is not an email address yet", { TYPED: String(typed || "").trim() })) + "</div>";
-    /* A list the shell could not read whole matches nobody and says so, where the matches would stand. */
-    const unread = S.licPeopleUnread === true ? '<div class="si-sug-hint" data-lead-people-unread>' + esc(T("The list of team members could not be loaded in full.")) + "</div>" : ""; /* plant:owner-sug-unread */
-    if (!hits.length && !hint && !unread) return "";
-    return '<div class="menu-list si-sug" data-lead-sug-list>' + (hits.length ? '<div class="hd">' + esc(T("On your teams")) + "</div>"
-      + hits.map((p) => '<button type="button" class="mi" data-act="lic-name-pick" data-v="' + esc(p.person) + '">' + I("user") + whoHtml(p.name, p.address) + "</button>").join("") : "")
-      + unread + ((hits.length || unread) && hint ? "<hr>" : "") + hint + "</div>";
+  /* THE ROWS OF ACCOUNT'S LISTS answer the keys and the pointer as every list does (ui/row-walk.js): Your team's opens the Team page,
+     a computer's has nothing to open and offers Sign out on another computer only. */
+  function acctTeamOpen(id) {
+    const i = (Array.isArray(S.teams) ? S.teams : []).findIndex((t) => t && t.id === id);
+    if (i >= 0) S.teamTab = i;
+    return core.openHomeTeam();
   }
-  function leadSeatGroup() {
-    const seats = ownerSeats();
-    if (!seats.length) return null;
-    const day = (iso) => (iso ? signDay(iso) : "");
-    const freed = S.licFreed, err = S.licSeatErr, k = namedOf();
-    /* An older service names nobody (decision 47): the list is drawn as it was then. */
-    const legacy = !Number.isFinite(k.named);
-    const tag = (s, attr) => '<span class="tag"' + (attr || "") + ">" + esc(s) + "</span>";
-    const row = (key, cls, mid, right, extra, attrs, glyph) => '<div class="sx-row si-seat' + (cls ? " " + cls : "") + '"' + (attrs || ' data-lead-seat="' + esc(key) + '"') + ">"
-      + I(glyph || "user") + '<div class="t">' + mid + '</div><div class="c">' + right + "</div>" + (extra ? '<div class="sx-sub">' + extra + "</div>" : "") + "</div>";
-    const refused = (key) => (err && err.key === key ? '<span class="n" data-seat-refused>' + esc(saidText(err.said)) + "</span>" : "");
-    const gone = (key) => row(key, "gone", "<span>" + esc(legacy || S.licFreedNamed !== true
-      ? (S.licFreedName ? T("Seat freed just now. {NAME} can take a seat again by signing in, while one is free.", { NAME: S.licFreedName })
-        : T("Seat freed just now. That account can take a seat again by signing in, while one is free."))
-      : T("Removed as team leader. Their team is now this Studio's, and its desks keep their seats.")) + "</span>", "");
-    const team = (x) => (Number.isInteger(x.team) ? tag(T("desks on their team: {N}", { N: String(x.team) }), " data-lead-team") : "");
-    const rows = seats.map((x) => {
-      const key = x.person, who = whoHtml(x.name, x.address);
-      if (freed && freed === key) return gone(key);
-      if (x.you) return row(key, "", who + tag(T("this Studio · owner")), x.proved ? tag(T("signed in {DATE}", { DATE: day(x.proved) })) : "");
-      if (x.named !== true && !x.proved) return row(key, "empty", who + tag(T("freed")), "");
-      const when = x.namedAt ? tag(T("named {DATE}", { DATE: day(x.namedAt) }), " data-lead-named")
-        : !x.proved ? tag(T("named, not signed in yet"), " data-lead-named") : "";
-      return row(key, "", who, team(x) + when + '<button class="btn sm" data-act="lic-seat-free" data-v="' + esc(key) + '">'
-        + esc(x.named === true ? T("Remove as team leader") : T("Free seat")) + "</button>", refused(key));
-    });
-    if (freed && !seats.some((x) => x.person === freed)) rows.push(gone(freed));
-    /* THE NAMINGS BY ADDRESS (board 1017): a person who pressed Accept on an address their provider did not vouch is confirmed or declined by
-       the owner (Decline withdraws the naming, the service holding no decline of one candidate); with nobody yet, the naming waits for the
-       person's next sign-in, and Withdraw takes it back. Where several pressed on one naming, each row says so. */
-    const namings = legacy ? [] : ownerNamings();
-    for (const n of namings) {
-      const cands = Array.isArray(n.candidates) ? n.candidates : [];
-      /* The service's claimed count, else the candidates listed. */
-      const claimed = Number.isInteger(n.claimed) && n.claimed > 0 ? n.claimed : cands.length;
-      const several = claimed > 1 ? '<span class="si-said si-several" data-lead-several>' + esc(T("More than one person accepted this naming, so confirm only the colleague you named.")) + "</span>" : "";
-      for (const c of cands) rows.push(row(n.naming, "si-confirm", whoHtml(c.name, n.address) + (Number.isFinite(c.at) ? tag(T("accepted {WHEN}", { WHEN: acctWhen(c.at) })) : ""),
-        '<span class="si-state">' + esc(T("waits for you to confirm")) + "</span>"
-        + '<button class="btn sm" data-act="lic-naming-withdraw" data-v="' + esc(n.naming) + '">' + esc(T("Decline")) + "</button>"
-        + '<button class="btn sm solid" data-act="lic-confirm" data-v="' + esc(n.naming) + '" data-p="' + esc(c.person) + '">' + esc(T("Confirm as team leader")) + "</button>",
-        several + confirmSub(c, false) + refused(n.naming + c.person), ' data-lead-confirm="' + esc(n.naming) + '"'));
-      if (!cands.length) rows.push(row(n.naming, "si-wait", n.address ? whoHtml("", T("{ADDRESS} · named {WHEN}", { ADDRESS: n.address, WHEN: Number.isFinite(n.at) ? acctWhen(n.at) : "" }))
-        : (Number.isFinite(n.at) ? tag(T("named {DATE}", { DATE: acctWhen(n.at) })) : ""),
-        '<span class="si-state">' + esc(T("waiting for their Accept")) + "</span>"
-        + '<button class="btn sm" data-act="lic-naming-withdraw" data-v="' + esc(n.naming) + '">' + esc(T("Withdraw")) + "</button>",
-        '<span class="si-said">' + esc(T("No email is sent. The person sees the assignment at their next sign-in to Studio with this address and accepts it there.")) + "</span>"
-        + refused(n.naming), ' data-lead-waiting="' + esc(n.naming) + '"', "clock"));
-    }
-    const c = S.licSeatsCounts && S.licSeatsCounts.lead, held = c ? Number(c.held) : NaN, of = c ? Number(c.of) : NaN;
-    /* Every lead seat taken while a naming waits: the person's Accept waits too (its "no lead seat is free" bubble). "Add a seat..." is drawn
-       only once it leads somewhere (the copywriter's note), and Studio has no purchase route yet. */
-    const full = namings.length && Number.isFinite(held) && Number.isFinite(of) && held >= of
-      ? '<p class="si-under" data-lead-full>' + esc(T("Every team leader seat on this licence is taken. Accepting waits until one is free or a seat is added.")) + "</p>" : "";
-    /* One field names a lead by an address or a name from the licence's teams, while a lead seat is free (an older service (decision 47): never). */
-    if (!legacy && k.free) {
-      const said = S.licNameSaid;
-      const typed = S.licNameTyped || "";
-      rows.push('<div class="sx-row si-seat" data-lead-name-row>' + I("user") + '<div class="t si-name-t"><input class="field si-addr" data-lead-name-field autocomplete="off"'
-        + ' spellcheck="false" maxlength="254" placeholder="' + esc(T("email address, or a name from your teams")) + '" aria-label="' + esc(T("email address, or a name from your teams"))
-        + '" value="' + esc(typed) + '"><div class="si-sug-at" data-lead-sug>' + leadSugHtml(typed) + '</div></div><div class="c"><button class="btn sm" data-act="lic-name-go">' + esc(T("Name as team leader")) + "</button></div>"
-        + (said && said.said ? '<div class="sx-sub"><span class="n" data-seat-refused>' + esc(saidText(said.said)) + "</span></div>" : "") + "</div>");
-    }
-    if (legacy) for (let i = 0; Number.isFinite(held) && Number.isFinite(of) && i < Math.min(of - held, 20); i++)
-      rows.push('<div class="sx-row si-seat empty" data-lead-seat-free>' + I("user") + '<div class="t"><span class="si-mono">' + esc(T("free")) + '</span></div><div class="c"></div></div>');
-    const count = !legacy && Number.isFinite(k.of) ? (k.waiting
-      ? T("named: {N} of {TOTAL} · waiting: {W}", { N: String(k.named), TOTAL: String(k.of), W: String(k.waiting) })
-      : T("named: {N} of {OF}", { N: String(k.named), OF: String(k.of) }))
-      : Number.isFinite(held) && Number.isFinite(of) ? T("{HELD} of {OF} in use", { HELD: String(held), OF: String(of) }) : "";
-    return {
-      headHtml: '<div class="si-sh" data-lead-seats><h3>' + esc(legacy ? T("Team leader seats on this licence") : T("Team leaders on this licence")) + "</h3>" + (count ? "<span>" + esc(count) + "</span>" : "") + "</div>",
-      rows,
-      foot: full + '<p class="si-under" data-seat-free-said>' + esc(legacy ? T("Freeing a seat is immediate and asks nothing more. That Studio is signed out at its next check; its catalogs and teams stay where they are, and the seat is free for another account.")
-        : T("A team leader sees and manages only their own team. Removing a team leader passes their team to the owner, and its desks keep their seats.")) + "</p>"
-        + (S.licSeatsOver ? '<p class="si-under" data-seat-over>' + esc(T("The licence's owner always keeps a team leader seat, even when every seat bought is taken, so this list can show one more than were bought.")) + "</p>" : ""),
-    };
-  }
-  /* COLLEAGUES ON A TRIAL OF THEIR OWN, ready to name (seat/list's unnamed), each by the pseudonym the service gave and never a code: shown
-     only while there is someone, the newest first and its press the solid one, as the Team screen's Admit is; with no lead seat free the
-     presses are not drawn and the line says why. The service keeps no name to show for someone who pressed nothing. */
-  function unnamedGroup() {
-    const list = S.lic && S.lic.signinOwner === true && Array.isArray(S.licUnnamed) ? S.licUnnamed : [];
-    if (!list.length) return null;
-    const err = S.licSeatErr, free = namedOf().free;
-    const rows = list.map((u, i) => '<div class="sx-row si-seat" data-lead-unnamed="' + esc(u.person) + '">' + I("user") + '<div class="t">'
-      + (u.seen ? '<span class="tag">' + esc(T("signed in {DATE} · on their own trial", { DATE: signDay(u.seen) })) + "</span>" : "") + '</div><div class="c">'
-      + (free ? '<button class="btn sm' + (i === 0 ? " solid" : "") + '" data-act="lic-name" data-v="' + esc(u.person) + '">' + esc(T("Name as team leader")) + "</button>" : "")
-      + "</div>" + (err && err.key === u.person ? '<div class="sx-sub"><span class="n" data-seat-refused>' + esc(saidText(err.said)) + "</span></div>" : "") + "</div>");
-    return { headHtml: '<div class="si-sh" data-unnamed><h3>' + esc(T("Signed in to Studio at the organisation, not yet named")) + "</h3><span>" + esc(String(list.length)) + "</span></div>",
-      rows, foot: '<p class="si-under">' + esc(free ? T("Assigning takes a free team leader seat. Until then each person works on their own trial and sees none of this licence's teams.")
-        : T("Every team leader seat is taken. Assigning is possible once one is free.")) + "</p>" };
-  }
-  /* THE LICENCE'S DESK SEATS, by team: the owner's own and each named lead's, by the name their provider gave, else their address. */
-  function deskSeatsGroup() {
-    const seats = ownerSeats(), d = S.licSeatsCounts && S.licSeatsCounts.desk;
-    if (!seats.length || !d || !seats.some((x) => Number.isInteger(x.team))) return null;
-    const parts = seats.filter((x) => Number.isInteger(x.team) && (x.you || x.named === true)).map((x) => x.you ? T("yours: {N}", { N: String(x.team) })
-      : T("{NAME}: {N}", { NAME: x.name || x.address || "-", N: String(x.team) }));
-    return { headHtml: '<div class="si-sh" data-desk-seats><h3>' + esc(T("Desk seats on this licence")) + "</h3><span>"
-        + esc(T("in use: {HELD} of {OF}", { HELD: String(d.held), OF: String(d.of) })) + "</span></div>",
-      rows: [sxRow("by-team", "accept", T("By team"), "", '<span class="si-val">' + esc(parts.join(" · ")) + "</span>")] };
-  }
-  /* A NAMED LEAD'S OWN TEAM (studio:licence-team): who named them, their team's seated desks, and the licence's desk seats as one pool the
-     named leads share. Nothing of another lead's, and no code. */
-  function leadTeamGroup() {
-    const t = S.lic && S.lic.signinOwner !== true && S.licTeam && typeof S.licTeam === "object" ? S.licTeam : null;
-    if (!t) return null;
-    const rows = [sxRow("lead-by", "user", T("Named a team leader by the licence's owner"), T("Only the owner assigns team leaders and removes this seat."), "")];
-    if (Number.isInteger(t.team)) rows.push(sxRow("lead-team", "accept", T("Your team"), T("The people added on the Team screen. This Studio sees and manages them, and no other team."),
-      '<span class="si-val">' + esc(T("desks seated: {N}", { N: String(t.team) })) + "</span>"));
-    if (t.desks) rows.push(sxRow("lead-pool", "clock", T("The licence"), T("One pool, shared by every team leader on this licence."),
-      '<span class="si-val">' + esc(T("desk seats in use: {HELD} of {OF}", { HELD: String(t.desks.held), OF: String(t.desks.of) })) + "</span>"));
-    return { headHtml: '<div class="si-sh" data-lead-team-group><h3>' + esc(T("Your team on this licence")) + "</h3></div>", rows };
+  function acctListsWire() {
+    keyAskHang();
+    if (!window.StudioRows) return;
+    const teams = document.querySelector("[data-acct-teams]");
+    if (teams) window.StudioRows.wire(teams, { name: "acct-team", rows: ".yt", key: (r) => r.getAttribute("data-acct-team-row"),
+      main: (r) => () => acctTeamOpen(r.getAttribute("data-acct-team-row")),
+      menu: (r) => ({ copy: [[T("Copy the name"), r.getAttribute("data-name") || ""]],
+        acts: [{ label: T("Open the Team page"), run: () => acctTeamOpen(r.getAttribute("data-acct-team-row")), main: true }] }) });
+    const comps = document.querySelector("[data-acct-computers]");
+    if (comps) window.StudioRows.wire(comps, { name: "acct-computers", rows: "[data-key-row]", key: (r) => r.getAttribute("data-key-row"),
+      main: () => null,
+      menu: (r) => { const b = r.querySelector('[data-act="key-end"]'); return b ? { acts: [{ label: T("Sign out ##computer"), run: () => b.click(), danger: true }] } : null; } });
   }
   /* A TEAM'S RELAY REFUSED THIS STUDIO'S SEAT (a licence that follows Entra; by ruling): what it means to the person,
      in the desk's words, never a fault of the team or its lead. */
@@ -1598,132 +1642,72 @@ let doorButtonsWere = false;
       rows: [sxRow("ask-owner", "user", T("Its owner can name this account a team leader"),
         T("The licence's owner names it by this account's email address, and this Studio then asks before moving to the organisation's licence. Until then it sees no team but its own."), "")] };
   }
-  /* THE NAMED PERSON'S OWN PRESS (board 1011; the designer's layout, the copywriter's words; by decision):
-     a licence's owner named this account a lead, and nothing about its trial, seat or team changes until its person presses
-     Accept here. The check says who named them and on which licence (S.lic.naming: {by, org, until, key, state}); the sheet's violet bubble
-     hangs from the account button once per naming key, with Not now and Accept; Accept with no lead seat free turns the same bubble into what
-     happened, with Done. Not now, Escape or a press elsewhere leave the naming as a row under Seat in Account, whose Accept... opens it again. */
-  /* A NAME THE SERVICE WITHHELD (an address its provider did not vouch for comes with no owner and no organisation): each sentence has its
-     form without that name, so none carries an empty one, and the offer closes on the line saying when the names appear. */
-  const namingShownLater = (n) => (n.by ? "" : "<p data-naming-later>" + esc(T("The licence owner and organisation are shown once this account's address is confirmed.")) + "</p>");
-  function namingBubbleHtml() {
-    const n = S.lic && S.lic.naming;
-    if (!n || (S.namingStep !== "ask" && S.namingStep !== "full")) return "";
-    const until = n.until ? signDay(n.until) : "";
-    const ini = String(n.by || "").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => Array.from(w)[0].toUpperCase()).join("");
-    if (S.namingStep === "full") {
-      return "<h3>" + esc(T("No team leader seat is free on that licence now")) + "</h3>"
-        + "<p>" + esc(n.org ? T("Every team leader seat on {ORG}'s licence is taken. This Studio's trial continues until {DATE}.", { ORG: n.org, DATE: until })
-          : T("Every team leader seat on the licence is taken. This Studio's trial continues until {DATE}.", { DATE: until })) + "</p>"
-        + "<p>" + esc(n.by ? T("{OWNER} is told the seat could not be taken. When one is free, this asks again.", { OWNER: n.by })
-          : T("The licence owner is told the seat could not be taken. When one is free, this offer appears again.")) + "</p>"
-        + namingShownLater(n)
-        + '<div class="s-proxy-acts"><button type="button" class="btn solid" data-act="naming-done">' + esc(T("Done")) + "</button></div>";
-    }
-    return "<h3>" + (ini ? '<span class="nm-ini">' + esc(ini) + "</span>" : "")
-      + esc(n.by ? T("{OWNER} has named this account a team leader", { OWNER: n.by }) : T("This account is named a team leader")) + "</h3>"
-      + "<p>" + esc(n.org ? T("On {ORG}'s Etiuda licence; a team is made afterwards, with Make a team.", { ORG: n.org })
-        : T("An organisation's Etiuda licence. A team is made afterwards, with Make a team.")) + " "
-      + esc(T("This Studio will use the licence's paid team leader seat.")) + "</p>"
-      + namingShownLater(n)
-      + '<div class="s-proxy-acts"><button type="button" class="btn" data-act="naming-notnow">' + esc(T("Not now")) + "</button>"
-      + '<button type="button" class="btn solid" data-act="naming-accept">' + esc(T("Accept")) + "</button></div>";
+  /* A SEAT THAT LEFT A TEAM FOR A LICENCE THIS ACCOUNT BOUGHT (S.lic.left: [{key, team}], the licence service's `left`): the same bubble from
+     the account button, each entry once and until Done or Escape dismisses it, the team by the name this Studio knows for its id, else
+     unnamed. The entries dismissed are kept on this computer. The designer's words. */
+  const leftTeamName = (id) => {
+    const t = id ? (S.teams || []).find((x) => x && x.id === id) : null;
+    const n = t ? teamName(t) : "";
+    return n && n !== t.id ? n : "";
+  };
+  function leftBubbleHtml() {
+    const e = S.leftShown && S.lic && Array.isArray(S.lic.left) ? S.lic.left.find((x) => x && x.key === S.leftShown) : null;
+    if (!e) return "";
+    /* A trial this account was on, whose paid licence had no seat for it ("no-seat"): the designer's words, nothing to name. */
+    if (e.why === "no-seat") return "<p>" + esc(T("The trial this account had a seat on has ended, and the licence bought after it has no free seat for this account.") + " " + T("The licence's owner or an administrator can add seats or admit you again.") + " " + T("Your work stays on this computer.")) + "</p>" /* plant:left-ui-no-seat */
+      + '<div class="s-proxy-acts"><button type="button" class="btn solid" data-act="left-done">' + esc(T("Done")) + "</button></div>";
+    const team = leftTeamName(e.team); /* plant:left-ui-team */
+    return "<p>" + esc(team ? T("This account now works on its own licence and has left {TEAM}. Ending that licence's subscription returns it to {TEAM} while the team's trial lasts.", { TEAM: team })
+      : T("This account now works on its own licence and has left the team it was on. Ending that licence's subscription returns it to that team while the team's trial lasts.")) + "</p>"
+      + '<div class="s-proxy-acts"><button type="button" class="btn solid" data-act="left-done">' + esc(T("Done")) + "</button></div>";
   }
-  let namingEl = null, namingWired = false;
-  function namingUnmount() {
-    if (namingEl) { try { namingEl.remove(); } catch (_) { /* already gone */ } }
-    namingEl = null;
+  let leftEl = null, leftWired = false;
+  function leftUnmount() {
+    if (leftEl) { try { leftEl.remove(); } catch (_) { /* already gone */ } }
+    leftEl = null;
   }
-  function namingClose() {
-    S.namingStep = null;
-    namingUnmount();
+  function leftDone() {
+    if (!S.leftShown) return;
+    S.leftSeen = (Array.isArray(S.leftSeen) ? S.leftSeen : []).concat([S.leftShown]).slice(-20);
+    try { window.localStorage.setItem("studio.leftSeen", JSON.stringify(S.leftSeen)); } catch (_) { /* not kept: said again next time */ }
+    S.leftShown = null;
+    leftUnmount();
   }
-  function namingMount() {
-    namingUnmount();
-    if (!namingBubbleHtml()) return;
+  function leftMount() {
+    leftUnmount();
+    const html = leftBubbleHtml();
+    if (!html) return;
     const el = document.createElement("div");
-    el.id = "sNaming";
+    el.id = "sLeft";
     el.className = "bub paper s-proxy-ask s-naming";
     el.setAttribute("role", "dialog");
-    el.setAttribute("aria-modal", "true");
-    el.innerHTML = namingBubbleHtml();
+    el.innerHTML = html;
+    el.__said = html;
     document.body.appendChild(el);
-    namingEl = el;
+    leftEl = el;
     try { proxyAskHang(el); } catch (_) { /* it stays centred */ }
-    if (!namingWired && typeof document.addEventListener === "function") {
-      namingWired = true;
-      /* Escape and a press elsewhere are Not now (or Done, once it has said what happened). */
-      document.addEventListener("keydown", (e) => { if (S.namingStep && e.key === "Escape") { namingClose(); paint(); } });
-      document.addEventListener("mousedown", (e) => {
-        if (!S.namingStep || !namingEl) return;
-        const t = e.target;
-        if (t && t.closest && (t.closest("#sNaming") || t.closest('[data-act="naming-open"]'))) return;
-        namingClose(); paint();
-      }, true);
+    if (!leftWired && typeof document.addEventListener === "function") {
+      leftWired = true;
+      document.addEventListener("keydown", (e) => { if (S.leftShown && e.key === "Escape") { leftDone(); paint(); } });
     }
   }
-  /* Offered once per key, as the check brings one, where nothing else of its own is open; the key last shown is kept on this computer. */
-  function namingOffer() {
-    const n = S.lic && S.lic.naming;
-    if (!n || typeof n.key !== "string") { if (S.namingStep) namingClose(); return; }
-    if (S.namingStep || n.state !== "ask") return;
-    let seen = S.namingSeen;
-    if (seen === undefined) { try { seen = window.localStorage.getItem("studio.namingSeen"); } catch (_) { seen = null; } }
-    if (seen === n.key) { S.namingSeen = seen; return; }
-    S.namingSeen = n.key;
-    try { window.localStorage.setItem("studio.namingSeen", n.key); } catch (_) { /* not kept: asked again next time */ }
-    S.namingStep = "ask";
-    namingMount();
+  /* Offered at each paint: the first entry not yet dismissed, kept open across paints and drawn again where the team's name has come since. */
+  function leftOffer() {
+    if (signedOut()) { if (S.leftShown) { S.leftShown = null; leftUnmount(); } return; }
+    const list = S.lic && Array.isArray(S.lic.left) ? S.lic.left : [];
+    if (S.leftShown && !list.some((x) => x && x.key === S.leftShown)) { S.leftShown = null; leftUnmount(); } /* plant:left-ui-gone */
+    if (S.leftShown) { if (!leftEl || leftEl.__said !== leftBubbleHtml()) leftMount(); return; }
+    let seen = S.leftSeen;
+    if (seen === undefined) { try { seen = JSON.parse(window.localStorage.getItem("studio.leftSeen") || "[]"); } catch (_) { seen = []; } }
+    if (!Array.isArray(seen)) seen = [];
+    S.leftSeen = seen;
+    const e = list.find((x) => x && typeof x.key === "string" && seen.indexOf(x.key) < 0); /* plant:left-ui-once */
+    if (!e) return;
+    S.leftShown = e.key;
+    leftMount();
   }
-  /* The Seat row's partner while a naming waits and its bubble is not open. */
-  function namingRow() {
-    const n = S.lic && S.lic.naming;
-    if (!n || S.namingStep) return null;
-    /* BOARD 1017: Accept made this person a candidate (their provider does not vouch for the address), so the owner confirms next: the row keeps
-       its label, loses Accept (pressing again would do nothing), and says so (the copywriter's words). */
-    const label = n.by ? T("Named a team leader by {OWNER}", { OWNER: n.by }) : T("Named a team leader");
-    const provider = (S.lic && SIGN_IN_NAMES[S.lic.provider]) || "";
-    if (n.state === "confirm") return sxRow("naming", "accept", label,
-      n.by ? T("Accepted. Address not verified by {PROVIDER}. The licence owner confirms it next: {OWNER}. This Studio then takes the paid team leader seat automatically.",
-        { PROVIDER: provider, OWNER: n.by })
-        : T("Accepted. Address not verified by {PROVIDER}. The licence owner confirms it next. This Studio then takes the paid team leader seat automatically.", { PROVIDER: provider }),
-      '<span class="si-state" data-naming-confirm>' + esc(T("waiting for the owner to confirm")) + "</span>");
-    return sxRow("naming", "accept", label,
-      n.org ? T("Licence: {ORG}. Accepting assigns this Studio a paid team leader seat.", { ORG: n.org }) : T("Accepting assigns this Studio a paid team leader seat."),
-      '<button class="btn sm" data-act="naming-open">' + esc(T("Accept…")) + "</button>");
-  }
-  /* THE OWNER'S SWITCH (decision 47's addition, held for a ruling): who may take a desk seat, the choice of two, each a row with
-     its radio, a bold line and a small one; a press acts at once. Not drawn while the question below is unanswered. The copywriter's words. */
-  const SWITCH_ITEMS = () => [["off", T("Only people a team leader adds"),
-    T("A colleague who signs in on a desk waits for a team leader to add them, by email address or from the Team screen's list.")],
-    ["on", T("Anyone at the organisation who signs in"), T("Each colleague's desk takes a seat by itself as they sign in, until the seats run out.")]];
-  const switchRows = (act, now) => SWITCH_ITEMS().map(([v, b, small]) => '<div class="sx-row si-radio' + (v === now ? " on" : "") + '" role="radio" aria-checked="'
-    + (v === now ? "true" : "false") + '" tabindex="0" data-act="' + act + '" data-v="' + v + '"><span class="si-rd" aria-hidden="true"></span><div class="t"><b>' + esc(b)
-    + "</b><small>" + esc(small) + "</small></div></div>");
   /** Whether the question asked once still waits for the owner's answer. */
   const switchAsking = () => !!S.lic && S.lic.signinOwner === true && S.lic.orgDesksAsk === true && S.switchAsk !== "done";
-  function switchGroup() {
-    if (!S.lic || S.lic.signinOwner !== true || typeof S.lic.orgDesks !== "boolean" || switchAsking()) return null;
-    const said = S.licSwitchSaid ? '<p class="si-under" data-switch-refused>' + esc(saidText(S.licSwitchSaid)) + "</p>" : "";
-    return { headHtml: '<div class="si-sh" data-org-desks><h3>' + esc(T("Who may take a desk seat")) + "</h3></div>",
-      rows: switchRows("lic-switch", S.lic.orgDesks ? "on" : "off"),
-      foot: '<p class="si-under">' + esc(T("Changing this keeps everyone already seated.")) + "</p>" + said };
-  }
-  /* ASKED ONCE (decision 47's addition): when a paid licence first reaches its owner, one card, second on the page, its accent edge at
-     the left: what arrived, why the question matters, the choice with the service's answer (ORG_DESKS_DEFAULT) chosen, and one press
-     that keeps what is chosen. The band's person button carries a dot until it is answered; then the choice lives in the group above. */
-  function switchAskGroup() {
-    if (!switchAsking()) return null;
-    const pick = S.switchPick === "on" || S.switchPick === "off" ? S.switchPick : S.lic.orgDesks ? "on" : "off";
-    const c = S.licSeatsCounts || {}, lead = c.lead ? Number(c.lead.of) : NaN, desk = c.desk ? Number(c.desk.of) : NaN;
-    const what = Number.isFinite(lead) && Number.isFinite(desk) ? T("Licence active. Team leader seats: {LEAD}. Desk seats: {DESK}.", { LEAD: String(lead), DESK: String(desk) })
-      : T("The licence has arrived.");
-    return { cardCls: "si-ask", rows: [sxRow("switch-ask", "accept", what,
-      T("One thing to settle, once: desk seats are taken as people sign in, so it matters who may take them. It can be changed here at any time."))]
-      .concat(['<div class="si-sh si-in"><h3>' + esc(T("Who may take a desk seat")) + "</h3></div>"], switchRows("switch-pick", pick),
-        [sxRow("switch-keep", "", "", "", '<button class="btn sm solid" data-act="switch-ask">' + esc(T("Keep this choice")) + "</button>",
-          S.licSwitchSaid ? '<span class="n" data-switch-refused>' + esc(saidText(S.licSwitchSaid)) + "</span>" : "")]) };
-  }
   /* ---- THE ADMINISTRATOR'S VIEW (decision 49, held for a ruling; the designer's layout) --------------
      The criterion: a large company's IT decides, in tools it already uses and without touching each computer, who may use
      Etiuda, in which role and with which account, and an ordinary user on a managed computer is shown nothing to buy, try, switch or
@@ -1767,19 +1751,19 @@ let doorButtonsWere = false;
         n.checkedAt ? '<span class="si-val">' + esc(acctWhen(n.checkedAt)) + "</span>" : "",
         S.acctCheckSaid ? '<span class="n">' + esc(saidText(S.acctCheckSaid)) + "</span>" : "")];
   }
-  /** THE LICENCE: the seats of each kind, bought and in use, the desks assigned beyond them as the fact with the amber dot, the two
-   *  dates, and who holds a seat, which Entra's roles decide. */
+  /** THE LICENCE: its seats, in use of those it counts, the people assigned beyond them as the fact with the amber dot, the two dates,
+   *  and who holds a seat, which Entra's roles decide. */
   function adminLicenceGroup() {
     const c = S.lic.admin, val = (s) => '<span class="si-val">' + esc(s) + "</span>";
-    const inUse = (p) => val(T("in use: {A} of {B}", { A: String((p && p.held) || 0), B: String((p && p.of) || 0) }));
-    const over = c.waiting && Number(c.waiting.desk) > 0 ? Number(c.waiting.desk) : 0; /* plant:admin-over */
-    const deskLine = over ? '<small data-admin-over><span class="si-dot"></span>'
-      + esc(T("assigned beyond those bought: {N}. They are seated as seats come free.", { N: String(over) })) + "</small>"
-      : "<small>" + esc(T("For the agents, on their desks.")) + "</small>";
-    const desk = '<div class="sx-row" data-row="lic-desk">' + I("user") + '<div class="t"><b>' + esc(T("Desk seats")) + "</b>" + deskLine
-      + '</div><div class="c">' + inUse(c.seats && c.seats.desk) + "</div></div>";
+    const inUse = (p) => val(T("{HELD} of {OF} in use", { HELD: String((p && p.held) || 0), OF: String((p && p.of) || 0) }));
+    const over = Number(c.waiting) > 0 ? Number(c.waiting) : 0; /* plant:admin-over */
+    const overLine = over ? '<small data-admin-over><span class="si-dot"></span>'
+      + esc(T("assigned beyond those bought: {N}. They are seated as seats come free.", { N: String(over) })) + "</small>" : "";
+    const seats = inUse(c.seats); /* plant:admin-seats-one */
+    const seatRow = '<div class="sx-row" data-row="lic-seats">' + I("user") + '<div class="t"><b>' + esc(T("Seats")) + "</b>" + overLine
+      + '</div><div class="c">' + seats + "</div></div>";
     return { headHtml: '<div class="si-sh" data-admin-licence><h3>' + esc(T("The licence")) + "</h3></div>",
-      rows: [sxRow("lic-lead", "user", T("Team leader seats"), T("For the people who keep the wording, in Etiuda Studio."), inUse(c.seats && c.seats.lead)), desk,
+      rows: [seatRow,
         sxRow("lic-paid", "clock", T("Paid until"), "", val(licenceDay(c.paidUntil))),
         sxRow("lic-updates", "clock", T("Newer versions until"), "", val(licenceDay(c.updatesUntil))),
         sxRow("lic-who", "accept", T("Who holds a seat"),
@@ -1791,11 +1775,11 @@ let doorButtonsWere = false;
     if (!signInOffered().length) return [];
     const groups = [{ rows: [acctTopHtml()] }];
     if (adminIn()) return groups.concat([{ rows: adminRowsHtml() }, adminLicenceGroup()]); /* plant:admin-groups */
+    /* Account is the person's alone: who, their team, their computers. The licence's seats and who may take one are Administration's. */
     if (signedIn()) {
-      const asked = switchAskGroup();
-      if (asked) groups.push(asked);
-      groups.push({ rows: acctRowsHtml() });
-      for (const g of [leadSeatGroup(), unnamedGroup(), deskSeatsGroup(), switchGroup(), leadTeamGroup(), askOwnerGroup(), relaySeatGroup()]) if (g) groups.push(g);
+      groups[0].rows = groups[0].rows.concat(acctRowsHtml());
+      groups[0].cardCls = "ac";
+      for (const g of [yourTeamGroup(), computersGroup(), askOwnerGroup(), relaySeatGroup()]) if (g) groups.push(g);
     }
     return groups;
   }
@@ -1803,7 +1787,7 @@ let doorButtonsWere = false;
   function acctPopHtml() {
     onScreen("chrome");
     const me = acctWho(signedWith()), who = acctAvHtml("", false) + "<div><b>" + esc(me[0]) + "</b>" + (me[1] ? '<small data-signed-with>' + esc(me[1]) + "</small>" : "") + "</div>";
-    const line = adminIn() ? T("No seat") : T("Etiuda Studio, team leader seat");
+    const line = adminIn() ? T("No seat") : seatValue(studioDoorState(S), S.lic || {});
     return '<div class="si-id">' + who + "</div>"
       + '<div class="body"><p>' + esc(line) + "</p></div>"
       + '<div class="foot"><button class="btn solid" data-act="acct-open">' + esc(T("Account settings")) + "</button></div>";
@@ -1819,11 +1803,20 @@ let doorButtonsWere = false;
     const r = await API.licence();
     if (r && !r.error) { S.lic = r; await leadSeatsLoad(); }
   }
+  /* A switch whose result is not known (the service failed, or its answer never came): the licence is read again and what that showed is said;
+     "" for any other answer. */
+  async function switchUnknown(r) {
+    if (r && !(r.said && r.said.why === "unknown")) return "";
+    let l = null;
+    try { l = await API.licence(); } catch { l = null; }
+    if (l && !l.error) { S.lic = l; return T("The licence service did not confirm the change. This page now shows whether it was made."); }
+    return T("The licence service did not confirm the change, and it cannot be reached now. Whether the change was made will be visible here once the connection returns.");
+  }
   /* Whether the lead seats held stand above the count bought, which only the owner's own seat can make so (seat/list's counts). */
-  const seatsOver = (r) => !!(r && r.counts && r.counts.lead && Number(r.counts.lead.held) > Number(r.counts.lead.of));
+  const seatsOver = (r) => !!(r && r.counts && Number(r.counts.held) > Number(r.counts.of)); /* plant:os-over */
   /* The owner's seats and the names written beside them, asked of the shell for a signed-in owner; anyone else asks nothing. */
   async function leadSeatsLoad() {
-    S.licSeats = null; S.licSeatsOver = false; S.licSeatsCounts = null; S.licFreed = null; S.licUnnamed = null; S.licTeam = null; S.licNamings = null; S.licPeople = null; S.licPeopleUnread = false;
+    S.licSeats = null; S.licSeatsOver = false; S.licSeatsCounts = null; S.licFreed = null; S.licTeam = null;
     S.licSeatsUnread = false;
     if (signedIn() && S.lic && S.lic.signinOwner !== true && S.lic.signinAskOwner !== true && API && API.licenceTeam) {
       const t = await API.licenceTeam();
@@ -1831,26 +1824,24 @@ let doorButtonsWere = false;
     }
     S.licKeys = null;
     if (signedIn() && API && API.licenceKeys) { const ks = await API.licenceKeys(); S.licKeys = ks && !ks.error && Array.isArray(ks.keys) ? ks.keys : null; }
-    if (!signedIn() || !ownerOn() || !API || !API.licenceSeats) return;
+    S.licAdmin = null;
+    const admins = S.lic && Array.isArray(S.lic.administers) && S.lic.administers.length > 0;
+    if (!(signedIn() || adminIn()) || !(ownerOn() || admins) || !API || !API.licenceSeats) return; /* plant:seats-card-admin */
     const r = await API.licenceSeats();
     S.licSeats = r && !r.error && Array.isArray(r.seats) ? r.seats : null;
     /* seat/list refused (the shell hands its reason with no seats) or the shell's own fault: the seats were not read, which is not none. */
     S.licSeatsUnread = !r || !!r.error || !!r.reason || !Array.isArray(r.seats);
     S.licSeatsOver = seatsOver(r);
     S.licSeatsCounts = r && r.counts && typeof r.counts === "object" ? r.counts : null;
-    S.licUnnamed = r && !r.error && Array.isArray(r.unnamed) ? r.unnamed : null;
-    S.licNamings = r && !r.error && Array.isArray(r.namings) ? r.namings : null;
-    S.licPeople = r && !r.error && Array.isArray(r.people) ? r.people : null;
-    S.licPeopleUnread = !!r && !r.error && r.peopleUnread === true;
+    /* What an administrator's seat/list adds (shell/main.js adminSeatsOf): how they were admitted, the co-administrators, the transfer, what lapsed. */
+    S.licAdmin = r && !r.error && (r.as === "owner" || r.as === "coadmin" || r.as === "directory") ? { as: r.as, coadmins: Array.isArray(r.coadmins) ? r.coadmins : [],
+      transfer: r.transfer || null, lapsed: Array.isArray(r.lapsed) ? r.lapsed : [], notes: Array.isArray(r.notes) ? r.notes : [], noOwner: r.noOwner === true } : null;
   }
-  /** The owner's lead seats as the shell answered them after an act (studio:licence-name, studio:licence-switch). */
+  /** The owner's seats as the shell answered them after an act (studio:licence-switch). */
   function leadSeatsTook(r) {
     S.licSeats = Array.isArray(r.seats) ? r.seats : S.licSeats;
     S.licSeatsOver = seatsOver(r);
     if (r.counts && typeof r.counts === "object") S.licSeatsCounts = r.counts;
-    if (Array.isArray(r.unnamed)) S.licUnnamed = r.unnamed;
-    if (Array.isArray(r.namings)) S.licNamings = r.namings;
-    if (Array.isArray(r.people)) { S.licPeople = r.people; S.licPeopleUnread = r.peopleUnread === true; }
   }
   /* What Check now answered: the cover repainted with what the shell now says this Studio holds. A refusal is said in the cover
      and changes nothing. */
@@ -1868,32 +1859,65 @@ let doorButtonsWere = false;
    * the shell's relayLapses: {team, names, step, until, readOnly, swept}, the dates as days. Each sentence says where the team stands,
    * what comes next and when, that nothing on the desks or in Studio is deleted, and where a licence is renewed. A team working inside
    * its grant has no row, and nothing new is shown for it. The words are the copywriter's (ui/lang.js). */
-  function lapseSaid(x, away) {
+  function lapseSaid(x) {
     const day = (iso) => aboutDay(iso) || String(iso || "");
     const v = { UNTIL: day(x.until), READONLY: day(x.readOnly), SWEPT: day(x.swept) };
     /* A sentence that holds a date and stands alone is its own string, and is left out where that date is not known; a date
        inside a longer sentence is said as the day, or as nothing where none is known. */
     const said = (...parts) => parts.filter((p) => p).join(" ");
-    const swept = x.swept ? T("On {SWEPT} the relay deletes the team's copy.", v) : ""; /* plant:g2s-page-swept */
-    /* Its place taken by another key: said with the renewal on the Licence cover and in the notice, and without it on the Desks screen. */
+    const swept = x.swept ? T("On {SWEPT} the team's copy is deleted from Etiuda's servers.", v) : ""; /* plant:g2s-page-swept */
+    /* Gone from the relay for good: why, where Studio knows it (src/relay.mjs goneFromRelay), and the sentence true of either where not. */
     if (x.step === "taken" && x.first === true) return T("This team could not be set up. Start a new team and invite its team members."); /* plant:rr-page-first */
-    if (x.step === "taken") return away ? T("This team could not be restored to Etiuda's service. Start a new team and invite its team members again. Catalogs on the team's computers and in Studio are kept.") : T("The licence is renewed, but the team could not be restored to Etiuda's service. Start a new team and invite its team members again."); /* plant:rr-page-taken */
+    if (x.step === "taken") return x.why === "ended" ? T("This team was ended on another computer. End it here too.")
+      : x.why === "swept" ? T("This team was removed from Etiuda's service: a team is removed 90 days after its licence ends, or 30 days after a trial ends. Its catalogs on this computer are kept. To lead a team again, start a new one and invite its members again.")
+      : T("This team is no longer on Etiuda's service. If you ended it on another computer, end it here too. Otherwise, start a new team and invite its members again."); /* plant:rr-page-taken */
     /* The same sentence on the Licence cover, in the notice and on the Desks screen. Fetching while the check is in flight;
        the nothing-found sentence once that check has finished without a grant the relay accepts. */
     if (x.step === "revoked") return T("The team's licence is being renewed. This normally takes minutes, at most an hour. Until then nothing new reaches the team, and Studio cannot publish."); /* plant:rr-page-revoked */
     if (x.step === "revoked-none") return T("The team's licence could not be renewed yet. Studio retries each time it opens. Until then nothing new reaches the team, and Studio cannot publish."); /* plant:rr-page-none */
-    if (x.step === "grace") return T("This team's relay licence ended on {UNTIL}. Its team members work as before until {READONLY}; after that they can only read what is on the relay, and on {SWEPT} the relay deletes the team's copy. Nothing on the team's computers or in Studio is ever deleted. A licence is renewed from the Menu, under Settings, then Account.", v);
-    if (x.step === "read-only") return said(T("This team's relay licence ended on {UNTIL}, and since {READONLY} the relay is read-only: nothing new passes through it, from Studio or from a team member, so publishing waits for the renewal.", v),
-      swept, T("Nothing on the team's computers or in Studio is ever deleted. A licence is renewed from the Menu, under Settings, then Account."));
-    if (x.step === "lapsed") return said(T("This team's licence or trial for the relay ended on {UNTIL}, and the relay no longer carries its revisions.", v),
-      swept, T("Nothing on the team's computers or in Studio is ever deleted. To keep the team on the relay, this Studio needs a licence: signing in, from the Menu, under Settings, then Account, brings one."));
-    return said(x.swept ? T("The relay deleted this team's copy on {SWEPT}, after its licence ended.", v) : "", T("Nothing on the team's computers or in Studio was deleted."),
-      T("Renewing the licence brings the team back: at the next sync Studio puts it on the relay again with its latest revision, and the team members on the team's list rejoin by themselves. To renew: Menu, then Settings, then Licence.")); /* plant:rr-page-back */
+    if (x.step === "grace") return T("This team's licence ended on {UNTIL}. Its team members work as before until {READONLY}; after that they can only read what is on Etiuda's servers, and on {SWEPT} the team's copy is deleted from them. Nothing on the team's computers or in Studio is ever deleted. A licence is bought or renewed by the person who orders for the organisation: from the Menu, under Settings, then Account.", v);
+    if (x.step === "read-only") return said(T("This team's licence ended on {UNTIL}, and since {READONLY} the team can only read what is on Etiuda's servers: nothing new passes through them, from Studio or from a team member, so publishing waits for the renewal.", v),
+      swept, T("Nothing on the team's computers or in Studio is ever deleted. A licence is bought or renewed by the person who orders for the organisation: from the Menu, under Settings, then Account."));
+    if (x.step === "lapsed") return said(T("This team's licence or trial ended on {UNTIL}, and Etiuda's servers no longer carry its revisions.", v),
+      swept, T("Nothing on the team's computers or in Studio is ever deleted. For the team to go on, this Studio needs a licence: signing in, from the Menu, under Settings, then Account, brings one."));
+    return said(x.swept ? T("This team's copy was deleted from Etiuda's servers on {SWEPT}, after its licence ended.", v) : "", T("Nothing on the team's computers or in Studio was deleted."),
+      T("Renewing the licence brings the team back: at the next sync Studio puts it on Etiuda's servers again with its latest revision, and the team members on the team's list rejoin by themselves. To renew: Menu, then Settings, then Licence.")); /* plant:rr-page-back */
   }
-  const lapseName = (x) => (x.names && x.names.length ? x.names.join(", ") : T("A team on the relay"));
+  const lapseName = (x) => (x.names && x.names.length ? x.names.join(", ") : T("Unnamed team"));
   const lapseRowHtml = (x) => '<div class="kv" data-lapse="' + esc(x.step) + '"><span class="k">' + esc(lapseName(x)) + "</span>"
     + '<span class="n">' + esc(lapseSaid(x))
     + "</span></div>";
+  /* THE NOTICE'S TEXT, the designer's section 12: paragraphs, 9 px apart, saying what happened, what follows and what is never
+     deleted, and what keeps the team. The way through the Menu is left out, since the bubble's Licence button is there; the catalogs
+     the team publishes are never listed. The steps that have no such shape keep their one sentence. */
+  function lapseParas(x) {
+    const day = (iso) => aboutDay(iso) || String(iso || "");
+    const v = { UNTIL: day(x.until), READONLY: day(x.readOnly), SWEPT: day(x.swept) };
+    const said = (...parts) => parts.filter((p) => p).join(" ");
+    const swept = x.swept ? T("On {SWEPT} the team's copy is deleted from Etiuda's servers.", v) : "";
+    const never = T("Nothing on the team's computers or in Studio is ever deleted.");
+    if (x.step === "grace") return [T("This team's licence ended on {UNTIL}.", v),
+      said(T("Its team members work as before until {READONLY}; after that they can only read what is on Etiuda's servers, and on {SWEPT} the team's copy is deleted from them.", v), never),
+      T("Renewing the licence lets the team go on.")];
+    if (x.step === "read-only") return [T("This team's licence ended on {UNTIL}, and since {READONLY} the team can only read what is on Etiuda's servers: nothing new passes through them, from Studio or from a team member, so publishing waits for the renewal.", v),
+      said(swept, never), T("Renewing the licence lets the team go on.")];
+    if (x.step === "lapsed") return [T("The licence or trial ended on {UNTIL}, and Etiuda's servers no longer carry this team's revisions.", v),
+      said(swept, never), T("For the team to go on, this Studio needs a licence.")];
+    /* each cut at its own full stop; a taken place stays one paragraph */
+    if (x.step === "revoked") return [T("The team's licence is being renewed. This normally takes minutes, at most an hour."), T("Until then nothing new reaches the team, and Studio cannot publish.")];
+    if (x.step === "revoked-none") return [T("The team's licence could not be renewed yet. Studio retries each time it opens."), T("Until then nothing new reaches the team, and Studio cannot publish.")];
+    if (x.step === "taken") return [lapseSaid(x)];
+    return [x.swept ? T("This team's copy was deleted from Etiuda's servers on {SWEPT}, after its licence ended.", v) : "", T("Nothing on the team's computers or in Studio was deleted."),
+      T("Renewing the licence brings the team back: at the next sync Studio puts it on Etiuda's servers again with its latest revision, and the team members on the team's list rejoin by themselves.")].filter((p) => p);
+  }
+  /* One team has its name in the title and its paragraphs alone; several keep the plain title and each team's paragraphs stand under its
+     name in bold, a hairline between teams. The name is the one Studio shows elsewhere (the lead's own, else the default drawn from the
+     account's name), never its catalogs'; "" where none is known. */
+  const lapseOwnName = (x) => x.name || teamOwnName((S.teams || []).find((t) => t && t.id === x.team));
+  const lapseTitle = (rows) => (rows.length === 1 ? (lapseOwnName(rows[0]) ? T("Team licence: {TEAM}", { TEAM: lapseOwnName(rows[0]) }) : T("The team's licence")) : T("Team licences"));
+  const lapseBubbleHtml = (rows) => rows.map((x) => '<div class="lp" data-lapse="' + esc(x.step) + '">'
+    + (rows.length > 1 ? '<b class="lp-name">' + esc(lapseOwnName(x) || T("Unnamed team")) + "</b>" : "")
+    + lapseParas(x).map((p) => "<p>" + esc(p) + "</p>").join("") + "</div>").join("");
   /* The notice: the steps the shell hands over as not yet given, once each (shell/main.js relayLapses). Asked as the page starts and
      whenever the shell says one is due; where another cover is open, it waits for that cover to close. */
   async function relayLapseAsk() {
@@ -1910,13 +1934,36 @@ let doorButtonsWere = false;
     }
     if (!r || r.error || !Array.isArray(r.due) || !r.due.length) return false;
     S.lapseDue = (S.lapseDue || []).filter((x) => !r.due.some((y) => y.team === x.team)).concat(r.due); /* plant:g2s-page-due */
+    r.due.filter((x) => x.step === "unsent").forEach(unsentTook);
     if (!S.cover) { S.cover = "relay-lapse"; paint(); } else if (S.cover === "relay-lapse") paintCover();
     return true;
   }
+  /** What the notice shows now: the licence's steps, and once those are closed the revisions never sent. */
+  function lapseRows() {
+    const all = S.lapseDue || [], steps = all.filter((x) => x.step !== "unsent");
+    return steps.length ? steps : all;
+  }
+  /* A revision found never sent is no longer said as published where the page holds that itself: the catalog on screen, its tab and the status text. */
+  function unsentTook(x) {
+    const tab = S.tabs.find((t) => samePath(t.dir, x.dir));
+    if (tab) tab.rev = x.sent.rev;
+    if (S.published && samePath(S.published.dir, x.dir)) S.published = null;
+    if (!S.open || !samePath(S.open.dir, x.dir)) return;
+    Object.assign(S.open.project, { rev: x.sent.rev, edition: x.sent.edition });
+    Object.assign(S.open, { editions: x.sent.editions, kept: x.sent.kept, next: x.next });
+    S.hist = null; S.arch = null;
+  }
+  /** The Publish window has said it, so the notice of that catalog's revision is not given after it. */
+  function unsentTold() {
+    if (!S.plan || !S.plan.newer || !S.plan.newer.unsent) return;
+    const dir = S.plan.dir;
+    lapseTold((S.lapseDue || []).filter((x) => x.step === "unsent" && samePath(x.dir, dir)));
+  }
   /* The lead closed the notice: each step it showed is told, and only then (shell/main.js studio:relay-lapse-seen). */
-  function relayLapseSeen() {
-    const rows = S.lapseDue || [];
-    S.lapseDue = null;
+  function relayLapseSeen() { lapseTold(lapseRows()); }
+  function lapseTold(rows) {
+    const left = (S.lapseDue || []).filter((x) => rows.indexOf(x) < 0);
+    S.lapseDue = left.length ? left : null;
     if (rows.length && API && API.relayLapseSeen) Promise.resolve(API.relayLapseSeen(rows.map((x) => ({ team: x.team, key: x.key })))).catch(() => {}); /* plant:g2s-page-seen */
   }
 
@@ -1939,15 +1986,15 @@ let doorButtonsWere = false;
     return esc(said).split(MAKER_WORD)
       .join('<a href="https://stardustcore.com" data-act="maker">' + MAKER_WORD + "</a>");
   }
-  /** A day as the screen's language writes it ("5 October 2026", "5 października 2026"), empty for
-   *  anything that is not one: the desk's aboutDay, src/modules/about.js at the pin. */
+  /** A day as the screen's language writes it ("5 October 2026", "5 października 2026", its spaces
+   *  not breaking), empty for anything that is not one: the desk's aboutDay, src/modules/about.js at the pin. */
   function aboutDay(iso) {
     const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(String(iso || ""));
     if (!m) return "";
     try {
       return new Intl.DateTimeFormat(aboutLang() === "pl" ? "pl" : "en-GB",
         { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })
-        .format(Date.UTC(+m[1], m[2] - 1, +m[3]));
+        .format(Date.UTC(+m[1], m[2] - 1, +m[3])).replace(/ /g, "\u00a0");
     } catch (_) { return m[0]; }
   }
   /** A day as a sign-in's row says it, the language's own short month and no year: "3 Nov", "3 lis". */
@@ -1969,9 +2016,9 @@ let doorButtonsWere = false;
     const h = S.host || {};
     const open = !!S.aboutLicOpen;
     return '<div class="sx-row ab-page" data-row="about"><div class="ab-in">'
-      + '<div class="ab-top">' + markHtml() + '<span class="ab-name">Etiuda Studio</span></div>'
+      + '<div class="ab-top">' + markHtml() + '<span class="ab-name">Etiuda <span class="name-quiet">Studio</span></span></div>'
       + aboutVersionHtml(h, aboutDay(h.released))
-      + aboutRow(T("Publishes for"), esc(T("Etiuda {ENGINE} and later", { ENGINE: h.minEngine || "" })),
+      + aboutRow(T("Publishes for"), esc(T("Etiuda Desk {ENGINE} and later", { ENGINE: h.minEngine || "" })),
           esc(T("Every revision this Studio publishes opens on a desk running that version or a newer one.")))
       + aboutRow(T("Source"), esc(T("Etiuda Source-Available Licence 1.0")),
           esc(T("Governs the published source of Etiuda, on which Studio is built.")))
@@ -2058,10 +2105,17 @@ let doorButtonsWere = false;
       await loadMaintenance();
       paint();
     },
+    /* a page of the Maintenance tab; a search typed is let go, as a Settings section lets it go */
+    "mt-page": (el) => {
+      const v = el.getAttribute("data-v");
+      if (!MT_PAGES.some((x) => x.id === v)) return;
+      S.mtPage = v; S.mtQ = "";
+      paint();
+    },
     /* the all-sections page of Settings */
     "sx-all": () => {
       S.sx.sec = "all"; S.sx.q = ""; S.err = null;
-      paintMain();
+      paint();
     },
     /* a section of the Settings tab; a search typed is let go, since the section asked for is the answer wanted */
     "sx-sec": (el) => {
@@ -2069,7 +2123,7 @@ let doorButtonsWere = false;
       if (v === "all") { ACTS["sx-all"](); return; }
       if (!SX_SECTIONS.some((x) => x.id === v)) return;
       S.sx.sec = v; S.sx.q = ""; S.err = null;
-      paintMain();
+      paint();
     },
     /* Sign-in (board 980), from the door or from Account: the provider's name to the shell, which answers once the browser has come
        back, or refuses with its reason; "Use another account" is the same press, the provider's own page asking which account. A
@@ -2086,6 +2140,7 @@ let doorButtonsWere = false;
         S.lic = r; S.acctUnreached = false; S.licFreed = null; S.licSeatErr = null;
         S.signDoor = null;
         await leadSeatsLoad();
+        if (!signedOut()) await doorDown();
       } else {
         const said = errOf(r);
         const why = said && typeof said === "object" && typeof said.why === "string" ? said.why : "";
@@ -2094,6 +2149,7 @@ let doorButtonsWere = false;
         if (why === "signin-no-licence" && API.licence) { try { const l = await API.licence(); if (l && !l.error) S.lic = l; } catch { /* the fact stands alone */ } } /* plant:buy-refused-reload */
       }
       paint();
+      switchAsk();
     },
     /* The browser still out: Cancel closes the shell's loopback and the press above ends as cancelled; Open the browser again opens
        the provider's page of this same sign-in once more. */
@@ -2139,42 +2195,59 @@ let doorButtonsWere = false;
       if (S.screen !== "projects" && ACTS["to-projects"]) await ACTS["to-projects"]();
       paint();
     },
-    /* Sign out: the shell signs out at once and clears what Studio made here for the person (shell/main.js says what goes and what
-       stays), or waits for the account, or asks off line (signOutAsk); the licence file and every catalog stay. */
+    /* Sign out: the shell signs out at once and sets what Studio made here for the person aside for them (shell/main.js); the licence file
+       and every catalog stay. */
     "acct-signout": async () => {
       if (S.signing || S.soBusy || !API || !API.licenceSignOut) return;
-      if (S.lic && S.lic.signOutWaiting) return;
-      await signOutAsk("out");
+      if (!edsClear(null, "signout", "signout")) return; /* plant:so-editors-ask */
+      await signOutGo();
     },
-    /* Another computer signed out, after a fresh sign-in in the browser; the list comes back as it now stands, or the row says why not. */
-    "key-end": async (el) => {
+    /* Another computer's Sign out: asked in its bubble (keyAskHtml), nothing sent yet. */
+    "key-end": (el) => {
+      const key = el.getAttribute("data-v");
+      if (!key || S.keyEnding) return;
+      S.keyAsk = S.keyAsk === key ? null : key; S.licKeyErr = null; S.licKeyEnded = false; paint();
+    },
+    "key-end-close": () => { S.keyAsk = null; paint(); },
+    /* Confirmed: after a fresh sign-in in the browser, the list comes back as it now stands, or the row says why not. */
+    "key-end-go": async (el) => {
       const key = el.getAttribute("data-v");
       if (!key || S.keyEnding || !API || !API.licenceKeyEnd) return;
-      S.keyEnding = true; S.licKeyErr = null; S.licKeyEnded = false; paint();
+      S.keyAsk = null; S.keyEnding = true; S.licKeyErr = null; S.licKeyEnded = false; paint();
       const r = await API.licenceKeyEnd(key);
       S.keyEnding = false;
       if (r && !r.error && Array.isArray(r.keys)) S.licKeys = r.keys;
       if (r && !r.error && r.ended === true) S.licKeyEnded = true; else S.licKeyErr = key;
       paint();
     },
-    /* Off line, with changes not yet on the account: signed out without them. */
-    "so-lose": async () => { await signOutAsk("lose"); },
-    /* THE NAMED PERSON'S OWN PRESS (board 1011): Not now and Done change nothing and leave the row; Accept is sent at the press. */
-    "naming-notnow": () => { namingClose(); paint(); },
-    "naming-done": () => { namingClose(); paint(); },
-    "naming-open": () => { if (!S.lic || !S.lic.naming) return; S.namingStep = "ask"; namingMount(); paint(); },
-    "naming-accept": async () => {
-      if (S.namingStep !== "ask" || !API || !API.licenceAccept) return;
-      const r = await API.licenceAccept();
-      if (!r || r.error) { S.acctCheckSaid = errOf(r); namingClose(); paint(); return; }
-      S.lic = r; S.acctUnreached = false; S.acctCheckSaid = null;
-      if (r.namingResult === "full" && r.naming) { S.namingStep = "full"; namingMount(); paint(); return; }
-      namingClose();
-      await leadSeatsLoad();
-      paint();
-      /* After the repaint, which empties the status line: the copywriter's toast for an Accept that made this person a candidate (board 1017). */
-      if (r.namingResult === "confirm") tell(r.naming && r.naming.by ? T("Accepted; {OWNER} confirms it next.", { OWNER: r.naming.by }) : T("Accepted. The licence owner confirms it next."));
+    /* The keys replaced: the window is opened once the teams another computer leads are known, since it has to name them; then the press, which
+       goes as a sign-in does, shown in Account. The press on a replacement that stopped halfway is the same one. */
+    "keys-replace-ask": async () => {
+      if (S.signing || S.keysAsking || !API || !API.keysReplaceAbout) return;
+      S.keyAsk = null; S.keysAsking = true; S.acctCheckSaid = null; paint();
+      let a = null;
+      try { a = await API.keysReplaceAbout(); } catch { a = null; } finally { S.keysAsking = false; }
+      if (a && !a.error && a.known === true) { S.keysAsk = { apart: a.apart }; S.cover = "keys-replace"; S.err = null; paint(); return; }
+      if (a && a.error) S.acctCheckSaid = errOf(a); else S.acctUnreached = true;
+      ACTS["acct-open"]();
     },
+    "keys-replace-go": async () => {
+      const provider = S.lic && S.lic.provider;
+      if (S.signing || !API || !API.keysReplace || !SIGN_IN_NAMES[provider]) return;
+      S.keysAsk = null; S.cover = null;
+      ACTS["acct-open"]();
+      S.signing = { provider, where: "account" }; S.signFail = null; S.err = null; S.acctCheckSaid = null;
+      paint();
+      let r = null;
+      try { r = await API.keysReplace(); } finally { S.signing = null; }
+      if (r && !r.error) { S.lic = r; S.acctUnreached = false; await leadSeatsLoad(); }
+      else {
+        const said = errOf(r), why = said && typeof said === "object" && typeof said.why === "string" ? said.why : "";
+        S.signFail = why === "signin-cancelled" ? null : { where: "account", provider, why, said };
+      }
+      paint();
+    },
+    "left-done": () => { leftDone(); paint(); },
     /* Check now on the door: the quiet check at once. A service not reached is the calm state; any other refusal is said in the row. */
     "acct-check": async () => {
       if (!API || !API.licenceCheck) return;
@@ -2187,85 +2260,20 @@ let doorButtonsWere = false;
       }
       paint();
     },
+    "acct-team-open": (el) => acctTeamOpen(el.getAttribute("data-v") || ""),
     "acct-open": () => {
       S.acctPop = false; S.sx.sec = "account"; S.sx.q = "";
       screenOpen("settings");
     },
+    /* From the bubble that refused a new team: the sign-in goes on in Account, where the wait for the browser and its outcome are shown. */
+    "sign-again": async (el) => { coverCancel(); ACTS["acct-open"](); await ACTS["lic-signin"](el); },
     "lic-check": async () => { if (licenceTook(await API.licenceCheck())) { await leadSeatsLoad(); paintCover(); } },
-    /* The owner frees a lead seat, named by the person's pseudonym, at once; the shell answers the list as it now stands, or refuses, and the
-       refusal is said on that seat's row, its Free still there. */
-    "lic-seat-free": async (el) => {
-      const key = el.getAttribute("data-v");
-      if (!key || !API || !API.licenceSeatFree) return;
-      const was = (Array.isArray(S.licSeats) ? S.licSeats : []).find((x) => x.person === key);
-      const r = await API.licenceSeatFree(key);
-      if (!r || r.error) { S.licSeatErr = { key, said: errOf(r) }; paint(); return; }
-      S.licSeatErr = null; S.licFreed = key; S.licFreedNamed = !!was && was.named === true; S.licFreedName = (was && (was.name || was.address)) || "";
-      S.licSeats = Array.isArray(r.seats) ? r.seats : null;
-      S.licSeatsOver = seatsOver(r);
-      if (r.counts && typeof r.counts === "object") S.licSeatsCounts = r.counts;
-      if (Array.isArray(r.namings)) S.licNamings = r.namings;
-      paint();
-    },
-    /* The owner names a colleague on a trial of their own, by the pseudonym the list gave, at once; the list comes back as it now stands,
-       or the refusal is said on the row (board 1017: never a code). */
-    "lic-name": async (el) => {
-      const key = el.getAttribute("data-v");
-      if (!key || !API || !API.licenceNamePerson) return;
-      const r = await API.licenceNamePerson(key);
-      if (!r || r.error) { S.licSeatErr = { key, said: errOf(r) }; paint(); return; }
-      S.licSeatErr = null; leadSeatsTook(r);
-      paint();
-    },
-    /* A match picked under the field: its name in the field, and Name as lead names that person. */
-    "lic-name-pick": (el) => {
-      const key = el.getAttribute("data-v"), p = (Array.isArray(S.licPeople) ? S.licPeople : []).find((x) => x.person === key);
-      if (!p) return;
-      S.licNamePick = { person: p.person, name: p.name || p.address || "" };
-      S.licNameTyped = S.licNamePick.name; S.licNameSaid = null;
-      paint();
-    },
-    /* NAME AS LEAD, the one press (board 1017): the person picked from the licence's teams, else the address typed; what is not yet an
-       address is said under the field and sends nothing. */
-    "lic-name-go": async () => {
-      const el = document.querySelector ? document.querySelector("#main input[data-lead-name-field]") : null;
-      const typed = el ? String(el.value || "") : String(S.licNameTyped || "");
-      if (!typed.trim() || !API) return;
-      S.licNameTyped = typed;
-      const pick = S.licNamePick && S.licNamePick.name === typed ? S.licNamePick : null;
-      if (!pick && !addressShaped(typed)) { S.licNameSaid = null; paint(); return; }
-      const r = pick ? (API.licenceNamePerson ? await API.licenceNamePerson(pick.person) : null)
-        : (API.licenceNameAddress ? await API.licenceNameAddress(typed.trim()) : null);
-      if (!r) return;
-      S.licNameSaid = !r.error ? null : { said: errOf(r) };
-      if (!r.error) { S.licNameTyped = ""; S.licNamePick = null; leadSeatsTook(r); }
-      paint();
-    },
-    /* Withdraw a naming waiting, or Decline a person who pressed on it (the service holds no decline of one candidate, so the naming goes and
-       may be made again): at once, with no confirmation, since nothing was taken. */
-    "lic-naming-withdraw": async (el) => {
-      const key = el.getAttribute("data-v");
-      if (!key || !API || !API.licenceNamingWithdraw) return;
-      const r = await API.licenceNamingWithdraw(key);
-      if (!r || r.error) { S.licSeatErr = { key, said: errOf(r) }; paint(); return; }
-      S.licSeatErr = null; leadSeatsTook(r);
-      paint();
-    },
-    /* Confirm as lead: the owner confirms the person shown, by the naming's handle and the person's pseudonym. */
-    "lic-confirm": async (el) => {
-      const key = el.getAttribute("data-v"), person = el.getAttribute("data-p");
-      if (!key || !person || !API || !API.licenceConfirm) return;
-      const r = await API.licenceConfirm(key, person);
-      if (!r || r.error) { S.licSeatErr = { key: key + person, said: errOf(r) }; paint(); return; }
-      S.licSeatErr = null; leadSeatsTook(r);
-      paint();
-    },
-    /* The owner's switch, from Account: at once, the shell answering the licence as it now stands. */
+    /* The owner's switch, from Administration: at once, the shell answering the licence as it now stands. */
     "lic-switch": async (el) => {
       const v = el.getAttribute("data-v");
       if ((v !== "on" && v !== "off") || !API || !API.licenceSwitch) return;
       const r = await API.licenceSwitch(v === "on");
-      if (!r || r.error) { S.licSwitchSaid = errOf(r); paint(); return; }
+      if (!r || r.error) { S.licSwitchSaid = await switchUnknown(r) || errOf(r); paint(); return; }
       S.licSwitchSaid = null; S.lic = r; if (r.seatsNow) leadSeatsTook(r.seatsNow);
       paint();
     },
@@ -2279,7 +2287,7 @@ let doorButtonsWere = false;
       if (!API || !API.licenceSwitch || !S.lic) return;
       const pick = S.switchPick === "on" || S.switchPick === "off" ? S.switchPick : S.lic.orgDesks ? "on" : "off";
       const r = await API.licenceSwitch(pick === "on");
-      if (!r || r.error) { S.licSwitchSaid = errOf(r); paint(); return; }
+      if (!r || r.error) { S.licSwitchSaid = await switchUnknown(r) || errOf(r); paint(); return; }
       S.licSwitchSaid = null; S.switchAsk = "done"; S.lic = r; if (r.seatsNow) leadSeatsTook(r.seatsNow);
       paint();
     },
@@ -2416,10 +2424,10 @@ let doorButtonsWere = false;
   return {
     COPIED_MS, SETTINGS_ACTS, SX_SECTIONS, aboutLang, acctAvHtml, acctPopHtml, acctPopShow, acctReaskHtml,
     acctRowsHtml, acctTopHtml, acctWhen, addressShaped, adminIn, adminTopHtml, confirmSub, doorFocus, doorHtml,
-    doorProvs, doorShown, followChanged, followedRowHtml, lapseRowHtml, lapseSaid, leadSugHtml, licenceCoverHtml, licenceTook,
-    loadMaintenance, makerHtml, namingBubbleHtml, namingOffer, ownerOn, paintScreenTab, proxyAskWords, relayLapseAsk,
-    leadSeatsLoad, relayLapseSeen, saveShortcuts, settingsPageHtml, signDay, signInBeside, signInButtons, signInCopyBtn, signInFact,
-    signInFootHtml, signInLinkHtml, signInLinkTook, signInLoad, signOutCoverHtml, signedIn, studioDoorState, switchAsking,
+    doorProvs, doorShown, followChanged, followedRowHtml, keysReplaceCoverHtml, lapseBubbleHtml, lapseRowHtml, lapseRows, lapseSaid, lapseTitle, licenceChanged, licenceCoverHtml, licenceTook,
+    loadMaintenance, makerHtml, newComputerHtml, leftBubbleHtml, leftOffer, ownerOn, paintScreenTab, proxyAskWords, relayLapseAsk,
+    copiedOn, leadSeatsLoad, relayLapseSeen, unsentTold, saveShortcuts, settingsPageHtml, signDay, signInBeside, signInButtons, signInCopyBtn, signInFact,
+    signInFootHtml, signInLinkHtml, signInLinkTook, signInLoad, signOutAsk, signedIn, signedOut, studioDoorState, switchAsking,
     sxAiRows, sxKeysRows, sxListed, sxPageHtml, sxPagePaint
   };
 };

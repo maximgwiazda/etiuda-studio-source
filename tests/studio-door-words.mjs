@@ -98,8 +98,8 @@ const WORDS = {
       "pl": "Okres próbny, dzień {N} z 14"
     },
     "line": {
-      "en": "Etiuda Studio's own fourteen days, until {STUDIO_END}. Etiuda on this account runs on them too: its own fourteen days ended on {DESK_END}.",
-      "pl": "Własne czternaście dni Etiudy Studio, do {STUDIO_END}. Etiuda na tym koncie też z nich korzysta: jej własne czternaście dni skończyły się {DESK_END}."
+      "en": "Etiuda Studio's own fourteen days, until {STUDIO_END}. Etiuda Desk on this account runs on them too: its own fourteen days ended on {DESK_END}.",
+      "pl": "Własne czternaście dni Etiudy Studio, do {STUDIO_END}. Etiuda Desk na tym koncie też z nich korzysta: jej własne czternaście dni skończyły się {DESK_END}."
     }
   },
   "seat6": {
@@ -107,7 +107,7 @@ const WORDS = {
       "en": "Trial ended",
       "pl": "Okres próbny skończony"
     },
-    "line": said("Etiuda Studio's trial ended on {STUDIO_END}, and Etiuda's")
+    "line": said("Etiuda Studio's trial ended on {STUDIO_END}, and Etiuda Desk's")
   },
   "seat6a": {
     "val": {
@@ -344,7 +344,8 @@ async function runSuite(source, langSource, ck) {
       const p = pageFor(lic, { lang, source });
       p.P.S.screen = "settings"; p.P.S.sx = { sec: "account", q: "" };
       const html = p.get("settingsPageHtml") ? p.get("settingsPageHtml")() : "";
-      const m = /<div class="sx-row" data-row="seat"[\s\S]*?<\/div><\/div>/.exec(html);
+      /* The person's card's cells and its line (the designer's notes of 15 December); an administrator's Account keeps its Seat row. */
+      const m = /<div class="ac-kv" data-acct-cells>[\s\S]*?<\/div><\/div>(?:<p class="ac-n" data-seat-line>[\s\S]*?<\/p>)?|<div class="sx-row" data-row="seat"[\s\S]*?<\/div><\/div>/.exec(html);
       const day = p.get("signDay");
       return { raw: m ? m[0] : "", txt: plain(m ? m[0] : ""), day: (iso) => (day ? day(iso) : iso) };
     };
@@ -369,8 +370,8 @@ async function runSuite(source, langSource, ck) {
         r6: s6.txt.indexOf(WORDS.seat6.val[lang]) >= 0 && s6.txt.indexOf(want6Line) >= 0,
         r6a: s6a.txt.indexOf(WORDS.seat6a.val[lang]) >= 0 && s6a.txt.indexOf(want6aLine) >= 0,
         // MOVED (wording): paid: lang === "en" ? (paid.txt.indexOf("Held by this account, on up to three computers.") >= 0 && paid.txt.indexOf("Etiuda Studio, team leader seat") >= 0)
-        paid: lang === "en" ? (paid.txt.indexOf("Held by this account.") < 0 && paid.txt.indexOf("on up to three computers") < 0 && paid.txt.indexOf("Etiuda Studio, team leader seat") >= 0)
-          : (paid.txt.indexOf("Przypisane do tego konta.") < 0 && paid.txt.indexOf("najwyżej trzech komputerach") < 0 && paid.txt.indexOf("Etiuda Studio, miejsce lidera") >= 0),
+        paid: lang === "en" ? (paid.txt.indexOf("Held by this account.") < 0 && paid.txt.indexOf("on up to three computers") < 0 && paid.txt.indexOf("Seat on this licence") >= 0)
+          : (paid.txt.indexOf("Przypisane do tego konta.") < 0 && paid.txt.indexOf("najwyżej trzech komputerach") < 0 && paid.txt.indexOf("Miejsce na tej licencji") >= 0),
         admin: lang === "en" ? (adm.txt.indexOf("No seat") >= 0 && adm.txt.indexOf("This account administers the licence") >= 0)
           : (adm.txt.indexOf("Bez miejsca w licencji") >= 0 && adm.txt.indexOf("To konto administruje licencją") >= 0),
       };
@@ -409,7 +410,8 @@ async function runSuite(source, langSource, ck) {
     }
     const orphanKeys = REMOVED_KEYS.filter((k) => tKeys.has(k));
     const readyOk = T.ready("door") === true && T.ready("settings") === true && T.ready("licence") === true;
-    ck(!hasPaidWaits && !/data-signin-paid/.test(props + stats) && teamDlg.indexOf("fourteen-day trial") < 0 && missingPl.length === 0 && orphanKeys.length === 0 && readyOk && /data-lic-signin/.test(licDlg),
+    ck(!hasPaidWaits && !/data-signin-paid/.test(props + stats) && teamDlg.indexOf("fourteen-day trial") < 0 && missingPl.length === 0 && orphanKeys.length === 0 && readyOk
+      && !/data-lic-signin/.test(licDlg), /* MOVED: was the cover's own way in, gone since no cover stands over a signed-out Studio's door */
       "dw8 evaluation lines out and Polish table complete/clean: " + JSON.stringify({ hasPaidWaits, missingPl, orphanKeys, readyOk }));
   });
 
@@ -436,13 +438,13 @@ async function runSuite(source, langSource, ck) {
         said.push(plain(p.main()));
         p.P.S.screen = "settings"; p.P.S.sx = { sec: "account", q: "" };
         const html = p.get("settingsPageHtml") ? p.get("settingsPageHtml")() : "";
-        said.push(plain((/<div class="sx-row" data-row="seat"[\s\S]*?<\/div><\/div>/.exec(html) || [""])[0]));
+        said.push(plain((/<div class="ac-kv" data-acct-cells>[\s\S]*?<\/div><\/div>(?:<p class="ac-n" data-seat-line>[\s\S]*?<\/p>)?/.exec(html) || [""])[0]));
       }
       const all = said.join(" | ");
       const lede = (lic) => plain((/<p class="lede">([\s\S]*?)<\/p>/.exec(pageFor(lic, { lang, source }).main()) || [])[1] || "");
       const q = pageFor(LIC_TRIAL_ENDED_BARE, { lang, source });
       q.P.S.screen = "settings"; q.P.S.sx = { sec: "account", q: "" };
-      const seat = plain((/<div class="sx-row" data-row="seat"[\s\S]*?<\/div><\/div>/.exec(q.get("settingsPageHtml")()) || [""])[0]);
+      const seat = plain((/<div class="ac-kv" data-acct-cells>[\s\S]*?<\/div><\/div>(?:<p class="ac-n" data-seat-line>[\s\S]*?<\/p>)?/.exec(q.get("settingsPageHtml")()) || [""])[0]);
       parts[lang] = {
         noProject: !/project|projekt/i.test(all),
         none: lede(STATES[6]) === WANT.none[lang],
@@ -492,7 +494,7 @@ async function runSuite(source, langSource, ck) {
         const q = pageFor(refusedLic(reason), { lang, source });
         q.P.S.screen = "settings"; q.P.S.sx = { sec: "account", q: "" };
         const html = q.get("settingsPageHtml") ? q.get("settingsPageHtml")() : "";
-        const row = plain((/<div class="sx-row" data-row="seat"[\s\S]*?<\/div><\/div>/.exec(html) || [""])[0]);
+        const row = plain((/<div class="ac-kv" data-acct-cells>[\s\S]*?<\/div><\/div>(?:<p class="ac-n" data-seat-line>[\s\S]*?<\/p>)?/.exec(html) || [""])[0]);
         parts[lang] = { door: lede === want, seat: row.indexOf(want) >= 0, path: lede.indexOf("\\") < 0 && lede.indexOf("/") < 0 };
       }
       ck(["en", "pl"].every((l) => Object.values(parts[l]).every(Boolean)),

@@ -55,7 +55,7 @@ import * as Engine from "./engine.mjs";
 import { diffCatalogs, diffLines, summary } from "./diff.mjs";
 import { ARCHIVE, CATALOG_IN_ARCHIVE, REPORT_IN_ARCHIVE, ACCEPTANCES_IN_ARCHIVE,
          editionsIn, primaryOf, projectName } from "./publish.mjs";
-import { ACCOUNT_STATEMENT } from "./review.mjs";
+import { ACCOUNT_STATEMENT, valueHash, valueAt } from "./review.mjs";
 import { readKeyFile } from "./sign.mjs";
 import { ringPath, readRingFile } from "./ring.mjs";
 import { folderHere } from "./team-store.mjs";
@@ -136,7 +136,14 @@ async function walkArchive(home, upTo) {
     const agrees = said === null ? null
       : Array.from(changed).every(id => said.has(id));
     const accepted = new Map();
-    if (record) (record.cards || []).forEach(c => accepted.set(String(c.id), c.accepted || []));
+    /* An acceptance whose row carries the hash of what it put in the reply counts only while the edition's reply still holds that; a row
+       without one, from a record written before the hash was kept, counts as it always did. */
+    const holds = (id, row) => {
+      if (typeof row.hash !== "string") return true;
+      const card = ((catalog || {}).cards || []).find(x => x && String(x.id) === id);
+      return !!card && valueHash(F, valueAt(card, row.path)) === row.hash;
+    };
+    if (record) (record.cards || []).forEach(c => accepted.set(String(c.id), (c.accepted || []).filter(row => holds(String(c.id), row))));
     /* An edition is the foot of the archive when it is the first one kept AND its own record
        does not say it was the first one published. */
     const pruned = i === 0 && (!record || record.previous != null);
@@ -330,7 +337,7 @@ async function auditFor(dir, edition, o) {
     catalog: { file, bytes: fs.statSync(file).size,
                hash: catalog.hash || null, recomputed, ok: catalog.hash === recomputed },
     signature: await signatureOf(catalog, opts.keyFile || null, home, opts),
-    person: { source: "operating system account", verified: false,
+    person: { source: "signed-in account, else operating system account", verified: false,
               statement: ACCOUNT_STATEMENT },
     limits: LIMITS.slice(),
     record: here.record,
@@ -399,7 +406,7 @@ function howWord(c) {
 }
 
 function recordCsv(pack) {
-  const rows = [["card", "title", "how it got here", "who decided", "when", "from", "key"]];
+  const rows = [["reply", "title", "how it got here", "who decided", "when", "from", "key"]];
   pack.cards.forEach(c => rows.push([c.id, c.title, howWord(c), c.by == null ? "" : c.by,
     c.at || "", c.from || c.source || "", c.keys.join(" ")]));
   return csvOf(rows);
@@ -438,12 +445,12 @@ function readme(pack, names, files) {
   rule(wrap(pack.person.statement, 92));
   rule("");
   rule("WHAT THIS PACK SHOWS");
-  rule(wrap("Every card in this revision of the catalog, and how it came to be there: accepted"
+  rule(wrap("Every reply in this revision of the catalog, and how it came to be there: accepted"
     + " from a proposal that somebody reviewed, written in the authoring program with no"
     + " proposal behind it, unchanged since an earlier revision, or unaccounted for, which means"
     + " this archive does not say.", 92));
   rule("");
-  rule("  " + pack.counts.cards + " cards in this revision");
+  rule("  " + pack.counts.cards + " replies in this revision");
   rule("  " + pack.counts.accepted + " accepted from a proposal");
   rule("  " + pack.counts.written + " written here by the owner");
   rule("  " + pack.counts.unchanged + " unchanged since an earlier revision");
@@ -527,7 +534,7 @@ async function writePack(dir, edition, to, o) {
       + " it.",
       p => fs.writeFileSync(p, pack.signature.key.public + "\n", "utf8"));
 
-  put(names.csv, "One row per card in this revision: how it got here, who decided it, when, and"
+  put(names.csv, "One row per reply in this revision: how it got here, who decided it, when, and"
     + " which proposal it came from. Opens in a spreadsheet.",
     p => fs.writeFileSync(p, recordCsv(pack), "utf8"));
 

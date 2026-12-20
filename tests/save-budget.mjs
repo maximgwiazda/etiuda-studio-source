@@ -354,7 +354,7 @@ async function main() {
   if (!ONLY) copyPlants({
     root: ROOT, self: SELF, label: "save-budget", onlyVar: "SAVE_BUDGET_ONLY", check, skip, timeout: 240000,
     plants: [
-      { mark: "esv-retry", leg: "sb1", rel: "src/studio.mjs", line: "      if (true) throw busy();" },
+      { mark: "esv-retry", leg: "sb1", rel: "src/stale-redo.cjs", line: "      if (true) throw e;" },
       { mark: "esv-journal-was", leg: "sb3", rel: "src/studio.mjs", line: "    try { writeWhole(at, json(j)); return true; }" },
       { mark: "esv-lock-eperm", leg: "sb7", rel: "src/whole-write.cjs", line: "      if (!e || e.code !== \"EEXIST\") throw e;" },
       { mark: "esv-read-busy", leg: "sb8", rel: "src/studio.mjs", line: "      if (true) throw e;" },

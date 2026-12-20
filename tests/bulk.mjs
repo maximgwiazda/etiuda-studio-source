@@ -1,6 +1,9 @@
 /* Find and replace, the acts on several cards, random card ids and the sheet round trip, on the verbs (board 834, step 10, C09):
  * node tests/bulk.mjs [--keep]. The oracle is the shipped sample at the pin (Mirabelka, 248 cards) and counts made here by
- * regular expressions of this file's own, never by src/bulk.mjs. Markup is tests/bulk-page.mjs, the wiring tests/bulk-wiring.mjs. */
+ * regular expressions of this file's own, never by src/bulk.mjs. Markup is tests/bulk-page.mjs, the wiring tests/bulk-wiring.mjs.
+ * PROVED BY MAKING IT FAIL, in a scratch copy of the tree (tests/plant-copy.mjs): the sheet matching a row by the importer's
+ * renamed id (sheet-own-id) reddens bk5ah; a sheet with two columns under one heading let through (sheet-twice-headed), bk5ai.
+ * ETIUDA_PLANTS=off skips them and counts each. */
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -11,18 +14,21 @@ import { importCsv } from "../src/import.mjs";
 import { rows as csvRows, csvOf } from "../src/csv.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { shippedSample } from "./shipped-sample.mjs";
+import { copyPlants } from "./plant-copy.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
+const SELF = fileURLToPath(import.meta.url);
 const SCRATCH = path.join(ROOT, "scratch", "bulk");
-const EXPECTED = 78;
+const EXPECTED = 84;
 
-let asserted = 0, failed = 0;
+let asserted = 0, failed = 0, skipped = 0;
 function check(cond, line) {
   asserted++;
   if (cond) process.stdout.write("  ok   " + line + "\n");
   else { failed++; process.stderr.write("  FAIL " + line + "\n"); }
 }
+function skip(line) { skipped++; process.stdout.write("  skip " + line + "\n"); }
 const draftAt = (dir) => path.join(dir, DRAFT_FILE);
 const bytes = (dir) => fs.readFileSync(draftAt(dir));
 const draftOf = (dir) => JSON.parse(bytes(dir).toString("utf8"));
@@ -45,6 +51,9 @@ async function main(argv) {
   const made = await S.upgradeLand(root, shippedSample().at, "Mirabelka");
   const dir = made.dir;
   const d0 = draftOf(dir);
+  const edDir = path.join(dir, "archive", "2026-10-01-a");
+  fs.mkdirSync(edDir, { recursive: true });
+  fs.writeFileSync(path.join(edDir, "catalog.ec"), JSON.stringify({ rev: 1, cards: d0.cards }), "utf8");
   const before0 = bytes(dir);
   check(d0.cards.length === 248 && typeof d0.facts === "string" && d0.cards.every(c => !c.retired),
     "bk0a the project is the shipped sample: " + d0.cards.length + " cards, quick facts a text, none retired");
@@ -150,6 +159,20 @@ async function main(argv) {
   const nothing = await S.replacePlaces(dir, { find: "18 zł", replace: "x" }, []);
   check(nothing.refused === "no places" && same(bytes(dir), before),
     "bk2j nothing ticked writes nothing");
+  /* the rows as found, then one ticked reply rewritten by somebody else: nothing is replaced, in that row or any other */
+  {
+    const seen = (await S.findPlaces(dir, { find: "18 zł" })).rows, prints = (rows) => Object.fromEntries(rows.map((r) => [r.key, r.print]));
+    const moved = seen.find((r) => r.kind === "card"), lang0 = moved.places[0].lang;
+    await S.saveCard(dir, moved.id, { body: { [lang0]: "Od dziś 18 zł, a za granicę 18 zł." } });
+    const there = bytes(dir);
+    const stale = await S.replacePlaces(dir, { find: "18 zł", replace: "19 zł", prints: prints(seen) }, seen.map((r) => r.key));
+    const asWas = same(bytes(dir), there);
+    const anew = (await S.findPlaces(dir, { find: "18 zł" })).rows;
+    const went = await S.replacePlaces(dir, { find: "18 zł", replace: "19 zł", prints: prints(anew) }, anew.map((r) => r.key));
+    check(stale.refused === "changed" && asWas && !!went.did && (await S.findPlaces(dir, { find: "18 zł" })).places === 0,
+    "bk2p a replace whose ticked row holds other text than the preview showed is refused whole and writes nothing; over the rows found again it goes through: " + JSON.stringify({ refused: stale.refused, asWas, did: went.did && went.did.places }));
+  }
+  fs.writeFileSync(draftAt(dir), before);
 
   /* ---- 3. SEVERAL CARDS AT ONCE -------------------------------------------------------------- */
 
@@ -186,13 +209,19 @@ async function main(argv) {
   check(same(bytes(dir), before), "bk3k CONTROL: the undo is still the first move's, byte for byte, after the refused one");
   const noShelf = await refusal(S.moveCards(dir, ids3, "t-nowhere"));
   check(!!noShelf && same(bytes(dir), before), "bk3d CONTROL: a category the catalog lacks is refused and nothing is written");
-  const del = await S.deleteCards(dir, ids3);
+  const unpubA = (await S.addCard(dir, target, "Temp 1", "Body 1.")).card.id;
+  const unpubB = (await S.addCard(dir, target, "Temp 2", "Body 2.")).card.id;
+  const unpubC = (await S.addCard(dir, target, "Temp 3", "Body 3.")).card.id;
+  const unpub3 = [unpubA, unpubB, unpubC];
+  const beforeDel = bytes(dir);
+  const del = await S.deleteCards(dir, unpub3);
   d1 = draftOf(dir);
-  check(del.did.cards === 3 && d1.cards.length === 245 && ids3.every(id => !d1.cards.some(c => c.id === id)),
+  check(del.did.cards === 3 && d1.cards.length === 248 && unpub3.every(id => !d1.cards.some(c => c.id === id)),
     "bk3e deleting 3 ticked cards takes exactly those: " + d1.cards.length + " left");
   await S.undoBulk(dir);
-  check(same(bytes(dir), before) && draftOf(dir).cards.map(c => c.id).join() === d0.cards.map(c => c.id).join(),
+  check(same(bytes(dir), beforeDel) && draftOf(dir).cards.map(c => c.id).join() === JSON.parse(beforeDel.toString("utf8")).cards.map(c => c.id).join(),
     "bk3f one undo puts all 3 back, at their places, byte for byte");
+  fs.writeFileSync(draftAt(dir), before);
   const miss = await refusal(S.retireCards(dir, [ids3[0], "c-not-a-card"]));
   check(!!miss && same(bytes(dir), before) && /c-not-a-card/.test(miss.message),
     "bk3g CONTROL: a list holding a card that is not there is refused whole, naming it, with nothing written");
@@ -267,7 +296,7 @@ async function main(argv) {
   check(plan.counts.changed === 2 && plan.counts.added === 1 && plan.counts.unchanged === 245 && plan.counts.missing === 1,
     "bk5d the edited sheet: 2 changed, 1 new, 1 missing from the sheet, 245 unchanged: " + JSON.stringify(plan.counts));
   const lines = plan.diff.rows.map(r => r.what);
-  check(lines.some(l => l === "changed card " + retitled + " title.en") && lines.some(l => l === "changed card " + rebodied + " body.pl")
+  check(lines.some(l => l === "changed reply " + retitled + " title.en") && lines.some(l => l === "changed reply " + rebodied + " text.pl")
         && lines.length === 2 && plan.diff.rows.every(r => r.was !== null && r.becomes !== null),
     "bk5e the Archive's three columns show exactly the two changes, the retitled card by its own id: " + lines.join(" | "));
   check(plan.added.length === 1 && RANDOM.test(plan.added[0].id) && plan.added[0].title === "Brand new row" && plan.added[0].row === 249,
@@ -311,7 +340,7 @@ async function main(argv) {
   const kinds = op.notes.map(n => n.kind + "@" + n.row).sort().join();
   check(kinds === ["category@" + (odd.length + 0), "title@" + (odd.length - 1), "twice@" + (odd.length - 2)].sort().join(),
     "bk5o a repeated id, a row with no title and a new row with no category are skipped with their rows named: " + kinds);
-  check(op.counts.changed === 1 && op.diff.rows.some(r => r.what === "moved card " + odd[6][0]),
+  check(op.counts.changed === 1 && op.diff.rows.some(r => r.what === "moved reply " + odd[6][0]),
     "bk5p a category changed in the sheet moves the card, and a blank cell takes nothing away: " + op.counts.changed + " changed");
   const dBlank = (await S.sheetLand(dir, oddFile, op.fingerprint)).draft;
   check(dBlank.cards.find(c => c.id === odd[4][0]).body.en === d0.cards.find(c => c.id === odd[4][0]).body.en,
@@ -326,7 +355,7 @@ async function main(argv) {
   const bareFile = path.join(out, "bare.csv");
   fs.writeFileSync(bareFile, csvOf(bare));
   const nb = await refusal(S.sheetPlan(dir, bareFile));
-  check(!!nb && /matched to cards by an id column/.test(nb.message) && same(bytes(dir), before),
+  check(!!nb && /matched to replies by an id column/.test(nb.message) && same(bytes(dir), before),
     "bk5s CONTROL: a sheet with no id column is refused, because every row would look new");
 
   /* ---- 5b. THE SHEET THAT LANDS IS THE ONE THAT WAS SHOWN --------------------------------------------- */
@@ -390,7 +419,7 @@ async function main(argv) {
   const m3f = path.join(out, "new-category.csv");
   fs.writeFileSync(m3f, csvOf(m3));
   const m3p = await S.sheetPlan(dir, m3f);
-  check(m3p.diff.rows.some(r => /^added +shelf t-brand-new-key/.test(r.what)),
+  check(m3p.diff.rows.some(r => /^added +category t-brand-new-key/.test(r.what)),
     "bk5ab M3: a category the catalog lacks is shown as an added category in the table: " + m3p.diff.rows.map(r => r.what).join(" | "));
   const m3d = (await S.sheetLand(dir, m3f, m3p.fingerprint)).draft;
   const newShelves = m3d.tags.filter(t => t.kind === "shelf" && t.id === "t-brand-new-key");
@@ -411,7 +440,7 @@ async function main(argv) {
   const m4f = path.join(out, "keywords-notes.csv");
   fs.writeFileSync(m4f, csvOf(m4));
   const m4p = await S.sheetPlan(dir, m4f);
-  check(m4p.counts.changed === 1 && m4p.counts.added === 1 && m4p.diff.rows.length === 2 && m4p.diff.rows.some(r => r.what === "changed card " + m4[7][0] + " k") && m4p.diff.rows.some(r => r.what.startsWith("changed card " + m4[7][0] + " note")),
+  check(m4p.counts.changed === 1 && m4p.counts.added === 1 && m4p.diff.rows.length === 2 && m4p.diff.rows.some(r => r.what === "changed reply " + m4[7][0] + " keywords") && m4p.diff.rows.some(r => r.what.startsWith("changed reply " + m4[7][0] + " note")),
     "bk5ae M4 and M5: the plan shows the keywords and the note typed in the sheet as changes of that card: " + m4p.diff.rows.map(r => r.what).join(" | "));
   const m4d = (await S.sheetLand(dir, m4f, m4p.fingerprint)).draft;
   const c7 = m4d.cards.find(c => c.id === m4[7][0]), cn = m4d.cards[m4d.cards.length - 1];
@@ -439,6 +468,40 @@ async function main(argv) {
   check(c8m.bodyShape === "steps" && c7m.bodyShape === "steps" && cnm.bodyShape === "steps",
     "bk5ag M6: a body changed into steps becomes steps, an unchanged body keeps the card's shape, and a new card takes the shape its body implies: " + c8m.bodyShape + ", " + c7m.bodyShape + ", " + cnm.bodyShape);
   await S.undoBulk(dir);
+  fs.writeFileSync(draftAt(dir), before);
+
+  /* A REPEATED ID TAKES NO LATER ROW'S CARD. With cards X, X-2 and X-2-2, rows X, X, X-2: the skipped repeat must not
+     push the third row, which names X-2, onto X-2-2. */
+  const X = d0.cards.find((c, i) => i > 9 && c.id.length < 50).id;
+  const xAt = d0.cards.findIndex(c => c.id === X);
+  const tri = JSON.parse(before.toString("utf8"));
+  tri.cards[xAt + 1].id = X + "-2"; tri.cards[xAt + 2].id = X + "-2-2";
+  fs.writeFileSync(draftAt(dir), JSON.stringify(tri, null, 1) + "\n");
+  const triRow = (from, id, title) => { const r = grid[from + 1].slice(); r[0] = id; r[col("title_en")] = title; return r; };
+  const triFile = path.join(out, "repeated-id.csv");
+  fs.writeFileSync(triFile, csvOf([head, triRow(xAt, X, "Row one"), triRow(xAt, X, "Row two"), triRow(xAt + 1, X + "-2", "Row three")]));
+  const triPlan = await S.sheetPlan(dir, triFile);
+  const triD = (await S.sheetLand(dir, triFile, triPlan.fingerprint)).draft;
+  const tOf = (id) => ((triD.cards.find(c => c.id === id) || {}).title || {}).en;
+  check(tOf(X) === "Row one" && tOf(X + "-2") === "Row three" && tOf(X + "-2-2") === tri.cards[xAt + 2].title.en,
+    "bk5ah a repeated id leaves the next row on its own card: X, X-2 and X-2-2 now read " + JSON.stringify([tOf(X), tOf(X + "-2"), tOf(X + "-2-2")]));
+  fs.writeFileSync(draftAt(dir), before);
+
+  /* TWO COLUMNS UNDER ONE HEADING: the importer keeps the last and says so; the sheet's plan has to say so too, or refuse,
+     before an edit typed in the first column is dropped without a word. */
+  const twoHead = head.concat(["body_en"]);
+  const twoGrid = [twoHead].concat(grid.slice(1).map(r => r.concat([r[col("body_en")]])));
+  twoGrid[3][col("body_en")] = "Edited in the first of two body columns.";
+  const twoFile = path.join(out, "two-body-columns.csv");
+  fs.writeFileSync(twoFile, csvOf(twoGrid));
+  let twoPlan = null, twoRefused = null;
+  try { twoPlan = await S.sheetPlan(dir, twoFile); } catch (e) { twoRefused = e; }
+  /* Refused by a throw, or answered refused so the page can tell it from a file with no id column (src/studio.mjs sheetPlan). */
+  const twoNo = twoRefused || (twoPlan && twoPlan.refused === "headings" ? { message: twoPlan.error, said: twoPlan.said } : null);
+  check((!!twoNo && /headed "body_en", so the sheet was not imported/.test(twoNo.message) && !!twoNo.said && twoNo.said.vars.NAME === "body_en")
+        || (!twoNo && twoPlan && (twoPlan.notes || []).some(n => /body_en/.test(JSON.stringify(n)))),
+    "bk5ai a sheet with two columns headed body_en is refused naming the heading, or its plan names them, before the first column's edit is dropped: "
+    + (twoNo ? twoNo.message : JSON.stringify({ counts: twoPlan.counts, notes: twoPlan.notes })));
 
   /* ---- 6. EXPORTING THE TICKED CARDS --------------------------------------------------------- */
 
@@ -463,9 +526,17 @@ async function main(argv) {
   check(old.catalog.cards[0].id === "c-general-hello-there" && minted.catalog.cards[0].id === "c-" + "a".repeat(32),
     "bk6e CONTROL: the importer still mints from the title where no mint is handed it (the command line, the wizard): " + old.catalog.cards[0].id);
 
-  process.stdout.write("\nbulk  " + asserted + " assertion(s), " + failed + " failure(s)\n");
-  if (asserted !== EXPECTED) {
-    process.stderr.write("bulk  expected " + EXPECTED + " assertions, ran " + asserted + "\n");
+  copyPlants({
+    root: ROOT, self: SELF, label: "bulk", onlyVar: "BULK_ONLY", check, skip,
+    plants: [
+      { mark: "sheet-own-id", leg: "bk5ah", rel: "src/sheet.mjs", line: "    const card = byId.get(ic.id);" },
+      { mark: "sheet-twice-headed", leg: "bk5ai", rel: "src/studio.mjs", line: "  void 0;" },
+    ],
+  });
+
+  process.stdout.write("\nbulk  " + asserted + " assertion(s), " + skipped + " skipped, " + failed + " failure(s)\n");
+  if (asserted + skipped !== EXPECTED) {
+    process.stderr.write("bulk  expected " + EXPECTED + " assertions, ran " + asserted + " and skipped " + skipped + "\n");
     failed++;
   }
   if (!argv.includes("--keep")) dropScratch(SCRATCH, "bulk");

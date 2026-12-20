@@ -7,8 +7,8 @@
  * the shell is shell/main.js loaded under a stand-in of Electron, as tests/shell-guards.mjs loads it, whose Recycle Bin
  * renames a folder into a scratch bin and never touches the real one. Every project, folder and word is invented.
  *
- *   pr1  a click anywhere on a project's row opens the project
- *   pr2  Enter on a row the hand is on opens it
+ *   pr1  a click anywhere on a project's row selects it, its box ticked, and opens nothing
+ *   pr2  the row's Open opens the project (Enter and a double click are ui/row-walk.js's, tests/tables-select.mjs ts18)
  *   pr3  the name on the row is text, not a field, and the row needs no Open button
  *   pr4  Remove takes the row out of the list at once and puts Undo at the foot; the folder has not moved yet
  *   pr5  Undo, by its button or by Ctrl+Z, brings the row back, and nothing was sent to the shell
@@ -60,6 +60,7 @@ import * as Studio from "../src/studio.mjs";
 import { loadPage } from "./page-stand-in.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { seatEnv } from "./seated.mjs";
+import { dropEntry } from "./cache-drop.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 /* The string table's pairs (ui/lang.js, its PL block): a settled sentence is found by its key, whole or by its opening words,
@@ -257,7 +258,7 @@ async function shell() {
   /* A Studio that works, as a lead's does (the gate refuses a closed channel of one that does not). */
   for (const [k, v] of Object.entries(await seatEnv(ud, true, {}))) { if (v === null) delete process.env[k]; else process.env[k] = v; }
   try {
-    delete require.cache[MAIN];
+    dropEntry(MAIN);
     require(MAIN);
     for (let i = 0; i < 2500 && !got.windows.length; i++) await sleep(10);
   } finally { Module._load = load; }
@@ -305,18 +306,22 @@ const CHECKS = {
     if (!row) return no("pr1", "no row for the project");
     w.fire("click", ev("click", row.children[1]));
     await sleep(150);
-    if (JSON.stringify(sent(w.calls, "open")) !== JSON.stringify([["open", w.ropes.dir]])) return no("pr1", "opened " + JSON.stringify(sent(w.calls, "open")));
-    if (w.P.S.screen !== "project" || !w.P.S.open || w.P.S.open.dir !== w.ropes.dir) return no("pr1", "on " + w.P.S.screen);
+    if (sent(w.calls, "open").length) return no("pr1", "opened " + JSON.stringify(sent(w.calls, "open")));
+    const ids = Array.from(w.P.__get("chosenOf")("library").ids);
+    if (w.P.S.screen !== "projects" || ids.length !== 1 || ids[0] !== w.ropes.dir) return no("pr1", "on " + w.P.S.screen + ", selected " + JSON.stringify(ids));
     return true;
   },
   async pr2() {
     const w = await page("pr2");
     const row = w.rowFor(w.lamps.dir);
     if (!row) return no("pr2", "no row for the project");
-    row.focus();
-    const e = w.fire("keydown", ev("keydown", row, { key: "Enter" }));
+    const open = Array.from(w.painted().matchAll(/<button[^>]*data-act="open"[^>]*data-dir="([^"]*)"/g)).some((m) => unesc(m[1]) === w.lamps.dir);
+    if (!open) return no("pr2", "the row has no Open");
+    const go = node("button", { "data-act": "open", "data-dir": w.lamps.dir });
+    go.parentNode = row;
+    w.fire("click", ev("click", go));
     await sleep(150);
-    if (!e.defaultPrevented || w.P.S.screen !== "project" || !w.P.S.open || w.P.S.open.dir !== w.lamps.dir) return no("pr2", "Enter left the list: " + w.P.S.screen);
+    if (w.P.S.screen !== "project" || !w.P.S.open || w.P.S.open.dir !== w.lamps.dir) return no("pr2", "Open left the list: " + w.P.S.screen);
     return true;
   },
   async pr3() {
@@ -644,7 +649,7 @@ const CHECKS = {
 
     w.P.__get("paintRail")();
     const rail = w.pg.node("#rail").innerHTML;
-    if (!rail.includes('data-act="pick-root"')) return no("pr16", "pick-root not in rail");
+    if (rail.includes('data-act="pick-root"')) return no("pr16", "pick-root still in rail (it stays in Settings)");
     if (!rail.includes('data-act="bring"')) return no("pr16", "bring not in rail");
     if (!rail.includes('data-act="settings"')) return no("pr16", "settings not in rail");
     if (!rail.includes('data-act="tour-show"')) return no("pr16", "tour-show not in rail");
@@ -788,8 +793,6 @@ const CHECKS = {
         const row = say(step);
         if (!row) return no("pr20", lang + " " + step + " settings " + JSON.stringify(row));
       }
-      /* RETIRED (the shared-folder team's removal, db433b79): the Overview's channel line for a team kept at a shared folder, which showed the folder's path; the team is held now and
-         the Overview says the held-folder line instead (tests/team-overview.mjs, tests/folder-team-held). */
     }
     void tipOf; void channelOf; void GOOD; void PHRASE;
     return true;
@@ -816,8 +819,8 @@ const CHECKS = {
 
 /* ---- the plants ---------------------------------------------------------------------------------- */
 const PLANTS = [
-  ["pr1", "ui/app.js", "data-ctx=\"project\" data-where=\"row\" data-act=\"open\"'", "data-ctx=\"project\" data-where=\"row\"'"],
-  ["pr2", "ui/app.js", "data-ctx=\"project\" data-where=\"row\" data-act=\"open\"'", "data-ctx=\"project\" data-where=\"row\"'"],
+  ["pr1", "ui/app.js", "data-ctx=\"project\" data-where=\"row\" data-act=\"row-pick\"", "data-ctx=\"project\" data-where=\"row\""],
+  ["pr2", "ui/app.js", "libBtn(\"open\", p, \"open-project\", T(\"Open\"))", "\"\""],
   ["pr3", "ui/app.js", "(naming(\"row\", p.dir) && !p.unreadable", "(true"],
   ["pr4", "ui/app.js", "  async function projectRemove(dir) {\n    if (S.removing) await removeCommit();", "  async function projectRemove(dir) {\n    return false;"],
   ["pr5", "ui/app.js", "      S.removing = null; S.err = null;\n      paint();\n      const row", "      S.err = null;\n      paint();\n      const row"],

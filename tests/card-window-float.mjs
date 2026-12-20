@@ -23,8 +23,8 @@
  *   cwf5 Advanced open, a plain card, two languages: no taller than the desk's own Advanced for the same card, the desk's measured on the
  *        pinned engine's built page's own stylesheet at the same width; both heights are printed
  *   cwf7 a reply whose numbers differ from the other language's has its label waved and a Warning pill beside it whose tooltip says
- *        the finding; untouched, with the pointer on the pill, in hand and left, no control under its bubble; typed to agree, the wave,
- *        the bubble and the pill go in place, the box not drawn again
+ *        the finding; untouched, with the pointer on the pill, in hand and left, no control under its bubble; typed to agree and
+ *        saved, the wave, the bubble and the pill go in place, the box not drawn again (moved: they went at the key)
  *   cwf10 a plain card whose numbers differ, alternatives, steps and four alternatives, each with a finding: a severity pill beside
  *        the label; untouched and after the hand leaves, no control of the window shown in its view has its centre under a findings
  *        bubble, nor in hand, the box itself included
@@ -38,6 +38,10 @@
  *   cwf9 a card of alternatives with a finding in its second and third replies: one bubble, under the second untouched, under the
  *        third while that is in hand, under the second once the hand leaves; with the preview open from the third, Escape in that
  *        reply puts the preview away and leaves the caret in the reply
+ *   cwf16 the hand on a button of the box's margin, the pointer coming to rest on a token opens no token bubble: the margin stays shown
+ *        and the hand stays on its button; with the hand in the box, the same rest opens it
+ *   cwf17 a token's bubble opened by F1 on a token at the box's left edge and on one ending a line at its right edge stands within
+ *        the box side to side, its tip over the token's middle
  *   cwf6 every leg ran
  *
  * PROVED BY MAKING IT FAIL: each plant swaps the line carrying its plant mark in the served page, for one fresh page, and names the leg it
@@ -81,6 +85,8 @@ const PLANTS = [
   { mark: "ck-aim", leg: "cwf9", rel: "ui/app.js", line: "    void 0;" },
   { mark: "pv-to-reply", leg: "cwf4", rel: "ui/app.js", line: "    void 0;" },
   { mark: "pv-lang-hand", leg: "cwf8", rel: "ui/app.js", line: "      void b;" },
+  { mark: "tk-clamp", leg: "cwf17", rel: "ui/app.js", line: "      const was = along ? r.left : r.top, at = false ? 0" },
+  { mark: "tk-margin-focus", leg: "cwf16", rel: "ui/app.js", line: "    if (!c || !l || !tok) return false;" },
   { mark: "pv-esc-caret", leg: "cwf9", rel: "ui/app.js", line: "    void at;" },
   { mark: "cwd-live", leg: "cwf7", rel: "ui/app.js", line: "    void 0;" },
   { mark: "ck-clear", leg: "cwf10", rel: "ui/app.js", line: "      void R;" },
@@ -91,7 +97,7 @@ const PLANTS = [
   { mark: "ck-ask-toggle", leg: "cwf14", rel: "ui/app.js", line: "    ckAsk(p.k, p.key);" },
   { mark: "ck-asked-pill", leg: "cwf15", rel: "ui/app.js", line: "      void pr;" },
 ];
-const EXPECTED = ONLY ? 1 : 14 + PLANTS.length;
+const EXPECTED = ONLY ? 1 : 16 + PLANTS.length;
 
 let checks = 0, fails = 0, skipped = 0;
 const want = (id) => !ONLY || ONLY === id;
@@ -153,6 +159,9 @@ const cA = (await S.addCard(dir, shelf, "Berth choices", "x")).card.id;
 await S.saveCard(dir, cA, { title: { pl: "Wybór miejsca" }, replies: { shape: "alts", blocks: [1, 2, 3, 4].map((n) => (
   { label: { en: "Choice " + n, pl: "Wybór " + n }, text: { en: LONG(n) + (n === 2 ? " {OLDA}" : ""),
     pl: "Odpowiedź " + n + ": miejsce jest malowane ręcznie przed sezonem." + (n === 2 ? " {OLDA}" : "") } })) } });
+/* a box with tokens the bubble explains, whose margin takes a note with buttons once English is edited (cwf16) */
+const cK = (await S.addCard(dir, shelf, "Berth note", "x")).card.id;
+await S.saveCard(dir, cK, { body: { en: "{GREET}, Anna. The berth is ready and {NAME_VOCATIVE} can come.", pl: "{GREET}. Miejsce gotowe." } });
 const wire = (p) => Promise.resolve(p).then((v) => JSON.parse(JSON.stringify(Object.assign({ error: null }, v))))
   .catch((e) => ({ error: e && e.message ? e.message : String(e), said: (e && e.said) || null, disk: !!(e && e.disk) }));
 let THEME = "light";
@@ -273,8 +282,9 @@ async function boot(browser, w, h) {
 }
 const frames = (page, n) => page.evaluate((k) => window.__frames(k), n || 3);
 const pv = (page, win) => page.evaluate((x) => window.__pv(x), win);
+/** A card's editor opened from its row: a double click, since one press only chooses the row (moved: was one press). */
 async function pick(page, id) {
-  await page.click('#main tr.pick[data-id="' + id + '"]');
+  await page.click('#main tr.pick[data-id="' + id + '"] td.t-title', { count: 2 });
   /* the window stands once it is drawn and placed, which can take a few frames past the press */
   await page.waitForFunction((x) => { const w = document.querySelector('.edw[data-card="' + x + '"]'); return !!w && w.getClientRects().length > 0; }, { timeout: 8000 }, id).catch(() => {});
   await sleep(250); await frames(page);
@@ -420,12 +430,17 @@ const SCENES = {
         ta.focus(); ta.select();
         document.execCommand("insertText", false, "Open at 9.");
       }, win);
+      /* moved: the checks read the saved reply, so the finding goes at the window's Save, not at the key; until then it stands and the
+         disk holds the old number */
+      await sleep(600);
+      const typed = await look(), heldDisk = ((await S.openProject(dir)).draft.cards.find((c) => c.id === cN).body || {}).en;
+      await press(page, win + ' [data-act="ce-save"]');
       await page.waitForFunction((w) => { const l = document.querySelector(w + ' [data-ck-lab="r"]'); return !!l && !l.querySelector(".mg-w"); }, { timeout: 6000 }, win).catch(() => {});
       const mended = await look();
       await shot(page, "cwf7-marks");
-      out.cwf7 = { ok: before.waved && /^Warning\|.*ck-pill.*warn/.test(before.pill) && /^Warning: Numbers differ/.test(before.tip) && before.covered === 0
+      out.cwf7 = { ok: typed.waved && heldDisk === "Open at 8." && before.waved && /^Warning\|.*ck-pill.*warn/.test(before.pill) && /^Warning: Numbers differ/.test(before.tip) && before.covered === 0
           && peek.covered === 0 && held.covered === 0 && left.covered === 0 && !mended.waved && !mended.bub && !mended.pill && mended.same,
-        before, peek, held, left, mended };
+        before, peek, held, left, typed, heldDisk, mended };
     } finally { await page.close(); }
   },
   /* cwf10: on each card with a finding, no control under a findings bubble untouched, and the box in hand never under its own. */
@@ -510,7 +525,7 @@ const SCENES = {
       await midClick(pillSel);
       const second = await look();
       out.cwf12 = { ok: opened.open && /OLDQ/.test(opened.says) && /OLDZ/.test(opened.says) && opened.expanded === "true" && byKey.open, opened, byKey: byKey.open };
-      out.cwf13 = { ok: !esc.open && esc.window && esc.hand === "pill" && esc.expanded === "false" && again.open && !away.open, esc, again: again.open, away: away.open };
+      out.cwf13 = { ok: !esc.open && esc.window && esc.hand === "pill" && esc.expanded === "false" && again.open && !away.open && away.expanded === "false", esc, again: again.open, away: { open: away.open, expanded: away.expanded } };
       out.cwf14 = { ok: byKey.open && !second.open && second.expanded === "false", second };
       out.cwf15 = { ok: !!hang && hang.below >= 0 && hang.below <= 16 && hang.tipAt && hang.inView, hang };
     } finally { await page.close(); }
@@ -538,6 +553,105 @@ const SCENES = {
       const esc = await pv(page, win);
       out.cwf9 = { ok: untouched === "1" && third === "2" && left === "1" && !!opened.bub && !esc.bub && esc.hand === "TEXTAREA:2",
         untouched, third, left, preview: opened.bub, esc: { bub: esc.bub, hand: esc.hand } };
+    } finally { await page.close(); }
+  },
+  /* cwf16: the token bubble never takes the margin from under the hand. */
+  async tk(browser, out) {
+    const page = await boot(browser, 1440, 900);
+    try {
+      await pick(page, cK);
+      const win = await winOf(page, cK), box = win + ' .mg-field>textarea[data-l="en"]';
+      /* the middle of the token's words in the box's mirror, which lays them out as the box does */
+      const at = (raw) => page.evaluate((sel, raw) => {
+        const ta = document.querySelector(sel), i = ta.value.indexOf(raw), m = ta.previousElementSibling;
+        const w = document.createTreeWalker(m, NodeFilter.SHOW_TEXT);
+        let n, k = 0, a = null, b = null;
+        while ((n = w.nextNode())) { const L = n.nodeValue.length; if (!a && i <= k + L) a = [n, i - k]; if (a && i + raw.length <= k + L) { b = [n, i + raw.length - k]; break; } k += L; }
+        const r = document.createRange(); r.setStart(a[0], a[1]); r.setEnd(b[0], b[1]);
+        const q = r.getClientRects()[0];
+        return { x: q.left + q.width / 2, y: q.top + q.height / 2 };
+      }, box, raw);
+      const look = () => page.evaluate((sel) => {
+        const ta = document.querySelector(sel), f = ta && ta.parentNode, mg = f && f.nextElementSibling && f.nextElementSibling.querySelector(":scope > .mg-bub");
+        const a = document.activeElement;
+        return { tk: !!document.querySelector("#tkBub"), marginShown: !!mg && getComputedStyle(mg).visibility === "visible",
+          hand: a && a.getAttribute ? a.getAttribute("data-act") || a.tagName : "" };
+      }, box);
+      /* an edit in English leaves Polish with its previous text: the margin's note says so, with its buttons, after the pause */
+      await page.mouse.move(5, 890); await sleep(300);
+      await page.focus(box);
+      await page.evaluate((sel) => { const t = document.querySelector(sel); t.setSelectionRange(t.value.length, t.value.length); }, box);
+      await page.keyboard.type(" Soon."); await sleep(1600); await frames(page, 3);
+      const btn = await page.evaluate((sel) => {
+        const f = document.querySelector(sel).parentNode, b = f.nextElementSibling && f.nextElementSibling.querySelector(".mg-bub button");
+        if (b) b.focus();
+        return b ? b.getAttribute("data-act") : null;
+      }, box);
+      const g = await at("{GREET}");
+      await page.mouse.move(g.x, g.y); await sleep(650); await frames(page, 3);
+      const held = await look();
+      await page.mouse.move(5, 890); await sleep(300);
+      await page.focus(box);
+      await page.mouse.move(g.x, g.y); await sleep(650); await frames(page, 3);
+      const inBox = await look();
+      out.cwf16 = { ok: !!btn && !held.tk && held.marginShown && held.hand === btn && inBox.tk, btn, held, inBox: inBox.tk, errs: page.__errs.slice(0, 2) };
+    } finally { await page.close(); }
+  },
+  /* cwf17: the token's bubble kept within its box at either edge. */
+  async tkedge(browser, out) {
+    const page = await boot(browser, 1440, 900);
+    try {
+      await pick(page, cK);
+      const win = await winOf(page, cK), box = win + ' .mg-field>textarea[data-l="en"]';
+      await page.mouse.move(5, 890);
+      await page.focus(box);
+      /* the box's words set so that {AGENT} ends the first line: the most filler words that keep it there, each read once the mirror
+         has drawn them; the box's right gutter, kept for its pill, set to nothing so the words run to its edge */
+      const set = async (k, j) => {
+        await page.evaluate((sel, k, j) => {
+          const ta = document.querySelector(sel);
+          [ta, ta.previousElementSibling].forEach((e) => { e.style.paddingRight = "0px"; });
+          ta.value = "{GREET} " + "berth ".repeat(k) + "a ".repeat(j) + "{AGENT} more words follow here.";
+          ta.dispatchEvent(new Event("input", { bubbles: true }));
+        }, box, k, j);
+        await frames(page, 2);
+        return page.evaluate((sel) => {
+          const ta = document.querySelector(sel), m = ta.previousElementSibling, i = ta.value.indexOf("{AGENT}"), w = document.createTreeWalker(m, NodeFilter.SHOW_TEXT);
+          let n, k = 0, a = null, b = null;
+          while ((n = w.nextNode())) { const L = n.nodeValue.length; if (!a && i <= k + L) a = [n, i - k]; if (a && i + 7 <= k + L) { b = [n, i + 7 - k]; break; } k += L; }
+          if (!a || !b) return null;
+          const r = document.createRange(); r.setStart(a[0], a[1]); r.setEnd(b[0], b[1]);
+          const q = r.getClientRects()[0];
+          return q ? { top: q.top, right: q.right } : null;
+        }, box);
+      };
+      const first = await set(0, 0), same = (r) => !!r && !!first && Math.abs(r.top - first.top) <= 2;
+      let best = 0, fine = 0;
+      for (let k = 1; k < 80; k++) { if (!same(await set(k, 0))) break; best = k; }
+      for (let j = 1; j < 12; j++) { if (!same(await set(best, j))) break; fine = j; }
+      const fit = { best, fine, end: Math.round(((await set(best, fine)) || {}).right || 0) };
+      await sleep(200); await frames(page, 3);
+      const one = async (raw) => {
+        await page.evaluate((sel, raw) => { const t = document.querySelector(sel), p = t.value.indexOf(raw) + 2; t.focus(); t.setSelectionRange(p, p); }, box, raw);
+        await page.keyboard.press("F1"); await sleep(150); await frames(page, 3);
+        const m = await page.evaluate((sel, raw) => {
+          const ta = document.querySelector(sel), b = document.querySelector("#tkBub"), tip = b && b.querySelector(":scope > .bub-tip");
+          if (!b || !tip) return null;
+          const i = ta.value.indexOf(raw), mr = ta.previousElementSibling, w = document.createTreeWalker(mr, NodeFilter.SHOW_TEXT);
+          let n, k = 0, a = null, e = null;
+          while ((n = w.nextNode())) { const L = n.nodeValue.length; if (!a && i <= k + L) a = [n, i - k]; if (a && i + raw.length <= k + L) { e = [n, i + raw.length - k]; break; } k += L; }
+          const rg = document.createRange(); rg.setStart(a[0], a[1]); rg.setEnd(e[0], e[1]);
+          const c = rg.getClientRects()[0], br = b.getBoundingClientRect(), xr = ta.getBoundingClientRect(), tr = tip.getBoundingClientRect();
+          const R = (x) => Math.round(x * 10) / 10;
+          return { bub: [R(br.left), R(br.right)], box: [R(xr.left), R(xr.right)], tip: R(tr.left + tr.width / 2), chip: R(c.left + c.width / 2),
+            shown: getComputedStyle(b).visibility === "visible" && b.classList.contains("mg-on") };
+        }, box, raw);
+        await page.keyboard.press("Escape"); await sleep(100);
+        return m;
+      };
+      const left = await one("{GREET}"), right = await one("{AGENT}");
+      const inside = (m) => !!m && m.shown && m.bub[0] >= m.box[0] - 0.5 && m.bub[1] <= m.box[1] + 0.5 && Math.abs(m.tip - m.chip) <= 2;
+      out.cwf17 = { ok: fit.best > 0 && inside(left) && inside(right), fit, left, right };
     } finally { await page.close(); }
   },
   async adv(browser, out) {
@@ -585,6 +699,8 @@ const LEGS = {
   cwf13: ["asked", "Escape puts the opened bubble away, the window standing and the hand on the pill; a press elsewhere puts it away"],
   cwf14: ["asked", "a second press of the pill puts the opened bubble away"],
   cwf9: ["two", "findings in the second and third replies: one bubble, under the second untouched, the third in hand, the second once the hand leaves; Escape in the reply the preview hangs from leaves the caret there"],
+  cwf16: ["tk", "the hand on a button of the box's margin, a rest on a token opens no token bubble, the margin shown and the hand on its button; with the hand in the box the same rest opens it"],
+  cwf17: ["tkedge", "a token's bubble opened on a token at the box's left edge and on one ending a line at its right edge stands within the box side to side, its tip over the token's middle"],
   cwf5: ["adv", "Advanced open on a plain card is no taller than the desk's own Advanced for the same card at the same width"],
 };
 

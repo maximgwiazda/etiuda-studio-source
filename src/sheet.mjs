@@ -68,12 +68,13 @@ function patchFromSheet(draft, inc, ctx) {
   (incoming.cards || []).forEach((ic, i) => {
     const row = inc.rowNumbers[i];
     const mine = !ctx.minted.has(ic.id);
+    const own = mine ? String(inc.ownIds[i] || "").replace(/_/g, "-") : null;
     if (mine) {
-      const own = String(inc.ownIds[i] || "").replace(/_/g, "-");
       if (ownSeen.has(own)) { notes.push({ row, kind: "twice", id: own }); return; }
       ownSeen.add(own);
     }
-    const card = byId.get(ic.id);
+    /* By the id the row wrote: the importer renames a repeated id (X to X-2), and the rename can be another row's card. */
+    const card = byId.get(mine ? own : ic.id); /* plant:sheet-own-id */
     if (card && mine) {
       seen.add(card.id);
       let did = false;
@@ -132,7 +133,7 @@ function sheetDiff(draft, patched, F) {
   const d = diffCatalogs(draft, patched, F.canonical, { values: true });
   const cuts = [];
   const all = diffLines(d, { values: true, width: 70, cuts });
-  const keep = all.map(l => !/^added   card /.test(l));
+  const keep = all.map(l => !/^added   reply /.test(l));
   const lines = all.filter((l, i) => keep[i]);
   return { same: d.same, lines, rows: diffRows(lines, cuts.filter((c, i) => keep[i])) };
 }

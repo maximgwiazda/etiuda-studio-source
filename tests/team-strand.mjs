@@ -219,13 +219,13 @@ async function main() {
     });
     P.paintProjectSettings();
     const before = mainHtml();
-    check(/the Etiuda relay/.test(before) && /data-act="team-catalog-leave"/.test(before),
+    check(/Etiuda(?:'|&#39;)s servers/.test(before) && /data-act="team-catalog-leave"/.test(before),
       id + " before the press, Catalog details names the relay and offers taking off");
     await P.ACTS["team-catalog-leave"](attr({ "data-dir": dir, "data-team": teamId, "data-cat": catId }));
     await P.ACTS["do-team-catalog-leave"]();
     const after = mainHtml();
     check(!/Part way off/.test(after), id + " after taking off, no Part way off remains");
-    check(!/Writes to/.test(after) && !/the Etiuda relay/.test(after),
+    check(!/Writes to/.test(after) && !/Etiuda(?:'|&#39;)s servers/.test(after),
       id + " after taking off, Catalog details has no Writes to row (was: it read no folder chosen yet)");
     if (second) check(!/also carries/.test(after), id + " the other catalog is not still named as carried from a stale row");
     await P.ACTS.publish();
@@ -375,20 +375,20 @@ async function main() {
     const tf = Store.teamsFile(ud);
     const lead = { keyId: "studio-lantern", public: "ab".repeat(32) };
     Store.keepFollowing(tf, vault, teamId, {
-      channel: "relay", relay: { rt: "ab".repeat(16), url: Relay.RELAY_URL }, member: "k-" + crypto.randomBytes(8).toString("hex"),
+      relay: { rt: "ab".repeat(16), url: Relay.RELAY_URL }, member: "k-" + crypto.randomBytes(8).toString("hex"),
       leadName: "Lantern lead",
     }, { lead, chain: [], keys: {} });
     Store.markFollowing(tf, teamId, "following");
     const mirror = Member.followMirror(tf, teamId);
     fs.mkdirSync(mirror, { recursive: true });
-    fs.writeFileSync(path.join(mirror, "etiuda-team.json"), JSON.stringify({ id: teamId, catalogs: ["c-wick"] }) + NL);
+    fs.writeFileSync(path.join(mirror, "etiuda-team.json"), JSON.stringify({ id: teamId, catalogs: ["c-wick"], channel: { kind: "relay", rt: "ab".repeat(16), url: Relay.RELAY_URL } }) + NL);
     const view = Member.followView(tf, vault);
     check(!!view && view.state === "following" && Array.isArray(view.catalogs) && view.catalogs.length === 0
       && Array.isArray(view.pending) && view.pending.length === 1 && view.pending[0] === "c-wick",
       "974c12d a catalog the team lists and has not published is pending, and catalogs stays the editions");
     const home = loadPage({ api: {}, uiLang: "en" });
     home.page.S.follow = {
-      state: "following", leadName: "Lantern lead", channel: "relay", catalogs: [], pending: ["c-wick"],
+      state: "following", leadName: "Lantern lead", catalogs: [], pending: ["c-wick"],
     };
     const html = home.page.followedRowHtml();
     check(textOf(html).indexOf(WAITING) >= 0 && /data-waiting-edition/.test(html),

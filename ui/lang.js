@@ -74,10 +74,13 @@
     "The catalog for {TEAM} has arrived.": "Katalog zespołu {TEAM} dotarł.",
     /* A newer revision of the moved team's catalog left out, the catalog here having been changed: the copywriter's words. */
     "A newer revision came from a team member's computer after the catalog was changed here, so it was not taken in.":
-      "Z komputera członka zespołu przyszła nowsza wersja katalogu, ale katalog zmieniono już tutaj, więc jej nie przyjęto.",
+      "Z komputera członka zespołu przyszło nowsze wydanie katalogu, ale katalog zmieniono już tutaj, więc go nie przyjęto.",
     "Revision {REV} came from a team member's computer after revision {HERE} was published here, so it was not taken in.":
       "Z komputera członka zespołu przyszła wersja {REV}, ale tutaj opublikowano już wersję {HERE}, więc nie została przyjęta.",
     "Add as a separate catalog": "Dodaj jako osobny katalog",
+    "This team has a new team leader": "Ten zespół ma nowego lidera",
+    "{NEW} has led this team since {DATE}. The catalog stays here, but no longer reaches the team.":
+      "Od {DATE} liderem tego zespołu jest {NEW}. Katalog zostaje w Studiu, ale nie trafia już do zespołu.",
     "{TEAM} has a new team leader": "Zespół {TEAM} ma nowego lidera",
     "The members of {TEAM} are waiting for the licence service to accept the team. If this lasts, the licence owner or the organisation's IT can check that this account still holds a team leader seat.":
       "Członkowie zespołu czekają, aż usługa licencji przyjmie zespół. Zespół: {TEAM}. Jeśli trwa to długo, właściciel licencji lub dział IT organizacji może sprawdzić, czy to konto nadal ma miejsce lidera zespołu.",
@@ -94,8 +97,8 @@
     "Team members are waiting to join, and this Studio cannot let them in while its licence is paused. Signing in with an account that holds a licence, from the Menu, under Settings, then Account, ends the pause, and they are let in by themselves.": "Członkowie zespołu czekają na dołączenie, ale to Studio nie może ich wpuścić, dopóki jego licencja jest wstrzymana. Zalogowanie się kontem z licencją, z menu, w Ustawieniach, w części Konto, kończy wstrzymanie, a oni dołączą sami.",
 
     /* F5 and F9, the copywriter's (ffffa87c and 56e3a11d) */
-    "This catalog has no cards yet, so the import comes into it rather than making a new catalog, and its rows go straight in rather than waiting in Proposals.":
-      "Ten katalog nie ma jeszcze kart, więc import trafi do niego, zamiast tworzyć nowy katalog, a wiersze od razu do niego wejdą, zamiast czekać w Propozycjach.",
+    "This catalog has no replies yet, so the import comes into it rather than making a new catalog, and its rows go straight in rather than waiting in Review.":
+      "Ten katalog nie ma jeszcze odpowiedzi, więc import trafi do niego, zamiast tworzyć nowy katalog, a wiersze od razu do niego wejdą, zamiast czekać w części Do przejrzenia.",
 
     /* The relative clock, `ago()`. */
     "a moment ago": "przed chwilą",
@@ -129,19 +132,32 @@
     "Search catalogs": "Szukaj katalogów",
     "The earlier list of changes could not be read. A copy is kept at {FILE}. A new list starts here, and earlier changes can no longer be undone.": "Nie udało się odczytać wcześniejszej listy zmian. Jej kopia jest w pliku {FILE}. Tutaj zaczyna się nowa lista, a wcześniejszych zmian nie można już cofnąć.",
     "The list of changes could not be read, nor a copy of it written, so changes to this catalog are not being listed here and cannot be undone. The catalog itself saves as usual.": "Nie udało się odczytać listy zmian ani zapisać jej kopii, więc zmiany w tym katalogu nie trafiają teraz na tę listę i nie można ich cofnąć. Sam katalog zapisuje się jak zwykle.",
+    "The list of changes is incomplete. Every change is saved, but those missing from the list cannot be undone from there.": "Lista zmian jest niepełna. Wszystkie zmiany są zapisane, ale tych, których na niej brakuje, nie można z niej cofnąć.",
+    "The draft goes back to how it was before the restore, so every later change is dropped, whether or not it is on this list.": "Szkic wróci do stanu sprzed przywrócenia, więc wszystkie późniejsze zmiany zostaną odrzucone, także te, których nie ma na tej liście.",
+    "the draft holds later changes that would be dropped too, so the restore was not undone": "szkic zawiera późniejsze zmiany, które też zostałyby odrzucone, więc przywrócenia nie cofnięto",
     "Open a catalog file…": "Otwórz plik katalogu…",
     "Open a catalog file": "Otwórz plik katalogu",
     "Change catalogs folder…": "Zmień folder katalogów…",
     "Change catalogs folder": "Zmień folder katalogów",
     "New catalog": "Nowy katalog",
     "Close catalog": "Zamknij katalog",
-    "Search cards, intents and categories": "Szukaj kart, intencji i kategorii",
+    /* What the bar says on each catalog page, and what a page says when its words find nothing: the designer's words. */
+    "Search replies": "Szukaj odpowiedzi",
+    "Search scenarios": "Szukaj sytuacji",
+    "Search categories": "Szukaj kategorii",
+    "Search replies by title": "Szukaj odpowiedzi po tytule",
+    "Search variables": "Szukaj zmiennych",
+    "No variable matches this search.": "Żadna zmienna nie pasuje do tego wyszukiwania.",
+    "Search what waits": "Szukaj wśród oczekujących",
+    "Nothing that waits matches this search.": "Nic z\u00a0oczekujących nie pasuje do tego wyszukiwania.",
+    "Search revisions": "Szukaj wydań",
+    "No revision matches this search.": "Żadne wydanie nie pasuje do tego wyszukiwania.",
+    "Search statistics": "Szukaj w\u00a0Statystykach",
+    "Nothing in Statistics matches this search.": "Nic w\u00a0Statystykach nie pasuje do tego wyszukiwania.",
     "All": "Wszystkie",
     "Published": "Opublikowane",
     "Read by a team": "Czytane przez zespół",
     "Start": "Na początek",
-    "Errors": "Błędy",
-    "Warnings": "Ostrzeżenia",
     "Import a file": "Importuj plik",
     /* THE CHROME ROW'S DOOR, REWORDED (board 539, frame B). The designer measured the faithful
        Polish, "Importuj do tego projektu", overflowing the row by 14px at the ruled 546px
@@ -149,10 +165,10 @@
        and the button sits in that project's own chrome row - so it goes and the label fits. */
     "Import into this catalog": "Importuj do katalogu",
     /* The copywriter's words, 1c1fef45 (board 955, condition 9): a project folder inside a synced cloud folder. */
-    "This folder is inside {CLOUD}, and its syncing can lose what Studio writes here. The catalog is safer on this computer's own disk, with only the team's shared folder in {CLOUD}.":
-      "Ten folder leży w usłudze {CLOUD}, a jej synchronizacja może zgubić to, co Studio tu zapisuje. Katalog jest bezpieczniejszy na dysku tego komputera, a w tej usłudze wystarczy trzymać wspólny folder zespołu.",
-    "This folder is inside a synced cloud folder, and its syncing can lose what Studio writes here. The catalog is safer on this computer's own disk, with only the team's shared folder synced.":
-      "Ten folder leży w folderze synchronizowanym z chmurą, a synchronizacja może zgubić to, co Studio tu zapisuje. Katalog jest bezpieczniejszy na dysku tego komputera, a synchronizować wystarczy wspólny folder zespołu.",
+    "This folder is inside {CLOUD}, and its syncing can lose what Studio writes here. The catalog is safer on this computer's own disk.":
+      "Ten folder leży w usłudze {CLOUD}, a jej synchronizacja może zgubić to, co Studio tu zapisuje. Katalog jest bezpieczniejszy na dysku tego komputera.",
+    "This folder is inside a synced cloud folder, and its syncing can lose what Studio writes here. The catalog is safer on this computer's own disk.":
+      "Ten folder leży w folderze synchronizowanym z chmurą, a synchronizacja może zgubić to, co Studio tu zapisuje. Katalog jest bezpieczniejszy na dysku tego komputera.",
     /* A draft, the copywriter's to replace. */
     "Choose a file": "Wybierz plik",
     /* The copywriter's words, board 956. The hint names a heading because the paste
@@ -160,9 +176,9 @@
     "Paste text": "Wklej tekst",
     "Replies to bring in": "Odpowiedzi do zaimportowania",
     /* S2: paste splitter rule */
-    "Paste replies from OneNote, Word, Google Docs or any text file. Each heading starts a new card, and blank lines stay inside it; in text with no headings, a blank line starts a new card. Each card's first line becomes its title.": "Można tu wkleić odpowiedzi z OneNote, Worda, Dokumentów Google albo dowolnego pliku tekstowego. Każdy nagłówek zaczyna nową kartę, a puste linie zostają w jej treści; w tekście bez nagłówków nową kartę zaczyna pusta linia. Pierwsza linia każdej karty staje się jej tytułem.",
-    "Split into cards": "Podziel na karty",
-    "Split into cards opens once text is pasted above.": "Podział na karty będzie możliwy, gdy powyżej pojawi się wklejony tekst.",
+    "Paste replies from OneNote, Word, Google Docs or any text file. Each heading starts a new reply, and blank lines stay inside it; in text with no headings, a blank line starts a new reply. Each reply's first line becomes its title.": "Można tu wkleić odpowiedzi z OneNote, Worda, Dokumentów Google albo dowolnego pliku tekstowego. Każdy nagłówek zaczyna nową odpowiedź, a puste linie zostają w jej treści; w tekście bez nagłówków nową odpowiedź zaczyna pusta linia. Pierwsza linia każdej odpowiedzi staje się jej tytułem.",
+    "Split into replies": "Podziel na odpowiedzi",
+    "Split into replies opens once text is pasted above.": "Podział na odpowiedzi będzie możliwy, gdy powyżej pojawi się wklejony tekst.",
     "Replies found: {N}": "Znalezione odpowiedzi: {N}",
     "Replies found: {N} ({LANGS})": "Znalezione odpowiedzi: {N} ({LANGS})",
     "Next: where it lands": "Dalej: gdzie trafia",
@@ -175,18 +191,15 @@
 
     /* The rail. */
     "The catalog": "Katalog",
-    "Cards": "Karty",
-    "Intents": "Intencje",
+    "Replies": "Odpowiedzi",
+    "Scenarios": "Sytuacje",
     "Categories": "Kategorie",
     "Work on it": "Praca nad katalogiem",
     "Import": "Import",
-    "Proposals": "Propozycje",
     "Archive": "Archiwum",
     "{N} rev": "{N} wersja",
     "{N} revs": "{N} wersji",
     /* The status bar's arrival line counts FILES with a row still waiting. */
-    "{N} file": "{N} plik",
-    "{N} files": "{N} plików",
 
     /* THE REVIEW DISC'S TITLE IS A HEAD LABEL BEHIND A COLON, the count after it bare, as the review door counts. */
     "Review: {WAITING}": "Do przejrzenia: {WAITING}",
@@ -194,12 +207,11 @@
     /* The project list. */
     "A catalog is one folder on disk: its draft, its published revisions and its details.":
       "Katalog to jeden folder na dysku: szkic, opublikowane wydania i szczegóły katalogu.",
-    "Written to": "Miejsce zapisu",
     "never published": "jeszcze nie opublikowano",
     "no folder chosen yet": "nie wybrano jeszcze folderu",
     /* Statistics, in place of the line above, and only there. The copywriter. */
     "Statistics counts what team members' desks report through the team. Once the catalog is on a team, the counting period appears here, and the figures with the first answers.":
-      "Statystyki zliczają to, co stanowiska członków zespołu przekazują przez zespół. Gdy katalog trafi do zespołu, pojawi się tu okres liczenia, a liczby wraz z pierwszymi odpowiedziami.",
+      "Statystyki zliczają to, co stanowiska członków zespołu przekazują przez zespół. Gdy katalog trafi do zespołu, pojawi się tu okres liczenia, a liczby wraz z pierwszymi danymi od członków zespołu.",
     /* The empty Team screen's second line (board 976, item 8). */
     "Open": "Otwórz",
 
@@ -209,7 +221,7 @@
       "Folderu {DIR} jeszcze nie ma; utworzy go pierwszy nowy katalog.",
 
     /* The cards table. */
-    "Card": "Karta",
+    "Reply": "Odpowiedź",
     /* The statistics lists head the identifier Id (board 976, item 9). The sheet upper-cases
        every head, so the eye reads ID. The copywriter's brief did not name this word; the
        handoff did, and both languages use the same letters. */
@@ -217,19 +229,20 @@
     "Category": "Kategoria",
     "English": "Angielski",
     "Polish": "Polski",
-    "Intent": "Intencja",
+    "Scenario": "Sytuacja",
+    "Scenario, instrumental": "Sytuacja, narzędnik",
     /* THE KEYWORD BOX AND ITS ONE SENTENCE (board 597). The engine paints no sentence about
        what a bag is for, so there was nothing to borrow from the pin; the label is this seat's
        draft, which the copywriter kept, and the sentence is hers (board 744). */
     "Keywords": "Słowa kluczowe",
-    "Keywords are a place for words somebody might search for that the card's own text does not contain. A word already in the title or the text is found without them.":
-      "Tu wpisuje się słowa, którymi ktoś może szukać tej karty, a których nie ma w jej tytule ani treści. Słów z tytułu i treści nie trzeba powtarzać.",
+    "Keywords are a place for words somebody might search for that the reply's own text does not contain. A word already in the title or the text is found without them.":
+      "Tu wpisuje się słowa, którymi ktoś może szukać tej odpowiedzi, a których nie ma w jej tytule ani treści. Słów z tytułu i treści nie trzeba powtarzać.",
     "Who": "Kto",
     "Last edit": "Ostatnia zmiana",
     "full": "jest",
     "empty": "brak",
-    "{N} card": "{N} karta",
-    "{N} cards": "{N} kart",
+    "{N} reply": "{N} odpowiedź",
+    "{N} replies": "{N} odpowiedzi",
     "{N} part": "{N} część",
     "{N} parts": "{N} części",
     /* THE AWAITING STATE ON THE CARDS SCREEN (board 544). The language arrives as its CODE
@@ -243,14 +256,10 @@
 
     /* The lint list. */
     "What the checks found": "Co wykazała kontrola",
-    "Run on open, on import, and again before you publish. Jump goes to the card with the finding still on screen.":
-      "Kontrola działa przy otwarciu katalogu, po imporcie i jeszcze raz przed publikacją. Przycisk Przejdź do karty otwiera kartę, a uwaga zostaje przy niej na ekranie.",
     "What is wrong": "Co jest nie tak",
-    "Where": "Gdzie",
-    "Why it fired": "Dlaczego się pojawiła",
     "Error": "Błąd",
     "Warning": "Ostrzeżenie",
-    "Jump to it": "Przejdź do karty",
+    "Jump to it": "Przejdź do odpowiedzi",
     "Publishing with them needs a note saying why, and the note is kept in the archive.":
       "Publikacja mimo nich wymaga notatki z uzasadnieniem, a notatka zostaje w archiwum.",
     /* THE LIST'S THIRD KIND (board 544). `Czeka` is the third severity's pill beside Błąd and
@@ -260,7 +269,6 @@
        written yet is a state - and it is the same sentence the wizard's pane says. */
     "Awaiting": "Czeka",
     "the whole catalog": "cały katalog",
-    "Show the cards": "Pokaż te karty",
     "It is a state, not a fault: the draft publishes as it stands, and the count travels with it.":
       "To stan, a nie błąd: szkic można opublikować w obecnej postaci, a ta liczba zostanie w nim"
       + " zapisana.",
@@ -273,6 +281,12 @@
       "Każde stanowisko, które czyta ten folder, dostanie propozycję tego wydania, a u nikogo nic się nie zmieni, dopóki jej nie przyjmie.",
     "The checks ran a moment ago, on the draft.":
       "Kontrola szkicu odbyła się przed chwilą.",
+    /* Said in the landed bubble only when the edition went out and the catalog's own record could not take it; the designer's words. */
+    "The catalog's own record could not be updated, so Studio still shows the previous revision and date. Desks receive this one as usual, nothing is lost, and the next publish puts the record right.":
+      "Nie udało się zaktualizować zapisu w katalogu, więc Studio nadal pokazuje poprzednie wydanie i datę. Stanowiska dostają to wydanie jak zwykle, nic nie zginęło, a następna publikacja poprawi zapis.",
+    /* Said with the counts only when Publish found the catalog changed while the cover was open; the designer's words. */
+    "The catalog changed while this was open, so nothing was published. The counts show it as it is now, and Confirm publishes it as it stands.":
+      "Katalog zmienił się, gdy to okno było otwarte, więc nic nie opublikowano. Liczby pokazują jego obecny stan, a Potwierdź opublikuje go w tej postaci.",
     /* WHAT THE DRAFT IS AWAITING, IN ITS TWO SHAPES (board 538, the copywriter's pass).
        `langName()` hands {LANG} over nominative and capitalised - Angielski, Polski, or an
        unknown code in capitals - so it cannot inflect inside a clause: Polish takes it as a
@@ -284,35 +298,32 @@
     "Awaiting its {LANG} text on {CARDS}.":
       "{LANG}: tekst jeszcze do uzupełnienia, {CARDS}.",
     "Awaiting its {LANG} text.": "{LANG}: tekst jeszcze do uzupełnienia.",
-    "Publish with the warnings unfixed": "Publikuj mimo ostrzeżeń",
     "Rev": "Wersja",
     "rev {a} becomes rev {b}": "wersja {a} zmieni się na {b}",
-    "The last publish was {when}.": "Ostatnia publikacja: {when}.",
     "Revision": "Wydanie",
     "Stamped for you. A second publish today would be {edition}.":
       "Nadawane automatycznie. Druga publikacja tego samego dnia dostanie {edition}.",
     "Notes": "Notatki",
-    "What changed in this rev": "Co zmieniło się w tej wersji",
     /* Polish 03, item 9: the label of the note publishing over errors needs. Placeholder Polish
        for the copywriter. */
     "Why these can go out as they are": "Dlaczego mogą wyjść w tej postaci",
-    "Kept in the archive beside the file, and readable there forever.":
-      "Zostają w archiwum obok pliku, na stałe.",
     /* The lead's note for an edition (C08, 2026-10-04). Placeholder Polish for the copywriter,
        written with the English, which is hers to replace as well. */
     "Note for this revision": "Notatka do tego wydania",
     "What the agents should know about this revision": "Co agenci powinni wiedzieć o tym wydaniu",
-    "Shown to each agent when the file is offered, in their language where you wrote one. Leave it empty to send none.":
-      "Pokazywana każdemu agentowi, gdy plik jest proponowany, w jego języku, jeśli taka wersja została napisana. Zostaw puste, żeby nic nie wysyłać.",
+    "Shown to each agent when the revision loads, in their language where there is one, and kept in the archive.":
+      "Pokazywana każdemu członkowi zespołu po wczytaniu wydania, w jego języku, o ile notatkę w nim napisano, i zachowywana w archiwum.",
     "Writes to": "Miejsce zapisu",
     "File name": "Nazwa pliku",
     "Every desk will list the catalog under this name.":
       "Pod tą nazwą katalog pojawi się na każdym stanowisku.",
-    "Each one offers the file to the person at it; none loads it on its own.":
-      "Każde stanowisko zaproponuje plik osobie, która przy nim pracuje; żadne nie wczyta go samo.",
-    "a copy of rev {n} in the catalog's archive": "kopia wersji {n} w archiwum katalogu",
+    "Every desk on the team loads this revision by itself, between conversations. Any other desk that reads the folder asks first.":
+      "Każde stanowisko w zespole samo wczyta to wydanie, między rozmowami. Inne stanowiska, które czytają ten folder, najpierw o to zapytają.",
+    "Computers on the team: {N}. Each loads the revision between conversations, never during one.":
+      "Komputery w zespole: {N}. Każdy wczyta wydanie między rozmowami, nigdy w trakcie rozmowy.",
+    "Computers on the team: {N}. Each offers the revision to the person at it; none takes it by itself.":
+      "Komputery w zespole: {N}. Każdy proponuje wydanie osobie, która przy nim pracuje; żaden nie przyjmuje go sam.",
     "Cancel": "Anuluj",
-    "Publish rev {n}": "Opublikuj wersję {n}",
     "{N} error": "{N} błąd",
     "{N} errors": "{N} błędów",
     "{N} warning": "{N} ostrzeżenie",
@@ -321,57 +332,63 @@
     /* THE PRESS, the Publishing window: its words are the designer's placeholders and
        the Polish is the engineer's, written from what each line is for; both are the copywriter's to replace. */
     "Second today": "Druga tego dnia",
-    "{N} card changed": "{N} karta zmieniona",
-    "{N} cards changed": "{N} kart zmienionych",
-    "{N} card retired": "{N} karta wycofana",
-    "{N} cards retired": "{N} kart wycofanych",
-    "{N} card as in rev {REV}": "{N} karta jak w wer. {REV}",
-    "{N} cards as in rev {REV}": "{N} kart jak w wer. {REV}",
-    "{N} card goes out in rev {REV}": "{N} karta wychodzi w wer. {REV}",
-    "{N} cards go out in rev {REV}": "{N} kart wychodzi w wer. {REV}",
-    "{N} card, new": "{N} karta, nowa",
-    "{N} cards, every one new": "{N} kart, wszystkie nowe",
+    "{N} reply changed": "{N} odpowiedź zmieniona",
+    "{N} replies changed": "{N} odpowiedzi zmienionych",
+    "{N} reply retired": "{N} odpowiedź wycofana",
+    "{N} replies retired": "{N} odpowiedzi wycofanych",
+    "{N} reply as in rev {REV}": "{N} odpowiedź jak w wer. {REV}",
+    "{N} replies as in rev {REV}": "{N} odpowiedzi jak w wer. {REV}",
+    "{N} reply goes out in rev {REV}": "{N} odpowiedź wychodzi w wer. {REV}",
+    "{N} replies go out in rev {REV}": "{N} odpowiedzi wychodzi w wer. {REV}",
+    "{N} reply, new": "{N} odpowiedź, nowa",
+    "{N} replies, every one new": "{N} odpowiedzi, wszystkie nowe",
     "The first revision of {name}": "Pierwsze wydanie katalogu {name}",
     "Since rev {REV}: nothing yet": "Od wer. {REV}: jeszcze nic",
-    "Checks": "Kontrola",
+    "Findings": "Usterki",
+    "Before publishing": "Przed publikacją",
     "{A} of {B}": "{A} z {B}",
-    "Every card has its text in each language.": "Każda karta ma tekst we wszystkich językach.",
+    "Every reply has its text in each language.": "Każda odpowiedź ma treść we wszystkich językach.",
     "The name every desk lists it under, fixed by the first publish.":
       "Pod tą nazwą katalog widnieje na każdym stanowisku; ustaliła ją pierwsza publikacja.",
-    "Sealed for the team: only an admitted team member can open it.":
-      "Zapieczętowane dla zespołu: otworzy je tylko przyjęty członek zespołu.", /* plant:txrw-rw1-4 */
-    "for the archive": "do archiwum",
+    /* plant:txrw-rw1-4 stood on the seal's line of the publish window, which is gone; the mark stays until the plant guard has a
+       way to retire one. */
     "Where it goes": "Dokąd trafia",
-    "{N} team member admitted reads this folder.": "Przyjęci członkowie zespołu czytający ten folder:\u00a0{N}.",
-    "{N} team members admitted read this folder.": "Przyjęci członkowie zespołu czytający ten folder:\u00a0{N}.",
+    "Computers on the team: {N}": "Komputery w zespole: {N}",
     "{N} more is named and not admitted yet.": "{N} kolejne jest nazwane, ale jeszcze nieprzyjęte.",
     "{N} more are named and not admitted yet.": "{N} kolejnych jest nazwanych, ale jeszcze nieprzyjętych.",
-    "Enter publishes; Esc goes back to the cards.": "Enter publikuje, Esc wraca do kart.",
+    "Enter publishes; Esc goes back to the replies.": "Enter publikuje, Esc wraca do odpowiedzi.",
+    /* The foot of a cover an old variable stops, which offers no Confirm for Enter to press. */
+    "Esc goes back to the replies.": "Esc wraca do odpowiedzi.",
     "Publishing rev {n}": "Publikowanie wersji {n}",
-    "Any desk": "Każde stanowisko",
-    "not admitted": "nieprzyjęte",
-    "reads this folder": "czyta ten folder",
-    "has rev {REV}": "ma wer. {REV}",
-    "offers rev {REV}": "proponuje wer. {REV}",
-    "cannot open rev {REV}": "nie otworzy wer. {REV}",
-    "has the new revision": "ma nowe wydanie",
-    "named, not admitted": "nazwane, nieprzyjęte",
+    "Any computer": "Każdy komputer",
     "nothing yet": "jeszcze nic",
-    "nothing published yet": "jeszcze nic nie opublikowano",
-    "{FILE}, rev {REV}": "{FILE}, wer. {REV}",
-    /* The copywriter's words */
-    /* The copywriter's words */
-    "Each running desk takes the file once the relay has it and offers it to the person at it; a desk that is closed finds it when it next starts.":
-      "Każde włączone stanowisko weźmie plik, gdy tylko dotrze on do przekaźnika, i zaproponuje go osobie, która przy nim pracuje; wyłączone znajdzie go przy następnym uruchomieniu.",
-    "Rev {N} is in the folder.": "Wersja {N} jest już w folderze",
+    /* The designer's words: the title after a publish, by where the revision is. */
+    "Revision {N} is published.": "Wersja {N} została opublikowana.",
+    "Revision {N} is being sent.": "Wersja {N} jest wysyłana.",
+    "Revision {N} is saved, not yet sent.": "Wersja {N} jest zapisana, jeszcze niewysłana.",
     /* The copywriter's words */
     "The folder already held revision {N} of this catalog, newer than this project's, so this one went out above it.":
       "W folderze była już wersja {N} tego katalogu, nowsza niż w tym projekcie, więc to wydanie wyszło z wyższym numerem.",
+    /* The designer's words: a newer revision the team holds, said in the publish window, and its mark in the Archive. */
+    "The team already has revision {NEW}, published from another computer. This draft was made from revision {OLD}, so publishing it removes any changes made since then that were not restored.":
+      "Zespół ma już wersję {NEW}, opublikowaną z innego komputera. Ten szkic powstał z wersji {OLD}, więc jego publikacja usunie wprowadzone od tamtej pory zmiany, których nie przywrócono.",
+    "To keep them, restore them from revision {NEW} in the Archive first.":
+      "Aby je zachować, należy najpierw przywrócić je z wersji {NEW} w Archiwum.",
+    "Revision {NEW} cannot be opened on this computer yet, so its changes cannot be brought into this draft for now.":
+      "Wersji {NEW} nie można jeszcze otworzyć na tym komputerze, więc jej zmian nie da się na razie przenieść do szkicu.",
+    "The team already has revision {NEW}, published from another computer. Publishing this draft replaces it and removes any of its changes that were not restored.":
+      "Zespół ma już wersję {NEW}, opublikowaną z innego komputera. Publikacja tego szkicu zastąpi ją i usunie te z jej zmian, których nie przywrócono.",
+    "Published from another computer": "Opublikowano z innego komputera",
+    "Revision {N} from this computer was not sent, because the team already had a revision {N} from another computer. Both are in the Archive: this computer's is marked “Not sent to the team”, the other's “Published from another computer”. Publishing the draft makes revision {NEXT} with what the draft holds now, so anything in either revision that is not in the draft will not reach the team. To keep it, restore it from the Archive first.":
+      "Wersja {N} z tego komputera nie została wysłana, ponieważ zespół miał już wersję {N} z innego komputera. Obie są w Archiwum: wersja z tego komputera jest oznaczona „Nie wysłano do zespołu”, a wersja z innego „Opublikowano z innego komputera”. Publikacja szkicu utworzy wersję {NEXT} z tym, co szkic zawiera teraz, więc to, czego w nim nie ma, a było w którejś z tych wersji, nie trafi do zespołu. Aby to zachować, należy najpierw przywrócić to z Archiwum.",
+    "Not sent to the team": "Nie wysłano do zespołu",
+    "No note was added to this revision.": "Do tego wydania nie dodano notatki.",
+    "Every computer on the team loads this revision by itself, between conversations. One that is not using this catalog yet asks first.":
+      "Każdy komputer w zespole sam wczyta to wydanie, między rozmowami. Komputer, na którym ten katalog nie jest jeszcze używany, najpierw o to zapyta.",
+    "Every computer on the team is offered this revision, and nothing changes for anyone until they accept it.":
+      "Każdy komputer w zespole dostanie propozycję tego wydania, a u nikogo nic się nie zmieni, dopóki jej nie przyjmie.",
+    "The team has another revision": "Zespół ma inne wydanie",
     "Revision {EDITION}.": "Wydanie {EDITION}.",
-    "Revision published. The team receives it shortly.": "Wersja opublikowana. Zespół otrzyma ją wkrótce.",
-    /* The copywriter's words */
-    "Studio could not connect. The revision is saved and sent within a few minutes.":
-      "Studio nie mogło się połączyć. Wersja jest zapisana i zostanie wysłana w ciągu kilku minut.",
     "Open the archive": "Otwórz archiwum",
 
     /* ---- THE COPYWRITER'S WORDS, SECOND PASS -------------------------------------------------
@@ -392,6 +409,7 @@
     /* Kept as a pair though the two sides are the same string, so a language wanting another
        order has somewhere to say so. */
     "{ROWS}, {COLS}, {ENC}": "{ROWS}, {COLS}, {ENC}",
+    "{ROWS}, {COLS}": "{ROWS}, {COLS}",
     /* And the same for a file the reader found one column in: the rail says what the READER
        found, not the shape of the table derived from it (642). */
     "{CELLS}, {ENC}": "{CELLS}, {ENC}",
@@ -399,8 +417,7 @@
     "Next opens once a column holds the text.":
       "Przejście dalej będzie możliwe, gdy któraś kolumna będzie zawierać tekst.",
     "Next: land it as a draft": "Dalej: zapisz jako szkic",
-    "Go to the cards": "Przejdź do kart",
-    "Open the checks": "Otwórz wyniki kontroli",
+    "Go to the replies": "Przejdź do odpowiedzi",
 
     /* The wizard's first cover, the columns. */
     /* NO FINITE VERB AFTER THE COUNT: 3 kolumny nie należą against 5 kolumn nie należy, and
@@ -478,7 +495,7 @@
     "{CARDS} awaiting {LANG}": "{LANG} do uzupełnienia: {CARDS}",
     /* The count is dropped: Polish wants the genitive after pierwsze z and C() gives the
        nominative. It costs nothing, because {CARDS} is already at the head of this cover. */
-    "The first of the {CARDS}, as they landed": "Pierwsze karty, tak jak zostały zapisane",
+    "The first of the {CARDS}, as they landed": "Pierwsze odpowiedzi, tak jak zostały zapisane",
     "The draft lives in Studio only. It becomes a revision the desks can read when you publish it.":
       "Szkic istnieje tylko w Studiu. Stanowiska mogą go czytać dopiero po publikacji.",
 
@@ -498,8 +515,8 @@
     "{N} uses": "{N} użyć",
     "{N} category": "{N} kategoria",
     "{N} categories": "{N} kategorii",
-    "{N} intent": "{N} intencja",
-    "{N} intents": "{N} intencji",
+    "{N} scenario": "{N} sytuacja",
+    "{N} scenarios": "{N} sytuacji",
     "{N} field": "{N} pole",
     "{N} fields": "{N} pól",
     "{N} name": "{N} nazwa",
@@ -514,23 +531,67 @@
     "Catalog: {CATALOG}": "Katalog: {CATALOG}",
     "Into this catalog": "Do tego katalogu",
     "As a new catalog": "Jako nowy katalog",
-    "Nothing lands in the catalog. Every row arrives in Proposals, where it is accepted or rejected one at a time or all at once.":
-      "Każdy wiersz trafia najpierw do Propozycji, a do katalogu dopiero po przyjęciu; wiersze"
+    "Nothing lands in the catalog. Every row arrives in Review, where it is accepted or rejected one at a time or all at once.":
+      "Każdy wiersz trafia najpierw do części Do przejrzenia, a do katalogu dopiero po przyjęciu; wiersze"
       + " przyjmuje się pojedynczo albo wszystkie naraz.",
     "A new catalog of its own, beside the others. The open one is not touched.":
       "Osobny nowy katalog, obok pozostałych. Otwarty katalog zostaje bez zmian.",
-    "Send it to Proposals": "Wyślij do Propozycji",
+    "Send it to Review": "Wyślij do przejrzenia",
 
     /* The review queue's screen. */
     "A file an agent exported, dropped into this folder. Nothing is decided until you decide it.":
       "Plik, który agent wyeksportował i zostawił w tym folderze. O każdej zmianie decyduje się"
       + " tutaj.",
     "File": "Plik",
-    "Changes": "Zmiany",
     "Waiting": "Czeka",
     "Nothing is waiting.": "Nic nie czeka.",
     /* The empty Proposals screen names the folder it watches (board 976). */
     "Watching": "Obserwowany folder",
+    /* The Archive's comparison in the interface's words: the copywriter's. */
+    "Reply added": "Dodano odpowiedź",
+    "Reply removed": "Usunięto odpowiedź",
+    "Reply changed": "Zmieniono odpowiedź",
+    "Reply moved": "Przeniesiono odpowiedź",
+    "Category added": "Dodano kategorię",
+    "Category removed": "Usunięto kategorię",
+    "Category changed": "Zmieniono kategorię",
+    "Scenario added": "Dodano sytuację",
+    "Scenario removed": "Usunięto sytuację",
+    "Scenario changed": "Zmieniono sytuację",
+    "Scenario order changed": "Zmieniono kolejność sytuacji",
+    "Catalog details changed": "Zmieniono szczegóły katalogu",
+    "note": "notatka",
+    "scenarios": "sytuacje",
+    "category": "kategoria",
+    "next replies": "kolejne odpowiedzi",
+    "text shape": "kształt treści",
+    "keywords": "słowa kluczowe",
+    "commitment mark": "oznaczenie zobowiązania",
+    "Replies: {A} added, {R} removed, {C} changed ({M} moved to another category).": "Odpowiedzi: dodane {A}, usunięte {R}, zmienione {C} (w tym przeniesione do innej kategorii: {M}).",
+    "Changes to categories and scenarios: {T}.": "Zmiany w kategoriach i sytuacjach: {T}.",
+    "Changes to catalog details: {H}.": "Zmiany w szczegółach katalogu: {H}.",
+    "marked under every scenario": "oznaczona przy każdej sytuacji",
+    "first among marked replies": "pierwsza wśród oznaczonych",
+    "always one language": "zawsze jeden język",
+    "origin": "pochodzenie",
+    "name": "nazwa",
+    "instrumental": "narzędnik",
+    "nominative": "mianownik",
+    "comment action": "czynność do komentarza",
+    "icon": "ikona",
+    "colour": "kolor",
+    "supporting category": "kategoria wspierająca",
+    "languages": "języki",
+    "comment language": "język komentarzy",
+    "role": "rola",
+    "greeting": "powitanie",
+    "quick facts": "szybkie fakty",
+    "variables": "zmienne",
+    "compatibility": "zgodność",
+    "other detail": "inny szczegół",
+    "yes": "tak",
+    "no": "nie",
+    "Becomes ##archive": "Jest",
     /* After a colon the phrase is a label rather than a predicate, so it agrees with nothing;
        the same device as the archive's `Dotąd w archiwum {REVISIONS}.` above. */
     /* Not Zmień, which the publish cover already uses as its imperative. */
@@ -541,8 +602,8 @@
     "decided in an earlier review": "rozstrzygnięte już wcześniej",
     "Check first": "Do sprawdzenia",
     "Whose proposal this is": "Czyja to propozycja",
-    "This proposal asks for Etiuda {VERSION} or newer, and this Studio works with Etiuda {ENGINE}, so it may not show everything in it. Archiving keeps the proposal whole, and a newer Etiuda Studio shows all of it.":
-      "Ta propozycja wymaga Etiudy w wersji {VERSION} lub nowszej, a to Studio współpracuje z Etiudą w wersji {ENGINE}, więc może nie pokazać wszystkiego, co w niej jest. Archiwizacja zachowa propozycję w całości, a nowsza wersja Etiudy Studio pokaże ją całą.",
+    "This proposal asks for Etiuda Desk {VERSION} or newer, and this Studio works with Etiuda Desk {ENGINE}, so it may not show everything in it. Archiving keeps the proposal whole, and a newer Etiuda Studio shows all of it.":
+      "Ta propozycja wymaga Etiudy Desk w wersji {VERSION} lub nowszej, a to Studio współpracuje z Etiudą Desk w wersji {ENGINE}, więc może nie pokazać wszystkiego, co w niej jest. Archiwizacja zachowa propozycję w całości, a nowsza wersja Etiudy Studio pokaże ją całą.",
     "This proposal holds things this Studio cannot show. Archiving keeps it whole.":
       "Ta propozycja zawiera coś, czego to Studio nie potrafi pokazać. Archiwizacja zachowa ją w całości.",
     "Archive anyway?": "Zarchiwizować mimo to?",
@@ -600,6 +661,9 @@
        Polish; the copywriter read it and rewrote three of the notes (board 744). */
     "Identifier": "Identyfikator",
     "Note": "Notatka",
+    "More than one column is headed \"{NAME}\", so the sheet was not imported. Give each its own name in the file, then import again.":
+      "Więcej niż jedna kolumna ma nagłówek \u201E{NAME}\u201D, więc arkusza nie zaimportowano. Po nadaniu każdej z nich własnej nazwy w"
+      + " pliku można zaimportować go ponownie.",
     "More than one column is headed {NAME}, and only the last of them was read. Once each has a name of its own in the file, a second import reads them all.":
       "Więcej niż jedna kolumna ma nagłówek {NAME}, a wczytano tylko ostatnią z nich. Gdy każda dostanie w pliku własną nazwę, ponowny import wczyta je wszystkie.",
     "Column {NAME} was not imported, as its field could not be recognised. If it holds catalog content, choose its field on its row in \"What is in this file\".":
@@ -608,8 +672,8 @@
       "nagłówek kolumny {NAME} wskazuje język {CODE}, ale tekst w niej odczytano jako {READS};"
       + " nagłówek zostaje, więc błędny jest albo on, albo treść, i rozstrzygnąć może tylko"
       + " człowiek",
-    "rows with no {CODE} text in {NAME}: {MISSING} of {TOTAL}; the engine refuses a card with no text in a language the catalog declares, so those cards will fail the checks until they are filled or {CODE} is dropped":
-      "wiersze bez tekstu w języku {CODE} w kolumnie {NAME}: {MISSING} z {TOTAL}; Etiuda nie przyjmuje karty bez tekstu w języku, który katalog deklaruje, więc te karty nie przejdą kontroli, dopóki nie zostaną uzupełnione albo język {CODE} nie zostanie usunięty z katalogu",
+    "rows with no {CODE} text in {NAME}: {MISSING} of {TOTAL}; the engine refuses a reply with no text in a language the catalog declares, so those replies will fail the checks until they are filled or {CODE} is dropped":
+      "wiersze bez treści w języku {CODE} w kolumnie {NAME}: {MISSING} z {TOTAL}; Etiuda nie przyjmuje odpowiedzi bez treści w języku, który katalog deklaruje, więc te odpowiedzi nie przejdą kontroli, dopóki nie zostaną uzupełnione albo język {CODE} nie zostanie usunięty z katalogu",
     /* Boards 779 and 780: import wizard notes (section W-import). Reworded for boards 784 and 785. */
     "Column {COLUMN} was matched to \"{FIELD}\" from the headings beside it, not from its text. If the language is wrong, choose the right one, or \"Do not import\", on its row in \"What is in this file\".":
       "Kolumnę {COLUMN} przypisano do pola \"{FIELD}\" na podstawie sąsiednich nagłówków, a nie jej tekstu. Jeśli język się nie zgadza, właściwy język albo \"Nie importuj\" można wybrać w jej wierszu na ekranie \"Co jest w tym pliku\".",
@@ -657,10 +721,10 @@
       "Kategorie (angielski)",
     "Categories (Polish)":
       "Kategorie (polski)",
-    "Intents (English)":
-      "Intencje (angielski)",
-    "Intents (Polish)":
-      "Intencje (polski)",
+    "Scenarios (English)":
+      "Sytuacje (angielski)",
+    "Scenarios (Polish)":
+      "Sytuacje (polski)",
     "Who (English)":
       "Kto (angielski)",
     "Who (Polish)":
@@ -675,14 +739,14 @@
       "Słowa kluczowe (polski)",
     "{HEAD} ({LANG})":
       "{HEAD} ({LANG})",
-    "ask a model to find the cards in the text":
-      "poproś model o znalezienie kart w tekście",
+    "ask a model to find the replies in the text":
+      "poproś model o znalezienie odpowiedzi w tekście",
     "every sheet in this workbook is empty":
       "wszystkie arkusze w tym skoroszycie są puste",
     "sheets with content in this workbook: {N}. Only \"{SHEET}\" was read; import the others separately":
       "arkusze z zawartością w tym skoroszycie: {N}. Odczytano tylko \u201E{SHEET}\u201D; pozostałe należy zaimportować osobno",
-    "not read on a sheet: {WHAT} (parts: {N}). Such content cannot become cards":
-      "nie odczytano z arkusza: {WHAT} (części: {N}). Z takiej zawartości nie da się utworzyć kart",
+    "not read on a sheet: {WHAT} (parts: {N}). Such content cannot become replies":
+      "nie odczytano z arkusza: {WHAT} (części: {N}). Z takiej zawartości nie da się utworzyć odpowiedzi",
     "a drawing or a floating image":
       "rysunek lub obraz pływający",
     "a chart":
@@ -719,8 +783,8 @@
       "komórka {REF} ma format liczby, którego ten import nie odtwarza, więc zachowano zapisaną liczbę \u201E{STORED}\u201D",
     /* Placeholders, polish 04 item 9: the import's notes and the lint's lines as frames
        (src/lint-said.mjs). The copywriter's to replace. */
-    "the file is not valid UTF-8 and was read as {ENC}; byte sequences a UTF-8 reader would have replaced: {N}. Check the letters of any card that looked wrong before this catalog goes out":
-      "plik nie jest poprawnym UTF-8 i odczytano go jako {ENC}; sekwencje bajtów, które czytnik UTF-8 by zastąpił: {N}. Przed wysłaniem katalogu należy sprawdzić litery w kartach, które wyglądały źle",
+    "the file is not valid UTF-8 and was read as {ENC}; byte sequences a UTF-8 reader would have replaced: {N}. Check the letters of any reply that looked wrong before this catalog goes out":
+      "plik nie jest poprawnym UTF-8 i odczytano go jako {ENC}; sekwencje bajtów, które czytnik UTF-8 by zastąpił: {N}. Przed wysłaniem katalogu należy sprawdzić litery w odpowiedziach, które wyglądały źle",
     "{A}, {B}":
       "{A}, {B}",
     "\"{FROM}\" as \"{TO}\"":
@@ -745,26 +809,26 @@
       "etykiety zmienione przez plik categories.csv obok pliku: {N}. {LIST}{MORE}",
     "category keys in categories.csv used by no row, so no category was made for them: {N} ({LIST}). An empty category would be visible to customers":
       "klucze kategorii z categories.csv, których nie używa żaden wiersz, więc nie utworzono dla nich kategorii: {N} ({LIST}). Pusta kategoria byłaby widoczna dla klientów",
-    "intent clauses declared in intents.csv that no row names: {N} ({LIST}{MORE})":
-      "frazy intencji zadeklarowane w intents.csv, których nie wskazuje żaden wiersz: {N} ({LIST}{MORE})",
-    "cards with search keywords: {K} of {C}. Keywords in all: {W}; found nowhere in the card's own title, body, note or category label: {O}. Only those add anything: every other keyword repeats a word the card already says, and the card is found without it. The keywords found only there are content, and content belongs in the card's text.":
-      "karty ze słowami kluczowymi: {K} z {C}. Słowa kluczowe łącznie: {W}; niewystępujące w tytule, treści, notatce ani nazwie kategorii karty: {O}. Tylko one coś dodają: każde inne słowo kluczowe powtarza słowo, które karta już zawiera, i karta znajduje się bez niego. Słowa kluczowe, które są tylko tam, to treść, a treść powinna być w tekście karty.",
-    "cards with search keywords: {K} of {C}. Keywords in all: {W}; found nowhere in the card's own title, body, note or category label: {O}. Only those add anything: every other keyword repeats a word the card already says, and the card is found without it. Cards whose keywords only repeat the card, and could be emptied with nothing lost: {R}. The keywords found only there are content, and content belongs in the card's text.":
-      "karty ze słowami kluczowymi: {K} z {C}. Słowa kluczowe łącznie: {W}; niewystępujące w tytule, treści, notatce ani nazwie kategorii karty: {O}. Tylko one coś dodają: każde inne słowo kluczowe powtarza słowo, które karta już zawiera, i karta znajduje się bez niego. Karty, których słowa kluczowe tylko powtarzają kartę i można je usunąć bez straty: {R}. Słowa kluczowe, które są tylko tam, to treść, a treść powinna być w tekście karty.",
-    "this draft is waiting for its {LANG} text: the catalog declares {LANGS}, and cards lacking {LANG}: {N} of {TOTAL}. A language beyond the first is optional, so the import stands as it is and the gap is shown here once rather than on every card. It publishes as it stands, and what is still missing is counted on the publish cover and in the release notes.":
-      "ten szkic czeka na tekst w języku {LANG}: katalog deklaruje {LANGS}, a karty bez języka {LANG}: {N} z {TOTAL}. Język inny niż pierwszy jest opcjonalny, więc import zostaje taki, jaki jest, a brak widać tu raz, a nie przy każdej karcie. Katalog publikuje się w tej postaci, a to, czego jeszcze brakuje, jest podane na ekranie publikacji i w informacjach o wydaniu.",
-    "this draft is waiting for its {LANG} text: the catalog declares {LANGS}, and the engine says \"{SAYS}\". A language beyond the first is optional, so the import stands as it is and the gap is shown here once rather than on every card. It publishes as it stands, and what is still missing is counted on the publish cover and in the release notes.":
-      "ten szkic czeka na tekst w języku {LANG}: katalog deklaruje {LANGS}, a silnik podaje: \u201E{SAYS}\u201D. Język inny niż pierwszy jest opcjonalny, więc import zostaje taki, jaki jest, a brak widać tu raz, a nie przy każdej karcie. Katalog publikuje się w tej postaci, a to, czego jeszcze brakuje, jest podane na ekranie publikacji i w informacjach o wydaniu.",
+    "scenario instrumentals declared in intents.csv that no row names: {N} ({LIST}{MORE})":
+      "narzędniki sytuacji zadeklarowane w intents.csv, których nie wskazuje żaden wiersz: {N} ({LIST}{MORE})",
+    "replies with search keywords: {K} of {C}. Keywords in all: {W}; found nowhere in the reply's own title, text, note or category label: {O}. Only those add anything: every other keyword repeats a word the reply already says, and the reply is found without it. The keywords found only there are content, and content belongs in the reply's text.":
+      "odpowiedzi ze słowami kluczowymi: {K} z {C}. Słowa kluczowe łącznie: {W}; niewystępujące w tytule, treści, notatce ani nazwie kategorii odpowiedzi: {O}. Tylko one coś dodają: każde inne słowo kluczowe powtarza słowo, które odpowiedź już zawiera, i odpowiedź znajduje się bez niego. Słowa kluczowe, które są tylko tam, to treść, a treść powinna być w tekście odpowiedzi.",
+    "replies with search keywords: {K} of {C}. Keywords in all: {W}; found nowhere in the reply's own title, text, note or category label: {O}. Only those add anything: every other keyword repeats a word the reply already says, and the reply is found without it. Replies whose keywords only repeat the reply, and could be emptied with nothing lost: {R}. The keywords found only there are content, and content belongs in the reply's text.":
+      "odpowiedzi ze słowami kluczowymi: {K} z {C}. Słowa kluczowe łącznie: {W}; niewystępujące w tytule, treści, notatce ani nazwie kategorii odpowiedzi: {O}. Tylko one coś dodają: każde inne słowo kluczowe powtarza słowo, które odpowiedź już zawiera, i odpowiedź znajduje się bez niego. Odpowiedzi, których słowa kluczowe tylko powtarzają odpowiedź i można je usunąć bez straty: {R}. Słowa kluczowe, które są tylko tam, to treść, a treść powinna być w tekście odpowiedzi.",
+    "this draft is waiting for its {LANG} text: the catalog declares {LANGS}, and replies lacking {LANG}: {N} of {TOTAL}. A language beyond the first is optional, so the import stands as it is and the gap is shown here once rather than on every reply. It publishes as it stands, and what is still missing is counted on the publish cover and in the release notes.":
+      "ten szkic czeka na treść w języku {LANG}: katalog deklaruje {LANGS}, a odpowiedzi bez języka {LANG}: {N} z {TOTAL}. Język inny niż pierwszy jest opcjonalny, więc import zostaje taki, jaki jest, a brak widać tu raz, a nie przy każdej odpowiedzi. Katalog publikuje się w tej postaci, a to, czego jeszcze brakuje, jest podane na ekranie publikacji i w informacjach o wydaniu.",
+    "this draft is waiting for its {LANG} text: the catalog declares {LANGS}, and the engine says \"{SAYS}\". A language beyond the first is optional, so the import stands as it is and the gap is shown here once rather than on every reply. It publishes as it stands, and what is still missing is counted on the publish cover and in the release notes.":
+      "ten szkic czeka na treść w języku {LANG}: katalog deklaruje {LANGS}, a silnik podaje: „{SAYS}”. Język inny niż pierwszy jest opcjonalny, więc import zostaje taki, jaki jest, a brak widać tu raz, a nie przy każdej odpowiedzi. Katalog publikuje się w tej postaci, a to, czego jeszcze brakuje, jest podane na ekranie publikacji i w informacjach o wydaniu.",
     "the engine reports a language awaiting text under a name this draft does not declare: {LINE}":
       "silnik zgłasza język oczekujący na tekst pod nazwą, której ten szkic nie deklaruje: {LINE}",
     "the engine could not be asked which of its findings the absence of {LANG} causes, because the test catalog added findings of its own: {N} (the first: {FIRST}). So all of them stand as errors":
       "nie dało się ustalić, które ustalenia silnika wynikają z braku języka {LANG}, bo katalog testowy dodał własne: {N} (pierwsze: {FIRST}). Dlatego wszystkie pozostają błędami",
-    "the file is not valid UTF-8 and was read as {ENC}; byte offsets a UTF-8 reader would have replaced: {LIST}. Check the letters of any card that looked wrong before this catalog goes out":
-      "plik nie jest poprawnym UTF-8 i odczytano go jako {ENC}; pozycje bajtów, które czytnik UTF-8 by zastąpił: {LIST}. Przed wysłaniem katalogu należy sprawdzić litery w kartach, które wyglądały źle",
-    "joins proposed by the joining pass and refused, because their pieces are not one unbroken stretch of the file: {N}. Those cards are in the queue as the first pass proposed them":
-      "połączenia zaproponowane podczas łączenia i odrzucone, bo ich części nie tworzą jednego ciągłego fragmentu pliku: {N}. Te karty są w kolejce w postaci z pierwszego przebiegu",
-    "a card came back with no title and was given its own first line; proposal {I}":
-      "karta wróciła bez tytułu, więc jej tytułem został jej pierwszy wiersz; propozycja {I}",
+    "the file is not valid UTF-8 and was read as {ENC}; byte offsets a UTF-8 reader would have replaced: {LIST}. Check the letters of any reply that looked wrong before this catalog goes out":
+      "plik nie jest poprawnym UTF-8 i odczytano go jako {ENC}; pozycje bajtów, które czytnik UTF-8 by zastąpił: {LIST}. Przed wysłaniem katalogu należy sprawdzić litery w odpowiedziach, które wyglądały źle",
+    "joins proposed by the joining pass and refused, because their pieces are not one unbroken stretch of the file: {N}. Those replies are in the queue as the first pass proposed them":
+      "połączenia zaproponowane podczas łączenia i odrzucone, bo ich części nie tworzą jednego ciągłego fragmentu pliku: {N}. Te odpowiedzi są w kolejce w postaci z pierwszego przebiegu",
+    "a proposed reply had no title and was given its own first line; proposal {I}":
+      "proponowana odpowiedź nie miała tytułu, więc jej tytułem został jej pierwszy wiersz; propozycja {I}",
     "a proposal was refused before it reached the queue: {WHY}{LANGPART}{SPAN}":
       "propozycję odrzucono, zanim trafiła do kolejki: {WHY}{LANGPART}{SPAN}",
     ", span {AT}":
@@ -775,78 +839,86 @@
       "jej tekstu nie ma w pliku",
     "one of its parts is empty":
       "jeden z jej fragmentów jest pusty",
-    "it reworded the text, which was not asked for":
-      "przeredagowała tekst, o co nie proszono",
+    "the AI service reworded the text, which was not asked for":
+      "usługa AI przeredagowała tekst, o co nie proszono",
+    "fewer than 40 characters were quoted to mark where the reply starts or ends":
+      "do oznaczenia początku lub końca odpowiedzi zacytowano mniej niż 40 znaków",
+    "the reply's length was not given":
+      "nie podano długości odpowiedzi",
     "it has no text":
       "nie ma tekstu",
-    "it has no reply text":
-      "nie ma treści odpowiedzi",
-    "a reply text has no language code":
-      "treść odpowiedzi nie ma kodu języka",
+    "it has no text ##reply":
+      "nie ma treści",
+    "a text has no language code":
+      "treść nie ma kodu języka",
+    "it has two texts in the same language":
+      "ma dwie treści w tym samym języku",
+    "None of the proposed replies reached Review. Refused: {N}. The first was refused because {WHY}{LANGPART}.":
+      "Żadna z proponowanych odpowiedzi nie trafiła do części Do przejrzenia. Odrzucone: {N}. Pierwszą odrzucono, ponieważ {WHY}{LANGPART}.",
     "proposed bodies made of spans that are each in the file but not as one piece, so they join text from more than one place: {N}. The score counts such a body as invented, and a reader should look at them":
       "proponowane treści złożone z fragmentów, z których każdy jest w pliku, ale nie w jednym kawałku, więc łączą tekst z różnych miejsc: {N}. Wynik liczy taką treść jako wymyśloną i należy się im przyjrzeć",
     "two category keys slug to one id; {KEY} was given {ID} so that {TAKEN} stays with the first":
       "dwa klucze kategorii dają ten sam identyfikator; {KEY} dostał {ID}, żeby {TAKEN} został przy pierwszym",
-    "cards are filed under the category key {KEY}, which categories.csv does not declare. The category was created and named {KEY}, which it shows until it is renamed":
-      "karty są przypisane do klucza kategorii {KEY}, którego categories.csv nie deklaruje. Utworzono kategorię o nazwie {KEY}, widoczną pod tą nazwą do czasu jej zmiany",
+    "replies are filed under the category key {KEY}, which categories.csv does not declare. The category was created and named {KEY}, which it shows until it is renamed":
+      "odpowiedzi są przypisane do klucza kategorii {KEY}, którego categories.csv nie deklaruje. Utworzono kategorię o nazwie {KEY}, widoczną pod tą nazwą do czasu jej zmiany",
     "row {ROW} claims the id {TAKEN}, which is taken; it was given {ID} so the file still loads, but two rows asking for one identity is a merge somebody has to make":
       "wiersz {ROW} ma identyfikator {TAKEN}, który jest już zajęty; dostał {ID}, żeby plik dało się wczytać, ale dwa wiersze o jednej tożsamości ktoś musi połączyć",
-    "rows whose id is not 3 to 64 of a-z, 0-9 and the hyphen, each given a new one under which every desk files that card from now on: {N}. The first of them: {FIRST}":
-      "wiersze z identyfikatorem spoza 3 do 64 znaków a-z, 0-9 i łącznika, z nowym identyfikatorem, pod którym każde stanowisko będzie odtąd trzymać tę kartę: {N}. Pierwsze z nich: {FIRST}",
-    "cards {TWIN} and {OF} share one title in one category, ignoring letter case, accents and punctuation. Both are imported as separate cards and look alike at the desk until one is retitled or the two are merged":
-      "karty {TWIN} i {OF} mają w jednej kategorii ten sam tytuł, jeśli nie liczyć wielkości liter, znaków diakrytycznych i interpunkcji. Obie zostaną zaimportowane jako osobne karty i na stanowisku będą wyglądać podobnie, dopóki jedna nie otrzyma innego tytułu albo obie nie zostaną połączone",
-    "card {TWIN} has the same text as {OF}, ignoring letter case, accents and punctuation. Both are imported as separate cards. If they are one answer, they can be merged":
-      "karta {TWIN} ma ten sam tekst co {OF}, jeśli nie liczyć wielkości liter, znaków diakrytycznych i interpunkcji. Obie zostaną zaimportowane jako osobne karty. Jeśli to jedna odpowiedź, można je połączyć",
+    "rows whose id is not 3 to 64 of a-z, 0-9 and the hyphen, each given a new one under which every desk files that reply from now on: {N}. The first of them: {FIRST}":
+      "wiersze z identyfikatorem spoza 3 do 64 znaków a-z, 0-9 i łącznika, z nowym identyfikatorem, pod którym każde stanowisko będzie odtąd trzymać tę odpowiedź: {N}. Pierwsze z nich: {FIRST}",
+    "replies {TWIN} and {OF} share one title in one category, ignoring letter case, accents and punctuation. Both are imported as separate replies and look alike at the desk until one is retitled or the two are merged":
+      "odpowiedzi {TWIN} i {OF} mają w jednej kategorii ten sam tytuł, jeśli nie liczyć wielkości liter, znaków diakrytycznych i interpunkcji. Obie zostaną zaimportowane jako osobne odpowiedzi i na stanowisku będą wyglądać podobnie, dopóki jedna nie otrzyma innego tytułu albo obie nie zostaną połączone",
+    "reply {TWIN} has the same text as {OF}, ignoring letter case, accents and punctuation. Both are imported as separate replies. If they are one reply, they can be merged":
+      "odpowiedź {TWIN} ma ten sam tekst co {OF}, jeśli nie liczyć wielkości liter, znaków diakrytycznych i interpunkcji. Obie zostaną zaimportowane jako osobne odpowiedzi. Jeśli to ta sama odpowiedź, można je połączyć",
     "near duplicate: {TWIN} and {OF} score title {TITLE}, body {BODY} against thresholds {T1} and {T2} ({ON})":
       "prawie duplikat: {TWIN} i {OF}, tytuł {TITLE}, treść {BODY}, przy progach {T1} i {T2} ({ON})",
-    "the platform placeholder {TOKEN} has no engine equivalent and was left in the text exactly as it stands, {USES}; a card carrying it shows it to the customer":
-      "token platformy {TOKEN} nie ma odpowiednika w Etiudzie i został w tekście bez zmian, {USES}; karta, która go zawiera, pokaże go klientowi",
+    "the platform placeholder {TOKEN} has no engine equivalent and was left in the text exactly as it stands, {USES}; a reply carrying it shows it to the customer":
+      "token platformy {TOKEN} nie ma odpowiednika w Etiudzie i został w tekście bez zmian, {USES}; odpowiedź, która go zawiera, pokaże go klientowi",
     "Etiuda's checks: {LINE}":
       "kontrola Etiudy: {LINE}",
-    "card {ID}: no title in {LANG}, the primary language":
-      "karta {ID}: brak tytułu w języku głównym, {LANG}",
-    "card {ID}: no body in {LANG}, the primary language":
-      "karta {ID}: brak treści w języku głównym, {LANG}",
-    "card {ID}: shelf absent":
-      "karta {ID}: brak kategorii",
-    "card {ID}: shelf {SHELF} names no tag":
-      "karta {ID}: kategoria {SHELF} nie istnieje",
-    "card {ID}: shelf {SHELF} is a {KIND}":
-      "karta {ID}: {SHELF} nie jest kategorią ({KIND})",
-    "card {ID}: requests names {TAG}, which is no tag":
-      "karta {ID}: intencja {TAG} nie istnieje",
-    "card {ID}: requests names {TAG}, a {KIND}":
-      "karta {ID}: {TAG} nie jest intencją ({KIND})",
-    "card {ID}: the id is claimed twice":
-      "karta {ID}: ten identyfikator występuje dwa razy",
-    "card {ID}: bodyShape absent":
-      "karta {ID}: brak kształtu treści",
-    "card {ID}: bodyShape \"{SHAPE}\" is not plain, steps or alts":
-      "karta {ID}: kształt treści \"{SHAPE}\" nie jest żadnym z trzech: plain, steps, alts",
-    "card {ID} ({LANG}): {LINE} is a line in brackets that is not a marker":
-      "karta {ID} ({LANG}): {LINE} to wiersz w nawiasach, który nie jest znacznikiem",
-    "card {ID} ({LANG}): {LINE} labels a step, and only an alternative takes a label":
-      "karta {ID} ({LANG}): {LINE} nadaje etykietę krokowi, a etykietę może mieć tylko wariant",
-    "card {ID} ({LANG}): bodyShape is plain and the body carries {N} marker(s)":
-      "karta {ID} ({LANG}): treść ma kształt zwykły, a zawiera znaczniki: {N}",
-    "card {ID} ({LANG}): bodyShape is {SHAPE} and the body does not open with a marker":
-      "karta {ID} ({LANG}): treść ma kształt {SHAPE}, a nie zaczyna się od znacznika",
-    "card {ID} ({LANG}): bodyShape is {SHAPE} and the body opens with {FIRST}":
-      "karta {ID} ({LANG}): treść ma kształt {SHAPE}, a zaczyna się od {FIRST}",
-    "card {ID} ({LANG}): {N} block(s) against {M} in {PRIMARY}":
-      "karta {ID} ({LANG}): bloki: {N}, a w języku {PRIMARY}: {M}",
-    "card {ID} ({LANG}): {TOKEN} is not a variable the desk fills; the desk fills {NEAR}":
-      "karta {ID} ({LANG}): {TOKEN} nie jest zmienną, którą stanowisko wypełnia; wypełnia {NEAR}",
-    "card {ID} ({LANG}): {TOKEN} is not a variable the desk fills, so the customer would read it as written":
-      "karta {ID} ({LANG}): {TOKEN} nie jest zmienną, którą stanowisko wypełnia, więc klient przeczyta go dosłownie",
+    "reply {ID}: no title in {LANG}, the primary language":
+      "odpowiedź {ID}: brak tytułu w języku głównym ({LANG})",
+    "reply {ID}: no text in {LANG}, the primary language":
+      "odpowiedź {ID}: brak treści w języku głównym ({LANG})",
+    "reply {ID}: shelf absent":
+      "odpowiedź {ID}: brak kategorii",
+    "reply {ID}: shelf {SHELF} names no tag":
+      "odpowiedź {ID}: kategoria {SHELF} nie istnieje",
+    "reply {ID}: shelf {SHELF} is a {KIND}":
+      "odpowiedź {ID}: {SHELF} nie jest kategorią ({KIND})",
+    "reply {ID}: requests names {TAG}, which is no tag":
+      "odpowiedź {ID}: sytuacja {TAG} nie istnieje",
+    "reply {ID}: requests names {TAG}, a {KIND}":
+      "odpowiedź {ID}: {TAG} nie jest sytuacją ({KIND})",
+    "reply {ID}: the id is claimed twice":
+      "odpowiedź {ID}: ten identyfikator występuje dwa razy",
+    "reply {ID}: bodyShape absent":
+      "odpowiedź {ID}: brak kształtu treści",
+    "reply {ID}: bodyShape \"{SHAPE}\" is not plain, steps or alts":
+      "odpowiedź {ID}: kształt treści \"{SHAPE}\" nie jest żadnym z trzech: plain, steps, alts",
+    "reply {ID} ({LANG}): {LINE} is a line in brackets that is not a marker":
+      "odpowiedź {ID} ({LANG}): {LINE} to wiersz w nawiasach, który nie jest znacznikiem",
+    "reply {ID} ({LANG}): {LINE} labels a step, and only an alternative takes a label":
+      "odpowiedź {ID} ({LANG}): {LINE} nadaje etykietę krokowi, a etykietę może mieć tylko wariant",
+    "reply {ID} ({LANG}): bodyShape is plain and the text carries {N} marker(s)":
+      "odpowiedź {ID} ({LANG}): treść ma kształt zwykły, a zawiera znaczniki: {N}",
+    "reply {ID} ({LANG}): bodyShape is {SHAPE} and the text does not open with a marker":
+      "odpowiedź {ID} ({LANG}): treść ma kształt {SHAPE}, a nie zaczyna się od znacznika",
+    "reply {ID} ({LANG}): bodyShape is {SHAPE} and the text opens with {FIRST}":
+      "odpowiedź {ID} ({LANG}): treść ma kształt {SHAPE}, a zaczyna się od {FIRST}",
+    "reply {ID} ({LANG}): {N} block(s) against {M} in {PRIMARY}":
+      "odpowiedź {ID} ({LANG}): bloki: {N}, a w języku {PRIMARY}: {M}",
+    "reply {ID} ({LANG}): {TOKEN} is not a variable the desk fills; the desk fills {NEAR}":
+      "odpowiedź {ID} ({LANG}): {TOKEN} nie jest zmienną, którą stanowisko wypełnia; wypełnia {NEAR}",
+    "reply {ID} ({LANG}): {TOKEN} is not a variable the desk fills, so the customer would read it as written":
+      "odpowiedź {ID} ({LANG}): {TOKEN} nie jest zmienną, którą stanowisko wypełnia, więc klient przeczyta go dosłownie",
     "tag {ID}: the id is claimed twice":
       "{ID}: ten identyfikator występuje dwa razy",
-    "tag {ID}: no clause in {LANG}, the primary language":
-      "{ID}: brak intencji w języku głównym, {LANG}",
-    "intent {N} (\"{CLAUSE}\") has no {CODE} clause - invisible in {MODE} mode":
-      "intencja {N} (\"{CLAUSE}\") nie ma brzmienia w języku {CODE}, więc w trybie {MODE} jej nie widać",
-    "intent {N} points at unknown category \"{KEY}\"":
-      "intencja {N} wskazuje nieznaną kategorię \"{KEY}\"",
+    "scenario {ID}: neither a nominative nor an instrumental in {LANG}, the primary language":
+      "{ID}: brak mianownika i narzędnika w języku głównym ({LANG})",
+    "scenario {N} (\"{CLAUSE}\") has neither form in {CODE}, so {MODE} mode does not show it":
+      "sytuacja {N} (\"{CLAUSE}\") nie ma w języku {CODE} żadnej formy, więc w trybie {MODE} jej nie widać",
+    "scenario {N} points at unknown category \"{KEY}\"":
+      "sytuacja {N} wskazuje nieznaną kategorię \"{KEY}\"",
     "\"fav\" is a reserved category key (virtual Favourites)":
       "\"fav\" to zastrzeżony klucz kategorii (wirtualne Ulubione)",
     "{MAP} covers {HAVE} of {ALL} categories; the rest fall back to {CODE}: {KEYS}":
@@ -857,24 +929,24 @@
       "token {WHO}, miejsca: {N}; Etiuda już go nie wypełnia, zamiast niego jest {ROLE}: {LIST}",
     "no categories declared":
       "katalog nie ma żadnej kategorii",
-    "no cards":
-      "katalog nie ma żadnej karty",
+    "no replies":
+      "katalog nie ma żadnej odpowiedzi",
     /* THE SIXTEEN LINES OF THE FORMAT REVISION (board 834), as frames in src/lint-said.mjs, in the copywriter's Polish; the field names (next, notes, grew.id) are left as written. `{STATE}` is the
        reader's own word, absent or malformed, and the page puts it through the two pairs below before the frame is filled. */
     "absent": "brak",
     "malformed": "błędna wartość",
-    "card {ID}: {FLAG} is {VALUE}, wanted true or absent":
-      "karta {ID}: {FLAG} ma wartość {VALUE}, a może mieć tylko true albo nie występować wcale",
-    "card {ID}: next is not a list":
-      "karta {ID}: pole next nie jest listą",
-    "card {ID}: next[{I}] is not an entry with a to":
-      "karta {ID}: next[{I}] nie jest wpisem z polem to",
-    "card {ID}: next[{I}] names the card itself":
-      "karta {ID}: next[{I}] wskazuje tę samą kartę",
-    "card {ID}: next[{I}] names {TO}, which is no card":
-      "karta {ID}: next[{I}] wskazuje {TO}, a takiej karty nie ma",
-    "card {ID}: next[{I}] names {TO} a second time":
-      "karta {ID}: next[{I}] wskazuje {TO} po raz drugi",
+    "reply {ID}: {FLAG} is {VALUE}, wanted true or absent":
+      "odpowiedź {ID}: {FLAG} ma wartość {VALUE}, a może mieć tylko true albo nie występować wcale",
+    "reply {ID}: next is not a list":
+      "odpowiedź {ID}: pole next nie jest listą",
+    "reply {ID}: next[{I}] is not an entry with a to":
+      "odpowiedź {ID}: next[{I}] nie jest wpisem z polem to",
+    "reply {ID}: next[{I}] names the reply itself":
+      "odpowiedź {ID}: next[{I}] wskazuje tę samą odpowiedź",
+    "reply {ID}: next[{I}] names {TO}, which is no reply":
+      "odpowiedź {ID}: next[{I}] wskazuje {TO}, a takiej odpowiedzi nie ma",
+    "reply {ID}: next[{I}] names {TO} a second time":
+      "odpowiedź {ID}: next[{I}] wskazuje {TO} po raz drugi",
     "notes: not a table of text by language":
       "notes: to nie jest tabela tekstów według języków",
     "notes.{CODE}: a language this catalog does not declare":
@@ -897,17 +969,34 @@
       "desk.{PART}: {STATE}; poprawny zapis to 64 małe znaki szesnastkowe",
     "facts: {N} line(s) over 100 chars - the panel is white-space:pre and will scroll sideways":
       "szybkie fakty: wiersze dłuższe niż 100 znaków: {N}; panel przewinie się w bok",
-    "same title as card {N} in this category, so at the desk the two are hard to tell apart; one needs a title of its own, or the two can become one card":
-      "ten sam tytuł ma karta {N} z tej kategorii, więc na stanowisku trudno je od siebie odróżnić; można zmienić tytuł jednej z nich albo połączyć obie w jedną kartę",
-    "Polish body puts a bare \"{WORDS}\" in front of {INTENT}. The clause is in the instrumental, so the preposition is the {Z} token, which alternates z and ze by what follows it":
-      "treść polska ma samo \"{WORDS}\" przed {INTENT}. Intencja stoi w narzędniku, więc przyimkiem jest token {Z}, który sam wybiera z albo ze według tego, co następuje",
+    "same title as reply {N} in this category, so at the desk the two are hard to tell apart; one needs a title of its own, or the two can become one reply":
+      "ten sam tytuł ma odpowiedź {N} z tej kategorii, więc na stanowisku trudno je od siebie odróżnić; można zmienić tytuł jednej z nich albo połączyć obie w jedną odpowiedź",
+    /* A former spelling of a scenario token: in a reply, as a variable's name, and in the live note. */
+    "{OLD} is no longer a token. Write {NEW} in its place.":
+      "{OLD} nie jest już tokenem. W jego miejsce należy wpisać {NEW}.",
+    "{NAME} was the name of Etiuda's scenario variable, so a team's own variable cannot take it. Choose another name.":
+      "{NAME} to dawna nazwa zmiennej sytuacji w Etiudzie, więc własna zmienna zespołu nie może jej nosić. Należy wybrać inną nazwę.",
+    "{OLD} is no longer a variable. Outside Polish nothing takes its place, so delete it.":
+      "{OLD} nie jest już zmienną. Poza polskim nic jej nie zastępuje, więc należy ją usunąć.",
+    "An old variable cannot be published: Etiuda no longer fills it, so the customer would see it as typed. Mend it in its reply first.":
+      "Starej zmiennej nie można opublikować: Etiuda już jej nie wypełnia, więc klient zobaczyłby ją dosłownie. Należy ją najpierw poprawić w odpowiedzi.",
+    "An old variable cannot be published: Etiuda no longer fills it, so the customer would see it as typed. Mend it in the variable {VAR} first.":
+      "Starej zmiennej nie można opublikować: Etiuda już jej nie wypełnia, więc klient zobaczyłby ją dosłownie. Należy ją najpierw poprawić w zmiennej {VAR}.",
+    "{OLD} is no longer a variable. It stands in {VAR}, rule {N}, in {LANG}: write {NEW} there.":
+      "{OLD} nie jest już zmienną. Występuje w zmiennej {VAR}, w regule {N} ({LANG}): należy wpisać tam {NEW}.",
+    "{OLD} is no longer a variable. It stands in {VAR}, rule {N}, in {LANG}: delete it there.":
+      "{OLD} nie jest już zmienną. Występuje w zmiennej {VAR}, w regule {N} ({LANG}): należy ją tam usunąć.",
+    "An old variable cannot be published: Etiuda no longer fills it, so the customer would see it as typed. Mend it in the scenario's nominative or instrumental first.":
+      "Starej zmiennej nie można opublikować: Etiuda już jej nie wypełnia, więc klient zobaczyłby ją dosłownie. Należy ją najpierw poprawić w mianowniku lub narzędniku sytuacji.",
+    "Polish text puts \"{WORDS}\" in front of {TOKEN}, but the instrumental follows z. Write z there, or rephrase the sentence":
+      "treść polska ma \"{WORDS}\" przed {TOKEN}, a narzędnik stoi tu po z. Należy wpisać tam z albo przeredagować zdanie",
     /* Waiting for the pin move past the desk's Words half (row 817); the ruling. */
     "{TOKEN} in the {CODE} body is not a token the desk fills, so it is copied as written":
       "{TOKEN} w treści {CODE} nie jest tokenem, który stanowisko wypełnia, więc zostaje skopiowany dosłownie",
-    "card {N} (\"{TITLE}\"): {WHAT}":
-      "karta {N} (\"{TITLE}\"): {WHAT}",
-    "card {N}: {WHAT}":
-      "karta {N}: {WHAT}",
+    "reply {N} (\"{TITLE}\"): {WHAT}":
+      "odpowiedź {N} (\"{TITLE}\"): {WHAT}",
+    "reply {N}: {WHAT}":
+      "odpowiedź {N}: {WHAT}",
     "roles.always names a category that does not exist: \"{K}\"":
       "roles.always wskazuje kategorię, która nie istnieje: \u201E{K}\u201D",
     "roles.opener names a category that does not exist: \"{K}\"":
@@ -922,12 +1011,12 @@
       "język {LANG} ({KEY}) jest wymagany",
     "unknown category \"{C}\"":
       "nieznana kategoria \u201E{C}\u201D",
-    "intent link {X} is out of range (0..{MAX})":
-      "powiązanie z intencją {X} jest poza zakresem (0..{MAX})",
-    "intent link \"{X}\" is not numeric - fine locally, fragile in a distributed file":
-      "powiązanie z intencją \u201E{X}\u201D nie jest liczbą; działa lokalnie, ale może zawieść w przekazanym pliku",
-    "intent link {X} is out of range":
-      "powiązanie z intencją {X} jest poza zakresem",
+    "scenario link {X} is out of range (0..{MAX})":
+      "powiązanie z sytuacją {X} jest poza zakresem (0..{MAX})",
+    "scenario link \"{X}\" is not numeric - fine locally, fragile in a distributed file":
+      "powiązanie z sytuacją „{X}” nie jest liczbą; działa lokalnie, ale może zawieść w przekazanym pliku",
+    "scenario link {X} is out of range":
+      "powiązanie z sytuacją {X} jest poza zakresem",
     "seq without alt does nothing (blocks only split when alt is set)":
       "seq bez alt niczego nie zmienia (bloki dzielą się tylko przy ustawionym alt)",
     "{BASE} {PRIMARY} blocks vs {N} {LANG} blocks - copies at the same index will diverge":
@@ -950,22 +1039,22 @@
       "treść w języku {LANG} ({KEY}) jest wymagana",
     "unknown category: \"{C}\"":
       "nieznana kategoria: \u201E{C}\u201D",
-    "the intent link {X} is out of range: the intents run from 0 to {MAX}":
-      "powiązanie z intencją {X} jest poza zakresem: intencje mają numery od 0 do {MAX}",
-    "the intent link \"{X}\" is not a number. It works on this computer but can break in a file passed to others":
-      "powiązanie z intencją \u201E{X}\u201D nie jest liczbą. Działa na tym komputerze, ale w pliku przekazanym innym może przestać działać",
-    "the intent link {X} is out of range":
-      "powiązanie z intencją {X} jest poza zakresem",
-    "Steps without Alternatives do nothing: the blocks split only when the card has Alternatives":
-      "Kroki bez Wariantów niczego nie zmieniają: bloki dzielą się tylko wtedy, gdy karta ma Warianty",
+    "the scenario link {X} is out of range: the scenarios run from 0 to {MAX}":
+      "powiązanie z sytuacją {X} jest poza zakresem: sytuacje mają numery od 0 do {MAX}",
+    "the scenario link \"{X}\" is not a number. It works on this computer but can break in a file passed to others":
+      "powiązanie z sytuacją „{X}” nie jest liczbą. Działa na tym komputerze, ale w pliku przekazanym innym może przestać działać",
+    "the scenario link {X} is out of range":
+      "powiązanie z sytuacją {X} jest poza zakresem",
+    "Steps without Alternatives do nothing: the blocks split only when the reply has Alternatives":
+      "Kroki bez Wariantów niczego nie zmieniają: bloki dzielą się tylko wtedy, gdy odpowiedź ma Warianty",
     "the {PRIMARY} text has blocks: {BASE}, and the {LANG} text: {N}. Copies at the same place will not match":
       "bloki w treści w języku {PRIMARY}: {BASE}, a w języku {LANG}: {N}. Kopie na tych samych miejscach nie będą sobie odpowiadać",
     "the team list has the same entry twice: \"{W}\"":
       "lista zespołu zawiera ten sam wpis dwa razy: \u201E{W}\u201D",
-    "the intents' fields {K} and {PRIMARY} hold different numbers of entries ({A} against {N}). Entries are matched by place, so a slipped row pairs the wrong ones":
-      "pola {K} i {PRIMARY} w intencjach mają różną liczbę pozycji ({A} wobec {N}). Pozycje są dopasowywane według kolejności, więc przesunięty wiersz łączy niewłaściwe pary",
-    "no column names a category, so every card lands on one shelf":
-      "żadna kolumna nie wskazuje kategorii, więc wszystkie karty trafią do jednej kategorii",
+    "the scenarios' fields {K} and {PRIMARY} hold different numbers of entries ({A} against {N}). Entries are matched by place, so a slipped row pairs the wrong ones":
+      "pola {K} i {PRIMARY} w sytuacjach mają różną liczbę pozycji ({A} wobec {N}). Pozycje są dopasowywane według kolejności, więc przesunięty wiersz łączy niewłaściwe pary",
+    "no column names a category, so every reply lands on one shelf":
+      "żadna kolumna nie wskazuje kategorii, więc wszystkie odpowiedzi trafią do jednej kategorii",
     "this file is blocks of text of different lengths with blank lines between them, so each block was read as one cell":
       "ten plik to bloki tekstu różnej długości rozdzielone pustymi wierszami, więc każdy blok odczytano jako jedną komórkę"
       + " wczytano jako jedną komórkę i nie szukano wzoru; z żadnego bloku nic nie zostało utracone",
@@ -990,8 +1079,8 @@
        sentence after them carries no counted noun at all. */
     "Undo": "Cofnij",
     /* The queue's own counted nouns. */
-    "{N} new card": "{N} nowa karta",
-    "{N} new cards": "{N} nowych kart",
+    "{N} new reply": "{N} nowa odpowiedź",
+    "{N} new replies": "{N} nowych odpowiedzi",
     "{N} label": "{N} etykieta",
     "{N} labels": "{N} etykiet",
     "{N} removal": "{N} usunięcie",
@@ -1012,7 +1101,9 @@
     "Copies, {LANG}": "Skopiowania, {LANG}",
     "Searches in the period": "Wyszukiwania w okresie",
     "Times asked": "Ile razy pytano",
-    "All cards": "Wszystkie karty",
+    "All replies": "Wszystkie odpowiedzi",
+    /* The workbook's row for the copies the total holds beyond the cards ranked by day. */
+    "Copies not counted by day (not in the ranking)": "Skopiowania nieliczone według dni (poza rankingiem)",
     "{F} is open in another program. Close it there, then export again.":
       "Plik {F} jest otwarty w innym programie. Należy go tam zamknąć i ponowić eksport."
       + " Po zamknięciu go tam można wyeksportować ponownie.",
@@ -1034,12 +1125,16 @@
     "This period reaches back before counting began on {DATE}.": "Ten okres sięga wcześniej niż początek liczenia, {DATE}.",
     "This period reaches back before counting began.": "Ten okres sięga wcześniej niż początek liczenia.",
     "{NAMES} answered for a different period, so its figures are left out of this one.":
-      "Odpowiedź członka zespołu {NAMES} dotyczy innego okresu, więc jego liczby nie są uwzględniane w tym okresie.",
+      "Dane członka zespołu {NAMES} dotyczą innego okresu, więc jego liczby nie są uwzględniane w tym okresie.",
     "These team members answered for a different period, so their figures are left out of this one: {NAMES}.":
-      "Odpowiedzi tych członków zespołu dotyczą innego okresu, więc ich liczby nie są uwzględniane w tym okresie: {NAMES}.",
+      "Dane tych członków zespołu dotyczą innego okresu, więc ich liczby nie są uwzględniane w tym okresie: {NAMES}.",
     /* {N} sits after a colon, so the noun does not inflect. The English builds the noun with C(). */
     "Live from {COUNT}, as of {TIME}.": "Na bieżąco ze stanowisk: {N}. Stan na {TIME}.",
-    "No new figures from {DESK} since {TIME}.": "Stanowisko {DESK}: brak nowych danych od {TIME}.",
+    "No new figures from {DESK} since {TIME}.": "Brak nowych danych od {TIME}: {DESK}.",
+    /* The desks' folder that cannot be listed: the designer's. The line says the label through {UNKNOWN}, from the label's own key. */
+    "Unknown ##member": "Brak danych",
+    "The catalog's folder cannot be reached just now, so Studio cannot see which team members have answered. Those it cannot see are marked {UNKNOWN}: their use is not known, which is not the same as none.":
+    "Folder katalogu jest teraz niedostępny, więc Studio nie widzi, którzy członkowie zespołu odpowiedzieli. Osoby, których nie widać, mają oznaczenie {UNKNOWN}: ich użycie jest nieznane, a nie zerowe.",
 
     /* THE FOUR AGGREGATE VIEWS on the same section (M2, off the deferred shelf 2026-09-16
        16:08). The engineer seat's, written with the screen rather than after it, as the
@@ -1054,19 +1149,19 @@
        THE TABLES' COLUMN HEADS are the words `node tools/stats-read.mjs` prints, said in Polish
        through HEAD_WORD in ui/app.js (polish 04, item 9), so tests/stats-screen.mjs compares the
        two doors as strings in English. */
-    "What the team members have answered": "Co odpowiedzieli członkowie zespołu",
-    "Most used cards": "Najczęściej używane karty",
-    "Cards nobody used": "Karty, których nikt nie użył",
+    "What the team members have answered": "Co przysłali członkowie zespołu",
+    "Most used replies": "Najczęściej używane odpowiedzi",
+    "Replies nobody used": "Odpowiedzi, których nikt nie użył",
     "How much of the catalog is used": "Jaka część katalogu jest używana",
     "Who has the newest revision": "Kto ma najnowsze wydanie",
-    "Every answer": "Wszystkie odpowiedzi",
+    "Every answer": "Wszystkie dane",
     "Showing {N} of {ALL}.": "Pokazano {N} z {ALL}.",
-    "Only answers counted within the period rank the cards. Left out for holding every copy since that team member began: {N}.":
-      "Kolejność ustalają tylko odpowiedzi liczone w tym okresie. Pominięte, bo obejmują wszystkie skopiowania od początku pracy tego członka zespołu: {N}.",
+    "Only answers counted within the period rank the replies. Left out for holding every copy since that team member began: {N}.":
+      "Kolejność odpowiedzi ustalają tylko dane liczone w tym okresie. Pominięte, bo obejmują wszystkie skopiowania od początku pracy tego członka zespołu: {N}.",
 
     /* The coverage tiles. Nieocenione rather than nieosądzone: the card is not being judged in
        the courtroom sense, it is being left out of a verdict for want of a date. */
-    "Cards in the catalog": "Karty w katalogu",
+    "Replies in the catalog": "Odpowiedzi w katalogu",
     "Used at least once": "Użyte co najmniej raz",
     "Used by nobody": "Nieużywane przez nikogo",
     "Not judged": "Nieocenione",
@@ -1082,18 +1177,18 @@
 
     /* WHAT THE NUMBERS DO NOT KNOW, which is the half of this section that matters most and the
        half a translation is likeliest to soften. Nothing here is softened. */
-    "Team members that answered: {D}. The newest answer is from {NEW}, the oldest from {OLD}.":
-      "Członkowie zespołu, którzy odpowiedzieli: {D}. Najnowsza odpowiedź jest z {NEW}, najstarsza z {OLD}.",
-    "A team member that has not answered is not a team member with no use: nothing below counts it.":
-      "Członek zespołu bez odpowiedzi mógł pracować z katalogiem; liczby poniżej go nie obejmują.",
+    "Computers that have reported: {D}. The newest answer is from {NEW}, the oldest from {OLD}.":
+      "Komputery, które przysłały dane: {D}. Najnowsze są z {NEW}, najstarsze z {OLD}.",
+    "A computer that has not reported is not a computer with no use: nothing below counts it.":
+      "Komputer, który nie przysłał danych, mógł pracować z katalogiem; liczby poniżej go nie obejmują.",
     "The team members declared the period {FROM} to {TO}, as they declare it and not as Studio computes it.":
       "Okres podany przez członków zespołu: od {FROM} do {TO}. Studio go nie przelicza.",
     "No team member declared a period.": "Nikt z zespołu nie zadeklarował okresu.",
     /* How the answers were counted: from a day after the period began, or since the desk began. */
     "Answers counted from a day later than {FROM}: {N}, the latest from {SINCE}. For those team members the figures below cover only part of the period.":
-      "Odpowiedzi liczone od dnia późniejszego niż {FROM}: {N}, najpóźniejsza od {SINCE}. Dla tych członków zespołu liczby poniżej obejmują tylko część okresu.",
-    "Answers holding every copy since that team member began rather than the period's: {N}. A card counts as used from such an answer only when its last copy falls within the period.":
-      "Odpowiedzi z liczbami od początku pracy tego członka zespołu, a nie z tego okresu: {N}. Karta z takiej odpowiedzi liczy się jako użyta tylko wtedy, gdy ostatnio skopiowano ją w tym okresie.",
+      "Dane liczone od dnia późniejszego niż {FROM}: {N}, najpóźniejsze od {SINCE}. Dla tych członków zespołu liczby poniżej obejmują tylko część okresu.",
+    "Answers holding every copy since that team member began rather than the period's: {N}. A reply counts as used from such an answer only when its last copy falls within the period.":
+      "Dane z liczbami od początku pracy tego członka zespołu, a nie z tego okresu: {N}. Odpowiedź z takich danych liczy się jako użyta tylko wtedy, gdy ostatnio skopiowano ją w tym okresie.",
     /* Placeholders, polish 04 items 4, 6, 9: the statistics tables' heads, Show all and a
        refused answer. The copywriter's to replace. */
     "Catalog": "Katalog",
@@ -1102,7 +1197,6 @@
     "Uses": "Użycia",
     "Misses": "Bez wyniku",
     "Langs": "Języki",
-    "Desks": "Stanowiska",
     "Last used": "Ostatnie użycie",
     "First published": "Pierwsza publikacja",
     "Show all {N}": "Pokaż wszystkie: {N}",
@@ -1115,16 +1209,16 @@
       "{FILE} nie jest liczony: pochodzi od członka zespołu, którego już w nim nie ma, a to Studio nie może wykazać, że zapisano go przed usunięciem.",
     /* Placeholder, polish 04 item 17: the copywriter's to replace. */
     "Answers Studio could not read, and which no figure below counts: {N}.":
-      "Odpowiedzi, których Studio nie odczytało i których nie obejmuje żadna liczba poniżej: {N}.",
-    "No team member has answered yet.": "Nikt z zespołu jeszcze nie odpowiedział.",
-    "Nothing has been published yet, so no card has a date to be judged by.":
-      "Po pierwszej publikacji każda karta dostanie datę, według której można ją ocenić.",
-    "No team member declared a period, so there is no span to judge a card against.":
-      "Nikt z zespołu nie zadeklarował okresu, więc nie ma zakresu, względem którego można ocenić kartę.",
-    "A card is here when no team member that answered reports a use of it within the period and it was published before {FROM}. A card published after that day is not judged.":
-      "Karta jest tutaj, gdy żaden członek zespołu, który odpowiedział, nie zgłasza jej użycia w tym okresie, a została opublikowana przed {FROM}. Karta opublikowana po tym dniu nie jest oceniana.",
-    "Not judged: a card published after the period began, one never published at all, or one a team member last copied on a day that cannot be placed in the period.":
-      "Nieocenione: karta opublikowana po rozpoczęciu okresu, karta nigdy nieopublikowana albo taka, której ostatniego skopiowania nie da się umieścić w tym okresie.",
+      "Dane, których Studio nie odczytało i których nie obejmuje żadna liczba poniżej: {N}.",
+    "No team member has answered yet.": "Nikt z zespołu nie przysłał jeszcze danych.",
+    "Nothing has been published yet, so no reply has a date to be judged by.":
+      "Po pierwszej publikacji każda odpowiedź dostanie datę, według której można ją ocenić.",
+    "No team member declared a period, so there is no span to judge a reply against.":
+      "Nikt z zespołu nie zadeklarował okresu, więc nie ma zakresu, względem którego można ocenić odpowiedź.",
+    "A reply is here when no team member that answered reports a use of it within the period and it was published before {FROM}. A reply published after that day is not judged.":
+      "Odpowiedź jest tutaj, gdy żaden członek zespołu, który przysłał dane, nie zgłasza jej użycia w tym okresie, a została opublikowana przed {FROM}. Odpowiedź opublikowana po tym dniu nie jest oceniana.",
+    "Not judged: a reply published after the period began, one never published at all, or one a team member last copied on a day that cannot be placed in the period.":
+      "Nieocenione: odpowiedź opublikowana po rozpoczęciu okresu, odpowiedź nigdy nieopublikowana albo taka, której ostatniego skopiowania nie da się umieścić w tym okresie.",
     "Searches that found nothing are counted; how many searches there were is not a figure a team member sends, so there is no share to give.":
       "Liczone są wyszukiwania bez wyniku; członkowie zespołu nie wysyłają liczby wszystkich wyszukiwań, więc odsetka nie da się podać.",
     /* Board 902: the rev first, the dated edition after it ("rev 15 (2026-10-15a)"). A draft, the copywriter's to replace. */
@@ -1140,55 +1234,58 @@
     "In words": "Słowami",
     "View": "Widok",
 
-    "One team member answered for {FROM} to {TO}, on {NEWEST}.":
-      "Za okres od {FROM} do {TO} odpowiedział 1 członek zespołu; odpowiedź jest z {NEWEST}.",
-    "{D} team members answered for {FROM} to {TO}, the newest on {NEWEST}.":
-      "Za okres od {FROM} do {TO} odpowiedzieli członkowie zespołu: {D}; najnowsza odpowiedź jest z {NEWEST}.",
-    "{D} team members answered for {FROM} to {TO}, the newest on {NEWEST}. ##few":
-      "Za okres od {FROM} do {TO} odpowiedzieli członkowie zespołu: {D}; najnowsza odpowiedź jest z {NEWEST}.",
-    "answered": "odpowiedziały",
+    "One computer has reported for {FROM} to {TO}, on {NEWEST}.":
+      "Za okres od {FROM} do {TO} dane przysłał 1 komputer; są z {NEWEST}.",
+    "{D} computers have reported for {FROM} to {TO}, the newest on {NEWEST}.":
+      "Za okres od {FROM} do {TO} dane przysłały komputery: {D}; najnowsze są z {NEWEST}.",
+    "{D} computers have reported for {FROM} to {TO}, the newest on {NEWEST}. ##few":
+      "Za okres od {FROM} do {TO} dane przysłały komputery: {D}; najnowsze są z {NEWEST}.",
+    "answered": "przysłały dane",
     "once": "raz",
-    "The catalog was used {TIMES}, and {USED} of its {ALL} cards at least once.":
-      "Z katalogu skorzystano {TIMES}; co najmniej raz użyto {USED} z jego {ALL} kart.",
-    "The most used card was {A}, {TIMES_A}, then {B}, {TIMES_B}.":
-      "Najczęściej sięgano po kartę {A} ({TIMES_A}), a tuż po niej po kartę {B} ({TIMES_B}).",
+    "The catalog was used {TIMES}, and {USED} of its {ALL} replies at least once.":
+      "Z katalogu skorzystano {TIMES}; co najmniej raz użyto {USED} z jego {ALL} odpowiedzi.",
+    "The most used reply was {A}, {TIMES_A}, then {B}, {TIMES_B}.":
+      "Najczęściej sięgano po odpowiedź {A} ({TIMES_A}), a tuż po niej po odpowiedź {B} ({TIMES_B}).",
     "After {A}, the team went on to {B} {TIMES}, and the catalog does not link them yet.":
-      "Po karcie {A} zespół przechodził dalej do karty {B} {TIMES}, choć katalog jeszcze ich nie łączy.",
+      "Po odpowiedzi {A} zespół przechodził dalej do odpowiedzi {B} {TIMES}, choć katalog jeszcze ich nie łączy.",
     "After {A}, the team went on to {B} {TIMES}, and the catalog does not link them yet. ##once":
-      "Po karcie {A} zespół raz przeszedł dalej do karty {B}, choć katalog jeszcze ich nie łączy.",
+      "Po odpowiedzi {A} zespół raz przeszedł dalej do odpowiedzi {B}, choć katalog jeszcze ich nie łączy.",
     "After {A}, the team went on to {B} {TIMES}, and they are linked from the next revision.":
-      "Po karcie {A} zespół przechodził dalej do karty {B} {TIMES}; od następnego wydania katalog je łączy.",
+      "Po odpowiedzi {A} zespół przechodził dalej do odpowiedzi {B} {TIMES}; od następnego wydania katalog je łączy.",
     "After {A}, the team went on to {B} {TIMES}, and they are linked from the next revision. ##once":
-      "Po karcie {A} zespół raz przeszedł dalej do karty {B}; od następnego wydania katalog je łączy.",
+      "Po odpowiedzi {A} zespół raz przeszedł dalej do odpowiedzi {B}; od następnego wydania katalog je łączy.",
     "{N} more path on the map": "{N} kolejna ścieżka na mapie",
     "{N} more paths on the map": "{N} kolejnych ścieżek na mapie",
-    "One card was used by nobody, though it was published before the period began.":
-      "Nieużywana przez nikogo: 1 karta, opublikowana przed początkiem okresu.",
-    "{COUNT} cards were used by nobody, each published before the period began.":
+    "One reply was used by nobody, though it was published before the period began.":
+      "Nieużywana przez nikogo: 1 odpowiedź, opublikowana przed początkiem okresu.",
+    "{COUNT} replies were used by nobody, each published before the period began.":
       "Nieużywane przez nikogo: {CARDS}, każda opublikowana przed początkiem okresu.",
-    "Show it in Cards": "Pokaż ją w Kartach",
-    "Show them in Cards": "Pokaż je w Kartach",
+    "Show it in Replies": "Pokaż ją w Odpowiedziach",
+    "Show them in Replies": "Pokaż je w Odpowiedziach",
     "Every search found something. The team was asked most about {INTENT}, {TIMES}.":
       "Każde wyszukiwanie coś znalazło. Najczęściej pytano o „{INTENT}”: {TIMES}.",
     "One search found nothing. The team was asked most about {INTENT}, {TIMES}.":
       "Wyszukiwania bez wyniku: {MISSES}. Najczęściej pytano o „{INTENT}”: {TIMES}.",
     "{MISSES} searches found nothing. The team was asked most about {INTENT}, {TIMES}.":
       "Wyszukiwania bez wyniku: {MISSES}. Najczęściej pytano o „{INTENT}”: {TIMES}.",
-    "Every team member holds the newest revision, {EDITION}.": "Cały zespół ma najnowsze wydanie, {EDITION}.",
-    "{ON} of the {ALL} team members hold the newest revision, {EDITION}; one is still on an older one.":
+    "Every computer holds the newest revision, {EDITION}.":
+      "Każdy komputer ma najnowsze wydanie, {EDITION}.",
+    "{ON} of the {ALL} computers that have reported hold the newest revision, {EDITION}; one is still on an older one.":
       "Najnowsze wydanie, {EDITION}, ma w zespole {ON} z {ALL}; na starszym: {BEHIND}.",
-    "{ON} of the {ALL} team members hold the newest revision, {EDITION}; {BEHIND} are still on older ones.":
+    "{ON} of the {ALL} computers that have reported hold the newest revision, {EDITION}; {BEHIND} are still on older ones.":
       "Najnowsze wydanie, {EDITION}, ma w zespole {ON} z {ALL}; na starszym: {BEHIND}.",
-    "The one team member holds the newest revision, {EDITION}.": "Jedyny członek zespołu ma najnowsze wydanie, {EDITION}.",
-    "Counted from the answers of {D} team members. A team member that has not answered is not a team member with no use: nothing above counts it. How each figure is counted is under Every answer.":
-      "Liczone z odpowiedzi członków zespołu: {D}. Członek zespołu bez odpowiedzi mógł pracować z katalogiem; liczby powyżej go nie obejmują. Sposób liczenia każdej liczby jest w widoku „Wszystkie odpowiedzi”.",
-    "Reading the team members' answers.": "Trwa odczyt odpowiedzi członków zespołu.",
-    "The team members' answers are in.": "Wczytano odpowiedzi członków zespołu.",
-    "Cards, with these {CARDS} ticked.": "Karty; zaznaczone: {N}.",
+    "The one computer holds the newest revision, {EDITION}.":
+      "Jedyny komputer ma najnowsze wydanie, {EDITION}.",
+    "Counted from the answers of {D} computers that have reported. A computer that has not reported is not a computer with no use: nothing above counts it. How each figure is counted is under Every answer.":
+      "Liczone z danych komputerów, które przysłały dane: {D}. Komputer, który nie przysłał danych, mógł pracować z katalogiem; liczby powyżej go nie obejmują. Sposób liczenia każdej liczby jest w widoku „Wszystkie dane”.",
+    "Reading the team members' answers.": "Trwa odczyt danych członków zespołu.",
+    "The team members' answers are in.": "Wczytano dane członków zespołu.",
+    "Replies, with these {CARDS} selected.": "Odpowiedzi; zaznaczone: {N}.",
     /* Figures first (board 862): the copywriter's F1 to F20, as written. */
     "In figures": "Liczbami",
     "of {ALL}": "z {ALL}",
-    "Team members that answered": "Członkowie zespołu, którzy odpowiedzieli",
+    "Computers that have reported":
+      "Komputery, które przysłały dane",
     /* Board 902: {EDITION} carries its own word now, "wer. 15 (2026-10-15a)". A draft, the copywriter's to replace. */
     "{ON} of {ALL} on {EDITION}": "{ON} z {ALL} na {EDITION}",
     "Used: {N}": "Użyte: {N}",
@@ -1196,17 +1293,17 @@
     "Not judged: {N}": "Nieocenione: {N}",
     "The team's paths, not yet links": "Ścieżki zespołu bez połączenia",
     "How it is counted": "Jak to jest liczone",
-    "Only answers counted within the period rank the cards.": "Kolejność ustalają tylko odpowiedzi liczone w tym okresie.",
-    "The team's moves from one card to the next within the period, where the catalog has no link between the two. A link made here goes into the draft, and the team has it from the next revision.":
-      "Przejścia zespołu od jednej karty do następnej w tym okresie, tam gdzie katalog ich nie łączy. Połączenie dodane tutaj trafia do szkicu, a zespół dostanie je z następnym wydaniem.",
+    "Only answers counted within the period rank the replies.": "Kolejność odpowiedzi ustalają tylko dane liczone w tym okresie.",
+    "The team's moves from one reply to the next within the period, where the catalog has no link between the two. A link made here goes into the draft, and the team has it from the next revision.":
+      "Przejścia zespołu od jednej odpowiedzi do następnej w tym okresie, tam gdzie katalog ich nie łączy. Połączenie dodane tutaj trafia do szkicu, a zespół dostanie je z następnym wydaniem.",
     "Linked": "Połączono",
     "In the draft, “{A}” now leads to “{B}”; the team has it from the next revision.":
-      "W szkicu karta „{A}” prowadzi teraz do karty „{B}”; zespół dostanie to z następnym wydaniem.",
+      "W szkicu odpowiedź „{A}” prowadzi teraz do odpowiedzi „{B}”; zespół dostanie to z następnym wydaniem.",
     "Open the Paths map": "Otwórz mapę ścieżek",
 
     /* The cards table's chip, and the reorder arrows' tooltips (board 479). Wyżej and niżej
        rather than w górę and w dół: the intent moves one place in an order, not a distance. */
-    "Duplicate": "Duplikat",
+    "Duplicate": "Duplikuj",
     "Move up": "Przenieś wyżej",
     "Move down": "Przenieś niżej",
 
@@ -1215,12 +1312,16 @@
        `src/modules/ui-lang.js`, where each is the word the engine paints on a desk, bar the one
        marked below.
        Checked against the pin with
-           grep -o '"New intent":"[^"]*"' engine/pinned/src/modules/ui-lang.js
-       and the same for the other three. They arrived when the Intents and Categories sections
+           grep -o '"New scenario":"[^"]*"' engine/pinned/src/modules/ui-lang.js
+       and the same for the other three. They arrived when the Scenarios and Categories sections
        became editable and needed a word for an act the canvas drew no screen for. */
-    "New intent": "Nowa intencja",
+    "New scenario": "Nowa sytuacja",
     "New category": "Nowa kategoria",
-    "New card": "Nowa karta",
+    "New reply": "Nowa odpowiedź",
+    /* The reply window's fold, the owner's English; its Polish the engine's own pair, as the designer confirms. */
+    "Linked scenarios": "Powiązane sytuacje",
+    /* The reply window's other fold, the owner's English and the designer's Polish. */
+    "Parent category": "Kategoria nadrzędna",
     /* Studio's own: the desk says Load for opening a catalog and leaves Import to Studio. */
     "A catalog file": "Plik katalogu",
     "It becomes a catalog here, ready to edit and publish.": "Stanie się tu katalogiem, gotowym do edycji i publikacji.",
@@ -1230,27 +1331,33 @@
        second line about capitals was withdrawn with item 1. */
     "What the whole team should have to hand: opening hours, prices, deadlines, who does what.":
       "Co warto mieć pod ręką w całym zespole: godziny otwarcia, ceny, terminy, kto czym się zajmuje.",
-    "Delete card": "Usuń kartę",
+    "Delete reply": "Usuń odpowiedź",
     "Delete": "Usuń",
     "Name": "Nazwa",
-    /* The intent's clause, the head of its fields in Intents (board 1018, piece C): the desk's own pair, checked with
-           grep -o '"Clause":"[^"]*"' engine/pinned/src/modules/ui-lang.js */
-    "Clause": "Fraza",
+    "Nominative": "Mianownik",
+    /* A scenario's two forms, the heads of its fields in Scenarios (board 1018, piece C): the desk's own pairs, checked with
+           grep -o '"Nominative":"[^"]*"' engine/pinned/src/modules/ui-lang.js
+           grep -o '"Instrumental":"[^"]*"' engine/pinned/src/modules/ui-lang.js
+       The two lines on one form alone are Studio's. */
+    "Instrumental": "Narzędnik",
+    "Only the instrumental is filled, so it also stands where the nominative belongs. Adding the nominative fixes that.":
+      "Wypełniony jest tylko narzędnik, więc trafi też tam, gdzie powinien stać mianownik. Wystarczy dopisać mianownik.",
+    "Only the nominative is filled, so it also stands where the instrumental belongs, and after \"z\" it reads in the wrong case. Adding the instrumental fixes that.":
+      "Wypełniony jest tylko mianownik, więc trafi też tam, gdzie powinien stać narzędnik, i po „z” znajdzie się w złym przypadku. Wystarczy dopisać narzędnik.",
     /* An intent's comment action and a category's look, the heads of their fields (board 1018, piece A): the desk's own
        pairs, checked the same way. The colours keep the engine's own names, which its table leaves untranslated. */
     "Comment action": "Czynność do komentarza",
     "Icon": "Ikona",
     "Colour": "Kolor",
     "Supporting category": "Kategoria wspierająca",
-    /* The intent and category windows. The two heads are the desk's own pairs, checked with
-         grep -o '"Edit intent":"[^"]*"' engine/pinned/src/modules/ui-lang.js; Saving is the desk's too. Create, the fold's head and the
+    /* The scenario and category windows. The two heads are the desk's own pairs, checked with
+         grep -o '"Edit scenario":"[^"]*"' engine/pinned/src/modules/ui-lang.js; Saving is the desk's too. Create, the fold's head and the
          foot's two sayings are the copywriter's: the draft is „szkic” wherever Studio names it, and the retry line says
          who tries again, so nobody presses anything. */
-    "Edit intent": "Edytuj intencję",
+    "Edit scenario": "Edytuj sytuację",
     "Edit category": "Edytuj kategorię",
     "Create": "Utwórz",
-    "Cards that answer it": "Karty, które na nią odpowiadają",
-    "Cards in this category": "Karty w tej kategorii",
+    "Replies linked to it": "Odpowiedzi powiązane z tą sytuacją",
     "Saved to the draft": "Zapisano w szkicu",
     "Saving": "Zapisywanie",
     "Not saved yet; Studio tries again": "Jeszcze nie zapisano; Studio spróbuje ponownie",
@@ -1263,60 +1370,163 @@
        says Changed of one intent, category or card, all three feminine in Polish, so it is "Changed ##card", „Zmieniona”; the
        list's chip keeps the plural. */
     "Minimise this editor": "Zminimalizuj ten edytor",
-    "Close this screen": "Zamknij ten ekran",
+    /* Every editor's X: the designer's words. */
+    "Close this editor": "Zamknij ten edytor",
     "Bring back the minimised editor": "Przywróć zminimalizowany edytor",
     "Choose a minimised editor": "Wybierz zminimalizowany edytor",
     "Its unsaved changes are kept": "Jego niezapisane zmiany są zachowane",
     "Unsaved changes in them are kept": "Niezapisane zmiany w nich są zachowane",
     "Previous category": "Poprzednia kategoria",
     "Next category": "Następna kategoria",
-    "Previous intent": "Poprzednia intencja",
-    "Next intent": "Następna intencja",
+    "Previous scenario": "Poprzednia sytuacja",
+    "Next scenario": "Następna sytuacja",
     "Not created yet": "Jeszcze nie utworzono",
-    /* The card as a window (board 1018, piece H). Edit card, the card arrows and Reply are the desk's own pairs, checked with
-         grep -o '"Edit card":"[^"]*"' engine/pinned/src/modules/ui-lang.js and the same for each; the shape fold's head is a
+    /* The reply as a window (board 1018, piece H). Edit reply and the reply arrows are the desk's own pairs, checked with
+         grep -o '"Edit reply":"[^"]*"' engine/pinned/src/modules/ui-lang.js and the same for each; the shape fold's head is a
          placeholder for the copywriter. */
-    "Edit card": "Edytuj kartę",
-    "Previous card": "Poprzednia karta",
-    "Next card": "Następna karta",
-    "Reply": "Odpowiedź",
-    "Reply shape": "Kształt odpowiedzi",
+    "Edit reply": "Edytuj odpowiedź",
+    /* The tables' Edit, in a row's menu and the bar of the rows selected: the designer's word. */
+    "Edit": "Edytuj",
+    /* The bar of Scenarios and Categories, and several of them deleted as one change: the designer's words. */
+    "{N} scenario selected": "Zaznaczone sytuacje:\u00a0{N}",
+    "{N} scenarios selected": "Zaznaczone sytuacje:\u00a0{N}",
+    "{N} category selected": "Zaznaczone kategorie:\u00a0{N}",
+    "{N} categories selected": "Zaznaczone kategorie:\u00a0{N}",
+    "Scenarios deleted: {N}": "Usunięte sytuacje: {N}",
+    "Categories deleted: {N}": "Usunięte kategorie: {N}",
+    "Not deleted, because replies still use them: {NAMES}.": "Nie usunięto, bo używają ich odpowiedzi: {NAMES}.",
+    "Previous reply": "Poprzednia odpowiedź",
+    "Next reply": "Następna odpowiedź",
+    "Text shape": "Kształt treści",
     /* The card window as the desk's editor: its two folds, the tabs' label, the heads' summaries, the commitment stamp and the green tag
        are the desk's own pairs, checked the same way. */
-    "Content": "Treść",
+    "Content": "Zawartość",
     "Advanced": "Zaawansowane",
     "Editing": "Edycja",
     "no text yet": "jeszcze bez tekstu",
     "{L} only": "tylko {L}",
-    "every intent": "wszystkie intencje",
+    "every scenario": "wszystkie sytuacje",
     "top": "góra",
     "nothing set": "nic nie ustawiono",
     "Commits the firm": "Zobowiązuje firmę",
     "Linked ##tag": "Powiązana",
-    "Linked to the selected intent": "Powiązana z wybraną intencją",
+    "Linked to the selected scenario": "Powiązana z wybraną sytuacją",
     /* Its preview bubble's head and a shaped card's line over its replies. */
     "As {NAME} sees it": "Widok klienta: {NAME}",
     /* A box's findings pill, said to a screen reader: their count and the most serious one's severity. */
     "{FINDINGS}, most serious: {PILL}": "{FINDINGS}, najpoważniejszy poziom: {PILL}",
-    "{DAY} {TIME} · intent: {INTENT}": "{DAY}, {TIME} · intencja: {INTENT}",
+    "{DAY} {TIME} · scenario: {INTENT}": "{DAY}, {TIME} · sytuacja: {INTENT}",
     "{DAY} {TIME}": "{DAY}, {TIME}",
     "{SHAPE}: {SAYS}": "{SHAPE}: {SAYS}",
     "Editor closed": "Edytor zamknięty",
     "Editors closed": "Edytory zamknięte",
     /* A tab kept because one of its editors holds a new entry not yet created: a placeholder for the copywriter. */
     "This catalog stays open while an editor holds a new entry not yet created": "Katalog zostaje otwarty, bo w edytorze jest nowy, jeszcze nieutworzony wpis",
+    /* SAVE AND CANCEL: Cancel and Save, the head's dot, a window whose entry was deleted elsewhere, a tab kept for an editor's changes,
+       and Studio's own close over unsaved editors, are the designer's words. One English line per kind, as the Polish differs by kind. */
+    "Save": "Zapisz",
+    "Close Etiuda Studio?": "Zamknąć Etiudę Studio?",
+    "Quit Etiuda Studio?": "Zakończyć Etiudę Studio?",
+    "Sign out of Etiuda Studio?": "Wylogować się z Etiudy Studio?",
+    "Restart Studio to use another account?": "Uruchomić Studio ponownie, aby użyć innego konta?",
+    "Restart": "Uruchom ponownie",
+    "The passages you put back are still being saved. Click Sign out again to sign out anyway.":
+      "Przywrócone fragmenty wciąż się zapisują. Ponowne kliknięcie „Wyloguj się” wyloguje mimo to.",
+    "The passages you put back are still being saved. Click Restart again to restart anyway.":
+      "Przywrócone fragmenty wciąż się zapisują. Kolejne kliknięcie „Uruchom ponownie” zrestartuje Studio bez czekania na zapis.",
+    "Some changes are still being saved, and Studio restarts by itself once they are. Clicking Restart does not wait, and changes not yet saved will be lost.":
+      "Niektóre zmiany wciąż się zapisują, a po ich zapisaniu Studio samo uruchomi się ponownie. Kliknięcie „Uruchom ponownie” nie czeka na zapis, a niezapisane zmiany zostaną utracone.",
+    "Quit ##button": "Zakończ",
+    "Unsaved changes in “{TITLE}” will be lost.": "Niezapisane zmiany w edytorze „{TITLE}” zostaną utracone.",
+    "Editors with unsaved changes that will be lost: {N}.": "Edytory z niezapisanymi zmianami, które zostaną utracone: {N}.",
+    "Unsaved changes": "Niezapisane zmiany",
+    /* A replace refused because a ticked row no longer holds the text its preview showed. */
+    "Nothing was replaced, because some of the text has changed since the search. The list now shows the current text. Check what is ticked, then select Replace the ticked again.":
+      "Niczego nie zamieniono, ponieważ od czasu wyszukania część tekstu się zmieniła. Lista pokazuje teraz aktualny tekst. Należy sprawdzić, co jest zaznaczone, i ponownie wybrać Zamień zaznaczone.",
+    "Editors with unsaved changes: {N}. Those changes are not published.": "Edytory z niezapisanymi zmianami: {N}. Te zmiany nie zostaną opublikowane.",
+    "Show the editors": "Pokaż edytory",
+    "Review decisions not yet applied: {N}. They are not published.": "Niezastosowane decyzje w części Do przejrzenia: {N}. Nie zostaną opublikowane.",
+    "Open Review": "Otwórz Do przejrzenia",
+    "“{TITLE}” was deleted elsewhere, so its editor was closed. ##reply": "Odpowiedź „{TITLE}” usunięto gdzie indziej, więc jej edytor został zamknięty.",
+    "“{TITLE}” was deleted elsewhere, so its title was not changed.": "Odpowiedź „{TITLE}” usunięto gdzie indziej, więc jej tytułu nie zmieniono.",
+    "“{TITLE}” was deleted elsewhere, so its editor was closed. ##scenario": "Sytuację „{TITLE}” usunięto gdzie indziej, więc jej edytor został zamknięty.",
+    "“{TITLE}” was deleted elsewhere, so its editor was closed. ##category": "Kategorię „{TITLE}” usunięto gdzie indziej, więc jej edytor został zamknięty.",
+    "“{TITLE}” was deleted elsewhere, so its editor was closed and its unsaved changes were not kept. ##reply": "Odpowiedź „{TITLE}” usunięto gdzie indziej, więc jej edytor został zamknięty, a niezapisane zmiany nie zostały zachowane.",
+    "“{TITLE}” was deleted elsewhere, so its editor was closed and its unsaved changes were not kept. ##scenario": "Sytuację „{TITLE}” usunięto gdzie indziej, więc jej edytor został zamknięty, a niezapisane zmiany nie zostały zachowane.",
+    "“{TITLE}” was deleted elsewhere, so its editor was closed and its unsaved changes were not kept. ##category": "Kategorię „{TITLE}” usunięto gdzie indziej, więc jej edytor został zamknięty, a niezapisane zmiany nie zostały zachowane.",
+    "An editor of this catalog has unsaved changes. Save or cancel them first.": "Edytor tego katalogu ma niezapisane zmiany. Najpierw należy je zapisać albo anulować.",
+    "An editor of this catalog holds a new entry. Create or cancel it first.": "W edytorze tego katalogu jest nowy wpis. Najpierw należy go utworzyć albo anulować.",
+    "This catalog has a new variable without a name. Name it first, or choose another variable to discard it.": "W tym katalogu jest nowa zmienna bez nazwy. Najpierw należy ją nazwać albo wybrać inną zmienną, aby ją odrzucić.",
+    /* The editor's one line where its entry and another writer changed the same field: the desk's own pairs (ui-lang.js), word for word. */
+    "This reply changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there.":
+      "Ta odpowiedź zmieniła się gdzie indziej, gdy była otwarta. Zapisz zachowa to, co jest tutaj; Anuluj zostawi tamtą zmianę.",
+    "This scenario changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there.":
+      "Ta sytuacja zmieniła się gdzie indziej, gdy była otwarta. Zapisz zachowa to, co jest tutaj; Anuluj zostawi tamtą zmianę.",
+    "This category changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there.":
+      "Ta kategoria zmieniła się gdzie indziej, gdy była otwarta. Zapisz zachowa to, co jest tutaj; Anuluj zostawi tamtą zmianę.",
     /* A card's own flags, address and language (board 1018, piece B): the desk's own pairs, checked the same way. */
-    "Wears {INT} under every intent": "Oznaczenie {INT} przy każdej intencji",
-    "First among the cards marked {INT}": "Pierwsza wśród kart oznaczonych {INT}",
+    "Wears {INT} under every scenario": "Oznaczenie {INT} przy każdej sytuacji",
+    "First among the replies marked {INT}": "Pierwsza wśród odpowiedzi oznaczonych {INT}",
     "Always one language": "Zawsze jeden język",
-    /* Studio's own, the copywriter's. {FIELD} is
-       the field's key, so the Polish puts pole before it. */
-    "{FIELD} is on, off or left for the desk to work out, not {VALUE}":
-      "pole {FIELD} może być włączone, wyłączone albo zostawione do ustalenia stanowisku, nie {VALUE}",
-    "forms of address exist for en and pl only, not {CODE}": "formy zwracania się istnieją tylko dla en i pl, nie dla {CODE}",
-    "{FORM} is not a form of address this version of Etiuda offers": "{FORM} to nie forma zwracania się, którą oferuje ta wersja Etiudy",
     /* An icon or a colour left to the look a desk works out; the copywriter's, the same brief. */
     "Automatic": "Automatycznie",
+    /* The category editor's icons, by name, in the order offered (ui/app.js ICON_NAMES): the designer's words. A key ends " ##icon"
+       because Note and Seat already say another Polish elsewhere. */
+    "Note ##icon": "Nuta",
+    "Two notes ##icon": "Dwie nuty",
+    "Sharp ##icon": "Krzyżyk",
+    "Flat ##icon": "Bemol",
+    "Natural ##icon": "Kasownik",
+    "Fermata ##icon": "Fermata",
+    "Staff ##icon": "Pięciolinia",
+    "Tuning fork ##icon": "Kamerton",
+    "Speech bubble ##icon": "Dymek",
+    "Shield ##icon": "Tarcza",
+    "Pause ##icon": "Pauza",
+    "Clock ##icon": "Zegar",
+    "Tick ##icon": "Znacznik",
+    "Identity card ##icon": "Dowód osobisty",
+    "Link ##icon": "Ogniwo",
+    "Split ##icon": "Rozwidlenie",
+    "Plane ##icon": "Samolot",
+    "Back arrow ##icon": "Strzałka wstecz",
+    "Payment card ##icon": "Karta płatnicza",
+    "Arrow out ##icon": "Strzałka na zewnątrz",
+    "Lightning ##icon": "Błyskawica",
+    "Document ##icon": "Dokument",
+    "Bag ##icon": "Torba",
+    "Seat ##icon": "Fotel",
+    "Person ##icon": "Osoba",
+    "Child ##icon": "Dziecko",
+    "Calendar ##icon": "Kalendarz",
+    "Ticket ##icon": "Bilet",
+    "Wheelchair ##icon": "Wózek inwalidzki",
+    "Two circles ##icon": "Dwa koła",
+    "Gift ##icon": "Prezent",
+    "Lock ##icon": "Kłódka",
+    "Key ##icon": "Klucz",
+    "Car ##icon": "Samochód",
+    "Heart ##icon": "Serce",
+    "Sticky note ##icon": "Karteczka",
+    "Star ##icon": "Gwiazdka",
+    "Cat ##icon": "Kot",
+    "Paw ##icon": "Łapa",
+    "Fish ##icon": "Ryba",
+    "Parcel ##icon": "Paczka",
+    "Truck ##icon": "Ciężarówka",
+    "Broken ##icon": "Stłuczone",
+    "Receipt ##icon": "Paragon",
+    "Brush ##icon": "Pędzel",
+    "Cup ##icon": "Filiżanka",
+    /* The colours a category is offered, the engine's own names (its E_HUE_NAMES), as the editor's dots name them: the designer's words. */
+    "Blue": "Niebieski",
+    "Orange": "Pomarańczowy",
+    "Green": "Zielony",
+    "Magenta": "Magenta",
+    "Red": "Czerwony",
+    "Cyan": "Cyjan",
+    "Violet": "Fioletowy",
+    "Pink": "Różowy",
     "Export": "Eksportuj",
     /* N14, a catalog's menu: the row, the dialog's title where the file holds edits the team has not received, and the line after the export,
        which says what was written. Placeholders for the copywriter. */
@@ -1338,7 +1548,7 @@
            grep -o '"Skip tour":"[^"]*"' engine/pinned/src/modules/ui-lang.js
        and the same for Next, Finish, Back and Not now; the counter, "New here?" and "Show tour"
        are not on the pin (the desk's menu says "Show tour…"), so those three are Studio's own.
-       The ten steps' words below are Studio's argument to a buyer, the Polish the copywriter's. */
+       The 31 steps' words below are the designer's, in both languages. */
     "Tour {N} / {TOTAL}": "Przewodnik {N} / {TOTAL}",
     "Skip tour": "Pomiń przewodnik",
     "Next": "Dalej",
@@ -1354,39 +1564,115 @@
     "The proxy asked again, so the user name or password may need another look.": "Serwer proxy zapytał ponownie, więc nazwę użytkownika lub hasło warto sprawdzić jeszcze raz.",
     "User name": "Nazwa użytkownika",
     "Password": "Hasło",
-    /* The invite's own sentence, then each step's title and body (board 744). */
-    "How one person keeps the wording the whole team sends, in about two minutes.":
-      "Jak jedna osoba dba o treść, którą wysyła cały zespół. Około dwóch minut.",
-    "A catalog is a folder": "Katalog to folder",
-    "Etiuda Studio runs on this computer. A catalog is one folder on disk holding its draft, every revision you have published, and the details that travel with it. Copy the folder and you have copied the catalog. <b>What travels, and how</b>: on the Etiuda relay, everything travels sealed under the team's key, so the relay carries it without being able to read it and only the team opens it; in a shared folder, revisions travel however that folder is shared, over the organisation's own network or a sync service it chose. Beyond that, Studio connects to etiuda.dev for its licence and, about once an hour, to see whether a newer version is out, which an administrator can switch off; it never downloads or installs anything by itself. Where an AI service is set, a job the team leader starts sends to that service alone, and only once the team leader has seen what goes. What the team leader sends to it may include customers' own words, where the team leader chose them; etiuda.dev never receives them in a form it can read.":
-      "Etiuda Studio działa na tym komputerze. Katalog to jeden folder na dysku: jest w nim szkic, każde opublikowane wydanie i szczegóły, które wędrują razem z nim. Skopiowanie folderu to skopiowanie katalogu. <b>Co wędruje i jak</b>: przez przekaźnik Etiudy wszystko jedzie zapieczętowane kluczem zespołu, więc przekaźnik to przenosi, ale nie może tego przeczytać, a otwiera to tylko zespół; we wspólnym folderze wydania wędrują tak, jak ten folder jest udostępniany: przez własną sieć organizacji albo wybraną przez nią usługę synchronizacji. Poza tym Studio łączy się z etiuda.dev w sprawie licencji oraz mniej więcej co godzinę, by sprawdzić, czy jest nowsza wersja, co administrator może wyłączyć; niczego samo nie pobiera ani nie instaluje. Jeśli ustawiono usługę AI, zadanie rozpoczęte przez lidera zespołu wysyła tekst tylko do niej i dopiero wtedy, gdy lider zespołu zobaczy, co zostanie wysłane. Wysyłany tam tekst może zawierać słowa klientów, jeśli wybrał je lider zespołu; do etiuda.dev nigdy nie trafiają one w postaci możliwej do odczytania.",
-    "Every computer on the team is a team member. Here you remove one that should no longer be on the team.":
-      "Każdy komputer w zespole to członek zespołu. Tutaj wyłącza się z zespołu tych, którzy nie powinni już w nim być.",
-    "Bring in the replies you already have": "Odpowiedzi, które już istnieją",
-    /* S1: tour does not promise Proposals for an empty catalog */
-    "Point this at a spreadsheet or an export and Studio reads it here, on this computer. It shows you what it made of every column and lets you correct the guesses before anything is kept. Into an empty catalog the rows go straight in; once it has cards, they land in <b>Proposals</b>, not in the catalog, so an import you dislike is discarded rather than undone.<br><br>Under Catalogs, <b>Bring in your replies</b> turns any file into a new catalog, a whole catalog file included.":
-      "Wystarczy wskazać arkusz albo eksport, a Studio odczyta go tutaj, na tym komputerze. Pokaże, co rozpoznało w każdej kolumnie, i pozwoli poprawić to przed zapisaniem czegokolwiek. Do pustego katalogu wiersze trafiają od razu; gdy katalog ma już karty, trafiają do <b>Propozycji</b>, a nie do katalogu, więc nieudany import wystarczy odrzucić, bez cofania.<br><br>W części Katalogi przycisk <b>Importuj odpowiedzi</b> tworzy z każdego pliku nowy katalog, również z całego pliku katalogu.",
-    "Every card, in every language": "Każda karta w każdym języku",
-    "One row a card. A language gets a column, and the column says whether that card has text in it yet, not what the text is. <b>empty</b> is a card waiting for its translation, which is a state and not a fault: the catalog publishes as it stands and a desk set to that language shows the first language instead of a gap.<br><br>Add or remove a language under <b>Catalog details</b> in the list at the left, and a column appears here.":
-      "Jeden wiersz to jedna karta, a każdy język ma swoją kolumnę. Kolumna mówi, czy karta ma już tekst w tym języku, a nie, jak ten tekst brzmi. <b>brak</b> oznacza kartę, która czeka na tekst w tym języku: to stan, a nie błąd. Katalog można opublikować w obecnej postaci, a stanowisko ustawione na ten język pokaże w tym miejscu język główny zamiast pustego miejsca.<br><br>Języki dodaje się i usuwa w <b>Szczegółach katalogu</b> na liście po lewej, a każdy nowy język dostaje tu własną kolumnę.",
-    "Writing a card": "Pisanie karty",
-    "Click a row and it opens here. What you type is kept as you type it, in the catalog's draft, so there is nothing to save; the desks see it once you publish.<br><br>A word in braces like <span class='mono'>{AGENT}</span> is filled in at the desk that uses the card, so one card serves everybody. The chip under the text says which ones this card uses.":
-      "Kliknięty wiersz otwiera się tutaj. Tekst zapisuje się w trakcie pisania, w szkicu katalogu, więc nie trzeba niczego zapisywać; stanowiska zobaczą go po publikacji.<br><br>Słowo w nawiasach klamrowych, takie jak <span class='mono'>{AGENT}</span>, wypełnia się na stanowisku, które używa karty, więc jedna karta służy wszystkim. Etykieta pod tekstem pokazuje, których takich słów używa ta karta.",
-    "What the checks are for": "Do czego służy kontrola",
-    "Studio checks the catalog when you open it, after an import, and again before you publish. A finding names the card it is about and <b>Jump to it</b> opens that card with the finding still on screen. A row about a language still awaited names that language instead, and <b>Show the cards</b> opens the cards still waiting for its text.<br><br>A duplicate title, a variable no desk fills, a card with nothing in it: the sort of thing nobody notices until an agent sends it to a customer.":
-      "Studio sprawdza katalog przy otwarciu, po imporcie i jeszcze raz przed publikacją. Uwaga wskazuje kartę, której dotyczy, a <b>Przejdź do karty</b> otwiera ją z uwagą wciąż widoczną na ekranie. Wiersz o brakującym języku wskazuje zamiast karty sam język, a <b>Pokaż te karty</b> otwiera karty, które wciąż czekają na tekst w tym języku.<br><br>Powtórzony tytuł, zmienna, której nie wypełnia żadne stanowisko, karta bez treści: rzeczy, których nikt nie zauważa, dopóki agent nie wyśle ich klientowi.",
-    "Publishing writes a file": "Publikacja zapisuje plik",
-    "Publish makes the draft the next revision, sends it to the team, and keeps a copy in the catalog's own archive. Before it does, it shows what it is about to send and what the checks found.<br><br><b>Each desk offers the new revision to the person at it, and none of them loads it on its own.</b> Nobody's screen changes under their hands while they are talking to a customer.":
-      "Publikacja nadaje szkicowi numer następnej wersji, wysyła go zespołowi i zachowuje kopię w archiwum katalogu. Wcześniej pokazuje, co dokładnie wyśle i co wykazała kontrola.<br><br><b>Każde stanowisko proponuje nowe wydanie osobie, która przy nim pracuje, i żadne nie wczytuje go samo.</b> Nikomu nie zmienia się ekran w trakcie rozmowy z klientem.",
-    "Changes coming back": "Poprawki wracają",
-    "An agent who improves a card at their own desk exports it, and the file lands in this folder. Studio reads it, shows you each change beside the wording it would replace, and writes nothing until you say so.<br><br>When something is waiting, two circles appear in the corner beside <b>+</b>: one opens the queue, one opens it with every row already ticked.":
-      "Kto poprawi kartę na swoim stanowisku, może ją wyeksportować, a plik trafi do tego folderu. Studio go odczytuje, pokazuje każdą zmianę obok treści, którą miałaby zastąpić, i niczego nie zapisuje bez decyzji.<br><br>Gdy coś czeka, w rogu obok <b>+</b> pojawiają się dwa kółka: jedno otwiera kolejkę, drugie otwiera ją z wszystkimi wierszami już zaznaczonymi.",
-    "Proving what you shipped": "Dowód tego, co wydano",
-    "Every revision you publish is kept in <b>Archive</b>, and any two of them can be compared line by line. <b>Audit</b> on a revision accounts for it: how many cards were written here, how many came from a proposal and who accepted it, and whether the content still hashes to what the file claims.<br><br><b>Export this pack</b> writes that account out as a folder to hand to somebody who asks.":
-      "Każde opublikowane wydanie zostaje w <b>Archiwum</b>, a dowolne dwa można porównać wiersz po wierszu. <b>Audyt</b> przy wydaniu je rozlicza: ile kart napisano tutaj, ile przyszło z propozycji i kto je przyjął, oraz czy suma kontrolna treści wciąż zgadza się z tym, co podaje plik.<br><br><b>Eksportuj ten pakiet</b> zapisuje to rozliczenie jako folder, gotowy do przekazania każdemu, kto o nie poprosi.",
-    "Everything else": "Cała reszta",
-    "This button opens the Menu, with the settings of <b>this copy of Studio</b>: where catalogs are kept, light or dark, and the language of the buttons.<br><br>This tour is here too, whenever you want it again.":
-      "Ten przycisk otwiera menu z ustawieniami <b>tej kopii Studia</b>: gdzie są przechowywane katalogi, motyw jasny albo ciemny i język przycisków.<br><br>Ten przewodnik też tu jest, zawsze gdy będzie potrzebny.",
+    /* The invite's own sentence, then each step's title and body of the tour. */
+    "How one person keeps the wording the whole team sends. About 30 short steps, and the tour can be left at any point.":
+      "Jak jedna osoba dba o tre\u015b\u0107, kt\u00f3r\u0105 wysy\u0142a ca\u0142y zesp\u00f3\u0142. Oko\u0142o 30 kr\u00f3tkich krok\u00f3w; przewodnik mo\u017cna przerwa\u0107 w dowolnej chwili.",
+    "Studio is where one person keeps the replies a whole team sends. This tour shows it on the practice catalog, and changes and publishes nothing there.":
+      "W Studiu jedna osoba dba o odpowiedzi, kt\u00f3re wysy\u0142a ca\u0142y zesp\u00f3\u0142. Przewodnik pokazuje to na katalogu do \u0107wicze\u0144, niczego w nim nie zmienia i niczego nie publikuje.",
+    "The tour would close the open import. Finish or cancel the import first, then start the tour.":
+      "Przewodnik zamkn\u0105\u0142by otwarty import. Najpierw nale\u017cy doko\u0144czy\u0107 lub anulowa\u0107 import, a potem uruchomi\u0107 przewodnik.",
+    "Welcome to Etiuda Studio":
+      "Witamy w Etiuda Studio",
+    "Studio is where one person keeps the replies a whole team sends. This tour works on a practice catalog, so nothing here reaches a team.":
+      "W Studiu jedna osoba dba o odpowiedzi, które wysyła cały zespół. Przewodnik korzysta z katalogu do ćwiczeń, więc nic stąd nie trafi do zespołu.",
+    "Every catalog this Studio holds, with the state of its draft and its findings. Click <b>Open</b> beside {NAME}, the practice catalog: it opens in a tab of its own.":
+      "Wszystkie katalogi w tym Studiu, ze stanem szkicu i usterkami. Prosz\u0119 klikn\u0105\u0107 <b>Otw\u00f3rz</b> przy katalogu {NAME}, czyli katalogu do \u0107wicze\u0144: otworzy si\u0119 w osobnej karcie.",
+    "One row for each reply: its title, its category, and a mark for each language it is written in. Click the pencil to open this one.":
+      "Każda odpowiedź ma swój wiersz: tytuł, kategorię i znacznik każdego języka, w którym ją napisano. Proszę kliknąć ołówek, aby otworzyć tę odpowiedź.",
+    "One reply, every language":
+      "Jedna odpowiedź, każdy język",
+    "A reply holds its text in each of the catalog's languages, and a team member sends the one the customer writes in. Click the other language.":
+      "Odpowiedź ma treść w każdym języku katalogu, a członek zespołu wysyła ją w języku klienta. Proszę kliknąć drugi język.",
+    "A greeting for the hour, the customer's name, the agent's name: the desk fills them in as the reply is copied. Click this one to put it into the text.":
+      "Powitanie zależne od pory dnia, imię klienta, imię agenta: Etiuda Desk wstawia je przy kopiowaniu odpowiedzi. Proszę kliknąć tę zmienną, aby dodać ją do treści.",
+    "The reply as a customer would receive it, with the variables filled in. <b>Another customer</b> tries a different name.":
+      "Odpowiedź w postaci, w jakiej dostanie ją klient, z wypełnionymi zmiennymi. <b>Inny klient</b> pokazuje ją z innym imieniem.",
+    "Alternatives and steps":
+      "Warianty i kroki",
+    "A reply can be one text, several alternatives to choose from, or steps sent one after another.":
+      "Odpowiedź może być jednym tekstem, kilkoma wariantami do wyboru albo krokami wysyłanymi po kolei.",
+    "Save or Cancel":
+      "Zapisz albo Anuluj",
+    "<b>Save</b> keeps the change in the draft, where it can be undone later. <b>Cancel</b> closes the window without it, and Undo still offers it back. Click <b>Save</b>.":
+      "<b>Zapisz</b> zachowuje zmianę w szkicu, skąd później można ją wycofać. <b>Anuluj</b> zamyka okno bez niej, a <b>Cofnij</b> nadal pozwala ją odzyskać. Proszę kliknąć <b>Zapisz</b>.",
+    "A new reply":
+      "Nowa odpowiedź",
+    "<b>+</b> opens the same kind of window, empty. A title, a category and a text are enough, and nothing is written until <b>Create</b>.":
+      "<b>+</b> otwiera takie samo okno, tylko puste. Wystarczą tytuł, kategoria i treść, a do chwili kliknięcia <b>Utwórz</b> nic nie zostaje zapisane.",
+    "Brings in many replies at once, pasted from OneNote, Word or Google Docs, or from a file. Studio splits the text into replies, and they wait in Review.":
+      "Wczytuje wiele odpowiedzi naraz: wklejonych z OneNote, Worda lub Dokumentów Google albo z pliku. Studio dzieli tekst na odpowiedzi, które czekają potem w części <b>Do przejrzenia</b>.",
+    "Changes a word across reply titles, texts and Quick facts. Every match starts ticked, and any can be unticked first.":
+      "Zmienia słowo w tytułach i treściach odpowiedzi oraz w Szybkich faktach. Na początku zaznaczone są wszystkie trafienia; każde można odznaczyć.",
+    "A scenario is what the customer came about. Team members pick one, and the replies that answer it come forward. <b>Categories</b>, just below, are where replies are filed. Click <b>Scenarios</b>.":
+      "Sytuacja to sprawa, z którą przychodzi klient. Gdy członek zespołu ją wybierze, na początek trafiają pasujące odpowiedzi. <b>Kategorie</b>, tuż poniżej, porządkują odpowiedzi w katalogu. Proszę kliknąć <b>Sytuacje</b>.",
+    "Which reply usually follows which. Once a reply is sent, the desk offers the next ones. Click <b>Paths</b>.":
+      "Pokazują, która odpowiedź zwykle następuje po której. Po wysłaniu jednej Etiuda Desk proponuje następne. Proszę kliknąć <b>Ścieżki</b>.",
+    "A path":
+      "Jedna ścieżka",
+    "Each row is a reply that leads to others. Click this one to see its path as a map.":
+      "Każdy wiersz to odpowiedź, która prowadzi do innych. Proszę kliknąć ten wiersz, aby zobaczyć ścieżkę na mapie.",
+    "One page the whole team has to hand: opening hours, prices, deadlines, who does what. Click <b>Quick facts</b>.":
+      "Jedna strona z tym, co cały zespół chce mieć pod ręką: godziny otwarcia, ceny, terminy, kto czym się zajmuje. Proszę kliknąć <b>Szybkie fakty</b>.",
+    "The team's own variables":
+      "Własne zmienne zespołu",
+    "Beside Etiuda's own, a team can make its own: a name, and rules that choose its words. Click <b>Variables</b>.":
+      "Obok zmiennych wbudowanych zespół może mieć własne: nazwę oraz reguły, które dobierają słowa. Proszę kliknąć <b>Zmienne</b>.",
+    "The catalog's languages and folder, and its file name and team once it has them. Click <b>Catalog details</b>.":
+      "Języki katalogu i jego folder, a także nazwa pliku i zespół, gdy już są. Proszę kliknąć <b>Szczegóły katalogu</b>.",
+    "A linked copy":
+      "Połączona kopia",
+    "A copy of this catalog for a second team, with its own edits. It can take the original's published changes when asked, and each is decided in Review.":
+      "Kopia tego katalogu dla drugiego zespołu, z własnymi zmianami. Na żądanie pobiera opublikowane zmiany z oryginału, a o każdej decyduje się w części <b>Do przejrzenia</b>.",
+    "Everything that waits for a decision: changes team members propose, imported replies, a model's drafts, flagged replies, and findings, which are what Studio's own checks would put right. Click <b>Review</b>.":
+      "Wszystko, co czeka na decyzję: zmiany proponowane przez członków zespołu, odpowiedzi z importu, szkice modelu, zgłoszone odpowiedzi oraz usterki, czyli to, co Studio radzi poprawić. Proszę kliknąć <b>Do przejrzenia</b>.",
+    "A decision":
+      "Decyzja",
+    "This reply promises the customer something. Marked as a commitment, it shows the team that it binds the firm. Click <b>Mark as a commitment</b>. Nothing is written until <b>Apply decided</b>.":
+      "Ta odpowiedź coś klientowi obiecuje. Oznaczenie jej jako zobowiązania pokazuje zespołowi, że wiąże ona firmę. Proszę kliknąć <b>Oznacz jako zobowiązanie</b>. Zapis następuje dopiero po kliknięciu <b>Zastosuj decyzje</b>.",
+    "Publish ##tour":
+      "Publikacja",
+    "Everything so far is a draft that only this Studio sees. Publishing sends it to a team. Click <b>Publish</b> to look; nothing goes out.":
+      "Wszystko dotąd jest szkicem, który widać tylko w tym Studiu. Publikacja wysyła go do zespołu. Proszę kliknąć <b>Publikuj</b>, aby zobaczyć okno; nic nie zostanie wysłane.",
+    "What would go out":
+      "Co zostanie wysłane",
+    "Every change not yet published; here, the variable added a moment ago. <b>Undo</b> takes out that one change alone. Click <b>Undo</b>.":
+      "Wszystkie nieopublikowane zmiany; tutaj zmienna dodana przed chwilą. <b>Cofnij</b> wycofuje tylko tę jedną zmianę. Proszę kliknąć <b>Cofnij</b>.",
+    "With a team":
+      "Gdy jest zespół",
+    "The practice catalog has no team, so the window asks for one. With a team it shows the checks, and <b>Confirm</b> sends the revision to every team member. The first one asks before it loads; later ones load by themselves, between conversations. Click <b>Cancel</b>.":
+      "Katalog do ćwiczeń nie ma zespołu, więc okno najpierw o niego pyta. Gdy zespół jest, okno pokazuje kontrolę, a <b>Potwierdź</b> wysyła wydanie wszystkim członkom zespołu. Przy pierwszym wydaniu stanowisko pyta przed wczytaniem; kolejne wczytują się same, między rozmowami. Proszę kliknąć <b>Anuluj</b>.",
+    "Keeps every published revision, to compare two or bring one back to the draft. It is empty until the first publish. Click <b>Archive</b>.":
+      "Przechowuje każde opublikowane wydanie: dwa można porównać, a wybrane przywrócić do szkicu. Do pierwszej publikacji jest puste. Proszę kliknąć <b>Archiwum</b>.",
+    "Once a team uses the catalog: which replies are sent, which never are, and who has the newest revision. Click <b>Statistics</b>.":
+      "Gdy zespół korzysta już z katalogu, widać tu, które odpowiedzi są wysyłane, których nie wysyła nikt i kto ma najnowsze wydanie. Proszę kliknąć <b>Statystyki</b>.",
+    "Shows open catalogs on the left, teams on the right, and a line from each catalog to the team it is published to. A dashed line means edits not yet published. Click <b>Repertoire</b>.":
+      "Po lewej są otwarte katalogi, po prawej zespoły, a linia prowadzi od katalogu do zespołu, dla którego go opublikowano. Linia przerywana oznacza nieopublikowane zmiany. Proszę kliknąć <b>Repertuar</b>.",
+    "The people who receive a catalog. <b>Make a team</b> starts one; a name or an email address then invites a person, and <b>Admit</b> lets them in once they accept. Click <b>Team</b>.":
+      "Osoby, które otrzymują katalog. <b>Utwórz zespół</b> tworzy nowy; potem wystarczy wpisać imię i nazwisko albo adres e-mail, aby zaprosić osobę, a <b>Przyjmij</b> dodaje ją, gdy przyjmie zaproszenie. Proszę kliknąć <b>Zespół</b>.",
+    "The language, the look, keyboard shortcuts, notifications, teams and licence. It opens in a tab of its own. Click <b>Settings</b>.":
+      "Język, wygląd, skróty klawiszowe, powiadomienia, zespoły i licencja. Otwierają się w osobnej karcie. Proszę kliknąć <b>Ustawienia</b>.",
+    "The organisation's own AI model":
+      "Własny model AI organizacji",
+    "Optional. It can split an import, draft a missing language, or draft a reply from a description. Studio shows what would be sent and where, and waits for <b>Send</b>. Click <b>AI service</b>.":
+      "Nieobowiązkowy. Może podzielić importowany tekst, przygotować szkic w brakującym języku albo szkic odpowiedzi na podstawie opisu. Studio pokazuje, co i dokąd zostanie wysłane, i czeka na kliknięcie <b>Wyślij</b>. Proszę kliknąć <b>Usługa AI</b>.",
+    "Studio's own health: catalogs, the signing key, the connection to Etiuda's servers. The place to look when something is wrong.":
+      "Stan samego Studia: katalogi, klucz podpisujący, połączenie z serwerami Etiudy. Tu warto zajrzeć, gdy coś nie działa.",
+    "Ready for the first catalog":
+      "Pora na pierwszy katalog",
+    "<b>+</b> makes one: empty, from a file, or as a linked copy. <b>Open a catalog file…</b> in the Repertoire brings in one made elsewhere. <b>Show tour</b> brings this tour back.":
+      "<b>+</b> tworzy katalog: pusty, z pliku albo jako połączoną kopię. <b>Otwórz plik katalogu…</b> w Repertuarze wczytuje katalog przygotowany gdzie indziej. <b>Pokaż przewodnik</b> otwiera ten przewodnik ponownie.",
+    "The practice catalog":
+      "Katalog do ćwiczeń",
+    "The next steps are about this catalog. Click its tab to carry on.":
+      "Następne kroki dotyczą tego katalogu. Proszę kliknąć jego kartę, aby iść dalej.",
+    "Every catalog this Studio holds, with the state of its draft and its findings. The tour needs the practice catalog. Click <b>Add the practice catalog</b>.":
+      "Wszystkie katalogi w tym Studiu, ze stanem szkicu i usterkami. Przewodnik potrzebuje katalogu do ćwiczeń. Proszę kliknąć <b>Dodaj katalog do ćwiczeń</b>.",
+    "With a team it shows the checks, and <b>Confirm</b> sends the revision to every team member. The first one asks before it loads; later ones load by themselves, between conversations. Click <b>Cancel</b>.":
+      "Gdy zespół jest, okno pokazuje kontrolę, a <b>Potwierdź</b> wysyła wydanie wszystkim członkom zespołu. Przy pierwszym wydaniu stanowisko pyta przed wczytaniem; kolejne wczytują się same, między rozmowami. Proszę kliknąć <b>Anuluj</b>.",
+    "Add the practice catalog":
+      "Dodaj katalog do ćwiczeń",
+    "Close the practice catalog":
+      "Zamknij katalog do ćwiczeń",
 
     /* THE SETTINGS COVER IS THE ENGINE'S WORDS ENTIRE, not one of these pairs invented
        here: Studio's Settings holds the same controls the engine's own Settings holds, in the
@@ -1445,6 +1731,7 @@
     /* The copywriter's words for the shortcuts registry (board 965, S4), 2026-11-09 04:51 and 04:52, word for word. */
     "Rename what is focused, where it stands": "Zmienia nazwę zaznaczonego elementu w miejscu",
     "Open the Maintenance tab: readings about this computer, and its recovery tools": "Otwiera zakładkę Konserwacja: odczyty tego komputera i narzędzia naprawcze",
+    "Open the Administration tab: the licence, its teams and its seats": "Otwiera kartę Administracja: licencja, jej zespoły i miejsca",
     "Go to the Overview: this Studio at a glance": "Przechodzi do Przeglądu: to Studio w skrócie",
     "Find and replace text across the catalog": "Wyszukuje i zamienia tekst w całym katalogu",
     "Take back what was just done, while its Undo button is on screen": "Cofa to, co właśnie zrobiono, dopóki na ekranie jest przycisk Cofnij",
@@ -1454,14 +1741,16 @@
     "Switch to the previous tab, round to the last after the first": "Przełącza na poprzednią zakładkę, a po pierwszej wraca do ostatniej",
     "Close tab": "Zamknij zakładkę",
     "Close the tab in front": "Zamyka zakładkę na wierzchu",
-    "Next finding": "Następna uwaga",
-    "Go to the next finding in the catalog": "Przechodzi do następnej uwagi w katalogu",
-    "Move next card up": "Przesuń następną kartę wyżej",
-    "Move the focused one of Next cards up the list": "Przesuwa zaznaczoną kartę wyżej na liście następnych kart",
-    "Move next card down": "Przesuń następną kartę niżej",
-    "Move the focused one of Next cards down the list": "Przesuwa zaznaczoną kartę niżej na liście następnych kart",
-    "Remove next card": "Usuń następną kartę",
-    "Take the focused card off Next cards; the card itself stays": "Zdejmuje zaznaczoną kartę z listy następnych kart; sama karta zostaje",
+    "Next finding": "Następna usterka",
+    "Go to the next finding in the catalog": "Przechodzi do następnej usterki w katalogu",
+    "Explain a variable": "Objaśnij zmienną",
+    "Show what the variable at the caret fills, with an example": "Pokazuje, co wypełnia zmienna przy kursorze, wraz z przykładem",
+    "Move next reply up": "Przesuń następną odpowiedź wyżej",
+    "Move the focused one of Next replies up the list": "Przesuwa zaznaczoną odpowiedź wyżej na liście następnych odpowiedzi",
+    "Move next reply down": "Przesuń następną odpowiedź niżej",
+    "Move the focused one of Next replies down the list": "Przesuwa zaznaczoną odpowiedź niżej na liście następnych odpowiedzi",
+    "Remove next reply": "Usuń następną odpowiedź",
+    "Take the focused reply off Next replies; the reply itself stays": "Zdejmuje zaznaczoną odpowiedź z listy następnych odpowiedzi; sama odpowiedź zostaje",
     "Back along the path": "Wstecz po ścieżce",
     "Step back along the path on the Paths map": "Cofa o krok po ścieżce na mapie ścieżek",
     "Zoom in": "Powiększ",
@@ -1473,10 +1762,10 @@
     "Strength: weak": "Hasło: słabe",
     "Strength: fair": "Hasło: średnie",
     "Strength: strong": "Hasło: silne",
-    "Move card left": "Przenieś kartę w lewo",
-    "Move the focused card to the nearest open category on the left": "Przenosi zaznaczoną kartę do najbliższej rozwiniętej kategorii po lewej",
-    "Move card right": "Przenieś kartę w prawo",
-    "Move the focused card to the nearest open category on the right": "Przenosi zaznaczoną kartę do najbliższej rozwiniętej kategorii po prawej",
+    "Move reply left": "Przenieś odpowiedź w lewo",
+    "Move the focused reply to the nearest open category on the left": "Przenosi zaznaczoną odpowiedź do najbliższej rozwiniętej kategorii po lewej",
+    "Move reply right": "Przenieś odpowiedź w prawo",
+    "Move the focused reply to the nearest open category on the right": "Przenosi zaznaczoną odpowiedź do najbliższej rozwiniętej kategorii po prawej",
     "Editor: previous": "Edytor: poprzedni",
     "In an editor: open the one before it": "W edytorze: otwiera poprzednią pozycję",
     "Editor: next": "Edytor: następny",
@@ -1505,18 +1794,27 @@
     "present": "jest",
     "(maximised)": "(zmaksymalizowane)",
     "supported": "obsługiwane",
-    "Diagnostics and repair.": "Diagnostyka i naprawa.",
+    "What this computer reports, and ways to set things right.": "Co raportuje ten komputer i jak przywrócić porządek.",
+    "Studio and display": "Studio i ekran",
+    "Catalogs and teams": "Katalogi i zespoły",
+    "Storage": "Pamięć",
+    "What runs Etiuda Studio here, and what the screen offers it.": "Co uruchamia tu Etiudę Studio i co daje jej ekran.",
+    "The catalogs this Studio holds, and its teams.": "Katalogi, które ma to Studio, i jego zespoły.",
+    "Where Studio keeps its data on this computer.": "Gdzie Studio przechowuje swoje dane na tym komputerze.",
+    "Display": "Ekran",
+    "Starts": "Uruchomienia",
+    "Copy the report: counts and environment only, never your content": "Skopiuj raport: tylko liczby i dane o środowisku, nigdy treść odpowiedzi",
     "Readings": "Odczyty",
     "Done": "Gotowe",
-    "Reset defaults is in Settings, under Data and defaults.": "Przywróć domyślne jest w Ustawieniach, w części Dane i ustawienia domyślne.",
     "Last start": "Ostatnie uruchomienie",
     "Last crash": "Ostatnia awaria",
     "not recorded": "nierejestrowane",
-    "relay reachable": "przekaźnik osiągalny",
-    "relay out of reach": "przekaźnik nieosiągalny",
+    "reachable": "osiągalne",
+    "out of reach": "nieosiągalne",
     "catalogs: {N} · folder present": "katalogi: {N} · folder jest",
     "catalogs: {N} · folder missing": "katalogi: {N} · brak folderu",
-    "Relay": "Przekaźnik",
+    "Etiuda's servers ##tile": "Serwery Etiudy",
+    "team members": "członkowie zespołu",
     "Background work": "Praca w tle",
     "running": "działa",
     "stopped": "zatrzymana",
@@ -1524,22 +1822,21 @@
     "data folder": "folder danych",
     "open catalogs": "otwarte katalogi",
     "teams": "zespoły",
-    "teams: {T} · team members: {N}": "zespoły: {T} · członkowie: {N}",
     "engine": "silnik",
     "spelling": "pisownia",
     "window": "okno",
     "notifications": "powiadomienia",
     "local memory used": "użyta pamięć lokalna",
     "Copy report": "Kopiuj raport",
-    "Every reading above as text, for whoever helps.": "Wszystkie odczyty powyżej jako tekst, dla osoby, która pomaga.",
     "Re-read the catalogs": "Wczytaj katalogi ponownie",
     "Reads every catalog's folder again, as at a start.": "Odczytuje foldery wszystkich katalogów od nowa, jak przy uruchomieniu.",
     "Re-read": "Wczytaj ponownie",
     /* RESET STUDIO IN MAINTENANCE (section 3): */
-    "Reset Studio": "Zresetuj Studio",
-    "Returns Studio to a fresh install, keeping the licence, the teams and the catalog folders.":
-      "Przywraca Studio do stanu po instalacji. Licencja, zespoły i foldery katalogów zostają zachowane.",
+    "Reset Etiuda Studio": "Zresetuj Etiudę Studio",
+    "Returns Studio to a fresh install, keeping the licence, the teams and the catalog folders. To restore only the settings, use Reset defaults in Settings.":
+      "Przywraca Studio do stanu po świeżej instalacji, zachowując licencję, zespoły i foldery katalogów. Aby przywrócić same ustawienia, wystarczy użyć opcji Przywróć domyślne w Ustawieniach.",
     "Reset Studio?": "Zresetować Studio?",
+    "Reset defaults?": "Przywrócić ustawienia domyślne?",
     "Studio's settings, caches, open tabs and local history are removed. Catalog folders are kept and found again in Catalogs.":
       "Ustawienia, pamięć podręczna, otwarte zakładki i lokalna historia Studia zostaną usunięte. Foldery katalogów zostaną zachowane i ponownie odnalezione w części Katalogi.",
     "This cannot be undone.": "Tego nie można cofnąć.",
@@ -1550,6 +1847,32 @@
     "Trying again finishes it once they are closed; stopping it keeps Studio as it is now.":
       "Ponowna próba dokończy reset po ich zamknięciu; przerwanie zostawi Studio w obecnym stanie.",
     "Try again": "Spróbuj ponownie",
+    /* Several people of a team at once: the question of a removal, how it ended, and what became of each person an act took. */
+    "Remove {N} from the team?": "Usunąć z\u00a0zespołu ({N})?",
+    "Removed from the team: {N}.": "Usunięto z\u00a0zespołu: {N}.",
+    "The removal ({N}) waits until Studio is connected and up to date, and then applies by itself.": "Usunięcie ({N}) czeka, aż Studio będzie połączone i\u00a0aktualne, a\u00a0potem nastąpi samo.",
+    "They leave the team on all their computers in it at once. Computers leaving: {C}.": "Opuszczają zespół jednocześnie na wszystkich swoich komputerach w\u00a0nim. Odchodzące komputery: {C}.",
+    "Keeping their seat on the licence: {K}. They leave this team only, and return to it by joining again or by being admitted.": "Miejsce w\u00a0licencji zachowują: {K}. Te osoby opuszczają tylko ten zespół i\u00a0wracają do niego po ponownym dołączeniu albo przyjęciu.",
+    "Team leader seats that become available on the licence: {L}.": "Miejsca lidera zespołu, które zwolnią się w\u00a0licencji: {L}.",
+    "Admitted": "Przyjęto",
+    "Declined": "Odrzucono",
+    "Withdrawn": "Wycofano",
+    "Not admitted: no seat is free": "Nie przyjęto: brak wolnego miejsca",
+    "Not done: Etiuda's servers did not answer": "Nie wykonano: serwery Etiudy nie odpowiedziały",
+    "Not done: this person is no longer on the licence": "Nie wykonano: tej osoby nie ma już w\u00a0licencji",
+    "Not done: this person is already a co-administrator": "Nie wykonano: ta osoba pełni już rolę współadministratora",
+    "Not done: the team has no active leader": "Nie wykonano: zespół nie ma aktywnego lidera",
+    "Not done: the account signed in here has no team leader's seat": "Nie wykonano: zalogowane konto nie ma miejsca lidera zespołu",
+    "This catalog has no team, so nobody is waiting to join. Give it a team on the Team page first.": "Ten katalog nie ma zespołu, więc nikt nie czeka na dołączenie. Najpierw należy przypisać mu zespół na stronie Zespół.",
+    "Not done: no one is signed in to Studio": "Nie wykonano: w\u00a0Studiu nikt nie jest zalogowany",
+    "Not done: this computer cannot sign for the team": "Nie wykonano: ten komputer nie może podpisywać w\u00a0imieniu zespołu",
+    "Not done: seats follow the roles the IT department assigns": "Nie wykonano: miejsca wynikają z\u00a0ról przydzielanych przez dział IT",
+    "Not done: too many tries in the last hour; try again later": "Nie wykonano: zbyt wiele prób w\u00a0ostatniej godzinie; należy spróbować później",
+    "Not done: this computer's clock is wrong; correct it, then try again": "Nie wykonano: zegar tego komputera wskazuje zły czas; należy go poprawić i\u00a0spróbować ponownie",
+    "Not done: the licence service did not accept this": "Nie wykonano: usługa licencyjna tego nie przyjęła",
+    "Admitted: {N}. Not admitted: {M}.": "Przyjęto: {N}. Nie przyjęto: {M}.",
+    "Declined: {N}.": "Odrzucono: {N}.",
+    "Withdrawn: {N}.": "Wycofano: {N}.",
     "Stop the reset": "Przerwij reset",
     "unavailable": "niedostępne",
     "Light": "Jasny",
@@ -1578,6 +1901,8 @@
     "Starting and closing": "Uruchamianie i zamykanie",
     "Start with Windows": "Uruchamiaj razem z systemem Windows",
     "Etiuda Studio starts in the tray when this Windows account signs in.": "Etiuda Studio uruchamia się w zasobniku po zalogowaniu do tego konta Windows.",
+    "Start on signing in": "Uruchamiaj po zalogowaniu",
+    "Etiuda Studio opens each time this account signs in to the desktop.": "Etiuda Studio otwiera się przy każdym logowaniu na to konto.",
     "When the window closes": "Po zamknięciu okna",
     "Stay in the tray": "Zostaje w zasobniku",
     "Show a notice at the first close": "Informuj przy pierwszym zamknięciu",
@@ -1593,7 +1918,7 @@
     "Proposals and requests to join still arrive. The tray icon quits it, and Settings, under General, changes this.": "Propozycje i prośby o dołączenie wciąż docierają. Program zamyka się z ikony w zasobniku, a to zachowanie zmienia się w Ustawieniach, w części Ogólne.",
     "Notifications from Etiuda Studio, also while its window is closed.": "Powiadomienia od Etiudy Studio, także gdy okno programu jest zamknięte.",
     "A count on the tray icon": "Licznik na ikonie w zasobniku",
-    "How much is waiting for an answer.": "Ile spraw czeka na odpowiedź.",
+    "How much is waiting for an answer.": "Ile spraw czeka na decyzję.",
     "Tell me when": "Powiadamiaj, gdy",
     "A team member sends a proposal": "Członek zespołu wysyła propozycję",
     "Someone requests to join a team": "Ktoś prosi o dołączenie do zespołu",
@@ -1602,7 +1927,7 @@
     "Etiuda Studio: waiting: {N}": "Etiuda Studio: czeka: {N}",
     "{NAME} sent a proposal": "Propozycja od członka zespołu: {NAME}",
     "A team member sent a proposal": "Nowa propozycja od członka zespołu",
-    "{CATALOG}. Changed cards: {C} · new cards: {N}.": "{CATALOG}. Zmienione karty: {C} · nowe karty: {N}.",
+    "{CATALOG}. Changed replies: {C} · new replies: {N}.": "{CATALOG}. Zmienione odpowiedzi: {C} · nowe odpowiedzi: {N}.",
     "{NAME} requests to join {TEAM}": "Prośba o dołączenie do zespołu {TEAM}: {NAME}",
     "It waits on the Team screen.": "Czeka na ekranie Zespół.",
     /* THE SIGNING KEY'S TWO WORDS ARE NOT THE COPYWRITER'S YET (board 605). The engine
@@ -1630,37 +1955,38 @@
     "Version": "Wersja",
     "Released on {DATE}": "z {DATE}",
     "Publishes for": "Zgodność",
-    "Etiuda {ENGINE} and later": "Etiuda od wersji {ENGINE}",
+    "Etiuda Desk {ENGINE} and later": "Etiuda Desk od wersji {ENGINE}",
     "Every revision this Studio publishes opens on a desk running that version or a newer one.":
-      "Każde wydanie z tego Studia otworzy się na stanowisku z tą wersją Etiudy lub nowszą.",
+      "Każde wydanie z tego Studia otworzy się na stanowisku z tą wersją Etiudy Desk lub nowszą.",
     "Etiuda End-User Licence Agreement": "Umowa licencyjna Etiudy",
     "An organisation holds a subscription to Etiuda with Studio for each author it names. Publishing is open while the subscription is current, and the catalogs stay the organisation's own, to open, edit and export at any time.":
       "Organizacja ma subskrypcję Etiudy ze Studiem dla każdego ze swoich autorów. Publikowanie jest"
       + " otwarte, dopóki subskrypcja jest aktualna, a własne katalogi można zawsze otwierać, edytować"
       + " i eksportować.",
     "Source": "Kod źródłowy",
-    "Etiuda Source-Available Licence 1.0": "Licencja Etiuda Source-Available 1.0",
+    "Etiuda Source-Available Licence 1.0": "Etiuda Source-Available Licence 1.0",
     "Governs the published source of Etiuda, on which Studio is built.":
       "Obejmuje opublikowany kod źródłowy Etiudy, na którym zbudowane jest Studio.",
     /* The trademark notice, the About's credit after the copyright, in the words: registration
        changes this pair and its one call in ui/app.js, and tests/licence.mjs holds the installer's
        texts to it. */
-    "Etiuda is a trademark of Max Gwiazda.": "Etiuda jest znakiem towarowym Maxa Gwiazdy.",
+    "Etiuda is a trademark of Max Gwiazda.": "Etiuda jest znakiem towarowym Maksa Gwiazdy.",
+    /* The signature at the opening: the two words before the © are bolded, the year is the clock's, and the licence keeps its English name. */
+    "Created by Max Gwiazda © {YEAR}": "Autorstwa Maksa Gwiazdy © {YEAR}",
     /* The licensor line, between the notice and the maker; a no-break space holds NIP to its number. */
     "Licensor: Stardust Maxim Gwiazda, NIP\u00a05242711262, Poland.":
       "Licencjodawca: Stardust Maxim Gwiazda, NIP\u00a05242711262, Polska.",
     /* The maker line; "Stardust" in it becomes the link, in either language. */
     "Made by Stardust.": "Etiuda Studio. Tworzy je Stardust.",
     "draft saved": "szkic zapisany",
-    "saving the draft…": "zapisywanie szkicu…",
     "changes waiting to be written to the folder": "zmiany czekają na zapis w folderze",
     "a change was not saved": "nie udało się zapisać zmiany",
     "published rev {REV}": "wersja\u00a0{REV} opublikowana",
+    "rev {REV} being sent": "wersja\u00a0{REV} w trakcie wysyłania",
+    "rev {REV} saved, not yet sent": "wersja\u00a0{REV} zapisana, jeszcze niewysłana",
     "Catalog folder: {FOLDER}": "Folder katalogu: {FOLDER}",
-    "Etiuda Studio {VERSION}": "Etiuda Studio {VERSION}",
     /* The maximise button's name, the desk's words; "Restore" is the card's own word, and the same. */
     "Maximise": "Maksymalizuj",
-    "Made by Stardust": "Tworzy je Stardust",
 
     /* ---- THE PROJECT'S OWN SETTINGS, AND THE LANGUAGES IT DECLARES (board 579) ---------------
      *
@@ -1687,33 +2013,51 @@
     "Primary": "Główny",
     "Remove": "Usuń",
     "Add a language": "Dodaj język",
+    "Add": "Dodaj",
     "Code": "Kod",
+    /* The New catalog page as a page of rows (the designer's words, both languages). */
+    "Folder": "Folder",
+    "Made on Create, in the catalogs folder.": "Powstanie przy tworzeniu, w folderze katalogów.",
+    "Languages ##catalog": "Języki katalogu",
+    "The first is the primary one. They can be changed later.": "Pierwszy jest główny. Można je później zmienić.",
+    "as the original": "jak w oryginale",
+    "Starts ##catalog": "Na początek",
+    "Empty": "Pusty",
+    "From a file": "Z pliku",
+    "No replies yet.": "Bez odpowiedzi.",
+    "Create opens the import next.": "Po utworzeniu otworzy się import.",
+    "Original": "Oryginał",
+    "A copy of a catalog already here. It can later take the original's published changes.":
+      "Kopia katalogu, który już tu jest. Później można do niej pobierać opublikowane zmiany z oryginału.",
+    "has a linked copy": "ma połączoną kopię",
+    "There is no catalog here that can be copied.": "Nie ma tu katalogu, który można skopiować.",
+    "Create and import…": "Utwórz i importuj…",
+    "Create the copy": "Utwórz kopię",
     "A code, as en and pl are, and what the language is called in itself.":
       "Kod, na przykład en albo pl, i nazwa języka w tym języku.",
-    "Every card must carry this one. A card with no text in another language shows this one on the desk instead of a gap.":
-      "Każda karta musi mieć tekst w tym języku. Kartę bez tekstu w innym języku stanowisko"
-      + " pokazuje w tym języku, zamiast zostawiać puste miejsce.",
+    "Every reply must carry this one. A reply with no text in another language shows this one on the desk instead of a gap.":
+      "Każda odpowiedź musi mieć treść w tym języku. Odpowiedź bez treści w innym języku stanowisko pokazuje w tym języku, zamiast zostawiać puste miejsce.",
     /* THE ENGINE'S OWN REFUSAL, SAID IN OUR WORDS RATHER THAN QUOTED. The pinned reader pushes
        "langs: this build has no columns for de, it reads en and pl" and refuses the catalog; the
        codes it can read arrive as {READS}, a comma-separated list, because "en and pl" would put
        an English conjunction inside a Polish sentence. */
     "{LANG}: a desk built from this engine has no columns for it and refuses a catalog that declares it. It reads {READS}. Adding a column is an engine release.":
-      "{LANG}: Etiuda na stanowiskach w obecnej wersji nie obsługuje tego języka i nie wczyta"
+      "{LANG}: Etiuda Desk w obecnej wersji nie obsługuje tego języka i nie wczyta"
       + " katalogu, który go zawiera. Obsługuje: {READS}. Nowy język przychodzi z nową wersją"
-      + " Etiudy.",
+      + " Etiudy Desk.",
     "Remove {LANG} and its text?":
       "Usunąć język {LANG} wraz z tekstem?",
     /* words: placeholder */
-    "Pinned cards": "Przypięte karty",
+    "Pinned replies": "Przypięte odpowiedzi",
     "This catalog has no other copy of it.":
       "Ten katalog nie ma innej kopii tego tekstu.",
     "A published revision keeps a copy of it.":
-      "Opublikowana wersja zachowuje jego kopię.",
-    "The removal can be undone from Changes.":
-      "Usunięcie można cofnąć na liście Zmiany.",
+      "Opublikowane wydanie zachowuje jego kopię.",
+    "The removal can be undone from the list of changes in the Publish window.":
+      "Usunięcie można cofnąć na liście zmian w oknie publikacji.",
     "{LANG}: as the primary language": "{LANG}: jako język główny",
-    "Every card must carry the primary language. Without text in this one: {CARDS}.":
-      "Każda karta musi mieć tekst w języku głównym. Bez tekstu w tym języku: {CARDS}.",
+    "Every reply must carry the primary language. Without text in this one: {CARDS}.":
+      "Każda odpowiedź musi mieć treść w języku głównym. Bez treści w tym języku: {CARDS}.",
     "Make it the primary": "Ustaw jako główny",
     "Keep the order": "Zostaw kolejność",
     "Catalog name": "Nazwa katalogu",
@@ -1742,7 +2086,7 @@
 
     /* What the shell says when something does not work. Lower case in both, because both are
        set into a sentence. */
-    "the card was not saved": "nie udało się zapisać karty",
+    "the reply was not saved": "nie udało się zapisać odpowiedzi",
     "that folder did not open": "nie udało się otworzyć tego folderu",
 
     /* ---- THE REFUSALS, AS A CLASS ------------------------------------------------------------
@@ -1783,16 +2127,12 @@
     "{CODE} is the only language this catalog declares, and a catalog speaks at least one":
       "{CODE} to jedyny język tego katalogu, a katalog musi mieć co najmniej jeden",
     /* words: placeholder. "Cards pinned to it" is new; the rest of each sentence is unchanged. */
-    "removing {CODE} discards its text and nothing else holds a copy: {CARDS}, {INTENTS}, {CATS}. Cards pinned to it: {PINS}. Ask again to remove it.":
-      "usunięcie {CODE} oznacza utratę jego tekstu, którego nigdzie indziej nie ma: {CARDS},"
-      + " {INTENTS}, {CATS}. Karty przypięte do niego: {PINS}. Ponowne kliknięcie usunie ten język.",
-    "removing {CODE} discards its text from the draft: {CARDS}, {INTENTS}, {CATS}. Cards pinned to it: {PINS}. A published revision keeps a copy, and the removal can be undone from Changes. Ask again to remove it.":
-      "usunięcie {CODE} usuwa jego tekst ze szkicu: {CARDS}, {INTENTS}, {CATS}. Karty przypięte do niego: {PINS}. Kopia zostaje"
-      + " w opublikowanym wydaniu, a usunięcie można cofnąć na liście Zmiany. Ponowne kliknięcie"
-      + " usunie ten język.",
-    "every card must carry the primary language, and some have no {CODE} text: {CARDS}. Ask again to make it the primary.":
-      "każda karta musi mieć tekst w języku głównym. Bez tekstu {CODE}: {CARDS}. Ponowne"
-      + " kliknięcie ustawi ten język jako główny.",
+    "removing {CODE} discards its text and nothing else holds a copy: {CARDS}, {INTENTS}, {CATS}. Replies pinned to it: {PINS}. Ask again to remove it.":
+      "usunięcie {CODE} oznacza utratę jego tekstu, którego nigdzie indziej nie ma: {CARDS}, {INTENTS}, {CATS}. Odpowiedzi przypięte do niego: {PINS}. Ponowne kliknięcie usunie ten język.",
+    "removing {CODE} discards its text from the draft: {CARDS}, {INTENTS}, {CATS}. Replies pinned to it: {PINS}. A published revision keeps a copy, and the removal can be undone from the list of changes in the Publish window. Ask again to remove it.":
+      "usunięcie {CODE} usuwa jego tekst ze szkicu: {CARDS}, {INTENTS}, {CATS}. Odpowiedzi przypięte do niego: {PINS}. Kopia zostaje w opublikowanym wydaniu, a usunięcie można cofnąć na liście zmian w oknie publikacji. Ponowne kliknięcie usunie ten język.",
+    "every reply must carry the primary language, and some have no {CODE} text: {CARDS}. Ask again to make it the primary.":
+      "każda odpowiedź musi mieć treść w języku głównym. Bez treści {CODE}: {CARDS}. Ponowne kliknięcie ustawi ten język jako główny.",
     "there is already a folder at {DIR}": "pod ścieżką {DIR} jest już folder",
     /* The copywriter's words */
     "{FILE} in the folder moved on to revision {REV} while this one was being made, so nothing was written there. Publishing again goes out above it.":
@@ -1831,7 +2171,7 @@
     "{FOLDER} is the place of a sealed team, and this catalog is not one of its catalogs, so it was not published there in the clear. Nothing was written.": "Folder {FOLDER} należy do zapieczętowanego zespołu, a ten katalog nie jest jednym z jego katalogów, więc nie opublikowano go tam jawnie. Nic nie zapisano.",
     "The team file in {FOLDER} is not the team this Studio leads, so the catalog was not taken off it. Nothing was changed.": "Plik zespołu w folderze {FOLDER} nie należy do zespołu, który prowadzi to Studio, więc nie odłączono od niego katalogu. Nic nie zmieniono.",
     "A move or a handover of this team is under way, so no catalog can be taken off it until that ends. Nothing was changed.": "Trwa przeniesienie lub przekazanie tego zespołu, więc dopóki się nie zakończy, nie można odłączyć od niego żadnego katalogu. Nic nie zmieniono.",
-    "The relay licence for this team has ended, so no catalog can be taken off it until the licence is renewed. Nothing was changed.": "Licencja na przekaźnik dla tego zespołu wygasła, więc dopóki nie zostanie odnowiona, nie można odłączyć od niego żadnego katalogu. Nic nie zmieniono.",
+    "The team's licence has ended, so no catalog can be taken off the team until it is renewed. Nothing was changed.": "Licencja zespołu wygasła, więc dopóki nie zostanie odnowiona, nie można odłączyć od zespołu żadnego katalogu. Nic nie zmieniono.",
     "The team's licence is being renewed. The catalog can be removed from the team once it completes.": "Trwa odnawianie licencji zespołu. Katalog będzie można odłączyć od zespołu po jego zakończeniu.",
     "This Studio does not lead that team as a sealed one, so no catalog was taken off it. Nothing was changed.": "To Studio nie prowadzi tego zespołu jako zapieczętowanego, więc nie odłączono od niego żadnego katalogu. Nic nie zmieniono.",
     "This catalog is on no team, so there is no team to take it off. Nothing was changed.": "Ten katalog nie należy do żadnego zespołu, więc nie ma go od czego odłączyć. Nic nie zmieniono.",
@@ -1864,8 +2204,19 @@
       "{FILE} to tabela, a nie plik katalogu: tabele czyta Importuj do katalogu, dostępne w każdym otwartym katalogu, i może też zrobić z tabeli nowy katalog",
     "{FILE} could not be read as a catalog file, perhaps because it is damaged or is not a catalog file at all":
       "nie udało się odczytać {FILE} jako pliku katalogu, być może dlatego, że plik jest uszkodzony albo w ogóle nie jest plikiem katalogu",
+    /* A reader's refusal of a file that is no catalog, with its reason (src/lint-said.mjs UNREADABLE_WHY): the designer's words. */
+    "{FILE} is not a catalog file Etiuda can read. It holds no list of replies.":
+      "{FILE} nie jest plikiem katalogu, który Etiuda potrafi odczytać. Nie zawiera listy odpowiedzi.",
+    "{FILE} is not a catalog file Etiuda can read. It holds no replies.":
+      "{FILE} nie jest plikiem katalogu, który Etiuda potrafi odczytać. Nie zawiera żadnej odpowiedzi.",
+    "{FILE} is not a catalog file Etiuda can read. Reply {N} cannot be read.":
+      "{FILE} nie jest plikiem katalogu, który Etiuda potrafi odczytać. Nie da się odczytać odpowiedzi {N}.",
+    "{FILE} is not a catalog file Etiuda can read. Reply {N} has no title.":
+      "{FILE} nie jest plikiem katalogu, który Etiuda potrafi odczytać. Odpowiedź {N} nie ma tytułu.",
+    "{FILE} is not a catalog file Etiuda can read. Reply {N} (“{TITLE}”) has no text in {LANG}, the primary language.":
+      "{FILE} nie jest plikiem katalogu, który Etiuda potrafi odczytać. Odpowiedź {N} („{TITLE}”) nie ma treści w języku głównym ({LANG}).",
     "no folder at {P}": "pod ścieżką {P} nie ma folderu",
-    "no file at {P}": "pod ścieżką {P} nie ma pliku",
+    "The file is no longer at {P}, so nothing was imported.": "Pliku nie ma już pod ścieżką {P}, więc niczego nie zaimportowano.",
     /* A draft, the copywriter's to replace. */
     "the paste has no reply in it": "we wklejonym tekście nie ma żadnej odpowiedzi",
     /* Nic nie zapisano is impersonal, so neither line picks a sex for whoever is reading. */
@@ -1881,10 +2232,10 @@
     /* {LANG} in these three is the language named in the interface's language (polski, angielski), in the bracket that needs no case. */
     "a category needs a name in {LANG}, the catalog's primary language":
       "kategoria musi mieć nazwę w głównym języku katalogu ({LANG})",
-    "an intent needs a clause in {LANG}, the catalog's primary language":
-      "intencja musi mieć frazę w głównym języku katalogu ({LANG})",
-    "a card needs a title in {LANG}, the catalog's primary language":
-      "karta musi mieć tytuł w głównym języku katalogu ({LANG})",
+    "a scenario needs its nominative or its instrumental in {LANG}, the catalog's primary language":
+      "sytuacja musi mieć mianownik albo narzędnik w głównym języku katalogu ({LANG})",
+    "a reply needs a title in {LANG}, the catalog's primary language":
+      "odpowiedź musi mieć tytuł w głównym języku katalogu ({LANG})",
     /* On screen the wizard's own field is what a person uses, so both languages name it; the
        command line keeps its flag, as `refuse`'s third argument. */
     "the catalog id {ID} is not 3 to 64 characters of a to z, 0 to 9 and the hyphen; an id of your own can be typed in its place":
@@ -1895,20 +2246,53 @@
     /* words: placeholder. The refusals of a field given in a shape the verb cannot write (the test architect's F1). */
     "{FIELD} cannot be {VALUE}": "pole {FIELD} nie może mieć wartości {VALUE}",
     "a category has no field {FIELD}": "kategoria nie ma pola {FIELD}",
-    "an intent has no field {FIELD}": "intencja nie ma pola {FIELD}",
-    "an intent has no icon, colour or supporting mark; only a category has them":
-      "intencja nie ma ikony, koloru ani oznaczenia kategorii wspierającej; mają je tylko kategorie",
+    "a scenario has no field {FIELD}": "sytuacja nie ma pola {FIELD}",
+    "a scenario has no icon, colour or supporting mark; only a category has them":
+      "sytuacja nie ma ikony, koloru ani oznaczenia kategorii wspierającej; mają je tylko kategorie",
     "{ICON} is not an icon this version of Etiuda offers": "{ICON} to nie ikona, którą oferuje ta wersja Etiudy",
     "{HUE} is not a colour this version of Etiuda offers": "{HUE} to nie kolor, który oferuje ta wersja Etiudy",
-    "a thousand intents and categories already have an id made from {BASE}; a name with different letters makes a new one, since capitals, accents and punctuation do not count":
-      "tysiąc intencji i kategorii ma już id utworzone od {BASE}; nowe da nazwa z innymi literami, bo wielkie litery, znaki diakrytyczne i interpunkcja się nie liczą",
+    "a thousand scenarios and categories already have an id made from {BASE}; a name with different letters makes a new one, since capitals, accents and punctuation do not count":
+      "tysiąc sytuacji i kategorii ma już id utworzone od {BASE}; nowe da nazwa z innymi literami, bo wielkie litery, znaki diakrytyczne i interpunkcja się nie liczą",
 
     /* Something is not there. Znacznik is the engine's own word for a tag in its Polish. */
-    "no card {ID} in {FILE}": "w pliku {FILE} nie ma karty {ID}",
-    "no card {ID} in this catalog": "w tym katalogu nie ma karty {ID}",
+    /* A marker line in a reply of one text: the desk's sentence where the reply is before the person, and one for each act where it is not. "Linia"
+       is a line of a file. */
+    "The line {LINE} marks a step or an alternative, and this reply is a single text. Change or remove that line.":
+      "Wiersz {LINE} oznacza krok albo wariant, a ta odpowiedź to jeden tekst. Należy zmienić albo usunąć ten wiersz.",
+    "Nothing was replaced. In the reply “{TITLE}”, the line {LINE} would mark a step or an alternative, but that reply is a single text. Change the replacement text, or leave that reply out.":
+      "Nic nie zamieniono. W odpowiedzi „{TITLE}” wiersz {LINE} oznaczałby krok albo wariant, a ta odpowiedź to jeden tekst. Należy zmienić tekst zastępujący albo pominąć tę odpowiedź.",
+    "Nothing was restored. In the reply “{TITLE}”, the line {LINE} would mark a step or an alternative, but that reply is a single text.":
+      "Nic nie przywrócono. W odpowiedzi „{TITLE}” wiersz {LINE} oznaczałby krok albo wariant, a ta odpowiedź to jeden tekst.",
+    "Nothing was imported. In the reply “{TITLE}”, the line {LINE} would mark a step or an alternative, but that reply is a single text. Change or remove that line in the spreadsheet, then import it again.":
+      "Nic nie zaimportowano. W odpowiedzi „{TITLE}” linia {LINE} oznaczałaby krok albo wariant, a ta odpowiedź to jeden tekst. Należy zmienić albo usunąć tę linię w arkuszu i zaimportować go ponownie.",
+    "The catalog was not created. In the reply “{TITLE}”, the line {LINE} would mark a step or an alternative, but that reply is a single text. Change or remove that line in the file, then import it again.":
+      "Katalog nie powstał. W odpowiedzi „{TITLE}” linia {LINE} oznaczałaby krok albo wariant, a ta odpowiedź to jeden tekst. Należy zmienić albo usunąć tę linię w pliku i zaimportować go ponownie.",
+    "The catalog was not created. In the reply “{TITLE}”, the line {LINE} would mark a step or an alternative, but that reply is a single text.":
+      "Katalog nie powstał. W odpowiedzi „{TITLE}” linia {LINE} oznaczałaby krok albo wariant, a ta odpowiedź to jeden tekst.",
+    "The catalog was not created. In the reply “{TITLE}”, the line {LINE} would mark a step or an alternative, but that reply is a single text. Change or remove that line in the text, then import it again.":
+      "Katalog nie powstał. W odpowiedzi „{TITLE}” linia {LINE} oznaczałaby krok albo wariant, a ta odpowiedź to jeden tekst. Należy zmienić albo usunąć tę linię w tekście i zaimportować go ponownie.",
+    "In the reply “{TITLE}”, the line {LINE} would mark a step or an alternative, but that reply is a single text. The proposal is still waiting.":
+      "W odpowiedzi „{TITLE}” wiersz {LINE} oznaczałby krok albo wariant, a ta odpowiedź to jeden tekst. Propozycja nadal czeka.",
+    "In the reply “{TITLE}”, the line {LINE} would mark a step or an alternative, but that reply is a single text. The proposals are still waiting.":
+      "W odpowiedzi „{TITLE}” wiersz {LINE} oznaczałby krok albo wariant, a ta odpowiedź to jeden tekst. Propozycje nadal czekają.",
+    "Nothing was changed. In the reply “{TITLE}”, the line {LINE} would mark a step or an alternative, but that reply is a single text.":
+      "Nic nie zmieniono. W odpowiedzi „{TITLE}” wiersz {LINE} oznaczałby krok albo wariant, a ta odpowiedź to jeden tekst.",
+    /* At Publish, where the reply holds the line already. */
+    "The line {LINE} in the reply “{TITLE}” marks a step or an alternative, but that reply is a single text. No desk could open the catalog, so it cannot go out with a note. Change or remove that line.":
+      "Wiersz {LINE} w odpowiedzi „{TITLE}” oznacza krok albo wariant, a ta odpowiedź to jeden tekst. Żadne stanowisko nie otworzyłoby tego katalogu, więc nie można go opublikować z notatką. Należy zmienić albo usunąć ten wiersz.",
+    /* A catalog file's cover, as the desk's question on one says it. */
+    "In the reply “{TITLE}”, the line {LINE} is in square brackets but does not mark a step or an alternative, so it will be shown as text.":
+      "W odpowiedzi „{TITLE}” wiersz {LINE} jest w nawiasach kwadratowych, ale nie oznacza kroku ani wariantu, więc będzie widoczny jako tekst.",
+    "Other such lines: {N}.": "Inne takie wiersze: {N}.",
+    "no reply {ID} in {FILE}": "w pliku {FILE} nie ma odpowiedzi {ID}",
+    "no reply {ID} in this catalog": "w tym katalogu nie ma odpowiedzi {ID}",
+    "reply {ID} has already been published, so it can only be retired, not deleted":
+      "odpowiedź {ID} została już opublikowana, więc można ją tylko wycofać, a nie usunąć",
+    "reply {ID} has never been published, so it can only be deleted, not retired":
+      "odpowiedź {ID} nie została opublikowana, więc można ją tylko usunąć, a nie wycofać",
     "no category {ID} in this catalog": "w tym katalogu nie ma kategorii {ID}",
-    "no intent {ID} in this catalog": "w tym katalogu nie ma intencji {ID}",
-    "no tag {ID} in this catalog": "w tym katalogu nie ma intencji ani kategorii {ID}",
+    "no scenario {ID} in this catalog": "w tym katalogu nie ma sytuacji {ID}",
+    "no tag {ID} in this catalog": "w tym katalogu nie ma sytuacji ani kategorii {ID}",
 
     /* The archive and the published file. */
     "the archive at {P} has no revision {E}; it has {LIST}":
@@ -1949,8 +2333,16 @@
       "Inne okno Etiudy Studio na tym komputerze ma już otwarty folder {ROOT}. Należy je zamknąć albo wybrać inny folder katalogów i spróbować ponownie.",
     "Studio cannot tell whether another copy has {ROOT} open, as it cannot read or replace {FILE}. Delete that file, then try again.":
       "Studio nie może ustalić, czy inna kopia ma otwarty folder {ROOT}, bo nie może odczytać ani zastąpić pliku {FILE}. Należy usunąć ten plik i spróbować ponownie.",
+    /* One Studio has a pointed-at catalog open at a time (shell/main.js holdPlaced); the designer's words. */
+    "Etiuda Studio on {COMPUTER} already has the catalog in {DIR} open. Close the catalog there, then try again.":
+      "Etiuda Studio na komputerze {COMPUTER} ma już otwarty katalog z folderu {DIR}. Należy zamknąć tam ten katalog i spróbować ponownie.",
+    "Another Etiuda Studio window on this computer already has the catalog in {DIR} open. Close the catalog there, then try again.":
+      "Inne okno Etiudy Studio na tym komputerze ma już otwarty katalog z folderu {DIR}. Należy zamknąć w nim ten katalog i spróbować ponownie.",
+    /* An act refused while the page reads a catalog again (shell/main.js holdReadAgain). */
+    "Studio is reading this catalog again, because another Etiuda Studio may have changed it. Typed text is kept. Any other change made just now, such as a delete, was not saved and has to be made again.":
+      "Studio ponownie odczytuje ten katalog, ponieważ mógł się zmienić w innym Studiu. Wpisany tekst jest zachowany. Inna zmiana wprowadzona w tej chwili, na przykład usunięcie, nie została zapisana i trzeba ją powtórzyć.",
     "{FILE} is damaged and cannot be read, so this catalog cannot open. Studio has left the file as it is; every published rev is kept whole in {ARCHIVE}.":
-      "Plik {FILE} jest uszkodzony i nie da się go odczytać, więc tego katalogu nie można otworzyć. Studio zostawiło plik bez zmian; każda opublikowana wersja jest zachowana w całości w {ARCHIVE}.",
+      "Plik {FILE} jest uszkodzony i nie da się go odczytać, więc tego katalogu nie można otworzyć. Studio zostawiło plik bez zmian; każde opublikowane wydanie jest zachowane w całości w {ARCHIVE}.",
     "{FILE} is damaged and cannot be read, so this catalog cannot open. Studio has left the file as it is.":
       "Plik {FILE} jest uszkodzony i nie da się go odczytać, więc tego katalogu nie można otworzyć. Studio zostawiło plik bez zmian.",
     /* The licence the cover says (board 745, and the ruling). The copywriter's words. */
@@ -1964,7 +2356,12 @@
     "A licence is held through this account's sign-in; its organisation and seats show once the service has answered.": "Licencja jest przypisana do tego konta przez logowanie; organizacja i liczba miejsc pojawią się, gdy usługa odpowie.",
     "The trial ended on {DATE}. Publishing, statistics and proposals are paused until a licence is bought; editing, checks and export stay open. Signing in then brings the licence here.":
       "Okres próbny skończył się dnia {DATE}. Publikowanie, statystyki i propozycje są wstrzymane do czasu zakupu licencji; edycja, kontrola i eksport działają dalej. Zalogowanie się przeniesie potem licencję tutaj.",
-    "A licence file goes at {FILE}.": "Miejsce na plik licencji: {FILE}.",
+    "No licence": "Brak licencji",
+    "Sign in with an account that holds a licence, from the Menu, under Settings, then Account.":
+      "Należy zalogować się kontem z licencją, z menu, w Ustawieniach, w części Konto.",
+    "The licence ended on {DATE}": "Licencja wygasła dnia {DATE}",
+    "The licence has ended": "Licencja wygasła",
+    "A licence is bought or renewed by the person who orders for the organisation: from the Menu, under Settings, then Account.": "Licencję kupuje lub przedłuża osoba, która składa zamówienia w organizacji: z menu, w Ustawieniach, w części Konto.",
     /* The licence states a seat count, not names (licence format 3): the lead engineer's draft in
        both languages, for the copywriter to finish. A seat is "miejsce", never "stanowisko", which
        is the desk in Etiuda's Polish. */
@@ -1977,16 +2374,14 @@
     "This Studio's saved data were written by a newer Etiuda Studio, so this version leaves them untouched. Installing the newest Etiuda Studio opens them as they were.":
       "Dane tego Studia zapisała nowsza wersja Etiudy Studio, więc ta wersja zostawia je nietknięte. Po zainstalowaniu najnowszej wersji Etiudy Studio otworzą się bez zmian.",
     /* the copywriter's (081eb32e) */
-    "This revision needs Etiuda {VERSION} or newer, and these desks run an older one: {NAMES}. They keep the revision they have until a newer Etiuda is installed there.":
-      "Ta wersja wymaga Etiudy {VERSION} lub nowszej, a te stanowiska mają starszą: {NAMES}. Pozostaną przy wersji, którą mają, dopóki nie zostanie na nich zainstalowana nowsza Etiuda.",
+    "This revision needs Etiuda Desk {VERSION} or newer, and these desks run an older one: {NAMES}. They keep the revision they have until a newer Etiuda Desk is installed there.":
+      "Ta wersja wymaga Etiudy Desk {VERSION} lub nowszej, a te stanowiska mają starszą: {NAMES}. Pozostaną przy wersji, którą mają, dopóki nie zostanie na nich zainstalowana nowsza Etiuda Desk.",
     /* the copywriter's (f21c8b89): the desks that have not reported a version, one and more */
-    "1 desk has not reported its version yet, so it may need a newer Etiuda too.":
-      "Jedno stanowisko nie podało jeszcze wersji, więc także ono może potrzebować nowszej Etiudy.",
+    "1 computer on the team has not reported its version yet, so it may need a newer Etiuda Desk too.":
+      "Jeden komputer w zespole nie podał jeszcze wersji, więc także on może potrzebować nowszej Etiudy Desk.",
     /* the copywriter's (f21c8b89) */
-    "Desks that have not reported their version yet: {N}. Some of them may need a newer Etiuda too.":
-      "Stanowiska, które nie podały jeszcze wersji: {N}. Także one mogą potrzebować nowszej Etiudy.",
-    /* the copywriter's (081eb32e) */
-    "Publish anyway?": "Opublikować mimo to?",
+    "Computers on the team that have not reported their version yet: {N}. Some of them may need a newer Etiuda Desk too.":
+      "Komputery w zespole, które nie podały jeszcze wersji: {N}. Także one mogą potrzebować nowszej Etiudy Desk.",
     /* the copywriter's (081eb32e) */
     /* the copywriter's (081eb32e) */
     "{FILE} was not used: {WHY}": "Plik {FILE} nie został użyty: {WHY}",
@@ -2000,11 +2395,12 @@
     /* Something is still in use. THE TWO RULED TO KEEP THEIR ENGLISH WORDING (479); the
        Polish is new, and the count moves behind a colon because jest na 2 kartach would need
        the locative, which C() cannot make. Ją agrees with intencja in the second. */
-    "{TAG} is on {CARDS}. Move or delete cards in this category first.":
-      "{TAG} jest jeszcze w użyciu: {CARDS}. Kategorię można usunąć, gdy jej karty zostaną"
-      + " przeniesione albo usunięte.",
+    "{TAG} is on {CARDS}. Move or delete replies in this category first.":
+      "{TAG} jest jeszcze w użyciu: {CARDS}. Kategorię można usunąć, gdy jej odpowiedzi zostaną przeniesione albo usunięte.",
     "{TAG} is on {CARDS}. Take it off them first.":
-      "{TAG} jest jeszcze w użyciu: {CARDS}. Intencję można usunąć po odłączeniu jej od tych kart.",
+      "{TAG} jest jeszcze w użyciu: {CARDS}. Sytuację można usunąć po odłączeniu jej od tych odpowiedzi.",
+    "The scenario “{TAG}” was not deleted, because rules of these variables use it: {VARIABLES}. Remove it from those rules first.":
+      "Nie usunięto sytuacji „{TAG}”, ponieważ korzystają z niej reguły zmiennych: {VARIABLES}. Najpierw należy usunąć ją z tych reguł.",
 
     /* The import. */
     "the CSV has a header and no rows": "plik CSV ma nagłówek i ani jednego wiersza",
@@ -2055,13 +2451,18 @@
     "this export could not be read: it has no {FIELD} where one is needed":
       "tego eksportu nie da się odczytać: brakuje w nim pola {FIELD} tam, gdzie jest potrzebne",
     "the CSV has no rows at all": "plik CSV nie ma żadnych wierszy",
+    "A quoted field opened on line {LINE} is not closed by the end of the file, so every row after it would become part of one field. Close the quote in the file, then import again.":
+      "Cudzysłów otwarty w wierszu {LINE} nie zamyka się do końca pliku, więc wszystkie dalsze wiersze stałyby się częścią"
+      + " jednego pola. Po zamknięciu cudzysłowu w pliku można zaimportować go ponownie.",
+    "In {FILE}, a quoted field opened on line {LINE} is not closed by the end of the file, so every row after it would become part of one field. Close the quote in the file, then import again.":
+      "W pliku {FILE} cudzysłów otwarty w wierszu {LINE} nie zamyka się do końca pliku, więc wszystkie dalsze wiersze stałyby"
+      + " się częścią jednego pola. Po zamknięciu cudzysłowu w pliku można zaimportować go ponownie.",
     /* Placeholder, polish 04 item 7: the copywriter's to replace. */
     "No column holds text in the primary language, {CODE}. Choose the column that holds it, or give a column that language, in the table of headings":
       "Żadna kolumna nie zawiera tekstu w języku głównym ({CODE}). W tabeli nagłówków można"
       + " wskazać kolumnę z tym tekstem albo nadać kolumnie ten język",
     "{ROWS} is {PAIRS}, over this check's limit of {N}, so the check was skipped":
-      "{ROWS} to {PAIRS}, ponad limit tego sprawdzenia, więc je pominięto. Limit: {N}"
-      + " indeksu blokującego, a nie dłuższego czekania",
+      "{ROWS} daje {PAIRS}, ponad limit tego sprawdzenia: {N}. Sprawdzenie pominięto.",
 
     /* The proposals. The engine becomes Etiuda: silnik is our word for it, and the person at the
        desk knows the program by its name. */
@@ -2088,17 +2489,15 @@
        lines of English under a Polish heading until these pairs existed. Every number in them
        is a bare numeral rather than a counted noun, so each stands after a preposition that
        governs one form and nothing has to agree with anything. */
-    "this file is from a different catalog ({THEIRS}, not {OURS}), so every row below is added as a card, an intent or a category. Nothing missing from it is offered for removal, and the catalog's name and languages are not changed":
-      "ten plik pochodzi z innego katalogu ({THEIRS}, a nie {OURS}), więc każdy wiersz poniżej zostanie dodany jako karta, intencja albo kategoria. Niczego, czego w pliku brakuje, nie proponuje się do usunięcia, a nazwa i języki katalogu się nie zmienią",
-    "imported here from {FILE}, so every row below is a card or a tag coming in from that file. Nothing it leaves out is offered for removal and nothing about the catalog's own name or languages is offered at all":
-      "import z pliku {FILE}, więc każdy wiersz poniżej to karta, intencja albo kategoria"
-      + " przychodząca z tego pliku. Niczego, czego w pliku nie ma, nie proponuje się do"
-      + " usunięcia, a nazwa i języki katalogu zostają bez zmian",
+    "this file is from a different catalog ({THEIRS}, not {OURS}), so every row below is added as a reply, a scenario or a category. Nothing missing from it is offered for removal, and the catalog's name and languages are not changed":
+      "ten plik pochodzi z innego katalogu ({THEIRS}, a nie {OURS}), więc każdy wiersz poniżej zostanie dodany jako odpowiedź, sytuacja albo kategoria. Niczego, czego w pliku brakuje, nie proponuje się do usunięcia, a nazwa i języki katalogu się nie zmienią",
+    "imported here from {FILE}, so every row below is a reply or a tag coming in from that file. Nothing it leaves out is offered for removal and nothing about the catalog's own name or languages is offered at all":
+      "import z pliku {FILE}, więc każdy wiersz poniżej to odpowiedź, sytuacja albo kategoria przychodząca z tego pliku. Niczego, czego w pliku nie ma, nie proponuje się do usunięcia, a nazwa i języki katalogu zostają bez zmian",
     "it does not carry modified: true, so it is not an engine export: it is a document built somewhere else":
-      "nie ma w nim modified: true, więc nie pochodzi z eksportu z Etiudy: to dokument"
+      "nie ma w nim modified: true, więc nie pochodzi z eksportu z Etiudy Desk: to dokument"
       + " zbudowany gdzie indziej",
     "the proposal does not carry modified: true, so it was not written by an engine export of this catalog; its id says it is this catalog all the same":
-      "propozycja nie ma modified: true, więc nie zapisał jej eksport tego katalogu z Etiudy;"
+      "propozycja nie ma modified: true, więc nie zapisał jej eksport tego katalogu z Etiudy Desk;"
       + " jej id mówi mimo to, że to ten sam katalog",
     /* Wersja rather than rewizja: the archive's rows have said wersja since board 479 and a
        second word for one thing would read as a second thing. */
@@ -2137,8 +2536,7 @@
     "nothing usable came back, so there is nothing to propose: {CALLS}":
       "nie wróciło nic, czego dałoby się użyć, więc nie ma czego zaproponować: {CALLS}",
     "nothing in the answer survived the check that every proposed span is in the file it came from, so no proposal was written":
-      "nic z odpowiedzi nie przeszło sprawdzenia, czy każdy proponowany fragment jest w pliku,"
-      + " z którego pochodzi, więc nie zapisano żadnej propozycji",
+      "nic z tego, co przysłał dostawca, nie przeszło sprawdzenia, czy każdy proponowany fragment jest w pliku, z którego pochodzi, więc nie zapisano żadnej propozycji",
 
     /* THE CUSTOMER'S OWN AI SERVICE (board 992, src/customer-ai.mjs). The Polish is the copywriter's pass
        ("The 16 refusals"), every line impersonal. Six of her English lines change
@@ -2172,9 +2570,10 @@
       "Usługa AI urwała odpowiedź przed końcem, na długości, na jaką pozwala: {CHARS}",
     "The AI service is set by the organisation's Group Policy, so this setting cannot be changed here.":
       "Usługę AI ustawiono w zasadach grupy organizacji, więc tego ustawienia nie można tu zmienić.",
-    "This computer cannot keep the AI service's key for this account: no keyring is open to seal it, so the key was not kept.":
-      "Na tym komputerze nie da się przechować klucza usługi AI dla tego konta: żaden magazyn kluczy nie jest otwarty, by go"
-      + " zapieczętować, więc klucz nie został zachowany.",
+    "The AI service's key needs a keyring to be kept, and none is open on this computer, so it was not saved. Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Studio, makes it available.":
+      "Przechowanie klucza usługi AI wymaga magazynu kluczy, a na tym komputerze żaden nie jest otwarty, więc klucz nie został zapisany. Po zainstalowaniu lub odblokowaniu GNOME Keyring albo Portfela KDE i ponownym otwarciu programu będzie to możliwe.",
+    "The AI service's key was not saved: Windows could not seal it for this account. Signing out of Windows and back in, then reopening Etiuda Studio, may clear this.":
+      "Nie zapisano klucza usługi AI: system Windows nie mógł go zapieczętować dla tego konta. Pomóc może wylogowanie z systemu Windows, ponowne zalogowanie i ponowne otwarcie programu.",
     "Group Policy names an AI service setting Studio cannot use, so it is ignored: {NAME}":
       "Zasady grupy ustawiają dla usługi AI wartość, której Studio nie może użyć, więc zostaje pominięta: {NAME}",
     "The organisation's Group Policy sets the AI service's key, and that key goes only to the address the policy sets or to the service's own, never to an address typed here, so nothing was sent.":
@@ -2186,8 +2585,8 @@
     /* Settings, AI service (board 992, stage 3): the copywriter's words in the
        office. The vendors' names are their own and stand outside the table. */
     "AI service": "Usługa AI",
-    "Studio can use an AI service chosen by the organisation to import old replies, draft a card's other language, or draft a new card from a short description. Nothing is sent until the team leader starts a job and selects Send, and then only to the address below.":
-      "Studio może korzystać z usługi AI wybranej przez organizację, aby importować dawne odpowiedzi, szkicować drugi język karty albo nową kartę z krótkiego opisu. Dane są wysyłane dopiero wtedy, gdy lider zespołu rozpocznie zadanie i wybierze Wyślij, i tylko pod adres podany niżej.",
+    "Studio can use an AI service chosen by the organisation to import old replies, draft a reply's other language, or draft a new reply from a short description. Nothing is sent until the team leader starts a job and selects Send, and then only to the address below.":
+      "Studio może korzystać z usługi AI wybranej przez organizację, aby importować dawne odpowiedzi, szkicować drugi język odpowiedzi albo nową odpowiedź z krótkiego opisu. Dane są wysyłane dopiero wtedy, gdy lider zespołu rozpocznie zadanie i wybierze Wyślij, i tylko pod adres podany niżej.",
     "No AI service is set.": "Nie ustawiono usługi AI.",
     "Service": "Usługa",
     "None": "Brak",
@@ -2221,52 +2620,56 @@
 
     /* The drafting jobs (board 992, stage 4): the copywriter's words, the same brief, Stage 4. The Polish send
        lines put the count after a colon, as {N}, so "przykłady" never has to agree with it; the English counts {CARDS}. */
+    "Studio's instruction to the model": "Polecenie Studia dla modelu",
+    "Studio's instruction to the model, and the names of the categories and scenarios": "Polecenie Studia dla modelu oraz nazwy kategorii i sytuacji",
     "Draft with the organisation's model": "Szkic przez model organizacji",
     "What happened, and what does the team do about it?": "Co się stało i co zespół z tym robi?",
-    "Sends this card ({CHARS}) to {HOST}, model {MODEL}, with {CARDS} already written in that language as examples.":
-      "Do {HOST}, model {MODEL}, trafi ta karta ({CHARS}), a jako przykłady karty już napisane w tym języku: {N}.",
-    "Sends the description ({CHARS}), {CARDS} from {CATEGORY} as examples, and the names of the categories and intents to {HOST}, model {MODEL}.":
-      "Do {HOST}, model {MODEL}, trafi opis ({CHARS}), nazwy kategorii i intencji, a jako przykłady karty z kategorii {CATEGORY}: {N}.",
+    "Sends this reply ({CHARS}) to {HOST}, model {MODEL}, with {CARDS} already written in that language as examples.":
+      "Do {HOST}, model {MODEL}, trafi ta odpowiedź ({CHARS}), a jako przykłady odpowiedzi już napisane w tym języku: {N}.",
+    "Sends the description ({CHARS}), {CARDS} from {CATEGORY} as examples, and the names of the categories and scenarios to {HOST}, model {MODEL}.":
+      "Do {HOST}, model {MODEL}, trafi opis ({CHARS}), nazwy kategorii i sytuacji, a jako przykłady odpowiedzi z kategorii {CATEGORY}: {N}.",
     "Send": "Wyślij",
     "Drafting…": "Szkicowanie…",
     /* Job 1, bringing in old replies (the copywriter's words, 226f2d3ce). */
     "Split with the organisation's model": "Podział przez model organizacji",
-    "Sends this text ({CHARS}) and the names of the categories and intents to {HOST}, model {MODEL}.":
-      "Do {HOST}, model {MODEL}, trafi ten tekst ({CHARS}) oraz nazwy kategorii i intencji.",
-    "Sends the text of {FILE} ({CHARS}) and the names of the categories and intents to {HOST}, model {MODEL}.":
-      "Do {HOST}, model {MODEL}, trafi tekst pliku {FILE} ({CHARS}) oraz nazwy kategorii i intencji.",
+    "Sends this text ({CHARS}) and the names of the categories and scenarios to {HOST}, model {MODEL}.":
+      "Do {HOST}, model {MODEL}, trafi ten tekst ({CHARS}) oraz nazwy kategorii i sytuacji.",
+    "Sends the text of {FILE} ({CHARS}) and the names of the categories and scenarios to {HOST}, model {MODEL}.":
+      "Do {HOST}, model {MODEL}, trafi tekst pliku {FILE} ({CHARS}) oraz nazwy kategorii i sytuacji.",
     "Splitting…": "Dzielenie…",
-    "Sends this text ({CHARS}), in {PARTS}, and the names of the categories and intents to {HOST}, model {MODEL}.":
-      "Do {HOST}, model {MODEL}, trafi ten tekst ({CHARS}), podzielony na części: {N}, oraz nazwy kategorii i intencji.",
-    "Sends the text of {FILE} ({CHARS}), in {PARTS}, and the names of the categories and intents to {HOST}, model {MODEL}.":
-      "Do {HOST}, model {MODEL}, trafi tekst pliku {FILE} ({CHARS}), podzielony na części: {N}, oraz nazwy kategorii i intencji.",
+    "Sends this text ({CHARS}), in {PARTS}, and the names of the categories and scenarios to {HOST}, model {MODEL}.":
+      "Do {HOST}, model {MODEL}, trafi ten tekst ({CHARS}), podzielony na części: {N}, oraz nazwy kategorii i sytuacji.",
+    "Sends the text of {FILE} ({CHARS}), in {PARTS}, and the names of the categories and scenarios to {HOST}, model {MODEL}.":
+      "Do {HOST}, model {MODEL}, trafi tekst pliku {FILE} ({CHARS}), podzielony na części: {N}, oraz nazwy kategorii i sytuacji.",
     "Splitting… part {N} of {TOTAL}": "Dzielenie… część {N} z {TOTAL}",
-    "{N} of {TOTAL} parts were sent before Cancel; the rest were not. Their cards are in the review queue.":
-      "Przed anulowaniem wysłano części: {N} z {TOTAL}; pozostałych nie wysłano. Karty z nich czekają w części Do przejrzenia.",
-    "This text is {CHARS}, and one import carries at most {MAX}, so nothing was sent. A shorter part of it can be brought in instead, or the whole of it split with Split into cards, which sends nothing.":
-      "Ten tekst ma {CHARS}, a jeden import obejmuje najwyżej {MAX}, więc nic nie zostało wysłane. Zamiast tego można wczytać jego krótszą część albo podzielić całość przyciskiem Podziel na karty, który niczego nie wysyła.",
+    "{N} of {TOTAL} parts were sent before Cancel; the rest were not. Their replies are in the review queue.":
+      "Przed anulowaniem wysłano części: {N} z {TOTAL}; pozostałych nie wysłano. Odpowiedzi z nich czekają w części Do przejrzenia.",
+    "This text is {CHARS}, and one import carries at most {MAX}, so nothing was sent. A shorter part of it can be brought in instead, or the whole of it split with Split into replies, which sends nothing.":
+      "Ten tekst ma {CHARS}, a jeden import obejmuje najwyżej {MAX}, więc nic nie zostało wysłane. Zamiast tego można wczytać jego krótszą część albo podzielić całość przyciskiem Podziel na odpowiedzi, który niczego nie wysyła.",
     "the draft is no longer waiting, so nothing was accepted": "szkic już nie czeka na przyjęcie, więc niczego nie przyjęto",
+    "the reply now has a text in this language, so nothing was accepted; the draft can replace it in the reply's window": "odpowiedź ma już treść w tym języku, więc niczego nie przyjęto; szkic może ją zastąpić w oknie odpowiedzi",
+    "Replace with this draft": "Zastąp tym szkicem",
     "the draft's text is empty, so nothing was accepted": "tekst szkicu jest pusty, więc niczego nie przyjęto",
-    "the card now holds steps or alternatives, and a draft is a single text, so nothing was accepted":
-      "karta ma teraz kroki albo warianty, a szkic jest jednym tekstem, więc niczego nie przyjęto",
+    "the reply now holds steps or alternatives, and a draft is a single text, so nothing was accepted":
+      "odpowiedź ma teraz kroki albo warianty, a szkic jest jednym tekstem, więc niczego nie przyjęto",
     "model": "model",
     "other language": "drugi język",
-    "new card": "nowa karta",
+    "new reply": "nowa odpowiedź",
     "no source: written by the model": "bez źródła: napisane przez model",
     "Written by the model, not yet accepted": "Napisane przez model, jeszcze nie przyjęte",
     "Drafts waiting to be accepted, not in this revision: {N}": "Szkice czekające na przyjęcie, poza tym wydaniem: {N}",
     "Could not reach {HOST}, so nothing was drafted.": "Nie udało się połączyć z {HOST}, więc nic nie powstało.",
     "{HOST} did not accept the key, so nothing was drafted.": "{HOST} nie przyjął klucza, więc nic nie powstało.",
     "{HOST} is busy and asked for a pause, so nothing was drafted.": "{HOST} jest zajęty i poprosił o przerwę, więc nic nie powstało.",
-    "No answer came in time. The text was sent; nothing was added.": "Odpowiedź nie nadeszła na czas. Tekst został wysłany; nic nie dodano.",
-    "The answer could not be used. Nothing was added.": "Odpowiedzi nie dało się wykorzystać. Nic nie dodano.",
+    "No answer came in time. The text was sent; nothing was added.": "Usługa AI nie odpowiedziała na czas. Tekst został wysłany; nic nie dodano.",
+    "The answer could not be used. Nothing was added.": "Tego, co przysłała usługa AI, nie dało się wykorzystać. Nic nie dodano.",
     "{HOST} answered with an error, so nothing was drafted.": "{HOST} odpowiedział błędem, więc nic nie powstało.",
     "The connection to {HOST} broke before an answer came, so nothing was drafted.":
       "Połączenie z {HOST} zerwało się przed nadejściem odpowiedzi, więc nic nie powstało.",
     "What would be sent changed after the line was shown, so nothing was sent. Ask for a new line before sending.":
       "To, co miałoby zostać wysłane, zmieniło się po pokazaniu linii, więc nic nie zostało wysłane. Przed wysłaniem trzeba pobrać nową linię.",
-    "Sends the description ({CHARS}) and the names of the categories and intents to {HOST}, model {MODEL}.":
-      "Do {HOST}, model {MODEL}, trafi opis ({CHARS}) oraz nazwy kategorii i intencji.",
+    "Sends the description ({CHARS}) and the names of the categories and scenarios to {HOST}, model {MODEL}.":
+      "Do {HOST}, model {MODEL}, trafi opis ({CHARS}) oraz nazwy kategorii i sytuacji.",
     "Open Settings": "Otwórz Ustawienia",
 
     /* The counted nouns the refusals need beyond the screens' own. */
@@ -2286,8 +2689,8 @@
     "{CARDS}. {FINDINGS}, unfixed since the last publish.":
       "{CARDS}. {FINDINGS}, bez poprawek od ostatniej publikacji.",
     "{CARDS}. {FINDINGS}.": "{CARDS}. {FINDINGS}.",
-    "{ERRORS}, {WARNINGS}": "{ERRORS}, {WARNINGS}",
-    "{REVS} kept so far.": "W archiwum: {REVS}.",
+    "No findings": "Brak usterek",
+    "None stops publishing.": "Żadna nie wstrzymuje publikacji.",
 
     /* THE AUDIT PACK'S SCREEN AND THE FOLDER IT WRITES (board 606, 2026-09-20). Every pair below
        is the lead engineer's draft rather than the copywriter's, as the review queue's five notes were on
@@ -2309,9 +2712,23 @@
     "Audit": "Audyt",
 
     /* The desks asking to join (board 834, step 12, S5): the engineer's Polish, standing in until the copywriter's pass. */
-    "{NAME} is off the team. One catalog, {FILE}, has not yet been sealed again for the team as it now stands. Studio tries again each time it checks the team's folder, and at its next start, so it finishes by itself while Studio is open.": "{NAME} nie jest już członkiem zespołu. Jeden katalog, plik {FILE}, nie został jeszcze ponownie zapieczętowany dla zespołu w nowym składzie. Studio ponawia próbę przy każdym sprawdzeniu folderu zespołu i przy następnym uruchomieniu, więc dokończy to samo, gdy będzie otwarte.",
+    "{NAME} is off the team. One catalog, {FILE}, has not yet been sealed again for the team as it now stands. Studio tries again by itself while it is open.": "{NAME} nie jest już członkiem zespołu. Jeden katalog, plik {FILE}, nie został jeszcze ponownie zapieczętowany dla zespołu w nowym składzie. Gdy Studio jest otwarte, samo ponawia próbę.",
+    "Removed from the team: {N}. One catalog, {FILE}, has not yet been sealed again for the team as it now stands. Studio tries again by itself while it is open.": "Usunięto z zespołu: {N}. Jeden katalog, plik {FILE}, nie został jeszcze ponownie zapieczętowany dla zespołu w nowym składzie. Gdy Studio jest otwarte, samo ponawia próbę.",
     /* Removing a member, forward only, in the copywriter's words. */
     "Remove {NAME} from the team": "Usunięcie z zespołu: {NAME}",
+    /* A person whose name is not known: the designer's words. */
+    "Name not known": "Imię i nazwisko nieznane",
+    "joined {DATE}": "w zespole od {DATE}",
+    "Name not known, joined {DATE}": "Imię i nazwisko nieznane, w zespole od {DATE}",
+    "A proposal from a person whose name is not known, joined {DATE}": "Propozycja od osoby o nieznanym nazwisku, w zespole od {DATE}",
+    "a person whose name is not known": "osoby o nieznanym nazwisku",
+    /* After a colon that names who, in the nominative; after "od:" the key above. */
+    "A person whose name is not known ##desk": "osoba o nieznanym nazwisku",
+    "a person whose name is not known ##figures": "osoba o nieznanym nazwisku",
+    "Remove this person from the team?": "Usunąć tę osobę z zespołu?",
+    "This person": "Ta osoba",
+    "This person ##details": "o nieznanym nazwisku",
+    "This person's team leader seat on the licence becomes available too.": "Miejsce lidera zespołu, które ta osoba ma w licencji, też będzie dostępne dla kogoś innego.",
     "Remove from the team: {NAME}?": "Usunąć z zespołu: {NAME}?",
     /* On a plain team, drafted by the lead engineer's seat for the copywriter (sense pass finding 4). */
     /* What Remove will do (decision 27), in the copywriter's words. */
@@ -2320,15 +2737,13 @@
     "{NAME} leaves the team on all their computers in it at once. Computers leaving: {N}.": "{NAME} opuści zespół naraz na wszystkich swoich komputerach, które do niego należą. Komputery, które go opuszczą: {N}.",
     "{NAME} is in none of this Studio's other teams, so your admission of them to the licence is withdrawn too, until you admit them again.": "{NAME} nie należy do żadnego innego zespołu tego Studia, więc przyjęcie tej osoby do licencji też zostanie wycofane, do czasu ponownego przyjęcia.",
     "{NAME} is still in another of this Studio's teams, so your admission of them to the licence stays.": "{NAME} należy jeszcze do innego zespołu tego Studia, więc przyjęcie tej osoby do licencji zostaje.",
-    "{NAME}'s team leader seat on the licence is freed too.": "Zwolnione zostanie też miejsce lidera zespołu, które {NAME} ma w licencji.",
+    "{NAME}'s team leader seat on the licence becomes available too.": "Miejsce lidera zespołu, które {NAME} ma w licencji, też będzie dostępne dla kogoś innego.",
     /* Board 1017's B, the condition 2: the copywriter's words. */
     "{NAME} is taken off this team only, wherever you lead it from; their place in their other team stays. They come back to this team only by joining it again or by your admitting them.":
       "Usunięcie dotyczy tylko tego zespołu, niezależnie od komputera, z którego jest prowadzony; miejsce tej osoby w innym zespole zostaje. {NAME} wraca do tego zespołu tylko po ponownym dołączeniu albo po ponownym przyjęciu.",
     /* the review of 2026-11-12, finding 4 (a) and (c): the engineer's words, placeholder: the copywriter. */
     "{NAME} holds a seat through their organisation or another team leader, not this team, and keeps it. {NAME} leaves this team and rejoins only if accepted again.":
       "{NAME} ma miejsce w licencji dzięki swojej organizacji albo innemu liderowi zespołu, a nie temu zespołowi, i je zachowa. {NAME} opuści ten zespół i wróci do niego tylko po ponownym przyjęciu.",
-    "Signed out here. The licence service could not be told yet, so new computers on this licence may still find this Studio's relay teams until Studio next reaches it.":
-      "Wylogowano na tym komputerze. Usługi licencji nie udało się jeszcze powiadomić, więc nowe komputery w tej licencji mogą nadal znajdować zespoły tego Studia na przekaźniku, dopóki Studio znów się z nią nie połączy.",
     "{NAME} is no longer on the team.": "{NAME} nie jest już w zespole.",
     /* Tau 2 of the review of 2026-11-22: a Remove that took some of the person's computers off and not all. The copywriter's
        words. */
@@ -2368,7 +2783,7 @@
     "This team member's copy came back, but Studio could not open it as a catalog file, so nothing was imported.":
       "Kopia od tego członka zespołu wróciła, ale Studio nie mogło otworzyć jej jako pliku katalogu, więc nic nie zaimportowano.",
     "What stopped it: {WHY}": "Powód: {WHY}",
-    "it holds no card": "nie ma w niej żadnej karty",
+    "it holds no reply": "nie ma w niej żadnej odpowiedzi",
     "another catalog": "inny katalog",
     "as of {WHEN}": "stan na {WHEN}",
     "Import as a new catalog": "Importuj jako nowy katalog",
@@ -2398,7 +2813,7 @@
     "The template is in {FOLDER}, laid out as a PolicyDefinitions folder holds it.": "Szablon jest w folderze {FOLDER}, ułożony tak jak w folderze PolicyDefinitions.",
     "Team leader key copied to the clipboard.": "Klucz lidera zespołu skopiowano do schowka.",
     "There is no team here led from this Studio, so there is nothing to give the IT department.": "Tu nie ma zespołu prowadzonego z tego Studia, więc nie ma czego przekazać działowi IT.",
-    "What this revision contains, how every card in it came to be there, and who decided.": "Co zawiera to wydanie, jak trafiła do niego każda karta i kto o tym zdecydował.",
+    "What this revision contains, how every reply in it came to be there, and who decided.": "Co zawiera to wydanie, jak trafiła do niego każda odpowiedź i kto o tym zdecydował.",
     "Export this pack": "Eksportuj ten pakiet",
     "About the names below": "O nazwach poniżej",
     "This revision": "To wydanie",
@@ -2406,9 +2821,8 @@
     "recomputes over these bytes": "zgadza się z zawartością pliku",
     "DOES NOT recompute": "NIE zgadza się z zawartością pliku",
     "Signature": "Podpis",
-    "Every card in revision {E}": "Każda karta w wydaniu {E}",
-    "Every card in rev {R}": "Każda karta w wersji {R}",
-    "Card": "Karta",
+    "Every reply in revision {E}": "Każda odpowiedź w wydaniu {E}",
+    "Every reply in rev {R}": "Każda odpowiedź w wersji {R}",
     "How it got here": "Jak tu trafiła",
     "Who decided": "Kto zdecydował",
     "When": "Kiedy",
@@ -2422,9 +2836,9 @@
     "does not verify": "nie zgadza się",
     "there is no key on this computer to check it against":
       "na tym komputerze nie ma klucza, którym można go sprawdzić",
-    "Cards in this revision": "Karty w tym wydaniu",
+    "Replies in this revision": "Odpowiedzi w tym wydaniu",
     "Accepted from a proposal": "Przyjęte z propozycji",
-    "Written here by the owner": "Napisane tutaj przez właściciela",
+    "Changed in this Studio": "Zmieniono w tym Studiu",
     "Unchanged since an earlier revision": "Bez zmian od wcześniejszego wydania",
     "Unaccounted for": "Nieudokumentowane",
     "What this pack does not show": "Czego ten pakiet nie pokazuje",
@@ -2440,8 +2854,8 @@
       "pakiet audytu zawiera jeden plik catalog-<wydanie>.json, a {P} zawiera {N}",
     "nothing has been published from {P} yet, so there is no revision to account for":
       "z {P} nic jeszcze nie opublikowano, więc nie ma wydania do rozliczenia",
-    "Every name in this record is the account name the operating system reported for whoever was running Etiuda Studio when the decision was taken. It is not verified: this family of programs has no accounts and asks nobody to sign in, so the name shows which computer account decided and not which person sat at it.":
-      "Każda nazwa w tym zapisie to nazwa konta, którą system operacyjny podał dla osoby uruchamiającej Etiuda Studio w chwili podjęcia decyzji. Nie jest zweryfikowana: ta rodzina programów nie ma kont i nikogo nie prosi o zalogowanie, więc nazwa wskazuje konto komputera, na którym zapadła decyzja, a nie osobę, która przy nim siedziała.",
+    "The name beside each decision is the full name of the account signed in to Etiuda Studio when the decision was taken, as Microsoft or Google gave it. Where nobody was signed in or the account gave no name, and in decisions recorded before Etiuda Studio kept full names, it is the account name the computer's operating system reported. In both cases it shows which account decided, and does not prove which person sat at the computer.":
+      "Nazwa przy każdej decyzji to imię i nazwisko z konta zalogowanego w Etiudzie Studio w chwili jej podjęcia, podane przez Microsoft lub Google. Jeśli nikt nie był zalogowany lub konto nie podało imienia i nazwiska, a także w decyzjach zapisanych, zanim Etiuda Studio zaczęła zapisywać pełne imiona i nazwiska, jest to nazwa konta podana przez system operacyjny komputera. W obu przypadkach wskazuje ona konto, z którego podjęto decyzję, i nie dowodzi, kto siedział przy komputerze.",
     "A signature proves that this catalog came from the key named in this pack and has not changed since it was signed. It does not show who holds that key.":
       "Podpis dowodzi, że ten katalog pochodzi od klucza wskazanego w tym pakiecie i nie zmienił się od chwili podpisania. Nie pokazuje, kto ten klucz posiada.",
     "There is no trusted time source. Every time in this pack is the reading of the clock on the computer where the decision was taken or where the catalog was published.":
@@ -2479,10 +2893,10 @@
     "“{NOTE}”": "„{NOTE}”",
     "Compare": "Porównaj",
     "Restore this text": "Przywróć tę treść",
-    "Deleted the card “{TITLE}”.": "Usunięto kartę „{TITLE}”.",
-    "Card history: {TITLE}": "Historia karty: {TITLE}",
+    "Deleted the reply “{TITLE}”.": "Usunięto odpowiedź „{TITLE}”.",
+    "Reply history: {TITLE}": "Historia odpowiedzi: {TITLE}",
     "Pick any two revs to compare them in the Archive's table.":
-      "Do porównania można wybrać dowolne dwie wersje; tabela jest taka sama jak w Archiwum.",
+      "Do porównania można wybrać dowolne dwa wydania; tabela jest taka sama jak w Archiwum.",
     "Restore the text of rev {N}": "Przywróć treść z wersji {N}",
     "It comes back as a new change in the draft. Nothing in the archive changes.":
       "Wraca jako nowa zmiana w szkicu. Nic w archiwum się nie zmienia.",
@@ -2490,15 +2904,15 @@
        engineer's draft words, plain, for the copywriter to refine. */
     "Restore to the draft…": "Przywróć do szkicu…",
     "Restore rev {R} to the draft?": "Przywrócić wer. {R} do szkicu?",
-    "Restore this revision to the draft?": "Przywrócić tę wersję do szkicu?",
-    "The draft takes this revision's cards, languages and other content. Its revision number, date, note and any unpublished category rename are kept.":
-      "Szkic przejmuje karty, języki i pozostałą treść z tej wersji. Numer wersji, data, notatka i nieopublikowana zmiana nazwy kategorii zostają zachowane.",
+    "Restore this revision to the draft?": "Przywrócić to wydanie do szkicu?",
+    "The draft takes this revision's replies, languages and other content. Its revision number, date and note are kept.":
+      "Szkic przejmuje odpowiedzi, języki i pozostałą treść z tego wydania. Numer wersji, data i notatka zostają zachowane.",
     "The next Publish sends it out as revision {N}.":
       "Następna publikacja wyśle go jako nowe wydanie, wersję {N}.",
     "Nothing in the archive changes, and every revision already published stays as it is.":
       "Nic w archiwum się nie zmienia, a każde opublikowane już wydanie zostaje takie, jakie było.",
-    "The restore can be undone from Changes, even after a later edit: the draft comes back as it was just before the restore, its unpublished changes included.":
-      "Przywrócenie można cofnąć na liście Zmiany, także po późniejszej edycji: szkic wróci do stanu sprzed przywrócenia, razem z nieopublikowanymi zmianami.",
+    "The restore can be undone from the list of changes in the Publish window, even after a later edit: the draft comes back as it was just before the restore, its unpublished changes included.":
+      "Przywrócenie można cofnąć na liście zmian w oknie publikacji, także po późniejszej edycji: szkic wróci do stanu sprzed przywrócenia, razem z nieopublikowanymi zmianami.",
     "The changes made after it are dropped too: {N}.":
       "Zmiany wprowadzone po nim również zostaną odrzucone: {N}.",
     "Undo this restore?": "Cofnąć to przywrócenie?",
@@ -2506,14 +2920,14 @@
     "Restored revision {EDITION} to the draft.": "Przywrócono do szkicu wydanie {EDITION}.",
     "The draft already holds this revision's content.": "Szkic zawiera już treść tego wydania.",
     /* The three refusals src/studio.mjs raises for Undo and Restore this text. */
-    "Studio no longer remembers the deleted card, so the deletion cannot be undone":
-      "Studio nie pamięta już usuniętej karty, więc usunięcia nie da się cofnąć",
-    "the catalog has changed since the card was deleted, so the deletion can no longer be undone":
-      "katalog zmienił się od usunięcia karty, więc tego usunięcia nie da się już cofnąć",
-    "rev {R} holds no card {ID}, so there is no text in it to restore":
-      "wersja {R} nie zawiera karty {ID}, więc nie ma z niej treści do przywrócenia",
-    "revision {E} holds no card {ID}, so there is no text in it to restore":
-      "wydanie {E} nie zawiera karty {ID}, więc nie ma z niego treści do przywrócenia",
+    "Studio no longer remembers the deleted reply, so the deletion cannot be undone":
+      "Studio nie pamięta już usuniętej odpowiedzi, więc usunięcia nie da się cofnąć",
+    "the catalog has changed since the reply was deleted, so the deletion can no longer be undone":
+      "katalog zmienił się od usunięcia odpowiedzi, więc tego usunięcia nie da się już cofnąć",
+    "rev {R} holds no reply {ID}, so there is no text in it to restore":
+      "wersja {R} nie zawiera odpowiedzi {ID}, więc nie ma z niej treści do przywrócenia",
+    "revision {E} holds no reply {ID}, so there is no text in it to restore":
+      "wydanie {E} nie zawiera odpowiedzi {ID}, więc nie ma z niego treści do przywrócenia",
     /* Bulk upkeep and the spreadsheet round trip (board 834, step 10, C09): the designer's sheet words where it has them (the
        strip, the bar, the Import page, the table's three words); where it has none the value is [PL pending] and the English,
        and the counted nouns and the short labels are written here for the copywriter to check. */
@@ -2535,26 +2949,19 @@
       "{N} miejsce",
     "{N} places":
       "{N} miejsc",
-    "{N} card ticked":
-      "{N} zaznaczona karta",
-    "{N} cards ticked":
-      "{N} zaznaczonych kart",
+    "{N} reply selected":
+      "{N} zaznaczona odpowiedź",
+    "{N} replies selected":
+      "{N} zaznaczonych odpowiedzi",
     "Move to a category":
       "Przenieś do kategorii",
-    "Export to a spreadsheet":
-      "Eksportuj do arkusza",
-    "Shift+click ticks a range":
+    "Export replies":
+      "Eksportuj odpowiedzi",
+    "Shift+click selects a range":
       "Shift+klik zaznacza zakres",
-    "To a spreadsheet":
-      "Do arkusza",
-    "Export the cards to CSV":
-      "Eksportuj karty do CSV",
-    "The sheet carries an id column; while it stays, the same cards come back, even retitled.":
-      "Arkusz ma kolumnę id; dopóki w nim zostaje, wracają te same karty, nawet z nowym tytułem.",
-    "From a spreadsheet":
-      "Z arkusza",
-    "Choose a spreadsheet":
-      "Wybierz arkusz",
+    "How should this spreadsheet be imported?": "Jak zaimportować ten arkusz?",
+    "Update matching replies and add the rest": "Zaktualizuj pasujące odpowiedzi i dodaj pozostałe",
+    "Add every row as a new reply": "Dodaj każdy wiersz jako nową odpowiedź",
     "{FILE} · {ROWS} · matched by the id column":
       "{FILE} · {ROWS} · dopasowanie po kolumnie id",
     "Changed {N}":
@@ -2565,10 +2972,10 @@
       "Bez zmian: {N}",
     "Not in the sheet {N}":
       "Brak w arkuszu: {N}",
-    "A card missing from the sheet is left alone: the sheet is a patch, not the whole catalog.":
-      "Karty, której nie ma w arkuszu, import nie rusza: arkusz to poprawka, nie cały katalog.",
-    "new card, row {ROW}":
-      "nowa karta, wiersz {ROW}",
+    "A reply missing from the sheet is left alone: the sheet is a patch, not the whole catalog.":
+      "Odpowiedzi, której nie ma w arkuszu, import nie rusza: arkusz to poprawka, nie cały katalog.",
+    "new reply, row {ROW}":
+      "nowa odpowiedź, wiersz {ROW}",
     "{ID} · not in the sheet":
       "{ID} · nie ma w arkuszu",
     "stays as it is":
@@ -2585,6 +2992,8 @@
       "Przeniesiono do kategorii „{CATEGORY}”: {CARDS}.",
     "Taken from the sheet: {CARDS}.":
       "Wprowadzono z arkusza: {CARDS}.",
+    "Accepted replies from Review: {N}":
+      "Przyjęto odpowiedzi z części Do przejrzenia: {N}",
     "Row {ROW} waits for a title in the primary language, so it stays out of the draft.":
       "Wiersz {ROW} czeka na tytuł w języku głównym, więc nie wejdzie do szkicu.",
     "Row {ROW} waits for a category, so it stays out of the draft.":
@@ -2594,10 +3003,10 @@
     "Text in languages outside this catalog is passed over: {LANGS}. Languages are added in Catalog details.":
       "Pominięto tekst w językach spoza katalogu: {LANGS}. Języki dodaje się w Szczegółach katalogu.",
     /* The three refusals src/studio.mjs raises for the sheet and the undo. */
-    "Rows are matched to cards by an id column, and this sheet has none; every sheet exported from Studio has one, headed id":
-      "Wiersze arkusza dopasowuje się do kart po kolumnie id, a ten arkusz jej nie ma; ma ją każdy arkusz wyeksportowany ze Studia, pod nagłówkiem id",
-    "Intents and roles are edited in Studio itself, so the sheet's columns for them are passed over.":
-      "Intencje i role zmienia się w samym Studiu, więc ich kolumny w arkuszu są pomijane.",
+    "Rows are matched to replies by an id column, and this sheet has none; every sheet exported from Studio has one, headed id":
+      "Wiersze arkusza dopasowuje się do odpowiedzi po kolumnie id, a ten arkusz jej nie ma; ma ją każdy arkusz wyeksportowany ze Studia, pod nagłówkiem id",
+    "Scenarios and roles are edited in Studio itself, so the sheet's columns for them are passed over.":
+      "Sytuacje i role zmienia się w samym Studiu, więc ich kolumny w arkuszu są pomijane.",
     "the sheet has changed since it was shown, so nothing from it has gone into the draft; chosen again, it shows what it holds now":
       "arkusz zmienił się od czasu podglądu, więc nic z niego nie trafiło do szkicu; wybrany jeszcze raz pokaże, co zawiera teraz",
     "the file has changed since it was shown, so nothing from it has gone in; chosen again, it shows what it holds now":
@@ -2616,14 +3025,14 @@
       "tego miejsca nie ma już w tej zmianie, więc zamiany nie da się tu cofnąć",
     "this place has changed since, so it can no longer be undone on its own":
       "tekst w tym miejscu zmienił się od tamtej pory, więc tej zamiany nie da się już cofnąć osobno",
-    "the card has changed since, so this change can no longer be undone on its own":
-      "karta zmieniła się od tamtej pory, więc tej zmiany nie da się już cofnąć osobno",
+    "the reply has changed since, so this change can no longer be undone on its own":
+      "odpowiedź zmieniła się od tamtej pory, więc tej zmiany nie da się już cofnąć osobno",
     "the quick facts have changed since, so this change can no longer be undone on its own":
       "szybkie fakty zmieniły się od tamtej pory, więc tej zmiany nie da się już cofnąć osobno",
     "the catalog has changed there since, so this change can no longer be undone on its own":
       "katalog zmienił się w tym miejscu od tamtej pory, więc tej zmiany nie da się już cofnąć osobno",
-    "a card is in a category this change made, so the change can no longer be undone on its own":
-      "w kategorii utworzonej tą zmianą jest już karta, więc tej zmiany nie da się już cofnąć osobno",
+    "a reply is in a category this change made, so the change can no longer be undone on its own":
+      "w kategorii utworzonej tą zmianą jest już odpowiedź, więc tej zmiany nie da się już cofnąć osobno",
 
     /* The Desks screen and its passphrase cover (board 834, the sealed team), with the refusals behind them: the
        engineer seat's Polish, written with the screen, for the copywriter to replace. */
@@ -2633,14 +3042,14 @@
     "The team file in this folder is not this Studio's own, so it is left as it is.": "Plik zespołu w tym folderze nie pochodzi z tego Studia, więc zostaje bez zmian.",
     "The team file in this folder does not read whole, so it is left as it is.": "Pliku zespołu w tym folderze nie da się odczytać w całości, więc zostaje bez zmian.",
     "The team file in this folder is older than one this Studio has already seen, so it is left as it is.": "Plik zespołu w tym folderze jest starszy od tego, który to Studio już widziało, więc zostaje bez zmian.",
-    "This computer cannot keep a team key for this Windows account.": "Na tym komputerze nie da się przechować klucza zespołu dla tego konta Windows.",
-    "This computer cannot keep a team key for this account: no keyring is open to seal it. To have one, install GNOME Keyring (the gnome-keyring package) or KDE Wallet, sign in again and reopen Studio.": "Na tym komputerze nie da się przechować klucza zespołu dla tego konta: żaden magazyn kluczy nie jest otwarty, by go zapieczętować. Aby go mieć, zainstaluj GNOME Keyring (pakiet gnome-keyring) albo Portfel KDE, zaloguj się ponownie i otwórz Studio jeszcze raz.",
+    "This computer cannot keep a team key for this Windows account. Signing out of Windows and back in, then reopening Etiuda Studio, may clear this.": "Na tym komputerze nie da się przechować klucza zespołu dla tego konta Windows. Pomóc może wylogowanie z systemu Windows, ponowne zalogowanie i ponowne otwarcie programu.",
+    "A team key needs a keyring to be kept, and none is open on this computer. Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Studio, makes it available.": "Przechowanie klucza zespołu wymaga magazynu kluczy, a na tym komputerze żaden nie jest otwarty. Po zainstalowaniu lub odblokowaniu GNOME Keyring albo Portfela KDE i ponownym otwarciu programu będzie to możliwe.",
     /* Letting go of a team this Studio holds no keys for: the copywriter's words, section 8 of words-studio-door-and-neighbours, in
        the form with no team's name, which this Studio does not have for a team it holds no file or row for (the refusal included). */
     "This project belongs to a team whose keys are not in this Studio, so nothing can be published to it from here. Letting go of the team leaves the draft as it is and lets the project make or choose a team again.": "Ten projekt należy do zespołu, którego kluczy nie ma w tym Studiu, więc nic nie da się stąd dla niego opublikować. Odłączenie zespołu zostawia wersję roboczą bez zmian i pozwala projektowi znów utworzyć albo wybrać zespół.",
     "Let go of the team…": "Odłącz zespół…",
     "Stop publishing this catalog to the team?": "Zakończyć publikowanie tego katalogu w zespole?",
-    "Team members keep the revision they have.": "Członkowie zespołu zachowają wersję, którą mają.",
+    "Team members keep the revision they have.": "Członkowie zespołu zachowają wydanie, które mają.",
     "This Studio now holds that team's keys, or the project names no team any more, so nothing was let go.": "To Studio ma już klucze tego zespołu albo projekt nie wskazuje już żadnego zespołu, więc niczego nie odłączono.",
     "This Studio does not hold the team's current key, so a sealed publish waits for it.": "To Studio nie ma bieżącego klucza zespołu, więc zapieczętowana publikacja na niego czeka.",
     /* Board 949 W5 and W6, the copywriter's words. */
@@ -2659,10 +3068,8 @@
     "That folder is on a network share, which Studio does not open catalogs from, so nothing was changed.": "Ten folder leży w udziale sieciowym, z którego Studio nie otwiera katalogów, więc niczego nie zmieniono.",
     "Studio's settings file comes from a newer Studio, which this one cannot write over, so nothing was changed.": "Plik ustawień Studia pochodzi z nowszej wersji Studia, której ta wersja nie może nadpisać, więc niczego nie zmieniono.",
     "Sealed": "Zapieczętowane",
-    "Encrypt what desks export?": "Szyfrować eksport ze stanowisk?",
     "Off here; the desks stop offering it once the next publish reaches them.": "Wyłączone tutaj; stanowiska przestaną to oferować, gdy dotrze do nich następna publikacja.",
     "On here; the desks offer it once the next publish reaches them.": "Włączone tutaj; stanowiska zaczną to oferować, gdy dotrze do nich następna publikacja.",
-    "Allow desks to export unencrypted?": "Zezwolić na eksport ze stanowisk bez szyfrowania?",
     /* What the team key means for the lead, in place of its generation number (rev words, 2026-10-15). A draft, the copywriter's to replace. */
     "A team file is signed with this Studio's signing key, and Settings shows there is none yet.": "Plik zespołu podpisuje się kluczem podpisu tego Studia, a Ustawienia pokazują, że jeszcze go nie ma.",
     "This catalog is kept inside {FOLDER}, so a sealed copy there would sit beside the catalog in the clear; nothing was changed.": "Ten katalog leży w folderze {FOLDER}, więc zapieczętowana kopia leżałaby tam obok jawnego katalogu; nic nie zmieniono.",
@@ -2672,20 +3079,29 @@
     "{FOLDER} already holds {FILE}, which is another catalog, so this catalog did not join the team. Under another file name it can.": "W folderze {FOLDER} jest już plik {FILE}, a to inny katalog, więc nie dołączono tego katalogu do zespołu. Pod inną nazwą pliku będzie to możliwe.",
     "This catalog is on another team this Studio leads, so it did not join this one.": "Ten katalog należy do innego zespołu, który prowadzi to Studio, więc nie dołączono go do tego zespołu.",
     "A move or a handover of this team is under way, so no catalog can join it until that ends. Nothing was changed.": "Trwa przeniesienie lub przekazanie tego zespołu, więc dopóki się nie zakończy, żaden katalog nie może do niego dołączyć. Nic nie zmieniono.",
-    "The relay licence for this team has ended, so no catalog can join it until the licence is renewed. Nothing was changed.": "Licencja na przekaźnik dla tego zespołu wygasła, więc dopóki nie zostanie odnowiona, żaden katalog nie może do niego dołączyć. Nic nie zmieniono.",
+    "The team's licence has ended, so no catalog can join the team until it is renewed. Nothing was changed.": "Licencja zespołu wygasła, więc dopóki nie zostanie odnowiona, żaden katalog nie może dołączyć do zespołu. Nic nie zmieniono.",
     "The team's licence is being renewed. The catalog can be added to the team once it completes.": "Trwa odnawianie licencji zespołu. Katalog będzie można dodać do zespołu po jego zakończeniu.",
     "This Studio does not lead that team as a sealed one, so the catalog did not join it. Nothing was changed.": "To Studio nie prowadzi tego zespołu jako zapieczętowanego, więc nie dołączono do niego katalogu. Nic nie zmieniono.",
     /* A catalog chooses its team, on the page (board 962 stage 5, T5): the cover's third choice, the Teams screen's Add a catalog to
        this team, the Writes to row of a team of several catalogs and the Desks screen's team catalog. */
     "The team": "Zespół",
-    "These team members run an Etiuda older than {VERSION}, which may mix up this team's catalogs until it is updated: {NAMES}.": "Ci członkowie zespołu mają Etiudę starszą niż {VERSION}, która do czasu aktualizacji może mylić katalogi tego zespołu: {NAMES}.",
-    "1 team member has not reported its version yet, so it may run an older Etiuda too.": "Od jednego członka zespołu nie ma jeszcze wersji, więc także tam może działać starsza Etiuda.",
-    "Team members that have not reported their version yet: {N}. Some of them may run an older Etiuda too.": "Członkowie zespołu bez podanej jeszcze wersji: {N}. Także u części z nich może działać starsza Etiuda.",
+    "These team members run an Etiuda Desk older than {VERSION}, which may mix up this team's catalogs until it is updated: {NAMES}.": "Ci członkowie zespołu mają Etiudę Desk starszą niż {VERSION}, która do czasu aktualizacji może mylić katalogi tego zespołu: {NAMES}.",
+    "1 computer on the team has not reported its version yet, so it may run an older Etiuda Desk too.":
+      "Od jednego komputera w zespole nie ma jeszcze wersji, więc także tam może działać starsza Etiuda Desk.",
+    "Computers on the team that have not reported their version yet: {N}. Some of them may run an older Etiuda Desk too.":
+      "Komputery w zespole, od których nie ma jeszcze wersji: {N}. Także u części z nich może działać starsza Etiuda Desk.",
     "Add it all the same": "Dodaj mimo to",
     "Add to this team": "Dodaj do tego zespołu",
     "The catalog is in the team now, and every team member receives it.": "Katalog jest już w zespole i trafia do wszystkich jego członków.",
     "The catalog is in the team now, and every team member receives it with its next published revision.": "Katalog jest już w zespole, a jego członkowie otrzymają go z następnym opublikowanym wydaniem.",
-    "This Studio does not lead that team, so the team was not ended.": "To Studio nie prowadzi tego zespołu, więc zespół nie został zakończony.",
+    "This Studio does not lead that team, so the team was not ended.": "To Studio nie prowadzi tego zespołu, więc zespół nie został rozwiązany.",
+    /* End team refused for a team on the relay: the copywriter's words. */
+    "The team was not ended. This computer could not connect, so Studio cannot tell whether the team still has members or a catalog. Try again once it is connected.":
+      "Zespół nie został rozwiązany. Ten komputer nie mógł się połączyć, więc Studio nie wie, czy zespół nadal ma członków albo katalog. Należy spróbować ponownie po połączeniu.",
+    "The team was not ended. Its licence has ended, so Studio cannot check whether the team still has members or a catalog. Renew the licence and end the team then, or leave it: a team is removed 90 days after its licence ends, or 30 days after a trial ends.":
+      "Zespół nie został rozwiązany. Jego licencja wygasła, więc Studio nie może sprawdzić, czy zespół nadal ma członków albo katalog. Można przedłużyć licencję i wtedy rozwiązać zespół albo go zostawić: zespół jest usuwany 90 dni po wygaśnięciu licencji albo 30 dni po zakończeniu okresu próbnego.",
+    "The team was not ended. It has members or a catalog added on another computer, which this one has only now received; they are shown on this page. A team can be ended once it has no members and no catalog.":
+      "Zespół nie został rozwiązany. Ma członków albo katalog dodane na innym komputerze, które ten komputer otrzymał dopiero teraz; widać je na tej stronie. Zespół można rozwiązać, gdy nie ma członków ani katalogu.",
     "A shortcut can be an F key or a combination with Ctrl or Alt. Keys used for typing cannot be shortcuts.": "Skrótem może być klawisz F albo połączenie z Ctrl lub Alt. Klawisze używane do pisania nie mogą być skrótami.",
     "Back to the default": "Przywrócono domyślny skrót",
     "Alternative cleared": "Usunięto skrót alternatywny",
@@ -2694,7 +3110,7 @@
     "another catalog of this team: {TITLE}": "inny katalog tego zespołu: {TITLE}",
     /* A catalog taken off its team, or moved to another (board 962 stage 6, U1 and U3). */
     "Remove {TITLE} from {TEAM}?": "Usunąć katalog {TITLE} z zespołu {TEAM}?",
-    "Its revisions are withdrawn from the team, so it leaves the Library on every team member's desk and no new revision reaches them.": "Jego wersje zostaną wycofane z zespołu, więc katalog zniknie z Biblioteki na stanowisku każdego członka zespołu i nie dotrze do nich żadna nowa wersja.",
+    "Its revisions are withdrawn from the team, so it leaves the Library on every team member's desk and no new revision reaches them.": "Jego wydania zostaną wycofane z zespołu, więc katalog zniknie z Biblioteki na stanowisku każdego członka zespołu i nie dotrze do nich żadne nowe wydanie.",
     "Adding it to {TEAM} again and publishing restores it.": "Ponowne dodanie go do zespołu {TEAM} i opublikowanie go przywraca.",
     "Take off this team": "Odłącz od tego zespołu",
     "Move to another team…": "Przenieś do innego zespołu…",
@@ -2706,16 +3122,14 @@
     /* The publishing refusal opens with its outcome, as Studio's refusals do; the page's own line above keeps the state's wording. */
     "Assign this catalog to a team before publishing.": "Przed publikacją należy przypisać katalog do zespołu.",
     "Move {CATALOG} to another team?": "Przenieść katalog {CATALOG} do innego zespołu?",
-    "Team members on {FROM} using this catalog now, each keeping its revision: {N}.": "Członkowie zespołu {FROM} korzystający teraz z tego katalogu, każdy z zachowaną wersją: {N}.",
-    "Team members on {FROM} with changes to it waiting in Review, withdrawn when it moves: {N}.": "Członkowie zespołu {FROM} ze zmianami czekającymi w części Do przejrzenia, które zostaną wycofane po przeniesieniu: {N}.",
-    "Review first": "Najpierw przejrzyj",
-    "Team members on {TO} who will receive it: {N}.": "Członkowie zespołu {TO}, którzy otrzymają katalog: {N}.",
+    "Team members on {TO} receive the catalog. Team members on {FROM} keep the revision they have, and changes waiting in Review are withdrawn.":
+      "Członkowie zespołu {TO} otrzymają katalog. Członkowie zespołu {FROM} zachowają wydanie, które mają, a zmiany czekające w części Do przejrzenia zostaną wycofane.",
     "The catalog is on {TEAM} now.": "Katalog jest teraz w zespole {TEAM}.",
     "Moving to {TEAM}": "W trakcie przenoszenia do zespołu {TEAM}",
     "Finish the move": "Dokończ przenoszenie",
     "Put it back on {TEAM}": "Przywróć do zespołu {TEAM}",
     "Part way off {TEAM}": "W trakcie odłączania od zespołu {TEAM}",
-    "Waiting for the team leader to publish the first revision.": "Oczekiwanie na pierwszą wersję od lidera zespołu.",
+    "Waiting for the team leader to publish the first revision.": "Oczekiwanie na pierwsze wydanie od lidera zespołu.",
     "Finish taking off": "Dokończ odłączanie",
     "{CATALOG}, on {TEAM}": "{CATALOG}, w zespole {TEAM}",
     "{CATALOG}, on no team": "{CATALOG}, poza zespołami",
@@ -2723,7 +3137,6 @@
     "The team file in {FOLDER} is not this Studio's own, so it is left as it is.": "Plik zespołu w folderze {FOLDER} nie pochodzi z tego Studia, więc zostaje bez zmian.",
     "The team file in {FOLDER} is older than one this Studio has already seen, so it is left as it is.": "Plik zespołu w folderze {FOLDER} jest starszy od tego, który to Studio już widziało, więc zostaje bez zmian.",
     "there is no team here this Studio leads, so there is nothing to open": "tu nie ma zespołu prowadzonego z tego Studia, więc nie ma czego otworzyć",
-    "there is no team here this Studio leads, so there is nothing to refuse": "tu nie ma zespołu prowadzonego z tego Studia, więc nie ma czemu odmówić",
     "This Studio has no signing key.": "To Studio nie ma klucza podpisu.",
     "This Studio's signing key could not be read.": "Nie udało się odczytać klucza podpisu tego Studia.",
     "This Studio's signing key could not be opened.": "Nie udało się otworzyć klucza podpisu tego Studia.",
@@ -2740,168 +3153,155 @@
       "To Studio nie ma jeszcze licencji, więc nie może pracować z zespołem. Gdy zostanie tu zalogowane kontem z licencją (z menu, w Ustawieniach, w części Konto), ten komputer będzie pracować z zespołem tak samo jak pierwszy.",
     /* Draft for the copywriter. */
     "Make a team": "Utwórz zespół",
-    "Nothing was changed: Etiuda Studio makes a team on the Etiuda relay, not in a shared folder. Make a team starts one there.": "Nic nie zmieniono: Etiuda Studio tworzy zespół na przekaźniku Etiudy, a nie we wspólnym folderze. Zespół zakłada się przyciskiem Utwórz zespół.",
-    /* Where a team is first made: the Etiuda relay or a shared folder (board 926). Placeholders, the lead engineer's words, for
-       the copywriter to replace. The first two are the lead's two choices, as the test architect's condition names them. */
-    "the Etiuda relay": "przekaźnik Etiudy",
-    "a shared folder": "wspólny folder",
-    "Every team member reads a published revision from the relay.": "Każdy członek zespołu odczytuje opublikowane wydanie z przekaźnika.",
+    "Etiuda's servers": "serwery Etiudy",
+    "Published revisions reach every team member through Etiuda's servers.": "Opublikowane wydania docierają do każdego członka zespołu przez serwery Etiudy.",
     "This Studio has no licence. Sign in under Account to use a licence or start a trial.":
       "To Studio nie ma licencji. Aby korzystać z licencji albo rozpocząć okres próbny, należy zalogować się w części Konto.", /* plant:g3-pl */
-    "The licence for the Etiuda relay ended on {DATE}.":
-      "Licencja na przekaźnik Etiudy wygasła: była ważna do {DATE}.",
-    "The licence for the Etiuda relay names a different signing key from this Studio's, as happens when the key is made again after the licence was issued.":
-      "Licencja na przekaźnik Etiudy wskazuje inny klucz podpisu niż klucz tego Studia; tak się dzieje, gdy klucz utworzono ponownie po wystawieniu licencji.",
-    "This computer's clock reads a time before the licence for the Etiuda relay begins; once the clock is right, the licence holds.":
-      "Zegar tego komputera wskazuje czas sprzed początku licencji na przekaźnik Etiudy; po ustawieniu właściwego czasu licencja zadziała.",
-    "The licence file for the Etiuda relay is damaged, or was not issued by Etiuda.":
-      "Plik licencji na przekaźnik Etiudy jest uszkodzony albo nie został wystawiony przez Etiudę.",
+    "The licence names a different signing key from this Studio's, as happens when the key is made again after the licence was issued.":
+      "Licencja wskazuje inny klucz podpisu niż klucz tego Studia; tak się dzieje, gdy klucz utworzono ponownie po wystawieniu licencji.",
+    "This computer's clock reads a time before the licence begins; once the clock is right, the licence holds.":
+      "Zegar tego komputera wskazuje czas sprzed początku licencji; po ustawieniu właściwego czasu licencja zadziała.",
+    "The licence file is damaged, or was not issued by Etiuda.":
+      "Plik licencji jest uszkodzony albo nie został wystawiony przez Etiudę.",
     "The signing key did not open on this computer, so nothing was written.": "Klucz podpisu nie otworzył się na tym komputerze, więc nic nie zapisano.",
     /* W10, the copywriter's words (71692af3). */
-    "This computer cannot keep a signing key for this account: no keyring is open to seal it. To have one, install GNOME Keyring (the gnome-keyring package) or KDE Wallet, sign in again and reopen Studio.": "Na tym komputerze nie da się przechować klucza podpisu dla tego konta: żaden magazyn kluczy nie jest otwarty, by go zapieczętować. Aby go mieć, zainstaluj GNOME Keyring (pakiet gnome-keyring) albo Portfel KDE, zaloguj się ponownie i otwórz Studio jeszcze raz.",
-    "This computer cannot keep a signing key for this Windows account.": "Na tym komputerze nie da się przechować klucza podpisu dla tego konta Windows.",
+    "A signing key needs a keyring to be kept, and none is open on this computer. Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Studio, makes it available.": "Przechowanie klucza podpisu wymaga magazynu kluczy, a na tym komputerze żaden nie jest otwarty. Po zainstalowaniu lub odblokowaniu GNOME Keyring albo Portfela KDE i ponownym otwarciu programu będzie to możliwe.",
+    "This computer cannot keep a signing key for this Windows account. Signing out of Windows and back in, then reopening Etiuda Studio, may clear this.": "Na tym komputerze nie da się przechować klucza podpisu dla tego konta Windows. Pomóc może wylogowanie z systemu Windows, ponowne zalogowanie i ponowne otwarcie programu.",
     "This Studio has a signing key already, so no other was made.": "To Studio ma już klucz podpisu, więc nie utworzono drugiego.",
     /* The commitment mark and the cards that follow, in the card editor (board 814, step 11, S3b). The first eight are
        The copywriter's (S1 to S7 and M5; the tooltip is S4b, since the detector
        counts a done act); the rest are the engineer seat's, written with the screen, for the copywriter to replace. */
     "Commitment": "Zobowiązanie",
-    "This card commits the firm": "Ta karta zobowiązuje firmę",
+    "This reply commits the firm": "Ta odpowiedź zobowiązuje firmę",
     "Desks then show it with a stamp.": "Stanowiska pokażą ją wtedy z pieczątką.",
-    "For a card that tells the customer what the firm will do, or has done: a refund, a parcel sent, a date kept.": "Gdy karta mówi klientowi, co firma zrobi albo już zrobiła: zwrot pieniędzy, wysyłka, termin.",
+    "For a reply that tells the customer what the firm will do, or has done: a refund, a parcel sent, a date kept.": "Gdy odpowiedź mówi klientowi, co firma zrobi albo już zrobiła: zwrot pieniędzy, wysyłka, termin.",
     "Checks: “{PHRASE}” reads like a commitment.": "Kontrola: „{PHRASE}” brzmi jak zobowiązanie.",
     "Dismiss": "Pomiń",
-    "Terminus: nothing comes next on the path.": "Stacja końcowa: po tej karcie nie ma następnej.",
     "Commitment: the firm is bound by this.": "Zobowiązanie: firma jest do tego zobowiązana wobec klienta.",
-    "Next cards": "Następne karty",
-    "After this card, every desk offers these in this order. Drag to reorder.": "Po tej karcie każde stanowisko proponuje te karty w tej kolejności. Kolejność zmienia się przeciągnięciem.",
+    "Next replies": "Kolejne odpowiedzi",
+    "After this reply, every desk offers these in this order. Drag to reorder.": "Po tej odpowiedzi każde stanowisko proponuje te odpowiedzi w tej kolejności. Kolejność zmienia się przeciągnięciem.",
     "Show on the Paths map": "Pokaż na mapie ścieżek",
     "Take it off this list": "Usuń z tej listy",
-    "Add a card": "Dodaj kartę",
-    "Find a card by its title": "Wyszukiwanie karty po tytule",
-    "No card's title holds that.": "Żaden tytuł karty tego nie zawiera.",
+    "Add a reply": "Dodaj odpowiedź",
+    "Find a reply by its title": "Wyszukiwanie odpowiedzi po tytule",
+    "No reply's title holds that.": "Żaden tytuł odpowiedzi tego nie zawiera.",
     /* Assigned intents as chips with search picker (board 960). */
-    "Find an intent to add": "Szukaj intencji do dodania",
-    "No intent matches this.": "Żadna intencja do tego nie pasuje.",
-    "Remove {NAME} from this card": "Usuń z tej karty: {NAME}",
+    "Find a scenario to add": "Szukaj sytuacji do dodania",
+    "No scenario matches this.": "Żadna sytuacja do tego nie pasuje.",
+    "Remove {NAME} from this reply": "Usuń z tej odpowiedzi: {NAME}",
 
     /* The Paths map (board 814, S3c). The first eight are the designer's, from the glossary of her frames C3 and C4 of
        2026-09-29; the next four are hers adapted: "(signed)" dropped, because a
        draft is not signed until it is published, and the statistics' own period in place of thirty days. The rest are
        the engineer seat's, written with the screen, for the copywriter to replace. */
     "Paths": "Ścieżki",
-    "Paths from the card: {TITLE}": "Ścieżki od karty: {TITLE}",
+    "Paths from the reply: {TITLE}": "Ścieżki od odpowiedzi: {TITLE}",
     "the team's copies, not yet a link": "kopie zespołu, jeszcze bez połączenia",
-    "terminus": "stacja końcowa",
-    "Terminus: nothing comes next on the path": "Stacja końcowa: po tej karcie nie ma następnej",
-    "Drag from a card's dot onto another card to link them.": "Przeciągnięcie kropki karty na inną kartę tworzy połączenie.",
-    "onto a card to link": "na kartę, żeby połączyć",
+    "Drag from a reply's dot onto another reply to link them.": "Przeciągnięcie kropki odpowiedzi na inną odpowiedź tworzy połączenie.",
+    "onto a reply to link": "na odpowiedź, żeby połączyć",
     "Arrow": "Strzałka",
     "The team also copied": "Zespół kopiował też",
     "link in the catalog": "połączenie w katalogu",
     /* W14 of the copywriter's vision words: one verb for the act wherever
        it appears, in place of the old adopt wording, whose Polish was the one place "link" crept in. */
-    "Link them": "Połącz te karty",
-    "The team: {TIMES}, {P}% of the copies after this card.": "Zespół: {TIMES}, {P}% kopii po tej karcie.",
+    "Link them": "Połącz te odpowiedzi",
+    "The team: {TIMES}, {P}% of the copies after this reply.": "Zespół: {TIMES}, {P}% kopii po tej odpowiedzi.",
     "Thickness shows how often the team went this way.": "Grubość strzałki pokazuje, jak często zespół chodził tą drogą.",
     "Thickness shows how often the team went this way, {FROM} to {TO}.": "Grubość strzałki pokazuje, jak często zespół chodził tą drogą od {FROM} do {TO}.",
-    "Click the card it should lead to. Esc cancels.": "Proszę kliknąć kartę, do której ma prowadzić. Esc przerywa łączenie.",
-    "Link this card to another": "Połącz tę kartę z inną",
-    "Show the paths from this card": "Pokaż ścieżki od tej karty",
+    "Click the reply it should lead to. Esc cancels.": "Proszę kliknąć odpowiedź, do której ma prowadzić. Esc przerywa łączenie.",
+    "Link this reply to another": "Połącz tę odpowiedź z inną",
+    "Show the paths from this reply": "Pokaż ścieżki od tej odpowiedzi",
     "Take the link off": "Usuń połączenie",
     "Open in the editor": "Otwórz w edytorze",
     "Starts at": "Początek ścieżki",
     "Leads to": "Prowadzi do",
-    "Paths appear here once a card leads to another.": "Ścieżki pojawią się tutaj, gdy któraś karta poprowadzi do innej.",
+    "Paths appear here once a reply leads to another.": "Ścieżki pojawią się tutaj, gdy któraś odpowiedź poprowadzi do innej.",
     "New path": "Nowa ścieżka",
-    "Add the next card": "Dodaj kolejną kartę",
-    "Confirm these termini": "Potwierdź stacje końcowe",
-    "Termini are listed but not counted: most paths are meant to reach one.": "Stacje końcowe są na liście, ale nie liczą się jako uwagi: większość ścieżek ma do którejś dojechać.",
-    "Shift+Enter adds the card and carries the path on from it.": "Shift+Enter dodaje kartę i od niej prowadzi ścieżkę dalej.",
-    "Bring in your replies": "Importuj odpowiedzi",
-    "Spreadsheet": "Arkusz",
-    "Intents, separated by ;": "Intencje, rozdzielone średnikiem",
+    "Add the next reply": "Dodaj kolejną odpowiedź",
+    "Shift+Enter adds the reply and carries the path on from it.": "Shift+Enter dodaje odpowiedź i od niej prowadzi ścieżkę dalej.",
+    "Import replies": "Importuj odpowiedzi",
+    "Import replies…": "Importuj odpowiedzi…",
+    /* Where Export replies from a catalog's menu wrote the sheet: the designer's words. */
+    "Replies exported to {FOLDER}.": "Odpowiedzi wyeksportowano do folderu {FOLDER}.",
+    "Scenarios, separated by ;": "Sytuacje, rozdzielone średnikiem",
     "This will make {CARDS}, {CATS} and {INTENTS}.": "Powstanie: {CARDS}, {CATS} i {INTENTS}.",
     "and {N} more": "i jeszcze {N}",
-    "{ROWS} have commas or slashes in the intents column; each such cell stays one intent. To make separate intents, put a semicolon between them.": "Przecinki lub ukośniki w kolumnie intencji: {ROWS}. Taka komórka zostaje jedną intencją; osobne intencje rozdziela się średnikiem.",
-    "Replies": "Odpowiedzi",
-    "One reply": "Jedna odpowiedź",
+    "{ROWS} have commas or slashes in the scenarios column; each such cell stays one scenario. To make separate scenarios, put a semicolon between them.": "Przecinki lub ukośniki w kolumnie sytuacji: {ROWS}. Taka komórka zostaje jedną sytuacją; osobne sytuacje rozdziela się średnikiem.",
+    "One text": "Jeden tekst",
     "Alternatives": "Warianty",
     "Steps": "Kroki",
     "The agent chooses one of these to send.": "Agent wybiera, który z nich wysłać.",
     "Sent one after another, each when the agent is ready.": "Wysyłane po kolei, każdy następny wtedy, gdy agent będzie gotowy.",
-    "One reply, written above in each language's box.": "Jedna odpowiedź, wpisana powyżej, w polu każdego języka.",
+    "One text, written above in each language's box.": "Jeden tekst, wpisany powyżej, w polu każdego języka.",
     "Label, {LANG} (optional)": "Etykieta, {LANG} (opcjonalnie)",
-    "Reply {N}": "Odpowiedź {N}",
-    "A blank line would split this reply in two on the desks, so it is saved as a single line break.": "Pusta linia podzieliłaby tę odpowiedź na stanowiskach na dwie, więc zostanie zapisana jako zwykłe przejście do nowej linii.",
+    "Alternative {N}": "Wariant {N}",
+    "Step {N}": "Krok {N}",
+    "A blank line would split this text in two on the desks, so it is saved as a single line break.": "Pusta linia podzieliłaby ten tekst na stanowiskach na dwa, więc zostanie zapisana jako zwykłe przejście do nowej linii.",
     "Add an alternative": "Dodaj wariant",
     "Add a step": "Dodaj krok",
-    "Empty here, so the desks skip it in {LANG} and every later reply moves up a place.": "Pole „{LANG}” jest puste, więc stanowiska pominą tę odpowiedź, a każda następna przesunie się o miejsce wyżej.",
+    "Empty here, so the desks skip it in {LANG} and every later one moves up a place.": "Pole „{LANG}” jest puste, więc stanowiska je pominą, a każde następne pole przesunie się o miejsce wyżej.",
     /* The Replies block's three refusals, said after the screen's own lead-in (the copywriter's words). */
-    "a card holds one reply, alternatives or steps": "karta zawiera jedną odpowiedź, warianty albo kroki",
-    "a card needs at least one reply with text in it": "karta musi mieć co najmniej jedną odpowiedź z treścią",
+    "a reply holds one text, alternatives or steps": "odpowiedź zawiera jeden tekst, warianty albo kroki",
+    "a reply needs at least one text that is not empty": "odpowiedź musi mieć co najmniej jeden niepusty tekst",
     "the version of Etiuda this Studio is built on does not read {MARK} as a marker": "wersja Etiudy, na której zbudowano to Studio, nie odczytuje {MARK} jako znacznika",
-    "reply {N} is empty in {CODE}, so the desks skip it and every later reply moves up a place": "odpowiedź {N} jest pusta w języku {CODE}, więc stanowiska ją pominą, a każda następna przesunie się o miejsce wyżej",
+    "box {N} is empty in {CODE}, so the desks skip it and every later one moves up a place": "pole {N} jest puste w języku {CODE}, więc stanowiska je pominą, a każde następne przesunie się o miejsce wyżej",
     "Found in its keywords": "Znaleziona w słowach kluczowych",
     "Found in its note": "Znaleziona w notatce",
-    "Cannot sign this revision": "Nie można podpisać tej wersji",
+    "Cannot sign this revision": "Nie można podpisać tego wydania",
     "Signing unavailable": "Podpis niedostępny",
     "Earlier revisions of this catalog were signed. This computer cannot sign now, so this revision cannot be published.":
-      "Wcześniejsze wersje tego katalogu były podpisane. Ten komputer nie może teraz podpisywać, więc tej wersji nie można opublikować.",
+      "Wcześniejsze wydania tego katalogu były podpisane. Ten komputer nie może teraz podpisywać, więc tego wydania nie można opublikować.",
     "This computer could not sign, so the revision is published unsigned.":
-      "Ten komputer nie mógł podpisać, więc wersja zostanie opublikowana bez podpisu.",
+      "Ten komputer nie mógł podpisać, więc wydanie zostanie opublikowane bez podpisu.",
     "Not published. Earlier revisions of this catalog were signed, and this computer cannot sign now. Sign in again to restore signing.":
-      "Nie opublikowano. Wcześniejsze wersje tego katalogu były podpisane, a ten komputer nie może teraz podpisywać. Należy zalogować się ponownie, aby przywrócić podpisywanie.",
+      "Nie opublikowano. Wcześniejsze wydania tego katalogu były podpisane, a ten komputer nie może teraz podpisywać. Należy zalogować się ponownie, aby przywrócić podpisywanie.",
     /* The New card cover's text box once a shape is chosen (E2): it holds the card's first reply. The lead engineer's
        words, for the copywriter to confirm. */
     "First step": "Pierwszy krok",
     "First alternative": "Pierwszy wariant",
     "{DIR} is a file, not a folder.": "{DIR} to plik, a nie folder.",
     "Studio cannot write to {DIR}, so it cannot publish a revision there.": "Studio nie może zapisywać w folderze {DIR}, więc nie opublikuje tam wydania.",
-    "Find the card the path starts from": "Wyszukiwanie karty, od której zacznie się ścieżka",
-    "{N} more card": "{N} kolejna karta",
-    "{N} more cards": "{N} kolejnych kart",
+    "Find the reply the path starts from": "Wyszukiwanie odpowiedzi, od której zacznie się ścieżka",
+    "{N} more reply": "{N} kolejna odpowiedź",
+    "{N} more replies": "{N} kolejnych odpowiedzi",
     /* Walk the map (board 862), the copywriter's W2, W3, W5, W13, as written. */
     "Walked so far": "Przebyta droga",
-    "Press a card, or Enter, to walk on; Backspace steps back.": "Kliknięcie karty lub Enter prowadzi dalej, Backspace cofa o krok.",
-    "The first card opens its panel.": "Pierwsza karta otwiera swój panel.",
+    "Press a reply, or Enter, to walk on; Backspace steps back.": "Kliknięcie odpowiedzi lub Enter prowadzi dalej, Backspace cofa o krok.",
+    "The first reply opens its panel.": "Pierwsza odpowiedź otwiera swój panel.",
     "Linked in the draft; the desks have it from the next revision.": "Połączone w szkicu; stanowiska dostaną to z następnym wydaniem.",
 
     /* The lint list's fourth kind, a suggestion (board 814, S3e). The first twelve are the copywriter's
        (L1, L2, L4 to L7, and the six rule names at the end of section 2.1);
        the five after them are the engineer seat's, written with the screen, for the copywriter to replace. */
     "“{PHRASE}” reads like a commitment": "„{PHRASE}” brzmi jak zobowiązanie",
-    "Promise suggestions: {N}": "Podpowiedzi o obietnicach: {N}",
-    "Replies that read like a promise, to look over.": "Odpowiedzi, które brzmią jak obietnica, do przejrzenia.",
-    "Show them": "Pokaż je",
-    "Hide them": "Ukryj je",
-    "terminus: nothing comes next on the path": "stacja końcowa: po tej karcie nie ma następnej",
     "recognised by: {RULE}": "rozpoznano po: {RULE}",
-    "before it on the path: {FROM}": "wcześniej na ścieżce: {FROM}",
     "Suggestion": "Podpowiedź",
-    "A suggestion waits for your decision and never holds up publishing.": "Podpowiedź czeka na decyzję i nie wstrzymuje publikacji.",
+    "Number changed elsewhere": "Liczba zmieniona gdzie indziej",
+    "Possible commitment": "Możliwe zobowiązanie",
+    "{NUMBER} was changed in “{FROM}”. This reply still has it.": "Liczbę {NUMBER} zmieniono w odpowiedzi „{FROM}”. Ta odpowiedź nadal ją zawiera.",
+    "Recognised by: {RULE}. Once marked, desks show the reply with a stamp.": "Rozpoznano po: {RULE}. Po oznaczeniu stanowiska pokazują tę odpowiedź z pieczątką.",
+    "A commitment": "Zobowiązanie",
+    "{N} other change": "inne zmiany:\u00a0{N}",
+    "{N} other changes": "inne zmiany:\u00a0{N}",
+    "In the draft": "W szkicu",
     "a promise for later": "obietnica na przyszłość",
     "a thing promised by a date": "rzecz obiecana na termin",
     "a charge waived": "zwolnienie z kosztu",
     "a promise in so many words": "obietnica wprost",
     "a promise on a condition": "obietnica pod warunkiem",
     "an act reported as done": "czynność podana jako wykonana",
-    "Suggestions": "Podpowiedzi",
-    "Finding": "Uwagi",
-    "{ERRORS}, {WARNINGS}, {SUGGESTIONS}": "{ERRORS}, {WARNINGS} i {SUGGESTIONS}",
-    "{N} suggestion": "{N} podpowiedź",
-    "{N} suggestions": "{N} podpowiedzi",
     /* The numbers check: the copywriter's (section 2). "Removed from another
        card" is a whole sentence of its own, since in Polish the fallback takes another case. */
     "Numbers differ between languages": "Liczby różnią się w zależności od języka",
     "Still uses {NUMBER}": "Nadal zawiera {NUMBER}",
-    "Removed from {FROM}": "Usunięto z karty „{FROM}”",
-    "Removed from another card": "Usunięto z innej karty",
+    "Removed from {FROM}": "Usunięto z odpowiedzi „{FROM}”",
+    "Removed from another reply": "Usunięto z innej odpowiedzi",
 
     /* The Variables page, the card editor's use of variables and their lint (board 845): the copywriter's, from
        in her order. A key ending " ##" and a word is one
        English sentence with two Polish ones; the word is dropped where the English is shown. */
     "Variables": "Zmienne",
-    "Words a desk writes in as a card is copied, chosen by the hour, the language, the customer's name and gender, the intent and the agent. Change Etiuda's own, or make your own.": "Słowa, które stanowisko wstawia w chwili kopiowania karty, dobrane do godziny, języka, imienia i płci klienta, intencji i agenta. Wbudowane można zmieniać, a własne tworzyć od zera.",
+    "Words a desk writes in as a reply is copied, chosen by the hour, the language, the customer's name and gender, the scenario and the agent. Change Etiuda's own, or make your own.": "Słowa, które stanowisko wstawia w chwili kopiowania odpowiedzi, dobrane do godziny, języka, imienia i płci klienta, sytuacji i agenta. Wbudowane można zmieniać, a własne tworzyć od zera.",
     "New variable": "Nowa zmienna",
     "Etiuda's own": "Wbudowane",
     "Your team's": "Własne",
@@ -2918,8 +3318,8 @@
     "The customer's first name, as written": "Imię klienta bez odmiany",
     "Words by the customer's gender": "Słowa dobrane do płci klienta",
     "Words by the time of day": "Słowa dobrane do pory dnia",
-    "The intent picked": "Wybrana intencja",
-    "The chat's topic": "Temat rozmowy",
+    "The chosen scenario in the instrumental": "Wybrana sytuacja w narzędniku",
+    "The chosen scenario in the nominative": "Wybrana sytuacja w mianowniku",
     "The agent's name as customers see it": "Imię agenta widoczne dla klientów",
     "The agent's initials": "Inicjały agenta",
     "Who is on the chat, for a note": "Kto jest po drugiej stronie czatu, do notatki",
@@ -2935,12 +3335,12 @@
     "Capital letters and digits, starting with a letter.": "Wielkie litery i cyfry, na początku litera.",
     "{VAR} is already a variable here.": "Zmienna {VAR} już tu jest.",
     "How the team addresses customers": "Jak zespół zwraca się do klientów",
-    "Polish cards": "Karty po polsku",
+    "Polish replies": "Odpowiedzi po polsku",
     "First name ##address": "Po imieniu",
     "Pani or Pan, with the first name": "Pani lub Pan z imieniem",
     "Pani or Pan, with the surname": "Pani lub Pan z nazwiskiem",
     "No name": "Bez imienia",
-    "English cards": "Karty po angielsku",
+    "English replies": "Odpowiedzi po angielsku",
     "Title and surname": "Tytuł i nazwisko",
     "The desk reads the customer's gender from the first name, and the agent corrects it in one click.": "Płeć klienta stanowisko odczytuje z imienia, a agent poprawia ją jednym kliknięciem.",
     "{NAME}: {WORDS}": "{NAME}: {WORDS}",
@@ -2963,15 +3363,15 @@
     "Day of the week": "Dzień tygodnia",
     "Date": "Data",
     "Time of day": "Pora dnia",
-    "The card": "Karta",
+    "The reply": "Odpowiedź",
     "Language": "Język",
     "The customer": "Klient",
     "Full name": "Imię i nazwisko",
     "First name": "Imię",
     "Gender": "Płeć",
     "The chat": "Rozmowa",
-    "Number of intents": "Liczba intencji",
-    "Topic": "Temat",
+    "Number of scenarios": "Liczba sytuacji",
+    "Scenario, nominative": "Sytuacja, mianownik",
     "The desk": "Stanowisko",
     "Agent": "Agent",
     "Role": "Rola",
@@ -3011,22 +3411,19 @@
     "first name, genitive": "imię w dopełniaczu",
     "first name": "imię",
     "surname": "nazwisko",
-    "the intent's own words": "słowa intencji",
-    "the intents, joined with “and”": "intencje połączone słowem „oraz”",
-    "In a card": "W karcie",
+    "the chosen scenario in the instrumental": "wybrana sytuacja w narzędniku",
+    "the chosen scenarios in the instrumental, joined with “and”": "wybrane sytuacje w narzędniku, połączone słowem „oraz”",
+    "In a reply": "W odpowiedzi",
     "{WORDS} ({DAY}, {TIME})": "{WORDS} ({DAY}, {TIME})",
-    "This card's own words, rule by rule:": "Własne słowa karty, reguła po regule:",
+    "This reply's own words, rule by rule:": "Własne słowa odpowiedzi, reguła po regule:",
     "Insert variable": "Wstaw zmienną",
     "or type { in the text": "lub wpisz { w tekście",
     "words by gender": "słowa według płci",
     "words by the hour": "słowa według pory dnia",
     "As {NAME} would read them on {DAY} at {TIME}": "Tak przeczyta je {NAME}: {DAY}, {TIME}",
     "Another customer": "Inny klient",
-    "{TOKEN} gives this card's own words to each rule of {VAR}, in order:": "{TOKEN} daje kolejnym regułom zmiennej {VAR} własne słowa tej karty:",
-    "{RULE}: {WORDS}": "{RULE}: {WORDS}",
-    "{RULE}: the first words stand in": "{RULE}: wstawiane są pierwsze słowa",
-    "This card gives {VAR} fewer words than it has rules; the rest write the first.": "Ta karta podaje dla {VAR} mniej słów, niż zmienna ma reguł; w pozostałych wstawiane są pierwsze.",
-    "This card gives {GENDER} no words for nonbinary, so for a nonbinary customer the desk leaves that place to the agent.": "Ta karta nie podaje słów {GENDER} dla płci niebinarnej, więc przy płci niebinarnej stanowisko zostawi to miejsce agentowi.",
+    "This reply gives {VAR} fewer words than it has rules; the rest write the first.": "Ta odpowiedź podaje dla {VAR} mniej słów, niż zmienna ma reguł; w pozostałych wstawiane są pierwsze.",
+    "This reply gives {GENDER} no words for nonbinary, so for a nonbinary customer the desk leaves that place to the agent.": "Ta odpowiedź nie podaje słów {GENDER} dla płci niebinarnej, więc przy płci niebinarnej stanowisko zostawi to miejsce agentowi.",
     /* ---- STUDIO'S LEFTOVERS (T3, W3, R2). The copywriter's words;
      * The arrows' English is the desk's own (tabsPrev,
      * tabsNext) and their Polish names what Studio's tabs hold. */
@@ -3035,7 +3432,7 @@
     "Scroll tabs left": "Przewiń katalogi w lewo",
     "Scroll tabs right": "Przewiń katalogi w prawo",
     /* {FOLDER} is the bare last folder name, never declined; {DRIVE} is the letter with its colon. */
-    "Cards shown": "Pokazywane karty",
+    "Replies shown": "Pokazywane odpowiedzi",
     /* ---- PROJECTS AS PLACES (board 862), rows P1 to P14 of the vision words; the places' own captions and lines left with their
      * overlay when the canvas took its place, and the chord is what stays. */
     "Ctrl+Up": "Ctrl+strzałka w górę",
@@ -3047,7 +3444,7 @@
     /* board 1016 item 7: the proposal's table is a view, and this line opens the stack. The copywriter's words. */
     "Decide the waiting rows in Review": "Rozstrzygnij oczekujące wiersze w części Do przejrzenia",
     /* The stack, board 1016 item 7 (the test architect's F6 and F7). The copywriter's words. */
-    "You changed this row after answering it, so the earlier answer was dropped.": "Ten wiersz zmieniono po udzieleniu odpowiedzi, więc wcześniejsza decyzja przestała obowiązywać.",
+    "You changed this row after answering it, so the earlier answer was dropped.": "Ten wiersz zmieniono po rozstrzygnięciu, więc wcześniejsza decyzja przestała obowiązywać.",
     "Accept clear rows: {N}; to check: {M}": "Przyjmij wiersze bez uwag: {N}; do sprawdzenia: {M}",
     /* Apply's refusal of an accept given before the row was held (the test architect's P5). Words: placeholder. */
     "it now needs checking first": "wiersz trzeba teraz najpierw sprawdzić",
@@ -3075,7 +3472,6 @@
     "Nothing is written until you land them.": "Nic nie trafia do katalogu przed zapisaniem.",
     "Later": "Później",
     "Review ##verb": "Przejrzyj",
-    "Proposals: {FILES}": "Propozycje: {FILES}",
     "Decided": "Rozstrzygnięte",
     /* ---- THE STACK, the Review door's screen: the copywriter's, as
      * written. A key ending " ##door", " ##card" or " ##tag" is her word where the same English already says another
@@ -3083,25 +3479,52 @@
     "Waiting on you: {N}. Nothing is written until you apply it.": "Czeka na decyzję: {N}. Nic nie zostanie zapisane przed zastosowaniem.",
     "From team members": "Od zespołu",
     "Imported": "Zaimportowane",
-    "Checks ##door": "Kontrole",
     "Flagged by desks": "Zgłoszenia ze stanowisk",
     "Changed ##card": "Zmieniona",
     "Removed ##card": "Usunięta",
-    "Finding ##card": "Uwaga",
+    "Finding ##card": "Usterka",
     "Looks wrong to a desk": "Zgłoszone ze stanowiska",
     "Check first ##card": "Najpierw sprawdzić",
     "Later ##tag": "Na później",
-    "from {DESK}": "od stanowiska {DESK}",
+    "from {DESK}": "od: {DESK}",
     "from a desk": "od jednego ze stanowisk",
     "Other desks that flagged it too: {N}.": "Inne stanowiska, które też to zgłosiły: {N}.",
+    /* A flagged reply edited since the desk saw it. */
+    "This reply has changed since the desk flagged it.": "Odpowiedź zmieniono po tym, jak stanowisko ją zgłosiło.",
     "Accept ##door": "Akceptuj",
     "Accepted": "Zaakceptowano",
     "Rejected": "Odrzucono",
-    "Mend the card": "Popraw kartę",
+    "Mend the reply": "Popraw odpowiedź",
+    /* A finding's first act, by what it mends (the designer's words). */
+    "Mend the scenario": "Popraw sytuację",
+    "Mend the category": "Popraw kategorię",
+    "Mend the variable": "Popraw zmienną",
+    "Mend in Catalog details": "Popraw w Szczegółach katalogu",
+    "Add a category": "Dodaj kategorię",
+    "Mend in Quick facts": "Popraw w Szybkich faktach",
     "To mend": "Do poprawy",
     "Leave as it is": "Zostaw bez zmian",
     "Left as it is": "Bez zmian",
-    "Accept the rest from {DESK}: {N}": "Akceptuj pozostałe od stanowiska {DESK}: {N}",
+    /* A damaged catalog file, the catalog's state in place of the publish window, the status text and the Library's Checks: the designer's. */
+    "This catalog's file is damaged, so it cannot be published. Restore a revision from the Archive, or open the file again.":
+    "Plik tego katalogu jest uszkodzony, więc nie można go opublikować. Należy przywrócić wydanie z Archiwum albo ponownie otworzyć plik.",
+    "Open the Archive": "Otwórz Archiwum",
+    "Open the file again": "Otwórz plik ponownie",
+    "{CATALOG} · the file is damaged": "{CATALOG} · plik jest uszkodzony",
+    "file damaged": "plik uszkodzony",
+    /* Studio's own fault, which stops the publish, in place of the publish window and in the status text: the designer's. */
+    "Studio made a mistake in this catalog's draft, so it cannot be published. Nothing was changed. Copy the details to report the fault, or restore a revision from the Archive.":
+    "Studio popełniło błąd w szkicu tego katalogu, więc nie można go opublikować. Nic nie zmieniono. Należy skopiować szczegóły, żeby zgłosić błąd, albo przywrócić wydanie z Archiwum.",
+    "Copy the details": "Skopiuj szczegóły",
+    "Details copied": "Skopiowano szczegóły",
+    "{CATALOG} · Studio's own error stops publishing": "{CATALOG} · błąd Studia wstrzymuje publikację",
+    /* A publish that could not read the flag settlement store: the designer's. */
+    "The team leaders' answers could not be read, so this revision went out without them. They return with the next publish once {FILE} can be read again.":
+    "Nie udało się odczytać odpowiedzi liderów zespołu, więc to wydanie wyszło bez nich. Wrócą przy następnej publikacji, gdy plik {FILE} znów da się odczytać.",
+    /* A Keep refused because the flag settlement store cannot be read: the designer's. */
+    "{FILE} could not be read, so this answer was not saved. Publishing still works, only without the answers to proposals. Check that the catalog's folder can be reached and that no other program has the file open, then press {KEEP} again.":
+    "Nie udało się odczytać pliku {FILE}, więc tej odpowiedzi nie zapisano. Publikowanie nadal działa, tylko bez odpowiedzi na propozycje. Należy sprawdzić, czy folder katalogu jest dostępny i czy żaden inny program nie ma otwartego tego pliku, a potem ponownie kliknąć {KEEP}.",
+    "Accept the rest from {DESK}: {N}": "Akceptuj pozostałe od: {DESK} ({N})",
     "Decided: {N}": "Zdecydowano: {N}",
     "Not written yet. Any of them can be taken back.": "Jeszcze niezapisane. Każdą decyzję można cofnąć.",
     "Take back": "Cofnij",
@@ -3117,20 +3540,20 @@
       "Zdecydowano, ale jeszcze nie zapisano: {N}. Można je zastosować albo cofnąć dowolną decyzję.",
     "Nothing waits on you.": "Nic nie czeka na decyzję.",
     "AI drafts": "Szkice AI",
-    "AI draft: new card": "Szkic AI: nowa karta",
+    "AI draft: new reply": "Szkic AI: nowa odpowiedź",
     "AI draft: {LANG} text": "Szkic AI: tekst w języku {LANG}",
-    "from the checks": "z kontroli",
-    "New changes, drafts, findings and requests will show here.": "Tu pojawią się nowe zmiany, szkice, uwagi i prośby.",
-    "Applied: {N}. New changes, drafts, findings and requests will show here.": "Zastosowano: {N}. Tu pojawią się nowe zmiany, szkice, uwagi i prośby.",
+    "found by Studio": "wykryło Studio",
+    "New changes, drafts, findings and requests will show here.": "Tu pojawią się nowe zmiany, szkice, usterki i prośby.",
+    "Applied: {N}. New changes, drafts, findings and requests will show here.": "Zastosowano: {N}. Tu pojawią się nowe zmiany, szkice, usterki i prośby.",
     "Nothing waits under {KIND}.": "Nic nie czeka w kategorii {KIND}.",
     "Waiting elsewhere: {N}.": "Czeka gdzie indziej: {N}.",
     "Show everything": "Pokaż wszystko",
     "Changed since you saw it": "Zmienione od ostatniego wyświetlenia",
-    "{DESK} sent this again at {TIME}.": "Stanowisko {DESK} przesłało to ponownie o {TIME}.",
+    "{DESK} sent this again at {TIME}.": "Przesłano ponownie o {TIME}: {DESK}.",
     "{DESK} sent this again at {TIME}, so the earlier answer was dropped.":
-      "Stanowisko {DESK} przesłało to ponownie o {TIME}, więc wcześniejsza decyzja przestała obowiązywać.",
-    "Write the first card with +, or drop a file anywhere on the window to bring its rows in for review.":
-      "Pierwszą kartę dodaje się przyciskiem +, a plik upuszczony w dowolnym miejscu okna trafia do części Do przejrzenia.",
+      "Przesłano ponownie o {TIME}: {DESK}. Wcześniejsza decyzja przestała obowiązywać.",
+    "Write the first reply with +, or drop a file anywhere on the window to bring its rows in for review.":
+      "Pierwszą odpowiedź dodaje się przyciskiem +, a plik upuszczony w dowolnym miejscu okna trafia do części Do przejrzenia.",
     "Not applied: {REASON}.": "Nie zastosowano: {REASON}.",
     "the licence is paused": "licencja jest wstrzymana",
     "the team already has as many members as the licence allows": "zespół ma już tylu członków, ilu pozwala licencja",
@@ -3144,21 +3567,21 @@
      * landed as written. Shelves, S1 to S7. */
     "Table": "Tabela",
     "Shelves": "Półki",
-    "Alt+Left or Alt+Right moves it to the next category.": "Alt+strzałka w lewo lub w prawo przenosi kartę do sąsiedniej kategorii.",
-    "Moved “{TITLE}” to “{CATEGORY}”.": "Przeniesiono kartę „{TITLE}” do kategorii „{CATEGORY}”.",
+    "Alt+Left or Alt+Right moves it to the next category.": "Alt+strzałka w lewo lub w prawo przenosi odpowiedź do sąsiedniej kategorii.",
+    "Moved “{TITLE}” to “{CATEGORY}”.": "Przeniesiono odpowiedź „{TITLE}” do kategorii „{CATEGORY}”.",
     "Found: {CARDS}, in one category.": "Znaleziono: {CARDS}; kategorie: 1.",
     "Found: {CARDS}, in {N} categories.": "Znaleziono: {CARDS}; kategorie: {N}.",
     /* In the margin, N1 to N10; N2 and N9 are the lint's own, already here. The kind names follow "jak" as written. */
     "Reads like {KIND}.": "Brzmi jak {KIND}.",
-    "If the card commits the firm, mark it, and desks show it with a stamp.": "Jeśli karta zobowiązuje firmę, warto ją oznaczyć: stanowiska pokażą ją wtedy z pieczątką.",
+    "If the reply commits the firm, mark it, and desks show it with a stamp.": "Jeśli odpowiedź zobowiązuje firmę, warto ją oznaczyć: stanowiska pokażą ją wtedy z pieczątką.",
     "Mark as a commitment": "Oznacz jako zobowiązanie",
     "Not a commitment": "To nie zobowiązanie",
     "{AT} of {ALL} · F8: next": "{AT} z {ALL} · F8: następna",
     "Marked as a commitment. Still to answer: {N}. F8: next": "Oznaczono jako zobowiązanie. Do rozstrzygnięcia: {N}. F8: następna",
     "Noted: not a commitment. Still to answer: {N}. F8: next": "Odnotowano: to nie zobowiązanie. Do rozstrzygnięcia: {N}. F8: następna",
-    "Every finding is answered.": "Wszystkie uwagi są rozstrzygnięte.",
+    "Every finding is answered.": "Wszystkie usterki są rozstrzygnięte.",
     /* The language is named in the interface's language, in the form that needs no case (a colon, then the name). */
-    "Finding {AT} of {ALL}: “{TITLE}”, {LANG} text.": "Uwaga {AT} z {ALL}: „{TITLE}”, język: {LANG}.",
+    "Finding {AT} of {ALL}: “{TITLE}”, {LANG} text.": "Usterka {AT} z {ALL}: „{TITLE}”, język: {LANG}.",
     /* THE LIVE NOTE (the field hints): a field or variable name the catalog does not fill, with the near name offered, and one language left
        untouched while the other was edited. */
     "the greeting for the time of day": "powitanie dobrane do pory dnia",
@@ -3168,90 +3591,85 @@
     "the name customers see": "nazwa, którą widzą klienci",
     "the initials of the name customers see": "inicjały nazwy, którą widzą klienci",
     "who is on the chat": "kto jest po drugiej stronie czatu",
-    "the intent chosen in this conversation": "intencja wybrana w tej rozmowie",
     "what was done, for internal comments": "co zostało zrobione, do komentarzy wewnętrznych",
-    "the topic of the chosen intent": "temat wybranej intencji",
-    "z or ze, to suit the word after it": "z albo ze, zależnie od następnego słowa",
+    "the chosen scenario in the nominative": "wybrana sytuacja w mianowniku",
     "words chosen by the time of day": "słowa dobrane do pory dnia",
+    "words chosen by the customer's gender": "słowa dobrane do płci klienta",
     "a variable this catalog fills": "zmienna wypełniana przez katalog",
     "Perhaps {SUGGESTED}, {WHAT}?": "Może {SUGGESTED}, czyli {WHAT}?",
+    /* THE TOKEN BUBBLE (the designer's sheet): the example's two lead-ins and the scenario pair's lines under the rule. */
+    "In this catalog, for example:": "W tym katalogu na przykład:",
+    "Now:": "Teraz:",
+    "For a customer named Anna Nowak:": "Gdy klientka nazywa się Anna Nowak:",
+    "For example:": "Na przykład:",
+    "Its options:": "Do wyboru:",
+    "Write a plain z before it in Polish; Etiuda turns it into ze where needed.": "Wystarczy przed nią samo z: Etiuda sama zmieni je na ze, gdy trzeba.",
+    "A scenario with no instrumental puts its nominative here.": "Sytuacja bez narzędnika wstawi tu swój mianownik.",
+    "A scenario with no nominative puts its instrumental here.": "Sytuacja bez mianownika wstawi tu swój narzędnik.",
     "{TOKEN} is not a variable this catalog fills, so the customer would see it as typed, braces and all.": "Zmiennej {TOKEN} katalog nie wypełnia, więc klient zobaczyłby ją dosłownie, razem z nawiasami.",
     "{TOKEN} reaches the customer exactly as typed": "{TOKEN} trafi do klienta dosłownie",
     "This catalog fills no variable by that name.": "Katalog nie wypełnia zmiennej o tej nazwie.",
     "Change it to {SUGGESTED}": "Zamień na {SUGGESTED}",
     "{TAB} still has the previous text": "W zakładce {TAB} jest jeszcze poprzedni tekst",
-    "In that language, the card still goes out as it was before this edit.": "W tym języku karta nadal wychodzi w postaci sprzed tej zmiany.",
+    "In that language, the reply still goes out as it was before this edit.": "W tym języku odpowiedź nadal wychodzi w postaci sprzed tej zmiany.",
     "Open {TAB}": "Otwórz {TAB}",
     "Changed to {SUGGESTED}. Still to answer: {N}. F8: next": "Zamieniono na {SUGGESTED}. Do rozstrzygnięcia: {N}. F8: następna",
     "Left as it is. Still to answer: {N}. F8: next": "Zostawiono bez zmian. Do rozstrzygnięcia: {N}. F8: następna",
-    "Finding: {HEADING}": "Uwaga: {HEADING}",
-    "Finding {AT} of {ALL}: {HEADING}": "Uwaga {AT} z {ALL}: {HEADING}",
-    /* By kind, K1 to K17; K1, K6 and K15 are already here. The counted forms of a finding (uwaga) and of a kind in
+    "Deleted. Still to answer: {N}. F8: next": "Usunięto. Do rozstrzygnięcia: {N}. F8: następna",
+    "Finding: {HEADING}": "Usterka: {HEADING}",
+    "Finding {AT} of {ALL}: {HEADING}": "Usterka {AT} z {ALL}: {HEADING}",
+    /* By kind, from K1 to K17; K1, K6 and K15 are already here. The counted forms of a finding (usterka) and of a kind in
      * the locative are this seat's, from her notes to N5 and K3; the quotation marks around a phrase and the undo bar's
      * line after a mark, which is K16's first sentence, likewise. */
-    "{FINDINGS} in {KINDS}.": "{FINDINGS} w {KINDS}.",
-    "{N} finding": "{N} uwaga",
-    "{N} findings": "{N} uwag",
-    "{N} kind": "{N} rodzaju",
-    "{N} kinds": "{N} rodzajach",
-    "Open a kind, untick what is not a commitment, and mark the rest in one press.": "W każdym rodzaju wystarczy odznaczyć to, co nie jest zobowiązaniem, i oznaczyć resztę jednym kliknięciem.",
-    "By kind": "Według rodzaju",
-    "One list": "Jedna lista",
-    "Arrange": "Układ",
-    "“{PHRASE}”": "„{PHRASE}”",
+    "{N} finding": "{N} usterka",
+    "{N} findings": "{N} usterek",
     "{PHRASE}, and {N} more": "{PHRASE} i jeszcze {N}",
-    "{LEFT} of {ALL}": "{LEFT} z {ALL}",
-    "Answered: {SEALED} commitments, {NOT} not.": "Rozstrzygnięte. Zobowiązania: {SEALED}, inne: {NOT}.",
-    "Answered: {SEALED} commitments.": "Rozstrzygnięte. Zobowiązania: {SEALED}.",
-    "Mark the ticked as commitments": "Oznacz zaznaczone jako zobowiązania",
-    "None are commitments": "To nie są zobowiązania",
-    "The rest are not commitments": "Pozostałe to nie zobowiązania",
-    "Unticked: {N}. They stay, to be answered one by one.": "Odznaczone: {N}. Zostają do rozstrzygnięcia pojedynczo.",
-    "Commitment: “{PHRASE}”": "Zobowiązanie: „{PHRASE}”",
-    "Marked as commitments: {N}. Still to answer: {M}.": "Oznaczono jako zobowiązania: {N}. Do rozstrzygnięcia: {M}.",
-    "Noted as not commitments: {N}. Still to answer: {M}.": "Odnotowano, że to nie zobowiązania: {N}. Do rozstrzygnięcia: {M}.",
     "Marked as commitments: {N}.": "Oznaczono jako zobowiązania: {N}.",
     /* The tray, Y1 to Y13; Y1, Y3's reused four, Y6, Y7, Y9 and Y12 are already here. */
     "Replace in these": "Zamień w zaznaczonych",
-    "Kept through searches": "Zaznaczenie zostaje przy każdym wyszukiwaniu",
-    "Untick all": "Odznacz wszystkie",
-    "Untick “{TITLE}”": "Odznacz kartę „{TITLE}”",
-    "Find in the ticked cards": "Szukaj w zaznaczonych kartach",
-    "Ticked: {CARDS}": "Zaznaczone: {CARDS}",
-    "{PLACES} in {N} of the {M} ticked cards": "{PLACES} w {N} z {M} zaznaczonych kart",
-    "{PLACES} in the one ticked card": "{PLACES} w jedynej zaznaczonej karcie",
-    "Ticked “{TITLE}”. Ticked in all: {N}.": "Zaznaczono kartę „{TITLE}”. Zaznaczone razem: {N}.",
+    /* The bar of the rows selected, in any list: the sheet's words. */
+    "Clear ##selection": "Odznacz wszystkie",
+    "Show ##selection": "Pokaż",
+    "{N} of them not shown": "w\u00a0tym niewidoczne: {N}",
+    "More": "Więcej",
+    "Selected: {N}": "Zaznaczone: {N}",
+    "Find in the selected replies": "Szukaj w zaznaczonych odpowiedziach",
+    "Selected: {CARDS}": "Zaznaczone: {CARDS}",
+    "{PLACES} in {N} of the {M} selected replies": "{PLACES} w {N} z {M} zaznaczonych odpowiedzi",
+    "{PLACES} in the one selected reply": "{PLACES} w jedynej zaznaczonej odpowiedzi",
     /* Since the last edition, C1 to C23; C1, C4, C6, C9, C14, C15, C20 and C21 are already here. Four lines of the list
      * are this seat's, for changes her rows do not name: a card added, restored or otherwise changed, and the quick facts. */
-    "{CHANGES} since rev {REV}": "{CHANGES} od wersji {REV}",
-    "The draft is the same as rev {REV}": "Szkic jest taki sam jak wersja {REV}",
-    "Each change can be undone on its own; together they make rev {NEXT}.": "Każdą zmianę można cofnąć osobno; razem złożą się na wersję {NEXT}.",
-    "Edited the {LANG} of “{TITLE}”": "Zmieniono tekst {CODE} karty „{TITLE}”",
+    "Edited the {LANG} of “{TITLE}”": "Zmieniono treść {CODE} odpowiedzi „{TITLE}”",
     "Replaced “{WAS}” with “{NOW}”": "Zamieniono „{WAS}” na „{NOW}”",
+    "Deleted “{WAS}”": "Usunięto „{WAS}”",
     "Renamed the old customer-name variable to {NAME}": "Zmieniono nazwę starej zmiennej imienia klienta na {NAME}",
     "Kept as it was where the new name would change the words: {N}.": "Bez zmiany tam, gdzie nowa nazwa zmieniłaby słowa: {N}.",
     "Kept the old customer-name variable where the new name would change the words: {N}.": "Zostawiono starą zmienną imienia klienta tam, gdzie nowa nazwa zmieniłaby słowa: {N}.",
-    "Marked “{TITLE}” as a commitment": "Oznaczono kartę „{TITLE}” jako zobowiązanie",
-    "Retired the card “{TITLE}”": "Wycofano kartę „{TITLE}”",
+    "Marked “{TITLE}” as a commitment": "Oznaczono odpowiedź „{TITLE}” jako zobowiązanie",
+    "Retired the reply “{TITLE}”": "Wycofano odpowiedź „{TITLE}”",
     "{N} word": "{N} słowo",
     "{N} words": "{N} słów",
-    "{PLACES} in {N} card": "{PLACES} w {N} karcie",
-    "{PLACES} in {N} cards": "{PLACES} w {N} kartach",
+    "{PLACES} in {N} reply": "{PLACES} w {N} odpowiedzi",
+    "{PLACES} in {N} replies": "{PLACES} w {N} odpowiedziach",
     "Undo here": "Cofnij w tym miejscu",
+    "Open {N} editors?": "Otworzyć edytory: {N}?",
+    "Each selected reply opens in an editor of its own. Three show at a time, and the rest are minimised.": "Każda zaznaczona odpowiedź otworzy się we własnym edytorze. Widoczne są trzy naraz, a pozostałe będą zminimalizowane.",
+    "Undo for all {N} replies": "Cofnij we wszystkich odpowiedziach ({N})",
+    "Restore {N} categories": "Przywróć kategorie ({N})",
+    "Restore {N} scenarios": "Przywróć sytuacje ({N})",
+    "Undo the whole change": "Cofnij całą zmianę",
     "undone": "cofnięte",
     "and {PLACES} more": "i jeszcze {PLACES}",
-    "{TITLE}, from “{FROM}” to “{TO}”": "{TITLE}, z kategorii „{FROM}” do „{TO}”",
-    "A new change: {LINE}": "Nowa zmiana: {LINE}",
     "Undone: {LINE}": "Cofnięto: {LINE}",
-    "Added the card “{TITLE}”": "Dodano kartę „{TITLE}”",
-    "Restored the card “{TITLE}”": "Przywrócono kartę „{TITLE}”",
-    "Changed the card “{TITLE}”": "Zmieniono kartę „{TITLE}”",
+    "Added the reply “{TITLE}”": "Dodano odpowiedź „{TITLE}”",
+    "Restored the reply “{TITLE}”": "Przywrócono odpowiedź „{TITLE}”",
+    "Changed the reply “{TITLE}”": "Zmieniono odpowiedź „{TITLE}”",
     "Edited the quick facts": "Zmieniono szybkie fakty",
     "Changed the categories": "Zmieniono kategorie",
-    "Changed the intents": "Zmieniono intencje",
+    "Changed the scenarios": "Zmieniono sytuacje",
     "Changed the languages": "Zmieniono języki",
     "Changed the variables": "Zmieniono zmienne",
-    "Changed the catalog beyond its cards": "Zmieniono katalog poza kartami",
+    "Changed the catalog beyond its replies": "Zmieniono katalog poza odpowiedziami",
 
     /* The object menus, the rename in place and a project moved to the Recycle Bin (board 901). Drafted with the build,
        each Polish line written from what the row does rather than from the English; the copywriter's to replace. */
@@ -3262,23 +3680,20 @@
     "Copy the title": "Kopiuj tytuł",
     "Copy the text": "Kopiuj treść",
     "Copy the id": "Kopiuj identyfikator",
-    "Copy the finding": "Kopiuj uwagę",
-    "Copy the card's title": "Kopiuj tytuł karty",
-    "Open the card": "Otwórz kartę",
+    "Copy the finding": "Kopiuj usterkę",
+    "Copy the reply's title": "Kopiuj tytuł odpowiedzi",
     "Copy the code": "Kopiuj kod",
     "Copy the variable": "Kopiuj zmienną",
     "Copy the change": "Kopiuj opis zmiany",
-    "Show the change": "Pokaż zmianę",
     "Copied.": "Skopiowano.",
     /* The sign-in's Copy button, for a moment after a copy (ui/app.js signInCopyBtn): a label, no full stop. */
     "Copied": "Skopiowano",
     "Nothing was copied.": "Nic nie skopiowano.",
     "Rename": "Zmień nazwę",
     "Close the other catalogs": "Zamknij pozostałe katalogi",
-    "Move to the Recycle Bin": "Przenieś do Kosza",
     "Pick for comparing": "Wybierz do porównania",
     "Leave out of the comparison": "Usuń z porównania",
-    "Card title": "Tytuł karty",
+    "Reply title": "Tytuł odpowiedzi",
     "Enter keeps the name, Esc leaves it as it was.": "Enter zatwierdza nazwę, Esc zostawia ją bez zmian.",
     "Removed “{NAME}”. Its folder goes to the Recycle Bin.": "Usunięto „{NAME}”. Folder katalogu trafi do Kosza.",
     "“{NAME}” is back.": "Katalog „{NAME}” wrócił na listę.",
@@ -3297,10 +3712,24 @@
        "przekaźnik Etiudy", as the team cover has it. The refusals are the shell's (shell/main.js LICENCE_SAID). */
     "Licence…": "Licencja…",
     "Licence": "Licencja",
-    "The Etiuda relay": "Przekaźnik Etiudy",
-    "Not open for this Studio": "Nieotwarty dla tego Studia",
-    "Open until {DATE}": "Otwarty do {DATE}",
-    "Open until {DATE}, for the trial": "Otwarty do {DATE}, na okres próbny",
+    "Access to Etiuda's servers": "Dostęp do serwerów Etiudy",
+    "Team licences": "Licencje zespołów",
+    /* The server's own refusals, said by reason code in src/relay.mjs SERVER_SAID: the designer's words. */
+    "The server serves a team only after a signed hello.": "Serwer obsługuje zespół dopiero po podpisanym powitaniu.",
+    "That file is larger than the server accepts.": "Ten plik jest większy, niż przyjmuje serwer.",
+    "That desk already has as many items waiting as the server holds.": "Na to stanowisko czeka już tyle plików, ile serwer może przechować.",
+    "The team has reached the space the server keeps.": "Zespół wykorzystał całe miejsce, jakie ma na serwerze.",
+    "This signing key already holds as many teams as the server allows.": "Ten klucz podpisu prowadzi już tyle zespołów, na ile pozwala serwer.",
+    "That many uploads in a minute is more than the server accepts.": "W ciągu minuty wysłano więcej plików, niż przyjmuje serwer.",
+    "The server has no such file.": "Na serwerze nie ma takiego pliku.",
+    "That team needs a valid grant, so the server did not make it.": "Ten zespół wymaga ważnej przepustki, więc serwer go nie utworzył.",
+    "This team's licence is waiting for its renewal, so that was not done.": "Licencja tego zespołu czeka na odnowienie, więc tej czynności nie wykonano.",
+    "That grant was signed by a revoked key, so the server did not take it.": "Tę przepustkę podpisano unieważnionym kluczem, więc serwer jej nie przyjął.",
+    "This desk's seat needs a current certificate, so the server did not open a session.": "Miejsce tego stanowiska wymaga aktualnego certyfikatu, więc serwer nie rozpoczął sesji.",
+    "The server could not answer that.": "Serwer nie mógł na to odpowiedzieć.",
+    "None for this Studio": "Brak dostępu dla tego Studia",
+    "Until {DATE}": "Do {DATE}",
+    "Until {DATE}, for the trial": "Do {DATE}, na okres próbny",
     "The quiet check renews it while the licence is paid.": "Ciche sprawdzenie przedłuża go, dopóki licencja jest opłacona.",
     "Checked": "Sprawdzono",
     "not yet": "jeszcze nie",
@@ -3308,21 +3737,39 @@
     /* WHERE A TEAM ON THE RELAY STANDS (board 935, G2 on Studio's side): the copywriter's words, in both languages. Each says
        the step, what comes next with its dates, that nothing on the desks or in Studio goes, and where a licence is renewed; the
        Polish keeps to no second person and puts every date behind "dnia". */
-    "This team's relay licence ended on {UNTIL}. Its team members work as before until {READONLY}; after that they can only read what is on the relay, and on {SWEPT} the relay deletes the team's copy. Nothing on the team's computers or in Studio is ever deleted. A licence is renewed from the Menu, under Settings, then Account.":
-      "Licencja przekaźnika dla tego zespołu wygasła dnia {UNTIL}. Do dnia {READONLY} zespół działa jak dotąd; potem mogą tylko odczytywać to, co jest na przekaźniku, a dnia {SWEPT} przekaźnik usunie kopię zespołu. Z komputerów zespołu i ze Studia nic nie zostanie usunięte. Licencję odnawia się z menu, w Ustawieniach, w części Konto.",
+    "This team's licence ended on {UNTIL}. Its team members work as before until {READONLY}; after that they can only read what is on Etiuda's servers, and on {SWEPT} the team's copy is deleted from them. Nothing on the team's computers or in Studio is ever deleted. A licence is bought or renewed by the person who orders for the organisation: from the Menu, under Settings, then Account.":
+      "Licencja tego zespołu wygasła dnia {UNTIL}. Do dnia {READONLY} zespół działa jak dotąd; potem może tylko odczytywać to, co jest na serwerach Etiudy, a dnia {SWEPT} jego kopia zostanie z nich usunięta. Z komputerów zespołu i ze Studia nic nie zostanie usunięte. Licencję kupuje lub przedłuża osoba, która składa zamówienia w organizacji: z menu, w Ustawieniach, w części Konto.",
     /* Read-only, a licence's or a trial's lapse and the deletion are said in parts: the sentence with a date that stands alone is a
        string of its own, left out where the relay told no such date (ui/app.js lapseSaid). Her words, split at her own full stops. */
-    "This team's relay licence ended on {UNTIL}, and since {READONLY} the relay is read-only: nothing new passes through it, from Studio or from a team member, so publishing waits for the renewal.":
-      "Licencja przekaźnika dla tego zespołu wygasła dnia {UNTIL}, a od dnia {READONLY} przekaźnik działa tylko do odczytu: nic nowego przez niego nie przechodzi, ani ze Studia, ani od członków zespołu, więc publikacja czeka na odnowienie.",
-    "On {SWEPT} the relay deletes the team's copy.": "Dnia {SWEPT} przekaźnik usunie kopię zespołu.",
-    "Nothing on the team's computers or in Studio is ever deleted. A licence is renewed from the Menu, under Settings, then Account.":
-      "Z komputerów zespołu i ze Studia nic nie zostanie usunięte. Licencję odnawia się z menu, w Ustawieniach, w części Konto.",
-    "This team's licence or trial for the relay ended on {UNTIL}, and the relay no longer carries its revisions.":
-      "Licencja albo okres próbny przekaźnika dla tego zespołu skończyły się dnia {UNTIL} i przekaźnik nie przenosi już jego wydań.",
-    "Nothing on the team's computers or in Studio is ever deleted. To keep the team on the relay, this Studio needs a licence: signing in, from the Menu, under Settings, then Account, brings one.":
-      "Z komputerów zespołu i ze Studia nic nie zostanie usunięte. Aby zespół został na przekaźniku, to Studio potrzebuje licencji: daje ją zalogowanie się z menu, w Ustawieniach, w części Konto.",
-    "The relay deleted this team's copy on {SWEPT}, after its licence ended.": "Przekaźnik usunął kopię zespołu dnia {SWEPT}, po wygaśnięciu licencji.",
+    "This team's licence ended on {UNTIL}, and since {READONLY} the team can only read what is on Etiuda's servers: nothing new passes through them, from Studio or from a team member, so publishing waits for the renewal.":
+      "Licencja tego zespołu wygasła dnia {UNTIL}, a od dnia {READONLY} zespół może tylko odczytywać to, co jest na serwerach Etiudy: nic nowego przez nie nie przechodzi, ani ze Studia, ani od członków zespołu, więc publikacja czeka na odnowienie.",
+    "On {SWEPT} the team's copy is deleted from Etiuda's servers.": "Dnia {SWEPT} kopia zespołu zostanie usunięta z serwerów Etiudy.",
+    "Nothing on the team's computers or in Studio is ever deleted. A licence is bought or renewed by the person who orders for the organisation: from the Menu, under Settings, then Account.":
+      "Z komputerów zespołu i ze Studia nic nie zostanie usunięte. Licencję kupuje lub przedłuża osoba, która składa zamówienia w organizacji: z menu, w Ustawieniach, w części Konto.",
+    "This team's licence or trial ended on {UNTIL}, and Etiuda's servers no longer carry its revisions.":
+      "Licencja albo okres próbny tego zespołu skończyły się dnia {UNTIL} i serwery Etiudy nie przenoszą już jego wydań.",
+    "Nothing on the team's computers or in Studio is ever deleted. For the team to go on, this Studio needs a licence: signing in, from the Menu, under Settings, then Account, brings one.":
+      "Z komputerów zespołu i ze Studia nic nie zostanie usunięte. Aby zespół mógł działać dalej, to Studio potrzebuje licencji: daje ją zalogowanie się z menu, w Ustawieniach, w części Konto.",
+    "This team's copy was deleted from Etiuda's servers on {SWEPT}, after its licence ended.": "Kopia zespołu została usunięta z serwerów Etiudy dnia {SWEPT}, po wygaśnięciu licencji.",
     "Nothing on the team's computers or in Studio was deleted.": "Z komputerów zespołu i ze Studia nic nie zostało usunięte.",
+    /* THE RELAY BUBBLE (ui/settings-and-signin.js lapseParas): the designer's drawing, her words in both languages. The team is named in
+       the title; the text is three short paragraphs, and the way through the Menu is left to the bubble's Licence button. */
+    "Team licence: {TEAM}": "Licencja zespołu: {TEAM}",
+    "The team's licence": "Licencja zespołu",
+    "This team's licence ended on {UNTIL}.": "Licencja tego zespołu wygasła dnia {UNTIL}.",
+    "Its team members work as before until {READONLY}; after that they can only read what is on Etiuda's servers, and on {SWEPT} the team's copy is deleted from them.":
+      "Do dnia {READONLY} zespół działa jak dotąd; potem może tylko odczytywać to, co jest na serwerach Etiudy, a dnia {SWEPT} jego kopia zostanie z nich usunięta.",
+    "The licence or trial ended on {UNTIL}, and Etiuda's servers no longer carry this team's revisions.":
+      "Licencja albo okres próbny skończyły się dnia {UNTIL} i serwery Etiudy nie przenoszą już wydań tego zespołu.",
+    "Nothing on the team's computers or in Studio is ever deleted.": "Z komputerów zespołu i ze Studia nic nie zostanie usunięte.",
+    "For the team to go on, this Studio needs a licence.": "Aby zespół mógł działać dalej, to Studio potrzebuje licencji.",
+    /* The steps without the three-part shape, cut at their own full stops. */
+    "The team's licence is being renewed. This normally takes minutes, at most an hour.": "Trwa odnawianie licencji zespołu. Zwykle zajmuje to kilka minut, najwyżej godzinę.",
+    "The team's licence could not be renewed yet. Studio retries each time it opens.": "Nie udało się jeszcze odnowić licencji zespołu. Studio ponawia próbę przy każdym uruchomieniu.",
+    "Until then nothing new reaches the team, and Studio cannot publish.": "Do tego czasu nic nowego nie dociera do zespołu, a Studio nie może publikować.",
+    "Renewing the licence lets the team go on.": "Odnowienie licencji pozwala zespołowi działać dalej.",
+    "Renewing the licence brings the team back: at the next sync Studio puts it on Etiuda's servers again with its latest revision, and the team members on the team's list rejoin by themselves.":
+      "Po odnowieniu licencji zespół wróci sam: przy następnej synchronizacji Studio ponownie umieści go na serwerach Etiudy z najnowszym wydaniem, a członkowie z listy zespołu dołączą sami.",
     /* The same refusal for an administrator's Studio without the Team leader role: placeholder words. */
     "Nothing was changed: leading a team needs the Team leader role, assigned in the organisation's Entra by its IT department. Once it is assigned, sign in again under Account.":
       "Nic nie zmieniono: prowadzenie zespołu wymaga roli Lider zespołu, którą przydziela dział IT organizacji w Entra. Po jej przydzieleniu należy zalogować się ponownie w części Konto.",
@@ -3337,20 +3784,22 @@
     /* The copywriter's words. */
     "This team was made on another computer. Sign in again to work with it here, or select Start a new team here on the Team screen and invite its team members again.":
       "Ten zespół utworzono na innym komputerze. Aby pracować z nim tutaj, należy zalogować się ponownie albo wybrać Załóż tu nowy zespół na ekranie Zespół i ponownie zaprosić członków zespołu.",
-    /* A team whose place on the relay another key took after its sweep: the copywriter's words, with the renewal and without it. */
-    "The licence is renewed, but the team could not be restored to Etiuda's service. Start a new team and invite its team members again.":
-      "Licencję odnowiono, ale nie udało się przywrócić zespołu w usłudze Etiudy. Należy założyć nowy zespół i ponownie zaprosić członków zespołu.",
-    "This team could not be restored to Etiuda's service. Start a new team and invite its team members again. Catalogs on the team's computers and in Studio are kept.":
-      "Nie udało się przywrócić zespołu w usłudze Etiudy. Należy założyć nowy zespół i ponownie zaprosić członków zespołu. Katalogi na komputerach zespołu i w Studiu zostają zachowane.",
+    /* A team gone from the relay for good: either cause, ended on another computer, removed after its licence. The copywriter's words. */
+    "This team is no longer on Etiuda's service. If you ended it on another computer, end it here too. Otherwise, start a new team and invite its members again.":
+      "Tego zespołu nie ma już w\u00a0usłudze Etiudy. Jeśli został rozwiązany na innym komputerze, należy rozwiązać go także tutaj. W\u00a0przeciwnym razie należy utworzyć nowy zespół i\u00a0ponownie zaprosić jego członków.",
+    "This team was ended on another computer. End it here too.":
+      "Ten zespół został rozwiązany na innym komputerze. Należy rozwiązać go także tutaj.",
+    "This team was removed from Etiuda's service: a team is removed 90 days after its licence ends, or 30 days after a trial ends. Its catalogs on this computer are kept. To lead a team again, start a new one and invite its members again.":
+      "Ten zespół został usunięty z\u00a0usługi Etiudy: zespół jest usuwany 90 dni po wygaśnięciu licencji albo 30 dni po zakończeniu okresu próbnego. Jego katalogi na tym komputerze pozostają. Aby znów prowadzić zespół, należy utworzyć nowy i\u00a0ponownie zaprosić jego członków.",
     /* The relay refused the key that signed this team's grant. The copywriter's words, by state: fetching, then nothing found yet. */
     "The team's licence is being renewed. This normally takes minutes, at most an hour. Until then nothing new reaches the team, and Studio cannot publish.":
       "Trwa odnawianie licencji zespołu. Zwykle zajmuje to kilka minut, najwyżej godzinę. Do tego czasu nic nowego nie dociera do zespołu, a Studio nie może publikować.",
     "The team's licence could not be renewed yet. Studio retries each time it opens. Until then nothing new reaches the team, and Studio cannot publish.":
       "Nie udało się jeszcze odnowić licencji zespołu. Studio ponawia próbę przy każdym uruchomieniu. Do tego czasu nic nowego nie dociera do zespołu, a Studio nie może publikować.",
     /* After the deletion, what a renewal does (the ruling, option (b)): the copywriter's words. */
-    "Renewing the licence brings the team back: at the next sync Studio puts it on the relay again with its latest revision, and the team members on the team's list rejoin by themselves. To renew: Menu, then Settings, then Licence.":
-      "Po odnowieniu licencji zespół wróci sam: przy następnej synchronizacji Studio ponownie umieści go na przekaźniku z najnowszym wydaniem, a członkowie z listy zespołu dołączą sami. Licencję można odnowić z menu, w Ustawieniach, w części Licencja.",
-    "A team on the relay": "Zespół na przekaźniku",
+    "Renewing the licence brings the team back: at the next sync Studio puts it on Etiuda's servers again with its latest revision, and the team members on the team's list rejoin by themselves. To renew: Menu, then Settings, then Licence.":
+      "Po odnowieniu licencji zespół wróci sam: przy następnej synchronizacji Studio ponownie umieści go na serwerach Etiudy z najnowszym wydaniem, a członkowie z listy zespołu dołączą sami. Licencję można odnowić z menu, w Ustawieniach, w części Licencja.",
+    "Unnamed team": "Zespół bez nazwy",
     /* Handing a team to the new signing key (board 931 (7)); the copywriter's words. */
     "Hand the team to the new signing key": "Przekaż zespół nowemu kluczowi podpisu",
     "Move the team to this Studio?": "Przenieść zespół do tego Studia?",
@@ -3374,12 +3823,15 @@
       "Trwa przekazywanie zespołu nowemu kluczowi podpisu. Jeśli Studio zamknie się wcześniej, po ponownym uruchomieniu dokończy od miejsca, w którym przerwało.",
     "The team now uses this Studio.":
       "Zespół korzysta teraz z tego Studia.",
-    "The relay no longer keeps this team, as its licence has ended, so it was not handed over and nothing changed. To go on with the new key, sign in with an account that holds a licence, from the Menu, under Settings, then Account, and start a new team here on the Team screen.":
-      "Przekaźnik nie prowadzi już tego zespołu, bo jego licencja dobiegła końca, więc zespołu nie przekazano i nic się nie zmieniło. Aby pracować dalej z nowym kluczem, trzeba zalogować się kontem z licencją, z menu, w Ustawieniach, w części Konto, i założyć tu nowy zespół na ekranie Zespół.",
+    /* The catalogs a handover could not sign again under the new key; the designer's words. */
+    "Desks can open these catalogs again once they are published: {NAMES}.":
+      "Stanowiska otworzą te katalogi po ich ponownym opublikowaniu: {NAMES}.",
+    "The team's licence has ended and Etiuda's servers no longer keep the team, so it was not handed over and nothing changed. To go on with the new key, sign in with an account that holds a licence, from the Menu, under Settings, then Account, and start a new team here on the Team screen.":
+      "Licencja zespołu wygasła i nie ma go już na serwerach Etiudy, więc zespołu nie przekazano i nic się nie zmieniło. Aby pracować dalej z nowym kluczem, trzeba zalogować się kontem z licencją, z menu, w Ustawieniach, w części Konto, i założyć tu nowy zespół na ekranie Zespół.",
     "The handover did not complete, as no licence was issued for it. Sign in again under Account, then try again.":
       "Przekazanie nie zostało ukończone, ponieważ nie wydano dla niego licencji. Należy zalogować się ponownie w części Konto i spróbować jeszcze raz.",
-    "The new signing key already leads 25 teams on the relay, the most it may, so this team was not handed over and stays as it was, under the old key. A place frees when the relay deletes a team's copy after its licence ends, or write to us through etiuda.dev.":
-      "Nowy klucz podpisu prowadzi już na przekaźniku 25 zespołów, czyli najwięcej, ile może, więc tego zespołu nie przekazano; zostaje bez zmian, przy starym kluczu. Miejsce zwalnia się, gdy przekaźnik usunie kopię zespołu po wygaśnięciu jego licencji; można też napisać do nas przez etiuda.dev.",
+    "The new signing key already leads 25 teams, the most it may, so this team was not handed over and stays as it was, under the old key. A place opens when a team's copy is deleted from Etiuda's servers after its licence ends, or write to us through etiuda.dev.":
+      "Nowy klucz podpisu prowadzi już 25 zespołów, czyli najwięcej, ile może, więc tego zespołu nie przekazano; zostaje bez zmian, przy starym kluczu. Miejsce zwalnia się, gdy kopia zespołu zostanie usunięta z serwerów Etiudy po wygaśnięciu jego licencji; można też napisać do nas przez etiuda.dev.",
     "The handover did not complete. Try again shortly.":
       "Przekazanie nie zostało ukończone. Należy spróbować ponownie za chwilę.",
     "The team's handover is not complete. Its last step needs the computer that led the team before.":
@@ -3392,8 +3844,31 @@
     "This team has been handed to a new key 8 times, the most a team can be. A further key leads a new team: on the Team screen, Start a new team here. Nothing was changed.":
       "Ten zespół przekazano już nowemu kluczowi 8 razy, czyli najwięcej, ile można. Kolejny klucz może prowadzić nowy zespół: na ekranie Zespół, Załóż tu nowy zespół. Nic nie zmieniono.",
     /* Sign-in in place of the purchase key, the address's code and the trial by code: the copywriter's words. */
+    /* What the licence service said when it did answer, for the Administration tab's acts: the designer's words. */
+    "This concerns the licence owner, so only they can do it. Nothing was changed.":
+      "Ta zmiana dotyczy właściciela licencji, więc może ją wprowadzić tylko on. Nic się nie zmieniło.",
+    "This person is no longer on the licence, or this account no longer administers it. Nothing was changed.":
+      "Tej osoby nie ma już na licencji albo to konto już nią nie zarządza. Nic się nie zmieniło.",
+    "This person is no longer a co-administrator, so ownership was not transferred.":
+      "Ta osoba nie jest już współadministratorem, więc własność nie została przeniesiona.",
+    "The ownership of a trial licence cannot be transferred, so nothing was changed.":
+      "Własności licencji próbnej nie można przenieść, więc nic się nie zmieniło.",
+    "The transfer was already completed or cancelled, so nothing was changed.":
+      "Przeniesienie zostało już zakończone lub anulowane, więc nic się nie zmieniło.",
+    "The team or its leader changed while this was open, so nothing was changed. Start again from the current list.":
+      "Zespół lub jego lider zmienili się, gdy to okno było otwarte, więc nic nie zapisano. Należy zacząć od nowa, na aktualnej liście.",
+    "This computer must sign in again before this can be done. Nothing was changed.":
+      "Ten komputer musi się najpierw ponownie zalogować. Nic się nie zmieniło.",
+    "The licence service has a fault, so nothing was changed. Try again later.":
+      "W usłudze licencyjnej wystąpił błąd, więc nic się nie zmieniło. Proszę spróbować później.",
     "The licence service did not accept this, so nothing was changed. Try again; if it happens again, write to us through etiuda.dev.":
       "Usługa licencji tego nie przyjęła, więc nic się nie zmieniło. Można spróbować ponownie; jeśli to się powtórzy, prosimy o wiadomość przez etiuda.dev.",
+    /* A Remove from the licence of a person who became a co-administrator meanwhile. */
+    "This person has become a co-administrator, so they were not removed. Take away their co-administrator role first; the owner or any co-administrator can.":
+      "Ta osoba została w międzyczasie współadministratorem, więc nie usunięto jej. Najpierw trzeba odebrać jej tę rolę; może to zrobić właściciel albo każdy współadministrator.",
+    /* An act asked from a sheet of a licence this Studio no longer acts on. */
+    "The licence shown changed while this was open, so nothing was sent. Start again.":
+      "Wyświetlana licencja zmieniła się w międzyczasie, więc nic nie wysłano. Należy zacząć jeszcze raz.",
     "Licences are now held by signing in. This Studio's licence file stays where it is but no longer counts: publishing needs this Studio signed in, and signing in brings the licence this account holds.":
       "Licencje są teraz utrzymywane przez logowanie. Plik licencji tego Studia zostaje na swoim miejscu, ale już się nie liczy: do publikowania potrzeba zalogowania tego Studia, a logowanie przynosi licencję, którą ma to konto.",
     "the key that signed it was withdrawn by Etiuda": "Etiuda wycofała klucz, którym ją podpisano",
@@ -3422,12 +3897,16 @@
     "This account's sign-in was not accepted, so nothing was changed. Try again; if it happens again, write to us through etiuda.dev.":
       "Logowania tym kontem nie przyjęto, więc nic nie zmieniono. Można spróbować ponownie, a jeśli to się powtórzy, prosimy o wiadomość przez etiuda.dev.",
     /* A desk's seat (board 980, stage 3): the Desks screen and the shell's refusals. */
-    "Free seat": "Zwolnij miejsce",
-    "This desk holds no seat to free, so nothing was changed.": "To stanowisko nie ma miejsca do zwolnienia, więc nic nie zmieniono.",
+    "Release seat": "Zwolnij miejsce",
+    "This desk holds no seat to release, so nothing was changed.": "To stanowisko nie ma miejsca do zwolnienia, więc nic nie zmieniono.",
     /* Decision 46, the copywriter's words: the seat stays, and the licence's owner can free it; and this Studio's own lead seat gone. */
-    "This Studio may not free this seat, so nothing was changed. The licence's owner can free it.": "To Studio nie może zwolnić tego miejsca, więc nic nie zmieniono. Może je zwolnić osoba, do której należy licencja.",
+    "This Studio may not release this seat, so nothing was changed. The licence's owner can release it.": "To Studio nie może zwolnić tego miejsca, więc nic nie zmieniono. Może je zwolnić osoba, do której należy licencja.",
     /* A co-lead's desk seat, the owner's alone to free (decision 29 (b)): the copywriter's words. */
-    "This team member holds a team leader seat, which only the licence owner can free.": "Ta osoba ma miejsce lidera zespołu, które może zwolnić tylko właściciel licencji.",
+    "This team member holds a team leader seat, which only the licence owner can release.": "Ta osoba ma miejsce lidera zespołu, które może zwolnić tylko właściciel licencji.",
+    "{NAME} is a co-administrator of this licence, so nothing was changed. Only the licence's owner or another administrator can do this.":
+      "{NAME} współadministruje tą licencją, więc nic nie zmieniono. Może to zrobić tylko właściciel licencji albo inny administrator.",
+    "A removal was refused because that person is a co-administrator of this licence, so nothing was changed. Only the licence's owner or another administrator can do this.":
+      "Usunięcie odrzucono, ponieważ ta osoba współadministruje tą licencją, więc nic nie zmieniono. Może to zrobić tylko właściciel licencji albo inny administrator.",
     "This Studio no longer holds a team leader seat. Sign in again under Account to take one, if the licence still has one for this account.": "To Studio nie ma już miejsca lidera zespołu. Aby je odzyskać, należy zalogować się ponownie w części Konto, jeśli licencja nadal przewiduje je dla tego konta.",
     /* Sign-in as the person's own (board 980): Studio's door, Settings' Account, the paid acts and the Team screen's list, the
        copywriter's final words. Her rule for Studio is applied where her line names Etiuda doing
@@ -3442,7 +3921,7 @@
     "What signing in does": "Co daje logowanie",
     "Show less": "Zwiń",
     "The sign-in is checked at etiuda.dev.": "Logowanie jest sprawdzane na etiuda.dev.",
-    "The licence owner sees the account's name and email address. Other team leaders do not.": "Imię, nazwisko i adres e-mail z tego konta widzi właściciel licencji. Pozostali liderzy zespołów ich nie widzą.",
+    "The licence's owner and administrators see the account's name and email address. Other team leaders and the people on your teams see the name only.": "Imię, nazwisko i adres e-mail z tego konta widzą właściciel i administratorzy licencji. Pozostali liderzy i osoby z prowadzonych zespołów widzą tylko imię i nazwisko.",
     "If the account has no licence, signing in starts a 14-day trial.":
       "Jeśli konto nie ma licencji, logowanie rozpoczyna 14-dniowy okres próbny.",
     "A work, school or personal account.": "Konto służbowe, szkolne lub osobiste.",
@@ -3463,16 +3942,17 @@
       "Należy zalogować się służbowym kontem Microsoft. O tym, kto korzysta z Etiudy, decyduje dział IT organizacji.",
     "One person, up to three computers. Shared computers count as one.":
       "Jedna osoba, najwyżej trzy komputery. Komputery współdzielone liczą się jako jeden.",
-    "Team leaders and the organisation's Etiuda administrator see your name and work address. Without a role or team, both are deleted 30 days after the last sign-in.":
-      "Imię, nazwisko i adres służbowy widzą liderzy zespołów i administrator Etiudy w organizacji. Bez roli i zespołu dane są usuwane 30 dni po ostatnim logowaniu.",
+    "The organisation's Etiuda administrator and the leader of a team you join or ask to join see your name and work address. Other team leaders and people on your team see the name only. Without a role or team, both are deleted 30 days after the last sign-in.":
+      "Imię, nazwisko i adres służbowy widzą administrator Etiudy w organizacji i lider zespołu, do którego konto należy lub prosi o przyjęcie. Pozostali liderzy i osoby z tego samego zespołu widzą tylko imię i nazwisko. Bez roli i zespołu dane są usuwane 30 dni po ostatnim logowaniu.",
     "The organisation holds the licence. Its IT department gives access by assigning an Etiuda role.":
       "Licencja należy do organizacji. Dostęp nadaje jej dział IT, przypisując kontu rolę Etiudy.",
     "Your organisation has not assigned this account an Etiuda role, so it cannot sign in here. Your IT department can assign one.":
       "Organizacja nie przypisała temu kontu roli Etiudy, więc nie może się ono tu zalogować. Rolę może przypisać dział IT organizacji.",
     /* Studio's door: the way out and placeholders for unworded states. */
     "Save the drafts as files…": "Zapisz szkice jako pliki…",
-    "Each catalog's draft can still be saved to a chosen folder as a catalog file, with its cards as a CSV file. Published revisions are already files in each catalog's archive on this computer.":
-      "Szkic każdego katalogu można nadal zapisać w wybranym folderze jako plik katalogu, a jego karty jako plik CSV. Opublikowane wersje są już plikami w archiwum każdego katalogu na tym komputerze.",
+    "The files hold the drafts as last saved, without the unsaved text in open editors. That text stays in the editors until Studio is closed or restarted or this account signs out, and can be reached once this account has a working licence and a seat.": "Pliki zawierają szkice w ostatnio zapisanej postaci, bez niezapisanego tekstu z otwartych edytorów. Ten tekst pozostaje w edytorach do zamknięcia lub ponownego uruchomienia Studia albo do wylogowania tego konta i będzie dostępny, gdy to konto będzie mieć działającą licencję i miejsce w niej.",
+    "Each catalog's draft can still be saved to a chosen folder as a catalog file, with its replies as a CSV file. Published revisions are already files in each catalog's archive on this computer.":
+      "Szkic każdego katalogu można nadal zapisać w wybranym folderze jako plik katalogu, a jego odpowiedzi jako plik CSV. Opublikowane wydania są już plikami w archiwum każdego katalogu na tym komputerze.",
     "This account manages the licence but has no seat on it.": "To konto zarządza licencją, ale nie ma w niej miejsca.",
     /* The copywriter's lines for the first-hour finding 17: the door says catalog, never project. */
     "The trial has ended. Catalogs open again once a licence is bought.":
@@ -3488,6 +3968,15 @@
     "Signing in again requests a new licence. If it is refused too, write to contact@etiuda.dev with this message.": "Ponowne zalogowanie pobierze nową licencję. Jeśli i ona zostanie odrzucona, można napisać na contact@etiuda.dev, podając treść tego komunikatu.",
     "This account holds no licence on this computer, so no catalog opens yet.":
       "To konto nie ma licencji na tym komputerze, więc żaden katalog się jeszcze nie otworzy.",
+    /* A seat held but not taken (unseatedWords): the copywriter's words. */
+    "This account's seat needs a newer version of Studio, so catalogs cannot be opened. Install the latest version.":
+      "Miejsce tego konta wymaga nowszej wersji Studia, więc nie można otwierać katalogów. Należy zainstalować najnowszą wersję.",
+    "This account's seat on this computer could not be confirmed, so catalogs cannot be opened. Check now tries again.":
+      "Nie udało się potwierdzić miejsca tego konta na tym komputerze, więc nie można otwierać katalogów. Przycisk Sprawdź teraz ponawia próbę.",
+    "This account's seat on this computer has lapsed, so catalogs cannot be opened. Check now renews it.":
+      "Miejsce tego konta na tym komputerze wygasło, więc nie można otwierać katalogów. Przycisk Sprawdź teraz je odnowi.",
+    "Catalogs open again after a fresh sign-in on this computer.":
+      "Katalogi będzie można otworzyć po ponownym zalogowaniu się na tym komputerze.",
     "The licence for this account has ended, so catalogs do not open. Studio checks the licence each time it opens.": "Licencja tego konta wygasła, więc katalogi się nie otwierają. Studio sprawdza licencję przy każdym uruchomieniu.",
     "Sign in to use Etiuda Studio.": "Aby korzystać z Etiudy Studio, należy się zalogować.",
     "Sign in with Microsoft": "Zaloguj się kontem Microsoft",
@@ -3505,7 +3994,7 @@
     "Its IT department can allow it; another account can be used meanwhile.": "Może to zmienić jej dział IT; do tego czasu można użyć innego konta.",
     "No Etiuda licence has a seat for this account.": "Żadna licencja Etiudy nie ma miejsca dla tego konta.",
     "This licence has no free team leader seat.": "Ta licencja nie ma wolnego miejsca lidera zespołu.",
-    "The licence's owner can free one in Studio, from the Menu, under Settings, then Account.":
+    "The licence's owner can release one in Studio, from the Menu, under Settings, then Account.":
       "Osoba, do której należy licencja, może zwolnić jedno w Studiu, z menu, w Ustawieniach, w części Konto.",
     /* The relay's refusal of a trial's grant over a paid licence not yet run out (the Team page): the copywriter's words. */
     "The team keeps working on its paid licence until the paid time it already holds runs out, within 45 days.":
@@ -3519,8 +4008,10 @@
       "Organizacja tego konta nie dopuściła Etiudy u swojego dostawcy logowania. Może to zmienić jej dział IT; do tego czasu można użyć innego konta.",
     "No Etiuda licence has a seat for this account. A trial, a purchase, or the licence owner assigning this account as team leader gives it one. Another account can be used instead.":
       "Żadna licencja Etiudy nie ma miejsca dla tego konta. Miejsce daje okres próbny, zakup albo przypisanie tego konta jako lidera zespołu przez właściciela licencji. Można też użyć innego konta.",
-    "This licence has no free team leader seat. The licence's owner can free one in Studio, from the Menu, under Settings, then Account.":
+    "This licence has no free team leader seat. The licence's owner can release one in Studio, from the Menu, under Settings, then Account.":
       "Ta licencja nie ma wolnego miejsca lidera zespołu. Osoba, do której należy licencja, może zwolnić jedno w Studiu, z menu, w Ustawieniach, w części Konto.",
+    "The trial this account had a seat on has ended, and the licence bought after it has no free seat for this account. The licence's owner or an administrator can add seats or admit you again. Your work stays on this computer.":
+      "Okres próbny, w którym to konto miało miejsce, zakończył się, a w kupionej potem licencji nie ma dla niego wolnego miejsca. Dodać miejsca albo przyjąć to konto ponownie może osoba, do której należy licencja, albo administrator. Praca zostaje na tym komputerze.",
     "This computer's team licence belongs to another account. Sign in with that account instead. To use this one here, first sign out, from the Menu, under Settings, then Account.":
       "Licencja zespołu na tym komputerze należy do innego konta. Należy zalogować się tamtym kontem. Aby używać tu tego konta, najpierw należy się wylogować, z menu, w Ustawieniach, w części Konto.",
     "Not signed in": "Bez logowania",
@@ -3546,6 +4037,13 @@
     "To ask for access: {CONTACT}.": "W sprawie dostępu: {CONTACT}.",
     "This account has no Etiuda role in its organisation, so it holds no seat.": "To konto nie ma w swojej organizacji żadnej roli w Etiudzie, więc nie zajmuje miejsca w licencji.",
     "Its IT department assigns the roles.": "Role przydziela dział IT organizacji.",
+    "An administrator has removed you from this licence.": "To konto zostało usunięte z licencji przez administratora.",
+    "To work on it again, ask them to add you back.": "Aby znów na niej pracować, należy poprosić go o ponowne dodanie.",
+    "An administrator has removed you from this licence. To work on it again, ask them to add you back.":
+      "To konto zostało usunięte z licencji przez administratora. Aby znów na niej pracować, należy poprosić go o ponowne dodanie.",
+    "An administrator has removed this person from the licence, so only an administrator can add them back.":
+      "Ta osoba została usunięta z licencji przez administratora, więc ponownie dodać ją może tylko administrator.",
+    "{TEAM} will have no team leader until one is named.": "Zespół {TEAM} nie będzie mieć lidera, dopóki ktoś nie zostanie wyznaczony.",
     "This account has the Agent role in its organisation, and Studio is for team leaders.": "To konto ma w swojej organizacji rolę Agent, a Studio jest przeznaczone dla liderów zespołów.",
     "The organisation's IT department assigns the Team leader role to its Microsoft accounts.": "Rolę Lider zespołu przydziela dział IT organizacji na jej kontach Microsoft.",
     /* The shell's sentences of the same (shell/main.js LICENCE_SAID). */
@@ -3563,24 +4061,90 @@
     "Browser did not open?": "Przeglądarka się nie otworzyła?",
     "Paste this link into a browser on this computer.": "Odnośnik można wkleić w przeglądarkę na tym komputerze.",
     // The person's store, the copywriter's words of the sync piece (Account's line and the notice; the act is drawn later).
-    "This computer only. The organisation does not allow Etiuda's storage in this account, so teams and catalogs do not sync.": "Tylko na tym komputerze. Organizacja nie zezwala na przechowywanie danych Etiudy na tym koncie, więc zespoły i katalogi nie są synchronizowane.",
-    "This computer only. A sign-in step was blocked, so teams and catalogs do not sync.": "Tylko na tym komputerze. Jeden z kroków logowania został zablokowany, więc zespoły i katalogi nie są synchronizowane.",
-    /* The notice's heading once the key screens are gone: the copywriter's, in the words of the move and the shared computer
-       (copywriter-move-and-shared, section (d)). */
-    "Your account was signed in on a new computer": "Konto zalogowano na nowym komputerze",
-    /* SIGNING OUT AND THE PERSON'S OTHER COMPUTERS (ui/app.js signOutCoverHtml, forgetCoverHtml, Account's Signed in on row): the
-       copywriter's words fitted to the product designer's sheet 3; Forget's lede in its "until B2" version, while catalogs and drafts
-       stay on the computer they were made on. A key with " ##title" is a bubble's heading, whose Polish is a noun. */
-    "Sign out without the latest changes?": "Wylogować bez najnowszych zmian?",
-    "Studio signs out once your changes are synced. Remaining: {N}. Keep Studio open.": "Studio wyloguje się po zsynchronizowaniu zmian. Pozostało: {N}. Nie należy zamykać Studia.",
-    "They have not reached your account, and this computer is offline.": "Nie dotarły jeszcze na konto, a ten komputer jest offline.",
-    "Signed in: {ALL}, including this one": "Zalogowane: {ALL}, w tym ten",
+    /* The two copies on Account and why a new team was refused, the designer's words; the hour is the licence service's own limit. */
+    "This computer's teams and catalogs are not yet kept with the account. Sign in again, and they will be.": "Zespoły i katalogi z tego komputera nie są jeszcze przechowywane przy koncie. Wystarczy zalogować się ponownie.",
+    "The keys to your synced copy were replaced on another computer. Sign in again in the browser to go on syncing. Changes made here that were not yet sent are kept, and are sent afterwards.":
+      "Klucze do zsynchronizowanej kopii zostały wymienione na innym komputerze. Aby synchronizacja działała dalej, należy zalogować się ponownie w przeglądarce. Zmiany wprowadzone tutaj, a jeszcze niewysłane, zostają i zostaną wysłane po zalogowaniu.",
+    "The organisation's policy keeps catalogs on this computer. The teams led from it can still be led from any computer this account signs in on.": "Zgodnie z zasadami organizacji katalogi pozostają na tym komputerze. Zespoły prowadzone z tego komputera nadal można prowadzić z każdego komputera, na którym to konto się zaloguje.",
+    "No team was made. This account's teams are led with another key, from another computer. Make the team on that computer, or replace the keys to lead every team from here too.": "Zespół nie został utworzony. Zespoły tego konta są prowadzone innym kluczem, z innego komputera. Zespół można utworzyć na tamtym komputerze albo wymienić klucze, aby wszystkie zespoły prowadzić także stąd.",
+    "No team was made. This computer's signing key is not yet kept with the account, and a team made now would be lost with the computer. Sign in again, then make the team.": "Zespół nie został utworzony. Klucz podpisujący z tego komputera nie jest jeszcze przechowywany przy koncie, a zespół utworzony teraz przepadłby razem z komputerem. Należy zalogować się ponownie, a potem utworzyć zespół.",
+    "No team was made. This account's keys were replaced on another computer. Sign in again, then make the team.":
+      "Zespół nie został utworzony. Klucze tego konta zostały wymienione na innym komputerze. Należy zalogować się ponownie, a potem utworzyć zespół.",
+    "No team was made, because this computer could not reach Etiuda's servers. Try again once it is online.": "Zespół nie został utworzony, ponieważ ten komputer nie połączył się z serwerami Etiudy. Należy spróbować ponownie po połączeniu z siecią.",
+    "No team was made, because Etiuda's servers have not yet confirmed this computer's signing key. Try again in a few minutes.": "Zespół nie został utworzony, ponieważ serwery Etiudy nie potwierdziły jeszcze klucza podpisującego z tego komputera. Należy spróbować ponownie za kilka minut.",
+    "No team was made, because Etiuda's servers have not yet confirmed this computer's signing key. Try again in an hour.": "Zespół nie został utworzony, ponieważ serwery Etiudy nie potwierdziły jeszcze klucza podpisującego z tego komputera. Należy spróbować ponownie za godzinę.",
+    "No team was made. Etiuda's servers no longer hold the copy of this account's keys. Replace the keys, then make the team.": "Zespół nie został utworzony. Serwery Etiudy nie przechowują już kopii kluczy tego konta. Należy wymienić klucze, a potem utworzyć zespół.",
+    /* The account's teams and this computer's key: the designer's words. */
+    "This account leads teams, but their keys have not reached this computer. Open Etiuda Studio on the computer the teams were last led from and sign in there, so that it sends them. If that computer is gone, replace the keys.": "To konto prowadzi zespoły, ale ich klucze nie dotarły na ten komputer. Należy otworzyć Etiudę Studio na komputerze, z którego ostatnio prowadzono zespoły, i zalogować się tam, aby je przesłał. Jeśli tego komputera już nie ma, należy wymienić klucze.",
+    "This account's other teams are led with another key, from another computer. This computer keeps its own key and the teams made here, and the others cannot be led from it.": "Pozostałe zespoły tego konta są prowadzone innym kluczem, z innego komputera. Ten komputer zachowuje własny klucz i utworzone na nim zespoły, a pozostałych nie można z niego prowadzić.",
+    "To lead all of them from either computer, replace the keys: every team of this account then comes under one new key. The teams' members need to do nothing, and the other computer signs in again.": "Aby prowadzić wszystkie z każdego z tych komputerów, należy wymienić klucze: wszystkie zespoły tego konta przejdą wtedy pod jeden nowy klucz. Członkowie zespołów nie muszą nic robić, a na drugim komputerze trzeba zalogować się ponownie.",
+    "A new computer signed in to this account: {SYSTEM}, {TIME}. If it was not you, sign it out and replace the keys, from the Menu, under Settings, then Account.": "Na to konto zalogował się nowy komputer: {SYSTEM}, {TIME}. Jeśli to nie było logowanie właściciela konta, należy wylogować ten komputer i wymienić klucze: z menu, w Ustawieniach, w części Konto.",
+    "Taking your catalogs, edits and settings to your other computers needs a keyring, and none is open on this computer. Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Studio, makes it available.":
+      "Przenoszenie własnych katalogów, zmian i ustawień na inne komputery wymaga magazynu kluczy, a na tym komputerze żaden nie jest otwarty. Po zainstalowaniu lub odblokowaniu GNOME Keyring albo Portfela KDE i ponownym otwarciu programu będzie to możliwe.",
+    "Your catalogs, edits and settings are not being taken to your other computers: Windows could not seal them for this account. Signing out of Windows and back in, then reopening Etiuda Studio, may clear this.":
+      "Własne katalogi, zmiany i ustawienia nie są przenoszone na inne komputery: system Windows nie mógł ich zapieczętować dla tego konta. Pomóc może wylogowanie z systemu Windows, ponowne zalogowanie i ponowne otwarcie programu.",
+    /* Account's line for a catalog that does not travel. A key with " ##title" is a bubble's heading, whose Polish is a noun. */
+    "Too large to sync, so on this computer only: {NAMES}.": "Za duże do synchronizacji, więc tylko na tym komputerze: {NAMES}.",
     /* SIGNED IN ON (Account): the computers this account is signed in on, each with Sign out. */
-    "Signed in on": "Zalogowane komputery",
     "Computer": "Komputer",
-    "{SYSTEM}, this computer": "{SYSTEM}, ten komputer",
-    "signed in {SIGNED} · last used {SEEN}": "zalogowano {SIGNED} · ostatnio używany {SEEN}",
     "That computer is signed out.": "Wybrany komputer został wylogowany.",
+    /* The keys replaced: the window that asks, how it stands in Account, and the two places that point to it. The designer's words. */
+    "Replace the keys?":
+      "Wymienić klucze?",
+    "First, secure the account.":
+      "Najpierw należy zabezpieczyć konto.",
+    "Change the password of your Google or Microsoft account and sign the lost computer out there. Otherwise whoever has it can sign in to Etiuda again and receive the new keys.":
+      "Należy zmienić hasło konta Google lub Microsoft i wylogować tam utracony komputer. W przeciwnym razie osoba, która go ma, może znów zalogować się do Etiudy i otrzymać nowe klucze.",
+    "What it does.":
+      "Co się stanie.",
+    "Etiuda makes new keys for your teams and your synced copy. Once it has finished, the old ones open nothing new anywhere. What a lost computer has already received stays on it; replacing the keys cannot delete that.":
+      "Etiuda utworzy nowe klucze dla zespołów i zsynchronizowanej kopii. Po zakończeniu wymiany dotychczasowe nie otworzą już nigdzie niczego nowego. To, co utracony komputer zdążył otrzymać, na nim pozostaje; wymiana kluczy tego nie usunie.",
+    "What it means for you.":
+      "Co to oznacza.",
+    "Every computer of yours will ask you to sign in again: Etiuda Desk on all of them, this one included, and Studio on the others.":
+      "Na każdym komputerze trzeba będzie zalogować się ponownie: w Etiudzie Desk na wszystkich, także na tym, a w Studiu na pozostałych.",
+    "Nothing of yours is deleted: your teams, their members and their catalogs stay as they are, and changes in Etiuda Desk that were not yet sent come back after you sign in.":
+      "Nic nie zostanie usunięte: zespoły, ich członkowie i katalogi pozostaną bez zmian, a niewysłane jeszcze zmiany z Etiudy Desk wrócą po zalogowaniu.",
+    "Nothing of yours is deleted: the teams led from this computer, their members and their catalogs stay as they are, and changes in Etiuda Desk that were not yet sent come back after you sign in.":
+      "Nic nie zostanie usunięte: zespoły prowadzone z tego komputera, ich członkowie i katalogi pozostaną bez zmian, a niewysłane jeszcze zmiany z Etiudy Desk wrócą po zalogowaniu.",
+    "The teams led from another computer ({NAMES}) come under the new key with their members. Each one's catalog comes back from a member's computer; if no member has it, it does not come back.":
+      "Zespoły prowadzone z innego komputera ({NAMES}) przejdą pod nowy klucz razem z członkami. Katalog każdego z nich wróci z komputera któregoś z członków; jeśli żaden go nie ma, katalog nie wróci.",
+    "Teams led from another computer come under the new key with their members. Each one's catalog comes back from a member's computer; if no member has it, it does not come back.":
+      "Zespoły prowadzone z innego komputera przejdą pod nowy klucz razem z członkami. Katalog każdego z nich wróci z komputera któregoś z członków; jeśli żaden go nie ma, katalog nie wróci.",
+    "Replace the keys":
+      "Wymień klucze",
+    "Replace the keys…":
+      "Wymień klucze…",
+    "Sign out and replace the keys":
+      "Wyloguj i wymień klucze",
+    "The keys were replaced. Sign in again in Studio on your other computers, and in Etiuda Desk on every computer when it asks, which can take up to a day.":
+      "Klucze zostały wymienione. Należy zalogować się ponownie w Studiu na pozostałych komputerach, a w Etiudzie Desk na każdym komputerze, gdy o to poprosi, co może potrwać do jednego dnia.",
+    "The keys were not replaced, because the licence service did not answer in time. The old keys still work, also on a lost computer, so the replacement has to be started again.":
+      "Klucze nie zostały wymienione, ponieważ usługa licencji nie odpowiedziała na czas. Dotychczasowe klucze nadal działają, także na utraconym komputerze, dlatego wymianę trzeba rozpocząć od nowa.",
+    "The teams have new keys, but your own synced copy still has the old ones, because the organisation does not allow synced copies on this computer. A lost computer can still open that copy. To prevent this, replace the keys again on a computer where syncing is on, or delete the synced copy in Etiuda Desk on such a computer.":
+      "Zespoły mają nowe klucze, ale własna zsynchronizowana kopia ma nadal dotychczasowe, ponieważ organizacja nie pozwala na synchronizację na tym komputerze. Utracony komputer nadal może otworzyć tę kopię. Aby temu zapobiec, należy na komputerze z włączoną synchronizacją ponownie wymienić klucze albo usunąć zsynchronizowaną kopię w Etiudzie Desk.",
+    "The teams have new keys, but the organisation's synced copy still has the old ones, because the organisation does not allow synced copies on this computer. A lost computer can still open that copy. To prevent this, replace the keys again on a computer where syncing is on.":
+      "Zespoły mają nowe klucze, ale zsynchronizowana kopia organizacji ma nadal dotychczasowe, ponieważ na tym komputerze organizacja nie pozwala na synchronizację. Utracony komputer nadal może otworzyć tę kopię. Aby temu zapobiec, należy ponownie wymienić klucze na komputerze z włączoną synchronizacją.",
+    "The teams have new keys, but both synced copies, your own and the organisation's, still have the old ones, because the organisation does not allow synced copies on this computer. A lost computer can still open them. To prevent this, replace the keys again on a computer where syncing is on.":
+      "Zespoły mają nowe klucze, ale obie zsynchronizowane kopie, własna i organizacji, mają nadal dotychczasowe, ponieważ organizacja nie pozwala na synchronizację na tym komputerze. Utracony komputer nadal może otworzyć te kopie. Aby temu zapobiec, należy ponownie wymienić klucze na komputerze z włączoną synchronizacją.",
+    "These teams keep their old key, because they are on another licence or were being moved: {NAMES}. Until that changes, a computer that held the old key may still open these teams and act as their leader. Replace the keys again once it has changed.":
+      "Te zespoły zachowują dotychczasowy klucz, ponieważ należą do innej licencji albo właśnie były przenoszone: {NAMES}. Dopóki to się nie zmieni, komputer, który miał dotychczasowy klucz, nadal może otwierać te zespoły i występować jako ich lider. Gdy to się zmieni, należy wymienić klucze ponownie.",
+    "Replacing the keys… Teams and this computer go on working meanwhile.":
+      "Trwa wymiana kluczy… Zespoły i ten komputer działają w tym czasie bez zmian.",
+    "The keys are only partly replaced. Studio on your other computers and Etiuda Desk on all of them are already signed out, and your teams and this computer go on working. Until it is finished, a computer that held the old keys may still open your files and act as the leader of teams that have not been moved yet. If you have not yet changed the password of your Google or Microsoft account, do that first. Then sign in again in the browser to finish; Studio carries on from where it stopped.":
+      "Klucze zostały wymienione tylko częściowo. Studio na pozostałych komputerach i Etiuda Desk na wszystkich są już wylogowane, a zespoły i ten komputer działają dalej. Do czasu dokończenia komputer, który miał dotychczasowe klucze, nadal może otwierać pliki i występować jako lider zespołów, których jeszcze nie przeniesiono. Jeśli hasło konta Google lub Microsoft nie zostało jeszcze zmienione, należy to zrobić najpierw. Następnie należy zalogować się ponownie w przeglądarce, aby dokończyć; Studio podejmie wymianę od miejsca, w którym ją przerwano.",
+    "Sign in to finish":
+      "Zaloguj się, aby dokończyć",
+    "Change your Google or Microsoft password first.":
+      "Najpierw należy zmienić hasło konta Google lub Microsoft.",
+    /* Signing out another computer, asked first: the designer's words. The 30 days are PROOF_DAYS (service/licence/core.mjs): change both together. */
+    "Sign out this computer?": "Wylogować ten komputer?",
+    "{SYSTEM}, signed in {DATE}, last used {USED}": "{SYSTEM}, zalogowano {DATE}, ostatnio używany {USED}",
+    "It is signed out of this account. Until the keys are replaced, it can still lead your teams and read their files. If the computer is lost or stolen, replace the keys too.":
+      "Komputer zostanie wylogowany z tego konta. Dopóki klucze nie zostaną wymienione, nadal może prowadzić zespoły i odczytywać ich pliki. Jeśli został zgubiony lub skradziony, należy wymienić także klucze.",
+    "It is signed out of this account. Until the keys are replaced, it can still open what it already holds, and for up to 30 days it can go on receiving new revisions from your teams. If the computer is lost or stolen, replace the keys too.":
+      "Komputer zostanie wylogowany z tego konta. Dopóki klucze nie zostaną wymienione, nadal może otwierać to, co już ma, i najwyżej przez 30 dni otrzymywać nowe wydania z zespołów tej osoby. Jeśli został zgubiony lub skradziony, należy wymienić także klucze.",
+    "Sign out ##computer": "Wyloguj",
     "Signed out on this computer. Until Studio next connects, the licence service still counts it as signed in.": "Wylogowano na tym komputerze. Do następnego połączenia Studia usługa licencji nadal uznaje ten komputer za zalogowany.",
     "That computer is still signed in. Signing it out needs a fresh sign-in in the browser.": "Wybrany komputer nadal jest zalogowany. Aby go wylogować, należy ponownie zalogować się w przeglądarce.",
     /* A placeholder for the copywriter: the team leader's signing key not on this computer yet (the Team page, K8). */
@@ -3588,36 +4152,36 @@
     /* The key's lines and covers with the backup copy cut out of them (the copywriter's own sentences, shortened where the copy went). */
     "{FILE} in {FOLDER} is not a signing key this Studio can read, so no new key was made over it. Once it is moved out of that folder, Studio can make a new key.": "{FILE} w folderze {FOLDER} nie jest kluczem podpisu, który to Studio potrafi odczytać, więc nie utworzono nowego klucza w miejsce tego pliku. Po przeniesieniu pliku poza ten folder Studio może utworzyć nowy klucz.",
     "This Studio's licence was issued before its signing changed. Sign in again to renew it.": "Licencję tego Studia wydano przed zmianą jego podpisu. Aby ją odnowić, należy zalogować się ponownie.",
-    "Your organisation's policy keeps the teams led from this computer here.": "Zgodnie z zasadami organizacji zespoły prowadzone z tego komputera zostają przy nim.",
-    "They are not synced to other computers.": "Nie są synchronizowane z innymi komputerami.",
-    "{COMPUTER} opened it on {DATE} at {TIME}. If that was not you, write to contact@etiuda.dev.": "Otworzył go komputer {COMPUTER} dnia {DATE} o {TIME}. Jeśli to nie było zamierzone, wystarczy napisać na kontakt@etiuda.dev.",
-    "A new computer opened it on {DATE} at {TIME}. If that was not you, write to contact@etiuda.dev.": "Nowy komputer otworzył go dnia {DATE} o {TIME}. Jeśli to nie było zamierzone, wystarczy napisać na kontakt@etiuda.dev.",
     // The copywriter's words.
-    "No keyring is open on this computer, so the sign-in is not kept: each renewal asks for it again.": "Na tym komputerze nie jest otwarty żaden magazyn kluczy, więc logowanie nie jest zachowywane: każde odnowienie wymaga ponownego logowania.",
+    "No keyring is open on this computer, so the sign-in is not kept and each renewal asks for it again. Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Studio, keeps it.":
+      "Na tym komputerze nie jest otwarty żaden magazyn kluczy, więc logowanie nie jest zachowywane i każde odnowienie wymaga ponownego logowania. Po zainstalowaniu lub odblokowaniu GNOME Keyring albo Portfela KDE i ponownym otwarciu programu logowanie będzie zachowywane.",
+    "The sign-in is not kept: Windows could not seal it for this account, so each renewal asks for it again.":
+      "Logowanie nie jest zachowywane: system Windows nie mógł go zapieczętować dla tego konta, więc każde odnowienie wymaga ponownego logowania.",
+    "The sign-in is not kept: Windows could not seal it for this account, so each renewal asks for it again. Signing out of Windows and back in, then reopening Etiuda Studio, may clear this.":
+      "Logowanie nie jest zachowywane: system Windows nie mógł go zapieczętować dla tego konta, więc każde odnowienie wymaga ponownego logowania. Pomóc może wylogowanie z systemu Windows, ponowne zalogowanie i ponowne otwarcie programu.",
+    "This Studio's member key could not be opened, so no request to join was sent.":
+      "Nie udało się otworzyć klucza członka zespołu w tym Studiu, więc nie wysłano prośby o dołączenie.",
+    "No keyring is open on this computer, so the sign-in is not kept and each renewal asks for it again.":
+      "Na tym komputerze nie jest otwarty żaden magazyn kluczy, więc logowanie nie jest zachowywane i każde odnowienie wymaga ponownego logowania.",
     "Sign in": "Zaloguj się",
     "Account": "Konto",
+    /* The account button's dot where a renewal asks for the sign-in: the designer's words. */
+    "Sign in again": "Zaloguj się ponownie",
     "Who is signed in to this Studio, and the seat it holds.": "Kto jest zalogowany w tym Studiu i jakie miejsce zajmuje.",
     "Signed in with {PROVIDER}": "Zalogowano kontem {PROVIDER}",
     "service not reached just now": "usługa chwilowo nieosiągalna",
     "Use another account": "Użyj innego konta",
     "Sign out": "Wyloguj się",
     "Seat": "Miejsce w licencji",
-    "Etiuda Studio, team leader seat": "Etiuda Studio, miejsce lidera zespołu",
+    "Seat on this licence": "Miejsce na tej licencji",
     /* A managed tenant's person with a licence of their own (decision 49): placeholders for the copywriter. */
     "Your organisation's licence follows the roles its IT department assigns, and this account has none, so it keeps its seat on the licence bought before.": "Licencja organizacji wynika z ról przydzielanych przez jej dział IT, a to konto nie ma żadnej, więc zachowuje miejsce w licencji kupionej wcześniej.",
     "Your organisation has given this account a role, so it uses the organisation's licence; its seat on the licence bought before is not used meanwhile.": "Organizacja przydzieliła temu kontu rolę, więc korzysta ono z licencji organizacji; jego miejsce w licencji kupionej wcześniej nie jest do tego czasu używane.",
     "Last checked": "Ostatnie sprawdzenie",
     "The sign-in service cannot be reached just now. Studio keeps working with the catalogs it has.":
       "Usługa logowania jest teraz nieosiągalna. Studio działa dalej na katalogach, które już ma.",
-    "{HELD} of {OF} in use": "zajęte: {HELD} z {OF}",
-    "this Studio · owner": "to Studio · licencja tego konta",
+    "{HELD} of {OF} in use": "W użyciu: {HELD} z {OF}",
     "free": "wolne",
-    "Freeing a seat is immediate and asks nothing more. That Studio is signed out at its next check; its catalogs and teams stay where they are, and the seat is free for another account.":
-      "Zwolnienie miejsca działa od razu i o nic więcej nie pyta. Tamto Studio zostanie wylogowane przy najbliższym sprawdzeniu; jego katalogi i zespoły zostają na miejscu, a miejsce jest wolne dla innego konta.",
-    "Seat freed just now. {NAME} can take a seat again by signing in, while one is free.":
-      "Miejsce zwolnione przed chwilą. {NAME} może zająć miejsce ponownie, logując się, o ile któreś będzie wolne.",
-    "Seat freed just now. That account can take a seat again by signing in, while one is free.":
-      "Miejsce zwolnione przed chwilą. To konto może zająć miejsce ponownie, logując się, o ile któreś będzie wolne.",
     "Account settings": "Ustawienia konta",
     "Publishing to a team waits for sign-in.": "Publikowanie dla zespołu czeka na logowanie.",
     "Statistics wait for sign-in.": "Statystyki czekają na logowanie.",
@@ -3633,8 +4197,7 @@
     /* The copywriter's words for the heading, the paid act's second half, the admitted row and the lead's refusal. */
     "The sign-in did not finish.": "Logowanie nie dobiegło końca.",
     "today, {TIME}": "dziś, {TIME}",
-    "The naming could not be withdrawn, so nothing has changed.": "Nie udało się wycofać wskazania, więc nic się nie zmieniło.",
-    "This person could not be confirmed as team leader.": "Nie udało się potwierdzić tej osoby jako lidera zespołu.",
+    "yesterday, {TIME}": "wczoraj, {TIME}",
     "Inviting people needs this Studio signed in and this catalog shared with a team, so nobody was invited.":
       "Do zapraszania osób potrzeba, by to Studio było zalogowane, a ten katalog udostępniony zespołowi, więc nikogo nie zaproszono.",
     "Withdrawing an invitation needs this Studio signed in and this catalog shared with a team, so the invitation still stands.":
@@ -3649,43 +4212,37 @@
       "Do przyjmowania osób potrzeba, by to Studio było zalogowane, a ten katalog udostępniony zespołowi, więc nikogo nie przyjęto.",
     /* The sign-in's code and the owner's lead seats (decision 15 (b) and (c)): the copywriter's words. A seat is "miejsce w licencji"
        throughout, since "stanowisko" is the desk. */
-    "Team leader seats on this licence": "Miejsca liderów zespołów w tej licencji",
     "signed in {DATE}": "logowanie {DATE}",
-    "freed": "zwolnione",
+    "released": "zwolnione",
     /* A team is its lead's own (decision 47, held for a ruling): the copywriter's,
        2026-11-13. */
     "Your organisation has an Etiuda licence": "Organizacja ma licencję Etiudy",
-    /* The named person's own press (board 1011; the copywriter's third piece): the bubble from the account button, what it says
-       when no lead seat is free, and the row under Seat in Account. */
-    "{OWNER} has named this account a team leader": "{OWNER} wskazuje to konto jako lidera zespołu",
-    "This account is named a team leader": "To konto wskazano jako lidera zespołu",
-    "On {ORG}'s Etiuda licence; a team is made afterwards, with Make a team.": "Licencja Etiudy organizacji {ORG}; zespół tworzy się potem przyciskiem Utwórz zespół.",
-    "An organisation's Etiuda licence. A team is made afterwards, with Make a team.": "Licencja Etiudy organizacji. Zespół tworzy się potem przyciskiem Utwórz zespół.",
-    "This Studio will use the licence's paid team leader seat.": "To Studio będzie korzystać z płatnego miejsca lidera zespołu w tej licencji.",
-    "No team leader seat is free on that licence now": "W tej licencji nie ma teraz wolnego miejsca lidera zespołu",
-    "Every team leader seat on {ORG}'s licence is taken. This Studio's trial continues until {DATE}.": "Wszystkie miejsca liderów zespołów w licencji organizacji {ORG} są zajęte. Okres próbny tego Studia trwa do {DATE}.",
-    "Every team leader seat on the licence is taken. This Studio's trial continues until {DATE}.": "Wszystkie miejsca liderów zespołów w licencji są zajęte. Okres próbny tego Studia trwa do {DATE}.",
-    "{OWNER} is told the seat could not be taken. When one is free, this asks again.": "{OWNER} dostaje informację, że nie udało się zająć miejsca. Gdy jakieś się zwolni, to pytanie pojawi się ponownie.",
-    "The licence owner is told the seat could not be taken. When one is free, this offer appears again.": "Właściciel licencji otrzyma informację, że nie udało się zająć miejsca. Gdy któreś się zwolni, propozycja pojawi się ponownie.",
-    "Named a team leader by {OWNER}": "Wskazanie na lidera zespołu: {OWNER}",
-    "Named a team leader": "Wskazanie na lidera zespołu",
-    "Licence: {ORG}. Accepting assigns this Studio a paid team leader seat.": "Licencja: {ORG}. Po przyjęciu to Studio otrzyma płatne miejsce lidera zespołu.",
-    "Accepting assigns this Studio a paid team leader seat.": "Po przyjęciu to Studio otrzyma płatne miejsce lidera zespołu.",
-    "Accept…": "Przyjmij…",
+    /* A seat that left a team for a licence its person bought: the person's bubble from the account button, with the team's name and without
+       it, and the line on the team leader's Team screen (the designer's words). */
+    "This account now works on its own licence and has left {TEAM}. Ending that licence's subscription returns it to {TEAM} while the team's trial lasts.": "To konto działa teraz na własnej licencji i opuściło zespół {TEAM}. Zakończenie subskrypcji tej licencji przywraca je do zespołu {TEAM}, dopóki trwa okres próbny zespołu.",
+    "This account now works on its own licence and has left the team it was on. Ending that licence's subscription returns it to that team while the team's trial lasts.": "To konto działa teraz na własnej licencji i opuściło zespół, w którym było. Zakończenie subskrypcji tej licencji przywraca je do tego zespołu, dopóki trwa jego okres próbny.",
+    "{PERSON} is no longer on {TEAM}: they bought their own licence.": "{PERSON} nie należy już do zespołu {TEAM}: to konto ma teraz własną licencję.",
+    /* A trial's people the licence bought after it had no seat for (the service's "no-seat" and "trial-full"): the designer's words. */
+    "The licence you bought has fewer seats than the trial had people. Left without a seat: {NAMES}. Adding seats or admitting them again brings them back.": "Kupiona licencja ma mniej miejsc, niż było osób w okresie próbnym. Bez miejsca: {NAMES}. Powrót jest możliwy po dokupieniu miejsc albo po ponownym przyjęciu.",
+    "The trial this account had a seat on has ended, and the licence bought after it has no free seat for this account.": "Okres próbny, w którym to konto miało miejsce, zakończył się, a w kupionej potem licencji nie ma dla niego wolnego miejsca.",
+    "The licence's owner or an administrator can add seats or admit you again.": "Dodać miejsca albo przyjąć to konto ponownie może osoba, do której należy licencja, albo administrator.",
+    "Your work stays on this computer.": "Praca zostaje na tym komputerze.",
     /* Account's Seat row for Studio trials (states 4, 5, 6 and 6a). */
     "Trial, day {N} of 14": "Okres próbny, dzień {N} z 14",
     "Trial until {DATE}": "Okres próbny do {DATE}",
-    "Etiuda Studio's own fourteen days, until {STUDIO_END}. Etiuda on this account runs on them too: its own fourteen days ended on {DESK_END}.":
-      "Własne czternaście dni Etiudy Studio, do {STUDIO_END}. Etiuda na tym koncie też z nich korzysta: jej własne czternaście dni skończyły się {DESK_END}.",
+    "Etiuda Studio's own fourteen days, until {STUDIO_END}. Etiuda Desk on this account runs on them too: its own fourteen days ended on {DESK_END}.":
+      "Własne czternaście dni Etiudy Studio, do {STUDIO_END}. Etiuda Desk na tym koncie też z nich korzysta: jej własne czternaście dni skończyły się {DESK_END}.",
     "Trial ended": "Okres próbny skończony",
-    "Etiuda Studio's trial ended on {STUDIO_END}, and Etiuda's on {DESK_END}. Catalogs open again once a licence is bought. Each catalog's draft can be saved as a catalog file meanwhile.":
-      "Okres próbny Etiudy Studio zakończył się {STUDIO_END}, a Etiudy {DESK_END}. Katalogi otworzą się ponownie po zakupie licencji. Do tego czasu szkic każdego katalogu można zapisać jako plik katalogu.",
+    "Etiuda Studio's trial ended on {STUDIO_END}, and Etiuda Desk's on {DESK_END}. Catalogs open again once a licence is bought. Each catalog's draft can be saved as a catalog file meanwhile.":
+      "Okres próbny Etiudy Studio zakończył się {STUDIO_END}, a Etiudy Desk {DESK_END}. Katalogi otworzą się ponownie po zakupie licencji. Do tego czasu szkic każdego katalogu można zapisać jako plik katalogu.",
     "Etiuda Studio's trial ended on {STUDIO_END}. Catalogs open again once a licence is bought. Each catalog's draft can be saved as a catalog file meanwhile.":
       "Okres próbny Etiudy Studio zakończył się {STUDIO_END}. Katalogi otworzą się ponownie po zakupie licencji. Do tego czasu szkic każdego katalogu można zapisać jako plik katalogu.",
     /* Trial-ended without an end date: the copywriter's line (finding 17). */
     "Etiuda Studio's trial has ended. Catalogs open again once a licence is bought. Each catalog's draft can be saved as a catalog file meanwhile.":
       "Okres próbny Etiudy Studio zakończył się. Katalogi otworzą się ponownie po zakupie licencji. Do tego czasu szkic każdego katalogu można zapisać jako plik katalogu.",
-    "Etiuda Studio, team leader seat · owner": "Etiuda Studio, miejsce lidera zespołu · licencja należy do tego konta",
+    "Seat on the organisation's licence": "Miejsce w licencji organizacji",
+    "Seat on a licence this account does not own": "Miejsce w licencji, której to konto nie jest właścicielem",
+    "This account's licence": "Licencja tego konta",
     /* Buy (board 1020): the copywriter's lines, in the
        office. */
     "The order page opens in the browser, and the licence bought there is this account's.":
@@ -3707,8 +4264,8 @@
     "The organisation holds the Etiuda licence for this account. Its IT department assigns the seat.":
       "Licencja Etiudy dla tego konta należy do organizacji. Miejsce przydziela jej dział IT.",
     /* The door where Buy goes nowhere: the copywriter's line (addendum). */
-    "Buying is not available in this build of Etiuda Studio. A licence owner can assign this account a team leader seat. The assignment appears under Account.":
-      "W tej wersji Etiudy Studio zakup jest niedostępny. Właściciel licencji może przypisać temu kontu miejsce lidera zespołu. Przypisanie pojawi się w części Konto.",
+    "Buying is not available in this build of Etiuda Studio. A licence owner can give this account a seat, which then appears under Account.":
+      "Zakup nie jest dostępny w tej wersji Etiudy Studio. Właściciel licencji może przydzielić temu kontu miejsce, które pojawi się wtedy w sekcji Konto.",
     "Buy": "Kup",
     "Payment": "Płatność",
     /* A licence whose seats follow Microsoft Entra, and its administrator's view (decision 49, held for a ruling): the
@@ -3719,11 +4276,6 @@
     "No seat": "Bez miejsca w licencji",
     "This account administers the licence and writes no catalogs, so it holds no seat.":
       "To konto administruje licencją i nie pisze katalogów, więc nie zajmuje miejsca.",
-    "Team leader seats": "Miejsca liderów zespołów",
-    "For the people who keep the wording, in Etiuda Studio.": "Dla osób, które dbają o treść odpowiedzi, w Etiudzie Studio.",
-    "Desk seats": "Miejsca dla stanowisk",
-    "For the agents, on their desks.": "Dla konsultantów, na ich stanowiskach.",
-    "in use: {A} of {B}": "zajęte: {A} z {B}",
     "assigned beyond those bought: {N}. They are seated as seats come free.": "przydzielone ponad kupione: {N}. Te osoby dostaną miejsce, gdy któreś się zwolni.",
     "Paid until": "Opłacona do",
     "Newer versions until": "Nowsze wersje do",
@@ -3737,48 +4289,22 @@
       "To konto ma w swojej organizacji rolę Agent, a Studio jest przeznaczone dla liderów zespołów. Rolę Lider zespołu przydziela dział IT organizacji na jej kontach Microsoft.",
     "Seats on this licence follow the roles the organisation's IT department assigns, so nothing was changed here.":
       "Miejsca w tej licencji wynikają z ról przydzielonych przez dział IT organizacji, więc nic tu nie zmieniono.",
-    "Removed as team leader. Their team is now this Studio's, and its desks keep their seats.": "Usunięto z liderów zespołów. Zespół przeszedł do tego Studia, a jego stanowiska zachowują miejsca w licencji.",
-    "desks on their team: {N}": "stanowiska w zespole: {N}",
-    "named {DATE}": "wskazano {DATE}",
-    "named, not signed in yet": "wskazano, jeszcze bez logowania",
-    "Remove as team leader": "Usuń z liderów zespołów",
-    "Name as team leader": "Wskaż jako lidera zespołu",
     /* Board 1017, a lead named and a member invited by email address: the copywriter's words
     and the lead engineer's placeholders where marked, for her. */
-    "named: {N} of {TOTAL} · waiting: {W}": "wskazani: {N} z {TOTAL} · czekają: {W}",
-    "email address, or a name from your teams": "adres e-mail albo osoba z zespołów",
-    "On your teams": "W zespołach",
     "\"{TYPED}\" is not an email address yet": "„{TYPED}” nie jest jeszcze adresem e-mail",
-    "{ADDRESS} · named {WHEN}": "{ADDRESS} · wskazanie: {WHEN}",
-    "waiting for their Accept": "czeka na przyjęcie przez tę osobę",
     "Withdraw": "Wycofaj",
-    "No email is sent. The person sees the assignment at their next sign-in to Studio with this address and accepts it there.":
-      "E-mail nie jest wysyłany. Przypisanie będzie widoczne przy najbliższym logowaniu do Studia tym adresem i tam można je przyjąć.",
-    "Every team leader seat on this licence is taken. Accepting waits until one is free or a seat is added.":
-      "Wszystkie miejsca liderów zespołów w tej licencji są zajęte. Przyjęcie zaczeka, aż któreś się zwolni albo zostanie dodane nowe miejsce.",
-    "accepted {WHEN}": "przyjęcie: {WHEN}",
-    "waits for you to confirm": "czeka na potwierdzenie",
-    "{PROVIDER} does not vouch for this address, so the seat is taken only once you confirm this is the colleague you named. What {PROVIDER} says of the account:":
-      "{PROVIDER} nie poświadcza tego adresu, więc miejsce zostanie zajęte dopiero po potwierdzeniu, że to wskazana osoba. Co {PROVIDER} podaje o koncie:",
-    "Name {PERSON}": "Imię i nazwisko: {PERSON}",
     "Address not verified by {PROVIDER}. Account details:": "Adres niepotwierdzony przez {PROVIDER}. Dane konta:",
     "Address not verified. Account details:": "Adres niepotwierdzony. Dane konta:",
-    "Account personal, not an organisation's": "Konto: osobiste, nie organizacji",
-    "Account an organisation's": "Konto: organizacji",
     "Decline": "Odrzuć",
-    "Confirm as team leader": "Potwierdź jako lidera zespołu",
     "The licence's owner names it by this account's email address, and this Studio then asks before moving to the organisation's licence. Until then it sees no team but its own.":
       "Osoba, do której należy licencja, wskazuje je po adresie e-mail tego konta, a to Studio pyta wtedy, zanim przejdzie na licencję organizacji. Do tego czasu nie widzi żadnego zespołu poza własnym.",
     "Signed in. A licence bought by this account, or a team leader's assignment or invitation to its email address, gives it a seat. Another account can be used instead.":
       "Zalogowano. Miejsce daje licencja kupiona na to konto albo przypisanie lub zaproszenie od lidera zespołu na jego adres e-mail. Można też użyć innego konta.",
     /* The copywriter's last section of the same file: the builder's placeholders worded, and the named person waiting. */
-    "More than one person accepted this naming, so confirm only the colleague you named.":
-      "Wskazanie zostało przyjęte przez więcej niż jedną osobę, więc należy potwierdzić tylko tę, którą wskazano.",
     "More than one person accepted this invitation, so confirm only the person you invited.":
       "Zaproszenie zostało przyjęte przez więcej niż jedną osobę, więc należy potwierdzić tylko tę, którą zaproszono.",
     "Every desk seat on this licence is taken, so a person's Join waits until one is free or a seat is added.":
       "Wszystkie miejsca dla stanowisk w tej licencji są zajęte, więc dołączenie czeka, aż któreś się zwolni albo dojdzie nowe miejsce.",
-    "That person can no longer be named on this licence, so nobody was named.": "Tej osoby nie można już wskazać w tej licencji, więc nikt nie został wskazany.",
     "That is not an email address, so nobody was named.": "To nie jest adres e-mail, więc nikt nie został wskazany.",
     "Another team leader on this licence has already invited this address, so this invitation was not made.":
       "Inny lider zespołu tej licencji już zaprosił ten adres, więc to zaproszenie nie zostało utworzone.",
@@ -3788,56 +4314,37 @@
     "This person can no longer be invited.": "Tej osoby nie można już zaprosić.",
     "No one was invited. An invitation needs a recent sign-in to Etiuda with this email address, on an account the organisation has given access to Etiuda.":
       "Nikogo nie zaproszono. Zaproszenie wymaga niedawnego logowania do Etiudy z tym adresem e-mail, na koncie, któremu organizacja przyznała dostęp do Etiudy.",
-    "waiting for the owner to confirm": "czeka na potwierdzenie przez osobę, do której należy licencja",
-    "Accepted. Address not verified by {PROVIDER}. The licence owner confirms it next: {OWNER}. This Studio then takes the paid team leader seat automatically.":
-      "Przyjęto. Adres nie został potwierdzony przez {PROVIDER}. Teraz potwierdza go właściciel licencji: {OWNER}. Potem to Studio automatycznie otrzyma płatne miejsce lidera zespołu.",
-    "Accepted. Address not verified by {PROVIDER}. The licence owner confirms it next. This Studio then takes the paid team leader seat automatically.": "Przyjęto. Adres nie został potwierdzony przez {PROVIDER}. Teraz potwierdza go właściciel licencji. Potem to Studio automatycznie otrzyma płatne miejsce lidera zespołu.",
-    "Accepted; {OWNER} confirms it next.": "Przyjęto; teraz potwierdza to {OWNER}.",
-    "Accepted. The licence owner confirms it next.": "Przyjęto. Teraz potwierdza to właściciel licencji.",
-    "The licence owner and organisation are shown once this account's address is confirmed.": "Właściciel licencji i organizacja zostaną pokazani po potwierdzeniu adresu tego konta.",
-    "named: {N} of {OF}": "wskazani: {N} z {OF}",
-    "Team leaders on this licence": "Liderzy zespołów w tej licencji",
-    "A team leader sees and manages only their own team. Removing a team leader passes their team to the owner, and its desks keep their seats.": "Lider zespołu widzi i prowadzi tylko własny zespół. Po usunięciu lidera zespołu jego zespół przejmuje właściciel licencji, a stanowiska zachowują miejsca w licencji.",
-    "signed in {DATE} · on their own trial": "logowanie {DATE} · własny okres próbny",
-    "Signed in to Studio at the organisation, not yet named": "Osoby zalogowane w Studiu w tej organizacji, jeszcze niewskazane",
-    "Assigning takes a free team leader seat. Until then each person works on their own trial and sees none of this licence's teams.": "Przypisanie zajmuje wolne miejsce lidera zespołu. Do tego czasu każda z tych osób pracuje we własnym okresie próbnym i nie widzi zespołów tej licencji.",
-    "Every team leader seat is taken. Assigning is possible once one is free.": "Wszystkie miejsca liderów zespołów są zajęte. Przypisanie będzie możliwe po zwolnieniu któregoś.",
-    "Desk seats on this licence": "Miejsca dla stanowisk w tej licencji",
-    "in use: {HELD} of {OF}": "zajęte: {HELD} z {OF}",
-    "By team": "Według zespołów",
-    "yours: {N}": "własny: {N}",
-    "{NAME}: {N}": "{NAME}: {N}",
-    "Named a team leader by the licence's owner": "Miejsce lidera zespołu nadała osoba, do której należy licencja",
-    "Only the owner assigns team leaders and removes this seat.": "Liderów zespołów przypisuje i to miejsce odbiera wyłącznie właściciel licencji.",
     "Your team": "Zespół",
-    "The people added on the Team screen. This Studio sees and manages them, and no other team.": "Osoby dodane na ekranie Zespół. To Studio je widzi i nimi zarządza; innych zespołów nie widać.",
-    "desks seated: {N}": "stanowiska z miejscem: {N}",
+    /* Account in the desk's Catalog & data form, the person's own (the designer's notes of 15 December). */
+    "Seat ##cell": "Miejsce",
+    "Computers with Studio": "Komputery ze Studiem",
+    "{N} of {TOTAL} ##computers": "{N} z {TOTAL}",
+    "A fourth computer takes the place of the one unused longest.": "Czwarty komputer zajmuje miejsce tego, który najdłużej nie był używany.",
+    "Where this account is signed in to Etiuda Studio.": "Komputery, na których to konto jest zalogowane w Etiudzie Studio.",
+    "Last used ##computer": "Ostatnio używany",
+    "This computer": "Ten komputer",
+    "Seats held: {N}": "Zajęte miejsca: {N}",
+    "Open the Team page": "Otwórz stronę Zespół",
+    "All teams share the licence's seats: {HELD} of {OF} in use.": "Wszystkie zespoły korzystają ze wspólnych miejsc licencji: zajęte {HELD} z {OF}.",
+    "The licence's owner assigns team leaders.": "Liderów zespołów wyznacza właściciel licencji.",
     "The licence": "Licencja",
-    "One pool, shared by every team leader on this licence.": "Jedna pula, wspólna dla wszystkich liderów zespołów tej licencji.",
-    "desk seats in use: {HELD} of {OF}": "zajęte miejsca dla stanowisk: {HELD} z {OF}",
-    "Your team on this licence": "Własny zespół w tej licencji",
     "Its owner can name this account a team leader": "Osoba, do której należy licencja, może wskazać to konto jako lidera zespołu",
+    "The sign-in on this computer was ended. The work is still here, kept for the account that was signed in.":
+      "Logowanie na tym komputerze zostało zakończone. Praca jest tu nadal, zachowana dla konta, które było zalogowane.",
     "Your organisation no longer gives this account access to Etiuda.": "Organizacja nie przyznaje już temu kontu dostępu do Etiudy.",
     "This desk keeps its catalog and works with it as before, but new revisions from the team no longer reach it. The organisation's IT department can give access again.": "To stanowisko zachowuje swój katalog i działa z nim jak dotąd, ale nowe wydania od zespołu już do niego nie trafiają. Dostęp może przywrócić dział IT organizacji.",
     "This account's sign-in needs renewing.": "Logowanie tego konta wymaga odnowienia.",
     "This desk keeps its catalog and works with it as before. Signing in again, under Account, brings the team's new revisions back.": "To stanowisko zachowuje swój katalog i działa z nim jak dotąd. Po ponownym zalogowaniu się w części Konto nowe wydania od zespołu znów zaczną docierać.",
-    "Only people a team leader adds": "Tylko osoby dodane przez lidera zespołu",
-    "A colleague who signs in on a desk waits for a team leader to add them, by email address or from the Team screen's list.": "Osoba, która zaloguje się na stanowisku, czeka, aż lider zespołu doda ją po adresie e-mail lub z listy na ekranie Zespół.",
-    "Anyone at the organisation who signs in": "Każda osoba z organizacji, która się zaloguje",
-    "Each colleague's desk takes a seat by itself as they sign in, until the seats run out.": "Stanowisko każdej osoby z organizacji samo zajmuje miejsce przy logowaniu, dopóki miejsc wystarczy.",
-    "Who may take a desk seat": "Kto może zająć miejsce dla stanowiska",
+    "Who may take a seat":
+      "Kto może zająć miejsce",
     "Changing this keeps everyone already seated.": "Zmiana tego ustawienia nie odbiera miejsca nikomu, kto już je ma.",
-    "Licence active. Team leader seats: {LEAD}. Desk seats: {DESK}.": "Licencja aktywna. Miejsca liderów zespołów: {LEAD}. Miejsca stanowisk: {DESK}.",
-    "The licence has arrived.": "Licencja dotarła.",
-    "One thing to settle, once: desk seats are taken as people sign in, so it matters who may take them. It can be changed here at any time.": "Jedna rzecz do ustalenia, jeden raz: miejsca dla stanowisk zajmuje się przy logowaniu, więc ważne jest, kto może je zająć. Można to zmienić tutaj w każdej chwili.",
     "Keep this choice": "Zachowaj ten wybór",
     "not added yet": "jeszcze nie dodano",
-    "Every team leader seat on the licence is taken, so nobody was named. Removing a team leader, or buying another team leader seat, frees one.": "Wszystkie miejsca liderów zespołów w licencji są zajęte, więc nikogo nie wskazano. Miejsce zwolni usunięcie któregoś lidera zespołu albo dokupienie miejsca lidera zespołu.",
     "Only the licence's owner can change who may take a desk seat, so nothing was changed.": "Tylko osoba, do której należy licencja, może zmienić, kto zajmuje miejsca dla stanowisk, więc nic nie zmieniono.",
     "That seat is no longer on this licence, or this Studio does not own the licence, so nothing was changed.":
       "To miejsce nie należy już do tej licencji albo to Studio nie jest właścicielem licencji, więc nic nie zmieniono.",
-    "The licence's owner always keeps a team leader seat, even when every seat bought is taken, so this list can show one more than were bought.":
-      "Osoba, do której należy licencja, zawsze zachowuje miejsce lidera zespołu, nawet gdy wszystkie kupione miejsca są zajęte, więc ta lista może pokazywać o jedno więcej, niż kupiono.",
+    "More seats are in use than the licence holds. At their next check, the people beyond it lose their seats; those the owner chose on the Team page keep theirs.":
+      "W użyciu jest więcej miejsc, niż obejmuje licencja. Przy najbliższym sprawdzeniu osoby ponad tę liczbę tracą miejsca; swoje zachowują osoby wybrane przez właściciela na stronie Zespół.",
     "The licence service could not confirm this request against this Studio's key, so nothing was changed. Try again; if it happens again, write to us through etiuda.dev.":
       "Usługa licencji nie potwierdziła tej prośby kluczem tego Studia, więc nic nie zmieniono. Można spróbować ponownie, a jeśli to się powtórzy, prosimy o wiadomość przez etiuda.dev.",
     "The licence service had already received this same request, most likely from this computer's own retry, so it did not take it twice. Try again.":
@@ -3866,10 +4373,26 @@
     "Confirm": "Potwierdź",
     "End the team?": "Rozwiązać zespół?",
     "End {TEAM}?": "Rozwiązać zespół {TEAM}?",
-    "Its members stop receiving revisions. This cannot be undone.": "Członkowie zespołu przestaną otrzymywać nowe wersje. Tej operacji nie można cofnąć.",
+    "Its members stop receiving revisions. This cannot be undone.": "Członkowie zespołu przestaną otrzymywać nowe wydania. Tej operacji nie można cofnąć.",
     "Assign a catalog under Catalogs": "Przypisz katalog w\u00a0części Katalogi",
-    "Invite a colleague: name or email address": "Zaproś do zespołu: imię, nazwisko lub adres e-mail",
-    "Three letters of a name, or a full email address.": "Trzy litery imienia lub nazwiska albo pełny adres e-mail.",
+    "Name or email address": "Imię i nazwisko lub adres e-mail",
+    /* A list of invitations pasted into the field: the designer's words; the one marked placeholder awaits hers. */
+    "Email addresses, one a line or separated by commas": "Adresy e-mail, po jednym w wierszu albo oddzielone przecinkami",
+    "Invited": "Zaproszono",
+    "Removed from the licence earlier, so not invited. To add this person back, invite this address on its own.": "Tę osobę usunięto wcześniej z licencji, więc jej nie zaproszono. Aby ją przywrócić, należy zaprosić ten adres osobno.",
+    "Already invited by {NAME}": "Zaproszono już przez: {NAME}",
+    "Already invited by another team leader": "Zaproszono już przez innego lidera zespołu",
+    "Already invited, waiting for an answer": "Już zaproszono, oczekuje na odpowiedź",
+    "Already on the team": "Jest już w zespole",
+    "More than once in the list, counted once": "Kilka razy na liście, uwzględniono raz",
+    "Not sent: the limit for one hour has been reached": "Nie wysłano: osiągnięto limit na godzinę",
+    "Not sent": "Nie wysłano",
+    "Not an email address": "To nie jest adres e-mail",
+    "Several accounts use this address, so no one was invited": "Tego adresu używa kilka kont, więc nikogo nie zaproszono",
+    "No recent sign-in to Etiuda with this address": "Brak niedawnego logowania do Etiudy z tym adresem",
+    "Can no longer be invited": "Tej osoby nie można już zaprosić",
+    "Not sent: Etiuda's servers did not answer": "Nie wysłano: serwery Etiudy nie odpowiedziały",
+    "Invited: {N}. Not invited: {M}.": "Zaproszono: {N}. Nie zaproszono: {M}.",
     "Signed in": "Zalogowano",
     "Not signed in ##team": "Nie zalogowano",
     "Update required": "Wymaga aktualizacji",
@@ -3880,10 +4403,10 @@
     "Every desk seat on the licence is taken.": "Wszystkie miejsca stanowisk w licencji są zajęte.",
     "Already signed in on three computers.": "Konto jest już zalogowane na trzech komputerach.",
     "The sign-in was refused.": "Logowanie zostało odrzucone.",
-    "On an older revision": "Ze starszą wersją",
+    "On an older revision": "Ze starszym wydaniem",
     "{K} of {N}": "{K} z\u00a0{N}",
     "unknown": "nieznany",
-    "older revision": "starsza wersja",
+    "older revision": "starsze wydanie",
     "changed copy": "zmieniona kopia",
     "personal": "osobisty",
     "rev {N} ##short": "wer. {N}",
@@ -3900,9 +4423,9 @@
     "Joined {DATE}, by invitation": "Dołączenie: {DATE}, z\u00a0zaproszenia",
     "Joined {DATE}, on request": "Dołączenie: {DATE}, na prośbę",
     "Last seen {WHEN}": "Ostatnio online: {WHEN}",
-    "Last seen {WHEN} · Etiuda {V}": "Ostatnio online: {WHEN} · Etiuda {V}",
-    "Etiuda {V}": "Etiuda {V}",
-    "Computers: {N} of 3": "Komputery: {N} z\u00a03",
+    "Last seen {WHEN} · Etiuda Desk {V}": "Ostatnio online: {WHEN} · Etiuda Desk {V}",
+    "Etiuda Desk {V}": "Etiuda Desk {V}",
+    "Computers with Desk: {N} of 3": "Komputery z Etiudą Desk: {N} z\u00a03",
     "Takes effect once this computer is online and up to date with the team.":
       "Nastąpi, gdy ten komputer połączy się z\u00a0siecią i\u00a0pobierze aktualną listę członków.",
     "Remove from team": "Usuń z\u00a0zespołu",
@@ -3913,15 +4436,28 @@
     "Files a team member exports": "Pliki eksportowane przez członków zespołu",
     "Sealed files open only inside the team.": "Zapieczętowane pliki otwierają się tylko w\u00a0zespole.",
     "Plain ##team": "Zwykłe",
-    "Sharing cards between team members": "Udostępnianie kart między członkami zespołu",
-    "Team members can send individual cards to named colleagues.": "Członkowie zespołu mogą wysyłać pojedyncze karty wybranym osobom.",
-    "Plain copy of the latest revision": "Zwykła kopia najnowszej wersji",
+    "Sharing replies between team members": "Udostępnianie odpowiedzi między członkami zespołu",
+    "Team members can send individual replies to named colleagues.": "Członkowie zespołu mogą wysyłać pojedyncze odpowiedzi wybranym osobom.",
+    "Plain copy of the latest revision": "Zwykła kopia najnowszego wydania",
     "Export…": "Eksportuj…",
     "A policy template that ties every desk to this team leader.": "Szablon zasad, który wiąże każde stanowisko z\u00a0tym liderem zespołu.",
     "Removal waiting: {NAME}. It happens as soon as this computer is in step with the team: connected, and holding the latest member list. Until then, they can still read the team's catalog.":
       "Usunięcie czeka: {NAME}. Nastąpi, gdy ten komputer będzie zgodny z zespołem, czyli połączony i z najnowszą listą członków. Do tego czasu ta osoba nadal może czytać katalog zespołu.",
     "The member list that stands lacks people added on one of the computers this team is led from; they wait to be admitted again: {NAMES}.":
       "Na obowiązującej liście członków brakuje osób dodanych na jednym z komputerów, z których prowadzony jest ten zespół; czekają na ponowne przyjęcie: {NAMES}.",
+    /* A thing of the team changed on two computers at once: the copywriter's words. */
+    "“{WHAT}” was changed on this computer and on another at about the same time. The other computer's change stands, and the one made here was not kept.":
+      "Ustawienie „{WHAT}” zmieniono na tym komputerze i\u00a0na innym mniej więcej w\u00a0tym samym czasie. Obowiązuje zmiana z\u00a0innego komputera, a\u00a0zmiana wprowadzona tutaj nie została zachowana.",
+    "“{WHAT}” was changed on this computer and on another at about the same time. The change made here stands, and the other computer's was not kept.":
+      "Ustawienie „{WHAT}” zmieniono na tym komputerze i\u00a0na innym mniej więcej w\u00a0tym samym czasie. Obowiązuje zmiana wprowadzona tutaj, a\u00a0zmiana z\u00a0innego komputera nie została zachowana.",
+    "The team's name was changed on this computer and on another at about the same time. The other computer's name stands. The name given here was “{NAME}”.":
+      "Nazwę zespołu zmieniono na tym komputerze i\u00a0na innym mniej więcej w\u00a0tym samym czasie. Obowiązuje nazwa z\u00a0innego komputera. Tutaj podano nazwę „{NAME}”.",
+    "The team's name was changed on this computer and on another at about the same time. The name given here stands. The other computer gave “{NAME}”.":
+      "Nazwę zespołu zmieniono na tym komputerze i\u00a0na innym mniej więcej w\u00a0tym samym czasie. Obowiązuje nazwa podana tutaj. Na innym komputerze podano „{NAME}”.",
+    "{PERSON}'s details were changed on this computer and on another at about the same time. The other computer's change stands, and the one made here was not kept.":
+      "Dane osoby {PERSON} zmieniono na tym komputerze i\u00a0na innym mniej więcej w\u00a0tym samym czasie. Obowiązuje zmiana z\u00a0innego komputera, a\u00a0zmiana wprowadzona tutaj nie została zachowana.",
+    "{PERSON}'s details were changed on this computer and on another at about the same time. The change made here stands, and the other computer's was not kept.":
+      "Dane osoby {PERSON} zmieniono na tym komputerze i\u00a0na innym mniej więcej w\u00a0tym samym czasie. Obowiązuje zmiana wprowadzona tutaj, a\u00a0zmiana z\u00a0innego komputera nie została zachowana.",
     "Too many uploads in a short time. Studio sends again shortly.":
       "Zbyt wiele wysyłek w krótkim czasie. Studio wkrótce wyśle je ponownie.",
     "This team is on Etiuda's test service, made there by the Test Service build; this build does not reach it, so it will not answer here.":
@@ -3932,7 +4468,7 @@
       "Synchronizacja nie została ukończona z powodu, którego Studio nie rozpoznaje. Studio ponowi próbę w ciągu kilku minut. Jeśli to się powtarza, można napisać do nas przez etiuda.dev, podając tę odpowiedź: {STATUS} {ERROR}.",
     "Sync did not complete, and no reason was given. Studio retries within a few minutes. If it continues, write to us through etiuda.dev with this answer: {STATUS}.":
       "Synchronizacja nie została ukończona i nie podano powodu. Studio ponowi próbę w ciągu kilku minut. Jeśli to się powtarza, można napisać do nas przez etiuda.dev, podając tę odpowiedź: {STATUS}.",
-    "This team was not made: this Studio already leads 25 teams, the most allowed. A place frees when an ended team's copy is deleted, or write to us through etiuda.dev.":
+    "This team was not made: this Studio already leads 25 teams, the most allowed. A place opens when an ended team's copy is deleted, or write to us through etiuda.dev.":
       "Nie utworzono zespołu: to Studio prowadzi już 25 zespołów, czyli najwięcej, ile można. Miejsce zwolni się po usunięciu kopii zespołu, którego licencja wygasła. Można też napisać do nas przez etiuda.dev.",
     "Not sent. This Studio cannot sign on this computer. Sign in again to restore signing.":
       "Nie wysłano. To Studio nie może podpisywać na tym komputerze. Należy zalogować się ponownie, aby przywrócić podpisywanie.",
@@ -3946,11 +4482,11 @@
       "Pliku ustawień Studia nie udało się zapisać, więc ta zmiana nie została zachowana.",
     "Technical details": "Szczegóły techniczne",
     "What support may ask for about a team.": "Dane zespołu, o które może poprosić pomoc techniczna.",
-    "Relay address": "Adres przekaźnika",
+    "Server address": "Adres serwera",
     "Team id": "Identyfikator zespołu",
     "Copy for support": "Kopiuj dla pomocy technicznej",
     "Copies these details as plain text, to paste into a message to support.": "Kopiuje te dane jako zwykły tekst do wklejenia w wiadomości do pomocy technicznej.",
-    "Every seat on the licence is taken, so {NAME} was not invited. The licence's owner can add seats or free one, from the Menu, under Settings, then Account.":
+    "Every seat on the licence is taken, so {NAME} was not invited. The licence's owner can add seats or release one, from the Menu, under Settings, then Account.":
       "Wszystkie miejsca w licencji są zajęte, więc nie zaproszono tej osoby ({NAME}). Właściciel licencji może dodać miejsca albo zwolnić jedno z menu, w Ustawieniach, w części Konto.",
     "{CATALOG} is not assigned to a team": "Katalog {CATALOG} nie jest przypisany do żadnego zespołu",
     "Publishing sends a catalog to a team.": "Publikacja wysyła katalog do zespołu.",
@@ -3959,10 +4495,9 @@
     "The teams file cannot be read, so no invitation was made.": "Nie udało się odczytać pliku zespołów, więc zaproszenia nie utworzono.",
     "A name and a role. It is kept in the team file and shown to every team member.": "Imię i nazwisko oraz stanowisko służbowe. Zostaje zapisane w pliku zespołu i jest widoczne dla każdego członka zespołu.",
     "no team yet": "jeszcze bez zespołu",
-    "{N} team member": "członkowie:\u00a0{N}",
-    "{N} team members": "członkowie:\u00a0{N}",
+    "{N} computer that has reported": "komputery, które przysłały dane:\u00a0{N}",
+    "{N} computers that have reported": "komputery, które przysłały dane:\u00a0{N}",
     "Team": "Zespół",
-    "the relay": "przekaźnik",
     "catalogs": "katalogi",
     /* ---- THE OVERVIEW AS THE CANVAS: the copywriter's words (strings 1 to 25 and
        42 to 46). Every count follows a colon, so neither language needs a plural form. The last four pairs are the lead engineer's
@@ -3972,7 +4507,7 @@
     "catalogs needing you: still counting": "katalogi wymagające uwagi: trwa liczenie",
     "catalogs needing you: not all counted": "katalogi wymagające uwagi: nie wszystkie policzone",
     "nothing needs you": "nic nie wymaga uwagi",
-    "cards: {N}": "karty: {N}",
+    "replies: {N}": "odpowiedzi: {N}",
     "rev {N} · {DATE}": "wersja {N} · {DATE}",
     "not published yet": "jeszcze nieopublikowany",
     "to {TEAM}": "do zespołu: {TEAM}",
@@ -3980,8 +4515,7 @@
     "Review: {N}": "Do przejrzenia: {N}",
     "Review: not counted": "Do przejrzenia: nie policzono",
     "on no team yet": "jeszcze bez zespołu",
-    "desks: {N}": "stanowiska: {N}",
-    "Desks with the new revision: {K} of {N}": "Stanowiska z nowym wydaniem: {K} z {N}",
+    "computers: {N}": "komputery: {N}",
     "Not in view": "Poza widokiem",
     "more: {N}": "więcej: {N}",
     "published as the draft stands": "szkic w całości opublikowany",
@@ -3990,16 +4524,32 @@
     "desk has an older one": "stanowisko ma starsze wydanie",
     "Catalog {NAME}. {CHIPS}. Enter opens it.": "Katalog {NAME}. {CHIPS}. Enter otwiera katalog.",
     "Catalog {NAME}, closed. {CHIPS}.": "Katalog {NAME}, zamknięty. {CHIPS}.",
-    "{TEAM}. Desks: {N}. Desks with the new revision: {K}. Enter opens Team.": "{TEAM}. Stanowiska: {N}. Stanowiska z nowym wydaniem: {K}. Enter otwiera część Zespół.",
+    "{TEAM}. Computers: {N}. Computers with the new revision: {K}. Enter opens Team.": "{TEAM}. Komputery: {N}. Komputery z nowym wydaniem: {K}. Enter otwiera Zespół.",
+    /* Publishing, one dot a computer (the designer's words): under the field in the window, and on the Overview's team card. */
+    "Sending to Etiuda's servers…": "Wysyłanie na serwery Etiudy…",
+    "Ready for all {N} computers. Each loads it between conversations, once Etiuda Desk is open.": "Wydanie gotowe dla wszystkich komputerów ({N}). Każdy wczyta je między rozmowami, gdy Etiuda Desk będzie otwarta.",
+    "Ready for all {N} computers. Each is offered it when Etiuda Desk is next open.": "Wydanie gotowe dla wszystkich komputerów ({N}). Etiuda Desk zaproponuje je na każdym z nich przy najbliższym otwarciu.",
+    "{K} of {N} computers have it": "Komputery, które mają to wydanie: {K} z {N}",
+    "All {N} computers have it": "To wydanie mają wszystkie komputery ({N})",
+    "Saved on this computer. Studio sends it when it next connects, unless another computer publishes a revision before then.":
+      "Zapisano na tym komputerze. Studio wyśle wydanie przy najbliższym połączeniu, chyba że wcześniej nowe wydanie opublikuje inny komputer.",
+    "Ready for the team's one computer. It loads between conversations, once Etiuda Desk is open.": "Wydanie gotowe dla jedynego komputera w zespole. Wczyta się między rozmowami, gdy Etiuda Desk będzie otwarta.",
+    "Ready for the team's one computer. Etiuda Desk offers it there when it is next open.": "Wydanie gotowe dla jedynego komputera w zespole. Etiuda Desk zaproponuje je przy najbliższym otwarciu.",
+    "The team's one computer has it": "Jedyny komputer w zespole ma to wydanie",
+    "Ready on Etiuda's servers. Etiuda Desk offers it on each computer that joins the team.": "Wydanie jest gotowe na serwerach Etiudy. Etiuda Desk zaproponuje je na każdym komputerze, który dołączy do zespołu.",
+    "Written to {FOLDER}.": "Zapisano w folderze {FOLDER}.",
     "{DESK}: rev {N}, the newest": "{DESK}: wersja {N}, nowe wydanie",
     "{DESK}: rev {N}, an older one": "{DESK}: wersja {N}, starsze wydanie",
     "catalogs: {N}": "katalogi: {N}",
     "revisions kept: {N}": "zachowane wydania: {N}",
     "team members: {N}": "członkowie zespołu: {N}",
+    "computers on the team: {N}": "komputery w zespole: {N}",
     "Repertoire": "Repertuar",
     "Repertoire ({KEY})": "Repertuar ({KEY})",
     /* THE ADMINISTRATION TAB: the licence's owner sees the organisation as a tree and gives a team a new team leader. */
     "Administration": "Administracja",
+    "Open Administration": "Otwórz Administrację",
+    "Etiuda Studio administration": "Administracja Etiudy Studio",
     "Administrators": "Administratorzy",
     "Organisation": "Organizacja",
     "Owner": "Właściciel",
@@ -4011,10 +4561,82 @@
     "No team leader": "Bez lidera zespołu",
     "{TEAM} has no team leader": "Zespół bez lidera: {TEAM}",
     "Leads no team": "Nie prowadzi zespołu",
+    /* Several licences, a transfer and an address that wait, and what lapsed: the designer's templates. */
+    "Co-administrator": "Współadministrator",
+    "Directory administrator": "Administrator z systemu kont firmy",
+    "Organisation not named": "Organizacja bez nazwy",
+    "Uses no seat": "Nie zajmuje miejsca",
+    "Becomes the owner on opening Studio before {DATE}": "Przejmie własność po otwarciu Studia przed {DATE}",
+    "Cancel transfer": "Anuluj przeniesienie",
+    "Becomes a co-administrator on signing in before {DATE}": "Dołączy do administratorów po zalogowaniu przed {DATE}",
+    "The transfer to {PERSON} lapsed: they did not open Studio within 30 days.": "Przeniesienie własności wygasło: {PERSON}. Przez 30 dni ta osoba nie otworzyła Studia.",
+    "{ADDRESS} was not added: nobody signed in with it within 30 days.": "Nie dodano {ADDRESS}: nikt nie zalogował się tym adresem w ciągu 30 dni.",
+    "Address added on another computer": "Adres dodany na innym komputerze",
+    "A co-administrator address added on {DATE} lapsed: nobody signed in with it within 30 days.": "Adres współadministratora dodany {DATE} wygasł: nikt nie zalogował się nim w ciągu 30 dni.",
+    /* The acts on one person: the designer's templates; the matches' empty line is the lead engineer's, for the copywriter. */
+    "Find a person": "Znajdź osobę",
+    "No one on this licence matches the search.": "Wyszukiwanie nie pasuje do nikogo z tej licencji.",
+    "{TEAM} · team member": "{TEAM} · członek zespołu",
+    "{TEAM} · team leader": "{TEAM} · lider zespołu",
+    "Remove from licence": "Usuń z licencji",
+    "Remove {PERSON} from the licence": "Usunięcie z licencji: {PERSON}",
+    "This person loses access to Etiuda, and their seat on the licence becomes available to someone else at once. Etiuda stops working on their computers within the hour, or the next time they go online. Their work stays on their computers, and its synced copy is kept on our service for about 90 days. The team's catalogs do not change, and the licence's owner or an administrator can add them again.":
+      "Ta osoba straci dostęp do Etiudy, a jej miejsce w licencji od razu będzie dostępne dla kogoś innego. Na jej komputerach Etiuda przestanie działać w ciągu godziny albo przy najbliższym połączeniu z internetem. Jej praca zostaje na jej komputerach, a zsynchronizowana kopia w naszej usłudze jest przechowywana jeszcze przez około 90 dni. Katalogi zespołu się nie zmieniają, a ponownie dodać tę osobę może właściciel licencji lub administrator.",
+    /* Sign out everywhere on one person, from their row or a member's chip: the designer's button, the bubble's title and the live-timing
+       words of an ordinary licence; the title in Polish takes the Remove title's form, since a name is not declined. */
+    "Sign out everywhere": "Wyloguj wszędzie",
+    "Sign out {PERSON} everywhere": "Wylogowanie wszędzie: {PERSON}",
+    /* On a licence of the directory's seats: the designer's words for its body, the line before a browser sign-in and the refusals. */
+    "Etiuda asks them to sign in again within the hour, or the next time they go online. Signing in brings them back while your company directory still gives them access to Etiuda, so to keep them out, remove that access there. Nothing of theirs is deleted, and their seat stays.":
+      "Etiuda poprosi tę osobę o ponowne zalogowanie w ciągu godziny albo przy najbliższym połączeniu z internetem. Zalogowanie przywraca dostęp, dopóki daje go system kont firmy, więc to tam należy go odebrać. Miejsce i praca tej osoby pozostają.",
+    "Confirm first opens a sign-in with your work account, because your company directory must confirm that you are its administrator for Etiuda.":
+      "Potwierdź otworzy najpierw logowanie kontem służbowym, ponieważ system kont firmy musi potwierdzić uprawnienia administratora Etiudy.",
+    "This work account does not hold Etiuda's administrator role (Etiuda.Admin) in your company directory, so no one was signed out. Whoever manages the directory can give the role.":
+      "To konto służbowe nie ma roli administratora Etiudy (Etiuda.Admin) w systemie kont firmy, więc nikogo nie wylogowano. Rolę może nadać osoba zarządzająca systemem kont.",
+    "The sign-in with your work account has expired and could not be renewed, so no one was signed out. Sign in again, then repeat this.":
+      "Logowanie kontem służbowym wygasło i nie udało się go odnowić, więc nikogo nie wylogowano. Należy zalogować się ponownie i powtórzyć tę czynność.",
+    "Your company directory could not be reached, so no one was signed out. Try again in a few minutes.":
+      "Nie udało się połączyć z systemem kont firmy, więc nikogo nie wylogowano. Można spróbować ponownie za kilka minut.",
+    "This work account belongs to a different company's directory from this licence's, so no one was signed out. Sign in with a work account from the company that holds this licence.":
+      "To konto służbowe należy do systemu kont innej firmy niż ta licencja, więc nikogo nie wylogowano. Należy zalogować się kontem służbowym firmy, która ma tę licencję.",
+    "Etiuda asks them to sign in again within the hour, or the next time they go online. Signing in brings them back. To keep them out, use Remove from licence.":
+      "Etiuda poprosi tę osobę o ponowne zalogowanie w ciągu godziny albo przy najbliższym połączeniu z internetem. Zalogowanie przywraca dostęp, więc aby go zablokować, należy usunąć tę osobę z licencji.",
+    "Add a co-administrator": "Dodaj współadministratora",
+    "takes effect at once · uses no seat": "od razu · nie zajmuje miejsca",
+    "{PERSON} can then change team leaders, and add or remove co-administrators.": "{PERSON} może wtedy zmieniać liderów zespołów, dodawać i usuwać współadministratorów.",
+    "co-administrator since {DATE}": "współadministrator od {DATE}",
+    "{PERSON} loses access to this tab at once. Their teams and work are unchanged.": "{PERSON} od razu traci dostęp do tej karty. Zespoły i praca pozostają bez zmian.",
+    "Remove co-administrator": "Usuń współadministratora",
+    "Transfer ownership of {ORG}": "Przeniesienie własności licencji: {ORG}",
+    /* A licence whose owner was erased: the designer's words. */
+    "This licence has no owner": "Licencja nie ma właściciela",
+    "The owner's account was deleted. Any co-administrator can take ownership.": "Konto właściciela zostało usunięte. Własność może przejąć każdy współadministrator.",
+    "No owner": "Brak właściciela",
+    "Take ownership": "Przejmij własność",
+    "Take ownership of {ORG}": "Przejęcie własności licencji: {ORG}",
+    "This account becomes the licence's owner at once. The other co-administrators keep their role and see the change in Administration.":
+      "To konto od razu stanie się właścicielem licencji. Pozostali współadministratorzy zachowają swoją rolę i zobaczą zmianę w Administracji.",
+    "This account becomes the licence's owner at once.": "To konto od razu stanie się właścicielem licencji.",
+    "{PERSON} took ownership of the licence on {DATE}, because the previous owner's account was deleted.":
+      "{PERSON} ma własność licencji od {DATE}, ponieważ konto poprzedniego właściciela zostało usunięte.",
+    "{PERSON} has already taken ownership, so nothing was changed.":
+      "Własność ma już {PERSON}, więc nic nie zmieniono.",
+    "A co-administrator took ownership of the licence on {DATE}, because the previous owner's account was deleted.":
+      "Współadministrator ma własność licencji od {DATE}, ponieważ konto poprzedniego właściciela zostało usunięte.",
+    "Another co-administrator has already taken ownership, so nothing was changed.":
+      "Własność przejął już inny współadministrator, więc nic nie zmieniono.",
+    "The licence is paid until {DATE}, on the previous owner's account.":
+      "Licencja jest opłacona do {DATE} z konta poprzedniego właściciela.",
+    "This licence has no owner, so nothing was changed. Take ownership in Administration first.":
+      "Licencja nie ma właściciela, więc nic nie zmieniono. Najpierw trzeba przejąć własność w Administracji.",
+    "Co-administrator · teams led: {N}": "Współadministrator · lider zespołów: {N}",
+    "Co-administrator · uses no seat": "Współadministrator · nie zajmuje miejsca",
+    "{PERSON} becomes the owner when they next open Studio. Until then you remain the owner and can cancel; afterwards, a co-administrator.":
+      "{PERSON} przejmuje własność przy następnym uruchomieniu Studia. Do tego czasu właściciel się nie zmienia i może przeniesienie anulować, a potem zostaje współadministratorem.",
     "Leads {TEAM}": "Prowadzi zespół: {TEAM}",
     "Teams led: {N}": "Prowadzone zespoły: {N}",
     "Team leaders who lead no team": "Liderzy, którzy nie prowadzą zespołu",
-    "people: {N} · teams: {TEAMS}": "osoby: {N} · zespoły: {TEAMS}",
+    "team members: {N} · teams: {TEAMS}": "członkowie zespołów: {N} · zespoły: {TEAMS}",
     "Change team leader": "Zmień lidera zespołu",
     "Choose a team leader": "Wybierz lidera zespołu",
     "Change the team leader of {TEAM}": "Zmiana lidera zespołu: {TEAM}",
@@ -4023,7 +4645,47 @@
     "{NEW} becomes team leader once their Studio takes the team over.": "Po przejęciu zespołu w swoim Studiu prowadzi go: {NEW}.",
     "The licence's teams could not be read.": "Nie udało się odczytać zespołów licencji.",
     "Reading the licence's teams.": "Trwa odczyt zespołów licencji.",
+    "The licence service did not confirm the change. The list of administrators shows whether this person was added.":
+      "Usługa licencji nie potwierdziła zmiany. Lista administratorów pokazuje, czy tę osobę dodano.",
+    "The licence service did not confirm the change. The list shows whether this person still has a seat.":
+      "Usługa licencji nie potwierdziła zmiany. Lista pokazuje, czy ta osoba nadal ma miejsce.",
+    "The licence service did not confirm the change, and it cannot be reached now. Whether the change was made will be visible here once the connection returns.":
+      "Usługa licencji nie potwierdziła zmiany, a teraz nie można się z nią połączyć. Gdy połączenie wróci, będzie tu widać, czy zmianę wprowadzono.",
+    "The licence service did not confirm the change. This page now shows whether it was made.":
+      "Usługa licencji nie potwierdziła zmiany. Ta strona pokazuje teraz, czy ją wprowadzono.",
+    "The licence service did not confirm the change. If in doubt, it can safely be done again.":
+      "Usługa licencji nie potwierdziła zmiany. W razie wątpliwości można ją bezpiecznie powtórzyć.",
+    /* A team's default name until it is renamed: standing alone, and inside a Polish sentence. */
+    "{PERSON}'s team": "Zespół: {PERSON}",
+    "{PERSON}'s team ##slot": "„{PERSON}”",
+    "A team with no leader": "Zespół bez lidera",
+    "Leads a team": "Prowadzi zespół",
+    "Give this team a team leader": "Nowy lider dla tego zespołu",
+    "not known": "brak danych",
+    "The teams could not be read, so these numbers are not known.": "Nie udało się odczytać zespołów, więc te liczby nie są znane.",
     "The licence's seats could not be read.": "Nie udało się odczytać miejsc w licencji.",
+    /* The licence's seats, on Administration: who may take one, and everyone with a seat (the designer's notes of 15 December). */
+    "Show everyone with a seat": "Pokaż wszystkie osoby z miejscem",
+    "People a team leader adds": "Osoby dodane przez lidera",
+    "Anyone who signs in": "Każdy, kto się zaloguje",
+    "The licence has arrived, so this waits for one answer. It can be changed here at any time.":
+      "Licencja już działa, więc to czeka na jedną odpowiedź. Można ją tu zmienić w każdej chwili.",
+    "Name ##person": "Imię i nazwisko",
+    "Email address": "Adres e-mail",
+    "On no team": "Poza zespołami",
+    "This account": "To konto",
+    "Reading more people.": "Wczytywanie kolejnych osób.",
+    "The rest of the list could not be read.": "Nie udało się wczytać reszty listy.",
+    "Shown: {N} of {ROWS}": "Pokazano: {N} z {ROWS}",
+    "Search people with a seat": "Szukaj osób z miejscem",
+    "Release {PERSON}'s seat": "Zwolnienie miejsca: {PERSON}",
+    "The seat is free at once, and Etiuda signs this person out at its next check. Their catalogs and teams stay where they are, and without a seat the synced copy of their work is kept for about 90 days.":
+      "Miejsce jest wolne od razu, a Etiuda wyloguje tę osobę przy następnym sprawdzeniu. Jej katalogi i zespoły zostają na miejscu, a bez miejsca w licencji zsynchronizowana kopia jej pracy jest przechowywana przez około 90 dni.",
+    "Signing in takes a seat again, while one is free. To keep this person out, use Remove from licence.":
+      "Ponowne zalogowanie znów zajmuje miejsce, o ile jakieś jest wolne. Aby zablokować dostęp, należy usunąć tę osobę z licencji.",
+    "Copy the name ##person": "Kopiuj imię i nazwisko",
+    "Copy the email address": "Kopiuj adres e-mail",
+    "Show the team": "Pokaż zespół",
     /* A change of team leader the team still waits on: the tile's mark, the bubble's line and its one act; the copywriter's. */
     "Changing leader": "Zmiana lidera",
     "Waiting for {NEW} to take the team over.": "Zespół czeka na przejęcie. Nowy lider zespołu: {NEW}.",
@@ -4037,7 +4699,7 @@
     "your own copy": "własna kopia",
     "Yours: what you publish, and to which teams": "Własne: co publikuje to Studio i dla jakich zespołów",
     "A team you are a member of": "Zespół, do którego należy to Studio",
-    "{LEAD}'s team ##zone": "Zespół, który prowadzi {LEAD}",
+    "{LEAD}'s team ##zone": "Zespół: {LEAD}",
     "waiting for the team leader to accept this Studio": "oczekuje na przyjęcie przez lidera zespołu",
     "revisions arrive": "wydania docierają",
     "not verified: not signed by the team leader known here": "bez potwierdzenia: brak podpisu znanego tu lidera zespołu",
@@ -4062,16 +4724,19 @@
     "Draft": "Szkic",
     "as published": "bez zmian",
     "edits not published: {N}": "nieopublikowane edycje: {N}",
-    "all clear": "wszystko w porządku",
-    "to look at: {N}": "do sprawdzenia: {N}",
+    /* The Library's Findings cell: none, or the count after the word in every form, the designer's words. */
+    "{COUNT} finding ##cell": "Usterki: {COUNT}",
+    "{COUNT} findings ##cell": "Usterki: {COUNT}",
     "Reaches": "Trafia do",
     "nobody yet": "jeszcze do nikogo",
+    "not published": "nieopublikowany",
+    "reaches: {TEAMS}": "trafia do: {TEAMS}",
+    "reaches nobody yet": "nie trafia jeszcze do nikogo",
     "Last edited": "Ostatnia zmiana",
     "Teams": "Zespoły",
     "This Studio leads no team yet.": "To Studio nie prowadzi jeszcze żadnego zespołu.",
     "No catalog is open": "Żaden katalog nie jest otwarty",
     "Make a catalog": "Utwórz katalog",
-    "Goes to {TEAM}": "Trafia do zespołu {TEAM}",
     "Rename the team": "Zmiana nazwy zespołu",
     "Team name": "Nazwa zespołu",
     "A team's name needs at least one letter. Nothing was changed.": "Nazwa zespołu musi mieć co najmniej jedną literę. Nic nie zostało zmienione.",
@@ -4082,8 +4747,10 @@
     "A team's name has at most two accents on one letter, and none standing alone. Nothing was changed.": "Nazwa zespołu ma najwyżej dwa znaki diakrytyczne na jednej literze i żadnego osobno. Nic nie zostało zmienione.",
     "A team's name needs at least one letter or digit. Nothing was changed.": "Nazwa zespołu musi mieć co najmniej jedną literę lub cyfrę. Nic nie zostało zmienione.",
     "What the team receives": "Co otrzymuje zespół",
-    "This computer cannot keep a key sealed for this account, so no request to join was sent.":
-      "Ten komputer nie może przechowywać klucza zapieczętowanego dla tego konta, więc nie wysłano prośby o dołączenie.",
+    "Asking to join a team needs a keyring, and none is open on this computer, so no request was sent. Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Studio, makes it available.":
+      "Prośba o dołączenie do zespołu wymaga magazynu kluczy, a na tym komputerze żaden nie jest otwarty, więc jej nie wysłano. Po zainstalowaniu lub odblokowaniu GNOME Keyring albo Portfela KDE i ponownym otwarciu programu będzie to możliwe.",
+    "No request to join was sent: Windows could not seal a key for this account. Signing out of Windows and back in, then reopening Etiuda Studio, may clear this.":
+      "Nie wysłano prośby o dołączenie: system Windows nie mógł zapieczętować klucza dla tego konta. Pomóc może wylogowanie z systemu Windows, ponowne zalogowanie i ponowne otwarcie programu.",
     "This Studio's member key is the same as its signing key, so no request to join was sent.":
       "Klucz członka zespołu jest w tym Studiu taki sam jak klucz podpisu, więc nie wysłano prośby o dołączenie.",
     "This Studio is not a team member on any team.":
@@ -4108,7 +4775,7 @@
     "Etiuda's service no longer holds the team's copy. Only the team leader can renew the licence.":
       "Usługa Etiudy nie przechowuje już kopii zespołu. Licencję może odnowić tylko lider zespołu.",
     "No new revision reaches this Studio until the team leader renews the licence.":
-      "Do tego Studia nie dotrze nowa wersja, dopóki lider zespołu nie odnowi licencji.",
+      "Do tego Studia nie dotrze nowe wydanie, dopóki lider zespołu nie odnowi licencji.",
     "On this network the team's updates arrive about once a minute, not live.":
       "W tej sieci aktualizacje zespołu docierają mniej więcej co minutę, a nie na bieżąco.",
     "This network blocks the live connection. Studio checks for updates about once a minute instead.":
@@ -4117,16 +4784,15 @@
     "The team works until {DATE}.": "Zespół działa do {DATE}.",
     "The team's copy is kept until {DATE}.": "Kopia zespołu jest przechowywana do {DATE}.",
     "This team has ended. Its members were moved to another team leader.":
-      "Ten zespół został zakończony. Jego członków przeniesiono do innego lidera zespołu.",
+      "Ten zespół został rozwiązany. Jego członków przeniesiono do innego lidera zespołu.",
     "Out of reach from here": "Poza zasięgiem",
     "This Studio is no longer on the team.": "To Studio nie jest już członkiem zespołu.",
     "The team leader declined this Studio's request to join.": "Prośba tego Studia o dołączenie została odrzucona przez lidera zespołu.",
     /* Its second sentence is a placeholder awaiting the copywriter's final words. */
+    "This team uses a service this Etiuda Studio does not support, so this Studio no longer receives its updates. Leave the team.":
+      "Ten zespół korzysta z usługi, której to Etiuda Studio nie obsługuje, więc Studio nie otrzymuje już aktualizacji zespołu. Należy opuścić zespół.",
     "{TEAM} uses a service this Etiuda Studio does not support, so this Studio no longer receives its updates. Leave the team.":
-      "{TEAM} korzysta z usługi, której to Etiuda Studio nie obsługuje, więc Studio nie otrzymuje już aktualizacji zespołu. Należy opuścić zespół.",
-    "{LEAD}'s team": "Zespół osoby {LEAD}",
-    /* A team's default name until it is renamed; {FIRST} is its leader's first name, in Polish in the genitive (the owner's words). */
-    "{FIRST}'s team": "Zespół {FIRST}",
+      "Zespół {TEAM} korzysta z usługi, której to Etiuda Studio nie obsługuje, więc Studio nie otrzymuje już aktualizacji zespołu. Należy opuścić zespół.",
     "{TITLE}, rev {R}": "{TITLE}, wer.\u00a0{R}",
     "Leave the team": "Opuść zespół",
     "Leave the team?": "Opuścić zespół?",
@@ -4148,25 +4814,40 @@
     "One of the people chosen no longer holds a seat on this licence, so nothing was changed.":
       "Jedna z wybranych osób nie ma już miejsca w tej licencji, więc nic nie zostało zmienione.",
     "waiting for a free seat": "czeka na wolne miejsce",
+    /* ONE SEARCH BAR IN EVERY TAB: the designer's words from her sheet of 15 December, each tab's placeholder and its empty line, and
+       the two headings of Administration's found page from her frames. The eraser's title is the desk's own pair, checked with
+           grep -o '"Clear search text":"[^"]*"' engine/pinned/src/modules/ui-lang.js */
+    "Search team members": "Szukaj członków zespołu",
+    "Search people and teams": "Szukaj osób i zespołów",
+    "Search maintenance": "Szukaj w Konserwacji",
+    "No search on this page": "Na tej stronie nie ma wyszukiwania",
+    "No catalog matches this search.": "Żaden katalog nie pasuje do tego wyszukiwania.",
+    "No team member matches this search.": "Żaden członek zespołu nie pasuje do tego wyszukiwania.",
+    "No person or team matches this search.": "Żadna osoba ani zespół nie pasuje do tego wyszukiwania.",
+    "Nothing in Maintenance matches this search.": "Nic w Konserwacji nie pasuje do tego wyszukiwania.",
+    "People": "Osoby",
+    "Clear search text": "Wyczyść tekst wyszukiwania",
   };
 
   /* THE FEW FORM, for 2 to 4 and not 12 to 14, keyed by the English plural it belongs to. A noun
      whose few and many forms are the same word still has a row here, so that every counted noun
      is read the same way. */
   const PL_FEW = {
+    "{N} other changes": "inne zmiany:\u00a0{N}",
     "{N} days ago": "{N} dni temu",
     "{N} weeks ago": "{N} tygodnie temu",
     "{N} months ago": "{N} miesiące temu",
     "{N} years ago": "{N} lata temu",
     "{N} revs": "{N} wersje",
-    "{N} files": "{N} pliki",
-    "{N} cards": "{N} karty",
+    "{N} replies": "{N} odpowiedzi",
     "{N} parts": "{N} części",
     "{N} places": "{N} miejsca",
-    "{N} cards ticked": "{N} zaznaczone karty",
+    "{N} replies selected": "{N} zaznaczone odpowiedzi",
+    /* The designer's words for Scenarios and Categories: the same in every form, the count last. */
+    "{N} scenarios selected": "Zaznaczone sytuacje:\u00a0{N}",
+    "{N} categories selected": "Zaznaczone kategorie:\u00a0{N}",
     "{N} errors": "{N} błędy",
     "{N} warnings": "{N} ostrzeżenia",
-    "{N} suggestions": "{N} podpowiedzi",
     /* The copywriter's pass. Kategorii and intencji are the same word in the genitive plural
        as in the singular genitive, which is correct and looks like a mistake; the few forms are
        kategorie and intencje, so both are written down and nothing is tidied away later. */
@@ -4174,21 +4855,21 @@
     "{N} columns": "{N} kolumny",
     "{N} uses": "{N} użycia",
     "{N} categories": "{N} kategorie",
-    "{N} intents": "{N} intencje",
+    "{N} scenarios": "{N} sytuacje",
     "{N} changes": "{N} zmiany",
     "{N} problems": "{N} problemy",
     "{N} unexpected differences": "{N} nieoczekiwane różnice",
     "{N} pairs": "{N} pary",
     "{N} cells": "{N} komórki",
     "{N} times": "{N} razy",
-    "{N} more cards": "{N} kolejne karty",
+    "{N} more replies": "{N} kolejne odpowiedzi",
     /* The text import's own two (602). */
     "{N} asks": "{N} zapytania",
     "{N} characters": "{N} znaki",
     /* The project's settings (579). Wydanie is neuter, so the few form is zachowane wydania. */
     "{N} revisions kept": "{N} zachowane wydania",
     /* The review's four that had none (polish 03, item 7). */
-    "{N} new cards": "{N} nowe karty",
+    "{N} new replies": "{N} nowe odpowiedzi",
     "{N} labels": "{N} etykiety",
     "{N} removals": "{N} usunięcia",
     "{N} catalog fields": "{N} pola katalogu",
@@ -4198,18 +4879,16 @@
     /* The month, in sentences (board 862), the copywriter's few form of M13; M5's is a frame of its own (" ##few"). */
     "{N} more paths on the map": "{N} kolejne ścieżki na mapie",
     /* By kind (board 862). */
-    "{N} findings": "{N} uwagi",
-    "{N} kinds": "{N} rodzajach",
+    "{N} findings": "{N} usterki",
     /* Since the last edition (board 862). */
     "{N} words": "{N} słowa",
     /* the press */
-    "{N} cards changed": "{N} karty zmienione",
-    "{N} cards retired": "{N} karty wycofane",
-    "{N} cards as in rev {REV}": "{N} karty jak w wer. {REV}",
-    "{N} cards go out in rev {REV}": "{N} karty wychodzą w wer. {REV}",
-    "{N} cards, every one new": "{N} karty, wszystkie nowe",
-    "{N} team members admitted read this folder.": "Przyjęci członkowie zespołu czytający ten folder:\u00a0{N}.",
-    "{N} team members": "członkowie:\u00a0{N}",
+    "{N} replies changed": "{N} odpowiedzi zmienione",
+    "{N} replies retired": "{N} odpowiedzi wycofane",
+    "{N} replies as in rev {REV}": "{N} odpowiedzi jak w wer. {REV}",
+    "{N} replies go out in rev {REV}": "{N} odpowiedzi wychodzą w wer. {REV}",
+    "{N} replies, every one new": "{N} odpowiedzi, wszystkie nowe",
+    "{N} computers that have reported": "komputery, które przysłały dane:\u00a0{N}",
     "{N} more are named and not admitted yet.": "{N} kolejne są nazwane, ale jeszcze nieprzyjęte.",
   };
 
@@ -4371,6 +5050,8 @@
 
   let lang = "en";
   let forced = false;
+  /* how deep in STUDIO_T.bound() the painting is */
+  let binding = 0;
 
   /* WHICH SCREEN IS BEING PAINTED, and it is a single value rather than a stack because every
      painter in ui/app.js declares its own before it writes anything. The default is the chrome:
@@ -4396,15 +5077,16 @@
     return formOf(n) === "few" && PL_FEW[many] ? PL_FEW[many] : (TWIN(many) ? PL[many] : many);
   }
 
-  /* A TEAM STILL ON ITS DEFAULT NAME, IN POLISH: right after a form of "zespół" ("do zespołu {TEAM}") {TEAM} is the first name in the
-     genitive alone, so the word is not said twice; anywhere else, a label after a colon included, it is the whole default name. A
-     name typed with Rename is never registered here, so it always stands whole. */
-  const TEAM_SHORT = new Map();
-  const AFTER_ZESP = /(zesp\p{L}*) \{TEAM\}/giu;
-  function teamShortened(s, vars) {
-    const v = vars && Object.prototype.hasOwnProperty.call(vars, "TEAM") ? String(vars.TEAM) : "";
-    if (!v || !TEAM_SHORT.has(v)) return [s, vars];
-    return [String(s).replace(AFTER_ZESP, "$1 {TEAM_ZESP}"), Object.assign({}, vars, { TEAM_ZESP: TEAM_SHORT.get(v) })]; /* plant:team-zesp */
+  /* A TEAM STILL ON ITS DEFAULT NAME, IN POLISH: inside a sentence, which says "zespół" itself, it is its leader's full name alone in
+     quotation marks; opening a label ("{TEAM}. Komputery: {N}") it stands whole. A name typed with Rename is never registered here, so
+     it goes in as typed. */
+  const TEAM_LEADS = new Map();
+  const teamSlot = (name) => (TEAM_LEADS.has(name) ? PL["{PERSON}'s team ##slot"].replace("{PERSON}", () => TEAM_LEADS.get(name)) : name); /* plant:team-zesp */
+  function teamSaid(s, vars) {
+    if (!vars || !TEAM_LEADS.size) return vars;
+    const out = Object.assign({}, vars);
+    for (const k of ["TEAM", "TO", "FROM"]) if (typeof out[k] === "string" && !(k === "TEAM" && /^\{TEAM\}(\.| ·)/.test(s))) out[k] = teamSlot(out[k]);
+    return out;
   }
 
   window.STUDIO_T = {
@@ -4414,16 +5096,23 @@
       const polish = pl() && TWIN(en);
       const s = polish ? PL[en] : String(en).replace(CTX, "");
       if (false) return s; /* plant:frames-count */
-      if (polish) { const [s2, v2] = teamShortened(s, vars); return fill(s2, v2); }
+      if (polish) {
+        const frame = binding ? bindShort(s) : s; /* plant:pl-bind-frame */
+        return fill(frame, teamSaid(s, vars)); /* plant:pl-bind-values */
+      }
       return fill(s, vars);
     },
 
-    /* teamDefault("Zespół Anny", "Anny"): a team's drawn Polish default and the genitive first name it is shortened to after
-       "zespół" (TEAM_SHORT). */
-    teamDefault(full, short) { if (full && short) TEAM_SHORT.set(String(full), String(short)); },
+    /* teamDefault("Zespół: Anna Nowak", "Anna Nowak"): a team's drawn default and the leader a Polish sentence names it by (TEAM_LEADS);
+       teamSlot gives a drawn name as such a sentence takes it, for a list of several. */
+    teamDefault(full, person) { if (full && person) TEAM_LEADS.set(String(full), String(person)); },
+    teamSlot(name) { return pl() ? teamSlot(String(name)) : String(name); },
 
     /* C(n, "{N} card", "{N} cards") - a counted noun, the engine's signature, its number bound
        to the noun by a no-break space in every language. */
+    /* N(4000206): a number grouped in thousands as the language spoken on this screen groups it, "4,000,206" or "4 000 206". */
+    N(n) { try { return new Intl.NumberFormat(pl() ? "pl-PL" : "en-GB").format(n); } catch (_) { return String(n); } },
+
     C(n, one, many) {
       return String(countForm(n, one, many)).replace("{N} ", String(n) + NB)
         .replace("{N}", String(n));
@@ -4470,5 +5159,40 @@
     force(l) { lang = (l === "pl" ? "pl" : "en"); forced = true; return lang; },
 
     lang() { return lang; },
+
+    /* bind(html, l): in Polish a one-letter word (a, i, o, u, w, z, either case) never ends a line, so the space after it becomes a
+       no-break space. `l` is the text's language, else the one spoken on this screen; any other language, and text already bound,
+       comes back unchanged. Tags are never touched. For a frame alone: a render point binds through bound(), never its finished html. */
+    bind(html, l) {
+      return (l === undefined ? pl() : l === "pl") ? bindShort(html) : html;
+    },
+
+    /* bound(draw): what draw() returns, every Polish frame T gives it meanwhile bound before its values go in, so a name, a code or
+       a catalog's words copied from a bubble, a note or a field hint carry the spaces they were given. Never the table. */
+    bound(draw) {
+      binding++;
+      try { return draw(); } finally { binding--; }
+    },
   };
+
+  /* The text between the tags read as one run, a tag that breaks a line read as a line break: a letter after a space, a bracket or
+     an opening quote, followed by one space and a word, gives that space up, whichever piece of text it stands in. */
+  /* What a field, a script or a style holds is never text to bind: a field's words are the person's own. */
+  const SHORT = /^[aiouwzAIOUWZ]$/, SHORT_AFTER = /^[\s(„“"'«[]$/, LINE_TAG = /^<\/?(br|p|div|li|h[1-6])\b/i, RAW_TAG = /^<(\/?)(textarea|script|style)\b/i;
+  function bindShort(html) {
+    const parts = String(html == null ? "" : html).split(/(<[^>]*>)/), at = [];
+    let raw = false;
+    parts.forEach((p, i) => {
+      if (i % 2) { const r = RAW_TAG.exec(p); if (r) raw = !r[1]; if (LINE_TAG.test(p) || r) at.push(null); return; }
+      if (raw) { at.push(null); return; }
+      for (let k = 0; k < p.length; k++) at.push([i, k]);
+    });
+    const ch = (n) => (n < 0 || n >= at.length ? "" : at[n] ? parts[at[n][0]].charAt(at[n][1]) : "\n");
+    const swap = [];
+    for (let n = 0; n < at.length; n++) {
+      if (SHORT.test(ch(n)) && (n === 0 || SHORT_AFTER.test(ch(n - 1))) && ch(n + 1) === " " && /\S/.test(ch(n + 2))) swap.push(at[n + 1]); /* plant:pl-bind */
+    }
+    swap.forEach(([i, k]) => { parts[i] = parts[i].slice(0, k) + " " + parts[i].slice(k + 1); });
+    return parts.join("");
+  }
 })();

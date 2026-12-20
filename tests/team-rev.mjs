@@ -6,7 +6,7 @@
  * 0 and a new epoch counting on, and `channel`, the folder unless withChannel names a relay, whose ring then rides inside
  * the signed file; a channel a desk would not read is refused and nothing is written. What it writes reads whole by the
  * pinned engine's team reader and by the pinned desk's own teamWhole, sliced from its shell. A file of this Studio's own
- * team put back on the share below the floor kept for it at that epoch is refused by heldTeam and said, by the Desks
+ * team put back below the floor kept for it at that epoch is refused by heldTeam and said, by the Desks
  * screen's facts and by the switch, and nothing is written over it; the floor outlives the process that kept it. A file
  * whose epoch is below the kept floor is older in the same way, the key number named as below, and a file at the floor's
  * epoch or above is read as today. A plant that puts the old comparison back turns that leg red, and the file comes back
@@ -34,7 +34,8 @@ import { writeSpan } from "../src/stats.mjs";
 import { writeWhole } from "../src/whole-write.cjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { seatEnv } from "./seated.mjs";
-import { olderFolderTeam } from "./older-folder-team.mjs"; /* the folder team is made by the fixture, not by Studio (the folder team's removal) */
+import { dropEntry } from "./cache-drop.mjs";
+import { ON_RELAY, EMPTY_RING, relayTeamAt } from "./relay-team.mjs";
 
 const nodeRequire = createRequire(import.meta.url);
 
@@ -48,7 +49,7 @@ let before = null;
 const ONLY = process.env.TEAM_REV_ONLY === "1";
 const SCRATCH = path.join(ROOT, "scratch", ONLY ? "team-rev-plant" : "team-rev");
 /* The child skips the checkout check, so its tally stays 20. */
-const EXPECTED = ONLY ? 33 : 34;
+const EXPECTED = ONLY ? 34 : 35;
 const NL = String.fromCharCode(10);
 const PASS = "a passphrase for the lead's key in this gate";
 
@@ -86,7 +87,7 @@ async function epochBelowFloor(T, dir, keyAt, lead, open) {
   const file = path.join(dir, "etiuda-team.json");
   const sign = async (epoch, rev) => {
     const doc = { format: 1, kind: "etiuda-team", id, catalogs: ["lamp-board"],
-      lead, sealed: false, exportsSealed: false, epoch, roster: [], rev, channel: { kind: "folder" } };
+      lead, sealed: false, exportsSealed: false, epoch, roster: [], rev, channel: ON_RELAY, ring: EMPTY_RING };
     fs.writeFileSync(file, JSON.stringify(await signDocument(doc, { privateKey: open.privateKey, keyId: open.keyId }), null, 1) + NL);
   };
   await sign(2, 3);
@@ -99,7 +100,7 @@ async function epochBelowFloor(T, dir, keyAt, lead, open) {
   const floorAfter = T.revFloor(keyAt, id, lead.public);
   const said = low.reason.indexOf("key number 1, below 2 at rev 4") >= 0
     && low.reason.indexOf("for team " + id) >= 0
-    && low.reason.indexOf("put back on the share and nothing in it is used") >= 0;
+    && low.reason.indexOf("so it was put back and nothing in it is used") >= 0;
   await sign(2, 3);
   const atFloor = await T.heldTeam(dir, { key: keyAt });
   await sign(3, 1);
@@ -582,7 +583,16 @@ async function loadShellHelper(ud) {
     return load.apply(this, arguments);
   };
 
-  delete nodeRequire.cache[main];
+  /* The relay opens a session to the lead it is asked by and answers nothing else, so a handover goes on at the team file. */
+  const wire = nodeRequire(path.join(ROOT, "src", "wire.cjs")), asWired = wire.relayRequest;
+  wire.relayRequest = async (method, url) => {
+    const json = (status, body) => ({ status, bytes: Buffer.from(JSON.stringify(body)), header: () => null });
+    if (String(url).endsWith("/hello")) return json(200, { challenge: "ab".repeat(16), until: Date.now() + 300000 });
+    if (String(url).endsWith("/session")) return json(200, { session: "cd".repeat(32) });
+    return json(503, { error: "stand-in" });
+  };
+
+  dropEntry(main);
   const mod = nodeRequire(main);
 
   got.event = { senderFrame: { parent: null, url: pathToFileURL(ui).href }, sender: got.windows[0] && got.windows[0].webContents };
@@ -597,7 +607,8 @@ async function loadShellHelper(ud) {
 
   const cleanup = () => {
     Module._load = load;
-    delete nodeRequire.cache[main];
+    wire.relayRequest = asWired;
+    dropEntry(main);
     for (const k of Object.keys(was)) {
       if (was[k] === undefined) delete process.env[k];
       else process.env[k] = was[k];
@@ -671,8 +682,8 @@ async function runTeamRev(argv) {
   /* ---- 1. what writeTeam writes ------------------------------------------------------------------------------------ */
   let teamId = "";
   await leg("tr1a writeTeam signs rev 1 on a new team and one higher at each write after, a new epoch counting on, with the"
-    + " folder's channel and no ring (red where no rev or channel is written)", async () => {
-    await write(T.newTeam({ catalogs: ["lamp-board"], lead: LEAD }));
+    + " team's relay and its ring (red where no rev or channel is written)", async () => {
+    await write(T.withChannel(T.newTeam({ catalogs: ["lamp-board"], lead: LEAD }), RELAY, RING));
     const one = onShare();
     teamId = one.id;
     await write(T.withExportsSealed(await held(), true));
@@ -683,17 +694,17 @@ async function runTeamRev(argv) {
     process.stdout.write("       revs " + [one.rev, two.rev, three.rev].join(",") + ", epochs " + [one.epoch, two.epoch, three.epoch].join(",")
       + ", channel " + JSON.stringify(three.channel) + NL);
     return one.rev === 1 && two.rev === 2 && three.rev === 3 && three.epoch === 2
-      && [one, two, three].every(d => JSON.stringify(d.channel) === JSON.stringify({ kind: "folder" }) && d.ring === undefined);
+      && [one, two, three].every(d => JSON.stringify(d.channel) === JSON.stringify(RELAY) && JSON.stringify(d.ring) === JSON.stringify(RING));
   });
 
   const legacyAt = path.join(SCRATCH, "legacy");
   fs.mkdirSync(legacyAt, { recursive: true });
   let legacyBytes = "";
-  await leg("tr1b a team file written before revisions counts as rev 0: it is held as before, and the write that replaces"
+  await leg("tr1b a team file with no rev counts as rev 0: it is held, and the write that replaces"
     + " it signs rev 1 (red where the old file's absence of a rev is not read as 0)", async () => {
     const open = unlockKey(readKeyFile(keyAt), PASS);
     const doc = { format: 1, kind: "etiuda-team", id: "t-" + crypto.randomBytes(8).toString("hex"), catalogs: ["lamp-board"],
-      lead: LEAD, sealed: false, exportsSealed: false, epoch: 1, roster: [] };
+      lead: LEAD, sealed: false, exportsSealed: false, epoch: 1, roster: [], channel: RELAY, ring: RING };
     legacyBytes = JSON.stringify(await signDocument(doc, { privateKey: open.privateKey, keyId: open.keyId }), null, 1) + NL;
     fs.writeFileSync(path.join(legacyAt, "etiuda-team.json"), legacyBytes);
     const h = await T.heldTeam(legacyAt, { key: keyAt });
@@ -703,8 +714,8 @@ async function runTeamRev(argv) {
   });
 
   let relayBytes = "";
-  await leg("tr1c withChannel names a relay by its id and https address and the ring rides inside the signed file; back on"
-    + " the folder the ring goes; a channel a desk would not read, or a relay with no ring, is refused and nothing is written",
+  await leg("tr1c withChannel names a relay by its id and https address and the ring rides inside the signed file, kept"
+    + " where no other is given; a channel a desk would not read, or a relay with no ring, is refused and nothing is written",
     async () => {
     await write(T.withChannel(await held(), RELAY, RING));
     relayBytes = fs.readFileSync(teamAt, "utf8");
@@ -713,17 +724,17 @@ async function runTeamRev(argv) {
     const refusals = [];
     for (const bad of [{ kind: "relay", rt: RT, url: "http://relay.lamp.test/relay/v1" }, { kind: "relay", rt: "x", url: RELAY.url },
       { kind: "pigeon" }]) refusals.push(await throwsOn(async () => write(T.withChannel(await held(), bad, RING))));
-    refusals.push(await throwsOn(async () => write(T.withChannel(T.withChannel(await held(), { kind: "folder" }), RELAY))));
+    refusals.push(await throwsOn(async () => write(T.withChannel(T.newTeam({ catalogs: ["lamp-board"], lead: LEAD }), RELAY))));
     const unchanged = sha(teamAt) === before;
-    await write(T.withChannel(await held(), { kind: "folder" }));
+    await write(T.withChannel(await held(), RELAY));
     const back = onShare();
     process.stdout.write("       relay rev " + relay.rev + ", back rev " + back.rev + ", refusals " + refusals.filter(Boolean).length + NL);
     return JSON.stringify(relay.channel) === JSON.stringify(RELAY) && JSON.stringify(relay.ring) === JSON.stringify(RING)
       && refusals.every(r => /channel|ring/.test(r)) && unchanged
-      && JSON.stringify(back.channel) === JSON.stringify({ kind: "folder" }) && back.ring === undefined && back.rev === relay.rev + 1;
+      && JSON.stringify(back.channel) === JSON.stringify(RELAY) && JSON.stringify(back.ring) === JSON.stringify(RING) && back.rev === relay.rev + 1;
   });
 
-  await leg("tr1d what writeTeam writes, its rev and channel on the folder and on the relay, reads whole by the pinned engine's"
+  await leg("tr1d what writeTeam writes, its rev, channel and ring, reads whole by the pinned engine's"
     + " team reader with no problem, keeps rev, channel and ring as written, verifies under the lead's key, and is whole to the"
     + " pinned desk's own teamWhole", async () => {
     const whole = deskWhole();
@@ -739,7 +750,33 @@ async function runTeamRev(argv) {
     return await ok(fs.readFileSync(teamAt, "utf8")) && await ok(relayBytes) && whole(tampered) === false;
   });
 
-  /* ---- 2. an older file of this Studio's own team put back on the share ------------------------------------------------ */
+  await leg("tr1e a file that names no channel, or any kind but a relay, is no team file: signed whole by this Studio's own key it is read, held and"
+    + " taken as a kept copy by nothing, and writeTeam signs no team that names no relay (red where a folder's file is read or signed)", async () => {
+    const open = unlockKey(readKeyFile(keyAt), PASS), seen = [];
+    for (const channel of [undefined, { kind: "folder" }, { kind: "pigeon" }, RELAY]) {
+      const at = path.join(SCRATCH, "channel-" + (channel ? channel.kind : "none"));
+      fs.mkdirSync(at, { recursive: true });
+      const doc = { format: 1, kind: "etiuda-team", id: "t-" + crypto.randomBytes(8).toString("hex"), catalogs: ["lamp-board"],
+        lead: LEAD, sealed: true, exportsSealed: false, epoch: 1, roster: [], rev: 1 };
+      if (channel) doc.channel = channel;
+      if (channel === RELAY) doc.ring = RING;
+      const signed = await signDocument(doc, { privateKey: open.privateKey, keyId: open.keyId });
+      fs.writeFileSync(path.join(at, "etiuda-team.json"), JSON.stringify(signed, null, 1) + NL);
+      const read = await T.readTeam(at), h = await T.heldTeam(at, { key: keyAt }), copy = await T.heldCopy(signed, { key: keyAt });
+      seen.push([!!read.team, !!h.team, !!copy.team].join());
+    }
+    const at = path.join(SCRATCH, "channel-unsaid");
+    fs.mkdirSync(at, { recursive: true });
+    const fresh = T.newTeam({ catalogs: ["lamp-board"], lead: LEAD });
+    const unsaid = await throwsOn(() => T.writeTeam(at, fresh, { key: keyAt, passphrase: PASS }));
+    const folder = await throwsOn(async () => T.writeTeam(at, T.withChannel(fresh, { kind: "folder" }), { key: keyAt, passphrase: PASS }));
+    process.stdout.write("       read, held, copy for none, folder, pigeon and relay: " + seen.join(" | ") + "; unsaid " + JSON.stringify(unsaid.slice(0, 80))
+      + ", folder " + JSON.stringify(folder.slice(0, 80)) + NL);
+    return seen.join("|") === "false,false,false|false,false,false|false,false,false|true,true,true"
+      && /channel/.test(unsaid) && /channel/.test(folder) && !fs.existsSync(path.join(at, "etiuda-team.json"));
+  });
+
+  /* ---- 2. an older file of this Studio's own team put back ------------------------------------------------ */
   const projects = path.join(SCRATCH, "projects");
   fs.mkdirSync(projects, { recursive: true });
   const dir = (await S.newProject(projects, "Team rev", [{ code: "en", name: "English" }])).dir;
@@ -759,15 +796,13 @@ async function runTeamRev(argv) {
     return olderRev < newerRev && h.team === null && h.older === true
       && h.reason.indexOf("rev " + olderRev + ", below " + newerRev + " at key number " + epoch) >= 0;
   });
-  await leg("tr2b the Desks screen's facts say the folder's file is older, not another lead's, and the switch, Sealed, Plain"
-    + " or a new team, writes nothing over it and says why (red where it is taken for another lead's or written over)",
+  await leg("tr2b the Desks screen's facts say the folder's file is older, not another lead's, and the switch, Sealed or Plain,"
+    + " writes nothing over it and says why (red where it is taken for another lead's or written over)",
     async () => {
     const f = await S.teamFacts(dir, { key: keyAt });
     const before = sha(teamAt), said = [];
     said.push(await throwsOn(() => S.setTeamSealed(dir, true, { key: keyAt, passphrase: PASS })));
     said.push(await throwsOn(() => S.setTeamSealed(dir, false, { key: keyAt, passphrase: PASS })));
-    said.push(await throwsOn(() => S.setTeamSealed(dir, true, { key: keyAt, passphrase: PASS, fresh: true,
-      teamId: "t-" + crypto.randomBytes(8).toString("hex") })));
     process.stdout.write("       facts " + f.file + ", " + JSON.stringify(said[0].slice(0, 120)) + NL);
     return f.file === "older" && /older/.test(f.reason) && said.every(s => /is older than one this Studio has already seen/.test(s))
       && sha(teamAt) === before;
@@ -808,8 +843,7 @@ async function runTeamRev(argv) {
     process.stdout.write("       kept rev " + kept.rev + ", floor " + JSON.stringify(floor) + ", said " + JSON.stringify(said.slice(0, 100)) + NL);
     return !!floor && kept.rev < floor.rev && kept.epoch === floor.epoch && !!copy.team && !!direct && direct.older === true
       && /nothing was written/.test(direct.message)
-      /* Through the switch the kept copy of a team at a folder is refused before the floor is asked (was: the older sentence, said by writeTeam; tr2g holds that on the relay). */
-      && /makes a team on the Etiuda relay, not in a shared folder/.test(said)
+      && /is older than one this Studio has already seen, so it is left as it is/.test(said)
       && !fs.existsSync(teamAt) && JSON.stringify(T.revFloor(keyAt, teamId, LEAD.public)) === JSON.stringify(floor);
   });
 
@@ -820,7 +854,7 @@ async function runTeamRev(argv) {
     const open = unlockKey(readKeyFile(keyAt), PASS), said = [];
     for (const rev of [1.5, "4", -1]) {
       const doc = { format: 1, kind: "etiuda-team", id: "t-" + crypto.randomBytes(8).toString("hex"), catalogs: ["lamp-board"],
-        lead: LEAD, sealed: false, exportsSealed: false, epoch: 1, roster: [], rev, channel: { kind: "folder" } };
+        lead: LEAD, sealed: false, exportsSealed: false, epoch: 1, roster: [], rev, channel: ON_RELAY, ring: EMPTY_RING };
       fs.writeFileSync(path.join(at, "etiuda-team.json"),
         JSON.stringify(await signDocument(doc, { privateKey: open.privateKey, keyId: open.keyId }), null, 1) + NL);
       const read = await T.readTeam(at), h = await T.heldTeam(at, { key: keyAt });
@@ -863,7 +897,7 @@ async function runTeamRev(argv) {
     const d = (await S.newProject(path.join(sceneRoot, "projects"), "Floor scene", [{ code: "en", name: "English" }])).dir;
     S.setPublishFolder(d, sceneShare);
     const tid = "t-" + crypto.randomBytes(8).toString("hex");
-    const one = JSON.parse(JSON.stringify((await olderFolderTeam(d, { key: keyAt, passphrase: PASS, teamId: tid, relay: true })).written));
+    const one = JSON.parse(JSON.stringify((await relayTeamAt(d, { key: keyAt, passphrase: PASS, teamId: tid })).written));
     const next = await T.newEpoch((await T.heldTeam(sceneShare, { key: keyAt })).team, { key: keyAt });
     await T.writeTeam(sceneShare, next.team, { key: keyAt, passphrase: PASS });
     const two = readJson(sceneAt), floor = T.revFloor(keyAt, tid, LEAD.public);
@@ -909,7 +943,7 @@ async function runTeamRev(argv) {
   });
 
   /* BOARD 931 CONDITION (6), Studio's half: a lead-signed file at a newer epoch with no rev raises the floor to that epoch at
-     rev 0 and does not delete it, so the old epoch's file put back on the share is still older. */
+     rev 0 and does not delete it, so the old epoch's file put back is still older. */
   await leg("tr2j a floor at epoch 1 rev 3, then the lead's file at epoch 2 with no rev, then the old epoch 1 file put back on the"
     + " share: the floor is raised to epoch 2 at rev 0, not deleted, so heldTeam refuses the old file as older and writeTeam handed it"
     + " signs nothing; a later file at epoch 2 with a rev raises the floor as before (red where the floor is deleted)", async () => {
@@ -919,8 +953,8 @@ async function runTeamRev(argv) {
     const file = path.join(at, "etiuda-team.json");
     const sign = async (epoch, rev) => {
       const doc = { format: 1, kind: "etiuda-team", id, catalogs: ["lamp-board"], lead: LEAD, sealed: false, exportsSealed: false,
-        epoch, roster: [] };
-      if (rev !== undefined) { doc.rev = rev; doc.channel = { kind: "folder" }; }
+        epoch, roster: [], channel: ON_RELAY, ring: EMPTY_RING };
+      if (rev !== undefined) doc.rev = rev;
       const signed = await signDocument(doc, { privateKey: open.privateKey, keyId: open.keyId });
       fs.writeFileSync(file, JSON.stringify(signed, null, 1) + NL);
       return signed;
@@ -946,7 +980,7 @@ async function runTeamRev(argv) {
       && !!later.team && later.team.rev === 1 && JSON.stringify(floorLater) === JSON.stringify({ epoch: 2, rev: 1 });
   });
 
-  await leg("tr3a leg a: a handover on a folder team: the team file carries one genuine step and the new lead, epoch unchanged, rev raised, engine's handedTo accepts it, and ring gains new key entry beside old entry", async () => {
+  await leg("tr3a leg a: a handover: the team file carries one genuine step and the new lead, epoch unchanged, rev raised, engine's handedTo accepts it, and ring gains new key entry beside old entry", async () => {
     const dir = path.join(SCRATCH, "folder-handover");
     fs.mkdirSync(dir, { recursive: true });
     const oldKeyDoc = await makeKeyFile({ passphrase: PASS });
@@ -959,7 +993,7 @@ async function runTeamRev(argv) {
     const newOpen = unlockKey(readKeyFile(newKeyPath), PASS);
     const teamId = "t-" + crypto.randomBytes(8).toString("hex");
     const catId = "handover-cat";
-    const team0 = T.newTeam({ id: teamId, catalogs: [catId], lead: { keyId: oldOpen.keyId, public: oldOpen.public }, sealed: true, exportsSealed: false });
+    const team0 = T.withChannel(T.newTeam({ id: teamId, catalogs: [catId], lead: { keyId: oldOpen.keyId, public: oldOpen.public }, sealed: true, exportsSealed: false }), ON_RELAY, EMPTY_RING);
     await T.writeTeam(dir, team0, { key: oldKeyPath, passphrase: PASS });
     const ringFile = path.join(dir, "etiuda-ring.json");
     const Rng = await import("../src/ring.mjs");
@@ -968,7 +1002,6 @@ async function runTeamRev(argv) {
     const beforeTeam = (await T.readTeam(dir)).team;
     const oldEpoch = beforeTeam.epoch, oldRev = beforeTeam.rev;
 
-    /* Handover on the folder team */
     await S.handoverTeam(dir, { key: newKeyPath, passphrase: PASS, oldKey: oldKeyPath, oldPassphrase: PASS, folder: dir });
 
     const afterRead = await T.readTeam(dir);
@@ -1015,7 +1048,8 @@ async function runTeamRev(argv) {
     const newOpen = unlockKey(readKeyFile(newKeyPath), PASS);
     const teamId = "t-" + crypto.randomBytes(8).toString("hex");
     const catId = "handover-cat-resign";
-    const team0 = T.newTeam({ id: teamId, catalogs: [catId], lead: { keyId: oldOpen.keyId, public: oldOpen.public }, sealed: false, exportsSealed: false });
+    const team0 = T.withChannel(T.newTeam({ id: teamId, catalogs: [catId], lead: { keyId: oldOpen.keyId, public: oldOpen.public }, sealed: false, exportsSealed: false }), ON_RELAY,
+      { format: 1, kind: "etiuda-ring", keys: [{ catalog: catId, keyId: oldOpen.keyId, alg: "Ed25519", public: oldOpen.public }] });
     await T.writeTeam(dir, team0, { key: oldKeyPath, passphrase: PASS });
     const ringFile = path.join(dir, "etiuda-ring.json");
     const Rng = await import("../src/ring.mjs");
@@ -1035,10 +1069,12 @@ async function runTeamRev(argv) {
     const headDoc0 = headOf(oldOpen, team0, Date.now(), [{ catalog: catId, rev: 1, edition: "2026-10-30", published: "2026-10-30" }]);
     writeWhole(path.join(dir, HEAD_NAME), JSON.stringify(headDoc0, null, 1) + NL);
 
-    /* Desk setup pointing to this share */
+    /* A desk that follows the team's relay, its mirror at its own place. */
     const deskUd = path.join(SCRATCH, "desk-ud-tr3b");
     fs.mkdirSync(deskUd, { recursive: true });
-    fs.writeFileSync(path.join(deskUd, "desk.json"), JSON.stringify({ kind: "etiuda-desk", schema: 1, keys: { eCatalogFolder: dir, eUiLang: "en" } }) + NL);
+    fs.writeFileSync(path.join(deskUd, "desk.json"), JSON.stringify({ kind: "etiuda-desk", schema: 1, keys: { eUiLang: "en" },
+      teamPins: { [teamId]: { keyId: oldOpen.keyId, public: oldOpen.public } }, teamPinFrom: { [teamId]: "invite" }, teamChannel: { [teamId]: ON_RELAY },
+      teamShown: { [teamId]: { folder: path.join(deskUd, "relay", ON_RELAY.rt), relay: "etiuda.dev" } } }) + NL);
     const noop = () => {};
     const inert = new Proxy(function () {}, { get: () => inert, set: () => true, apply: () => undefined });
     /* commandLine carries hasSwitch and removeSwitch: the desk calls hasSwitch on Linux alone (its keyring choice), so a
@@ -1060,11 +1096,10 @@ async function runTeamRev(argv) {
       { exports: {} }, {}, { log: noop, error: noop, warn: noop, info: noop }
     );
 
-    /* A desk on a folder team reads the local mirror its syncer keeps of the share (the engine's board 945 stage 3 (b), in the pin
-       since bfa4cb5f); no syncer runs in this stand-in, so the share's top-level files are copied there before each read, as the
-       syncer's listing would bring them. */
+    /* The desk reads its relay mirror; no channel runs in this stand-in, so the team's top-level files are copied there before each
+       read, as the channel would bring them. */
     const mirrorNow = () => {
-      const mirror = path.join(deskUd, "folder-mirror", teamId);
+      const mirror = path.join(deskUd, "relay", ON_RELAY.rt);
       fs.mkdirSync(mirror, { recursive: true });
       for (const n of fs.readdirSync(dir)) {
         const from = path.join(dir, n);
@@ -1075,7 +1110,6 @@ async function runTeamRev(argv) {
     const openBefore = deskApi.readCatalog();
     if (!openBefore) return false;
 
-    /* Handover on the folder team */
     await S.handoverTeam(dir, { key: newKeyPath, passphrase: PASS, oldKey: oldKeyPath, oldPassphrase: PASS, folder: dir });
 
     mirrorNow();
@@ -1121,12 +1155,11 @@ async function runTeamRev(argv) {
     const teamId = "t-" + crypto.randomBytes(8).toString("hex");
     const teamKey = crypto.randomBytes(32);
 
-    let team0 = T.newTeam({ id: teamId, catalogs: ["handover-cat-rebind"], lead: { keyId: oldOpen.keyId, public: oldOpen.public, box: oldBox.public }, sealed: true, exportsSealed: false });
+    let team0 = T.withChannel(T.newTeam({ id: teamId, catalogs: ["handover-cat-rebind"], lead: { keyId: oldOpen.keyId, public: oldOpen.public, box: oldBox.public }, sealed: true, exportsSealed: false }), ON_RELAY, EMPTY_RING);
     team0 = T.withRecovery(team0, teamKey, oldRec);
     team0 = LeadBook.sealLeadBook(team0, oldRec, { v: 1, invites: {}, removed: {}, handled: [], unopened: [] });
     await T.writeTeam(dir, team0, { key: oldKeyPath, passphrase: PASS });
 
-    /* Handover on the folder team */
     await S.handoverTeam(dir, { key: newKeyPath, passphrase: PASS, oldKey: oldKeyPath, oldPassphrase: PASS, folder: dir });
 
     const afterRead = await T.readTeam(dir);
@@ -1143,7 +1176,7 @@ async function runTeamRev(argv) {
       && !!bookNew && bookNew.v === 1 && bookOld === null;
   });
 
-  /* THE LEAD BOX FOLLOWS THE HANDOVER'S REASON (the ruling): a folder team with one admitted desk and one
+  /* THE LEAD BOX FOLLOWS THE HANDOVER'S REASON (the ruling): a team with one admitted desk and one
      named but not yet admitted, its old key carrying a box, handed to a new key with no box for `reason`. */
   const leadBoxScene = async (tag, reason) => {
     const dir = path.join(SCRATCH, "folder-handover-" + tag);
@@ -1161,7 +1194,7 @@ async function runTeamRev(argv) {
       return { id: Engine.deskRules().branchIdOf(pub), key: pub, box };
     };
     const inDesk = deskOf(), named = deskOf();
-    let team0 = T.newTeam({ id: teamId, catalogs: ["lead-box-" + tag], lead: { keyId: oldOpen.keyId, public: oldOpen.public, box: oldBox.public }, sealed: true, exportsSealed: false });
+    let team0 = T.withChannel(T.newTeam({ id: teamId, catalogs: ["lead-box-" + tag], lead: { keyId: oldOpen.keyId, public: oldOpen.public, box: oldBox.public }, sealed: true, exportsSealed: false }), ON_RELAY, EMPTY_RING);
     team0 = T.withRecovery(team0, teamKey, Sign.recoverySecret(oldOpen));
     team0 = T.withDesk(T.withDesk(team0, inDesk, "Quay desk"), named, "Shed desk");
     team0.roster.find(e => e.desk.id === inDesk.id).wrap = Engine.hpkeRules().wrapTeamKey(teamKey, inDesk.box, teamId, team0.epoch, inDesk.id);
@@ -1357,7 +1390,7 @@ async function runTeamRev(argv) {
     const oldBox = Sign.ensureLeadBox(readKeyFile(oldKeyPath), oldOpen);
     Sign.ensureLeadBox(readKeyFile(newKeyPath), unlockKey(readKeyFile(newKeyPath), PASS));
     const teamId = "t-" + crypto.randomBytes(8).toString("hex"), teamKey = crypto.randomBytes(32);
-    let team0 = T.newTeam({ id: teamId, catalogs: ["lead-box-used"], lead: { keyId: oldOpen.keyId, public: oldOpen.public, box: oldBox.public }, sealed: true, exportsSealed: false });
+    let team0 = T.withChannel(T.newTeam({ id: teamId, catalogs: ["lead-box-used"], lead: { keyId: oldOpen.keyId, public: oldOpen.public, box: oldBox.public }, sealed: true, exportsSealed: false }), ON_RELAY, EMPTY_RING);
     team0 = T.withRecovery(team0, teamKey, Sign.recoverySecret(oldOpen));
     await T.writeTeam(dir, team0, { key: oldKeyPath, passphrase: PASS });
     const teamFile = path.join(dir, "etiuda-team.json");
@@ -1388,7 +1421,7 @@ async function runTeamRev(argv) {
       to: { keyId: to.keyId, public: to.public },
       sig: { alg: "Ed25519", keyId: from.keyId, value: "00" }
     });
-    const base = T.newTeam({ id: "t-0123456789abcdef", catalogs: ["test-cat"], lead: k(1), sealed: false, exportsSealed: false });
+    const base = T.withChannel(T.newTeam({ id: "t-0123456789abcdef", catalogs: ["test-cat"], lead: k(1), sealed: false, exportsSealed: false }), ON_RELAY, EMPTY_RING);
 
     /* 1. Cycle test: K1 -> K2, then K2 -> K1 refused */
     const team1 = T.withHandover(base, step(k(1), k(2)), k(2));
@@ -1413,7 +1446,7 @@ async function runTeamRev(argv) {
     const step = (from, to) => Object.assign({ format: 1, kind: "etiuda-team-handover", team: "t-0123456789abcdef",
       to: { keyId: to.keyId, public: to.public }, sig: { alg: "Ed25519", keyId: (from || to).keyId, value: "00" } },
       from ? { from: { keyId: from.keyId, public: from.public } } : {});
-    const base = T.newTeam({ id: "t-0123456789abcdef", catalogs: ["test-cat"], lead: k(1), sealed: false, exportsSealed: false });
+    const base = T.withChannel(T.newTeam({ id: "t-0123456789abcdef", catalogs: ["test-cat"], lead: k(1), sealed: false, exportsSealed: false }), ON_RELAY, EMPTY_RING);
     const was = JSON.stringify(base);
     const none = await throwsOn(() => T.withHandover(base, step(null, k(2)), k(2)));
     const other = await throwsOn(() => T.withHandover(base, step(k(3), k(2)), k(2)));
@@ -1485,7 +1518,7 @@ async function runTeamRev(argv) {
     }
   });
 
-  await leg("tr3f leg f: handing over a plain folder team keeps it plain (sealed: false preserved in teams.json rather than flipped to true)", async () => {
+  await leg("tr3f leg f: handing over a plain team keeps it plain (sealed: false preserved in teams.json rather than flipped to true)", async () => {
     let planted = { hits: 1, red: true, back: true, sha: "", detail: "" };
     if (PLANTS_RUN) {
       if (tree == null) {
@@ -1508,27 +1541,24 @@ async function runTeamRev(argv) {
       const key1 = await mod.makeKey();
       if (!key1 || key1.error || !key1.keyId) return false;
 
-      /* 2. Setup a project and a plain folder team (sealed: false) */
-      const shareDir = path.join(testUd, "plain-share");
-      fs.mkdirSync(shareDir, { recursive: true });
-
+      /* 2. Setup a project and a plain team (sealed: false) */
       const S = await import("../src/studio.mjs");
       const proj = await S.newProject(path.join(testUd, "projects"), "Plain Project", [{ code: "en", name: "English" }]);
       const projDir = proj.dir;
-      S.setPublishFolder(projDir, shareDir);
-
       const tid = "t-" + crypto.randomBytes(8).toString("hex");
       const K = await import("../src/team-store.mjs");
-      const at = K.teamsFile(testUd);
+      const at = K.teamsFile(testUd), shareDir = K.keepRelay(at, tid, ON_RELAY.rt, ON_RELAY.url);
+      fs.mkdirSync(shareDir, { recursive: true });
+      S.setPublishFolder(projDir, shareDir);
 
       /* Create plain team in shareDir */
-      const teamDoc = T.newTeam({
+      const teamDoc = T.withChannel(T.newTeam({
         id: tid,
         catalogs: ["cat-plain"],
         lead: { keyId: key1.keyId, public: key1.public },
         sealed: false,
         exportsSealed: false
-      });
+      }), ON_RELAY, EMPTY_RING);
       const Sgn = await import("../src/sign.mjs");
       const k1Read = Sgn.readKeyFile(key1.file);
       const k1Secret = Buffer.from(k1Read.doc.private, "base64").toString("utf8");
@@ -1584,13 +1614,13 @@ async function runTeamRev(argv) {
     const teamId = "t-" + crypto.randomBytes(8).toString("hex");
 
     /* 1. Create team under old key, write at rev 1, then rev 2 */
-    const teamDoc = T.newTeam({
+    const teamDoc = T.withChannel(T.newTeam({
       id: teamId,
       catalogs: ["lamp-board"],
       lead: { keyId: oldOpen.keyId, public: oldOpen.public },
       sealed: false,
       exportsSealed: false
-    });
+    }), ON_RELAY, EMPTY_RING);
     const w1 = (await T.writeTeam(dir, teamDoc, { key: oldKeyPath, passphrase: PASS })).team;
     const w2 = (await T.writeTeam(dir, w1, { key: oldKeyPath, passphrase: PASS })).team;
     if (w2.rev !== 2) return false;
@@ -1668,13 +1698,13 @@ async function runTeamRev(argv) {
     const deskAlice = deskOf();
     const deskBob = deskOf();
 
-    let team = T.newTeam({
+    let team = T.withChannel(T.newTeam({
       id: teamId,
       catalogs: ["cat1", "cat2"],
       lead: { keyId: keyOpen.keyId, public: keyOpen.public },
       sealed: true,
       exportsSealed: true,
-    });
+    }), ON_RELAY, EMPTY_RING);
     team.epoch = 1;
     team = T.withDesk(team, deskAlice, "Alice");
     team = T.withDesk(team, deskBob, "Bob");

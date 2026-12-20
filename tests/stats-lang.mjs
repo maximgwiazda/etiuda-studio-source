@@ -7,6 +7,7 @@
  * with no per card counts leaves those cells empty. A phrase under a card's languages
  * refuses the file. No window, no child process.
  */
+import { ON_RELAY, EMPTY_RING } from "./relay-team.mjs";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -14,7 +15,7 @@ import { fileURLToPath } from "node:url";
 import * as Studio from "../src/studio.mjs";
 import * as Engine from "../src/engine.mjs";
 import { makeKeyFile } from "../src/sign.mjs";
-import { newTeam, withDesk, writeTeam } from "../src/team.mjs";
+import { newTeam, withChannel, withDesk, writeTeam } from "../src/team.mjs";
 import { jsonText } from "../src/plain-json.mjs";
 import { readStatsAll, viewsOf } from "../src/stats.mjs";
 import { readWorkbook, sheetGrid } from "../src/workbook.mjs";
@@ -24,10 +25,10 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SCRATCH = path.join(ROOT, "scratch", "stats-lang");
 const EXPECTED = 8;
 const WORDS = {
-  cards: "Cards", searches: "Searches", intents: "Intents",
-  title: "Card", category: "Category", status: "Status", retired: "Retired",
+  cards: "Replies", searches: "Searches", intents: "Scenarios",
+  title: "Reply", category: "Category", status: "Status", retired: "Retired",
   copies: "Copies in the period", copiesLang: "Copies, {LANG}",
-  count: "Count", intent: "Intent", times: "Times", totals: "All cards", lang: "en",
+  count: "Count", intent: "Scenario", times: "Times", totals: "All replies", lang: "en",
 };
 
 let asserted = 0, failed = 0;
@@ -62,7 +63,7 @@ async function exportBook(name, withLangs) {
   const share = path.join(base, "share");
   fs.mkdirSync(projects, { recursive: true });
   fs.mkdirSync(share, { recursive: true });
-  const made = await Studio.newProject(projects, "Cards", [
+  const made = await Studio.newProject(projects, "Replies", [
     { code: "en", name: "English" }, { code: "pl", name: "Polish" },
   ]);
   const shelf = (await Studio.addTag(made.dir, "shelf", { en: "Goods" })).tag.id;
@@ -76,7 +77,7 @@ async function exportBook(name, withLangs) {
   const priv = crypto.createPrivateKey({ key: Buffer.concat([pkcs8, Buffer.alloc(32, 0x31)]), format: "der", type: "pkcs8" });
   const who = deskIdFor(priv);
   const lead = JSON.parse(fs.readFileSync(keyAt, "utf8"));
-  let team = newTeam({ catalogs: [made.draft.id], lead: { keyId: lead.keyId, public: lead.public } });
+  let team = withChannel(newTeam({ catalogs: [made.draft.id], lead: { keyId: lead.keyId, public: lead.public } }), ON_RELAY, EMPTY_RING);
   team = withDesk(team, { id: who.id, key: who.pub, box: crypto.randomBytes(32).toString("hex") }, "Desk");
   const wrote = await writeTeam(share, team, { key: keyAt, passphrase: pass });
   const body = answer(cardX, withLangs);
@@ -96,7 +97,7 @@ async function exportBook(name, withLangs) {
 
 function langCells(file) {
   const wb = readWorkbook(fs.readFileSync(file));
-  const sheet = wb.sheets.find(s => s.name === "Cards");
+  const sheet = wb.sheets.find(s => s.name === "Replies");
   const grid = sheetGrid(sheet);
   const head = grid[0] || [];
   const pl = head.indexOf("Copies, PL");

@@ -5,7 +5,7 @@
  * Desks taken off the team, and the catalog copies this Studio has handled, live in
  * teams.json on one computer. A second computer of the same lead reads only the team file, so those records travel
  * in a sibling of the recovery copy, `leadBook`, sealed the same way: scrypt and AES-256-GCM under the passphrase
- * src/team.mjs recoveryOf derives from the signing key. The share and the relay see the kdf and the ciphertext.
+ * src/team.mjs recoveryOf derives from the signing key. The mirror and the relay see the kdf and the ciphertext.
  *
  * The recovery copy is not the place for this. Its ciphertext is the team key and a tag, 48 bytes, and it is bound to
  * the epoch; a longer one is dropped by the engine's reader, and with it the copy an older Studio opens the team key
@@ -147,7 +147,7 @@ function payloadOf(o) {
   return { v: 1, removed: removedOf(file, id), handled, unopened };
 }
 
-/** Merge `team`'s book into this computer's profile. Nothing is written to the share. The recovery copy has to open;
+/** Merge `team`'s book into this computer's profile. Nothing is written to the mirror. The recovery copy has to open;
  *  a team file with no book changes nothing and still counts as opened. The key that copy opens is kept for this
  *  computer (keepTeamKey): the other computer may have rotated the epoch, and the book alone does not carry the key. */
 async function absorbLeadBook(o) {

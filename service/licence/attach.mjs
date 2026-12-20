@@ -3,7 +3,7 @@
  * (renderSql), and paddle.mjs binds them on D1, so an invoice attached by hand and a payment attached by Paddle can never write
  * a licence two ways.
  *
- *     const made = attachStatements({ tag, run, now, code, deskOnly, org, raise, fresh, orderWhere, noKey, personPrefix, personal })
+ *     const made = attachStatements({ tag, run, now, code, org, raise, fresh, orderWhere, noKey, personPrefix, personal, once })
  *     made.statements   [{sql, values}], each value named by ?N and nothing quoted into the text
  *     made.expr         {OWNER, PAID, L, G}: q => SQL, for statements a caller adds after these, each taking its own q
  *
@@ -13,13 +13,13 @@
  * --entra-roles alone, which its raise writes too, and `fresh.pooledOk`, 1 for the attach's --non-persistent, which its raise writes too),
  * and any further condition on recording the order (`orderWhere`); `revenueYear`, where given (an invoice's, named by the attach), is the year
  * the order's revenue arose, which it keeps for its retention (core.mjs ORDER_RETENTION_YEARS); without it the last statement writes the
- * later of the order's own year and its licence's end year, the safe form where no revenue date is held. `release` {provider, sub, buyerCode, txn, leadSeats, seats, paidUntil} records a payment provider's
+ * later of the order's own year and its licence's end year, the safe form where no revenue date is held. `release` {provider, sub, buyerCode, txn, seats, paidUntil} records a payment provider's
  * subscription the route held against the licence this attach raises or makes (from then on the route
  * treats it as any known subscription), contributing these seats, paid until `paidUntil` where the caller names the subscription's own end and otherwise as the licence is after the attach, its current period
  * `txn`, and binds the subscription to that buyer's code where a provider names its buyer only at checkout (Stripe), the operator's attach
  * standing over a code the checkout carried or dropped, and settles that subscription's held notices (their person cleared); the order is recorded only where the buyer's code is known and the subscription is not known already. The organisation is `org.provider` and `org.org`, SQL for
- * admits' two columns; a desk-only licence has none and is found by its owner. Nothing here imports core.mjs: the caller hands
- * NO_KEY, PERSON and PERSONAL as `noKey`, `personPrefix` and `personal`.
+ * admits' two columns. Nothing here imports core.mjs: the caller hands
+ * NO_KEY, PERSON and PERSONAL as `noKey`, `personPrefix` and `personal`. `owned` (a personal order) raises only a licence the owner owns.
  */
 
 /** A statement's values in the order it names them, as core.mjs params(): q(v) is the ?N for v, the same N for the same value. */
@@ -35,13 +35,15 @@ function attachStatements(o) {
   /* The owner by the code the order names, or, where the caller hands `owner` (SQL naming one person, scripts/attach-seats.mjs --owner-address:
      (board 1017) an order paid by invoice names the owner by email), by that. */
   const OWNER = o.owner ? o.owner : q => "(SELECT person FROM persons WHERE code = " + q(o.code) + ")";
-  const G = q => "EXISTS (SELECT 1 FROM orders WHERE tag = " + q(o.tag) + " AND run = " + q(o.run) + ")";
-  /* The organisation's paid licence, where it has one. A desk-only licence is its owner's. */
+  /* With `once` (the operator's rendered SQL, which can be applied twice), the order is also unfinished: its licence is recorded by the
+     last statement alone, so a replay of the same text finds it finished and changes nothing. A bound batch is atomic and needs no more. */
+  const G = q => "EXISTS (SELECT 1 FROM orders WHERE tag = " + q(o.tag) + " AND run = " + q(o.run) + (o.once ? " AND licence IS NULL" : "") + ")"; /* plant:attach-replay-once */
+  /* One kind of licence is made: one seat serves the desk and Studio alike. */
+  if (o.deskOnly) throw new Error("a desk-only licence is no longer made: one seat serves the desk and Studio");
   /* The organisation's paid licence, or the one `o.paid` names (a payment's licence of the buyer's own, pay.mjs). */
-  const PAID = o.paid ? o.paid : o.deskOnly
-    ? q => "(SELECT id FROM licences WHERE desk_only = 1 AND owner = " + OWNER(q) + " AND trial_ends IS NULL AND refunded = 0 ORDER BY id LIMIT 1)"
-    : q => "(SELECT a.licence FROM admits a JOIN licences l ON l.id = a.licence WHERE a.provider = " + o.org.provider(q) + " AND a.org = "
-      + o.org.org(q) + " AND l.trial_ends IS NULL AND l.refunded = 0 ORDER BY a.licence LIMIT 1)";
+  /* With `owned` (a personal order), the licence must also be the owner's: an admission by name on another's licence is no ownership. */
+  const PAID = o.paid ? o.paid : q => "(SELECT a.licence FROM admits a JOIN licences l ON l.id = a.licence WHERE a.provider = " + o.org.provider(q) + " AND a.org = "
+      + o.org.org(q) + " AND l.trial_ends IS NULL AND l.refunded = 0" + (o.owned ? " AND l.owner = " + OWNER(q) : "") + " ORDER BY a.licence LIMIT 1)"; /* plant:attach-personal-owned */
   /* Then the one this order made. */
   const L = q => "COALESCE(" + PAID(q) + ", (SELECT id FROM licences WHERE key_hash = " + q(o.tag) + "))";
   const expr = { OWNER, PAID, L, G };
@@ -56,16 +58,16 @@ function attachStatements(o) {
     /* 1: the organisation's paid licence, raised in place */
     statement(q => "UPDATE licences SET " + o.raise(q, expr) + " WHERE id = " + PAID(q) + " AND " + G(q)),
     /* 2: otherwise a new paid licence for it */
-    statement(q => "INSERT INTO licences (key_hash, email_hash, org, seats, updates_until, paid_until, refunded, lead_seats, owner, desk_only, invoiced_until, invoiced_updates_until"
+    statement(q => "INSERT INTO licences (key_hash, email_hash, org, seats, updates_until, paid_until, refunded, owner, invoiced_until, invoiced_updates_until"
       + (f.orgDesks ? ", org_desks" : "") + (f.seatSource ? ", seat_source" : "") + (f.pooledOk ? ", pooled_ok" : "") + ") SELECT "
-      + [q(o.tag), q(o.noKey), q(f.org), f.seats(q), f.updatesUntil(q), f.paidUntil(q), "0", f.leadSeats(q), OWNER(q), o.deskOnly ? "1" : "0", f.invoicedUntil(q), f.invoicedUpdatesUntil(q)]
+      + [q(o.tag), q(o.noKey), q(f.org), f.seats(q), f.updatesUntil(q), f.paidUntil(q), "0", OWNER(q), f.invoicedUntil(q), f.invoicedUpdatesUntil(q)]
         .concat(f.orgDesks ? [f.orgDesks(q)] : []).concat(f.seatSource ? [f.seatSource(q)] : []).concat(f.pooledOk ? [f.pooledOk(q)] : []).join(", ")
       + " WHERE " + G(q) + " AND " + PAID(q) + " IS NULL"),
   ];
   /* `paidUntil` is the subscription's own paid end, the provider's period end, which the caller must name: the licence's end is never copied in its place. */
   const releasedPaid = q => { if (o.release && !Number.isFinite(o.release.paidUntil)) throw new Error("a released subscription needs its own paid end"); return q(o.release.paidUntil); }; /* plant:attach-release-paid */
-  const released = () => (o.release ? [statement(q => "INSERT INTO pay_subs (provider, sub, licence, person, lead_seats, seats, paid_until, status, txn, updated_at) SELECT "
-    + [q(o.release.provider), q(o.release.sub), L(q), "(SELECT person FROM persons WHERE code = " + q(o.release.buyerCode) + ")", q(o.release.leadSeats), q(o.release.seats),
+  const released = () => (o.release ? [statement(q => "INSERT INTO pay_subs (provider, sub, licence, person, seats, paid_until, status, txn, updated_at) SELECT "
+    + [q(o.release.provider), q(o.release.sub), L(q), "(SELECT person FROM persons WHERE code = " + q(o.release.buyerCode) + ")", q(o.release.seats),
       releasedPaid(q), "'active'", q(o.release.txn), q(o.now)].join(", ")
     + " WHERE " + G(q) + " ON CONFLICT (provider, sub) DO NOTHING"), /* plant:attach-release */
     statement(q => "INSERT INTO pay_binds (provider, sub, code, managed, at) SELECT " + [q(o.release.provider), q(o.release.sub), q(o.release.buyerCode), "0", q(o.now)].join(", ")
@@ -77,8 +79,6 @@ function attachStatements(o) {
   const revenue = () => [statement(q => "UPDATE orders SET revenue_year = MAX(CAST(strftime('%Y', at / 1000, 'unixepoch') AS INTEGER), COALESCE((SELECT CAST(strftime('%Y', paid_until / 1000, 'unixepoch') AS INTEGER) FROM licences WHERE id = "
     + L(q) + "), 0)) WHERE tag = " + q(o.tag) + " AND run = " + q(o.run) + " AND revenue_year IS NULL")]; /* plant:revenue-later */
   const orderLicence = () => [statement(q => "UPDATE orders SET licence = " + L(q) + " WHERE tag = " + q(o.tag) + " AND run = " + q(o.run) + " AND licence IS NULL")]; /* plant:attach-order-licence */
-  /* A desk-only licence admits nothing through admits and moves nothing: its owner's desks find it by its owner. */
-  if (o.deskOnly) return { statements: out.concat(released(), revenue(), orderLicence()), expr };
   out.push(
     /* 3: the licence admits the organisation, its owner, and where asked the provider's personal accounts as desks */
     statement(q => "INSERT INTO admits (licence, provider, org) SELECT " + L(q) + ", " + o.org.provider(q) + ", " + o.org.org(q) + " WHERE " + G(q) + " ON CONFLICT DO NOTHING"),
@@ -90,9 +90,52 @@ function attachStatements(o) {
   out.push(
     /* 4: the owner's trial superseded, and their seat and keys moved to the paid licence */
     statement(q => "UPDATE licences SET trial_ends = MIN(trial_ends, " + q(o.now) + ") WHERE owner = " + OWNER(q) + " AND trial_ends IS NOT NULL AND id <> " + L(q) + " AND " + G(q)),
-    statement(q => "UPDATE seats SET licence = " + L(q) + " WHERE kind = 'lead' AND person = " + OWNER(q) + " AND " + G(q)),
+    /* A seat moved off a licence the owner does not own is kept as left there (departures), so they and its leaders are told; their own trial is not one. */
+    statement(q => "INSERT INTO departures (licence, person, to_licence, why, at) SELECT s.licence, s.person, " + L(q) + ", 'own-licence', " + q(o.now)
+      + " FROM seats s JOIN licences f ON f.id = s.licence WHERE s.person = " + OWNER(q) + " AND s.licence <> " + L(q) + " AND s.proved_at > 0 AND f.owner IS NOT " + OWNER(q)
+      + " AND " + G(q) + " ON CONFLICT (licence, person) DO UPDATE SET to_licence = excluded.to_licence, why = excluded.why, at = excluded.at"), /* plant:attach-departure */
+    statement(q => "UPDATE seats SET licence = " + L(q) + " WHERE person = " + OWNER(q) + " AND " + G(q)),
     statement(q => "UPDATE bindings SET licence = " + L(q) + " WHERE person = " + OWNER(q) + " AND " + G(q)),
   );
+  /* 5: THE TRIAL'S PEOPLE CARRIED OVER: everyone seated on a trial of the owner's (a seat not freed) is admitted on the paid licence by name, on
+     the team they were on, and the first seated are carried there while it has seats; the rest stay admitted, seated by their next sign-in
+     once a seat is free, and are kept as left for want of a seat (departures, 'no-seat'), so they and the owner are told. One who left the
+     trial before, their seat freed or gone elsewhere, is not on it and not carried. The trial's removals and its co-administrators, pending
+     addresses included, hold on the paid licence too; the owner is never their own co-administrator. */
+  const TRIALS = q => "(SELECT id FROM licences WHERE owner = " + OWNER(q) + " AND trial_ends IS NOT NULL AND id <> " + L(q) + ")";
+  const SEATED = (q, s) => s + ".licence IN " + TRIALS(q) + " AND " + s + ".person IS NOT " + OWNER(q) + " AND " + s + ".proved_at > 0"; /* plant:carry-seated */
+  const ROOM = q => "((SELECT seats FROM licences WHERE id = " + L(q) + ") - (SELECT COUNT(*) FROM seats o WHERE o.licence = " + L(q) + " AND o.proved_at > 0))";
+  /* The trial's removals and co-administrators are carried by the licence's first order alone: a later one adding seats leaves the paid
+     licence's own revokes and lifted removals as they stand. */
+  const FIRST = q => "NOT EXISTS (SELECT 1 FROM orders WHERE licence = " + L(q) + " AND tag <> " + q(o.tag) + ")"; /* plant:carry-first-order */
+  out.push(
+    statement(q => "INSERT INTO admits (licence, provider, org) SELECT " + L(q) + ", s.provider, " + q(o.personPrefix) + " || s.person FROM seats s WHERE "
+      + SEATED(q, "s") + " AND " + G(q) + " ON CONFLICT DO NOTHING"), /* plant:carry-admits */
+    statement(q => "UPDATE OR IGNORE admitted_by SET licence = " + L(q) + " WHERE licence IN " + TRIALS(q) + " AND person IN (SELECT s.person FROM seats s WHERE "
+      + SEATED(q, "s") + ") AND " + G(q)),
+    statement(q => "INSERT INTO departures (licence, person, to_licence, why, at) SELECT licence, person, " + L(q) + ", 'no-seat', " + q(o.now)
+      + " FROM (SELECT s.licence AS licence, s.person AS person, ROW_NUMBER() OVER (ORDER BY s.seated_at, s.person) AS n FROM seats s WHERE " + SEATED(q, "s") + ")"
+      + " WHERE n > " + ROOM(q) + " AND " + G(q)
+      + " ON CONFLICT (licence, person) DO UPDATE SET to_licence = excluded.to_licence, why = excluded.why, at = excluded.at"), /* plant:carry-no-seat */
+    statement(q => "UPDATE seats SET licence = " + L(q) + " WHERE " + SEATED(q, "seats") + " AND NOT EXISTS (SELECT 1 FROM departures d WHERE d.licence = seats.licence "
+      + "AND d.person = seats.person AND d.why = 'no-seat' AND d.to_licence = " + L(q) + " AND d.at = " + q(o.now) + ") AND " + G(q)), /* plant:carry-seats */
+    statement(q => "UPDATE bindings SET licence = " + L(q) + " WHERE licence IN " + TRIALS(q) + " AND person IN (SELECT person FROM seats WHERE licence = " + L(q) + ") AND " + G(q)),
+    statement(q => "INSERT INTO licence_exclusions (licence, person, address, by, at) SELECT " + L(q) + ", person, address, by, at FROM licence_exclusions WHERE licence IN "
+      + TRIALS(q) + " AND " + FIRST(q) + " AND " + G(q) + " ON CONFLICT DO NOTHING"), /* plant:carry-exclusions */
+    statement(q => "INSERT INTO co_admins (licence, person, address, added_by, added_at, became_at) SELECT " + L(q) + ", person, address, added_by, added_at, became_at "
+      + "FROM co_admins WHERE licence IN " + TRIALS(q) + " AND person IS NOT " + OWNER(q) + " AND " + FIRST(q) + " AND " + G(q) + " ON CONFLICT DO NOTHING"), /* plant:carry-coadmins */
+  );
+  /* 6: THE TEAMS AND WHAT STANDS WITH THEM, from each trial of the owner's and each licence of theirs that was refunded: the lasting record of
+     each team, its doors, its orders and how they ended, so no team is left on a licence that has gone. Of a trial also its open requests and
+     invitations, its leaders who were carried, and the places of their computers. A row the paid licence already holds stands. */
+  const LEFT = q => "(SELECT id FROM licences WHERE owner = " + OWNER(q) + " AND (trial_ends IS NOT NULL OR refunded = 1) AND id <> " + L(q) + ")";
+  for (const t of ["teams", "doors", "teams_left", "teams_ended", "team_ends", "move_orders", "move_ended"])
+    out.push(statement(q => "UPDATE OR IGNORE " + t + " SET licence = " + L(q) + " WHERE licence IN " + LEFT(q) + " AND " + G(q))); /* plant:carry-teams */
+  for (const t of ["asks", "invites"])
+    out.push(statement(q => "UPDATE OR IGNORE " + t + " SET licence = " + L(q) + " WHERE licence IN " + TRIALS(q) + " AND " + G(q))); /* plant:carry-asks */
+  for (const t of ["lead_names", "desk_keys"])
+    out.push(statement(q => "UPDATE OR IGNORE " + t + " SET licence = " + L(q) + " WHERE licence IN " + TRIALS(q) + " AND person IN (SELECT person FROM seats WHERE licence = " + L(q) /* plant:carry-places */
+      + " AND proved_at > 0) AND " + G(q)));
   return { statements: out.concat(released(), revenue(), orderLicence()), expr };
 }
 

@@ -72,12 +72,14 @@ if (want("wlf1")) {
       const at = html.indexOf('title="' + name + '"');
       const row = html.slice(html.lastIndexOf("<tr", at), html.indexOf("</tr>", at));
       const tds = row.match(/<td[^>]*>[^]*?<\/td>/g) || [];
-      out[dir] = { cell: tds[7] || "", text: textOf(tds[7] || "") };
+      /* the Published cell by its class, since the Library's columns have moved before */
+      const cell = tds.find((td) => /^<td class="col-pub"/.test(td)) || "";
+      out[dir] = { cell, text: textOf(cell) };
     }
     return out;
   };
   const en = cellsOf("en"), pl = cellsOf("pl");
-  check(en.harbour.text === "rev 1 2026-09-17" && /^<td>rev(?: |&nbsp;|\u00a0)1 <span class="mono">2026-09-17<\/span><\/td>$/.test(en.harbour.cell.split(NB).join(" "))
+  check(en.harbour.text === "rev 1 2026-09-17" && /^<td class="col-pub">rev(?: |&nbsp;|\u00a0)1 <span class="mono">2026-09-17<\/span><\/td>$/.test(en.harbour.cell.split(NB).join(" "))
     && en.pier.text === "rev 4" && !/mono/.test(en.pier.cell) && en.quay.text === "not yet"
     && pl.harbour.text === "wersja 1 2026-09-17" && /<span class="mono">2026-09-17<\/span>/.test(pl.harbour.cell) && pl.pier.text === "wersja 4",
     "wlf1 the Library's Published cell says the rev, then the dated edition in the dim small type, and the rev alone where there is no date", { en, pl });
@@ -126,7 +128,7 @@ if (want("wlf2")) {
   const saysPl = ["team", "library", "overview"].every((h) => tab("pl", h).startsWith("Repertuar"));
   check(same && undeclared.length === 0 && saysEn && saysPl,
     "wlf2 no T() of ui/app.js has an argument the language scan cannot read but the names polish.mjs 4a lists, every literal is a pair, and the first tab says its screen in both languages",
-    { indirectNow: lit.indirect.filter((x) => INDIRECT.indexOf(x) < 0), undeclared: undeclared.slice(0, 3), saysEn, saysPl });
+    { indirectNow: lit.indirect.filter((x) => INDIRECT.indexOf(x) < 0), listedNotFound: INDIRECT.filter((x) => lit.indirect.indexOf(x) < 0), undeclared: undeclared.slice(0, 3), saysEn, saysPl });
 }
 
 /* ---- wlf3: the stack card's sent-again line -------------------------------------------------------------------------------- */
@@ -140,7 +142,7 @@ if (want("wlf3")) {
   const plW = card("pl", { who: "Pier desk", at: when }), plD = card("pl", { who: "Pier desk", at: when, dropped: true });
   check(/Pier desk sent this again at 10:05\./.test(enW) && !/dropped/.test(enW)
     && /Pier desk sent this again at 10:05, so the earlier answer was dropped\./.test(enD)
-    && /Stanowisko Pier desk przesłało to ponownie o 10:05\./.test(plW) && !/wcześniejsza/.test(plW) && /Stanowisko Pier desk przesłało to ponownie o 10:05, więc wcześniejsza decyzja przestała obowiązywać./.test(plD),
+    && /Przesłano ponownie o 10:05: Pier desk\./.test(plW) && !/cześniejsza/.test(plW) && /Przesłano ponownie o 10:05: Pier desk\. Wcześniejsza decyzja przestała obowiązywać\./.test(plD),
     "wlf3 a stack card's sent-again line is the sentence of its two forms, said in English and in Polish with who and when", { enW, enD, plW, plD });
 }
 
@@ -166,7 +168,7 @@ if (want("wlf5")) {
   const frames = new Set();
   files.forEach((rel) => framesIn(read(rel)).forEach((f) => frames.add(f)));
   const bare = Array.from(frames).filter((f) => !declared.has(f));
-  const named = ["this draft is waiting for its {LANG} text: the catalog declares {LANGS}, and cards lacking {LANG}: {N} of {TOTAL}. A language beyond the first is optional, so the import stands as it is and the gap is shown here once rather than on every card. It publishes as it stands, and what is still missing is counted on the publish cover and in the release notes.",
+  const named = ["this draft is waiting for its {LANG} text: the catalog declares {LANGS}, and replies lacking {LANG}: {N} of {TOTAL}. A language beyond the first is optional, so the import stands as it is and the gap is shown here once rather than on every reply. It publishes as it stands, and what is still missing is counted on the publish cover and in the release notes.",
     "the column override names a column the file does not have: \"{H}\""];
   const seen = named.filter((f) => frames.has(f));
   check(bare.length === 0 && seen.length === named.length,

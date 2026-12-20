@@ -6,7 +6,8 @@
  * Headless Chrome on ui/index.html with window.STUDIO stubbed; a table of the Cards rows' own classes is put in the page and the
  * computed background read with the pointer on the selected row.
  *   cdh1 dark: a selected row under the pointer is dark (luminance under 0.1), the same as the selected row at rest
- *   cdh2 light: a selected row under the pointer is #eef1f6, unchanged
+ *   cdh2 light: a selected row under the pointer is the accent tint, as at rest: more violet than the panel, and light
+ *   cdh3 a selected card on the shelves under the pointer has the same tint, in both themes
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -43,25 +44,34 @@ async function main() {
     });
     await page.goto(URL_, { waitUntil: "load" });
     await page.waitForSelector(".band", { timeout: 5000 });
+    /* the opening's veil takes the pointer until it has gone */
+    await page.waitForFunction(() => !document.querySelector(".e-launch-veil") && !document.body.classList.contains("e-launch"), { timeout: 20000 });
     await page.evaluate(() => {
       const t = document.createElement("table");
       t.id = "cdhT"; t.style.cssText = "position:fixed;left:40px;top:120px;z-index:99999;background:inherit";
       t.innerHTML = '<tbody><tr class="pick"><td>One</td></tr><tr class="pick sel" id="cdhSel"><td>Two</td></tr></tbody>';
       document.body.appendChild(t);
+      const s = document.createElement("div");
+      s.setAttribute("data-rows", ""); s.style.cssText = "position:fixed;left:400px;top:420px;width:200px;z-index:99999";
+      s.innerHTML = '<article class="tile sel" data-rw id="cdhTile">Three</article>';
+      document.querySelector("#main").appendChild(s);
     });
-    const read = async (theme, hover) => {
+    const read = async (theme, hover, at = "#cdhSel td") => {
       await page.evaluate((th) => document.documentElement.setAttribute("data-theme", th), theme);
-      if (hover) await page.hover("#cdhSel td"); else await page.mouse.move(900, 700);
-      return page.evaluate(() => {
+      if (hover) await page.hover(at); else await page.mouse.move(900, 700);
+      if (hover && !(await page.evaluate((at) => document.querySelector(at).matches(":hover"), at))) return [at + " is not under the pointer"];
+      return page.evaluate((at) => {
         const cx = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d", { willReadFrequently: true });
-        cx.fillStyle = getComputedStyle(document.querySelector("#cdhSel td")).backgroundColor; cx.fillRect(0, 0, 1, 1);
+        cx.fillStyle = getComputedStyle(document.querySelector(at)).backgroundColor; cx.fillRect(0, 0, 1, 1);
         return Array.from(cx.getImageData(0, 0, 1, 1).data.slice(0, 3));
-      });
+      }, at);
     };
     const dRest = await read("dark", false), dHover = await read("dark", true);
     check(lum(dHover) < 0.1 && dHover.join() === dRest.join(), "cdh1 dark: a selected row under the pointer is dark and as at rest", { dRest, dHover });
-    const lHover = await read("light", true);
-    check(lHover.join() === "238,241,246", "cdh2 light: a selected row under the pointer is #eef1f6, unchanged", lHover);
+    const lRest = await read("light", false), lHover = await read("light", true);
+    check(lHover.join() === lRest.join() && lum(lHover) > 0.6 && lHover[2] - lHover[1] > 15, "cdh2 light: a selected row under the pointer is the accent tint, as at rest", { lRest, lHover });
+    const tiles = { light: await read("light", true, "#cdhTile"), dark: await read("dark", true, "#cdhTile") };
+    check(tiles.light.join() === lRest.join() && tiles.dark.join() === dRest.join(), "cdh3 a selected card on the shelves under the pointer has the rows' tint, in both themes", { tiles, lRest, dRest });
   } finally {
     await Promise.race([browser.close(), new Promise((r) => setTimeout(r, 10000))]);
   }

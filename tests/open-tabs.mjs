@@ -19,8 +19,8 @@
  *        project and a section's read, each answered after the band has moved on
  *   ot8  the Desks screen is its tab's: its read, its two-second refresh, an opening and an admission answered after
  *        the band moved on are dropped, a code typed stays with its tab, and the refresh resumes on return; a team
- *        cover asked for one tab is never answered for another that lands under it; on the tab on screen an opening,
- *        the refresh and a refusal land, and a refusal or a refused Seal answered after the band moved on is dropped
+ *        cover asked for one tab is never answered for another that lands under it; on the tab on screen an opening
+ *        and the refresh land, and a refused Seal answered after the band moved on is dropped
  *  ot9  a tag, language or card cover belongs to the tab it was opened in: another project or the list hides it with what was
  *        typed kept, its tab shows it again, and its answer, in flight or refused while away, is for its own project; the
  *        tag's is the category window in the editors' host since board 1018 G, held to the same sentences
@@ -60,7 +60,7 @@ const tableSaid = (start, vars) => {
   return { en: fill(k[0]), pl: fill(TABLE.get(k[0])) };
 };
 const SCRATCH = path.join(ROOT, "scratch", "open-tabs");
-const EXPECTED = 69; /* 77 less ot8c, d, e, f, g, i, m and n, retired with the code door (P2) */
+const EXPECTED = 67; /* 77 less ot8c, d, e, f, g, i, m and n, retired with the code door (P2), and ot8j and ot8o, with Refuse */
 const source = process.env.OPEN_TABS_APP ? fs.readFileSync(path.resolve(process.env.OPEN_TABS_APP), "utf8") : undefined;
 
 let asserted = 0, failed = 0;
@@ -205,8 +205,8 @@ async function main(argv) {
     "ot1c and its scroll, the main pane and each pane inside it: " + [mainPane.scrollTop, panes[0].scrollTop, panes[1].scrollTop]);
   check(P.S.undo && P.S.undo.dir === A.dir,
     "ot1d and the delete it could still take back: " + JSON.stringify(P.S.undo && P.S.undo.title));
-  check(P.S.ticks.size === 0 && P.S.awaitOnly === false && P.S.cardView === "active" && P.S.find === null,
-    "ot1e what the table narrowed by is clear again, as at every open: ticks " + P.S.ticks.size
+  check(P.S.ticks.size === 1 && P.S.ticks.has(a1) && P.S.awaitOnly === false && P.S.cardView === "active" && P.S.find === null,
+    "ot1e what the table narrowed by is clear again, as at every open, and the replies selected are selected still: " + P.S.ticks.size
     + ", awaiting " + P.S.awaitOnly + ", view " + P.S.cardView);
   await press("to-project", B.dir);
   check(P.S.sel === b1 && mainPane.scrollTop === 50 && P.S.q === "",
@@ -677,16 +677,13 @@ async function main(argv) {
      screen keeps its own roster"; ot8d, "CONTROL: back on its team the screen reads its folder again two seconds on, while the desk has yet to answer";
      ot8e, "a code typed on one team's screen stays with that team, and is in its field again on return"; ot8f, "an admission, sent with no cover, answered after
      the strip moved on says nothing on the team on screen"; ot8g, "an opening answered after the strip moved on puts nothing on the team on screen". What
-     they held between two teams stays held for a roster read (ot8b, ot8l) and for a refusal (ot8j, ot8o). */
+     they held between two teams stays held for a roster read (ot8b, ot8l). */
   reqs[D.dir] = asks("rR", "asks");
   await teamTab(1);
 
-  /* h: a team cover asked on D while E's tab, pressed first, is still opening; E then lands under the cover. Whatever the
-     cover was (Seal, Plain), it must not be answered for E: its solid button, pressed as it then reads, sends nothing. Admit
-     has no cover since the key is kept by the operating system: its press is for D, the team it was made on, and says
-     nothing on E. */
+  /* h: a desk's export pressed on D while E's tab, pressed first, is still opening; E then lands. The press writes at once for D,
+     the team it was made on, with no cover, and nothing is written for E. */
   const coverCases = [];
-  /* MOVED 2026-11-26: the cover is a desk's export's (the Publishing switch's cover, Seal and Plain, has gone with the switch). */
   for (const want of ["sealed"]) {
     reqs[D.dir] = asks("rR", "asks"); plainOf[D.dir] = want === "sealed";
     await eight.press("to-project", D.dir); await toTeam();
@@ -695,70 +692,52 @@ async function main(argv) {
     const slowOpen = hold(), realOpen = gapi.open;
     gapi.open = async (d) => { if (d === E.dir) await slowOpen.shut; return realOpen(d); };
     const going = G.ACTS["to-project"](el({ "data-dir": E.dir })); await sleep(30);
-    G.ACTS["team-exports"](el({ "data-v": want }));
+    await G.ACTS["team-exports"](el({ "data-v": want }));
     const asked = G.S.cover;
     slowOpen.open(); await going; await sleep(60);
     gapi.open = realOpen;
-    const act = G.S.cover ? (/class="btn solid" data-act="([^"]+)"/.exec(eight.home.node("#dlg").innerHTML) || [])[1] : null;
-    if (act && G.ACTS[act]) await G.ACTS[act]();
     await sleep(40);
-    coverCases.push({ want, asked, on: onG(), coverLeft: G.S.cover, pressed: act || null, sent });
+    coverCases.push({ want, asked, on: onG(), coverLeft: G.S.cover, sent, err: G.S.err || null });
     G.S.cover = null;
   }
   plainOf[D.dir] = false;
-  /* P2: ot8h also held "an Admit, which has no cover, is for the team it was pressed on"; no Admit is pressed now. */
   const seals = coverCases;
-  check(seals.length === 1 && seals.every((c) => c.asked === "team" && c.on === "Epsilon project" && !c.coverLeft && !c.pressed && !c.sent.length) && !G.S.dkNote,
-    "ot8h a team cover asked for one team is closed when another catalog lands under it, and nothing is sealed or unsealed"
-    + " for the newcomer: " + JSON.stringify(coverCases));
+  check(seals.length === 1 && seals.every((c) => !c.asked && c.on === "Epsilon project" && !c.coverLeft && !c.err
+      && c.sent.length === 1 && c.sent[0] === "teamExports Delta project true") && !G.S.dkNote,
+    "ot8h a desk's export pressed on one team writes for that team at once, with no cover, and nothing is written for another"
+    + " catalog that lands after it: " + JSON.stringify(coverCases));
 
   /* RETIRED, P2: ot8i, "on the team on screen an opening, the refresh and a refusal each land" (no opening and no refresh now). */
   reqs[D.dir] = asks("rI", "asks");
   await eight.press("to-project", D.dir); await toTeam();
-  gapi.deskRefuse = async (d) => { reqs[d] = []; return facts(d, []); };
 
-  /* j: Refuse, answered after the strip moved on */
-  reqs[D.dir] = asks("rJ", "ready");
-  await teamTab(0);
-  const refuseGate = hold();
-  gapi.deskRefuse = async (d) => { await refuseGate.shut; return facts(d, []); };
-  const deskRefusing = G.ACTS["desk-refuse"](el({ "data-id": "rJ" })); await sleep(30);
-  await teamTab(1);
-  refuseGate.open(); await deskRefusing; await sleep(60);
-  const lateRefuse = deskSeen();
-  check(eOwn(lateRefuse),
-    "ot8j a refusal answered after the strip moved on puts nothing on the team on screen: " + JSON.stringify(lateRefuse));
+  /* RETIRED (no press reaches Refuse, so the page has no desk-refuse act): ot8j, "a refusal answered after the strip moved on puts nothing on
+     the team on screen". */
 
-  /* k: a desk's export switch refused after its cover was closed and the strip moved on (was: the Sealed switch, gone 2026-11-26) */
+  /* k: a desk's export switch refused after the strip moved on */
   await teamTab(0);
   const sealGate = hold();
   gapi.teamExports = async () => { await sealGate.shut; return { error: "the share refused the team file", said: null, disk: true }; };
-  G.ACTS["team-exports"](el({ "data-v": "sealed" }));
+  const sealing = G.ACTS["team-exports"](el({ "data-v": "sealed" })); await sleep(30);
   const sealCover = G.S.cover;
-  const sealing = G.ACTS["do-team-exports"](); await sleep(30);
-  G.ACTS["cover-close"]();
   await teamTab(1);
   sealGate.open(); await sealing; await sleep(60);
   const lateSeal = Object.assign(deskSeen(), { err: G.S.err || null, cover: G.S.cover });
-  check(sealCover === "team" && eOwn(lateSeal) && !lateSeal.err && !lateSeal.cover,
-    "ot8k a Seal refused after its cover was closed and the strip moved on says nothing on the team on screen: "
+  check(sealCover === null && eOwn(lateSeal) && !lateSeal.err && !lateSeal.cover,
+    "ot8k a Seal refused after the strip moved on says nothing on the team on screen: "
     + JSON.stringify(lateSeal));
 
   /* l: a roster's late answer after the lead LEFT home Team. The Team screen is no tab of a catalog, so what ot8b to ot8k hold
      between two teams is held here for the two ways out: to a catalog's tab and to Overview. Each answer is held at the gate
      while the lead moves away, then let go; S.desks, the note and the screen must be what they were before it landed. */
   const leftTeam = {};
-  for (const kind of ["read", "refuse"]) {
+  for (const kind of ["read"]) {
     const outs = [];
     for (const dest of ["catalog", "overview"]) {
       reqs[D.dir] = asks("rL", "asks");
       await eight.press("to-project", D.dir); await toTeam(); await teamTab(0);
       let pending = null, gate = hold();
-      if (kind === "read") { deskGate = gate; deskGateFor = D.dir; pending = G.desksLoad(D.dir); await sleep(30); }
-      else {
-        gapi.deskRefuse = async (d) => { await gate.shut; return Object.assign(facts(d, []), { answerSaid: "a late refusal" }); };
-        pending = G.ACTS["desk-refuse"](el({ "data-id": "rL" })); await sleep(30);
-      }
+      deskGate = gate; deskGateFor = D.dir; pending = G.desksLoad(D.dir); await sleep(30);
       if (dest === "catalog") { await eight.press("to-project", E.dir); await sleep(80); }
       else { await G.ACTS.home(el({ "data-v": "overview" })); await sleep(60); }
       const before = { desks: G.S.desks, note: G.S.dkNote, screen: G.S.screen, home: G.S.home, open: G.S.open && G.S.open.dir };
@@ -769,12 +748,11 @@ async function main(argv) {
     }
     leftTeam[kind] = outs;
   }
-  gapi.deskRefuse = undefined;
   check(leftTeam.read.every((x) => /held$/.test(x)),
     "ot8l a roster read that lands after the lead left Team for a catalog's tab, or for Overview, changes neither S.desks, the note nor the screen: " + JSON.stringify(leftTeam.read));
   /* RETIRED, P2: ot8m, "the two-second refresh answered after the lead left Team ... changes neither S.desks, the note nor the screen", and ot8n, "an Open answered after the lead left Team ... changes neither"; the refresh and the Open are gone. */
-  check(leftTeam.refuse.every((x) => /held$/.test(x)),
-    "ot8o a Refuse answered after the lead left Team for a catalog's tab, or for Overview, changes neither S.desks, the note nor the screen: " + JSON.stringify(leftTeam.refuse));
+  /* RETIRED (no press reaches Refuse): ot8o, "a Refuse answered after the lead left Team for a catalog's tab, or for Overview, changes neither
+     S.desks, the note nor the screen". */
 
   /* ---- 9. A COVER BELONGS TO THE TAB IT WAS OPENED IN ----------------------------------------------
      The tag, language and card covers ask about one project. Another project landing under one (a slow open that arrives

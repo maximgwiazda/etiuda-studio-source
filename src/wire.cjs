@@ -253,26 +253,7 @@ async function identityPicture(provider, given, plain) {
   return bounded("the picture's service", "GET", google ? String(given) : plain === true ? PICTURE_GRAPH_PLAIN : PICTURE_GRAPH, google ? {} : { authorization: "Bearer " + String(given) }, null, 0, PICTURE_MAX); /* plant:st-picture-cap */ /* plant:st-picture-plain */
 }
 
-/* THE PERSON'S FOLDER (src/lead-store.cjs): the account's own app-only folder, at OneDrive's App Folder and Drive's appDataFolder alone,
- * the addresses the pinned engine's shell/sync/store.cjs asks (tests/lead-store.mjs holds them equal), with the folder's access token and
- * the content's type and nothing else; no redirect followed, nothing cached, no cookie, the answer read to FOLDER_MAX. It holds the
- * store's keys, never a catalog. */
-const FOLDER_AT = ["https://graph.microsoft.com/v1.0/me/drive/special/approot", "https://www.googleapis.com/drive/v3/files", "https://www.googleapis.com/upload/drive/v3/files"];
-const FOLDER_MAX = 262144, FOLDER_SEND_MAX = 131072;
-function folderAdmitted(url) {
-  const u = String(url);
-  if (/[\s#\\]/.test(u) || u.indexOf("/..") >= 0 || /%2e/i.test(u)) return false;
-  return FOLDER_AT.some((at) => u === at || [":/", "/", "?"].some((next) => u.indexOf(at + next) === 0));
-}
-/** One request of the person's folder, answered {status, header(name), bytes}; it refuses any other address, method or header before
- *  anything is sent, and throws where the provider does not answer. */
-async function folderRequest(method, url, headers, body) {
-  if (!folderAdmitted(url) || ["GET", "PUT", "POST", "PATCH"].indexOf(String(method)) < 0 || (body && body.length > FOLDER_SEND_MAX)) throw new Error("Studio asks the person's folder only at its provider's own address");
-  const h = {};
-  for (const k of ["authorization", "content-type"]) if (headers && typeof headers[k] === "string") h[k] = headers[k];
-  return bounded("the person's folder", String(method), String(url), h, body || null, 0, FOLDER_MAX);
-}
-
+const ONWARD_MAX = 3;
 /** The loopback for one sign-in: answers {port, caught, close, land} once it listens. A GET of "/" for which `ends(query)` is
  *  not true (no state, or another) is answered `pageFor("earlier")` and ignored; the first for which it is true is answered 303 to
  *  `clean`, a path of the caller's making ("/" and 16 to 64 hex), and `caught` settles with its query; it fails when the wait ends
@@ -281,7 +262,7 @@ async function folderRequest(method, url, headers, body) {
 function identityListen(pageFor, ends, clean) {
   return new Promise((resolve, reject) => {
     if (!/^\/[0-9a-f]{16,64}$/.test(String(clean))) { reject(new Error("the sign-in's loopback is given a path of its own")); return; }
-    let ended = false, listening = false, timer = null, settle = null, taken = false, landed = "", held = null, served = false, onwardTo = "", sent = false;
+    let ended = false, listening = false, timer = null, settle = null, taken = false, landed = "", held = null, served = false, onwardTo = "", sent = 0;
     const caught = new Promise((ok, no) => { settle = { ok, no }; });
     caught.catch(() => {});
     const shut = () => {
@@ -338,13 +319,14 @@ function identityListen(pageFor, ends, clean) {
       listening = true;
       timer = setTimeout(() => end(new Error("the sign-in did not come back within " + Math.round(LOOPBACK_WAIT_MS / 60000) + " minutes")), LOOPBACK_WAIT_MS);
       if (timer.unref) timer.unref();
-      /* ONCE PER LOOPBACK, after the reply and before the outcome lands: the same browser window sent on to `url`, a provider's page
+      /* AT MOST ONWARD_MAX TIMES A LOOPBACK, once for each reply, after the reply and before the outcome lands: the same browser window sent on to `url`, a provider's page
          this door admits, by answering the caller's path 303 to it (held, or when it comes), and "/" open again for one reply that
          `ends` takes, within LOOPBACK_WAIT_MS, its query the promise answered; null where it cannot be sent. src/licence-client.mjs
-         signInFlow sends a Microsoft sign-in its organisation refused for the picture's scope on without it. */
+         signInFlow sends a Microsoft sign-in its organisation refused for the picture's scope on without it, and the sign-in of an
+         account whose own signing key is another on for that key. */
       const onward = (url) => {
-        if (!taken || landed || sent || !identityAdmitted(url, true)) return null; /* plant:st-onward-once */
-        sent = true;
+        if (!taken || landed || sent >= ONWARD_MAX || !identityAdmitted(url, true)) return null; /* plant:st-onward-once */
+        sent++;
         const again = new Promise((ok, no) => { settle = { ok, no }; });
         again.catch(() => {});
         ended = false; taken = false; served = false;
@@ -364,8 +346,8 @@ function identityListen(pageFor, ends, clean) {
  *  takes it, {status, header(name), bytes}; it throws where the relay does not answer, within the bounds above, and refuses
  *  any other address. */
 async function relayRequest(method, url, headers, body) {
-  if (!relayAdmitted(url, RELAY_ORIGIN) && !(RELAY_TEST && relayAdmitted(url, RELAY_TEST))) throw new Error("Studio reaches the relay at " + RELAY_ORIGIN + (RELAY_TEST ? " and " + RELAY_TEST : "") + " and nothing else");
-  return bounded("the relay", method, url, headers, body);
+  if (!relayAdmitted(url, RELAY_ORIGIN) && !(RELAY_TEST && relayAdmitted(url, RELAY_TEST))) throw new Error("Studio reaches the server at " + new URL(RELAY_ORIGIN).host + " and nothing else");
+  return bounded("the server", method, url, headers, body);
 }
 
 /** One call to the licence service: the POST of `body` (JSON bytes) to `route`, a route's name such as "check" or
@@ -456,4 +438,4 @@ function relaySocket(url, headers, on) {
   return { opens: true, send: (text) => { if (ws.readyState === 1) ws.send(text); }, close: () => { try { ws.close(); } catch { /* gone */ } } }; /* plant:wire-opens */
 }
 
-module.exports = { relayRequest, relayConnect, licenceRequest, licenceNote, customerAiRequest, identityAuthorize, identityRequest, identityListen, identityPicture, folderRequest, FOLDER_AT, proxyAsking, LICENCE_ORIGIN, RELAY_ORIGIN, RELAY_TEST, NOTE_MAX, IDENTITY_HOSTS, PICTURE_MAX };
+module.exports = { relayRequest, relayConnect, licenceRequest, licenceNote, customerAiRequest, identityAuthorize, identityRequest, identityListen, identityPicture, proxyAsking, LICENCE_ORIGIN, RELAY_ORIGIN, RELAY_TEST, NOTE_MAX, IDENTITY_HOSTS, PICTURE_MAX };

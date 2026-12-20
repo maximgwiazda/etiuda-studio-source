@@ -1,0 +1,1308 @@
+/* STUDIO'S EDITORS WRITE AT SAVE, AS THE DESK'S DO: node tests/editors-save.mjs
+ *
+ * gate-kind: node
+ *
+ * The owner's note on the editors' Done (item 23 of his findings), as ruled: Cancel and Save replace it, and a saved entry's window holds
+ * everything it shows until Save (the desk's src/modules/card-editor.js meSave, and src/modules/editors.js for a category's look). The
+ * page reads the saved entry; another writer's change is taken into the window where the window has not changed the same field, and
+ * where both did the desk's line says what Save and Cancel do. Nothing held is lost without a word.
+ *
+ * Headless Chrome on ui/index.html, served over a local port, its bridge answered by the real module over a scratch catalog
+ * (src/studio.mjs), every word invented; 1440 by 900. What is on disk is read back through the same module.
+ *
+ *   es1  a saved reply's, category's and scenario's window ends in Cancel and Save, with no Done, in each language from the table
+ *   es2  typing in a reply's window writes nothing: the disk and the table keep the saved title, and the window is marked unsaved
+ *   es3  Save writes only what the window changed, the window stays open, and the mark goes
+ *   es3b one Save of two fields is one entry in the catalog's journal of changes
+ *   es4  Cancel discards everything the window holds (its text, its category, its commitment), the disk and the table untouched, and
+ *        the Undo bar brings the window back with what it held
+ *   es5  a minimised window keeps what was typed in it, and brought back it is still unsaved
+ *   es4b a reply chosen again after Cancel shows its saved title, nothing held
+ *   es6  the table renaming a reply while its window holds other typing: the window takes the new title, and Save writes only the text
+ *   es7  the same field changed in the window and in the table: the window says so in the desk's one line, and nothing asks; Save keeps
+ *        the window's and the line goes (a window whose changed fields nobody else touched, es6, has no line)
+ *   es7b the same line, and Cancel leaves the change made in the table
+ *   es7pl the line in Polish is the desk's own pair
+ *   es8  Duplicate copies what the window holds, and the reply it was pressed on keeps its saved text on disk
+ *   es9  a reply deleted elsewhere closes its window, and a line says so in the designer's words
+ *   es10 a closing nobody asked for (Statistics' Show them in Replies letting the reply in hand go) leaves a window holding changes
+ *        minimised
+ *   es11 Studio's window closing over unsaved editors asks first, in the desk's shape: its title, one editor named or several counted,
+ *        Cancel then Confirm, as every bubble of Studio's, with Cancel holding the focus; Cancel keeps Studio, Confirm closes it
+ *   es12 a category's window holds its name, icon, colour and supporting mark until Save: Cancel leaves the disk as it was, Save writes
+ *   es13 a scenario's window holds its forms until Save
+ *   es16 a window hidden to the tray and shown again keeps an unsaved editor as it was, nothing asked, the shell told that editors hold changes
+ *   es17 a window hidden to the tray asks again at the next close, though a close before it was confirmed
+ *   es14 a category's name changed in its window and in the table: the window says the desk's category line, and Save keeps its name
+ *   es15 a category deleted elsewhere closes its window, and the line says so
+ *   es19 a reply's Save the disk refuses says so on the page and keeps the window's text, marked unsaved, the disk untouched; once the
+ *        disk takes writes again, another reply's Save writes its own and not the refused text, and the sentence goes
+ *   es19b that reply's window still holds its text, marked unsaved, and Studio's close asks for it; its own Save then writes it
+ *   es19c a reply's window holding a title the table's Rename then writes too is clean when brought back, and the close does not ask;
+ *        holding text the file still lacks after the table's next Rename, it stays marked and the close asks
+ *   es20 the Menu's Quit, last under a line: it quits at once with nothing unsaved and never closes or hides, asks the close's own question
+ *        over an unsaved editor (Cancel leaves everything as it was, Confirm quits), and reads as the tray's own words in Polish
+ *   es18 at Studio's narrowest window, 900 by 560, every button of a reply's window answers a press at its centre: the corner's row,
+ *        its discs hidden while an editor stands, takes none of them
+ *   es20 a catalog renamed while a reply's window holds typing, its folder moved: the window minimised comes back with the typing, still
+ *        unsaved, the close asks for it, and Save writes it in the new folder
+ *   es20b the Undo bar's offer follows the folder too: a window closed with typing in it, and a reply deleted, each come back by Undo
+ *        pressed after a rename
+ *   es21 the same for a catalog in another tab: the close asks for its window from the tab in front, and its tab shows the window as it was
+ *   es22 a reply of two steps made one text in its window, then typed in: one Save writes the words typed, and the window is clean
+ *   es23 Delete in a reply's own window holding typing, then Undo: the reply is back as saved, its window with the typing, still unsaved
+ *   es24 the same by the table: a row's Delete, then two ticked rows deleted at once; Undo brings back each window that held typing, and
+ *        no other
+ *   es25 Delete in a category's own window holding typing, then Undo, brings the category and its window back, the typing still unsaved
+ *   es26 the same for a scenario deleted from the table while its window is minimised
+ *   es29 an Undo the disk refuses once keeps its offer: the bar stands with the refusal said, and the next press, though pressed twice at
+ *        once, is one Undo that brings back the reply and its window with the typing
+ *   es30 the same for a category, whose Undo is the one of several places
+ *   es31 an Undo refused because the catalog has changed since, which no second press can mend, closes the bar with its sentence, of a
+ *        reply and of a category: no window stands over an entry that is gone, the close asks for nothing, and the draft is not written
+ *   es32 Reset defaults over editors holding changes in two catalogs asks first, counting them; Cancel sends nothing, a reset the shell
+ *        refuses keeps every editor, and one it answers drops them
+ *   es33 Insert variable pressed in the second of two open replies goes into that reply's text and no other's, its menu in that window
+ *   es34 no act on a whole catalog goes past an editor of it holding changes: a language's removal, a linked copy, Export replies
+ *        and the ask to restore a revision each bring the window forward with the sentence, and nothing is asked of the module
+ *   es38 Publish opens over an editor holding changes and an unapplied decision in Review, counts each and stops for neither; the editor
+ *        keeps its words through the window's Undo, the publish and the re-read, and saves after it; an Undo that would end it waits
+ *   es39 an Undo that brings back another reply is no Undo for this one: a held reply deleted elsewhere, met while a delete of one's own
+ *        offers its Undo, is said to have lost its changes, and that Undo does not open its window
+ *   es35 a new variable begun and not named stays with its catalog: another catalog's page has none, and it is there on the way back
+ *   es36 its catalog's tab does not close over it, Studio's close asks, and the shell is told as it is typed
+ *   es37 a practice catalog whose draft holds a change missing from its list stays edited once every listed change is undone
+ *   esE  no page error
+ *   es0  every leg ran
+ *
+ * PROVED BY MAKING IT FAIL, in a scratch copy of the tree (tests/plant-copy.mjs), each es-* mark's line put wrong turns its claim red;
+ * EDITORS_SAVE_ONLY=<claim> stops after the block holding that claim.
+ *
+ * WHAT IT CANNOT SEE: the shell's own close (shell/main.js), which this page's hold answers; tests/tray-studio.mjs holds that wiring.
+ */
+import "./licensed-env.mjs";
+import fs from "node:fs";
+import http from "node:http";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import puppeteer from "puppeteer-core";
+import { clearScratch, dropScratch } from "./scratch.mjs";
+import { copyPlants } from "./plant-copy.mjs";
+import { practiceCopy } from "./practice-copy.mjs";
+import { diskRefusal } from "../src/refusal.mjs";
+
+const SELF = fileURLToPath(import.meta.url);
+const ROOT = path.resolve(path.dirname(SELF), "..");
+const SCRATCH = path.join(ROOT, "scratch", "editors-save");
+const executablePath = [process.env.ETIUDA_CHROME, "C:/Program Files/Google/Chrome/Application/chrome.exe",
+  "C:/Program Files (x86)/Google/Chrome/Application/chrome.exe", "/usr/bin/google-chrome", "/usr/bin/chromium",
+  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"].filter(Boolean).find((p) => fs.existsSync(p));
+if (!executablePath) { process.stderr.write("No Chrome browser found to drive\n"); process.exit(1); }
+
+let checks = 0, fails = 0, skipped = 0;
+function skip(line) { skipped++; process.stdout.write("  skip " + line + "\n"); }
+/* a plant's run stops after the block holding its claim; a block runs while that claim is not yet past */
+const ONLY = process.env.EDITORS_SAVE_ONLY || "";
+let past = false;
+function reach(...ids) { const run = !past; if (ONLY && ids.indexOf(ONLY) >= 0) past = true; return run; }
+function check(id, ok, line, detail) {
+  if (typeof ok === "string" || line === undefined) { detail = undefined; line = ok; ok = id; id = "~"; }
+  checks++;
+  if (!ok) fails++;
+  process.stdout.write((ok ? "  ok   " : "  FAIL ") + id + " " + line + (detail === undefined ? "" : ": " + JSON.stringify(detail)) + "\n");
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/* ---- the tree served read-only ----------------------------------------------------------------------------------------------------- */
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css",
+  ".svg": "image/svg+xml", ".json": "application/json", ".png": "image/png", ".woff2": "font/woff2" };
+const server = http.createServer((req, res) => {
+  const rel = decodeURIComponent(String(req.url || "/").split("?")[0]).replace(/^\/+/, "");
+  const file = path.resolve(ROOT, rel);
+  if (!file.startsWith(ROOT + path.sep) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.statusCode = 404; res.end(); return; }
+  res.setHeader("content-type", TYPES[path.extname(file)] || "application/octet-stream");
+  res.setHeader("cache-control", "no-store");
+  res.end(fs.readFileSync(file));
+});
+await new Promise((r) => server.listen(0, "127.0.0.1", r));
+const URL_PAGE = "http://127.0.0.1:" + server.address().port + "/ui/index.html";
+
+/* ---- the catalog: two languages, two categories, a scenario, four replies ---------------------------------------------------------- */
+clearScratch(SCRATCH);
+const S = await import("../src/studio.mjs");
+const root = path.join(SCRATCH, "projects");
+fs.mkdirSync(root, { recursive: true });
+const dir = (await S.newProject(root, "Harbour", [{ code: "en", name: "English" }, { code: "pl", name: "Polish" }])).dir;
+const shelf = (await S.addTag(dir, "shelf", { en: "Moorings", pl: "Cumowanie" })).tag.id;
+const shelf2 = (await S.addTag(dir, "shelf", { en: "Fuel", pl: "Paliwo" })).tag.id;
+const scen = (await S.addTag(dir, "request", { en: "with a berth", pl: "z miejscem" }, { en: "a berth", pl: "miejsce" })).tag.id;
+const c1 = (await S.addCard(dir, shelf, "Berth ready", "Your berth is ready.")).card.id;
+const c2 = (await S.addCard(dir, shelf, "Opening hours", "Open at eight.")).card.id;
+const c3 = (await S.addCard(dir, shelf, "Fuel dock", "Fuel at the north quay.")).card.id;
+const c4 = (await S.addCard(dir, shelf, "Showers", "Showers by the office.")).card.id;
+await S.saveCard(dir, c1, { requests: [scen] });
+const wire = (p) => Promise.resolve(p).then((v) => JSON.parse(JSON.stringify(Object.assign({ error: null }, v))))
+  .catch((e) => ({ error: e && e.message ? e.message : String(e), said: (e && e.said) || null, disk: !!(e && e.disk) }));
+/* Every write the page sends, by verb, with what it named. */
+const SENT = [];
+const sent = (verb) => SENT.filter((x) => x.verb === verb);
+let LANG = "en", CLOSED = 0, QUIT = 0;
+/* where set, a card's save is refused as the shell refuses one into a read-only draft: the system's fault, said by src/refusal.mjs */
+let CARD_REFUSED_AT = null;
+/* how many presses of Undo the disk is still to refuse, as the shell refuses a write into a draft it cannot write */
+let UNDO_REFUSED = 0;
+const undone = (verb, run) => { SENT.push({ verb });
+  if (UNDO_REFUSED > 0) { UNDO_REFUSED--; return wire(Promise.reject(diskRefusal(Object.assign(new Error("EPERM: operation not permitted"), { code: "EPERM", path: "draft.json" })))); }
+  return wire(run()); };
+const UNSAVED = [];
+let RESET_REFUSED = false;
+/* the one catalog that can be published, and the list of changes the page last read */
+let PUB = "", CHANGES = [];
+/* the catalogs a page finds and opens in tabs, the first in front */
+let BOOT = [{ dir, name: "Harbour" }];
+const handlers = {
+  prefs: async () => ({ theme: "light", lang: LANG, tourSeen: true }),
+  projects: async () => ({ root, made: true, projects: BOOT }),
+  open: async (d) => {
+    const o = await wire(S.openProject(d));
+    if (d === PUB) o.project.sealedTeam = "t-0123456789abcdef";
+    return Object.assign({}, o, { lint: Object.assign({ errors: 0, warnings: 0, rows: [] }, o.lint || {}), awaiting: o.awaiting || [] });
+  },
+  tabs: async () => [],
+  host: async () => ({ version: "0.1.0", theme: "light", lang: LANG, signIn: [], providers: [], tour: { offered: true, taken: true },
+    langs: { builtIn: ["en", "pl"], endonyms: { en: "English", pl: "Polski" } }, tabs: { open: BOOT, on: BOOT[0].dir } }),
+  licence: async () => ({ ok: true, by: "signin", provider: "google", email: "alex@example.invalid", name: "Alex" }),
+  teams: async () => ({ ok: true, teams: [] }),
+  proposals: async () => [], aiDrafts: async () => [], aiSettings: async () => ({}),
+  tour: async () => ({ offered: true, taken: true }), seatNames: async () => [], lintProject: async () => [], shortcuts: async () => ({}),
+  addTag: (...a) => wire(S.addTag(...a)), addCard: (...a) => wire(S.addCard(...a)), cardHistory: (d, i) => wire(S.cardHistory(d, i)),
+  saveCard: (d, id, patch) => { SENT.push({ verb: "saveCard", id, keys: Object.keys(patch || {}).sort() });
+    if (CARD_REFUSED_AT) return wire(Promise.reject(diskRefusal(Object.assign(new Error("EPERM: operation not permitted"), { code: "EPERM", path: CARD_REFUSED_AT }))));
+    return wire(S.saveCard(d, id, patch)); },
+  saveTag: (d, id, patch) => { SENT.push({ verb: "saveTag", id, keys: Object.keys(patch || {}).sort() }); return wire(S.saveTag(d, id, patch)); },
+  renameTag: (d, id, text) => { SENT.push({ verb: "renameTag", id }); return wire(S.renameTag(d, id, text)); },
+  duplicateCard: (d, id) => { SENT.push({ verb: "duplicateCard", id }); return wire(S.duplicateCard(d, id)); },
+  deleteCard: (d, id) => { SENT.push({ verb: "deleteCard", id }); return wire(S.deleteCard(d, id)); },
+  deleteCards: (d, ids) => { SENT.push({ verb: "deleteCards", ids }); return wire(S.deleteCards(d, ids)); },
+  undoDelete: (d) => undone("undoDelete", () => S.undoDelete(d)),
+  undoBulk: (d) => undone("undoBulk", () => S.undoBulk(d)),
+  renameProject: (d, name) => { SENT.push({ verb: "renameProject", name }); return wire(S.renameProject(d, name)); },
+  deleteTag: (d, id) => { SENT.push({ verb: "deleteTag", id }); return wire(S.deleteTag(d, id)); },
+  /* the tables delete through the many verb, one row or several */
+  deleteTags: (d, ids) => { SENT.push({ verb: "deleteTags", ids }); return wire(S.deleteTags(d, ids)); },
+  moveCards: (d, ids, to) => { SENT.push({ verb: "moveCards", ids }); return wire(S.moveCards(d, ids, to)); },
+  close: async () => { CLOSED++; return { ok: true }; },
+  closeQuit: async () => { QUIT++; return { ok: true }; },
+  resetDefaults: async () => { SENT.push({ verb: "resetDefaults" }); return RESET_REFUSED ? { error: "refused" } : { reset: true, prefs: {}, lang: "en" }; },
+  removeLang: (d, code, sure) => { SENT.push({ verb: "removeLang" }); return wire(S.removeLang(d, code, sure)); },
+  publishPlan: async (d) => { SENT.push({ verb: "publishPlan" }); return d === PUB ? wire(S.publishPlan(d)) : { error: "not here" }; },
+  publish: (d, o) => { SENT.push({ verb: "publish" }); return wire(S.publishProject(d, { leadNotes: o.leadNotes, coverShowed: o.coverShowed })); },
+  changesSince: async (d) => { const r = await wire(S.changesSince(d)); CHANGES = r.list || []; return r; },
+  undoChange: (d, n, spot, sure) => { SENT.push({ verb: "undoChange", n }); return wire(S.undoChange(d, n, spot, sure)); },
+  linkedCopy: async () => { SENT.push({ verb: "linkedCopy" }); return { error: "not here" }; },
+  csvPick: async () => { SENT.push({ verb: "csvPick" }); return { folder: "" }; },
+  editorsUnsaved: async (on) => { UNSAVED.push(!!on); return { ok: true }; },
+  /* the statistics answer names one reply nobody used, for es10's Show them in Replies */
+  stats: async () => ({ ok: true, views: { rotting: { rows: [[c2]] } } }),
+};
+const disk = async () => (await S.openProject(dir)).draft;
+const diskCard = async (id) => (await disk()).cards.find((c) => c.id === id) || null;
+const J = JSON.stringify;
+/** The catalog's journal of changes (changes.json), its entries' numbers: one Save is one entry, which one Undo takes back. */
+const journal = () => { try { return JSON.parse(fs.readFileSync(path.join(dir, "changes.json"), "utf8")).list.map((e) => e.n); } catch (e) { return []; } };
+const diskTag = async (id) => (await disk()).tags.find((t) => t.id === id) || null;
+
+/* ---- a page: the catalog open on Replies ------------------------------------------------------------------------------------------ */
+async function boot(browser, lang) {
+  LANG = lang || "en";
+  const page = await browser.newPage();
+  const errs = [];
+  page.on("pageerror", (e) => errs.push(e.message));
+  await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]);
+  await page.setViewport({ width: 1440, height: 900, deviceScaleFactor: 1 });
+  await page.exposeFunction("__studio", async (k, args) => {
+    const fn = handlers[k];
+    if (!fn) return { ok: true };
+    try { return await fn(...(args || [])); } catch (e) { return { error: String((e && e.message) || e) }; }
+  });
+  await page.evaluateOnNewDocument(() => {
+    try { localStorage.setItem("studio.tourDone", "1"); } catch (e) { /* no storage */ }
+    window.STUDIO = new Proxy({}, { get(_t, k) {
+      if (typeof k !== "string") return undefined;
+      /* the shell's messages are kept, so a leg can send one as the shell would */
+      if (/^on[A-Z]/.test(k)) return (fn) => { (window.__heard = window.__heard || {})[k] = fn; };
+      return (...a) => window.__studio(k, JSON.parse(JSON.stringify(a.map((x) => (x === undefined ? null : x)))));
+    } });
+  });
+  await page.goto(URL_PAGE, { waitUntil: "load" });
+  await page.waitForFunction(() => document.querySelectorAll("#main tr.pick").length >= 2, { timeout: 20000 });
+  await page.waitForFunction(() => !document.querySelector(".e-launch-veil") && !document.body.classList.contains("e-launch")
+    && !document.body.classList.contains("e-launch-out"), { timeout: 20000 }).catch(() => {});
+  await sleep(300);
+  page.__errs = errs;
+  return page;
+}
+const settle = async (page, ms) => { await sleep(ms || 200); await page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)))); };
+/** A control pressed as a script presses it; false where there is none. */
+const tap = (page, sel) => page.evaluate((q) => { const e = document.querySelector(q); if (!e) return false; e.click(); return true; }, sel);
+/** An act run as its own button runs it, through the page's one press handler, for a door this page has no button for. */
+const act = (page, name) => page.evaluate((a) => { const b = document.createElement("button"); b.setAttribute("data-act", a); b.hidden = true;
+  document.body.appendChild(b); b.click(); b.remove(); }, name);
+async function openReply(page, id) {
+  /* moved: was a click on the row, which now only chooses it; the row's edit glyph opens its editor */
+  await page.evaluate((x) => document.querySelector('#main tr.pick[data-id="' + x + '"] [data-act="card-edit"]').click(), id);
+  await page.waitForFunction((x) => { const w = document.querySelector('.edw[data-card="' + x + '"]'); return !!w && w.getClientRects().length > 0; }, { timeout: 8000 }, id);
+  await settle(page, 250);
+  return "#" + (await page.evaluate((x) => document.querySelector('.edw[data-card="' + x + '"]').id, id));
+}
+async function openTag(page, section, id) {
+  await tap(page, '#rail [data-act="section"][data-v="' + section + '"]'); await settle(page);
+  await page.waitForFunction((x) => !!document.querySelector('#main [data-act="tw-open"][data-id="' + x + '"]'), { timeout: 8000 }, id);
+  await tap(page, '#main [data-act="tw-open"][data-id="' + id + '"]');
+  const kind = section === "categories" ? "category" : "intent";
+  await page.waitForFunction((k) => { const w = document.querySelector("#edw-" + k); return !!w && w.getClientRects().length > 0; }, { timeout: 8000 }, kind);
+  await settle(page);
+  return "#edw-" + kind;
+}
+/** Typed as a person types: the field focused, its text selected and replaced key by key. */
+async function typeIn(page, sel, words) {
+  await page.evaluate((q) => { const f = document.querySelector(q); f.focus(); f.select(); }, sel);
+  await page.keyboard.type(words, { delay: 5 });
+  await settle(page, 120);
+}
+const valueOf = (page, sel) => page.evaluate((q) => { const f = document.querySelector(q); return f ? f.value : null; }, sel);
+const rowTitle = (page, id) => page.evaluate((x) => { const r = document.querySelector('#main tr[data-id="' + x + '"] .t-title');
+  return r ? r.textContent.replace(/\s+/g, " ").trim() : null; }, id);
+const dirty = (page, w) => page.evaluate((q) => { const e = document.querySelector(q); return !!e && e.classList.contains("ed-dirty"); }, w);
+const shown = (page, w) => page.evaluate((q) => { const e = document.querySelector(q); return !!e && !e.hidden && e.getClientRects().length > 0
+  && !e.classList.contains("ed-min"); }, w);
+/** The window standing for a reply, minimised or not; an element the host has put away (hidden) is no window. */
+const winOf = (page, id) => page.evaluate((x) => { const w = document.querySelector('.edw[data-card="' + x + '"]:not([hidden])'); return w ? "#" + w.id : null; }, id);
+/** The window's one line about a change made elsewhere, "" where it says none. */
+const noteIn = (page, w) => page.evaluate((q) => { const n = document.querySelector(q + " .edw-note"); return n ? n.textContent.replace(/\s+/g, " ").trim() : ""; }, w);
+async function minimise(page, w) { await tap(page, w + ' [data-act="ed-min"]'); await settle(page, 300); }
+async function bringBack(page) { await tap(page, "#discEds"); await settle(page, 300); }
+/** The table's own Rename on a row, from its context menu: the name typed and kept with Enter. */
+async function renameRow(page, id, words) {
+  const at = await page.evaluate((x) => { const r = document.querySelector('#main tr.pick[data-id="' + x + '"]').getBoundingClientRect();
+    return { x: r.left + 40, y: r.top + r.height / 2 }; }, id);
+  await page.mouse.click(at.x, at.y, { button: "right" }); await settle(page);
+  const ok = await page.evaluate(() => { const m = Array.from(document.querySelectorAll('[data-act="ctx-item"]')).find((b) => /Rename|Zmień nazwę/.test(b.textContent));
+    if (!m) return false; m.click(); return true; });
+  if (!ok) throw new Error("no Rename in the row's menu");
+  await settle(page);
+  await page.evaluate(() => { const f = document.querySelector("[data-naming]"); f.focus(); f.select(); });
+  await page.keyboard.type(words, { delay: 5 });
+  await page.keyboard.press("Enter");
+  await settle(page, 600);
+}
+async function deleteRow(page, id) {
+  const at = await page.evaluate((x) => { const r = document.querySelector('#main tr.pick[data-id="' + x + '"]').getBoundingClientRect();
+    return { x: r.left + 40, y: r.top + r.height / 2 }; }, id);
+  await page.mouse.click(at.x, at.y, { button: "right" }); await settle(page);
+  await page.evaluate(() => { const m = Array.from(document.querySelectorAll('[data-act="ctx-item"]')).find((b) => /Delete reply/.test(b.textContent)); if (m) m.click(); });
+  await settle(page, 600);
+}
+/** Studio's close as the shell meets it: true where it asks, the question then put away. */
+async function closeAsks(page) {
+  const said = await page.evaluate(() => { const e = new Event("beforeunload", { cancelable: true }); window.dispatchEvent(e);
+    return e.defaultPrevented || !!document.querySelector('#dlg [data-act="studio-close-go"]'); });
+  if (said) { await tap(page, '#dlg [data-act="cover-close"]'); await settle(page, 300); }
+  return said;
+}
+/** A catalog of a block's own, two replies in it, so the blocks before it keep theirs. */
+async function quay(name) {
+  const d = (await S.newProject(root, name, [{ code: "en", name: "English" }, { code: "pl", name: "Polish" }])).dir;
+  const sh = (await S.addTag(d, "shelf", { en: "Moorings", pl: "Cumowanie" })).tag.id;
+  const a = (await S.addCard(d, sh, "Lamp lit", "The lamp is lit at dusk.")).card.id;
+  const b = (await S.addCard(d, sh, "Rope spare", "A spare rope is in the shed.")).card.id;
+  return { dir: d, name, a, b };
+}
+/** A reply as a catalog's draft on disk holds it, null where the catalog or the reply is not there. */
+const replyIn = (d, id) => { try { return JSON.parse(fs.readFileSync(path.join(d, "draft.json"), "utf8")).cards.find((c) => c.id === id) || null; } catch (e) { return null; } };
+/** A catalog renamed on its tab, from the tab's menu; its folder moves with it. The new folder, as the tab then names it. */
+async function renameTab(page, d, words) {
+  const at = await page.evaluate((x) => { const r = document.querySelector('.tab[data-act="to-project"][data-dir="' + CSS.escape(x) + '"]').getBoundingClientRect();
+    return { x: r.left + 30, y: r.top + r.height / 2 }; }, d);
+  await page.mouse.click(at.x, at.y, { button: "right" }); await settle(page);
+  await page.evaluate(() => { Array.from(document.querySelectorAll('[data-act="ctx-item"]')).find((b) => /Rename/.test(b.textContent)).click(); });
+  await settle(page);
+  await page.evaluate(() => { const f = document.querySelector("[data-naming]"); f.focus(); f.select(); });
+  await page.keyboard.type(words, { delay: 5 });
+  await page.keyboard.press("Enter");
+  await page.waitForFunction((x, n) => Array.from(document.querySelectorAll('.tab[data-act="to-project"]')).some((t) => t.getAttribute("data-dir") !== x
+    && (t.querySelector(".nm") || {}).textContent === n), { timeout: 8000 }, d, words);
+  await settle(page, 300);
+  return page.evaluate((n) => Array.from(document.querySelectorAll('.tab[data-act="to-project"]'))
+    .find((t) => (t.querySelector(".nm") || {}).textContent === n).getAttribute("data-dir"), words);
+}
+const T = (page, s, v) => page.evaluate((x, y) => window.STUDIO_T.T(x, y || undefined), s, v || null);
+const errs = [];
+
+const browser = await puppeteer.launch({ executablePath, headless: true, args: ["--no-first-run", "--no-default-browser-check", "--disable-gpu"] });
+try {
+  /* ---- es32: Reset defaults over editors in two catalogs -------------------------------------------------------------------------- */
+  const HOME = BOOT;
+  const toTab = async (page, d) => { await page.evaluate((x) => document.querySelector('.tab[data-act="to-project"][data-dir="' + CSS.escape(x) + '"]').click(), d); await settle(page, 600); };
+  const toSection = async (page, v) => { await tap(page, '#rail [data-act="section"][data-v="' + v + '"]'); await settle(page, 400); };
+  const asked = (page) => page.evaluate(() => (document.querySelector('#dlg [data-act="studio-close-go"]') ? (document.querySelector("#dlg p") || {}).textContent || "" : null));
+  if (reach("es32")) {
+    const q = await quay("Quay reset"), r = await quay("Quay reset two");
+    BOOT = [{ dir: q.dir, name: q.name }, { dir: r.dir, name: r.name }];
+    const page = await boot(browser, "en");
+    await typeIn(page, (await openReply(page, q.a)) + ' textarea[data-f="body"][data-l="en"]', "Held in one.");
+    await minimise(page, await winOf(page, q.a)); await toTab(page, r.dir);
+    await typeIn(page, (await openReply(page, r.a)) + ' textarea[data-f="body"][data-l="en"]', "Held in two.");
+    await minimise(page, await winOf(page, r.a));
+    const press = async () => { await act(page, "reset-defaults"); await settle(page, 500); };
+    await press();
+    const first = { said: await asked(page), sent: sent("resetDefaults").length };
+    await tap(page, '#dlg [data-act="cover-close"]'); await settle(page, 300);
+    const stayed = sent("resetDefaults").length === 0 && (await closeAsks(page));
+    RESET_REFUSED = true; await press(); await tap(page, '#dlg [data-act="studio-close-go"]'); await settle(page, 500); RESET_REFUSED = false;
+    const refused = { sent: sent("resetDefaults").length, kept: await closeAsks(page) };
+    await press(); await tap(page, '#dlg [data-act="studio-close-go"]'); await settle(page, 600);
+    const done = { sent: sent("resetDefaults").length, tabs: await page.evaluate(() => document.querySelectorAll('.tab[data-act="to-project"]').length), asks: await closeAsks(page) };
+    const many = await T(page, "Editors with unsaved changes that will be lost: {N}.", { N: 2 });
+    check("es32", first.said === many && first.sent === 0 && stayed && refused.sent === 1 && refused.kept && done.sent === 2 && done.tabs === 0 && !done.asks,
+      "Reset defaults over editors holding changes in two catalogs asks first; Cancel sends nothing, a refused reset keeps them, an answered one drops them", { first, stayed, refused, done });
+    errs.push(...page.__errs); await page.close(); BOOT = HOME;
+  }
+
+  /* ---- es33: Insert variable in the second of two open replies ---------------------------------------------------------------------- */
+  if (reach("es33")) {
+    const q = await quay("Quay insert");
+    BOOT = [{ dir: q.dir, name: q.name }];
+    const page = await boot(browser, "en");
+    const one = await openReply(page, q.a); await minimise(page, one);
+    const two = await openReply(page, q.b), body = ' textarea[data-f="body"][data-l="en"]';
+    await typeIn(page, two + body, "A rope for ");
+    await tap(page, two + ' [data-act="vr-insert"][data-l="en"]'); await settle(page, 300);
+    const menus = { two: await page.evaluate((w) => document.querySelectorAll(w + " .vr-insm").length, two), one: await page.evaluate((w) => document.querySelectorAll(w + " .vr-insm").length, one) };
+    const name = await page.evaluate((w) => { const b = Array.from(document.querySelectorAll(w + ' [data-act="vr-ins"]')).find((x) => !/GENDER|DAYPART/.test(x.getAttribute("data-v"))); if (b) b.click(); return b ? b.getAttribute("data-v") : ""; }, two);
+    await settle(page, 400);
+    const put = { one: await valueOf(page, one + body), two: await valueOf(page, two + body) };
+    await tap(page, two + ' [data-act="ce-save"]'); await settle(page, 900);
+    const disk33 = { a: replyIn(q.dir, q.a).body.en, b: replyIn(q.dir, q.b).body.en };
+    const want = "A rope for {" + name + "}";
+    check("es33", !!name && menus.two === 1 && menus.one === 0 && put.two === want && put.one === "The lamp is lit at dusk." && disk33.b === want && disk33.a === put.one,
+      "Insert variable goes into the reply whose window it was pressed in, its menu there alone", { one, two, name, menus, put, disk33 });
+    errs.push(...page.__errs); await page.close(); BOOT = HOME;
+  }
+
+  /* ---- es34: no act on a whole catalog goes past a held editor ------------------------------------------------------------------------ */
+  if (reach("es34")) {
+    const q = await quay("Quay whole");
+    BOOT = [{ dir: q.dir, name: q.name }];
+    const page = await boot(browser, "en"), said = await T(page, "An editor of this catalog has unsaved changes. Save or cancel them first.");
+    const w = await openReply(page, q.a);
+    await typeIn(page, w + ' textarea[data-f="body"][data-l="en"]', "Held over it all.");
+    const went = {};
+    for (const [name, verb, attr] of [["lang-go", "removeLang", { "data-v": "pl" }], ["link-copy", "linkedCopy", {}], ["export-cards", "csvPick", {}],
+      ["arch-restore", "", { "data-e": "2026-01" }]]) {
+      await minimise(page, w); SENT.length = 0;
+      await page.evaluate((a, m) => { const b = document.createElement("button"); b.setAttribute("data-act", a); Object.keys(m).forEach((k) => b.setAttribute(k, m[k])); b.hidden = true; document.body.appendChild(b); b.click(); b.remove(); }, name, attr);
+      await settle(page, 600);
+      went[name] = { sent: verb ? sent(verb).length : 0, up: await shown(page, w), said: await page.evaluate((x) => document.body.textContent.indexOf(x) >= 0, said), cover: await page.evaluate(() => !!document.querySelector("#dlg button")) };
+      await tap(page, '#dlg [data-act="cover-close"]'); await settle(page, 200);
+    }
+    const langs34 = (await S.openProject(q.dir)).draft.langs.map((l) => l.code).join();
+    check("es34", Object.keys(went).every((k) => went[k].sent === 0 && went[k].up && went[k].said && !went[k].cover) && langs34 === "en,pl",
+      "a language's removal, a linked copy, Export replies and a revision's restore each wait for an editor holding changes, brought forward with the sentence", { went, langs34 });
+    errs.push(...page.__errs); await page.close(); BOOT = HOME;
+  }
+
+  /* ---- es38: Publish over an editor holding changes ------------------------------------------------------------------------------------- */
+  if (reach("es38")) {
+    const q = await quay("Quay publish"), share = path.join(SCRATCH, "share-publish");
+    fs.mkdirSync(share, { recursive: true });
+    await S.setPublishFolder(q.dir, share);
+    await S.saveCard(q.dir, q.b, { body: { en: "We will refund the delivery cost if it does not arrive by Friday." } });
+    BOOT = [{ dir: q.dir, name: q.name }]; PUB = q.dir;
+    const page = await boot(browser, "en"), body = ' textarea[data-f="body"][data-l="en"]', words = "Held over the publish.";
+    const press = async (name, attrs, ms) => { await page.evaluate((a, m) => { const b = document.createElement("button"); b.setAttribute("data-act", a);
+      Object.keys(m).forEach((k) => b.setAttribute(k, m[k])); b.hidden = true; document.body.appendChild(b); b.click(); b.remove(); }, name, attrs || {}); await settle(page, ms || 700); };
+    const lines = () => page.evaluate(() => ({ up: !!document.querySelector("#dlg #prGo"), text: (document.querySelector("#dlg") || {}).textContent || "" }));
+    const eds1 = await T(page, "Editors with unsaved changes: {N}. Those changes are not published.", { N: 1 });
+    const dec1 = await T(page, "Review decisions not yet applied: {N}. They are not published.", { N: 1 });
+    const sorry = await T(page, "An editor of this catalog has unsaved changes. Save or cancel them first.");
+    await press("publish");
+    const none = await lines();
+    await tap(page, '#dlg [data-act="cover-close"]'); await settle(page);
+    /* one finding decided in Review and not applied */
+    await press("disc-review", {}, 900);
+    await press("stk-a", { "data-a": "no" });
+    await toSection(page, "cards");
+    const w = await openReply(page, q.a);
+    await typeIn(page, w + body, words);
+    await minimise(page, w);
+    await press("publish");
+    const opened = await lines();
+    /* the list's Undo: one that leaves the reply in the editor alone, and the one that would take that reply out */
+    const of = (id) => CHANGES.filter((e) => (e.cards || []).length === 1 && e.cards[0].id === id);
+    const edit = of(q.b).find((e) => e.cards[0].was), add = of(q.a).find((e) => !e.cards[0].was);
+    await press("pr-undo", { "data-n": String(edit && edit.n) });
+    const after = await lines(), back = replyIn(q.dir, q.b).body.en;
+    await press("pr-undo", { "data-n": String(add && add.n) });
+    const held = { on: !!replyIn(q.dir, q.a), said: (await lines()).text.indexOf(sorry) >= 0, value: await valueOf(page, w + body) };
+    await press("do-publish", {}, 300);
+    await page.waitForFunction(() => !document.querySelector("#dlg #prGo"), { timeout: 15000 });
+    await settle(page, 500);
+    const landed = { rev: (await S.openProject(q.dir)).project.rev, value: await valueOf(page, w + body), dirty: await dirty(page, w), disk: (replyIn(q.dir, q.a) || { body: {} }).body.en };
+    /* back in the window: its button brings the editor forward and puts the window away */
+    await press("publish");
+    const again = await lines();
+    await tap(page, '#dlg [data-act="pr-eds"]'); await settle(page, 400);
+    const shownNow = { up: await shown(page, w), cover: (await lines()).up };
+    await tap(page, w + ' [data-act="ce-save"]'); await settle(page, 900);
+    const saved = { disk: (replyIn(q.dir, q.a) || { body: {} }).body.en, dirty: await dirty(page, w), note: await noteIn(page, w),
+      said: await page.evaluate((x) => { const e = document.querySelector(x + " [data-err]"); return e ? e.textContent : ""; }, w) };
+    const has = (x, s) => x.text.indexOf(s) >= 0;
+    check("es38", none.up && !has(none, "unsaved changes") && !has(none, "not yet applied") && opened.up && has(opened, eds1) && has(opened, dec1)
+      && back === "A spare rope is in the shed." && has(after, eds1) && !has(after, "not yet applied")
+      && held.on && held.said && held.value === words && landed.rev === 1 && landed.value === words && landed.dirty && landed.disk === "The lamp is lit at dusk."
+      && has(again, eds1) && shownNow.up && !shownNow.cover && saved.disk === words && !saved.dirty && !saved.note && !saved.said,
+      "Publish opens over an unsaved editor and an unapplied decision and counts each; the editor keeps its words through an Undo, the publish and the re-read, and saves after it",
+      { none: none.up, opened: { up: opened.up, eds: has(opened, eds1), dec: has(opened, dec1) }, edit: edit && edit.n, add: add && add.n, back, after: { eds: has(after, eds1), dec: has(after, "not yet applied") }, held, landed, again: has(again, eds1), shownNow, saved });
+    errs.push(...page.__errs); await page.close(); BOOT = HOME; PUB = "";
+  }
+
+  /* ---- es35 and es36: a new variable begun and not named ------------------------------------------------------------------------------- */
+  if (reach("es35", "es36")) {
+    const q = await quay("Quay vars"), r = await quay("Quay vars two");
+    BOOT = [{ dir: q.dir, name: q.name }, { dir: r.dir, name: r.name }];
+    const page = await boot(browser, "en"), about = '#main [data-vr="about"]', words = "Where the boat lies";
+    const begun = () => page.evaluate((a) => { const n = document.querySelector('#main [data-vr="name"]'), f = document.querySelector(a); return n && n.value === "" && f ? f.value : null; }, about);
+    await toSection(page, "variables"); await page.waitForFunction(() => !!document.querySelector('#main [data-act="vr-new"]'), { timeout: 8000 });
+    await tap(page, '#main [data-act="vr-new"]'); await settle(page, 300);
+    UNSAVED.length = 0;
+    await typeIn(page, about, words);
+    const told = UNSAVED[UNSAVED.length - 1] === true;
+    await toTab(page, r.dir); await toSection(page, "variables"); await page.waitForFunction(() => !!document.querySelector('#main [data-act="vr-new"]'), { timeout: 8000 });
+    const other = await begun();
+    await toTab(page, q.dir); await toSection(page, "variables");
+    const back = await begun();
+    check("es35", other === null && back === words, "a new variable begun in one catalog is not on another's page, and stands in its own on the way back", { other, back });
+    await toTab(page, r.dir);
+    await page.evaluate((x) => document.querySelector('[data-act="tab-x"][data-dir="' + CSS.escape(x) + '"], .tab[data-dir="' + CSS.escape(x) + '"] .x, .tab[data-dir="' + CSS.escape(x) + '"] [data-act]').click(), q.dir);
+    await settle(page, 700);
+    const kept = { tab: await page.evaluate((x) => !!document.querySelector('.tab[data-act="to-project"][data-dir="' + CSS.escape(x) + '"]'), q.dir), words: await begun(), asks: await closeAsks(page), told };
+    check("es36", kept.tab && kept.words === words && kept.asks && told, "its catalog's tab does not close over it, Studio's close asks, and the shell is told as it is typed", kept);
+    errs.push(...page.__errs); await page.close(); BOOT = HOME;
+  }
+
+  /* ---- es37: the practice catalog with a change its list could not take --------------------------------------------------------------- */
+  if (reach("es37")) {
+    const copy = path.join(SCRATCH, "practice.ec"), stays = [];
+    practiceCopy(copy);
+    for (const first of ["listed", "missing"]) {
+      const d = (await S.addSample(path.join(SCRATCH, "sample-" + first), "en", { file: copy })).dir, at = path.join(d, "changes.json");
+      const ids = (await S.openProject(d)).draft.cards.map((c) => c.id), save = (id) => S.saveCard(d, id, { body: { en: "A changed line." } });
+      const missed = async () => { const was = fs.existsSync(at); if (was) fs.renameSync(at, at + ".aside"); fs.mkdirSync(at); const r = await save(ids[1]); fs.rmdirSync(at);
+        if (was) fs.renameSync(at + ".aside", at); return r.unlisted; };
+      let lost;
+      if (first === "listed") { await save(ids[0]); lost = await missed(); }
+      else { await S.saveFacts(d, "Open at eight."); lost = await missed(); await save(ids[0]); }
+      for (const e of (await S.changesSince(d)).list) await S.undoChange(d, e.n);
+      const p = JSON.parse(fs.readFileSync(path.join(d, "project.json"), "utf8")), left = await S.changesSince(d);
+      stays.push({ lost, edited: !!p.edited, listed: left.list.length, note: left.note && left.note.kind, text: replyIn(d, ids[1]).body.en });
+    }
+    check("es37", stays.every((x) => x.lost && x.edited && x.listed === 0 && x.note === "unlisted" && x.text === "A changed line."),
+      "a practice catalog whose draft holds a change missing from its list stays edited once every listed change is undone, the missing one made last or first", stays);
+  }
+
+  /* ---- es1: the foot, in English and in Polish -------------------------------------------------------------------------------- */
+  for (const lang of reach("es1") ? ["en", "pl"] : []) {
+    const page = await boot(browser, lang);
+    const foot = (w) => page.evaluate((q) => Array.from(document.querySelectorAll(q + " .foot [data-act]")).map((b) => [b.getAttribute("data-act"), b.textContent.trim()]), w);
+    const rw = await openReply(page, c1), reply = await foot(rw);
+    await tap(page, rw + ' [data-act="ed-x"]'); await settle(page, 300);
+    const cw = await openTag(page, "categories", shelf), cat = await foot(cw);
+    await tap(page, cw + ' [data-act="ed-x"]'); await settle(page, 300);
+    const sw = await openTag(page, "intents", scen), sc = await foot(sw);
+    const words = { cancel: await T(page, "Cancel"), save: await T(page, "Save") };
+    const ends = (f, c, s) => { const a = f.map((x) => x[0]), i = a.indexOf(c), j = a.indexOf(s);
+      return i >= 0 && j === a.length - 1 && i === j - 1 && !a.some((x) => /done/.test(x)) && f[i][1] === words.cancel && f[j][1] === words.save; };
+    check("es1-" + lang, ends(reply, "ce-cancel", "ce-save") && ends(cat, "tw-cancel", "tw-save") && ends(sc, "tw-cancel", "tw-save")
+      && (lang === "en" ? words.cancel === "Cancel" && words.save === "Save" : words.cancel === "Anuluj" && words.save === "Zapisz"),
+      "a saved reply's, category's and scenario's window ends in Cancel and Save, with no Done (" + lang + ")", { reply, cat, sc, words });
+    errs.push(...page.__errs);
+    await page.close();
+  }
+
+  /* ---- es2 to es5: one reply's window typed in, saved, cancelled, minimised ------------------------------------------------------- */
+  if (reach("es2", "es3", "es3b", "es4", "es5", "es4b")) {
+    const page = await boot(browser, "en");
+    let w = await openReply(page, c1);
+    const title = w + ' input.field[data-f="title"][data-l="en"]', body = w + ' textarea[data-f="body"][data-l="en"]';
+    SENT.length = 0;
+    await typeIn(page, title, "Berth ready now");
+    await sleep(900);
+    const d2 = await diskCard(c1);
+    check("es2", d2.title.en === "Berth ready" && sent("saveCard").length === 0 && (await rowTitle(page, c1)) === "Berth ready"
+      && (await valueOf(page, title)) === "Berth ready now" && (await dirty(page, w)),
+      "typing in a reply's window writes nothing: the disk and the table keep the saved title, and the window is marked unsaved",
+      { disk: d2.title, sent: SENT.slice(), row: await rowTitle(page, c1), field: await valueOf(page, title), dirty: await dirty(page, w) });
+
+    await typeIn(page, body, "Your berth waits at the north pontoon.");
+    const jWas = journal();
+    await tap(page, w + ' [data-act="ce-save"]'); await settle(page, 900);
+    const jNow = journal();
+    const d3 = await diskCard(c1), keys = sent("saveCard").map((x) => x.keys.join("+"));
+    check("es3", d3.title.en === "Berth ready now" && d3.body.en === "Your berth waits at the north pontoon." && (d3.requests || []).join() === scen
+      && keys.length === 1 && keys[0] === "body+title" && (await shown(page, w)) && !(await dirty(page, w)) && (await rowTitle(page, c1)) === "Berth ready now",
+      "Save writes only what the window changed, the window stays open, and the mark goes",
+      { disk: { title: d3.title, body: d3.body, requests: d3.requests }, keys, shown: await shown(page, w), dirty: await dirty(page, w) });
+    check("es3b", jNow.length === jWas.length + 1, "one Save of two fields is one entry in the catalog's journal of changes, one Undo's worth",
+      { was: jWas.length, now: jNow.length });
+
+    SENT.length = 0;
+    await typeIn(page, title, "Berth gone");
+    await page.evaluate((q, to) => { const s = document.querySelector(q + ' select[data-f="shelf"]'); s.value = to; s.dispatchEvent(new Event("change", { bubbles: true })); }, w, shelf2);
+    await tap(page, w + ' .ce-stamp[data-act="commits"]'); await settle(page, 300);
+    const heldCat = await page.evaluate((q) => document.querySelector(q + ' select[data-f="shelf"]').value, w);
+    await tap(page, w + ' [data-act="ce-cancel"]'); await settle(page, 600);
+    const d4 = await diskCard(c1), gone = !(await winOf(page, c1));
+    const bar = await page.evaluate(() => { const b = document.querySelector("#undo"); return b && !b.hidden ? b.textContent.trim() : ""; });
+    await tap(page, '#undo [data-act="card-undo"]'); await settle(page, 500);
+    w = await winOf(page, c1);
+    const back = w ? { field: await valueOf(page, w + ' input.field[data-f="title"][data-l="en"]'), dirty: await dirty(page, w), shown: await shown(page, w) } : null;
+    check("es4", heldCat === shelf2 && gone && d4.title.en === "Berth ready now" && d4.shelf === shelf && !d4.commits && sent("saveCard").length === 0
+      && sent("moveCards").length === 0 && (await rowTitle(page, c1)) === "Berth ready now" && !!bar && !!back && back.field === "Berth gone" && back.dirty && back.shown,
+      "Cancel discards what the window holds (text, category, commitment), the disk and the table untouched, and Undo brings it back",
+      { heldCat, gone, disk: { title: d4.title, shelf: d4.shelf, commits: d4.commits }, sent: SENT.slice(), bar, back });
+
+    await minimise(page, w);
+    const minned = !(await shown(page, w));
+    await bringBack(page);
+    check("es5", minned && (await shown(page, w)) && (await valueOf(page, w + ' input.field[data-f="title"][data-l="en"]')) === "Berth gone" && (await dirty(page, w))
+      && (await diskCard(c1)).title.en === "Berth ready now",
+      "a minimised window keeps what was typed in it, and brought back it is still unsaved", { minned });
+
+    /* es4b: Cancel, the bar let go, and the reply chosen again: its window shows what is saved, not what was cancelled */
+    await tap(page, w + ' [data-act="ce-cancel"]'); await settle(page, 500);
+    await act(page, "undo-close"); await settle(page, 300);
+    w = await openReply(page, c1);
+    const again = { field: await valueOf(page, w + ' input.field[data-f="title"][data-l="en"]'), dirty: await dirty(page, w) };
+    check("es4b", again.field === "Berth ready now" && !again.dirty, "a reply chosen again after Cancel shows its saved title, nothing held", again);
+    errs.push(...page.__errs);
+    await page.close();
+  }
+
+  /* ---- es6 and es7: another writer while a window holds typing -------------------------------------------------------------------- */
+  if (reach("es6", "es7", "es7b", "es7pl")) {
+    const page = await boot(browser, "en");
+    let w = await openReply(page, c3);
+    await typeIn(page, w + ' textarea[data-f="body"][data-l="en"]', "Fuel at the south quay.");
+    await minimise(page, w);
+    SENT.length = 0;
+    await renameRow(page, c3, "Fuel berth");
+    const renamed = (await diskCard(c3)).title.en;
+    await bringBack(page);
+    w = await winOf(page, c3);
+    const took = await valueOf(page, w + ' input.field[data-f="title"][data-l="en"]'), kept = await valueOf(page, w + ' textarea[data-f="body"][data-l="en"]');
+    const line6 = await noteIn(page, w);
+    SENT.length = 0;
+    await tap(page, w + ' [data-act="ce-save"]'); await settle(page, 900);
+    const d6 = await diskCard(c3), keys = sent("saveCard").map((x) => x.keys.join("+"));
+    check("es6", line6 === "" && renamed === "Fuel berth" && took === "Fuel berth" && kept === "Fuel at the south quay." && d6.title.en === "Fuel berth"
+      && d6.body.en === "Fuel at the south quay." && keys.length === 1 && keys[0] === "body",
+      "the table renaming a reply while its window holds other typing: the window takes the new title, and Save writes only the text",
+      { renamed, took, kept, line6, disk: { title: d6.title, body: d6.body }, keys });
+    await tap(page, w + ' [data-act="ed-x"]'); await settle(page, 300);
+
+    w = await openReply(page, c2);
+    await typeIn(page, w + ' input.field[data-f="title"][data-l="en"]', "Hours by the window");
+    await minimise(page, w);
+    await renameRow(page, c2, "Hours by the table");
+    await bringBack(page);
+    w = await winOf(page, c2);
+    const line7 = await noteIn(page, w);
+    const want7 = await T(page, "This reply changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there.");
+    const before = (await diskCard(c2)).title.en;
+    SENT.length = 0;
+    await tap(page, w + ' [data-act="ce-save"]'); await settle(page, 900);
+    const d7 = await diskCard(c2), wrote = sent("saveCard").map((x) => x.keys.join("+")), after7 = await noteIn(page, w);
+    check("es7", line7 === want7 && before === "Hours by the table" && J(wrote) === J(["title"]) && d7.title.en === "Hours by the window"
+      && after7 === "" && !(await dirty(page, w)),
+      "the same field changed in the window and in the table: the window says the desk's line and nothing asks; Save keeps the window's",
+      { line7, want7, before, wrote, after: d7.title, after7 });
+
+    /* es7b: the same line, and Cancel leaves the change made in the table */
+    w = await openReply(page, c2);
+    await typeIn(page, w + ' input.field[data-f="title"][data-l="en"]', "Hours, held here");
+    await minimise(page, w);
+    await renameRow(page, c2, "Hours, from the table");
+    await bringBack(page);
+    w = await winOf(page, c2);
+    const line7b = await noteIn(page, w);
+    SENT.length = 0;
+    await tap(page, w + ' [data-act="ce-cancel"]'); await settle(page, 600);
+    check("es7b", line7b === want7 && (await diskCard(c2)).title.en === "Hours, from the table" && sent("saveCard").length === 0 && !(await winOf(page, c2)),
+      "the same line, and Cancel leaves the change made in the table", { line7b, disk: (await diskCard(c2)).title });
+    errs.push(...page.__errs);
+    await page.close();
+
+    /* es7pl: the line in Polish, the desk's own pair */
+    const pp = await boot(browser, "pl");
+    let wp = await openReply(pp, c3);
+    await typeIn(pp, wp + ' input.field[data-f="title"][data-l="en"]', "Fuel, typed here");
+    await minimise(pp, wp);
+    await renameRow(pp, c3, "Fuel, from the table");
+    await bringBack(pp);
+    wp = await winOf(pp, c3);
+    const linePl = await noteIn(pp, wp);
+    check("es7pl", linePl === "Ta odpowiedź zmieniła się gdzie indziej, gdy była otwarta. Zapisz zachowa to, co jest tutaj; Anuluj zostawi tamtą zmianę.",
+      "in Polish the line is the desk's own", { linePl });
+    errs.push(...pp.__errs);
+    await pp.close();
+  }
+
+  /* ---- es8 to es10: Duplicate, a delete elsewhere, a closing nobody asked for ------------------------------------------------------ */
+  if (reach("es8", "es9", "es10")) {
+    const page = await boot(browser, "en");
+    let w = await openReply(page, c4);
+    await typeIn(page, w + ' input.field[data-f="title"][data-l="en"]', "Showers twice");
+    const n0 = (await disk()).cards.length;
+    await tap(page, w + ' [data-act="card-dup"]'); await settle(page, 1000);
+    const after = await disk(), made = after.cards.find((c) => c.id !== c4 && /^Showers twice/.test((c.title || {}).en || ""));
+    check("es8", after.cards.length === n0 + 1 && !!made && (made.body || {}).en === "Showers by the office." && after.cards.find((c) => c.id === c4).title.en === "Showers",
+      "Duplicate copies what the window holds, and the reply it was pressed on keeps its saved text on disk",
+      { titles: after.cards.map((c) => (c.title || {}).en) });
+    await page.close();
+
+    const p2 = await boot(browser, "en");
+    w = await openReply(p2, c4);
+    await typeIn(p2, w + ' input.field[data-f="title"][data-l="en"]', "Showers soon");
+    await minimise(p2, w);
+    await deleteRow(p2, c4);
+    const line = await p2.evaluate(() => (document.querySelector("#main") || document.body).textContent.replace(/\s+/g, " "));
+    const want = await T(p2, "“{TITLE}” was deleted elsewhere, so its editor was closed. ##reply", { TITLE: "Showers" });
+    const gone4 = !(await diskCard(c4));
+    check("es9", gone4 && !(await winOf(p2, c4)) && line.indexOf(want) >= 0,
+      "a reply deleted elsewhere closes its window, and a line says so", { want, gone: gone4, window: await winOf(p2, c4), said: line.indexOf(want) >= 0 });
+
+    w = await openReply(p2, c1);
+    await typeIn(p2, w + ' input.field[data-f="title"][data-l="en"]', "Berth for later");
+    /* moved: was Show the replies (await-show), which went with the Checks page, pressed over a window minimised by hand; Statistics'
+       Show them in Replies lets the reply in hand go, with its window showing */
+    /* the hand leaves the window, as the press on another screen takes it */
+    await p2.evaluate(() => document.activeElement.blur());
+    await act(p2, "stats-show-cards"); await settle(p2, 400);
+    const left = await p2.evaluate(() => { const b = document.querySelector("#discEds"); return b && !b.hidden ? b.textContent.trim() : ""; });
+    await bringBack(p2);
+    w = await winOf(p2, c1);
+    check("es10", left === "1" && !!w && (await shown(p2, w)) && (await valueOf(p2, w + ' input.field[data-f="title"][data-l="en"]')) === "Berth for later" && (await dirty(p2, w)),
+      "a closing nobody asked for leaves a window holding changes minimised, and brought back it holds them", { left, w });
+    errs.push(...p2.__errs);
+    await p2.close();
+  }
+
+  /* ---- es11: Studio's window closing over unsaved editors ------------------------------------------------------------------------ */
+  if (reach("es11", "es17")) {
+    const page = await boot(browser, "en");
+    const unload = () => page.evaluate(() => { const e = new Event("beforeunload", { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; });
+    let w = await openReply(page, c2);
+    await typeIn(page, w + ' input.field[data-f="title"][data-l="en"]', "Hours, one");
+    const held1 = await unload(); await settle(page, 300);
+    const ask1 = await page.evaluate(() => ({ h: (document.querySelector("#dlg h2, #dlg h3") || {}).textContent || "",
+      p: (document.querySelector("#dlg p") || {}).textContent || "",
+      acts: Array.from(document.querySelectorAll("#dlg button")).map((b) => [b.getAttribute("data-act"), b.textContent.trim()]),
+      focus: document.activeElement && document.activeElement.textContent.trim() }));
+    const named = (await diskCard(c2)).title.en;
+    const words = { title: await T(page, "Close Etiuda Studio?"), one: await T(page, "Unsaved changes in “{TITLE}” will be lost.", { TITLE: named }),
+      many: await T(page, "Editors with unsaved changes that will be lost: {N}.", { N: 2 }), confirm: await T(page, "Confirm"), cancel: await T(page, "Cancel") };
+    await page.evaluate(() => document.activeElement && document.activeElement.click()); await settle(page, 300);
+    const stayed = CLOSED === 0 && !!(await winOf(page, c2));
+    await minimise(page, w);
+    w = await openReply(page, c3);
+    await typeIn(page, w + ' input.field[data-f="title"][data-l="en"]', "Fuel, two");
+    await unload(); await settle(page, 300);
+    const ask2 = await page.evaluate(() => (document.querySelector("#dlg p") || {}).textContent || "");
+    await tap(page, '#dlg [data-act="studio-close-go"]'); await settle(page, 400);
+    check("es11", held1 && ask1.h === words.title && ask1.p === words.one && ask1.acts.length === 2 && ask1.acts[0][1] === words.cancel && ask1.acts[1][1] === words.confirm
+      && ask1.focus === words.cancel && stayed && ask2 === words.many && QUIT === 1 && CLOSED === 0,
+      "Studio closing over unsaved editors asks first, in the desk's shape, Cancel holding the focus; Cancel keeps it, Confirm quits",
+      { held1, ask1, ask2, words, quit: QUIT, closed: CLOSED });
+
+    /* es17: a window the shell hid to the tray asks again at the next close, though a close before it was confirmed */
+    await page.evaluate(() => window.STUDIO_HOLD.hidden());
+    const again17 = await unload(); await settle(page, 300);
+    const up17 = await page.evaluate(() => !!document.querySelector('#dlg [data-act="studio-close-go"]'));
+    check("es17", again17 && up17, "a window hidden to the tray asks again at the next close, the earlier Confirm forgotten", { again17, up17 });
+    errs.push(...page.__errs);
+    await page.close();
+  }
+
+  /* ---- es16: the window hidden to the tray over unsaved editors, as the shell tells the page (STUDIO_HOLD.flush, hidden, shown) ------------- */
+  if (reach("es16")) {
+    const page = await boot(browser, "en"), field = ' input.field[data-f="title"][data-l="en"]';
+    UNSAVED.length = 0;
+    const w = await openReply(page, c1), disk16 = (await diskCard(c1)).title.en, quitWas = QUIT;
+    await typeIn(page, w + field, "Berth held");
+    const told16 = UNSAVED.slice();
+    await page.evaluate(() => window.STUDIO_HOLD.flush()); await page.evaluate(() => window.STUDIO_HOLD.hidden());
+    await page.evaluate(() => window.STUDIO_HOLD.shown()); await settle(page, 300);
+    const after16 = { value: await valueOf(page, w + field), dirty: await dirty(page, w), asked: await page.evaluate(() => !!document.querySelector("#dlg h2")), quit: QUIT - quitWas, disk: (await diskCard(c1)).title.en, told: UNSAVED.slice() };
+    check("es16", J(told16) === J([true]) && after16.value === "Berth held" && after16.dirty && !after16.asked && after16.quit === 0 && after16.disk === disk16 && J(after16.told) === J([true]),
+      "a window hidden to the tray and shown again keeps an unsaved editor with its words, nothing asked and nothing of it written; the shell is told that editors hold changes", { told16, disk16, after16 });
+    errs.push(...page.__errs);
+    await page.close();
+  }
+
+  /* ---- es20: the Menu's Quit, over the close's own question ---------------------------------------------------------------------- */
+  if (reach("es20")) {
+    const rowsOf = (pg) => pg.evaluate(() => Array.from(document.querySelectorAll('#menuList > [role="menuitem"], #menuList > hr'))
+      .map((n) => (n.tagName === "HR" ? "-" : n.getAttribute("data-act") + ":" + n.textContent.trim())));
+    const page = await boot(browser, "en");
+    await act(page, "menu"); await settle(page, 200);
+    const rowsEn = await rowsOf(page);
+    const quitWord = await T(page, "Quit Etiuda Studio");
+    const lastEn = rowsEn[rowsEn.length - 1], beforeEn = rowsEn[rowsEn.length - 2];
+    /* nothing unsaved: Quit goes straight to the shell's quit, never to a close that the tray setting could turn into a hide */
+    const q0 = QUIT, c0 = CLOSED;
+    await tap(page, '#menuList [data-act="quit"]'); await settle(page, 300);
+    const plain = { quit: QUIT - q0, closed: CLOSED - c0, asks: await page.evaluate(() => !!document.querySelector("#dlg h2")),
+      shut: await page.evaluate(() => document.querySelector("#menuList").hidden) };
+    /* an editor holding changes: the close's question comes up and nothing is sent until Confirm; Cancel leaves everything as it was */
+    const w = await openReply(page, c1);
+    await typeIn(page, w + ' input.field[data-f="title"][data-l="en"]', "Berth for quitting");
+    await act(page, "menu"); await settle(page, 200);
+    const q1 = QUIT, c1_ = CLOSED;
+    await tap(page, '#menuList [data-act="quit"]'); await settle(page, 300);
+    const ask = await page.evaluate(() => ({ h: (document.querySelector("#dlg h2") || {}).textContent || "",
+      acts: Array.from(document.querySelectorAll("#dlg button")).map((b) => b.getAttribute("data-act")),
+      go: ((document.querySelector('#dlg [data-act="studio-close-go"]') || {}).textContent || "").trim(),
+      focus: document.activeElement && document.activeElement.getAttribute("data-act") }));
+    const heldBack = { quit: QUIT - q1, closed: CLOSED - c1_ };
+    await tap(page, '#dlg [data-act="cover-close"]'); await settle(page, 300);
+    const stayed = (await valueOf(page, w + ' input.field[data-f="title"][data-l="en"]')) === "Berth for quitting"
+      && QUIT === q1 && CLOSED === c1_ && !(await page.evaluate(() => !!document.querySelector("#dlg h2")));
+    await act(page, "menu"); await settle(page, 200);
+    await tap(page, '#menuList [data-act="quit"]'); await settle(page, 300);
+    await tap(page, '#dlg [data-act="studio-close-go"]'); await settle(page, 400);
+    const confirmed = { quit: QUIT - q1, closed: CLOSED - c1_ };
+    check("es20", lastEn === "quit:" + quitWord && quitWord === "Quit Etiuda Studio" && beforeEn === "-"
+      && plain.quit === 1 && plain.closed === 0 && !plain.asks && plain.shut
+      && ask.h === "Quit Etiuda Studio?" && ask.go === "Quit" && J(ask.acts) === J(["cover-close", "studio-close-go"]) && ask.focus === "cover-close"
+      && J(heldBack) === J({ quit: 0, closed: 0 }) && stayed && J(confirmed) === J({ quit: 1, closed: 0 }),
+      "the Menu's last row, under a line, is Quit Etiuda Studio: with nothing unsaved it quits at once and never closes or hides; over an unsaved editor it asks the close's question, Cancel leaves everything as it was and Confirm quits",
+      { rowsEn, plain, ask, heldBack, stayed, confirmed });
+    errs.push(...page.__errs);
+    await page.close();
+    /* the question's words follow what asked: the X's keeps Close and Confirm, Quit's says Quit; one already up takes the last asker's */
+    const words = (pg) => pg.evaluate(() => [Array.from(document.querySelectorAll("#dlg h2")).map((h) => h.textContent).join("+"),
+      ((document.querySelector('#dlg [data-act="studio-close-go"]') || {}).textContent || "").trim()].join("/"));
+    const unloadAt = (pg) => pg.evaluate(() => { const e = new Event("beforeunload", { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; });
+    const wordsFor = async (lang) => {
+      const pg = await boot(browser, lang);
+      const wv = await openReply(pg, c1);
+      await typeIn(pg, wv + ' input.field[data-f="title"][data-l="en"]', "Words by source");
+      await unloadAt(pg); await settle(pg, 300);
+      const fromX = await words(pg);
+      await tap(pg, '#dlg [data-act="cover-close"]'); await settle(pg, 200);
+      await act(pg, "menu"); await settle(pg, 200);
+      await tap(pg, '#menuList [data-act="quit"]'); await settle(pg, 300);
+      const thenQuit = await words(pg);
+      await unloadAt(pg); await settle(pg, 300);
+      const thenX = await words(pg);
+      await tap(pg, '#dlg [data-act="cover-close"]'); await settle(pg, 200);
+      errs.push(...pg.__errs);
+      await pg.close();
+      return [fromX, thenQuit, thenX].join("|");
+    };
+    const wEn = await wordsFor("en"), wPl = await wordsFor("pl");
+    check("es20c", wEn === "Close Etiuda Studio?/Confirm|Quit Etiuda Studio?/Quit|Close Etiuda Studio?/Confirm"
+      && wPl === "Zamknąć Etiudę Studio?/Potwierdź|Zakończyć Etiudę Studio?/Zakończ|Zamknąć Etiudę Studio?/Potwierdź",
+      "the question reads Close Etiuda Studio? and Confirm from the X and Quit Etiuda Studio? and Quit from the Menu's Quit, in both languages; a close asked while Quit's question is up takes the words back, in one bubble",
+      { wEn, wPl });
+    const pl = await boot(browser, "pl");
+    await act(pl, "menu"); await settle(pl, 200);
+    const rowsPl = await rowsOf(pl);
+    check("es20b", rowsPl[rowsPl.length - 1] === "quit:Zakończ Etiudę Studio" && rowsPl[rowsPl.length - 2] === "-",
+      "in Polish the Menu's Quit is the tray's own words, Zakończ Etiudę Studio", { rowsPl });
+    errs.push(...pl.__errs);
+    await pl.close();
+  }
+
+  /* ---- es21: a close the disk stops forgets the Confirm ---------------------------------------------------------------------- */
+  if (reach("es21")) {
+    const page = await boot(browser, "en");
+    const unloadAt = () => page.evaluate(() => { const e = new Event("beforeunload", { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; });
+    /* the table's own Rename, which the page holds to send again: an editor's refused Save is its window's alone, and the Confirm lets that go */
+    CARD_REFUSED_AT = path.join(dir, "draft.json");
+    await renameRow(page, c1, "Held by the disk");
+    const w2 = await openReply(page, c2), title2 = w2 + ' input.field[data-f="title"][data-l="en"]';
+    await typeIn(page, title2, "Typed before the stop");
+    await unloadAt(); await settle(page, 300);
+    await tap(page, '#dlg [data-act="studio-close-go"]'); await settle(page, 400);
+    const stopped = await unloadAt(); await settle(page, 1500);
+    CARD_REFUSED_AT = null;
+    await typeIn(page, title2, "Typed after the stop");
+    const again = await unloadAt(); await settle(page, 300);
+    const asks = await page.evaluate(() => !!document.querySelector('#dlg [data-act="studio-close-go"]'));
+    check("es21", stopped && again && asks,
+      "a close the disk stops leaves the window open and forgets the Confirm: an editor changed afterwards asks before Studio closes",
+      { stopped, again, asks });
+    errs.push(...page.__errs);
+    await page.close();
+  }
+
+  /* ---- es12 and es13: a category's and a scenario's window ----------------------------------------------------------------------- */
+  if (reach("es12", "es13", "es14", "es15")) {
+    const page = await boot(browser, "en");
+    let w = await openTag(page, "categories", shelf);
+    SENT.length = 0;
+    const was = await diskTag(shelf);
+    await typeIn(page, w + ' input[data-tw="text"][data-l="en"]', "Berths");
+    await page.evaluate((q) => { const b = Array.from(document.querySelectorAll(q + ' [data-act="tw-icon"]')).find((x) => x.getAttribute("data-v")); if (b) b.click(); }, w);
+    await settle(page);
+    await page.evaluate((q) => { const b = Array.from(document.querySelectorAll(q + ' [data-act="tw-hue"]')).find((x) => x.getAttribute("data-v")); if (b) b.click(); }, w);
+    await settle(page);
+    await tap(page, w + ' .cbx[data-act="tw-sup"]'); await settle(page, 700);
+    const held = { sent: SENT.length, disk: JSON.stringify(await diskTag(shelf)) === JSON.stringify(was), dirty: await dirty(page, w) };
+    await tap(page, w + ' [data-act="tw-cancel"]'); await settle(page, 500);
+    const after = JSON.stringify(await diskTag(shelf)) === JSON.stringify(was) && SENT.length === 0;
+    w = await openTag(page, "categories", shelf);
+    const fresh = await valueOf(page, w + ' input[data-tw="text"][data-l="en"]');
+    await typeIn(page, w + ' input[data-tw="text"][data-l="en"]', "Berths");
+    const icon12 = await page.evaluate((q) => { const b = Array.from(document.querySelectorAll(q + ' [data-act="tw-icon"]')).find((x) => x.getAttribute("data-v")); if (b) b.click(); return b ? b.getAttribute("data-v") : ""; }, w);
+    await settle(page);
+    await page.evaluate((q) => { const b = Array.from(document.querySelectorAll(q + ' [data-act="tw-hue"]')).find((x) => x.getAttribute("data-v")); if (b) b.click(); }, w);
+    await settle(page);
+    SENT.length = 0;
+    await tap(page, w + ' [data-act="tw-save"]'); await settle(page, 900);
+    const writes12 = SENT.filter((x) => x.verb === "saveTag" || x.verb === "renameTag").length;
+    const t12 = await diskTag(shelf);
+    check("es12", held.sent === 0 && held.disk && held.dirty && after && fresh === "Moorings" && t12.label.en === "Berths" && Number.isInteger(t12.hue)
+      && !!icon12 && t12.icon === icon12 && writes12 === 1
+      && !t12.supporting && (await shown(page, w)) && !(await dirty(page, w)),
+      "a category's window holds its name, icon, colour and supporting mark until Save: Cancel leaves the disk as it was, Save writes",
+      { held, after, fresh, icon12, writes12, saved: { label: t12.label, hue: t12.hue, icon: t12.icon, supporting: t12.supporting } });
+    await tap(page, w + ' [data-act="ed-x"]'); await settle(page, 300);
+
+    w = await openTag(page, "intents", scen);
+    SENT.length = 0;
+    await typeIn(page, w + ' input[data-tw="topic"][data-l="en"]', "a mooring");
+    await sleep(700);
+    const heldTopic = (await diskTag(scen)).topic.en, wrote = SENT.length;
+    await tap(page, w + ' [data-act="tw-save"]'); await settle(page, 900);
+    const writes13 = SENT.filter((x) => x.verb === "saveTag" || x.verb === "renameTag").length;
+    check("es13", heldTopic === "a berth" && wrote === 0 && (await diskTag(scen)).topic.en === "a mooring" && writes13 === 1,
+      "a scenario's window holds its forms until Save, which writes them once", { heldTopic, wrote, writes13, saved: (await diskTag(scen)).topic });
+    await tap(page, w + ' [data-act="ed-x"]'); await settle(page, 300);
+
+    w = await openTag(page, "categories", shelf2);
+    await typeIn(page, w + ' input[data-tw="text"][data-l="en"]', "Fuel quay");
+    await minimise(page, w);
+    /* moved: was typed in the categories table's own name field, which the table no longer holds; another writer renames it on disk
+       and the shell's open of the catalog reads it again */
+    await S.renameTag(dir, shelf2, Object.assign({}, (await diskTag(shelf2)).label, { en: "Fuel dock" }));
+    await page.evaluate((d) => window.__heard.onOpenDir(d), dir);
+    await sleep(900); await settle(page, 300);
+    const table14 = (await diskTag(shelf2)).label.en;
+    await bringBack(page);
+    const line14 = await noteIn(page, w);
+    const want14 = await T(page, "This category changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there.");
+    await tap(page, w + ' [data-act="tw-save"]'); await settle(page, 900);
+    const t14 = await diskTag(shelf2), after14 = await noteIn(page, w);
+    check("es14", table14 === "Fuel dock" && line14 === want14 && t14.label.en === "Fuel quay" && after14 === "" && !(await dirty(page, w)),
+      "a category's name changed in its window and in the table: the window says the desk's category line, and Save keeps its name",
+      { table14, line14, want14, saved: t14.label, after14 });
+
+    /* the categories table's own Delete, pressed for the Fuel category while its window stands */
+    await page.evaluate((x) => document.querySelector('#main [data-act="tag-del"][data-id="' + x + '"]').click(), shelf2);
+    await settle(page, 900);
+    const said15 = await page.evaluate(() => (document.querySelector("#main") || document.body).textContent.replace(/\s+/g, " "));
+    const want15 = await T(page, "“{TITLE}” was deleted elsewhere, so its editor was closed. ##category", { TITLE: "Fuel quay" });
+    const gone15 = !(await diskTag(shelf2)), win15 = await page.evaluate(() => { const x = document.querySelector("#edw-category"); return !!x && !x.hidden && x.getClientRects().length > 0; });
+    check("es15", gone15 && !win15 && said15.indexOf(want15) >= 0,
+      "a category deleted elsewhere closes its window, and the line says so", { want15, gone15, win15, said: said15.indexOf(want15) >= 0, main: said15.slice(-300) });
+    errs.push(...page.__errs);
+    await page.close();
+  }
+  /* ---- es18: the window's foot at Studio's narrowest window, against the corner's row -------------------------------------------- */
+  if (reach("es18")) {
+    const page = await boot(browser, "en");
+    await page.setViewport({ width: 900, height: 560, deviceScaleFactor: 1 });
+    await settle(page, 400);
+    const w = await openReply(page, c1);
+    const under = await page.evaluate((q) => Array.from(document.querySelectorAll(q + " button")).filter((e) => {
+      const r = e.getBoundingClientRect();
+      if (!r.width || !r.height) return false;
+      const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return !!at && !!at.closest("#discs");
+    }).map((e) => e.getAttribute("data-act")), w);
+    const foot = await page.evaluate((q) => document.querySelectorAll(q + " .foot [data-act]").length, w);
+    check("es18", foot >= 2 && !under.length, "at 900 by 560 every button of a reply's window answers a press at its centre, none under the corner's row",
+      { foot, under });
+    errs.push(...page.__errs);
+    await page.close();
+  }
+  /* ---- es19: a Save the disk refuses ------------------------------------------------------------------------------------------- */
+  if (reach("es19")) {
+    const page = await boot(browser, "en");
+    const said = () => page.evaluate(() => Array.from(document.querySelectorAll("#main .dashed")).map((e) => e.textContent).join(" | "));
+    const was = (await diskCard(c3)).body.en, typed = was + " Kept through a refusal.";
+    const w = await openReply(page, c3), body = w + ' textarea[data-f="body"][data-l="en"]';
+    await typeIn(page, body, typed);
+    const at = path.join(dir, "draft.json");
+    CARD_REFUSED_AT = at;
+    await tap(page, w + ' [data-act="ce-save"]'); await settle(page, 900);
+    CARD_REFUSED_AT = null;
+    const event = await page.evaluate(() => { const b = document.querySelector("#sbEvent"); return b && !b.hidden ? b.textContent : ""; });
+    const refused = { event, said: await said(), field: await valueOf(page, body), held: await dirty(page, w), disk: (await diskCard(c3)).body.en };
+    const w2 = await openReply(page, c2), title2 = w2 + ' input.field[data-f="title"][data-l="en"]';
+    await typeIn(page, title2, "Open until ten");
+    await tap(page, w2 + ' [data-act="ce-save"]'); await settle(page, 900);
+    const mended = { said: await said(), disk: (await diskCard(c3)).body.en, other: (await diskCard(c2)).title.en };
+    check("es19", !/draft saved/.test(refused.event) && refused.said.indexOf("Could not write to " + at) >= 0 && refused.field === typed && refused.held && refused.disk === was
+      && mended.disk === was && mended.other === "Open until ten" && mended.said.indexOf("Could not write to") < 0,
+      "a reply's Save the disk refuses says so and keeps the window's text, marked unsaved, the disk untouched; another reply's Save once the disk"
+      + " takes writes again writes its own and not the refused text, and the sentence goes", { refused, mended });
+    const held = await dirty(page, w);
+    const asks = await page.evaluate(() => { const e = new Event("beforeunload", { cancelable: true }); window.dispatchEvent(e);
+      return e.defaultPrevented || !!document.querySelector('#dlg [data-act="studio-close-go"]'); });
+    if (asks) { await tap(page, '#dlg [data-act="cover-close"]'); await settle(page, 300); }
+    await tap(page, w + ' [data-act="ce-save"]'); await settle(page, 900);
+    const then = { clean: !(await dirty(page, w)), disk: (await diskCard(c3)).body.en };
+    check("es19b", held && asks && then.clean && then.disk === typed,
+      "that reply's window still holds its text, marked unsaved, and Studio's close asks for it; its own Save then writes it and the mark goes",
+      { held, asks, then });
+    errs.push(...page.__errs);
+    await page.close();
+  }
+  /* ---- es19c: a write from the table reaching a reply whose window holds changes ---------------------------------------------- */
+  if (reach("es19c")) {
+    const page = await boot(browser, "en");
+    const w = await openReply(page, c1), title = w + ' input.field[data-f="title"][data-l="en"]', body = w + ' textarea[data-f="body"][data-l="en"]';
+    await typeIn(page, title, "Berth held twice");
+    const before = await dirty(page, w);
+    /* the window stands over the row, so it is minimised for the table's Rename, as es6 does */
+    await minimise(page, w);
+    await renameRow(page, c1, "Berth held twice");
+    await bringBack(page);
+    const same = { before, held: await dirty(page, w), asks: await closeAsks(page), disk: (await diskCard(c1)).title.en, field: await valueOf(page, title) };
+    await typeIn(page, body, "Held in the window only.");
+    await minimise(page, w);
+    await renameRow(page, c1, "Berth from the table");
+    await bringBack(page);
+    const apart = { held: await dirty(page, w), asks: await closeAsks(page), disk: (await diskCard(c1)).body.en, field: await valueOf(page, body) };
+    check("es19c", same.before && !same.held && !same.asks && same.disk === "Berth held twice" && same.field === same.disk
+      && apart.held && apart.asks && apart.disk !== apart.field && apart.field === "Held in the window only.",
+      "a reply's window holding the title the table's Rename then writes is clean and the close does not ask; holding text the file still"
+      + " lacks after the next Rename, it stays marked unsaved and the close asks", { same, apart });
+    errs.push(...page.__errs);
+    await page.close();
+  }
+  /* ---- es20 and es21: a catalog renamed, its folder moving, while a window holds typing ------------------------------------------- */
+  if (reach("es27", "es27b")) {
+    const q = await quay("Quay one");
+    BOOT = [{ dir: q.dir, name: q.name }];
+    const page = await boot(browser, "en");
+    let w = await openReply(page, q.a);
+    const body = w + ' textarea[data-f="body"][data-l="en"]', typed = "The lamp is lit at nine.";
+    await typeIn(page, body, typed);
+    await minimise(page, w);
+    const to = await renameTab(page, q.dir, "Quay one renamed");
+    const asks = await closeAsks(page);
+    await bringBack(page);
+    w = await winOf(page, q.a);
+    const back = { window: !!w && (await shown(page, w)), field: await valueOf(page, body), dirty: !!w && (await dirty(page, w)) };
+    if (w) { await tap(page, w + ' [data-act="ce-save"]'); await settle(page, 900); }
+    const saved = { moved: to !== q.dir && !fs.existsSync(q.dir), text: ((replyIn(to, q.a) || {}).body || {}).en };
+    check("es27", asks && back.window && back.field === typed && back.dirty && saved.moved && saved.text === typed,
+      "a catalog renamed while a reply's window holds typing keeps the window: the close asks, it comes back unsaved, and Save writes it in"
+      + " the new folder", { asks, back, saved });
+    if (w) { await tap(page, w + ' [data-act="ed-x"]'); await settle(page, 300); }   /* a window standing covers the tabs */
+
+    w = await openReply(page, q.b);
+    const title = w + ' input.field[data-f="title"][data-l="en"]';
+    await typeIn(page, title, "Rope by the shed");
+    await tap(page, w + ' [data-act="ed-x"]'); await settle(page, 300);
+    const to2 = await renameTab(page, to, "Quay two names on");
+    const offered = await tap(page, '#undo [data-act="card-undo"]'); await settle(page, 500);
+    w = await winOf(page, q.b);
+    const undone = { offered, field: w ? await valueOf(page, title) : null, dirty: !!w && (await dirty(page, w)) };
+    if (w) { await tap(page, w + ' [data-act="ce-save"]'); await settle(page, 900); await tap(page, w + ' [data-act="ed-x"]'); await settle(page, 300); }
+    await deleteRow(page, q.a);
+    const gone = !replyIn(to2, q.a);
+    const to3 = await renameTab(page, to2, "Quay three names on");
+    await tap(page, '#undo [data-act="card-undo"]'); await settle(page, 900);
+    const again = ((replyIn(to3, q.a) || {}).body || {}).en;
+    check("es27b", undone.offered && undone.field === "Rope by the shed" && undone.dirty && gone && again === typed,
+      "the Undo bar's offer follows a renamed catalog: a window closed with typing in it, and a reply deleted, come back", { undone, gone, again });
+    errs.push(...page.__errs);
+    await page.close();
+  }
+  if (reach("es28")) {
+    const q = await quay("Pier one"), other = await quay("Pier other");
+    BOOT = [{ dir: q.dir, name: q.name }, { dir: other.dir, name: other.name }];
+    const page = await boot(browser, "en");
+    let w = await openReply(page, q.a);
+    const title = w + ' input.field[data-f="title"][data-l="en"]';
+    await typeIn(page, title, "Lamp held over");
+    await minimise(page, w);
+    const tab = (d) => '.tab[data-act="to-project"][data-dir="' + d.replace(/\\/g, "\\\\") + '"]';
+    const front = (id) => page.waitForFunction((x) => !!document.querySelector('#main tr.pick[data-id="' + x + '"]'), { timeout: 8000 }, id);
+    await tap(page, tab(other.dir)); await front(other.a); await settle(page, 300);
+    const to = await renameTab(page, q.dir, "Pier one renamed");
+    const asks = await closeAsks(page);
+    await tap(page, tab(to)); await front(q.a); await settle(page, 300);
+    await bringBack(page);
+    w = await winOf(page, q.a);
+    const back = { window: !!w && (await shown(page, w)), field: w ? await valueOf(page, title) : null, dirty: !!w && (await dirty(page, w)) };
+    check("es28", asks && to !== q.dir && back.window && back.field === "Lamp held over" && back.dirty,
+      "a catalog renamed in another tab keeps its window: the close asks for it from the tab in front, and its tab shows it as it was", { asks, back });
+    errs.push(...page.__errs);
+    await page.close();
+  }
+  /* ---- es22: a reply made one text, then typed in ---------------------------------------------------------------------------------- */
+  if (reach("es22")) {
+    const q = await quay("Steps quay");
+    await S.saveCard(q.dir, q.a, { replies: { shape: "steps", blocks: [{ label: {}, text: { en: "Light the lamp.", pl: "Zapal lampę." } },
+      { label: {}, text: { en: "Close the gate.", pl: "Zamknij bramę." } }] } });
+    BOOT = [{ dir: q.dir, name: q.name }];
+    const page = await boot(browser, "en");
+    const w = await openReply(page, q.a), body = w + ' textarea[data-f="body"][data-l="en"]';
+    await page.waitForFunction((x) => !!document.querySelector(x + ' [data-act="rp-shape"][data-v="plain"]') && !!document.querySelector(x + " .rp-row"), { timeout: 8000 }, w);
+    await tap(page, w + ' [data-act="rp-shape"][data-v="plain"]'); await settle(page, 300);
+    const joined = await valueOf(page, body);
+    await page.evaluate((x) => { const f = document.querySelector(x); f.focus(); f.setSelectionRange(f.value.length, f.value.length); }, body);
+    await page.keyboard.type(" Thanks", { delay: 5 }); await settle(page);
+    const held = await dirty(page, w);
+    await tap(page, w + ' [data-act="ce-save"]'); await settle(page, 900);
+    const c = replyIn(q.dir, q.a) || {}, want = "Light the lamp.\n\nClose the gate. Thanks";
+    const after = { shape: c.bodyShape, en: (c.body || {}).en, pl: (c.body || {}).pl, dirty: await dirty(page, w), asks: await closeAsks(page), field: await valueOf(page, body) };
+    check("es22", joined === "Light the lamp.\n\nClose the gate." && held && after.shape === "plain" && after.en === want && after.field === want
+      && after.pl === "Zapal lampę.\n\nZamknij bramę." && !after.dirty && !after.asks,
+      "a reply of steps made one text and then typed in is written with the words typed by one Save, its other language joined, the window clean", { joined, held, after });
+    errs.push(...page.__errs);
+    await page.close();
+  }
+  /* ---- es23 and es24: a reply deleted while its window holds typing, then Undo ------------------------------------------------------- */
+  if (reach("es23", "es24")) {
+    const q = await quay("Undo quay");
+    BOOT = [{ dir: q.dir, name: q.name }];
+    const page = await boot(browser, "en");
+    const undo = async () => { const was = await tap(page, '#undo [data-act="card-undo"]'); await settle(page, 900); return was; };
+    const read = async (id, f) => { const x = await winOf(page, id); return x ? { field: await valueOf(page, x + f), dirty: await dirty(page, x) } : null; };
+    const BODY = ' textarea[data-f="body"][data-l="en"]', TITLE = ' input.field[data-f="title"][data-l="en"]';
+    let w = await openReply(page, q.a);
+    await typeIn(page, w + BODY, "The lamp is lit at ten.");
+    await tap(page, w + ' [data-act="card-del"]'); await settle(page, 900);
+    const gone = !replyIn(q.dir, q.a) && !(await winOf(page, q.a));
+    const offered = await undo(), back = await read(q.a, BODY), stands = ((replyIn(q.dir, q.a) || {}).body || {}).en;
+    const asks = await closeAsks(page);
+    w = await winOf(page, q.a);
+    if (w) { await tap(page, w + ' [data-act="ce-save"]'); await settle(page, 900); }
+    const saved = ((replyIn(q.dir, q.a) || {}).body || {}).en;
+    check("es23", gone && offered && !!back && back.field === "The lamp is lit at ten." && back.dirty && stands === "The lamp is lit at dusk." && asks
+      && saved === "The lamp is lit at ten.",
+      "Delete in a reply's own window, then Undo, brings the window back with what was typed in it, unsaved, the reply on disk as it was saved",
+      { gone, offered, back, stands, asks, saved });
+
+    await typeIn(page, w + TITLE, "Lamp by the row");
+    await minimise(page, w);
+    await deleteRow(page, q.a);
+    const row = { gone: !replyIn(q.dir, q.a), window: await winOf(page, q.a) };
+    await undo();
+    row.back = await read(q.a, TITLE);
+    w = await openReply(page, q.b);   /* the other reply's window, with nothing typed in it */
+    const ticked = await page.evaluate((ids) => ids.map((id) => { const t = document.querySelector('#main tr[data-id="' + id + '"] [data-act="tick"]');
+      if (!t) return false; t.click(); return true; }), [q.a, q.b]);
+    await settle(page);
+    await act(page, "bulk-delete"); await settle(page, 900);
+    const many = { ticked, gone: !replyIn(q.dir, q.a) && !replyIn(q.dir, q.b) };
+    await undo();
+    many.back = await read(q.a, TITLE);
+    many.other = await winOf(page, q.b);
+    many.stands = [q.a, q.b].map((id) => ((replyIn(q.dir, id) || {}).title || {}).en);
+    check("es24", row.gone && !row.window && !!row.back && row.back.field === "Lamp by the row" && row.back.dirty && many.ticked.every(Boolean) && many.gone
+      && !!many.back && many.back.field === "Lamp by the row" && many.back.dirty && !many.other && J(many.stands) === J(["Lamp lit", "Rope spare"]),
+      "a reply deleted from its row, and two deleted together, come back by Undo with the window that held typing, unsaved, and no other", { row, many });
+    errs.push(...page.__errs);
+    await page.close();
+  }
+  /* ---- es25 and es26: a category and a scenario deleted while their windows hold typing, then Undo ------------------------------------- */
+  if (reach("es25", "es26")) {
+    const q = await quay("Tags quay");
+    const cat = (await S.addTag(q.dir, "shelf", { en: "Buoys", pl: "Boje" })).tag.id;
+    const sc = (await S.addTag(q.dir, "request", { en: "with a tow", pl: "z holem" }, { en: "a tow", pl: "hol" })).tag.id;
+    const tagIn = (id) => JSON.parse(fs.readFileSync(path.join(q.dir, "draft.json"), "utf8")).tags.find((t) => t.id === id) || null;
+    BOOT = [{ dir: q.dir, name: q.name }];
+    const page = await boot(browser, "en");
+    const undo = async () => { const was = await tap(page, '#undo [data-act="card-undo"]'); await settle(page, 900); return was; };
+    let w = await openTag(page, "categories", cat);
+    const name = w + ' input[data-tw="text"][data-l="en"]';
+    await typeIn(page, name, "Buoys and floats");
+    await tap(page, w + ' [data-act="tw-del"]'); await settle(page, 900);
+    const own = { gone: !tagIn(cat), closed: !(await shown(page, w)), offered: await undo() };
+    Object.assign(own, { shown: await shown(page, w), field: await valueOf(page, name), dirty: await dirty(page, w), disk: ((tagIn(cat) || {}).label || {}).en });
+    await tap(page, w + ' [data-act="tw-save"]'); await settle(page, 900);
+    own.saved = ((tagIn(cat) || {}).label || {}).en;
+    check("es25", own.gone && own.closed && own.offered && own.shown && own.field === "Buoys and floats" && own.dirty && own.disk === "Buoys"
+      && own.saved === "Buoys and floats",
+      "Delete in a category's own window, then Undo, brings its window back with what was typed in it, unsaved", own);
+    await tap(page, w + ' [data-act="ed-x"]'); await settle(page, 300);
+
+    w = await openTag(page, "intents", sc);
+    const topic = w + ' input[data-tw="topic"][data-l="en"]';
+    await typeIn(page, topic, "a tow to port");
+    await minimise(page, w);
+    await page.evaluate((id) => document.querySelector('#main tr[data-id="' + id + '"] [data-act="tag-tick"]').click(), sc); await settle(page);
+    await act(page, "tag-bulk-delete"); await settle(page, 900);
+    const row = { gone: !tagIn(sc), closed: !(await shown(page, w)), offered: await undo() };
+    Object.assign(row, { shown: await shown(page, w), field: await valueOf(page, topic), dirty: await dirty(page, w), disk: ((tagIn(sc) || {}).topic || {}).en });
+    check("es26", row.gone && row.closed && row.offered && row.shown && row.field === "a tow to port" && row.dirty && row.disk === "a tow",
+      "a scenario deleted from the table while its window holds typing comes back by Undo with the window, unsaved", row);
+    errs.push(...page.__errs);
+    await page.close();
+  }
+  /* ---- es39: a reply deleted elsewhere beside the Undo of another's delete ---------------------------------------------------------- */
+  if (reach("es39")) {
+    const q = await quay("Other quay");
+    BOOT = [{ dir: q.dir, name: q.name }];
+    const page = await boot(browser, "en");
+    const w = await openReply(page, q.b);
+    await typeIn(page, w + ' textarea[data-f="body"][data-l="en"]', "Two spare ropes.");
+    await minimise(page, w);
+    await S.deleteCard(q.dir, q.b);   /* somebody else's, on disk */
+    const ticked = await page.evaluate((id) => { const t = document.querySelector('#main tr[data-id="' + id + '"] [data-act="tick"]'); if (!t) return false; t.click(); return true; }, q.a);
+    await settle(page);
+    await act(page, "bulk-delete"); await settle(page, 900);
+    const want = await T(page, "“{TITLE}” was deleted elsewhere, so its editor was closed and its unsaved changes were not kept. ##reply", { TITLE: "Rope spare" });
+    const main = await page.evaluate(() => (document.querySelector("#main") || document.body).textContent.replace(/\s+/g, " "));
+    const closed = !(await winOf(page, q.b)), undone = await tap(page, '#undo [data-act="card-undo"]'); await settle(page, 900);
+    const back = !!replyIn(q.dir, q.a), other = await winOf(page, q.b);
+    check("es39", ticked && closed && main.indexOf(want) >= 0 && undone && back && !other,
+      "a held reply deleted elsewhere is said to have lost its changes where the Undo on offer brings back another", { ticked, closed, want, main: main.slice(0, 300), undone, back, other });
+    errs.push(...page.__errs);
+    await page.close();
+  }
+  /* ---- es29 and es30: an Undo refused once by the disk, then pressed again ------------------------------------------------------------- */
+  if (reach("es29", "es30")) {
+    const q = await quay("Refused quay");
+    const cat = (await S.addTag(q.dir, "shelf", { en: "Buoys", pl: "Boje" })).tag.id;
+    const tagIn = (id) => JSON.parse(fs.readFileSync(path.join(q.dir, "draft.json"), "utf8")).tags.find((t) => t.id === id) || null;
+    BOOT = [{ dir: q.dir, name: q.name }];
+    const page = await boot(browser, "en");
+    const bar = () => page.evaluate(() => { const b = document.querySelector("#undo"); return !!b && !b.hidden && !!b.querySelector('[data-act="card-undo"]'); });
+    const said = () => page.evaluate(() => Array.from(document.querySelectorAll("#main .dashed")).map((e) => e.textContent).join(" | "));
+    /** Undo refused once, then pressed twice in one go: what each press left, the window `sel` is in, and how many Undos were sent. */
+    const twice = async (verb, there, win, sel) => {
+      SENT.length = 0; UNDO_REFUSED = 1;
+      await tap(page, '#undo [data-act="card-undo"]'); await settle(page, 900);
+      const first = { bar: await bar(), said: /Could not write to/.test(await said()), there: there() };
+      await page.evaluate(() => { const b = document.querySelector('#undo [data-act="card-undo"]'); if (b) { b.click(); b.click(); } });
+      await settle(page, 900);
+      UNDO_REFUSED = 0;
+      const x = await win();
+      return { first, there: there(), sent: sent(verb).length, bar: await bar(), said: await said(),
+        field: x && (await shown(page, x)) ? await valueOf(page, x + sel) : null, dirty: !!x && (await dirty(page, x)) };
+    };
+    const good = (r, typed) => r.first.bar && r.first.said && !r.first.there && r.there && r.sent === 2 && !r.bar && !r.said && r.field === typed && r.dirty;
+    let w = await openReply(page, q.a);
+    await typeIn(page, w + ' textarea[data-f="body"][data-l="en"]', "The lamp is lit at eleven.");
+    await tap(page, w + ' [data-act="card-del"]'); await settle(page, 900);
+    const reply = await twice("undoDelete", () => !!replyIn(q.dir, q.a), () => winOf(page, q.a), ' textarea[data-f="body"][data-l="en"]');
+    check("es29", good(reply, "The lamp is lit at eleven."),
+      "an Undo the disk refuses once keeps its offer, and the next press brings back the reply and its window with the typing, once", reply);
+    w = await winOf(page, q.a);
+    if (w) { await tap(page, w + ' [data-act="ce-save"]'); await settle(page, 900); await tap(page, w + ' [data-act="ed-x"]'); await settle(page, 300); }
+
+    w = await openTag(page, "categories", cat);
+    await typeIn(page, w + ' input[data-tw="text"][data-l="en"]', "Buoys and bells");
+    await tap(page, w + ' [data-act="tw-del"]'); await settle(page, 900);
+    const tag = await twice("undoBulk", () => !!tagIn(cat), async () => w, ' input[data-tw="text"][data-l="en"]');
+    check("es30", good(tag, "Buoys and bells"), "a category's Undo refused once by the disk keeps its offer the same way", tag);
+    errs.push(...page.__errs);
+    await page.close();
+  }
+  /* ---- es31: an Undo that can no longer work -------------------------------------------------------------------------------------------- */
+  if (reach("es31")) {
+    const q = await quay("Moved quay");
+    const cat = (await S.addTag(q.dir, "shelf", { en: "Buoys", pl: "Boje" })).tag.id;
+    BOOT = [{ dir: q.dir, name: q.name }];
+    const page = await boot(browser, "en");
+    const bar = () => page.evaluate(() => { const b = document.querySelector("#undo"); return !!b && !b.hidden; });
+    const said = () => page.evaluate(() => Array.from(document.querySelectorAll("#main .dashed")).map((e) => e.textContent).join(" | "));
+    const draft = () => fs.readFileSync(path.join(q.dir, "draft.json"), "utf8");
+    /** Another writer changes the draft while the offer stands, then Undo is pressed: what is left. */
+    const moved = async (title, window) => {
+      const offered = await bar();
+      await S.saveCard(q.dir, q.b, { title: { en: title } });
+      const was = draft();
+      await tap(page, '#undo [data-act="card-undo"]'); await settle(page, 900);
+      return { offered, bar: await bar(), said: await said(), window: await window(), asks: await closeAsks(page), written: draft() !== was };
+    };
+    const over = (r, words) => r.offered && !r.bar && r.said.indexOf(words) >= 0 && !r.window && !r.asks && !r.written;
+    let w = await openReply(page, q.a);
+    await typeIn(page, w + ' textarea[data-f="body"][data-l="en"]', "The lamp is lit at noon.");
+    await tap(page, w + ' [data-act="card-del"]'); await settle(page, 900);
+    const reply = await moved("Rope moved once", () => winOf(page, q.a));
+    w = await openTag(page, "categories", cat);
+    await typeIn(page, w + ' input[data-tw="text"][data-l="en"]', "Buoys gone");
+    await tap(page, w + ' [data-act="tw-del"]'); await settle(page, 900);
+    const tag = await moved("Rope moved twice", () => shown(page, w));
+    check("es31", over(reply, "the catalog has changed since the reply was deleted") && over(tag, "the catalog has changed since, so this change"),
+      "an Undo refused because the catalog has changed since closes the bar with its sentence, of a reply and of a category", { reply, tag });
+    errs.push(...page.__errs);
+    await page.close();
+  }
+  check("esE", !errs.length, "no page error", errs);
+} catch (e) {
+  check("run", false, "crashed: " + String((e && e.stack) || e).split("\n").slice(0, 3).join(" | "));
+} finally {
+  await browser.close().catch(() => {});
+  server.close();
+}
+/* ---- each es-* mark's line put wrong turns its claim red, in a scratch copy of the tree ---------------------------------------- */
+const PLANTS = [
+  { mark: "es-reset-asks", leg: "es32", line: "    \"reset-defaults\": () => resetDefaultsGo()," },
+  { mark: "es-insert-own", leg: "es33", line: "    void k; return $(sel);" },
+  { mark: "es-whole-held", leg: "es34", line: "    void held;" },
+  { mark: "es-vars-own", leg: "es35", line: "      situation: S.aiSituation || \"\"," },
+  { mark: "es-vars-held", leg: "es36", line: "    void 0;" },
+  { mark: "es-vars-told", leg: "es36", line: "    if (el.getAttribute && el.getAttribute(\"data-vr\") && vrInput(el)) return;" },
+  { mark: "es-sample-edited", leg: "es37", rel: "src/studio.mjs", line: "  const whole = true;" },
+  { mark: "es-gap-kept", leg: "es37", rel: "src/studio.mjs", line: "      void gone;" },
+  { mark: "es-foot", leg: "es1", line: "        + esc(T(\"Close\")) + \"</button>\";" },
+  { mark: "es-cancel", leg: "es4", line: "      void key;" },
+  { mark: "es-note-line", leg: "es7", line: "  const edNoteHtml = () => \"\";" },
+  { mark: "es-note", leg: "es7", line: "    void clashed;" },
+  { mark: "es-dup-held", leg: "es8", line: "      void patch;" },
+  { mark: "es-gone-said", leg: "es9", line: "      S.err = name;" },
+  { mark: "es-close-asks", leg: "es11", line: "    if (false) {" },
+  { mark: "es-confirm-quits", leg: "es11", line: "      API.close();" },
+  { mark: "es-hidden", leg: "es17", line: "    hidden: () => true," },
+  { mark: "es-report", leg: "es16", line: "    void on;" },
+  { mark: "es-tag-look", leg: "es12", line: "    if (w.id) await tagLook(w.id, patch); else Object.assign(w.staged, patch);" },
+  { mark: "es-tag-save", leg: "es13", line: "    void ch2;" },
+  { mark: "es-tag-cancel", leg: "es12", line: "      void k;" },
+  { mark: "es-tag-gone-said", leg: "es15", line: "        : \"x\";" },
+  { mark: "es-rebase-same", leg: "es19b", line: "          void 0;" },
+  { mark: "es-rebase-same", leg: "es19c", line: "          void 0;" },
+  { mark: "es-save-refused", leg: "es19", line: "      if (!(await flush())) { h.card = ceCopy(savedCard(w.id)); h.patch = {}; edDraw(key, true); edPlace(); return; }" },
+  { mark: "es-move-eds", leg: "es27", line: "    void 0;" },
+  { mark: "es-move-eds", leg: "es28", line: "    void 0;" },
+  { mark: "es-move-undo", leg: "es27b", rel: "src/studio.mjs", line: "  void 0;" },
+  { mark: "es-one-text", leg: "es22", line: "    void 0;" },
+  { mark: "es-del-held", leg: "es23", line: "    void u;" },
+  { mark: "es-del-held", leg: "es24", line: "    void u;" },
+  { mark: "es-tag-own-held", leg: "es25", line: "      void 0;" },
+  { mark: "es-tag-held", leg: "es26", line: "      void 0;" },
+  { mark: "es-undo-again", leg: "es29", line: "        if (!r || r.error) { S.undo = null; S.err = errOf(r); paint(); return; }" },
+  { mark: "es-undo-again", leg: "es30", line: "        if (!r || r.error) { S.undo = null; S.err = errOf(r); paint(); return; }" },
+  { mark: "es-undo-once", leg: "es29", line: "      if (!u) return;" },
+  { mark: "es-undo-over", leg: "es31", line: "        void 0;" },
+  { mark: "es-undo-over-said", leg: "es31", rel: "src/studio.mjs", line: "const undoOver = (e) => e;" },
+  { mark: "es-close-spent", leg: "es21", line: "      closeForced = true;" },
+  { mark: "es-own-quiet", leg: "es19", line: "      void own;" },
+].map((p) => Object.assign({ rel: "ui/app.js" }, p));
+if (!ONLY) copyPlants({ root: ROOT, self: SELF, label: "editors-save", onlyVar: "EDITORS_SAVE_ONLY", check, skip, timeout: 240000, plants: PLANTS });
+const EXPECTED = 50 + PLANTS.length + 1;
+check("es0", checks + skipped === EXPECTED, "every leg ran: " + (checks + skipped) + " of " + EXPECTED + (skipped ? ", " + skipped + " skipped" : ""));
+if (!process.argv.includes("--keep")) dropScratch(SCRATCH, "editors-save");
+process.stdout.write("#counts checks=" + checks + " skipped=" + skipped + " failed=" + fails + " expected=" + (EXPECTED + 1) + "\n");
+process.exitCode = fails ? 1 : 0;

@@ -96,7 +96,7 @@ function launch(projects, ms, exe, args, userData) {
 function packagedExe() {
   const given = process.env.ETIUDA_STUDIO_APP_EXE || "";
   if (given) return fs.existsSync(given) ? given : "";
-  const dist = process.env.ETIUDA_STUDIO_DIST || path.resolve(ROOT, "..", "etiuda-studio-dist");
+  const dist = process.env.ETIUDA_STUDIO_DIST || path.resolve(ROOT, "dist");
   const at = process.platform === "linux" ? path.join(dist, "linux-unpacked", "etiuda-studio")
     : path.join(dist, "win-unpacked", "Etiuda Studio.exe");
   return fs.existsSync(at) ? at : "";
@@ -115,6 +115,9 @@ async function main(argv) {
   await project(projects, "retail", csvA, "gate-retail", "Retail, EN and PL");
   await project(projects, "travel", csvB, "gate-travel", "Travel desk");
 
+  /* Counted before the launch, as the folders this gate planted: the shell may write into the projects folder as it runs,
+     and an entry of its own there is not a planted project. Whatever is new afterwards is named, so it is seen. */
+  const plantedNames = fs.readdirSync(projects, { withFileTypes: true }).filter(d => d.isDirectory()).map(d => d.name);
   const t0 = Date.now();
   const one = launch(projects);
   const ms = Date.now() - t0;
@@ -131,7 +134,9 @@ async function main(argv) {
      (data-total="catalogs", its first tile before the canvas), which the gate reads; the number is
      derived from what was planted rather than written down here: a gate holding a literal is a gate
      that stops noticing. */
-  const planted = fs.readdirSync(projects).length;
+  const planted = plantedNames.length;
+  const after = fs.readdirSync(projects).filter(n => !plantedNames.includes(n));
+  if (after.length) process.stdout.write("       the projects folder holds, besides what was planted: " + after.join(", ") + "\n");
   check(Number(one.out.catalogs) === planted,
     "1e the Overview names the " + planted + " projects that were planted in its head's catalogs total ("
     + one.out.catalogs + " catalogs, " + one.out.rows + " table rows)");
@@ -178,7 +183,7 @@ async function main(argv) {
   if (!packaged) {
     notRun = 5;
     process.stdout.write("  --   5a-5e NOT RUN: no packaged app at "
-      + path.join(process.env.ETIUDA_STUDIO_DIST || path.resolve(ROOT, "..", "etiuda-studio-dist"),
+      + path.join(process.env.ETIUDA_STUDIO_DIST || path.resolve(ROOT, "dist"),
                   "win-unpacked", "Etiuda Studio.exe")
       + "; build one with `npm run package:dir`\n");
   } else {

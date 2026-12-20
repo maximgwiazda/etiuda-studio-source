@@ -5,11 +5,11 @@
  *
  * gate-kind: node
  *
- * tl1    on a folder team of two catalogs, B taken off: rev plus one listing A only, the ring file without B's entry and with A's,
- *        B's file gone from the root and A's byte for byte, no head written at the folder (was: the head naming A only), B's project with no team and no folder
+ * tl1    on a team of two catalogs, B taken off: rev plus one listing A only, the ring file without B's entry and with A's,
+ *        B's file gone from the root and A's byte for byte, no head written by the leave, B's project with no team and no folder
  * tl2    on a relay mirror, B taken off: the ring inside the signed team file without B's entry and every other entry as it was, B's
  *        file gone from the mirror, B's project with no relay; no head written by the leave, which is left to the runner
- * tl3    the one catalog of a folder team taken off: the team stays, listing none, with no head written, no catalog file and no ring left
+ * tl3    the one catalog of a team taken off: the team stays, listing none, with no head written, no catalog file and no ring left
  * tl3b   the head stays where a file at the root does not open under the keys held, or opens as no catalog with an id (headGone), so
  *        a key this Studio lacks or a file it cannot read never hides a catalog the team still leads
  * 962s6a a leave stopped after each step (2, 3, 4, 5), then pressed again, ends whole, and a desk reads nothing of B after step 2
@@ -60,7 +60,8 @@ import { clearScratch } from "./scratch.mjs";
 import { seatEnv } from "./seated.mjs";
 import { publishAt } from "./plain-publish.mjs";
 import { markHolder } from "./plant-copy.mjs";
-import { olderFolderTeam } from "./older-folder-team.mjs"; /* the folder team is made by the fixture, not by Studio (the folder team's removal) */
+import { cacheMark, dropSince } from "./cache-drop.mjs";
+import { ON_RELAY, EMPTY_RING, relayTeamAt } from "./relay-team.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
@@ -135,7 +136,7 @@ const TEST_VAULT = {
   decryptString: (b) => { const t = Buffer.from(b).toString("utf8"); if (!t.startsWith("sealed:")) throw new Error("not sealed here"); return Buffer.from(t.slice(7), "hex").reverse().toString("utf8"); },
 };
 
-/* A Studio leading two sealed folder teams: X at `share` with catalogs A and B (B chosen into it, its edition sealed at the root),
+/* A Studio leading two sealed teams, each at its relay's mirror: X at `share` with catalogs A and B (B chosen into it, its edition sealed at the root),
    and Y at `share2` with catalog C. `o.noChoose` leaves B on a place of its own with no team. */
 async function world(tag, o) {
   const opts = o || {};
@@ -146,8 +147,7 @@ async function world(tag, o) {
   const keyPath = path.join(ud, Sign.KEY_FILE);
   fs.writeFileSync(keyPath, JSON.stringify(await Sign.makeKeyFile({ passphrase: PASS }), null, 1) + NL);
   const keyDoc = Sign.readKeyFile(keyPath);
-  const share = path.join(ud, "share"), share2 = path.join(ud, "share2"), own = path.join(ud, "own-b");
-  for (const d of [share, share2, own]) fs.mkdirSync(d, { recursive: true });
+  const own = path.join(ud, "own-b");
   const make = async (name, title) => {
     const dir = (await Studio.newProject(projects, name, [{ code: "en", name: "English" }])).dir;
     const shelf = (await Studio.addTag(dir, "shelf", { en: "General" })).tag.id;
@@ -155,20 +155,23 @@ async function world(tag, o) {
     return dir;
   };
   const A = await make("Alpha", "Alpha card"), B = await make("Beta", "Beta card"), C = await make("Gamma", "Gamma card");
-  await Studio.setPublishFolder(A, share);
-  await Studio.setPublishFolder(B, own);
-  await Studio.setPublishFolder(C, share2);
   const tf = Store.teamsFile(ud);
   const teamId = "t-" + crypto.randomBytes(8).toString("hex"), teamKey = crypto.randomBytes(32);
   const teamY = "t-" + crypto.randomBytes(8).toString("hex"), keyY = crypto.randomBytes(32);
   Store.keepTeamKey(tf, TEST_VAULT, teamId, 1, teamKey);
   Store.keepTeamKey(tf, TEST_VAULT, teamY, 1, keyY);
+  const rtX = Relay.relayId(), rtY = Relay.relayId();
+  const share = Store.keepRelay(tf, teamId, rtX, ON_RELAY.url), share2 = Store.keepRelay(tf, teamY, rtY, ON_RELAY.url);
+  for (const d of [share, share2, own]) fs.mkdirSync(d, { recursive: true });
+  await Studio.setPublishFolder(A, share);
+  await Studio.setPublishFolder(B, own);
+  await Studio.setPublishFolder(C, share2);
   const teamKeys = { [teamId]: { 1: teamKey }, [teamY]: { 1: keyY } };
-  const sx = await olderFolderTeam(A, { key: keyPath, passphrase: PASS, teamId, teamKeys });
+  const sx = await relayTeamAt(A, { key: keyPath, passphrase: PASS, teamId, teamKeys, rt: rtX });
   Store.chooseSealed(tf, teamId, true, share, sx.written);
   /* A relay world makes a third team, the most a Studio leads, so it has no Y. */
   if (!opts.noY) {
-    const sy = await olderFolderTeam(C, { key: keyPath, passphrase: PASS, teamId: teamY, teamKeys });
+    const sy = await relayTeamAt(C, { key: keyPath, passphrase: PASS, teamId: teamY, teamKeys, rt: rtY });
     Store.chooseSealed(tf, teamY, true, share2, sy.written);
   } else Store.forgetTeam(tf, teamY);
   const signed = { leadKey: keyPath, key: keyPath, passphrase: PASS, userData: ud, ...(await licensedOpts()) };
@@ -176,7 +179,7 @@ async function world(tag, o) {
   if (!opts.noY) await publishAt(Studio, C, share2, Object.assign({ notes: "C one.", now: "2026-11-09T07:02:00.000Z", teamKeys }, signed));
   await publishAt(Studio, B, own, Object.assign({ notes: "B one.", now: "2026-11-09T07:05:00.000Z", teamKeys: {} }, signed));
   const idOf = (dir) => String(Pub.readProject(dir).draft.id);
-  const w = { ud, projects, keyPath, keyDoc, share, share2, own, A, B, C, tf, teamId, teamKey, teamY, keyY, teamKeys, idA: idOf(A), idB: idOf(B), idC: idOf(C) };
+  const w = { ud, projects, keyPath, keyDoc, rtX, rtY, share, share2, own, A, B, C, tf, teamId, teamKey, teamY, keyY, teamKeys, idA: idOf(A), idB: idOf(B), idC: idOf(C) };
   if (!opts.noChoose) {
     const r = await Studio.chooseTeam(B, chooseOpts(w));
     Store.chooseSealed(tf, teamId, true, share, r.written);
@@ -187,9 +190,9 @@ async function world(tag, o) {
   return w;
 }
 const chooseOpts = (w, more) => Object.assign({ key: w.keyPath, passphrase: PASS, teamId: w.teamId, folder: w.share, work: w.share,
-  relay: null, elsewhere: [], teamKeys: w.teamKeys, userData: w.ud }, more || {});
+  relay: { rt: w.rtX, url: ON_RELAY.url }, elsewhere: [], teamKeys: w.teamKeys, userData: w.ud }, more || {});
 const leaveOpts = (w, more) => Object.assign({ key: w.keyPath, passphrase: PASS, teamId: w.teamId, folder: w.share, work: w.share,
-  relay: null, root: w.projects, teamKeys: w.teamKeys, userData: w.ud }, more || {});
+  relay: { rt: w.rtX, url: ON_RELAY.url }, root: w.projects, teamKeys: w.teamKeys, userData: w.ud }, more || {});
 const projectOf = (dir) => JSON.parse(fs.readFileSync(path.join(dir, "project.json"), "utf8"));
 const teamAt = (dir) => { try { return JSON.parse(fs.readFileSync(Team.teamPath(dir), "utf8")); } catch { return null; } };
 const lists = (dir, id) => { const t = teamAt(dir); return !!t && Array.isArray(t.catalogs) && t.catalogs.indexOf(id) >= 0; };
@@ -254,17 +257,14 @@ async function loadShell(ud, thread, more) {
   const cp = { execFileSync: () => "", execSync: () => "", spawnSync: () => ({ status: 0, stdout: "", stderr: "" }), execFile: () => quiet, spawn: () => quiet, exec: () => quiet, fork: () => quiet };
   const env = Object.assign({ STUDIO_NO_PROXY_SERVER: "off", STUDIO_TEST_OFFSCREEN: "1", STUDIO_KEY_PASSPHRASE: PASS,
     STUDIO_PROJECTS: path.join(ud, "projects"), STUDIO_SIGNING_KEY: path.join(ud, Sign.KEY_FILE), STUDIO_TEST_RELAY_SYNC: "none",
-    /* A folder team's place takes a leave within its syncer's settle, and on a machine running four heavy lanes that took longer
-       than 300 ms: 962s6b's and 962s6c's moves stopped on "has not yet taken the change" three runs of three in one worktree while the folds ran,
-       and passed there once the load fell. Three seconds, under the product's eight; tl7, whose
-       refusal is this wait running out on an offline relay, keeps 300 ms. */
-    STUDIO_MOVE_SETTLE_MS: "3000" }, more || {});
+    /* The relay counts as holding what a press writes; tl7, whose refusal is the wait running out, turns it off. */
+    STUDIO_TEST_RELAY_CAUGHT_UP: "1" }, more || {});
   const was = {};
   /* A Studio that works, as a lead's does (the gate refuses a closed channel of one that does not). */
   Object.assign(env, await seatEnv(ud, true, (more || {})), (more || {}));
   for (const k of Object.keys(env)) { was[k] = process.env[k]; process.env[k] = env[k]; }
-  const load = Module._load, before = new Set(Object.keys(nodeRequire.cache));
-  const dropCache = () => { delete nodeRequire.cache[main]; for (const k of Object.keys(nodeRequire.cache)) if (!before.has(k)) delete nodeRequire.cache[k]; };
+  const load = Module._load, before = cacheMark();
+  const dropCache = () => dropSince(before, main);
   Module._load = function (req) {
     if (req === "electron") return electron;
     if (req === "node:child_process" || req === "child_process") return cp;
@@ -306,14 +306,14 @@ function leftWhole(w, before, aBytes) {
   const ringOk = !ring.keys.some((k) => k && k.catalog === w.idB) && ring.keys.some((k) => k && k.catalog === w.idA);
   const fileGone = filesOf(w.share, w.teamId, w.idB, w.teamKeys).length === 0;
   const aSame = filesOf(w.share, w.teamId, w.idA, w.teamKeys).every((n) => aBytes[n] === sha(fs.readFileSync(path.join(w.share, n)))) && Object.keys(aBytes).length > 0;
-  /* No head at the folder: Studio writes none there any more (was: the head naming A only). */
+  /* The head is the runner's to write. */
   const head = headEditions(w.share) === null;
   const project = freed(w.B);
   return { listed, ringOk, fileGone, aSame, head, project };
 }
 const aBytesOf = (w) => Object.fromEntries(filesOf(w.share, w.teamId, w.idA, w.teamKeys).map((n) => [n, sha(fs.readFileSync(path.join(w.share, n)))]));
 
-await leg("tl1 on a folder team of two catalogs, B taken off: rev plus one listing A only, the ring without B and with A, B's file gone and A's unchanged, no head written, B's project free (was: the head naming A only)", async () => {
+await leg("tl1 on a team of two catalogs, B taken off: rev plus one listing A only, the ring without B and with A, B's file gone and A's unchanged, no head written, B's project free (was: the head naming A only)", async () => {
   const w = await world("tl1");
   const before = teamAt(w.share), aBytes = aBytesOf(w);
   const had = lists(w.share, w.idB) && filesOf(w.share, w.teamId, w.idB, w.teamKeys).length === 1 && headEditions(w.share) === null;
@@ -351,7 +351,7 @@ await leg("tl2 on a relay mirror, B taken off: the ring inside the signed team f
   return ok;
 });
 
-await leg("tl3 the one catalog of a folder team taken off: the team stays listing none, with no head written, no catalog file and no ring left (was: with the head deleted)", async () => {
+await leg("tl3 the one catalog of a team taken off: the team stays listing none, with no head written, no catalog file and no ring left (was: with the head deleted)", async () => {
   const w = await world("tl3", { noChoose: true });
   const had = !fs.existsSync(path.join(w.share, Relay.HEAD_NAME)) && filesOf(w.share, w.teamId, w.idA, w.teamKeys).length === 1;
   const r = await Studio.leaveTeam(w.A, leaveOpts(w));
@@ -483,13 +483,12 @@ await leg("962s6d a publish with no sealing is refused into a sealed team's plac
   fs.mkdirSync(theirs, { recursive: true });
   fs.writeFileSync(otherKey, JSON.stringify(await Sign.makeKeyFile({ passphrase: PASS }), null, 1) + NL);
   const od = Sign.readKeyFile(otherKey);
-  await Team.writeTeam(theirs, Team.newTeam({ catalogs: ["far-quay"], lead: { keyId: od.keyId, public: od.public }, sealed: true, exportsSealed: true }), { key: otherKey, passphrase: PASS });
+  await Team.writeTeam(theirs, Team.withChannel(Team.newTeam({ catalogs: ["far-quay"], lead: { keyId: od.keyId, public: od.public }, sealed: true, exportsSealed: true }), ON_RELAY, EMPTY_RING), { key: otherKey, passphrase: PASS });
   out.another = await refusedInto(w, theirs);
   /* 3. No key at all: a publish that cannot sign. */
   out.noKey = await refusedInto(w, w.share, { key: undefined, leadKey: undefined, passphrase: undefined });
   /* 4. An older file of this Studio's own put back, saying it does not seal, while teams.json keeps the team sealed. */
   const w4 = await world("s6d-back", { noChoose: true });
-  /* Written by the fixture (was: Studio's Plain and Sealed switches; they write no folder team now, team-seal fh5). */
   const heldB = (await Team.heldTeam(w4.share, { key: w4.keyPath })).team;
   const plainWritten = (await Team.writeTeam(w4.share, Team.withSealed(heldB, false, null), { key: w4.keyPath, passphrase: PASS })).team;
   const plainBytes = fs.readFileSync(Team.teamPath(w4.share));
@@ -564,7 +563,7 @@ await leg("tl4r on a relay team, studio:team-leave refused with nothing written:
     const shellLine = (name) => JSON.parse("\"" + new RegExp("  " + name + ": \"((?:[^\"\\\n]|\\.)*)\",").exec(mainText)[1] + "\"");
     const refusedWith = async (frame) => { const was = look(); const r = await sh.ask("studio:team-leave", w.B); return !!r && !!r.error && JSON.stringify(r).indexOf(frame.slice(0, 50)) >= 0 && look() === was ? true : errorOf(r).slice(0, 160); };
     Store.markRelay(w.tf, w.relayTeam, { lapse: { state: "read-only", until: Date.now() - 86400000, readOnly: Date.now() - 3600000, swept: Date.now() + 86400000 * 30, at: Date.now() } });
-    out.grant = await refusedWith("The relay licence for this team has ended, so no catalog can be taken off");
+    out.grant = await refusedWith("The team's licence has ended, so no catalog can be taken off");
     Store.markRelay(w.tf, w.relayTeam, { lapse: null });
     Store.markRelay(w.tf, w.relayTeam, { revoked: true, revokedNone: false });
     out.revoked = await refusedWith(shellLine("revoked"));
@@ -596,7 +595,7 @@ await leg("tl5 the team lock a catalog part way through a move takes is its old 
 await leg("tl7 a move whose old team's place has not taken the leave (a relay team, offline) stops with B on no team and the move standing, said so, and the new team untouched", async () => {
   const w = await relayWorld("tl7");
   const xBefore = snap({ x: w.share });
-  const sh = await loadShell(w.ud, studioThread, { STUDIO_MOVE_SETTLE_MS: "300" });
+  const sh = await loadShell(w.ud, studioThread, { STUDIO_TEST_RELAY_CAUGHT_UP: "", STUDIO_MOVE_SETTLE_MS: "300" });
   let r = null;
   try { r = await sh.ask("studio:team-move-catalog", w.B, w.teamId); } finally { await sh.done(); }
   const p = projectOf(w.B);

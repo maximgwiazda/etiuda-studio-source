@@ -13,6 +13,8 @@
  *   om6 an object's menu opened by the keys, then pointed at, keeps one mark (the same list's rule)
  *   or1 a rail (the work rail and Settings' rail): a row holding the keyboard's focus goes unmarked while the pointer marks
  *       another, and the hovered row goes unmarked once the keys are used again
+ *   om7 the Menu and an object's menu open with the desk's own drop: its keyframes, its duration (the reveal tier) and its curve, read from
+ *       the pinned engine's sheet and motion code, and none under reduced motion
  * Each was red on main 3f6f9294 or is named in the report that added this file as passing there and why.
  */
 import fs from "node:fs";
@@ -24,6 +26,19 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const UI = process.env.MENU_MARK_UI ? path.resolve(process.env.MENU_MARK_UI) : path.join(ROOT, "ui");
 const URL_ = "file:///" + path.join(UI, "index.html").replace(/\\/g, "/");
+const PIN = path.join(ROOT, "engine", "pinned");
+/** The desk's menu drop, from the pin's sheet and motion code: its keyframes, tier and curve, and the tier's length. */
+function deskDrop() {
+  const html = fs.readFileSync(path.join(PIN, "engine", "etiuda.html"), "utf8"), css = [];
+  html.replace(/<style[^>]*>([\s\S]*?)<\/style>/g, (m, c) => { css.push(c); return m; });
+  const sheet = css.join("\n"), motion = fs.readFileSync(path.join(PIN, "src", "modules", "motion.js"), "utf8");
+  const kf = /@keyframes eDropIn\{from\{([^}]*)\}to\{([^}]*)\}\}/.exec(sheet);
+  const use = /\.menu:not\(\[hidden\]\),\.facts-panel:not\(\[hidden\]\)\{\s*animation:eDropIn var\(--m-([a-z]+)\) var\(--m-ease\) ([a-z]+)/.exec(sheet);
+  const lit = (name) => Function("return (" + new RegExp("const " + name + "\\s*=\\s*(\"[^\"]*\"|\\{[^}]*\\})").exec(motion)[1] + ")")();
+  if (!kf || !use) throw new Error("the pin's sheet has no menu drop");
+  return { from: kf[1], to: kf[2], tier: use[1], fill: use[2], ms: lit("M_MS")[use[1]], ease: lit("E_EASE") };
+}
+const flat = (x) => String(x || "").replace(/\s+/g, "").replace(/([.,(])0\./g, "$1.");
 const executablePath = [process.env.ETIUDA_CHROME, "C:/Program Files/Google/Chrome/Application/chrome.exe",
   "C:/Program Files (x86)/Google/Chrome/Application/chrome.exe", "/usr/bin/google-chrome", "/usr/bin/chromium",
   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"].filter(Boolean).find((p) => fs.existsSync(p));
@@ -138,6 +153,44 @@ async function main() {
       }
       await page.keyboard.press("Escape");
     }
+
+    /* om7: the drop, as the desk's, with motion and under reduced motion. */
+    const drop = deskDrop();
+    const dropOf = (sel) => page.evaluate((sel) => {
+      const el = document.querySelector(sel), cs = getComputedStyle(el), a = el.getAnimations().find((x) => x.animationName === "eDropIn");
+      const kf = a ? a.effect.getKeyframes() : [];
+      return { name: cs.animationName, ms: a ? +a.effect.getTiming().duration : null, ease: kf[0] ? kf[0].easing : "", fill: cs.animationFillMode,
+        from: kf[0] ? { opacity: kf[0].opacity, transform: kf[0].transform } : null, to: kf[1] ? { opacity: kf[1].opacity, transform: kf[1].transform } : null };
+    }, sel);
+    await page.click("#btnMenu"); await settle(page);
+    const menuDrop = await dropOf("#menuList");
+    await page.keyboard.press("Escape"); await settle(page);
+    await page.evaluate(() => { const a = document.querySelector('#rail [data-act="home"][data-v="library"]'); if (a) a.click(); });
+    await page.waitForSelector('#main [data-ctx="project"]', { timeout: 5000 }).catch(() => {});
+    await page.evaluate(() => { const o = document.querySelector('#main [data-ctx="project"]'); if (o) { if (!o.hasAttribute("tabindex") && !/^(A|BUTTON|INPUT)$/.test(o.tagName)) o.setAttribute("tabindex", "-1"); o.focus(); } });
+    await page.keyboard.down("Shift"); await page.keyboard.press("F10"); await page.keyboard.up("Shift"); await settle(page);
+    const ctxDrop = await dropOf("#ctxMenu");
+    await page.keyboard.press("Escape"); await settle(page);
+    const wanted = (d) => d.name === "eDropIn" && d.ms === drop.ms && flat(d.ease) === flat(drop.ease);
+    const same = (d) => d.fill === drop.fill && !!d.from && !!d.to && flat(d.from.transform) === flat((/transform:([^;]*)/.exec(drop.from) || [])[1]) && +d.from.opacity === 0 && +d.to.opacity === 1;
+    check(wanted(menuDrop) && wanted(ctxDrop) && same(menuDrop) && same(ctxDrop),
+      "om7a the Menu and an object's menu open with the desk's drop: its keyframes, the " + drop.tier + " tier (" + drop.ms + " ms) and its curve", { desk: drop, menu: menuDrop, object: ctxDrop });
+    const still = await browser.newPage();
+    await still.setViewport({ width: 1280, height: 860 });
+    await still.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]);
+    await still.evaluateOnNewDocument((cats) => {
+      window.STUDIO = { host: async () => ({ version: "0.1.0", tour: { offered: true, taken: false, at: 0 } }), projects: async () => ({ root: "C:/studio", projects: cats, sample: "" }),
+        onMaximized: () => {}, onTrayGo: () => {}, onOpenDir: () => {}, onTask: () => {}, onTeamMoved: () => {},
+        onRelayLapse: () => {}, onRelaySyncNote: () => {} };
+    }, CATALOGS);
+    await still.goto(URL_, { waitUntil: "load" });
+    await still.waitForSelector("#btnMenu", { timeout: 5000 });
+    await still.waitForFunction(() => !document.querySelector(".e-launch-veil"), { timeout: 10000 });
+    await settle(still);
+    await still.click("#btnMenu"); await settle(still);
+    const quiet = await still.evaluate(() => ({ name: getComputedStyle(document.querySelector("#menuList")).animationName, running: document.querySelector("#menuList").getAnimations().length }));
+    await still.close();
+    check(quiet.name === "none" && quiet.running === 0, "om7b under reduced motion the Menu opens with no animation", quiet);
 
     /* or1: the rails, whose rows keep the focus where it is; the hand used last owns the mark. */
     const railRows = (sel) => page.evaluate((sel) => Array.from(document.querySelectorAll(sel)).filter((r) => r.offsetParent !== null).map((r, i) => {

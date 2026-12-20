@@ -162,10 +162,22 @@ function nearestToken(name, tokens) {
 /* A name only Polish declines differently is never named as the nearest in a catalog that does not declare Polish and does not
    set it itself; it is still filled there, so it is no finding. */
 const POLISH_ONLY = ["NAME_GENITIVE"];
+/* THE SCENARIO TOKENS' FORMER SPELLINGS, each with what is written in its place: no desk fills one, and the line says so in
+   the words the pinned reader uses for a variable of that name (catalog-v2.js v2VarProblems). */
+const RETIRED = { INTENT: "{SCENARIO_INSTRUMENTAL}", TOPIC: "{SCENARIO_NOMINATIVE}", Z: "z" }; /* plant:lint-retired-map */
+/* Outside Polish {Z} is deleted with the space after it, as the pinned engine's converter does (tools/catalog-v2/v1-to-v2.mjs):
+   a z there is no preposition the desk agrees. "" says so. */
+/* A former spelling: {INTENT}, {TOPIC} and {Z}, the first two with or without inline words; {Z} never took any, so {Z:x} is no former
+   spelling here, as the open's rename and the page's live note read it (rename review 14), and is said as a token the desk does not fill. */
+const retiredSpelling = (name, raw) => Object.prototype.hasOwnProperty.call(RETIRED, name) && !(name === "Z" && /^\{Z:/.test(raw)); /* plant:lint-z-args */
+const retiredAs = (name, args, code) => (RETIRED[name] === "z" ? (code === "pl" ? "z" : "") /* plant:lint-z-outside-polish */
+  : RETIRED[name].slice(0, -1) + (args || "") + "}");
+/* A catalog's own variables; a list that is no list (the reader's "variables.list: not a list") is none, so the lint still answers. */
+const ownVars = (catalog) => { const l = catalog && catalog.variables && typeof catalog.variables === "object" ? catalog.variables.list : null; return Array.isArray(l) ? l : []; };
 function tokensMet(catalog, engineTokens, engineLines) {
   const tokens = engineTokens || [];
   const polish = ((catalog && catalog.langs) || []).some((l) => (l && typeof l === "object" ? l.code : l) === "pl");
-  const own = (((catalog && catalog.variables) || {}).list || []).map((d) => d && d.name);
+  const own = ownVars(catalog).map((d) => d && d.name);
   const nearOf = tokens.filter((t) => POLISH_ONLY.indexOf(t) < 0 || polish || own.indexOf(t) >= 0); /* plant:lint-near-polish */
   const said = (engineLines || []).join("\n");
   const out = [];
@@ -173,10 +185,20 @@ function tokensMet(catalog, engineTokens, engineLines) {
     const body = c && c.body && typeof c.body === "object" ? c.body : {};
     for (const code of Object.keys(body)) {
       const seen = new Set();
-      const met = (raw, near, platform) => out.push({ ix, id: c.id, code, raw, near, platform });
+      const met = (raw, near, platform, retired) => out.push(Object.assign({ ix, id: c.id, code, raw, near, platform },
+        retired != null ? { retired } : {}));
       const text = String(body[code] == null ? "" : body[code]);
       text.replace(SINGLE, (raw, name, at) => {
-        if (paired(text, at, raw) || tokens.indexOf(name) >= 0 || seen.has(raw) || said.indexOf(raw) >= 0) return raw;
+        if (paired(text, at, raw) || tokens.indexOf(name) >= 0 || seen.has(raw)) return raw;
+        /* A former spelling is said here whatever the engine says: its only line naming one is about a variable of that name. */
+        if (retiredSpelling(name, raw)) { /* plant:lint-retired */
+          seen.add(raw);
+          met(raw, null, false, retiredAs(name, (/^\{[A-Za-z0-9_]+(:[^{}]*)?\}$/.exec(raw) || [])[1], code));
+          return raw;
+        }
+        /* The catalog's own variable, bare or inline, is filled by the desk (the pin's intent-text.js, catalogVariable). */
+        if (own.indexOf(name) >= 0) return raw; /* plant:lint-own-variable */
+        if (said.indexOf(raw) >= 0) return raw;
         seen.add(raw);
         const near = nearestToken(name, tokens.indexOf(name.toUpperCase()) >= 0 ? tokens : nearOf);
         met(raw, near ? "{" + near + "}" : null, false);
@@ -191,14 +213,59 @@ function tokensMet(catalog, engineTokens, engineLines) {
       });
     }
   });
+  /* A variable's words are filled as a reply's are, so a former spelling there reaches the customer as written too; only
+     that spelling is said here, a variable's words being no reply text the other checks read. */
+  ownVars(catalog).forEach((d) => {
+    if (!d || typeof d.name !== "string" || !Array.isArray(d.rules)) return;
+    const seen = new Set();
+    d.rules.forEach((r, ri) => Object.keys((r && r.write) || {}).forEach((code) => {
+      const text = String(r.write[code] == null ? "" : r.write[code]);
+      text.replace(SINGLE, (raw, name, at) => {
+        if (paired(text, at, raw) || tokens.indexOf(name) >= 0
+          || !retiredSpelling(name, raw)) return raw; /* plant:lint-retired-words */
+        const retired = retiredAs(name, (/^\{[A-Za-z0-9_]+(:[^{}]*)?\}$/.exec(raw) || [])[1], code);
+        /* Each rule and language it stands in is its own line, so the line can name where to mend it (rename review 15). */
+        const key = (ri + 1) + ">" + code + ">" + raw + ">" + retired;
+        if (seen.has(key)) return raw;
+        seen.add(key);
+        out.push({ variable: d.name, rule: ri + 1, code, raw, near: null, platform: false, retired }); /* plant:lint-variable-rule */
+        return raw;
+      });
+    }));
+  });
+  /* A scenario's forms are written into a reply ({SCENARIO_INSTRUMENTAL}, {SCENARIO_NOMINATIVE}, {ACTION}) and never filled there,
+     so a former spelling in one reaches the customer as written; only that spelling is said. */
+  ((catalog && catalog.tags) || []).forEach((t) => {
+    if (!t || t.kind !== "request") return; /* plant:lint-retired-forms */
+    FORM_FIELDS.forEach((field) => Object.keys(t[field] && typeof t[field] === "object" ? t[field] : {}).forEach((code) => {
+      const text = String(t[field][code] == null ? "" : t[field][code]), seen = new Set();
+      text.replace(SINGLE, (raw, name, at) => {
+        if (paired(text, at, raw) || !retiredSpelling(name, raw) || seen.has(raw)) return raw;
+        seen.add(raw);
+        out.push({ tag: t.id, field, code, raw, near: null, platform: false,
+          retired: retiredAs(name, (/^\{[A-Za-z0-9_]+(:[^{}]*)?\}$/.exec(raw) || [])[1], code) });
+        return raw;
+      });
+    }));
+  });
   return out;
 }
+const FORM_FIELDS = ["clause", "topic", "action"];
 
 function unknownTokens(catalog, engineTokens, engineLines) {
-  return tokensMet(catalog, engineTokens, engineLines).map(t => "card " + t.id + " (" + t.code
-    + "): " + t.raw + " is not a variable the desk fills"
-    + (t.near ? "; the desk fills " + t.near : ", so the customer would read it as written"));
+  return tokensMet(catalog, engineTokens, engineLines).map(t => (t.variable ? "variables " + t.variable + (t.rule ? " rule " + t.rule + " (" + t.code + ")" : "") + ": "
+    : t.tag ? "tag " + t.tag + " " + t.field + " (" + t.code + "): "
+    : "card " + t.id + " (" + t.code + "): ") + (t.retired === "" ? t.raw + " is no longer a variable. Outside Polish nothing takes its place, so delete it."
+    : t.retired != null ? t.raw + " is no longer a token. Write " + t.retired + " in its place."
+    : t.raw + " is not a variable the desk fills"
+      + (t.near ? "; the desk fills " + t.near : ", so the customer would read it as written")));
 }
+
+/* A LINE NO NOTE PUBLISHES OVER AND NO LEAVE HIDES: a former scenario token, Studio's line or the pinned reader's about a
+   variable of that name, which the customer would get as written; or a marker line in a reply of one text, with which no desk opens
+   the catalog (src/plain-marker.mjs heldMarkerSaid). */
+const NOTELESS = /^(?:(?:card \S+ \([a-z]{2,8}(?:-[a-z0-9]{1,8})*\)|tag \S+ (?:clause|topic|action) \([a-z]{2,8}(?:-[a-z0-9]{1,8})*\)|variables [A-Za-z0-9_]+(?: rule \d+ \([a-z]{2,8}(?:-[a-z0-9]{1,8})*\))?): \{[A-Za-z][A-Za-z0-9_]*(?::[^{}]*)?\} is no longer a (?:token|variable)\.|card \S+ \([^()]+\): bodyShape is plain and the body carries \d+ marker\(s\)$)/; /* plant:noteless-code */
+const noteless = (line) => NOTELESS.test(String(line)); /* plant:noteless */
 
 /* The engine's line about a token: the card by its place from 1, the language in capitals. */
 const ENGINE_TOKEN = /^card (\d+): (\{[A-Za-z][A-Za-z0-9_]*(?::[^{}]*)?\}) in the (\S+) body is not a token the desk fills/;
@@ -214,4 +281,4 @@ function untold(warnings, met) {
   });
 }
 
-export { MAP, ANY, translate, translateSpans, verify, normalise, unknownTokens, tokensMet, untold };
+export { MAP, ANY, translate, translateSpans, verify, normalise, unknownTokens, tokensMet, untold, noteless };

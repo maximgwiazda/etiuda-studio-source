@@ -15,7 +15,7 @@
  *   oc3 no sideways scroll at 900x560, 1280x880 and 1440x900: scrollWidth is no more than clientWidth on the document, on #main
  *       and on the canvas, with five catalogs and two teams
  *   oc4 each kind of chip leads to its place (handoff, section 4): cards to Cards, the rev to Archive, the Review's chip (here "Review: 1",
- *       its count read without the Review being opened) to Review, edits not published to Changes, each in that catalog; "on no team
+ *       its count read without the Review being opened) to Review, edits not published to that catalog's publish window, each in that catalog; "on no team
  *       yet" to Team offering that catalog; a team's card to Team
  *   oc5 the row of needs out of view shows exactly while a catalog that needs the lead has its first amber chip not wholly inside
  *       #main's box less the row's 46 px (twenty catalogs, the top of the page: shown, its pills and its "more" counting exactly
@@ -66,6 +66,40 @@
  *   oc21 with no catalog open, the catalogs' column holds no New catalog card and, beside the teams' vacant area, a vacant area of its
  *        own whose button makes a catalog (pressed, the New catalog page stands); with a catalog open neither is drawn. Every dashed
  *        or dotted area on the Overview is transparent, and so are .dashed, .dashed.empty and .strip placed on the page, in both themes
+ *
+ * THE WIRES ON THEIR PORTS:
+ *   oc22 every wire leaves from the centre of its catalog's out-port and lands on the centre of its team's in-port, within a pixel, on
+ *        the first visit, after a visit to Settings and back, and after Library and back (one catalog open and one closed on one team,
+ *        with the corner's discs whose gutter is laid out after the canvas is fitted)
+ *
+ * THE CANVAS STANDS WHERE IT WILL STAY:
+ *   oc23 coming back to the Overview from Settings and from the Library, the team column stands at its final place from the first frame
+ *        and in every frame after it (the corner's gutter is the last visit's while the counts are read, so the column does not
+ *        move when they land), with the counts held for 300 ms and then let in
+ *   oc24 a catalog's preview ends where the window it shows ends: at 1440x900, 1440x776, 1920x1080 and 1100x640 the preview box's
+ *        bottom edge is level with the drawn window's (within 1.5 px, the box's border) and its shape is the window's
+ *   oc25 every wire ends on the middle of its arrowhead's left edge and arrives level there (the end point within half a pixel of the
+ *        base's middle, the line level over the last pixel and within 5 degrees of level 1.5 px short of it), for ends far above,
+ *        level, far below (the team's column pushed 900 px down) and close together (900x560), the head's tip a fixed clearance short of
+ *        the in-port, and no corner along the line (the turn between samples three pixels apart under 60 degrees)
+ *   oc28 the wires into one team card turn at their own lanes: each curve joins its second at the half-way height of its climb or fall,
+ *        the two tangents there equal (outer lanes too), lanes distinct, evenly spaced (12 px, 8 where the room is under 64 px, closing up
+ *        as they grow in number to no less than 3), centred between the ports and the arrowheads' bases with room for their bends; among
+ *        the wires that climb the higher target is on the left, among those that fall the lower; a level pair is one straight line.
+ *        Ten catalogs on one team, three with the team pushed down, and the narrow window
+ *   oc29 team cards whose wires span a common height take their lanes together: with two teams whose wires overlap in height, at 1440
+ *        and at 900 px wide, no two wires that overlap in height share a lane, and among the climbs (and among the falls) the lanes run
+ *        in the order of their targets across both cards; one card, and two cards whose wires do not meet in height, come out byte for
+ *        byte as each card laid out alone
+ *
+ * A CLOSED CATALOG'S CARD IS ONE PRESS (the pointer here is the browser's own, sent into the headless page):
+ *   oc26 in both themes, the pointer anywhere on a closed card changes its ground and its border and is a hand, over the rev and a stated
+ *        chip too, while nothing on the canvas moves (every card, port and wire) and nothing animates; over a chip with an act of its own
+ *        the card keeps its rest look
+ *   oc27 a press on a closed card's empty ground, its rev, a stated chip and its port's inner half opens that catalog once each, as its
+ *        name does; its chip with an act does that act and opens nothing; the port's outer half, a right press, a press begun on the card
+ *        and ended off it, one begun on the chip and ended on the card, and a drag that selects the rev open nothing, while a plain press with the rev still selected opens; Enter on the card
+ *        and on its name opens once each; the card stays one group holding one link of its name; an open card's empty ground opens nothing
  *
  * Each plant below turns its check red in a scratch copy of the tree (tests/plant-copy.mjs). ETIUDA_PLANTS=off (a merge's area
  * run) skips them and counts each as skipped.
@@ -148,6 +182,9 @@ async function boot(browser, w, h, o) {
       rowFacts: async (dir) => (o.facts[dir] ? Object.assign({ error: null }, o.facts[dir]) : { error: null, changes: 0, checks: 0, findings: 0 }),
       open: async (dir) => o.opens[dir] || { error: "no such catalog" },
       archive: async () => ({ error: null, editions: [] }),
+      /* the publish window's plan, for oc4's edits-not-published chip: a first revision, clean */
+      publishPlan: async () => ({ error: null, next: 1, rev: 0, edition: "", strip: { first: true, groups: [] },
+        lint: { errors: 0, warnings: 0, awaiting: 0, suggestions: 0, rows: [] } }),
       changesSince: async () => ({ error: null, rev: 0, list: [] }),
       desks: async (dir) => { (window.__desks = window.__desks || []).push(String(dir)); return { error: null }; },
       licence: async () => ({ error: null, licence: { status: "active" }, signIn: [] }),
@@ -283,10 +320,13 @@ async function main() {
       const B = await Studio.newProject(root, "Quay ropes", [{ code: "en", name: "English" }]);
       const opens = { [A.dir]: await wire(Studio.openProject(A.dir)), [B.dir]: await wire(Studio.openProject(B.dir)) };
       const cA = cat(0, { id: opens[A.dir].project && opens[A.dir].project.id || "a", dir: A.dir }), cB = cat(1, { id: opens[B.dir].project && opens[B.dir].project.id || "b", dir: B.dir });
+      /* cA is on team t1, and the catalog the press opens says so as a sealed catalog's record does */
+      if (opens[A.dir].project) opens[A.dir].project.sealedTeam = "t1";
       const o = { catalogs: [cA, cB], tabs: [cA.dir, cB.dir], teams: [team("t1", [cA])], opens, facts: { [cA.dir]: { changes: 2 }, [cB.dir]: { changes: 0 } }, reviews: { [cA.dir]: { findings: 1 } } };
       const page = await boot(browser, 1440, 900, o);
       const where = () => page.evaluate(() => ({
         screen: window.STUDIO_READY && window.STUDIO_READY.screen,
+        cover: window.STUDIO_READY && window.STUDIO_READY.cover,
         tab: (document.querySelector("#tabs .tab.on[data-dir]") || { getAttribute: () => "" }).getAttribute("data-dir"),
         team: !!document.querySelector('#rail a[data-act="home"][data-v="team"].on'),
         desks: (window.__desks || []).slice(window.__desksFrom || 0),
@@ -295,7 +335,7 @@ async function main() {
       const back = async () => { await press(page, '#tabs .tab[data-act="to-projects"]'); await sleep(700); await press(page, '#rail [data-act="home"][data-v="overview"]'); await sleep(700); await page.waitForSelector("#main .pad.ov .canvas", { timeout: 5000 }).catch(() => {}); await sleep(400); };
       const sel = (dir, v) => '#main [data-cv="cat"][data-dir="' + dir.replace(/\\/g, "\\\\") + '"] [data-act="ov-sec"][data-v="' + v + '"]';
       const seen = {};
-      for (const [v, want] of [["cards", "cards"], ["archive", "archive"], ["proposals", "proposals"], ["changes", "changes"]]) {
+      for (const [v, want] of [["cards", "cards"], ["archive", "archive"], ["proposals", "proposals"]]) {
         await back();
         const pressed = await press(page, sel(cA.dir, v));
         await sleep(1200);
@@ -303,6 +343,14 @@ async function main() {
         seen[v] = { pressed, screen: w.screen, tab: w.tab };
         seen[v].ok = pressed && w.screen === want && w.tab === cA.dir;
       }
+      /* moved: edits not published open the publish window over that catalog's Cards, where its changes open in place, the Changes
+         page having gone (was: ov-sec to Changes); cA is on t1, so it is the publish window, not the no-team step */
+      await back();
+      const edits = await press(page, '#main [data-cv="cat"][data-dir="' + cA.dir.replace(/\\/g, "\\\\") + '"] [data-act="ov-publish"]');
+      await sleep(1500);
+      const we = await where();
+      seen["edits not published"] = { pressed: edits, screen: we.screen, cover: we.cover, tab: we.tab,
+        ok: edits && we.screen === "cards" && we.cover === "publish" && we.tab === cA.dir };
       await back();
       await page.evaluate(() => { window.__desksFrom = (window.__desks || []).length; });
       const noTeam = await press(page, '#main [data-cv="cat"][data-dir="' + cB.dir.replace(/\\/g, "\\\\") + '"] [data-act="ov-team-pick"]');
@@ -318,7 +366,7 @@ async function main() {
       const wh = await where();
       seen["a team's card"] = { pressed: teamHead, screen: wh.screen, team: wh.team, read: wh.desks.length, ok: teamHead && wh.screen === "projects" && wh.team && wh.desks.indexOf(cA.dir) >= 0 };
       await page.close();
-      check(Object.values(seen).every((x) => x.ok), "oc4 each kind of chip leads to its place: cards, rev, the Review's chip and edits not published open that catalog at Cards, Archive, Review and Changes; on no team yet opens Team at that catalog; a team's card opens Team at that team (its catalog's roster)", seen);
+      check(Object.values(seen).every((x) => x.ok), "oc4 each kind of chip leads to its place: cards, rev and the Review's chip open that catalog at Cards, Archive and Review, and edits not published at its publish window; on no team yet opens Team at that catalog; a team's card opens Team at that team (its catalog's roster)", seen);
     }
     if (on("oc5")) {
       const twenty = NAMES.map((n, i) => cat(i));
@@ -362,8 +410,6 @@ async function main() {
         unread: { amber: true, tail: false, cards: 0, none: 0, standing: 1, words: "membership not readable here: leave, and join again with a new invitation" },
         removed: { amber: true, tail: false, cards: 0, none: 0, standing: 0, words: "taken off the team; a new invitation brings this Studio back" },
         refused: { amber: true, tail: false, cards: 0, none: 0, standing: 0, words: "not admitted; a new invitation can be asked for" },
-        /* RETIRED 2026-12-02 (the legacy purge's item 9): "moved", a followed relay team whose file named a shared folder, which only an older
-           Studio could write; its line "moved to a shared folder, which Studio cannot follow; nothing more arrives" went with the state. */
       };
       const views = { joining: following("joining", []), following: following("following", SENT), unverified: following("not-reached", SENT, { cause: "unverified" }),
         unread: following("not-reached", [], { cause: "unread" }), removed: following("removed", SENT), refused: following("refused", SENT) };
@@ -698,6 +744,327 @@ async function main() {
         "oc21 no New catalog card; with no catalog open a vacant area beside the teams' makes a catalog, with one open none; every dashed area is transparent",
         { a, made, b: { newCard: b.newCard, vacant: b.vacant, areas: b.areas }, placed });
     }
+    if (on("oc22")) {
+      const cats = [0, 1, 2, 3, 4].map((i) => cat(i));
+      const page = await boot(browser, 1440, 900, { catalogs: cats, tabs: [cats[1].dir], teams: [team("t1", cats.slice(0, 2), [])],
+        reviews: { [cats[0].dir]: { files: 2 }, [cats[1].dir]: { files: 2 } } });
+      const read = () => page.evaluate(() => {
+        const pad = document.querySelector("#main .pad.ov");
+        if (!pad) return { pad: false };
+        const o = pad.getBoundingClientRect();
+        const mid = (el) => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2 - o.left, r.top + r.height / 2 - o.top]; };
+        const want = [];
+        pad.querySelectorAll(".canvas .port.out[data-port-out]").forEach((p) => {
+          const to = pad.querySelector('.tcol .port.in[data-port-in="' + CSS.escape(p.getAttribute("data-port-out")) + '"]');
+          if (to) want.push(mid(p).concat(mid(to)));
+        });
+        /* a wire is M x1,y1 C ... C ... ex,y2, or M x1,y1 L ex,y2 where its ends stand level: its last point is the middle of its arrowhead's base, which stands 19 px (8 clear and the head's 11) short of the in-port's centre */
+        const got = Array.from(pad.querySelectorAll(".wires > path")).map((p) => {
+          const m = /^M([-\d.]+),([-\d.]+)[CL](?:.* )?([-\d.]+),([-\d.]+)$/.exec(p.getAttribute("d") || "");
+          return m ? [+m[1], +m[2], +m[3] + 19, +m[4]] : null;
+        });
+        const off = want.length && got.length === want.length ? Math.max(...want.map((w, i) => got[i] ? Math.max(...w.map((v, j) => Math.abs(v - got[i][j]))) : Infinity)) : Infinity;
+        return { pad: true, wires: got.length, off: Math.round(off * 10) / 10 };
+      });
+      const seen = { first: await read() };
+      await press(page, '#rail [data-act="settings"]'); await sleep(600);
+      await press(page, '#tabs .tab[data-act="to-projects"]'); await sleep(700); await press(page, '#rail [data-act="home"][data-v="overview"]'); await sleep(900);
+      seen.settings = await read();
+      await press(page, '#rail [data-act="home"][data-v="library"]'); await sleep(400);
+      await press(page, '#rail [data-act="home"][data-v="overview"]'); await sleep(900);
+      seen.library = await read();
+      await page.close();
+      check(Object.values(seen).every((r) => r.pad && r.wires === 2 && r.off <= 1),
+        "oc22 each wire leaves from its catalog's port and lands on its team's port, within a pixel, on the first visit, after Settings and back, and after Library and back", seen);
+    }
+    if (on("oc23")) {
+      const cats = [0, 1, 2, 3, 4].map((i) => cat(i));
+      const page = await boot(browser, 1440, 900, { catalogs: cats, tabs: [cats[1].dir], teams: [team("t1", cats.slice(0, 2), [])],
+        reviews: { [cats[0].dir]: { files: 2 }, [cats[1].dir]: { files: 2 } } });
+      /* the team column's left edge in every frame from the press: the counts are held for 300 ms, then let in */
+      const back = async (via) => {
+        await page.evaluate(() => { window.__hold = new Promise((r) => { window.__open = r; }); });
+        const rec = page.evaluate(() => new Promise((res) => {
+          const out = [], t0 = performance.now();
+          const f = () => {
+            const t = document.querySelector("#main .tcol .cv.team");
+            out.push({ ms: Math.round(performance.now() - t0), left: t ? Math.round(t.getBoundingClientRect().left * 10) / 10 : null });
+            if (performance.now() - t0 === 0 || performance.now() - t0 < 1400) requestAnimationFrame(f); else res(out);
+          };
+          requestAnimationFrame(f);
+          setTimeout(() => window.__open(), 300);
+        }));
+        await via();
+        const frames = await rec;
+        const lefts = frames.filter((f) => f.left != null).map((f) => f.left);
+        return { frames: frames.length, first: lefts[0], last: lefts[lefts.length - 1], moved: [...new Set(lefts)].length };
+      };
+      await sleep(900);
+      const seen = {};
+      await press(page, '#rail [data-act="settings"]'); await sleep(700);
+      seen.settings = await back(() => press(page, '#tabs .tab[data-act="to-projects"]'));
+      await sleep(900);
+      await press(page, '#rail [data-act="home"][data-v="library"]'); await sleep(500);
+      seen.library = await back(() => press(page, '#rail [data-act="home"][data-v="overview"]'));
+      await page.close();
+      check(Object.values(seen).every((r) => r.frames > 10 && r.first != null && r.moved === 1 && r.first === r.last),
+        "oc23 coming back from Settings and from the Library, the team column stands at its final place from the first frame and in every frame after it", seen);
+    }
+    if (on("oc24")) {
+      const cats = [0, 1, 2].map((i) => cat(i));
+      const seen = {};
+      for (const [w, h] of [[1440, 900], [1440, 776], [1920, 1080], [1100, 640]]) {
+        const page = await boot(browser, w, h, { catalogs: cats, tabs: [cats[1].dir], teams: [team("t1", cats.slice(0, 2), [])] });
+        seen[w + "x" + h] = await page.evaluate(() => {
+          const box = document.querySelector("#main .ov-face"), face = box && box.firstElementChild;
+          if (!box || !face) return null;
+          const b = box.getBoundingClientRect(), f = face.getBoundingClientRect();
+          return { gap: Math.round((b.bottom - 1 - f.bottom) * 10) / 10, shape: Math.round((b.width / b.height - innerWidth / (innerHeight - document.querySelector("#band").offsetHeight)) * 100) / 100 };
+        });
+        await page.close();
+      }
+      check(Object.values(seen).every((r) => r && Math.abs(r.gap) <= 1.5 && Math.abs(r.shape) <= 0.03),
+        "oc24 a catalog's preview ends where the window it shows ends, at four window sizes", seen);
+    }
+    if (on("oc25")) {
+      const cats = [0, 1, 2, 3, 4].map((i) => cat(i));
+      const readWires = (page) => page.evaluate(() => {
+        const pad = document.querySelector("#main .pad.ov"), out = [];
+        const heads = Array.from(pad.querySelectorAll(".wires polygon"));
+        Array.from(pad.querySelectorAll(".wires > path")).forEach((p, i) => {
+          const L = p.getTotalLength(), end = p.getPointAtLength(L), start = p.getPointAtLength(0), pts = heads[i] ? Array.from(heads[i].points) : [];
+          const at = (l) => p.getPointAtLength(Math.max(0, Math.min(L, l)));
+          const o = pad.getBoundingClientRect(), to = pad.querySelectorAll(".tcol .port.in")[i];
+          let turn = 0, prev = null;
+          for (let l = 0; l < L - 3; l += 3) {
+            const a = at(l), b = at(l + 3), ang = Math.atan2(b.y - a.y, b.x - a.x);
+            if (prev != null) { let d = Math.abs(ang - prev); if (d > Math.PI) d = 2 * Math.PI - d; turn = Math.max(turn, d * 180 / Math.PI); }
+            prev = ang;
+          }
+          const baseMid = pts.length === 3 ? [(pts[0].x + pts[2].x) / 2, (pts[0].y + pts[2].y) / 2] : null;
+          const head = Math.abs(pts.length === 3 ? pts[1].x - pts[0].x : 0);
+          out.push({ dy: Math.round(end.y - start.y), onBase: baseMid ? Math.hypot(end.x - baseMid[0], end.y - baseMid[1]) : null,
+            level1: Math.abs(end.y - at(L - 1).y), tilt: Math.abs(Math.atan2(end.y - at(L - 1.5).y, end.x - at(L - 1.5).x)) * 180 / Math.PI, headLen: head,
+            half: pts.length === 3 ? Math.abs(pts[0].y - pts[2].y) / 2 : null, apart: end.x - start.x,
+            clear: pts.length === 3 && to ? (to.getBoundingClientRect().left + to.getBoundingClientRect().width / 2 - o.left) - pts[1].x : null, turn });
+        });
+        return out;
+      });
+      const judge = (list) => list.length > 0 && list.every((w) => w.onBase != null && w.onBase <= 0.5 && w.level1 <= 0.05 && w.headLen > 8
+        && w.tilt <= 5 && Math.abs(w.clear - 8) <= 1 && w.turn < 60);
+      const seen = {};
+      const many = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => cat(i));
+      let page = await boot(browser, 1440, 1400, { catalogs: many, tabs: [many[0].dir], teams: [team("t1", many, [])] });
+      seen.apart = await readWires(page);
+      await page.close();
+      page = await boot(browser, 1440, 900, { catalogs: cats, tabs: [cats[1].dir], teams: [team("t1", cats.slice(0, 3), [])] });
+      seen.level = await readWires(page);
+      await page.addStyleTag({ content: ".tcol > .cv.team{margin-top:900px !important}" });
+      await page.evaluate(() => window.dispatchEvent(new Event("resize"))); await sleep(500);
+      seen.below = await readWires(page);
+      await page.close();
+      page = await boot(browser, 900, 560, { catalogs: cats, tabs: [cats[0].dir], teams: [team("t1", cats.slice(0, 3), [])] });
+      seen.close = await readWires(page);
+      await page.close();
+      const kinds = { level: seen.level.some((w) => Math.abs(w.dy) < 2), above: seen.apart.some((w) => w.dy < -250), below: seen.below.some((w) => w.dy > 400),
+        close: seen.close.length > 0 && seen.close.every((w) => w.apart < 60) };
+      check(Object.values(kinds).every(Boolean) && judge(seen.apart) && judge(seen.level) && judge(seen.below) && judge(seen.close),
+        "oc25 every wire ends on the middle of its arrowhead's left edge and arrives level there, far above, level, far below and close together, with no corner", { kinds, seen });
+    }
+    if (on("oc28")) {
+      const cats = [0, 1, 2, 3, 4].map((i) => cat(i));
+      const readLanes = (page) => page.evaluate(() => {
+        const pad = document.querySelector("#main .pad.ov");
+        return Array.from(pad.querySelectorAll(".wires > path")).map((p) => {
+          const d = p.getAttribute("d") || "", n = (d.match(/-?\d+\.?\d*/g) || []).map(Number);
+          if (/L/.test(d)) return { straight: true, y1: n[1], y2: n[3], x1: n[0], ex: n[2], right: n.length === 4 };
+          const [x1, y1, , , c2x, c2y, jx, jy, c3x, c3y, , , ex, ey] = n;
+          return { straight: false, x1, y1, y2: ey, ex, ey, jx, jy, left: [jx - c2x, jy - c2y], right: [c3x - jx, c3y - jy], c2y, c3y, n: n.length };
+        });
+      });
+      const judge = (ws) => {
+        const bad = [], curved = ws.filter((w) => !w.straight);
+        ws.filter((w) => w.straight).forEach((w) => { if (!w.right || Math.abs(w.y1 - w.y2) >= 1) bad.push("straight " + JSON.stringify(w)); });
+        curved.forEach((w) => {
+          if (w.n !== 14 || Math.abs(w.jy - (w.y1 + w.y2) / 2) > 0.11) bad.push("join " + JSON.stringify(w));
+          const cr = w.left[0] * w.right[1] - w.left[1] * w.right[0];
+          if (Math.abs(cr) > 0.01 * Math.hypot(...w.left) * Math.hypot(...w.right) || w.left[0] * w.right[0] <= 0) bad.push("corner " + JSON.stringify(w));
+          if (Math.abs(w.c2y - w.y1) > 0.11 || Math.abs(w.c3y - w.y2) > 0.11) bad.push("handles " + JSON.stringify(w));
+        });
+        const x1 = Math.max(...ws.map((w) => w.x1)), ex = ws[0].ex, room = ex - x1, mid = (x1 + ex) / 2, bend = Math.min(18, room / 4);
+        [[curved.filter((w) => w.y1 > w.y2).sort((a, b) => a.y2 - b.y2), "climb"], [curved.filter((w) => w.y2 > w.y1).sort((a, b) => b.y2 - a.y2), "fall"]].forEach(([g, kind]) => {
+          const step = g.length > 1 ? Math.max(3, Math.min(room < 64 ? 8 : 12, (room - 2 * bend) / (g.length - 1))) : 0;
+          g.forEach((w, i) => {
+            if (Math.abs(w.jx - (mid + (i - (g.length - 1) / 2) * step)) > 0.15) bad.push(kind + " lane " + i + " of " + g.length + " at " + w.jx + " not " + (mid + (i - (g.length - 1) / 2) * step));
+            if (w.jx - w.x1 < bend - 0.2 || ex - w.jx < bend - 0.2) bad.push(kind + " lane short of room " + w.jx);
+          });
+        });
+        return { bad: bad.slice(0, 4), n: ws.length, curved: curved.length, room: Math.round(room) };
+      };
+      const seen = {};
+      const many = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => cat(i));
+      let page = await boot(browser, 1440, 1400, { catalogs: many, tabs: [many[0].dir], teams: [team("t1", many, [])] });
+      seen.many = judge(await readLanes(page));
+      await page.close();
+      page = await boot(browser, 1440, 900, { catalogs: cats, tabs: [cats[1].dir], teams: [team("t1", cats.slice(0, 3), [])] });
+      await page.addStyleTag({ content: ".tcol > .cv.team{margin-top:900px !important}" });
+      await page.evaluate(() => window.dispatchEvent(new Event("resize"))); await sleep(500);
+      const down = await readLanes(page);
+      seen.down = judge(down); seen.down.falls = down.filter((w) => !w.straight && w.y2 > w.y1).length;
+      await page.close();
+      page = await boot(browser, 900, 560, { catalogs: cats, tabs: [cats[0].dir], teams: [team("t1", cats.slice(0, 3), [])] });
+      seen.narrow = judge(await readLanes(page));
+      await page.close();
+      check(Object.values(seen).every((r) => r.bad.length === 0 && r.curved >= 2) && seen.many.n === 10 && seen.down.falls === 3 && seen.narrow.room < 64,
+        "oc28 the wires into one team card turn at lanes of their own: joined at the half-way height with equal tangents, evenly spaced, centred, in the order that does not cross, with room for their bends, for ten catalogs, three pushed down, and a narrow window", seen);
+    }
+    if (on("oc29")) {
+      /* the page's own functions, cut from its source: the reference for what a card laid out alone draws */
+      const src = fs.readFileSync(path.join(ROOT, "ui", "repertoire-home.js"), "utf8");
+      const code = src.slice(src.indexOf("  const OV_HEAD"), src.indexOf("  /* THE CANVAS LAID OUT"));
+      const ref = new Function(code + "; return { ovWire, ovLanes };")();
+      /* each wire's ports as ovFit measures them, and the card its in-port is on */
+      const parse = (page) => page.evaluate(() => {
+        const pad = document.querySelector("#main .pad.ov"), cards = Array.from(pad.querySelectorAll(".tcol > .cv.team")), o = pad.getBoundingClientRect();
+        const paths = Array.from(pad.querySelectorAll(".wires > path")), out = [];
+        const mid = (el) => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2 - o.left, r.top + r.height / 2 - o.top]; };
+        pad.querySelectorAll(".canvas .port.out[data-port-out]").forEach((p, i) => {
+          const to = pad.querySelector('.tcol .port.in[data-port-in="' + CSS.escape(p.getAttribute("data-port-out")) + '"]');
+          if (!to) return;
+          const d = paths[i].getAttribute("d"), [x1, y1] = mid(p), [x2, y2] = mid(to), n = d.match(/-?\d+\.?\d*/g).map(Number);
+          out.push({ d, card: cards.indexOf(to.closest(".cv.team")), x1, y1, x2, y2, jx: /L/.test(d) ? null : n[6] });
+        });
+        return out;
+      });
+      const alone = (ws) => {
+        const by = new Map(), exp = new Map();
+        ws.forEach((w) => { if (!by.has(w.card)) by.set(w.card, []); by.get(w.card).push(w); });
+        by.forEach((g) => { const L = ref.ovLanes(g, Math.max(...g.map((w) => w.x1)), g[0].x2); g.forEach((w) => exp.set(w, ref.ovWire(w.x1, w.y1, w.x2, w.y2, L.get(w)).d)); });
+        return ws.map((w) => exp.get(w));
+      };
+      const meet = (ws) => ws.some((a, i) => ws.some((b, j) => i < j && a.card !== b.card && Math.abs(a.y2 - a.y1) >= 1 && Math.abs(b.y2 - b.y1) >= 1
+        && Math.min(a.y1, a.y2) < Math.max(b.y1, b.y2) && Math.min(b.y1, b.y2) < Math.max(a.y1, a.y2)));
+      const judge = (ws) => {
+        const bad = [];
+        ws.forEach((a, i) => ws.forEach((b, j) => {
+          if (i < j && a.jx != null && b.jx != null && Math.min(a.y1, a.y2) < Math.max(b.y1, b.y2) && Math.min(b.y1, b.y2) < Math.max(a.y1, a.y2) && Math.abs(a.jx - b.jx) < 2.9) bad.push("shared " + i + "," + j);
+        }));
+        [[ws.filter((w) => w.jx != null && w.y1 - w.y2 >= 1).sort((a, b) => a.y2 - b.y2), "climb"], [ws.filter((w) => w.jx != null && w.y2 - w.y1 >= 1).sort((a, b) => b.y2 - a.y2), "fall"]].forEach(([g, k]) => {
+          for (let i = 1; i < g.length; i++) if (!(g[i].jx > g[i - 1].jx)) bad.push(k + " order " + i);
+        });
+        return bad.slice(0, 4);
+      };
+      const cats = [0, 1, 2, 3, 4, 5].map((i) => cat(i));
+      const two = () => [team("t1", cats.slice(0, 3), []), team("t2", cats.slice(3, 6), [])];
+      const seen = {};
+      for (const [name, w, h] of [["wide", 1440, 1400], ["narrow", 900, 1200]]) {
+        const page = await boot(browser, w, h, { catalogs: cats, tabs: [cats[0].dir], teams: two() });
+        await page.addStyleTag({ content: ".tcol > .cv.team:first-child{margin-top:600px !important}" });
+        await page.evaluate(() => window.dispatchEvent(new Event("resize"))); await sleep(500);
+        const ws = await parse(page);
+        seen[name] = { n: ws.length, cards: new Set(ws.map((x) => x.card)).size, meet: meet(ws), bad: judge(ws) };
+        await page.close();
+      }
+      let page = await boot(browser, 1440, 1400, { catalogs: cats, tabs: [cats[0].dir], teams: two() });
+      await page.addStyleTag({ content: ".tcol > .cv.team:nth-of-type(2){margin-top:1000px !important}" });
+      await page.evaluate(() => window.dispatchEvent(new Event("resize"))); await sleep(500);
+      let ws = await parse(page);
+      seen.apart = { n: ws.length, cards: new Set(ws.map((x) => x.card)).size, meet: meet(ws), same: JSON.stringify(ws.map((w) => w.d)) === JSON.stringify(alone(ws)) };
+      await page.close();
+      page = await boot(browser, 1440, 1400, { catalogs: cats, tabs: [cats[0].dir], teams: [team("t1", cats, [])] });
+      ws = await parse(page);
+      seen.one = { n: ws.length, cards: new Set(ws.map((x) => x.card)).size, same: JSON.stringify(ws.map((w) => w.d)) === JSON.stringify(alone(ws)) };
+      await page.close();
+      check(["wide", "narrow"].every((k) => seen[k].n === 6 && seen[k].cards === 2 && seen[k].meet && seen[k].bad.length === 0)
+        && seen.apart.n === 6 && seen.apart.cards === 2 && !seen.apart.meet && seen.apart.same && seen.one.n === 6 && seen.one.cards === 1 && seen.one.same,
+        "oc29 team cards whose wires meet in height take their lanes together, wide and narrow; one card, and cards whose wires do not meet, draw byte for byte as each does alone", seen);
+    }
+    if (on("oc26") || on("oc27")) {
+      /* c0 open; c1 closed, a copy of the followed team's catalog (its chip leads to Settings); c2 closed, a copy of a team no longer followed
+         (its chip is stated); c3 closed with edits not published. All four on one team, so every one is drawn. */
+      const cs = [cat(0), cat(1, { linked: { from: "qa-handbook", team: "t-halina", brought: 10, madeAt: 10 } }), cat(2, { linked: { from: "x", team: "t-gone", brought: 1, madeAt: 1 } }), cat(3)];
+      const page = await boot(browser, 1440, 900, { catalogs: cs, tabs: [cs[0].dir], teams: [team("t1", cs)], facts: { [cs[3].dir]: { changes: 2 } },
+        follow: following("following", [SENT[0]]) });
+      const cardAt = (i) => '#main .cv[data-dir="' + cs[i].dir + '"]';
+      /* The middle of `sel` inside the card, or the card's empty ground: the midpoint between its rev and its chips. */
+      const spot = (i, sel) => page.evaluate((c, s) => {
+        const card = document.querySelector(c), box = (e) => e.getBoundingClientRect();
+        if (s) { const q = box(card.querySelector(s)); return { x: q.left + q.width / 2, y: q.top + q.height / 2, r: q.right, l: q.left }; }
+        const rev = box(card.querySelector(".cvh > .mono")), chips = box(card.querySelector(".cchips")), q = box(card);
+        return { x: (rev.right + chips.left) / 2, y: q.top + q.height / 2, r: q.right, l: q.left };
+      }, cardAt(i), sel || "");
+      const look = (i) => page.evaluate((c) => {
+        const cs = getComputedStyle(document.querySelector(c));
+        const all = Array.from(document.querySelectorAll("#main .cv, #main .port, #main .cc")).map((e) => { const q = e.getBoundingClientRect(); return [q.x, q.y, q.width, q.height].join(); })
+          .concat(Array.from(document.querySelectorAll("#main .wires > *")).map((w) => w.getAttribute("d") || w.getAttribute("points")));
+        const under = window.__at ? document.elementFromPoint(window.__at.x, window.__at.y) : null;
+        return { ground: cs.backgroundColor, border: cs.borderTopColor, cursor: under ? getComputedStyle(under).cursor : "", place: all.join("|") };
+      }, cardAt(i));
+      const over = async (q) => { await page.mouse.move(q.x, q.y); await page.evaluate((p) => { window.__at = p; }, q); await sleep(60); };
+      const away = () => over({ x: 700, y: 860 });
+      if (on("oc26")) {
+        const seen = {};
+        for (const theme of ["light", "dark"]) {
+          await page.evaluate((t) => document.documentElement.setAttribute("data-theme", t), theme);
+          await away();
+          const rest = await look(2), rest1 = await look(1);
+          const at = {};
+          for (const [k, sel] of [["ground", ""], ["name", ".nm b"], ["rev", ".cvh > .mono"], ["stated chip", ".cc"]]) { await over(await spot(2, sel)); at[k] = await look(2); }
+          await over(await spot(1, ".cc[data-act]"));
+          const chip = await look(1);
+          await away();
+          seen[theme] = { rest: [rest.ground, rest.border], at: Object.fromEntries(Object.entries(at).map(([k, v]) => [k, { look: [v.ground, v.border], hand: v.cursor, still: v.place === rest.place }])),
+            chip: chip.ground === rest1.ground && chip.border === rest1.border, chipHand: chip.cursor };
+          seen[theme].ok = Object.values(at).every((v) => v.ground === at.ground.ground && v.ground !== rest.ground && v.border !== rest.border && v.cursor === "pointer" && v.place === rest.place)
+            && seen[theme].chip && chip.cursor === "pointer" && chip.place === rest1.place;
+        }
+        const rules = fs.readFileSync(path.join(ROOT, "ui", "index.html"), "utf8").split("\n").filter((l) => /^\.ov \.cv\.shut/.test(l));
+        const moves = rules.filter((l) => /transition|animation|transform/.test(l));
+        check(seen.light.ok && seen.dark.ok && rules.length > 0 && moves.length === 0,
+          "oc26 the pointer anywhere on a closed card shows in its ground and border, a hand, in both themes, nothing on the canvas moving and nothing animated; over a chip with an act the card rests", { seen, moves });
+      }
+      if (on("oc27")) {
+        await page.evaluate(() => { window.__opened = []; window.STUDIO.open = async (dir) => { window.__opened.push(String(dir)); return { error: "held shut by the leg" }; }; });
+        const opened = async (act) => {
+          await page.evaluate(() => { window.__opened.length = 0; const s = getSelection(); if (s) s.removeAllRanges(); });
+          await act();
+          await sleep(250);
+          return page.evaluate(() => window.__opened.slice());
+        };
+        let selected = "";
+        const click = (q, o) => page.mouse.click(q.x, q.y, o);
+        const drag = async (a, b) => { await page.mouse.move(a.x, a.y); await page.mouse.down(); await page.mouse.move((a.x + b.x) / 2, (a.y + b.y) / 2); await page.mouse.move(b.x, b.y); await page.mouse.up(); };
+        const select = async () => { await drag({ x: rev.l + 1, y: rev.y }, { x: g2.x, y: g2.y }); selected = await page.evaluate(() => String(getSelection() || "")); };
+        const g2 = await spot(2), g1 = await spot(1), rev = await spot(2, ".cvh > .mono"), port = await spot(2, ".port.edge"), chip1 = await spot(1, ".cc[data-act]"), g0 = await spot(0, ".cvh");
+        const got = {
+          name: await opened(async () => click(await spot(2, ".nm b"))), ground: await opened(() => click(g2)), rev: await opened(() => click(rev)),
+          stated: await opened(async () => click(await spot(2, ".cc"))), portIn: await opened(() => click({ x: port.l + 3, y: port.y })),
+          enter: await opened(async () => { await page.focus(cardAt(2)); await page.keyboard.press("Enter"); }),
+          enterName: await opened(async () => { await page.focus(cardAt(2) + " .nm"); await page.keyboard.press("Enter"); }),
+        };
+        /* the rev left selected by a drag, then a plain press: the selection holds nothing back */
+        await select();
+        await page.evaluate(() => { window.__opened.length = 0; });
+        await click(g2); await sleep(250);
+        got.afterSelect = await page.evaluate(() => window.__opened.slice());
+        const none = {
+          portOut: await opened(() => click({ x: port.r - 2, y: port.y })), right: await opened(() => click(g2, { button: "right" })),
+          off: await opened(() => drag(g2, { x: 700, y: 860 })), fromChip: await opened(() => drag(chip1, g1)),
+          select: await opened(select),
+          openCard: await opened(() => click({ x: g0.x, y: g0.y })),
+        };
+        const said = await page.evaluate((c) => { const e = document.querySelector(c); return { role: e.getAttribute("role"), act: e.getAttribute("data-act"), links: e.querySelectorAll('[data-act="open"]').length,
+          stops: e.querySelectorAll('[tabindex="0"]').length }; }, cardAt(2));
+        /* last, since it leaves the Overview */
+        const chipOpened = await opened(() => click(chip1));
+        const at = await page.evaluate(() => window.STUDIO_READY && window.STUDIO_READY.screen);
+        const one = (v) => v.length === 1 && v[0] === cs[2].dir;
+        check(Object.values(got).every(one) && Object.values(none).every((v) => v.length === 0) && chipOpened.length === 0 && at === "settings-tab" && selected.length > 0
+          && said.role === "group" && said.act === null && said.links === 1 && said.stops === 1,
+          "oc27 a press anywhere on a closed card opens its catalog once, as its name does; its chips keep their own act, and a drag, a press that ends elsewhere, a right press, the port's outer half and an open card's ground open nothing", { got, none, selected, said, chipOpened, at });
+      }
+      await page.close();
+    }
   } finally {
     await browser.close();
     dropScratch(SCRATCH, "tests/overview-canvas.mjs");
@@ -768,6 +1135,18 @@ function plantPhase() {
       { mark: "rv-limit", leg: "oc18", rel: "ui/app.js", line: "      const limit = new Promise(() => {});" },
       /* the pass reading only the catalogs listed when it began (two, in oc19) */
       { mark: "rv-added", leg: "oc19", rel: "ui/app.js", line: "    const listed = () => listedProjects().slice(0, 2);" },
+      /* the canvas fitted once per paint, before the corner's discs lay out their gutter, and never again */
+      { mark: "ov-refit", leg: "oc22", rel: "ui/app.js", line: "    seen.disconnect();" },
+      /* the two curves of a wire leaving their join at different slopes on an outer lane */
+      { mark: "ov-join", leg: "oc28", rel: "ui/app.js", line: "    const rh = ovPt(lx + 0.28 * wr, y2);" },
+      /* two team cards whose wires span a common height keeping a lane set each */
+      { mark: "ov-lanes-together", leg: "oc29", rel: "ui/app.js", line: "    return cards;" },
+      /* a closed card with no answer to the pointer */
+      { mark: "ov-shut-hover", leg: "oc26", rel: "ui/index.html", line: "" },
+      /* a closed card pressed only on its name */
+      { mark: "ov-shut-press", leg: "oc27", rel: "ui/app.js", line: "    return null;" },
+      /* a press that began elsewhere, and a drag that selects, opening the card it ends on */
+      { mark: "ov-shut-began", leg: "oc27", rel: "ui/app.js", line: "" },
     ],
   });
 }

@@ -1,3 +1,4 @@
+/* run: wall 60 min */
 /* ONE LEG PER PROMISE PUBLISH MAKES. Course node 7.
  *
  *     node tests/publish.mjs [--keep]
@@ -25,6 +26,7 @@
  * 1's second half, and it is asserted on either pin because the classifier under it asks the
  * engine differentially where the engine has no class of its own to answer with.
  */
+import { ON_RELAY, EMPTY_RING } from "./relay-team.mjs";
 import "./licensed-env.mjs";
 import fs from "node:fs";
 import crypto from "node:crypto";
@@ -105,12 +107,8 @@ const said = v => v.errors + " error(s)"
        + " awaiting"
      : "");
 
-/* ---- 9b. A PUBLISH INTO A FOLDER THAT HOLDS A TEAM FILE WRITES NO TEAM FILE AND NO HEAD (the folder team's removal) ----
-   Was: THE HEAD CANNOT BE WRITTEN AFTER THE EDITION LANDED (the test architect's follow-up to board 945 item 6), where the publish embedded
-   the ring in the team file and wrote etiuda-head.json at a shared folder, and rolled forward when it could not. Studio writes neither now
-   (the folder team's removal): the edition and the ring land, and the team file and the head are not touched.
-   plant:publish-roll-forward and plant:publish-roll-log (the log's twice: in the page and in 9p's plant) stood on the roll-forward and its log (the old 9p proved them), which are gone; plant:publish-roll-log; the marks stay
-   until the plant guard has a way to retire one. */
+/* ---- 9b. A PUBLISH INTO A PLACE THAT HOLDS A TEAM FILE WRITES NO TEAM FILE AND NO HEAD: the edition and the ring land, and the relay's
+   runner writes the other two from the mirror. */
 async function leg9b(cleanCsv, PASS) {
   const share = path.join(SCRATCH, "team-folder-share-b");
   fs.mkdirSync(share, { recursive: true });
@@ -118,8 +116,8 @@ async function leg9b(cleanCsv, PASS) {
   const keyDoc = await makeKeyFile({ passphrase: PASS });
   const keyFile = path.join(SCRATCH, "pilot-lead-key-b.json");
   fs.writeFileSync(keyFile, JSON.stringify(keyDoc, null, 1) + "\n");
-  await T.writeTeam(share, T.newTeam({ id: "t-" + crypto.randomBytes(8).toString("hex"), catalogs: ["pilot-team-b"],
-    lead: { keyId: keyDoc.keyId, public: keyDoc.public }, sealed: false }), { key: keyFile, passphrase: PASS });
+  await T.writeTeam(share, T.withChannel(T.newTeam({ id: "t-" + crypto.randomBytes(8).toString("hex"), catalogs: ["pilot-team-b"],
+    lead: { keyId: keyDoc.keyId, public: keyDoc.public }, sealed: false }), ON_RELAY, EMPTY_RING), { key: keyFile, passphrase: PASS });
   const teamFile = path.join(share, "etiuda-team.json"), headFile = path.join(share, "etiuda-head.json");
   const teamBytes = fs.readFileSync(teamFile, "utf8");
   let first = null, threw = "", logged = [];
@@ -187,6 +185,12 @@ async function legR2(cleanCsv, PASS) {
     return JSON.stringify(doc, null, 1) + "\n";
   };
   fs.writeFileSync(first.ec, newer(5));
+  /* The cover promises the rev the publish will stamp, so it counts past the folder's newer edition as the publisher does. The
+     cover reads the catalog's own folder, as every publish from the screen does, so the share is recorded as that folder. */
+  Studio.setPublishFolder(pR.dir, share);
+  const planR2 = await Studio.publishPlan(pR.dir);
+  check(planR2.next === 6,
+    "r2x the publish cover promises rev 6 over the folder's rev 5, the rev the publish below stamps: it promises rev " + planR2.next);
   let second = null, threw = "";
   try { second = await publishFull({ project: pR.dir, folder: share, key: keyFile, passphrase: PASS, now: "2026-11-15T10:00:00.000Z" }); }
   catch (e) { threw = e && e.message ? e.message : String(e); }
@@ -270,8 +274,8 @@ async function legR1(cleanCsv, PASS) {
   const keyDoc = await makeKeyFile({ passphrase: PASS });
   const keyFile = path.join(SCRATCH, "r1-lead-key.json");
   fs.writeFileSync(keyFile, JSON.stringify(keyDoc, null, 1) + "\n");
-  const team = T.newTeam({ id: "t-" + crypto.randomBytes(8).toString("hex"), catalogs: ["r1-pile"],
-    lead: { keyId: keyDoc.keyId, public: keyDoc.public }, sealed: false });
+  const team = T.withChannel(T.newTeam({ id: "t-" + crypto.randomBytes(8).toString("hex"), catalogs: ["r1-pile"],
+    lead: { keyId: keyDoc.keyId, public: keyDoc.public }, sealed: false }), ON_RELAY, EMPTY_RING);
   await T.writeTeam(share, team, { key: keyFile, passphrase: PASS });
   await T.writeTeam(share, Object.assign((await T.heldTeam(share, { key: keyFile })).team, { sealed: true }), { key: keyFile, passphrase: PASS });
   const K1 = crypto.randomBytes(32), S = Engine.sealRules();
@@ -348,8 +352,8 @@ async function legP1(cleanCsv, PASS) {
   const keyDoc = await makeKeyFile({ passphrase: PASS });
   const keyFile = path.join(SCRATCH, "oldest-lead-key.json");
   fs.writeFileSync(keyFile, JSON.stringify(keyDoc, null, 1) + "\n");
-  const team = T.newTeam({ id: "t-" + crypto.randomBytes(8).toString("hex"), catalogs: ["oldest-desk"],
-    lead: { keyId: keyDoc.keyId, public: keyDoc.public }, sealed: false });
+  const team = T.withChannel(T.newTeam({ id: "t-" + crypto.randomBytes(8).toString("hex"), catalogs: ["oldest-desk"],
+    lead: { keyId: keyDoc.keyId, public: keyDoc.public }, sealed: false }), ON_RELAY, EMPTY_RING);
   await T.writeTeam(share, team, { key: keyFile, passphrase: PASS });
   const held = (await T.heldTeam(share, { key: keyFile })).team;
   await T.writeTeam(share, Object.assign(held, { sealed: true }), { key: keyFile, passphrase: PASS });
@@ -393,10 +397,165 @@ async function legP1(cleanCsv, PASS) {
     + " version, and not above it (red where the edition keeps the raised stamp): " + JSON.stringify(archived.minEngine));
 }
 
+/* ---- LATE. WHAT THE COVER SHOWED, AND A WRITE AFTER THE EDITION WENT OUT ----------------------------------------------------
+   pl1 the press publishes what the cover showed: an error that reached the draft after the cover counted its errors does not go
+   out under the note written over the errors it showed; pl1b on the page, the cover is shown again with the counts as they are
+   now. pl2 a publish that tells the lead it failed has not put the edition in the folder: a fault on the project's record, the
+   last write, either leaves the folder as it was or is not a failure. pl3 the press publishes to the place the cover showed. pl9 the cover shown again reads the list of changes again. pl8 a mark the review log will not take is no failure of a landed publish. */
+async function legLate(cleanCsv, F) {
+  const rehash = (at, hand) => {
+    const doc = JSON.parse(fs.readFileSync(at, "utf8"));
+    hand(doc);
+    delete doc.hash; delete doc.sig;
+    doc.hash = F.contentHash(doc);
+    fs.writeFileSync(at, JSON.stringify(doc, null, 1) + "\n");
+  };
+  const ecsIn = (folder) => (fs.existsSync(folder) ? fs.readdirSync(folder).filter((n) => /\.ec$/.test(n)) : []);
+
+  const bound = await project("late-bound", cleanCsv, "late-bound", null, (c) => { c.cards[2].title.en = ""; });
+  const boundOut = path.join(bound.dir, "out");
+  Studio.setPublishFolder(bound.dir, boundOut);
+  const plan = await Studio.publishPlan(bound.dir);
+  const shown = plan.lint ? plan.lint.errors : null;
+  rehash(path.join(bound.dir, DRAFT_FILE), (doc) => { doc.cards[5].body.en = ""; });
+  let pressed = null;
+  try { pressed = await Studio.publishProject(bound.dir, { now: CLOCK, override: "Over the one error the cover showed.", coverShowed: plan.print }); }
+  catch (e) { pressed = { threw: String(e && e.message || e) }; }
+  const outErrors = pressed && pressed.lint ? pressed.lint.errors : null;
+  check(shown === 1 && (ecsIn(boundOut).length === 0 || outErrors === shown),
+    "pl1 an error that reached the draft after the cover counted one goes out under no note written over that one: "
+    + JSON.stringify({ shown, published: ecsIn(boundOut).length, outErrors, refused: pressed && (pressed.refused || pressed.threw) || null }));
+
+  /* pl1b the page: Confirm answered "changed" leaves the cover open over a fresh plan, its counts the draft's as it is now, with the line. */
+  const seen = await project("late-cover", cleanCsv, "late-cover", null, (c) => { c.cards[2].title.en = ""; });
+  const seenOut = path.join(seen.dir, "out");
+  Studio.setPublishFolder(seen.dir, seenOut);
+  const pg = loadPage({ api: {
+    publishPlan: (d) => Studio.publishPlan(d).then((x) => JSON.parse(JSON.stringify(x))),
+    publish: (d, o) => Studio.publishProject(d, Object.assign({ now: CLOCK }, o)).then((x) => JSON.parse(JSON.stringify(x))),
+    changesSince: (d) => Studio.changesSince(d).then((x) => JSON.parse(JSON.stringify(x))),
+  }, uiLang: "en" });
+  const coverPlan = JSON.parse(JSON.stringify(await Studio.publishPlan(seen.dir)));
+  Object.assign(pg.page.S, { open: JSON.parse(JSON.stringify(await Studio.openProject(seen.dir))), plan: coverPlan, cover: "publish",
+    screen: "project", section: "cards", lang: "en" });
+  pg.page.paint();
+  rehash(path.join(seen.dir, DRAFT_FILE), (doc) => { doc.cards[5].body.en = ""; });
+  pg.node("#override").value = "Over the one error the cover showed.";
+  pg.page.S.chg = { dir: seen.dir, list: [], stale: true };
+  await pg.page.ACTS["do-publish"]({ getAttribute: () => null });
+  const again = pg.page.S.plan;
+  const listNow = pg.page.S.chg;
+  const dlgNow = pg.node("#dlg").innerHTML;
+  const counted = (dlgNow.match(/data-gate="lint"[\s\S]*?class="t">([^<]*)/) || ["", ""])[1];
+  check(coverPlan.lint.errors === 1 && ecsIn(seenOut).length === 0 && pg.page.S.cover === "publish" && !!again && again.reopened === true
+        && again.lint.errors === 2 && dlgNow.indexOf("data-pr-changed") >= 0 && /^2\D/.test(counted),
+    "pl1b Confirm over a draft changed since the cover opened publishes nothing and shows the cover again, its counts the draft's now and"
+    + " the line saying why: " + JSON.stringify({ shown: coverPlan.lint.errors, published: ecsIn(seenOut).length, cover: pg.page.S.cover,
+      now: again && again.lint ? again.lint.errors : null, line: dlgNow.indexOf("data-pr-changed") >= 0, counted }));
+
+  /* pl9 the cover shown again over a fresh plan keeps no list of changes from before: the list is read with it. */
+  check(!!listNow && !listNow.stale && Array.isArray(listNow.list),
+    "pl9 the cover shown again reads the list of changes again with the plan, and does not keep the one it had: " + JSON.stringify(listNow && { stale: listNow.stale || false, entries: (listNow.list || []).length }));
+
+  /* pl3 the press publishes where the cover said: a catalog moved to another place after the cover read it is not published, to
+     either place, and answers "changed"; pl3b on the page, Confirm hands back the folder shown and the cover is read again over
+     the new one. */
+  const moved = await project("late-where", cleanCsv, "late-where");
+  const placeA = path.join(moved.dir, "out-a"), placeB = path.join(moved.dir, "out-b");
+  Studio.setPublishFolder(moved.dir, placeA);
+  const planA = await Studio.publishPlan(moved.dir);
+  Studio.setPublishFolder(moved.dir, placeB);
+  let toB = null;
+  try { toB = await Studio.publishProject(moved.dir, { now: CLOCK, coverShowed: planA.print, coverFolder: planA.folder }); }
+  catch (e) { toB = { threw: String(e && e.message || e) }; }
+  const planB = await Studio.publishPlan(moved.dir);
+  let atB = null;
+  try { atB = await Studio.publishProject(moved.dir, { now: CLOCK, coverShowed: planB.print, coverFolder: planB.folder }); }
+  catch (e) { atB = { threw: String(e && e.message || e) }; }
+  check(toB && toB.refused === "changed" && ecsIn(placeA).length === 0
+        && atB && !atB.threw && !atB.refused && ecsIn(placeB).length === 1 && toB.threw === undefined,
+    "pl3 a cover over one place answers changed when the catalog is bound to another, writing to neither, and publishes to the one it shows: "
+    + JSON.stringify({ shown: planA.folder && path.basename(planA.folder), first: toB, a: ecsIn(placeA).length, then: atB && (atB.threw || atB.refused || atB.rev), b: ecsIn(placeB).length }));
+
+  const where = await project("late-where-page", cleanCsv, "late-where-page");
+  const whereA = path.join(where.dir, "out-a"), whereB = path.join(where.dir, "out-b");
+  Studio.setPublishFolder(where.dir, whereA);
+  const sent = [];
+  const pw = loadPage({ api: {
+    publishPlan: (d) => Studio.publishPlan(d).then((x) => JSON.parse(JSON.stringify(x))),
+    publish: (d, o) => { sent.push(o); return Studio.publishProject(d, Object.assign({ now: CLOCK }, o)).then((x) => JSON.parse(JSON.stringify(x))); },
+  }, uiLang: "en" });
+  const wherePlan = JSON.parse(JSON.stringify(await Studio.publishPlan(where.dir)));
+  Object.assign(pw.page.S, { open: JSON.parse(JSON.stringify(await Studio.openProject(where.dir))), plan: wherePlan, cover: "publish",
+    screen: "project", section: "cards", lang: "en" });
+  pw.page.paint();
+  Studio.setPublishFolder(where.dir, whereB);
+  await pw.page.ACTS["do-publish"]({ getAttribute: () => null });
+  const whereNow = pw.page.S.plan;
+  check(sent.length === 1 && sent[0].coverFolder === wherePlan.folder && ecsIn(whereA).length === 0 && ecsIn(whereB).length === 0
+        && pw.page.S.cover === "publish" && !!whereNow && whereNow.reopened === true && whereNow.folder === path.resolve(whereB),
+    "pl3b Confirm hands back the folder the cover showed, and over another one the cover is shown again over the new place with nothing written: "
+    + JSON.stringify({ sent: sent.map((o) => o.coverFolder), shown: wherePlan.folder, a: ecsIn(whereA).length, b: ecsIn(whereB).length,
+      cover: pw.page.S.cover, now: whereNow && whereNow.folder }));
+
+  const late = await project("late-record", cleanCsv, "late-record");
+  const lateOut = path.join(late.dir, "out");
+  Studio.setPublishFolder(late.dir, lateOut);
+  const record = path.resolve(late.dir, PROJECT_FILE);
+  const realRename = fs.renameSync;
+  let armed = false, faulted = false;
+  fs.renameSync = function (from, to) {
+    if (/\.ec$/.test(String(to)) && path.dirname(path.resolve(String(to))) === path.resolve(lateOut)) armed = true;
+    else if (armed && !faulted && path.resolve(String(to)) === record) {
+      faulted = true;
+      throw Object.assign(new Error("EIO: i/o error, rename"), { code: "EIO" });
+    }
+    return realRename.apply(this, arguments);
+  };
+  let told = null;
+  try { told = await Studio.publishProject(late.dir, { now: CLOCK }); told = { ok: true, rev: told.rev }; }
+  catch (e) { told = { failed: String(e && e.message || e) }; }
+  finally { fs.renameSync = realRename; }
+  check(faulted && (told.ok === true || ecsIn(lateOut).length === 0),
+    "pl2 a publish whose project record could not be written either says it published, or leaves the folder without the edition: "
+    + JSON.stringify({ faulted, told, inFolder: ecsIn(lateOut) }));
+
+  /* pl8 a review log that will not take the mark of the edition is no failure of a publish that landed: the edition is in the folder, the
+     project's record is written, and the fault is said with the result. The refusal is injected into the one write. */
+  const marked = await project("late-marks", cleanCsv, "late-marks");
+  const markedOut = path.join(marked.dir, "out");
+  Studio.setPublishFolder(marked.dir, markedOut);
+  const logAt = path.resolve(marked.dir, "review-log.json");
+  fs.writeFileSync(logAt, JSON.stringify({ kind: "etiuda-studio-review-log", schema: 1, decided: [],
+    reviews: [{ accepted: [], applied: [], by: "a", at: "2026-12-09T10:00:00.000Z" }] }));
+  const renameWas = fs.renameSync;
+  let refused = false;
+  fs.renameSync = function (from, to) {
+    if (path.resolve(String(to)) === logAt) { refused = true; throw Object.assign(new Error("EIO: i/o error, rename"), { code: "EIO" }); }
+    return renameWas.apply(this, arguments);
+  };
+  let said = null;
+  try { said = await Studio.publishProject(marked.dir, { now: CLOCK }); }
+  catch (e) { said = { threw: String(e && e.message || e) }; }
+  finally { fs.renameSync = renameWas; }
+  const recorded = JSON.parse(fs.readFileSync(path.resolve(marked.dir, PROJECT_FILE), "utf8"));
+  check(refused && said && !said.threw && said.rev === 1 && ecsIn(markedOut).length === 1 && recorded.rev === 1 && typeof said.marksFault === "string",
+    "pl8 a review log that refuses the edition's mark leaves the publish landed: in the folder, in the project's record, and the fault said with the result: "
+    + JSON.stringify({ refused, said, rev: recorded.rev, inFolder: ecsIn(markedOut) }));
+}
+
 async function main(argv) {
   clearScratch(SCRATCH);
   fs.mkdirSync(SCRATCH, { recursive: true });
   const F = await Engine.format();
+
+  /* PUBLISH_ONLY=late runs the two late legs alone. */
+  if (process.env.PUBLISH_ONLY === "late") {
+    await legLate(pile("clean", 7, 40, []), F);
+    if (!argv.includes("--keep")) dropScratch(SCRATCH, "publish");
+    process.stdout.write("publish-legs: " + asserted + " assertion(s), " + failed + " failure(s)\n");
+    process.exit(failed ? 1 : 0);
+  }
 
   /* PUBLISH_ONLY=p1 runs section p1 alone, for p1p's scratch copy. */
   if (process.env.PUBLISH_ONLY === "p1") {
@@ -477,6 +636,46 @@ async function main(argv) {
     "1d and no edition was archived, so a refused publish does not spend one");
 
   const NOTE = "Two cards go out with a gap in the English while the desk waits on the vendor.";
+  /* A catalog's own variable is filled by the desk (intent-text.js catalogVariable), so a reply may name it; a name it does not
+     define is still refused. */
+  const ownVar = (name) => project("own-" + name.toLowerCase(), plainCsv, "own-" + name.toLowerCase() + "-pile", null, (c) => {
+    c.variables = { list: [{ name: "LINE", rules: [{ when: [], write: { en: "the help line", pl: "infolinia" } }] }] };
+    c.cards[3].body.en += " Call {" + name + "}.";
+  });
+  const own = await ownVar("LINE"), ownx = await ownVar("LINEX");
+  let ownGot = null, ownxGot = null;
+  try { ownGot = await publishFull({ project: own.dir, folder: path.join(SCRATCH, "own-out"), now: CLOCK }); } catch (e) { ownGot = { error: e.message }; }
+  try { ownxGot = await publishFull({ project: ownx.dir, folder: path.join(SCRATCH, "ownx-out"), now: CLOCK }); } catch (e) { ownxGot = { error: e.message, refusal: e.refusal }; }
+  check(ownGot && !ownGot.error && fs.existsSync(ownGot.ec) && ownGot.lint.errors.length === 0 && ownGot.report && ownGot.report.override == null
+        && ownxGot && ownxGot.refusal === "lint" && /\{LINEX\} is not a variable the desk fills/.test(ownxGot.error),
+    "1d3 a reply naming the catalog's own variable publishes with no error and no note; CONTROL: a name the catalog does not define is refused: "
+    + JSON.stringify({ own: ownGot && (ownGot.error || ownGot.lint.errors), ownx: ownxGot && ownxGot.error }));
+  /* A former scenario token is no text a desk can read, so no note publishes over it. */
+  const oldTok = await project("old-token", plainCsv, "old-token-pile", null, (c) => {
+    c.cards[2].title.en = "";
+    c.cards[3].body.en += " {INTENT}";
+  });
+  const oldOut = path.join(SCRATCH, "old-token-out");
+  let oldRefusal = null;
+  try { await publishFull({ project: oldTok.dir, folder: oldOut, override: NOTE, now: CLOCK }); }
+  catch (e) { oldRefusal = e; }
+  check(oldRefusal && oldRefusal.refusal === "lint" && /\{INTENT\} is no longer a token\. Write \{SCENARIO_INSTRUMENTAL\} in its place\./.test(oldRefusal.message)
+        && !/override note/.test(oldRefusal.message) && (!fs.existsSync(oldOut) || !fs.readdirSync(oldOut).length) && !editionsIn(oldTok.dir).length,
+    "1d2 a former scenario token is refused with an override note too, the refusal naming it and offering no note, and nothing is written: "
+    + JSON.stringify(oldRefusal ? oldRefusal.message : null));
+  /* A scenario's name is written into a reply ({SCENARIO_NOMINATIVE}), so a former spelling there is refused alike, note or none. */
+  const oldForm = await project("old-form", plainCsv, "old-form-pile", null, (c) => {
+    c.tags.push({ id: "t-late-parcel", kind: "request", clause: { en: "a late parcel" }, topic: { en: "late {INTENT}" } });
+  });
+  const formTries = [];
+  for (const [over, out] of [[NOTE, "old-form-out"], [null, "old-form-bare"]]) {
+    try { await publishFull({ project: oldForm.dir, folder: path.join(SCRATCH, out), override: over, now: CLOCK }); formTries.push(null); }
+    catch (e) { formTries.push(e); }
+  }
+  check(formTries.every((e) => e && e.refusal === "lint" && /\{INTENT\} is no longer a token\. Write \{SCENARIO_INSTRUMENTAL\} in its place\./.test(e.message)
+          && !/override note/.test(e.message)) && !editionsIn(oldForm.dir).length,
+    "1d2b a former scenario token in a scenario's name is refused with an override note and without, offering no note, and nothing is written: "
+    + JSON.stringify(formTries.map((e) => (e ? e.message : "published"))));
   const forced = await publishFull({ project: broken.dir, folder, notes: "pilot", override: NOTE,
                                      now: CLOCK });
   check(fs.existsSync(forced.ec) && forced.rev === 1,
@@ -493,6 +692,12 @@ async function main(argv) {
         && forcedReport.lint.errorLines.join("") === forced.lint.errors.slice().sort().join(""),
     "1g with every error it went out over listed, not just counted ("
     + forcedReport.lint.errorLines.length + " error line(s))");
+  /* The archived report keeps the engine's own lines; the release notes a person reads say each one as Studio's page does. */
+  const noteErrors = forcedNotes.split("\n").filter((l) => l.startsWith("- error: ")).map((l) => l.slice(9));
+  check(noteErrors.length === forced.lint.errors.length && forced.lint.errors.some((e) => /^card /.test(e))
+        && noteErrors.every((l) => !/^card /.test(l)) && noteErrors.some((l) => /^reply /.test(l)),
+    "1g2 and the release notes name each of those lines in the page's words, a reply where the engine's line says card: "
+    + JSON.stringify(noteErrors));
 
   /* 510: A ONE-LANGUAGE DRAFT PUBLISHES, AND THE FILE SAYS WHAT IT IS WAITING FOR. It was ruled
      that the absence of a second language is a state, so it takes no override note
@@ -514,11 +719,11 @@ async function main(argv) {
   const oneNotes = fs.readFileSync(oneDone.releaseNotes, "utf8");
   const oneReport = JSON.parse(fs.readFileSync(path.join(oneDone.archive, REPORT_IN_ARCHIVE), "utf8"));
   check(oneNotes.includes("1 language(s) awaiting text.")
-        && oneNotes.includes("- awaiting: pl, " + oneLang.catalog.cards.length
-                             + " card(s) lacking text")
+        && oneNotes.includes("- awaiting: pl, replies lacking text: " + oneLang.catalog.cards.length)
         && oneNotes.indexOf("on an override note") < 0
         && oneReport.override === null
-        && oneReport.lint.awaitingLines.length === 1,
+        && oneReport.lint.awaitingLines.length === 1
+        && oneReport.lint.awaitingLines[0] === "pl: replies lacking text: " + oneLang.catalog.cards.length,
     "1i and the archive note carries that count per language with no override anywhere in it, so"
     + " nobody reads the file as finished [" + JSON.stringify(oneReport.lint.awaitingLines) + "]");
 
@@ -640,8 +845,8 @@ async function main(argv) {
 
   const cli = spawnSync(process.execPath, ["tools/diff.mjs", p4.dir, a.edition, b.edition, "--paths"],
     { cwd: ROOT, encoding: "utf8" });
-  check(cli.status === 1 && /added   card c-a-brand-new-card/.test(cli.stdout)
-        && /moved   card/.test(cli.stdout) && !/One more sentence/.test(cli.stdout),
+  check(cli.status === 1 && /added   reply c-a-brand-new-card/.test(cli.stdout)
+        && /moved   reply/.test(cli.stdout) && !/One more sentence/.test(cli.stdout),
     "4f node tools/diff.mjs <project> <a> <b> --paths prints the same findings and none of the"
     + " words, exit " + cli.status + " (" + cli.stdout.trim().split("\n").length + " lines)");
   const withValues = spawnSync(process.execPath, ["tools/diff.mjs", p4.dir, a.edition, b.edition],
@@ -819,21 +1024,20 @@ async function main(argv) {
   const dlg = pg.node("#dlg").innerHTML;
   check((plan.langs || []).join(",") === "en,pl" && dlg.includes('id="leadNote-en"')
         && dlg.includes('id="leadNote-pl"') && (dlg.match(/data-lead="/g) || []).length === 2
-        && dlg.includes('id="notes"'),
-    "7k the cover paints one note box per declared language beside the archive's Notes box ["
+        && !dlg.includes('id="notes"'),
+    "7k the cover paints one note box per declared language, and no second box for the archive ["
     + (dlg.match(/id="leadNote-[a-z-]+"/g) || []).join(", ") + "]");
-  pg.node("#notes").value = "archive words";
   pg.node("#leadNote-en").value = "  " + NOTE_EN + "  ";
   pg.node("#leadNote-pl").value = "";
   await pg.page.ACTS["do-publish"]({ getAttribute: () => null });
-  check(asked.length === 1 && asked[0].notes === "archive words"
+  check(asked.length === 1 && asked[0].notes === undefined
         && JSON.stringify(asked[0].leadNotes) === JSON.stringify({ en: NOTE_EN.trim() }),
-    "7l Publish hands the verb the filled box as a table and leaves the blank one out ["
+    "7l Publish hands the verb the filled box as a table, leaves the blank one out, and sends no words of its own for the archive ["
     + JSON.stringify(asked[0] && asked[0].leadNotes) + "]");
   pg.node("#leadNote-en").value = "";
   await pg.page.ACTS["do-publish"]({ getAttribute: () => null });
-  check(asked.length === 2 && asked[1].leadNotes === undefined,
-    "7m and with every box blank it hands over no table at all");
+  check(asked.length === 2 && asked[1].leadNotes === undefined && asked[1].notes === undefined,
+    "7m and with every box blank it hands over no table at all, and no note for the archive");
 
   /* THE SCREEN'S VERB CARRIES IT: publishProject is what the shell calls for the page, and it
      must pass the table on to the publisher rather than drop it. */
@@ -906,7 +1110,7 @@ async function main(argv) {
       const notes = fs.readFileSync(path.join(got.archive, RELEASE_IN_ARCHIVE), "utf8");
       const said = (w) => +((new RegExp("^- (\\d+) " + w + "$", "m").exec(notes) || [])[1]);
       return { counts: got.counts, desk: { macros: n.macros, intents: n.intents, cats: n.cats },
-               said: { macros: said("macros"), intents: said("intents"), cats: said("categories") } };
+               said: { macros: said("macros"), intents: said("scenarios"), cats: said("categories") } };
     };
     const agree = (r) => ["macros", "intents", "cats"].every(k => r.counts[k] === r.desk[k] && r.said[k] === r.desk[k]);
     const plain = await counted("counts-plain", null);
@@ -931,10 +1135,8 @@ async function main(argv) {
       + " desk's row says, where the same project with its clauses has " + plain.desk.intents + ": " + JSON.stringify(noClause));
   }
 
-  /* ---- 9. FOLDER TEAM: NO EMBEDDED RING AND NO HEAD ON PUBLISH (was: EMBEDDED RING AND SIGNED HEAD ON PUBLISH, board 945 item 6) --------
-     Studio writes neither at a shared folder now (the folder team's removal): the ring file lands beside the catalog
-     as at any folder, and the team file and the head are left alone. 9a3, 9a6, 9a7 and 9a11 are the old claims turned over; 9a8 and 9a9, which
-     read the head's shape and signature, are retired with the head (the relay runner writes the relay's, and its tests hold it). */
+  /* ---- 9. NO TEAM FILE AND NO HEAD ON PUBLISH: the ring file lands beside the catalog, and the team file and the head are left to the
+     relay's runner, whose tests hold the head's shape and signature. ---- */
   {
     const teamFolderShare = path.join(SCRATCH, "team-folder-share");
     fs.mkdirSync(teamFolderShare, { recursive: true });
@@ -943,18 +1145,18 @@ async function main(argv) {
     const pTeamKeyFile = path.join(SCRATCH, "pilot-lead-key.json");
     fs.writeFileSync(pTeamKeyFile, JSON.stringify(pTeamKey, null, 1) + "\n");
     const teamId = "t-" + crypto.randomBytes(8).toString("hex");
-    const teamInit = T.newTeam({
+    const teamInit = T.withChannel(T.newTeam({
       id: teamId,
       catalogs: ["pilot-team"],
       lead: { keyId: pTeamKey.keyId, public: pTeamKey.public },
       sealed: false,
-    });
+    }), ON_RELAY, EMPTY_RING);
     await T.writeTeam(teamFolderShare, teamInit, { key: pTeamKeyFile, passphrase: PASS });
     const initialTeam = (await T.heldTeam(teamFolderShare, { key: pTeamKeyFile })).team;
-    check(initialTeam && initialTeam.ring === undefined,
-      "9a0 initial folder team has no embedded ring");
+    check(initialTeam && initialTeam.ring && initialTeam.ring.keys.length === 0,
+      "9a0 the team file starts with its ring empty");
     check(!fs.existsSync(path.join(teamFolderShare, "etiuda-head.json")),
-      "9a1 initial folder share has no etiuda-head.json");
+      "9a1 the place starts with no etiuda-head.json");
 
     // Publish to this folder with key and passphrase
     const teamBeforeText = fs.readFileSync(path.join(teamFolderShare, "etiuda-team.json"), "utf8");
@@ -972,27 +1174,19 @@ async function main(argv) {
 
     check(fs.existsSync(shareRingFile), "9a2 etiuda-ring.json is written beside the catalog");
 
-    const looseRingDoc = JSON.parse(fs.readFileSync(shareRingFile, "utf8").replace(/^\uFEFF/, ""));
     const teamAfterText = fs.readFileSync(shareTeamFile, "utf8");
     const teamAfterDoc = JSON.parse(teamAfterText.replace(/^\uFEFF/, ""));
     const teamEngineRead = Engine.teamRules().v2TeamRead(teamAfterText);
     const teamSigState = await Engine.teamRules().v2TeamSigState(teamEngineRead.team);
 
-    check(teamAfterText === teamBeforeText && teamAfterDoc.ring === undefined,
-      "9a3 folder publish leaves etiuda-team.json as it was, with no ring embedded (was: it embedded the ring, matching etiuda-ring.json)");
+    check(teamAfterText === teamBeforeText && teamAfterDoc.ring.keys.length === 0,
+      "9a3 a publish leaves etiuda-team.json as it was, its ring the runner's to write");
     check(!!teamEngineRead.team && teamEngineRead.problems.length === 0,
-      "9a4 engine v2TeamRead accepts the folder team file with no problems");
+      "9a4 engine v2TeamRead accepts the team file with no problems");
     check(teamSigState === Engine.teamRules().states.valid,
-      "9a5 engine v2TeamSigState validates the folder team file");
+      "9a5 engine v2TeamSigState validates the team file");
 
-    const engChannelPath = path.resolve(ROOT, "..", "eng-f6", "shell", "relay", "channel.cjs");
-    const Ch = fs.existsSync(engChannelPath) ? (await import("node:module")).createRequire(import.meta.url)(engChannelPath) : Engine.relayRules().channel;
-    const ChProg = Ch.createProgram({ pin: { teamId, keyId: pTeamKey.keyId, public: pTeamKey.public } });
-    const chReadRing = ChProg.readRing({ teamDoc: teamAfterDoc, looseRing: looseRingDoc });
-    check(chReadRing.source === "loose" && JSON.stringify(chReadRing.ring) === JSON.stringify(looseRingDoc),
-      "9a6 channel readRing reads the loose ring where the folder team file embeds none: " + chReadRing.source + " (was: it accepted the embedded ring)");
-
-    check(!fs.existsSync(shareHeadFile), "9a7 folder publish writes no etiuda-head.json (was: it wrote one)");
+    check(!fs.existsSync(shareHeadFile), "9a7 a publish writes no etiuda-head.json");
 
     // Second publish: publish rev 2 with the same key
     const rev1TeamRev = teamAfterDoc.rev;
@@ -1010,7 +1204,7 @@ async function main(argv) {
       "9a10 second publish with unchanged ring leaves team rev unchanged: " + teamAfter2Doc.rev);
 
     check(!fs.existsSync(shareHeadFile),
-      "9a11 second publish writes no etiuda-head.json either (was: it updated the head to rev 2 with the new edition time)");
+      "9a11 a second publish writes no etiuda-head.json either");
   }
 
   await leg9b(cleanCsv, PASS);
@@ -1019,19 +1213,22 @@ async function main(argv) {
   await legS1(cleanCsv, PASS);
   await legR1(cleanCsv, PASS);
 
-  /* The plants of r2, in a scratch copy and never in this checkout: the destination's rev not read turns r2a red, and the read
-     at the write dropped turns r2b red. */
+  /* The plants of r2, in a scratch copy and never in this checkout: the destination's rev not read turns r2a red, the read
+     at the write dropped turns r2b red, and the cover counting past the project's record alone turns r2x red. */
   if (PLANTS_OFF) {
-    skip("r2p the plants of r2a and r2b (plants off)");
+    skip("r2p the plants of r2a, r2b and r2x (plants off)");
   } else {
     const { plantsTree, treeSha, dropPlantsTree } = await import("./plants-tree.mjs");
-    const sha = () => crypto.createHash("sha256").update(fs.readFileSync(path.join(ROOT, "src", "publish.mjs"))).digest("hex");
+    const files = ["src/publish.mjs", "src/studio.mjs"];
+    const sha = () => files.map((f) => crypto.createHash("sha256").update(fs.readFileSync(path.join(ROOT, f))).digest("hex")).join(",");
     const before = treeSha(ROOT), want = sha(), copy = plantsTree(ROOT, "publish-r2");
     const got = {};
     try {
-      const at = path.join(copy, "src", "publish.mjs"), buf = fs.readFileSync(at), text = buf.toString("utf8");
-      const nl = text.indexOf("\r\n") >= 0 ? "\r\n" : "\n", lines = text.split(nl);
-      for (const [mark, swap, red] of [["/* plant:r2-dest-rev */", "  const atRev = 0;", "r2a"], ["/* plant:r2-moved-on */", "", "r2b"]]) {
+      for (const [file, mark, swap, red] of [["src/publish.mjs", "/* plant:r2-dest-rev */", "  const atRev = 0;", "r2a"],
+        ["src/publish.mjs", "/* plant:r2-moved-on */", "", "r2b"],
+        ["src/studio.mjs", "/* plant:r2x-plan-rev */", "  const ahead = { rev: (+p.project.rev || 0) + 1 };", "r2x"]]) {
+        const at = path.join(copy, file), buf = fs.readFileSync(at), text = buf.toString("utf8");
+        const nl = text.indexOf("\r\n") >= 0 ? "\r\n" : "\n", lines = text.split(nl);
         const hits = lines.filter((l) => l.indexOf(mark) >= 0).length;
         if (hits !== 1) { got[red] = "mark on " + hits + " lines"; continue; }
         fs.writeFileSync(at, lines.map((l) => (l.indexOf(mark) >= 0 ? swap : l)).join(nl));
@@ -1042,8 +1239,9 @@ async function main(argv) {
         fs.writeFileSync(at, buf);
       }
     } finally { dropPlantsTree(copy, ROOT); }
-    check(got.r2a === "red" && got.r2b === "red" && sha() === want && treeSha(ROOT) === before,
-      "r2p the destination's rev not read turns r2a red, the read at the write dropped turns r2b red, and this checkout is unchanged: "
+    check(got.r2a === "red" && got.r2b === "red" && got.r2x === "red" && sha() === want && treeSha(ROOT) === before,
+      "r2p the destination's rev not read turns r2a red, the read at the write dropped turns r2b red, the cover's count past the record"
+      + " alone turns r2x red, and this checkout is unchanged: "
       + JSON.stringify(got));
   }
 
@@ -1129,6 +1327,41 @@ async function main(argv) {
     } finally { dropPlantsTree(copy, ROOT); }
     check(hits === 1 && red && back && sha() === want && treeSha(ROOT) === before,
       "p1p removing the floor's stamp turns p1e red and only p1e, the copy's sha256 is put back, and this checkout is unchanged " + detail);
+  }
+
+  await legLate(cleanCsv, F);
+
+  /* The plants of the late legs, in a scratch copy and never in this checkout: each turns its own leg red and only it. */
+  const LATE_PLANTS = [
+    ["src/publish.mjs", "/* plant:pl1-cover-showed */", "  void 0;", "pl1", "pl2"],
+    ["ui/app.js", "/* plant:pl1-cover-again */", "      if (false) return;", "pl1b", "pl2"],
+    ["src/publish.mjs", "/* plant:pl2-record-after */", "    writeWhole(path.join(home, PROJECT_FILE), json(next));", "pl2", "pl1"],
+  ];
+  if (PLANTS_OFF) {
+    skip("latep the plants of pl1 and pl2 (plants off)");
+  } else {
+    const { plantsTree, treeSha, dropPlantsTree } = await import("./plants-tree.mjs");
+    const files = Array.from(new Set(LATE_PLANTS.map((x) => x[0])));
+    const shaOf = () => files.map((f) => crypto.createHash("sha256").update(fs.readFileSync(path.join(ROOT, f))).digest("hex")).join(",");
+    const before = treeSha(ROOT), want = shaOf(), copy = plantsTree(ROOT, "publish-late");
+    const got = {};
+    try {
+      for (const [file, mark, swap, red, green] of LATE_PLANTS) {
+        const at = path.join(copy, file), buf = fs.readFileSync(at), text = buf.toString("utf8");
+        const nl = text.indexOf("\r\n") >= 0 ? "\r\n" : "\n", lines = text.split(nl);
+        const hits = lines.filter((l) => l.indexOf(mark) >= 0).length;
+        if (hits !== 1) { got[red] = "mark on " + hits + " lines"; continue; }
+        fs.writeFileSync(at, lines.map((l) => (l.indexOf(mark) >= 0 ? swap : l)).join(nl));
+        const child = spawnSync(process.execPath, [path.join(copy, "tests", "publish.mjs")], { cwd: copy, encoding: "utf8", timeout: 240000,
+          env: Object.assign({}, process.env, { PUBLISH_NO_PLANTS: "1", PUBLISH_ONLY: "late" }) });
+        const said = String(child.stdout || "") + String(child.stderr || "");
+        got[red] = new RegExp("FAIL " + red).test(said) && !new RegExp("FAIL " + green).test(said) ? "red" : "not red alone: " + said.slice(0, 300);
+        fs.writeFileSync(at, buf);
+      }
+    } finally { dropPlantsTree(copy, ROOT); }
+    check(Object.keys(got).length === LATE_PLANTS.length && Object.values(got).every((v) => v === "red") && shaOf() === want
+      && treeSha(ROOT) === before,
+      "latep each late leg's plant turns that leg red and only it, and this checkout is unchanged: " + JSON.stringify(got));
   }
 
   if (!argv.includes("--keep")) dropScratch(SCRATCH, "publish");

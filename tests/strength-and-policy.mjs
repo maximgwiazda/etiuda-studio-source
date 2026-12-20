@@ -38,7 +38,7 @@ import { fileURLToPath } from "node:url";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import OffWindows from "./off-windows.cjs";
 import { uiCode } from "./ui-code.mjs";
-import { olderFolderTeam } from "./older-folder-team.mjs"; /* the folder team is made by the fixture, not by Studio (the folder team's removal) */
+import { relayTeamAt } from "./relay-team.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
@@ -195,7 +195,7 @@ async function main(argv) {
       && t.adml["en-US"] === pinned("en-US/etiuda.adml") && t.adml["pl-PL"] === pinned("pl-PL/etiuda.adml");
   });
   const TID = "t-" + crypto.randomBytes(8).toString("hex"), K1 = crypto.randomBytes(32);
-  await olderFolderTeam(proj, { key: keyAt, passphrase: secret, teamId: TID, teamKeys: { [TID]: { 1: K1 } }, relay: true }); /* on the relay: the Team screen holds a team at a folder with one line */
+  await relayTeamAt(proj, { key: keyAt, passphrase: secret, teamId: TID, teamKeys: { [TID]: { 1: K1 } } });
   const leadPublic = ((await T.readTeam(SHARE)).team || { lead: {} }).lead.public;
   const OUT = path.join(SCRATCH, "for IT");
   const box = (adml, id) => (adml.match(new RegExp('<textBox refId="' + id + '">[\\s\\S]*?</textBox>')) || [""])[0];
@@ -337,7 +337,7 @@ async function main(argv) {
   const OUT_RELAY = path.join(SCRATCH, "for IT relay");
   /* sp2i stands aside off Windows (the chief of staff's Linux sweep): it holds the Group Policy template and registry lines
      Studio gives the IT department for a relay team, which only a Windows desk reads; off Windows the desk reads no policy
-     (sp2b and sp2d hold what Studio does there for a folder team). A Linux policy channel is a ruling first. */
+     (sp2b and sp2d hold what Studio does there). A Linux policy channel is a ruling first. */
   const sp2iAside = OffWindows.standAside("sp2i",
     "the Group Policy template and registry lines are read by a Windows desk alone, and off Windows the desk reads no policy");
   if (sp2iAside) skip(sp2iAside);

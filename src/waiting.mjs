@@ -6,38 +6,41 @@
 import path from "node:path";
 import { showNotification, APP_IDS } from "../engine/pinned/shell/tray.cjs";
 import { rosterName } from "./team.mjs";
+import { personName } from "./full-name.mjs";
+import { isDefaultTeamName } from "./team-default.mjs";
 
 export const WAITING_WORDS = Object.freeze({
   en: {
     proposalTitle: "{NAME} sent a proposal",
     proposalTitleNameless: "A team member sent a proposal",
-    proposalBody: "{CATALOG}. Changed cards: {C} · new cards: {N}.",
+    proposalBody: "{CATALOG}. Changed replies: {C} · new replies: {N}.",
     requestTitle: "{NAME} requests to join {TEAM}",
+    requestTitleUnnamed: "{NAME} requests to join this team",
+    requestNameless: "A person whose name is not known",
     requestBody: "It waits on the Team screen.",
     trayProposalsWaiting: "Proposals waiting: {N}",
     trayRequestsWaiting: "Requests to join waiting: {N}",
     trayTipWaiting: "Etiuda Studio: waiting: {N}",
-    teamDefault: "{FIRST}'s team",
+    teamDefault: "{PERSON}'s team",
   },
   pl: {
     proposalTitle: "Propozycja od członka zespołu: {NAME}",
     proposalTitleNameless: "Nowa propozycja od członka zespołu",
-    proposalBody: "{CATALOG}. Zmienione karty: {C} · nowe karty: {N}.",
+    proposalBody: "{CATALOG}. Zmienione odpowiedzi: {C} · nowe odpowiedzi: {N}.",
     requestTitle: "Prośba o dołączenie do zespołu {TEAM}: {NAME}",
+    requestTitleUnnamed: "Prośba o dołączenie do tego zespołu: {NAME}",
+    requestNameless: "osoba o nieznanym nazwisku",
     requestBody: "Czeka na ekranie Zespół.",
     trayProposalsWaiting: "Czekające propozycje: {N}",
     trayRequestsWaiting: "Czekające prośby o dołączenie: {N}",
     trayTipWaiting: "Etiuda Studio: czeka: {N}",
-    teamDefault: "Zespół {FIRST}",
+    teamDefault: "„{PERSON}”",
   },
 });
 
 export function formatWaitingWord(key, lang, params) {
   const table = WAITING_WORDS[lang] || WAITING_WORDS.en;
   let text = table[key] || WAITING_WORDS.en[key] || "";
-  /* A team on its default name, in Polish: right after a form of "zespół" {TEAM} is the genitive first name alone (TEAM_ZESP), as the
-     page says it (ui/lang.js TEAM_SHORT); a colon label and a renamed team keep the whole name. */
-  if (lang === "pl" && params && params.TEAM_ZESP) text = text.replace(/(zesp\p{L}*) \{TEAM\}/giu, "$1 {TEAM_ZESP}"); /* plant:toast-team-zesp */
   if (params && typeof params === "object") {
     for (const [k, v] of Object.entries(params)) {
       text = text.replaceAll("{" + k + "}", String(v != null ? v : ""));
@@ -46,17 +49,12 @@ export function formatWaitingWord(key, lang, params) {
   return text;
 }
 
-/** A team's default name in `lang`, from its leader's first name, `genitive` (the pinned engine's) declining it in Polish; "" with none.
- *  A team never renamed stores no name, so each reader draws this in its own language. */
-export function teamDefaultName(lang, first, genitive) {
-  const name = String(first || "").trim();
-  if (!name) return "";
-  return formatWaitingWord("teamDefault", lang, { FIRST: teamDefaultFirst(lang, name, genitive) });
-}
-/** The first name a Polish default carries, in the genitive with its Polish letters (`genitive` is the pinned engine's); else as given. */
-export function teamDefaultFirst(lang, first, genitive) {
-  const name = String(first || "").trim();
-  return lang === "pl" && typeof genitive === "function" ? genitive(name) : name;
+/** A team's default name as a sentence in `lang` takes it, from its leader's full name ("Family, Given" turned round): in Polish the name
+ *  alone in quotation marks; "" with none. A team never renamed stores no name, so each reader draws this in its own language. */
+export function teamDefaultName(lang, person) {
+  const s = personName(person), comma = s.indexOf(",");
+  const who = comma > 0 ? (s.slice(comma + 1).trim() + " " + s.slice(0, comma).trim()).trim() : s;
+  return who ? formatWaitingWord("teamDefault", lang, { PERSON: who }) : "";
 }
 
 /** Count unanswered proposals and waiting requests across catalogs. */
@@ -128,7 +126,7 @@ export async function checkWaiting(opts) {
     windowState = {},
     onOpenItem,
     lang = "en",
-    firstName = "",
+    leadName = "",
     genitive = null,
   } = opts || {};
 
@@ -174,7 +172,7 @@ export async function checkWaiting(opts) {
       if (!toldSet.has(pid)) {
         if (canToast && notifyProposalsOn) {
           const verifiedDesk = !!(p && p.ok && p.desk && p.desk.id);
-          const rosterSender = verifiedDesk ? rosterName(team, p.desk.id) : null;
+          const rosterSender = verifiedDesk ? personName(rosterName(team, p.desk.id)) : null;
 
           const title = rosterSender
             ? formatWaitingWord("proposalTitle", lang, { NAME: rosterSender })
@@ -211,10 +209,9 @@ export async function checkWaiting(opts) {
 
     /* Requests toasts */
     const requests = (reqData && reqData.requests) || [];
-    const named = facts && facts.team && facts.team.name, drawn = named ? "" : teamDefaultName(lang, firstName, genitive);
-    const teamName = named || drawn /* plant:toast-team-default */
-      || (facts && facts.team && facts.team.id) || catName;
-    const teamZesp = drawn ? teamDefaultFirst(lang, firstName, genitive) : "";
+    const typed = facts && facts.team && facts.team.name, named = typed && !isDefaultTeamName(typed, leadName, genitive) ? typed : "";
+    /* With neither a name nor a leader known the title says "this team", never the team's id. */
+    const teamName = named || teamDefaultName(lang, leadName); /* plant:toast-team-default */
 
     for (const req of requests) {
       const normDir = String(dir || "").split(path.sep).join("/");
@@ -222,11 +219,10 @@ export async function checkWaiting(opts) {
       if (!req.id) continue;
       if (!toldSet.has(rid)) {
         if (canToast && notifyRequestsOn) {
-          const deskName = req.name || req.id || "";
-          const title = formatWaitingWord("requestTitle", lang, {
+          const deskName = personName(req.name) || formatWaitingWord("requestNameless", lang, {});
+          const title = formatWaitingWord(teamName ? "requestTitle" : "requestTitleUnnamed", lang, {
             NAME: deskName,
             TEAM: teamName,
-            TEAM_ZESP: teamZesp,
           });
           const body = formatWaitingWord("requestBody", lang, {});
 

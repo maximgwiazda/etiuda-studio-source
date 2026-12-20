@@ -11,6 +11,7 @@
  * mismatch guard off in a scratch copy, and that copy's 559o must then fail.
  */
 import "./reg-stand-on.mjs";
+import { ON_RELAY, EMPTY_RING } from "./relay-team.mjs";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -20,7 +21,7 @@ import * as Studio from "../src/studio.mjs";
 import * as Engine from "../src/engine.mjs";
 import * as Stats from "../src/stats.mjs";
 import { makeKeyFile } from "../src/sign.mjs";
-import { newTeam, withDesk, writeTeam } from "../src/team.mjs";
+import { newTeam, withChannel, withDesk, writeTeam } from "../src/team.mjs";
 import { jsonText } from "../src/plain-json.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { loadPage } from "./page-stand-in.mjs";
@@ -109,7 +110,7 @@ async function led(name) {
   const keyAt = path.join(base, "lead-key.json");
   const lead = await makeKeyFile({ passphrase: PASS });
   fs.writeFileSync(keyAt, JSON.stringify(lead, null, 1) + "\n");
-  const team = newTeam({ catalogs: ["span-lamps"], lead: { keyId: lead.keyId, public: lead.public } });
+  const team = withChannel(newTeam({ catalogs: ["span-lamps"], lead: { keyId: lead.keyId, public: lead.public } }), ON_RELAY, EMPTY_RING);
   return { dir: made.dir, share, keyAt, lead, team };
 }
 const opt = (g, now) => ({ key: g.keyAt, passphrase: PASS, now: now || DAY });
@@ -257,7 +258,7 @@ async function omitLeg() {
     && en.indexOf("These team members answered for a different period, so their figures are left out of this one:") >= 0
     && en.indexOf("older Etiuda") < 0
     && en.indexOf(named) >= 0 && en.indexOf("Lamp match") < 0
-    && po.indexOf("Odpowiedzi tych członków zespołu dotyczą innego okresu, więc ich liczby nie są uwzględniane w tym okresie:") >= 0
+    && po.indexOf("Dane tych członków zespołu dotyczą innego okresu, więc ich liczby nie są uwzględniane w tym okresie:") >= 0
     && po.indexOf("starsza Etiuda") < 0 && po.indexOf(named) >= 0,
     "559o a mismatched answer is left out and both teammates are named, in English and in Polish: uses "
     + uses + " names " + JSON.stringify(names) + " en " + (en.indexOf("different period") >= 0));
@@ -286,11 +287,43 @@ async function omitLeg() {
   check(oneUses === 4 && oneNames.length === 1 && oneNames[0] === "Lamp gone"
     && oneEn.indexOf("Lamp gone answered for a different period, so its figures are left out of this one.") >= 0
     && oneEn.indexOf("older Etiuda") < 0
-    && onePo.indexOf("Odpowiedź członka zespołu Lamp gone dotyczy innego okresu, więc jego liczby nie są uwzględniane w tym okresie.") >= 0
+    && onePo.indexOf("Dane członka zespołu Lamp gone dotyczą innego okresu, więc jego liczby nie są uwzględniane w tym okresie.") >= 0
     && onePo.indexOf("starsza Etiuda") < 0
     && (oneGot.rows || []).length === 2,
     "559m a matched answer counts, the other period is named once, and its row stays in the table: uses "
     + oneUses + " " + JSON.stringify(oneNames));
+}
+
+/* A week of the same length that ends before the chosen week begins shares none of its days, so it is
+   another period: left out of the figures and named. One that ends yesterday overlaps and still counts. */
+async function disjointLeg() {
+  const g = await led("disjoint");
+  const now = pair(0x71), yesterday = pair(0x72), before = pair(0x73);
+  let team = withDesk(g.team, { id: now.id, key: now.key, box: crypto.randomBytes(32).toString("hex") }, "Lamp now");
+  team = withDesk(team, { id: yesterday.id, key: yesterday.key, box: crypto.randomBytes(32).toString("hex") }, "Lamp yesterday");
+  team = withDesk(team, { id: before.id, key: before.key, box: crypto.randomBytes(32).toString("hex") }, "Lamp before");
+  const wrote = await writeTeam(g.share, team, opt(g));
+  const days = Stats.spanCounted("rolling-7", DAY);
+  const yDays = Stats.spanCounted("rolling-7", new Date(2026, 3, 14, 12, 0, 0));
+  const earlier = Stats.spanCounted("rolling-7", new Date(2026, 3, 7, 12, 0, 0));
+  const answer = (desk, period, n) => ({
+    format: 1, kind: "etiuda-statistics", desk, engine: "test",
+    period, sync: "2026-04-15 09:00",
+    cards: [{ id: "c-span", n, at: period.to }],
+    intents: [], misses: 0, langs: { en: n }, since: period.from, pairs: [],
+    catalog: { id: "span-lamps", rev: 1 }, hash: "h-span",
+  });
+  seal(g.share, wrote.team, now, answer("Lamp now", days, 4));
+  seal(g.share, wrote.team, yesterday, answer("Lamp yesterday", yDays, 5));
+  seal(g.share, wrote.team, before, answer("Lamp before", earlier, 7));
+  await Studio.setStatsSpan(g.dir, "rolling-7", opt(g));
+  const got = await Studio.statsFor(g.dir, opt(g));
+  const uses = got.views && got.views.team ? got.views.team.uses : null;
+  const names = got.spanOmit || [];
+  check(days.from === "2026-04-09" && earlier.to === "2026-04-07" && got.days && got.days.from === "2026-04-09"
+    && uses === 9 && names.length === 1 && names[0] === "Lamp before" && (got.rows || []).length === 3,
+    "559q an answer for an earlier week of the same length is left out of the chosen week and named: uses "
+    + uses + " names " + JSON.stringify(names) + " days " + JSON.stringify(got.days) + " earlier " + JSON.stringify(earlier));
 }
 
 /* A rolling-30 that ends yesterday is the same period. A rolling-7 under that span is not, and the
@@ -334,12 +367,12 @@ async function staleLeg() {
     && (got.rows || []).length === 3;
   const note = en.indexOf("Lamp week answered for a different period, so its figures are left out of this one.") >= 0
     && en.indexOf("older Etiuda") < 0 && en.indexOf("Lamp yesterday") < 0 && en.indexOf("Lamp fresh") < 0
-    && po.indexOf("Odpowiedź członka zespołu Lamp week dotyczy innego okresu, więc jego liczby nie są uwzględniane w tym okresie.") >= 0
+    && po.indexOf("Dane członka zespołu Lamp week dotyczą innego okresu, więc jego liczby nie są uwzględniane w tym okresie.") >= 0
     && po.indexOf("starsza Etiuda") < 0;
   check(counted && note,
     "559p a rolling-30 that ends yesterday counts, and a rolling-7 is left out with the period named: uses "
     + uses + " names " + JSON.stringify(names) + " en " + (en.indexOf("different period") >= 0)
-    + " pl " + (po.indexOf("inny okres") >= 0));
+    + " pl " + (po.indexOf("innego okresu") >= 0));
 }
 
 function fire(doc, type, ev) {
@@ -493,6 +526,10 @@ async function main() {
     try { await staleLeg(); }
     catch (e) { check(false, "559p the earlier day threw: " + String(e && e.stack || e).split("\n")[0]); }
   }
+  if (!ONLY || ONLY === "559q") {
+    try { await disjointLeg(); }
+    catch (e) { check(false, "559q the earlier week threw: " + String(e && e.stack || e).split("\n")[0]); }
+  }
   if (!ONLY || ONLY === "559h") {
     try { await pressLeg(); }
     catch (e) { check(false, "559h the press threw: " + String(e && e.stack || e).split("\n")[0]); }
@@ -505,7 +542,9 @@ async function main() {
     copyPlants({
       root: ROOT, self: SELF, label: "stats-span", onlyVar: "SPAN_ONLY",
       plants: [{ mark: "span-559-omit", leg: "559o", rel: "src/studio.mjs",
-        line: "    if (false) { /* plant:span-559-omit */" }],
+        line: "    if (false) { /* plant:span-559-omit */" },
+        { mark: "span-559-disjoint", leg: "559q", rel: "src/studio.mjs",
+          line: "  if (false) return false; /* plant:span-559-disjoint */" }],
       check, skip,
     });
   }

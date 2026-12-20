@@ -14,6 +14,9 @@
  *       whose foot is the band's
  *   bc5 the main search box is the desk's main search box, measured the same way: as tall over its edge, its words the same size,
  *       face and inset from the box's left edge
+ *   bc6 the name's second word stands at 72 per cent of the ink and its first at the whole of it, on the band and at About's
+ *       size, both themes, and the name is as wide as the same words set as one run, to the 1/64 px the browser lays a run out in (the tab strip measures it);
+ *       the ratios are printed, not judged: a name is a logotype
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -109,6 +112,39 @@ async function main() {
     check(!!dq && !!ourQ && dq.tall > 0 && ourQ.tall === dq.tall && ourQ.size === dq.size && ourQ.face === dq.face && ourQ.inset === dq.inset,
       "bc5 the main search box is the desk's: " + (ourQ && ourQ.tall) + " px tall against " + (dq && dq.tall) + ", its words " + (ourQ && ourQ.size)
       + " against " + (dq && dq.size) + ", the same face and inset", { desk: dq, ours: ourQ });
+    const names = {};
+    for (const theme of ["light", "dark"]) names[theme] = await page.evaluate((theme) => {
+      document.documentElement.setAttribute("data-theme", theme);
+      document.body.classList.remove("s-backdrop");
+      const cx = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d", { willReadFrequently: true });
+      const px = (c) => { cx.clearRect(0, 0, 1, 1); cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); const d = cx.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], Math.round(d[3] / 2.55) / 100]; };
+      const word = document.querySelector("#band .brand .word");
+      /* About is a page of Settings: its name is the same markup under its own class, set here to be measured. */
+      const about = Object.assign(document.createElement("span"), { className: "ab-name", innerHTML: word.innerHTML });
+      about.style.position = "absolute";
+      document.body.appendChild(about);
+      const one = (name) => {
+        const part = name.querySelector(".name-quiet"), twin = name.cloneNode(false);
+        twin.textContent = name.textContent;
+        twin.style.cssText = "position:absolute;visibility:hidden;width:max-content";
+        name.parentNode.appendChild(twin);
+        const out = { text: name.textContent, quiet: part ? part.textContent : "", ink: px(getComputedStyle(name).color),
+          tone: part ? px(getComputedStyle(part).color) : [], w: name.getBoundingClientRect().width, twin: twin.getBoundingClientRect().width };
+        twin.remove();
+        return out;
+      };
+      const out = { band: one(word), about: one(about) };
+      about.remove();
+      return out;
+    }, theme);
+    const said = [];
+    const quietOk = Object.entries(names).every(([theme, n]) => {
+      const bg = (theme === "light" ? light : dark).painted, over = n.band.tone.slice(0, 3).map((v, i) => v * n.band.tone[3] + bg[i] * (1 - n.band.tone[3]));
+      said.push(theme + " " + whiteOn(bg).toFixed(2) + " and " + ((lum(over) + 0.05) / (lum(bg) + 0.05)).toFixed(2) + " to 1, " + n.band.w.toFixed(3) + " px");
+      return [n.band, n.about].every((w) => w.text === "Etiuda Studio" && w.quiet === "Studio" && w.ink[3] === 1 && Math.abs(w.tone[3] - 0.72) <= 0.01
+        && w.tone.slice(0, 3).every((v, i) => Math.abs(v - w.ink[i]) <= 2) && w.w > 0 && Math.abs(w.w - w.twin) <= 1 / 64);
+    });
+    check(quietOk, "bc6 the name's second word stands at 72 per cent of the ink, at no cost in width (" + said.join("; ") + ")", names);
   } finally {
     await Promise.race([browser.close(), new Promise((r) => setTimeout(r, 10000))]);
   }

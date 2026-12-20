@@ -3,7 +3,7 @@
  *     import { readTeam, heldTeam, heldCopy, newTeam, withSealed, withChannel, withDesk, withoutDesk, admit, admitRequest, admitAsked, newEpoch,
  *       withRecovery, openRecovery, recoveryOf, writeTeam, rosterName, revsFile, revFloor } from "./src/team.mjs";
  *
- * ONE PER SHARED FOLDER, BESIDE THE CATALOGS, SIGNED BY THE LEAD'S KEY. The shape, the name and the
+ * ONE PER TEAM, IN THE TEAM'S RELAY MIRROR BESIDE THE CATALOGS, SIGNED BY THE LEAD'S KEY. The shape, the name and the
  * reader are the engine's (catalog-v2.js V2_TEAM_FILE, v2TeamRead, v2TeamSigState, through
  * src/engine.mjs teamRules), so this module writes the file and asks the engine what it says.
  *
@@ -12,7 +12,7 @@
  * carries the team key wrapped to its box (step 12), by the pinned engine's HPKE and binding (src/engine.mjs hpkeRules).
  *
  * A FILE THAT VERIFIES IS WHOLE, NOT THE LEAD'S: its signature holds under the lead key the file
- * names itself, and anybody who can write the share can sign one. So the queue reads no name from
+ * names itself, and anybody who can write the mirror can sign one. So the queue reads no name from
  * it until a team is tied to a key this Studio holds.
  *
  * HELD IS A MARK ON THE OBJECT, NOT IN THE FILE: heldTeam, newTeam and a verb given a held team hand back a held one, and
@@ -20,11 +20,12 @@
  * a team sent to another thread) is not held: read, admit and write in one place.
  *
  * THE FILE'S REVISION AND CHANNEL (board 900, the relay's step 1). writeTeam signs `rev`, one higher than the file it
- * replaces, the team handed in and the floor below, and `channel`, the folder unless withChannel names a relay, whose
- * ring then rides inside the signed file. The floor is the highest rev this Studio has written or held for a team under
+ * replaces, the team handed in and the floor below, and `channel`, the relay withChannel named, whose ring rides inside the
+ * signed file. A file that names no relay is no team file: nothing here reads one (relayOf) and writeTeam signs none. The floor is the highest rev this Studio has written or held for a team under
  * its lead key at that key's highest epoch, kept beside the key file; heldTeam refuses a file below it, a lower rev at
- * the same epoch or an epoch below the floor, which is an older file put back on the share. writeTeam refuses a team handed in
+ * the same epoch or an epoch below the floor, which is an older file put back. writeTeam refuses a team handed in
  * below the floor in the same way, a kept copy included, before anything is signed or written (board 929). */
+import { personName } from "./full-name.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
@@ -36,6 +37,7 @@ import { readWithin, TEAM_READ_MAX } from "./share-read.cjs";
 import { jsonText as json } from "./plain-json.mjs";
 import { hintOf } from "./desk-seat.mjs";
 import { refuse } from "./refusal.mjs";
+import { isDefaultTeamName } from "./team-default.mjs";
 
 const HELD = new WeakSet();
 const hold = t => { HELD.add(t); return t; };
@@ -77,6 +79,13 @@ function teamRank(team) {
   return { epoch: team.epoch, rev };
 }
 
+/* The relay a team names, {kind, rt, url}, by the pinned desk's own teamChannelOf, or null. A file that names none, or any other
+   kind, is not a team file. */
+function relayOf(team) {
+  const c = team ? Engine.teamFileRules().teamChannelOf({ channel: team.channel }) : null;
+  return c && c.kind === "relay" ? c : null;
+}
+
 /* Strictly newer: a higher epoch, or the same epoch and a higher rev. Equal is not newer. */
 function teamAhead(team, cur) {
   if (!cur) return true;
@@ -87,55 +96,18 @@ function teamAhead(team, cur) {
   return a.rev > b.rev;
 }
 
-/* The sibling has to be the same team and the same lead where the canonical file parses as one. */
-function sameTeamLead(team, cur) {
-  if (!cur || !team) return true;
-  if (cur.id && team.id !== cur.id) return false;
-  const cl = cur.lead, tl = team.lead;
-  if (cl && typeof cl === "object" && cl.keyId && cl.public) {
-    if (!tl || tl.keyId !== cl.keyId || tl.public !== cl.public) return false;
-  }
-  return true;
-}
-
-async function readOneTeam(T, text) {
-  const read = T.v2TeamRead(text);
-  const state = read.team ? await T.v2TeamSigState(read.team) : T.states.none;
-  return { team: read.team, problems: read.problems, state, valid: state === T.states.valid };
-}
-
-/** The folder's team file as the engine reads it: `team` null where there is none or it will not
- *  read, `problems` the engine's lines, `state` its signature against its own lead key.
- *  A conflict sibling that is a genuine team file at a higher epoch or rev, under the same team
- *  and lead where the canonical file parses, is the one read. On a relay mirror (the canonical file,
- *  or the sibling, names a relay channel) no sibling is read: a copy set aside there is this Studio's
- *  unsent branch and never the team, as the desk reads only the canonical name. `at` is that file, or the canonical
- *  path where none is taken. A sibling that is not genuine, or lower, stays on disk. A file larger
+/** The team file in `folder`, a team's relay mirror, as the engine reads it: `team` null where there is none, it will not read or it
+ *  names no relay, `problems` the engine's lines, `state` its signature against its own lead key, `at` its path. Only the canonical
+ *  name is read: a copy set aside beside it is this Studio's unsent branch and never the team, as the desk reads it. A file larger
  *  than the desk's team-file cap is left unread, as the pinned shell leaves it. */
 async function readTeam(folder) {
-  const T = Engine.teamRules();
-  const root = path.resolve(String(folder || "."));
-  const at = path.join(root, T.V2_TEAM_FILE);
-  let text = null, thrown = null;
+  const T = Engine.teamRules(), at = teamPath(folder);
+  let text = null;
   try { text = readWithin(at, TEAM_READ_MAX).toString("utf8").replace(/^\uFEFF/, ""); }
-  catch (e) { if (!e || (e.code !== "ENOENT" && e.code !== "EFBIG")) thrown = e; }
-  const canon = await readOneTeam(T, text);
-  const onRelay = (t) => !!t && !!t.channel && typeof t.channel === "object" && t.channel.kind === "relay";
-  let best = { at, team: canon.team, problems: canon.problems, state: canon.state, valid: canon.valid };
-  let names = [];
-  try { names = fs.readdirSync(root); } catch { names = []; }
-  for (const name of (onRelay(canon.team) ? [] : names.filter(n => conflictSiblingName(T.V2_TEAM_FILE, n))).sort()) {
-    const sib = path.join(root, name);
-    let sibText = null;
-    try { sibText = readWithin(sib, TEAM_READ_MAX).toString("utf8").replace(/^\uFEFF/, ""); }
-    catch { continue; }
-    const read = await readOneTeam(T, sibText);
-    if (!read.valid || !read.team || onRelay(read.team)) continue;
-    if (canon.team && !sameTeamLead(read.team, canon.team)) continue;
-    if (teamAhead(read.team, best.team)) best = { at: sib, team: read.team, problems: read.problems, state: read.state, valid: true }; /* plant:f3-team-read */
-  }
-  if (thrown && best.at === at) throw thrown;
-  return { at: best.at, team: best.team, problems: best.problems, state: best.state, valid: best.valid };
+  catch (e) { if (!e || (e.code !== "ENOENT" && e.code !== "EFBIG")) throw e; }
+  const read = T.v2TeamRead(text), team = relayOf(read.team) ? read.team : null;
+  const state = team ? await T.v2TeamSigState(team) : T.states.none;
+  return { at, team, problems: read.problems, state, valid: state === T.states.valid };
 }
 
 /* ---- the revision's floor, beside the key file ------------------------------------------------------------------------ */
@@ -216,7 +188,7 @@ async function forkRevFloor(keyFile, team) {
 
 /** The folder's team as readTeam reads it, held, only where it names the lead key in the key file `o.key` and verifies
  *  under it, and is not below the floor kept for it; otherwise `team` is null and `reason` says why, with `older` where
- *  a lower rev at the floor's epoch, or an epoch below it, was put back. The only way a team on the share becomes one
+ *  a lower rev at the floor's epoch, or an epoch below it, was put back. The only way a team in the mirror becomes one
  *  Studio writes. */
 async function heldTeam(folder, o) {
   const opts = o || {}, key = readKeyFile(opts.key);
@@ -232,7 +204,7 @@ async function heldTeam(folder, o) {
     + (t.epoch < floor.epoch
       ? "key number " + t.epoch + ", below " + floor.epoch + " at rev " + rev
       : "rev " + rev + ", below " + floor.rev + " at key number " + t.epoch)
-    + "), so it was put back on the share and nothing in it is used";
+    + "), so it was put back and nothing in it is used";
   if (!reason) {
     try { raiseRevFloor(opts.key, t); } catch { /* a floor that cannot be written leaves the read as it was */ }
   }
@@ -257,6 +229,12 @@ function teamNameRefusal(name) {
 }
 function teamNameOf(team) {
   try { return team && Engine.teamNameRules().v2TeamNameWhy(team.name) === "" ? team.name : ""; } catch { return ""; }
+}
+/** The name the licence service is given of `team`, led by `person` (the account's full name): the one its leader gave it, or "" where it has none or
+ *  only a default for that leader, which the service never holds. */
+function teamNameTold(team, person) {
+  const name = teamNameOf(team);
+  return name && isDefaultTeamName(name, person, Engine.polishRules().plGenitive) ? "" : name; /* plant:team-name-told */
 }
 
 /** A new team for these catalogs, led by this key: the first epoch, nobody met, unsealed unless `o.sealed` and
@@ -302,8 +280,7 @@ function adoptedFromOf(from) {
   return /^k-[0-9a-f]{16}$/.test(desk) && /^[0-9a-f]{64}$/.test(original) ? { desk, original } : null;
 }
 
-/** The held team listing `catalog` among its catalogs, and, where the team carries a ring inside its signed file (always on the
- *  relay), with `entry`, the lead's ring entry for that catalog, merged in as addToRing merges: an entry already there is kept,
+/** The held team listing `catalog` among its catalogs, and, where the team carries a ring inside its signed file, with `entry`, the lead's ring entry for that catalog, merged in as addToRing merges: an entry already there is kept,
  *  and the same key id under another public key for that catalog is refused. Nothing is written (board 962 stage 5, chooseTeam). */
 function withCatalog(team, catalog, entry, adopted) {
   if (!isHeld(team)) throw new Error(NOT_HELD + "; nothing changed");
@@ -352,43 +329,66 @@ function withSignin(team, hint) {
   return hold(out);
 }
 
-/* The channel a team names, as a desk reads it, by the pinned desk's own teamChannelOf (board 900; this and revOf restated
-   it until the pin carried it): absent is the folder, and a relay is named by its relay team id, 32 lower-case hex
-   characters, and an https address. Anything the desk would not heed is refused. */
+/* The channel a team is written with, which a desk heeds (relayOf), or a refusal. */
 function channelOf(team) {
-  const c = Engine.teamFileRules().teamChannelOf({ channel: team.channel });
+  const c = relayOf(team);
   if (c) return c;
-  throw new Error("a team's channel is the folder, or a relay named by its relay team id and an https address; nothing was written");
+  throw new Error("a team's channel is named by the team's id on the server and an https address; nothing was written");
 }
 const ringDoc = g => !!g && typeof g === "object" && !Array.isArray(g) && g.kind === RING_KIND && +g.format === RING_FORMAT
   && Array.isArray(g.keys);
 
-/** The held team on `channel`, {kind: "folder"} or {kind: "relay", rt, url}. On the relay `ring`, a ring document, rides
- *  inside the signed file and the desks read no ring beside it; where none is given the team's own is kept. A folder team
- *  may embed its ring too. Nothing is written. */
+/** AN EDIT MADE AGAIN ON THE FILE THAT STANDS. Two computers of one leader changed the team file at once and one file was passed over:
+ *  `base` the file both held, `lost` the one passed over, `team` the held one that stands. {team, both}: `team` with every change `lost`
+ *  made since `base`, or null where there is none to make; `both` each thing the two changed differently, {what, lost, id of a member}, where what stands
+ *  is left. A desk let in goes back only while the key number is `base`'s: past it someone was taken off, and that may be the desk.
+ *  Removals are the shell's own waiting list, never this. Nothing is written. */
+function editsAgain(base, lost, team) {
+  if (!isHeld(team)) throw new Error(NOT_HELD + "; nothing changed");
+  const canon = Engine.relayRules().channel.canon, same = (a, b) => canon(a === undefined ? null : a) === canon(b === undefined ? null : b);
+  const out = JSON.parse(JSON.stringify(team)), both = [], copy = (v) => JSON.parse(JSON.stringify(v));
+  if (!base || !lost || [base, lost].some((t) => t.id !== team.id || !t.lead || t.lead.public !== team.lead.public)) return { team: null, both };
+  for (const what of ["name", "sealed", "exportsSealed", "sharing", "signin"]) {
+    if (same(lost[what], base[what]) || same(lost[what], team[what])) continue;
+    if (!same(team[what], base[what])) { both.push({ what, lost: what === "name" ? String(lost.name || "") : "" }); continue; } /* plant:edit-both */
+    if (lost[what] === undefined) delete out[what]; else out[what] = copy(lost[what]);
+  }
+  /* Lists, entry by entry: what `lost` added is added, and what it took off is taken off. */
+  const list = (of, key) => {
+    const at = (t) => new Map((of(t) || []).map((x) => [key(x), x])), b = at(base), l = at(lost), now = at(out);
+    return Array.from(now.values()).filter((x) => l.has(key(x)) || !b.has(key(x))).concat(Array.from(l.values()).filter((x) => !b.has(key(x)) && !now.has(key(x))).map(copy));
+  };
+  out.catalogs = list((t) => t.catalogs, String); /* plant:edit-catalogs */
+  const listed = (x) => out.catalogs.indexOf(String(x.catalog)) >= 0;
+  if (ringDoc(out.ring)) out.ring.keys = list((t) => t.ring && t.ring.keys, (k) => [k.catalog, k.keyId, k.public].join(" ")).filter(listed);
+  const adopted = list((t) => t.adopted, (a) => String(a.catalog)).filter(listed);
+  if (adopted.length) out.adopted = adopted; else delete out.adopted;
+  /* A member's name, which each computer fills in by itself, is nobody's edit: the standing one holds, and one side's alone is kept. */
+  const idOf = (e) => e.desk.id, bare = (e) => Object.assign({}, e, { wrap: undefined }), find = (t, id) => (t.roster || []).find((e) => idOf(e) === id);
+  for (let e of lost.roster || []) {
+    let was = find(base, idOf(e)); const i = out.roster.findIndex((x) => idOf(x) === idOf(e)); let now = out.roster[i];
+    if (!was && !now && team.epoch === base.epoch && lost.epoch === base.epoch) out.roster.push(copy(e)); /* plant:edit-desk */
+    if (was && now) {
+      const name = same(now.name, was.name) ? e.name : now.name, as = (x) => Object.assign({}, x, { name });
+      if (!same(now.name, name)) out.roster[i] = copy(as(now));
+      e = as(e); was = as(was); now = as(now);
+    }
+    if (!was || !now || same(bare(e), bare(was)) || same(bare(e), bare(now))) continue;
+    if (!same(bare(now), bare(was)) || e.desk.box !== now.desk.box) both.push({ what: "member", lost: "", id: idOf(e) });
+    else out.roster[i] = Object.assign(copy(e), now.wrap ? { wrap: now.wrap } : {});
+  }
+  return { team: same(out, team) ? null : hold(out), both };
+}
+
+/** The held team on `channel`, {kind: "relay", rt, url}, with `ring`, a ring document, inside the signed file, where the desks read
+ *  it and no ring beside it; where none is given the team's own is kept. Nothing is written. */
 function withChannel(team, channel, ring) {
   if (!isHeld(team)) throw new Error(NOT_HELD + "; nothing changed");
   const out = JSON.parse(JSON.stringify(team));
   out.channel = channelOf({ channel: channel == null ? undefined : JSON.parse(JSON.stringify(channel)) });
   const g = ring === undefined ? out.ring : ring;
-  if (out.channel.kind === "relay") {
-    if (!ringDoc(g)) throw new Error("a team on the relay carries its ring inside the signed file, and no ring was given; nothing changed");
-    out.ring = JSON.parse(JSON.stringify(g));
-  } else if (ringDoc(ring)) { /* plant:folder-with-channel-ring */
-    out.ring = JSON.parse(JSON.stringify(ring));
-  } else {
-    delete out.ring;
-  }
-  return hold(out);
-}
-
-/** The held team with `ring`, a ring document, embedded inside it; null deletes the embedded ring. Nothing is written. */
-function withRing(team, ring) {
-  if (!isHeld(team)) throw new Error(NOT_HELD + "; nothing changed");
-  const out = JSON.parse(JSON.stringify(team));
-  if (ring == null) delete out.ring;
-  else if (ringDoc(ring)) out.ring = JSON.parse(JSON.stringify(ring)); /* plant:folder-with-ring */
-  else throw new Error("the ring must be a ring document; nothing changed");
+  if (!ringDoc(g)) throw new Error("a team on the server carries its ring inside the signed file, and no ring was given; nothing changed");
+  out.ring = JSON.parse(JSON.stringify(g));
   return hold(out);
 }
 
@@ -412,12 +412,12 @@ function withSharing(team, on) {
 }
 
 /** A team document this Studio kept, held where it names the lead key in the key file `o.key` and verifies under it, as
- *  heldTeam takes one from the share; otherwise `team` is null and `reason` says why. */
+ *  heldTeam takes one from the mirror; otherwise `team` is null and `reason` says why. */
 async function heldCopy(doc, o) {
   const opts = o || {}, key = readKeyFile(opts.key), T = Engine.teamRules();
   if (!key) throw new Error("no signing key file at " + path.resolve(String(opts.key || "")));
   const read = T.v2TeamRead(doc == null ? null : JSON.stringify(doc)), t = read.team;
-  const reason = !t ? "this copy is not a team file the engine reads whole"
+  const reason = !relayOf(t) ? "this copy is not a team file the engine reads whole"
     : !t.lead || t.lead.keyId !== key.keyId || t.lead.public !== key.public ? "this copy names another lead key than this Studio's"
     : await T.v2TeamSigState(t) !== T.states.valid ? "this copy's signature does not verify under its lead key" : "";
   return { team: reason ? null : hold(t), reason };
@@ -480,10 +480,24 @@ function withHandover(team, step, newLead) {
    Desks and Studios join by the same doors, and any other word is not carried. */
 const KINDS = ["desk", "studio"];
 
+/** The held team with each desk in `names` ({desk id: its person's full name}) under that name on its roster, or null where nothing changes.
+ *  `fill` names only a desk that has no name there yet. A desk not on the roster is passed over, so a person taken off takes the name along. */
+function withFullNames(team, names, fill) {
+  if (!isHeld(team)) throw new Error(NOT_HELD + "; nothing changed");
+  const out = JSON.parse(JSON.stringify(team)), by = names && typeof names === "object" ? names : {};
+  let moved = false;
+  for (const e of out.roster || []) {
+    const id = e && e.desk ? String(e.desk.id) : "", name = Object.prototype.hasOwnProperty.call(by, id) ? personName(by[id]) : "";
+    if (!name || e.name === name || (fill && personName(e.name))) continue;
+    e.name = name; moved = true;
+  }
+  return moved ? hold(out) : null;
+}
+
 function placeDesk(team, desk, name, rekey) {
   const out = JSON.parse(JSON.stringify(team));
   const block = { id: String(desk.id), key: String(desk.key), box: String(desk.box) };
-  if (typeof desk.name === "string" && desk.name) block.name = desk.name;
+  if (personName(desk.name)) block.name = desk.name;
   if (typeof desk.kind === "string" && KINDS.indexOf(desk.kind) >= 0) block.kind = desk.kind;
   const entry = { desk: block };
   if (String(name || "").trim()) entry.name = String(name).trim();
@@ -633,8 +647,8 @@ async function writeTeam(folder, team, o) {
   if (!team || !team.lead || read.keyId !== team.lead.keyId || read.public !== team.lead.public)
     throw new Error("the team file is the team leader's, and this key is not the one it names; nothing was written");
   if (!isHeld(team)) throw new Error(NOT_HELD + "; nothing was written");
-  /* THE FLOOR HOLDS FOR EVERY TEAM HANDED IN, WHEREVER IT CAME FROM (board 929): heldTeam guards the share's file, but a team
-     this Studio kept and put back where the share's file has gone never passed it, and was signed again at its older epoch
+  /* THE FLOOR HOLDS FOR EVERY TEAM HANDED IN, WHEREVER IT CAME FROM (board 929): heldTeam guards the mirror's file, but a team
+     this Studio kept and put back where the mirror's file has gone never passed it, and was signed again at its older epoch
      under a fresh rev, listing a desk removed since. A team below the floor kept for it, an epoch below the floor's or a rev
      below it at the floor's epoch, is refused before anything is signed or written, with `older` set for the caller to say.
      A team at the floor's rev is the one this Studio last wrote or held, and signs the next rev as ever. */
@@ -643,6 +657,10 @@ async function writeTeam(folder, team, o) {
      moved it on since the caller read it, and signing the caller's copy would undo that writer's change under a fresh rev. So it
      is refused before the floor is asked, with `stale` set and nothing written, and the caller reads the file again. A writer
      outside the lock is what this catches: another computer of the lead, or a sync landing the relay's newer file. */
+  if (landing && landing.at !== "last") { const land = landing.fn; landing = null; await land(folder); }
+  /* The bytes the check below judges, taken in the same turn as readTeam takes them, or `o.was`, the bytes the caller read its team
+     from: the write replaces only these. */
+  const seen = Buffer.isBuffer(opts.was) ? opts.was : bytesHere(teamPath(folder));
   let there = null;
   try { const r = await readTeam(folder); if (r.team && r.valid && r.team.id === team.id && r.team.lead && r.team.lead.public === team.lead.public) there = r.team; }
   catch (e) {
@@ -653,6 +671,11 @@ async function writeTeam(folder, team, o) {
   if (there && teamRank(team) && teamAhead(there, team)) /* plant:stale-team */
     throw Object.assign(new Error("the team file at " + path.resolve(String(folder || ".")) + " moved on since it was read (rev " + revOf(there)
       + " at key number " + there.epoch + "), so this older copy was not signed; nothing was written"), { stale: true });
+  /* An epoch move keeps the rev it was read at: a file at a lower epoch with a higher rev was written since that read. */
+  const rt = teamRank(team), rthere = there && teamRank(there);
+  if (rt && rthere && rthere.epoch < rt.epoch && rthere.rev > rt.rev) throw staleSince(folder); /* plant:stale-team-epoch */
+  /* A file changed since the caller's read is another writer's, said as stale before the floor is asked, so the caller reads again. */
+  if (!sameBytes(bytesHere(teamPath(folder)), seen)) throw staleSince(folder); /* plant:stale-team-early */
   const floor = revFloor(opts.key, team.id, team.lead.public), had = revOf(team);
   if (floor && (team.epoch < floor.epoch || (had !== null && team.epoch === floor.epoch && had < floor.rev))) /* plant:tr2i */
     throw Object.assign(new Error("this team is older than one this Studio has already seen for team " + team.id + " ("
@@ -669,11 +692,7 @@ async function writeTeam(folder, team, o) {
   /* plant:stats-box-named */
   doc.lead.stats = statsBoxOf(open).public;
   doc.channel = channelOf(doc);
-  if (doc.channel.kind === "relay") {
-    if (!ringDoc(doc.ring)) throw new Error("a team on the relay carries its ring inside the signed file, and this one has none; nothing was written");
-  } else if (!ringDoc(doc.ring)) { /* plant:folder-write-team-ring */
-    delete doc.ring;
-  }
+  if (!ringDoc(doc.ring)) throw new Error("a team on the server carries its ring inside the signed file, and this one has none; nothing was written");
   doc.rev = await nextRev(folder, doc, opts.key);
   const signed = await signDocument(doc, { privateKey: open.privateKey, keyId: open.keyId });
   const back = T.v2TeamRead(JSON.stringify(signed));
@@ -681,9 +700,32 @@ async function writeTeam(folder, team, o) {
     throw new Error("the engine does not read this team file whole, so nothing was written: "
       + JSON.stringify(back.problems));
   const at = teamPath(folder);
+  if (landing && landing.at === "last") { const land = landing.fn; landing = null; await land(folder); }
+  /* ANOTHER WRITER LANDED ACROSS AN AWAIT ABOVE (a sync taking the relay's newer file in): signing over it would undo that change
+     under a fresh rev, or fork the team at the same rev. Nothing awaits between this read and the write, which closes the gap inside
+     one Studio only: the team lock (the shell's teamAct) is one process's, and the relay's sync takes none, so another Studio on the
+     same folder can still land between them. What keeps both changes is the caller's fresh read and second try on `stale`. */
+  if (!sameBytes(bytesHere(at), seen)) /* plant:stale-team-landed */
+    throw staleSince(folder);
   writeWhole(at, json(signed));
   try { raiseRevFloor(opts.key, signed); } catch { /* the file is written; heldTeam raises the floor at its next read */ }
   return { at, team: hold(signed) };
+}
+
+/* A gate's hook only, never set by the shell: `fn(folder)` runs once in the next writeTeam, standing for another writer whose newer
+   file lands after the caller read the team: at its start, or with `at` "last" after its signing, just before its last look. */
+let landing = null;
+function landBeforeNextWrite(fn, at) { landing = typeof fn === "function" ? { fn, at: at === "last" ? "last" : "start" } : null; }
+
+/* The team file's bytes as they stand, null where there is none, or "unread". */
+function bytesHere(at) {
+  try { return fs.readFileSync(at); } catch (e) { return e && e.code === "ENOENT" ? null : "unread"; }
+}
+function staleSince(folder) {
+  return Object.assign(new Error("the team file at " + path.resolve(String(folder || ".")) + " moved on since it was read, so this copy was not signed over it; nothing was written"), { stale: true });
+}
+function sameBytes(a, b) {
+  return Buffer.isBuffer(a) && Buffer.isBuffer(b) ? a.equals(b) : a === b && a !== "unread";
 }
 
 /* One higher than the team file at the folder where it is this team's under this lead key, than the team handed in, and
@@ -714,5 +756,5 @@ function rosterName(team, deskId) {
   return null;
 }
 
-export { teamPath, readTeam, heldTeam, heldCopy, newTeam, withName, teamNameOf, TEAM_NAME_SAID, withSealed, withCatalog, withoutCatalog, withExportsSealed, withSharing, withSignin, withChannel, withRing, withDesk, withoutDesk, withHandover, admit, admitRequest, admitAsked, newEpoch, withRecovery, openRecovery, recoveryOf,
-  writeTeam, rosterName, revsFile, revFloor, raiseRevFloor, forkRevFloor, conflictSiblingName };
+export { teamPath, readTeam, heldTeam, heldCopy, newTeam, withName, teamNameOf, teamNameTold, TEAM_NAME_SAID, withSealed, withCatalog, withoutCatalog, withExportsSealed, withSharing, withSignin, editsAgain, withChannel, relayOf, withDesk, withFullNames, withoutDesk, withHandover, admit, admitRequest, admitAsked, newEpoch, withRecovery, openRecovery, recoveryOf,
+  writeTeam, landBeforeNextWrite, rosterName, revsFile, revFloor, raiseRevFloor, forkRevFloor, conflictSiblingName };

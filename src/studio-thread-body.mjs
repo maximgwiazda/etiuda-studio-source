@@ -3,7 +3,7 @@ import { parentPort } from "node:worker_threads";
 import { createRequire } from "node:module";
 import * as S from "./studio.mjs";
 
-const { CARRIED } = createRequire(import.meta.url)("./studio-thread.cjs");
+const { CARRIED, READS } = createRequire(import.meta.url)("./studio-thread.cjs");
 
 function faultOf(e) {
   if (!e || typeof e !== "object") return { message: String(e) };
@@ -27,8 +27,7 @@ async function answer(m) {
 /* A VERB THAT WRITES WAITS FOR THE ONE BEFORE IT; THE LONG READS DO NOT. The inbox's listing, the
    desks' statistics and a catalog's review count (the listing, the checks and the drafts' file,
    read and never written) look and never write, and a save asked for while one of them reads a
-   share runs at its next pause rather than after it. */
-const READS = new Set(["listProposals", "reviewCounts", "statsFor", "readAllTeams"]);
+   share runs at its next pause rather than after it (READS, src/studio-thread.cjs). */
 let queue = Promise.resolve();
 parentPort.on("message", (m) => {
   if (READS.has(m.verb)) answer(m);

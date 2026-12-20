@@ -7,8 +7,7 @@
  * (src/team-store.mjs keepRelay), and the same channel layer the desk runs, the pinned engine's shell/relay/channel.cjs,
  * keeps it in step with the relay while Studio runs: what Studio writes in its own place there goes out sealed under the
  * team key and signed by the lead's key, and what the desks write in their own places comes in judged by the signed team
- * file alone. Every reader and writer above it works on the mirror as on a share, so nothing above the layer changes for a
- * team on the relay, and nothing at all for a team on a folder.
+ * file alone. Every reader and writer above it works on the mirror as on any folder, so nothing above the layer knows the relay.
  *
  * WHAT THE LEAD ALONE DOES, beside the layer, each a call the lead's key signs over the relay's own bytes (relay/core.cjs):
  * making the team's space; enrolling the roster's desks, the list replacing the last, so a desk taken off is withdrawn by
@@ -27,7 +26,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import * as Engine from "./engine.mjs";
 import * as Store from "./team-store.mjs";
-import { heldTeam, withChannel, withoutDesk, writeTeam } from "./team.mjs";
+import { editsAgain, heldTeam, relayOf, withChannel, withoutDesk, writeTeam } from "./team.mjs";
 import { readKeyFile, unlockKey, openLeadBox, keyIdFor, signatureHolds } from "./sign.mjs";
 import { RING_FILE, ringPath } from "./ring.mjs";
 import { writeWhole } from "./whole-write.cjs";
@@ -113,10 +112,33 @@ async function get(request, url, headers) {
   try { body = JSON.parse(Buffer.from(res && res.bytes ? res.bytes : []).toString("utf8")); } catch { body = null; }
   return { status: res ? res.status : 0, json: body };
 }
+/* A server not yet changed answers in sentences that name the relay. Said by the refusal's reason code, so the page and the log
+   never show the word; a sentence that does not name it is shown as it arrives, and one that does, for a code not here, is
+   replaced by the answer's status. The wire, the codes and what is compared are untouched. */
+const SERVER_SAID = Object.freeze({
+  "no-hello": "The server serves a team only after a signed hello.",
+  "blob-size": "That file is larger than the server accepts.",
+  "recipient-full": "That desk already has as many items waiting as the server holds.",
+  "team-size": "The team has reached the space the server keeps.",
+  "team-count": "This signing key already holds as many teams as the server allows.",
+  "rate": "That many uploads in a minute is more than the server accepts.",
+  "missing": "The server has no such file.",
+  "bad-grant": "That team needs a valid grant, so the server did not make it.",
+  "team-lapsed": "This team's licence is waiting for its renewal, so that was not done.",
+  "revoked": "That grant was signed by a revoked key, so the server did not take it.",
+  "seat-lapsed": "This desk's seat needs a current certificate, so the server did not open a session.",
+  "fault": "The server could not answer that.",
+  "unavailable": "The server could not answer that.",
+});
+function saidOf(said, reason, status) {
+  if (typeof said !== "string") return "The server answered " + status + ".";
+  if (!/relay|przeka[zź]ni/i.test(said)) return said;
+  return Object.prototype.hasOwnProperty.call(SERVER_SAID, reason) ? SERVER_SAID[reason] : "The server answered " + status + ".";
+}
 function refusedOf(r) {
   const j = r && r.json;
-  const out = { ok: false, reason: j && typeof j.error === "string" ? j.error : "status-" + (r ? r.status : 0),
-    said: j && typeof j.said === "string" ? j.said : "The relay answered " + (r ? r.status : 0) + "." };
+  const reason = j && typeof j.error === "string" ? j.error : "status-" + (r ? r.status : 0);
+  const out = { ok: false, reason, said: saidOf(j ? j.said : null, reason, r ? r.status : 0) };
   /* The desks a withdrawn refusal names, for the line that says which could not be taken off. */
   if (j && Array.isArray(j.desks)) out.desks = j.desks.filter((x) => typeof x === "string" && /^[A-Za-z0-9-]{1,64}$/.test(x)).slice(0, 16);
   return out;
@@ -194,15 +216,14 @@ function seatAskedAgain(d, team, r) {
  * it holds for and whether the licence is paid (tools/sign.mjs grant makes one). Studio keeps it in relay-grant.json in the folder
  * its signing key sits in, and judges it with the pinned relay's own grantOk before any request is made, so a lead without one
  * sends nothing and is told so at the place it chooses the relay (shell/main.js studio:team-new). Only a leg names other roots
- * than the pinned constant, through `roots`; production code passes none. Each refusal is the copywriter's, with no shared
- * folder offered in its place now that folder teams are gone. */
+ * than the pinned constant, through `roots`; production code passes none. Each refusal is the copywriter's. */
 const GRANT_SAID = {
   nokey: "This Studio cannot sign yet. Sign in again to restore signing.",
   none: "This Studio has no licence. Sign in under Account to use a licence or start a trial.",
-  ended: "The licence for the Etiuda relay ended on {DATE}.",
-  lead: "The licence for the Etiuda relay names a different signing key from this Studio's, as happens when the key is made again after the licence was issued.",
-  future: "This computer's clock reads a time before the licence for the Etiuda relay begins; once the clock is right, the licence holds.",
-  other: "The licence file for the Etiuda relay is damaged, or was not issued by Etiuda.",
+  ended: "The licence ended on {DATE}.",
+  lead: "The licence names a different signing key from this Studio's, as happens when the key is made again after the licence was issued.",
+  future: "This computer's clock reads a time before the licence begins; once the clock is right, the licence holds.",
+  other: "The licence file is damaged, or was not issued by Etiuda.",
 };
 const NO_GRANT_SAID = GRANT_SAID.none;
 
@@ -243,7 +264,7 @@ function grantRefusal(grant, leadPub, now, roots, revoked) {
  *  asking again is answered as made. */
 async function relaySpace(o) {
   const C = Engine.relayRules().core;
-  if (!RT_RE.test(String(o.rt))) throw new Error("a relay team id is 32 lower-case hex characters");
+  if (!RT_RE.test(String(o.rt))) throw new Error("a team's id on the server is 32 lower-case hex characters");
   const no = grantRefusal(o.grant, o.open.public, o.t, o.roots, o.revokedKeys || o.revoked); /* plant:g3-judge */
   if (no) return no;
   const r = await post(o.request, base(o.url) + "/teams", withLeadSeat(o, { rt: o.rt, lead: { keyId: o.open.keyId, pub: o.open.public }, t: o.t, grant: o.grant,
@@ -279,18 +300,23 @@ function lapseOfHeader(v) {
 }
 
 /** Whether `grant` is owed to the relay for the kept relay team `t` (relayTeams' row): it ends later than the grant the relay last
- *  took, or as late and paid where that one was not, or as late from the same key, issued later and moving what the relay acts on,
- *  or later than the end the relay last told; and for a team whose last grant was never kept, as one made before this was kept, it
+ *  took by the step (movesOn), or as late and paid where that one was not, or as late from the same key, issued later and moving what the relay acts on,
+ *  or later by the step than the end the relay last told; and for a team whose last grant was never kept, as one made before this was kept, it
  *  is owed once. A grant that ends no later, signed by another key, is not owed here, since the relay refuses a grant that does not
  *  move its team on from a key other than the one in force (its renew). A signer the relay has answered revoked is posted by that
  *  path, not by this. */
+/* A grant moves the relay on only by GRANT_STEP_MS or more, so the hourly quiet check posts about twice a day; where what the relay holds
+   ends within the step (grant.issued being the service's now), any later end is posted. */
+const GRANT_STEP_MS = 12 * 60 * 60 * 1000;
+const movesOn = (from, grant) => grant.until > from && (grant.until - from >= GRANT_STEP_MS || !Number.isSafeInteger(grant.issued)
+  || from - grant.issued <= GRANT_STEP_MS); /* plant:g2s-grant-step */
 function owesGrant(t, grant) {
   if (!grant || typeof grant !== "object" || !Number.isSafeInteger(grant.until)) return false;
   /* A grant the relay refused as another lead's (a key made again) waits until the held grant names another key. */
   if (t && t.refusedLead && grant.lead === t.refusedLead) return false; /* plant:g2s-lead-hold */
   const g = t && t.granted, l = t && t.lapse;
   if (!g) return true; /* plant:g2s-unknown */
-  if (grant.until > g.until) return true; /* plant:g2s-later */
+  if (movesOn(g.until, grant)) return true; /* plant:g2s-later */
   if (grant.until === g.until && grant.paid === true && g.paid !== true) return true;
   /* The same end from the key the relay last took, issued later, where its freed list, seats or licence moved (a desk freed on a
      trial); a record kept before the issue was kept is owed once, and that post records it. A row saved before its grantKey was
@@ -299,7 +325,7 @@ function owesGrant(t, grant) {
   const lastKey = t.grantKey ? String(t.grantKey) : grantKeyOf(grant);
   if (grant.until === g.until && grantKeyOf(grant) === lastKey && Number.isSafeInteger(grant.issued)
     && (g.issued == null || (grant.issued > g.issued && Store.grantNews(grant) !== g.news))) return true; /* plant:g2s-reissued */
-  return !!l && Number.isSafeInteger(l.until) && l.until < grant.until; /* plant:g2s-told */
+  return !!l && Number.isSafeInteger(l.until) && movesOn(l.until, grant); /* plant:g2s-told */
 }
 
 /* The relay renews a team only for the key it was made with. A key made again holds a licence, and a grant, for itself alone; the
@@ -314,13 +340,13 @@ const LICENCE_HELD_SAID = "The team keeps working on its paid licence until the 
 /* The relay's answers to a lead's own create that mean another key holds the team's id; every other refusal is tried again.
    swept-other-lead is the swept id kept for its own lead. not-enrolled is a live team row under another lead. */
 const TAKEN_REASONS = ["not-enrolled", "swept-other-lead"]; /* plant:rr-swept-other */
-const TAKEN_SAID = "The licence is renewed, but the team could not be restored to Etiuda's service. Start a new team and invite its team members again.";
+const TAKEN_SAID = "This team is no longer on Etiuda's service. If you ended it on another computer, end it here too. Otherwise, start a new team and invite its members again.";
 /* A first create refused because another key holds the id: the copywriter's words (ui/lang.js). */
 const TAKEN_SAID_FIRST = "This team could not be set up. Start a new team and invite its team members.";
 /* The copywriter's words */
 const FIRST_UNREAD_SAID = "This team was made on another computer. Sign in again to work with it here, or select Start a new team here on the Team screen and invite its team members again.";
 /* One lead key holds at most 25 live teams. The relay answers the create with this reason, and the press says so. */
-const TEAM_COUNT_SAID = "This team was not made: this Studio already leads 25 teams, the most allowed. A place frees when an ended team's copy is deleted, or write to us through etiuda.dev.";
+const TEAM_COUNT_SAID = "This team was not made: this Studio already leads 25 teams, the most allowed. A place opens when an ended team's copy is deleted, or write to us through etiuda.dev.";
 /* The relay refused a grant, or a hello or a session standing on one, because its service key is on the root's revoked list.
    Two sentences (ui/lang.js): REVOKED_SAID while a new licence is being fetched, REVOKED_NONE once that fetch has finished
    without a grant the relay accepts. The cover follows the row. */
@@ -333,13 +359,17 @@ const REVOKED_RETRY_MS = 5 * 60 * 1000;
 function teamFileText(folder) {
   return readWithin(path.join(path.resolve(String(folder || "")), Engine.teamRules().V2_TEAM_FILE), TEAM_READ_MAX).toString("utf8");
 }
+/* The team that file holds, or null where there is none that reads and names a relay. */
+function teamInMirror(folder) {
+  let text = null;
+  try { text = teamFileText(folder); } catch { return null; }
+  const t = Engine.teamRules().v2TeamRead(String(text).replace(/^\uFEFF/, "")).team;
+  return relayOf(t) ? t : null;
+}
 
 /** The public half of the lead the team file in the mirror names, or "" where there is none that reads. */
 function mirrorLead(folder) {
-  let text = null;
-  try { text = teamFileText(folder); } catch { return ""; }
-  const read = Engine.teamRules().v2TeamRead(String(text).replace(/^\uFEFF/, ""));
-  const pub = read && read.team && read.team.lead ? String(read.team.lead.public || "") : "";
+  const t = teamInMirror(folder), pub = t && t.lead ? String(t.lead.public || "") : "";
   return /^[0-9a-f]{64}$/.test(pub) ? pub : "";
 }
 
@@ -352,17 +382,17 @@ async function renewGrant(o) {
 }
 
 /* Copywriter's words for relay refusals at the handover step, 2026-10-29. */
-const HANDOVER_GONE_SAID = "The relay no longer keeps this team, as its licence has ended, so it was not handed over and nothing changed. To go on with the new key, sign in with an account that holds a licence, from the Menu, under Settings, then Account, and start a new team here on the Team screen.";
+const HANDOVER_GONE_SAID = "The team's licence has ended and Etiuda's servers no longer keep the team, so it was not handed over and nothing changed. To go on with the new key, sign in with an account that holds a licence, from the Menu, under Settings, then Account, and start a new team here on the Team screen.";
 const HANDOVER_NOGRANT_SAID = "The handover did not complete, as no licence was issued for it. Sign in again under Account, then try again.";
-const HANDOVER_COUNT_SAID = "The new signing key already leads 25 teams on the relay, the most it may, so this team was not handed over and stays as it was, under the old key. A place frees when the relay deletes a team's copy after its licence ends, or write to us through etiuda.dev.";
+const HANDOVER_COUNT_SAID = "The new signing key already leads 25 teams, the most it may, so this team was not handed over and stays as it was, under the old key. A place opens when a team's copy is deleted from Etiuda's servers after its licence ends, or write to us through etiuda.dev.";
 const HANDOVER_CATCHALL_SAID = "The handover did not complete. Try again shortly.";
 /* The copywriter's words: placeholder for the handover line with no backup-restore wording. */
 const HANDOVER_OLD_KEY_SAID = "The team's handover is not complete. Its last step needs the computer that led the team before.";
 
-/* A relay handover parked after the relay has taken the lead still needs the old signing key to sign the team file.
-   The record names that need, and the Desks screen is given one line. Anything earlier, or a folder handover, is left alone. */
+/* A handover parked after the relay has taken the lead still needs the old signing key to sign the team file.
+   The record names that need, and the Desks screen is given one line. Anything earlier is left alone. */
 function handoverNeedsOldKey(ho) {
-  if (!ho || ho.kind !== "relay" || ho.step !== "(iii)") return null;
+  if (!ho || ho.step !== "(iii)") return null;
   return {
     handover: Object.assign({}, ho, { needs: "the old signing key, to sign the team file" }),
     said: HANDOVER_OLD_KEY_SAID,
@@ -373,7 +403,7 @@ function handoverNeedsOldKey(ho) {
  *  Signed by the old lead's key over leadBytes. {ok: true, lead, lapse} on success, or a refusal with the copywriter's exact words. */
 async function handoverLead(o) {
   const C = Engine.relayRules().core;
-  if (!RT_RE.test(String(o.rt))) throw new Error("a relay team id is 32 lower-case hex characters");
+  if (!RT_RE.test(String(o.rt))) throw new Error("a team's id on the server is 32 lower-case hex characters");
   const bytes = C.leadBytes(o.rt, String(o.newKeyId), String(o.newPub), o.t);
   const sig = signHex(o.oldOpen, bytes); /* plant:relay-lead-move */
   let r = null;
@@ -425,6 +455,16 @@ function lapseStep(lapse, now) {
   }
   if (state === "working" && !(Number.isSafeInteger(l.until) && now >= l.until)) return null; /* plant:g2s-inside */
   return { step: state === "working" ? "grace" : state, until: l.until, readOnly: l.readOnly, swept: l.swept };
+}
+
+/** Whether a team (a row of relayTeams) is gone from the relay for good, and why where this Studio knows: null, or {first, why}, `first` true
+ *  where its first create was refused, `why` "ended" where the licence service said so, "swept" where its sweep day had passed, else "". Gone
+ *  is a place the relay refuses this key, or a team the relay knew and knows no more before its sweep day. */
+function goneFromRelay(row, now) {
+  const l = row && row.lapse;
+  if (!row || !(row.taken || (!row.revoked && l && l.state === "ended"))) return null; /* plant:gone-ended */
+  return { first: row.taken === true && row.takenFirst === true,
+    why: row.serviceEnded ? "ended" : row.taken && l && Number.isSafeInteger(l.swept) && now >= l.swept ? "swept" : "" }; /* plant:gone-why */
 }
 
 /** The devices the relay is to enrol for a signed team file: each desk its roster names whose id is its key's branch id, by
@@ -644,7 +684,8 @@ function servedMeta(res) {
 /** The channel layer over a led team's mirror, as the desk's shell makes its own: `o` {rt, url, mirror, team, lead {keyId,
  *  public}, open() the signing key opened or null, agree(box), keyFor(epoch), sealEpoch(), request, connect, say, onTeam, clock,
  *  watch, pollMs, onAsked(writer, {id, epoch, counter, door})}, `door` the id the relay served for a door request. `onAsked` is
- *  told each request a desk sent at the door that carries that desk's own signature (signedBy). Its record sits beside the mirror (<mirror>.json), so the floors survive a restart. */
+ *  told each request a desk sent at the door that carries that desk's own signature (signedBy), and `onRoot(meta, bytes)` each file of the
+ *  lead's own at the root, as the relay served it. Its record sits beside the mirror (<mirror>.json), so the floors survive a restart. */
 function leadChannel(o) {
   const C = Engine.relayRules().channel;
   const note = { seen: [], on: false };
@@ -663,6 +704,7 @@ function leadChannel(o) {
       } else if (/\/b\/[0-9a-f]{32}$/.test(u)) {
         const id = u.slice(-32), head = servedMeta(res);
         const m = head && head.id === id ? head : listed.get(id) || null;
+        if (m && typeof o.onRoot === "function" && m.writer === o.lead.keyId && !m.place && m.del !== true) o.onRoot(m, res.bytes);
         if (m && typeof m.pub === "string" && m.writer !== o.lead.keyId && m.del !== true && signedBy(o.rt, m, res.bytes)) {
           /* A request a desk sent at the standing door (the relay serves the box its door hello signed beside it), its upload
              signature holding under the key its id is made from: kept as the request that desk last asked with, so only a
@@ -677,7 +719,7 @@ function leadChannel(o) {
       if (method === "GET" && /\/since\/\d+$/.test(u)) {
         try { json = JSON.parse(Buffer.from(res && res.bytes ? res.bytes : []).toString("utf8")); } catch { json = null; }
       }
-      note.seen.push({ method: method, url: u, status: res && typeof res.status === "number" ? res.status : 0, json: json });
+      note.seen.push({ method: method, url: u, status: res && typeof res.status === "number" ? res.status : 0, json: json, noTeam: helloNoTeam(method, u, res), why: refusedWhy(res) });
     }
     return res;
   };
@@ -695,6 +737,13 @@ function leadChannel(o) {
   return ch;
 }
 
+/* The relay's own reason where it refused a call, or "". */
+function refusedWhy(res) {
+  if (!res || res.status === 200) return "";
+  try { return String(JSON.parse(Buffer.from(res.bytes || []).toString("utf8")).error || ""); } catch { return ""; }
+}
+/* Whether a call's answer is the relay knowing no team by that id: a hello refused not-enrolled, before any key is asked. */
+const helloNoTeam = (method, url, res) => method === "POST" && /\/t\/[0-9a-f]{32}\/hello$/.test(url) && refusedWhy(res) === "not-enrolled";
 /* The lapse a call's answer tells: a session's in its body, since's in its etiuda-lapse header. Anything else tells none. */
 function heardLapse(to, method, url, res) {
   if (!res || res.status !== 200) return;
@@ -718,12 +767,7 @@ function onRoster(team, id) {
 /** The epoch of the team file in `folder`, or null where that file is absent or will not read. The channel seals at this
  *  epoch, not at a key kept before the file moves. */
 function mirrorEpoch(folder, teamsFile, team, lead) {
-  let text = null;
-  try { text = teamFileText(folder); }
-  catch { return null; }
-  const read = Engine.teamRules().v2TeamRead(String(text).replace(/^\uFEFF/, ""));
-  const t = read && read.team;
-  const n = t && t.epoch;
+  const t = teamInMirror(folder), n = t && t.epoch;
   if (!Number.isInteger(n) || n < 1) return null;
   if (teamsFile && t && (!lead || (t.lead && t.lead.keyId === lead.keyId && t.lead.public === lead.public))) {
     Store.clearKeyPending(teamsFile, team || t.id, n); /* plant:rs920-stale */
@@ -735,7 +779,7 @@ function mirrorEpoch(folder, teamsFile, team, lead) {
  *  signing key's secret now or "", request, connect, say, clock, watch, pollMs, roots, onLapse(team) told when the relay says something
  *  new of where a team stands, fetchGrant() the quiet check asked at once when a revoked key cannot be posted past,
  *  revokedKeys() the service keys the licence root has revoked, doorRefs() the licence references the standing door is open to, none
- *  where the lead is not signed in, serviceDoors(doors) the set of this lead key's open doors handed to the licence service,
+ *  where the lead is not signed in, serviceDoors(doors, closed) the set of this lead key's open doors handed to the licence service,
  *  answering {ok}}. `sync()` makes the lead's calls each team
  *  owes and starts, keeps or stops its channel; `stop()` stops them all. The space of a team is made under the grant held beside
  *  `keyFile` (relay-grant.json, above), judged under `roots` where a leg names them and under the vendor's root where none is named. */
@@ -747,7 +791,7 @@ function relayRunner(d) {
   const muted = new Set();
   const say = (line) => {
     const text = String(line);
-    const who = (/^relay of team ([^:]+): /.exec(text) || [])[1] || "";
+    const who = (/^team ([^:]+): /.exec(text) || [])[1] || "";
     if (who && muted.has(who) && text.indexOf("signed by a revoked key") >= 0) return; /* plant:rr-hide-403 */
     tell(text);
   };
@@ -772,7 +816,7 @@ function relayRunner(d) {
      than the floor this write raised. A team this computer keeps no record of is left as it is. */
   const keepWritten = (team, written) => {
     try { const k = Store.keptTeam(d.teamsFile, team); if (k && written) Store.chooseSealed(d.teamsFile, team, k.sealed === true, null, written); } /* plant:rs-keep-file */
-    catch (e) { say("relay of team " + team + ": the team file written could not be kept on this computer - " + String(e && e.message || e)); }
+    catch (e) { say("team " + team + ": the team file written could not be kept on this computer - " + String(e && e.message || e)); }
   };
   /* Read the relay team afresh and write `change(team)` once; a stale refusal reads it once more. Null where the file is not this
      relay team's any longer, or where change answers null (nothing to write). */
@@ -790,6 +834,44 @@ function relayRunner(d) {
         return written;
       } catch (e) { if (e && e.stale && round === 0) continue; throw e; } /* plant:rs-stale-again */
     }
+  }
+
+  /* A LEADER'S EDIT PASSED OVER FOR THEIR OTHER COMPUTER'S IS MADE AGAIN ON THE FILE THAT STANDS. The channel keeps one whole team file
+     of two changed at once, and says which (`rootClash`). Where the relay's stands, the one passed over is the file this Studio last
+     wrote, kept as the relay's lands and before any write replaces it. Where this computer's stands, being the newer, it is the one the
+     relay served, opened here as it was fetched, since the upload that follows replaces it there. */
+  const served = new Map(), TEAM_FILE = Engine.relayRules().channel.TEAM_NAME;
+  const rankOf = (f) => (f ? f.epoch + ":" + f.rev : ""), programOf = (team) => (channels.has(team) ? channels.get(team).ch.program : null);
+  const teamClash = (team) => { const p = programOf(team); return p && typeof p.rootClash === "function" ? p.rootClash().find((c) => c && c.path === TEAM_FILE) || null : null; };
+  function noteServed(t, lead, m, bytes) {
+    const key = keysOf(t.team)[m.epoch];
+    if (!key) return;
+    const r = Engine.relayRules().blob.openBlob({ relayTeamId: t.rt, epoch: m.epoch, teamKey: key, trust: { lead: { keyId: lead.keyId, public: lead.public }, desks: [] }, counters: {},
+      blob: { id: m.id, epoch: m.epoch, supersedes: m.supersedes == null ? null : m.supersedes, writerKeyId: m.writer, counter: m.counter, nonce: m.nonce, signature: m.sig, ciphertext: Buffer.from(bytes || []) } });
+    if (!r || !r.ok || r.path !== TEAM_FILE || r.kind !== "file") return;
+    try { served.set(t.team, (served.get(t.team) || []).concat([JSON.parse(r.body)]).slice(-4)); } catch { /* the channel says what does not read */ }
+  }
+  function keepLost(team) {
+    const clash = teamClash(team), kept = clash && clash.kept === "team" ? Store.keptTeam(d.teamsFile, team) : null;
+    if (kept && rankOf(kept.file) === rankOf(clash.here) && Store.editRows(d.teamsFile, team).seen !== clash.at) Store.keepEditRows(d.teamsFile, team, { lost: kept.file }); /* plant:edit-lost-kept */
+  }
+  async function editAgain(team) {
+    const t = Store.relayTeams(d.teamsFile).find((w) => w.team === team), p = programOf(team);
+    if (!t || !p || typeof p.teamInStep !== "function" || !p.teamInStep()) return;
+    const rows = Store.editRows(d.teamsFile, team), clash = teamClash(team), secret = d.secret ? d.secret() : "";
+    if (clash && clash.at !== rows.seen) {
+      if (!secret) return;
+      const lost = clash.kept === "team" ? rows.lost : (served.get(team) || []).find((f) => rankOf(f) === rankOf(clash.team)) || null; /* plant:edit-here */
+      let both = [];
+      if (rows.stood && lost) await teamWrite(team, () => rewriteTeam(t, secret, (fresh) => { const a = editsAgain(rows.stood, lost, fresh); both = a.both; return a.team; })); /* plant:edit-again */
+      Store.keepEditRows(d.teamsFile, team, { lost: null, seen: clash.at, told: both.length ? { kept: clash.kept, both } : rows.told });
+      if (both.length && typeof d.onSyncNote === "function") d.onSyncNote();
+      const c = channels.get(team);
+      if (c) { c.ch.kick(); await c.ch.idle(); }
+      if (!p.teamInStep()) return;
+    }
+    const now = await relayTeamIn(t);
+    if (now && rankOf(now) !== rankOf(Store.editRows(d.teamsFile, team).stood)) Store.keepEditRows(d.teamsFile, team, { stood: JSON.parse(JSON.stringify(now)) }); /* plant:edit-stood */
   }
 
   /* Where the relay says the team stands, kept when it says something new, with when it was first heard. */
@@ -836,15 +918,23 @@ function relayRunner(d) {
         if (res && res.status === 200) acceptRevoked(path);
       }
     } else if (res && res.status === 200) acceptRevoked(path); /* plant:rr-clear-hello */
+    noteNoTeam(method, path, res);
     noteSyncRefusal(method, path, body, res);
     return res;
+  }
+  /* A hello the relay refuses for want of any team by that id, before the day its copy would be swept: the team was ended, kept as the state
+     "ended" beside the dates last told. A word of where the team stands, heard later, replaces it. */
+  function noteNoTeam(method, path, res) {
+    const found = helloNoTeam(method, path, res) ? /\/t\/([0-9a-f]{32})\/hello$/.exec(path) : null;
+    const row = found ? Store.relayTeams(d.teamsFile).find((w) => w.rt === found[1]) : null;
+    if (row && row.lapse && !(Number.isSafeInteger(row.lapse.swept) && clock() >= row.lapse.swept)) keepLapse(row.team, Object.assign({}, row.lapse, { state: "ended" }), clock()); /* plant:gone-noted */
   }
   /* The fetch finished, or was not run, and nothing was posted. The cover leaves the fetching sentence. */
   function noneLeft(team) {
     Store.markRelay(d.teamsFile, team, { revoked: true, revokedNone: true }); /* plant:rr-none */
     if (!saidNone.has(team)) {
       saidNone.add(team);
-      say("relay of team " + team + ": " + REVOKED_NONE);
+      say("team " + team + ": " + REVOKED_NONE);
       if (typeof d.onLapse === "function") { try { d.onLapse(team); } catch { /* the record is kept; a listener does not stop the sync */ } }
     }
   }
@@ -868,14 +958,14 @@ function relayRunner(d) {
     if (row.revokedNone) { /* plant:rr-restart-none */
       if (!saidNone.has(team)) {
         saidNone.add(team);
-        say("relay of team " + team + ": " + REVOKED_NONE);
+        say("team " + team + ": " + REVOKED_NONE);
         if (typeof d.onLapse === "function") { try { d.onLapse(team); } catch { /* listener */ } }
       }
     } else {
       Store.markRelay(d.teamsFile, team, { revoked: true, revokedNone: false });
       if (!saidRevoked.has(team)) {
         saidRevoked.add(team);
-        say("relay of team " + team + ": " + REVOKED_SAID); /* plant:rr-say-fetching */
+        say("team " + team + ": " + REVOKED_SAID); /* plant:rr-say-fetching */
         if (typeof d.onLapse === "function") { try { d.onLapse(team); } catch { /* the record is kept; a listener does not stop the sync */ } }
       }
     }
@@ -911,12 +1001,12 @@ function relayRunner(d) {
         if (x2 && teamRow && teamRow.taken !== true) {
           const made = await remake(teamRow, { url: teamRow.url, rt: teamRow.rt, open: x2.open, request: relayCall, t: now, revokedKeys: list }, g, x2);
           if (made.ok && !made.taken) return true;
-          if (!made.taken && made.said) say("relay of team " + team + ": " + made.said);
+          if (!made.taken && made.said) say("team " + team + ": " + made.said);
           return false;
         }
-        say("relay of team " + team + ": " + r.said);
+        say("team " + team + ": " + r.said);
       }
-      else say("relay of team " + team + ": " + r.said);
+      else say("team " + team + ": " + r.said);
       return false;
     };
     if (postable(held) && await posted(held)) return true;
@@ -1091,8 +1181,10 @@ function relayRunner(d) {
       onHere: () => markHere(t.team),
       sealEpoch: () => mirrorEpoch(t.folder, d.teamsFile, t.team, read), /* plant:rs920-seal */
       onAsked: (writer, rec) => Store.markAsked(d.teamsFile, t.team, writer, rec),
+      onRoot: (m, bytes) => noteServed(t, read, m, bytes),
+      onTeam: () => keepLost(t.team),
       seat: d.seat, seatRenew: d.seatRenew, onSeat: d.onSeat ? (s) => d.onSeat(t.team, s) : undefined,
-      request: relayCall, connect: d.connect, say: (l) => say("relay of team " + t.team + ": " + l), clock, watch: d.watch, pollMs: d.pollMs }); /* plant:s2-said */
+      request: relayCall, connect: d.connect, say: (l) => say("team " + t.team + ": " + l), clock, watch: d.watch, pollMs: d.pollMs }); /* plant:s2-said */
     const rawKick = ch.kick.bind(ch);
     ch.kick = () => { beginLook(t.team); rawKick(); armFinish(t.team, ch); };
     return ch;
@@ -1187,7 +1279,7 @@ function relayRunner(d) {
      posted for the team again until a later grant is held or the lead asks (Check now). */
   function taken(t, grant, first) {
     Store.markRelay(d.teamsFile, t.team, { taken: true, takenUntil: grant && Number.isSafeInteger(grant.until) ? grant.until : 0, takenFirst: first === true }); /* plant:rr-taken */
-    say("relay of team " + t.team + ": " + (first === true ? TAKEN_SAID_FIRST : TAKEN_SAID));
+    say("team " + t.team + ": " + (first === true ? TAKEN_SAID_FIRST : TAKEN_SAID));
     if (typeof d.onLapse === "function") { try { d.onLapse(t.team); } catch { /* the record is kept; a listener does not stop the sync */ } }
     return { ok: true, team: false, taken: true };
   }
@@ -1197,7 +1289,7 @@ function relayRunner(d) {
      ring inside the team file. Answers {ok} or the first refusal; what is done is kept, so the next sync goes on from it. */
   async function duties(t) {
     const x = opened();
-    if (!x) return { ok: false, reason: "key", said: "The signing key does not open on this computer, so the relay waits." };
+    if (!x) return { ok: false, reason: "key", said: "The signing key does not open on this computer, so nothing is sent yet." };
     const call = { url: t.url, rt: t.rt, open: x.open, request: relayCall, t: Math.floor(clock()), seat: d.seat, leadRole: d.leadRole };
     const grant = readGrant(d.keyFile);
     const askAgain = asking || (!!grant && Number.isSafeInteger(grant.until) && grant.until > t.takenUntil);
@@ -1260,7 +1352,7 @@ function relayRunner(d) {
             const named = leadRecorded(t);
             if (named && named !== x.open.public) {
               Store.markRelay(d.teamsFile, t.team, { refusedLead: grant.lead });
-              say("relay of team " + t.team + ": " + OTHER_LEAD_SAID);
+              say("team " + t.team + ": " + OTHER_LEAD_SAID);
               return { ok: false, reason: "lead", said: OTHER_LEAD_SAID };
             }
             return taken(t, grant);
@@ -1271,7 +1363,7 @@ function relayRunner(d) {
             Store.markRelay(d.teamsFile, t.team, { refusedLead: "", taken: false, revoked: false, revokedNone: false }); /* plant:pg-probe-keep */
           }
         }
-        say("relay of team " + t.team + ": " + (other ? OTHER_LEAD_SAID : held ? LICENCE_HELD_SAID : r.said)); /* plant:g2s-refused */
+        say("team " + t.team + ": " + (other ? OTHER_LEAD_SAID : held ? LICENCE_HELD_SAID : r.said)); /* plant:g2s-refused */
       }
     } else if (t.licenceHeld) Store.markRelay(d.teamsFile, t.team, { licenceHeld: false }); /* plant:g2s-trial-clear */
     const held = await heldTeam(t.folder, { key: d.keyFile });
@@ -1312,7 +1404,7 @@ function relayRunner(d) {
           /* A desk's own signed deletion is the only proof it took its request back, and none was read here (another computer of the
              lead fetched the request), so it stays on the roster and the refusal stands; said once for these desks. */
           withdrawnSaid.add(t.team + "|" + r.desks.join(","));
-          say("relay of team " + t.team + ": the relay holds the request of desk " + r.desks.join(", ") + " as taken back, which this computer cannot read, so it stays on the roster.");
+          say("team " + t.team + ": the server holds the request of desk " + r.desks.join(", ") + " as taken back, which this computer cannot read, so it stays on the roster.");
         }
       }
       /* A withdrawn desk not let in at the door has no seal to prove its withdrawal under, so it would refuse every later set. It
@@ -1358,7 +1450,7 @@ function relayRunner(d) {
        that root is what writes. */
     if (call.t - t.headAt >= HEAD_MS || stamp !== t.headStamp) {
       if (unread.length && stamp !== t.headStamp)
-        say("relay of team " + t.team + ": " + unread.length + " file(s) at the root did not open, or were not signed by this team's lead key, so the head keeps what it named for them");
+        say("team " + t.team + ": " + unread.length + " file(s) at the root did not open, or were not signed by this team's lead key, so the head keeps what it named for them");
       if (editions.length) writeWhole(path.join(t.folder, HEAD_NAME), JSON.stringify(headOf(x.open, now, call.t, editions), null, 1) + "\n"); /* plant:rs-head */
       else if (headGone(t.folder, now, keysOf(t.team))) { try { fs.unlinkSync(path.join(t.folder, HEAD_NAME)); } catch { /* none stood */ } } /* plant:rs-head-gone */
       Store.markRelay(d.teamsFile, t.team, { headAt: call.t, headStamp: stamp }); /* plant:rs9-keys */
@@ -1475,7 +1567,7 @@ function relayRunner(d) {
     }));
     if (!written) return null;
     for (const id of off) {
-      say("relay of team " + t.team + ": desk " + id + " took its request back at the relay, so it was not let in.");
+      say("team " + t.team + ": desk " + id + " took its request back at the server, so it was not let in.");
     }
     return written;
   }
@@ -1485,7 +1577,7 @@ function relayRunner(d) {
      channel's own refusal as it said it (replay-counter on a second write; the relay not answering). */
   async function answerOn(team, spec) {
     const c = channels.get(team), x = opened();
-    if (!c || !x || !x.box) return { ok: false, reason: "channel", said: "The relay's channel for this team is not running, or the signing key does not open." };
+    if (!c || !x || !x.box) return { ok: false, reason: "channel", said: "The connection to the server for this team is not running, or the signing key does not open." };
     try {
       await c.ch.idle();
       return await c.ch.writeAnswer(Object.assign({}, spec, { leadBox: x.box.public })); /* plant:s922-write */
@@ -1499,7 +1591,7 @@ function relayRunner(d) {
   const doorsDropped = new Set(), doorTries = new Map(), unservedTold = new Set(), DOOR_TRIES = 3;
   async function dropDoors(team, desks) {
     const t = Store.relayTeams(d.teamsFile).find((w) => w.team === team), x = opened();
-    if (!t || !x) return { ok: false, reason: "key", said: "The signing key does not open on this computer, so the relay waits." };
+    if (!t || !x) return { ok: false, reason: "key", said: "The signing key does not open on this computer, so nothing is sent yet." };
     /* Each desk's request by the id the relay served for it when this computer fetched the request, never the id the desk's own file
        names; a desk whose request was not fetched here has none, nothing is dropped for it, and it is named in the answer once. */
     const asked = [].concat(desks || []).map(String).filter((i) => DESK_KEY.test(i)).map((i) => ({ desk: i, door: (() => { const a = Store.askedOf(d.teamsFile, team, i); return a && RT_RE.test(String(a.door)) ? a.door : ""; })() }));
@@ -1526,7 +1618,7 @@ function relayRunner(d) {
       if (n >= DOOR_TRIES) { /* plant:dr-giveup */
         doorsDropped.add(key);
         done(i); /* plant:dr-giveup-pruned */
-        say("relay of team " + team + ": the request " + i + " was not held by the relay at " + n + " looks, so it is left.");
+        say("team " + team + ": the request " + i + " was not held by the server at " + n + " looks, so it is left.");
       }
     }
     return Object.assign({}, r, { dropped: r.dropped.filter((i) => fresh.indexOf(i) >= 0), unserved });
@@ -1537,19 +1629,25 @@ function relayRunner(d) {
      the service through d.serviceDoors, each {team, rt, url, keyId, box}, so that a desk the licence certifies is handed them and a
      new computer finds its team with no invitation. Set only when the set differs from the one the service last took in this run;
      once a run, at its first sync, where this key ever held a door (so a door closed while Studio was shut is cleared there), and
-     never where it held none, so a Studio that never signed in sends nothing. A team ended or handed over leaves the set at the next
-     sync, and the door closed at sign-out makes the empty set. A key whose id is not its canonical one (a chosen id) sets nothing,
+     never where it held none, so a Studio that never signed in sends nothing. A DOOR GOES ONLY BY NAME: a team this computer knows
+     and whose door it closed (handed over, taken or withdrawn at the relay, or signed out) is named as closed, once a run; a door the
+     service holds of a team this computer does not know was set by another computer under the same key, and stands. A team ended is
+     told to the service as ended (shell/main.js endsTell). A key whose id is not its canonical one (a chosen id) sets nothing,
      since the service takes no id but that. A refusal or no answer is quiet and asked again at the next sync.
-     NO TEAM'S DOOR IS DROPPED FOR ANOTHER'S. The service takes at most
-     SERVICE_DOORS doors for one key and deletes the ones a set leaves out. A Studio may lead more teams than that (no fixed number
+     NO TEAM'S DOOR IS DROPPED FOR ANOTHER'S. The service holds at most
+     SERVICE_DOORS doors for one key, its computers' together, and passes over one past them. A Studio may lead more teams than that (no fixed number
      caps them here; the relay holds 25 for one key, TEAM_COUNT_SAID), and a restore adds the teams of a key backup (shell/main.js
      relaysBack), so past it the doors kept are the ones the service already took in this run, then the teams in the order this Studio came to hold them (the
      teams file's own order), never the order of their ids, where a new team sorting early took an old team's place. A door left
-     out is said, once for each set left out, and it is set the moment a place frees. */
-  let serviceDoorsTaken = null, serviceDoorsHeld = new Set(), serviceDoorsLeft = "";
+     out is said, once for each set left out, and it is set the moment a place frees: one the service passed over is asked again at
+     each sync, since another computer may have closed one. */
+  let serviceDoorsTaken = null, serviceDoorsHeld = new Set(), serviceDoorsLeft = "", serviceDoorsShut = new Set();
+  /* After a sign-in: the service may have let this key go since it took the doors, and deleted them with it, so the next sync sets them again. */
+  function doorsAgain() { serviceDoorsTaken = null; } /* plant:sd-again */
   /* The doors the licence service takes in one lead's set (service/licence/core.mjs DOORS_PER_LEAD); tests/relay-studio.mjs rsm9c holds
      the two equal. */
   const SERVICE_DOORS = 16;
+  const SERVICE_CLOSED = 64; /* the teams one set may name as closed there (DOORS_CLOSED) */
   const DOOR_URL_SHAPE = /^https:\/\/[a-z0-9.-]+(?::[0-9]{1,5})?(?:\/[A-Za-z0-9._~-]+)*\/?$/;
   async function keepServiceDoors() {
     if (typeof d.serviceDoors !== "function") return;
@@ -1563,28 +1661,46 @@ function relayRunner(d) {
       .map((t) => ({ team: t.team, rt: t.rt, url: t.url, keyId: x.open.keyId, box: x.box.public }));
     const ranked = eligible.filter((t) => serviceDoorsHeld.has(t.team)).concat(eligible.filter((t) => !serviceDoorsHeld.has(t.team))); /* plant:m9-doors-held */
     const doors = ranked.slice(0, SERVICE_DOORS).sort((a, b) => (a.team < b.team ? -1 : a.team > b.team ? 1 : 0));
-    const left = ranked.slice(SERVICE_DOORS).map((t) => t.team).sort();
-    const leftSaid = "the licence service keeps the doors of at most " + SERVICE_DOORS + " teams for one signing key, so the door of team "
-      + left.join(", team ") + " is not set there and a new computer finds it only by an invitation; it is set once another team's door closes";
-    if (left.join(",") !== serviceDoorsLeft) {
+    const past = ranked.slice(SERVICE_DOORS).map((t) => t.team);
+    const leftOut = (ids) => {
+      const left = ids.slice().sort();
+      const leftSaid = "the licence service keeps the doors of at most " + SERVICE_DOORS + " teams for one signing key, so the door of team "
+        + left.join(", team ") + " is not set there and a new computer finds it only by an invitation; it is set once another team's door closes";
+      if (left.join(",") === serviceDoorsLeft) return;
       serviceDoorsLeft = left.join(",");
       if (left.length) say(leftSaid); /* plant:m9-doors-said */
-    }
+    };
+    for (const t of eligible) serviceDoorsShut.delete(t.team);
+    const closed = teams.filter((t) => t.door.startsWith(mine) && (t.door === mine || t.taken || t.revoked || (t.lead && t.lead !== x.open.public)) /* plant:sd-closed */
+      && !serviceDoorsShut.has(t.team)).map((t) => t.team).sort().slice(0, SERVICE_CLOSED);
     const now = mine + JSON.stringify(doors);
-    if (now === serviceDoorsTaken) return; /* plant:sd-once */
-    if (serviceDoorsTaken === null && !doors.length && !teams.some((t) => t.door.startsWith(mine))) return; /* plant:sd-never */
+    if (!closed.length && now === serviceDoorsTaken) { leftOut(past); return; } /* plant:sd-once */
+    if (!closed.length && !doors.length) return; /* plant:sd-never */
     let r = null;
-    try { r = await d.serviceDoors(doors); } catch { r = null; }
-    if (r && r.ok === true) { serviceDoorsTaken = now; serviceDoorsHeld = new Set(doors.map((t) => t.team)); } /* plant:sd-taken */
+    try { r = await d.serviceDoors(doors, closed); } catch { r = null; }
+    const passed = r && r.ok === true && Array.isArray(r.passed) ? r.passed : [], why = (w) => passed.filter((p) => p && p.why === w).map((p) => String(p.team));
+    const full = why("full"), later = why("later");
+    leftOut(past.concat(full));
+    if (!r || r.ok !== true) return; /* plant:sd-taken */
+    serviceDoorsHeld = new Set(doors.map((t) => t.team).filter((id) => !passed.some((p) => p && p.team === id)));
+    for (const id of closed) if (!later.includes(id)) serviceDoorsShut.add(id);
+    serviceDoorsTaken = full.length ? null : now; /* plant:sd-full */
   }
 
+  /* The teams this runner is for, and the channels of any other stopped. */
+  const teamsServed = () => Store.relayTeams(d.teamsFile).filter((t) => typeof d.serves !== "function" || d.serves(t));
+  async function letGo() {
+    const want = new Set(teamsServed().map((t) => t.team));
+    for (const [team, c] of Array.from(channels)) if (!want.has(team)) { channels.delete(team); await c.ch.stop(); }
+  }
   /* `o.askTaken`: a team marked taken is asked again at this sync (Check now). */
   let asking = false;
   async function sync(o) {
     muted.clear();
     asking = !!(o && o.askTaken); /* plant:rr-ask */
-    const teams = Store.relayTeams(d.teamsFile), want = new Set(teams.map((t) => t.team)), out = [];
-    for (const [team, c] of Array.from(channels)) if (!want.has(team)) { channels.delete(team); await c.ch.stop(); }
+    /* `d.serves`: which teams it is for, where a Studio runs one for each of several signing keys (runnersJoined). */
+    const teams = teamsServed(), out = [];
+    await letGo();
     for (const t of teams) {
       /* A TEAM THIS BUILD DOES NOT REACH (on the test service build's relay): nothing is called for it, no
          channel runs and no door is set for it (keepServiceDoors), and the Desks screen says so (syncNote "elsewhere", the
@@ -1593,16 +1709,16 @@ function relayRunner(d) {
       if (!relayReached(t.url)) { /* plant:rts-elsewhere */
         const held = channels.get(t.team);
         if (held) { channels.delete(t.team); await held.ch.stop(); }
-        if (t.syncNote !== "elsewhere") { writeSyncNote(t.team, "elsewhere", 0); say("relay of team " + t.team + ": its relay is not one this build reaches, so nothing is sent for it"); }
+        if (t.syncNote !== "elsewhere") { writeSyncNote(t.team, "elsewhere", 0); say("team " + t.team + ": its server is not one this build reaches, so nothing is sent for it"); }
         out.push({ team: t.team, ok: false, reason: "elsewhere" });
         continue;
       }
       if (t.syncNote === "elsewhere") writeSyncNote(t.team, "", 0); /* plant:rts-elsewhere-clear */
-      try { fs.mkdirSync(t.folder, { recursive: true }); } catch (e) { say("the relay's mirror " + t.folder + " could not be made - " + e.message); continue; }
+      try { fs.mkdirSync(t.folder, { recursive: true }); } catch (e) { say("the folder for the team's files on this computer " + t.folder + " could not be made - " + e.message); continue; }
       beginLook(t.team);
       let r;
       try { r = await duties(t); } catch (e) { r = { ok: false, reason: "fault", said: String(e && e.message || e) }; }
-      if (sayRefusal(seatSaid, t.team, r)) say("relay of team " + t.team + ": " + r.said);
+      if (sayRefusal(seatSaid, t.team, r)) say("team " + t.team + ": " + r.said);
       seatAskedAgain(d, t.team, r);
       const c = channels.get(t.team);
       /* A team whose place another key holds runs no channel. */
@@ -1617,13 +1733,41 @@ function relayRunner(d) {
 
   return {
     sync,
+    letGo,
     channel: (team) => (channels.has(team) ? channels.get(team).ch : null),
     idle: async () => { for (const c of channels.values()) await c.ch.idle(); },
     answer: answerOn,
     dropDoors,
+    editAgain,
+    doorsAgain,
     request: relayCall,
     stopTeam: async (team) => { const c = channels.get(team); if (c) { channels.delete(team); await c.ch.stop(); } },
     stop: async () => { const all = Array.from(channels.values()); channels.clear(); for (const c of all) await c.ch.stop(); },
+  };
+}
+
+/* ONE STUDIO, SEVERAL SIGNING KEYS: `main` the runner of the key in place, and one made by `make(former)` for each former key that still leads a
+   team, as formers() names them; `leadOf(team)` the public half of the key a team is led by. Everything asked of one team goes to the
+   runner of its key, so the shell speaks to all of them as to one. */
+function runnersJoined(main, make, leadOf) {
+  const more = new Map();
+  const of = (team) => more.get(leadOf(team)) || main, all = () => [main].concat(Array.from(more.values()));
+  return {
+    formers(list) {
+      for (const f of list) if (!more.has(f.pub)) more.set(f.pub, make(f));
+      for (const pub of Array.from(more.keys())) if (!list.some((f) => f.pub === pub)) { const r = more.get(pub); more.delete(pub); r.stop().catch(() => {}); }
+    },
+    /* A team that changed its key leaves the one runner before the other opens its mirror. */
+    sync: async (o) => { let out = []; for (const r of all()) await r.letGo(); for (const r of all()) out = out.concat(await r.sync(o)); return out; },
+    channel: (team) => of(team).channel(team),
+    idle: async () => { for (const r of all()) await r.idle(); },
+    answer: (team, ...a) => of(team).answer(team, ...a),
+    dropDoors: (team, ...a) => of(team).dropDoors(team, ...a),
+    editAgain: (team, ...a) => of(team).editAgain(team, ...a),
+    doorsAgain: () => main.doorsAgain(),
+    request: main.request,
+    stopTeam: async (team) => { for (const r of all()) await r.stopTeam(team); },
+    stop: async () => { for (const r of all()) await r.stop(); },
   };
 }
 
@@ -1699,6 +1843,9 @@ async function catchUpBeforeMove(runner, teamId) {
   await ch.idle();
   const seen = note ? note.seen.slice() : null;
   if (note) note.on = false;
+  if (seen && seen.some((c) => c.noTeam)) return Object.assign({ gone: true }, offline);
+  /* Past its licence the relay refuses every call of the team but its renewal; while it is read-only, only what writes. */
+  if (seen && seen.some((c) => c.why === "team-lapsed" && !(c.method === "PUT" || c.method === "DELETE"))) return Object.assign({ lapsed: true }, offline);
   if (heldAtIdle(ch)) return offline; /* plant:rs-catch-idle */
   const ran = ch.online() && !catchUpMissed(seen); /* plant:rs-catch-held */
   if (!ran) return offline; /* plant:rs-catch-offline */
@@ -1720,8 +1867,8 @@ async function answerDoors(runner, o) {
 }
 
 export { postDoor, answerDoors, RELAY_URL, NEW_TEAMS_URL, HEAD_NAME, HEAD_MS, RING_FILE, GRANT_FILE, NO_GRANT_SAID, GRANT_SAID, relayId, agreeFrom, leadOpened, relaySpace, grantFileOf, readGrant,
-  grantRefusal, devicesOf, enrol, headOf, headGone, leadChannel, listedMetas, ringIn, editionsLed,
-  relayRunner, catchUpBeforeMove, invites as leadInvites, invitesSignedBytes,
+  grantRefusal, devicesOf, enrol, headOf, headGone, headNamed, leadChannel, listedMetas, ringIn, editionsLed,
+  relayRunner, runnersJoined, catchUpBeforeMove, invites as leadInvites, invitesSignedBytes,
   lapseRead, lapseOfHeader, owesGrant, renewGrant, handoverLead, leadSession, isDefiniteRefusal,
-  LEAD_SEAT_SAID, LEAD_ROLE_SAID, seatAskedAgain, keepDoor, sayRefusal, HANDOVER_GONE_SAID, HANDOVER_NOGRANT_SAID, HANDOVER_COUNT_SAID, HANDOVER_CATCHALL_SAID, HANDOVER_OLD_KEY_SAID, handoverNeedsOldKey, lapseStep, OTHER_LEAD_SAID, TAKEN_SAID, TAKEN_SAID_FIRST, TAKEN_REASONS, REVOKED_SAID, REVOKED_NONE, FIRST_UNREAD_SAID, TEAM_COUNT_SAID,
+  LEAD_SEAT_SAID, LEAD_ROLE_SAID, seatAskedAgain, keepDoor, sayRefusal, HANDOVER_GONE_SAID, HANDOVER_NOGRANT_SAID, HANDOVER_COUNT_SAID, HANDOVER_CATCHALL_SAID, HANDOVER_OLD_KEY_SAID, handoverNeedsOldKey, lapseStep, goneFromRelay, OTHER_LEAD_SAID, TAKEN_SAID, TAKEN_SAID_FIRST, TAKEN_REASONS, REVOKED_SAID, REVOKED_NONE, FIRST_UNREAD_SAID, TEAM_COUNT_SAID,
   REVOKED_HOUR_MS, REVOKED_RETRY_MS };

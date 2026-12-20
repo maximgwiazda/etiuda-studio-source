@@ -11,7 +11,8 @@
  * time, is named in the list's `movesEnded` (afterList): what this Studio held of it goes, a team it made for it and never named is ended,
  * and the team's row, and the owner's reading of it (endedOf), say which end it came to. A row of the list, as the client keeps it
  * (src/licence-client.mjs listPeople): {move: 32 hex, kind: "in" | "out", team: the old team's id, into: the receiving team's id or
- * null, name: the old team's name, to: the receiving leader's name or "", total: the members who had a live desk at the order, taken: those of
+ * null, name: the old team's name, "" once that team has ended (the one read before it is kept), to: the receiving leader's name or "",
+ * total: the members who had a live desk at the order, taken: those of
  * them with a desk that took the move, at: when it was ordered, persons: [every member moved, pseudonyms], whole: true where the whole team moved and a hand-up comes, false (or no field, read the same) where only some members moved}. An "out" row comes only where the whole team was given a new leader. A team made for an order that named none is
  * named to the service (move/team); the service answers a second team named for the same order with the first (409 "named").
  * Pure, but for the book's file and the hand-up's opening. */
@@ -57,7 +58,8 @@ function noteMoves(book, rows, now) {
     if (was && was.kind === "ended" && !(count(r.at) > count(was.at))) continue; /* plant:mv-ended-stale */
     const total = count(r.total);
     const next = { kind: r.kind, team: r.team, into: TEAM_RE.test(String(r.into)) ? r.into : (was && was.into) || null,
-      name: typeof r.name === "string" ? r.name : "", to: typeof r.to === "string" ? r.to : "", total,
+      name: (typeof r.name === "string" && r.name) || (was && TEAM_RE.test(String(r.into)) && typeof was.name === "string" ? was.name : ""), /* plant:mv-name-stays */
+      to: typeof r.to === "string" ? r.to : "", total,
       taken: Math.min(total, Math.max(count(r.taken), was ? count(was.taken) : 0)), at: count(r.at), seen: was && Number.isFinite(was.seen) ? was.seen : now, /* plant:mv-once */
       persons: Array.isArray(r.persons) ? r.persons.filter((p) => PERSON_RE.test(String(p))) : (was && Array.isArray(was.persons) ? was.persons : []) };
     if (r.whole === true || r.whole === false) next.whole = r.whole;

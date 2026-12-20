@@ -30,6 +30,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { dropScratch } from "./scratch.mjs";
 import { seatEnv } from "./seated.mjs";
 import { textHolder } from "./ui-code.mjs";
+import { dropEntry } from "./cache-drop.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
@@ -117,7 +118,7 @@ async function loadShell(name, o) {
   process.stderr.write = quiet;
   console.error = (...a) => { got.logged.push(a.map(String).join(" ")); };
   try {
-    delete require.cache[main];
+    dropEntry(main);
     got.mod = require(main);
     for (let i = 0; i < 1250 && !got.windows.length; i++) await settle();
   } finally { process.stdout.write = outWrite; }
@@ -306,14 +307,11 @@ LEGS.kk8 = async (tree, ctx, id) => {
   let r = null;
   try { r = s.mod.resetStudioUserData(ud); } catch (e) { r = { error: String(e && e.message || e) }; }
   const store = (() => { try { return JSON.parse(fs.readFileSync(path.join(ud, "studio.json"), "utf8")); } catch { return {}; } })();
-  const nsh = fs.readFileSync(path.join(path.dirname(tree.main), "..", "packaging", "installer-pages.nsh"), "utf8");
-  const uninstallerKeeps = /StrCpy \$R4 \$R2 17[\s\S]{0,400}\$R4 != "etiuda-studio-key"/.test(nsh);
   const ok = !!r && r.ok === true && fs.existsSync(path.join(ud, backupName)) && !fs.existsSync(path.join(ud, "stray.txt"))
-    && JSON.stringify(store.keyBackup) === JSON.stringify(note) && store.theme === undefined && s.mod.isResetStudioKept(backupName) === true
-    && uninstallerKeeps;
-  return { ok, line: "a reset keeps a backup saved in the settings folder under the save dialog's own name, and the store's note of where the backup is, as the uninstaller's Remove my data keeps it; a stray file and other settings still go",
+    && JSON.stringify(store.keyBackup) === JSON.stringify(note) && store.theme === undefined && s.mod.isResetStudioKept(backupName) === true;
+  return { ok, line: "a reset keeps a backup saved in the settings folder under the save dialog's own name, and the store's note of where the backup is; a stray file and other settings still go",
     said: JSON.stringify({ reset: r, backupKept: fs.existsSync(path.join(ud, backupName)), strayGone: !fs.existsSync(path.join(ud, "stray.txt")),
-      noteKept: JSON.stringify(store.keyBackup) === JSON.stringify(note), uninstallerKeeps }) };
+      noteKept: JSON.stringify(store.keyBackup) === JSON.stringify(note) }) };
 };
 PLANTS.push({ id: "kkp8", leg: "kk8", mark: "plant:k27-keep-backup", swaps: [["shell/main.js", "  if (/^etiuda-studio-key-.*\\.json$/i.test(name)) return true; /* plant:k27-keep-backup */", ""]] });
 

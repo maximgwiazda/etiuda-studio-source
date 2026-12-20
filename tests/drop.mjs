@@ -195,7 +195,7 @@ async function main(argv) {
   const foot = home.node("#foot").innerHTML;
   check(/data-act="wiz-land" data-v="one"[^>]*>.*Go through them.*Enter/.test(plain(foot))
         && (foot.match(/data-act="wiz-land"/g) || []).length === 1 && !/data-v="all"/.test(foot) && !/Accept all/.test(plain(foot))
-        && !/Next: send it to Proposals/.test(foot),
+        && !/Next: send it to Review/.test(foot),
     "dr5a the foot of an import into this project offers its one door with its key, never Accept all");
   check(!/data-v="all"/.test(foot) && /data-v="one"/.test(foot) && !/wiz-back|wiz-next/.test(foot)
         && typeof P.ACTS["wiz-next"] === "undefined" && typeof P.ACTS["wiz-back"] === "undefined",
@@ -249,7 +249,7 @@ async function main(argv) {
   await P.ACTS.open(el({ "data-act": "open", "data-dir": empty2.dir }));
   await sleep(30);
   P.S.section = "cards"; P.paint();
-  const line = "Write the first card with +, or drop a file anywhere on the window to bring its rows in for review.";
+  const line = "Write the first reply with +, or drop a file anywhere on the window to bring its rows in for review.";
   check(home.node("#main").innerHTML.indexOf(line) >= 0, "dr8a a project with no card says the two ways in");
   /* AND A SAVE'S COUNTS LAND ON THE COUNTS LINE, NOT ON THAT ONE: the first line
      is also a .pad>.lede, and touchRail wrote the counts over the first match. The stand-in gives each selector a node of
@@ -301,7 +301,7 @@ const FD5 = {
     P.paint();
     const foot0 = home.node("#foot").innerHTML, main0 = home.node("#main").innerHTML;
     const direct = /Next: land it as a draft/.test(foot0) && !/data-v="one"/.test(foot0)
-      && main0.indexOf("This catalog has no cards yet, so the import comes into it rather than making a new catalog, and its rows go straight in rather than waiting in Proposals.") >= 0;
+      && main0.indexOf("This catalog has no replies yet, so the import comes into it rather than making a new catalog, and its rows go straight in rather than waiting in Review.") >= 0;
     const foot1 = foot0;
     await P.ACTS["wiz-land"](el({ "data-act": "wiz-land" }));
     await sleep(30);
@@ -372,10 +372,10 @@ const OC = {
     const fresh = ocSteps(home), main = home.node("#main").innerHTML, chrome = home.node("#chrome").innerHTML;
     const railNew = plain(home.node("#rail").innerHTML.replace(/<[^>]*>/g, " "));
     const gone = ["Languages and duplicates", "What the file looks like", "Nothing is decided yet", "Placeholders"];
-    check(JSON.stringify(into) === JSON.stringify(["1What is in this file", "2Send it to Proposals"])
+    check(JSON.stringify(into) === JSON.stringify(["1What is in this file", "2Send it to Review"])
         && JSON.stringify(fresh) === JSON.stringify(["1What is in this file", "2Land it as a draft"]),
       "oc1a the steps are two, the second named by the answer to the first: " + JSON.stringify([into, fresh]));
-    check(railInto.indexOf("2. Send it to Proposals") >= 0 && railNew.indexOf("2. Land it as a draft") >= 0 && railNew.indexOf("Send it to Proposals") < 0,
+    check(railInto.indexOf("2. Send it to Review") >= 0 && railNew.indexOf("2. Land it as a draft") >= 0 && railNew.indexOf("Send it to Review") < 0,
       "oc1c the rail's second step follows the answer too, as the chrome's does: " + JSON.stringify(railNew.slice(0, 60)));
     check(gone.every((g) => main.indexOf(g) < 0 && chrome.indexOf(g) < 0 && railInto.indexOf(g) < 0)
         && !/data-act="wiz-step"/.test(chrome + home.node("#rail").innerHTML)

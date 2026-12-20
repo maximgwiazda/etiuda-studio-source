@@ -471,7 +471,9 @@ export function uninstallContextFault(nsh) {
   if (start < 0) return "un.RemoveUserData is absent";
   const endRel = text.slice(start).search(/\nSectionEnd\b/);
   if (endRel < 0) return "un.RemoveUserData does not end";
-  const body = text.slice(start, start + endRel);
+  /* A macro the section inserts (the data step's walk, studioDataClear) is read where it is inserted. */
+  const bodyOf = name => (new RegExp("\\n!macro " + name + "\\n([\\s\\S]*?)\\n!macroend").exec(text) || [])[1];
+  const body = text.slice(start, start + endRel).replace(/^[ \t]*!insertmacro (\w+)[ \t]*$/gm, (l, n) => bodyOf(n) !== undefined ? bodyOf(n) : l);
   const currentAt = body.search(/SetShellVarContext\s+current\b/);
   if (currentAt < 0) return "the data step never switches to the current user";
   const after = body.slice(currentAt);

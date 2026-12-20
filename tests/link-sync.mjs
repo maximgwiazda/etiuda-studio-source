@@ -16,6 +16,7 @@
  *   ls5 deciding the proposal lands the accepted rows in the copy's draft, and the next press reads against the edition
  *       then brought, so nothing already decided is offered again.
  *   ls6 while a press's file still waits undecided, a second press after a newer publish keeps the base the copy saw.
+ *   ls8 a publish that only reorders scenarios and categories is offered as a row for each, and accepting them reorders the copy's.
  *   ls7 the copy keeps its own id, starts with no team or place, and records the link (the original's id, the edition).
  *   974m8a a second make of a linked copy is the copy already held, and the list names that one link (board 974, maturity 8).
  *
@@ -63,7 +64,7 @@ import { publishAt } from "./plain-publish.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "link-sync");
-const EXPECTED = 12;
+const EXPECTED = 13;
 const SELF = fileURLToPath(import.meta.url);
 const ONLY = process.env.LINK_ONLY || "";
 
@@ -232,6 +233,28 @@ async function lsLegs() {
     "ls5b the next press reads against the edition then brought, so only the original's newest change is offered: "
     + JSON.stringify({ fourth, keys4 }));
 
+  /* ---- ls8: a publish that only reorders ---------------------------------------------------------------------------- */
+  const tagOf = async (kind, name) => { const r = await S.addTag(o.dir, kind, { en: name }); return (r.tag || r).id; };
+  const q1 = await tagOf("request", "First question"), q2 = await tagOf("request", "Second question"), s2 = await tagOf("shelf", "Other");
+  await publishAt(S, o.dir, shareA, { notes: "five" });
+  const takeAll = async () => {
+    const p = await S.bringUpToOriginal(copy.dir), look = await S.openProposal(copy.dir, p.file), all = {};
+    look.changes.forEach((x) => { all[x.key] = "accept"; });
+    const was = readJson(path.join(copy.dir, DRAFT_FILE)).tags.map((t) => t.id);
+    await S.decideProposal(copy.dir, p.file, all, "Bring up to the original", null);
+    return { rows: look.changes, was, now: readJson(path.join(copy.dir, DRAFT_FILE)).tags.map((t) => t.id) };
+  };
+  await takeAll();
+  await S.moveTag(o.dir, q2, -1);
+  await S.moveTag(o.dir, s2, -1);
+  await publishAt(S, o.dir, shareA, { notes: "six" });
+  const moved = await takeAll(), before8 = (l, a, b) => l.indexOf(a) < l.indexOf(b);
+  check(moved.rows.map((x) => x.key).sort().join() === "header:order.request,header:order.shelf" && moved.rows.every((x) => !x.conflict)
+        && moved.rows.some((x) => x.was === "First question, Second question" && x.becomes === "Second question, First question")
+        && before8(moved.was, q1, q2) && before8(moved.now, q2, q1) && before8(moved.was, sid, s2) && before8(moved.now, s2, sid),
+    "ls8 a publish that only reorders scenarios and categories is a row for each, named in both orders, and accepting them reorders the copy's: "
+    + JSON.stringify({ rows: moved.rows.map((x) => [x.key, x.conflict, x.was, x.becomes]), was: moved.was, now: moved.now }));
+
   /* src/studio.mjs's inbox and src/link.mjs's are one folder. */
   if (Link.INBOX !== path.basename(listed.inbox)) { failed++; process.stderr.write("  FAIL the inbox names differ\n"); }
 
@@ -317,7 +340,7 @@ async function world(name) {
   const onRoster = withDesk((await heldTeam(mirror, { key: c.keyAt })).team, { id: me.id, key: me.key, box: me.box }, "Office Studio");
   onRoster.roster.find((e) => e.desk.id === me.id).wrap = Engine.hpkeRules().wrapTeamKey(teamKey, me.box, teamId, 1, me.id);
   await writeTeam(mirror, onRoster, { key: c.keyAt, passphrase: PASS });
-  K.keepFollowing(o.tf, o.vault, teamId, { channel: "relay", relay: { rt, url: Relay.RELAY_URL }, member: me.id, leadName: "Central lead" },
+  K.keepFollowing(o.tf, o.vault, teamId, { relay: { rt, url: Relay.RELAY_URL }, member: me.id, leadName: "Central lead" },
     { lead: { keyId: c.open.keyId, public: c.open.public }, chain: [], keys: { 1: teamKey.toString("hex") } });
   K.markFollowing(o.tf, teamId, "following");
   await runner.sync(); await runner.idle();
@@ -399,7 +422,11 @@ V3["962s7h"] = async () => {
     await S.saveCard(o, w.cards.Charlie, { body: { en: "Charlie answer, as the office rewrote it." } });
     const oTag = await S.addTag(o, "request", { en: "Support" });
     /* The central's, published as rev 2. */
-    await S.deleteCard(cen, w.cards.Bravo);
+    /* A published card cannot be removed via deleteCard; the central draft is written directly to simulate a card removed on another computer or before the rule. */
+    const cenDraftPath = path.join(cen, DRAFT_FILE);
+    const cenDraft = readJson(cenDraftPath);
+    cenDraft.cards = (cenDraft.cards || []).filter((c) => c.id !== w.cards.Bravo);
+    fs.writeFileSync(cenDraftPath, JSON.stringify(cenDraft, null, 1) + "\n", "utf8");
     await S.saveVariables(cen, { hours: Object.assign({}, HOURS, { evening: "17:00" }) });
     await S.saveCard(cen, w.cards.Alpha, { body: { en: "Alpha answer, as the central rewrote it." } });
     await S.saveCard(cen, w.cards.Charlie, { body: { en: "Charlie answer, as the central rewrote it." } });

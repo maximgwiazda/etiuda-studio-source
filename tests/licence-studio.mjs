@@ -48,8 +48,9 @@
  *   ls8   every call went through the one door to the licence service's address by a route's name, each body holding only
  *         its route's fields: no path, no catalog, no file
  *   ls9   a Studio never activated sends nothing, whatever the schedule does
- *   ls10  the schedule: a first look a minute after the window, then each hour; twelve hours between answered checks and an
+ *   ls10  the schedule: a first look a minute after the window, then each hour; an hour between answered checks and an
  *         hour after a try that was not answered
+ *   ls10c a person signed out on the service at any moment meets the next check within the hour, the hourly look late or not
  *   ls11  what an answer gives is judged first (answers of the signin route, taken by take): a grant for another key, a licence the root did not stand behind, a
  *         licence from a revoked key and a grant whose delegate key that same answer revoked (E1) are not kept; a licence the
  *         root signed by hand is never written over by the service's (E2); an answer over 256 KiB is not read (note 4); a
@@ -92,13 +93,15 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { standInD1 } from "./d1-stand-in.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
+import { cacheMark, dropSince, dropEntry } from "./cache-drop.mjs";
+import { keyConfirmed } from "./seated.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "licence-studio-legs");
 const nodeRequire = createRequire(import.meta.url);
 const NL = "\n";
-const EXPECTED = 115; /* B1b: 117, less ls14c retired with the restore and the plant k10-unspent with it */
+const EXPECTED = 123; /* ls22a, ls23a and ls24a, and their plants switch-owned, admin-shown-holds and said-coadmin */
 const EXPECTED_WAS = 117; /* ls18, ls19a and ls19b over a relay team (was 113 while they stood retired); + the plant f8-absorb-after-land on ls19b */
 const ONLY = process.env.LICENCE_STUDIO_ONLY || "";
 
@@ -221,8 +224,11 @@ function service() {
           Date.now() + 365 * DAY, k.leadSeats || 3, owner).lastInsertRowid);
       const org = crypto.createHmac("sha256", Buffer.from(env.HASH_KEY, "hex")).update("etiuda-licence-org\nmicrosoft\n" + TENANT).digest("hex");
       db.raw.prepare("INSERT INTO admits (licence, provider, org) VALUES (?, ?, ?)").run(id, "microsoft", org);
-      /* Further leads, named by the owner (lead/name), each seated as the owner is. */
-      for (const sub of k.leads || []) db.raw.prepare("INSERT INTO lead_names (licence, person, named_by, at) VALUES (?, ?, ?, ?)").run(id, personOf(sub), owner, Date.now());
+      /* Further leads, each admitted as a person (one seat: the tenant admits nobody unless the licence takes its desks) and named leader. */
+      for (const sub of k.leads || []) {
+        db.raw.prepare("INSERT INTO admits (licence, provider, org) VALUES (?, ?, ?)").run(id, "microsoft", "person:" + personOf(sub));
+        db.raw.prepare("INSERT INTO lead_names (licence, person, named_by, at) VALUES (?, ?, ?, ?)").run(id, personOf(sub), owner, Date.now());
+      }
       return { id };
     },
   };
@@ -296,8 +302,8 @@ async function loadShell(ud, svc, o) {
     XDG_CURRENT_DESKTOP: "GNOME", STUDIO_VENDOR_KEY: ROOTK.pub, STUDIO_RELAY_ROOT: ROOTK.pub, STUDIO_PROJECTS: path.join(ud, "projects") }, opts.env || {});
   const was = {};
   for (const k of Object.keys(env)) { was[k] = process.env[k]; process.env[k] = env[k]; }
-  delete nodeRequire.cache[nodeRequire.resolve(path.join(ROOT, "src", "wire.cjs"))];
-  const load = Module._load, write = process.stderr.write, before = new Set(Object.keys(nodeRequire.cache));
+  dropEntry(nodeRequire.resolve(path.join(ROOT, "src", "wire.cjs")));
+  const load = Module._load, write = process.stderr.write, before = cacheMark();
   /* The two timers armLicenceCheck asks for are recorded and handed back unarmed; every other timer is the runtime's own. */
   const realTimeout = globalThis.setTimeout, realInterval = globalThis.setInterval;
   const ours = () => /armLicenceCheck/.test(String(new Error().stack));
@@ -320,10 +326,7 @@ async function loadShell(ud, svc, o) {
     if (/^studio {2}/.test(line)) { got.said.push(line.trim()); return true; }
     return write.call(process.stderr, s);
   };
-  const dropCache = () => {
-    delete nodeRequire.cache[main];
-    for (const k of Object.keys(nodeRequire.cache)) if (!before.has(k)) delete nodeRequire.cache[k];
-  };
+  const dropCache = () => dropSince(before, main);
   const restore = () => {
     globalThis.setTimeout = realTimeout; globalThis.setInterval = realInterval;
     Module._load = load; process.stderr.write = write; dropCache();
@@ -340,7 +343,7 @@ async function loadShell(ud, svc, o) {
      its test-only variables at each call. The timers go back now, so a leg's own waits are the runtime's. */
   globalThis.setTimeout = realTimeout; globalThis.setInterval = realInterval;
   got.event = { senderFrame: { parent: null, url: pathToFileURL(ui).href }, sender: got.windows[0] && got.windows[0].webContents };
-  got.ask = (ch, ...a) => got.handlers[ch](got.event, ...a);
+  got.ask = (ch, ...a) => { keyConfirmed(got.mod, ch); return got.handlers[ch](got.event, ...a); };
   got.keyFile = () => path.join(ud, Sign.KEY_FILE);
   got.licenceFile = () => L.defaultLicenceFile(ud);
   got.grantFile = () => Rl.grantFileOf(got.keyFile());
@@ -419,12 +422,13 @@ async function signedIn(sh, svc, o) {
   const opt = o || {};
   /* A Studio the gate lets work (world's seat) makes its key with Make a signing key. One that does not, until its sign-in lands, makes
      it as a sign-in does (leadReady, reached through a customer owner's act: moved for board 1017 from Free seat, which now names a seat by the seat
-     list's pseudonym, to a naming from the licence's people), for Make a signing key is project work and closed to it. */
+     list's pseudonym, to a naming from the licence's people, and with one seat to the owner's switch), for Make a signing key is project
+     work and closed to it. */
   if (!sh.lead() && sh.seated) await sh.mod.makeKey();
   else if (!sh.lead()) {
     const was = sh.state();
     sh.setState(Object.assign({}, was, { by: "signin", signinOwner: true }));
-    await sh.ask("studio:licence-name-person", "0".repeat(64));
+    await sh.ask("studio:licence-switch", true);
     sh.setState(was);
   }
   const open = sh.open(), seed = crypto.randomBytes(32).toString("hex");
@@ -535,19 +539,19 @@ LEGS.ls5 = async () => {
     check(kept3 && kept3.serial === 3 && r && !r.error && r.works === false && r.licence && r.licence.status === "none",
       "ls5c a list naming the service's own key is kept, and the Studio's certificate that key signed is refused, so it does not work"
       + " (the licence file goes as an everyday entitlement: was its licence file refused as revoked): " + JSON.stringify([kept3 && kept3.serial, r && (r.error || [r.works, r.licence && r.licence.status])]));
-    /* Both copies of a list this Studio held, then unreadable: the next look asks for the list, two hours after the last answered
-       check rather than twelve; with the list readable the same look sends nothing. */
-    const twoHours = () => { const s0 = sh.state(); sh.setState(Object.assign({}, s0, { checked: Date.now() - 2 * HOUR, tried: Date.now() - 2 * HOUR })); return sh.state().checked; };
-    const quietAt = twoHours();
+    /* Both copies of a list this Studio held, then unreadable: the next look asks for the list, half an hour after the last answered
+       check rather than the hour; with the list readable the same look sends nothing. */
+    const halfHour = () => { const s0 = sh.state(); sh.setState(Object.assign({}, s0, { checked: Date.now() - HOUR / 2, tried: Date.now() - HOUR / 2 })); return sh.state().checked; };
+    const quietAt = halfHour();
     await sh.tick({ writes: true });
     const quiet = sh.state().checked === quietAt;
     fs.writeFileSync(revokedAt, "{");
     fs.rmSync(L.revokedCopyFor(sh.licenceFile()), { force: true });
-    const lostAt = twoHours();
+    const lostAt = halfHour();
     await sh.tick({ writes: true });
     const back = L.keptRevocations(sh.licenceFile(), ROOTK.pub);
     check(quiet && !!back && back.serial === 3 && sh.state().checked > lostAt,
-      "ls5d with both copies of the held list unreadable, the next look checks two hours on and takes the list back; with it readable that look sends nothing: "
+      "ls5d with both copies of the held list unreadable, the next look checks half an hour on and takes the list back; with it readable that look sends nothing: "
       + JSON.stringify({ quiet, back: back && back.serial, checkedMoved: sh.state().checked > lostAt }));
   } finally { sh.done(); }
 };
@@ -595,7 +599,7 @@ LEGS.ls7 = async () => {
        another key does not work, and Make a signing key is project work it closes. It was: Make a signing key. */
     const was7 = sh.state();
     sh.setState(Object.assign({}, was7, { by: "signin", signinOwner: true }));
-    await sh.ask("studio:licence-name-person", "0".repeat(64));
+    await sh.ask("studio:licence-switch", true);
     sh.setState(was7);
     const second = sh.lead(), n0 = await sh.ask("studio:licence");
     check(second && second !== first && n0.keyChanged === true && n0.grant === null,
@@ -913,8 +917,7 @@ LEGS.ls17 = async () => {
   fs.writeFileSync(sh.keyFile(), JSON.stringify(keyDoc, null, 1) + "\n");
 
   const shellMod = () => nodeRequire(path.join(ROOT, "shell", "main.js"));
-  /* A focus starts a look; the count is taken once no look is still running. (Each folder team's first
-     listing started another look while Studio kept a mirror of its folder, which it no longer does, A-S5.) */
+  /* A focus starts a look; the count is taken once no look is still running. */
   const looksDone = async () => {
     const end = Date.now() + 25000;
     let idle = 0;
@@ -1043,9 +1046,6 @@ async function absorbRig(name, o) {
   return { ud, sh, mirror, look, deskWrites, revMoves, leadMoves, revOf, n };
 }
 
-/* Was: "watchOnce absorbs once across desk file changes and absorbs again when team file rev or lead changes", over a team kept at
-   a shared folder; retired with the shared-folder team's removal (db433b79), since over a relay team the same watch unlocks for the
-   relay's own signing too, so the counts 2, 1, 2, 2 did not hold and said nothing of the memo. */
 LEGS.ls18 = async () => {
   const r = await absorbRig("ls18");
   try {
@@ -1153,6 +1153,61 @@ LEGS.ls21 = async () => {
   } finally { h2.done(); }
 };
 
+/* TWO LICENCES (ownership 7 and 8): a person who owns A and administers B, B chosen on the Administration tab. The service answers every
+   call yes, so each leg reads only what the shell sent and for which licence. */
+const LIC_A = "a".repeat(32), LIC_B = "b".repeat(32);
+async function twoLicences(name, said) {
+  const ud = path.join(SCRATCH, name);
+  fs.mkdirSync(ud, { recursive: true });
+  await seatWorld(ud);
+  const [status, body] = said || [200, { ok: true, orgDesks: true, coadmin: "c".repeat(32), seats: [] }];
+  const yes = { fetch: async () => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } }) };
+  const sh = await loadShell(ud, yes);
+  await sh.mod.makeKey();
+  sh.setState(Object.assign({}, sh.state(), { by: "signin", provider: "microsoft", lead: sh.lead(), signinOwner: true, orgDesks: false, licenceRef: LIC_A,
+    signinAdministers: [{ licence: LIC_A, name: "A", role: "owner", held: 1, of: 2 }, { licence: LIC_B, name: "B", role: "coadmin", held: 1, of: 2 }] }));
+  await sh.ask("studio:licence-choose", LIC_B);
+  return sh;
+}
+const sentTo = (sh, route) => sh.calls.filter((c) => c.url === "https://etiuda.dev/licence/v1/" + route).map((c) => { try { return JSON.parse(c.body).licence; } catch { return null; } });
+
+LEGS.ls22 = async () => {
+  const sh = await twoLicences("ls22");
+  try {
+    sh.calls.length = 0;
+    await sh.ask("studio:licence-switch", true);
+    const named = sentTo(sh, "licence/set");
+    check(named.length === 1 && named[0] === LIC_A,
+      "ls22a Account's organisation switch names the licence the person owns, never the one chosen on the Administration tab: " + JSON.stringify(named));
+  } finally { sh.done(); }
+};
+
+LEGS.ls23 = async () => {
+  const sh = await twoLicences("ls23");
+  try {
+    /* Authority over B lost on another computer: the next check keeps A alone, so the Studio now acts on A. */
+    sh.setState(Object.assign({}, sh.state(), { signinAdministers: [{ licence: LIC_A, name: "A", role: "owner", held: 1, of: 2 }] }));
+    sh.calls.length = 0;
+    const stale = await sh.ask("studio:licence-coadmin-add", { address: "eve@example.org" }, LIC_B);
+    const staleSent = sentTo(sh, "coadmin/add");
+    const fresh = await sh.ask("studio:licence-coadmin-add", { address: "eve@example.org" }, LIC_A);
+    const freshSent = sentTo(sh, "coadmin/add");
+    check(!!stale && stale.error === "The licence shown changed while this was open, so nothing was sent. Start again." && staleSent.length === 0 && !!fresh && !fresh.error && freshSent.length === 1 && freshSent[0] === LIC_A,
+      "ls23a an act asked from a sheet of a licence the Studio no longer acts on is refused with nothing sent; CONTROL: asked for the licence it"
+      + " acts on, it is sent naming that licence: " + JSON.stringify({ stale: stale && stale.error, staleSent, fresh: fresh && fresh.error, freshSent }));
+  } finally { sh.done(); }
+};
+
+/* OWNERSHIP 9: a Remove from the licence refused because the person became a co-administrator meanwhile says so, not the generic refusal. */
+LEGS.ls24 = async () => {
+  const sh = await twoLicences("ls24", [409, { ok: false, reason: "coadmin" }]);
+  try {
+    const r = await sh.ask("studio:licence-person-remove", "d".repeat(64), LIC_B);
+    check(!!r && r.error === "This person has become a co-administrator, so they were not removed. Take away their co-administrator role first; the owner or any co-administrator can.",
+      "ls24a a Remove from the licence refused \"coadmin\" says the person is a co-administrator and who removes that role first: " + JSON.stringify(r && r.error));
+  } finally { sh.done(); }
+};
+
 LEGS.ls8 = async () => {
   const { svc, sh, ud } = await world("ls8", { seat: true });
   try {
@@ -1207,17 +1262,42 @@ LEGS.ls10 = async () => {
   } finally { sh.done(); }
   const now = 1793610000000, lead = "ab".repeat(32);
   const P = (s) => Client.planFor(s, lead, now);
-  check(P({}) === "none" && P({ by: "key", lead, checked: now - 11 * HOUR, tried: now - 11 * HOUR }) === "none"
-    && P({ by: "key", lead, checked: now - 12 * HOUR, tried: now - 12 * HOUR }) === "check"
-    && P({ by: "key", lead, checked: now - 13 * HOUR, tried: now - 10 * 60000 }) === "none"
-    && P({ by: "key", lead, checked: now - 13 * HOUR, tried: now - 61 * 60000 }) === "check"
+  check(P({}) === "none" && P({ by: "key", lead, checked: now - 30 * 60000, tried: now - 30 * 60000 }) === "none"
+    && P({ by: "key", lead, checked: now - HOUR, tried: now - HOUR }) === "check"
+    && P({ by: "key", lead, checked: now - 3 * HOUR, tried: now - 10 * 60000 }) === "none"
+    && P({ by: "key", lead, checked: now - 3 * HOUR, tried: now - 61 * 60000 }) === "check"
     && P({ by: "key", lead: "cd".repeat(32), keySealed: "x", checked: now, tried: now }) === "ask"
     && P({ by: "signin", lead: "cd".repeat(32), checked: now, tried: now }) === "ask"
     && P({ by: "email", lead: "cd".repeat(32), checked: now, tried: now }) === "ask"
     && P({ by: "trial", lead: "cd".repeat(32), checked: now, tried: now }) === "ask"
-    && Client.CHECK_MS === 12 * HOUR && Client.RETRY_MS === HOUR,
-    "ls10b twelve hours between answered checks, an hour after one not answered, and a key made again asks the lead to sign in,"
+    && Client.CHECK_MS === HOUR && Client.RETRY_MS === HOUR,
+    "ls10b an hour between answered checks, an hour after one not answered, and a key made again asks the lead to sign in,"
     + " a purchase key kept or not");
+};
+
+/* SIGNED OUT WITHIN THE HOUR, under the planner's own clock: the shell's look each hour (ls10a), each look taking its time from a moment
+   up to a minute late, as the step reads the clock after its own first await; a person signed out on the service at any moment after an
+   answered check is asked to sign in by a check that starts within the hour, as the words in Administration promise. */
+LEGS.ls10c = () => {
+  const lead = "ab".repeat(32), start = 1793610000000, MIN = 60000;
+  let worst = 0;
+  for (const late of [0, 1, 5000, 30000, MIN]) {
+    for (const out of [1, MIN, 29 * MIN, 59 * MIN]) {
+      let st = { by: "signin", lead, checked: 0, tried: 0 }, outAt = null, caught = null;
+      /* The first look a minute in is forced, as armLicenceCheck forces it; then a look each hour. */
+      for (let i = 0; i < 30 && caught === null; i++) {
+        const tick = start + MIN + i * HOUR, now = tick + (i % 2 ? late : 0);
+        const plan = i === 0 ? "check" : Client.planFor(st, lead, now);
+        if (plan !== "check") continue;
+        if (outAt !== null && now >= outAt) { caught = now; break; }
+        st = Object.assign({}, st, { checked: now, tried: now });
+        if (i === 3) outAt = now + out;
+      }
+      worst = Math.max(worst, caught === null ? Infinity : caught - outAt);
+    }
+  }
+  check(worst <= HOUR, "ls10c a person signed out on the service at any moment after an answered check meets the next check within the hour,"
+    + " the hourly look a minute late or not: worst " + (worst === Infinity ? "never" : Math.round(worst / MIN) + " min"));
 };
 
 LEGS.ls11 = async () => {
@@ -1292,13 +1372,13 @@ async function wireCalls(at, value) {
   if (value === undefined) delete process.env.ETIUDA_LICENCE_ORIGIN; else process.env.ETIUDA_LICENCE_ORIGIN = value;
   Module._load = function (req) { return req === "electron" ? electron : load.apply(this, arguments); };
   try {
-    delete nodeRequire.cache[nodeRequire.resolve(at)];
+    dropEntry(nodeRequire.resolve(at));
     const wire = nodeRequire(at);
     try { await wire.licenceRequest("check", Buffer.from("{}")); } catch { /* the stand-in's answer is not the point */ }
     return seen[0] || "(no call)";
   } finally {
     Module._load = load;
-    delete nodeRequire.cache[nodeRequire.resolve(at)];
+    dropEntry(nodeRequire.resolve(at));
     if (was === undefined) delete process.env.ETIUDA_LICENCE_ORIGIN; else process.env.ETIUDA_LICENCE_ORIGIN = was;
   }
 }
@@ -1498,6 +1578,7 @@ const PLANTS = [
   { leg: "ls9", file: "src/licence-client.mjs", mark: "client-never", line: "  if (!lead) return \"none\"; if (!s.by) return \"check\";" },
   { leg: "ls5", file: "src/licence-client.mjs", mark: "client-revoked", line: "    writeJson(rf, a.revoked);" },
   { leg: "ls5", file: "src/licence-client.mjs", mark: "client-due", line: "  return \"none\";" },
+  { leg: "ls10c", file: "src/licence-client.mjs", mark: "client-due", line: "  return now - checked >= CHECK_MS ? \"check\" : \"none\";" },
   { leg: "ls5", file: "src/licence-client.mjs", mark: "client-list-lost", line: "  lost = false;" },
   { leg: "ls6", file: "shell/main.js", mark: "s6-signature", line: "" },
   { leg: "ls6", file: "shell/main.js", mark: "s6-replayed", line: "" },
@@ -1532,6 +1613,9 @@ const PLANTS = [
   { leg: "lsx1", file: "shell/main.js", mark: "seat-held", line: "  const cert = held ? null" },
   { leg: "lsx1", file: "shell/main.js", mark: "seat-check", line: "  if (false) return false;" },
   { leg: "ls15", file: "src/licence-client.mjs", mark: "studio-over", line: "  if (false) {" },
+  { leg: "ls22", file: "shell/main.js", mark: "switch-owned", line: "    const open = await leadReady(R);" },
+  { leg: "ls23", file: "shell/main.js", mark: "admin-shown-holds", line: "" },
+  { leg: "ls24", file: "shell/main.js", mark: "said-coadmin", line: "" },
 ];
 function plantsTree() {
   const copy = path.join(ROOT, "scratch", "licence-studio-plants");

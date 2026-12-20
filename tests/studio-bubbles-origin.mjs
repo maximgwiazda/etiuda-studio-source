@@ -115,7 +115,6 @@ async function open(browser, host, theme) {
       proxyAsks: async () => (host && host.proxyAsk ? [{ id: 1, host: "proxy.example", port: 8080 }] : []),
       proxyAnswer: async () => null,
       licence: async () => (host && host.lic) || null,
-      licenceSignOut: async () => (host && host.signOutReply) || { signOut: true },
     };
     window.STUDIO = new Proxy(known, {
       get: (t, k) => (k in t ? t[k] : (typeof k === "string" && /^on[A-Z]/.test(k) ? () => {} : async () => null)),
@@ -223,6 +222,7 @@ try {
   await toSettings(p, "teams");
 
   await press(p, '[data-act="to-screen"][data-v="maintenance"]');
+  await press(p, '.sx-nav a[data-act="mt-page"][data-v="storage"]'); /* Reset Etiuda Studio stands on Storage */
   const resetOk = await press(p, '[data-act="reset-studio-ask"]');
   const sb3 = resetOk ? await at(p, '[data-act="reset-studio-ask"]') : { why: "no Reset Studio on screen" };
   check(!!sb3.ok, "sb3 Reset Studio? hangs from Reset Studio", sb3);
@@ -297,6 +297,7 @@ try {
     p = await open(browser, null, theme);
     await toSettings(p, "teams");
     await press(p, '[data-act="to-screen"][data-v="maintenance"]');
+  await press(p, '.sx-nav a[data-act="mt-page"][data-v="storage"]'); /* Reset Etiuda Studio stands on Storage */
     await press(p, '[data-act="reset-studio-ask"]');
     const r = await fields(p, theme);
     if (r.bad.length || r.labels < 1) sb10.push(Object.assign({ theme, cover: "reset-studio" }, r));
@@ -329,42 +330,15 @@ try {
   }
   check(!sb11.length, "sb11 the reset left unfinished and saved data from a newer Studio open with their statement in bold and the rest plain, English and Polish", sb11);
 
-  /* sb13: bubbles fit their text cleanly at both 1280x860 and 900x560 without button wrapping, overflow, or <b> in signOutCoverHtml. */
+  /* sb13: bubbles fit their text cleanly at both 1280x860 and 900x560 without button wrapping or overflow. */
   const sb13 = [];
-  const signOutHost = Object.assign({}, SIGNED.host, {
-    lic: Object.assign({}, SIGNED.lic, { checkedAt: Date.now() }),
-    signOutReply: Object.assign({}, SIGNED.lic, { signOut: { owed: 1, reach: "offline" } }),
-  });
   for (const vp of [{ width: 1280, height: 860 }, { width: 900, height: 560 }]) {
-    p = await open(browser, signOutHost);
+    p = await open(browser, Object.assign({}, SIGNED.host, { lic: Object.assign({}, SIGNED.lic, { checkedAt: Date.now() }) }));
     await p.setViewport(Object.assign({ deviceScaleFactor: 1 }, vp));
     await sleep(300);
     await toSettings(p, "account");
-    const clickedSo = await press(p, '[data-act="acct-signout"]');
-    const so = await p.evaluate((clicked) => {
-      const d = document.getElementById("dlg"), r = d && d.getBoundingClientRect();
-      const ps = Array.from(d.querySelectorAll(".lede, p")).filter((x) => x.textContent.trim());
-      const btns = Array.from(d.querySelectorAll(".foot .btn")).filter((x) => x.getClientRects().length);
-      const btnWrapped = btns.some((b) => {
-        const range = document.createRange();
-        range.selectNodeContents(b);
-        return range.getClientRects().length > 1 || b.getBoundingClientRect().height > 36;
-      });
-      return {
-        clicked,
-        open: !!(r && r.width > 0 && ps.length > 0 && btns.length >= 2),
-        w: r ? Math.round(r.width) : 0,
-        inside: !!(r && r.left >= 0 && r.right <= window.innerWidth && r.top >= 0 && r.bottom <= window.innerHeight),
-        overflow: d ? d.scrollWidth > d.clientWidth + 1 : true,
-        bold: !!d.querySelector("p b"),
-        balance: ps.length > 0 && ps.every((x) => getComputedStyle(x).textWrap === "balance"),
-        btnWrapped,
-        cssWidth: d ? getComputedStyle(d).width : "",
-      };
-    }, clickedSo);
-    if (!so.open || !so.inside || so.overflow || so.bold || !so.balance || so.btnWrapped) sb13.push(Object.assign({ case: "signout", vp }, so));
-    await press(p, '#dlg [data-act="cover-close"]');
     await press(p, '[data-act="to-screen"][data-v="maintenance"]');
+  await press(p, '.sx-nav a[data-act="mt-page"][data-v="storage"]'); /* Reset Etiuda Studio stands on Storage */
     const clickedReset = await press(p, '[data-act="reset-studio-ask"]');
     const rs = await p.evaluate((clicked) => {
       const d = document.getElementById("dlg"), r = d && d.getBoundingClientRect();
@@ -383,7 +357,7 @@ try {
     if (!rs.open || !rs.inside || rs.overflow || !rs.balance || rs.btnWrapped) sb13.push(Object.assign({ case: "reset-studio", vp }, rs));
     await p.close();
   }
-  check(!sb13.length, "sb13 bubbles fit their text cleanly at 1280 and 900x560 with balanced wrap, no <b> in offline Sign out, and no button wrapping or overflow", sb13);
+  check(!sb13.length, "sb13 bubbles fit their text cleanly at 1280 and 900x560 with balanced wrap and no button wrapping or overflow", sb13);
 
   /* sb14: one treatment in every family, read from computed style on a copy of each family's markup laid into the page. */
   const sb14 = [];

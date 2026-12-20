@@ -28,6 +28,18 @@
  *   esv5a one place of "replace with nothing" cannot be undone once its field was rewritten; the whole-field undo and the
  *         ordinary place still can
  *   esv5b a draft name that is not one plain segment refuses every verb and writes nothing outside the folder
+ *   esv10 a write the disk takes only half of leaves the file as it was, or lands it whole
+ *   esv11 a card another Studio saves while a publish writes the edition's dates into the draft survives the publish
+ *   esv12 a card another Studio saves while a sheet lands is not put back by the sheet
+ *   esv13 a title typed after a replace survives undoing one place of the replace and then the whole replace
+ *   esv14 Publish pressed while a card's save stands refused opens no cover, and the refusal stays said
+ *   esv15 a sentence typed into the replaced field after a replace survives undoing one place and then the whole replace,
+ *         or the whole undo is refused
+ *   esv16 the same for words typed into the quick facts: one place undone, then the whole undo refused, the words still there
+ *   esv17 a reply window's Save the disk refuses and Cancel then drops is not written by the next flush
+ *   esv18 a change from the table to a reply whose window's Save the disk refuses is written once the disk takes writes, whether it was on
+ *         its way before the Save, sent or waiting while the Save was out, or newer than one the disk had refused before; and nothing the
+ *         window held goes with it
  *   esv6  every leg ran
  *
  * WHAT IT CANNOT SEE, said rather than implied: two Studios on two computers over a share (the lock is one directory made at
@@ -51,12 +63,13 @@ import { clearScratch, dropScratch } from "./scratch.mjs";
 import { loadPage } from "./page-stand-in.mjs";
 import { copyPlants } from "./plant-copy.mjs";
 import { writeWhole } from "../src/whole-write.cjs";
+import { publishAt } from "./plain-publish.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SELF = fileURLToPath(import.meta.url);
 const SCRATCH = path.join(ROOT, "scratch", "editing-saves");
-const EXPECTED = 43;
+const EXPECTED = 61;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 /* The one key of the language table that starts with `start`: the sentence as the table holds it. */
 const langKey = (start) => {
@@ -76,6 +89,7 @@ const J = JSON.stringify;
 const readJson = (f) => JSON.parse(fs.readFileSync(f, "utf8"));
 const draftOf = (dir) => readJson(path.join(dir, DRAFT_FILE));
 const cardText = (dir, id) => ((draftOf(dir).cards.find((c) => c.id === id) || {}).body || {}).en;
+const cardTitle = (dir, id) => ((draftOf(dir).cards.find((c) => c.id === id) || {}).title || {}).en;
 const labelOf = (dir, id) => ((draftOf(dir).tags.find((t) => t.id === id) || {}).label || {}).en;
 
 /* The answer a verb gets in the shell: a thrown fault goes through diskRefusal and comes back as plain data (shell/main.js guard, bad). */
@@ -321,7 +335,7 @@ async function main(argv) {
       const r = diskRefusal(e);
       return r.disk === true && r === e && !r.said;
     });
-    const said = refuse("a card needs a title in {LANG}, the catalog's primary language", { LANG: "en" });
+    const said = refuse("a reply needs a title in {LANG}, the catalog's primary language", { LANG: "en" });
     const plain = new Error("TypeError-like");
     const argErr = Object.assign(new Error("bad arg"), { code: "ERR_INVALID_ARG_TYPE" });
     const known = diskRefusal(Object.assign(new Error("EPERM: raw"), { code: "EPERM", path: "Z:\\x" }));
@@ -353,7 +367,7 @@ async function main(argv) {
       "esv2b' CONTROL: the disk back, the next close sends the kept edit and closes: " + J({ now: cardText(pr.dir, pr.card), closed: closed() }));
 
     const pr2 = await mk("Refused project");
-    const refusal = { error: "a card needs a title in en", said: { frame: "a card needs a title in {LANG}, the catalog's primary language", vars: { LANG: "en" } }, disk: false };
+    const refusal = { error: "a card needs a title in en", said: { frame: "a reply needs a title in {LANG}, the catalog's primary language", vars: { LANG: "en" } }, disk: false };
     const w = pageOver(root, { card: () => refusal });
     await w.P.openDir(pr2.dir);
     w.P.S.sel = pr2.card;
@@ -583,13 +597,202 @@ async function main(argv) {
       + J({ stays, screen: P.S.screen, unopened: P.S.unopened && P.S.unopened.dir }));
   }
 
+  /* ---- 10. A WRITE, A PUBLISH, A SHEET, AN UNDO AND A PRESS THAT EACH LOSE AN EDIT ---------------------------------------- */
+  {
+    /* A disk that takes part of a write: the old file stays, or the new one lands whole. */
+    const f = path.join(SCRATCH, "short.json");
+    fs.writeFileSync(f, "the whole file as it was");
+    const realWrite = fs.writeSync;
+    let said = null;
+    fs.writeSync = (fd, data) => {
+      const all = Buffer.from(String(data), "utf8"), half = all.subarray(0, Math.floor(all.length / 2));
+      return realWrite(fd, half, 0, half.length);
+    };
+    try { writeWhole(f, "the whole new text, every byte of it"); } catch (e) { said = e; }
+    finally { fs.writeSync = realWrite; }
+    const left = fs.readFileSync(f, "utf8");
+    check(left === "the whole new text, every byte of it" || (!!said && left === "the whole file as it was"),
+      "esv10 a write the disk takes only half of leaves the file as it was, with a refusal, or lands it whole; never half a file: "
+      + J({ left, threw: !!said }));
+  }
+
+  {
+    /* The other Studio saves a card just after the publish read the draft to give it the edition's dates. */
+    const pr = await mk("Published while another saves");
+    const out = path.join(SCRATCH, "published-out");
+    const draftAt = path.resolve(pr.dir, DRAFT_FILE);
+    const realRename = fs.renameSync, realRead = fs.readFileSync;
+    let armed = false, fired = false;
+    fs.renameSync = function (from, to) {
+      const r = realRename.apply(this, arguments);
+      if (/\.ec$/.test(String(to)) && path.dirname(path.resolve(String(to))) === path.resolve(out)) armed = true;
+      return r;
+    };
+    fs.readFileSync = function (p) {
+      const r = realRead.apply(this, arguments);
+      if (armed && !fired && typeof p === "string" && path.resolve(p) === draftAt) {
+        fired = true;
+        execFileSync(process.execPath, [SELF, "--save", pr.dir, pr.card2, "B SAVED WHILE PUBLISHING"], { stdio: "ignore", windowsHide: true });
+      }
+      return r;
+    };
+    let done = null;
+    try { done = await wire(publishAt(S, pr.dir, out, { notes: "one" })); }
+    finally { fs.renameSync = realRename; fs.readFileSync = realRead; }
+    check(fired && !done.error && cardText(pr.dir, pr.card2) === "B SAVED WHILE PUBLISHING",
+      "esv11 a card another Studio saves while the publish writes the edition's dates into the draft is still in the draft after the publish: "
+      + J({ fired, error: done.error, card: cardText(pr.dir, pr.card2) }));
+  }
+
+  {
+    /* The other Studio saves a card while a sheet is being laid over the draft it read. */
+    const pr = await mk("Sheet over a save");
+    const out = path.join(SCRATCH, "sheet-over");
+    await S.exportCards(pr.dir, null, out);
+    const edited = path.join(out, "edited.csv");
+    fs.writeFileSync(edited, fs.readFileSync(path.join(out, "macros.csv"), "utf8").replace("First body.", "First body from the sheet."));
+    const plan = await S.sheetPlan(pr.dir, edited);
+    const landing = wire(S.sheetLand(pr.dir, edited, plan.fingerprint));
+    execFileSync(process.execPath, [SELF, "--save", pr.dir, pr.card2, "B SAVED BY THE OTHER STUDIO"], { stdio: "ignore", windowsHide: true });
+    const landed = await landing;
+    check(plan.counts.changed === 1 && cardText(pr.dir, pr.card2) === "B SAVED BY THE OTHER STUDIO",
+      "esv12 a card another Studio saves while a sheet lands is not put back by the sheet (the sheet lands beside it, or is refused): "
+      + J({ changed: plan.counts.changed, error: landed.error, refused: landed.refused, card: cardText(pr.dir, pr.card2), first: cardText(pr.dir, pr.card) }));
+  }
+
+  {
+    /* One place of a replace undone, then the whole replace: a title typed between them stays. */
+    const pr = await mk("Two undos");
+    const id = (await S.addCard(pr.dir, pr.shelf, "Title before", "the cat and the cat")).card.id;
+    const rows = (await S.findPlaces(pr.dir, { find: "cat" })).rows.filter((r) => r.id === id);
+    await S.replacePlaces(pr.dir, { find: "cat", replace: "dog" }, rows.map((r) => r.key));
+    await S.saveCard(pr.dir, id, { title: { en: "Title typed later" } });
+    const e = (await S.changesSince(pr.dir)).list.find((x) => x.did && x.did.kind === "replace" && x.cards.some((c) => c.id === id));
+    const one = await wire(S.undoChange(pr.dir, e.n, 0));
+    const whole = await wire(S.undoChange(pr.dir, e.n));
+    const card = draftOf(pr.dir).cards.find((c) => c.id === id);
+    check(!one.error && card.title.en === "Title typed later",
+      "esv13 a title typed after a replace stays when one place of the replace and then the whole replace are undone: "
+      + J({ one: one.error, whole: whole.error || whole.refused || null, title: card.title.en, body: card.body.en }));
+  }
+
+  {
+    /* The same, typed into the field the replace changed: undoing one place must not take the typing in as what the replace left. */
+    const pr = await mk("Two undos in one field");
+    const id = (await S.addCard(pr.dir, pr.shelf, "Title before", "the cat and the cat")).card.id;
+    const rows = (await S.findPlaces(pr.dir, { find: "cat" })).rows.filter((r) => r.id === id);
+    await S.replacePlaces(pr.dir, { find: "cat", replace: "dog" }, rows.map((r) => r.key));
+    await S.saveCard(pr.dir, id, { body: { en: "the dog and the dog, and a sentence typed later" } });
+    const e = (await S.changesSince(pr.dir)).list.find((x) => x.did && x.did.kind === "replace" && x.cards.some((c) => c.id === id));
+    const one = await wire(S.undoChange(pr.dir, e.n, 0));
+    const whole = await wire(S.undoChange(pr.dir, e.n));
+    const card = draftOf(pr.dir).cards.find((c) => c.id === id);
+    check(/typed later/.test(card.body.en),
+      "esv15 a sentence typed into the replaced field after the replace stays when one place and then the whole replace are undone,"
+      + " or the whole undo is refused: " + J({ one: one.error, whole: whole.error || whole.refused || null, body: card.body.en }));
+  }
+
+  {
+    /* The quick facts, the same: one place undone, then the whole replace, with words typed into them between. */
+    const pr = await mk("Two undos in the facts");
+    const replaced = async (words, later) => {
+      await S.saveFacts(pr.dir, words);
+      const rows = (await S.findPlaces(pr.dir, { find: "cat" })).rows.filter((r) => r.kind === "facts");
+      await S.replacePlaces(pr.dir, { find: "cat", replace: "dog" }, rows.map((r) => r.key));
+      if (later) await S.saveFacts(pr.dir, draftOf(pr.dir).facts + later);
+      const e = (await S.changesSince(pr.dir)).list.find((x) => x.did && x.did.kind === "replace" && x.facts);
+      const one = await wire(S.undoChange(pr.dir, e.n, 0)), mid = draftOf(pr.dir).facts;
+      const whole = await wire(S.undoChange(pr.dir, e.n));
+      return { one: one.error, mid, whole: whole.error || whole.refused || null, facts: draftOf(pr.dir).facts };
+    };
+    const typed = await replaced("cat a cat", " more"), alone = await replaced("cat and cat", "");
+    check(!typed.one && typed.mid === "cat a dog more" && !!typed.whole && typed.facts === "cat a dog more"
+      && !alone.one && alone.mid === "cat and dog" && !alone.whole && alone.facts === "cat and cat",
+      "esv16 words typed into the quick facts after a replace stay when one place and then the whole replace are undone (the whole undo is"
+      + " refused), and with nothing typed both undos go through: " + J({ typed, alone }));
+  }
+
+  {
+    /* Publish pressed while a card's save stands refused: the cover does not open over a draft without the edit, and the refusal stays said. */
+    const pr = await mk("Publish after a refusal");
+    const page = pageOver(root, { card: () => wire(Promise.resolve(refusedDisk)) });
+    const { P } = page;
+    await P.openDir(pr.dir);
+    P.S.sel = pr.card;
+    P.queueSave(pr.card, { body: { en: "Typed and refused by the disk." } });
+    P.__get("API").publishPlan = (d) => wire(S.publishPlan(d));
+    P.S.open.project.sealedTeam = "t-stand-in";
+    await P.ACTS.publish();
+    const unsaved = P.__get("unsaved").size;
+    check(P.S.cover !== "publish" && !!P.S.err && cardText(pr.dir, pr.card) === "First body.",
+      "esv14 Publish pressed while a card's save stands refused opens no cover over the draft without it, and the refusal stays on the screen: "
+      + J({ cover: P.S.cover, err: P.S.err, unsaved, card: cardText(pr.dir, pr.card) }));
+  }
+
+  {
+    /* A reply window's Save the disk refuses, then Cancel: the window held the text and the disk took none of it, so nothing of it is
+       sent later by the page's own retry. The refusal is injected into the one save. */
+    const pr = await mk("Refused then cancelled");
+    let refuse1 = true;
+    const sent = [];
+    const page = pageOver(root, { card: (d, i, p) => { sent.push(JSON.parse(JSON.stringify(p))); if (refuse1) { refuse1 = false; return refusedDisk; } return null; } });
+    const { P } = page;
+    await P.openDir(pr.dir);
+    const at = (a) => ({ getAttribute: (k) => (a[k] == null ? null : String(a[k])), closest: () => null });
+    await P.ACTS.pick(at({ "data-id": pr.card }));
+    const w = P.__get("edsHere")().win.card;
+    w.hold.card.title = Object.assign({}, w.hold.card.title, { en: "Typed in the window, refused" });
+    await P.ACTS["ce-save"](at({}));
+    const afterSave = { unsaved: P.__get("unsaved").size, held: !!(w.hold && Object.keys(w.hold.patch || {}).length === 0 && w.hold.card.title.en === "Typed in the window, refused") };
+    await P.ACTS["ce-cancel"](at({}));
+    sent.length = 0;
+    const flushed = await P.__get("flush")();
+    check(afterSave.unsaved === 0 && flushed === true && sent.length === 0 && cardTitle(pr.dir, pr.card) === "First card",
+      "esv17 a reply window's Save the disk refuses and Cancel then drops is not written by the next flush: nothing of it is kept as unsaved beside the window, nothing is sent, the draft is as it was: "
+      + J({ afterSave, flushed, sent: sent.length, title: cardTitle(pr.dir, pr.card) }));
+  }
+
+  {
+    /* The table's change and the window's refused Save, in each order they can meet: the table's is the page's to send again, the window's
+       is the window's, which Cancel drops. */
+    const meet = async (name, scene) => {
+      const pr = await mk(name);
+      let refusing = true;
+      const sent = [];
+      const page = pageOver(root, { card: (d, i, p) => { sent.push(J(p)); return refusing ? sleep(40).then(() => refusedDisk) : null; } });
+      const { P } = page;
+      await P.openDir(pr.dir);
+      const at = (a) => ({ getAttribute: (k) => (a[k] == null ? null : String(a[k])), closest: () => null });
+      await P.ACTS.pick(at({ "data-id": pr.card }));
+      const w = P.__get("edsHere")().win.card, flush = P.__get("flush");
+      const table = (title) => P.queueSave(pr.card, { title: { en: title } }, true);
+      const save = () => { w.hold.card.body = Object.assign({}, w.hold.card.body, { en: "Typed in the window" }); return P.ACTS["ce-save"](at({})); };
+      const out = async (n) => { for (let i = 0; i < 200 && sent.length < n; i++) await sleep(2); };
+      await scene({ table, flush, save, out });
+      const held = w.hold.card.body.en;
+      await P.ACTS["ce-cancel"](at({}));
+      refusing = false;
+      const flushed = await flush();
+      return { flushed, held, title: cardTitle(pr.dir, pr.card), body: cardText(pr.dir, pr.card) };
+    };
+    const r = {
+      before: await meet("Meets before", async (x) => { x.table("From the table"); const t = x.flush(), s = x.save(); await Promise.all([t, s]); }),
+      sent: await meet("Meets sent", async (x) => { const s = x.save(); await x.out(1); x.table("From the table"); await Promise.all([s, x.flush()]); }),
+      waiting: await meet("Meets waiting", async (x) => { const s = x.save(); await x.out(1); x.table("From the table"); await s; }),
+      newer: await meet("Meets newer", async (x) => { x.table("Refused before"); await x.flush(); const s = x.save(); await x.out(3); x.table("From the table");
+        await Promise.all([s, x.flush()]); }),
+    };
+    check(Object.keys(r).every((k) => r[k].flushed && r[k].held === "Typed in the window" && r[k].title === "From the table" && r[k].body === "First body."),
+      "esv18 a change from the table meeting a window's refused Save is written once the disk takes writes, in every order, and nothing of the window's with it: " + J(r));
+  }
+
   /* ---- PLANTS ----------------------------------------------------------------------------------------------------------- */
   copyPlants({
     root: ROOT, self: SELF, label: "editing-saves", onlyVar: "EDITING_SAVES_ONLY", check, skip, timeout: 240000,
     plants: [
       { mark: "esv-stale", leg: "esv1b", rel: "src/whole-write.cjs", line: "        void 0;" },
       { mark: "esv-lock", leg: "esv1c", rel: "src/whole-write.cjs", line: "      const unlock = () => {};" },
-      { mark: "esv-retry", leg: "esv7", rel: "src/studio.mjs", line: "      if (true) throw busy();" },
+      { mark: "esv-retry", leg: "esv7", rel: "src/stale-redo.cjs", line: "      if (true) throw e;" },
       { mark: "esv-any-fault", leg: "esv2a", rel: "src/refusal.mjs", line: "  if (!r) return e;" },
       { mark: "esv-close-refused", leg: "esv2c", rel: "ui/app.js", line: "    if (closeSent || !waiting) return;" },
       { mark: "esv-facts-kept", leg: "esv3b", rel: "ui/app.js", line: "    if (factsPending && factsPending.dir !== dir) void 0;" },
@@ -604,6 +807,15 @@ async function main(argv) {
       { mark: "esv-hold-flush", leg: "esv8a", rel: "ui/app.js", line: "    flush: async () => true," },
       { mark: "esv-hold-shown-open", leg: "esv9", rel: "ui/app.js", line: "    if (false) return;" },
       { mark: "esv-hold-shown", leg: "esv8c", rel: "ui/app.js", line: "    shown: async () => {}," },
+      { mark: "esv-short-write", leg: "esv10", rel: "src/whole-write.cjs", line: "      fs.writeSync(fd, bytes);" },
+      { mark: "esv-dates-compare", leg: "esv11", rel: "src/publish.mjs", line: "        writeWhole(draftAt, json(next));" },
+      { mark: "esv-sheet-hash", leg: "esv12", rel: "src/studio.mjs", line: "    void 0;" },
+      { mark: "esv-spot-field", leg: "esv13", rel: "src/studio.mjs", line: "      if (c) c.now = copyOf(after);" },
+      { mark: "esv-spot-splice", leg: "esv15", rel: "src/studio.mjs", line: "      if (left) Object.assign(left, after[one.field]);" },
+      { mark: "esv-own-page", leg: "esv18", rel: "ui/app.js", line: "      const keep = job.patch;" },
+      { mark: "esv-own-order", leg: "esv18", rel: "ui/app.js", line: "        else unsaved.set(key, { dir: job.dir, id: job.id, patch: mergePatch(keep, had) });" },
+      { mark: "esv-spot-facts", leg: "esv16", rel: "src/studio.mjs", line: "      if (!one.id && kept.facts) kept.facts.now = after;" },
+      { mark: "esv-publish-flush", leg: "esv14", rel: "ui/app.js", line: "      await flush(); await flushTag(); await flushFacts(); await flushVars();" },
     ],
   });
 

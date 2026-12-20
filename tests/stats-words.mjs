@@ -7,10 +7,11 @@
  * statsFor exactly as the screen reads them, and the screen's In words view painted on tests/page-stand-in.mjs. What it
  * holds: each sentence says the figure the answer carries, in English and in Polish, with its counted forms, its
  * grouping and its dates; In words is the first view and Every answer is the screen as it was; the acts do what their
- * words promise (Link them writes the link to the draft and Undo takes it back, Show them in Cards ticks exactly those
+ * words promise (Link them writes the link to the draft and Undo takes it back, Show them in Replies ticks exactly those
  * cards, the counting period rewrites the span file under the lead's key); its places are held while the share is
  * read; and a launch no longer lands on it. Markup, state and files only: the motion and the look are the vendor's.
  */
+import { ON_RELAY, EMPTY_RING } from "./relay-team.mjs";
 import "./licensed-env.mjs";
 import fs from "node:fs";
 import path from "node:path";
@@ -19,7 +20,7 @@ import { fileURLToPath } from "node:url";
 import * as S from "../src/studio.mjs";
 import * as Engine from "../src/engine.mjs";
 import { makeKeyFile } from "../src/sign.mjs";
-import { newTeam, withDesk, writeTeam } from "../src/team.mjs";
+import { newTeam, withChannel, withDesk, writeTeam } from "../src/team.mjs";
 import { jsonText } from "../src/plain-json.mjs";
 import { DRAFT_FILE } from "../src/publish.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
@@ -29,7 +30,7 @@ import { viewBlocks } from "../src/stats.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "stats-words");
-const EXPECTED = 23;
+const EXPECTED = 25;
 
 let asserted = 0, failed = 0;
 function check(cond, line) {
@@ -85,7 +86,7 @@ async function main(argv) {
     [pair(0x2b), "dtest-two", "Lamp two"],
     [pair(0x3c), "dtest-three", "Lamp three"],
   ];
-  let team = newTeam({ catalogs: [catalogId], lead: { keyId: keyFile.keyId, public: keyFile.public } });
+  let team = withChannel(newTeam({ catalogs: [catalogId], lead: { keyId: keyFile.keyId, public: keyFile.public } }), ON_RELAY, EMPTY_RING);
   for (const [p, , label] of roster) {
     team = withDesk(team, { id: p.id, key: p.key, box: crypto.randomBytes(32).toString("hex") }, label);
   }
@@ -138,29 +139,29 @@ async function main(argv) {
           && /data-act="stats-span"/.test(h) && /Counted from .+ to .+/.test(said(h)),
       "sw1a Statistics opens In words, the first of its views, with the counting period in its head and the days being"
       + " counted: " + JSON.stringify([views, on[1] || on[2]]));
-    check(rowOf("desks") === "Three team members answered for 1 September to 30 September, the newest on 30 September."
+    check(rowOf("desks") === "Three computers have reported for 1 September to 30 September, the newest on 30 September."
           && (/data-row="desks"[\s\S]*?<span class="sm-desks"[^>]*>((<i><\/i>){3})<\/span><span>answered<\/span>/.test(h)),
       "sw1b who answered, and how fresh, with a square for each desk: " + JSON.stringify(rowOf("desks")));
-    check(rowOf("use") === "The catalog was used 12,076 times, and three of its eight cards at least once."
+    check(rowOf("use") === "The catalog was used 12,076 times, and three of its eight replies at least once."
           && /data-count="12076"/.test(h),
       "sw1c how much the catalog carried, grouped as en-GB groups it, one to ten spelt: " + JSON.stringify(rowOf("use")));
-    check(rowOf("top") === "The most used card was Card A, 12,030 times, then Card B, 42 times."
+    check(rowOf("top") === "The most used reply was Card A, 12,030 times, then Card B, 42 times."
           && /data-act="stats-card" data-id="[^"]+"[^>]*>Card A</.test(h),
       "sw1d the two cards the team leans on, each a door to its card: " + JSON.stringify(rowOf("top")));
     check(rowOf("path") === "After Card A, the team went on to Card C 13 times, and the catalog does not link them yet. | Link them | 1 more path on the map"
           && new RegExp('data-act="paths-show" data-id="' + id.c + '"').test(h),
       "sw1e the team's habit the catalog lacks, Link them, and the other path like it, which opens the map at its card: "
       + JSON.stringify(rowOf("path")));
-    check(rowOf("rot") === "Five cards were used by nobody, each published before the period began. | Show them in Cards"
+    check(rowOf("rot") === "Five replies were used by nobody, each published before the period began. | Show them in Replies"
           && rowOf("search") === "Three searches found nothing. The team was asked most about Where is my order, seven times."
-          && rowOf("edition") === "Two of the three team members hold the newest revision, rev 1 (" + pub.edition + "); one is still on an older one.",
+          && rowOf("edition") === "Two of the three computers that have reported hold the newest revision, rev 1 (" + pub.edition + "); one is still on an older one.",
       "sw1f the cards nobody used, what the team searched for, and who has the newest edition: "
       + JSON.stringify([rowOf("rot"), rowOf("search"), rowOf("edition")]));
     /* The command line's view of the same figures names the release by its rev and date too (board 902, the test architect's SP13). */
     const adoption = (viewBlocks(P.S.stats.views) || []).find((b) => b && b.key === "adoption") || {};
     check(adoption.title === "adoption after rev " + pub.rev + " (" + pub.edition + ")",
       "sw1h the command line's adoption block is titled by the newest edition's rev and date: " + JSON.stringify(adoption.title));
-    check(/Counted from the answers of 3 team members\./.test(said(h)) && /data-act="stats-view" data-v="every">Every answer</.test(h)
+    check(/Counted from the answers of 3 computers that have reported\./.test(said(h)) && /data-act="stats-view" data-v="every">Every answer</.test(h)
           && home.node("#said").textContent === "The team members' answers are in.",
       "sw1g the foot says where the figures come from, and its Every answer is a door to that view; a reader is told the"
       + " answers are in");
@@ -174,20 +175,33 @@ async function main(argv) {
     const ph = pl.node("#main").innerHTML;
     const plRow = (k) => rowOf(k, ph);
     const want = {
-      desks: "Za okres od 1 września do 30 września odpowiedzieli członkowie zespołu: 3; najnowsza odpowiedź jest z 30 września.",
-      use: "Z katalogu skorzystano 12 076 razy; co najmniej raz użyto 3 z jego 8 kart.",
-      path: "Po karcie Card A zespół przechodził dalej do karty Card C 13 razy, choć katalog jeszcze ich nie łączy. | Połącz te karty | 1 kolejna ścieżka na mapie",
-      rot: "Nieużywane przez nikogo: 5 kart, każda opublikowana przed początkiem okresu. | Pokaż je w Kartach",
+      desks: "Za okres od 1 września do 30 września dane przysłały komputery: 3; najnowsze są z 30 września.",
+      use: "Z katalogu skorzystano 12 076 razy; co najmniej raz użyto 3 z jego 8 odpowiedzi.",
+      path: "Po odpowiedzi Card A zespół przechodził dalej do odpowiedzi Card C 13 razy, choć katalog jeszcze ich nie łączy. | Połącz te odpowiedzi | 1 kolejna ścieżka na mapie",
+      rot: "Nieużywane przez nikogo: 5 odpowiedzi, każda opublikowana przed początkiem okresu. | Pokaż je w Odpowiedziach",
       edition: "Najnowsze wydanie, wer. 1 (" + pub.edition + "), ma w zespole 2 z 3; na starszym: 1.",
     };
     const wrong = Object.keys(want).filter(k => plRow(k) !== want[k]);
     check(wrong.length === 0 && said(ph).indexOf("12 076 razy") >= 0 && ph.indexOf("12" + NB + "076") > 0,
       "sw2a In words turns Polish whole: the few form, digits not words, the genitive month, pl-PL grouping with a no-break"
       + " space: " + JSON.stringify(wrong.map(k => [k, plRow(k)])));
-    const english = ["team members answered", "The catalog was used", "the team went on", "used by nobody", "searches found",
+    const english = ["computers have reported", "The catalog was used", "the team went on", "used by nobody", "searches found",
       "newest revision", "In words", "Ask the desks again"].filter(w => said(ph).indexOf(w) >= 0);
     check(english.length === 0 && /Słowami/.test(ph) && /Liczone od .+ do .+/.test(said(ph)),
       "sw2b CONTROL: no English frame is left on the Polish screen: " + JSON.stringify(english));
+
+    /* A desks' folder that cannot be listed: each member marked Unknown under one line that says the label by its own key. */
+    const unlisted = Object.assign({}, P.S.stats, { quiet: [], unknown: [{ desk: "Ola" }, { desk: "Piotr" }] });
+    P.S.stats = unlisted; P.paint();
+    const uen = said(main());
+    pl.page.S.stats = unlisted; pl.page.paint();
+    const upl = said(pl.node("#main").innerHTML);
+    P.S.stats = Object.assign({}, unlisted, { unknown: [] });
+    check(uen.indexOf("Those it cannot see are marked Unknown: their use is not known, which is not the same as none.") >= 0
+          && uen.indexOf("Ola Unknown") >= 0 && uen.indexOf("Piotr Unknown") >= 0 && !/No new figures from Ola/.test(uen)
+          && upl.indexOf("mają oznaczenie Brak danych: ich użycie jest nieznane, a nie zerowe.") >= 0 && upl.indexOf("Piotr Brak danych") >= 0
+          && upl.indexOf("##") < 0 && uen.indexOf("##") < 0,
+      "sw2c members a desks' listing could not see are each marked Unknown under the line that names that mark, in English and in Polish");
 
     /* ---- 3. THE ACTS -------------------------------------------------------------------------------------- */
 
@@ -209,8 +223,8 @@ async function main(argv) {
     P.ACTS["stats-show-cards"]();
     const ticked = [...P.S.ticks].map(x => Object.keys(id).find(k => id[k] === x)).sort().join(",");
     const cardsSaid = home.node("#said").textContent;
-    check(P.S.section === "cards" && ticked === "d,e,f,g,h" && cardsSaid === "Cards, with these" + NB + "5" + NB + "cards ticked.",
-      "sw3c Show them in Cards opens Cards with exactly the cards nobody used ticked, and says so: " + ticked + ", "
+    check(P.S.section === "cards" && ticked === "d,e,f,g,h" && cardsSaid === "Replies, with these" + NB + "5" + NB + "replies selected.",
+      "sw3c Show them in Replies opens Replies with exactly the replies nobody used ticked, and says so: " + ticked + ", "
       + JSON.stringify(cardsSaid));
     P.S.section = "stats"; P.S.ticks = new Set();
     await P.statsLoad();
@@ -230,7 +244,7 @@ async function main(argv) {
     const fh = main();
     const tile = (k) => { const m = new RegExp('data-tile="' + k + '"><span class="v"><span data-count="(\\d+)">([^<]*)</span>(?:<small>([^<]*)</small>)?</span><span class="k">([^<]*)<').exec(fh); return m ? [m[1], m[2], m[3] || "", m[4]].join("|") : ""; };
     const tiles = ["uses", "used", "rotting", "misses", "desks"].map(tile);
-    check(tiles.join(" / ").split(NB).join(" ") ==="12076|12,076||Uses / 3|3|of 8|Used at least once / 5|5||Used by nobody / 3|3||Searches that found nothing / 3|3||Team members that answered",
+    check(tiles.join(" / ").split(NB).join(" ") ==="12076|12,076||Uses / 3|3|of 8|Used at least once / 5|5||Used by nobody / 3|3||Searches that found nothing / 3|3||Computers that have reported",
       "sf1a In figures leads with five figures, grouped, the cards used out of the catalog's: " + JSON.stringify(tiles));
     const bar = /<span class="fg-bar"[^>]*><i class="used" style="width:([\d.]+)%"><\/i><i class="nobody" style="left:([\d.]+)%;width:([\d.]+)%"><\/i>/.exec(fh);
     const ed = (/<span class="fg-ed">[\s\S]*?<\/span><span>([^<]*)<\/span><\/span>/.exec(fh) || [])[1];
@@ -245,14 +259,22 @@ async function main(argv) {
           ["Card A Card C 13× Link them", "Card C Card D 2× Link them"],
           ["Card D " + pub.edition, "Card E " + pub.edition, "Card F " + pub.edition, "Card G " + pub.edition, "Card H " + pub.edition]])
           && new RegExp('data-act="paths-show" data-id="' + id.a + '">[^]*?Open the Paths map').test(fh)
-          && /data-act="stats-show-cards">[^]*?Show them in Cards/.test(fh),
+          && /data-act="stats-show-cards">[^]*?Show them in Replies/.test(fh),
       "sf1c three panes of bars: the most used, the team's paths not yet links each with Link them, the cards nobody used"
-      + " with their edition; Open the Paths map at the first path's card, Show them in Cards: " + JSON.stringify(lists));
+      + " with their edition; Open the Paths map at the first path's card, Show them in Replies: " + JSON.stringify(lists));
+    /* With the search narrowing what In figures lists, Show them in Replies ticks the unused replies the search leaves, and the search stays. */
+    P.S.q = "Card E";
+    P.ACTS["stats-show-cards"]();
+    const narrowed = [...P.S.ticks].map(x => Object.keys(id).find(k => id[k] === x)).sort().join(",");
+    check(P.S.section === "cards" && narrowed === "e" && P.S.q === "Card E",
+      "sf1e with a search narrowing the unused replies, Show them in Replies ticks only those it leaves and keeps the search: " + narrowed + ", " + JSON.stringify(P.S.q));
+    P.S.section = "stats"; P.S.ticks = new Set(); P.S.q = "";
+    P.paint();
     P.ACTS["stats-rule"](el({ "data-v": "top" }));
     const ruled = said((/<p class="fg-rule" data-rule="top">([\s\S]*?)<\/p>/.exec(main()) || [])[1] || "");
     const expanded = /data-act="stats-rule" data-v="top" aria-expanded="true"/.test(main());
     P.ACTS["stats-rule"](el({ "data-v": "top" }));
-    check(ruled === "Only answers counted within the period rank the cards. Showing 3 of 3." && expanded
+    check(ruled === "Only answers counted within the period rank the replies. Showing 3 of 3." && expanded
           && !/data-rule="top"/.test(main()) && /data-act="stats-rule" data-v="top" aria-expanded="false"/.test(main()),
       "sf1d How it is counted opens the pane's rule under its head and a second press folds it: " + JSON.stringify(ruled));
     P.ACTS["stats-link"](el({ "data-from": id.a, "data-to": id.c }));
@@ -275,7 +297,7 @@ async function main(argv) {
     Object.assign(fpl.page.S, { open: P.S.open, screen: "project", section: "stats", lang: "en", uiLang: "pl", stats: P.S.stats });
     fpl.page.ACTS["stats-view"](el({ "data-v": "figures" }));
     const fp = said(fpl.node("#main").innerHTML);
-    const fEnglish = ["Uses", "Used at least once", "Team members that answered", "Used:", "By nobody", "Not judged", "Most used",
+    const fEnglish = ["Uses", "Used at least once", "Computers that have reported", "Used:", "By nobody", "Not judged", "Most used",
       "not yet links", "Link them", "Open the Paths map", "Show them", " of 3 on "].filter(w => fp.indexOf(w) >= 0);
     check(fEnglish.length === 0 && fp.indexOf("2 z 3 na wer. 1 (" + pub.edition + ")") >= 0 && /12 076/.test(fp) && /Użyte: 3/.test(fp)
           && /Ścieżki zespołu bez połączenia/.test(fp) && /Liczbami/.test(fp),

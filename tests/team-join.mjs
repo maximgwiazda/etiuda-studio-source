@@ -1,9 +1,8 @@
-/* THE LEAD'S CODE DOOR IS GONE (folder removal P2; board 1017: "no sign-in code is shown, typed or sent anywhere"; of
- * the shared folder).
+/* THE LEAD'S CODE DOOR IS GONE (folder removal P2; board 1017: "no sign-in code is shown, typed or sent anywhere").
  *
  *     node tests/team-join.mjs        exit code is the number of failed checks, capped at 63
  *
- * This file once drove the lead's side of a desk asking to join by a shared folder: Open the request (tj3), the six digits the desk showed (tj4),
+ * This file once drove the lead's side of a desk asking to join through a folder: Open the request (tj3), the six digits the desk showed (tj4),
  * the code typed with its space (tj5 to tj11, tj13, tj15, tj16, tjW), the file of openings the lead signed (tjS1 to tjS4, tjR), Admit all (tj13),
  * the refusal read by the desk (tj12), the old request of a removed member (tj17, tj18) and the screen's rows (tj2 to tj2c, tjK, tj14). All of it
  * held the folder's join, which the desk no longer reads or writes (engine fold P2: no desk reads a file of openings, a code or a request made in
@@ -26,22 +25,24 @@ const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), "utf8");
 
 const Join = await import(pathToFileURL(path.join(ROOT, "src", "join.mjs")).href);
 const Studio = await import(pathToFileURL(path.join(ROOT, "src", "studio.mjs")).href);
-const gone = ["openJoin", "admitByCode", "settleJoins", "openDeskJoin", "admitDesks"];
-check(gone.every(n => !(n in Join) && !(n in Studio)) && typeof Join.listJoins === "function" && typeof Join.admitWaiting === "function"
-  && typeof Studio.refuseDeskJoin === "function",
-  "tjg1 no join module and no thread verb opens a request or admits by a code, and the watch's admission, the listing and the refusal stand: present "
+/* MOVED (no press reached the refusal): refuseJoin and refuseDeskJoin are gone, so they joined this list; was "and the refusal stand". */
+const gone = ["openJoin", "admitByCode", "settleJoins", "openDeskJoin", "admitDesks", "refuseJoin", "refuseDeskJoin"];
+check(gone.every(n => !(n in Join) && !(n in Studio)) && typeof Join.listJoins === "function" && typeof Join.admitWaiting === "function",
+  "tjg1 no join module and no thread verb opens a request, admits by a code or refuses one, and the watch's admission and the listing stand: present "
   + JSON.stringify(gone.filter(n => n in Join || n in Studio)));
 
 const SHELL = read("shell", "main.js"), PRELOAD = read("shell", "preload.js");
-check(!/studio:desk-open|studio:desk-admit|"openDeskJoin"|"admitDesks"/.test(SHELL) && !/deskOpen|deskAdmit|desk-open|desk-admit/.test(PRELOAD)
-  && /studio:desk-refuse/.test(SHELL) && /deskRefuse/.test(PRELOAD),
-  "tjg2 the shell answers no desk-open and no desk-admit and the preload hands the page neither, and Refuse is still answered");
+/* MOVED (no press reached Refuse): was "and Refuse is still answered", holding studio:desk-refuse and deskRefuse present. */
+check(!/studio:desk-open|studio:desk-admit|studio:desk-refuse|"openDeskJoin"|"admitDesks"|"refuseDeskJoin"/.test(SHELL)
+  && !/deskOpen|deskAdmit|deskRefuse|desk-open|desk-admit|desk-refuse/.test(PRELOAD),
+  "tjg2 the shell answers no desk-open, desk-admit or desk-refuse, and the preload hands the page none of them");
 
 const APP = uiCode(ROOT, { except: [UI_TABLE] }), INDEX = read("ui", "index.html");
-const left = ["stk-code", "stkCode", "data-code", "desk-admit", "desk-open", "deskTyped", "deskAsk(", "dkTyped", "doorJoin", "deskAdmit", "deskOpen"]
+const left = ["stk-code", "stkCode", "data-code", "desk-admit", "desk-open", "deskTyped", "deskAsk(", "dkTyped", "doorJoin", "deskAdmit", "deskOpen",
+  "desk-refuse", "deskRefuse", "team-key-move", "teamKeyMove"]
   .filter(w => APP.indexOf(w) >= 0);
 check(left.length === 0 && INDEX.indexOf("stk-code") < 0 && !/kind: "join"/.test(APP),
-  "tjg3 the page has no code field on the Desks screen, none on the Review stack, no join card, no Admit, no Open the request and no state kept for what was typed: left " + JSON.stringify(left));
+  "tjg3 the page has no code field on the Desks screen, none on the Review stack, no join card, no Admit, no Open the request, no Refuse, no move of the team key and no state kept for what was typed: left " + JSON.stringify(left));
 
 const LANG = read("ui", "lang.js");
 const words = ["Open the request", "The code the agent reads out", "Admit all", "Waiting for the teammate to answer", "by request, with its code",
@@ -49,7 +50,9 @@ const words = ["Open the request", "The code the agent reads out", "Admit all", 
   "A colleague who signs in on a desk is shown a code, and a lead adds them by it on the Team screen.", "The code does not match this teammate's."];
 const said = words.filter(w => LANG.indexOf(JSON.stringify(w) + ":") >= 0 || APP.indexOf(JSON.stringify(w)) >= 0);
 // MOVED (wording): check(said.length === 0 && LANG.indexOf("A colleague who signs in on a desk waits for a lead to add them, by email address or from the Team screen's list.\":") >= 0
-check(said.length === 0 && LANG.indexOf("A colleague who signs in on a desk waits for a team leader to add them, by email address or from the Team screen's list.\":") >= 0
+// MOVED (the designer's notes of 15 December): the rewritten line left the table with the choice it described, now Administration's without it.
+// check(said.length === 0 && LANG.indexOf("A colleague who signs in on a desk waits for a team leader to add them, by email address or from the Team screen's list.\":") >= 0
+check(said.length === 0
   /* MOVED 2026-11-26: the second rewritten line, Every teammate is invited to the new team again., went with the cover that said it (Start a new team over another lead's). */
   ,
   "tjg4 no line of the code door is in the page or its table, and the line that said it untrue is rewritten in both languages (placeholder words, for the copywriter): said " + JSON.stringify(said));

@@ -137,8 +137,9 @@ function missingMembers(seen, required, ordered) {
 }
 
 const CARD_IDS = ["c-one", "c-two", "c-three"];
-/* The card window's foot, in order (moved with board 1018, H. Was: Duplicate, Retire, Delete card, the pane's row). */
-const CARD_ACTS = ["Delete card", "Duplicate", "Retire"];
+/* The foot of the window of a card made in this draft, which is unpublished: Delete and Duplicate, in that order. A published card
+   shows Duplicate and Retire or Restore instead, and this leg has none, so Retire is not asserted here. */
+const CARD_ACTS = ["Delete reply", "Duplicate"];
 const FILTER_WORDS = ["Active", "Retired", "All"];
 function filterHeld(view) {
   const labels = ((view || {}).labels || []).map(s => String(s));
@@ -204,7 +205,7 @@ function cardsGoneActsHeld(s) {
   const filt = filterHeld(s.view);
   return { ok: missing.length === 0 && filt.ok, missing: missing.concat(filt.missing) };
 }
-/* The new card's window heads its title Title, the card window's own word (board 1018, H; was "Card" on the cover). */
+/* The new card's window heads its title Title, the card window's own word (board 1018, H; was "Reply" on the cover). */
 const NEW_CARD_HEADS = ["Title", "Category", "Text"];
 function newCardHeadsHeld(heads) {
   const missing = missingMembers(heads, NEW_CARD_HEADS, true);
@@ -264,8 +265,8 @@ async function main(argv) {
     const newDisc = (s) => s.corner.find(d => d.act === "card-new") || {};
     /* THE THREE THINGS PUT ON THIS SCREEN, read as painted. The filter sits in the Card column's heading
        (Active, Retired, All, each with its count, the first one on) and is not there while
-       no card is retired; the acts are the card window's foot, which holds the picked card's three: Delete card,
-       Duplicate, Retire, in that order (moved with board 1018, H. Was: the row under the table, Duplicate, Retire, Delete card). */
+       no card is retired; the acts are the card window's foot, which holds the picked, unpublished card's two: Delete reply,
+       Duplicate, in that order. */
     const VIEW = `{
       labels: Array.from(document.querySelectorAll('#main .viewbar [data-act="card-view"]')).map(e => e.textContent),
       on: Array.from(document.querySelectorAll('#main .viewbar [data-act="card-view"].on')).map(e => e.textContent),
@@ -273,7 +274,8 @@ async function main(argv) {
     /* the card's acts are the card window's foot since board 1018, H (was: #main .row2.acts) */
     /* THE WINDOW IN HAND (board 1018, entry-keyed): the window of the card picked in the table, found by its card (data-card),
        since every card has a window of its own and a page-wide selector finds the first open one. Was: #edw-card, the one window. */
-    const HAND = `(function () { const r = document.querySelector("#main tr.sel"), id = r ? r.getAttribute("data-id") : "";
+    /* moved: the card in hand was the row marked sel; that mark is the table's choice now, so the card in hand is the page's own */
+    const HAND = `(function () { const id = (window.STUDIO_READY || {}).sel || "";
       return id ? document.querySelector('.edw[data-card="' + id + '"]:not([hidden])') : null; })()`;   /* a standing window: a closed one stays in the page, hidden */
     const NEWWIN = '.edw[data-kind="card"]:not([data-card]):not([hidden])';
     const win = (id) => '.edw[data-card="' + id + '"]:not([hidden])';
@@ -323,7 +325,7 @@ async function main(argv) {
       h2: (document.querySelector('${NEWWIN} h2') || {}).textContent || "",
     }`);
     const heads1 = newCardHeadsHeld(cover.heads);
-    check(cover.h2 === "New card" && heads1.ok
+    check(cover.h2 === "New reply" && heads1.ok
       && cover.cats.join("|") === "Greeting|Refunds",
       "1b the cover asks for the title, the category and the text, and offers the catalog's own"
       + " two categories"
@@ -340,10 +342,11 @@ async function main(argv) {
       ids: Array.from(document.querySelectorAll("#main tr[data-id]")).map(e => e.getAttribute("data-id")),
       head: !!document.querySelector("#main table thead, #main table tr:first-child th"),
       rail: (document.querySelector('#rail a[data-v="cards"] .num') || {}).textContent || "",
-      lint: (document.querySelector('#rail a[data-v="lint"] .num') || {}).textContent || "",
+      review: +((document.querySelector('#rail a[data-v="proposals"] .num') || {}).textContent || 0),
+      awaits: !!document.querySelector('#main [data-act="await-filter"]'),
       editor: (function () { const w = ${HAND}, n = w && w.querySelector(".ce-name"); return n && n.firstChild ? n.firstChild.textContent || "" : ""; })(),
       shelf: ((${HAND} || document).querySelector('[data-f="shelf"]') || {}).value || "",
-      id: (document.querySelector("#main tr.sel") || { getAttribute: () => "" }).getAttribute("data-id") || "",
+      id: (window.STUDIO_READY || {}).sel || "",   /* moved: was the row marked sel, as HAND */
       cover: !document.querySelector("#scrim").hidden,
       acts: ${ACTS},
       view: ${VIEW},
@@ -358,7 +361,7 @@ async function main(argv) {
       + " (rail " + made.rail + ", shelf " + made.shelf + ")");
     const acts1 = cardActsHeld(made.acts);
     check(acts1.ok && viewIs(made.view, 4, 0, 4),
-      "1d and the acts about a card, Delete card, Duplicate and Retire in that order (was: Duplicate, Retire, Delete card), appear now"
+      "1d and the acts about a card made in this draft, Delete reply and Duplicate in that order, appear now"
       + " that one is picked, still no filter with none retired"
       + (acts1.missing.length ? ", missing " + acts1.missing.join(", ") : "")
       + (filterHeld(made.view).missing.length ? ", " + filterHeld(made.view).missing.join(", ") : "")
@@ -366,10 +369,10 @@ async function main(argv) {
     /* BORN WITH ITS TEXT: no error, and the one row is the Polish it is
        awaiting, which a card born without a body used to silence. */
     const bornLint = Engine.lint().lintCatalog(JSON.parse(fs.readFileSync(draftAt, "utf8")));
-    check(made.lint === "1" && bornLint.errors.length === 0
+    check(made.review === 0 && made.awaits && bornLint.errors.length === 0
       && (bornLint.awaiting || []).some(a => /^pl: 1 card/.test(a)),
-      "1e a card made with its text is no lint error, and the Polish it lacks is counted as"
-      + " awaiting: rail " + made.lint + ", " + JSON.stringify({ errors: bornLint.errors,
+      "1e a card made with its text is no finding in Review, and the Polish it lacks is said as"
+      + " awaiting on the cards strip: Review " + made.review + ", strip " + made.awaits + ", " + JSON.stringify({ errors: bornLint.errors,
         awaiting: bornLint.awaiting }));
 
     /* A3, THE FIRST DISC'S EFFECT, AND THE ONE PLACE IT FIRES (board 616). The card just made
@@ -430,8 +433,8 @@ async function main(argv) {
                vw: innerWidth };
     })()`;
     const under = await state(UNDER);
-    /* THREE ACTS ARE WIDER THAN TWO, so the reading at the launch window, where they fit, is not
-       the one that matters: the same question is asked again at Studio's own minimum, 900 by 560,
+    /* The reading at the launch window, where the acts fit, is not the one that matters: the same
+       question is asked again at Studio's own minimum, 900 by 560,
        through the same override setViewport uses and taken off again, since an override left on
        would move every click that follows. */
     const cdp = await page.createCDPSession();
@@ -462,16 +465,16 @@ async function main(argv) {
     await sleep(900);
 
     /* ---- one copied -------------------------------------------------------------------------- */
-    await press('[data-act="pick"][data-id="c-two"]', 500);
+    await press('#main [data-act="card-edit"][data-id="c-two"]', 500);
     await press(win("c-two") + ' [data-act="card-dup"]', 900);   /* c-two's own window (was: the page's first Duplicate, the new card's) */
     await settleOn(page, 'document.querySelectorAll("#main tr[data-id]").length > 4', { bound: 30000 });
     dup = await state(`{
       rows: Array.from(document.querySelectorAll("#main tr[data-id]")).map(e => e.getAttribute("data-id")),
       rail: (document.querySelector('#rail a[data-v="cards"] .num') || {}).textContent || "",
-      lint: (document.querySelector('#rail a[data-v="lint"] .num') || {}).textContent || "",
+      review: +((document.querySelector('#rail a[data-v="proposals"] .num') || {}).textContent || 0),
       intents: Array.from(((${HAND}) || document).querySelectorAll('#intentChips .chip')).map(e => e.getAttribute("data-id")),   /* the copy's own window, in hand */
     }`);
-    lintAfterDup = +dup.lint;
+    lintAfterDup = dup.review;
     dupId = dup.rows[2] || "";
     check(dup.rows.join("|") === "c-one|c-two|" + dupId + "|c-three|" + newId && RANDOM.test(dupId)
       && dup.rail === "5",
@@ -480,8 +483,8 @@ async function main(argv) {
     check(dup.intents.length === 2 && dup.intents.every(Boolean) && dup.intents[0] !== dup.intents[1],
       "2b carrying the same two intent links: " + JSON.stringify(dup.intents));
     check(lintAfterDup >= 1,
-      "2c and the lint says so - two cards sharing a category and a title is the pinned"
-      + " linter's own duplicate (" + lintAfterDup + " finding(s))");
+      "2c and Review counts it - two cards sharing a category and a title is the pinned"
+      + " linter's own duplicate (" + lintAfterDup + " waiting in Review)");
 
     /* ---- the linked copy, taken away in one press ------------------------------------------- */
     await press(win(dupId) + ' [data-act="card-del"]', 900);   /* the copy's own window (was: the page's first Delete card) */
@@ -529,7 +532,7 @@ async function main(argv) {
       && left.cards.find(c => c.id === "c-two").requests.length === 2,
       "3b the file agrees, and both intents stay in it, still on the card the copy was made from");
     const goneActs = cardsGoneActsHeld(gone);
-    check(goneActs.ok && viewIs(gone.view, 4, 0, 4) && !gone.note && !newDisc(gone).live,
+    check(goneActs.ok && viewIs(gone.view, 4, 0, 4) && !gone.note && !newDisc(gone).live && !gone.sel && !gone.rowSel,
       "3d nothing is picked afterwards, so the acts about a card are gone with it, no filter with"
       + " none retired, the refusal is gone, and the corner's edge opens again"
       + (goneActs.missing.length ? ", missing " + goneActs.missing.join(", ") : "")

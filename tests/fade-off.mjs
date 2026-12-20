@@ -57,8 +57,9 @@ function clippers(css) {
 /* Boxes that clip a line and are not a line of text a reader is meant to finish. */
 const NOT_TEXT = {
   ".tab": "a tab is a row of boxes; its name is .tab .nm, which is measured, and Projects keeps its width",
-  ".sbar": "the status bar is a row of boxes; the one that can be long, the folder, is .sbar .sb-dir",
+  ".sbar": "the status text is lines of boxes; the one that can be long, the folder, is .sbar .sb-dir",
   ".sr": "the words a screen reader hears, one pixel square on purpose",
+  ".mt-readings": "the readings Maintenance gives a screen reader, one pixel square and clipped on purpose, like .sr",
   ".cchip": "a catalog chip is a row of boxes; its name is .cchip>span, which is measured, and its mark wraps out of sight rather than squeezing the name (2026-12-02)",
 };
 const APP = read("ui", "app.js");
@@ -199,7 +200,8 @@ const KEPT = {
     "Splitting… part {N} of {TOTAL}": "the import's row while the organisation's model splits a part: in progress, not cut (board 992)",
     "Change folder…": "a button that opens the folder picker",
     "Open a catalog file…": "a rail row and a Library button that open the catalog-file dialog",
-    "Change catalogs folder…": "a rail row and a Library button that open the folder picker (the old Open a folder)",
+    "Import replies…": "a rail row, a Library button and the empty block's button that open the file picker",
+    "Change catalogs folder…": "the button of a moved catalog's page that opens the folder picker (the old Open a folder)",
     "Point to this catalog's folder…": "the button of a tab that will not open, which opens the folder picker for that one catalog",
     "Settings…": "a Menu row that opens the Settings cover",
     "Add seats…": "Buy's button where the account already pays, which opens its subscription at the payment provider (board 1020)",
@@ -221,9 +223,13 @@ const KEPT = {
     /* Forget my other computers… left this list with its Account row button (B1b). */
     /* The key's backup presses and their lines (Restore it from a backup copy…, Restore a backup…, Make a backup copy…, Make another…,
        Save the copy…, Choose…, Choose the backup copy…, Open the folder…) left this list with the key's backup copy (B1b). */
-    "Accept…": "the button of the row a naming waits as under Seat in Account: it opens the bubble that asks, and moves nothing itself (board 1011)",
-    "saving the draft…": "the status bar while a save is on its way: in progress, not cut",
+    /* Accept…, the button of a naming's row under Seat in Account, left this list with the naming (one seat per person). */
     "Press keys…": "a shortcut row while it waits for the keys to record: in progress, not cut (board 965, S4b)",
+    "Replace the keys…": "a button on Account that opens the window that asks before the keys are replaced",
+    "Replacing the keys… Teams and this computer go on working meanwhile.": "Account's line while the keys are replaced: in progress, not cut",
+    "Sending to Etiuda's servers…": "the Publish window's line while the revision is on its way to the servers: in progress, not cut",
+    "Create and import…": "the New catalog page's button that makes the catalog and opens the file picker for its import",
+    "<b>+</b> makes one: empty, from a file, or as a linked copy. <b>Open a catalog file…</b> in the Repertoire brings in one made elsewhere. <b>Show tour</b> brings this tour back.": "the tour's step naming a rail row that opens the catalog-file dialog, with its dots as the row writes them",
     "...": "the dots src/diff.mjs and src/commitment.mjs put in their text, which the screen takes off and fades (diffSide, phraseHtml)",
     "{GENDER:…|…|…}": "the inline form's places, as the copywriter writes the token on the Variables page (board 845, A14), not a cut",
     "{DAYPART:…|…}": "the same, A15",
@@ -244,6 +250,7 @@ const KEPT = {
     "Dzielenie… część {N} z {TOTAL}": "its Polish (board 992)",
     "Change folder…": "the key of the English above", "Zmień folder…": "its Polish",
     "Open a catalog file…": "the key of the English above", "Otwórz plik katalogu…": "its Polish",
+    "Import replies…": "the key of the English above", "Importuj odpowiedzi…": "its Polish",
     "Change catalogs folder…": "the key of the English above", "Zmień folder katalogów…": "its Polish",
     "Point to this catalog's folder…": "the key of the English above", "Wskaż folder tego katalogu…": "its Polish",
     "Rename…": "the key of the English above", "Zmień nazwę…": "its Polish",
@@ -253,8 +260,13 @@ const KEPT = {
     "Settings…": "the key", "Ustawienia…": "its Polish",
     "Add seats…": "the key (board 1020)", "Dodaj miejsca…": "its Polish",
     "Show tour…": "the key", "Pokaż przewodnik…": "its Polish",
-    "saving the draft…": "the key", "zapisywanie szkicu…": "its Polish",
     "Press keys…": "the key", "Naciśnij klawisze…": "its Polish",
+    "Replace the keys…": "the key", "Wymień klucze…": "its Polish",
+    "Replacing the keys… Teams and this computer go on working meanwhile.": "the key", "Trwa wymiana kluczy… Zespoły i ten komputer działają w tym czasie bez zmian.": "its Polish",
+    "Sending to Etiuda's servers…": "the key", "Wysyłanie na serwery Etiudy…": "its Polish",
+    "Create and import…": "the key", "Utwórz i importuj…": "its Polish",
+    "<b>+</b> makes one: empty, from a file, or as a linked copy. <b>Open a catalog file…</b> in the Repertoire brings in one made elsewhere. <b>Show tour</b> brings this tour back.": "the key of the tour step above",
+    "<b>+</b> tworzy katalog: pusty, z pliku albo jako połączoną kopię. <b>Otwórz plik katalogu…</b> w Repertuarze wczytuje katalog przygotowany gdzie indziej. <b>Pokaż przewodnik</b> otwiera ten przewodnik ponownie.": "its Polish",
     "Save the drafts as files…": "the key", "Zapisz szkice jako pliki…": "its Polish (the sign-in screens' words; was \"Zapisz wersje robocze jako pliki…\", S-3)",
     "Export to Excel…": "the key", "Eksportuj do Excela…": "its Polish",
     "Export catalog file…": "the key", "Eksportuj plik katalogu…": "its Polish",
@@ -265,7 +277,7 @@ const KEPT = {
     "Save the template…": "the key", "Zapisz szablon…": "its Polish",
     "Restore to the draft…": "the key", "Przywróć do szkicu…": "its Polish",
     "Move to another team…": "the key of the English above", "Przenieś do innego zespołu…": "its Polish",
-    "Accept…": "the key", "Przyjmij…": "its Polish",
+    /* Accept… and Przyjmij… left with the naming, as above. */
     // Moved (wording): "Aby przywrócić klucz podpisu, wystarczy wybrać plik zapisany przez Studio przyciskiem Utwórz kopię zapasową…; jeśli nie zmieniono mu nazwy, zaczyna się od etiuda-studio-key-. Plik {FILE} nie jest taką kopią.": "its Polish, naming Utwórz kopię zapasową…",
   },
   /* src/studio.mjs's one, readBackup's refusal naming Make a backup copy…, went with readBackup (B1b). */
@@ -278,12 +290,15 @@ const KEPT = {
   "src/adapt.mjs": {
     "\\u2026":"the character the HTML entity &hellip; stands for, decoded from an imported file's own text (the import's faithfulness build): the person's ellipsis, not a cut",
   },
+  "src/studio.mjs": {
+    "\\u2026": "Studio's own fault's details (faultLines), copied for a report and never shown: it marks text taken out so a reply's words never leave, not a cut",
+  },
   "src/paste.mjs": {
     "\\u2026": "the character the HTML entity &hellip; stands for, decoded from a pasted document's own text (board 956, row 2): the person's ellipsis, not a cut",
   },
   "shell/main.js": {
     " text only, as one JSON object and nothing else: {\"title\": {\"<language code>\": \"...\"}, \"body\": {\"<language code>\":": "the shape the customer's model is asked to answer in, part of the prompt sent on the lead's act and never shown on a screen (board 992), not a cut",
-    " \"...\"}, \"category\": \"a category name\", \"intents\": [\"an intent name\"]}": "the shape the customer's model is asked to answer in, part of the prompt sent on the lead's act and never shown on a screen (board 992), not a cut",
+    " \"...\"}, \"category\": \"a category name\", \"intents\": [\"a scenario name\"]}": "the shape the customer's model is asked to answer in, part of the prompt sent on the lead's act and never shown on a screen (board 992), not a cut",
   },
   "src/import-text.mjs": {
     '{"cards":[{"title":{"<lang>":"..."},"category":"<short-key>",': "a placeholder in the shape a model is asked to answer in, not a cut",
@@ -296,7 +311,7 @@ const SOURCES = ["ui/app.js"].concat(OWN_UI)
   .concat(fs.readdirSync(path.join(ROOT, "src")).filter((f) => /\.(mjs|cjs|js)$/.test(f)).map((f) => "src/" + f))
   .concat(fs.readdirSync(path.join(ROOT, "shell")).filter((f) => /\.(js|cjs|mjs|html)$/.test(f)).map((f) => "shell/" + f));
 /* Three dots kept for the screen's own handling of them are counted, so a new pair of dots is still found. */
-const TIMES = { "ui/app.js": { "...": 2, "…": 2 }, "src/diff.mjs": { "...": 3 }, "src/commitment.mjs": { "...": 1 } };
+const TIMES = { "src/studio.mjs": { "\\u2026": 2 }, "ui/app.js": { "...": 2, "…": 2 }, "src/diff.mjs": { "...": 3 }, "src/commitment.mjs": { "...": 1 } };
 function codeFaults(file, src) {
   const kept = KEPT[file] || {}, times = TIMES[file] || {}, seen = {};
   const code = uncommented(src);
@@ -432,12 +447,20 @@ const dd = D.diffCatalogs(before, after, canon, { values: true });
 const cuts = [];
 const withCuts = D.diffLines(dd, { values: true, width: 70, cuts });
 check(JSON.stringify(withCuts) === JSON.stringify(D.diffLines(dd, { values: true, width: 70 }))
-  && /^changed card a body\.en {2}\.\.\..*\.\.\. {2}-> {2}\.\.\..*\.\.\.$/.test(withCuts[0])
+  && /^changed reply a text\.en {2}\.\.\..*\.\.\. {2}-> {2}\.\.\..*\.\.\.$/.test(withCuts[0])
   && JSON.stringify(cuts) === JSON.stringify([{ was: { l: true, r: true }, becomes: { l: true, r: true } }]),
   "4e the diff's lines are the lines they were, dots and all, and beside them each side's cut ends: " + JSON.stringify(cuts));
 const rows = D.diffRows(withCuts, cuts);
 check(rows.length === 1 && rows[0].cut === cuts[0] && rows[0].was.startsWith("...") && !/\.\.\./.test(H.diffSide(rows[0], "was")),
   "4f a row carries its line's cut, and the screen's side has no dots");
+const one = { id: "one", kind: "request" }, two = { id: "two", kind: "request" };
+const tagDiff = D.diffCatalogs({ tags: [one, two, { id: "gone", kind: "request" }] },
+  { tags: [two, one, { id: "new", kind: "shelf" }] }, canon, { values: true });
+const tagLines = D.diffLines(tagDiff);
+const tagRows = D.diffRows(tagLines);
+check(tagLines[0] === "added   category new" && tagLines[1] === "removed scenario gone"
+  && tagRows[2].what === "moved scenarios" && tagRows[2].was === "one, two" && tagRows[2].becomes === "two, one",
+  "4fa diff kinds and scenario ordering use renamed words in the same three columns");
 const ctxOf = (text) => {
   const draft = { langs: [{ code: "en" }], cards: [{ id: "c", title: { en: "t" }, body: { en: text } }] };
   const r = B.findRows(draft, { find: "needle" });

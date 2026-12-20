@@ -138,7 +138,7 @@ async function s5UndoHold() {
       (v) => JSON.parse(JSON.stringify(Object.assign({ error: null }, v))),
       (e) => ({ error: e && e.message ? e.message : String(e), said: (e && e.said) || null }));
     const api = {};
-    for (const k of ["saveCard", "saveFacts", "changesSince", "undoChange"])
+    for (const k of ["saveCard", "saveFacts", "changesSince", "undoChange", "publishPlan"])
       api[k] = (...a) => { calls.push(k); return wire(S[k](...a)); };
     const home = loadPage({ api, uiLang: "en" });
     const P = home.page;
@@ -152,39 +152,46 @@ async function s5UndoHold() {
       return ((c && c.body) || {}).en || "";
     };
     const undos = () => calls.filter((k) => k === "undoChange").length;
+    /* The publish window over the catalog on a team, the count holding the restore's row opened. */
+    const pw = async () => {
+      Object.assign(P.S, { open: await wire(S.openProject(dir)), screen: "project", section: "cards", lang: "en", err: null, undo: null,
+        cover: null, sent: "" });
+      P.S.open.project.sealedTeam = "t-0123456789abcdef";
+      await P.ACTS.publish();
+      const r = (P.S.chg.list || []).find((e) => e.did && e.did.kind === "rollback");
+      const rows = P.__get("prRows")();
+      P.S.prList = ["n", "c", "r", "o"].find((k) => rows[k].some((x) => r && x.e.n === r.n)) || null;
+      P.__get("prRepaint")();
+      return r;
+    };
     await S.restoreEdition(dir, eds[0]);
-    Object.assign(P.S, {
-      open: await wire(S.openProject(dir)), screen: "project", section: "changes",
-      lang: "en", err: null, undo: null, cover: null, sent: "",
-    });
-    await P.chgLoad();
-    const roll = (P.S.chg.list || []).find((e) => e.did && e.did.kind === "rollback");
+    const roll = await pw();
     P.queueSave(card.card.id, { body: { en: "Body typed after the restore." } });
-    await (P.ACTS["chg-undo"] || (() => null))(el({ "data-n": String(roll && roll.n) }));
+    await (P.ACTS["pr-undo"] || (() => null))(el({ "data-n": String(roll && roll.n) }));
     const asked = dlg();
     /* The bubble's question, its line and its two presses, read from the table (Confirm answers the question). */
     const tEn = (k, v) => home.sandbox.STUDIO_T.T(k, v);
     const undoLine = plain(tEn("The changes made after it are dropped too: {N}.", { N: 1 }));
     const sinceAsk = await S.changesSince(dir);
     const laterAsk = sinceAsk.list.filter((e) => roll && e.n > roll.n && e.n > 0);
-    checkU(P.S.cover === "undo-restore"
+    checkU(P.S.cover === "publish" && !!P.S.prRoll && P.S.prRoll.n === roll.n
       && asked.indexOf(tEn("Undo this restore?")) >= 0 && asked.indexOf(undoLine) >= 0
       && asked.indexOf(tEn("Confirm")) >= 0 && asked.indexOf(tEn("Cancel")) >= 0
       && undos() === 0
       && bodyEn() === "Body typed after the restore."
       && laterAsk.length === 1,
-      "s5ua restore, then one card edit, then Undo on the restore: a confirm names 1"
+      "s5ua restore, then one card edit, then Undo on the restore in the publish window's list: a confirm under its row names 1"
       + " and nothing is dropped: " + asked + " / " + bodyEn());
     const keep = P.ACTS["undo-restore-keep"];
     if (typeof keep === "function") await keep();
     const sinceNo = await S.changesSince(dir);
     const laterNo = sinceNo.list.filter((e) => roll && e.n > roll.n && e.n > 0);
-    checkU(P.S.cover == null && dlg().indexOf(undoLine) < 0
+    checkU(P.S.cover === "publish" && !P.S.prRoll && dlg().indexOf(undoLine) < 0
       && undos() === 0
       && bodyEn() === "Body typed after the restore."
       && laterNo.length === 1,
       "s5ub answered no, the later edit and its row stand");
-    await (P.ACTS["chg-undo"] || (() => null))(el({ "data-n": String(roll && roll.n) }));
+    await (P.ACTS["pr-undo"] || (() => null))(el({ "data-n": String(roll && roll.n) }));
     checkU(undos() === 0 && dlg().indexOf(undoLine) >= 0
       && bodyEn() === "Body typed after the restore.",
       "s5uc the confirm is asked again, and still nothing is dropped");
@@ -200,12 +207,10 @@ async function s5UndoHold() {
       "s5ud answered yes, the later edit and its row are dropped and the pre-restore draft is back: "
       + bodyEn());
     await S.restoreEdition(dir, eds[0]);
-    Object.assign(P.S, { open: await wire(S.openProject(dir)) });
-    await P.chgLoad();
-    const roll2 = (P.S.chg.list || []).find((e) => e.did && e.did.kind === "rollback");
+    const roll2 = await pw();
     const undosAt = undos();
-    await (P.ACTS["chg-undo"] || (() => null))(el({ "data-n": String(roll2 && roll2.n) }));
-    checkU(P.S.cover !== "undo-restore" && dlg().indexOf(undoLine) < 0
+    await (P.ACTS["pr-undo"] || (() => null))(el({ "data-n": String(roll2 && roll2.n) }));
+    checkU(!P.S.prRoll && dlg().indexOf(undoLine) < 0
       && undos() === undosAt + 1
       && bodyEn() === "Body typed before the restore.",
       "s5ue with no later edit, Undo acts at once and the draft is back: " + bodyEn()
@@ -274,10 +279,10 @@ async function main(argv) {
     + eds.join(", "));
   const before = eds.map(e => sha(path.join(dir, ARCHIVE, e, CATALOG_IN_ARCHIVE)));
 
-  /* ---- s5. a restore, then a later edit: Changes still reaches the pre-restore draft ---------
+  /* ---- s5. a restore, then a later edit: the list of changes still reaches the pre-restore draft ---------
      Its own directory, so the window's archive fingerprint above is not this project's. The
      cover must not say the draft becomes exactly the edition, and a pending category rename is
-     sent before the restore, so it is part of the draft Changes puts back and not part of the
+     sent before the restore, so it is part of the draft the list's Undo puts back and not part of the
      restored edition. */
   let s5n = 0, s5fail = 0;
   const checkS5 = (cond, line) => {
@@ -333,10 +338,10 @@ async function main(argv) {
     .replace(/&#39;/g, "'").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
   checkS5(wayDlg.indexOf("exactly") < 0
         // MOVED (wording): && wayDlg.indexOf("The catalog's id, rev, date and the lead's note stay as they are, and so does a category rename not yet published.") >= 0
-        && wayDlg.indexOf("Its revision number, date, note and any unpublished category rename are kept.") >= 0
+        && wayDlg.indexOf("Its revision number, date and note are kept.") >= 0 && wayDlg.indexOf("category rename") < 0
         && wayDlg.indexOf("even after a later edit") >= 0,
     // MOVED (wording): "s5a the cover promises only what stays true: id, rev, date and the lead's note stay as they are, and"
-    "s5a the cover promises only what stays true: the revision number, date, note and any unpublished category rename are kept, and"
+    "s5a the cover promises only what stays true: the revision number, date and note are kept, and no category rename is promised, and"
     + " Changes reaches the pre-restore draft after a later edit: " + wayDlg.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim());
   wayP.queueTagSave(wayShelf, "en", "Renamed shelf");
   await (wayP.ACTS["arch-restore-go"] || (() => null))();
@@ -357,11 +362,12 @@ async function main(argv) {
   const wayRoll = waySince.list.find((e) => e.did && e.did.kind === "rollback");
   wayP.S.chg = Object.assign({}, waySince, { dir: wayDir });
   wayP.S.open = await wayWire(S.openProject(wayDir));
-  wayP.paintChanges();
-  const wayChanges = wayHome.node("#main").innerHTML;
-  checkS5(!!wayRoll && wayChanges.indexOf('data-act="chg-undo"') >= 0
-        && wayChanges.indexOf('data-n="' + wayRoll.n + '"') >= 0,
-    "s5d Changes still shows Undo on the restore's row after that later edit");
+  const wayRows = wayP.__get("prRows")();
+  const wayK = ["n", "c", "r", "o"].find((k) => wayRows[k].some((x) => wayRoll && x.e.n === wayRoll.n));
+  wayP.S.prList = wayK || null;
+  const wayChanges = String(wayP.__get("prListHtml")(""));
+  checkS5(!!wayRoll && !!wayK && wayChanges.indexOf('data-act="pr-undo" data-n="' + wayRoll.n + '"') >= 0,
+    "s5d the publish window's list still shows Undo on the restore's row after that later edit");
   let wayUndone = null, wayUndoErr = "";
   try { wayUndone = await S.undoChange(wayDir, wayRoll && wayRoll.n); }
   catch (e) { wayUndoErr = e && e.message ? e.message : String(e); }
@@ -390,12 +396,13 @@ async function main(argv) {
     };
     const state = async (js) => JSON.parse(await page.evaluate("JSON.stringify(" + js + ")"));
 
+    await press('#rail [data-act="home"][data-v="library"]', 500); /* the start screen is the Overview: a catalog's row is in Catalogs */
     await press('[data-act="open"][data-dir="' + dir.replace(/\\/g, "\\\\") + '"]', 900);
     await press('[data-act="section"][data-v="archive"]', 800);
     await settleOn(page, '(window.STUDIO_READY || {}).screen === "archive"', { bound: 30000 });
 
     timeline = await state(`Array.from(document.querySelectorAll('#main tr[data-act="arch-pick"]'))
-      .map(tr => Array.from(tr.querySelectorAll("td")).slice(0, 4).map(td => td.textContent))`);
+      .map(tr => Array.from(tr.querySelectorAll("td:not(.tk)")).slice(0, 4).map(td => td.textContent))`);
     check(timeline.length === 3
       && timeline[0][0] === "rev 3" && timeline[0][1] === eds[2] && timeline[2][1] === eds[0]
       && timeline[0][2] === "3"
@@ -454,30 +461,24 @@ async function main(argv) {
   check(r.status === 1 && cli.length > 0,
     "2a node tools/diff.mjs printed " + cli.length + " line(s) and exited " + r.status
     + ", which is its code for \"they differ\"");
-  /* THE COLUMNS ARE HELD TO THE LINES THEY WERE PARSED FROM: the screen shows the command line's own findings in three columns rather
-     than a second account of the difference. Each row is put back together - what it changes,
-     and where the line carried them, what it was and what it becomes - and compared with the
-     command line's line under one collapse of whitespace, because the only thing the parse is
-     allowed to lose is the column padding val() put in. */
+  /* THE ROWS ARE HELD TO THE LINES THEY WERE MADE FROM: the pane words each row in the interface's language, by title and by
+     field, so what it shows is no longer the command line's text; what stays one is the lines, which the host makes the rows
+     from and keeps on each row. */
   const flat = (v) => String(v).replace(/\s+/g, " ").trim();
-  const rebuilt = onScreen.map(r => flat(r.cells[1]
-    ? r.cells[0] + " " + r.cells[1] + " -> " + r.cells[2]
-    : (r.cells[2] ? r.cells[0] + "  -> " + r.cells[2] : r.cells[0])));
   const want = cli.map(flat);
-  const off = rebuilt.findIndex((l, i) => l !== want[i]);
-  check(rebuilt.length === cli.length && off < 0,
-    "2b and the pane's three columns put back together are those same lines, in that order ("
-    + rebuilt.length + " row(s) against " + cli.length + " line(s))"
-    + (off < 0 ? "" : "\n       screen: " + JSON.stringify(rebuilt[off])
-      + "\n       cli:    " + JSON.stringify(want[off])));
-  /* AND EVERY ROW CARRIES THE LINE IT CAME FROM, so a value the parser had to cut short - its
-     one named ambiguity, a card's own text holding the separator - is still readable in full on
-     the row itself. */
-  const titles = onScreen.map(r => flat(r.title));
-  const badTitle = titles.findIndex((t, i) => t !== want[i]);
-  check(badTitle < 0, "2c with the line itself on every row as its tooltip"
-    + (badTitle < 0 ? "" : ": " + JSON.stringify(titles[badTitle]) + " against "
-      + JSON.stringify(want[badTitle])));
+  const host = await S.diffEditions(dir, eds[1], eds[2]);
+  const off = host.lines.findIndex((l, i) => flat(l) !== want[i]);
+  const dropped = cli.filter(l => /^header +(rev|date)\b/.test(l)).length;
+  check(host.lines.length === cli.length && off < 0 && host.rows.length === cli.length - dropped && onScreen.length === host.rows.length
+        && host.rows.every(r => want.indexOf(flat(r.line)) >= 0),
+    "2b the host's lines are the command line's lines, in that order (" + host.lines.length + " against " + cli.length + "), and the pane has a row"
+    + " for each of them but the revision number's and the date's (" + onScreen.length + " rows)"
+    + (off < 0 ? "" : "\n       host: " + JSON.stringify(flat(host.lines[off])) + "\n       cli:  " + JSON.stringify(want[off])));
+  /* AND NO ROW SHOWS AN ID, A FILE'S FIELD NAME OR THE LINE ITSELF: the first column is the interface's own phrase, the thing's
+     title and the field's word. */
+  const raw = onScreen.findIndex(r => r.title !== "" || /\bc-\d|body|shelf|requests|\.pl|\.en/.test(r.cells[0]));
+  check(raw < 0, "2c with no id, no field's file name and no tooltip of the line on any row"
+    + (raw < 0 ? "" : ": " + JSON.stringify(onScreen[raw])));
   /* THE PARSER, DRIVEN DIRECTLY OVER THE SAME LINES, so that what the screen showed and what
      the module does cannot be two different things: one parser, and this is it. */
   const parsed = cli.map(parseDiffLine);
@@ -491,13 +492,19 @@ async function main(argv) {
     + " values and " + parsed.filter(p => p.was === null).length + " not"
     + (mismatched.length ? ": " + JSON.stringify(mismatched[0]) : ""));
 
-  check(/card\(s\) added/.test(summaryLine) && summaryLine === String(out.find(l => /^diff {2}\d+ card\(s\) added/.test(l)) || "").replace(/^diff {2}/, ""),
-    "2e and the summary under it is the tool's own summary line: " + JSON.stringify(summaryLine));
+  const n = host.counts;
+  const wantSummary = [
+    n.added || n.removed || n.changed ? "Replies: " + n.added + " added, " + n.removed + " removed, " + n.changed + " changed (" + n.moved + " moved to another category)." : "",
+    n.tags ? "Changes to categories and scenarios: " + n.tags + "." : "",
+    n.header ? "Changes to catalog details: " + n.header + "." : "",
+  ].filter(Boolean).join(" ");
+  check(wantSummary !== "" && summaryLine === wantSummary,
+    "2e and the summary under it is said in the interface's words from the same counts the command line's summary line holds: " + JSON.stringify(summaryLine));
   /* The two rows the fixture was built to produce, read off the SCREEN's own columns: the card
-     that moved shelf, whose two sides are two shelf ids, and the body that changed, whose two
+     that moved shelf, whose two sides are two category names, and the body that changed, whose two
      sides are two excerpts of the text. */
-  const moved = onScreen.filter(r => /^moved card/.test(flat(r.cells[0])));
-  const changed = onScreen.filter(r => /^changed card c-1 body\.pl/.test(flat(r.cells[0])));
+  const moved = onScreen.filter(r => /^Reply moved/.test(flat(r.cells[0])));
+  const changed = onScreen.filter(r => /^Reply changedCard 1text PL/.test(flat(r.cells[0])));
   check(moved.length === 1 && changed.length === 1
         && !!flat(moved[0].cells[1]) && !!flat(moved[0].cells[2])
         && !!flat(changed[0].cells[1]) && !!flat(changed[0].cells[2]),

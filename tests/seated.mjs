@@ -58,7 +58,13 @@ export function standGateOpen(main) {
   fs.writeFileSync(main, text.replace(at, () => "async function worksNow() { return true; }\nasync function worksNowJudged() {"));
 }
 
-/* The same for a leg whose shell loader is not async: a running trial (the throwaway root's, whatever the leg's), written at once. */
+/* For a leg about something else that presses New team: the account's copy answers as one whose signing key the licence service and the relay
+   have confirmed. The check itself is tests/lead-store.mjs le44. Called by a shell loader's `ask` with the channel asked; any other is left alone. */
+export function keyConfirmed(shell, channel) {
+  if (channel === "studio:team-new" && shell && typeof shell.leadStoreOf === "function") Object.assign(shell.leadStoreOf(), { running: () => true, confirmed: async () => "" });
+}
+
+/* seatEnv for a leg whose shell loader is not async: a running trial (the throwaway root's, whatever the leg's), written at once. */
 const LIC = await import(pathToFileURL(path.join(SRC, "licence.mjs")).href);
 const NOW_TEXT = "window.E_LICENSE = " + JSON.stringify(await LIC.createTestTrialLicence(
   { issued: new Date().toISOString().slice(0, 10), ends: Date.now() + 7 * 86400000 }, SEAT.pair.privateKey, "test-root"), null, 1) + ";\n";

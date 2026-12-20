@@ -29,8 +29,8 @@ const EXPECTED = 4 + 7;
 /* The Remove press's code (the member-remove handler and removeDeskNow), as it stood before this check. A deliberate
    change to Remove moves it here in the same commit. Moved: main's project wall reads the
    handler's folder through projectDir(dir) in place of String(dir || ""), three times, and nothing else of the block changed. Moved
-   again when the shared-folder syncer was removed: removeDeskNow no longer reads a folder team's share first, waits for a fresh
-   listing of it or waits for the share to take the removal, and nothing else of the block changed. */
+   again when removeDeskNow stopped reading the team's place first: it no longer waits for a fresh
+   listing of it or for the place to take the removal, and nothing else of the block changed. */
 /* The remove-all change changed the Remove press on purpose (a refused desk no longer stops the rest; REMOVAL_PARTIAL);
    the erased-desks rule stands: nothing of erasing reaches that block. */
 /* The relay door change moved the service to after a removal that landed (the unplace pass, waited last), and the code door
@@ -60,7 +60,20 @@ const EXPECTED = 4 + 7;
    in the block is the same. WAS: e2782b543e7caf12a3ba1e9ee1349ac1c39b4f28a099d34e23f73fb9e2f283dd */
 /* Moved again with the comment sweep: the comments inside the block lost their office attributions; the code in the block is the same.
    WAS: 34dbc35b053f9f057644947b822d0dc40ae3a6ff1486b4827e8f82d624443332 */
-const REMOVE_SHA = "2fcdbaeeace109531c717d85e272ed1b46c62381ab3a6d10d96dcd9692e497d4";
+/* Moved again: on a relay team, a removal the thread refuses as stale (another computer moved the team to its key number) now waits
+   for keysAndRemovals, as a caught-up wait does, in place of showing the error. Nothing of erasing reaches the block.
+   WAS: 2fcdbaeeace109531c717d85e272ed1b46c62381ab3a6d10d96dcd9692e497d4 */
+/* Moved again: Remove of a co-administrator by a Studio that is not the owner is refused before anything is sent (an administrator stays),
+   naming the person from the team's roster where it can; removeDeskOnce reads the desk's roster row before the relay branch and keeps its
+   name with a withdrawal owed. Nothing of erasing reaches the block.
+   WAS: d25ad4f92c2d5fd026b57a92e6b51d00145fa119c84010611fcd4e9d847c6e11 */
+/* Moved again: the administrator-stays refusal reads its sentence through licenceSaid, so the language scan reads no reason as a frame.
+   Nothing of erasing reaches the block. WAS: 8797f1158f62443e4bb53c709dd153fceb353a3e5d09e1c648e7d3e2c0c130d3 */
+/* Moved again: a team is on the relay alone, so the switch for a harness with no relay is read inside teamWriteSettled, for every press that waits
+   on it, and the comments say mirror. Nothing of erasing reaches the block. WAS: 3a112fe17a5a7c3f5b9b2eb6cd1cf45f754c649d7245546a1e3a8b1179982c55 */
+/* Moved again: several people are removed as one, and a removal let go of writes what the licence service is owed first. Nothing of erasing
+   reaches the block. WAS: fe4e6e70a8c26b6214c2967c2f6403ad411850aaa7d599c948fef8f7eb643574 */
+const REMOVE_SHA = "021c41970bbebcd222599ee2012c0e98b91f068f0286a17a1a369ee6cc6a521b";
 
 let asserted = 0, failed = 0, skipped = 0;
 function check(cond, line) {
@@ -98,7 +111,7 @@ async function legs(E, shellText) {
     const step = between(shellText, "async function licenceStep(", "\n}\n");
     const wired = /const got = await C\.take\(a, [^\n]*\n[\s\S]*if \(Array\.isArray\(a\.erased\)\) await erasedStep\(a\.erased\);/.test(step);
     const erased = between(shellText, "async function erasedStep(", "\n}\n");
-    const usesRemove = /takeOffErased\(erased, \{[\s\S]*remove: \(team, dir, member\) => teamAct\(team, \(\) => removeDeskNow\(dir, team, member\)\)/.test(erased)
+    const usesRemove = /takeOffErased\(erased, \{[\s\S]*remove: \(team, dir, member\) => asTeamLead\(team, \(\) => teamAct\(team, \(\) => removeDeskNow\(dir, team, member\)\)\)/.test(erased)
       && /cur\.erasedLeft = E\.leftAfter\(cur\.erasedLeft, r\.left\);/.test(erased);
     const told = /const told = \(await erasedLib\(\)\)\.leftTaken\(readStore\(\)\.erasedLeft, withLicence\.team\.id\);\n\s*if \(told\.count\) \{[^\n]*withHit\.erasedLeft = told\.count; \}/.test(shellText);
     out.ed1 = R.calls.join() === "t-aaaaaaaaaaaaaaaa/k-1111111111111111,t-bbbbbbbbbbbbbbbb/k-1111111111111111"

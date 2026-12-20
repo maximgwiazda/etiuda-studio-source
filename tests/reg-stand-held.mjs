@@ -24,6 +24,7 @@ import { createRequire, register } from "node:module";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { seatEnvSync } from "./seated.mjs";
+import { dropEntry } from "./cache-drop.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
@@ -102,7 +103,7 @@ function shellOn(around) {
   const was = {};
   for (const [k, v] of Object.entries(env)) { was[k] = process.env[k]; process.env[k] = v; }
   const main = path.join(ROOT, "shell", "main.js"), load = Module._load;
-  delete require.cache[path.join(ROOT, "src", "ai-policy.cjs")];
+  dropEntry(path.join(ROOT, "src", "ai-policy.cjs"));
   Module._load = function (req) {
     if (req === "electron") return electron;
     if (/studio-thread\.cjs$/.test(req)) return { call: () => Promise.resolve({}) };

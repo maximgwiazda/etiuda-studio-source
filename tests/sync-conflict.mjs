@@ -5,8 +5,8 @@
  * THE CLAIM. A copy a sync client leaves beside a file (OneDrive's name-COMPUTER, Dropbox's
  * "name (conflicted copy ...)", "name (1)", and the same tails on etiuda-team.json) is not a
  * second catalog and not a second team. Desk proposals that are one catalog under two such
- * names are one proposal, the newest genuine rev. The team file read is the genuine sibling
- * signed by the same lead at a higher epoch or rev, and the floor still applies. Publishing
+ * names are one proposal, the newest genuine rev. The team file read is the canonical name alone,
+ * whatever a copy set aside beside it holds. Publishing
  * does not refuse merely because that copy is sitting beside the name, and nothing in the
  * folder is renamed or deleted.
  *
@@ -26,6 +26,7 @@ import * as T from "../src/team.mjs";
 import { suggestFileName, publishFull, editionsIn, ARCHIVE, CATALOG_IN_ARCHIVE } from "../src/publish.mjs";
 import { makeKeyFile, readKeyFile, unlockKey, signDocument } from "../src/sign.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
+import { ON_RELAY } from "./relay-team.mjs";
 
 import { publishAt } from "./plain-publish.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -33,17 +34,16 @@ const ROOT = path.resolve(HERE, "..");
 const SELF = fileURLToPath(import.meta.url);
 const PLANT = process.env.ETIUDA_F3_PLANT || "";
 const SCRATCH = path.join(ROOT, "scratch", PLANT ? "sync-conflict-" + PLANT.replace(/[^a-z0-9]+/gi, "-") : "sync-conflict");
-const EXPECTED = 23;
+const EXPECTED = 12;
 const NL = String.fromCharCode(10);
 const PREFIX = "etiuda-desk-branch" + NL;
 const PASS = "a passphrase for the lead's key in this gate";
 const PLANTS = {
   "plant:f3-one-proposal": "src/studio.mjs",
-  "plant:f3-team-read": "src/team.mjs",
   "plant:f3-no-elsewhere": "src/publish.mjs",
 };
 
-/* ETIUDA_PLANTS=off (a merge's area run) skips the plant legs f3q, f3r and f3s and counts them toward EXPECTED; the release
+/* ETIUDA_PLANTS=off (a merge's area run) skips the plant legs f3q and f3s and counts them toward EXPECTED; the release
    profile runs with plants on, so they still run there. */
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 let asserted = 0, failed = 0, skipped = 0;
@@ -140,7 +140,7 @@ async function leadKey() {
     const doc = {
       format: 1, kind: "etiuda-team", id, catalogs: ["lamp-board"],
       lead: who, sealed: false, exportsSealed: false, epoch, roster: [], rev,
-      channel: channel || { kind: "folder" },
+      channel: channel || ON_RELAY,
     };
     return JSON.stringify(await signDocument(doc, { privateKey: key.privateKey, keyId: key.keyId }), null, 1) + NL;
   };
@@ -252,21 +252,6 @@ async function plantProposals() {
   return "broken";
 }
 
-async function plantTeam() {
-  const keys = await leadKey();
-  const id = "t-" + crypto.randomBytes(8).toString("hex");
-  const dir = path.join(SCRATCH, "plant-team");
-  writeTeamFile(dir, "etiuda-team.json", await keys.sign(id, 1, 1, keys.lead, keys.open));
-  writeTeamFile(dir, "etiuda-team (1).json", await keys.sign(id, 1, 4, keys.lead, keys.open));
-  const read = await T.readTeam(dir);
-  const rev = read.team ? read.team.rev : null;
-  const base = path.basename(read.at || "");
-  if (rev === 4 && base === "etiuda-team (1).json") return "new";
-  if (rev === 1 && base === "etiuda-team.json") return "old";
-  process.stderr.write("       plant team rev " + rev + " at " + base + NL);
-  return "broken";
-}
-
 async function plantElsewhere() {
   const folder = path.join(SCRATCH, "plant-suggest");
   fs.mkdirSync(folder, { recursive: true });
@@ -280,7 +265,6 @@ async function plantElsewhere() {
 
 async function planted(tag) {
   if (tag === "plant:f3-one-proposal") return plantProposals();
-  if (tag === "plant:f3-team-read") return plantTeam();
   if (tag === "plant:f3-no-elsewhere") return plantElsewhere();
   return "broken";
 }
@@ -318,130 +302,6 @@ async function runAll() {
 
   const teamDir = (name) => path.join(SCRATCH, name);
   const idOf = () => "t-" + crypto.randomBytes(8).toString("hex");
-
-  await leg("f3d a genuine team sibling at a higher rev is the team file, and every copy stays byte for byte", async () => {
-    const id = idOf();
-    const dir = teamDir("team-high");
-    const canon = writeTeamFile(dir, "etiuda-team.json", await keys.sign(id, 1, 1, keys.lead, keys.open));
-    const mid = writeTeamFile(dir, "etiuda-team.sync-conflict-20261028-090000-ABCD.json", await keys.sign(id, 1, 2, keys.lead, keys.open));
-    const sib = writeTeamFile(dir, "etiuda-team (1).json", await keys.sign(id, 1, 4, keys.lead, keys.open));
-    const before = [canon, mid, sib].map(sha);
-    const read = await T.readTeam(dir);
-    const ok = !!read.team && read.valid && read.team.rev === 4 && read.team.id === id
-      && path.basename(read.at) === "etiuda-team (1).json"
-      && [canon, mid, sib].every((p, i) => sha(p) === before[i]);
-    if (!ok) process.stderr.write("       f3d rev " + (read.team && read.team.rev) + " at " + path.basename(read.at || "") + NL);
-    return ok;
-  });
-
-  await leg("f3e a lower genuine sibling is ignored and the canonical file stays the one read", async () => {
-    const id = idOf();
-    const dir = teamDir("team-low");
-    const canon = writeTeamFile(dir, "etiuda-team.json", await keys.sign(id, 1, 4, keys.lead, keys.open));
-    const sib = writeTeamFile(dir, "etiuda-team (1).json", await keys.sign(id, 1, 1, keys.lead, keys.open));
-    const before = [sha(canon), sha(sib)];
-    const read = await T.readTeam(dir);
-    return !!read.team && read.team.rev === 4 && path.basename(read.at) === "etiuda-team.json"
-      && sha(canon) === before[0] && sha(sib) === before[1];
-  });
-
-  await leg("f3f a higher sibling whose signature does not verify is ignored", async () => {
-    const id = idOf();
-    const dir = teamDir("team-badsig");
-    writeTeamFile(dir, "etiuda-team.json", await keys.sign(id, 1, 2, keys.lead, keys.open));
-    const bad = await keys.sign(id, 1, 9, keys.lead, keys.open);
-    const flipped = bad.replace(/"value": "([0-9a-f])/, (m, ch) => "\"value\": \"" + (ch === "0" ? "1" : "0"));
-    writeTeamFile(dir, "etiuda-team (conflicted copy 2026-10-28).json", flipped);
-    const read = await T.readTeam(dir);
-    return !!read.team && read.team.rev === 2 && path.basename(read.at) === "etiuda-team.json";
-  });
-
-  await leg("f3g a missing canonical file is read from a genuine higher sibling, and the canonical name is not created", async () => {
-    const id = idOf();
-    const dir = teamDir("team-missing");
-    const sib = writeTeamFile(dir, "etiuda-team (1).json", await keys.sign(id, 1, 4, keys.lead, keys.open));
-    const before = sha(sib);
-    const read = await T.readTeam(dir);
-    const ok = !!read.team && read.valid && read.team.rev === 4 && path.basename(read.at) === "etiuda-team (1).json"
-      && !fs.existsSync(path.join(dir, "etiuda-team.json")) && sha(sib) === before;
-    if (!ok) process.stderr.write("       f3g rev " + (read.team && read.team.rev) + " at " + path.basename(read.at || "") + NL);
-    return ok;
-  });
-
-  await leg("f3h a sibling that is not a team file, with no canonical file, is no team and does not throw", async () => {
-    const dir = teamDir("team-garbage");
-    writeTeamFile(dir, "etiuda-team (1).json", "not a team file" + NL);
-    let threw = false, read = null;
-    try { read = await T.readTeam(dir); } catch { threw = true; }
-    return !threw && !!read && read.team === null && !fs.existsSync(path.join(dir, "etiuda-team.json"));
-  });
-
-  await leg("f3i a higher sibling of another team, or signed by another lead, is ignored", async () => {
-    const id = idOf();
-    const otherId = idOf();
-    const dir = teamDir("team-foreign");
-    const made = await makeKeyFile({ passphrase: PASS });
-    const otherAt = path.join(SCRATCH, "other-lead.json");
-    fs.writeFileSync(otherAt, JSON.stringify(made, null, 1) + NL);
-    const otherRead = readKeyFile(otherAt);
-    const otherOpen = unlockKey(otherRead, PASS);
-    const otherLead = { keyId: otherRead.keyId, public: otherRead.public };
-    writeTeamFile(dir, "etiuda-team.json", await keys.sign(id, 1, 3, keys.lead, keys.open));
-    writeTeamFile(dir, "etiuda-team (1).json", await keys.sign(otherId, 1, 8, keys.lead, keys.open));
-    writeTeamFile(dir, "etiuda-team-LAPTOP.json", await keys.sign(id, 1, 9, otherLead, otherOpen));
-    const read = await T.readTeam(dir);
-    return !!read.team && read.team.rev === 3 && read.team.id === id && path.basename(read.at) === "etiuda-team.json";
-  });
-
-  await leg("f3j a higher epoch wins over a higher rev at the older epoch", async () => {
-    const id = idOf();
-    const dir = teamDir("team-epoch");
-    writeTeamFile(dir, "etiuda-team.json", await keys.sign(id, 1, 9, keys.lead, keys.open));
-    writeTeamFile(dir, "etiuda-team (1).json", await keys.sign(id, 2, 1, keys.lead, keys.open));
-    const read = await T.readTeam(dir);
-    const ok = !!read.team && read.team.epoch === 2 && read.team.rev === 1;
-    if (!ok) process.stderr.write("       f3j epoch " + (read.team && read.team.epoch) + " rev " + (read.team && read.team.rev) + NL);
-    return ok;
-  });
-
-  await leg("f3k the floor still refuses a lower file after a higher sibling was held, and neither file is removed", async () => {
-    const id = idOf();
-    const dir = teamDir("team-floor");
-    const canon = path.join(dir, "etiuda-team.json");
-    const sib = path.join(dir, "etiuda-team (1).json");
-    writeTeamFile(dir, "etiuda-team.json", await keys.sign(id, 1, 1, keys.lead, keys.open));
-    writeTeamFile(dir, "etiuda-team (1).json", await keys.sign(id, 1, 4, keys.lead, keys.open));
-    const high = await T.heldTeam(dir, { key: keys.keyAt });
-    const floor = T.revFloor(keys.keyAt, id, keys.lead.public);
-    writeTeamFile(dir, "etiuda-team.json", await keys.sign(id, 1, 2, keys.lead, keys.open));
-    writeTeamFile(dir, "etiuda-team (1).json", await keys.sign(id, 1, 3, keys.lead, keys.open));
-    const before = [sha(canon), sha(sib)];
-    const low = await T.heldTeam(dir, { key: keys.keyAt });
-    const floorAfter = T.revFloor(keys.keyAt, id, keys.lead.public);
-    const ok = !!high.team && high.team.rev === 4 && floor && floor.epoch === 1 && floor.rev === 4
-      && low.team === null && low.older === true
-      && floorAfter && floorAfter.rev === 4 && floorAfter.epoch === 1
-      && sha(canon) === before[0] && sha(sib) === before[1];
-    if (!ok) process.stderr.write("       f3k high " + (high.team && high.team.rev) + " floor " + JSON.stringify(floor)
-      + " low " + (low.team && low.team.rev) + " older " + low.older + " floorAfter " + JSON.stringify(floorAfter) + NL);
-    return ok;
-  });
-
-  await leg("f3l the next write goes to the canonical name, one above the sibling that was read, and the sibling is untouched", async () => {
-    const id = idOf();
-    const dir = teamDir("team-write");
-    const sib = writeTeamFile(dir, "etiuda-team (1).json", await keys.sign(id, 1, 4, keys.lead, keys.open));
-    writeTeamFile(dir, "etiuda-team.json", await keys.sign(id, 1, 1, keys.lead, keys.open));
-    const before = sha(sib);
-    const held = await T.heldTeam(dir, { key: keys.keyAt });
-    if (!held.team) { process.stderr.write("       f3l held nothing: " + held.reason + NL); return false; }
-    const wrote = await T.writeTeam(dir, held.team, { key: keys.keyAt, passphrase: PASS });
-    const onDisk = readJson(path.join(dir, "etiuda-team.json"));
-    const ok = wrote.team.rev === 5 && onDisk.rev === 5 && path.basename(wrote.at) === "etiuda-team.json"
-      && sha(sib) === before && fs.existsSync(sib);
-    if (!ok) process.stderr.write("       f3l wrote " + (wrote.team && wrote.team.rev) + " disk " + onDisk.rev + NL);
-    return ok;
-  });
 
   await leg("f3m a second publish does not refuse because a conflict copy holds the catalog, and that copy is left as it was", async () => {
     const scene2 = await published(path.join(SCRATCH, "pub-projects"), path.join(SCRATCH, "pub-share"), "Guide");
@@ -528,21 +388,6 @@ async function runAll() {
     return ok;
   });
 
-  await leg("f4b Drive etiuda-team_conf(1).json at a higher rev is taken as the team file, and every copy stays byte for byte", async () => {
-    const id = idOf();
-    const dir = teamDir("team-drive-conf");
-    const canon = writeTeamFile(dir, "etiuda-team.json", await keys.sign(id, 1, 1, keys.lead, keys.open));
-    const sib = writeTeamFile(dir, "etiuda-team_conf(1).json", await keys.sign(id, 1, 4, keys.lead, keys.open));
-    const known = writeTeamFile(dir, "etiuda-team (conflicted copy 2026-10-28).json", await keys.sign(id, 1, 2, keys.lead, keys.open));
-    const before = [canon, sib, known].map(sha);
-    const read = await T.readTeam(dir);
-    const ok = !!read.team && read.valid && read.team.rev === 4 && read.team.id === id
-      && path.basename(read.at) === "etiuda-team_conf(1).json"
-      && [canon, sib, known].every((p, i) => sha(p) === before[i]);
-    if (!ok) process.stderr.write("       f4b rev " + (read.team && read.team.rev) + " at " + path.basename(read.at || "") + NL);
-    return ok;
-  });
-
   /* A RELAY MIRROR HAS ONE TEAM FILE, its canonical name: a copy the sync set aside there is this Studio's unsent branch, never the
      team, whatever its rev. And a fork lowers the floor only to a team file this Studio's own key signed. */
   const RELAY = { kind: "relay", rt: "6d".repeat(16), url: "https://etiuda.dev" };
@@ -581,7 +426,6 @@ async function runAll() {
   });
 
   await plantedLeg("f3q removing the proposal collapse lists both desk files, and src/studio.mjs is unchanged", "plant:f3-one-proposal");
-  await plantedLeg("f3r removing the team-sibling choice reads the canonical rev, and src/team.mjs is unchanged", "plant:f3-team-read");
   await plantedLeg("f3s removing the conflict filter suggests the conflict copy, and src/publish.mjs is unchanged", "plant:f3-no-elsewhere");
 
   process.stdout.write("#counts checks=" + asserted + " skipped=" + skipped + " failed=" + failed + " expected=" + EXPECTED + NL);

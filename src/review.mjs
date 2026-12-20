@@ -45,6 +45,7 @@
  * the lead's edits since are left out. Its decisions are remembered per desk and by the desk's
  * value alone, so a refused row comes back only when the agent changes it, whatever the lead does.
  */
+import { personName } from "./full-name.mjs";
 import fs from "node:fs";
 import crypto from "node:crypto";
 import os from "node:os";
@@ -55,6 +56,7 @@ import { diffCatalogs, excerpt, readCatalogDocument as readDocument, catalogFrom
    the same thing in Polish (board 523, src/refusal.mjs). A plain `throw new Error` below
    names a flag or reports a fault in this program, and stays English on purpose. */
 import { refusalOf, noteOf, counted } from "./refusal.mjs";
+import { plainMarkerAmong, replyName, MARKER_THERE } from "./plain-marker.mjs";
 import { writeWhole, renamePatiently } from "./whole-write.cjs";
 import { HOSTILE, readJson, jsonText as json } from "./plain-json.mjs";
 import { DESK_FILE_HEADER } from "./format-fields.mjs";
@@ -80,36 +82,38 @@ function noted(frame, vars) {
 const REVIEW_LOG = "review-log.json";
 const LOG_KIND = "etiuda-studio-review-log";
 
-/* WHO ACCEPTED, AND WHY IT IS THE OPERATING SYSTEM'S ACCOUNT. The (Board item 606) audit pack is for an internal quality manager and has to prove that
+/* WHO ACCEPTED: the account signed in to Studio, by its full name; with none, the operating system's account. The (Board item 606) audit pack is for an internal quality manager and has to prove that
  * every card was approved before it was published, so the queue records who accepted each
  * proposal and when.
  *
  * `from` ALREADY IN THIS FILE IS THE OTHER PERSON. It is whose proposal arrived - the agent at
  * a desk - and it is typed by the reviewer, because nothing in an exported catalog says who
- * exported it. `by` is the reviewer themselves, read from the machine and never typed: the
- * ruling is no accounts, no sign-in and no typed name, and a name somebody types in to say who
- * they are is the weakest evidence of the three anyway.
+ * exported it. `by` is the reviewer themselves, read from the sign-in or the machine and never
+ * typed: a name somebody types in to say who they are is the weakest evidence of the three.
  *
- * IT IS NOT THE WINDOWS ACCOUNT, IT IS THE OPERATING SYSTEM'S. The family goes multiplatform,
+ * WITH NOBODY SIGNED IN IT IS THE OPERATING SYSTEM'S ACCOUNT, NOT THE WINDOWS ONE. The family goes multiplatform,
  * so this is `os.userInfo()`, which answers on every
  * platform node runs on, with the environment behind it for the case where the uid has no entry
  * in the password file - a container, an account deleted while it was signed in - because a
  * record that says "unknown" is worth more than a review that throws.
  *
  * WHAT IT PROVES AND WHAT IT DOES NOT, which the archive says in the same words: the account is
- * unverified. It shows which desk account decided, not which person sat at it. Carrying the
+ * unverified. It shows which account decided, not which person sat at the computer. Carrying the
  * hostname beside it was considered and left out: nothing else this program writes carries one,
  * a catalog can be published from any machine an owner has, and a file bound for an auditor is
  * the wrong place to start collecting machine identifiers nobody asked for.
  */
 const ACCOUNT_STATEMENT =
-  "Every name in this record is the account name the operating system reported for whoever"
-  + " was running Etiuda Studio when the decision was taken. It is not verified: this family of"
-  + " programs has no accounts and asks nobody to sign in, so the name shows which computer"
-  + " account decided and not which person sat at it.";
+  "The name beside each decision is the full name of the account signed in to Etiuda Studio when"
+  + " the decision was taken, as Microsoft or Google gave it. Where nobody was signed in or"
+  + " the account gave no name, and in decisions recorded before Etiuda Studio kept full"
+  + " names, it is the account name the computer's operating system reported. In both cases it"
+  + " shows which account decided, and does not prove which person sat at the computer.";
 
-/** The account the operating system reports for this process, or "unknown". */
-function whoDecides() {
+/** Who decides: `account`, the full name of the account signed in to Studio, where it has one; else the account the operating system
+ *  reports for this process, or "unknown". */
+function whoDecides(account) {
+  if (personName(account)) return personName(account);
   let name = "";
   try { name = String(os.userInfo().username || "").trim(); } catch { name = ""; }
   if (!name) name = String(process.env.USER || process.env.USERNAME || "").trim();
@@ -254,9 +258,10 @@ function attachMarks(changes, marks) {
 /* THE FOLDER A DESK WRITES ITS OWN FILE INTO, inside the folder the catalog is published to. */
 const DESKS = "desks";
 
-/** The name a desk goes by here: its own, else its id. The team file's roster is not read. */
-function deskLabel(desk) {
-  return (desk && desk.name) || (desk && desk.id) || "";
+/** The name a desk's person goes by here: `named`, the full name the team's roster gives, else the desk's own, else "".
+ *  A desk's id is no name, and neither is an address. */
+function deskLabel(desk, named) {
+  return personName(named) || personName(desk && desk.name);
 }
 
 /** Every catalog file in the desks' folders under `folder`, as [key, file]: the key is its place. */
@@ -363,6 +368,21 @@ function parseKey(key) {
     : { scope, op, id: rest.slice(0, j), path: rest.slice(j + 1) };
 }
 
+/** The engine's hash of one value as a card holds it, its date left out: what an accepted change put at a place, and what the place holds later. */
+function valueHash(F, v) {
+  return F.djb2(F.canonical(v === undefined ? null : undated(v)));
+}
+/** What a card holds at a dotted place, or the whole card where there is no place. */
+function valueAt(card, dotted) {
+  if (dotted == null) return card;
+  let at = card;
+  for (const k of String(dotted).split(".")) {
+    if (at === null || typeof at !== "object") return undefined;
+    at = at[k];
+  }
+  return at;
+}
+
 /** The engine's hash over the engine's canonical form of the pair this change would make, a whole card's or tag's date
  *  left out, so a desk that only dated it again is not asked about afresh. */
 function fingerprint(F, from, to) {
@@ -441,7 +461,7 @@ function checkOrigin(head, proposal, imported, desk) {
      the project's own id, and read as a desk's export it offered to remove every card it left
      out, under a note saying nothing would be. */
   if (imported) {
-    notes.push(noteOf("imported here from {FILE}, so every row below is a card or a tag coming"
+    notes.push(noteOf("imported here from {FILE}, so every row below is a reply or a tag coming"
       + " in from that file. Nothing it leaves out is offered for removal and nothing about the"
       + " catalog's own name or languages is offered at all", { FILE: imported }));
     return { ok: true, foreign: true, foreignId: b, notes };
@@ -459,7 +479,7 @@ function checkOrigin(head, proposal, imported, desk) {
     /* Said at the head of the queue and written into the review log, so that an acceptance
        record read a year later says which catalog each accepted card came out of. */
     notes.push(noteOf("this file is from a different catalog ({THEIRS}, not {OURS}), so every row below is added as a "
-      + "card, an intent or a category. Nothing missing from it is offered for removal, and the "
+      + "reply, a scenario or a category. Nothing missing from it is offered for removal, and the "
       + "catalog's name and languages are not changed", { THEIRS: JSON.stringify(b), OURS: JSON.stringify(a) }));
     if (proposal.modified !== true) notes.push(noteOf("it does not carry modified: true, so it"
       + " is not an engine export: it is a document built somewhere else"));
@@ -640,6 +660,22 @@ function classify(changes, base, F) {
   });
 }
 
+/* THE ORDER OF THE SCENARIOS, AND OF THE CATEGORIES, EACH AS ONE ROW, for the file a linked copy's press brought: a desk shows both
+ * in file order. Only the ids every side holds are compared, since an added or removed one is a row of its own, and the row
+ * follows classify's rule: dropped where the original did not move them, held where the copy did too. */
+function orderRows(head, proposal, base) {
+  const idsOf = (doc, kind) => (Array.isArray(doc && doc.tags) ? doc.tags : [])
+    .filter(t => t && t.kind === kind && t.id).map(t => String(t.id));
+  const same = (a, b) => a.join("\n") === b.join("\n");
+  return ["request", "shelf"].reduce((out, kind) => {
+    const sides = [head, proposal].concat(base || []).map(d => idsOf(d, kind));
+    const [from, to, was] = sides.map(l => l.filter(id => sides.every(s => s.indexOf(id) >= 0)));
+    if (!same(from, to) && !(was && same(to, was)))
+      out.push({ scope: "header", op: "move", id: null, kind, path: "order." + kind, from, to, conflict: !was || !same(from, was) });
+    return out;
+  }, []);
+}
+
 /* ---- the queue ------------------------------------------------------------------------------ */
 
 /**
@@ -648,6 +684,7 @@ function classify(changes, base, F) {
  * @param proposal  the agent's exported file
  * @param F         the pinned engine's format module
  * @param opts.foreign  the file is another catalog's, so it may only add and change
+ * @param opts.linked   the file is the one a linked copy's press brought, so the order is offered too
  *
  * WHAT A FOREIGN FILE MAY PROPOSE, and the reasoning is at checkOrigin: additions and changes,
  * never a removal and never a header field. The filter is here rather than at the call site
@@ -689,6 +726,7 @@ function proposalChanges(head, proposal, F, opts) {
                kind: "card", path: f.path, from: f.from, to: f.to })));
 
   const kept = opts && opts.base ? classify(out, opts.base, F) : out;
+  if (opts && opts.linked) kept.push(...orderRows(head, proposal, opts.base && opts.base.primary));
   const mine = !!(opts && opts.desk);
   kept.forEach(c => {
     c.key = keyFor(c); c.conflict = !!c.conflict;
@@ -777,6 +815,13 @@ function applyChanges(head, proposal, changes, accepted) {
 
   take.forEach(c => {
     const list = c.scope === "card" ? out.cards : out.tags;
+    if (c.scope === "header" && c.op === "move") {
+      /* The ids named take their new order in the places they hold; every other tag stays where it is. */
+      const at = out.tags.map((t, i) => (t && c.to.indexOf(String(t.id)) >= 0 ? i : -1)).filter(i => i >= 0);
+      const moved = at.map(i => out.tags[i]).sort((x, y) => c.to.indexOf(String(x.id)) - c.to.indexOf(String(y.id)));
+      at.forEach((i, n) => { out.tags[i] = moved[n]; });
+      applied.push(c.key); return;
+    }
     if (c.scope === "header") { setPath(out, c.path, c.to); applied.push(c.key); return; }
     if (c.op === "add") {
       if (list.some(x => String(x && x.id) === String(c.id))) {
@@ -969,6 +1014,7 @@ function unknownHeadKeys(doc, named) {
  *                     readProject answers it, the file as readCatalogDocument does, the review
  *                     log, and the engine's canonical form kept per object. For a look only.
  * @param o.beside     false where the listing has found no report beside the file
+ * @param o.seen       each row's fingerprint as the screen showed it, by key: a decision on a row that has moved since waits
  *
  * NOTHING IS WRITTEN BY A REVIEW THAT DECIDES NOTHING. Reading the queue is the commonest
  * thing anybody does with it, and a read that leaves a log entry behind turns the log into a
@@ -1029,7 +1075,7 @@ async function reviewProposal(o) {
   const base = sync ? { primary: sync.base, others: [], seen: sync.base ? [sync.base] : [] }
     : baseOf(dir, proposal, origin, imported, F, Publish, D);
   const changes = proposalChanges(draft, proposal, F, { foreign: origin.foreign, base,
-                                                        desk: !!origin.desk });
+                                                        desk: !!origin.desk, linked: !!sync });
   const held = changes.filter(c => c.conflict).length;
   const heldRows = counted(held, "{N} row", "{N} rows");
   if (held) origin.notes.push(base.primary
@@ -1054,13 +1100,18 @@ async function reviewProposal(o) {
 
   const verdicts = resolveDecisions(opts.rules || [], fresh.map(c => c.key),
     new Set(fresh.filter(c => c.conflict).map(c => c.key)));
+  /* DECIDED AS SHOWN, OR LEFT WAITING: where the caller names each row's fingerprint as it was shown (o.seen), a decision on a row that
+     has moved since, another writer's save of the same field included, is not taken; the row waits and shows again as it now stands. */
+  const seen = opts.seen && typeof opts.seen === "object" && !Array.isArray(opts.seen) ? opts.seen : null;
+  const moved = seen ? new Set(fresh.filter(c => verdicts.has(c.key) && !(Object.prototype.hasOwnProperty.call(seen, c.key) && seen[c.key] === c.fingerprint)).map(c => c.key)) : new Set(); /* plant:rv-seen-moved */
+  moved.forEach(k => verdicts.delete(k));
   const accepted = fresh.filter(c => verdicts.get(c.key) === "accept");
   const rejected = fresh.filter(c => verdicts.get(c.key) === "reject");
   const pending = fresh.filter(c => !verdicts.has(c.key));
 
   /* A DESK'S PROPOSAL IS ATTRIBUTED TO THE DESK, by the name the lead gave it or its own. */
   const from = String(opts.from || "").trim()
-    || (origin.desk ? String(opts.deskName || origin.desk.name || origin.desk.id).trim() : "");
+    || (origin.desk ? String(opts.deskName || origin.desk.name || "").trim() : "");
   if ((accepted.length || rejected.length) && !from)
     return Object.assign(noted("a decision has to be attributable: write whose proposal this"
       + " is. {ACCEPTED} would have been accepted and {REJECTED} rejected, and nothing was"
@@ -1072,6 +1123,18 @@ async function reviewProposal(o) {
   const acceptedKeys = new Set(accepted.map(c => c.key));
   const landed = accepted.length ? applyChanges(draft, proposal, changes, acceptedKeys)
     : { catalog: draft, applied: [], skipped: [] };
+  const marked = plainMarkerAmong(Engine.bodyRules(), draft.cards, landed.catalog.cards);
+  if (marked) return Object.assign(noted(accepted.length > 1 ? MARKER_THERE.proposals : MARKER_THERE.proposal, /* plant:marker-review */
+    { TITLE: replyName(draft, marked.card), LINE: marked.line }), { changes, known, pending, notes: origin.notes });
+
+  /* WHAT EACH ACCEPTED CHANGE PUT IN A REPLY, as a hash by key, so that a later edition can tell whether the words are still what was accepted. */
+  const proved = {};
+  landed.applied.forEach((key) => {
+    const k = parseKey(key);
+    if (k.scope !== "card" || k.op === "remove") return;
+    const card = (landed.catalog.cards || []).find(c => c && String(c.id) === String(k.id));
+    if (card) proved[key] = valueHash(F, valueAt(card, k.path));
+  });
 
   const result = { ok: true, importedFrom: imported, ...(paste ? { paste: true } : {}),
                    notes: origin.notes, changes, known,
@@ -1099,7 +1162,8 @@ async function reviewProposal(o) {
     delete next.hash; delete next.sig;
     next.hash = F.contentHash(next);
     draftWas = fs.readFileSync(p.draftAt, "utf8");
-    writeWhole(p.draftAt, json(next));
+    /* Only over the draft this decision was read against: another writer's save since throws `stale`, and the caller reads again. */
+    writeWhole(p.draftAt, json(next), p.draftRaw ? { was: p.draftRaw } : undefined); /* plant:rv-accept-compare */
     result.wrote.push(p.draftAt);
     result.catalog = next;
   }
@@ -1107,9 +1171,9 @@ async function reviewProposal(o) {
   try {
   const log = readLog(dir);
   const at = opts.now ? String(opts.now) : new Date().toISOString();
-  /* Read at the moment the decision is written, and not passed in by anybody: see the note at
-     ACCOUNT_STATEMENT for why this is the machine's answer rather than a name somebody types. */
-  const by = whoDecides();
+  /* Read at the moment the decision is written: the signed-in account's name from the shell, else the machine's answer, never a
+     name somebody types (the note at ACCOUNT_STATEMENT). */
+  const by = whoDecides(opts.by);
   const entry = {
     at, by, from, note: String(opts.note || "").trim() || null,
     source: path.basename(opts.file), sourceSha256: sha256(opts.file),
@@ -1125,7 +1189,7 @@ async function reviewProposal(o) {
     notes: origin.notes.map(n => n.message),
     accepted: accepted.map(c => c.key), rejected: rejected.map(c => c.key),
     pending: pending.map(c => c.key),
-    applied: landed.applied, skipped: landed.skipped,
+    applied: landed.applied, skipped: landed.skipped, proved,
   };
   log.reviews.push(entry);
   const decided = new Map((log.decided || []).map(d => [(d.desk || "") + " " + d.key, d]));
@@ -1150,10 +1214,10 @@ async function reviewProposal(o) {
  * say it the same way: who accepted it, when, and where the words came from. So it is written as one review of the log,
  * every key accepted and applied (src/publish.mjs acceptanceRecord files a key by both), `from` naming the model and the
  * service and `note` whether the lead edited it first, and each key decided. `by` is read here, as reviewProposal reads it. */
-function recordAccepted(dir, keys, from, note, source) {
+function recordAccepted(dir, keys, from, note, source, account) {
   const home = path.resolve(String(dir || ""));
   const log = readLog(home);
-  const at = new Date().toISOString(), by = whoDecides(), list = (keys || []).map(String);
+  const at = new Date().toISOString(), by = whoDecides(account), list = (keys || []).map(String);
   log.reviews.push({ at, by, from: String(from), note: note == null ? null : String(note), source: String(source),
     sourceSha256: null, proposalHash: null, proposalRev: null, proposalEdition: null, modified: false, fromCatalog: null,
     notes: [], accepted: list, rejected: [], pending: [], applied: list, skipped: [] });
@@ -1166,10 +1230,10 @@ function recordAccepted(dir, keys, from, note, source) {
 }
 
 /** Record that the lead kept a flagged card as it is ("Leave as it is"), settling its waiting flags without storing any desk note. */
-function recordFlagKept(dir, cardId, fList, desks) {
+function recordFlagKept(dir, cardId, fList, desks, account) {
   const home = path.resolve(String(dir || ""));
   const log = readLog(home);
-  const at = new Date().toISOString(), by = whoDecides();
+  const at = new Date().toISOString(), by = whoDecides(account);
   const from = Array.isArray(desks) && desks.length ? desks.slice().sort().join(", ") : "flag";
   log.reviews.push({ at, by, from, note: null, source: "flag",
     sourceSha256: null, proposalHash: null, proposalRev: null, proposalEdition: null, modified: false, fromCatalog: null,
@@ -1181,7 +1245,7 @@ function recordFlagKept(dir, cardId, fList, desks) {
 
 export { REVIEW_LOG, LOG_KIND, DECIDED, DESKS, deskLabel, deskFilesIn, deskOf, openedDeskFile, teamKeyOf, putAway, unknownHeadKeys, besideOf, recordAccepted, recordFlagKept,
          NEVER, ACCOUNT_STATEMENT, whoDecides, keyFor, parseKey,
-         fingerprint, checkOrigin, importedAs, proposalChanges, baseOf, classify, marksBeside,
+         fingerprint, valueHash, valueAt, checkOrigin, importedAs, proposalChanges, baseOf, classify, marksBeside,
          attachMarks,
          changeLine, applyChanges, setPath, insertNear, readLog, writeLog, decidedBefore,
          acceptancesSince, markPublished,

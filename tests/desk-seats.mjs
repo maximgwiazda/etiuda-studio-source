@@ -7,7 +7,7 @@
  * writes the certificate it is given as seat.json; the lead's Studio checks it and sends nothing; a seat never removes a desk, since
  * a removal re-keys the whole team; a lead that did not sign in reads nothing.
  *
- * A real folder team in scratch, its lead key made here and its desks let in by the watch's own admission (watchAdmit); each
+ * A real team in scratch, its lead key made here and its desks let in by the watch's own admission (watchAdmit); each
  * desk's seat.json written as the interface of 2026-11-12 states the desk writes it, format 2, its certificate signed here by a
  * test service key under a delegation from a test root, which this process trusts as a development tree does (STUDIO_VENDOR_KEY).
  * Nothing reaches a network, a provider or the licence service: the service's own certificates, and its refusals, are
@@ -25,6 +25,14 @@
  *        desk's seat: refused, and stripped of its mark it fails the signature; its bytes are requests.mjs seatCertBytes too
  *   ds2f a lead seat's certificate (lead: true, the line "lead" in its bytes) is no desk's seat, but checkOwnSeat takes it for this
  *        Studio's own key; stripped of its mark, or the mark added outside the signature, it fails; its bytes are seatCertBytes too
+ *   ds2g a further field the check does not know is ignored, the signature still covering it in the tail (name=canonical JSON, one a
+ *        line in name order): taken by checkSeat and, beside the lead mark, by checkOwnSeat; changed, added or a `must` stripped after
+ *        the signing it fails; a `must` naming a field this build does not understand is refused as "must", one naming only fields it
+ *        understands is taken; a `must` not a list of names, or a further field's name outside its form, is shape
+ *   ds2h the shared vectors (tests/fixtures/seat-cert-vectors.json, the engine's copy byte for byte; tools/seat-cert-vectors.mjs): each
+ *        certificate's text is requests.mjs seatCertBytes and certBytes alike, today's forms the text they always had (the old line form,
+ *        restated here), and checkSeat and checkOwnSeat each give the verdict the file names, a further field's and a must's included;
+ *        the one past the size (a further field nested past the stack) has no bytes, seatCertBytes saying so, and is shape, not a throw
  *   ds3  Free seat: a seat the lead freed stays freed while the desk shows the certificate it had, and a newer certificate seats
  *        it again; the team file is the same bytes after, the desk on it with its wrap, the key number unchanged
  *   ds4  removal is never called, and no forward is ever sent: no path names a removal, seat/desk or a token's forward
@@ -34,7 +42,7 @@
  *   ds7  the freeing is a signed request through the one door, by the certificate's person
  *   ds8  the Desks screen says each member's seat to a signed-in lead, and Free seat presses the shell's channel; no Free
  *        seat where the shell says this lead may not free it (decision 46)
- *   ds9  A3 on a folder team: a desk asking to join with no invitation, its certificate naming a person a roster desk's names, is let
+ *   ds9  A3: a desk asking to join with no invitation, its certificate naming a person a roster desk's names, is let
  *        in with nobody acting and automatic joining off; another person's, another licence's, or any with no reference kept, waits
  *   ds10 a person the lead admitted to the team by code (the Team screen's Admit, recorded in team-people.json beside Studio's
  *        settings): a desk whose certificate names them is let in with nobody acting, their first desk included; a stranger's, or
@@ -49,7 +57,7 @@
  *   ds18 a desk whose request to join carries one seat document and whose seat.json is a later, different one (or expired or
  *        signed out) is read by seat.json, not the request: Desks state, Free seat, and the same-person set
  *   ds19 a desk's seat.json, and a renewed one, each move the watch's stamp of the team's folder, so the look they move reads them;
- *        the shell's Desks answer carries the seat book (re-aimed from folder-mirror-studio fms48, A-S5)
+ *        the shell's Desks answer carries the seat book
  *   ds20 board 1017, fold 95's B: at a relay team's door a person the lead's list (person/list) shows added, seated and on this team
  *        is kept from it (src/desk-seat.mjs joinedPeople) and their desk let in with nobody acting; seated false, the lead's other
  *        relay team, not added or not listed: not let in, handed back to be dropped
@@ -57,6 +65,9 @@
  *        admission is left; a removed person is taken back only by a list asked after the service answered the removal
  *   ds22 one look at a relay team's door driven (src/desk-seat.mjs doorLook): no read on a quiet look, one read and a second pass
  *        where a request is refused, nothing dropped while no read may be made, the first pass's refusals dropped with no list at all
+ *   ds26 each computer is matched to its person's full name, never an address, and the team file carries it: written only where a name moves
+ *   ds25 the watch's admission and its sign-in hint, each meeting another writer's team file once, read the team again and land on
+ *        top of it, both changes standing
  *
  * PLANTED FAULTS, each in a scratch copy (tests/plant-copy.mjs, and tests/plants-tree.mjs for ds18), turn their leg red: the format not read (ds2), the delegation
  * not judged (ds2), the end not read (ds2), a freed seat seated again by its old certificate (ds3), a known person's desk not let
@@ -76,7 +87,7 @@ import * as C from "../src/licence-client.mjs";
 import * as L from "../src/licence.mjs";
 import * as Q from "../service/licence/requests.mjs";
 import { makeKeyFile, readKeyFile, unlockKey, statsBoxOf } from "../src/sign.mjs";
-import { newTeam, withRecovery, writeTeam, heldTeam, withSignin, withChannel, admitAsked } from "../src/team.mjs";
+import { newTeam, withRecovery, writeTeam, heldTeam, withSignin, withChannel, admitAsked, withName, newEpoch, editsAgain, withFullNames, landBeforeNextWrite } from "../src/team.mjs";
 import { grantFileOf } from "../src/relay.mjs";
 import { copyPlants } from "./plant-copy.mjs";
 import { plantsTree, treeSha, dropPlantsTree } from "./plants-tree.mjs";
@@ -85,7 +96,7 @@ import { clearScratch, dropScratch } from "./scratch.mjs";
 const SELF = fileURLToPath(import.meta.url);
 const ROOT = path.resolve(path.dirname(SELF), "..");
 const SCRATCH = path.join(ROOT, "scratch", "desk-seats");
-const EXPECTED = 200; /* a move the list no longer names, asked of the service: 189 + mv28, mv29 and 9 plants (mv-ask-named, mv-ask-age,
+const EXPECTED = 208; /* 207 + ds26, the members' full names; the watch's writes meeting another writer: 207 + ds25 and its plant team-write-again; a certificate past the size: 206 + the plant cert-size; the shared vectors: 204 + ds2h and its plant seat-cert-more; a further field ignored and signed, a must honoured: 200 + ds2g and 3 plants (more-bytes, more-ignored, must-understood); a move the list no longer names, asked of the service: 189 + mv28, mv29 and 9 plants (mv-ask-named, mv-ask-age,
    mv-ask-max, mv-state-ended, mv-state-settled, mv-client-move-state, mv-client-state-ended, mv-shell-ask-read, mv-shell-states); the copy a catalog of its own, its line dismissed or gone with its file: 179 + mv27 and 9 plants (mv-copy-new-id, mv-newer-gone,
    mv-kept-stale, mv-shell-gone-drop, mv-shell-prune, mv-shell-dismiss, mv-shell-landed, mv-line-dismiss, mv-dismiss-act); a newer revision left out, said with its copy: 171 + mv26 and 7 plants (mv-shell-closed, mv-shell-copy, mv-keep-newer, mv-view-newer,
    mv-line-newer, mv-line-published, mv-copy-act); the higher revision of two hand-ups: 159 + mv23 to mv25 and 9 plants (mv-handup-rev, mv-hands-open, mv-tell-due, mv-replace-higher,
@@ -140,17 +151,31 @@ const DELEGATION = delegationBy(ROOTK), STRANGER = delegationBy(OTHER_ROOT);
 const REF = "5a".repeat(16), OTHER_REF = "6b".repeat(16);
 const personOf = (word) => crypto.createHash("sha256").update("pseudonym\n" + word).digest("hex");
 const codeOf = (word) => Array.from(crypto.createHash("sha256").update("code\n" + word).digest(), (b) => "0123456789ABCDEFGHJKMNPQRSTVWXYZ"[b & 31]).slice(0, 16).join("");
-/** A seat certificate as the licence service makes one (service/licence/core.mjs certificateFor), signed over requests.mjs
- *  seatCertBytes by `o.signer` (the delegated service key) with `o.via` (the delegation). */
+const markOf = (word) => crypto.createHash("sha256").update("mark\n" + word).digest("hex");
+/** A seat certificate as the licence service makes one (service/licence/core.mjs certificateFor), signed over the bytes the
+ *  interface states (signedBytes, below; ds2c and ds2h hold requests.mjs seatCertBytes to them) by `o.signer` (the delegated service key) with `o.via` (the delegation). */
 function certFor(deskKey, o) {
   const issued = o.issued !== undefined ? o.issued : NOW - 60000;
-  const cert = { kind: "etiuda-seat-certificate", format: 1, licence: o.licence || REF, desk: deskKey, person: personOf(o.person), code: codeOf(o.person),
+  const cert = { kind: "etiuda-seat-certificate", format: 1, licence: o.licence || REF, desk: deskKey, person: personOf(o.person), mark: markOf(o.person),
     issued, until: o.until !== undefined ? o.until : issued + 30 * DAY, via: o.via || DELEGATION, sig: { alg: "Ed25519", keyId: SERVICE_ID } };
   if (o.deskOnly !== undefined) cert.deskOnly = o.deskOnly;
   if (o.member !== undefined) cert.member = o.member;
   if (o.lead !== undefined) cert.lead = o.lead;
-  cert.sig.value = crypto.sign(null, Buffer.from(Q.seatCertBytes(cert)), (o.signer || SERVICEK).privateKey).toString("hex");
+  if (o.more) Object.assign(cert, o.more);
+  cert.sig.value = crypto.sign(null, signedBytes(cert), (o.signer || SERVICEK).privateKey).toString("hex");
   return cert;
+}
+/* The bytes signed, written here from the interface rather than taken from src/desk-seat.mjs or requests.mjs: the line form, the four
+   marks as bare words, then each field outside the ten and the four marks as its name, "=" and its value's JSON with keys sorted, one a
+   line in name order. */
+const canonOf = (v) => (v === null || typeof v !== "object" ? JSON.stringify(v) : Array.isArray(v) ? "[" + v.map(canonOf).join(",") + "]"
+  : "{" + Object.keys(v).sort().map((k) => JSON.stringify(k) + ":" + canonOf(v[k])).join(",") + "}");
+const KNOWN_FIELDS = ["kind", "format", "licence", "desk", "person", "mark", "issued", "until", "via", "sig", "pooled", "deskOnly", "member", "lead"];
+function signedBytes(c) {
+  const more = Object.keys(c).filter((k) => !KNOWN_FIELDS.includes(k)).sort();
+  return Buffer.from(["etiuda-seat-certificate", c.format, c.licence, c.desk, c.person, c.mark, c.issued, c.until, c.sig.keyId]
+    .concat(c.pooled === true ? ["pooled"] : [], c.deskOnly === true ? ["desk-only"] : [], c.member === true ? ["member"] : [], c.lead === true ? ["lead"] : [])
+    .concat(more.map((k) => k + "=" + canonOf(c[k]))).join("\n"), "utf8");
 }
 
 /* A desk: its signing pair, id and box, and a genuine request to join. */
@@ -179,7 +204,6 @@ async function teamWith(n, tag) {
   fs.writeFileSync(keyAt, JSON.stringify(lead, null, 1) + "\n");
   const teamKey = crypto.randomBytes(32);
   let team = newTeam({ catalogs: ["harbour-lamps"], lead: { keyId: lead.keyId, public: lead.public } });
-  /* On the relay (was: a team kept for a shared folder; Studio admits nobody at one now, the folder team's removal): the doors are the relay's. */
   team = withChannel(team, { kind: "relay", rt: "3c".repeat(16), url: "https://etiuda.dev/relay/v1/" }, { format: 1, kind: "etiuda-ring", keys: [] });
   team = withRecovery(team, teamKey, PASS);
   team = (await writeTeam(share, team, { key: keyAt, passphrase: PASS })).team;
@@ -207,7 +231,7 @@ async function letIn(share, keyAt, teamKey, desks) {
   return (await writeTeam(share, team, { key: keyAt, passphrase: PASS })).team;
 }
 
-/* A relay team as its mirror holds it: a folder team with one desk let in, whose seat.json is written straight into
+/* A relay team as its mirror holds it: a team with one desk let in, whose seat.json is written straight into
    w.share/desks/<id>/seat.json (standing here for the relay's mirror, which Studio's watchAdmit reads directly) naming "kasia",
    signed again with the relay channel (as src/relay.mjs's mirror carries it). Nothing reaches a relay: the watch reads the mirror alone. */
 async function relayTeamWith(tag) {
@@ -322,6 +346,50 @@ async function main() {
       || (console.error("ds2f " + JSON.stringify(parts)), false);
   });
 
+  await leg("ds2g a further field is ignored and still signed; changed, added or a must stripped after signing it fails; a must naming a field this build does not understand is refused", async () => {
+    const pair = crypto.generateKeyPairSync("ed25519"), pub = raw(pair.publicKey), id = Engine.deskRules().branchIdOf(pub);
+    const o = { desk: id, deskKey: pub, ref: REF, now: NOW }, doc = (c) => ({ format: 2, desk: id, certificate: c });
+    const desk = (c) => { const r = D.checkSeat(doc(c), o); return r.ok ? "ok" : r.why; };
+    const own = (c) => { const r = D.checkOwnSeat(c, { key: pub, now: NOW }); return r.ok ? "ok" : r.why; };
+    const more = { region: "eu-west", limits: { teams: 3, at: [1, 2] } };
+    const extra = certFor(pub, { person: "solo", more }), leadExtra = certFor(pub, { person: "solo", lead: true, more });
+    const changed = Object.assign({}, extra, { region: "us-east" }), added = Object.assign(certFor(pub, { person: "solo" }), { region: "eu-west" });
+    const mustOther = certFor(pub, { person: "solo", more: { region: "eu-west", must: ["region"] } });
+    const stripped = Object.assign({}, mustOther);
+    delete stripped.must;
+    const mustKnown = certFor(pub, { person: "solo", lead: true, more: { must: ["lead", "until"] } });
+    const parts = {
+      extra: desk(extra), leadExtra: own(leadExtra), changed: desk(changed), added: desk(added), mustOther: [desk(mustOther), own(mustOther)],
+      stripped: desk(stripped), mustKnown: own(mustKnown), mustText: desk(certFor(pub, { person: "solo", more: { must: "region" } })),
+      mustNumber: desk(certFor(pub, { person: "solo", more: { must: [3] } })), badName: desk(certFor(pub, { person: "solo", more: { "re-gion": 1 } })),
+      plainBytes: Buffer.compare(D.certBytes(certFor(pub, { person: "solo" })), Buffer.from(Q.seatCertBytes(certFor(pub, { person: "solo" })))) === 0,
+      tailBytes: Buffer.compare(D.certBytes(extra), signedBytes(extra)) === 0 && D.certBytes(extra).toString("utf8").endsWith("\nlimits={\"at\":[1,2],\"teams\":3}\nregion=\"eu-west\""),
+    };
+    const want = { extra: "ok", leadExtra: "ok", changed: "sig", added: "sig", mustOther: ["must", "must"], stripped: "sig", mustKnown: "ok",
+      mustText: "shape", mustNumber: "shape", badName: "shape", plainBytes: true, tailBytes: true };
+    return JSON.stringify(parts) === JSON.stringify(want) || (console.error("ds2g " + JSON.stringify(parts)), false);
+  });
+
+  await leg("ds2h the shared vectors: each certificate's text is seatCertBytes and certBytes alike, today's forms as they always were, one past the size none, and checkSeat and checkOwnSeat give the file's verdicts", async () => {
+    const V = JSON.parse(fs.readFileSync(path.join(ROOT, "tests", "fixtures", "seat-cert-vectors.json"), "utf8"));
+    const id = Engine.deskRules().branchIdOf(V.desk);
+    /* The line form before further fields, restated from the interface: what every certificate of today's forms is signed over, the
+       person's mark in the fifth line. */
+    const before = (c) => ["etiuda-seat-certificate", c.format, c.licence, c.desk, c.person, c.mark, c.issued, c.until, c.sig.keyId]
+      .concat(c.pooled === true ? ["pooled"] : [], c.deskOnly === true ? ["desk-only"] : [], c.member === true ? ["member"] : [], c.lead === true ? ["lead"] : []).join("\n");
+    const o = { desk: id, deskKey: V.desk, ref: V.licence, now: V.now, trustedKey: V.root };
+    const said = (r) => (r.ok ? "ok" : r.why);
+    /* A certificate past the size has no bytes (null): seatCertBytes says so without walking it, and certBytes is never asked. */
+    const bytesWrong = (v) => (v.bytes === null ? Q.seatCertBytes(v.cert) !== null
+      : Buffer.from(Q.seatCertBytes(v.cert)).toString("utf8") !== v.bytes || D.certBytes(v.cert).toString("utf8") !== v.bytes);
+    const wrong = V.vectors.filter((v) => bytesWrong(v)
+      || (/^today/.test(v.name) && v.bytes !== before(v.cert))
+      || said(D.checkSeat({ format: 2, desk: id, certificate: v.cert }, o)) !== v.verdict.studioDesk
+      || said(D.checkOwnSeat(v.cert, { key: V.desk, now: V.now, trustedKey: V.root })) !== v.verdict.studioOwn).map((v) => v.name);
+    return V.vectors.length >= 16 && V.vectors.filter((v) => /^today/.test(v.name)).length === 5 && V.vectors.filter((v) => v.bytes === null).length === 1
+      && wrong.length === 0 || (console.error("ds2h " + JSON.stringify(wrong)), false);
+  });
+
   await leg("ds3 a seat the lead freed stays freed while the desk shows its old certificate, and a newer one seats it again; the team file is the same bytes after", async () => {
     const w = await teamWith(1, "ds3");
     const [x] = w.desks;
@@ -417,11 +485,12 @@ async function main() {
     const sent = [];
     const ask = async (route, bytes) => { sent.push({ route, body: JSON.parse(Buffer.from(bytes).toString("utf8")) }); return { status: 200, bytes: Buffer.from("{\"ok\":true}") }; };
     const person = certFor("cd".repeat(32), { person: "p" }).person;
-    await C.freeSeat(ask, open, "desk", person, 1793610000001);
+    /* One seat: the freeing names the person alone, no kind. */
+    await C.freeSeat(ask, open, person, 1793610000001);
     const [b] = sent.map((x) => x.body);
     const verify = (bytes, sig) => crypto.verify(null, Buffer.from(bytes), lead.publicKey, Buffer.from(sig, "hex"));
-    return sent.length === 1 && sent[0].route === "seat/free" && Object.keys(b).sort().join() === "kind,lead,person,sig,t" && b.person === person
-      && verify(Q.seatFreeBytes({ kind: "desk", person, lead: open.public, t: b.t }), b.sig);
+    return sent.length === 1 && sent[0].route === "seat/free" && Object.keys(b).sort().join() === "lead,person,sig,t" && b.person === person && b.t === 1793610000001
+      && verify(Q.seatFreeBytes({ person, lead: open.public, t: b.t }), b.sig);
   });
 
   await leg("ds7b the watch wakes on a desk's new seat: the folder's stamp moves when a seat.json is written", async () => {
@@ -462,7 +531,7 @@ async function main() {
       const rowText = (h, name) => { const i = h.indexOf(">" + name + "<"); return i < 0 ? "" : h.slice(i, h.indexOf('data-act="tp-row"', i) > 0 ? h.indexOf('data-act="tp-row"', i) : h.length).replace(/<[^>]*>/g, " ").replace(/\s+/g, " "); };
       /* MOVED (the copywriter's one state): the desk past the limit reads "Cannot sign in"; was "Desk limit reached". */
       seen[lang] = rowText(h, "Harbour one").includes(T("Signed in")) && rowText(h, "Harbour two").includes(T("Cannot sign in"))
-        && rowText(h, "Harbour three").includes(T("Signed in")) && !/data-act="seat-free"|Free seat|Zwolnij miejsce/.test(h)
+        && rowText(h, "Harbour three").includes(T("Signed in")) && !/data-act="seat-free"|Release seat|Zwolnij miejsce/.test(h)
         && (lang === "en" || T("Cannot sign in") !== "Cannot sign in");
       if (lang === "en") {
         signedIn = false;
@@ -589,9 +658,8 @@ async function main() {
       || (console.error("ds14 " + JSON.stringify({ held: held.admitted, drop: held.dropDoors, r: r.admitted })), false);
   });
 
-  await leg("ds15 strangers at the door with the roster at 29 of 30: a request with no invitation is asked of known() before the teammates' limit, so a stranger never takes the last place, is handed back to be dropped rather than waiting as \"limit\", and the known desk is let in, on a relay team and on a folder team", async () => {
+  await leg("ds15 strangers at the door with the roster at 29 of 30: a request with no invitation is asked of known() before the teammates' limit, so a stranger never takes the last place, is handed back to be dropped rather than waiting as \"limit\", and the known desk is let in", async () => {
     const results = [];
-    /* The relay only (was: relay and folder; a team kept for a shared folder admits nobody now, ds20). */
     for (const relay of [true]) {
       /* When relay is true, relayTeamWith writes seat.json straight into w.share/desks/<id>/seat.json (the relay's mirror, read by Studio). */
       const w = relay ? await relayTeamWith("ds15r") : await teamWith(1, "ds15f");
@@ -610,21 +678,6 @@ async function main() {
           && (relay ? JSON.stringify(drop) === JSON.stringify(strangers.map((d) => d.id).sort()) : drop.length === 0) });
     }
     return results.every((x) => x.ok) || (console.error("ds15 " + JSON.stringify(results)), false);
-  });
-
-  /* MOVED (the hand-carried link removed): was "a request proving a live invitation and a known person's desk both wait"; no request
-     proves an invitation now, so a second asking desk stands beside the known person's. */
-  await leg("ds20 a team kept for a shared folder admits nobody: a known person's desk and another asking desk both wait, nothing is let in, no door is answered or dropped, and the team is handed back as it was (was: the known person's desk was let in on a folder team, ds9)", async () => {
-    const w = await teamWith(1, "ds20");
-    w.seat(w.desks[0], { person: "kasia" });
-    const friend = makeDesk(w.share, w.team.id, "Kasia's second");
-    w.seat(friend, { person: "kasia" });
-    const other = makeDesk(w.share, w.team.id, "Another asking");
-    const folderTeam = withChannel(w.team, { kind: "folder" });
-    const r = JOIN.admitWaiting(w.share, folderTeam, w.teamKeys[w.team.id][1], NOW, null, () => true, (id) => id === friend.id);
-    return r.admitted.length === 0 && r.skipped.length === 0 && r.doors.length === 0 && r.refused.length === 0 && r.team === folderTeam
-      && !!other.id
-      || (console.error("ds20 " + JSON.stringify({ admitted: r.admitted, skipped: r.skipped, doors: r.doors, refused: r.refused })), false);
   });
 
   await leg("ds16 a certificate under a revoked service key names no known person: watchAdmit given the revoked list lets the known person's desk wait, and given none lets it in; and every watchAdmit and seatProofs call the shell makes hands over the revoked list (revokedKeysNow)", async () => {
@@ -703,7 +756,7 @@ async function main() {
       || (console.error("ds18 " + JSON.stringify({ case0, case1, case2a, case2b, s1: b1.desks[a.id].state, a1: admit1.admitted, s2: b2.desks[a.id].state, a2: admit2.admitted, s3: b3.desks[a.id].state, a3: admit3.admitted })), false);
   });
 
-  /* Re-aimed from tests/folder-mirror-studio.mjs fms48 when Studio's shared-folder syncer went (A-S5): the half of it that is the
+  /* The half of it that is the
      seat door. Its other half, a seat.json landing in a mirror through that syncer, went with the syncer; a relay team's mirror
      is read as this folder is, by the same watch. */
   await leg("ds19 a desk's seat.json moves the watch's stamp of the team's folder, so the look it moves reads it, and a renewed one moves it again; and the shell's Desks answer carries the seat book", async () => {
@@ -882,6 +935,60 @@ async function main() {
     return Object.values(parts).every(Boolean) || (console.error("ds24 " + JSON.stringify(parts)), false);
   });
 
+  await leg("ds26 each computer is matched to its person's full name by the seat book and the lead's list, never to an address; the team file carries the names, is signed again only where one moves, and a person taken off leaves no name in it", async () => {
+    const w = await teamWith(3, "ds26"), [a, b, c] = w.desks;
+    const shell = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8").replace(/\r\n/g, "\n");
+    const cut = (from) => { const at = shell.indexOf(from); return at < 0 ? "" : shell.slice(at, shell.indexOf("\n}\n", at) + 3); };
+    const books = { [w.team.id]: { desks: { [a.id]: { seat: personOf("ola") }, [b.id]: { last: personOf("jan") }, [c.id]: { state: "none" } } } };
+    let names = null;
+    try {
+      const { personName } = await import("../src/full-name.mjs");
+      const m = new Function("fullName", "readSeatBooks", "seatRefNow", "const peopleNamed = new Map();\n" + cut("function peopleHeard(") + cut("function fullNamesOf(") + cut("function personOfDesk(")
+        + "return { peopleHeard, fullNamesOf };")(personName, () => books, () => REF);
+      m.peopleHeard([{ person: personOf("ola"), name: "Aleksandra Wilk", address: "ola@harbour.example" }, { person: personOf("jan"), name: "jan@harbour.example", address: "jan@harbour.example" }]);
+      names = m.fullNamesOf(w.team.id);
+    } catch { names = null; }
+    const named = async () => (await heldTeam(w.share, { key: w.keyAt })).team.roster.map((e) => e.name || "").join("|");
+    const keep = (n, fill) => (Studio.keepNames ? Studio.keepNames(w.share, w.keyAt, PASS, { names: n, fill, teamKeys: w.teamKeys }) : {});
+    const first = await keep(names || {}), at1 = await named(), bytes = teamFile(w.share);
+    const again = await keep(names || {}), still = teamFile(w.share) === bytes;
+    const filled = await keep({ [a.id]: "Ola Wilk", [b.id]: "Jan Maj" }, true), at2 = await named();
+    const t = (await heldTeam(w.share, { key: w.keyAt })).team;
+    /* Two of the leader's computers filling in different names at once is no edit to be told of: the standing name holds. */
+    const as = (n) => { const x = JSON.parse(JSON.stringify(t)); x.roster[0].name = n; return x; }, met = editsAgain(t, as("Ola W."), withFullNames(t, { [a.id]: "Ola Wilk-Maj" })) || {};
+    const gone = (await newEpoch(t, { key: w.keyAt, passphrase: PASS, secret: PASS, remove: [a.id] })).team;
+    const parts = { match: JSON.stringify(names) === JSON.stringify({ [a.id]: "Aleksandra Wilk" }), first: first.written === true && at1 === "Aleksandra Wilk||",
+      once: again.written === false && still, fill: filled.written === true && at2 === "Aleksandra Wilk|Jan Maj|",
+      met: !!met.both && met.both.length === 0 && met.team === null, gone: !JSON.stringify(gone).includes("Wilk") && JSON.stringify(gone).includes("Jan Maj") };
+    return Object.values(parts).every(Boolean) || (console.error("ds26 " + JSON.stringify(parts) + " " + JSON.stringify([names, at1, at2])), false);
+  });
+
+  await leg("ds25 the watch's two writes of the team file, an admission and the sign-in hint, each meeting another writer's file once, read the team again and land on top of it: the desk let in, the hint written, the other writer's name standing", async () => {
+    const w = await teamWith(1, "ds25");
+    const [a] = w.desks;
+    /* Both writes go straight into w.share/desks/<id>/seat.json (the folder Studio reads, standing for the share as a desk's syncer would leave it). */
+    w.seat(a, { person: "kasia" });
+    const known = makeDesk(w.share, w.team.id, "Kasia's second");
+    w.seat(known, { person: "kasia" });
+    let landed = 0;
+    const landOnce = (name) => landBeforeNextWrite(async (folder) => {
+      const t = (await heldTeam(folder, { key: w.keyAt })).team;
+      await writeTeam(folder, withName(t, name), { key: w.keyAt, passphrase: PASS });
+      landed++;
+    });
+    landOnce("Harbour lamps");
+    const r = await Studio.watchAdmit(w.share, w.keyAt, PASS, { auto: false, teamKeys: w.teamKeys, seatRef: REF });
+    const t1 = (await heldTeam(w.share, { key: w.keyAt })).team;
+    landOnce("Harbour lights");
+    const p = await w.proofs();
+    const t2 = (await heldTeam(w.share, { key: w.keyAt })).team;
+    const on = (t, d) => t.roster.some((e) => e.desk.id === d.id && e.wrap);
+    const seen = { admitted: r.admitted.length === 1 && r.admitted[0] === known.id, in1: on(t1, known), name1: t1.name === "Harbour lamps",
+      hinted: p.hinted === true, hint: JSON.stringify(t2.signin) === JSON.stringify(D.hintOf(HINT)), in2: on(t2, known), name2: t2.name === "Harbour lights",
+      landed: landed === 2 };
+    return Object.values(seen).every((v) => v === true) || (console.error("ds25 " + JSON.stringify(seen)), false);
+  });
+
   /* ---- the move of a team's members (the licence service's order; this Studio is told by the lead's list, src/move.mjs) ------------------ */
   /* The service's own answers: the rows of person/list's `moves`, move/team's request and its answers (tests/fixtures/move-service-answers.json). */
   const FX = JSON.parse(fs.readFileSync(path.join(ROOT, "tests", "fixtures", "move-service-answers.json"), "utf8"));
@@ -975,6 +1082,9 @@ async function main() {
     const again = book ? M.noteMoves(book, [out], NOW + DAY) : null;
     const grown = book ? M.noteMoves(book, [Object.assign({}, out, { taken: 2 }), Object.assign({}, out, { taken: 1 })], NOW + 2 * DAY) : null;
     const view = book ? M.teamView(book, T_OLD, NOW + DAY) : null, other = book ? M.teamView(book, T_NEW, NOW + DAY) : undefined;
+    /* The service names a move by its old team only while that team stands; the name read before stays here. */
+    const waits = M.noteMoves({}, [Object.assign({}, out, { into: null })], NOW), ended = M.noteMoves(waits, [Object.assign({}, out, { name: "" })], NOW + DAY), unnamed = M.noteMoves(waits, [Object.assign({}, out, { name: "", into: null })], NOW + DAY);
+    const stays = !!ended && !!out.name && ended[out.move].name === out.name && ended[out.move].into === out.into && !!unnamed && unnamed[out.move].name === "";
     const bare = M.teamView(M.noteMoves({}, [nameless], NOW) || {}, T_OLD, NOW + DAY);
     const seen = {};
     for (const lang of ["en", "pl"]) for (const [k, v] of [["named", view], ["bare", bare]]) {
@@ -988,13 +1098,13 @@ async function main() {
     const lines = (h, text) => h.split(text).length - 1;
     /* MOVED (the copywriter's rewording): was "Bea Lead has been Quay team's team leader since". */
     const en = "Bea Lead has led Quay team since";
-    return !!book && again === null && !!grown && grown[MOVE_A].taken === 2 && !!view && view.gone.to === "Bea Lead" && view.ins.length === 0 && other === null
+    return !!book && again === null && stays && !!grown && grown[MOVE_A].taken === 2 && !!view && view.gone.to === "Bea Lead" && view.ins.length === 0 && other === null
       && lines(seen.ennamed, en) === 1 && /Bea Lead has led Quay team since [^.]*\. The catalog stays here, but no longer reaches the team\./.test(seen.ennamed)
       && lines(seen.plnamed, "liderem zespołu Quay team jest Bea Lead") === 1 && /Od [^.]*liderem zespołu Quay team jest Bea Lead\. Katalog zostaje w Studiu, ale nie trafia już do zespołu\./.test(seen.plnamed)
       && !!bare && bare.gone.to === "" && lines(seen.enbare, "Quay team has a new team leader") === 1 && lines(seen.plbare, "Zespół Quay team ma nowego lidera") === 1
       && !/has led|liderem zespołu Quay team jest/.test(seen.enbare + seen.plbare)
       && !/until|returns|wróci/.test(Object.values(seen).join("\n"))
-      || (console.error("mv4 " + JSON.stringify({ book: !!book, again, grown: grown && grown[MOVE_A].taken, view, bare, other, en: lines(seen.ennamed, en), html: seen.enbare.slice(0, 600) })), false);
+      || (console.error("mv4 " + JSON.stringify({ book: !!book, again, stays, grown: grown && grown[MOVE_A].taken, view, bare, other, en: lines(seen.ennamed, en), html: seen.enbare.slice(0, 600) })), false);
   });
 
   await leg("mv5 a hand-up is taken up only where it is genuine: one from a desk off the roster, one signed by another key or another desk, one sealed for another team or another desk, one for a move the team does not await and one with no told stamp or no catalog are each refused by name, and no draft is made", async () => {
@@ -1092,11 +1202,11 @@ async function main() {
       closed: /for \(const x of \(r && Array\.isArray\(r\.closed\) \? r\.closed : \[\]\)\) \{ const n = M\.noteReplaced\(now, x\.move, null, x, Date\.now\(\)\);/.test(shell)
         && /keep: await moveKeptAt\(""\) \}\);/.test(shell),
       copy: /answer\("studio:move-copy"[\s\S]{0,600}chosen\.keep\("v1", file\)/.test(shell) && /moveCopy: \(move\) => ipcRenderer\.invoke\("studio:move-copy", move\)/.test(preload)
-        && /const CLEAR_NAMES = \[[^\]]*"handup-kept", "moves\.json"\]/.test(shell),
+        && /const WORK_NAMES = \[[^\]]*"handup-kept", "moves\.json"/.test(shell),
       stamp: W.folderStamp(w.share) !== before,
       view: /\.teamView\(moves, t\.id, Date\.now\(\)\)/.test(shell),
       client: lib.includes("parseMoves(a.moves)"),
-      clear: /const CLEAR_NAMES = \[[^\]]*"moves\.json"\]/.test(shell),
+      clear: /const WORK_NAMES = \[[^\]]*"moves\.json"/.test(shell),
     };
     void M;
     return Object.values(parts).every(Boolean) || (console.error("mv8 " + JSON.stringify(parts)), false);
@@ -1318,7 +1428,7 @@ async function main() {
     return Object.values(parts).every(Boolean) || (console.error("mv17 " + JSON.stringify({ parts, html: seen.enback.slice(0, 800) })), false);
   });
 
-  await leg("mv18 the shell wires it: every read of the lead's list hands its moves and its ended orders to the book, a read naming none included, and ends each team made for a move that went only while no desk is on its roster; an empty such team is ended and one with a desk stays", async () => {
+  await leg("mv18 the shell wires it: every read of the lead's list hands its moves and its ended orders to the book, a read naming none included, and ends each team made for a move that went only while it holds nothing; an empty such team is ended and one with a desk or a catalog stays", async () => {
     const shell = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8").replace(/\r\n/g, "\n");
     const lib = fs.readFileSync(path.join(ROOT, "src", "licence-client.mjs"), "utf8").replace(/\r\n/g, "\n");
     const body = (shell.match(/async function moveKept\(a\) \{[\s\S]*?\n\}/) || [""])[0];
@@ -1327,20 +1437,22 @@ async function main() {
     fs.mkdirSync(ud, { recursive: true });
     fs.writeFileSync(keyAt, JSON.stringify(await makeKeyFile({ passphrase: PASS }), null, 1) + "\n");
     const lead = readKeyFile(keyAt), file = path.join(ud, "teams.json"), vault = makeVault();
-    const EMPTY = "t-00000000000000f1", HELD = "t-00000000000000f2";
-    for (const [id, roster] of [[EMPTY, []], [HELD, [{ desk: { id: "k-1111111111111111", key: "aa".repeat(32) }, name: "Ada" }]]]) {
+    const EMPTY = "t-00000000000000f1", HELD = "t-00000000000000f2", LISTS = "t-00000000000000f3";
+    for (const [id, roster, catalogs] of [[EMPTY, [], []], [HELD, [{ desk: { id: "k-1111111111111111", key: "aa".repeat(32) }, name: "Ada" }], []], [LISTS, [], ["c-one"]]]) {
       Store.keepTeamKey(file, vault, id, 1, crypto.randomBytes(32));
-      Store.chooseSealed(file, id, true, null, { id, epoch: 1, lead: { keyId: lead.keyId, public: lead.public }, catalogs: [], roster });
+      Store.chooseSealed(file, id, true, null, { id, epoch: 1, lead: { keyId: lead.keyId, public: lead.public }, catalogs, roster });
     }
     const empty = await Studio.endLedTeam(EMPTY, keyAt, { teamsFile: file, userData: ud, onlyEmpty: true });
     const held = await Studio.endLedTeam(HELD, keyAt, { teamsFile: file, userData: ud, onlyEmpty: true });
+    const lists = await Studio.endLedTeam(LISTS, keyAt, { teamsFile: file, userData: ud, onlyEmpty: true });
     const parts = {
       read: /movesEnded/.test(body) && /M\.afterList\(M\.readBook\(at\), rows, ended, Date\.now\(\)\)/.test(body) && !/if \(!rows\.length\) return;/.test(body),
       end: /await moveBookKept\(at, next\);/.test(body) && /for \(const id of next\.drop\)[\s\S]{0,200}thread\.call\("endLedTeam", id, await keyFileNow\(\), withHere\(\{ onlyEmpty: true \}\)\)/
-        .test((shell.match(/async function moveBookKept\(at, next\) \{[\s\S]*?\n\}/) || [""])[0]),
+        .test((shell.match(/async function moveBookKept\(at, next\) \{[\s\S]*?\n\}/) || [""])[0])
+        && /if \(got\.drop\) await thread\.call\("endLedTeam", got\.drop, await keyFileNow\(\), withHere\(\{ onlyEmpty: true \}\)\)/.test(shell),
       client: lib.includes("parseEnded(a.movesEnded)"),
       empty: !!empty && empty.ended === EMPTY && Store.keptTeam(file, EMPTY) === null,
-      held: !!held && held.ended === null && !!Store.keptTeam(file, HELD),
+      held: !!held && held.ended === null && !!Store.keptTeam(file, HELD) && !!lists && lists.ended === null && !!Store.keptTeam(file, LISTS),
     };
     return Object.values(parts).every(Boolean) || (console.error("mv18 " + JSON.stringify({ parts, empty, held })), false);
   });
@@ -1523,7 +1635,7 @@ async function main() {
         && !!published.view && published.view.ins[0].newer.published === true && (edited.late === null || !edited.late.ins.some((x) => x.newer)),
       en: has(html.enedited, NEWER) && /data-act="tp-move-copy" data-move="[0-9a-f]{32}"/.test(html.enedited) && has(html.enedited, "Add as a separate catalog")
         && has(html.enpublished, SAME) && !has(html.enpublished, "newer revision"),
-      pl: has(html.pledited, "Z komputera członka zespołu przyszła nowsza wersja katalogu, ale katalog zmieniono już tutaj, więc jej nie przyjęto.")
+      pl: has(html.pledited, "Z komputera członka zespołu przyszło nowsze wydanie katalogu, ale katalog zmieniono już tutaj, więc go nie przyjęto.")
         && has(html.pledited, "Dodaj jako osobny katalog")
         && has(html.plpublished, "Z komputera członka zespołu przyszła wersja 6, ale tutaj opublikowano już wersję 6, więc nie została przyjęta."),
       act: !!pressed.edited && pressed.edited.asked[0] === MOVE_A && pressed.edited.cover === "upgrade" && pressed.edited.file === edited.c.file,
@@ -1653,6 +1765,7 @@ async function main() {
   /* ---- planted faults, each in a scratch copy ------------------------------------------------------------------------ */
   if (!ONLY) {
     copyPlants({ root: ROOT, self: SELF, label: "desk-seats", onlyVar: "DESK_SEATS_ONLY", check: (ok, line) => check(ok, line), skip, plants: [
+      { mark: "team-write-again", leg: "ds25", rel: "src/studio.mjs", line: "  catch (e) { throw e; }" },
       { mark: "a1-format", leg: "ds2", rel: "src/desk-seat.mjs", line: "  if (!plain(doc) || !plain(doc.certificate)) return { ok: false, why: \"shape\" };" },
       { mark: "a1-via", leg: "ds2", rel: "src/desk-seat.mjs", line: "  if (c.sig.keyId !== c.via.key.id) return { ok: false, why: \"delegation\" };" },
       { mark: "a1-until", leg: "ds2", rel: "src/desk-seat.mjs", line: "  void x.now;" },
@@ -1660,17 +1773,24 @@ async function main() {
       { mark: "a1-day-finite", leg: "ds17", rel: "src/desk-seat.mjs", line: "const utcDay = (ms) => new Date(ms).toISOString().slice(0, 10);" },
       { mark: "a1-desk-only-bytes", leg: "ds2d", rel: "src/desk-seat.mjs", line: "    .concat([])" },
       { mark: "a1-member-bytes", leg: "ds2e", rel: "src/desk-seat.mjs", line: "    .concat([])" },
-      { mark: "a1-member-field", leg: "ds2e", rel: "src/desk-seat.mjs", line: "  const fields = (c.pooled === true ? CERT_FIELDS.concat([\"pooled\"]) : CERT_FIELDS).concat(c.deskOnly === true ? [\"deskOnly\"] : [], c.member === true ? [\"member\"] : [])" },
-      { mark: "a1-desk-only-field", leg: "ds2d", rel: "src/desk-seat.mjs", line: "  const fields = (c.deskOnly !== undefined ? CERT_FIELDS.concat([\"deskOnly\"]) : CERT_FIELDS)" },
+      { mark: "a1-member-field", leg: "ds2e", rel: "src/desk-seat.mjs", line: "    && true" },
+      { mark: "a1-desk-only-field", leg: "ds2d", rel: "src/desk-seat.mjs", line: "  const marksOk = MARK_FIELDS.every((k) => !has(k) || c[k] === true || k === \"deskOnly\")" },
       /* The lead seat's mark: its line in the bytes, and checkOwnSeat alone taking the field. */
-      { mark: "a1-lead-bytes", leg: "ds2f", rel: "src/desk-seat.mjs", line: "    ;" },
-      { mark: "own-seat-lead-field", leg: "ds2f", rel: "src/desk-seat.mjs", line: "    ;" },
+      { mark: "a1-lead-bytes", leg: "ds2f", rel: "src/desk-seat.mjs", line: "    .concat([])" },
+      { mark: "own-seat-lead-field", leg: "ds2f", rel: "src/desk-seat.mjs", line: "    && !has(\"lead\");" },
+      /* A further field: signed in the tail, ignored by the check, and a `must` naming a field this build does not understand refused. */
+      { mark: "more-bytes", leg: "ds2g", rel: "src/desk-seat.mjs", line: "    ;" },
+      { mark: "more-ignored", leg: "ds2g", rel: "src/desk-seat.mjs", line: "  const moreOk = more.length === 0;" },
+      { mark: "must-understood", leg: "ds2g", rel: "src/desk-seat.mjs", line: "  void must;" },
+      /* The service signs a further field in the same tail. */
+      { mark: "seat-cert-more", leg: "ds2h", rel: "service/licence/requests.mjs", line: "  );" },
+      /* A certificate past the size is shape before any field is read, never a throw. */
+      { mark: "cert-size", leg: "ds2h", rel: "src/desk-seat.mjs", line: "  void certWithin;" },
       { mark: "a1-freed", leg: "ds3", rel: "src/desk-seat.mjs", line: "      if (false) e.state = \"freed\";" },
       /* Board 1017: the book and checkSeat's answer keep no person's code. */
       { mark: "cr-seat-no-code", leg: "ds23", rel: "src/desk-seat.mjs", line: "  return { ok: true, person: c.person, code: c.code, issued: c.issued, until: c.until };" },
       { mark: "cr-book-seated", leg: "ds23", rel: "src/desk-seat.mjs", line: "      else { Object.assign(e, { state: \"seated\", seat: got.person, code: got.code, until: got.until, last: got.person }); delete e.freed; }" },
       { mark: "cr-book-read", leg: "ds23", rel: "shell/main.js", line: "      void kept;" },
-      { mark: "fh-admit-wait", leg: "ds20", rel: "src/join.mjs", line: "  if (false) return { team: out, admitted, skipped, doors, refused };" },
       { mark: "a3-person", leg: "ds9", rel: "src/studio.mjs", line: "      return c.ok === true;" },
       { mark: "nd20-admitted", leg: "ds10", rel: "src/studio.mjs", line: "    void admittedPeople;" },
       { mark: "a3-freed", leg: "ds11", rel: "src/studio.mjs", line: "    const stands = (got) => got && got.ok === true;" },
@@ -1740,7 +1860,7 @@ async function main() {
       { mark: "mv-roster", leg: "mv5", rel: "src/move.mjs", line: "    if (!key) { no(\"a hand-up from a desk that is not on the roster\"); }" },
       { mark: "mv-signed", leg: "mv5", rel: "src/move.mjs", line: "    if (!plain(doc) || doc.kind !== R.BRANCH_LEAD_INNER) { no(\"a hand-up not signed by this desk's roster key\"); continue; }" },
       { mark: "mv-awaited", leg: "mv5", rel: "src/move.mjs", line: "    void move;" },
-      { mark: "mv-line-gone", leg: "mv4", rel: "ui/team-page.js", line: "    const gone = v.gone && false ? line(\"gone\", T(\"x\"," },
+      { mark: "mv-line-gone", leg: "mv4", rel: "ui/team-page.js", line: "    const gone = false ? line(\"gone\", typed ? \"x\"" },
       { mark: "mv-line-moving", leg: "mv7", rel: "ui/team-page.js", line: "      return \"\"" },
       { mark: "mv-line-coming", leg: "mv7", rel: "ui/team-page.js", line: "        + (m.catalog === \"none\" ? \"\"" },
       { mark: "mv-handup-stamp", leg: "mv8", rel: "src/team-watch.mjs", line: "    id + \":handup=-\"," },

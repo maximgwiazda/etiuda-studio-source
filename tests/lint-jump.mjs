@@ -5,8 +5,8 @@
  * ONE PROJECT PER RULE, AND THE FIXTURES ARE THE HARNESS'S OWN. tests/lint-pairs holds a catalog
  * that fails exactly one rule of spec 3.4 and a clean twin, and tests/lint-pairs.mjs already
  * proves which of those rules the pinned linter actually has. This leg takes the seven that
- * fire, plants each as a project, opens the lint list in a real window and presses Jump on the
- * finding: what it measures is where the window landed and what the caret is in. Two more
+ * fire, plants each as a project, opens Review in a real window and presses the finding's card's first
+ * act, Mend the reply, the scenario or the category: what it measures is where the window landed and what the caret is in. Two more
  * fixtures are written here for the two targets that are not a card - an intent and a category -
  * because no fixture in that folder produces either.
  *
@@ -15,9 +15,8 @@
  * the focused element is read back and its own data attributes are what the assertion names.
  *
  * THE TWO FINDINGS WITH NO TARGET ARE HALF THE POINT. `who: duplicate entry` and the {WHO} token
- * name no single card, and the parse is timid on purpose: they get NO Jump button rather than
- * one that lands somewhere plausible. A leg that only checked the seven that work would pass
- * just as well against a screen that guessed at the other two.
+ * name no single card, and the parse is timid on purpose: the row carries no target rather than
+ * one that lands somewhere plausible, so their cards in Review offer no Mend: A leaves them as they are.
  */
 import "./licensed-env.mjs";
 import fs from "node:fs";
@@ -30,6 +29,9 @@ import * as Engine from "../src/engine.mjs";
 import { json, PROJECT_FILE, DRAFT_FILE } from "../src/publish.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { pressWhen, settleOn } from "./press.mjs";
+import { teamsFile, chooseSealed } from "../src/team-store.mjs";
+import { lintSaid, displayLintSaid } from "../src/lint-said.mjs";
+import { say } from "../src/refusal.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
@@ -49,16 +51,16 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
  * Seven from the harness's own folder, and two written here. Each row says what the pinned
  * linter is expected to say and where pressing Jump must land: the section, the thing's id, and
  * the `data-` attributes of the control the caret must end up in. `focus: null` means the
- * finding must have no Jump button at all.
+ * finding's card must have no Mend at all.
  */
 const WANT = [
-  { key: "dangling-category-ref", says: /^card c-farlil: shelf t-nowhere names no tag$/,
+  { key: "dangling-category-ref", says: /^(?:card|reply) c-farlil: shelf t-nowhere names no tag$/,
     section: "cards", id: "c-farlil", focus: { f: "shelf" } },
-  { key: "dangling-intent-ref", says: /^card c-tosan: requests names t-nowhere, which is no tag$/,
+  { key: "dangling-intent-ref", says: /^(?:card|reply) c-tosan: requests names t-nowhere, which is no tag$/,
     section: "cards", id: "c-tosan", focus: { id: "intentFind" } },
-  { key: "duplicate-card-id", says: /^card c-tosan: the id is claimed twice$/,
+  { key: "duplicate-card-id", says: /^(?:card|reply) c-tosan: the id is claimed twice$/,
     section: "cards", id: "c-tosan", focus: {} },
-  { key: "duplicate-card-title", says: /^card 3 \("Tosan widil"\): same title as card 1 in this category, /,
+  { key: "duplicate-card-title", says: /^(?:card|reply) 3 \("Tosan widil"\): same title as (?:card|reply) 1 in this category, /,
     section: "cards", id: "c-thelork", focus: { f: "title", l: "en" } },
   /* A FINDING ABOUT THE POLISH OF ONE CARD, which is what leg 2a needs and what the pin move to
      4c377cb took away: before engine 505 a card lacking Polish was an error per card and this
@@ -66,7 +68,7 @@ const WANT = [
      Polish body of one card, mapped to { body, pl } by src/studio.mjs's fieldOf - and it is a
      rule the engine still has, so the jump it asks for is the jump that row asked for. */
   { key: "polish-bare-preposition",
-    says: /^card 1: Polish body puts a bare "z" in front of \{INTENT\}/,
+    says: /^(?:card|reply) 1: Polish (?:body puts a bare|text puts) "o" in front of \{SCENARIO_INSTRUMENTAL\}/,
     section: "cards", id: "c-tosan", focus: { f: "body", l: "pl" } },
   { key: "duplicate-role-entry", says: /^who: duplicate entry "vornil"$/,
     section: null, id: null, focus: null },
@@ -79,7 +81,7 @@ const WANT = [
      with it: "has no Polish clause" before, "has no PL clause" since, both ending "- invisible
      in PL mode". The leg is about where Jump lands, not about the engine's prose, so it accepts
      either and src/studio.mjs reads the code off the half that did not move. */
-  { key: "intent-without-polish", says: /^intent 1 \("a widesk"\) has no (?:Polish|PL) clause/,
+  { key: "intent-without-polish", says: /^(?:intent|scenario) 1 \("a widesk"\) has (?:no (?:Polish|PL) clause|neither form in (?:Polish|PL|pl))/,
     section: "intents", id: "t-widesk", focus: { id: "tw-text-pl", l: "pl" } },
   { key: "reserved-category-key", says: /^"fav" is a reserved category key/,
     section: "categories", id: "fav", focus: { id: "tw-name-en", l: "en" } },
@@ -91,7 +93,7 @@ const WANT = [
   /* STUDIO'S OWN RULE, stricter than the pin's warning (src/placeholders.mjs unknownTokens): the
      tour's old spelling, in the English of one card, opens that body. */
   { key: "misspelt-placeholder",
-    says: /^card c-tosan \(en\): \{agent\} is not a variable the desk fills; the desk fills \{AGENT\}$/,
+    says: /^(?:card|reply) c-tosan \(en\): \{agent\} is not a variable the desk fills; the desk fills \{AGENT\}$/,
     section: "cards", id: "c-tosan", focus: { f: "body", l: "en" } },
 ];
 
@@ -104,7 +106,7 @@ const WANT = [
    absence AND to the state being somewhere rather than lost. */
 const CLASSES_AWAITING = Array.isArray(Engine.lint().lintCatalog(null).awaiting);
 const MISSING_PL = {
-  key: "missing-second-language", says: /^card 2 \("Farlil zubork"\): Polish \(pl\) is required$/,
+  key: "missing-second-language", says: /^(?:card|reply) 2 \("Farlil zubork"\): Polish \(pl\) is required$/,
   section: "cards", id: "c-farlil", focus: { f: "body", l: "pl" },
 };
 if (!CLASSES_AWAITING) WANT.splice(4, 0, MISSING_PL);
@@ -123,7 +125,7 @@ function ownFixtures() {
   /* The bare preposition, in the first card's Polish body and nowhere else, so the one warning
      the linter makes about this catalog is the one this leg presses. */
   const bare = JSON.parse(JSON.stringify(base));
-  bare.cards[0].body.pl = bare.cards[0].body.pl + " z {INTENT}.";
+  bare.cards[0].body.pl = bare.cards[0].body.pl + " Pytanie o {SCENARIO_INSTRUMENTAL}.";
   const agent = JSON.parse(JSON.stringify(base));
   agent.cards[0].body.en = agent.cards[0].body.en + " {agent}";
   const catNoPl = JSON.parse(JSON.stringify(base));
@@ -142,6 +144,17 @@ function plant(root, key, catalog) {
     json({ id: catalog.id, name: key, rev: 0, edition: "", draft: DRAFT_FILE, folder: share }),
     "utf8");
   return dir;
+}
+
+/* A TEAM FOR THE PAGE, PLAIN FOR THE PUBLISH, as tests/publish-screen.mjs stages it: the page opens the
+   publish cover only for a catalog its record puts on a team, and the window's profile keeps that team plain. */
+const TEAM = "t-0123456789abcdef";
+function onTeam(dir, userData) {
+  const at = path.join(dir, PROJECT_FILE);
+  const p = JSON.parse(fs.readFileSync(at, "utf8"));
+  fs.writeFileSync(at, json(Object.assign(p, { sealedTeam: TEAM })), "utf8");
+  fs.mkdirSync(userData, { recursive: true });
+  chooseSealed(teamsFile(userData), TEAM, false, p.folder);
 }
 
 async function main(argv) {
@@ -257,7 +270,7 @@ async function main(argv) {
     else if (R.say(r.said.frame, r.said.vars) !== r.what) wrong.push(r.why);
   }));
   const langText = fs.readFileSync(path.join(ROOT, "ui", "lang.js"), "utf8");
-  const unpaired = LS.LINT_FRAMES.map(([f]) => f)
+  const unpaired = LS.LINT_FRAMES.map(([f]) => LS.displayLintSaid({ frame: f, vars: {} }).frame)
     .filter(f => langText.indexOf(JSON.stringify(f) + ":") < 0);
   check(plain.length === 0 && wrong.length === 0 && unpaired.length === 0,
     "0i every finding of " + allDrafts.length + " fixtures is a frame that rebuilds its line, and"
@@ -308,6 +321,7 @@ async function main(argv) {
       + opened.lint.awaiting + " = " + rows.length + ")");
   }
 
+  onTeam(dirs["duplicate-card-title"], path.join(SCRATCH, "ud"));
   const studio = await openStudio("tests/lint-jump.mjs", { words: true,
     projects, userDataDir: path.join(SCRATCH, "ud"),
   });
@@ -326,11 +340,11 @@ async function main(argv) {
        from the document rather than from the program's own idea of itself. */
     const WHERE = `(() => {
       const a = document.activeElement || {};
-      const row = document.querySelector("#main tr.sel");
       return {
         screen: (window.STUDIO_READY || {}).screen || "",
         lang: (document.querySelector('.seg span.on[data-act="lang"]') || {}).textContent || "",
-        card: row ? row.getAttribute("data-id") : "",
+        /* moved: was the row marked sel; that mark is what the table has chosen now, and the card in hand is the page's own */
+        card: (window.STUDIO_READY || {}).sel || "",
         title: (document.querySelector("#main .pane h3.t") || {}).textContent || "",
         id: a.id || "",
         tagName: a.tagName || "",
@@ -346,54 +360,48 @@ async function main(argv) {
       await press('[data-act="to-projects"]', 400);
       await press('#rail [data-act="home"][data-v="library"]', 400); /* a closed catalog on no team opens from Catalogs */
       await press('[data-act="open"][data-dir="' + dirs[w.key].replace(/\\/g, "\\\\") + '"]', 800);
-      await press('[data-act="section"][data-v="lint"]', 500);
-      await settleOn(page, '(window.STUDIO_READY || {}).screen === "lint"', { bound: 30000 });
-      const rows = await state(`Array.from(document.querySelectorAll("#main tbody tr, #main table tr"))
-        .slice(1).map(tr => ({
-          why: (tr.querySelector("td.wide-only") || {}).textContent || "",
-          jump: !!tr.querySelector('[data-act="jump"]'),
-          sec: (tr.querySelector('[data-act="jump"]') || {}).getAttribute
-             ? tr.querySelector('[data-act="jump"]').getAttribute("data-sec") : "",
-        }))`);
-      const mine = rows.filter(r => w.says.test(r.why));
-      if (mine.length !== 1) throw new Error(w.key + ": the lint list shows " + mine.length
-        + " row(s) matching, of " + rows.length);
-      if (!w.focus) { landed[w.key] = { jump: mine[0].jump }; continue; }
-      const n = await page.evaluate((re) => {
-        const rx = new RegExp(re);
-        const tr = Array.from(document.querySelectorAll("#main table tr"))
-          .find(x => rx.test((((x.querySelector("td.wide-only") || {}).textContent) || "")
-            .replace(/\u00a0/g, " ")));
-        const b = tr && tr.querySelector('[data-act="jump"]');
+      /* THE FINDING IS A CARD IN REVIEW, its line under the finding; its first act, the Mend, is the jump. */
+      await press('[data-act="section"][data-v="proposals"]', 700);
+      await settleOn(page, '(window.STUDIO_READY || {}).screen === "proposals" && !!document.querySelector("#main #stk")', { bound: 30000 });
+      /* The card is found by the finding it is for (the door's own key: its reply and the engine's line), and what it says is a sentence
+         a person reads (a capital, a full stop, no id), not the engine's line, which findingLine rewrites. */
+      const row = said[w.key][0], wantKey = "check:" + (row.card || "") + ":" + row.why;
+      const cardsOf = (k) => page.evaluate((k) => {
+        const line = (e) => (e.textContent || "").replace(/\u00a0/g, " ").trim();
+        return Array.from(document.querySelectorAll('#main [data-act="stk-go"]'))
+          .filter((c) => c.getAttribute("data-key") === k)
+          .map((c) => ({ key: c.getAttribute("data-key"), says: Array.from(c.querySelectorAll(".stk-scroll p")).map(line) }));
+      }, k);
+      const found = await cardsOf(wantKey);
+      const mine = found.map((c) => c.key);
+      if (mine.length !== 1) throw new Error(w.key + ": Review shows " + mine.length + " card(s) saying the finding");
+      if (!found[0].says.some((t) => /^[\p{Lu}\p{N}{“"„]/u.test(t) && /[.!?…]["”)]?$/.test(t) && !/\bc-[0-9a-f]{12,}/.test(t)))
+        throw new Error(w.key + ": the finding's card does not say it as a sentence: " + JSON.stringify(found[0].says));
+      const key = mine[0];
+      /* A finding that names nothing Studio opens has no Mend: its card's keys, as the card shows them. */
+      if (!w.focus) {
+        landed[w.key] = { keys: await page.evaluate((k) => {
+          const c = Array.from(document.querySelectorAll('#main [data-act="stk-go"]')).find((x) => x.getAttribute("data-key") === k);
+          return c ? Array.from(c.querySelectorAll('[data-act="stk-a"]')).map((b) => [b.getAttribute("data-a"), (b.textContent || "").replace(/\s+/g, " ").trim()]) : null;
+        }, key) };
+        continue;
+      }
+      await page.evaluate((k) => { const c = Array.from(document.querySelectorAll('#main [data-act="stk-go"]')).find((x) => x.getAttribute("data-key") === k); if (c) c.click(); }, key);
+      await sleep(700);
+      const n = await page.evaluate((k) => {
+        const c = Array.from(document.querySelectorAll('#main [data-act="stk-go"]')).find((x) => x.getAttribute("data-key") === k);
+        const b = c && c.querySelector('[data-act="stk-a"][data-a="yes"]');
         if (!b) return false;
         b.click(); return true;
-      }, w.says.source);
-      if (!n) throw new Error(w.key + ": the matching row has no Jump button");
+      }, key);
+      if (!n) throw new Error(w.key + ": the finding's card has no Mend");
       await sleep(500);
       landed[w.key] = Object.assign({ jump: true }, await state(WHERE));
     }
 
-    /* ---- the chrome row at Studio's 900px minimum (polish 04, item 11) ----------------------
-       The lint's filter joins the row on this section; the row must stay one row, as tall as it
-       is on the cards section at the same width. */
-    await page.evaluate(`document.querySelector("#screen").style.width = "900px"`);
-    await press('[data-act="section"][data-v="cards"]', 500);
-    await settleOn(page, '(window.STUDIO_READY || {}).screen === "cards"', { bound: 30000 });
-    const rowOn = `(() => { const b = document.querySelector("#chrome").getBoundingClientRect();
-      const s = document.querySelector("#chrome .seg:not(.langs)") || document.querySelector("#chrome .seg");
-      return { h: Math.round(b.height), segH: s ? Math.round(s.getBoundingClientRect().height) : 0 }; })()`;
-    const onCards = await state(rowOn);
-    await press('[data-act="section"][data-v="lint"]', 500);
-    await settleOn(page, '(window.STUDIO_READY || {}).screen === "lint"', { bound: 30000 });
-    const onLint = await state(rowOn);
-    await page.evaluate(`document.querySelector("#screen").style.width = ""`);
-    check(onLint.h === onCards.h && onLint.segH < 40,
-      "1c at 900px the chrome row on the lint list is " + onLint.h + "px, as on the cards section ("
-      + onCards.h + "px), and its filter is one line (" + onLint.segH + "px)");
-
-    /* ---- the third kind's own act, driven on the screen (board 544) -------------------------
-       The row names no card, so what it offers instead is the cards it covers: it narrows the
-       cards table to them and lands where cards are. Measured on the table itself - which rows
+    /* ---- the third kind on the cards strip (board 544) -------------------------------------
+       The state names no card, so what the strip offers is the cards it covers: it narrows the
+       cards table to them. Measured on the table itself - which rows
        are there and which carry the mark - rather than on the program's idea of its own state,
        because a filter that switched the section and narrowed nothing looks the same from the
        outside as one that worked. */
@@ -401,9 +409,9 @@ async function main(argv) {
       await press('[data-act="to-projects"]', 400);
       await press('#rail [data-act="home"][data-v="library"]', 400); /* a closed catalog on no team opens from Catalogs */
       await press('[data-act="open"][data-dir="' + awaitDir.replace(/\\/g, "\\\\") + '"]', 800);
-      await press('[data-act="section"][data-v="lint"]', 500);
-      await press('[data-act="await-show"]', 600);
+      await press('[data-act="section"][data-v="cards"]', 500);
       await settleOn(page, '(window.STUDIO_READY || {}).screen === "cards"', { bound: 30000 });
+      await press('#main [data-act="await-filter"]', 600);
       shown = await state(`{
         screen: (window.STUDIO_READY || {}).screen || "",
         strip: (document.querySelector("#main .pad > .strip span") || {}).textContent || "",
@@ -411,7 +419,6 @@ async function main(argv) {
           .map(tr => tr.getAttribute("data-id")),
         marked: Array.from(document.querySelectorAll("#main table tr.pick.await"))
           .map(tr => tr.getAttribute("data-id")),
-        rail: (document.querySelector('#rail a[data-v="lint"] .num') || {}).textContent || "",
       }`);
     }
 
@@ -436,8 +443,9 @@ async function main(argv) {
   for (const w of WANT) {
     const got = landed[w.key] || {};
     if (!w.focus) {
-      check(got.jump === false, "1 " + w.key + ": a finding that names no one card has no Jump"
-        + " button at all (" + JSON.stringify(said[w.key][0].why.slice(0, 48)) + ")");
+      check(JSON.stringify(got.keys) === JSON.stringify([["later", "SLater"]]),
+        "1 " + w.key + ": a finding that names nothing Studio opens has no Mend in Review and cannot be left as it is, so its card offers Later only"
+        + " (" + JSON.stringify(said[w.key][0].why.slice(0, 48)) + ")");
       continue;
     }
     const want = w.focus;
@@ -455,8 +463,8 @@ async function main(argv) {
      row, which the engine no longer writes. The bare-preposition warning is the same shape and
      the engine still has it, so the claim is the claim it always was, on a row that is there at
      either pin. */
-  check((landed["polish-bare-preposition"] || {}).lang === "Both",
-    "2a a finding about the Polish of a card turns the EN/PL control to Both, so that the field"
+  check((landed["polish-bare-preposition"] || {}).lang === "PL",
+    "2a a finding about the Polish of a card turns the EN/PL control to PL, so that the field"
     + " it names is on the screen at all (control reads "
     + JSON.stringify((landed["polish-bare-preposition"] || {}).lang) + ")");
   check((landed["duplicate-card-title"] || {}).value === "Tosan widil",
@@ -466,12 +474,9 @@ async function main(argv) {
   /* ---- the third kind on the screen ---------------------------------------------------------- */
 
   if (shown) {
-    check(shown.screen === "cards" && shown.rows.join("|") === "c-farlil"
-          && shown.rail === "1",
-      "4a the row's own act narrows the cards table to the cards the state covers and lands"
-      + " where cards are: screen " + JSON.stringify(shown.screen) + ", "
-      + shown.rows.length + " row(s) " + JSON.stringify(shown.rows) + ", rail "
-      + JSON.stringify(shown.rail));
+    check(shown.screen === "cards" && shown.rows.join("|") === "c-farlil",
+      "4a the strip's act narrows the cards table to the cards the state covers: screen "
+      + JSON.stringify(shown.screen) + ", " + shown.rows.length + " row(s) " + JSON.stringify(shown.rows));
     check(shown.marked.join("|") === "c-farlil"
           && / PL /.test(" " + shown.strip + " "),
       "4b and the row that is there carries the mark, under a strip naming the language by its"
@@ -482,12 +487,14 @@ async function main(argv) {
   /* ---- the override note ---------------------------------------------------------------------- */
 
   const draft = JSON.parse(fs.readFileSync(path.join(dirs["duplicate-card-title"], DRAFT_FILE), "utf8"));
-  const errs = S.findings(draft).rows.filter(r => r.severity === "error").map(r => r.why);
-  const printed = (cover.notes || []).filter(n => errs.indexOf(n) >= 0);
-  check(cover.box && errs.length > 0 && printed.length === errs.length,
-    "3a the publish cover prints every error the note would be written over, word for word as"
-    + " the engine wrote it: " + printed.length + " of " + errs.length + " above the note box");
-  check(/^0 errors/.test(cover.checked) === false && /error/.test(cover.checked),
+  /* The cover prints each error as a sentence a person reads (findingLine): a capital, a full stop, the reply by its title and
+     no id; what the archive keeps is the engine's own line. */
+  const errs = S.findings(draft).rows.filter(r => r.severity === "error");
+  const printed = (cover.notes || []).filter(n => /^[\p{Lu}\p{N}{“"]/u.test(n) && /[.!?…]$/.test(n) && !/\bc-[0-9a-f]{12,}/.test(n));
+  check(cover.box && errs.length > 0 && printed.length === errs.length && (cover.notes || []).length === errs.length,
+    "3a the publish cover prints every error the note would be written over, each as a sentence with a capital, a full stop"
+    + " and no id: " + printed.length + " of " + errs.length + " above the note box " + JSON.stringify(cover.notes));
+  check(/finding/.test(cover.checked) && !/^No findings/.test(cover.checked),
     "3b beside the count it already carried (" + JSON.stringify(cover.checked) + ")");
 
   /* ---- 5: THE SAME-TITLE LINE ON A POLISH SCREEN (board 794) --------------------------------
@@ -501,22 +508,21 @@ async function main(argv) {
      tests/import-screen.mjs 9a met first. These are the copywriter's words, copied from
      her draft, so a change to them is a change here too, made on purpose. The table is still
      read, only to say in a red line what it holds. */
-  const SAME_PL = "ten sam tytuł ma karta {N} z tej kategorii, więc na stanowisku trudno je od"
-    // Moved (wording): + " siebie odróżnić; wystarczy zmienić tytuł jednej z nich albo połączyć obie w jedną kartę";
-    + " siebie odróżnić; można zmienić tytuł jednej z nich albo połączyć obie w jedną kartę";
-  const HEAD_PL = "karta {N} (\"{TITLE}\"): {WHAT}";
+  const SAME_PL = "ten sam tytuł ma odpowiedź {N} z tej kategorii, więc na stanowisku trudno je od siebie odróżnić; można zmienić tytuł jednej z nich albo połączyć obie w jedną odpowiedź";
+  const HEAD_PL = "odpowiedź {N} (\"{TITLE}\"): {WHAT}";
   const langWin = {};
   vm.runInNewContext(langText.replace("window.STUDIO_T = {",
     "window.STUDIO_T = { __pl: () => Object.assign({}, PL),"),
   { window: langWin, String, Object, Array, JSON, Math, Number });
   const PLT = langWin.STUDIO_T.__pl();
-  const SAME = "same title as card {N} in this category, so at the desk the two are hard to tell"
-    + " apart; one needs a title of its own, or the two can become one card";
-  const HEAD = "card {N} (\"{TITLE}\"): {WHAT}";
+  const SAME = "same title as reply {N} in this category, so at the desk the two are hard to tell apart; one needs a title of its own, or the two can become one reply";
+  const HEAD = "reply {N} (\"{TITLE}\"): {WHAT}";
   const put = (s, vars) => Object.keys(vars).reduce((t, k) => t.split("{" + k + "}").join(vars[k]),
     String(s || ""));
-  const wantTail = put(SAME_PL, { N: "1" });
-  const wantWhole = put(HEAD_PL, { N: "3", TITLE: "Tosan widil", WHAT: wantTail });
+  /* The designer's sentence: the other reply is named by its title (here the same as this one's, the two share it), the sentence has a
+     capital and a full stop, and no lead of "odpowiedź 3 (...)" stands before it: the card's heading is the reply. */
+  const sameRow = said["duplicate-card-title"][0], sameKey = "check:" + (sameRow.card || "") + ":" + sameRow.why;
+  const dressed = (title) => { const t = put(SAME_PL, { N: "„" + title + "”" }) + "."; return t.charAt(0).toUpperCase() + t.slice(1); };
   let plRow = null;
   const plStudio = await openStudio("tests/lint-jump.mjs", { words: true,
     projects, userDataDir: path.join(SCRATCH, "ud-pl"), env: { STUDIO_LANG: "pl" },
@@ -525,36 +531,42 @@ async function main(argv) {
     const page = plStudio.page;
     for (const sel of ['[data-act="to-projects"]', '#rail [data-act="home"][data-v="library"]',
       '[data-act="open"][data-dir="' + dirs["duplicate-card-title"].replace(/\\/g, "\\\\") + '"]',
-      '[data-act="section"][data-v="lint"]']) {
+      '[data-act="section"][data-v="proposals"]']) {
       await pressWhen(page, sel, { who: "tests/lint-jump.mjs, the Polish window" });
       await sleep(600);
     }
-    plRow = await page.evaluate(() => {
-      const b = document.querySelector('#main [data-act="jump"][data-id="c-thelork"]');
-      const tr = b && b.closest("tr");
-      if (!tr) return null;
+    await settleOn(page, '!!document.querySelector("#main #stk .stk-check")', { bound: 30000 });
+    /* the card is found by its finding (the door's key), not by what it says */
+    const pick = new Function("return Array.from(document.querySelectorAll(\"#main #stk .stk-check\"))"
+      + ".find((c) => c.getAttribute(\"data-key\") === " + JSON.stringify(sameKey) + ");");
+    await page.evaluate(`(${pick})()?.click()`);
+    await sleep(700);
+    plRow = await page.evaluate((src) => {
+      const c = (0, eval)("(" + src + ")")();
+      if (!c) return null;
       const cell = (sel) => {
-        const e = tr.querySelector(sel);
+        const e = c.querySelector(sel);
         if (!e) return { text: null, shown: false };
         const r = e.getBoundingClientRect();
         return { text: e.textContent, shown: r.width > 0 && r.height > 0 };
       };
-      return { what: cell("td.t-title"), why: cell("td.wide-only") };
-    });
+      return { what: cell(".stk-scroll p:not(.stk-was)"), why: cell(".stk-scroll p.stk-was"), title: cell(".stk-t").text,
+        lines: c.querySelectorAll(".stk-scroll p").length };
+    }, String(pick));
   } finally {
     await plStudio.shut();
   }
   await sleep(400);
   const tableSays = "; ui/lang.js pairs the sentence with " + JSON.stringify(PLT[SAME] || null)
     + " and the head with " + JSON.stringify(PLT[HEAD] || null);
+  const wantTail = plRow ? dressed(plRow.title) : "";
   check(!!plRow && plRow.what.shown && plRow.what.text === wantTail,
-    "5a on a Polish window the same-title row's finding says the copywriter's Polish for the engine's"
-    + " sentence: " + JSON.stringify(plRow && plRow.what)
+    "5a on a Polish window the same-title finding's card in Review says the copywriter's Polish for the engine's"
+    + " sentence, the other reply named by its title, with a capital and a full stop: " + JSON.stringify(plRow && plRow.what)
     + (plRow && plRow.what.text === wantTail ? "" : ", wanted " + JSON.stringify(wantTail) + tableSays));
-  check(!!plRow && plRow.why.text === wantWhole,
-    "5b and its wide column says the whole line in Polish, the card by its place and title: "
-    + JSON.stringify(plRow && plRow.why)
-    + (plRow && plRow.why.text === wantWhole ? "" : ", wanted " + JSON.stringify(wantWhole) + tableSays));
+  check(!!plRow && plRow.title === "Tosan widil" && plRow.lines === 1 && plRow.why.text === null,
+    "5b and the card is the reply by its title and says the finding once: no second line repeating it under a lead of the reply's place and title"
+    + " (the copywriter's head frame reaches the publish window's list, tests/library-findings.mjs lf11): " + JSON.stringify(plRow && { title: plRow.title, lines: plRow.lines, why: plRow.why }));
 
   if (!keep) dropScratch(SCRATCH, "lint-jump");
   process.stdout.write("lint-jump  " + asserted + " assertion(s), " + failed + " failure(s)\n");

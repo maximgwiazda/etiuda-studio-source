@@ -16,6 +16,10 @@
  *        holding only a non-breaking space, by v2Mark's own split, and the desk reads one reply (C2)
  *   rb9  an empty reply in a language that has others is named by Studio's lint as an error, since the desk reader drops it
  *        and moves every later reply up, and the editor says so under its box (C1)
+ *   rb10 a reply of one text refuses a marker line from the editor's Save, a new reply and a model's draft, with the line named and
+ *        nothing written, the draft still waiting; any other line in brackets is text; and the catalog written opens in the pinned engine
+ *   rb11 so do Replace, a restored text, an accepted proposal and an import, naming the reply; a catalog that already holds such a line
+ *        opens, Checks names the reply, and its other fields can be saved; a catalog file's cover names a line in brackets that divides nothing
  *   rb8  every leg ran
  *
  * Invented words. Node only, no window; how it looks is the vendor's eye.
@@ -25,10 +29,11 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import * as S from "../src/studio.mjs";
+import * as Engine from "../src/engine.mjs";
 import { loadPage } from "./page-stand-in.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const EXPECTED = 9;
+const EXPECTED = 11;
 let asserted = 0, failed = 0;
 function check(cond, line) {
   asserted++;
@@ -61,10 +66,92 @@ async function deskReader() {
   };
 }
 
+/* rb10, rb11: no road puts a marker line into a reply of one text. */
+async function markerLines(LAB, P) {
+  const root = path.join(LAB, "marks"), made = await S.newProject(root, "Marks", [{ code: "en", name: "English" }, { code: "pl", name: "Polish" }]), dir = made.dir;
+  const at = path.join(dir, "draft.json"), bytes = () => fs.readFileSync(at, "utf8"), cardOf = (id) => JSON.parse(bytes()).cards.find((c) => c.id === id);
+  const shelf = (await S.addTag(dir, "shelf", { en: "General", pl: "Ogolne" })).tag.id;
+  const id = (await S.addCard(dir, shelf, "Widuma tosork", "Sarnesk kelbun.")).card.id;
+  /* What an act answers where it is refused, and whether the draft stayed as it was, byte for byte. */
+  const tried = async (act) => { const was = bytes(); let said = null; try { const r = await act(); said = r && r.ok === false ? r.said : null; } catch (e) { said = e && e.said || { frame: String(e && e.message) }; }
+    return said ? { frame: said.frame, line: (said.vars || {}).LINE, title: (said.vars || {}).TITLE, same: bytes() === was } : null; };
+  const HERE = "The line {LINE} marks a step or an alternative, and this reply is a single text. Change or remove that line.";
+  const would = "In the reply “{TITLE}”, the line {LINE} would mark a step or an alternative, but that reply is a single text.";
+  const THERE = { replace: "Nothing was replaced. " + would + " Change the replacement text, or leave that reply out.",
+    restore: "Nothing was restored. " + would, edition: "Nothing was restored. " + would,
+    sheet: "Nothing was imported. " + would + " Change or remove that line in the spreadsheet, then import it again.",
+    import: "The catalog was not created. " + would + " Change or remove that line in the file, then import it again.", paste: "The catalog was not created. " + would + " Change or remove that line in the text, then import it again.", file: "The catalog was not created. " + would,
+    proposal: would + " The proposal is still waiting.", proposals: would + " The proposals are still waiting." };
+  const here = (r, line) => !!r && r.frame === HERE && r.line === line && r.same;
+  const there = (r, k, line, title) => !!r && r.frame === THERE[k] && r.line === line && r.title === title && r.same;
+
+  const one = { text: { en: "Ondrave.\n[alt: by post]\nTosork." } };
+  const saves = { body: await tried(() => S.saveCard(dir, id, { body: { en: "Ondrave.\n  [step]  \nTosork." } })),
+    block: await tried(() => S.saveCard(dir, id, { replies: { shape: "plain", blocks: [one] } })),
+    made: await tried(() => S.addCard(dir, shelf, "Second", "[step]\nOndrave.")) };
+  const language = (await S.modelDraftKeep(dir, { job: "language", card: id, lang: "pl", fields: { title: { pl: "Widuma" }, body: { pl: "Raz.\n[step]\nDwa." } }, service: "s", model: "m" })).draft;
+  const situation = (await S.modelDraftKeep(dir, { job: "situation", fields: { title: { en: "Third" }, body: { en: "One.\n[alt]\nTwo." }, shelf, requests: [] }, service: "s", model: "m" })).draft;
+  const drafted = { language: await tried(() => S.modelDraftAccept(dir, language.id, {})), situation: await tried(() => S.modelDraftAccept(dir, situation.id, {})) };
+  const waiting = (await S.modelDrafts(dir)).drafts.length;
+  const opens = () => { const ec = path.join(LAB, "written.ec"); fs.copyFileSync(at, ec); try { Engine.lint().loadCatalog(ec); return true; } catch (e) { return String(e && e.message); } };
+  await S.saveCard(dir, id, { body: { en: "Ondrave.\n[Order number]\nTosork." } });
+  const mended = await S.modelDraftAccept(dir, language.id, { langs: ["pl"], titles: ["Widuma"], bodies: ["Raz.\n[Numer]\nDwa."] }).then(() => true, (e) => String(e && e.message));
+  const kept = cardOf(id).body, opened = opens();
+  check(here(saves.body, "[step]") && here(saves.block, "[alt: by post]") && here(saves.made, "[step]") && here(drafted.language, "[step]") && here(drafted.situation, "[alt]") && waiting === 2
+        && mended === true && kept.en === "Ondrave.\n[Order number]\nTosork." && kept.pl === "Raz.\n[Numer]\nDwa." && opened === true,
+    "rb10 a reply of one text refuses a marker line from Save, a new reply and a model's draft, which waits still, the line named and nothing written; another line in brackets is text, and the catalog opens in the pinned engine: "
+    + JSON.stringify({ saves, drafted, waiting, mended, opened }));
+
+  const title = "Widuma tosork", F = await Engine.format(), write = (p, doc) => { fs.mkdirSync(path.dirname(p), { recursive: true }); delete doc.hash; delete doc.sig; doc.hash = F.contentHash(doc); fs.writeFileSync(p, JSON.stringify(doc, null, 1)); return p; };
+  const other = (en, shape) => { const doc = JSON.parse(bytes()), c = doc.cards.find((x) => x.id === id); c.body = Object.assign({}, c.body, { en }); if (shape) c.bodyShape = shape; return doc; };
+  const replace = { find: "[Order number]", replace: "[step]" };
+  const roads = { replace: await tried(() => S.replacePlaces(dir, replace, [id])) };
+  write(path.join(dir, "archive", "2020-01-01", "catalog.ec"), other("[step]\nOld."));
+  roads.restore = await tried(() => S.restoreText(dir, id, "2020-01-01"));
+  roads.edition = await tried(() => S.restoreEdition(dir, "2020-01-01"));
+  const sheet = path.join(LAB, "sheet.csv");
+  fs.writeFileSync(sheet, "id,title_en,body_en,category\n" + id + ',Widuma tosork,"Hello.\n[step]\nBye.",General\n');
+  const planned = await S.sheetPlan(dir, sheet);
+  roads.sheet = await tried(() => S.sheetLand(dir, sheet, planned.fingerprint));
+  const inbox = write(path.join(dir, "inbox", "sent.ec"), other("New.\n[step]\nMore."));
+  roads.proposal = await tried(() => S.decideProposal(dir, inbox, { ["card:" + id + ":body.en"]: "accept" }, "Desk"));
+  const two = other("New.\n[step]\nMore."); two.cards.find((c) => c.id === id).body.pl = "Nowe.";
+  const inbox2 = write(path.join(dir, "inbox", "sent-two.ec"), two);
+  roads.proposals = await tried(() => S.decideProposal(dir, inbox2, { ["card:" + id + ":body.en"]: "accept", ["card:" + id + ":body.pl"]: "accept" }, "Desk"));
+  /* Review puts "Not applied:" before it, so there the sentence goes on in lower case. */
+  const inReview = ["proposal", "proposals"].map((k) => P.__get("stkRefusedLine")({ said: { frame: (roads[k] || {}).frame || "", vars: { TITLE: title, LINE: "[step]" } } }).replace(/\u00a0/g, " "));
+  const lower = ["The proposal is", "The proposals are"].every((s, i) => inReview[i] === "Not applied: in the reply “" + title + "”, the line [step] would mark a step or an alternative, but that reply is a single text. " + s + " still waiting.");
+  /* Refused, each waits as it did. */
+  const queue = (await S.reviewCounts(dir)).files;
+  const csv = path.join(LAB, "pile.csv");
+  fs.writeFileSync(csv, 'title,body,category\nWiduma tosork,"Hello.\n[step]\nBye.",General\nOther,Plain.,General\n');
+  const folders = fs.readdirSync(root).join();
+  roads.import = await tried(() => S.importLand(root, csv));
+  roads.paste = await tried(() => S.importLand(root, S.writePaste("Widuma tosork\nHello.\n[step]\nBye.", "", LAB).file, { Title: "title.en", Text: "body.en" }));
+  const whole = other("Hello.\n[step]\nBye."); whole.id = "c-whole"; whole.cards.forEach((c) => { if (c.id === id) c.title = { en: " ", pl: "Widuma" }; });
+  const bad = write(path.join(LAB, "whole.ec"), whole);
+  roads.file = await tried(() => S.upgradeLand(root, bad, "Whole"));
+  const refused = Object.keys(roads).every((k) => there(roads[k], k, "[step]", k === "file" ? "Widuma" : title)) && queue === 3 && fs.readdirSync(root).join() === folders;
+  /* Already held: written past every road, as an earlier version left it. */
+  write(at, other("Held.\n[step]\nText."));
+  const back = await S.openProject(dir).then((r) => !!r && !r.damaged, (e) => String(e && e.message));
+  const finding = ((await S.lintProject(dir)).rows || []).filter((r) => r.severity === "error" && r.card === id && r.where === title && /bodyShape is plain and the text carries 1 marker/.test(r.what)).length;
+  const titled = await S.saveCard(dir, id, { title: { en: title + " two" } }).then((r) => r.card.body.en, (e) => String(e && e.message)), typed = await tried(() => S.saveCard(dir, id, { body: { en: "Held still.\n[step]\nText." } }));
+  const file = write(path.join(LAB, "brackets.ec"), other("[step]\nOne.\n[stpe]\nTwo.\n[Number]", "steps"));
+  const doc = JSON.parse(fs.readFileSync(file, "utf8")); doc.id = "c-brackets"; doc.cards.forEach((c) => { if (c.id === id) c.body = { en: c.body.en }; }); write(file, doc);
+  P.S.up = await S.upgradePlan(root, file);
+  const cover = P.__get("upgradeCoverHtml")().replace(/\u00a0/g, " ");
+  const noted = !P.S.up.problems.length && cover.includes("In the reply “" + title + " two”, the line [stpe] is in square brackets but does not mark a step or an alternative, so it will be shown as text. Other such lines: 1.");
+  P.S.up = null;
+  check(refused && lower && back === true && finding === 1 && titled === "Held.\n[step]\nText." && here(typed, "[step]") && noted,
+    "rb11 Replace, a restored text, a proposal and an import refuse it too, naming the reply; one already held opens, Checks names it and its title still saves; a catalog file's cover names a line in brackets that divides nothing: "
+    + JSON.stringify({ roads, queue, refused, inReview, back, finding, titled, typed, noted }));
+}
+
 async function main() {
   const readBack = await deskReader();
   const LAB = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-replies-"));
-  const made = await S.newProject(path.join(LAB, "projects"), "Replies", [{ code: "en", name: "English" }, { code: "pl", name: "Polish" }]);
+  const made = await S.newProject(path.join(LAB, "projects"), "Text", [{ code: "en", name: "English" }, { code: "pl", name: "Polish" }]);
   const dir = made.dir;
   const shelf = (await S.addTag(dir, "shelf", { en: "General", pl: "Ogolne" })).tag.id;
   const id = (await S.addCard(dir, shelf, "Widuma tosork", "Sarnesk kelbun.")).card.id;
@@ -164,7 +251,7 @@ async function main() {
   await S.saveCard(dir, id, { replies: { shape: "alts", blocks: [
     { label: {}, text: { en: "Run one.\n \n \nStill one.", pl: "Jeden.\n\u00a0\nNadal jeden." } }, { label: {}, text: { en: "Two.", pl: "Dwa." } }] } });
   const back7 = readBack(dir, id, ["en", "pl"]);
-  check(/class="n rp-warn">A blank line would split this reply in two/.test(typed) && !/rp-warn/.test(ed()) && runs.join() === "true,true"
+  check(/class="n rp-warn">A blank line would split this text in two/.test(typed) && !/rp-warn/.test(ed()) && runs.join() === "true,true"
         && back7 === JSON.stringify({ en: [["Run one.\nStill one.", ""], ["Two.", ""]], pl: [["Jeden.\nNadal jeden.", ""], ["Dwa.", ""]] }),
     "rb7 a blank line typed in a reply is said under it, and so are space-only and non-breaking-space lines; each is saved"
     + " as one break and the desk reads one reply: " + JSON.stringify(runs) + " " + back7);
@@ -183,6 +270,8 @@ async function main() {
         && (gapEd.match(/rp-gap/g) || []).length === 1 && /Empty here, so the desks skip it in PL/.test(gapEd),
     "rb9 an empty reply in a language that has others is an error in Studio's lint, which the desk's own read shows is right"
     + " (it reads " + back9 + "), and the editor says so under that box alone");
+
+  await markerLines(LAB, P);
 
   check(asserted === EXPECTED - 1, "rb8 every leg ran: " + (asserted + 1) + " of " + EXPECTED);
 }

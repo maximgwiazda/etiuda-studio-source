@@ -50,7 +50,7 @@ import * as Studio from "../src/studio.mjs";
 import { makeKeyFile } from "../src/sign.mjs";
 import { heldTeam, newTeam, withChannel, withDesk, writeTeam } from "../src/team.mjs";
 import { relayWorld, makeVault, keyPair, boxPair, agreeWith, deskProgram, settle, until, labDir, put, read, hex, sha, wait, placeGrant, GRANT_ROOTS, GRANT_ROOT_PUB, deskCert } from "./relay-lab.mjs";
-import { olderFolderTeam } from "./older-folder-team.mjs"; /* a team at the relay mirror is made by the fixture, not by Studio's Sealed switch, which writes no team at a folder (the folder team's removal) */
+import { relayTeamAt } from "./relay-team.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SELF = fileURLToPath(import.meta.url);

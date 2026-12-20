@@ -119,7 +119,7 @@ function main() {
         "iu2 " + sizes[name] + " bytes of unclosed " + name + " markup, under the unpack ceiling,"
         + " is refused in " + ms + " ms: " + (got || "no line, status " + child.status).slice(0, 180));
     });
-    const closed = readWorkbook(book([{ name: "Cards", rows: [{ r: 1, cells: [{ ref: "A1", inline: "kept" }] }] }], []));
+    const closed = readWorkbook(book([{ name: "Replies", rows: [{ r: 1, cells: [{ ref: "A1", inline: "kept" }] }] }], []));
     const cell = closed.sheets[0].cells[0];
     check(closed.sheets.length === 1 && cell && cell.value === "kept",
       "iu2 a closed sheet of one cell still reads: " + (cell ? cell.value : "nothing"));

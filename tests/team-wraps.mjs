@@ -13,6 +13,7 @@
  * pinned engine's hpkeOpen with info and aad written out below, so Studio's wrap is held to the rule as carved and not
  * only to itself.
  */
+import { ON_RELAY, EMPTY_RING } from "./relay-team.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
@@ -104,7 +105,7 @@ async function main(argv) {
   let epoch1 = null, bytes1 = "";
   await leg("tw1a admitting Ala and Ola wraps the team key to each box: the file reads whole by the engine's reader,"
     + " verifies under the lead's key, and each desk's own private key opens its own wrap to the team key", async () => {
-    let team = Object.assign(T.newTeam({ catalogs: ["c-team-wraps"], lead: { keyId: lead.keyId, public: lead.public } }),
+    let team = Object.assign(T.withChannel(T.newTeam({ catalogs: ["c-team-wraps"], lead: { keyId: lead.keyId, public: lead.public } }), ON_RELAY, EMPTY_RING),
       { sealed: true });
     team = T.admit(T.admit(team, ownFile(ala), ala.id, key1), ownFile(ola), ola.id, key1);
     team = T.withRecovery(team, key1, RECOVER);
@@ -135,7 +136,7 @@ async function main(argv) {
   await leg("tw1d THE CONTROL: another desk's key opens no wrap in the file", async () =>
     epoch1.roster.every(e => W.unwrapTeamKey(stranger.boxKey, e.wrap, epoch1.id, 1, e.desk.id) === null
       && W.unwrapTeamKey(stranger.boxKey, e.wrap, epoch1.id, 1, stranger.id) === null));
-  const fresh = () => T.newTeam({ catalogs: ["c-team-wraps"], lead: { keyId: lead.keyId, public: lead.public } });
+  const fresh = () => T.withChannel(T.newTeam({ catalogs: ["c-team-wraps"], lead: { keyId: lead.keyId, public: lead.public } }), ON_RELAY, EMPTY_RING);
   await leg("tw1e THE CONTROL: a block whose id is not the one its key makes is refused, and nothing is wrapped", async () => {
     const forged = ownFile(stranger, Object.assign({}, ala.block, { box: stranger.block.box, key: stranger.block.key }));
     const said = await throwsOn(() => T.admit(fresh(), forged, ala.id, key1));
@@ -234,11 +235,11 @@ async function main(argv) {
   await leg("tw5a THE CONTROL: a new epoch is refused on a team file signed by another key that names itself lead, on the"
     + " lead's own file with a desk added after signing, on a team with a recovery copy but no passphrase, and on a file"
     + " that verifies under another key naming the lead's own keyId", async () => {
-    const theirs = T.admit(Object.assign(T.newTeam({ catalogs: ["c-team-wraps"], lead: { keyId: other.keyId, public: other.public } }),
+    const theirs = T.admit(Object.assign(T.withChannel(T.newTeam({ catalogs: ["c-team-wraps"], lead: { keyId: other.keyId, public: other.public } }), ON_RELAY, EMPTY_RING),
       { sealed: true }), ownFile(stranger), stranger.id, key1);
     fs.mkdirSync(path.join(SCRATCH, "theirs"), { recursive: true });
     const selfKeyed = (await T.writeTeam(path.join(SCRATCH, "theirs"), theirs, { key: otherAt, passphrase: PASS })).team;
-    const posing = T.admit(Object.assign(T.newTeam({ catalogs: ["c-team-wraps"], lead: { keyId: impostor.keyId, public: impostor.public } }),
+    const posing = T.admit(Object.assign(T.withChannel(T.newTeam({ catalogs: ["c-team-wraps"], lead: { keyId: impostor.keyId, public: impostor.public } }), ON_RELAY, EMPTY_RING),
       { sealed: true }), ownFile(stranger), stranger.id, key1);
     fs.mkdirSync(path.join(SCRATCH, "posing"), { recursive: true });
     const forged = (await T.writeTeam(path.join(SCRATCH, "posing"), posing, { key: impostorAt, passphrase: PASS })).team;

@@ -55,7 +55,8 @@ import { copyPlants, markHolder, pageLine } from "./plant-copy.mjs";
 import { seatEnv } from "./seated.mjs";
 import { publishAt } from "./plain-publish.mjs";
 import { uiSources } from "./ui-code.mjs";
-import { olderFolderTeam } from "./older-folder-team.mjs"; /* the folder team is made by the fixture, not by Studio (the folder team's removal) */
+import { cacheMark, dropSince, dropEntry } from "./cache-drop.mjs";
+import { ON_RELAY, EMPTY_RING, relayTeamAt } from "./relay-team.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
@@ -73,7 +74,7 @@ const tableSaid = (start, vars) => {
 };
 const SCRATCH = path.join(ROOT, "scratch", "team-desks");
 const nodeRequire = createRequire(import.meta.url);
-const EXPECTED = 77; /* unchanged by the retirement of the two plants u2-hold-sealed and u2-hold-first: the u2p plants count as one skip; */ /* 86 less td4i, td4j and td4jp, retired with the code door (P2); td4h is rebased; less td4e, td4f, td4n, td4u and td4v, retired with the Publishing switch, and one plant (fd9-lead and fd9-solid gave way to ton-teamless), 2026-11-26 */
+const EXPECTED = 78; /* 79 less the plant team-cat-row, retired with the catalog sidebar's team row; unchanged by the retirement of the two plants u2-hold-sealed and u2-hold-first: the u2p plants count as one skip; */ /* 86 less td4i, td4j and td4jp, retired with the code door (P2); td4h is rebased; less td4e, td4f, td4n, td4u and td4v, retired with the Publishing switch, and one plant (fd9-lead and fd9-solid gave way to ton-teamless), 2026-11-26 */
 /* ETIUDA_PLANTS=off (a merge's area run) skips u2p and p5p and counts them toward EXPECTED; the release profile runs with
    plants on, so they still run there. */
 const SELF = fileURLToPath(import.meta.url);
@@ -178,14 +179,13 @@ const FD9_PLANTS = [
   { mark: "team-home-move", leg: "teamHome", rel: "ui/app.js", line: "        + \"\"" },
   { mark: "team-strip-one", leg: "teamHome", rel: "ui/app.js", line: "    const many = teams.length > 0;" },
   { mark: "team-strip-two", leg: "teamHome", rel: "ui/app.js", line: "    const switcher = \"\";" },
-  { mark: "team-cat-row", leg: "teamHome", rel: "ui/app.js", line: "      + \"\"" },
   { mark: "team-leads-to", leg: "teamHome", rel: "ui/app.js", line: "    \"to-team\": async () => openHomeTeam()," },
   { mark: "team-another-btn", leg: "teamAnother", rel: "ui/app.js", line: "          + \"\"" },
 ];
 
 /* Team on the home tab, above the catalogs (red first on 414cb5e9):
    - Team is reachable from the home tab with no catalog open
-   - a catalog's sidebar has the one row (Goes to {TEAM}) and no Team section
+   - a catalog's sidebar has no row leading to its team and no Team section (the way to a team is Publish's step, tests/publish-start.mjs ps2)
    - one team shows no strip
    - two teams show a strip with both, and a catalog's row leads to ITS team. */
 async function teamHome() {
@@ -253,7 +253,9 @@ async function teamHome() {
   P.paint();
   const catRail = home.node("#rail").innerHTML;
   const noDesksSection = !/data-act="section"[^>]*data-v="desks"/.test(catRail) && !/data-v="desks"/.test(catRail);
-  const oneRow = /data-act="to-team"/.test(catRail) && /Goes to Returns/.test(catRail) && /1\s*↗/.test(catRail);
+  /* MOVED: the sidebar's "Goes to {TEAM}" row is gone from Work on it (it led to the home tab's Team and was the one row that left the catalog); was
+     oneRow = /data-act="to-team"/ && /Goes to Returns/ && /1\s*↗/ */
+  const noTeamRow = !/data-act="to-team"/.test(catRail) && !/Goes to|no team yet/.test(catRail) && />Review</.test(catRail) && />Archive</.test(catRail);
   P.S.section = "desks";
   P.paintMain();
   /* the catalog's own screen stands in main (its cards lede), so a render that is blank or lacks the page altogether is not "no Team section" */
@@ -263,9 +265,9 @@ async function teamHome() {
   await new Promise((r) => setTimeout(r, 30));
   const ledToTeam2 = typeof P.ACTS["to-team"] === "function" && P.S.screen === "projects" && P.S.home === "team" && P.S.teamTab === 1 && /Ewa/.test(home.node("#main").innerHTML);
 
-  const f = { hasHomeRow, noStripForOne, stripTwo, noDesksSection, oneRow, noSectionInMain, ledToTeam2 };
+  const f = { hasHomeRow, noStripForOne, stripTwo, noDesksSection, noTeamRow, noSectionInMain, ledToTeam2 };
   check(Object.keys(f).every((k) => f[k]),
-    "teamHome Team is on the home tab under Overview and above the catalogs with no chooser for one team, a strip for two, and a catalog's sidebar keeps one row leading to its team: "
+    "teamHome Team is on the home tab under Overview and above the catalogs with no chooser for one team, a strip for two, and a catalog's sidebar has no row leading to its team (the act still leads to ITS team, from Statistics): "
     + JSON.stringify(f));
 }
 
@@ -383,14 +385,13 @@ async function leg962s5c() {
   const draft5 = JSON.parse(fs.readFileSync(path.join(dir5, "draft.json"), "utf8"));
   Smod.setPublishFolder(dir5, share5);
   const teamId5 = "t-" + crypto.randomBytes(8).toString("hex");
-  const teamDoc5 = Tmod.newTeam({
+  const teamDoc5 = Tmod.withChannel(Tmod.newTeam({
     id: teamId5,
     catalogs: [draft5.id, "cat-second"],
     lead: { keyId: leadKey.keyId, public: leadKey.public },
     sealed: true,
     exportsSealed: true,
-    channel: { kind: "folder" },
-  });
+  }), ON_RELAY, EMPTY_RING);
   await Tmod.writeTeam(share5, teamDoc5, { key: keyAt5, passphrase: PASS5 });
   const projJson5 = JSON.parse(fs.readFileSync(path.join(dir5, "project.json"), "utf8"));
   projJson5.sealedTeam = teamId5;
@@ -546,8 +547,8 @@ async function loadShellForMove(ud, mockRelay, projects) {
   const was = {};
   for (const k of Object.keys(env)) { was[k] = process.env[k]; process.env[k] = env[k]; }
 
-  delete nodeRequire.cache[nodeRequire.resolve(path.join(ROOT, "src", "wire.cjs"))];
-  const load = Module._load, write = process.stderr.write, before = new Set(Object.keys(nodeRequire.cache));
+  dropEntry(nodeRequire.resolve(path.join(ROOT, "src", "wire.cjs")));
+  const load = Module._load, write = process.stderr.write, before = cacheMark();
 
   Module._load = function (req) {
     if (req === "electron") return electron;
@@ -568,10 +569,7 @@ async function loadShellForMove(ud, mockRelay, projects) {
     return write.call(process.stderr, s);
   };
 
-  const dropCache = () => {
-    delete nodeRequire.cache[main];
-    for (const k of Object.keys(nodeRequire.cache)) if (!before.has(k)) delete nodeRequire.cache[k];
-  };
+  const dropCache = () => dropSince(before, main);
 
   const restore = () => {
     Module._load = load;
@@ -746,7 +744,7 @@ async function makeTestWorld(name, opts) {
   return { ud, projDir, mirror, teamId, teamKey, epoch, roster, keyDoc, writtenTeam, tf, rt };
 }
 /* td974c16: THE IMPORT PRESS REFUSED FOR A CATALOG THIS STUDIO HAS ALREADY (board 974, C16), through the shell on a relay team's
-   mirror. Re-aimed from tests/folder-mirror-studio.mjs 974c16 and 974c16b when Studio's shared-folder syncer went (A-S5): how the
+   mirror. How the
    row is classed is tests/catalog-use.mjs 962s5w and 962s6e, and how the page says it is 962t5e and 962t5f here; this holds the
    shell's studio:catalog-import refusing both kinds with no ask written, which nothing else held. */
 async function td974c16() {
@@ -809,7 +807,7 @@ function keyFolderNow(ud) {
   }
   return JSON.stringify(o);
 }
-/** A world with no signing key and a project with a shared folder no team holds yet, both outside user data.
+/** A world with no signing key and a project with a folder no team holds yet, both outside user data.
  *  The shell that opens it passes the catalog's parent as its projects root, since it lists only a direct child. */
 async function worldNoKey(name) {
   const ud = path.join(SCRATCH, name), work = path.join(SCRATCH, name + "-work"), share = path.join(work, "share");
@@ -975,8 +973,16 @@ async function main(argv) {
   await leg("td1c where the vault cannot seal, no key is kept and the file is unchanged (red where a key is written some"
     + " other way)", async () => {
     const before = fs.readFileSync(at, "utf8"), k3 = crypto.randomBytes(32);
-    const said = await throwsOn(() => K.keepTeamKey(at, Object.assign({}, vault, { available: () => false }), TEAM, 3, k3));
-    return /cannot keep a key sealed/.test(said) && fs.readFileSync(at, "utf8") === before && filesHolding(ud, k3).length === 0;
+    const sealless = Object.assign({}, vault, { available: () => false }), platformWas = Object.getOwnPropertyDescriptor(process, "platform");
+    const onPlatform = async (platform) => {
+      Object.defineProperty(process, "platform", { value: platform, configurable: true });
+      try { return await throwsOn(() => K.keepTeamKey(at, sealless, TEAM, 3, k3)); } finally { Object.defineProperty(process, "platform", platformWas); }
+    };
+    const FIX = "Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Studio, makes it available.";
+    const saidLinux = await onPlatform("linux"), saidWindows = await onPlatform("win32");
+    return saidLinux === "A team key needs a keyring to be kept, and none is open on this computer. " + FIX
+      && saidWindows === "this computer cannot keep a key sealed for this Windows account, so no team key was kept. Signing out of Windows and back in, then reopening Etiuda Studio, may clear this."
+      && fs.readFileSync(at, "utf8") === before && filesHolding(ud, k3).length === 0;
   });
   await leg("td1d an epoch's key never changes: another key for epoch 2 is refused and the file is unchanged; the same key"
     + " again is taken", async () => {
@@ -1045,10 +1051,10 @@ async function main(argv) {
       const f = await S.teamFacts(dir, { key: keyAt });
       return f.file === "none" && !f.team && f.signing === lead.keyId && f.folder === path.resolve(SHARE) && f.id === catId;
     });
-  await leg("td2a a team on the relay, standing as Sealed once made it (was: Sealed on a folder with no team writes one; the verb refuses that now, team-seal fh4) is whole under this Studio's key: sealed, desks' exports sealed, this"
+  await leg("td2a a team on the relay is whole under this Studio's key: sealed, desks' exports sealed, this"
     + " catalog listed, epoch 1, nobody on the roster, under the id its key was kept by (red where there is no switch)",
     async () => {
-      const r = await olderFolderTeam(dir, { key: keyAt, passphrase: PASS, teamId: NEW, relay: true }); /* on the relay (was: made by the switch at a plain folder, which Studio no longer does) */
+      const r = await relayTeamAt(dir, { key: keyAt, passphrase: PASS, teamId: NEW });
       written = r.written;
       const held = await T.heldTeam(SHARE, { key: keyAt }), f = await S.teamFacts(dir, { key: keyAt });
       return r.created && !!held.team && held.team.id === NEW && held.team.sealed === true && held.team.exportsSealed === true
@@ -1068,7 +1074,7 @@ async function main(argv) {
   await leg("td2d a team file at the folder that is not this Studio's own is left byte for byte (red where it is signed over)",
     async () => {
       const ours = fs.readFileSync(teamAt, "utf8");
-      const theirs = T.newTeam({ catalogs: [catId], lead: { keyId: other.keyId, public: other.public }, sealed: true });
+      const theirs = T.withChannel(T.newTeam({ catalogs: [catId], lead: { keyId: other.keyId, public: other.public }, sealed: true }), ON_RELAY, EMPTY_RING);
       await T.writeTeam(SHARE, theirs, { key: otherAt, passphrase: PASS });
       const ok = await sameFile(() => S.setTeamSealed(dir, false, { key: keyAt, passphrase: PASS }), /not this Studio.s own/)
         && (await S.teamFacts(dir, { key: keyAt })).file === "theirs";
@@ -1105,7 +1111,7 @@ async function main(argv) {
     fs.rmSync(teamAt);
     const r = await S.setTeamSealed(dir, true, { key: keyAt, passphrase: PASS, kept: written });
     const held = await T.heldTeam(SHARE, { key: keyAt });
-    return !r.created && !!held.team && held.team.id === NEW && held.team.epoch === 1 && held.team.sealed === true;
+    return !!r.written && !!held.team && held.team.id === NEW && held.team.epoch === 1 && held.team.sealed === true;
   });
   /* A DESK'S EXPORT (23b-B): the team file the switch put back above, sealed, its exports sealed as a new team's are. */
   const teamNow = async () => (await T.heldTeam(SHARE, { key: keyAt })).team;
@@ -1132,7 +1138,7 @@ async function main(argv) {
       const a = await sameFile(() => S.setTeamExports(dir, keyAt, false, "not it"), /did not open/);
       const b = await sameFile(() => S.setTeamExports(dir, keyAt, false, ""), /did not open/);
       const ours = fs.readFileSync(teamAt, "utf8");
-      const theirs = T.newTeam({ catalogs: [catId], lead: { keyId: other.keyId, public: other.public }, sealed: true });
+      const theirs = T.withChannel(T.newTeam({ catalogs: [catId], lead: { keyId: other.keyId, public: other.public }, sealed: true }), ON_RELAY, EMPTY_RING);
       await T.writeTeam(SHARE, theirs, { key: otherAt, passphrase: PASS });
       const c = await sameFile(() => S.setTeamExports(dir, keyAt, false, PASS), /nothing was written/);
       fs.writeFileSync(teamAt, ours);
@@ -1160,7 +1166,7 @@ async function main(argv) {
     await S.addCard(d, tag, "Card b", "The b answer, in full.");
     fs.mkdirSync(share, { recursive: true });
     S.setPublishFolder(d, share);
-    await olderFolderTeam(d, { key: keyAt, passphrase: PASS, teamId: tid, relay: true });
+    await relayTeamAt(d, { key: keyAt, passphrase: PASS, teamId: tid });
     const mark = readJson(path.join(d, "project.json")).sealedTeam;
     if (drop) fs.rmSync(path.join(share, "etiuda-team.json"));
     let r = null;
@@ -1276,15 +1282,33 @@ async function main(argv) {
   });
   /* MOVED 2026-12-02 (a new team, as the design of record draws it; and no sentence that only says nothing is there, the owner's word):
      was "td4d a sealed team with nobody admitted says that no desk can open what is published until one is". */
-  await leg("td4d a sealed team with nobody on it shows the invitation field with its hint and no row, and says nothing of an empty roster", async () => {
+  await leg("td4d a sealed team with nobody on it shows the invitation field and no row, with no hint under it, and says nothing of an empty roster", async () => {
     answer = facts({ team: Object.assign({}, facts().team, { roster: [] }) });
     await P.desksLoad();
     const h = mainHtml(), t = text(h);
-    const ok = /data-person-invite/.test(h) && /Three letters of a name, or a full email address\./.test(t) && !/data-act="tp-row"/.test(h)
+    const ok = /data-person-invite/.test(h) && !/Three letters of a name/.test(t) && !/data-act="tp-row"/.test(h)
       && !/No teammate can open what is published here until one is admitted|No teammate is on the roster yet/.test(t);
     answer = facts();
     await P.desksLoad();
     return ok;
+  });
+  /* The invitation field filters the signed-in people by name and adds a full address, and its placeholder and label say both, in both
+     languages; plant:invite-words puts the address-only words back in a copy of the page and turns the leg red. */
+  const inviteWords = async (src, lang) => {
+    const pg = loadPage({ api, uiLang: lang, source: src }), Q = pg.page;
+    Object.assign(Q.S, { open, screen: "projects", home: "team", teamDir: open.dir, lang: "en" });
+    await Q.desksLoad();
+    const h = pg.node("#main").innerHTML, field = /<input class="tp-field" data-person-invite [^>]*>/.exec(h);
+    const want = lang === "pl" ? "Imię i nazwisko lub adres e-mail" : "Name or email address";
+    return !!field && field[0].indexOf('placeholder="' + want + '"') >= 0 && field[0].indexOf('aria-label="' + want + '"') >= 0;
+  };
+  await leg("td4d2 the invitation field says it takes a name or an email address: placeholder and label, in English and in Polish", async () =>
+    (await inviteWords(undefined, "en")) && (await inviteWords(undefined, "pl")));
+  if (PLANTS_OFF) skip("td4d3 plant:invite-words puts the address-only words back, and td4d2 turns red (ETIUDA_PLANTS=off)");
+  else await leg("td4d3 plant:invite-words puts the address-only words back, and td4d2 turns red", async () => {
+    let old = null;
+    try { old = pageLine(ROOT, "invite-words", '    const inviteWord = T("Email address"); /* plant:invite-words */'); } catch { old = null; }
+    return !!old && !(await inviteWords(old, "en"));
   });
   /* td4e and td4f retired 2026-11-26 with the Publishing Sealed / Plain switch (retired; finding 32: it does not actually switch): pressing
      Plain opened the switch's cover, and its button sent Plain through teamSealed. A team is sealed, and the page has no switch to press. */
@@ -1361,8 +1385,6 @@ async function main(argv) {
     P.S.host = hostWas;
     answer = facts();
     await P.desksLoad();
-    /* The relay's sentence (was: "The team comes back with the signing key's backup copy. There is nothing else to keep.", the shared folder's;
-       a team at a folder is held with one line now, and the Team screen is the relay's). */
     return !/If this computer is lost|backup copy/.test(text(none) + text(made) + text(plain))
       && !/data-act="key-backup"/.test(none + made) && !/[Rr]ecovery passphrase|team-recovery/.test(none + made + plain);
   });
@@ -1402,32 +1424,39 @@ async function main(argv) {
       && /Files a team member exports Plain /.test(text(plainExp))
       && !/team-exports/.test(plainTeam) && !/team-exports/.test(theirs);
   });
-  await leg("td4p pressing Plain opens the switch's cover with no passphrase and sends nothing; pressing what is chosen opens"
-    + " nothing; the cover's button sends Plain alone, closes and shows what came back", async () => {
+  await leg("td4p pressing Plain sends Plain alone at once and shows what came back, with no cover; pressing what is chosen sends nothing;"
+    + " pressing Sealed again sends Sealed alone, and a refusal is shown with the switch where it was", async () => {
+    const sentOf = () => asked.filter(a => a[0] === "teamExports");
     answer = withTeam({ exportsSealed: true });
     await P.desksLoad();
     P.S.cover = null;
-    P.ACTS["team-exports"]({ getAttribute: () => "sealed" });
-    const none = P.S.cover;
-    P.ACTS["team-exports"]({ getAttribute: () => "plain" });
-    const dlg = home.node("#dlg").innerHTML, quiet = !asked.some(a => a[0] === "teamExports");
+    await P.ACTS["team-exports"]({ getAttribute: () => "sealed" });
+    const quiet = sentOf().length === 0;
     expAnswer = withTeam({ exportsSealed: false });
-    await P.ACTS["do-team-exports"]();
-    const sent = asked.find(a => a[0] === "teamExports"), after = mainHtml();
+    await P.ACTS["team-exports"]({ getAttribute: () => "plain" });
+    const sent = sentOf().pop(), after = mainHtml(), coverNone = P.S.cover === null && !home.node("#dlg").innerHTML.trim();
+    expAnswer = withTeam({ exportsSealed: true });
+    await P.ACTS["team-exports"]({ getAttribute: () => "sealed" });
+    const back = sentOf().pop(), sealedAgain = mainHtml(), coverBack = P.S.cover === null;
+    expAnswer = { error: "the share refused the team file" };
+    await P.ACTS["team-exports"]({ getAttribute: () => "plain" });
+    const refused = P.S.err, kept = mainHtml();
+    P.S.err = null;
     answer = facts(); expAnswer = facts();
     await P.desksLoad();
-    return none === null && text(dlg).includes(tableSaid("Allow desks to export unencrypted?").en) && text(dlg).includes(tableSaid("Confirm").en) && !/type="password"/.test(dlg)
-      && /data-act="do-team-exports"/.test(dlg) && quiet && !!sent && sent[1] === open.dir && sent[2] === false
-      && sent.length === 3 && P.S.cover === null && /aria-checked="true" data-act="team-exports" data-v="plain"/.test(after);
+    return quiet && !!sent && sent.length === 3 && sent[1] === open.dir && sent[2] === false && coverNone
+      && /aria-checked="true" data-act="team-exports" data-v="plain"/.test(after)
+      && !!back && back.length === 3 && back[2] === true && coverBack && /aria-checked="true" data-act="team-exports" data-v="sealed"/.test(sealedAgain)
+      && !!refused && /aria-checked="true" data-act="team-exports" data-v="sealed"/.test(kept);
   });
 
   /* 1013sw2 to 1013sw4: the lead's switch for sharing cards (board 1013, piece 6), on a relay team only. */
   const RELAY_AT = "C:/ud/relay/0123456789abcdef0123456789abcdef";
   /* MOVED 2026-12-02 (Team settings' second row, the copywriter's words): was "Members can share single cards of their own with named teammates,
      who keep or decline them. Turned off, no desk can share a new card; cards already kept, or already waiting, stay." */
-  const LINE_EN = "Team members can send individual cards to named colleagues.";
+  const LINE_EN = "Team members can send individual replies to named colleagues.";
   const PEND_OFF_EN = "Off here; the desks stop offering it once the next publish reaches them.", PEND_ON_EN = "On here; the desks offer it once the next publish reaches them.";
-  await leg("1013sw2 a relay team this Studio leads shows Sharing cards between teammates, On chosen where the team file says nothing and Off"
+  await leg("1013sw2 a relay team this Studio leads shows Sharing replies between team members, On chosen where the team file says nothing and Off"
     + " where it says off, with the copywriter's line beneath; a team on a folder, or one that is not this Studio's, shows no such row", async () => {
     const seen = async (a) => { answer = a; await P.desksLoad(); return mainHtml(); };
     const on = await seen(withTeam({}, { folder: RELAY_AT })), off = await seen(withTeam({ sharing: "off" }, { folder: RELAY_AT }));
@@ -1435,7 +1464,7 @@ async function main(argv) {
     answer = facts();
     await P.desksLoad();
     return /aria-checked="true" data-act="team-sharing" data-v="on"/.test(on) && /aria-checked="true" data-act="team-sharing" data-v="off"/.test(off)
-      && /Sharing cards between team members On .*Off On/.test(text(on)) && /Sharing cards between team members Off /.test(text(off)) && text(on).indexOf(LINE_EN) > 0
+      && /Sharing replies between team members On .*Off On/.test(text(on)) && /Sharing replies between team members Off /.test(text(off)) && text(on).indexOf(LINE_EN) > 0
       && !/team-sharing/.test(folder) && !/team-sharing/.test(theirs);
   });
   await leg("1013sw3 pressing Off sends the one word off and nothing else, shows what came back, and pressing what is chosen sends nothing", async () => {
@@ -1468,7 +1497,7 @@ async function main(argv) {
     await P.desksLoad();
     return eOff.indexOf(PEND_OFF_EN) > 0 && eOff.indexOf(PEND_ON_EN) < 0 && eOn.indexOf(PEND_ON_EN) > 0 && eOn.indexOf(PEND_OFF_EN) < 0
       && eDone.indexOf(PEND_OFF_EN) < 0 && eDone.indexOf(PEND_ON_EN) < 0
-      && pOff.indexOf("Udostępnianie kart między członkami zespołu") > 0
+      && pOff.indexOf("Udostępnianie odpowiedzi między członkami zespołu") > 0
       && pOff.indexOf("Wyłączone tutaj; stanowiska przestaną to oferować, gdy dotrze do nich następna publikacja.") > 0
       && pOn.indexOf("Włączone tutaj; stanowiska zaczną to oferować, gdy dotrze do nich następna publikacja.") > 0;
   });
@@ -1618,12 +1647,9 @@ async function main(argv) {
     return hasBtn && noBtnWithTeam && plOk && coverOpened && dlgOk;
   });
 
-  /* td4x: a relay team says the key's backup brings the team's place back. A folder team keeps the older sentence.
-     Main's td4w is a later leg (Make a team), so this check does not reuse that id. */
   /* MOVED (B1b): was "a relay team, with the key made here, says the key's backup copy brings the team's place on the relay back and not its
      files, in English and in Polish; ..."; the sentence went with the key's backup copy, so neither team says it now. */
-  await leg("td4x a relay team, with the key made here, says nothing of a key's backup copy, in English and in Polish; a team at a shared"
-    + " folder shows the one held line and neither the relay's old sentence nor the folder's (was: it kept the older sentence)", async () => {
+  await leg("td4x a relay team, with the key made here, says nothing of a key's backup copy, in English and in Polish", async () => {
     const RELAY_EN = "The key's backup copy brings back the signing key and the team's place on the relay, but not the team's files kept there.";
     const RELAY_PL = "Kopia zapasowa klucza przywraca klucz podpisu i miejsce zespołu w przekaźniku, ale nie pliki zespołu, które tam są.";
     const OLD_EN = "The team comes back with the signing key's backup copy. There is nothing else to keep.";
@@ -1631,28 +1657,16 @@ async function main(argv) {
     const hostWas = P.S.host;
     P.S.host = Object.assign({}, hostWas || {}, { signing: { keyId: lead.keyId, print: "8a3f91c02b7ed104", kept: "os", backup: null, admitted: 1, problem: null } });
     const relay = await seen(withTeam({ relay: true }));
-    /* A team at a shared folder: the facts say it is not on the relay (relay: false), so the page holds it with the one line. */
-    const folder = await seen(withTeam({ relay: false }));
     const pl = loadPage({ api, uiLang: "pl" }), Q = pl.page;
     Object.assign(Q.S, { open, screen: "projects", home: "team", teamDir: open.dir, host: P.S.host });
     answer = withTeam({ relay: true });
     await Q.desksLoad();
     const plRelay = text(pl.node("#main").innerHTML);
-    answer = withTeam({ relay: false });
-    await Q.desksLoad();
-    const plFolder = text(pl.node("#main").innerHTML);
     P.S.host = hostWas;
     answer = facts();
     await P.desksLoad();
-    const HELD_EN = "works through a shared folder, which Etiuda Studio no longer follows";
-    const HELD_PL = "korzysta ze wspólnego folderu, którego Etiuda Studio już nie obsługuje";
-    /* MOVED 2026-12-02 (the legacy purge's item 9: a team at a shared folder is one only an older Studio made, and nothing is kept for an older
-       build): was folder.split(HELD_EN).length === 2, the held line said once; the catalog's page now offers the teams to put it on, and says
-       nothing of a folder, in either language. */
     return relay.indexOf(RELAY_EN) < 0 && relay.indexOf(OLD_EN) < 0 && !/backup copy/.test(relay)
-      && folder.indexOf(HELD_EN) < 0 && /Make a team/.test(folder) && folder.indexOf(RELAY_EN) < 0 && folder.indexOf(OLD_EN) < 0
-      && plRelay.indexOf(RELAY_PL) < 0 && plRelay.indexOf(OLD_EN) < 0 && !/kopi[ai] zapasow/.test(plRelay)
-      && plFolder.indexOf(HELD_PL) < 0 && plFolder.indexOf(RELAY_PL) < 0 && plFolder.indexOf("Zespół wróci razem z kopią zapasową klucza podpisu.") < 0;
+      && plRelay.indexOf(RELAY_PL) < 0 && plRelay.indexOf(OLD_EN) < 0 && !/kopi[ai] zapasow/.test(plRelay);
   });
 
   /* 962t5a to 962t5d: A CATALOG CHOOSES ITS TEAM, THE COVER (board 962 stage 5, T5). The cover where a team is first made offers a
@@ -1661,7 +1675,6 @@ async function main(argv) {
      2.0.0 are named and the admitted ones that never reported are counted, and the press still goes, as the lead's confirm. A
      refusal stays on the cover in its sentence. The teams are the reader's (studio:teams), handed to the page here as data. */
   const t5Mate = (id, name, version, admitted) => ({ id, name, kind: "desk", admitted: admitted !== false, version, catalog: null });
-  /* On the relay (was: connection "folder", a shared folder; the shared-folder team is removed and a held one is never offered). */
   const T5_FOLDER = { id: "t-00000000000000a1", connection: "relay", relay: { rt: "q", url: "https://etiuda.dev" }, sealed: true, led: true, catalogs: ["c-a", "c-b"],
     projects: [{ id: "c-a", name: "Harbour Lights", dir: "C:\\lib\\a", rev: 3 }, { id: "c-b", name: "North Quay", dir: "C:\\lib\\b", rev: 1 }],
     project: { id: "c-a", name: "Harbour Lights", dir: "C:\\lib\\a", rev: 3 },
@@ -1717,7 +1730,7 @@ async function main(argv) {
     const h = await t5Open(home, T5_ALL), to = text(h);
     await t5Close();
     const f = { names: /Ewa \(1\.16\.7\)/.test(to) && !/Jan \(/.test(to) && !/Piotr/.test(to),
-      counts: /1 team member has not reported its version yet/.test(to),
+      counts: /1 computer on the team has not reported its version yet/.test(to),
       confirm: new RegExp('data-team="' + T5_FOLDER.id + '"[^>]*>[^<]*Add it all the same').test(h) && !new RegExp('data-team="' + T5_FOLDER.id + '"[^>]*disabled').test(h),
       quiet: new RegExp('data-team="' + T5_RELAY.id + '"[^>]*>[^<]*Add to this team').test(h) };
     if (!Object.keys(f).every((k) => f[k])) process.stderr.write("  962t5b " + JSON.stringify(f) + "\n");
@@ -1781,8 +1794,8 @@ async function main(argv) {
     answer = facts();
     await P.desksLoad();
     /* MOVED 2026-12-02 (the owner's ruling: revision, never edition): was "edition 2". */
-    const f = { team: /North Quay rev 2 in use/.test(t) && !/another catalog/.test(t) && !/data-act="catalog-import"/.test(h),
-      other: /Borrowed Atlas personal catalog in use Import/.test(t2), oneImport: (h2.match(/data-act="catalog-import"/g) || []).length === 1 };
+    const f = { team: /North Quay rev 2 in use/.test(t) && !/another catalog/.test(t) && !/data-act="desk-import"/.test(h),
+      other: /Borrowed Atlas personal catalog in use Import/.test(t2), oneImport: (h2.match(/data-act="desk-import"/g) || []).length === 1 };
     if (!Object.keys(f).every((k) => f[k])) process.stderr.write("  962t5e " + JSON.stringify(f) + "\n");
     return Object.keys(f).every((k) => f[k]);
   });
@@ -1890,7 +1903,7 @@ async function main(argv) {
     P.S.tpOpen = "d:k-e5c80a17b2e4d856";
     await P.desksLoad();
     P.paintDesks();
-    const libTeamEn = /North Quay/.test(text(mainHtml())) && !/data-act="catalog-import"/.test(mainHtml()) && /in use/.test(text(mainHtml()));
+    const libTeamEn = /North Quay/.test(text(mainHtml())) && !/data-act="desk-import"/.test(mainHtml()) && /in use/.test(text(mainHtml()));
 
     P.setLang("pl");
     P.paintDesks();
@@ -1901,11 +1914,11 @@ async function main(argv) {
     P.S.teams = [team1, team2]; // team2 does not have North Quay
     await P.desksLoad();
     P.paintDesks();
-    const libNoTeamEn = /North Quay/.test(text(mainHtml())) && !/data-act="catalog-import"/.test(mainHtml());
+    const libNoTeamEn = /North Quay/.test(text(mainHtml())) && !/data-act="desk-import"/.test(mainHtml());
 
     P.setLang("pl");
     P.paintDesks();
-    const libNoTeamPl = /North Quay/.test(text(mainHtml())) && !/data-act="catalog-import"/.test(mainHtml());
+    const libNoTeamPl = /North Quay/.test(text(mainHtml())) && !/data-act="desk-import"/.test(mainHtml());
     P.setLang("en");
     P.S.tpOpen = "";
 
@@ -2055,14 +2068,13 @@ async function main(argv) {
       cover("team", { teamWant: "new" });
       Q.S.desks = JSON.parse(JSON.stringify(facts()));
       cover("team", { teamWant: "handover" });
-      /* The Licence cover's way to a seat, the door's Sign in, stands only where no newer file does. */
-      cover("licence", { lic: { licence: { status: "none" }, signIn: ["microsoft"], signinMoved: true } });
+      cover("licence", { lic: { licence: { status: "none" }, signIn: ["microsoft"], works: true } });
       cover(null);
       views.forEach((v) => (String(v).match(/data-act="[\w-]+"/g) || []).map((m) => m.slice(10, -1)).forEach((a) => acts.push(a)));
       Q.S.cover = "team"; Q.S.teamWant = "new";
       Q.run({ getAttribute: (k) => (k === "data-act" ? "do-team-new" : null) });
       await new Promise((r) => setTimeout(r, 0));
-      return { views, acts, shellAsked, said: h.node("#said").textContent, fields: views.join("").indexOf("data-lic-signin") >= 0 };
+      return { views, acts, shellAsked, said: h.node("#said").textContent };
     };
     const off = await paintAll(null), on = await paintAll({ format: 2, version: "2.3.0", said: {} });
     const missing = HELD_ACTS.filter((a) => off.acts.indexOf(a) < 0), shown = HELD_ACTS.filter((a) => on.acts.indexOf(a) >= 0);
@@ -2070,7 +2082,8 @@ async function main(argv) {
       && text(v).indexOf(LINE) < 0).length;
     process.stdout.write("       held acts the control did not show: " + JSON.stringify(missing) + "; shown under a newer file: "
       + JSON.stringify(shown) + "; views without the line: " + lined + "; the press asked the shell " + on.shellAsked + " time(s)\n");
-    return missing.length === 0 && shown.length === 0 && lined === 0 && off.fields && !on.fields
+    return missing.length === 0 && shown.length === 0 && lined === 0
+      /* MOVED: was also the Licence cover's own way in, gone since a signed-out Studio shows its door alone. */
       /* MOVED (B1b): was also on.acts.indexOf("key-backup") >= 0, the backup copy that only copied out and stayed; it went. */
       && on.shellAsked === 0 && on.said === LINE && off.shellAsked === 1;
   };
@@ -2085,7 +2098,7 @@ async function main(argv) {
     const k = crypto.createPublicKey(priv).export({ type: "spki", format: "der" }).subarray(-32).toString("hex");
     return { id: "k-" + crypto.createHash("sha256").update(Buffer.from(k, "hex")).digest("hex").slice(0, 16), key: k, priv };
   };
-  const [DA, DB, DC, DD] = [pairOf5(0x51), pairOf5(0x52), pairOf5(0x53), pairOf5(0x54)];
+  const [DA, DB, DC, DD, DE] = [pairOf5(0x51), pairOf5(0x52), pairOf5(0x53), pairOf5(0x54), pairOf5(0x55)];
   const p5 = fresh("p5"), p5share = path.join(p5, "share");
   fs.mkdirSync(p5share, { recursive: true });
   const p5dir = (await S.newProject(path.join(p5, "projects"), "Versions", [{ code: "en", name: "English" }])).dir;
@@ -2093,22 +2106,24 @@ async function main(argv) {
   const p5key = path.join(p5, "lead-key.json");
   fs.writeFileSync(p5key, JSON.stringify(await makeKeyFile({ passphrase: PASS }), null, 1) + "\n");
   const p5lead = readJson(p5key);
-  let p5team = T.newTeam({ catalogs: [readJson(path.join(p5dir, "draft.json")).id], lead: { keyId: p5lead.keyId, public: p5lead.public } });
-  for (const [d5, n5] of [[DA, "Up to date"], [DB, "Forged"], [DC, "Older"], [DD, "Silent"]])
+  let p5team = T.withChannel(T.newTeam({ catalogs: [readJson(path.join(p5dir, "draft.json")).id], lead: { keyId: p5lead.keyId, public: p5lead.public } }), ON_RELAY, EMPTY_RING);
+  for (const [d5, n5] of [[DA, "Up to date"], [DB, "Forged"], [DC, "Older"], [DD, "Silent"], [DE, "Elsewhere"]])
     p5team = T.withDesk(p5team, { id: d5.id, key: d5.key, box: crypto.randomBytes(32).toString("hex") }, n5);
   const p5wrote = (await T.writeTeam(p5share, p5team, { key: p5key, passphrase: PASS })).team;
   const StatsE = (await import("../src/engine.mjs")).statsRules();
-  const answer5 = (desk, engine, by) => {
+  const answer5 = (desk, engine, by, team) => {
     const body = { format: 1, kind: "etiuda-statistics", desk: desk.id, engine, period: { from: "2026-10-01", to: "2026-10-31" },
       sync: "2026-10-31 09:00", cards: [], intents: [], misses: 0, langs: {}, sig: { alg: "Ed25519", keyId: desk.id } };
     body.sig.value = crypto.sign(null, StatsE.statsAnswerSignedBytes(body), (by || desk).priv).toString("hex");
-    const env = StatsE.sealStatsLead(p5wrote.lead.box, p5wrote.id, p5wrote.lead.keyId, desk.id, JSON.stringify(body));
+    const env = StatsE.sealStatsLead(p5wrote.lead.box, team || p5wrote.id, p5wrote.lead.keyId, desk.id, JSON.stringify(body));
     fs.mkdirSync(path.join(p5share, "desks", desk.id), { recursive: true });
     fs.writeFileSync(path.join(p5share, "desks", desk.id, "stats.estat"), JSON.stringify(env, null, 1) + "\n");
   };
   answer5(DA, "2.0.0");
   answer5(DB, "2.0.0", DA);
   answer5(DC, "1.9.0");
+  /* Sealed to the same lead for another of their teams, and left in this team's folder: no version here. */
+  answer5(DE, "2.0.0", null, T.withChannel(T.newTeam({ catalogs: [], lead: { keyId: p5lead.keyId, public: p5lead.public } }), ON_RELAY, EMPTY_RING).id);
   const p5a = async (Sm) => {
     const f = await Sm.desksFor(p5dir, p5key, { passphrase: PASS });
     const by = {};
@@ -2117,11 +2132,11 @@ async function main(argv) {
     process.stdout.write("       versions " + JSON.stringify(Object.keys(by).map((k) => [k, by[k].version, by[k].below])) + "\n");
     return f.minEngine === "2.0.0" && by["Up to date"] && by["Up to date"].version === "2.0.0" && by["Up to date"].below === false
       && by.Forged && by.Forged.version === "" && by.Older && by.Older.version === "1.9.0" && by.Older.below === true
-      && by.Silent && by.Silent.version === "" && by.Silent.below === false
+      && by.Silent && by.Silent.version === "" && by.Silent.below === false && by.Elsewhere && by.Elsewhere.version === ""
       && ((shut.team && shut.team.roster) || []).every((r) => r.version === "");
   };
   await leg("p5a the Desks screen's read gives each member the Etiuda version its own signed statistics answer reports, none for an"
-    + " answer another desk's key signed or no answer, marks a desk below the next edition's minEngine, and reads nothing without"
+    + " answer another desk's key signed, one sealed for another team or no answer, marks a desk below the next edition's minEngine, and reads nothing without"
     + " the lead's secret (red where a version is not read, or is taken from an answer the desk did not sign)", async () => p5a(S));
 
   const p5b = async (src) => {
@@ -2137,8 +2152,8 @@ async function main(argv) {
     /* MOVED 2026-12-02 (rows that open): was "the Desks table has a column for each member's Etiuda version, the version where the desk
        reported one and not reported yet where it has not"; the version is a fact of the opened row, and only where the desk reported one. */
     const en = await paint5("en", "d:" + DA.id), pl = await paint5("pl", "d:" + DA.id), silent = await paint5("en", "d:" + DD.id);
-    return text(en).indexOf("Etiuda 2.0.0") >= 0 && text(pl).indexOf("Etiuda 2.0.0") >= 0 && /Członkowie zespołu/.test(text(pl))
-      && !/Etiuda \d/.test(text(silent).replace(/Etiuda Studio/g, "")) && /data-tp-part="d:k-/.test(silent);
+    return text(en).indexOf("Etiuda Desk 2.0.0") >= 0 && text(pl).indexOf("Etiuda Desk 2.0.0") >= 0 && /Członkowie zespołu/.test(text(pl))
+      && !/Etiuda( Desk)? \d/.test(text(silent).replace(/Etiuda Studio/g, "")) && /data-tp-part="d:k-/.test(silent);
   };
   await leg("p5b an opened row says the member's Etiuda version where the desk reported one and no version where it has not, in English and in"
     + " Polish (red where the version is not there)", async () => p5b(source));
@@ -2156,6 +2171,7 @@ async function main(argv) {
     ["u2p", "ui/app.js", "u2-hold-licence", async (c) => !(await u2h(uiSources(c)))],
     ...SHELL_U2_PLANTS,
     ["p5p", "src/studio.mjs", "p5-version-genuine", async (c) => !(await p5a(await import(pathToFileURL(path.join(c, "src", "studio.mjs")).href)))],
+    ["p5p", "src/studio.mjs", "p5-version-team", async (c) => !(await p5a(await import(pathToFileURL(path.join(c, "src", "studio.mjs")).href)))],
     ["p5p", "src/studio.mjs", "p5-version-row", async (c) => !(await p5a(await import(pathToFileURL(path.join(c, "src", "studio.mjs")).href)))],
     ["p5p", "ui/app.js", "p5-page-version", async (c) => !(await p5b(uiSources(c)))],
   ];
@@ -2170,6 +2186,7 @@ async function main(argv) {
     "u2-hold-act": () => "",
     "u2-hold-licence": (l) => l.replace("(newerStands() ?", "(false ?"),
     "p5-version-genuine": () => "",
+    "p5-version-team": (l) => l.replace(" || doc.team !== String(team.id)", ""),
     "p5-version-row": (l) => l.replace(/version: [^/]*,/, "version: \"\","),
     "p5-page-version": (l) => l.replace("if (top.r.version)", "if (false)"),
   }, SHELL_U2_REMOVE);

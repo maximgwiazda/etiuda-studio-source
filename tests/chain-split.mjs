@@ -44,6 +44,8 @@ const TESTS = path.join(ROOT, "tests");
 
 /* Not gates of either chain. A name that a chain reaches, or a name with no file, is stale. */
 const HELPERS = {
+  "tests/ai-shell-section.mjs": "shell/main.js's AI section run as it stands for tests/ai-surfaces.mjs and tests/ai-line.mjs, not a gate",
+  "tests/cache-drop.mjs": "the one require.cache drop the shell-loading harnesses share, not a gate (its leg is tests/esm-link-drop.mjs)",
   "tests/card-life-fixture.mjs": "the project the card-life legs build, not a gate",
   "tests/crash-guard.cjs": "the uncaught exception guard loaded into Electron main process, not a gate",
   "tests/debug-port.mjs": "the port the door connects on, not a gate",
@@ -61,8 +63,9 @@ const HELPERS = {
   "tests/linux-studio.mjs": "machine gate for an installed build on a Linux display, not in either chain",
   "tests/off-windows.mjs": "the notice launch-door holds; not a gate of either chain",
   "tests/off-windows.cjs": "the stand-aside decision the Windows-only legs call, not a gate (its leg is tests/off-windows-selftest.mjs)",
-  "tests/older-folder-team.mjs": "the team an older Studio kept for a shared folder, written by the fixture for the legs that still read one, not a gate",
+  "tests/relay-team.mjs": "a team on the relay standing at a place a leg names, written by the fixture for the legs that need one, not a gate",
   "tests/page-stand-in.mjs": "the page stand-in the node legs load, not a gate",
+  "tests/practice-copy.mjs": "the pinned sample made as the engine will ship it (the marks, the next replies), which the practice and tour legs land, not a gate",
   "tests/plant-copy.mjs": "the scratch-copy plants phase the fd legs' suites call, each child running one leg, not a gate",
   "tests/engine-text.mjs": "the pinned engine's text modules copied beside a package.json that says module and loaded in bare node, which card-window-desk and variables-page call, not a gate",
   "tests/plain-publish.mjs": "the helper a leg uses to publish a catalog whose own place is a plain folder (publishProject takes no folder), not a gate",
@@ -81,6 +84,7 @@ const HELPERS = {
   "tests/screen-walk.mjs": "a walk of a page the caller already opened, not a gate",
   "tests/win-proxy-oracle.mjs": "the pinned win-proxy.cjs answered from planted reg text, which settings-screen 0b imports, not a gate",
   "tests/shell-door.mjs": "the door the window legs call, not a gate",
+  "tests/tour-world.mjs": "headless Chrome on the page over a scratch folder of catalogs and the practice catalog, answered by Studio's own verbs, which the tour legs run in, not a gate",
   "tests/shipped-sample.mjs": "the pinned sample the import legs read, not a gate",
   "tests/source-text.mjs": "the comment scanner the text legs share, not a gate",
   "tests/stub-model.mjs": "the child import-model spawns, not a gate",

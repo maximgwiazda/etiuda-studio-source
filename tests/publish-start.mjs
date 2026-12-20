@@ -18,7 +18,7 @@
  *        folder pick in the other project does not open Publish.
  *   fd4  In evaluation with no relay licence and a provider offered, the relay's team cover offers signing in (the
  *        first-day review, F4; board 980, stage 4): its sentence and the door's Sign in, which opens the door and sends nothing;
- *        a licensed Studio, the shared folder, and a Studio with no provider offered press Seal as before; Publish's place
+ *        a licensed Studio, and a Studio with no provider offered press Seal as before; Publish's place
  *        choice offers it too. Its plants run in a scratch copy (tests/plant-copy.mjs), after the in-place plants below.
  *
  * Each plant: line in ui/app.js is removed here. The leg it guards goes red, and the file is put
@@ -141,11 +141,19 @@ LEGS.ps2 = async () => {
   /* MOVED (the chief of staff's mend: one lede, no tail): was "Once a team is made, publishing comes back to this step." after the first sentence. */
   const says = html.indexOf("Test Project is not assigned to a team") >= 0 && html.indexOf(">Publishing sends a catalog to a team.</p>") >= 0;
   const offers = /data-act="pr-team-new"/.test(html) && !/pr-team-add/.test(html) && /data-act="cover-close"/.test(html);
-  const noPlan = P.S.plan === null && !called(calls, "publishPlan") && !called(calls, "desks");
+  /* moved: the step lists what is in the draft under "In the draft" (ui/app.js prDraftHtml, from the plan read at the press), so the
+     plan is read and held for this catalog, and no roster is, there being no team (was: no plan read and S.plan null) */
+  const readsDraft = called(calls, "publishPlan") && !called(calls, "desks") && !!P.S.plan && P.S.plan.dir === P.S.open.dir
+    && (P.S.plan.strip && P.S.plan.strip.groups && P.S.plan.strip.groups.length ? /data-pr-draft/.test(html) : true);
   const stays = P.S.screen === "project" && P.S.cover === "pr-noteam";
-  check(says && offers && noPlan && stays,
+  /* the way to a team from a catalog with none is this step: the catalog's own left menu holds no row leading to Team (it had "no team yet") */
+  P.paintRail();
+  const rail = loaded.node("#rail").innerHTML;
+  const noRailRow = />Review</.test(rail) && />Archive</.test(rail) && !/data-act="to-team"/.test(rail) && !/no team yet/.test(rail);
+  check(noRailRow, "ps2a a catalog with no team has no row in its left menu leading to Team; Publish's step (ps2) is its way to one");
+  check(says && offers && readsDraft && stays,
     "ps2 Publish on a catalog with no team stays the publish step: it names the catalog, says publishing sends a catalog to a team, offers Make a team,"
-    + " asks for no plan and leaves the screen: says=" + says + " offers=" + offers + " noPlan=" + noPlan + " stays=" + stays);
+    + " reads the draft's changes but no team's roster, and leaves the screen: says=" + says + " offers=" + offers + " readsDraft=" + readsDraft + " stays=" + stays);
 
   const pl = pageOf(makeApi([]), "pl");
   pl.page.S.open = mockProject(null);
@@ -232,17 +240,14 @@ LEGS.ps5 = async () => {
     return orig(sel);
   };
   const TOUR = P.__get("TOUR");
-  const step = TOUR.find((s) => s.key === "publish");
-  const src = step ? Function.prototype.toString.call(step.sel) : "";
+  const step = TOUR.find((s) => s.id === "publish");
+  const src = step ? Function.prototype.toString.call(step.ring) : "";
   check(!!step && src.indexOf("#discPublish") >= 0,
     "ps5 the tour's Publish step points at #discPublish");
-  const target = step ? step.sel() : null;
-  check(target !== null,
-    "ps5 the tour's Publish step finds its target on a project with no place: " + (target ? "found" : "null"));
+  /* Where its target is found on the live page, and what the step does, is tests/tour-walk.mjs's. */
 };
 
-/* nf1. THE OWNER'S RULING OF 2026-11-17 19:02 ("Agreed, let's remove it."): no screen offers to make a team that meets in a shared
-   folder. nf1 is Overview's empty state: it offers Make a team, which makes a team on the relay, and no shared folder. Moved 2026-11-29
+/* nf1 is Overview's empty state: it offers Make a team, which makes a team on the relay, and no other way. Moved 2026-11-29
    with the canvas; was: "the map draws the relay as its one channel" (its fold, its three curves and its two desks). */
 LEGS.nf1 = async () => {
   const seen = {};
@@ -259,7 +264,7 @@ LEGS.nf1 = async () => {
   const bad = [];
   for (const l of Object.keys(seen)) for (const k of Object.keys(seen[l])) if (seen[l][k] !== true) bad.push(l + " " + k);
   check(bad.length === 0,
-    "nf1 Overview's empty state offers Make a team and no shared folder, in both languages: "
+    "nf1 Overview's empty state offers Make a team and no other way, in both languages: "
     + (bad.length ? "failing " + JSON.stringify(bad) : "every part holds"));
 };
 

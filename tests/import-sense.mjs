@@ -409,7 +409,7 @@ async function main(argv) {
    * column for most of what that card holds. What the file does not carry must be left as it is:
    * the queue offered to empty every such field, and Accept all took it. */
   const RICH = [["id", "Category", "Title_en", "Title_pl", "Body_en", "Body_pl", "Note_en",
-                 "Intents", "Keywords"],
+                 "Scenarios", "Keywords"],
     ["back-in-stock", "orders", "Back in stock", "Znowu dostępne", "It is back on the shelf.",
      "Znowu jest na półce.", "Check the storeroom first.", "restock", "restock shelf"],
     ["order-shipped", "orders", "Order shipped", "Wysłane", EN[0][1], PL[0][1], "", "", ""]];
@@ -579,6 +579,17 @@ async function main(argv) {
   check(withCat.catalog.cards[0].id.indexOf(EN[0][2]) >= 0,
     "13e CONTROL: with a category column the category still leads the minted id: "
     + withCat.catalog.cards[0].id);
+
+  /* 13f a row with no id of its own is minted one from its category and title; where the catalog it lands in already holds that
+     id and every row is meant as a new reply, it takes a fresh one, as a row carrying that id does. */
+  const held = new Set(withCat.catalog.cards.slice(0, 2).map(c => c.id));
+  let made = 0;
+  const asNew = await importCsv({ text: csv([HEAD, ...EN], ","), taken: held, fresh: () => "c-fresh-" + (++made) });
+  const asNewIds = asNew.catalog.cards.map(c => c.id);
+  check(asNewIds.slice(0, 2).join() === "c-fresh-1,c-fresh-2" && asNewIds.slice(2).join() === withCat.catalog.cards.slice(2).map(c => c.id).join()
+        && asNewIds.every(id => !held.has(id)),
+    "13f a row whose minted id is a card the catalog holds takes a fresh id when every row is a new reply, and the others keep theirs: "
+    + JSON.stringify(asNewIds));
 
   if (!argv.includes("--keep")) dropScratch(SCRATCH, "import-sense");
   process.stdout.write("import-sense: " + asserted + " assertion(s), " + failed

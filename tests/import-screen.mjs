@@ -194,7 +194,7 @@ function importLandedHeld(panes) {
 }
 function importPreviewHeld(rows, panes) {
   const missing = [];
-  if (!(panes || []).some(p => /The first of the 23 cards/.test(p))) missing.push("The first of the 23 cards");
+  if (!(panes || []).some(p => /The first of the 23 replies/.test(p))) missing.push("The first of the 23 replies");
   if ((rows || 0) < 10) missing.push("preview rows under 10");
   return { ok: missing.length === 0, missing };
 }
@@ -377,8 +377,8 @@ async function main(argv) {
       "3b with the canvas's panes and the table under them"
       + (landed3.missing.length ? ", missing " + landed3.missing.join(", ") : "")
       + ": " + JSON.stringify(cover3.panes));
-    check(/23 cards/.test(cover3.text) && /6 categories/.test(cover3.text)
-      && /4 intents/.test(cover3.text),
+    check(/23 replies/.test(cover3.text) && /6 categories/.test(cover3.text)
+      && /4 scenarios/.test(cover3.text),
       "3c naming what came in, by the importer's own counts");
     const preview3 = importPreviewHeld(cover3.rows, cover3.panes);
     check(preview3.ok,
@@ -545,7 +545,7 @@ async function main(argv) {
       foot: Array.from(document.querySelectorAll("#foot button")).map(e => e.textContent),
     })`));
     check(step1.on.join("") === "Into this catalog" && step1.target === "Catalog: axle-screen"
-      && /arrives in Proposals/.test(step1.note),
+      && /arrives in Review/.test(step1.note),
       "6b the first step opens on Into this catalog, names the project by its own name under the label Catalog: (MOVED, old: the bare name) and says"
       + " what will happen: " + JSON.stringify(step1.note));
     await settleOn(w.page, 'Array.from(document.querySelectorAll("#foot button")).some(f => /Go through them/.test(f.textContent))', { bound: 30000 });
@@ -557,7 +557,7 @@ async function main(argv) {
        alone. */
     /* Moved with the middle step, old: "the third step and the foot of the second follow the answer"; new: the second step and
        the foot of the first cover. */
-    check(step1.steps[1] === "2Send it to Proposals" && step1.steps.length === 2
+    check(step1.steps[1] === "2Send it to Review" && step1.steps.length === 2
       && !foot2.some(f => /^Accept all/.test(f.replace(/\s+/g, " ").trim())) && foot2.some(f => /Go through them/.test(f))
       && !foot2.some(f => /^Next|^Back/.test(f)),
       "6c and the second step and the foot of the first cover follow the answer rather than promising"
@@ -1403,12 +1403,12 @@ async function main(argv) {
     const wantTitlePl = plOfFrame(tableFrame("share one title in one category"), { TWIN: "card-02", OF: "card-01" });
     check(fullText.indexOf(wantTitlePl) >= 0,
       "9r on a Polish cover same-title rows show the copywriter's words for title in one category: "
-      + noteOn("karty card-02", "card-02", wantTitlePl));
+      + noteOn("odpowiedzi card-02", "card-02", wantTitlePl));
 
     const wantBodyPl = plOfFrame(tableFrame("has the same text as {OF}"), { TWIN: "card-04", OF: "card-03" });
     check(fullText.indexOf(wantBodyPl) >= 0,
       "9s on a Polish cover same-text rows show the copywriter's words for same body text: "
-      + noteOn("karta card-04", "card-04", wantBodyPl));
+      + noteOn("odpowiedź card-04", "card-04", wantBodyPl));
 
     check(!/collide|koliduj/i.test(fullText) && fullText.indexOf("nie przyjmuje katalogu") < 0,
       "9t on a Polish cover no screen shows collide for these rows: "

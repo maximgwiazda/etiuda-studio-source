@@ -157,7 +157,7 @@ function pageOver(root, uiLang, file, reverts) {
     projects: () => wire(S.listProjects(root)),
     proposals: (d) => wire(S.listProposals(d)),
     proposalOpen: (d, f, l) => wire(S.openProposal(d, f, { lang: l })),
-    proposalDecide: (d, f, dec, from, note) => wire(S.decideProposal(d, f, dec, from, note)),
+    proposalDecide: (d, f, dec, from, note, seen) => wire(S.decideProposal(d, f, dec, from, note, { seen })),
     /* A press is recorded as the page sends it: a CSV import carries no reworded passage for the real verb to put back. */
     proposalRevert: async (d, f, r) => {
       if (reverts) reverts.push({ file: f, reverts: r });

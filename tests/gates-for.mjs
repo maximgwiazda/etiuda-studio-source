@@ -21,7 +21,7 @@ const ROOT = path.resolve(HERE, "..");
 const TOOL = path.join(ROOT, "tools", "gates-for.mjs");
 /* 24 legs as before, plus one check per relay-studio plant edge (255: A4's Studio half added seven, and the test architect's
    990437b4 retired the moved-line plant s3c-note; 260: the door-finding's rsDoorSvc added five), five hand controls (gf26 to
-   gf30), the alias parts (gf31), and studio-edges' four (gf32 to gf35; gf36 went with tests/folder-mirror-studio.mjs, A-S5). */
+   gf30), the alias parts (gf31), and studio-edges' four (gf32 to gf35). */
 /* THE FLOOR MOVES WITH THE PLANTS: 34 fixed checks (24 legs, gf26 to gf35 and the hand controls) and one gf25 per relay-studio plant edge,
    counted from tests/relay-studio.mjs by the very pattern gf25 walks, so a branch that adds or retires a plant no longer stops a fold
    (it stopped folds 64 and 65 at 319 and 320). A count of edges under 200 is a broken read, not a retirement, and is red (gf37). */

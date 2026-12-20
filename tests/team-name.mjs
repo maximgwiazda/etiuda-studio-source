@@ -21,22 +21,24 @@
  * tn6  the page names a team by its name wherever it names one (the Team screen's tab, the Overview), else by its catalogs as before;
  *      Make a team asks nothing and its press sends no name; Polish has every new word
  * tn7  the Team screen offers Rename this team, whose cover holds the name now and whose press sends what was typed to teamRename
- * tn11 A TEAM NEVER RENAMED SHOWS THE DEFAULT IN THE UI LANGUAGE: a team this Studio leads with no name is "[First name]'s team" in
- *      English and "Zespół [first name in the genitive]" in Polish, the plain spelling given its Polish letters by the pinned engine's
- *      genitive (Stanislaw gives "Zespół Stanisława"), on the Team screen's head and the Overview, the first name taken from the
- *      signed-in account ("Family, Given" read as Given); a request's toast names it the same way in the shell's language, from the
+ * tn11 A TEAM NEVER RENAMED SHOWS THE DEFAULT IN THE UI LANGUAGE: a team this Studio leads with no name is "[Full name]'s team" in
+ *      English and "Zespół: [full name]" in Polish, on the Team screen's head and the Overview, the name taken from the
+ *      signed-in account ("Family, Given" turned round); a request's toast names it the same way in the shell's language, from the
  *      account the shell keeps; with no name on the account the team is named by its catalogs as before
  * tn12 A RENAMED TEAM KEEPS WHAT WAS TYPED: a team with a name shows it as typed in English and in Polish, never the default; Rename on
  *      a team with none offers the default as the field's placeholder with the field empty, and its press sends exactly what was typed
- * tn14 AFTER "ZESPÓŁ" A DEFAULT NAME IS THE GENITIVE ALONE: in Polish, a team on its default name put straight after a form of
- *      "zespół" is its first name in the genitive alone ("Trafia do zespołu Stanisława", "Rozwiązać zespół Stanisława?", "Zespół
- *      Stanisława ma nowego lidera"), the letterless "Stanislaw" given its Polish letters; a label after a colon keeps the whole default
- *      ("Zespół bez lidera: Zespół Stanisława"); a renamed team keeps its whole typed name; English always says the whole name
+ * tn14 INSIDE A POLISH SENTENCE A DEFAULT NAME IS THE LEADER'S NAME ALONE in quotation marks ("Rozwiązać zespół „Stanislaw Nowak”?"), after
+ *      a colon too; it stands whole where it opens a label; a renamed team keeps its typed name; English always says the whole name
  * tn13 A TEAM WITH A STORED NAME IS UNCHANGED: beside a team never renamed, a team whose file names it shows that name in the head's
  *      menu and on the Overview, in either language; a team led by another key with no name is named by its catalogs, never by this
  *      Studio's account
+ * tn17 THE NAME TOLD TO THE LICENCE SERVICE: the one the leader gave, and none for a team with none or on a default for its leader.
+ * tn16 A STORED DEFAULT COUNTS AS NO NAME: src/team-default.mjs isDefaultTeamName knows the default for the team's leader in either
+ *      language, in today's form ("[Full name]'s team", "Zespół: [full name]") and the older one from the first name; a typed name,
+ *      another person's default and a team with no leader are none
  */
 import "./reg-stand-on.mjs";
+import { ON_RELAY, EMPTY_RING } from "./relay-team.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
@@ -49,7 +51,8 @@ import * as Relay from "../src/relay.mjs";
 import * as Studio from "../src/studio.mjs";
 import * as Engine from "../src/engine.mjs";
 import { clearScratch } from "./scratch.mjs";
-import { seatEnv } from "./seated.mjs";
+import { seatEnv, keyConfirmed } from "./seated.mjs";
+import { cacheMark, dropSince } from "./cache-drop.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
@@ -118,7 +121,7 @@ const refusedAs = (fn, frame, vars) => { try { fn(); return "not refused"; } cat
 
 await leg("tn1", async () => {
   const w = await world("tn1"), k = teamKit(w);
-  const t = Team.newTeam({ id: k.teamId, catalogs: [], lead: { keyId: w.keyDoc.keyId, public: w.keyDoc.public }, name: "Zespół Łódź" });
+  const t = Team.withChannel(Team.newTeam({ id: k.teamId, catalogs: [], lead: { keyId: w.keyDoc.keyId, public: w.keyDoc.public }, name: "Zespół Łódź" }), ON_RELAY, EMPTY_RING);
   const dir = path.join(w.ud, "folder");
   fs.mkdirSync(dir, { recursive: true });
   await Team.writeTeam(dir, t, { key: w.keyPath, passphrase: PASS });
@@ -127,7 +130,7 @@ await leg("tn1", async () => {
      "blank"), and sixty astral characters beside a letter still are. It said: "tn1 newTeam with a name writes it, writeTeam signs it, the
      pinned engine reads the name and verifies the file, and 60 astral characters are a name", asking "\u{1F600}".repeat(60). */
   const astral = "A" + "\u{1F600}".repeat(59);
-  const sixty = Team.newTeam({ id: k.teamId, catalogs: [], lead: { keyId: w.keyDoc.keyId, public: w.keyDoc.public }, name: astral });
+  const sixty = Team.withChannel(Team.newTeam({ id: k.teamId, catalogs: [], lead: { keyId: w.keyDoc.keyId, public: w.keyDoc.public }, name: astral }), ON_RELAY, EMPTY_RING);
   const ok = t.name === "Zespół Łódź" && got.name === "Zespół Łódź" && got.valid && got.taken && sixty.name === astral;
   if (!ok) process.stderr.write("tn1 " + said(got) + NL);
   check(ok, "tn1 newTeam with a name writes it, writeTeam signs it, the pinned engine reads the name and verifies the file, and a letter with 59 astral characters is a name");
@@ -136,14 +139,14 @@ await leg("tn1", async () => {
 await leg("tn2", async () => {
   const w = await world("tn2"), k = teamKit(w);
   const lead = { keyId: w.keyDoc.keyId, public: w.keyDoc.public };
-  const held = (() => { const t = Team.newTeam({ id: k.teamId, catalogs: [], lead }); return t; })();
+  const held = (() => { const t = Team.withChannel(Team.newTeam({ id: k.teamId, catalogs: [], lead }), ON_RELAY, EMPTY_RING); return t; })();
   const wrong = [];
   for (const [name, frame, vars] of BAD) {
-    const a = refusedAs(() => Team.newTeam({ id: k.teamId, catalogs: [], lead, name }), frame, vars);
+    const a = refusedAs(() => Team.withChannel(Team.newTeam({ id: k.teamId, catalogs: [], lead, name }), ON_RELAY, EMPTY_RING), frame, vars);
     const b = refusedAs(() => Team.withName(held, name), frame, vars);
     if (a || b) wrong.push(said(name).slice(0, 30) + ": newTeam " + (a || "ok") + ", withName " + (b || "ok"));
   }
-  const unnamed = Team.newTeam({ id: k.teamId, catalogs: [], lead });
+  const unnamed = Team.withChannel(Team.newTeam({ id: k.teamId, catalogs: [], lead }), ON_RELAY, EMPTY_RING);
   const ok = !wrong.length && !("name" in unnamed);
   if (!ok) process.stderr.write("tn2 " + wrong.join("; ") + NL);
   check(ok, "tn2 each bound is refused at write by newTeam and withName in its own sentence (empty, 61 characters, a line break, a control, a bidirectional, invisible or filler character, stray spaces, a third accent on one letter or one standing alone, no letter or digit, not text), and a team made with no name carries none");
@@ -213,8 +216,8 @@ async function loadShell(ud, thread, more) {
   const was = {};
   Object.assign(env, await seatEnv(ud, true, (more || {})), (more || {}));
   for (const key of Object.keys(env)) { was[key] = process.env[key]; process.env[key] = env[key]; }
-  const load = Module._load, before = new Set(Object.keys(nodeRequire.cache));
-  const dropCache = () => { delete nodeRequire.cache[main]; for (const key of Object.keys(nodeRequire.cache)) if (!before.has(key)) delete nodeRequire.cache[key]; };
+  const load = Module._load, before = cacheMark();
+  const dropCache = () => dropSince(before, main);
   Module._load = function (req) {
     if (req === "electron") return electron;
     if (req === "node:child_process" || req === "child_process") return cp;
@@ -227,7 +230,7 @@ async function loadShell(ud, thread, more) {
     const shell = nodeRequire(main);
     const event = { senderFrame: { parent: null, url: pathToFileURL(ui).href }, sender: got.windows[0] && got.windows[0].webContents };
     return { shell, has: (ch) => typeof got.handlers[ch] === "function",
-      ask: async (ch, ...a) => { const fn = got.handlers[ch]; if (!fn) throw new Error("no handler for " + ch); return fn(event, ...a); },
+      ask: async (ch, ...a) => { const fn = got.handlers[ch]; if (!fn) throw new Error("no handler for " + ch); keyConfirmed(shell, ch); return fn(event, ...a); },
       done: async () => { try { if (shell.endRelay) await Promise.race([shell.endRelay(), new Promise((r) => setTimeout(r, 3000))]); } catch { /* exit stops it */ } restore(); } };
   } catch (err) { restore(); throw err; }
 }
@@ -423,58 +426,59 @@ await leg("tn10", async () => {
 
 // ---- the default name ----------------------------------------------------------------------------------------------------------
 const ACCOUNT = { accountName: "Stanislaw Nowak" };
-const PL_VARS = { plGenitive: Engine.polishRules().plGenitive };
 const headOf = (h) => textOf((/<div class="tp-head"><h1>([\s\S]*?)<\/h1>/.exec(h.main()) || [, ""])[1]).trim();
 async function overviewOf(h) {
   h.P.S.projects = [{ dir: "C:\\catalogs\\Lantern", id: "c-lantern", name: "Lantern", counts: { cards: 1 }, rev: 1 }];
   h.P.S.home = "overview"; h.P.paintProjects();
   return textOf(h.main()).replace(/\s+/g, " ");
 }
-/* A request's toast as the shell shows it (src/waiting.mjs checkWaiting), for a team with no name, from a first name and the engine's genitive. */
-async function toastTitle(lang, firstName) {
+/* A request's toast as the shell shows it (src/waiting.mjs checkWaiting), for a team with no name, from the leader's full name. */
+async function toastTitle(lang, leadName, stored) {
   const W = await import("../src/waiting.mjs");
   const shown = [];
   class Note { constructor(o) { this.opts = o; shown.push(this); } on() { return this; } show() {} }
   await W.checkWaiting({ electron: { app: { setAppUserModelId() {} }, Notification: Note }, projects: [{ dir: "/catalogs/lantern", name: "Lantern" }],
-    listProposals: async () => ({ proposals: [] }), desksFor: async () => ({ team: { id: TID, roster: [] }, requests: [{ id: "desk-req-1", name: "Ola", state: "asks" }] }),
+    listProposals: async () => ({ proposals: [] }), desksFor: async () => ({ team: Object.assign({ id: TID, roster: [] }, stored ? { name: stored } : {}), requests: [{ id: "desk-req-1", name: "Ola", state: "asks" }] }),
     licencePaused: false, store: { told: [] }, writeStore: () => {}, windowState: { isVisible: true, isMinimized: false, isFocused: false },
-    lang, firstName, genitive: (n) => Engine.polishRules().plGenitive(n) });
+    lang, leadName, genitive: (n) => Engine.polishRules().plGenitive(n) });
   return shown.length ? String(shown[0].opts.title) : "";
 }
 
 await leg("tn11", async () => {
   const out = {};
   const en = await homeTeam([teamRow("")], { lic: ACCOUNT });
-  out.enHead = headOf(en) === "Stanislaw's team";
-  out.enOverview = (await overviewOf(en)).indexOf("Stanislaw's team") >= 0;
-  const pl = await homeTeam([teamRow("")], { uiLang: "pl", lic: ACCOUNT, vars: PL_VARS });
-  out.plHead = headOf(pl) === "Zespół Stanisława";
-  out.plOverview = (await overviewOf(pl)).indexOf("Zespół Stanisława") >= 0 && !/Stanislaw's|Zespół Stanislaw\b/.test(textOf(pl.main()));
+  out.enHead = headOf(en) === "Stanislaw Nowak's team";
+  out.enOverview = (await overviewOf(en)).indexOf("Stanislaw Nowak's team") >= 0;
+  const pl = await homeTeam([teamRow("")], { uiLang: "pl", lic: ACCOUNT });
+  out.plHead = headOf(pl) === "Zespół: Stanislaw Nowak";
+  out.plOverview = (await overviewOf(pl)).indexOf("Zespół: Stanislaw Nowak") >= 0 && !/Nowak's|Stanisława/.test(textOf(pl.main()));
   const family = await homeTeam([teamRow("")], { lic: { accountName: "Nowak, Stanislaw" } });
-  out.familyFirst = headOf(family) === "Stanislaw's team";
+  out.familyFirst = headOf(family) === "Stanislaw Nowak's team";
   const none = await homeTeam([teamRow("")], { lic: {} });
   out.noAccount = headOf(none) === "Lantern";
   const shell = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
-  out.toastEn = (await toastTitle("en", "Stanislaw")) === "Ola requests to join Stanislaw's team";
-  /* MOVED (the copywriter's rule, tn14): was "do zespołu Zespół Stanisława"; after "zespołu" a default name is the genitive alone. */
-  out.toastPl = (await toastTitle("pl", "Stanislaw")) === "Prośba o dołączenie do zespołu Stanisława: Ola";
-  out.toastNone = (await toastTitle("en", "")) === "Ola requests to join " + TID;
-  out.shellHands = /firstName: accountFirstName\(\),/.test(shell) && /genitive: \(n\) => require\("\.\.\/src\/engine\.mjs"\)\.polishRules\(\)\.plGenitive\(n\)/.test(shell);
+  out.toastEn = (await toastTitle("en", "Nowak, Stanislaw")) === "Ola requests to join Stanislaw Nowak's team";
+  /* MOVED: was "do zespołu Stanisława"; a Polish sentence takes a default as the leader's name in quotation marks (tn14). */
+  out.toastPl = (await toastTitle("pl", "Stanislaw Nowak")) === "Prośba o dołączenie do zespołu „Stanislaw Nowak”: Ola";
+  out.toastNone = (await toastTitle("en", "")) === "Ola requests to join this team" && (await toastTitle("pl", "")) === "Prośba o dołączenie do tego zespołu: Ola";
+  /* A stored name that is a default for the leader, the older form included, is drawn as none given. */
+  out.toastOld = (await toastTitle("pl", "Stanislaw Nowak", "Zespół Stanisława")) === "Prośba o dołączenie do zespołu „Stanislaw Nowak”: Ola";
+  out.shellHands = /leadName: accountFullName\(\),/.test(shell) && /genitive: \(n\) => require\("\.\.\/src\/engine\.mjs"\)\.polishRules\(\)\.plGenitive\(n\)/.test(shell);
   const ok = Object.values(out).every((v) => v === true);
-  if (!ok) process.stderr.write("tn11 " + said(out) + " en=" + said(headOf(en)) + " pl=" + said(headOf(pl)) + " toast=" + said(await toastTitle("pl", "Stanislaw")) + NL);
-  check(ok, "tn11 a team never renamed is Stanislaw's team in English and Zespół Stanisława in Polish on the Team screen and the Overview, the first name the account's (Family, Given read as Given), and so in a request's toast in the shell's language; with no account name it keeps its catalogs' name");
+  if (!ok) process.stderr.write("tn11 " + said(out) + " en=" + said(headOf(en)) + " pl=" + said(headOf(pl)) + " toast=" + said(await toastTitle("pl", "Stanislaw Nowak")) + NL);
+  check(ok, "tn11 a team never renamed is Stanislaw Nowak's team in English and Zespół: Stanislaw Nowak in Polish on the Team screen and the Overview, the full name the account's (Family, Given turned round), and so in a request's toast in the shell's language; with no account name it keeps its catalogs' name");
 });
 
 await leg("tn12", async () => {
   const out = {};
   const en = await homeTeam([teamRow("Night shift")], { lic: ACCOUNT });
-  const pl = await homeTeam([teamRow("Night shift")], { uiLang: "pl", lic: ACCOUNT, vars: PL_VARS });
+  const pl = await homeTeam([teamRow("Night shift")], { uiLang: "pl", lic: ACCOUNT });
   out.en = headOf(en) === "Night shift" && !/Stanislaw/.test(textOf(en.main()));
   out.pl = headOf(pl) === "Night shift" && !/Stanisław|Stanislaw/.test(textOf(pl.main()));
   const r = await homeTeam([teamRow("")], { lic: ACCOUNT });
   await r.P.ACTS["team-rename"](); await wait();
   const cover = r.P.teamCoverHtml();
-  out.placeholder = /id="teamRenameName"[^>]*placeholder="Stanislaw&#39;s team"[^>]*value=""/.test(cover) || /id="teamRenameName"[^>]*placeholder="Stanislaw's team"[^>]*value=""/.test(cover);
+  out.placeholder = /id="teamRenameName"[^>]*placeholder="Stanislaw Nowak&#39;s team"[^>]*value=""/.test(cover) || /id="teamRenameName"[^>]*placeholder="Stanislaw Nowak's team"[^>]*value=""/.test(cover);
   r.home.node("#teamRenameName").value = "Nocna zmiana";
   await r.P.ACTS["do-team-rename"](); await wait(); await wait();
   out.sent = r.calls.some((c) => c[0] === "teamRename" && c[2] === "Nocna zmiana") && headOf(r) === "Nocna zmiana";
@@ -485,21 +489,22 @@ await leg("tn12", async () => {
 
 await leg("tn14", async () => {
   const out = {};
-  const pl = await homeTeam([teamRow("")], { uiLang: "pl", lic: ACCOUNT, vars: PL_VARS }), T = pl.P.T, name = pl.P.__get("teamName");
+  const pl = await homeTeam([teamRow("")], { uiLang: "pl", lic: ACCOUNT }), T = pl.P.T, name = pl.P.__get("teamName");
   const drawn = name(teamRow(""));
-  out.drawn = drawn === "Zespół Stanisława";
-  out.goes = T("Goes to {TEAM}", { TEAM: drawn }) === "Trafia do zespołu Stanisława";
-  out.end = T("End {TEAM}?", { TEAM: drawn }) === "Rozwiązać zespół Stanisława?";
-  out.leader = T("{TEAM} has a new team leader", { TEAM: drawn }) === "Zespół Stanisława ma nowego lidera";
-  out.colon = T("{TEAM} has no team leader", { TEAM: drawn }) === "Zespół bez lidera: Zespół Stanisława"
-    && T("Give {TEAM} a team leader", { TEAM: drawn }) === "Nowy lider dla zespołu: Zespół Stanisława";
+  out.drawn = drawn === "Zespół: Stanislaw Nowak";
+  out.goes = T("Moving to {TEAM}", { TEAM: drawn }) === "W trakcie przenoszenia do zespołu „Stanislaw Nowak”";
+  out.end = T("End {TEAM}?", { TEAM: drawn }) === "Rozwiązać zespół „Stanislaw Nowak”?";
+  out.leader = T("{TEAM} has a new team leader", { TEAM: drawn }) === "Zespół „Stanislaw Nowak” ma nowego lidera";
+  out.colon = T("{TEAM} has no team leader", { TEAM: drawn }) === "Zespół bez lidera: „Stanislaw Nowak”"
+    && T("Give {TEAM} a team leader", { TEAM: drawn }) === "Nowy lider dla zespołu: „Stanislaw Nowak”";
+  out.alone = T("{TEAM}. Computers: {N}. Computers with the new revision: {K}. Enter opens Team.", { TEAM: drawn, N: 1, K: 1 }).indexOf("Zespół: Stanislaw Nowak. ") === 0;
   const typed = name(teamRow("Nocna zmiana"));
-  out.renamed = T("Goes to {TEAM}", { TEAM: typed }) === "Trafia do zespołu Nocna zmiana" && T("End {TEAM}?", { TEAM: typed }) === "Rozwiązać zespół Nocna zmiana?";
+  out.renamed = T("Moving to {TEAM}", { TEAM: typed }) === "W trakcie przenoszenia do zespołu Nocna zmiana" && T("End {TEAM}?", { TEAM: typed }) === "Rozwiązać zespół Nocna zmiana?";
   const en = await homeTeam([teamRow("")], { lic: ACCOUNT });
-  out.english = en.P.T("Goes to {TEAM}", { TEAM: en.P.__get("teamName")(teamRow("")) }) === "Goes to Stanislaw's team";
+  out.english = en.P.T("Moving to {TEAM}", { TEAM: en.P.__get("teamName")(teamRow("")) }) === "Moving to Stanislaw Nowak's team";
   const ok = Object.values(out).every((v) => v === true);
-  if (!ok) process.stderr.write("tn14 " + said(out) + " goes=" + said(T("Goes to {TEAM}", { TEAM: drawn })) + NL);
-  check(ok, "tn14 in Polish a default name straight after a form of zespół is the genitive alone (do zespołu Stanisława, from the letterless Stanislaw), a colon label keeps the whole default, a renamed team its whole name, and English the whole name");
+  if (!ok) process.stderr.write("tn14 " + said(out) + " goes=" + said(T("Moving to {TEAM}", { TEAM: drawn })) + NL);
+  check(ok, "tn14 inside a Polish sentence, after a colon too, a default name is the leader's full name alone in quotation marks, and it stands whole where it opens a label; a renamed team keeps its typed name, and English the whole name");
 });
 
 await leg("tn13", async () => {
@@ -507,11 +512,11 @@ await leg("tn13", async () => {
   const OTHER = "t-fedcba9876543210";
   const named = teamRow("Customer care"), unnamed = Object.assign(teamRow(""), { id: OTHER, catalogs: [], projects: [] });
   for (const lang of ["en", "pl"]) {
-    const h = await homeTeam([named, unnamed], { uiLang: lang, lic: ACCOUNT, vars: PL_VARS });
+    const h = await homeTeam([named, unnamed], { uiLang: lang, lic: ACCOUNT });
     out[lang + "Head"] = headOf(h) === "Customer care";
     h.P.S.tpMenu = true; h.P.paint(); await wait();
     const menu = textOf((/data-tp-menu>([\s\S]*?)<\/div>/.exec(h.main()) || [, ""])[1]);
-    out[lang + "Menu"] = menu.indexOf("Customer care") >= 0 && menu.indexOf(lang === "pl" ? "Zespół Stanisława" : "Stanislaw's team") >= 0;
+    out[lang + "Menu"] = menu.indexOf("Customer care") >= 0 && menu.indexOf(lang === "pl" ? "Zespół: Stanislaw Nowak" : "Stanislaw Nowak's team") >= 0;
     out[lang + "Overview"] = (await overviewOf(h)).indexOf("Customer care") >= 0;
   }
   const elsewhere = await homeTeam([Object.assign(teamRow(""), { led: false })], { lic: ACCOUNT });
@@ -521,7 +526,36 @@ await leg("tn13", async () => {
   check(ok, "tn13 a team whose file names it shows that name in the head, its menu and the Overview in either language beside a team showing the default; a team led by another key with no name keeps its catalogs' name");
 });
 
+/* The genitive is the pinned engine's own, as the shell hands it. */
+await leg("tn16", async () => {
+  const { isDefaultTeamName } = await import("../src/team-default.mjs");
+  const gen = Engine.polishRules().plGenitive, who = "Stanislaw Nowak", out = {};
+  const is = (name, person) => isDefaultTeamName(name, person === undefined ? who : person, gen);
+  out.today = is("Stanislaw Nowak's team") && is("Zespół: Stanislaw Nowak");
+  out.older = is("Stanislaw's team") && is("Zespół Stanisława") && is("Zespół Stanislaw");
+  out.family = is("Stanislaw Nowak's team", "Nowak, Stanislaw") && is("Zespół: Stanislaw Nowak", "Nowak, Stanislaw") && is("Stanislaw's team", "Nowak, Stanislaw") && is("Zespół Stanisława", "Nowak, Stanislaw");
+  out.another = !is("Ada's team") && !is("Zespół Ady") && !is("Zespół: Ada Lovelace") && !is("Stanislaw Kowalski's team");
+  out.typed = !is("Night shift") && !is("Stanislaw") && !is("Zespół") && !is("Zespół Stanisława, nocny") && !is("");
+  out.nobody = !is("'s team", "") && !is("Zespół ", "") && !is("Zespół: ", null);
+  const ok = Object.values(out).every((v) => v === true);
+  if (!ok) process.stderr.write("tn16 " + said(out) + NL);
+  check(ok, "tn16 a stored name counts as none given where it is a default for the team's leader, in either language, in today's form or the older one from the first name; a typed name and another person's default do not");
+});
+
 /* Each plant is the line carrying its mark, replaced in a scratch copy; the copy's own run of the one leg must go red (tests/plant-copy.mjs). */
+await leg("tn17", async () => {
+  const told = (name, person) => Team.teamNameTold(name === undefined ? {} : { name }, person === undefined ? "Stanislaw Nowak" : person), out = {};
+  out.given = told("Night shift") === "Night shift" && told("Ada's team") === "Ada's team" && told("Night shift", null) === "Night shift";
+  out.none = told() === "" && Team.teamNameTold(null, "Stanislaw Nowak") === "" && told("two\nlines") === "";
+  out.default = ["Stanislaw Nowak's team", "Zespół: Stanislaw Nowak", "Stanislaw's team", "Zespół Stanisława"].every((n) => told(n) === "");
+  /* The shell gives it with every key it gives, read of the team's file and the account signed in. */
+  const pass = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8").split("async function teamKeysPass() {")[1].split("\n}\n")[0];
+  out.shell = pass.includes("name = T.teamNameTold(file, readServiceState().signinName)") && pass.includes(".slice(0, TEAM_KEY_REMOVED), name }") && pass.includes("was.same && was.name === name");
+  const ok = Object.values(out).every((v) => v === true);
+  if (!ok) process.stderr.write("tn17 " + said(out) + NL);
+  check(ok, "tn17 the licence service is given the name the leader gave a team, and none for a team with no name, a name past the rule or a default for its leader; the shell gives it with the team's key, again where only the name differs");
+});
+
 const PLANTS = [
   { mark: "team-name-refuse", leg: "tn2", rel: "src/team.mjs", line: "  return null;" },
   { mark: "new-team-name", leg: "tn2", rel: "src/team.mjs", line: "  ;" },
@@ -533,14 +567,13 @@ const PLANTS = [
   /* ui-new-name-field went with Make a team's cover. ui-new-name-sent RE-AIMED: was "API.teamNew()" sending nothing typed, now a name sent. */
   { mark: "ui-new-name-sent", leg: "tn6", rel: "ui/app.js", line: "      try { r = await API.teamNew(\"Team\"); } catch (e) { r = null; }" },
   { mark: "ui-team-default", leg: "tn11", rel: "ui/app.js", line: "    || \"\";" },
-  { mark: "ui-team-default-pl", leg: "tn11", rel: "ui/app.js", line: "    const full = T(\"{FIRST}'s team\", { FIRST: first });" },
-  { mark: "toast-team-default", leg: "tn11", rel: "src/waiting.mjs", line: "    const teamName = (facts && facts.team && facts.team.name)" },
-  { mark: "st-toast-first", leg: "tn11", rel: "shell/main.js", line: "    firstName: \"\"," },
+  { mark: "ui-team-default-pl", leg: "tn11", rel: "ui/app.js", line: "    const full = T(\"{PERSON}'s team\", { PERSON: firstNameOf(person) });" },
+  { mark: "toast-team-default", leg: "tn11", rel: "src/waiting.mjs", line: "    const teamName = named;" },
+  { mark: "st-toast-first", leg: "tn11", rel: "shell/main.js", line: "    leadName: \"\"," },
   { mark: "ui-team-own", leg: "tn13", rel: "ui/app.js", line: "  const teamOwnName = (t) => false" },
   { mark: "ui-rename-default", leg: "tn12", rel: "ui/app.js", line: "      const shown = \"\";" },
-  { mark: "team-zesp", leg: "tn14", rel: "ui/lang.js", line: "    return [s, vars];" },
+  { mark: "team-zesp", leg: "tn14", rel: "ui/lang.js", line: "  const teamSlot = (name) => name;" },
   { mark: "ui-team-zesp-said", leg: "tn14", rel: "ui/app.js", line: "    void full;" },
-  { mark: "toast-team-zesp", leg: "tn11", rel: "src/waiting.mjs", line: "  void text;" },
   { mark: "ui-rename-btn", leg: "tn7", rel: "ui/app.js", line: "          + \"\"" },
   { mark: "ui-rename-cover", leg: "tn7", rel: "ui/app.js", line: "        + \"</div>\";" },
 ];

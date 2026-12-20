@@ -16,8 +16,8 @@
  *   rd4  short labels carry the rev alone and the date in their title: the tab's chip, the open-projects list, the
  *        publish button (MOVED: "a place's caption says both in words" left with the places' overlay; rd8 holds the canvas)
  *   rd5  Statistics says the newest edition by its rev and date, in a sentence and beside its figure
- *   rd6  the publish cover's strip and archive line say each rev with its date, the next rev with the edition it will be
- *        stamped with
+ *   rd6  the publish cover's strip says each rev with its date, its dated stamp stands under the rev in small print, and
+ *        the next rev goes with the edition it will be stamped with
  *   rd7  the node half on a real archive (three publishes on a fixed clock): a desk's in-use row carries its rev and date,
  *        restoring from a rev that lacks the card is refused by the rev and date, the audit names every edition's rev and
  *        the rev a card has stood since, its pack's README and diff name both, the archive's notes name both, and a review
@@ -27,8 +27,8 @@
  *        receives" row carry the rev alone with its date in the title (rd8, MOVED: the places' overlay it read is gone; was "a
  *        place's caption and its label say the rev and its date (SP2, SP20)"); the review queue's rev cell and the
  *        proposal's "Revision" row (rd9); the audit screen's chooser, heading and unchanged row (rd10); both command lines'
- *        first line, the earlier edition by its rev (rd11); the publish cover's big desk map with the date beside each
- *        rev and the mini map without (rd12); Project Settings' Last published and the Archive table's Rev column first
+ *        first line, the earlier edition by its rev (rd11); the publish window's chip and the preview beside the form carry
+ *        the rev alone (rd12); Project Settings' Last published and the Archive table's Rev column first
  *        (rd13)
  *
  * Each check is planted red first, under a plant putting the old naming back: the child runs that one check against the
@@ -73,16 +73,9 @@ function page(lang) {
 
 async function checkRd1() {
   const en = page("en"), pl = page("pl");
-  /* edPlain is not on the stand-in's list; it is read through the Changes screen's heading, which says the published rev. */
-  const heading = (pg, rev, edition) => {
-    pg.P.S.open = { dir: "C:\\harbour", project: { rev, edition }, editions: [], name: "Harbour tide", draft: { cards: [] } };
-    pg.P.S.screen = "project"; pg.P.S.section = "changes"; pg.P.S.chg = { dir: "C:\\harbour", rev, list: [] };
-    pg.P.paintMain();
-    return textOf(pg.home.node("#main").innerHTML);
-  };
+  const heading = (pg, rev, edition) => flat(pg.P.__get("edPlain")(rev, edition));
   const a = heading(en, 15, "2026-10-15a"), b = heading(en, 15, ""), c = heading(pl, 15, "2026-10-15a");
-  const ok = a.includes("The draft is the same as rev 15 (2026-10-15a)") && b.includes("The draft is the same as rev 15")
-    && !b.includes("(") && c.includes("wersja 15 (2026-10-15a)");
+  const ok = a === "rev 15 (2026-10-15a)" && b === "rev 15" && c === flat(pl.T("rev {REV}", { REV: 15 })) + " (2026-10-15a)" && c !== a;
   if (!ok) return no("rd1", JSON.stringify({ a: a.slice(0, 120), b: b.slice(0, 120), c: c.slice(0, 120) }));
   return true;
 }
@@ -175,8 +168,8 @@ async function checkRd6() {
   let html = "";
   try { html = P.coverHtml(); } catch (e) { return no("rd6", "coverHtml threw " + (e && e.message)); }
   const t = textOf(html);
-  const ok = t.includes("1 card as in rev 14 (2026-10-15a)") && t.includes("2 cards go out in rev 15 (2026-10-16a)")
-    && t.includes("A copy of rev 15 (2026-10-16a) in the catalog's archive")
+  const ok = t.includes("1 reply as in rev 14 (2026-10-15a)") && t.includes("2 replies go out in rev 15 (2026-10-16a)")
+    && /<span class="stamp mono" data-stamp>2026-10-16a<\/span>/.test(html) && !/catalog's archive/.test(t)
     && /id="prGo" title="rev(?: |&nbsp;|\u00a0)15 \(2026-10-16a\)"/.test(html.split(NB).join(" "));
   if (!ok) return no("rd6", JSON.stringify({ text: t.slice(0, 600) }));
   return true;
@@ -217,7 +210,7 @@ async function checkRd7() {
   facts.retired = h.retiredIn === eds[2] && h.retiredRev === 3;
   let refused = null;
   try { await S.restoreText(dir, gate, eds[0]); } catch (e) { refused = e; }
-  facts.restore = !!refused && refused.said && refused.said.frame === "rev {R} holds no card {ID}, so there is no text in it to restore"
+  facts.restore = !!refused && refused.said && refused.said.frame === "rev {R} holds no reply {ID}, so there is no text in it to restore"
     && refused.said.vars.R === "1 (" + eds[0] + ")";
   /* the audit */
   const pack = await Audit.auditFor(dir, eds[1]);
@@ -247,7 +240,7 @@ async function checkRd7() {
   await publish(14);
   const same = fs.readFileSync(path.join(dir, "archive", eds[3], "release-notes.md"), "utf8");
   facts.again = same.split("\n")[0] === "# Lamp rota rev 4 (" + eds[3] + ")" && same.includes("## Against rev 3 (" + eds[2] + ")")
-    && same.includes("0 card(s) added, 0 removed, 0 changed");
+    && same.includes("replies added: 0, 0 removed, 0 changed");
   const ok = Object.keys(facts).every((k) => facts[k]);
   if (!ok) return no("rd7", JSON.stringify(Object.assign(facts, { eds, refused: refused && refused.said, notes: notes.slice(0, 200),
     readme: readme.split("\n").slice(0, 3), note: note && note.said, same: same.slice(0, 400) })));
@@ -298,7 +291,7 @@ async function checkRd10() {
   P.paintAudit();
   const html = flat(home.node("#main").innerHTML), text = textOf(html);
   const seg = new RegExp('data-act="audit-pick" data-e="' + eds[0] + '" tabindex="0" title="rev 1 \\(' + eds[0] + '\\)">rev 1<').test(html);
-  const ok = seg && text.includes("Every card in rev 2 (" + eds[1] + ")") && text.includes("unchanged since rev 1 (" + eds[0] + ")")
+  const ok = seg && text.includes("Every reply in rev 2 (" + eds[1] + ")") && text.includes("unchanged since rev 1 (" + eds[0] + ")")
     && !!pack.cards.find((c) => c.id === lamp && c.sinceRev === 1);
   if (!ok) return no("rd10", JSON.stringify({ seg, text: text.slice(0, 500) }));
   return true;
@@ -319,17 +312,17 @@ async function checkRd11() {
   return true;
 }
 
-/* rd12: the publish cover's big desk map names each rev with its date, the mini map the rev alone (condition 6) */
+/* rd12: the publish window's chip and the preview beside the form name the rev alone (condition 6) */
 async function checkRd12() {
   const { P } = page("en");
   P.S.plan = { dir: "C:\\harbour", name: "Harbour tide", rev: 14, next: 15, edition: "2026-10-16a", was: "2026-10-15a",
     folder: "C:\\share", fileName: "harbour-tide.ec" };
   P.S.planDesks = null;
-  const big = P.prMapOpts(true), mini = P.prMapOpts(false);
-  const ok = flat(big.sub) === "harbour-tide.ec, rev 14 (2026-10-15a)" && String(big.chip) === "15 (2026-10-16a)"
-    && String(big.was) === "14 (2026-10-15a)" && big.chipRev === 15
-    && flat(mini.sub) === "rev 14" && String(mini.chip) === "15";
-  if (!ok) return no("rd12", JSON.stringify({ big: { sub: big.sub, chip: big.chip, was: big.was }, mini: { sub: mini.sub, chip: mini.chip } }));
+  const mini = P.__get("prMapOpts")();
+  const live = P.__get("pdStart")(), chip = live ? flat(live.frame.innerHTML) : "";
+  if (live) P.__get("pdDrop")();
+  const ok = flat(mini.sub) === "rev 14" && /class="pd-chip">rev 15</.test(chip) && chip.indexOf("2026-10") < 0;
+  if (!ok) return no("rd12", JSON.stringify({ mini: { sub: mini.sub }, chip: chip.slice(0, 160) }));
   return true;
 }
 
@@ -369,7 +362,7 @@ const PLANTS = [
   ["rd4", "ui/app.js", "const revTitle = (rev, dated) => (dated ?", "const revTitle = (rev, dated) => (false ?"],
   ["rd5", "ui/app.js", "esc(T(\"The newest revision is {EDITION}.\", { EDITION: edPlain(rel.rev, rel.edition) }))",
     "esc(T(\"The newest edition is {E}, rev {R}.\", { E: rel.edition, R: rel.rev }))"],
-  ["rd6", "ui/app.js", "\"{N} cards go out in rev {REV}\"), revText(p.next, p.edition)));", "\"{N} cards go out in rev {REV}\"), p.next));"],
+  ["rd6", "ui/app.js", "\"{N} replies go out in rev {REV}\"), revText(p.next, p.edition)));", "\"{N} replies go out in rev {REV}\"), p.next));"],
   ["rd7", "src/studio.mjs", "if (!was && keptRev !== null) throw", "if (false) throw"],
   ["rd7", "src/audit.mjs", "      sinceRev: how === HOW.unchanged ? revAt(steps, origin.edition) : null,\n", ""],
   ["rd7", "src/audit.mjs", "  rule(pack.name + \", \" + named(pack.rev, pack.edition));", "  rule(pack.name + \", edition \" + pack.edition + (pack.rev == null ? \"\" : \", rev \" + pack.rev));"],
@@ -388,7 +381,7 @@ const PLANTS = [
   ["rd9", "ui/app.js", "kv(T(\"Revision ##row\"), edBare(o.rev, o.edition) || T(\"nothing\"), 1)",
     "kv(T(\"Revision ##row\"), [o.edition, o.rev == null ? null : \"rev\" + NB + o.rev].filter(Boolean).join(\" \") || T(\"nothing\"), 1)"],
   ["rd10", "ui/app.js", "'\" tabindex=\"0\"' + (hasRev((p.revs || {})[e]) ?", "'\" tabindex=\"0\"' + (false ?"],
-  ["rd10", "ui/app.js", "esc(hasRev(p.rev) ? bindTo(T(\"Every card in rev {R}\"", "esc(false ? bindTo(T(\"Every card in rev {R}\""],
+  ["rd10", "ui/app.js", "esc(hasRev(p.rev) ? bindTo(T(\"Every reply in rev {R}\"", "esc(false ? bindTo(T(\"Every reply in rev {R}\""],
   ["rd10", "ui/app.js", "esc(hasRev(c.sinceRev) ? T(\"unchanged since rev {R}\"", "esc(false ? T(\"unchanged since rev {R}\""],
   ["rd11", "tools/audit.mjs", "\", after \" + (pack.previousRev == null ? pack.previous :", "\", after \" + (true ? pack.previous :"],
   ["rd11", "tools/publish.mjs", "\", after \" + (prevRev == null ? prev :", "\", after \" + (true ? prev :"],
