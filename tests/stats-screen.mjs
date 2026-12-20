@@ -82,7 +82,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 /* A table's head case-blind, with the screen's "team member" read as the command line's "desk" and its "revision" as "rev":
    the screen capitalises its words and the sheet upper-cases both. */
 const normHead = (s) => String(s).toLowerCase().replace(/\b(?:teammate|team member)(s?)\b/g, "desk$1").replace(/\brevision\b/g, "rev");
-const same = (a, b, i) => i === 0 ? normHead(a) === normHead(b) : a === b;
+/* A row's first cell: the screen names the team member by the roster's full name where the command line prints the answer's desk. */
+const NAMED = { "dtest-tallow": "Tallow lamp", "dtest-wicker": "Wicker lamp", "dtest-cinder": "Cinder lamp" };
+const named = (line) => String(line).replace(/^[^\t]*/, (d) => NAMED[d] || d);
+const same = (a, b, i) => i === 0 ? normHead(a) === normHead(b) : a === named(b);
 
 /* ---- THE TEAM AND ITS DESKS ----------------------------------------------------------------- */
 
@@ -425,7 +428,7 @@ async function main(argv) {
     /* THE TEAM'S NEWEST TIME IS ON THE LIVE LINE, AND IT IS THE ONLY TIME. */
     const newestSync = syncs.slice().sort().pop();
     check(screen.folder === share && screen.num === String(cliLines.length - 1)
-          && /Live from 2 team members, as of /.test(screen.where)
+          && /Live from 2 computers that have reported, as of /.test(screen.where)
           && screen.where.indexOf(newestSync) >= 0,
       "2e it says which folder it read, the rail says how many desks answered, and the live line"
       + " gives the team's newest time: " + JSON.stringify(screen.folder) + ", "
@@ -476,7 +479,7 @@ async function main(argv) {
     /* The row is the fresh read. screen === "stats" is already true of the visit this leaves,
        so waiting on that would accept the table from before the file was sealed. */
     await settleOn(page, 'Array.from(document.querySelectorAll("#main table.desks tr")).some(tr =>'
-      + ' tr.textContent.indexOf("dtest-cinder") >= 0)', { bound: 30000 });
+      + ' tr.textContent.indexOf("Cinder lamp") >= 0)', { bound: 30000 });
     const after = await page.evaluate(() => ({
       refused: Array.from(document.querySelectorAll("#main .refused")).map(d => d.textContent),
       lines: Array.from(document.querySelectorAll("#main table.desks tr"))
@@ -485,7 +488,7 @@ async function main(argv) {
     const agentOnScreen = after.refused.some(d => d.indexOf("agent") >= 0)
       || after.lines.some(l => l.indexOf("agent") >= 0);
     check(after.refused.length === 0 && !agentOnScreen
-          && after.lines.some(l => l.indexOf("dtest-cinder") >= 0),
+          && after.lines.some(l => l.indexOf("Cinder lamp") >= 0),
       "3a a signed answer with an extra key is a row, and the screen does not name that key: "
       + JSON.stringify(after.refused));
     const cliNow = readCli(dir);
@@ -494,7 +497,7 @@ async function main(argv) {
           && after.lines.length === nowLines.length
           && after.lines.length === cliLines.length + 1
           && after.lines.every((l, i) => same(l, nowLines[i], i))
-          && after.lines.some(l => l.indexOf("dtest-cinder") >= 0),
+          && after.lines.some(l => l.indexOf("Cinder lamp") >= 0),
       "3b and the table is the command line's, one row more than before ("
       + after.lines.length + " against " + nowLines.length + ", exit " + cliNow.status + ")");
 
@@ -533,7 +536,7 @@ async function main(argv) {
     check(namedFmt.length === 1 && fmt.refused.length === 1,
       "3d the screen names a format it does not read by the desk's folder: "
       + JSON.stringify(fmt.refused));
-    check(fmt.lines.every(l => l.indexOf("dtest-cinder") < 0)
+    check(fmt.lines.every(l => l.indexOf("Cinder lamp") < 0)
           && fmt.lines.length === cliLines.length
           && fmt.lines.every((l, i) => same(l, cliLines[i], i)),
       "3e and it is not a row, and the table is as it was (" + fmt.lines.length + " line(s)):\n       "
@@ -728,7 +731,7 @@ async function main(argv) {
        the sentence about a desk that has not answered are read off the screen itself. */
     const newest = estats.map(d => String(d.sync).slice(0, 10)).sort().pop();
     const trust = seen.said.filter(l => l.indexOf(String(estats.length)) >= 0
-      && l.indexOf(newest) >= 0 && /has not answered/.test(l));
+      && l.indexOf(newest) >= 0 && /has not reported/.test(l));
     check(trust.length === 1 && seen.said.some(l => l.indexOf(began) >= 0),
       "5h the screen says how many desks answered, how recent they are and that a silent desk is"
       + " not counted: " + JSON.stringify(trust) + "; the declared period " + began

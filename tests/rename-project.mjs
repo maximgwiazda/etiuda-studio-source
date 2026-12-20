@@ -30,7 +30,7 @@ import { openStudio } from "./shell-door.mjs";
 import { windowWall } from "./window-wall.mjs";
 import * as Engine from "../src/engine.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
-import { pressWhen, settleOn } from "./press.mjs";
+import { enterRow, pressWhen, settleOn } from "./press.mjs";
 import { publishFull, json, editionsIn, PROJECT_FILE, DRAFT_FILE, ARCHIVE,
          CATALOG_IN_ARCHIVE, RELEASE_IN_ARCHIVE } from "../src/publish.mjs";
 import { teamsFile, chooseSealed } from "../src/team-store.mjs";
@@ -209,7 +209,8 @@ async function main(argv) {
     onTeam(dir2, ud);
     await press('[data-act="to-projects"]', 900);
     await press('#rail [data-act="home"][data-v="library"]', 400);
-    await pressWhen(page, '[data-act="open"]', { who: "tests/rename-project.mjs", attr: ["data-dir", dir2] });
+    /* still open in its tab, so its row offers Close: Enter on the row opens it again, reading the record put back */
+    await enterRow(page, dir2, { who: "tests/rename-project.mjs" });
     await sleep(1000);
     await press('[data-act="publish"]', 900);
     await settleOn(page, '!document.querySelector("#scrim").hidden && !document.querySelector("#fileName") && !!document.querySelector(\'#dlg .pwc-gate[data-gate="file"]\')', { bound: 30000 });

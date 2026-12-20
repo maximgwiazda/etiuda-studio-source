@@ -34,7 +34,7 @@
  * `attr` selects among matches by an attribute compared as a string, for the project rows whose
  * data-dir is a Windows path that a selector would have to escape. `find`, for a target no
  * selector can name (a row chosen by the number in one of its cells), is the source of a page
- * expression answering the element or null; `sel` then only names it in the failure. */
+ * expression answering the element or null; `sel` then only names it in the failure, with `named` after it. */
 
 export const PRESS_BOUND_MS = 10000;
 const STEP_MS = 50;
@@ -66,7 +66,7 @@ export async function pressWhen(page, sel, opts) {
   try { screen = String(await page.evaluate("(window.STUDIO_READY || {}).screen || ''")) || "(none said)"; }
   catch (e) { /* the page is gone, and the sentence says the screen is unknown */ }
   throw new Error((o.who ? o.who + ": " : "") + "PRESS NOT MADE, nothing at " + sel
-    + (attr ? " with " + attr[0] + "=" + JSON.stringify(attr[1]) : "")
+    + (attr ? " with " + attr[0] + "=" + JSON.stringify(attr[1]) : o.named ? " " + o.named : "")
     + " within " + bound + " ms; the page said it was on screen " + JSON.stringify(screen));
 }
 
@@ -92,4 +92,16 @@ export async function settleOn(page, expr, opts) {
     }
     await sleep(STEP_MS);
   }
+}
+
+/** enterRow(page, dir, { who, bound }): opens the catalog whose Catalogs row has data-dir `dir` by Enter on that row, the row's own
+ *  main act. A catalog already open in a tab offers Close in its row rather than Open, so a press of Open cannot reach it; Enter
+ *  opens it either way. Waits and throws as pressWhen does. */
+export async function enterRow(page, dir, opts) {
+  const o = opts || {};
+  const sel = '#main tr[data-list="library"]';
+  return pressWhen(page, sel, { who: o.who, bound: o.bound, find: "(() => { const r = Array.from(document.querySelectorAll("
+    + JSON.stringify(sel) + ")).find((x) => x.getAttribute(\"data-dir\") === " + JSON.stringify(dir) + "); if (!r) return null;"
+    + " return { click() { r.focus(); r.dispatchEvent(new KeyboardEvent(\"keydown\", { key: \"Enter\", bubbles: true, cancelable: true })); } }; })()",
+    named: "with data-dir=" + JSON.stringify(dir) });
 }

@@ -28,7 +28,7 @@ import { windowWall } from "./window-wall.mjs";
 import * as Engine from "../src/engine.mjs";
 import { json, PROJECT_FILE, DRAFT_FILE } from "../src/publish.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
-import { pressWhen, settleOn } from "./press.mjs";
+import { enterRow, pressWhen, settleOn } from "./press.mjs";
 import { teamsFile, chooseSealed } from "../src/team-store.mjs";
 import { lintSaid, displayLintSaid } from "../src/lint-said.mjs";
 import { say } from "../src/refusal.mjs";
@@ -424,8 +424,10 @@ async function main(argv) {
 
     /* ---- the override note, on the cover where it is written ---------------------------------- */
     await press('[data-act="to-projects"]', 400);
-    await press('#rail [data-act="home"][data-v="library"]', 400); /* a closed catalog on no team opens from Catalogs */
-    await press('[data-act="open"][data-dir="' + dirs["duplicate-card-title"].replace(/\\/g, "\\\\") + '"]', 800);
+    await press('#rail [data-act="home"][data-v="library"]', 400);
+    /* opened in the walk above and still in its tab, so its row offers Close: Enter on the row opens it */
+    await enterRow(page, dirs["duplicate-card-title"], { who: "tests/lint-jump.mjs" });
+    await sleep(800);
     await press('[data-act="publish"]', 900);
     await settleOn(page, '!document.querySelector("#scrim").hidden && !!document.querySelector(\'#dlg .pwc-gate[data-gate="lint"]\')', { bound: 30000 });
     cover = await state(`{

@@ -122,16 +122,17 @@ async function several(root, lang, theme) {
       + "px over, narrowest name " + ctl.narrowest + "px)");
 
     /* THE DESIGN'S RULE FOR A NAME: every name cell is at least 160px (the shed trigger); a name wider than its cell fades at its end,
-       never a hard cut, and never sits under the control (the Open button's cell); the long control fades too. The mid-length Polish
-       name is the one the sheds can leave wider than the cell at 1280, so it is read there explicitly. */
+       never a hard cut, and never sits under the control (the Open button's cell); the long control fades too. The mid-length name
+       is read at 1280 where it is wider than its cell; in Polish it may fit there, so some name wider than its cell must be read. */
     const mid1280 = all[1].over.find(o => o.name === MID_NAME);
     check(all.every(t => t.narrowest >= 160 && t.over.every(o => o.faded && o.titled && !o.under)),
       "2a " + lang + ": every name column is at least 160px at every size, and a name wider than its cell fades at its end, keeps its whole name"
       + " as its title and never sits under the control: narrowest " + JSON.stringify(Object.keys(seen).map(w => seen[w].narrowest))
       + ", wider than the cell " + JSON.stringify(all.map(t => t.over.map(o => o.name.slice(0, 20) + (o.faded ? " fades" : " CUT") + (o.under ? " UNDER" : "") + (o.titled ? "" : " NO TITLE")))));
-    check((lang !== "pl" || !!mid1280) && (!mid1280 || (mid1280.faded && mid1280.titled && !mid1280.under)),
-      "2a " + lang + ": at 1280 \"" + MID_NAME + "\" fades at its end, carries its whole name as its title and is not under the control" + (lang === "pl" ? " (it is wider than its cell there)" : "")
-      + ": " + JSON.stringify(mid1280 || "fits its cell"));
+    check(all[1].over.length > 0 && (!mid1280 || (mid1280.faded && mid1280.titled && !mid1280.under)),
+      "2a " + lang + ": at 1280 a name wider than its cell is read, and \"" + MID_NAME + "\", where wider, fades at its end, carries its whole"
+      + " name as its title and is not under the control: " + JSON.stringify(mid1280 || "fits its cell") + ", "
+      + JSON.stringify(all[1].over.map(o => o.name.slice(0, 20))));
     check(all[1].cut.indexOf(LONG_NAME) >= 0,
       "2b CONTROL " + lang + ": the " + LONG_NAME.length + "-character name reads as cut, so the"
       + " cut measure bites");

@@ -386,19 +386,22 @@ async function windowHalf() {
     await press('#rail [data-act="settings"]', 900);
     await press('.sx-nav a[data-act="sx-sec"][data-v="general"]', 500);
     await press('[data-act="pick-root"]', 1500);
-    await settleOn(page, 'document.querySelectorAll(\'#tabs .tab[data-act="to-project"]\').length > 0', { bound: 30000 });
+    /* A folder changed in Settings stays in Settings (ui/app.js pick-root), so the catalog is not opened there: it is on the
+       Catalogs list of the parent, closed, and opens from its row. */
     const landed = await page.evaluate(() => ({
       tabs: document.querySelectorAll('#tabs .tab[data-act="to-project"]').length,
-      on: (document.querySelector("#tabs .tab.on") || { getAttribute: () => "" }).getAttribute("data-dir") }));
-    const store = readJson(path.join(ud, "studio.json"));
+      screen: (window.STUDIO_READY || {}).screen || "" }));
     await press('[data-act="to-projects"]', 700);
-    await settleOn(page, 'document.querySelectorAll("#main [data-proj]").length > 0', { bound: 30000 });
-    const rows = await page.evaluate(() => document.querySelectorAll("#main [data-proj]").length);
-    check(landed.tabs === 1 && landed.on === dir && path.resolve(store.root) === path.resolve(projects) && rows === 1,
-      "5b Open a folder answered with a project's own folder opens that project, and the list"
-      + " behind it is its parent's with the project on it (" + rows + " row, root "
-      + JSON.stringify(store.root) + ")");
-    await press('[data-act="open"]', 1200);
+    await press('#rail [data-act="home"][data-v="library"]', 400);
+    await settleOn(page, 'document.querySelectorAll("#main tr[data-dir]").length > 0', { bound: 30000 });
+    const rows = await page.evaluate(() => Array.from(document.querySelectorAll("#main tr[data-dir]")).map((tr) => tr.getAttribute("data-dir")));
+    const store = readJson(path.join(ud, "studio.json"));
+    check(landed.tabs === 0 && path.resolve(store.root) === path.resolve(projects) && rows.length === 1 && rows[0] === dir,
+      "5b Change folder in Settings answered with a project's own folder takes its parent, and Catalogs lists the"
+      + " project there (" + rows.length + " row, root " + JSON.stringify(store.root) + ", " + landed.tabs + " tab, on "
+      + JSON.stringify(landed.screen) + ")");
+    await pressWhen(page, '[data-act="open"]', { who: "tests/bad-day.mjs", attr: ["data-dir", dir] });
+    await sleep(1200);
 
     /* ---- 3. PUBLISH WITH NO FOLDER CHOSEN (findings 14 and 18) ---------------------------- */
     const edsBefore = editionsIn(dir).length;

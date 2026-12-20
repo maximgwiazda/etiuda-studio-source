@@ -56,7 +56,7 @@ import { INBOX } from "../src/studio.mjs";
 import { ACCOUNT_STATEMENT } from "../src/review.mjs";
 import { LIMITS } from "../src/audit.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
-import { pressWhen, settleOn } from "./press.mjs";
+import { enterRow, pressWhen, settleOn } from "./press.mjs";
 import { uiCode, UI_TABLE } from "./ui-code.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -171,7 +171,8 @@ async function openFromLibrary(page, projectDir, seen) {
     await settleOn(page, 'Array.from(document.querySelectorAll("#main tr[data-dir]")).every((tr) => !!tr.querySelector("[data-col=checks] .st-cell"))', { bound: 30000 });
     seen.library = JSON.parse(await page.evaluate(COLLECT));
   }
-  await pressWhen(page, '[data-act="open"]', { who: "tests/polish.mjs", attr: ["data-dir", projectDir] });
+  /* by Enter on its row: a catalog the launch reopened is in a tab, and its row offers Close in place of Open */
+  await enterRow(page, projectDir, { who: "tests/polish.mjs" });
 }
 
 /** Walk every section and both covers of one window, and hand back what each painted. */
@@ -501,7 +502,7 @@ function screensHeld(plScreens, enScreens) {
   if ((plScreens || []).length < SCREEN_KEYS.length) missing.push("screens under " + SCREEN_KEYS.length);
   return { ok: missing.length === 0 && untranslated.length === 0, missing, untranslated };
 }
-const FEW_KEYS = ["{N} days ago","{N} weeks ago","{N} months ago","{N} years ago","{N} revs","{N} replies","{N} places","{N} replies selected","{N} findings","{N} errors","{N} warnings","{N} rows","{N} columns","{N} uses","{N} categories","{N} scenarios","{N} changes","{N} problems","{N} unexpected differences","{N} pairs","{N} cells","{N} times","{N} more replies","{N} asks","{N} characters","{N} revisions kept","{N} new replies","{N} labels","{N} removals","{N} catalog fields","{N} fields","{N} names","{N} more paths on the map","{N} findings","{N} words","{N} replies changed","{N} replies retired","{N} replies as in rev {REV}","{N} replies go out in rev {REV}","{N} replies, every one new","{N} team members","{N} more are named and not admitted yet."];
+const FEW_KEYS = ["{N} days ago","{N} weeks ago","{N} months ago","{N} years ago","{N} revs","{N} replies","{N} places","{N} replies selected","{N} findings","{N} errors","{N} warnings","{N} rows","{N} columns","{N} uses","{N} categories","{N} scenarios","{N} changes","{N} problems","{N} unexpected differences","{N} pairs","{N} cells","{N} times","{N} more replies","{N} asks","{N} characters","{N} revisions kept","{N} new replies","{N} labels","{N} removals","{N} catalog fields","{N} fields","{N} names","{N} more paths on the map","{N} findings","{N} words","{N} replies changed","{N} replies retired","{N} replies as in rev {REV}","{N} replies go out in rev {REV}","{N} replies, every one new","{N} computers that have reported","{N} more are named and not admitted yet."];
 function fewFormsHeld(few, plainLen) {
   const missing = missingMembers(few, FEW_KEYS, false);
   if ((few || []).length < FEW_KEYS.length) missing.push("few-forms under " + FEW_KEYS.length);
@@ -847,7 +848,11 @@ async function main(argv) {
      endonym the engine learns is excused here at the next fetch rather than at the next time
      somebody remembers. */
   const ENDONYMS = Object.keys(Engine.langEndonyms()).map(k => Engine.langEndonyms()[k]);
-  const leftEnglish = hits(plFlat, differing.filter(k => ENDONYMS.indexOf(k) < 0));
+  /* THE FILE'S OWN COLUMN NAMES are the customer's words, which the wizard shows as the file has them: one that is also a key of the
+     table ("category", "role") is not a label left in English. The mapping select's field words are held to the table by 5b. */
+  const fileHeads = fs.readFileSync(pilePl, "utf8").split(/\r?\n/)[0].split(",");
+  const plLabels = plFlat.filter(([screen, v]) => !(screen.indexOf("wizard") === 0 && fileHeads.indexOf(v) >= 0));
+  const leftEnglish = hits(plLabels, differing.filter(k => ENDONYMS.indexOf(k) < 0));
   check(leftEnglish.length === 0, "4d no English label survives anywhere on the Polish screens"
     + (leftEnglish.length ? ": " + leftEnglish.slice(0, 6).join(" | ") : ""));
 

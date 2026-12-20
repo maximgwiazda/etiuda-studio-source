@@ -471,8 +471,9 @@ async function main(argv) {
         && fs.readdirSync(path.join(a.dir, ARCHIVE)).length === edsBefore,
     "5a a build released after the licence's updates is read as any other: the cover says the licence, no evaluation"
     + " mark, and nothing is written because nothing was pressed: " + JSON.stringify(lock.licence));
-  check(lock.licence.indexOf(licAt) >= 0,
-    "5b and the cover names the file the licence was read from: " + JSON.stringify(lock.licence));
+  /* A file is named only where one was found and could not be used (ui/app.js licenceSaid); nokey below holds that case. */
+  check(lock.licence.indexOf(licAt) < 0 && lock.licence.indexOf(path.basename(licAt)) < 0,
+    "5b and the cover names no file for a licence it used: " + JSON.stringify(lock.licence));
 
   /* THE SAME LICENCE UNDER A BUILD RELEASED INSIDE ITS UPDATES, which is the use that does not
      expire: the cover counts the EULA's way and nothing refuses. No press, because a publish
