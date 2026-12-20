@@ -324,7 +324,7 @@ async function main() {
     };
     const { page: pageP } = loadPage({ api: mockApi, uiLang: "en" });
     pageP.paint();
-    pageP.S.open = { dir: "proj1", counts: {}, lint: {} };
+    pageP.S.open = { dir: "proj1", counts: {}, lint: {}, draft: { cards: [] } };
     pageP.queueSave("card1", { title: "New title" });
     check(pageP.__get("pending") != null, "3a an edit is pending in debounce");
 
@@ -361,7 +361,7 @@ async function main() {
     }
     pageSuccess.S.tour = { offered: true, taken: true, at: 0 };
     pageSuccess.paint();
-    pageSuccess.S.open = { dir: "proj1", counts: {}, lint: {} };
+    pageSuccess.S.open = { dir: "proj1", counts: {}, lint: {}, draft: { cards: [] } };
     pageSuccess.S.screen = "project";
     pageSuccess.S.tabs = [{ dir: "proj1", name: "Project 1" }];
     pageSuccess.S.theme = "dark";

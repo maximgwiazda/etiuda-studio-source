@@ -34,7 +34,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "stats-read-legs");
 const TOOL = path.join(ROOT, "tools", "stats-read.mjs");
-const EXPECTED = 33;
+const EXPECTED = 34;
 const PASS = "Brindle quarvy lantern for the reading door";
 const WRONG = "Not the lantern words";
 /* Every stream a run of the tool wrote, and the passphrase files this leg wrote itself, for 5a. */
@@ -419,6 +419,17 @@ async function bothAnswers() {
   check(vOnly.rotting.all === 0 && vOnly.coverage.rotting === 0 && vOnly.team.pairs.length === 0,
     "3n answers from another catalog alone leave no card called unused and no pair on the path map: "
     + JSON.stringify({ rotting: vOnly.rotting.all, pairs: vOnly.team.pairs.length, why: vOnly.rotting.why }));
+
+  /* The unused are judged over this catalog's answers alone, so the day they are judged from is that span's, not the whole team's. */
+  const from = (desk, cat, day) => ({ name: desk, data: { format: 1, kind: "etiuda-statistics", desk, since: day,
+    period: { from: day, to: "2026-08-31" }, sync: "2026-08-31 12:00", cards: [], catalog: { id: cat, rev: 1 } } });
+  const vMixed = viewsOf([from("d-mine", "lamp-shop", "2026-08-10"), from("d-copy", "other-shop", "2026-08-01")], {
+    cards: [{ id: "c-five", title: "c-five" }],
+    editions: [{ edition: "2026-08-05a", rev: 1, ids: ["c-five"] }],
+    catalogId: "lamp-shop" });
+  check(vMixed.window.from === "2026-08-01" && vMixed.rotting.from === "2026-08-10" && vMixed.rotting.every.some((r) => r[0] === "c-five"),
+    "3o the unused are said to be judged from this catalog's own first day, not another catalog's earlier one: "
+    + JSON.stringify({ window: vMixed.window.from, judged: vMixed.rotting.from, listed: vMixed.rotting.every.map((r) => r[0]) }));
 
   pinSpan(g, "range-2026-09-01-2026-09-30");
   const printed = runRead(g);

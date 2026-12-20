@@ -1287,7 +1287,8 @@ async function main(argv) {
      paid file is read, never refused for carrying it; a copy with no licence it can use holds no licence, and that stops. Before the
      paid end was judged by the licence file itself, a paid file in place read `active` on every day (16b)
      and the end of a paid time is the file the service set aside, which reads as no licence. */
-  const MARKS = /["'](evaluation|evaluation-ended|newer)["']|EVAL_PAUSED|trialFrom|\bevaluation\s*:/;
+  /* prGate("newer", ...) names the publish cover's gate for another revision of the team's, not a licence state */
+  const MARKS = /(?<!prGate\()["'](evaluation|evaluation-ended|newer)["']|EVAL_PAUSED|trialFrom|\bevaluation\s*:/;
   await leg("17", async () => {
     const at = (doc, o) => L.licenceState(doc, Object.assign({ released: "2027-09-02", now: "2027-06-01" }, K, o || {}));
     const older = await sign(Object.assign({}, payload, { updatesUntil: "2027-09-01" }));

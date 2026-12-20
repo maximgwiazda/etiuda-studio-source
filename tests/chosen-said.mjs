@@ -108,7 +108,9 @@ function onWrites(code) {
     /* The word as a value, not a class: compared (=== "on"), an array's item (["on", ...]) or a choice between the two values
        (? "on" : "off"). Section 9's owner switch (decision 47) carries "on" and "off" as its data; only a class write is 1b's. */
     const near = before.slice(-16), after = code.slice(m.index + m[0].length, m.index + m[0].length + 12);
-    const value = /[=!]==\s*$/.test(near) || /^\s*[=!]==/.test(after) || /\[\s*$/.test(near) || (/\?\s*$/.test(near) && /^\s*:\s*["']off["']/.test(after));
+    /* A class read (classList.contains("on")) writes nothing either. */
+    const value = /[=!]==\s*$/.test(near) || /^\s*[=!]==/.test(after) || /\[\s*$/.test(near) || (/\?\s*$/.test(near) && /^\s*:\s*["']off["']/.test(after))
+      || /\.contains\(\s*$/.test(near);
     if (value) continue;
     /* The word handed to a row helper of the page's own that writes the class with its role's state beside it (the owner switch's
        radio("on", ...)): the helper's own write is the one 1b reads, so the value it is handed is no write of its own. */
@@ -141,7 +143,11 @@ const DOORS = { saidOn: /SAID_ON\[kind\]/, saidOnIn: /SAID_ON\[kind\][\s\S]*setA
                 tick: /setAttribute\("aria-checked"/, discBtn: /setAttribute\("aria-hidden"/,
                 renderCard: /removeAttribute\("aria-hidden"\)/, tourClose: /setAttribute\("aria-hidden"/,
                 /* the Overview's row of needs out of view: "on" shows it, and aria-hidden says the same state beside it */
-                ovRow: /classList\.toggle\("on", on\);\s*row\.setAttribute\("aria-hidden"/ };
+                ovRow: /classList\.toggle\("on", on\);\s*row\.setAttribute\("aria-hidden"/,
+                /* the tour put away: "on" goes with aria-hidden="true" in the same line, as tourClose */
+                tourAway: /classList\.remove\("on"\);[^\n]*setAttribute\("aria-hidden", "true"\)/,
+                /* the publish field's dots: "on" fills a dot inside a role="img" whose aria-label says the count, set beside it */
+                fieldHtml: /role="img" aria-label="/, fieldSet: /setAttribute\("aria-label"/ };
 /* A .cbx written inline carries ticked(), the checkbox's own door, in the same statement. */
 /* A row written with its own role's state beside the class (role="radio" or "checkbox" and aria-checked in the same statement, as
    section 9's switch rows are, role="option" and aria-selected, as a listbox's rows are, or a button's aria-expanded) says it as well. */

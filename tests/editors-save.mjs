@@ -53,6 +53,8 @@
  *   es23 Delete in a reply's own window holding typing, then Undo: the reply is back as saved, its window with the typing, still unsaved
  *   es24 the same by the table: a row's Delete, then two ticked rows deleted at once; Undo brings back each window that held typing, and
  *        no other
+ *   es24b Undo pressed in one catalog's tab and answered after another's tab came on screen: nothing of the first is put into the second, its
+ *        table or its windows, and back on the first tab its Undo bar brings the window with the typing
  *   es25 Delete in a category's own window holding typing, then Undo, brings the category and its window back, the typing still unsaved
  *   es26 the same for a scenario deleted from the table while its window is minimised
  *   es29 an Undo the disk refuses once keeps its offer: the bar stands with the refusal said, and the next press, though pressed twice at
@@ -151,7 +153,9 @@ let LANG = "en", CLOSED = 0, QUIT = 0;
 let CARD_REFUSED_AT = null;
 /* how many presses of Undo the disk is still to refuse, as the shell refuses a write into a draft it cannot write */
 let UNDO_REFUSED = 0;
-const undone = (verb, run) => { SENT.push({ verb });
+/* where set, Undo's answer waits for it, so a leg can bring another tab on screen while one is out */
+let UNDO_HOLD = null;
+const undone = async (verb, run) => { SENT.push({ verb }); if (UNDO_HOLD) await UNDO_HOLD;
   if (UNDO_REFUSED > 0) { UNDO_REFUSED--; return wire(Promise.reject(diskRefusal(Object.assign(new Error("EPERM: operation not permitted"), { code: "EPERM", path: "draft.json" })))); }
   return wire(run()); };
 const UNSAVED = [];
@@ -1126,6 +1130,36 @@ try {
     errs.push(...page.__errs);
     await page.close();
   }
+  /* ---- es24b: an Undo answered after another catalog's tab came on screen ---------------------------------------------------------- */
+  if (reach("es24b")) {
+    const HOME = BOOT, q = await quay("Undo away"), r = await quay("Undo away two");
+    BOOT = [{ dir: q.dir, name: q.name }, { dir: r.dir, name: r.name }];
+    const page = await boot(browser, "en");
+    const BODY = ' textarea[data-f="body"][data-l="en"]';
+    const toTab = async (d) => { await page.evaluate((x) => document.querySelector('.tab[data-act="to-project"][data-dir="' + CSS.escape(x) + '"]').click(), d); await settle(page, 600); };
+    let w = await openReply(page, q.a);
+    await typeIn(page, w + BODY, "Held across tabs.");
+    await tap(page, w + ' [data-act="card-del"]'); await settle(page, 900);
+    let release = null;
+    UNDO_HOLD = new Promise((ok) => { release = ok; });
+    const pressed = await tap(page, '#undo [data-act="card-undo"]');
+    await settle(page, 100);
+    await toTab(r.dir);
+    UNDO_HOLD = null; release();
+    await settle(page, 900);
+    const there = await page.evaluate((x) => ({ row: !!document.querySelector('#main tr[data-id="' + x + '"]'),
+      win: !!document.querySelector('.edw[data-card="' + x + '"]:not([hidden])') }), q.a);
+    const onDisk = !!replyIn(q.dir, q.a) && !replyIn(r.dir, q.a);
+    await toTab(q.dir);
+    const offered = await tap(page, '#undo [data-act="card-undo"]'); await settle(page, 900);
+    w = await winOf(page, q.a);
+    const back = w ? { field: await valueOf(page, w + BODY), dirty: await dirty(page, w) } : null;
+    check("es24b", pressed && !there.row && !there.win && onDisk && offered && !!back && back.field === "Held across tabs." && back.dirty,
+      "an Undo answered after another catalog's tab came on screen puts nothing into that tab; back on its own tab the window comes back with its typing",
+      { pressed, there, onDisk, offered, back });
+    errs.push(...page.__errs);
+    await page.close(); BOOT = HOME;
+  }
   /* ---- es25 and es26: a category and a scenario deleted while their windows hold typing, then Undo ------------------------------------- */
   if (reach("es25", "es26")) {
     const q = await quay("Tags quay");
@@ -1152,7 +1186,7 @@ try {
     const topic = w + ' input[data-tw="topic"][data-l="en"]';
     await typeIn(page, topic, "a tow to port");
     await minimise(page, w);
-    await page.evaluate((id) => document.querySelector('#main tr[data-id="' + id + '"] [data-act="tag-tick"]').click(), sc); await settle(page);
+    await page.evaluate((id) => document.querySelector('#main tr[data-id="' + id + '"] [data-act="tick"]').click(), sc); await settle(page); /* the row's tick box */
     await act(page, "tag-bulk-delete"); await settle(page, 900);
     const row = { gone: !tagIn(sc), closed: !(await shown(page, w)), offered: await undo() };
     Object.assign(row, { shown: await shown(page, w), field: await valueOf(page, topic), dirty: await dirty(page, w), disk: ((tagIn(sc) || {}).topic || {}).en });
@@ -1303,7 +1337,7 @@ const PLANTS = [
   { mark: "es-own-quiet", leg: "es19", line: "      void own;" },
 ].map((p) => Object.assign({ rel: "ui/app.js" }, p));
 if (!ONLY) copyPlants({ root: ROOT, self: SELF, label: "editors-save", onlyVar: "EDITORS_SAVE_ONLY", check, skip, timeout: 240000, plants: PLANTS });
-const EXPECTED = 50 + PLANTS.length + 1;
+const EXPECTED = 51 + PLANTS.length + 1;
 check("es0", checks + skipped === EXPECTED, "every leg ran: " + (checks + skipped) + " of " + EXPECTED + (skipped ? ", " + skipped + " skipped" : ""));
 if (!process.argv.includes("--keep")) dropScratch(SCRATCH, "editors-save");
 process.stdout.write("#counts checks=" + checks + " skipped=" + skipped + " failed=" + fails + " expected=" + (EXPECTED + 1) + "\n");

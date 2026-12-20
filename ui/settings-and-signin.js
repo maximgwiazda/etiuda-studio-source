@@ -1556,7 +1556,7 @@ let doorButtonsWere = false;
       + part(T("What it does."), T("Etiuda makes new keys for your teams and your synced copy. Once it has finished, the old ones open nothing new anywhere. What a lost computer has already received stays on it; replacing the keys cannot delete that."))
       + part(T("What it means for you."), mine + theirs)
       + '</div><div class="foot"><span class="spacer"></span><button class="btn" id="keysStay" data-act="cover-close">' + esc(T("Cancel")) + "</button>"
-      + '<button class="btn solid" data-act="keys-replace-go">' + esc(T("Replace the keys")) + "</button></div>";
+      + '<button class="btn solid" data-act="keys-replace-go">' + esc(T("Confirm")) + "</button></div>";
   }
   function computersGroup() {
     const keys = signedIn() && Array.isArray(S.licKeys) ? S.licKeys : [], replace = keysReplaceRows();

@@ -242,7 +242,9 @@ function pinnedReader(file) {
     const m = text.match(new RegExp("^const " + c + " = [^\\n]*;(?:\\s*/\\*[^\\n]*\\*/)?\\s*$", "m"));
     if (m) parts.push(m[0]);
   }
-  for (const fn of ["signinAskedOf", "signinAskedWords", "signinInvitedOf", "signinBuyOf", "signinBuyKept", "signinHeldOk", "signinPaysOk", "signinComputersOf", "signinConfirmedOf", "signinLeftOf", "signinLeftSeenOf"])
+  for (const fn of ["signinAskedOf", "signinAskedWords", "signinInvitedOf", "signinBuyOf", "signinBuyKept", "signinHeldOk", "signinPaysOk", "signinComputersOf", "signinConfirmedOf", "signinLeftOf", "signinLeftSeenOf",
+    /* the team's key a sign-in in the browser hands beside its door (signinTeamKeyOf), from the pin that reads it */
+    "signinTeamKeyOf"])
     if (new RegExp("^function " + fn + "\\(", "m").test(text)) parts.push(sliceFunction(text, fn));
   parts.push("({ signinAnswerBody })");
   const ctx = { Buffer, JSON, String, Array, Object,

@@ -291,6 +291,9 @@ async function boot(browser, fx, o) {
         { id: "bartholomew-front-desk", name: "Bartholomew Wiśniewski", admitted: true, kind: "studio", version: "2.0.0", lastHeard: "2026-11-14T17:40:00.000Z", catalog: { title: "Harbour lamps", rev: 12 } },
         { id: "cora", name: "Cora", admitted: false }] }] }),
       open: async () => fx.opened, proposals: async () => fx.list,
+      /* the Archive as the module answers a catalog never published: an answer with no list stopped every paint after it, so the walk
+         never left Variables and never reached Statistics, whose view switch is the walked screens' one control with a tint of its own */
+      archive: async () => ({ dir: fx.dir, editions: [] }),
       proposalOpen: async (dir, file) => fx.opens[String(file).split(/[\\/]/).pop()] || { error: "not found" },
       licence: async () => Object.assign({ error: null }, door ? held : { licence: { status: "none", trial: null, unusable: null }, signIn: [] }),
       onMaximized: () => {}, onTrayGo: () => {}, onOpenDir: () => {}, onTask: () => {}, onTeamMoved: () => {}, onRelayLapse: () => {}, onRelaySyncNote: () => {},

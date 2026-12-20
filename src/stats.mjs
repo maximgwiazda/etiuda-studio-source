@@ -648,6 +648,8 @@ function viewsOf(rows, o) {
     every: rot,
     all: rot.length,
     why,
+    /* the day the unused are judged from: this catalog's answers' span, which may begin later than the whole team's (window.from) */
+    from: judge.from || "",
   };
 
   const outside = cards

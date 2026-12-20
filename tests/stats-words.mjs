@@ -30,7 +30,7 @@ import { viewBlocks } from "../src/stats.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "stats-words");
-const EXPECTED = 25;
+const EXPECTED = 26; /* sw2c, one computer's foot */
 
 let asserted = 0, failed = 0;
 function check(cond, line) {
@@ -189,6 +189,21 @@ async function main(argv) {
       "newest revision", "In words", "Ask the desks again"].filter(w => said(ph).indexOf(w) >= 0);
     check(english.length === 0 && /Słowami/.test(ph) && /Liczone od .+ do .+/.test(said(ph)),
       "sw2b CONTROL: no English frame is left on the Polish screen: " + JSON.stringify(english));
+
+    /* ONE COMPUTER THAT HAS REPORTED: the foot says it in the singular in English, the designer's words, and the Polish label is the
+       one every count takes, filled with 1. */
+    {
+      const MANY = "Counted from the answers of {D} computers that have reported. A computer that has not reported is not a computer with no use:"
+        + " nothing above counts it. How each figure is counted is under Every answer.";
+      const was = P.S.stats, one = Object.assign({}, was, { views: Object.assign({}, was.views, { answers: Object.assign({}, was.views.answers, { desks: 1 }) }) });
+      P.S.stats = one; P.paint(); const e1 = said(main()); P.S.stats = was; P.paint();
+      pl.page.S.stats = one; pl.page.paint(); const p1 = pl.node("#main").innerHTML; pl.page.S.stats = was; pl.page.paint();
+      const plWant = pl.sandbox.STUDIO_T.T(MANY, { D: 1 });
+      check(e1.indexOf("Counted from the answers of the 1 computer that has reported. A computer that has not reported is not a computer with no use:"
+            + " nothing above counts it.") >= 0 && !/1 computers/.test(e1) && p1.indexOf(plWant.split("„")[0].replace(/&/g, "&amp;")) >= 0,
+        "sw2c one computer that has reported: the foot is singular in English and the Polish label as for any count: "
+        + JSON.stringify([e1.slice(e1.indexOf("Counted from the answers"), e1.indexOf("Counted from the answers") + 90), plWant.slice(0, 60)]));
+    }
 
     /* A desks' folder that cannot be listed: each member marked Unknown under one line that says the label by its own key. */
     const unlisted = Object.assign({}, P.S.stats, { quiet: [], unknown: [{ desk: "Ola" }, { desk: "Piotr" }] });

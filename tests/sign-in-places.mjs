@@ -34,7 +34,8 @@ const btnCallers = callers(/signInButtons\(/);
 check(btnCallers.every((f) => OK.indexOf(f) >= 0) && btnCallers.indexOf("doorProvs") >= 0 && btnCallers.indexOf("acctTopHtml") >= 0
   && callers(/doorProvs\(/).join(",") === "doorHtml",
   "sp1 the provider buttons are drawn only by the door and Account's functions: " + btnCallers.join(","));
-const press = callers(/data-act="lic-signin"/);
+/* a selector ('[data-act="lic-signin"]', the focus a closing cover hands back) finds the button and draws none */
+const press = callers(/(?<!\[)data-act="lic-signin"/);
 /* The door's Use another account is drawn by doorAcctActs, which only doorHtml calls, so it counts as the door's own. */
 check(press.every((f) => ["signInButtons", "acctTopHtml", "doorHtml", "doorAcctActs"].indexOf(f) >= 0)
   && callers(/doorAcctActs\(/).every((f) => f === "doorHtml"),

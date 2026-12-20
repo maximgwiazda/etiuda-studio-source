@@ -243,7 +243,8 @@ const lastPublish = (lang) => {
   pg.page.paintMain();
   const row = (/<tr class="pick"[\s\S]*?<\/tr>/.exec(pg.node("#main").innerHTML) || [""])[0];
   const tds = [...row.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map((m) => text(m[1]).trim());
-  return { cell: tds[7], elsewhere: pg.sandbox.STUDIO_T.T("never published") };
+  /* the row's tick column comes first, so Published is the ninth cell */
+  return { cell: tds[8], elsewhere: pg.sandbox.STUDIO_T.T("never published") };
 };
 const pl = lastPublish("pl"), en = lastPublish("en");
 check(pl.cell === "jeszcze nie" && pl.elsewhere === "jeszcze nie opublikowano"

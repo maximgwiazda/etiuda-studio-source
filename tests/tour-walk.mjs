@@ -12,10 +12,16 @@
  *      step 8's Next and after step 22's and after no other; the bridge was asked to write twice (a save, an undo) and never to publish,
  *      send or change a team; the person's own catalog is byte for byte as it was; the practice catalog's draft is as it was, the
  *      checksum it landed with included, its project.json is as it was (no `edited`), and the only other file that differs is its edit journal
+ *
+ * and, beyond the walk by Next: 3 and 4, another reply open beside the tour; 5, the tour closed after step 8's Save and shown again, whose
+ * step 22 still finds and takes out the change it saved; 6, the same after Studio is closed and opened again, by the number the shell
+ * keeps with the tour (src/tour-state.cjs); 7, that number taking nothing where the journal began a new list and it names another reply's change
  */
 import "./licensed-env.mjs";
 import crypto from "node:crypto";
-import { tourWorld, startTour, pressNext, WRITES, OUTWARD } from "./tour-world.mjs";
+import fs from "node:fs";
+import path from "node:path";
+import { tourWorld, startTour, pressNext, standsOn, WRITES, OUTWARD } from "./tour-world.mjs";
 import * as Studio from "../src/studio.mjs";
 
 const IDS = ["welcome", "catalogs", "replies", "language", "variables", "preview", "shape", "save", "newreply", "import", "find", "scenarios", "paths",
@@ -141,6 +147,72 @@ try {
   check(cardOf() === was && M.callNames().slice(markM).filter((n) => n === "saveCard").length === 0 && held.some((v) => v === typed),
     "4b nothing was saved, the draft is as it was, and what was typed is still in its window");
 } finally { await M.close(); }
+
+/* 5  the tour closed after step 8's Save and shown again: it stands where it was left, step 22 still finds the change it saved, and that
+      step's Undo takes it out, so the practice catalog's draft is as it was */
+const R = await tourWorld({ label: "walk-resume", practice: "copy" });
+try {
+  const page = await R.page({ tour: { offered: true, taken: false, at: 0, on: false } });
+  const before = R.files();
+  let h = await startTour(page);
+  while (h && h.id !== "newreply") h = await pressNext(page, h);
+  const saved = sha(R.files().get(KEY + "draft.json")) !== sha(before.get(KEY + "draft.json"));
+  await page.evaluate(() => document.querySelector("#tourSkip").click());
+  await new Promise((r) => setTimeout(r, 600));
+  h = await startTour(page, "newreply");
+  const route = [];
+  while (h) { route.push(h.id); h = await pressNext(page, h); }
+  const was = jsonOf(before.get(KEY + "draft.json")), now = jsonOf(R.files().get(KEY + "draft.json"));
+  check(saved && route[0] === "newreply" && route.indexOf("changes") >= 0 && !!was && !!now && same(was, now),
+    "5 closed after step 8's Save and shown again, the tour resumes on step 9 and step 22 takes out the change it saved: the draft is as it was", { saved, route });
+} finally { await R.close(); }
+
+/* 6  Studio closed after step 8's Save while the tour runs, and opened again: the tour resumes on step 9, and step 22 still finds the change
+      by the number the shell kept with the tour, so its Undo takes it out and the practice catalog's draft is as it was */
+const Q = await tourWorld({ label: "walk-restart", practice: "copy" });
+try {
+  const first = await Q.page({ tour: { offered: true, taken: false, at: 0, on: false } });
+  const before = Q.files();
+  let h = await startTour(first);
+  while (h && h.id !== "newreply") h = await pressNext(first, h);
+  const kept = JSON.parse(JSON.stringify(Q.store.tour));
+  await first.close();
+  const page = await Q.page({});
+  h = await standsOn(page, "newreply", 12000);
+  const route = [];
+  while (h) { route.push(h.id); h = await pressNext(page, h); }
+  const was = jsonOf(before.get(KEY + "draft.json")), now = jsonOf(Q.files().get(KEY + "draft.json"));
+  check(kept.on && kept.change > 0 && route[0] === "newreply" && route.indexOf("changes") >= 0 && !!was && !!now && same(was, now),
+    "6 after a restart past step 8's Save the tour resumes on step 9, and step 22 finds the change by the number kept with the tour and takes it out", { kept, route });
+} finally { await Q.close(); }
+
+/* 7  the same restart, but the practice catalog's journal starts a new list meanwhile and the kept number now names a change to another reply:
+      that change is not the tour's, so step 22 is not offered and the other reply keeps its edit */
+const J = await tourWorld({ label: "walk-new-list", practice: "copy" });
+try {
+  const first = await J.page({ tour: { offered: true, taken: false, at: 0, on: false } });
+  let h = await startTour(first);
+  while (h && h.id !== "newreply") h = await pressNext(first, h);
+  const kept = JSON.parse(JSON.stringify(J.store.tour));
+  await first.close();
+  const journal = path.join(J.dir, "changes.json");
+  if (fs.existsSync(journal)) fs.renameSync(journal, path.join(J.scratch, "changes-before.json"));
+  const other = (jsonOf(J.files().get(KEY + "draft.json")).cards || []).map((c) => c.id).find((id) => id !== kept.reply);
+  let n = 0;
+  for (let i = 0; i < Math.max(1, kept.change | 0) && n < (kept.change | 0); i++) {
+    await Studio.saveCard(J.dir, other, { body: { en: "Edited by the person, number " + i + "." } });
+    n = Math.max(0, ...((JSON.parse(fs.readFileSync(journal, "utf8")).list || []).map((e) => e.n | 0)));
+  }
+  const edited = JSON.stringify((jsonOf(J.files().get(KEY + "draft.json")).cards || []).find((c) => c.id === other));
+  const page = await J.page({});
+  h = await standsOn(page, "newreply", 12000);
+  const route = [];
+  while (h) { route.push(h.id); h = await pressNext(page, h); }
+  const after = JSON.stringify((jsonOf(J.files().get(KEY + "draft.json")).cards || []).find((c) => c.id === other));
+  check(kept.change > 0 && /^[a-z0-9-]{3,64}$/.test(kept.reply || "") && !!other && n === kept.change && route[0] === "newreply" && route.indexOf("changes") < 0 && after === edited,
+    "7 after a restart whose journal began a new list, a kept number naming another reply's change takes nothing: step 22 is passed over and that reply keeps its edit",
+    { kept, n, route });
+} finally { await J.close(); }
 
 process.stdout.write("\ntour-walk  " + asserted + " assertion(s), " + failed + " failure(s)\n");
 process.exit(failed ? 1 : 0);

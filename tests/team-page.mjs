@@ -34,6 +34,8 @@
  *       the question counts what will happen, follows a read of the team that lands under it, and one call carries all their computers
  *  tp11 Admit on several, one after another: the first that gets no answer ends it, and Try again sends it and those after it alone
  *  tp12 one selection on the page: Members or Waiting, Esc lets go, and another team starts with none
+ *  tp13 several admitted, the first answer lost and the second never sent: the list read after the run settles the first, so the count
+ *       says only the one still waiting was not admitted
  *
  * WHAT IT CANNOT SEE: how the motion looks to the eye (a frame series is rendered for that, outside this leg) and the real window.
  */
@@ -455,6 +457,21 @@ const LEGS = {
     f.errors = errors.length === 0;
     await page.close();
     check(Object.values(f).every(Boolean), "tp12 Team members and Waiting never hold a selection together, Esc lets go, the heading takes the rows that can be removed, and another team starts with none", { f, seen });
+  },
+  async tp13(browser) {
+    const { page, errors } = await boot(browser, { pl: true, removal: true, waiting: true }), f = {}, seen = {};
+    /* the first admission lands at the service and its answer is lost; the second is never sent */
+    await page.evaluate(() => { window.__one = [];
+      window.STUDIO.personConfirm = async (d, k) => { window.__one.push(k); window.STUDIO_PEOPLE.confirms = window.STUDIO_PEOPLE.confirms.filter((c) => c.ask !== k);
+        return { error: "x", said: { frame: "Not sent.", why: "unreached" } }; }; });
+    await pressKey(page, "c1", "", "waiting"); await pressKey(page, "c2", "Control", "waiting");
+    await barPress(page, "Przyjmij"); await W(700);
+    seen.sent = await page.evaluate(() => window.__one.slice()); seen.done = await waited(page);
+    f.sent = seen.sent.join() === "c1";
+    f.said = /^Przyjęto: 0\. Nie przyjęto: 1\./.test(seen.done.text) && seen.done.states.join() === "unanswered" && !/caller1@/.test(seen.done.text) && /caller2@/.test(seen.done.text);
+    f.errors = errors.length === 0;
+    await page.close();
+    check(Object.values(f).every(Boolean), "tp13 an admission whose answer was lost and that the list read after shows is no longer waiting is not counted as not admitted; the one never sent is", { f, seen });
   },
 };
 /* ---- the selection, as a person makes and reads it ---- */

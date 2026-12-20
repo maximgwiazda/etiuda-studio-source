@@ -566,7 +566,45 @@ function judgeUse(body, name, i, depth, via) {
   }
   return k;
 }
-function guardParams(handler) {
+/* THE SHELL'S OWN FUNCTIONS, by name: a handler that hands a page value whole, as one argument, to one of them (studio:person-invite
+   to invitePersonAct) is followed into it, and the value is guarded where that function's body guards the parameter it lands in. */
+function matchBrace(src, open) {
+  let depth = 0;
+  for (let i = open; i < src.length; i++) {
+    const c = src[i];
+    if (c === '"' || c === "'" || c === "`") { i = skipString(src, i) - 1; continue; }
+    if (c === "{") depth++;
+    else if (c === "}") { depth--; if (depth === 0) return i; }
+  }
+  return -1;
+}
+function functionsOf(src) {
+  const out = new Map(), re = /^(?:async )?function ([A-Za-z_$][\w$]*)\(/gm;
+  let m;
+  while ((m = re.exec(src))) {
+    const open = m.index + m[0].length - 1, close = matchParen(src, open);
+    const brace = close < 0 ? -1 : src.indexOf("{", close), end = brace < 0 ? -1 : matchBrace(src, brace);
+    if (end < 0) continue;
+    const params = splitCommas(src.slice(open + 1, close)).map((x) => x.trim()).filter(Boolean).map((x) => x.replace(/\s*=[\s\S]*$/, "").trim());
+    out.set(m[1], { params, body: src.slice(brace + 1, end) });
+  }
+  return out;
+}
+/* Whether the use of `name` at `i` is one whole argument of a call to a shell function whose body guards the parameter it lands in. */
+function guardedInto(body, name, i, fns, depth) {
+  if (!fns || depth > 2) return false;
+  const call = enclosingCall(body, i);
+  const fn = call.paren >= 0 && /^[A-Za-z_$][\w$]*$/.test(call.callee) ? fns.get(call.callee) : null;
+  if (!fn) return false;
+  const close = matchParen(body, call.paren);
+  if (close < 0) return false;
+  const at = splitCommas(body.slice(call.paren + 1, close)).map((a) => a.trim()).indexOf(name);
+  const param = at >= 0 ? fn.params[at] : null;
+  if (!param || !/^[A-Za-z_$][\w$]*$/.test(param)) return false;
+  const g = guardParams({ channel: "", params: [param], body: fn.body }, fns, depth + 1);
+  return g.holes.length === 0 && g.guarded === 1;
+}
+function guardParams(handler, fns, depth) {
   const body = blankStrings(handler.body);
   const skip = new Set(["e", "_e", "event"]);
   const params = handler.params.filter((p, i) => !(i === 0 && skip.has(p)));
@@ -587,7 +625,7 @@ function guardParams(handler) {
         why: "reaches a sink unguarded" + (via.length ? " through " + Array.from(new Set(via)).join(", ") : "") });
       continue;
     }
-    if (!kinds.includes("ok") && !aliasFieldGuarded(body, name))
+    if (!kinds.includes("ok") && !aliasFieldGuarded(body, name) && !at.some((i) => guardedInto(body, name, i, fns, depth || 0)))
       holes.push({ channel: handler.channel, param: name, why: "read and never guarded", line: handler.line });
     else guarded++;
   }
@@ -648,7 +686,7 @@ function audit() {
   const preRaw = fs.readFileSync(PRELOAD, "utf8");
   const mainSrc = withoutComments(mainRaw, "main.js");
   const preSrc = withoutComments(preRaw, "preload.js");
-  const handlers = handlersOf(mainSrc);
+  const handlers = handlersOf(mainSrc), fns = functionsOf(mainSrc);
   const byChannel = new Map(handlers.filter(h => h.channel).map(h => [h.channel, h]));
   const members = preloadMembers(preRaw, preSrc);
   const holes = [];
@@ -658,7 +696,7 @@ function audit() {
   const rows = [];
   for (const h of handlers) if (h.holes) holes.push(h);
   for (const h of handlers.filter(x => x.channel)) {
-    const g = guardParams(h);
+    const g = guardParams(h, fns, 0);
     guarded += g.guarded; unread += g.unread; holes.push(...g.holes);
   }
   holes.push(...shellFeedHoles(mainSrc));

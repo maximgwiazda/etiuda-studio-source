@@ -330,8 +330,8 @@ async function main() {
       "the words stand 12.5px on 17px, 14px from the window's left edge and 7px from its foot, over the rail", look);
     check("st1", m.top === "-8px" && m.left === "-16px" && m.right === "-16px" && m.bottom === "-8px" && Math.abs(m.w - (look.ew + 32)) < 1 && Math.abs(m.h - (look.h + 16)) < 1 && m.z === "-1",
       "behind the words a ::before 8px beyond them above and below and 16px at the sides", m);
-    check("st1", m.blur === "blur(2.5px)" && /0\.26/.test((m.bg || "")),
-      "the blur is 2.5px and the tint is --bg at 26 per cent", m);
+    check("st1", m.blur === "blur(2.5px)" && /0\.84/.test((m.bg || "")),
+      "the blur is 2.5px and the tint is --bg at 84 per cent, so the line reads over the replies", m);
     const stops = ["rgba(0, 0, 0, 0.25) 5px", "rgba(0, 0, 0, 0.75) 11px", "rgb(0, 0, 0) 16px", "rgba(0, 0, 0, 0.25) 3px", "rgba(0, 0, 0, 0.75) 7px", "rgb(0, 0, 0) 10px"];
     check("st1", ((m.mask || "").match(/linear-gradient/g) || []).length === 2 && stops.every((s) => (m.mask || "").indexOf(s) >= 0) && ((m.mask || "").match(/rgba\(0, 0, 0, 0\)/g) || []).length === 4
       && /intersect/.test(m.comp || "") && m.bw === "0px0px" && look.border === "0px" && look.ground === "rgba(0, 0, 0, 0)",

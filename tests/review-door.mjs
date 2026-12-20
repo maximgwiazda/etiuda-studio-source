@@ -58,6 +58,8 @@
  *        no category stays empty
  *   rd57 a kept shared card (a teammate's added card naming `from: {desk, card}`) is one row for every keeper's copy, naming the
  *        keepers, and one answer lands in each keeper's file; no `from`, or a malformed one, is an ordinary row
+ *   rd58 Apply sends each row's fingerprint as it stood when it was answered, a kept shared card's for each keeper: a proposal rewritten
+ *        since, here only in its title in the reading language, waits in Decided rather than takes the answer
  * THE MOTION, the product designer's table (260 ms a move, 340 ms an answer's flight and Later's drop, the ease
  * cubic-bezier(.2,.8,.2,1)), read from the computed style at the moment it starts and sampled frame by frame after:
  *   rd34 the door opens with nothing sliding; a move: every card slides from where it was to its new place, a card coming
@@ -146,7 +148,7 @@ const SHOTS = process.env.REVIEW_DOOR_SHOTS ? path.resolve(process.env.REVIEW_DO
 const LEGS = ["rd1", "rd2", "rd3", "rd4", "rd5", "rd6", "rd7", "rd8", "rd9", "rd10", "rd11", "rd12", "rd13", "rd14", "rd15",
   "rd16", "rd17", "rd18", "rd19", "rd20", "rd21", "rd22", "rd24", "rd25", "rd26", "rd27", "rd28", "rd29", "rd30",
   "rd31", "rd32", "rd33", "rd34", "rd35", "rd36", "rd37", "rd38", "rd39", "rd40", "rd42", "rd43", "rd45",
-  "rd47", "rd48", "rd49", "rd50", "rd51", "rd52", "rd53", "rd54", "rd55", "rd56", "rd57"];
+  "rd47", "rd48", "rd49", "rd50", "rd51", "rd52", "rd53", "rd54", "rd55", "rd56", "rd57", "rd58"];
 const PLANTS = 37; /* 40 less the three plants of the retired rd23, rd44 and rd46 (P2) */
 const EXPECTED = LEGS.length + PLANTS + 1 + 1;
 
@@ -292,17 +294,21 @@ async function boot(browser, data, opened, catalogs, width, lang) {
       aiSettings: async () => ({ provider: window.__door.drafts.length ? "stand-in" : "" }),
       /* Apply's calls, each recorded and answered as the real verb would; window.__hold delays a landing, __failDecide and
          __failAdmit refuse the call as a whole. */
-      proposalDecide: async (dir, file, decisions, from, note) => {
+      proposalDecide: async (dir, file, decisions, from, note, seen) => {
         const d = {};
         Object.keys(decisions).sort().forEach((k) => { d[k] = decisions[k]; });
         window.__calls.push(["proposalDecide", file, d, from, note]);
+        /* each row's fingerprint as the screen showed it; where a leg asks, a row that has moved since waits, as src/review.mjs has it */
+        (window.__seen = window.__seen || []).push([file, seen || null]);
         if (window.__hold) await window.__hold;
         if (window.__failDecide) return { error: null, ok: false, refusal: "refused here", said: null };
         const f = window.__door.files[file];
         if (!f) return { error: null, ok: false, refusal: "Could not reach " + file + ", perhaps because the file or folder was moved, deleted, or on a drive that is not connected.",
           said: { frame: "Could not reach {P}, perhaps because the file or folder was moved, deleted, or on a drive that is not connected.", vars: { P: file } } };
         const acc = [], rej = [];
-        Object.keys(d).forEach((k) => { const c = f.changes.find((x) => x.key === k); if (c && !c.decided) { c.decided = true; (d[k] === "accept" ? acc : rej).push(k); } });
+        Object.keys(d).forEach((k) => { const c = f.changes.find((x) => x.key === k);
+          if (window.__seenStrict && c && seen && seen[k] !== c.fingerprint) return;
+          if (c && !c.decided) { c.decided = true; (d[k] === "accept" ? acc : rej).push(k); } });
         const pending = f.changes.filter((c) => !c.decided).map((c) => c.key);
         f.pending = pending.length;
         const p = window.__door.list.proposals.find((x) => x.file === file);
@@ -1337,6 +1343,35 @@ async function main() {
         && JSON.stringify(calls) === JSON.stringify(want),
         "rd57 two keepers' copies of one shared card are one row naming both, a card with no `from`, two with the same malformed one, and two keepers whose wording differs, stay their own rows, and one Accept lands in each keeper's file",
         { titles, hand: l0.hand && l0.hand.title, src, lede: l0.lede, rows: t1.rows.map((r) => r.t), left: l1.cards.length, calls });
+      await page.close();
+    });
+    if (wants("rd58")) await guard(["rd58"], async () => {
+      /* AN ANSWER IS TO THE ROW AS IT WAS SHOWN: a proposal rewritten under it waits, even where the card shows nothing of the change. */
+      const SHARED = { desk: "k-s", card: "c-shared" };
+      const addRow = (key, id, title, from) => ({ key, op: "add", scope: "card", kind: "card", id, path: null, title, was: null, becomes: "A lamp for the porch.",
+        decided: false, conflict: false, also: [], fingerprint: "shown-" + key, to: Object.assign({ id, title: { en: title } }, from ? { from } : {}) });
+      const mk = (n, name, rows) => ({ ok: true, file: "S:\\inbox\\m" + n + ".ec", name: "m" + n + ".ec", deskName: name, desk: { id: "k-" + n, name },
+        edition: "2026-11-15T11:42:00.000Z", changes: rows, notes: [], proposes: {}, waiting: {}, pending: rows.length, decidedBefore: 0 });
+      const files = [mk(4, "Desk four", [addRow("m1", "c-a", "Porch lamp")]), mk(5, "Desk five", [addRow("k1", "c-b", "Brass lamp", SHARED)]),
+        mk(6, "Desk six", [addRow("k2", "c-c", "Brass lamp", SHARED)])];
+      const door = { list: { inbox: "S:\\inbox", proposals: files.map((f) => ({ name: f.name, file: f.file, ok: true, pending: 1, desk: f.desk })) },
+        files: {}, lint: { errors: 0, warnings: 0, rows: [] }, requests: [], drafts: [] };
+      files.forEach((f) => { door.files[f.file] = f; });
+      page = await fresh(door);
+      await answer(page, "a"); await answer(page, "a");
+      const t1 = await tray(page);
+      /* each proposal rewritten after its answer: a new title in the reading language, the words the card shows unchanged */
+      await page.evaluate(() => { window.__seenStrict = true; Object.keys(window.__door.files).forEach((k) => window.__door.files[k].changes.forEach((c) => {
+        c.title += " for the garden"; c.to.title.en = c.title; c.fingerprint = "moved-" + c.key; })); });
+      await page.evaluate(() => document.querySelector("#stkApply").click());
+      await page.waitForFunction(() => /^Apply decided/.test((document.querySelector("#stkApply") || {}).textContent || ""), { timeout: 8000 }).catch(() => {});
+      await idle(page);
+      const seen = (await page.evaluate(() => window.__seen || [])).map((x) => JSON.stringify(x)).sort();
+      const want = [[files[0].file, { m1: "shown-m1" }], [files[1].file, { k1: "shown-k1" }], [files[2].file, { k2: "shown-k2" }]].map((x) => JSON.stringify(x)).sort();
+      const after = await tray(page);
+      check(t1.rows.length === 2 && JSON.stringify(seen) === JSON.stringify(want) && after.rows.length === 2 && after.rows.every((r) => r.back),
+        "rd58 Apply sends each row's fingerprint as it was answered, each keeper's for a kept shared card; a proposal rewritten since, only in its title, waits in Decided",
+        { answered: t1.rows.map((r) => r.t), seen, after: after.rows.map((r) => r.t + "/" + r.ref) });
       await page.close();
     });
     /* Stills of the seven states, light and dark, only when a folder is named. No check: EXPECTED does not move. */

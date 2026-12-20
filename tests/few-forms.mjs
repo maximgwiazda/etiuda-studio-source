@@ -174,6 +174,8 @@ function callsOf(src, lx, names, dotted) {
     while (k < code.length && /\s/.test(code[k])) k++;
     const before = code.slice(0, f.at).replace(/\s+$/, "");
     if (/(^|[^A-Za-z0-9_$])function$/.test(before)) continue;
+    /* a key of an object literal ({ A: ..., C: ... }) is a name, not the counting function handed on */
+    if (/[{,]$/.test(before) && code[k] === ":") continue;
     if (code[k] !== "(") { mentions.push({ at: f.at, name: f.name, line: lineAt(src, f.at) }); continue; }
     let depth = 0, j = k, argStart = k + 1;
     const args = [];
@@ -355,7 +357,8 @@ function scanProduct() {
     }
     /* An object literal carrying `many` is a counted noun built by hand, reaching the forwarder
        without passing counted(); only counted() itself may build one. */
-    const manyKey = /[{,]\s*many\s*(?=[:,}])/g;
+    /* `many: true`, a list's flag that several rows can be chosen (R.wire), carries no noun */
+    const manyKey = /[{,]\s*many\s*(?=[:,}])(?!\s*:\s*(?:true|false)\b)/g;
     while ((m = manyKey.exec(code))) {
       if (defines) continue;
       refused.push(rel + ":" + lineAt(src, m.index) + " builds a { many } by hand, outside counted()");
@@ -438,9 +441,10 @@ function main() {
   /* 1d: a pair "{N} <word>" in the table that no call counts is a count said through T() by
      hand, which C() never sees and which therefore has no few form on screen. A ratio "{N} of
      {TOTAL} ..." counts nothing by N: its noun follows the total, and the copywriter's Polish says it
-     without agreement ("części: {N} z {TOTAL}"), so it needs no few form. */
+     without agreement ("części: {N} z {TOTAL}"), so it needs no few form. "{N} of them ..." is the same: its noun is the one said
+     before it, and its Polish ("w tym niewidoczne: {N}") agrees with nothing. */
   const forms = new Set(); nouns.forEach(x => { forms.add(x.one); forms.add(x.many); });
-  const byHand = Object.keys(PLT).filter(k => /^\{N\} \S/.test(k) && !/^\{N\} of \{TOTAL\} /.test(k) && !forms.has(k));
+  const byHand = Object.keys(PLT).filter(k => /^\{N\} \S/.test(k) && !/^\{N\} of (\{TOTAL\}|them) /.test(k) && !forms.has(k));
   check(byHand.length === 0,
     "1d every \"{N} ...\" pair in the table is a form of a counted noun"
     + (byHand.length ? "; counted by nothing: " + byHand.map(k => JSON.stringify(k)).join(", ") : ""));

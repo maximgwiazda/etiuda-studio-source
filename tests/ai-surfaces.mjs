@@ -148,7 +148,7 @@ await block(async () => {
   const disabled = Array.from(h.matchAll(/<(select|input)[^>]*?(data-act="ai-provider"|data-ai-f="(\w+)")[^>]*>/g))
     .filter((m) => / disabled/.test(m[0])).map((m) => m[3] || "provider");
   check(disabled.join(",") === "provider,model,key" && (textOf(h).match(/Set by the organisation(?! in Group Policy)/g) || []).length === 3
-    && textOf(h).includes(tableSaid("The organisation's Etiuda administrator").en),
+    && textOf(h).includes(tableSaid("The organisation's Etiuda administrator can change this.").en),
   "as3 the fields the organisation set are disabled (" + disabled.join(", ") + ") and marked, with the line saying who can change them");
 });
 
@@ -209,7 +209,7 @@ const STAGE3 = [
   ["Connected: {HOST} answered, model {MODEL}.", "Połączono: {HOST} odpowiada, model {MODEL}."],
   ["What a job sends goes to {HOST} and nowhere else.", "To, co wysyła zadanie, trafia do {HOST} i nigdzie indziej."],
   ["Set by the organisation", "Ustawione przez organizację"],
-  tablePair("The organisation's Etiuda administrator"),
+  tablePair("The organisation's Etiuda administrator can change this."),
 ];
 const box = {};
 box.window = box;
@@ -600,7 +600,7 @@ await block(async () => {
     && /<span class="mono">gateway\.example\.test<\/span>/.test(html) && /data-act="ai-send"/.test(html) && /data-act="ai-cancel"/.test(html)
     && /data-act="ai-ask"/.test(back) && !/data-act="ai-send"/.test(back)
     && /gateway\.example\.test<\/span> did not accept the key, so nothing was drafted\./.test(failed) && /data-act="ai-settings"/.test(failed)
-    && managed.includes(tableSaid("The organisation's Etiuda administrator").en),
+    && managed.includes(tableSaid("The organisation's Etiuda administrator can change this.").en),
   "as16 the press shows the line with the counts, the host and the model, Send and Cancel, and sends nothing; Cancel brings the"
     + " button back; a refused key says so in the button's place with Open Settings, or who can change it where the organisation set it");
 });

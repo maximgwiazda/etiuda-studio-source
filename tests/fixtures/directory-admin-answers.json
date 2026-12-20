@@ -7,8 +7,8 @@
     "ok": true,
     "seats": [
      {
-      "person": "6feb1732c2aa6c58183e2a40d7fc7305096532a73ff10cad8c68eb3d63c50b18",
-      "code": "91NSR9VFSQEZPNMA",
+      "person": "75d00ced8ee748d404444523df940825c3257145c9040c3b88374890baa6c2f8",
+      "code": "R2BTTHZ2MB8M1T7X",
       "name": "Ada Lead",
       "address": "lead.da1@contoso.example",
       "seen": "2026-11-02",
@@ -18,19 +18,8 @@
       "team": 0
      },
      {
-      "person": "27721a0ce41e399cac51050a7cd87200ddd621825d5282862ef71b02d442e3c1",
-      "code": "A4BP71GPQ2ZMNJN1",
-      "name": "Colleague agent",
-      "address": "agent.da1@contoso.example",
-      "seen": "2026-11-02",
-      "proved": "2026-11-02",
-      "you": false,
-      "leader": false,
-      "team": 0
-     },
-     {
-      "person": "454e1491f51ef373eb4f79e50b632fee22072ed7c7352071c4ad93cb55cdaf7a",
-      "code": "DZWYJDY02BBDCWJT",
+      "person": "0203f9ad8f48efdfc98c6bc62c342380380c2056547398f5fd1fafecd07d3b28",
+      "code": "RNZHMWRZPHTD7F70",
       "name": "Test Person",
       "address": "test.person@contoso.example",
       "seen": null,
@@ -41,8 +30,19 @@
       "owner": true
      },
      {
-      "person": "b8f65bc0345b042671b994430958be189a9285cc2209db7038f9ccad403c9d69",
-      "code": "RFPBMCTJ3VQBJ18V",
+      "person": "3764d2b60982e75783df75cbf8ff62e409cf9133f7aae593c7bf6ef741b2a577",
+      "code": "Y1E98NSE1KHZ1AEJ",
+      "name": "Colleague agent",
+      "address": "agent.da1@contoso.example",
+      "seen": "2026-11-02",
+      "proved": "2026-11-02",
+      "you": false,
+      "leader": false,
+      "team": 0
+     },
+     {
+      "person": "a54e52c6e9c43d1e5a80a3c093fc815e492cb955fa3bc91a819bfa7c2d08d741",
+      "code": "Y2DZ8STQPQH0FYHT",
       "name": "Dana Admin",
       "address": "admin.da1@contoso.example",
       "seen": "2026-11-02",
@@ -68,8 +68,8 @@
     "ok": true,
     "seats": [
      {
-      "person": "27721a0ce41e399cac51050a7cd87200ddd621825d5282862ef71b02d442e3c1",
-      "code": "A4BP71GPQ2ZMNJN1",
+      "person": "3764d2b60982e75783df75cbf8ff62e409cf9133f7aae593c7bf6ef741b2a577",
+      "code": "Y1E98NSE1KHZ1AEJ",
       "name": "Colleague agent",
       "address": "agent.da1@contoso.example",
       "team": {
@@ -95,11 +95,12 @@
       "size": 1,
       "members": [
        {
-        "person": "27721a0ce41e399cac51050a7cd87200ddd621825d5282862ef71b02d442e3c1",
+        "person": "3764d2b60982e75783df75cbf8ff62e409cf9133f7aae593c7bf6ef741b2a577",
         "name": "Colleague agent",
         "address": "agent.da1@contoso.example"
        }
-      ]
+      ],
+      "since": 1793610000000
      }
     ],
     "more": false
@@ -110,7 +111,7 @@
    "body": {
     "ok": true,
     "admin": true,
-    "licence": "734268e9fba0ece716be6eaf91b6ec66",
+    "licence": "0a09e1bc516fd8173cbb1755037c78b7",
     "org": "Acme Tools",
     "seats": {
      "held": 3,

@@ -50,7 +50,11 @@ const NAMED = []
      unable to become a customer again, and a payment binds to the code). */
   /* What is kept of the person goes with it: their search terms. */
   .concat([{ route: "signin", status: 403, reason: "no-licence", tables: ["persons", "person_terms"],
-    why: "a person no licence admits, their trial had, is answered with a code made for them, so they can still be bought for" }]);
+    why: "a person no licence admits, their trial had, is answered with a code made for them, so they can still be bought for" }])
+  /* A team's key and list sent again as they are held is answered "older", and the team's name it carries is still taken (core.mjs team/key:
+     the name goes with the latest list, the one held included), so a team whose key is held has its name by its leader's next start. */
+  .concat([{ route: "team/key", status: 409, reason: "older", tables: ["team_names"],
+    why: "the name a leader's Studio sends with the key and list it holds already is kept, though the key and list are not replaced" }]);
 
 /* The reader's rule for a door's relay address (i3) is the desk's own door rule decision 31 (by decision):
    a door is kept, offered and knocked only where its address is a relay the build

@@ -318,7 +318,8 @@ try {
       && line("rts-start").indexOf("teamId, rt, url: Rl.NEW_TEAMS_URL,") >= 0
       && src.split("Rl.NEW_TEAMS_URL").length - 1 === 2;
     const all = src.split("Rl.RELAY_URL").length - 1, fallbacks = (src.match(/(?:\|\| Rl\.RELAY_URL\b|relayRowUrl\(r, Rl\.RELAY_URL\))/g) || []).length;
-    return { ok: made && all === fallbacks && all === 2, made, all, fallbacks };
+    /* three fallbacks: the relay's row (s932), the team's record, and the lead session a record names no address for */
+    return { ok: made && all === fallbacks && all === 3, made, all, fallbacks };
   };
   const sh = shellRight(SHELL);
   check(sh.ok, "ts9b shell/main.js makes a team on the relay at NEW_TEAMS_URL in its 2 places, and names RELAY_URL only as the"

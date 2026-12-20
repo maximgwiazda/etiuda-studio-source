@@ -1291,6 +1291,8 @@
       "Jedyny komputer ma najnowsze wydanie, {EDITION}.",
     "Counted from the answers of {D} computers that have reported. A computer that has not reported is not a computer with no use: nothing above counts it. How each figure is counted is under Every answer.":
       "Liczone z danych komputerów, które przysłały dane: {D}. Komputer, który nie przysłał danych, mógł pracować z katalogiem; liczby powyżej go nie obejmują. Sposób liczenia każdej liczby jest w widoku „Wszystkie dane”.",
+    "Counted from the answers of the 1 computer that has reported. A computer that has not reported is not a computer with no use: nothing above counts it. How each figure is counted is under Every answer.":
+      "Liczone z danych komputerów, które przysłały dane: {D}. Komputer, który nie przysłał danych, mógł pracować z katalogiem; liczby powyżej go nie obejmują. Sposób liczenia każdej liczby jest w widoku „Wszystkie dane”.",
     "Reading the team members' answers.": "Trwa odczyt danych członków zespołu.",
     "The team members' answers are in.": "Wczytano dane członków zespołu.",
     "Replies, with these {CARDS} selected.": "Odpowiedzi; zaznaczone: {N}.",
@@ -4109,8 +4111,6 @@
       "Zespoły prowadzone z innego komputera ({NAMES}) przejdą pod nowy klucz razem z członkami. Katalog każdego z nich wróci z komputera któregoś z członków; jeśli żaden go nie ma, katalog nie wróci.",
     "Teams led from another computer come under the new key with their members. Each one's catalog comes back from a member's computer; if no member has it, it does not come back.":
       "Zespoły prowadzone z innego komputera przejdą pod nowy klucz razem z członkami. Katalog każdego z nich wróci z komputera któregoś z członków; jeśli żaden go nie ma, katalog nie wróci.",
-    "Replace the keys":
-      "Wymień klucze",
     "Replace the keys…":
       "Wymień klucze…",
     "Sign out and replace the keys":

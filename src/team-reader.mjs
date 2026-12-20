@@ -97,13 +97,14 @@ export async function readAllTeams(opts) {
   const tf = o.teamsFile || (o.userData ? teamsFile(o.userData) : "");
   if (!tf || !fs.existsSync(tf)) return { teams: [] };
 
+  /* A file that is there and will not read throws, as the store's teamsRead does: no answer, never a Studio that leads no team. */
   let teamsDoc = null;
   try {
     teamsDoc = JSON.parse(fs.readFileSync(tf, "utf8").replace(/^\uFEFF/, ""));
   } catch {
-    return { teams: [] };
+    teamsDoc = null;
   }
-  if (!teamsDoc || typeof teamsDoc.teams !== "object") return { teams: [] };
+  if (!teamsDoc || !teamsDoc.teams || typeof teamsDoc.teams !== "object") throw new Error("The teams file cannot be read: " + tf);
 
   // Read projects in root if given
   const projects = [];

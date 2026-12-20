@@ -136,6 +136,8 @@ const handlers = {
     return Object.assign({}, o, { lint: Object.assign({ errors: 0, warnings: 0, rows: [] }, o.lint || {}), awaiting: o.awaiting || [] });
   },
   tabs: async () => [],
+  /* the Archive as the module answers a catalog never published; an answer with no list stopped every paint after it (Settings drew no title) */
+  archive: async () => ({ dir: ON.dir, editions: [] }),
   host: async () => ({ version: "0.1.0", theme: THEME, lang: LANG, prefs: { density: DENSITY }, signIn: [], providers: [], tour: { offered: true, taken: true },
     langs: { builtIn: ["en", "pl"], endonyms: { en: "English", pl: "Polski" } }, tabs: { open: [ON], on: ON.dir } }),
   licence: async () => ({ ok: true, by: "signin", provider: "google", email: "alex@example.invalid", name: "Alex" }),

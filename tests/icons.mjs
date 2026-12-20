@@ -94,8 +94,8 @@ check(plantedBare.length === 2 && plantedBare[0] === "x-export" && plantedBare[1
   "2d control: a planted export button without the glyph is named and one with it is not: " + JSON.stringify(plantedBare));
 const exportActs = (app.match(/data-act="(?:[a-z-]*-export(?:-all)?|export-[a-z]+)"/g) || []).length;
 const bare = bareExports(app);
-/* The floor is the export acts there are: four since the Spreadsheet page went with its second Export replies (was five). */
-check(exportActs >= 4 && bare.length === 0,
+/* The floor is the export acts there are: three (the Archive's, the audit's and Statistics') since Export replies left the page (was four). */
+check(exportActs >= 3 && bare.length === 0,
   "2e every export act in ui/app.js wears I(\"export\") (" + exportActs + " read)"
   + (bare.length ? ", not " + JSON.stringify(bare) : ""));
 

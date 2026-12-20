@@ -60,7 +60,7 @@ const tableSaid = (start, vars) => {
   return { en: fill(k[0]), pl: fill(TABLE.get(k[0])) };
 };
 const SCRATCH = path.join(ROOT, "scratch", "open-tabs");
-const EXPECTED = 67; /* 77 less ot8c, d, e, f, g, i, m and n, retired with the code door (P2), and ot8j and ot8o, with Refuse */
+const EXPECTED = 69; /* 77 less ot8c, d, e, f, g, i, m and n, retired with the code door (P2), and ot8j and ot8o, with Refuse; and ot1i and ot1j added */
 const source = process.env.OPEN_TABS_APP ? fs.readFileSync(path.resolve(process.env.OPEN_TABS_APP), "utf8") : undefined;
 
 let asserted = 0, failed = 0;
@@ -223,6 +223,33 @@ async function main(argv) {
   check(P.S.screen === "projects" && P.S.q === "Beta" && mainPane.scrollTop === 30,
     "ot1h the list of projects keeps its own search and scroll the same way: " + JSON.stringify({ q: P.S.q, scroll: mainPane.scrollTop }));
   P.S.q = "";
+  /* Show lists one tab's selection: another tab under the same search and filters lists its own rows, and the first has its Show again on return. */
+  const onlyNow = () => { const o = P.__get("onlyOf")("cards"); return o ? Array.from(o).sort() : null; };
+  await press("to-project", B.dir);
+  P.S.q = ""; P.S.ticks = new Set([b1]);
+  await press("to-project", A.dir);
+  P.S.q = ""; P.S.ticks = new Set([a1]);
+  await press("sel-show");
+  const shownA = onlyNow();
+  await press("to-project", B.dir);
+  const shownB = onlyNow();
+  await press("to-project", A.dir);
+  const shownBack = onlyNow();
+  check(JSON.stringify(shownA) === JSON.stringify([a1]) && shownB === null && JSON.stringify(shownBack) === JSON.stringify([a1]),
+    "ot1i Show pressed in one tab lists that tab's selection there alone; another tab under the same search lists its own rows: "
+    + JSON.stringify({ shownA: !!shownA, shownB: shownB && shownB.map((x) => (x === a1 ? "a1" : x === b1 ? "b1" : "?")), shownBack: !!shownBack }));
+  P.S.only = null; P.S.q = "parcels"; /* A as the legs below find it */
+  await press("to-projects");
+  /* An Undo answered while its tab is away keeps every window the delete closed with typing in it, whatever that tab's editors kept. */
+  const awayTab = P.S.tabs.find((t) => t.dir === A.dir), keptPlace = awayTab && awayTab.place;
+  const heldW = { kind: "card", id: a1, deleting: true }, heldU = { dir: A.dir, restores: [a1], held: [heldW] };
+  if (awayTab) awayTab.place = Object.assign({}, keptPlace, { undo: heldU, eds: null });
+  try { P.__get("undoAway")(A.dir, heldU, { error: null, ok: true }); } catch (e) { P.__threw = e; }
+  const awayOffer = awayTab && awayTab.place.undo;
+  check(!!awayOffer && Array.isArray(awayOffer.eds) && awayOffer.eds.length === 1 && awayOffer.eds[0].w === heldW && !heldW.deleting,
+    "ot1j an Undo answered while its tab is away keeps the window held with it on that tab's Undo bar, though the tab kept no editors: "
+    + JSON.stringify(awayOffer ? { eds: awayOffer.eds ? awayOffer.eds.length : null } : null));
+  if (awayTab) awayTab.place = keptPlace;
 
   /* ---- 2. A WIZARD BELONGS TO ITS TAB -------------------------------------------------------- */
 

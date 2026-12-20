@@ -50,6 +50,8 @@ export function aiShellSection({ root, scratch, chosen, Studio, policyFn, mainOv
     },
     /* shell/main.js's own guard for a list, defined after the section */
     LIST: (a) => (Array.isArray(a) ? a.map(String) : []),
+    /* shell/main.js's signed-in account's full name, defined after the section: here nobody is signed in, so "" as the shell answers then */
+    accountFullName: () => "",
     theWindow: { isDestroyed: () => false, webContents: { send: (ch, ...args) => { sentEvents.push({ ch, args }); } } },
   };
   box.refusal = box.lazy("refusal.mjs");

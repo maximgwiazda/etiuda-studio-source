@@ -345,8 +345,9 @@ async function checkRd13() {
   P.S.pair = []; P.S.diff = null;
   P.paintArchive();
   const arch = flat(home.node("#main").innerHTML);
-  const head = /<tr><th>Rev<\/th><th>Revision<\/th>/.test(arch);
-  const first = /data-e="2026-10-15a" tabindex="0">(?:<!--[^>]*-->)?<td class="mono">rev 15<\/td><td class="mono">2026-10-15a<\/td>/.test(arch);
+  /* the tick column comes first; Rev is the first column after it, then the edition, mono inside a cell that may add a note */
+  const head = /<tr><th class="tk"><\/th><th>Rev<\/th><th>Revision<\/th>/.test(arch);
+  const first = /data-e="2026-10-15a" tabindex="0">(?:<!--[^>]*-->)?<td class="tk">(?:(?!<\/?td\b)[\s\S])*<\/td><td class="mono">rev 15<\/td><td><span class="mono">2026-10-15a<\/span>/.test(arch);
   const ok = settings.includes("Last published rev 15 (2026-10-15a)") && head && first;
   if (!ok) return no("rd13", JSON.stringify({ settings: settings.slice(settings.indexOf("Last published"), settings.indexOf("Last published") + 60), head, first }));
   return true;
@@ -390,8 +391,8 @@ const PLANTS = [
   ["rd11", "tools/publish.mjs", "\", after \" + (prevRev == null ? prev :", "\", after \" + (true ? prev :"],
   ["rd12", "ui/app.js", "const was = big ? revText(p.rev, p.was) : p.rev, next = big ? revText(p.next, p.edition) : p.next;", "const was = p.rev, next = p.next;"],
   ["rd13", "ui/app.js", "'<span class=\"mono\">' + esc(edPlain(p.project.rev, last)) + \"</span>\"", "'<span class=\"mono\">' + esc(last) + \"</span>\""],
-  ["rd13", "ui/app.js", "'<div class=\"pane\"><table><tr><th>' + esc(T(\"Rev\")) + \"</th><th>\"\n          + esc(T(\"Revision\"))",
-    "'<div class=\"pane\"><table><tr><th>' + esc(T(\"Revision\")) + \"</th><th>\"\n          + esc(T(\"Rev\"))"],
+  ["rd13", "ui/app.js", "'<div class=\"pane\"><table><tr><th class=\"tk\"></th><th>' + esc(T(\"Rev\")) + \"</th><th>\" /* plant:txrd-rd13-2 */\n          + esc(T(\"Revision\"))",
+    "'<div class=\"pane\"><table><tr><th class=\"tk\"></th><th>' + esc(T(\"Revision\")) + \"</th><th>\" /* plant:txrd-rd13-2 */\n          + esc(T(\"Rev\"))"],
 ];
 
 function plantOnce(id, rel, from, to) {

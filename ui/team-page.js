@@ -358,7 +358,15 @@
     } finally { waitRunning = false; }
     if (!onTeamDir(dir) || S.waitDone !== run) return;
     await peopleLoad(dir);
+    if (onTeamDir(dir) && S.waitDone === run) waitSettle(run);
     if (onTeamDir(dir)) paint();
+  }
+  /** A request with no answer whose person a whole read no longer lists as waiting may have landed: it leaves the outcome rather than be
+   *  counted as not done. Nothing is settled from a read that failed. */
+  function waitSettle(run) {
+    if (!S.people || S.people.reading || S.people.unread) return false;
+    run.rows = run.rows.filter((r) => !waitHelps(r) || waitListed(r.key));
+    return true;
   }
   /** Try again: the list read first, so nobody already off it is sent again; one not read sends nothing. */
   async function waitAgain() {
@@ -366,8 +374,7 @@
     if (!run || waitRunning) return;
     waitRunning = true;
     try { paint(); await peopleLoad(dir); } finally { waitRunning = false; }
-    if (!onTeamDir(dir) || S.waitDone !== run || !S.people || S.people.unread) { paint(); return; }
-    run.rows = run.rows.filter((r) => !waitHelps(r) || waitListed(r.key));
+    if (!onTeamDir(dir) || S.waitDone !== run || !waitSettle(run)) { paint(); return; }
     const keys = run.rows.filter(waitHelps).map((r) => r.key); /* plant:wait-again */
     if (!keys.length) { paint(); return; }
     return waitMany(run.act, keys, run.rows);

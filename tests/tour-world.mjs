@@ -19,6 +19,8 @@ import { fileURLToPath } from "node:url";
 import puppeteer from "puppeteer-core";
 import * as Studio from "../src/studio.mjs";
 import { practiceCopy } from "./practice-copy.mjs";
+import { createRequire } from "node:module";
+const { tourOf } = createRequire(import.meta.url)("../src/tour-state.cjs");
 import { clearScratch, dropScratch } from "./scratch.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -97,7 +99,8 @@ export async function tourWorld(o) {
       return Object.assign({}, r, { lint: Object.assign({ errors: 0, warnings: 0, rows: [] }, r.lint || {}), awaiting: r.awaiting || [] });
     },
     tabs: async (v) => { if (v && typeof v === "object") W.store.tabs = JSON.parse(JSON.stringify(v)); return W.store.tabs; },
-    tour: async (v) => { if (v && typeof v === "object") W.store.tour = { offered: !!v.offered, taken: !!v.taken, on: !!v.on, at: Number(v.at) | 0 }; return { tour: W.store.tour }; },
+    /* kept as the shell keeps it, by the shell's own rule (no ceiling here: a leg may stand the tour on any step) */
+    tour: async (v) => { if (v && typeof v === "object") W.store.tour = tourOf(v, Infinity); return { tour: W.store.tour }; },
     host: async () => ({ version: "0.1.0", theme: W.theme, lang: W.lang, signIn: [], providers: [], tour: W.store.tour,
       langs: { builtIn: ["en", "pl", "de"], endonyms: { en: "English", pl: "Polski", de: "Deutsch" } }, tabs: W.store.tabs }),
     licence: async () => ({ ok: true, by: "signin", provider: "google", email: "alex@example.invalid", name: "Alex", signinOwner: true, licence: { status: "active" } }),

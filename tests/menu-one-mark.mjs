@@ -154,7 +154,9 @@ async function main() {
       await page.keyboard.press("Escape");
     }
 
-    /* om7: the drop, as the desk's, with motion and under reduced motion. */
+    /* om7: the drop, as the desk's, with motion and under reduced motion. Motion is asked for outright: a machine that reduces motion by
+       default (a hosted runner) would otherwise draw the still menu here. */
+    await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "no-preference" }]);
     const drop = deskDrop();
     const dropOf = (sel) => page.evaluate((sel) => {
       const el = document.querySelector(sel), cs = getComputedStyle(el), a = el.getAnimations().find((x) => x.animationName === "eDropIn");

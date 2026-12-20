@@ -817,17 +817,14 @@ function uiLangNow() {
 /* WHAT THE DESK REMEMBERS ABOUT THE TOUR (board 720). Four values and each answers a different
    question: `offered` stops anybody being asked twice, `taken` stops the Settings row saying
    Continue to somebody who finished, `at` is the step it resumes on, and `on` says a tour was
-   running when Studio closed, which then runs again at the next start. They live in the store beside the theme because a tour
+   running when Studio closed, which then runs again at the next start; `change` is the journal number of the change its Save made in
+   the practice catalog and `reply` the reply it was made on, so the step that takes it out finds it after a restart. They live in the store beside the theme because a tour
    half-taken has to survive the program closing - that is the whole point of resuming.
    READ THROUGH A FLOOR AND A CEILING rather than trusted: a stray `at` in a hand-edited store
    would otherwise open the tour on a step that does not exist. */
 const TOUR_STEPS = 31; /* plant:f10-count */
 function tourNow() {
-  const t = readStore().tour;
-  const o = (t && typeof t === "object") ? t : {};
-  const at = Number(o.at);
-  return { offered: !!o.offered, taken: !!o.taken, on: !!o.on,
-           at: Number.isInteger(at) && at >= 0 && at < TOUR_STEPS ? at : 0 };
+  return require("../src/tour-state.cjs").tourOf(readStore().tour, TOUR_STEPS);
 }
 
 /* THE LANGUAGE OF THE RECOVERY WINDOW IS THE PAGE'S, by the page's rule (chooseLang in ui/app.js):
@@ -2095,7 +2092,7 @@ answer("studio:signing", async () => guard(async () => ({ signing: await signing
 answer("studio:tour", async (e, v) => {
   const o = (v && typeof v === "object") ? v : {};
   const s = readStore();
-  s.tour = { offered: !!o.offered, taken: !!o.taken, on: !!o.on, at: Number(o.at) | 0 };
+  s.tour = require("../src/tour-state.cjs").tourOf(o, TOUR_STEPS);
   writeStore(s);
   return ok({ tour: tourNow() });
 });

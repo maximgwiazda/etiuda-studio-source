@@ -183,7 +183,7 @@ contextBridge.exposeInMainWorld("STUDIO", {
   peopleList: (dir) => ipcRenderer.invoke("studio:people-list", dir),
   personAdmit: (dir, person, from) => ipcRenderer.invoke("studio:person-admit", dir, person, from),
   /* Board 1017's member invitation: an address invited, withdrawn, and an unvouched Join confirmed or declined. */
-  personInvite: (dir, address, list) => ipcRenderer.invoke("studio:person-invite", dir, address, list === true),
+  personInvite: (dir, address, list) => ipcRenderer.invoke("studio:person-invite", dir, address, list),
   personInviteWithdraw: (dir, invite) => ipcRenderer.invoke("studio:person-invite-withdraw", dir, invite),
   personConfirm: (dir, ask) => ipcRenderer.invoke("studio:person-confirm", dir, ask),
   personDecline: (dir, ask) => ipcRenderer.invoke("studio:person-decline", dir, ask),

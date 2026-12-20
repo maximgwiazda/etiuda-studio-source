@@ -484,12 +484,17 @@ async function windowHalf() {
     await press('#main [data-act="card-edit"][data-id="' + ids[1] + '"]', 700);
     await append(bodyOf(ids[1], "en"), " BETA");
     await saveIn(ids[1], 2000);
-    const d = readJson(draftAt);
-    const body = (cid) => (d.cards.find(c => c.id === cid).body || {}).en || "";
+    /* A refused Save stays in its own window, whose Cancel would drop it, so another reply's Save writes only its own
+       (tests/editors-save.mjs es19); the refused reply's own Save then writes it. */
+    const bodyIn = (cid) => (readJson(draftAt).cards.find(c => c.id === cid).body || {}).en || "";
     const boxes4b = await boxes();
-    check(/ALPHA$/.test(body(ids[0])) && /BETA$/.test(body(ids[1])) && !boxes4b,
-      "4b once the draft is writable the next Save, another reply's, saves the refused one with it, and the"
-      + " sentence goes: " + JSON.stringify([body(ids[0]).slice(-12), body(ids[1]).slice(-12), boxes4b.slice(0, 120)]));
+    const after4b = [bodyIn(ids[0]).slice(-12), bodyIn(ids[1]).slice(-12), (await value(bodyOf(ids[0], "en")) || "").slice(-12), await heldIn(ids[0])];
+    await saveIn(ids[0], 2000);
+    const own4b = [bodyIn(ids[0]).slice(-12), await heldIn(ids[0]), (await boxes()).slice(0, 120)];
+    check(!/ALPHA$/.test(after4b[0]) && /BETA$/.test(after4b[1]) && /ALPHA$/.test(after4b[2]) && after4b[3] && !boxes4b
+          && /ALPHA$/.test(own4b[0]) && !own4b[1] && !own4b[2],
+      "4b once the draft is writable another reply's Save writes its own, the refused text stays in its window marked unsaved"
+      + " and the sentence goes; that window's own Save then writes it: " + JSON.stringify([after4b, boxes4b.slice(0, 120), own4b]));
 
     /* ---- 6. THE CARDS LEDE WITH A LANGUAGE AWAITING (finding 37) ----------------------------- */
     await press('.edw[data-card="' + ids[1] + '"] [data-act="ce-tab"][data-v="pl"]', 700);
@@ -588,7 +593,9 @@ async function windowHalf() {
     await settleOn(page, '/^Could not write to/.test((document.querySelector("#main .dashed") || {}).textContent || "")', { bound: 15000 });
     const nameSaid = await boxes();
     /* Opening sends the kept name, is refused again, and still opens: the row is read once that has settled. */
-    await press('[data-act="open"]', 200);
+    /* the catalog is open in its tab, so its row offers Close: Enter on the row opens it */
+    await enterRow(page, dir, { who: "tests/bad-day.mjs" });
+    await sleep(200);
     await settleOn(page, '(window.STUDIO_READY || {}).screen !== "projects"', { bound: 30000 });
     await press('[data-act="to-projects"]', 200);
     const rowSel = '#main [data-proj="' + dir.replace(/\\/g, "\\\\") + '"]';
@@ -599,7 +606,8 @@ async function windowHalf() {
       "8c a project renamed where its folder cannot move says so, and the typed name is still in its"
       + " field after opening the project and coming back: " + JSON.stringify([nameKept, nameSaid.slice(0, 40)]));
     noNewFolder(projects, false);
-    await press('[data-act="open"]', 1200);
+    await enterRow(page, dir, { who: "tests/bad-day.mjs" });
+    await sleep(1200);
     check(fs.existsSync(renamed) && !fs.existsSync(dir),
       "8d once the folder can move, opening the project sends the refused name with nothing"
       + " typed again, and the folder is renamed: " + JSON.stringify(fs.readdirSync(projects)));
@@ -618,7 +626,8 @@ async function windowHalf() {
     }, path.basename(dir));
     await page.keyboard.press("Enter");
     await sleep(2000);
-    await press('[data-act="open"]', 1200);
+    await enterRow(page, dir, { who: "tests/bad-day.mjs" });
+    await sleep(1200);
     /* The window answering at all is half of this: a project renamed there and back once froze it for good (ui/app.js
        moveProject, found by this leg on 2e5901d, where the next press timed out). */
     check(fs.existsSync(dir) && !fs.existsSync(renamed),

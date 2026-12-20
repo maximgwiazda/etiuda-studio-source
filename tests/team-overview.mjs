@@ -22,6 +22,7 @@
  *  11  a publish with the desk's file unchanged reads behind
  *  12  a desk's changed copy isn't foreign
  *  13  no key file, or a key on a passphrase, reads without a throw
+ *  13u a teams file that is there and will not read, or is not a teams file, is refused rather than read as no teams; none there is none
  *  14  an away folder shows its last-known catalog and stamp, said as such
  *  15  editionsOf runs once per project per call, not per teammate
  *  16  a validly signed team file by another key is not believed where teams.json names the lead
@@ -1081,6 +1082,26 @@ async function main(argv) {
     if (!resMissingKey || !Array.isArray(resMissingKey.teams)) return false;
 
     return true;
+  });
+
+  /* A TEAMS FILE THAT IS THERE AND WILL NOT READ is no answer, never a Studio that leads no team: the page keeps what it last read. */
+  await leg("13u a teams file that is there and will not read, or is not a teams file, is refused, never read as no teams", async () => {
+    if (!Reader || !Reader.readAllTeams) return false;
+    const bad = path.join(SCRATCH, "unread-teams");
+    fs.mkdirSync(bad, { recursive: true });
+    const torn = path.join(bad, "torn.json"), other = path.join(bad, "other.json"), locked = path.join(bad, "locked.json");
+    fs.writeFileSync(torn, "{\"kind\":\"etiuda-teams\",\"teams\":{", "utf8");
+    fs.writeFileSync(other, "{\"kind\":\"something else\"}\n", "utf8");
+    fs.mkdirSync(locked, { recursive: true }); /* a read of a folder fails as a locked file does */
+    const out = [];
+    for (const f of [torn, other, locked]) {
+      let r = null;
+      try { r = await Reader.readAllTeams({ userData: ud, teamsFile: f, projectsRoot, keyFile: leadKeyPath, passphrase: PASS, teamKeys: teamKeysMap }); }
+      catch (e) { r = { threw: true }; }
+      out.push(!!r && !Array.isArray(r.teams));
+    }
+    const none = await Reader.readAllTeams({ userData: ud, teamsFile: path.join(bad, "absent.json"), projectsRoot });
+    return out.every(Boolean) && !!none && Array.isArray(none.teams) && none.teams.length === 0;
   });
 
   // --- Claim 14: an away folder shows its last-known catalog and stamp, said as such ---

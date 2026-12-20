@@ -125,7 +125,9 @@ const EDITIONS = [{ edition: "2026-11-02", rev: 1, notes: "First lamps", counts:
   { edition: "2026-11-20a", rev: 3, notes: "Brass hooks", counts: { cards: 4 } }];
 /* The head is the engine's keys, as statsFor hands them; the screen says them in its language. */
 const STATS = { error: null, folder: "S:/team", head: ["desk", "rev"], refused: [], views: null,
-  rows: [{ cells: ["Desk north", "2"] }, { cells: ["Desk south", "3"] }, { cells: ["Desk east", "3"] }] };
+  /* as src/studio.mjs answers a row: the desk's id, the person it is matched to (the page names them in the first cell), the cells */
+  rows: [{ name: "desk-north", person: "Nora North", cells: ["Desk north", "2"] }, { name: "desk-south", person: "Sam South", cells: ["Desk south", "3"] },
+    { name: "desk-east", person: "Ewa East", cells: ["Desk east", "3"] }] };
 
 async function boot(browser, o) {
   const page = await browser.newPage();
@@ -230,12 +232,19 @@ async function main() {
   const opens = {};
   for (const m of made) opens[m.dir] = await wire(Studio.openProject(m.dir));
   opens[seeded.dir] = await wire(Studio.openProject(seeded.dir));
-  /* REVIEW'S PILE on the sample: its one numbers warning, and two more of its kind laid on two other replies, so three such findings wait
-     there among every other finding of the checks (each a card of Review's), and one reply's title tells one apart. */
-  { const lint = opens[seeded.dir].lint, one = lint.rows.find((r) => r.severity === "warning");
-    const others = Array.from(new Set(lint.rows.filter((r) => r.card && r.card !== one.card).map((r) => r.card))).slice(0, 2);
+  /* REVIEW'S PILE on the sample: three warnings of one kind on three replies, among every other finding of the checks (each a card of
+     Review's), and one reply's title (an "Availability" reply's) tells one apart. The pinned sample holds no warning of its own (its
+     findings are suggestions), so where it has none its first finding on a reply is laid as one: on that reply, on a reply titled
+     Availability and on another reply a finding is on. */
+  { const o = opens[seeded.dir], lint = o.lint, had = lint.rows.find((r) => r.severity === "warning");
+    const one = had || Object.assign({}, lint.rows.find((r) => r.card), { severity: "warning" });
+    const en = (c) => String(((c && c.title) || {}).en || "");
+    const avail = had ? null : ((o.draft && o.draft.cards) || []).find((c) => /availability/i.test(en(c)) && c.id !== one.card);
+    const found = Array.from(new Set(lint.rows.filter((r) => r.card && r.card !== one.card).map((r) => r.card)));
+    const others = had ? found.slice(0, 2) : [avail && avail.id].concat(found.filter((id) => !avail || id !== avail.id).slice(0, 1)).filter(Boolean);
+    if (!had) lint.rows.push(one);
     others.forEach((id) => lint.rows.push(Object.assign({}, one, { card: id, go: Object.assign({}, one.go, { id }) })));
-    lint.warnings = (lint.warnings | 0) + others.length; }
+    lint.warnings = (lint.warnings | 0) + others.length + (had ? 0 : 1); }
   const entry = (dir, name, langs, i) => ({ id: (opens[dir].project && opens[dir].project.id) || "c" + i, name, dir, rev: 0, editions: 0, counts: { cards: 0 }, langs,
     opened: "2026-12-01T10:00:00.000Z", edited: "2026-12-01T10:00:00.000Z" });
   const cats = [entry(made[0].dir, "Harbour lamps", ["en", "pl"], 0), entry(made[1].dir, "Quay ropes", ["en"], 1), entry(seeded.dir, "Sample catalog", ["en", "pl"], 2)];
@@ -610,7 +619,7 @@ async function main() {
         said.heads = await page.evaluate(() => Array.from(document.querySelectorAll("#main table.desks th")).map((e) => e.textContent.trim()));
         await act(page, "section", { "data-v": "archive" });
         said.arch = await page.evaluate(() => Array.from(document.querySelectorAll('#main tr[data-ctx="edition"]')).map((r) =>
-          Array.from(r.querySelectorAll("td")).slice(0, 2).map((d) => d.textContent.replace(/\u00a0/g, " ").trim())));
+          Array.from(r.querySelectorAll("td:not(.tk)")).slice(0, 2).map((d) => d.textContent.replace(/\u00a0/g, " ").trim()))); /* the tick column is not read */
         await page.close();
         f[lang + "Says"] = PAGES.every((sec) => said[sec] === w[sec]) && new Set(PAGES.map((sec) => said[sec])).size === PAGES.length;
         f[lang + "None"] = Object.keys(none).every((sec) => none[sec] === w.none[sec]);

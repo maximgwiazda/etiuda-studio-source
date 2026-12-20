@@ -15,7 +15,7 @@
   const { $, ACTS, API, S, T, esc, onScreen, paint, samePath, tourPlace } = core;
 
   /* ---- what the shell keeps: offered, taken, the step it resumes on, and whether a tour was running ---------------------------- */
-  const TOUR_KEYS = { offered: false, taken: false, at: 0, on: false };
+  const TOUR_KEYS = { offered: false, taken: false, at: 0, on: false, change: 0, reply: "" };
   const tourState = () => Object.assign({}, TOUR_KEYS, (S.host && S.host.tour) || {});
   async function tourSet(patch) {
     const next = Object.assign(tourState(), patch);
@@ -82,7 +82,7 @@
   }
 
   /* ---- what the tour has opened, and gives back ------------------------------------------------------------------------------- */
-  const run = { loans: [], reply: "", win: "", before: null, had: false, clickedAt: 0, saved: false, editFrom: 0, inserted: false, settingsMine: false, busy: false, settling: false, moving: false, away: false, adding: false, decided: "", resumePending: false, noteOff: null };
+  const run = { loans: [], reply: "", win: "", before: null, had: false, clickedAt: 0, saved: false, editFrom: 0, inserted: false, change: 0, settingsMine: false, busy: false, settling: false, moving: false, away: false, adding: false, decided: "", resumePending: false, noteOff: null };
   const lend = (undo) => run.loans.push(undo);
   function giveBack() {
     const loans = run.loans.splice(0).reverse();
@@ -95,12 +95,23 @@
 
   /* ---- the steps ------------------------------------------------------------------------------------------------------------------ */
   /** The change step 8 saved: one of the journal's, on the reply the tour opened, made since the tour opened it, not undone; none unless the tour's own Save made it. */
+  const onReply = (e) => !!e && e.n > 0 && Array.isArray(e.cards) && e.cards.some((c) => c && c.id === run.reply) && Date.parse(e.at) >= run.editFrom - 1500;
   const changeOf = () => {
-    const list = S.chg && Array.isArray(S.chg.list) ? S.chg.list : [];
+    const p = practice(), list = p && S.chg && samePath(S.chg.dir, p.dir) && Array.isArray(S.chg.list) ? S.chg.list : [];
     if (!run.saved) return null;
-    return list.find((e) => e && e.n > 0 && !e.off && Array.isArray(e.cards) && e.cards.some((c) => c && c.id === run.reply)
-      && Date.parse(e.at) >= run.editFrom - 1500) || null;
+    /* by its number only where that entry is still a change to the tour's reply: a journal begun anew can give the number to another */
+    const e = run.change ? list.find((x) => x && x.n === run.change && onReply(x)) : list.find((x) => onReply(x) && !x.off);
+    return e && !e.off ? e : null;
   };
+  /** The change the tour's Save made, kept by its number as soon as it is written: the first on that reply since the tour opened it.
+   *  What the person changes on it later is never taken for it, after a close and a resume too. */
+  async function pinChange() {
+    const p = practice();
+    if (!run.saved || run.change || !p || !API || typeof API.changesSince !== "function") return;
+    const r = await Promise.resolve(API.changesSince(p.dir)).catch(() => null);
+    const e = r && Array.isArray(r.list) ? r.list.filter(onReply).sort((a, b) => a.n - b.n)[0] : null;
+    if (e && !run.change) { run.change = e.n; await tourSet({ change: e.n, reply: run.reply }); }
+  }
   /** The text box the editor's Insert variable button writes into. */
   const replyBox = () => {
     const b = inEditor('[data-act="vr-insert"]');
@@ -142,7 +153,7 @@
       stand: () => showSection("cards"),
       ring: () => first('#main tr.pick[data-list="cards"] [data-act="card-edit"]'),
       click: (el) => {
-        run.reply = el.getAttribute("data-id") || ""; run.editFrom = Date.now(); run.inserted = false; run.saved = false; run.win = "";
+        run.reply = el.getAttribute("data-id") || ""; run.editFrom = Date.now(); run.inserted = false; run.saved = false; run.change = 0; run.win = "";
         run.before = new Set(cardWindows().map((w) => w.id)); run.clickedAt = Date.now();
         /* The editors' own record, not the page: a window for this reply that is minimised or put away is raised by the press, and is not the tour's. */
         run.had = !!core.ceKeyOf(run.reply);
@@ -203,7 +214,7 @@
       click: () => { run.saved = true; },
       landed: () => { const t = inEditor(".tw-saved"); return !editor() || !!(t && t.textContent.trim()); },
       /* Save keeps the window open: the tour closes it, as the person would. */
-      after: () => { const x = inEditor('[data-act="ed-x"]'); if (x) x.click(); } },
+      after: async () => { const x = inEditor('[data-act="ed-x"]'); if (x) x.click(); await pinChange(); } },
     { id: "newreply", title: "A new reply", body: "<b>+</b> opens the same kind of window, empty. A title, a category and a text are enough, and nothing is written until <b>Create</b>.", at: "practice", ask: "next", prefer: "left", ring: () => first("#discNew") },
     { id: "import", title: "Import", body: "Brings in many replies at once, pasted from OneNote, Word or Google Docs, or from a file. Studio splits the text into replies, and they wait in Review.", at: "practice", ask: "next", padTop: 2,
       stand: async () => {
@@ -570,7 +581,7 @@
     } finally { run.busy = false; }
     const root = $("#tourRoot");
     root.hidden = true; root.classList.remove("on"); root.classList.remove("over"); root.setAttribute("aria-hidden", "true");
-    await tourSet(taken ? { offered: true, taken: true, at: 0, on: false } : { offered: true, on: false });
+    await tourSet(taken ? { offered: true, taken: true, at: 0, on: false, change: 0, reply: "" } : { offered: true, on: false });
     paint();
   }
 
@@ -582,8 +593,13 @@
     /* The tour does not start over an import that is open: landing on a step would drop it. Asked for, it says why, at what was pressed. */
     if (S.wiz) { if (from) tourNote(from); return; }
     if (S.cover) { S.cover = null; S.plan = null; paint(); }
-    run.settingsMine = false; run.reply = ""; run.win = ""; run.before = null; run.had = false; run.saved = false; run.inserted = false; run.editFrom = 0;
     const st = tourState();
+    run.settingsMine = false; run.win = ""; run.before = null; run.had = false;
+    /* A RESUME PAST THE REPLY THE TOUR OPENED KEEPS WHAT IT SAVED THERE, so the step that takes it out again still finds it */
+    if ((st.at | 0) <= STEPS.findIndex((s) => s.id === "replies")) {
+      run.reply = ""; run.saved = false; run.inserted = false; run.editFrom = 0; run.change = 0;
+      if (S.host && S.host.tour) S.host.tour = Object.assign({}, S.host.tour, { change: 0, reply: "" });
+    } else if (!run.change && st.change > 0 && st.reply) { run.saved = true; run.change = st.change; run.reply = st.reply; run.editFrom = 0; } /* a resume after a restart */
     run.moving = true;
     try {
       const j = await onFrom(Math.max(0, Math.min(STEPS.length - 1, st.at | 0)), 1);

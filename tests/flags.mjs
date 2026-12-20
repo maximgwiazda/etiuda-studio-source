@@ -197,17 +197,19 @@ function runPinnedSettleFlags(editionDoc, deskFlags) {
     .replace(/\nexport \{[\s\S]*$/, "\n");
   const layer = { Flags: JSON.stringify(deskFlags), FlagEnds: "{}" };
   const body = v2Src + "\n" + cfSrc + "\nreturn { catalogFromV2, settleFlags, readEnds };";
-  const fn = new Function("lyGet", "lySet", "lyDel", "cardFieldKey", "lang", "findCard", "eHasBranch", "eBranchReach", "hooks",
+  /* the module reads and writes the layer in view through storage.js (lsGet, lsSet, lsDel under eLayer()); the layer here is "" */
+  const fn = new Function("lsGet", "lsSet", "lsDel", "eLayer", "cardFieldKey", "cardLang", "findCard", "eHasBranch", "eBranchReach", "hooks",
     body);
   const mod = fn(
     (k) => (Object.prototype.hasOwnProperty.call(layer, k) ? layer[k] : null),
     (k, v) => { layer[k] = v; return true; },
     (k) => { delete layer[k]; },
+    () => "",
     (field, code) => {
       const m = { t: { en: "t", pl: "tPl" }, body: { en: "en", pl: "pl" }, note: { en: "note", pl: "notePl" } }[field];
       return m && m[code] ? m[code] : field + ":" + code;
     },
-    "en",
+    () => "en",
     () => null,
     () => true,
     () => true,

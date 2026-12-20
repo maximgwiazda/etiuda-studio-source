@@ -8202,6 +8202,17 @@
     back.forEach((w) => { delete w.deleting; edOpenTag(w); });
     return back.length > 0;
   }
+  /** An Undo answered after another catalog came on screen is its own tab's: nothing goes into the page or the windows on screen. Its tab
+   *  reads the catalog again on return, and every window the delete closed with typing in it waits there on the Undo bar, whatever editors
+   *  that tab kept: edUndo makes them anew on return. */
+  function undoAway(dir, u, r) {
+    const tab = S.tabs.find((t) => t.dir === dir), place = tab && tab.place;
+    if (!place || place.undo !== u) return;
+    if (!r || r.error) { if (r && r.said && r.said.why === "undo-over") place.undo = null; return; }
+    const held = (u.held || []).filter(Boolean);
+    held.forEach((w) => { delete w.deleting; });
+    place.undo = held.length ? { dir, eds: held.map((w) => ({ kind: w.kind, w })), said: held.length === 1 ? T("Editor closed") : T("Editors closed") } : null;
+  }
   /** Undo: the windows come back as they were left, typing and all. */
   function edUndo() {
     const list = S.undo && S.undo.eds ? S.undo.eds : [];
@@ -11876,7 +11887,7 @@
         : v.rotting.why === "no desk has answered"
           ? esc(T("No team member has answered yet."))
           : esc(T("A reply is here when no team member that answered reports a use of it within the period and it was published before {FROM}. A reply published after that day is not judged.",
-            { FROM: v.window.from }));
+            { FROM: v.rotting.from || v.window.from }));
 
     const coverWhy = esc(T("Not judged: a reply published after the period began, one never published at all, or one a team member last copied on a day that cannot be placed in the period."))
       + " " + esc(T("Searches that found nothing are counted; how many searches there were"
@@ -12103,8 +12114,12 @@
   function monthHtml(t) {
     const v = t.views;
     if (!v.answers.desks) return '<div class="dashed">' + esc(T("No team member has answered yet.")) + "</div>";
-    const foot = esc(T("Counted from the answers of {D} computers that have reported. A computer that has not reported is not a computer with no"
-      + " use: nothing above counts it. How each figure is counted is under Every answer.", { D: v.answers.desks }));
+    /* one computer is said in the singular; the Polish is a label, the same for every count, and goes through T() for its binding */
+    const foot = esc(T(v.answers.desks === 1
+      ? "Counted from the answers of the 1 computer that has reported. A computer that has not reported is not a computer with no use: nothing above"
+        + " counts it. How each figure is counted is under Every answer."
+      : "Counted from the answers of {D} computers that have reported. A computer that has not reported is not a computer with no"
+        + " use: nothing above counts it. How each figure is counted is under Every answer.", { D: v.answers.desks }));
     const every = esc(T("Every answer"));
     const kept = monthRows(t).filter((r) => barHit(htmlSaid(r.s + " " + r.f)));
     return '<div class="pane st-month" id="stBody">' + (kept.length || !searchFold(S.q) ? "" : statsNoneHtml()) + kept.map((r) => '<div class="sm-row' + (r.act ? " act" : "")
@@ -12191,7 +12206,7 @@
     const rot = v.rotting, rotRows = ((S.statsAll.rotting && rot.every) || rot.rows || []).filter((r) => hitCard(r[0], r[1]));
     const rotWhy = rot.why === "nothing published yet" ? esc(T("Nothing has been published yet, so no reply has a date to be judged by."))
       : rot.why === "no desk declared a period" ? esc(T("No team member declared a period, so there is no span to judge a reply against."))
-      : esc(T("A reply is here when no team member that answered reports a use of it within the period and it was published before {FROM}. A reply published after that day is not judged.", { FROM: v.window.from }));
+      : esc(T("A reply is here when no team member that answered reports a use of it within the period and it was published before {FROM}. A reply published after that day is not judged.", { FROM: rot.from || v.window.from }));
     const rotting = '<div class="pane fg-pane">' + fgHead("rot", T("Replies nobody used"), rotWhy)
       + (rotRows.length ? '<ul class="fg-list rot">' + rotRows.map((r) => '<li><span class="tt">'
         + esc(cardById(r[0]) ? titleShown(cardById(r[0])) : r[1]) + '</span><span class="v">' + esc(r[2]) + "</span></li>").join("") + "</ul>" : "")
@@ -16669,12 +16684,12 @@
               ? T("A proposal from a person whose name is not known, joined {DATE}", { DATE: joinedOf(x.desk.id) }) : T("from {DESK}", { DESK: who }),
             where: stkWhere(c), /* plant:stk-where */
             body: stkRowBody(c),
-            sig: stkSig(c) };
+            sig: stkSig(c), fp: typeof c.fingerprint === "string" ? c.fingerprint : "" };
           const kf = x.kind === "team" && x.desk ? stkKeptFrom(c) : null;
           if (kf) {
             const body = Object.assign({}, c.to); delete body.id; delete body.from;
             const g = [kf.desk, kf.card, card.sig, JSON.stringify(body)].join(String.fromCharCode(0)); /* plant:stk-kept-same */
-            card.member = { file: x.file, row: c.key, sig: card.sig, who };
+            card.member = { file: x.file, row: c.key, sig: card.sig, fp: card.fp, who };
             if (!kept.has(g)) kept.set(g, []);
             kept.get(g).push(card);
           }
@@ -17176,7 +17191,7 @@
    *  for checking first is that, and not a row changed since. */
   function stkParts(recs) {
     const parts = recs.filter((r) => r.file && !r.members);
-    recs.forEach((r) => (r.members || []).forEach((m) => parts.push(Object.assign({}, r, { key: r.key + "|" + m.file, file: m.file, row: m.row, open: S.stack.files[m.file] || null, card: { sig: m.sig, held: !!(r.card && r.card.held) }, group: r })))); /* plant:stk-kept-apply */ /* plant:wy-held-part */
+    recs.forEach((r) => (r.members || []).forEach((m) => parts.push(Object.assign({}, r, { key: r.key + "|" + m.file, file: m.file, row: m.row, open: S.stack.files[m.file] || null, card: { sig: m.sig, fp: m.fp, held: !!(r.card && r.card.held) }, group: r })))); /* plant:stk-kept-apply */ /* plant:wy-held-part */
     return parts;
   }
   /* APPLY WRITES EVERY ANSWER THROUGH TODAY'S CALLS: each file's rows in one landing with its attribution, each refusal, each left
@@ -17244,9 +17259,11 @@
           continue;
         }
       }
-      /* Each row's fingerprint as read for this Apply, so a row another writer moves before the decision lands waits (src/review.mjs). */
+      /* Each row's fingerprint as it was answered, so a row rewritten since, even where its card shows nothing of it, waits (src/review.mjs). */
       const decisions = {}, seen = {};
-      todo.forEach((x) => { decisions[x.row] = x.verdict === "yes" ? "accept" : "reject"; const c = byKey.get(x.row); if (c && typeof c.fingerprint === "string") seen[x.row] = c.fingerprint; });
+      todo.forEach((x) => { decisions[x.row] = x.verdict === "yes" ? "accept" : "reject"; const c = byKey.get(x.row);
+        const fp = x.card && typeof x.card.fp === "string" && x.card.fp ? x.card.fp : c && typeof c.fingerprint === "string" ? c.fingerprint : "";
+        if (fp) seen[x.row] = fp; });
       const r = await call(() => API.proposalDecide(dir, file, decisions, stkFrom(st, file, cur), null, seen)); /* plant:wy-apply */
       if (!r || r.error || !r.ok) { rows.forEach((x) => refuse(x, r)); continue; } /* plant:stk-keep */
       const took = new Set([].concat(r.accepted || [], r.rejected || []));
@@ -18987,6 +19004,8 @@
     if (S.stack) S.stack.stale = true;   /* the stack reads everything again when its tab comes back */
     S.find = null; S.bulkSent = "";
     CATALOG_LISTS.forEach((k) => { const c = chosenOf(k), w = was && was.chosen && was.chosen[k]; c.ids = new Set(w ? w.ids : []); c.at = w ? w.at : null; });
+    /* another tab's Show never lists its ids here; a list outside the catalog keeps its own */
+    if (!S.only || CATALOG_LISTS.indexOf(S.only.list) >= 0) S.only = (was && was.only) || null;
     S.lang = (langs()[0] || "en"); S.wiz = wiz || null;
     S.fileNameEditing = false; S.fileNameTyped = null; S.langGoing = null;
     if (!here) { S.vr = (was && was.vr) || vrPage(); S.vrIns = null; S.aiSituation = (was && was.situation) || ""; }
@@ -19060,7 +19079,9 @@
     if (S.screen === "project") ceStageTyped();   /* a new card's typing goes with its window (board 1018, piece H) */
     const chosen = {};
     CATALOG_LISTS.forEach((k) => { const c = chosenOf(k); chosen[k] = { ids: Array.from(c.ids), at: c.at }; });
-    return { section: S.section, sel: S.sel, q: S.q, lang: S.lang, wiz: S.wiz, undo: S.undo, chosen,
+    /* Show is its list's, and a catalog's lists are its tab's: it goes with them */
+    const only = S.only && CATALOG_LISTS.indexOf(S.only.list) >= 0 ? S.only : null;
+    return { section: S.section, sel: S.sel, q: S.q, lang: S.lang, wiz: S.wiz, undo: S.undo, chosen, only,
       rv: S.rv && S.rv.open ? S.rv : null, scroll: scrollOf(), cover: coverKept(),
       /* the editors' records and their windows' own state (board 1018, G) */
       eds: S.screen === "project" ? edsHere() : null, /* plant:edh-tab */ /* plant:ckw-tab-keep */
@@ -19828,11 +19849,13 @@
       if (!u || u.out) return; /* plant:es-undo-once */
       if (u.vars) { S.undo = null; vrPut(u.vars); paint(); return; }
       if (u.eds) { edUndo(); return; }   /* editors closed with typing in them come back as they were */
-      if (u.whole && !(await edsClear(S.open.dir))) return;   /* a revision's restore, or a sheet's replies, taken back over the whole catalog */
+      const dir = S.open.dir;
+      if (u.whole && !(await edsClear(dir))) return;   /* a revision's restore, or a sheet's replies, taken back over the whole catalog */
       u.out = true;
       try {
         await flush();
-        const r = u.bulk ? await API.undoBulk(S.open.dir) : await API.undoDelete(S.open.dir);
+        const r = u.bulk ? await API.undoBulk(dir) : await API.undoDelete(dir);
+        if (!onDir(dir)) { undoAway(dir, u, r); return; }
         if (r && r.error && r.said && r.said.why === "undo-over" && S.undo === u) S.undo = null; /* plant:es-undo-over */
         if (!r || r.error) { S.err = errOf(r); paint(); return; } /* plant:es-undo-again */
         S.undo = null; S.err = null;

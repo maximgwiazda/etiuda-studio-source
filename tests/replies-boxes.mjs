@@ -113,9 +113,11 @@ async function main() {
   const ed = () => String(P.editorHtml(P.cardById(id)));
   const el = (attrs) => ({ getAttribute: (k) => (k in attrs ? attrs[k] : null) });
   /* a text box as the page finds it, its attributes, words and caret set, its mirror before it; the stand-in keeps one
-     element per selector, and the box inside its .mg-field is the same box */
+     element per selector, and the box inside its .mg-field is the same box, as is the one the page asks for inside the card's
+     window (vrInsQ's "#edw-<key> " before the selector) */
+  const unscoped = (sel) => String(sel).replace(/^#edw-[\w-]+ /, "");
   const qsWas = doc.querySelector;
-  doc.querySelector = (sel) => qsWas.call(doc, String(sel).replace(/^\.mg-field>/, ""));
+  doc.querySelector = (sel) => qsWas.call(doc, unscoped(sel).replace(/^\.mg-field>/, ""));
   const box = (i, l, value, caret) => {
     const t = node('textarea[data-rp="' + i + '"][data-l="' + l + '"]');
     Object.assign(t.attrs, { "data-rp": String(i), "data-l": l });
@@ -186,7 +188,7 @@ async function main() {
   const presses = [...html2.matchAll(/data-act="vr-insert" data-l="(en|pl)" data-vr-at="(\d)"/g)].map((m) => m[2] + m[1]).sort().join();
   const places = [...html2.matchAll(/<span data-vr-ins="([^"]+)"><\/span>/g)].map((m) => m[1]).sort().join();
   /* the page paints its menus into the holders on screen: the stand-in hands it these four */
-  const holders = ["r0-en", "r0-pl", "r1-en", "r1-pl"].map((k) => { const h = node("holder " + k); h.attrs["data-vr-ins"] = k; h.innerHTML = ""; return h; });
+  const holders = ["r0-en", "r0-pl", "r1-en", "r1-pl"].map((k) => { const h = node('[data-vr-ins="' + k + '"]'); h.attrs["data-vr-ins"] = k; h.innerHTML = ""; return h; });
   const wasAll = doc.querySelectorAll;
   doc.querySelectorAll = (sel) => (sel === "[data-vr-ins]" ? holders : wasAll.call(doc, sel));
   P.ACTS["vr-insert"](el({ "data-l": "en", "data-vr-at": "1" }));
@@ -252,7 +254,7 @@ async function main() {
   Object.assign(bodyBox.attrs, { "data-f": "body", "data-l": "en" });
   bodyBox.value = "Hello {"; bodyBox.selectionStart = bodyBox.selectionEnd = 7; bodyBox.setSelectionRange = (a) => { bodyBox.caret = a; };
   bodyBox.previousElementSibling = { classList: { contains: (k) => k === "mg-mirror" }, isConnected: true, innerHTML: "Hello.\n" };
-  const bodyHolder = node("holder en"); bodyHolder.attrs["data-vr-ins"] = "en"; bodyHolder.innerHTML = "";
+  const bodyHolder = node('[data-vr-ins="en"]'); bodyHolder.attrs["data-vr-ins"] = "en"; bodyHolder.innerHTML = "";
   doc.querySelectorAll = (sel) => (sel === "[data-vr-ins]" ? holders.concat([bodyHolder]) : wasAll.call(doc, sel));
   saved.length = 0;
   type(bodyBox, "{");
@@ -375,7 +377,8 @@ async function main() {
   const m2 = JSON.stringify(P.S.vrIns);
   P.ACTS["vr-insert"](el({ "data-l": "en", "data-vr-at": "0" }));
   const m3 = JSON.stringify(P.S.vrIns);
-  check(m1 === '{"l":"en","i":1,"brace":false}' && m2 === '{"l":"en","i":0,"brace":false}' && m3 === "null",
+  /* the menu names the card it was opened on, so it paints in that card's window alone (vrInsQ) */
+  check(m1 === JSON.stringify({ l: "en", i: 1, brace: false, card: k13 }) && m2 === JSON.stringify({ l: "en", i: 0, brace: false, card: k13 }) && m3 === "null",
     "rx14 Insert variable pressed under the first reply while the second's menu is open moves the menu there; pressed again,"
     + " it closes: " + JSON.stringify([m1, m2, m3]));
 
@@ -391,7 +394,7 @@ async function main() {
   const unesc = (t) => t.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&");
   const qsBox = doc.querySelector;
   doc.querySelector = (sel) => {
-    const m = /^(?:\.mg-field>)?(?:textarea)?\[data-rp(-label)?="(\d+)"\]\[data-l="(\w+)"\]$/.exec(String(sel));
+    const m = /^(?:\.mg-field>)?(?:textarea)?\[data-rp(-label)?="(\d+)"\]\[data-l="(\w+)"\]$/.exec(unscoped(sel));
     if (!m) return qsBox.call(doc, sel);
     const key = shot.gen + (m[1] ? " label " : " box ") + m[2] + " " + m[3];
     if (shot.made.has(key)) return shot.made.get(key);
@@ -450,7 +453,7 @@ async function main() {
   const live5 = replyBox(4);
   await P.flush();
   const alts = cardIn(k15).body.en.split("\n\n");
-  check(pressedBrace && braceMenu === '{"l":"en","i":3,"brace":true}' && live4.value === "{NAME}" && live4.selectionStart === 6
+  check(pressedBrace && braceMenu === JSON.stringify({ l: "en", i: 3, brace: true, card: k15 }) && live4.value === "{NAME}" && live4.selectionStart === 6
         && before5.value === "{NAME}" && before5.isConnected === false && live5 !== before5 && live5.value === "{NAME}"
         && doc.activeElement === live5 && live5.selectionStart === 6
         && alts.join("|") === "[alt]\nOne.|[alt]\nTwo.|[alt]\nHi|[alt]\n{NAME}|[alt]\n{NAME}",
@@ -524,7 +527,7 @@ async function main() {
   };
   const qsKeys = doc.querySelector, qsaKeys = doc.querySelectorAll;
   doc.querySelector = (sel) => {
-    const s = String(sel);
+    const s = unscoped(sel);
     if (!/data-act="vr-insert"/.test(s)) return qsKeys.call(doc, sel);
     const at = /data-vr-at="(\d+)"/.exec(s);
     return button((/data-l="(\w+)"/.exec(s) || [, ""])[1], at ? +at[1] : null);
