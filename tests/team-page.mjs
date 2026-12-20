@@ -9,9 +9,10 @@
  * element's own click(), a key a KeyboardEvent dispatched in the page. The team is invented: seven people on nine computers.
  *
  *   tp1 one row a person: two computers whose seat certificates name one person are one row, with "Computers with Desk: 2 of 3" and a numbered
- *       line for each; a computer with no certificate is its own row; Team status counts people, not computers
+ *       line for each, its version said and no update asked for; a computer with no certificate is its own row; Team status counts
+ *       people, not computers
  *   tp2 a person is on an older edition when any one of their computers that uses the catalog holds an older one: the row's chip is the
- *       older edition's, Team status counts them on an older edition, and the opened row marks the older computer by its number in amber
+ *       older edition's, Team status counts them on an older edition, and the opened row's catalog line names the older revision
  *   tp3 a Team status line pressed filters the members list to those people, the heading reads "K of N" with a chip naming the filter;
  *       pressed again, or the chip's cross pressed, the list is whole again
  *   tp4 one person open at a time: opening another shuts the first; Enter on a focused row opens it, Escape closes it from inside the
@@ -77,7 +78,9 @@ function world(o) {
   const cur = { id: "harbour", title: CAT, rev: 14, current: true, behind: false }, old = { id: "harbour", title: CAT, rev: 13, current: false, behind: true };
   const onCat = (rev) => ({ kind: "edition", title: CAT, rev, n: String(rev), library: [{ name: CAT, loaded: true }, { name: CAT2 }] });
   add(0, "Ada Lark", { person: person("a"), ago: 1, cat: cur, use: onCat(14) });
-  add(1, "Ada Lark", { person: person("a"), ago: 30, cat: old, version: "2.0.3", below: true, use: onCat(13) });
+  /* `below` is the mark an earlier reader gave a desk under the edition's floor: the page reads no such state, so it changes nothing.
+     For a removal (tp10) this computer has no seat free, so a Team status filter of Signed in hides Ada. */
+  add(1, "Ada Lark", { person: person("a"), ago: 30, cat: old, version: "2.0.3", below: true, use: onCat(13), seat: o && o.removal ? "full" : undefined });
   add(2, "Ben Moss", { person: person("b"), ago: 2, cat: { title: "Night notes", rev: 2 }, use: { kind: "other", title: "Night notes", importable: true,
     library: [{ name: CAT }, { name: "Night notes", loaded: true }, { name: "Spare words" }], copies: [{ ref: "c1", title: "Spare words", rev: 1, edition: "" }] } });
   add(3, "Cleo Ng", { admitted: false });
@@ -156,8 +159,8 @@ const LEGS = {
     const t = await partText(page);
     const ada = r.filter((x) => /Ada Lark/.test(x.text)), cleo = r.filter((x) => /Cleo Ng/.test(x.text)), gus = r.filter((x) => /Gustavo/.test(x.text));
     const f = { rows: r.length === 7, ada: ada.length === 1 && ada[0].key === "p:" + "a".repeat(64), cleo: cleo.length === 1 && cleo[0].key === "d:" + desk(3) && /Not signed in/.test(cleo[0].text),
-      gus: gus.length === 1, counted: st.ok === 4 && st.nosign === 1 && st.old === 1 && st.waitrm === 1 && Object.values(st).filter((v, i) => Object.keys(st)[i] !== "older").reduce((a, b) => a + b, 0) === 7,
-      computers: /Computers with Desk: 2 of 3/.test(t) && /1 Last seen .* Etiuda Desk 2\.1\.0/.test(t) && /2 Last seen .* Etiuda Desk 2\.0\.3 · Update required/.test(t), errors: errors.length === 0 };
+      gus: gus.length === 1, counted: st.ok === 5 && st.nosign === 1 && !("old" in st) && st.waitrm === 1 && Object.values(st).filter((v, i) => Object.keys(st)[i] !== "older").reduce((a, b) => a + b, 0) === 7,
+      computers: /Computers with Desk: 2 of 3/.test(t) && /1 Last seen .* Etiuda Desk 2\.1\.0/.test(t) && /2 Last seen .* Etiuda Desk 2\.0\.3/.test(t) && !/Update required/.test(t), errors: errors.length === 0 };
     await page.close();
     check(Object.values(f).every(Boolean), "tp1 one row a person: two computers naming one person are one row, with Computers with Desk: 2 of 3 and a numbered line each; a computer with no certificate is its own row; Team status counts people", { f, r: r.map((x) => x.key), st, t: t.slice(0, 400), errors });
   },
@@ -165,14 +168,13 @@ const LEGS = {
     const { page } = await boot(browser, {});
     const r = await rows(page), st = await statusOf(page);
     await pressRow(page, "Ada Lark"); await W(450);
-    const html = await partHtml(page), t = await partText(page);
+    const t = await partText(page);
     const ada = r.find((x) => /Ada Lark/.test(x.text)) || {};
     const f = { chip: /\bold\b/.test(ada.chip), older: st.older === 1,
       /* MOVED 2026-12-02 (the owner's ruling: revision, never edition; the copywriter's "rev {N}"): was "edition 14", "edition 13 · older edition". */
-      lines: /Harbour replies ?rev 14 1 in use/.test(t) && /Harbour replies ?rev 13 · older revision 2 in use/.test(t) && /Quay rules/.test(t) && (t.match(/Quay rules/g) || []).length === 1,
-      amber: /<span class="look"><span class="pcn">2<\/span>/.test(html) };
+      lines: /Harbour replies ?rev 14 1 in use/.test(t) && /Harbour replies ?rev 13 · older revision 2 in use/.test(t) && /Quay rules/.test(t) && (t.match(/Quay rules/g) || []).length === 1 };
     await page.close();
-    check(Object.values(f).every(Boolean), "tp2 a person with one computer on an older edition is on an older edition: the row's chip, Team status's count, and the opened row's numbered computer in amber", { f, st, t: t.slice(0, 500) });
+    check(Object.values(f).every(Boolean), "tp2 a person with one computer on an older edition is on an older edition: the row's chip, Team status's count, and the opened row's catalog line", { f, st, t: t.slice(0, 500) });
   },
   async tp3(browser) {
     const { page } = await boot(browser, {});
@@ -186,7 +188,7 @@ const LEGS = {
     const older = await rows(page);
     await page.evaluate(() => document.querySelector('#main .tp-flt[data-act="tp-filter"]').click()); await W(150);
     const cleared = (await rows(page)).length;
-    const f = { all: all === 7, on: on.length === 4 && on.every((x) => /Signed in/.test(x.text)), head: /4\s+of\s+7/.test(head) && /Signed in/.test(head), lit, back: back === 7,
+    const f = { all: all === 7, on: on.length === 5 && on.every((x) => /Signed in/.test(x.text)), head: /5\s+of\s+7/.test(head) && /Signed in/.test(head), lit, back: back === 7,
       older: older.length === 1 && /Ada Lark/.test(older[0].text), cleared: cleared === 7 };
     await page.close();
     check(Object.values(f).every(Boolean), "tp3 a Team status line pressed filters the list to those people with K of N and the filter's chip; pressed again, or the chip's cross, the list is whole", { f, head });

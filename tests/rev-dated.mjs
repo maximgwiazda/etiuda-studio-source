@@ -27,7 +27,7 @@
  *        receives" row carry the rev alone with its date in the title (rd8, MOVED: the places' overlay it read is gone; was "a
  *        place's caption and its label say the rev and its date (SP2, SP20)"); the review queue's rev cell and the
  *        proposal's "Revision" row (rd9); the audit screen's chooser, heading and unchanged row (rd10); both command lines'
- *        first line, the earlier edition by its rev (rd11); the publish window's chip and the preview beside the form carry
+ *        first line, the earlier edition by its rev (rd11); Where it goes, after the press, names
  *        the rev alone (rd12); Project Settings' Last published and the Archive table's Rev column first
  *        (rd13)
  *
@@ -312,17 +312,20 @@ async function checkRd11() {
   return true;
 }
 
-/* rd12: the publish window's chip and the preview beside the form name the rev alone (condition 6) */
+/* rd12: Where it goes, from the press on, names the rev alone (condition 6) */
 async function checkRd12() {
   const { P } = page("en");
   P.S.plan = { dir: "C:\\harbour", name: "Harbour tide", rev: 14, next: 15, edition: "2026-10-16a", was: "2026-10-15a",
     folder: "C:\\share", fileName: "harbour-tide.ec" };
   P.S.planDesks = null;
-  const mini = P.__get("prMapOpts")();
-  const live = P.__get("pdStart")(), chip = live ? flat(live.frame.innerHTML) : "";
+  P.S.planDesks = { team: { id: "t-1", roster: [{ id: "k-1", name: "Ola", admitted: true }] } };
+  P.S.teams = [{ id: "t-1", teammates: [{ id: "k-1", admitted: true, catalog: { rev: 15 } }] }];
+  const live = P.__get("pdStart")();
+  if (live) { live.state = "written"; P.__get("pdSay")(live); }
+  const pane = live ? flat(live.frame.innerHTML) : "";
   if (live) P.__get("pdDrop")();
-  const ok = flat(mini.sub) === "rev 14" && /class="pd-chip">rev 15</.test(chip) && chip.indexOf("2026-10") < 0;
-  if (!ok) return no("rd12", JSON.stringify({ mini: { sub: mini.sub }, chip: chip.slice(0, 160) }));
+  const ok = /revision 15/.test(pane) && pane.indexOf("2026-10") < 0;
+  if (!ok) return no("rd12", JSON.stringify({ pane: pane.slice(0, 200) }));
   return true;
 }
 

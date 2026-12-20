@@ -37,7 +37,9 @@ const tableSaid = (start, vars) => {
   return { en: fill(k[0]), pl: fill(TABLE.get(k[0])) };
 };
 const SCRATCH = path.join(ROOT, "scratch", "publish-press");
-const EXPECTED = 49; /* 32 before, and pr3t, pr3u, pw1, pn1, pn2 and pf1 with the simpler publish window, pr3v, pr3w, pr2e2 and pr2e3, and pr3e in each language, pr3x and pr3y, and pr3z in each language */
+/* The window stays after a publish until Close; Close asked while the press is out closes it as soon as the answer is in. */
+const pressClosed = (page, a) => { const g = page.ACTS["do-publish"](a); if (page.__get("prBusy")) page.ACTS["cover-close"](); return g; };
+const EXPECTED = 50; /* pr3l and pr3n with the window that stays after the press and the one computer's words; 32 before, less p5d with the desks' versions no longer said, and pr3t, pr3u, pw1, pn1, pn2 and pf1 with the simpler publish window, pr3v, pr3w, pr2e2 and pr2e3, and pr3e in each language, pr3x and pr3y, and pr3z in each language */
 
 /* ETIUDA_PLANTS=off (a merge's area run) skips the plant legs pr3i, pr3l and pr3n and counts them toward EXPECTED;
    the release profile runs with plants on, so they still run there. */
@@ -139,10 +141,10 @@ async function main(argv) {
       { name: "Ola", admitted: true }, { name: "Jan", admitted: true }, { name: "Ewa", admitted: false }] } };
     await P.ACTS.publish();
     const hs = home.node("#dlg").innerHTML;
-    check(!/class="kdisc"|87ad 0879/.test(hs) && said(hs).indexOf("Where it goes Computers on the team: 2") >= 0
+    check(!/class="kdisc"|87ad 0879/.test(hs) && /Where it goes/.test(said(hs)) && said(hs).indexOf("2 people, on 2 computers") >= 0
           && !/epoch/i.test(said(hs))
           && said(hs).indexOf("Sealed for the team, epoch 3: only an admitted desk opens it.") < 0,
-      "pr2d sealed, it hides the key print and counts the admitted desks");
+      "pr2d sealed, it hides the key print and counts the admitted computers and their people");
     /* THE WORDS FOR A FIRST PUBLISH AND FOR A LATER ONE: a computer loads a team's next revision by itself, and asks first about a catalog
        new to it. So the window says each desk asks for a first publish, and that the computers load it for one that follows a revision
        which reached this team; a catalog sent before only as a file, or to another team, is a first one for the team's computers. */
@@ -172,11 +174,9 @@ async function main(argv) {
           && headOf(P, asFile, relayAt) === firstEn && headOf(P, toOther, relayAt) === firstEn
           && headOf(P, withK1, relayAt) === laterEn && headOf(P, withK1, share) === folderLaterEn
           && headOf(P, asFile, share) === "Every desk that reads the folder is offered this revision, and nothing changes for anyone until they accept it."
-          && P.__get("pdWords")({ dots: true, state: "held", n: 26, have: 0, later: true }).replace(/\u00a0/g, " ") === "Ready for all 26 computers. Each loads it between conversations, once Etiuda Desk is open."
-          && P.__get("pdWords")({ dots: true, state: "held", n: 1, have: 0, later: true }).replace(/\u00a0/g, " ") === "Ready for the team's one computer. It loads between conversations, once Etiuda Desk is open."
-          && (headOf(P, withK1, relayAt), /Each loads the revision between conversations, never during one\./.test(said(P.coverHtml())))
-          && (headOf(P, asFile, relayAt), /Each offers the revision to the person at it; none takes it by itself\./.test(said(P.coverHtml()))),
-      "pr2f a revision after one that reached this team says the computers load it by itself; a first one, a catalog sent before only as a file and one going to another team than last time keep the sentence that each asks: "
+          && (headOf(P, withK1, relayAt), /<p class="pwd-how">Each computer loads revision \d+ by itself, between conversations\./.test(P.coverHtml().replace(/\u00a0/g, " ")))
+          && (headOf(P, asFile, relayAt), !/pwd-how/.test(P.coverHtml())),
+      "pr2f a revision after one that reached this team says the computers load it by itself, the pane's foot too; a first one, a catalog sent before only as a file and one going to another team than last time keep the sentence that each asks, and the pane's foot says nothing: "
       + JSON.stringify([asFile.toTeamBefore, toOther.toTeamBefore, toThis.toTeamBefore]));
     /* THE DESK LOADS BY ITSELF ONLY A REVISION SIGNED UNDER THE KEY IT ALREADY HOLDS: an unsigned one, one signed with another key than the last
        edition's, and one after an edition that was itself unsigned are asked about, so they keep the first publish's sentences. */
@@ -309,7 +309,7 @@ async function main(argv) {
       "rev "].filter(w => ph.indexOf(w) >= 0);
     check(pl.sandbox.STUDIO_T.ready("publish") && english.length === 0 && /Przed publikacją/.test(ph) && !/Przez co przechodzi/.test(ph)
           && !/Opis wydania/.test(ph) && /5 z 5/.test(ph)
-          && /3 odpowiedzi wycofane|2 odpowiedzi wycofane/.test(ph) && /Komputery w zespole: 2\./.test(ph)
+          && /3 odpowiedzi wycofane|2 odpowiedzi wycofane/.test(ph) && /2 osoby, komputery: 2/.test(ph)
           && ph.indexOf("Notatka do tego wydania") >= 0
           && ph.indexOf("Każde stanowisko, które czyta ten folder, dostanie propozycję tego wydania, a u nikogo nic się nie zmieni, dopóki jej nie przyjmie.") >= 0
           && !/epok/i.test(ph),
@@ -340,24 +340,21 @@ async function main(argv) {
       "pr3b the bubble under the tab says the revision is written to the folder and where, and a reader is told: "
       + JSON.stringify([home.node("#pressedTitle").textContent, home.node("#pressedBody").textContent, home.node("#said").textContent, home.node("#pressed").hidden]));
 
-    /* (a) the window's words under the field, in English and in Polish (the designer's), by what the press has answered */
+    /* (a) the pane's one line after the press where it shows no count, in English and in Polish (the designer's): sending, still on its
+       way, could not connect, and a folder whose computers report nothing back */
     const relayFolder = path.join(SCRATCH, "relay", "0123456789abcdef0123456789abcdef");
-    const words = (page, o) => page.__get("pdWords")(Object.assign({ dots: true, box: "Etiuda's servers", n: 26, have: 0 }, o));
-    const wantEn = { sending: "Sending to Etiuda's servers…", held: "Ready for all 26 computers. Each is offered it when Etiuda Desk is next open.",
-      later: "9 of 26 computers have it", all: "All 26 computers have it", way: "Sending to Etiuda's servers…",
-      offline: "Saved on this computer. Studio sends it when it next connects, unless another computer publishes a revision before then.", one: "Ready for the team's one computer. Etiuda Desk offers it there when it is next open.",
-      oneHas: "The team's one computer has it", none: "Ready on Etiuda's servers. Etiuda Desk offers it on each computer that joins the team.", folder: "Written to share." };
-    const wantPl = { sending: "Wysyłanie na serwery Etiudy…", held: "Wydanie gotowe dla wszystkich komputerów (26). Etiuda Desk zaproponuje je na każdym z nich przy najbliższym otwarciu.",
-      later: "Komputery, które mają to wydanie: 9 z 26", all: "To wydanie mają wszystkie komputery (26)", way: "Wysyłanie na serwery Etiudy…",
-      offline: "Zapisano na tym komputerze. Studio wyśle wydanie przy najbliższym połączeniu, chyba że wcześniej nowe wydanie opublikuje inny komputer.", one: "Wydanie gotowe dla jedynego komputera w zespole. Etiuda Desk zaproponuje je przy najbliższym otwarciu.",
-      oneHas: "Jedyny komputer w zespole ma to wydanie", none: "Wydanie jest gotowe na serwerach Etiudy. Etiuda Desk zaproponuje je na każdym komputerze, który dołączy do zespołu.", folder: "Zapisano w folderze share." };
-    const cases = { sending: { state: "sending" }, held: { state: "held" }, later: { state: "held", have: 9 }, all: { state: "held", have: 26 }, way: { state: "way" },
-      offline: { state: "offline" }, one: { state: "held", n: 1 }, oneHas: { state: "held", n: 1, have: 1 }, none: { state: "held", n: 0 },
-      folder: { dots: false, state: "written", box: "share" } };
+    const words = (page, o) => page.__get("pdWords")(Object.assign({ dots: true, rev: 2 }, o));
+    const wantEn = { sending: "Sending to Etiuda's servers…", way: "Sending to Etiuda's servers…",
+      offline: "Saved on this computer. Studio sends it when it next connects, unless another computer publishes a revision before then.",
+      folder: "Revision 2 is in the folder. Each computer loads it from there by itself, between conversations." };
+    const wantPl = { sending: "Wysyłanie na serwery Etiudy…", way: "Wysyłanie na serwery Etiudy…",
+      offline: "Zapisano na tym komputerze. Studio wyśle wydanie przy najbliższym połączeniu, chyba że wcześniej nowe wydanie opublikuje inny komputer.",
+      folder: "Wydanie 2 jest już w folderze. Każdy komputer sam wczytuje je stamtąd, między rozmowami." };
+    const cases = { sending: { state: "sending" }, way: { state: "way" }, offline: { state: "offline" }, folder: { dots: false, state: "written" } };
     const gotEn = {}, gotPl = {};
     Object.keys(cases).forEach((k) => { gotEn[k] = words(P, cases[k]).replace(/\u00a0/g, " "); gotPl[k] = words(pl.page, cases[k]).replace(/\u00a0/g, " "); });
     check(Object.keys(cases).every((k) => gotEn[k] === wantEn[k] && gotPl[k] === wantPl[k]),
-      "pr3f the window's words under the field are the designer's, in English and in Polish, for sending, held, some, all, still on its way, could not connect, one computer, none yet and a folder: "
+      "pr3f the pane's words after the press where it shows no count are the designer's, in English and in Polish, for sending, still on its way, could not connect and a folder that reports nothing: "
       + JSON.stringify(Object.keys(cases).filter((k) => gotEn[k] !== wantEn[k] || gotPl[k] !== wantPl[k])));
 
     const nbsp = (x) => String(x).replace(/\u00a0/g, " ");
@@ -512,60 +509,121 @@ async function main(argv) {
         "pr2t the cover's reading of an earlier signed edition planted out turns pr2s red, and the file is unchanged: " + JSON.stringify(stopped));
     }
 
-    /* THE SERVERS' BOX IS LIT ONLY BY THEIR ANSWER. The window starts at Confirm, before the press answers: until then it says it is sending
-       and holds nothing; a pending or failed sync never shows the servers holding the revision; a good one fills the dots from the reports
-       Studio has, and a computer's dot is filled only for a report of this revision or a later one. */
+    /* WHERE IT GOES, AFTER THE PRESS. The pane says the revision is on its way from Confirm, before the press answers, and counts nothing
+       until the answer; a pending or failed sync never counts a computer as having it; a good one counts, by each computer's id, only a
+       computer whose own report is of this revision or a later one, never an older one, one not admitted or one only of the same name.
+       A folder whose computers report nothing shows no count, and one where a computer has reported is counted as the servers are. */
     const press = async (reply, folder, teams) => {
       const box = loadPage({ api, uiLang: "en" });
       const page = box.page;
       page.S.plan = { folder, rev: 1, next: 2, edition: "2026-10-30", fileName: "press.ec", langs: ["en"] };
-      page.S.planDesks = { team: { id: "t-0123456789abcdef", sealed: true, roster: [{ name: "Ola", admitted: true }, { name: "Jan", admitted: true }, { name: "Ewa", admitted: false }] } };
+      page.S.planDesks = { team: { id: "t-0123456789abcdef", sealed: true, roster: [{ id: "k-1", name: "Ola", admitted: true }, { id: "k-2", name: "Jan", admitted: true },
+        { id: "k-3", name: "Ewa", admitted: false }] } };
       page.S.teams = teams || [];
       box.node("#prCancel").hidden = false; box.node("#prGo").setAttribute("data-act", "do-publish");
       const live = page.__get("pdStart")(), button = () => [box.node("#prGo").getAttribute("data-act"), said(box.node("#prGo").innerHTML.replace(/<[^>]+>/g, "")), box.node("#prCancel").hidden], before = button();
-      const first = live ? { state: live.state, have: live.have, words: page.__get("pdWords")(live), dots: live.dots, n: live.n } : null;
+      const plain = (h) => nbsp(h).replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
+      const first = live ? { state: live.state, have: live.have, html: plain(live.frame.innerHTML) } : null;
       let last = null;
       const realDrop = page.__get("pdDrop");
-      page.__set("pdDrop", () => { const l = page.__get("pdLive"); if (l && !last) last = { state: l.state, have: l.have, html: l.frame.innerHTML, words: page.__get("pdWords")(l), button: button() }; realDrop(); });
+      page.__set("pdDrop", () => { const l = page.__get("pdLive"); if (l && !last) last = { state: l.state, have: l.have, html: plain(l.frame.innerHTML), button: button() }; realDrop(); });
       const run = page.__get("prGo")(reply);
       page.__get("prSkip")();
+      try { page.__get("prShut")(); } catch (_) { /* a tree before the window stayed has no Close to wait for */ }
       await run;
       return { first, last, before, after: page.__get("pdLive") };
     };
-    const reported = [{ id: "t-0123456789abcdef", teammates: [{ admitted: true, catalog: { rev: 2 } }, { admitted: true, catalog: { rev: 1 } }, { admitted: false, catalog: { rev: 2 } }] }];
+    /* Ola has rev 2; Jan reports rev 1; Ewa, not admitted, rev 2; a teammate with no id, and one of Jan's name on another id, rev 2 */
+    const reported = [{ id: "t-0123456789abcdef", teammates: [{ id: "k-1", admitted: true, catalog: { rev: 2 } }, { id: "k-2", admitted: true, catalog: { rev: 1 } },
+      { id: "k-3", admitted: false, catalog: { rev: 2 } }, { admitted: true, catalog: { rev: 2 } }, { id: "k-9", name: "Jan", admitted: true, catalog: { rev: 2 } }] }];
     const rGood = await press({ rev: 2, edition: "2026-10-30", ec: "press.ec", held: true }, relayFolder, reported);
     const rPending = await press({ rev: 2, edition: "2026-10-30", ec: "press.ec", syncPending: true }, relayFolder, reported);
     const rFailed = await press({ rev: 2, edition: "2026-10-30", ec: "press.ec", syncFailed: true }, relayFolder, reported);
     const rFolder = await press({ rev: 2, edition: "2026-10-30", ec: "press.ec" }, share);
-    check([rGood, rPending, rFailed].every((x) => x.first && x.first.state === "sending" && x.first.have === 0 && x.first.dots && x.first.n === 2
-            && nbsp(x.first.words) === wantEn.sending)
-          && rPending.last.state === "way" && rPending.last.have === 0 && !/pd-fld rd/.test(rPending.last.html) && nbsp(rPending.last.words) === wantEn.way
-          && rFailed.last.state === "offline" && rFailed.last.have === 0 && nbsp(rFailed.last.words) === wantEn.offline
-          && rGood.last.state === "held" && rGood.last.have === 1 && nbsp(rGood.last.words) === "1 of 2 computers have it" && rGood.after === null,
-      "pr3j the window starts before the press answers and holds nothing until it does: sending with no dot full; still on its way and could not connect never show the servers holding"
-      + " the revision; a good answer shows it, and fills one dot of two for the one report of this revision, not for the older one or the one not admitted: "
-      + JSON.stringify([rGood.first, rPending.last, rFailed.last && rFailed.last.state, rGood.last && [rGood.last.state, rGood.last.have, rGood.last.words], rGood.after]));
+    const rFolderHeard = await press({ rev: 2, edition: "2026-10-30", ec: "press.ec" }, share, reported);
+    const counted = (h) => /pwd-bar|class="pwd-big"/.test(h);
+    check([rGood, rPending, rFailed].every((x) => x.first && x.first.state === "sending" && !counted(x.first.html) && x.first.html.indexOf(wantEn.sending) >= 0)
+          && rPending.last.state === "way" && !counted(rPending.last.html) && rPending.last.html.indexOf(wantEn.way) >= 0
+          && rFailed.last.state === "offline" && !counted(rFailed.last.html) && rFailed.last.html.indexOf(wantEn.offline) >= 0
+          && rGood.last.state === "held" && rGood.last.have === 1 && /<p class="pwd-big"[^>]*><b>1<\/b><span>of 2 computers has revision 2<\/span>/.test(rGood.last.html)
+          && /<i style="width:50\.0%">/.test(rGood.last.html) && /<b>Not yet loaded<\/b> on 1 computer/.test(rGood.last.html)
+          && /<li><span>Jan<\/span><\/li>/.test(rGood.last.html) && !/<li><span>Ola/.test(rGood.last.html) && rGood.after === null,
+      "pr3j the pane says the revision is on its way from Confirm and counts nothing until the answer; still on its way and could not connect count no computer;"
+      + " a good answer counts one of two, Ola's own report of this revision, not Jan's older one, the one not admitted, one with no id or another of Jan's name, and lists Jan: "
+      + JSON.stringify([rGood.first, rPending.last && rPending.last.state, rFailed.last && rFailed.last.state, rGood.last && [rGood.last.state, rGood.last.have, rGood.last.html.slice(0, 400)], rGood.after]));
     check([rGood, rPending, rFailed, rFolder].every((x) => x.before[0] === "do-publish" && x.before[2] === false && x.last.button.join() === "cover-close,Close,true")
-          && [rGood, rPending, rFailed].every((x) => /^<h3 class="pd-title"[^>]*>Revision 2 is being sent\.<\/h3><div class="pd-row">/.test(nbsp(x.last.html))) && !/pd-title/.test(rFolder.last.html),
-      "pr3x the window has its title over the drawing from the press on, and once the answer is in its button closes it and Cancel is gone: "
+          && [rGood, rPending, rFailed, rFolder].every((x) => /^<p class="pwd-team">/.test(x.last.html) && !/pd-title|pd-row|pd-fld/.test(x.last.html)),
+      "pr3x after the press the pane keeps the team's line and draws no overlay, and once the answer is in the press's button closes the window and Cancel is gone: "
       + JSON.stringify([rGood, rPending, rFailed, rFolder].map((x) => [x.before, x.last.button, x.last.html.slice(0, 90)])));
-    check(rFolder.first && rFolder.first.dots === false && rFolder.first.words === "" && rFolder.last.state === "written" && nbsp(rFolder.last.words) === "Written to share."
-          && !/pd-fld|pd-arm b/.test(rFolder.last.html) && />share</.test(rFolder.last.html),
-      "pr3k a catalog on no team publishes to a folder: the chip, one line and a box named for the folder's last part, no dots, and once the file is written the one line says where: "
-      + JSON.stringify([rFolder.first, rFolder.last && rFolder.last.words]));
+    check(rFolder.last.state === "written" && !counted(rFolder.last.html) && rFolder.last.html.indexOf(wantEn.folder) >= 0
+          && /<p class="pwd-via" data-path="[^"]*" data-leaf="share"/.test(rFolder.last.html)
+          && rFolderHeard.last.state === "written" && /<b>1<\/b><span>of 2 computers has revision 2<\/span>/.test(rFolderHeard.last.html)
+          && rFolderHeard.last.html.indexOf(wantEn.folder) < 0,
+      "pr3k a team on a shared folder: the pane names the folder under the team's line; where its computers report nothing it shows no count and no bar, only that the"
+      + " revision is in the folder; where a computer has reported, it is counted as on the servers: " + JSON.stringify([rFolder.last && rFolder.last.html.slice(0, 300), rFolderHeard.last && rFolderHeard.last.html.slice(0, 300)]));
 
-    /* WHERE IT GOES: computers, never desks, and each one's offer said of the revision. */
-    const WHERE = { en: ["Any computer", "Computers on the team: 2. Each offers the revision to the person at it; none takes it by itself. 1 more is named"],
-      pl: ["Każdy komputer", "Komputery w zespole: 2. Każdy proponuje wydanie osobie, która przy nim pracuje; żaden nie przyjmuje go sam."] };
+    /* THE WINDOW STAYS AFTER THE PRESS until Close: four and a half seconds on, past any hold it ever had, it is still open on its pane,
+       and Close, pressed then, closes it. */
+    {
+      const box = loadPage({ api, uiLang: "en" }), page = box.page;
+      page.S.plan = { folder: relayFolder, rev: 1, next: 2, edition: "2026-10-30", fileName: "press.ec", langs: ["en"] };
+      page.S.planDesks = { team: { id: "t-0123456789abcdef", sealed: true, roster: [{ id: "k-1", name: "Ola", admitted: true }, { id: "k-2", name: "Jan", admitted: true }] } };
+      page.S.teams = reported;
+      page.__get("pdStart")();
+      let done = false;
+      const run = page.__get("prGo")({ rev: 2, edition: "2026-10-30", ec: "press.ec", held: true }).then(() => { done = true; });
+      await new Promise((f) => setTimeout(f, 4500));
+      const open = !done && page.__get("pdLive") !== null;
+      page.__set("prBusy", true);
+      page.ACTS["cover-close"]();
+      await Promise.race([run, new Promise((f) => setTimeout(f, 2000))]);
+      page.__set("prBusy", false);
+      check(open && done && page.__get("pdLive") === null,
+        "pr3l after the press the window stays open on its pane with no time limit, and Close closes it: " + JSON.stringify({ open, done }));
+    }
+
+    /* ONE COMPUTER: "of 1" is singular wherever a count says it, and all of one is the designer's own sentence, with a plain tick; the count of
+       those yet to load is bound to the word before it, in each language. */
+    {
+      const one = (lang, rev) => {
+        const box = loadPage({ api, uiLang: lang }), page = box.page;
+        if (lang === "pl") box.sandbox.STUDIO_T.set("pl");
+        page.S.plan = { folder: relayFolder, rev: 1, next: 2, edition: "2026-10-30", fileName: "press.ec", langs: ["en"] };
+        page.S.planDesks = { team: { id: "t-0123456789abcdef", sealed: true, roster: [{ id: "k-1", name: "Ola", admitted: true }] } };
+        page.S.teams = [{ id: "t-0123456789abcdef", teammates: [{ id: "k-1", admitted: true, catalog: { rev } }] }];
+        return { html: page.__get("pdHtml")({ state: "held", rev: 2 }), field: page.__get("fieldCount")(1, 0) };
+      };
+      const enYet = one("en", 1), enAll = one("en", 2), plYet = one("pl", 1), plAll = one("pl", 2);
+      const sp = (x) => String(x).replace(/\u00a0/g, " ");
+      const f = {
+        enYet: /<b>0<\/b><span>of 1 computer has revision 2<\/span>/.test(sp(enYet.html)) && /aria-label="0 of 1 computer has it"/.test(sp(enYet.html))
+          && /<b>Not yet loaded<\/b> on 1 computer/.test(sp(enYet.html)) && /on\u00a01/.test(enYet.html) && sp(enYet.field) === "0 of 1 computer has it",
+        enAll: sp(said(enAll.html)).indexOf("Revision 2 is on the team's only computer.") >= 0,
+        tick: /class="pwd-done"/.test(enAll.html) && enAll.html.indexOf(P.__get("I")("accept")) >= 0 && enAll.html.indexOf(P.__get("I")("verified")) < 0,
+        plYet: /<b>0<\/b><span>z 1 komputera ma już wydanie 2<\/span>/.test(sp(plYet.html)) && /komputery:\u00a01/.test(plYet.html)
+          && sp(plYet.field) === "Komputer z tym wydaniem: 0 z 1",
+        plAll: sp(said(plAll.html)).indexOf("Wydanie 2 jest już na jedynym komputerze zespołu.") >= 0,
+      };
+      check(Object.values(f).every(Boolean), "pr3n a team of one computer: of 1 is singular in the count, the bar's words and the Overview's, all of one is said as the"
+        + " designer wrote it with a plain tick, and the count yet to load stays with the word before it, in English and Polish: "
+        + JSON.stringify([f, enYet.html.slice(0, 500), plAll.html.slice(0, 300)]));
+    }
+
+    /* WHERE IT GOES: the people counted once each, however many computers they have, on the admitted computers; one named and not
+       admitted is not counted. Ola on two computers and Jan on one are two people on three computers, in English and in Polish. */
+    const WHERE = { en: "2 people, on 3 computers", pl: "2 osoby, komputery: 3" };
     const whereOf = ["en", "pl"].map((lang) => {
       const page = loadPage({ api, uiLang: lang }).page;
-      Object.assign(page.S, { open: P.S.open, screen: "project", section: "cards", lang: "en", cover: "publish", planDesks: null, plan: Object.assign({}, plan, { folder: relayFolder }) });
-      const any = page.__get("prDesks")().map((d) => d.name);
-      page.S.planDesks = { team: { id: "t-0123456789abcdef", sealed: true, roster: [{ name: "Ola", admitted: true }, { name: "Jan", admitted: true }, { name: "Ewa", admitted: false }] } };
-      return { any, line: nbsp(said((/<span class="n pwc-dline">([\s\S]*?)<\/span>/.exec(page.coverHtml()) || [])[1] || "")), want: WHERE[lang] };
+      Object.assign(page.S, { open: P.S.open, screen: "project", section: "cards", lang: "en", cover: "publish", plan: Object.assign({}, plan, { folder: relayFolder }),
+        planDesks: { team: { id: "t-0123456789abcdef", sealed: true, roster: [{ id: "k-1", name: "Ola", admitted: true }, { id: "k-2", name: "Ola", admitted: true },
+          { id: "k-3", name: "Jan", admitted: true }, { id: "k-4", name: "Ewa", admitted: false }] },
+          seats: { desks: { "k-1": { person: "p-ola" }, "k-2": { person: "p-ola" }, "k-3": {} } } } });
+      const h = page.coverHtml(), big = /<p class="pwd-big"><b>(\d+)<\/b><span>([^<]*)<\/span>/.exec(h) || [];
+      return { line: nbsp(big[1] + " " + big[2]), faces: (h.match(/<i class="pf" title="[^"]*">[^<]*<\/i>/g) || []).map((x) => x.replace(/<[^>]+>/g, "")), want: WHERE[lang],
+        old: /pwc-dline|pwcCon|class="dm"|Computers on the team: |Komputery w zespole: /.test(h) };
     });
-    check(whereOf.every((w) => w.any.join() === [w.want[0], w.want[0], w.want[0]].join() && w.line.startsWith(w.want[1])),
-      "pr3y the map under Where it goes names computers, and the line under it says each offers the revision, in English and Polish: " + JSON.stringify(whereOf.map((w) => [w.any[0], w.line])));
+    check(whereOf.every((w) => w.line === w.want && w.faces.join() === "O,J" && !w.old),
+      "pr3y Where it goes counts each person once on the admitted computers, a face each, and holds no map and no count of computers in its heading, in English and Polish: " + JSON.stringify(whereOf));
 
     /* a refusal: the folder holds another catalog's file under the name this one would take */
     const other = await S.newProject(root, "Other", [{ code: "en", name: "English" }]);
@@ -613,7 +671,7 @@ async function main(argv) {
     /* THE FIRST PUBLISH NAMES THE FILE FROM THE TITLE, and an empty note publishes: no box for the name, none sent, and the
        file in the share under the title's slug; the archive's notes say none was given. */
     calls.length = 0;
-    await P.ACTS["do-publish"]();
+    await pressClosed(P);
     const oProj = JSON.parse(fs.readFileSync(path.join(other.dir, "project.json"), "utf8"));
     const oPub = calls.find(c => c[0] === "publish");
     const oNote = (() => { try { return fs.readFileSync(path.join(other.dir, "archive", oProj.edition, "notes.md"), "utf8"); } catch { return ""; } })();
@@ -626,9 +684,8 @@ async function main(argv) {
       "pr3u with every note box empty the first press publishes rev 1, sending no note, and the archive's notes say none was given: "
       + JSON.stringify([oPub && oPub[1].notes, oProj.rev, P.S.cover, oNote.trim()]));
 
-    /* ---- 4. TOLD BEFORE IT PUBLISHES, ASKED NOTHING (updates 6; the version policy, point 5) ----------------------------
-       The test architect's condition: "Before a publish that raises minEngine above any active desk, or that stamps "newer",
-       the lead is warned." The warning is a line beside the press, said before it is pressed; the first press publishes.
+    /* ---- 4. ASKED NOTHING: the first press publishes, and the foot says nothing of the desks' versions ------------------
+       No production desk is older than the first release, so the press neither warns of nor counts desks by version.
        The press is painted from a plan of its own; the shell's publish is a stand-in that records the call and refuses, so
        nothing is written. */
     const pressOf = (src, lang, licence, roster, lint) => {
@@ -639,13 +696,12 @@ async function main(argv) {
       const Q = h.page;
       Object.assign(Q.S, { open: opened, screen: "project", section: "cards", lang: "en", uiLang: lang, cover: "publish",
         plan: Object.assign({}, plan, { licence: licence, lint: Object.assign({}, plan.lint, lint || { errors: 0, rows: [] }) }),
-        planDesks: { minEngine: "2.0.0", team: { sealed: true, epoch: 1, leadPrint: "87ad0879ac3e9ff6", roster } } });
+        planDesks: { team: { sealed: true, epoch: 1, leadPrint: "87ad0879ac3e9ff6", roster } } });
       return { h, Q, pressed };
     };
     const ENDED = { status: "active", canPublish: true, org: "Harbour Ltd", seats: 2, devicesEach: 2, updatesUntil: "2026-06-30" };
     const ACTIVE = { status: "active", canPublish: true, org: "Harbour Ltd", seats: 2, devicesEach: 2, updatesUntil: "2027-06-30" };
-    const UP = [{ name: "Ola", admitted: true, version: "2.0.0", below: false }];
-    const OLD = UP.concat([{ name: "Older lamp", admitted: true, version: "1.9.0", below: true }]);
+    const UP = [{ name: "Ola", admitted: true, version: "2.0.0" }];
     /* The foot of the press: from its own div to the press itself, where a line beside the press stands. */
     const footOf = (h) => ((/<div class="foot pwc-foot">([\s\S]*?)<button class="btn solid" data-act="do-publish"/.exec(h) || [])[1] || "");
     const u6a = async (src) => {
@@ -659,29 +715,21 @@ async function main(argv) {
       await Q.ACTS["do-publish"]();
       return pressed.length === 1 && !/data-older/.test(before);
     };
+    /* p5c: a member reporting a version before the first release, and two that report none: the press's foot names no
+       version, no desk and no count, in English and in Polish, and the first press publishes. The row and the plan carry the
+       marks an earlier reader gave such a desk (`below`, the plan's minEngine), so the leg is red where the page still reads them. */
     const p5c = async (src) => {
-      const { Q, pressed } = pressOf(src, "en", ACTIVE, OLD);
-      const h = Q.coverHtml(), foot = said(footOf(h));
-      await Q.ACTS["do-publish"]();
-      return /data-older/.test(footOf(h)) && foot.indexOf(tableSaid("This revision needs Etiuda Desk {VERSION}", { VERSION: "2.0.0", NAMES: "Older lamp (1.9.0)" }).en) >= 0
-        && foot.indexOf("Ola (") < 0 && foot.indexOf("reported") < 0 && !/data-sure|Publish anyway/.test(h)
-        && pressed.length === 1;
-    };
-    /* p5d: the members admitted that have not reported a version, counted after the line's two sentences (the copywriter,
-       f21c8b89), one and more, in English and in Polish; a desk not admitted is not counted. */
-    const QUIET = { name: "Quiet lamp", admitted: true, version: "", below: false };
-    const p5d = async (src) => {
-      const two = OLD.concat([QUIET, Object.assign({}, QUIET, { name: "Second quiet" }), Object.assign({}, QUIET, { name: "Asking", admitted: false })]);
-      const lines = [];
-      for (const [lang, roster] of [["en", OLD.concat([QUIET])], ["en", two], ["pl", OLD.concat([QUIET])], ["pl", two]]) {
-        const { Q } = pressOf(src, lang, ACTIVE, roster);
-        lines.push(said(footOf(Q.coverHtml())));
+      const roster = UP.concat([{ name: "Older lamp", admitted: true, version: "1.9.0", below: true },
+        { name: "Quiet lamp", admitted: true, version: "" }, { name: "Second quiet", admitted: true, version: "" }]);
+      const feet = [];
+      let pressed = [];
+      for (const lang of ["en", "pl"]) {
+        const r = pressOf(src, lang, ACTIVE, roster);
+        r.Q.S.planDesks.minEngine = "2.0.0";
+        feet.push(said(footOf(r.Q.coverHtml())));
+        if (lang === "en") { await r.Q.ACTS["do-publish"](); pressed = r.pressed; }
       }
-      process.stdout.write("       " + lines.map((a) => a.slice(Math.max(0, a.length - 110))).join(" | ") + "\n");
-      return lines[0].indexOf("installed there. 1 computer on the team has not reported its version yet, so it may need a newer Etiuda Desk too.") >= 0
-        && lines[1].indexOf("installed there. Computers on the team that have not reported their version yet: 2. Some of them may need a newer Etiuda Desk too.") >= 0
-        && lines[2].indexOf("nowsza Etiuda Desk. Jeden komputer w zespole nie podał jeszcze wersji, więc także on może potrzebować nowszej Etiudy Desk.") >= 0
-        && lines[3].indexOf("nowsza Etiuda Desk. Komputery w zespole, które nie podały jeszcze wersji: 2. Także one mogą potrzebować nowszej Etiudy Desk.") >= 0;
+      return !feet.some((f) => /data-older|Etiuda Desk|Etiudy Desk|1\.9\.0|Older lamp|Quiet lamp|reported|wersji/.test(f)) && pressed.length === 1;
     };
     /* pw1: warnings ask for nothing: no tick on the press, and the first press publishes over them. */
     const pw1 = async (src) => {
@@ -719,10 +767,8 @@ async function main(argv) {
       + " and nothing is said: no mark is stamped any more");
     check(await u6b(undefined), "u6b CONTROL: under a licence whose updates cover the build, and no desk below the edition, no line"
       + " stands beside the press and the first press publishes");
-    check(await p5c(undefined), "p5c an edition asking for a newer Etiuda than a member reports is said by a line beside the press, naming"
-      + " that member and its version and not the one up to date, and the first press publishes, with no question and no second press");
-    check(await p5d(undefined), "p5d the members admitted that have not reported a version are counted in that line, one and two, in"
-      + " English and in Polish, in the copywriter's words (red where the count is not said)");
+    check(await p5c(undefined), "p5c a member on a version before the first release, and members that report none, are not said beside"
+      + " the press in English or in Polish, and the first press publishes");
     check(await pw1(undefined), "pw1 warnings ask for nothing: the press counts them, offers no tick, and the first press publishes");
     check(await pn1(undefined), "pn1 one note: typed in English and Polish it goes to the desks by language and, the same words led by"
       + " their codes, to the archive's note");
@@ -730,7 +776,7 @@ async function main(argv) {
     check(await pf1(undefined), "pf1 the first publish shows the file name from the title as text, with no box, and sends no name");
     /* u6p: each guard removed from the page's source, or the old ask put back, in a scratch copy, turns its leg red. */
     if (PLANTS_OFF) {
-      skip("u6p the plants of p5c, p5d, pw1, pn1, pn2 and pf1 (plants off)");
+      skip("u6p the plants of pw1, pn1, pn2 and pf1 (plants off)");
     } else {
       const { plantsTree, treeSha, dropPlantsTree } = await import("./plants-tree.mjs");
       const before = treeSha(ROOT), copy = plantsTree(ROOT, "publish-press-u6");
@@ -745,11 +791,6 @@ async function main(argv) {
           fs.writeFileSync(at, buf);
           return red && crypto.createHash("sha256").update(fs.readFileSync(at)).digest("hex") === want;
         };
-        /* the second press put back where the old ask stood */
-        reds.push(await cut("u6-ask", () => "      if (prBelow().length && !S.prAsked) { S.prAsked = true; return; }", p5c));
-        reds.push(await cut("p5-below", (l) => l.replace(/=> [^;]*;/, "=> [];"), p5c));
-        reds.push(await cut("p5-unreported", (l) => l.replace(/= prRoster\(\)[^;]*;/, "= 0;"), p5d));
-        reds.push(await cut("p5-older-line", (l) => l.replace("prOlderHtml()", '""'), p5c));
         /* the warnings' tick put back on the lint gate */
         reds.push(await cut("pw-no-tick", (l) => l.replace(': ""));', ': f.warnings > 0 ? \'<span class="cbx" role="checkbox" data-act="warn"></span>\' : ""));'), pw1));
         /* the note not sent, then an empty note refused */
@@ -759,9 +800,8 @@ async function main(argv) {
         reds.push(await cut("pf-title-name", (l) => l.replace("'<span class=\"mono\">' + esc(p.fileName) + \"</span>\"", "'<input class=\"field mono\" id=\"fileName\">'"), pf1));
       } finally { dropPlantsTree(copy, ROOT); }
       reds.push(treeSha(ROOT) === before);
-      check(reds.every(Boolean), "u6p the second press put back, the desks below, the unreported count or the line beside the press removed,"
-        + " the tick put back, the note not sent, an empty note refused and the typed name put back, each in a scratch copy put back"
-        + " by its sha256, turn p5c, p5c, p5d, p5c, pw1, pn1, pn2 and pf1 red, and this checkout is unchanged: " + JSON.stringify(reds));
+      check(reds.every(Boolean), "u6p the tick put back, the note not sent, an empty note refused and the typed name put back, each in a"
+        + " scratch copy put back by its sha256, turn pw1, pn1, pn2 and pf1 red, and this checkout is unchanged: " + JSON.stringify(reds));
     }
   } catch (e) {
     check(false, "the legs stopped after " + asserted + " checks: " + (e && e.stack || e));

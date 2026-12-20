@@ -319,10 +319,6 @@
       "Pod tą nazwą katalog pojawi się na każdym stanowisku.",
     "Every desk on the team loads this revision by itself, between conversations. Any other desk that reads the folder asks first.":
       "Każde stanowisko w zespole samo wczyta to wydanie, między rozmowami. Inne stanowiska, które czytają ten folder, najpierw o to zapytają.",
-    "Computers on the team: {N}. Each loads the revision between conversations, never during one.":
-      "Komputery w zespole: {N}. Każdy wczyta wydanie między rozmowami, nigdy w trakcie rozmowy.",
-    "Computers on the team: {N}. Each offers the revision to the person at it; none takes it by itself.":
-      "Komputery w zespole: {N}. Każdy proponuje wydanie osobie, która przy nim pracuje; żaden nie przyjmuje go sam.",
     "Cancel": "Anuluj",
     "{N} error": "{N} błąd",
     "{N} errors": "{N} błędów",
@@ -353,6 +349,25 @@
     /* plant:txrw-rw1-4 stood on the seal's line of the publish window, which is gone; the mark stays until the plant guard has a
        way to retire one. */
     "Where it goes": "Dokąd trafia",
+    /* Where it goes, the pane: the designer's words. The people counted take Polish's three forms; the computers stand after a colon. */
+    "led by {PERSON}": "prowadzi: {PERSON}",
+    "person, on 1 computer": "osoba, komputery: 1",
+    "person, on {M} computers": "osoba, komputery: {M}",
+    "people, on {M} computers": "osób, komputery: {M}",
+    "Each computer loads revision {REV} by itself, between conversations. A computer that is off loads it when Etiuda next starts there.":
+      "Każdy komputer sam wczytuje wydanie {REV}, między rozmowami. Wyłączony komputer wczyta je przy następnym uruchomieniu Etiudy.",
+    "through the folder {PATH}": "przez folder {PATH}",
+    /* after the press */
+    "of {M} computers has revision {REV}": "z {M} komputerów ma już wydanie {REV}",
+    "of {M} computers have revision {REV}": "z {M} komputerów ma już wydanie {REV}",
+    "of 1 computer has revision {REV}": "z 1 komputera ma już wydanie {REV}",
+    "Revision {REV} is on the team's only computer.": "Wydanie {REV} jest już na jedynym komputerze zespołu.",
+    "Not yet loaded on {N} computer": "Jeszcze bez wydania {REV}, komputery: {N}",
+    "Not yet loaded on {N} computers": "Jeszcze bez wydania {REV}, komputery: {N}",
+    "Show the names": "Pokaż osoby",
+    "All {M} computers have revision {REV}": "Wydanie {REV} jest już na wszystkich komputerach ({M})",
+    "Revision {REV} is in the folder. Each computer loads it from there by itself, between conversations.":
+      "Wydanie {REV} jest już w folderze. Każdy komputer sam wczytuje je stamtąd, między rozmowami.",
     "Computers on the team: {N}": "Komputery w zespole: {N}",
     "{N} more is named and not admitted yet.": "{N} kolejne jest nazwane, ale jeszcze nieprzyjęte.",
     "{N} more are named and not admitted yet.": "{N} kolejnych jest nazwanych, ale jeszcze nieprzyjętych.",
@@ -360,8 +375,6 @@
     /* The foot of a cover an old variable stops, which offers no Confirm for Enter to press. */
     "Esc goes back to the replies.": "Esc wraca do odpowiedzi.",
     "Publishing rev {n}": "Publikowanie wersji {n}",
-    "Any computer": "Każdy komputer",
-    "nothing yet": "jeszcze nic",
     /* The designer's words: the title after a publish, by where the revision is. */
     "Revision {N} is published.": "Wersja {N} została opublikowana.",
     "Revision {N} is being sent.": "Wersja {N} jest wysyłana.",
@@ -2374,15 +2387,6 @@
     "This Studio's saved data were written by a newer Etiuda Studio, so this version leaves them untouched. Installing the newest Etiuda Studio opens them as they were.":
       "Dane tego Studia zapisała nowsza wersja Etiudy Studio, więc ta wersja zostawia je nietknięte. Po zainstalowaniu najnowszej wersji Etiudy Studio otworzą się bez zmian.",
     /* the copywriter's (081eb32e) */
-    "This revision needs Etiuda Desk {VERSION} or newer, and these desks run an older one: {NAMES}. They keep the revision they have until a newer Etiuda Desk is installed there.":
-      "Ta wersja wymaga Etiudy Desk {VERSION} lub nowszej, a te stanowiska mają starszą: {NAMES}. Pozostaną przy wersji, którą mają, dopóki nie zostanie na nich zainstalowana nowsza Etiuda Desk.",
-    /* the copywriter's (f21c8b89): the desks that have not reported a version, one and more */
-    "1 computer on the team has not reported its version yet, so it may need a newer Etiuda Desk too.":
-      "Jeden komputer w zespole nie podał jeszcze wersji, więc także on może potrzebować nowszej Etiudy Desk.",
-    /* the copywriter's (f21c8b89) */
-    "Computers on the team that have not reported their version yet: {N}. Some of them may need a newer Etiuda Desk too.":
-      "Komputery w zespole, które nie podały jeszcze wersji: {N}. Także one mogą potrzebować nowszej Etiudy Desk.",
-    /* the copywriter's (081eb32e) */
     /* the copywriter's (081eb32e) */
     "{FILE} was not used: {WHY}": "Plik {FILE} nie został użyty: {WHY}",
     "this copy of Studio cannot check a licence yet":
@@ -3085,12 +3089,6 @@
     /* A catalog chooses its team, on the page (board 962 stage 5, T5): the cover's third choice, the Teams screen's Add a catalog to
        this team, the Writes to row of a team of several catalogs and the Desks screen's team catalog. */
     "The team": "Zespół",
-    "These team members run an Etiuda Desk older than {VERSION}, which may mix up this team's catalogs until it is updated: {NAMES}.": "Ci członkowie zespołu mają Etiudę Desk starszą niż {VERSION}, która do czasu aktualizacji może mylić katalogi tego zespołu: {NAMES}.",
-    "1 computer on the team has not reported its version yet, so it may run an older Etiuda Desk too.":
-      "Od jednego komputera w zespole nie ma jeszcze wersji, więc także tam może działać starsza Etiuda Desk.",
-    "Computers on the team that have not reported their version yet: {N}. Some of them may run an older Etiuda Desk too.":
-      "Komputery w zespole, od których nie ma jeszcze wersji: {N}. Także u części z nich może działać starsza Etiuda Desk.",
-    "Add it all the same": "Dodaj mimo to",
     "Add to this team": "Dodaj do tego zespołu",
     "The catalog is in the team now, and every team member receives it.": "Katalog jest już w zespole i trafia do wszystkich jego członków.",
     "The catalog is in the team now, and every team member receives it with its next published revision.": "Katalog jest już w zespole, a jego członkowie otrzymają go z następnym opublikowanym wydaniem.",
@@ -4395,7 +4393,6 @@
     "Invited: {N}. Not invited: {M}.": "Zaproszono: {N}. Nie zaproszono: {M}.",
     "Signed in": "Zalogowano",
     "Not signed in ##team": "Nie zalogowano",
-    "Update required": "Wymaga aktualizacji",
     "Removal pending": "Usunięcie w\u00a0toku",
     /* The copywriter's words: one state for a person who cannot sign in, its reason in the opened row; revision, never edition. */
     "Cannot sign in": "Nie można się zalogować",
@@ -4528,14 +4525,11 @@
     "{TEAM}. Computers: {N}. Computers with the new revision: {K}. Enter opens Team.": "{TEAM}. Komputery: {N}. Komputery z nowym wydaniem: {K}. Enter otwiera Zespół.",
     /* Publishing, one dot a computer (the designer's words): under the field in the window, and on the Overview's team card. */
     "Sending to Etiuda's servers…": "Wysyłanie na serwery Etiudy…",
-    "Ready for all {N} computers. Each loads it between conversations, once Etiuda Desk is open.": "Wydanie gotowe dla wszystkich komputerów ({N}). Każdy wczyta je między rozmowami, gdy Etiuda Desk będzie otwarta.",
-    "Ready for all {N} computers. Each is offered it when Etiuda Desk is next open.": "Wydanie gotowe dla wszystkich komputerów ({N}). Etiuda Desk zaproponuje je na każdym z nich przy najbliższym otwarciu.",
     "{K} of {N} computers have it": "Komputery, które mają to wydanie: {K} z {N}",
+    "{K} of 1 computer has it": "Komputer z tym wydaniem: {K} z 1",
     "All {N} computers have it": "To wydanie mają wszystkie komputery ({N})",
     "Saved on this computer. Studio sends it when it next connects, unless another computer publishes a revision before then.":
       "Zapisano na tym komputerze. Studio wyśle wydanie przy najbliższym połączeniu, chyba że wcześniej nowe wydanie opublikuje inny komputer.",
-    "Ready for the team's one computer. It loads between conversations, once Etiuda Desk is open.": "Wydanie gotowe dla jedynego komputera w zespole. Wczyta się między rozmowami, gdy Etiuda Desk będzie otwarta.",
-    "Ready for the team's one computer. Etiuda Desk offers it there when it is next open.": "Wydanie gotowe dla jedynego komputera w zespole. Etiuda Desk zaproponuje je przy najbliższym otwarciu.",
     "The team's one computer has it": "Jedyny komputer w zespole ma to wydanie",
     "Ready on Etiuda's servers. Etiuda Desk offers it on each computer that joins the team.": "Wydanie jest gotowe na serwerach Etiudy. Etiuda Desk zaproponuje je na każdym komputerze, który dołączy do zespołu.",
     "Written to {FOLDER}.": "Zapisano w folderze {FOLDER}.",
@@ -4588,10 +4582,10 @@
     "Sign out everywhere": "Wyloguj wszędzie",
     "Sign out {PERSON} everywhere": "Wylogowanie wszędzie: {PERSON}",
     /* On a licence of the directory's seats: the designer's words for its body, the line before a browser sign-in and the refusals. */
-    "Etiuda asks them to sign in again within the hour, or the next time they go online. Signing in brings them back while your company directory still gives them access to Etiuda, so to keep them out, remove that access there. Nothing of theirs is deleted, and their seat stays.":
+    "Etiuda asks them to sign in again within the hour, or the next time they go online. Signing in brings them back while your company's Microsoft sign-in still gives them access to Etiuda, so to keep them out, remove that access there. Nothing of theirs is deleted, and their seat stays.":
       "Etiuda poprosi tę osobę o ponowne zalogowanie w ciągu godziny albo przy najbliższym połączeniu z internetem. Zalogowanie przywraca dostęp, dopóki daje go system kont firmy, więc to tam należy go odebrać. Miejsce i praca tej osoby pozostają.",
-    "Confirm first opens a sign-in with your work account, because your company directory must confirm that you are its administrator for Etiuda.":
-      "Potwierdź otworzy najpierw logowanie kontem służbowym, ponieważ system kont firmy musi potwierdzić uprawnienia administratora Etiudy.",
+    "Confirm first asks you to sign in with your work account, so that your company's Microsoft sign-in can confirm you are an administrator of Etiuda there.":
+      "Po potwierdzeniu otworzy się logowanie kontem służbowym, aby logowanie Microsoft w firmie potwierdziło uprawnienia administratora Etiudy.",
     "This work account does not hold Etiuda's administrator role (Etiuda.Admin) in your company's Microsoft sign-in, so no one was signed out. Whoever manages the directory can give the role.":
       "To konto służbowe nie ma roli administratora Etiudy (Etiuda.Admin) w systemie kont firmy, więc nikogo nie wylogowano. Rolę może nadać osoba zarządzająca systemem kont.",
     "The sign-in with your work account has expired and could not be renewed, so no one was signed out. Sign in again, then repeat this.":
@@ -4659,6 +4653,109 @@
     /* A team's default name until it is renamed: standing alone, and inside a Polish sentence. */
     "{PERSON}'s team": "Zespół: {PERSON}",
     "{PERSON}'s team ##slot": "„{PERSON}”",
+    /* The Administration page (ui/org-page.js): the panel, the head and the board. */
+    "no leader": "bez lidera",
+    "lapsed": "wygasło",
+    "no owner": "bez właściciela",
+    "choose": "do wyboru",
+    "over": "ponad limit",
+    "Ownership": "Własność",
+    "More seats are in use than bought": "Zajętych miejsc jest więcej niż kupionych",
+    "teams: {N} · team leaders: {N} · people: {N}": "zespoły: {N} · liderzy zespołów: {N} · osoby: {N}",
+    "seats in use: {N} of {M}": "zajęte miejsca: {N} z {M}",
+    "co-administrators: {N} · invited: {N}": "współadministratorzy: {N} · zaproszeni: {N}",
+    "change of team leader under way": "trwa zmiana lidera zespołu",
+    "Choose another licence": "Wybierz inną licencję",
+    "{PERSON}, continued": "{PERSON}, ciąg dalszy",
+    "teams: {N}": "zespoły: {N}",
+    "Lead no team": "Bez zespołu",
+    "{TEAM} stands with {LEADER}'s other teams": "{TEAM}: zobacz pod nazwiskiem lidera, {LEADER}",
+    "This licence follows your company's Microsoft sign-in. Seats and roles are shown here and changed there.":
+      "Ta licencja korzysta z logowania Microsoft firmy. Miejsca i role są tu widoczne, a zmienia się je tam.",
+    /* A team, or everyone under a leader. */
+    "Show the organisation beside the list": "Pokaż organizację obok listy",
+    "Use the whole width": "Użyj całej szerokości",
+    "Clear the search": "Wyczyść wyszukiwanie",
+    /* The licence, over the list of people. */
+    "Anyone your company's Microsoft sign-in allows": "Każdy, komu pozwala na to logowanie Microsoft w firmie",
+    "More seats are in use than bought: {N} of {M}": "Zajętych miejsc jest więcej niż kupionych: {N} z {M}",
+    "Release {N} here, or buy more in Settings, Account. Otherwise the service keeps the owner, the people chosen to stay and then those seated longest.":
+      "Wystarczy zwolnić tutaj miejsca ({N}) albo dokupić je w Ustawieniach, w sekcji Konto. W przeciwnym razie miejsca zachowają kolejno: właściciel, osoby wybrane do pozostania i osoby zajmujące miejsce najdłużej.",
+    "Who may take a seat is asked once, when the licence arrives": "Kto może zająć miejsce: to pytanie pada raz, gdy licencja zaczyna działać",
+    "Choose above, or keep the choice as it stands. It can be changed at any time.":
+      "Można wybrać powyżej albo zostawić obecne ustawienie. Zmiana jest możliwa w każdej chwili.",
+    /* The questions before an act, and what is said after it. */
+    "{PERSON} is the owner": "{PERSON} (właściciel)",
+    "this is your own account": "używane teraz konto",
+    "{PERSON} is a co-administrator": "{PERSON} (współadministrator)",
+    "{N} seats are released already": "miejsca już zwolnione: {N}",
+    "{PERSON} is no longer on this licence": "{PERSON} (już poza licencją)",
+    "{N} are no longer on this licence": "już poza licencją: {N}",
+    "Left out: {LIST}.": "Pominięto: {LIST}.",
+    "The owner and your own account cannot be signed out here.": "Nie można tu wylogować właściciela ani używanego teraz konta.",
+    "None of the selected seats can be released.": "Żadnego z zaznaczonych miejsc nie można zwolnić.",
+    "The owner, co-administrators and your own account cannot be removed here.": "Nie można tu usunąć właściciela, współadministratorów ani używanego teraz konta.",
+    "Sign {N} people out everywhere": "Wylogowanie wszędzie, osoby: {N}",
+    "Release {N} seats": "Zwolnienie miejsc: {N}",
+    "Remove {N} people from the licence": "Usunięcie z licencji, osoby: {N}",
+    "No team leader by that name. Team leaders are chosen in your company's Microsoft sign-in.":
+      "Nie ma lidera zespołu o tym nazwisku. Rolę lidera nadaje się w logowaniu Microsoft firmy.",
+    "{NEW} becomes team leader once their Studio takes the team over. Until then {OLD} leads it.":
+      "Nowy lider: {NEW}. Zmiana nastąpi, gdy ta osoba przejmie zespół w swoim Studiu. Do tego czasu zespół prowadzi: {OLD}.",
+    "Until then the team has no team leader.": "Do tego czasu zespół pozostaje bez lidera.",
+    "The {N} people on the team keep the catalogs they have. New revisions wait until {NEW} publishes one.":
+      "Członkowie zespołu ({N}) zachowują obecne katalogi. Kolejne wydanie pojawi się, gdy opublikuje je nowy lider: {NEW}.",
+    "The one person on the team keeps the catalogs they have. New revisions wait until {NEW} publishes one.":
+      "Członkowie zespołu (1) zachowują obecne katalogi. Kolejne wydanie pojawi się, gdy opublikuje je nowy lider: {NEW}.",
+    "{ADDRESS} becomes a co-administrator on signing in before {DATE}. No mail is sent, so tell them yourself.":
+      "{ADDRESS} dołączy do administratorów po zalogowaniu przed {DATE}. Etiuda nie wysyła wiadomości, więc tę osobę trzeba powiadomić samodzielnie.",
+    "{NAME} can then act on anyone here except the owner, and add or remove co-administrators.":
+      "Ta osoba będzie mogła zarządzać wszystkimi poza właścicielem oraz dodawać i usuwać współadministratorów.",
+    "You may first be asked to sign in in the browser.": "Najpierw może być potrzebne zalogowanie w przeglądarce.",
+    "The seats are free at once, and Etiuda signs these people out at its next check. Their catalogs and teams stay where they are, and without a seat the synced copy of their work is kept for about 90 days.":
+      "Miejsca od razu będą wolne, a Etiuda wyloguje te osoby przy najbliższym sprawdzeniu. Ich katalogi i zespoły pozostają bez zmian, a zsynchronizowana kopia pracy osoby bez miejsca jest przechowywana przez około 90 dni.",
+    "Signing in takes a seat again, while one is free. To keep someone out, use Remove from licence.":
+      "Zalogowanie ponownie zajmuje miejsce, jeśli któreś jest wolne. Aby zablokować dostęp, należy usunąć osobę z licencji.",
+    "These people lose access to Etiuda, and their seats on the licence become available to others at once. Etiuda stops working on their computers within the hour, or the next time they go online. Their work stays on their computers, and its synced copy is kept on our service for about 90 days. The teams' catalogs do not change, and the licence's owner or an administrator can add them again.":
+      "Te osoby stracą dostęp do Etiudy, a ich miejsca w licencji od razu będą dostępne dla innych. Na ich komputerach Etiuda przestanie działać w ciągu godziny albo przy najbliższym połączeniu z internetem. Ich praca zostaje na ich komputerach, a zsynchronizowana kopia w naszej usłudze jest przechowywana jeszcze przez około 90 dni. Katalogi zespołów się nie zmieniają, a ponownie dodać te osoby może właściciel licencji albo administrator.",
+    "{TEAMS} will have no team leader until one is chosen.": "Bez lidera, do czasu wyboru nowego, zostaną zespoły: {TEAMS}.",
+    "You lose access to this tab at once. Your teams and work are unchanged.": "To konto od razu straci dostęp do tej karty. Zespoły i praca pozostają bez zmian.",
+    "Waiting for {PERSON} to take {TEAM} over": "Zespół {TEAM} czeka na przejęcie: {PERSON}",
+    "{N} people asked to sign in again": "Poproszono o ponowne zalogowanie, osoby: {N}",
+    "{N} seats released": "Zwolnione miejsca: {N}",
+    "{N} people removed from the licence": "Usunięto z licencji, osoby: {N}",
+    "{N} people written to {FILE}": "Zapisano w pliku {FILE}, osoby: {N}",
+    "1 person asked to sign in again": "Poproszono o ponowne zalogowanie, osoby: 1",
+    "1 seat released": "Zwolnione miejsca: 1",
+    "1 person removed from the licence": "Usunięto z licencji, osoby: 1",
+    "1 person written to {FILE}": "Zapisano w pliku {FILE}, osoby: 1",
+    "Asked to sign in again": "Poproszono o ponowne zalogowanie",
+    "Transfer ownership": "Przenieś własność",
+    "Make team leader": "Ustanów liderem zespołu",
+    "Remove as team leader": "Odbierz rolę lidera zespołu",
+    "This makes {FIRST} a team leader.": "Ta osoba otrzyma rolę lidera zespołu.",
+    "On this team, not a team leader yet": "W tym zespole, bez roli lidera",
+    "Not a team leader yet": "Bez roli lidera",
+    "Find anyone on the licence": "Szukaj wśród osób z licencji",
+    "Make {PERSON} a team leader": "Nowa rola, lider zespołu: {PERSON}",
+    "Remove {PERSON} as team leader": "Odebranie roli lidera zespołu: {PERSON}",
+    "{FIRST} can then be given teams to lead.": "Tej osobie będzie można powierzyć prowadzenie zespołów.",
+    "{FIRST} leads no team, so no team is affected.": "Ta osoba nie prowadzi zespołu, więc żaden zespół się nie zmieni.",
+    "They stay on the licence and on the teams they are a member of.": "Miejsce w licencji i członkostwo w zespołach pozostają.",
+    "No one on this team yet.": "W tym zespole nie ma jeszcze nikogo.",
+    "No one matches.": "Brak pasujących osób.",
+    "Withdraw the change of team leader": "Wycofaj zmianę lidera zespołu",
+    "Show its people": "Pokaż osoby z zespołu",
+    "Copy the team's name": "Kopiuj nazwę zespołu",
+    /* Several people at once: the act sent in parts. */
+    "{N} of {M} done": "Wykonano: {N} z {M}",
+    "Stop after this part": "Zatrzymaj po tej części",
+    "Stopped after {N} of {M}. The other {K} are still selected, and nothing was done to them.":
+      "Zatrzymano po wykonaniu {N} z {M}. Pozostałe osoby ({K}) są nadal zaznaczone i nic się z nimi nie stało.",
+    "The licence service did not answer for {K} people, even when asked again. The list has been read again and shows who was done.":
+      "Usługa licencji nie odpowiedziała w sprawie części osób ({K}), także po ponownym zapytaniu. Lista została odczytana ponownie i pokazuje, kogo zmiana objęła.",
+    "At most 50 people can be signed out here at a time, because Studio does not keep your work account's sign-in.":
+      "Tutaj można wylogować najwyżej 50 osób jednocześnie, ponieważ Studio nie przechowuje logowania konta służbowego.",
     "A team with no leader": "Zespół bez lidera",
     "Leads a team": "Prowadzi zespół",
     "Give this team a team leader": "Nowy lider dla tego zespołu",
@@ -4828,6 +4925,53 @@
     "Nothing in Maintenance matches this search.": "Nic w Konserwacji nie pasuje do tego wyszukiwania.",
     "People": "Osoby",
     "Clear search text": "Wyczyść tekst wyszukiwania",
+    /* THE ADMINISTRATION PAGE'S PEOPLE LIST (ui/org-people.js): the copywriter's words of the new page, both languages, as she gave them. */
+    "All ##people": "Wszyscy",
+    "Team leaders": "Liderzy zespołów",
+    "Seat lapsed": "Miejsce wygasło",
+    "Seat released": "Miejsce zwolnione",
+    "No seat yet": "Jeszcze bez miejsca",
+    "On several teams": "W kilku zespołach",
+    "A co-administrator is removed in two steps: take the role away first.": "Współadministratora usuwa się w dwóch krokach: najpierw trzeba odebrać tę rolę.",
+    "team leader": "lider zespołu",
+    "In use": "Zajęte",
+    "Released": "Zwolnione",
+    "Leads": "Prowadzi",
+    "Signed in ##column": "Logowanie",
+    "Seat ##excel": "Miejsce",
+    "Today": "Dzisiaj",
+    "Yesterday": "Wczoraj",
+    "yesterday": "wczoraj",
+    "people: {N}": "osoby: {N}",
+    "Export to Excel": "Eksportuj do Excela",
+    "in use: not known, bought: {N}": "zajęte: brak danych, kupione: {N}",
+    "{N} of {M} in use, {F} free": "Zajęte: {N} z {M}, wolne: {F}",
+    "{N} of {M} in use, {F} more than bought": "Zajęte: {N} z {M}, ponad liczbę kupionych: {F}",
+    "{N} released": "zwolnione: {N}",
+    "{N} lapsed": "wygasłe: {N}",
+    "Only the owner changes the team leader of a team the owner leads.": "Lidera zespołu, który prowadzi właściciel, może zmienić tylko właściciel.",
+    "Waiting for {PERSON}": "Oczekiwanie na przejęcie: {PERSON}",
+    "Asked {WHEN}. {LEADER} leads the team until their Studio takes it over.": "Prośbę wysłano {WHEN}. Do przejęcia zespół prowadzi: {LEADER}.",
+    "Asked {WHEN}. The team has no team leader until their Studio takes it over.": "Prośbę wysłano {WHEN}. Do przejęcia zespół pozostaje bez lidera.",
+    "The change to {PERSON} lapsed {WHEN}: their Studio did not take the team over.": "Zmiana lidera wygasła {WHEN}, bo zespół nie został przejęty w Studiu. Wybrana osoba: {PERSON}.",
+    "Select everyone listed": "Zaznacz wszystkich z listy",
+    "Remove as co-administrator": "Odbierz rolę współadministratora",
+    "under {LEADER}": "lider zespołu: {LEADER}",
+    "no team leader": "bez lidera zespołu",
+    "Seat released; they take one again by signing in while one is free": "Miejsce zwolnione; ta osoba zajmie je ponownie po zalogowaniu, jeśli któreś będzie wolne",
+    "{DATE}, {N} days ago": "{DATE}, dni temu: {N}",
+    "This is your own account: you cannot sign it out or remove it here.": "To konto jest teraz używane, więc nie można go tu wylogować ani usunąć.",
+    "The owner cannot be signed out or removed. Ownership can be transferred to a co-administrator.": "Właściciela nie można wylogować ani usunąć. Własność można przenieść na współadministratora.",
+    "Seats, roles and removal follow your company's Microsoft sign-in, and are changed there.": "Miejsca, role i usuwanie osób wynikają z logowania Microsoft firmy i tam się je zmienia.",
+    "Teams · {N}": "Zespoły · {N}",
+    "Lapsed: the seat is no longer counted, and signing in takes one again while one is free.": "Miejsce wygasło i nie jest już liczone. Ponowne zalogowanie zajmie miejsce, jeśli któreś będzie wolne.",
+    "Release seats": "Zwolnij miejsca",
+    "Make co-administrator": "Ustanów współadministratorem",
+    "Transfer ownership to them": "Przenieś własność na tę osobę",
+    "Export these {N} to Excel": "Eksportuj zaznaczone do Excela ({N})",
+    "Copy name": "Kopiuj imię i nazwisko",
+    "Copy email address": "Kopiuj adres e-mail",
+    "also {TEAM}": "także {TEAM}",
   };
 
   /* THE FEW FORM, for 2 to 4 and not 12 to 14, keyed by the English plural it belongs to. A noun
@@ -4891,6 +5035,7 @@
     "{N} replies, every one new": "{N} odpowiedzi, wszystkie nowe",
     "{N} computers that have reported": "komputery, które przysłały dane:\u00a0{N}",
     "{N} more are named and not admitted yet.": "{N} kolejne są nazwane, ale jeszcze nieprzyjęte.",
+    "people, on {M} computers": "osoby, komputery: {M}",
   };
 
   /* WHAT STILL HAS NO POLISH, AND WHICH SCREEN EACH ONE THEREFORE KEEPS IN ENGLISH.

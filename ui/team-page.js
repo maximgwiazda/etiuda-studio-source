@@ -4,7 +4,7 @@
    returns are bound there under their own, and TEAM_ACTS joins the act table. */
 (window.STUDIO_SCREENS = window.STUDIO_SCREENS || {}).team = function (core) {
   const {
-    $, ACTS, API, I, S, SELECTS, T, acctWhen, addressShaped, choosePress, chooseTeams, chooseWarn, chosenAll, chosenDrop, chosenOf, chosenPaint, chosenPrune,
+    $, ACTS, API, I, S, SELECTS, T, acctWhen, addressShaped, chooseTeams, chosenAll, chosenDrop, chosenOf, chosenPaint, chosenPrune,
     confirmSub, ctxStub, emptyIcon, errOf, errBoxHtml, errText,
     esc, fullNamed, hasRev, joinedSaid, knownName, personLine, lapseSaid, loadProjects, localDay, localMinute, motionOff, newComputerHtml, newerOut, onRelay, onScreen, onTeamDir, onlyOf,
     openHomeTeam, openUpgradePlan, ownerOn, paint, paintCover, paintMain, personShown, prBackTo, refreshHeld, rowHeld, saidText, samePath,
@@ -77,9 +77,9 @@
    * desk last wrote to the team (the reader's lastHeard), its Etiuda version, and the join Studio kept with a time. */
   /* A seat released, no seat free, the desk limit and a refused sign-in are one state, the copywriter's "Cannot sign in"; why is said
      once, in the person's opened row (TP_WHY). */
-  const TP_RANK = { waitrm: 7, cannot: 6, old: 3, nosign: 1, ok: 0 };
+  const TP_RANK = { waitrm: 7, cannot: 6, nosign: 1, ok: 0 };
   const TP_CANNOT = { freed: 1, full: 1, fourth: 1, refused: 1 }; /* plant:tp-one-cannot */
-  const tpStateWord = (k) => (k === "ok" ? T("Signed in") : k === "old" ? T("Update required") : k === "waitrm" ? T("Removal pending")
+  const tpStateWord = (k) => (k === "ok" ? T("Signed in") : k === "waitrm" ? T("Removal pending")
     : k === "cannot" ? T("Cannot sign in") : T("Not signed in ##team"));
   /* The copywriter's four reasons, the desk limit's its own (it goes when the newest sign-in takes the oldest computer's place). */
   const TP_WHY = (w) => (w === "freed" ? T("Their seat was released. Signing in again takes a seat while one is free.")
@@ -102,7 +102,7 @@
       return day + ", " + new Intl.DateTimeFormat(loc, { hour: "2-digit", minute: "2-digit", hour12: false }).format(at); /* plant:tp-seen-written */
     } catch (_) { return acctWhen(ms); }
   }
-  /* ONE STATE A COMPUTER, by the design's precedence: its removal, its seat, its version, then whether it is signed in. Green means
+  /* ONE STATE A COMPUTER, by the design's precedence: its removal, its seat, then whether it is signed in. Green means
      admitted and holding a seat; Studio has no live presence, so nothing here says online. Where this team leader is not signed in
      the seat book is not shown, and an admitted computer counts as signed in, since a desk joins only once it is. */
   function tpDeskState(d, r) {
@@ -113,7 +113,6 @@
     if (st === "full") return "full";
     if (st === "desks") return "fourth";
     if (st === "no-licence" || st === "token" || st === "bad") return "refused";
-    if (r.below) return "old";
     if (seats) return st === "seated" || st === "sending" ? "ok" : "nosign";
     return r.admitted ? "ok" : "nosign";
   }
@@ -251,10 +250,10 @@
     if (p.state !== "nosign") {
       if (p.desks.length > 1) {
         parts.push(["desk", T("Computers with Desk: {N} of 3", { N: p.desks.length }), ""]);
-        p.desks.slice().sort((a, b) => a.n - b.n).forEach((c) => parts.push(["#" + c.n, T("Last seen {WHEN} · Etiuda Desk {V}", { WHEN: c.seen ? tpWhen(c.seen) : "", V: c.r.version || "" }) + (c.r.below ? " · " + T("Update required") : ""), c.r.below ? "look" : ""]));
+        p.desks.slice().sort((a, b) => a.n - b.n).forEach((c) => parts.push(["#" + c.n, T("Last seen {WHEN} · Etiuda Desk {V}", { WHEN: c.seen ? tpWhen(c.seen) : "", V: c.r.version || "" }), ""]));
       } else {
         if (top.seen) parts.push(["clock", T("Last seen {WHEN}", { WHEN: tpWhen(top.seen) }), ""]);
-        if (top.r.version) parts.push(["info", /* plant:p5-page-version */ T("Etiuda Desk {V}", { V: top.r.version }) + (top.r.below ? " · " + T("Update required") : ""), top.r.below ? "look" : ""]);
+        if (top.r.version) parts.push(["info", /* plant:p5-page-version */ T("Etiuda Desk {V}", { V: top.r.version }), ""]);
         if (p.person) parts.push(["desk", T("Computers with Desk: {N} of 3", { N: 1 }), ""]);
       }
     }
@@ -470,7 +469,7 @@
   /* TEAM STATUS: one bar of the people (signed in, needing something, not signed in), then a line for each state that has anyone in
      it, its count at the right; "On an older edition" a line of its own after Signed in. Each line is a filter of the list: pressed, it
      is lit and the list shows only those people; pressed again, it clears. No seats here: Settings, Licence shows them. */
-  const TP_LINES = ["ok", "older", "old", "waitrm", "cannot", "nosign"];
+  const TP_LINES = ["ok", "older", "waitrm", "cannot", "nosign"];
   const tpIn = (p, f) => (f === "older" ? p.older : p.state === f);
   function tpStatusHtml(people) {
     const n = (k) => people.filter((p) => tpIn(p, k)).length, ok = n("ok"), off = n("nosign"), look = people.length - ok - off, f = S.tpFilter || "";
@@ -1112,7 +1111,7 @@
     const mine = chooseTeams();
     const rows = mine.map((x) => '<div class="row2" data-team-add-row><span class="v spacer">' + esc(teamName(x)) + "</span>"
       + '<button class="btn sm" data-act="team-add-pick" data-dir="' + esc(dir) + '" data-team="' + esc(x.id) + '"' + (S.teamAddBusy ? " disabled" : "") + ">"
-      + esc(choosePress(x)) + "</button></div>" + chooseWarn(x).map((l) => '<span class="n">' + esc(l) + "</span>").join("")).join("");
+      + esc(T("Add to this team")) + "</button></div>").join("");
     return '<p class="lede" data-no-team>' + esc(T("This catalog is on no team, so it publishes nowhere yet. Put it on a team, or make one first.")) + "</p>" /* plant:ton-teamless */
       + (rows ? '<div class="kv" data-team-add>' + rows + "</div>" : "")
       + (S.err ? '<span class="n" data-err>' + esc(errText()) + signInBeside() + "</span>" : "")

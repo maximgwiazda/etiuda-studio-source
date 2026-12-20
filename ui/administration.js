@@ -679,9 +679,9 @@
       const w = outWho(m, a) || { x: {}, name: "", team: "" };
       return head(T("Sign out {PERSON} everywhere", { PERSON: w.name }), w.chip ? w.team : personSub(m, w.x))
         /* A licence of the directory's seats says the directory keeps access, and, with no sign-in kept to refresh, that Confirm opens one first. */
-        + '<p class="vb-out">' + esc(companyLic() ? T("Etiuda asks them to sign in again within the hour, or the next time they go online. Signing in brings them back while your company directory still gives them access to Etiuda, so to keep them out, remove that access there. Nothing of theirs is deleted, and their seat stays.")
+        + '<p class="vb-out">' + esc(companyLic() ? T("Etiuda asks them to sign in again within the hour, or the next time they go online. Signing in brings them back while your company's Microsoft sign-in still gives them access to Etiuda, so to keep them out, remove that access there. Nothing of theirs is deleted, and their seat stays.")
           : T("Etiuda asks them to sign in again within the hour, or the next time they go online. Signing in brings them back. To keep them out, use Remove from licence.")) + "</p>" /* plant:adm-signout-company-words */
-        + (companyLic() && !(S.lic && S.lic.signinKept === true) ? '<p class="vb-out" data-adm-browser>' + esc(T("Confirm first opens a sign-in with your work account, because your company directory must confirm that you are its administrator for Etiuda.")) + "</p>" : "") /* plant:adm-signout-browser */
+        + (companyLic() && !(S.lic && S.lic.signinKept === true) ? '<p class="vb-out" data-adm-browser>' + esc(T("Confirm first asks you to sign in with your work account, so that your company's Microsoft sign-in can confirm you are an administrator of Etiuda there.")) + "</p>" : "") /* plant:adm-signout-browser */
         + actButtons(true);
     }
     if (a.kind === "release") {
@@ -1348,5 +1348,7 @@
     },
   };
 
-  return { ADMIN_ACTS, admBarInput, adminOn, admLoad, admPress, paintAdmin };
+  /* The parts the new Administration page (ui/org-page.js) reads rather than writing them again. */
+  const admParts = { ADDRESS_DAYS, PENDING_DAYS, REFUSED_FOR_GOOD, addressTyped, bindShortWords, dayOf, noTrace, notConfirmed, notRead, saidByDay, todayDay };
+  return { ADMIN_ACTS, admBarInput, admParts, adminOn, admLoad, admPress, paintAdmin };
 };

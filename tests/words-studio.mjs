@@ -160,8 +160,8 @@ function check(cond, line) {
 
   /* wd6b: the Confirm presses of the page's sources, each by the nearest act before it, against the entries' acts. */
   const UI = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "ui");
-  /* adm-act-go: the Administration tab's acts on one person, each bubble titled by its act, not asked as a question. */
-  const NOT_ASKED = ["do-team-new", "do-team-rename", "adm-confirm", "adm-act-go", "lang-go", "do-publish", "naming-accept"];
+  /* adm-act-go and og-act-go: the Administration tab's and page's acts, each bubble titled by its act, not asked as a question. */
+  const NOT_ASKED = ["do-team-new", "do-team-rename", "adm-confirm", "adm-act-go", "og-act-go", "lang-go", "do-publish", "naming-accept"];
   const sourced = [];
   for (const f of fs.readdirSync(UI).filter((n) => n.endsWith(".js"))) {
     const t = fs.readFileSync(path.join(UI, f), "utf8");

@@ -168,6 +168,7 @@ const OLD_WORD_ALLOWLIST = new Set([
   "The next steps are about this catalog. Click its tab to carry on.",
   "Open the Administration tab: the licence, its teams and its seats",
   "{PERSON} loses access to this tab at once. Their teams and work are unchanged.",
+  "You lose access to this tab at once. Your teams and work are unchanged.",
   "intents.{K} length {A} != intents.{PRIMARY} length {N} (engine pads, but alignment is positional - check for a slipped row)",
   "scenario instrumentals declared in intents.csv that no row names: {N} ({LIST}{MORE})",
   /* a category's icons, named for what they draw: a payment card, an identity card, a sticky note, none of them a reply */

@@ -20,6 +20,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadPage } from "./page-stand-in.mjs";
+/* The window stays after a publish until Close; Close asked while the press is out closes it as soon as the answer is in. */
+const pressClosed = (page, a) => { const g = page.ACTS["do-publish"](a); if (page.__get("prBusy")) page.ACTS["cover-close"](); return g; };
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import * as Studio from "../src/studio.mjs";
 
@@ -241,7 +243,7 @@ async function publishOnce(o) {
   P.S.plan = { dir: DIR, next: 8, lint: { errors: 0 }, langs: ["en"] };
   P.paintStatus();   /* the project is open and has been painted, as it is when the press is made */
   const before = home.node("#sbEvent").innerHTML;
-  try { await P.ACTS["do-publish"](); } catch (e) { thrown.push("do-publish: " + String(e && e.stack || e).slice(0, 300)); }
+  try { await pressClosed(P); } catch (e) { thrown.push("do-publish: " + String(e && e.stack || e).slice(0, 300)); }
   await settle(30);
   const after = home.node("#sbEvent").innerHTML;
   const out = { before, after, P, home, DIR, OTHER };

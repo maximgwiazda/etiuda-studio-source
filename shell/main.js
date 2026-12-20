@@ -1219,6 +1219,8 @@ const OPEN_STOPPED = new Set([
   "studio:licence-transfer-cancel", "studio:licence-lapse-dismiss", "studio:licence-coadmin-withdraw", "studio:licence-seat-free",
   "studio:licence-coadmin-add", "studio:licence-coadmin-remove", "studio:licence-transfer", "studio:licence-take", "studio:licence-person-remove", "studio:licence-person-signout", "studio:licence-seat-find",
   "studio:licence-org", "studio:licence-people", "studio:licence-people-act",
+  /* The Administration page's workbook of the people it lists: the way out for what the page shows, changing no project. */
+  "studio:org-export",
   "studio:licence-lead-make", "studio:licence-lead-stop", "studio:licence-org-leader", "studio:licence-team-dismiss",
   /* The computers this account is signed in on, and one of them signed out. */
   "studio:licence-keys", "studio:licence-key-end",
@@ -3493,7 +3495,7 @@ function waitingShown(team, waiting) {
   for (const w of waiting) {
     if (roster.some((m) => m && m.id === w.desk)) continue;
     roster.push({ id: w.desk, name: w.name || w.desk, own: "", rosterName: null, said: "", invite: "", key: w.key || "", admitted: true,
-      kind: "desk", door: "", version: "", below: false, waiting: true });
+      kind: "desk", door: "", version: "", waiting: true });
   }
   return Object.assign({}, team, { roster });
 }
@@ -9759,6 +9761,28 @@ answer("studio:stats-export", async (e, dir, file, words) => !chosen.took("stats
     copiesLang: cell("copiesLang", 80), count: cell("count", 80), intent: cell("intent", 80),
     times: cell("times", 80), totals: cell("totals", 80), unranked: cell("unranked", 80), lang: cell("lang", 16),
   }, withHere({ key: await keyFileNow(), passphrase: await keySecret("open"), removed: await removedFor(projectDir(dir)) }));
+}));
+
+/* THE ADMINISTRATION PAGE'S WORKBOOK: the page builds the .xlsx of the people it lists and hands its bytes, a suggested name and the dialog's
+   words; this process asks where in its own save dialog, then writes the bytes there whole, so no path crosses to the page. The dialog comes
+   first, as every picker's here; what is then written must be a workbook (a zip's first bytes), at most ORG_EXPORT_MAX, to a name ending
+   .xlsx. {file} where it was written, {cancelled} where the dialog was. STUDIO_TEST_ORG_EXPORT answers the dialog with a path in a test. */
+const ORG_EXPORT_MAX = 20 * 1024 * 1024;
+const xlsxName = (n) => (/\.xlsx$/i.test(n) ? n : n + ".xlsx");
+answer("studio:org-export", async (e, bytes, name, title, kind) => guard(async () => {
+  let file = testOnly("STUDIO_TEST_ORG_EXPORT");
+  if (!file) {
+    const base = path.basename(String(name || "").replace(/[\\/:*?"<>|\u0000-\u001f]/g, "")).slice(0, 200);
+    const r = await pick("save", BrowserWindow.fromWebContents(e.sender), { title: String(title || ""), defaultPath: base ? xlsxName(base) : "",
+      filters: [{ name: String(kind || "").slice(0, 60), extensions: ["xlsx"] }] });
+    if (r.canceled || !r.filePath) return { cancelled: true };
+    file = r.filePath;
+  }
+  const buf = bytes instanceof Uint8Array ? Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength) : bytes instanceof ArrayBuffer ? Buffer.from(bytes) : null;
+  if (!buf || buf.length < 4 || buf.length > ORG_EXPORT_MAX || buf.readUInt32LE(0) !== 0x04034b50) throw (await refusal()).refuse("no workbook to write");
+  file = xlsxName(path.resolve(file));
+  fs.writeFileSync(file, buf);
+  return { file };
 }));
 
 answer("studio:reveal", async (e, dir) => guard(async () => {

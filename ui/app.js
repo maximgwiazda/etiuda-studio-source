@@ -145,7 +145,7 @@
    * fade: tests/fade-off.mjs holds every one-line overflow:hidden rule in index.html to this list. */
   const CUT_SEL = ".tab .nm,.tab-list .nm,.rail a .rl,.sbar .sb-dir,.cn-row .tt,.cn-hit .tt,.pm-node .n,.pm-team .tt,.pm-trail .cr,.sm-bars .tt,.sm-twin .nd,.fg-list .tt,"
     + "table.cyc td>span,.band .quiet,.tri-row .grow,.rv-file .nm,.shelf-n,.tray-chip .nm,.tray-li .nm,"
-    + ".pwc-labels>span,.pw-path,.pwc-where .nm,.dm-fold .nm,.dm-fold .sub,.dm-desk .nm,.dm-desk .st,.stk-t,.stk-dt," /* plant:stk-cut */
+    + ".pwc-labels>span,.pw-path,.pwd-team,.pwd-lead,.pwd-via,.stk-t,.stk-dt," /* plant:stk-cut */
     + "#main .projects .desk .wt-f,#main .projects .wt-in,#main .projects .pn,#main .projects .lib-pane .lib-sub,.sx-val,#main .projects .lib-pane th,#main .projects .lib-pane td,.edw-name,.ce-fold-v,"
     + ".ov .cvh b,.ov .tr .tn,.ov .dk .dn,.ov .cp>span,"
     + ".pd-box,.rm-names>li,"
@@ -1447,7 +1447,7 @@
   function barWords() {
     if (S.screen === "settings") return S.sx.q || "";
     if (S.screen === "maintenance") return S.mtQ || "";
-    if (S.screen === "admin") return S.admFindQ || "";
+    if (S.screen === "admin") return orgOn() ? orgBarWords() : S.admFindQ || "";
     if (S.screen === "new" || (S.screen === "project" && BAR_ON.indexOf(S.section) < 0)) return "";
     return S.q || "";
   }
@@ -1455,7 +1455,7 @@
   function barPlaceholder() {
     if (S.screen === "settings") return T("Search settings");
     if (S.screen === "maintenance") return T("Search maintenance");
-    if (S.screen === "admin") return S.admSeats ? T("Search people with a seat") : T("Search people and teams");
+    if (S.screen === "admin") return S.admSeats && !orgOn() ? T("Search people with a seat") : T("Search people and teams");
     if (S.screen === "new") return null;
     if (S.screen === "projects") return S.home === "team" ? T("Search team members") : T("Search catalogs");
     if (BAR_ON.indexOf(S.section) < 0) return null;
@@ -1473,7 +1473,7 @@
     const was = barWords();
     if (S.screen === "settings") { S.sx.q = v; sxPagePaint(); }
     else if (S.screen === "maintenance") { S.mtQ = v; paintMain(); }
-    else if (S.screen === "admin") admBarInput(v);
+    else if (S.screen === "admin") (orgOn() ? orgBarInput : admBarInput)(v);
     else { S.q = v; clearTimeout(qPaint); if (v === "" || was === "") paintMain(); else qPaint = setTimeout(paintMain, Q_PAUSE_MS); }
     const box = document.querySelector("#chrome [data-bar]");
     if (box) {
@@ -1613,7 +1613,9 @@
     /* A SCREEN TAB HAS NO RAIL: its page is the whole work area, its own section list on its left (board 965, S1). */
     const sc = $("#screen");
     if (sc && sc.classList) sc.classList.toggle("sx-on", onScreenTab());
-    if (sc && sc.classList) sc.classList.toggle("adm-on", S.screen === "admin");
+    if (sc && sc.classList) sc.classList.toggle("adm-on", S.screen === "admin" && !orgOn());
+    if (sc && sc.classList) sc.classList.toggle("org-on", S.screen === "admin" && orgOn());
+    if (S.screen === "admin" && orgOn()) return orgRail();
     if (onScreenTab() || S.screen === "admin") { $("#rail").innerHTML = ""; return; }
     if (S.wiz) return wizRail();
     if (S.screen === "unopened") { $("#rail").innerHTML = ""; return; }
@@ -1764,29 +1766,6 @@
   const chooseTeams = () => (S.teams || []).filter(teamTakes); /* plant:t5-only-led */
   const teamless = () => listedProjects().filter((p) => p && !p.unreadable && p.id
     && !(S.teams || []).some((t) => teamCarries(t, p)));
-  /* WHAT A DESK BEFORE 2.0.0 MEANS FOR A TEAM OF SEVERAL CATALOGS (stage 5 design, 3.7): it may offer, open or note the other
-     catalog's edition, so the chosen team's teammates below it are named and the admitted ones that never reported are counted.
-     The lead is asked, never refused. */
-  const TEAM_MANY_FROM = "2.0.0"; /* the first release; its -dev builds count as it, since verBelow reads three numbers */
-  const verBelow = (a, b) => {
-    const pa = String(a).split(/[.+-]/).slice(0, 3).map((n) => parseInt(n, 10)), pb = String(b).split(".").map((n) => parseInt(n, 10));
-    if (pa.length < 3 || pa.some((n) => !Number.isFinite(n))) return false;
-    for (let i = 0; i < 3; i++) if (pa[i] !== pb[i]) return pa[i] < pb[i];
-    return false;
-  };
-  function chooseWarn(t) {
-    const mates = ((t && t.teammates) || []).filter((m) => m && m.admitted);
-    const below = mates.filter((m) => m.version && verBelow(m.version, TEAM_MANY_FROM)); /* plant:t5-below */
-    const unreported = mates.filter((m) => !m.version).length; /* plant:t5-unreported */
-    const lines = [];
-    if (below.length) lines.push(T("These team members run an Etiuda Desk older than {VERSION}, which may mix up this team's catalogs until it is updated: {NAMES}.",
-      { VERSION: TEAM_MANY_FROM, NAMES: below.map((m) => personLine(m.name, m.id) + " (" + String(m.version) + ")").join(", ") }));
-    if (unreported === 1) lines.push(T("1 computer on the team has not reported its version yet, so it may run an older Etiuda Desk too."));
-    else if (unreported > 1) lines.push(T("Computers on the team that have not reported their version yet: {N}. Some of them may run an older Etiuda Desk too.", { N: unreported }));
-    return lines;
-  }
-  /* The press reads as the lead's confirm where the warning stands. */
-  const choosePress = (t) => (chooseWarn(t).length ? T("Add it all the same") : T("Add to this team"));
   /* THE STATE DOT before Draft's and Checks' words (the designer's 3b): green where the catalog is as published or
      all clear, amber where something waits; the words keep the ink. A cell still being filled says nothing and has no dot.
      The dot and its words stand in one row centred on each other, and the row keeps the words' baseline for the table. A narrow
@@ -10968,10 +10947,11 @@
     if (S.mkOn) mkHide();
     if (!doorShown()) doorButtonsWere = false;
     const main = $("#main");
-    if (main && main.classList) main.classList.toggle("adm", S.screen === "admin");
+    if (main && main.classList) main.classList.toggle("adm", S.screen === "admin" && !orgOn());
+    if (main && main.classList) main.classList.toggle("org", S.screen === "admin" && orgOn());
     /* a catalog's own pages, whose titles stand 14px over what follows (ui/index.html, #main.in-cat) */
     if (main && main.classList) main.classList.toggle("in-cat", S.screen === "project" && !S.wiz);
-    if (S.screen === "admin") return paintAdmin();
+    if (S.screen === "admin") return orgOn() ? orgPaint() : paintAdmin();
     if (onScreenTab()) return paintScreenTab();
     if (S.screen === "unopened") return paintUnopened();
     if (S.wiz) { $("#main").innerHTML = wizMain(); return; }
@@ -14152,20 +14132,71 @@
   const prFig = (said) => esc(said).replace(/^(\d+)/, "<b>$1</b>");
   /** The rev put into a counted line, bound to the word before it (bindTo), so a line never ends on "rev" (tests/polish.mjs 8). */
   const prRev = (said, rev) => bindTo(String(said).split("{REV}").join(String(rev)), String(rev));
-  /** The use row the Desks screen already read for this roster row, by its id, else by its name. */
-  function prUseOf(r) {
-    const uses = S.planDesks && Array.isArray(S.planDesks.uses) ? S.planDesks.uses : [];
-    const id = r && r.id ? String(r.id) : "";
-    const name = r && r.name ? String(r.name) : "";
-    return uses.find((u) => u && id && String(u.id) === id) || uses.find((u) => u && name && String(u.name) === name) || null;
-  }
-  /** The desks the map draws: the roster's, each admitted or only named, or three that stand for any computer. */
-  function prDesks() {
-    const list = prRoster();
-    if (!list.length) return [0, 1, 2].map(() => ({ name: T("Any computer"), a: 2, use: null }));
+  /* WHERE IT GOES, the pane beside the note: the team and who leads it, its people and their computers counted, a face for each person
+     as many as fit, and how the revision reaches them. Each person counts once however many computers they have, in the order they
+     joined; an admitted computer whose person is not known stands for one person. */
+  function prPeople() {
     const seats = (S.planDesks && S.planDesks.seats && S.planDesks.seats.desks) || {};
-    const nth = computerNumbers(list.map((r) => ({ id: r.id, person: seats[r.id] && typeof seats[r.id].person === "string" ? seats[r.id].person : "" })));
-    return list.map((r) => ({ name: knownName(r.name) || T("Name not known"), a: r.admitted ? 1 : 0, use: prUseOf(r), pc: nth.get(String(r.id)) || 0 }));
+    const rows = prRoster().filter((r) => r && r.admitted);
+    const personOf = (r) => (r.id && seats[r.id] && typeof seats[r.id].person === "string" ? seats[r.id].person : "");
+    const by = new Map();
+    rows.forEach((r, i) => {
+      const k = personOf(r) ? "p:" + personOf(r) : "d:" + (r.id || "#" + i);
+      if (!by.has(k)) by.set(k, { name: knownName(r.name) || "", rows: [] });
+      by.get(k).rows.push(r);
+    });
+    return { people: Array.from(by.values()), rows, nth: computerNumbers(rows.map((r) => ({ id: r.id, person: personOf(r) }))) };
+  }
+  const PR_FACES = 60;
+  const prInitials = (name) => String(name || "").trim().split(/\s+/).filter(Boolean).slice(0, 2).map((w) => Array.from(w)[0]).join("").toUpperCase() || "?";
+  /** The pane's head, before the press and after it: the team, who leads it, and a shared folder's path where the team is not on Etiuda's
+   *  servers (data-path, for a reader and a test; cut in the middle by prFitVia, whole on the pointer's rest). */
+  function prTeamHtml(p) {
+    const t = prTeam() || {}, row = (S.teams || []).find((x) => x && t.id && x.id === t.id) || null;
+    const name = row ? teamName(row) : teamOwnName(Object.assign({ led: true }, t)) || T("Team");
+    const lead = fullNameOf(S.lic && S.lic.accountName), folder = p && p.folder && !onRelay(p.folder) ? String(p.folder) : "";
+    const via = folder ? T("through the folder {PATH}").split("{PATH}") : null;
+    return '<p class="pwd-team">' + esc(name) + "</p>" + (lead ? '<p class="pwd-lead">' + esc(T("led by {PERSON}", { PERSON: lead })) + "</p>" : "")
+      + (via ? '<p class="pwd-via" data-path="' + esc(folder) + '" data-leaf="' + esc(prLeaf(folder)) + '" title="' + esc(folder) + '">' + esc(via[0])
+        + '<span class="pth">' + esc(folder) + "</span>" + esc(via.slice(1).join(folder)) + "</p>" : "");
+  }
+  /** A folder's path too long for its line keeps the drive and the last folder, and as many folders before the last as fit, cut in the middle. */
+  function prFitVia() {
+    const line = $("#dlg .pwd-via"), pth = line && line.querySelector(".pth");
+    if (!line || !pth || !line.clientWidth) return;
+    const full = line.getAttribute("data-path") || "", sep = full.indexOf("/") >= 0 && full.indexOf("\\") < 0 ? "/" : "\\";
+    const parts = full.split(/[\\/]+/).filter((x, i) => x || i === 0);
+    pth.textContent = full;
+    if (line.scrollWidth <= line.clientWidth || parts.length < 3) return;
+    for (let keep = parts.length - 2; keep >= 1; keep--) {
+      pth.textContent = parts[0] + sep + "\u2026" + sep + parts.slice(parts.length - keep).join(sep);
+      if (line.scrollWidth <= line.clientWidth) return;
+    }
+  }
+  function prDestHtml(p) {
+    const { people, rows } = prPeople(), n = people.length, m = rows.length;
+    const said = n === 1 && m === 1 ? T("person, on 1 computer") : C(n, "person, on {M} computers", "people, on {M} computers").split("{M}").join(String(m));
+    const shown = people.slice(0, PR_FACES);
+    const faces = shown.map((x) => '<i class="pf" title="' + esc(x.name) + '">' + esc(prInitials(x.name)) + "</i>").join("")
+      + (n > shown.length || n > 0 ? '<i class="pf more"' + (n > shown.length ? "" : " hidden") + ">+" + (n - shown.length) + "</i>" : "");
+    /* only where each computer loads the revision by itself; where each asks first, the window's opening line says so */
+    const how = prLater(p) ? prRev(T("Each computer loads revision {REV} by itself, between conversations. A computer that is off loads it when Etiuda next starts there."), p.next) : "";
+    return prTeamHtml(p)
+      + '<p class="pwd-big"><b>' + n + "</b><span>" + esc(said) + "</span></p>"
+      + (n ? '<div class="pwd-faces" id="pwcFaces" aria-hidden="true" data-n="' + n + '">' + faces + "</div>" : "")
+      + (how ? '<p class="pwd-how">' + esc(how) + "</p>" : "");
+  }
+  /** As many faces as the pane's width holds, each 26 px past the first's 32 as they overlap, and the rest counted in the last chip. */
+  function prFitFaces() {
+    const box = $("#pwcFaces");
+    if (!box || !box.clientWidth) return;
+    const all = Array.from(box.querySelectorAll(".pf:not(.more)")), more = box.querySelector(".pf.more"), n = +box.getAttribute("data-n") || all.length;
+    if (more) { more.hidden = false; more.textContent = "+" + n; }
+    const mw = more ? more.getBoundingClientRect().width : 0, w = box.clientWidth;
+    let k = Math.min(all.length, Math.floor((w - 6) / 26));
+    if (k < n) k = Math.max(0, Math.min(k, Math.floor((w - 6 - (mw - 6)) / 26)));
+    all.forEach((f, i) => { f.hidden = i >= k; });
+    if (more) { more.hidden = k >= n; more.textContent = "+" + (n - k); }
   }
   /** The computers on the team, said in the bubble after a publish; the line under the map says the same with what each one does. */
   function prDeskLine() {
@@ -14286,25 +14317,6 @@
       + title + '</span><div class="d">' + (desc || "") + (extra || "") + "</div></div>";
   }
 
-  /* WHAT THE PRESS WARNS OF BEFORE IT PUBLISHES: the members whose reported Etiuda is older than the edition's minEngine
-     (src/studio.mjs teamFacts `below`). */
-  /* plant:u6-newer stood on the press's warning for a "newer" build, which is gone; the mark stays until the plant guard has a way to retire one. */
-  const prBelow = () => prRoster().filter((r) => r && r.below === true); /* plant:p5-below */
-  /* SAID BESIDE THE PRESS, NEVER ASKED: the desks below keep what they have, so it is a fact of the publish, not a decision. */
-  function prOlderHtml() {
-    const lines = [];
-    const below = prBelow();
-    /* The members admitted that have not reported a version yet, counted, and said only where there are any (the copywriter,
-       2026-11-01, f21c8b89). Each count's words are whole sentences, one and more, in both languages. */
-    const unreported = prRoster().filter((r) => r && r.admitted && !r.version).length; /* plant:p5-unreported */
-    const quiet = unreported === 1 ? T("1 computer on the team has not reported its version yet, so it may need a newer Etiuda Desk too.")
-      : unreported > 1 ? T("Computers on the team that have not reported their version yet: {N}. Some of them may need a newer Etiuda Desk too.", { N: unreported }) : "";
-    if (below.length) lines.push(T("This revision needs Etiuda Desk {VERSION} or newer, and these desks run an older one: {NAMES}. They keep the revision they have until a newer Etiuda Desk is installed there.",
-      { VERSION: (S.planDesks && S.planDesks.minEngine) || "", NAMES: below.map((r) => personLine(r.name, r.id) + " (" + String(r.version || "") + ")").join(", ") })
-      + (quiet ? " " + quiet : ""));
-    return lines.length ? '<span class="pwc-older" data-older role="note">' + I("info") + "<span>" + esc(lines.join(" ")) + "</span></span>" : "";
-  }
-
   /* A DAMAGED CATALOG FILE IS THE CATALOG'S STATE, NOT A FINDING (src/studio.mjs findings, `damaged`): in place of the publish
      window, and on opening Review, the designer's one sentence and three buttons, Close holding the focus. No list, and nothing
      here writes. */
@@ -14378,8 +14390,7 @@
     const mine = chooseTeams();
     /* The teams this Studio leads, listed at once, each with the Team page's own press; many scroll in their own box (.pr-teams). */
     const rows = mine.map((m) => '<div class="row2" data-pr-team><span class="v spacer">' + esc(teamName(m)) + "</span>"
-      + '<button class="btn sm" data-act="pr-team-pick" data-team="' + esc(m.id) + '"' + (S.teamAddBusy ? " disabled" : "") + ">" + esc(choosePress(m)) + "</button></div>"
-      + chooseWarn(m).map((l) => '<span class="n">' + esc(l) + "</span>").join("")).join("");
+      + '<button class="btn sm" data-act="pr-team-pick" data-team="' + esc(m.id) + '"' + (S.teamAddBusy ? " disabled" : "") + ">" + esc(T("Add to this team")) + "</button></div>").join("");
     const rowsShown = rows; /* plant:pr-rows-at-once */
     return "<h2>" + esc(T("{CATALOG} is not assigned to a team", { CATALOG: name })) + "</h2>"
       + '<div class="body"><p class="lede" data-pr-noteam>' + esc(mine.length
@@ -14563,10 +14574,6 @@
         + " " + langCode(code)) + '"' + (code === leadOn ? "" : " hidden") + "></textarea>").join("")
       + '<span class="n">' + esc(T("Shown to each agent when the revision loads, in their language where there is one, and kept in the archive."))
       + "</span></div>" : "";
-    const where = '<div class="pwc-where"><span class="nm">' + esc(prFolderName(p.folder)) + "</span></div>"
-      + '<span class="n pwc-dline">' + esc((prLater(p) ? T("Computers on the team: {N}. Each loads the revision between conversations, never during one.", { N: prAdmitted() })
-        : T("Computers on the team: {N}. Each offers the revision to the person at it; none takes it by itself.", { N: prAdmitted() }))
-        + prNamedLine()) + "</span>";
     const last = p.published ? String(p.published).slice(0, 10) : p.after;
     return '<div class="pwc" id="press">'
       + '<div class="pwc-top"><div class="pwc-title"><h2>' + esc(T("Publish {name}", { name: p.name })) + '</h2><p class="pwc-line">'
@@ -14592,92 +14599,16 @@
         + prNewerHtml(p) + prLeftHtml() + gates.join("") + "</div></section>"
       + '<section class="pwc-pane write"><h3>' + I("note") + esc(T("Note for this revision")) + '</h3><div class="in">' + write
         + "</div></section>"
-      + '<section class="pwc-pane dest"><h3 id="pwcDestH">' + I("folder") + esc(T("Where it goes")) + '<span class="n">'
-        + esc(T("Computers on the team: {N}", { N: prAdmitted() })) + '</span></h3><div class="pwc-dest">'
-        + '<div class="pwc-con mini" id="pwcCon"><div class="dm"></div></div>' + where
-        + "</div></section>"
+      + '<section class="pwc-pane dest"><h3 id="pwcDestH">' + I("folder") + esc(T("Where it goes")) + '</h3><div class="pwc-dest" id="pwcDest">'
+        + prDestHtml(p) + "</div></section>"
       + "</div>"
       + '<div class="foot pwc-foot"><span class="say">' + I("info") + esc(unnoted ? T("Esc goes back to the replies.") : T("Enter publishes; Esc goes back to the replies."))
       + "</span>"
-      + '<span class="spacer"></span>' + prOlderHtml() /* plant:p5-older-line */
+      + '<span class="spacer"></span>'
       + '<button class="btn" id="prCancel" data-act="cover-close">' + esc(T("Cancel")) + "</button>"
       /* An old variable among the errors: no Confirm, so Cancel is the only way on. */
       + (unnoted ? "" : '<button class="btn solid" data-act="do-publish" id="prGo"' + revTitle(p.next, p.edition) + ">" + I("publish") + '<span class="lbl">'
       + esc(T("Confirm")) + '</span><span class="pw-prog"></span></button>') + "</div></div>";
-  }
-
-  /* ---- the preview beside the form: the folder and the desks that read it ----------------------------------------------------
-   * The folder on the left, the roster's desks in columns of four to its right, one dotted tie each along a shared trunk, drawn
-   * in Studio's language: the Paths map's panes and its dotted team line. At rest; nothing moves. */
-  function deskMap(root, o) {
-    const NS = "http://www.w3.org/2000/svg";
-    /* At most this many desks are drawn: the box scrolls sideways, and a thousand boxes are a page's weight. */
-    const roster = (o.desks || []).slice(0, 200).map((d) => ({ name: d.name, a: d.a, pc: d.pc || 0 }));
-    root.innerHTML = "";
-    const W = root.clientWidth | 0, H = root.clientHeight | 0;
-    if (!W || !H || typeof document.createElementNS !== "function") return;
-    root.classList.add("mini");
-    const foldEl = document.createElement("div");
-    foldEl.className = "dm-fold" + (o.foldLit !== false ? "" : " dim");
-    foldEl.innerHTML = '<span class="ico">' + I("folder") + '</span><span class="tx"><span class="sub"><span class="v">' + esc(o.sub || "")
-      + '</span></span></span><span class="port"></span>';
-    root.appendChild(foldEl);
-    /* A desk is as wide as the widest word of any name on the map needs, so a word never breaks; past a ceiling a word is faded. */
-    const probe = document.createElement("div");
-    probe.className = "dm-desk";
-    probe.style.visibility = "hidden";
-    probe.innerHTML = '<span class="tx"><span class="nm">x</span></span>';
-    root.appendChild(probe);
-    const nmFont = getComputedStyle(probe.querySelector(".nm")).font;
-    root.removeChild(probe);
-    const ink = document.createElement("canvas").getContext("2d");
-    ink.font = nmFont;
-    let widest = 0;
-    roster.forEach((d) => (String(d.name || "") + (d.pc ? " " + T("computer {N}", { N: d.pc }) : "")).split(/\s+|(?<=-)/).forEach((w) => { widest = Math.max(widest, ink.measureText(w).width); }));
-    const dw = Math.min(130, Math.max(roster.length <= 4 ? 84 : 62, Math.ceil(widest) + 22)), dh = 18, hw = Math.ceil(foldEl.offsetWidth), hh = 36, padX = 10;
-    /* FOUR ROWS, two above the trunk and two below it, so the trunk runs clear of every desk; two where the box is short, a name taking two lines */
-    const top = 8, bot = H - 16, sy = Math.round((top + bot) / 2), fold = { x: padX, y: sy - hh / 2 };
-    const n = roster.length, rows = n <= 2 ? n : H >= 150 ? 4 : 2, cols = Math.max(1, Math.ceil(n / Math.max(1, rows)));
-    const P = rows > 1 ? (bot - top - dh) / (rows - 1) : 0;
-    const rowY = Array.from({ length: rows }, (_, k) => Math.round(sy + (k - (rows - 1) / 2) * P - dh / 2));
-    const slots = [];
-    for (let c = 0; c < cols; c++) for (let k = 0; k < rows; k++) slots.push([c, k]);
-    const skip = slots.length - n;
-    const order = slots.filter((x, j) => !(skip > 0 && j === slots.length - 2));
-    const sx = fold.x + hw + 4, gap = Math.max(10, (W - padX - sx - cols * dw) / cols);
-    const nodes = roster.map((d, j) => {
-      const at = order[j] || [j, 0], x = Math.round(sx + gap * (at[0] + 1) + dw * at[0]), y = rowY[at[1]];
-      return Object.assign({}, d, { x, y, gx: x - gap });
-    });
-    const svg = document.createElementNS(NS, "svg");
-    svg.setAttribute("class", "dm-svg");
-    svg.setAttribute("width", W); svg.setAttribute("height", H);
-    root.appendChild(svg);
-    nodes.forEach((nd) => {
-      /* along the trunk to the gap before its column, then one S into the desk's left edge, as the Paths map's run */
-      const ex = nd.x - 3, ey = nd.y + dh / 2, g0 = Math.max(sx, nd.gx + 2), k = (ex - g0) * 0.55;
-      const edge = document.createElementNS(NS, "path");
-      edge.setAttribute("class", "dm-e" + (nd.a === 0 ? " named" : ""));
-      edge.setAttribute("d", ["M", sx, sy, "L", g0, sy, "C", g0 + k, sy, ex - k, ey, ex, ey].join(" "));
-      svg.appendChild(edge);
-    });
-    Object.assign(foldEl.style, { left: fold.x + "px", top: fold.y + "px", height: hh + "px" });
-    const boxes = nodes.map((nd) => {
-      const el = document.createElement("div");
-      el.className = "dm-desk" + (nd.a === 0 ? " named" : "");
-      Object.assign(el.style, { left: nd.x + "px", top: nd.y + "px", width: dw + "px", minHeight: dh + "px" });
-      el.innerHTML = (nd.a === 0 ? '<span class="lk">' + I("lock") + "</span>" : '<i class="sq"></i>')
-        + '<span class="tx"><span class="nm">' + esc(nd.name) + computerHtml(nd.pc) + "</span></span>";
-      root.appendChild(el);
-      return el;
-    });
-    /* A name that wraps makes the box taller: it grows about its middle, so the tie still meets it there. All the boxes are placed
-       before any is measured, so the page lays out once however many computers there are. */
-    const talls = boxes.map((el) => el.offsetHeight | 0);
-    boxes.forEach((el, j) => { if (talls[j] > dh) el.style.top = Math.round(nodes[j].y - (talls[j] - dh) / 2) + "px"; });
-    /* What lies past the right edge is reached by scrolling, with the arrow keys once the box has the focus. */
-    if (root.scrollWidth > root.clientWidth + 1) { root.tabIndex = 0; root.setAttribute("role", "region"); root.setAttribute("aria-labelledby", "pwcDestH"); }
-    else { root.removeAttribute("tabindex"); root.removeAttribute("role"); root.removeAttribute("aria-labelledby"); }
   }
 
   /* ---- laying the press out once it is on the screen ---- */
@@ -14732,12 +14663,6 @@
       l.style.maxWidth = Math.max(10, plan[i].room) + "px";
     });
   }
-  function prMapOpts() {
-    const p = S.plan, first = !p.rev;
-    return { desks: prDesks(), foldLit: !!p.folder && !first, sub: !p.folder || first ? T("nothing yet") : T("rev {REV}", { REV: p.rev }) };
-  }
-  /** The folder's own name as the publish window draws it; a relay team's is the relay's, not its mirror's. */
-  const prFolderName = (folder) => (onRelay(folder) ? relayName() : prLeaf(folder));
   /** The team at the project's folder as the Desks screen reads it, or nothing where it cannot be read. */
   async function prDesksRead(dir) {
     if (!API || typeof API.desks !== "function") return null;
@@ -14746,8 +14671,8 @@
   function prLayout() {
     if (S.cover !== "publish" || !S.plan || prBusy) return;
     prFitStrip();
-    const con = $("#pwcCon .dm");
-    if (con && con.clientWidth) deskMap(con, prMapOpts());
+    prFitFaces();
+    prFitVia();
     prLeadDots();
     cutSoon();
   }
@@ -14764,7 +14689,7 @@
 
   /* ---- the press's motions ----
    * Every length is one of Studio's tiers, so html.e-still and reduced motion stop it; a press or Escape finishes it where it was going. */
-  let prBusy = false, prSkipped = false, prAnims = [], prWake = null;
+  let prBusy = false, prSkipped = false, prAnims = [], prWake = null, prShutAsked = false, prShutNow = null;
   const prT = (name, x) => (prSkipped ? 0 : mTier(name) * (x || 1));
   function prAnim(el, frames, ms, o) {
     if (!el) return Promise.resolve();
@@ -14786,10 +14711,16 @@
     was.forEach((a) => { try { a.finish(); } catch (_) { /* a cancelled one has nothing to finish */ } });
     if (prWake) { const w = prWake; prWake = null; w(); }
   }
-  const PR_HOLD = 3600;
+  /* AFTER THE PRESS THE WINDOW STAYS until Close (or Escape) is pressed, so the pane's count and names can be read; a Close asked
+     while the press is still out closes it once the answer is in. */
+  function prShut() {
+    prShutAsked = true;
+    if (prShutNow) { const f = prShutNow; prShutNow = null; f(); }
+  }
+  const prUntilShut = () => (prShutAsked ? Promise.resolve() : new Promise((f) => { prShutNow = f; }));
 
   /* ---- PUBLISHING, ONE DOT A COMPUTER -----------------------------------------------------------------------------------------
-   * One picture for the window and for the Overview's team card. A computer has its own dot: grey while the servers do not hold the
+   * The Overview's team card. A computer has its own dot: grey while the servers do not hold the
    * revision, light violet once they do, full violet once its person has accepted it, which Studio knows only from that computer's
    * own report. The field is 224 by 56 px at every size; the dots take the largest pitch at which all of them fit, and past what
    * four pixels hold it is one bar filled to the same share. The filled part is always one block from the top left. */
@@ -14813,22 +14744,10 @@
     }
     return '<span class="pd-fld' + (ready ? " rd" : "") + '" style="height:' + high + 'px" role="img" aria-label="' + esc(words || "") + '" data-n="' + n + '" data-have="' + have + '">' + inner + "</span>";
   }
-  /** The field already on the page, moved to `have` full dots and `ready`, its words for a reader changed. */
-  function fieldSet(el, have, ready, words) {
-    if (!el) return;
-    const n = +el.getAttribute("data-n") || 0;
-    have = Math.min(n, Math.max(0, have | 0));
-    el.classList.toggle("rd", !!ready);
-    el.setAttribute("aria-label", words || "");
-    el.setAttribute("data-have", String(have));
-    const dots = el.querySelectorAll("u");
-    for (let i = 0; i < dots.length; i++) dots[i].classList.toggle("on", i < have);
-    const bar = el.querySelector(".br b");
-    if (bar) bar.style.width = (n ? (100 * have / n).toFixed(1) : 0) + "%";
-  }
   /** What the computers that have it are said to be, from the count: "all", "the one", or "K of N". */
   function fieldCount(n, have) {
     if (n === 1 && have >= 1) return T("The team's one computer has it");
+    if (n === 1) return T("{K} of 1 computer has it", { K: have });
     if (n > 0 && have >= n) return T("All {N} computers have it", { N: n });
     return T("{K} of {N} computers have it", { K: have, N: n });
   }
@@ -14839,62 +14758,78 @@
   /** The title over a publish, in the window and in the bubble after it, by that state. */
   const prTitle = (state, n) => (state === "held" ? T("Revision {N} is published.", { N: n }) : state === "offline" ? T("Revision {N} is saved, not yet sent.", { N: n })
     : T("Revision {N} is being sent.", { N: n }));
-  /** The window's one line under the field, by what the press has answered. */
+  /** The pane's one line while the press has not shown who holds the revision: sending, still on its way, could not connect, or a folder
+   *  that reports nothing back about who has loaded it. */
   function pdWords(o) {
-    if (!o.dots) return o.state === "written" ? T("Written to {FOLDER}.", { FOLDER: o.box }) : "";
+    if (o.state === "written") return prRev(T("Revision {REV} is in the folder. Each computer loads it from there by itself, between conversations."), o.rev);
+    if (!o.dots) return "";
     if (o.state === "sending" || o.state === "way") return T("Sending to Etiuda's servers…");
     if (o.state === "offline") return prOwedSaid();
-    if (!o.n) return T("Ready on Etiuda's servers. Etiuda Desk offers it on each computer that joins the team.");
-    if (o.have > 0) return fieldCount(o.n, o.have);
-    if (o.later) return o.n === 1 ? T("Ready for the team's one computer. It loads between conversations, once Etiuda Desk is open.")
-      : T("Ready for all {N} computers. Each loads it between conversations, once Etiuda Desk is open.", { N: o.n });
-    return o.n === 1 ? T("Ready for the team's one computer. Etiuda Desk offers it there when it is next open.")
-      : T("Ready for all {N} computers. Each is offered it when Etiuda Desk is next open.", { N: o.n });
+    return "";
   }
-  /** How many of the team's admitted computers have reported the revision `rev` or a later one, from the teams as Studio last read them. */
-  function pdReported(rev) {
+  /** Each admitted computer of the team, in the roster's order, and whether it has reported this revision `rev` or a later one, matched by
+   *  its id against the teams as Studio last read them: {r, has, heard}. `heard` is whether that computer has reported a catalog at all. */
+  function pdComputers(rev) {
     const id = prTeam() && prTeam().id;
     const t = id ? (S.teams || []).find((x) => x && x.id === id) : null;
-    return ((t && t.teammates) || []).filter((m) => m && m.admitted && m.catalog && !m.catalog.foreign && Number(m.catalog.rev) >= Number(rev)).length;
+    const mates = (t && t.teammates) || [];
+    return prRoster().filter((r) => r && r.admitted).map((r) => {
+      const m = r.id ? mates.find((x) => x && x.id === r.id) : null, c = m && m.catalog;
+      return { r, heard: !!c, has: !!(c && !c.foreign && Number(c.rev) >= Number(rev)) }; /* plant:pd-has */
+    });
   }
-  /** What the window is drawing, or nothing: { frame, dots, n, box, state, have, rev }. */
+  /** What the window is drawing in the pane after the press, or nothing: { frame, dots, n, state, have, rev, later }. */
   let pdLive = null;
-  /** At Confirm, before the press answers: the chip stands and its line draws to the box, which waits. */
+  const PD_NAMES = 12;
+  /** WHERE IT GOES, AFTER THE PRESS: the same team line, then how many computers have the revision, a bar, and the ones that have not, by
+   *  name. A computer counts as having it only from its own report of this revision or a later one; a folder whose computers have reported
+   *  nothing shows no count (none would be true), only that the revision is there. */
+  function pdHtml(live) {
+    const head = prTeamHtml(S.plan || {}), list = pdComputers(live.rev), m = list.length, have = list.filter((x) => x.has).length;
+    const counted = live.state === "held" || (live.state === "written" && list.some((x) => x.heard)); /* plant:pd-folder-quiet */
+    if (!counted || !m) {
+      const w = !counted ? pdWords(live) : T("Ready on Etiuda's servers. Etiuda Desk offers it on each computer that joins the team.");
+      return head + (w ? '<p class="pwd-say" aria-live="polite">' + esc(w) + "</p>" : "");
+    }
+    const bar = '<div class="pwd-bar" role="img" aria-label="' + esc(fieldCount(m, have)) + '"><i style="width:'
+      + (100 * have / m).toFixed(1) + '%"></i></div>';
+    if (have >= m) return head + '<p class="pwd-done" aria-live="polite">' + I("accept") + "<span>"
+      + esc(prRev(m === 1 ? T("Revision {REV} is on the team's only computer.") : T("All {M} computers have revision {REV}").split("{M}").join(String(m)), live.rev))
+      + "</span></p>" + bar;
+    const of = prRev(m === 1 ? T("of 1 computer has revision {REV}")
+      : C(have, "of {M} computers has revision {REV}", "of {M} computers have revision {REV}").split("{M}").join(String(m)), live.rev);
+    const nth = prPeople().nth, yet = list.filter((x) => !x.has), k = yet.length;
+    /* the clause before the count is in the ink, the rest dim: up to the English " on " or the Polish comma */
+    const yetSaid = prRev(C(k, "Not yet loaded on {N} computer", "Not yet loaded on {N} computers"), live.rev);
+    const cut = [yetSaid.indexOf(" on "), yetSaid.indexOf(",")].filter((x) => x > 0).sort((a, b) => a - b)[0] || 0;
+    /* the count is bound to the word before it ("on 45", "komputery: 45"), so a narrow pane never breaks between them */
+    const at = yetSaid.lastIndexOf(" " + k), yetHeld = at < 0 ? yetSaid : yetSaid.slice(0, at) + NB + yetSaid.slice(at + 1);
+    const names = yet.map((x) => ({ name: knownName(x.r.name) || T("Name not known"), n: nth.get(String(x.r.id)) || 0 }))
+      .sort((a, b) => a.name.localeCompare(b.name) || a.n - b.n);
+    const open = k <= PD_NAMES || S.prNames === true;
+    return head + '<p class="pwd-big" aria-live="polite"><b>' + have + "</b><span>" + esc(of) + "</span></p>" + bar
+      + '<p class="pwd-yet"><b>' + esc(yetHeld.slice(0, cut)) + "</b>" + esc(yetHeld.slice(cut))
+      + (open ? "" : ' · <a href="#" data-act="pr-names">' + esc(T("Show the names")) + "</a>") + "</p>"
+      + (open ? '<ul class="pwd-list' + (k > PD_NAMES ? " long" : "") + '">' + names.map((x) => "<li><span>" + esc(x.name) + "</span>"
+        + (x.n ? '<span class="two">(' + esc(T("computer {N}", { N: x.n })) + ")</span>" : "") + "</li>").join("") + "</ul>" : "");
+  }
+  /** At Confirm, before the press answers: the pane says the revision is on its way, and holds nothing. */
   function pdStart() {
-    const p = S.plan, cols = $("#prCols");
-    if (!p || !cols || typeof document.createElement !== "function") return null;
-    const dots = onRelay(p.folder), n = dots ? prAdmitted() : 0, box = dots ? T("Etiuda's servers ##tile") : prLeaf(p.folder);
-    const live = { frame: document.createElement("div"), dots, n, box, state: "sending", have: 0, rev: p.next, later: prLater(p) };
-    live.frame.className = "pd-frame";
-    live.frame.id = "pd";
-    live.frame.setAttribute("data-state", "sending");
-    live.frame.innerHTML = (dots ? '<h3 class="pd-title" aria-live="polite">' + esc(prTitle("sending", p.next)) + "</h3>" : "") + '<div class="pd-row"><span class="pd-chip">' + esc(T("rev {REV}", { REV: p.next })) + '</span><span class="pd-arm a"><i></i></span>'
-      + '<span class="pd-box">' + esc(box) + "</span>"
-      + (dots && n ? '<span class="pd-arm b"><i></i></span>' + fieldHtml(n, 0, false, pdWords(live), true) : "") + "</div>"
-      + '<p class="pd-words" aria-live="polite">' + esc(pdWords(live)) + "</p>";
-    cols.appendChild(live.frame);
+    const p = S.plan, cols = $("#prCols"), pane = $("#pwcDest");
+    if (!p || !cols || !pane) return null;
+    const live = { frame: pane, dots: onRelay(p.folder), n: prAdmitted(), state: "sending", have: 0, rev: p.next, later: prLater(p) };
+    S.prNames = false;
     cols.classList.add("pd-on");
-    if (typeof live.frame.getBoundingClientRect === "function") live.frame.getBoundingClientRect();
-    live.frame.classList.add("a");
     pdLive = live;
+    pdSay(live);
     return live;
   }
-  /** The press has answered: the box lights only where the servers hold the revision, or the folder has the file. */
+  /** The press has answered: the servers hold the revision only where they said so, or the folder has the file. */
   function pdAnswer(live, r) {
     if (!live || !live.frame) return;
     live.state = !live.dots ? "written" : prStateOf(r);
     live.r = r;
-    const f = live.frame, fld = f.querySelector(".pd-fld");
-    f.setAttribute("data-state", live.state);
-    f.classList.toggle("a", live.state !== "offline");
-    f.classList.toggle("wait", live.state === "way" || live.state === "offline");
-    f.classList.toggle("ok", live.state === "held" || live.state === "written");
-    if (live.state === "held") {
-      f.classList.add("b");
-      if (fld) { fld.classList.add("sw"); setTimeout(() => fld.classList.remove("sw"), 700); }
-    }
     if (r && r.rev != null) live.rev = r.rev;
-    live.have = live.state === "held" ? pdReported(live.rev) : 0;
     pdSay(live);
     prKnown();
   }
@@ -14910,26 +14845,22 @@
     go.innerHTML = '<span class="lbl">' + esc(T("Close")) + "</span>";
     if (typeof go.focus === "function") go.focus({ preventScroll: true });
   }
-  /** The words and the field as the state and the reports stand. */
+  /** The pane as the state and the reports stand. */
   function pdSay(live) {
     if (!live || !live.frame) return;
-    const words = pdWords(live), q = live.frame.querySelector(".pd-words"), h = live.dots ? live.frame.querySelector(".pd-title") : null;
-    if (h) h.textContent = prTitle(live.state, live.rev);
-    if (q) q.textContent = words;
-    fieldSet(live.frame.querySelector(".pd-fld"), live.have, live.state === "held", words);
+    live.have = pdComputers(live.rev).filter((x) => x.has).length;
+    live.frame.innerHTML = pdHtml(live);
+    prFitVia();
   }
-  /** A report that comes while the window is open fills a dot, and only where the servers hold the revision. */
+  /** A report that comes while the window is open is counted, where the revision is out. */
   function pdRefill() {
     const live = pdLive;
-    if (!live || live.state !== "held" || !live.frame || !live.frame.isConnected) return;
-    const k = pdReported(live.rev);
-    if (k !== live.have) { live.have = k; pdSay(live); }
+    if (!live || (live.state !== "held" && live.state !== "written") || !live.frame || !live.frame.isConnected) return;
+    pdSay(live);
   }
-  /** The drawing taken away, the panes as they were. */
+  /** The window lets go of the drawing; the panes as they were. */
   function pdDrop() {
-    const live = pdLive;
     pdLive = null;
-    if (live && live.frame && live.frame.remove) live.frame.remove();
     const cols = $("#prCols");
     if (cols) cols.classList.remove("pd-on");
   }
@@ -14943,7 +14874,7 @@
       /* the reports as Studio has them now, which fill dots only for a computer that has reported this revision */
       if (live.dots && API && API.teams) API.teams().then((tr) => { if (tr && Array.isArray(tr.teams)) { S.teams = tr.teams; pdRefill(); } }, () => {});
       await prSleep(mStill() ? 0 : 600);
-      await prSleep(PR_HOLD);
+      await prUntilShut();
       await prAnim($("#dlg"), [{ opacity: 1 }, { opacity: 0 }], prT("surface", 1.5));
     } finally {
       document.removeEventListener("pointerdown", skip, true);
@@ -14967,7 +14898,7 @@
   /** After the press has closed: its motions let go, so the next cover is not born faded. */
   function prClean() {
     const was = prAnims;
-    prAnims = []; prSkipped = false; prWake = null;
+    prAnims = []; prSkipped = false; prWake = null; prShutAsked = false; prShutNow = null;
     pdDrop();
     was.forEach((a) => { try { a.cancel(); } catch (_) { /* gone with its element */ } });
     const d = $("#dlg");
@@ -21203,6 +21134,8 @@
       return openToSection(dir, "proposals");
     },
     /* The note's language switch shows that language's box and keeps every box's words: nothing is repainted. */
+    /* Where it goes, after the press: more than twelve computers still without the revision are listed only on asking, scrolling in the pane. */
+    "pr-names": () => { S.prNames = true; if (pdLive) pdSay(pdLive); },
     "pr-lead": (el) => {
       const code = el.getAttribute("data-v");
       S.leadOn = code;
@@ -21353,7 +21286,7 @@
       ids.filter((id) => cardById(id)).forEach((id) => cardOpen(id));
     },
     "cover-close": () => {
-      if (prBusy) { prSkip(); return; }
+      if (prBusy) { prSkip(); prShut(); return; }
       /* The unfinished reset stays until Try again or Stop the reset. Closing it would hide the choice. */
       if (S.cover === "reset-unfinished") return;
       coverCancel();
@@ -21377,7 +21310,6 @@
         if (box) box.focus({ preventScroll: true });
         return;
       }
-      /* No second press for desks below the edition: the line beside the press tells of them. */ /* plant:u6-ask */
       /* The one note, read off the boxes the cover painted: a table of text by language code, blank boxes left out. Only the
          table is sent; the publish writes the archive's note from it by its own rule. Nothing written publishes with no note. */
       const leadNotes = {};
@@ -21387,7 +21319,7 @@
         if (v) leadNotes[code] = v;
       });
       const sent = Object.keys(leadNotes).length ? leadNotes : undefined; /* plant:pn-one-note */
-      prBusy = true; prSkipped = false;
+      prBusy = true; prSkipped = false; prShutAsked = false;
       let r = null;
       try {
         prPressing(S.plan.next);
@@ -22767,7 +22699,7 @@
      writes as well is declared at the top of the screen's file instead, where both hold the one binding. */
   const CORE = {
     $, ACTS, API, I, PREF_DEFAULTS, S, T, adminTabIn, ago, aiHost, aiLoad, aiSet, announce, applyAnimations, applyDensity, applyTheme,
-    bubbleModule, ceKeyOf, choosePress, chooseTeams, chooseWarn, chordSaid, computerHtml, computerNumbers, coverCancel, cutSoon, edDropUnsaved, edUnsavedAll, edsClear, emptyIcon, errBoxHtml, errOf, errText, esc, faceBlank, faceScroll, firstNameOf, fullNamed, hasRev, joinedSaid, knownName, personLine,
+    bubbleModule, ceKeyOf, chooseTeams, chordSaid, computerHtml, computerNumbers, coverCancel, cutSoon, edDropUnsaved, edUnsavedAll, edsClear, emptyIcon, errBoxHtml, errOf, errText, esc, faceBlank, faceScroll, firstNameOf, fullNamed, hasRev, joinedSaid, knownName, personLine,
     chosenAll, chosenDrop, chosenIds, chosenOf, chosenPaint, chosenPrune, ctxStub, onlyOf, rowHeld, SELECTS, selectedSaid, doorDown, heldLinked, homeWaitStart, landOn, leave, licenceSaid, listedProjects, loadProjects, localDay, localMinute, markHtml, monoSaid, monoVars,
     motionOff, nameField, namesKept, naming, newerNote, newerOut, newerStands, onRelay, onScreen, onTeamDir, openHomeTeam,
     openToSection, openUpgradePlan, paint, paintAcctPop, paintCover, paintDiscs, paintMain, paintNewPage, personShown, prBackTo, projectsMark, proxyAskHang,
@@ -22803,6 +22735,11 @@
     ADMIN_ACTS, admBarInput, adminOn, paintAdmin
   } = Object.assign(CORE, window.STUDIO_SCREENS.admin(CORE));
   Object.assign(ACTS, ADMIN_ACTS);
+  /* The new Administration page, drawn in the tab's place only while its switch is on (ui/org-page.js orgOn). */
+  const {
+    ORG_ACTS, orgBarInput, orgBarWords, orgOn, orgPaint, orgRail
+  } = Object.assign(CORE, window.STUDIO_SCREENS.org(CORE));
+  Object.assign(ACTS, ORG_ACTS);
   /* Last of the page's listeners, so each has kept what was typed before a job's line is held to it. */
   ["input", "change"].forEach((type) => document.addEventListener(type, aiLinesCheck));
 

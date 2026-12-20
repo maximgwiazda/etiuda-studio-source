@@ -1726,12 +1726,12 @@ async function main(argv) {
     if (!Object.keys(f).every((k) => f[k])) process.stderr.write("  962t5a " + JSON.stringify(Object.assign(f, { picks, sent, text: String(t).slice(0, 600) })) + "\n");
     return Object.keys(f).every((k) => f[k]);
   });
-  await leg("962t5b the chosen team's teammates below 2.0.0 are named with their version and the admitted ones that never reported are counted, the press reading as a confirm and never refused; a team all on 2.0.0 says neither", async () => {
+  await leg("962t5b a team with a teammate reporting a version before 2.0.0, and one reporting none, is offered as any other: no version is named, nothing is counted, and its press reads Add to this team, never refused", async () => {
     const h = await t5Open(home, T5_ALL), to = text(h);
     await t5Close();
-    const f = { names: /Ewa \(1\.16\.7\)/.test(to) && !/Jan \(/.test(to) && !/Piotr/.test(to),
-      counts: /1 computer on the team has not reported its version yet/.test(to),
-      confirm: new RegExp('data-team="' + T5_FOLDER.id + '"[^>]*>[^<]*Add it all the same').test(h) && !new RegExp('data-team="' + T5_FOLDER.id + '"[^>]*disabled').test(h),
+    const f = { names: !/1\.16\.7|Ewa \(/.test(to),
+      counts: !/reported its version|reported their version|Etiuda Desk/.test(to),
+      plain: new RegExp('data-team="' + T5_FOLDER.id + '"[^>]*>[^<]*Add to this team').test(h) && !new RegExp('data-team="' + T5_FOLDER.id + '"[^>]*disabled').test(h),
       quiet: new RegExp('data-team="' + T5_RELAY.id + '"[^>]*>[^<]*Add to this team').test(h) };
     if (!Object.keys(f).every((k) => f[k])) process.stderr.write("  962t5b " + JSON.stringify(f) + "\n");
     return Object.keys(f).every((k) => f[k]);
@@ -1749,9 +1749,8 @@ async function main(argv) {
   });
   /* 962t5d: each guard proved by its removal, in process: the page read from a copy of ui/app.js with that one line lifted, and the
      clause of 962t5a or 962t5b it guards turning red. */
-  if (PLANTS_OFF) skip("962t5d the third choice's filter and the cover's two version counts lifted, each turns its clause red (ETIUDA_PLANTS=off)");
-  else await leg("962t5d CONTROL: plant:t5-only-led lifted lists the Plain team and another key's (962t5a red); plant:t5-below lifted"
-    + " names no older desk and plant:t5-unreported lifted counts no unreported one (962t5b red)", async () => {
+  if (PLANTS_OFF) skip("962t5d the third choice's filter lifted turns its clause red (ETIUDA_PLANTS=off)");
+  else await leg("962t5d CONTROL: plant:t5-only-led lifted lists the Plain team and another key's (962t5a red)", async () => {
     const liftedPage = (mark, line) => {
       let lifted = null;
       try { lifted = pageLine(ROOT, mark, line + " /* plant:" + mark + " */"); } catch { lifted = null; }
@@ -1761,15 +1760,11 @@ async function main(argv) {
       return pg;
     };
     const a = liftedPage("t5-only-led", "  const chooseTeams = () => (S.teams || []).filter((t) => t && !t.unreadable);");
-    const b = liftedPage("t5-below", "    const below = [];");
-    const c = liftedPage("t5-unreported", "    const unreported = 0;");
-    if (!a || !b || !c) return false;
+    if (!a) return false;
     const picksOf = t5Picks(await t5Open(a, T5_ALL));
     const listsAll = picksOf.length === 4 && picksOf.indexOf(T5_PLAIN.id) >= 0 && picksOf.indexOf(T5_THEIRS.id) >= 0;
-    const noOld = !/Ewa \(1\.16\.7\)/.test(text(await t5Open(b, T5_ALL)));
-    const noCount = !/has not reported its version yet/.test(text(await t5Open(c, T5_ALL)));
     answer = facts();
-    const f = { listsAll, noOld, noCount };
+    const f = { listsAll };
     if (!Object.keys(f).every((k) => f[k])) process.stderr.write("  962t5d " + JSON.stringify(f) + "\n");
     return Object.keys(f).every((k) => f[k]);
   });
@@ -2130,18 +2125,19 @@ async function main(argv) {
     ((f.team && f.team.roster) || []).forEach((r) => { by[r.name] = r; });
     const shut = await Sm.desksFor(p5dir, p5key, {});
     process.stdout.write("       versions " + JSON.stringify(Object.keys(by).map((k) => [k, by[k].version, by[k].below])) + "\n");
-    return f.minEngine === "2.0.0" && by["Up to date"] && by["Up to date"].version === "2.0.0" && by["Up to date"].below === false
-      && by.Forged && by.Forged.version === "" && by.Older && by.Older.version === "1.9.0" && by.Older.below === true
-      && by.Silent && by.Silent.version === "" && by.Silent.below === false && by.Elsewhere && by.Elsewhere.version === ""
+    return !("minEngine" in f) && Object.values(by).every((r) => !("below" in r))
+      && by["Up to date"] && by["Up to date"].version === "2.0.0"
+      && by.Forged && by.Forged.version === "" && by.Older && by.Older.version === "1.9.0"
+      && by.Silent && by.Silent.version === "" && by.Elsewhere && by.Elsewhere.version === ""
       && ((shut.team && shut.team.roster) || []).every((r) => r.version === "");
   };
   await leg("p5a the Desks screen's read gives each member the Etiuda version its own signed statistics answer reports, none for an"
-    + " answer another desk's key signed, one sealed for another team or no answer, marks a desk below the next edition's minEngine, and reads nothing without"
+    + " answer another desk's key signed, one sealed for another team or no answer, marks no desk as below a version, and reads nothing without"
     + " the lead's secret (red where a version is not read, or is taken from an answer the desk did not sign)", async () => p5a(S));
 
   const p5b = async (src) => {
-    const roster5 = [{ id: DA.id, name: "Up to date", own: "", key: DA.id.slice(2), admitted: true, version: "2.0.0", below: false },
-      { id: DD.id, name: "Silent", own: "", key: DD.id.slice(2), admitted: true, version: "", below: false }];
+    const roster5 = [{ id: DA.id, name: "Up to date", own: "", key: DA.id.slice(2), admitted: true, version: "2.0.0" },
+      { id: DD.id, name: "Silent", own: "", key: DD.id.slice(2), admitted: true, version: "" }];
     const paint5 = async (lang, open1) => {
       const h = loadPage({ api: { desks: async () => JSON.parse(JSON.stringify(facts({ team: Object.assign({}, facts().team, { roster: roster5 }) }))) },
         uiLang: lang, source: src }), Q = h.page;

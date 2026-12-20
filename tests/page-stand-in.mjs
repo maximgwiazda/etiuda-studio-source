@@ -116,7 +116,7 @@ const NAMES = ["S", "ACTS", "T", "C", "rowHtml", "viewBar", "editorHtml", "cardA
   /* where a team on the relay stands (board 935, G2 on Studio's side, tests/relay-studio.mjs g2s legs) */
   "lapseSaid", "relayLapseAsk", "relayLapseCoverHtml", "relayLapseSeen",
   /* a catalog named by its rev and its dated edition (board 902, tests/rev-dated.mjs) */
-  "rvFacts", "prMapOpts", "paintAudit", "paintProjectSettings",
+  "rvFacts", "paintAudit", "paintProjectSettings",
   /* what the import mapping will make, said as it is chosen (tests/number-bound.mjs) */
   "wizMakes",
   /* the published file name's edit in Settings (board 960, item 4, tests/open-tabs.mjs ot10) */

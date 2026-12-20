@@ -163,6 +163,8 @@ contextBridge.exposeInMainWorld("STUDIO", {
   licencePeople: () => ipcRenderer.invoke("studio:licence-people"),
   /* One part of an act on several people ("release", "remove", "signout") of the licence shown: {people, counts, reread}, {unknown}, or a refusal. */
   licencePeopleAct: (act, persons, licence) => ipcRenderer.invoke("studio:licence-people-act", act, persons, licence),
+  /* The page's workbook of the people it lists, written where the shell's save dialog says: {file}, {cancelled}, or a refusal. */
+  orgExport: (bytes, name, title, kind) => ipcRenderer.invoke("studio:org-export", bytes, name, title, kind),
   /* Team leaders, each on the licence shown: made, removed, a team's leader changed ("-" puts a waiting change back; `make` true where the page
      says `to` is not a team leader yet), a lapsed change dismissed. */
   licenceLeadMake: (person, licence) => ipcRenderer.invoke("studio:licence-lead-make", person, licence),

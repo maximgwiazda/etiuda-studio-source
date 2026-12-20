@@ -446,6 +446,8 @@ try {
     await press("pr-undo", { "data-n": String(add && add.n) });
     const held = { on: !!replyIn(q.dir, q.a), said: (await lines()).text.indexOf(sorry) >= 0, value: await valueOf(page, w + body) };
     await press("do-publish", {}, 300);
+    /* the window stays after the press until Close: Escape, as a person's would */
+    await page.evaluate(() => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
     await page.waitForFunction(() => !document.querySelector("#dlg #prGo"), { timeout: 15000 });
     await settle(page, 500);
     const landed = { rev: (await S.openProject(q.dir)).project.rev, value: await valueOf(page, w + body), dirty: await dirty(page, w), disk: (replyIn(q.dir, q.a) || { body: {} }).body.en };

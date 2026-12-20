@@ -2471,7 +2471,7 @@ async function main() {
         { mark: "stk-whole", leg: "rd47", rel: "ui/app.js", line: '      + ""' },
         { mark: "stk-above", leg: "rd48", rel: "ui/app.js", line: "      if (false) {" },
         { mark: "stk-say", leg: "rd49", rel: "ui/app.js", line: '      const line = label + ": " + title;' },
-        { mark: "stk-cut", leg: "rd51", rel: "ui/app.js", line: '    + ".pwc-labels>span,.pw-path,.pwc-where .nm,.dm-fold .nm,.dm-fold .sub,.dm-desk .nm,.dm-desk .st,"' },
+        { mark: "stk-cut", leg: "rd51", rel: "ui/app.js", line: '    + ".pwc-labels>span,.pw-path,.pwd-team,.pwd-lead,.pwd-via,"' },
         { mark: "stk-flag-item", leg: "rd54", rel: "ui/app.js", line: "    if (false) {" },
         { mark: "flag-drop-removed", leg: "rd55", rel: "src/flags.mjs", line: "    const dropped = false;" },
         { mark: "stk-lede-one-line", leg: "rd56", rel: "ui/index.html", line: "" },

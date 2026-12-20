@@ -43,6 +43,8 @@ import { diffCatalogs } from "../src/diff.mjs";
 import { makeKeyFile, readKeyFile, unlockKey } from "../src/sign.mjs";
 import * as Studio from "../src/studio.mjs";
 import { loadPage } from "./page-stand-in.mjs";
+/* The window stays after a publish until Close; Close asked while the press is out closes it as soon as the answer is in. */
+const pressClosed = (page, a) => { const g = page.ACTS["do-publish"](a); if (page.__get("prBusy")) page.ACTS["cover-close"](); return g; };
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { engineRepo, gitText, blob } from "../tools/engine-fetch.mjs";
 import { writeSpan } from "../src/stats.mjs";
@@ -442,7 +444,7 @@ async function legLate(cleanCsv, F) {
   rehash(path.join(seen.dir, DRAFT_FILE), (doc) => { doc.cards[5].body.en = ""; });
   pg.node("#override").value = "Over the one error the cover showed.";
   pg.page.S.chg = { dir: seen.dir, list: [], stale: true };
-  await pg.page.ACTS["do-publish"]({ getAttribute: () => null });
+  await pressClosed(pg.page, { getAttribute: () => null });
   const again = pg.page.S.plan;
   const listNow = pg.page.S.chg;
   const dlgNow = pg.node("#dlg").innerHTML;
@@ -490,7 +492,7 @@ async function legLate(cleanCsv, F) {
     screen: "project", section: "cards", lang: "en" });
   pw.page.paint();
   Studio.setPublishFolder(where.dir, whereB);
-  await pw.page.ACTS["do-publish"]({ getAttribute: () => null });
+  await pressClosed(pw.page, { getAttribute: () => null });
   const whereNow = pw.page.S.plan;
   check(sent.length === 1 && sent[0].coverFolder === wherePlan.folder && ecsIn(whereA).length === 0 && ecsIn(whereB).length === 0
         && pw.page.S.cover === "publish" && !!whereNow && whereNow.reopened === true && whereNow.folder === path.resolve(whereB),
@@ -1029,13 +1031,13 @@ async function main(argv) {
     + (dlg.match(/id="leadNote-[a-z-]+"/g) || []).join(", ") + "]");
   pg.node("#leadNote-en").value = "  " + NOTE_EN + "  ";
   pg.node("#leadNote-pl").value = "";
-  await pg.page.ACTS["do-publish"]({ getAttribute: () => null });
+  await pressClosed(pg.page, { getAttribute: () => null });
   check(asked.length === 1 && asked[0].notes === undefined
         && JSON.stringify(asked[0].leadNotes) === JSON.stringify({ en: NOTE_EN.trim() }),
     "7l Publish hands the verb the filled box as a table, leaves the blank one out, and sends no words of its own for the archive ["
     + JSON.stringify(asked[0] && asked[0].leadNotes) + "]");
   pg.node("#leadNote-en").value = "";
-  await pg.page.ACTS["do-publish"]({ getAttribute: () => null });
+  await pressClosed(pg.page, { getAttribute: () => null });
   check(asked.length === 2 && asked[1].leadNotes === undefined && asked[1].notes === undefined,
     "7m and with every box blank it hands over no table at all, and no note for the archive");
 

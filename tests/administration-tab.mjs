@@ -135,6 +135,11 @@
  *   ad52 a fault answered to Add a co-administrator or Release seat, where the service may have made the act, reads the list again; an ordinary refusal does not
  *   ad50 with team/list refused, no number is a nought: the heading says "not known" for the people and for the teams, the line says the
  *       teams could not be read with Try again, no team leader is listed as leading no team, and Try again reads the teams again
+ *   ad70 to ad73 the Administration page, its reads and acts through shell/preload.js and shell/main.js with the service in memory: Release
+ *       seats sends exactly the people chosen; Sign out everywhere refused in its second part keeps that part chosen and reads both lists
+ *       again; Remove from licence on a team leader reads both lists again on the service's word; Export to Excel writes exactly the
+ *       workbook the page built, and the shell refuses what is no workbook or too large
+ *   ad74 Change team leader on the page sends make only for someone the page's data says leads no team, and its bubble then says so
  *
  * WHAT IT CANNOT SEE: the real window, the real pointer over the curve or leaving the window, how the blur and the bubble look to the eye,
  * and the real service's answers to the press (tests/licence-service.mjs TL4 holds team/list's waiting team and its put-back). ad43 stands in
@@ -211,7 +216,9 @@ async function boot(browser, o) {
   /* seat/list and team/list share one rate budget, so the seats may be refused while the teams are read. */
   /* A refusal as the shell hands it on (shell/main.js leadSeatsNow): no seats and the reason. */
   const seats = o.seatsRefused ? { seats: [], reason: "slow-down" } : Object.assign({ ok: true, seats: SEATS, counts: { held: 7, of: 10 } }, o.admin || {}); /* one seat: the licence's one count */
-  await page.evaluateOnNewDocument((lic, seats, teams0, more, oldName, found, teamsRefused) => {
+  /* `o.before(page)` runs before the page loads; the channels named in `o.via` go to window.__viaShell, which such a leg exposes. */
+  if (o.before) await o.before(page);
+  await page.evaluateOnNewDocument((lic, seats, teams0, more, oldName, found, teamsRefused, via) => {
     let teams = teams0;
     window.__teamsRefused = teamsRefused;
     /* Change team leader as the shell answers it, the teams as they then stand: to the team's own leader while a change waits, the change is
@@ -273,9 +280,11 @@ async function boot(browser, o) {
       /* window.__licNow, where set, is laid over the licence the shell answers, and window.__licChanged(), the shell's signal, reads it again. */
       onLicenceChanged: (fn) => { window.__licChanged = fn; },
       licenceTeamLeader: leader,
-    }, { get: (t, k) => (k in t ? (...a) => { window.__asked.push(k); return t[k](...a); } : typeof k !== "string" || k === "then" ? undefined
+    }, { get: (t, k) => (via.indexOf(k) >= 0 ? (...a) => { window.__asked.push(k);
+      /* Bytes cross to node as a list, kept here as the page handed them. */
+      return window.__viaShell(k, ...a.map((x) => (x instanceof Uint8Array ? (window.__handed = Array.from(x), { u8: window.__handed }) : x))); } : k in t ? (...a) => { window.__asked.push(k); return t[k](...a); } : typeof k !== "string" || k === "then" ? undefined
       : /^on[A-Z]/.test(k) ? no : async () => { window.__asked.push(k); return { error: null }; }) });
-  }, Object.assign({}, lic, o.pl ? { __pl: true } : {}), o.seats || seats, o.teams || SMALL, o.more === true, "Ada Lark", o.found || {}, o.teamsRefused === true);
+  }, Object.assign({}, lic, o.pl ? { __pl: true } : {}), o.seats || seats, o.teams || SMALL, o.more === true, "Ada Lark", o.found || {}, o.teamsRefused === true, o.via || []);
   await page.goto("file:///" + HTML_FILE.replace(/\\/g, "/"), { waitUntil: "load" });
   await page.waitForFunction(() => !document.querySelector(".e-launch-veil"), { timeout: 10000 }).catch(() => {});
   await page.evaluate(() => { document.body.classList.remove("e-launch", "e-launch-out"); });
@@ -1648,10 +1657,10 @@ Object.assign(LEGS, {
     const f = {};
     const sh = await directoryAnswers();
     const ida = DIRP.agent.person, owner = DIRP.seats.seats.find((x) => x.owner);
-    const BODY = { en: "Etiuda asks them to sign in again within the hour, or the next time they go online. Signing in brings them back while your company directory still gives them access to Etiuda, so to keep them out, remove that access there. Nothing of theirs is deleted, and their seat stays.",
+    const BODY = { en: "Etiuda asks them to sign in again within the hour, or the next time they go online. Signing in brings them back while your company's Microsoft sign-in still gives them access to Etiuda, so to keep them out, remove that access there. Nothing of theirs is deleted, and their seat stays.",
       pl: "Etiuda poprosi tę osobę o ponowne zalogowanie w ciągu godziny albo przy najbliższym połączeniu z internetem. Zalogowanie przywraca dostęp, dopóki daje go system kont firmy, więc to tam należy go odebrać. Miejsce i praca tej osoby pozostają." };
-    const PRE = { en: "Confirm first opens a sign-in with your work account, because your company directory must confirm that you are its administrator for Etiuda.",
-      pl: "Potwierdź otworzy najpierw logowanie kontem służbowym, ponieważ system kont firmy musi potwierdzić uprawnienia administratora Etiudy." };
+    const PRE = { en: "Confirm first asks you to sign in with your work account, so that your company's Microsoft sign-in can confirm you are an administrator of Etiuda there.",
+      pl: "Po potwierdzeniu otworzy się logowanie kontem służbowym, aby logowanie Microsoft w firmie potwierdziło uprawnienia administratora Etiudy." };
     /* The directory's refusals in the designer's Polish; every other sentence is ui/lang.js's for the shell's English. */
     const PL = { "signout-no-role": "To konto służbowe nie ma roli administratora Etiudy (Etiuda.Admin) w systemie kont firmy, więc nikogo nie wylogowano. Rolę może nadać osoba zarządzająca systemem kont.",
       "signout-token": "Logowanie kontem służbowym wygasło i nie udało się go odnowić, więc nikogo nie wylogowano. Należy zalogować się ponownie i powtórzyć tę czynność.",
@@ -1735,8 +1744,8 @@ Object.assign(LEGS, {
     const f = {};
     const sh = await directoryAnswers();
     const ida = DIRP.agent.person;
-    const PRE = { en: "Confirm first opens a sign-in with your work account, because your company directory must confirm that you are its administrator for Etiuda.",
-      pl: "Potwierdź otworzy najpierw logowanie kontem służbowym, ponieważ system kont firmy musi potwierdzić uprawnienia administratora Etiudy." };
+    const PRE = { en: "Confirm first asks you to sign in with your work account, so that your company's Microsoft sign-in can confirm you are an administrator of Etiuda there.",
+      pl: "Po potwierdzeniu otworzy się logowanie kontem służbowym, aby logowanie Microsoft w firmie potwierdziło uprawnienia administratora Etiudy." };
     const chipSel = '#main .ax-pchip[data-act="adm-act-open"][data-v="signout"]';
     for (const pl of [false, true]) {
       const L = pl ? "pl" : "en";
@@ -2182,6 +2191,194 @@ Object.assign(LEGS, {
       moved: !!out.moved && !!out.moved.error && !("people" in out.moved) && out.movedSent.length === 0 };
     check(Object.values(f).every(Boolean), "ad60 through the shell, a page of org/people refused gives the page that refusal and none of the people read before it; read whole, every page's people;"
       + " an act on several with no answer is sent once more and then reads the lists again, and on a licence no longer shown sends nothing", { f, out });
+  },
+});
+
+/* THE ADMINISTRATION PAGE'S ACTS ON SEVERAL PEOPLE, END TO END (ad70, ad71, ad72): the page in headless Chrome, its organisation's reads and
+   acts through shell/preload.js as it stands and shell/main.js under orgShell, the service an object in memory that answers org/teams,
+   org/people and the three acts and keeps who each act named. The page is switched on for the leg alone. */
+const pid = (i) => i.toString(16).padStart(4, "0").repeat(16);
+function orgMemory(n) {
+  const T1 = team(0x70), T2 = team(0x71), owner = P("a0"), people = [{ person: owner, name: "Owner Ash", address: "owner@example.test", seat: "held", proved: "2026-12-18", teams: [T1] }];
+  for (let i = 1; i <= n; i++) people.push({ person: pid(i), name: "Person " + String(i).padStart(3, "0"), address: "p" + i + "@example.test", seat: "held", proved: "2026-12-18", teams: [i % 2 ? T1 : T2] });
+  const M = { owner, people, sent: [], refuse: null, led: false,
+    lead2: pid(2), teams: () => [{ team: T1, name: "North", lead: owner, since: 1, size: people.filter((p) => p.teams.includes(T1)).length },
+      { team: T2, name: "South", lead: people.some((p) => p.person === pid(2)) ? pid(2) : null, since: 1, size: people.filter((p) => p.teams.includes(T2)).length }] };
+  const res = (status, body) => ({ status, bytes: Buffer.from(JSON.stringify(body)) });
+  M.ask = async (route, bytes) => {
+    const b = JSON.parse(Buffer.from(bytes).toString("utf8"));
+    if (route === "org/teams") { M.sent.push(route); const t = M.teams();
+      return res(200, { ok: true, as: "owner", you: owner, owner, counts: { held: people.filter((p) => p.seat === "held").length, of: n + 5 }, window: 30,
+        leaders: t.map((x) => x.lead).filter(Boolean), orgDesks: false, coadmins: [], lapsed: [], transfer: null, notes: [], teams: t }); }
+    if (route === "org/people") { M.sent.push(route); return res(200, { ok: true, people: JSON.parse(JSON.stringify(people)) }); }
+    if (route === "team/leader") { (M.leader = M.leader || []).push({ team: b.team, to: b.to, make: b.make === true }); return res(200, { ok: true, order: "ab".repeat(16), moved: 1, desks: 0 }); }
+    const persons = Array.isArray(b.persons) ? b.persons : [];
+    M.sent.push(route + ":" + persons.length);
+    M.named = (M.named || []).concat([persons]);
+    if (M.refuse && M.refuse(persons)) return res(409, { ok: false, reason: "stale" });
+    for (const id of persons) {
+      const i = people.findIndex((p) => p.person === id);
+      if (i < 0) continue;
+      if (route === "seat/free") people[i].seat = "released";
+      if (route === "person/remove") people.splice(i, 1);
+    }
+    const held = people.filter((p) => p.seat === "held").length;
+    return res(200, { ok: true, people: persons.map((person) => ({ person, did: "done" })), seats: { held, of: n + 5 }, led: route === "person/remove" && persons.includes(M.lead2) });
+  };
+  return M;
+}
+/** The page with the organisation through the real preload and shell: `run(page, M)` is handed the page with People open. */
+async function orgPage(browser, n, run) {
+  return orgShell(async (ask, O, put) => {
+    put({});
+    const M = orgMemory(n);
+    O.ask = M.ask;
+    let api = null;
+    const fake = (name) => (name === "electron" ? { contextBridge: { exposeInMainWorld: (k, v) => { if (k === "STUDIO") api = v; } },
+      ipcRenderer: { invoke: (ch, ...a) => ask(ch, ...a), on() {}, send() {}, removeListener() {}, removeAllListeners() {} }, webUtils: {} } : null);
+    new Function("require", fs.readFileSync(path.join(ROOT, "shell", "preload.js"), "utf8"))(fake);
+    const via = ["licenceOrg", "licencePeople", "licencePeopleAct", "orgExport", "licenceOrgLeader", "licenceLeadMake", "licenceLeadStop", "licenceTeamLapseDismiss"];
+    const { page, errors } = await boot(browser, { administers: OWNED, go: false, via, size: [1440, 900],
+      before: async (pg) => { await pg.exposeFunction("__viaShell", (k, ...a) => api[k](...a.map((x) => (x && Array.isArray(x.u8) ? Uint8Array.from(x.u8) : x)))); await pg.evaluateOnNewDocument(() => { window.STUDIO_ORG_PAGE = true; }); } });
+    try {
+      await page.evaluate(() => { const a = document.querySelector('#tabs [data-act="to-admin"]'); if (a) { a.click(); return; }
+        document.querySelector("#btnMenu").click(); const m = document.querySelector('#menuList [data-act="to-admin"]'); if (m) m.click(); });
+      await page.waitForFunction(() => !!document.querySelector('#rail [data-act="og-view"][data-v="people"]'), { timeout: 8000 }).catch(() => {});
+      await press(page, '#rail [data-act="og-view"][data-v="people"]');
+      await page.waitForFunction(() => document.querySelectorAll("#ogList [data-op-row]").length > 0, { timeout: 8000 }).catch(() => {});
+      return await run(page, M, errors, api);
+    } finally { await page.close(); }
+  });
+}
+/** Ticks each person's row, scrolling the list to it first, as a person would. */
+async function tickRows(page, ids) {
+  for (const id of ids) {
+    await page.evaluate((id) => window.orgPeople.show(id), id);
+    await W(60);
+    await page.evaluate((id) => { const b = document.querySelector('#ogList [data-op-row][data-id="' + id + '"] [data-op="tick"]'); if (b) b.click(); }, id);
+  }
+  await W(80);
+}
+/** Presses a bar act, or the bar's More and an item of its menu by its words, then Confirm in its bubble, and waits until the run has ended
+ *  and the lists stand read again. */
+async function barAct(page, name, item) {
+  if (!item) await press(page, '#ogList [data-op="bar-act"][data-act-name="' + name + '"]');
+  else {
+    await press(page, '#ogList [data-op="bar-more"]');
+    await page.waitForFunction(() => { const m = document.querySelector("#ctxMenu"); return m && !m.hidden; }, { timeout: 5000 }).catch(() => {});
+    await page.evaluate((item) => { const b = Array.from(document.querySelectorAll('#ctxMenu [role="menuitem"]')).find((x) => x.textContent.trim() === item); if (b) b.click(); }, item);
+  }
+  await page.waitForFunction(() => !!document.querySelector('#ogActBub [data-act="og-act-go"]'), { timeout: 5000 }).catch(() => {});
+  await W(120);
+  await press(page, '#ogActBub [data-act="og-act-go"]');
+  /* Ended: the bubble closed, or Close alone stands in it (a run shows Stop after this part in its place). */
+  await page.waitForFunction(() => { const b = document.querySelector("#ogActBub"); return !b || !!b.querySelector('.primary[data-act="og-act-close"]'); }, { timeout: 15000 }).catch(() => {});
+  await W(400);
+}
+const rowDay = (page, id) => page.evaluate((id) => { window.orgPeople.show(id); return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => {
+  const el = document.querySelector('#ogList [data-op-row][data-id="' + id + '"] .op-d'); r(el ? el.textContent : null); }))); }, id);
+Object.assign(LEGS, {
+  /* Release seats on three chosen people and the owner: exactly the three are sent, in one part, and their rows then say the seat is released. */
+  async ad70(browser) {
+    const out = await orgPage(browser, 8, async (page, M, errors) => {
+      const chosen = [pid(3), pid(5), pid(6)];
+      await tickRows(page, [M.owner].concat(chosen));
+      const before = M.sent.length;
+      await barAct(page, "release");
+      const days = []; for (const id of chosen) days.push(await rowDay(page, id));
+      return { named: M.named || [], acts: M.sent.slice(before).filter((x) => x.includes(":")), days, other: await rowDay(page, pid(4)), errors };
+    });
+    const f = { sent: out.named.length === 1 && out.named[0].slice().sort().join() === [pid(3), pid(5), pid(6)].sort().join(), oneRoute: out.acts.join() === "seat/free:3",
+      shown: out.days.every((d) => d === "Seat released") && out.other !== "Seat released", clean: out.errors.length === 0 };
+    check(Object.values(f).every(Boolean), "ad70 the page's Release seats on three chosen and the owner, through the real preload and shell, sends exactly the three in one part, and their rows then say so", { f, out });
+  },
+  /* Sign out everywhere on sixty: the first part of fifty is answered, the second refused; the refusal is said, the ten of the refused part are
+     still chosen and no one else, both lists are read again, and the fifty answered say they were asked to sign in again. */
+  async ad71(browser) {
+    const out = await orgPage(browser, 60, async (page, M, errors) => {
+      await press(page, '#ogList [data-op="all"]'); await W(100);
+      M.refuse = (persons) => persons.length < 50;
+      const before = M.sent.length;
+      await barAct(page, "signout");
+      const after = M.sent.slice(before), parts = M.named || [];
+      const still = await page.evaluate(() => window.orgPeople.select());
+      const said = await page.evaluate(() => { const b = document.querySelector("#ogActBub"); return b ? b.innerText.replace(/\s+/g, " ") : ""; });
+      return { after, parts, still, said, first: parts[0] ? await rowDay(page, parts[0][0]) : null, second: parts[1] ? await rowDay(page, parts[1][0]) : null, errors };
+    });
+    const two = out.parts.length === 2 && out.parts[0].length === 50 && out.parts[1].length === 10;
+    const f = { parts: two && !out.parts.flat().includes(P("a0")) && new Set(out.parts.flat()).size === 60,
+      kept: two && out.still.slice().sort().join() === out.parts[1].slice().sort().join(),
+      reread: out.after.slice(2).includes("org/teams") && out.after.slice(2).includes("org/people"),
+      said: out.said.includes(SAID_EN.stale), asked: out.first === "Asked to sign in again" && out.second !== "Asked to sign in again", clean: out.errors.length === 0 };
+    check(Object.values(f).every(Boolean), "ad71 Sign out everywhere on sixty refused in its second part says the refusal, keeps exactly that part's ten chosen, reads both lists again, and marks the fifty answered", { f, out: Object.assign({}, out, { parts: out.parts.map((x) => x.length) }) });
+  },
+  /* Export to Excel from the People list: the workbook the page built is the file the shell wrote, byte for byte, and the page says so by
+     its name; what is no workbook, or more than the shell takes, is refused and nothing is written. */
+  async ad73(browser) {
+    const out = path.join(SHELL_SCRATCH, "export", "people.xlsx"), was = process.env.STUDIO_TEST_ORG_EXPORT;
+    const res = await orgPage(browser, 8, async (page, M, errors, api) => {
+      fs.mkdirSync(path.dirname(out), { recursive: true });
+      process.env.STUDIO_TEST_ORG_EXPORT = out;
+      try {
+        await press(page, '#ogList [data-op="export"]');
+        await page.waitForFunction(() => !!document.querySelector("#main .og-toast"), { timeout: 8000 }).catch(() => {});
+        const handed = await page.evaluate(() => window.__handed || null), said = await text(page, "#main .og-toast");
+        const wrote = fs.existsSync(out) ? Array.from(fs.readFileSync(out)) : null;
+        fs.rmSync(out, { force: true });
+        const zip = Uint8Array.from([0x50, 0x4b, 0x03, 0x04, 1, 2, 3]);
+        const notBook = await api.orgExport(Uint8Array.from([1, 2, 3, 4, 5]), "a.xlsx", "t", "k"), notAfter = fs.existsSync(out);
+        const tooBig = await api.orgExport(new Uint8Array(20 * 1024 * 1024 + 1).fill(0x50, 0, 1).fill(0x4b, 1, 2).fill(3, 2, 3).fill(4, 3, 4), "a.xlsx", "t", "k"), bigAfter = fs.existsSync(out);
+        const small = await api.orgExport(zip, "a.xlsx", "t", "k");
+        return { handed, wrote, said, notBook, notAfter, tooBig, bigAfter, small, smallBytes: fs.existsSync(out) ? Array.from(fs.readFileSync(out)) : null, errors };
+      } finally { if (was === undefined) delete process.env.STUDIO_TEST_ORG_EXPORT; else process.env.STUDIO_TEST_ORG_EXPORT = was; }
+    });
+    const f = { same: !!res.handed && res.handed.length > 100 && JSON.stringify(res.wrote) === JSON.stringify(res.handed),
+      said: res.said.join(" ") === "9 people written to people.xlsx",
+      refused: !!(res.notBook && res.notBook.error) && !res.notAfter && !!(res.tooBig && res.tooBig.error) && !res.bigAfter,
+      written: !!res.small && !res.small.error && path.resolve(res.small.file) === path.resolve(out) && JSON.stringify(res.smallBytes) === JSON.stringify([0x50, 0x4b, 0x03, 0x04, 1, 2, 3]),
+      clean: res.errors.length === 0 };
+    check(Object.values(f).every(Boolean), "ad73 Export to Excel on the page writes through the shell exactly the workbook the page handed over and says it by the file's name; no workbook, or one over the shell's size, is refused and writes nothing",
+      { f, said: res.said, handed: res.handed && res.handed.length, wrote: res.wrote && res.wrote.length, notBook: res.notBook, tooBig: res.tooBig && res.tooBig.error, small: res.small });
+  },
+  /* Change team leader from the page: someone the page's data says leads no team goes with make, and the bubble says the press makes them one;
+     a team leader goes without, and the bubble says nothing of it. */
+  async ad74(browser) {
+    const out = await orgPage(browser, 8, async (page, M, errors) => {
+      const choose = async (team, to) => {
+        await press(page, '#ogBoardIn .tcard .th[data-t="' + team + '"]');
+        await page.waitForFunction(() => !!document.querySelector('#ogList [data-op="team-act"][data-act-name="leader"]'), { timeout: 5000 }).catch(() => {});
+        await press(page, '#ogList [data-op="team-act"][data-act-name="leader"]');
+        await page.waitForFunction((to) => !!document.querySelector('#ogActBub [data-act="og-act-pick"][data-v="' + to + '"]'), { timeout: 5000 }, to).catch(() => {});
+        await press(page, '#ogActBub [data-act="og-act-pick"][data-v="' + to + '"]'); await W(150);
+        const makes = await page.evaluate(() => { const e = document.querySelector("#ogActBub [data-og-makes]"); return e ? e.textContent : null; });
+        await press(page, '#ogActBub [data-act="og-act-go"]');
+        await page.waitForFunction(() => { const b = document.querySelector("#ogActBub"); return !b || !!b.querySelector('.primary[data-act="og-act-close"]'); }, { timeout: 8000 }).catch(() => {});
+        await W(300);
+        return makes;
+      };
+      await press(page, '#rail [data-act="og-view"][data-v="org"]'); await W(200);
+      const T2 = team(0x71), T1 = team(0x70);
+      const newMakes = await choose(T2, pid(4)), oldMakes = await choose(T1, pid(2));
+      return { sent: M.leader || [], newMakes, oldMakes, errors };
+    });
+    const f = { sent: JSON.stringify(out.sent) === JSON.stringify([{ team: team(0x71), to: pid(4), make: true }, { team: team(0x70), to: pid(2), make: false }]),
+      said: /This makes Person a team leader\./.test(out.newMakes || "") && out.oldMakes === null, clean: out.errors.length === 0 };
+    check(Object.values(f).every(Boolean), "ad74 Change team leader on the page sends make for someone who leads no team, saying so in the bubble, and not for a team leader", { f, out });
+  },
+  /* Remove from licence on a team leader, one other and the owner: exactly the two are sent; the answer says a team leader went, so both lists are
+     read again, and neither is listed after. */
+  async ad72(browser) {
+    const out = await orgPage(browser, 8, async (page, M, errors) => {
+      await tickRows(page, [M.owner, pid(2), pid(7)]);
+      const before = M.sent.length;
+      await barAct(page, "remove", "Remove from licence");
+      const rows = await page.evaluate(() => Array.from(document.querySelectorAll("#ogList [data-op-row]")).map((r) => r.getAttribute("data-id")));
+      return { named: M.named || [], after: M.sent.slice(before), rows, errors };
+    });
+    const f = { sent: out.named.length === 1 && out.named[0].slice().sort().join() === [pid(2), pid(7)].sort().join(),
+      reread: out.after[0] === "person/remove:2" && out.after.includes("org/teams") && out.after.includes("org/people"),
+      gone: !out.rows.includes(pid(2)) && !out.rows.includes(pid(7)) && out.rows.includes(pid(3)), clean: out.errors.length === 0 };
+    check(Object.values(f).every(Boolean), "ad72 Remove from licence on a team leader, one other and the owner sends exactly the two, reads both lists again on the service's word that a team leader went, and lists neither after", { f, out });
   },
 });
 

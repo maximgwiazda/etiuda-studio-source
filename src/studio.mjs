@@ -65,7 +65,7 @@ import * as Link from "./link.mjs";
    it reports a fault in this program rather than in what a person did. See src/refusal.mjs. */
 import { refuse, refusalOf, noteOf, counted, say, langNamed } from "./refusal.mjs";
 import { plainMarkerIn, plainMarkerAmong, replyName, heldMarkerSaid, MARKER_HERE, MARKER_THERE } from "./plain-marker.mjs";
-import { ENGINE_FLOOR, minEngineFor, versionBelow, versionParts } from "./engine-floor.mjs";
+import { ENGINE_FLOOR, versionBelow, versionParts } from "./engine-floor.mjs";
 import { readJson } from "./plain-json.mjs";
 /* DATE MODIFIED (board 982): a card's or a tag's date is written at publish and is never a change, so every comparison of
    the draft with an edition here goes through sameOf, which leaves it out (src/dated.mjs). */
@@ -4963,7 +4963,7 @@ function statsOpenAny(R, keys, env, deskId) {
   return null;
 }
 
-function teamSummary(team, id, versions, minEngine) {
+function teamSummary(team, id, versions) {
   const lists = team.catalogs.indexOf(String(id)) >= 0;
   const v = versions && typeof versions === "object" ? versions : {};
   return { id: team.id, epoch: team.epoch, catalogs: Array.isArray(team.catalogs) ? team.catalogs.length : 0, sealed: team.sealed === true && lists, lists, exportsSealed: team.exportsSealed === true,
@@ -4982,9 +4982,8 @@ function teamSummary(team, id, versions, minEngine) {
                key: deskPrint(e.desk.id), admitted: e.wrap !== undefined,
                kind: typeof e.desk.kind === "string" && e.desk.kind ? e.desk.kind : "desk",
                door: e.door === "invitation" || e.door === "auto" ? e.door : e.wrap !== undefined ? "code" : "",
-               /* Its Etiuda version as it reports it, "" where it has not; `below` where the next edition asks for more. */
-               version: typeof v[e.desk.id] === "string" ? v[e.desk.id] : "", /* plant:p5-version-row */
-               below: !!(minEngine && typeof v[e.desk.id] === "string" && versionBelow(v[e.desk.id], minEngine) === true) };
+               /* Its Etiuda version as it reports it, "" where it has not. */
+               version: typeof v[e.desk.id] === "string" ? v[e.desk.id] : "", /* plant:p5-version-row */ };
     }) };
 }
 
@@ -5035,7 +5034,7 @@ async function teamFacts(dir, o) {
 async function teamFactsRead(dir, o) {
   const opts = o || {};
   /* A TEAM WITH NO CATALOG IS READ AT ITS MIRROR (`opts.atFolder`, named by the shell from the team's id): no project is read, so the
-     team lists no catalog as this one's, nothing is inside, and the next edition's floor is the engine's own. */
+     team lists no catalog as this one's and nothing is inside. */
   const own = typeof opts.atFolder === "string" && opts.atFolder !== ""; /* plant:tib-facts-own */
   const home = own ? "" : path.resolve(dir);
   const found = own ? null : projectAt(home);
@@ -5060,12 +5059,9 @@ async function teamFactsRead(dir, o) {
   if (!held.team) { out.file = held.older ? "older" : "theirs"; out.reason = held.reason; return out; }
   const tf = opts.teamsFile || (opts.userData ? teamsFile(opts.userData) : null);
   if (tf) clearKeyPending(tf, held.team.id, Number(held.team.epoch));
-  /* The edition the next publish would write asks for minEngine (src/engine-floor.mjs), and each desk's version is set beside
-     it, so the press can warn before an edition no desk below it can show (the version policy, point 5). */
-  let next = ENGINE_FLOOR;
-  if (!own) { try { next = minEngineFor(readProject(home).draft); } catch { next = ENGINE_FLOOR; } }
+  /* Each desk's version as it reports it, shown on the Team page. */
   const versions = deskVersions(folder, held.team, opts.key, opts.passphrase);
-  return Object.assign(out, { file: "ours", letGo: false, minEngine: next, team: teamSummary(held.team, id, versions, next),
+  return Object.assign(out, { file: "ours", letGo: false, team: teamSummary(held.team, id, versions),
     requests: listJoins(folder, held.team) });
 }
 
