@@ -684,20 +684,23 @@ async function windowHalf() {
     await append(bodyOf(ids[2], "en"), " DELTA");
     await saveIn(ids[2], 200);
     await settleOn(page, '/^Could not write to/.test((document.querySelector("#main .dashed") || {}).textContent || "")', { bound: 30000 });
-    /* The refused edit stays in its window, marked unsaved, so the close asks first (tests/editors-save.mjs es11); Confirm, and the
-       refusal still waiting holds the close. */
+    /* The refused edit stays in its own window, marked unsaved, and nowhere else (tests/editors-save.mjs es19), so the close asks
+       first and names it as lost if confirmed (es11); Cancel keeps the window and its text, and puts the sentence away. */
     const confirmIfAsked = async () => {
       await settleOn(page, '!!document.querySelector(\'[data-act="studio-close-go"]\')', { bound: 5000 });
       await page.evaluate(() => { const b = document.querySelector('[data-act="studio-close-go"]'); if (b) b.click(); }).catch(() => {});
     };
-    await pressWhen(page, '[data-act="win-close"]', { who: "tests/bad-day.mjs" });
-    await confirmIfAsked();
-    await settleOn(page, heldSaid, { bound: 15000 }).catch(() => null);
-    await sleep(600);
-    await settleOn(page, heldSaid, { bound: 15000 }).catch(() => null);
     const held = await boxes();
-    check(studio.child.exitCode === null && held.indexOf("Could not write to") === 0,
-      "4d a close while the disk refuses the edit is held, with the sentence on screen");
+    await pressWhen(page, '[data-act="win-close"]', { who: "tests/bad-day.mjs" });
+    await settleOn(page, '!!document.querySelector(\'[data-act="studio-close-go"]\')', { bound: 15000 });
+    const asked = await page.evaluate(() => (document.querySelector("#dlg p") || {}).textContent || "");
+    await pressWhen(page, '#dlg [data-act="cover-close"]', { who: "tests/bad-day.mjs" });
+    await sleep(600);
+    const kept4d = [(await value(bodyOf(ids[2], "en")) || "").slice(-12), await heldIn(ids[2])];
+    check(studio.child.exitCode === null && /will be lost/.test(asked) && held.indexOf("Could not write to") === 0
+          && /DELTA$/.test(kept4d[0]) && kept4d[1],
+      "4d a close while the disk refuses a reply's Save, said on screen, asks first, saying its changes would be lost, and"
+      + " Cancel keeps the window open with the edit marked unsaved: " + JSON.stringify([asked, kept4d, held.slice(0, 40)]));
     readOnly(draftAt, false);
     await append(bodyOf(ids[2], "en"), " GAMMA");
     /* the new edit is the window's Save, and the close is pressed while that Save is on its way */
