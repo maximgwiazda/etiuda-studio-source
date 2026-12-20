@@ -1565,8 +1565,8 @@
     "User name": "Nazwa użytkownika",
     "Password": "Hasło",
     /* The invite's own sentence, then each step's title and body of the tour. */
-    "How one person keeps the wording the whole team sends. About 30 short steps, and the tour can be left at any point.":
-      "Jak jedna osoba dba o tre\u015b\u0107, kt\u00f3r\u0105 wysy\u0142a ca\u0142y zesp\u00f3\u0142. Oko\u0142o 30 kr\u00f3tkich krok\u00f3w; przewodnik mo\u017cna przerwa\u0107 w dowolnej chwili.",
+    "How one person keeps the wording the whole team sends. About\u00a030\u00a0short steps, and the tour can be left at any point.":
+      "Jak jedna osoba dba o tre\u015b\u0107, kt\u00f3r\u0105 wysy\u0142a ca\u0142y zesp\u00f3\u0142. Oko\u0142o\u00a030\u00a0kr\u00f3tkich krok\u00f3w; przewodnik mo\u017cna przerwa\u0107 w dowolnej chwili.",
     "Studio is where one person keeps the replies a whole team sends. This tour shows it on the practice catalog, and changes and publishes nothing there.":
       "W Studiu jedna osoba dba o odpowiedzi, kt\u00f3re wysy\u0142a ca\u0142y zesp\u00f3\u0142. Przewodnik pokazuje to na katalogu do \u0107wicze\u0144, niczego w nim nie zmienia i niczego nie publikuje.",
     "The tour would close the open import. Finish or cancel the import first, then start the tour.":
@@ -4592,11 +4592,11 @@
       "Etiuda poprosi tę osobę o ponowne zalogowanie w ciągu godziny albo przy najbliższym połączeniu z internetem. Zalogowanie przywraca dostęp, dopóki daje go system kont firmy, więc to tam należy go odebrać. Miejsce i praca tej osoby pozostają.",
     "Confirm first opens a sign-in with your work account, because your company directory must confirm that you are its administrator for Etiuda.":
       "Potwierdź otworzy najpierw logowanie kontem służbowym, ponieważ system kont firmy musi potwierdzić uprawnienia administratora Etiudy.",
-    "This work account does not hold Etiuda's administrator role (Etiuda.Admin) in your company directory, so no one was signed out. Whoever manages the directory can give the role.":
+    "This work account does not hold Etiuda's administrator role (Etiuda.Admin) in your company's Microsoft sign-in, so no one was signed out. Whoever manages the directory can give the role.":
       "To konto służbowe nie ma roli administratora Etiudy (Etiuda.Admin) w systemie kont firmy, więc nikogo nie wylogowano. Rolę może nadać osoba zarządzająca systemem kont.",
     "The sign-in with your work account has expired and could not be renewed, so no one was signed out. Sign in again, then repeat this.":
       "Logowanie kontem służbowym wygasło i nie udało się go odnowić, więc nikogo nie wylogowano. Należy zalogować się ponownie i powtórzyć tę czynność.",
-    "Your company directory could not be reached, so no one was signed out. Try again in a few minutes.":
+    "Your company's Microsoft sign-in could not be reached, so no one was signed out. Try again in a few minutes.":
       "Nie udało się połączyć z systemem kont firmy, więc nikogo nie wylogowano. Można spróbować ponownie za kilka minut.",
     "This work account belongs to a different company's directory from this licence's, so no one was signed out. Sign in with a work account from the company that holds this licence.":
       "To konto służbowe należy do systemu kont innej firmy niż ta licencja, więc nikogo nie wylogowano. Należy zalogować się kontem służbowym firmy, która ma tę licencję.",

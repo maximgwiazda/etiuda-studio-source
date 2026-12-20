@@ -7,7 +7,7 @@
  *
  * `names(name)` whether an entry of `ud` is the account's work; `fields` the keys of studio.json that are; `state` the files that say who
  * is signed in, which a second account's sign-in leaves in its own folder until its work is in place; `read()` / `write(doc)` studio.json,
- * `read` answering null where it cannot be changed. */
+ * `read` answering null where it cannot be changed and throwing where it stands and does not read, which stops the move. */
 "use strict";
 const fs = require("node:fs");
 const path = require("node:path");
@@ -60,7 +60,10 @@ function workMover(o) {
     const dir = keptAt(ud, who), done = [];
     if (!dir) return true;
     const names = list(ud).filter(isWork);
-    const doc = o.read(), fields = {};
+    /* A settings file that does not read stops the move with nothing moved: its rows would be left for the next account. */
+    let doc;
+    try { doc = o.read(); } catch { return false; }
+    const fields = {};
     if (doc) for (const k of o.fields) if (!blank(doc[k])) fields[k] = doc[k];
     if (!ownerOf(ud)) {
       if (!names.length && !Object.keys(fields).length) return true;

@@ -121,7 +121,7 @@
   };
   const REAL_WELCOME = "Studio is where one person keeps the replies a whole team sends. This tour shows it on the practice catalog, and changes and publishes nothing there.";
   const NOTE_IMPORT = "The tour would close the open import. Finish or cancel the import first, then start the tour.";
-  const INVITE = "How one person keeps the wording the whole team sends. About 30 short steps, and the tour can be left at any point.";
+  const INVITE = "How one person keeps the wording the whole team sends. About\u00a030\u00a0short steps, and the tour can be left at any point.";
   const BACK = { title: "The practice catalog", body: "The next steps are about this catalog. Click its tab to carry on." };
 
   const STEPS = [
@@ -632,7 +632,7 @@
     if (st.offered || st.taken || !can || !signedIn || S.tour != null) { inv.hidden = true; return false; }
     onScreen("tour");
     $("#tourInviteTitle").textContent = T("New here?");
-    $("#tourInviteBody").textContent = T("How one person keeps the wording the whole team sends. About 30 short steps, and the tour can be left at any point.");
+    $("#tourInviteBody").textContent = T("How one person keeps the wording the whole team sends. About\u00a030\u00a0short steps, and the tour can be left at any point.");
     $("#tourNotNow").textContent = T("Not now");
     $("#tourStart").textContent = T("Show tour");
     inv.hidden = false;

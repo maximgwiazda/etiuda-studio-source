@@ -418,7 +418,7 @@ const SERVICE = path.join(ROOT, "service", "licence");
 const SCRATCH = path.join(ROOT, "scratch", "licence-service-legs");
 const VECTOR = path.join(SERVICE, "request-vector.json");
 const NL = "\n";
-const EXPECTED = 2566; /* every check a whole run makes: the legs' checks, one s27 line per plant, and s27z */
+const EXPECTED = 2573; /* every check a whole run makes: the legs' checks, one s27 line per plant, and s27z */
 
 /* The pin's catalog-v2.js is an ES module in a folder whose package.json says CommonJS; the bundler reads it by its
    syntax, and so does this hook, for that one file. */
@@ -1807,6 +1807,10 @@ async function legs(K, ck) {
       teamLeaderAdmin: Qm.teamLeaderAdminBytes({ team: "t", to: "p", lead: "l", t: 1, provider: "p", tokenHash: "h", accessHash: "a" }),
       moveTeam: Qm.moveTeamBytes({ order: "o", team: "t", lead: "l", t: 1 }) });
     if (Qm.teamListBytes) each.teamList = Qm.teamListBytes({ lead: "l", t: 1 });
+    /* The Administration tab's team leaders: a change to someone made one by it, and a lapsed change dismissed in each arm. */
+    if (Qm.teamLeaderMakeBytes) Object.assign(each, { teamLeaderMake: Qm.teamLeaderMakeBytes({ team: "t", to: "p", lead: "l", t: 1 }),
+      teamDismiss: Qm.teamDismissBytes({ team: "t", lead: "l", t: 1 }),
+      teamDismissAdmin: Qm.teamDismissAdminBytes({ team: "t", lead: "l", t: 1, provider: "p", tokenHash: "h", accessHash: "a" }) });
     ck(Object.entries(each).every(([name, b]) => Buffer.from(b).toString("utf8").startsWith(Qm.DOMAINS[name] + "\n")),
       "s15d every live route's signed bytes begin with its own line: " + Object.keys(each).join(" "));
     /* The retired routes' lines stay reserved (requests.mjs), so no signature over a live route's bytes is ever one for them. */
@@ -2118,8 +2122,11 @@ async function legs(K, ck) {
     ck(lead.pub === V.lead.pub && proof.pub === V.proof.pub && !!root && root.pub === V.root.pub && !!desk && desk.pub === V.desk.pub
       && !!service && service.pub === V.service.pub && !!V.certificate && V.certificate.sig.keyId === service.id, "s21a the vector's keys come from its seeds");
     const made = await vectorEntries(V, K.Q || RQ);
-    ck(V.entries.length === 73 && made.length === 73 && made.every((m, i) => m.text === V.entries[i].text && m.domain === V.entries[i].domain),
-      "s21b requests.mjs reproduces all seventy-three signed bytes byte for byte (MOVED for a team's key given with its name, one more, the form without one kept; for a set that closes doors by name, one more; for the keys kept with an account and with a team, six more; for a leader's own teams, ended, read, and taken up in two forms, four more; for the seats' list a page at a time: its first page and a later one, two more, was fifty-nine; the cancel in both its forms, the one naming no transfer kept; MOVED for co-administrators, the transfer and its cancel, a lapse dismissed, the seats found by name, a person removed and an act naming its licence: ten more, was forty-eight; MOVED for the one seat: seat/free and seat/stay name no kind, lead/make and"
+    ck(V.entries.length === 82 && made.length === 82 && made.every((m, i) => m.text === V.entries[i].text && m.domain === V.entries[i].domain),
+      "s21b requests.mjs reproduces all eighty-two signed bytes byte for byte (for the team leaders' change to someone made one and a lapse"
+      + " dismissed with a key and with tokens, three more; was seventy-nine; for the organisation's two reads, two more; for several people"
+      + " at once, released, removed and signed out each with a key and with the directory administrator's tokens, four more; was seventy-three;"
+      + " MOVED for a team's key given with its name, one more, the form without one kept; for a set that closes doors by name, one more; for the keys kept with an account and with a team, six more; for a leader's own teams, ended, read, and taken up in two forms, four more; for the seats' list a page at a time: its first page and a later one, two more, was fifty-nine; the cancel in both its forms, the one naming no transfer kept; MOVED for co-administrators, the transfer and its cancel, a lapse dismissed, the seats found by name, a person removed and an act naming its licence: ten more, was forty-eight; MOVED for the one seat: seat/free and seat/stay name no kind, lead/make and"
       + " lead/stop are new, and lead/invite, lead/pick, lead/withdraw, lead/confirm, invite/withdraw, ask/status, ask/pass, person/find and the join routes"
       + " are gone with their routes; team/move's two stay; was all sixty-one), the desk's own sign-in and the ask among them byte for byte as before");
     const keys = { lead, proof, root, desk, service };
@@ -23077,6 +23084,291 @@ async function legs(K, ck) {
   });
 
 
+  /* ---- THE ORGANISATION, READ BY THE ADMINISTRATION TAB (core.mjs org/teams, org/people): each read walked to its last page by `key`,
+     naming the licence as licOf does; {status, body, text, first, rows}, `rows` every page's teams or people, or the first refusal. ---- */
+  const orgRead = async (w, key, route, o) => {
+    const bytes = route === "org/teams" ? RQ.orgTeamsBytes : RQ.orgPeopleBytes, rows = [];
+    let page = (o && o.page) || "", first = null, r = null, text = "";
+    for (let n = 0; n < 50; n++) {
+      r = await coSigned(w, key, route, bytes || (() => Buffer.from(route)), { page }, o);
+      text += r.text;
+      if (r.status !== 200) return { status: r.status, body: r.body, text, first, rows: null };
+      if (!first) first = r.body;
+      rows.push(...((route === "org/teams" ? r.body.teams : r.body.people) || []));
+      if (!r.body.next) break;
+      page = r.body.next;
+    }
+    return { status: 200, body: r.body, text, first, rows };
+  };
+  /* A cursor sealed as the service seals one (core.mjs cursorSeal), for a place of the leg's own choosing. */
+  const sealedPlace = (w, place) => {
+    const k = Buffer.from(hmac(w.hashKey, "etiuda-licence-seat-list-cursor", "seat/list"), "hex"), iv = crypto.randomBytes(12);
+    const ci = crypto.createCipheriv("aes-256-gcm", k, iv), body = Buffer.concat([ci.update(JSON.stringify(place), "utf8"), ci.final(), ci.getAuthTag()]);
+    return Buffer.concat([iv, body]).toString("base64url");
+  };
+
+  await leg("ORG1", async () => {
+    /* WHO READS THE ORGANISATION BY NAME: the owner and a co-administrator; a lapsed transfer the owner alone. A team leader, a plain seat, a
+       co-administrator signed out everywhere and another licence's owner naming this licence read nobody, and a cursor sealed for another
+       licence is refused. The IT administrator of a licence whose seats follow Entra reads its people but no lapse, note or transfer. */
+    const T = await coOf("org1"), { w, ko, kl, lic, tn } = T;
+    await addCo(w, ko, T.ola.out);
+    const k2 = newKey(), own2 = await signin(w, k2, MS, msToken(w, { tid: TENANT_B, sub: "org1-o2" }), { t: tn() });
+    const lic2 = await attach(w, { team: true, tenant: TENANT_B, leadSeats: 2, seats: 5, order: "INV-org1-2", owner: own2.body.me });
+    w.db.raw.prepare("INSERT INTO admin_lapses (licence, person, at) VALUES (?, ?, ?)").run(lic.id, T.ola.p, w.clock.now);
+    const NAMES = ["Colleague org1-ola", "Colleague org1-nik", "Colleague org1-ida", "Jan Kowal"];
+    const named = r => NAMES.filter(n => r.text.includes(n)).length;
+    const both = async (k, o) => [await orgRead(w, k, "org/teams", o), await orgRead(w, k, "org/people", o)];
+    const [oT, oP] = await both(ko), [cT, cP] = await both(T.ola.k);
+    const toOla = x => (x.first && x.first.lapsed || []).filter(l => l.to === T.ola.out).length;
+    const none = [];
+    for (const [who, k, o] of [["leader", kl], ["seat", T.nik.k], ["other", k2, { licence: refFor(w, lic.id) }]])
+      for (const r of await both(k, o)) none.push(who + ":" + reason(r) + ":" + named(r));
+    const own2Read = await orgRead(w, k2, "org/people");
+    const foreign = await orgRead(w, ko, "org/people", { page: sealedPlace(w, [lic2.id, "org/people", "0"]) });
+    await signOut(w, ko, [T.ola.out], { t: tn() });
+    w.clock.now += 1000;
+    const out = await both(T.ola.k);
+    const M = await joinWorld("org1d"), A = await M.lead("lead", "Ada Lead"), ka = newKey();
+    await signin(M.w, ka, MS, idt(M.w, "org1d-admin", { claims: { name: "Dana Admin", email: "admin.org1d@contoso.example", xms_edov: true } }),
+      { access: acc(M.w, "org1d-admin", ["Etiuda.Lead", "Etiuda.Admin"]), t: M.tn() });
+    M.w.db.raw.prepare("INSERT INTO admin_lapses (licence, person, at) VALUES (?, ?, ?)").run(M.lic.id, A.p, M.w.clock.now);
+    const iT = await orgRead(M.w, ka, "org/teams"), iP = await orgRead(M.w, ka, "org/people");
+    const f = { owner: reason(oT) === "200 ok" && named(oP) === 4 && toOla(oT) === 1 && oT.first.as === "owner",
+      coadmin: reason(cT) === "200 ok" && named(cP) === 4 && toOla(cT) === 0 && cT.first.as === "coadmin",
+      none: none.join() === "leader:404 no-seat:0,leader:404 no-seat:0,seat:404 no-seat:0,seat:404 no-seat:0,other:404 no-seat:0,other:404 no-seat:0",
+      own2: reason(own2Read) === "200 ok" && named(own2Read) === 0, foreign: reason(foreign) === "400 malformed",
+      signedOut: out.every(r => r.status === 404 && named(r) === 0),
+      it: !!iT && reason(iT) === "200 ok" && iT.first.as === "directory" && JSON.stringify([iT.first.lapsed, iT.first.coadmins, iT.first.notes, iT.first.transfer]) === "[[],[],[],null]"
+        && iT.first.leaders.includes(personOn(M.w, M.lic.id, A.p)) && reason(iP) === "200 ok" && iP.text.includes("Ada Lead") };
+    ck(Object.values(f).every(Boolean), "ORG1 the organisation is read by name by the owner and a co-administrator alone, a lapsed transfer by the owner alone;"
+      + " a team leader, a plain seat, a co-administrator signed out and another licence's owner read nobody, another licence's cursor is refused,"
+      + " and the IT administrator reads the people with no lapse, note or transfer: " + JSON.stringify({ f, none, oT: reason(oT), cT: reason(cT), foreign: reason(foreign), out: out.map(reason), iT: iT && reason(iT) }));
+  });
+
+  await leg("ORG2", async () => {
+    /* THE WRONG PERSON: releasing and removing several at once touch those named on this licence alone. The owner, the asker and, for removal,
+       a co-administrator named among them are kept, another licence's person is "gone", and the rest are done; signing out each answers alike. */
+    const T = await coOf("org2"), { w, ko, lic, tn } = T;
+    await addCo(w, ko, T.ola.out);
+    const k2 = newKey(), own2 = await signin(w, k2, MS, msToken(w, { tid: TENANT_B, sub: "org2-o2" }), { t: tn() });
+    const lic2 = await attach(w, { team: true, tenant: TENANT_B, leadSeats: 2, seats: 5, order: "INV-org2-2", owner: own2.body.me });
+    const p2 = personHash(w, msIss(TENANT_B), "org2-o2"), gone = personOn(w, lic2.id, p2);
+    const said = r => (r.body && r.body.people || []).map(x => x.did + (x.why ? "-" + x.why : "")).join();
+    const freed = await coSigned(w, T.ola.k, "seat/free", RQ.seatFreeManyBytes, { persons: [T.ownerOut, T.ola.out, T.nik.out, gone, T.ida.out] });
+    const removed = await coSigned(w, ko, "person/remove", RQ.personRemoveManyBytes, { persons: [T.ownerOut, T.ola.out, T.nik.out, gone] });
+    const each = await coSigned(w, T.ola.k, "person/signout", RQ.personSignoutEachBytes, { persons: [T.ownerOut, gone, T.nik.out], each: true });
+    const proved = (L, p) => { const r = w.db.raw.prepare("SELECT proved_at FROM seats WHERE licence = ? AND person = ?").get(L, p); return !!r && r.proved_at > 0; };
+    const acts = w.db.raw.prepare("SELECT act, whom FROM admin_acts WHERE licence = ? AND act IN ('seat/free', 'person/remove', 'person/signout') ORDER BY id").all(lic.id)
+      .map(r => r.act + ":" + ({ [T.nik.p]: "nik", [T.ida.p]: "ida", [T.po]: "owner", [T.ola.p]: "ola" }[r.whom] || "other")).join();
+    const f = { freed: reason(freed) === "200 ok" && said(freed) === "kept-owner,kept-you,done,kept-gone,done" && freed.body.people[2].person === T.nik.out,
+      removed: reason(removed) === "200 ok" && said(removed) === "kept-you,kept-coadmin,done,kept-gone",
+      each: reason(each) === "200 ok" && said(each) === "kept-owner,kept-gone,done",
+      seats: proved(lic.id, T.po) && proved(lic.id, T.ola.p) && !proved(lic.id, T.nik.p) && !proved(lic.id, T.ida.p) && proved(lic2.id, p2),
+      excluded: JSON.stringify(w.db.raw.prepare("SELECT person FROM licence_exclusions").all().map(r => r.person)) === JSON.stringify([T.nik.p]),
+      coadmin: !!w.db.raw.prepare("SELECT 1 FROM co_admins WHERE licence = ? AND person = ?").get(lic.id, T.ola.p),
+      acts: acts === "seat/free:nik,seat/free:ida,person/remove:nik,person/signout:nik" };
+    ck(Object.values(f).every(Boolean), "ORG2 several released, removed or signed out at once: only those named on this licence, the owner, the asker and a co-administrator kept: "
+      + JSON.stringify({ f, freed: reason(freed) + " " + said(freed), removed: reason(removed) + " " + said(removed), each: reason(each) + " " + said(each), acts }));
+  });
+
+  await leg("ORG3", async () => {
+    /* NO WORK LOST: four removed at once, the connection cut as the third person's batch is sent, leaves the first two wholly removed and the
+       other two untouched; the same request again answers those two "already" and removes the rest, with one act row a person. Removing a team
+       leader leaves their team on the list and its member on it. */
+    const T = await coOf("org3"), { w, ko, lic, door } = T;
+    const extra = crypto.randomBytes(32).toString("hex");
+    w.db.raw.prepare("INSERT INTO admitted_by (licence, person, lead, team) VALUES (?, ?, ?, ?)").run(lic.id, extra, T.po, null);
+    /* ida admitted by the team leader alone, onto his team. */
+    w.db.raw.prepare("DELETE FROM admitted_by WHERE licence = ? AND person = ?").run(lic.id, T.ida.p);
+    w.db.raw.prepare("INSERT INTO admitted_by (licence, person, lead, team) VALUES (?, ?, ?, ?)").run(lic.id, T.ida.p, T.pl, door.team);
+    const four = [T.nik.p, T.ola.p, T.pl, extra], persons = four.map(p => personOn(w, lic.id, p));
+    const state = () => four.map(p => (w.db.raw.prepare("SELECT 1 FROM licence_exclusions WHERE licence = ? AND person = ?").get(lic.id, p) ? "x" : "-")
+      + w.db.raw.prepare("SELECT COUNT(*) AS n FROM admitted_by WHERE licence = ? AND person = ?").get(lic.id, p).n).join();
+    const before = state(), db = w.env.DB, real = db.batch;
+    let sent = 0;
+    db.batch = async function (stmts) {
+      if (stmts.some(x => /changed meanwhile/.test(String(x.sql))) && ++sent === 3) throw new Error("the connection was cut");
+      return real.call(this, stmts);
+    };
+    let cut;
+    try { cut = await coSigned(w, ko, "person/remove", RQ.personRemoveManyBytes, { persons }); } finally { db.batch = real; }
+    const atCut = state();
+    const again = await coSigned(w, ko, "person/remove", RQ.personRemoveManyBytes, { persons });
+    const rows = four.map(p => w.db.raw.prepare("SELECT COUNT(*) AS n FROM admin_acts WHERE licence = ? AND act = 'person/remove' AND whom = ?").get(lic.id, p).n);
+    const teams = await orgRead(w, ko, "org/teams"), people = await orgRead(w, ko, "org/people");
+    const ida = (people.rows || []).find(p => p.person === T.ida.out);
+    const f = { before: before === "-1,-1,-1,-1", cut: cut.status !== 200 && atCut === "x0,x0,-1,-1",
+      again: reason(again) === "200 ok" && again.body.people.map(x => x.did).join() === "already,already,done,done" && again.body.led === true,
+      rows: rows.join() === "1,1,1,1", after: state() === "x0,x0,x0,x0",
+      team: (teams.rows || []).some(t => t.team === door.team) && !!ida && ida.teams.includes(door.team) };
+    ck(Object.values(f).every(Boolean), "ORG3 a removal of four cut after the second leaves two whole and two untouched; the repeat finishes with one act row a person,"
+      + " and the removed team leader's team stands with its member: " + JSON.stringify({ f, cut: reason(cut), atCut, again: reason(again), rows, after: state() }));
+  });
+
+  /* THE ADMINISTRATION TAB NAMES TEAM LEADERS (core.mjs lead/make, lead/stop, team/leader with `make`, team/dismiss). */
+  const lapseRow = (w, licence, team, to) => { const id = crypto.randomBytes(16).toString("hex");
+    w.db.raw.prepare("INSERT INTO move_ended (id, licence, team, from_person, to_person, whole, how, leads, at) VALUES (?, ?, ?, NULL, ?, 1, 'lapse', 0, ?)")
+      .run(id, licence, team, to, w.clock.now - 2 * DAY); return id; };
+  const makeOrder = (w, key, o, named) => signedCall(w, key, "team/leader", RQ.teamLeaderMakeBytes, { team: o.team, to: o.to, make: true, t: mt(w) }, named);
+  const dismissTeam = (w, key, team, named) => signedCall(w, key, "team/dismiss", RQ.teamDismissBytes, { team, t: mt(w) }, named);
+  const adminDismiss = (w, key, team, idToken0, access) => {
+    const t = mt(w), { idToken, seed } = boundFor(w, key, idToken0, {});
+    const body = { team, lead: key.pub, t, provider: MS, idToken, accessToken: access };
+    if (seed !== undefined) body.seed = seed;
+    body.sig = key.sign(RQ.teamDismissAdminBytes({ team, lead: key.pub, t, provider: MS, tokenHash: sha(idToken), accessHash: sha(access), seed }));
+    return w.call("team/dismiss", body); };
+
+  await leg("ORL1", async () => {
+    /* THE WRONG PERSON MADE OR UNMADE A TEAM LEADER: a plain seat, a team leader and another licence's owner make, unmake and choose nobody; a
+       change to someone with no proved seat here, or another licence's person, writes nothing; a co-administrator changes no team the owner
+       leads and takes no role from the owner; the IT administrator's `make` is "managed". The owner's change to a seated person makes them one. */
+    const T = await coOf("orl1"), { w, ko, kl, lic, tn, door } = T;
+    await addCo(w, ko, T.ola.out);
+    const own = doorFor(ko, "orl1-own", { label: "Owner's team" });
+    await setDoors(w, ko, [own]);
+    const k2 = newKey(), own2 = await signin(w, k2, MS, msToken(w, { tid: TENANT_B, sub: "orl1-o2" }), { t: tn() });
+    const lic2 = await attach(w, { team: true, tenant: TENANT_B, leadSeats: 2, seats: 5, order: "INV-orl1-2", owner: own2.body.me });
+    const extra = crypto.randomBytes(32).toString("hex");
+    w.db.raw.prepare("INSERT INTO admitted_by (licence, person, lead, team) VALUES (?, ?, ?, NULL)").run(lic.id, extra, T.po);
+    const rows = () => JSON.stringify([w.db.raw.prepare("SELECT licence, person FROM lead_names ORDER BY 1, 2").all(), w.db.raw.prepare("SELECT COUNT(*) AS n FROM move_orders").get().n,
+      w.db.raw.prepare("SELECT COUNT(*) AS n FROM admin_acts").get().n]);
+    const before = rows(), tried = [];
+    for (const [who, k, named] of [["seat", T.nik.k], ["leader", kl], ["other", k2, { licence: refFor(w, lic.id) }]]) {
+      tried.push(who + ":make:" + reason(await signedCall(w, k, "lead/make", RQ.leadMakeBytes, { person: T.ida.out, t: tn() }, named)));
+      tried.push(who + ":stop:" + reason(await signedCall(w, k, "lead/stop", RQ.leadStopBytes, { person: T.janOut, t: tn() }, named)));
+      tried.push(who + ":choose:" + reason(await makeOrder(w, k, { team: door.team, to: T.ida.out }, named)));
+    }
+    const unseated = reason(await makeOrder(w, ko, { team: door.team, to: personOn(w, lic.id, extra) }));
+    const foreign = reason(await makeOrder(w, ko, { team: door.team, to: personOn(w, lic2.id, personHash(w, msIss(TENANT_B), "orl1-o2")) }));
+    const coOwnTeam = reason(await makeOrder(w, T.ola.k, { team: own.team, to: T.ida.out }));
+    const coStopsOwner = reason(await signedCall(w, T.ola.k, "lead/stop", RQ.leadStopBytes, { person: T.ownerOut, t: tn() }));
+    const after = rows();
+    const M = await joinWorld("orl1d"), A = await M.lead("lead", "Ada Lead");
+    const itMake = reason(await M.w.call("team/leader", { team: A.door.team, to: "33".repeat(32), make: true, lead: newKey().pub, t: M.tn(), sig: "00".repeat(64),
+      provider: MS, idToken: "x", accessToken: "y" }));
+    const made = await makeOrder(w, ko, { team: door.team, to: T.ida.out });
+    const leads = !!w.db.raw.prepare("SELECT 1 FROM lead_names WHERE licence = ? AND person = ?").get(lic.id, T.ida.p);
+    const acts = w.db.raw.prepare("SELECT act FROM admin_acts WHERE licence = ? AND (whom = ? OR act = 'team/leader') ORDER BY id").all(lic.id, T.ida.p).map(r => r.act).join();
+    const f = { refused: tried.every(x => /:404 no-seat$/.test(x)), unseated: unseated === "404 not-leader", foreign: foreign === "404 not-leader",
+      coOwnTeam: coOwnTeam === "403 owner", nothing: before === after, coStopsOwner: coStopsOwner === "200 ok", it: itMake === "403 managed",
+      made: reason(made) === "200 ok" && /^[0-9a-f]{32}$/.test(String(made.body.order)) && leads && acts === "lead/make,team/leader" };
+    ck(Object.values(f).every(Boolean), "ORL1 nobody but the owner and a co-administrator makes, unmakes or chooses a team leader, someone with no seat here is made nothing,"
+      + " a co-administrator moves no team the owner leads, and the directory's leaders are its own: " + JSON.stringify({ f, tried, unseated, foreign, coOwnTeam, coStopsOwner, itMake, made: reason(made), acts }));
+  });
+
+  await leg("ORL2", async () => {
+    /* A TEAM KEEPS ITS PEOPLE: removing its leader leaves each member on the team, one admitted naming no team included, and the team listed
+       with no team leader; a change to someone made a team leader in the same press then moves every one of them. */
+    const T = await coOf("orl2"), { w, ko, lic, door } = T, pj = T.pl;
+    for (const p of [T.ola.p, T.nik.p]) w.db.raw.prepare("DELETE FROM admitted_by WHERE licence = ? AND person = ?").run(lic.id, p);
+    w.db.raw.prepare("INSERT INTO admitted_by (licence, person, lead, team) VALUES (?, ?, ?, ?)").run(lic.id, T.ola.p, pj, door.team);
+    w.db.raw.prepare("INSERT INTO admitted_by (licence, person, lead, team) VALUES (?, ?, ?, NULL)").run(lic.id, T.nik.p, pj);
+    const onTeam = async () => (((await orgRead(w, ko, "org/people")).rows) || []).filter(p => p.teams.includes(door.team)).map(p => p.person).sort().join();
+    const both = [T.ola.out, T.nik.out].sort().join();
+    const was = await onTeam();
+    const stop = await signedCall(w, ko, "lead/stop", RQ.leadStopBytes, { person: T.janOut, t: mt(w) });
+    const now = await onTeam(), teams = await orgRead(w, ko, "org/teams"), row = (teams.rows || []).find(t => t.team === door.team);
+    const made = await makeOrder(w, ko, { team: door.team, to: T.ida.out });
+    const moved = made.body && made.body.order ? w.db.raw.prepare("SELECT person FROM move_persons WHERE id = ?").all(made.body.order).map(r => personOn(w, lic.id, r.person)).sort().join() : "";
+    /* The same with the leader's Studio key released first, its doors gone with it, and the leader then removed as one or their seat released. */
+    const released = {};
+    for (const how of ["stop", "free"]) {
+      const U = await coOf("orl2-" + how), uw = U.w, ul = U.lic.id, door2 = U.door;
+      for (const p of [U.ola.p, U.nik.p]) uw.db.raw.prepare("DELETE FROM admitted_by WHERE licence = ? AND person = ?").run(ul, p);
+      uw.db.raw.prepare("INSERT INTO admitted_by (licence, person, lead, team) VALUES (?, ?, ?, ?)").run(ul, U.ola.p, U.pl, door2.team);
+      uw.db.raw.prepare("INSERT INTO admitted_by (licence, person, lead, team) VALUES (?, ?, ?, NULL)").run(ul, U.nik.p, U.pl);
+      const on = async () => (((await orgRead(uw, U.ko, "org/people")).rows) || []).filter(p => p.teams.includes(door2.team)).map(p => p.person).sort().join();
+      const end = await teamCall(uw, U.kl, "keys/end", RQ.keysEndBytes, { key: U.kl.pub, t: mt(uw) });
+      const doors = uw.db.raw.prepare("SELECT COUNT(*) AS n FROM doors WHERE team = ?").get(door2.team).n, before = await on();
+      const act = how === "stop" ? await signedCall(uw, U.ko, "lead/stop", RQ.leadStopBytes, { person: U.janOut, t: mt(uw) })
+        : await signedCall(uw, U.ko, "seat/free", RQ.seatFreeBytes, { person: U.janOut, t: mt(uw) });
+      released[how] = { end: reason(end), doors, before: before === [U.ola.out, U.nik.out].sort().join(), act: reason(act), after: (await on()) === [U.ola.out, U.nik.out].sort().join() };
+    }
+    const f = { was: was === both, stop: reason(stop) === "200 ok", kept: now === both, listed: !!row && row.lead === null && row.size === 2,
+      made: reason(made) === "200 ok" && moved === both,
+      released: ["stop", "free"].every(h => released[h].end === "200 ok" && released[h].doors === 0 && released[h].before && released[h].act === "200 ok" && released[h].after) };
+    ck(Object.values(f).every(Boolean), "ORL2 a team whose leader is removed keeps every member and stands with no team leader, their Studio key released first or not, their"
+      + " role or their seat taken, and a change to someone made a leader by the same press moves them all: " + JSON.stringify({ f, was, now, row, made: reason(made), moved, released }));
+  });
+
+  await leg("ORL3", async () => {
+    /* A NAME SHOWN TO WHOEVER MAY NOT SEE IT: a plain seat, a team leader and another licence's owner dismiss nothing and are told no name; a
+       co-administrator dismisses no lapse on a team the owner leads; one dismissed is gone for the owner, the co-administrators and, on a
+       licence that follows Entra, the IT administrator alike, and dismissing it again writes nothing. */
+    const T = await coOf("orl3"), { w, ko, kl, lic, tn, door } = T;
+    await addCo(w, ko, T.ola.out);
+    const own = doorFor(ko, "orl3-own", { label: "Owner's team" });
+    await setDoors(w, ko, [own]);
+    const k2 = newKey(), own2 = await signin(w, k2, MS, msToken(w, { tid: TENANT_B, sub: "orl3-o2" }), { t: tn() });
+    await attach(w, { team: true, tenant: TENANT_B, leadSeats: 2, seats: 5, order: "INV-orl3-2", owner: own2.body.me });
+    lapseRow(w, lic.id, door.team, T.nik.p);
+    lapseRow(w, lic.id, own.team, T.nik.p);
+    const NAME = "Colleague orl3-nik", lapsedOn = r => ((r.rows || []).find(t => t.team === door.team) || {}).lapsed;
+    const none = [];
+    for (const [who, k, named] of [["seat", T.nik.k], ["leader", kl], ["other", k2, { licence: refFor(w, lic.id) }]]) {
+      const r = await dismissTeam(w, k, door.team, named);
+      none.push(who + ":" + reason(r) + ":" + r.text.includes(NAME));
+    }
+    const shownBefore = [await orgRead(w, ko, "org/teams"), await orgRead(w, T.ola.k, "org/teams")].map(r => !!lapsedOn(r) && r.text.includes(NAME));
+    const coOwner = reason(await dismissTeam(w, T.ola.k, own.team));
+    const done = reason(await dismissTeam(w, T.ola.k, door.team)), again = reason(await dismissTeam(w, ko, door.team));
+    const rows = w.db.raw.prepare("SELECT COUNT(*) AS n FROM admin_acts WHERE licence = ? AND act = 'team/dismiss'").get(lic.id).n;
+    const shownAfter = [await orgRead(w, ko, "org/teams"), await orgRead(w, T.ola.k, "org/teams")].map(r => !!lapsedOn(r));
+    const ownStill = !!((await orgRead(w, ko, "org/teams")).rows || []).find(t => t.team === own.team && t.lapsed);
+    const M = await joinWorld("orl3d"), A = await M.lead("lead", "Ada Lead"), ka = newKey();
+    await signin(M.w, ka, MS, idt(M.w, "orl3d-admin", { claims: { name: "Dana Admin", email: "admin.orl3d@contoso.example", xms_edov: true } }),
+      { access: acc(M.w, "orl3d-admin", ["Etiuda.Lead", "Etiuda.Admin"]), t: M.tn() });
+    lapseRow(M.w, M.lic.id, A.door.team, null);
+    const itOn = async () => !!((await orgRead(M.w, ka, "org/teams")).rows || []).find(t => t.team === A.door.team && t.lapsed);
+    const itBefore = await itOn();
+    const it = reason(await adminDismiss(M.w, newKey(), A.door.team, idt(M.w, "orl3d-admin"), acc(M.w, "orl3d-admin", ["Etiuda.Admin"])));
+    const itAfter = await itOn();
+    const f = { none: none.join() === "seat:404 no-seat:false,leader:404 no-seat:false,other:404 no-seat:false", before: shownBefore.join() === "true,true",
+      coOwner: coOwner === "403 owner" && ownStill, done: done === "200 ok" && again === "200 ok" && rows === 1, after: shownAfter.join() === "false,false",
+      it: itBefore && it === "200 ok" && !itAfter };
+    ck(Object.values(f).every(Boolean), "ORL3 a lapsed change is dismissed by the owner, a co-administrator or the IT administrator alone, by no co-administrator on the owner's"
+      + " team, and is then gone for all of them; nobody else is told a name: " + JSON.stringify({ f, none, shownBefore, coOwner, done, again, rows, shownAfter, itBefore, it, itAfter }));
+  });
+
+  await leg("ORG4", async () => {
+    /* THE MEMBERS SHOWN ARE THE MEMBERS MOVED: for every team org/teams lists, the people org/people places on it are those Change team leader
+       then moves, and its size is their number. Jan leads two teams, so an admission of his naming none counts for neither; Kai leads one,
+       so his counts for it; one person stands on two teams. */
+    const T = await coOf("org4"), { w, ko, kl, lic, tn, door } = T;
+    const south = doorFor(kl, "org4-south", { label: "Support south" });
+    await setDoors(w, kl, [door, south]);
+    const kb = newKey(), lb = await signin(w, kb, MS, msToken(w, { sub: "org4-kai", claims: { name: "Kai Lund" } }), { t: tn() });
+    await nameLead(w, ko, lb.body.me, { t: tn() });
+    await check_(w, kb, { t: tn() });
+    const east = doorFor(kb, "org4-east", { label: "Support east" });
+    await setDoors(w, kb, [east]);
+    const pj = T.pl, pk = personHash(w, msIss(TENANT_A), "org4-kai"), codeOf = p => w.db.raw.prepare("SELECT code FROM persons WHERE person = ?").get(p).code;
+    const add = (p, lead, team) => w.db.raw.prepare("INSERT OR REPLACE INTO admitted_by (licence, person, lead, team) VALUES (?, ?, ?, ?)").run(lic.id, p, lead, team);
+    add(T.ola.p, pj, door.team);
+    add(T.nik.p, pj, null);
+    admitPerson(w, kb, codeOf(T.ida.p));
+    add(T.ida.p, pj, door.team);
+    /* Each team read afresh just before its own change, since one change moves people another counts. */
+    const teams = await orgRead(w, ko, "org/teams"), people = await orgRead(w, ko, "org/people");
+    const moved = [], to = { [door.team]: personOn(w, lic.id, pk), [south.team]: personOn(w, lic.id, pk), [east.team]: personOn(w, lic.id, pj) };
+    for (const id of (teams.rows || []).map(t => t.team)) {
+      const now = await orgRead(w, ko, "org/teams"), them = await orgRead(w, ko, "org/people"), t = (now.rows || []).find(x => x.team === id) || {}, on = new Map();
+      for (const p of them.rows || []) for (const x of p.teams) { if (!on.has(x)) on.set(x, []); on.get(x).push(p.person); }
+      const r = await coSigned(w, ko, "team/leader", RQ.teamLeaderBytes, { team: id, to: to[id] });
+      const got = r.body && r.body.order ? w.db.raw.prepare("SELECT person FROM move_persons WHERE id = ?").all(r.body.order).map(x => personOn(w, lic.id, x.person)) : [];
+      const shown = (on.get(t.team) || []).slice().sort(), was = got.sort();
+      moved.push({ team: t.team === door.team ? "north" : t.team === south.team ? "south" : t.team === east.team ? "east" : t.team, order: reason(r),
+        same: JSON.stringify(shown) === JSON.stringify(was), size: t.size === was.length, n: was.length });
+    }
+    const f = { read: reason(teams) === "200 ok" && reason(people) === "200 ok" && moved.length === 3,
+      each: moved.every(m => m.same && m.size),
+      first: (teams.rows || []).map(t => (t.team === door.team ? "north" : t.team === south.team ? "south" : "east") + t.size).sort().join() === "east1,north2,south0"
+        && JSON.stringify((people.rows || []).filter(p => p.person === personOn(w, lic.id, T.ida.p)).map(p => p.teams.length)) === "[2]" };
+    ck(Object.values(f).every(Boolean), "ORG4 for every team the people org/people places on it are those Change team leader moves, and its size is their number: "
+      + JSON.stringify({ f, moved }));
+  });
+
   /* EVERY ROUTE THAT MAY NAME A LICENCE (core.mjs NAMES_LICENCE), each a call by `k` on coOf's fixture `T`, the owner's own routes by `ko`,
      with `o` (a licence named, or none) beside each: walked by CA0 and, on a licence with no owner, by OE8. */
   const routeWalk = (T, k, ko, o) => {
@@ -24623,6 +24915,23 @@ async function vectorEntries(V, Q) {
   ]).concat(!Q.personRemoveBytes ? [] : [
     /* A person removed from the licence. */
     { route: "person/remove", domain: Q.DOMAINS.personRemove, signer: "lead", text: text(Q.personRemoveBytes({ person: "55".repeat(32), lead, t })) },
+  ]).concat(!Q.orgTeamsBytes ? [] : [
+    /* The organisation read by the Administration tab: its teams' first page, and its people's later page naming its licence. */
+    { route: "org/teams", domain: Q.DOMAINS.orgTeams, signer: "lead", text: text(Q.orgTeamsBytes({ lead, t, page: "" })) },
+    { route: "org/people", domain: Q.DOMAINS.orgPeople, signer: "lead", text: text(Q.orgPeopleBytes({ lead, t, page: "b3JnLXBlb3BsZS1jdXJzb3ItdGVzdA", licence: "6a".repeat(16) })) },
+  ]).concat(!Q.seatFreeManyBytes ? [] : [
+    /* Several people at once: released, removed, signed out each with the owner's key and with the directory administrator's tokens. */
+    { route: "seat/free", domain: Q.DOMAINS.seatFreeMany, signer: "lead", text: text(Q.seatFreeManyBytes({ persons: ["33".repeat(32), "5a".repeat(32)], lead, t, licence: "6a".repeat(16) })) },
+    { route: "person/remove", domain: Q.DOMAINS.personRemoveMany, signer: "lead", text: text(Q.personRemoveManyBytes({ persons: ["33".repeat(32), "5a".repeat(32)], lead, t })) },
+    { route: "person/signout", domain: Q.DOMAINS.personSignoutEach, signer: "lead", text: text(Q.personSignoutEachBytes({ persons: ["33".repeat(32)], lead, t })) },
+    { route: "person/signout", domain: Q.DOMAINS.personSignoutAdminEach, signer: "lead", text: text(Q.personSignoutAdminEachBytes({ persons: ["33".repeat(32), "5a".repeat(32)], lead, t,
+      provider: "microsoft", tokenHash: "7b".repeat(32), accessHash: "8c".repeat(32), seed: "9d".repeat(32), licence: "6a".repeat(16) })) },
+  ]).concat(!Q.teamLeaderMakeBytes ? [] : [
+    /* The Administration tab's team leaders: a change to someone made one by it, and a lapsed change dismissed with a key and with tokens. */
+    { route: "team/leader", domain: Q.DOMAINS.teamLeaderMake, signer: "lead", text: text(Q.teamLeaderMakeBytes({ team: V.door[0].team, to: "33".repeat(32), lead, t, licence: "6a".repeat(16) })) },
+    { route: "team/dismiss", domain: Q.DOMAINS.teamDismiss, signer: "lead", text: text(Q.teamDismissBytes({ team: V.door[0].team, lead, t })) },
+    { route: "team/dismiss", domain: Q.DOMAINS.teamDismissAdmin, signer: "lead", text: text(Q.teamDismissAdminBytes({ team: V.door[0].team, lead, t, provider: "microsoft",
+      tokenHash: "7b".repeat(32), accessHash: "8c".repeat(32), licence: "6a".repeat(16) })) },
   ]).concat([
     /* The seats' list a page at a time: its first page, then a later one by the cursor a page gave, naming its licence. */
     { route: "seat/list", domain: Q.DOMAINS.seatList, signer: "lead", text: text(Q.seatListBytes({ lead, t, page: "" })) },
@@ -24797,8 +25106,8 @@ const PLANTS = [
     "const L = (await namedOf(c, lead)) ?? ((mine || await keySeated(c.db, lead, c.now)) || {}).licence ?? null;"]] },
   { name: "admin-on-named", reds: ["CA0b"], subs: [["core.mjs", "if (m && m.licence === L) { /* plant:admin-on-named */", "if (m) {"]] },
   { name: "named-signed", reds: ["CA0a"], subs: [["core.mjs", "const namedBytes = (c, bytes) => (c.ref === null || c.ref === undefined ? bytes", "const namedBytes = (c, bytes) => (true ? bytes"]] },
-  { name: "remove-not-signout", reds: ["CA11c"], subs: [["core.mjs", "await c.db.batch(stmts.concat([",
-    "await c.db.batch(stmts.concat(signOutStatements(c, admin, P), ["]] },
+  { name: "remove-not-signout", reds: ["CA11c"], subs: [["core.mjs", "const removeStatements = (c, admin, L, P, stmts, key) => stmts.concat([",
+    "const removeStatements = (c, admin, L, P, stmts, key) => stmts.concat(signOutStatements(c, admin, P), ["]] },
   { name: "administers-signin", reds: ["CA13"], subs: [["core.mjs", "    Object.assign(who, await administersOf(cfg, db, lead, now)); /* plant:administers-signin */\n", ""]] },
   { name: "administers-check", reds: ["CA13"], subs: [["core.mjs", "      Object.assign(who, await administersOf(c.cfg, c.db, b.lead, c.now)); /* plant:administers-check */\n", ""]] },
   { name: "administers-coadmin", reds: ["CA13"], subs: [["core.mjs", "AND (l.owner = ?1 OR EXISTS (SELECT 1 FROM co_admins a WHERE a.licence = l.id AND a.person = ?1 AND a.became_at IS NOT NULL))) OR",

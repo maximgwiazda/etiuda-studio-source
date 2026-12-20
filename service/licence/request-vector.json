@@ -505,6 +505,69 @@
    "sig": "fd7a058ac76eb671cd950d34bbc9523c8b5f57493c16023ea384b5ed4de1ff752e38954d4700881bb3ecbf6869d7228fa2cdc4f665ca849c6defc29a8c19cb05"
   },
   {
+   "route": "org/teams",
+   "domain": "etiuda-licence-org-teams",
+   "signer": "lead",
+   "text": "etiuda-licence-org-teams\nd04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737\n\n1793610000000",
+   "sig": "4aab4587392243d8ddc1e355fc3bfa815ca4c7f2ed56075f272992f25876d942c8124c4feab84f75256bf723791a6ff83aeacb177f072dd338c145f33d649b0b"
+  },
+  {
+   "route": "org/people",
+   "domain": "etiuda-licence-org-people",
+   "signer": "lead",
+   "text": "etiuda-licence-org-people\nd04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737\nb3JnLXBlb3BsZS1jdXJzb3ItdGVzdA\n1793610000000\nlicence:6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a",
+   "sig": "7b5fcff1bceadf60e2b7bb6b83e8f419f91daae6f2598013f3971d67ca41fb49b860e3607985a753f57f851878e53e7ffe5e7de1593d7cdcc4fc0bb4a971340c"
+  },
+  {
+   "route": "seat/free",
+   "domain": "etiuda-licence-seat-free-many",
+   "signer": "lead",
+   "text": "etiuda-licence-seat-free-many\n2\n3333333333333333333333333333333333333333333333333333333333333333\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\nd04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737\n1793610000000\nlicence:6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a",
+   "sig": "ab08848f49544a44b0a3b3bfbf10f35c3a4ab48e6c28a25ac8058394dddbbf10d5f56c7828dc569cd6b7ee7b450f1fc32cff313f85241e3c63be803d34b0ff01"
+  },
+  {
+   "route": "person/remove",
+   "domain": "etiuda-licence-person-remove-many",
+   "signer": "lead",
+   "text": "etiuda-licence-person-remove-many\n2\n3333333333333333333333333333333333333333333333333333333333333333\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\nd04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737\n1793610000000",
+   "sig": "2f9db5e7fc0c50758ed8f036ae2debe3473a6da8f046216c3c43455e5350ac4c782b8ec0c8182e7ad26665113edf2a85ae245dabe518c39a6a9b5a7708c1e20e"
+  },
+  {
+   "route": "person/signout",
+   "domain": "etiuda-licence-person-signout-each",
+   "signer": "lead",
+   "text": "etiuda-licence-person-signout-each\n1\n3333333333333333333333333333333333333333333333333333333333333333\nd04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737\n1793610000000",
+   "sig": "171282a5e02b1e05b44c325d9e6d632e1461e9d767da48f63260df173ec18fde97ad3b3e1c56abc79926a23b7ca9081f17407553e33c10f7e28e4efb0b8e390a"
+  },
+  {
+   "route": "person/signout",
+   "domain": "etiuda-licence-person-signout-admin-each",
+   "signer": "lead",
+   "text": "etiuda-licence-person-signout-admin-each\n2\n3333333333333333333333333333333333333333333333333333333333333333\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\nd04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737\n1793610000000\nmicrosoft\n7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b\n8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c\nseed:9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d\nlicence:6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a",
+   "sig": "27fda1b744a1d5cfaa96569cca63a356369755f9fa940b6f156e0d6cfde497fea3084fc0c4362bd8b8ea015cf6041ce04357e8c63924db1c55001f003d13fb0b"
+  },
+  {
+   "route": "team/leader",
+   "domain": "etiuda-licence-team-leader-make",
+   "signer": "lead",
+   "text": "etiuda-licence-team-leader-make\nt-9b9b9b9b9b9b9b9b\n3333333333333333333333333333333333333333333333333333333333333333\n-\nd04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737\n1793610000000\nlicence:6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a",
+   "sig": "2b65ede4c6e62a44e78705c494f59995ef2f85e214234e9fd47ba2363b35d6656dfef9868c02a07b9fb0732e04ff09058b6058a67793803087c77d0820b11e09"
+  },
+  {
+   "route": "team/dismiss",
+   "domain": "etiuda-licence-team-dismiss",
+   "signer": "lead",
+   "text": "etiuda-licence-team-dismiss\nt-9b9b9b9b9b9b9b9b\nd04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737\n1793610000000",
+   "sig": "d71e48294a1b16b40c62d52b81ef2f45a1b3a8e8f2830b345dd295f3a18c27c87d87d571311f55d5797c9335156f5141a4fa7d5f9940b76a043bbd6c6e6a550a"
+  },
+  {
+   "route": "team/dismiss",
+   "domain": "etiuda-licence-team-dismiss-admin",
+   "signer": "lead",
+   "text": "etiuda-licence-team-dismiss-admin\nt-9b9b9b9b9b9b9b9b\nd04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737\n1793610000000\nmicrosoft\n7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b\n8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c\nlicence:6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a",
+   "sig": "5070e89de71e02431ef42c34115dd16f06265448297e8f34f00488c7141b19182e52185194a291e1691fa2898a9e06de35ff4d2a0ce301908bc1c2842489bb00"
+  },
+  {
    "route": "seat/list",
    "domain": "etiuda-licence-seat-list",
    "signer": "lead",

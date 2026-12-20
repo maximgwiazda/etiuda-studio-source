@@ -24,7 +24,7 @@ import { makeKeyFile } from "../src/sign.mjs";
 import { RING_FILE } from "../src/ring.mjs";
 import { teamsFile, chooseSealed } from "../src/team-store.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
-import { pressWhen, settleOn } from "./press.mjs";
+import { enterRow, pressWhen, settleOn } from "./press.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
@@ -369,14 +369,10 @@ async function windowHalf() {
     await press('#rail [data-act="home"][data-v="library"]', 400);
     await settleOn(page, 'document.querySelectorAll("#main tr[data-dir]").length > 0', { bound: 30000 });
   };
-  /* Opens the very row a check read, by its data-dir, not the first row of the list. */
+  /* Opens the very row a check read, by its data-dir, not the first row of the list: by Enter on the row, since a catalog
+     already in a tab offers Close there in place of Open. */
   const openRow = async (d) => {
-    const hit = await page.evaluate((d) => {
-      const tr = Array.from(document.querySelectorAll('#main tr[data-list="library"] [data-act="open"]')).find(r => r.getAttribute("data-dir") === d);
-      if (tr) tr.click();
-      return !!tr;
-    }, d);
-    if (!hit) throw new Error("no project row for " + d);
+    await enterRow(page, d, { who: "tests/bad-day.mjs" });
     await sleep(1200);
   };
 

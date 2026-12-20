@@ -317,7 +317,7 @@ function placedMove(from, to) {
 }
 /** What a listing is given beside the folder: where the user data is and the catalogs pointed at. */
 function listOpts() {
-  return { userData: app.getPath("userData"), placed: placedDirs(), account: catalogMark() };
+  return { userData: app.getPath("userData"), placed: placedDirs(), account: rootMark() };
 }
 /* THE ACCOUNT A CATALOG IS LISTED FOR (src/catalog-travel.cjs accountMark): the mark of the account signed in here, from the hash the
    sign-in keeps for it, "" where nobody is. A catalog directly under the catalogs folder marked to another account is neither listed
@@ -327,11 +327,19 @@ function catalogMark() {
   const st = readServiceState();
   return (st.by === "signin" || st.by === "admin") && /^[0-9a-f]{32}$/.test(String(st.signinPerson || "")) ? CatalogTravel.accountMark(st.signinPerson) : "";
 }
+/** The mark the catalogs folder writes and reads (catalogMark), or null where the lead chose a folder that can be shared (RootHold.needed),
+ *  which other accounts open too: there, as for a catalog pointed at, no catalog is marked and none is passed over for its mark. */
+function rootMark() {
+  const chosen = readStore().root;
+  return typeof chosen === "string" && chosen && RootHold.needed(path.resolve(chosen)) ? null : catalogMark();
+}
 function catalogTheirs(home) {
+  const mine = rootMark();
+  if (mine === null) return false;
   let p = null;
   try { p = JSON.parse(fs.readFileSync(path.join(home, "project.json"), "utf8")); } catch { return false; }
   const a = p && typeof p.account === "string" ? p.account : "";
-  return !!a && a !== catalogMark();
+  return !!a && a !== mine;
 }
 
 /* ONE STUDIO HOLDS THE PROJECTS FOLDER AT A TIME (src/root-hold.cjs: two Studios working in
@@ -1210,6 +1218,8 @@ const OPEN_STOPPED = new Set([
   "studio:licence-switch", "studio:licence-seats", "studio:licence-teams", "studio:licence-team-leader", "studio:licence-choose",
   "studio:licence-transfer-cancel", "studio:licence-lapse-dismiss", "studio:licence-coadmin-withdraw", "studio:licence-seat-free",
   "studio:licence-coadmin-add", "studio:licence-coadmin-remove", "studio:licence-transfer", "studio:licence-take", "studio:licence-person-remove", "studio:licence-person-signout", "studio:licence-seat-find",
+  "studio:licence-org", "studio:licence-people", "studio:licence-people-act",
+  "studio:licence-lead-make", "studio:licence-lead-stop", "studio:licence-org-leader", "studio:licence-team-dismiss",
   /* The computers this account is signed in on, and one of them signed out. */
   "studio:licence-keys", "studio:licence-key-end",
   /* Updates, the company proxy's question, and the clipboard the door's Copy writes through. */
@@ -2499,6 +2509,8 @@ async function resetDefaults() {
   const recentCleared = new Date().toISOString();
   next.recentCleared = recentCleared;
   if (writeStore(next) === false) throw (await refusal()).refuse("Studio's settings file could not be written, so nothing was reset.");
+  /* The tabs closed, so the pointed-at catalogs they held are let go, as closing each tab would. */
+  holdTabs(cur.tabs, null);
   lastResetStore = was;
   nativeTheme.themeSource = "system";
   setQuitOnClose(false);
@@ -2524,6 +2536,7 @@ async function undoResetDefaults() {
   RESET_WHITELIST.forEach((k) => { delete restored[k]; });
   Object.assign(restored, lastResetStore);
   if (writeStore(restored) === false) throw (await refusal()).refuse("Studio's settings file could not be written, so nothing was restored.");
+  holdTabs(null, restored.tabs);
   lastResetStore = null;
   if (restored.theme) {
     nativeTheme.themeSource = (restored.theme === "light" || restored.theme === "dark") ? restored.theme : "system";
@@ -2600,7 +2613,7 @@ async function seedSampleOnce() {
   if (typeof was.root === "string" && was.root) { keep(); return; } /* plant:seed-chosen */
   if (testOnly("STUDIO_PROJECTS") && !testOnly("STUDIO_TEST_SEED")) return;
   let r = null;
-  try { r = await thread.call("seedSample", projectsRoot(), recoveryLang(), { account: catalogMark() }); } catch { return; } /* not landed, so not kept: the next look tries again */
+  try { r = await thread.call("seedSample", projectsRoot(), recoveryLang(), { account: rootMark() }); } catch { return; } /* not landed, so not kept: the next look tries again */
   if (r && (r.seeded || r.why === "not-empty")) keep(); /* landed, or already past its first start: either way never again */
 }
 
@@ -2731,7 +2744,7 @@ answer("studio:open", async (e, dir) => guard(async () => {
   await bringBack(home);
   await followedNow();
   /* The first open of a catalog marked to no account marks it to the one signed in (catalogMark), in the open's own write. */
-  const mark = pathsSame(path.dirname(home), path.resolve(projectsRoot())) ? catalogMark() : ""; /* plant:ct-mark-open */
+  const mark = pathsSame(path.dirname(home), path.resolve(projectsRoot())) ? rootMark() || "" : ""; /* plant:ct-mark-open */
   const read = await thread.call("openProject", home, withHere({ noStamp: awayNow() && RootHold.needed(path.resolve(projectsRoot())), account: mark })); /* plant:hold-nostamp-shell */
   owes.delete(holdKey(home));
   return read;
@@ -5436,9 +5449,9 @@ const LICENCE_SAID = {
      as refused, with the owner named as the one to ask"): the copywriter's words. */
   "seat-owner": "This Studio may not release this seat, so nothing was changed. The licence's owner can release it.",
   /* Sign out everywhere on a licence of the directory's seats, refused: the designer's words. */
-  "signout-no-role": "This work account does not hold Etiuda's administrator role (Etiuda.Admin) in your company directory, so no one was signed out. Whoever manages the directory can give the role.",
+  "signout-no-role": "This work account does not hold Etiuda's administrator role (Etiuda.Admin) in your company's Microsoft sign-in, so no one was signed out. Whoever manages the directory can give the role.",
   "signout-token": "The sign-in with your work account has expired and could not be renewed, so no one was signed out. Sign in again, then repeat this.",
-  "signout-unreached": "Your company directory could not be reached, so no one was signed out. Try again in a few minutes.",
+  "signout-unreached": "Your company's Microsoft sign-in could not be reached, so no one was signed out. Try again in a few minutes.",
   "signout-no-licence": "This work account belongs to a different company's directory from this licence's, so no one was signed out. Sign in with a work account from the company that holds this licence.",
   /* A team leader's act on a co-administrator (a withdrawal, a seat freed), refused "administrator": the designer's words, {NAME} the person;
      where no name is known, the designer's form without it. */
@@ -6329,7 +6342,7 @@ function workMoverOf(userDataDir) {
   const ud = path.resolve(userDataDir), at = path.join(ud, "studio.json");
   return Kept.workMover({ ud, names: (n) => WORK_NAMES.indexOf(n) >= 0 || /^signing-key.*\.json$/i.test(n), fields: WORK_FIELDS, /* plant:kw-keys */
     state: [path.basename(serviceStateAt()), TOKEN_FILE],
-    read: () => { const r = Saved.readSaved(at); return fs.existsSync(at) && r && r.doc && !r.newer ? r.doc : null; },
+    read: () => Saved.readWhole(at),
     write: (next) => { Saved.writeSaved(at, next, (f, t) => fs.writeFileSync(f, t, "utf8"), app.getVersion() || Saved.studioVersion()); } });
 }
 /* The account `person` recorded with the work here, at a sign-in under the key here. Work that stood here with no account recorded, as an
@@ -7337,14 +7350,15 @@ function directoryShown(st) {
 /* By the kept refresh token, with no browser, the rotation kept; else one browser sign-in, one at a time as every sign-in, nothing of it kept.
    A kept token that is dead (its seal does not open, or the provider refuses it for good) is dropped, and the same press goes the browser's
    way, so no later press meets it again. A scope the provider will not give silently goes the browser's way for this act alone, the seal
-   kept for the ordinary renewal. */
-async function directorySignOut(e, R, st, person) {
+   kept for the ordinary renewal. With `send` (C, open, ask, now, fresh), any act by the administrator's tokens goes the same way, and its
+   answer comes back as {answer, browser}. */
+async function directorySignOut(e, R, st, person, send) {
   const C = await licenceClient(), provider = C.providerOf(String(st.provider || ""));
   if (!provider || !person) throw R.refuse(licenceSaid("refused"));
   const open = await leadReady(R);
   let r = null;
   if (signinKeptHere(st)) { /* plant:directory-kept-same */
-    r = await C.signOutDirectory(await signInIo(), provider, open, st.refreshSealed, person, Date.now);
+    r = await C.signOutDirectory(await signInIo(), provider, open, st.refreshSealed, person, Date.now, send && ((ask, now, fresh) => send(C, open, ask, now, fresh)));
     const now = readServiceState();
     if (r && r.dead === true) {
       if (sameSignIn(st, now) && now.refreshSealed === st.refreshSealed) { const next = Object.assign({}, now); delete next.refreshSealed; writeServiceState(next); } /* plant:directory-dead-dropped */
@@ -7355,13 +7369,93 @@ async function directorySignOut(e, R, st, person) {
   if (!r) { /* plant:directory-dead-browser */
     if (signInRun) throw R.refuse(licenceSaid("refused"));
     const io = await signInIo(e.sender);
-    try { signInRun = C.signOutDirectoryFlow(io, provider, open, person, Date.now); r = await signInRun; }
+    try { signInRun = C.signOutDirectoryFlow(io, provider, open, person, Date.now, send && ((ask, now, fresh) => send(C, open, ask, now, fresh))); r = await signInRun; }
     finally { signInRun = null; signInLoop = null; signInOpened = ""; }
+    if (send) return { answer: r && r.answer, browser: true };
   }
   const a = r && r.answer;
+  if (send) return { answer: a, browser: false };
   if (!a || a.ok !== true) throw adminNo(R, a); /* plant:directory-said */
   return leadSeatsNow();
 }
+/* SEVERAL PEOPLE AT ONCE (the Administration tab): one part of an act, "release", "remove" or "signout", on at most ORG_PARTS[act] people of
+   the licence the page names, which must be the one shown, else nothing is sent. On a licence of the directory's seats, signing out alone,
+   by its administrator's tokens as directorySignOut fetches them. A part with no answer is sent once more at once (those done answer
+   "already"), never later, since someone added back meanwhile would go again, and never where a browser sign-in gave the tokens; still none
+   is {unknown: true}. Else {people, counts, reread}, reread where a team leader was released or removed, and always after a second send,
+   whose "already" hides what the first one did; a refusal as every act's. */
+const NO_ANSWER = new Set(["unreached", "fault"]);
+answer("studio:licence-people-act", async (e, act, persons, shown) => guard(async () => {
+  const R = await refusal(), st = readServiceState(), A = String(act == null ? "" : act), S = String(shown == null ? "" : shown);
+  const list = Array.isArray(persons) ? persons.map((p) => PERSON_ARG(typeof p === "string" ? p : "")) : [];
+  if (!Object.prototype.hasOwnProperty.call(ORG_PARTS, A) || !list.length || list.length > ORG_PARTS[A] || list.some((p) => !p) || new Set(list).size !== list.length)
+    throw R.refuse(licenceSaid("refused"));
+  if (!S) throw R.refuse(licenceSaid("shown-moved"));
+  shownHolds(R, st, S);
+  const dir = directoryShown(st);
+  if (dir ? A !== "signout" : !adminHere(st)) throw R.refuse(licenceSaid("refused"));
+  const send = (C, open, ask, now, fresh) => C.peopleAct(ask, open, A, list, now, fresh);
+  const once = async () => {
+    if (dir) return directorySignOut(e, R, st, list, send);
+    const C = await licenceClient(), open = await leadReady(R);
+    return { answer: await send(C, open, wire.licenceRequest, Date.now()), browser: false };
+  };
+  let r = await once(), again = false;
+  if (r.answer && r.answer.ok !== true && NO_ANSWER.has(r.answer.reason) && !r.browser) { r = await once(); again = true; }
+  const a = r.answer;
+  if (!a || (a.ok !== true && NO_ANSWER.has(a.reason))) return { unknown: true };
+  if (a.ok !== true) throw adminNo(R, a);
+  return { people: a.people, counts: a.seats, reread: again || a.led === true };
+}));
+/* TEAM LEADERS FROM THE ADMINISTRATION TAB, each on the licence the page names, which must be the one shown, else nothing is sent; each
+   answers {ok} (Change team leader {ok, order}) or a refusal as every act's, and the page reads the organisation again. Making and removing a
+   team leader are the owner's and a co-administrator's; a directory decides its own ("managed"). Change team leader goes with `make` only
+   where the page says the person is not a team leader yet (it then says the press makes them one), so a page read before someone stopped
+   leading is answered "not-leader" and makes nobody; "-" puts a waiting change back. On a licence of the directory's seats, Change
+   team leader and a dismissal go by its administrator's tokens, as directorySignOut fetches them. */
+const TEAM_ARG = (v) => { const t = String(v == null ? "" : v); return /^t-[0-9a-f]{16}$/.test(t) ? t : ""; };
+async function orgLeaderAct(e, shown, key, token) {
+  const R = await refusal(), st = readServiceState(), S = String(shown == null ? "" : shown);
+  if (!S) throw R.refuse(licenceSaid("shown-moved"));
+  shownHolds(R, st, S);
+  let a = null;
+  if (directoryShown(st)) {
+    if (!token) throw R.refuse(licenceSaid("managed"));
+    a = (await directorySignOut(e, R, st, true, token)).answer;
+  } else {
+    if (!adminHere(st)) throw R.refuse(licenceSaid("refused"));
+    a = await key(await licenceClient(), await leadReady(R));
+  }
+  if (!a || a.ok !== true) throw adminNo(R, a);
+  return a;
+}
+answer("studio:licence-lead-make", async (e, person, shown) => guard(async () => {
+  const P = PERSON_ARG(typeof person === "string" ? person : "");
+  await orgLeaderAct(e, shown, (C, open) => C.makeLead(wire.licenceRequest, open, P, Date.now()));
+  return { ok: true };
+}));
+answer("studio:licence-lead-stop", async (e, person, shown) => guard(async () => {
+  const P = PERSON_ARG(typeof person === "string" ? person : "");
+  await orgLeaderAct(e, shown, (C, open) => C.stopLead(wire.licenceRequest, open, P, Date.now()));
+  return { ok: true };
+}));
+answer("studio:licence-org-leader", async (e, team, to, shown, make) => guard(async () => {
+  const id = TEAM_ARG(team), p = to === "-" ? "-" : PERSON_ARG(typeof to === "string" ? to : ""), making = make === true && p !== "-";
+  if (!id || !p) throw (await refusal()).refuse(licenceSaid("refused"));
+  const a = await orgLeaderAct(e, shown,
+    (C, open) => (making ? C.teamLeaderMaking(wire.licenceRequest, open, id, p, Date.now()) : C.teamLeader(wire.licenceRequest, open, id, p, Date.now())),
+    (C, open, ask, now, fresh) => C.teamLeaderByToken(ask, open, id, p, now, fresh));
+  moveReadAt = 0;
+  try { await moveRead(); } catch { /* the book follows at the next read */ }
+  return { ok: true, order: typeof a.order === "string" ? a.order : null };
+}));
+answer("studio:licence-team-dismiss", async (e, team, shown) => guard(async () => {
+  const id = TEAM_ARG(team);
+  if (!id) throw (await refusal()).refuse(licenceSaid("refused"));
+  await orgLeaderAct(e, shown, (C, open) => C.dismissTeamLapse(wire.licenceRequest, open, id, Date.now()),
+    (C, open, ask, now, fresh) => C.dismissTeamLapse(ask, open, id, now, fresh));
+  return { ok: true };
+}));
 /* FIND A PERSON: the licence's people by a word of their name or the start of their address, for anyone who administers it; anyone else is
    answered none and nothing is sent. A refusal is said. */
 answer("studio:licence-seat-find", async (e, q) => guard(async () => {
@@ -7422,6 +7516,32 @@ async function leadTeamsNow() {
   return { teams, more: a.more };
 }
 answer("studio:licence-teams", async () => guard(async () => leadTeamsNow()));
+/* THE ORGANISATION FOR THE ADMINISTRATION TAB (org/teams, org/people), for whoever administers the licence the tab shows, the directory's
+   administrator included: its teams with the frame, and its people, each read whole or answered {reason}, never a list shown short. The
+   frame adds the licence it was read for, how many people one act sends at a time (ORG_PARTS), how many one act may name at most where a
+   directory administrator's sign-in is not kept here (each part then asks the browser), whether it is kept, and the address this Studio
+   typed for a pending co-administrator. Anyone else is answered "refused" and nothing is sent. */
+const ORG_PARTS = Object.freeze({ release: 50, remove: 25, signout: 50 });
+async function orgOpen() {
+  const st = readServiceState();
+  if (!adminHere(st) && !directoryShown(st)) return { st, open: null };
+  return { st, open: await leadOpen() };
+}
+answer("studio:licence-org", async () => guard(async () => {
+  const { st, open } = await orgOpen();
+  if (!open) return { reason: "refused" };
+  const a = await (await licenceClient()).orgTeams(wire.licenceRequest, open, Date.now());
+  if (a.ok !== true) return { reason: a.reason || "unreached" };
+  const kept = signinKeptHere(st), dir = directoryShown(st);
+  return { org: Object.assign({}, a.org, adminSeatsOf(a.org), { licence: adminLicenceOf(st), parts: ORG_PARTS, most: dir && !kept ? ORG_PARTS.signout : null,
+    signinKept: kept }) };
+}));
+answer("studio:licence-people", async () => guard(async () => {
+  const { open } = await orgOpen();
+  if (!open) return { reason: "refused" };
+  const a = await (await licenceClient()).orgPeople(wire.licenceRequest, open, Date.now());
+  return a.ok === true ? { people: a.people } : { reason: a.reason || "unreached" };
+}));
 /* THE OWNER'S CHANGE TEAM LEADER, from the Administration tab's bubble: the page hands over the team's id and the pseudonym of the team leader
    chosen, and the shell signs team/leader. The same press with the team's former leader while the order waits puts it back (Withdraw the
    change), the service's one way to do so. The owner's list is then read at once, so the book holds the end the service names, and the

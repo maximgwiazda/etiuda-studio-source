@@ -70,7 +70,8 @@
  *          never vanish unasked: was "a fourth entry with three windows open takes the place of the least recently used window of
  *          its kind that holds nothing unsaved, never the new card's: still three windows, the new card's typing in place, nothing
  *          to an Undo")
- *   ckw31b Next from a window holding changes leaves them on the Undo bar; ckw31c a closing nobody asked for minimises it
+ *   ckw31b Next from a window holding changes leaves them on the Undo bar; ckw31c a closing nobody asked for minimises it; ckw31d
+ *          stepped back to that card, Undo puts the typing back into its window, a change made in the file meanwhile taken in or said
  *   ckw31  Prev and Next step their own window, or bring forward the window already showing the card stepped to, the other
  *          card window left as it was; a short Esc closes the window in hand and leaves the other
  *   ckw32  a reply typed in the first window of two shaped cards, the second drawn after it, is saved to the first card at its Save
@@ -127,7 +128,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SELF = fileURLToPath(import.meta.url);
 const SCRATCH = path.join(ROOT, "scratch", "card-window");
-const EXPECTED = 80 + 3 + 2 + 17 + 2 + 18 + 12 + 17 + 5 + 7 + 5 + 4 + 11 + 12 + 5 + 5 + 5 + 7 + 4 + 1 + 1 + 1 + 2 + 4;
+const EXPECTED = 80 + 3 + 2 + 17 + 2 + 18 + 12 + 17 + 5 + 7 + 5 + 4 + 11 + 12 + 5 + 5 + 5 + 7 + 4 + 1 + 1 + 1 + 2 + 4 + 1; /* and ckw31d */
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const source = process.env.CARD_WINDOW_APP ? fs.readFileSync(path.resolve(process.env.CARD_WINDOW_APP), "utf8") : undefined;
 
@@ -676,6 +677,34 @@ async function main(argv) {
   const r31b = { id: (E().win.card || {}).id, undo: !!(P.S.undo && P.S.undo.eds), disk: titleOf(A.c1) };
   check(r31b.id === A.c2 && r31b.undo && r31b.disk === disk31b && disk31b !== "Berths, stepped from",
     "ckw31b Next from a window holding changes takes the next card and leaves the changes on the Undo bar, nothing written: " + J(r31b));
+  /* ---- ckw31d: stepped back to the card left with changes, Undo puts the typing back into the window that reopened it from the file;
+     where the file changed meanwhile, the window takes what it left alone and the desk's line says where both changed ---------------- */
+  await press("ed-step", { "data-k": "card", "data-d": -1 });
+  const at31d = (E().win.card || {}).id;
+  await press("card-undo");
+  const w31d = E().win.card || {}, title31d = (w) => ((((w || {}).hold || {}).card || {}).title || {}).en;
+  const r31d = { at: at31d, id: w31d.id, typed: title31d(w31d), wins: E().st.wins.length, disk: titleOf(A.c1) };
+  await press("ed-step", { "data-k": "card", "data-d": 1 });
+  const saved31d = P.S.open.draft.cards.find((c) => c.id === A.c1), was31d = JSON.parse(JSON.stringify(saved31d));
+  saved31d.title = Object.assign({}, saved31d.title, { en: "Berths, changed there" });
+  saved31d.note = Object.assign({}, saved31d.note, { en: "A note made there" });
+  await press("ed-step", { "data-k": "card", "data-d": -1 });
+  await press("card-undo");
+  const w31e = E().win.card || {};
+  const r31e = { id: w31e.id, typed: title31d(w31e), note: (((w31e.hold || {}).card || {}).note || {}).en, clash: get("ceClash")(w31e).length, said: /edw-note/.test(card()) };
+  Object.keys(saved31d).forEach((k) => delete saved31d[k]); Object.assign(saved31d, was31d);
+  /* the reopened window typed in as well: it keeps its own, and the held typing stays on the Undo bar */
+  await press("ed-step", { "data-k": "card", "data-d": 1 });
+  await press("ed-step", { "data-k": "card", "data-d": -1 });
+  keyIn("card", "Berths, typed again"); await get("flush")(); await sleep(0);
+  await press("card-undo");
+  const r31f = { typed: title31d(E().win.card), offer: P.S.undo && P.S.undo.eds ? P.S.undo.eds.map((x) => title31d(x.w)) : null, said: P.S.err };
+  await press("ed-step", { "data-k": "card", "data-d": 1 });
+  check(r31d.at === A.c1 && r31d.id === A.c1 && r31d.typed === "Berths, stepped from" && r31d.wins === 1 && r31d.disk === disk31b
+        && r31e.id === A.c1 && r31e.typed === "Berths, stepped from" && r31e.note === "A note made there" && r31e.clash === 1 && r31e.said
+        && r31f.typed === "Berths, typed again" && J(r31f.offer) === J(["Berths, stepped from"]) && !!r31f.said && titleOf(A.c1) === disk31b,
+    "ckw31d stepped back to the card left with changes, Undo puts the typing back into its window, nothing written; where the file changed"
+    + " meanwhile the window takes what it left alone and says where both changed; where the window holds typing of its own, both are kept: " + J({ r31d, r31e, r31f }));
   P.S.undo = null;
   keyIn("card", "Berths, let go"); await get("flush")(); await sleep(0);
   /* moved: was Show the replies (await-show), which went with the Checks page; Statistics' Show them in Replies lets the card in

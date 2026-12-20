@@ -1448,7 +1448,7 @@ async function signOutPersonByToken(ask, open, person, now, fresh) {
  *  token the provider refuses for good (invalid_grant naming no consent or interaction), or one whose ID token the pin or the claims
  *  refuse, is `dead`: no seal is handed back, and the caller drops it and goes the browser's way. Any other refusal of the scope (consent
  *  or an interaction it asks) is `browser`: the seal kept for the ordinary renewal, and this one act goes the browser's way. */
-async function signOutDirectory(io, provider, open, sealed, person, clock) {
+async function signOutDirectory(io, provider, open, sealed, person, clock, send) {
   if (!sealed || !provider) return { answer: { ok: false, reason: "signin-ask" }, refreshSealed: sealed || "" }; /* plant:signout-kept-only */
   let token = "";
   try { token = String(io.unseal(sealed)); } catch { token = ""; }
@@ -1465,14 +1465,44 @@ async function signOutDirectory(io, provider, open, sealed, person, clock) {
     if (got.ok !== true && got.providerError === "invalid_grant" && !asks) return dead; /* plant:signout-refresh-dead */
     return { answer: { ok: false, reason: "signout-token" }, refreshSealed: sealed, browser: true }; /* plant:signout-refresh-browser */
   }
-  const answer = await signOutPersonByToken(io.ask, open, person, clock(), { provider: provider.id, idToken: got.idToken, accessToken: got.accessToken });
+  const fresh = { provider: provider.id, idToken: got.idToken, accessToken: got.accessToken };
+  const answer = await (send ? send(io.ask, clock(), fresh) : signOutPersonByToken(io.ask, open, person, clock(), fresh));
   trace(io, provider.id, "service", answer.ok === true ? "ok" : answer.reason, traceAnswer(answer), hide.concat([got.idToken, got.accessToken]));
   return { answer, refreshSealed: got.refreshToken ? io.seal(got.refreshToken) || sealed : sealed };
 }
 /** The browser's way, where no refresh token is kept: one sign-in asking the service's scope, its token and seed posted to the route and
- *  nothing of it kept, as keyEndFlow. {answer}. */
-const signOutDirectoryFlow = (io, provider, open, person, clock) => signInFlow(io, provider, open, clock, undefined, true,
-  (ask, o, id, idToken, now, seed, accessToken) => signOutPersonByToken(ask, o, person, now, { provider: id, idToken, accessToken, seed }));
+ *  nothing of it kept, as keyEndFlow. {answer}. With `send` (ask, now, fresh), the tokens go to it in place of one person's sign-out. */
+const signOutDirectoryFlow = (io, provider, open, person, clock, send) => signInFlow(io, provider, open, clock, undefined, true,
+  (ask, o, id, idToken, now, seed, accessToken) => (send ? send(ask, now, { provider: id, idToken, accessToken, seed })
+    : signOutPersonByToken(ask, o, person, now, { provider: id, idToken, accessToken, seed })));
+
+/* SEVERAL PEOPLE AT ONCE (seat/free and person/remove with `persons`, person/signout with `each`): one part of an act of the Administration
+   tab, each person answered on their own. An answer that does not name exactly the persons sent, in the order sent, is "untrusted". */
+const PEOPLE_ACTS = Object.freeze({ release: ["seat/free", "seatFreeManyBytes", 50], remove: ["person/remove", "personRemoveManyBytes", 25],
+  signout: ["person/signout", "personSignoutEachBytes", 50] });
+const PEOPLE_DID = new Set(["done", "already", "kept"]), PEOPLE_WHY = new Set(["owner", "you", "coadmin", "gone"]);
+/** {ok, people: [{person, did, why?}], seats: {held, of} or null, led} or a refusal. `fresh` {provider, idToken, accessToken, seed?} signs
+ *  out by the directory administrator's tokens (signout alone), its refusals said as signOutPersonByToken's. */
+async function peopleAct(ask, open, act, persons, now, fresh) {
+  const a = PEOPLE_ACTS[act], list = Array.isArray(persons) ? persons.map(String) : [];
+  if (!a || !list.length || list.length > a[2] || !list.every((p) => PERSON_RE.test(p)) || new Set(list).size !== list.length
+    || (fresh && (act !== "signout" || !fresh.idToken || !fresh.accessToken))) return { ok: false, reason: "malformed" };
+  const lead = open.public, t = Math.floor(now), each = act === "signout" ? { each: true } : {};
+  let body;
+  if (fresh) {
+    const provider = String(fresh.provider), idToken = String(fresh.idToken), accessToken = String(fresh.accessToken), seed = fresh.seed ? String(fresh.seed) : undefined;
+    const bytes = Q.personSignoutAdminEachBytes(Object.assign({ persons: list, lead, t, provider, tokenHash: await Q.tokenHash(idToken),
+      accessHash: await Q.tokenHash(accessToken), seed }, namedLicence(open)));
+    body = Object.assign({ persons: list, lead, t, provider, idToken, accessToken }, seed ? { seed } : {}, each, { sig: signHex(open, bytes) }, namedLicence(open));
+  } else body = Object.assign({ persons: list, lead, t }, each, { sig: signHex(open, Q[a[1]](Object.assign({ persons: list, lead, t }, namedLicence(open)))) }, namedLicence(open));
+  const r = await call(ask, a[0], body);
+  if (r.ok !== true) return fresh ? Object.assign({}, r, { reason: DIRECTORY_SAID[r.reason] || r.reason }) : r;
+  const people = Array.isArray(r.people) ? r.people : [];
+  if (people.length !== list.length || !people.every((x, i) => x && x.person === list[i] && PEOPLE_DID.has(x.did) && (x.did !== "kept" || PEOPLE_WHY.has(x.why))))
+    return { ok: false, reason: "untrusted" };
+  const seats = r.seats && Number.isSafeInteger(r.seats.held) && Number.isSafeInteger(r.seats.of) ? { held: r.seats.held, of: r.seats.of } : null;
+  return { ok: true, people: people.map((x) => Object.assign({ person: x.person, did: x.did }, x.did === "kept" ? { why: x.why } : {})), seats, led: r.led === true };
+}
 
 /** The owner's teams (team/list), signed by the lead's key: {ok, teams: [{team, label, lead, size, members: [{person, name, address}],
  *  waiting?: {order, to, name, at}}], more} or a refusal. A team of no team id's shape is dropped, a leader or member of no pseudonym's shape
@@ -1499,6 +1529,99 @@ async function teamLeader(ask, open, team, to, now) {
   if (!TEAM_RE.test(String(team)) || !(PERSON_RE.test(String(to)) || to === "-")) return { ok: false, reason: "no-team" }; /* plant:team-leader-client-none */
   const lead = open.public, t = Math.floor(now);
   return call(ask, "team/leader", Object.assign({ team: String(team), to: String(to), lead, t, sig: signHex(open, Q.teamLeaderBytes(Object.assign({ team: String(team), to: String(to), lead, t }, namedLicence(open)))) }, namedLicence(open))); /* plant:team-leader-client */
+}
+
+/* ---- TEAM LEADERS NAMED FROM THE ADMINISTRATION TAB -----------------------------------------------------------------------------
+ * Change team leader with `make` (one who is not a team leader yet is made one by the same order), the directory administrator's Change team
+ * leader by their tokens, and a lapsed change dismissed (team/dismiss) either way. Something that is no team id or no pseudonym sends nothing. */
+async function teamLeaderMaking(ask, open, team, to, now) {
+  if (!TEAM_RE.test(String(team)) || !PERSON_RE.test(String(to))) return { ok: false, reason: "no-team" };
+  const lead = open.public, t = Math.floor(now), f = { team: String(team), to: String(to), lead, t };
+  return call(ask, "team/leader", Object.assign({}, f, { make: true, sig: signHex(open, Q.teamLeaderMakeBytes(Object.assign({}, f, namedLicence(open)))) }, namedLicence(open)));
+}
+/** By the directory administrator's tokens `fresh` {provider, idToken, accessToken, seed?}: `to` a pseudonym or "-", as teamLeader's. */
+async function teamLeaderByToken(ask, open, team, to, now, fresh) {
+  const f = fresh || {};
+  if (!TEAM_RE.test(String(team)) || !(PERSON_RE.test(String(to)) || to === "-") || !f.idToken || !f.accessToken) return { ok: false, reason: "no-team" };
+  const lead = open.public, t = Math.floor(now), provider = String(f.provider), idToken = String(f.idToken), accessToken = String(f.accessToken), seed = f.seed ? String(f.seed) : undefined;
+  const bytes = Q.teamLeaderAdminBytes({ team: String(team), to: String(to), lead, t, provider, tokenHash: await Q.tokenHash(idToken), accessHash: await Q.tokenHash(accessToken), seed });
+  const a = await call(ask, "team/leader", Object.assign({ team: String(team), to: String(to), lead, t, provider, idToken, accessToken }, seed ? { seed } : {}, { sig: signHex(open, bytes) }));
+  return a.ok === true ? a : Object.assign({}, a, { reason: DIRECTORY_SAID[a.reason] || a.reason });
+}
+/** A lapsed change of team leader dismissed: {ok} or a refusal; with `fresh`, by the directory administrator's tokens. */
+async function dismissTeamLapse(ask, open, team, now, fresh) {
+  if (!TEAM_RE.test(String(team))) return { ok: false, reason: "no-team" };
+  const lead = open.public, t = Math.floor(now);
+  if (!fresh) return call(ask, "team/dismiss", Object.assign({ team: String(team), lead, t, sig: signHex(open, Q.teamDismissBytes(Object.assign({ team: String(team), lead, t }, namedLicence(open)))) }, namedLicence(open)));
+  if (!fresh.idToken || !fresh.accessToken) return { ok: false, reason: "no-team" };
+  const provider = String(fresh.provider), idToken = String(fresh.idToken), accessToken = String(fresh.accessToken), seed = fresh.seed ? String(fresh.seed) : undefined;
+  const bytes = Q.teamDismissAdminBytes(Object.assign({ team: String(team), lead, t, provider, tokenHash: await Q.tokenHash(idToken), accessHash: await Q.tokenHash(accessToken), seed }, namedLicence(open)));
+  const a = await call(ask, "team/dismiss", Object.assign({ team: String(team), lead, t, provider, idToken, accessToken }, seed ? { seed } : {}, { sig: signHex(open, bytes) }, namedLicence(open)));
+  return a.ok === true ? a : Object.assign({}, a, { reason: DIRECTORY_SAID[a.reason] || a.reason });
+}
+
+/* ---- THE ORGANISATION, READ FOR THE ADMINISTRATION TAB (org/teams, org/people) ------------------------------------------------
+ * Each read walked page by page until the service gives no `next`: every row kept, or the first refusal, never a list shown short. A read
+ * still giving `next` after ORG_PAGES pages is refused. The service orders each by a key that never changes, so nothing is read again. */
+const ORG_PAGES = 100, ORG_SEATS = new Set(["held", "lapsed", "released", "none"]), ORG_AS = new Set(["owner", "coadmin", "directory"]);
+/** One page of org/teams or org/people, signed by the lead's key with the licence named: the service's answer, or a refusal. */
+async function orgPage(ask, open, route, page, now) {
+  const lead = open.public, t = Math.floor(now), bytes = route === "org/teams" ? Q.orgTeamsBytes : Q.orgPeopleBytes;
+  return call(ask, route, Object.assign({ lead, page, t, sig: signHex(open, bytes(Object.assign({ lead, page, t }, namedLicence(open)))) }, namedLicence(open)), LIST_ANSWER_MAX);
+}
+async function orgPages(ask, open, route, now) {
+  const began = Date.now();
+  let calls = 0, page = "";
+  const pages = [];
+  for (let n = 0; n < ORG_PAGES; n++) {
+    /* Each call's t a step later than the last, so no two pages are the same signed bytes. */
+    const a = await orgPage(ask, open, route, page, now + (Date.now() - began) + calls++);
+    if (a.ok !== true) return a;
+    pages.push(a);
+    if (a.next === undefined) return { ok: true, pages };
+    if (!CURSOR_RE.test(String(a.next))) return { ok: false, reason: "untrusted" };
+    page = a.next;
+  }
+  return { ok: false, reason: "untrusted" };
+}
+const orgDay = (v) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
+const orgPerson = (v) => (PERSON_RE.test(String(v)) ? String(v) : null);
+const orgTime = (v) => (Number.isSafeInteger(v) && v > 0 ? v : null);
+/** The organisation's teams and its frame (org/teams): {ok, org: {as, you, owner, counts, window, leaders, orgDesks, coadmins, lapsed,
+ *  transfer, notes, noOwner, teams: [{team, name, lead, since, size, waiting?, lapsed?}]}} or a refusal. What is not of its shape is dropped
+ *  or none; a waiting change is kept only whole. */
+async function orgTeams(ask, open, now) {
+  const r = await orgPages(ask, open, "org/teams", now);
+  if (r.ok !== true) return r;
+  const a = r.pages[0];
+  if (!ORG_AS.has(a.as)) return { ok: false, reason: "untrusted" };
+  const seen = new Set(), teams = [];
+  for (const x of r.pages.flatMap((p) => (Array.isArray(p.teams) ? p.teams : []))) {
+    if (!x || !TEAM_RE.test(String(x.team)) || seen.has(x.team)) continue;
+    seen.add(x.team);
+    const w = x.waiting, l = x.lapsed;
+    teams.push(Object.assign({ team: x.team, name: textOr(x.name, 128), lead: orgPerson(x.lead), since: orgTime(x.since), size: count(x.size) },
+      w && HANDLE_RE.test(String(w.order)) && PERSON_RE.test(String(w.to)) ? { waiting: { order: w.order, to: w.to, name: textOr(w.name, 128), at: count(w.at) } } : {},
+      !w && l && typeof l === "object" ? { lapsed: { to: orgPerson(l.to), name: textOr(l.name, 128), at: count(l.at) } } : {}));
+  }
+  const admins = adminsOf(a, orgDay);
+  const counts = a.counts && Number.isSafeInteger(a.counts.held) && Number.isSafeInteger(a.counts.of) ? { held: a.counts.held, of: a.counts.of } : null;
+  return { ok: true, org: { as: a.as, you: orgPerson(a.you), owner: orgPerson(a.owner), counts, window: Number.isSafeInteger(a.window) && a.window > 0 ? a.window : null,
+    leaders: (Array.isArray(a.leaders) ? a.leaders : []).filter((p) => PERSON_RE.test(String(p))), orgDesks: a.orgDesks === true,
+    coadmins: admins.coadmins || [], lapsed: admins.lapsed || [], transfer: admins.transfer || null, notes: admins.notes || [], noOwner: admins.noOwner === true, teams } };
+}
+/** The organisation's people (org/people): {ok, people: [{person, name, address, seat, proved, teams}]} or a refusal; each person once. */
+async function orgPeople(ask, open, now) {
+  const r = await orgPages(ask, open, "org/people", now);
+  if (r.ok !== true) return r;
+  const seen = new Set(), people = [];
+  for (const x of r.pages.flatMap((p) => (Array.isArray(p.people) ? p.people : []))) {
+    if (!x || !PERSON_RE.test(String(x.person)) || seen.has(x.person) || !ORG_SEATS.has(x.seat)) continue;
+    seen.add(x.person);
+    people.push({ person: x.person, name: textOr(x.name, 128), address: textOr(x.address, 254), seat: x.seat, proved: orgDay(x.proved),
+      teams: [...new Set((Array.isArray(x.teams) ? x.teams : []).filter((t) => TEAM_RE.test(String(t))))] });
+  }
+  return { ok: true, people };
 }
 
 /* BY ADDRESS, OR FROM THE LICENCE'S PEOPLE, NEVER BY A CODE ON A SCREEN (board 1017; agreed, for a lead
@@ -1920,4 +2043,5 @@ export { signinTurned, quietCheck, take, planFor, grantHeld, CHECK_MS, RETRY_MS,
   setSigninPolicy, pinnedProviders, pinRefuses, whoOf, serviceScopeOf, ACCESS_MAX,
   PICTURE_SCOPE, PICTURE_OFF_MS, PICTURE_MAX, accountOf, accountKept, pictureRefused, pictureTokenOf, pictureType, pictureFetch,
   PLATFORM, keysList, keyEnd, keysEndOthers, keyEndFlow, administersOf, cancelTransfer, dismissLapse, withdrawCoadmin,
-  seatFind, addCoadmin, removeCoadmin, transferOwner, takeOwnership, removePerson, signOutPerson, signOutPersonByToken, signOutDirectory, signOutDirectoryFlow };
+  seatFind, addCoadmin, removeCoadmin, transferOwner, takeOwnership, removePerson, signOutPerson, signOutPersonByToken, signOutDirectory, signOutDirectoryFlow,
+  orgTeams, orgPeople, peopleAct, teamLeaderMaking, teamLeaderByToken, dismissTeamLapse };

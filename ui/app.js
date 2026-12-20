@@ -7956,7 +7956,8 @@
   }
 
   /** A window state into the host: its entry's own window, opened beside the others (edSlot), or the one already showing that entry
-   *  coming forward as it is. */
+   *  coming forward as it is. A held state with typing takes over that window where the window holds none of its own (reopened from the
+   *  file meanwhile); where it does, the window comes forward and the answer is "busy", the held state left to its caller. */
   function edOpenTag(w) {
     const e = edsMake();
     if (!e || !w) return false;
@@ -7964,19 +7965,27 @@
     if (kind === "card" && !w.id) { S.sel = null; ceSelWas = null; }   /* a new card's window (and its Undo) lets the card in hand go */
     if (!e.st.wins.length || e.st.rest) edKeepDeskFocus();
     const way = edWayIn();
-    let key = edKeyOf(kind, w.id);
+    let key = edKeyOf(kind, w.id), busy = false;
     if (!key) {
       key = edSlot(kind);
       e.win[key] = w;
       edDrawn[key] = null;
+    } else if (e.win[key] !== w && w.id && edStaged(w)) {
+      busy = edStaged(e.win[key]);
+      if (!busy) {
+        /* what changed in the file since the typing began is taken in where the typing left it alone; where both changed, the desk's line says so */
+        e.win[key] = w;
+        edDrawn[key] = null;
+        if (w.hold) ceRebase(w); else if (w.staged && w.base) tagWinRebase(w);
+      }
     }
-    if (way) w.wayIn = way;
+    if (way && !busy) w.wayIn = way;
     EDS.open(e.st, key, id);
     S.err = null;
     edBind();
     paint();
     if (edRec(edsHere(), key)) edFocus(key);
-    return true;
+    return busy ? "busy" : true;
   }
   /** A Jump on an intent or a category: its window opens (or comes forward) over the table of its kind, on the language the finding is
    *  about, and the field it names is the one focused. The window's language is its own, so the toolbar's stays where it was. */
@@ -8218,7 +8227,9 @@
   function edUndo() {
     const list = S.undo && S.undo.eds ? S.undo.eds : [];
     S.undo = null;
-    list.forEach((x) => edOpenTag(x.w));
+    /* one whose entry's window holds typing of its own stays on offer, so neither is lost */
+    const left = list.filter((x) => edOpenTag(x.w) === "busy");
+    if (left.length) { edKeepUndo(left); S.err = T("An editor of this catalog has unsaved changes. Save or cancel them first."); paint(); }
     if (!list.length) paint();
   }
   /** The keys of the windows in a catalog's tab that hold a new entry's typing: the tab on screen's from the host, another's from its

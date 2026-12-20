@@ -158,6 +158,17 @@ contextBridge.exposeInMainWorld("STUDIO", {
   licencePersonRemove: (person, shown) => ipcRenderer.invoke("studio:licence-person-remove", person, shown),
   licencePersonSignout: (person, shown) => ipcRenderer.invoke("studio:licence-person-signout", person, shown),
   licenceTeamLeader: (team, to) => ipcRenderer.invoke("studio:licence-team-leader", team, to),
+  /* The organisation for the Administration tab: its teams with the frame, and its people, each {org} or {people}, else {reason}. */
+  licenceOrg: () => ipcRenderer.invoke("studio:licence-org"),
+  licencePeople: () => ipcRenderer.invoke("studio:licence-people"),
+  /* One part of an act on several people ("release", "remove", "signout") of the licence shown: {people, counts, reread}, {unknown}, or a refusal. */
+  licencePeopleAct: (act, persons, licence) => ipcRenderer.invoke("studio:licence-people-act", act, persons, licence),
+  /* Team leaders, each on the licence shown: made, removed, a team's leader changed ("-" puts a waiting change back; `make` true where the page
+     says `to` is not a team leader yet), a lapsed change dismissed. */
+  licenceLeadMake: (person, licence) => ipcRenderer.invoke("studio:licence-lead-make", person, licence),
+  licenceLeadStop: (person, licence) => ipcRenderer.invoke("studio:licence-lead-stop", person, licence),
+  licenceOrgLeader: (team, to, licence, make) => ipcRenderer.invoke("studio:licence-org-leader", team, to, licence, make),
+  licenceTeamLapseDismiss: (team, licence) => ipcRenderer.invoke("studio:licence-team-dismiss", team, licence),
   /* The computers this account is signed in on (Account's Signed in on), and another one signed out after a fresh sign-in. */
   licenceKeys: () => ipcRenderer.invoke("studio:licence-keys"),
   licenceKeyEnd: (key) => ipcRenderer.invoke("studio:licence-key-end", key),

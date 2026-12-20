@@ -38,13 +38,23 @@ function stamped(doc, version) {
   return Object.assign({}, doc, { format: SAVED_FORMAT, writtenBy: String(version == null ? studioVersion() : version) });
 }
 
-/** studio.json as read: {doc, newer}. A newer file reads as {} with `newer` saying why. */
+/** studio.json as read: {doc, newer, unread}. A newer file reads as {} with `newer` saying why; one that stands there and does not read,
+ *  held or not parsing, reads as {} with `unread`. */
 function readSaved(file) {
   let doc;
-  try { doc = JSON.parse(fs.readFileSync(file, "utf8").replace(/^﻿/, "")); } catch { return { doc: {}, newer: null }; }
+  try { doc = JSON.parse(fs.readFileSync(file, "utf8").replace(/^﻿/, "")); }
+  catch (e) { return { doc: {}, newer: null, unread: !(e && e.code === "ENOENT") }; }
   const newer = savedNewer(doc);
   if (newer) return { doc: {}, newer }; /* plant:u2-store-read */
   return { doc: doc && typeof doc === "object" && !Array.isArray(doc) ? doc : {}, newer: null };
+}
+
+/** studio.json for a step that must take all of it: its doc; null where there is none, or a newer Studio wrote it, which is never changed;
+ *  and a throw where a file stands there that does not read, so the step stops rather than leave what that file holds behind. */
+function readWhole(file) {
+  const r = readSaved(file);
+  if (r.unread) throw new Error("Studio's saved data do not read");
+  return r.newer || !fs.existsSync(file) ? null : r.doc;
 }
 
 /** Writes `next` to `file` with `write(file, text)`, stamped; false, and nothing written, where the file there now was
@@ -70,5 +80,5 @@ function newerLine(newer) {
   return s.frame.split("{VERSION}").join(String(s.vars.VERSION || ""));
 }
 
-module.exports = { SAVED_FORMAT, studioVersion, savedNewer, stamped, readSaved, writeSaved, newerSaid, newerLine,
+module.exports = { SAVED_FORMAT, studioVersion, savedNewer, stamped, readSaved, readWhole, writeSaved, newerSaid, newerLine,
   NEWER_SAID, NEWER_SAID_BARE };

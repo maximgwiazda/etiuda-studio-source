@@ -111,6 +111,9 @@ const DOMAINS = Object.freeze({
   teamMoveAdmin: "etiuda-licence-team-move-admin",
   teamLeader: "etiuda-licence-team-leader",
   teamLeaderAdmin: "etiuda-licence-team-leader-admin",
+  teamLeaderMake: "etiuda-licence-team-leader-make",
+  teamDismiss: "etiuda-licence-team-dismiss",
+  teamDismissAdmin: "etiuda-licence-team-dismiss-admin",
   moveTeam: "etiuda-licence-move-team",
   /* The new team leader's Studio saying it has taken a whole team's handed-up catalog in, so no further desk is asked for it. */
   moveTaken: "etiuda-licence-move-taken",
@@ -136,6 +139,13 @@ const DOMAINS = Object.freeze({
   personRemove: "etiuda-licence-person-remove",
   /* A co-administrator taking the ownership of a licence whose owner was erased. */
   ownerTake: "etiuda-licence-owner-take",
+  /* An administrator reading the organisation a page at a time: its teams with who holds each role, and its people with every team of theirs. */
+  orgTeams: "etiuda-licence-org-teams",
+  orgPeople: "etiuda-licence-org-people",
+  seatFreeMany: "etiuda-licence-seat-free-many",
+  personRemoveMany: "etiuda-licence-person-remove-many",
+  personSignoutEach: "etiuda-licence-person-signout-each",
+  personSignoutAdminEach: "etiuda-licence-person-signout-admin-each",
 });
 
 const enc = new TextEncoder();
@@ -206,7 +216,11 @@ const personWithdrawAdminBytes = ({ person, team, lead, t, provider, tokenHash, 
 const personSignoutBytes = ({ persons, lead, t, licence }) => lines(DOMAINS.personSignout, [persons.length].concat(persons, [lead, t], licenceLine(licence)));
 const personSignoutAdminBytes = ({ persons, lead, t, provider, tokenHash, accessHash, seed, licence }) => lines(DOMAINS.personSignoutAdmin,
   [persons.length].concat(persons, [lead, t, provider, tokenHash, accessHash], seedLine(seed), licenceLine(licence)));
-export { personSignoutBytes, personSignoutAdminBytes };
+/* The same, each person answered on their own (person/signout with `each`): under domains of their own, so neither signature is the other's. */
+const personSignoutEachBytes = ({ persons, lead, t, licence }) => lines(DOMAINS.personSignoutEach, [persons.length].concat(persons, [lead, t], licenceLine(licence)));
+const personSignoutAdminEachBytes = ({ persons, lead, t, provider, tokenHash, accessHash, seed, licence }) => lines(DOMAINS.personSignoutAdminEach,
+  [persons.length].concat(persons, [lead, t, provider, tokenHash, accessHash], seedLine(seed), licenceLine(licence)));
+export { personSignoutBytes, personSignoutAdminBytes, personSignoutEachBytes, personSignoutAdminEachBytes };
 /** A lead setting the doors of the relay teams it leads (board 980, the door-finding; the yeses):
  *  the lead, t, the number of doors, then each door's team id, relay team id, relay address, the lead key's id and the lead's box,
  *  one a line, the doors in the order of their team ids, so the same set is the same bytes whatever order it was sent in. Then, where it
@@ -270,6 +284,13 @@ const teamMoveAdminBytes = ({ team, to, target, persons, lead, t, provider, toke
 const teamLeaderBytes = ({ team, to, target, lead, t, licence }) => lines(DOMAINS.teamLeader, ([team, to, target || "-", lead, t]).concat(licenceLine(licence)));
 const teamLeaderAdminBytes = ({ team, to, target, lead, t, provider, tokenHash, accessHash, seed }) => lines(DOMAINS.teamLeaderAdmin,
   [team, to, target || "-", lead, t, provider, tokenHash, accessHash].concat(seedLine(seed)));
+/* Change team leader to someone made a team leader by the same act (team/leader with `make`), the same fields under a line of its own. */
+const teamLeaderMakeBytes = ({ team, to, target, lead, t, licence }) => lines(DOMAINS.teamLeaderMake, ([team, to, target || "-", lead, t]).concat(licenceLine(licence)));
+/* A lapsed change of team leader dismissed (team/dismiss): the team, the key, t; with the directory administrator's tokens, then the provider,
+   both tokens' hashes and the seed. Either names its licence last. */
+const teamDismissBytes = ({ team, lead, t, licence }) => lines(DOMAINS.teamDismiss, ([team, lead, t]).concat(licenceLine(licence)));
+const teamDismissAdminBytes = ({ team, lead, t, provider, tokenHash, accessHash, seed, licence }) => lines(DOMAINS.teamDismissAdmin,
+  [team, lead, t, provider, tokenHash, accessHash].concat(seedLine(seed), licenceLine(licence)));
 /** A team leader's Studio naming its own team `team` as the one a move order (its id, 32 hex) brings members to: the order, the team, the
  *  lead, t. Signed by the lead. */
 const moveTeamBytes = ({ order, team, lead, t, licence }) => lines(DOMAINS.moveTeam, ([order, team, lead, t]).concat(licenceLine(licence)));
@@ -431,6 +452,14 @@ const lapseDismissBytes = ({ lapse, lead, t, licence }) => lines(DOMAINS.lapseDi
 const seatListFindBytes = ({ q, lead, t, licence }) => lines(DOMAINS.seatListFind, ([q, lead, t]).concat(licenceLine(licence)));
 /* The owner or a co-administrator removing a person from the licence, by the pseudonym seat/list gives. */
 const personRemoveBytes = ({ person, lead, t, licence }) => lines(DOMAINS.personRemove, ([person, lead, t]).concat(licenceLine(licence)));
+/* An administrator reading the organisation (org/teams, org/people): the lead, the page ("" for the first, then the cursor the last page
+   gave) and t. */
+const orgTeamsBytes = ({ lead, page, t, licence }) => lines(DOMAINS.orgTeams, ([lead, page, t]).concat(licenceLine(licence)));
+const orgPeopleBytes = ({ lead, page, t, licence }) => lines(DOMAINS.orgPeople, ([lead, page, t]).concat(licenceLine(licence)));
+/* The owner or a co-administrator releasing or removing several people (seat/free, person/remove with `persons`): their number, each
+   pseudonym in the order sent, the lead and t. */
+const seatFreeManyBytes = ({ persons, lead, t, licence }) => lines(DOMAINS.seatFreeMany, [persons.length].concat(persons, [lead, t], licenceLine(licence)));
+const personRemoveManyBytes = ({ persons, lead, t, licence }) => lines(DOMAINS.personRemoveMany, [persons.length].concat(persons, [lead, t], licenceLine(licence)));
 /* A co-administrator taking the ownership of a licence whose owner was erased (owner/take): the lead and t. */
 const ownerTakeBytes = ({ lead, t, licence }) => lines(DOMAINS.ownerTake, ([lead, t]).concat(licenceLine(licence)));
 /** The vendor asking for an organisation as admits keeps it, keyed (stage H): the provider's id, the organisation's own value
@@ -450,6 +479,6 @@ const signinNonce = (lead, seed) => hashLine(HASH_LINES.nonce, String(lead) + "\
 
 export { DOMAINS, HASH_LINES, CROCKFORD, checkBytes,
   grantFetchBytes, signinBytes, seatDeskBytes, signinDeskBytes, signoutDeskBytes, personListBytes, personSearchBytes, personSearchAdminBytes, personAdmitBytes, personWithdrawBytes, personWithdrawAdminBytes, doorSetBytes, leadMakeBytes, leadStopBytes, licenceSetBytes, licenceAdminBytes, signinManagedBytes, signinDeskManagedBytes, signinRenewManagedBytes, licenceAdminManagedBytes, signinDeskPooledBytes, signinDeskManagedPooledBytes, personEraseBytes, storeGrantBytes, storeEndBytes, storeStudioBytes, storeKeysBytes, teamKeyBytes, askBytes, askBackBytes, askRefuseBytes, inviteBytes, inviteWithdrawBytes, inviteWithdrawHandleBytes, personAdmitAskBytes, personAdmitPersonBytes, leadKeyId, seatCertBytes, seatDoorsBytes, seatFreeBytes, seatStayBytes, signinRenewBytes, keysListBytes, keysEndBytes, seatListBytes, adminOrgBytes, adminAddressBytes, adminKeepBytes, signinNonce, tokenHash, orgHash,
-  teamMoveBytes, teamMoveAdminBytes, teamLeaderBytes, teamLeaderAdminBytes, moveTeamBytes, moveTakenBytes, moveStateBytes, teamListBytes, teamEndBytes, teamMineBytes, teamTakeBytes,
-  coadminAddBytes, coadminAddAddressBytes, coadminRemoveBytes, coadminRemoveHandleBytes, ownerTransferBytes, ownerTransferCancelBytes, lapseDismissBytes, seatListFindBytes, personRemoveBytes, ownerTakeBytes,
+  teamMoveBytes, teamMoveAdminBytes, teamLeaderBytes, teamLeaderAdminBytes, teamLeaderMakeBytes, teamDismissBytes, teamDismissAdminBytes, moveTeamBytes, moveTakenBytes, moveStateBytes, teamListBytes, teamEndBytes, teamMineBytes, teamTakeBytes,
+  coadminAddBytes, coadminAddAddressBytes, coadminRemoveBytes, coadminRemoveHandleBytes, ownerTransferBytes, ownerTransferCancelBytes, lapseDismissBytes, seatListFindBytes, personRemoveBytes, ownerTakeBytes, orgTeamsBytes, orgPeopleBytes, seatFreeManyBytes, personRemoveManyBytes,
   licenceLine, sha256Hex, hashLine, toHex };

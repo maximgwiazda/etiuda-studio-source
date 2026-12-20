@@ -65,7 +65,8 @@
  *        computer taken off the account's list and signed in again sends its whole place again; le39 one newly on the list tells the relay its
  *        whole place is there only once it is
  *   lp14 the key's generation is kept with the key though a team beside it did not land; lp15 at rest, a look under way opens nothing
- *   kw1  the move itself, stopped part way and undone; kw2 every name the shell keeps is the account's or said not to be
+ *   kw1  the move itself, stopped part way and undone; kw2 every name the shell keeps is the account's or said not to be; kw3 a settings
+ *        file held or not parsing stops the move with nothing moved
  *   le14 (moved: was a question asked first) off line with a change not on the account: Sign out asks nothing, signs out and the work is set aside
  *   lc5  (moved: was "... and those it holds are gone") signed out off line: started again, every file of every catalog as it was
  *   lc8  another account on the same Windows login: the first account's catalogs are not listed, do not open, stay as they were and never
@@ -150,7 +151,7 @@ const SELF = fileURLToPath(import.meta.url);
 const nodeRequire = createRequire(import.meta.url);
 const NL = "\n";
 const ONLY = process.env.LEAD_STORE_ONLY || "";
-const EXPECTED = 192; /* 58 (lp12 among them), plus the catalogs' eleven checks (lc1 to lc16 but lc4 and lc10 to lc13), the travel's own nine (lt1 to lt9) and their twenty-seven plants, what a sign-out sets aside (le20 to le30, kw1, kw2), and their plants, a return to the account's list (le38) with its two plants, and the word that the whole place is there (le39) with its three, and every place taken from (le40) with its two */
+const EXPECTED = 193; /* 58 (lp12 among them), plus the catalogs' eleven checks (lc1 to lc16 but lc4 and lc10 to lc13), the travel's own nine (lt1 to lt9) and their twenty-seven plants, what a sign-out sets aside (le20 to le30, kw1 to kw3), and their plants, a return to the account's list (le38) with its two plants, and the word that the whole place is there (le39) with its three, and every place taken from (le40) with its two */
 /* This computer's system, as a sign-in names it to the service. */
 const SYSTEM_HERE = { win32: "windows", darwin: "mac", linux: "linux" }[process.platform] || "";
 const HOUR = 3600000, DAY = 24 * HOUR;
@@ -1503,6 +1504,35 @@ function keptWorkChecks() {
   check(undone && resumed && stopped && back, "kw1 one account's work changes places with another's whole: a file that will not move puts everything back with nobody signed in, a stop part way is finished at the "
     + "next start, its rows in Studio's settings included, and the first account's comes back as it was: " + short({ undone, resumed, stopped, back }));
 }
+/* kw3: a sign-out's move that meets Studio's settings file standing and not reading, held by another program or not parsing, stops with
+   nothing moved: the rows that file holds (the open tabs, the catalogs pointed at) are never left behind for the next account. The shell reads
+   it for the move through src/saved-format.cjs readWhole. */
+function unreadSettingsCheck() {
+  const Saved = nodeRequire("../src/saved-format.cjs"), P1 = "3".repeat(32);
+  const wired = /read: \(\) => Saved\.readWhole\(at\)/.test(fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8"));
+  const read = (f) => { try { return fs.readFileSync(f, "utf8"); } catch { return null; } };
+  const readFile = fs.readFileSync, got = {};
+  for (const how of ["held", "broken"]) {
+    const ud = path.join(LAB, "kw3-" + how + "-" + hex(3)), at = (...n) => path.join(ud, ...n);
+    fs.mkdirSync(at("relay"), { recursive: true });
+    const files = { "signing-key.json": "k1", "teams.json": "t1", "relay/a.json": "m1", "work-owner.json": JSON.stringify({ person: P1 }),
+      "studio.json": how === "broken" ? "{\"tabs\":{\"open\":[\"far\"]},\"placed\":{\"c1\":\"far\"}" : JSON.stringify({ tabs: { open: ["far"] }, placed: { c1: "far" } }) };
+    for (const n of Object.keys(files)) fs.writeFileSync(at(n), files[n]);
+    Kept.moveAtNextStart(ud, P1, "");
+    if (how === "held") fs.readFileSync = function (f, ...rest) { if (path.resolve(String(f)) === at("studio.json")) throw Object.assign(new Error("held"), { code: "EBUSY" }); return readFile.call(fs, f, ...rest); };
+    let moved;
+    try {
+      moved = Kept.workMover({ ud, names: (n) => ["teams.json", "relay"].indexOf(n) >= 0 || /^signing-key.*\.json$/.test(n), fields: ["tabs", "placed"],
+        state: ["licence-service.json"], read: () => Saved.readWhole(at("studio.json")),
+        write: (d) => fs.writeFileSync(at("studio.json"), JSON.stringify(d)) }).settle();
+    } catch (e) { moved = "threw " + (e && e.message); }
+    finally { fs.readFileSync = readFile; }
+    got[how] = moved === false && Object.keys(files).every((n) => read(at(n)) === files[n]) && !fs.existsSync(at("kept-work", P1, "work-owner.json"))
+      && !fs.existsSync(at("kept-work", P1, Kept.FIELDS_NAME)) ? true : { moved, left: Object.keys(files).filter((n) => read(at(n)) !== files[n]) };
+  }
+  check(wired && got.held === true && got.broken === true, "kw3 a sign-out's move that meets Studio's settings file held or not parsing stops with nothing moved, so what that file holds "
+    + "is never left behind for the next account: " + short({ wired, got }));
+}
 /* kw2: every file the shell names in Studio's own folder, and every row it puts into studio.json by name, is either the account's, and so set
    aside, or on this list of what is not: a name added to neither is a name a sign-out would leave for the next person. */
 function workListCheck() {
@@ -2649,6 +2679,7 @@ async function main() {
     if (only("lp14", "lp15")) await genAndRestChecks();
     if (only("kw1")) keptWorkChecks();
     if (only("kw2")) workListCheck();
+    if (only("kw3")) unreadSettingsCheck();
     if (only("lp8")) await policyChecks();
     if (only("ls1", "ls2", "ls3", "ls4")) await serviceChecks();
     if (only("le1", "le2", "lc1", "lc2", "le3", "le4", "le6", "le7", "le8", "lc6", "le9", "le11", "lc3", "lc7", "le12", "le13", "le14", "lc5", "lc8", "lc15", "lc9", "lc14", "le15", "le16", "le17", "le18", "lc16")) await computers();

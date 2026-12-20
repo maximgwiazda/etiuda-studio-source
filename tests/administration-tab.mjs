@@ -170,7 +170,7 @@ function check(ok, line, detail) {
 }
 const W = (ms) => new Promise((r) => setTimeout(r, ms));
 /* The legs that run in node alone, with no browser. */
-const NODE_LEGS = new Set(["ad10", "ad19", "ad20", "ad30", "ad31", "ad32", "ad41", "ad43", "ad44", "ad46", "ad49"]);
+const NODE_LEGS = new Set(["ad10", "ad19", "ad20", "ad30", "ad31", "ad32", "ad41", "ad43", "ad44", "ad46", "ad49", "ad60", "ad61"]);
 
 /* THE LICENCE: Olga owns it and leads a team herself; Ada and Ben lead teams; Cleo and Dan lead none; Eve's seat is not proved and Finn was
    not named by the owner, so neither may be given a team. Each seat in the shape src/licence-client.mjs seatList hands the page. */
@@ -2125,6 +2125,66 @@ Object.assign(LEGS, {
   },
 });
 
+/* TEAM LEADERS THROUGH THE SHELL (ad61): a team's leader chosen goes with `make` only where the page says they lead no team yet, a change put
+   back without; on a licence no longer shown nothing is sent for any of the four. */
+Object.assign(LEGS, {
+  async ad61() {
+    const res = (status, body) => ({ status, bytes: Buffer.from(JSON.stringify(body)) }), TEAM = "t-" + "1".repeat(16), ORDER = "ab".repeat(16);
+    const out = await orgShell(async (ask, O, put) => {
+      put({});
+      O.ask = async (route, bytes) => { const b = JSON.parse(Buffer.from(bytes).toString("utf8")); O.sent.push(route + (b.make === true ? ":make" : ""));
+        return res(200, { ok: true, order: route === "team/leader" ? ORDER : undefined, moved: 1, desks: 0 }); };
+      const run = async (ch, ...a) => { O.sent = []; const r = await ask(ch, ...a); return { r, sent: O.sent.join() }; };
+      return { chose: await run("studio:licence-org-leader", TEAM, P("33"), REF("1a"), true), leader: await run("studio:licence-org-leader", TEAM, P("33"), REF("1a")),
+        backMake: await run("studio:licence-org-leader", TEAM, "-", REF("1a"), true), back: await run("studio:licence-org-leader", TEAM, "-", REF("1a")),
+        made: await run("studio:licence-lead-make", P("33"), REF("1a")), stopped: await run("studio:licence-lead-stop", P("33"), REF("1a")),
+        dismissed: await run("studio:licence-team-dismiss", TEAM, REF("1a")),
+        moved: [await run("studio:licence-org-leader", TEAM, P("33"), REF("2b"), true), await run("studio:licence-lead-make", P("33"), REF("2b")),
+          await run("studio:licence-lead-stop", P("33"), REF("2b")), await run("studio:licence-team-dismiss", TEAM, REF("2b"))] };
+    });
+    const f = { chose: out.chose.r.order === ORDER && out.chose.sent === "team/leader:make", leader: out.leader.r.order === ORDER && out.leader.sent === "team/leader",
+      back: !out.back.r.error && out.back.sent === "team/leader" && out.backMake.sent === "team/leader",
+      made: !out.made.r.error && out.made.sent === "lead/make", stopped: !out.stopped.r.error && out.stopped.sent === "lead/stop",
+      dismissed: !out.dismissed.r.error && out.dismissed.sent === "team/dismiss", moved: out.moved.every((x) => !!x.r.error && x.sent === "") };
+    check(Object.values(f).every(Boolean), "ad61 through the shell, a team's leader chosen goes with make only where the page says they lead no team yet, and a change"
+      + " put back without; made, removed and dismissed each"
+      + " send their one request; on a licence no longer shown none of the four sends anything", { f, out });
+  },
+});
+
+/* THE ORGANISATION'S READS THROUGH THE SHELL (ad60): a page of org/people refused gives the page a refusal, never the people read before it. */
+Object.assign(LEGS, {
+  async ad60() {
+    const res = (status, body) => ({ status, bytes: Buffer.from(JSON.stringify(body)) });
+    const row = (n) => ({ person: P(n), name: "Person " + n, address: "p" + n + "@example.test", seat: "held", proved: "2026-12-01", teams: [] });
+    const out = await orgShell(async (ask, O, put) => {
+      put({});
+      const pages = (second) => { O.sent = []; O.ask = async (route, bytes) => { const b = JSON.parse(Buffer.from(bytes).toString("utf8")); O.sent.push(route + ":" + (b.page ? "next" : "first"));
+        return b.page ? second : res(200, { ok: true, people: [row("11")], next: "c2Vjb25kLXBhZ2UtY3Vyc29yLXRlc3Q" }); }; };
+      pages(res(503, { ok: false, reason: "unavailable" }));
+      const short = await ask("studio:licence-people"), shortSent = O.sent.slice();
+      pages(res(200, { ok: true, people: [row("22")] }));
+      const whole = await ask("studio:licence-people"), wholeSent = O.sent.slice();
+      /* An act on several: on the licence shown, a first part with no answer sent once more; on another, nothing sent. */
+      let n = 0;
+      O.sent = []; O.ask = async (route, bytes) => { O.sent.push(route + ":" + JSON.parse(Buffer.from(bytes).toString("utf8")).persons.length);
+        if (++n === 1) throw new Error("cut"); return res(200, { ok: true, people: [{ person: P("33"), did: "done" }], seats: { held: 1, of: 2 } }); };
+      const acted = await ask("studio:licence-people-act", "release", [P("33")], REF("1a")), actedSent = O.sent.slice();
+      O.sent = [];
+      const moved = await ask("studio:licence-people-act", "release", [P("33")], REF("2b")), movedSent = O.sent.slice();
+      return { short, shortSent, whole, wholeSent, acted, actedSent, moved, movedSent };
+    });
+    const f = { short: !!out.short && out.short.reason === "unavailable" && !("people" in out.short) && out.shortSent.join() === "org/people:first,org/people:next",
+      whole: !!out.whole && Array.isArray(out.whole.people) && out.whole.people.map((p) => p.person).join() === [P("11"), P("22")].join() && out.wholeSent.length === 2,
+      /* Sent twice, so read again whatever the answer says: the first send may have released a team leader the repeat answers "already". */
+      acted: !!out.acted && JSON.stringify([out.acted.people, out.acted.counts, out.acted.reread]) === JSON.stringify([[{ person: P("33"), did: "done" }], { held: 1, of: 2 }, true])
+        && out.actedSent.join() === "seat/free:1,seat/free:1",
+      moved: !!out.moved && !!out.moved.error && !("people" in out.moved) && out.movedSent.length === 0 };
+    check(Object.values(f).every(Boolean), "ad60 through the shell, a page of org/people refused gives the page that refusal and none of the people read before it; read whole, every page's people;"
+      + " an act on several with no answer is sent once more and then reads the lists again, and on a licence no longer shown sends nothing", { f, out });
+  },
+});
+
 /* SIGN OUT EVERYWHERE THROUGH THE SHELL ITSELF (ad42, ad43): shell/main.js under a stand-in Electron, as tests/sign-in.mjs loads it, from a
    scratch copy of the tree whose src/licence-client.mjs takes the directory's two ways, the person's key way, the provider and seat/list
    from this file (globalThis.__adDirectory) and is the real client in all else. No window and no network: Electron's net records and refuses. */
@@ -2135,9 +2195,9 @@ const SECRET = { seal: Buffer.from("rt-kept-here").toString("base64"), rotated: 
   id: "eyJ0eXAiOiJKV1QifQ.id-token-held", access: "access-token-held-" + "4d".repeat(8) };
 /* Each sentence as the shell's table holds it; the Polish is ui/lang.js's for the same English (plOf). */
 const SAID_EN = {
-  "signout-no-role": "This work account does not hold Etiuda's administrator role (Etiuda.Admin) in your company directory, so no one was signed out. Whoever manages the directory can give the role.",
+  "signout-no-role": "This work account does not hold Etiuda's administrator role (Etiuda.Admin) in your company's Microsoft sign-in, so no one was signed out. Whoever manages the directory can give the role.",
   "signout-token": "The sign-in with your work account has expired and could not be renewed, so no one was signed out. Sign in again, then repeat this.",
-  "signout-unreached": "Your company directory could not be reached, so no one was signed out. Try again in a few minutes.",
+  "signout-unreached": "Your company's Microsoft sign-in could not be reached, so no one was signed out. Try again in a few minutes.",
   "signout-no-licence": "This work account belongs to a different company's directory from this licence's, so no one was signed out. Sign in with a work account from the company that holds this licence.",
   stale: "This computer's clock is more than five minutes out, so the licence service did not take the request. Nothing changed. Once the clock is right, try again.",
   "signin-ask": "This Studio could not renew its sign-in. Sign in again below.",
@@ -2176,7 +2236,12 @@ function stubbedTree() {
     "export const providerOf = (id) => D().providerOf(id);", "export const signOutDirectory = (...a) => D().signOutDirectory(...a);",
     "export const signOutDirectoryFlow = (...a) => D().signOutDirectoryFlow(...a);", "export const signOutPerson = (...a) => D().signOutPerson(...a);",
     "export const seatList = (...a) => D().seatList(...a);", "export const seatFind = (...a) => D().seatFind(...a);",
-    "export const teamList = (...a) => D().teamList(...a);", ""].join("\n"));
+    "export const teamList = (...a) => D().teamList(...a);",
+    /* The organisation's reads and acts: the real client's, asking through globalThis.__adOrg.ask where a leg sets one (orgShell). */
+    'import * as R from "./licence-client-real.mjs";', "const O = () => globalThis.__adOrg;",
+    "export const orgTeams = (ask, ...a) => R.orgTeams(O() ? O().ask : ask, ...a);", "export const orgPeople = (ask, ...a) => R.orgPeople(O() ? O().ask : ask, ...a);",
+    "export const peopleAct = (ask, ...a) => R.peopleAct(O() ? O().ask : ask, ...a);",
+    ...["teamLeader", "teamLeaderMaking", "makeLead", "stopLead", "dismissTeamLapse"].map((f) => "export const " + f + " = (ask, ...a) => R." + f + "(O() ? O().ask : ask, ...a);"), ""].join("\n"));
   return tree;
 }
 /** Every outcome the shell answers the page for Sign out everywhere, each {answer, calls, kept, seal, licText}: the shell's answer as the page
@@ -2307,6 +2372,61 @@ async function directoryShell() {
     dropScratch(SHELL_SCRATCH, "administration-tab");
   }
   return out;
+}
+
+/* THE ORGANISATION THROUGH THE SHELL ITSELF (ad60): shell/main.js under the stand-in Electron directoryShell uses, its client the real one
+   asking the network through `O.ask`, which a leg sets; `run(ask, O, put)` is handed the shell's channels and the service state's writer. */
+async function orgShell(run) {
+  clearScratch(SHELL_SCRATCH);
+  const tree = stubbedTree(), ud = path.join(SHELL_SCRATCH, "profile"), Module = nodeRequire("node:module");
+  fs.mkdirSync(ud, { recursive: true });
+  const handlers = {};
+  class Win {
+    constructor() { this.webContents = { id: 1, on() {}, once() {}, send() {}, setWindowOpenHandler() {}, getURL: () => "", reload() {} }; }
+    on() {} once() {} isDestroyed() { return false; } isMaximized() { return false; } isMinimized() { return false; }
+    close() {} focus() {} restore() {} loadFile() {} show() {} showInactive() {} setMinimumSize() {}
+  }
+  const display = { bounds: { x: 0, y: 0, width: 1920, height: 1080 }, workAreaSize: { width: 1920, height: 1032 } };
+  const stub = {
+    app: { commandLine: { appendSwitch() {}, hasSwitch: () => false, removeSwitch() {} }, getPath: () => ud, getVersion: () => "0.0.0",
+      getLocale: () => "en-GB", requestSingleInstanceLock: () => true, whenReady: () => new Promise(() => {}), on() {}, quit() {}, exit() {}, isPackaged: false },
+    BrowserWindow: Object.assign(Win, { fromWebContents: () => null, getAllWindows: () => [] }),
+    Menu: { setApplicationMenu() {}, buildFromTemplate: () => ({ popup() {} }) }, dialog: {},
+    nativeTheme: { themeSource: "system", shouldUseDarkColors: false }, clipboard: { writeText() {} },
+    safeStorage: { isEncryptionAvailable: () => true, encryptString: (x) => Buffer.from(x), decryptString: (b) => String(b) },
+    screen: { getAllDisplays: () => [display], getPrimaryDisplay: () => display, on() {}, removeListener() {} }, session: { defaultSession: {} },
+    shell: { openExternal: async () => {}, openPath: async () => "", trashItem: async () => {} },
+    ipcMain: { handle: (ch, fn) => { handlers[ch] = fn; }, on() {} },
+    net: { fetch: async () => { throw new Error("no network in this leg"); } },
+  };
+  const env = Object.assign({ ETIUDA_SIGNIN_PREVIEW: null, STUDIO_PROJECTS: path.join(SHELL_SCRATCH, "projects"), STUDIO_TEST_OFFSCREEN: "1",
+    STUDIO_NO_PROXY_SERVER: "off" }, await seatEnv(ud, true));
+  const was = {};
+  for (const [k, v] of Object.entries(env)) { was[k] = process.env[k]; if (v === null) delete process.env[k]; else process.env[k] = v; }
+  const O = globalThis.__adOrg = { sent: [], ask: async () => { throw new Error("no answer set"); } };
+  globalThis.__adDirectory = { providerOf: () => null };
+  const main = path.join(tree, "shell", "main.js"), load = Module._load;
+  Module._load = function (req) {
+    if (req === "electron") return stub;
+    if (/studio-thread\.cjs$/.test(req)) return { call: () => Promise.resolve({}) };
+    return load.apply(this, arguments);
+  };
+  try {
+    let mod = null;
+    try { dropEntry(main); mod = nodeRequire(main); } finally { Module._load = load; }
+    const ev = { senderFrame: { parent: null, url: pathToFileURL(path.join(tree, "ui", "index.html")).href }, sender: undefined };
+    const ask = async (ch, ...a) => handlers[ch](ev, ...a);
+    await mod.makeKey();
+    const stateAt = path.join(ud, "licence-service.json");
+    const put = (o) => fs.writeFileSync(stateAt, JSON.stringify(Object.assign({ by: "signin", provider: "microsoft", signinAdministers: OWNED, adminLicence: REF("1a") }, o)));
+    return await run(ask, O, put);
+  } finally {
+    Module._load = load;
+    for (const k of Object.keys(was)) { if (was[k] === undefined) delete process.env[k]; else process.env[k] = was[k]; }
+    delete globalThis.__adOrg;
+    delete globalThis.__adDirectory;
+    dropScratch(SHELL_SCRATCH, "administration-tab");
+  }
 }
 
 const PLANTS = [

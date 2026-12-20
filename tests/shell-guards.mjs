@@ -145,7 +145,7 @@ const require = createRequire(import.meta.url);
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 /* RETIRED (B1b, the key screens go): five checks with plants and without, 2r, 904c, 904d, 904e and 19e, so 229 - 5 = 224 and 271 - 5 = 266. */
 /* RETIRED with the hand-carried link: 18h (the screen's read letting in a request that proved an invitation), so 224 - 1. */
-const EXPECTED = PLANTS_OFF ? 216 - 6 + 5 + 9 + 5 + 1 + 4 - 5 - 1 + 1 + 1 : 245 - 6 + 8 + 9 + 5 + 5 + 4 + 2 + 4 - 5 - 1 + 1 + 1; /* and 2l3 */ /* and 24t to 24x, a hold taken anew */ /* and 14g, the tray host's question */ /* and four of the review count's (2l2, 12j, 12k, 12l) */ /* two of main's (5b, and with plants 5c: N14, showOverwriteConfirmation) and two of this branch's (17d, and with plants 17q); 212 and 241, less 2o and 2p (the code door, P2), 2c (the chosen folder), 2m, 2n, 19a1, 19c, 19i and 19j (studio:team-sealed and the key the first publish made, 2026-11-26), and 12i and 12j added; and 25a to 25i, with plants 25j's five (Point to this catalog's folder) */
+const EXPECTED = PLANTS_OFF ? 216 - 6 + 5 + 9 + 5 + 1 + 4 - 5 - 1 + 1 + 1 + 1 + 1 : 245 - 6 + 8 + 9 + 5 + 5 + 4 + 2 + 4 - 5 - 1 + 1 + 1 + 1 + 1; /* and 23h, Reset letting go, and 23i, a shared folder unmarked */ /* and 2l3 */ /* and 24t to 24x, a hold taken anew */ /* and 14g, the tray host's question */ /* and four of the review count's (2l2, 12j, 12k, 12l) */ /* two of main's (5b, and with plants 5c: N14, showOverwriteConfirmation) and two of this branch's (17d, and with plants 17q); 212 and 241, less 2o and 2p (the code door, P2), 2c (the chosen folder), 2m, 2n, 19a1, 19c, 19i and 19j (studio:team-sealed and the key the first publish made, 2026-11-26), and 12i and 12j added; and 25a to 25i, with plants 25j's five (Point to this catalog's folder) */
 let LR_PROBE = null; /* 21b probe of the refused licence file name, kept for 22h10 */
 const REG_TOOL = "C:\\Windows\\System32\\reg.exe";
 const REG_KEY = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings";
@@ -4312,6 +4312,34 @@ async function main() {
     check(itself && above && openG && !openG.error && oursG && !fs.existsSync(fileG) && fs.readdirSync(local).length === 0,
       "23g a catalog pointed at outside the catalogs folder is opened and saved by one Studio at a time: refused while another holds it or the folder above it,"
       + " each with its own sentence, held here once opened, let go when its tab closes: " + JSON.stringify({ itself, above, open: openG && openG.error, ours: oursG, left: fs.existsSync(fileG) }));
+
+    /* 23h: Reset closes the tabs, and with them lets go of the pointed-at catalogs they held; its Undo brings the tabs back and holds them again. */
+    const oursH = () => fs.existsSync(fileG) && JSON.parse(fs.readFileSync(fileG, "utf8")).pid === process.pid;
+    await sG.ask("studio:tabs", { open: [{ dir: far.dir, name: "Far catalog", rev: 0 }], on: far.dir });
+    const heldH = oursH(), resetH = await sG.ask("studio:reset-defaults"), goneH = !fs.existsSync(fileG);
+    const undoH = await sG.ask("studio:reset-defaults-undo"), backH = oursH();
+    await sG.ask("studio:tabs", { open: [], on: "" });
+    check(heldH && resetH && !resetH.error && goneH && undoH && undoH.undone === true && backH && !fs.existsSync(fileG),
+      "23h Reset lets go of the pointed-at catalogs its closed tabs held, and its Undo holds them again: " + JSON.stringify({ heldH, reset: resetH && resetH.error, goneH, undo: undoH && undoH.undone, backH }));
+
+    /* 23i: a catalogs folder the lead chose where it can be shared is every account's: a catalog in it is never marked to the account that
+       opens it, and one an earlier Studio marked to another account is listed and opens all the same. */
+    const rootI = shared("team-catalogs"), udI = path.join(SCRATCH, "mark-shared");
+    const freeI = await Studio.newProject(rootI, "Team catalog", [{ code: "en", name: "English" }]);
+    const theirsI = await Studio.newProject(rootI, "Marked catalog", [{ code: "en", name: "English" }]);
+    const projI = (d) => JSON.parse(fs.readFileSync(path.join(d, "project.json"), "utf8"));
+    fs.writeFileSync(path.join(theirsI.dir, "project.json"), JSON.stringify(Object.assign(projI(theirsI.dir), { account: "a-" + "b".repeat(32) })));
+    fs.mkdirSync(udI, { recursive: true });
+    fs.writeFileSync(path.join(udI, "licence-service.json"), JSON.stringify({ by: "signin", signinPerson: "c".repeat(32) }));
+    const sI = await shell("mark-shared", local, { STUDIO_TEST_ROOT: rootI });
+    const pickedI = await sI.ask("studio:pick-root", "Projects folder");
+    const listI = await sI.ask("studio:projects"), namesI = listI && Array.isArray(listI.projects) ? listI.projects.map((p) => p.name).sort().join() : "";
+    const openFreeI = await sI.ask("studio:open", freeI.dir), openTheirsI = await sI.ask("studio:open", theirsI.dir);
+    const unmarkedI = projI(freeI.dir).account === undefined;
+    await sI.ask("studio:tabs", { open: [], on: "" });
+    check(pickedI && !pickedI.error && namesI === "Marked catalog,Team catalog" && openFreeI && !openFreeI.error && unmarkedI && openTheirsI && !openTheirsI.error,
+      "23i a catalogs folder chosen where it can be shared is every account's: opening a catalog there marks it to nobody, and one marked to another"
+      + " account is listed and opens: " + JSON.stringify({ picked: pickedI && pickedI.error, names: namesI, free: openFreeI && openFreeI.error, unmarkedI, theirs: openTheirsI && openTheirsI.error }));
 
     const pl = (await import("./page-stand-in.mjs")).loadPage({ api: {}, uiLang: "pl" }).page;
     check(pl.T(OTHER) !== OTHER && pl.T(TROUBLE) !== TROUBLE,
