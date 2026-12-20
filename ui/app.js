@@ -1709,6 +1709,18 @@
     const on = knownName(name) ? "" : joinedOf(id);
     return knownName(name) || (on ? T("Name not known, joined {DATE}", { DATE: on }) : T("Name not known"));
   }
+  /* A PERSON LISTED ONCE FOR EACH OF THEIR COMPUTERS carries the computer's number after the name. Studio holds no name of a computer, so
+     it is numbered, in the roster's order, which is the order the computers joined, as the Team page numbers them. `rows` [{id, person}]
+     in that order, `person` the pseudonym a desk's certificate names; a desk with none is its own person. Answers id -> number, only for a
+     person with more than one. */
+  function computerNumbers(rows) {
+    const of = new Map(), out = new Map();
+    (rows || []).forEach((r) => { if (!r || !r.id) return; const k = r.person ? "p:" + r.person : "d:" + r.id; if (!of.has(k)) of.set(k, []); of.get(k).push(String(r.id)); });
+    of.forEach((ids) => { if (ids.length > 1) ids.forEach((id, k) => out.set(id, k + 1)); });
+    return out;
+  }
+  /** The number after the name, in the dim ink: " · computer 2". */
+  const computerHtml = (n) => (n ? '<span class="pc-n"> · ' + esc(T("computer {N}", { N: n })) + "</span>" : "");
   /* A TEAM IS NAMED BY THE NAME ITS LEAD SIGNED INTO ITS FILE (the thread hands it only where the pinned engine's rule takes it), else by
      its catalogs (decided, question 6 of the stage 5 design), else by its id. */
   /* A FIRST NAME FROM A FULL ONE, as an account or a seat list gives it: the first word, or after "Family, Given" the first word
@@ -1925,10 +1937,11 @@
   /* A TEAM ON THE RELAY PUBLISHES INTO ITS MIRROR (board 926), a folder Studio keeps at <user data>/relay/<relay team id>
      (src/team-store.mjs relayMirror), and the person is shown the relay where a folder would be: never the path, the address or
      the relay team id. The page tells the mirror by that shape alone, which tests/relay-studio.mjs rs926d holds equal to the
-     store's. The relay's one name is the label of the lead's choice, "Etiuda's servers". */
+     store's. The relay's one name is the label of the lead's choice, "Etiuda's servers". Every caller shows it on its own, as a label or
+     a caption's start, so it is the tile's word, capitalised in Polish; inside a sentence the sentence says the servers itself. */
   const RELAY_MIRROR = /[\\/]relay[\\/][0-9a-f]{32}[\\/]*$/; /* plant:rs926-shape */
   const onRelay = (folder) => RELAY_MIRROR.test(String(folder || ""));
-  const relayName = () => T("Etiuda's servers");
+  const relayName = () => T("Etiuda's servers ##tile");
   function writtenTo(p) {
     /* A catalog reaches only through a team, on the relay; with none the column says so. */
     if (!onRelay(p.folder)) return '<td class="wt"><span class="miss">' + esc(T("no team yet")) + "</span></td>";
@@ -14139,7 +14152,9 @@
   function prDesks() {
     const list = prRoster();
     if (!list.length) return [0, 1, 2].map(() => ({ name: T("Any computer"), a: 2, use: null }));
-    return list.map((r) => ({ name: knownName(r.name) || T("Name not known"), a: r.admitted ? 1 : 0, use: prUseOf(r) }));
+    const seats = (S.planDesks && S.planDesks.seats && S.planDesks.seats.desks) || {};
+    const nth = computerNumbers(list.map((r) => ({ id: r.id, person: seats[r.id] && typeof seats[r.id].person === "string" ? seats[r.id].person : "" })));
+    return list.map((r) => ({ name: knownName(r.name) || T("Name not known"), a: r.admitted ? 1 : 0, use: prUseOf(r), pc: nth.get(String(r.id)) || 0 }));
   }
   /** The computers on the team, said in the bubble after a publish; the line under the map says the same with what each one does. */
   function prDeskLine() {
@@ -14156,10 +14171,10 @@
   function prStripHtml(p, after) {
     const st = p.strip || { first: true, groups: [] };
     const shade = (k) => (after ? "" : st.first ? " c" : k === "u" ? "" : " " + k);
-    const bars = st.groups.map((g) => '<div class="pwc-cat">' + g.cards.filter((k) => !after || k !== "r")
+    const catName = (g) => firstText(g.label, shown().concat(langs())) || "";
+    const bars = st.groups.map((g) => '<div class="pwc-cat" title="' + esc(catName(g)) + '">' + g.cards.filter((k) => !after || k !== "r")
       .map((k) => '<i class="pwc-bar' + shade(k) + '"></i>').join("") + "</div>").join("");
-    const labels = st.groups.map((g, i) => '<span class="r' + (i % 2) + '"><span>'
-      + esc(firstText(g.label, shown().concat(langs())) || "") + "</span></span>").join("");
+    const labels = st.groups.map((g, i) => '<span class="r' + (i % 2) + '" title="' + esc(catName(g)) + '"><span>' + esc(catName(g)) + "</span></span>").join("");
     const lg = prLegend(p, after);
     return '<div class="pwc-bars" id="pwcBars">' + bars + '</div><div class="pwc-labels" aria-hidden="true">' + labels
       + '</div><div class="pwc-legend" id="pwcLegend">' + lg.html + "</div>" + (after ? "" : prListHtml(lg.open));
@@ -14572,8 +14587,7 @@
         + "</div></section>"
       + "</div>"
       + '<div class="foot pwc-foot"><span class="say">' + I("info") + esc(unnoted ? T("Esc goes back to the replies.") : T("Enter publishes; Esc goes back to the replies."))
-      + '</span><span class="pwc-mini"><span class="mf"></span>' + (p.folder ? '<span class="pw-path"><span class="mono">'
-        + esc(prFolderName(p.folder)) + "</span></span>" : "") + "</span>"
+      + "</span>"
       + '<span class="spacer"></span>' + prOlderHtml() /* plant:p5-older-line */
       + '<button class="btn" id="prCancel" data-act="cover-close">' + esc(T("Cancel")) + "</button>"
       /* An old variable among the errors: no Confirm, so Cancel is the only way on. */
@@ -14587,7 +14601,7 @@
   function deskMap(root, o) {
     const NS = "http://www.w3.org/2000/svg";
     /* At most this many desks are drawn: the box scrolls sideways, and a thousand boxes are a page's weight. */
-    const roster = (o.desks || []).slice(0, 200).map((d) => ({ name: d.name, a: d.a }));
+    const roster = (o.desks || []).slice(0, 200).map((d) => ({ name: d.name, a: d.a, pc: d.pc || 0 }));
     root.innerHTML = "";
     const W = root.clientWidth | 0, H = root.clientHeight | 0;
     if (!W || !H || typeof document.createElementNS !== "function") return;
@@ -14608,7 +14622,7 @@
     const ink = document.createElement("canvas").getContext("2d");
     ink.font = nmFont;
     let widest = 0;
-    roster.forEach((d) => String(d.name || "").split(/\s+|(?<=-)/).forEach((w) => { widest = Math.max(widest, ink.measureText(w).width); }));
+    roster.forEach((d) => (String(d.name || "") + (d.pc ? " " + T("computer {N}", { N: d.pc }) : "")).split(/\s+|(?<=-)/).forEach((w) => { widest = Math.max(widest, ink.measureText(w).width); }));
     const dw = Math.min(130, Math.max(roster.length <= 4 ? 84 : 62, Math.ceil(widest) + 22)), dh = 18, hw = Math.ceil(foldEl.offsetWidth), hh = 36, padX = 10;
     /* FOUR ROWS, two above the trunk and two below it, so the trunk runs clear of every desk; two where the box is short, a name taking two lines */
     const top = 8, bot = H - 16, sy = Math.round((top + bot) / 2), fold = { x: padX, y: sy - hh / 2 };
@@ -14642,7 +14656,7 @@
       el.className = "dm-desk" + (nd.a === 0 ? " named" : "");
       Object.assign(el.style, { left: nd.x + "px", top: nd.y + "px", width: dw + "px", minHeight: dh + "px" });
       el.innerHTML = (nd.a === 0 ? '<span class="lk">' + I("lock") + "</span>" : '<i class="sq"></i>')
-        + '<span class="tx"><span class="nm">' + esc(nd.name) + "</span></span>";
+        + '<span class="tx"><span class="nm">' + esc(nd.name) + computerHtml(nd.pc) + "</span></span>";
       root.appendChild(el);
       return el;
     });
@@ -14656,7 +14670,36 @@
   }
 
   /* ---- laying the press out once it is on the screen ---- */
-  /** The strip's bars share the width they have, and each label runs as far as the next one in its own row. */
+  /** THE STRIP'S LABELS: A LABEL SHOWS ONLY WHOLE, AND A TICK NEVER CROSSES ONE. A label in the row by the bars (0) has its tick in that
+   *  row alone, and one in the row below (1) has a tick through both, so a label in row 0 ends before the next label's tick, whatever its
+   *  row, and one in row 1 before the next tick in row 1. The rows are chosen so the most labels show; one that fits nowhere is left out,
+   *  its tick kept, short, in row 0, with the category's name on the pointer's rest. `lefts` each label's left, `wide` its words' width,
+   *  `end` the right edge: [{row, room, shown}] in the labels' order. */
+  function stripRows(lefts, wide, end, gap) {
+    const n = lefts.length, at = (j) => (j < n ? lefts[j] : end);
+    const near = (i) => wide[i] <= at(i + 1) - lefts[i] - gap;
+    /* best[i]: the most labels shown from i on with i whole in row 1 (-1 where it cannot be); next[i] the following row-1 label, n for none */
+    const best = new Array(n + 1).fill(-1), next = new Array(n + 1).fill(n);
+    for (let i = n - 1; i >= 0; i--) {
+      let between = 0;
+      for (let j = i + 1; j <= n; j++) {
+        const rest = j < n ? best[j] : 0;
+        if (wide[i] <= at(j) - lefts[i] - gap && rest >= 0 && 1 + between + rest > best[i]) { best[i] = 1 + between + rest; next[i] = j; }
+        if (j < n && near(j)) between++;
+      }
+    }
+    let first = n, top = -1, before = 0;
+    for (let j = 0; j <= n; j++) {
+      const rest = j < n ? best[j] : 0;
+      if (rest >= 0 && before + rest > top) { top = before + rest; first = j; }
+      if (j < n && near(j)) before++;
+    }
+    const far = new Array(n).fill(false);
+    for (let j = first; j < n; j = next[j]) far[j] = true;
+    return far.map((f, i) => (f ? { row: 1, room: at(next[i]) - lefts[i] - gap, shown: true }
+      : { row: 0, room: at(i + 1) - lefts[i] - gap, shown: near(i) }));
+  }
+  /** The strip's bars share the width they have, and each label takes its row and room by stripRows. */
   function prFitStrip() {
     const bars = $("#pwcBars"), box = $("#dlg .pwc-labels");
     if (!bars || !bars.clientWidth) return;
@@ -14665,11 +14708,17 @@
     const W = bars.clientWidth - gap * Math.max(0, cats - 1) - 2 * Math.max(0, all - cats);
     bars.style.setProperty("--bw", Math.max(1, Math.min(6, W / Math.max(1, all))).toFixed(3) + "px");
     if (!box) return;
-    const lefts = Array.from(bars.querySelectorAll(".pwc-cat")).map((c) => c.offsetLeft);
-    Array.from(box.children).forEach((l, i) => {
+    const lefts = Array.from(bars.querySelectorAll(".pwc-cat")).map((c) => c.offsetLeft), labels = Array.from(box.children);
+    /* the words' own width with the label's padding before them, read before any is moved, and with every label's words
+       laid out again: one left out at the last width has none to measure */
+    labels.forEach((l) => l.classList.remove("bare"));
+    const wide = labels.map((l) => Math.ceil(l.firstElementChild ? l.firstElementChild.getBoundingClientRect().width : 0) + 6);
+    const plan = stripRows(lefts, wide, box.clientWidth + 2, 5);
+    labels.forEach((l, i) => {
       l.style.left = lefts[i] + "px";
-      const next = i + 2 < lefts.length ? lefts[i + 2] : box.clientWidth + 2;
-      l.style.maxWidth = Math.max(10, next - lefts[i] - 8) + "px";
+      l.classList.toggle("r0", plan[i].row === 0); l.classList.toggle("r1", plan[i].row === 1);
+      l.classList.toggle("bare", !plan[i].shown);
+      l.style.maxWidth = Math.max(10, plan[i].room) + "px";
     });
   }
   function prMapOpts() {
@@ -22707,7 +22756,7 @@
      writes as well is declared at the top of the screen's file instead, where both hold the one binding. */
   const CORE = {
     $, ACTS, API, I, PREF_DEFAULTS, S, T, adminTabIn, ago, aiHost, aiLoad, aiSet, announce, applyAnimations, applyDensity, applyTheme,
-    bubbleModule, ceKeyOf, choosePress, chooseTeams, chooseWarn, chordSaid, coverCancel, cutSoon, edDropUnsaved, edUnsavedAll, edsClear, emptyIcon, errBoxHtml, errOf, errText, esc, faceBlank, faceScroll, firstNameOf, fullNamed, hasRev, joinedSaid, knownName, personLine,
+    bubbleModule, ceKeyOf, choosePress, chooseTeams, chooseWarn, chordSaid, computerHtml, computerNumbers, coverCancel, cutSoon, edDropUnsaved, edUnsavedAll, edsClear, emptyIcon, errBoxHtml, errOf, errText, esc, faceBlank, faceScroll, firstNameOf, fullNamed, hasRev, joinedSaid, knownName, personLine,
     chosenAll, chosenDrop, chosenIds, chosenOf, chosenPaint, chosenPrune, ctxStub, onlyOf, rowHeld, SELECTS, selectedSaid, doorDown, heldLinked, homeWaitStart, landOn, leave, licenceSaid, listedProjects, loadProjects, localDay, localMinute, markHtml, monoSaid, monoVars,
     motionOff, nameField, namesKept, naming, newerNote, newerOut, newerStands, onRelay, onScreen, onTeamDir, openHomeTeam,
     openToSection, openUpgradePlan, paint, paintAcctPop, paintCover, paintDiscs, paintMain, paintNewPage, personShown, prBackTo, projectsMark, proxyAskHang,

@@ -4426,6 +4426,7 @@
     "Last seen {WHEN} · Etiuda Desk {V}": "Ostatnio online: {WHEN} · Etiuda Desk {V}",
     "Etiuda Desk {V}": "Etiuda Desk {V}",
     "Computers with Desk: {N} of 3": "Komputery z Etiudą Desk: {N} z\u00a03",
+    "computer {N}": "komputer {N}",
     "Takes effect once this computer is online and up to date with the team.":
       "Nastąpi, gdy ten komputer połączy się z\u00a0siecią i\u00a0pobierze aktualną listę członków.",
     "Remove from team": "Usuń z\u00a0zespołu",

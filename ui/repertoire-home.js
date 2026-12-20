@@ -12,7 +12,7 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
 
 (window.STUDIO_SCREENS = window.STUDIO_SCREENS || {}).home = function (core) {
   const {
-    $, ACTS, API, I, S, T, ago, aiLoad, aiSet, personLine, chosenAll, chosenOf, chosenPrune, cutSoon, errBoxHtml, errText, esc, faceBlank, faceScroll, heldLinked, listedProjects, nameField,
+    $, ACTS, API, I, S, T, ago, aiLoad, aiSet, computerHtml, computerNumbers, personLine, chosenAll, chosenOf, chosenPrune, cutSoon, errBoxHtml, errText, esc, faceBlank, faceScroll, heldLinked, listedProjects, nameField,
     namesKept, naming, openHomeTeam, openToSection, paint, paintDiscs, projectsMark, revTitle, saidOn, samePath, searchFold, stateHtml,
     onlyOf, teamCarries, teamName, teamOwnName, tickCell, travelIn, updateOffer, updateSeeHtml, fieldCount, fieldHtml
   } = core;
@@ -401,11 +401,11 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
       + '<span class="mono"' + (p.rev ? revTitle(p.rev, p.edition) : "") + ">" + esc(p.rev ? T("rev {N}", { N: p.rev }) : T("not published yet")) + "</span>" /* plant:rd8-shut */
       + '<span class="cchips">' + copy.concat(soft, look, noTeam ? [noTeam] : []).map(ovChipHtml).join("") + "</span>" + (team ? port.replace('class="port out', 'class="port out edge') : "") + "</div></div>";
   }
-  function ovDeskHtml(m) {
+  function ovDeskHtml(m, nth) {
     const c = m.catalog || {}, cur = !!(m.admitted && c.current), rev = c.rev != null && c.rev !== "" ? c.rev : null;
-    const name = personLine(m.name, m.id);
-    const say = rev == null ? name : cur ? T("{DESK}: rev {N}, the newest", { DESK: name, N: rev }) : T("{DESK}: rev {N}, an older one", { DESK: name, N: rev });
-    return '<span class="dk' + (cur ? "" : " old") + '" title="' + esc(say) + '"><i></i><span class="dn">' + esc(name) + "</span>"
+    const pc = (nth && nth.get(String(m.id))) || 0, name = personLine(m.name, m.id), who = pc ? name + " · " + T("computer {N}", { N: pc }) : name;
+    const say = rev == null ? who : cur ? T("{DESK}: rev {N}, the newest", { DESK: who, N: rev }) : T("{DESK}: rev {N}, an older one", { DESK: who, N: rev });
+    return '<span class="dk' + (cur ? "" : " old") + '" title="' + esc(say) + '"><i></i><span class="dn">' + esc(name) + computerHtml(pc) + "</span>"
       + (rev != null ? '<span class="mono">' + esc(T("rev {N}", { N: rev })) + "</span>" : "") + "</span>";
   }
   function ovTeamHtml(t, i, cats) {
@@ -419,9 +419,9 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
       const rows = cats.length ? cats.map((p) => '<span class="tr" data-in="' + esc(p.dir) + '"><span class="port in' + ((ovFactsOf(p).changes | 0) > 0 ? " old" : "")
         + '" data-port-in="' + esc(p.dir) + '"></span><span class="tn">' + esc(p.name) + '</span><span class="mono"' + (p.rev ? revTitle(p.rev, p.edition) : "") + ">" + esc(p.rev ? T("rev {N}", { N: p.rev }) : T("not published yet")) + "</span></span>").join("") /* plant:rd8-team */
         : '<a class="tr none" data-act="ov-team" data-i="' + i + '" tabindex="0">' + esc(T("This team holds no catalog.")) + '<i class="arr">' + I("forward") + "</i></a>";
-      const shown = mates.slice(0, 16);
+      const shown = mates.slice(0, 16), nth = computerNumbers(mates.map((m) => ({ id: m && m.id, person: m && typeof m.person === "string" ? m.person : "" })));
       const desks = mates.length ? '<div class="tdk">' + (cats.length && N ? fieldHtml(N, K, cats.some((p) => p.rev), fieldCount(N, K)) + '<span class="tw">' + esc(fieldCount(N, K)) + "</span>" : "")
-        + '<span class="dks">' + shown.map(ovDeskHtml).join("") + (mates.length > 16 ? '<a class="dk more" data-act="ov-team" data-i="' + i + '" tabindex="0">' + esc(T("more: {N}", { N: mates.length - 16 })) + "</a>" : "") + "</span></div>" : "";
+        + '<span class="dks">' + shown.map((m) => ovDeskHtml(m, nth)).join("") + (mates.length > 16 ? '<a class="dk more" data-act="ov-team" data-i="' + i + '" tabindex="0">' + esc(T("more: {N}", { N: mates.length - 16 })) + "</a>" : "") + "</span></div>" : "";
       body = '<div class="tin"><span class="tlab">' + esc(T("What the team receives")) + "</span>" + rows + "</div>" + desks;
     }
     return '<div class="cv team" data-cv="team" data-i="' + i + '" data-team-id="' + esc(t.id) + '" tabindex="0" role="group" aria-label="' + esc(say) + '">' + head + body + "</div>"; /* plant:ov-team-mark */

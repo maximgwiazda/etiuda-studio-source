@@ -150,6 +150,8 @@
       p.desks.push(c);
     });
     out.forEach((p) => {
+      /* each computer's number is its place in the roster, the order the computers joined, as Studio's other screens number it */
+      p.desks.forEach((c, k) => { c.n = k + 1; });
       p.desks.sort((a, b) => b.seen - a.seen);
       const top = p.desks[0], said = p.person ? known.find((x) => x && x.person === p.person) : null;
       p.state = p.desks.reduce((s, c) => (TP_RANK[c.state] > TP_RANK[s] ? c.state : s), "ok");
@@ -217,14 +219,14 @@
     });
     return lines;
   }
-  /* WHAT IS THE SAME ON EVERY COMPUTER IS LISTED ONCE; what differs carries its computer's number (by last seen, newest first). */
+  /* WHAT IS THE SAME ON EVERY COMPUTER IS LISTED ONCE; what differs carries its computer's number (the order they joined). */
   function tpLines(p, team) {
-    const per = p.desks.map((c) => tpLinesOf(c, team));
+    const desks = p.desks.slice().sort((a, b) => a.n - b.n), per = desks.map((c) => tpLinesOf(c, team));
     if (per.length < 2) return per[0] || [];
     const key = (l) => [l.name, l.k, l.rev || "", l.loaded ? 1 : 0, l.wc ? 1 : 0, l.st || ""].join("|");
     const keys = per.map((ls) => ls.map(key));
     const shared = per[0].filter((l) => keys.every((ks) => ks.indexOf(key(l)) >= 0)), sk = shared.map(key);
-    return shared.concat(...per.map((ls, k) => ls.filter((l) => sk.indexOf(key(l)) < 0).map((l) => Object.assign({}, l, { pc: k + 1 }))));
+    return shared.concat(...per.map((ls, k) => ls.filter((l) => sk.indexOf(key(l)) < 0).map((l) => Object.assign({}, l, { pc: desks[k].n }))));
   }
   function tpLineHtml(l) {
     const nb = (s) => String(s).replace(/ /g, "\u00a0");
@@ -249,7 +251,7 @@
     if (p.state !== "nosign") {
       if (p.desks.length > 1) {
         parts.push(["desk", T("Computers with Desk: {N} of 3", { N: p.desks.length }), ""]);
-        p.desks.forEach((c, k) => parts.push(["#" + (k + 1), T("Last seen {WHEN} · Etiuda Desk {V}", { WHEN: c.seen ? tpWhen(c.seen) : "", V: c.r.version || "" }) + (c.r.below ? " · " + T("Update required") : ""), c.r.below ? "look" : ""]));
+        p.desks.slice().sort((a, b) => a.n - b.n).forEach((c) => parts.push(["#" + c.n, T("Last seen {WHEN} · Etiuda Desk {V}", { WHEN: c.seen ? tpWhen(c.seen) : "", V: c.r.version || "" }) + (c.r.below ? " · " + T("Update required") : ""), c.r.below ? "look" : ""]));
       } else {
         if (top.seen) parts.push(["clock", T("Last seen {WHEN}", { WHEN: tpWhen(top.seen) }), ""]);
         if (top.r.version) parts.push(["info", /* plant:p5-page-version */ T("Etiuda Desk {V}", { V: top.r.version }) + (top.r.below ? " · " + T("Update required") : ""), top.r.below ? "look" : ""]);
