@@ -27,6 +27,9 @@
  *       one reply fewer beside that line
  *   rc10 with a search in the bar, a category's Next goes to the next category the list shows, and is off at the last
  *   rc11 the sorted column says so on its heading cell, up and then down, no other cell and no button does, and the third press ends it
+ *   rc12 with a filter on and two replies ticked, a Save that takes one out of the list: the bar says at once that one is not shown
+ *   rc13 a Save leaves the keyboard where it stood: on a filter chip, Fold all, New category, or a row's box or pencil
+ *   rc14 a title begun in a row before a Save of that reply answers is kept, field and words, and Enter then saves it
  *
  * RC_ONLY=<leg> runs one leg.
  *
@@ -50,7 +53,7 @@ const executablePath = [process.env.ETIUDA_CHROME, "C:/Program Files/Google/Chro
   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"].filter(Boolean).find((p) => fs.existsSync(p));
 if (!executablePath) { process.stderr.write("No Chrome browser found to drive\n"); process.exit(1); }
 
-const LEGS = ["rc1", "rc2", "rc3", "rc4", "rc5", "rc6", "rc7", "rc8", "rc9", "rc10", "rc11"];
+const LEGS = ["rc1", "rc2", "rc3", "rc4", "rc5", "rc6", "rc7", "rc8", "rc9", "rc10", "rc11", "rc12", "rc13", "rc14"];
 let checks = 0, fails = 0;
 function check(id, ok, line, detail) {
   checks++;
@@ -101,7 +104,7 @@ const wire = (p) => Promise.resolve(p).then((v) => JSON.parse(JSON.stringify(Obj
   .catch((e) => ({ error: e && e.message ? e.message : String(e), said: (e && e.said) || null }));
 const VERBS = ["addTag", "saveTag", "deleteTags", "moveTag", "moveCards", "saveCard", "undoBulk", "changedSince", "renameTag"];
 const ON = { dir, name: "Quayside" };
-let CLOUD = "";
+let CLOUD = "", SLOW = 0;
 const handlers = {
   prefs: async () => ({ theme: "light", lang: "en", tourSeen: true }),
   projects: async () => ({ root, made: true, projects: [ON] }),
@@ -118,6 +121,7 @@ const handlers = {
   tour: async () => ({ offered: true, taken: true }), seatNames: async () => [], lintProject: async () => [], shortcuts: async () => ({}),
 };
 VERBS.forEach((k) => { handlers[k] = (...a) => wire(S[k](...a)); });
+{ const save = handlers.saveCard; handlers.saveCard = async (...a) => { if (SLOW) await sleep(SLOW); return save(...a); }; }
 
 async function boot(browser) {
   const page = await browser.newPage();
@@ -381,6 +385,58 @@ try {
     f.clean = page.__errs.length === 0;
     await page.close();
     check("rc11", held(f), "the sorted column says so on its heading cell, up and then down, and no other cell and no button does", { f, seen });
+  });
+  await leg("rc12", async () => {
+    const page = await boot(browser), f = {}, seen = {};
+    const bar = () => page.evaluate(() => { const b = document.querySelector("#bulk:not([hidden])"); return b ? b.textContent.replace(/\u00a0/g, " ") : ""; });
+    await act(page, "await-filter");
+    await page.evaluate((a) => a.forEach((q) => document.querySelector(q + " .cbx").click()), [rowOf(R.m2), rowOf(R.t1)]); await settle(page);
+    seen.before = await bar();
+    await saveReply(page, R.m2, { "title pl": "Miejsce zajęte", "body pl": "Miejsce jest zajęte." });
+    seen.after = await bar(); seen.gone = await page.evaluate((q) => !document.querySelector(q), rowOf(R.m2));
+    f.bar = seen.gone && /^2 replies selected/.test(seen.before) && !/not shown/.test(seen.before) && /1 of them not shown/.test(seen.after);
+    f.clean = page.__errs.length === 0; seen.errs = page.__errs;
+    await page.close();
+    check("rc12", held(f), "with a filter on and two replies ticked, a Save that takes one out of the list: the bar says at once that one is not shown", { f, seen });
+  });
+  await leg("rc13", async () => {
+    const page = await boot(browser), f = {}, seen = {};
+    const at = { chip: '#main [data-act="await-filter"]', fold: '#main [data-act="reg-fold-all"]', add: '#main .rc-head [data-act="tag-new"]',
+      box: rowOf(R.m3) + " .cbx", pencil: rowOf(R.m3) + ' [data-act="card-edit"]' };
+    await saveReply(page, R.m3, { "body en": "The key is at the office." });
+    for (const [k, q] of Object.entries(at)) {
+      await page.evaluate((words) => { const e = document.querySelector('.edw [data-f="body"][data-l="en"]'); e.value = words; e.dispatchEvent(new Event("input", { bubbles: true })); }, "The key, " + k + ".");
+      await page.evaluate((q) => document.querySelector(q).focus(), q);
+      const stood = await page.evaluate((q) => { document.querySelector(q).__was = true; return document.activeElement === document.querySelector(q); }, q);
+      await page.evaluate(() => document.querySelector('.edw [data-act="ce-save"]').click());
+      await settle(page); await settle(page);
+      seen[k] = await page.evaluate((q) => ({ on: document.activeElement === document.querySelector(q), at: document.activeElement.outerHTML.slice(0, 80) }), q);
+      f[k] = stood && seen[k].on && draft().cards.find((c) => c.id === R.m3).body.en === "The key, " + k + ".";
+    }
+    f.clean = page.__errs.length === 0; seen.errs = page.__errs;
+    await page.close();
+    check("rc13", held(f), "a Save leaves the keyboard where it stood: on a filter chip, Fold all, New category, or a row's box or pencil", { f, seen });
+  });
+  await leg("rc14", async () => {
+    const page = await boot(browser), f = {}, seen = {};
+    await saveReply(page, R.m3, { "body en": "The key is by the door." });
+    await page.evaluate(() => { const e = document.querySelector('.edw [data-f="body"][data-l="en"]'); e.value = "The key is on the hook."; e.dispatchEvent(new Event("input", { bubbles: true })); });
+    SLOW = 1500;
+    await page.evaluate(() => document.querySelector('.edw [data-act="ce-save"]').click());
+    await focusRow(page, R.m3); await page.keyboard.press("F2"); await sleep(150);
+    await page.keyboard.down("Control"); await page.keyboard.press("a"); await page.keyboard.up("Control");
+    await page.keyboard.type("Key on the hook");
+    const field = () => page.evaluate((q) => { const e = document.querySelector(q + " [data-naming]"), i = e && (e.matches("input") ? e : e.querySelector("input")); return i ? { v: i.value, on: document.activeElement === i } : null; }, rowOf(R.m3));
+    seen.begun = await field(); seen.saved0 = draft().cards.find((c) => c.id === R.m3).body.en;
+    await sleep(2000); SLOW = 0;
+    seen.kept = await field(); seen.saved1 = draft().cards.find((c) => c.id === R.m3).body.en;
+    f.kept = !!seen.begun && seen.saved0 !== seen.saved1 && seen.saved1 === "The key is on the hook." && !!seen.kept && seen.kept.v === "Key on the hook" && seen.kept.on;
+    await page.keyboard.press("Enter"); await sleep(900); await settle(page);
+    seen.title = draft().cards.find((c) => c.id === R.m3).title.en;
+    f.saved = seen.title === "Key on the hook";
+    f.clean = page.__errs.length === 0; seen.errs = page.__errs;
+    await page.close();
+    check("rc14", held(f), "a title begun in a row before a Save of that reply answers is kept, field and words, and Enter then saves it", { f, seen });
   });
   /* last: it gives every reply its Polish and publishes */
   await leg("rc7", async () => {

@@ -6540,16 +6540,19 @@
   }
   let regNow = null;
   /** The list brought level with the catalog where it stands, after a save: its heading, its rows and its foot. No editor is drawn
-   *  again, so whoever types on keeps the caret; a name being typed in a row is left alone until its own end paints the list. */
+   *  again, so whoever types on keeps the caret. A name being typed in a row is left alone, and its end puts text where the field stood
+   *  and paints nothing, so after Escape the list stays as it was until the next save or paint. */
   function regFresh() {
     const table = S.screen === "project" && S.section === "cards" && !S.wiz && !S.find && S.cardsAs !== "shelves" ? $("#main .reg") : null;
     const head = table && grid && grid.table === table ? $("#main .rc-head") : null;
     if (!head || document.querySelector("#main .reg [data-naming]")) return;
-    const was = onScreen("cards"), x = rowCtx(), list = visibleCards(x), groups = regNow = regGroups(list);
+    const was = onScreen("cards"), hand = handHeld([head, table]), x = rowCtx(), list = visibleCards(x), groups = regNow = regGroups(list);
     head.outerHTML = regHeadHtml(list, groups);
     cardsTable(list, x);
     regNow = null;
     regWire(table);
+    hand();
+    paintBulk();   /* a ticked reply the save took out of the list is one the bar says is not shown */
     onScreen(was);
   }
 
@@ -18528,17 +18531,19 @@
   const unsaved = new Map();
   const jobKey = (job) => job.dir + "\n" + job.id;
 
+  /** One reply's row or tile drawn from what is saved; not while its name is being typed there, or the field would go with its words. */
   function touchRow(c) {
     onScreen("cards");
     c = savedCard(c.id) || c;   /* the table shows the reply as saved, whatever its window holds */
     const tile = document.querySelector('#shv .tile[data-id="' + CSS.escape(c.id) + '"]');
-    if (tile && tile.outerHTML != null) tile.outerHTML = tileHtml(c, S.q.trim().toLowerCase(), rowCtx());
+    if (tile && tile.outerHTML != null && !(tile.querySelector && tile.querySelector("[data-naming]"))) tile.outerHTML = tileHtml(c, S.q.trim().toLowerCase(), rowCtx());
     const tr = document.querySelector('#main tr[data-id="' + CSS.escape(c.id) + '"]');
-    if (!tr) return;
-    const next = document.createElement("tbody");
+    if (!tr || (tr.querySelector && tr.querySelector("[data-naming]"))) return;
+    const hand = handHeld([tr]), next = document.createElement("tbody");
     next.innerHTML = "<table>" + rowHtml(c) + "</table>";
     const fresh = next.querySelector("tr");
     if (fresh) tr.innerHTML = fresh.innerHTML;
+    hand();
     rowDirty(tr);
   }
 
@@ -22420,6 +22425,18 @@
   document.addEventListener("focusin", (e) => {
     if (pressed && !isHand(e.target, pressed)) pressed = null;
   });
+  /** The control the keyboard stands on inside one of `boxes`, noted before they are drawn again: called after, what this answers puts
+   *  the keyboard back on it, or on its twin, where the drawing left it nowhere. refocus() knows only a control that was pressed. */
+  function handHeld(boxes) {
+    const a = document.activeElement, held = a && a !== document.body && boxes.some((b) => b && b.contains && b.contains(a)) ? a : null;
+    const hand = held ? handOf(held) : [];
+    return () => {
+      const now = document.activeElement;
+      if (!held || (now && now !== document.body && now.isConnected)) return;
+      const el = held.isConnected ? held : hand.length ? Array.from(document.querySelectorAll("#main [data-act]")).find((x) => isHand(x, hand)) : null;
+      if (el && el.focus) el.focus({ preventScroll: true });
+    };
+  }
   function refocus() {
     const a = document.activeElement;
     if (!pressed || (a && a !== document.body && a.isConnected)) return;
