@@ -38,6 +38,8 @@
  *       says only the one still waiting was not admitted
  *  tp14 an administrator's changes shown: Show marks every changed row with what was done, someone signed in among them, and stays so until the page is
  *       left; then someone signed in is back to their state and catalog, and someone added with no computer signed in or taken off is still said
+ *  tp15 someone who joined another team on an invitation, said to the leader of the team left in the bubble and on their row, the new team named, by
+ *       its leader alone, and by neither; and an invitation to someone on another team says only that; English and Polish
  *
  * WHAT IT CANNOT SEE: how the motion looks to the eye (a frame series is rendered for that, outside this leg) and the real window.
  */
@@ -115,7 +117,7 @@ function world(o) {
   const confirms = o && o.waiting ? [1, 2, 3, 4, 5].map((n) => ({ ask: "c" + n, address: "caller" + n + "@example.test", at: NOW - n * H, claimants: 1 })) : [];
   const quay = Object.assign({}, proj, { id: "quay", name: CAT2, dir: "C:/studio/quay" });
   const teams = o && o.two ? [team, Object.assign({}, team, { id: "t-00000000000000a2", name: "Quay desk", catalogs: ["quay"], project: quay, projects: [quay] })] : [team];
-  return { catalogs, teams, facts, people: { people: [], invites: [{ invite: "i1", address: "new.person@example.test", at: NOW - 8 * H }], confirms } };
+  return { catalogs, teams, facts, people: { people: [], invites: [Object.assign({ invite: "i1", address: "new.person@example.test", at: NOW - 8 * H }, o && o.elsewhere ? { elsewhere: true } : {})], confirms } };
 }
 
 async function boot(browser, o) {
@@ -495,6 +497,33 @@ const LEGS = {
       dots: !!shown["Ola Finch"] && shown["Ola Finch"].off && !shown["Ben Moss"].off, unmarked: Object.keys(later).length === 3 && Object.values(later).every((r) => !r.marked),
       back: said(later["Ben Moss"], /Signed in/) && !said(later["Ben Moss"], /Admitted/), stands: said(later["Ola Finch"], /Admitted/) && said(later["Rob Tarn"], /Taken off/), errors: errors.length === 0 };
     check(Object.values(f).every(Boolean), "tp14 an administrator's changes: Show marks every changed row and says what was done, someone signed in among them, until the page is left; then someone signed in is back to their state, and someone added with no computer signed in or taken off is still said", { f, shown, later });
+  },
+  async tp15(browser) {
+    /* The leader of the team left, and the invitation of the one joined, in both languages; the new team named, by its leader alone, and by neither. */
+    const T1 = "t-00000000000000a1", notice = T1 + ":5", at = NOW;
+    const said = {};
+    for (const pl of [false, true]) {
+      const row = (c, name, to, by) => ({ person: person(c), name, kind: "off", by, at, notice, open: true, invited: true, to });
+      const { page, errors } = await boot(browser, { pl, elsewhere: true, orders: [row("7", "Ola Finch", "Quay desk", "Nia Urban"), row("8", "Rob Tarn", "", "Nia Urban"), row("9", "Uma Reed", "", ""), row("6", "Iva Moss", "Quay desk", "")],
+        due: [{ id: notice, team: T1, asked: [], moved: [{ name: "Ola Finch", to: "Quay desk", by: "Nia Urban" }, { name: "Rob Tarn", to: "", by: "Nia Urban" }, { name: "Uma Reed", to: "", by: "" }, { name: "Iva Moss", to: "Quay desk", by: "" }] }] });
+      await page.evaluate(() => document.querySelector('#rail [data-act="home"][data-v="overview"]').click()); await W(500);
+      const got = await page.evaluate(() => { const t = (e) => e.textContent.replace(/\u00a0/g, " "), b = document.querySelector("#ordBub");
+        const r = { bubble: b ? Array.from(b.querySelectorAll("p")).map(t) : [] };
+        if (b) b.querySelector('[data-act="orders-show"]').click();
+        return r; });
+      await W(900);
+      Object.assign(got, await page.evaluate(() => { const t = (e) => e.textContent.replace(/\u00a0/g, " ");
+        return { rows: Array.from(document.querySelectorAll("#main [data-order] .po-state")).map(t), waits: Array.from(document.querySelectorAll('[data-person-invited="i1"] .t small')).map(t) }; }));
+      await page.close();
+      said[pl ? "pl" : "en"] = Object.assign(got, { errors: errors.length });
+    }
+    const en = said.en, pl = said.pl, dE = (en.rows[0] || "").match(/^Moved (.+?) \u00b7/), dP = (pl.rows[0] || "").match(/^Przeniesiono (.+?) \u00b7/);
+    const f = { bubble: JSON.stringify(en.bubble) === JSON.stringify(["Ola Finch moved to Quay desk, invited by Nia Urban.", "Rob Tarn moved to Nia Urban's team by invitation.", "Uma Reed moved to another team by invitation.", "Iva Moss moved to Quay desk by invitation."]),
+      bubblePl: JSON.stringify(pl.bubble) === JSON.stringify(["Ola Finch: przejście do zespołu Quay desk na zaproszenie (prowadzi: Nia Urban).", "Rob Tarn: przejście na zaproszenie do zespołu, który prowadzi Nia Urban.", "Uma Reed: przejście na zaproszenie do innego zespołu.", "Iva Moss: przejście na zaproszenie do zespołu Quay desk."]),
+      rows: !!dE && JSON.stringify(en.rows) === JSON.stringify(["Moved " + dE[1] + " \u00b7 to Quay desk", "Moved " + dE[1] + " \u00b7 to Nia Urban's team", "Moved " + dE[1] + " \u00b7 to Quay desk", "Moved " + dE[1]]),
+      rowsPl: !!dP && JSON.stringify(pl.rows) === JSON.stringify(["Przeniesiono " + dP[1] + " \u00b7 do zespołu Quay desk", "Przeniesiono " + dP[1] + " \u00b7 do zespołu, który prowadzi Nia Urban", "Przeniesiono " + dP[1] + " \u00b7 do zespołu Quay desk", "Przeniesiono " + dP[1]]),
+      waits: en.waits.length === 2 && en.waits[1] === "On another team until they join." && pl.waits[1] === "Do czasu dołączenia w innym zespole.", errors: en.errors + pl.errors === 0 };
+    check(Object.values(f).every(Boolean), "tp15 someone who joined another team on an invitation is said to the leader of the team left, in the bubble and on their row, with the new team, its leader, or neither; and an invitation to someone on another team says only that, on a line of its own", { f, said });
   },
 };
 /* ---- the selection, as a person makes and reads it ---- */

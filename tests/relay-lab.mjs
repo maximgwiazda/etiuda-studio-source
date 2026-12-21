@@ -150,13 +150,14 @@ export const agreeWith = (box) => (peer) => {
   } catch { return null; }
 };
 
-/** The relay in memory and the ways to it. */
-export async function relayWorld() {
+/** The relay in memory and the ways to it: the pin's, or that of the engine checkout at `from`, to try a change of it before the pin moves. */
+export async function relayWorld(from) {
+  const own = from || PIN;
   const C = nodeRequire(path.join(PIN, "shell", "relay", "channel.cjs"));
   const B = nodeRequire(path.join(PIN, "shell", "relay", "blob.cjs"));
-  const core = nodeRequire(path.join(PIN, "relay", "core.cjs"));
-  const S = nodeRequire(path.join(PIN, "relay", "test", "stand-ins.cjs"));
-  const W = (await import(pathToFileURL(path.join(PIN, "relay", "worker.mjs")).href)).routeWith(GRANT_ROOTS, (env) => env.NOW());
+  const core = nodeRequire(path.join(own, "relay", "core.cjs"));
+  const S = nodeRequire(path.join(own, "relay", "test", "stand-ins.cjs"));
+  const W = (await import(pathToFileURL(path.join(own, "relay", "worker.mjs")).href)).routeWith(GRANT_ROOTS, (env) => env.NOW());
   const R = S.relayEnv({ roots: GRANT_ROOTS });
   R.clock.now = Date.now();
   const foreign = [];

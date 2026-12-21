@@ -3852,12 +3852,15 @@ function makeService(o) {
      kept, whether the whole team moved (Change team leader, whose first desk hands the catalog up) or some of its members, how many of the moved members with a live desk at the order there were and how many of them a desk of has taken the move door,
      and when it was ordered. Both kinds newest first, at most LIST_MAX each; none where there is none, so such a list is answered as before.
      A TEAM ITS OWN LEADER TOOK UP (kept) has the same person on both sides, so the asking key chooses: "in" to the key that took it, with the
-     people still on that team, and "out" to the key that led it; a desk with no place when it was taken up is not counted. */
+     people still on that team, and "out" to the key that led it; a desk with no place when it was taken up is not counted.
+     A MOVE BY A LEADER'S INVITATION (invited) is not listed: a row names the team left, which the inviting leader is never told, and the order
+     to let the person in (ordersListed) does without it. */
   async function movesListed(c, mine, key) {
     const COUNTS = "o.id AS id, o.team AS team, o.to_team AS intoTeam, o.at AS at, o.whole AS whole, (SELECT p.name FROM persons p WHERE p.person = o.to_person) AS toName, "
       + "(SELECT COUNT(DISTINCT k.person) FROM move_desks k WHERE k.id = o.id AND k.added = 0) AS total, "
       + "(SELECT COUNT(DISTINCT k.person) FROM move_desks k WHERE k.id = o.id AND k.added = 0 AND k.taken_at > 0) AS taken ";
-    const ins = (await c.db.prepare("SELECT " + COUNTS + "FROM move_orders o WHERE o.licence = ?1 AND o.to_person = ?2 AND (o.kept = 0 OR o.to_lead = ?4) ORDER BY o.at DESC, o.id LIMIT ?3") /* plant:list-moves-in */
+    const ins = (await c.db.prepare("SELECT " + COUNTS + "FROM move_orders o WHERE o.licence = ?1 AND o.to_person = ?2 AND o.invited = 0 " /* plant:list-moves-invited */
+      + "AND (o.kept = 0 OR o.to_lead = ?4) ORDER BY o.at DESC, o.id LIMIT ?3") /* plant:list-moves-in */
       .bind(mine.licence, mine.person, LIST_MAX, key).all()).results;
     const outs = (await c.db.prepare("SELECT " + COUNTS + "FROM move_orders o WHERE o.licence = ?1 AND o.from_person = ?2 AND o.whole = 1 AND (o.kept = 0 OR o.from_lead = ?4) ORDER BY o.at DESC, o.id LIMIT ?3") /* plant:list-moves-out */
       .bind(mine.licence, mine.person, LIST_MAX, key).all()).results;
@@ -4220,11 +4223,17 @@ function makeService(o) {
       + " AND " + inviteStands(q, "i", now) /* plant:join-stands */
       + " AND " + inviteSafe(q, who, q(L), "i"); /* plant:join-no-owner-bar */
     const inv = await statementOf(c.db, q => "SELECT i.team AS team FROM invites i WHERE " + takes(q)).first();
-    if (!inv) return noSeatHere();
+    if (await isLeader(c.db, L, P)) return noSeatHere();
+    if (!inv) return await joinedOn(c, P, b) ? answer(200, { ok: true, state: "accepted" }) : noSeatHere();
     if (await removedOn(c.db, L, P) && !await liftsRemoval(c.db, L, lead)) return removedAnswer();
     const team = inv.team;
-    const still = q => "EXISTS (SELECT 1 FROM invites i JOIN licences l ON l.id = i.licence WHERE " + takes(q) + " AND " + MEMBER_JOINABLE(q, now) /* plant:member-still-joinable */
+    const still = q => "NOT " + LEADER(q, P, L) + " AND EXISTS (SELECT 1 FROM invites i JOIN licences l ON l.id = i.licence WHERE " + takes(q) + " AND " + MEMBER_JOINABLE(q, now) /* plant:member-still-joinable */
       + " AND " + MEMBER_OF(q, who, "l") + ")"; /* plant:member-still-of */
+    const spent = [
+      statementOf(c.db, q => "DELETE FROM asks WHERE licence = " + q(L) + " AND person = " + q(P) + " AND state IN ('open', 'offered')"),
+      statementOf(c.db, q => "DELETE FROM invites WHERE licence = " + q(L) + " AND " + inviteFor(q, who, "invites"))];
+    const moved = await joinMoves(c, { L, P, lead, team, named: true, go: still, after: spent });
+    if (moved !== null) return moved === "moved" ? answer(200, { ok: true, state: "accepted" }) : noSeatHere();
     const res = await c.db.batch([
       statementOf(c.db, q => "DELETE FROM admitted_by WHERE licence = " + q(L) + " AND person = " + q(P) + " AND lead <> " + q(lead) + " AND " + still(q)),
       statementOf(c.db, q => "INSERT INTO admitted_by (licence, person, lead, team) SELECT " + [q(L), q(P), q(lead), q(team === undefined ? null : team)].join(", ")
@@ -4242,18 +4251,21 @@ function makeService(o) {
   async function askOrTake(c, who, lic, lead, b) {
     const now = c.now, L = lic.id, P = who.person;
     /* A PRESS completes what a lead pressed, from a desk or a Studio alike: an ask is for the one seat. */
-    const offered = await c.db.prepare("SELECT id, lead, team, at FROM asks WHERE licence = ?1 AND person = ?2 AND state = 'offered' AND at > ?3").bind(L, P, now - ASK_MS).first();
+    const offered = await c.db.prepare("SELECT id, lead, team, at, source FROM asks WHERE licence = ?1 AND person = ?2 AND state = 'offered' AND at > ?3").bind(L, P, now - ASK_MS).first();
     /* Only an invitation they may take (the safeguard holds, no owner's bar) is a pending press (the test architect's hold 7); any other leaves the
        press an ordinary ask, and "full" is said only by a full licence. */
-    const invited = !offered ? await statementOf(c.db, q => "SELECT i.address AS address, i.lead AS lead, i.team AS team FROM invites i WHERE i.licence = "
-      + q(L) + " AND " + inviteFor(q, who, "i") + " AND i.at > " + q(now - INVITE_MS) + " AND " + inviteTakes(q, who, q(L), now, "i")).first() : null; /* plant:pending-takes */
+    const leads = await isLeader(c.db, L, P);
+    if (leads && (offered ? offered.source === "unconfirmed" : await statementOf(c.db, q => "SELECT 1 AS i FROM invites i WHERE i.licence = " + q(L) + " AND i.lead = " + q(lead) + " AND " + inviteFor(q, who, "i")
+      + " AND i.at > " + q(now - INVITE_MS)).first())) return noSeatHere(); /* plant:press-leads */
+    const invited = !offered && !leads ? await statementOf(c.db, q => "SELECT i.address AS address, i.lead AS lead, i.team AS team FROM invites i WHERE i.licence = "
+      + q(L) + " AND " + inviteFor(q, who, "i") + " AND i.at > " + q(now - INVITE_MS) + " AND " + inviteTakes(q, who, q(L), now, "i") + " ORDER BY i.lead = " + q(lead) + " DESC").first() : null; /* plant:pending-takes */
     const pending = offered || invited;
     /* A person removed here takes only what the owner or a co-administrator pressed, which lifts the removal; anything else is "removed". */
     if (await removedOn(c.db, L, P) && (!pending || !await liftsRemoval(c.db, L, pending.lead))) return removedAnswer(); /* plant:press-removed */
     if (pending) {
       const still = offered
-        ? q => "EXISTS (SELECT 1 FROM asks WHERE id = " + q(offered.id) + " AND state = 'offered')"
-        : q => "EXISTS (SELECT 1 FROM invites i JOIN licences l ON l.id = i.licence WHERE i.licence = " + q(L) + " AND i.address = " + q(invited.address) + " AND i.at > " + q(now - INVITE_MS)
+        ? q => "EXISTS (SELECT 1 FROM asks WHERE id = " + q(offered.id) + " AND state = 'offered')" + (offered.source === "unconfirmed" ? " AND NOT " + LEADER(q, P, L) : "")
+        : q => "NOT " + LEADER(q, P, L) + " AND EXISTS (SELECT 1 FROM invites i JOIN licences l ON l.id = i.licence WHERE i.licence = " + q(L) + " AND i.address = " + q(invited.address) + " AND i.at > " + q(now - INVITE_MS)
           + " AND " + JOINABLE(q, now) + " AND " + inviteTakes(q, who, q(L), now, "i") + ")"; /* plant:join-still */
       const p = await placeOf(c.db, P);
       const heldNow = (await statementOf(c.db, q => "SELECT json_group_array(tok) AS h FROM (" + holdings(q, P, q(L), q(pending.lead), now) + ")").first()).h;
@@ -4277,14 +4289,23 @@ function makeService(o) {
       }
       const place = placeStatements(c.db, { addressKey: await addressKeyed(c.cfg, p.address), P, L, lead: pending.lead, team: team === undefined ? null : team, provider: p.provider,
         org: p.org || PERSON + P, proved: p.proved, now, go: still, held: heldNow, freedDone: false, lifts: true });
+      const why = async () => {
+        if ((invited || offered.source === "unconfirmed") && await isLeader(c.db, L, P)) return noSeatHere();
+        /* "signin" only where the freed seat was what stopped the press: the invitation still stands and the licence has room. */
+        if (await statementOf(c.db, q => "SELECT 1 AS f WHERE " + place.freed(q) + " AND " + still(q) + " AND " + place.room(q)).first()) return signinAgain(); /* plant:press-freed-signin */
+        return noSeat();
+      };
+      if (invited || offered.source === "unconfirmed") {
+        const moved = await joinMoves(c, { L, P, lead: pending.lead, team, named: lead === pending.lead && (b.team === undefined || b.team === pending.team), go: still, place, provider: p.provider, after: [
+          statementOf(c.db, q => "UPDATE asks SET state = 'accepted', answered_at = " + q(now) + " WHERE licence = " + q(L) + " AND person = " + q(P) + " AND state IN ('open', 'offered')"),
+          statementOf(c.db, q => "DELETE FROM invites WHERE licence = " + q(L) + " AND " + inviteFor(q, who, "invites"))] });
+        if (moved !== null) return moved === "moved" ? answer(200, { ok: true, state: "accepted" }) : moved === "full" ? why() : noSeatHere();
+      }
       const answered = statementOf(c.db, q => "UPDATE asks SET state = 'accepted', answered_at = " + q(now) + " WHERE licence = " + q(L)
         + " AND person = " + q(P) + " AND state IN ('open', 'offered') AND " + place.done(q));
       /* The guard reads the invitation, so it is spent last; or the waiting Accept, so that is answered last. */
       const res = await c.db.batch(place.stmts.concat(offered ? [place.spend, answered] : [answered, place.spend])); /* plant:press-spend-order */
-      if (res[place.admitted].meta.changes === 1) return answer(200, { ok: true, state: "accepted" });
-      /* "signin" only where the freed seat was what stopped the press: the invitation still stands and the licence has room. */
-      if (await statementOf(c.db, q => "SELECT 1 AS f WHERE " + place.freed(q) + " AND " + still(q) + " AND " + place.room(q)).first()) return signinAgain(); /* plant:press-freed-signin */
-      return noSeat();
+      return res[place.admitted].meta.changes === 1 ? answer(200, { ok: true, state: "accepted" }) : why();
     }
     /* A JOIN ON AN INVITATION THE SAFEGUARD CANNOT TAKE (board 1017's rule 1, the word: "Not vouched: their
        Accept only makes them a candidate; the seat is taken when the owner confirms that named person [...] shown with what the provider says
@@ -4293,8 +4314,14 @@ function makeService(o) {
        provider and account kind beside it. Only the person's own press writes one; a sign-in writes none (signin/desk). Its invitation named
        them no team (invitedOf), so a press naming none is kept on the team of that lead's own invitation there, read by lead apart from the
        safeguard's test; a press naming another lead is kept on no team. */
-    const unconfirmed = !!(await statementOf(c.db, q => "SELECT 1 AS u FROM invites i WHERE i.licence = " + q(L) + " AND " + inviteFor(q, who, "i")
+    const unconfirmed = !leads && !!(await statementOf(c.db, q => "SELECT 1 AS u FROM invites i WHERE i.licence = " + q(L) + " AND " + inviteFor(q, who, "i")
       + " AND i.person IS NULL AND i.at > " + q(now - INVITE_MS) + " AND NOT " + inviteSafe(q, who, q(L), "i")).first()); /* plant:press-unconfirmed */
+    /* On a team here already, only an invitation moves them: a press on one that no longer stands asks nobody, and one repeated after it moved
+       them is answered as the first was. */
+    if (!unconfirmed && b.team !== undefined) {
+      if (await joinedOn(c, P, b)) return answer(200, { ok: true, state: "accepted" });
+      if (!leads && (await standing(c.db, L, P)).on.size) return noSeatHere();
+    }
     const invTeam = unconfirmed && b.team === undefined ? await c.db.prepare("SELECT team FROM invites WHERE licence = ?1 AND address = ?2 AND lead = ?3 AND at > ?4") /* plant:ask-invite-lead */
       .bind(L, who.address, lead, now - INVITE_MS).first() : null;
     const askTeam = b.team !== undefined ? b.team : invTeam && typeof invTeam.team === "string" ? invTeam.team : null; /* plant:ask-invite-team */
@@ -4318,7 +4345,7 @@ function makeService(o) {
      ask stays open, for a team with a live door or a refusal. A full licence is "full", writing nothing. */
   async function acceptAsk(c, b, asker) {
     const now = c.now, L = asker.licence, admin = await adminOf(c, b.lead, asker), mine = actsAs(asker, admin);
-    const a = await c.db.prepare("SELECT a.person AS person, a.lead AS lead, a.team AS team, a.held AS held FROM asks a WHERE a.id = ?1 AND a.licence = ?2 AND a.state = 'open' "
+    const a = await c.db.prepare("SELECT a.person AS person, a.lead AS lead, a.team AS team, a.held AS held, a.source AS source FROM asks a WHERE a.id = ?1 AND a.licence = ?2 AND a.state = 'open' "
       + "AND a.at > ?3 AND (a.lead = ?4 OR ?5 = 1)").bind(b.ask, L, now - ASK_MS, mine.person, admin ? 1 : 0).first();
     if (!a) return noSeatHere(); /* plant:accept-desk */
     const team = b.team !== undefined ? b.team : a.team;
@@ -4350,8 +4377,19 @@ function makeService(o) {
       + " AND (lead = " + q(mine.person) + " OR " + q(admin ? 1 : 0) + " = 1)) AND EXISTS (SELECT 1 FROM licences l WHERE l.id = " + q(L) + " AND " + JOINABLE(q, now) + ")";
     const FITS = q => "NOT EXISTS (SELECT 1 FROM (" + holdings(q, P, q(L), q(by), now) + ") h WHERE h.tok NOT IN (SELECT value FROM json_each((SELECT held FROM asks WHERE id = "
       + q(b.ask) + "))))"; /* plant:accept-fits */
-    const place = placeStatements(c.db, { addressKey: await addressKeyed(c.cfg, p.address), P, L, lead: by, team: team === undefined ? null : team, provider: p.provider, org: p.org || PERSON + P,
-      proved: p.proved, now, go: q => OPEN(q) + " AND " + FITS(q), held: a.held, lifts: true }); /* plant:accept-lifts */
+    const addressKey = await addressKeyed(c.cfg, p.address);
+    /* An unconfirmed ask comes of an invitation (LEADER). */
+    const MAY = q => FITS(q) + (a.source === "unconfirmed" ? " AND NOT " + LEADER(q, P, L) : "");
+    if (a.source === "unconfirmed" && await isLeader(c.db, L, P)) return noSeatHere();
+    const place = placeStatements(c.db, { addressKey, P, L, lead: by, team: team === undefined ? null : team, provider: p.provider, org: p.org || PERSON + P,
+      proved: p.proved, now, go: q => OPEN(q) + " AND " + MAY(q), held: a.held, lifts: true }); /* plant:accept-lifts */
+    /* Confirmed on an invitation, someone on another team here is moved as their own Join would have moved them (joinMoves). */
+    if (a.source === "unconfirmed" && await statementOf(c.db, q => "SELECT 1 AS f WHERE " + OPEN(q) + " AND " + MAY(q)).first()) {
+      const moved = await joinMoves(c, { L, P, lead: by, team, named: true, go: q => OPEN(q) + " AND " + MAY(q), place, provider: p.provider, after: [
+        statementOf(c.db, q => "DELETE FROM invites WHERE licence = " + q(L) + " AND address = " + q(addressKey)),
+        statementOf(c.db, q => "UPDATE asks SET state = 'accepted', answered_at = " + q(now) + " WHERE id = " + q(b.ask))].concat(admin ? [adminAct(c, admin, "person/admit:ask", { whom: P, team, what: b.ask })] : []) });
+      if (moved !== null) return moved === "moved" ? answer(200, { ok: true, admitted: b.ask, person: await personOutOf(c.cfg, L, P), seated: true }) : moved === "full" ? noSeat() : noSeatHere();
+    }
     const res = await c.db.batch(place.stmts.concat([place.spend,
       statementOf(c.db, q => "UPDATE asks SET state = 'accepted', answered_at = " + q(now) + " WHERE id = " + q(b.ask) + " AND " + place.done(q)),
       statementOf(c.db, q => "UPDATE asks SET state = 'offered', answered_at = " + q(now) + ", lead = " + q(by) + ", team = " + q(team === undefined ? null : team)
@@ -4363,14 +4401,76 @@ function makeService(o) {
     const state = (res[res.length - 1].results[0] || {}).state, person = await personOutOf(c.cfg, L, P);
     if (state === "offered") return answer(200, { ok: true, admitted: b.ask, person, waits: "person" });
     if (state === "accepted" && res[place.admitted].meta.changes === 1) return answer(200, { ok: true, admitted: b.ask, person, seated: res[0].meta.changes === 1 });
-    return state === "open" ? noSeat() : noSeatHere();
+    return state === "open" && !(a.source === "unconfirmed" && await isLeader(c.db, L, P)) ? noSeat() : noSeatHere();
   }
 
+
+  /* WHOM NO INVITATION MOVES ON LICENCE L (SQL over q): person P where they hold the team leader role there (leadsOn), or a team not ended is
+     recorded as theirs there or by a door. Wherever their desk stands, none is shown to them, and a press on one, or a leader's confirm of such a
+     press, is refused, read in the act's own batch. */
+  const LEADER = (q, P, L) => { const p = q(P), l = q(L); return "(" + leadsOn(p, l) + " OR EXISTS (SELECT 1 FROM teams lt WHERE lt.person = " + p + " AND lt.ended_at = 0 AND (lt.licence = " + l
+    + " OR EXISTS (SELECT 1 FROM doors ld JOIN bindings lb ON lb.lead = ld.lead WHERE ld.licence = " + l + " AND ld.team = lt.team AND lb.person = lt.person))))"; };
+  const isLeader = async (db, L, P) => !!(await statementOf(db, q => "SELECT 1 AS l WHERE " + LEADER(q, P, L)).first());
+  /* WHERE PERSON P STANDS ON LICENCE L, as the Administration tab counts a team's people (ORG_ON): `on`, by team id, each team they are on and do
+     not lead, {team, person, leader} with its leader and their name; and whether no invitation moves them there (`leads`, LEADER). */
+  async function standing(db, L, P) {
+    const entra = !!(await db.prepare("SELECT 1 AS e FROM licences WHERE id = ?1 AND seat_source = 'entra'").bind(L).first());
+    const T = await orgTeamsOf({ db }, L, entra), on = new Map();
+    for (const r of (await db.prepare(ORG_ON(true) + " ORDER BY 2").bind(L, T.loose, JSON.stringify([P])).all()).results) {
+      const t = T.all.find(x => x.team === r.team);
+      if (!t || t.person === P) continue;
+      const p = t.person === null ? null : await db.prepare("SELECT name FROM persons WHERE person = ?1").bind(t.person).first();
+      on.set(t.team, { team: t.team, person: t.person, leader: p ? p.name : null });
+    }
+    return { on, leads: await isLeader(db, L, P) };
+  }
+  /* Whether P is already on the team a press `b` names, on its licence and under the leader it names; never where it names none. */
+  async function joinedOn(c, P, b) {
+    if (b.team === undefined) return false;
+    for (const r of (await c.db.prepare("SELECT DISTINCT licence FROM admitted_by WHERE person = ?1").bind(P).all()).results) if (await refOf(c.cfg, r.licence) === b.licence) {
+      const t = (await standing(c.db, r.licence, P)).on.get(b.team);
+      return !!t && t.person !== null && await personOutOf(c.cfg, r.licence, t.person) === b.lead;
+    }
+    return false;
+  }
+  /* The team a Join on `team` takes them off, as their own desk is told it (`leaves`): its name and its leader's, each null where none is kept;
+     null where they stand (`here`, standing) on no other. */
+  async function leavesOf(db, env, licence, here, team) {
+    const from = typeof team === "string" && !here.on.has(team) ? here.on.values().next().value : undefined;
+    return from ? { name: (await teamNames(db, env, [[licence, from.team]]))(licence, from.team) || null, leader: typeof from.leader === "string" ? from.leader : null } : null;
+  }
+  /* WHICH OF A LEADER'S OWN INVITATIONS (`rows` {address, person, team}) WAIT FOR SOMEONE ON ANOTHER TEAM OF LICENCE L, for the leader's list, as a
+     set of those rows. Only whether, never which team or whose. An invitation the safeguard cannot take (inviteSafe) is never among them, nor one
+     to someone who leads a team there (LEADER). */
+  async function elsewhereOf(c, L, rows) {
+    const out = new Set(), asked = rows.filter(r => typeof r.team === "string");
+    if (!asked.length) return out;
+    const byAddress = new Map();
+    if (asked.some(r => typeof r.person !== "string")) for (const p of (await c.db.prepare("SELECT DISTINCT p.person AS person, p.address AS address FROM admitted_by a "
+      + "JOIN persons p ON p.person = a.person WHERE a.licence = ?1 AND p.vouched = 1 AND p.address IS NOT NULL").bind(L).all()).results) {
+      const k = await addressKeyed(c.cfg, p.address);
+      if (!byAddress.has(k)) byAddress.set(k, []);
+      byAddress.get(k).push(p.person);
+    }
+    const whose = r => (typeof r.person === "string" ? [r.person] : byAddress.get(r.address) || []), people = [...new Set(asked.flatMap(whose))];
+    if (!people.length) return out;
+    const entra = !!(await c.db.prepare("SELECT 1 AS e FROM licences WHERE id = ?1 AND seat_source = 'entra'").bind(L).first());
+    const T = await orgTeamsOf(c, L, entra), led = new Map(T.all.map(t => [t.team, t.person])), on = new Map();
+    for (const r of (await c.db.prepare(ORG_ON(true)).bind(L, T.loose, JSON.stringify(people)).all()).results) if (led.has(r.team) && led.get(r.team) !== r.person) {
+      if (!on.has(r.person)) on.set(r.person, new Set());
+      on.get(r.person).add(r.team);
+    }
+    for (const p of [...on.keys()]) if (await isLeader(c.db, L, p)) on.delete(p);
+    for (const r of asked) if (whose(r).some(p => on.has(p) && !on.get(p).has(r.team))) out.add(r);
+    return out;
+  }
 
   /* THE INVITATIONS WAITING FOR A PERSON (board 1017, the member invitation: "the signed-in member's desk shows the invitation waiting (who,
      which team) with one Join press and no paste"), for `who` as askerOf gives one: every open invitation to them on a licence they may join,
      one per inviting lead, that no owner's bar refuses (none is read where the seats follow Entra), that still stands there (inviteStands),
-     and that they are not on already (admitted there by name, or holding an open request there), newest first, at most LIST_MAX: the
+     and that they are not on already (on that team, leading one there, or holding an open request there), newest first,
+     at most LIST_MAX, `leaves` naming the team of that licence a Join takes them off, and its leader, where they are on one, vouched or not: it is
+     read from the account signed in (`who.person`), never from the address invited, so one that only claims it learns nothing of another. The
      licence by its reference, the lead who invited them in the shape leadsFor gives a lead, the team by id and
      name, its end, and `confirm` where the safeguard cannot take it (the Join is then a request the lead confirms, and the team and key are
      withheld until then: confirmedOf). The Join is route ask, naming that licence, that lead and that team where one is named. The lead
@@ -4379,7 +4479,7 @@ function makeService(o) {
   async function invitedOf(db, env, cfg, who, now) {
     const q = params();
     const rows = (await db.prepare("SELECT i.licence AS licence, i.lead AS lead, i.team AS team, i.at AS at, p.name AS name, (p.person = l.owner) AS admin, d.lead AS door_key, "
-      + inviteSafe(q, who, "i.licence", "i") + " AS safe FROM invites i JOIN licences l ON l.id = i.licence LEFT JOIN persons p ON p.person = i.lead "
+      + inviteSafe(q, who, "i.licence", "i") + " AS safe, EXISTS (SELECT 1 FROM admits a WHERE a.licence = i.licence AND a.org = " + q(PERSON + who.person) + ") AS byName FROM invites i JOIN licences l ON l.id = i.licence LEFT JOIN persons p ON p.person = i.lead "
       + "LEFT JOIN doors d ON d.licence = i.licence AND d.team = i.team AND d.lead IN (SELECT b.lead FROM bindings b WHERE b.licence = i.licence AND b.person = i.lead) "
       + "WHERE " + inviteFor(q, who, "i") + " AND i.at > " + q(now - INVITE_MS) + " AND " + INVITE_JOINABLE(q, now)
       /* No owner's bar where the seats follow Entra: a Join there moves no seat (joinTeam). */
@@ -4388,21 +4488,26 @@ function makeService(o) {
       + " AND (l.seat_source <> 'entra' OR " + MEMBER_OF(q, who, "l") + ")" /* plant:invited-member */
       /* ...and only one still standing there (inviteStands), its lead's role and its door both live. */
       + " AND (l.seat_source <> 'entra' OR " + inviteStands(q, "i", now) + ")" /* plant:invited-stands */
-      + " AND NOT EXISTS (SELECT 1 FROM admits a WHERE a.licence = i.licence AND a.org = " + q(PERSON + who.person) + ")"
       + " AND NOT EXISTS (SELECT 1 FROM asks k WHERE k.licence = i.licence AND k.person = " + q(who.person) + " AND k.state IN ('open', 'offered') AND k.at > " + q(now - ASK_MS) + ")"
       + " ORDER BY i.at DESC, i.licence, d.at DESC, d.lead LIMIT " + q(LIST_MAX)).bind(...q.values).all()).results;
     /* One entry per licence and inviting lead, its newest door's: several leads' invitations to one person stand side by side (invite). */
-    const out = [], seen = new Set(), named = await teamNames(db, env, rows.filter(r => r.safe === 1 && r.door_key !== null).map(r => [r.licence, r.team]));
+    const out = [], seen = new Set(), at = new Map(), named = await teamNames(db, env, rows.filter(r => r.safe === 1 && r.door_key !== null).map(r => [r.licence, r.team]));
     for (const r of rows) {
       if (seen.has(r.licence + "/" + r.lead)) continue; /* plant:invited-per-lead */
       seen.add(r.licence + "/" + r.lead);
+      if (!at.has(r.licence)) at.set(r.licence, await standing(db, r.licence, who.person));
+      const here = at.get(r.licence);
+      if (here.leads) continue;
+      /* Someone admitted there by name: not for the team they are on, nor for no team. */
+      if (r.byName === 1 && (typeof r.team !== "string" || here.on.has(r.team))) continue;
+      const left = await leavesOf(db, env, r.licence, here, r.team);
       /* An address not vouched (the safeguard, inviteSafe) reads no lead name, admin mark, team id, team label or door key until the lead
          confirms them: its Join names the licence and the lead by pseudonym alone, and askOrTake takes the team from the invitation. */
       const shown = r.safe === 1;
       const lead = Object.assign({ person: await personOutOf(cfg, r.licence, r.lead), name: shown && typeof r.name === "string" ? r.name : null }, shown && Number(r.admin) === 1 ? { admin: true } : {},
         shown && typeof r.door_key === "string" && HEX64.test(r.door_key) ? { key: r.door_key } : {}); /* plant:invited-unsafe-key */
       out.push(Object.assign({ licence: await refOf(cfg, r.licence), lead, team: shown && typeof r.team === "string" ? r.team : null /* plant:invited-unsafe-team */, label: shown && typeof r.door_key === "string" ? named(r.licence, r.team) : null, /* plant:invited-unsafe-name */
-        until: r.at + INVITE_MS }, r.safe === 1 ? {} : { confirm: true })); /* plant:invited-confirm */
+        until: r.at + INVITE_MS }, left ? { leaves: left } : {}, r.safe === 1 ? {} : { confirm: true })); /* plant:invited-confirm */
     }
     return (await offeredOf(db, env, cfg, who, now)).concat(out).slice(0, LIST_MAX); /* plant:offered-listed */
   }
@@ -4412,7 +4517,7 @@ function makeService(o) {
      the team and its label, and the ask's end. A team whose door that lead no longer holds is not named, nor its key, so the press names none
      and askOrTake reads the ask's own (DOOR_LEAD_LIVE). Nothing once the ask is answered, taken back, past ASK_MS or its licence unpaid. */
   async function offeredOf(db, env, cfg, who, now) {
-    const rows = (await db.prepare("SELECT k.licence AS licence, k.lead AS lead, k.team AS team, k.at AS at, p.name AS name, (p.person = l.owner) AS admin, "
+    const rows = (await db.prepare("SELECT k.licence AS licence, k.lead AS lead, k.team AS team, k.at AS at, k.source AS source, p.name AS name, (p.person = l.owner) AS admin, "
       + "d.lead AS door_key, l.owner AS owner, po.name AS owner_name, " + LEAD_STANDS("k.lead") + " AS named "
       + "FROM asks k JOIN licences l ON l.id = k.licence LEFT JOIN persons p ON p.person = k.lead LEFT JOIN persons po ON po.person = l.owner "
       + "LEFT JOIN doors d ON d.licence = k.licence AND d.team = k.team AND d.lead IN (SELECT b.lead FROM bindings b WHERE b.licence = k.licence AND b.person = k.lead) "
@@ -4425,6 +4530,7 @@ function makeService(o) {
       seen.add(r.licence);
       /* PASSED TO THE OWNER (`passed`), named with no team: its lead no longer a lead of the licence, or no longer holding a door for its team;
          the press then hands it back to the owner, open (askOrTake). One whose lead is gone on a licence with no owner nobody can take: not listed. */
+      if (r.source === "unconfirmed" && await isLeader(db, r.licence, who.person)) continue;
       const lost = Number(r.named) !== 1, owner = typeof r.owner === "string"; /* plant:offered-lead-named */
       if (lost && !owner) continue; /* plant:offered-honoured */
       const doorOk = typeof r.team === "string" && typeof r.door_key === "string" && HEX64.test(r.door_key);
@@ -4436,6 +4542,9 @@ function makeService(o) {
       out.push({ licence: await refOf(cfg, r.licence), lead, team: door ? r.team : null, label: door ? named(r.licence, r.team) : null,
         until: r.at + ASK_MS, offered: true }); /* plant:offered-mark */
       if (passed) out[out.length - 1].passed = true;
+      /* Confirmed on an invitation, its Join moves them (joinMoves). */
+      const left = door && r.source === "unconfirmed" ? await leavesOf(db, env, r.licence, await standing(db, r.licence, who.person), r.team) : null;
+      if (left) out[out.length - 1].leaves = left;
     }
     return out;
   }
@@ -4461,10 +4570,11 @@ function makeService(o) {
     for (const r of rows.slice(0, LIST_PAGE)) people.push({ person: await personOutOf(c.cfg, mine.licence, r.person), signedIn: dayOf(Number(r.at) || 0), added: true,
       name: typeof r.name === "string" ? r.name : null, address: typeof r.address === "string" ? r.address : null, team: r.team, seated: r.seated === 1,
       agent: ((Number(r.roles) || 0) & ROLE_BITS.agent) === ROLE_BITS.agent });
-    const inv = (await c.db.prepare("SELECT address, team, at FROM invites WHERE licence = ?1 AND lead = ?2 AND at > ?3 ORDER BY at DESC, address LIMIT ?4 OFFSET ?5")
+    const inv = (await c.db.prepare("SELECT address, team, at, person FROM invites WHERE licence = ?1 AND lead = ?2 AND at > ?3 ORDER BY at DESC, address LIMIT ?4 OFFSET ?5")
       .bind(mine.licence, mine.person, c.now - INVITE_MS, LIST_PAGE + 1, from).all()).results;
-    const invites = [];
-    for (const r of inv.slice(0, LIST_PAGE)) invites.push({ invite: await handleOf(c.cfg, "desk", mine.licence, r.address), team: r.team, until: r.at + INVITE_MS, claimed: 0 });
+    const invites = [], elsewhere = await elsewhereOf(c, mine.licence, inv.slice(0, LIST_PAGE));
+    for (const r of inv.slice(0, LIST_PAGE)) invites.push(Object.assign({ invite: await handleOf(c.cfg, "desk", mine.licence, r.address), team: r.team, until: r.at + INVITE_MS, claimed: 0 },
+      elsewhere.has(r) ? { elsewhere: true } : {}));
     const moves = b.page ? [] : await movesListed(c, mine, b.lead), ended = b.page ? [] : await movesEnded(c, mine), orders = b.page ? {} : await ordersListed(c, mine);
     return answer(200, Object.assign({ ok: true, people, asks: [], invites, notJoined: 0 }, rows.length > LIST_PAGE || inv.length > LIST_PAGE ? { more: true } : {},
       orders,
@@ -5307,10 +5417,11 @@ function makeService(o) {
       /* The invitations by their handle (handleOf), never an address: a Studio keeps what it typed beside the handle `invite` answered. */
       /* The asker's own asks and invitations first, so another lead's volume never pushes them past LIST_MAX (the sign-in and seats review,
          finding 8): a Studio prunes its own address book to what this list names. */
-      const inv = await c.db.prepare("SELECT address, team, at FROM invites WHERE licence = ?1 AND at > ?2 AND (lead = ?3 OR ?4 = 1) ORDER BY (lead = ?3) DESC, at DESC, address LIMIT ?5")
+      const inv = await c.db.prepare("SELECT address, team, at, person, lead FROM invites WHERE licence = ?1 AND at > ?2 AND (lead = ?3 OR ?4 = 1) ORDER BY (lead = ?3) DESC, at DESC, address LIMIT ?5")
         .bind(mine.licence, c.now - INVITE_MS, mine.person, own, LIST_MAX).all();
       for (const r of inv.results) r.handle = await handleOf(c.cfg, "desk", mine.licence, r.address); /* plant:list-handle */
       for (const r of inv.results) r.claimed = claims.get(r.address) || 0; /* plant:invite-claimed */
+      const elsewhere = await elsewhereOf(c, mine.licence, inv.results.filter(r => r.lead === mine.person));
       /* A reduction known ahead, and who stays under it (the future cap, not today's). stays is on every row only then. A desk that
          holds no seat because this licence is full is marked waiting, reduction or not; a seated desk is not, and the field is absent
          otherwise. Neither mark adds a row. */
@@ -5341,7 +5452,8 @@ function makeService(o) {
         const waitingIds = new Set(waitRows.results.map(r => r.person));
         people.forEach((p, i) => { if (waitingIds.has(rows.results[i].person)) p.waiting = true; }); /* plant:seat-stay-list-waiting */
       }
-      const listed = { ok: true, people, asks, invites: inv.results.map(r => ({ invite: r.handle, team: r.team, until: r.at + INVITE_MS, claimed: r.claimed })), notJoined };
+      const listed = { ok: true, people, asks, invites: inv.results.map(r => Object.assign({ invite: r.handle, team: r.team, until: r.at + INVITE_MS, claimed: r.claimed },
+        elsewhere.has(r) ? { elsewhere: true } : {})), notJoined };
       const moves = await movesListed(c, mine, b.lead);
       if (moves.length) listed.moves = moves; /* plant:list-moves */
       Object.assign(listed, await ordersListed(c, mine));
@@ -6634,9 +6746,12 @@ function makeService(o) {
       const who = await askerOf(c.db, c.cfg, b.kind, b.key, c.now);
       if (!who) return noSeatHere(); /* plant:ask-who */
       const lic = (await askable(c.db, c.cfg, who, c.now, onTestService(c.env))).find(x => x.ref === b.licence);
+      /* The invitation spent by a first press of theirs, from this computer or another, the next is answered as it was. */
+      if (!lic && await joinedOn(c, who.person, b)) return answer(200, { ok: true, state: "accepted" });
       if (!lic) return noSeatHere(); /* plant:ask-licence */
       const member = lic.source === "entra";
       const lead = member ? await inviterNamed(c, lic, who, b.lead) : await leadNamed(c.db, c.cfg, lic, b.lead);
+      if (!lead && await joinedOn(c, who.person, b)) return answer(200, { ok: true, state: "accepted" });
       if (!lead || lead === who.person) return noSeatHere();
       if (b.team !== undefined && !await leadsTeam(c.db, lead, b.team)) return noSeatHere(); /* plant:ask-team */
       return member ? joinTeam(c, who, lic, lead, b) : askOrTake(c, who, lic, lead, b);
@@ -7414,7 +7529,9 @@ function makeService(o) {
      Only the Studio of whoever leads a team can sign who is on it and change its key, so an administrator's act on a member is an order on a
      person at a team, 'on' or 'off', a move being both. What the service holds changes in the act's own batch: the admission ends or is
      written, and someone taken off leaves the list of people the team's key may be handed to. The order then waits for that Studio
-     (person/list's `orders`, people/done). The desks of a person moved are handed their door by a move order (move_orders, moveDoorFor). */
+     (person/list's `orders`, people/done). The desks of a person moved are handed their door by a move order (move_orders, moveDoorFor).
+     SOMEONE'S OWN JOIN ON A LEADER'S INVITATION, from another team of the licence, writes the same orders, marked `invited`, with the inviting
+     leader in the administrator's place (joinMoves). */
   /* WHETHER PERSON P IS ON TEAM T OF LICENCE L (SQL), as orgTeamsOf and ORG_ON read it: an admission naming the team, or naming none under its
      leader while no other team of theirs has a door here. */
   const PLACED = (L, P, T) => "EXISTS (SELECT 1 FROM admitted_by pa WHERE pa.licence = " + L + " AND pa.person = " + P + " AND (pa.team = " + T
@@ -7461,20 +7578,20 @@ function makeService(o) {
   /* THE DOOR A MOVED PERSON'S DESKS ARE HANDED, as a move order of the one person into team `to` naming it at once: each live desk with the relay
      teams it may be on (`fromsOf`), so one off through two moves walks straight to the last. Those one act takes from one team to another share an
      order (`ids`), so the leader's list has one row of it. `id` null and no statement where no desk is on another. */
-  function carried(c, L, P, to, from, desks, ids, fromsOf) {
+  function carried(c, L, P, to, from, desks, ids, fromsOf, invited) {
     const rows = desks.map(d => [d.desk, [...new Set(fromsOf(d.desk))].filter(rt => typeof rt === "string" && rt !== to.rt).slice(0, 16)]).filter(r => r[1].length);
     if (!rows.length || !from || !from.url || !to.rt || !to.person) return { id: null, stmts: [] };
     const way = from.team + to.team, id = ids.get(way) || randomHex(16);
     ids.set(way, id);
     return { id, stmts: [
-      c.db.prepare("INSERT OR IGNORE INTO move_orders (id, licence, team, rt, url, from_person, to_person, to_team, whole, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 0, ?9)")
-        .bind(id, L, from.team, from.rt || rows[0][1][0], from.url, from.person, to.person, to.team, c.now),
+      c.db.prepare("INSERT OR IGNORE INTO move_orders (id, licence, team, rt, url, from_person, to_person, to_team, whole, at, invited) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 0, ?9, ?10)")
+        .bind(id, L, from.team, from.rt || rows[0][1][0], from.url, from.person, to.person, to.team, c.now, invited ? 1 : 0),
       c.db.prepare("INSERT INTO move_desks (id, desk_key, person, froms) SELECT ?1, json_extract(value, '$[0]'), ?2, json_extract(value, '$[1]') FROM json_each(?3)").bind(id, P, JSON.stringify(rows)),
       c.db.prepare("INSERT INTO move_persons (id, person) VALUES (?1, ?2)").bind(id, P)] };
   }
-  const orderPut = (c, o) => c.db.prepare("INSERT OR REPLACE INTO people_orders (id, licence, team, person, kind, pair, other, by, at, done_at, quiet, why, move, was) "
-    + "VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)").bind(o.id, o.licence, o.team, o.person, o.kind, o.pair || null, o.other || null, o.by, o.at, o.done_at || 0,
-    o.quiet ? 1 : 0, o.why || null, o.move || null, o.was ? (typeof o.was === "string" ? o.was : JSON.stringify(o.was)) : null);
+  const orderPut = (c, o) => c.db.prepare("INSERT OR REPLACE INTO people_orders (id, licence, team, person, kind, pair, other, by, at, done_at, quiet, why, move, was, invited) "
+    + "VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)").bind(o.id, o.licence, o.team, o.person, o.kind, o.pair || null, o.other || null, o.by, o.at, o.done_at || 0,
+    o.quiet ? 1 : 0, o.why || null, o.move || null, o.was ? (typeof o.was === "string" ? o.was : JSON.stringify(o.was)) : null, o.invited ? 1 : 0);
   const admitPut = (c, L, P, lead, team) => c.db.prepare("INSERT INTO admitted_by (licence, person, lead, team) VALUES (?1, ?2, ?3, ?4) ON CONFLICT (licence, person, lead) DO UPDATE SET team = excluded.team")
     .bind(L, P, lead, team);
   const admitsGone = (c, L, P, rows) => c.db.prepare("DELETE FROM admitted_by WHERE licence = ?1 AND person = ?2 AND lead IN (SELECT value FROM json_each(?3))").bind(L, P, JSON.stringify(rows.map(r => r.lead)));
@@ -7484,9 +7601,11 @@ function makeService(o) {
   const keptOrder = o => { if (!o) return null; const was = JSON.parse(o.was || "null"); return Object.assign({}, o, { stands: undefined, was: was && Object.assign(was, { f: null, t: null }) }); };
 
   /* ONE PERSON ADDED, MOVED OR TAKEN OFF: {did, why} where nothing is to be written, else {stmts}. `from` and `to` are the teams left and joined
-     (teamsRead), either null; `on` the teams of the licence the person is on, `x` what was read of them (peopleRead). */
-  function peopleOrdered(c, admin, act, P, from, to, on, x) {
-    const L = admin.licence, had = x.admits(P), orders = x.orders(P), kept = why => ({ did: "kept", why });
+     (teamsRead), either null; `on` the teams of the licence the person is on, `x` what was read of them (peopleRead). `by` who orders it: an
+     administrator (adminOf), or {licence, person, invited} the leader whose invitation the person joins on, which is no administrator's act, `also` the relay
+     teams of any further team they leave. */
+  function peopleOrdered(c, by, act, P, from, to, on, x) {
+    const L = by.licence, invited = by.invited === true, had = x.admits(P), orders = x.orders(P), kept = why => ({ did: "kept", why });
     if ((from && from.person === P) || (to && to.person === P)) return kept("leads");
     if (to && on.has(to.team)) return from && on.has(from.team) ? kept("on-team") : { did: "already" };
     if (act === "add" && on.size) return kept("on-team");
@@ -7501,14 +7620,14 @@ function makeService(o) {
     const off = randomHex(16), into = randomHex(16);
     /* A desk may still be on a team they were taken off whose leader's Studio has not done it, or on one an earlier move was to bring it from. */
     const waits = orders.filter(o => o.kind === "off" && o.stands && o.done_at === 0 && (!to || o.team !== to.team)), last = waits.length ? x.team(waits[waits.length - 1].team) : null;
-    const door = to ? carried(c, L, P, to, from || last, x.desks(P), x.ids, desk => (from ? [from.rt] : []).concat(waits.map(o => (x.team(o.team) || {}).rt),
-      from ? x.trail(P).filter(r => r.desk === desk && r.into_team === from.team).flatMap(r => { const f = JSON.parse(r.froms || "null"); return Array.isArray(f) && f.length ? f : [r.rt]; }) : [])) : { id: null, stmts: [] };
+    const door = to ? carried(c, L, P, to, from || last, x.desks(P), x.ids, desk => (from ? [from.rt] : []).concat(by.also || [], waits.map(o => (x.team(o.team) || {}).rt),
+      from ? x.trail(P).filter(r => r.desk === desk && r.into_team === from.team).flatMap(r => { const f = JSON.parse(r.froms || "null"); return Array.isArray(f) && f.length ? f : [r.rt]; }) : []), invited) : { id: null, stmts: [] };
     return { stmts: [].concat(
       left.length ? [admitsGone(c, L, P, left)] : [], from ? [unkeyed(c, from.team, P)] : [],
       to ? [admitPut(c, L, P, to.person, to.team)] : [],
-      from ? [orderPut(c, { id: off, licence: L, team: from.team, person: P, kind: "off", pair: to ? into : null, other: to ? to.team : null, by: admin.person, at: c.now, was })] : [],
-      to ? [orderPut(c, { id: into, licence: L, team: to.team, person: P, kind: "on", pair: from ? off : null, other: from ? from.team : null, by: admin.person, at: c.now, move: door.id, was })] : [],
-      door.stmts, [adminAct(c, admin, "team/people", { whom: P, team: (from || to).team, what: act === "move" ? "move:" + to.team : act })]) };
+      from ? [orderPut(c, { id: off, licence: L, team: from.team, person: P, kind: "off", pair: to ? into : null, other: to ? to.team : null, by: by.person, at: c.now, was, invited })] : [],
+      to ? [orderPut(c, { id: into, licence: L, team: to.team, person: P, kind: "on", pair: from ? off : null, other: from ? from.team : null, by: by.person, at: c.now, move: door.id, was, invited })] : [],
+      door.stmts, invited ? [] : [adminAct(c, by, "team/people", { whom: P, team: (from || to).team, what: act === "move" ? "move:" + to.team : act })]) };
   }
 
   /* ONE PERSON'S ORDER AT `team` WITHDRAWN, both halves of a move together: {did, why} or {stmts}. A LATER ACT STANDS: it is put back only while
@@ -7556,15 +7675,71 @@ function makeService(o) {
     return { stmts };
   }
 
+  /* THE TEAMS ONE ACT ON LICENCE L READS (teamsRead), each once: `get` one learnt, null where there is none, after `learn`. */
+  const teamBook = (c, L) => { const teams = new Map(); return { get: t => teams.get(t) || null,
+    learn: async ids => { const want = ids.filter(t => t && !teams.has(t)); if (want.length) for (const r of (await teamsRead(c, L, want).all()).results) teams.set(r.team, r); } }; };
+  /* What an order on the persons `ps` reads (peopleRead), with the teams each is on (`on`), `named` counted besides those listed. */
+  async function peopleNow(c, L, entra, ps, book, ids, named) {
+    const T = await orgTeamsOf(c, L, entra), listed = new Set(T.all.map(r => r.team).concat(named)), on = new Map(ps.map(p => [p, new Set()]));
+    for (const r of (await c.db.prepare(ORG_ON(true)).bind(L, T.loose, JSON.stringify(ps)).all()).results) if (listed.has(r.team)) on.get(r.person).add(r.team);
+    const x = await peopleRead(c, L, ps);
+    await book.learn([...new Set(ps.flatMap(p => x.orders(p).map(o => o.team)))]);
+    return Object.assign(x, { ids, on: p => on.get(p), team: book.get });
+  }
+  /* The first statement of a batch on person P, which fails it as no JSON where P changed since `x` was read, was removed from the licence, or the
+     team joined (`dest`) is no longer led by whom it was or waits for a new leader; `still` SQL over ?1 the licence and ?3 `by`. */
+  const peopleGuard = (c, L, P, by, still, x, dest) => c.db.prepare("SELECT json(CASE WHEN " + still + " AND " + ADMITTED_TEXT("?2") + " = ?4 AND " + ORDERS_TEXT("?2") + " = ?5 "
+    + "AND NOT EXISTS (SELECT 1 FROM licence_exclusions WHERE licence = ?1 AND person = ?2) AND (?6 IS NULL OR (EXISTS (SELECT 1 FROM teams WHERE team = ?6 AND person = ?7 AND ended_at = 0) "
+    + "AND NOT " + CHANGE_WAITS("?6") + ")) THEN '0' ELSE 'changed meanwhile' END) AS ok")
+    .bind(L, P, by, JSON.stringify(x.admits(P).map(a => a.lead + "|" + (a.team || "")).sort()), JSON.stringify(x.orders(P).map(o => o.id + "|" + o.done_at).sort()), dest && dest.team, dest && dest.person);
+  const changedSince = e => /JSON/i.test(String(e && e.message));
+
+  /* A JOIN ON AN INVITATION BY SOMEONE ON ANOTHER TEAM OF THE LICENCE: an administrator's move (peopleOrdered), the inviting leader `lead` in the
+     administrator's place, in one batch with what the Join spends (`after`) and only while `go` holds (SQL, the invitation still there). The seat
+     they hold here is kept as it is; one they do not hold is taken by `place` (placeStatements) in the same batch, or nothing is written. Every other
+     team here they are on is left too, a desk being on one at a time, but none they lead. null where they are on no other team here, or the
+     invitation names none, and the caller's own way stands; else "moved", also where another press or an administrator put them on it
+     meanwhile, "full" where the seat it needs is not there, or "gone", nothing written, where the invitation is not there to take, is not
+     the one pressed (`named`), or its team is not led now. */
+  async function joinMoves(c, o) {
+    const { L, P, lead, team, go, place } = o;
+    if (typeof team !== "string") return null;
+    const by = { licence: L, person: lead, invited: true }, entra = !place, book = teamBook(c, L);
+    const seated = !place || !!(await c.db.prepare("SELECT 1 AS s FROM seats WHERE person = ?1 AND licence = ?2 AND proved_at > 0").bind(P, L).first());
+    const holds = cond => statementOf(c.db, q => "SELECT json(CASE WHEN " + cond(q) + " THEN '0' ELSE 'changed meanwhile' END) AS ok");
+    for (let n = 0; n < 2; n++) {
+      const at = await standing(c.db, L, P);
+      if (n && at.on.has(team)) { await c.db.batch(o.after); return "moved"; }
+      if (at.on.has(team) || !at.on.size) return n ? "gone" : null;
+      if (!o.named) return "gone";
+      /* A team of the inviting leader's own first: one admission a leader. */
+      const left = [...at.on.values()].sort((a, b) => (b.person === lead) - (a.person === lead));
+      await book.learn([team, ...at.on.keys()]);
+      const to = book.get(team);
+      if (!to || to.ended > 0 || to.waits || !to.leads || to.person !== lead) return "gone";
+      by.also = left.slice(1).map(t => (book.get(t.team) || {}).rt);
+      const x = await peopleNow(c, L, entra, [P], book, new Map(), [team]), d = peopleOrdered(c, by, "move", P, book.get(left[0].team), to, new Set([left[0].team]), x);
+      if (!d.stmts) return "gone";
+      const rest = left.slice(1).flatMap(t => [unkeyed(c, t.team, P), orderPut(c, { id: randomHex(16), licence: L, team: t.team, person: P, kind: "off", other: team, by: lead, at: c.now, invited: true })]);
+      try {
+        await c.db.batch([peopleGuard(c, L, P, lead, "?3 = ?3", x, to), holds(go)].concat(seated ? [] : place.stmts, seated ? [] : [holds(place.done)],
+          d.stmts, rest, [c.db.prepare("DELETE FROM admitted_by WHERE licence = ?1 AND person = ?2 AND lead <> ?3").bind(L, P, lead)],
+          entra ? [] : [c.db.prepare("INSERT INTO admits (licence, provider, org) VALUES (?1, ?2, ?3) ON CONFLICT DO NOTHING").bind(L, o.provider, PERSON + P)], o.after));
+        return "moved";
+      } catch (e) { if (!changedSince(e)) throw e; }
+    }
+    return !seated && await statementOf(c.db, q => "SELECT 1 AS s WHERE " + go(q)).first() ? "full" : "gone";
+  }
+
   /* THE ACT ON SEVERAL (team/people), for an asker the gate let through: each person answered in the order asked, one batch a person whose first
      statement holds it to what was read (their admissions and orders, the asker still administering, the team joined still led and still), so a cut
      leaves each wholly done or untouched; a person changed meanwhile is read again once. */
   async function peopleAct(c, admin, b) {
     const L = admin.licence, withdraw = b.act === "withdraw", kept = (person, why) => ({ person, did: "kept", why });
     const entra = !!(await c.db.prepare("SELECT 1 AS e FROM licences WHERE id = ?1 AND seat_source = 'entra'").bind(L).first());
-    const teams = new Map(), learn = async ids => { const want = ids.filter(t => t && !teams.has(t)); if (want.length) for (const r of (await teamsRead(c, L, want).all()).results) teams.set(r.team, r); };
-    await learn([b.team, b.into]);
-    const named = teams.get(b.team), into = b.act === "move" ? teams.get(b.into) : b.act === "add" ? named : null, from = b.act === "move" || b.act === "off" ? named : null;
+    const book = teamBook(c, L);
+    await book.learn([b.team, b.into]);
+    const named = book.get(b.team), into = b.act === "move" ? book.get(b.into) : b.act === "add" ? named : null, from = b.act === "move" || b.act === "off" ? named : null;
     if (!named || named.ended > 0 || (b.act === "move" && (!into || into.ended > 0))) return answer(404, { ok: false, reason: "no-team" });
     /* A co-administrator changes no team the owner leads. */
     if ([named, into].some(t => t && t.person !== null && !ownerAllows(admin, t.person))) return ownersOnly();
@@ -7586,13 +7761,7 @@ function makeService(o) {
       const want = new Set(asked);
       for (const r of here) { const out = await personOutOf(c.cfg, L, r.person); if (want.has(out)) byOut.set(out, r.person); }
     }
-    const read = async ps => {
-      const T = await orgTeamsOf(c, L, entra), listed = new Set(T.all.map(r => r.team)), on = new Map(ps.map(p => [p, new Set()]));
-      for (const r of (await c.db.prepare(ORG_ON(true)).bind(L, T.loose, JSON.stringify(ps)).all()).results) if (listed.has(r.team) || r.team === b.team || r.team === b.into) on.get(r.person).add(r.team);
-      const x = await peopleRead(c, L, ps);
-      await learn([...new Set(ps.flatMap(p => x.orders(p).map(o => o.team)))]);
-      return Object.assign(x, { ids, on: p => on.get(p), team: t => teams.get(t) || null });
-    };
+    const read = ps => peopleNow(c, L, entra, ps, book, ids, [b.team, b.into]);
     const guarded = admin.via === "owner" || admin.via === "coadmin", dest = into && { team: into.team, person: into.person };
     const first = byOut.size ? await read([...byOut.values()]) : null, people = [];
     for (const out of asked) {
@@ -7602,16 +7771,12 @@ function makeService(o) {
       for (let n = 0, x = first; ; n++) {
         const d = withdraw ? peopleWithdrawn(c, admin, P, b.team, x.on(P), x) : peopleOrdered(c, admin, b.act, P, from, into, x.on(P), x);
         if (!d.stmts) { people.push(Object.assign({ person: out }, d)); break; }
-        const saw = [JSON.stringify(x.admits(P).map(a => a.lead + "|" + (a.team || "")).sort()), JSON.stringify(x.orders(P).map(o => o.id + "|" + o.done_at).sort())];
         try {
-          await c.db.batch([c.db.prepare("SELECT json(CASE WHEN " + (guarded ? ADMIN_STILL : "?3 = ?3") + " AND " + ADMITTED_TEXT("?2") + " = ?4 AND " + ORDERS_TEXT("?2") + " = ?5 "
-            + "AND NOT EXISTS (SELECT 1 FROM licence_exclusions WHERE licence = ?1 AND person = ?2) AND (?6 IS NULL OR (EXISTS (SELECT 1 FROM teams WHERE team = ?6 AND person = ?7 AND ended_at = 0) "
-            + "AND NOT " + CHANGE_WAITS("?6") + ")) THEN '0' ELSE 'changed meanwhile' END) AS ok")
-            .bind(L, P, admin.person, saw[0], saw[1], dest && dest.team, dest && dest.person)].concat(d.stmts));
+          await c.db.batch([peopleGuard(c, L, P, admin.person, guarded ? ADMIN_STILL : "?3 = ?3", x, dest)].concat(d.stmts));
           people.push({ person: out, did: "done" });
           break;
         } catch (e) {
-          if (!/JSON/i.test(String(e && e.message))) throw e;
+          if (!changedSince(e)) throw e;
           if (guarded && !(await c.db.prepare("SELECT " + ADMIN_STILL + " AS s, ?2 AS p").bind(L, P, admin.person).first()).s) return gateRefused(c);
           if (n > 0) { people.push(kept(out, "since")); break; }
           x = await read([P]);
@@ -7629,26 +7794,30 @@ function makeService(o) {
 
   /* THE ORDERS A LEADER'S STUDIO IS TO DO (person/list's `orders`, on its first page): those that stand and wait on a team its person leads now, a
      taking off first and then the oldest, each with the person by pseudonym and name, the administrator who asked by the name kept, `quiet` where
-     it is to say nothing, and the row of `moves` that carries the person's computers. */
+     it is to say nothing, and the row of `moves` that carries the person's computers. ONE ON AN INVITATION (`invited`) tells the leader of the team left
+     the team joined, by name (`to`), `by` then its leader; and the inviting leader is told only to let the person in, quietly, never of the team left. */
   async function ordersListed(c, mine) {
-    const rows = (await c.db.prepare("SELECT r.id AS id, r.kind AS kind, r.team AS team, r.person AS person, r.at AS at, r.quiet AS quiet, r.move AS move, p.name AS name, a.name AS asker "
+    const rows = (await c.db.prepare("SELECT r.id AS id, r.kind AS kind, r.team AS team, r.person AS person, r.at AS at, r.quiet AS quiet, r.move AS move, r.other AS other, r.invited AS invited, p.name AS name, a.name AS asker "
       + "FROM teams t JOIN people_orders r ON r.team = t.team LEFT JOIN persons p ON p.person = r.person LEFT JOIN persons a ON a.person = r.by "
       + "WHERE t.person = ?2 AND t.ended_at = 0 AND r.licence = ?1 AND r.done_at = 0 AND " + ORDER_STANDS("r") + " AND NOT " + CHANGE_WAITS("r.team")
       + " ORDER BY r.kind = 'on', r.at, r.id LIMIT " + (PEOPLE_LISTED + 1)).bind(mine.licence, mine.person).all()).results;
-    const orders = [], text = v => (typeof v === "string" ? v : "");
+    const orders = [], text = v => (typeof v === "string" ? v : ""), told = r => r.invited === 1 && r.kind === "off" && r.quiet === 0;
+    const named = await teamNames(c.db, c.env, rows.filter(told).map(r => [mine.licence, r.other]));
     for (const r of rows.slice(0, PEOPLE_LISTED)) orders.push(Object.assign({ order: r.id, kind: r.kind, team: r.team, person: await personOutOf(c.cfg, mine.licence, r.person), name: text(r.name),
-      by: text(r.asker), at: r.at }, r.quiet === 1 ? { quiet: true } : {}, r.move && r.kind === "on" ? { move: r.move } : {}));
+      by: text(r.asker), at: r.at }, r.quiet === 1 || (r.invited === 1 && r.kind === "on") ? { quiet: true } : {}, r.move && r.kind === "on" && r.invited === 0 ? { move: r.move } : {},
+      told(r) ? { invited: true, to: text(named(mine.licence, r.other)) } : {}));
     return orders.length ? Object.assign({ orders }, rows.length > PEOPLE_LISTED ? { ordersMore: true } : {}) : {};
   }
   /* WHAT A PERSON'S DESK IS TOLD OF THEIR TEAMS (signin/desk's `orders`, beside a certificate): the team they are joining, by its name and its
-     leader's, and the one they leave; and the teams they were taken off. Never who asked it. null where there is nothing. */
+     leader's, and the one they leave, `invited` where they joined it on an invitation; and the teams they were taken off. Never who asked it. null where
+     there is nothing. */
   async function ordersTold(c, L, P) {
-    const rows = (await c.db.prepare("SELECT r.kind AS kind, r.team AS team, r.other AS other, r.at AS at, (SELECT p.name FROM persons p WHERE p.person = COALESCE((SELECT o.to_person FROM move_orders o "
+    const rows = (await c.db.prepare("SELECT r.kind AS kind, r.team AS team, r.other AS other, r.at AS at, r.invited AS invited, (SELECT p.name FROM persons p WHERE p.person = COALESCE((SELECT o.to_person FROM move_orders o "
       + "WHERE o.team = r.team AND o.whole = 1 AND o.to_team IS NULL ORDER BY o.at DESC LIMIT 1), t.person)) AS leader FROM people_orders r JOIN teams t ON t.team = r.team AND t.ended_at = 0 "
       + "WHERE r.person = ?2 AND r.licence = ?1 AND (r.kind = 'on' OR r.quiet = 0) AND " + ORDER_STANDS("r") + " ORDER BY r.at DESC, r.id").bind(L, P).all()).results;
     if (!rows.length) return null;
     const names = await teamNames(c.db, c.env, rows.flatMap(r => (r.other ? [[L, r.team], [L, r.other]] : [[L, r.team]]))), name = t => names(L, t) || "", on = rows.find(r => r.kind === "on");
-    return { joining: on ? Object.assign({ team: on.team, name: name(on.team), leader: typeof on.leader === "string" ? on.leader : "", at: on.at }, on.other ? { from: { team: on.other, name: name(on.other) } } : {}) : null,
+    return { joining: on ? Object.assign({ team: on.team, name: name(on.team), leader: typeof on.leader === "string" ? on.leader : "", at: on.at }, on.other ? { from: { team: on.other, name: name(on.other) } } : {}, on.invited === 1 ? { invited: true } : {}) : null,
       off: rows.filter(r => r.kind === "off").slice(0, PEOPLE_OFFS).map(r => Object.assign({ team: r.team, name: name(r.team), at: r.at }, r.other ? { moved: true } : {})) };
   }
   /* The orders the Administration tab counts or names: those that wait, stand and were not left by a withdrawal, of nobody removed. */

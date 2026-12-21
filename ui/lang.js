@@ -1857,6 +1857,15 @@
     "Taken off: {NAMES}.": "Usunięto z\u00a0zespołu: {NAMES}.",
     "{NAME} could not be let in": "Nie przyjęto: {NAME}",
     "Added to {TEAM} by {ADMIN}, and no seat is free.": "Dodanie do zespołu {TEAM} (zlecenie: {ADMIN}) czeka, bo brak wolnego miejsca.",
+    /* Someone who joined another team on its leader's invitation, told to the leader of the team left. */
+    "{PERSON} moved to {NEW}, invited by {NEWLEAD}.": "{PERSON}: przejście do zespołu {NEW} na zaproszenie (prowadzi: {NEWLEAD}).",
+    "{PERSON} moved to {NEWLEAD}'s team by invitation.": "{PERSON}: przejście na zaproszenie do zespołu, który prowadzi {NEWLEAD}.",
+    /* A new team whose leader has no name on record, and one with neither. */
+    "{PERSON} moved to {NEW} by invitation.": "{PERSON}: przejście na zaproszenie do zespołu {NEW}.",
+    "{PERSON} moved to another team by invitation.": "{PERSON}: przejście na zaproszenie do innego zespołu.",
+    "Moved {DATE}": "Przeniesiono {DATE}",
+    "to {NEW}": "do zespołu {NEW}",
+    "to {NEWLEAD}'s team": "do zespołu, który prowadzi {NEWLEAD}",
     "Admitted {DATE}": "Przyjęto {DATE}",
     "added by {ADMIN}": "dodano (zmiana: {ADMIN})",
     "Taken off {DATE}": "Usunięto z\u00a0zespołu {DATE}",
@@ -4414,6 +4423,7 @@
     "awaiting confirmation": "oczekuje na potwierdzenie",
     "invited {DATE}": "zaproszenie: {DATE}",
     "awaiting acceptance": "oczekuje na przyjęcie zaproszenia",
+    "On another team until they join.": "Do czasu dołączenia w\u00a0innym zespole.",
     "Files a team member exports": "Pliki eksportowane przez członków zespołu",
     "Sealed files open only inside the team.": "Zapieczętowane pliki otwierają się tylko w\u00a0zespole.",
     "Plain ##team": "Zwykłe",

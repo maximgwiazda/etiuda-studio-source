@@ -588,16 +588,23 @@ function markAskedDone(file, team, desk, door) {
   return true;
 }
 
-/** Every desk of `team` whose request markAsked kept with a door id and not done, by desk key id, leaving out a desk taken off the team (removedOf),
- *  whose request was let in once and is no stranger's to drop. */
+/** Whether the request kept for desk `desk` is the one it was let in by before it was taken off `team` (removedOf): asked before the removal. It is no
+ *  stranger's, and the relay refuses its key for an hour after a drop, so it is never handed back; one made since the removal is judged. */
+function askedLetIn(file, team, desk) {
+  const was = removedOf(file, team)[String(desk)], r = askedOf(file, team, desk);
+  let since = false;
+  since = !!r && !!was && Number.isSafeInteger(r.at) && r.at > was.at; /* plant:ad-asked-again */
+  return !!was && !since;
+}
+
+/** Every desk of `team` whose request markAsked kept with a door id and not done, by desk key id, leaving out the
+ *  request a desk since taken off the team was let in by (askedLetIn). */
 function askedDoorDesks(file, team) {
   const doc = readTeams(file, false);
   const e = Object.prototype.hasOwnProperty.call(doc.teams, String(team)) ? doc.teams[String(team)] : null;
   if (!relayIn(e) || !e.relay.asked || typeof e.relay.asked !== "object" || Array.isArray(e.relay.asked)) return [];
-  const off = e.removed && typeof e.removed === "object" && !Array.isArray(e.removed) ? e.removed : {};
   const judged = (k) => { const r = askedRec(e.relay.asked[k]) || {}; return !!r.door && r.done !== true; }; /* plant:ad-pruned */
-  return Object.keys(e.relay.asked).filter((k) => /^k-[0-9a-f]{16}$/.test(k) && judged(k)
-    && !Object.prototype.hasOwnProperty.call(off, k)).sort();
+  return Object.keys(e.relay.asked).filter((k) => /^k-[0-9a-f]{16}$/.test(k) && judged(k) && !askedLetIn(file, team, k)).sort();
 }
 
 /** The lead's bookkeeping of the relay's calls for `team`, merged: created, devicesRev, enrolled, headAt, headStamp, granted, lapse,
@@ -1071,6 +1078,6 @@ function followBackupRow(file, vault) {
 
 export { teamsRead, grantNews, setUnsigned, unsignedOf, dropUnsigned, TEAMS_FILE, teamsFile, teamsNewer, keepTeamKey, markKeyPending, clearKeyPending, unsentOf, markUnsent, editRows, keepEditRows, pendingEpochsOf, epochRowsOf, endedHere, endsOwed, endTold, forgetTeam, endTeam, chooseSealed, teamKeysOf, asideTeamKeysOf, unsealedOf, keptTeam, teamHeldBy, teamForFolder, admittedOf, studioTeammates,
   watchedTeams,
-  relayMirror, folderHere, folderSaid, placeFor, placeForLooked, keepRelay, relayTeams, markRelay, markAsked, markAskedDone, askedOf, askedDoorDesks, markRemoved, removedOf, removedOfStrict,
+  relayMirror, folderHere, folderSaid, placeFor, placeForLooked, keepRelay, relayTeams, markRelay, markAsked, markAskedDone, askedOf, askedLetIn, askedDoorDesks, markRemoved, removedOf, removedOfStrict,
   addRemovals, removalsOf, dropRemoval, setAsideTeamKey,
   keepFollowing, followingOf, markFollowing, retargetFollowing, resealFollowing, keepFollowKey, forgetFollowing, followBackupRow };

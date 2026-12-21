@@ -62,6 +62,7 @@ const HELPERS = {
   "tests/leak-hunt-preload.cjs": "the preload leak-hunt loads, not a gate",
   "tests/login-run-stub.mjs": "the Windows Run key as Electron keeps it, for reset-studio and settings-prefs, not a gate",
   "tests/linux-studio.mjs": "machine gate for an installed build on a Linux display, not in either chain",
+  "tests/moving-lab.mjs": "the company the people-moving legs run in, its Studios, desks and services, not a gate",
   "tests/off-windows.mjs": "the notice launch-door holds; not a gate of either chain",
   "tests/off-windows.cjs": "the stand-aside decision the Windows-only legs call, not a gate (its leg is tests/off-windows-selftest.mjs)",
   "tests/relay-team.mjs": "a team on the relay standing at a place a leg names, written by the fixture for the legs that need one, not a gate",

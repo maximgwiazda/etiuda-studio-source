@@ -1825,11 +1825,13 @@ const parseEnded = (list) => (Array.isArray(list) ? list : []).filter((x) => x &
 
 /* AN ADMINISTRATOR'S ORDERS ON THE ASKER'S OWN TEAMS the list names, for this Studio to do and say so (peopleDone): "on" to let in, "off" to take
    off, each with the person and their name, who asked by name, since when, `quiet` where nothing is said of it, and the row of `moves` that
-   carries the person's computers. A row of another shape is left out. */
+   carries the person's computers. `invited` on an "off" is the person's own Join on another leader's invitation: `to` is the team they joined and
+   `by` its leader. A row of another shape is left out. */
 const parseOrders = (list) => (Array.isArray(list) ? list : []).filter((x) => x && typeof x === "object" && HANDLE_RE.test(String(x.order))
     && (x.kind === "on" || x.kind === "off") && TEAM_RE.test(String(x.team)) && PERSON_RE.test(String(x.person))).slice(0, 200)
   .map((x) => Object.assign({ order: x.order, kind: x.kind, team: x.team, person: x.person, name: textOr(x.name, 128) || "", by: textOr(x.by, 128) || "", at: count(x.at) },
-    x.quiet === true ? { quiet: true } : {}, HANDLE_RE.test(String(x.move)) ? { move: x.move } : {}));
+    x.quiet === true ? { quiet: true } : {}, HANDLE_RE.test(String(x.move)) ? { move: x.move } : {},
+    x.invited === true && x.kind === "off" ? { invited: true, to: textOr(x.to, 128) || "" } : {}));
 
 /** The people of this Studio's licence whose name has a word starting with each word of `q` (person/search), signed by the owner's or a
  *  team leader's key: {ok, people: [{code, name}], more} or a refusal ("no-seat": a member who leads nothing). */
@@ -1888,7 +1890,8 @@ async function listPeople(ask, open, now) {
       x.source === "unconfirmed" ? { claimants: count(x.claimants) } : {}));
   /* Every invitation a paged list gave, with no cap of its own (the service caps each page). */
   const invites = (Array.isArray(a.invites) ? a.invites : []).filter((x) => x && HANDLE_RE.test(String(x.invite)))
-    .map((x) => ({ invite: x.invite, team: TEAM_RE.test(String(x.team)) ? x.team : null, until: Number.isSafeInteger(x.until) ? x.until : null, claimed: count(x.claimed) }));
+    .map((x) => Object.assign({ invite: x.invite, team: TEAM_RE.test(String(x.team)) ? x.team : null, until: Number.isSafeInteger(x.until) ? x.until : null, claimed: count(x.claimed) },
+      x.elsewhere === true ? { elsewhere: true } : {}));
   const moves = parseMoves(a.moves); /* plant:mv-client-moves */
   const movesEnded = parseEnded(a.movesEnded), orders = parseOrders(a.orders);
   /* Who left the asker's teams for a licence of their own (core.mjs person/list's `left`): the person, the team or null, and when; and, for the

@@ -46,6 +46,7 @@
  *   m27  0065 empties every plain label, a move's kept door's included, and changes nothing else; a team's sealed name goes as its team ends or is
  *        left on no licence and no other's does; its undo takes the table and its trigger and leaves the rest as it stood
  *   m28  0066 holds one order for a person at a team, waiting until said done, and its undo leaves the rest as it stood
+ *   m29  0067 marks a move by a leader's invitation on both rows it writes, none from before, and its undo leaves the rest as it stood
  */
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -69,8 +70,8 @@ const NL = "\n";
 const DAY = 24 * 3600000;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 /* The last terms: m23, the record of a team, and its plant; m24, each computer's own key; m25 and m26, the keys kept with each account and team; m27, each
-   team's sealed name; m28, an administrator's orders on a team's members. */
-const EXPECTED = 12 + 19 + 6 + 6 + 2 + 2 + 2 + 2 + 2 + 2 + 2 + 2 + 2 + 1 + 1 + 1 + 1 + 1;
+   team's sealed name; m28, an administrator's orders on a team's members; m29, a move by a leader's invitation. */
+const EXPECTED = 12 + 19 + 6 + 6 + 2 + 2 + 2 + 2 + 2 + 2 + 2 + 2 + 2 + 1 + 1 + 1 + 1 + 1 + 1;
 /* The last migration applied on the test service (0010 to 0020 were, 2026-11-17): what m12 calls yesterday's database. */
 const APPLIED = "0020";
 /* The one-seat fold, which changes rows by design: m15 holds what it changes, and the legs before it run up to it. */
@@ -297,6 +298,7 @@ async function runLegs(migDir, checkFn, mods) {
   await teamKeyLegs(migDir, checkFn, migs, now);
   await teamNameLegs(migDir, checkFn, migs);
   await peopleOrderLegs(migDir, checkFn, migs);
+  await invitedMoveLegs(migDir, checkFn, migs);
 
   /* ---- Main 0009 -> 0020 database ---- */
   const db = standInD1("");
@@ -1020,6 +1022,25 @@ async function peopleOrderLegs(migDir, checkFn, migs) {
   }
   checkFn(has && JSON.stringify(got) === JSON.stringify({ twice: "refused", kind: "refused", row: 0, undone: true }),
     "m28 0066 holds one order for a person at a team, to be let in or taken off, waiting until said done; its undo leaves the rest as it stood: " + JSON.stringify({ has, got }));
+}
+
+/* m29: A MOVE BY A LEADER'S INVITATION (0067_invited_moves.sql) over a database just before it, an administrator's move in it. */
+async function invitedMoveLegs(migDir, checkFn, migs) {
+  const db = standInD1(""), file = "0067_invited_moves.sql", has = migs.includes(file);
+  for (const f of migs.filter(x => x < "0067")) db.raw.exec(fs.readFileSync(path.join(migDir, f), "utf8"));
+  const shape = () => JSON.stringify(db.raw.prepare("SELECT name, sql FROM sqlite_master ORDER BY name").all()), was = shape(), tables = ["people_orders", "move_orders"];
+  db.raw.exec("INSERT INTO people_orders (id, licence, team, person, kind, by, at) VALUES ('o1', 1, 't1', 'p1', 'off', 'pa', 1)");
+  db.raw.exec("INSERT INTO move_orders (id, licence, team, rt, url, to_person, whole, at) VALUES ('m1', 1, 't1', 'r1', 'u', 'p2', 0, 1)");
+  let got = null;
+  if (has) {
+    db.raw.exec(fs.readFileSync(path.join(migDir, file), "utf8"));
+    const no = t => { try { db.raw.exec("UPDATE " + t + " SET invited = 2"); return "taken"; } catch { return "refused"; } };
+    got = { before: tables.map(t => db.raw.prepare("SELECT SUM(invited) AS n FROM " + t).get().n).join(), other: tables.map(no).join() };
+    db.raw.exec(fs.readFileSync(path.join(SERVICE, "undo", file), "utf8"));
+    got.undone = shape() === was;
+  }
+  checkFn(has && JSON.stringify(got) === JSON.stringify({ before: "0,0", other: "refused,refused", undone: true }),
+    "m29 0067 marks a move by a leader's invitation on both rows it writes, none from before, and its undo leaves the rest as it stood: " + JSON.stringify({ has, got }));
 }
 
 const PLANTS = [

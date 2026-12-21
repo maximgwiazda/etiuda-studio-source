@@ -68,18 +68,20 @@ zespołu przekazuje tylko osobom z tego zespołu, a klucze danej osoby tylko
 tej osobie, gdy się zalogują; mamy więc to, co to wszystko otwiera.
 Przechowuje też, w postaci zaszyfrowanej, nazwę, którą lider nadał
 zespołowi, i pokazuje ją właścicielowi i administratorom licencji, liderowi,
-który oddaje lub przejmuje ten zespół albo część jego członków, oraz osobom
-zaproszonym do niego, proszącym o przyjęcie lub wybierającym zespół, do
-którego chcą dołączyć, a także tym, które administrator licencji do niego
-dodaje lub przenosi albo z niego usuwa. Nie otrzymuje żadnego katalogu. Gdy
-włączona jest synchronizacja między komputerami, własne katalogi danej
-osoby, jej zmiany w katalogach i jej ustawienia przechodzą między
-komputerami tej osoby przez nasze serwery, zapieczętowane na komputerze,
-który je wysyła. Klucz podpisujący lidera zespołu, jego zespoły i listy osób
-przechodzą tak samo, także przy wyłączonej synchronizacji. Pliki są
-przechowywane w Unii Europejskiej, a po drodze mogą, nadal zapieczętowane,
-przejść przez sieć Cloudflare poza nią. Kiedy i po co programy łączą się z
-nami, opisuje polityka prywatności na etiuda.dev.
+który oddaje lub przejmuje ten zespół albo część jego członków, członkom
+tego zespołu, liderowi innego zespołu, z którego ktoś przechodzi do tego na
+zaproszenie, oraz osobom zaproszonym do tego zespołu, proszącym o przyjęcie
+lub wybierającym zespół, do którego chcą dołączyć, a także tym, które
+administrator licencji do niego dodaje lub przenosi albo z niego usuwa. Nie
+otrzymuje żadnego katalogu. Gdy włączona jest synchronizacja między
+komputerami, własne katalogi danej osoby, jej zmiany w katalogach i jej
+ustawienia przechodzą między komputerami tej osoby przez nasze serwery,
+zapieczętowane na komputerze, który je wysyła. Klucz podpisujący lidera
+zespołu, jego zespoły i listy osób przechodzą tak samo, także przy
+wyłączonej synchronizacji. Pliki są przechowywane w Unii Europejskiej, a po
+drodze mogą, nadal zapieczętowane, przejść przez sieć Cloudflare poza nią.
+Kiedy i po co programy łączą się z nami, opisuje polityka prywatności na
+etiuda.dev.
 
 Przeniesienie. Licencja zostaje przy osobie, na którą została wystawiona,
 i nie podlega sprzedaży, najmowi, użyczeniu ani dalszemu licencjonowaniu.

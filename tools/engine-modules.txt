@@ -77,6 +77,10 @@ shell/install-files.cjs
 # it, and the package leaves it out (electron-builder.js), as it leaves out shell/main.js.
 shell/clip-suggest.cjs
 
+# The desk's own bridge between that shell and its page, which tests/moving-lab.mjs runs in the page as it stands, so a desk
+# in a test is the pinned shell and the pinned page together. The package leaves it out (electron-builder.js).
+shell/preload.js
+
 # The same, for the tray helper that shell requires as it loads. Pure Node, with Electron passed in.
 shell/tray.cjs
 

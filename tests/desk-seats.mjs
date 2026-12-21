@@ -96,7 +96,7 @@ import { clearScratch, dropScratch } from "./scratch.mjs";
 const SELF = fileURLToPath(import.meta.url);
 const ROOT = path.resolve(path.dirname(SELF), "..");
 const SCRATCH = path.join(ROOT, "scratch", "desk-seats");
-const EXPECTED = 208; /* 207 + ds26, the members' full names; the watch's writes meeting another writer: 207 + ds25 and its plant team-write-again; a certificate past the size: 206 + the plant cert-size; the shared vectors: 204 + ds2h and its plant seat-cert-more; a further field ignored and signed, a must honoured: 200 + ds2g and 3 plants (more-bytes, more-ignored, must-understood); a move the list no longer names, asked of the service: 189 + mv28, mv29 and 9 plants (mv-ask-named, mv-ask-age,
+const EXPECTED = 215; /* a computer taken off judged by its request: 213 + ds28 and its plant back-asked; a computer taken off that asks again: 208 + ds27 and its 4 plants (back-named, old-request-left, refused-not-waiting, ad-asked-again); 207 + ds26, the members' full names; the watch's writes meeting another writer: 207 + ds25 and its plant team-write-again; a certificate past the size: 206 + the plant cert-size; the shared vectors: 204 + ds2h and its plant seat-cert-more; a further field ignored and signed, a must honoured: 200 + ds2g and 3 plants (more-bytes, more-ignored, must-understood); a move the list no longer names, asked of the service: 189 + mv28, mv29 and 9 plants (mv-ask-named, mv-ask-age,
    mv-ask-max, mv-state-ended, mv-state-settled, mv-client-move-state, mv-client-state-ended, mv-shell-ask-read, mv-shell-states); the copy a catalog of its own, its line dismissed or gone with its file: 179 + mv27 and 9 plants (mv-copy-new-id, mv-newer-gone,
    mv-kept-stale, mv-shell-gone-drop, mv-shell-prune, mv-shell-dismiss, mv-shell-landed, mv-line-dismiss, mv-dismiss-act); a newer revision left out, said with its copy: 171 + mv26 and 7 plants (mv-shell-closed, mv-shell-copy, mv-keep-newer, mv-view-newer,
    mv-line-newer, mv-line-published, mv-copy-act); the higher revision of two hand-ups: 159 + mv23 to mv25 and 9 plants (mv-handup-rev, mv-hands-open, mv-tell-due, mv-replace-higher,
@@ -882,6 +882,53 @@ async function main() {
         && shell.includes("(typeof m[person].code === \"string\" || m[person].via === \"admit\" || m[person].via === \"join\")"),
     };
     return Object.values(parts).every(Boolean) || (console.error("ds22 " + JSON.stringify({ parts, member: member.calls, blank: blank.calls, wait: wait.calls, noList: noList.calls })), false);
+  });
+
+  await leg("ds27 a computer taken off the team and asking again is let in only where the list read at this look names its person on the team, or this Studio admitted them since; people kept from before the removal let nobody in; its old request is never handed back, a refused one is, and the Team page shows neither waiting", async () => {
+    /* relayTeamWith writes seat.json straight into w.share/desks/<id>/seat.json (the relay's mirror, read by Studio). */
+    const w = await relayTeamWith("ds27"), Store = await import("../src/team-store.mjs"), T = w.team.id, JO = personOf("jo"), KIT = personOf("kit");
+    const ud = path.join(SCRATCH, "ds27-userdata"), tf = Store.teamsFile(ud);
+    fs.mkdirSync(ud, { recursive: true });
+    Store.keepRelay(tf, T, "3c".repeat(16), "https://etiuda.dev/relay/v1/");
+    const jo = doorDesk(w, "Jo's", { person: "jo" }), kit = doorDesk(w, "Kit's", { person: "kit" }), eve = doorDesk(w, "Eve's", { person: "eve" });
+    for (const x of [jo, kit, eve]) Store.markAsked(tf, T, x.id, { id: crypto.randomBytes(16).toString("hex"), epoch: 1, counter: 1, door: x.door });
+    const off = (x, at, epoch) => Store.markRemoved(tf, T, { id: x.id, key: x.pub }, at, epoch, {});
+    const look = (people, named) => Studio.watchAdmit(w.share, w.keyAt, PASS, { teamKeys: w.teamKeys, seatRef: REF, teamsFile: tf, people: { [T]: people }, named });
+    const dropped = (r) => (r.dropDoors || []).map((x) => x.desk).sort(), waits = async () => (await Studio.teamFacts("", { atFolder: w.share, key: w.keyAt, teamsFile: tf })).requests.map((x) => x.id).sort();
+    const T0 = Date.now(), was = { [JO]: { via: "order", at: T0 - 9 * DAY }, [KIT]: { via: "move", at: T0 - 9 * DAY } };
+    for (const x of [jo, kit]) off(x, T0 + 1000, 2);
+    const old = await look({}, []), judgedOld = Store.askedDoorDesks(tf, T);
+    for (const x of [jo, kit]) off(x, T0 - DAY, 3);
+    const stale = await look(was, []), judged = Store.askedDoorDesks(tf, T), waiting = await waits();
+    Store.markAskedDone(tf, T, eve.id, eve.door);
+    const after = await waits();
+    const back = await look(Object.assign({}, was, { [KIT]: { via: "order", at: T0 - 1000 } }), [JO]);
+    const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    const parts = { old: !old.admitted.length && eq(dropped(old), [eve.id]) && eq(judgedOld, [eve.id]),
+      stale: !stale.admitted.length && eq(dropped(stale), [jo.id, kit.id, eve.id].sort()) && eq(judged, [jo.id, kit.id, eve.id].sort()),
+      waiting: eq(waiting, [eve.id]) && !after.length, back: eq(back.admitted.slice().sort(), [jo.id, kit.id].sort()) };
+    return Object.values(parts).every(Boolean) || (console.error("ds27 " + JSON.stringify({ parts, old: dropped(old), stale: [stale.admitted, dropped(stale)], judged, waiting, after, back: back.admitted })), false);
+  });
+
+  await leg("ds28 a computer taken off the team is judged by the certificate inside its new request, never by the seat.json it left behind: let in where that file has run out or is from before its seat was freed, and not on a file that names a person the list names where the request names another", async () => {
+    const w = await relayTeamWith("ds28"), Store = await import("../src/team-store.mjs"), T = w.team.id, JO = personOf("jo"), KIT = personOf("kit");
+    const ud = path.join(SCRATCH, "ds28-userdata"), tf = Store.teamsFile(ud), at = Date.now();
+    fs.mkdirSync(ud, { recursive: true });
+    Store.keepRelay(tf, T, "3d".repeat(16), "https://etiuda.dev/relay/v1/");
+    const jo = doorDesk(w, "Jo's", { person: "jo", issued: at - 1000 }), kit = doorDesk(w, "Kit's", { person: "kit", issued: at - 1000 }), eve = doorDesk(w, "Eve's", { person: "eve", issued: at - 1000 });
+    const left = (x, o) => fs.writeFileSync(path.join(w.share, "desks", x.id, "seat.json"), JSON.stringify({ format: 2, desk: x.id, certificate: certFor(x.pub, o) }));
+    left(jo, { person: "jo", issued: at - 40 * DAY, until: at - 33 * DAY });
+    left(kit, { person: "kit", issued: at - 3 * DAY, until: at + 4 * DAY });
+    left(eve, { person: "jo", issued: at - 3 * DAY, until: at + 4 * DAY });
+    for (const x of [jo, kit, eve]) {
+      Store.markAsked(tf, T, x.id, { id: crypto.randomBytes(16).toString("hex"), epoch: 1, counter: 1, door: x.door });
+      Store.markRemoved(tf, T, { id: x.id, key: x.pub }, at - 2 * DAY, 2, {});
+    }
+    const people = { [JO]: { via: "order", at: at - DAY }, [KIT]: { via: "order", at: at - DAY }, [personOf("eve")]: { via: "order", at: at - 9 * DAY } };
+    const got = await Studio.watchAdmit(w.share, w.keyAt, PASS, { teamKeys: w.teamKeys, seatRef: REF, teamsFile: tf, people: { [T]: people }, named: [JO, KIT],
+      grant: { freed: [{ key: kit.pub, at: at - 2 * DAY }] } });
+    const parts = { ranOut: got.admitted.includes(jo.id), freed: got.admitted.includes(kit.id), other: !got.admitted.includes(eve.id) };
+    return Object.values(parts).every(Boolean) || (console.error("ds28 " + JSON.stringify(parts)), false);
   });
 
   /* Board 1017 (Studio sends no person's code): the seat book keeps the person's pseudonym and never
@@ -1811,6 +1858,12 @@ async function main() {
       { mark: "watch-freed-ask", leg: "ds24", rel: "src/studio.mjs", line: "      void deskKey;" },
       { mark: "a4-relay-known", leg: "ds13", rel: "src/join.mjs", line: "    if (false) {" },
       { mark: "a4-removed", leg: "ds14", rel: "src/studio.mjs", line: "    void people.removed;" },
+      /* A computer taken off the team that asks again. */
+      { mark: "back-named", leg: "ds27", rel: "src/studio.mjs", line: "      void back;" },
+      { mark: "back-asked", leg: "ds28", rel: "src/studio.mjs", line: "      void seat;" },
+      { mark: "old-request-left", leg: "ds27", rel: "src/studio.mjs", line: "  const dropDoors = r.refused || []; void letIn;" },
+      { mark: "refused-not-waiting", leg: "ds27", rel: "src/studio.mjs", line: "    requests: listJoins(folder, held.team) }); void over;" },
+      { mark: "ad-asked-again", leg: "ds27", rel: "src/team-store.mjs", line: "  void r;" },
       { mark: "jd-added", leg: "ds20", rel: "src/desk-seat.mjs", line: "    && row.team === teamId && row.seated === true;" },
       { mark: "jd-team", leg: "ds20", rel: "src/desk-seat.mjs", line: "    && row.added !== false && row.seated === true;" },
       { mark: "jd-seated", leg: "ds20", rel: "src/desk-seat.mjs", line: "    && row.added !== false && row.team === teamId;" },

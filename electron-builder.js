@@ -158,6 +158,7 @@ module.exports = linuxTest.linuxTestConfig(sellerAddress.sellerConfig(testServic
     "!engine/pinned/shell/installer/**",
     "!engine/pinned/shell/*/readme.txt",
     "!engine/pinned/shell/clip-suggest.cjs",
+    "!engine/pinned/shell/preload.js",
     "!engine/pinned/shell/desk-reset.cjs",
     "!engine/pinned/shell/desk-ai.cjs",
     "!engine/pinned/shell/picker-host.cjs",

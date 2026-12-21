@@ -45,7 +45,7 @@ import { readTeam, heldTeam, heldCopy, newTeam, withName, teamNameOf, withSealed
 import { HEAD_NAME, headOf, headGone, editionsLed, readGrant } from "./relay.mjs";
 import { RING_KIND, RING_FORMAT, readRingFile, ringPath, addToRing, entryFor } from "./ring.mjs";
 import { listJoins, admitWaiting, closeRequest, seatAsked } from "./join.mjs";
-import { markRemoved, clearKeyPending, teamsFile, folderHere, placeFor, askedOf, askedDoorDesks,
+import { markRemoved, removedOf, clearKeyPending, teamsFile, folderHere, placeFor, askedOf, askedLetIn, askedDoorDesks,
   REFUSAL_TEAMS_UNREADABLE, studioTeammates, keptTeam, teamHeldBy, endTeam } from "./team-store.mjs";
 import { hintOf, readSeat, checkSeat } from "./desk-seat.mjs";
 import { removedHeld, deskSnapshot } from "./removed.mjs";
@@ -5133,8 +5133,10 @@ async function teamFactsRead(dir, o) {
   if (tf) clearKeyPending(tf, held.team.id, Number(held.team.epoch));
   /* Each desk's version as it reports it, shown on the Team page. */
   const versions = deskVersions(folder, held.team, opts.key, opts.passphrase);
+  /* Nobody waits by a request already refused, nor by a taken-off computer's, which is let in at a look by itself or not at all. */
+  const off = tf ? removedOf(tf, held.team.id) : {}, over = (r) => !!off[r.id] || !!(tf && (askedOf(tf, held.team.id, r.id) || {}).done);
   return Object.assign(out, { file: "ours", letGo: false, team: teamSummary(held.team, id, versions),
-    requests: listJoins(folder, held.team) });
+    requests: listJoins(folder, held.team).filter((r) => !over(r)) }); /* plant:refused-not-waiting */
 }
 
 /* THE RECOVERY COPY IS KEPT UNDER THE SIGNING KEY whenever this Studio writes a team whose key it holds (P2): `secret` opens
@@ -6875,7 +6877,8 @@ function teamPeople(o, teamId) {
   const mine = all && typeof all === "object" && !Array.isArray(all) ? all[String(teamId)] : null;
   const rows = mine && typeof mine === "object" && !Array.isArray(mine) ? Object.entries(mine).filter(([p]) => /^[0-9a-f]{64}$/.test(p)) : [];
   const gone = (v) => !!v && typeof v === "object" && Number.isFinite(v.removed);
-  return { admitted: rows.filter(([, v]) => !gone(v)).map(([p]) => p), removed: rows.filter(([, v]) => gone(v)).map(([p]) => p) };
+  return { admitted: rows.filter(([, v]) => !gone(v)).map(([p]) => p), removed: rows.filter(([, v]) => gone(v)).map(([p]) => p),
+    at: new Map(rows.map(([p, v]) => [p, v && Number.isFinite(v.at) ? v.at : 0])) };
 }
 function admittedPeople(o, teamId) { return teamPeople(o, teamId).admitted; }
 
@@ -6934,7 +6937,10 @@ async function watchAdmitOnce(folder, keyFile, secret, o) {
   const canAdmit = null; /* plant:nc-watch */
   /* A KNOWN PERSON'S DESK, NOBODY ACTING (board 980, the person's own sign-in; A4 at a relay team's standing door): a desk asking to join whose seat certificate stands for this Studio's licence and names a person a
      roster desk's certificate names now, or one the lead admitted by code, is let in as automatic joining would let it in. A person
-     marked removed is not, whatever another of their desks holds, until the lead admits them again. */
+     marked removed is not, whatever another of their desks holds, until the lead admits them again.
+     A COMPUTER TAKEN OFF THIS TEAM (the removal record, which the leader's computers share) comes back only for a person on the team now, admitted
+     here since the removal, or named on the team by the licence service's list as read at this look (`o.named`): the relay takes its knock on any
+     certificate issued since, and this Studio's own people may be older than a removal made on the leader's other computer. */
   const ref = seatRefOf(opts);
   let known = null;
   if (ref) {
@@ -6946,15 +6952,22 @@ async function watchAdmitOnce(folder, keyFile, secret, o) {
     const keyStands = (got, key) => stands(got) && !(key && freedKey[key] !== undefined && got.issued < freedKey[key]); /* plant:watch-freed-key */
     const persons = new Set(Object.values(seatsOfRoster(h.folder, h.team, { ref, now: at, revoked: opts.revoked }))
       .filter((x) => keyStands(x.got, x.key)).map((x) => x.got.person));
+    const onNow = new Set(persons), named = new Set(Array.isArray(opts.named) ? opts.named : []);
+    const off = typeof opts.teamsFile === "string" && opts.teamsFile ? removedOf(opts.teamsFile, h.team.id) : {};
     /* And a person the lead admitted to this team by code (the Team screen's Admit), its first desk included. */
     const people = teamPeople(opts, h.team.id);
     for (const p of people.admitted) persons.add(p); /* plant:nd20-admitted */
     for (const p of people.removed) persons.delete(p); /* plant:a4-removed */
-    /* The seat beside the request (a folder's seat.json), else the one inside it (the relay's door uploads the request alone). */
+    /* The seat beside the request (a folder's seat.json), else the one inside it (the relay's door uploads the request alone). A computer taken
+       off is judged by the one inside: the file is what it left behind, and nothing brings it up to date before it is let in. */
     known = (desk, doc) => {
       const deskKey = doc && doc.desk ? String(doc.desk.key || "") : "";
-      const c = seatHeld(readSeat(h.folder, desk) || seatAsked(h.folder, desk), { desk, deskKey, ref, now: at, revoked: opts.revoked });
+      let seat = readSeat(h.folder, desk) || seatAsked(h.folder, desk);
+      if (off[desk]) seat = seatAsked(h.folder, desk); /* plant:back-asked */
+      const c = seatHeld(seat, { desk, deskKey, ref, now: at, revoked: opts.revoked });
       if (!keyStands(c, deskKey)) return false; /* plant:watch-freed-ask */
+      const back = off[desk] && !onNow.has(c.person) && !named.has(c.person) && !(people.at.get(c.person) > off[desk].at);
+      if (back) return false; /* plant:back-named */
       return stands(c) && persons.has(c.person); /* plant:a3-person */
     };
   }
@@ -6962,12 +6975,15 @@ async function watchAdmitOnce(folder, keyFile, secret, o) {
   const askedDesks = typeof opts.asked === "function" ? [] : opts.asked && typeof opts.asked === "object" ? Object.keys(opts.asked)
     : (typeof opts.teamsFile === "string" && opts.teamsFile ? askedDoorDesks(opts.teamsFile, h.team.id) : []);
   const r = admitWaiting(h.folder, h.team, teamKey, opts.now, askedFn, canAdmit, known, askedDesks);
+  /* The request a computer was let in by before it was taken off is left where it is. */
+  const letIn = (desk) => typeof opts.teamsFile === "string" && opts.teamsFile !== "" && askedLetIn(opts.teamsFile, h.team.id, desk);
+  const dropDoors = (r.refused || []).filter((x) => !letIn(x.desk)); /* plant:old-request-left */
   let written = null;
   if (r.admitted.length) {
     written = (await writeTeam(h.folder, withRecovery(r.team, teamKey, recoveryOf(keyFile, secret)),
       { key: keyFile, passphrase: secret })).team;
   }
-  return { folder: named, team, admitted: r.admitted, skipped: r.skipped, doors: r.doors || [], dropDoors: r.refused || [],
+  return { folder: named, team, admitted: r.admitted, skipped: r.skipped, doors: r.doors || [], dropDoors,
            written: written ? JSON.parse(JSON.stringify(written)) : null };
 }
 

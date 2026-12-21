@@ -1,0 +1,392 @@
+/* PEOPLE MOVING BETWEEN TEAMS, END TO END, IN A PERSON'S TERMS.
+ *
+ *     node tests/moving-e2e.mjs                    every leg, each in a process of its own, three at once (MOVING_AT_ONCE)
+ *     MOVING_ONLY=move,back node tests/moving-e2e.mjs       those legs alone, one after the other
+ *
+ * gate-kind: node
+ *
+ * tests/moving-lab.mjs is the company: its header says what runs, how its one clock moves, and what is stood in. Ada is on a team with
+ * work of her own; after each move the leg asks what she, both leaders and the administrator would be asked (`after`, below): the catalog
+ * her desk answers from, during and after, never none; her own reply, edit and Quick facts, the open conversation and the reply half typed;
+ * a revision the team left publishes afterwards does not reach her and one the new team publishes does; both Team pages and the Administration
+ * page have her where she is, once, with nothing waiting; the seats held; and that her desk says what waits. Her desk and page are the pin's.
+ *
+ * THE CLAIMS.
+ *   move        an administrator moves her from one team to the other, both leaders' Studios open
+ *   closed      the same with the Studio of the team she leaves closed for a day, which completes its part once it is opened
+ *   offthenon   taken off a team, then added to the other while the taking off still waits: never without a catalog
+ *   back        moved to the other team and back: the first team's catalog is in use again, with her own work in it
+ *   invited     the other team's leader invites her while she is on a team: the invitation says which team her Join takes her off, the Join moves
+ *               her, the leader of the team left is told where she went, and the leader who invited her never which team that was
+ *   takenback   that invitation taken back before she presses Join: nothing changes for anyone
+ *   leader      the leader of one team invited by another leads it as before, and her desk offers no move
+ *   otherlicence  an invitation from another company's licence makes no move and tells neither side of a team
+ *   newleader   taken off, the team is given another leader, and she is added back: the new leader's catalog reaches her
+ *   newkey      taken off, the team's leader replaces their signing key, and she is added back: the team's revisions reach her again
+ *   staysoff    taken off by an administrator, or by the leader while another admission still seats the person, and not added back: a desk made to
+ *               knock with a certificate issued since is let in by nobody, waits on no page and is sent nothing, a leader's Studio with older books included
+ * A leg whose fault is known and not mended carries `open`, the first check it fails: said OPEN and not counted as a failure, and red once it
+ * passes there. None is open today.
+ *
+ * WHAT IT CANNOT SEE: Studio's own pages, asked here through the channels they ask; and a wait inside five minutes, since the clock moves by
+ * that step. Each kind of check has one plant, a fault put into the text a program loads; ETIUDA_PLANTS=off runs none and only holds each to
+ * its place in that text. Exit code is the number of failed checks, capped at 63.
+ */
+import fs from "node:fs";
+import path from "node:path";
+import { spawn } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { movingWorld, HOUR, MINUTE } from "./moving-lab.mjs";
+
+const SELF = fileURLToPath(import.meta.url), ROOT = path.resolve(path.dirname(SELF), "..");
+const ONLY = (process.env.MOVING_ONLY || "").split(",").filter(Boolean);
+const AT_ONCE = Math.max(1, Number(process.env.MOVING_AT_ONCE) || 3);
+
+/* One fault for each kind of check, by the program whose text it changes, and the checks of the leg `move` it turns red. */
+const PLANTS = {
+  told: { page: [["    if (o.seen) return null;", "    return null;"]], red: ["her desk says so"] },
+  comes: { page: [["arriving = a && a.file ? a : null;", "arriving = null;"]], red: ["once her conversation ends", "a revision Porto Claims publishes afterwards reaches her", "opened again"] },
+  gap: { page: [["if (!landed()) activateCatalog(c, { sig: sig2, file: a.file, fileAt: 0, keep: true });",
+    "if (!landed()) { document.getElementById(\"list\").replaceChildren(); setTimeout(() => activateCatalog(c, { sig: sig2, file: a.file, fileAt: 0, keep: true }), 700); }"]], red: ["her desk was never without a catalog"] },
+  work: { page: [["else if (loose) LAYER_KEYS.forEach((n) => lyDel(n));", "else LAYER_KEYS.forEach((n) => lyDel(n));"]], red: ["her own reply, her edit"] },
+  stays: { page: [["arriving = a && a.file ? a : null;", "arriving = null;"]], studio: [["rows.filter((o) => o.kind === \"off\" && teams.has(o.team))", "rows.filter(() => false)"]],
+    red: ["the Team page of Lodz Claims", "the Administration page", "a revision Lodz Claims publishes afterwards"] },
+  seat: { rows: "CREATE TRIGGER planted AFTER INSERT ON people_orders BEGIN INSERT OR IGNORE INTO seats (person, licence, provider, org, seated_at, seen_at, proved_at) "
+    + "SELECT 'planted', licence, provider, org, seated_at, seen_at, proved_at FROM seats LIMIT 1; END", red: ["the seats held"] },
+};
+const PLANT = PLANTS[process.env.MOVING_PLANT || ""] || null;
+let fails = 0, checks = 0, running = null;
+/* A leg whose fault is known and not mended names in `open` the first check it fails: there it stops, said as open and not as a failure, and
+   a leg that gets past it fails, so the mark goes with the mend. */
+class Open extends Error {}
+let open = null;
+const check = (ok, what, detail) => {
+  const known = !ok && !!open && what.startsWith(open.at);
+  checks++; if (!ok && !known) fails++;
+  console.log("  " + (ok ? "ok   " : known ? "OPEN " : "FAIL ") + what + (ok || detail === undefined ? "" : " - " + (typeof detail === "string" ? detail : JSON.stringify(detail)).slice(0, 900)));
+  if (known) { open.met = true; throw new Open(); }
+};
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const spent = (ms) => (ms < HOUR ? Math.round(ms / MINUTE) + " min" : Math.round(ms / HOUR * 10) / 10 + " h");
+
+/* Two teams, an administrator, and Ada on the first with work of her own, a conversation open and a reply half typed. */
+async function company(name) {
+  const w = running = await movingWorld(name, { seats: 8, leaders: ["anna", "boris"], faults: PLANT || {} });
+  if (PLANT && PLANT.rows) w.db.raw.exec(PLANT.rows);
+  const [anna, boris, olga] = await Promise.all(["anna", "boris", "olga"].map((x) => w.studio(x)));
+  const A = await anna.team("Lodz Claims", "Warm opening"), B = await boris.team("Porto Claims", "Calm closing");
+  const ada = await w.desk("ada");
+  await w.joins(ada, A);
+  await ada.works("Warm opening");
+  return { w, anna, boris, olga, A, B, ada, seats: 4 };
+}
+
+/* WHAT IS CHECKED AFTER A MOVE, in a person's terms: Ada is on `now` and no longer on `was`. */
+async function after(c, now, was, o) {
+  const { w, ada, olga } = c, opts = o || {};
+  const team = await now.lead.teamPage(now), left = opts.ended ? null : await was.lead.teamPage(was), admin = await olga.adminPage(), her = admin.people.ada;
+  check(same(team.on, ["ada"]) && !team.waiting.length, "the Team page of " + now.name + " names her once, and nobody waits", { on: team.on, waiting: team.waiting });
+  if (left) check(!left.on.includes("ada") && !left.waiting.length && !left.invited.length, "the Team page of " + was.name + " no longer names her", { on: left.on, waiting: left.waiting, invited: left.invited });
+  check(her && same(her.teams, [now.name]) && !her.waits.length, "the Administration page has her on " + now.name + " alone, with nothing waiting", her);
+  check(admin.seats.held === c.seats && her && her.seat === "held", "the seats held are still " + c.seats, admin.seats);
+  if (left) await was.lead.publishes(was, "Late opening of " + was.name); await now.lead.publishes(now, "Fresh words of " + now.name);
+  await w.until(async () => (await ada.replies()).includes("Fresh words of " + now.name));
+  await w.pass(HOUR);
+  const list = await ada.replies();
+  check(list.includes("Fresh words of " + now.name), "a revision " + now.name + " publishes afterwards reaches her", { list, says: await ada.says() });
+  if (left) check(!list.some((x) => x.startsWith("Late opening")), "a revision " + was.name + " publishes afterwards does not", list);
+  check(ada.had.length > 0 && !ada.had.includes(""), "her desk was never without a catalog", ada.had);
+  await ada.stop(); await ada.start(); await w.pass(MINUTE);
+  check((await ada.answersFrom()) === now.catalog, "opened again, her desk answers from " + now.name, await ada.says());
+  if (!opts.home) {
+    await ada.loads(was.name.toLowerCase().replace(/ /g, "-") + "-replies.ec");
+    const m = await ada.mine(), kept = await ada.replies();
+    check(m.own && m.edit && m.facts, "her own reply, her edit and her Quick facts are in " + was.name + "'s catalog, which her Library keeps", m);
+    check(!kept.some((x) => x.startsWith("Late opening")), "and that catalog is as it was the day she left", kept);
+  } else { const m = await ada.mine(); check(m.own && m.edit && m.facts, "her own reply, her edit and her Quick facts are there again", m); }
+}
+/* The move itself seen from the desk: work goes on until she ends her conversation, then the new catalog comes by itself. */
+async function moves(c, now, was, said, waits) {
+  const { w, ada } = c;
+  const told = await w.until(async () => (await ada.says()).bubbles.some((x) => said.test(x)), { within: waits || 3 * HOUR, step: waits ? 30 * MINUTE : 5 * MINUTE });
+  check(told.ok, "her desk says so" + (told.ok ? ", " + spent(told.took) + " later" : ""), await ada.says());
+  for (let i = 0; i < 4; i++) await w.pass(15 * MINUTE);
+  const m = await ada.mine();
+  check(m.own && m.edit && m.facts && m.talk && m.typing && (await ada.answersFrom()) === was.catalog, "meanwhile everything is as she left it: " + was.name + "'s catalog, her own work, the open conversation and the reply half typed", m);
+  await ada.ends();
+  const r = await w.until(async () => (await ada.answersFrom()) === now.catalog);
+  check(r.ok, "once her conversation ends, " + now.name + "'s catalog is in use" + (r.ok ? ", " + spent(r.took) + " later" : ""), await ada.says());
+}
+
+/* A desk on a team asks the service for its orders once a day, and sooner where its team's relay turns it away. */
+const A_DAY = 25 * HOUR;
+
+const legs = {};
+legs.move = async () => {
+  const c = await company("move"), { ada, olga, A, B } = c;
+  await ada.begins(); await ada.watches();
+  check(same(await olga.moves(A, B, ["ada"]), { ada: "done" }), "the administrator's move is taken");
+  await moves(c, B, A, /Moved to Porto Claims/);
+  await after(c, B, A);
+  return c;
+};
+
+legs.closed = async () => {
+  const c = await company("closed"), { w, ada, anna, olga, A, B } = c;
+  await ada.begins(); await ada.watches();
+  await anna.stop();
+  check(same(await olga.moves(A, B, ["ada"]), { ada: "done" }), "the administrator's move is taken with " + A.name + "'s leader's Studio closed");
+  await moves(c, B, A, /Moved to Porto Claims/, A_DAY);
+  const page = await olga.adminPage();
+  check(same(page.people.ada.teams, [B.name]) && same(page.people.ada.waits, ["leaving " + A.name]) && page.teams[A.name].waits === 1, "a day later the Administration page has her on " + B.name + ", and says what waits for " + A.name + "'s leader", page);
+  await anna.start();
+  const r = await w.until(async () => !(await anna.teamPage(A)).on.includes("ada") && !(await olga.adminPage()).people.ada.waits.length);
+  check(r.ok, "opened again, the leader's Studio completes it by itself" + (r.ok ? ", " + spent(r.took) + " later" : ""), { a: (await anna.teamPage(A)).on, admin: (await olga.adminPage()).people.ada });
+  check((await anna.told()).some((x) => x.team === A.id && x.asked.some((y) => same(y.off, ["Ada Example"]))), "and says who was taken off, and on whose word", await anna.told());
+  await after(c, B, A);
+  return c;
+};
+legs.offthenon = async () => {
+  const c = await company("offthenon"), { w, ada, anna, olga, A, B } = c;
+  await ada.begins(); await ada.watches();
+  await anna.stop();
+  check(same(await olga.takesOff(A, ["ada"]), { ada: "done" }), "the administrator takes her off " + A.name + " with its leader's Studio closed");
+  const off = await w.until(async () => (await ada.says()).bubbles.some((x) => /Lodz Claims no longer includes this desk/.test(x)), { within: A_DAY, step: 30 * MINUTE });
+  check(off.ok, "her desk says that the team no longer includes it" + (off.ok ? ", " + spent(off.took) + " later" : ""), await ada.says());
+  const said = await ada.says(), m = await ada.mine();
+  check((await ada.answersFrom()) === A.catalog && m.own && m.edit && m.facts && m.talk && m.typing, "on no team, she still answers from " + A.name + "'s catalog, with all her own work", { said, m });
+  check(same(await olga.adds(B, ["ada"]), { ada: "done" }), "and adds her to " + B.name + " while the taking off waits");
+  await moves(c, B, A, /(Added|Moved) to Porto Claims/, A_DAY);
+  await anna.start();
+  const r = await w.until(async () => !(await anna.teamPage(A)).on.includes("ada") && !(await olga.adminPage()).people.ada.waits.length);
+  check(r.ok, "the leader's Studio, opened again, completes the taking off" + (r.ok ? ", " + spent(r.took) + " later" : ""), (await olga.adminPage()).people.ada);
+  await after(c, B, A);
+  return c;
+};
+legs.back = async () => {
+  const c = await company("back"), { ada, olga, A, B } = c;
+  await ada.watches();
+  await olga.moves(A, B, ["ada"]);
+  const r = await c.w.until(async () => (await ada.answersFrom()) === B.catalog && !(await olga.adminPage()).people.ada.waits.length);
+  check(r.ok, "moved, she answers from " + B.name, await ada.says());
+  check(same(await olga.moves(B, A, ["ada"]), { ada: "done" }), "the administrator moves her back");
+  await ada.closes();
+  const h = await c.w.until(async () => (await ada.answersFrom()) === A.catalog);
+  check(h.ok, "and " + A.name + "'s catalog is in use again" + (h.ok ? ", " + spent(h.took) + " later" : ""), await ada.says());
+  await c.w.until(async () => !(await olga.adminPage()).people.ada.waits.length);
+  await after(c, A, B, { home: true });
+  return c;
+};
+
+/* Invited by the leader of `t`, the invitation comes to her desk by itself: what stands there, and the leader's own line for it. */
+async function invites(c, t) {
+  await t.lead.invites(t, "ada");
+  const seen = await c.w.until(async () => (await c.ada.account()).includes(t.name), { within: A_DAY, step: 30 * MINUTE });
+  return { ok: seen.ok, took: seen.took, card: (await c.ada.account()).replace(/\s+/g, " "), page: await t.lead.ask("studio:people-list", t.dir) };
+}
+const LEAVES = "This account is on Lodz Claims, led by Anna Example. Joining Porto Claims takes it off Lodz Claims, whose catalog stays in use until Porto Claims's arrives.";
+/* Nothing of a move: she is where she was, as each of the three pages has it, and her desk goes on with that team. */
+async function stays(c, more) {
+  const { w, ada, anna, boris, olga, A, B } = c, a = await anna.teamPage(A), b = await boris.teamPage(B), her = (await olga.adminPage()).people.ada, told = [await anna.told(), await boris.told()];
+  check(same(a.on, ["ada"]) && !b.on.includes("ada") && !b.waiting.length && same(her.teams, [A.name]) && !her.waits.length && same(told, [[], []]), "she is on " + A.name + " alone, nothing waits and neither leader is told anything", { a: a.on, b: [b.on, b.waiting], her, told });
+  await A.lead.publishes(A, "Fresh words of " + A.name);
+  const r = await w.until(async () => (await ada.replies()).includes("Fresh words of " + A.name));
+  check(r.ok && (await ada.answersFrom()) === A.catalog && !(await ada.says()).bubbles.some((x) => /Moved|Added/.test(x)), more, await ada.says());
+}
+legs.invited = async () => {
+  const c = await company("invited"), { w, ada, anna, boris, A, B } = c;
+  await ada.watches();
+  const seen = await invites(c, B), hers = seen.page.invites || [];
+  check(seen.ok && seen.card.includes(LEAVES), "the invitation to " + B.name + " is on her desk with its Join and says which team it takes her off" + (seen.ok ? ", " + spent(seen.took) + " later" : ""), { account: seen.card, page: hers });
+  const secret = (x) => [A.name, A.id, "Anna"].filter((s) => JSON.stringify(x).includes(s));
+  check(hers.length === 1 && hers[0].elsewhere === true && !secret(seen.page).length, "the leader who invited her reads that she is on another team, and not which", { hers, found: secret(seen.page) });
+  await ada.press('[data-signin-act="join"]');
+  await ada.press("button", "Confirm"); await ada.begins();
+  await moves(c, B, A, /Moved to Porto Claims Lodz Claims stays in use until Porto Claims's catalog arrives/);
+  const r = await w.until(async () => !(await anna.teamPage(A)).on.includes("ada")), told = await anna.told();
+  check(r.ok && told.length === 1 && told[0].team === A.id && same(told[0].moved, [{ name: "Ada Example", to: B.name, by: "Boris Example" }]) && same(await boris.told(), []), "the leader of " + A.name + " is told that she moved, to which team and on whose invitation", { told, inviting: await boris.told() });
+  const page = await boris.ask("studio:people-list", B.dir);
+  check(!secret(page).length, "and the leader who invited her is told nothing of the team she left", secret(page));
+  await after(c, B, A);
+  return c;
+};
+legs.takenback = async () => {
+  const c = await company("takenback"), { ada, boris, B } = c;
+  await ada.watches();
+  const seen = await invites(c, B), hers = seen.page.invites[0];
+  const back = await boris.ask("studio:person-invite-withdraw", B.dir, hers.invite);
+  await ada.press('[data-signin-act="join"]'); await ada.press("button", "Confirm");
+  await c.w.pass(HOUR);
+  check(seen.ok && back.withdrawn === true && !(await ada.account()).includes(B.name), "the invitation taken back before she presses Join, her Join is refused and the invitation gone", { back, account: await ada.account() });
+  await ada.press("#signinBtn");
+  await stays(c, "a revision " + c.A.name + " publishes afterwards reaches her, and her desk speaks of no move");
+  return c;
+};
+legs.leader = async () => {
+  const c = await company("leader"), { w, ada, anna, boris, olga, A, B } = c, hers = await w.desk("anna");
+  await boris.invites(B, "anna");
+  if ((await hers.says()).bubbles.some((x) => x.startsWith("Load catalog file?"))) await hers.press("button", "Not now");
+  await hers.account(); await hers.press('[data-signin-act="check"]');
+  await w.pass(HOUR);
+  const card = await hers.account(), page = await boris.ask("studio:people-list", B.dir), rows = page.invites || [];
+  check(!card.includes(B.name) && !(await hers.page.$('[data-signin-act="join"]')) && rows.length === 1 && !("elsewhere" in rows[0]), "the leader of " + A.name + ", invited by another leader, is offered no move on her desk, and he is not told that she is on a team", { card, rows });
+  const teams = (await olga.adminPage()).teams;
+  check(teams[A.name].lead === "anna" && teams[A.name].size === 1 && same((await boris.teamPage(B)).on, []), "and leads " + A.name + " as before", teams);
+  await ada.watches();
+  await stays(c, "a revision she publishes to " + A.name + " afterwards reaches Ada");
+  return c;
+};
+legs.otherlicence = async () => {
+  const c = await company("otherlicence"), { w, ada, anna, A } = c, db = w.db.raw, carol = w.handleOf("carol");
+  /* Another company's licence, its owner and leader, written as the lab writes the first one's. */
+  const one = db.prepare("SELECT * FROM licences WHERE id = ?").get(w.licence), own = db.prepare("INSERT INTO licences (key_hash, email_hash, org, seats, updates_until, paid_until, lead_seats, owner) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+    .run("c".repeat(64), "unused", "Bramley Yard", 4, one.updates_until, one.paid_until, 4, carol).lastInsertRowid;
+  db.prepare("INSERT INTO admits (licence, provider, org) VALUES (?, ?, ?)").run(own, "microsoft", "person:" + carol);
+  db.prepare("INSERT INTO lead_names (licence, person, named_by, at) VALUES (?, ?, ?, ?)").run(own, carol, carol, w.clock());
+  const far = await w.studio("carol"), C = await far.team("Faro Claims", "Far opening");
+  await ada.watches();
+  const seen = await invites(c, C), hers = seen.page.invites || [];
+  check(seen.ok && !/This account is on|takes it off/.test(seen.card), "an invitation from another licence is on her desk and says nothing of the team she is on", seen.card);
+  check(hers.length === 1 && !("elsewhere" in hers[0]), "and its leader is not told that she is on one", hers);
+  await ada.press('[data-signin-act="join"]'); await ada.press("button", "Confirm");
+  await w.pass(3 * HOUR);
+  const says = await ada.says(), orders = db.prepare("SELECT COUNT(*) AS n FROM people_orders").get().n;
+  check(!orders && !says.bubbles.some((x) => /Moved/.test(x)) && same(await anna.told(), []), "her Join there makes no move: no order, no word on her desk, and the leader of " + A.name + " is told nothing", { says, orders, on: (await anna.teamPage(A)).on, far: (await far.teamPage(C)).on });
+  return c;
+};
+/* Taken off, and the taking off done, before what the leg does next. */
+async function off(c) {
+  await c.ada.watches();
+  await c.olga.takesOff(c.A, ["ada"]);
+  const r = await c.w.until(async () => !(await c.olga.adminPage()).people.ada.waits.length && (await c.ada.says()).bubbles.some((x) => /no longer includes this desk/.test(x)));
+  check(r.ok && (await c.ada.answersFrom()) === c.A.catalog, "taken off " + c.A.name + ", she is told so and answers from its catalog still", await c.ada.says());
+}
+legs.newleader = async () => {
+  const c = await company("newleader"), { w, ada, boris, olga, A } = c;
+  await off(c);
+  await olga.givesTeam(A, "boris");
+  let N = null;
+  await w.until(async () => !!(N = N || await boris.takesTeam(A.name, "Second opening")));
+  check(!!N && (await olga.adminPage()).teams[A.name].lead === "boris", "an administrator gives " + A.name + " another leader, whose Studio takes it up", (await olga.adminPage()).teams);
+  check(same(await olga.adds(N, ["ada"]), { ada: "done" }), "and adds her back");
+  const r = await w.until(async () => (await ada.answersFrom()) === N.catalog, { within: A_DAY, step: 30 * MINUTE });
+  check(r.ok, "the new leader's catalog is in use" + (r.ok ? ", " + spent(r.took) + " later" : ""), await ada.says());
+  await after(c, N, A, { ended: true });
+  return c;
+};
+legs.newkey = async () => {
+  const c = await company("newkey"), { w, ada, anna, olga, A } = c;
+  await off(c);
+  await anna.replacesKey();
+  await w.pass(HOUR); /* her desk has read the new key, which did not sign the catalog it holds */
+  check(same(await olga.adds(A, ["ada"]), { ada: "done" }), "the leader has a new signing key, and an administrator adds her back");
+  const told = await w.until(async () => (await ada.says()).bubbles.some((x) => /Added to Lodz Claims/.test(x)), { within: A_DAY, step: 30 * MINUTE });
+  check(told.ok, "her desk says so" + (told.ok ? ", " + spent(told.took) + " later" : ""), await ada.says());
+  const r = await w.until(async () => same((await anna.teamPage(A)).on, ["ada"]));
+  check(r.ok, "the leader's Studio lets her in" + (r.ok ? ", " + spent(r.took) + " later" : ""), { says: await ada.says(), on: (await anna.teamPage(A)).on });
+  await after(c, A, A, { ended: true, home: true });
+  return c;
+};
+/* `desk` made to ask at the door of `t` it was handed while it was on the team: what a changed program could do, since this one never does. */
+const holdsDoor = (desk, t) => desk.call("eval", `(globalThis.kept = signinState().held.doors.find((x) => x.team === "${t.id}")) ? true : false`);
+const knocks = (desk) => desk.call("eval", `(() => {
+  const d = globalThis.kept, me = branchIdentity(true), nonce = crypto.randomBytes(32).toString("hex"), was = globalThis.asDoor = globalThis.asDoor || signinDoorInvite;
+  signinDoorInvite = (t, rt) => { const r = was(t, rt); return r && r.door ? Object.assign({}, r, { named: true }) : r; };
+  teamJoin = { team: d.team, file: "", nonce, commit: joinCommit(d.team, me.key, me.box, nonce), asked: Date.now(), held: newestEpoch(d.team), name: "",
+    invite: { lead: { keyId: d.keyId, public: d.lead, name: "" }, pinned: true, before: inviteBeforeFor(d.team, null), relay: { rt: d.rt, url: d.url, door: true, box: d.box } } };
+  teamPins[d.team] = { keyId: d.keyId, public: d.lead }; teamPinFrom[d.team] = "invite"; delete teamLeft[d.team]; delete teamRelayGone[d.team]; teamStamp = "";
+  persistDeskEnvelope(); relayRun(); return d.rt; })()`);
+/* What a desk holds of the team: the numbers of its keys, and whether the service names it there. */
+const holds = (desk, t) => desk.call("eval", `({ keys: Object.keys(teamKeys["${t.id}"] || {}), on: signinState().held.doors.some((x) => x.team === "${t.id}"),
+  issued: (signinState().held.cert || {}).issued || 0 })`);
+legs.staysoff = async () => {
+  const w = running = await movingWorld("staysoff", { seats: 8, leaders: ["anna"] });
+  const [anna, olga] = await Promise.all(["anna", "olga"].map((x) => w.studio(x)));
+  const A = await anna.team("Lodz Claims", "Warm opening"), on = [];
+  for (const x of ["ada", "cleo"]) { const d = await w.desk(x); await w.joins(d, A); await d.closes(); on.push(d); }
+  const [ada, cleo] = on;
+  await w.pass(HOUR);
+  check(await holdsDoor(ada, A) && await holdsDoor(cleo, A), "both desks are on Lodz Claims, and keep the door they were handed", {});
+  /* The owner's own admission of Cleo, which her leader's removal leaves standing, her seat with it. */
+  w.db.raw.exec("INSERT INTO admitted_by (licence, person, lead) SELECT a.licence, a.person, l.owner FROM admitted_by a JOIN persons p ON p.person = a.person JOIN licences l ON l.id = a.licence WHERE p.address = 'cleo@quillmoor.example.invalid'");
+  const roster = (await anna.teamPage(A)).raw.team.roster, before = Date.now();
+  await olga.takesOff(A, ["ada"]);
+  const out = await anna.ask("studio:member-remove", A.dir, A.id, roster.find((x) => /cleo/i.test(x.rosterName || x.name)).id, true);
+  const r = await w.until(async () => { const p = await anna.teamPage(A); return !p.on.length && !p.waiting.length; });
+  check(r.ok && !!out.removed, "an administrator takes one off, and the leader the other", { out, page: (await anna.teamPage(A)).on });
+  await w.pass(3 * HOUR);
+  const had = [await holds(ada, A), await holds(cleo, A)], since = Date.now() - 2 * HOUR;
+  check(had.every((x) => x.issued > before && x.issued > since && !x.on), "hours later both hold a certificate issued since, and the service names neither on the team", had);
+  const tries = [[ada, "taken off by an administrator"], [cleo, "taken off by the leader, still seated"], [ada, "with a leader's Studio whose books are older than the removal"]];
+  for (const [desk, how] of tries) {
+    await w.pass(2 * HOUR); /* past the hour a refused request holds its key and person off */
+    if (how.startsWith("with")) await anna.call("eval", `(() => { const all = readTeamPeople(); for (const p of Object.keys(all["${A.id}"])) all["${A.id}"][p] = { via: "order", at: all["${A.id}"][p].at }; peopleWritten(all); return true; })()`);
+    const n = w.log.length, rt = await knocks(desk), seen = [];
+    for (let i = 0; i < 6; i++) { await w.pass(5 * MINUTE); const p = await anna.teamPage(A); seen.push(...p.on, ...p.waiting.map((x) => "waiting " + (x || "?"))); }
+    const put = w.log.slice(n).some((x) => x[0] === desk.name && x[1] === "PUT" && x[2].includes(rt) && String(x[3]).startsWith("200"));
+    check(put, "made to knock, " + how + ": the relay takes the request", w.log.slice(n).filter((x) => x[0] === desk.name).map((x) => x.slice(1).join(" ")).slice(-8));
+    check(!seen.length, "and the leader's Studio lets nobody in and shows nobody waiting", seen);
+  }
+  await anna.publishes(A, "Later words"); await w.pass(2 * HOUR);
+  const now = [await holds(ada, A), await holds(cleo, A)];
+  check(same(now.map((x) => x.keys), had.map((x) => x.keys)), "neither desk is given a key of the team", { had, now });
+  for (const d of [ada, cleo]) { const list = await d.replies(); check(same(list, ["Warm opening"]), "what the team publishes afterwards does not reach " + d.word + ", who keeps the catalog as it was", { list, says: await d.says() }); }
+  const page = await anna.teamPage(A);
+  check(!page.on.length && !page.waiting.length && !(await olga.adminPage()).people.ada.teams.length, "and nobody is on Lodz Claims, on either page", { on: page.on, waiting: page.waiting, admin: (await olga.adminPage()).people });
+  return { w };
+};
+
+/* How many checks each leg makes where it runs to its end. */
+const COUNTS = { move: 16, closed: 19, offthenon: 20, back: 14, invited: 19, takenback: 5, leader: 6, otherlicence: 5, newleader: 14, newkey: 13, staysoff: 15 };
+
+async function alone() {
+  for (const [name, leg] of Object.entries(legs)) {
+    if (!ONLY.includes(name)) continue;
+    const from = process.hrtime.bigint(), were = checks;
+    console.log(name);
+    open = leg.open || null; running = null;
+    let ended = true;
+    try { await leg(); if (open) { const at = open.at; open = null; check(false, name + " still fails where its mark says, at: " + at); } }
+    catch (e) { ended = false; if (!(e instanceof Open)) { open = null; check(false, name + " ran to its end", String(e && e.stack || e)); } }
+    open = null;
+    if (running) {
+      check(!running.foreign.length, "nothing outside the lab was asked", running.foreign);
+      const f = [...running.programs].flatMap((p) => p.faults);
+      check(!f.length, "no program or page failed on the way", f);
+      await running.done();
+    }
+    if (ended && checks - were !== COUNTS[name]) check(false, name + " made " + (checks - were) + " checks, expected " + COUNTS[name]);
+    console.log("  " + name + ": " + (Number(process.hrtime.bigint() - from) / 1e9).toFixed(1) + " s");
+  }
+}
+/* One leg in its own process: {status, out}. */
+const child = (env) => new Promise((resolve) => {
+  const p = spawn(process.execPath, ["--no-warnings", SELF], { env: Object.assign({}, process.env, env), stdio: ["ignore", "pipe", "pipe"] });
+  let out = "";
+  for (const s of [p.stdout, p.stderr]) s.on("data", (d) => { out += d; });
+  p.on("close", (status) => resolve({ status, out }));
+});
+async function whole() {
+  const plantsOn = process.env.ETIUDA_PLANTS !== "off", jobs = Object.keys(legs).map((leg) => ({ leg }));
+  const text = { page: "engine/pinned/engine/etiuda.html", studio: "shell/main.js" };
+  for (const [name, p] of Object.entries(PLANTS)) {
+    const lost = Object.keys(text).flatMap((k) => (p[k] || []).filter(([a]) => fs.readFileSync(path.join(ROOT, text[k]), "utf8").split(a).length !== 2));
+    check(!lost.length, "plant " + name + " has its place in the text it changes", lost);
+    if (plantsOn) jobs.push({ leg: "move", plant: name }); else console.log("  SKIP plant " + name + " turns its checks red (ETIUDA_PLANTS=off)");
+  }
+  const next = async () => {
+    for (let j = jobs.shift(); j; j = jobs.shift()) {
+      const r = await child({ MOVING_ONLY: j.leg, MOVING_PLANT: j.plant || "", ETIUDA_PLANTS: "off" });
+      if (j.plant) { const p = PLANTS[j.plant], not = p.red.filter((x) => !r.out.includes("FAIL " + x)); check(r.status > 0 && !not.length, "plant " + j.plant + " turns its checks red", { status: r.status, not, tail: r.out.slice(-400) }); continue; }
+      const made = r.out.match(/(\d+) checks, (\d+) failed/);
+      process.stdout.write(r.out.replace(/\n\d+ checks, .*\n?$/, "\n"));
+      if (made) { checks += Number(made[1]); fails += Number(made[2]); } else check(false, j.leg + " ran to its end", { status: r.status, tail: r.out.slice(-600) });
+    }
+  };
+  await Promise.all(Array.from({ length: AT_ONCE }, next));
+}
+const T0 = process.hrtime.bigint(), unknown = ONLY.filter((x) => !legs[x]);
+if (unknown.length) { console.log("no leg " + unknown.join(", ")); process.exit(63); }
+await (ONLY.length ? alone() : whole());
+console.log(checks + " checks, " + fails + " failed, " + (Number(process.hrtime.bigint() - T0) / 1e9).toFixed(1) + " s");
+process.exit(Math.min(fails, 63));

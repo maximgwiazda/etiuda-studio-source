@@ -3814,10 +3814,10 @@ async function watchOnce(force) { /* plant:txjl-8jlc-5 */
             /* ONE LOOK AT THE DOOR (board 1017's B; src/desk-seat.mjs doorLook): the first pass admits by the people kept without their Joins;
                only where it refuses a request is the lead's list read, its Joins kept, and a second pass made; what that still refuses is
                dropped at the relay. Each pass is the watch's own admission, with what follows a desk let in. */
-            const admitOnce = async (people) => {
+            const admitOnce = async (people, named) => {
               if (offWaits(t.team)) { watchDeferred = true; return {}; } /* an "off" the read between the two passes brought */
               const r = await thread.call("watchAdmit", t.folder, await keyFileNow(), secret,
-                withHere({ revoked: await revokedKeysNow(), teamKeys: (await teamsNow()).teamKeys, teamsFile: atNow, people }));
+                withHere({ revoked: await revokedKeysNow(), teamKeys: (await teamsNow()).teamKeys, teamsFile: atNow, people, named }));
               if (r && r.needKey) watchHeld.add(key); else watchHeld.delete(key);
               if (r && r.admitted && r.admitted.length) {
                 const doors = (r.doors || []).slice();
@@ -8598,7 +8598,8 @@ answer("studio:people-list", async (e, dir) => guard(async () => {
   pruneTyped("desk", a.invites.map((x) => x.invite));
   const typedDesk = readTyped().desk;
   const invites = a.invites.filter((x) => typedDesk[x.invite] && typedDesk[x.invite].team === teamId)
-    .map((x) => ({ invite: x.invite, address: String(typedDesk[x.invite].address || ""), at: Number(typedDesk[x.invite].at) || null, until: x.until, claimed: x.claimed }));
+    .map((x) => Object.assign({ invite: x.invite, address: String(typedDesk[x.invite].address || ""), at: Number(typedDesk[x.invite].at) || null, until: x.until, claimed: x.claimed },
+      x.elsewhere === true ? { elsewhere: true } : {}));
   /* A team shows the Joins that came to its own relay id, so a Join that names no team is shown on none. */
   const confirms = a.asks.filter((x) => x.source === "unconfirmed" && !!relayId && x.team === relayId) /* plant:confirm-shell-asks */
     .map((x) => ({ ask: x.ask, person: x.person, name: x.name, address: x.address, provider: x.provider, account: x.account, domain: x.domain,

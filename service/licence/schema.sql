@@ -630,7 +630,9 @@ CREATE TABLE IF NOT EXISTS move_orders (
   -- A leader's own team taken up under a new key (migrations/0060_teams.sql): kept while the team it leads to stands, with both keys.
   kept INTEGER NOT NULL DEFAULT 0 CHECK (kept IN (0, 1)),
   from_lead TEXT,
-  to_lead TEXT
+  to_lead TEXT,
+  -- A move by a leader's invitation (migrations/0067_invited_moves.sql).
+  invited INTEGER NOT NULL DEFAULT 0 CHECK (invited IN (0, 1))
 );
 CREATE INDEX IF NOT EXISTS move_orders_kept ON move_orders (licence) WHERE kept = 1;
 CREATE INDEX IF NOT EXISTS move_orders_by_licence ON move_orders (licence, team);
@@ -912,7 +914,7 @@ CREATE TABLE IF NOT EXISTS team_names (
 );
 CREATE TRIGGER IF NOT EXISTS team_names_team_gone AFTER UPDATE OF ended_at, licence ON teams WHEN NEW.ended_at > 0 OR NEW.licence IS NULL
 BEGIN DELETE FROM team_names WHERE team = NEW.team; END;
--- An administrator's orders on the members of another leader's team (migrations/0066_people_orders.sql, whose header says what each column holds;
+-- An administrator's orders on the members of another leader's team (migrations/0066_people_orders.sql, whose header says what each column holds, and invited 0067's;
 -- core.mjs team/people, people/done).
 CREATE TABLE IF NOT EXISTS people_orders (
   id TEXT PRIMARY KEY,
@@ -928,7 +930,8 @@ CREATE TABLE IF NOT EXISTS people_orders (
   quiet INTEGER NOT NULL DEFAULT 0 CHECK (quiet IN (0, 1)),
   why TEXT,
   move TEXT,
-  was TEXT
+  was TEXT,
+  invited INTEGER NOT NULL DEFAULT 0 CHECK (invited IN (0, 1))
 );
 CREATE UNIQUE INDEX IF NOT EXISTS people_orders_one ON people_orders (team, person);
 CREATE INDEX IF NOT EXISTS people_orders_by_person ON people_orders (person);
