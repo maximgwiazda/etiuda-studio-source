@@ -1560,6 +1560,42 @@ async function dismissTeamLapse(ask, open, team, now, fresh) {
   return a.ok === true ? a : Object.assign({}, a, { reason: DIRECTORY_SAID[a.reason] || a.reason });
 }
 
+/* PEOPLE ADDED TO A LEADER'S TEAM, MOVED BETWEEN TWO OR TAKEN OFF ONE BY AN ADMINISTRATOR, AND SUCH AN ORDER WITHDRAWN (team/people): `act` "add",
+ * "move" (from `team` to `into`), "off" or "withdraw", `persons` 1 to 50 pseudonyms, null for every order that waits on the team. Answered
+ * {ok, people: [{person, did, why?}], more?} or a refusal; an answer that does not name exactly the persons sent, in order, is "untrusted". With
+ * `fresh` {provider, idToken, accessToken, seed?}, by the directory administrator's tokens. */
+const TEAM_PEOPLE_ACTS = new Set(["add", "move", "off", "withdraw"]);
+const TEAM_PEOPLE_WHY = new Set(["gone", "owner", "leads", "on-team", "off-team", "done", "since", "moving", "ended"]);
+async function teamPeople(ask, open, act, team, into, persons, now, fresh) {
+  const list = persons === null || persons === undefined ? null : Array.isArray(persons) ? persons.map(String) : [];
+  if (!TEAM_PEOPLE_ACTS.has(act) || !TEAM_RE.test(String(team)) || (act === "move" ? !TEAM_RE.test(String(into)) || into === team : !!into) || (list === null ? act !== "withdraw"
+    : !list.length || list.length > 50 || !list.every((p) => PERSON_RE.test(p)) || new Set(list).size !== list.length) || (fresh && (!fresh.idToken || !fresh.accessToken))) return { ok: false, reason: "malformed" };
+  const lead = open.public, t = Math.floor(now), f = Object.assign({ act, team: String(team) }, act === "move" ? { into: String(into) } : {}, list ? { persons: list } : {}, { lead, t });
+  let body;
+  if (fresh) {
+    const provider = String(fresh.provider), idToken = String(fresh.idToken), accessToken = String(fresh.accessToken), seed = fresh.seed ? String(fresh.seed) : undefined;
+    const bytes = Q.teamPeopleAdminBytes(Object.assign({}, f, { provider, tokenHash: await Q.tokenHash(idToken), accessHash: await Q.tokenHash(accessToken), seed }, namedLicence(open)));
+    body = Object.assign({}, f, { provider, idToken, accessToken }, seed ? { seed } : {}, { sig: signHex(open, bytes) }, namedLicence(open));
+  } else body = Object.assign({}, f, { sig: signHex(open, Q.teamPeopleBytes(Object.assign({}, f, namedLicence(open)))) }, namedLicence(open));
+  const r = await call(ask, "team/people", body);
+  if (r.ok !== true) return fresh ? Object.assign({}, r, { reason: DIRECTORY_SAID[r.reason] || r.reason }) : r;
+  const people = Array.isArray(r.people) ? r.people : [];
+  if (!people.every((x) => x && PERSON_RE.test(String(x.person)) && PEOPLE_DID.has(x.did)) || (list && (people.length !== list.length || people.some((x, i) => x.person !== list[i])))) return { ok: false, reason: "untrusted" };
+  return Object.assign({ ok: true, people: people.map((x) => Object.assign({ person: x.person, did: x.did }, TEAM_PEOPLE_WHY.has(x.why) ? { why: x.why } : {})) }, r.more === true ? { more: true } : {});
+}
+/** A team leader's Studio saying which people orders of its list it did (people/done): `orders` [{order, did: "done" or "not", why?}], 1 to 50,
+ *  `why` "no-seat" or another short word. {ok, orders: [{order, did: "done", "waits" or "gone"}]} or a refusal. */
+async function peopleDone(ask, open, orders, now) {
+  const list = (Array.isArray(orders) ? orders : []).map((o) => Object.assign({ order: String(o && o.order), did: o && o.did }, o && o.did === "not" ? { why: String(o.why) } : {}));
+  if (!list.length || list.length > 50 || !list.every((o) => HANDLE_RE.test(o.order) && (o.did === "done" || (o.did === "not" && /^[a-z][a-z-]{1,30}$/.test(o.why))))) return { ok: false, reason: "malformed" };
+  const lead = open.public, t = Math.floor(now), f = { orders: list, lead, t };
+  const r = await call(ask, "people/done", Object.assign({}, f, { sig: signHex(open, Q.peopleDoneBytes(Object.assign({}, f, namedLicence(open)))) }, namedLicence(open)));
+  if (r.ok !== true) return r;
+  const said = Array.isArray(r.orders) ? r.orders : [];
+  if (said.length !== list.length || said.some((x, i) => !x || x.order !== list[i].order || !["done", "waits", "gone"].includes(x.did))) return { ok: false, reason: "untrusted" };
+  return { ok: true, orders: said.map((x) => ({ order: x.order, did: x.did })) };
+}
+
 /* ---- THE ORGANISATION, READ FOR THE ADMINISTRATION TAB (org/teams, org/people) ------------------------------------------------
  * Each read walked page by page until the service gives no `next`: every row kept, or the first refusal, never a list shown short. A read
  * still giving `next` after ORG_PAGES pages is refused. The service orders each by a key that never changes, so nothing is read again. */
@@ -1588,7 +1624,7 @@ const orgDay = (v) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? 
 const orgPerson = (v) => (PERSON_RE.test(String(v)) ? String(v) : null);
 const orgTime = (v) => (Number.isSafeInteger(v) && v > 0 ? v : null);
 /** The organisation's teams and its frame (org/teams): {ok, org: {as, you, owner, counts, window, leaders, orgDesks, coadmins, lapsed,
- *  transfer, notes, noOwner, teams: [{team, name, lead, since, size, waiting?, lapsed?}]}} or a refusal. What is not of its shape is dropped
+ *  transfer, notes, noOwner, teams: [{team, name, lead, since, size, waiting?, lapsed?, orders?: {n, at, lapsed?}}]}} or a refusal. What is not of its shape is dropped
  *  or none; a waiting change is kept only whole. */
 async function orgTeams(ask, open, now) {
   const r = await orgPages(ask, open, "org/teams", now);
@@ -1602,7 +1638,8 @@ async function orgTeams(ask, open, now) {
     const w = x.waiting, l = x.lapsed;
     teams.push(Object.assign({ team: x.team, name: textOr(x.name, 128), lead: orgPerson(x.lead), since: orgTime(x.since), size: count(x.size) },
       w && HANDLE_RE.test(String(w.order)) && PERSON_RE.test(String(w.to)) ? { waiting: { order: w.order, to: w.to, name: textOr(w.name, 128), at: count(w.at) } } : {},
-      !w && l && typeof l === "object" ? { lapsed: { to: orgPerson(l.to), name: textOr(l.name, 128), at: count(l.at) } } : {}));
+      !w && l && typeof l === "object" ? { lapsed: { to: orgPerson(l.to), name: textOr(l.name, 128), at: count(l.at) } } : {},
+      x.orders && count(x.orders.n) > 0 ? { orders: Object.assign({ n: x.orders.n, at: count(x.orders.at) }, orgTime(x.orders.lapsed) ? { lapsed: x.orders.lapsed } : {}) } : {}));
   }
   const admins = adminsOf(a, orgDay);
   const counts = a.counts && Number.isSafeInteger(a.counts.held) && Number.isSafeInteger(a.counts.of) ? { held: a.counts.held, of: a.counts.of } : null;
@@ -1610,7 +1647,12 @@ async function orgTeams(ask, open, now) {
     leaders: (Array.isArray(a.leaders) ? a.leaders : []).filter((p) => PERSON_RE.test(String(p))), orgDesks: a.orgDesks === true,
     coadmins: admins.coadmins || [], lapsed: admins.lapsed || [], transfer: admins.transfer || null, notes: admins.notes || [], noOwner: admins.noOwner === true, teams } };
 }
-/** The organisation's people (org/people): {ok, people: [{person, name, address, seat, proved, teams}]} or a refusal; each person once. */
+/** A person's orders that wait, as org/people gives them: the team, "joining" or "leaving", since when, when it lapsed, a move's other team, the
+ *  reason its leader's Studio gave, and `fixed` where it cannot be withdrawn. */
+const orgOrders = (list) => (Array.isArray(list) ? list : []).filter((o) => o && TEAM_RE.test(String(o.team)) && (o.kind === "joining" || o.kind === "leaving"))
+  .map((o) => Object.assign({ team: o.team, kind: o.kind, at: count(o.at) }, orgTime(o.lapsed) ? { lapsed: o.lapsed } : {}, TEAM_RE.test(String(o.other)) ? { other: o.other } : {},
+    typeof o.why === "string" && /^[a-z-]{2,31}$/.test(o.why) ? { why: o.why } : {}, o.fixed === true ? { fixed: true } : {}));
+/** The organisation's people (org/people): {ok, people: [{person, name, address, seat, proved, teams, orders?}]} or a refusal; each person once. */
 async function orgPeople(ask, open, now) {
   const r = await orgPages(ask, open, "org/people", now);
   if (r.ok !== true) return r;
@@ -1618,8 +1660,9 @@ async function orgPeople(ask, open, now) {
   for (const x of r.pages.flatMap((p) => (Array.isArray(p.people) ? p.people : []))) {
     if (!x || !PERSON_RE.test(String(x.person)) || seen.has(x.person) || !ORG_SEATS.has(x.seat)) continue;
     seen.add(x.person);
-    people.push({ person: x.person, name: textOr(x.name, 128), address: textOr(x.address, 254), seat: x.seat, proved: orgDay(x.proved),
-      teams: [...new Set((Array.isArray(x.teams) ? x.teams : []).filter((t) => TEAM_RE.test(String(t))))] });
+    const orders = orgOrders(x.orders);
+    people.push(Object.assign({ person: x.person, name: textOr(x.name, 128), address: textOr(x.address, 254), seat: x.seat, proved: orgDay(x.proved),
+      teams: [...new Set((Array.isArray(x.teams) ? x.teams : []).filter((t) => TEAM_RE.test(String(t))))] }, orders.length ? { orders } : {}));
   }
   return { ok: true, people };
 }
@@ -1780,6 +1823,14 @@ const parseEnded = (list) => (Array.isArray(list) ? list : []).filter((x) => x &
   .map((x) => ({ move: x.move, team: x.team, how: x.how, whole: x.whole === true, leads: x.leads === true, old: x.leads === true ? textOr(x.old, 128) || "" : "",
     name: textOr(x.name, 128) || "", at: count(x.at) })); /* plant:mv-client-ended */
 
+/* AN ADMINISTRATOR'S ORDERS ON THE ASKER'S OWN TEAMS the list names, for this Studio to do and say so (peopleDone): "on" to let in, "off" to take
+   off, each with the person and their name, who asked by name, since when, `quiet` where nothing is said of it, and the row of `moves` that
+   carries the person's computers. A row of another shape is left out. */
+const parseOrders = (list) => (Array.isArray(list) ? list : []).filter((x) => x && typeof x === "object" && HANDLE_RE.test(String(x.order))
+    && (x.kind === "on" || x.kind === "off") && TEAM_RE.test(String(x.team)) && PERSON_RE.test(String(x.person))).slice(0, 200)
+  .map((x) => Object.assign({ order: x.order, kind: x.kind, team: x.team, person: x.person, name: textOr(x.name, 128) || "", by: textOr(x.by, 128) || "", at: count(x.at) },
+    x.quiet === true ? { quiet: true } : {}, HANDLE_RE.test(String(x.move)) ? { move: x.move } : {}));
+
 /** The people of this Studio's licence whose name has a word starting with each word of `q` (person/search), signed by the owner's or a
  *  team leader's key: {ok, people: [{code, name}], more} or a refusal ("no-seat": a member who leads nothing). */
 async function searchPeople(ask, open, q, now) {
@@ -1792,7 +1843,7 @@ async function searchPeople(ask, open, q, now) {
   return { ok: true, people, more: a.more === true };
 }
 
-/** The lead's list, signed by the lead's key: {ok, people: [{person, signedIn, added?, waiting?, stays?}], reduction?, staysKept?, moves?, movesEnded?} or a refusal.
+/** The lead's list, signed by the lead's key: {ok, people: [{person, signedIn, added?, waiting?, stays?}], reduction?, staysKept?, moves?, movesEnded?, orders?, ordersMore?} or a refusal.
  *  A code the service still sends is kept nowhere (board 1017). */
 async function listPeople(ask, open, now) {
   const lead = open.public, t = Math.floor(now);
@@ -1839,13 +1890,14 @@ async function listPeople(ask, open, now) {
   const invites = (Array.isArray(a.invites) ? a.invites : []).filter((x) => x && HANDLE_RE.test(String(x.invite)))
     .map((x) => ({ invite: x.invite, team: TEAM_RE.test(String(x.team)) ? x.team : null, until: Number.isSafeInteger(x.until) ? x.until : null, claimed: count(x.claimed) }));
   const moves = parseMoves(a.moves); /* plant:mv-client-moves */
-  const movesEnded = parseEnded(a.movesEnded);
+  const movesEnded = parseEnded(a.movesEnded), orders = parseOrders(a.orders);
   /* Who left the asker's teams for a licence of their own (core.mjs person/list's `left`): the person, the team or null, and when; and, for the
      owner, who of the trial's people this licence had no seat for ("no-seat"), each with the name the service keeps. */
   const left = (Array.isArray(a.left) ? a.left : []).filter((x) => x && PERSON_RE.test(String(x.person)) && (x.team === null || TEAM_RE.test(String(x.team)))
     && (x.why === "own-licence" || x.why === "no-seat") && Number.isSafeInteger(x.at) && x.at > 0).slice(0, 200)
     .map((x) => Object.assign({ person: x.person, team: x.team, at: x.at }, x.why === "no-seat" ? { why: "no-seat", name: textOr(x.name, 200) } : {}));
   return Object.assign({ ok: true, people, asks, invites }, reduction ? { reduction } : {}, staysKept.length ? { staysKept } : {}, moves.length ? { moves } : {},
+    orders.length ? { orders } : {}, orders.length && a.ordersMore === true ? { ordersMore: true } : {},
     movesEnded.length ? { movesEnded } : {}, left.length ? { left } : {}); /* plant:left-client-list */
 }
 
@@ -2044,4 +2096,4 @@ export { signinTurned, quietCheck, take, planFor, grantHeld, CHECK_MS, RETRY_MS,
   PICTURE_SCOPE, PICTURE_OFF_MS, PICTURE_MAX, accountOf, accountKept, pictureRefused, pictureTokenOf, pictureType, pictureFetch,
   PLATFORM, keysList, keyEnd, keysEndOthers, keyEndFlow, administersOf, cancelTransfer, dismissLapse, withdrawCoadmin,
   seatFind, addCoadmin, removeCoadmin, transferOwner, takeOwnership, removePerson, signOutPerson, signOutPersonByToken, signOutDirectory, signOutDirectoryFlow,
-  orgTeams, orgPeople, peopleAct, teamLeaderMaking, teamLeaderByToken, dismissTeamLapse };
+  orgTeams, orgPeople, peopleAct, teamLeaderMaking, teamLeaderByToken, dismissTeamLapse, teamPeople, peopleDone };

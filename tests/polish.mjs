@@ -786,7 +786,7 @@ async function main(argv) {
      (2026-10-18 and 2026-10-19). None can be a literal at its call. 5b below holds every word each can take to
      the table, read out of the files that write them, so that an exemption here is never a string nothing
      looked at. */
-  const INDIRECT = ["FIELD_WORD[field]", "MONTHS[d.getMonth()]",
+  const INDIRECT = ["FIELD_WORD[field]",
     "step", "step", "e.frame", "v.one", "v.many", "p.person.statement", "l",
     "m.title", "m.body",
     /* "M.SAID[level]", the backup cover's passphrase strength, left the list with the cover (B1b). */
@@ -976,13 +976,12 @@ async function main(argv) {
   const KEY_WORDS = Array.from(fs.readFileSync(path.join(ROOT, "ui", "keys.js"), "utf8")
     .matchAll(/\b(?:label|hint)\s*:\s*("(?:[^"\\]|\\.)*")/g)).map(m => JSON.parse(m[1]));
   if (KEY_WORDS.length < 10) throw new Error("tests/polish.mjs 5b: ui/keys.js yields " + KEY_WORDS.length + " words, too few to be the registry");
-  const LISTS = ["full", "empty", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug",
-    "Sep", "Oct", "Nov", "Dec", "Title", "Text", "Categories", "Scenarios", "Who",
+  const LISTS = ["full", "empty", "Title", "Text", "Categories", "Scenarios", "Who",
     "What is in this file", "Land it as a draft"]
     .concat([ACCOUNT_STATEMENT]).concat(LIMITS).concat(SAID_WORDS).concat(KEY_WORDS);
   const missedList = LISTS.filter(s => !declared.has(s));
   check(missedList.length === 0 && SAID_WORDS.length === 9, "5b every word the indirect keys can take - the two states"
-    + " of a text cell, the twelve months, the mapping select's field words, the wizard's"
+    + " of a text cell, the mapping select's field words, the wizard's"
     + " two step names, the audit pack's account statement and three limits, the passphrase meter's three"
     + " lines, the shortcut registry's labels and hints, the four refusals of a key handover, the line that asks for the old key and the offline line - is declared"
     + " as well, " + LISTS.length + " checked"

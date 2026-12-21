@@ -13,7 +13,7 @@
  *       one bar each, at one place and height, with its eraser, saying what it searches there in the sheet's words, with no tooltip on
  *       any part of it; English and Polish
  *   sb2 on a catalog's other pages and on New catalog the bar is greyed at the sheet's --off, takes no press and no
- *       focus, and says "No search on this page"; on Replies, Scenarios, Categories, Paths, Variables, Review, Archive and Statistics
+ *       focus, and says "No search on this page"; on Replies, Scenarios, Paths, Variables, Review, Archive and Statistics
  *       it is live, and on Review it takes the caret (MOVED: Review's bar was greyed and took no focus); EN | PL is greyed, never
  *       removed, wherever pressing it changes nothing (Variables among them), and greyed it marks neither language;
  *       a Tab walk never lands on a greyed control and typing at one changes nothing; at 900px a greyed bar keeps the live bar's
@@ -22,7 +22,7 @@
  *       brings them back, and Settings when the menu does; a press that names a section (the About) clears them; a tab closed and opened
  *       again starts empty
  *   sb4 Escape clears the words with the caret kept in the bar and a second Escape leaves it, on every searchable tab: Catalogs, the
- *       Overview, Replies, Scenarios, Categories, Paths, Variables, Archive, Statistics, Review, Settings, Maintenance and Administration;
+ *       Overview, Replies, Scenarios, Paths, Variables, Archive, Statistics, Review, Settings, Maintenance and Administration;
  *       the eraser clears and keeps the caret;
  *       while find and replace is open, Escape in the bar closes it and the words stay
  *   sb5 choosing a section on the left clears the words: a Settings section, a catalog's section and a Repertoire place
@@ -32,13 +32,12 @@
  *       English and Polish
  *   sb7 Enter in the bar opens nothing: on a greyed page, Settings, Maintenance, Administration and Catalogs, the tabs and the page in
  *       front are the same at the press and after it
- *   sb8 typing on Replies, Scenarios and Categories narrows the page to fewer rows, and words that match nothing leave none; Paths takes
+ *   sb8 typing on Replies and Scenarios narrows the page to fewer rows, and words that match nothing leave none; Paths takes
  *       the words too
- *   sb9 on a found page the results under a heading are counted as shown: the Library's filters count the catalogs the words leave; a
- *       team on Administration's found page found by a member shows that member and keeps its size, a fact of the team, with the members
- *       not shown in its "more" chip, a team found by its name comes whole, and the full numbers stand when the words go (the Team page's
- *       heading is tests/team-page.mjs tp9's); on Review the kinds' counts and the lede count the things the words leave
- *   sb10 the bar says what it searches on each catalog page, each page its own words: Replies, Scenarios, Categories, Paths,
+ *   sb9 on a found page the results under a heading are counted as shown: the Library's filters count the catalogs the words leave, and
+ *       the full numbers stand when the words go (the Team page's heading is tests/team-page.mjs tp9's); on Review the kinds' counts and the
+ *       lede count the things the words leave
+ *   sb10 the bar says what it searches on each catalog page, each page its own words: Replies, Scenarios, Paths,
  *       Variables, Review, Archive and Statistics; English and Polish. On Variables, Archive, Statistics (Every answer) and Review typing
  *       narrows the page to fewer rows and words that match nothing leave none, the page saying so in its one line; the catalog's tab keeps
  *       the words while another tab is in front; choosing a section on the left clears them. Review's line is small and dim, at the top
@@ -56,6 +55,7 @@ import { fileURLToPath } from "node:url";
 import puppeteer from "puppeteer-core";
 import * as Studio from "../src/studio.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
+import { dayWords } from "./date-words.mjs";
 
 const SELF = fileURLToPath(import.meta.url);
 const ROOT = path.resolve(path.dirname(SELF), "..");
@@ -87,13 +87,13 @@ const wire = (p) => Promise.resolve(p).then((v) => JSON.parse(JSON.stringify(Obj
 /* The sheet's words, each tab's in English and Polish. */
 const SAYS = {
   en: { catalogs: "Search catalogs", team: "Search team members", settings: "Search settings", maintenance: "Search maintenance", admin: "Search people and teams",
-    cards: "Search replies", intents: "Search scenarios", categories: "Search categories", paths: "Search replies by title",
+    cards: "Search replies and categories", intents: "Search scenarios", paths: "Search replies by title",
     variables: "Search variables", proposals: "Search what waits", archive: "Search revisions", stats: "Search statistics",
     none: { variables: "No variable matches this search.", archive: "No revision matches this search.", stats: "Nothing in Statistics matches this search.",
       proposals: "Nothing that waits matches this search." }, off: "No search on this page", noSetting: "No setting matches this search.",
     noMaint: "Nothing in Maintenance matches this search.", settingsTab: "Settings", maintTab: "Maintenance" },
   pl: { catalogs: "Szukaj katalogów", team: "Szukaj członków zespołu", settings: "Szukaj w ustawieniach", maintenance: "Szukaj w Konserwacji", admin: "Szukaj osób i zespołów",
-    cards: "Szukaj odpowiedzi", intents: "Szukaj sytuacji", categories: "Szukaj kategorii", paths: "Szukaj odpowiedzi po tytule",
+    cards: "Szukaj odpowiedzi i kategorii", intents: "Szukaj sytuacji", paths: "Szukaj odpowiedzi po tytule",
     variables: "Szukaj zmiennych", proposals: "Szukaj wśród oczekujących", archive: "Szukaj wydań", stats: "Szukaj w\u00a0Statystykach",
     none: { variables: "Żadna zmienna nie pasuje do tego wyszukiwania.", archive: "Żadne wydanie nie pasuje do tego wyszukiwania.",
       stats: "Nic w\u00a0Statystykach nie pasuje do tego wyszukiwania.", proposals: "Nic z\u00a0oczekujących nie pasuje do tego wyszukiwania." },
@@ -150,8 +150,6 @@ async function boot(browser, o) {
       changesSince: async () => ({ error: null, rev: 0, list: [] }),
       licence: async () => lic, licenceCheck: async () => lic,
       licenceSeats: async () => JSON.parse(JSON.stringify({ ok: true, seats: A.seats, counts: { held: 5, of: 15 }, as: "owner", coadmins: [], lapsed: [], transfer: null })),
-      licenceTeams: async () => ({ teams: JSON.parse(JSON.stringify(A.teams)), more: false }),
-      licenceSeatFind: async (q) => JSON.parse(JSON.stringify(A.found[String(q).toLowerCase()] || { people: [], more: false })),
       maintenance: async () => ({ error: null, version: "0.1.0", enginePin: "abc1234", spelling: "en, pl", keyPrint: "ab12",
         health: { relay: "reachable", background: "running", lastStart: "2026-12-14 09:00", lastCrash: "not recorded" } }),
     };
@@ -283,8 +281,8 @@ async function main() {
     });
     await leg("sb2", async () => {
       const f = {}, seen = {};
-      const LIVE = ["cards", "intents", "categories", "paths", "variables", "proposals", "archive", "stats"], OFF = ["facts", "settings"];
-      const LANG_LIVE = ["cards", "intents", "categories", "paths", "proposals"], LANG_OFF = ["facts", "variables", "archive", "stats", "settings"];
+      const LIVE = ["cards", "intents", "paths", "variables", "proposals", "archive", "stats"], OFF = ["facts", "settings"];
+      const LANG_LIVE = ["cards", "intents", "paths", "proposals"], LANG_OFF = ["facts", "variables", "archive", "stats", "settings"];
       for (const lang of ["en", "pl"]) {
         const w = SAYS[lang], { page, errors } = await boot(browser, Object.assign({ pl: lang === "pl" }, O));
         await act(page, "to-project", { "data-dir": A.dir });
@@ -335,7 +333,7 @@ async function main() {
       f.floorsClean = narrow.errors.length === 0;
       seen.floors = { other: otherFloor, live: liveFloor };
       check(held(f), "sb2 on a catalog's other pages the bar is greyed at --off, takes no press, no focus and no typing, and says there is no"
-        + " search on the page, live on Replies, Scenarios, Categories, Paths, Variables, Review, Archive and Statistics; EN | PL greyed where it changes nothing, marking neither language, never removed;"
+        + " search on the page, live on Replies, Scenarios, Paths, Variables, Review, Archive and Statistics; EN | PL greyed where it changes nothing, marking neither language, never removed;"
         + " a Tab walk never lands on a greyed control; at 900px a greyed bar keeps the live bar's 180px floor; English and Polish", { f, seen });
     });
     await leg("sb3", async () => {
@@ -353,7 +351,6 @@ async function main() {
       await tab('[data-act="to-screen"][data-v="settings"]'); back.settings = await bar(page); back.settingsPage = await found(page);
       await tab('[data-act="to-screen"][data-v="maintenance"]'); back.maintenance = await bar(page); back.maintPage = await found(page);
       await tab('[data-act="to-admin"]'); back.admin = await bar(page);
-      back.adminPage = await page.evaluate(() => ({ found: !!document.querySelector("#main [data-adm-results]"), people: document.querySelectorAll("#admFound li").length }));
       /* the menu's Settings row reaches the open tab as it was left; the About names a section and clears the words */
       await act(page, "settings"); back.byMenu = await bar(page);
       await act(page, "about"); back.byAbout = await bar(page);
@@ -371,7 +368,7 @@ async function main() {
       await page.close();
       const f = { library: back.library.value === "quay" && back.libraryRows === 1, catalog: back.catalog.value === "lamp",
         settings: back.settings.value === "theme" && back.settingsPage.words === "theme", maintenance: back.maintenance.value === "engine" && back.maintPage.words === "engine",
-        admin: back.admin.value === "gre" && back.adminPage.found && back.adminPage.people === 2, byMenu: back.byMenu.value === "theme", byAbout: back.byAbout.value === "",
+        admin: back.admin.value === "gre", byMenu: back.byMenu.value === "theme", byAbout: back.byAbout.value === "",
         settingsAgain: back.settingsAgain.value === "", maintAgain: back.maintAgain.value === "", catalogAgain: back.catalogAgain.value === "", other: back.other.value === "",
         clean: errors.length === 0 };
       check(held(f), "sb3 one tab is one place: Catalogs, a catalog, Settings, Maintenance and Administration keep their words when the tab strip brings them back,"
@@ -386,7 +383,6 @@ async function main() {
         ["overview", () => act(page, "home", { "data-v": "overview" }), "quay"],
         ["cards", async () => { await act(page, "to-project", { "data-dir": S.dir }); await act(page, "section", { "data-v": "cards" }); }, "opening"],
         ["intents", () => act(page, "section", { "data-v": "intents" }), "order"],
-        ["categories", () => act(page, "section", { "data-v": "categories" }), "opening"],
         ["paths", () => act(page, "section", { "data-v": "paths" }), "lamp"],
         ["variables", () => act(page, "section", { "data-v": "variables" }), "greet"],
         ["archive", () => act(page, "section", { "data-v": "archive" }), "wicks"],
@@ -402,7 +398,7 @@ async function main() {
         const typed = await bar(page);
         await key(page, "Escape");
         const once = await bar(page);
-        const page1 = await page.evaluate(() => ({ found: !!document.querySelector("#main [data-found-words]"), drawing: !!document.querySelector("#admOrg") }));
+        const page1 = await page.evaluate(() => ({ found: !!document.querySelector("#main [data-found-words]"), drawing: !!document.querySelector("#main.org #ogBoardIn") && !document.querySelector('#main [data-act="og-find-clear"]') }));
         await key(page, "Escape");
         const twice = await bar(page);
         f[name] = typed.value === words && once.value === "" && once.focused === true && !page1.found && twice.focused === false && twice.value === ""
@@ -426,7 +422,7 @@ async function main() {
       f.find = findUp && !afterFind.find && afterFind.value === "opening";
       f.clean = errors.length === 0;
       await page.close();
-      check(held(f), "sb4 Escape clears the words with the caret kept and a second Escape leaves the bar, on Catalogs, the Overview, Replies, Scenarios, Categories,"
+      check(held(f), "sb4 Escape clears the words with the caret kept and a second Escape leaves the bar, on Catalogs, the Overview, Replies, Scenarios,"
         + " Paths, Variables, Archive, Statistics, Review, Settings, Maintenance and Administration; the eraser clears keeping the caret; with find and replace open Escape closes it and the words stay", { f, seen, erased, afterFind, errors });
     });
     await leg("sb5", async () => {
@@ -436,7 +432,7 @@ async function main() {
       await press(page, '.sx-nav a[data-act="sx-sec"][data-v="general"]');
       out.settings = await bar(page); out.settingsPage = await found(page);
       await act(page, "to-project", { "data-dir": A.dir }); await type(page, "lamp");
-      await press(page, '#rail [data-act="section"][data-v="categories"]');
+      await press(page, '#rail [data-act="section"][data-v="intents"]');
       out.catalog = await bar(page);
       await act(page, "to-projects"); await act(page, "home", { "data-v": "library" }); await type(page, "quay");
       await press(page, '#rail [data-act="home"][data-v="overview"]');
@@ -523,7 +519,7 @@ async function main() {
       const f = {}, seen = {};
       const { page, errors } = await boot(browser, O);
       await act(page, "to-project", { "data-dir": S.dir });
-      for (const sec of ["cards", "intents", "categories"]) {
+      for (const sec of ["cards", "intents"]) {
         await act(page, "section", { "data-v": sec });
         const all = await rowsOn(page);
         /* a word from the last row's name (its first field, where the page draws one), so that row stays and rows without it go */
@@ -544,35 +540,19 @@ async function main() {
       f.paths = paths.value === "lamp" && paths.disabled === false;
       f.clean = errors.length === 0;
       await page.close();
-      check(held(f), "sb8 typing on Replies, Scenarios and Categories narrows the page to fewer rows and words that match nothing leave none; Paths takes the words", { f, seen, errors });
+      check(held(f), "sb8 typing on Replies and Scenarios narrows the page to fewer rows and words that match nothing leave none; Paths takes the words", { f, seen, errors });
     });
     await leg("sb9", async () => {
       const f = {}, seen = {};
       const { page, errors } = await boot(browser, OA);
       const pills = () => page.evaluate(() => Object.fromEntries(Array.from(document.querySelectorAll("#main .lib-filters [data-v]"))
         .map((a) => [a.getAttribute("data-v"), +((a.querySelector(".num") || {}).textContent || -1)])));
-      const cards = () => page.evaluate(() => Object.fromEntries(Array.from(document.querySelectorAll("#main .team-card")).map((c) => [c.getAttribute("data-label"),
-        { count: ((c.querySelector(".ax-h .mono, .ax-count") || {}).textContent || "").trim(), chips: Array.from(c.querySelectorAll(".ax-pchip:not(.more)")).map((x) => x.textContent.trim()),
-          more: ((c.querySelector(".ax-pchip.more") || {}).textContent || "").replace(/\s+/g, " ").trim(), text: c.innerText.replace(/\s+/g, " ") }])));
       /* the Library's filters count the catalogs the words leave, and the whole again once they go */
       await act(page, "home", { "data-v": "library" });
       seen.libAll = await pills();
       await type(page, "quay"); seen.libFound = await pills();
       await type(page, ""); seen.libBack = await pills();
       f.library = seen.libAll.all === 3 && seen.libFound.all === 1 && seen.libBack.all === 3;
-      /* Administration: a team found by a member shows that member alone and keeps its size; found by its name it comes whole */
-      await act(page, "to-admin"); seen.drawn = await cards();
-      await type(page, "gre"); await sleep(900); seen.byMember = await cards();
-      await type(page, "night"); await sleep(900); seen.byName = await cards();
-      await type(page, ""); await sleep(600); seen.back = await cards();
-      const names = (c) => JSON.stringify(((c || {}).chips || []).map((x) => x.replace(/\s+/g, " ").replace(/^[A-Z]{2}\s*/, "")));
-      /* a team's size is a fact of the team: it stays, and the members not shown go in the drawing's own "more" chip */
-      f.byMember = /team members: 5\b/.test((seen.byMember["Night shift"] || {}).text || "") && (seen.byMember["Night shift"] || {}).more === "more: 4"
-        && names(seen.byMember["Night shift"]) === JSON.stringify(["Greta Ilves"])
-        && /team members: 2\b/.test((seen.byMember.Returns || {}).text || "") && (seen.byMember.Returns || {}).more === "more: 1" && !seen.byMember["Day shift"];
-      f.byName = /team members: 5\b/.test((seen.byName["Night shift"] || {}).text || "") && (seen.byName["Night shift"] || {}).more === "more: 3"
-        && names(seen.byName["Night shift"]) === JSON.stringify(["Greta Ilves", "Halina Jorda"]);
-      f.back = /team members: 5\b/.test((seen.back["Night shift"] || {}).text || "") && /team members: 2\b/.test((seen.back.Returns || {}).text || "");
       /* REVIEW: the kinds' counts and the lede count what the words leave, and the whole again once they go */
       const rv = () => page.evaluate(() => ({ lede: +((/\d+/.exec((document.querySelector("#stkLede") || {}).textContent || "") || [-1])[0]),
         kinds: Array.from(document.querySelectorAll("#stkKinds .stk-kc b")).reduce((n, b) => n + (+b.textContent || 0), 0),
@@ -585,13 +565,12 @@ async function main() {
         && seen.rvFound.lede === seen.rvFound.kinds && seen.rvBack.check === seen.rvAll.check && seen.rvBack.lede === seen.rvAll.lede;
       f.clean = errors.length === 0;
       await page.close();
-      check(held(f), "sb9 on a found page the results under a heading are counted as shown: the Library's filters count the catalogs the words leave; a team found by"
-        + " a member shows that member and keeps its size, the rest in its more chip, a team found by its name comes whole, and the numbers stand again when the words go;"
-        + " on Review the kinds' counts and the lede count what the words leave", { f, seen, errors });
+      check(held(f), "sb9 on a found page the results under a heading are counted as shown: the Library's filters count the catalogs the words leave, and the numbers"
+        + " stand again when the words go; on Review the kinds' counts and the lede count what the words leave", { f, seen, errors });
     });
     await leg("sb10", async () => {
       const f = {}, seen = {};
-      const PAGES = ["cards", "intents", "categories", "paths", "variables", "proposals", "archive", "stats"];
+      const PAGES = ["cards", "intents", "paths", "variables", "proposals", "archive", "stats"];
       for (const lang of ["en", "pl"]) {
         const w = SAYS[lang], { page, errors } = await boot(browser, Object.assign({ pl: lang === "pl" }, O));
         await act(page, "to-project", { "data-dir": S.dir });
@@ -627,7 +606,7 @@ async function main() {
         f[lang + "ReviewLine"] = !!rl && rl.size <= 15 && rl.align !== "center" && rl.left < 40 && rl.top < 120 && rl.color === rl.ledeColor;
         f[lang + "Heads"] = JSON.stringify(said.heads) === JSON.stringify(lang === "pl" ? ["Członek zespołu", "Wydanie"] : ["Team member", "Revision"]);
         f[lang + "Archive"] = said.arch.length === 3 && said.arch.every((r) => (lang === "pl" ? /^wer\. \d$/ : /^rev \d$/).test(r[0]))
-          && JSON.stringify(said.arch.map((r) => r[1])) === JSON.stringify(EDITIONS.map((e) => e.edition).reverse());
+          && JSON.stringify(said.arch.map((r) => r[1])) === JSON.stringify(EDITIONS.map((e) => dayWords(e.edition, lang === "pl")).reverse());
         f[lang + "Clean"] = errors.length === 0;
         seen[lang] = { said, errors };
       }
@@ -684,7 +663,7 @@ async function main() {
       f.clean = errors.length === 0;
       seen.errors = errors;
       await page.close();
-      check(held(f), "sb10 the bar says what it searches on each catalog page, each its own words (Replies, Scenarios, Categories, Paths, Variables, Review,"
+      check(held(f), "sb10 the bar says what it searches on each catalog page, each its own words (Replies, Scenarios, Paths, Variables, Review,"
         + " Archive, Statistics), English and Polish; on Variables, Archive, Statistics and Review typing narrows the page and words matching nothing leave"
         + " none, Review saying so; the tab keeps its words; a section chosen on the left clears them", { f, seen });
     });

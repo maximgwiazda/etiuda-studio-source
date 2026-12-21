@@ -47,6 +47,9 @@
  */
 (function () {
   const NB = String.fromCharCode(160);        /* U+00A0, built rather than typed */
+  /* The month abbreviations D() says, in the order of the year. */
+  const MONTHS_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const MONTHS_PL = ["sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", "wrz", "paź", "lis", "gru"];
 
   /* ---- the pairs ------------------------------------------------------------------------- */
 
@@ -78,6 +81,8 @@
     "Revision {REV} came from a team member's computer after revision {HERE} was published here, so it was not taken in.":
       "Z komputera członka zespołu przyszła wersja {REV}, ale tutaj opublikowano już wersję {HERE}, więc nie została przyjęta.",
     "Add as a separate catalog": "Dodaj jako osobny katalog",
+    "Delete this copy": "Usuń tę kopię",
+    "Clear the list": "Wyczyść listę",
     "This team has a new team leader": "Ten zespół ma nowego lidera",
     "{NEW} has led this team since {DATE}. The catalog stays here, but no longer reaches the team.":
       "Od {DATE} liderem tego zespołu jest {NEW}. Katalog zostaje w Studiu, ale nie trafia już do zespołu.",
@@ -100,27 +105,6 @@
     "This catalog has no replies yet, so the import comes into it rather than making a new catalog, and its rows go straight in rather than waiting in Review.":
       "Ten katalog nie ma jeszcze odpowiedzi, więc import trafi do niego, zamiast tworzyć nowy katalog, a wiersze od razu do niego wejdą, zamiast czekać w części Do przejrzenia.",
 
-    /* The relative clock, `ago()`. */
-    "a moment ago": "przed chwilą",
-    "today": "dzisiaj",
-    "1 day ago": "dzień temu",
-    "{N} day ago": "{N} dzień temu",
-    "{N} days ago": "{N} dni temu",
-    "1 week ago": "tydzień temu",
-    "{N} week ago": "{N} tydzień temu",
-    "{N} weeks ago": "{N} tygodni temu",
-    "{N} month ago": "{N} miesiąc temu",
-    "{N} months ago": "{N} miesięcy temu",
-    "{N} year ago": "{N} rok temu",
-    "{N} years ago": "{N} lat temu",
-
-    /* The month abbreviations, `MONTHS`. The engine's own fileStamp() refuses month names and
-       prints digits, because a locale-formatted date follows the machine rather than the
-       interface; Studio's when() is not locale-formatted, so these are safe. */
-    "Jan": "sty", "Feb": "lut", "Mar": "mar", "Apr": "kwi",
-    "May": "maj", "Jun": "cze", "Jul": "lip", "Aug": "sie",
-    "Sep": "wrz", "Oct": "paź", "Nov": "lis", "Dec": "gru",
-
     /* The band and the chrome row. The tab's `rev` chip stays rev, untranslated, as the publish
        cover already keeps it. */
     /* The tab's and the Publish button's revision is a frame of its own, apart from the Library's and the Overview's "rev {N}",
@@ -142,9 +126,7 @@
     "New catalog": "Nowy katalog",
     "Close catalog": "Zamknij katalog",
     /* What the bar says on each catalog page, and what a page says when its words find nothing: the designer's words. */
-    "Search replies": "Szukaj odpowiedzi",
     "Search scenarios": "Szukaj sytuacji",
-    "Search categories": "Szukaj kategorii",
     "Search replies by title": "Szukaj odpowiedzi po tytule",
     "Search variables": "Szukaj zmiennych",
     "No variable matches this search.": "Żadna zmienna nie pasuje do tego wyszukiwania.",
@@ -279,8 +261,8 @@
     /* The line under that title (board 873): every desk that reads the folder is offered the edition. */
     "Every desk that reads the folder is offered this revision, and nothing changes for anyone until they accept it.":
       "Każde stanowisko, które czyta ten folder, dostanie propozycję tego wydania, a u nikogo nic się nie zmieni, dopóki jej nie przyjmie.",
-    "The checks ran a moment ago, on the draft.":
-      "Kontrola szkicu odbyła się przed chwilą.",
+    "The checks ran on the draft as it is now.":
+      "Kontrola objęła szkic w obecnej postaci.",
     /* Said in the landed bubble only when the edition went out and the catalog's own record could not take it; the designer's words. */
     "The catalog's own record could not be updated, so Studio still shows the previous revision and date. Desks receive this one as usual, nothing is lost, and the next publish puts the record right.":
       "Nie udało się zaktualizować zapisu w katalogu, więc Studio nadal pokazuje poprzednie wydanie i datę. Stanowiska dostają to wydanie jak zwykle, nic nie zginęło, a następna publikacja poprawi zapis.",
@@ -301,8 +283,6 @@
     "Rev": "Wersja",
     "rev {a} becomes rev {b}": "wersja {a} zmieni się na {b}",
     "Revision": "Wydanie",
-    "Stamped for you. A second publish today would be {edition}.":
-      "Nadawane automatycznie. Druga publikacja tego samego dnia dostanie {edition}.",
     "Notes": "Notatki",
     /* Polish 03, item 9: the label of the note publishing over errors needs. Placeholder Polish
        for the copywriter. */
@@ -327,7 +307,6 @@
 
     /* THE PRESS, the Publishing window: its words are the designer's placeholders and
        the Polish is the engineer's, written from what each line is for; both are the copywriter's to replace. */
-    "Second today": "Druga tego dnia",
     "{N} reply changed": "{N} odpowiedź zmieniona",
     "{N} replies changed": "{N} odpowiedzi zmienionych",
     "{N} reply retired": "{N} odpowiedź wycofana",
@@ -1405,8 +1384,6 @@
     /* The bar of Scenarios and Categories, and several of them deleted as one change: the designer's words. */
     "{N} scenario selected": "Zaznaczone sytuacje:\u00a0{N}",
     "{N} scenarios selected": "Zaznaczone sytuacje:\u00a0{N}",
-    "{N} category selected": "Zaznaczone kategorie:\u00a0{N}",
-    "{N} categories selected": "Zaznaczone kategorie:\u00a0{N}",
     "Scenarios deleted: {N}": "Usunięte sytuacje: {N}",
     "Categories deleted: {N}": "Usunięte kategorie: {N}",
     "Not deleted, because replies still use them: {NAMES}.": "Nie usunięto, bo używają ich odpowiedzi: {NAMES}.",
@@ -1650,8 +1627,8 @@
       "Wszystko dotąd jest szkicem, który widać tylko w tym Studiu. Publikacja wysyła go do zespołu. Proszę kliknąć <b>Publikuj</b>, aby zobaczyć okno; nic nie zostanie wysłane.",
     "What would go out":
       "Co zostanie wysłane",
-    "Every change not yet published; here, the variable added a moment ago. <b>Undo</b> takes out that one change alone. Click <b>Undo</b>.":
-      "Wszystkie nieopublikowane zmiany; tutaj zmienna dodana przed chwilą. <b>Cofnij</b> wycofuje tylko tę jedną zmianę. Proszę kliknąć <b>Cofnij</b>.",
+    "Every change not yet published; here, the variable you added. <b>Undo</b> takes out that one change alone. Click <b>Undo</b>.":
+      "Wszystkie nieopublikowane zmiany; tutaj dodana zmienna. <b>Cofnij</b> wycofuje tylko tę jedną zmianę. Proszę kliknąć <b>Cofnij</b>.",
     "With a team":
       "Gdy jest zespół",
     "The practice catalog has no team, so the window asks for one. With a team it shows the checks, and <b>Confirm</b> sends the revision to every team member. The first one asks before it loads; later ones load by themselves, between conversations. Click <b>Cancel</b>.":
@@ -1873,6 +1850,17 @@
     "Declined": "Odrzucono",
     "Withdrawn": "Wycofano",
     "Not admitted: no seat is free": "Nie przyjęto: brak wolnego miejsca",
+    /* What an administrator changed in a leader's team, done by the leader's Studio: the bubble and the people's rows; the copywriter's words. */
+    "{TEAM}'s people changed": "Zmieniono skład zespołu {TEAM}",
+    "{ADMIN}'s changes are done.": "Zmiany wykonane (zlecenie: {ADMIN}).",
+    "Admitted: {NAMES}.": "Przyjęto: {NAMES}.",
+    "Taken off: {NAMES}.": "Usunięto z\u00a0zespołu: {NAMES}.",
+    "{NAME} could not be let in": "Nie przyjęto: {NAME}",
+    "Added to {TEAM} by {ADMIN}, and no seat is free.": "Dodanie do zespołu {TEAM} (zlecenie: {ADMIN}) czeka, bo brak wolnego miejsca.",
+    "Admitted {DATE}": "Przyjęto {DATE}",
+    "added by {ADMIN}": "dodano (zmiana: {ADMIN})",
+    "Taken off {DATE}": "Usunięto z\u00a0zespołu {DATE}",
+    "by {ADMIN}": "zmiana: {ADMIN}",
     "Not done: Etiuda's servers did not answer": "Nie wykonano: serwery Etiudy nie odpowiedziały",
     "Not done: this person is no longer on the licence": "Nie wykonano: tej osoby nie ma już w\u00a0licencji",
     "Not done: this person is already a co-administrator": "Nie wykonano: ta osoba pełni już rolę współadministratora",
@@ -3630,6 +3618,7 @@
     /* The bar of the rows selected, in any list: the sheet's words. */
     "Clear ##selection": "Odznacz wszystkie",
     "Show ##selection": "Pokaż",
+    "Show ##orders": "Pokaż",
     "{N} of them not shown": "w\u00a0tym niewidoczne: {N}",
     "More": "Więcej",
     "Selected: {N}": "Zaznaczone: {N}",
@@ -4043,7 +4032,6 @@
       "To konto zostało usunięte z licencji przez administratora. Aby znów na niej pracować, należy poprosić go o ponowne dodanie.",
     "An administrator has removed this person from the licence, so only an administrator can add them back.":
       "Ta osoba została usunięta z licencji przez administratora, więc ponownie dodać ją może tylko administrator.",
-    "{TEAM} will have no team leader until one is named.": "Zespół {TEAM} nie będzie mieć lidera, dopóki ktoś nie zostanie wyznaczony.",
     "This account has the Agent role in its organisation, and Studio is for team leaders.": "To konto ma w swojej organizacji rolę Agent, a Studio jest przeznaczone dla liderów zespołów.",
     "The organisation's IT department assigns the Team leader role to its Microsoft accounts.": "Rolę Lider zespołu przydziela dział IT organizacji na jej kontach Microsoft.",
     /* The shell's sentences of the same (shell/main.js LICENCE_SAID). */
@@ -4194,8 +4182,6 @@
        still finds a relay team by an invitation, the way it learns the team's door being still to be ruled. */
     /* The copywriter's words for the heading, the paid act's second half, the admitted row and the lead's refusal. */
     "The sign-in did not finish.": "Logowanie nie dobiegło końca.",
-    "today, {TIME}": "dziś, {TIME}",
-    "yesterday, {TIME}": "wczoraj, {TIME}",
     "Inviting people needs this Studio signed in and this catalog shared with a team, so nobody was invited.":
       "Do zapraszania osób potrzeba, by to Studio było zalogowane, a ten katalog udostępniony zespołowi, więc nikogo nie zaproszono.",
     "Withdrawing an invitation needs this Studio signed in and this catalog shared with a team, so the invitation still stands.":
@@ -4335,14 +4321,11 @@
     "This desk keeps its catalog and works with it as before. Signing in again, under Account, brings the team's new revisions back.": "To stanowisko zachowuje swój katalog i działa z nim jak dotąd. Po ponownym zalogowaniu się w części Konto nowe wydania od zespołu znów zaczną docierać.",
     "Who may take a seat":
       "Kto może zająć miejsce",
-    "Changing this keeps everyone already seated.": "Zmiana tego ustawienia nie odbiera miejsca nikomu, kto już je ma.",
     "Keep this choice": "Zachowaj ten wybór",
     "not added yet": "jeszcze nie dodano",
     "Only the licence's owner can change who may take a desk seat, so nothing was changed.": "Tylko osoba, do której należy licencja, może zmienić, kto zajmuje miejsca dla stanowisk, więc nic nie zmieniono.",
     "That seat is no longer on this licence, or this Studio does not own the licence, so nothing was changed.":
       "To miejsce nie należy już do tej licencji albo to Studio nie jest właścicielem licencji, więc nic nie zmieniono.",
-    "More seats are in use than the licence holds. At their next check, the people beyond it lose their seats; those the owner chose on the Team page keep theirs.":
-      "W użyciu jest więcej miejsc, niż obejmuje licencja. Przy najbliższym sprawdzeniu osoby ponad tę liczbę tracą miejsca; swoje zachowują osoby wybrane przez właściciela na stronie Zespół.",
     "The licence service could not confirm this request against this Studio's key, so nothing was changed. Try again; if it happens again, write to us through etiuda.dev.":
       "Usługa licencji nie potwierdziła tej prośby kluczem tego Studia, więc nic nie zmieniono. Można spróbować ponownie, a jeśli to się powtórzy, prosimy o wiadomość przez etiuda.dev.",
     "The licence service had already received this same request, most likely from this computer's own retry, so it did not take it twice. Try again.":
@@ -4537,7 +4520,6 @@
     "{DESK}: rev {N}, an older one": "{DESK}: wersja {N}, starsze wydanie",
     "catalogs: {N}": "katalogi: {N}",
     "revisions kept: {N}": "zachowane wydania: {N}",
-    "team members: {N}": "członkowie zespołu: {N}",
     "computers on the team: {N}": "komputery w zespole: {N}",
     "Repertoire": "Repertuar",
     "Repertoire ({KEY})": "Repertuar ({KEY})",
@@ -4548,13 +4530,11 @@
     "Administrators": "Administratorzy",
     "Organisation": "Organizacja",
     "Owner": "Właściciel",
-    "Owner, team leader": "Właściciel, lider zespołu",
     "Seats": "Miejsca",
     "Team leader": "Lider zespołu",
     "Team member": "Członek zespołu",
     "Needs a decision": "Wymaga decyzji",
     "No team leader": "Bez lidera zespołu",
-    "{TEAM} has no team leader": "Zespół bez lidera: {TEAM}",
     "Leads no team": "Nie prowadzi zespołu",
     /* Several licences, a transfer and an address that wait, and what lapsed: the designer's templates. */
     "Co-administrator": "Współadministrator",
@@ -4570,9 +4550,6 @@
     "A co-administrator address added on {DATE} lapsed: nobody signed in with it within 30 days.": "Adres współadministratora dodany {DATE} wygasł: nikt nie zalogował się nim w ciągu 30 dni.",
     /* The acts on one person: the designer's templates; the matches' empty line is the lead engineer's, for the copywriter. */
     "Find a person": "Znajdź osobę",
-    "No one on this licence matches the search.": "Wyszukiwanie nie pasuje do nikogo z tej licencji.",
-    "{TEAM} · team member": "{TEAM} · członek zespołu",
-    "{TEAM} · team leader": "{TEAM} · lider zespołu",
     "Remove from licence": "Usuń z licencji",
     "Remove {PERSON} from the licence": "Usunięcie z licencji: {PERSON}",
     "This person loses access to Etiuda, and their seat on the licence becomes available to someone else at once. Etiuda stops working on their computers within the hour, or the next time they go online. Their work stays on their computers, and its synced copy is kept on our service for about 90 days. The team's catalogs do not change, and the licence's owner or an administrator can add them again.":
@@ -4584,8 +4561,6 @@
     /* On a licence of the directory's seats: the designer's words for its body, the line before a browser sign-in and the refusals. */
     "Etiuda asks them to sign in again within the hour, or the next time they go online. Signing in brings them back while your company's Microsoft sign-in still gives them access to Etiuda, so to keep them out, remove that access there. Nothing of theirs is deleted, and their seat stays.":
       "Etiuda poprosi tę osobę o ponowne zalogowanie w ciągu godziny albo przy najbliższym połączeniu z internetem. Zalogowanie przywraca dostęp, dopóki daje go system kont firmy, więc to tam należy go odebrać. Miejsce i praca tej osoby pozostają.",
-    "Confirm first asks you to sign in with your work account, so that your company's Microsoft sign-in can confirm you are an administrator of Etiuda there.":
-      "Po potwierdzeniu otworzy się logowanie kontem służbowym, aby logowanie Microsoft w firmie potwierdziło uprawnienia administratora Etiudy.",
     "This work account does not hold Etiuda's administrator role (Etiuda.Admin) in your company's Microsoft sign-in, so no one was signed out. Whoever manages the directory can give the role.":
       "To konto służbowe nie ma roli administratora Etiudy (Etiuda.Admin) w systemie kont firmy, więc nikogo nie wylogowano. Rolę może nadać osoba zarządzająca systemem kont.",
     "The sign-in with your work account has expired and could not be renewed, so no one was signed out. Sign in again, then repeat this.":
@@ -4598,7 +4573,6 @@
       "Etiuda poprosi tę osobę o ponowne zalogowanie w ciągu godziny albo przy najbliższym połączeniu z internetem. Zalogowanie przywraca dostęp, więc aby go zablokować, należy usunąć tę osobę z licencji.",
     "Add a co-administrator": "Dodaj współadministratora",
     "takes effect at once · uses no seat": "od razu · nie zajmuje miejsca",
-    "{PERSON} can then change team leaders, and add or remove co-administrators.": "{PERSON} może wtedy zmieniać liderów zespołów, dodawać i usuwać współadministratorów.",
     "co-administrator since {DATE}": "współadministrator od {DATE}",
     "{PERSON} loses access to this tab at once. Their teams and work are unchanged.": "{PERSON} od razu traci dostęp do tej karty. Zespoły i praca pozostają bez zmian.",
     "Remove co-administrator": "Usuń współadministratora",
@@ -4606,7 +4580,6 @@
     /* A licence whose owner was erased: the designer's words. */
     "This licence has no owner": "Licencja nie ma właściciela",
     "The owner's account was deleted. Any co-administrator can take ownership.": "Konto właściciela zostało usunięte. Własność może przejąć każdy współadministrator.",
-    "No owner": "Brak właściciela",
     "Take ownership": "Przejmij własność",
     "Take ownership of {ORG}": "Przejęcie własności licencji: {ORG}",
     "This account becomes the licence's owner at once. The other co-administrators keep their role and see the change in Administration.":
@@ -4630,8 +4603,6 @@
       "{PERSON} przejmuje własność przy następnym uruchomieniu Studia. Do tego czasu właściciel się nie zmienia i może przeniesienie anulować, a potem zostaje współadministratorem.",
     "Leads {TEAM}": "Prowadzi zespół: {TEAM}",
     "Teams led: {N}": "Prowadzone zespoły: {N}",
-    "Team leaders who lead no team": "Liderzy, którzy nie prowadzą zespołu",
-    "team members: {N} · teams: {TEAMS}": "członkowie zespołów: {N} · zespoły: {TEAMS}",
     "Change team leader": "Zmień lidera zespołu",
     "Choose a team leader": "Wybierz lidera zespołu",
     "Change the team leader of {TEAM}": "Zmiana lidera zespołu: {TEAM}",
@@ -4689,6 +4660,7 @@
     "this is your own account": "używane teraz konto",
     "{PERSON} is a co-administrator": "{PERSON} (współadministrator)",
     "{N} seats are released already": "miejsca już zwolnione: {N}",
+    "1 seat is released already": "miejsca już zwolnione: 1",
     "{PERSON} is no longer on this licence": "{PERSON} (już poza licencją)",
     "{N} are no longer on this licence": "już poza licencją: {N}",
     "Left out: {LIST}.": "Pominięto: {LIST}.",
@@ -4703,10 +4675,8 @@
     "{NEW} becomes team leader once their Studio takes the team over. Until then {OLD} leads it.":
       "Nowy lider: {NEW}. Zmiana nastąpi, gdy ta osoba przejmie zespół w swoim Studiu. Do tego czasu zespół prowadzi: {OLD}.",
     "Until then the team has no team leader.": "Do tego czasu zespół pozostaje bez lidera.",
-    "The {N} people on the team keep the catalogs they have. New revisions wait until {NEW} publishes one.":
-      "Członkowie zespołu ({N}) zachowują obecne katalogi. Kolejne wydanie pojawi się, gdy opublikuje je nowy lider: {NEW}.",
-    "The one person on the team keeps the catalogs they have. New revisions wait until {NEW} publishes one.":
-      "Członkowie zespołu (1) zachowują obecne katalogi. Kolejne wydanie pojawi się, gdy opublikuje je nowy lider: {NEW}.",
+    "The people on the team keep the catalogs they have. New revisions wait until {NEW} publishes one.":
+      "Członkowie zespołu zachowują obecne katalogi. Kolejne wydanie pojawi się, gdy opublikuje je nowy lider: {NEW}.",
     "{ADDRESS} becomes a co-administrator on signing in before {DATE}. No mail is sent, so tell them yourself.":
       "{ADDRESS} dołączy do administratorów po zalogowaniu przed {DATE}. Etiuda nie wysyła wiadomości, więc tę osobę trzeba powiadomić samodzielnie.",
     "{NAME} can then act on anyone here except the owner, and add or remove co-administrators.":
@@ -4729,6 +4699,59 @@
     "1 seat released": "Zwolnione miejsca: 1",
     "1 person removed from the licence": "Usunięto z licencji, osoby: 1",
     "1 person written to {FILE}": "Zapisano w pliku {FILE}, osoby: 1",
+    "{N} teams written to {FILE}": "Zapisano w pliku {FILE}, zespoły: {N}",
+    "1 team written to {FILE}": "Zapisano w pliku {FILE}, zespoły: 1",
+    /* THE PEOPLE OF ANOTHER LEADER'S TEAM: the copywriter's words. Where several are chosen the Polish title gives their number. */
+    "Add to a team": "Dodaj do zespołu",
+    "Move from {TEAM} to another team": "Przenieś do innego zespołu z: {TEAM}",
+    "Move to another team": "Zmień zespół",
+    "Clear ##people": "Odznacz",
+    "Move ##team": "Przenieś",
+    "Remove from {TEAM}": "Usuń z zespołu: {TEAM}",
+    "Add {PERSON} to a team": "Dodanie do zespołu: {PERSON}",
+    "Add {N} people to a team": "Dodanie do zespołu, osoby: {N}",
+    "Move {PERSON} from {TEAM}": "Przeniesienie z zespołu {TEAM}: {PERSON}",
+    "Move {N} people from {TEAM}": "Przeniesienie z zespołu {TEAM}, osoby: {N}",
+    "Remove {PERSON} from {TEAM}": "Usunięcie z zespołu {TEAM}: {PERSON}",
+    "Remove {N} people from {TEAM}": "Usunięcie z zespołu {TEAM}, osoby: {N}",
+    "Find a team": "Szukaj zespołu",
+    "No team leader, so nobody can let them in": "Zespół bez lidera, więc nie ma kto przyjąć nowych osób",
+    "{FIRST} gets {TEAM}'s catalogs once {LEADER}'s Studio lets them in.": "Katalogi zespołu {TEAM} pojawią się, gdy tę osobę przyjmie Studio lidera ({LEADER}).",
+    "They get {TEAM}'s catalogs once {LEADER}'s Studio lets them in.": "Katalogi zespołu {TEAM} pojawią się, gdy te osoby przyjmie Studio lidera ({LEADER}).",
+    "{FIRST} gets {NEW}'s catalogs once its team leader's Studio lets them in, and leaves {OLD} once that team's Studio takes them off.": "Katalogi zespołu {NEW} pojawią się, gdy tę osobę przyjmie Studio jego lidera. Z zespołu {OLD} usunie ją Studio tamtego lidera.",
+    "They get {NEW}'s catalogs once its team leader's Studio lets them in, and leave {OLD} once that team's Studio takes them off.": "Katalogi zespołu {NEW} pojawią się, gdy te osoby przyjmie Studio jego lidera. Z zespołu {OLD} usunie je Studio tamtego lidera.",
+    "{FIRST} stays on the licence and keeps the seat. From now on the team's catalogs reach no new computer of theirs. Their computers keep what they have and get no new revision once {LEADER}'s Studio takes them off.": "Ta osoba pozostaje w licencji i zachowuje miejsce. Od teraz katalogi zespołu nie trafią na żaden jej nowy komputer. Jej komputery zachowają to, co już mają, i przestaną otrzymywać nowe wydania, gdy usunie ją z zespołu Studio lidera ({LEADER}).",
+    "They stay on the licence and keep their seats. From now on the team's catalogs reach no new computer of theirs. Their computers keep what they have and get no new revision once {LEADER}'s Studio takes them off.": "Te osoby pozostają w licencji i zachowują miejsca. Od teraz katalogi zespołu nie trafią na żaden ich nowy komputer. Ich komputery zachowają to, co już mają, i przestaną otrzymywać nowe wydania, gdy usunie je z zespołu Studio lidera ({LEADER}).",
+    "This is their only team: without a team, they receive no team catalogs.": "To jej jedyny zespół, a poza zespołem nie otrzymuje się katalogów zespołu.",
+    "1 of them is on no other team: without a team, they receive no team catalogs.": "Osoby bez innego zespołu: 1. Poza zespołem nie otrzymuje się katalogów zespołu.",
+    "{N} of them are on no other team: without a team, they receive no team catalogs.": "Osoby bez innego zespołu: {N}. Poza zespołem nie otrzymuje się katalogów zespołu.",
+    "{N} waiting": "czeka: {N}",
+    "1 change to its people waits for {LEADER}'s Studio. Asked {DATE}.": "Zmiana w składzie zespołu czeka na Studio lidera ({LEADER}). Zlecono {DATE}.",
+    "{N} changes to its people wait for {LEADER}'s Studio. Asked {DATE}.": "Zmiany w składzie zespołu czekają na Studio lidera ({LEADER}): {N}. Zlecono {DATE}.",
+    "Withdraw them": "Wycofaj je",
+    "Changes to its people lapsed on {DATE}: {LEADER}'s Studio did not open within 14 days. A new team leader's Studio completes them.": "Zmiany w składzie zespołu wygasły {DATE}, bo Studio lidera ({LEADER}) nie zostało otwarte przez 14 dni. Wykona je Studio nowego lidera zespołu.",
+    "{TEAM}: changes to its people lapsed": "{TEAM}: zmiany w składzie zespołu wygasły",
+    "joining · waiting for {LEADER}'s Studio": "dołącza · oczekiwanie na Studio lidera ({LEADER})",
+    "leaving · waiting for {LEADER}'s Studio": "odchodzi · oczekiwanie na Studio lidera ({LEADER})",
+    "joining · lapsed on {DATE}": "dołącza · wygasło {DATE}",
+    "leaving · lapsed on {DATE}": "odchodzi · wygasło {DATE}",
+    "joining": "dołącza",
+    "leaving": "odchodzi",
+    "joining · waiting for a team leader": "dołącza · zespół czeka na lidera",
+    "leaving · waiting for a team leader": "odchodzi · zespół czeka na lidera",
+    "{PEOPLE}: team leader of {TEAM}": "{PEOPLE}: lider zespołu {TEAM}",
+    "{PEOPLE}: a change in {TEAM} is already waiting": "{PEOPLE}: zmiana w zespole {TEAM} już czeka",
+    "{PEOPLE}: already on a team, so can only be moved": "{PEOPLE}: już w zespole, możliwe jest tylko przeniesienie",
+    "{PEOPLE}: already on {TEAM}": "{PEOPLE}: już w zespole {TEAM}",
+    "{PEOPLE}: already on another team {LEADER} leads": "{PEOPLE}: już w innym zespole tego lidera ({LEADER})",
+    "{PEOPLE}: no longer on {TEAM}": "{PEOPLE}: już poza zespołem {TEAM}",
+    "{PEOPLE}: the change is already completed": "{PEOPLE}: zmiana już wykonana",
+    "{PEOPLE}: a later change has been made": "{PEOPLE}: wprowadzono już późniejszą zmianę",
+    "{PEOPLE}: the previous team is changing its team leader": "{PEOPLE}: w poprzednim zespole trwa zmiana lidera",
+    "{PEOPLE}: the previous team no longer exists": "{PEOPLE}: poprzedni zespół już nie istnieje",
+    "{PEOPLE}: the licence service did not make this change": "{PEOPLE}: usługa licencyjna nie wykonała tej zmiany",
+    "Up to 50 people can be changed at a time with a work account.": "Na koncie służbowym można zmienić zespół najwyżej 50 osobom jednocześnie.",
+    "Change of team leader": "Zmiana lidera zespołu",
     "Asked to sign in again": "Poproszono o ponowne zalogowanie",
     "Transfer ownership": "Przenieś własność",
     "Make team leader": "Ustanów liderem zespołu",
@@ -4752,30 +4775,21 @@
     "Stop after this part": "Zatrzymaj po tej części",
     "Stopped after {N} of {M}. The other {K} are still selected, and nothing was done to them.":
       "Zatrzymano po wykonaniu {N} z {M}. Pozostałe osoby ({K}) są nadal zaznaczone i nic się z nimi nie stało.",
-    "The licence service did not answer for {K} people, even when asked again. The list has been read again and shows who was done.":
-      "Usługa licencji nie odpowiedziała w sprawie części osób ({K}), także po ponownym zapytaniu. Lista została odczytana ponownie i pokazuje, kogo zmiana objęła.",
+    "The licence service did not answer for {K} people. The list has been read again and shows who was done.":
+      "Usługa licencji nie odpowiedziała w sprawie części osób ({K}). Lista została odczytana ponownie i pokazuje, kogo zmiana objęła.",
     "At most 50 people can be signed out here at a time, because Studio does not keep your work account's sign-in.":
       "Tutaj można wylogować najwyżej 50 osób jednocześnie, ponieważ Studio nie przechowuje logowania konta służbowego.",
     "A team with no leader": "Zespół bez lidera",
-    "Leads a team": "Prowadzi zespół",
-    "Give this team a team leader": "Nowy lider dla tego zespołu",
     "not known": "brak danych",
     "The teams could not be read, so these numbers are not known.": "Nie udało się odczytać zespołów, więc te liczby nie są znane.",
     "The licence's seats could not be read.": "Nie udało się odczytać miejsc w licencji.",
     /* The licence's seats, on Administration: who may take one, and everyone with a seat (the designer's notes of 15 December). */
-    "Show everyone with a seat": "Pokaż wszystkie osoby z miejscem",
     "People a team leader adds": "Osoby dodane przez lidera",
     "Anyone who signs in": "Każdy, kto się zaloguje",
-    "The licence has arrived, so this waits for one answer. It can be changed here at any time.":
-      "Licencja już działa, więc to czeka na jedną odpowiedź. Można ją tu zmienić w każdej chwili.",
     "Name ##person": "Imię i nazwisko",
     "Email address": "Adres e-mail",
     "On no team": "Poza zespołami",
     "This account": "To konto",
-    "Reading more people.": "Wczytywanie kolejnych osób.",
-    "The rest of the list could not be read.": "Nie udało się wczytać reszty listy.",
-    "Shown: {N} of {ROWS}": "Pokazano: {N} z {ROWS}",
-    "Search people with a seat": "Szukaj osób z miejscem",
     "Release {PERSON}'s seat": "Zwolnienie miejsca: {PERSON}",
     "The seat is free at once, and Etiuda signs this person out at its next check. Their catalogs and teams stay where they are, and without a seat the synced copy of their work is kept for about 90 days.":
       "Miejsce jest wolne od razu, a Etiuda wyloguje tę osobę przy następnym sprawdzeniu. Jej katalogi i zespoły zostają na miejscu, a bez miejsca w licencji zsynchronizowana kopia jej pracy jest przechowywana przez około 90 dni.",
@@ -4785,7 +4799,6 @@
     "Copy the email address": "Kopiuj adres e-mail",
     "Show the team": "Pokaż zespół",
     /* A change of team leader the team still waits on: the tile's mark, the bubble's line and its one act; the copywriter's. */
-    "Changing leader": "Zmiana lidera",
     "Waiting for {NEW} to take the team over.": "Zespół czeka na przejęcie. Nowy lider zespołu: {NEW}.",
     "Withdraw the change": "Wycofaj zmianę",
     /* THE SECOND ZONE AND A COPY'S CHIPS: the copywriter's words (the same file, strings 12 to 14 and 26 to 48, as her
@@ -4921,7 +4934,6 @@
     "No search on this page": "Na tej stronie nie ma wyszukiwania",
     "No catalog matches this search.": "Żaden katalog nie pasuje do tego wyszukiwania.",
     "No team member matches this search.": "Żaden członek zespołu nie pasuje do tego wyszukiwania.",
-    "No person or team matches this search.": "Żadna osoba ani zespół nie pasuje do tego wyszukiwania.",
     "Nothing in Maintenance matches this search.": "Nic w Konserwacji nie pasuje do tego wyszukiwania.",
     "People": "Osoby",
     "Clear search text": "Wyczyść tekst wyszukiwania",
@@ -4939,10 +4951,13 @@
     "Leads": "Prowadzi",
     "Signed in ##column": "Logowanie",
     "Seat ##excel": "Miejsce",
-    "Today": "Dzisiaj",
-    "Yesterday": "Wczoraj",
-    "yesterday": "wczoraj",
     "people: {N}": "osoby: {N}",
+    /* The foot of the list; the names of the two keys stand in key caps. */
+    "listed: {N}": "na liście: {N}",
+    "listed: {N} of {M}": "na liście: {N} z {M}",
+    "Space selects · Enter opens · right-click for more": "Spacja zaznacza · Enter otwiera · prawy przycisk myszy: więcej",
+    /* Where no team's name fits in the row. */
+    "other teams: {N}": "inne zespoły: {N}",
     "Export to Excel": "Eksportuj do Excela",
     "in use: not known, bought: {N}": "zajęte: brak danych, kupione: {N}",
     "{N} of {M} in use, {F} free": "Zajęte: {N} z {M}, wolne: {F}",
@@ -4959,7 +4974,6 @@
     "under {LEADER}": "lider zespołu: {LEADER}",
     "no team leader": "bez lidera zespołu",
     "Seat released; they take one again by signing in while one is free": "Miejsce zwolnione; ta osoba zajmie je ponownie po zalogowaniu, jeśli któreś będzie wolne",
-    "{DATE}, {N} days ago": "{DATE}, dni temu: {N}",
     "This is your own account: you cannot sign it out or remove it here.": "To konto jest teraz używane, więc nie można go tu wylogować ani usunąć.",
     "The owner cannot be signed out or removed. Ownership can be transferred to a co-administrator.": "Właściciela nie można wylogować ani usunąć. Własność można przenieść na współadministratora.",
     "Seats, roles and removal follow your company's Microsoft sign-in, and are changed there.": "Miejsca, role i usuwanie osób wynikają z logowania Microsoft firmy i tam się je zmienia.",
@@ -4972,17 +4986,85 @@
     "Copy name": "Kopiuj imię i nazwisko",
     "Copy email address": "Kopiuj adres e-mail",
     "also {TEAM}": "także {TEAM}",
+    /* THE REPLIES LIST: Replies and Categories in one section. The copywriter's Polish; the Desk's own where the Desk says it. */
+    "Search replies and categories": "Szukaj odpowiedzi i kategorii",
+    "{N} reply in {M} category": "Odpowiedzi: {N}, kategorie: {M}",
+    "{N} reply in {M} categories": "Odpowiedzi: {N}, kategorie: {M}",
+    "{N} replies in {M} category": "Odpowiedzi: {N}, kategorie: {M}",
+    "{N} replies in {M} categories": "Odpowiedzi: {N}, kategorie: {M}",
+    "Waiting to be published {N}": "Czeka na publikację {N}",
+    "New, changed or retired since rev {R}": "Nowe, zmienione lub wycofane od wydania {R}",
+    "New, changed or retired since the catalog was started": "Nowe, zmienione lub wycofane od założenia katalogu",
+    "No {LANGUAGE} text {N}": "Brak tekstu: {LANGUAGE} {N}",
+    "Texts missing {N}": "Brakujące teksty {N}",
+    "{N} of {TOTAL}": "{N} z {TOTAL}",
+    "Fold all": "Zwiń wszystko",
+    "Unfold all": "Rozwiń wszystko",
+    "Sort the replies inside each category": "Sortuj odpowiedzi w każdej kategorii",
+    "Press again for the catalog's order": "Kliknij ponownie, aby wrócić do kolejności katalogu",
+    "Catalog's order": "Kolejność katalogu",
+    "Back to the catalog's order, where a reply can be dragged to its place": "Powrót do kolejności katalogu, w której odpowiedź można przeciągnąć na miejsce",
+    ", {N} retired": ", wycofane: {N}",
+    "{N} waiting to be published": "czeka na publikację: {N}",
+    "{N} without a text": "bez tekstu: {N}",
+    "No {LANGUAGE} name": "Brak nazwy: {LANGUAGE}",
+    "No {LANGUAGE} or {OTHER} name": "Brak nazwy: {LANGUAGE} i {OTHER}",
+    "No replies in this category yet.": "W tej kategorii nie ma jeszcze odpowiedzi.",
+    "No active replies. {N} retired.": "Brak aktywnych odpowiedzi. Wycofane: {N}.",
+    "Select these replies": "Zaznacz te odpowiedzi",
+    "Select its reply": "Zaznacz jej odpowiedź",
+    "Waiting {N}": "Czeka {N}",
+    "No {LANGUAGE} {N}": "Bez {LANGUAGE_GEN} {N}",
+    "No {CODE} {N}": "Bez {CODE} {N}",
+    "No text {N}": "Bez tekstu {N}",
+    "Missing {N}": "Braki {N}",
+    "Select its {N} replies": "Zaznacz jej odpowiedzi ({N})",
+    "{N} alternative": "wersje: {N}",
+    "{N} alternatives": "wersje: {N}",
+    "{N} step": "kroki: {N}",
+    "{N} steps": "kroki: {N}",
+    "No {LANGUAGE} text": "Brak tekstu: {LANGUAGE}",
+    "No {LANGUAGE} or {OTHER} text": "Brak tekstu: {LANGUAGE} i {OTHER}",
+    "No text in any language": "Brak tekstu w żadnym języku",
+    "New since rev {R}": "Nowa od wydania {R}",
+    "Changed since rev {R}": "Zmieniona od wydania {R}",
+    "Retired since rev {R}": "Wycofana od wydania {R}",
+    "New, not yet published": "Nowa, jeszcze nieopublikowana",
+    "No date recorded": "Brak zapisanej daty",
+    "No replies yet": "Nie ma jeszcze odpowiedzi",
+    "A reply lives in a category. Start with a category, then write its first reply with +, or drop a file of replies anywhere on the window: its rows come in for review first.": "Każda odpowiedź należy do kategorii. Najpierw trzeba utworzyć kategorię, a potem napisać pierwszą odpowiedź przyciskiem +. Można też upuścić plik z odpowiedziami w dowolnym miejscu okna: jego wiersze trafią najpierw do przeglądu.",
+    "No reply or category matches “{WORDS}”": "Żadna odpowiedź ani kategoria nie pasuje do „{WORDS}”",
+    "The words are found in {N} reply that the filters leave out.": "Te słowa występują w odpowiedziach pominiętych przez filtry ({N}).",
+    "The words are found in {N} replies that the filters leave out.": "Te słowa występują w odpowiedziach pominiętych przez filtry ({N}).",
+    "Search every reply": "Szukaj we wszystkich odpowiedziach",
+    "No reply is shown": "Nie wyświetla się żadna odpowiedź",
+    "Show every reply": "Pokaż wszystkie odpowiedzi",
+    "The first reply of its category": "Pierwsza odpowiedź w kategorii",
+    "The last reply of its category": "Ostatnia odpowiedź w kategorii",
+    "The first category": "Pierwsza kategoria",
+    "The last category": "Ostatnia kategoria",
+    "The replies are sorted or narrowed; the catalog's order shows while they are not.": "Odpowiedzi są posortowane lub zawężone; kolejność katalogu widać, gdy nie są.",
+    "Moved “{TITLE}” within “{CATEGORY}”.": "Przesunięto „{TITLE}” w kategorii „{CATEGORY}”.",
+    "Moved within “{CATEGORY}”: {N} replies.": "Przesunięto w kategorii „{CATEGORY}”, odpowiedzi: {N}.",
+    "Moved the category “{CATEGORY}”.": "Przesunięto kategorię „{CATEGORY}”.",
+    "Deleted the category “{CATEGORY}”.": "Usunięto kategorię „{CATEGORY}”.",
+    "Made a supporting category: “{CATEGORY}”.": "Kategoria pomocnicza: „{CATEGORY}”.",
+    "No longer a supporting category: “{CATEGORY}”.": "Już nie kategoria pomocnicza: „{CATEGORY}”.",
+    "Collapse": "Zwiń",
+    "Expand": "Rozwiń",
+    "Supporting category, relevant regardless of the scenario": "Kategoria wspierająca, przydatna niezależnie od wybranej sytuacji",
+    "Add a reply to {CATEGORY}": "Dodaj odpowiedź do kategorii {CATEGORY}",
   };
 
   /* THE FEW FORM, for 2 to 4 and not 12 to 14, keyed by the English plural it belongs to. A noun
      whose few and many forms are the same word still has a row here, so that every counted noun
      is read the same way. */
   const PL_FEW = {
+    "{N} alternatives": "wersje: {N}",
+    "{N} steps": "kroki: {N}",
+    "The words are found in {N} replies that the filters leave out.": "Te słowa występują w odpowiedziach pominiętych przez filtry ({N}).",
+    "Select its {N} replies": "Zaznacz jej odpowiedzi ({N})",
     "{N} other changes": "inne zmiany:\u00a0{N}",
-    "{N} days ago": "{N} dni temu",
-    "{N} weeks ago": "{N} tygodnie temu",
-    "{N} months ago": "{N} miesiące temu",
-    "{N} years ago": "{N} lata temu",
     "{N} revs": "{N} wersje",
     "{N} replies": "{N} odpowiedzi",
     "{N} parts": "{N} części",
@@ -4990,7 +5072,6 @@
     "{N} replies selected": "{N} zaznaczone odpowiedzi",
     /* The designer's words for Scenarios and Categories: the same in every form, the count last. */
     "{N} scenarios selected": "Zaznaczone sytuacje:\u00a0{N}",
-    "{N} categories selected": "Zaznaczone kategorie:\u00a0{N}",
     "{N} errors": "{N} błędy",
     "{N} warnings": "{N} ostrzeżenia",
     /* The copywriter's pass. Kategorii and intencji are the same word in the genitive plural
@@ -5235,6 +5316,8 @@
     return out;
   }
 
+  /* One number formatter per language, made once: a new one for every number cost the Administration page tens of milliseconds a paint. */
+  const NUMBER_FORMAT = {};
   window.STUDIO_T = {
     /* T("English", {vars}) - the English string is the key, the engine's habit, so a reader of
        this file's callers sees the sentence rather than a code for it. */
@@ -5257,7 +5340,32 @@
     /* C(n, "{N} card", "{N} cards") - a counted noun, the engine's signature, its number bound
        to the noun by a no-break space in every language. */
     /* N(4000206): a number grouped in thousands as the language spoken on this screen groups it, "4,000,206" or "4 000 206". */
-    N(n) { try { return new Intl.NumberFormat(pl() ? "pl-PL" : "en-GB").format(n); } catch (_) { return String(n); } },
+    N(n) { try { const k = pl() ? "pl-PL" : "en-GB"; return (NUMBER_FORMAT[k] || (NUMBER_FORMAT[k] = new Intl.NumberFormat(k))).format(n); } catch (_) { return String(n); } },
+
+    /* D(v, opts): the one way a date is said wherever a person reads one: "21 Dec", "21 gru". The year follows where it is not this
+       year ("21 Dec 2025"), and opts.time adds ", 14:32" to a moment. No relative word is said: today and yesterday are dates.
+       v is a moment (ms, Date or ISO text), a day "2026-12-21" (that day, whatever the zone) or a month and day "12-21".
+       opts.utc reads a moment's UTC day; opts.pl and opts.now stand in for the language and the clock; opts.month says the month alone.
+       "" for anything that is no date. A file written for a program keeps its sortable date and does not come through here. */
+    D(v, opts) {
+      const o = opts || {};
+      if (v == null || v === "" || typeof v === "boolean") return "";
+      let y = null, mo, da, hh = null, mi = null, m;
+      if (typeof v === "string" && (m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v.trim()))) { y = +m[1]; mo = +m[2]; da = +m[3]; }
+      else if (typeof v === "string" && (m = /^(\d{2})-(\d{2})$/.exec(v.trim()))) { mo = +m[1]; da = +m[2]; }
+      else {
+        const t = v instanceof Date ? v : new Date(v);
+        if (!Number.isFinite(t.getTime())) return "";
+        if (o.utc) { y = t.getUTCFullYear(); mo = t.getUTCMonth() + 1; da = t.getUTCDate(); hh = t.getUTCHours(); mi = t.getUTCMinutes(); }
+        else { y = t.getFullYear(); mo = t.getMonth() + 1; da = t.getDate(); hh = t.getHours(); mi = t.getMinutes(); }
+      }
+      if (!(mo >= 1 && mo <= 12 && da >= 1 && da <= 31)) return "";
+      const word = (o.pl === undefined ? pl() : !!o.pl) ? MONTHS_PL[mo - 1] : MONTHS_EN[mo - 1];
+      if (o.month) return word;
+      const thisYear = new Date(o.now != null ? o.now : Date.now()).getFullYear();
+      const two = (n) => (n < 10 ? "0" : "") + n;
+      return da + NB + word + (y != null && y !== thisYear ? NB + y : "") + (o.time && hh != null ? ", " + two(hh) + ":" + two(mi) : "");
+    },
 
     C(n, one, many) {
       return String(countForm(n, one, many)).replace("{N} ", String(n) + NB)

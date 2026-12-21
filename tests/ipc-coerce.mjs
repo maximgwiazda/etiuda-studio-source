@@ -426,21 +426,22 @@ function rhsOf(src, name, before) {
   while (i < head.length && head[i] !== ";" && head[i] !== "\n") i++;
   return head.slice(end, i).trim();
 }
-/* openPath, openExternal and trashItem may be fed only by folderAt, samplePath or keyFileNow, or by a
+/* openPath, openExternal and trashItem may be fed only by folderAt, samplePath or keyFileNow, trashItem also by keptFileAt
+   (shell/main.js: a regular file in the folder of a move's kept catalog in Studio's own data, null otherwise; tests/shell-guards.mjs 26), or by a
    literal (the maker's address), or, for openExternal alone, by src/update-note.mjs releasePage (board 991: the kept version
    note's release page, verified under the root and admitted again as https://etiuda.dev/ and nothing else; tests/update-note.mjs
    un9 holds what it admits), or by src/wire.cjs identityAuthorize (board 980, stage 2: a sign-in provider's page, admitted as
    https at the door's fixed hosts and "" otherwise; tests/no-model.mjs 5z3 and 11am to 11ay, tests/sign-in.mjs si5 hold what it
    admits), or by src/buy-path.cjs buyAddress (board 1020: Buy's portal or order page from the kept state alone, "" otherwise;
    tests/studio-buy-path.mjs sbuy2 holds what it admits). A parameter guarded somewhere else does not feed them. */
-const FED = /^(?:await\s+)?(?:folderAt|samplePath|keyFileNow)\s*\(/, RELEASE_FED = /^(?:U\.releasePage|wire\.identityAuthorize|BUY\.buyAddress)\s*\(/;
+const FED = /^(?:await\s+)?(?:folderAt|samplePath|keyFileNow)\s*\(/, KEPT_FED = /^keptFileAt\s*\(/, RELEASE_FED = /^(?:U\.releasePage|wire\.identityAuthorize|BUY\.buyAddress)\s*\(/;
 function shellArgOk(src, callAt, arg, sink) {
   const one = arg.trim();
   if (FED.test(one) || (sink === "openExternal" && RELEASE_FED.test(one))) return true;
   if (/^["'`]/.test(one)) return true;
   if (!/^[A-Za-z_$][\w$]*$/.test(one)) return false;
   const rhs = rhsOf(src, one, callAt);
-  if (FED.test(rhs) || (sink === "openExternal" && RELEASE_FED.test(rhs))) return true;
+  if (FED.test(rhs) || (sink === "trashItem" && KEPT_FED.test(rhs)) || (sink === "openExternal" && RELEASE_FED.test(rhs))) return true;
   if (/^["'`]/.test(rhs)) return true;
   return false;
 }
@@ -1017,6 +1018,30 @@ async function behaviour() {
     fs.mkdirSync(kept, { recursive: true });
     const tabs = await ask("studio:tabs", { open: [{ dir: [kept, "other"], name: "Nope", rev: 1 }, { dir: kept, name: { n: 1 }, rev: "4" }], on: kept });
     keep("tabs drops a non-string dir", tabs && tabs.tabs, { open: [{ dir: kept, name: "[object Object]", rev: 4 }], on: kept });
+    /* A PAGE VALUE THAT IS NOT TEXT NAMES NO FOLDER. Made a string, an object is "[object Object]", a folder of that name in the
+       catalogs folder that nobody chose, and an array is the path inside it: the removal refuses both and moves nothing, while the
+       same folder named as text is moved. The copy likewise writes only text to the clipboard. */
+    const nobody = path.join(projects, "[object Object]");
+    fs.mkdirSync(nobody, { recursive: true });
+    fs.writeFileSync(path.join(nobody, "project.json"), "{}");
+    const trashed = () => sinks.filter((s) => s.kind === "trashItem").length;
+    const t0 = trashed();
+    const byObject = await ask("studio:project-remove", { bad: true });
+    const t1 = trashed();
+    await ask("studio:project-remove", [nobody]);
+    const t2 = trashed();
+    await ask("studio:project-remove", nobody);
+    const t3 = trashed();
+    fs.rmSync(nobody, { recursive: true, force: true });
+    keep("project-remove takes a path only as text", { object: t1 - t0, array: t2 - t1, removed: byObject && byObject.removed },
+      { object: 0, array: 0, removed: false });
+    keep("project-remove CONTROL: the same folder named as text is moved", t3 - t2, 1);
+    const clipped = () => sinks.filter((s) => s.kind === "clipboard").length;
+    const c0 = clipped();
+    for (const v of [obj, ["x"], 7]) await ask("studio:copy", v);
+    const c1 = clipped();
+    await ask("studio:copy", "x");
+    keep("copy writes only text", { other: c1 - c0, text: clipped() - c1 }, { other: 0, text: 1 });
     /* Hole 3: a falsy primitive or a string used to be read as an object. */
     for (const v of [false, 0, "", "abc"]) {
       await ask("studio:find-places", "d", v);

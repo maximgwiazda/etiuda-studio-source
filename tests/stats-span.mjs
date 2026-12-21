@@ -26,6 +26,7 @@ import { jsonText } from "../src/plain-json.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { loadPage } from "./page-stand-in.mjs";
 import { copyPlants } from "./plant-copy.mjs";
+import { dayWords } from "./date-words.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
@@ -196,7 +197,7 @@ function bandLeg() {
   const buttons = html.match(/data-act="stats-span"/g) || [];
   const tinted = /class="on"[^>]*data-v="rolling-7"/.test(html);
   const grey = /data-v="rolling-90"[^>]*disabled/.test(html)
-    && html.indexOf("This period reaches back before counting began on 1 April.") >= 0;
+    && html.indexOf("This period reaches back before counting began on\u00a0" + dayWords("2026-04-01", false, true) + ".") >= 0;
   const once = (said(html).match(/Counted from /g) || []).length;
   check(presets.length === 6 && buttons.length === 6 && tinted && grey && once === 1
     && html.indexOf('id="statsSpan"') >= 0,
@@ -215,7 +216,7 @@ function bandLeg() {
   const ph = pl.node("#main").innerHTML;
   check(ph.indexOf("Ostatnie 7 dni") >= 0 && ph.indexOf("Poprzedni miesiąc") >= 0
     && ph.indexOf("Ostatnie 12 miesięcy") >= 0
-    && ph.indexOf("Ten okres sięga wcześniej niż początek liczenia, 1 kwietnia.") >= 0
+    && ph.indexOf("Ten okres sięga wcześniej niż początek liczenia, " + dayWords("2026-04-01", true, true) + ".") >= 0
     && said(ph).indexOf("Last 7 days") < 0,
     "559b the same band in Polish, with the greyed preset's date: " + (ph.indexOf("Ostatnie 90 dni") >= 0));
 }

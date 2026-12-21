@@ -26,6 +26,7 @@ import { DRAFT_FILE } from "../src/publish.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { loadPage } from "./page-stand-in.mjs";
 import { viewBlocks } from "../src/stats.mjs";
+import { dayWords } from "./date-words.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
@@ -39,6 +40,8 @@ function check(cond, line) {
   else { failed++; process.stderr.write("  FAIL " + line + "\n"); }
 }
 const NB = String.fromCharCode(160);
+/** A dated edition as a screen says it: "2026-09-01" is "1 Sep". */
+const edWords = (stamp, pl) => { const m = /^(\d{4}-\d{2}-\d{2})([a-z]*)$/.exec(stamp); return dayWords(m[1], !!pl); };
 const wire = (p) => Promise.resolve(p)
   .then(v => JSON.parse(JSON.stringify(Object.assign({ error: null }, v))))
   .catch(e => ({ error: e && e.message ? e.message : String(e), said: (e && e.said) || null }));
@@ -139,7 +142,7 @@ async function main(argv) {
           && /data-act="stats-span"/.test(h) && /Counted from .+ to .+/.test(said(h)),
       "sw1a Statistics opens In words, the first of its views, with the counting period in its head and the days being"
       + " counted: " + JSON.stringify([views, on[1] || on[2]]));
-    check(rowOf("desks") === "Three computers have reported for 1 September to 30 September, the newest on 30 September."
+    check(rowOf("desks") === "Three computers have reported for " + dayWords("2026-09-01", false) + " to " + dayWords("2026-09-30", false) + ", the newest on " + dayWords("2026-09-30", false) + "."
           && (/data-row="desks"[\s\S]*?<span class="sm-desks"[^>]*>((<i><\/i>){3})<\/span><span>answered<\/span>/.test(h)),
       "sw1b who answered, and how fresh, with a square for each desk: " + JSON.stringify(rowOf("desks")));
     check(rowOf("use") === "The catalog was used 12,076 times, and three of its eight replies at least once."
@@ -154,7 +157,7 @@ async function main(argv) {
       + JSON.stringify(rowOf("path")));
     check(rowOf("rot") === "Five replies were used by nobody, each published before the period began. | Show them in Replies"
           && rowOf("search") === "Three searches found nothing. The team was asked most about Where is my order, seven times."
-          && rowOf("edition") === "Two of the three computers that have reported hold the newest revision, rev 1 (" + pub.edition + "); one is still on an older one.",
+          && rowOf("edition") === "Two of the three computers that have reported hold the newest revision, rev 1 (" + edWords(pub.edition) + "); one is still on an older one.",
       "sw1f the cards nobody used, what the team searched for, and who has the newest edition: "
       + JSON.stringify([rowOf("rot"), rowOf("search"), rowOf("edition")]));
     /* The command line's view of the same figures names the release by its rev and date too (board 902, the test architect's SP13). */
@@ -175,11 +178,11 @@ async function main(argv) {
     const ph = pl.node("#main").innerHTML;
     const plRow = (k) => rowOf(k, ph);
     const want = {
-      desks: "Za okres od 1 września do 30 września dane przysłały komputery: 3; najnowsze są z 30 września.",
+      desks: "Za okres od " + dayWords("2026-09-01", true) + " do " + dayWords("2026-09-30", true) + " dane przysłały komputery: 3; najnowsze są z " + dayWords("2026-09-30", true) + ".",
       use: "Z katalogu skorzystano 12 076 razy; co najmniej raz użyto 3 z jego 8 odpowiedzi.",
       path: "Po odpowiedzi Card A zespół przechodził dalej do odpowiedzi Card C 13 razy, choć katalog jeszcze ich nie łączy. | Połącz te odpowiedzi | 1 kolejna ścieżka na mapie",
       rot: "Nieużywane przez nikogo: 5 odpowiedzi, każda opublikowana przed początkiem okresu. | Pokaż je w Odpowiedziach",
-      edition: "Najnowsze wydanie, wer. 1 (" + pub.edition + "), ma w zespole 2 z 3; na starszym: 1.",
+      edition: "Najnowsze wydanie, wer. 1 (" + edWords(pub.edition, true) + "), ma w zespole 2 z 3; na starszym: 1.",
     };
     const wrong = Object.keys(want).filter(k => plRow(k) !== want[k]);
     check(wrong.length === 0 && said(ph).indexOf("12 076 razy") >= 0 && ph.indexOf("12" + NB + "076") > 0,
@@ -263,7 +266,7 @@ async function main(argv) {
       "sf1a In figures leads with five figures, grouped, the cards used out of the catalog's: " + JSON.stringify(tiles));
     const bar = /<span class="fg-bar"[^>]*><i class="used" style="width:([\d.]+)%"><\/i><i class="nobody" style="left:([\d.]+)%;width:([\d.]+)%"><\/i>/.exec(fh);
     const ed = (/<span class="fg-ed">[\s\S]*?<\/span><span>([^<]*)<\/span><\/span>/.exec(fh) || [])[1];
-    check(bar && bar.slice(1).join(",") === "37.50,37.50,62.50" && said(ed || "") === "2 of 3 on rev 1 (" + pub.edition + ")"
+    check(bar && bar.slice(1).join(",") === "37.50,37.50,62.50" && said(ed || "") === "2 of 3 on rev 1 (" + edWords(pub.edition) + ")"
           && /Used: 3/.test(said(fh)) && /By nobody: 5/.test(said(fh)) && /Not judged: 0/.test(said(fh))
           && (/<span class="fg-ed"><span class="sm-desks"[^>]*>(<i><\/i>){2}<i class="off"><\/i><\/span>/.test(fh)),
       "sf1b one bar for the catalog, used then by nobody, its legend, and the desks on the newest edition beside it: "
@@ -314,7 +317,7 @@ async function main(argv) {
     const fp = said(fpl.node("#main").innerHTML);
     const fEnglish = ["Uses", "Used at least once", "Computers that have reported", "Used:", "By nobody", "Not judged", "Most used",
       "not yet links", "Link them", "Open the Paths map", "Show them", " of 3 on "].filter(w => fp.indexOf(w) >= 0);
-    check(fEnglish.length === 0 && fp.indexOf("2 z 3 na wer. 1 (" + pub.edition + ")") >= 0 && /12 076/.test(fp) && /Użyte: 3/.test(fp)
+    check(fEnglish.length === 0 && fp.indexOf("2 z 3 na wer. 1 (" + edWords(pub.edition, true) + ")") >= 0 && /12 076/.test(fp) && /Użyte: 3/.test(fp)
           && /Ścieżki zespołu bez połączenia/.test(fp) && /Liczbami/.test(fp),
       "sf2b In figures turns Polish whole; CONTROL: none of its English is left: " + JSON.stringify(fEnglish));
     P.ACTS["stats-view"](el({ "data-v": "words" }));

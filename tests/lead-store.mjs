@@ -60,7 +60,7 @@
  *        what only this computer held are both there after it; a teams file that does not read; another account's folder with no store; a team
  *        that will not land; two keys on one account (le28), and an older key
  *        replaced by the account's (le31); an administrator with no seat; work with no account recorded
- *   le32 a return cut short, and a sign-in over it, writes no place without the teams; le33 a switch of account waits for the open editors, le36 is made once, le37 and never brings back a window closed to the tray; le34 a
+ *   le32 a return cut short, and a sign-in over it, writes no place without the teams; le33 a switch of account takes the open editors' typing aside with the person, a page that does not hand it over holding it, le36 is made once, le37 and never brings back a window closed to the tray; le34 a
  *        set-aside key that no longer opens lets its owner in; le35 work with no account known is set aside under no account's name; le38 a
  *        computer taken off the account's list and signed in again sends its whole place again; le39 one newly on the list tells the relay its
  *        whole place is there only once it is
@@ -151,7 +151,7 @@ const SELF = fileURLToPath(import.meta.url);
 const nodeRequire = createRequire(import.meta.url);
 const NL = "\n";
 const ONLY = process.env.LEAD_STORE_ONLY || "";
-const EXPECTED = 193; /* 58 (lp12 among them), plus the catalogs' eleven checks (lc1 to lc16 but lc4 and lc10 to lc13), the travel's own nine (lt1 to lt9) and their twenty-seven plants, what a sign-out sets aside (le20 to le30, kw1 to kw3), and their plants, a return to the account's list (le38) with its two plants, and the word that the whole place is there (le39) with its three, and every place taken from (le40) with its two */
+const EXPECTED = 195; /* 58 (lp12 among them), plus the catalogs' eleven checks (lc1 to lc16 but lc4 and lc10 to lc13), the travel's own nine (lt1 to lt9) and their twenty-seven plants, what a sign-out sets aside (le20 to le30, kw1 to kw3), and their plants, a return to the account's list (le38) with its two plants, and the word that the whole place is there (le39) with its three, and every place taken from (le40) with its two, and the plants of what an account switch sets aside (sw-aside-holds, sw-aside-kept, sw-aside-due) in place of sw-saved */
 /* This computer's system, as a sign-in names it to the service. */
 const SYSTEM_HERE = { win32: "windows", darwin: "mac", linux: "linux" }[process.platform] || "";
 const HOUR = 3600000, DAY = 24 * HOUR;
@@ -524,14 +524,14 @@ function shellOf(world, svc, lab, name, ud, keyAt, relayT, policy, opts) {
 }
 /* What a sign-out must leave nothing of, in a profile: the person's key and every key set aside, the teams and their mirrors, the store, the books. */
 const personLeftNames = ["teams.json", "relay", "relay-grant.json", "member-key.json", "computer-key.json", LS.STATE_NAME, LS.OWN_NAME, LS.MIRROR_DIR, LS.LEAD_STATE_NAME, LS.LEAD_MIRROR_DIR, "team-revs.json",
-  "desk-seats.json", "team-people.json", "typed-addresses.json", "catalog-landed.json", "account-picture.json", "handup-kept", "moves.json"];
+  "desk-seats.json", "team-people.json", "typed-addresses.json", "catalog-landed.json", "account-picture.json", "handup-kept", "moves.json", "people-orders.json"];
 function personLeft(ud) {
   let names = [];
   try { names = fs.readdirSync(ud); } catch { names = []; }
   return names.filter((n) => /^signing-key.*\.json$/.test(n) || personLeftNames.indexOf(n) >= 0 || n === Kept.OWNER_NAME);
 }
 /* Every file of those, by its path and the sha256 of its bytes, and the account's rows of studio.json. */
-const ROWS = ["keyMade", "oldSigningKeys", "handover", "handoverEnded", "handoverDone", "freshBox", "keyBackup", "erasedLeft", "adminRefused", "tabs", "placed"];
+const ROWS = ["keyMade", "oldSigningKeys", "handover", "handoverEnded", "handoverDone", "freshBox", "keyBackup", "erasedLeft", "adminRefused", "tabs", "placed", "editorsAside"];
 function workAll(dir) {
   const left = personLeft(dir), out = {};
   for (const [k, v] of Object.entries(filesOf(dir))) if (left.indexOf(k.split("/")[0]) >= 0) out[k] = v;
@@ -1859,77 +1859,70 @@ async function switchAndRepair() {
       + "brings them, and then it is: " + short({ held, cut, in: in32 && in32.error, short32, looked, wrote32, whole }));
     if (ONLY === "le32") return;
 
-    /* le33: another account signs in while an editor here holds changes that were not saved. */
+    /* le33: another account signs in while an editor here holds changes not saved. The page hands its typing to the shell (STUDIO_HOLD.aside)
+       and Studio starts again by itself; the typing goes aside with this person's work, the next account is handed none of it, a quit and
+       start between changes nothing, and this person signed in again is handed it, once. A page that does not hand it over holds the switch,
+       neither store looked at, and left alone it changes nothing. */
     const editing = (on) => { A.shell.hear("studio:window", on ? "unsaved" : "saved"); };
     const signs = async (sub) => { BROWSER.sub = sub; BROWSER.then = ""; BROWSER.pages = []; return A.shell.ask("studio:licence-signin", "microsoft"); };
     const pending = () => fs.existsSync(at(".work-pending")), mine = () => svcState(A).signinPerson === labPerson("quill-lead") && leads();
+    const TYPED = [{ dir: "catalog", w: { kind: "card", id: "c-typed", hold: { card: { title: { en: "Berth typed aside" } }, base: {}, patch: {} } } }];
+    const typedIn = (v) => JSON.stringify(v === undefined ? null : v).indexOf("Berth typed aside") >= 0, fileTyped = (f) => { try { return fs.readFileSync(f, "utf8").indexOf("Berth typed aside") >= 0; } catch { return false; } };
+    const pageAnswers = (flush, aside) => { A.shell.win.webContents.executeJavaScript = async (src) => (/\.flush\b/.test(String(src)) ? flush : /\.aside\b/.test(String(src)) ? aside : true); };
+    const handed = async () => { const h = await A.shell.ask("studio:host"); return h && h.editorsAside; };
     const ranBefore = A.shell.mod.leadStoreOf().running();
-    editing(true);
+    editing(true); pageAnswers(true, "no answer");
     const said = await signs("quill-other");
     await wait(1900);
-    const lic = await A.shell.ask("studio:licence"), stands = A.shell.exits === 0 && pending() && mine() && !!said && !said.error && !!said.switching && !!lic.switching
-      && lic.by === "signin" && A.shell.sent.indexOf("studio:licence-changed") >= 0;
+    const waits = A.shell.exits === 0 && pending() && mine() && !!said && !said.error && !fileTyped(at("studio.json"));
     const rests = ranBefore && !A.shell.mod.leadStoreOf().running() && (await A.shell.mod.leadStoreLook(true)) === null;
-    /* Left as it was: nobody else is signed in, and the last save asks for nothing. */
-    const stayed = await A.shell.ask("studio:account-switch", "stay"), left = !fs.existsSync(path.join(other, "licence-service.json")) && !fs.existsSync(path.join(other, "signin-token.json")) && fs.existsSync(path.join(other, "signing-key.json"));
-    editing(false);
-    await wait(50);
-    const stays = !!stayed && stayed.switching === null && !pending() && left && mine() && A.shell.exits === 0 && (await lookUntil(A, heldNow(A), 20));
-    /* Quit while it waits: the next start makes it. */
-    editing(true);
+    const stayed = await A.shell.ask("studio:account-switch", "stay"), left = !fs.existsSync(path.join(other, "licence-service.json")) && !fs.existsSync(path.join(other, "signin-token.json"));
+    const stays = !!stayed && !pending() && left && mine() && A.shell.exits === 0 && (await lookUntil(A, heldNow(A), 20));
+    pageAnswers(true, TYPED);
     await signs("quill-other");
-    const quitHeld = pending() && A.shell.exits === 0;
+    const went = await until(async () => A.shell.exits === 1, 5000), stored = fileTyped(at("studio.json"));
     await w.again(A, "a");
-    const quit = quitHeld && svcState(A).signinPerson === labPerson("quill-other") && !K.relayTeams(A.teamsFile).length && fs.existsSync(path.join(home, "teams.json"));
-    /* The last editor saved, or closed: it goes by itself. */
-    editing(true);
+    const forB = await handed(), aside = fileTyped(path.join(home, "studio-fields.json")) && !fileTyped(at("studio.json")), inB = svcState(A).signinPerson === labPerson("quill-other");
+    await w.again(A, "a");
+    const forB2 = await handed();
     await signs("quill-lead");
-    await wait(1700);
-    const waited = A.shell.exits === 0;
-    editing(false);
-    const saved = waited && (await until(async () => A.shell.exits === 1, 5000));
+    const back = await until(async () => A.shell.exits === 1, 5000);
     await w.again(A, "a");
-    const savedIn = saved && mine();
-    /* The editors let go on the page's word; and with none open it goes at once. */
-    editing(true);
-    await signs("quill-other");
-    await A.shell.ask("studio:account-switch", "go");
-    const went = await until(async () => A.shell.exits === 1, 5000);
-    await w.again(A, "a");
-    await signs("quill-lead");
-    const once = await until(async () => A.shell.exits === 1, 5000);
-    await w.again(A, "a");
-    check(stands && rests && stays && quit && savedIn && went && once && mine(),
-      "le33 another account signs in while an editor holds unsaved changes: Studio does not restart, tells the page, keeps this person's work and asks neither store; it goes by itself once "
-      + "the last is saved or closed, at the next start where Studio quit, or at the page's word, and left alone it changes nothing: "
-      + short({ stands, switching: said && said.switching, exits: A.shell.exits, rests, stays, quit, savedIn, went, once, mine: mine() }));
+    let forA = null;
+    await lookUntil(A, async () => { forA = forA || (await handed()); return !!forA; }, 20);
+    /* handed at each start until the page says what it gave back: nothing left, the row goes */
+    const kept = typedIn(await handed()), told = await A.shell.ask("studio:editors-aside", []), once = kept && !!told && told.kept === 0 && !typedIn(await handed());
+    check(waits && rests && stays && went && stored && !typedIn(forB) && aside && inB && !typedIn(forB2) && back && typedIn(forA) && once && mine(),
+      "le33 another account signs in while an editor holds unsaved changes: the page's typing goes to the store and Studio starts again; it goes aside with this person's work, "
+      + "the next account is handed none of it, before or after a quit, and this person back is handed it until their page says it was given back; a page that does not hand it over holds the switch, neither store asked, "
+      + "and left alone it changes nothing: " + short({ waits, rests, stays, went, stored, forB: typedIn(forB), aside, inB, forB2: typedIn(forB2), back, forA: typedIn(forA), once, mine: mine() }));
     if (ONLY === "le33") return;
 
-    /* le36: the page's Restart says "go" and, its editors dropped, "saved": either would make the switch alone. */
-    editing(true);
+    /* le36: a switch held by a save the page could not make, and the page's Restart: Studio starts again once, the typing handed over. */
+    editing(true); pageAnswers(false, TYPED);
     await signs("quill-other");
-    await wait(1700);
+    await wait(1900);
+    const heldBack = A.shell.exits === 0 && pending();
     const goes = A.shell.ask("studio:account-switch", "go");
     editing(false);
     await goes;
     const one = await until(async () => A.shell.exits > 0, 5000);
     await wait(400);
-    check(one && A.shell.exits === 1, "le36 Restart in the switch's question, and the editors it drops, start Studio again once: " + short({ one, exits: A.shell.exits }));
+    check(heldBack && one && A.shell.exits === 1 && fileTyped(at("studio.json")), "le36 Restart over a switch a refused save held starts Studio again once, the editors' typing kept: " + short({ heldBack, one, exits: A.shell.exits }));
     await w.again(A, "a");
     await signs("quill-lead");
     await until(async () => A.shell.exits === 1, 5000);
     await w.again(A, "a");
+    await lookUntil(A, async () => !!(await handed()), 20);
     if (ONLY === "le36") return;
 
-    /* le37: closed to the tray over the editors while the switch waits, and the editors done with once it is shown again. */
-    editing(true);
+    /* le37: closed to the tray before the switch lands, and made once the window is shown again. This shell has no tray, so the window is
+       left as a hide to it leaves it (goAway, `etiudaAway`). */
+    A.shell.win.etiudaAway = true;
     await signs("quill-other");
-    await wait(1700);
-    await A.shell.fire("close", { preventDefault() {} });
-    await wait(1200);
+    await wait(1900);
     const hid = A.shell.exits === 0 && pending() && mine();
     (A.shell.win.winOn.show || []).forEach((fn) => fn());
-    editing(false);
     const opened = await until(async () => A.shell.exits === 1, 5000);
     await w.again(A, "a");
     const other37 = svcState(A).signinPerson === labPerson("quill-other");
@@ -2773,12 +2766,14 @@ async function main() {
       { mark: "kw-look-waits", leg: "le32", rel: SH, line: "" },
       { mark: "kw-key-aside", leg: "le34", rel: SH, line: "    throw R.refuse(\"Not sent. This Studio cannot sign on this computer. Sign in again to restore signing.\");" },
       { mark: "kw-unowned", leg: "le35", rel: SH, line: "  if (!who) return; Kept.moveAtNextStart(path.resolve(app.getPath(\"userData\")), who, \"\");" },
-      { mark: "sw-held", leg: "le33", rel: SH, line: "  const mine = accountSwitch, held = () => accountSwitch !== mine;" },
-      { mark: "sw-saved", leg: "le33", rel: SH, line: "" },
+      { mark: "sw-held", leg: "le37", rel: SH, line: "  const mine = accountSwitch, held = () => accountSwitch !== mine;" },
       { mark: "sw-away", leg: "le37", rel: SH, line: "const windowAway = () => false;" },
       { mark: "sw-goes", leg: "le33", rel: SH, line: "  const t = setTimeout(() => {}, SIGNIN_LAND_MS);" },
       { mark: "sw-rest", leg: "le33", rel: SH, line: "" },
-      { mark: "sw-go", leg: "le33", rel: SH, line: "" },
+      { mark: "sw-go", leg: "le36", rel: SH, line: "" },
+      { mark: "sw-aside-holds", leg: "le33", rel: SH, line: "  if (!Array.isArray(list)) return true;" },
+      { mark: "sw-aside-kept", leg: "le33", rel: SH, line: "" },
+      { mark: "sw-aside-due", leg: "le33", rel: SH, line: "" },
       { mark: "sw-stay", leg: "le33", rel: SH, line: "" },
       { mark: "kw-settle", leg: "le20", rel: SH, line: "" },
       { mark: "kw-own-key", leg: "le21", rel: LC, line: "    if (false) {" },

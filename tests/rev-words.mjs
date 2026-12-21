@@ -25,6 +25,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { plantHolder, plantText } from "./plant-copy.mjs";
 import { fileURLToPath } from "node:url";
+import { dayWords } from "./date-words.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SELF = fileURLToPath(import.meta.url);
@@ -38,6 +39,8 @@ function no(id, why) {
   return false;
 }
 
+/** A dated edition as a screen says it: "2026-04-02b" is "2 Apr b". */
+const ed = (stamp, pl) => { const m = /^(\d{4}-\d{2}-\d{2})([a-z]*)$/.exec(stamp); return dayWords(m[1], !!pl); };
 const ENT = { "&#39;": "'", "&quot;": "\"", "&lt;": "<", "&gt;": ">", "&amp;": "&" };
 function textOf(html) {
   return String(html).replace(/<[^>]*>/g, " ").replace(/&#39;|&quot;|&lt;|&gt;|&amp;/g, (m) => ENT[m])
@@ -97,8 +100,8 @@ async function checkRw4() {
   const roster = rows.map((r) => ({ id: r.id, name: r.name, own: "", key: r.id.slice(2), admitted: true, kind: "desk", door: "code" }));
   const o = { uses: rows, team: { id: "t-0f1e2d3c4b5a6978", epoch: 1, sealed: true, lists: true, exportsSealed: false, relay: true, roster } };
   const en = await desksText("en", o), pl = await desksText("pl", o);
-  const ok = en.includes("changed at the desk, from rev 4") && en.includes("revision 2026-04-02b, published here")
-    && pl.includes("zmieniony na stanowisku, na podstawie wersji 4") && pl.includes("wydanie 2026-04-02b, opublikowane tutaj")
+  const ok = en.includes("changed at the desk, from rev 4") && en.includes("revision " + ed("2026-04-02b") + ", published here")
+    && pl.includes("zmieniony na stanowisku, na podstawie wersji 4") && pl.includes("wydanie " + ed("2026-04-02b", true) + ", opublikowane tutaj")
     && !/edition 4|wydanie 4/.test(en + pl);
   if (!ok) return no("rw4", JSON.stringify({ en: en.slice(en.indexOf("Pier desk"), en.indexOf("Pier desk") + 160),
     pl: pl.slice(pl.indexOf("Pier desk"), pl.indexOf("Pier desk") + 160) }));

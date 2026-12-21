@@ -12,7 +12,7 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
 
 (window.STUDIO_SCREENS = window.STUDIO_SCREENS || {}).home = function (core) {
   const {
-    $, ACTS, API, I, S, T, ago, aiLoad, aiSet, computerHtml, computerNumbers, personLine, chosenAll, chosenOf, chosenPrune, cutSoon, errBoxHtml, errText, esc, faceBlank, faceScroll, heldLinked, listedProjects, nameField,
+    $, ACTS, API, I, S, T, dated, edDay, aiLoad, aiSet, computerHtml, computerNumbers, personLine, chosenAll, chosenOf, chosenPrune, cutSoon, errBoxHtml, errText, esc, faceBlank, faceScroll, heldLinked, listedProjects, nameField,
     namesKept, naming, openHomeTeam, openToSection, paint, paintDiscs, projectsMark, revTitle, saidOn, samePath, searchFold, stateHtml,
     onlyOf, teamCarries, teamName, teamOwnName, tickCell, travelIn, updateOffer, updateSeeHtml, fieldCount, fieldHtml
   } = core;
@@ -83,7 +83,7 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
   }
   /* The Library row's dated edition, after its rev and less prominent (with rev more prominent and dated
      edition less so): the dim small type (.mono) the other places beside a name use. A row with no rev, or no date, says nothing more. */
-  const publishedDated = (p) => (p.rev && p.edition ? ' <span class="mono">' + esc(String(p.edition)) + "</span>" : "");
+  const publishedDated = (p) => (p.rev && p.edition ? ' <span class="mono">' + esc(edDay(p.edition)) + "</span>" : "");
 
   /* Checks is a lint of the whole catalog. Measured on eight Studio projects, one with 200 cards,
      that lint was 65 ms, over the 50 ms a listing may spend on one catalog, so the cell fills in
@@ -344,7 +344,7 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
     const n = (p.counts && p.counts.cards) | 0;
     const seen = ovReviewN(p);
     out.push({ ico: "cards", words: T("replies: {N}", { N: n }), act: 'data-act="ov-sec" data-v="cards" data-dir="' + dir + '"', plain: 1 });
-    out.push({ ico: "archive", words: p.rev ? (p.edition ? T("rev {N} · {DATE}", { N: p.rev, DATE: String(p.edition) }) : T("rev {N}", { N: p.rev }))
+    out.push({ ico: "archive", words: p.rev ? (p.edition ? T("rev {N} · {DATE}", { N: p.rev, DATE: edDay(p.edition) }) : T("rev {N}", { N: p.rev }))
       : T("not published yet"), act: 'data-act="ov-sec" data-v="archive" data-dir="' + dir + '"', plain: 1 });
     /* A copy says what it is, outlined, and leads to where the follow is kept; its original moved on is a need, which leads to the
        catalog's own Settings, where "Bring up to the original" is pressed. */
@@ -475,7 +475,7 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
       /* copies whose original moved on, then other copies, then catalogs not copied; within each the newest published first */
       rows.sort((a, b) => a.rank - b.rank || String(b.c.date || "").localeCompare(String(a.c.date || "")) || (b.c.rev | 0) - (a.c.rev | 0));
       const card = ({ c, copy }) => {
-        const title = c.title || c.catalog, date = c.date ? T("published {DATE}", { DATE: c.date }) : "";
+        const title = c.title || c.catalog, date = c.date ? T("published {DATE}", { DATE: edDay(c.date) }) : "";
         let line = "", lines = "";
         if (copy) {
           const l = copy.linked || {}, M = copy.rev | 0;
@@ -494,7 +494,7 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
           lines = '<span class="zin zdim">' + esc(line) + "</span>"
             + (s === "following" ? '<a class="zin zmk" data-act="ov-follow" tabindex="0">' + esc(T("Make a linked copy in Settings, Teams and licence")) + '<i class="arr">' + I("forward") + "</i></a>" : "");
         }
-        const say = T("{TITLE}, rev {N}, published {DATE}. {COPY_LINE}", { TITLE: title, N: c.rev, DATE: c.date || "", COPY_LINE: line });
+        const say = T("{TITLE}, rev {N}, published {DATE}. {COPY_LINE}", { TITLE: title, N: c.rev, DATE: edDay(c.date || ""), COPY_LINE: line });
         return '<div class="zc" data-zone-catalog="' + esc(c.catalog) + '" role="group" aria-label="' + esc(say) + '"><span class="zt1">' + I("catalog") + "<b>" + esc(title) + '</b><span class="mono">'
           + esc(T("rev {N}", { N: c.rev })) + "</span></span>" + (date ? '<span class="zin mono">' + esc(date) + "</span>" : "") + lines + "</div>";
       };
@@ -869,7 +869,7 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
       + '<td data-col="draft">' + stateHtml(draftWords(p), p.changes) + "</td>"
       + '<td data-col="checks">' + checksCell(p) + "</td>"
       + reachesCell(p)
-      + '<td class="col-edited">' + esc(ago(p.edited)) + "</td>"
+      + '<td class="col-edited">' + esc(dated(p.edited)) + "</td>"
       + '<td class="col-pub">' + esc(publishedWords(p)) + publishedDated(p) + "</td>" /* plant:wf-dated */
       + actsCell(p) + "</tr>").join("");
     const head = '<tr><th class="tk">' + tickCell(chosenAll("library", list.map((p) => p.dir)), T("Catalogs"), "tick-all", ' data-of="library"')

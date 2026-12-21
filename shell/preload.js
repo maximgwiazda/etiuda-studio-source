@@ -58,6 +58,8 @@ contextBridge.exposeInMainWorld("STUDIO", {
   tour: (v) => ipcRenderer.invoke("studio:tour", v),
   /* The projects open in the band and the one on screen, sent whole at every change. */
   tabs: (v) => ipcRenderer.invoke("studio:tabs", v),
+  /* The places, in the list of editors' typing the start handed over, still not given back. */
+  editorsAside: (due) => ipcRenderer.invoke("studio:editors-aside", due),
   newProject: (name, langs, opts) => ipcRenderer.invoke("studio:new", name, langs, opts),
   newFolder: (name, numbered) => ipcRenderer.invoke("studio:new-folder", name, numbered),
   practiceAdd: () => ipcRenderer.invoke("studio:practice-add"),
@@ -139,25 +141,18 @@ contextBridge.exposeInMainWorld("STUDIO", {
   /* Another account signed in while editors hold changes: "go" once they are let go, "now" without waiting for a save, "stay" where its question is cancelled. */
   accountSwitch: (act) => ipcRenderer.invoke("studio:account-switch", act),
   signinDoorClose: () => ipcRenderer.invoke("studio:signin-door"),
-  /* The owner's lead seats (decision 15), each by the person's pseudonym, never a code (board 1017); one freed. */
+  /* The owner's lead seats (decision 15), each by the person's pseudonym, never a code (board 1017). */
   licenceSeats: () => ipcRenderer.invoke("studio:licence-seats"),
-  licenceSeatFree: (person) => ipcRenderer.invoke("studio:licence-seat-free", person),
-  /* The owner's teams, each with its team leader and members, for the Administration tab. */
-  licenceTeams: () => ipcRenderer.invoke("studio:licence-teams"),
   licenceChoose: (ref) => ipcRenderer.invoke("studio:licence-choose", ref),
   licenceTransferCancel: (to, shown) => ipcRenderer.invoke("studio:licence-transfer-cancel", to, shown),
   licenceLapseDismiss: (lapse, shown) => ipcRenderer.invoke("studio:licence-lapse-dismiss", lapse, shown),
   licenceTake: (shown) => ipcRenderer.invoke("studio:licence-take", shown),
   licenceCoadminWithdraw: (coadmin, shown) => ipcRenderer.invoke("studio:licence-coadmin-withdraw", coadmin, shown),
-  /* The acts on one person: found by name or address; a co-administrator added ({person} or {address}) or removed; ownership transferred; removed.
-     Each administrative act carries `shown`, the licence the tab showed, which the shell refuses where it no longer acts on it. */
-  licenceSeatFind: (q) => ipcRenderer.invoke("studio:licence-seat-find", q),
+  /* The acts on one person: a co-administrator added ({person} or {address}) or removed; ownership transferred. Each administrative act
+     carries `shown`, the licence the page showed, which the shell refuses where it no longer acts on it. */
   licenceCoadminAdd: (who, shown) => ipcRenderer.invoke("studio:licence-coadmin-add", who, shown),
   licenceCoadminRemove: (person, shown) => ipcRenderer.invoke("studio:licence-coadmin-remove", person, shown),
   licenceTransfer: (to, shown) => ipcRenderer.invoke("studio:licence-transfer", to, shown),
-  licencePersonRemove: (person, shown) => ipcRenderer.invoke("studio:licence-person-remove", person, shown),
-  licencePersonSignout: (person, shown) => ipcRenderer.invoke("studio:licence-person-signout", person, shown),
-  licenceTeamLeader: (team, to) => ipcRenderer.invoke("studio:licence-team-leader", team, to),
   /* The organisation for the Administration tab: its teams with the frame, and its people, each {org} or {people}, else {reason}. */
   licenceOrg: () => ipcRenderer.invoke("studio:licence-org"),
   licencePeople: () => ipcRenderer.invoke("studio:licence-people"),
@@ -171,6 +166,8 @@ contextBridge.exposeInMainWorld("STUDIO", {
   licenceLeadStop: (person, licence) => ipcRenderer.invoke("studio:licence-lead-stop", person, licence),
   licenceOrgLeader: (team, to, licence, make) => ipcRenderer.invoke("studio:licence-org-leader", team, to, licence, make),
   licenceTeamLapseDismiss: (team, licence) => ipcRenderer.invoke("studio:licence-team-dismiss", team, licence),
+  /* One part of an order on a team's people ("add", "move" from `team` to `into`, "off", "withdraw"): {people}, {unknown}, or a refusal. */
+  licenceTeamPeople: (act, team, into, persons, licence) => ipcRenderer.invoke("studio:licence-team-people", act, team, into, persons, licence),
   /* The computers this account is signed in on (Account's Signed in on), and another one signed out after a fresh sign-in. */
   licenceKeys: () => ipcRenderer.invoke("studio:licence-keys"),
   licenceKeyEnd: (key) => ipcRenderer.invoke("studio:licence-key-end", key),
@@ -197,6 +194,9 @@ contextBridge.exposeInMainWorld("STUDIO", {
   onUpdate: (fn) => ipcRenderer.on("studio:update-looked", (_e, v) => fn(v)),
   /* Where each team on the relay stands past working inside its grant, and the steps not yet given as a notice (board 935, G2);
      the shell says when one is due, and the page then asks; a step counts as told once the lead closes its notice. */
+  peopleOrders: () => ipcRenderer.invoke("studio:people-orders"),
+  peopleOrdersSeen: (id) => ipcRenderer.invoke("studio:people-orders-seen", id),
+  onPeopleOrders: (fn) => ipcRenderer.on("studio:people-orders-due", (_e, v) => fn(v)),
   relayLapse: () => ipcRenderer.invoke("studio:relay-lapse"),
   relayLapseSeen: (seen) => ipcRenderer.invoke("studio:relay-lapse-seen", seen),
   onRelayLapse: (fn) => ipcRenderer.on("studio:relay-lapse-due", (_e, v) => fn(v)),
@@ -248,7 +248,7 @@ contextBridge.exposeInMainWorld("STUDIO", {
   findPlaces: (dir, o) => ipcRenderer.invoke("studio:find-places", dir, o),
   replacePlaces: (dir, o, keys) => ipcRenderer.invoke("studio:replace-places", dir, o, keys),
   retireCards: (dir, ids) => ipcRenderer.invoke("studio:cards-retire", dir, ids),
-  moveCards: (dir, ids, shelf) => ipcRenderer.invoke("studio:cards-move", dir, ids, shelf),
+  moveCards: (dir, ids, shelf, before) => ipcRenderer.invoke("studio:cards-move", dir, ids, shelf, before),
   deleteCards: (dir, ids) => ipcRenderer.invoke("studio:cards-delete", dir, ids),
   undoBulk: (dir) => ipcRenderer.invoke("studio:cards-undo", dir),
   commitCards: (dir, ids) => ipcRenderer.invoke("studio:cards-commit", dir, ids),

@@ -520,7 +520,8 @@ async function main() {
   /* st9, st10, st11: the bar's absence, the buttons, the lift. */
   legs.push(guard("st9, st10, st11 (the bar's absence)", withBrowser(async (browser) => {
     if (!["st9", "st10", "st11"].some(want)) return;
-    const page = await boot(browser, { w: 1000, h: 520 });
+    /* low enough that the list of pages scrolls too */
+    const page = await boot(browser, { w: 1000, h: 460 });
     const bar = await page.evaluate(() => {
       const bar = document.querySelector("#sbar"), cs = getComputedStyle(bar), w = document.querySelector(".work").getBoundingClientRect();
       return { gone: !document.querySelector("#sbLeft") && !document.querySelector("#sbRight"), pos: cs.position, bt: cs.borderTopWidth, bg: cs.backgroundColor, workBottom: w.bottom, vh: innerHeight, h: bar.getBoundingClientRect().height };
@@ -531,7 +532,8 @@ async function main() {
     await page.evaluate(() => { const tb = document.querySelector("#main tbody"), r = tb.querySelector("tr"); for (let i = 0; i < 40; i++) tb.appendChild(r.cloneNode(true)); });
     const ends = await page.evaluate(() => {
       const out = {};
-      for (const [k, sel, last] of [["main", "#main", "#main tbody tr:last-child"], ["rail", "#rail", "#rail a:last-of-type"]]) {
+      /* Replies scroll in their own pane under the heading */
+      for (const [k, sel, last] of [["main", "#main .rc-pane", "#main tbody tr:last-child"], ["rail", "#rail", "#rail a:last-of-type"]]) {
         const e = document.querySelector(sel); e.scrollTop = e.scrollHeight;
         const lr = document.querySelector(last).getBoundingClientRect();
         out[k] = { scrolls: e.scrollHeight > e.clientHeight, gap: Math.round(e.getBoundingClientRect().bottom - lr.bottom) };
@@ -540,9 +542,9 @@ async function main() {
     });
     check("st9", ends.main.scrolls && ends.rail.scrolls && ends.main.gap >= 28 && ends.rail.gap >= 28,
       "the list of pages and the page end 28px lower than their last row", ends);
-    /* the same on the other lists the line sits over: categories and scenarios, their rows made many */
+    /* the same on the other list the line sits over: scenarios, their rows made many */
     const more = {};
-    for (const v of ["categories", "intents"]) {
+    for (const v of ["intents"]) {
       await page.evaluate((v) => document.querySelector('#rail a[data-v="' + v + '"]').click(), v);
       await sleep(700);
       more[v] = await page.evaluate(() => {
@@ -557,7 +559,7 @@ async function main() {
         return { rows: rows.length, gap: Math.round(m.getBoundingClientRect().bottom - rows[rows.length - 1].getBoundingClientRect().bottom) };
       });
     }
-    check("st9", Object.values(more).every((x) => x.rows > 10 && x.gap >= 28), "so do the categories and scenarios lists", more);
+    check("st9", Object.values(more).every((x) => x.rows > 10 && x.gap >= 28), "so does the scenarios list", more);
     await page.close();
 
     const p2 = await boot(browser, { w: 800, h: 600, dir: "C:/synth/" + "a-long-folder-name/".repeat(7) + "sample-cat" });

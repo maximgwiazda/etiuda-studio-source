@@ -402,8 +402,10 @@ const CHECKS = {
     P.paintArchive();
     const arch = w.pg.node("#main").innerHTML;
     P.S.q = "";
-    P.__get("paintTags")("shelf", "Categories");
-    const tagsHtml = w.pg.node("#main").innerHTML;
+    /* a category's row is a row of the Replies list */
+    const shelf0 = P.__get("shelves")()[0];
+    let tagsHtml = "";
+    try { tagsHtml = String(P.__get("catRowHtml")({ t: shelf0, rows: [], all: [], open: true, named: false })); } catch (e) { tagsHtml = "threw " + e.message; }
     const langRow = P.__get("langRowHtml")({ code: "pl", name: "Polski", primary: false, cards: 1, intents: 0, cats: 1, readable: true }, { of: { cards: 1, intents: 0, cats: 1 }, reads: "en, pl" }, 2);
     P.S.rv = { list: [{ name: "desk-a.ec", file: path.join(w.base, "share", "desk-a.ec"), ok: true, proposes: {}, pending: 1 }], inbox: path.join(w.base, "share") };
     P.paintProposalList();
@@ -431,7 +433,7 @@ const CHECKS = {
       "tiles": /data-ctx="row" data-where="tile" data-act="row-pick" data-list="cards"/.test(tile),
       "map nodes": /data-ctx="card" data-where="node"/.test(nodeHtml),
       "editions": /data-ctx="edition" data-act="arch-pick"/.test(arch),
-      "categories": /<tr class="tag-row[^"]*" data-ctx="row" data-act="row-pick" data-list="shelf" data-id="/.test(tagsHtml),
+      "categories": /<tr class="cat[^"]*"[^>]* data-ctx="row" data-act="cat-pick" data-k="c" data-id="/.test(tagsHtml),
       "languages": /data-ctx="lang" data-v="pl"/.test(langRow),
       "proposals": /data-ctx="proposal" data-file="/.test(props),
       "the inbox path": /data-ctx="path" data-path="/.test(props),
@@ -827,13 +829,15 @@ const CHECKS = {
     /* published, nothing since */
     await published(w);
     const rows = Studio.archiveTimeline(w.lamps.dir).editions, last = rows[rows.length - 1];
+    /* the line says the edition as a person reads a date: "11 Nov" */
+    const day = Number(last.edition.slice(8, 10)) + "\u00a0" + "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ")[Number(last.edition.slice(5, 7)) - 1];
     const clean = await toastFor(w, w.lamps.dir, "clean.ec");
-    if (typeof clean.said !== "string" || clean.said.indexOf(last.edition) < 0 || !rev(last.rev).test(clean.said) || clean.said.indexOf(clean.to) < 0 || /edits made since/.test(clean.said))
+    if (typeof clean.said !== "string" || clean.said.indexOf(day) < 0 || !rev(last.rev).test(clean.said) || clean.said.indexOf(clean.to) < 0 || /edits made since/.test(clean.said))
       return no("cf7", "a catalog published and untouched is told as " + JSON.stringify(clean.said) + ", the edition is " + last.edition + " rev " + last.rev);
     /* published, edited since */
     await Studio.addCard(w.lamps.dir, w.shelf, "Dock whistle", "The whistle on the dock sounds at noon.");
     const edited = await toastFor(w, w.lamps.dir, "edited.ec");
-    if (typeof edited.said !== "string" || edited.said.indexOf(last.edition) < 0 || !rev(last.rev).test(edited.said) || !/edits made since/.test(edited.said))
+    if (typeof edited.said !== "string" || edited.said.indexOf(day) < 0 || !rev(last.rev).test(edited.said) || !/edits made since/.test(edited.said))
       return no("cf7", "a catalog edited since is told as " + JSON.stringify(edited.said));
     return true;
   },

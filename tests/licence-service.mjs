@@ -418,7 +418,7 @@ const SERVICE = path.join(ROOT, "service", "licence");
 const SCRATCH = path.join(ROOT, "scratch", "licence-service-legs");
 const VECTOR = path.join(SERVICE, "request-vector.json");
 const NL = "\n";
-const EXPECTED = 2573; /* every check a whole run makes: the legs' checks, one s27 line per plant, and s27z */
+const EXPECTED = 2580; /* every check a whole run makes: the legs' checks, one s27 line per plant, and s27z */
 
 /* The pin's catalog-v2.js is an ES module in a folder whose package.json says CommonJS; the bundler reads it by its
    syntax, and so does this hook, for that one file. */
@@ -1872,7 +1872,9 @@ async function legs(K, ck) {
     const routes = Object.keys(C.LIMITS).filter(r => C.LIMITS[r].lead !== undefined), wrong = [];
     for (const r of routes) {
       const at = text.indexOf("    async " + JSON.stringify(r) + "(c) {"), end = at < 0 ? -1 : text.indexOf(String.fromCharCode(10) + "    async \"", at + 10);
-      const body = at < 0 ? "" : text.slice(at, end < 0 ? undefined : end);
+      let body = at < 0 ? "" : text.slice(at, end < 0 ? undefined : end);
+      /* The organisation's reads share one gate, which refuses in an object of its own. */
+      if (/await orgGate\(c, /.test(body)) { const g = text.indexOf("  async function orgGate(c, bytesOf) {"); body = text.slice(g, text.indexOf("\n  }\n", g)).replace("return { no: await unsigned(c, no) };", "return unsigned(c, no);"); }
       /* A route whose replay record waits for the token spends the address's signed bucket after signedOk and the key's only after that record. */
       const laterAt = body.indexOf("seenOnce(c.db, later.digest"), okAt = body.indexOf("if (no) return unsigned(c, no);");
       const keyAt = laterAt < 0 ? body.indexOf("if (await keyOver(c, ") : body.indexOf("if (await signedOver(c)) return slowDown();");
@@ -1886,8 +1888,9 @@ async function legs(K, ck) {
        for the move of the members (team/move, team/leader, move/team): 45; and for the owner's teams (team/list): 46; and for the move's catalog taken in (move/taken): 47; and for how an order stands (move/state): 48; and for the one seat (the join, find, pass and status
        routes gone, lead/make, lead/stop and person/search come, Sign out everywhere and the member move kept): 35; and for co-administrators, the transfer and a person removed (coadmin/add,
        coadmin/remove, owner/transfer, owner/transfer/cancel, lapse/dismiss, person/remove): 41; and for an erased owner's licence taken (owner/take): 42; and for a leader's own teams (team/mine, team/take, team/end): 45;
-       and for the keys kept with an account (store/keys): 46; and for a team's key (team/key): 47. */
-    ck(routes.length === 47 && wrong.length === 0, "KB1b each of the " + routes.length + " routes with a key's bucket counts the address only for a refused signature and the key after signedOk: "
+       and for the keys kept with an account (store/keys): 46; and for a team's key (team/key): 47; for the Administration tab (org/teams, org/people, team/dismiss): 50; and for an administrator's orders on a team's
+       members (team/people, people/done): 52. */
+    ck(routes.length === 52 && wrong.length === 0, "KB1b each of the " + routes.length + " routes with a key's bucket counts the address only for a refused signature and the key after signedOk: "
       + (wrong.length ? "not so: " + wrong.join(", ") : "all"));
   });
 
@@ -2122,8 +2125,8 @@ async function legs(K, ck) {
     ck(lead.pub === V.lead.pub && proof.pub === V.proof.pub && !!root && root.pub === V.root.pub && !!desk && desk.pub === V.desk.pub
       && !!service && service.pub === V.service.pub && !!V.certificate && V.certificate.sig.keyId === service.id, "s21a the vector's keys come from its seeds");
     const made = await vectorEntries(V, K.Q || RQ);
-    ck(V.entries.length === 82 && made.length === 82 && made.every((m, i) => m.text === V.entries[i].text && m.domain === V.entries[i].domain),
-      "s21b requests.mjs reproduces all eighty-two signed bytes byte for byte (for the team leaders' change to someone made one and a lapse"
+    ck(V.entries.length === 86 && made.length === 86 && made.every((m, i) => m.text === V.entries[i].text && m.domain === V.entries[i].domain),
+      "s21b requests.mjs reproduces all eighty-six signed bytes byte for byte (for an administrator's orders on a team's members in three forms and their leader's Studio's word, four more; was eighty-two; for the team leaders' change to someone made one and a lapse"
       + " dismissed with a key and with tokens, three more; was seventy-nine; for the organisation's two reads, two more; for several people"
       + " at once, released, removed and signed out each with a key and with the directory administrator's tokens, four more; was seventy-three;"
       + " MOVED for a team's key given with its name, one more, the form without one kept; for a set that closes doors by name, one more; for the keys kept with an account and with a team, six more; for a leader's own teams, ended, read, and taken up in two forms, four more; for the seats' list a page at a time: its first page and a later one, two more, was fifty-nine; the cancel in both its forms, the one naming no transfer kept; MOVED for co-administrators, the transfer and its cancel, a lapse dismissed, the seats found by name, a person removed and an act naming its licence: ten more, was forty-eight; MOVED for the one seat: seat/free and seat/stay name no kind, lead/make and"
@@ -2175,8 +2178,8 @@ async function legs(K, ck) {
       "s23b it declares the D1 binding DB with a database_id of D1's shape (the placeholder until a chief writes the staging database's), worker.mjs and nodejs_compat");
     /* The migrations, applied in order to an empty database, make schema.sql's shape (s49 holds the shape table by table). */
     const migs = fs.readdirSync(path.join(SERVICE, "migrations")).sort();
-    ck(migs.join() === "0001_init.sql,0002_signin.sql,0003_desk_keys.sql,0004_hardening.sql,0005_desks_own.sql,0006_signout_list.sql,0007_admitted_by.sql,0008_doors.sql,0009_retention.sql,0010_paddle.sql,0011_pay.sql,0012_pay_org.sql,0013_team_own.sql,0014_seat_source.sql,0015_entra_keys.sql,0016_erase.sql,0017_pooled_desks.sql,0018_freed_desks.sql,0019_stores.sql,0020_erasure2.sql,0021_person_names.sql,0022_one_act.sql,0023_desk_trials.sql,0024_member_keys.sql,0025_seat_stays.sql,0026_naming_press.sql,0027_naming_by_address.sql,0028_buyer_facts.sql,0029_pay_parts.sql,0030_seat_cert_until.sql,0031_colleague_search.sql,0032_member_was.sql,0033_freed_until.sql,0034_pooled_only.sql,0035_team_ties.sql,0036_desk_mark.sql,0037_managed_joining.sql,0038_store_role.sql,0039_key_proof.sql,0040_invites_per_lead.sql,0041_join_requests.sql,0042_admins.sql,0043_freed_notices.sql,0044_signed_out.sql,0045_moves.sql,0046_move_kept.sql,0047_move_kept_fell.sql,0048_move_ended.sql,0049_hand_next.sql,0050_one_seat.sql,0051_rise_count.sql,0052_departures.sql,0053_key_cert_until.sql,0054_departures_no_seat.sql,0055_co_admins.sql,0056_coadmin_revokes.sql,0057_directory_cards.sql,0058_owner_notes.sql,0059_store_seat.sql,0060_teams.sql,0061_computers.sql,0062_store_keys.sql,0063_team_keys.sql,0064_team_ended_own.sql,0065_team_names.sql" && shapeOf(migs.map(m => fs.readFileSync(path.join(SERVICE, "migrations", m), "utf8")).join("\n"))
-      === shapeOf(SCHEMA), "s23c D1 migrations 0001_init.sql to 0065_team_names.sql make schema.sql's tables, columns and indexes (moved for each team's sealed name, whose act ended a team, the keys kept with each account and each team, each computer's own key, the lasting record of a team, a store following its person's seat, the lines telling who took an erased owner's licence, the administrator's card kept, a co-administrator's removal kept, co-administrators, a licence's ownership moving and an administrator's own proof, a trial's person left without a seat, each key's own certificate end, a seat's departure at its person's own purchase, a rise's own count, the one kind of seat, a company store following its role, a key's own proof, several leads' invitations to one address, a Studio's request to join, the freed notices, a desk signed out, the move of the members, what an order nobody took kept, the end of a fallen admission's mark, such an order's end and the hand-up's next desk; was: to 0037_managed_joining.sql): " + migs.join());
+    ck(migs.join() === "0001_init.sql,0002_signin.sql,0003_desk_keys.sql,0004_hardening.sql,0005_desks_own.sql,0006_signout_list.sql,0007_admitted_by.sql,0008_doors.sql,0009_retention.sql,0010_paddle.sql,0011_pay.sql,0012_pay_org.sql,0013_team_own.sql,0014_seat_source.sql,0015_entra_keys.sql,0016_erase.sql,0017_pooled_desks.sql,0018_freed_desks.sql,0019_stores.sql,0020_erasure2.sql,0021_person_names.sql,0022_one_act.sql,0023_desk_trials.sql,0024_member_keys.sql,0025_seat_stays.sql,0026_naming_press.sql,0027_naming_by_address.sql,0028_buyer_facts.sql,0029_pay_parts.sql,0030_seat_cert_until.sql,0031_colleague_search.sql,0032_member_was.sql,0033_freed_until.sql,0034_pooled_only.sql,0035_team_ties.sql,0036_desk_mark.sql,0037_managed_joining.sql,0038_store_role.sql,0039_key_proof.sql,0040_invites_per_lead.sql,0041_join_requests.sql,0042_admins.sql,0043_freed_notices.sql,0044_signed_out.sql,0045_moves.sql,0046_move_kept.sql,0047_move_kept_fell.sql,0048_move_ended.sql,0049_hand_next.sql,0050_one_seat.sql,0051_rise_count.sql,0052_departures.sql,0053_key_cert_until.sql,0054_departures_no_seat.sql,0055_co_admins.sql,0056_coadmin_revokes.sql,0057_directory_cards.sql,0058_owner_notes.sql,0059_store_seat.sql,0060_teams.sql,0061_computers.sql,0062_store_keys.sql,0063_team_keys.sql,0064_team_ended_own.sql,0065_team_names.sql,0066_people_orders.sql" && shapeOf(migs.map(m => fs.readFileSync(path.join(SERVICE, "migrations", m), "utf8")).join("\n"))
+      === shapeOf(SCHEMA), "s23c D1 migrations 0001_init.sql to 0066_people_orders.sql make schema.sql's tables, columns and indexes (moved for an administrator's orders on a team's members, each team's sealed name, whose act ended a team, the keys kept with each account and each team, each computer's own key, the lasting record of a team, a store following its person's seat, the lines telling who took an erased owner's licence, the administrator's card kept, a co-administrator's removal kept, co-administrators, a licence's ownership moving and an administrator's own proof, a trial's person left without a seat, each key's own certificate end, a seat's departure at its person's own purchase, a rise's own count, the one kind of seat, a company store following its role, a key's own proof, several leads' invitations to one address, a Studio's request to join, the freed notices, a desk signed out, the move of the members, what an order nobody took kept, the end of a fallen admission's mark, such an order's end and the hand-up's next desk; was: to 0037_managed_joining.sql): " + migs.join());
     const trigM = triggersOf(migs.map(m => fs.readFileSync(path.join(SERVICE, "migrations", m), "utf8")).join("\n")), trigS = triggersOf(K.schema);
     ck(trigM.length > 0 && JSON.stringify(trigM) === JSON.stringify(trigS),
       "s23d the migrations' triggers are schema.sql's, name for name and text for text: " + trigM.map(t => t.split(" ")[0]).join() + " / " + trigS.map(t => t.split(" ")[0]).join());
@@ -2857,7 +2860,10 @@ async function legs(K, ck) {
     /* And each team's sealed name (0065): team_names. */
     const m65p = path.join(SERVICE, "migrations", "0065_team_names.sql");
     const m65 = fs.existsSync(m65p) ? fs.readFileSync(m65p, "utf8") : "";
-    ck(!!m2 && !!m3 && !!m4 && !!m5 && !!m6 && !!m7 && !!m8 && !!m9 && !!m10 && !!m11 && !!m12 && !!m13 && !!m14 && !!m15 && !!m16 && !!m17 && !!m18 && !!m19 && !!m20 && !!m21 && !!m22 && !!m24 && !!m25 && !!m26 && !!m27 && !!m28 && !!m29 && !!m30 && !!m31 && !!m32 && !!m33 && !!m34 && !!m35 && !!m36 && !!m37 && !!m38 && !!m39 && !!m40 && !!m41 && !!m42 && !!m43 && !!m44 && !!m45 && !!m46 && !!m47 && !!m48 && !!m49 && !!m50 && !!m51 && !!m52 && !!m53 && !!m54 && !!m55 && !!m56 && !!m57 && !!m58 && !!m59 && !!m60 && !!m61 && !!m64 && !!m65 && shapeOf([m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15, m16, m17, m18, m19, m20, m21, m22, m24, m25, m26, m27, m28, m29, m30, m31, m32, m33, m34, m35, m36, m37, m38, m39, m40, m41, m42, m43, m44, m45, m46, m47, m48, m49, m50, m51, m52, m53, m54, m55, m56, m57, m58, m59, m60, m61, m62, m63, m64, m65].join(NL)) === shapeOf(K.schema), "s49a 0001 to 0065 make exactly schema.sql's tables, columns and indexes (0023 moves rows alone; was: 0001 to 0058)");
+    /* And an administrator's orders on a team's members (0066): people_orders. */
+    const m66p = path.join(SERVICE, "migrations", "0066_people_orders.sql");
+    const m66 = fs.existsSync(m66p) ? fs.readFileSync(m66p, "utf8") : "";
+    ck(!!m2 && !!m3 && !!m4 && !!m5 && !!m6 && !!m7 && !!m8 && !!m9 && !!m10 && !!m11 && !!m12 && !!m13 && !!m14 && !!m15 && !!m16 && !!m17 && !!m18 && !!m19 && !!m20 && !!m21 && !!m22 && !!m24 && !!m25 && !!m26 && !!m27 && !!m28 && !!m29 && !!m30 && !!m31 && !!m32 && !!m33 && !!m34 && !!m35 && !!m36 && !!m37 && !!m38 && !!m39 && !!m40 && !!m41 && !!m42 && !!m43 && !!m44 && !!m45 && !!m46 && !!m47 && !!m48 && !!m49 && !!m50 && !!m51 && !!m52 && !!m53 && !!m54 && !!m55 && !!m56 && !!m57 && !!m58 && !!m59 && !!m60 && !!m61 && !!m64 && !!m65 && !!m66 && shapeOf([m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15, m16, m17, m18, m19, m20, m21, m22, m24, m25, m26, m27, m28, m29, m30, m31, m32, m33, m34, m35, m36, m37, m38, m39, m40, m41, m42, m43, m44, m45, m46, m47, m48, m49, m50, m51, m52, m53, m54, m55, m56, m57, m58, m59, m60, m61, m62, m63, m64, m65, m66].join(NL)) === shapeOf(K.schema), "s49a 0001 to 0066 make exactly schema.sql's tables, columns and indexes (0023 moves rows alone; was: 0001 to 0058)");
     /* a database made before sign-in, holding a purchase and the key it bound, keeps both through 0002 to 0009 */
     const db = standInD1(m1);
     const lead = newKey();
@@ -2890,7 +2896,7 @@ async function legs(K, ck) {
     /* And 0033: a check's grant reads freed_desks' until (the sign-in and seats review, finding 9); and 0035, team_ties; and 0039, the key's
        own proof, which it starts at its person's seat's, so this check is answered as before; and 0045, the moves a check names.
        Since the one kind of seat (0050) every later migration, as a deploy applies each in its turn. */
-    d3.raw.exec([m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15, m16, m17, m18, m19, m20, m21, m22, m24, m25, m26, m27, m28, m29, m30, m31, m32, m33, m34, m35, m36, m37, m38, m39, m40, m41, m42, m43, m44, m45, m46, m47, m48, m49, m50, m51, m52, m53, m54, m55, m59, m60, m61, m62, m63, m64].filter(Boolean).join(NL));
+    d3.raw.exec([m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15, m16, m17, m18, m19, m20, m21, m22, m24, m25, m26, m27, m28, m29, m30, m31, m32, m33, m34, m35, m36, m37, m38, m39, m40, m41, m42, m43, m44, m45, m46, m47, m48, m49, m50, m51, m52, m53, m54, m55, m59, m60, m61, m62, m63, m64, m65, m66].filter(Boolean).join(NL));
     const columns = () => d3.raw.prepare("SELECT * FROM seats").get();
     const kept = columns();
     const w4 = world(K);
@@ -2910,7 +2916,7 @@ async function legs(K, ck) {
       .run(T0 + 300 * DAY);
     d4.raw.prepare("INSERT INTO seats (kind, person, licence, provider, org, seated_at, seen_at, proved_at, code) VALUES ('lead', ?, 1, 'microsoft', 'o49', ?, ?, ?, ?)")
       .run(p5, seenAt, seenAt, seenAt, code5);
-    if (m5) d4.raw.exec([m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15, m16, m17, m18, m19, m20, m21, m22, m24, m25, m26, m27, m28, m29, m30, m31, m32, m33, m34, m35, m36, m37, m38, m39, m40, m41, m42, m43, m44, m45, m46, m47, m48, m49, m50, m51, m52, m53, m54, m55, m59, m60, m61, m62, m63, m64].filter(Boolean).join(NL));
+    if (m5) d4.raw.exec([m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15, m16, m17, m18, m19, m20, m21, m22, m24, m25, m26, m27, m28, m29, m30, m31, m32, m33, m34, m35, m36, m37, m38, m39, m40, m41, m42, m43, m44, m45, m46, m47, m48, m49, m50, m51, m52, m53, m54, m55, m59, m60, m61, m62, m63, m64, m65, m66].filter(Boolean).join(NL));
     w5.env.DB = d4;
     const desk5 = await deskSignin(w5, msToken(w5, { sub: "s49-p5" }), { desk: "s49-5" });
     ck(desk5.status === 200 && desk5.body.code === code5,
@@ -4158,7 +4164,7 @@ async function legs(K, ck) {
      s86a, so a new route is classed before it lands. The owner is the subject, since the owner, live, may call all six. */
   await leg("s86", async () => {
     const SEATED = ["check", "grant", "person/admit", "person/withdraw", "person/list", "door/set", "seat/list", "lead/make", "move/team", "move/taken", "team/end", "team/mine", "team/take",
-      "team/move", "team/leader", "team/list", "licence/set", "ask/refuse", "invite", "invite/withdraw", "lead/stop", "seat/free", "seat/stay", "store/studio", "person/search", "team/key"]
+      "team/move", "team/leader", "team/dismiss", "team/people", "people/done", "org/teams", "org/people", "team/list", "licence/set", "ask/refuse", "invite", "invite/withdraw", "lead/stop", "seat/free", "seat/stay", "store/studio", "person/search", "team/key"]
       .concat(RQ.coadminAddBytes ? ["coadmin/add", "coadmin/remove", "owner/transfer"] : [], RQ.personRemoveBytes ? ["person/remove"] : [],
         RQ.lapseDismissBytes ? ["owner/transfer/cancel", "lapse/dismiss"] : [], RQ.ownerTakeBytes ? ["owner/take"] : []);
     const NOT_SEATED = {
@@ -4248,6 +4254,11 @@ async function legs(K, ck) {
       "team/leader": () => { const t = tt(), f = { team: doorFor(k, "s86").team, to: to86, lead: k.pub, t };
         return signedCall(w, k, "team/leader", RQ.teamLeaderBytes, f); },
       "team/list": () => listTeams(w, k, { t: tt() }),
+      /* The Administration tab's reads, a lapse dismissed, every order on a team withdrawn and an order said done, each answered ok whatever it found. */
+      "org/teams": () => signedCall(w, k, "org/teams", RQ.orgTeamsBytes, { page: "", t: tt() }), "org/people": () => signedCall(w, k, "org/people", RQ.orgPeopleBytes, { page: "", t: tt() }),
+      "team/dismiss": () => signedCall(w, k, "team/dismiss", RQ.teamDismissBytes, { team: doorFor(k, "s86").team, t: tt() }),
+      "team/people": () => signedCall(w, k, "team/people", RQ.teamPeopleBytes, { act: "withdraw", team: doorFor(k, "s86").team, t: tt() }),
+      "people/done": () => signedCall(w, k, "people/done", RQ.peopleDoneBytes, { orders: [{ order: "4b".repeat(16), did: "done" }], t: tt() }),
       "person/search": () => signedCall(w, k, "person/search", RQ.personSearchBytes, { q: "s86", t: tt() }),
       "licence/set": () => setSwitch(w, k, true, { t: tt() }), "seat/free": () => freeSeat(w, k, "lead", s1.body.me, { t: tt() }),
       "seat/stay": () => staySeat(w, k, "desk", [], { t: tt() }),
@@ -4571,15 +4582,15 @@ async function legs(K, ck) {
     ck(hByCo.text === out1.text && hKept && hOut.text === out1.text && !admitted(personHash(w, G, "s88-other")),
       "s88b a co-lead's withdrawal of a person only the owner admitted is answered alike and leaves the owner's admission; the owner's own"
       + " takes them out: " + [hByCo.status, hKept, hOut.status].join(" "));
-    /* An admission made before admissions were each lead's (no lead recorded for it) is withdrawn by any lead, as before. */
+    /* An admission nobody is recorded as making is no lead's to withdraw. */
     const older = personHash(w, G, "s88-older");
     hadTrial(w, older);
     const o0 = await deskSignin(w, googleToken(w, { sub: "s88-older" }), { desk: "s88-o" });
     w.db.raw.prepare("INSERT INTO admits (licence, provider, org) VALUES (?, ?, ?)").run(lic.id, GOOG, "person:" + older);
     const oBefore = await seated("s88-older", "s88-o");
     const oOut = await withdrawPerson(w, k1, personOn(w, lic.id, older));
-    ck(o0.status === 200 && oBefore && oOut.text === out1.text && !admitted(older) && !(await seated("s88-older", "s88-o")),
-      "s88c an admission kept with no lead recorded beside it is withdrawn by any lead of the licence, as before decision 27: " + [oBefore, oOut.status].join(" "));
+    ck(o0.status === 200 && oBefore && oOut.text === out1.text && admitted(older) && await seated("s88-older", "s88-o"),
+      "s88c an admission kept with no lead recorded beside it is withdrawn by no lead of the licence, answered alike: " + [oBefore, oOut.status].join(" "));
     /* (c) the owner removing a co-lead from the licence (person/remove) frees their lead seat in the same act; another lead's admission of
        them does not keep it. */
     const k2 = newKey(), l2 = await signin(w, k2, MS, msToken(w, { sub: "s88-co-2" })), p2 = personHash(w, msIss(TENANT_A), "s88-co-2");
@@ -18182,7 +18193,7 @@ async function legs(K, ck) {
     const offRow = w.db.raw.prepare("SELECT team FROM admitted_by WHERE licence = ? AND person = ?").get(lic.id, mp);
     const doors = await setDoors(w, kl, [A.door, doorFor(kl, "ag4c-second")]);
     const reads = [await listPeople(w, kl), await listSeats(w, kl)];
-    ck(took.status === 200 && refused.status === 200 && refusedState === "refused" && off.status === 200 && !!offRow && offRow.team === null
+    ck(took.status === 200 && refused.status === 200 && refusedState === "refused" && off.status === 200 && !offRow
       && doors.status === 200 && reads.every(r => r.status === 200) && actsOf(w).length === n0,
       "AG4c a named lead still accepts an ask onto their team, refuses an ask naming them, takes a member off their team, sets their doors, reads"
       + " their list and the seats, with no administrative act written: "
@@ -18262,7 +18273,7 @@ async function legs(K, ck) {
     const GATED = ["person/admit", "seat/free", "seat/stay", "lead/make", "lead/stop", "licence/set", "ask/refuse", "invite/withdraw",
       "person/signout"]
       .concat(body("coadmin/add") ? ["coadmin/add", "coadmin/remove", "owner/transfer"] : [], body("person/remove") ? ["person/remove"] : []);
-    const missing = GATED.filter(r => !/adminOf\(/.test(body(r)) || !/adminAct\(|seatFreeStatements\(c, mine, admin, P, leader, "/.test(body(r)));
+    const missing = GATED.filter(r => !/adminOf\(/.test(body(r)) || !/adminAct\(|removeStatements\(|seatFreeStatements\(c, mine, admin, P, leader, "/.test(body(r)));
     const accept = fn("acceptAsk");
     const leadOfSql = (src.match(/const leadOf = \(db, lead, now\) => db\.prepare\("([^"]*)"/) || [])[1] || "";
     /* An owner comparison inside these routes is an authority decision made beside the gate unless it is one of those counted here, two that
@@ -22016,7 +22027,7 @@ async function legs(K, ck) {
       acts.push(who + " " + (await act()).status + " " + (listed(w, door.team).includes(seated[who].p) ? "listed" : "struck") + " " + on());
     const stale = await T.give({ epoch: 1, rev: 2 }), keys = {};
     for (const who of ["r", "w", "t", "v", "s"]) keys[who] = typeof await T.on(who, "kt3-" + who + "-2");
-    w.db.raw.prepare("UPDATE admitted_by SET team = ? WHERE person = ?").run(door.team, seated.t.p);
+    w.db.raw.prepare("INSERT INTO admitted_by (licence, person, lead, team) VALUES (?, ?, ?, ?)").run(lic.id, seated.t.p, T.pl, door.team);
     const back = typeof await T.on("t", "kt3-t-3");
     ck(all === 5 && acts.join() === "r 200 struck 4,w 200 struck 3,t 200 struck 2,v 200 struck 1" && stale.status === 200 && JSON.stringify(keys) === JSON.stringify({ r: "number", w: "number", t: "number", v: "number", s: "object" })
       && back === "object",
@@ -23204,6 +23215,218 @@ async function legs(K, ck) {
       team: (teams.rows || []).some(t => t.team === door.team) && !!ida && ida.teams.includes(door.team) };
     ck(Object.values(f).every(Boolean), "ORG3 a removal of four cut after the second leaves two whole and two untouched; the repeat finishes with one act row a person,"
       + " and the removed team leader's team stands with its member: " + JSON.stringify({ f, cut: reason(cut), atCut, again: reason(again), rows, after: state() }));
+  });
+
+  /* TP (an administrator adds, moves and takes off the members of another leader's team: core.mjs team/people, people/done, people_orders). Over
+     teamKeyWorld's team `door` of `kl`, its members seated and admitted to it, beside `kb`'s team `doorB`. */
+  const people = (w, key, act, team, persons, o) => signedCall(w, key, "team/people", RQ.teamPeopleBytes || (() => Buffer.from("team/people")),
+    Object.assign({ act, team }, o && o.into ? { into: o.into } : {}, persons ? { persons } : {}, { t: mt(w) }), o && o.named);
+  const peopleSaid = (w, key, orders) => signedCall(w, key, "people/done", RQ.peopleDoneBytes || (() => Buffer.from("people/done")), { orders, t: mt(w) });
+  const didOf = r => (r.body && r.body.people ? r.body.people.map(x => x.did + (x.why ? ":" + x.why : "")).join() : reason(r));
+  const ordersOf = async (w, key) => { const r = await listPeople(w, key, { t: mt(w) }); return (r.body && r.body.orders) || []; };
+  /* The teams a person is admitted to, by letter: A `door`, B `doorB`, `-` none named. */
+  const onAB = (T, p) => teamRow(T.w, T.lic.id, p).map(r => (r.team === T.door.team ? "A" : r.team === T.doorB.team ? "B" : r.team === null ? "-" : r.team)).sort().join("");
+  const peopleRows = w => JSON.stringify([w.db.raw.prepare("SELECT licence, person, lead, team FROM admitted_by ORDER BY 1, 2, 3").all(), w.db.raw.prepare("SELECT team, person FROM team_key_people ORDER BY 1, 2").all(),
+    w.db.raw.prepare("SELECT id, done_at FROM people_orders ORDER BY id").all(), w.db.raw.prepare("SELECT COUNT(*) AS n FROM admin_acts").get().n, w.db.raw.prepare("SELECT COUNT(*) AS n FROM move_orders").get().n]);
+
+  await leg("TP1", async () => {
+    /* THE WRONG PERSON, OR AN ACT BY SOMEONE WHO MAY NOT: a member, the team's own leader, another leader and another licence's owner do none of the
+       four; a co-administrator touches neither the owner nor a team the owner leads; nobody is put on a team with no leader, and no person of
+       another licence or removed from this one on any; only the Studio of the leader of the team says an order is done. */
+    const T = await teamKeyWorld("tp1", ["m", "n", "a"]), { w, ko, kl, kb, lic, door, doorB } = T, out = p => personOn(w, lic.id, p), m = out(T.seated.m.p), n = out(T.seated.n.p);
+    const mk = await secondKey(w, "tp1-m", newKey()), co = await secondKey(w, "tp1-a", newKey());
+    await addCo(w, ko, out(T.seated.a.p));
+    const own = doorFor(ko, "tp1-own", { label: "Owner's team" });
+    await setDoors(w, ko, [own]);
+    const k2 = newKey(), own2 = await signin(w, k2, MS, msToken(w, { tid: TENANT_B, sub: "tp1-o2" }), { t: mt(w) });
+    await attach(w, { team: true, tenant: TENANT_B, leadSeats: 2, seats: 5, order: "INV-tp1-2", owner: own2.body.me });
+    await people(w, ko, "off", door.team, [n]);
+    const before = peopleRows(w), tried = [];
+    for (const [who, k, named] of [["member", mk], ["leader", kl], ["other leader", kb], ["other owner", k2, { licence: refFor(w, lic.id) }]])
+      for (const [act, team, ps, into] of [["add", doorB.team, [n]], ["move", door.team, [m], doorB.team], ["off", door.team, [m]], ["withdraw", door.team, [n]]])
+        tried.push(who + ":" + act + ":" + reason(await people(w, k, act, team, ps, { into, named })));
+    const co1 = [await people(w, co, "move", door.team, [m], { into: own.team }), await people(w, co, "off", own.team, [m]), await people(w, co, "add", doorB.team, [out(T.po)])].map(didOf);
+    const gone = [await people(w, ko, "add", doorB.team, ["33".repeat(32)]), await people(w, ko, "add", doorB.team, [personOn(w, lic.id + 1, personHash(w, msIss(TENANT_B), "tp1-o2"))]),
+      await people(w, ko, "off", door.team, [out(T.pl)]), await people(w, ko, "add", door.team, [m]), await people(w, ko, "add", doorB.team, [m]), await people(w, ko, "off", doorB.team, [m])].map(didOf);
+    const after = peopleRows(w);
+    /* What is asked is done to that person alone; asked again, nothing more. */
+    const moved = didOf(await people(w, ko, "move", door.team, [m], { into: doorB.team })), again = didOf(await people(w, ko, "move", door.team, [m], { into: doorB.team }));
+    const at = [T.seated.m.p, T.seated.n.p, T.seated.a.p].map(p => onAB(T, p)).join("/");
+    const a = (await ordersOf(w, kl)).find(o => o.person === m), b = (await ordersOf(w, kb)).find(o => o.person === m), did = x => x.body && x.body.orders ? x.body.orders.map(o => o.did).join() : reason(x);
+    const says = a && b ? [did(await peopleSaid(w, kb, [{ order: a.order, did: "done" }])), did(await peopleSaid(w, kl, [{ order: b.order, did: "done" }])), did(await peopleSaid(w, ko, [{ order: b.order, did: "done" }])),
+      did(await peopleSaid(w, kb, [{ order: b.order, did: "not", why: "no-seat" }])), did(await peopleSaid(w, kl, [{ order: a.order, did: "done" }]))] : [];
+    const left = [(await ordersOf(w, kl)).filter(o => o.person === m).length, (await ordersOf(w, kb)).filter(o => o.person === m).length];
+    const shown = ((await orgRead(w, ko, "org/people")).rows || []).find(p => p.person === m);
+    /* Removed from the licence, and a team whose leader leads no more. */
+    await coSigned(w, ko, "person/remove", RQ.personRemoveBytes, { person: n });
+    const removed = didOf(await people(w, ko, "add", doorB.team, [n]));
+    await signedCall(w, ko, "lead/stop", RQ.leadStopBytes, { person: T.B, t: mt(w) });
+    const led = didOf(await people(w, ko, "move", door.team, [out(T.seated.a.p)], { into: doorB.team })), stays = onAB(T, T.seated.a.p);
+    const f = { refused: tried.length === 16 && tried.every(x => /:404 no-seat$/.test(x)), co: co1.join() === "403 owner,403 owner,kept:owner",
+      gone: gone.join() === "kept:gone,kept:gone,kept:leads,already,kept:on-team,already", nothing: before === after, moved: moved === "done" && again === "already" && at === "B//A",
+      says: says.join() === "gone,gone,gone,waits,done" && left.join() === "0,1", shown: !!shown && shown.teams.join() === doorB.team && shown.orders.length === 1 && shown.orders[0].kind === "joining"
+        && shown.orders[0].why === "no-seat" && shown.orders[0].other === door.team, removed: removed === "kept:gone", led: led === "409 no-leader" && stays === "A" };
+    ck(Object.values(f).every(Boolean), "TP1 nobody but the owner and a co-administrator adds, moves, takes off or withdraws, a co-administrator touches neither the owner nor their team, a team with no leader and"
+      + " anyone not on the licence are refused, the person named alone is moved, and only the leader of the team says it is done: " + JSON.stringify({ f, tried, co1, gone, moved, again, at, says, left, shown, removed, led, stays }));
+  });
+
+  await leg("TP2", async () => {
+    /* A NEW COMPUTER OF SOMEONE TAKEN OFF is handed neither the team's key nor its door, whatever admission had put them on it, and by no earlier move's
+       door either; a colleague's still is. Back on the team, nothing is held against them. */
+    const T = await teamKeyWorld("tp2", ["m", "n", "x"]), { w, ko, kl, lic, door, doorB } = T, out = who => personOn(w, lic.id, T.seated[who].p), gave = await T.give();
+    const desk = async (who, name, o) => { const r = await deskSignin(w, msToken(w, { sub: "tp2-" + who }), Object.assign({ desk: name, t: mt(w) }, o)); const d = (r.body && r.body.doors) || [];
+      return [r.status === 200 && r.body.certificate ? "in" : r.status, d.some(x => x.team === door.team) ? "A" : "", d.some(x => x.team === doorB.team) ? "B" : "", r.body && r.body.teamKey ? "key" : "",
+        r.body && r.body.move ? "to" + (r.body.move.team === door.team ? "A" : "B") : ""].join(" ").trim(); };
+    const first = await desk("m", "tp2-m-new1");
+    /* n's admission names no team: it counts on the one team of its leader. */
+    w.db.raw.prepare("UPDATE admitted_by SET team = NULL WHERE licence = ? AND person = ?").run(lic.id, T.seated.n.p);
+    w.db.raw.prepare("INSERT OR IGNORE INTO team_key_people (team, person) VALUES (?, ?)").run(door.team, T.seated.n.p);
+    const off = didOf(await people(w, ko, "off", door.team, [out("m"), out("n")])), list = listed(w, door.team);
+    /* The leader's Studio has not done it yet and gives the key again, for everyone it still has. */
+    await T.give({ rev: 2 });
+    const newer = [await desk("m", "tp2-m-new2"), await desk("n", "tp2-n-new2"), await desk("x", "tp2-x-new2")];
+    const seat = [w.db.raw.prepare("SELECT licence, proved_at FROM seats WHERE person = ?").get(T.seated.m.p)].map(s => !!s && s.licence === lic.id && s.proved_at > 0)[0];
+    /* x moved to B, their desk handed B's door; then taken off B before it is done there. */
+    await people(w, ko, "move", door.team, [out("x")], { into: doorB.team });
+    const moved = await desk("x", "tp2-x", { renew: true }), key = listed(w, door.team).includes(T.seated.x.p);
+    await people(w, ko, "off", doorB.team, [out("x")]);
+    const after = [await desk("x", "tp2-x", { renew: true }), await desk("x", "tp2-x-new2", { renew: true }), await desk("x", "tp2-x-new3")];
+    const told = movesOf(await listPeople(w, T.kb, { t: mt(w) }), "in").flatMap(r => r.persons).includes(out("x"));
+    await people(w, ko, "add", door.team, [out("m")]);
+    await T.give({ rev: 3, people: [out("m")] });
+    const back = await desk("m", "tp2-m-new4");
+    const f = { gave: reason(gave) === "200 ok" && first === "in A  key", off: off === "done,done" && list.length === 1 && list[0] === T.seated.x.p, newer: newer.every((x, i) => (i === 2 ? x === "in A  key" : !/A|key/.test(x))),
+      seat, moved: / B /.test(moved + " ") && /toB/.test(moved) && !/A/.test(moved) && !key, after: after.every(x => !/A|B|key/.test(x)), told: !told, back: back === "in A  key" };
+    ck(Object.values(f).every(Boolean), "TP2 someone taken off a team, admitted there by name or as its leader's, keeps their seat and is handed its key and door on no computer, nor the door of an earlier move, while a colleague"
+      + " is; added again they are: " + JSON.stringify({ f, first, off, newer, moved, key, after, told, back }));
+  });
+
+  await leg("TP3", async () => {
+    /* ON EXACTLY ONE TEAM: a move cut half-way leaves each person wholly on one side, and the repeat finishes; withdrawn, everything the order changed is as
+       it was; a person changed since, or let in already, is left; an order withdrawn that a Studio may have acted on is told to be undone. */
+    const T = await teamKeyWorld("tp3", ["m", "n", "x"]), { w, ko, kl, kb, lic, door, doorB } = T, ps = ["m", "n", "x"].map(k => T.seated[k].p), outs = ps.map(p => personOn(w, lic.id, p));
+    await T.give();
+    const at = () => ps.map(p => onAB(T, p)).join(), keys = () => listed(w, door.team).sort().join(), rows0 = at(), keys0 = keys(), db = w.env.DB, real = db.batch;
+    let sent = 0, cut;
+    db.batch = async function (stmts) { if (stmts.some(x => /changed meanwhile/.test(String(x.sql))) && ++sent === 2) throw new Error("the connection was cut");
+      return real.call(this, stmts); };
+    try { cut = await people(w, ko, "move", door.team, outs, { into: doorB.team }); } finally { db.batch = real; }
+    const atCut = at(), again = didOf(await people(w, ko, "move", door.team, outs, { into: doorB.team })), after = at(), struck = keys();
+    const ids = (await ordersOf(w, kb)).filter(o => o.person === outs[0]).map(o => o.order);
+    /* m's desk takes B's door before the order is withdrawn, and is handed A's from B after it. */
+    const walk = async () => { const r = await deskSignin(w, msToken(w, { sub: "tp3-m" }), { desk: "tp3-m", renew: true, t: mt(w) }), v = r.body.move; return v ? [v.from, v.team, v.rt].join() : "none"; }, there = await walk();
+    /* n let in at B; x taken off B by its leader; m as the order left them. */
+    const letIn = (await ordersOf(w, kb)).find(o => o.person === outs[1]);
+    if (letIn) await peopleSaid(w, kb, [{ order: letIn.order, did: "done" }]);
+    const t = mt(w), byLeader = await w.call("person/withdraw", { person: outs[2], lead: kb.pub, t, sig: kb.sign(RQ.personWithdrawBytes({ person: outs[2], lead: kb.pub, t })) });
+    const back = didOf(await people(w, ko, "withdraw", door.team, outs)), atBack = at(), home = await walk(), rowsLeft = [(await orgRead(w, ko, "org/people")).rows.find(p => p.person === outs[0])][0];
+    const undo = [(await ordersOf(w, kl)).filter(o => o.person === outs[0]), (await ordersOf(w, kb)).filter(o => o.person === outs[0])];
+    const late = ids.length ? await peopleSaid(w, kb, ids.map(order => ({ order, did: "done" }))) : null;
+    const twice = didOf(await people(w, ko, "withdraw", door.team, [outs[0]]));
+    /* Taken off, then every order waiting on the team withdrawn. */
+    await people(w, ko, "off", door.team, [outs[0]]);
+    const offAt = onAB(T, ps[0]), all = await people(w, ko, "withdraw", door.team), offBack = onAB(T, ps[0]);
+    const f = { cut: cut.status !== 200 && atCut === "B,A,A", again: again === "already,done,done" && after === "B,B,B" && struck === "", back: back === "done,kept:done,kept:since" && atBack === "A,B,",
+      key: keys() === ps[0], shown: !!rowsLeft && !rowsLeft.orders && rowsLeft.teams.join() === door.team,
+      undo: undo.map(l => l.map(o => o.kind + o.quiet).join()).join("/") === "ontrue/offtrue", late: !!late && late.body.orders[0].did === "gone", twice: twice === "already", all: offAt === "" && didOf(all).split(",").sort().join() === "done,kept:since" && offBack === "A",
+      desk: there === [door.rt, doorB.team, doorB.rt].join() && home === [doorB.rt, door.team, door.rt].join(), start: rows0 === "A,A,A" && keys0 === ps.slice().sort().join() && reason(byLeader) === "200 ok" };
+    ck(Object.values(f).every(Boolean), "TP3 a move cut half-way leaves everyone on one team, and the repeat finishes it; withdrawn, the person is back where they were, on the key's list, both Studios told to undo it, unless"
+      + " they were let in or a later act changed them: " + JSON.stringify({ f, there, home, rows0, atCut, again, after, back, atBack, undo, late: late && late.body, twice, offAt, all: didOf(all), offBack, rowsLeft }));
+  });
+
+  await leg("TP7", async () => {
+    /* THE SEAT AN ADMINISTRATOR LEFT THEM: someone taken off a team is on nobody's admission, and the leader they left takes neither their seat nor
+       their sign-in with them; one that leader admitted still goes. */
+    const T = await teamKeyWorld("tp7", ["m", "n"]), { w, ko, kl, lic, door } = T, out = who => personOn(w, lic.id, T.seated[who].p);
+    const held = who => [w.db.raw.prepare("SELECT 1 FROM seats WHERE licence = ? AND person = ? AND proved_at > 0").get(lic.id, T.seated[who].p) ? "seat" : "", has(w, "freed_desks WHERE desk_key = ?", deskOf("tp7-" + who).pub) ? "freed" : ""].join("");
+    const off = didOf(await people(w, ko, "off", door.team, [out("m")])), r = await withdrawPerson(w, kl, out("m"), { t: mt(w) }), m = held("m");
+    const next = await deskSignin(w, msToken(w, { sub: "tp7-m" }), { desk: "tp7-m", renew: true, t: mt(w) }), n0 = held("n");
+    await withdrawPerson(w, kl, out("n"), { t: mt(w) });
+    const f = { off: off === "done", kept: r.status === 200 && m === "seat" && next.status === 200 && !!next.body.certificate, own: n0 === "seat" && held("n") === "freed" };
+    ck(Object.values(f).every(Boolean), "TP7 the leader of the team someone was taken off cannot take their seat after it, and still takes off the licence someone they admitted: "
+      + JSON.stringify({ f, off, r: reason(r), m, next: reason(next), n: held("n") }));
+  });
+
+  await leg("TP8", async () => {
+    /* A LEADER'S OWN REMOVAL ENDS THE ADMISSION, so nothing counts the person on that team and an administrator can add them back; where the leader has
+       another team here, it stays, naming none. */
+    const T = await teamKeyWorld("tp8", ["m", "n"]), { w, ko, kl, lic, door } = T, out = who => personOn(w, lic.id, T.seated[who].p), n = T.seated.n.p;
+    const teamsOf = async who => (((await orgRead(w, ko, "org/people")).rows || []).find(p => p.person === out(who)) || {}).teams;
+    const r = await withdrawPerson(w, kl, out("m"), { team: door.team, t: mt(w) }), left = teamRow(w, lic.id, T.seated.m.p).length, shown = await teamsOf("m");
+    const add = didOf(await people(w, ko, "add", door.team, [out("m")])), back = onAB(T, T.seated.m.p);
+    const second = doorFor(kl, "tp8-second");
+    await setDoors(w, kl, [door, second]);
+    await withdrawPerson(w, kl, out("n"), { team: door.team, t: mt(w) });
+    const f = { off: r.status === 200 && left === 0 && JSON.stringify(shown) === "[]", add: add === "done" && back === "A", other: onAB(T, n) === "-" };
+    ck(Object.values(f).every(Boolean), "TP8 someone their leader took off the team is not counted on it and is added back by an administrator; a leader with another team here keeps them admitted to that: "
+      + JSON.stringify({ f, r: reason(r), left, shown, add, back, n: onAB(T, n) }));
+  });
+
+  await leg("TP4", async () => {
+    /* NAMES: the administrator who acted is named to the leader of the team alone, never to the person's desk nor to another leader; the desk reads the team
+       joined, its leader and the teams left. */
+    const T = await teamKeyWorld("tp4", ["m", "n"]), { w, ko, kl, kb, lic, door, doorB } = T, out = who => personOn(w, lic.id, T.seated[who].p), ADMIN = "Orla Vantage";
+    await T.give({ name: "Lantern quay" });
+    w.db.raw.prepare("UPDATE persons SET name = ? WHERE person = ?").run(ADMIN, T.po);
+    w.db.raw.prepare("UPDATE persons SET name = 'Bea South' WHERE person = ?").run(T.pb);
+    const quietDesk = await deskSignin(w, msToken(w, { sub: "tp4-n" }), { desk: "tp4-n", renew: true, t: mt(w) });
+    await people(w, ko, "move", door.team, [out("m")], { into: doorB.team });
+    await people(w, ko, "off", door.team, [out("n")]);
+    const dm = await deskSignin(w, msToken(w, { sub: "tp4-m" }), { desk: "tp4-m", renew: true, t: mt(w) }), dn = await deskSignin(w, msToken(w, { sub: "tp4-n" }), { desk: "tp4-n", renew: true, t: mt(w) });
+    const A = await listPeople(w, kl, { t: mt(w) }), B = await listPeople(w, kb, { t: mt(w) }), has = r => r.text.includes(ADMIN) || r.text.includes(T.po) || r.text.includes(personOn(w, lic.id, T.po));
+    const told = [dm, dn].map(r => r.body.orders || null), a = (A.body.orders || []), b = (B.body.orders || []);
+    const byLeader = [reason(await orgRead(w, kl, "org/teams").then(r => r.r || r)), reason(await orgRead(w, kl, "org/people").then(r => r.r || r))];
+    const f = { desk: ![dm, dn].some(has) && !("orders" in quietDesk.body), joining: !!told[0] && !!told[0].joining && told[0].joining.team === doorB.team && told[0].joining.leader === "Bea South"
+        && told[0].joining.from.team === door.team && told[0].joining.from.name === "Lantern quay" && told[0].off.length === 1 && told[0].off[0].moved === true,
+      off: !!told[1] && told[1].joining === null && told[1].off.length === 1 && told[1].off[0].team === door.team && told[1].off[0].name === "Lantern quay",
+      a: a.length === 2 && a.every(o => o.by === ADMIN && o.kind === "off" && o.team === door.team), b: b.length === 1 && b[0].person === out("m") && b[0].by === ADMIN && !B.text.includes(out("n")) && !!b[0].move,
+      org: byLeader.every(x => x === "404 no-seat") };
+    ck(Object.values(f).every(Boolean), "TP4 a desk is told the team joined, its leader and the teams left, never who ordered it; each leader's list names the administrator and the people of their own team's orders alone: "
+      + JSON.stringify({ f, told, a, b, byLeader }));
+  });
+
+  await leg("TP5", async () => {
+    /* A CHANGE OF LEADER LOSES NO ORDER: while it waits neither Studio is told, nor is anyone put on that team; the team its new leader's Studio makes has
+       them all, there to be done or withdrawn, and a lapse changes nothing but what is shown. */
+    const T = await teamKeyWorld("tp5", ["m", "n", "x"]), { w, ko, kl, kb, lic, door, doorB } = T, out = who => personOn(w, lic.id, T.seated[who].p);
+    await people(w, ko, "off", door.team, [out("m"), out("x")]);
+    await people(w, ko, "off", door.team, [out("n")]);
+    await people(w, ko, "add", door.team, [out("n")]);
+    const had = (await ordersOf(w, kl)).map(o => o.kind + ":" + o.person).sort().join(), change = await leaderOrder(w, ko, { team: door.team, to: T.B });
+    const between = [await ordersOf(w, kl), await ordersOf(w, kb)].map(l => l.length), into = didOf(await people(w, ko, "add", door.team, [out("x")])), held = didOf(await people(w, ko, "withdraw", door.team, [out("m")]));
+    const doorC = doorFor(kb, "tp5-made");
+    await setDoors(w, kb, [doorB, doorC]);
+    const named = await nameMoveTeam(w, kb, change.body.order, doorC.team), now = await ordersOf(w, kb), old = await ordersOf(w, kl);
+    w.clock.now += 15 * DAY;
+    const seen = ((await orgRead(w, ko, "org/teams")).rows || []).find(t => t.team === doorC.team);
+    await signin(w, kb, MS, msToken(w, { sub: "tp5-b" }), { t: mt(w) });
+    const late = await ordersOf(w, kb), off = late.find(o => o.person === out("m")), done = off ? await peopleSaid(w, kb, [{ order: off.order, did: "done" }]) : null;
+    const back = didOf(await people(w, ko, "withdraw", doorC.team, [out("x")])), x = teamRow(w, lic.id, T.seated.x.p);
+    const f = { had: had.split(",").length === 3, between: between.join() === "0,0" && into === "409 moving" && held === "kept:moving", named: reason(named) === "200 ok" && now.map(o => o.kind + ":" + o.person).sort().join() === had
+        && now.every(o => o.team === doorC.team) && old.length === 0, lapse: !!seen && seen.orders.n === 3 && seen.orders.lapsed > 0 && late.length === 3, done: !!done && reason(done) === "200 ok" && done.body.orders[0].did === "done",
+      back: back === "done" && x.length === 1 && x[0].team === doorC.team && x[0].lead === T.pb };
+    ck(Object.values(f).every(Boolean), "TP5 a team's orders wait out a change of its leader, told to neither, and are the new leader's to do on the team they made, lapsed or not, one of them withdrawn onto it: "
+      + JSON.stringify({ f, had, between, into, held, named: reason(named), now, seen: seen && seen.orders, late: late.length, done: done && done.body, back, x: x.length }));
+  });
+
+  await leg("TP6", async () => {
+    /* THE IT ADMINISTRATOR of a licence whose seats follow Entra acts by a fresh sign-in holding their role, and by nothing less; a leader there acts on no team. */
+    const M = await joinWorld("tp6", { seats: 8 }), { w, lic } = M, A = await M.lead("lead", "Ada Lead"), B = await M.lead("other", "Ben Other");
+    await M.desk("agent", ["Etiuda.Agent"]);
+    await inviteAddr(w, A.k, M.addr("agent"), A.door.team);
+    const d1 = await M.desk("agent", ["Etiuda.Agent"], { renew: true }), o = d1.body.invited[0];
+    await askFor(w, "desk", "tp6-agent", { licence: o.licence, lead: o.lead.person, team: A.door.team });
+    const ka = newKey(), agent = personOn(w, lic.id, M.p("agent")), on = () => teamRow(w, lic.id, M.p("agent")).map(r => (r.team === A.door.team ? "A" : r.team === B.door.team ? "B" : "?")).join("");
+    const byToken = async (act, team, persons, into, roles) => {
+      const t = mt(w), { idToken, seed } = boundFor(w, ka, idt(w, "tp6-admin", { claims: { name: "Dana Admin", email: "admin.tp6@contoso.example", xms_edov: true } }), {}), accessToken = acc(w, "tp6-admin", roles || ["Etiuda.Admin"]);
+      const f = Object.assign({ act, team }, into ? { into } : {}, { persons, lead: ka.pub, t }), licence = refFor(w, lic.id), body = Object.assign({}, f, { provider: MS, idToken, accessToken, licence }, seed ? { seed } : {});
+      body.sig = ka.sign((RQ.teamPeopleAdminBytes || (() => Buffer.from("x")))(Object.assign({}, f, { provider: MS, tokenHash: sha(idToken), accessHash: sha(accessToken), seed, licence })));
+      return w.call("team/people", body); };
+    const before = on(), no = [await byToken("off", A.door.team, [agent], null, ["Etiuda.Agent"]), await people(w, A.k, "off", A.door.team, [agent]), await people(w, B.k, "move", A.door.team, [agent], { into: B.door.team })].map(didOf), still = on();
+    const moved = didOf(await byToken("move", A.door.team, [agent], B.door.team)), at = on(), b = await ordersOf(w, B.k), a = await ordersOf(w, A.k), off = didOf(await byToken("off", B.door.team, [agent])), none = on();
+    const f = { no: no.every(x => /^40[0-9] /.test(x)) && before === "A" && still === "A", moved: moved === "done" && at === "B", lists: b.length === 1 && b[0].kind === "on" && a.length === 1 && a[0].kind === "off", off: off === "done" && none === "" };
+    ck(Object.values(f).every(Boolean), "TP6 where seats follow Entra the directory's administrator moves and takes off by a fresh token of their role, each leader's Studio told, and neither a token without it nor a leader's key does: "
+      + JSON.stringify({ f, before, no, still, moved, at, a: a.length, b: b.length, off, none }));
   });
 
   /* THE ADMINISTRATION TAB NAMES TEAM LEADERS (core.mjs lead/make, lead/stop, team/leader with `make`, team/dismiss). */
@@ -24932,6 +25155,14 @@ async function vectorEntries(V, Q) {
     { route: "team/dismiss", domain: Q.DOMAINS.teamDismiss, signer: "lead", text: text(Q.teamDismissBytes({ team: V.door[0].team, lead, t })) },
     { route: "team/dismiss", domain: Q.DOMAINS.teamDismissAdmin, signer: "lead", text: text(Q.teamDismissAdminBytes({ team: V.door[0].team, lead, t, provider: "microsoft",
       tokenHash: "7b".repeat(32), accessHash: "8c".repeat(32), licence: "6a".repeat(16) })) },
+  ]).concat(!Q.teamPeopleBytes ? [] : [
+    /* An administrator's orders on a team's members, by key and by the directory administrator's tokens, one naming nobody; and their leader's Studio's word. */
+    { route: "team/people", domain: Q.DOMAINS.teamPeople, signer: "lead", text: text(Q.teamPeopleBytes({ act: "move", team: V.door[0].team, into: V.door[1].team, persons: ["33".repeat(32), "5a".repeat(32)], lead, t })) },
+    { route: "team/people", domain: Q.DOMAINS.teamPeople, signer: "lead", text: text(Q.teamPeopleBytes({ act: "withdraw", team: V.door[0].team, lead, t, licence: "6a".repeat(16) })) },
+    { route: "team/people", domain: Q.DOMAINS.teamPeopleAdmin, signer: "lead", text: text(Q.teamPeopleAdminBytes({ act: "off", team: V.door[0].team, persons: ["33".repeat(32)], lead, t,
+      provider: "microsoft", tokenHash: "7b".repeat(32), accessHash: "8c".repeat(32), seed: "9d".repeat(32), licence: "6a".repeat(16) })) },
+    { route: "people/done", domain: Q.DOMAINS.peopleDone, signer: "lead", text: text(Q.peopleDoneBytes({ orders: [{ order: "4b".repeat(16), did: "done" }, { order: "6c".repeat(16), did: "not", why: "no-seat" }],
+      lead, t, licence: "6a".repeat(16) })) },
   ]).concat([
     /* The seats' list a page at a time: its first page, then a later one by the cursor a page gave, naming its licence. */
     { route: "seat/list", domain: Q.DOMAINS.seatList, signer: "lead", text: text(Q.seatListBytes({ lead, t, page: "" })) },
@@ -25306,7 +25537,7 @@ const PLANTS = [
   { name: "everywhere-persons-max", reds: ["SO2"], subs: [["core.mjs", "b.persons.length > SIGNOUT_PERSONS_MAX /* plant:everywhere-persons-max */", "b.persons.length > SIGNOUT_PERSONS_MAX + 1"]] },
   { name: "everywhere-token-named", reds: ["SO3d"], subs: [["core.mjs", "if (ent && want !== null && want !== undefined && await refOf(c.cfg, ent.id) !== want) return { no: noLicence() }; /* plant:everywhere-token-named */", ""]] },
   { name: "everywhere-token-named-first", reds: ["SO3e"], subs: [["core.mjs", "if (ent && want !== null && want !== undefined && await refOf(c.cfg, ent.id) !== want) return { no: noLicence() }; /* plant:everywhere-token-named */", ""],
-    ["core.mjs", "seed: b.seed })), c.ref);", "seed: b.seed })), c.ref);\n        if (!g.no && c.ref !== null && c.ref !== undefined && await refOf(c.cfg, g.admin.licence) !== c.ref) return noLicence();"]] },
+    ["core.mjs", "bytesOf[1]({ persons: b.persons, lead: b.lead, t: b.t, provider: b.provider,\n          tokenHash: await Q.tokenHash(b.idToken), accessHash: await Q.tokenHash(b.accessToken), seed: b.seed })), c.ref);", "bytesOf[1]({ persons: b.persons, lead: b.lead, t: b.t, provider: b.provider,\n          tokenHash: await Q.tokenHash(b.idToken), accessHash: await Q.tokenHash(b.accessToken), seed: b.seed })), c.ref);\n        if (!g.no && c.ref !== null && c.ref !== undefined && await refOf(c.cfg, g.admin.licence) !== c.ref) return noLicence();"]] },
   { name: "everywhere-by-token", reds: ["SO3a"], subs: [["core.mjs", "return g.no || signOutEverywhere(c, g.admin, b.persons, rowOf(g.admin)); /* plant:everywhere-by-token */", "return signOutEverywhere(c, g.admin || { licence: 0, person: null, via: \"admin\" }, b.persons, rowOf(g.admin || { licence: 0, person: null, via: \"admin\" }));"]] },
   { name: "everywhere-gate", reds: ["SO2"], subs: [["core.mjs", "const admin = await adminOf(c, b.lead); /* plant:everywhere-gate */",
     "const mine = await leadOf(c.db, b.lead, c.now), admin = mine ? { licence: mine.licence, person: mine.person, via: \"owner\" } : null;"]] },
@@ -25396,7 +25627,6 @@ const PLANTS = [
   { name: "store-offer-switch-ignored", reds: ["s147d"], subs: [["core.mjs","      const storeOffer = storeForms() && !(c.env && c.env.STORE_OFFER === \"closed\") ? true : undefined; /* plant:store-offer */","      const storeOffer = storeForms() ? true : undefined; /* plant:store-offer */"]] },
   /* second review of the sign-in and seats: each fix's guarding line */
   { name: "access-fresh", reds: ["Q1a"], subs: [["core.mjs", "    if (now - claims.iat * 1000 > RENEW_IAT_MS) return null; /* plant:access-fresh */", ""]] },
-  { name: "withdraw-own", reds: ["Q2b"], subs: [["core.mjs", ".first()) break; /* plant:withdraw-own */", ".first() && false) break; /* plant:withdraw-own */"]] },
   { name: "withdraw-org", reds: ["Q2a"], subs: [["core.mjs", "const byOrg = !!(", "const byOrg = false && !!("]] },
   /* a person's store (section 14.12): the store grant and certificate, and the store-end notice */
   { name: "store-cert-day", reds: ["S1a"], subs: [["core.mjs","    const until = Math.min(now + STORE_CERT_MS, cfg.delegation.until); /* plant:store-cert-day */","    const until = Math.min(now + 30 * STORE_CERT_MS, cfg.delegation.until); /* plant:store-cert-day */"]] },
@@ -26094,7 +26324,7 @@ const PLANTS = [
   /* decision 27: each lead's admission its own, and the owner's withdrawal of a co-lead frees the lead seat */
   { name: "admit-by", reds: ["PJ1b", "D1", "MM58a"], subs: [["core.mjs", `c.db.prepare("INSERT INTO admitted_by (licence, person, lead) VALUES (?1, ?2, ?3) ON CONFLICT DO NOTHING")`,
     `c.db.prepare("SELECT ?1, ?2, ?3")`]] },
-  /* s88b, a co-lead withdrawing a person only the owner admitted, is refused first by withdraw-own since second review, finding 2. */
+  /* s88b, a co-lead withdrawing a person only the owner admitted, is refused first, not having admitted them. */
   { name: "withdraw-other", reds: ["s88a"], subs: [["core.mjs", ".bind(mine.licence, person, mine.person).first(); /* plant:withdraw-other */",
     ".bind(mine.licence, person, mine.person).first() && false;"]] },
   /* Trials and retention: personal 3 desk seats, desk-only 14d trial, 12-month retention purge. */

@@ -2,7 +2,7 @@
  *
  * gate-kind: node
  *
- * Replies, Scenarios, Categories, Catalogs and the Archive hold one selection each: a click on a row selects it alone, its box ticked;
+ * Replies, Scenarios, Catalogs and the Archive hold one selection each: a click on a row selects it alone, its box ticked;
  * Ctrl+click or the box adds a row or takes it out, Shift+click a range; a double click, Enter or the row's edit glyph opens its editor; the
  * right-click menu is headed by the count and acts on every row selected, as the bar does; a tick draws a tick inside its box; Replies
  * has a title over its table; Scenarios and Categories hold no field in a row, and take the same ticks, bar and presses; a category shows
@@ -18,28 +18,27 @@
  *   ts3 Replies: the right-click menu over one row offers Edit and no Open; over two rows selected it is headed by their count
  *       (the designer's words), leaves out Rename, the copies and Show on the Paths map, and puts the delete last under a line; its Edit
  *       opens an editor for each of the two, and its Delete takes both out of the draft on disk
- *   ts4 a ticked box keeps its ground and draws a tick inside, in the light and the dark theme; the table head's box is a box, as
- *       wide as a row's, and not the thin line an empty inline box draws
+ *   ts4 a ticked box keeps its ground and draws a tick inside, in the light and the dark theme; Scenarios' head box is a box, as
+ *       wide as a row's, and not the thin line an empty inline box draws; Replies' head holds none
  *   ts5 the bar the ticks bring up offers Edit, which opens an editor for each reply ticked
  *   ts6 Replies has a title over its table, the page's own name, in English and Polish
- *   ts7 Scenarios and Categories: no field in a row; a tick box in each row; a click chooses the row and opens nothing; Ctrl+click adds;
+ *   ts7 Scenarios: no field in a row; a tick box in each row; a click chooses the row and opens nothing; Ctrl+click adds;
  *       a double click opens the row's editor; the right-click menu over two rows is headed by their count, the delete
  *       last under a line; the bar the ticks bring
  *       up offers Edit and Delete; the row's own buttons stand at full strength with the pointer away
- *   ts8 Categories: the icon cell draws the icon beside its name, the colour cell a dot of that colour beside its name, and the
- *       supporting cell a tick for a supporting category and nothing for another
- *   ts9 the designer's second reading, measured: the corner's discs stand wholly above the bar of the rows selected on all three pages; a
- *       catalog page's title stands 14px over what follows; a row of Scenarios and Categories is 43px as a row of Replies; the
- *       supporting tick in dark is the desk's #74a7ff
- *   ts10 her words: the bar's counts, Categories' first column, an icon's and a colour's names in the table and the editor's tooltips,
- *       English and Polish; a clause standing for a missing name is regular and dim
- *   ts11 one selection on all three pages: a box adds its row to the rows selected, a plain click lets go of the rest, and the heading's
- *       box stands mixed while some rows are selected
- *   ts12 several categories deleted from the bar: one change, no question, one Undo; the one replies use stays ticked and is named;
- *       one alone, a category's or a scenario's, the same
- *   ts13 Scenarios and Categories: the pencil, F2 (the editor with the hand in the name) and Enter on a row walked to
+ *   ts8 a category's row in Replies: its glyph on its colour, and every scenario for a supporting category and nothing for another
+ *   ts9 the designer's second reading, measured: the corner's discs stand where they stood when the bar of the rows selected comes, its
+ *       parts ending to their left; a catalog page's title stands 14px over what follows; a row of Scenarios, a reply's and a
+ *       category's are 43px
+ *   ts10 her words: the bar's counts, a category's icon's and colour's names in its editor's tooltips, English and Polish; a clause
+ *       standing for a missing name is regular and dim
+ *   ts11 one selection on Replies and Scenarios: a box adds its row to the rows selected, a plain click lets go of the rest, and
+ *       Scenarios' heading box stands mixed while some rows are selected
+ *   ts12 a used category's Delete refused under its row, with Select these replies; an empty category deleted from its menu, one change
+ *       and its Undo, and the same two buttons on every category's row; a scenario's the same
+ *   ts13 Scenarios, and the categories in Replies: the pencil, F2 (the editor with the hand in the name) and Enter on a row walked to
  *   ts14 Up, Home, End and the list's edges; a right click on a row not chosen chooses it alone; Shift over a row a search hides,
- *       and the rows chosen marked again when the search goes; Shift in Scenarios and Categories
+ *       and the rows chosen marked again when the search goes; Shift in Scenarios
  *   ts15 on a catalog with an edition: Retire, Restore and Delete only where every row chosen takes them; Retire of two and its Undo
  *   ts16 Shelves: a tile chosen, added, ticked, opened by a double click and Enter, and its menu
  *   ts18 Catalogs and the Archive: a click selects a catalog and opens nothing, a double click opens it; two selected are opened by the
@@ -343,21 +342,22 @@ try {
           glyph: !!after && after.content !== "none" && parseFloat(after.width) > 4 && parseFloat(after.height) > 2 && /svg/.test(mask) && /M4\.5 12\.5/.test(decodeURIComponent(mask)) };
       }, R[1], R[0]);
       await shot(page, "ticks");
-      /* the head's box on each of the three tables: a box of a row's box's size, never the thin line an empty inline box draws */
+      /* the head's box on Scenarios: a box of a row's box's size, never the thin line an empty inline box draws; Replies' head holds
+         none, its boxes on the reply rows alone */
       const box = () => page.evaluate(() => {
         const r = (e) => (e ? e.getBoundingClientRect() : { width: 0, height: 0 });
         const head = r(document.querySelector('#main th.tk .cbx')), row = r(document.querySelector("#main [data-list][data-id] .cbx"));
         return { hw: head.width, hh: head.height, rw: row.width, rh: row.height };
       });
       seen[theme].heads = { cards: await box() };
-      for (const sec of ["intents", "categories"]) { await section(page, sec); seen[theme].heads[sec] = await box(); }
+      for (const sec of ["intents"]) { await section(page, sec); seen[theme].heads[sec] = await box(); }
       await page.close();
       const sq = (b) => b.hw >= 13 && b.hh >= 13 && b.hw === b.rw && b.hh === b.rh;
       f[theme] = seen[theme].on && seen[theme].bgOn === seen[theme].bgOff && seen[theme].glyph
-        && sq(seen[theme].heads.cards) && sq(seen[theme].heads.intents) && sq(seen[theme].heads.categories);
+        && seen[theme].heads.cards.hw === 0 && sq(seen[theme].heads.intents);
     }
     THEME = "light";
-    check("ts4", held(f), "a ticked box keeps its ground and draws a tick inside, light and dark; the head's box is a box", { f, seen });
+    check("ts4", held(f), "a ticked box keeps its ground and draws a tick inside, light and dark; Scenarios' head box is a box, Replies' head holds none", { f, seen });
   });
   await leg("ts5", async () => {
     const page = await boot(browser), f = {}, seen = {};
@@ -379,7 +379,7 @@ try {
       LANG = lang;
       const page = await boot(browser);
       seen[lang] = await page.evaluate(() => {
-        const pad = document.querySelector("#main .pad"), h = pad && pad.querySelector(":scope > h1"), pane = pad && pad.querySelector(":scope > .pane");
+        const pad = document.querySelector("#main .pad"), h = pad && pad.querySelector(":scope > .rc-head > h1"), pane = pad && pad.querySelector(":scope > .pane");
         return { title: h ? h.textContent.trim() : "", above: !!h && !!pane && !!(h.compareDocumentPosition(pane) & Node.DOCUMENT_POSITION_FOLLOWING),
           rail: ((document.querySelector('#rail a[data-v="cards"] .rl') || document.querySelector('#rail a[data-v="cards"]') || {}).textContent || "").replace(/\d+/g, "").trim() };
       });
@@ -391,7 +391,7 @@ try {
   });
   await leg("ts7", async () => {
     const f = {}, seen = {};
-    for (const [sec, a, b] of [["intents", ask1, ask2], ["categories", moor, tide]]) {
+    for (const [sec, a, b] of [["intents", ask1, ask2]]) {
       const page = await boot(browser), s = {};
       await section(page, sec);
       s.rows = await page.evaluate(() => ({ n: document.querySelectorAll("#main tr[data-id]").length,
@@ -426,35 +426,27 @@ try {
     }
     const flat = {};
     Object.keys(f).forEach((k) => Object.keys(f[k]).forEach((x) => { flat[k + "." + x] = f[k][x]; }));
-    check("ts7", held(flat), "Scenarios and Categories: no field in a row, a tick box in each, a click chooses, Ctrl+click adds, a double click opens the editor,"
+    check("ts7", held(flat), "Scenarios: no field in a row, a tick box in each, a click chooses, Ctrl+click adds, a double click opens the editor,"
       + " the menu over two is headed by their count, the delete last under a line, the bar offers Edit and Delete, the row's buttons at full strength", { flat, seen });
   });
   await leg("ts8", async () => {
     const page = await boot(browser), f = {};
-    await section(page, "categories");
     const seen = await page.evaluate((a, b, hue) => {
-      const cells = (id) => Array.from(document.querySelectorAll('#main tr[data-id="' + id + '"] td'));
-      const head = Array.from(document.querySelectorAll("#main table tr:first-child th")).map((h) => h.textContent.trim());
-      const col = (w) => head.indexOf(w);
       const read = (id) => {
-        const c = cells(id), ic = c[col("Icon")], co = c[col("Colour")], su = c[col("Supporting category")];
-        const dot = co && co.querySelector("[data-ec], .tw-sw-dot, i");
-        return { icon: !!ic && !!ic.querySelector("svg path, svg circle, svg rect, svg line, svg polyline") && ic.textContent.trim().length > 0,
-          colour: !!dot && getComputedStyle(dot).backgroundColor !== "rgba(0, 0, 0, 0)" && co.textContent.trim().length > 0,
-          dotBg: dot ? getComputedStyle(dot).backgroundColor : "", sup: su ? { svg: !!su.querySelector("svg"), cbx: !!su.querySelector(".cbx"), text: su.textContent.trim(),
-            color: su.querySelector("svg") ? getComputedStyle(su.querySelector("svg")).color : "" } : null };
+        const row = document.querySelector('#main tr.cat[data-id="' + id + '"]'), dot = row && row.querySelector(".cat-dot"), sup = row && row.querySelector(".cf-sup");
+        return { glyph: !!dot && !!dot.querySelector("svg path, svg circle, svg rect, svg line, svg polyline, path, circle"), dotBg: dot ? getComputedStyle(dot).backgroundColor : "",
+          sup: sup ? sup.textContent.trim() : "", supTip: sup ? sup.title : "" };
       };
       const probe = document.createElement("i"); probe.style.background = "var(--e-c" + hue + ")"; document.body.appendChild(probe);
       const want = getComputedStyle(probe).backgroundColor; probe.remove();
-      return { head, a: read(a), b: read(b), want };
+      return { a: read(a), b: read(b), want };
     }, moor, tide, HUE.slot);
-    const blue = (c) => { const m = /rgb\((\d+), (\d+), (\d+)/.exec(c || ""); return !!m && +m[3] > +m[1] + 60 && +m[3] > +m[2]; };
-    f.icon = seen.a.icon && seen.b.icon;
-    f.colour = seen.a.colour && seen.a.dotBg === seen.want && seen.b.colour;
-    f.supporting = !!seen.a.sup && seen.a.sup.svg && !seen.a.sup.cbx && blue(seen.a.sup.color) && !!seen.b.sup && !seen.b.sup.svg && !seen.b.sup.cbx && seen.b.sup.text === "";
+    f.glyph = seen.a.glyph && seen.b.glyph;
+    f.colour = seen.a.dotBg === seen.want;
+    f.supporting = seen.a.sup === "every scenario" && seen.a.supTip === "Supporting category, relevant regardless of the scenario" && seen.b.sup === "";
     f.clean = page.__errs.length === 0;
     await page.close();
-    check("ts8", held(f), "Categories: the icon cell draws the icon, the colour cell a dot of that colour, the supporting cell a blue tick or nothing", { f, seen });
+    check("ts8", held(f), "a category's row in Replies draws its glyph on its colour, and says every scenario for a supporting category and nothing for another", { f, seen });
   });
   /* ---- the designer's second reading ------------------------------------------------------------------------------------------ */
   await leg("ts9", async () => {
@@ -462,22 +454,27 @@ try {
     for (const theme of ["light", "dark"]) {
       THEME = theme;
       const page = await boot(browser), s = {};
-      for (const [sec, id] of [["cards", R[1]], ["intents", ask1], ["categories", moor]]) {
+      const discsAt = () => page.evaluate(() => Array.from(document.querySelectorAll("#discs:not([hidden]) .disc"))
+        .filter((d) => !(d.classList.contains("q") && !d.classList.contains("on")) && d.getBoundingClientRect().width > 0)
+        .map((d) => { const r = d.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.bottom)].join(); }).join(" "));
+      for (const [sec, id] of [["cards", R[1]], ["intents", ask1]]) {
         if (sec !== "cards") await section(page, sec);
+        const before = await discsAt();
         await click(page, '#main [data-id="' + id + '"] .cbx');
         s[sec] = await page.evaluate(() => {
           const discs = Array.from(document.querySelectorAll("#discs:not([hidden]) .disc"))
             .filter((d) => !(d.classList.contains("q") && !d.classList.contains("on")) && d.getBoundingClientRect().width > 0);
-          const foot = Math.max.apply(null, discs.map((d) => d.getBoundingClientRect().bottom));
+          const left = Math.min.apply(null, discs.map((d) => d.getBoundingClientRect().left));
           const bar = document.querySelector("#bulk:not([hidden])");
           const parts = bar ? Array.from(bar.querySelectorAll(":scope > :not(.spacer)")).filter((e) => e.getBoundingClientRect().width > 0) : [];
-          const top = bar ? bar.getBoundingClientRect().top : 0;
+          const right = Math.max.apply(null, parts.map((e) => e.getBoundingClientRect().right));
           const h1 = document.querySelector("#main .pad > h1"), next = h1 && h1.nextElementSibling;
           const row = document.querySelector("#main [data-list][data-id]");
-          const sup = document.querySelector("#main .tg-sup svg");
-          return { discs: discs.length, foot, top, parts: parts.length, gap: h1 && next ? Math.round((next.getBoundingClientRect().top - h1.getBoundingClientRect().bottom) * 10) / 10 : null,
-            rowH: row ? Math.round(row.getBoundingClientRect().height * 10) / 10 : 0, sup: sup ? getComputedStyle(sup).color : "" };
+          const cat = document.querySelector("#main tr.cat");
+          return { discs: discs.length, left, right, parts: parts.length, catH: cat ? Math.round(cat.getBoundingClientRect().height * 10) / 10 : 43, gap: h1 && next ? Math.round((next.getBoundingClientRect().top - h1.getBoundingClientRect().bottom) * 10) / 10 : null,
+            rowH: row ? Math.round(row.getBoundingClientRect().height * 10) / 10 : 0 };
         });
+        s[sec].still = before === (await discsAt());
         await click(page, '#main [data-id="' + id + '"] .cbx');
       }
       /* the other catalog pages' titles: the rail's first group */
@@ -485,7 +482,7 @@ try {
       s.titles = {};
       s.errs = page.__errs.length;   /* the other pages below are visited for their titles alone, over a bridge that answers them nothing */
       /* every other page of the catalog whose title heads its page (a title sharing a head row with its controls is not one) */
-      for (const v of pages.filter((x) => ["cards", "intents", "categories"].indexOf(x) < 0)) {
+      for (const v of pages.filter((x) => ["cards", "intents"].indexOf(x) < 0)) {
         await section(page, v);
         const g = await page.evaluate(() => {
           const h1 = document.querySelector("#main .pad > h1"), next = h1 && h1.nextElementSibling;
@@ -495,24 +492,26 @@ try {
       }
       seen[theme] = { s, errs: page.__errs };
       await page.close();
-      f[theme + ".bar"] = ["cards", "intents", "categories"].every((k) => s[k].discs > 0 && s[k].parts > 2 && s[k].foot <= s[k].top);
-      /* Quick facts and Settings are the titled pages left since Checks, Changes and the Spreadsheet went into Review and Publish */
-      f[theme + ".title"] = ["cards", "intents", "categories"].every((k) => s[k].gap === 14) && ["facts", "settings"].every((k) => k in s.titles)
+      /* THE ACTION BUTTONS NEVER MOVE (the owner's rule): the bar of the rows selected comes, and they stand where they stood, its parts
+         ending to the left of them */
+      f[theme + ".bar"] = ["cards", "intents"].every((k) => s[k].discs > 0 && s[k].parts > 2 && s[k].still && s[k].right <= s[k].left);
+      /* Quick facts and Settings are the titled pages left since Checks, Changes and the Spreadsheet went into Review and Publish;
+         Replies' title shares its line with the list's controls */
+      f[theme + ".title"] = ["intents"].every((k) => s[k].gap === 14) && ["facts", "settings"].every((k) => k in s.titles)
         && Object.keys(s.titles).every((k) => s.titles[k] === 14);
-      f[theme + ".rows"] = [s.cards.rowH, s.intents.rowH, s.categories.rowH].every((h) => Math.abs(h - 43) <= 0.5);
-      if (theme === "dark") f.darkTick = s.categories.sup === "rgb(116, 167, 255)";
+      f[theme + ".rows"] = [s.cards.rowH, s.cards.catH, s.intents.rowH].every((h) => Math.abs(h - 43) <= 0.5);
       f[theme + ".clean"] = s.errs === 0;
     }
     THEME = "light";
-    check("ts9", held(f), "on all three pages the corner's buttons stand wholly above the bar of the rows selected; every catalog page's title stands 14px"
-      + " over what follows; a row of Scenarios and Categories is 43px, as a row of Replies; the supporting tick in dark is the desk's #74a7ff", { f, seen });
+    check("ts9", held(f), "on Replies and Scenarios the corner's buttons stand where they stood when the bar of the rows selected comes, its parts ending"
+      + " to their left; every catalog page's title stands 14px over what follows; a row of Scenarios, a reply's and a category's are 43px", { f, seen });
   });
   await leg("ts10", async () => {
     const f = {}, seen = {};
     /* the designer's names of the fixture's icon (offered.icons[2]) and colour (offered.hues[3]) */
     const HUE_PL = { Blue: "Niebieski", Orange: "Pomarańczowy", Green: "Zielony", Magenta: "Magenta", Red: "Czerwony", Cyan: "Cyjan", Violet: "Fioletowy", Pink: "Różowy" };
-    const W = { en: { name: "Name (English)", icon: ICON === "sharp" ? "Sharp" : "?", hue: HUE.name, one: "1 scenario selected", two: "2 categories selected" },
-      pl: { name: "Nazwa (angielski)", icon: ICON === "sharp" ? "Krzyżyk" : "?", hue: HUE_PL[HUE.name] || "?", one: "Zaznaczone sytuacje: 1", two: "Zaznaczone kategorie: 2" } };
+    const W = { en: { icon: ICON === "sharp" ? "Sharp" : "?", hue: HUE.name, one: "1 scenario selected" },
+      pl: { icon: ICON === "sharp" ? "Krzyżyk" : "?", hue: HUE_PL[HUE.name] || "?", one: "Zaznaczone sytuacje: 1" } };
     for (const lang of ["en", "pl"]) {
       LANG = lang;
       const page = await boot(browser), s = {};
@@ -524,14 +523,8 @@ try {
         probe.style.color = "var(--dim)"; document.body.appendChild(probe); const dim = getComputedStyle(probe).color; probe.remove();
         return n ? { weight: getComputedStyle(n).fontWeight, color: getComputedStyle(n).color, dim } : null;
       }, ask1);
-      await section(page, "categories");
-      await click(page, '#main [data-id="' + moor + '"] .cbx'); await click(page, '#main [data-id="' + tide + '"] .cbx');
-      s.two = await page.evaluate(() => ((document.querySelector("#bulk:not([hidden]) > b") || {}).textContent || "").replace(/\u00a0/g, " "));
-      s.cells = await page.evaluate((id) => {
-        const head = Array.from(document.querySelectorAll("#main table tr:first-child th")).map((h) => h.textContent.trim());
-        const c = Array.from(document.querySelectorAll('#main tr[data-id="' + id + '"] td')).map((td) => td.textContent.trim());
-        return { head, c };
-      }, moor);
+      /* a category's editor opens from its row in Replies; its icon and colour are named there */
+      await section(page, "cards");
       await click(page, '#main [data-act="tw-open"][data-id="' + moor + '"]');
       s.tips = await page.evaluate((ic, hue) => {
         const w = document.querySelector('.edw[data-kind="category"]:not([hidden])');
@@ -541,20 +534,19 @@ try {
       seen[lang] = { s, errs: page.__errs };
       await page.close();
       const w = W[lang];
-      f[lang + ".count"] = s.one === w.one && s.two === w.two;
-      f[lang + ".head"] = s.cells.head[1] === w.name;
-      f[lang + ".icon"] = s.cells.c.indexOf(w.icon) >= 0 && !!s.tips.icon && s.tips.icon[0] === w.icon && s.tips.icon[1] === w.icon;
-      f[lang + ".hue"] = s.cells.c.indexOf(w.hue) >= 0 && !!s.tips.hue && s.tips.hue[0] === w.hue && s.tips.hue[1] === w.hue;
+      f[lang + ".count"] = s.one === w.one;
+      f[lang + ".icon"] = !!s.tips.icon && s.tips.icon[0] === w.icon && s.tips.icon[1] === w.icon;
+      f[lang + ".hue"] = !!s.tips.hue && s.tips.hue[0] === w.hue && s.tips.hue[1] === w.hue;
       f[lang + ".stand"] = !!s.stand && +s.stand.weight === 400 && s.stand.color === s.stand.dim;
       f[lang + ".clean"] = seen[lang].errs.length === 0;
     }
     LANG = "en";
-    check("ts10", held(f), "the designer's words: the bar counts what is ticked, Categories' first column is Name (English), an icon and a colour"
-      + " are named in the table and the editor's tooltips, in English and Polish; a clause standing for a missing name is regular and dim", { f, seen });
+    check("ts10", held(f), "the designer's words: the bar counts what is ticked, a category's icon and colour are named in its editor's tooltips,"
+      + " in English and Polish; a clause standing for a missing name is regular and dim", { f, seen });
   });
   await leg("ts11", async () => {
     const f = {}, seen = {};
-    for (const [sec, a, b] of [["cards", R[0], R[2]], ["intents", ask1, ask2], ["categories", moor, tide]]) {
+    for (const [sec, a, b] of [["cards", R[0], R[2]], ["intents", ask1, ask2]]) {
       const page = await boot(browser), s = {};
       if (sec !== "cards") await section(page, sec);
       const name = sec === "cards" ? titleOf : tagTitle;
@@ -569,12 +561,12 @@ try {
       s.own = await state(page);
       seen[sec] = { s, errs: page.__errs };
       await page.close();
-      f[sec] = s.none.chosen.join() === b && s.none.ticked.join() === b && !!s.head && s.head[0] === "mixed" && s.head[1] === true
+      f[sec] = s.none.chosen.join() === b && s.none.ticked.join() === b && (sec === "cards" ? !s.head : !!s.head && s.head[0] === "mixed" && s.head[1] === true)
         && s.other.chosen.slice().sort().join() === [a, b].sort().join() && s.other.ticked.slice().sort().join() === [a, b].sort().join()
         && s.own.chosen.join() === b && s.own.ticked.join() === b && seen[sec].errs.length === 0;
     }
-    check("ts11", held(f), "one selection, its tint and its ticks: a box adds its row, a plain click lets go of the rest, and the heading's box stands mixed, on Replies,"
-      + " Scenarios and Categories alike", { f, seen });
+    check("ts11", held(f), "one selection, its tint and its ticks: a box adds its row and a plain click lets go of the rest, on Replies and Scenarios alike;"
+      + " Scenarios' heading box stands mixed, and Replies' heading holds none", { f, seen });
   });
   await leg("ts12", async () => {
     const f = {}, seen = {};
@@ -589,27 +581,36 @@ try {
     const pressUndo = async (page) => { await page.evaluate(() => { const b = document.querySelector('#undo [data-act="card-undo"]'); if (b) b.click(); }); await sleep(700); await frames(page); };
     try {
       const page = await boot(browser);
-      await section(page, "categories");
-      for (const id of [slip, moor, buoy]) await click(page, '#main [data-id="' + id + '"] .cbx');
-      const n0 = await changesN();
-      await page.evaluate(() => { const b = document.querySelector('#bulk [data-act="tag-bulk-delete"]'); if (b) b.click(); });
-      await sleep(800); await frames(page);
-      seen.many = { tags: onDisk(), changes: (await changesN()) - n0, undo: await undoBar(page), st: await state(page),
-        said: await page.evaluate(() => Array.from(document.querySelectorAll("#main .dashed")).map((e) => e.textContent.trim()).join(" | ")),
+      /* a category still in use, deleted from its row's menu: refused, nothing written, the sentence under its row, and one press
+         selects the replies that hold it */
+      const n0 = await changesN(), tags0 = onDisk().join();
+      await click(page, '#main tr.cat[data-id="' + moor + '"] td.cn-c', { button: "right", dx: 60 });
+      await pressMenu(page, "Delete");
+      seen.used = { tags: onDisk().join() === tags0, changes: (await changesN()) - n0,
+        said: await page.evaluate((id) => { const r = document.querySelector('#main tr.rw-refused[data-cat="' + id + '"] .dashed'); return r ? r.textContent.trim() : ""; }, moor),
+        under: await page.evaluate((id) => { const r = document.querySelector('#main tr.rw-refused[data-cat="' + id + '"]'), p = r && r.previousElementSibling;
+          return !!p && p.getAttribute("data-id") === id; }, moor),
         cover: await page.evaluate(() => !document.querySelector("#scrim").hidden) };
-      f.many = seen.many.tags.indexOf(slip) < 0 && seen.many.tags.indexOf(buoy) < 0 && seen.many.tags.indexOf(moor) >= 0 && seen.many.changes === 1 && !seen.many.cover;
-      f.kept = seen.many.st.ticked.join() === moor && seen.many.said === "Not deleted, because replies still use them: Moorings.";
-      f.manyUndo = !!seen.many.undo && seen.many.undo.said === "Categories deleted: 2" && seen.many.undo.undo;
-      await pressUndo(page);
-      seen.back = { tags: onDisk(), rows: await painted(page, "#main tr.tag-row") };
-      f.back = seen.back.tags.indexOf(slip) >= 0 && seen.back.tags.indexOf(buoy) >= 0 && seen.back.rows.indexOf(slip) >= 0 && seen.back.rows.indexOf(buoy) >= 0;
-      /* one alone, from its row's own Delete: the same one change and its Undo */
-      await click(page, '#main tr[data-id="' + buoy + '"] [data-act="tag-del"]');
+      f.used = seen.used.tags && seen.used.changes === 0 && seen.used.said.length > 10 && seen.used.said.indexOf("{") < 0 && seen.used.under && !seen.used.cover;
+      await click(page, '#main tr.rw-refused [data-act="cat-refused-select"]');
+      seen.picked = await state(page);
+      const inMoor = JSON.parse(fs.readFileSync(path.join(dir, "draft.json"), "utf8")).cards.filter((c) => c.shelf === moor && !c.retired).map((c) => c.id);
+      f.picked = inMoor.length > 0 && seen.picked.ticked.slice().sort().join() === inMoor.sort().join();
+      /* an empty category deleted from its menu: one change, no question, and its Undo; every category's row holds the same two
+         buttons, an empty one's too, so none moves */
+      await page.evaluate(() => { const b = document.querySelector('#bulk [data-act="bulk-untick"]'); if (b) b.click(); }); await sleep(200);
+      const n1 = await changesN();
+      seen.acts = await page.evaluate(() => Array.from(new Set(Array.from(document.querySelectorAll("#main tr.cat td.r-acts"))
+        .map((td) => Array.from(td.querySelectorAll("[data-act]")).map((b) => b.getAttribute("data-act")).join()))));
+      await click(page, '#main tr.cat[data-id="' + buoy + '"] td.cn-c', { button: "right", dx: 60 });
+      await pressMenu(page, "Delete");
       await sleep(400);
-      seen.one = { tags: onDisk(), undo: await undoBar(page) };
-      f.one = seen.one.tags.indexOf(buoy) < 0 && !!seen.one.undo && seen.one.undo.said === "Categories deleted: 1";
+      seen.one = { tags: onDisk(), changes: (await changesN()) - n1, undo: await undoBar(page), cover: await page.evaluate(() => !document.querySelector("#scrim").hidden) };
+      f.one = seen.acts.join("|") === "cat-add,tw-open" && seen.one.tags.indexOf(buoy) < 0 && seen.one.changes === 1 && !seen.one.cover
+        && !!seen.one.undo && seen.one.undo.said === "Deleted the category “Buoys”." && seen.one.undo.undo;
       await pressUndo(page);
-      f.oneBack = onDisk().indexOf(buoy) >= 0;
+      seen.back = { tags: onDisk(), rows: await painted(page, "#main tr.cat") };
+      f.oneBack = seen.back.tags.indexOf(buoy) >= 0 && seen.back.rows.indexOf(buoy) >= 0;
       await section(page, "intents");
       await click(page, '#main tr[data-id="' + ask3 + '"] [data-act="tag-del"]');
       await sleep(400);
@@ -621,14 +622,18 @@ try {
     } finally {
       for (const id of [slip, buoy, ask3]) { try { await S.deleteTag(dir, id); } catch (e) { /* already gone */ } }
     }
-    check("ts12", held(f), "several categories deleted from the bar are one change with no question and one Undo, the one replies still use stays"
-      + " ticked and named; one deleted from its row, a category or a scenario, is the same one change with its Undo", { f, seen });
+    check("ts12", held(f), "a category replies still use, deleted from its row's menu in Replies, is refused with nothing written, the sentence under its row,"
+      + " and Select these replies ticks them; an empty category deleted from its menu is one change with no question and its Undo, and every"
+      + " category's row holds the same two buttons; a scenario"
+      + " deleted from its row is the same one change with its Undo", { f, seen });
   });
   await leg("ts13", async () => {
     const f = {}, seen = {};
-    for (const [sec, a, b, kind, name] of [["intents", ask1, ask2, "intent", "asking about the fees"], ["categories", moor, tide, "category", "Tides"]]) {
+    /* a category's row stands in Replies; folded, a category walks to the next */
+    for (const [sec, a, b, kind, name] of [["intents", ask1, ask2, "intent", "asking about the fees"], ["cards", moor, tide, "category", "Tides"]]) {
       const page = await boot(browser), s = {};
       await section(page, sec);
+      if (sec === "cards") await act(page, "reg-fold-all");
       await click(page, '#main [data-act="tw-open"][data-id="' + a + '"]');
       s.pencil = (await state(page)).tagWins.length;
       await closeAll(page);
@@ -649,7 +654,7 @@ try {
       f[sec] = s.pencil === 1 && s.f2.first && s.f2.kind === kind && s.f2.text === name && s.enter.chosen.join() === b && s.enter.tagWins.length === 1
         && seen[sec].errs.length === 0;
     }
-    check("ts13", held(f), "Scenarios and Categories: the row's pencil opens its editor; F2 opens it with the hand in the name; Enter on a row walked to"
+    check("ts13", held(f), "Scenarios, and the categories in Replies: the row's pencil opens its editor; F2 opens it with the hand in the name; Enter on a row walked to"
       + " opens it", { f, seen });
   });
   await leg("ts14", async () => {
@@ -666,7 +671,7 @@ try {
     const last = order[order.length - 1];
     const prev = order[order.length - 2];
     f.keys = seen.up.focus === prev && seen.up.chosen.join() === prev && seen.end.focus === last && seen.end.chosen.join() === last && seen.past.focus === last && seen.past.chosen.join() === last
-      && seen.home.focus === order[0] && seen.home.chosen.join() === order[0] && seen.above.focus === order[0] && seen.above.chosen.join() === order[0];
+      && seen.home.focus === moor && seen.home.chosen.join() === moor && seen.above.focus === moor && seen.above.chosen.join() === moor;
     /* a right click on a row not chosen chooses it alone */
     await click(page, titleOf(order[0])); await click(page, titleOf(order[1]), { mod: "Control" });
     await click(page, titleOf(order[3]), { button: "right" }); await sleep(150);
@@ -696,12 +701,11 @@ try {
     f.clean = page.__errs.length === 0;
     seen.errs = page.__errs;
     await page.close();
-    /* Shift in Scenarios and Categories */
+    /* Shift in Scenarios */
     const ask3 = (await S.addTag(dir, "request", { en: "asking about the weather", pl: "pytaniem o pogodę" })).tag.id;
-    const slip = (await S.addTag(dir, "shelf", { en: "Slipway", pl: "Pochylnia" })).tag.id;
     try {
       const p2 = await boot(browser);
-      for (const [sec, a, z, mid] of [["intents", ask1, ask3, ask2], ["categories", moor, slip, tide]]) {
+      for (const [sec, a, z, mid] of [["intents", ask1, ask3, ask2]]) {
         await section(p2, sec);
         await click(p2, tagTitle(a)); await click(p2, tagTitle(z), { mod: "Shift" });
         seen[sec] = await state(p2);
@@ -710,10 +714,10 @@ try {
       f.clean2 = p2.__errs.length === 0;
       await p2.close();
     } finally {
-      for (const id of [ask3, slip]) { try { await S.deleteTag(dir, id); } catch (e) { /* already gone */ } }
+      for (const id of [ask3]) { try { await S.deleteTag(dir, id); } catch (e) { /* already gone */ } }
     }
-    check("ts14", held(f), "Home, End and the list's edges walk and choose; a right click on a row not chosen chooses it alone; Shift chooses the"
-      + " rows shown, never one a search hides, and they stay marked when the search goes; Shift chooses a range in Scenarios and Categories", { f, seen });
+    check("ts14", held(f), "Home, End and the list's edges walk and choose, Home holding the first category; a right click on a row not chosen chooses it alone;"
+      + " Shift chooses the rows shown, never one a search hides, and they stay marked when the search goes; Shift chooses a range in Scenarios", { f, seen });
   });
   await leg("ts15", async () => {
     const f = {}, seen = {};

@@ -1202,7 +1202,8 @@ LEGS.ls23 = async () => {
 LEGS.ls24 = async () => {
   const sh = await twoLicences("ls24", [409, { ok: false, reason: "coadmin" }]);
   try {
-    const r = await sh.ask("studio:licence-person-remove", "d".repeat(64), LIC_B);
+    /* Remove from licence on the Administration page: one part of studio:licence-people-act on the licence shown. */
+    const r = await sh.ask("studio:licence-people-act", "remove", ["d".repeat(64)], LIC_B);
     check(!!r && r.error === "This person has become a co-administrator, so they were not removed. Take away their co-administrator role first; the owner or any co-administrator can.",
       "ls24a a Remove from the licence refused \"coadmin\" says the person is a co-administrator and who removes that role first: " + JSON.stringify(r && r.error));
   } finally { sh.done(); }

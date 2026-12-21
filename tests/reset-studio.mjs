@@ -37,7 +37,7 @@
  *   rs19 the Maintenance tab asks for its facts once and settles on an error where the shell has no such verb or answers
  *        nothing, rather than asking again until the stack or the loop runs out
  *   rs13 plants: plant:uninstaller-update-guard,
- *        plant:reset-keep-team-revs, plant:reset-marker-kept-on-fail,
+ *        plant:reset-keep-team-revs, plant:reset-keep-handup, plant:reset-marker-kept-on-fail,
  *        plant:login-own-name, plant:login-strays, plant:work-swept, plant:temp-swept, plant:paste-gone, plant:brought-gone, plant:temp-aged
  *
  * Node only, no window, no Electron. Exit 0 when all checks pass, 1 when any fails.
@@ -403,6 +403,9 @@ async function main() {
         "lead-copy.json": JSON.stringify({ keys: "sealed" }),
         "Local State": JSON.stringify({ os_crypt: { encrypted_key: "stand-in" } }),
         [path.join("relay", "runner.json")]: JSON.stringify({ state: "running" }),
+        /* A catalog a move's newer hand-up left, perhaps its only copy, and the book whose line offers it. */
+        "moves.json": JSON.stringify({ ["6b".repeat(16)]: { kind: "in" } }),
+        [path.join("handup-kept", "6b".repeat(16), "Quay notes.ec")]: "a kept catalog",
       };
       for (const [rel, content] of Object.entries(keptFiles)) {
         fs.mkdirSync(path.dirname(path.join(ud, rel)), { recursive: true });
@@ -478,7 +481,7 @@ async function main() {
           }
         }
         check(allKeptIdentical,
-          "rs5b each licence file, the signing key with its backups, the teams with their keys, revision floors, Local State and relay/ are byte-identical");
+          "rs5b each licence file, the signing key with its backups, the teams with their keys, revision floors, Local State, relay/ and a move's kept catalog with its book are byte-identical");
 
         let allDeletedGone = true;
         for (const rel of Object.keys(deletedFiles)) {
@@ -822,6 +825,7 @@ async function main() {
                 line: '  ${If} ${isUpdated} /* plant:uninstaller-update-guard */' },
               { mark: "reset-keep-team-revs", leg: "rs5", rel: "shell/main.js",
                 line: '  if (name === "not-team-revs.json") return true; /* plant:reset-keep-team-revs */' },
+              { mark: "reset-keep-handup", leg: "rs5", rel: "shell/main.js", line: "  void name;" },
               { mark: "reset-marker-kept-on-fail", leg: "rs12", rel: "shell/main.js",
                 line: '  let canUnlink = true; /* plant:reset-marker-kept-on-fail */' },
               { mark: "login-own-name", leg: "rs16", rel: "shell/main.js",

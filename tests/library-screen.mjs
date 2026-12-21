@@ -392,7 +392,7 @@ async function main() {
     });
     check(cells.harbour && cells.harbour.Draft === "as published" && cells.harbour.Findings === "none"
       && cells.harbour.Published === "rev 4" && cells.harbour.Reaches === "North quay"
-      && cells.harbour.Languages === "EN, PL" && /ago|today|day/.test(cells.harbour["Last edited"] || "")
+      && cells.harbour.Languages === "EN, PL" && /^\d{1,2}\s[^\s\d]{3}(\s\d{4})?$/.test(cells.harbour["Last edited"] || "")
       && cells.quay && cells.quay.Draft === "edits not published: 3" && cells.quay.Findings === "2 findings"
       && cells.pier && cells.pier.Published === "not yet" && cells.pier.Reaches === "nobody yet"
       && cells.bollards && cells.bollards.Findings === "5 findings",

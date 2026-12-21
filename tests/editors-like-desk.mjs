@@ -395,9 +395,9 @@ async function openReply(page, id) {
   await sleep(250); await frames(page);
   return "#" + (await page.evaluate((x) => document.querySelector('.edw[data-card="' + x + '"]').id, id));
 }
-/** A scenario's or category's window open from its section's row. */
+/** A scenario's or category's window open from its row's pencil: a scenario's on Scenarios, a category's in Replies. */
 async function openTag(page, section, id) {
-  await press(page, '#rail [data-act="section"][data-v="' + section + '"]');
+  await press(page, '#rail [data-act="section"][data-v="' + (section === "categories" ? "cards" : section) + '"]');
   await page.waitForFunction((x) => !!document.querySelector('#main [data-act="tw-open"][data-id="' + x + '"]'), { timeout: 8000 }, id);
   await press(page, '#main [data-act="tw-open"][data-id="' + id + '"]');
   const kind = section === "categories" ? "category" : "intent";

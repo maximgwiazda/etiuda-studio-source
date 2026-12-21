@@ -35,15 +35,19 @@
  *   so20 the bar under the band is as high at the door as over the program
  *   so21 an Overview's answer that comes late paints nothing over the door of a Studio stopped for another reason
  *   so22 a close held by a refusal whose sentence a change of screen cleared says it again; the next close goes
- *   so23 another account signed in at the door over the first person's unsaved editor: the question comes there, in English and Polish;
- *        Cancel tells the shell to stay and leaves the door up, and the first person back is asked nothing and finds the editor as it was
- *   so24 Restart tells the shell to go, once, and the editors are dropped; an editor changed after the question was drawn is asked about again
- *   so25 the same question on a managed computer whose sign-in was ended, for the next person
+ *   so23 another account signed in at the door over the first person's unsaved editor: nothing is asked and the shell is told nothing; the
+ *        page hands the shell the editor's typing (STUDIO_HOLD.aside), the next account's start finds no editor, and the first person's start
+ *        given that typing back (host editorsAside) finds the editor on that reply with the typing in it, unsaved
+ *   so24 a switch the shell held while nothing waits on the page goes on at once: no question over the editor, the shell told once, no editor dropped
+ *   so25 the same on a managed computer whose sign-in was ended, for the next person: nothing asked, the typing handed over
  *   so26 an editor changed after Sign out's question was confirmed, while what waits is sent, is asked about again and the shell is not asked
  *   so27 Quick facts the disk refuses while a switch waits, by the shell's own switchGoes and by Restart over an unsaved editor: no restart,
- *        the text and the editor still there, the refusal said in the question; the next press on Restart goes ahead. A save that does not answer holds it too: the switch goes by
- *        itself once that save lands, unless an editor was typed in and
- *        nobody pressed Restart over it, and Restart does not wait for it; with no page left there is nothing to wait for
+ *        the text and the editor still there, the refusal said in the question, Cancel the shell's "stay"; the next press on Restart goes
+ *        ahead. A save that does not answer holds it too: the switch goes by itself once that save lands, an editor typed in or not, and
+ *        Restart does not wait for it; the shell keeps the editors' typing the page hands it before it restarts, and where the page does not
+ *        hand it over the switch waits; with no page left there is nothing to wait for
+ *   so28 typing handed back where one catalog's folder is gone: the rest comes back, the page tells the shell what is still due by its place in
+ *        the list, and a start after a quit is handed that typing again, the rest not twice
  *   soE  no page error
  *   so0  every leg ran
  *
@@ -113,7 +117,7 @@ const STOPPED = Object.assign({}, IN, { works: false, licence: { status: "trial-
 const wire = (p) => Promise.resolve(p).then((v) => JSON.parse(J(Object.assign({ error: null }, v))))
   .catch((e) => ({ error: e && e.message ? e.message : String(e), said: (e && e.said) || null, disk: !!(e && e.disk) }));
 /* what a leg sets: the licence read, what a sign-out answers, the language, a disk that refuses a card, an answer held back */
-let LIC = IN, INS = () => IN, OUTS = () => OUT, LANG = "en", REFUSED = false, NOFACTS = false, HELD = null, LISTED = [];
+let LIC = IN, INS = () => IN, OUTS = () => OUT, LANG = "en", REFUSED = false, NOFACTS = false, HELD = null, LISTED = [], ASIDE = null;
 const NO_SAVE = "This reply was refused by the program.";
 const CALLS = [];
 const called = (v) => CALLS.filter((c) => c.split(":")[0] === v);
@@ -127,10 +131,12 @@ const handlers = {
   },
   tabs: async () => [],
   host: async () => ({ version: "0.1.0", theme: "light", lang: LANG, signIn: OFFER, providers: OFFER, tour: { offered: true, taken: true },
-    langs: { builtIn: ["en", "pl"], endonyms: { en: "English", pl: "Polski" } }, tabs: { open: [{ dir, name: "Harbour" }], on: dir } }),
+    langs: { builtIn: ["en", "pl"], endonyms: { en: "English", pl: "Polski" } }, tabs: { open: [{ dir, name: "Harbour" }], on: dir }, editorsAside: ASIDE }),
   licence: async () => LIC,
   licenceSignIn: async () => { LIC = INS(); return LIC; },
-  accountSwitch: async (how) => { if (how === "stay") LIC = Object.assign({}, LIC, { switching: null, restarts: undefined }); return how === "go" ? Object.assign({}, LIC, { went: !!LIC.switching }) : LIC; },
+  accountSwitch: async (how) => { if (how === "stay") LIC = Object.assign({}, LIC, { switching: null, restarts: undefined }); return how === "go" || how === "now" ? Object.assign({}, LIC, { went: !!LIC.switching }) : LIC; },
+  /* the shell keeps of what it handed only the places the page says are still due (shell/main.js studio:editors-aside) */
+  editorsAside: async (due) => { if (Array.isArray(due) && ASIDE) { ASIDE = ASIDE.filter((_x, i) => due.indexOf(i) >= 0); if (!ASIDE.length) ASIDE = null; } return { kept: ASIDE ? ASIDE.length : 0 }; },
   licenceSignOut: async (how) => { const r = OUTS(how); LIC = Object.assign({}, r); delete LIC.signOut; return r; },
   teams: async () => ({ ok: true, teams: [] }), proposals: async () => [], aiDrafts: async () => [], aiSettings: async () => ({}),
   tour: async () => ({ offered: true, taken: true }), seatNames: async () => [], lintProject: async () => [], shortcuts: async () => ({}),
@@ -144,8 +150,8 @@ const titleNow = (id) => JSON.parse(fs.readFileSync(path.join(dir, "draft.json")
 
 /* ---- a page: the catalog open on Replies, somebody signed in ----------------------------------------------------------------------- */
 const errs = [];
-async function boot(browser, lang) {
-  LANG = lang || "en"; LIC = IN; INS = () => IN; OUTS = () => OUT; REFUSED = false; NOFACTS = false; HELD = null; LISTED = [];
+async function boot(browser, lang, aside) {
+  LANG = lang || "en"; ASIDE = aside || null; LIC = IN; INS = () => IN; OUTS = () => OUT; REFUSED = false; NOFACTS = false; HELD = null; LISTED = [];
   const page = await browser.newPage();
   page.on("pageerror", (e) => errs.push(String(e.stack || e.message).split("\n").slice(0, 6).join(" / ")));
   await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]);
@@ -560,39 +566,37 @@ const atDoorSignIn = async (page) => { await tap(page, '.si-door [data-act="lic-
 const switchWords = async (page) => ({ h: flat(await T(page, "Restart Studio to use another account?")), p: flat(await T(page, "Unsaved changes in “{TITLE}” will be lost.", { TITLE: "Berth ready" })),
   acts: ["cover-close=" + await T(page, "Cancel"), "studio-close-go=" + await T(page, "Restart")] });
 const asksSwitch = (ask, w) => !!ask && flat(ask.h) === w.h && flat(ask.p) === w.p && J(ask.acts.map(flat)) === J(w.acts.map(flat)) && ask.focus === "cover-close";
+/* What the page hands the shell as Studio restarts for another account: every unsaved editor's typing, by its catalog. */
+const asideNow = (page) => page.evaluate(() => (window.STUDIO_HOLD && window.STUDIO_HOLD.aside ? window.STUDIO_HOLD.aside() : null));
+/* The next account's start, and the first person's start with the typing handed back: the editor each finds. */
+async function aftersOf(aside) {
+  const forB = await boot(browser), none = await editorNow(forB, c1);
+  await forB.close();
+  const forA = await boot(browser, "en", aside);
+  await forA.waitForFunction((x) => !!document.querySelector('.edw[data-card="' + x + '"]:not([hidden])'), { timeout: 5000 }, c1).catch(() => {});
+  await settle(forA, 300);
+  const ed = await editorNow(forA, c1);
+  await forA.close();
+  return { none, ed };
+}
 leg("so23", async (id) => {
-  const bad = {};
-  for (const lang of ["en", "pl"]) {
-    const page = await boot(browser, lang);
-    await editorOpen(page, c1, "Berth held");
-    LIC = ENDED("ended"); await heard(page, "onLicenceChanged"); await atDoor(page); await settle(page);
-    INS = OTHER; await atDoorSignIn(page);
-    const ask = await cover(page), words = await switchWords(page);
-    await tap(page, "#scStay"); await settle(page, 300);
-    const gone = await cover(page), b = await beside(page), told = called("accountSwitch");
-    INS = () => IN; await signIn(page);
-    const none = await cover(page);
-    await toCatalog(page);
-    const ed = await editorNow(page, c1);
-    if (!asksSwitch(ask, words) || (lang === "pl" && (words.h !== "Uruchomić Studio ponownie, aby użyć innego konta?" || flat(words.acts[1]) !== "studio-close-go=Uruchom ponownie"))
-      || gone || b.length || J(told) !== J(['accountSwitch:"stay"']) || none || !ed || ed.title !== "Berth held" || !ed.dirty) bad[lang] = { ask, words, gone, b, told, none, ed };
-    await page.close();
-  }
-  check(id, !Object.keys(bad).length, "another account at the door over the first person's editor is asked about there; Cancel keeps the door and the work, and the first person back is asked nothing", bad);
+  const page = await boot(browser);
+  await editorOpen(page, c1, "Berth held");
+  LIC = ENDED("ended"); await heard(page, "onLicenceChanged"); await atDoor(page); await settle(page);
+  INS = OTHER; await atDoorSignIn(page);
+  const ask = await cover(page), told = called("accountSwitch"), aside = await asideNow(page);
+  await page.close();
+  const { none, ed } = await aftersOf(aside);
+  check(id, !ask && !told.length && Array.isArray(aside) && J(aside).indexOf("Berth held") >= 0 && !none && !!ed && ed.title === "Berth held" && ed.dirty && ed.seen,
+    "another account at the door over the first person's editor asks nothing; the typing goes to the shell, the next account finds no editor, and the first person back finds it as it was", { ask, told, aside: J(aside).slice(0, 200), none, ed });
 });
 leg("so24", async (id) => {
   const page = await boot(browser);
   await editorOpen(page, c1, "Berth held");
-  LIC = OTHER(); await heard(page, "onLicenceChanged"); await settle(page, 400);
-  const ask = await cover(page), words = await switchWords(page);
-  await page.evaluate((x) => { const f = document.querySelector('.edw[data-card="' + x + '"] input.field[data-f="title"][data-l="en"]'); f.value = "Berth again"; f.dispatchEvent(new Event("input", { bubbles: true })); }, c1);
-  await tap(page, '#dlg [data-act="studio-close-go"]'); await settle(page, 300);
-  const again = await cover(page), first = called("accountSwitch").length, kept = await editorNow(page, c1);
-  await tap(page, '#dlg [data-act="studio-close-go"]'); await settle(page, 400);
-  const told = called("accountSwitch"), saved = called("editorsUnsaved").pop(), ed = await editorNow(page, c1), closed = CALLS.filter((c) => /^close/.test(c));
-  check(id, asksSwitch(ask, words) && asksSwitch(again, words) && first === 0 && kept && kept.title === "Berth again" && J(told) === J(['accountSwitch:"go"'])
-    && saved === "editorsUnsaved:false" && !(ed && ed.dirty) && !closed.length && !(await cover(page)),
-    "Restart drops the editors and tells the shell to go, once; one changed after the question was drawn is asked about again", { ask, again, first, kept, told, saved, ed, closed });
+  LIC = Object.assign({}, LIC, { switching: "refused", restarts: true }); await heard(page, "onLicenceChanged"); await settle(page, 600);
+  const ask = await cover(page), told = called("accountSwitch"), unsaved = called("editorsUnsaved").pop(), ed = await editorNow(page, c1);
+  check(id, !ask && J(told) === J(['accountSwitch:"go"']) && unsaved !== "editorsUnsaved:false" && !!ed && ed.title === "Berth held" && ed.dirty,
+    "a switch the shell held while nothing waits on the page goes on at once: no question over the editor, the shell told once, and no editor dropped", { ask, told, unsaved, ed });
   await page.close();
 });
 leg("so25", async (id) => {
@@ -601,11 +605,28 @@ leg("so25", async (id) => {
   await editorOpen(page, c1, "Berth held");
   LIC = Object.assign(ENDED("role"), managed); await heard(page, "onLicenceChanged"); await atDoor(page); await settle(page);
   INS = OTHER; await atDoorSignIn(page);
-  const ask = await cover(page), words = await switchWords(page);
-  await tap(page, '#dlg [data-act="studio-close-go"]'); await settle(page, 400);
-  const told = called("accountSwitch");
-  check(id, asksSwitch(ask, words) && J(told) === J(['accountSwitch:"go"']), "a managed computer's next person is asked about the last one's unsaved editors the same way", { ask, words, told });
+  const ask = await cover(page), told = called("accountSwitch"), aside = await asideNow(page);
+  check(id, !ask && !told.length && Array.isArray(aside) && J(aside).indexOf("Berth held") >= 0, "a managed computer's next person is asked nothing, and the last one's typing goes to the shell the same way", { ask, told, aside });
   await page.close();
+});
+leg("so28", async (id) => {
+  const first = await boot(browser);
+  await editorOpen(first, c1, "Berth held");
+  const mine = await asideNow(first);
+  await first.close();
+  const gone = path.join(root, "Gone catalog"), here = (mine || [])[0] || null;
+  const handed = here ? [{ dir: gone, w: JSON.parse(J(here.w).replace(/Berth held/g, "Gone typed")) }, here] : null;
+  const a = await boot(browser, "en", handed);
+  await a.waitForFunction((x) => !!document.querySelector('.edw[data-card="' + x + '"]:not([hidden])'), { timeout: 5000 }, c1).catch(() => {});
+  for (let i = 0; i < 30 && J(ASIDE).indexOf("Berth held") >= 0; i++) await sleep(100);
+  const ed = await editorNow(a, c1), kept = J(ASIDE);
+  await a.close();
+  const b = await boot(browser, "en", ASIDE);
+  await settle(b, 600);
+  const again = await editorNow(b, c1), still = J(ASIDE);
+  await b.close();
+  check(id, !!handed && !!ed && ed.title === "Berth held" && ed.dirty && kept.indexOf("Gone typed") >= 0 && kept.indexOf("Berth held") < 0 && !again && still.indexOf("Gone typed") >= 0,
+    "typing whose catalog's folder is gone stays with the shell through a quit and is handed over again; the rest comes back once", { ed, kept: kept.slice(0, 120), again, still: still.slice(0, 120) });
 });
 leg("so26", async (id) => {
   const page = await boot(browser);
@@ -629,11 +650,15 @@ leg("so27", async (id) => {
   const asked = (page) => page.evaluate(() => { const d = document.querySelector("#scrim:not([hidden]) #dlg"); return d ? { h: (d.querySelector("h2") || {}).textContent, said: (d.querySelector("[data-err]") || {}).textContent || "" } : null; });
   const restart = async (page) => { await tap(page, '#dlg [data-act="studio-close-go"]'); await settle(page, 600); };
   const SLOW = "Some changes are still being saved, and Studio restarts by itself once they are. Clicking Restart does not wait, and changes not yet saved will be lost.";
+  /* The shell's switch over a page: `out.unsaved` is the page's word that an editor holds changes, `out.store` the store the shell writes. */
   const shellOver = (run, out, ms) => {
-    const win = { isDestroyed: () => false, etiudaEditorsUnsaved: false, webContents: { executeJavaScript: run } };
-    return new Function("theWindow", "relaunchAfterReset", "licenceSignal", "HIDE_WAIT_MS", "let verbsRunning = 0;\n" + part("async function askPage(", "const HIDE_WAIT_MS") + part("async function pageFlushed(", "function goAway(")
-      + part("let accountSwitch = null;", "/* A switch not made is dropped") + "accountSwitch = { home: \"\", landed: true }; return { goes: switchGoes, held: switchHeld };")(win, () => { out.exits++; }, () => { out.signals++; }, ms);
+    const win = { isDestroyed: () => false, get etiudaEditorsUnsaved() { return !!out.unsaved; }, webContents: { executeJavaScript: run } };
+    out.store = out.store || {};
+    return new Function("theWindow", "relaunchAfterReset", "licenceSignal", "HIDE_WAIT_MS", "readStore", "writeStore", "let verbsRunning = 0;\n" + part("async function askPage(", "const HIDE_WAIT_MS") + part("async function pageFlushed(", "function goAway(")
+      + part("let accountSwitch = null;", "/* A switch not made is dropped") + "accountSwitch = { home: \"\", landed: true }; return { goes: switchGoes, held: switchHeld };")(win, () => { out.exits++; }, () => { out.signals++; }, ms,
+      () => JSON.parse(J(out.store)), (v) => { out.store = JSON.parse(J(v)); return true; });
   };
+  const typedKept = (out) => J(out.store.editorsAside || null).indexOf("Berth held") >= 0;
   {
     const page = await boot(browser), out = { exits: 0, signals: 0 }, shell = shellOver((src) => page.evaluate(src), out, 15000);
     await factsTyped(page);
@@ -649,24 +674,27 @@ leg("so27", async (id) => {
     await page.close();
   }
   {
+    /* The shell's flush refused (`refused`) over an editor: the question says the refusal and names no editor as lost. */
     const page = await boot(browser);
     await editorOpen(page, c1, "Berth held");
     await factsTyped(page); await settle(page, 600);
-    LIC = OTHER(); await heard(page, "onLicenceChanged"); await settle(page, 400);
-    await restart(page);
-    const ask = await asked(page), first = called("accountSwitch").length, unsaved = called("editorsUnsaved").pop();
+    const lost = flat(await T(page, "Unsaved changes in “{TITLE}” will be lost.", { TITLE: "Berth held" }));
+    LIC = Object.assign({}, LIC, { switching: "refused", restarts: true }); await heard(page, "onLicenceChanged"); await settle(page, 400);
+    const ask = await asked(page), all = flat(await page.evaluate(() => (document.querySelector("#scrim:not([hidden]) #dlg") || {}).textContent || ""));
+    const first = called("accountSwitch").length, unsaved = called("editorsUnsaved").pop();
     await tap(page, "#scStay"); await settle(page, 300);
     const kept = await factsNow(page);
-    LIC = OTHER(); await heard(page, "onLicenceChanged"); await settle(page, 400);
-    await restart(page); await restart(page);
-    const told = called("accountSwitch");
-    if (!ask || ask.said.length < 20 || first !== 0 || unsaved !== "editorsUnsaved:true" || kept !== "Pump closes at nine" || J(told) !== J(['accountSwitch:"stay"', 'accountSwitch:"go"'])) bad.page = { ask, first, unsaved, kept, told };
+    LIC = Object.assign({}, LIC, { switching: "refused", restarts: true }); await heard(page, "onLicenceChanged"); await settle(page, 400);
+    await restart(page);
+    const told = called("accountSwitch"), after = called("editorsUnsaved").pop();
+    if (!ask || ask.said.length < 20 || all.indexOf(lost) >= 0 || first !== 0 || unsaved !== "editorsUnsaved:true" || kept !== "Pump closes at nine"
+      || J(told) !== J(['accountSwitch:"stay"', 'accountSwitch:"go"']) || after === "editorsUnsaved:false") bad.page = { ask, all, first, unsaved, kept, told, after };
     await page.close();
   }
   /* A save that has not answered, pressed over and left to land. Last, as what lands stays in the catalog. */
   for (const how of ["pressed", "landed", "typed"]) {
     const press = how === "pressed", typed = how === "typed";
-    const page = await boot(browser), out = { exits: 0, signals: 0 }, shell = shellOver((src) => page.evaluate(src), out, 1500);
+    const page = await boot(browser), out = { exits: 0, signals: 0, unsaved: typed }, shell = shellOver((src) => page.evaluate(src), out, 1500);
     let lands; const stuck = new Promise((r) => { lands = r; });
     if (typed) await editorOpen(page, c1, "Berth held");
     await factsTyped(page, stuck);
@@ -676,14 +704,25 @@ leg("so27", async (id) => {
     const ask = await asked(page), words = await T(page, SLOW), early = called("accountSwitch").length;
     if (press) await restart(page); else { lands(); await settle(page, 900); }
     const told = called("accountSwitch"), left = await asked(page), unsaved = called("editorsUnsaved").pop();
-    if (first.exits !== 0 || first.signals !== 1 || !first.switching || !ask || ask.said !== words || early !== 0 || J(told) !== J(typed ? [] : ['accountSwitch:"' + (press ? "now" : "go") + '"'])
-      || (typed && (!left || left.said !== "" || unsaved !== "editorsUnsaved:true"))) bad[how] = { first, ask, early, told, left, unsaved };
+    await shell.goes(true);
+    if (first.exits !== 0 || first.signals !== 1 || !first.switching || !ask || ask.said !== words || early !== 0 || J(told) !== J(['accountSwitch:"' + (press ? "now" : "go") + '"'])
+      || left || out.exits !== 1 || typedKept(out) !== typed || (typed && unsaved === "editorsUnsaved:false")) bad[how] = { first, ask, early, told, left, unsaved, exits: out.exits, store: J(out.store).slice(0, 160) };
     await page.close(); lands();
+  }
+  /* A page that does not hand its editors' typing over holds the switch, as a refused save does. */
+  {
+    const page = await boot(browser), out = { exits: 0, signals: 0, unsaved: true };
+    await editorOpen(page, c1, "Berth held");
+    const shell = shellOver((src) => (/\.aside\b/.test(src) ? Promise.resolve("no") : page.evaluate(src)), out, 1500);
+    await shell.goes();
+    if (out.exits !== 0 || out.signals !== 1 || shell.held() !== "refused" || typedKept(out)) bad.handover = { exits: out.exits, signals: out.signals, held: shell.held() };
+    await page.close();
   }
   const gone = { exits: 0, signals: 0 };
   await shellOver(() => Promise.reject(new Error("gone")), gone, 1500).goes();
   if (gone.exits !== 1) bad.gone = gone;
-  check(id, !Object.keys(bad).length, "Quick facts the disk refuses hold a waiting switch once: no restart, the text and the editor still there, the refusal in the question; the next Restart goes ahead", bad);
+  check(id, !Object.keys(bad).length, "Quick facts the disk refuses hold a waiting switch once: no restart, the text and the editor still there, the refusal in the question; the next Restart goes ahead; "
+    + "the editors' typing goes to the shell's store before it restarts, and a page that does not hand it over holds the switch", bad);
 });
 
 let ran = 0;
@@ -719,12 +758,15 @@ const PLANTS = [
   { mark: "so-refused-holds", leg: "so10", line: "      const holds = false && gone;" },
   { mark: "so-refusal-holds", leg: "so16", line: "      const refused = false;" },
   { mark: "so-refusal-said", leg: "so16", line: "        void refusalAgain;" },
-  { mark: "sw-ask", leg: "so23", rel: "ui/app.js", line: "" },
-  { mark: "sw-stay-told", leg: "so23", rel: "ui/app.js", line: "" },
-  { mark: "sw-ask-again", leg: "so24", rel: "ui/app.js", line: "" },
+  { mark: "sw-ask", leg: "so27", rel: "ui/app.js", line: "" },
+  { mark: "sw-stay-told", leg: "so27", rel: "ui/app.js", line: "" },
+  { mark: "sw-names-none", leg: "so27", rel: "ui/app.js", line: "    const list = edUnsavedAll();" },
+  { mark: "es-aside", leg: "so23", rel: "ui/app.js", line: "" },
+  { mark: "es-back", leg: "so23", rel: "ui/app.js", line: "              void edOpenTag;" },
+  { mark: "es-back-due", leg: "so28", rel: "ui/app.js", line: "" },
   { mark: "sw-refused", leg: "so27", rel: "shell/main.js", line: "" },
   { mark: "sw-sends-first", leg: "so27", rel: "ui/app.js", line: "" },
-  { mark: "sw-unpressed", leg: "so27", rel: "ui/app.js", line: "" },
+  { mark: "sw-aside-holds", leg: "so27", rel: "shell/main.js", line: "  if (!Array.isArray(list)) return true;" },
   { mark: "sw-lands", leg: "so27", rel: "ui/app.js", line: "    coverCancel();" },
   { mark: "so-changed-asks", leg: "so26", rel: "ui/app.js", line: "" },
   { mark: "so-close-said", leg: "so22", line: "      void refusalAgain;" },

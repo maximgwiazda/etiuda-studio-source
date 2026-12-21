@@ -27,7 +27,8 @@ const MOVE_FILE = "moves.json";
 const HANDUP_FILE = "catalog-handup.ec";
 /** How long the arrival line stands on the receiving team's row, and a finished move's progress with it. */
 const LINE_MS = 7 * 86400000;
-/** The folder in Studio's own data where a newer hand-up left out is kept while its line stands, one folder per move id. */
+/** The folder in Studio's own data where a newer hand-up left out is kept while its line stands, one folder per move id. It may be the only
+ *  copy left, so it stays until the leader adds it or deletes it, and Studio never deletes it outright before. */
 const KEPT_DIR = "handup-kept";
 /** A naming the service refuses is asked again after NAME_WAIT_MS, then twice that, and so on; from the NAME_TRIES-th refusal the move is marked
  *  stuck, which keeps its line, and is asked once a day. A success, a change in the service's list for the move, or Studio starting clears it. */
@@ -38,6 +39,8 @@ const TOLD_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/;
 const canon = (v) => JSON.stringify(v, (k, x) => (plain(x) ? Object.fromEntries(Object.keys(x).sort().map((y) => [y, x[y]])) : x));
 const plain = (v) => !!v && typeof v === "object" && !Array.isArray(v);
 const count = (v) => (Number.isSafeInteger(v) && v >= 0 ? v : 0);
+/* The newer hand-up whose line still stands at `now`: with its catalog kept, however long it takes; with none, for LINE_MS. */
+const newerOf = (m, now) => (plain(m) && plain(m.hand) && plain(m.hand.newer) && (m.hand.newer.file || now - count(m.hand.newer.at) <= LINE_MS) ? m.hand.newer : null); /* plant:mv-newer-stands */
 
 /** The book from its file's text, or an empty one where it is not there or does not read. */
 function readBook(file) {
@@ -63,6 +66,7 @@ function noteMoves(book, rows, now) {
       taken: Math.min(total, Math.max(count(r.taken), was ? count(was.taken) : 0)), at: count(r.at), seen: was && Number.isFinite(was.seen) ? was.seen : now, /* plant:mv-once */
       persons: Array.isArray(r.persons) ? r.persons.filter((p) => PERSON_RE.test(String(p))) : (was && Array.isArray(was.persons) ? was.persons : []) };
     if (r.whole === true || r.whole === false) next.whole = r.whole;
+    if (r.ordered === true || (was && was.ordered === true)) next.ordered = true;
     if (was && Number.isFinite(was.handUp)) next.handUp = was.handUp;
     if (was && plain(was.hand)) next.hand = was.hand;
     if (was && was.handTold === true) next.handTold = true;
@@ -86,12 +90,12 @@ function teamView(book, teamId, now) {
   for (const [id, m] of rows) {
     if (m.kind === "out" && m.team === teamId && !(ended && ended.at >= (m.at || 0))) gone = { to: m.to || "", at: m.at }; /* plant:mv-gone */
     if (m.kind === "in" && !m.into && m.stuck === true && m.made === teamId) { ins.push({ from: m.name, K: m.taken, N: m.total, moving: false, catalog: "", stuck: true }); continue; } /* plant:mv-name-line */
-    if (m.kind !== "in" || m.into !== teamId) continue;
+    if (m.kind !== "in" || m.into !== teamId || m.ordered === true) continue; /* one an administrator's order names is that order's to tell */
     const moving = m.taken < m.total;
     const came = m.whole !== true ? "" : Number.isFinite(m.handUp) ? (now - m.handUp <= LINE_MS ? "came" : "") : "coming"; /* plant:mv-whole */ /* plant:mv-whole-absent */
     /* A newer hand-up left because the draft taken up had been changed: `published` where that draft has since gone out at the same
        revision or later, so the line does not call it newer; `copy` where its catalog was kept to land as a copy. */
-    const n = plain(m.hand) && plain(m.hand.newer) && now - count(m.hand.newer.at) <= LINE_MS ? m.hand.newer : null;
+    const n = newerOf(m, now);
     const newer = n ? { move: id, rev: n.rev, here: n.here, published: Number.isFinite(n.here) && n.here >= n.rev, copy: !!n.file } : null; /* plant:mv-view-newer */
     if (!moving && !came && !newer) continue;
     ins.push(Object.assign({ from: m.name, K: m.taken, N: m.total, moving, catalog: came }, newer ? { newer } : {}));
@@ -332,7 +336,7 @@ function noteReplaced(book, move, took, newer, at) {
   return hand ? Object.assign({}, book, { [move]: Object.assign({}, m, { hand }) }) : null;
 }
 
-/** `book` with the line of `move`'s newer hand-up gone (dismissed, or landed as a separate catalog), or null where it has none. */
+/** `book` with the line of `move`'s newer hand-up gone (closed, its copy deleted, or landed as a separate catalog), or null where it has none. */
 function noteNewerGone(book, move) {
   const m = plain(book) && plain(book[move]) ? book[move] : null;
   if (!m || !plain(m.hand) || !plain(m.hand.newer)) return null;
@@ -340,12 +344,21 @@ function noteNewerGone(book, move) {
   return Object.assign({}, book, { [move]: Object.assign({}, m, { hand }) }); /* plant:mv-newer-gone */
 }
 
-/** Of the folders `names` under KEPT_DIR, those whose line no longer stands at `now` (gone, run past LINE_MS, or no such move), to be
- *  removed; a name that is no move id is not this Studio's and is left. */
-function keptStale(book, names, now) {
-  return (Array.isArray(names) ? names : []).filter((n) => MOVE_RE.test(String(n))).filter((n) => {
-    const m = plain(book) && plain(book[n]) ? book[n] : null;
-    return !(m && plain(m.hand) && plain(m.hand.newer) && now - count(m.hand.newer.at) <= LINE_MS); /* plant:mv-kept-stale */
+/** `book` with the id the kept catalog of `move` lands under when nobody presses, kept before the landing, so a pass stopped after it finds the
+ *  catalog there and lands no second; null where no copy waits or an id is kept already. */
+function noteLanding(book, move, id) {
+  const m = plain(book) && plain(book[move]) ? book[move] : null, n = m && plain(m.hand) && plain(m.hand.newer) ? m.hand.newer : null;
+  if (!n || !n.file || n.id) return null;
+  return Object.assign({}, book, { [move]: Object.assign({}, m, { hand: Object.assign({}, m.hand, { newer: Object.assign({}, n, { id: String(id) }) }) }) });
+}
+
+/** Of the folders `names` under KEPT_DIR, those no line at `now` can offer any more: the line taken off, no such move, or its team not among
+ *  the ids `held` (null where they are not known, which lets nothing go). The caller lands one whose line the book still holds in
+ *  the Library, and sends one with no line to the Recycle Bin; age alone never lets a kept catalog go. A name that is no move id is not this Studio's and is left. */
+function keptStale(book, names, now, held) {
+  return (Array.isArray(names) ? names : []).filter((id) => MOVE_RE.test(String(id))).filter((id) => {
+    const m = plain(book) && plain(book[id]) ? book[id] : null, n = m && m.kind === "in" ? newerOf(m, now) : null;
+    return !(n && (!held || held.has(String(m.into)))); /* plant:mv-kept-stale */
   });
 }
 
@@ -372,4 +385,4 @@ function noteTold(book, move) {
   return !m || m.handTold === true ? null : Object.assign({}, book, { [move]: Object.assign({}, m, { handTold: true }) });
 }
 
-export { MOVE_FILE, HANDUP_FILE, LINE_MS, KEPT_DIR, LIST_KEPT, readBook, noteMoves, afterList, asksDue, afterStates, ASK_MAX, endedOf, teamView, notePeople, handUpsDue, noteTakenUp, noteReplaced, noteNewerGone, keptStale, handsOpen, tellsDue, noteTold, rowsOf, afterNaming, namingDue, clearStuck, NAME_TRIES, NAME_WAIT_MS };
+export { MOVE_FILE, HANDUP_FILE, LINE_MS, KEPT_DIR, LIST_KEPT, readBook, noteMoves, afterList, asksDue, afterStates, ASK_MAX, endedOf, teamView, notePeople, handUpsDue, noteTakenUp, noteReplaced, noteNewerGone, noteLanding, keptStale, handsOpen, tellsDue, noteTold, rowsOf, afterNaming, namingDue, clearStuck, NAME_TRIES, NAME_WAIT_MS };

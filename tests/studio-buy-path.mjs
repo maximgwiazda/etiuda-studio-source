@@ -61,6 +61,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { loadPage } from "./page-stand-in.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { textHolder } from "./ui-code.mjs";
+import { dayWords } from "./date-words.mjs";
 
 const require = module.createRequire(import.meta.url);
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -221,9 +222,9 @@ const VIEW = {
   held: (kind, provider) => ({ offer: false, pays: null, held: { kind, provider: provider || "stripe", at: AT } }),
 };
 const sub = (s, v) => Object.keys(v).reduce((a, k) => a.split("{" + k + "}").join(v[k]), s);
-/* The held payment's day on this computer's clock, as the desk draws it: "21 Nov 2026", "21 lis 2026". Moved 2026-11-22 (the test
-   architect's D5): old the UTC day, new the local day. */
-const dayOf = (lang) => new Intl.DateTimeFormat(lang === "pl" ? "pl" : "en-GB", { day: "numeric", month: "short", year: "numeric" }).format(AT);
+/* The held payment's day on this computer's clock, as the desk draws it: "21 Nov", "21 lis", with the year where it is not this one. Moved
+   2026-11-22: old the UTC day, new the local day. */
+const dayOf = (lang) => { const d = new Date(AT), two = (n) => String(n).padStart(2, "0"); return dayWords(d.getFullYear() + "-" + two(d.getMonth() + 1) + "-" + two(d.getDate()), lang === "pl"); };
 /* The <div data-row="k"> row's own markup, up to the next row. */
 const rowOf = (html, k) => { const i = html.indexOf('data-row="' + k + '"'); if (i < 0) return ""; const j = html.indexOf('<div class="sx-row', i + 1); return html.slice(i, j < 0 ? undefined : j); };
 const buyBtn = (html) => /data-act="buy-open"/.test(html);
@@ -613,8 +614,8 @@ const PLANTS = [
     to: "  return managed === true; /* plant:buy-service-managed */", reds: ["sbuy2", "sbuy3"] },
   { mark: "buy-keep-managed", file: "client", from: "  if (a.managed === true) next.signinManaged = true; else delete next.signinManaged; /* plant:buy-keep-managed */",
     to: "  /* plant:buy-keep-managed */", reds: ["sbuy1"] },
-  { mark: "buy-held-local", file: "app", from: "{ day: \"numeric\", month: \"short\", year: \"numeric\" }).format(at); } /* plant:buy-held-local */",
-    to: "{ day: \"numeric\", month: \"short\", year: \"numeric\", timeZone: \"Pacific/Kiritimati\" }).format(at); } /* plant:buy-held-local */", reds: ["sbuy6"] },
+  { mark: "buy-held-local", file: "app", from: "return window.STUDIO_T.D(at, { pl: aboutLang() === \"pl\" }); } /* plant:buy-held-local */",
+    to: "return window.STUDIO_T.D(at + 14 * 36e5, { pl: aboutLang() === \"pl\" }); } /* plant:buy-held-local */", reds: ["sbuy6"] },
   { mark: "client-no-licence-carry", file: "client", from: "  if (no.reason === \"no-licence\") { /* plant:client-no-licence-carry */",
     to: "  if (false) { /* plant:client-no-licence-carry */", reds: ["sbuy10"] },
   { mark: "buy-refused-reason", file: "buy", from: "if (!plain(a) || a.ok === true || a.reason !== \"signin-no-licence\" || typeof a.me !== \"string\" || !CODE.test(a.me)) return null; /* plant:buy-refused-reason */",

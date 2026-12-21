@@ -21,6 +21,7 @@ import { clearScratch, dropScratch } from "./scratch.mjs";
 import { loadPage } from "./page-stand-in.mjs";
 import { textHolder } from "./ui-code.mjs";
 import { markHolder } from "./plant-copy.mjs";
+import { dayWords } from "./date-words.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
@@ -123,7 +124,7 @@ async function main(argv) {
     const legend = said((/id="pwcLegend">([\s\S]*?)<\/div>/.exec(h) || [])[1]);
     const line = said((/<p class="pwc-line">([\s\S]*?)<\/p>/.exec(h) || [])[1]);
     check(P.S.cover === "publish" && /<h2>Publish Press<\/h2>/.test(h) && said((/aria-label="(rev[^"]*)"/.exec(h) || [])[1]) === "rev 1 becomes rev 2"
-          && /^1 new reply 1 reply changed 2 replies retired 1 reply as in rev 1 \(\S+\) 3 replies go out in rev 2 \(\S+\)$/.test(legend)
+          && /^1 new reply 1 reply changed 2 replies retired 1 reply as in rev 1 \([^)]+\) 3 replies go out in rev 2 \([^)]+\)$/.test(legend)
           && line === "Every desk that reads the folder is offered this revision, and nothing changes for anyone until they accept it.",
       "pr2a the press names the project, the revision it makes, the strip's counts and the line under the title: "
       + JSON.stringify([legend, line]));
@@ -134,7 +135,7 @@ async function main(argv) {
           && gateNames === "lint,langs,file,sign,licence",
       "pr2b five gates pass, the signature's among them, and none for the seal or the archive copy; one note box in each language, one shown at a time, and no second box: "
       + gateNames);
-    check(!/Plain|Sealed/.test(said(h)) && !/class="kdisc/.test(h) && /<span class="stamp mono" data-stamp>\S+<\/span>/.test(h)
+    check(!/Plain|Sealed/.test(said(h)) && !/class="kdisc/.test(h) && /<span class="stamp mono" data-stamp>[^<]+<\/span>/.test(h)
           && !/<span class="k">Revision<\/span>/.test(h),
       "pr2c the press says neither Plain nor Sealed and prints no key; the dated stamp is small print under the rev, not a column of its own (was: a Revision column)");
     desks.value = { team: { sealed: true, epoch: 3, leadPrint: "87ad0879ac3e9ff6", roster: [
@@ -304,7 +305,7 @@ async function main(argv) {
       cover: "publish" });
     const ph = said(pl.page.coverHtml());
     const english = ["Publish", "Before publishing", "Note for this revision", "What it passes", "What you write", "Where it goes",
-      "Rev", "Revision", "Last published", "Second today", "reply", "go out", "Sealed", "admitted", "Change folder",
+      "Rev", "Revision", "Last published", "reply", "go out", "Sealed", "admitted", "Change folder",
       "Enter publishes", "of 5", "Every desk that reads the folder is offered this revision",
       "rev "].filter(w => ph.indexOf(w) >= 0);
     check(pl.sandbox.STUDIO_T.ready("publish") && english.length === 0 && /Przed publikacją/.test(ph) && !/Przez co przechodzi/.test(ph)
@@ -335,7 +336,7 @@ async function main(argv) {
       "pr3a Publish writes rev 2 with the one note typed, in each language for the desks and the same words in the archive's notes, and the window lands once the drawing is finished: "
       + JSON.stringify([busyMid, coverMid, proj.rev, P.S.cover, P.S.tabs[0].rev, archNote.trim()]));
     check(home.node("#pressed").hidden === false && said(home.node("#pressedTitle").textContent) === "Written to share."
-          && /^Revision \S+\. Computers on the team:\s2\. 1 more is named/.test(said(home.node("#pressedBody").textContent))
+          && /^Revision [^.]+\. Computers on the team:\s2\. 1 more is named/.test(said(home.node("#pressedBody").textContent))
           && said(home.node("#said").textContent) === "Written to share.",
       "pr3b the bubble under the tab says the revision is written to the folder and where, and a reader is told: "
       + JSON.stringify([home.node("#pressedTitle").textContent, home.node("#pressedBody").textContent, home.node("#said").textContent, home.node("#pressed").hidden]));
@@ -363,8 +364,9 @@ async function main(argv) {
       pl: { held: "Wersja 2 została opublikowana.", way: "Wersja 2 jest wysyłana.", offline: "Wersja 2 jest zapisana, jeszcze niewysłana." } };
     const bubble = (box) => ({ title: said(box.node("#pressedTitle").textContent), told: said(box.node("#said").textContent), body: said(box.node("#pressedBody").textContent), status: statusOf(box) });
     /* The status text over the page, by the same state: its words and the colour of its dot. */
-    const STATUS = { en: { held: "published rev 2 (2026-10-22)", way: "rev 2 (2026-10-22) being sent", offline: "rev 2 (2026-10-22) saved, not yet sent" },
-      pl: { held: "wersja 2 (2026-10-22) opublikowana", way: "wersja 2 (2026-10-22) w trakcie wysyłania", offline: "wersja 2 (2026-10-22) zapisana, jeszcze niewysłana" } };
+    const D22 = { en: dayWords("2026-10-22", false), pl: dayWords("2026-10-22", true) };
+    const STATUS = { en: { held: "published rev 2 (" + D22.en + ")", way: "rev 2 (" + D22.en + ") being sent", offline: "rev 2 (" + D22.en + ") saved, not yet sent" },
+      pl: { held: "wersja 2 (" + D22.pl + ") opublikowana", way: "wersja 2 (" + D22.pl + ") w trakcie wysyłania", offline: "wersja 2 (" + D22.pl + ") zapisana, jeszcze niewysłana" } };
     const statusOf = (box) => { const h = String(box.page.__get("stxSavedHtml")(true)); return [said((/class="sb-st"[^>]*>([^<]*)</.exec(h) || [])[1] || ""), (/class="dot ([a-z]+)"/.exec(h) || [])[1]]; };
     const titled = (box, flags) => { const r = Object.assign({ rev: 2, edition: "2026-10-22", ec: "press.ec", folder: relayFolder }, flags); box.page.S.published = { dir: box.page.S.open.dir, rev: 2, edition: "2026-10-22", r }; box.page.__get("prLanded")(r, {}, ""); return bubble(box); };
     for (const [lang, box] of [["en", home], ["pl", pl]]) {
@@ -374,7 +376,7 @@ async function main(argv) {
       box.page.__set("prSent", null);
       const off = titled(box, { syncFailed: true }), offThen = sentNow({ dir, edition: "2026-10-22" });
       box.page.__set("prSent", null);
-      const told = (b, w) => b.title === w && b.told.replace(/ \(2026-10-22\)/, "") === w;
+      const told = (b, w) => b.title === w && b.told.replace(" (" + D22[lang] + ")", "") === w;
       check([heldAt, lateHeld, wayThen, offThen].every((b) => told(b, W.held)) && [asked, way, other].every((b) => told(b, W.way)) && told(off, W.offline)
             && /computer|komputer/i.test(off.body) && !/computer|komputer/i.test(offThen.body) && [way, off].every((b) => !/published|opublikowan/i.test(b.title + " " + b.body)),
         "pr3e " + lang + " the title after a publish is by where the revision is, says published only once the servers hold it, and follows a later sync while it stands: "

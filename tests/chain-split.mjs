@@ -51,6 +51,7 @@ const HELPERS = {
   "tests/debug-port.mjs": "the port the door connects on, not a gate",
   "tests/d1-stand-in.mjs": "the stand-in D1 the licence service legs run the service over, not a gate",
   "tests/fixtures/licence-workerd-entry.mjs": "the Worker entry licence-workerd bundles under its test root, not a gate",
+  "tests/date-words.mjs": "a date as a screen says it, which the legs that read dates compare with, not a gate",
   "tests/desk-emitter.mjs": "the statistics answer the stats legs import, not a gate",
   "tests/install-plan.mjs": "the plan install-plan-selftest drives; it does not install",
   "tests/install-guard.cjs": "the read-only guard the installer legs require, not a gate (its leg is tests/install-guard-selftest.js)",

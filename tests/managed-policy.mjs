@@ -385,7 +385,8 @@ async function shellHolds(mainText) {
   const retired = async (s, ch) => s.ask(ch).then(() => false, (e) => String(e && e.message).indexOf("no channel ") === 0);
   const keyU = await retired(unset, "studio:licence-key"), keyM = await retired(managed, "studio:licence-key");
   const trialM = await retired(managed, "studio:licence-code"), emailM = keyU, confirmM = await retired(managed, "studio:licence-confirm");
-  const seatsM = await managed.ask("studio:licence-seats"), freeM = await managed.ask("studio:licence-seat-free", CODE_B);
+  /* MOVED: Release seat is a part of the Administration page's studio:licence-people-act; on a managed computer it says why it is refused. */
+  const seatsM = await managed.ask("studio:licence-seats"), freeM = await managed.ask("studio:licence-people-act", "release", ["b".repeat(64)], "ab".repeat(16));
   const outM = await managed.ask("studio:licence-signout"), afterOutM = managed.stateNow();
   const outS = await shared.ask("studio:licence-signout"), afterOutS = shared.stateNow();
   return {

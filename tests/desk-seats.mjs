@@ -1191,9 +1191,9 @@ async function main() {
     const w = await teamWith(1, "mv8"), before = W.folderStamp(w.share);
     await handUp(w, w.desks[0], MOVE_A);
     const parts = {
-      kept: /async function moveKept\(a\)[\s\S]{0,1400}const next = M\.afterList\(/.test(shell) && shell.includes("(await moveLib()).MOVE_FILE") && /await movePeopleKept\(next\.book\);/.test(shell),
+      kept: /async function moveKept\(a, asked\)[\s\S]{0,1400}const next = M\.afterList\(/.test(shell) && shell.includes("(await moveLib()).MOVE_FILE") && /await movePeopleKept\(next\.book\);/.test(shell),
       people: /async function movePeopleKept\([\s\S]{0,900}notePeople\(/.test(shell),
-      list: /joinList = \{ at, people: a\.people \};\s*await moveKept\(a\);/.test(shell) && /joinList = \{ at: listAt, people: a\.people \};\s*await moveKept\(a\);/.test(shell),
+      list: /joinList = \{ at, people: a\.people \};\s*await moveKept\(a, at\);/.test(shell) && /joinList = \{ at: listAt, people: a\.people \};\s*await moveKept\(a, listAt\);/.test(shell),
       read: /await moveRead\(\); await moveMakeTeams\(\); await movePeopleKept\(await readMoveBook\(\)\);/.test(shell) && /licenceClient\(\)\)\.moveTeam\(wire\.licenceRequest, open, move, made,/.test(shell) && /M\.afterNaming\(await readMoveBook\(\), move, made, answer, Date\.now\(\)\)/.test(shell) && /M\.namingDue\(m, Date\.now\(\)\)/.test(shell) && /M\.clearStuck\(M\.readBook\(at\)\)/.test(shell) && /thread\.call\("endLedTeam", got\.drop,/.test(shell) && /async function moveMakeTeams\(\)[\s\S]{0,700}startTeamOnRelay\(m\.name \|\| ""\)/.test(shell),
       take: /teamAct\(t\.team, \(\) => moveTakeUp\(t, secret\)\)/.test(shell) && /thread\.call\("takeUpHandUps", t\.folder, await keyFileNow\(\), secret,/.test(shell) && /noteTakenUp\(now, x\.move, Date\.now\(\), x\)/.test(shell)
         && /const open = M\.handsOpen\(book, t\.team\);/.test(shell) && /\{ moves: awaiting, open, names,/.test(shell) && /M\.noteReplaced\(now, x\.move, x\)/.test(shell),
@@ -1431,7 +1431,7 @@ async function main() {
   await leg("mv18 the shell wires it: every read of the lead's list hands its moves and its ended orders to the book, a read naming none included, and ends each team made for a move that went only while it holds nothing; an empty such team is ended and one with a desk or a catalog stays", async () => {
     const shell = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8").replace(/\r\n/g, "\n");
     const lib = fs.readFileSync(path.join(ROOT, "src", "licence-client.mjs"), "utf8").replace(/\r\n/g, "\n");
-    const body = (shell.match(/async function moveKept\(a\) \{[\s\S]*?\n\}/) || [""])[0];
+    const body = (shell.match(/async function moveKept\(a, asked\) \{[\s\S]*?\n\}/) || [""])[0];
     const Store = await import("../src/team-store.mjs"), { makeVault } = await import("./relay-lab.mjs");
     const ud = path.join(SCRATCH, "mv18-ud"), keyAt = path.join(ud, "lead-key.json");
     fs.mkdirSync(ud, { recursive: true });
@@ -1582,7 +1582,7 @@ async function main() {
     return edited.ok && published.ok || (console.error("mv24 " + JSON.stringify({ edited, published })), false);
   });
 
-  await leg("mv26 a newer revision left out because the draft taken up was changed is said on the receiving team's row, in English and in Polish, and kept so its one act, Add as a separate catalog, opens the cover any catalog file lands by and lands it as a catalog of its own (a new id at revision 0, so neither publishes as the other's next): called newer while the catalog here has not gone out at that revision, and not called newer once it has", async () => {
+  await leg("mv26 a newer revision left out because the draft taken up was changed is said on the receiving team's row, in English and in Polish, and kept so its one act, Add as a separate catalog, opens the cover any catalog file lands by and lands it as a catalog of its own (a new id at revision 0, so neither publishes as the other's next): called newer while the catalog here has not gone out at that revision, and not called newer once it has; a line with its catalog kept stands past the week, one with none goes", async () => {
     const M = await moveLib(), { loadPage } = await import("./page-stand-in.mjs");
     const run = async (tag, change) => {
       const w = await teamWith(2, tag), root = path.join(SCRATCH, tag + "-root"), work = path.join(SCRATCH, tag + "-work");
@@ -1605,7 +1605,7 @@ async function main() {
         copy = { id: mine.id, rev: mine.rev, name: path.basename(landed.dir), text: fs.readFileSync(path.join(landed.dir, "project.json"), "utf8") + JSON.stringify(draftOf(landed.dir)),
           teamId: team.id, plans: [await Studio.publishPlan(landed.dir), await Studio.publishPlan(one.r.taken[0].dir)].map((x) => ({ id: x.id, next: x.next })) };
       } catch (e) { copy = { error: String(e && e.message || e) }; }
-      return { c, kept, plan, copy, view: M.teamView(two.book, w.team.id, NOW + 3), late: M.teamView(two.book, w.team.id, NOW + 3 + 8 * DAY), team: w.team.id };
+      return { c, kept, plan, copy, view: M.teamView(two.book, w.team.id, NOW + 3), late: M.teamView(two.book, w.team.id, NOW + 3 + 90 * DAY), team: w.team.id };
     };
     const edited = await run("mv26a", (dir) => { const at = path.join(dir, fs.readdirSync(dir).filter((n) => /\.draft\.json$|^draft\.json$/.test(n))[0]), d = JSON.parse(fs.readFileSync(at, "utf8"));
       d.cards[0].title.en = "Lantern shift, edited"; fs.writeFileSync(at, JSON.stringify(d, null, 1) + "\n"); });
@@ -1632,7 +1632,8 @@ async function main() {
       copy: [edited, published].every((r) => !!r.copy && !r.copy.error && r.copy.id !== "quay-notes" && r.copy.rev === 0 && r.copy.name === "Quay notes" && r.copy.text.indexOf("quay-notes") < 0
         && r.copy.teamId === "quay-notes" && r.copy.plans[0].id === r.copy.id && r.copy.plans[0].next === 1 && r.copy.plans[1].id === "quay-notes" && r.copy.plans[1].next > 1),
       view: !!edited.view && !!edited.view.ins[0].newer && edited.view.ins[0].newer.published === false && edited.view.ins[0].newer.copy === true
-        && !!published.view && published.view.ins[0].newer.published === true && (edited.late === null || !edited.late.ins.some((x) => x.newer)),
+        && !!published.view && published.view.ins[0].newer.published === true
+        && [edited, published].every((r) => !!r.late && r.late.ins.length === 1 && !!r.late.ins[0].newer && r.late.ins[0].newer.copy === true),
       en: has(html.enedited, NEWER) && /data-act="tp-move-copy" data-move="[0-9a-f]{32}"/.test(html.enedited) && has(html.enedited, "Add as a separate catalog")
         && has(html.enpublished, SAME) && !has(html.enpublished, "newer revision"),
       pl: has(html.pledited, "Z komputera członka zespołu przyszło nowsze wydanie katalogu, ale katalog zmieniono już tutaj, więc go nie przyjęto.")
@@ -1643,7 +1644,7 @@ async function main() {
     return Object.values(parts).every(Boolean) || (console.error("mv26 " + JSON.stringify({ parts, c: [edited.c, published.c], copy: [edited.copy, published.copy], plan: edited.plan, view: edited.view, pressed })), false);
   });
 
-  await leg("mv27 the newer revision's line goes once it is dismissed or its catalog is added as a separate catalog, and the kept file with it; a kept folder whose line was dismissed, landed or ran out is pruned at the watch's pass, and one that is no move is left", async () => {
+  await leg("mv27 the newer revision's line goes once its kept copy is deleted or added as a separate catalog; with no copy it is closed and runs out in a week; a kept folder is let go only where its line was taken off, its team is no longer here or no such move is known, and one that is no move is left; the press reads Delete this copy with the bin where a copy is kept and Close with the cross where none is, English and Polish", async () => {
     const M = await moveLib(), { loadPage } = await import("./page-stand-in.mjs");
     const shell = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8").replace(/\r\n/g, "\n");
     const preload = fs.readFileSync(path.join(ROOT, "shell", "preload.js"), "utf8").replace(/\r\n/g, "\n");
@@ -1651,8 +1652,9 @@ async function main() {
     const left = took ? M.noteReplaced(took, MOVE_A, null, { rev: 6, here: 5, file: "f" }, NOW + 2) : null;
     const gone = left ? M.noteNewerGone(left, MOVE_A) : null;
     const OTHER = "6c".repeat(16);
-    const stale = (book, at) => M.keptStale(book, [MOVE_A, OTHER, "not-a-move"], at);
-    /* The page: Dismiss asks the shell for the move, and the teams are read again. */
+    const none = took ? M.noteReplaced(took, MOVE_A, null, { rev: 6, here: 5, file: "" }, NOW + 2) : null, LATE = NOW + 2 + M.LINE_MS + 1;
+    const stale = (book, at, held) => JSON.stringify(M.keptStale(book, [MOVE_A, OTHER, "not-a-move"], at, held)), newerAt = (book, at) => { const v = M.teamView(book, T_NEW, at); return !!v && v.ins.some((x) => x.newer); };
+    /* The page: the press asks the shell for the move, and the teams are read again. */
     const team = { id: T_NEW, connection: "relay", folder: "", relay: { rt: "0123456789abcdef0123456789abcdef", url: "https://etiuda.dev" }, sealed: true, led: true, leadPrint: "bbbb111122223333",
       name: "Quay team", catalogs: [], projects: [], teammates: [], count: 0, move: left ? M.teamView(left, T_NEW, NOW + 3) : null };
     const asked = [], reads = [];
@@ -1661,17 +1663,28 @@ async function main() {
     Object.assign(P.page.S, { screen: "projects", home: "team", projects: [], teams: [team], teamTab: 0, host: { tour: { offered: true } } });
     P.page.paintTeams();
     const before = P.node("#main").innerHTML, readsBefore = reads.length;
+    /* The press as drawn, its icon and its words, with a copy kept and with none. */
+    const press = (book, lang) => {
+      const p = loadPage({ uiLang: lang === "pl" ? "pl" : undefined, api: {} });
+      Object.assign(p.page.S, { screen: "projects", home: "team", projects: [], teams: [Object.assign({}, team, { move: M.teamView(book, T_NEW, NOW + 3) })], teamTab: 0, host: { tour: { offered: true } } });
+      p.page.paintTeams();
+      const b = (p.node("#main").innerHTML.match(/<button [^>]*data-act="tp-move-dismiss"[^>]*>[\s\S]*?<\/button>/) || [""])[0];
+      return b.replace(/^<button [^>]*>/, "").replace(/<\/button>$/, "") === p.page.__get("I")(book === left ? "delete" : "close") + { en: ["Delete this copy", "Close"], pl: ["Usuń tę kopię", "Zamknij"] }[lang][book === left ? 0 : 1];
+    };
     if (P.page.ACTS["tp-move-dismiss"]) await P.page.ACTS["tp-move-dismiss"]({ getAttribute: () => MOVE_A });
     const parts = {
       gone: !!gone && !gone[MOVE_A].hand.newer && gone[MOVE_A].hand.closed === true && M.noteNewerGone(gone, MOVE_A) === null && (() => { const v = M.teamView(gone, T_NEW, NOW + 3); return !v || !v.ins.some((x) => x.newer); })(),
-      stale: JSON.stringify(stale(left, NOW + 3)) === JSON.stringify([OTHER]) && JSON.stringify(stale(gone, NOW + 3)) === JSON.stringify([MOVE_A, OTHER])
-        && JSON.stringify(stale(left, NOW + 2 + M.LINE_MS + 1)) === JSON.stringify([MOVE_A, OTHER]),
-      page: /data-act="tp-move-dismiss" data-move="[0-9a-f]{32}"/.test(before) && before.indexOf("Dismiss") >= 0 && asked[0] === MOVE_A && reads.length > readsBefore
+      stale: stale(left, NOW + 3) === JSON.stringify([OTHER]) && stale(gone, NOW + 3) === JSON.stringify([MOVE_A, OTHER])
+        && stale(left, LATE) === JSON.stringify([OTHER]) && stale(left, NOW + 365 * DAY, new Set([T_NEW])) === JSON.stringify([OTHER]) && stale(none, LATE) === JSON.stringify([MOVE_A, OTHER]),
+      teamGone: stale(left, NOW + 3, new Set([T_OLD])) === JSON.stringify([MOVE_A, OTHER]),
+      line: newerAt(left, LATE) && newerAt(left, NOW + 365 * DAY) && newerAt(none, NOW + 3) && !newerAt(none, LATE),
+      words: ["en", "pl"].every((l) => press(left, l) && press(none, l)),
+      page: /data-act="tp-move-dismiss" data-move="[0-9a-f]{32}"/.test(before) && before.indexOf("Dismiss") < 0 && asked[0] === MOVE_A && reads.length > readsBefore
         && Array.isArray(P.page.S.teams) && !(P.page.S.teams[0].move && P.page.S.teams[0].move.ins.some((x) => x.newer)),
-      shell: /answer\("studio:move-dismiss"[\s\S]{0,200}await moveNewerGone\(/.test(shell) && /moveDismiss: \(move\) => ipcRenderer\.invoke\("studio:move-dismiss", move\)/.test(preload)
-        && /const landed = await thread\.call\("upgradeLand"[\s\S]{0,400}await moveNewerGone\(path\.basename\(path\.dirname\(at\)\)\)/.test(shell)
-        && /async function moveNewerGone\([\s\S]{0,400}await moveKeptDrop\(move\);/.test(shell) && /keptStale\(await readMoveBook\(\), names, Date\.now\(\)\)\) await moveKeptDrop\(move\);/.test(shell)
-        && /\n  \}\n  await moveKeptPrune\(\);\n  const tells = /.test(shell),
+      shell: /answer\("studio:move-dismiss"[\s\S]{0,300}await moveNewerGone\(/.test(shell) && /moveDismiss: \(move\) => ipcRenderer\.invoke\("studio:move-dismiss", move\)/.test(preload)
+        && /const landed = await thread\.call\("upgradeLand"[\s\S]{0,500}await moveNewerGone\(move\); await moveKeptDrop\(move\);/.test(shell)
+        && (shell.match(/moveKeptDrop\(/g) || []).length === 3 && /try \{ await moveKeptPrune\(\); \}/.test(shell)
+        && /of M\.keptStale\(book, names, Date\.now\(\), held\)\) await moveKeptLetGo\(book, move\);/.test(shell),
     };
     return Object.values(parts).every(Boolean) || (console.error("mv27 " + JSON.stringify({ parts, asked, reads: reads.length })), false);
   });
@@ -1755,7 +1768,7 @@ async function main() {
       answers: JSON.stringify(neither) === JSON.stringify({ ok: true }) && !!ended && ended.ended && ended.ended.move === order && ended.ended.how === "back"
         && JSON.stringify(other) === JSON.stringify({ ok: true }) && JSON.stringify(waits) === JSON.stringify({ ok: true, waits: true }),
       nothing: !!bad && bad.ok === false && calls.length === before,
-      read: /if \(a && a\.ok === true\) await moveKept\(a\);\n[^\n]*\n\s*if \(a && \(a\.ok === true \|\| \(a\.reason !== "unreached"[^\n]*\)\)\) await moveAsk\(open, a\);/.test(shell),
+      read: /if \(a && a\.ok === true\) await moveKept\(a, at\);\n[^\n]*\n\s*if \(a && \(a\.ok === true \|\| \(a\.reason !== "unreached"[^\n]*\)\)\) await moveAsk\(open, a\);/.test(shell),
       asks: /async function moveAsk\(open, a\) \{[\s\S]{0,300}M\.asksDue\(M\.readBook\(at\), ok && Array\.isArray\(a\.moves\) \? a\.moves : \[\], ok && Array\.isArray\(a\.movesEnded\) \? a\.movesEnded : \[\]/.test(shell)
         && /C\.moveState\(wire\.licenceRequest, open, move, Date\.now\(\)\)/.test(shell) && /const next = M\.afterStates\(M\.readBook\(at\), answers, Date\.now\(\)\);[^\n]*\n\s*if \(next\.book\) await moveBookKept\(at, next\);/.test(shell),
     };
@@ -1848,10 +1861,10 @@ async function main() {
       { mark: "mv-copy-act", leg: "mv26", rel: "ui/team-page.js", line: "      void r;" },
       { mark: "mv-copy-new-id", leg: "mv26", rel: "src/studio.mjs", line: "    if (false)" },
       { mark: "mv-newer-gone", leg: "mv27", rel: "src/move.mjs", line: "  return Object.assign({}, book);" },
-      { mark: "mv-kept-stale", leg: "mv27", rel: "src/move.mjs", line: "    return !(m && plain(m.hand) && plain(m.hand.newer));" },
-      { mark: "mv-shell-gone-drop", leg: "mv27", rel: "shell/main.js", line: "  void move;" },
+      { mark: "mv-kept-stale", leg: "mv27", rel: "src/move.mjs", line: "    return !(n && now - count(n.at) <= LINE_MS);" },
+      { mark: "mv-newer-stands", leg: "mv27", rel: "src/move.mjs", line: "const newerOf = (m, now) => (plain(m) && plain(m.hand) && plain(m.hand.newer) && now - count(m.hand.newer.at) <= LINE_MS ? m.hand.newer : null);" },
       { mark: "mv-shell-prune", leg: "mv27", rel: "shell/main.js", line: "  void names;" },
-      { mark: "mv-shell-dismiss", leg: "mv27", rel: "shell/main.js", line: "  void move;" },
+      { mark: "mv-shell-dismiss", leg: "mv27", rel: "shell/main.js", line: "  void id;" },
       { mark: "mv-shell-landed", leg: "mv27", rel: "shell/main.js", line: "  void at;" },
       { mark: "mv-line-dismiss", leg: "mv27", rel: "ui/team-page.js", line: "      + \"</p>\";" },
       { mark: "mv-dismiss-act", leg: "mv27", rel: "ui/team-page.js", line: "      paint();" },

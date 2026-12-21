@@ -13,6 +13,7 @@ import * as Engine from "../src/engine.mjs";
 import { json, PROJECT_FILE, DRAFT_FILE } from "../src/publish.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { pressWhen, settleOn } from "./press.mjs";
+import { dayWords } from "./date-words.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
@@ -204,8 +205,8 @@ async function several(root, lang, theme) {
 
     const revs = rows.filter(r => !r.unread).map(r => (r.cells[6] || "").replace(/\u00a0/g, " ").replace(/\s+/g, " "));
     /* The cell is the rev, then the dated edition after it in its own span. */
-    check(lang === "pl" ? revs.indexOf("wersja 14 2026-09-19") >= 0 && revs.every(v => !/\brev\b/.test(v))
-      : revs.indexOf("rev 14 2026-09-19") >= 0,
+    check(lang === "pl" ? revs.indexOf("wersja 14 " + dayWords("2026-09-19", true)) >= 0 && revs.every(v => !/\brev\b/.test(v))
+      : revs.indexOf("rev 14 " + dayWords("2026-09-19", false)) >= 0,
       "5a " + lang + ": the revision cells read " + JSON.stringify(revs)
       + (lang === "pl" ? ", with no English under WERSJA" : ", unchanged in English"));
 

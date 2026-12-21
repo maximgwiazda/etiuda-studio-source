@@ -183,7 +183,7 @@ async function main(argv) {
     const editedId = await page.evaluate(() => (document.querySelector("#edw-card") || { getAttribute: () => "" }).getAttribute("data-card") || "");
     const shown = await page.evaluate((id) =>
       (document.querySelector('#main tr[data-id="' + id + '"] td.mono') || {}).textContent || "", editedId);
-    check(shown.trim() === "a moment ago",
+    check(/^\d{1,2}\s[^\s\d]{3}(\s\d{4})?$/.test(shown.trim()),
       '1c the row says when it was edited, in the canvas\'s own words: "' + shown.trim() + '"');
 
     /* THE BAG, TYPED, EMPTIED AND TYPED AGAIN, each step waited out on the file rather than on a

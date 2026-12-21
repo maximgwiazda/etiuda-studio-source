@@ -73,7 +73,9 @@ const EXPECTED = 4 + 7;
    on it, and the comments say mirror. Nothing of erasing reaches the block. WAS: 3a112fe17a5a7c3f5b9b2eb6cd1cf45f754c649d7245546a1e3a8b1179982c55 */
 /* Moved again: several people are removed as one, and a removal let go of writes what the licence service is owed first. Nothing of erasing
    reaches the block. WAS: fe4e6e70a8c26b6214c2967c2f6403ad411850aaa7d599c948fef8f7eb643574 */
-const REMOVE_SHA = "021c41970bbebcd222599ee2012c0e98b91f068f0286a17a1a369ee6cc6a521b";
+/* Moved again: an administrator's order to take people off makes the same removal, named by the team's own folder, and keeps no intent of its own, since
+   the order stands at the service until it is done. Nothing of erasing reaches the block. WAS: 021c41970bbebcd222599ee2012c0e98b91f068f0286a17a1a369ee6cc6a521b */
+const REMOVE_SHA = "9f0dd7a0fbff79307fe21debecd3d949ba36472c34227b70603c8df545ed737a";
 
 let asserted = 0, failed = 0, skipped = 0;
 function check(cond, line) {

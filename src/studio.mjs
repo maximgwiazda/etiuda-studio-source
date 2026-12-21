@@ -3077,20 +3077,21 @@ async function renameTag(dir, id, text) {
   return saveTag(dir, id, { text: text && typeof text === "object" ? text : {} });
 }
 
-/** One place earlier or later among the tags of its own kind. At either end it is a no-op, and
- *  it says so rather than pretending: the screen leaves the buttons up and the file alone. */
+/** `delta` places earlier or later among the tags of its own kind, as one change with one Undo; a carry past either end stops there.
+ *  Already at that end it is a no-op, and it says so rather than pretending: the screen leaves the buttons up and the file alone. */
 async function moveTag(dir, id, delta) {
-  return withDraft(dir, (draft) => {
+  return changeMany(dir, (draft) => {
     const tags = draft.tags || [];
     const at = tags.findIndex(t => t.id === id);
     if (at < 0) throw refuse("no tag {ID} in this catalog", { ID: JSON.stringify(id) });
     const slots = tags.map((t, i) => (t.kind === tags[at].kind ? i : -1)).filter(i => i >= 0);
-    const which = slots.indexOf(at);
-    const to = which + (+delta < 0 ? -1 : 1);
-    if (to < 0 || to >= slots.length) return { refused: "at the end", moved: false };
-    const a = slots[which], b = slots[to];
-    const keep = tags[a]; tags[a] = tags[b]; tags[b] = keep;
-    return { tag: keep, moved: true };
+    const which = slots.indexOf(at), d = Math.trunc(+delta) || 0;
+    const to = Math.max(0, Math.min(slots.length - 1, which + d));
+    if (!d || to === which) return { refused: "at the end", moved: false };
+    const kind = slots.map((i) => tags[i]), keep = kind.splice(which, 1)[0];
+    kind.splice(to, 0, keep);
+    slots.forEach((i, n) => { tags[i] = kind[n]; });
+    return { tag: keep, moved: true, did: { kind: "tag-move", of: keep.kind, tag: keep.id } };
   });
 }
 
@@ -3371,6 +3372,27 @@ function fieldsMoved(was, now, same) {
   const keys = new Set(Object.keys(was || {}).concat(Object.keys(now || {})));
   return Array.from(keys).filter(k => k !== DATE_KEY && !same((was || {})[k], (now || {})[k])).sort();
 }
+/* THE REPLIES' ORDER, which reaches the desks: the run of the replies both sides hold whose order differs, as it was and as it became,
+   or null. The run is cut to where the two orders part, so a move keeps a few ids and never the whole catalog. */
+function orderMoved(wasCards, nowCards) {
+  const idsOf = (cs) => (cs || []).map((c) => c && c.id).filter((id) => id != null);
+  const nowSet = new Set(idsOf(nowCards)), wasSet = new Set(idsOf(wasCards));
+  const was = idsOf(wasCards).filter((id) => nowSet.has(id)), now = idsOf(nowCards).filter((id) => wasSet.has(id));
+  let a = 0, b = was.length;
+  while (a < b && was[a] === now[a]) a++;
+  while (b > a && was[b - 1] === now[b - 1]) b--;
+  return a < b ? { was: was.slice(a, b), now: now.slice(a, b) } : null;
+}
+/** The replies named by an entry's `order` put back in the slots they hold now, in the order they had; false where they no longer
+ *  stand in the order the entry left. */
+function orderBack(cards, order) {
+  const at = new Map(order.now.map((id, i) => [id, i])), slots = [];
+  cards.forEach((c, i) => { if (c && at.has(c.id)) slots.push(i); });
+  if (slots.length !== order.now.length || slots.some((i, k) => cards[i].id !== order.now[k])) return false;
+  const byId = new Map(slots.map((i) => [cards[i].id, cards[i]]));
+  slots.forEach((i, k) => { cards[i] = byId.get(order.was[k]); });
+  return true;
+}
 /* `when`, where given, is the entry's time: an acceptance's is the review log's, so the publish dates its cards by the acceptance. False
    where the change is not on the list because the list could not be written. */
 function journal(home, did, before, after, F, at, when) {
@@ -3384,7 +3406,8 @@ function journal(home, did, before, after, F, at, when) {
   now.forEach((y, id) => { if (!was.has(id)) cards.push({ id, at: y.i, was: null, now: copyOf(y.c) }); });
   const facts = same(before.facts, after.facts) ? null : { was: copyOf(before.facts), now: copyOf(after.facts) };
   const other = otherMoved(before, after, same);
-  if (!cards.length && !facts && !other) return true;
+  const order = orderMoved(before.cards, after.cards);
+  if (!cards.length && !facts && !other && !order) return true;
   return changesEdit(home, (j) => {
     const gap = !!(j.draft && before.hash && j.draft !== before.hash);
     const last = j.list[j.list.length - 1], stamp = when || new Date().toISOString();
@@ -3394,7 +3417,8 @@ function journal(home, did, before, after, F, at, when) {
       last.cards[0].now = cards[0].now; last.at = stamp; last.hash = after.hash;
     } else {
       j.n = (j.n | 0) + 1;
-      const entry = Object.assign({ n: j.n, at: stamp, cards, hash: after.hash }, facts ? { facts } : {}, other ? { other } : {}, did ? { did } : {}, gap ? { gap } : {});
+      const entry = Object.assign({ n: j.n, at: stamp, cards, hash: after.hash }, facts ? { facts } : {}, other ? { other } : {},
+        order ? { order } : {}, did ? { did } : {}, gap ? { gap } : {});
       /* A later edit makes the field diff refuse, saying the card has changed since. The draft as it
          was before the rollback is what Changes puts back, including after that edit. */
       if (did && did.kind === "rollback") entry.snap = copyOf(before);
@@ -3537,6 +3561,8 @@ async function undoChange(dir, n, spot, sure) {
     if (e.facts && !same(draft.facts, e.facts.now)) throw refuse("the quick facts have changed since, so this change can no longer be undone on its own");
     if (e.other && e.other.keys.some(k => !same(draft[k], e.other.now[k])))
       throw refuse("the catalog has changed there since, so this change can no longer be undone on its own");
+    if (e.order && !orderBack(cards.slice(), e.order))
+      throw refuse("the catalog has changed there since, so this change can no longer be undone on its own");
     const tagsWere = draft.tags || [];
     const made = new Set();
     e.cards.slice().sort((a, b) => a.at - b.at).forEach((c) => {
@@ -3547,6 +3573,7 @@ async function undoChange(dir, n, spot, sure) {
     });
     /* a reply this change made leaves no link to it behind, as a delete leaves none */
     if (made.size) dropLinksTo(draft, made);
+    if (e.order) orderBack(cards, e.order);
     if (e.facts) { if (e.facts.was == null) delete draft.facts; else draft.facts = e.facts.was; }
     if (e.other) e.other.keys.forEach((k) => { if (k in e.other.was) draft[k] = copyOf(e.other.was[k]); else delete draft[k]; });
     /* a category this change made, with cards in it since, stays: the cards would name a category the draft lacks */
@@ -3928,16 +3955,33 @@ async function retireCards(dir, ids) {
   });
 }
 
-function moveCards(dir, ids, shelf) {
+/* `before`, where given, is the replies' place in the category: they stand, in the order named, before that reply of the category, or
+   at its end where it is "". Left out, the file's order is untouched. A place that moves no reply's category is a "place" change. */
+function moveCards(dir, ids, shelf, before) {
   return changeMany(dir, (draft) => {
     const list = knownCards(draft, ids);
     const tid = String(shelf || "");
     const tag = (draft.tags || []).find(t => t.id === tid && t.kind === "shelf");
     if (!tag) throw refuse("no category {ID} in this catalog", { ID: JSON.stringify(tid) });
+    const placed = before == null ? null : placeAmong(draft, list, tid, String(before));
     const n = moveMany(draft, list, tid);
-    if (!n) return { refused: "no changes" };
-    return { did: { kind: "move", cards: n, shelf: tid } };
+    if (placed && placed.moved) draft.cards = placed.cards;
+    if (!n && !(placed && placed.moved)) return { refused: "no changes" };
+    return { did: n ? { kind: "move", cards: n, shelf: tid } : { kind: "place", cards: list.length, shelf: tid, ids: list } };
   });
+}
+/** The cards in their new order, the ones named standing before `before` (a card of the category, not one named) or after the
+ *  category's last card where it is ""; `moved` is whether the order differs. Refused where `before` is not such a card. */
+function placeAmong(draft, list, shelf, before) {
+  const cards = draft.cards || [], named = new Set(list);
+  /* the page never names such a place; the guard's words are the unknown reply's */
+  if (before && (named.has(before) || !cards.some((c) => c.id === before && c.shelf === shelf))) throw refuse(NO_CARD, { ID: JSON.stringify(before) });
+  const rest = cards.filter((c) => !named.has(c.id)), going = list.map((id) => cards.find((c) => c.id === id));
+  let at = before ? rest.findIndex((c) => c.id === before) : -1;
+  if (!before) { for (let i = rest.length - 1; i >= 0; i--) if (rest[i].shelf === shelf) { at = i + 1; break; } }
+  if (at < 0) at = rest.length;
+  const out = rest.slice(0, at).concat(going, rest.slice(at));
+  return { cards: out, moved: out.some((c, i) => c !== cards[i]) };
 }
 
 async function deleteCards(dir, ids) {
@@ -4450,6 +4494,7 @@ async function upgradePlan(root, file) {
 
 async function upgradeLand(root, file, name, o) {
   const u = await upgradeOf(file);
+  if (o && typeof o.id === "string" && o.id) u.v2.id = o.id; /* landKept's, minted before the landing */
   const marked = plainMarkerAmong(Engine.bodyRules(), null, u.v2.cards);
   if (marked) throw refuse(MARKER_THERE.catalog, { TITLE: replyName(u.v2, marked.card), LINE: marked.line }); /* plant:marker-file */
   const facts = upgradeFacts(root, u);
@@ -4482,6 +4527,31 @@ async function upgradeLand(root, file, name, o) {
     edition: u.v2.date || "", draft: DRAFT_FILE, folder: null,
     fileNameFrom: o && typeof o.fileNameFrom === "string" ? o.fileNameFrom : undefined }, shown, came)); /* plant:fn-title-first */
   return Object.assign(await openProject(dir), { upgrade: facts });
+}
+
+/** A CATALOG KEPT FROM A MOVE, LANDED WITH NOBODY PRESSING (its team ended here while it waited): `file` lands in the catalogs folder `root` by the
+ *  road "Add as a separate catalog" takes, under the id `o.id` the caller has kept and marked to `o.account`, a taken folder name numbered. It is
+ *  made in a staging folder beside its place and moved in whole, so a landing that fails leaves nothing, and where a catalog of that id is there
+ *  already nothing is landed. Answers {dir, landed}. */
+async function landKept(root, file, o) {
+  const home = path.resolve(String(root)), id = String((o && o.id) || ""), F = await Engine.format();
+  if (!F.idOk(id)) throw new Error("a kept catalog lands under an id kept beforehand, and none was given; nothing was written");
+  const there = projectDirsUnder(home).find((dir) => { try { const p = projectAt(dir); return !!p && p.project.id === id; } catch { return false; } });
+  if (there) return { dir: there, landed: false };
+  fs.mkdirSync(home, { recursive: true });
+  const stage = fs.mkdtempSync(path.join(home, ".landing-"));
+  try {
+    const made = (await upgradeLand(stage, file, "", { id })).dir, found = projectAt(made);
+    if (o.account) writeProject(made, Object.assign({}, found.project, { draft: found.draftName, account: String(o.account) }));
+    const base = path.basename(made);
+    let to = path.join(home, base);
+    for (let n = 2; n < 100 && fs.existsSync(to); n++) to = projectDir(home, Engine.fileStem()(base + " " + n));
+    if (fs.existsSync(to)) throw new Error("no folder name is free for the kept catalog " + base);
+    renamePatiently(made, to);
+    return { dir: to, landed: true };
+  } finally {
+    try { fs.rmSync(stage, { recursive: true, force: true }); } catch { /* the staging folder holds nothing listed */ }
+  }
 }
 
 /* THE SAMPLE CATALOG IS AN ORDINARY CATALOG, LANDED ONCE. Studio holds no sample button: on its first start the pinned
@@ -6941,6 +7011,18 @@ async function keepNamesOnce(folder, keyFile, secret, o) {
   return { written: true };
 }
 
+/** THE TEAM'S FILE SIGNED AGAIN AS IT STANDS, at its next revision: the licence service takes the list of people it holds beside a team's key only with a
+ *  later file, and someone added who has no computer yet changes nothing in it. */
+async function signTeamAgain(folder, keyFile, secret, o) {
+  return againIfStale(async () => {
+    const h = await heldAtFolder(folder ? path.resolve(String(folder)) : null, keyFile);
+    if (!h.team) throw new Error("no team this Studio leads is here (" + h.reason + "); nothing was written");
+    if (!String(secret == null ? "" : secret)) throw notOpened();
+    await writeTeam(h.folder, ownRecovery(h.team, o && o.teamKeys, keyFile, secret), { key: keyFile, passphrase: secret });
+    return { written: true };
+  });
+}
+
 /** THE HAND-UP TAKEN UP (the catalog goes with the team): for the relay team this Studio leads at `folder`, each member desk's hand-up of
  *  a move in `o.moves` (src/move.mjs handUpsDue judges it, the higher revision of two) lands as a new draft in the projects folder `o.root`,
  *  named for the team the members came from (`o.names`, {move id: name}), keeping the catalog's id and revision so this Studio's next
@@ -7648,13 +7730,13 @@ export { listProjects, openProject, newProject, catalogFolder, discardUntouched,
          findPlaces, replacePlaces, retireCards, moveCards, deleteCards, undoBulk, exportCards, commitCards, dismissMany, changesCount, changesSince, changedSince, undoChange,
          sheetPlan, sheetLand,
          cardHistory, restoreText, diffCardEditions,
-         upgradePlan, upgradeLand, saveFacts, saveVariables,
+         upgradePlan, upgradeLand, landKept, saveFacts, saveVariables,
          archiveTimeline, unsentRevision, publishSent, owedSent, diffEditions, exportEdition, exportCatalogFile, saveDrafts, restoreEdition, renameProject, changeFileName,
          addLang, moveLang, removeLang, setCommentLang, langState, langUses,
          builtLangs, agreementText, MIN_ENGINE,
          auditEdition, exportAuditPack,
          desksFor, removeMember, moveEpoch, moveEpoch as moveTeamKey, resealBehind, resealAside, setTeamExports, setTeamSharing, setTeamName, teamKeyBack, teamKeyFromFile,
-         inviteTarget, watchAdmit, takeUpHandUps, seatProofs, keepNames, savePolicy, policyValues,
+         inviteTarget, watchAdmit, takeUpHandUps, seatProofs, keepNames, signTeamAgain, savePolicy, policyValues,
          storeCopy, storeOpen,
          dismissLikely, dismissPair, leaveFinding, dismissChangedNumber, alsoOf,
          readAllTeams, makeLinkedCopy, linkedState, bringUpToOriginal, takeBase, endLedTeam,

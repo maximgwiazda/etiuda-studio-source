@@ -114,6 +114,11 @@ const DOMAINS = Object.freeze({
   teamLeaderMake: "etiuda-licence-team-leader-make",
   teamDismiss: "etiuda-licence-team-dismiss",
   teamDismissAdmin: "etiuda-licence-team-dismiss-admin",
+  /* An administrator adding people to a leader's team, moving them between two or taking them off one, and withdrawing such an order, by key or by
+     the directory administrator's tokens; and the leader's Studio saying which of them it completed. */
+  teamPeople: "etiuda-licence-team-people",
+  teamPeopleAdmin: "etiuda-licence-team-people-admin",
+  peopleDone: "etiuda-licence-people-done",
   moveTeam: "etiuda-licence-move-team",
   /* The new team leader's Studio saying it has taken a whole team's handed-up catalog in, so no further desk is asked for it. */
   moveTaken: "etiuda-licence-move-taken",
@@ -291,6 +296,16 @@ const teamLeaderMakeBytes = ({ team, to, target, lead, t, licence }) => lines(DO
 const teamDismissBytes = ({ team, lead, t, licence }) => lines(DOMAINS.teamDismiss, ([team, lead, t]).concat(licenceLine(licence)));
 const teamDismissAdminBytes = ({ team, lead, t, provider, tokenHash, accessHash, seed, licence }) => lines(DOMAINS.teamDismissAdmin,
   [team, lead, t, provider, tokenHash, accessHash].concat(seedLine(seed), licenceLine(licence)));
+/** People added to team `team`, moved from it `into` another, taken off it, or such an order withdrawn (team/people; `act` "add", "move", "off" or
+ *  "withdraw"): the act, the team, the team moved into or "-", how many persons then each one's pseudonym in the order sent (none for every order
+ *  that waits on the team), the key, t; the administrator's form then the provider, both tokens' hashes and the seed. The licence is named last. */
+const teamPeopleLines = ({ act, team, into, persons, lead, t }) => [act, team, into || "-", (persons || []).length].concat(persons || [], [lead, t]);
+const teamPeopleBytes = o => lines(DOMAINS.teamPeople, teamPeopleLines(o).concat(licenceLine(o.licence)));
+const teamPeopleAdminBytes = o => lines(DOMAINS.teamPeopleAdmin, teamPeopleLines(o).concat([o.provider, o.tokenHash, o.accessHash], seedLine(o.seed), licenceLine(o.licence)));
+/** A team leader's Studio saying which people orders it completed (people/done): how many, then each order's id, "done" or "not", and the reason or
+ *  "-"; the lead, t, and the licence named last. Signed by the lead. */
+const peopleDoneBytes = ({ orders, lead, t, licence }) => lines(DOMAINS.peopleDone, [orders.length].concat(...orders.map(o => [o.order, o.did, o.why || "-"]),
+  [lead, t], licenceLine(licence)));
 /** A team leader's Studio naming its own team `team` as the one a move order (its id, 32 hex) brings members to: the order, the team, the
  *  lead, t. Signed by the lead. */
 const moveTeamBytes = ({ order, team, lead, t, licence }) => lines(DOMAINS.moveTeam, ([order, team, lead, t]).concat(licenceLine(licence)));
@@ -479,6 +494,6 @@ const signinNonce = (lead, seed) => hashLine(HASH_LINES.nonce, String(lead) + "\
 
 export { DOMAINS, HASH_LINES, CROCKFORD, checkBytes,
   grantFetchBytes, signinBytes, seatDeskBytes, signinDeskBytes, signoutDeskBytes, personListBytes, personSearchBytes, personSearchAdminBytes, personAdmitBytes, personWithdrawBytes, personWithdrawAdminBytes, doorSetBytes, leadMakeBytes, leadStopBytes, licenceSetBytes, licenceAdminBytes, signinManagedBytes, signinDeskManagedBytes, signinRenewManagedBytes, licenceAdminManagedBytes, signinDeskPooledBytes, signinDeskManagedPooledBytes, personEraseBytes, storeGrantBytes, storeEndBytes, storeStudioBytes, storeKeysBytes, teamKeyBytes, askBytes, askBackBytes, askRefuseBytes, inviteBytes, inviteWithdrawBytes, inviteWithdrawHandleBytes, personAdmitAskBytes, personAdmitPersonBytes, leadKeyId, seatCertBytes, seatDoorsBytes, seatFreeBytes, seatStayBytes, signinRenewBytes, keysListBytes, keysEndBytes, seatListBytes, adminOrgBytes, adminAddressBytes, adminKeepBytes, signinNonce, tokenHash, orgHash,
-  teamMoveBytes, teamMoveAdminBytes, teamLeaderBytes, teamLeaderAdminBytes, teamLeaderMakeBytes, teamDismissBytes, teamDismissAdminBytes, moveTeamBytes, moveTakenBytes, moveStateBytes, teamListBytes, teamEndBytes, teamMineBytes, teamTakeBytes,
+  teamMoveBytes, teamMoveAdminBytes, teamLeaderBytes, teamLeaderAdminBytes, teamLeaderMakeBytes, teamDismissBytes, teamDismissAdminBytes, teamPeopleBytes, teamPeopleAdminBytes, peopleDoneBytes, moveTeamBytes, moveTakenBytes, moveStateBytes, teamListBytes, teamEndBytes, teamMineBytes, teamTakeBytes,
   coadminAddBytes, coadminAddAddressBytes, coadminRemoveBytes, coadminRemoveHandleBytes, ownerTransferBytes, ownerTransferCancelBytes, lapseDismissBytes, seatListFindBytes, personRemoveBytes, ownerTakeBytes, orgTeamsBytes, orgPeopleBytes, seatFreeManyBytes, personRemoveManyBytes,
   licenceLine, sha256Hex, hashLine, toHex };

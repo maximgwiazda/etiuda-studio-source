@@ -89,8 +89,8 @@ async function main(argv) {
   /* ---- 1. THE FILTER ------------------------------------------------------------------------- */
 
   P.paint();
-  /* the switch sits in the Card column's heading, which the stand-in does not put in #main */
-  const bar = P.headHtml();
+  /* the switch sits in the Replies heading (viewBar), beside the page's name */
+  const bar = P.viewBar();
   const nums = (html) => [...String(html).matchAll(/data-v="(\w+)"[^>]*>[A-Za-z]+(?: | )(\d+)</g)].reduce((o, m) => { o[m[1]] = +m[2]; return o; }, {});
   const onDisk = cardsOnDisk();
   const retiredOnDisk = onDisk.filter(c => c.retired).length;
@@ -103,8 +103,8 @@ async function main(argv) {
   check(rowsOf().length === 3 && rowsOf().every(r => !/ ret"/.test(r)),
     "pg1c markup: on Active the table lists the three cards that are not retired, none of them marked");
   P.S.cardView = "retired"; P.paintCards();
-  check(rowsOf().length === 1 && / ret"[^>]* data-act="row-pick"/.test(rowsOf()[0]) && /class="chip ret">retired</.test(rowsOf()[0]),
-    "pg1d markup: on Retired the one retired card, its row marked and wearing the dashed chip");
+  check(rowsOf().length === 1 && / ret"[^>]* data-act="row-pick"/.test(rowsOf()[0]) && /class="st">retired</.test(rowsOf()[0]),
+    "pg1d markup: on Retired the one retired card, its row marked and wearing the retired chip");
   P.S.cardView = "all"; P.paintCards();
   check(rowsOf().length === 4 && rowsOf().filter(r => / ret"[^>]* data-act="row-pick"/.test(r)).length === 1,
     "pg1e markup: on All the four cards, the retired one in its place and the only one marked");
@@ -148,7 +148,7 @@ async function main(argv) {
         && JSON.stringify(cardsOnDisk().filter(c => c.id !== ids.bravo)) === before
         && api.calls.indexOf("retireCard") >= 0,
     "pg3a pressing Retire sets the flag on the file and on the page's card, and on no other card");
-  const nums2 = nums(P.headHtml());
+  const nums2 = nums(P.viewBar());
   check(nums2.active === cardsOnDisk().filter(c => !c.retired).length && nums2.retired === 2 && nums2.all === 4,
     "pg3b markup: the filter now reads " + JSON.stringify(nums2) + ", Active still the cards on disk minus the retired");
   check(!rowsOf().some(r => r.indexOf('data-id="' + ids.bravo + '"') >= 0),
@@ -160,7 +160,7 @@ async function main(argv) {
     + JSON.stringify(text(P.retBox(P.cardById(ids.bravo))).slice(0, 60)));
   await P.ACTS["card-restore"]();
   check(!("retired" in cardsOnDisk().find(c => c.id === ids.bravo)) && !P.cardById(ids.bravo).retired
-        && nums(P.headHtml()).active === 3,
+        && nums(P.viewBar()).active === 3,
     "pg3e pressing Restore takes the flag off the file and the page, and the filter reads three active again");
 
   /* ---- 4. DELETE, THE BAR AND UNDO ----------------------------------------------------------- */

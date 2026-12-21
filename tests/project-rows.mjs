@@ -845,8 +845,8 @@ const PLANTS = [
   ["pr11", "shell/main.js", "  catch { return projectStays(PROJECT_STAYED, gone); }\n  if (fs.existsSync(gone)) return projectStays(PROJECT_STAYED, gone);",
     "  catch { /* planted: the refusal forgotten */ }"],
   ["pr12", "shell/main.js", "  clipboard.writeText(said);\n", ""],
-  ["pr13", "shell/main.js", "  const home = projectPlace(dir);\n  if (!home) return projectStays(PROJECT_OUTSIDE, named);",
-    "  const home = path.resolve(String(dir == null ? \"\" : dir));\n  if (!home) return projectStays(PROJECT_OUTSIDE, named);"],
+  ["pr13", "shell/main.js", "  const home = projectPlace(asked);\n  if (!home) return projectStays(PROJECT_OUTSIDE, named);",
+    "  const home = path.resolve(asked);\n  if (!home) return projectStays(PROJECT_OUTSIDE, named);"],
   /* two plants: the projects folder's other projects left unread, then the tabs' */
   ["pr14", "shell/main.js", "  try { for (const n of fs.readdirSync(root)) dirs.push(path.join(root, n)); } catch { /* no folder to read */ }\n", ""],
   ["pr14", "shell/main.js", "  for (const t of kept && Array.isArray(kept.open) ? kept.open : []) if (t && typeof t.dir === \"string\" && t.dir) dirs.push(t.dir);\n", ""],

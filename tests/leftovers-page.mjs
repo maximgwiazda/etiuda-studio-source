@@ -13,7 +13,7 @@
  *      Projects and + outside the strip; the arrows' and the button's words in both languages.
  *   W  the Written to cell: the file's name, the folder holding it beneath (on drive S: at a drive's root, the
  *      share at a share's root), the whole path on hover; a folder with nothing published named alone.
- *   R  the Active, Retired and All switch in the Card column's heading, named for a screen reader, absent
+ *   R  the Active, Retired and All switch in the Replies heading, beside the page's name, named for a screen reader, absent
  *      while no card is retired, and the view never left on an empty Retired.
  */
 import fs from "node:fs";
@@ -32,7 +32,7 @@ const has = (f) => typeof f === "function";
 
 /* the closure's names this leg reads, exposed by one line before the closing boot() */
 const MORE = ["tabPlan", "tabWidths", "TAB_MAX", "TAB_MIN", "tabListHtml", "paintTabs", "projectsHtmlFor", "writtenTo",
-  "headHtml", "cardViewNow", "visibleCards", "paintCards"];
+  "headHtml", "viewBar", "cardViewNow", "visibleCards", "paintCards"];
 function page(uiLang, src) {
   const source = (src || APP).replace(BOOT, "  window.__more = {};\n  " + JSON.stringify(MORE)
     + ".forEach((n) => { try { window.__more[n] = eval(n); } catch (e) { /* absent here */ } });\n" + BOOT);
@@ -139,7 +139,8 @@ const w5b = has(M.writtenTo) ? cell(M.writtenTo({ folder: "S:" + B + "Shared", f
 check(w5.all === "no team yet" && w5.title === null && w5b.all === "no team yet" && w5b.title === null,
   "W5 no team, and a folder that is no relay's, say no team yet, with no hover: " + JSON.stringify([w5, w5b]));
 const plw = has(pl.M.writtenTo) ? [cell(pl.M.writtenTo(pub)), cell(pl.M.writtenTo({ folder: "" }))] : [{}, {}];
-check(plw[0].where === pl.page.T("Etiuda's servers") && plw[1].all === pl.page.T("no team yet") && plw[1].all !== "no team yet",
+/* the cell shows the servers' name on its own, so it is the tile's word, capitalised in Polish (ui/app.js relayName) */
+check(plw[0].where === pl.page.T("Etiuda's servers ##tile") && /^Serwery/.test(plw[0].where) && plw[1].all === pl.page.T("no team yet") && plw[1].all !== "no team yet",
   "W6 in Polish: the relay's name and no team yet as the table has them: " + JSON.stringify(plw.map((x) => x.where || x.all)));
 Object.assign(S, { screen: "projects", home: "library", pfilter: "all", q: "", err: null, rootMissing: false, root: "C:" + B + "p",
   projects: [Object.assign({ dir: dirs[0], name: names[0], counts: { cards: 3 }, rev: 2, published: "2026-10-05T14:12:00Z" }, pub),
@@ -159,22 +160,21 @@ check(!/<td class="wt"/.test(list2) && !/<th>Written to<\/th>/.test(list2)
     && pathMenu.indexOf("Copy the path") >= 0 && pathMenu.indexOf("Show in folder") >= 0,
   "W7 the Library row has no Written to cell; the catalog's path stays on its menu: " + JSON.stringify(pathMenu));
 
-/* ---- R2: the switch in the Card heading ------------------------------------------------------------------- */
+/* ---- R2: the switch in the Replies heading, beside the page's name (the designer's values) -------------------- */
 
 const card = (id, retired) => ({ id, shelf: "t-a", title: { en: id }, body: { en: "x" }, retired: !!retired });
 Object.assign(S, { screen: "project", section: "cards", lang: "en", sel: null, find: null, cardView: "active",
   open: { dir: dirs[0], name: names[0], project: { rev: 2 }, lint: { errors: 0, warnings: 0 }, editions: [], draft: { langs: [{ code: "en" }], tags: [{ id: "t-a", kind: "shelf", label: { en: "A" } }],
     cards: [card("one"), card("two"), card("three", true)] } } });
-const head = has(M.headHtml) ? M.headHtml() : "";
-const th = (/<th>Reply(<span class="viewbar">[\s\S]*?<\/span>)?<\/th>/.exec(head) || [])[1] || "";
+const th = has(M.viewBar) ? M.viewBar() : "";
 check(/<div class="seg" role="radiogroup" aria-label="Replies shown">/.test(th)
     && text(th).replace(/\u00a0/g, " ") === "Active 2Retired 1All 3"
     && /class="on" role="radio" aria-checked="true" data-act="card-view" data-v="active"/.test(th),
-  "R1 with a card retired the switch is in the Card column's heading, named Cards shown for a screen reader, Active on: "
+  "R1 with a card retired the switch is offered, named Replies shown for a screen reader, Active on: "
   + JSON.stringify(text(th)));
 S.open.draft.cards[2].retired = false;
-check(has(M.headHtml) && /<th>Reply<\/th>/.test(M.headHtml()) && !/viewbar|card-view/.test(M.headHtml()),
-  "R2 with none retired the heading reads Card and nothing more");
+check(has(M.viewBar) && M.viewBar() === "",
+  "R2 with none retired the heading offers no switch");
 S.cardView = "retired";
 if (has(en.page.paintCards)) en.page.paintCards();
 check(S.cardView === "active" && en.page.visibleCards().length === 3,
@@ -185,13 +185,13 @@ if (has(en.page.paintCards)) en.page.paintCards();
 check(S.cardView === "all" && en.page.visibleCards().length === 3, "R4 CONTROL: with a card still retired the view chosen stays chosen");
 const plCtx = pl.page.S;
 Object.assign(plCtx, { screen: "project", section: "cards", lang: "pl", sel: null, find: null, cardView: "active", open: S.open });
-const plHead = has(pl.M.headHtml) ? pl.M.headHtml() : "";
-check(/aria-label="Pokazywane odpowiedzi"/.test(plHead) && /<th>Odpowiedź<span class="viewbar">/.test(plHead)
+const plHead = has(pl.M.viewBar) ? pl.M.viewBar() : "";
+check(/aria-label="Pokazywane odpowiedzi"/.test(plHead) && /^<span class="viewbar">/.test(plHead)
     && /Aktywne\u00a02/.test(plHead) && /Wycofane\u00a01/.test(plHead) && /Wszystkie\u00a03/.test(plHead),
   "R5 in Polish: Karta, Aktywne, Wycofane, Wszystkie, and Pokazywane odpowiedzi heard");
 const appNow = uiCode(ROOT);
-check(!/const strip = viewBar\(\)/.test(appNow) && /esc\(T\("Reply"\)\) \+ viewBar\(\)/.test(appNow),
-  "R6 the strip over the table no longer carries the switch; the heading does");
+check(!/const strip = viewBar\(\)/.test(appNow) && /esc\(T\("Replies"\)\) \+ "<\/h1>" \+ viewBar\(\)/.test(appNow),
+  "R6 the strip over the table no longer carries the switch; the heading does, beside the page's name");
 
 console.log(legs + " leg(s), " + failures + " failure(s)");
 process.exit(failures ? 1 : 0);

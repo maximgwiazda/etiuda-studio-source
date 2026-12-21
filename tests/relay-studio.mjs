@@ -319,6 +319,10 @@ import { publishAt } from "./plain-publish.mjs";
 import { pageLine, markHolder } from "./plant-copy.mjs";
 import { cacheMark, dropSince, dropEntry } from "./cache-drop.mjs";
 import { ON_RELAY, EMPTY_RING, relayTeamAt } from "./relay-team.mjs";
+import { dayWords } from "./date-words.mjs";
+
+/** A dated edition as a screen says it: "2026-12-21a" is "21 Dec a" (spaces plain). */
+const edW = (stamp, pl) => { const m = /^(\d{4}-\d{2}-\d{2})([a-z]*)$/.exec(String(stamp)); return m ? dayWords(m[1], !!pl) : String(stamp); };
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 /* The string table's pairs (ui/lang.js, its PL block): a settled sentence is found by its key, whole or by its opening words,
@@ -2826,13 +2830,15 @@ async function shellLead(world, lab, o) {
   fs.mkdirSync(mirror, { recursive: true });
   const written = (await writeTeam(mirror, team, { key: keyAt, passphrase: labSecret(keyAt) })).team;
   K.chooseSealed(teamsFile, teamId, true, mirror, written);
-  const t = world.transport("shell"), admitted = [], hooks = {};
+  const t = typeof x.wrap === "function" ? x.wrap(world.transport("shell")) : world.transport("shell"), admitted = [], hooks = {};
   /* `hooks.teamFacts`, where a leg sets one, runs once, before the next look at the team by the thread. */
   const thread = async (verb, ...a) => {
+    if (x.refuses && x.refuses.has(verb)) throw new Error("refused by the leg (" + verb + ")");
     if (verb === "teamFacts" && typeof hooks.teamFacts === "function") { const once = hooks.teamFacts; hooks.teamFacts = null; await once(); }
     if (verb === "watchAdmit" && (x.verbs || []).indexOf(verb) >= 0) {
       const r = await Studio.watchAdmit(...a);
       for (const id of (r && Array.isArray(r.admitted) ? r.admitted : [])) admitted.push(id);
+      if (typeof x.onAdmit === "function" && r && r.admitted && r.admitted.length) x.onAdmit(r);
       return r;
     }
     if (verb === "inviteTarget" || verb === "teamFacts" || (x.verbs || []).indexOf(verb) >= 0) return Studio[verb](...a);
@@ -4124,7 +4130,8 @@ LEGS.rs926d = async () => {
   /* What a relay team's screens show. */
   const shown = {};
   for (const lang of ["en", "pl"]) {
-    const home = loadPage({ api, uiLang: lang }), P = home.page, name = P.T("Etiuda's servers");
+    /* each place shows the name on its own, so it is the tile's word, capitalised in Polish (ui/app.js relayName) */
+    const home = loadPage({ api, uiLang: lang }), P = home.page, name = P.T("Etiuda's servers ##tile");
     state(P, { cover: null, open: project(mirror), desks: await api.desks() });
     P.paintMain();
     const desksHtml = home.node("#main").innerHTML;
@@ -5644,8 +5651,8 @@ LEGS.g2s6 = async () => {
     { team: "t-0011223344556677", names: ["Lantern Quay"], step: "lapsed", until: "2026-11-02", readOnly: null, swept: "2026-12-02" },
     { team: "t-0011223344556677", names: [], step: "gone", until: "2026-11-02", readOnly: null, swept: "2026-12-02" },
   ];
-  const days = { en: { "2026-11-02": "2 November 2026", "2026-12-02": "2 December 2026", "2027-01-31": "31 January 2027" },
-    pl: { "2026-11-02": "2 listopada 2026", "2026-12-02": "2 grudnia 2026", "2027-01-31": "31 stycznia 2027" } };
+  const days = { en: { "2026-11-02": dayWords("2026-11-02", false), "2026-12-02": dayWords("2026-12-02", false), "2027-01-31": dayWords("2027-01-31", false) },
+    pl: { "2026-11-02": dayWords("2026-11-02", true), "2026-12-02": dayWords("2026-12-02", true), "2027-01-31": dayWords("2027-01-31", true) } };
   /* The copywriter's text for each step, whole, as the lead reads it (2026-10-25; step 3 as she rewrote it for a licence's or a trial's end). */
   const WORDS = {
     en: { grace: "This team's licence ended on {UNTIL}. Its team members work as before until {READONLY}; after that they can only read what is on Etiuda's servers, and on {SWEPT} the team's copy is deleted from them. Nothing on the team's computers or in Studio is ever deleted. A licence is bought or renewed by the person who orders for the organisation: from the Menu, under Settings, then Account.",
@@ -7225,8 +7232,8 @@ LEGS.g2s21 = async () => {
    several teams due the title stays plain and each team's paragraphs stand under its name. English and Polish. */
 LEGS.g2s50 = async () => {
   const { loadPage } = await import("./page-stand-in.mjs");
-  const days = { en: { "2026-11-02": "2 November 2026", "2026-12-02": "2 December 2026", "2027-01-31": "31 January 2027" },
-    pl: { "2026-11-02": "2 listopada 2026", "2026-12-02": "2 grudnia 2026", "2027-01-31": "31 stycznia 2027" } };
+  const days = { en: { "2026-11-02": dayWords("2026-11-02", false), "2026-12-02": dayWords("2026-12-02", false), "2027-01-31": dayWords("2027-01-31", false) },
+    pl: { "2026-11-02": dayWords("2026-11-02", true), "2026-12-02": dayWords("2026-12-02", true), "2027-01-31": dayWords("2027-01-31", true) } };
   const NOTHING = { en: "Nothing on the team's computers or in Studio is ever deleted.", pl: "Z komputerów zespołu i ze Studia nic nie zostanie usunięte." };
   const KEEPS = { en: "Renewing the licence lets the team go on.", pl: "Odnowienie licencji pozwala zespołowi działać dalej." };
   const SWEPT = { en: "On {SWEPT} the team's copy is deleted from Etiuda's servers.", pl: "Dnia {SWEPT} kopia zespołu zostanie usunięta z serwerów Etiudy." };
@@ -7280,7 +7287,7 @@ LEGS.g2s50 = async () => {
       }
     }
     /* a day never breaks: its spaces are no-break ones */
-    if ((await bubble([row("lapsed", { name: "North quay" })])).indexOf(lang === "en" ? "2\u00a0November\u00a02026" : "2\u00a0listopada\u00a02026") < 0) bad.push(lang + " a day breaks");
+    if ((await bubble([row("lapsed", { name: "North quay" })])).indexOf(dayWords("2026-11-02", lang !== "en", true)) < 0) bad.push(lang + " a day breaks");
     /* the steps cut at their own full stops: the two states of a refused grant; a taken place stays whole */
     const UNTIL = { en: "Until then nothing new reaches the team, and Studio cannot publish.", pl: "Do tego czasu nic nowego nie dociera do zespołu, a Studio nie może publikować." };
     const CUT = { revoked: { en: ["The team's licence is being renewed. This normally takes minutes, at most an hour.", UNTIL.en], pl: ["Trwa odnawianie licencji zespołu. Zwykle zajmuje to kilka minut, najwyżej godzinę.", UNTIL.pl] },
@@ -7630,7 +7637,7 @@ async function rsroWorld(tag, o) {
   signedIn(R.ud);
   /* MOVED (B1b): "backupKey", "readBackup" and "openBackup" left the list with the key's backup copy. */
   const verbs = ["teamFacts", "teamKeyBack", "teamKeyFromFile", "openProject", "startRelayTeam", "chooseTeam", "undoRelayTeam", "publishProject", "desksFor", "removeMember", "listProjects",
-    "resealAside", "setTeamName", "setTeamExports", "setTeamSharing", "endLedTeam", "readAllTeams"];
+    "resealAside", "resealBehind", "signTeamAgain", "addCard", "setTeamName", "setTeamExports", "setTeamSharing", "endLedTeam", "readAllTeams"];
   const failing = new Set((o && Array.isArray(o.failOnce)) ? o.failOnce : []), failed = [];
   const threadOf = (verb, ...a) => {
     if (failing.has(verb)) { failing.delete(verb); failed.push(verb); throw new Error("refused by the leg (" + verb + ", its first call)"); }
@@ -8093,6 +8100,189 @@ LEGS.rsro14 = async () => {
     setAside: !same(back.held2, own2) && aside.some((k) => same(k, own2)), sealedAgain: opens && sealedAt >= 2, winnerKept: after };
   check(Object.keys(ok).every((k) => ok[k]), "rsro14 a key A made under number 2 and never had taken, met once the relay's file stands at number 3, is set aside: what A sealed under it is sealed again, D2's removal is made"
     + " again on that file, and the other computer's key 2 is kept when it comes: " + JSON.stringify({ ok, first, moved, sealedAt, ec: !!ec, said: back.said, relay: w.relayEpoch() }));
+};
+/* AN ADMINISTRATOR'S ORDERS ON THE PEOPLE OF THIS LEADER'S TEAM, DONE WITH NOBODY PRESSING. The licence service stood in: it lists `orders` (and `people`,
+   `moves`) to the lead's list, takes each report into `reports` and lists a done order no more; `down` is the service out of reach, `deaf` the report
+   alone refused. */
+function ordersTold(L, base, teamId) {
+  const s = Object.assign(L, { orders: [], people: [], moves: [], reports: [], deaf: false, lists: 0 }), json = (o) => ({ status: 200, bytes: Buffer.from(JSON.stringify(o)), header: () => null });
+  s.t = Object.assign({}, base, { request: async (method, url, headers, body) => {
+    const route = (/\/v1\/(person\/list|people\/done|person\/withdraw)$/.exec(String(url)) || [])[1];
+    if (!route) return base.request(method, url, headers, body);
+    if (s.down) throw new Error("the lab's licence service is not reached");
+    const b = JSON.parse(Buffer.from(body).toString("utf8"));
+    if (route === "person/withdraw") { if (s.mute) throw new Error("not taken now"); s.withdrawn = (s.withdrawn || []).concat([[b.person, b.team || null]]); return json({ ok: true }); }
+    if (route === "person/list") { s.lists += 1; return json({ ok: true, people: s.orders.length ? s.people : [], asks: [], invites: [], moves: s.moves, orders: s.orders.slice() }); }
+    if (s.deaf) throw new Error("the report is not taken");
+    s.reports.push(b.orders);
+    const was = new Set(s.orders.map((o) => o.order));
+    s.orders = s.orders.filter((o) => !b.orders.some((x) => x.order === o.order && x.did === "done"));
+    return json({ ok: true, orders: b.orders.map((x) => ({ order: x.order, did: !was.has(x.order) ? "gone" : x.did === "done" ? "done" : "waits" })) });
+  } });
+  s.row = (kind, person, more) => Object.assign({ order: hex(16), kind, team: teamId, person, name: "Ada Wren", by: "Mira Stone", at: Date.now() }, more || {});
+  return s;
+}
+const orderPass = async (sh, done, ms) => { const end = Date.now() + (ms || 30000); while (Date.now() < end) { await sh.fire("focus"); if (await until(done, 1500)) return true; } return false; };
+const workTree = (dir) => fs.readdirSync(dir, { recursive: true }).map(String).sort().map((f) => { const at = path.join(dir, f); return fs.statSync(at).isFile() ? f + " " + sha(fs.readFileSync(at)).slice(0, 12) : f; });
+async function orderWorld(tag) {
+  const w = await rsroWorld(tag), P1 = "a1".repeat(32), P3 = "c3".repeat(32), L = serviceTold(w);
+  ordersTold(L, w.tA, w.rec.team);
+  L.run = (fn) => w.onAWith(L.t, fn);
+  await L.run(async (sh) => { const r = await sh.ask("studio:publish", w.R.proj, { notes: "The first edition." }); await shellSettled(sh); return r; });
+  await w.R.S.addCard(w.R.proj, (await w.R.S.addTag(w.R.proj, "shelf", { en: "Closers" })).tag.id, "Unpublished", "This reply is written and not published.");
+  L.seats({ [w.D1.keyId]: P1, [w.D2.keyId]: P1, [w.D3.keyId]: P3 });
+  fs.writeFileSync(path.join(w.R.ud, "team-people.json"), JSON.stringify({ [w.rec.team]: { [P1]: { via: "join", at: 1 }, [P3]: { via: "join", at: 1 } } }) + "\n");
+  /* What desk D reads: the keys its wraps give it, and the newest edition in the mirror opened under one of them. */
+  const reads = async (D) => {
+    const t = (await heldTeam(w.mirrorA, { key: w.R.keyAt })).team, e = t.roster.find((x) => x.desk.id === D.keyId), Seal = Engine.sealRules();
+    let key = null;
+    try { key = Engine.hpkeRules().unwrapTeamKey(D.box.priv, e.wrap, w.rec.team, t.epoch, D.keyId); } catch { return "no key"; }
+    const files = fs.readdirSync(w.mirrorA).filter((f) => f.endsWith(".ec"));
+    return files.length && files.every((f) => { try { return /Warm opening/.test(JSON.stringify(Seal.openSealed(Buffer.from(key), JSON.parse(read(w.mirrorA, f))))); } catch { return false; } }) ? "reads" : "does not open";
+  };
+  return { w, L, P1, P3, reads, due: async (sh) => (((await sh.ask("studio:people-orders")) || {}).due || []), proj: () => workTree(w.R.proj).join("\n"), file: () => w.epochIn(w.mirrorA, w.R.keyAt), intents: () => removalsOfAny(w.R.teamsFile, w.rec.team).length };
+}
+/* An "off" of a person on two computers: both off under one new key, D3 reads on, the leader's unpublished work byte for byte as it was, their licence
+   seat not withdrawn, reported once and told once. The same read names them in an earlier move into the team, which lets nobody back. */
+LEGS.rsod1 = async () => {
+  let o = null;
+  try { o = await orderWorld("rsod1"); } catch (e) { check(false, "rsod1 the lab did not stand: " + (e && e.stack || e)); return; }
+  const { w, L, P1 } = o, row = L.row("off", P1), before = o.proj(), was = await o.file(), work = () => workTree(w.R.proj).map((x) => x.split(" ")[0]).filter((f) => f.endsWith(".json")).map((f) => fs.readFileSync(path.join(w.R.proj, f), "utf8")).join("\n");
+  L.orders = [row];
+  L.moves = [{ move: hex(16), kind: "in", team: "t-" + hex(8), into: w.rec.team, name: "Quay", to: "", total: 2, taken: 1, at: Date.now() - 86400000, persons: [P1], whole: false }];
+  const run = await L.run(async (sh) => {
+    const done = await orderPass(sh, () => L.reports.length > 0);
+    await shellSettled(sh); await serviceSettled(sh); await sh.fire("focus"); await until(() => false, 800);
+    const due = await o.due(sh);
+    if (due[0]) await sh.ask("studio:people-orders-seen", due[0].id);
+    return { done, due, after: await o.due(sh), said: sh.said.slice(-4) };
+  });
+  const file = await o.file(), ok = {
+    start: !!was && was.epoch === 1 && was.ids.length === 3,
+    off: !!file && JSON.stringify(file.ids) === JSON.stringify([w.D3.keyId]), oneKey: !!file && file.epoch === 2 && w.relayEpoch() === 2,
+    stays: (await o.reads(w.D3)) === "reads",
+    work: o.proj() === before && /is written and not published/.test(work()),
+    out: Number.isFinite((L.entry(P1) || {}).removed) && !("withdraw" in (L.entry(P1) || {})) && !("unplace" in (L.entry(P1) || {})) && !(L.withdrawn || []).length,
+    reported: JSON.stringify(L.reports) === JSON.stringify([[{ order: row.order, did: "done" }]]),
+    told: run.due.length === 1 && JSON.stringify(run.due[0].asked) === JSON.stringify([{ by: "Mira Stone", on: [], off: ["Ada Wren"] }]) && run.after.length === 0,
+  };
+  check(Object.values(ok).every(Boolean), "rsod1 an administrator's order takes a person off with nobody pressing: both their computers in one move of the key, the member who stays reads the catalog,"
+    + " the leader's unpublished work is as it was, the service is asked to withdraw nothing, and the order is reported and told once: " + JSON.stringify({ ok, file, run, reports: L.reports, withdrawn: L.withdrawn, work: o.proj() === before ? "same" : [before, o.proj()] }));
+};
+/* STOPPED PART WAY. The relay out of reach: nothing is written and nothing kept to be done later without the order. Then the removal standing and the report
+   not taken, Studio closed: the next start writes nothing again, reports it, and tells it once. rsod2w: withdrawn while the relay was out of
+   reach, it comes back as its quiet opposite: the person keeps their place and their key, and nothing is said. */
+LEGS.rsod2 = async () => orderStopped("rsod2", false);
+LEGS.rsod2w = async () => orderStopped("rsod2w", true);
+async function orderStopped(tag, withdrawn) {
+  let o = null;
+  try { o = await orderWorld(tag); } catch (e) { check(false, tag + " the lab did not stand: " + (e && e.stack || e)); return; }
+  const { w, L, P1 } = o, row = L.row("off", P1), seen = {}, ok = {};
+  L.orders = [row];
+  w.tA.down = true;
+  seen.offline = await L.run(async (sh) => { await orderPass(sh, () => L.lists > 0); await until(() => false, 2500); return { file: await o.file(), keys: w.keysA(), intents: o.intents(), reports: L.reports.length, due: (await o.due(sh)).length, out: Number.isFinite((L.entry(P1) || {}).removed) }; });
+  w.tA.down = false;
+  ok.offline = L.lists > 0 && seen.offline.file.epoch === 1 && JSON.stringify(seen.offline.keys) === "[1]" && seen.offline.intents === 0 && seen.offline.reports === 0 && seen.offline.due === 0 && seen.offline.out;
+  if (withdrawn) {
+    const back = L.row("on", P1, { quiet: true });
+    L.orders = [back];
+    seen.back = await L.run(async (sh) => { await orderPass(sh, () => L.reports.length > 0); await shellSettled(sh); await sh.relaySync(); return { due: (await o.due(sh)).length }; });
+    const file = await o.file(), e = L.entry(P1) || {};
+    ok.kept = !!file && file.epoch === 1 && file.ids.length === 3 && w.relayEpoch() === 1 && !Number.isFinite(e.removed) && seen.back.due === 0
+      && JSON.stringify(L.reports) === JSON.stringify([[{ order: back.order, did: "done" }]]) && (await o.reads(w.D1)) === "reads";
+    check(Object.values(ok).every(Boolean), tag + " an order withdrawn before this Studio could do it comes back as its quiet opposite: the person keeps their place on the team and its key, and the leader is told nothing: " + JSON.stringify({ ok, seen, file, e, reports: L.reports }));
+    return;
+  }
+  L.deaf = true;
+  seen.stopped = await L.run(async (sh) => { const off = await orderPass(sh, () => w.relayEpoch() === 2); await until(() => false, 1500); return { off, due: (await o.due(sh)).length }; });
+  const mid = await o.file();
+  ok.stopped = seen.stopped.off && !!mid && mid.epoch === 2 && L.reports.length === 0 && seen.stopped.due === 0 && (await o.reads(w.D3)) === "reads";
+  L.deaf = false;
+  seen.next = await L.run(async (sh) => { await orderPass(sh, () => L.reports.length > 0); await shellSettled(sh); return { due: await o.due(sh) }; });
+  const file = await o.file();
+  ok.next = !!file && file.epoch === 2 && w.relayEpoch() === 2 && JSON.stringify(file.ids) === JSON.stringify([w.D3.keyId]) && (await o.reads(w.D3)) === "reads"
+    && JSON.stringify(L.reports) === JSON.stringify([[{ order: row.order, did: "done" }]]) && seen.next.due.length === 1;
+  check(Object.values(ok).every(Boolean), tag + " an order stopped part way: with the relay out of reach nothing is written, no key made and nothing kept to do without the order; closed after the removal and before its report, the next"
+    + " start writes nothing again, reports it and tells it once, and the member who stays reads on: " + JSON.stringify({ ok, seen, mid, file, reports: L.reports }));
+}
+/* TAKEN OFF THE TEAM AND NOT OFF THE LICENCE. A person this Studio admitted, on no other team of its leader's, and one whose withdrawal the leader's own
+   Remove still owed, both taken off by order: from the order's pass on, at the next passes and at the next start, the service is asked to withdraw
+   neither, from the licence or from the team. */
+LEGS.rsod4 = async () => {
+  let o = null;
+  try { o = await orderWorld("rsod4"); } catch (e) { check(false, "rsod4 the lab did not stand: " + (e && e.stack || e)); return; }
+  const { w, L, P1, P3 } = o, P2 = "b2".repeat(32), OTHER = "t-" + "0d".repeat(8);
+  L.seats({ [w.D1.keyId]: P1, [w.D2.keyId]: P2, [w.D3.keyId]: P3 });
+  fs.writeFileSync(path.join(w.R.ud, "team-people.json"), JSON.stringify({ [w.rec.team]: { [P1]: { via: "admit", at: 1 }, [P2]: { via: "admit", at: 1, removed: 2, withdraw: true, unplace: true, name: "Bo" }, [P3]: { via: "admit", at: 1 } },
+    [OTHER]: { [P2]: { via: "admit", at: 1, removed: 2, withdraw: true } } }) + "\n");
+  L.orders = [L.row("off", P1), L.row("off", P2)];
+  L.mute = true; /* what the leader's Remove owed is asked and not taken before the order is read */
+  const passes = async (sh) => { for (let i = 0; i < 3; i++) { await sh.fire("focus"); await until(() => false, 700); } await shellSettled(sh); await serviceSettled(sh); };
+  const done = await L.run(async (sh) => { const d = await orderPass(sh, () => L.reports.length > 0); L.mute = false; await passes(sh); return d; });
+  await L.run(passes);
+  const file = await o.file(), owed = [L.entry(P1), L.entry(P2)].map((e) => !!e && (e.withdraw === true || e.unplace === true || !Number.isFinite(e.removed)));
+  const ok = { done, off: !!file && file.epoch === 2 && JSON.stringify(file.ids) === JSON.stringify([w.D3.keyId]), none: !(L.withdrawn || []).length, owed: owed.every((x) => x === false) };
+  check(Object.values(ok).every(Boolean), "rsod4 a person taken off by an administrator's order keeps their seat on the licence: nothing is sent, then or at the next passes and the next start, that takes them off the licence or the team at the service,"
+    + " and a withdrawal owed before the order is let go of: " + JSON.stringify({ ok, file, withdrawn: L.withdrawn || [], owed }));
+};
+/* THE WATCH AND AN "OFF". Ada's first computer is on the team; her second and one of a stranger to the order wait at the door when the list brings her "off",
+   beside a row still naming her seated on the team. Nobody is let in before her computer is off it, the other person's is then, and hers never is,
+   in that pass or a later one, though it asks again, until an "on" lets it in with nobody pressing. */
+LEGS.rsod3 = async () => {
+  const wasVendor = process.env.STUDIO_VENDOR_KEY;
+  process.env.STUDIO_VENDOR_KEY = GRANT_ROOT_PUB;
+  const world = await relayWorld(), lab = labDir("relay-rsod3"), A = deskKeys(), desks = [], lets = [], ada = a4Person("ada"), bo = a4Person("bo"), L = { down: false }, refuses = new Set();
+  let S = null;
+  const knock = async (name, word) => { const d = a4Desk(world, S.lab, S, name, word); desks.push(d); d.ch.start(); await settle(d.ch); return d; };
+  const ids = async () => ((await heldTeam(S.mirror, { key: S.keyAt })).team || { roster: [] }).roster.map((e) => e.desk.id);
+  try {
+    S = await shellLead(world, lab, { roster: [A], recovery: true, verbs: ["watchAdmit", "seatProofs", "removeMember", "signTeamAgain", "resealBehind", "readAllTeams"], refuses, wrap: (t) => ordersTold(L, t, null).t,
+      onAdmit: (r) => lets.push({ epoch: r.team.epoch, ids: r.admitted.slice() }) });
+    await until(() => !!world.store(S.rt) && !!world.store(S.rt).get("dev:" + A.keyId), 20000);
+    fs.writeFileSync(path.join(S.ud, "licence-service.json"), JSON.stringify({ by: "signin", provider: "microsoft", licenceRef: A4_REF }));
+    fs.writeFileSync(path.join(S.ud, "team-people.json"), JSON.stringify({ [S.teamId]: { [ada]: { via: "admit", at: Date.now() } } }));
+    await orderPass(S.shell, () => a4Door(world, S) === A4_REF);
+    const D1 = await knock("rsod3-ada", "ada");
+    const first = await orderPass(S.shell, async () => (await ids()).includes(D1.who.keyId));
+    await S.shell.done();
+    const people = JSON.parse(fs.readFileSync(path.join(S.ud, "team-people.json"), "utf8"));
+    people[S.teamId][bo] = { via: "admit", at: Date.now() };
+    fs.writeFileSync(path.join(S.ud, "team-people.json"), JSON.stringify(people));
+    const D2 = await knock("rsod3-ada-two", "ada"), B = await knock("rsod3-bo", "bo");
+    const off = Object.assign(L.row("off", ada), { team: S.teamId });
+    lets.length = 0;
+    L.orders = [off];
+    L.people = [{ person: ada, signedIn: "2026-01-02", name: "Ada Wren", team: S.teamId, seated: true }];
+    /* The removal refused, as a file held open refuses it: the order stands undone through these passes. */
+    refuses.add("removeMember");
+    await S.restart();
+    for (let i = 0; i < 4; i++) { await S.shell.fire("focus"); await until(() => false, 700); }
+    const waited = { lets: lets.length, on: (await ids()).includes(D1.who.keyId), lists: L.lists, reports: L.reports.length };
+    refuses.clear();
+    const done = await orderPass(S.shell, () => L.reports.length > 0), let2 = await orderPass(S.shell, async () => (await ids()).includes(B.who.keyId));
+    const after = await ids(), order = lets.map((x) => x.epoch);
+    /* A later pass, her computer asking again, the list no longer naming her. */
+    const again = await knock("rsod3-ada-three", "ada");
+    for (let i = 0; i < 3; i++) { await S.shell.fire("focus"); await until(() => false, 700); }
+    await S.restart();
+    for (let i = 0; i < 3; i++) { await S.shell.fire("focus"); await until(() => false, 700); }
+    const later = await ids();
+    L.orders = [Object.assign(L.row("on", ada), { team: S.teamId })];
+    const rev = (await heldTeam(S.mirror, { key: S.keyAt })).team.rev;
+    await S.restart();
+    const on = await orderPass(S.shell, () => L.reports.length > 1), signed = (await heldTeam(S.mirror, { key: S.keyAt })).team.rev > rev;
+    const letIn = await orderPass(S.shell, async () => { const now = await ids(); return [D2, again].some((d) => now.includes(d.who.keyId)); });
+    const hers = [D1, D2, again].map((d) => d.who.keyId);
+    const ok = { first, waited: waited.lets === 0 && waited.on && waited.lists > 0 && waited.reports === 0, done, held: order.length > 0 && order.every((e) => e >= 2), other: let2 && after.includes(B.who.keyId), off: hers.every((d) => !after.includes(d)), later: hers.every((d) => !later.includes(d)), on, signed, letIn };
+    check(Object.values(ok).every(Boolean), "rsod3 while an order to take a person off is not done the watch lets nobody in; once it is, a waiting member is let in and none of the person's computers is, asking then or at a later start,"
+      + " until an order to let them in, after which one that waits is let in with nobody pressing: " + JSON.stringify({ ok, lets: lets.map((x) => [x.epoch, x.ids.length]), after: after.length, later: later.length, reports: L.reports, said: S.shell.said.slice(-4) }));
+  } catch (e) {
+    check(false, "rsod3 threw: " + (e && e.stack ? e.stack.split("\n").slice(0, 3).join(" / ") : e));
+  } finally {
+    if (wasVendor === undefined) delete process.env.STUDIO_VENDOR_KEY; else process.env.STUDIO_VENDOR_KEY = wasVendor;
+    for (const d of desks) { try { await d.ch.stop(); } catch { /* not started */ } }
+    if (S) await S.shell.done();
+  }
 };
 /* A CHANGE OF THE TEAM MADE ON TWO COMPUTERS AT ONCE IS KEPT FROM BOTH. A works offline while B's change reaches the relay, then A's next
    start, with no ask: (1) one change each, the same revision, so the relay's file stands: A's is made again on it; (2) two changes on A and
@@ -8740,7 +8930,7 @@ LEGS.rnw1 = async () => {
     P.S.arch = x.arch; P.paintArchive();
     const rows = home.node("#main").innerHTML.match(/<tr class="pick[\s\S]*?<\/tr>/g) || [];
     check(on.includes(W[0] + " " + W[1]) && !on.includes(W[2]) && shut.includes(W[0] + " " + W[2]) && !shut.includes(W[1]) && !off.includes(W[0].slice(0, 20))
-        && /data-act="do-publish"/.test(P.__get("coverHtml")()) && rows.length === 2 && textOf(rows[0]).includes(b2.edition + " " + W[3]) && !textOf(rows[1]).includes(W[3]),
+        && /data-act="do-publish"/.test(P.__get("coverHtml")()) && rows.length === 2 && textOf(rows[0]).includes(edW(b2.edition, lang === "pl") + " " + W[3]) && !textOf(rows[1]).includes(W[3]),
       "rnw1h " + lang + " the window says both revisions and the way to keep the changes, or that it does not open here yet, and nothing once restored; the Archive marks that one row: "
       + JSON.stringify([on.includes(W[0]), on.includes(W[1]), shut.includes(W[2]), off.includes(W[0].slice(0, 20)), rows.map(textOf)]));
   }
@@ -8926,7 +9116,7 @@ LEGS.rnw1 = async () => {
     P.S.plan = null; P.S.arch = hit.arch; P.paintArchive();
     const rows = (home.node("#main").innerHTML.match(/<tr class="pick[\s\S]*?<\/tr>/g) || []).map(textOf);
     P.S.arch = in9.arch; P.paintArchive();
-    const rows9 = (home.node("#main").innerHTML.match(/<tr class="pick[\s\S]*?<\/tr>/g) || []).map(textOf), marked9 = (ed, w) => rows9.filter((r) => r.includes(ed + " ") && r.includes(w)).length;
+    const rows9 = (home.node("#main").innerHTML.match(/<tr class="pick[\s\S]*?<\/tr>/g) || []).map(textOf), marked9 = (ed, w) => { const rev = (in9.arch.editions.find((e) => e.edition === ed) || {}).rev; return rows9.filter((r) => new RegExp("(rev|wer\\.) " + rev + " ").test(r) && r.includes(w)).length; }; /* a stamp reads as its day, so two editions of one day are told apart by their rev */
     const ours8 = in9.arch.editions.find((e) => e.unsent && e.rev === 8).edition;
     check(marked9(ours8, W[3]) === 1 && marked9(theirs9, W[9]) === 1 && shown(in9.plan).includes(W[1].replace(/6/g, "8").replace("7", "10")),
       "rnw1y " + lang + " once the other's has landed here, the Archive's two rows still carry the marks the warning names, and the window says the warning: "
@@ -8938,7 +9128,7 @@ LEGS.rnw1 = async () => {
     const still = P.S.published, tabRev = P.S.tabs[0].rev;
     P.relayLapseSeen();
     check(zero.includes(W[0]) && !zero.includes(W[4]) && on.includes(W[1]) && !on.includes(W[4]) && !off.includes(W[1].slice(0, 20))
-        && rows.length === 7 && rows.filter((r) => r.includes(W[3])).length === 1 && rows.find((r) => r.includes(W[3])).includes(hit.pressed.edition),
+        && rows.length === 7 && rows.filter((r) => r.includes(W[3])).length === 1 && rows.find((r) => r.includes(W[3])).includes(edW(hit.pressed.edition, lang === "pl")),
       "rnw1q " + lang + " with nothing published here the window leaves out what the draft was made from; a revision never sent is said with its number and the next, and marked in the Archive: "
       + JSON.stringify([zero.includes(W[0]), zero.includes(W[4]), on.includes(W[1]), on.includes(W[2]), off.includes(W[1].slice(0, 20)), rows.filter((r) => r.includes(W[3])).length]));
     check(/^<span class="g warn"/.test(gate) && textOf((/<span class="t">([\s\S]*?)<\/span><div/.exec(gate) || [])[1]) === W[5] && textOf((/<div class="d">([\s\S]*)$/.exec(gate) || [])[1]).includes(W[1])

@@ -263,7 +263,7 @@
     { id: "publish", title: "Publish ##tour", body: "Everything so far is a draft that only this Studio sees. Publishing sends it to a team. Click <b>Publish</b> to look; nothing goes out.", at: "practice", ask: "click", prefer: "left",
       ring: () => first("#discPublish"),
       landed: () => noticeOpen() },
-    { id: "changes", title: "What would go out", body: "Every change not yet published; here, the variable added a moment ago. <b>Undo</b> takes out that one change alone. Click <b>Undo</b>.", at: "practice", ask: "click", over: true, prefer: "right",
+    { id: "changes", title: "What would go out", body: "Every change not yet published; here, the variable you added. <b>Undo</b> takes out that one change alone. Click <b>Undo</b>.", at: "practice", ask: "click", over: true, prefer: "right",
       on: () => noticeOpen() && !!changeOf(),
       stand: async () => {
         for (const k of ["n", "c", "r", "o"]) {

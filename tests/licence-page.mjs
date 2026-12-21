@@ -26,6 +26,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadPage } from "./page-stand-in.mjs";
 import { textHolder } from "./ui-code.mjs";
+import { dayWords } from "./date-words.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
@@ -89,16 +90,16 @@ async function legs(source, ck) {
     const w = pageWith(source, { licence: () => Object.assign({ error: null }, clone(HELD)) });
     await w.P.ACTS.licence();
     const h = text(w.dlg());
-    ck(h.indexOf("Kappa Tools, seats: 2, devices per seat: 3, updates until 2027-11-02") >= 0,
+    ck(h.indexOf("Kappa Tools, seats: 2, devices per seat: 3, updates until " + dayWords("2027-11-02", false)) >= 0,
       "lp2a the licence row is the publish cover's own line: " + JSON.stringify(h.slice(0, 160)));
-    ck(h.indexOf("Until 9 December 2026") >= 0 && h.indexOf("for the trial") < 0
+    ck(h.indexOf("Until " + dayWords("2026-12-09", false)) >= 0 && h.indexOf("for the trial") < 0
       && h.indexOf("The quiet check renews it while the licence is paid.") >= 0,
       "lp2b the relay row names the grant's end, the day the lead would otherwise not see");
-    ck(h.indexOf("25 October 2026") >= 0 && /data-act="lic-check"/.test(w.dlg()),
+    ck(h.indexOf(dayWords("2026-10-25", false)) >= 0 && /data-act="lic-check"/.test(w.dlg()),
       "lp2c the last check is named, with Check now beside it");
     const t = pageWith(source, { licence: () => Object.assign({ error: null }, clone(HELD), { grant: { until: "2026-11-08", paid: false }, by: "trial" }) });
     await t.P.ACTS.licence();
-    ck(text(t.dlg()).indexOf("Until 8 November 2026, for the trial") >= 0, "lp2d a grant not paid is said as the trial's");
+    ck(text(t.dlg()).indexOf("Until " + dayWords("2026-11-08", false) + ", for the trial") >= 0, "lp2d a grant not paid is said as the trial's");
     const n = pageWith(source, {});
     await n.P.ACTS.licence();
     const nh = text(n.dlg());
@@ -113,7 +114,7 @@ async function legs(source, ck) {
     const m = pageWith(source, { licence: () => Object.assign({ error: null }, clone(HELD), offered, { signinMoved: true, works: true }) });
     await m.P.ACTS.licence();
     const mh = text(m.dlg());
-    ck(m.P.S.cover === "licence" && !/data-act="door-open"/.test(m.dlg()) && mh.indexOf("Kappa Tools") >= 0 && mh.indexOf("Until 9 December 2026") >= 0,
+    ck(m.P.S.cover === "licence" && !/data-act="door-open"/.test(m.dlg()) && mh.indexOf("Kappa Tools") >= 0 && mh.indexOf("Until " + dayWords("2026-12-09", false)) >= 0,
       "lp3a a Studio that works on a licence the root signed by hand, nobody signed in: the cover says what it holds, with no way in of its own: "
       + JSON.stringify(mh.slice(0, 240)));
     const atDoor = (w) => w.P.S.cover === null && !w.dlg() && /data-signin-door/.test(w.home.node("#main").innerHTML);
@@ -156,14 +157,14 @@ async function legs(source, ck) {
       && text(w.dlg()).indexOf("Use another account") < 0 && text(w.dlg()).indexOf("which needs the old key") < 0,
       "lp6a a key made again is said: the licence was issued before the signing changed, and signing in again renews it");
     await w.P.ACTS["lic-check"]();
-    ck(w.calls[1] && w.calls[1][0] === "licenceCheck" && text(w.dlg()).indexOf("Until 9 December 2026") >= 0,
+    ck(w.calls[1] && w.calls[1][0] === "licenceCheck" && text(w.dlg()).indexOf("Until " + dayWords("2026-12-09", false)) >= 0,
       "lp6b Check now asks the shell and repaints what it answers");
     const said = "The licence service could not be reached, so nothing was changed. Try again later.";
     const r = pageWith(source, { licence: () => Object.assign({ error: null }, clone(HELD)), licenceCheck: () => ({ error: said, said: { frame: said, vars: {} } }) });
     await r.P.ACTS.licence();
     await r.P.ACTS["lic-check"]();
     const rh = text(r.dlg());
-    ck(rh.indexOf(said) >= 0 && rh.indexOf("Until 9 December 2026") >= 0 && rh.indexOf("Kappa Tools") >= 0,
+    ck(rh.indexOf(said) >= 0 && rh.indexOf("Until " + dayWords("2026-12-09", false)) >= 0 && rh.indexOf("Kappa Tools") >= 0,
       "lp6c a refusal of Check now is said in the cover, and what is held stays as it was");
   });
 
@@ -172,7 +173,7 @@ async function legs(source, ck) {
     await w.P.ACTS.licence();
     const all = text(w.dlg());
     const T = w.home.sandbox.STUDIO_T;
-    ck(T.ready("licence") === true && all.indexOf("Licencja") >= 0 && all.indexOf("Do 9 grudnia 2026") >= 0
+    ck(T.ready("licence") === true && all.indexOf("Licencja") >= 0 && all.indexOf("Do " + dayWords("2026-12-09", true)) >= 0
       && all.indexOf("Sprawdź teraz") >= 0,
       "lp7a in Polish the cover is the table's words, and the screen is ready: " + JSON.stringify(all.slice(0, 200)));
     const english = ["Licence", "Until", "Sign in", "Licences are now kept", "Checked", "Check now"]
@@ -191,7 +192,7 @@ async function legs(source, ck) {
     const live = w.P.licenceSaid({ status: "trial", canPublish: true, file: "C:/x/etiuda-studio-license.js", trial: Object.assign({ over: false }, trial) });
     const ended = w.P.licenceSaid({ status: "trial-ended", canPublish: false, paused: true, file: "C:/x/etiuda-studio-license.js",
       trial: Object.assign({ over: true }, trial) });
-    ck(text(live.v) === "Trial licence until 2026-11-08" && text(ended.v) === "The trial ended on 2026-11-08. Publishing, statistics and"
+    ck(text(live.v) === "Trial licence until " + dayWords("2026-11-08", false) && text(ended.v) === "The trial ended on " + dayWords("2026-11-08", false) + ". Publishing, statistics and"
       + " proposals are paused until a licence is bought; editing, checks and export stay open. Signing in then brings the licence here." && !/Evaluation/.test(text(live.v) + text(ended.v)),
       "lp8b the publish cover says a trial's licence and its end, and after the end the one calm sentence, never evaluation: "
       + JSON.stringify([text(live.v), text(ended.v)]));
@@ -199,8 +200,8 @@ async function legs(source, ck) {
     await pl.P.ACTS.licence();
     const plEnded = pl.P.licenceSaid({ status: "trial-ended", canPublish: false, paused: true, file: null, trial: Object.assign({ over: true }, trial) });
     const plLive = pl.P.licenceSaid({ status: "trial", canPublish: true, file: null, trial: Object.assign({ over: false }, trial) });
-    ck(text(plEnded.v) === "Okres próbny skończył się dnia 2026-11-08. Publikowanie, statystyki i propozycje są wstrzymane do czasu zakupu licencji; edycja, kontrola i eksport działają dalej. Zalogowanie się przeniesie potem licencję tutaj."
-      && text(plLive.v) === "Licencja próbna do dnia 2026-11-08",
+    ck(text(plEnded.v) === "Okres próbny skończył się dnia " + dayWords("2026-11-08", true) + ". Publikowanie, statystyki i propozycje są wstrzymane do czasu zakupu licencji; edycja, kontrola i eksport działają dalej. Zalogowanie się przeniesie potem licencję tutaj."
+      && text(plLive.v) === "Licencja próbna do dnia " + dayWords("2026-11-08", true),
       "lp8c and in Polish they are the table's pairs: " + JSON.stringify([text(plLive.v), text(plEnded.v)]));
     const noneEn = w.P.licenceSaid({ status: "none", canPublish: false, paused: false, file: "C:/x/etiuda-studio-license.js", trial: null, unusable: null });
     const nonePl = pl.P.licenceSaid({ status: "none", canPublish: false, paused: false, file: null, trial: null, unusable: null });
@@ -237,8 +238,8 @@ async function legs(source, ck) {
     const lapsed = { status: "active", canPublish: true, paused: false, file: "C:/x/etiuda-studio-license.js",
       org: "Kappa Tools", seats: 2, devicesEach: 3, updatesUntil: "2025-06-01" };
     const lapsedEn = w.P.licenceSaid(lapsed), lapsedPl = pl.P.licenceSaid(lapsed);
-    ck(text(lapsedEn.v) === "Kappa Tools, seats: 2, devices per seat: 3, updates until 2025-06-01"
-      && text(lapsedPl.v) === "Kappa Tools, miejsca: 2, urządzenia na miejsce: 3, aktualizacje do 2025-06-01"
+    ck(text(lapsedEn.v) === "Kappa Tools, seats: 2, devices per seat: 3, updates until " + dayWords("2025-06-01", false)
+      && text(lapsedPl.v) === "Kappa Tools, miejsca: 2, urządzenia na miejsce: 3, aktualizacje do " + dayWords("2025-06-01", true)
       && lapsedEn.where === "" && !/valuation|oceny/.test(text(lapsedEn.v) + text(lapsedEn.where) + text(lapsedPl.v) + text(lapsedPl.where)),
       "lp8f a licence whose updates ended long ago reads as any licence, in English and in Polish, with no mark and no file named: "
       + JSON.stringify([text(lapsedEn.v), text(lapsedPl.v), text(lapsedEn.where)]));

@@ -16,7 +16,7 @@
  *     m  a right click, the Menu key and Shift+F10 on a row offer the same acts, in the desk's one order: the main act first, the other acts,
  *        a line, the copies and Show in folder, and a removal last under a line
  *     d  a double click on a row's body does the main act once and removes nothing
- *   lists: rp Replies, sc Scenarios, ct Categories, lb the Library, ar the Archive, pa Paths, va Variables, lg a catalog's languages,
+ *   lists: rp Replies, sc Scenarios, ct the categories in Replies, lb the Library, ar the Archive, pa Paths, va Variables, lg a catalog's languages,
  *          tm the Team page's members, tw its waiting invitations, pq the Proposals table
  *          rv Review's stack (which keeps its own keys for the arrows), ch the publish window's list of changes
  *   sw a switch offered by a list is a checkable menu item (role menuitemcheckbox, aria-checked), and nothing else is
@@ -314,10 +314,12 @@ const calls = (k) => CALLS.filter((c) => c[0] === k);
 
 try {
   /* ---- the three tables of Fold 331 answer the rulings already (ui/app.js wireRows): held here so one helper keeps all of them ---- */
-  for (const [id, sec, what, rows, del] of [["rp", "cards", "Replies", '#main tr.pick[data-list="cards"]', "Delete reply"], ["sc", "intents", "Scenarios", '#main tr.tag-row[data-list="request"]', "Delete"],
-    ["ct", "categories", "Categories", '#main tr.tag-row[data-list="shelf"]', "Delete"]]) {
+  /* Replies walk their categories' rows and the replies under each alike; the menu and the double click are read on the first reply */
+  for (const [id, sec, what, rows, del] of [["rp", "cards", "Replies", '#main .reg tr[data-k][data-id]', "Delete reply"], ["sc", "intents", "Scenarios", '#main tr.tag-row[data-list="request"]', "Delete"],
+    ["ct", "cards", "Categories, folded in Replies", '#main tr.cat[data-k="c"]', "Delete"]]) {
     await leg(id, async () => {
-      const page = await boot(browser, { dir, name: "Quayside" }, async (p) => { if (sec !== "cards") await section(p, sec); });
+      /* a category's row stands in Replies; folded, the arrows walk the categories alone */
+      const page = await boot(browser, { dir, name: "Quayside" }, async (p) => { if (sec !== "cards") await section(p, sec); if (id === "ct") await act(p, "reg-fold-all"); });
       const a = await walk(page, rows);
       check(id + ".a", held(a), what + ": the rows are one Tab stop and the arrows, Home and End walk them", a);
       const before = (await rowsAt(page, rows)).length;
@@ -329,9 +331,12 @@ try {
       const m = await menus(page, rows, 1, del, "Edit");
       const w = m.seen.mouse ? m.seen.mouse.words : [];
       const f = Object.assign({}, m.f, { delLast: w.length > 2 && /^Delete/.test(w[w.length - 1]) && w[w.length - 2] === "-" });
+      /* a category's one switch, its supporting mark, is the one checkable item its menu holds */
+      if (id === "ct") f.noneChecked = !!m.seen.mouse && m.seen.mouse.roles.every((r, i) => r !== "menuitemcheckbox" || m.seen.mouse.words[i] === "Supporting category");
       check(id + ".m", held(f), what + ": a right click, the Menu key and Shift+F10 offer the same acts, the delete last under a line", { f, w });
       await closeAll(page);
-      await rowMouse(page, rows, 1, { count: 2, dx: 10 });
+      /* on the row's body: a category's left edge is its fold button */
+      await rowMouse(page, rows, 1, { count: 2, dx: id === "ct" ? 120 : 10 });
       await sleep(400);
       const dbl = await page.evaluate(() => Array.from(document.querySelectorAll(".edw")).filter((w) => w.getClientRects().length > 0).length);
       check(id + ".d", dbl === 1 && (await rowsAt(page, rows)).length === before, what + ": a double click opens the editor once and removes nothing", { dbl });

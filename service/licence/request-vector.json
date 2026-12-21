@@ -568,6 +568,34 @@
    "sig": "5070e89de71e02431ef42c34115dd16f06265448297e8f34f00488c7141b19182e52185194a291e1691fa2898a9e06de35ff4d2a0ce301908bc1c2842489bb00"
   },
   {
+   "route": "team/people",
+   "domain": "etiuda-licence-team-people",
+   "signer": "lead",
+   "text": "etiuda-licence-team-people\nmove\nt-9b9b9b9b9b9b9b9b\nt-1d1d1d1d1d1d1d1d\n2\n3333333333333333333333333333333333333333333333333333333333333333\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\nd04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737\n1793610000000",
+   "sig": "574cfa33e383139aeac5e89ee1d75a34c3ba97fe995803f0517fee676227c982e703ef18bc7dddb45da06d58cdc3598ca920f4a56fbc0f657240c84bf4b4bd08"
+  },
+  {
+   "route": "team/people",
+   "domain": "etiuda-licence-team-people",
+   "signer": "lead",
+   "text": "etiuda-licence-team-people\nwithdraw\nt-9b9b9b9b9b9b9b9b\n-\n0\nd04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737\n1793610000000\nlicence:6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a",
+   "sig": "195b8777f2c6e918aebac1300037c08068098f5960321d7f3f105548ed9f86eb4707b5686511b675e23d53babef3f556e101f8aecbcd70b49d30459321b26600"
+  },
+  {
+   "route": "team/people",
+   "domain": "etiuda-licence-team-people-admin",
+   "signer": "lead",
+   "text": "etiuda-licence-team-people-admin\noff\nt-9b9b9b9b9b9b9b9b\n-\n1\n3333333333333333333333333333333333333333333333333333333333333333\nd04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737\n1793610000000\nmicrosoft\n7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b\n8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c\nseed:9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d\nlicence:6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a",
+   "sig": "8d812638d5bf1044eafca7316f6ba76f70581d34810a46cb8e5af8f6e0264c1b6f99032479f5bdcb588f900fffdcd9a48ce08cb5fe799b916426cbb3f4af5602"
+  },
+  {
+   "route": "people/done",
+   "domain": "etiuda-licence-people-done",
+   "signer": "lead",
+   "text": "etiuda-licence-people-done\n2\n4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b\ndone\n-\n6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c\nnot\nno-seat\nd04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737\n1793610000000\nlicence:6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a",
+   "sig": "0fac033b3aa57115748611a336096703a25aa8da23cfdea829b0744c9ce95c04ef73b311b021d34702803e6cfb742fce732c43d16be4efb6cb9b15944d510f09"
+  },
+  {
    "route": "seat/list",
    "domain": "etiuda-licence-seat-list",
    "signer": "lead",

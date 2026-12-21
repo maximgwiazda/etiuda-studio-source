@@ -5,10 +5,11 @@
  *     name     the list's name, kept across paints so the row walked last is walked again
  *     rows     the selector of its rows, inside `list`
  *     key(row)        what tells a row from the next paint's same row
- *     menu(row)       {head, copy: [[label, text]], acts: [{label, run, danger, main, glyph, checked}], rename} for the right-click list, or
+ *     menu(row)       {head, copy: [[label, text]], acts: [{label, run, danger, main, glyph, checked, off}], rename} for the right-click list, or
  *                     null; `head`, where given, heads the list (the count of several rows);
  *                     `rename`, where given, is what F2 does on the row; `checked` (a boolean) makes an act a switch, shown as a checkable
- *                     item. Left out, the rows keep the object menu they already carry (data-ctx) and Delete is theirs
+ *                     item; `off`, a reason, greys the act and says why. Left out, the rows keep the object menu they already carry
+ *                     (data-ctx) and Delete is theirs
  *     main(row)       the row's one harmless main act, a function, or null: a double click and Enter both run it
  *     opens(row)      true where one click on the row already opens a bubble: a double click then adds nothing
  *     choose(row, why, from) walking ("walk") and a right click ("menu") choose the row, where a row can be chosen (it may paint the list
@@ -16,6 +17,7 @@
  *                     Shift and an arrow asks for the rows from the last one chosen to here ("range") and Space adds the row or takes
  *                     it out ("toggle"), while Ctrl and an arrow walks and chooses nothing
  *     many     true where the list holds several rows chosen
+ *     ranges(row)  false where Shift and an arrow passes over the row: a row of another kind that a range never holds
  *     walks    false where walking alone chooses nothing (a list whose rows open in place)
  *     edge(key, row)  where a key leads out of the list (an element to focus), or what it does at the list's end
  *     axis     "y" (Up and Down, the default) or "x" (Left and Right)
@@ -132,8 +134,12 @@
     let to = null;
     if (e.key === "Home") to = rows[0];
     else if (e.key === "End") to = rows[n - 1];
-    else if (e.key === back) to = i > 0 ? rows[i - 1] : null;
-    else if (e.key === fwd) to = i < n - 1 ? rows[i + 1] : null;
+    else if (e.key === back || e.key === fwd) {
+      const d = e.key === back ? -1 : 1;
+      let j = i + d;
+      if (e.shiftKey && spec.ranges) while (j >= 0 && j < n && spec.ranges(rows[j]) === false) j += d;
+      to = j >= 0 && j < n ? rows[j] : null;
+    }
     /* At an end, or on the other axis, the list may lead elsewhere: another list's row, or more rows read. */
     if (!to || to === row) {
       const out = spec.edge ? spec.edge(e.key, row) : null;
@@ -201,11 +207,13 @@
     const at = el && el.closest ? rowOf(el) : null;
     return at && at.spec.menu ? shape(at.spec.menu(at.row)) : null;
   }
+  /** Acts given as groups, one list: a line stands before each group but the first that has any. */
+  const groups = (all) => all.map((g) => g.filter(Boolean)).filter((g) => g.length).flatMap((g) => g.map((a, i) => (i ? a : Object.assign(a, { line: true }))));
   function shape(m) {
     if (!m) return null;
     const copy = (m.copy || []).filter((c) => c && String(c[1] || "").trim());
     const acts = (m.acts || []).filter(Boolean).map((a) => ({ label: a.label, run: a.run, key: a.main ? "Enter" : a.key || "", glyph: a.glyph || "",
-      checked: typeof a.checked === "boolean" ? a.checked : undefined, danger: !!a.danger }));
+      checked: typeof a.checked === "boolean" ? a.checked : undefined, danger: !!a.danger, off: a.off || "", line: !!a.line, copies: !!a.copies }));
     return copy.length || acts.length ? { head: m.head || "", copy, acts, rename: typeof m.rename === "function" ? m.rename : null } : null;
   }
 
@@ -250,5 +258,5 @@
     if (at) { WALKED.set(at.spec.name, keyOf(at.spec, at.row)); rove(at.list, at.spec, at.row); }
   }
 
-  window.StudioRows = { wire, menu, findRow, buttons, auto, stop };
+  window.StudioRows = { wire, menu, groups, findRow, buttons, auto, stop };
 })();

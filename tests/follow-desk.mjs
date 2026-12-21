@@ -23,6 +23,7 @@ import { loadPage } from "./page-stand-in.mjs";
 /* The window stays after a publish until Close; Close asked while the press is out closes it as soon as the answer is in. */
 const pressClosed = (page, a) => { const g = page.ACTS["do-publish"](a); if (page.__get("prBusy")) page.ACTS["cover-close"](); return g; };
 import { clearScratch, dropScratch } from "./scratch.mjs";
+import { dayWords } from "./date-words.mjs";
 import * as Studio from "../src/studio.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -254,7 +255,7 @@ const stateOf = (html) => (/<span class="sb-st" data-state="(\w+)">([^<]*)<\/spa
 /* MOVED (the status bar went, board 1081): the bar said "draft saved" before the press and the rev after it; the status text says nothing
    before the press and the rev that went out as an event after it. */
 const landed = await publishOnce({});
-check(landed.before === "" && stateOf(landed.after) === "saved published rev" + NB + "8 (2026-10-16a)",
+check(landed.before === "" && stateOf(landed.after) === "saved published rev" + NB + "8 (" + dayWords("2026-10-16", false, true) + ")",
   "5a after the press lands the status text says the rev that went out: before " + JSON.stringify(stateOf(landed.before))
   + ", after " + JSON.stringify(stateOf(landed.after)));
 {
@@ -273,7 +274,7 @@ const refused = await publishOnce({ refuse: true });
 check(refused.after === "",
   "5D CONTROL: a publish the folder refused says nothing: " + JSON.stringify(stateOf(refused.after)));
 const pl = await publishOnce({ lang: "pl" });
-check(stateOf(pl.after) === "saved wersja" + NB + "8 (2026-10-16a) opublikowana",
+check(stateOf(pl.after) === "saved wersja" + NB + "8 (" + dayWords("2026-10-16", true, true) + ") opublikowana",
   "5e in Polish: " + JSON.stringify(stateOf(pl.after)));
 
 dropScratch(SCRATCH, "tests/follow-desk.mjs");

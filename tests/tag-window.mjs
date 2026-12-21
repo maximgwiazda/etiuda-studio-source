@@ -410,7 +410,7 @@ async function main(argv) {
     + " was, a tab change keeps every field, and the tab keeps the window: " + J([wn.P.S.cover, wn.P.S.tagWin && wn.P.S.tagWin.staged, panesOf(kept)]));
   /* the same for a category, with its look picked; MOVED (board 1018, G): the intent window stays open beside it, where the cover
      was closed by hand before (S.tagWin and S.cover set to null), and the category is read from #edw-category, not #dlg */
-  wn.P.S.section = "categories";
+  wn.P.S.section = "cards";      /* New category stands on Replies */
   await wn.press("tag-new");
   const catIcon = offered.icons[2], catHue = offered.hues[5].slot;
   wn.type(null, "#tw-text-en", "en", "text", "Crane hire");
@@ -452,7 +452,7 @@ async function main(argv) {
     "twb11b the pinned engine reads the made draft, the new intent in its runtime order (lint answered " + ll.errors.length + " error(s), the fixture's cards having no Polish)");
   /* one language: Create with the one name, and a category with no look at all makes no second call */
   const w1n = await world(1, "One made");
-  w1n.P.S.section = "categories";
+  w1n.P.S.section = "cards";
   await w1n.press("tag-new");
   w1n.type(null, "#tw-text-en", "en", "text", "Slipway");
   calls.length = 0;

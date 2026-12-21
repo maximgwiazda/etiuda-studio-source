@@ -54,7 +54,12 @@ const NAMED = []
   /* A team's key and list sent again as they are held is answered "older", and the team's name it carries is still taken (core.mjs team/key:
      the name goes with the latest list, the one held included), so a team whose key is held has its name by its leader's next start. */
   .concat([{ route: "team/key", status: 409, reason: "older", tables: ["team_names"],
-    why: "the name a leader's Studio sends with the key and list it holds already is kept, though the key and list are not replaced" }]);
+    why: "the name a leader's Studio sends with the key and list it holds already is kept, though the key and list are not replaced" }])
+  /* Several people in one request, a batch each: a fault at one leaves those before it done (licence-service.mjs ORG3, TP3), and the repeat finishes. */
+  .concat([{ route: "person/remove", status: 500, reason: "fault", tables: ["bindings", "freed_desks", "admits", "admitted_by", "seats", "removals", "team_ties", "admin_acts", "licence_exclusions"],
+    why: "a removal of several stopped by a fault leaves each person before it wholly removed and the rest untouched" },
+  { route: "team/people", status: 500, reason: "fault", tables: ["admitted_by", "team_ties", "admin_acts", "move_orders", "move_desks", "move_persons", "team_key_people", "people_orders"],
+    why: "people moved to another team, stopped by a fault, leaves each before it wholly on one team and the rest untouched" }]);
 
 /* The reader's rule for a door's relay address (i3) is the desk's own door rule decision 31 (by decision):
    a door is kept, offered and knocked only where its address is a relay the build

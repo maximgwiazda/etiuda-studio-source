@@ -62,7 +62,8 @@ function sameOf(F) {
 const standing = (e, same, i, list) => {
   const stands = (x) => !x.undone && (x.cards.some(c => !same(c.was, c.now))
     || !!(x.facts && !same(x.facts.was, x.facts.now))
-    || !!(x.other && x.other.keys.some(k => !same(x.other.was[k], x.other.now[k]))));
+    || !!(x.other && x.other.keys.some(k => !same(x.other.was[k], x.other.now[k])))
+    || !!(x.order && x.order.was.join() !== x.order.now.join()));
   if (Array.isArray(list)) {
     const lastRoll = list.map(x => x.did && x.did.kind === "rollback" && stands(x)).lastIndexOf(true);
     if (lastRoll >= 0 && i < lastRoll) return false;

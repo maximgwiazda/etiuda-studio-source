@@ -18,6 +18,7 @@ import * as Engine from "../src/engine.mjs";
 import * as Use from "../src/catalog-use.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { uiCode, UI_TABLE } from "./ui-code.mjs";
+import { dayWords } from "./date-words.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SCRATCH = path.join(ROOT, "scratch", "catalog-use");
@@ -298,7 +299,7 @@ async function checkSa() {
   if (!row || row.kind !== "edition" || row.n !== "2026-04-02" || row.importable) return no("890sa", "row " + JSON.stringify(row && { kind: row.kind, n: row.n, importable: row.importable }));
   const page = await paint(Use.forPage([row]), [w.desk], w.team, w.share);
   /* Board 902: the rev first and the dated edition in parentheses after it. */
-  const said = "rev 3 (2026-04-02), published here";
+  const said = "rev 3 (" + dayWords("2026-04-02", false) + "), published here";
   /* Moved (the members' row): the members' side names the catalog by its name, its edition and in use,
      and the time as Last seen; the statistics block keeps "rev 3, published here" and "as of". */
   /* Moved (a ruling: revision, never edition): was "edition 3". */
@@ -306,7 +307,7 @@ async function checkSa() {
   const noBtn = !page.membersHtml.includes("desk-import") && !page.statsHtml.includes("desk-import");
   const dumped = JSON.stringify(Use.forPage([row]));
   const hidden = !page.members.includes(TITLE) && !page.stats.includes(BODY) && !dumped.includes(TITLE) && !dumped.includes(BODY) && !dumped.includes("sha256");
-  if (!(both && noBtn && hidden)) return no("890sa", JSON.stringify({ both, noBtn, hidden, members: page.members.slice(0, 240) }));
+  if (!(both && noBtn && hidden)) return no("890sa", JSON.stringify({ both, noBtn, hidden, members: page.members.slice(0, 240), stats: page.stats.slice(0, 400) }));
   return true;
 }
 async function checkSb() {
@@ -598,8 +599,8 @@ async function checkSo() {
     const both = (t) => page.members.includes(t) && page.stats.includes(t);
     /* Moved: the members' side says the moment as Last seen, in this machine's clock, and the ask's day. */
     /* Moved (the copywriter's written date): was "Last seen"; the year shows only when it is not this year. */
-    const local = /Last seen 2 April( 2026)?, 14:00/.test(page.members) && page.stats.includes("as of 2026-04-02 14:00")
-      && /requested.3.April/.test(page.members) && page.stats.includes("since 2026-04-03 15:15");
+    const local = /Last seen 2.Apr(.2026)?, 14:00/.test(page.members) && /as of 2.Apr(.2026)?, 14:00/.test(page.stats)
+      && /requested.3.Apr/.test(page.members) && /since 3.Apr(.2026)?, 15:15/.test(page.stats);
     const sliced = /08:15|09:30/.test(page.members + page.stats);
     if (!local || sliced) return no("890so", JSON.stringify({ local, sliced, members: page.members.slice(0, 240) }));
     return true;

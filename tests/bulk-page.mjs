@@ -88,9 +88,9 @@ async function main(argv) {
 
   P.paint();
   const table0 = P.tableHtml(P.visibleCards());
-  check(/<th class="tk"><span class="cbx" role="checkbox" aria-checked="false" data-act="tick-all" tabindex="0" aria-label="Replies">/.test(table0)
-        && count(table0, 'data-act="tick"') === 6 && count(table0, 'aria-checked="false"') === 7,
-    "bp1a markup: the table's head and each of its 6 rows carry a tick, none on, the head's named for the reader");
+  /* the boxes stand on the reply rows alone (the designer's values); Ctrl+A and the act below tick every row shown */
+  check(!/data-act="tick-all"/.test(table0) && count(table0, 'data-act="tick"') === 6 && count(table0, 'aria-checked="false"') === 6,
+    "bp1a markup: each of the 6 rows carries a tick, none on, and the head holds none");
   const tickOf = (html, id) => new RegExp('<span class="cbx( on)?" role="checkbox" aria-checked="(\\w+)" data-act="tick" data-id="' + id + '"').exec(html);
   P.ACTS.tick(el({ "data-id": ids[1] }));
   const t1 = P.tableHtml(P.visibleCards());
@@ -104,7 +104,7 @@ async function main(argv) {
   P.ACTS.tick(el({ "data-id": ids[3] }));
   check(!P.S.ticks.has(ids[3]) && P.S.ticks.size === 3, "bp1d CONTROL: a press on a ticked card takes the tick off, and only that one");
   P.ACTS["tick-all"]();
-  check(P.S.ticks.size === 6, "bp1e the head's tick ticks every card the table shows");
+  check(P.S.ticks.size === 6, "bp1e ticking all ticks every card the table shows");
   P.ACTS["tick-all"]();
   check(P.S.ticks.size === 0, "bp1f and a second press takes them all off");
 

@@ -12,7 +12,7 @@ let doorButtonsWere = false;
 (window.STUDIO_SCREENS = window.STUDIO_SCREENS || {}).settings = function (core) {
   const {
     $, ACTS, API, I, PREF_DEFAULTS, S, T, TOUR, aiHost, announce, applyAnimations, applyDensity, applyTheme, chordSaid, coverCancel, edDropUnsaved, edsClear,
-    doorDown, edUnsavedAll, errOf, errText, esc, heldLinked, landOn, licenceSaid, loadProjects, localDay, localMinute, markHtml, monoSaid, monoVars, newerNote,
+    doorDown, edUnsavedAll, errOf, errText, esc, heldLinked, landOn, licenceSaid, loadProjects, localDay, markHtml, monoSaid, monoVars, newerNote,
     newerOut, newerStands, onScreen, paint, paintAcctPop, paintCover, paintMain, paintNewPage, paintOverview, proxyAskHang,
     saidOn, saidOnIn, saidText, samePath, sayOnly, screenOpen, searchFold, seg, signOutGo, sizeAsk, switchAsk, teamDefaultName, teamName, teamOwnName, tell, tourState, updateOffer,
     updateSeeHtml
@@ -224,7 +224,7 @@ let doorButtonsWere = false;
     if (!l || typeof l.step !== "string" || !l.step) return "";
     /* A team the service ended, its members moved to another team leader: that line alone, with no licence dates and no renewal. */
     if (l.step === "ended") return '<div class="sx-line" data-lapse="ended">' + esc(T("This team has ended. Its members were moved to another team leader.")) + "</div>"; /* plant:follow-ended */
-    const day = (ms) => Number.isSafeInteger(ms) ? localDay(ms) : "";
+    const day = (ms) => Number.isSafeInteger(ms) ? window.STUDIO_T.D(ms) : "";
     const lines = [];
     if (f.state === "joining") {
       lines.push(T("Waiting for the team leader to renew the team's licence."));
@@ -1293,12 +1293,10 @@ let doorButtonsWere = false;
     return top((fact ? ident(fact[0], fact[1], true, shown) : managed ? ident(T("Not signed in"), managedSaid(), false, false, tag) : ident(T("Not signed in"), why, false))
       + keyLeft + buyRefusedHtml(f) + "<div>" + (shown ? previewLine() : "") + signInButtons(true) + signInCaption() + "</div>", true);
   }
-  /** "today, 14:02", or the day and minute where it was not today. */
+  /** A moment as an account row says it: the date and the minute, "21 Dec, 14:02". */
   function acctWhen(ms) {
     if (!Number.isFinite(ms)) return "";
-    const d = new Date(ms), now = new Date();
-    if (d.toDateString() !== now.toDateString()) return localMinute(ms);
-    return T("today, {TIME}", { TIME: String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0") });
+    return window.STUDIO_T.D(ms, { time: true });
   }
   /* A sign-out asked of the shell, which signs out whatever the account has or has not got and starts Studio again. */
   async function signOutAsk() {
@@ -1309,7 +1307,7 @@ let doorButtonsWere = false;
     if (!r || r.error) { S.err = errOf(r); paint(); return; }
     edDropUnsaved(); /* plant:so-drop-confirmed */
     S.lic = r; S.err = null; S.signFail = null; S.acctPop = false; S.acctUnreached = false; S.acctCheckSaid = null;
-    S.licSeats = null; S.licSeatsCounts = null; S.licFreed = null; S.licSeatErr = null; S.admTeams = null; S.cover = null;
+    S.licSeats = null; S.licSeatsCounts = null; S.licFreed = null; S.licSeatErr = null; S.og = null; S.cover = null;
     paint();
   }
   /* ---- BUY (board 1020) -------------------------------------------------------------------------------------------------------
@@ -1379,9 +1377,9 @@ let doorButtonsWere = false;
     review: (v) => T("A payment from this account, of {DATE}, is under manual review. It will be refunded or attached to a licence.", v),
     pending: (v) => T("{PROVIDER} has not yet confirmed this account's payment of {DATE}. The licence comes by itself once it does.", v),
   };
-  /** The day of a payment at `at` (ms) on this computer's own clock, as the desk draws it: "21 Nov 2026", "21 lis 2026". */
+  /** The day of a payment at `at` (ms) on this computer's own clock, as the desk draws it: "21 Nov", "21 lis", with its year where it is not this one. */
   function payDay(at) {
-    try { return new Intl.DateTimeFormat(aboutLang() === "pl" ? "pl" : "en-GB", { day: "numeric", month: "short", year: "numeric" }).format(at); } /* plant:buy-held-local */
+    try { return window.STUDIO_T.D(at, { pl: aboutLang() === "pl" }); } /* plant:buy-held-local */
     catch (_) { return ""; }
   }
   /** The newest payment the service holds naming this account, one row by its kind; null where none is held. */
@@ -1472,12 +1470,10 @@ let doorButtonsWere = false;
       ? (Array.isArray(store.others) ? store.others : []).filter((c) => c && c.kind !== "desk").length + 1 : 0; /* plant:fg-studios-count */
     return keys.length || stored;
   }
-  /* A computer's dates in their one form: today and yesterday with the time, any other day alone. */
+  /* A computer's dates in their one form: the last two days with the time, any other day alone. */
   function keyWhen(ms) {
-    const d = new Date(ms), was = new Date();
-    was.setDate(was.getDate() - 1);
-    return d.toDateString() === was.toDateString() ? T("yesterday, {TIME}", { TIME: String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0") })
-      : d.toDateString() === new Date().toDateString() ? acctWhen(ms) : localDay(ms);
+    const now = new Date(), day = localDay(ms);
+    return window.STUDIO_T.D(ms, { time: day === localDay(now) || day === localDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1)) });
   }
   const computerName = (k) => KEY_PLATFORM_NAMES[k.platform] || T("Computer");
   /* A new computer the keys of the person's teams were handed to (shell/main.js leadNewComputer), on Account and on Team: the designer's words. */
@@ -1590,7 +1586,9 @@ let doorButtonsWere = false;
     if (!led.length && !(named && Number.isInteger(named.team))) return null;
     const mine = owner ? (Array.isArray(S.licSeats) ? S.licSeats : []).find((x) => x && x.you) : null;
     const total = named && Number.isInteger(named.team) ? named.team : mine && Number.isInteger(mine.team) ? mine.team : null;
-    const sizes = S.admTeams && Array.isArray(S.admTeams.teams) ? new Map(S.admTeams.teams.map((x) => [x.team, x.size])) : new Map();
+    /* each led team's size, as the Administration page last read the organisation */
+    const read = S.og && S.og.data && S.og.data.org && Array.isArray(S.og.data.org.teams) ? S.og.data.org.teams : [];
+    const sizes = new Map(read.map((x) => [x.team, x.size]));
     const each = led.length > 1 && led.every((t) => Number.isInteger(sizes.get(t.id)));
     const row = (id, name, n) => '<div class="yt" data-acct-team-row="' + esc(id) + '" data-name="' + esc(name) + '"><div class="t"><b>' + esc(name) + "</b>"
       + (Number.isInteger(n) ? "<small>" + esc(T("Seats held: {N}", { N: String(n) })) + "</small>" : "") + "</div>"
@@ -1717,14 +1715,11 @@ let doorButtonsWere = false;
      the copywriter's; where the card names no organisation, a sentence
      keeps "the organisation", as her rule for that case says. */
   const adminOrg = () => (S.lic && S.lic.admin && typeof S.lic.admin.org === "string" ? S.lic.admin.org : "");
-  /** A day with its year, as the licence's card says it: "30 Nov 2027", "30 lis 2027". */
+  /** A day as the licence's card says it: "30 Nov 2027", "30 lis 2027", the year only where it is not this one. */
   function licenceDay(iso) {
     const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(String(iso || ""));
     if (!m) return "";
-    try {
-      return new Intl.DateTimeFormat(aboutLang() === "pl" ? "pl" : "en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })
-        .format(Date.UTC(+m[1], m[2] - 1, +m[3]));
-    } catch (_) { return m[0]; }
+    return window.STUDIO_T.D(m[0], { pl: aboutLang() === "pl" }) || m[0];
   }
   /** The locked mark at a row's right: a value the organisation sets, drawn with no control, so nothing looks pressable. */
   const lockedMark = () => '<span class="si-lock" data-locked>' + I("lock") + "<span>" + esc(T("Set by your organisation")) + "</span></span>";
@@ -1986,25 +1981,17 @@ let doorButtonsWere = false;
     return esc(said).split(MAKER_WORD)
       .join('<a href="https://stardustcore.com" data-act="maker">' + MAKER_WORD + "</a>");
   }
-  /** A day as the screen's language writes it ("5 October 2026", "5 października 2026", its spaces
-   *  not breaking), empty for anything that is not one: the desk's aboutDay, src/modules/about.js at the pin. */
+  /** A day as the screen's language writes it ("5 Oct", "5 paź", its spaces not breaking), empty for anything that is not one. */
   function aboutDay(iso) {
     const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(String(iso || ""));
     if (!m) return "";
-    try {
-      return new Intl.DateTimeFormat(aboutLang() === "pl" ? "pl" : "en-GB",
-        { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })
-        .format(Date.UTC(+m[1], m[2] - 1, +m[3])).replace(/ /g, "\u00a0");
-    } catch (_) { return m[0]; }
+    return window.STUDIO_T.D(m[0], { pl: aboutLang() === "pl" }) || m[0];
   }
-  /** A day as a sign-in's row says it, the language's own short month and no year: "3 Nov", "3 lis". */
+  /** A day as a sign-in's row says it: "3 Nov", "3 lis". */
   function signDay(iso) {
     const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(String(iso || ""));
     if (!m) return String(iso || "");
-    try {
-      return new Intl.DateTimeFormat(aboutLang() === "pl" ? "pl" : "en-GB", { day: "numeric", month: "short", timeZone: "UTC" })
-        .format(Date.UTC(+m[1], m[2] - 1, +m[3])).replace(/\.$/, "");
-    } catch (_) { return m[0]; }
+    return window.STUDIO_T.D(m[0], { pl: aboutLang() === "pl" }) || m[0];
   }
   function aboutRow(k, v, n, btn) {
     return '<div class="kv ab-kv"><span class="k">' + esc(k) + '</span><span class="ab-v">'

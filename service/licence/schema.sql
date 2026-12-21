@@ -912,3 +912,24 @@ CREATE TABLE IF NOT EXISTS team_names (
 );
 CREATE TRIGGER IF NOT EXISTS team_names_team_gone AFTER UPDATE OF ended_at, licence ON teams WHEN NEW.ended_at > 0 OR NEW.licence IS NULL
 BEGIN DELETE FROM team_names WHERE team = NEW.team; END;
+-- An administrator's orders on the members of another leader's team (migrations/0066_people_orders.sql, whose header says what each column holds;
+-- core.mjs team/people, people/done).
+CREATE TABLE IF NOT EXISTS people_orders (
+  id TEXT PRIMARY KEY,
+  licence INTEGER NOT NULL,
+  team TEXT NOT NULL,
+  person TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('on', 'off')),
+  pair TEXT,
+  other TEXT,
+  by TEXT NOT NULL,
+  at INTEGER NOT NULL,
+  done_at INTEGER NOT NULL DEFAULT 0,
+  quiet INTEGER NOT NULL DEFAULT 0 CHECK (quiet IN (0, 1)),
+  why TEXT,
+  move TEXT,
+  was TEXT
+);
+CREATE UNIQUE INDEX IF NOT EXISTS people_orders_one ON people_orders (team, person);
+CREATE INDEX IF NOT EXISTS people_orders_by_person ON people_orders (person);
+CREATE INDEX IF NOT EXISTS people_orders_by_licence ON people_orders (licence, done_at);

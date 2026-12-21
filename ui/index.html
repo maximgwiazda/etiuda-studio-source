@@ -205,7 +205,7 @@ th{text-align:left;font:600 11.5px var(--sans);letter-spacing:.6px;text-transfor
 :root{--sel-tint:color-mix(in srgb,var(--mark) 18%,var(--panel))}
 :root[data-density="compact"],:root.density-compact{--row-h:33px;--row-py:5px;--row-slim:0px}
 td{padding:var(--row-py) 14px;height:var(--row-h);border-bottom:1px solid var(--line);vertical-align:middle}
-td:has(.btn),.pwc-chg:has(.btn),.cline:has(.btn),.ac-g:has(.btn),#main.adm .sg:has(.btn),.mt-row:has(.btn){padding-top:var(--row-slim);padding-bottom:var(--row-slim)}
+td:has(.btn),.pwc-chg:has(.btn),.cline:has(.btn),.ac-g:has(.btn),.mt-row:has(.btn){padding-top:var(--row-slim);padding-bottom:var(--row-slim)}
 :root[data-density="compact"] th,:root.density-compact th{padding:5px 14px}
 tr:last-child td{border-bottom:0}
 tr.sel td{background:var(--sel-tint)}
@@ -735,8 +735,6 @@ tr.tag-row .row2 .btn.sm:hover,#main td.r-acts .btn.sm:hover{border-color:var(--
 .tg-look{display:flex;align-items:center;gap:8px}
 .tg-ic{width:18px;height:18px;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .tg-dot{display:block;width:14px;height:14px;border-radius:50%;background:var(--ecat);flex:0 0 auto}
-.tg-sup{display:inline-flex;color:var(--e-c0)}
-:root[data-theme=dark] .tg-sup{color:#74a7ff}   /* the desk's dark accent */
 /* THE PANE THAT HOLDS THE CARDS TABLE SCROLLS SIDEWAYS (polish 02, fault 8): in Polish with a card open the table was wider than its
    half of the row, and .pane clips, so the last column was cut with no way to reach it. The table keeps the whole width since the
    card's editor became a window (board 1018, piece H), and a narrow window can still be narrower than a Polish table. */
@@ -1469,8 +1467,8 @@ table.map td.miss{overflow-wrap:anywhere}
    from the pointer. A disc shown takes its own. */
 /* The corner's disc and its inset from the window's right and foot: a page whose last rows scroll under the corner ends their sum lower. */
 :root{--disc:44px;--disc-inset:22px}
-/* They stand over the bar of the rows selected by its height (--undo-lift), never across its edge. */
-.discs{position:fixed;right:var(--disc-inset);bottom:calc(var(--disc-inset) + var(--undo-lift,0px));z-index:4;display:flex;align-items:center;gap:10px;pointer-events:none}
+/* THE ACTION BUTTONS NEVER MOVE (the owner's rule): the bar of the rows selected ends its words and buttons to the left of them. */
+.discs{position:fixed;right:var(--disc-inset);bottom:var(--disc-inset);z-index:4;display:flex;align-items:center;gap:10px;pointer-events:none}
 .disc{pointer-events:auto;width:var(--disc);height:var(--disc);padding:0;border:1px dashed var(--line-strong);border-radius:50%;
   background:var(--panel);color:var(--dim);display:flex;align-items:center;justify-content:center;
   transition:color .16s,background-color .16s,border-color .16s}
@@ -1511,6 +1509,145 @@ table.map td.miss{overflow-wrap:anywhere}
    a person scrolls under the corner they can scroll back out, which is the engine's own bargain
    with its `.fab`. */
 .row2.acts{padding-right:228px}
+
+/* ---- THE REPLIES LIST (the designer's values): each category a parent row, its replies under it ----
+   The page fills the work area and the list scrolls in its pane: the column names stand at its top, and a category's row stands
+   under them while its replies pass. Three tokens are this list's own and named. */
+:root{--wait-ink:#c2410c;--wait-soft:#fff4e8;--mark-soft:color-mix(in srgb,var(--mark) 12%,var(--panel));
+  --cat-ground:color-mix(in srgb,var(--chrome) 62%,var(--panel));--reg-h:35px}
+:root[data-theme=dark]{--wait-ink:#ff9f43;--wait-soft:rgba(255,159,67,.14);--mark-soft:color-mix(in srgb,var(--mark) 16%,var(--panel));
+  --cat-ground:color-mix(in srgb,var(--chrome) 70%,var(--panel))}
+.va .main.rc-on{overflow:hidden;padding-bottom:0}
+#main.rc-on > .pad.rc{height:100%;box-sizing:border-box;display:flex;flex-direction:column;min-height:0;padding-bottom:0}
+#main.rc-on > .pad.rc > *{flex:0 0 auto}
+/* ONE LINE AT EVERY WIDTH (regHeadFit): the acts at the right end, every control one height on one centre line */
+.rc-head{display:flex;flex-wrap:nowrap;align-items:center;gap:8px;min-height:38px;margin:0 0 10px;min-width:0;overflow:hidden;--rc-h:30px}
+.rc-head > *{flex:0 0 auto}
+.rc-acts{display:flex;align-items:center;gap:8px;margin-left:auto}
+.rc-head .fchip,.rc-head .btn.sm,.rc-head .viewbar .seg{height:var(--rc-h);box-sizing:border-box;align-items:center}
+.rc-head .btn.sm{display:inline-flex;gap:6px}
+.rc-head .fchip .fs,.rc-head.short .fchip .fl:has(+ .fs){display:none}
+.rc-head.short .fchip .fs{display:inline}
+.rc-head.tight .rc-fold .lb{display:none}
+.rc-head.tight .rc-fold{padding:0 8px}
+#main .rc-head h1{margin:0 4px 0 0;white-space:nowrap}
+.rc-head .viewbar{margin:0}
+.rc-head .viewbar .seg span{padding:4px 11px;line-height:18px;white-space:nowrap}
+.fchip{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;gap:7px;height:28px;padding:0 11px 0 10px;border-radius:999px;
+  background:var(--panel);border:1px solid var(--line-strong);font:13px/18px var(--sans);color:var(--ink);white-space:nowrap;flex:0 0 auto;cursor:default}
+.fchip b{font-weight:600;font-variant-numeric:tabular-nums}
+.fchip:hover{border-color:color-mix(in srgb,var(--ink) 35%,var(--line-strong))}
+.fchip[aria-pressed=true]{background:var(--mark-soft);border-color:var(--mark);color:var(--mark);font-weight:600}
+.fchip:focus-visible,.reg .th:focus-visible,.reg .tw-b:focus-visible,.reg .h-order:focus-visible{outline:2px solid var(--mark);outline-offset:2px}
+.fchip .dot{width:7px;height:7px;border-radius:50%;flex:0 0 auto;display:inline-block}
+.fchip .dot.w{background:var(--mark)} .fchip .dot.m{background:var(--wait-ink)}
+.rc-shown{font:12.5px/18px var(--sans);color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap}
+.rc-head .btn.sm{flex:0 0 auto;background:var(--panel)}
+#main.rc-on > .pad.rc > .pane.rc-pane{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;container-type:inline-size;container-name:reg}
+/* the table: fixed columns, the scenario's joining once the list is wide enough */
+#main table.reg{table-layout:fixed;border-collapse:separate;border-spacing:0;margin-bottom:72px}
+#main table.reg.plain{margin-bottom:0} .reg.plain thead th{position:static;padding:0 0 0 6px}
+.reg col.k-tk{width:40px} .reg col.k-tw{width:14px} .reg col.k-t{width:33%} .reg col.k-sc{width:0} .reg col.k-ed{width:112px} .reg col.k-act{width:76px}
+.reg .c-sc{visibility:hidden;overflow:hidden;padding-left:0;padding-right:0}
+@container reg (min-width:1090px){ .reg col.k-sc{width:176px} .reg col.k-t{width:25%} .reg .c-sc{visibility:visible;padding-right:22px} }
+@container reg (min-width:1500px){ .reg col.k-sc{width:280px} .reg col.k-ed{width:130px} .reg col.k-t{width:23%} }
+.reg thead th{position:sticky;top:0;z-index:3;height:var(--reg-h);box-sizing:border-box;padding:0;background:var(--panel)}
+.reg thead th.tk{padding:0}
+.reg .h-in{display:flex;align-items:center;gap:12px;padding-left:6px}
+.reg .th{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 6px;margin-left:-6px;border-radius:6px;
+  font:600 11.5px/14px var(--sans);letter-spacing:.6px;text-transform:uppercase;color:var(--dim);white-space:nowrap}
+.reg .th:hover{color:var(--ink);background:color-mix(in srgb,var(--ink) 5%,transparent)}
+.reg .th .ar{width:8px;height:8px;opacity:0;flex:0 0 auto}
+.reg .th:hover .ar{opacity:.4}
+.reg .th.on{color:var(--ink)} .reg .th.on .ar{opacity:1;color:var(--mark)} .reg .th.on.desc .ar{transform:rotate(180deg)}
+.reg .h-order{all:unset;font:12.5px/18px var(--sans);color:var(--mark);text-decoration:underline;text-underline-offset:3px;white-space:nowrap;border-radius:4px;
+  text-transform:none;letter-spacing:normal;font-weight:400}
+.reg tbody tr{outline:none}
+.reg tbody td{padding:var(--row-py) 0;background:var(--panel)}
+.reg tbody tr:last-child td{border-bottom:1px solid var(--line)}
+.reg tbody tr.rw-lede td{border-bottom:0;background:transparent}
+.reg tbody tr:focus-visible td{box-shadow:inset 0 2px 0 var(--mark),inset 0 -2px 0 var(--mark)}
+.reg tbody tr:focus-visible td:first-child{box-shadow:inset 2px 2px 0 var(--mark),inset 0 -2px 0 var(--mark)}
+.reg tbody tr:focus-visible td:last-child{box-shadow:inset -2px 2px 0 var(--mark),inset 0 -2px 0 var(--mark)}
+#main .reg td.tk{padding-left:14px;padding-right:0;width:auto}
+.reg td.t-title{padding:var(--row-py) 18px var(--row-py) 6px;font:600 14px/20px var(--sans);color:var(--ink);overflow-wrap:anywhere}
+.reg td.c-wb{padding-right:14px}
+.reg .wb{display:flex;align-items:center;gap:10px;min-width:0}
+.reg .w-b{flex:1 1 auto;min-width:0;font:14px/20px var(--sans);color:var(--dim);white-space:nowrap;overflow:hidden;
+  -webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}
+.reg .w-c{flex:0 0 auto;display:flex;gap:6px;align-items:center}
+.reg .w-c:empty{display:none}
+.reg .lt{display:inline-block;font:600 10.5px/14px var(--sans);letter-spacing:.04em;border:1px solid var(--line-strong);border-radius:4px;padding:0 4px;
+  margin-right:7px;color:var(--dim);vertical-align:1px}
+.reg .st{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 9px;border-radius:999px;font:12.5px/16px var(--sans);white-space:nowrap;
+  flex:0 0 auto;background:var(--quiet);color:var(--dim)}
+.reg .st.miss{background:var(--wait-soft);color:var(--wait-ink);font-weight:600}
+.reg .st.new,.reg .st.wait{background:var(--mark-soft);color:var(--mark);font-weight:600}
+.reg td.c-tw{padding:0}
+.reg .pd{width:7px;height:7px;border-radius:50%;background:var(--mark);display:block;flex:0 0 auto}
+.reg td.c-sc{font:13px/18px var(--sans);color:var(--dim);white-space:nowrap}
+.reg tr.pick td.c-sc span{display:block;overflow:hidden;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 22px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 22px),transparent)}
+.reg td.c-ed{font:12.5px/16px var(--sans);font-variant-numeric:tabular-nums;color:var(--dim);white-space:nowrap}
+.reg td.c-ed .nod{display:inline-block;width:12px;height:1px;background:color-mix(in srgb,var(--dim) 55%,transparent);vertical-align:4px}
+#main .reg td.r-acts{padding:var(--row-slim) 7px var(--row-slim) 0;width:auto}
+.reg td.r-acts .btn.sm{border-color:transparent;background:transparent;color:var(--dim);padding:0 7px}
+.reg td.r-acts .btn.sm:hover,.reg td.r-acts .btn.sm:focus-visible{border-color:var(--line-strong);background:var(--panel);color:var(--ink)}
+.reg tr.ret td.t-title{color:var(--dim);font-weight:400}
+.reg tr.ret .w-b{color:var(--dim)}
+/* a category's row: its ground, the chevron in the boxes' column, its facts in its replies' columns */
+.reg tr.cat td{position:sticky;top:var(--reg-h);z-index:2;background:var(--cat-ground)}
+.reg tbody tr.cat:hover td{background:color-mix(in srgb,var(--ink) 3%,var(--cat-ground))}
+.reg tbody tr.cat.sel td,.reg tbody tr.cat.sel:hover td{background:var(--sel-tint)}
+#main .reg tr.cat td.tk{padding:0 0 0 9px}
+.reg .tw-b{all:unset;box-sizing:border-box;width:22px;height:26px;display:flex;align-items:center;justify-content:center;border-radius:6px;color:var(--dim)}
+.reg .tw-b:hover{color:var(--ink);background:color-mix(in srgb,var(--ink) 6%,transparent)}
+.reg .tw-chev{display:block;width:6px;height:6px;border-right:1.6px solid currentColor;border-bottom:1.6px solid currentColor;transform:rotate(-45deg);
+  margin-left:-3px;transition:transform var(--m-tone,100ms) ease}
+.reg tr.cat:not(.folded) .tw-chev{transform:rotate(45deg);margin:-3px 0 0 0}
+.reg td.cn-c{padding-right:18px;overflow:hidden}
+.reg .cn{display:flex;align-items:center;gap:8px;min-width:0}
+.reg .cn .cat-dot{flex:0 0 auto}
+.reg .cat-n{font:600 14.5px/20px var(--sans);color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.reg .cfx{display:grid;grid-template-columns:88px minmax(0,1.3fr) minmax(0,1fr);column-gap:16px;align-items:center;min-width:0}
+.reg .cf-n{font-size:13px;color:var(--dim);white-space:nowrap}
+.reg .cf-s{min-width:0;overflow:hidden;display:flex}
+.reg .cf-s .st{max-width:100%;min-width:0;box-sizing:border-box}
+.reg .st .tx{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+/* a chip too narrow for its sentence shows its short form, the number never cut (regFit) */
+.reg .st .sh{display:none;min-width:0}
+/* the whole sentence stays for a reader of the screen while a short form shows */
+.reg .st[data-sh]{position:relative}
+.reg .st[data-at] .tx{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.reg .st[data-at="1"] .sh.f1,.reg .st[data-at="2"] .sh.f2{display:inline-flex}
+.reg .st .sh .p{overflow:hidden;text-overflow:ellipsis;white-space:pre;min-width:0}
+.reg .st .sh b{flex:0 0 auto;font-weight:inherit}
+.reg td.cf{font-size:13px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.reg .cf-sup{display:inline-block;padding:1px 9px;border:1px solid var(--line-strong);border-radius:999px;font-size:12px}
+/* the lines across the list: a category's nothing, a refused Delete, the empty list, the lede */
+.reg tr.rw-none td{padding:11px 14px 11px 60px;font:13.5px/20px var(--sans);color:var(--dim)}
+.reg tr.rw-refused td{padding:8px 14px 8px 60px}
+.reg .rf{display:flex;align-items:center;gap:8px}
+.reg .rf .dashed{flex:1 1 auto;min-width:0;margin:0}
+.reg .rf .undo-x{border-color:transparent;background:transparent;color:var(--dim);padding:0 7px}
+.reg tr.rw-empty td{padding:0;height:auto}
+.reg .rc-none{padding:26px 28px 30px 60px;max-width:760px}
+.reg .rc-none h2{margin:0 0 6px;font:600 16.5px/24px var(--sans)}
+.reg .rc-none p{margin:0 0 14px;font:14px/21px var(--sans);color:var(--dim)}
+.reg .rc-none .acts{display:flex;gap:8px;flex-wrap:wrap}
+.reg .dashed.empty{margin:14px}
+.reg tr.rw-lede td{padding:14px 14px 0 60px;height:auto}
+.reg .rc-lede{margin:0}
+/* carrying a row */
+html.carrying,html.carrying *{cursor:grabbing !important}
+.reg tr.lifted td{opacity:.4}
+.reg tbody tr.drop-above td{box-shadow:inset 0 3px 0 var(--mark)}
+.reg tbody tr.drop-below td{box-shadow:inset 0 -3px 0 var(--mark)}
+.reg tbody tr.cat.drop-in td{box-shadow:inset 0 2px 0 var(--mark),inset 0 -2px 0 var(--mark);background:var(--mark-soft)}
+#regGhost{position:fixed;z-index:30;pointer-events:none;display:flex;align-items:center;gap:8px;max-width:340px;padding:6px 12px;border-radius:999px;
+  background:var(--panel);border:1px solid var(--mark);box-shadow:0 8px 20px rgba(0,0,0,.18);font:13px/18px var(--sans);color:var(--ink);white-space:nowrap;overflow:hidden}
+#regGhost b{font-weight:600;overflow:hidden}
+.ctx-menu .mi:disabled{opacity:.45}
+.ctx-menu .mi[data-danger],.ctx-menu .mi[data-danger] .ic{color:#c44}
 
 /* ---- retired cards, a card's history and the undo bar (board 834, step 6, C07) ----
    The designer's sheet, C07-1 to C07-3: no new colour, the retired mark is the awaiting chip's dashed edge. */
@@ -1563,7 +1700,7 @@ table.map td.miss{overflow-wrap:anywhere}
   background:#e4f4ea;border-radius:3px;padding:0 2px;margin-left:2px}
 :root[data-theme=dark] #main td.fp del{color:#f1a79d;background:#3a1f1c}
 :root[data-theme=dark] #main td.fp ins{color:#8fd6a8;background:#16301f}
-.bulk{gap:10px;padding-right:var(--app-pad)}
+.bulk{gap:10px;padding-right:max(var(--app-pad),var(--disc-room,0px))}
 .bulk>b{font-size:13.5px;margin-right:4px}
 .bulk .n{font-size:12.5px;color:var(--dim)}
 .btn.icon{padding:0 9px}
@@ -2512,7 +2649,6 @@ input.field[aria-invalid=true],input.field[aria-invalid=true]:focus,input.field[
 .tw-f .mg-bub{position:absolute;left:0;top:0;z-index:3;margin:0;padding:10px 13px;--bub-fit:1} /* plant:ec-bubble */
 .tw-f .mg-bub p{margin:0;font-size:13.5px;line-height:1.45;color:var(--bub-ink)}
 .tw-f .mg-bub:not([data-side=right]):not([data-side=left])>.bub-tip,.kv .mg-bub:not([data-side=right]):not([data-side=left])>.bub-tip{left:22px} /* plant:ec-tip */
-
 
 /* THE BAR OF THE ROWS SELECTED, one line: the count, how many are not shown with Show, then the acts (paintBulk in ui/app.js). */
 .bulk.picked{flex-wrap:wrap;row-gap:8px}
@@ -3747,6 +3883,13 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 .tp-il .wrow.wait{opacity:.55}
 .tp-il>.a{display:flex;flex-wrap:wrap;gap:6px}
 .prow{display:grid;grid-template-columns:15px 30px minmax(184px,1fr) 160px minmax(0,310px) 18px;gap:12px;align-items:center;padding:9px 16px;border-top:1px solid var(--line);min-width:0}
+/* A row an administrator's change made, on a light violet ground until its bubble is closed or, after Show, its page is left; its state takes the catalog's column as well (the designer's values). */
+.po-row .po-state{grid-column:span 2;white-space:normal;overflow-wrap:anywhere;color:var(--dim)}
+.po-row .po-state b{font-weight:600;color:var(--ink)}
+.po-row .po-on b{color:var(--ok)}
+.po-row .po-seat b{color:var(--state-look)}
+#main .prow[data-order]{scroll-margin:56px 0}
+#main .prow.po-new{background:color-mix(in srgb,var(--bub) 10%,var(--panel))}
 .prow .pn{font-weight:600;font-size:14px;overflow:hidden;white-space:nowrap;min-width:0}
 .prow>span{min-width:0;display:flex}
 .prow.open{border-top-color:transparent}
@@ -3778,185 +3921,10 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
   .prow{grid-template-columns:15px 30px minmax(184px,1fr) 160px minmax(0,270px) 18px;gap:10px}
   .prow+.opart .oin{padding-left:16px}
 }
-/* THE ADMINISTRATION TAB (ui/administration.js): the organisation drawn as itself, in the designer's values. Studio's own tokens throughout; nothing here restyles a built control outside the tab. The rail goes, as on a screen tab. */
-.va.adm-on .work{grid-template-columns:minmax(0,1fr)}
-.va.adm-on #rail{display:none}
-#main.adm{position:relative;overflow:auto;padding:18px 24px 14px;min-width:0;display:flex;flex-direction:column}
-#main.adm .adm-head{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;margin:0 0 16px;flex-wrap:wrap}
-#main.adm .adm-head h2{font:300 30px/1.15 var(--sans-display);margin:0 0 4px}
-#main.adm .adm-head .lede{margin:0;font-size:14px;font-family:var(--mono);color:var(--dim)}
-#main.adm .adm-flags{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
-#main.adm .adm-flags .pc-lbl{margin:0 4px 0 0}
-/* A licence whose owner was erased: its row, first under Needs a decision, its two lines and Take ownership. */
-#main.adm .adm-take{display:flex;align-items:center;gap:12px;padding:8px 10px 8px 14px;border-radius:var(--radius);
-  border:1px solid color-mix(in srgb,var(--state-look) 50%,transparent);background:color-mix(in srgb,var(--state-look) 14%,var(--panel))}
-#main.adm .adm-take .ax-tt b{display:block;font:600 13.5px var(--sans)}
-#main.adm .adm-take .ax-tt small{display:block;font-size:12.5px;color:var(--dim);text-wrap:pretty}
-#main.adm .gapchip{display:inline-flex;align-items:center;gap:9px;height:32px;padding:0 14px 0 11px;border-radius:999px;
-  border:1px solid color-mix(in srgb,var(--state-look) 50%,transparent);
-  background:color-mix(in srgb,var(--state-look) 14%,var(--panel));color:var(--ink);font:600 13.5px var(--sans)}
-#main.adm .gapchip.on{box-shadow:0 0 0 3px color-mix(in srgb,var(--state-look) 22%,transparent)}
-#main.adm .ax-ring{flex:none;width:22px;height:22px;border-radius:50%;border:1.75px dashed var(--state-look);display:inline-block}
-#main.adm .ax-ring.sm{width:14px;height:14px;border-width:1.6px}
-#main.adm .pc-lbl{font:600 11px var(--sans);letter-spacing:.7px;text-transform:uppercase;color:var(--dim);margin:2px 0 6px}
-#main.adm .mono{font-family:var(--mono);font-size:12.5px}
-#main.adm .dim{color:var(--dim)}
-
-#main.adm .org{position:relative;display:grid;column-gap:46px;flex:1 0 auto}
-#main.adm .org.small{grid-template-columns:318px minmax(0,1fr);align-items:start;padding-bottom:6px}
-#main.adm .org.large{grid-template-columns:236px minmax(0,1fr);align-items:start;align-content:start}
-#main.adm .wires{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;z-index:0}
-#main.adm .wires .w{fill:none;stroke:var(--line-strong);stroke-width:1.5}
-#main.adm .wires .d{fill:var(--panel);stroke:var(--line-strong);stroke-width:1.5}
-#main.adm .ax-left,#main.adm .tcards,#main.adm .ax-teams{position:relative;z-index:1}
-#main.adm .ax-left{display:flex;flex-direction:column;gap:14px}
-
-#main.adm .ax-root{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px 16px 14px;display:flex;flex-direction:column;gap:10px}
-#main.adm .rt-h b{display:block;font:700 16px/1.3 var(--sans-display)}
-#main.adm .ax-root .pc-lbl{margin:6px 0 0}
-#main.adm .rt-people{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
-#main.adm .rt-people li{display:flex;gap:10px;align-items:center}
-#main.adm .adm-head > div{position:relative}
-#main.adm .adm-org{all:unset;display:inline-flex;align-items:center;gap:6px;font:inherit;color:inherit;border-radius:6px}
-#main.adm .adm-org:focus-visible{outline:2px solid var(--mark);outline-offset:2px}
-#main.adm .adm-org .ic{width:18px;height:18px}
-#main.adm .adm-lics{position:absolute;z-index:5;list-style:none;margin:4px 0 0;padding:4px;min-width:260px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 8px 24px rgba(0,0,0,.12)}
-#main.adm .adm-lics li{display:flex;justify-content:space-between;gap:16px;align-items:center;padding:7px 10px;border-radius:6px}
-#main.adm .adm-lics li[aria-selected="true"],#main.adm .adm-lics li.on{outline:1.5px solid var(--mark)}
-#main.adm .adm-lics li:hover{background:color-mix(in srgb,var(--mark) 8%,transparent)}
-#main.adm .adm-lics small{display:block;color:var(--dim);font-size:12px}
-#main.adm .rt-people .ax-tt small{display:block}
-#main.adm .adm-tag{display:inline-block;margin-top:3px;padding:1px 7px;border:1px solid var(--line);border-radius:999px;font-size:11.5px;color:var(--dim)}
-#main.adm .adm-wait{margin-top:3px;text-wrap:pretty}
-/* A pending line wraps under the name rather than being cut at the card's edge. */
-#main.adm .ax-tt small.adm-wait{white-space:normal;overflow:visible;text-wrap:balance} /* plant:adm-wait-wraps */
-#main.adm .adm-link{all:unset;display:block;margin-top:3px;font-size:12.5px;font-weight:600;color:var(--mark)}
-#main.adm .adm-link:focus-visible{outline:2px solid var(--mark);outline-offset:2px;border-radius:3px}
-#main.adm .adm-link[disabled]{opacity:.5;cursor:default}
-#main.adm .adm-note{padding:10px 12px;border-radius:var(--radius);background:color-mix(in srgb,#e8a33d 14%,var(--panel));border:1px solid color-mix(in srgb,#e8a33d 40%,var(--line))}
-#main.adm .adm-note p{margin:0;font-size:13px;text-wrap:pretty}
-/* The acts on one person: the bar's found page (people, then teams), the panel's rows that open an act, and what was pressed, marked
-   while its bubble hangs from it. */
-#main.adm .res-h{font:600 15px var(--sans);margin:22px 0 10px;color:var(--ink)}
-#main.adm .adm-found{list-style:none;margin:0;padding:6px;display:flex;flex-direction:column;gap:2px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius)}
-#main.adm .adm-none{margin:0;padding:10px 0;font-size:14px;color:var(--dim)}
-#main.adm .adm-found li{display:flex;align-items:center;gap:12px;min-height:var(--row-h);padding:var(--row-py) 11px;border-radius:8px}
-#main.adm .adm-found li:hover{background:color-mix(in srgb,var(--mark) 6%,transparent)}
-#main.adm .adm-found li.on{outline:1.5px solid var(--mark);background:color-mix(in srgb,var(--mark) 6%,transparent)}
-#main.adm .adm-found .ax-tt{flex:1 1 auto;min-width:0;display:flex;flex-direction:column}
-#main.adm .adm-found .ax-tt small{color:var(--dim);font-size:12px}
-#main.adm .adm-acts{display:flex;gap:6px;flex:none}
-#main.adm .adm-danger{color:#b42318}
-:root[data-theme=dark] #main.adm .adm-danger{color:#f97066}
-#main.adm .adm-add{margin-top:10px;width:100%;justify-content:center}
-#main.adm .rt-people li[data-act]{border-radius:8px;margin:-4px;padding:4px}
-#main.adm .rt-people li[data-act]:hover{background:color-mix(in srgb,var(--mark) 6%,transparent)}
-#main.adm [data-adm-pressed]{outline:1.5px solid var(--mark);outline-offset:1px;border-radius:8px}
+/* THE ADMINISTRATION PAGE'S BUBBLE (ui/org-page.js): Studio's built violet .bub, compact, its title and lines balanced. */
 .adm-bub h3{text-wrap:balance}
 .adm-bub .vb-out{text-wrap:pretty}
-#admActBub:is([data-adm-act="remove"],[data-adm-act="signout"]) :is(.vb-out,.vb-said){text-wrap:balance} /* plant:adm-said-balanced */
-#main.adm .seatline .sl-h{display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px}
-#main.adm .seatline .mono{font-size:12px;color:var(--dim)}
-#main.adm .ax-bar{height:6px;border-radius:999px;background:color-mix(in srgb,var(--ink) 8%,transparent);overflow:hidden}
-#main.adm .ax-bar i{display:block;height:100%;border-radius:999px;background:var(--mark-fill)}
-#main.adm .si-av{background:color-mix(in srgb,var(--mark) 16%,var(--panel));color:var(--ink)}
-#main.adm .si-av.s{font-size:9.5px;letter-spacing:.02em}
-#main.adm .ax-tt{min-width:0;flex:1 1 auto;display:flex;flex-direction:column}
-#main.adm .ax-tt b{font-size:13.5px;font-weight:600;line-height:1.3;white-space:nowrap;overflow:hidden}
-#main.adm .ax-tt small{display:block;font-size:12.5px;line-height:1.35;color:var(--dim);white-space:nowrap;overflow:hidden}
-
-#main.adm .bench{border:1px dashed var(--line-strong);border-radius:var(--radius);padding:12px 12px 10px;background:var(--bg);display:flex;flex-direction:column;gap:6px}
-#main.adm .bench .pc-lbl{margin:0 0 2px}
-#main.adm .bn{display:flex;align-items:center;gap:9px;padding:5px 8px;border-radius:var(--radius-sm);background:var(--panel);border:1px solid var(--line)}
-#main.adm .bn .ax-tt b{font-size:13px}
-#main.adm .bn.pick{border:2px solid var(--mark);padding:4px 7px}
-
-#main.adm .tcards{display:flex;flex-direction:column;gap:16px}
-#main.adm .team-card{display:grid;grid-template-columns:270px minmax(0,1fr);background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);min-height:128px}
-#main.adm .team-card.ax-gap{border:1.5px dashed var(--state-look);background:color-mix(in srgb,var(--state-look) 6%,var(--panel))}
-#main.adm .team-card.ax-sel{border:2px solid var(--mark)}
-#main.adm .team-card.ax-gap.ax-sel{border-style:dashed}
-#main.adm .tc-l{padding:16px 18px;border-right:1px solid var(--line);display:flex;flex-direction:column;justify-content:center;gap:14px}
-#main.adm .ax-lead{display:flex;gap:12px;align-items:center;min-width:0}
-#main.adm .ax-lead .si-av{background:color-mix(in srgb,var(--mark) 30%,var(--panel))}
-#main.adm .ax-lead .ax-tt b{font-size:15px}
-#main.adm .ax-lead .ax-tt small{white-space:normal}
-#main.adm .tc-acts{display:flex;flex-wrap:wrap;gap:6px}
-#main.adm .tc-acts .btn{margin:0}
-#main.adm .btn .ic{width:15px;height:15px}
-#main.adm .tc-r{padding:12px 14px 16px 18px;min-width:0}
-#main.adm .tc-h{display:flex;align-items:center;gap:12px;margin-bottom:10px}
-#main.adm .tc-h b{font:700 15.5px var(--sans-display)}
-#main.adm .ax-chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:8px}
-#main.adm .ax-pchip{display:flex;align-items:center;gap:8px;height:38px;padding:0 10px 0 6px;border-radius:999px;border:1px solid var(--line);
-  background:color-mix(in srgb,var(--ink) 2.5%,var(--panel));font-size:13.5px;white-space:nowrap;min-width:0}
-#main.adm .ax-pchip .nm{white-space:nowrap;overflow:hidden}
-#main.adm .ax-pchip.more{border-style:dashed;background:transparent;color:var(--dim);padding-left:12px;font-family:var(--mono);font-size:12.5px}
-
-#main.adm .ax-teams{display:grid;grid-template-columns:repeat(auto-fill,minmax(176px,1fr));gap:8px}
-#main.adm .ax-tile{height:54px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius-sm);
-  display:flex;align-items:center;gap:9px;padding:0 11px 0 12px;min-width:0;position:relative}
-#main.adm .ax-tile .ax-tt b{padding-right:34px}
-#main.adm .ax-n{font:12px var(--mono);color:var(--dim);position:absolute;top:8px;right:10px}
-#main.adm .ax-tile.ax-gap{border:1.5px dashed var(--state-look);background:color-mix(in srgb,var(--state-look) 8%,var(--panel))}
-#main.adm .ax-tile.ax-gap .ax-none{color:var(--ink);font-weight:600}
-#main.adm .ax-tile .ax-tt b .ax-ring{vertical-align:-2px;margin-right:6px}
-#main.adm .ax-tile.ax-sel{border:2px solid var(--mark);padding:0 10px 0 11px}
-#main.adm .ax-tile.ax-gap.ax-sel{border-style:dashed}
-#main.adm .ax-tile.ax-pending.ax-sel{border:2px dashed var(--mark);background:color-mix(in srgb,var(--mark) 7%,var(--panel))}
-#main.adm .ax-who{color:var(--mark)!important;font-weight:600}
-/* A change of team leader the team waits on: a mark beside the card's name, and the tile's second line; how one ended, under the card's name. */
-#main.adm .ax-mark{display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap;
-  color:var(--mark);background:color-mix(in srgb,var(--mark) 12%,var(--panel))}
-#main.adm .ax-tile .ax-changing{display:block;font-size:12.5px;line-height:1.35;color:var(--mark);font-weight:600}
-#main.adm .ax-end{margin:0 0 4px;font-size:13px;line-height:1.45;color:var(--ink)}
-#main.adm .ax-end+.ax-end{color:var(--dim);margin-bottom:10px}
-#main.adm .org.focus .ax-tile:not(.ax-sel)>*,#main.adm .org.focus .team-card:not(.ax-sel)>.tc-in>*{opacity:.45}
-/* A team's people are one list inside its card, which stays the teams' row: the wrapper draws no box. */
-#main.adm .tc-in{display:contents}
-/* A team brought into view from a person's row, rung until the next press. */
-#main.adm .ax-ringed{outline:2px solid var(--mark);outline-offset:2px}
-/* WHO MAY TAKE A SEAT, under the seats' bar: two radios and a line; while the question asked once waits, tinted amber with a dot. */
-#main.adm .whom{display:flex;flex-direction:column;gap:8px;border-radius:var(--radius-sm)}
-#main.adm .whom.ask{margin:4px -8px -6px;padding:10px 8px;background:color-mix(in srgb,var(--state-look) 12%,var(--panel));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--state-look) 38%,var(--line))}
-#main.adm .whom .pc-lbl{margin:0}
-#main.adm .whom [role=radiogroup]{display:flex;flex-direction:column;gap:6px}
-#main.adm .adm-rd{display:flex;gap:9px;align-items:flex-start;font-size:13.5px;line-height:1.35;border-radius:6px}
-#main.adm .adm-rd:focus-visible{outline:2px solid var(--mark);outline-offset:2px}
-#main.adm .adm-rd .rd{flex:none;width:15px;height:15px;border-radius:50%;border:1.5px solid var(--line-strong);margin-top:1px;box-sizing:border-box}
-#main.adm .adm-rd.on .rd{border:5px solid var(--mark-fill)}
-#main.adm .whom p{margin:0;font-size:12.5px;line-height:1.4;color:var(--dim);text-wrap:pretty}
-#main.adm .whom .btn{align-self:flex-start}
-#main.adm .adm-d8{display:inline-block;flex:none;width:8px;height:8px;border-radius:50%;background:var(--state-look);margin-right:7px}
-#main.adm .gapchip .adm-d8{width:9px;height:9px;margin-right:0}
-#main.adm .adm-over{margin:0;font-size:12.5px;line-height:1.4;color:var(--dim)}
-/* EVERYONE WITH A SEAT: the found page's shape, the organisation's name the way back, the column heads kept in view. */
-#main.adm .adm-back{all:unset;display:inline-flex;align-items:center;gap:2px;font-size:13px;color:var(--mark);border-radius:4px}
-#main.adm .adm-back .ic{width:14px;height:14px}
-#main.adm .adm-back:focus-visible{outline:2px solid var(--mark);outline-offset:2px}
-#main.adm .adm-seats{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:6px 0 0}
-#main.adm .adm-seats .adm-none{position:static;width:auto;max-width:none;box-shadow:none;border:0;border-top:1px solid var(--line);border-radius:0;margin:0;padding:12px 16px}
-#main.adm .sg{position:relative;display:grid;grid-template-columns:minmax(170px,1.1fr) minmax(170px,1.2fr) minmax(170px,1.2fr) 90px;gap:0 16px;align-items:center;min-height:var(--row-h);padding:var(--row-py) 16px;border-top:1px solid var(--line);font-size:13.5px}
-#main.adm .sg.th{position:sticky;top:-18px;z-index:2;background:var(--panel);border-top:0;min-height:34px;padding-top:0;padding-bottom:0;font-size:12.5px;color:var(--dim);border-radius:var(--radius) var(--radius) 0 0}
-#main.adm .sg b{font-weight:600;font-size:14px}
-#main.adm .sg .d{color:var(--dim);min-width:0;overflow-wrap:anywhere}
-/* The chosen row's acts lie over its right end, on the row's own tint, and take no track: the columns never move when a row is chosen. */
-#main.adm .sg>.adm-acts{position:absolute;top:0;bottom:0;right:0;align-items:center;justify-content:flex-end;padding:0 16px 0 40px;
-  background:linear-gradient(to right,transparent,var(--sg-on) 32px)}
-#main.adm .sg>.adm-acts:empty{display:none}
-#main.adm .sg{--sg-on:color-mix(in srgb,var(--mark) 8%,var(--panel))}
-#main.adm .sg.on{background:var(--sg-on)}
-#main.adm .sg.gone{opacity:.55}
-#main.adm .sg-foot{margin:0;border-top:1px solid var(--line);padding:10px 16px;font-size:13px;color:var(--dim);display:flex;align-items:center;gap:10px}
-
-/* THE CURVE from the person chosen to the team, a free curve and never right angles; near an element it partly covers, under the pointer, its
-   stretch blurs and turns translucent. */
-#main.adm .actwire{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:15;overflow:visible}
-#main.adm .actwire .aw{fill:none;stroke:var(--mark);stroke-width:2;stroke-dasharray:6 5}
-#main.adm .actwire .aw.near{filter:blur(1.6px);opacity:.35}
-#main.adm .actwire .ad,#main.adm .actwire .ah{fill:var(--mark)}
-
-/* THE TEAM'S BUBBLE: Studio's built violet .bub, compact; the chosen row the bubble's violet lifted with white, a white ring, a white disc and a
+/* The chosen row the bubble's violet lifted with white, a white ring, a white disc and a
    tick, and the search field alone white (in the dark theme the shared rule above gives it the theme's own field). */
 .adm-bub{z-index:20;width:340px;padding:14px 14px 12px;color:var(--bub-ink)}
 /* ink and case are named: in a Settings card the bubble lies under the card headings' own h3 rules */
@@ -3969,9 +3937,12 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 .adm-bub .vb-list li:hover,.adm-bub .vb-list li:focus-visible{background:rgba(255,255,255,.20);outline:none}
 .adm-bub .vb-list li .ax-tt{min-width:0;flex:1 1 auto;display:flex;flex-direction:column}
 .adm-bub .vb-list li .ax-tt b{font-size:13.5px;font-weight:600;line-height:1.3}
-.adm-bub .vb-list li .ax-tt small,#main.adm .adm-bub .vb-list li .ax-tt small{font-size:12.5px;color:var(--bub-dim)} /* plant:adm-sub-ink */
+.adm-bub .vb-list li .ax-tt small{font-size:12.5px;color:var(--bub-dim)}
+.adm-bub .vb-av.sq{border-radius:7px}
+.adm-bub .vb-list li.no,.adm-bub .vb-list li.no:hover{background:rgba(255,255,255,.05);cursor:default}
+.adm-bub .vb-list li.no b,.adm-bub .vb-list li.no .vb-av{opacity:.7}
 .adm-bub .vb-list li.on{background:rgba(255,255,255,.26);color:var(--bub-ink);box-shadow:inset 0 0 0 2px rgba(255,255,255,.92)}
-.adm-bub .vb-list li.on .ax-tt small,#main.adm .adm-bub .vb-list li.on .ax-tt small{color:var(--bub-ink)}
+.adm-bub .vb-list li.on .ax-tt small{color:var(--bub-ink)}
 .adm-bub .vb-list li.on .vb-av{background:#fff;color:var(--bub)}
 .adm-bub .vb-list .tick{width:18px;height:18px;flex:none;margin-left:auto;color:var(--bub-ink)}
 .adm-bub .vb-q{display:flex;align-items:center;gap:8px;margin:0 0 10px;padding:0 10px;background:#fff;color:#475569;border:1px solid transparent;height:32px;border-radius:var(--radius-sm)}
@@ -3984,8 +3955,8 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 .adm-bub .vb-said{margin:0 0 8px;font-size:13px;line-height:1.45;color:var(--bub-ink);font-weight:600}
 .adm-bub .tour-actions .btn{margin:0}
 .adm-bub .tour-actions .btn.primary[disabled]{opacity:.45}
-/* THE NEW ADMINISTRATION PAGE (ui/org-page.js), drawn only while its switch is on: the left panel, the board of teams by name, and the
-   pane beside it, in the designer's values and Studio's own tokens. Cut text fades and never ends in dots. */
+/* THE ADMINISTRATION PAGE (ui/org-page.js): the left panel, the board of teams by name, and the pane beside it, in the designer's values
+   and Studio's own tokens. Cut text fades and never ends in dots. */
 .va.org-on .work{grid-template-columns:232px minmax(0,1fr)}
 @media (min-width:1600px){ .va.org-on .work{grid-template-columns:264px minmax(0,1fr)} }
 .va.org-on #rail{padding:0;display:flex;flex-direction:column;overflow:hidden}
@@ -4063,6 +4034,12 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 #main.org .bi.gaph .lbl.amber{color:color-mix(in srgb,var(--state-look) 78%,var(--ink))}
 #main.org .bi.free .nm{font-weight:400}
 #main.org .bi .amber,#main.org .tcard .amber{color:color-mix(in srgb,var(--state-look) 78%,var(--ink));font-weight:600}
+/* What waits on a team's people stands before its count, and beside its team leader's name where that is shown. */
+#main.org .bi .pw{flex:none;font-size:11.5px;font-weight:600;margin:0 6px 0 auto}
+#main.org .bi .pw+.n{margin-left:0}
+#main.org .bi .l2>.who:has(+.pw){flex:0 1 auto}
+#main.org .bi .l2 .pw{margin:0 6px 0 4px}
+#main.org .bi .l2 .pw+.n{margin-left:auto}
 #main.org .bi .violet,#main.org .tcard .violet{color:var(--mark);font-weight:600}
 #main.org .bi.letter{padding-left:36px;pointer-events:none}
 #main.org .bi.letter .lt{font-size:11.5px;line-height:16px;color:var(--dim);font-variant-numeric:tabular-nums}
@@ -4136,17 +4113,8 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 #main.org .ph-note{margin:8px 0 0;font-size:12.5px;color:var(--dim);text-wrap:pretty}
 #main.org .ph-note.og-box{padding:8px 12px;border-radius:10px;background:color-mix(in srgb,var(--state-look) 12%,var(--panel));border:1px solid color-mix(in srgb,var(--state-look) 45%,transparent);color:var(--ink);display:flex;gap:12px;align-items:baseline}
 #main.org .ph-note.og-box .linkb{margin-left:auto;flex:none}
-#main.org .og-admins{list-style:none;margin:12px -14px 0 -16px;padding:0;border-top:1px solid var(--line)}
-#main.org .og-admins li{display:flex;align-items:center;gap:10px;padding:8px 14px 8px 16px;border-bottom:1px solid var(--line);outline:none}
-#main.org .og-admins li[role=button]{cursor:pointer}
-#main.org .og-admins li[role=button]:hover{background:color-mix(in srgb,var(--mark) 4%,transparent)}
-#main.org .og-admins li:focus-visible,#main.org .og-admins li[data-og-pressed]{box-shadow:inset 0 0 0 2px var(--mark)}
-#main.org .og-admins .tt{display:flex;flex-direction:column;gap:1px;min-width:0}
-#main.org .og-admins .tt b{font-size:13.5px}
-#main.org .og-admins .tt small{font-size:12.5px;color:var(--dim)}
-#main.org .og-admins .tt .og-wait{color:var(--mark)}
-#main.org .og-admins .tt .linkb{align-self:flex-start;font-size:12.5px}
-#main.org .og-admin-btns{display:flex;gap:8px;margin:12px 0 14px}
+#main.org .og-admin-btns{display:flex;gap:8px;margin:10px 0 0}
+#main.org .og-admin-btns:first-child{margin-top:0}
 /* The People list fills the pane and scrolls inside it (ui/org-people.js needs a height from here). */
 #main.org .og-list{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;position:relative}
 #main.org .og-list>.op{flex:1 1 auto;height:auto;min-height:0}
@@ -4154,9 +4122,9 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 #main.org .og-list [data-op-tools-slot]{display:inline-flex;gap:2px}
 #main.org .og-said{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0}
 .og-bub .vb-out.vb-dim{color:var(--bub-dim)}
+.og-bub h3:not(:has(+ .vb-sub)),#ordBub h3{margin-bottom:10px}
 .og-bub .vb-out b{font-weight:600}
-#main.org .og-toast{position:absolute;left:30px;bottom:26px;z-index:30;max-width:calc(100% - 60px);background:var(--bub);color:var(--bub-ink);border-radius:999px;padding:7px 8px 7px 16px;font-size:13px;font-weight:600;display:flex;gap:12px;align-items:center;filter:drop-shadow(0 8px 18px var(--bub-shadow))}
-#main.org .og-toast .btn{height:26px;background:rgba(0,0,0,.18);border-color:transparent;color:#fff;font-size:12.5px;padding:0 10px}
+.og-bub[data-og-act=note] .vb-out{margin-bottom:8px}
 
 /* ---- THE PEOPLE LIST OF THE ADMINISTRATION PAGE (ui/org-people.js), the designer's values, every rule under .op ----
    The list's heading stands over its columns with the scrollbar counted (--op-sb is the one the list measures), and cut text fades. */
@@ -4182,7 +4150,13 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 .op-ring{flex:none;width:22px;height:22px;border-radius:50%;border:1.75px dashed var(--state-look)}
 .op-ring.v{border-color:var(--mark)}
 .op-note{margin:8px 0 0;font-size:12.5px;color:var(--dim);text-wrap:pretty}
-.op-lic{display:flex;flex-wrap:wrap;gap:0 14px;align-items:baseline;margin:10px 0 0;font-size:13px}
+/* The seats and who may take one stand in one grid, whoever draws each line; facts and notes among them run across it. */
+.op-lics{display:grid;grid-template-columns:max-content 1fr;gap:7px 14px;align-items:center;margin:10px 0 0;font-size:13px;font-variant-numeric:tabular-nums}
+.op-lics:first-child{margin-top:1px}
+.op-lic,.op-lics>[data-op-slot-box],#main.org .op-lics .ph-lic{display:contents}
+.op-lics .lbl{padding-top:1px}
+#main.org .op-lics .ph-fact,#main.org .op-lics .ph-note{grid-column:1/-1;margin:3px 0 0}
+#main.org .op-lics .ph-fact.amber{order:-1}
 .op-lbl{color:var(--dim)}
 .op-link{all:unset;box-sizing:border-box;color:var(--mark);font-size:inherit}
 .op-link:hover{text-decoration:underline}
@@ -4208,19 +4182,31 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 .op-n{flex:1.5 1 0;min-width:0}
 .op-e{flex:1.3 1 0;min-width:0;display:none}
 .op-tm{flex:1 1 0;min-width:0}
-.op-r{flex:0 0 200px;display:none}
+.op-r{flex:0 0 244px;display:none}
 .op-d{flex:0 0 128px;min-width:0;justify-content:flex-end;text-align:right}
-.op-cols>.op-e,.op-cols>.op-tm,.op-cols>.op-r{padding-right:16px}
+.op-cols>.op-n,.op-cols>.op-e,.op-cols>.op-tm,.op-cols>.op-r{padding-right:16px}
 .op-cols>.op-e,.op-cols>.op-r{display:none}
 .op-tw{display:none}
+/* The email address joins at 720, the role column only where it and a name with its tag both fit; until then the role leads the teams cell. */
 @container op (min-width:720px){
-  .op-e,.op-r{display:flex}
-  .op-cols>.op-e,.op-cols>.op-r{display:flex}
+  .op-e{display:flex}
+  .op-cols>.op-e{display:flex}
   .op-n{flex:1.45 1 0}
   .op-tm{flex:1.6 1 0}
+}
+@container op (min-width:1000px){
+  .op-r{display:flex}
+  .op-cols>.op-r{display:flex}
   .op-tn{display:none}
   .op-tw{display:inline}
 }
+/* What waits on an administrator runs across Teams and Role, and an invited address across Name and Email address, the columns kept. */
+.op-span{white-space:nowrap;padding-right:16px;overflow:hidden}
+@container op (min-width:720px){.op-n.op-both{flex:2.75 1 32px}}
+@container op (min-width:1000px){.op-tm.op-span{flex-basis:260px}}
+.op-at{background:none;border:1.4px dashed var(--mark);color:var(--mark)}
+.op-rw .op-n b.op-mono{font-family:var(--mono);font-size:12.5px}
+.op-rw .op-d .op-link{color:var(--mark)}
 .op-list{flex:1 1 auto;min-height:0;max-height:100vh;overflow:auto;position:relative;scrollbar-gutter:stable;outline:none}
 .op-in{position:relative}
 .op-rw{position:absolute;left:0;right:0;display:flex;flex-direction:column;border-bottom:1px solid var(--line);outline:none}
@@ -4230,7 +4216,8 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 .op-rw.open{background:color-mix(in srgb,var(--mark) 5%,var(--panel));box-shadow:inset 2px 0 0 0 var(--mark)}
 .op-rw.cur{box-shadow:inset 2px 0 0 0 var(--mark)}
 .op-rw:focus-visible{box-shadow:inset 0 0 0 2px var(--mark)}
-.op-rw .op-n{display:flex;align-items:center;gap:9px}
+/* the name cuts before "This account" does, and the chip keeps clear of the address */
+.op-rw .op-n{display:flex;align-items:center;gap:9px;padding-right:16px;overflow:hidden}
 .op-rw .op-n b{font:600 13.5px var(--sans);min-width:0}
 .op-rw .op-n .si-av.s{flex:none}
 .op-tag{flex:none;font-size:11.5px;color:var(--dim);border:1px solid var(--line-strong);border-radius:999px;padding:0 7px;line-height:17px;white-space:nowrap}
@@ -4241,6 +4228,9 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 .op-rw .op-d.dim,.op-dimmer{color:var(--dim)}
 .op-role{color:var(--ink)}
 .op-more{font-size:11.5px}
+.op-i.op-gone,.op-also.op-gone{display:none}
+.op-more.op-n0{margin:0;font-size:inherit}
+.op-fm{margin-left:5px;color:var(--dim)}
 .op-hit{background:color-mix(in srgb,var(--mark) 20%,transparent);color:inherit;border-radius:2px}
 .op-cut{overflow:hidden;white-space:nowrap;padding-right:16px;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 16px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 16px),transparent)}
 .op-card{padding:0 16px 14px 44px;display:flex;flex-direction:column;gap:10px}
@@ -4248,6 +4238,14 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 .op-grid2{display:grid;grid-template-columns:max-content 1fr;gap:6px 14px;font-size:13px;align-items:baseline}
 .op-tl{display:flex;flex-direction:column;gap:3px;min-width:0}
 .op-tline{display:flex;align-items:baseline;gap:8px;min-width:0;white-space:nowrap}
+.op-waits,.op-tline small.op-waits,.op-rw .op-tm.op-waits{color:var(--mark)}
+.op-tline small.op-waits{white-space:normal}
+.op-waits.late,.op-tline small.op-waits.late{color:color-mix(in srgb,var(--state-look) 78%,var(--ink))}
+.op-tacts{margin-left:auto;display:flex;gap:10px;flex:none;font-size:12.5px;opacity:0}
+.op-tline:hover .op-tacts,.op-tline:focus-within .op-tacts,.op-tacts.on{opacity:1}
+.op-wait{margin:8px 0 0;padding:8px 12px;border-radius:10px;font-size:12.5px;display:flex;gap:12px;align-items:baseline;background:color-mix(in srgb,var(--mark) 8%,var(--panel));border:1px solid color-mix(in srgb,var(--mark) 30%,transparent);color:var(--ink)}
+.op-wait .op-link{margin-left:auto;flex:none;color:var(--mark)}
+.op-link[disabled]{opacity:.45;pointer-events:none}
 .op-tline small{font-size:12.5px;color:var(--dim);overflow:hidden;min-width:0}
 .op-acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:2px}
 .op-sp{flex:1 1 auto}
@@ -4256,6 +4254,9 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 .op-empty p{margin:0 0 12px;max-width:52ch;text-wrap:pretty}
 .op-bar{flex:0 0 auto;display:flex;align-items:center;gap:6px;padding:9px 12px 9px 16px;border-top:1px solid var(--line);background:color-mix(in srgb,var(--mark) 8%,var(--panel));flex-wrap:wrap}
 .op-bar[hidden]{display:none}
+/* One line high: where the keys do not fit beside the count they wrap whole onto the line that is not shown. */
+.op-foot{flex:0 0 auto;display:flex;flex-wrap:wrap;gap:0 10px;height:30px;box-sizing:border-box;overflow:hidden;padding:0 14px 0 16px;border-top:1px solid var(--line);font:12.5px/29px var(--sans);font-variant-numeric:tabular-nums;color:var(--dim);white-space:nowrap}
+.op-foot kbd{font:11px var(--mono);border:1px solid var(--line-strong);border-radius:4px;padding:0 4px;margin:0 1px}
 .op-bar b{font-size:13.5px;margin-right:6px;white-space:nowrap}
 .op-bar.in{animation:op-bar-in var(--m-surface) var(--m-ease)}
 @keyframes op-bar-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}

@@ -36,6 +36,8 @@
  *  tp12 one selection on the page: Members or Waiting, Esc lets go, and another team starts with none
  *  tp13 several admitted, the first answer lost and the second never sent: the list read after the run settles the first, so the count
  *       says only the one still waiting was not admitted
+ *  tp14 an administrator's changes shown: Show marks every changed row with what was done, someone signed in among them, and stays so until the page is
+ *       left; then someone signed in is back to their state and catalog, and someone added with no computer signed in or taken off is still said
  *
  * WHAT IT CANNOT SEE: how the motion looks to the eye (a frame series is rendered for that, outside this leg) and the real window.
  */
@@ -107,7 +109,7 @@ function world(o) {
   const catalogs = [{ id: "harbour", name: CAT, dir: proj.dir, rev: 14, editions: 14, counts: { cards: 12 }, langs: ["en"], changes: 0, checks: 0, opened: null, edited: null }];
   const team = { id: "t-00000000000000a1", name: "Harbour desk", connection: "relay", relay: { rt: "0".repeat(32), url: "https://relay.test" }, catalogs: ["harbour"], sealed: true, led: true,
     project: proj, projects: [proj], teammates: mates, count: mates.length, liveInvites: 0 };
-  const facts = { folder: "C:/ud/relay/0123456789abcdef0123456789abcdef", file: "ours", signing: "studio-aaaa111122223333", keyHeld: true, lead: "aaaa111122223333", relayLicence: "holds",
+  const facts = { orders: (o && o.orders) || [], folder: "C:/ud/relay/0123456789abcdef0123456789abcdef", file: "ours", signing: "studio-aaaa111122223333", keyHeld: true, lead: "aaaa111122223333", relayLicence: "holds",
     team: { id: team.id, name: team.name, epoch: 2, catalogs: 1, sealed: true, lists: true, exportsSealed: true, relay: true, roster: rows }, requests: [], tried: [], invites: [],
     uses, seats: { signedIn: true, desks: seats, removal } };
   const confirms = o && o.waiting ? [1, 2, 3, 4, 5].map((n) => ({ ask: "c" + n, address: "caller" + n + "@example.test", at: NOW - n * H, claimants: 1 })) : [];
@@ -117,7 +119,7 @@ function world(o) {
 }
 
 async function boot(browser, o) {
-  const w = Object.assign(world(o), { pl: !!o.pl }), [vw, vh] = o.size || [1280, 800];
+  const w = Object.assign(world(o), { pl: !!o.pl, due: o.due || [] }), [vw, vh] = o.size || [1280, 800];
   const page = await browser.newPage();
   await page.setViewport({ width: vw, height: vh });
   /* A leg that measures motion pins the system's reduced-motion setting both ways, since Studio mirrors it (e-system-still) and a
@@ -133,6 +135,7 @@ async function boot(browser, o) {
       host: async () => Object.assign({ version: "0.1.0", tour: { offered: true, taken: true, at: 0 }, signIn: ["microsoft", "google"] }, w.pl ? { lang: "pl" } : {}),
       projects: async () => ({ root: "C:/studio", projects: w.catalogs, sample: "" }), teams: async () => ({ teams: w.teams }),
       desks: async (dir) => (window.__slow && await new Promise((r) => setTimeout(r, window.__slow)), JSON.parse(JSON.stringify(w.teams[1] && (dir === w.teams[1].id || /quay$/.test(dir)) ? Object.assign({}, w.facts, { team: Object.assign({}, w.facts.team, { id: w.teams[1].id, name: w.teams[1].name }) }) : w.facts))), peopleList: async () => JSON.parse(JSON.stringify(w.people)),
+      peopleOrders: async () => ({ due: w.due }), peopleOrdersSeen: async (id) => { w.due = w.due.filter((x) => x.id !== id); return {}; },
       archive: async () => ({ editions: ["2026-11-30"] }), licence: async () => lic, licenceCheck: async () => lic,
     }, { get: (t, k) => (k in t ? t[k] : typeof k !== "string" || k === "then" ? undefined : /^on[A-Z]/.test(k) ? (fn) => { window.__on[k] = fn; } : async (...a) => { window.__asked.push(k); return { error: null }; }) });
   }, w, lic);
@@ -472,6 +475,26 @@ const LEGS = {
     f.errors = errors.length === 0;
     await page.close();
     check(Object.values(f).every(Boolean), "tp13 an admission whose answer was lost and that the list read after shows is no longer waiting is not counted as not admitted; the one never sent is", { f, seen });
+  },
+  async tp14(browser) {
+    const T1 = "t-00000000000000a1", notice = T1 + ":5", by = "Nia Urban", at = NOW;
+    const row = (c, name, kind) => ({ person: person(c), name, kind, by, at, notice, open: true });
+    const { page, errors } = await boot(browser, { orders: [row("b", "Ben Moss", "on"), row("7", "Ola Finch", "on"), row("8", "Rob Tarn", "off")],
+      due: [{ id: notice, team: T1, asked: [{ by, on: ["Ben Moss", "Ola Finch"], off: ["Rob Tarn"] }] }] });
+    const go = (v) => page.evaluate((v) => document.querySelector('#rail [data-act="home"][data-v="' + v + '"]').click(), v);
+    const read = () => page.evaluate(() => Object.fromEntries(Array.from(document.querySelectorAll("#main [data-order]")).map((r) => [r.querySelector(".pn").textContent,
+      { text: r.innerText.replace(/\s+/g, " "), marked: r.classList.contains("po-new"), off: r.querySelector(".pface").classList.contains("off") }])));
+    await go("overview"); await W(500);
+    const offered = await page.evaluate(() => { const b = document.querySelector('#ordBub [data-act="orders-show"]'); if (b) b.click(); return !!b; });
+    await W(900);
+    const shown = await read(), gone = await page.evaluate(() => !document.querySelector("#ordBub"));
+    await go("overview"); await W(400); await go("team"); await W(700);
+    const later = await read(), said = (r, re) => !!r && re.test(r.text);
+    await page.close();
+    const f = { offered, gone, marked: Object.keys(shown).length === 3 && Object.values(shown).every((r) => r.marked), added: said(shown["Ben Moss"], /Admitted/) && said(shown["Ola Finch"], /Admitted/), off: said(shown["Rob Tarn"], /Taken off/),
+      dots: !!shown["Ola Finch"] && shown["Ola Finch"].off && !shown["Ben Moss"].off, unmarked: Object.keys(later).length === 3 && Object.values(later).every((r) => !r.marked),
+      back: said(later["Ben Moss"], /Signed in/) && !said(later["Ben Moss"], /Admitted/), stands: said(later["Ola Finch"], /Admitted/) && said(later["Rob Tarn"], /Taken off/), errors: errors.length === 0 };
+    check(Object.values(f).every(Boolean), "tp14 an administrator's changes: Show marks every changed row and says what was done, someone signed in among them, until the page is left; then someone signed in is back to their state, and someone added with no computer signed in or taken off is still said", { f, shown, later });
   },
 };
 /* ---- the selection, as a person makes and reads it ---- */

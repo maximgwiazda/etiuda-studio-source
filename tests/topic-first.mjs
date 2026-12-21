@@ -207,7 +207,7 @@ async function main(argv) {
       { mark: "c1018-pick-topic", leg: "tpf3", rel: "ui/app.js",
         line: '        || (sh.length && sh.some((l) => text(t.clause, l).toLowerCase().indexOf(w) >= 0)));' },
       { mark: "c1018-hay-topic", leg: "tpf4", rel: "ui/app.js", line: "      const l = tagText(t), tp = {};" },
-      { mark: "c1018-tag-name", leg: "tpf5a", rel: "ui/app.js", line: '      + (req ? "<td></td>" : "")' }, /* the topic's fields out */
+      { mark: "c1018-tag-name", leg: "tpf5a", rel: "ui/app.js", line: '      + "<td></td>"' }, /* the topic's fields out */
       { mark: "c1018-tag-words", leg: "tpf7", rel: "src/studio.mjs",
         line: "  return tag && tag.kind === \"request\" ? pick(tag.clause) : pick(tag && tag.label);" },
     ],

@@ -743,6 +743,9 @@ await leg("tib13", async () => {
   out.outcomes = rows().join() === "invited,dup,bad,team,mine,unsent,unsent";
   out.said = [T("Invited"), T("More than once in the list, counted once"), T("Not an email address"), T("Already invited, waiting for an answer"), T("Already on the team"),
     T("Not sent: Etiuda's servers did not answer")].every((w) => words().indexOf(w) >= 0) && words().indexOf(T("Invited: {N}. Not invited: {M}.", { N: 1, M: 5 })) >= 0;
+  /* The press that lets the list go is named for what it does: Clear the list while an address is still unsent, else Close. */
+  const goesBy = (act, word) => h.main().indexOf('data-act="' + act + '">' + h.P.__get("I")("close") + h.P.T(word) + "</button>") >= 0;
+  out.clearWord = goesBy("invite-list-dismiss", "Clear the list");
   out.retryOffered = actsIn(h.main()).indexOf("invite-list-retry") >= 0 && !/aria-busy/.test(h.main());
   out.fieldFree = !/data-person-invite [^>]*disabled/.test(h.main());
   /* A repaint keeps the list. */
@@ -751,6 +754,10 @@ await leg("tib13", async () => {
   await h.P.ACTS["invite-list-retry"](); await wait(); await wait();
   out.retry = sent.slice(2).join() === "silent@example.com,late@example.com" && rows().join() === "invited,dup,bad,team,mine,invited,invited"
     && actsIn(h.main()).indexOf("invite-list-retry") < 0 && words().indexOf(T("Invited: {N}. Not invited: {M}.", { N: 3, M: 3 })) >= 0;
+  out.closeWord = goesBy("invite-list-dismiss", "Close");
+  /* The result under the waiting requests only closes. */
+  h.P.S.waitDone = { dir: h.P.teamTargetDir ? h.P.teamTargetDir() : h.P.__get("teamTargetDir")(), act: "person-decline", rows: [{ key: "k1", name: "Kit", state: "done" }] }; h.P.paint();
+  out.waitWord = goesBy("waiting-dismiss", "Close"); h.P.S.waitDone = null; h.P.paint();
   /* The team's own member goes as "on the team" when the roster names the address, and another leader's invitation is said by name. */
   field().value = "mira@example.com, held@example.com; newer@example.com";
   await h.P.ACTS["person-invite"](); await wait(); await wait();
@@ -775,7 +782,7 @@ await leg("tib13", async () => {
   const ok = Object.values(out).every((v) => v === true);
   if (!ok) process.stderr.write("tib13 " + said(out) + " sent=" + sent.length + " rows=" + rows().join() + NL);
   check(ok, "tib13 a pasted list asks once for each address that needs it, one after another, says every outcome, stops asking once the servers are silent and"
-    + " sends only those again; the page is busy meanwhile, the list survives a repaint and goes on Dismiss");
+    + " sends only those again; the page is busy meanwhile, the list survives a repaint and goes on its press, Clear the list while one is unsent and Close once none is, as the waiting requests' result closes");
 });
 
 /* Each plant is the line carrying its mark, replaced in a scratch copy; the copy's own run of the one leg must go red (tests/plant-copy.mjs). */

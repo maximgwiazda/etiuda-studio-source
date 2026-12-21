@@ -15,8 +15,8 @@
  *   tgs5  a rename still keeps every field it does not name, and goes through the same verb
  *   tgs6  reopened, the draft carries every field and the open answer the icons and colours offered
  *   tgs7  published, the edition carries every field, and the pinned reader loads it with each in its runtime column
- *   tgs8  the Intents table shows per language the topic, the clause and the action; the Categories table the icon, the
- *         colour and the supporting tick, each showing what the tag holds (moved: the table held a field for each until the owner's
+ *   tgs8  the Intents table shows per language the topic, the clause and the action; a category's row in Replies its glyph on
+ *         its colour and every scenario for a supporting one, each showing what the tag holds (moved: the table held a field for each until the owner's
  *         notes of 16 December, which made the table read and the editor the place they are changed)
  *   tgs9  a topic typed in the page goes through the one save verb and lands in the file; a name typed alone still goes as
  *         a rename
@@ -203,13 +203,12 @@ async function main(argv) {
         && ic[2] === "moving your berth" && ic[5] === "zmieniono miejsce" && /<span class="n">/.test(iRow2.split("<td")[2] || ""),
     "tgs8a the Intents table shows the topic, the clause and the action per language, and an empty topic shows the clause dimmed"
     + " in its place: " + J([ic, ic2]));
-  const cTable = table("shelf"), cRow = rowOf(cTable, shelf), hueName = (offered.hues.find((h) => h.slot === hue) || {}).name;
-  /* the icon by the designer's name for it, not its code (moved: was the code) */
-  const iconSaid = { flat: "Flat" }[icon] || "?";
-  check(new RegExp('<svg class="tg-ic"[^>]*>.*</svg><span>' + iconSaid + "</span>").test(cRow)
-        && new RegExp('<i class="tg-dot" data-ec="' + hue + '"></i><span>' + hueName + "</span>").test(cRow)
-        && /class="tg-sup"/.test(cRow),
-    "tgs8b the Categories table shows the icon drawn, the colour's dot and the supporting tick, each showing what the tag holds");
+  /* a category's row in Replies: its glyph drawn on its colour, and every scenario for a supporting category (the designer's values) */
+  const cTag = P.S.open.draft.tags.find((t) => t.id === shelf);
+  const cRow = String(P.__get("catRowHtml")({ t: cTag, rows: [], all: [], open: true, named: false }));
+  check(new RegExp('<svg class="cat-dot" data-ec="' + hue + '"[^>]*>[^]*?</svg>').test(cRow) && /class="cf-sup"[^>]*>every scenario</.test(cRow),
+    "tgs8b a category's row in Replies shows its glyph drawn on its colour and every scenario for a supporting one, each showing what the tag holds: "
+    + cRow.slice(0, 600));
 
   calls.length = 0;
   P.queueTagSave(r2, "en", "Tide times", "topic");
@@ -247,10 +246,10 @@ async function main(argv) {
   check(!("hue" in tagIn(other)) && !("supporting" in tagIn(other)) && tagIn(other).icon === icon2,
     "tgs10b Automatic takes the colour off and a second press takes the mark off, the icon staying: " + J(tagIn(other)));
 
-  /* What is typed goes in the entry's editor (tests/tag-window.mjs): neither table holds a field. */
-  const fields = (iTable.match(/<(input|select|textarea)\b/g) || []).length + (cTable.match(/<(input|select|textarea)\b/g) || []).length;
-  const rowsHeld = (iTable.match(/<tr class="tag-row/g) || []).length + (cTable.match(/<tr class="tag-row/g) || []).length;
-  check(rowsHeld >= 3 && fields === 0, "tgs11 neither the Intents nor the Categories table holds a field, and both hold rows (" + rowsHeld + "): " + fields);
+  /* What is typed goes in the entry's editor (tests/tag-window.mjs): neither the Intents table nor a category's row holds a field. */
+  const fields = (iTable.match(/<(input|select|textarea)\b/g) || []).length + (cRow.match(/<(input|select|textarea)\b/g) || []).length;
+  const rowsHeld = (iTable.match(/<tr class="tag-row/g) || []).length + (cRow.match(/<tr class="cat/g) || []).length;
+  check(rowsHeld >= 3 && fields === 0, "tgs11 neither the Intents table nor a category's row holds a field, and both hold rows (" + rowsHeld + "): " + fields);
 
   /* ---- after the test architect's read (F1, F2, F4) ------------------------------------------------ */
   const b13 = bytes();
@@ -336,7 +335,7 @@ async function main(argv) {
       { mark: "a1018-supporting", leg: "tgs3", rel: "src/studio.mjs", line: "        void 0;" },
       { mark: "a1018-intent-look", leg: "tgs4", rel: "src/studio.mjs", line: "    if (false)" },
       { mark: "a1018-tag-call", leg: "tgs9a", rel: "ui/app.js", line: "    more.forEach(() => {});" },
-      { mark: "a1018-tag-row", leg: "tgs8b", rel: "ui/app.js", line: '      + (req ? ls.map((l) => td(esc(tagFieldShown(t, "action", l)))).join("") : "")' },
+      { mark: "a1018-tag-row", leg: "tgs8a", rel: "ui/app.js", line: '      + ""' }, /* a scenario's action out of its row */
       { mark: "f1-tag-stray", leg: "tgs13", rel: "src/studio.mjs", line: '    const stray = "";' },
       { mark: "f1-tag-words", leg: "tgs13", rel: "src/studio.mjs", line: "    void 0;" },
       { mark: "f1-tag-supporting", leg: "tgs13", rel: "src/studio.mjs", line: "    void 0;" },

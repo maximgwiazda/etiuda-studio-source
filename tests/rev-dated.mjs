@@ -45,6 +45,7 @@ import { fileURLToPath } from "node:url";
 import { loadPage } from "./page-stand-in.mjs";
 import { uiCode, UI_TABLE } from "./ui-code.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
+import { dayWords } from "./date-words.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SCRATCH = path.join(ROOT, "scratch", "rev-dated");
@@ -61,6 +62,8 @@ function textOf(html) {
     .split(NB).join(" ").replace(/\s+/g, " ").trim();
 }
 const flat = (s) => String(s).split(NB).join(" ");
+/** A dated edition as a screen says it ("2026-10-15a" is "15 Oct a"; the year follows where it is not this year), spaces plain. */
+const ed = (stamp, pl) => { const m = /^(\d{4}-\d{2}-\d{2})([a-z]*)$/.exec(stamp); return dayWords(m[1], !!pl); };
 function no(id, why) {
   console.error(id + " " + why);
   return false;
@@ -75,7 +78,7 @@ async function checkRd1() {
   const en = page("en"), pl = page("pl");
   const heading = (pg, rev, edition) => flat(pg.P.__get("edPlain")(rev, edition));
   const a = heading(en, 15, "2026-10-15a"), b = heading(en, 15, ""), c = heading(pl, 15, "2026-10-15a");
-  const ok = a === "rev 15 (2026-10-15a)" && b === "rev 15" && c === flat(pl.T("rev {REV}", { REV: 15 })) + " (2026-10-15a)" && c !== a;
+  const ok = a === "rev 15 (" + ed("2026-10-15a") + ")" && b === "rev 15" && c === flat(pl.T("rev {REV}", { REV: 15 })) + " (" + ed("2026-10-15a", true) + ")" && c !== a;
   if (!ok) return no("rd1", JSON.stringify({ a: a.slice(0, 120), b: b.slice(0, 120), c: c.slice(0, 120) }));
   return true;
 }
@@ -108,9 +111,9 @@ async function checkRd2() {
   const Use = await import("../src/catalog-use.mjs");
   const shown = Use.forPage(uses);
   const en = await desksText("en", shown), pl = await desksText("pl", shown);
-  const ok = en.includes("rev 7 (2026-04-02b), published here") && en.includes("changed at the desk, from rev 6 (2026-04-01a)")
-    && en.includes("revision 2026-03-30a, published here")
-    && pl.includes("wersja 7 (2026-04-02b), opublikowana tutaj") && pl.includes("na podstawie wersji 6 (2026-04-01a)");
+  const ok = en.includes("rev 7 (" + ed("2026-04-02b") + "), published here") && en.includes("changed at the desk, from rev 6 (" + ed("2026-04-01a") + ")")
+    && en.includes("revision " + ed("2026-03-30a") + ", published here")
+    && pl.includes("wersja 7 (" + ed("2026-04-02b", true) + "), opublikowana tutaj") && pl.includes("na podstawie wersji 6 (" + ed("2026-04-01a", true) + ")");
   if (!ok) return no("rd2", JSON.stringify({ en: en.slice(en.indexOf("Pier desk"), en.indexOf("Pier desk") + 300) }));
   return true;
 }
@@ -122,8 +125,8 @@ async function checkRd3() {
   P.S.hist = { id: "c-pier-lamp", dir: "C:\\harbour", rows, retiredIn: "2026-09-13a", retiredRev: 3, last: null };
   const row = P.histRow(rows[1], false);
   const box = textOf(P.retBox({ id: "c-pier-lamp", retired: true }));
-  const order = /^<div class="hrow"><i><\/i><span>rev(?: |&nbsp;|\u00a0)2<\/span><span class="mono">2026-09-12a<\/span>/.test(row.split(NB).join(" "));
-  const ok = order && box.startsWith("Retired in rev 3 (2026-09-13a).");
+  const order = row.split(NB).join(" ").replace(/&nbsp;/g, " ").startsWith('<div class="hrow"><i></i><span>rev 2</span><span class="mono">' + ed("2026-09-12a") + "</span>");
+  const ok = order && box.startsWith("Retired in rev 3 (" + ed("2026-09-13a") + ").");
   if (!ok) return no("rd3", JSON.stringify({ row: row.slice(0, 160), box: box.slice(0, 80) }));
   return true;
 }
@@ -137,7 +140,7 @@ async function checkRd4() {
   P.S.tabs = [{ dir, name: "Harbour tide", rev: 15 }];
   P.paintTabs();
   const tabs = home.node("#tabs").innerHTML;
-  const chip = /<span class="rev" title="rev(?: |&nbsp;|\u00a0)15 \(2026-10-15a\)">rev(?: |&nbsp;|\u00a0)15<\/span>/.test(tabs);
+  const chip = tabs.split(NB).join(" ").replace(/&nbsp;/g, " ").includes('<span class="rev" title="rev 15 (' + ed("2026-10-15a") + ')">rev 15</span>');
   const ok = chip;
   if (!ok) return no("rd4", JSON.stringify({ tabs: tabs.slice(0, 400) }));
   return true;
@@ -147,11 +150,11 @@ async function checkRd5() {
   const src = uiCode(ROOT, { except: [UI_TABLE] });
   const { P } = page("en");
   /* The adoption's why is a sentence of the figures view; its frame is read from the source, said through the page's T. */
-  const said = flat(P.T("The newest revision is {EDITION}.", { EDITION: P.T("rev {REV}", { REV: "15 (2026-10-15a)" }) }));
+  const said = flat(P.T("The newest revision is {EDITION}.", { EDITION: P.T("rev {REV}", { REV: "15 (" + ed("2026-10-15a") + ")" }) }));
   const wired = /T\("The newest revision is \{EDITION\}\.", \{ EDITION: edPlain\(rel\.rev, rel\.edition\) \}\)/.test(src)
-    && /smFig\(T\("rev \{REV\}", \{ REV: rel\.rev \}\)\) \+ \(rel\.edition \? " \(" \+ rel\.edition \+ "\)" : ""\)/.test(src)
+    && /smFig\(T\("rev \{REV\}", \{ REV: rel\.rev \}\)\) \+ \(rel\.edition \? " \(" \+ edDay\(rel\.edition\) \+ "\)" : ""\)/.test(src)
     && /EDITION: edPlain\(rel\.rev, rel\.edition\) \}\)\)/.test(src) && !/The newest revision is \{E\}, rev \{R\}\./.test(src);
-  const ok = wired && said === "The newest revision is rev 15 (2026-10-15a).";
+  const ok = wired && said === "The newest revision is rev 15 (" + ed("2026-10-15a") + ").";
   if (!ok) return no("rd5", JSON.stringify({ wired, said }));
   return true;
 }
@@ -168,9 +171,9 @@ async function checkRd6() {
   let html = "";
   try { html = P.coverHtml(); } catch (e) { return no("rd6", "coverHtml threw " + (e && e.message)); }
   const t = textOf(html);
-  const ok = t.includes("1 reply as in rev 14 (2026-10-15a)") && t.includes("2 replies go out in rev 15 (2026-10-16a)")
-    && /<span class="stamp mono" data-stamp>2026-10-16a<\/span>/.test(html) && !/catalog's archive/.test(t)
-    && /id="prGo" title="rev(?: |&nbsp;|\u00a0)15 \(2026-10-16a\)"/.test(html.split(NB).join(" "));
+  const ok = t.includes("1 reply as in rev 14 (" + ed("2026-10-15a") + ")") && t.includes("2 replies go out in rev 15 (" + ed("2026-10-16a") + ")")
+    && html.split(NB).join(" ").includes('<span class="stamp mono" data-stamp>' + ed("2026-10-16a") + "</span>") && !/catalog's archive/.test(t)
+    && html.split(NB).join(" ").replace(/&nbsp;/g, " ").includes('id="prGo" title="rev 15 (' + ed("2026-10-16a") + ')"');
   if (!ok) return no("rd6", JSON.stringify({ text: t.slice(0, 600) }));
   return true;
 }
@@ -259,7 +262,7 @@ async function checkRd8() {
   const html = home.node("#main").innerHTML;
   const shut = html.slice(html.indexOf('class="cv shut"'), html.indexOf('class="cv shut"') + 1200);
   const team = html.slice(html.indexOf('class="tr"'), html.indexOf('class="tr"') + 600);
-  const lab = /<span class="mono" title="rev(?: |&nbsp;|\u00a0)15 \(2026-10-15a\)">rev(?: |&nbsp;|\u00a0)15<\/span>/;
+  const lab = { test: (h) => h.split(NB).join(" ").replace(/&nbsp;/g, " ").includes('<span class="mono" title="rev 15 (' + ed("2026-10-15a") + ')">rev 15</span>') };
   const ok = html.indexOf('class="cv shut"') >= 0 && lab.test(shut) && html.indexOf('class="tr"') >= 0 && lab.test(team);
   if (!ok) return no("rd8", JSON.stringify({ shut: shut.slice(0, 500), team: team.slice(0, 300) }));
   return true;
@@ -275,7 +278,7 @@ async function checkRd9() {
   P.paintProposalList();
   const row = textOf(home.node("#main").innerHTML);
   const facts = textOf(P.rvFacts({ name: "pier-file.ec", rev: 7, edition: "2026-04-02b", proposes: {} }));
-  const ok = row.includes("rev 7 (2026-04-02b)") && facts.includes("Revision 7 (2026-04-02b)");
+  const ok = row.includes("rev 7 (" + ed("2026-04-02b") + ")") && facts.includes("Revision 7 (" + ed("2026-04-02b") + ")");
   if (!ok) return no("rd9", JSON.stringify({ row: row.slice(0, 300), facts: facts.slice(0, 200) }));
   return true;
 }
@@ -290,8 +293,8 @@ async function checkRd10() {
   P.S.screen = "project"; P.S.section = "audit"; P.S.audit = pack;
   P.paintAudit();
   const html = flat(home.node("#main").innerHTML), text = textOf(html);
-  const seg = new RegExp('data-act="audit-pick" data-e="' + eds[0] + '" tabindex="0" title="rev 1 \\(' + eds[0] + '\\)">rev 1<').test(html);
-  const ok = seg && text.includes("Every reply in rev 2 (" + eds[1] + ")") && text.includes("unchanged since rev 1 (" + eds[0] + ")")
+  const seg = html.includes('data-act="audit-pick" data-e="' + eds[0] + '" tabindex="0" title="rev 1 (' + ed(eds[0]) + ')">rev 1<');
+  const ok = seg && text.includes("Every reply in rev 2 (" + ed(eds[1]) + ")") && text.includes("unchanged since rev 1 (" + ed(eds[0]) + ")")
     && !!pack.cards.find((c) => c.id === lamp && c.sinceRev === 1);
   if (!ok) return no("rd10", JSON.stringify({ seg, text: text.slice(0, 500) }));
   return true;
@@ -324,7 +327,7 @@ async function checkRd12() {
   if (live) { live.state = "written"; P.__get("pdSay")(live); }
   const pane = live ? flat(live.frame.innerHTML) : "";
   if (live) P.__get("pdDrop")();
-  const ok = /revision 15/.test(pane) && pane.indexOf("2026-10") < 0;
+  const ok = /revision 15/i.test(pane) && pane.indexOf("2026-10") < 0;
   if (!ok) return no("rd12", JSON.stringify({ pane: pane.slice(0, 200) }));
   return true;
 }
@@ -347,8 +350,8 @@ async function checkRd13() {
   const arch = flat(home.node("#main").innerHTML);
   /* the tick column comes first; Rev is the first column after it, then the edition, mono inside a cell that may add a note */
   const head = /<tr><th class="tk"><\/th><th>Rev<\/th><th>Revision<\/th>/.test(arch);
-  const first = /data-e="2026-10-15a" tabindex="0">(?:<!--[^>]*-->)?<td class="tk">(?:(?!<\/?td\b)[\s\S])*<\/td><td class="mono">rev 15<\/td><td><span class="mono">2026-10-15a<\/span>/.test(arch);
-  const ok = settings.includes("Last published rev 15 (2026-10-15a)") && head && first;
+  const first = new RegExp('data-e="2026-10-15a" tabindex="0">(?:<!--[^>]*-->)?<td class="tk">(?:(?!<\\/?td\\b)[\\s\\S])*<\\/td><td class="mono">rev 15<\\/td><td><span class="mono">' + ed("2026-10-15a") + "<\\/span>").test(arch);
+  const ok = settings.includes("Last published rev 15 (" + ed("2026-10-15a") + ")") && head && first;
   if (!ok) return no("rd13", JSON.stringify({ settings: settings.slice(settings.indexOf("Last published"), settings.indexOf("Last published") + 60), head, first }));
   return true;
 }
@@ -358,7 +361,7 @@ const CHECKS = { rd1: checkRd1, rd2: checkRd2, rd3: checkRd3, rd4: checkRd4, rd5
 
 /* Each plant puts one old naming back. */
 const PLANTS = [
-  ["rd1", "ui/app.js", "const revText = (rev, dated) => String(rev) + (dated ? \" (\" + dated + \")\" : \"\");", "const revText = (rev, dated) => String(rev);"],
+  ["rd1", "ui/app.js", "const revText = (rev, dated) => String(rev) + (dated ? \" (\" + edDay(dated) + \")\" : \"\");", "const revText = (rev, dated) => String(rev);"],
   ["rd2", "ui/app.js", "if (u.kind === \"edition\") return hasRev(u.rev) ?", "if (u.kind === \"edition\") return false ?"],
   ["rd2", "src/catalog-use.mjs", "\"unread\", \"refused\", \"lapsed\", \"unopened\", \"why\", \"rev\", \"dated\"];", "\"unread\", \"refused\", \"lapsed\", \"unopened\", \"why\"];"],
   ["rd3", "ui/app.js", "<i></i>' + (hasRev(r.rev) ?", "<i></i>' + (false ?"],

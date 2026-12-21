@@ -145,7 +145,7 @@ const require = createRequire(import.meta.url);
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 /* RETIRED (B1b, the key screens go): five checks with plants and without, 2r, 904c, 904d, 904e and 19e, so 229 - 5 = 224 and 271 - 5 = 266. */
 /* RETIRED with the hand-carried link: 18h (the screen's read letting in a request that proved an invitation), so 224 - 1. */
-const EXPECTED = PLANTS_OFF ? 216 - 6 + 5 + 9 + 5 + 1 + 4 - 5 - 1 + 1 + 1 + 1 + 1 : 245 - 6 + 8 + 9 + 5 + 5 + 4 + 2 + 4 - 5 - 1 + 1 + 1 + 1 + 1; /* and 23h, Reset letting go, and 23i, a shared folder unmarked */ /* and 2l3 */ /* and 24t to 24x, a hold taken anew */ /* and 14g, the tray host's question */ /* and four of the review count's (2l2, 12j, 12k, 12l) */ /* two of main's (5b, and with plants 5c: N14, showOverwriteConfirmation) and two of this branch's (17d, and with plants 17q); 212 and 241, less 2o and 2p (the code door, P2), 2c (the chosen folder), 2m, 2n, 19a1, 19c, 19i and 19j (studio:team-sealed and the key the first publish made, 2026-11-26), and 12i and 12j added; and 25a to 25i, with plants 25j's five (Point to this catalog's folder) */
+const EXPECTED = PLANTS_OFF ? 216 - 6 + 5 + 9 + 5 + 1 + 4 - 5 - 1 + 1 + 1 + 1 + 1 + 6 : 245 - 6 + 8 + 9 + 5 + 5 + 4 + 2 + 4 - 5 - 1 + 1 + 1 + 1 + 1 + 6; /* and 26a to 26f, a kept catalog */ /* and 23h, Reset letting go, and 23i, a shared folder unmarked */ /* and 2l3 */ /* and 24t to 24x, a hold taken anew */ /* and 14g, the tray host's question */ /* and four of the review count's (2l2, 12j, 12k, 12l) */ /* two of main's (5b, and with plants 5c: N14, showOverwriteConfirmation) and two of this branch's (17d, and with plants 17q); 212 and 241, less 2o and 2p (the code door, P2), 2c (the chosen folder), 2m, 2n, 19a1, 19c, 19i and 19j (studio:team-sealed and the key the first publish made, 2026-11-26), and 12i and 12j added; and 25a to 25i, with plants 25j's five (Point to this catalog's folder) */
 let LR_PROBE = null; /* 21b probe of the refused licence file name, kept for 22h10 */
 const REG_TOOL = "C:\\Windows\\System32\\reg.exe";
 const REG_KEY = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings";
@@ -5069,6 +5069,84 @@ async function main() {
       await planted("shell/main.js", "point-show-spelling", "    ;", (r) => !r.showAfter, "25p", (tag, o) => scene2(tag, Object.assign({ viaLink: true }, o)));
       await planted("shell/main.js", "point-drop-removed", "  ; /* plant:point-drop-removed */", (r) => !r.removed, "25o", scene2);
     }
+  }
+
+  /* ---- 26. A CATALOG KEPT FROM A MOVE, PERHAPS ITS ONLY COPY, IS NEVER DELETED OUTRIGHT -----------
+     The Recycle Bin is the stand-in's rename into scratch; every removal the shell asks of the disk is recorded. */
+  {
+    const MOVE = "6a".repeat(16), HERE_TEAM = "t-" + "3c".repeat(8), BYTES = "the only copy of a catalog", DAY = 86400000;
+    /* One start with a kept catalog whose line is `age` days old, `act` done, and what is left of each. */
+    const kept = async (name, act, o) => {
+      const x = Object.assign({ age: 0, teams: [HERE_TEAM] }, o), ud = path.join(SCRATCH, name), dir = path.join(ud, "handup-kept", MOVE), file = path.join(dir, "Quay notes.ec");
+      const book = path.join(ud, "moves.json"), seen = Date.now() - x.age * DAY;
+      fs.mkdirSync(dir, { recursive: true });
+      const bytes = x.bytes || BYTES;
+      fs.writeFileSync(file, bytes);
+      fs.writeFileSync(book, x.book || JSON.stringify({ [MOVE]: { kind: "in", team: "t-" + "2b".repeat(8), into: HERE_TEAM, name: "Quay team", to: "", total: 1, taken: 1, at: seen, seen, persons: [], whole: true, handUp: seen,
+        handTold: true, hand: { rev: 5, desk: "k-0", dir: "d", sums: { draft: "a", project: "b" }, closed: true, newer: { rev: 6, here: 5, file, at: seen } } } }));
+      fs.writeFileSync(path.join(ud, "teams.json"), JSON.stringify({ format: 1, kind: "etiuda-studio-teams", teams: Object.fromEntries(x.teams.map((t) => [t, { keys: {} }])) }));
+      const s = await loadShell(name, x.shell), removed = [], was = {};
+      for (const n of ["rmSync", "unlinkSync"]) { was[n] = fs[n]; fs[n] = (p, ...a) => { removed.push(path.resolve(String(p))); return was[n](p, ...a); }; }
+      let said = null;
+      try { said = await act(s, file); } finally { Object.assign(fs, was); s.done(); }
+      let line = null;
+      try { line = JSON.parse(fs.readFileSync(book, "utf8"))[MOVE].hand.newer || null; } catch { line = null; }
+      const ours = s.trashed.filter((p) => p.indexOf(path.join(ud, "handup-kept")) === 0);
+      return { said, file: fs.existsSync(file) && fs.readFileSync(file, "utf8") === bytes, line: !!line, binned: ours.length === 1 && path.resolve(ours[0]) === path.resolve(file)
+        && s.held.some((p) => { try { return fs.readFileSync(p, "utf8") === BYTES; } catch { return false; } }), asked: ours.length, removed: removed.filter((p) => p.indexOf(path.join(ud, "handup-kept")) === 0) };
+    };
+    const press = (s) => s.ask("studio:move-dismiss", MOVE), look = (s) => s.mod.teamWatch("");
+    const a = await kept("kept-press", press);
+    check(a.binned && !a.file && !a.line && a.removed.length === 0 && a.said && a.said.ok === true,
+      "26a Delete this copy sends the kept catalog to the Recycle Bin under its own name, removes nothing outright, and only then takes the line off: " + JSON.stringify(a));
+    const b = await kept("kept-refused", press, { shell: { trashReject: true } }), c = await kept("kept-stayed", press, { shell: { trashStay: true } });
+    check([b, c].every((r) => r.asked === 1 && r.file && r.line && r.removed.length === 0 && r.said && r.said.said && r.said.said.frame === "{NAME} could not be moved to the Recycle Bin, so it stays where it is." && r.said.said.vars.NAME === "Quay notes.ec"),
+      "26b where Windows refuses, or answers and leaves the file there, the catalog and its line both stay and the refusal is said: " + JSON.stringify({ b, c }));
+    const d = await kept("kept-week", look, { age: 8 }), e = await kept("kept-year", look, { age: 400 }), unread = await kept("kept-unread", look, { book: "{ not a book" });
+    check([d, e].every((r) => r.file && r.line && r.asked === 0 && r.removed.length === 0) && unread.file && unread.asked === 0 && unread.removed.length === 0,
+      "26c the watch's pass a week later, or a year, leaves a catalog still kept and its line, and leaves it too where the book does not read: " + JSON.stringify({ d, e, unread }));
+    const n = await kept("kept-no-move", look, { book: "{}" }), g = await kept("kept-no-move-refused", look, { book: "{}", shell: { trashReject: true } });
+    check(n.binned && !n.file && n.removed.length === 0 && g.asked === 1 && g.file && g.removed.length === 0,
+      "26d a kept catalog with no line in the book goes to the Recycle Bin and never outright, and stays where Windows refuses: " + JSON.stringify({ n, g }));
+    const land = async (s) => { const r = await s.ask("studio:move-copy", MOVE); return s.ask("studio:v1-land", r.file, "").catch((err) => ({ error: String(err) })); };
+    const h = await kept("kept-landed", land), i = await kept("kept-not-landed", land, { shell: { thread: (verb) => (verb === "upgradeLand" ? Promise.reject(new Error("not landed")) : Promise.resolve({ verb })) } });
+    check(!h.file && !h.line && h.asked === 0 && i.file && i.line && i.asked === 0 && i.removed.length === 0,
+      "26e a kept catalog added as a separate catalog goes with its line once it has landed, and both stay where it did not land: " + JSON.stringify({ h, i }));
+    /* Its team ended with the copy waiting: the real landing, on the stand-in thread, beside a catalog of the same name. `modes` is how each pass's
+       landing goes: "ok", "refused" before anything is written, or "lost", landed with its answer never heard. */
+    const Engine = await import("../src/engine.mjs"), F = await Engine.format();
+    const doc = { format: 2, kind: "etiuda-catalog", id: "quay-notes", rev: 6, name: "Quay notes", date: "2026-11-30", langs: [{ code: "en", label: "English" }], tags: [{ id: "t-lanterns", kind: "shelf", label: { en: "Lanterns" } }],
+      cards: [{ id: "c-lantern-shift", shelf: "t-lanterns", bodyShape: "plain", title: { en: "Lantern shift" }, body: { en: "The lantern is lit at dusk." } }] };
+    doc.hash = F.contentHash(doc);
+    const ended = async (tag, modes) => {
+      const root = path.join(SCRATCH, tag + "-catalogs"), mine = path.join(root, "Quay notes"), passes = [];
+      fs.mkdirSync(root, { recursive: true });
+      await Studio.newProject(root, "Quay notes", [{ code: "en", label: "English" }]);
+      const own = fs.readFileSync(path.join(mine, "project.json"), "utf8");
+      let mode = "ok";
+      const thread = async (verb, ...a) => {
+        if (verb !== "landKept") return { verb };
+        if (mode === "refused") throw new Error("not landed");
+        const got = await Studio.landKept(...a);
+        if (mode === "lost") throw new Error("the answer was lost");
+        return got;
+      };
+      const r = await kept(tag, async (s, file) => {
+        for (mode of modes) {
+          await look(s);
+          passes.push({ others: Studio.listProjects(root).projects.filter((p) => p.dir !== mine).length, file: fs.existsSync(file), line: !!JSON.parse(fs.readFileSync(path.join(SCRATCH, tag, "moves.json"), "utf8"))[MOVE].hand.newer });
+        }
+        return { windows: s.windows.length, asked: s.boxes.length + s.dialogs.length + s.opened.length, opens: s.calls.filter((c) => c[0] === "openProject").length };
+      }, { teams: [], bytes: JSON.stringify(doc), shell: { thread, env: { STUDIO_PROJECTS: root } } });
+      const landed = Studio.listProjects(root).projects.filter((p) => p.dir !== mine);
+      return Object.assign(r, { passes, stray: fs.readdirSync(root).filter((x) => x.startsWith(".")).length, own: fs.readFileSync(path.join(mine, "project.json"), "utf8") === own, landed: landed.map((p) => ({ name: path.basename(p.dir), rev: p.rev, cards: p.counts.cards, ownId: p.id !== "quay-notes" })) });
+    };
+    const whole = (r) => r.landed.length === 1 && r.landed[0].name === "Quay notes 2" && r.landed[0].rev === 0 && r.landed[0].cards === 1 && r.landed[0].ownId && r.asked === 0 && !r.file && !r.line && r.stray === 0 && r.own
+      && r.said.windows === 1 && r.said.asked === 0 && r.said.opens === 0;
+    const o1 = await ended("kept-ended", ["ok", "ok"]), o2 = await ended("kept-ended-refused", ["refused", "ok", "ok"]), o3 = await ended("kept-ended-lost", ["lost", "ok"]);
+    const stood = (p, others) => p.others === others && p.file && p.line;
+    check(whole(o1) && whole(o2) && stood(o2.passes[0], 0) && o2.passes[1].others === 1 && whole(o3) && stood(o3.passes[0], 1),
+      "26f a team ended with a kept catalog waiting leaves it in the Library as one catalog of its own, beside one of the same name, with nothing in the Recycle Bin and nothing opened; a landing that fails leaves the line and the file, and the next pass leaves exactly one, also where the first had landed and could not say so: " + JSON.stringify({ o1, o2, o3 }));
   }
 
   dropScratch(SCRATCH, "tests/shell-guards.mjs");

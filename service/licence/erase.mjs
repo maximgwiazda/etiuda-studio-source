@@ -13,7 +13,7 @@
  * the owner's mark on another's name; their place as a co-administrator, a pending one for their address, their administrator's proofs and any
  * move of ownership naming them (a co-administrator they added staying, its adder 'erased'), and a line telling of an ownership taken, to them or by them; their Studio keys' doors, proofs, ended member keys and bindings; their desks' places, their seats, their
  * staying choices (seat_stays: who stays when seats in force fall below the seated, the review's D5 of 2026-11-22), their
- * removal stamps and their held desks; the administrative acts that touched them (admin_acts), and their name on those they took; a team of theirs that still has members kept by its relay team alone (teams_left), its name with it while anyone is on it (NAMES_LEFT), and their name on a move order (move_orders, move_desks), what an order nobody took kept of them (move_kept) and such an order's end (move_ended); their seat's departures for a licence of their own (departures); their Studio keys on an Entra licence (entra_keys) and their desks and their bound Studio keys named as freed (freed_desks, public keys alone); their ownership of a licence, the licence staying live and counted with no owner until the
+ * removal stamps and their held desks; the administrative acts that touched them (admin_acts), and their name on those they took; a team of theirs that still has members kept by its relay team alone (teams_left), its name with it while anyone is on it (NAMES_LEFT), and their name on a move order (move_orders, move_desks), what an order nobody took kept of them (move_kept) and such an order's end (move_ended); an administrator's orders on them (people_orders), and their name on those they ordered or that keep it; their seat's departures for a licence of their own (departures); their Studio keys on an Entra licence (entra_keys) and their desks and their bound Studio keys named as freed (freed_desks, public keys alone); their ownership of a licence, the licence staying live and counted with no owner until the
  * vendor names one; a payment binding of theirs that never paid, and the name typed on one that pays; their name on a held payment's
  * notice; their asks and every invitation to
  * their address (the one act); and their own row last, since the hand script finds the person
@@ -161,6 +161,10 @@ function eraseStatements(o) {
     /* An act that named their address (an invitation or a naming, keyed as invites keep it) goes by the keyed address the route hands; the hand
        script has none, and such a row then holds a keyed hash alone until its licence's rows go. */
     statement(q => "DELETE FROM admin_acts WHERE " + (o.addressKey ? "what = " + q(o.addressKey) : "0")), /* plant:erase-acts-address */
+    /* An administrator's orders on them go; one they ordered stays for the people it names, its asker blanked, and so are they in what a withdrawal
+       would put back. */
+    statement(q => "DELETE FROM people_orders WHERE person = " + P(q)),
+    statement(q => "UPDATE people_orders SET by = CASE by WHEN " + P(q) + " THEN 'erased' ELSE by END, was = replace(was, " + P(q) + ", 'erased') WHERE by = " + P(q) + " OR instr(was, " + P(q) + ") > 0"),
     statement(q => "DELETE FROM removals WHERE person = " + P(q)),
     statement(q => "DELETE FROM person_desks WHERE person = " + P(q)),
     statement(q => "UPDATE licences SET owner = NULL WHERE owner = " + P(q)), /* plant:erase-owner */
