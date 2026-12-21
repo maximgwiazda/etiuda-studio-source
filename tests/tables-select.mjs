@@ -47,7 +47,7 @@
  *       takes the rows shown, Esc lets go; a search keeps the selection, the bar counts what it hides, and Show lists exactly the selection
  *   ts17 one row measure for every list, read from Settings' Density: at Comfortable and at Compact a row of Replies, Scenarios,
  *       Categories and the Catalogs list stands at the measure, and so does a row of every other list (a table row, the computers,
- *       seats, changes, catalogs-on-a-team, quick-facts, variables, found-people, team-people and maintenance lists, each with and
+ *       changes, catalogs-on-a-team, quick-facts, variables, team-people and maintenance lists, each with and
  *       without a button); a row whose content needs two lines grows, its padding and least height the shared ones
  *
  * TABLES_SELECT_ONLY=<leg> runs one leg. TABLES_SELECT_SHOTS=<folder> writes shots of the scenes in both themes and languages;
@@ -891,15 +891,12 @@ try {
       "table + full button": (x) => "<table><tr><td>" + x + "</td><td>" + big + "</td></tr></table>",
       computers: (x) => '<div class="ac-g c4">' + x + "<span>b</span><span>c</span><span>d</span></div>",
       "computers + button": (x) => '<div class="ac-g c4">' + x + "<span>b</span><span>c</span>" + btn + "</div>",
-      seats: (x) => '<div class="sg">' + x + "<span>b</span><span>c</span><span>d</span></div>",
-      "seats + button": (x) => '<div class="sg">' + x + "<span>b</span><span>c</span>" + big + "</div>",
       changes: (x) => '<div class="pwc-chg"><b>' + x + "</b><span>b</span><span>c</span><span>d</span><span>e</span></div>",
       "changes + button": (x) => '<div class="pwc-chg"><b>' + x + "</b><span>b</span><span>c</span><span>d</span>" + big + "</div>",
       "catalogs on a team": (x) => '<div class="clines"><div class="cline"><span></span>' + x + "<span>c</span></div></div>",
       "catalogs on a team + button": (x) => '<div class="clines"><div class="cline"><span></span>' + x + big + "</div></div>",
       "quick facts": (x) => '<ul class="fg-list"><li>' + x + "<span>b</span><span>c</span></li></ul>",
       variables: (x) => '<div class="vr-list"><a class="vr-li">' + x + "</a></div>",
-      "found people": (x) => '<ul class="adm-found"><li>' + x + "</li></ul>",
       "team people": (x) => '<div class="wrow">' + x + "</div>",
       maintenance: (x) => '<div class="mt-row"><span class="k">' + x + "</span><span>b</span></div>",
       "maintenance + button": (x) => '<div class="mt-row mt-act"><span class="k">' + x + "</span>" + big + "</div>",
@@ -924,7 +921,7 @@ try {
         main.appendChild(host);
         const tall = (el) => Math.round(el.getBoundingClientRect().height * 10) / 10;
         for (const k of Object.keys(html)) {
-          const make = (h) => { host.innerHTML = h; return host.querySelector("tr, .ac-g, .sg, .pwc-chg, .cline, .fg-list li, .vr-li, .adm-found li, .wrow, .mt-row"); };
+          const make = (h) => { host.innerHTML = h; return host.querySelector("tr, .ac-g, .pwc-chg, .cline, .fg-list li, .vr-li, .wrow, .mt-row"); };
           const a = make(html[k].one), h1 = a ? tall(a) : 0;
           const b = make(html[k].two), h2 = b ? tall(b) : 0, cell = b && b.tagName === "TR" ? b.querySelector("td") : b;
           out[k] = { one: h1, two: h2, padTwo: cell ? parseFloat(getComputedStyle(cell).paddingTop) : -1 };

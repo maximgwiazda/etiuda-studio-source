@@ -40,7 +40,7 @@
  *   df19 en: the status text holds "{CATALOG} · Studio's own error stops publishing" with Copy the details, which copies the same
  *        details and reads "Details copied" a moment at the same place and size, then its own label again
  *   df23 en: the copy moves nothing: the window and its three buttons stand where they stood before it
- *   df21 en: the fault lifted, the status text's line stays until a publish goes through, and goes once it has
+ *   df21 en: the fault lifted, the status text's line stays until a publish goes through and its window is closed, and is gone then
  *   df22 Studio's own edits through the page's acts (a category and a scenario renamed and deleted, a category a reply's role uses
  *        renamed, a variable a reply's text uses made, renamed and deleted, a reply retired) leave the engine's lint with no line
  *        of the file's frame, damage or Studio's own
@@ -508,19 +508,20 @@ async function faults(browser, root) {
     + " reads \"Details copied\" a moment at the same place and size, then its own label again",
     { status: z.status, acts: z.statusAct, copies: clip2.length, now: z2.status, later: z3.status, box: [z.statusBox, z2.statusBox] });
 
-  /* df21: the fault lifted; the line stays until a publish goes through */
+  /* df21: the fault lifted; the line stays until a publish goes through and its window is closed */
   plantedFor = null;
   await press(page, "#discPublish");
   const w = await look(page);
   await page.evaluate(() => { window.__publishOk = true; });
   await press(page, '#dlg [data-act="do-publish"]');
-  /* The landing draws before it records the edition; the line is read once the press has landed or the wait runs out. */
-  await until(page, () => !document.querySelector("#scrim") || document.querySelector("#scrim").hidden, "the publish to land").catch(() => null);
+  /* The window stays open over the landed publish until Close, the one press that ends it here, and the line is read after it. */
+  const up = (await look(page)).shown, closed = await press(page, '#dlg [data-act="cover-close"]');
+  await until(page, () => !document.querySelector("#scrim") || document.querySelector("#scrim").hidden, "the publish window to close").catch(() => null);
   await idle(page);
   const w2 = await look(page);
-  check(w.shown && w.publishes && w.status === c.name + FAULT.en.line + " [" + FAULT.en.b[0] + "]" && w2.published === 1 && w2.status === "",
-    "df21 en: the fault lifted, the status text's line stays until a publish goes through, and goes once it has",
-    { window: w.publishes, before: w.status, published: w2.published, after: w2.status, w2: process.env.STUDIO_DAMAGED_DEBUG ? w2 : null });
+  check(w.shown && w.publishes && up && closed && !w2.shown && w.status === c.name + FAULT.en.line + " [" + FAULT.en.b[0] + "]" && w2.published === 1 && w2.status === "",
+    "df21 en: the fault lifted, the status text's line stays until a publish goes through and its window is closed, and is gone then",
+    { window: w.publishes, up, closed, shown: w2.shown, before: w.status, published: w2.published, after: w2.status, w2: process.env.STUDIO_DAMAGED_DEBUG ? w2 : null });
   await page.close();
 
   /* df20: the same in Polish */

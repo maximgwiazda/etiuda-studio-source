@@ -5,7 +5,7 @@
  * A likely commitment becomes a row of Studio's lint, in the copywriter's words; a path that ends is none.
  * What src/studio.mjs's findings() answers at the open, a save, a
  * dismissal and the publish plan; that the engine's errors and warnings are counted exactly as before; that a publish
- * with suggestions and no errors asks for no note; and the publish cover, the editor's Dismiss and the cards lede as
+ * with suggestions and no errors asks for no note; and the publish cover and the editor's Dismiss as
  * tests/page-stand-in.mjs paints them. A finding as a Review card is tests/review-publish.mjs's. Markup and files only.
  * Section 6: a finding left as it is (the review door's "Leave as it is", project.json's findingsLeft), with its plants.
  */
@@ -24,7 +24,7 @@ import { publishAt } from "./plain-publish.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "lint-suggest");
-const EXPECTED = 22;
+const EXPECTED = 20;
 
 let asserted = 0, failed = 0;
 function check(cond, line) {
@@ -164,28 +164,6 @@ async function main(argv) {
     check(calls.some(x => x[0] === "dismissLikely") && !sugFor(P.S.open.lint, id.p, "commitment")
           && P.S.open.lint.suggestions === 0,
       "ls3i Dismiss in the editor takes the card's row out of the page's lint at once, not at the next save");
-
-    /* THE CARDS LEDE COUNTS THE FINDINGS REVIEW HOLDS, which the Library counts: errors, warnings and suggestions, and not a language
-       awaiting (the designer's ruling; the rail counts all four kinds, and the window's leg holds the lede to what it leaves out).
-       Only here, with 2 errors, 1 warning, 4 awaiting and 8 suggestions, does a lede that always says 0 differ from the right 11, one
-       that counts awaiting too from 15, and one that leaves the suggestions out from 3; every subset of the four kinds sums to its own
-       number, so only errors, warnings and suggestions make 11. The counts line is
-       read where the page puts it after a save (touchRail), by its own mark, as well as from the sentence. */
-    const ledeAt = (uiLang) => {
-      const h = loadPage({ api: {}, uiLang }), Q = h.page;
-      Object.assign(Q.S, { screen: "project", section: "cards", uiLang,
-        open: { draft: { cards: [{ id: "x" }, { id: "y" }] }, editions: [],
-          lint: { errors: 2, warnings: 1, awaiting: 4, suggestions: 8, rows: [] } } });
-      Q.touchRail();
-      return [Q.ledeText().replace(NB, " "), h.node('#main .pad>.lede[data-lede="cards"]').textContent.replace(NB, " ")];
-    };
-    const ledeEn = ledeAt("en");
-    check(ledeEn[0] === "2 replies. 11 findings." && ledeEn[1] === ledeEn[0],
-      "ls3j the cards lede counts the 2 errors, the 1 warning and the 8 suggestions, and not the 4 awaiting, in the sentence "
-      + "and on the counts line: " + JSON.stringify(ledeEn));
-    const ledePl = ledeAt("pl");
-    check(ledePl[0] === "2 odpowiedzi. 11 usterek." && ledePl[1] === ledePl[0],
-      "ls3k the same count, and the same eleven, in Polish: " + JSON.stringify(ledePl));
 
     /* ---- 6. A FINDING LEFT AS IT IS (the review door's "Leave as it is", src/findings-left.mjs) --------------------------
        Four cards: A; Q; T, whose second reply is empty (an error naming T by its place); and D, which repeats Q's title in

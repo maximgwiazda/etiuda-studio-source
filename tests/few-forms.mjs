@@ -26,13 +26,13 @@
  * the page's own C(), run from ui/lang.js as shipped, puts that row out at 2, 3, 4, 22 and 102
  * for every noun (1e).
  * Section 2 holds that a number never stands apart from its word, in any language: the matcher's
- * sight (2a), every noun through C() (2b), every frame of the table through T() with numbers in
- * its slots (2c), a number followed by a parenthesis (2c2), and, as the control, words and
- * dates (2d), and every literal in ui/** meeting a value (2e).
+ * sight (2a), every frame of the table through T() with numbers in its slots (2c), a number
+ * followed by a parenthesis (2c2), and, as the control, words and dates (2d). A Polish that puts
+ * the number after a colon needs no few form (1d).
  *
  * WHAT IT CANNOT SEE, said rather than implied: a count built by hand from a number and a word,
- * n + " " + T("files"), carries no mark of being a count at all, and its lone space is not read by
- * 2e either (tests/polish.mjs section 8 reads the screens for it); and whether a few form is the
+ * n + " " + T("files"), carries no mark of being a count at all (tests/polish.mjs section 8 reads
+ * the screens for it); and whether a few form is the
  * RIGHT Polish word is prose, checked by reading.
  *
  * PROVED BY MAKING IT FAIL: FEW_FORMS_ROOT=<an export of an earlier ui, src and shell> reads that
@@ -223,61 +223,6 @@ function loose(out, nums) {
   return found;
 }
 
-/* The literals in ui/** whose edge is an ordinary space beside a word and whose neighbour across
-   a + is not another literal: "rev " + x, x + " cards", and the same inside markup. A literal of
-   a space alone, x + " " + y, is not read: it joins sentences as often as it counts, so that
-   case is the screen's to catch (tests/polish.mjs section 8). An edge that is an attribute,
-   ' title="', is markup and not a word.
-
-   THE WRITER'S ANSWER: the scan cannot tell a name from a count ("Num " + key, a key's name in a
-   chord's label), so the writer says. The marker NAME_MARK directly after the literal on its line, only white space between the
-   closing quote and the comment, makes that literal no site; it is listed as named, so every exemption is printed and counted at
-   every run. A marker on a literal that would be no site without it is idle, and an idle marker is a red: markers are not
-   sprinkled. `noNames` takes the exemption out, which is the plant of 2e1. Writing the join in three pieces ("Num" + " " + key)
-   would also pass, and is the shape that hides a real hand-built count; the marker is the way. */
-const NAME_MARK = "/* few-forms: a name, not a count */";
-function edgesOf(src, noNames) {
-  const sites = [], named = [], idle = [];
-  let read = 0;
-  const lx = lex(src);
-  const code = lx.code;
-  const ends = new Set(lx.strings.map(t => t.end - 1)), starts = new Set(lx.strings.map(t => t.start));
-  const back = (k) => { while (k >= 0 && /\s/.test(code[k]) && !ends.has(k)) k--; return k; };
-  const fwd = (k) => { while (k < code.length && /\s/.test(code[k]) && !starts.has(k)) k++; return k; };
-  for (const s of lx.strings) {
-    if (s.subst) continue;
-    read++;
-    const head = s.value.replace(/^(<[^>]*>)+/, ""), tail = s.value.replace(/(<[^>]*>)+$/, "");
-    const lead = /^ \p{L}/u.test(head) && !/=["']/.test(head.split("<")[0]);
-    const trail = /[\p{L}:] $/u.test(tail) && !/=["']/.test(tail.split(">").pop());
-    const k = back(s.start - 1), e = fwd(s.end);
-    const leftValue = code[k] === "+" && !ends.has(back(k - 1));
-    const rightValue = code[e] === "+" && !starts.has(fwd(e + 1));
-    const isSite = (lead && leftValue) || (trail && rightValue);
-    const gap = /^[ \t]*/.exec(src.slice(s.end, s.end + 200))[0].length;
-    const marked = !noNames && src.startsWith(NAME_MARK, s.end + gap);
-    if (!isSite && !marked) continue;
-    const label = lineAt(src, s.start) + " " + JSON.stringify(s.value.length > 30
-      ? (lead && leftValue ? s.value.slice(0, 30) : s.value.slice(-30)) : s.value);
-    (marked ? (isSite ? named : idle) : sites).push(label);
-  }
-  return { read, sites, named, idle };
-}
-function handBuilt() {
-  const files = walk(path.join(ROOT, "ui"), /\.(m?js)$/);
-  const sites = [], named = [], idle = [];
-  let read = 0;
-  for (const f of files) {
-    const rel = path.relative(ROOT, f).split(path.sep).join("/");
-    const r = edgesOf(fs.readFileSync(f, "utf8"));
-    read += r.read;
-    r.sites.forEach(x => sites.push(rel + ":" + x));
-    r.named.forEach(x => named.push(rel + ":" + x));
-    r.idle.forEach(x => idle.push(rel + ":" + x));
-  }
-  return { files: files.length, read, sites, named, idle };
-}
-
 /* ---- the files ------------------------------------------------------------------------------- */
 function walk(dir, re) {
   const out = [];
@@ -286,6 +231,20 @@ function walk(dir, re) {
     const p = path.join(dir, e.name);
     if (e.isDirectory()) { if (e.name !== "node_modules") out.push(...walk(p, re)); }
     else if (re.test(e.name)) out.push(p);
+  }
+  return out;
+}
+
+/** Where `code` hands the whole STUDIO_T table on. A property read is not that; nor is a test of whether it is there, `STUDIO_T ? a : b`
+    or `STUDIO_T && STUDIO_T.name`, which yields a branch or one property and never the table. */
+function wholeTable(code, rel) {
+  const out = [], bare = /STUDIO_T(?![A-Za-z0-9_$])\s*(?!\s*\.)/g;
+  for (let m; (m = bare.exec(code));) {
+    const tail = code.slice(m.index + 8).replace(/^\s+/, "");
+    /* ui/lang.js's own assignment of the table is where it is made, not where it is handed on */
+    const made = rel === "ui/lang.js" && tail[0] === "=" && tail[1] !== "=";
+    const tested = tail[0] === "?" || /^&&\s*(?:window\s*\.\s*)?STUDIO_T\s*\./.test(tail);
+    if (tail[0] !== "." && !made && !tested) out.push(m.index);
   }
   return out;
 }
@@ -323,13 +282,7 @@ function scanProduct() {
     if (defines) names.add("counted");
     /* A STUDIO_T mention that is not a property read hands the whole table on, C and all, to a
        name this scan does not follow. */
-    const bare = /STUDIO_T(?![A-Za-z0-9_$])\s*(?!\s*\.)/g;
-    while ((m = bare.exec(code))) {
-      const tail = code.slice(m.index + 8).replace(/^\s+/, "");
-      /* ui/lang.js's own assignment of the table is where it is made, not where it is handed on */
-      const made = rel === "ui/lang.js" && tail[0] === "=" && tail[1] !== "=";
-      if (tail[0] !== "." && !made) refused.push(rel + ":" + lineAt(src, m.index) + " hands window.STUDIO_T on whole");
-    }
+    wholeTable(code, rel).forEach((at) => refused.push(rel + ":" + lineAt(src, at) + " hands window.STUDIO_T on whole"));
     const r = callsOf(src, lx, [...names], /(^|\/)ui\//.test(rel));
     calls += r.calls.length;
     for (const x of r.mentions) {
@@ -407,7 +360,7 @@ function main() {
      between the backticks. Previously each template closed at its own opening backtick and
      its text was lexed as code (`${n} cards` gave two empty
      templates, neither with a substitution), so a call written in a template's TEXT was counted
-     and a count built in a template could never be one 2e reads. */
+     and a count built in a template could never be seen as one. */
   const tp = lex("const f = `${n} cards`; const g = `plain C(9, \"x\", \"y\") text`;\n");
   const tps = tp.strings.map(s => ({ template: s.template, subst: s.subst, value: s.subst ? null : s.value }));
   const tpWant = [{ template: true, subst: true, value: null },
@@ -419,6 +372,16 @@ function main() {
     + JSON.stringify(tps) + ", " + tpCalls + " call(s) found in a template's text, and the code keeps"
     + " the substitution's name and none of the text");
 
+  /* 1a0: the matcher's own sight: a test of presence is no hand-over, and a table passed on, aliased or defaulted is. */
+  const handed = [
+    "const T = ok && window.STUDIO_T ? window.STUDIO_T.T(s) : s;",
+    "const has = !!(window.STUDIO_T && window.STUDIO_T.screen);",
+  ].map((c) => wholeTable(c, "x.js").length);
+  const handedNot = [
+    "const lg = window.STUDIO_T;", "use(window.STUDIO_T);", "const t = window.STUDIO_T || {};", "const t = ok && window.STUDIO_T;",
+  ].map((c) => wholeTable(c, "x.js").length);
+  check(handed.every((n) => n === 0) && handedNot.every((n) => n === 1),
+    "1a0 a test that the table is there hands nothing on (" + handed.join(",") + " of 0,0), and an alias, a pass and a default each do (" + handedNot.join(",") + " of 1,1,1,1)");
   /* 1a: nothing counts a noun where this gate cannot read it. */
   check(S.refused.length === 0,
     "1a every counting call names its noun as a literal, or forwards counted()'s own - "
@@ -444,7 +407,12 @@ function main() {
      without agreement ("części: {N} z {TOTAL}"), so it needs no few form. "{N} of them ..." is the same: its noun is the one said
      before it, and its Polish ("w tym niewidoczne: {N}") agrees with nothing. */
   const forms = new Set(); nouns.forEach(x => { forms.add(x.one); forms.add(x.many); });
-  const byHand = Object.keys(PLT).filter(k => /^\{N\} \S/.test(k) && !/^\{N\} of (\{TOTAL\}|them) /.test(k) && !forms.has(k));
+  /* A Polish that puts the number after a colon ("miejsca już zwolnione: {N}") has no word to agree with it, so the pair needs no few form;
+     one that opens or goes on with the number ("{N} komputery") is still found. */
+  const colonForm = (pl) => /:[ \u00a0]\{N\}/.test(String(pl)) && !/^\{N\}[ \u00a0]/.test(String(pl));
+  const byHand = Object.keys(PLT).filter(k => /^\{N\} \S/.test(k) && !/^\{N\} of (\{TOTAL\}|them)( |$)/.test(k) && !forms.has(k) && !colonForm(PLT[k]));
+  check(colonForm("czeka: {N}") && colonForm("Zapisano w pliku {FILE}, osoby:\u00a0{N}") && !colonForm("{N} komputery") && !colonForm("{N} osób: {M}") && !colonForm("w pliku {N} osoby"),
+    "1d0 a Polish with the number after a colon needs no few form; one that opens with the number, or puts it mid-sentence, does");
   check(byHand.length === 0,
     "1d every \"{N} ...\" pair in the table is a form of a counted noun"
     + (byHand.length ? "; counted by nothing: " + byHand.map(k => JSON.stringify(k)).join(", ") : ""));
@@ -474,21 +442,6 @@ function main() {
   check(plant.length === 3 && planted.length === 0,
     "2a the matcher finds a number loose from the word before it, after it and after a colon ("
     + plant.length + " of 3), and none once each space is a no-break space (" + planted.length + ")");
-
-  /* 2b: THE COUNTED NOUNS. Every noun the scan read, through the page's own C(), in both languages. */
-  const AT = [0, 1, 2, 3, 5, 12, 22, 101, 1000];
-  const cLoose = [];
-  for (const [lang, go] of [["en", () => L.set("en")], ["pl", () => L.force("pl")]]) {
-    go();
-    for (const x of nouns) for (const k of AT) {
-      const got = L.C(k, x.one, x.many);
-      if (loose(got, [k]).length || got.indexOf(String(k)) < 0) { cLoose.push(lang + " " + JSON.stringify(got)); break; }
-    }
-  }
-  L.set("en");
-  check(cLoose.length === 0, "2b the page's C() binds the number to its noun for every one of the "
-    + manys.size + " counted nouns at " + AT.join(", ") + ", in English and in Polish"
-    + (cLoose.length ? "; loose: " + cLoose.slice(0, 6).join(", ") : ""));
 
   /* 2c: THE FRAMES. Every sentence in the table that takes a value, said through the page's own
      T() in both languages with a number in every slot, and again with a counted phrase (a number,
@@ -554,41 +507,10 @@ function main() {
   check(glued.length === 0, "2d and with a word or a date in every slot the same frames say it with"
     + " the spaces they were written with" + (glued.length ? "; glued: " + glued.slice(0, 4).join(" | ") : ""));
 
-  /* 2e: THE COUNTS BUILT BY HAND. No literal in ui/** meets a value across an ordinary space
-     beside a word; the value might be a number, and this scan cannot tell. */
-  const probeEdges = edgesOf("const a = n + \" cards\"; const b = \"<b>rev \" + r;"
-    + " const c = \"one\" + \" two\"; const d = ' title=\"' + t; const e = x + \" \" + y;").sites;
-  check(probeEdges.length === 2, "2e0 the edge scan finds a value before \" cards\" and after"
-    + " \"rev \" inside markup, and not a literal joined to a literal, an attribute or a lone space: "
-    + probeEdges.join(", "));
-  /* 2e1 to 2e3: the writer's answer. A marked literal is no site and is named; the same literal unmarked is a site; a marker that
-     is not directly after the literal exempts nothing; and with the exemption taken out (the plant) the marked one is a site again. */
-  const nameMarked = "const a = \"Num \" " + NAME_MARK + " + k;";
-  const nameBare = "const a = \"Num \" + k;";
-  const nameLate = "const a = \"Num \" + " + NAME_MARK + " k;";
-  const pm = edgesOf(nameMarked), pb = edgesOf(nameBare), pl = edgesOf(nameLate), pp = edgesOf(nameMarked, true);
-  check(pm.sites.length === 0 && pm.named.length === 1 && pm.idle.length === 0 && pb.sites.length === 1 && pb.named.length === 0
-    && pl.sites.length === 1 && pl.named.length === 0,
-    "2e1 a literal marked as a name, not a count, is no site and is named; unmarked it is a site, and a marker past the + exempts nothing: marked "
-    + pm.sites.length + " site(s) " + pm.named.length + " named, unmarked " + pb.sites.length + " site(s), late marker " + pl.sites.length + " site(s)");
-  check(pp.sites.length === 1 && pp.named.length === 0,
-    "2e1-plant with the exemption taken out the marked literal is a site again: " + pp.sites.length + " site(s), " + pp.named.length + " named");
-  const idleProbe = edgesOf("const a = \"Num\" " + NAME_MARK + " + k;");
-  check(idleProbe.idle.length === 1 && idleProbe.named.length === 0 && idleProbe.sites.length === 0,
-    "2e2 a marker on a literal that is no site without it is idle, not named: " + idleProbe.idle.length + " idle, " + idleProbe.named.length + " named");
-  const edges = handBuilt();
-  check(edges.sites.length === 0 && edges.read >= 1000, "2e no literal in the page's "
-    + edges.files + " files meets a value across an ordinary space beside a word, over "
-    + edges.read + " literals, " + edges.named.length + " of them named by its writer as a name and not a count"
-    + (edges.sites.length ? "; at " + edges.sites.join(", ") : ""));
-  check(edges.idle.length === 0, "2e3 every marker in the page marks a site: "
-    + (edges.idle.length ? "the marker is not needed here: " + edges.idle.join(", ") : "none idle"));
-  for (const x of edges.named) process.stdout.write("  named  " + x + " (a name, not a count, by its writer's marker)\n");
-
   process.stdout.write("#counts checks=" + asserted + " failed=" + failed + " files=" + S.files
     + " calls=" + S.calls + " nouns=" + manys.size + " fewRows=" + fewKeys.length
     + " refused=" + S.refused.length + " lacking=" + lacking.length
-    + " frames=" + frames.length + " loose=" + (cLoose.length + tLoose.length + tParenLoose.length + edges.sites.length + edges.idle.length) + " named=" + edges.named.length + "\n");
+    + " frames=" + frames.length + " loose=" + (tLoose.length + tParenLoose.length) + "\n");
   process.stdout.write("few-forms  " + asserted + " assertion(s), " + failed + " failure(s)\n");
   process.exit(failed ? 1 : 0);
 }

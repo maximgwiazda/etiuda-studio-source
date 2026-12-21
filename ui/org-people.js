@@ -323,7 +323,7 @@
     const S = { el: null, root: null, scroller: null, inner: null, opts: {}, pool: new Map(), tops: null, topsKey: "", openH: 0, said: "", raf: 0, sb: -1, lastHead: "", lastCols: "", lastBar: "" };
 
     /* declared screen: the words of this list are the Administration tab's */
-    const withScreen = (fn) => { const lg = window.STUDIO_T, was = lg && lg.screen ? lg.screen("admin") : null; try { return fn(); } finally { if (lg && lg.screen && was != null) lg.screen(was); } };
+    const withScreen = (fn) => { const has = !!(window.STUDIO_T && window.STUDIO_T.screen), was = has ? window.STUDIO_T.screen("admin") : null; try { return fn(); } finally { if (has && was != null) window.STUDIO_T.screen(was); } };
 
     /* Replaces a part of the page and puts the focus back on the control that had it, found by what it does. */
     function setHtml(box, html) {

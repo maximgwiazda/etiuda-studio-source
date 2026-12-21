@@ -153,34 +153,34 @@ async function main(argv) {
     await sleep(900);
 
     /* ---- 4. ONE READING OF THE CHECKS, WHICHEVER SAVE WROTE IT LAST ---------------------------
-       What the cards strip says is awaiting, and Review's count of findings, read on the cards section. */
+       What the Replies heading's chip says is missing, and Review's count of findings, read on the Replies page. */
     const railNum = async () => {
       await press('[data-act="section"][data-v="cards"]', 600);
       await settleOn(page, '(window.STUDIO_READY || {}).screen === "cards"', { bound: 30000 });
       return JSON.stringify(await state(`{
-        strip: ((Array.from(document.querySelectorAll("#main .strip")).find((s) => s.querySelector('[data-act="await-filter"]')) || {}).textContent || "").replace(/\\s+/g, " ").trim(),
+        chip: ((document.querySelector('#main [data-act="await-filter"]') || {}).textContent || "").replace(/\\s+/g, " ").trim(),
         review: +((document.querySelector('#rail a[data-v="proposals"] .num') || {}).textContent || 0) }`));
     };
     await press('[data-act="to-projects"]', 700);
     await press('[data-act="open"][data-dir="' + waitDir.replace(/\\/g, "\\\\") + '"]', 900);
     const before = await railNum();
-    check(JSON.parse(before).strip !== "",
-      "4a CONTROL: before any save the cards strip says a language is awaiting: " + before);
+    check(JSON.parse(before).chip !== "",
+      "4a CONTROL: before any save the heading's chip says a text is missing: " + before);
     await press('[data-act="section"][data-v="facts"]', 500);
     await type("#main textarea[data-facts]", "Ondrave plasule.");
     await sleep(900);
     const afterFacts = await railNum();
     check(afterFacts === before,
-      "4b a quick-facts save leaves the strip and Review's count as they were: " + afterFacts);
-    await press('[data-act="section"][data-v="categories"]', 500);
-    /* a category is renamed in its editor, which the first row's pencil opens (the rows hold no field) */
-    await press('#main tr.tag-row[data-list="shelf"] [data-act="tw-open"]', 500);
+      "4b a quick-facts save leaves the chip and Review's count as they were: " + afterFacts);
+    /* a category is renamed in its editor, which its row's pencil in Replies opens, and saved there */
+    await press('#main .reg tr.cat [data-act="tw-open"]', 500);
     await settleOn(page, '!!document.querySelector(\'.edw.ed-front input[data-tw="text"][data-l="en"]\')', { bound: 30000 });
     await type('.edw.ed-front input[data-tw="text"][data-l="en"]', "Greeting, renamed");
-    await sleep(900);
+    await press('.edw.ed-front [data-act="tw-save"]', 900);
     const afterTag = await railNum();
-    check(afterTag === before,
-      "4c and so does a category rename: " + afterTag);
+    const named = JSON.parse(fs.readFileSync(path.join(waitDir, DRAFT_FILE), "utf8")).tags.some((t) => t.label && t.label.en === "Greeting, renamed");
+    check(named && afterTag === before,
+      "4c and so does a category rename, once it is in the draft: " + JSON.stringify({ named, afterTag }));
   } finally {
     await studio.shut();
   }

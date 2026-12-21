@@ -250,7 +250,7 @@ async function main(argv) {
         && lay().mode === "alone" && atLay() === "card 360 190" && modal(),
     "ckw1 a row's pick opens the card's window in the host, Edit card and its title in the head, the editor inside, alone at 1280: "
     + J({ cover: P.S.cover, sel: P.S.sel, mode: lay().mode, at: atLay() }));
-  check(!/class="cols"/.test(main1) && !/id="cardEditor"/.test(main1) && /<div class="pad">/.test(main1),
+  check(!/class="cols"/.test(main1) && !/id="cardEditor"/.test(main1) && /<div class="pad rc">/.test(main1),
     "ckw1b the table is painted without the editor's column: no .cols and no #cardEditor in the work area: "
     + J({ cols: /class="cols"/.test(main1), editor: /id="cardEditor"/.test(main1) }));
 

@@ -190,7 +190,7 @@ try {
     const list = (name) => { const m = new RegExp("const " + name + " = (\\[[^\\]]*\\]);").exec(src); return m ? m[1] : "[]"; };
     const store = { size: 150, theme: "dark" };
     const body = ["const SIZE_STEPS = " + STEPS + ";", "const RESET_WHITELIST = " + list("RESET_WHITELIST") + ";",
-      "let lastResetStore = null;", fnOf(src, "sizeSnap"), fnOf(src, "sizeNow"), afn("resetDefaults"), afn("undoResetDefaults"),
+      "let lastResetStore = null;", fnOf(src, "sizeSnap"), fnOf(src, "sizeNow"), "const holdTabs = () => {};", afn("resetDefaults"), afn("undoResetDefaults"),
       "return { reset: resetDefaults, undo: undoResetDefaults };"].join("\n");
     const made = new Function("readStore", "writeStore", "sizeApplyAll", "refusal", "nativeTheme", "setQuitOnClose", "loginItemTo", "rebuildTrayMenu", "recoveryLang", "prefsNow",
       "loginItemStateNow", "notificationStateNow", body)(

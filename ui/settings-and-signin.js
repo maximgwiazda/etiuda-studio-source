@@ -96,7 +96,7 @@ let doorButtonsWere = false;
     });
   }
   /** Every team's block as plain text, in the page's language, for a message to support. */
-  const techText = () => techTeams().map((t) => { const v = techValues(t); return [teamName(t), T("Server address") + ": " /* few-forms: a name, not a count */ + v.url, T("Team id") + ": " /* few-forms: a name, not a count */ + v.id].join(String.fromCharCode(10)); })
+  const techText = () => techTeams().map((t) => { const v = techValues(t); return [teamName(t), T("Server address") + ": " + v.url, T("Team id") + ": " + v.id].join(String.fromCharCode(10)); })
     .join(String.fromCharCode(10, 10));
   function sxTechGroup() {
     const copy = '<button class="btn sm si-copy" data-act="tech-copy" title="' + esc(T("Copies these details as plain text, to paste into a message to support.")) + '">' + I("copy")
@@ -1416,7 +1416,7 @@ let doorButtonsWere = false;
     const stEnd = ds.studioEnd ? signDay(ds.studioEnd) : "", dkEnd = ds.deskEnd ? signDay(ds.deskEnd) : "";
     let seatLine;
     const seatVal = seatValue(ds, n);
-    if (ds.status === "trial") { /* plant:s3-seat-trial */
+    if (ds.status === "trial") {
       seatLine = dkEnd
         ? T("Etiuda Studio's own fourteen days, until {STUDIO_END}. Etiuda Desk on this account runs on them too: its own fourteen days ended on {DESK_END}.", { STUDIO_END: stEnd, DESK_END: dkEnd })
         : T("Trial until {DATE}", { DATE: stEnd });

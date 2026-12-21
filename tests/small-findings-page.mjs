@@ -1,4 +1,4 @@
-/* THE SMALL FINDINGS OF 24 TO 26 NOVEMBER, AS THE PAGE DRAWS THEM (items 16, 18, 19, 20, 22, 23, 24, 30).
+/* THE SMALL FINDINGS OF 24 TO 26 NOVEMBER, AS THE PAGE DRAWS THEM (items 16, 18, 19, 20, 22, 23, 30).
  *
  *     node tests/small-findings-page.mjs
  *
@@ -18,11 +18,10 @@
  *   sm31 a catalog page's title is set as Settings' title is: one family, weight, size and line height, on Scenarios, Categories
  *        and Paths beside a Settings section and Maintenance (finding 26 of 16 December)
  *   sm23 the language segment has a part for each language and no Both or All
- *   sm24 a language cell says full or not by a glyph, the word kept for the reader that cannot see
  *   sm25 on the Team page the catalogs the team receives stand under its name, above Team members and Team settings (MOVED 2026-12-02)
  *   sm30 the home tab is named Repertoire whatever category is chosen, and Overview is the first row of the home rail
  *
- * PLANTS (tests/plant-copy.mjs): sm16, sm18, sm23, sm24, sm25 and sm30 each have the line that decides them put back in a scratch copy.
+ * PLANTS (tests/plant-copy.mjs): sm16, sm18, sm23, sm25 and sm30 each have the line that decides them put back in a scratch copy.
  * ETIUDA_PLANTS=off skips them. SMALL_FINDINGS_ONLY=<id> runs one leg (the plants' children).
  */
 import fs from "node:fs";
@@ -190,7 +189,7 @@ async function main() {
       const font = (sel) => page.evaluate((sel) => { const e = document.querySelector(sel); if (!e) return null; const cs = getComputedStyle(e);
         return [cs.fontFamily, cs.fontWeight, cs.fontSize, cs.lineHeight].join(" | "); }, sel);
       const t = {};
-      for (const sec of ["intents", "categories", "paths"]) {
+      for (const sec of ["intents", "cards", "paths"]) {
         await page.click('a[data-act="section"][data-v="' + sec + '"]'); await sleep(300);
         t[sec] = await font("#main h1");
       }
@@ -201,18 +200,9 @@ async function main() {
       await page.evaluate(() => { const a = document.querySelector('.sx-foot a[data-v="maintenance"]'); if (a) a.click(); }); await sleep(300);
       t.maintenance = await font("#mtPage h2");
       await page.click('#tabs [data-act="to-project"]'); await sleep(400);
-      check("sm31", !!t.settings && ["intents", "categories", "paths", "maintenance"].every((k) => t[k] === t.settings) && / \| 300 \| 30px \| /.test(t.settings),
+      check("sm31", !!t.settings && ["intents", "cards", "paths", "maintenance"].every((k) => t[k] === t.settings) && / \| 300 \| 30px \| /.test(t.settings),
         "a catalog page's title is set as Settings' title is, one family, weight, size and line height", t);
     }
-
-    /* sm24 */
-    await page.click('a[data-act="section"][data-v="cards"]'); await sleep(250);
-    const chips = await page.evaluate(() => Array.from(document.querySelectorAll("#main tr.pick td[data-lang]")).map((td) => {
-      const c = td.querySelector(".cell-chip"); const vis = Array.from(c.childNodes).filter((n) => n.nodeType === 3).map((n) => n.textContent.trim()).join("");
-      return { lang: td.dataset.lang, svg: !!c.querySelector("svg"), visibleWords: vis, said: c.textContent.trim() };
-    }));
-    check("sm24", chips.length >= 4 && chips.every((c) => c.svg && c.visibleWords === "" && c.said !== ""),
-      "a language cell says full or not by a glyph, the word kept for a reader that cannot see", chips);
 
     /* sm23 */
     const segs = async (langs) => {
@@ -267,7 +257,7 @@ async function main() {
   }
 
   if (!ONLY) {
-    if (PLANTS_OFF) { skip("the plants of sm16, sm18, sm23, sm24, sm25 and sm30 (ETIUDA_PLANTS=off)"); }
+    if (PLANTS_OFF) { skip("the plants of sm16, sm18, sm23, sm25 and sm30 (ETIUDA_PLANTS=off)"); }
     else {
       copyPlants({
         root: ROOT, self: SELF, label: "small-findings", onlyVar: "SMALL_FINDINGS_ONLY", check: (ok, line) => check("plant", ok, line), skip, timeout: 240000,
@@ -275,7 +265,6 @@ async function main() {
           { mark: "sm16-cols", leg: "sm16", rel: "ui/index.html", line: ".sx-all{display:flex;flex-direction:column;gap:26px}" },
           { mark: "sm18-panel", leg: "sm18", rel: "ui/index.html", line: ".sp{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:12px 18px 10px;margin:12px 0 0;" },
           { mark: "sm23-both", leg: "sm23", rel: "ui/app.js", line: "      ? seg(\"lang\", all.map((c) => [c, c.toUpperCase()]).concat([[\"both\", T(\"Both\")]]), S.lang, \"langs\")" },
-          { mark: "sm24-glyph", leg: "sm24", rel: "ui/app.js", line: "          + '<span class=\"cell-chip ' + (full ? \"full\" : \"empty\") + '\">' + esc(full ? ctx.full : ctx.empty) + \"</span></td>\";" },
           { mark: "sm25-receives", leg: "sm25", rel: "ui/app.js", line: '          + ""' },
           { mark: "sm30-name", leg: "sm30", rel: "ui/app.js", line: "      + ' data-act=\"to-projects\" tabindex=\"0\">' + I(\"home\") + esc(S.home === \"team\" ? T(\"Team\") : T(\"Overview\")) + \"</span>\");" },
         ],

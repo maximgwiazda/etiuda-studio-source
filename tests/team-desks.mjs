@@ -258,9 +258,9 @@ async function teamHome() {
   const noTeamRow = !/data-act="to-team"/.test(catRail) && !/Goes to|no team yet/.test(catRail) && />Review</.test(catRail) && />Archive</.test(catRail);
   P.S.section = "desks";
   P.paintMain();
-  /* the catalog's own screen stands in main (its cards lede), so a render that is blank or lacks the page altogether is not "no Team section" */
+  /* the catalog's own screen stands in main (the Replies heading), so a render that is blank or lacks the page altogether is not "no Team section" */
   const mainNow = home.node("#main").innerHTML;
-  const noSectionInMain = /data-lede="cards"/.test(mainNow) && !/<h1>Team<\/h1>/.test(mainNow);
+  const noSectionInMain = /<div class="rc-head"><h1>Replies<\/h1>/.test(mainNow) && !/<h1>Team<\/h1>/.test(mainNow);
   if (typeof P.ACTS["to-team"] === "function") await P.ACTS["to-team"]();
   await new Promise((r) => setTimeout(r, 30));
   const ledToTeam2 = typeof P.ACTS["to-team"] === "function" && P.S.screen === "projects" && P.S.home === "team" && P.S.teamTab === 1 && /Ewa/.test(home.node("#main").innerHTML);

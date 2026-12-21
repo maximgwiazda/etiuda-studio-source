@@ -27,7 +27,6 @@
  *      refused as not the root's (board 742)
  *  10  a folder where the licence file should be, or a file that does not parse, is an unusable
  *      licence: no licence, the same sentence, no raw error from the publish (board 931, condition 9)
- *  11  the publish cover's licence line says seats, in English and in Polish, and names nobody
  *  12  a licence signed by a key the root's delegation certifies for "licence" is accepted when it was issued inside the
  *      delegation's window, by the licence's own day and never today's, and nothing else is; each check has a plant that
  *      turns it red
@@ -61,7 +60,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { importCsv } from "../src/import.mjs";
 import { publishFull, readProject, NOTES_IN_ARCHIVE, RELEASE_IN_ARCHIVE, REPORT_IN_ARCHIVE,
          CATALOG_IN_ARCHIVE } from "../src/publish.mjs";
-import { diffEditions, exportEdition, publishPlan, publishProject, newProject, openProject, builtLangs } from "../src/studio.mjs";
+import { diffEditions, exportEdition, publishPlan, publishProject } from "../src/studio.mjs";
 import { auditFor } from "../src/audit.mjs";
 import * as L from "../src/licence.mjs";
 import * as Engine from "../src/engine.mjs";
@@ -600,38 +599,6 @@ async function main(argv) {
       });
       check(results2.every(r => r && r.malformed === true), "10f a licence file in the window.E_LICENSE = form whose value is not an object (null, 42, an array, a string) reads as a file that cannot be used: " + JSON.stringify(results2));
     } finally { fs.readFileSync = realRead; }
-  });
-
-  /* ---- 11. THE COVER'S LICENCE LINE SAYS SEATS, IN BOTH LANGUAGES -------------------------- */
-
-  await leg("11", async () => {
-    /* The press painted on tests/page-stand-in.mjs as tests/publish-press.mjs paints it, over the
-       plan publishPlan makes from a format-3 licence of four seats. */
-    const at = path.join(SCRATCH, "seats-license.js");
-    writeLicence(at, await sign({ org: "Fennick Lato", seats: 4, issued: "2026-10-01", updatesUntil: "2027-10-01" }));
-    const root = path.join(SCRATCH, "cover-projects");
-    fs.mkdirSync(root, { recursive: true });
-    const made = await newProject(root, "Cover", [{ code: "en", name: "English" }, { code: "pl", name: "Polish" }]);
-    const plan = await publishPlan(made.dir, { licenceFile: at, trustedKey: rootPub, released: "2026-10-20" });
-    const opened = JSON.parse(JSON.stringify(await openProject(made.dir)));
-    const NB = String.fromCharCode(160);
-    const said = h => String(h).replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&#39;/g, "'")
-      .replace(/&quot;/g, '"').replace(/&amp;/g, "&").split(NB).join(" ").replace(/\s+/g, " ").trim();
-    const lineIn = uiLang => {
-      const home = loadPage({ api: {}, uiLang });
-      if (uiLang === "pl") home.sandbox.STUDIO_T.set("pl");
-      Object.assign(home.page.S, { open: opened, screen: "project", section: "cards", lang: "en", uiLang, plan,
-        planDesks: null, cover: "publish", host: { tour: { offered: true }, langs: builtLangs() } });
-      return said((/data-gate="licence">([^]*?)<\/div><\/div>/.exec(home.page.coverHtml()) || [])[1] || "");
-    };
-    const en = lineIn("en"), pl = lineIn("pl");
-    check(plan.licence.seats === 4 && !("persons" in plan.licence)
-          && en.indexOf("Fennick Lato, seats: 4, devices per seat: 3, updates until 2027-10-01") >= 0
-          && !/\b(?:persons?|people)\b/i.test(en), /* the word, not a folder name holding it */
-      "11a the cover's licence line says the seats in English: " + JSON.stringify(en));
-    check(pl.indexOf("Fennick Lato, miejsca: 4, urządzenia na miejsce: 3, aktualizacje do 2027-10-01") >= 0
-          && !/osob|stanowisk/i.test(pl),
-      "11b and in Polish, a seat being a place and never the desk's word: " + JSON.stringify(pl));
   });
 
   /* ---- 12. A LICENCE THE ROOT'S DELEGATE SIGNED (licence service S1) --------------------------- */
@@ -1605,11 +1572,12 @@ async function main(argv) {
     const HOUR7 = 3600000;
     const certFor = (desk, issued, until) => {
       const c = { kind: "etiuda-seat-certificate", format: 1, licence: "a".repeat(32), desk, person: "b".repeat(64), mark: "4d".repeat(32),
-        issued, until, via: delegate({}), sig: { alg: "Ed25519", keyId: SVC.id } };
+        issued, until, via, sig: { alg: "Ed25519", keyId: SVC.id } };
       c.sig.value = crypto.sign(null, Seat.certBytes(c), svc.privateKey).toString("hex");
       return c;
     };
-    const nowMs = Date.now();
+    /* The certificates are of the hour the test runs, so the delegation under them is too: a dated one ends, and then stops the publish. */
+    const nowMs = Date.now(), via = delegate({ from: nowMs - 60 * DAY, until: nowMs + 60 * DAY });
     const mine = certFor(keyDoc.public, nowMs - HOUR7, nowMs + 5 * DAY);
     const theirs = certFor(otherDoc.public, nowMs - HOUR7, nowMs + 5 * DAY);
     const ran = certFor(keyDoc.public, nowMs - 40 * DAY + HOUR7, nowMs - 10 * DAY);

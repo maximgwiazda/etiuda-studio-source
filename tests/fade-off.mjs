@@ -5,8 +5,8 @@
  * Node only, no window. What it holds:
  *   1. the sheet: no `text-overflow:ellipsis` and no `line-clamp` anywhere in ui/index.html (the whole
  *      file, not only its <style>, in any letter case), and every rule in the <style> that clips a single
- *      line (overflow hidden with white-space nowrap) is a box ui/app.js's cut pass measures (CUT_SEL) or
- *      is named below as a box that is not text;
+ *      line (overflow hidden with white-space nowrap) is a box ui/app.js's cut pass measures (CUT_SEL),
+ *      carries its own mask-image, or is named below as a box that is not text;
  *   2. the code: every string literal holding an ellipsis (typed, escaped as … or \u{2026}, or an
  *      entity), three dots, or the words "ellipsis" or "line-clamp", in ui/, src/ and shell/, is one of
  *      the deliberate ones listed below with its reason; and no code, comments apart, builds one with
@@ -49,7 +49,8 @@ function clippers(css) {
   const re = /([^{}]+)\{([^{}]*)\}/g;
   for (let m; (m = re.exec(css));) {
     const d = m[2];
-    if (/overflow(-x)?\s*:\s*(hidden|clip)/i.test(d) && /white-space\s*:\s*nowrap/i.test(d))
+    /* A rule that carries its own mask-image fades its cut end itself, whether or not the text is cut. */
+    if (/overflow(-x)?\s*:\s*(hidden|clip)/i.test(d) && /white-space\s*:\s*nowrap/i.test(d) && !/mask-image\s*:/i.test(d))
       out.push(m[1].trim().replace(/\s+/g, " "));
   }
   return out;
@@ -60,6 +61,9 @@ const NOT_TEXT = {
   ".sbar": "the status text is lines of boxes; the one that can be long, the folder, is .sbar .sb-dir",
   ".sr": "the words a screen reader hears, one pixel square on purpose",
   ".mt-readings": "the readings Maintenance gives a screen reader, one pixel square and clipped on purpose, like .sr",
+  ".op-say": "the words the Administration page gives a screen reader, one pixel square and clipped on purpose, like .sr",
+  ".reg .st[data-at] .tx": "a chip's whole sentence, kept for a screen reader while its short form shows, one pixel square on purpose",
+  "#regGhost": "the picture of a row held by the pointer while a category is dragged; it is gone at the drop and holds no text to finish",
   ".cchip": "a catalog chip is a row of boxes; its name is .cchip>span, which is measured, and its mark wraps out of sight rather than squeezing the name (2026-12-02)",
 };
 const APP = read("ui", "app.js");
@@ -101,6 +105,11 @@ const sheetPlants = {
   "a clamp in a style attribute in the body": (h) => h.replace("<body>", '<body><div style="-webkit-line-clamp:3">x</div>'),
   "a rule in a second style block": (h) => h.replace("</body>", "<style>.planted-e{text-overflow:ellipsis}</style></body>"),
 };
+/* 1f: a rule that clips one line and carries its own mask is faded, one without is found. */
+const maskedClip = sheetFaults(SHEET.replace("</style>", ".planted-m{white-space:nowrap;overflow:hidden;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 16px),transparent)}\n</style>"), PAGE);
+const bareClip = sheetFaults(SHEET.replace("</style>", ".planted-n{white-space:nowrap;overflow:hidden}\n</style>"), PAGE);
+check(maskedClip.length === 0 && bareClip.join("|") === "unmeasured .planted-n",
+  "1f CONTROL: a one-line clip that carries its own mask is faded and passes, and the same clip with none is found: " + JSON.stringify([maskedClip, bareClip]));
 const sheetMiss = Object.keys(sheetPlants).filter((k) => sheetFaults(sheetPlants[k](SHEET), PAGE).length === 0);
 const sheetSaid = sheetFaults(SHEET.replace("<body>", "<body><!-- text-overflow:ellipsis and line-clamp are not used here -->"), PAGE);
 check(sheetMiss.length === 0 && sheetSaid.length === 0,
@@ -206,7 +215,7 @@ const KEPT = {
     "Settings…": "a Menu row that opens the Settings cover",
     "Add seats…": "Buy's button where the account already pays, which opens its subscription at the payment provider (board 1020)",
     "Show tour…": "a Menu row that opens the tour, the desk's own wording",
-    "\\u2026": "Where it goes: a shared folder's path too long for its line is cut in the middle, keeping the drive and the last folder, the whole path on the pointer's rest (the designer's)",
+    "\\u2026": "Where it goes: a folder's path too long for its line is cut in the middle, keeping the drive and the last folder, the whole path on the pointer's rest (the designer's)",
     /* Moved (the Team page redrawn as the design of record draws its head and Team settings): "Rename this team…", "Export a plain
        copy…" and "Make another team…" left with the old page, and the head's three and the plain copy's press took their places. */
     "Rename…": "the Team page's head: a button that opens the rename cover",

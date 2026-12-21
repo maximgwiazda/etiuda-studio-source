@@ -778,6 +778,8 @@
     if (t.lead === p) return "leads";
     return orderAt(x, team) ? "waits" : x.teams.indexOf(team) < 0 ? "off-team" : "";
   }
+  /** Names in a sentence: all of up to seven, else the first six and the count of the rest ("Ada Lark, Ben Moss and 4 more"), never "and 1 more". */
+  const nameList = (all) => (all.length > 7 ? all.slice(0, 6).join(", ") + " " + T("and {N} more", { N: N(all.length - 6) }) : all.join(", "));
   /** Why the service or this page left people out of an order, each reason once with the names it holds for; "" where nobody was. The service has one
       word, on-team, for two things about a move into `into`; the person's teams, read again after the act, tell which. */
   function teamOutWords(kind, why, names, team, into) {
@@ -785,7 +787,7 @@
     const onTeam = (p) => { const on = (pOf(p) || {}).teams || []; return on.indexOf(into) >= 0 ? "on-into" : to.lead && on.some((id) => id !== team && (m.byTeam.get(id) || {}).lead === to.lead) ? "on-led" : ""; };
     why.forEach((r, p) => { const w = r === "on-team" && to ? onTeam(p) : r; by.set(w, (by.get(w) || []).concat(nameIs(p) || (names && names[p]) || T("Team member"))); });
     by.forEach((all, w) => {
-      const PEOPLE = all.slice(0, 6).join(", ") + (all.length > 6 ? ", \u2026" : ""), TEAM = teamLabel(team);
+      const PEOPLE = nameList(all), TEAM = teamLabel(team);
       bits.push(w === "gone" ? (all.length === 1 ? T("{PERSON} is no longer on this licence", { PERSON: PEOPLE }) : T("{N} are no longer on this licence", { N: N(all.length) }))
         : w === "owner" ? T("{PERSON} is the owner", { PERSON: PEOPLE })
         : w === "leads" ? T("{PEOPLE}: team leader of {TEAM}", { PEOPLE, TEAM })
@@ -1000,7 +1002,7 @@
       const gaps = m.teams.filter((t) => t.lead && a.keep.indexOf(t.lead) >= 0).map((t) => t.label);
       return p + esc(many ? T("These people lose access to Etiuda, and their seats on the licence become available to others at once. Etiuda stops working on their computers within the hour, or the next time they go online. Their work stays on their computers, and its synced copy is kept on our service for about 90 days. The teams' catalogs do not change, and the licence's owner or an administrator can add them again.")
         : T("This person loses access to Etiuda, and their seat on the licence becomes available to someone else at once. Etiuda stops working on their computers within the hour, or the next time they go online. Their work stays on their computers, and its synced copy is kept on our service for about 90 days. The team's catalogs do not change, and the licence's owner or an administrator can add them again.")) + "</p>"
-        + (gaps.length ? '<p class="vb-out" data-og-gaps><b>' + esc(T("{TEAMS} will have no team leader until one is chosen.", { TEAMS: gaps.slice(0, 6).join(", ") + (gaps.length > 6 ? ", \u2026" : "") })) + "</b></p>" : "");
+        + (gaps.length ? '<p class="vb-out" data-og-gaps><b>' + esc(T("{TEAMS} will have no team leader until one is chosen.", { TEAMS: nameList(gaps) })) + "</b></p>" : "");
     }
     if (a.kind === "team-off") {
       const t = m.byTeam.get(a.team), last = a.keep.filter((q) => { const x = pOf(q); return x && new Set(x.leads.concat(x.teams)).size === 1; }).length;

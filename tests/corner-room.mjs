@@ -7,10 +7,11 @@
  * 1440x640, its last row copied forty times, and every scroller on the page scrolled to its end; then a press at the centre of each
  * row's last button that stands inside the page and inside every box that scrolls it reaches that button, never a disc, and is drawn
  * whole, its right edge inside every box that clips it. Rows that
- * have scrolled out at the top are not pressed: they stand wherever the scroll puts them. Review's stack has nothing decided in the
+ * have scrolled out at the top, or under the column names and the category's row that stand while the list passes, are not pressed:
+ * they stand wherever the scroll puts them. Review's stack has nothing decided in the
  * stub, so its Decided list is given rows in stkDoneHtml's markup first; Variables is given three rules by its own Add a rule.
  *   cr1 the Archive's revisions, Replies, Variables' rules, Catalog details' languages and Review's Decided, at 900x640: each page
- *       has a row, and no press lands off its button or on a cut one
+ *       has a row, no press lands off its button or on a cut one, and in the Archive and Replies the last row's button is one pressed
  *   cr2 the same at 1440x640
  *   cr3 every page had at least one button pressed and drawn whole, at one width or the other (at 900 Variables' rules and the
  *       languages have scrolled out at the top by the end of the scroll), so a page that shows no button cannot pass
@@ -94,14 +95,14 @@ const pressRows = (page, sel, seed) => page.evaluate((sel, seed) => {
   if (done && !done.children.length) done.innerHTML = seed;
   const shown = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== "hidden"; };
   const found = Array.from(document.querySelectorAll(sel)).filter(shown);
-  if (!found.length) return { found: 0, rows: 0, pressed: 0, whole: 0, misses: [] };
+  if (!found.length) return { found: 0, rows: 0, pressed: 0, whole: 0, foot: false, misses: [] };
   const last = found[found.length - 1];
   for (let i = 0; i < 40; i++) last.parentNode.insertBefore(last.cloneNode(true), last.nextSibling);
   const scrolls = (e) => /auto|scroll/.test(getComputedStyle(e).overflowY) && e.scrollHeight > e.clientHeight + 1;
   [main, ...main.querySelectorAll("*")].forEach((e) => { if (scrolls(e)) e.scrollTop = e.scrollHeight; });
   const rows = Array.from(document.querySelectorAll(sel)).filter(shown);
   const misses = [];
-  let pressed = 0, whole = 0;
+  let pressed = 0, whole = 0, foot = false;
   for (const row of rows) {
     const bs = Array.from(row.querySelectorAll("button")).filter(shown);
     const b = bs[bs.length - 1];
@@ -115,7 +116,11 @@ const pressRows = (page, sel, seed) => page.evaluate((sel, seed) => {
       if (a === main) break;
     }
     if (!seen) continue;
+    /* under a heading that stands while the list passes: the row has scrolled out, as one above the box has */
+    const over = document.elementFromPoint(x, y), stuck = over && over.closest("th, tr.cat > td");
+    if (stuck && !row.contains(stuck) && getComputedStyle(stuck).position === "sticky") continue;
     pressed++;
+    if (row === rows[rows.length - 1]) foot = true;
     const was = misses.length;
     /* and drawn whole: no box that clips it, a pane or the page, cuts its right edge */
     for (let a = b.parentElement; a && a !== document.body; a = a.parentElement) {
@@ -128,7 +133,7 @@ const pressRows = (page, sel, seed) => page.evaluate((sel, seed) => {
       at: at ? (at.closest(".disc") ? "disc " + at.closest(".disc").id : at.tagName + "." + String(at.className).slice(0, 30)) : null });
     if (misses.length === was) whole++;
   }
-  return { found: found.length, rows: rows.length, pressed, whole, misses };
+  return { found: found.length, rows: rows.length, pressed, whole, foot, misses };
 }, sel, seed || "");
 
 async function main() {
@@ -145,7 +150,7 @@ async function main() {
         seen[name] = await pressRows(page, sel, v === "proposals" ? DECIDED : "");
       }
       /* every page showed a row of its own before any was copied, and no press missed */
-      const bad = Object.entries(seen).filter(([, s]) => s.found < 1 || s.misses.length);
+      const bad = Object.entries(seen).filter(([k, s]) => s.found < 1 || s.misses.length || (!s.foot && (k === "Archive" || k === "Replies")));
       Object.entries(seen).forEach(([k, s]) => { whole[k] = (whole[k] || 0) + s.whole; });
       check(!bad.length && !page.__errs.length,
         id + " at " + w + "x" + h + ", each page has a row, and scrolled to its end a press at the centre of every row's last button reaches that button, never a disc, and the button is drawn whole"

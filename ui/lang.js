@@ -5117,6 +5117,9 @@
     "{N} computers that have reported": "komputery, które przysłały dane:\u00a0{N}",
     "{N} more are named and not admitted yet.": "{N} kolejne są nazwane, ale jeszcze nieprzyjęte.",
     "people, on {M} computers": "osoby, komputery: {M}",
+    /* the same Polish as the many form: the count is said with no word to agree with it ("z {M} komputerów", "komputery: {N}") */
+    "of {M} computers have revision {REV}": "z {M} komputerów ma już wydanie {REV}",
+    "Not yet loaded on {N} computers": "Jeszcze bez wydania {REV}, komputery: {N}",
   };
 
   /* WHAT STILL HAS NO POLISH, AND WHICH SCREEN EACH ONE THEREFORE KEEPS IN ENGLISH.

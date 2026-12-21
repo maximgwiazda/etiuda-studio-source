@@ -93,6 +93,7 @@ import { newTeam, withChannel, withDesk, writeTeam, heldTeam, newEpoch } from ".
 import { relayWorld, makeVault, keyPair, labDir, put, read, hex, placeGrant, GRANT_ROOTS, memberSeat } from "./relay-lab.mjs";
 import { copyPlants } from "./plant-copy.mjs";
 import { loadPage } from "./page-stand-in.mjs";
+import { dayWords } from "./date-words.mjs";
 import { uiCode } from "./ui-code.mjs";
 
 import { publishAt } from "./plain-publish.mjs";
@@ -623,7 +624,8 @@ function followPaint(view, lang) {
 }
 
 LEGS["974c17"] = async () => {
-  const day = (ms) => localDay(new Date(ms));
+  /* The day as a screen says it (tests/date-words.mjs), so the dates the relay told are the ones on the page. */
+  const day = (ms, pl) => dayWords(localDay(new Date(ms)), pl === true);
   const joiningRelay = lapseRelay({ now: "lapsed" });
   const joining = await followedRelay("follow-974c17-join", joiningRelay);
   let view = null;
@@ -661,8 +663,9 @@ LEGS["974c17"] = async () => {
     await kicks(told.run, 1);
     const view2 = M.followView(told.o.tf, told.o.vault);
     const state = K.followingOf(told.o.tf, told.o.vault);
-    const html = view2 ? followPaint(view2, "") : "";
-    const htmlPl = view2 ? followPaint(view2, "pl") : "";
+    const flat = (h) => String(h).replace(/&nbsp;|\u00a0/g, " ");
+    const html = view2 ? flat(followPaint(view2, "")) : "";
+    const htmlPl = view2 ? flat(followPaint(view2, "pl")) : "";
     const dates = !!view2 && !!view2.lapse && view2.lapse.until === toldRelay.until && view2.lapse.readOnly === toldRelay.readOnly
       && view2.lapse.swept === toldRelay.swept && view2.lapse.step === "lapsed";
     const said = html.indexOf(tableSaid("No new revision reaches this Studio until").en) >= 0
@@ -672,9 +675,9 @@ LEGS["974c17"] = async () => {
       && html.indexOf(tableSaid("Waiting for the team leader to accept this Studio").en) < 0
       && html.indexOf("This Studio is no longer on the team.") < 0;
     const saidPl = htmlPl.indexOf(tableSaid("No new revision reaches this Studio until").pl) >= 0
-      && htmlPl.indexOf("Licencja wygasła dnia " + day(toldRelay.until) + ".") >= 0
-      && htmlPl.indexOf(tableSaid("The team works until {DATE}.", { DATE: day(toldRelay.readOnly) }).pl) >= 0
-      && htmlPl.indexOf(tableSaid("The team's copy is kept until {DATE}.", { DATE: day(toldRelay.swept) }).pl) >= 0;
+      && htmlPl.indexOf("Licencja wygasła dnia " + day(toldRelay.until, true) + ".") >= 0
+      && htmlPl.indexOf(tableSaid("The team works until {DATE}.", { DATE: day(toldRelay.readOnly, true) }).pl) >= 0
+      && htmlPl.indexOf(tableSaid("The team's copy is kept until {DATE}.", { DATE: day(toldRelay.swept, true) }).pl) >= 0;
     process.stdout.write("       following first " + JSON.stringify(seen && seen.lapse) + " then " + JSON.stringify(view2 && view2.lapse)
       + " state " + (state && state.state) + " calls " + before + " then " + toldRelay.calls.length + " said " + said + " pl " + saidPl + "\n");
     check(dates && state && state.state === "following" && toldRelay.calls.length > before && said && saidPl,

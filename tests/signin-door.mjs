@@ -48,6 +48,8 @@ function check(cond, line, detail) {
 }
 const plain = (h) => String(h || "").replace(/<svg[\s\S]*?<\/svg>/g, " ").replace(/<[^>]*>/g, " ").replace(/&#39;/g, "'").replace(/&quot;/g, '"')
   .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&").replace(/[ \t\r\n]+/g, " ").trim(); /* a no-break space stays (the Polish ties) */
+/* A line with a date in it, read without where its spaces do not break. */
+const tied = (t) => String(t).replace(/\u00a0/g, " ");
 
 /* The string table's pairs (ui/lang.js, its PL block): a settled sentence is found by its key's opening words and its Polish
    read beside it, so a change of wording needs no second copy here. */
@@ -221,7 +223,7 @@ async function markupSuite(source, ck) {
       const e = door(ENDED, { lang, source }), f = door(FILE, { lang, source }), a = door(ADMIN, { lang, source });
       const noRule = (x) => !/data-door-rule|data-act="door-more"/.test(x.l()) && h1Of(x.l()) === W.head[lang];
       parts[lang] = {
-        over: noRule(o) && ledeOf(o.l()) === W.over[lang].replace("{STUDIO_END}", day)
+        over: noRule(o) && tied(ledeOf(o.l())) === tied(W.over[lang].replace("{STUDIO_END}", day))
           && /^<div class="r"><h2>Ada Nowak<\/h2><p class="lede" data-signed-with>/.test(or)
           && /<div class="si-acts" style="margin-top:0"><button class="btn sm solid" data-act="buy-open" data-buy-open>[\s\S]*?<\/button><button class="btn sm" data-act="acct-check">/.test(or)
           && /data-act="lic-signin"[^>]*data-other/.test(or) && /data-act="acct-signout"/.test(or) && plain(or).indexOf(W.save[lang]) >= 0,

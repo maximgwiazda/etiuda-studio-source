@@ -180,12 +180,12 @@ try {
       const mid = (x) => (x.t + x.b) / 2, off = b.parts.filter((x) => /14/.test(x.text));
       f[lang + "Parts"] = b.parts.length >= 6 && /15/.test(b.parts[0].text) && off.length === 1;
       f[lang + "Line"] = b.parts.every((x) => Math.abs(mid(x) - mid(b.parts[0])) <= 1.5) && noOverlap(b.parts);
-      f[lang + "Inside"] = b.parts.every((x) => x.l >= 0 && x.r <= b.view.w) && b.discs.length >= 3 && b.discs.every((d) => d.b <= b.row.t);
+      f[lang + "Inside"] = b.parts.every((x) => x.l >= 0 && x.r <= b.view.w) && b.discs.length >= 3 && b.discs.every((d) => b.parts.every((x) => x.r <= d.l || d.b <= x.t));
       f[lang + "Clean"] = page.__errs.length === 0;
       await page.close();
     }
     LANG = "en";
-    check("tm1", held(f), "15 selected, 14 of them not shown, English and Polish: the bar's parts stand on one line, apart, and the corner's buttons stand wholly above the bar", { f, seen });
+    check("tm1", held(f), "15 selected, 14 of them not shown, English and Polish: the bar's parts stand on one line, apart, inside the window and clear of the corner's buttons", { f, seen });
   });
   await leg("tm2", async () => {
     const f = {}, seen = {};

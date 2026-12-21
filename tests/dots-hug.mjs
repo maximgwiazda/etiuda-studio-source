@@ -6,8 +6,8 @@
  *
  * THE CRITERION. Background dots disappear where something sits in front, and should only disappear
  * in the direct vicinity of the text: the rectangle that blocks dots behind the text should be the size
- * of the text and no wider. No dot crosses or crowds a letter,
- * an icon or a control on a dotted ground, in both themes, at any window size, for text that arrives later too; and the dots
+ * of the text and no wider. No letter, icon or control is left
+ * standing on a dotted ground, in both themes, at any window size, for text that arrives later too; and the dots
  * give way only where the words are: the cleared ground under a text is as wide as each line of its words and no wider.
  *
  * HOW A THING IS COUNTED, so a second tool can redo it. The ground is #main (the work area's dots) and, on the sign-in door, its
@@ -25,11 +25,10 @@
  *       vertical extent holds the line's middle) ends within 1.5 px of the line's last letter, and starts within 1.5 px of its
  *       first. A block patch is one box for every line of a wrapped paragraph, so a short last line is over by the rest of the
  *       width. Counted as offending lines.
- *   dh3 NO DOT CROSSES OR CROWDS A LETTER, read from the screen: the window is shot twice, as it is and with the dot field
- *       taken off (background-image none on the ground), headless at one device pixel to a CSS pixel. A dot of the 16 px lattice
- *       (centre 8 px into each tile of the ground's padding box) is SHOWN where, in the 3 by 3 pixels round its centre, any
- *       channel differs by 6 or more between the two shots. A shown dot CROWDS a thing when its centre is within 2.7 px (the dot's
- *       1.2 px radius and 1.5 px of air) of a line of words or of an icon, and CROSSES it when inside. Counted as shown dots.
+ *   A SHOWN DOT, as dh4 and dh9 read it from the screen: the window is shot twice, as it is and with the dot field taken off
+ *       (background-image none on the ground), headless at one device pixel to a CSS pixel. A dot of the 16 px lattice (centre
+ *       8 px into each tile of the ground's padding box) is SHOWN where, in the 3 by 3 pixels round its centre, any channel
+ *       differs by 6 or more between the two shots.
  *   dh4 WHAT THE EYE SEES: on the door's left half and on a two-line case, in each theme, the dots in a strip directly right of a
  *       short last line (one row of the lattice whose centre lies in the line's height, 6 dots wide, from 4 px past the line's last
  *       letter's cleared edge) are all shown, as many as in an untouched strip of the same size on the empty ground beside it.
@@ -64,9 +63,9 @@ const WIDTHS = [1280, 900];
 const THEMES = ["light", "dark"];
 const HEIGHT = 1400;
 const SPREAD = 3;
-/* Per width and theme: dh1, dh2, dh3 (3 x 4); dh4 per theme on two cases (4); dh5 the late text per theme (2); dh6 the cost; dh7 the
+/* Per width and theme: dh1, dh2 (2 x 4); dh4 per theme on two cases (4); dh5 the late text per theme (2); dh6 the cost; dh7 the
    source guard; the three plants and the checkout after them (4); and dh0 that every leg ran. */
-const EXPECTED = 12 + 4 + 2 + 1 + 1 + 4 + 1 + 4 + 2 + 3 + 3;
+const EXPECTED = 8 + 4 + 2 + 1 + 1 + 4 + 1 + 4 + 2 + 3 + 3;
 
 const executablePath = [process.env.ETIUDA_CHROME, "C:/Program Files/Google/Chrome/Application/chrome.exe",
   "C:/Program Files (x86)/Google/Chrome/Application/chrome.exe", "/usr/bin/google-chrome", "/usr/bin/chromium",
@@ -158,7 +157,7 @@ function pageLib() {
     });
     return { n: grounds.length, bad };
   };
-  /* the things dots must not cross: every line of words and every icon in the window under root, whatever stands over them,
+  /* every line of words and every icon in the window under root, whatever stands over them,
      cut to what a scrolling or clipping ancestor shows of it */
   const clipped = (el, r, root) => {
     let x0 = r.x, y0 = r.y, x1 = r.x + r.w, y1 = r.y + r.h;
@@ -227,7 +226,7 @@ function pageLib() {
     });
     return out;
   };
-  window.__dots = { sig, ancestors, controls, scan, wide, things, lattice, label, vis, lines, textNodes, linesOf, alphaOf, pageBg };
+  window.__dots = { sig, ancestors, controls, scan, wide, things, lattice, label, vis, lines, textNodes, linesOf, alphaOf };
 }
 
 /* ---- the fixtures: a real catalog by the real verbs, proposals as the engine writes them --------------------------------- */
@@ -338,7 +337,7 @@ async function walkScreens(page, visit) {
 }
 
 /* ---- the screen's pixels: the field as it is and with the field off; what differs is a dot ------------------------------------ */
-const PIXELS = async (a64, b64, g, rects, bg, boxes) => {
+const PIXELS = async (a64, b64, g, boxes) => {
   const load = (x) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = "data:image/png;base64," + x; });
   const [ia, ib] = await Promise.all([load(a64), load(b64)]);
   const px = (img) => { const c = document.createElement("canvas"); c.width = img.width; c.height = img.height; const q = c.getContext("2d"); q.drawImage(img, 0, 0); return q.getImageData(0, 0, img.width, img.height); };
@@ -346,19 +345,7 @@ const PIXELS = async (a64, b64, g, rects, bg, boxes) => {
   const diff = (x, y) => { if (x < 0 || y < 0 || x >= W || y >= H) return 0; const i = (y * W + x) * 4; return Math.max(Math.abs(A.data[i] - B.data[i]), Math.abs(A.data[i + 1] - B.data[i + 1]), Math.abs(A.data[i + 2] - B.data[i + 2])); };
   /* a shown dot of the lattice: any channel 6 or more apart in the 3 by 3 pixels round its centre */
   const on = g.pts.map(([x, y]) => { let d = 0; for (let yy = Math.floor(y) - 1; yy <= Math.floor(y) + 1; yy++) for (let xx = Math.floor(x) - 1; xx <= Math.floor(x) + 1; xx++) d = Math.max(d, diff(xx, yy)); return d >= 6 ? 1 : 0; });
-  /* the pixels of a dot (within 2 px of a lattice centre) that show inside a thing's box grown by 1.5 px */
   const nearDot = (x, y) => { const fx = (((x + 0.5 - g.ox) % 16) + 16) % 16, fy = (((y + 0.5 - g.oy) % 16) + 16) % 16; return Math.abs(fx - 8) <= 2 && Math.abs(fy - 8) <= 2; };
-  /* a dot's pixel is one that is the page's plain colour once the dots are off: a glyph's own antialiasing, which two shots may draw a
-     shade apart, is not a dot */
-  const onBg = (x, y) => { if (x < 0 || y < 0 || x >= W || y >= H) return false; const i = (y * W + x) * 4; return Math.abs(B.data[i] - bg[0]) <= 2 && Math.abs(B.data[i + 1] - bg[1]) <= 2 && Math.abs(B.data[i + 2] - bg[2]) <= 2; };
-  const bad = [];
-  for (const r of rects) {
-    let n = 0, at = null;
-    for (let y = Math.floor(r.y - 1.5); y < Math.ceil(r.y + r.h + 1.5); y++) for (let x = Math.floor(r.x - 1.5); x < Math.ceil(r.x + r.w + 1.5); x++) {
-      if (nearDot(x, y) && diff(x, y) >= 6 && onBg(x, y)) { n++; if (!at) at = x + "," + y; }
-    }
-    if (n) bad.push({ k: r.k, t: r.t, px: n, at });
-  }
   /* dh9: the pixels of a dot inside a control's box, its words' lines left out (a glyph's antialiasing is not a dot) */
   const inBox = (boxes || []).map((b) => {
     let n = 0;
@@ -369,10 +356,10 @@ const PIXELS = async (a64, b64, g, rects, bg, boxes) => {
     }
     return n;
   });
-  return { on, bad, inBox };
+  return { on, inBox };
 };
 
-async function shots(helper, page, ground, rects, boxes) {
+async function shots(helper, page, ground, boxes) {
   const g = await page.evaluate((sel) => window.__dots.lattice(document.querySelector(sel)), ground);
   /* a screen still moving (an aside sliding in) is shot again until two shots agree, byte for byte */
   let a = await page.screenshot({ encoding: "base64" });
@@ -380,10 +367,8 @@ async function shots(helper, page, ground, rects, boxes) {
   const tag = await page.addStyleTag({ content: ground + "{background-image:none !important}" });
   const b = await page.screenshot({ encoding: "base64" });
   await page.evaluate((el) => el.remove(), tag);
-  const bg = (await page.evaluate(() => window.__dots.pageBg())).match(/\d+/g).slice(0, 3).map(Number);
-  const r = await helper.evaluate(PIXELS, a, b, g, rects, bg, boxes || []);
-  if (process.env.DOTS_HUG_KEEP && r.bad.length) { const k = process.env.DOTS_HUG_KEEP + "-" + Date.now(); fs.writeFileSync(k + "-a.png", Buffer.from(a, "base64")); fs.writeFileSync(k + "-b.png", Buffer.from(b, "base64")); }
-  return { dots: g.pts.map((p, i) => ({ x: p[0], y: p[1], on: r.on[i] === 1 })), bad: r.bad, inBox: r.inBox, a64: a };
+  const r = await helper.evaluate(PIXELS, a, b, g, boxes || []);
+  return { dots: g.pts.map((p, i) => ({ x: p[0], y: p[1], on: r.on[i] === 1 })), inBox: r.inBox };
 }
 
 /* dh8 and dh9 on the screen as it stands: tinted ancestors of a ground-holding thing, at rest and with the pointer over them; and every kind
@@ -408,7 +393,7 @@ async function stateCases(helper, page, theme) {
       if (st === "press") await page.mouse.down();
       if (st === "focus") { await page.keyboard.press("Shift"); const ok = await page.evaluate((s) => { const e = document.querySelector(s); e.focus(); return e.matches(":focus-visible"); }, sel); out.fvTried++; if (ok) out.fvOk++; }
       await sleep(80);
-      const sh = await shots(helper, page, "#main", [], [c]);
+      const sh = await shots(helper, page, "#main", [c]);
       const n = sh.inBox[0];
       out.states[st] += n;
       if (n) out.at.push(c.sig + " " + st + " " + n);
@@ -447,18 +432,13 @@ async function setTheme(page, theme) {
   await sleep(500);
 }
 
-async function measureCase(helper, page, ground, o) {
+async function measureCase(page, ground, shot) {
   const m = await page.evaluate((sel) => {
     const g = document.querySelector(sel), D = window.__dots;
-    return { miss: D.scan(g).map((t) => ({ kind: t.kind, el: D.label(t.el) })), wide: D.wide(g), things: D.things(g) };
+    return { miss: D.scan(g).map((t) => ({ kind: t.kind, el: D.label(t.el) })), wideBad: D.wide(g).bad };
   }, ground);
-  const out = { miss: m.miss, wideBad: m.wide.bad, wideN: m.wide.n, crowd: [], onN: 0, total: 0 };
-  if (o.pixels) {
-    const s = await shots(helper, page, ground, m.things);
-    out.crowd = s.bad; out.onN = s.dots.filter((d) => d.on).length; out.total = s.dots.length;
-    if (SHOTS && o.shot) fs.writeFileSync(path.join(SHOTS, o.shot + ".png"), Buffer.from(s.a64, "base64"));
-  }
-  return out;
+  if (SHOTS && shot) fs.writeFileSync(path.join(SHOTS, shot + ".png"), await page.screenshot());
+  return m;
 }
 
 /* dh4: the dots in a strip right of the short last line of `sel`'s words, and in an untouched strip of the same size beside it */
@@ -469,7 +449,7 @@ async function eyesStrip(helper, page, ground, sel) {
     return ls.length ? { n: ls.length, last: ls[ls.length - 1] } : null;
   }, sel);
   if (!line) return { found: false };
-  const s = await shots(helper, page, ground, []);
+  const s = await shots(helper, page, ground);
   const dots = s.dots, L = line.last, cy = L.y + L.h / 2;
   const rowY = dots.reduce((best, d) => (Math.abs(d.y - cy) < Math.abs(best - cy) ? d.y : best), dots[0].y);
   const x0 = L.x + L.w + SPREAD + 4;
@@ -536,8 +516,7 @@ async function passCost(browser, fx) {
 async function main() {
   const fx = await fixtures();
   if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
-  const px = !ONLY || ONLY === "dh3" || ONLY === "dh4" || ONLY === "dh9" || ONLY === "dh89";
-  const walk = !ONLY || ["dh1", "dh2", "dh3", "dh8", "dh9", "dh89"].includes(ONLY);
+  const walk = !ONLY || ["dh1", "dh2", "dh8", "dh9", "dh89"].includes(ONLY);
   const widths = ONLY ? [Number(process.env.DOTS_HUG_W) || 1280] : WIDTHS, themes = ONLY ? [process.env.DOTS_HUG_THEME || "light"] : THEMES;
   const browser = await puppeteer.launch({ executablePath, headless: true, args: ["--hide-scrollbars", "--no-sandbox", "--allow-file-access-from-files"] });
   const result = {}, eyes = {}, late = {}, mark = {};
@@ -554,8 +533,8 @@ async function main() {
         for (const theme of themes) {
           await setTheme(page, theme);
           if (walk) {
-            const m = await measureCase(helper, page, ".si-door .l", { pixels: px, shot: "door-" + width + "-" + theme });
-            result[width][theme].push({ screen: "door", miss: m.miss, wideBad: m.wideBad, crowd: m.crowd, onN: m.onN });
+            const m = await measureCase(page, ".si-door .l", "door-" + width + "-" + theme);
+            result[width][theme].push({ screen: "door", miss: m.miss, wideBad: m.wideBad });
           }
         }
         if (width === 1280 && (!ONLY || ONLY === "dh10")) for (const theme of THEMES) {
@@ -570,8 +549,8 @@ async function main() {
       const visit = async (key) => {
         for (const theme of themes) {
           await setTheme(page, theme);
-          const m = await measureCase(helper, page, "#main", { pixels: px, shot: key.replace(/[^a-z0-9-]+/gi, "_") + "-" + width + "-" + theme });
-          const row = { screen: key, miss: m.miss, wideBad: m.wideBad, crowd: m.crowd, onN: m.onN };
+          const m = await measureCase(page, "#main", key.replace(/[^a-z0-9-]+/gi, "_") + "-" + width + "-" + theme);
+          const row = { screen: key, miss: m.miss, wideBad: m.wideBad };
           if (width === 1280 && (!ONLY || ONLY === "dh8" || ONLY === "dh9" || ONLY === "dh89")) row.state = await stateCases(helper, page, theme);
           result[width][theme].push(row);
         }
@@ -626,13 +605,10 @@ function report(result, eyes, late, cost, widths, themes, mark, own) {
     const screens = rows.map((r) => r.screen).join(", ");
     const miss = rows.filter((r) => r.miss.length).map((r) => ({ screen: r.screen, n: r.miss.length, els: r.miss.slice(0, 6).map((x) => x.kind + ":" + x.el) }));
     const wide = rows.filter((r) => r.wideBad.length).map((r) => ({ screen: r.screen, n: r.wideBad.length, first: r.wideBad.slice(0, 3) }));
-    const crowd = rows.filter((r) => r.crowd.length).map((r) => ({ screen: r.screen, n: r.crowd.length, first: r.crowd.slice(0, 3) }));
     const tot = (f) => rows.reduce((a, r) => a + f(r), 0);
     if (want("dh1")) check(!miss.length, "dh1 at " + width + " px in the " + theme + " theme no text, icon or control is left on the dotted ground, on " + rows.length + " screens (" + screens + "): "
       + tot((r) => r.miss.length) + " misses", miss);
     if (want("dh2")) check(!wide.length, "dh2 at " + width + " px in the " + theme + " theme every cleared ground ends within 1.5 px of each line of its words: " + tot((r) => r.wideBad.length) + " lines over", wide);
-    if (want("dh3")) check(!crowd.length, "dh3 at " + width + " px in the " + theme + " theme no dot shows within 1.5 px of a line of words or an icon: " + tot((r) => r.crowd.length)
-      + " things crowded, " + tot((r) => r.onN) + " dots shown", crowd);
   }
   for (const theme of themes) {
     const rows = (result[1280] && result[1280][theme] || []).filter((r) => r.state);

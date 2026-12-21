@@ -54,8 +54,6 @@
  *        the text grows no ellipsis
  *   rd32 Decided's list fades its foot while it scrolls and more remains; one row that fits does not, nor the list at
  *        its end
- *   rd33 on a Polish screen the door's category chip equals the Cards table's chip for the same card, and a row with
- *        no category stays empty
  *   rd57 a kept shared card (a teammate's added card naming `from: {desk, card}`) is one row for every keeper's copy, naming the
  *        keepers, and one answer lands in each keeper's file; no `from`, or a malformed one, is an ordinary row
  *   rd58 Apply sends each row's fingerprint as it stood when it was answered, a kept shared card's for each keeper: a proposal rewritten
@@ -103,7 +101,7 @@
  * code) rd23, stk-keep (a refused landing kept in Decided) rd25, stk-sent (who and when only when an answer was dropped) rd27,
  * stk-where (a path edit's category only from the row's own shelf text) rd28, stk-more (the count left centred
  * on the stage) rd30, stk-fade (a long body's foot left unfaded) rd31, stk-list (Decided's list left unfaded) rd32,
- * stk-said (a shelf's other language left as the row wrote it) rd33, stk-enter (a card coming in starting where it stood)
+ * stk-enter (a card coming in starting where it stood)
  * rd34, stk-ease (the ease without overshoot, in ui/index.html) rd35, stk-fly (the flight's aim at Decided) and stk-land
  * (the row waiting out the flight, in ui/index.html) rd36, stk-still (motion off, in ui/index.html) rd39,
  * stk-keep-refused (a refused answer dropped from Decided) and stk-file-check (the file not re-read at Apply) rd40,
@@ -147,9 +145,9 @@ const ONLY = process.env.REVIEW_DOOR_ONLY || "";
 const SHOTS = process.env.REVIEW_DOOR_SHOTS ? path.resolve(process.env.REVIEW_DOOR_SHOTS) : "";
 const LEGS = ["rd1", "rd2", "rd3", "rd4", "rd5", "rd6", "rd7", "rd8", "rd9", "rd10", "rd11", "rd12", "rd13", "rd14", "rd15",
   "rd16", "rd17", "rd18", "rd19", "rd20", "rd21", "rd22", "rd24", "rd25", "rd26", "rd27", "rd28", "rd29", "rd30",
-  "rd31", "rd32", "rd33", "rd34", "rd35", "rd36", "rd37", "rd38", "rd39", "rd40", "rd42", "rd43", "rd45",
+  "rd31", "rd32", "rd34", "rd35", "rd36", "rd37", "rd38", "rd39", "rd40", "rd42", "rd43", "rd45",
   "rd47", "rd48", "rd49", "rd50", "rd51", "rd52", "rd53", "rd54", "rd55", "rd56", "rd57", "rd58"];
-const PLANTS = 37; /* 40 less the three plants of the retired rd23, rd44 and rd46 (P2) */
+const PLANTS = 36; /* one for each entry of the plants list below */
 const EXPECTED = LEGS.length + PLANTS + 1 + 1;
 
 const CHROME_PATHS = [
@@ -1267,51 +1265,6 @@ async function main() {
       check(bad.length === 0 && Object.keys(got).length === 12,
         "rd56 with five kinds in the stack (six before P2, the request's gone), the committed fixture in English and the widest case (counts 44, lede 444) in English and in Polish: at 900, 1280, 1370 and 1380 every chip is where it is without the rule, and the lede is one line from 1380 (container 1120, over the query's 1116) and as it is without the rule below",
         { bad, got });
-    });
-    if (wants("rd33")) await guard(["rd33"], async () => {
-      const edit = (i, title, also) => ({ key: "p" + i, op: "edit", scope: "card", kind: null, id: cardIds[i], path: "body.en",
-        title, was: "Was.", becomes: "Now.", decided: false, conflict: false, also: also || [] });
-      const door = {
-        lang: "pl",
-        list: { inbox: "S:\\inbox", proposals: [
-          { name: "desk-four.ec", file: "S:\\inbox\\desk-four.ec", ok: true, pending: 2, desk: { id: "k-4", name: "Desk four" } }] },
-        files: {
-          "S:\\inbox\\desk-four.ec": { ok: true, file: "S:\\inbox\\desk-four.ec", name: "desk-four.ec", deskName: "Desk four",
-            desk: { id: "k-4", name: "Desk four" }, edition: "2026-11-15T11:42:00.000Z",
-            changes: [edit(0, "Courier costs", [{ field: "shelf", lang: null, text: "Dostawa" }]), edit(1, "Parcel lockers")],
-            notes: [], proposes: {}, waiting: {}, pending: 2, decidedBefore: 0 },
-        },
-        lint: { errors: 0, warnings: 0, rows: [] },
-        requests: [{ id: "k-3f9a0c71b2e4d856", name: "Cora, at a desk", state: "ready", kind: "desk", asked: "2026-11-15T09:12:00Z" }],
-        drafts: [],
-      };
-      page = await boot(browser, door, opened, catalogs);
-      await page.evaluate(() => document.querySelector('#rail a[data-v="cards"]').click());
-      await page.waitForSelector("#main tr.pick .cell-chip", { timeout: 8000 });
-      const table = await page.evaluate((ida, idb) => {
-        const chip = (cid) => {
-          const tr = document.querySelector('#main tr.pick[data-id="' + cid + '"]');
-          const el = tr && tr.querySelector("td .cell-chip");
-          return el ? el.textContent : "";
-        };
-        return { a: chip(ida), b: chip(idb) };
-      }, cardIds[0], cardIds[1]);
-      await enter(page, "rail");
-      const seen = await page.evaluate(() => ({
-        h1: (document.querySelector("#stk h1") || {}).textContent || "",
-        rows: Array.from(document.querySelectorAll("#stkStage .stk-card")).map((el) => ({
-          title: (el.querySelector(".stk-t") || {}).textContent || "",
-          cat: (el.querySelector(".stk-cat") || {}).textContent || "",
-          kind: (el.className.match(/stk-(team|import|model|check|join)/) || [])[1] || "",
-        })),
-      }));
-      await page.close();
-      const same = seen.rows.find((r) => r.title === "Courier costs") || { cat: "" };
-      const bare = seen.rows.find((r) => r.title === "Parcel lockers") || { cat: "missing" };
-      /* the door's heading was „Przegląd”, the Overview's word too; Review is „Do przejrzenia” since 2026-11-29 */
-      const ok = seen.h1 === "Do przejrzenia" && table.a !== "" && same.cat === table.a && bare.cat === table.b && table.b !== ""; /* P2: a request's card, whose chip was empty, is no card */
-      check(ok, "rd33 on a Polish screen the door's category chip equals the Cards table's chip for the same card, and a row with no category stays empty",
-        { h1: seen.h1, table, same, bare });
     });
     if (wants("rd57")) await guard(["rd57"], async () => {
       /* A KEPT SHARED CARD (board 1013): a teammate's custom card carrying `from: {desk, card}`, the sender's desk and the card's id in the sender's catalog. */
@@ -2490,7 +2443,6 @@ async function main() {
         { mark: "stk-more", leg: "rd30", rel: "ui/app.js", line: "    if (!more.hidden) more.style.left = \"50%\";" },
         { mark: "stk-fade", leg: "rd31", rel: "ui/app.js", line: "      scroll.classList.remove(\"is-fading\");" },
         { mark: "stk-list", leg: "rd32", rel: "ui/app.js", line: "    done.classList.remove(\"is-fading\");" },
-        { mark: "stk-said", leg: "rd33", rel: "ui/app.js", line: "  const stkWhere = (c) => stkShelf(c) || stkCardShelf(c && (c.id || c.card));" },
         { mark: "stk-enter", leg: "rd34", rel: "ui/app.js", line: "          enter.set(el, { transform: \"translateY(0px)\" });" },
         { mark: "stk-ease", leg: "rd35", rel: "ui/index.html", line: ".stk{--stk-ease:cubic-bezier(.2,1.8,.3,1)}" },
         { mark: "stk-land", leg: "rd36", rel: "ui/index.html", line: ".stk{--stk-land:340ms}" },

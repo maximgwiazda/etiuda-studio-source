@@ -5185,7 +5185,7 @@
     return at > 0 && r.card && w.slice(0, at).indexOf(r.card) >= 0 ? w.slice(at + 2) : w; /* plant:ck-what */
   }
   /** A finding as a tooltip says it: its severity's word, then its sentence. */
-  const ckPillSays = (r) => lintLine(r).pill + ": " /* few-forms: a name, not a count */ + ckWhat(r);
+  const ckPillSays = (r) => lintLine(r).pill + ": " + ckWhat(r);
   function ckWhy(r) {
     const y = String(lintLine(r).why || ""), at = y.indexOf(": "), own = at > 0 && r.card && y.slice(0, at).indexOf(r.card) >= 0 ? y.slice(at + 2) : y;
     return own === ckWhat(r) ? "" : own;
@@ -10933,7 +10933,7 @@
           return;
         }
         const said = (v) => (Array.isArray(v) ? v.map((z) => (z && typeof z === "object" ? z.code || z.name || z.id || stable(z) : String(z))).join(", ")
-          : v && typeof v === "object" ? Object.keys(v).sort().map((z) => z + ": " /* few-forms: a name, not a count */ + (typeof v[z] === "string" ? v[z] : stable(v[z]))).join("; ") : v == null ? "" : String(v));
+          : v && typeof v === "object" ? Object.keys(v).sort().map((z) => z + ": " + (typeof v[z] === "string" ? v[z] : stable(v[z]))).join("; ") : v == null ? "" : String(v));
         const p = chgWords(said(was[key]), said(now[key]));
         out.o.push({ e, t: key === "langs" || key === "commentLang" ? T("Languages") : key === "variables" ? T("Variables") : T("Catalog"), what: "",
           run: chgRun(p.pre, p.was, p.now, p.post), key: "other:" + key });
@@ -14751,7 +14751,7 @@
   }
   const PR_FACES = 60;
   const prInitials = (name) => String(name || "").trim().split(/\s+/).filter(Boolean).slice(0, 2).map((w) => Array.from(w)[0]).join("").toUpperCase() || "?";
-  /** The pane's head, before the press and after it: the team, who leads it, and a shared folder's path where the team is not on Etiuda's
+  /** The pane's head, before the press and after it: the team, who leads it, and the project's folder path where the team is not on Etiuda's
    *  servers (data-path, for a reader and a test; cut in the middle by prFitVia, whole on the pointer's rest). */
   function prTeamHtml(p) {
     const t = prTeam() || {}, row = (S.teams || []).find((x) => x && t.id && x.id === t.id) || null;
@@ -14964,8 +14964,8 @@
   }
   /** What Copy the details puts on the clipboard: Studio's version, the catalog's id and rev, and each line as the plan cut it. */
   function faultText(f) {
-    return ["Etiuda Studio " /* few-forms: a name, not a count */ + ((S.host && S.host.version) || ""),
-      "catalog: " /* few-forms: a name, not a count */ + (f.id || ""), "rev: " /* few-forms: a name, not a count */ + (f.rev == null ? "" : f.rev)]
+    return ["Etiuda Studio " + ((S.host && S.host.version) || ""),
+      "catalog: " + (f.id || ""), "rev: " + (f.rev == null ? "" : f.rev)]
       .concat(f.lines || []).join("\n");
   }
   /** Copy the details, which reads "Details copied" a moment after a copy, at its own width (signInCopyBtn, copiedOn). */
@@ -16957,7 +16957,7 @@
     if (stxSigSpent || !S.host || !S.host.version) return;
     stxSigSpent = true;
     const line = T("Created by Max Gwiazda © {YEAR}", { YEAR: String(new Date().getFullYear()) }), m = /^(.*?)(\S+ \S+)( ©.*)$/.exec(line) || [line, line, "", ""];
-    stxShow('<span class="sb-t">' + esc(m[1]) + "<b>" + esc(m[2]) + "</b>" + esc(m[3]) + " · Etiuda Studio <b>" /* few-forms: a name, not a count */ + esc(S.host.version)
+    stxShow('<span class="sb-t">' + esc(m[1]) + "<b>" + esc(m[2]) + "</b>" + esc(m[3]) + " · Etiuda Studio <b>" + esc(S.host.version)
       + "</b> · <b>Etiuda Source-Available Licence 1.0</b></span>", true);
   }
   /** A change that was said now shows as an event: the newest replaces the last. */
@@ -17166,7 +17166,7 @@
     const sh = card ? shelves().find((t) => t.id === card.shelf) : null;
     return sh ? label(sh) : "";
   }
-  const stkWhere = (c) => stkShelfSaid(stkShelf(c)) || stkCardShelf(c && (c.id || c.card)); /* plant:stk-said */
+  const stkWhere = (c) => stkShelfSaid(stkShelf(c)) || stkCardShelf(c && (c.id || c.card));
   /** A draft knows a category from the card it writes, or from a shelf it already holds; a new card with neither does not. */
   function stkDraftWhere(d) {
     if (!d) return "";

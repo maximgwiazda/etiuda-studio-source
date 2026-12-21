@@ -613,7 +613,7 @@ async function mends(root, src) {
   }
   UNFRAMED.forEach(([line, kind, v]) => lines.push({ frame: line, kind, line, v }));
   const want = (k, l, go) => k === "reply" ? { section: "cards", sel: card1.id } : k === "scenario" ? { section: "intents", tag: (go && go.id) || sc[1] }
-    : k === "category" ? { section: "categories", tag: /fav/.test(l.frame) ? "fav" : cat } : k === "variable" ? { section: "variables", vr: l.v || "REPLYBY" }
+    : k === "category" ? { section: "cards", tag: /fav/.test(l.frame) ? "fav" : cat } : k === "variable" ? { section: "variables", vr: l.v || "REPLYBY" }
     : k === "details" ? { section: "settings" } : k === "replies" ? { win: "new-reply" } : k === "categories" ? { win: "new-category" }
     : k === "facts" ? { section: "facts" } : null;
   const R = pageOn(root, "en", null, src), P = R.page;

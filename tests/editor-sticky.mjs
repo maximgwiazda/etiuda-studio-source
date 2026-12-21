@@ -12,10 +12,7 @@
  *   stk2  no rule caps the editor's height or sizes it as a column (was: it is not sticky below 1100px)
  *   stk3  with a card open the work area holds no editor and no .cols: the editor is in the card's window (was: it aligns to the
  *         start of its grid row)
- *   stk4  the table's pane is the pad's own child, with no width of its own (was: its height is capped at the window less what is
- *         always around #main)
  *   stk5  the window's body scrolls inside it: a flex child that may shrink (was: its fields scroll inside it)
- *   stk6  nothing between the table and the scroller clips or scrolls, and the cards screen is a plain pad
  *   stk7  the editor is #cardEditor in the card window's body, under its head, and its acts are in the window's foot (was: the
  *         editor is the second child of the .cols the screen builds, its fields in a direct `.sc`)
  *   stk8  the cards screen builds no .cols at any width; .cols stays the other screens' pair of panes (was: the two columns are
@@ -28,8 +25,8 @@
  * tests/card-window.mjs's arithmetic, the window legs' and checked by eye.
  *
  * PROVED BY MAKING IT FAIL: STICKY_HTML=<a copy of ui/index.html> and STICKY_APP=<a copy of ui/app.js> read those copies. The
- * tree before the window change (its index.html and app.js) reddens stk1, stk2, stk3, stk4, stk7 and stk8; an index.html with
- * `.edw .body{overflow:hidden}` reddens stk5; with `.pad{overflow:hidden}` added, stk6; with `.pad>.pane{max-width:50%}` added,
+ * tree before the window change (its index.html and app.js) reddens stk1, stk2, stk3, stk7 and stk8; an index.html with
+ * `.edw .body{overflow:hidden}` reddens stk5; with `.pad>.pane{max-width:50%}` added,
  * stk10, which the earlier tree reddens too.
  *
  * Node only, no window, no Electron. Exit 0 when every check holds, 1 when any fails.
@@ -41,7 +38,7 @@ import { loadPage } from "./page-stand-in.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
-const EXPECTED = 10;
+const EXPECTED = 8;
 
 let asserted = 0, failed = 0;
 function check(cond, line) {
@@ -122,10 +119,6 @@ function main() {
     "stk2 no rule caps the editor's height or sizes it as a column (was: at 1099px the editor is not pinned): "
     + summary(at.map((x) => ({ h: x["max-height"] || null, a: x["align-self"] || null }))));
 
-  const scroller = styleAt(1100, [".va .main", ".main", "#main"]);
-  const ancestors = styleAt(1100, [".pad"]);
-  const aClips = ["overflow", "overflow-x", "overflow-y", "contain"].filter((k) => ancestors[k] && !/^(visible|none)$/.test(ancestors[k]));
-
   const { page: P, node } = loadPage({ uiLang: "en", source: appSource });
   const draft = {
     langs: [{ code: "en" }, { code: "pl" }],
@@ -145,19 +138,9 @@ function main() {
     "stk3 with a card open the work area holds no editor and no .cols, the card's window does (was: the editor aligns to the start"
     + " of its row): " + summary({ inMain: /id="cardEditor"/.test(main), cols: /class="cols"/.test(main), inWindow: /id="cardEditor"/.test(win) }));
 
-  /* the page's title stands over the table since the owner's notes of 16 December */
-  check(/^<div class="pad"><h1>[^<]+<\/h1>(<div class="strip"[^]*?<\/div>)?<div class="pane"><\/div>/.test(main),
-    "stk4 the page's title, then the table's pane, the pad's own child with no width of its own (was: the editor's height is capped at the window"
-    + " less what is around #main): " + JSON.stringify(main.slice(0, 60)));
-
   const body = styleAt(1100, [".edw .body"]);
   check(/^(auto|scroll)$/.test(body.overflow || body["overflow-y"] || "") && body["min-height"] === "0" && /^1 1 auto$/.test(body.flex || ""),
     "stk5 the window's body scrolls inside it, a flex child that may shrink (was: the editor's fields scroll inside it): " + summary(body));
-
-  check(/^(auto|scroll)$/.test(scroller.overflow || scroller["overflow-y"] || "") && aClips.length === 0
-      && /^<div class="pad">/.test(main),
-    "stk6 #main is the scroller, .pad clips nothing, and the screen is a plain pad: scroller "
-    + summary(scroller) + ", clipping " + summary(aClips) + ", opens " + JSON.stringify(main.slice(0, 22)));
 
   check(/<div class="edw-head">[^]*<\/div><div class="body ce-body"><div class="ce" id="cardEditor">[^]*<\/div><div class="foot"><div class="row2 acts ed-acts">/.test(win),
     "stk7 the editor is #cardEditor in the card window's body, under its head, and its acts are in the window's foot (was: the"

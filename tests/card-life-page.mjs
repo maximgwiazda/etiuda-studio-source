@@ -31,6 +31,11 @@ const tableSaid = (start, vars) => {
 const SCRATCH = path.join(ROOT, "scratch", "card-life-page");
 const EXPECTED = 61;
 const NB = String.fromCharCode(160);
+/* An edition's date as the page says it: day, month and, in another year, the year, joined by no-break spaces; dayT reads it as text() does. */
+const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const DAY = (ed) => { const [y, m, d] = String(ed).slice(0, 10).split("-").map(Number); return d + NB + MON[m - 1] + (y !== new Date().getFullYear() ? NB + y : ""); };
+const dayT = (ed) => DAY(ed).replace(/\u00a0/g, " ");
+const DAYRE = "\\d+ \\w+(?: \\d{4})?";
 
 let asserted = 0, failed = 0, skipped = 0;
 function check(cond, line) {
@@ -128,7 +133,7 @@ async function main(argv) {
   await P.histFor(ids.charlie);
   await sleep(40);
   const said = text(P.retBox(charlie));
-  check(said.indexOf(published[13]) === "Retired in rev 13 (".length && /^Retired in rev 13 \(2026-09-23\)\. The desks keep it out of sight, together with its stars, own edits and counts, until it is restored\. Restore$/.test(said),
+  check(said.indexOf(dayT(published[13])) === "Retired in rev 13 (".length && new RegExp("^Retired in rev 13 \\(" + dayT(published[13]) + "\\)\\. The desks keep it out of sight, together with its stars, own edits and counts, until it is restored\\. Restore$").test(said),
     "pg2d markup: once the history has answered, the box names the rev that retired it and its dated edition (board 902): " + JSON.stringify(said));
   const acts = P.cardActs(charlie), actsB = P.cardActs(bravo);
   const order = (h) => ["card-dup", "card-retire", "card-restore", "card-del"].map(a => [h.indexOf('data-act="' + a + '"'), a]).filter(x => x[0] >= 0).sort((a, b) => a[0] - b[0]).map(x => x[1]).join();
@@ -212,9 +217,9 @@ async function main(argv) {
   await P.histFor(ids.bravo); await sleep(40);
   const hist = P.histHtml(P.cardById(ids.bravo));
   const rowsH = [...hist.matchAll(/<div class="hrow( now)?">([^]*?)<\/div>/g)].map(m => text(m[2]));
-  check(rowsH.length === 3 && rowsH[0].indexOf("rev 9 " + published[9]) === 0 && rowsH[1].indexOf("rev 4 " + published[4]) === 0 && rowsH[2].indexOf("rev 1 " + published[1]) === 0
-        && /rev 9 \S+ text “Note for revision 9\.”/.test(rowsH[0]) && /rev 4 \S+ title “Note for revision 4\.”/.test(rowsH[1])
-        && /rev 1 \S+ added “Note for revision 1\.”/.test(rowsH[2]),
+  check(rowsH.length === 3 && rowsH[0].indexOf("rev 9 " + dayT(published[9])) === 0 && rowsH[1].indexOf("rev 4 " + dayT(published[4])) === 0 && rowsH[2].indexOf("rev 1 " + dayT(published[1])) === 0
+        && new RegExp("rev 9 " + DAYRE + " text “Note for revision 9\\.”").test(rowsH[0]) && new RegExp("rev 4 " + DAYRE + " title “Note for revision 4\\.”").test(rowsH[1])
+        && new RegExp("rev 1 " + DAYRE + " added “Note for revision 1\\.”").test(rowsH[2]),
     "pg5a markup: a card changed in revs 4 and 9 shows three rows, newest first, each with its rev, then its date (board 902), kind and"
     + " the first line of the note: " + JSON.stringify(rowsH));
   const segs = hist.split('<div class="hrow').slice(1);
@@ -223,7 +228,7 @@ async function main(argv) {
     "pg5b markup: every older row has Compare and Restore this text and the newest row, marked, has neither");
   await P.histFor(ids.charlie); await sleep(40);
   const rowsC = [...P.histHtml(P.cardById(ids.charlie)).matchAll(/<div class="hrow( now)?">([^]*?)<\/div>/g)].map(m => text(m[2]));
-  check(rowsC.length === 2 && /rev 13 \S+ retired/.test(rowsC[0]) && /rev 1 \S+ added/.test(rowsC[1]),
+  check(rowsC.length === 2 && new RegExp("rev 13 " + DAYRE + " retired").test(rowsC[0]) && new RegExp("rev 1 " + DAYRE + " added").test(rowsC[1]),
     "pg5c markup: the history is asked for per card, and a card retired at 13 shows retired above added: " + JSON.stringify(rowsC));
   const fresh = await wire(S.addCard(dir, open.draft.tags[0].id, "Fresh card", "A body."));
   P.S.open.draft.cards.push(fresh.card);
@@ -265,11 +270,11 @@ async function main(argv) {
   check(nodesPg.map(m => m[4]).join() === "1,4,9,14" && nodesPg.filter(m => m[2] === "true").map(m => m[4]).join() === "4,9",
     "pg7c markup: the strip holds the card's editions oldest first, rev 1, 4, 9 and the newest edition 14, with 4 and"
     + " 9 picked: " + JSON.stringify(nodesPg.map(m => [m[4], m[2]])));
-  check(pg.includes("<h3>What changes · rev" + NB + "4 (" + published[4] + ") → rev" + NB + "9 (" + published[9] + ") “Note for revision 9.”</h3>")
+  check(pg.includes("<h3>What changes · rev" + NB + "4 (" + DAY(published[4]) + ") → rev" + NB + "9 (" + DAY(published[9]) + ") “Note for revision 9.”</h3>")
         && /<th>What changes<\/th><th>Was<\/th><th>Becomes<\/th>/.test(pg) && /<tr><td class="diff"><b>Reply changed<\/b><br>[^<]+<br><span class="n">text EN<\/span><\/td>/.test(pg)
         && !pg.includes(ids.delta) && !pg.includes(ids.bravo + " ") && !/text\.en|placeholder:/.test(pg.slice(pg.indexOf("<h3>What changes"))),
     "pg7d markup: the Archive's own table, headed with the two revisions and the note, over this card's change alone, the row worded by the interface with the reply's title and the field, and no id");
-  check(new RegExp('data-act="hist-restore" data-e="' + published[4] + '" title="rev' + NB + '4 \\(' + published[4] + '\\)">[^]*?Restore the text of rev 4').test(pg)
+  check(new RegExp('data-act="hist-restore" data-e="' + published[4] + '" title="rev' + NB + '4 \\(' + DAY(published[4]) + '\\)">[^]*?Restore the text of rev 4').test(pg)
         && /It comes back as a new change in the draft\. Nothing in the archive changes\./.test(pg),
     "pg7e markup: one button restores the older text of the pair, and the page says what it does");
   P.paintRail();
@@ -456,7 +461,7 @@ async function main(argv) {
   const bar13 = text(home.node("#undo").innerHTML);
   check(content(draftOf(dir)) === content(cat13) && api.calls.indexOf("restoreEdition") >= 0 && P.S.cover === null
         && P.S.open.draft.cards.length === cat13.cards.length && P.S.undo && P.S.undo.bulk === true
-        && home.node("#undo").hidden === false && bar13 === "Restored rev 4 (" + published[4] + ") to the draft. Undo Ctrl+Z",
+        && home.node("#undo").hidden === false && bar13 === "Restored rev 4 (" + dayT(published[4]) + ") to the draft. Undo Ctrl+Z",
     "pg13c confirming makes the draft rev 4's content on disk and on the page, closes the cover, and the undo bar says what"
     + " was done: " + JSON.stringify(bar13));
   check(treeHash(path.join(dir, ARCHIVE)) === archive13 && P.S.section === "archive",
@@ -469,8 +474,8 @@ async function main(argv) {
   const line13 = P.chgLine({ did: { kind: "rollback", edition: published[4], rev: 4 }, cards: [moved13(ids.delta), moved13(ids.bravo)] });
   const line13b = P.chgLine({ did: { kind: "rollback", edition: published[4], rev: null }, cards: [], other: { keys: ["langs"], was: {}, now: {} } });
   /* text() reads the page's no-break spaces (between a number and its word) as spaces */
-  check(text(line13.line) === "Restored rev 4 (" + published[4] + ") to the draft." && text(line13.size) === "2 replies"
-        && text(line13b.line) === "Restored revision " + published[4] + " to the draft." && line13b.size === "",
+  check(text(line13.line) === "Restored rev 4 (" + dayT(published[4]) + ") to the draft." && text(line13.size) === "2 replies"
+        && text(line13b.line) === "Restored revision " + dayT(published[4]) + " to the draft." && line13b.size === "",
     "pg13f the Changes list names it by its rev and edition, or its edition where there is no rev, with the cards it moved: "
     + JSON.stringify([line13, line13b]));
 

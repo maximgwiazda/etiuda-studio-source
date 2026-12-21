@@ -460,7 +460,7 @@
       /* A number pad's key names the number pad, so a row's two chords never read alike ("Ctrl++" and "Ctrl+Num +"). */
       var pad = lab.slice(6);
       var padNames = { Add: "+", Subtract: "-", Multiply: "*", Divide: "/", Decimal: ".", Equal: "=" };
-      lab = "Num " /* few-forms: a name, not a count */ + (Object.prototype.hasOwnProperty.call(padNames, pad) ? padNames[pad] : pad);
+      lab = "Num " + (Object.prototype.hasOwnProperty.call(padNames, pad) ? padNames[pad] : pad);
     }
     else if (lab.length === 1) lab = lab.toUpperCase();
     parts.push(lab);

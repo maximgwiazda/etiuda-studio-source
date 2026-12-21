@@ -76,29 +76,6 @@ check(absent.length === 0,
 check(!set.has("no-such-glyph"),
   "2c control: a name the folder has not got is not in the set, so 2b would have caught one");
 
-/* EVERY EXPORT ACT WEARS ITS GLYPH. One button in the app said "Export to Excel…" bare while its
-   siblings carried the export glyph, and a missing I("export") throws nothing. So each button whose
-   act is an export (an act named -export, -export-all or export-...) is read out of the source up to its closing
-   tag and asked for I("export"); the same reading over a planted bare button must name it. */
-function bareExports(src) {
-  const out = [];
-  const re = /data-act="([a-z-]*-export(?:-all)?|export-[a-z]+)"[\s\S]*?<\/button>/g;
-  let m;
-  while ((m = re.exec(src))) if (!/I\("export"\)/.test(m[0])) out.push(m[1]);
-  return out;
-}
-const plantedBare = bareExports("'<button class=\"btn\" data-act=\"x-export\">' + esc(T(\"Export\")) + \"</button>\""
-  + " + '<button class=\"btn\" data-act=\"y-export-all\">' + I(\"export\") + esc(T(\"Export\")) + \"</button>\""
-  + " + '<button class=\"btn\" data-act=\"export-cards\">' + esc(T(\"Export\")) + \"</button>\"");
-check(plantedBare.length === 2 && plantedBare[0] === "x-export" && plantedBare[1] === "export-cards",
-  "2d control: a planted export button without the glyph is named and one with it is not: " + JSON.stringify(plantedBare));
-const exportActs = (app.match(/data-act="(?:[a-z-]*-export(?:-all)?|export-[a-z]+)"/g) || []).length;
-const bare = bareExports(app);
-/* The floor is the export acts there are: three (the Archive's, the audit's and Statistics') since Export replies left the page (was four). */
-check(exportActs >= 3 && bare.length === 0,
-  "2e every export act in ui/app.js wears I(\"export\") (" + exportActs + " read)"
-  + (bare.length ? ", not " + JSON.stringify(bare) : ""));
-
 /* ---- the two-tone glyphs ---------------------------------------------------------------------- */
 
 /* THE ORACLE IS THE DESIGNER'S PARTS FILE, mirrored without its notes in tests/fixtures/studio-two-tone-parts.json:

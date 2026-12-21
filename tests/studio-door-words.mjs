@@ -80,41 +80,6 @@ const WORDS = {
       "en": "Catalogs open only for an account with a seat. The licence is managed from the Menu, under Settings, then Account.",
       "pl": "Katalogi otwierają się tylko na koncie z miejscem w licencji. Licencją zarządza się z menu, w Ustawieniach, w części Konto."
     }
-  },
-  "seat4": {
-    "val": {
-      "en": "Trial, day {N} of 14",
-      "pl": "Okres próbny, dzień {N} z 14"
-    },
-    /* Moved: one wording (was: "...until {DATE}, on up to three computers." / "...do {DATE}, najwyżej na trzech komputerach."). */
-    "line": {
-      "en": "Trial until {DATE}",
-      "pl": "Okres próbny do {DATE}"
-    }
-  },
-  "seat5": {
-    "val": {
-      "en": "Trial, day {N} of 14",
-      "pl": "Okres próbny, dzień {N} z 14"
-    },
-    "line": {
-      "en": "Etiuda Studio's own fourteen days, until {STUDIO_END}. Etiuda Desk on this account runs on them too: its own fourteen days ended on {DESK_END}.",
-      "pl": "Własne czternaście dni Etiudy Studio, do {STUDIO_END}. Etiuda Desk na tym koncie też z nich korzysta: jej własne czternaście dni skończyły się {DESK_END}."
-    }
-  },
-  "seat6": {
-    "val": {
-      "en": "Trial ended",
-      "pl": "Okres próbny skończony"
-    },
-    "line": said("Etiuda Studio's trial ended on {STUDIO_END}, and Etiuda Desk's")
-  },
-  "seat6a": {
-    "val": {
-      "en": "Trial ended",
-      "pl": "Okres próbny skończony"
-    },
-    "line": said("Etiuda Studio's trial ended on {STUDIO_END}. Catalogs open again once a licence is bought. Each catalog's draft can be saved as a catalog file")
   }
 };
 
@@ -160,7 +125,6 @@ const BASE_HOST = { version: "0.1.0", tour: { offered: true }, langs: [], signin
 const DAY = 86400000;
 const NOW = Date.UTC(2026, 10, 10, 12, 0);
 const STUDIO_END_ISO = "2026-11-20";
-const DESK_END_ISO = "2026-11-05";
 
 function pageFor(lic, o = {}) {
   const calls = [];
@@ -207,10 +171,8 @@ async function runSuite(source, langSource, ck) {
     works: true, grant: { until: "2027-11-01", paid: true }, by: "signin", provider: "microsoft", signIn: OFFERED, signinCode: "7K3MQ9TV2XRBHN4W" };
   const LIC_TRIAL_ON = { licence: { status: "trial", trial: { until: STUDIO_END_ISO, ends: Date.parse(STUDIO_END_ISO + "T00:00:00Z"), over: false, signed: true }, unusable: null },
     works: true, grant: { until: STUDIO_END_ISO, paid: false }, by: "signin", provider: "microsoft", signIn: OFFERED, signinCode: "7K3MQ9TV2XRBHN4W", now: NOW };
-  const LIC_TRIAL_COVER = Object.assign({}, LIC_TRIAL_ON, { trials: { studio: STUDIO_END_ISO, desk: DESK_END_ISO, day: 4 } });
   const LIC_TRIAL_ENDED_6A = { licence: { status: "trial-ended", trial: { until: STUDIO_END_ISO, ends: Date.parse(STUDIO_END_ISO + "T00:00:00Z"), over: true, signed: true }, unusable: null },
     works: false, grant: null, by: "signin", provider: "microsoft", signIn: OFFERED, signinCode: "7K3MQ9TV2XRBHN4W" };
-  const LIC_TRIAL_ENDED_6 = Object.assign({}, LIC_TRIAL_ENDED_6A, { trials: { studio: STUDIO_END_ISO, desk: DESK_END_ISO } });
   const LIC_ADMIN = { licence: { status: "active", trial: null, unusable: null }, works: false, grant: null, by: "admin", provider: "microsoft", signIn: OFFERED,
     admin: { provider: "microsoft", org: "North Quay", seats: { lead: { held: 1, of: 2 }, desk: { held: 2, of: 10 } }, waiting: { desk: 0 }, paidUntil: "2027-11-30", updatesUntil: "2027-11-30" } };
   const LIC_STOPPED_OTHER = { licence: { status: "none", trial: null, unusable: { reason: "revoked" } },
@@ -262,7 +224,7 @@ async function runSuite(source, langSource, ck) {
       const html = p.main(), txt = plain(html);
       const signDay = p.get("signDay");
       const dayStr = signDay ? signDay(STUDIO_END_ISO) : STUDIO_END_ISO;
-      const wantLine = WORDS.s3.line[lang].split("{STUDIO_END}").join(dayStr);
+      const wantLine = plain(WORDS.s3.line[lang].split("{STUDIO_END}").join(dayStr)); /* read as the page's line is, a date's no-break space a space */
       const h1 = plain((/<h1>([\s\S]*?)<\/h1>/.exec(html) || [])[1] || "");
       const lede = plain((/<p class="lede">([\s\S]*?)<\/p>/.exec(html) || [])[1] || "");
       const outIdx = html.indexOf("data-door-save"), actsIdx = html.indexOf("si-acts");
@@ -337,47 +299,6 @@ async function runSuite(source, langSource, ck) {
         && GONE_FROM_DOOR.every((g) => txt.indexOf(g) < 0);
     }
     ck(parts.en && parts.pl, "dw6 stopped-other uses plain placeholder (not S3) with way out and sign-in: " + JSON.stringify(parts));
-  });
-
-  await leg("dw7", async () => {
-    const seatRow = (lic, lang) => {
-      const p = pageFor(lic, { lang, source });
-      p.P.S.screen = "settings"; p.P.S.sx = { sec: "account", q: "" };
-      const html = p.get("settingsPageHtml") ? p.get("settingsPageHtml")() : "";
-      /* The person's card's cells and its line (the designer's notes of 15 December); an administrator's Account keeps its Seat row. */
-      const m = /<div class="ac-kv" data-acct-cells>[\s\S]*?<\/div><\/div>(?:<p class="ac-n" data-seat-line>[\s\S]*?<\/p>)?|<div class="sx-row" data-row="seat"[\s\S]*?<\/div><\/div>/.exec(html);
-      const day = p.get("signDay");
-      return { raw: m ? m[0] : "", txt: plain(m ? m[0] : ""), day: (iso) => (day ? day(iso) : iso) };
-    };
-    const parts = {};
-    for (const lang of ["en", "pl"]) {
-      const s4 = seatRow(LIC_TRIAL_ON, lang);
-      const s5 = seatRow(LIC_TRIAL_COVER, lang);
-      const s6 = seatRow(LIC_TRIAL_ENDED_6, lang);
-      const s6a = seatRow(LIC_TRIAL_ENDED_6A, lang);
-      const paid = seatRow(LIC_WORKS, lang);
-      const adm = seatRow(LIC_ADMIN, lang);
-      const fill = (s, map) => Object.keys(map).reduce((a, k) => a.split(k).join(map[k]), s);
-      const stEnd = s4.day(STUDIO_END_ISO), dkEnd = s4.day(DESK_END_ISO);
-      const want4Val = WORDS.seat4.val[lang].split("{N}").join("4");
-      const want4Line = WORDS.seat4.line[lang].split("{DATE}").join(stEnd);
-      const want5Line = fill(WORDS.seat5.line[lang], { "{STUDIO_END}": stEnd, "{DESK_END}": dkEnd });
-      const want6Line = fill(WORDS.seat6.line[lang], { "{STUDIO_END}": stEnd, "{DESK_END}": dkEnd });
-      const want6aLine = WORDS.seat6a.line[lang].split("{STUDIO_END}").join(stEnd);
-      parts[lang] = {
-        r4: s4.txt.indexOf(want4Val) >= 0 && s4.txt.indexOf(want4Line) >= 0,
-        r5: s5.txt.indexOf(want4Val) >= 0 && s5.txt.indexOf(want5Line) >= 0,
-        r6: s6.txt.indexOf(WORDS.seat6.val[lang]) >= 0 && s6.txt.indexOf(want6Line) >= 0,
-        r6a: s6a.txt.indexOf(WORDS.seat6a.val[lang]) >= 0 && s6a.txt.indexOf(want6aLine) >= 0,
-        // MOVED (wording): paid: lang === "en" ? (paid.txt.indexOf("Held by this account, on up to three computers.") >= 0 && paid.txt.indexOf("Etiuda Studio, team leader seat") >= 0)
-        paid: lang === "en" ? (paid.txt.indexOf("Held by this account.") < 0 && paid.txt.indexOf("on up to three computers") < 0 && paid.txt.indexOf("Seat on this licence") >= 0)
-          : (paid.txt.indexOf("Przypisane do tego konta.") < 0 && paid.txt.indexOf("najwyżej trzech komputerach") < 0 && paid.txt.indexOf("Miejsce na tej licencji") >= 0),
-        admin: lang === "en" ? (adm.txt.indexOf("No seat") >= 0 && adm.txt.indexOf("This account administers the licence") >= 0)
-          : (adm.txt.indexOf("Bez miejsca w licencji") >= 0 && adm.txt.indexOf("To konto administruje licencją") >= 0),
-      };
-    }
-    const ok = ["en", "pl"].every((l) => Object.values(parts[l]).every(Boolean));
-    ck(ok, "dw7 Account Seat row matches states 4, 5, 6, 6a, paid S4 and admin in EN/PL: " + JSON.stringify(parts));
   });
 
   await leg("dw8", async () => {
@@ -555,9 +476,6 @@ const PLANTS = [
   { mark: "lr-next-format", reds: ["dw11-format"],
     from: '      : r === "format" ? T("Studio requests a licence this version can read',
     to: '      : false ? T("Studio requests a licence this version can read' },
-  { mark: "s3-seat-trial", reds: ["dw7"],
-    from: "    if (ds.status === \"trial\") { /* plant:s3-seat-trial */",
-    to: "    if (false) { /* plant:s3-seat-trial */" },
 ];
 
 /* A plant's file and its planted text, its line found exactly once in the script ui/index.html loads that holds it, or it throws

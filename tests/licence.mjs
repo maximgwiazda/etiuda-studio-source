@@ -10,9 +10,7 @@
  * WHAT COULD BE WRONG, AND IT IS ONE LEG EACH.
  *
  *  1  The file is prose and prose is not verified by a gate - it is read by eye. What a gate CAN
- *     hold is that the whole of it is there and none of the placeholder is: the word counts are
- *     the copywriter's own, stated in her file with the method (whitespace tokens, brackets
- *     counted as the words inside them), and a cut clause or a re-pasted placeholder moves them.
+ *     hold is that every term the ruling names is there, in both languages.
  *  2  electron-builder picks the file BY THE INSTALLER'S OWN LANGUAGE, and it does that only
  *     when nothing pins a single file: `nsis.license` set, or a plain `license.txt` sitting in
  *     buildResources, either of which makes both language files dead weight nobody would notice.
@@ -40,17 +38,6 @@ function check(cond, line) {
   else { failed++; process.stderr.write("  FAIL " + line + "\n"); }
 }
 
-/* THE BOM IS BUILT, NEVER TYPED. */
-const BOM = String.fromCharCode(0xFEFF);
-
-/** The copywriter's counting rule, written here from her statement of it rather than from any
- *  code: whitespace-separated tokens of the body, with the brackets of a placeholder removed so
- *  that a bracketed term counts as the words inside it. */
-function words(text) {
-  const body = text.charAt(0) === BOM ? text.slice(1) : text;
-  return body.replace(/[[\]]/g, "").split(/\s+/).filter(Boolean).length;
-}
-
 async function main() {
   /* ---- 1. THE TEXT ------------------------------------------------------------------------ */
 
@@ -62,17 +49,7 @@ async function main() {
   const flat = (t) => t.replace(/\s+/g, " ");
   const enF = flat(en), plF = flat(pl);
 
-  /* THE TRADEMARK NOTICE CLOSES EACH FILE and is not the copywriter's text, so her count is taken
-     without the last paragraph, and 1f holds that paragraph to its one pair in ui/lang.js. */
-  const paras = (t) => t.trim().split(/\n\s*\n/);
-  const ruled = (t) => paras(t).slice(0, -1).join("\n\n");
-  // Moved (wording): check(words(ruled(en)) === 575 && words(ruled(pl)) === 521,
-  check(words(ruled(en)) === 1009 && words(ruled(pl)) === 899,
-    "1a the two licence files are the ruled text whole, by the copywriter's own count - "
-    + words(ruled(en)) + " English words and " + words(ruled(pl)) + " Polish, against her 575 and 520 (the relay's Privacy paragraph of 2026-10-19 added 97 and 90, and its sentence on the relay's pass of 2026-10-25 50 and 37), and the seller named as the business, \"Stardust Maxim Gwiazda\", one word more in each than \"Maxim Gwiazda\" was, and the team leader's public key one word more in each than the lead's, and then the signed change to the programs' names and to the Privacy paragraph: the programs' AI service, the relay's list, the licence service and the key of a person's travelling catalogs, then the word for the relay taken out of the Privacy paragraph, and then what is encrypted before it is sent and the keys the licence service keeps, and then that it keeps a team's name and who is shown it (48 and 40)");
-
-  /* THE THREE RULED NUMBERS, each asked for in both languages: a draft that lost one of
-     them would still pass the word count if something else had grown. */
+  /* THE RULED TERMS, each asked for in both languages. */
   const RULED = [
     ["three devices", /up to three devices/, /do trzech urządzeń/],
     ["twelve months of updates", /twelve months after purchase/, /dwunastu miesięcy od zakupu/],

@@ -238,11 +238,13 @@ function pinnedReader(file) {
      invitations waiting for the person (engine fold 131, board 1017: signinInvitedOf, signinInvitedWords): their helpers and constants,
      sliced where the pin has them (a constant's line may carry a trailing plant mark). */
   /* From the pin that says where the person's seat left another owner's team (signinLeftOf, signinLeftSeenOf): the same, by name. */
-  for (const c of ["SIGNIN_ASKED_MAX", "signinAskedWords", "SIGNIN_INVITED_MAX", "signinInvitedWords", "SIGNIN_PAY_PROVIDERS", "SIGNIN_HELD_KINDS", "SIGNIN_PORTAL", "SIGNIN_COMPUTERS_MAX", "SIGNIN_LEFT_MAX"]) {
+  for (const c of ["SIGNIN_ASKED_MAX", "signinAskedWords", "SIGNIN_INVITED_MAX", "signinInvitedWords", "SIGNIN_PAY_PROVIDERS", "SIGNIN_HELD_KINDS", "SIGNIN_PORTAL", "SIGNIN_COMPUTERS_MAX", "SIGNIN_LEFT_MAX", "SIGNIN_OFF_MAX"]) {
     const m = text.match(new RegExp("^const " + c + " = [^\\n]*;(?:\\s*/\\*[^\\n]*\\*/)?\\s*$", "m"));
     if (m) parts.push(m[0]);
   }
   for (const fn of ["signinAskedOf", "signinAskedWords", "signinInvitedOf", "signinBuyOf", "signinBuyKept", "signinHeldOk", "signinPaysOk", "signinComputersOf", "signinConfirmedOf", "signinLeftOf", "signinLeftSeenOf",
+    /* an administrator's orders on the person (signinOrdersOf), from the pin that carries them out */
+    "signinOrdersOf",
     /* the team's key a sign-in in the browser hands beside its door (signinTeamKeyOf), from the pin that reads it */
     "signinTeamKeyOf"])
     if (new RegExp("^function " + fn + "\\(", "m").test(text)) parts.push(sliceFunction(text, fn));

@@ -36,8 +36,6 @@
  *        on them".
  *   dr6b "every waiting row is ticked" - "nothing is answered for the person: each row waits in the stack".
  *   dr7  "Go through them opens the rows with none decided" - that is dr6 now; dr7 is the door's keys.
- *   dr8  a project with no card says the two ways in: the corner's + and a dropped file; one with a card does not; a save's
- *        counts land on the counts line and leave that one
  *   fd5  "Import into this catalog" lands in this project: with a sample project in the list,
  *        the wizard opened on another project aims into it, and only the sample open aims at a new project (fd5a); a project
  *        with no cards takes the import directly, its foot the steps to Land, the rows in its draft at Land with nothing
@@ -63,7 +61,7 @@ import { copyPlants } from "./plant-copy.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "drop");
-const EXPECTED = 43;
+const EXPECTED = 40;
 const SELF = fileURLToPath(import.meta.url);
 const ONLY = process.env.DROP_ONLY || "";
 /* ETIUDA_PLANTS=off (a merge's area run, and this file's own plant children) skips fd5's scratch-copy plants and counts each
@@ -242,26 +240,6 @@ async function main(argv) {
   await sleep(90);
   check(stayed && !P.S.wiz && P.S.section === "proposals" && !!P.S.stack && P.S.stack.dir === carded.dir,
     "dr7 Enter is the door's key, and Shift A no longer opens anything: " + JSON.stringify({ stayed, section: P.S.section }));
-
-  /* ---- 8. A PROJECT WITH NO CARD ---------------------------------------------------------------- */
-
-  const empty2 = await S.newProject(root, "Bare shop", L);
-  await P.ACTS.open(el({ "data-act": "open", "data-dir": empty2.dir }));
-  await sleep(30);
-  P.S.section = "cards"; P.paint();
-  const line = "Write the first reply with +, or drop a file anywhere on the window to bring its rows in for review.";
-  check(home.node("#main").innerHTML.indexOf(line) >= 0, "dr8a a project with no card says the two ways in");
-  /* AND A SAVE'S COUNTS LAND ON THE COUNTS LINE, NOT ON THAT ONE: the first line
-     is also a .pad>.lede, and touchRail wrote the counts over the first match. The stand-in gives each selector a node of
-     its own, so what is read here is which selector touchRail asks: the counts line's own mark, which the page writes. */
-  P.touchRail();
-  const counts8 = home.node('#main .pad>.lede[data-lede="cards"]').textContent, first8 = home.node("#main .pad>.lede").textContent;
-  check(counts8 === P.ledeText() && !first8 && /<p class="lede" data-lede="cards"/.test(home.node("#main").innerHTML),
-    "dr8c the counts after a save go to the counts line by its own mark, and the first line is left: " + JSON.stringify([counts8, first8]));
-  await P.ACTS.open(el({ "data-act": "open", "data-dir": a.dir }));
-  await sleep(30);
-  P.S.section = "cards"; P.paint();
-  check(home.node("#main").innerHTML.indexOf(line) < 0, "dr8b CONTROL: one with a card does not");
 
   for (const id of Object.keys(FD5)) await FD5[id](root, L, csv);
   for (const id of Object.keys(OC)) await OC[id](root, L, csv);

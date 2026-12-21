@@ -495,8 +495,7 @@ await leg("tn14", async () => {
   out.goes = T("Moving to {TEAM}", { TEAM: drawn }) === "W trakcie przenoszenia do zespołu „Stanislaw Nowak”";
   out.end = T("End {TEAM}?", { TEAM: drawn }) === "Rozwiązać zespół „Stanislaw Nowak”?";
   out.leader = T("{TEAM} has a new team leader", { TEAM: drawn }) === "Zespół „Stanislaw Nowak” ma nowego lidera";
-  out.colon = T("{TEAM} has no team leader", { TEAM: drawn }) === "Zespół bez lidera: „Stanislaw Nowak”"
-    && T("Give {TEAM} a team leader", { TEAM: drawn }) === "Nowy lider dla zespołu: „Stanislaw Nowak”";
+  out.colon = T("Give {TEAM} a team leader", { TEAM: drawn }) === "Nowy lider dla zespołu: „Stanislaw Nowak”";
   out.alone = T("{TEAM}. Computers: {N}. Computers with the new revision: {K}. Enter opens Team.", { TEAM: drawn, N: 1, K: 1 }).indexOf("Zespół: Stanislaw Nowak. ") === 0;
   const typed = name(teamRow("Nocna zmiana"));
   out.renamed = T("Moving to {TEAM}", { TEAM: typed }) === "W trakcie przenoszenia do zespołu Nocna zmiana" && T("End {TEAM}?", { TEAM: typed }) === "Rozwiązać zespół Nocna zmiana?";

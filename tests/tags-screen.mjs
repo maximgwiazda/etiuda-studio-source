@@ -353,19 +353,22 @@ async function main(argv) {
       + four.n + ", rail " + four.rail + ")");
 
     /* ---- the categories, and the engine's own sentence ---------------------------------------- */
-    await press('[data-act="section"][data-v="categories"]', 500);
-    await press('[data-act="tag-del"][data-id="' + F.tagId("Greeting") + '"]', 700);
-    await settleOn(page, '((document.querySelector("#main .dashed") || {}).textContent || "").trim() !== ""', { bound: 30000 });
+    /* they stand in Replies; a category is deleted from its row's menu */
+    await press('[data-act="section"][data-v="cards"]', 500);
+    await page.evaluate((id) => { const r = document.querySelector('#main .reg tr.cat[data-id="' + id + '"]'), b = r.getBoundingClientRect();
+      r.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: b.left + 120, clientY: b.top + b.height / 2 })); }, F.tagId("Greeting"));
+    await settleOn(page, '!!document.querySelector("#ctxMenu:not([hidden]) .mi")', { bound: 30000 });
+    await page.evaluate(() => { Array.from(document.querySelectorAll("#ctxMenu .mi")).find((b) => /^Delete/.test(b.textContent.trim())).click(); });
+    await settleOn(page, '((document.querySelector("#main .rw-refused .dashed") || {}).textContent || "").trim() !== ""', { bound: 30000 });
     const cat = await state(`{
-      note: (document.querySelector("#main .dashed") || {}).textContent || "",
-      cards: Array.from(document.querySelectorAll("#main .pane:last-of-type .t-title")).map(e => e.textContent),
-      h1: (document.querySelector("#main h1") || {}).textContent || "",
-      add: (document.querySelector('[data-act="tag-new"]') || {}).textContent || "",
+      note: (document.querySelector("#main .rw-refused .dashed") || {}).textContent || "",
+      stands: !!document.querySelector('#main .reg tr.cat[data-id="${F.tagId("Greeting")}"]'),
     }`);
+    await press('#main [data-act="cat-refused-select"]', 500);
+    cat.cards = (await state(`{ of: Array.from(document.querySelectorAll('#main .reg tr.sel td.t-title')).map(e => e.textContent) }`)).of;
     catRefusal = cat.note;
-    check(cat.h1 === "Categories" && cat.add === "New category"
-      && cat.cards.join("|") === "Card 1|Card 2",
-      "4a a category two replies sit in is refused the same way, and names them: "
+    check(cat.stands && cat.cards.join("|") === "Card 1|Card 2",
+      "4a a category two replies sit in is refused and stays, and one press selects them: "
       + JSON.stringify(cat.cards));
     check(/Greeting is on 2 replies\. Move or delete replies in this category first\./.test(cat.note),
       "4b in the engine's own sentence for that refusal: " + JSON.stringify(cat.note));
