@@ -134,8 +134,14 @@ function rowHelper(code, name) {
    same tag, both by the same condition, so the state said is the one drawn. */
 const BUTTON_OPEN = /<button\b[^<>]*?class="[^"<>]*'\s*\+\s*\(([^()?]+?)\s*\?\s*" on"\s*:\s*""\)\s*\+\s*'"[^<>]*?aria-expanded="'\s*\+\s*\(\s*([^()]+?)\s*\)/;
 const buttonOpen = (t) => { const m = BUTTON_OPEN.exec(t); return !!m && m[1].trim() === m[2].trim(); };
-const saysState = (t) => (/role="(?:radio|checkbox)"/.test(t) && /aria-checked="/.test(t)) || (/role="option"/.test(t) && /aria-selected="/.test(t))
-  || buttonOpen(t);
+/* A button pressed in, its class's " on" and its aria-pressed by the same condition, in one tag. */
+const BUTTON_PRESSED = /<button\b[^<>]*?class=\\?"[^"<>]*["']\s*\+\s*\(([^()?]+?)\s*\?\s*" on"\s*:\s*""\)[^<>]*?aria-pressed=\\?["']+\s*\+\s*\(\s*([^()]+?)\s*\)/;
+const buttonPressed = (t) => { const m = BUTTON_PRESSED.exec(t); return !!m && m[1].trim() === m[2].trim(); };
+/* A sorted column's button, its state on the column's own header cell: a reader takes aria-sort from no other place. */
+const sortedHead = (t) => /(?:<th\b|role=\\?"columnheader\\?")[^<>]*?aria-sort=/.test(t);
+/* The quotes of an attribute may be escaped, as in the files that write their markup in double quotes. */
+const saysState = (t) => (/role=\\?"(?:radio|checkbox)\\?"/.test(t) && /aria-checked=\\?"/.test(t)) || (/role=\\?"option\\?"/.test(t) && /aria-selected=\\?"/.test(t))
+  || buttonOpen(t) || buttonPressed(t) || sortedHead(t);
 
 /* THE DOORS, each with the state it writes beside the class. A door's name alone lets nothing
    through: 1c holds each one to its own attribute. */
@@ -147,7 +153,7 @@ const DOORS = { saidOn: /SAID_ON\[kind\]/, saidOnIn: /SAID_ON\[kind\][\s\S]*setA
                 /* the tour put away: "on" goes with aria-hidden="true" in the same line, as tourClose */
                 tourAway: /classList\.remove\("on"\);[^\n]*setAttribute\("aria-hidden", "true"\)/,
                 /* the publish field's dots: "on" fills a dot inside a role="img" whose aria-label says the count, set beside it */
-                fieldHtml: /role="img" aria-label="/, fieldSet: /setAttribute\("aria-label"/ };
+                fieldHtml: /role="img" aria-label="/ };
 /* A .cbx written inline carries ticked(), the checkbox's own door, in the same statement. */
 /* A row written with its own role's state beside the class (role="radio" or "checkbox" and aria-checked in the same statement, as
    section 9's switch rows are, role="option" and aria-selected, as a listbox's rows are, or a button's aria-expanded) says it as well. */
@@ -203,11 +209,15 @@ function main() {
       + "  function rowsP() {\n    return '<div class=\"o' + (p ? \" on\" : \"\") + '\" role=\"option\">';\n  }\n"
       + "  function rowsQ() {\n    const rd = (v) => '<div class=\"r' + (v === now ? \" on\" : \"\") + '\" role=\"radio\" aria-checked=\"' + (v === now) + '\">';\n"
       + "    const bare = (v) => '<div class=\"r' + (v === now ? \" on\" : \"\") + '\">';\n"
-      + "    return rd(\"on\") + bare(\"on\");\n  }\n})();\n");
+      + "    return rd(\"on\") + bare(\"on\");\n  }\n"
+      + "  function rowsT() {\n    return '<th' + (a ? ' aria-sort=\"ascending\"' : \"\") + '><button class=\"t' + (a ? \" on\" : \"\") + '\">';\n  }\n"
+      + "  function rowsU() {\n    return '<th><button class=\"t' + (a ? \" on\" : \"\") + '\" aria-sort=\"ascending\">';\n  }\n"
+      + "  function rowsV() {\n    return '<button class=\"c' + (a ? \" on\" : \"\") + '\" aria-pressed=\"' + (a) + '\">';\n  }\n"
+      + "  function rowsW() {\n    return '<button class=\"c' + (a ? \" on\" : \"\") + '\" aria-pressed=\"' + (b) + '\">';\n  }\n})();\n");
     const seen = onWrites(planted), got = seen.map(w => [w.fn, inDoor(w)]);
     check(JSON.stringify(got) === JSON.stringify([["rowsX", true], ["rowsY", false], ["rowsO", true], ["rowsP", false], ["rowsQ", true],
-        ["rowsQ", false], ["rowsQ", false]]),
-      "1f CONTROL: a radio row with aria-checked and a listbox option with aria-selected say their state, the same rows without it"
+        ["rowsQ", false], ["rowsQ", false], ["rowsT", true], ["rowsU", false], ["rowsV", true], ["rowsW", false]]),
+      "1f CONTROL: a radio row with aria-checked, a listbox option with aria-selected, a sorted column whose header cell has aria-sort and a button whose aria-pressed goes with its class say their state, the same rows without it"
       + " are loose, \"on\" as a value is not a write, and \"on\" handed to a row helper that says its state is not a write while"
       + " one handed to a helper that does not is: " + JSON.stringify(got));
   }

@@ -72,6 +72,8 @@
  *   lc8  another account on the same Windows login: the first account's catalogs are not listed, do not open, stay as they were and never
  *        reach the second account's store; one the second account makes and opens travels as theirs
  *   lc15 a catalog marked to no account is listed, and its first open marks it to the account that opens it
+ *   lc17 a catalog marked to nobody that another account's own record of its synced catalogs here names is that account's: not listed, not
+ *        opened, left as it is and never sent to the account signed in
  *   lc9  Remove of a second folder of one id sends no removal; Remove of another account's catalog is refused; Remove of the catalog does
  *   le15 the person's store off by machine policy (Managed, PersonalStore off), or refused by the account's organisation: Sign out signs
  *        out at once and keeps the key and the team here, set aside for the account
@@ -151,7 +153,7 @@ const SELF = fileURLToPath(import.meta.url);
 const nodeRequire = createRequire(import.meta.url);
 const NL = "\n";
 const ONLY = process.env.LEAD_STORE_ONLY || "";
-const EXPECTED = 195; /* 58 (lp12 among them), plus the catalogs' eleven checks (lc1 to lc16 but lc4 and lc10 to lc13), the travel's own nine (lt1 to lt9) and their twenty-seven plants, what a sign-out sets aside (le20 to le30, kw1 to kw3), and their plants, a return to the account's list (le38) with its two plants, and the word that the whole place is there (le39) with its three, and every place taken from (le40) with its two, and the plants of what an account switch sets aside (sw-aside-holds, sw-aside-kept, sw-aside-due) in place of sw-saved */
+const EXPECTED = 196; /* 58 (lp12 among them), plus the catalogs' eleven checks (lc1 to lc16 but lc4 and lc10 to lc13), the travel's own nine (lt1 to lt9) and their twenty-seven plants, what a sign-out sets aside (le20 to le30, kw1 to kw3), and their plants, a return to the account's list (le38) with its two plants, and the word that the whole place is there (le39) with its three, and every place taken from (le40) with its two, and the plants of what an account switch sets aside (sw-aside-holds, sw-aside-kept, sw-aside-due) in place of sw-saved */
 /* This computer's system, as a sign-in names it to the service. */
 const SYSTEM_HERE = { win32: "windows", darwin: "mac", linux: "linux" }[process.platform] || "";
 const HOUR = 3600000, DAY = 24 * HOUR;
@@ -1282,6 +1284,21 @@ async function computers() {
       "lc15 a catalog marked to no account is listed, and its first open marks it to the account that opens it: "
       + short({ listed: oListed.indexOf(betweenId) >= 0, was: betweenWas || null, now: betweenNow === otherMark ? "this account" : betweenNow || null }));
     if (ONLY === "lc15") return;
+
+    /* lc17: the first account's synced catalog with its mark taken away, after this account's first merge here has listed what it found:
+       the first account's record, set aside with its work, still names it. */
+    const quillKnows = (() => { try { return JSON.parse(fs.readFileSync(path.join(O.ud, Kept.KEPT_DIR, labPerson("quill-lead"), LS.STATE_NAME), "utf8")).cat.ledger; } catch { return {}; } })();
+    const lostId = quillIds.find((id) => quillKnows["f:" + id + ".ec"] && quillKnows["f:" + id + ".ec"].h) || "", lost = lostId ? catalogsIn(tRoot)[lostId] : "";
+    const lostWas = lost ? fs.readFileSync(path.join(lost, "project.json"), "utf8") : "";
+    if (lost) { const p = JSON.parse(lostWas); delete p.account; fs.writeFileSync(path.join(lost, "project.json"), JSON.stringify(p, null, 1) + NL); }
+    const lostBytes = lost ? bytesOf(lost) : null, lostListed = (await listedIds()).indexOf(lostId) >= 0;
+    const lostOpen = lost ? await O.shell.ask("studio:open", lost) : null;
+    const lostSent = await lookUntil(O, async () => !!oNamed()["f:" + lostId + ".ec"], 3);
+    check(!!lostId && !lostListed && !!lostOpen && !!lostOpen.error && !lostSent && bytesOf(lost) === lostBytes,
+      "lc17 a catalog marked to nobody that another account's record here names is that account's: not listed, not opened, left as it is and never sent to this account's store: "
+      + short({ found: !!lostId, listed: lostListed, opened: !!lostOpen && !lostOpen.error, sent: lostSent, same: !!lost && bytesOf(lost) === lostBytes }));
+    if (lost) fs.writeFileSync(path.join(lost, "project.json"), lostWas);
+    if (ONLY === "lc17") return;
 
     /* lc9: Remove of a second folder of a catalog's id, or of another account's catalog, is no removal of the catalog; Remove of the
        catalog itself is. Read at once from the store's state, before any merge takes it. */
@@ -2675,7 +2692,7 @@ async function main() {
     if (only("kw3")) unreadSettingsCheck();
     if (only("lp8")) await policyChecks();
     if (only("ls1", "ls2", "ls3", "ls4")) await serviceChecks();
-    if (only("le1", "le2", "lc1", "lc2", "le3", "le4", "le6", "le7", "le8", "lc6", "le9", "le11", "lc3", "lc7", "le12", "le13", "le14", "lc5", "lc8", "lc15", "lc9", "lc14", "le15", "le16", "le17", "le18", "lc16")) await computers();
+    if (only("le1", "le2", "lc1", "lc2", "le3", "le4", "le6", "le7", "le8", "lc6", "le9", "le11", "lc3", "lc7", "le12", "le13", "le14", "lc5", "lc8", "lc15", "lc17", "lc9", "lc14", "le15", "le16", "le17", "le18", "lc16")) await computers();
     if (only("le19")) await companyCheck();
     if (only("le20", "le21", "le22")) await neverStored();
     if (only("le23", "le24", "le25", "le26", "le27", "le31", "le28", "le29", "le30")) await heldAndShort();

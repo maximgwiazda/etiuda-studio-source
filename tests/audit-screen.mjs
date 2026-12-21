@@ -39,6 +39,7 @@ import { saveCard } from "../src/studio.mjs";
 import { makeKeyFile } from "../src/sign.mjs";
 import { verifyPack, LIMITS, README_IN_PACK } from "../src/audit.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
+import { dayWords, momentWords } from "./date-words.mjs";
 import { pressWhen, settleOn } from "./press.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -230,13 +231,12 @@ async function main(argv) {
   /* THE ONE PLACE THE TWO DOORS SAY THE SAME THING DIFFERENTLY, ON PURPOSE: a spreadsheet
      and a command line cannot show the who-decided column and the row at once, so
      howWord() appends how an unchanged card got into the edition it has stood since, while
-     the screen shows that in its own column instead. Both sides are collapsed to the clause
-     they share before being compared, and nothing else about either line is touched. */
-  const sameSince = (l) => flat(String(l)
-    .replace(/unchanged since (rev \d+ \([^\s,)]+\)|[^\s,]+)(, \w+ there)?/, "unchanged since")
-    .replace(/unchanged since-/, "unchanged since -"));
-  const want = cli.map(sameSince);
-  const screenWant = screenRows.map(sameSince);
+     the screen shows that in its own column instead; and a date is a sortable one there and a day and its month here.
+     The command line's line is put into the screen's words, the revision it names kept, and nothing on the screen's side is touched. */
+  const MOMENT = /\d{4}-\d\d-\d\dT[\d:.]+Z/;
+  const want = cli.map((l) => flat(l.replace(/, \w+ there\s*/, " ").replace(/\((\d{4}-\d\d-\d\d)\w*\)/, (m, d) => "(" + dayWords(d) + ")")
+    .replace(MOMENT, (iso) => momentWords(iso))));
+  const screenWant = screenRows;
   const off = screenWant.findIndex((l, i) => l !== want[i]);
   check(screenRows.length === cli.length && off < 0,
     "1b and the table's rows are those same lines, in that order (" + screenRows.length
@@ -251,7 +251,8 @@ async function main(argv) {
   check(flat(typed[2]) === "written here" && flat(typed[3]) === "",
     "2a the card typed in the authoring program reads " + JSON.stringify(flat(typed[2]))
     + " and the column that says who decided is empty rather than filled with a word");
-  check(flat(dec[2]) === "accepted" && flat(dec[3]) === ACCOUNT && /^\d{4}-/.test(flat(dec[4])),
+  const decidedAt = MOMENT.exec(cli.find((l) => l.indexOf(DECIDED + " ") === 0) || "");
+  check(flat(dec[2]) === "accepted" && flat(dec[3]) === ACCOUNT && !!decidedAt && flat(dec[4]) === momentWords(decidedAt[0]),
     "2b THE CONTROL: the card changed by an accepted proposal reads " + JSON.stringify(flat(dec[2]))
     + " by " + JSON.stringify(flat(dec[3])) + " at " + JSON.stringify(flat(dec[4]))
     + ", so 2a is a leg on the word rather than on the table having a third column");

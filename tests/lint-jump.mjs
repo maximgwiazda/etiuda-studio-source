@@ -76,7 +76,8 @@ const WANT = [
     section: null, id: null, focus: null },
   /* THE THREE FINDINGS ABOUT AN INTENT OR A CATEGORY OPEN THAT ENTRY'S WINDOW (board 1018, I), the caret in the window's text field of
      the finding's language: tw-text-<lang> for an intent's clause, tw-name-<lang> for a category's name. Was: the caret in the rail
-     section's own name field, input[data-tag=<id>][data-l=<lang>]. The section still reads as the table the window stands over. */
+     section's own name field, input[data-tag=<id>][data-l=<lang>]. The section still reads as the table the window stands over: the
+     finding's own section is "categories", and a category's window stands over Replies, where the categories are rows, with its row in hand. */
   /* BOTH WORDINGS, because the engine generalised this rule at 646 and the sentence changed
      with it: "has no Polish clause" before, "has no PL clause" since, both ending "- invisible
      in PL mode". The leg is about where Jump lands, not about the engine's prose, so it accepts
@@ -84,12 +85,12 @@ const WANT = [
   { key: "intent-without-polish", says: /^(?:intent|scenario) 1 \("a widesk"\) has (?:no (?:Polish|PL) clause|neither form in (?:Polish|PL|pl))/,
     section: "intents", id: "t-widesk", focus: { id: "tw-text-pl", l: "pl" } },
   { key: "reserved-category-key", says: /^"fav" is a reserved category key/,
-    section: "categories", id: "fav", focus: { id: "tw-name-en", l: "en" } },
+    section: "cards", category: "Glemule", id: "fav", focus: { id: "tw-name-en", l: "en" } },
   /* A CATEGORY MISSING ITS POLISH NAME (bug hunt 3, item 18) opens that name. The window shows
      the category's name where the engine wrote its id, so the pattern holds for either. */
   { key: "category-without-polish",
     says: /^(?:categoriesPl|PL) covers 1 of 2 categories; the rest fall back to EN: (?:t-glemule|Glemule)$/,
-    section: "categories", id: "t-glemule", focus: { id: "tw-name-pl", l: "pl" } },
+    section: "cards", category: "Glemule", id: "t-glemule", focus: { id: "tw-name-pl", l: "pl" } },
   /* STUDIO'S OWN RULE, stricter than the pin's warning (src/placeholders.mjs unknownTokens): the
      tour's old spelling, in the English of one card, opens that body. */
   { key: "misspelt-placeholder",
@@ -353,6 +354,10 @@ async function main(argv) {
         tag: a.getAttribute ? (a.getAttribute("data-tag") || "") : "",
         act: a.getAttribute ? (a.getAttribute("data-act") || "") : "",
         value: a.value == null ? "" : String(a.value).slice(0, 40),
+        /* the window the caret is in, by its kind and the name in its head, and the category's row in hand in the list under it */
+        win: (() => { const w = a.closest ? a.closest(".edw") : null;
+          return w ? (w.getAttribute("data-kind") || "") + " " + ((w.querySelector(".edw-name") || {}).textContent || "").trim() : ""; })(),
+        cat: Array.from(document.querySelectorAll("#main tr.cat.sel")).map((r) => r.getAttribute("data-id")).join(),
       };
     })()`;
 
@@ -399,9 +404,9 @@ async function main(argv) {
       landed[w.key] = Object.assign({ jump: true }, await state(WHERE));
     }
 
-    /* ---- the third kind on the cards strip (board 544) -------------------------------------
-       The state names no card, so what the strip offers is the cards it covers: it narrows the
-       cards table to them. Measured on the table itself - which rows
+    /* ---- the third kind on Replies (board 544) ---------------------------------------------
+       The state names no card, so what the heading's filter offers is the cards it covers: it narrows
+       the list to them, and on the shelves a strip above them says it. Measured on the table itself - which rows
        are there and which carry the mark - rather than on the program's idea of its own state,
        because a filter that switched the section and narrowed nothing looks the same from the
        outside as one that worked. */
@@ -411,15 +416,26 @@ async function main(argv) {
       await press('[data-act="open"][data-dir="' + awaitDir.replace(/\\/g, "\\\\") + '"]', 800);
       await press('[data-act="section"][data-v="cards"]', 500);
       await settleOn(page, '(window.STUDIO_READY || {}).screen === "cards"', { bound: 30000 });
-      await press('#main [data-act="await-filter"]', 600);
+      const AW = '#main .rc-head [data-act="await-filter"]';
+      const before = await state(`Array.from(document.querySelectorAll("#main table tr.pick")).map(tr => tr.getAttribute("data-id"))`);
+      await press(AW, 600);
       shown = await state(`{
         screen: (window.STUDIO_READY || {}).screen || "",
-        strip: (document.querySelector("#main .pad > .strip span") || {}).textContent || "",
+        filter: Array.from(document.querySelectorAll(${JSON.stringify(AW)}))
+          .map(b => (b.getAttribute("data-full") || "").replace(/\\s+/g, " ") + (b.getAttribute("aria-pressed") === "true" ? ", on" : ", off")),
         rows: Array.from(document.querySelectorAll("#main table tr.pick"))
           .map(tr => tr.getAttribute("data-id")),
-        marked: Array.from(document.querySelectorAll("#main table tr.pick.await"))
-          .map(tr => tr.getAttribute("data-id")),
+        marked: Array.from(document.querySelectorAll("#main table tr.pick"))
+          .map(tr => tr.getAttribute("data-id") + ": " + Array.from(tr.querySelectorAll(".st.miss")).map(e => e.textContent.replace(/\\s+/g, " ")).join("; ")),
       }`);
+      shown.before = before;
+      await press('[data-act="cards-as"][data-v="shelves"]', 600);
+      await settleOn(page, 'document.querySelectorAll("#shv .tile[data-id]").length > 0', { bound: 30000 });
+      Object.assign(shown, await state(`{
+        strip: ((document.querySelector("#main .pad > .strip span") || {}).textContent || "").replace(/\\s+/g, " "),
+        tiles: Array.from(document.querySelectorAll("#shv .tile[data-id]")).map(e => e.getAttribute("data-id")),
+      }`));
+      await press('[data-act="cards-as"][data-v="table"]', 400);
     }
 
     /* ---- the override note, on the cover where it is written ---------------------------------- */
@@ -454,11 +470,11 @@ async function main(argv) {
     const same = Object.keys(want).every(k => String(got[k] || "") === String(want[k]));
     const where = got.section || got.screen;
     check(where === w.section && same
-      && (w.section !== "cards" || got.card === w.id),
-      "1 " + w.key + ": opens " + w.section + " " + w.id + " with the caret in "
+      && (w.category ? got.win === "category " + w.category && got.cat === w.id : w.section !== "cards" || got.card === w.id),
+      "1 " + w.key + ": opens " + (w.category ? "over cards the category" : w.section) + " " + w.id + " with the caret in "
       + (Object.keys(want).length ? JSON.stringify(want) : "nothing")
       + ", measured as " + JSON.stringify({ screen: got.screen, card: got.card, id: got.id, f: got.f,
-        l: got.l, tag: got.tag, act: got.act, tagName: got.tagName }));
+        l: got.l, tag: got.tag, act: got.act, tagName: got.tagName, win: got.win, cat: got.cat }));
   }
 
   /* RETARGETED AT THE PIN MOVE TO 4c377cb: this read the missing-second-language
@@ -476,14 +492,15 @@ async function main(argv) {
   /* ---- the third kind on the screen ---------------------------------------------------------- */
 
   if (shown) {
-    check(shown.screen === "cards" && shown.rows.join("|") === "c-farlil",
-      "4a the strip's act narrows the cards table to the cards the state covers: screen "
-      + JSON.stringify(shown.screen) + ", " + shown.rows.length + " row(s) " + JSON.stringify(shown.rows));
-    check(shown.marked.join("|") === "c-farlil"
-          && / PL /.test(" " + shown.strip + " "),
-      "4b and the row that is there carries the mark, under a strip naming the language by its"
-      + " code: " + JSON.stringify(shown.marked) + " marked, strip reads "
-      + JSON.stringify(shown.strip));
+    check(shown.screen === "cards" && shown.before.length > 1 && shown.rows.join("|") === "c-farlil",
+      "4a the heading's filter narrows the list to the cards the state covers: screen "
+      + JSON.stringify(shown.screen) + ", " + shown.rows.length + " row(s) of " + shown.before.length + " " + JSON.stringify(shown.rows));
+    check(shown.marked.join("|") === "c-farlil: No Polish text" && shown.filter.join("|") === "No Polish text 1, on",
+      "4b and the row that is there carries the mark, under a filter naming the language and counting it: "
+      + JSON.stringify(shown.marked) + ", filter " + JSON.stringify(shown.filter));
+    check(shown.tiles.join("|") === "c-farlil" && / PL /.test(" " + shown.strip + " "),
+      "4c and on the shelves the same cards stand under a strip naming the language by its code: "
+      + JSON.stringify(shown.tiles) + ", strip reads " + JSON.stringify(shown.strip));
   }
 
   /* ---- the override note ---------------------------------------------------------------------- */

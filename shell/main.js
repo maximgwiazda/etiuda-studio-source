@@ -317,29 +317,37 @@ function placedMove(from, to) {
 }
 /** What a listing is given beside the folder: where the user data is and the catalogs pointed at. */
 function listOpts() {
-  return { userData: app.getPath("userData"), placed: placedDirs(), account: rootMark() };
+  return { userData: app.getPath("userData"), placed: placedDirs(), account: catalogMark(), theirs: Array.from(othersCatalogs()) };
 }
 /* THE ACCOUNT A CATALOG IS LISTED FOR (src/catalog-travel.cjs accountMark): the mark of the account signed in here, from the hash the
-   sign-in keeps for it, "" where nobody is. A catalog directly under the catalogs folder marked to another account is neither listed
+   sign-in keeps for it, "" where nobody is. The same rule wherever the catalogs folder lies: on the system disk, a second disk, a synced
+   folder or a share. A catalog directly under the catalogs folder marked to another account is neither listed
    nor reached by any verb (projectDir), and stays as it is; one marked to none is listed, and takes the mark of the first account that
    opens it (studio:open). A catalog pointed at outside the catalogs folder is the lead's own folder, often shared, and is never marked. */
 function catalogMark() {
   const st = readServiceState();
   return (st.by === "signin" || st.by === "admin") && /^[0-9a-f]{32}$/.test(String(st.signinPerson || "")) ? CatalogTravel.accountMark(st.signinPerson) : "";
 }
-/** The mark the catalogs folder writes and reads (catalogMark), or null where the lead chose a folder that can be shared (RootHold.needed),
- *  which other accounts open too: there, as for a catalog pointed at, no catalog is marked and none is passed over for its mark. */
-function rootMark() {
-  const chosen = readStore().root;
-  return typeof chosen === "string" && chosen && RootHold.needed(path.resolve(chosen)) ? null : catalogMark();
-}
 function catalogTheirs(home) {
-  const mine = rootMark();
-  if (mine === null) return false;
+  const mine = catalogMark();
   let p = null;
   try { p = JSON.parse(fs.readFileSync(path.join(home, "project.json"), "utf8")); } catch { return false; }
   const a = p && typeof p.account === "string" ? p.account : "";
-  return !!a && a !== mine;
+  return a ? a !== mine : !!mine && !!p && othersCatalogs().has(String(p.id));
+}
+/** The ids of the catalogs another account's synced copy is known to hold, by the record set aside with that account's work here
+ *  (src/kept-work.cjs, src/lead-store.cjs st.cat); one the account signed in holds too is not another's. A catalog marked to nobody
+ *  whose id is among them is that account's: neither listed, opened nor sent for this one. */
+function othersCatalogs() {
+  const ud = app.getPath("userData"), who = String(readServiceState().signinPerson || ""), base = path.join(ud, Kept.KEPT_DIR), out = new Set();
+  const idsAt = (dir) => {
+    try { return CatalogTravel.idsHeld(JSON.parse(fs.readFileSync(path.join(dir, leadStoreLib.STATE_NAME), "utf8")).cat); } catch { return []; }
+  };
+  let names = [];
+  try { names = fs.readdirSync(base).filter((n) => /^[0-9a-f]{32}$/.test(n) && n !== who); } catch { return out; }
+  for (const n of names) for (const id of idsAt(path.join(base, n))) out.add(id);
+  if (out.size) for (const id of idsAt(ud)) out.delete(id);
+  return out;
 }
 
 /* ONE STUDIO HOLDS THE PROJECTS FOLDER AT A TIME (src/root-hold.cjs: two Studios working in
@@ -2638,7 +2646,7 @@ async function seedSampleOnce() {
   if (typeof was.root === "string" && was.root) { keep(); return; } /* plant:seed-chosen */
   if (testOnly("STUDIO_PROJECTS") && !testOnly("STUDIO_TEST_SEED")) return;
   let r = null;
-  try { r = await thread.call("seedSample", projectsRoot(), recoveryLang(), { account: rootMark() }); } catch { return; } /* not landed, so not kept: the next look tries again */
+  try { r = await thread.call("seedSample", projectsRoot(), recoveryLang(), { account: catalogMark() }); } catch { return; } /* not landed, so not kept: the next look tries again */
   if (r && (r.seeded || r.why === "not-empty")) keep(); /* landed, or already past its first start: either way never again */
 }
 
@@ -2769,7 +2777,7 @@ answer("studio:open", async (e, dir) => guard(async () => {
   await bringBack(home);
   await followedNow();
   /* The first open of a catalog marked to no account marks it to the one signed in (catalogMark), in the open's own write. */
-  const mark = pathsSame(path.dirname(home), path.resolve(projectsRoot())) ? rootMark() || "" : ""; /* plant:ct-mark-open */
+  const mark = pathsSame(path.dirname(home), path.resolve(projectsRoot())) ? catalogMark() : ""; /* plant:ct-mark-open */
   const read = await thread.call("openProject", home, withHere({ noStamp: awayNow() && RootHold.needed(path.resolve(projectsRoot())), account: mark })); /* plant:hold-nostamp-shell */
   owes.delete(holdKey(home));
   return read;
@@ -6704,6 +6712,7 @@ function leadStoreCatalogs(E) {
     },
     mayLand: () => !signingOut && !holdBlocks(projectsRoot()), /* plant:so-writes-none */
     account: catalogMark,
+    theirs: othersCatalogs,
     /* A review's decision or a publish writes the draft and project.json on the worker thread without a guard of its own. A thread
        stood in without busy makes nothing busy. */
     busy: (dir) => typeof thread.busy === "function" && thread.busy(dir) === true,
@@ -8424,7 +8433,7 @@ async function moveKeptLand(move, file) {
   const M = await moveLib(), at = await moveBookAt(), book = M.readBook(at), n = M.noteLanding(book, move, crypto.randomUUID()), m = (n || book)[move];
   if (n) writeWhole(at, JSON.stringify(n, null, 1) + "\n");
   if (!m || !m.hand || !m.hand.newer) return;
-  try { await thread.call("landKept", projectsRoot(), file, { id: m.hand.newer.id, account: rootMark() || "" }); }
+  try { await thread.call("landKept", projectsRoot(), file, { id: m.hand.newer.id, account: catalogMark() }); }
   catch (err) { process.stderr.write("studio  a catalog kept from a move could not be landed: " + String(err && err.message || err) + "\n"); return; }
   await moveNewerGone(move);
   await moveKeptDrop(move);
@@ -9993,14 +10002,15 @@ answer("studio:org-export", async (e, bytes, name, title, kind) => guard(async (
     if (r.canceled || !r.filePath) return { cancelled: true };
     file = r.filePath;
   }
-  /* the page's bytes are copied into a buffer this process made, of a size it read and bounded, so what is written is its own */
-  if (typeof bytes !== "object" || bytes === null) throw (await refusal()).refuse("no workbook to write");
+  /* the page's bytes are copied into a buffer this process made, of a size it read and bounded, so what is written is its own. Bytes that
+     are no workbook are a fault in this program and no refusal a person meets, so the error is a plain one (src/csv.mjs says the rule). */
+  if (typeof bytes !== "object" || bytes === null) throw new Error("no workbook to write");
   const view = bytes instanceof Uint8Array ? bytes : bytes instanceof ArrayBuffer ? new Uint8Array(bytes) : null;
   const size = view ? Number(view.byteLength) : 0;
-  if (size < 4 || size > ORG_EXPORT_MAX) throw (await refusal()).refuse("no workbook to write");
+  if (size < 4 || size > ORG_EXPORT_MAX) throw new Error("no workbook to write");
   const buf = Buffer.alloc(size);
   buf.set(view);
-  if (buf.readUInt32LE(0) !== 0x04034b50) throw (await refusal()).refuse("no workbook to write");
+  if (buf.readUInt32LE(0) !== 0x04034b50) throw new Error("no workbook to write");
   file = xlsxName(path.resolve(file));
   fs.writeFileSync(file, buf);
   return { file };

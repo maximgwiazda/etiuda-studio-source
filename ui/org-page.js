@@ -462,7 +462,7 @@
     const legend = v === "org" && m && B && !B.open ? '<span class="legend" aria-hidden="true">' + (m.teams.some((t) => !t.lead) ? '<span><span class="ring"></span>' + esc(T("no team leader")) + "</span>" : "")
       + (m.teams.some((t) => t.w) ? '<span><svg width="30" height="10" viewBox="0 0 30 10"><path d="M1 8C9 8 12 2 28 2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="5 4.5" stroke-linecap="round"/></svg>'
         + esc(T("change of team leader under way")) + "</span>" : "") + "</span>" : "";
-    return '<header class="adm-head og-head"><div class="adm-title"><h2 id="ogTitle">' + esc(title) + pick + "</h2>" + licsHtml() + '<p class="lede" data-og-lede' + (nk && v === "org" && m ? ' title="' + esc(T("The teams could not be read, so these numbers are not known.")) + '"' : "") + ">"
+    return '<header class="adm-head og-head"><div class="adm-title"><h2 id="ogTitle"><span class="og-tt">' + esc(title) + '</span>' + pick + "</h2>" + licsHtml() + '<p class="lede" data-og-lede' + (nk && v === "org" && m ? ' title="' + esc(T("The teams could not be read, so these numbers are not known.")) + '"' : "") + ">"
       + esc(lede) + '</p></div><div class="adm-side">' + legend + '<button type="button" class="btn sm" data-act="og-export"' + (canExport(m) ? "" : " disabled") + ">" + I("export") + esc(T("Export to Excel")) + "</button></div></header>";
   }
   /* THE LICENCE CHOOSER, with more than one licence administered: each by its name, the role held there and its seats. */

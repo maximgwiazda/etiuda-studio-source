@@ -225,7 +225,8 @@ async function walkEverything(page, projectDir) {
   await press('#eds [data-act="ce-cancel"]', 300);
   await settleOn(page, '!!document.querySelector("#eds").hidden', { bound: 30000 });
 
-  for (const s of ["intents", "categories", "archive", "proposals",
+  /* The categories are rows of Replies, read with "cards". */
+  for (const s of ["intents", "archive", "proposals",
                    "facts", "audit", "settings"]) {
     if (s === "audit") {
       await press('[data-act="section"][data-v="archive"]', 300);
@@ -372,20 +373,27 @@ function literalsOf(whole) {
      keys. Block comments come out before anything is counted. */
   const src = whole.replace(/[/][*][^]*?[*][/]/g, " ");
   const out = { strings: [], indirect: [] };
-  const join = (arg) => {
-    const found = String(arg).match(/"((?:[^"\\]|\\.)*)"/g);
-    return found ? found.map(q => JSON.parse(q)).join("") : null;
+  /* A CHOICE BETWEEN TWO KEYS IS TWO KEYS: `on ? "one" : "other"` hands T() one or the other, so the halves join only within an
+     arm, and a string the condition compares with is no key. */
+  const keysOf = (arg) => {
+    const a = String(arg), re = /"((?:[^"\\]|\\.)*)"/g, keys = [];
+    let m, end = 0, apart = false;
+    while ((m = re.exec(a))) {
+      const gap = a.slice(end, m.index);
+      end = re.lastIndex;
+      if (/[?:]/.test(gap)) apart = true;
+      if (/[!=]==?\s*$/.test(gap)) continue;
+      if (keys.length && !apart) keys[keys.length - 1] += JSON.parse(m[0]); else keys.push(JSON.parse(m[0]));
+      apart = false;
+    }
+    return keys;
   };
-  callsIn(src, "T").forEach(args => {
-    const k = join(args[0]);
-    if (k === null) out.indirect.push(String(args[0]).trim()); else out.strings.push(k);
-  });
-  callsIn(src, "C").forEach(args => {
-    [args[1], args[2]].forEach(a => {
-      const k = a == null ? null : join(a);
-      if (k === null) out.indirect.push(String(a).trim()); else out.strings.push(k);
-    });
-  });
+  const take = (a) => {
+    const keys = a == null ? [] : keysOf(a);
+    if (keys.length) out.strings.push(...keys); else out.indirect.push(String(a).trim());
+  };
+  callsIn(src, "T").forEach(args => take(args[0]));
+  callsIn(src, "C").forEach(args => [args[1], args[2]].forEach(take));
   return out;
 }
 
@@ -502,14 +510,15 @@ function screensHeld(plScreens, enScreens) {
   if ((plScreens || []).length < SCREEN_KEYS.length) missing.push("screens under " + SCREEN_KEYS.length);
   return { ok: missing.length === 0 && untranslated.length === 0, missing, untranslated };
 }
-const FEW_KEYS = ["{N} days ago","{N} weeks ago","{N} months ago","{N} years ago","{N} revs","{N} replies","{N} places","{N} replies selected","{N} findings","{N} errors","{N} warnings","{N} rows","{N} columns","{N} uses","{N} categories","{N} scenarios","{N} changes","{N} problems","{N} unexpected differences","{N} pairs","{N} cells","{N} times","{N} more replies","{N} asks","{N} characters","{N} revisions kept","{N} new replies","{N} labels","{N} removals","{N} catalog fields","{N} fields","{N} names","{N} more paths on the map","{N} findings","{N} words","{N} replies changed","{N} replies retired","{N} replies as in rev {REV}","{N} replies go out in rev {REV}","{N} replies, every one new","{N} computers that have reported","{N} more are named and not admitted yet."];
+/* No date is said as so long ago, so no count of days stands here (tests/date-style.mjs ds7). */
+const FEW_KEYS = ["{N} alternatives","{N} steps","{N} parts","{N} other changes","{N} scenarios selected","Select its {N} replies","{N} revs","{N} replies","{N} places","{N} replies selected","{N} findings","{N} errors","{N} warnings","{N} rows","{N} columns","{N} uses","{N} categories","{N} scenarios","{N} changes","{N} problems","{N} unexpected differences","{N} pairs","{N} cells","{N} times","{N} more replies","{N} asks","{N} characters","{N} revisions kept","{N} new replies","{N} labels","{N} removals","{N} catalog fields","{N} fields","{N} names","{N} more paths on the map","{N} findings","{N} words","{N} replies changed","{N} replies retired","{N} replies as in rev {REV}","{N} replies go out in rev {REV}","{N} replies, every one new","{N} computers that have reported","{N} more are named and not admitted yet."];
 function fewFormsHeld(few, plainLen) {
   const missing = missingMembers(few, FEW_KEYS, false);
   if ((few || []).length < FEW_KEYS.length) missing.push("few-forms under " + FEW_KEYS.length);
   if (!(plainLen > 100)) missing.push("pairs at or under 100");
   return { ok: missing.length === 0, missing };
 }
-const WALK_SCREENS = ["projects","cover-new","library","cards","editor","cards-edited","cover-card","intents","categories","archive","proposals","queue-foreign","queue-own","facts","audit","settings","cover-lang","cover-publish"];
+const WALK_SCREENS = ["projects","cover-new","library","cards","editor","cards-edited","cover-card","intents","archive","proposals","queue-foreign","queue-own","facts","audit","settings","cover-lang","cover-publish"];
 function walkHeld(names) {
   const missing = missingMembers(names, WALK_SCREENS, true);
   if ((names || []).length < WALK_SCREENS.length) missing.push("screens under " + WALK_SCREENS.length);
@@ -865,8 +874,12 @@ async function main(argv) {
   /* "lint findings" left the list on 2026-11-22: no frame in ui/app.js builds it any longer. The Library's Draft and Findings
      sentences took its place (and one more), being the frames the walk now paints where the projects table painted its own. */
   /* "kept so far" left the list with the publish window's archive row, which no longer stands. */
+  /* The words of a time gone by left it too, a date being a day and its month: today's stands in their place as English writes it,
+     which the Last edit of the reply this walk saves carries; so do the two sentences the Replies list builds. */
+  const now = new Date();
+  const TODAY = now.getDate() + " " + ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][now.getMonth()];
   const FRAGMENTS = ["unfixed since the last publish", "edits not published", "findings",
-    " replies.", "days ago", "weeks ago", "a moment ago", "never published", "no folder chosen"];
+    " replies.", TODAY, "replies in", "waiting to be published", "never published", "no folder chosen"];
   const frag = [];
   plFlat.forEach(([screen, v]) => FRAGMENTS.forEach(f => {
     if (v.indexOf(f) >= 0) frag.push(screen + ": " + JSON.stringify(v));
@@ -1090,22 +1103,24 @@ async function main(argv) {
 
     /* A REFUSAL, DRIVEN ON THE SAME POLISH DESK (board 523). The forty-one refusals live in the
        node half and the page paints what it is handed, so nothing in the table scan can show
-       that one of them ever reaches a screen in Polish. This presses Delete on a category that
-       still has cards on it, which is the refusal ruled to keep its English wording, and
-       reads the dashed box the shell puts it in. The English side of the same press is
-       tests/tags-screen.mjs 7a and 7c. */
-    await press('[data-act="section"][data-v="categories"]', 500);
-    await pressWhen(page, "Delete on a category with cards on it", { who: "tests/polish.mjs 6",
+       that one of them ever reaches a screen in Polish. This presses Delete, the last act of the
+       menu of a category's row in Replies, on a category that still has replies in it, which is
+       the refusal ruled to keep its English wording, and reads the line under that row. The
+       English side of the same press is tests/tables-select.mjs ts12. */
+    await press('[data-act="section"][data-v="cards"]', 500);
+    await pressWhen(page, "the menu of a category with replies in it", { who: "tests/polish.mjs 6",
       find: `(() => {
-        const row = Array.from(document.querySelectorAll("#main table tr")).find(r => {
-          const c = r.querySelector("td.mono");
-          return c && Number(c.textContent) > 0 && r.querySelector('[data-act="tag-del"]');
-        });
-        return row ? row.querySelector('[data-act="tag-del"]') : null;
+        const row = Array.from(document.querySelectorAll("#main tr.cat")).find(r =>
+          document.querySelector('#main tr.pick[data-cat="' + CSS.escape(r.getAttribute("data-id")) + '"]'));
+        const b = row && row.getBoundingClientRect();
+        return row ? { click() { row.dispatchEvent(new MouseEvent("contextmenu",
+          { bubbles: true, cancelable: true, button: 2, clientX: b.left + 60, clientY: b.top + b.height / 2 })); } } : null;
       })()` });
-    await settleOn(page, '((document.querySelector("#main .dashed") || {}).textContent || "").trim() !== ""', { bound: 30000 });
+    await pressWhen(page, "Delete, last in the menu", { who: "tests/polish.mjs 6",
+      find: `Array.from(document.querySelectorAll("#ctxMenu:not([hidden]) .mi")).pop()` });
+    await settleOn(page, '((document.querySelector("#main tr.rw-refused .dashed") || {}).textContent || "").trim() !== ""', { bound: 30000 });
     refusalSeen = await page.evaluate(
-      `(document.querySelector("#main .dashed") || {}).textContent || ""`);
+      `(document.querySelector("#main tr.rw-refused .dashed") || {}).textContent || ""`);
   } finally { await w3.shut(); }
   await sleep(300);
 

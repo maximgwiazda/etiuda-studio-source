@@ -49,7 +49,7 @@
  *          before its window ends there
  *   edh30  stepping on from a category's or a scenario's window holding changes leaves them on the Undo bar, which brings them back;
  *          nothing is written
- *   edh30b with words in the search bar the step goes to the next category the table shows, and at the last one the button is off
+ *   edh30b with words in the search bar the step goes to the next category the list shows, and at the last one the button is off
  *   edh23  a minimised window brought back after its entry was changed elsewhere shows the entry as it now stands
  *   edh23b a window showing while its entry is changed elsewhere is drawn again with the entry as it now stands
  *   edh24  a Jump on a finding about an intent or a category opens that entry's window over the table, on the finding's language,
@@ -413,14 +413,14 @@ async function main(argv) {
     + J(step30));
   key("Escape", { repeat: true }); P.S.undo = null; P.S.err = null;
   const far = (await S.addTag(A.dir, "shelf", { en: "Mooring lines", pl: "Liny cumownicze" })).tag.id;
-  P.landOn(await opened(A)); P.S.section = "categories"; P.S.q = "mooring";
+  P.landOn(await opened(A)); P.S.section = "cards"; P.S.q = "mooring";
   await press("tw-open", { "data-id": A.shelf }); P.paint(); await sleep(10);
   const ends = () => (html("category").match(/data-act="ed-step"[^>]*/g) || []).map((x) => / disabled/.test(x));
   const first30 = ends();
   await press("ed-step", { "data-k": "category", "data-d": 1 }); await sleep(10); P.paint(); await sleep(10);
   const took30 = eds().win.category.id, last30 = ends();
   check(J(first30) === J([true, false]) && took30 === far && J(last30) === J([false, true]),
-    "edh30b with words in the search bar the step goes to the next category the table shows, and its button is off at either end: "
+    "edh30b with words in the search bar the step goes to the next category the list shows, and its button is off at either end: "
     + J({ first30, took30, far, last30 }));
   P.S.q = ""; P.S.section = "intents";
 
@@ -537,7 +537,7 @@ async function main(argv) {
   await press("jump", jumpAt("categories", A.shelf, "label", "pl"));
   const j2 = { cat: eds().win.category && eds().win.category.id, intent: eds().win.intent && eds().win.intent.id, wins: eds().st.wins.length, lang: eds().win.category && eds().win.category.lang,
     focus: focusedId, section: P.S.section };
-  check(j2.cat === A.shelf && j2.intent === A.r1 && j2.wins === 2 && j2.lang === "pl" && j2.focus === "tw-name-pl" && j2.section === "categories",
+  check(j2.cat === A.shelf && j2.intent === A.r1 && j2.wins === 2 && j2.lang === "pl" && j2.focus === "tw-name-pl" && j2.section === "cards",
     "edh24b a Jump on a category's Polish name opens the category's window beside the intent's, on the Polish tab, the name field focused: " + J(j2));
   const winsBefore = eds().st.wins.length;
   await press("jump", jumpAt("intents", "t-gone", "clause", "en"));

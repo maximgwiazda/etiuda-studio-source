@@ -260,7 +260,8 @@ async function openReply(page, id) {
   return "#" + (await page.evaluate((x) => document.querySelector('.edw[data-card="' + x + '"]').id, id));
 }
 async function openTag(page, section, id) {
-  await tap(page, '#rail [data-act="section"][data-v="' + section + '"]'); await settle(page);
+  /* the categories are rows of Replies */
+  await tap(page, '#rail [data-act="section"][data-v="' + (section === "categories" ? "cards" : section) + '"]'); await settle(page);
   await page.waitForFunction((x) => !!document.querySelector('#main [data-act="tw-open"][data-id="' + x + '"]'), { timeout: 8000 }, id);
   await tap(page, '#main [data-act="tw-open"][data-id="' + id + '"]');
   const kind = section === "categories" ? "category" : "intent";
@@ -916,8 +917,11 @@ try {
       "a category's name changed in its window and in the table: the window says the desk's category line, and Save keeps its name",
       { table14, line14, want14, saved: t14.label, after14 });
 
-    /* the categories table's own Delete, pressed for the Fuel category while its window stands */
-    await page.evaluate((x) => document.querySelector('#main [data-act="tag-del"][data-id="' + x + '"]').click(), shelf2);
+    /* Delete, last in the menu of the Fuel category's own row, pressed while its window stands */
+    await page.evaluate((x) => { const row = document.querySelector('#main tr.cat[data-id="' + x + '"]'), b = row.getBoundingClientRect();
+      row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: b.left + 60, clientY: b.top + b.height / 2 })); }, shelf2);
+    await settle(page, 300);
+    await page.evaluate(() => Array.from(document.querySelectorAll("#ctxMenu:not([hidden]) .mi")).pop().click());
     await settle(page, 900);
     const said15 = await page.evaluate(() => (document.querySelector("#main") || document.body).textContent.replace(/\s+/g, " "));
     const want15 = await T(page, "“{TITLE}” was deleted elsewhere, so its editor was closed. ##category", { TITLE: "Fuel quay" });

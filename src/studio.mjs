@@ -419,6 +419,8 @@ function listProjects(root, o) {
        another account is passed over and stays as it is; one marked to none is listed. */
     if (found && !placed && o && typeof o.account === "string" && typeof found.project.account === "string" && found.project.account
       && found.project.account !== o.account) continue; /* plant:ct-list-theirs */
+    /* One marked to nobody that another account's record here names is that account's (`o.theirs`, shell/main.js othersCatalogs). */
+    if (found && !placed && o && o.account && Array.isArray(o.theirs) && !found.project.account && o.theirs.includes(found.project.id)) continue;
     const at = process.platform === "win32" ? path.resolve(dir).toLowerCase() : path.resolve(dir);
     if (placed && (seen.has(at) || (found && found.project.id && seen.has("id:" + found.project.id)))) continue;
     seen.add(at);

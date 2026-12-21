@@ -47,6 +47,9 @@
  *   ad76 Make co-administrator, Transfer ownership to them and Remove as co-administrator, each from a person's row, send that person alone
  *        on the licence shown
  *   ad77 Enter on a person's row releases, removes, signs out and changes no one, and opens no act's bubble
+ *   ad88 a list of 10,000 people takes its row height from Settings' Density, Comfortable and Compact: at the top, the middle and the end the
+ *        rows in sight stand one under another with none missing, End and Page Up keep the row in hand in sight, and an opened row pushes
+ *        the next below its card
  *
  * WHAT IT CANNOT SEE: the real window, how the page looks to the eye, and the real service's answers to the press
  * (tests/licence-service.mjs TL4 holds team/list's waiting team and its put-back). ad43 stands in
@@ -1148,6 +1151,55 @@ Object.assign(LEGS, {
   /* Remove from licence on a team leader, one other and the owner: exactly the two are sent; the answer says a team leader went, so both lists are
      read again, and neither is listed after. */
   /* Enter on a person's row opens the person and acts on no one. */
+  async ad88(browser) {
+    const { page, errors } = await boot(browser, {});
+    const N = 10000, f = {}, seen = {};
+    await page.evaluate((N) => {
+      const box = document.createElement("div");
+      box.style.cssText = "position:fixed;left:0;top:0;z-index:9999;width:900px;height:600px;background:var(--panel)";
+      document.body.appendChild(box);
+      const id = (i) => i.toString(16).padStart(32, "0");
+      const people = Array.from({ length: N }, (_, i) => ({ person: id(i), name: "Person " + i, address: "p" + i + "@example.test", proved: "2026-11-02", seat: "held", teams: [] }));
+      window.__list = () => window.orgPeople.draw(box, { org: { teams: [], leaders: [], coadmins: [], owner: id(0), you: id(0) }, people, today: "2026-11-05" });
+    }, N);
+    const read = (at) => page.evaluate(async (at) => {
+      const sc = document.querySelector("[data-op-list]"), tick = () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+      if (at != null) { sc.scrollTop = at * (sc.scrollHeight - sc.clientHeight); await tick(); }
+      const v = sc.getBoundingClientRect(), hand = document.activeElement && document.activeElement.closest(".op-rw");
+      const rows = Array.from(sc.querySelectorAll(".op-rw")).map((e) => { const r = e.getBoundingClientRect(); return { i: +e.getAttribute("aria-rowindex") - 2, t: r.top - v.top, b: r.bottom - v.top, line: e.querySelector(".op-r1").getBoundingClientRect().height, open: e.classList.contains("open") }; })
+        .sort((a, b) => a.i - b.i).filter((r) => r.b > 0 && r.t < sc.clientHeight);
+      return { rows, vh: sc.clientHeight, all: sc.scrollHeight, hand: hand ? { i: +hand.getAttribute("aria-rowindex") - 2, t: hand.getBoundingClientRect().top - v.top, b: hand.getBoundingClientRect().bottom - v.top } : null };
+    }, at);
+    const whole = (r, h) => r.rows.length >= Math.floor(r.vh / h) && r.rows[0].t <= 0.5 && r.rows[r.rows.length - 1].b >= r.vh - 0.5
+      && r.rows.every((x, k) => Math.abs(x.b - x.t - h) < 0.6 && Math.abs(x.line - (h - 1)) < 0.6 && (!k || (x.i === r.rows[k - 1].i + 1 && Math.abs(x.t - r.rows[k - 1].b) < 0.6)));
+    const inSight = (r) => !!r.hand && r.hand.t >= -0.5 && r.hand.b <= r.vh + 0.5;
+    for (const [d, h] of [["comfortable", 43], ["compact", 33], ["comfortable", 43]]) {
+      await page.evaluate((d) => { const b = document.createElement("button"); b.setAttribute("data-act", "set-density"); b.setAttribute("data-v", d); document.body.appendChild(b); b.click(); b.remove(); }, d);
+      await W(200);
+      await page.evaluate(() => window.__list()); await W(150);
+      const top = await read(0), mid = await read(0.5), end = await read(1);
+      const at = { top: whole(top, h) && top.rows[0].i === 0, mid: whole(mid, h) && Math.abs(mid.rows[0].i - Math.floor(0.5 * (N * h - mid.vh) / h)) <= 1,
+        end: whole(end, h) && end.rows[end.rows.length - 1].i === N - 1, all: Math.abs(end.all - N * h) <= 1 };
+      await read(0);
+      await page.evaluate(() => document.querySelector(".op-rw").focus());
+      await page.keyboard.press("End"); await W(120);
+      const last = await read(null);
+      await page.keyboard.press("PageUp"); await W(120);
+      const up = await read(null);
+      at.endKey = inSight(last) && last.hand.i === N - 1;
+      at.pageUp = inSight(up) && up.hand.i === N - 1 - (Math.floor(up.vh / h) - 1);
+      await page.keyboard.press("Enter"); await W(200);
+      const opened = await read(null), k = opened.rows.findIndex((x) => x.open);
+      at.opened = k >= 0 && opened.rows[k].b - opened.rows[k].t > h + 20 && (k + 1 >= opened.rows.length || Math.abs(opened.rows[k + 1].t - opened.rows[k].b) < 0.6);
+      await page.keyboard.press("Enter"); await W(150);
+      f[d + (f[d] ? " again" : "")] = Object.values(at).every(Boolean);
+      seen[d] = { at, first: top.rows.slice(0, 2), end: end.rows.slice(-1), all: end.all, last: last.hand, up: up.hand, k };
+    }
+    f.clean = errors.length === 0; seen.errors = errors;
+    await page.close();
+    check(Object.values(f).every(Boolean), "ad88 a list of 10,000 people takes its row height from Settings' Density, with none missing at the top, the middle and the end, the row in hand"
+      + " in sight after End and Page Up, and an opened row's card over no other row", { f, seen });
+  },
   async ad77(browser) {
     const ID = pid(4);
     const out = await orgPage(browser, 8, async (page, M, errors) => {

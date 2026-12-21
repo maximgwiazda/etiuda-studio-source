@@ -1607,21 +1607,24 @@ table.map td.miss{overflow-wrap:anywhere}
 .reg td.cn-c{padding-right:18px;overflow:hidden}
 .reg .cn{display:flex;align-items:center;gap:8px;min-width:0}
 .reg .cn .cat-dot{flex:0 0 auto}
-.reg .cat-n{font:600 14.5px/20px var(--sans);color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-.reg .cfx{display:grid;grid-template-columns:88px minmax(0,1.3fr) minmax(0,1fr);column-gap:16px;align-items:center;min-width:0}
+.reg .cat-n{font:600 14.5px/20px var(--sans);color:var(--ink);white-space:nowrap;overflow:hidden;min-width:0}
+/* the chips take the room there is before any of their words are cut; an empty chip column takes none */
+.reg .cfx{display:grid;grid-template-columns:88px;grid-auto-flow:column;grid-auto-columns:minmax(0,auto);justify-content:start;column-gap:16px;align-items:center;min-width:0}
 .reg .cf-n{font-size:13px;color:var(--dim);white-space:nowrap}
 .reg .cf-s{min-width:0;overflow:hidden;display:flex}
+.reg .cf-s:empty{display:none}
+@container reg (max-width:800px){ .reg .cfx{grid-template-columns:fit-content(88px)} }
 .reg .cf-s .st{max-width:100%;min-width:0;box-sizing:border-box}
-.reg .st .tx{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.reg .st .tx{overflow:hidden;white-space:nowrap;min-width:0}
 /* a chip too narrow for its sentence shows its short form, the number never cut (regFit) */
 .reg .st .sh{display:none;min-width:0}
 /* the whole sentence stays for a reader of the screen while a short form shows */
 .reg .st[data-sh]{position:relative}
 .reg .st[data-at] .tx{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .reg .st[data-at="1"] .sh.f1,.reg .st[data-at="2"] .sh.f2{display:inline-flex}
-.reg .st .sh .p{overflow:hidden;text-overflow:ellipsis;white-space:pre;min-width:0}
+.reg .st .sh .p{overflow:hidden;white-space:pre;min-width:0}
 .reg .st .sh b{flex:0 0 auto;font-weight:inherit}
-.reg td.cf{font-size:13px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.reg td.cf{font-size:13px;color:var(--dim);white-space:nowrap;overflow:hidden}
 .reg .cf-sup{display:inline-block;padding:1px 9px;border:1px solid var(--line-strong);border-radius:999px;font-size:12px}
 /* the lines across the list: a category's nothing, a refused Delete, the empty list, the lede */
 .reg tr.rw-none td{padding:11px 14px 11px 60px;font:13.5px/20px var(--sans);color:var(--dim)}
@@ -3988,7 +3991,8 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 #main.org .linkb[disabled]{opacity:.45;pointer-events:none}
 #main.org .og-head{display:flex;align-items:flex-end;gap:20px;margin:0 0 12px;flex:0 0 auto;min-height:56px;position:relative}
 #main.org .adm-title{flex:1 1 auto;min-width:0}
-#main.org .og-head h2{font:300 30px/1.15 var(--sans-display);margin:0 0 4px;white-space:nowrap;overflow:hidden}
+#main.org .og-head h2{font:300 30px/1.15 var(--sans-display);margin:0 0 4px;white-space:nowrap;display:flex;align-items:center;min-width:0}
+#main.org .og-head .og-tt{flex:0 1 auto;min-width:0;overflow:hidden}
 #main.org .og-head .lede{margin:0;font:13px var(--sans);font-variant-numeric:tabular-nums;color:var(--dim);white-space:nowrap}
 #main.org .adm-side{flex:0 0 auto;display:flex;align-items:center;gap:18px;padding-bottom:1px}
 #main.org .legend{display:flex;align-items:center;gap:16px;font-size:12.5px;color:var(--dim);white-space:nowrap}
@@ -4201,7 +4205,6 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
   .op-tw{display:inline}
 }
 /* What waits on an administrator runs across Teams and Role, and an invited address across Name and Email address, the columns kept. */
-.op-span{white-space:nowrap;padding-right:16px;overflow:hidden}
 @container op (min-width:720px){.op-n.op-both{flex:2.75 1 32px}}
 @container op (min-width:1000px){.op-tm.op-span{flex-basis:260px}}
 .op-at{background:none;border:1.4px dashed var(--mark);color:var(--mark)}
@@ -4210,7 +4213,7 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 .op-list{flex:1 1 auto;min-height:0;max-height:100vh;overflow:auto;position:relative;scrollbar-gutter:stable;outline:none}
 .op-in{position:relative}
 .op-rw{position:absolute;left:0;right:0;display:flex;flex-direction:column;border-bottom:1px solid var(--line);outline:none}
-.op-r1{display:flex;align-items:center;height:35px;padding:0 14px 0 16px;flex:0 0 auto}
+.op-r1{display:flex;align-items:center;height:calc(var(--row-h) - 1px);padding:0 14px 0 16px;flex:0 0 auto}
 .op-rw:hover{background:color-mix(in srgb,var(--mark) 4%,transparent)}
 .op-rw.tick{background:var(--sx-sel-bg)}
 .op-rw.open{background:color-mix(in srgb,var(--mark) 5%,var(--panel));box-shadow:inset 2px 0 0 0 var(--mark)}
@@ -4232,7 +4235,7 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 .op-more.op-n0{margin:0;font-size:inherit}
 .op-fm{margin-left:5px;color:var(--dim)}
 .op-hit{background:color-mix(in srgb,var(--mark) 20%,transparent);color:inherit;border-radius:2px}
-.op-cut{overflow:hidden;white-space:nowrap;padding-right:16px;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 16px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 16px),transparent)}
+.op-cut,.op-span{overflow:hidden;white-space:nowrap;padding-right:16px;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 16px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 16px),transparent)}
 .op-card{padding:0 16px 14px 44px;display:flex;flex-direction:column;gap:10px}
 .op-mail{font:12.5px var(--mono);color:var(--dim);margin-top:-5px;overflow-wrap:anywhere}
 .op-grid2{display:grid;grid-template-columns:max-content 1fr;gap:6px 14px;font-size:13px;align-items:baseline}
@@ -4255,7 +4258,7 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 .op-bar{flex:0 0 auto;display:flex;align-items:center;gap:6px;padding:9px 12px 9px 16px;border-top:1px solid var(--line);background:color-mix(in srgb,var(--mark) 8%,var(--panel));flex-wrap:wrap}
 .op-bar[hidden]{display:none}
 /* One line high: where the keys do not fit beside the count they wrap whole onto the line that is not shown. */
-.op-foot{flex:0 0 auto;display:flex;flex-wrap:wrap;gap:0 10px;height:30px;box-sizing:border-box;overflow:hidden;padding:0 14px 0 16px;border-top:1px solid var(--line);font:12.5px/29px var(--sans);font-variant-numeric:tabular-nums;color:var(--dim);white-space:nowrap}
+.op-foot{flex:0 0 auto;display:flex;flex-wrap:wrap;gap:0 10px;height:30px;box-sizing:border-box;overflow:hidden;padding:0 14px 0 16px;border-top:1px solid var(--line);font:12.5px/29px var(--sans);font-variant-numeric:tabular-nums;color:var(--dim);white-space:nowrap;-webkit-mask-image:linear-gradient(#000,#000),linear-gradient(90deg,#000 calc(100% - 14px),transparent);-webkit-mask-size:100% 1px,100% calc(100% - 1px);-webkit-mask-position:0 0,0 1px;-webkit-mask-repeat:no-repeat;mask-image:linear-gradient(#000,#000),linear-gradient(90deg,#000 calc(100% - 14px),transparent);mask-size:100% 1px,100% calc(100% - 1px);mask-position:0 0,0 1px;mask-repeat:no-repeat}
 .op-foot kbd{font:11px var(--mono);border:1px solid var(--line-strong);border-radius:4px;padding:0 4px;margin:0 1px}
 .op-bar b{font-size:13.5px;margin-right:6px;white-space:nowrap}
 .op-bar.in{animation:op-bar-in var(--m-surface) var(--m-ease)}

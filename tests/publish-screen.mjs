@@ -49,6 +49,7 @@ import { createTestLicence, localDay, LICENCE_KIND } from "../src/licence.mjs";
 import { makeKeyFile } from "../src/sign.mjs";
 import { teamsFile, chooseSealed } from "../src/team-store.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
+import { dayWords } from "./date-words.mjs";
 import { pressWhen, settleOn } from "./press.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -465,7 +466,7 @@ async function main(argv) {
     STUDIO_RELEASED: "2026-09-23" }, "lock", false);
   check(!lock.said
         && lock.licence.indexOf("Zubynt Ondrave, seats: 3, devices per seat: 3, updates"
-          + " until 2025-06-01") >= 0
+          + " until " + dayWords("2025-06-01")) >= 0
         && !/valuation/.test(lock.licence)
         && lock.licence.indexOf("Publishing is locked") < 0
         && fs.readdirSync(path.join(a.dir, ARCHIVE)).length === edsBefore,
@@ -481,7 +482,7 @@ async function main(argv) {
   const within = await coverOf({ STUDIO_VENDOR_KEY: pubHex, STUDIO_LICENCE_FILE: licAt,
     STUDIO_RELEASED: "2025-05-30" }, "within", false);
   check(within.licence.indexOf("Zubynt Ondrave, seats: 3, devices per seat: 3, updates"
-          + " until 2025-06-01") >= 0 && !within.said,
+          + " until " + dayWords("2025-06-01")) >= 0 && !within.said,
     "5c CONTROL: the same licence under a build of 2025-05-30 reads active, with the EULA's count,"
     + " more than a year after its updates ended: " + JSON.stringify(within.licence));
 

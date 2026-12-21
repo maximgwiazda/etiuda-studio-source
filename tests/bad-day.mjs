@@ -502,7 +502,7 @@ async function windowHalf() {
     await put(bodyOf(ids[1], "pl"), "");
     await saveIn(ids[1], 1500);
     const lede = await page.evaluate(() =>
-      (document.querySelector("#main .pad>.lede") || {}).textContent || "");
+      (document.querySelector('#main .lede[data-lede="cards"]') || { textContent: "" }).textContent.replace(/\u00a0/g, " "));
     /* The draft's own reading of the checks, from the open a fresh read makes: its errors and warnings, a language awaiting
        and the suggestions. The lede counts the findings Review holds, the first and the last, and not the language awaiting; the
        fixture's cards hold likely commitments, so a reading of no suggestion would pass a lede that forgot them. */
@@ -518,11 +518,12 @@ async function windowHalf() {
       + JSON.stringify(lede) + ")");
 
     /* ---- 8. A CATEGORY AND A PROJECT NAME THE DISK REFUSES ---------------------------------- */
-    await press('[data-act="section"][data-v="categories"]', 700);
+    /* The categories are rows of Replies, each over its own replies. */
+    await press('[data-act="section"][data-v="cards"]', 700);
     await press('[data-act="lang"][data-v="en"]', 700);
-    await settleOn(page, 'document.querySelectorAll(\'#main tr.tag-row[data-list="shelf"]\').length > 0', { bound: 30000 });
+    await settleOn(page, 'document.querySelectorAll("#main tr.cat[data-id]").length > 0', { bound: 30000 });
     const tagIds = await page.evaluate(() => Array.from(
-      document.querySelectorAll('#main tr.tag-row[data-list="shelf"]')).map(e => e.getAttribute("data-id")));
+      document.querySelectorAll("#main tr.cat[data-id]")).map(e => e.getAttribute("data-id")));
     /* A CATEGORY IS RENAMED IN ITS EDITOR since the owner's notes of 16 December, the table's rows holding no field (moved: was the
        row's own input[data-tag]). The row's pencil brings that category's editor forward, and the name's field is the one in the
        editor in front. */
@@ -540,9 +541,9 @@ async function windowHalf() {
     await tagSave(200);
     await settleOn(page, '((document.querySelector("#main .dashed") || {}).textContent || "").trim() !== ""', { bound: 30000 });
     const tagSaid = await boxes();
+    await press('[data-act="section"][data-v="intents"]', 700);
     await press('[data-act="section"][data-v="cards"]', 700);
-    await press('[data-act="section"][data-v="categories"]', 700);
-    await settleOn(page, '(window.STUDIO_READY || {}).screen === "categories"', { bound: 30000 });
+    await settleOn(page, '(window.STUDIO_READY || {}).screen === "cards"', { bound: 30000 });
     await tagEdit(0);
     const tagKept = await value(tagSel);
     check(tagIds.length > 1 && tagSaid.indexOf("Could not write to") === 0
@@ -554,9 +555,9 @@ async function windowHalf() {
     await tagEdit(1);
     await put(tagSel, "Typed and left at once");
     await pressWhen(page, '.edw.ed-front [data-act="tw-save"]', { who: "tests/bad-day.mjs" });
-    await press('[data-act="section"][data-v="cards"]', 100);
-    await press('[data-act="section"][data-v="categories"]', 700);
-    await settleOn(page, '(window.STUDIO_READY || {}).screen === "categories"', { bound: 30000 });
+    await press('[data-act="section"][data-v="intents"]', 100);
+    await press('[data-act="section"][data-v="cards"]', 700);
+    await settleOn(page, '(window.STUDIO_READY || {}).screen === "cards"', { bound: 30000 });
     await tagEdit(1);
     await settleOn(page, '(document.querySelector(' + JSON.stringify(tagSel) + ') || {}).value === "Typed and left at once"', { bound: 30000 });
     await settleOn(page, '/^Could not write to/.test((document.querySelector("#main .dashed") || {}).textContent || "")', { bound: 30000 });
@@ -636,7 +637,7 @@ async function windowHalf() {
     if (!fs.existsSync(dir)) throw new Error("the project did not come back to " + dir + ", so nothing after 8d can run");
     /* A close with nothing waiting but a refused rename. 8f's successful save also clears the
        held close's force, which 4d relies on. */
-    await press('[data-act="section"][data-v="categories"]', 700);
+    await press('[data-act="section"][data-v="cards"]', 700);
     await press('[data-act="lang"][data-v="en"]', 700);
     readOnly(draftAt, true);
     /* the rename is the window's Save, refused; the window then holds nothing unsaved, so the close is held by the refusal alone */

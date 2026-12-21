@@ -156,7 +156,8 @@
     + "#main .projects .desk .wt-f,#main .projects .wt-in,#main .projects .pn,#main .projects .lib-pane .lib-sub,.sx-val,#main .projects .lib-pane th,#main .projects .lib-pane td,.edw-name,.ce-fold-v,"
     + ".ov .cvh b,.ov .tr .tn,.ov .dk .dn,.ov .cp>span,"
     + ".pd-box,.rm-names>li,"
-    + ".prow .pn,.cchip>span,.ofoot>.n"; /* the Team page: a person's name, a catalog chip's name, an opened row's address */
+    + ".prow .pn,.cchip>span,.ofoot>.n," /* the Team page: a person's name, a catalog chip's name, an opened row's address */
+    + ".reg .cat-n,.reg .st .tx,.reg .st .sh .p,.reg td.cf,#ogTitle .og-tt"; /* Replies and Categories: a name, a chip's words, a cell; the Administration page's heading, beside its licence control */
   const CUT_FOOT = ".pm-node .tt,.tile-t,.tile-b,.ov .cv.open .cvn b,.ov .cv.team .cvn b";
   const CUT_EPS = 0.01;
   /* The desk's margin (cut-text.js): a tile this far outside its list is not on screen. */
@@ -2063,11 +2064,13 @@
   const regFree = () => !regSorted() && !regNarrowed();
 
   /* WHAT WAITS TO BE PUBLISHED, entry by entry (src/studio.mjs changedSince), asked once per state of the draft and painted when it
-     answers; until then the last answer stands. regTick moves with every answer that changed the draft. */
-  let regTick = 0, regAsk = null;
+     answers; until then the last answer stands. regTick moves with every answer that changed the draft, a save's too, and where the
+     catalog was read again from the disk. */
+  let regTick = 0, regAsk = null, regRead = null;
   function regSinceOf() {
     const o = S.open;
     if (!o || !API || typeof API.changedSince !== "function") return null;
+    if (regRead !== o) { regRead = o; regTick++; }
     const stamp = o.dir + "|" + regTick + "|" + String((o.project || {}).rev);
     const w = S.regSince && S.regSince.dir === o.dir ? S.regSince : null;
     if ((!w || w.stamp !== stamp) && !(regAsk && regAsk.stamp === stamp)) {
@@ -2081,7 +2084,7 @@
           if (!r || r.error || !onDir(dir)) return;
           const by = (l) => new Map((l || []).filter((x) => x && x.k).map((x) => [x.id, x.k]));
           S.regSince = { dir, stamp, first: !!r.first, cards: by(r.cards), cats: by(r.categories) };
-          if (S.screen === "project" && S.section === "cards" && !S.find && S.cardsAs !== "shelves") paintMain();
+          regFresh();
         }, () => { if (regAsk === ask) regAsk = null; });
       }, w ? 250 : 0);
     }
@@ -2266,7 +2269,10 @@
   /** Each chip with a short form shows it while its whole sentence is cut, read again as the list's width changes. */
   let regFitWatch = null;
   function regFit(table) {
-    const cut = (e) => e.scrollWidth > e.clientWidth + 1;
+    if (typeof document.createRange !== "function") return;   /* a page with no layout to measure */
+    /* cut as the cut pass reads it (ink past the box by any amount), so a word is never faded where a shorter form would fit whole */
+    const rg = document.createRange();
+    const cut = (e) => { rg.selectNodeContents(e); return rg.getBoundingClientRect().right - e.getBoundingClientRect().right > CUT_EPS; };
     Array.from(table.querySelectorAll(".cf-s .st[data-sh]")).forEach((c) => {
       c.removeAttribute("data-at");
       if (!cut(c.querySelector(".tx"))) return;
@@ -2311,18 +2317,20 @@
       : m === 1 ? T("{N} replies in {M} category", v) : T("{N} replies in {M} categories", v);
   }
 
-  /** The list's head: the column names, each a sort of the replies inside each category. */
+  /** The list's head: the column names, each a sort of the replies inside each category. The cell, not its button, says which way it is
+   *  sorted: a screen reader takes aria-sort from a column's header alone. */
   function headHtml() {
     const s = S.regSort || { key: "", dir: 1 };
-    const th = (k, said, cls) => '<button type="button" class="th' + (cls ? " " + cls : "") + (s.key === k ? " on" + (s.dir < 0 ? " desc" : "") : "")
+    const th = (k, said, attrs, order) =>
+      '<th' + attrs + (s.key === k ? ' aria-sort="' + (s.dir > 0 ? "ascending" : "descending") + '"' : "") + ">" + (order == null ? "" : '<span class="h-in">') + '<button type="button" class="th' + (s.key === k ? " on" + (s.dir < 0 ? " desc" : "") : "")
       + '" data-act="reg-sort" data-v="' + k + '" title="' + esc(s.key === k && s.dir < 0 ? T("Press again for the catalog's order") : T("Sort the replies inside each category"))
-      + '" aria-sort="' + (s.key === k ? (s.dir > 0 ? "ascending" : "descending") : "none") + '">' + esc(said)
-      + '<svg class="ar" viewBox="0 0 8 8" aria-hidden="true"><path d="M4 1.2L7.2 6.4H.8z" fill="currentColor"/></svg></button>';
+      + '">' + esc(said) + '<svg class="ar" viewBox="0 0 8 8" aria-hidden="true"><path d="M4 1.2L7.2 6.4H.8z" fill="currentColor"/></svg></button>'
+      + (order == null ? "" : order + "</span>") + "</th>";
     return '<colgroup><col class="k-tk"><col class="k-tw"><col class="k-t"><col class="k-b"><col class="k-sc"><col class="k-ed"><col class="k-act"></colgroup>'
-      + '<thead><tr class="reg-h"><th class="tk"></th><th></th><th class="h-w" colspan="2"><span class="h-in">' + th("title", T("Reply"))
-      + (s.key ? '<button type="button" class="h-order" data-act="reg-sort-off" title="' + esc(T("Back to the catalog's order, where a reply can be dragged to its place"))
-        + '">' + esc(T("Catalog's order")) + "</button>" : "") + "</span></th>"
-      + '<th class="c-sc">' + th("scen", T("Scenario")) + "</th><th>" + th("edited", T("Last edit")) + "</th><th></th></tr></thead>";
+      + '<thead><tr class="reg-h"><th class="tk"></th><th></th>' + th("title", T("Reply"), ' class="h-w" colspan="2"',
+        s.key ? '<button type="button" class="h-order" data-act="reg-sort-off" title="' + esc(T("Back to the catalog's order, where a reply can be dragged to its place"))
+        + '">' + esc(T("Catalog's order")) + "</button>" : "")
+      + th("scen", T("Scenario"), ' class="c-sc"') + th("edited", T("Last edit"), "") + "<th></th></tr></thead>";
   }
   /** The heading over the list: its name, which replies, the two filters, how many are shown, Fold all and New category. */
   function regHeadHtml(list, groups) {
@@ -2331,19 +2339,20 @@
     if (S.regWait && !wait) S.regWait = false;
     const aw = awaitsMarked(), miss = aw.reduce((n, a) => n + a.ids.length, 0);
     if (S.awaitOnly && !miss) S.awaitOnly = false;
-    const num = (said, n) => withHtml(said, "N", "<b>" + n + "</b>");
+    /* \u0001 stands where the number goes, so the frame binds it to its word as it binds a number */
+    const N1 = "\u0001", num = (said, n) => esc(said).split(N1).join("<b>" + n + "</b>");
     const sinceTip = w && !w.first ? T("New, changed or retired since rev {R}", { R: (S.open.project || {}).rev || 0 }) : T("New, changed or retired since the catalog was started");
     const folded = groups.length > 0 && groups.every((g) => !g.t || !g.open);
     /* a filter chip: its whole label, and the short one regHeadFit shows where the row runs out of room */
     const chip = (act, on, dot, full, short, tip) => '<button type="button" class="fchip" data-act="' + act + '" aria-pressed="' + !!on + '"'
-      + ' data-full="' + esc(full.replace("{N}", n0(act))) + '"' + (tip ? ' data-tip="' + esc(tip) + '" title="' + esc(tip) + '"' : "") + '><i class="dot ' + dot + '"></i>'
+      + ' data-full="' + esc(full.replace(N1, n0(act))) + '"' + (tip ? ' data-tip="' + esc(tip) + '" title="' + esc(tip) + '"' : "") + '><i class="dot ' + dot + '"></i>'
       + '<span class="fl">' + num(full, n0(act)) + "</span>" + (short ? '<span class="fs">' + num(short, n0(act)) + "</span>" : "") + "</button>";
     const n0 = (act) => (act === "reg-waiting" ? wait : miss);
     const foldSaid = folded ? T("Unfold all") : T("Fold all");
     return '<div class="rc-head"><h1>' + esc(T("Replies")) + "</h1>" + viewBar()
-      + (wait ? chip("reg-waiting", S.regWait, "w", T("Waiting to be published {N}", { N: "{N}" }), T("Waiting {N}", { N: "{N}" }), sinceTip) : "")
-      + (miss ? chip("await-filter", S.awaitOnly, "m", aw.length === 1 ? T("No {LANGUAGE} text {N}", { LANGUAGE: langSaid(aw[0].lang), N: "{N}" }) : T("Texts missing {N}", { N: "{N}" }),
-        aw.length === 1 ? noLangShort(aw[0].lang, "{N}") : T("Missing {N}", { N: "{N}" }), "") : "")
+      + (wait ? chip("reg-waiting", S.regWait, "w", T("Waiting to be published {N}", { N: N1 }), T("Waiting {N}", { N: N1 }), sinceTip) : "")
+      + (miss ? chip("await-filter", S.awaitOnly, "m", aw.length === 1 ? T("No {LANGUAGE} text {N}", { LANGUAGE: langSaid(aw[0].lang), N: N1 }) : T("Texts missing {N}", { N: N1 }),
+        aw.length === 1 ? noLangShort(aw[0].lang, N1) : T("Missing {N}", { N: N1 }), "") : "")
       + '<span class="rc-acts">'
       + (regNarrowed() || S.cardView !== "active" ? '<span class="rc-shown">' + esc(T("{N} of {TOTAL}", { N: list.length, TOTAL: all })) + "</span>" : "")
       + (groups.some((g) => g.t) ? '<button type="button" class="btn sm rc-fold" data-act="reg-fold-all" aria-label="' + esc(foldSaid) + '">'
@@ -6530,6 +6539,19 @@
     ceRepaint(c);
   }
   let regNow = null;
+  /** The list brought level with the catalog where it stands, after a save: its heading, its rows and its foot. No editor is drawn
+   *  again, so whoever types on keeps the caret; a name being typed in a row is left alone until its own end paints the list. */
+  function regFresh() {
+    const table = S.screen === "project" && S.section === "cards" && !S.wiz && !S.find && S.cardsAs !== "shelves" ? $("#main .reg") : null;
+    const head = table && grid && grid.table === table ? $("#main .rc-head") : null;
+    if (!head || document.querySelector("#main .reg [data-naming]")) return;
+    const was = onScreen("cards"), x = rowCtx(), list = visibleCards(x), groups = regNow = regGroups(list);
+    head.outerHTML = regHeadHtml(list, groups);
+    cardsTable(list, x);
+    regNow = null;
+    regWire(table);
+    onScreen(was);
+  }
 
   /* ---- THE LIST'S PRESSES AND KEYS: two kinds of row in one walk ---- */
   /** The list wired for the keys, the double click and the menu (ui/row-walk.js): a reply's acts on its row, a category's on its. */
@@ -7823,8 +7845,11 @@
       + use + "</div>";
     wireRows($("#main .pad > .pane > table"), lk, (id) => tagEditMany([id]), tagRowsMenu);
   }
-  /** The scenarios the table shows under the search bar's words; every one while another page is up. */
+  /** The scenarios the table shows under the search bar's words, and the categories the Replies list shows while something narrows it;
+   *  every one otherwise. */
   function visibleTags(kind) {
+    if (kind === "shelf" && S.section === "cards" && S.cardsAs !== "shelves" && (regNarrowed() || S.cardView === "retired"))
+      return regGroups(visibleCards()).map((g) => g.t).filter(Boolean);
     const here = kind === "request" && S.section === "intents", q = here ? S.q.trim().toLowerCase() : "";
     const only = here ? onlyOf(kind) : null;
     /* An intent is found by its topic and its clause in every language it is written in, as the cards' search finds it. */
@@ -18517,22 +18542,20 @@
     rowDirty(tr);
   }
 
-  /* THE THREE PLACES THE AWAITING STATE SHOWS, refreshed after a save without repainting the
+  /* THE PLACES THE AWAITING STATE SHOWS, refreshed after a save without repainting the
      editor (board 544). Typing a Polish body is exactly the act that ends the state, so a screen
      that kept the row marked would be telling somebody their own keystrokes had not landed; and
      a full paint here is the one thing this path may not do, because it would take the caret out
-     of the textarea being typed into. The three are the row's edge, the heading's chip and the
-     strip above the table, and the strip has to be able to appear and disappear rather than
-     only change, because it is gone at nought. */
-  function touchAwait(c) {
+     of the textarea being typed into. They are the window's head and, on the shelves, the strip
+     above them, which has to be able to appear and disappear rather than only change, because it
+     is gone at nought. The list says it in its heading and on its rows (regFresh), and has no strip. */
+  function touchAwait() {
     onScreen("cards");
-    const tr = document.querySelector('#main tr[data-id="' + CSS.escape(c.id) + '"]');
-    if (tr) { tr.classList.toggle("await", awaitsOn(c.id).length > 0); rowDirty(tr); }
     /* the awaiting chips in the card window's head (edHead), said again in place */
     if (S.sel) ceSaidInPlace();
     const pad = document.querySelector("#main .pad");
-    if (!pad) return;
-    const was = pad.querySelector(":scope > .strip");
+    if (!pad || S.section !== "cards" || S.find || S.cardsAs !== "shelves") return;
+    const was = pad.querySelector(":scope > .strip:not([data-cloud-project])");
     const now = awaitStrip();
     if (was && now) was.outerHTML = now;
     else if (was) was.remove();
@@ -18546,6 +18569,7 @@
        and the first match was written over with the counts at the first save (the test architect's read) */
     const lede = document.querySelector('#main .pad>.lede[data-lede="cards"]');
     if (lede && S.section === "cards") lede.textContent = ledeText();
+    regFresh();
     ckPaint(); /* plant:cwd-live */
     aiLinesCheck();   /* a saved reply, name or category may be what a standing line shows */
   }
@@ -18647,7 +18671,8 @@
       S.open.counts = r.counts; S.open.lint = r.lint; S.open.awaiting = r.awaiting; listedTook(r);
       if (r.changes != null) S.open.changes = r.changes;
       tookLinks(c, r, newer);
-      touchRow(c); touchAwait(c); touchRail();
+      regTick++;
+      touchRow(c); touchAwait(); touchRail();
       /* the reply's open window takes what this save wrote where it left that alone */
       const hw = ceWinOf(job.id);
       if (hw && hw.hold && ceRebase(hw)) { edDraw(edKeyOfWin(edsHere(), hw), true); edPlace(); }
@@ -19267,6 +19292,7 @@
     }
     if (job.look && r.looks) S.open.looks = r.looks;
     S.open.lint = r.lint;
+    regTick++;
     touchRail();
     return true;
   }

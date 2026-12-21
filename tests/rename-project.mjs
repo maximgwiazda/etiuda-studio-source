@@ -19,7 +19,8 @@
  *
  * THE ROW'S OWN EDITION is the other half of this piece. A row that says rev 14 says nothing a
  * person can hold against the file in front of them, because a desk's copy calls itself by its
- * EDITION; so the row is read off the screen and held against the archive's own folder names.
+ * EDITION; so the row's Last publish is read off the screen and held against the day the archive's own
+ * folder is named by, said as Studio says a date.
  */
 import "./licensed-env.mjs";
 import fs from "node:fs";
@@ -30,6 +31,7 @@ import { openStudio } from "./shell-door.mjs";
 import { windowWall } from "./window-wall.mjs";
 import * as Engine from "../src/engine.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
+import { dayWords } from "./date-words.mjs";
 import { enterRow, pressWhen, settleOn } from "./press.mjs";
 import { publishFull, json, editionsIn, PROJECT_FILE, DRAFT_FILE, ARCHIVE,
          CATALOG_IN_ARCHIVE, RELEASE_IN_ARCHIVE } from "../src/publish.mjs";
@@ -134,20 +136,18 @@ async function main(argv) {
        neither project here has been opened. Once chosen, the Library stays the home tab's screen for every return below. */
     await press('#rail [data-act="home"][data-v="library"]', 400);
     await settleOn(page, 'document.querySelectorAll("#main tr[data-dir]").length > 1', { bound: 30000 });
-    /* The edition is looked for anywhere the row carries it: its text, or a title on the row or inside it, which is where
-       a label short enough to carry the rev alone puts the dated edition (ui/app.js revTitle, board 902). */
+    /* The edition is looked for in the row's Last publish alone, since Last edit beside it is a date too. */
     row = await state(`(() => {
       const tr = document.querySelector("#main table tr:nth-child(2)");
-      const titles = [tr.getAttribute("title") || ""].concat(Array.from(tr.querySelectorAll("[title]")).map(e => e.getAttribute("title")));
       return {
         name: (tr.querySelector(".pn[data-proj]") || {}).textContent || "",
         cells: Array.from(tr.querySelectorAll("td")).map(td => td.textContent),
-        said: tr.textContent + " " + titles.join(" "),
+        published: ((tr.querySelector("td.col-pub") || {}).textContent || "").replace(/\\s+/g, " ").trim(),
       };
     })()`);
-    check(row.name === WAS && row.said.indexOf(firstEdition) >= 0,
+    check(row.name === WAS && row.published.endsWith(dayWords(firstEdition)),
       "1a the project's row carries its folder's name and the edition of its last publish: "
-      + JSON.stringify(row.name) + " " + JSON.stringify(row.cells)
+      + JSON.stringify(row.name) + " " + JSON.stringify(row.published) + " in " + JSON.stringify(row.cells)
       + " against the archive's " + JSON.stringify(firstEdition));
 
     /* F2 starts the rename where the name stands, Enter keeps it (board 901). The field is absent until then. */

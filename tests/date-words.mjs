@@ -10,3 +10,10 @@ export function dayWords(iso, pl, nb) {
   const sp = nb ? "\u00a0" : " ";
   return +m[3] + sp + (pl ? PL : EN)[+m[2] - 1] + (+m[1] === new Date().getFullYear() ? "" : sp + m[1]);
 }
+
+/** A moment as a screen says it where it gives the time: its day on this computer's clock, then "19:55". */
+export function momentWords(iso, pl, nb) {
+  const d = new Date(iso), two = (n) => String(n).padStart(2, "0");
+  if (!Number.isFinite(d.getTime())) throw new Error("not a moment: " + iso);
+  return dayWords(d.getFullYear() + "-" + two(d.getMonth() + 1) + "-" + two(d.getDate()), pl, nb) + ", " + two(d.getHours()) + ":" + two(d.getMinutes());
+}

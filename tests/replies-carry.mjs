@@ -19,6 +19,14 @@
  *       and one Undo each puts the file back
  *   rc5 Escape while carrying puts the row back: nothing written; a press released where it began moves nothing
  *   rc6 while the replies are sorted, Alt+Down writes nothing and the menu's Move down is greyed with the reason
+ *   rc7 a reply saved in its editor: the heading, its row and its category say at once what now lacks a text and what waits to be
+ *       published, with no strip over the heading and the field being typed in left as it was; a category renamed waits too
+ *   rc8 after a Save that makes a finding, and one that mends it, the line at the list's foot counts the findings Review counts, and
+ *       says the same when the list is drawn again
+ *   rc9 a Save of a missing text leaves the line about a synced folder standing, alone over the list; on the shelves the strip counts
+ *       one reply fewer beside that line
+ *   rc10 with a search in the bar, a category's Next goes to the next category the list shows, and is off at the last
+ *   rc11 the sorted column says so on its heading cell, up and then down, no other cell and no button does, and the third press ends it
  *
  * RC_ONLY=<leg> runs one leg.
  *
@@ -31,6 +39,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import puppeteer from "puppeteer-core";
 import { clearScratch, dropScratch } from "./scratch.mjs";
+import { publishFull } from "../src/publish.mjs";
 
 const SELF = fileURLToPath(import.meta.url);
 const ROOT = path.resolve(path.dirname(SELF), "..");
@@ -41,7 +50,7 @@ const executablePath = [process.env.ETIUDA_CHROME, "C:/Program Files/Google/Chro
   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"].filter(Boolean).find((p) => fs.existsSync(p));
 if (!executablePath) { process.stderr.write("No Chrome browser found to drive\n"); process.exit(1); }
 
-const LEGS = ["rc1", "rc2", "rc3", "rc4", "rc5", "rc6"];
+const LEGS = ["rc1", "rc2", "rc3", "rc4", "rc5", "rc6", "rc7", "rc8", "rc9", "rc10", "rc11"];
 let checks = 0, fails = 0;
 function check(id, ok, line, detail) {
   checks++;
@@ -90,14 +99,15 @@ const said = (sh) => sh.map(([t, ids]) => name(t) + ":" + ids.map(name).join(","
 
 const wire = (p) => Promise.resolve(p).then((v) => JSON.parse(JSON.stringify(Object.assign({ error: null }, v))))
   .catch((e) => ({ error: e && e.message ? e.message : String(e), said: (e && e.said) || null }));
-const VERBS = ["addTag", "saveTag", "deleteTags", "moveTag", "moveCards", "saveCard", "undoBulk", "changedSince"];
+const VERBS = ["addTag", "saveTag", "deleteTags", "moveTag", "moveCards", "saveCard", "undoBulk", "changedSince", "renameTag"];
 const ON = { dir, name: "Quayside" };
+let CLOUD = "";
 const handlers = {
   prefs: async () => ({ theme: "light", lang: "en", tourSeen: true }),
   projects: async () => ({ root, made: true, projects: [ON] }),
   open: async (d) => {
     const o = await wire(S.openProject(d));
-    return Object.assign({}, o, { lint: Object.assign({ errors: 0, warnings: 0, rows: [] }, o.lint || {}), awaiting: o.awaiting || [] });
+    return Object.assign({}, o, { lint: Object.assign({ errors: 0, warnings: 0, rows: [] }, o.lint || {}), awaiting: o.awaiting || [] }, CLOUD ? { cloud: CLOUD } : {});
   },
   tabs: async () => [],
   host: async () => ({ version: "0.1.0", theme: "light", lang: "en", prefs: {}, signIn: [], providers: [], tour: { offered: true, taken: true },
@@ -168,6 +178,30 @@ const act = async (page, name, v) => {
     b.style.cssText = "position:fixed;left:-99px;top:-99px"; document.body.appendChild(b); b.click(); b.remove(); }, name, v);
   await settle(page);
 };
+
+/** The editor of a reply opened by Enter on its row or its tile, `put` typed into its fields ("title pl": words), and saved. */
+async function saveReply(page, id, put) {
+  await page.evaluate(() => { const x = document.querySelector('.edw [data-act="ed-x"]'); if (x) x.click(); });
+  await settle(page);
+  await page.evaluate((id) => document.querySelector('#main tr[data-id="' + id + '"], #shv .tile[data-id="' + id + '"]').focus(), id);
+  await page.keyboard.press("Enter");
+  await settle(page);
+  for (const [k, words] of Object.entries(put)) {
+    const [f, l] = k.split(" ");
+    await page.evaluate((l) => { const t = document.querySelector('.edw [data-act="ce-tab"][data-v="' + l + '"]'); if (t) t.click(); }, l);
+    await settle(page);
+    await page.evaluate((f, l, words) => { const e = document.querySelector('.edw [data-f="' + f + '"][data-l="' + l + '"]'); e.focus(); e.value = words;
+      e.dispatchEvent(new Event("input", { bubbles: true })); }, f, l, words);
+  }
+  await page.evaluate(() => document.querySelector('.edw [data-act="ce-save"]').click());
+  await settle(page); await settle(page);
+}
+/** What the page says of the whole list: the line at its foot, Review's count, the strips over it. */
+const says = (page) => page.evaluate(() => {
+  const t = (q) => Array.from(document.querySelectorAll(q)).map((e) => e.textContent.replace(/\u00a0/g, " ").trim());
+  return { foot: t('#main [data-lede="cards"]').join("|"), review: t('#rail a[data-v="proposals"] .num').join("|"),
+    strips: t("#main .strip:not([data-cloud-project])"), cloud: document.querySelectorAll("#main .strip[data-cloud-project]").length };
+});
 
 const browser = await puppeteer.launch({ executablePath, headless: true, args: ["--hide-scrollbars", "--no-sandbox"] });
 const want = (id) => (!ONLY || ONLY === id);
@@ -287,6 +321,109 @@ try {
     seen.errs = page.__errs;
     await page.close();
     check("rc6", held(f), "while the replies are sorted, Alt+Down writes nothing and the menu's Move down is greyed with the reason", { f, seen });
+  });
+  await leg("rc8", async () => {
+    const page = await boot(browser), f = {}, seen = {};
+    const review = async () => { await act(page, "section", "intents"); await act(page, "section", "cards"); return says(page); };
+    seen.before = await says(page);
+    await saveReply(page, R.m1, { "title en": "Berth taken" });
+    seen.made = await says(page); seen.madeDrawn = await review();
+    await saveReply(page, R.m1, { "title en": "Berth ready" });
+    seen.mended = await says(page); seen.mendedDrawn = await review();
+    const n = (x) => +((/(\d+) findings?/.exec(x.foot) || [])[1] || -1);
+    f.made = n(seen.made) === n(seen.before) + 1 && String(n(seen.made)) === seen.made.review && seen.madeDrawn.foot === seen.made.foot;
+    f.mended = seen.mended.foot === seen.before.foot && seen.mendedDrawn.foot === seen.before.foot;
+    f.clean = page.__errs.length === 0; seen.errs = page.__errs;
+    await page.close();
+    check("rc8", held(f), "after a Save that makes a finding, and one that mends it, the line at the list's foot counts the findings Review counts", { f, seen });
+  });
+  await leg("rc9", async () => {
+    CLOUD = "onedrive";
+    const page = await boot(browser), f = {}, seen = {};
+    seen.before = await says(page);
+    await saveReply(page, R.m1, { "title pl": "Miejsce gotowe", "body pl": "Miejsce jest gotowe." });
+    seen.table = await says(page);
+    f.strips = seen.before.strips.length === 0 && seen.table.strips.length === 0 && seen.before.cloud === 1 && seen.table.cloud === 1;
+    await act(page, "cards-as", "shelves");
+    seen.shelvesBefore = await says(page);
+    await saveReply(page, R.f1, { "title pl": "Opłata nocna", "body pl": "Opłata za noc." });
+    seen.shelves = await says(page);
+    f.shelves = /6 replies/.test(seen.shelvesBefore.strips.join()) && seen.shelves.strips.length === 1 && /5 replies/.test(seen.shelves.strips[0]) && seen.shelves.cloud === 1;
+    f.clean = page.__errs.length === 0; seen.errs = page.__errs;
+    await act(page, "cards-as", "table");
+    await page.close();
+    CLOUD = "";
+    check("rc9", held(f), "a Save of a missing text leaves the line about a synced folder standing, alone over the list, and beside the strip on the shelves", { f, seen });
+  });
+  await leg("rc10", async () => {
+    const page = await boot(browser), f = {}, seen = {};
+    await page.evaluate(() => { const e = document.getElementById("q"); e.focus(); e.value = "ing"; e.dispatchEvent(new Event("input", { bubbles: true })); });
+    await settle(page); await settle(page);
+    seen.shown = await page.evaluate(() => Array.from(document.querySelectorAll("#main .reg tr.cat")).map((r) => r.getAttribute("data-id")));
+    await page.evaluate((id) => document.querySelector('#main .reg tr.cat[data-id="' + id + '"] [data-act="tw-open"]').click(), moor); await settle(page);
+    const steps = () => page.evaluate(() => Array.from(document.querySelectorAll('.edw [data-act="ed-step"]')).map((b) => b.disabled));
+    const named = () => page.evaluate(() => (document.querySelector("#tw-name-en") || {}).value);
+    seen.first = await steps();
+    await page.evaluate(() => document.querySelector('.edw [data-act="ed-step"][data-d="1"]').click()); await settle(page);
+    seen.to = await named(); seen.last = await steps();
+    f.shown = seen.shown.join() === [moor, fees].join();
+    f.step = seen.to === "Fees" && seen.first.join() === "true,false" && seen.last.join() === "false,true";
+    f.clean = page.__errs.length === 0; seen.errs = page.__errs;
+    await page.close();
+    check("rc10", held(f), "with a search in the bar, a category's Next goes to the next category the list shows, and is off at the last", { f, seen });
+  });
+  await leg("rc11", async () => {
+    const page = await boot(browser), f = {}, seen = [];
+    const sorted = () => page.evaluate(() => Array.from(document.querySelectorAll("#main .reg [aria-sort]")).map((e) => e.tagName + " " + (e.querySelector(".th") || e).textContent.trim() + " " + e.getAttribute("aria-sort")).join("|"));
+    seen.push(await sorted());
+    for (let i = 0; i < 3; i++) { await act(page, "reg-sort", "title"); seen.push(await sorted()); }
+    f.said = seen.join("; ") === "; TH Reply ascending; TH Reply descending; ";
+    f.clean = page.__errs.length === 0;
+    await page.close();
+    check("rc11", held(f), "the sorted column says so on its heading cell, up and then down, and no other cell and no button does", { f, seen });
+  });
+  /* last: it gives every reply its Polish and publishes */
+  await leg("rc7", async () => {
+    const f = {}, seen = {};
+    /* every reply with its Polish, and a revision out: nothing lacks a text and nothing waits */
+    for (const id of Object.values(R)) await S.saveCard(dir, id, { title: { pl: "Tytuł " + name(id) }, body: { pl: "Zdanie." } });
+    await publishFull({ project: dir, folder: path.join(SCRATCH, "share"), notes: "One." });
+    const page = await boot(browser);
+    const read = () => page.evaluate((reply, cat) => {
+      const words = (e) => (e ? e.textContent.replace(/\u00a0/g, " ") : ""), row = (id) => document.querySelector('#main .reg tr[data-id="' + id + '"]');
+      return { chips: Array.from(document.querySelectorAll("#main .rc-head .fchip .fl")).map(words), strips: document.querySelectorAll("#main .pad > .strip").length,
+        row: words(row(reply).querySelector(".st.miss")), dot: (row(reply).querySelector(".pd") || { title: "" }).title.replace(/\u00a0/g, " "),
+        cat: words(row(cat).querySelector(".cfx")), catDot: !!row(cat).querySelector(".cn .pd") };
+    }, R.t1, tide);
+    const type = (sel, v) => page.evaluate((q, v) => { const e = document.querySelector(q); e.focus(); e.value = v; e.dispatchEvent(new Event("input", { bubbles: true })); }, sel, v);
+    const press = async (sel, ms) => { await page.evaluate((q) => document.querySelector(q).click(), sel); await sleep(ms || 500); await frames(page); };
+    await sleep(500);
+    seen.start = await read();
+    f.start = seen.start.chips.length === 0 && !seen.start.row && !seen.start.dot;
+    const ed = '.edw[data-card="' + R.t1 + '"]', field = ed + ' textarea[data-f="body"][data-l="pl"]';
+    await press(rowOf(R.t1) + ' [data-act="card-edit"]');
+    await press(ed + ' [data-act="ce-tab"][data-v="pl"]');
+    await type(field, "");
+    await page.evaluate((q) => { document.querySelector(q).__was = true; }, field);
+    await press(ed + ' [data-act="ce-save"]', 1500);
+    seen.lacks = await read();
+    f.lacks = seen.lacks.chips.join("|") === "Waiting to be published 1|No Polish text 1" && seen.lacks.strips === 0 && seen.lacks.row === "No Polish text"
+      && seen.lacks.dot === "Changed since rev 1" && /1 waiting to be published/.test(seen.lacks.cat) && /1 without a text/.test(seen.lacks.cat);
+    f.field = await page.evaluate((q) => { const e = document.querySelector(q); return !!e && e.__was === true; }, field);
+    await type(field, "Zdanie, i drugie.");
+    await press(ed + ' [data-act="ce-save"]', 1500);
+    seen.has = await read();
+    f.has = seen.has.chips.join("|") === "Waiting to be published 1" && !seen.has.row && !/without a text/.test(seen.has.cat);
+    await press(rowOf(tide) + ' [data-act="tw-open"]');
+    await type('.edw.ed-front input[data-tw="text"][data-l="en"]', "Tide times");
+    await press('.edw.ed-front [data-act="tw-save"]', 1500);
+    seen.cat = await read();
+    f.cat = seen.cat.chips.join("|") === "Waiting to be published 2" && seen.cat.catDot;
+    f.clean = page.__errs.length === 0;
+    seen.errs = page.__errs;
+    await page.close();
+    check("rc7", held(f), "a reply saved without its Polish is said at once in the heading, on its row and on its category, as lacking a text and waiting to be"
+      + " published, with no strip over the heading and the field typed in never drawn again; given its text it lacks nothing; a category renamed waits too", { f, seen });
   });
 } finally {
   await browser.close();

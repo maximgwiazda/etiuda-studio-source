@@ -31,6 +31,7 @@ import { publishFull, json, editionsIn, PROJECT_FILE, DRAFT_FILE, ARCHIVE,
          CATALOG_IN_ARCHIVE } from "../src/publish.mjs";
 import { parseDiffLine } from "../src/diff.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
+import { dayWords } from "./date-words.mjs";
 import { pressWhen, settleOn } from "./press.mjs";
 import * as S from "../src/studio.mjs";
 import { loadPage } from "./page-stand-in.mjs";
@@ -403,12 +404,14 @@ async function main(argv) {
 
     timeline = await state(`Array.from(document.querySelectorAll('#main tr[data-act="arch-pick"]'))
       .map(tr => Array.from(tr.querySelectorAll("td:not(.tk)")).slice(0, 4).map(td => td.textContent))`);
-    check(timeline.length === 3
-      && timeline[0][0] === "rev 3" && timeline[0][1] === eds[2] && timeline[2][1] === eds[0]
+    /* The three went out on one day, so a row says its rev and that day, and its own folder's name is the row's data-e. */
+    const order = await state(`Array.from(document.querySelectorAll('#main tr[data-act="arch-pick"]')).map(tr => tr.getAttribute("data-e"))`);
+    check(timeline.length === 3 && order.join() === eds.slice().reverse().join()
+      && timeline.every((r, i) => r[0].replace(/\s+/g, " ") === "rev " + (3 - i) && r[1].replace(/\s+/g, " ") === dayWords(order[i]))
       && timeline[0][2] === "3"
       && timeline[2][3] === "The first one.",
       "1a the timeline lists every edition newest first, its rev before its dated edition (board 902), what it held and the"
-      + " note written at the time: " + JSON.stringify(timeline));
+      + " note written at the time: " + JSON.stringify(timeline) + " for " + JSON.stringify(order));
 
     /* Two picked, in the wrong order on purpose: a diff reads from the older to the newer. */
     await press('tr[data-act="arch-pick"][data-e="' + eds[2] + '"]', 350);

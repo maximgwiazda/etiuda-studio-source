@@ -34,7 +34,9 @@
  * through any redraw. The choice is a set of ids: it survives a search, a sort and new data, and a person no longer in the data leaves it.
  * The model below has no page in it, so a check can ask it what an act would be handed. */
 (function () {
-  const ROW_H = 36, OVER = 6, WIDE = 720;
+  const OVER = 6, WIDE = 720;
+  /* A row's height with its line, the one measure Settings' Density gives every list (--row-h, ui/index.html), read at each draw. */
+  const rowHeight = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--row-h")) || 43;
   const WORKBOOK = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
   const FORMULA = /^[=+\-@\t\r]/;
 
@@ -546,10 +548,10 @@
 
     /* ---- the rows in sight */
     const topsOf = () => {
-      const v = M.compute(), key = v.list.length + "|" + (M.openId || "") + "|" + S.openH;
+      const v = M.compute(), rowH = rowHeight(), key = v.list.length + "|" + (M.openId || "") + "|" + S.openH + "|" + rowH;
       if (S.tops && S.topsKey === key && S.topsView === v) return S.tops;
       const n = v.list.length, t = new Float64Array(n + 1); let y = 0;
-      for (let i = 0; i < n; i++) { t[i] = y; y += ROW_H + (v.list[i].id === M.openId ? S.openH : 0); }
+      for (let i = 0; i < n; i++) { t[i] = y; y += rowH + (v.list[i].id === M.openId ? S.openH : 0); }
       t[n] = y; S.tops = t; S.topsKey = key; S.topsView = v;
       return t;
     };
@@ -570,10 +572,10 @@
         let blk = S.root.querySelector("[data-op-state]");
         if (state) { if (!blk) { blk = document.createElement("div"); blk.setAttribute("data-op-state", ""); sc.appendChild(blk); } if (blk.innerHTML !== state) blk.innerHTML = state; inner.style.height = "0px"; for (const [, el] of S.pool) el.remove(); S.pool.clear(); return; }
         if (blk) blk.remove();
-        const tp = topsOf(), st = sc.scrollTop, vh = sc.clientHeight || 600;
+        const tp = topsOf(), rowH = rowHeight(), st = sc.scrollTop, vh = sc.clientHeight || 600;
         inner.style.height = tp[n] + "px";
-        let lo = 0, hi2 = n; while (lo < hi2) { const m = (lo + hi2) >> 1; if (tp[m + 1] <= st - OVER * ROW_H) lo = m + 1; else hi2 = m; }
-        let hiI = lo; while (hiI < n && tp[hiI] < st + vh + OVER * ROW_H) hiI++;
+        let lo = 0, hi2 = n; while (lo < hi2) { const m = (lo + hi2) >> 1; if (tp[m + 1] <= st - OVER * rowH) lo = m + 1; else hi2 = m; }
+        let hiI = lo; while (hiI < n && tp[hiI] < st + vh + OVER * rowH) hiI++;
         const need = new Map();
         for (let i = lo; i < hiI; i++) need.set(list[i].id, i);
         for (const id of [M.curId, M.openId]) if (id && v.pos.has(id)) need.set(id, v.pos.get(id));
@@ -594,7 +596,7 @@
           el.className = "op-rw" + (M.ticks.has(id) ? " tick" : "") + (open ? " open" : "") + (M.curId === id ? " cur" : "");
           el.setAttribute("aria-rowindex", String(i + 2)); el.setAttribute("aria-selected", String(M.ticks.has(id))); el.setAttribute("aria-expanded", String(open));
           el.setAttribute("aria-label", [r.name, M.roleText(r), r.teams.map((t) => M.label(t)).join(", "), isTeam(M.scope) && M.orderAt(r, M.scope) ? waitWords(M.orderAt(r, M.scope), M.scope) : "", dayWord(r.days, r.p)].filter(Boolean).join(", "));
-          el.style.top = tp[i] + "px"; el.style.height = ROW_H + (open ? S.openH : 0) + "px";
+          el.style.top = tp[i] + "px"; el.style.height = rowH + (open ? S.openH : 0) + "px";
           if (!el.isConnected) inner.appendChild(el);
         }
         if (inside && !S.root.contains(document.activeElement)) { const next = S.pool.get(M.curId) || S.pool.values().next().value; if (next) { M.curId = next.getAttribute("data-id"); next.focus({ preventScroll: true }); } }
@@ -793,7 +795,7 @@
       if (!row || e.target !== row || e.altKey || e.metaKey) return;
       const v = M.compute(), list = v.list, n = list.length, cur = v.pos.has(idOf(row)) ? v.pos.get(idOf(row)) : 0;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "a") { e.preventDefault(); M.tickAll(); changed("tick"); return; }
-      const page = Math.max(1, Math.floor((S.scroller.clientHeight || 600) / ROW_H) - 1);
+      const page = Math.max(1, Math.floor((S.scroller.clientHeight || 600) / rowHeight()) - 1);
       let to = null;
       if (e.key === "ArrowDown") to = cur + 1; else if (e.key === "ArrowUp") to = cur - 1; else if (e.key === "PageDown") to = cur + page; else if (e.key === "PageUp") to = cur - page;
       else if (e.key === "Home") to = 0; else if (e.key === "End") to = n - 1;

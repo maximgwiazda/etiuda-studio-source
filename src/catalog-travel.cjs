@@ -48,6 +48,8 @@ const safeName = (n) => plainName(n) && !DEVICE_FILE.test(n) && !/[. ]$/.test(n)
 const jsonText = (v) => JSON.stringify(v, null, 1) + "\n"; /* src/plain-json.mjs jsonText, the one form Studio writes JSON in */
 const itemOf = (id) => "f:" + id + ".ec";
 const idOfItem = (item) => { const m = /^f:([a-z0-9][a-z0-9-]{2,63})\.ec$/.exec(String(item)); return m ? m[1] : ""; };
+/** The ids of the catalogs a merge's kept state holds, a removed one left out. */
+const idsHeld = (state) => { const l = plain(state) && plain(state.ledger) ? state.ledger : {}; return Object.keys(l).filter((i) => l[i] && l[i].h !== null).map(idOfItem).filter(Boolean); };
 const ledgerRel = (id) => "desks/" + id + "/" + LEDGER_NAME;
 /* The mark of the account `person` (the hash the sign-in keeps for it) a catalog carries: derived again, so even that hash is never
    written beside the catalog, and the same for every store the account holds. */
@@ -232,8 +234,9 @@ function keptBundle(b, by, t, host) {
    Every catalog directly under the catalogs folder, then each folder of `placed`, the first folder of an id standing for it
    (a second folder holding the same id stays as it is, on this computer alone). {items, dirs, held, big, pristine}: the bundle by
    item, its folder, the items too large to travel (the merge leaves them as they stood), and the sample catalog untouched.
-   `who` {mark, pre, others}, where given, keeps out each catalog that is not this account's (see the head of this file): `pre` the
-   catalogs that named no account when this account's first merge here ran, `others` whether this computer has seen another account.
+   `who` {mark, pre, others, theirs}, where given, keeps out each catalog that is not this account's (see the head of this file): `pre` the
+   catalogs that named no account when this account's first merge here ran, `others` whether this computer has seen another account,
+   `theirs` the ids another account's own record here names (shell/main.js othersCatalogs).
    {foreign} then lists the folders kept out. */
 function catalogsHere(root, placed, o, names, who) {
   const out = { items: {}, dirs: {}, held: [], big: [], pristine: [], foreign: [] };
@@ -258,6 +261,7 @@ function catalogsHere(root, placed, o, names, who) {
   for (const { dir, item, acct } of peeks) {
     if (mark && acct && acct !== mark) { out.foreign.push(dir); continue; } /* plant:ct-foreign */
     if (mark && !acct && others && pre.indexOf(item) >= 0) { out.foreign.push(dir); continue; } /* plant:ct-unmarked-seen */
+    if (mark && !acct && who.theirs && who.theirs.has(idOfItem(item))) { out.foreign.push(dir); continue; }
     if (has(out.dirs, item)) continue;
     const kept = plain(names) && plain(names[item]) && names[item].base === path.basename(dir) ? String(names[item].name || "") : "";
     const b = cached(dir, () => bundleOf(dir, Object.assign({}, o, { name: kept })), o.cache, kept);
@@ -311,7 +315,8 @@ function createCatalogTravel(o) {
     const mark = typeof o.account === "function" ? String(o.account() || "") : "";
     if (!rt || !mark) return null;
     const seen = typeof o.seen === "function" ? o.seen() : [];
-    return { mark, pre: plain(state) && Array.isArray(state.pre) ? state.pre : [], others: Array.isArray(seen) && seen.some((m) => m !== mark) };
+    return { mark, pre: plain(state) && Array.isArray(state.pre) ? state.pre : [], others: Array.isArray(seen) && seen.some((m) => m !== mark),
+      theirs: typeof o.theirs === "function" ? o.theirs() : null };
   };
   /* Only the catalogs folder travels: a catalog pointed at outside it (often a share) is already where its people share it, so it is
      never marked, never uploaded and never written into by a landing. */
@@ -493,5 +498,5 @@ function createCatalogTravel(o) {
   return { tend, holding, removed, counted, bigNames, here: hereNow };
 }
 
-module.exports = { LEDGER_NAME, PLACE_DIR, BUNDLE_KIND, LOCAL_FIELDS, ACCOUNT_FIELD, STAGE, accountMark, itemOf, idOfItem, ledgerRel, fileRel, bundleOf, bundleRead,
+module.exports = { LEDGER_NAME, PLACE_DIR, BUNDLE_KIND, LOCAL_FIELDS, ACCOUNT_FIELD, STAGE, accountMark, itemOf, idOfItem, idsHeld, ledgerRel, fileRel, bundleOf, bundleRead,
   landBundle, keptBundle, holdsTeam, catalogsHere, createCatalogTravel };
