@@ -135,10 +135,10 @@ async function main(argv) {
       focus: document.activeElement === document.querySelector("#main textarea[data-facts]"),
     }`);
 
-    /* Reopened from the project list, so what comes back is what the file holds rather than
+    /* Reopened by its tab (Catalogs offers Close for a catalog already in one), so what comes back is what the file holds rather than
        what the page still had in memory. */
     await press('[data-act="to-projects"]', 700);
-    await press('[data-act="open"][data-dir="' + dir.replace(/\\/g, "\\\\") + '"]', 900);
+    await press('#tabs [data-act="to-project"][data-dir="' + dir.replace(/\\/g, "\\\\") + '"]', 900);
     await press('[data-act="section"][data-v="facts"]', 500);
     await settleOn(page, '(window.STUDIO_READY || {}).screen === "facts"', { bound: 30000 });
     reopened = await state(`(document.querySelector("#main textarea[data-facts]") || {}).value || ""`);
