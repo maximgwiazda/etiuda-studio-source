@@ -89,6 +89,7 @@ import * as Q from "../service/licence/requests.mjs";
 import { makeKeyFile, readKeyFile, unlockKey, statsBoxOf } from "../src/sign.mjs";
 import { newTeam, withRecovery, writeTeam, heldTeam, withSignin, withChannel, admitAsked, withName, newEpoch, editsAgain, withFullNames, landBeforeNextWrite } from "../src/team.mjs";
 import { grantFileOf } from "../src/relay.mjs";
+import { unreadAs, unreadOf } from "../src/whole-write.cjs";
 import { copyPlants } from "./plant-copy.mjs";
 import { plantsTree, treeSha, dropPlantsTree } from "./plants-tree.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
@@ -96,7 +97,7 @@ import { clearScratch, dropScratch } from "./scratch.mjs";
 const SELF = fileURLToPath(import.meta.url);
 const ROOT = path.resolve(path.dirname(SELF), "..");
 const SCRATCH = path.join(ROOT, "scratch", "desk-seats");
-const EXPECTED = 247; /* a colleague at a removed computer: 244 + ds42 and the plants knock-left, knock-shown; a team another leads: 241 + ds41 and the plants elsewhere-roster, elsewhere-settled; the shared record holds whom and when: 240 + the plant book-holds-who; what a stop, a knock and an order leave in the record: 230 + ds38, ds39, ds40 and 7 plants; one clock for two removals and none dropped: 226 + ds36, ds37 and the plants off-one-person, lb-files-alone; 224 + ds35, the leader's own computer taken off, and its plant own-back; 222 + ds34, the leader's own computer, and its plant own-known; a removal keeps the service's time of its press: 221 + ds33; a person taken off is held to it on every computer: 219 + ds32 and the plant off-person; someone removed is let in again only where they were put on the team since: 215 + ds29, ds30, ds31 and the plant back-since; a computer taken off judged by its request: 213 + ds28 and its plant back-asked; a computer taken off that asks again: 208 + ds27 and its 4 plants (back-named, old-request-left, refused-not-waiting, ad-asked-again); 207 + ds26, the members' full names; the watch's writes meeting another writer: 207 + ds25 and its plant team-write-again; a certificate past the size: 206 + the plant cert-size; the shared vectors: 204 + ds2h and its plant seat-cert-more; a further field ignored and signed, a must honoured: 200 + ds2g and 3 plants (more-bytes, more-ignored, must-understood); a move the list no longer names, asked of the service: 189 + mv28, mv29 and 9 plants (mv-ask-named, mv-ask-age,
+const EXPECTED = 248; /* nobody let in on a held book: 247 + ds43; a colleague at a removed computer: 244 + ds42 and the plants knock-left, knock-shown; a team another leads: 241 + ds41 and the plants elsewhere-roster, elsewhere-settled; the shared record holds whom and when: 240 + the plant book-holds-who; what a stop, a knock and an order leave in the record: 230 + ds38, ds39, ds40 and 7 plants; one clock for two removals and none dropped: 226 + ds36, ds37 and the plants off-one-person, lb-files-alone; 224 + ds35, the leader's own computer taken off, and its plant own-back; 222 + ds34, the leader's own computer, and its plant own-known; a removal keeps the service's time of its press: 221 + ds33; a person taken off is held to it on every computer: 219 + ds32 and the plant off-person; someone removed is let in again only where they were put on the team since: 215 + ds29, ds30, ds31 and the plant back-since; a computer taken off judged by its request: 213 + ds28 and its plant back-asked; a computer taken off that asks again: 208 + ds27 and its 4 plants (back-named, old-request-left, refused-not-waiting, ad-asked-again); 207 + ds26, the members' full names; the watch's writes meeting another writer: 207 + ds25 and its plant team-write-again; a certificate past the size: 206 + the plant cert-size; the shared vectors: 204 + ds2h and its plant seat-cert-more; a further field ignored and signed, a must honoured: 200 + ds2g and 3 plants (more-bytes, more-ignored, must-understood); a move the list no longer names, asked of the service: 189 + mv28, mv29 and 9 plants (mv-ask-named, mv-ask-age,
    mv-ask-max, mv-state-ended, mv-state-settled, mv-client-move-state, mv-client-state-ended, mv-shell-ask-read, mv-shell-states); the copy a catalog of its own, its line dismissed or gone with its file: 179 + mv27 and 9 plants (mv-copy-new-id, mv-newer-gone,
    mv-kept-stale, mv-shell-gone-drop, mv-shell-prune, mv-shell-dismiss, mv-shell-landed, mv-line-dismiss, mv-dismiss-act); a newer revision left out, said with its copy: 171 + mv26 and 7 plants (mv-shell-closed, mv-shell-copy, mv-keep-newer, mv-view-newer,
    mv-line-newer, mv-line-published, mv-copy-act); the higher revision of two hand-ups: 159 + mv23 to mv25 and 9 plants (mv-handup-rev, mv-hands-open, mv-tell-due, mv-replace-higher,
@@ -1227,7 +1228,7 @@ async function main() {
     /* The shell's own act on `knocks`, the team's computers being `on` ({desk: its person}), over the first computer's record and people. */
     const act = async (knocks, on) => { let people = {}; const names = { Date, wire: { serviceTime: () => null }, fs: { mkdirSync() {} }, path, teamStore: async () => S.Store, teamsAt: async () => S.files[0], seatPass: nothing, readSeatBooks: () => ({}), writeSeatBooks() {}, personOfDesk: (t, d) => on[d] || "",
         rosterAsked: async () => ({ asked: new Map(Object.keys(on).map((d) => [d, ""])) }), publishLead: async () => true, withdrawOwed() {}, heldTeamIds: async () => [S.T], relayIdOf: async () => "r", readTeamPeople: () => people, admittedHere: () => true, inOtherTeams: () => false,
-        teamPeopleAt: () => "x/y", writeWhole: (at, t) => { people = JSON.parse(t); } };
+        teamPeopleAt: () => "x/y", seatBooksAt: () => "x/z", mayWrite() {}, writeTeamPeople: (next) => { people = next; } };
       if (cut("knockedOff")) await new Function(...Object.keys(names), cut("forgetAdmitted") + cut("knockedOff") + "return knockedOff;")(...Object.values(names))({ team: S.T, folder: S.w.share }, knocks, "");
       return people[S.T] || {}; };
     const una = ask("Una's", "una"), UNA = personOf("una");
@@ -1365,6 +1366,47 @@ async function main() {
       afterTop: afterTop.admitted.length === 1 && afterTop.admitted[0] === fresh.id,
     };
     return Object.values(parts).every(Boolean) || (console.error("ds24 " + JSON.stringify(parts)), false);
+  });
+
+  await leg("ds43 while a book the watch's admission reads cannot be read (the people, the removal record, the seats, the relay grant) nobody is let in and nothing is dropped, so the request is met again; let go, the known person's desk is let in; an absent book is empty", async () => {
+    const Store = await import("../src/team-store.mjs"), parts = {};
+    const held = async (file, act) => {
+      const real = fs.readFileSync;
+      fs.readFileSync = (p, ...a) => {
+        if (path.resolve(String(p)) === path.resolve(file)) throw Object.assign(new Error("EBUSY"), { code: "EBUSY", syscall: "open", path: file });
+        return real(p, ...a);
+      };
+      try { return { got: await act() }; } catch (e) { return { code: e.code }; } finally { fs.readFileSync = real; }
+    };
+    let last = null;
+    for (const which of ["people", "removals", "seats", "grant"]) {
+      const w = await relayTeamWith("ds43-" + which), T = w.team.id, ud = path.join(SCRATCH, "ds43-userdata-" + which), tf = Store.teamsFile(ud);
+      const books = { people: path.join(ud, "team-people.json"), removals: tf, seats: path.join(ud, "desk-seats.json"), grant: grantFileOf(w.keyAt) };
+      const next = doorDesk(w, "Kasia next", { person: "kasia", issued: NOW });
+      const look = () => Studio.watchAdmit(w.share, w.keyAt, PASS, { auto: false, teamKeys: w.teamKeys, seatRef: REF, now: NOW, userData: ud, teamsFile: tf });
+      fs.mkdirSync(ud, { recursive: true });
+      Store.markRemoved(tf, T, { id: "k-" + "0".repeat(16), key: "a".repeat(64) }, NOW - DAY, 1, {});
+      fs.writeFileSync(books.people, "{}");
+      fs.writeFileSync(books.seats, "{}");
+      fs.writeFileSync(books.grant, JSON.stringify({ freed: [] }));
+      const r = await held(books[which], look);
+      parts[which] = r.code === "EBUSY";
+      last = { look, next, books, tf, T };
+      if (which !== "grant") fs.unlinkSync(books.grant);
+    }
+    parts.readers = (await held(last.tf, () => Store.removedOf(last.tf, last.T))).code === "EBUSY"
+      && (await held(last.tf, () => Store.removalsOf(last.tf, last.T))).code === "EBUSY";
+    const done = await last.look();
+    parts.after = done.admitted.join() === last.next.id;
+    for (const f of Object.values(last.books)) fs.unlinkSync(f);
+    parts.absent = Object.keys(Store.removedOf(last.tf, last.T)).length === 0 && Store.removalsOf(last.tf, last.T).length === 0;
+    /* The shell's look hands its own reading to the thread: the mark has to reach both passes, and a look so refused is made again. */
+    const refusal = Object.assign(new Error("EBUSY"), { code: "EBUSY" }), seen = [];
+    await D.doorLook({ team: last.T, lookAt: NOW, people: () => unreadAs({}, refusal), admit: async (p) => { seen.push(unreadOf(p) === refusal); return {}; } });
+    const shell = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
+    parts.shell = seen.join() === "true" && shell.includes("if (unreadOf(people)) throw unreadOf(people);")
+      && shell.includes("if (refusedRead(err)) watchDeferred = true;");
+    return Object.values(parts).every(Boolean) || (console.error("ds43 " + JSON.stringify(parts)), false);
   });
 
   await leg("ds34 a computer of the very person this Studio is signed in as is let in at the door of the team they lead with nobody acting, one of theirs taken off before or not; one of the same name, of a co-administrator, or of theirs on another licence waits, and so does every one where Studio does not hold its own certificate on that licence", async () => {

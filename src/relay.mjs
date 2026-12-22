@@ -29,7 +29,7 @@ import * as Store from "./team-store.mjs";
 import { editsAgain, heldTeam, relayOf, withAuthors, withChannel, withoutDesk, writeTeam } from "./team.mjs";
 import { readKeyFile, unlockKey, openLeadBox, keyIdFor, signatureHolds } from "./sign.mjs";
 import { RING_FILE, ringPath } from "./ring.mjs";
-import { writeWhole } from "./whole-write.cjs";
+import { writeWhole, refusedRead } from "./whole-write.cjs";
 import { readWithin, TEAM_READ_MAX } from "./share-read.cjs";
 import { readJson } from "./plain-json.mjs";
 import { relayKnown } from "./relay-known.mjs";
@@ -231,9 +231,10 @@ const NO_GRANT_SAID = GRANT_SAID.none;
 /** Where the grant sits: beside the signing key file, in the folder STUDIO_SIGNING_KEY names for a gate or Studio's settings folder. */
 function grantFileOf(keyFile) { return path.join(path.dirname(path.resolve(String(keyFile || ""))), GRANT_FILE); }
 
-/** The grant Studio holds beside `keyFile`, as the document it is, or null where there is no file or it does not read as one. */
-function readGrant(keyFile) {
-  try { return readJson(grantFileOf(keyFile), { plain: true }); } catch { return null; }
+/** The grant Studio holds beside `keyFile`, as the document it is, or null where there is no file or it does not read as one. With
+ *  `strict`, for a caller that admits by it, a file the system will not let be read throws instead. */
+function readGrant(keyFile, strict) {
+  try { return readJson(grantFileOf(keyFile), { plain: true }); } catch (e) { if (strict && refusedRead(e)) throw e; return null; }
 }
 
 /** Null where `grant` holds for the lead whose public half is `leadPub` at `now` (ms), by the pinned relay's own grantOk; else the
@@ -1111,7 +1112,8 @@ function relayRunner(d) {
     if (!p || typeof p.teamBehind !== "function") return false;
     if (p.teamBehind() === true) return true;
     const pin = typeof p.pinned === "function" ? p.pinned() : null, st = typeof p.state === "function" ? p.state() : null;
-    const top = typeof p.teamEpoch === "function" ? p.teamEpoch() : 0;
+    let top = 0;
+    try { top = typeof p.teamEpoch === "function" ? p.teamEpoch() : 0; } catch (e) { if (!e || !e.held) throw e; return true; } /* held is behind */
     return top > 0 && !!pin && !!st && Array.isArray(st.pending) && st.pending.some((x) => x && x.writer === pin.lead.keyId && x.epoch >= top);
   }
   function armFinish(team, ch) {
@@ -1212,7 +1214,9 @@ function relayRunner(d) {
     const pub = x && x.open ? x.open.public : "";
     if (c && (c.rt !== t.rt || (pub && c.lead && c.lead !== pub))) { channels.delete(t.team); await c.ch.stop(); c = null; }
     if (c) return { c, started: false };
-    const ch = channelFor(t);
+    let ch = null;
+    /* The channel makes none while another program holds its record: asked again at the next sync. */
+    try { ch = channelFor(t); } catch (e) { if (!e || !e.held) throw e; say("team " + t.team + ": the channel waits - " + e.message); }
     if (!ch) return { c: null, started: false };
     /* A space made again (remake): the channel starts over with the relay before its first cycle. */
     if (Store.relayTeams(d.teamsFile).some((w) => w.team === t.team && w.remade)) {
@@ -1455,8 +1459,15 @@ function relayRunner(d) {
           (fresh) => (canon(ring) === canon(fresh.ring || null) ? null : withChannel(fresh, fresh.channel, ring))))) || now;
       }
     }
-    const authors = await authorDuties(t, call, now); /* plant:au-duties */
-    if (authors) now = authors;
+    /* A record of the authors' that cannot be read leaves their part alone for this sync, and the team's other duties go on. */
+    try {
+      const authors = await authorDuties(t, call, now); /* plant:au-duties */
+      if (authors) now = authors;
+    } catch (e) {
+      if (!e || e.reading !== true) throw e;
+      say("team " + t.team + ": who else writes a catalog here is left for the next sync - " + e.message);
+      now = (await relayTeamIn(t)) || now;
+    }
     const stamp = rootStamp(t.folder) + "|" + now.epoch + "|" + now.rev;
     const unread = [];
     const editions = editionsLed(t.folder, now, keysOf(t.team), { unread });

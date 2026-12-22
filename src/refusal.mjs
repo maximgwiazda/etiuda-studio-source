@@ -103,6 +103,8 @@ export function diskRefusal(e) {
   let r = null;
   if (GONE.indexOf(e.code) >= 0) r = refuse("Could not reach {P}, perhaps because the drive or"
     + " share it is on is not connected. Once it is, try again.", { P });
+  else if (HELD.indexOf(e.code) >= 0 && (e.reading === true || e.held === true)) r = refuse("Could not read {P}, perhaps because"
+    + " another program has it open. Once it is free, try again.", { P });
   else if (HELD.indexOf(e.code) >= 0) r = refuse("Could not write to {P}, perhaps because it is"
     + " read-only or another program has it open. Once it is free, try again.", { P });
   else if (FULL.indexOf(e.code) >= 0) r = refuse("Could not write to {P}, because the drive it is"

@@ -14,6 +14,7 @@ const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 const Travel = require("./catalog-travel.cjs");
+const { refusedRead, unreadAs, unreadOf, readOwn } = require("./whole-write.cjs");
 
 const SPKI = Buffer.from("302a300506032b6570032100", "hex"), PKCS8 = Buffer.from("302e020100300506032b657004220420", "hex");
 const HEX64 = /^[0-9a-f]{64}$/, ID_RE = /^k-[0-9a-f]{16}$/, ANY_ID = /^[0-9A-Za-z._-]{1,80}$/;
@@ -238,6 +239,21 @@ function relayCalls(o, me) {
   };
 }
 
+/* THE ACCOUNTS WHOSE CATALOGS THIS COMPUTER HAS HELD, kept in `file`: seen() the marks, null while the system will not let the record be
+   read, and then nothing is added to it; see(mark) adds one. */
+function seenRecord(file, writeFile) {
+  const seen = () => {
+    try { const d = JSON.parse(readOwn(file, "utf8")); return plain(d) && Array.isArray(d.seen) ? d.seen.filter((m) => typeof m === "string") : []; }
+    catch (e) { return refusedRead(e) ? null : []; }
+  };
+  const see = (mark) => {
+    const was = seen();
+    if (!was || was.indexOf(mark) >= 0) return;
+    try { fs.mkdirSync(path.dirname(file), { recursive: true }); writeFile(file, JSON.stringify({ seen: was.concat([mark]) })); } catch { /* written at the next merge */ }
+  };
+  return { seen, see };
+}
+
 /* ---- one Studio's part in one copy ---------------------------------------------------------------------------------------
    `o`: userData; vault {available, seal, open}; now(); L, SY, C, core (the pinned store.cjs, sync.cjs, channel.cjs and relay/core.cjs);
    request(method, url, headers, body) and connect the relay's, relayOk(url), relayUrl, writeFile(at, text); provider() the signed-in
@@ -269,12 +285,18 @@ function createLeadStore(o) {
      was taken at; the cycles that reached the relay, counted, the one the word last went after, and whether it is out. */
   let mineOn = { rt: "", back: false }, said = { rt: "", rev: -1 }, cycles = 0, triedAt = -1, saying = false;
   function readState() {
-    let s = null;
-    try { s = JSON.parse(fs.readFileSync(stateFile, "utf8")); } catch { s = null; }
+    let s = null, failed = null;
+    try { s = JSON.parse(readOwn(stateFile, "utf8")); } catch (e) { failed = e; }
     if (!plain(s)) s = {};
-    return s.gen === undefined && typeof o.first === "function" ? Object.assign({}, o.first(), s) : s;
+    return unreadAs(s.gen === undefined && typeof o.first === "function" ? Object.assign({}, o.first(), s) : s, failed);
+  }
+  /* A state the system would not let be read is read again at the next act; false while it still will not, and then nothing is asked or kept. */
+  function stateRead() {
+    if (unreadOf(st)) st = readState();
+    return !unreadOf(st);
   }
   function save() {
+    if (unreadOf(st)) return;
     try { fs.mkdirSync(o.userData, { recursive: true }); o.writeFile(stateFile, JSON.stringify(st)); } catch { /* kept in memory; written at the next change */ }
   }
   const me = () => ownKey(path.join(o.userData, OWN_NAME), o.vault);
@@ -379,6 +401,7 @@ function createLeadStore(o) {
     return run;
   }
   async function lookOnce(asked, anew) {
+    if (!stateRead()) return settle({ state: "unavailable", why: "unread" });
     /* A sign-in whose account's work had to be brought back first looks at the store only after Studio starts again (`signin`). */
     const fresh = asked || st.signin === true, began = rests; /* plant:ls-signin-fresh */
     const provider = o.provider(), key = me();
@@ -427,13 +450,19 @@ function createLeadStore(o) {
     stop();
     const rt = got.keys.rt;
     fs.mkdirSync(path.join(mirrorRoot, rt), { recursive: true });
-    ch = o.C.createChannel(Object.assign(o.SY.storeChannelOptions(got.keys, { id: key.id, pub: key.pub, privateKey: key.privateKey }, () => certNow, mirrorRoot, o.L.pubOf),
-      { io: mirrorIO(rt), write: o.writeFile, request: o.request, connect: o.connect, say: (line) => { if (typeof o.say === "function") o.say(line); },
-        onRemoved: () => offList(rt), /* plant:ls-on-removed */
-        onHere: () => { if (chRt === rt) { reachedRt = rt; cycles++; tend().catch(() => {}); } } }, o.channelExtra || {}));
-    chRt = rt; chRev = got.keys.rev;
-    ch.program.loadTeamFile(o.SY.storeTeamDoc(got.keys, o.L.pubOf, o.C.signedBytes));
-    ch.start();
+    try {
+      ch = o.C.createChannel(Object.assign(o.SY.storeChannelOptions(got.keys, { id: key.id, pub: key.pub, privateKey: key.privateKey }, () => certNow, mirrorRoot, o.L.pubOf),
+        { io: mirrorIO(rt), write: o.writeFile, request: o.request, connect: o.connect, say: (line) => { if (typeof o.say === "function") o.say(line); },
+          onRemoved: () => offList(rt), /* plant:ls-on-removed */
+          onHere: () => { if (chRt === rt) { reachedRt = rt; cycles++; tend().catch(() => {}); } } }, o.channelExtra || {}));
+      chRt = rt; chRev = got.keys.rev;
+      ch.program.loadTeamFile(o.SY.storeTeamDoc(got.keys, o.L.pubOf, o.C.signedBytes));
+      ch.start();
+    } catch (e) {
+      /* The channel makes none while another program holds its record: nothing is kept, and the next look makes it. */
+      if (!e || !e.held) throw e;
+      stop();
+    }
   }
   /* THE MIRROR AS THE CHANNEL WRITES IT: another computer's place holding its copy in the clear, as an older build wrote it, never
      reaches the disk; what was there under its name goes, so nothing stale stands for it. Every other file is written as delivered. */
@@ -478,21 +507,12 @@ function createLeadStore(o) {
   /* THE CATALOGS (src/catalog-travel.cjs), merged into the mirror after the place, and the channel kicked where this Studio's part of
      them changed. Their state is kept beside the store's own (st.cat); the accounts seen here (SEEN_NAME) outlast a sign-out, so the
      next account's Studio knows another's catalogs may be here. */
-  const seenFile = path.join(o.userData, SEEN_NAME);
-  const seen = () => {
-    try { const d = JSON.parse(fs.readFileSync(seenFile, "utf8")); return plain(d) && Array.isArray(d.seen) ? d.seen.filter((m) => typeof m === "string") : []; }
-    catch { return []; }
-  };
+  const { seen, see } = seenRecord(path.join(o.userData, SEEN_NAME), o.writeFile);
   const travel = o.catalogs ? Travel.createCatalogTravel(Object.assign({}, o.catalogs, { SY: o.SY, now: o.now, host: o.host,
     me: () => { const k = me(); return k ? k.id : ""; },
     hostOf,
     /* A merge still running when the person signs out writes nothing back: the state is the store's it was made for, or none. */
-    load: () => st.cat, save: (s) => { if (!keysNow || !plain(s) || s.rt !== keysNow.rt) return; st.cat = s; save(); }, seen,
-    see: (mark) => {
-      const was = seen();
-      if (was.indexOf(mark) >= 0) return;
-      try { fs.mkdirSync(o.userData, { recursive: true }); o.writeFile(seenFile, JSON.stringify({ seen: was.concat([mark]) })); } catch { /* written at the next merge */ }
-    } })) : null;
+    load: () => st.cat, save: (s) => { if (!keysNow || !plain(s) || s.rt !== keysNow.rt) return; st.cat = s; save(); }, seen, see })) : null;
   async function catalogsOnce() {
     if (!travel || !keysNow || !ch) return false;
     const changed = await travel.tend(o.C.diskIO(path.join(mirrorRoot, keysNow.rt), o.writeFile), keysNow, reachedRt === keysNow.rt);
@@ -584,7 +604,7 @@ function createLeadStore(o) {
     }
   }
   /* Every place taken from again: a key here was set aside, and another computer's place may carry the one that stands. */
-  function retake() { st.took = ""; st.tookOf = {}; save(); return tend(); }
+  function retake() { stateRead(); st.took = ""; st.tookOf = {}; save(); return tend(); }
   async function tendOnce() {
     if (!keysNow || !ch) return null;
     const key = me();
@@ -707,6 +727,7 @@ function createLeadStore(o) {
   /* A fresh signing key made here over another (src: setKeyAsideAndMakeNew): one generation past every one seen, so every Studio reading
      the store takes it in the old one's place (R8 (d)). */
   function freshKey() {
+    stateRead();
     const seen = places().reduce((m, p) => Math.max(m, p.gen), Number.isSafeInteger(st.gen) ? st.gen : 1);
     st.gen = seen + 1; st.opened = 0;
     save();
@@ -724,7 +745,7 @@ function createLeadStore(o) {
     delete st.anew; delete st.keys; st.made = "";
     save();
   }
-  function anewAsked() { if (!plain(st.anew)) { st.anew = { asked: true }; save(); } }
+  function anewAsked() { if (stateRead() && !plain(st.anew)) { st.anew = { asked: true }; save(); } }
   function anew(only) {
     const run = after.then(() => anewOnce(only));
     after = run.catch(() => {});
@@ -742,6 +763,7 @@ function createLeadStore(o) {
     return "";
   }
   async function anewOnce(only) {
+    if (!stateRead()) return "unreached"; /* a making anew already begun is in the state, and is not begun twice */
     const pol = typeof o.policy === "function" ? o.policy() : { on: true, company: false };
     if (!pol || pol.on !== true) { if (st.anew) { delete st.anew; save(); } return ""; }
     if (!o.provider() || !me()) return "unreached";
@@ -846,6 +868,7 @@ function createLeadStore(o) {
      the record of the place last written: signOutMark marked that place, and the return writes it again as a computer holding the key.
      Nothing writes into it afterwards. Answers once a channel or a merge still running has ended. */
   function leave() {
+    stateRead();
     const old = ch, merging = busy;
     rest();
     lookNow = null;
@@ -901,7 +924,7 @@ function createLeadStore(o) {
     return true;
   }
   /* A fact of this Studio's own kept beside the store's (who was handed the copy's keys). */
-  function note(k, v) { st[k] = v; save(); }
+  function note(k, v) { stateRead(); st[k] = v; save(); }
   /* A catalog the person removed with Remove (src/catalog-travel.cjs removed); the id of the catalog a folder here travels as (counted);
      the names of the catalogs too large to travel (bigNames). */
   function catalogRemoved(id) { if (travel) travel.removed(id); }
@@ -990,4 +1013,4 @@ function carriedOver(SY, io, ids, me, now) {
 
 module.exports = { carriedOver, OWN_KIND, ownKey, PLACE_NAME, PLACE_KIND, placeRel, placeText, placeRead, placePlain, placeBare, bareRead, carriesAll, bestOf, planOf, personalStoreFrom,
   othersOf,
-  relayCalls, createLeadStore, mirrorGone, sweepPlain, STATE_NAME, OWN_NAME, MIRROR_DIR, SEEN_NAME, LEAD_STATE_NAME, LEAD_MIRROR_DIR, WORK_KINDS, visitNames };
+  relayCalls, createLeadStore, mirrorGone, sweepPlain, seenRecord, STATE_NAME, OWN_NAME, MIRROR_DIR, SEEN_NAME, LEAD_STATE_NAME, LEAD_MIRROR_DIR, WORK_KINDS, visitNames };

@@ -38,8 +38,6 @@
  *      team; the old sentence is gone in both languages, tests/team-on-its-own.mjs tib3 holds the press), and a lead can end an empty team, freeing its slot.
  *      A team with a teammate or a catalog draws no End. An empty team's End leaves the key backup holding the team's key.
  *  974e1  an empty sealed team on the relay draws End, and its read counts no invitation.
- *  974m8  a lead holding a catalog taken as a base is shown it, and one not taken still offers to be
- *      chosen, and draws Confirm as its solid press, as the exports' question does
  */
 import "./reg-stand-on.mjs";
 import { licensedOpts } from "./licensed.mjs";
@@ -235,168 +233,6 @@ async function followedLab(name) {
   fs.mkdirSync(mirror, { recursive: true });
   fs.writeFileSync(path.join(mirror, "kept.txt"), "mirror\n");
   return { ud, vault, mirror };
-}
-
-/**
- * Claim 18's check against `mainPath` (the checkout, or a scratch copy whose in-use write was lifted).
- * Answers the parts, and `check`, which is the conjunction the leg returns. A missing in-use file is a
- * failed check, not a throw, so a plant can show which part failed.
- */
-async function baseTakeOutcome(mainPath, labName) {
-  const lab = path.join(SCRATCH, labName);
-  fs.mkdirSync(lab, { recursive: true });
-  const croot = path.join(lab, "central-projects");
-  const oroot = path.join(lab, "office-projects"), oud = path.join(lab, "office-ud");
-  [croot, oroot, oud].forEach((d) => fs.mkdirSync(d, { recursive: true }));
-
-  const S = await import("../src/studio.mjs");
-  const M = await import("../src/member.mjs");
-  const K = await import("../src/team-store.mjs");
-  const Relay = await import("../src/relay.mjs");
-  const TeamMod = await import("../src/team.mjs");
-  const { relayWorld, makeVault, placeGrant, GRANT_ROOTS, memberSeat } = await import("./relay-lab.mjs");
-  const PASS = "passphrase-for-test-12345678";
-  const rw = await relayWorld();
-
-  const cud = path.join(lab, "central-ud");
-  fs.mkdirSync(cud, { recursive: true });
-  const cKeyAt = path.join(cud, "signing-key.json");
-  fs.writeFileSync(cKeyAt, JSON.stringify(await makeKeyFile({ passphrase: PASS }), null, 1) + "\n");
-  const cKey = unlockKey(readKeyFile(cKeyAt), PASS);
-  placeGrant(cKeyAt, cKey.public);
-  const ctf = K.teamsFile(cud);
-  const cVault = makeVault();
-
-  const cp = await S.newProject(croot, "Central Catalog", ["en"]);
-  const shelf = await S.addTag(cp.dir, "shelf", { en: "General" });
-  const sid = (shelf.tag || shelf).id;
-  await S.addCard(cp.dir, sid, "First Card", "First body");
-  const cDraft = JSON.parse(fs.readFileSync(path.join(cp.dir, "draft.json"), "utf8"));
-  const catId = cDraft.id;
-
-  const teamId = "t-" + crypto.randomBytes(8).toString("hex"), teamKey = crypto.randomBytes(32), rt = Relay.relayId();
-  K.keepTeamKey(ctf, cVault, teamId, 1, teamKey);
-  const share = K.keepRelay(ctf, teamId, rt, Relay.RELAY_URL);
-  fs.mkdirSync(share, { recursive: true });
-
-  /* A Studio already following the team: its member key on the lead's roster with its wrap, and its followed record kept as
-     following with the team key, since no act of Studio's joins it to a team as a teammate. */
-  const oKeyAt = path.join(oud, "signing-key.json");
-  fs.writeFileSync(oKeyAt, JSON.stringify(await makeKeyFile({ passphrase: PASS }), null, 1) + "\n");
-  const oKey = unlockKey(readKeyFile(oKeyAt), PASS);
-  const otf = K.teamsFile(oud);
-  const oVault = makeVault();
-  const oMemberFile = path.join(oud, "member-key.json");
-  const mine = M.ensureMember(oMemberFile, oVault, { signingPublic: oKey.public });
-  const joined = { member: mine.id };
-
-  let teamDoc = TeamMod.newTeam({ id: teamId, catalogs: [catId], lead: { keyId: cKey.keyId, public: cKey.public }, sealed: true, exportsSealed: true });
-  teamDoc = TeamMod.withChannel(teamDoc, { kind: "relay", rt, url: Relay.RELAY_URL }, { format: 1, kind: "etiuda-ring", keys: [] });
-  teamDoc = TeamMod.withDesk(teamDoc, { id: mine.id, key: mine.key, box: mine.box }, "Office");
-  teamDoc.roster.find((e) => e.desk.id === mine.id).wrap = Engine.hpkeRules().wrapTeamKey(teamKey, mine.box, teamId, 1, mine.id);
-  K.keepFollowing(otf, oVault, teamId, { relay: { rt, url: Relay.RELAY_URL }, member: mine.id, leadName: "Lead" },
-    { lead: { keyId: cKey.keyId, public: cKey.public }, chain: [], keys: { 1: teamKey.toString("hex") } });
-  K.markFollowing(otf, teamId, "following");
-  await TeamMod.writeTeam(share, teamDoc, { key: cKeyAt, passphrase: PASS });
-  const lt = rw.transport("central");
-  const runner = Relay.relayRunner({ roots: GRANT_ROOTS, teamsFile: ctf, vault: cVault, keyFile: cKeyAt, secret: () => PASS,
-    request: lt.request, connect: lt.connect, watch: false, pollMs: 1e9, say: () => {} });
-
-  S.setPublishFolder(cp.dir, share);
-  await publishAt(S, cp.dir, share, { key: cKeyAt, passphrase: PASS, teamKeys: K.teamKeysOf(ctf, cVault), now: "2026-11-09T10:00:00.000Z", ...(await licensedOpts()) });
-  await runner.sync(); await runner.idle();
-
-  const ot = rw.transport("office");
-  const followRun = M.startFollow({ teamsFile: otf, vault: oVault, memberFile: oMemberFile, seat: memberSeat(oMemberFile), signingPublic: oKey.public,
-    request: ot.request, connect: ot.connect, pollMs: 1e9, watch: false });
-  for (let i = 0; i < 3; i++) { followRun.kick(); await followRun.idle(); }
-  for (let i = 0; i < 3; i++) {
-    await runner.sync(); await runner.idle();
-    followRun.kick(); await followRun.idle();
-  }
-  await followRun.stop();
-  await runner.stop();
-
-  const Module = (await import("node:module")).default;
-  const { createRequire } = await import("node:module");
-  const req = createRequire(import.meta.url);
-  const load = Module._load;
-  const handlers = {};
-  const fakeElectron = {
-    app: { getPath: () => oud, whenReady: () => new Promise(() => {}), on() {}, commandLine: { appendSwitch() {}, hasSwitch: () => false }, quit() {}, requestSingleInstanceLock: () => true },
-    ipcMain: { handle: (ch, fn) => { handlers[ch] = fn; }, on() {} },
-    BrowserWindow: class Win {
-      constructor() { this.webContents = { id: 1, on() {}, once() {}, send() {}, setWindowOpenHandler() {} }; }
-      static fromWebContents() { return null; }
-      static getAllWindows() { return []; }
-      on() {} once() {} isDestroyed() { return false; } isMaximized() { return false; } isMinimized() { return false; }
-      close() {} focus() {} restore() {} loadFile() {} show() {} setMinimumSize() {}
-    },
-    Menu: { setApplicationMenu() {}, buildFromTemplate: () => ({}) },
-    dialog: { showMessageBox: () => Promise.resolve({ response: 0 }) },
-    nativeTheme: { themeSource: "system", shouldUseDarkColors: false },
-    clipboard: { writeText() {} },
-    safeStorage: {
-      isEncryptionAvailable: () => true,
-      encryptString: (s) => oVault.seal(s),
-      decryptString: (b) => oVault.open(b),
-    },
-    screen: { getAllDisplays: () => [], getPrimaryDisplay: () => ({ bounds: {}, workAreaSize: {} }), on() {} },
-    session: { defaultSession: { setPermissionRequestHandler() {}, setPermissionCheckHandler() {}, setDevicePermissionHandler() {} } },
-    shell: { openPath: () => Promise.resolve(""), trashItem: () => Promise.resolve() },
-    net: { fetch: () => Promise.reject(new Error("no network")) },
-  };
-  const threadMock = { call: (verb, ...args) => S[verb](...args) };
-  const treeRoot = path.resolve(path.dirname(mainPath), "..");
-  const envWas = { STUDIO_PROJECTS: process.env.STUDIO_PROJECTS, STUDIO_SIGNING_KEY: process.env.STUDIO_SIGNING_KEY, STUDIO_KEY_PASSPHRASE: process.env.STUDIO_KEY_PASSPHRASE };
-  process.env.STUDIO_PROJECTS = oroot;
-  process.env.STUDIO_SIGNING_KEY = oKeyAt;
-  process.env.STUDIO_KEY_PASSPHRASE = PASS;
-  /* A Studio that works, as a lead's does (the gate refuses a closed channel of one that does not). */
-  for (const [k, v] of Object.entries(await seatEnv(oud, true, {}))) { if (v === null) delete process.env[k]; else process.env[k] = v; }
-  Module._load = function (request) {
-    if (request === "electron") return fakeElectron;
-    if (/studio-thread\.cjs$/.test(String(request))) return threadMock;
-    return load.apply(this, arguments);
-  };
-
-  let res = null;
-  try {
-    dropEntry(mainPath);
-    req(mainPath);
-    if (!handlers["studio:base-take"]) throw new Error("studio:base-take handler not registered");
-    const fakeEvt = { senderFrame: { parent: null, url: pathToFileURL(path.resolve(treeRoot, "ui", "index.html")).href } };
-    res = await handlers["studio:base-take"](fakeEvt, catId);
-  } finally {
-    Module._load = load;
-    dropEntry(mainPath);
-    for (const k of Object.keys(envWas)) {
-      if (envWas[k] === undefined) delete process.env[k];
-      else process.env[k] = envWas[k];
-    }
-  }
-
-  const out = { newIdOk: false, rev0Ok: false, inUseStripped: false, inUseWritten: false, inUseOk: false, check: false };
-  if (!res || !res.dir || !fs.existsSync(res.dir)) return out;
-  const draftJson = JSON.parse(fs.readFileSync(path.join(res.dir, "draft.json"), "utf8"));
-  out.newIdOk = !!(draftJson.id && draftJson.id !== catId);
-  out.rev0Ok = draftJson.rev === 0;
-  out.inUseStripped = res.inUse === undefined;
-  const inUsePath = path.join(oud, "following", teamId, "desks", joined.member, "in-use.ec");
-  out.inUseWritten = fs.existsSync(inUsePath);
-  if (out.inUseWritten) {
-    try {
-      const inUseBytes = fs.readFileSync(inUsePath, "utf8");
-      const openedInUse = JSON.parse(Engine.sealRules().openSealed(teamKey, JSON.parse(inUseBytes)));
-      out.inUseOk = !!(openedInUse && openedInUse.kind === "etiuda-in-use"
-        && openedInUse.desk && openedInUse.desk.id === joined.member
-        && openedInUse.catalog && openedInUse.catalog.id === catId
-        && openedInUse.catalog.rev === 1
-        && /^sha256:[0-9a-f]{64}$/.test(openedInUse.catalog.sha256));
-    } catch { out.inUseOk = false; }
-  }
-  out.check = out.newIdOk && out.rev0Ok && out.inUseStripped && out.inUseWritten && out.inUseOk;
-  return out;
 }
 
 async function main(argv) {
@@ -1456,7 +1292,7 @@ async function main(argv) {
     const joinEnOk = joinEn.includes("Led by Ada") && joinEn.includes("Etiuda's servers")
       && joinEn.includes(tableSaid("Waiting for the team leader to accept this Studio").en)
       && (joinEn.includes("Harbour lamps, rev 2") || joinEn.includes("Harbour lamps, rev\u00a02"))
-      && joinEn.includes("Take as a base")
+      && !joinEn.includes("Take as a base")
       && joinEn.includes("Leave the team");
 
     Pl.page.S.cover = null;
@@ -1469,7 +1305,7 @@ async function main(argv) {
     const joinPlOk = joinPl.includes("Prowadzi: Ada") && joinPl.includes("serwery Etiudy")
       && joinPl.includes("Oczekiwanie na przyjęcie przez lidera zespołu")
       && (joinPl.includes("Harbour lamps, wer. 2") || joinPl.includes("Harbour lamps, wer.\u00a02"))
-      && joinPl.includes(tableSaid("Take as a base").pl) && joinPl.includes("Opuść zespół");
+      && !joinPl.includes(tableSaid("Take as a base").pl) && joinPl.includes("Opuść zespół");
 
     // 17.4 Not reached and removed states
     P.page.S.follow.state = "not-reached";
@@ -1499,48 +1335,6 @@ async function main(argv) {
       && unesc(Pl.node("#dlg").innerHTML).includes(tableSaid("Confirm").pl);
 
     return hasRowEn && hasRowPl && covEnOk && covPlOk && joinEnOk && joinPlOk && nrEn && nrPl && remEn && remPl && lcovEn && lcovPl;
-  });
-
-  // --- Claim 18: studio:base-take end to end ---
-  await leg("18 studio:base-take end to end opens project with new id and rev 0, writes in-use.ec with id, rev, sha", async () => {
-    const o = await baseTakeOutcome(path.join(ROOT, "shell", "main.js"), "take-e2e");
-    return o.check;
-  });
-
-  /* Claim 18 drives a take that already existed, so the guard is proved by lifting it. The lift is
-     inUseUp not writing the member's in-use file. ETIUDA_PLANTS=off skips it, as claim 10's plant does. */
-  await leg("18p lifting inUseUp's write in a scratch copy makes claim 18 fail", async () => {
-    if (process.env.ETIUDA_PLANTS === "off") return true;
-    const mark = "/* plant:to18-inuse */";
-    const livePath = path.join(ROOT, "shell", "main.js");
-    const live = fs.readFileSync(livePath, "utf8");
-    if (!live.includes(mark)) throw new Error("plant marker absent on inUseUp");
-    const { plantsTree, dropPlantsTree } = await import("./plants-tree.mjs");
-    let tree = null;
-    try {
-      tree = plantsTree(ROOT, "team-overview-18");
-      const mainFile = path.join(tree, "shell", "main.js");
-      const text = fs.readFileSync(mainFile, "utf8");
-      const nl = text.includes("\r\n") ? "\r\n" : "\n";
-      const lines = text.split(nl);
-      const idx = lines.findIndex((l) => l.includes(mark));
-      if (idx < 0) throw new Error("plant marker absent in the scratch copy");
-      const pad = lines[idx].match(/^\s*/)[0];
-      lines[idx] = pad + "void catalog; " + mark;
-      fs.writeFileSync(mainFile, lines.join(nl));
-      if (fs.readFileSync(livePath, "utf8") !== live) throw new Error("the checkout's shell changed");
-      const lifted = fs.readFileSync(mainFile, "utf8").split(nl)[idx];
-      if (lifted.includes("writeInUse")) throw new Error("the scratch copy still writes in-use");
-      const o = await baseTakeOutcome(mainFile, "take-e2e-plant");
-      if (o.check !== false || !o.newIdOk || !o.rev0Ok || !o.inUseStripped || o.inUseWritten !== false) {
-        throw new Error("claim 18 did not fail on the lifted write " + JSON.stringify({
-          check: o.check, newIdOk: o.newIdOk, rev0Ok: o.rev0Ok, inUseStripped: o.inUseStripped, inUseWritten: o.inUseWritten,
-        }));
-      }
-      return fs.readFileSync(livePath, "utf8") === live;
-    } finally {
-      if (tree) dropPlantsTree(tree, ROOT);
-    }
   });
 
   /* A refused Recycle Bin says the copy stayed. A move, and a leave with no mirror, say it went. */
@@ -2086,45 +1880,6 @@ async function main(argv) {
     const f = { team: !!t, draws, uncounted: !!t && t.liveInvites === undefined, notRefused: !/open invitation/.test(refusedMsg),
       noBook: typeof Store.keepInvite !== "function" && typeof Store.invitesOf !== "function" };
     if (!Object.keys(f).every((k) => f[k])) process.stderr.write("974e1 " + JSON.stringify(f) + " " + refusedMsg + "\n");
-    return Object.keys(f).every((k) => f[k]);
-  });
-
-  /* BOARD 974, MATURITY 8. The catalog already taken is what the screen shows; the take button stays where none is held. */
-  await leg("974m8 a lead holding a catalog taken as a base is shown it", async () => {
-    const team = "t-1122334455667788";
-    const copyBase = { dir: "C:\\Projects\\Lamps copy", name: "Lamps base", base: { from: "c-lamps", team, rev: 1 } };
-    const api = {
-      teams: () => Promise.resolve({ teams: [] }),
-      projects: () => Promise.resolve({ root: "C:\\Projects", projects: [] }),
-      followState: () => Promise.resolve({ follow: null })
-    };
-    const follow = {
-      team, channel: "relay", leadName: "Ada", state: "following",
-      catalogs: [
-        { catalog: "c-lamps", title: "Harbour lamps", rev: 2 },
-        { catalog: "c-other", title: "Other lamps", rev: 1 }
-      ]
-    };
-    const paintFollow = (lang) => {
-      const P = loadPage({ uiLang: lang, api });
-      if (lang === "pl") P.sandbox.STUDIO_T.force("pl");
-      Object.assign(P.page.S, { screen: "settings", sx: { sec: "teams", q: "" }, projects: [copyBase], follow });
-      P.node("#main").innerHTML = P.page.settingsPageHtml();
-      return P.node("#main").innerHTML;
-    };
-    const sliceAt = (html, a, b) => html.slice(html.indexOf(a), html.indexOf(b));
-    const en = paintFollow("en");
-    const lamps = sliceAt(en, "Harbour lamps", "Other lamps");
-    const other = en.slice(en.indexOf("Other lamps"));
-    const shown = lamps.indexOf('data-act="open"') >= 0 && lamps.indexOf("C:\\Projects\\Lamps copy") >= 0
-      && lamps.indexOf("Lamps base") >= 0 && lamps.indexOf("follow-base-take") < 0;
-    const still = other.indexOf('data-act="follow-base-take"') >= 0 && other.indexOf('data-catalog="c-other"') >= 0;
-    const pl = paintFollow("pl");
-    const lampsPl = sliceAt(pl, "Harbour lamps", "Other lamps");
-    const shownPl = lampsPl.indexOf('data-act="open"') >= 0 && lampsPl.indexOf("follow-base-take") < 0
-      && pl.indexOf("Other lamps") >= 0 && pl.slice(pl.indexOf("Other lamps")).indexOf("follow-base-take") >= 0;
-    const f = { shown, still, shownPl };
-    if (!Object.keys(f).every((k) => f[k])) process.stderr.write("974m8 " + JSON.stringify(f) + "\n");
     return Object.keys(f).every((k) => f[k]);
   });
 

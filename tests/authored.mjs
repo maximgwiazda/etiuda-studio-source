@@ -14,6 +14,10 @@
  * au7   a revision whose number that team already has from another computer is not sent over it; one the server took, its answer lost, is known as sent;
  *       and where no permission stands nothing is sent
  * au9   what the server refused is never told as a server that cannot be reached: each refusal that can last has its own word
+ * au10  a copy of the leader's own is made of an accepted catalog alone: not once it is stopped or over, by this computer, the team's file or the
+ *       licence service, and not of a revision that does not open or that neither the author's key nor the leader's own signed
+ * au12  a file another program holds, a copy half gone and a copy half written: each is said or mended, and never makes a second copy
+ * au11  the copy is a new catalog, never published, with nothing of the author's in it, numbered where its name is taken; a second press opens it
  * au8   a revision sent once with this computer's clock ahead keeps no later one back: the next try takes the number after the server's
  */
 import crypto from "node:crypto";
@@ -22,6 +26,7 @@ import os from "node:os";
 import path from "node:path";
 import * as Engine from "../src/engine.mjs";
 import * as A from "../src/authored.mjs";
+import * as Studio from "../src/studio.mjs";
 import { signCatalog } from "../src/sign.mjs";
 import { newTeam, withAuthors, withHandover } from "../src/team.mjs";
 
@@ -102,6 +107,75 @@ for (const [name, no] of [["team-lapsed", { hello: "team-lapsed" }], ["revoked",
 const jump = await sends({ rev: 3 }, 0, null, tall);
 check(JSON.stringify(whys) === JSON.stringify({ "team-lapsed": "licence", revoked: "licence", "seat-lapsed": "seat", "blob-size": "size", "team-size": "full", rate: "refused", epoch: "leader", "no answer": "server" }) && jump.r.why === "number" && !jump.puts.length,
   "au9 each refusal says what it is, and only a server that did not answer is one that cannot be reached", [whys, jump]);
+
+/* ---- a copy of the leader's own ---- */
+{
+  const lab = fs.mkdtempSync(path.join(os.tmpdir(), "authored-copy-")), teams = path.join(lab, "teams.json"), folder = path.join(lab, "mirror"), root = path.join(lab, "projects"), F = await Engine.format();
+  fs.mkdirSync(folder); fs.mkdirSync(root);
+  const body = { format: F.FORMAT, kind: F.KIND, id: CAT, rev: 7, date: "2026-12-20", langs: [{ code: "en", label: "English" }], commentLang: "en", tags: [], cards: [], minEngine: "1.0.0", name: "Harbour lamps",
+    notes: { en: "A note of the author's" }, answered: [{ f: "a".repeat(32), o: "changed" }], flags: [], grew: { sha: "s" }, desk: { id: "k-1" } };
+  body.hash = F.contentHash(body);
+  const by = async (k, doc) => JSON.stringify(await signCatalog(doc || body, { privateKey: k.privateKey, keyId: k.keyId })), good = await by(author), file = path.join(folder, rows[0].file);
+  const book = { catalog: CAT, offer: offer.offer, name: "Harbour lamps", author: "Marta Quill", kept: [] }, doc = team(1, rows), yes = { rt: RT, folder, keys: { 1: key1 }, offers: [offer], own: leader.public };
+  const may = (more, b, text, tm) => { A.writeBook(teams, TEAM, Object.assign({}, book, b)); fs.writeFileSync(file, text === undefined ? good : text); return A.copyable(teams, tm === undefined ? doc : tm, CAT, Object.assign({}, yes, more)); };
+  const S = Engine.sealRules(), took = may(), sealed = may({}, {}, JSON.stringify(S.sealCatalog(key1, TEAM, 1, good))), quiet = may({ offers: null }), older = may({ offers: [] }), mineNow = may({}, {}, await by(leader));
+  check(took.ok && took.rev === 7 && took.name === "Harbour lamps" && took.catalog === CAT && took.team === TEAM && took.text === good && sealed.ok && sealed.text === good && quiet.ok && older.ok && mineNow.ok,
+    "au10 an accepted catalog may be copied, sealed or not, with the service silent too, and where the leader's own signature stands on it", [took, sealed, quiet, older, mineNow].map((x) => x.why || "ok"));
+  const no = { "stopped here": may({}, { done: true }), "over by itself": may({}, { ended: { at: 1, by: "author" } }), "over at the service": may({ offers: [{ ...offer, ended: 9, by: "admin" }] }), "not accepted": may({ offers: [{ ...offer, accepted: 0 }] }),
+    "no permission in the team's file": may({}, {}, good, team(1)), "another offer's permission": may({}, { offer: rnd(16).toString("hex") }) };
+  A.dropBook(teams, TEAM, CAT); no["nothing accepted here"] = A.copyable(teams, doc, CAT, yes);
+  check(Object.values(no).every((x) => x.ok === false && x.why === "offer"), "au10 none is made: " + Object.keys(no).join(", "), no);
+  const turned = JSON.parse(good); turned.commentLang = "pl";
+  const un = { "damaged": may({}, {}, good.slice(0, 80)), "the team's file does not read": may({}, {}, good, null) };
+  fs.unlinkSync(file); un["no revision yet"] = A.copyable(teams, doc, CAT, yes);
+  check(Object.values(un).every((x) => x.ok === false && x.why === "unread"), "au10 nor of what is not a revision this leader accepted: " + Object.keys(un).join(", "), un);
+
+  const strange = { "changed after signing": may({}, {}, JSON.stringify(turned)), "signed by another key": may({}, {}, await by(other)) };
+  check(Object.values(strange).every((x) => x.ok === false && x.why === "signed"), "au10 and one that opens under neither's signature is said as that: " + Object.keys(strange).join(", "), strange);
+  /* The leader's own new key left the permission behind, and the next sync signs it again. */
+  const moving = may({}, { ask }, good, team(1)), gone = may({ offers: [{ ...offer, key: other.public }] }, { ask }, good, team(1));
+  check(moving.ok && gone.why === "offer", "au10 while the leader's new key has not signed the permission again, the accepted offer is enough, for the key it was accepted with", [moving, gone]);
+  /** What `fn` answers while the system refuses `verb` on `file`. */
+  const refusing = async (verb, file, fn) => { const real = fs[verb]; fs[verb] = (p, ...a) => { if (typeof p === "string" && file(path.resolve(p))) throw Object.assign(new Error("EBUSY"), { code: "EBUSY", path: p }); return real(p, ...a); };
+    try { return await fn(); } catch (e) { return e.code || String(e.message); } finally { fs[verb] = real; } };
+  may(); const heldNow = await refusing("readFileSync", (p) => p === path.resolve(file), () => A.copyable(teams, doc, CAT, yes));
+  check(heldNow === "EBUSY", "au12 a revision another program holds is refused as held, and not as one that is not there", heldNow);
+
+  await Studio.newProject(root, "Harbour lamps", [{ code: "en", label: "English" }]);
+  const made = await Studio.takeBase(took, { root }), draft = JSON.parse(fs.readFileSync(path.join(made.dir, "draft.json"), "utf8")), rec = JSON.parse(fs.readFileSync(path.join(made.dir, "project.json"), "utf8"));
+  check(draft.id !== CAT && rec.id === draft.id && draft.rev === 0 && rec.rev === 0 && !rec.edition && !rec.folder && !(rec.teams || []).length && draft.hash === F.contentHash(draft) && made.name === "Harbour lamps 2"
+    && JSON.stringify(rec.base) === JSON.stringify({ from: CAT, team: TEAM, rev: 7 }), "au11 the copy is a catalog of its own, never published, on no team, and its record says what it was made from", [made.name, rec]);
+  const left = ["sig", "date", "notes", "answered", "flags", "grew", "desk", "name"].filter((k) => k in draft), told = [author.keyId, author.public, "Marta", TEAM, CAT, offer.offer].filter((w) => JSON.stringify(draft).includes(w));
+  check(!left.length && !told.length, "au11 nothing of the author's, the team's or the offer's is in it", [left, told]);
+  const again = await Studio.takeBase(Object.assign({}, took, { rev: 8 }), { root });
+  check(again.dir === made.dir && fs.readdirSync(root).length === 2, "au11 a second press opens the copy already made", [again.dir, fs.readdirSync(root)]);
+  const rooms = () => fs.readdirSync(root).length, busy = await refusing("readFileSync", (p) => p === path.join(made.dir, "project.json"), () => Studio.takeBase(took, { root }));
+  check(busy === "EBUSY" && rooms() === 2, "au12 while another program holds the copy's record no second copy is made", [busy, rooms()]);
+  const full = await refusing("writeFileSync", (p) => /[\\/]draft\.json$/.test(p), () => Studio.takeBase(Object.assign({}, took, { catalog: "99992222-3333-4444-8555-666677778888" }), { root }));
+  check(full === "EBUSY" && rooms() === 2, "au12 a copy that could not be written leaves no folder behind", [full, rooms()]);
+  fs.renameSync(path.join(made.dir, "draft.json"), path.join(lab, "draft away"));
+  const anew = await Studio.takeBase(took, { root }).catch((e) => ({ dir: String(e.message) }));
+  check(anew.dir !== made.dir && fs.existsSync(path.join(anew.dir, "draft.json")), "au12 a copy whose draft is gone is made again", anew.dir);
+  fs.rmSync(anew.dir, { recursive: true, force: true }); fs.renameSync(path.join(lab, "draft away"), path.join(made.dir, "draft.json"));
+  fs.writeFileSync(path.join(made.dir, "project.json"), JSON.stringify(Object.assign(rec, { account: "another" })));
+  const mineToo = await Studio.takeBase(took, { root, account: "this one" });
+  check(mineToo.dir !== made.dir && JSON.parse(fs.readFileSync(path.join(mineToo.dir, "project.json"), "utf8")).account === "this one", "au11 a copy another account made in the same folder is not opened for this one", mineToo.dir);
+  fs.rmSync(lab, { recursive: true, force: true });
+}
+
+{
+  const at = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "authored-held-")), "teams.json");
+  A.writeBook(at, TEAM, { catalog: CAT, offer: offer.offer, name: "", author: "", kept: [] });
+  const folder = path.join(path.dirname(at), "authored", TEAM);
+  const held = (name, file) => {
+    const real = fs[name];
+    fs[name] = (p, ...a) => { if (path.resolve(String(p)) === file) throw Object.assign(new Error("EBUSY"), { code: "EBUSY", path: file }); return real(p, ...a); };
+    try { return A.booksOf(at, TEAM).length; } catch (e) { return e.code; } finally { fs[name] = real; }
+  };
+  const got = [held("readFileSync", path.join(folder, CAT + ".json")), held("readdirSync", folder), A.booksOf(at, TEAM).length, A.booksOf(at, "t-" + "0".repeat(16)).length];
+  check(JSON.stringify(got) === JSON.stringify(["EBUSY", "EBUSY", 1, 0]),
+    "au-held a team's list of catalogs written by others is never short while a record of it cannot be read: it says so, to the page and the server's pass; absent, it is empty", got);
+}
 
 console.log("\n  RESULT: " + (failed ? "FAIL " + failed + " of " : "PASS of ") + asserted);
 process.exit(Math.min(failed, 63));

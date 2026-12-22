@@ -7,7 +7,7 @@ import { teamsOf, teamRow } from "./on-teams.cjs";
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
-import { writeWhole } from "./whole-write.cjs";
+import { writeWhole, unreadAs, unreadOf, readOwn } from "./whole-write.cjs";
 import Saved from "./saved-format.cjs";
 import { shownName } from "./invite.mjs";
 import * as Engine from "./engine.mjs";
@@ -37,8 +37,8 @@ function teamsFile(userData) { return path.join(path.resolve(String(userData || 
    keys, and a write over it would lose every team it names. A read for a publish takes it as empty, which seals nothing. */
 function readTeams(file, forWrite) {
   let text;
-  try { text = fs.readFileSync(file, "utf8"); }
-  catch (e) { if (e && e.code === "ENOENT") return { format: 1, kind: KIND, teams: {} }; if (forWrite) throw e; return { format: 1, kind: KIND, teams: {} }; }
+  try { text = readOwn(file, "utf8"); }
+  catch (e) { if (e && e.code === "ENOENT") return { format: 1, kind: KIND, teams: {} }; if (forWrite) throw e; return unreadAs({ format: 1, kind: KIND, teams: {} }, e); }
   let d = null;
   try { d = JSON.parse(text.replace(/^\uFEFF/, "")); } catch { d = null; }
   /* A FILE A NEWER STUDIO WROTE (updates 2) holds keys this version must not lose: refused for a write, naming the version,
@@ -56,6 +56,8 @@ function readTeams(file, forWrite) {
 /** The teams in `file`, {team: entry}, none where there is no file. One that does not read, or that a newer Studio wrote, throws: whatever
  *  is copied or counted from it must never take it for a Studio with no teams. */
 function teamsRead(file) { return readTeams(file, true).teams; }
+/** Throws where the teams file cannot be read, for a caller that would act on there being no team. */
+function teamsReadable(file) { const doc = readTeams(file, false); if (unreadOf(doc)) throw unreadOf(doc); }
 /* Every write of the file, stamped with the format and this Studio's version (src/saved-format.cjs). */
 function putTeams(file, doc) { writeWhole(file, JSON.stringify(Saved.stamped(doc), null, 1) + "\n"); }
 /** Null where this Studio reads `file`; else {format, version} of the newer Studio that wrote it (updates 2). */
@@ -719,7 +721,9 @@ function addRemovals(file, team, list, at, service) {
 /** The removals waiting for `team`: [{desk, name, at, pressed, service, person, key, pub, epoch, asked}], oldest first; `pressed` is the last press's time,
  *  `at` the first's, `service` the last press's by the licence service's clock, null where it knew none; `key` is the desk's key print, `pub` its key and `person` its pseudonym where kept, else ""; `epoch` is 0 where none was kept. */
 function removalsOf(file, team) {
-  const doc = readTeams(file, false), e = Object.prototype.hasOwnProperty.call(doc.teams, String(team)) ? doc.teams[String(team)] : null;
+  const doc = readTeams(file, false);
+  if (unreadOf(doc)) throw unreadOf(doc); /* who is taken off is not answered "nobody" by a record that cannot be read */
+  const e = Object.prototype.hasOwnProperty.call(doc.teams, String(team)) ? doc.teams[String(team)] : null;
   const was = e && e.removals && typeof e.removals === "object" && !Array.isArray(e.removals) ? e.removals : {};
   return Object.keys(was).filter((d) => DESK_ID.test(d) && was[d] && typeof was[d] === "object")
     .map((d) => ({ desk: d, name: typeof was[d].name === "string" ? was[d].name : "", at: Number(was[d].at) || 0,
@@ -788,6 +792,7 @@ function setAsideTeamKey(file, team, epoch) {
 function removedOf(file, team, opts) {
   const strict = !!(opts && opts.strict);
   const doc = readTeams(file, strict), e = Object.prototype.hasOwnProperty.call(doc.teams, String(team)) ? doc.teams[String(team)] : null;
+  if (unreadOf(doc)) throw unreadOf(doc); /* as removalsOf */
   if (strict && e && e.removed !== undefined && (e.removed === null || typeof e.removed !== "object" || Array.isArray(e.removed))) {
     throw new Error(file + " has an unreadable removal record");
   }
@@ -1129,7 +1134,7 @@ function followBackupRow(file, vault) {
     chain: f.chain, keys, floor: f.floor };
 }
 
-export { teamsRead, grantNews, setUnsigned, unsignedOf, dropUnsigned, TEAMS_FILE, teamsFile, teamsNewer, keepTeamKey, markKeyPending, clearKeyPending, unsentOf, markUnsent, editRows, keepEditRows, pendingEpochsOf, epochRowsOf, endedHere, endsOwed, endTold, forgetTeam, endTeam, chooseSealed, teamKeysOf, asideTeamKeysOf, unsealedOf, keptTeam, teamHeldBy, teamForFolder, admittedOf, studioTeammates,
+export { teamsReadable, teamsRead, grantNews, setUnsigned, unsignedOf, dropUnsigned, TEAMS_FILE, teamsFile, teamsNewer, keepTeamKey, markKeyPending, clearKeyPending, unsentOf, markUnsent, editRows, keepEditRows, pendingEpochsOf, epochRowsOf, endedHere, endsOwed, endTold, forgetTeam, endTeam, chooseSealed, teamKeysOf, asideTeamKeysOf, unsealedOf, keptTeam, teamHeldBy, teamForFolder, admittedOf, studioTeammates,
   watchedTeams,
   relayMirror, folderHere, placesOf, folderSaid, placeFor, placeForLooked, keepRelay, relayTeams, markRelay, markAsked, markAskedDone, askedOf, askedLetIn, askedDoorDesks, markRemoved, removedOf, removedOfStrict, offMore, offTime, removalsOn,
   addRemovals, removalsOf, dropRemoval, setAsideTeamKey,

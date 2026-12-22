@@ -50,7 +50,7 @@ let before = null;
 const ONLY = process.env.TEAM_REV_ONLY === "1";
 const SCRATCH = path.join(ROOT, "scratch", ONLY ? "team-rev-plant" : "team-rev");
 /* The child skips the checkout check, so its tally stays 20. */
-const EXPECTED = ONLY ? 34 : 35;
+const EXPECTED = ONLY ? 35 : 36;
 const NL = String.fromCharCode(10);
 const PASS = "a passphrase for the lead's key in this gate";
 
@@ -885,6 +885,31 @@ async function runTeamRev(argv) {
     process.stdout.write("       low held " + !!r.low.team + ", older " + (r.low.older === true) + ", "
       + JSON.stringify(String(r.low.reason).slice(0, 180)) + NL);
     return planted.hits === 1 && planted.red && planted.back && r.ok;
+  });
+
+  await leg("tr3q while the floor's file cannot be read, no team file is accepted as current by it: the read says it could not tell and the floor is not written; let go, the older file is put back as before; with no floor file the team is held", async () => {
+    const dir = path.join(SCRATCH, "floor-held"), open = unlockKey(readKeyFile(keyAt), PASS), id = "t-" + crypto.randomBytes(8).toString("hex");
+    fs.mkdirSync(dir, { recursive: true });
+    const sign = async (epoch, rev) => {
+      const doc = { format: 1, kind: "etiuda-team", id, catalogs: ["lamp-board"], lead: LEAD, sealed: false, exportsSealed: false, epoch, roster: [], rev, channel: ON_RELAY, ring: EMPTY_RING };
+      fs.writeFileSync(path.join(dir, "etiuda-team.json"), JSON.stringify(await signDocument(doc, { privateKey: open.privateKey, keyId: open.keyId }), null, 1) + NL);
+    };
+    await sign(2, 3);
+    const first = await T.heldTeam(dir, { key: keyAt }), floors = T.revsFile(keyAt), was = fs.readFileSync(floors, "utf8");
+    await sign(1, 1);
+    const real = fs.readFileSync;
+    fs.readFileSync = (p, ...a) => {
+      if (path.resolve(String(p)) === floors) throw Object.assign(new Error("EBUSY"), { code: "EBUSY", syscall: "open", path: floors });
+      return real(p, ...a);
+    };
+    let e = null;
+    try { e = await caught(() => T.heldTeam(dir, { key: keyAt })); } finally { fs.readFileSync = real; }
+    const kept = fs.readFileSync(floors, "utf8") === was, low = await T.heldTeam(dir, { key: keyAt });
+    const alone = path.join(SCRATCH, "floor-absent", "lead-key.json");
+    fs.mkdirSync(path.dirname(alone), { recursive: true });
+    fs.copyFileSync(keyAt, alone);
+    const none = await T.heldTeam(dir, { key: alone });
+    return !!first.team && !!e && e.code === "EBUSY" && kept && low.team === null && low.older === true && !!none.team;
   });
 
   /* THE TEST ARCHITECT'S SCENE (board 929): a floor at epoch 2, a kept copy at epoch 1 and the share's team file deleted. */

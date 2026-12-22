@@ -2268,6 +2268,8 @@
     "Could not write to {P}, perhaps because it is read-only or another program has it open. Once it is free, try again.":
       "Nie udało się zapisać {P}: być może jest tylko do odczytu albo otwarty w innym programie."
       + " Gdy będzie wolny, można spróbować ponownie.",
+    "Could not read {P}, perhaps because another program has it open. Once it is free, try again.":
+      "Nie udało się odczytać {P}, być może dlatego, że plik jest otwarty w innym programie. Gdy będzie wolny, należy spróbować ponownie.",
     "Could not write to {P}, because the drive it is on is full. Once there is room on it, try again.":
       "Nie udało się zapisać {P}, bo dysk, na którym się znajduje, jest pełny. Po zwolnieniu"
       + " miejsca można spróbować ponownie.",
@@ -2987,6 +2989,8 @@
     "After a stop the team keeps the revision it has.": "Po zatrzymaniu zespół zachowa wersję, którą ma.",
     "Offer {CATALOG} to a team": "Zaproponuj zespołowi katalog {CATALOG}",
     "A team led by somebody else receives the catalog once its team leader accepts.": "Zespół, który prowadzi ktoś inny, otrzyma katalog, gdy jego lider go przyjmie.",
+    "After accepting, that leader can also make their own copy of the catalog.": "Po przyjęciu lider może też utworzyć własną kopię katalogu.",
+    "After accepting, you can also make your own copy of the catalog.": "Po przyjęciu można też utworzyć własną kopię katalogu.",
     "1 team": "1 zespół",
     "sent": "wysłano",
     "Teams led by others: {N}": "Zespoły innych liderów: {N}",
@@ -3071,7 +3075,6 @@
     "rev {REV} published on {A} of {B} teams": "wer. {REV} opublikowana, zespoły: {A} z {B}",
     "Computers on the {N} teams: {M}": "Komputery w zespołach ({N}): {M}",
     "Take as a base": "Użyj jako podstawy",
-    "Take it as a base in Settings, Teams and licence": "Użyj jako podstawy w Ustawieniach, w części Zespoły i licencja",
     /* A team another computer of the leader's reached first, and what leaves Review with a team. */
     "This team has a different revision, published from another computer.": "Ten zespół ma inną wersję, opublikowaną z innego komputera.",
     "Publish again to give everyone the same revision.": "Aby wszyscy mieli tę samą wersję, należy opublikować katalog ponownie.",
@@ -4547,6 +4550,7 @@
     "The settings file is in use by another program.": "Plik ustawień jest zajęty przez inny program.",
     "There is no permission to write the file.": "Brak uprawnień do zapisu pliku.",
     "The settings file could not be written.": "Nie udało się zapisać pliku ustawień.",
+    "The invitation was sent, but the address was not saved on this computer.": "Zaproszenie wysłano, ale adresu nie zapisano na tym komputerze.",
     "Windows did not accept the change.": "System Windows nie przyjął zmiany.",
     "The system did not accept the change.": "System nie przyjął zmiany.",
     "The reset was pointed at a folder outside Studio's own data, so nothing was reset.":
@@ -4952,8 +4956,10 @@
       "To Studio nie jest członkiem żadnego zespołu.",
     "A team member writes only its request to join and the catalog it has in use, so nothing else was written.":
       "Członek zespołu zapisuje tylko swoją prośbę o dołączenie i katalog, którego używa, więc nic więcej nie zostało zapisane.",
-    "the team this Studio is on holds no revision of that catalog this Studio can open, so no copy was made":
-      "w zespole, którego członkiem jest to Studio, nie ma wersji tego katalogu, którą to Studio może otworzyć, więc nie utworzono kopii",
+    "This team's revision was signed with the author's earlier key, so no copy was made. A copy can be made once the author publishes a new revision.":
+      "Wersja w tym zespole jest podpisana poprzednim kluczem autora, więc nie utworzono kopii. Będzie to możliwe, gdy autor opublikuje nową wersję.",
+    "the team has no revision of that catalog that opens on this computer, so no copy was made":
+      "zespół nie ma wersji tego katalogu, którą można otworzyć na tym komputerze, więc nie utworzono kopii",
     /* A request to join a team as a teammate, by the team leader's name or address, in place of a pasted invitation: placeholders for
        the copywriter, both languages. */
     "The team this Studio belongs to": "Zespół, którego członkiem jest to Studio",

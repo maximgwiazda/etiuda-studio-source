@@ -11,7 +11,7 @@ const { Worker } = require("node:worker_threads");
 const BODY = path.join(__dirname, "studio-thread-body.mjs");
 const CARRIED = ["name", "said", "disk", "code", "path", "errno", "syscall", "refusal", "lint",
   "stale", "landed", "resealOwed", "removed", "removedDesk", "removedDesks", "removedFiles", "removedAt", "endedInvite",
-  "written", "teamKey", "team", "folder", "epoch"];
+  "written", "teamKey", "team", "folder", "epoch", "reading", "held"];
 
 /* The verbs that look and never write, which run beside the writes (src/studio-thread-body.mjs). */
 const READS = new Set(["importRead", "listProposals", "reviewCounts", "statsFor", "readAllTeams", "catalogFolder"]);

@@ -352,8 +352,6 @@ async function main() {
     const html = home.page.followedRowHtml();
     check(textOf(html).indexOf(WAITING) >= 0 && /data-waiting-edition/.test(html),
       "974c12d an admitted desk says it waits for the lead's first edition");
-    check(!/follow-base-take/.test(html),
-      "974c12d a catalog with no edition is not offered as a base");
   });
 
   process.stdout.write("team-strand: " + asserted + " assertions, " + failed + " failed" + NL);

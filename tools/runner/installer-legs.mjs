@@ -1976,7 +1976,7 @@ async function rnrSettle(prog) {
    starts it, and left running in its tray through Studio's whole sequence. Where it cannot be built or started, the leg goes on without it
    and says so (desk-beside=no and why): the Studio sequence is still measured. */
 let RNR_DESK_BUILT = null; /* one build per run: a second leg naming the desk reuses it */
-const RNR_DESK_REMOTE = "https://github.com/maximgwiazda/Etiuda.git";
+const RNR_DESK_REMOTE = "https://github.com/maximgwiazda/etiuda-desk.git";
 async function rnrDeskBeside(rec) {
   const pin = (/^\s*ENGINE_PIN\s*=\s*([0-9a-f]{40})\s*$/m.exec(fs.readFileSync(path.join(ROOT, "tools", "engine-pin"), "utf8")) || [])[1];
   if (!pin) return { why: "no ENGINE_PIN in tools/engine-pin" };

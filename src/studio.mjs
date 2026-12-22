@@ -54,7 +54,7 @@ import { FLAGS_FILE, validateDeskFlags, deskAllowedForFlags, readFlagStore, sett
 import { defaultLicenceFile, readLicenceFile, licenceState, localDay } from "./licence.mjs";
 import { seatHolds, draftPrint, nothingNew, owedLast, finishPublish, sendOwed, takeIn, otherStands } from "./publish.mjs";
 import { keepAsks } from "./authored.mjs";
-import { unmarked } from "./format-fields.mjs";
+import { DESK_FILE_HEADER, unmarked } from "./format-fields.mjs";
 import { OTHERS_STAY, rowsOf, teamsOf, teamRow, withRow, withoutRow, owedOf, sentRow, owingRow, plainRow, teamsShown, othersOf, withOthers, othersTold, othersShown } from "./on-teams.cjs";
 import { readStatsAll, readSpan, writeSpan, rowOf, HEAD, refusalLines, viewsOf,
          viewBlocks, spanKept, spanCounted, spanTrackOf, spanPresetRows, ymd } from "./stats.mjs";
@@ -73,7 +73,7 @@ import { readJson } from "./plain-json.mjs";
    the draft with an edition here goes through sameOf, which leaves it out (src/dated.mjs). */
 import { CHANGES_FILE, DATE_KEY, editedOf, sameOf, standing, noted, undated, undatedDoc } from "./dated.mjs";
 import { findingKey, cardHash, findingsLeftOf, withoutLeft, withLeft } from "./findings-left.mjs";
-import { writeWhole, renamePatiently, OWNER_ONLY } from "./whole-write.cjs";
+import { writeWhole, renamePatiently, OWNER_ONLY, refusedRead, readOwn } from "./whole-write.cjs";
 import { stampProject, readPatiently, napSync } from "./stamp-project.mjs";
 import { createRequire } from "node:module";
 import { HOLD_FILE } from "./root-hold.cjs";
@@ -371,7 +371,7 @@ function lastPublishOf(dir) {
   return { edition: last, editions: eds.length, hasReport: fs.existsSync(at) };
 }
 
-/** What a catalog taken from the followed team was made from, {from, team, rev}, or null on any other. */
+/** What a catalog taken from another author's was made from, {from, team, rev}, or null on any other. */
 function baseRow(project) {
   const b = project && project.base;
   return b && typeof b === "object" && b.from && b.team ? { from: String(b.from), team: String(b.team), rev: Number.isSafeInteger(b.rev) ? b.rev : null } : null; /* plant:czm-row */
@@ -2990,52 +2990,50 @@ const answeredDecide = answering(decideProposal), answeredFlagKeep = answering(f
   answeredNotPromises = answering(dismissMany), answeredNumber = answering(dismissChangedNumber), answeredLeave = answering(leaveFinding),
   answeredDraftAccept = answering(modelDraftAccept), answeredDraftDiscard = answering(modelDraftDiscard);
 
-/* ---- "Take as a base": a catalog of this Studio's own from one of the team it follows ------------------------------- */
+/* ---- "Take as a base": a catalog of the leader's own from one somebody else writes on their team -------------------- */
 
-const NOT_OFFERED_REFUSAL = "the team this Studio is on holds no revision of that catalog this Studio can open, so no copy was made";
-/* What a publish stamps on an edition, and what a draft keeps as its own, are never a copy's: the original's signature names
-   its lead's key, and grew and desk name where a desk's file came from. */
-const NOT_THE_COPYS = ["hash", "sig", "evaluation", "modified", "date", "notes", "grew", "desk"];
+const NOT_READ_REFUSAL = "the team has no revision of that catalog that opens on this computer, so no copy was made";
+const NOT_SIGNED_REFUSAL = "This team's revision was signed with the author's earlier key, so no copy was made. A copy can be made once the author publishes a new revision.";
+/* What a publish stamps on an edition, and what names whoever wrote it or where it came from, are never a copy's. Its name is the
+   project's own. */
+const NOT_THE_COPYS = ["hash", "sig", "evaluation", "modified", "date", "notes", "answered", "name"].concat(DESK_FILE_HEADER);
 
-/** A catalog already in `root` that was made from catalog `from` of the followed team `team`, or null. */
-function baseHeld(root, from, team) {
-  let names = [];
-  try { names = fs.readdirSync(root).sort(); } catch { return null; }
+/** This account's catalog in `root` that was made from catalog `from` of the team `team`, or null. A record another program holds may be
+ *  that copy's, so where none is found its refusal is thrown. */
+function baseHeld(root, from, team, account) {
+  let names = [], held = null;
+  try { names = fs.readdirSync(root).sort(); } catch (e) { if (refusedRead(e)) throw e; return null; }
   for (const n of names) {
-    let base = null;
-    try { base = readJson(path.join(root, n, PROJECT_FILE)).base; } catch { continue; }
-    if (base && typeof base === "object" && String(base.from || "") === from && String(base.team || "") === team) return path.join(root, n);
+    let p = null;
+    try { p = (projectAt(path.join(root, n)) || {}).project; } catch (e) { if (refusedRead(e)) held = e; continue; } /* plant:czm-half */
+    const base = p && baseRow(p);
+    if (base && base.from === from && base.team === team && !(account && p.account && p.account !== account)) return path.join(root, n); /* plant:czm-account */
   }
+  if (held) throw held; /* plant:czm-held */
   return null;
 }
-/** A name for a catalog the followed team sent, which carries none: its file's name as words. */
-function baseName(file) {
-  const w = path.basename(String(file || "")).replace(/\.ec$/i, "").replace(/[^A-Za-z0-9._-]+/g, "-").replace(/[-_.]+/g, " ").trim();
-  return w ? w.charAt(0).toUpperCase() + w.slice(1) : "Catalog";
-}
 /**
- * TAKE AS A BASE: the newest edition of `catalog` in the team this Studio follows, made into a catalog of its own: a new id, rev 0,
- * no team, every signature and stamp gone, so nothing it publishes names that team, its lead or its catalog. What it was made from
- * stands in project.json alone, `base` {from, team, rev}. Opened as New project opens one, with `inUse` beside it for the shell's
- * in-use file: the followed catalog, the rev taken and its signed sha256. `o.followed` is src/member.mjs followedFor's answer with text.
+ * TAKE AS A BASE: `taken`, the revision src/authored.mjs copyable answers, made into a catalog of this leader's own: a new id, rev 0, no team,
+ * every signature and stamp gone, so nothing it publishes names the author. What it was made from stands in project.json alone, `base`
+ * {from, team, rev}, and nothing of the author's reaches it later. One already made is opened, and otherwise this one, as New project opens one.
  */
-async function takeBase(catalog, o) {
-  const opts = o || {}, f = opts.followed && opts.followed.state === "following" ? opts.followed : null, from = String(catalog || "");
-  const ed = f && from ? (f.editions || []).find((e) => e && e.catalog === from && Number.isSafeInteger(e.rev)) : null;
-  if (!ed || !opts.root) throw refuse(NOT_OFFERED_REFUSAL); /* plant:base-followed-only */
-  const root = path.resolve(String(opts.root)), held = baseHeld(root, from, String(f.team));
-  if (held) return Object.assign(await openProject(held, opts), { inUse: null });
-  const F = await Engine.format(), signed = JSON.parse(String(ed.text).replace(/^\uFEFF/, "")), draft = JSON.parse(JSON.stringify(signed));
+async function takeBase(taken, o) {
+  const opts = o || {};
+  if (!taken || !taken.ok || !opts.root) throw refuse(taken && taken.why === "signed" ? NOT_SIGNED_REFUSAL : NOT_READ_REFUSAL);
+  const root = path.resolve(String(opts.root)), held = baseHeld(root, taken.catalog, taken.team, opts.account);
+  if (held) return openProject(held, opts);
+  const F = await Engine.format(), draft = JSON.parse(String(taken.text).replace(/^\uFEFF/, ""));
   NOT_THE_COPYS.forEach((k) => { delete draft[k]; }); /* plant:962s7g-strip */
   draft.id = newCatalogId(F); /* plant:962s7i-id */
   draft.rev = 0;
   draft.hash = F.contentHash(draft);
-  const { named, dir } = claimProjectDir(root, String(opts.name || "").trim() || baseName(ed.file), true);
-  fs.writeFileSync(path.join(dir, DRAFT_FILE), json(draft), "utf8");
-  writeWhole(path.join(dir, PROJECT_FILE), json({ id: draft.id, rev: 0, edition: "", draft: DRAFT_FILE, folder: null,
-    displayName: named, base: { from, team: String(f.team), rev: ed.rev } })); /* plant:czm-made */
-  const inUse = { id: from, rev: ed.rev, sha256: Engine.deskRules().signedSha(signed) }; /* plant:962s7g-inuse */
-  return Object.assign(await openProject(dir, opts), { inUse });
+  const { named, dir } = claimProjectDir(root, nameText(taken.name) || "Catalog", true);
+  try {
+    fs.writeFileSync(path.join(dir, DRAFT_FILE), json(draft), "utf8");
+    writeWhole(path.join(dir, PROJECT_FILE), json({ id: draft.id, rev: 0, edition: "", draft: DRAFT_FILE, folder: null,
+      displayName: named, base: { from: taken.catalog, team: taken.team, rev: taken.rev } })); /* plant:czm-made */
+  } catch (e) { try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* what is left opens as no catalog */ } throw e; } /* the folder this press made */
+  return openProject(dir, opts);
 }
 
 /* ---- the archive, and what changed between two editions ----------------------------------------
@@ -7642,7 +7640,8 @@ function seatRefOf(o) {
 function teamPeople(o, teamId) {
   let all = o.people;
   if (all === undefined && o.userData) {
-    try { all = JSON.parse(fs.readFileSync(path.join(String(o.userData), "team-people.json"), "utf8")); } catch { all = null; }
+    try { all = JSON.parse(readOwn(path.join(String(o.userData), "team-people.json"), "utf8")); }
+    catch (e) { if (refusedRead(e)) throw e; all = null; } /* unread, it is not known who was taken off */
   }
   const mine = all && typeof all === "object" && !Array.isArray(all) ? all[String(teamId)] : null;
   const rows = mine && typeof mine === "object" && !Array.isArray(mine) ? Object.entries(mine).filter(([p]) => /^[0-9a-f]{64}$/.test(p)) : [];
@@ -7657,7 +7656,8 @@ function admittedPeople(o, teamId) { return teamPeople(o, teamId).admitted; }
 function freedPeople(o, teamId) {
   let all = o.seatBooks;
   if (all === undefined && o.userData) {
-    try { all = JSON.parse(fs.readFileSync(path.join(String(o.userData), "desk-seats.json"), "utf8")); } catch { all = null; }
+    try { all = JSON.parse(readOwn(path.join(String(o.userData), "desk-seats.json"), "utf8")); }
+    catch (e) { if (refusedRead(e)) throw e; all = null; }
   }
   const book = all && typeof all === "object" && !Array.isArray(all) ? all[String(teamId)] : null;
   const desks = book && book.desks && typeof book.desks === "object" ? book.desks : {};
@@ -7672,7 +7672,7 @@ function freedPeople(o, teamId) {
 /* Desk keys the held relay grant names as freed (grant.freed or grant.seats.freed, {key: ms}): o.grant where given, else
    the grant file beside keyFile. A certificate for a listed key issued before its freeing does not stand. */
 function freedDesks(o, keyFile) {
-  const g = o.grant !== undefined ? o.grant : (keyFile ? readGrant(keyFile) : null);
+  const g = o.grant !== undefined ? o.grant : (keyFile ? readGrant(keyFile, true) : null);
   const list = g && typeof g === "object"
     ? (Array.isArray(g.freed) ? g.freed : (g.seats && Array.isArray(g.seats.freed) ? g.seats.freed : []))
     : [];
@@ -8532,8 +8532,9 @@ async function modelDraftAccept(dir, id, edit, o) {
      when are the log's own `by` and `at`, as for every decision. */
   const from = "Drafted by the model " + String(d.model || "") + " at " + String(d.service || "") + (d.host ? " (" + d.host + ")" : "");
   recordAccepted(home, keys, from, edited ? "edited before accepting" : "not edited", "model draft " + d.id, o && o.by);
-  Drafts.draftDrop(home, d.id);
-  return Object.assign({}, out, { accepted: d.id, edited, drafts: Drafts.draftsRead(home) });
+  /* The card is written: a drafts file that cannot be written now is not a failed accept, or a second press would add it twice. */
+  try { Drafts.draftDrop(home, d.id); } catch { /* the draft stays in the file and can be discarded */ }
+  return Object.assign({}, out, { accepted: d.id, edited, drafts: Drafts.draftsRead(home).filter((x) => x.id !== d.id) });
 }
 
 export { listProjects, openProject, lostRead, newProject, catalogFolder, discardUntouched, saveCard, setPublishFolder, bringKind, seedSample, addSample, sampleId, SAMPLE_REVIEW, folderCheck, cloudOf, teamFacts, setTeamSealed, startRelayTeam, chooseTeam, leaveTeam, undoRelayTeam, letGoTeam, handoverTeam, lintProject, faultLines, rootFor, pointCheck,

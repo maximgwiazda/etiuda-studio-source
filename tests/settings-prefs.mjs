@@ -12,6 +12,8 @@
  *   sp5  every catalog opens in a new tab, whatever an older store says, and Settings offers no choice of it
  *   sp6  launch always reopens the kept catalogs
  *
+ *   and a store of Studio's own folder that another program holds for a moment is never written over (hs; --held alone)
+ *
  * Node only, no Electron window.
  */
 import "./reg-stand-on.mjs";
@@ -180,7 +182,7 @@ async function loadShellLab(ud) {
 
   try {
     dropCache();
-    nodeRequire(MAIN);
+    got.main = nodeRequire(MAIN);
     const wire = nodeRequire(path.join(ROOT, "src", "wire.cjs"));
     wire.relayConnect = () => null;
   } catch (e) {
@@ -282,12 +284,249 @@ function pageOver(root, opts = {}) {
   return { P, home, api, press, calls, prefsWritten, getPrefs: () => prefsStored };
 }
 
+/* ---- A STORE ANOTHER PROGRAM HOLDS FOR A MOMENT IS NEVER WRITTEN OVER -------------------------------------------- */
+/* `act` run with the first read of `file` refused, as a file another program holds, through every asking again, and every later one answered
+   (`tries`: for how many askings): what it threw, or null. */
+async function momentHeld(file, act, tries = nodeRequire("../src/whole-write.cjs").READ_TRIES) {
+  const real = fs.readFileSync;
+  let left = tries;
+  fs.readFileSync = (p, ...a) => {
+    if (left && path.resolve(String(p)) === file) { left--; throw Object.assign(new Error("EBUSY"), { code: "EBUSY", syscall: "open", path: file }); }
+    return real(p, ...a);
+  };
+  try { await act(); return null; } catch (e) { return e; } finally { fs.readFileSync = real; }
+}
+
+async function heldStores() {
+  const ud = path.join(SCRATCH, "held");
+  fs.mkdirSync(ud, { recursive: true });
+  const at = (...n) => path.join(ud, ...n);
+  const put = (file, doc) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, typeof doc === "string" ? doc : JSON.stringify(doc)); return file; };
+  const text = (file) => { try { return fs.readFileSync(file, "utf8"); } catch { return null; } };
+  /* The shell's own vault asks the system for these three, so this computer can keep a key here. */
+  const system = { isEncryptionAvailable: () => true, encryptString: (v) => TEST_VAULT.seal(Buffer.from(String(v))),
+    decryptString: (b) => String(TEST_VAULT.open(b)) };
+  Object.assign(TEST_VAULT, system);
+  const lab = await loadShellLab(ud);
+  const M = lab.main;
+  /* `file` holds `doc`; `act` meets it held for a moment; `line` passes where what it held is still there. */
+  const kept = async (line, file, doc, act) => {
+    if (doc !== undefined) put(file, doc);
+    const was = text(file);
+    const threw = await momentHeld(file, act);
+    check(was !== null && text(file) === was, line + (text(file) === was ? "" : ": now " + String(text(file)).slice(0, 160) + (threw ? " | " + threw.message : "")));
+    return threw;
+  };
+  const P = (c) => c.repeat(64), T1 = "t-" + "1".repeat(16), T2 = "t-" + "2".repeat(16), ID = (c) => c.repeat(32);
+  try {
+    const state = { by: "signin", signinPerson: ID("a"), lead: "l", seatCerts: { lead: { a: 1 } } };
+    await kept("hs1 the sign-in's state", at("licence-service.json"), state, () => M.writeServiceState(Object.assign({}, M.readServiceState(), { tried: 1 })));
+    await kept("hs2 the sign-in's token, where it alone is held", at("signin-token.json"), { refreshSealed: "kept" },
+      () => M.writeServiceState(Object.assign({}, M.readServiceState(), { tried: 2 })));
+
+    const people = { [T1]: { [P("a")]: { via: "admit", at: 1 } } };
+    await kept("hs3 the people of the teams, met by a restore", at("team-people.json"), people, () => M.peopleBack({ people: { [T2]: { [P("b")]: { via: "admit", at: 2 } } } }));
+    await kept("hs4 the people of the teams, met by a removal", at("team-people.json"), people,
+      () => M.forgetAdmitted(T2, [{ id: "", name: "", person: P("c"), service: null }]));
+    await kept("hs5 the seats of the desks", at("desk-seats.json"), { [T1]: { desks: { "k-1111111111111111": { seat: P("a"), state: "held" } } } },
+      () => M.peopleBack({ seats: { [T2]: { desks: { "k-2222222222222222": { state: "held" } } } } }));
+
+    const R = await M.refusal();
+    const typed = { lead: {}, desk: { [ID("1")]: { address: "a@quillmoor.example.invalid" }, [ID("2")]: { address: "b@quillmoor.example.invalid" } }, coadmin: {} };
+    const said = await kept("hs6 the typed addresses", at("typed-addresses.json"), typed, () => M.keepTyped("desk", ID("3"), { address: "c@quillmoor.example.invalid" }, R));
+    check(!!said && !!said.said && said.said.frame === "The invitation was sent, but the address was not saved on this computer.",
+      "hs7 an address that is not kept is said so: " + (said && said.message));
+
+    await kept("hs23 the typed addresses, at a withdrawn invitation", at("typed-addresses.json"), typed, () => M.forgetTyped(ID("1")));
+
+    const move = { kind: "in", team: T1, into: T2, name: "Ferryl", at: 1, hand: { newer: { file: "kept.ec", at: 1 } } };
+    await kept("hs8 the book of moves", at("moves.json"), { [ID("a")]: move }, async () => {
+      const book = await M.readMoveBook();
+      await M.moveBookKept(at("moves.json"), { book: Object.assign({}, book, { [ID("b")]: { kind: "in", team: T1 } }), drop: [] });
+    });
+    await kept("hs9 an administrator's orders", at("people-orders.json"), { o1: { kind: "off", team: T1, person: P("a"), pass: 1 } },
+      async () => M.ordersKept(Object.assign({}, await M.readOrders(), { o2: { kind: "on", team: T2, person: P("b"), pass: 2 } })));
+
+    const f1 = path.resolve(at("f1")), f2 = path.resolve(at("f2"));
+    await kept("hs10 the record of what was landed", at("catalog-landed.json"), { folders: { [f1]: { desks: { d: 1 }, done: { x: true }, unopened: {} } } },
+      () => M.writeLanded(f2, M.readLanded(f2)));
+
+    put(at("ai-key.json"), { v: 1, sealed: "kept" });
+    let ai = null;
+    await kept("hs11 the AI service", at("ai-service.json"), { format: 1, kind: "etiuda-studio-ai", provider: "", endpoint: "https://ai.quillmoor.example.invalid/v1", model: "m" },
+      async () => { ai = await lab.ask("studio:ai-save", "", "", "", "", false); });
+    check(text(at("ai-key.json")) !== null && !!ai && !!ai.said && ai.said.frame === "The settings file is in use by another program.",
+      "hs12 the AI service's key stays, and the save is refused in the settings file's sentence: " + JSON.stringify(ai && ai.said));
+
+    const Team = await import("../src/team.mjs"), keyFile = at("signing-key.json");
+    Team.raiseRevFloor(keyFile, { id: T1, epoch: 1, rev: 5 });
+    Team.raiseRevFloor(keyFile, { id: T2, epoch: 1, rev: 5 });
+    await kept("hs13 the floors of the teams led", at("team-revs.json"), undefined, () => Team.raiseRevFloor(keyFile, { id: T1, epoch: 1, rev: 7 }));
+
+    const Authored = await import("../src/authored.mjs"), teamsFile = at("teams.json");
+    Authored.writeBook(teamsFile, T1, { catalog: "lamps", kept: [{ rev: 1, sig: "s", sealed: "x" }] });
+    await kept("hs14 the kept revisions of a catalog somebody else writes", at("authored", T1, "lamps.json"), undefined, () => {
+      const had = Authored.readBook(teamsFile, T1, "lamps");
+      Authored.writeBook(teamsFile, T1, { catalog: "lamps", kept: had ? had.kept : [] });
+    });
+
+    const Member = await import("../src/member.mjs"), memberFile = at("member-key.json");
+    Member.ensureMember(memberFile, TEST_VAULT);
+    await kept("hs15 the member key", memberFile, undefined, () => Member.ensureMember(memberFile, TEST_VAULT));
+
+    const computerFile = at("computer-key.json");
+    const computer = async () => { const got = await M.computerFor(ud); if (got.made) await M.computerKeep(ud, got.doc); };
+    await computer();
+    await kept("hs16 this computer's own key", computerFile, undefined, computer);
+
+    await kept("hs17 whose the work here is", at("work-owner.json"), { person: ID("a") }, () => M.workOwned(ID("b")));
+    put(at("work-owner.json"), { person: ID("a") });
+    const chose = await momentHeld(at("work-owner.json"), () => M.signInKeyFor(ID("b")));
+    check(!!chose && chose.code === "EBUSY", "hs24 with whose the work here is unread, no key is chosen for a sign-in: " + (chose && chose.message));
+    put(at("work-owner.json"), { person: ID("a") });
+    await kept("hs18 the settings rows waiting for another account", at("kept-work", ID("b"), "studio-fields.json"), { tabs: { open: ["far"] } },
+      () => M.signInKeyFor(ID("b")));
+
+    const Kept = nodeRequire("../src/kept-work.cjs"), work = at("work");
+    put(path.join(work, "work-owner.json"), { person: ID("a") });
+    put(path.join(work, "teams.json"), "t1");
+    Kept.moveAtNextStart(work, ID("a"), "");
+    await kept("hs19 the settings rows waiting for this account, at a move", path.join(work, "kept-work", ID("a"), "studio-fields.json"), { placed: { c1: "far" } },
+      () => Kept.workMover({ ud: work, names: (n) => n === "teams.json", fields: ["tabs"], state: [], read: () => ({ tabs: { open: ["near"] } }), write: () => {} }).settle());
+
+    Kept.moveAtNextStart(work, ID("a"), ID("c"));
+    await kept("hs25 a move asked for, met held at a start", path.join(work, Kept.MOVE_MARK), undefined,
+      () => Kept.workMover({ ud: work, names: (n) => n === "teams.json", fields: [], state: [], read: () => null, write: () => {} }).settle());
+
+    const LS = nodeRequire("../src/lead-store.cjs"), sd = at("store");
+    const stateFile = path.join(sd, LS.STATE_NAME);
+    put(stateFile, { gen: 4, since: 7, cat: { rt: "r" } });
+    let asked = 0, ls = null;
+    const made = () => LS.createLeadStore({ userData: sd, vault: TEST_VAULT, now: Date.now, writeFile: (f, t) => fs.writeFileSync(f, t),
+      provider: () => { asked++; return ""; } });
+    await momentHeld(stateFile, () => { ls = made(); });
+    ls.note("self", "c");
+    const after = JSON.parse(text(stateFile));
+    check(after.gen === 4 && after.since === 7 && !!after.cat && after.cat.rt === "r" && after.self === "c",
+      "hs20 the store's own state, held as Studio starts, is read again and never written over: " + JSON.stringify(after));
+    const real = fs.readFileSync;
+    let looked = null;
+    fs.readFileSync = (p, ...a) => { if (path.resolve(String(p)) === stateFile) throw Object.assign(new Error("EBUSY"), { code: "EBUSY" }); return real(p, ...a); };
+    try { ls = made(); asked = 0; looked = await ls.look(true); } finally { fs.readFileSync = real; }
+    check(!!looked && looked.state === "unavailable" && asked === 0, "hs21 a store whose state cannot be read asks nothing: " + JSON.stringify(looked));
+
+    const seenFile = at("catalog-accounts.json");
+    await kept("hs22 the accounts seen on this computer", seenFile, { seen: [ID("a")] },
+      () => LS.seenRecord(seenFile, (f, t) => fs.writeFileSync(f, t)).see(ID("b")));
+
+    const Drafts = await import("../src/model-drafts.mjs"), proj = at("proj"), draftsAt = path.join(proj, Drafts.DRAFTS_FILE);
+    fs.mkdirSync(proj, { recursive: true });
+    Drafts.draftKeep(proj, { job: "card", fields: {} });
+    await kept("hs26 the drafts waiting in a project, at a new one", draftsAt, undefined, () => Drafts.draftKeep(proj, { job: "card", fields: {} }));
+    await kept("hs27 the drafts waiting in a project, at one put back", draftsAt, undefined, () => Drafts.draftRestore(proj, { id: "d-000000000000", job: "card" }));
+
+    const Studio = await import("../src/studio.mjs"), Travel = nodeRequire("../src/catalog-travel.cjs"), cats = at("cats"), mine = Travel.accountMark(ID("a"));
+    const catalog = async (name, account) => {
+      const made = await Studio.newProject(cats, name, [{ code: "en", name: "English" }]), file = path.join(made.dir, "project.json");
+      const doc = JSON.parse(fs.readFileSync(file, "utf8"));
+      if (account === undefined) delete doc.account; else doc.account = account;
+      put(file, doc);
+      return { dir: made.dir, id: doc.id };
+    };
+    const own = await catalog("Mine", mine), theirs = await catalog("Theirs", Travel.accountMark(ID("b")));
+    const travel = (seen) => Travel.createCatalogTravel({ SY: { CATALOG_MAX: 4e6 }, account: () => mine, seen, load: () => ({ rt: "r", ledger: {}, kept: [], names: {} }),
+      roots: () => ({ root: cats }), older: () => false, sampleId: () => "" });
+    const counted = [travel(() => []).counted(own.dir), travel(() => null).counted(own.dir), travel(() => null).counted(theirs.dir)];
+    check(JSON.stringify(counted) === JSON.stringify([own.id, own.id, ""]),
+      "hs28 with the accounts seen here unread, another account's catalog is still not counted as this one's: " + JSON.stringify(counted));
+
+    const unmarked = await catalog("Unmarked"), record = at("kept-work", ID("b"), "lead-store.json");
+    put(at("licence-service.json"), { by: "signin", signinPerson: ID("a") });
+    put(record, { cat: { ledger: { ["f:" + unmarked.id + ".ec"]: { h: "x" } } } });
+    const told = M.catalogTheirs(unmarked.dir);
+    const opened = await momentHeld(record, () => M.catalogTheirs(unmarked.dir));
+    const sent = await momentHeld(record, () => M.othersCatalogs(true));
+    const main = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
+    check(told === true && !!opened && opened.code === "EBUSY" && !!sent && sent.code === "EBUSY" && main.includes("theirs: () => othersCatalogs(true),"),
+      "hs29 while another account's record cannot be read, a catalog it may hold is neither opened nor sent for this one: " + [told, opened && opened.code, sent && sent.code].join(" "));
+
+    put(at("team-people.json"), { [T1]: { [P("a")]: { removed: 1 } } });
+    const given = M.teamPersons(T1, [], {});
+    const unheard = await momentHeld(at("team-people.json"), () => M.teamPersons(T1, [], {}));
+    check(Array.isArray(given) && !!unheard && unheard.code === "EBUSY",
+      "hs30 while the book of who was taken off cannot be read, the service is told no list of who may have a team's key: " + (unheard && unheard.code));
+
+    /* The acts themselves, the file held for as long as they run. */
+    const { makeKeyFile } = await import("../src/sign.mjs"), Replace = nodeRequire("../src/replace-keys.cjs");
+    const keyHere = Studio.defaultKeyFile(ud), keyNext = at(Replace.NEXT_DIR, path.basename(keyHere));
+    const oldKey = await makeKeyFile({ passphrase: "an old passphrase 1" }), newKey = await makeKeyFile({ passphrase: "a new passphrase 2" });
+    put(at("licence-service.json"), { by: "signin", provider: "microsoft", signinPerson: ID("a") });
+    put(keyHere, oldKey);
+    put(keyNext, newKey);
+    const wasKey = text(keyHere), over = await momentHeld(keyNext, () => M.replaceKey({ next: newKey.public }), Infinity);
+    const stood = text(keyHere) === wasKey && fs.existsSync(keyNext);
+    let taken = false;
+    try { await M.replaceKey({ next: newKey.public }); taken = JSON.parse(text(keyHere)).public === newKey.public && !fs.existsSync(keyNext); } catch { taken = false; }
+    check(!!over && stood && taken,
+      "hs31 while the new key cannot be read the signing key is not written over and the new one is kept; let go, it takes its place: "
+      + [!!over, stood, text(keyHere).length].join(" "));
+
+    const signed = at("licence-service.json"), mark = at(Kept.MOVE_MARK), refused = [];
+    /* The sign-out's own look at the state met held, and every later one answered: nothing further down is left to refuse for it. */
+    const lookHeld = async (act) => {
+      const real = fs.readFileSync;
+      fs.readFileSync = (p, ...a) => {
+        if (path.resolve(String(p)) === signed && /at readServiceState [^\n]*\n\s+at [^\n]*signOutHere /.test(new Error().stack)) {
+          throw Object.assign(new Error("EBUSY"), { code: "EBUSY", syscall: "open", path: signed });
+        }
+        return real(p, ...a);
+      };
+      try { await act(); return null; } catch (e) { return e; } finally { fs.readFileSync = real; }
+    };
+    for (const held of [signed, at("computer-key.json")]) {
+      put(signed, { by: "signin", provider: "microsoft", signinPerson: ID("a") });
+      fs.rmSync(at("signin-token.json"), { force: true });
+      fs.rmSync(mark, { force: true });
+      const was = text(signed);
+      const act = () => M.signOutHere();
+      const threw = held === signed ? await lookHeld(act) : await momentHeld(held, act, Infinity);
+      refused.push(!!threw && threw.code === "EBUSY" && text(signed) === was && !fs.existsSync(mark));
+    }
+    check(refused.join() === "true,true",
+      "hs32 while the sign-in or this computer's key cannot be read, signing out is refused and nothing is set aside: " + refused.join(" "));
+
+    /* A file denied for good, asked by a clock of this check's own. */
+    const WW = nodeRequire("../src/whole-write.cjs"), denied = at("denied");
+    let now = 1000, askings = 0;
+    const tries = (answers) => {
+      askings = 0;
+      try { WW.patiently(denied, () => { askings++; if (!answers) throw Object.assign(new Error("EACCES"), { code: "EACCES" }); }, () => now); } catch { /* refused */ }
+      return askings;
+    };
+    const took = [tries(false)];
+    now += 4999; took.push(tries(false));
+    now += 1; took.push(tries(false), tries(true), tries(false));
+    check(took.join() === "10,1,10,1,10",
+      "hs33 a file waited for once is asked once for the next five seconds, then waited for again, and one that answers is forgotten: " + took.join());
+  } finally {
+    lab.restore();
+    for (const k of Object.keys(system)) delete TEST_VAULT[k];
+  }
+}
+
 async function main(argv) {
   clearScratch(SCRATCH);
   const ud = path.join(SCRATCH, "userdata");
   const root = path.join(SCRATCH, "projects");
   fs.mkdirSync(ud, { recursive: true });
   fs.mkdirSync(root, { recursive: true });
+  /* --held runs the last section alone. */
+  const finish = () => {
+    process.stdout.write("\nsettings-prefs  " + asserted + " assertion(s), " + (skipped ? skipped + " skipped, " : "") + failed + " failure(s)\n");
+    if (!argv.includes("--keep")) dropScratch(SCRATCH, "settings-prefs");
+    process.exit(failed ? 1 : 0);
+  };
+  if (argv.includes("--held")) { await heldStores(); finish(); }
 
   /* ---- 1. EACH PREF SURVIVES A RESTART (shell studio:prefs handler & store) ---- */
   {
@@ -779,9 +1018,8 @@ async function main(argv) {
       "sp11 a rejected call for who may take a seat is said, and the choice shown is what the service holds: " + got.join(" "));
   }
 
-  process.stdout.write("\nsettings-prefs  " + asserted + " assertion(s), " + (skipped ? skipped + " skipped, " : "") + failed + " failure(s)\n");
-  if (!argv.includes("--keep")) dropScratch(SCRATCH, "settings-prefs");
-  process.exit(failed ? 1 : 0);
+  await heldStores();
+  finish();
 }
 
 main(process.argv.slice(2)).catch((e) => {

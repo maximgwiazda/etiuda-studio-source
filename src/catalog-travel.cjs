@@ -395,8 +395,10 @@ function createCatalogTravel(o) {
     const mark = typeof o.account === "function" ? String(o.account() || "") : "";
     if (!rt || !mark) return null;
     const seen = typeof o.seen === "function" ? o.seen() : [];
-    return { mark, pre: plain(state) && Array.isArray(state.pre) ? state.pre : [], others: Array.isArray(seen) && seen.some((m) => m !== mark),
-      theirs: typeof o.theirs === "function" ? o.theirs() : null };
+    /* Where a record of who else has been here cannot be read, another account is taken to have been, and nothing travels (`unsure`). */
+    let theirs = null, unsure = seen === null;
+    try { theirs = typeof o.theirs === "function" ? o.theirs() : null; } catch { unsure = true; }
+    return { mark, pre: plain(state) && Array.isArray(state.pre) ? state.pre : [], others: unsure || seen.some((m) => m !== mark), theirs, unsure };
   };
   /* Only the catalogs folder travels: a catalog pointed at outside it (often a share) is already where its people share it, so it is
      never marked, never uploaded and never written into by a landing. */
@@ -544,7 +546,7 @@ function createCatalogTravel(o) {
     const fresh = !Object.keys(state.ledger).length;
     if (fresh && !reached) return false;
     const who = whoOf(keys.rt, state);
-    if (!who) return false;
+    if (!who || who.unsure) return false;
     if (typeof o.see === "function") o.see(who.mark);
     let local = here(names, who);
     const t = theirsOf(io, keys, me);

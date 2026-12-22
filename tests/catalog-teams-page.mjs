@@ -22,6 +22,8 @@
  *         Publish names it beside the leader's own, and after the press it is one more row with its own outcome
  *   cp15  the leader of such a team reads the offer on the Overview and the Team page, says yes there, and stops the author with one press that names
  *         what goes back; an administrator stops the catalog on every team in Settings
+ *   cp16  that leader makes a copy of their own from the row, no catalog open, and it opens; the row then opens that copy; there is none to make
+ *         before a revision has come or once the offer is over, and the author and the leader are each told of it before they answer
  * CATALOG_TEAMS_SHOTS=<folder> writes the states, and adds no check.
  */
 import "./licensed-env.mjs";
@@ -96,6 +98,7 @@ async function open(w, o) {
     const find = (t) => w.projects[0].teams.concat(w.projects[0].others || []).find((x) => x.team === t);
     window.STUDIO = new Proxy({
       host: async () => ({ version: "0.1.0", lang, uiLang: lang, tabs: w.tabs ? { open: w.tabs.map((d) => ({ dir: d, name: "Harbour Lamps", rev: 1 })), on: "" } : undefined, theme: "light", signIn: ["microsoft"], tour: { offered: true, taken: true, at: 0 } }),
+      baseTake: async (team, catalog) => { window.CALLS.push(["baseTake", String(team), String(catalog)]); if (w.copyNo) return { error: w.copyNo }; w.projects.push(w.copy.row); return Object.assign({ error: null }, copy(w.copy.opened)); },
       projects: async () => ({ root: "C:/studio", projects: copy(w.projects), sample: "" }),
       open: async () => copy(w.opened), teams: async () => ({ teams: copy(w.teams) }), publishPlan: async () => copy(w.plan),
       licence: async () => ({ error: null, licence: { status: "active", org: "Harbour Ltd" }, by: "signin", provider: "microsoft", signIn: ["microsoft"], account: "iga@example.test", accountName: "Iga Northfield", holdsLicence: true }),
@@ -389,7 +392,7 @@ await leg("cp15", async () => {
     await press(p, '[data-act="offer-accept"]'); await waitFor(p, '[data-tm="author"]'); await settle(p);
     if (en) check(/Marta Quill offers Harbour team the catalog Tide tables\./.test(line) && count === "Team 1" && /This team already has the catalog Tide hours under the same id, and accepting replaces it\. Accept Decline/.test(asks) && JSON.stringify(await calls(p)).includes('["offerAnswer","' + OFFER + '","accept"]'), "cp15 the offer is read on the Overview and answered on the Team page", [line, asks]);
     await p.close();
-    for (const [name, l, how, re] of [["stop", led(), "back", /rev 5\. Stop puts rev 4 back on every computer of the team, under your signature\. Stop$/], ["ended", led({ ended: { at: 1, by: "author" } }), "back", /Marta Quill stopped sending this catalog\..*Put rev 4 back Keep rev 5$/],
+    for (const [name, l, how, re] of [["stop", led(), "back", /rev 5\. Stop puts rev 4 back on every computer of the team, under your signature\. Stop Take as a base$/], ["ended", led({ ended: { at: 1, by: "author" } }), "back", /Marta Quill stopped sending this catalog\..*Put rev 4 back Keep rev 5$/],
       ["stopping", led({ stopping: true, rev: 4, back: null }), "", /^Tide tables, written by Marta Quill Stopped on this computer\. It takes effect when Studio is next online, and rev 4 then stands on the team\.$/]]) {
       const q = await open(world([row(0)], 1, { offers: Object.assign({}, base, { led: l }), next: { offers: { led: [] } } }), { lang, overview: true });
       const over = await said(q, '[data-cv="team"] .tin');
@@ -409,6 +412,41 @@ await leg("cp15", async () => {
   }
 });
 
+await leg("cp16", async () => {
+  const COPY = "C:/studio/Tide tables 2", led = (more) => [Object.assign({ team: id(0), catalog: "tide-tables", offer: OFFER, name: "Tide tables", author: "Marta Quill", rev: 5, back: 4, ended: null }, more || {})];
+  const base = { heard: true, made: [], got: [], led: led(), teams: [{ team: OT, label: "Lighthouse team", leader: "Marta Quill" }] };
+  const row2 = Object.assign({}, world([row(0)], 1).projects[0], { dir: COPY, id: "own-copy", name: "Tide tables 2", rev: 0, edition: "", team: false, teams: [], folder: null, published: false, base: { from: "tide-tables", team: id(0), rev: 5 } });
+  const copyOf = { row: row2, opened: Object.assign({}, opened, { dir: COPY, name: "Tide tables 2", project: Object.assign({}, opened.project, { id: "own-copy", rev: 0, teams: [], folder: null, base: row2.base }) }) };
+  const at = async (offers, lang, more) => { const p = await open(world([row(0)], 1, Object.assign({ offers: Object.assign({}, base, offers), copy: copyOf }, more)), { lang, overview: true });
+    await press(p, '#rail [data-act="home"][data-v="team"]'); await waitFor(p, '[data-tm="author"], [data-tm="offer"]'); await settle(p); return p; };
+  const take = '[data-act="offer-base-take"]', some = [];
+  for (const lang of LANGS) {
+    const en = lang === "en", p = await at({}, lang);
+    await shoot(p, "copy-take-" + lang); some.push(...await cut(p));
+    const says = await said(p, '[data-tm="author"] .ct-foot');
+    await press(p, take); await p.waitForFunction(() => !document.querySelector('[data-tm="author"]'), { timeout: 8000 }).catch(() => {}); await settle(p);
+    const did = await calls(p), on = await p.evaluate(() => document.body.innerText.includes("Tide tables 2")), still = await p.$('[data-tm="author"]');
+    if (en) check(/^Stop Take as a base$/.test(says) && did.filter((c) => c[0] === "baseTake").length === 1 && JSON.stringify(did).includes('["baseTake","' + id(0) + '","tide-tables"]') && on && !still, "cp16 the row makes the leader's own copy and opens it", [says, did, on, !!still]);
+    await press(p, '[data-act="to-projects"]'); await settle(p); const go = await p.$('#rail [data-act="home"][data-v="overview"]'); if (go) await go.evaluate((x) => x.click()); await settle(p); await shoot(p, "copy-overview-" + lang);
+    const chips = await list(p, "#main .cc.out"); if (en) check(chips.includes("your own copy: Tide tables, written by Marta Quill"), "cp16 on the Overview the copy says what it was made from", chips);
+    await p.close();
+    const h = await at({}, lang, { projects: world([row(0)], 1).projects.concat([row2]) }); await shoot(h, "copy-held-" + lang); some.push(...await cut(h));
+    const held = await h.evaluate(() => { const b = document.querySelector('[data-tm="author"] [data-act="open"]'); return b ? [b.getAttribute("data-dir"), b.textContent] : null; });
+    if (en) check(!(await h.$(take)) && held && held[0] === COPY && held[1] === "Open Tide tables 2", "cp16 where the copy is made, the row opens it by its name", held);
+    await h.close();
+    if (en) {
+      const none = {};
+      for (const [name, l] of [["no revision yet", { rev: null, back: null }], ["the author stopped", { ended: { at: 1, by: "author" } }], ["stopped here", { stopping: true, rev: 4, back: null }]]) { const q = await at({ led: led(l) }, lang); if (await q.$(take)) none[name] = 1; await q.close(); }
+      check(!Object.keys(none).length, "cp16 there is no copy to make before a revision has come, nor once the offer is over", none);
+      const no = await at({}, lang, { copyNo: "That offer is no longer open. Nothing was changed." }); await press(no, take); await settle(no);
+      check(/That offer is no longer open\. Nothing was changed\./.test(await said(no, "body")) && !!(await no.$('[data-tm="author"]')), "cp16 a refusal is said where the leader pressed", (await said(no, "body")).slice(0, 300)); await no.close();
+    }
+    const g = await at({ led: [], got: [{ offer: OFFER, catalog: "tide-tables", name: "Tide tables", team: id(0), label: "Harbour team", leader: "Iga Northfield", author: "Marta Quill", via: "author", at: 1, accepted: 0, ended: 0, by: null }] }, lang);
+    await shoot(g, "copy-offer-" + lang); some.push(...await cut(g)); await g.close();
+  }
+  check(!some.length, "cp16 nothing is cut", some);
+});
+
 await leg("cp12", async () => {
   const day = (back) => new Date(Date.now() - back * 86400000).toISOString().slice(0, 10), days = { from: day(29), to: day(0) };
   const answer = (name, n) => ({ name, data: { format: 1, kind: "etiuda-desk-stats", desk: name, period: days, sync: day(0) + " 09:00", cards: [{ id: first, n, at: day(1) }], intents: [], misses: 1, langs: { en: n }, since: day(29), pairs: [], catalog: { id: CAT, rev: REV }, hash: "h" } });
@@ -424,7 +462,7 @@ await leg("cp12", async () => {
 
 await browser.close();
 if (errors.length) check(false, "the page threw nothing", errors.slice(0, 3)); else check(true, "the page threw nothing");
-const EXPECTED = 36;
+const EXPECTED = 42;
 if (!ONLY && asserted !== EXPECTED) { failed++; process.stderr.write("  FAIL expected " + EXPECTED + " checks and made " + asserted + "\n"); }
 process.stdout.write(asserted + " checks, " + failed + " failed\n");
 process.exitCode = failed ? 1 : 0;

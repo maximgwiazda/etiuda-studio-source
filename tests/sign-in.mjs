@@ -1602,7 +1602,7 @@ await leg("si29", async () => {
   const mainText = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8"), preload = fs.readFileSync(path.join(ROOT, "shell", "preload.js"), "utf8");
   const parts = {
     channelsGone: gone && !/seatName/.test(preload) && mainText.indexOf("lead-seat-names.json") < 0,
-    typedLocal: (mainText.match(/typedAt\(\)/g) || []).length === 4 && !/typed-addresses|lead-seat-names/.test(reqText),
+    typedLocal: (mainText.match(/typedAt\(\)/g) || []).length === 5 && !/typed-addresses|lead-seat-names/.test(reqText),
     pageSends: !s.calls.some((c) => c.indexOf("Jan") >= 0) && s.calls.indexOf("licenceSeats") >= 0,
   };
   check(Object.values(parts).every(Boolean),
@@ -8372,6 +8372,25 @@ await leg("si170", async () => {
   };
   check(Object.values(parts).every(Boolean), "si170 Replace the keys asks in a window that names the teams another computer leads, only where there are any, and sends nothing on Cancel; Account says it is under way,"
     + " stopped halfway with Sign in to finish, done, not replaced, done but for the copies policy keeps from here, and which teams keep their old key for as long as they do; English and Polish: " + Object.entries(parts).map(([k, v]) => k + "=" + v).join(" "));
+});
+
+/* ---- si-held, the list of people while the books it is filtered by cannot be read ------------------------------------------- */
+await leg("si171", async () => {
+  const thread = () => Promise.resolve({ team: { id: R_ID, epoch: 1, roster: [] } });
+  const P_GONE = "5c".repeat(32);
+  const routes = { "person/list": () => ({ ok: true, people: [{ person: P_GONE, name: "Piotr Zielinski", address: "piotr.zielinski@example.com", signedIn: true, team: R_ID }], asks: [], invites: [] }) };
+  const out = await shell1017({ thread, routes, root: ROOT }, async (sh) => {
+    fs.writeFileSync(sh.file("licence-service.json"), JSON.stringify({ by: "signin", provider: "microsoft", signinCode: CODE1 }));
+    fs.writeFileSync(sh.file("teams.json"), JSON.stringify({ format: 1, kind: "etiuda-studio-teams", teams: relayRow(R_ID) }) + "\n");
+    fs.writeFileSync(sh.file("team-people.json"), JSON.stringify({ [R_ID]: { [P_GONE]: { removed: 1 } } }));
+    const read = await sh.ask("studio:people-list", R_DIR);
+    const real = fs.readFileSync, at = path.resolve(sh.file("team-people.json"));
+    fs.readFileSync = (p, ...a) => { if (path.resolve(String(p)) === at) throw Object.assign(new Error("EBUSY"), { code: "EBUSY", syscall: "open", path: at }); return real(p, ...a); };
+    let held = "";
+    try { held = await refusedText(() => sh.ask("studio:people-list", R_DIR)); } finally { fs.readFileSync = real; }
+    return { read: !read.error && Array.isArray(read.people), held };
+  });
+  check(out.read && out.held !== "", "si171 while the book of who was taken off cannot be read, the list of people is not given, so the page keeps what it had: " + out.read + " " + out.held.slice(0, 80));
 });
 
 dropScratch(A5_SCRATCH, "sign-in");

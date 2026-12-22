@@ -347,7 +347,7 @@ function offSince(row, teamId, e, off) {
  *  Join the service has not confirmed at this look. A removed mark stays, so a removed person stays out. */
 function withoutJoins(all) {
   const book = plain(all) ? all : {};
-  const out = {};
+  const out = Object.assign({}, book); /* a copy, so a reading's mark of a book that could not be read goes with it */
   for (const id of Object.keys(book)) {
     if (!plain(book[id])) { out[id] = book[id]; continue; }
     const m = {};

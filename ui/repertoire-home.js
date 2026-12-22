@@ -337,12 +337,13 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
     const names = reachNames(p), short = reachShort(names).replace(/ (\+\d)/, "\u00a0$1");
     return '<span title="' + esc(names.join(", ")) + '">' + esc(names.length > 1 ? T("to {TEAMS}", { TEAMS: short }) : T("to {TEAM}", { TEAM: short })) + "</span>";
   }
-  /** A catalog taken as a base from the followed team: `f` that team where it is still followed, `orig` the edition of it received. */
+  /** A catalog taken as a base: `from` the accepted offer it was made from, while that stands; else `f` the followed team and `orig` its edition. */
   function ovCopyOf(p) {
     const b = p && p.base;
     if (!b) return null;
     const f = S.follow && S.follow.team === b.team ? S.follow : null;
-    return { f, orig: f ? (f.catalogs || []).find((c) => c && c.catalog === b.from) || null : null, lead: f ? String(f.leadName || "") : "" };
+    const from = ((S.offers && S.offers.led) || []).find((o) => o.team === b.team && o.catalog === b.from) || null;
+    return { f, from, orig: f ? (f.catalogs || []).find((c) => c && c.catalog === b.from) || null : null, lead: f ? String(f.leadName || "") : "" };
   }
   /** One catalog's chips: what it states, and its needs (amber), each a link to the place where it is done (handoff, section 4). */
   function ovChips(p, team, open) {
@@ -356,7 +357,7 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
     const cp = ovCopyOf(p);
     if (cp) {
       out.push({ ico: "duplicate", act: cp.f ? 'data-act="ov-follow"' : "", copy: 1, /* a copy of a team this Studio no longer follows is stated, not a link */
-        words: open && cp.orig && cp.orig.title && cp.lead ? T("your own catalog, a copy of {ORIGINAL} from {LEAD}'s team", { ORIGINAL: cp.orig.title, LEAD: cp.lead }) : T("your own copy") });
+        words: open && cp.orig && cp.orig.title && cp.lead ? T("your own catalog, a copy of {ORIGINAL} from {LEAD}'s team", { ORIGINAL: cp.orig.title, LEAD: cp.lead }) : T("your own copy") + (open && cp.from ? ": " + (cp.from.author ? T("{TITLE}, written by {PERSON}", { TITLE: cp.from.name || "", PERSON: cp.from.author }) : cp.from.name || "") : "") });
     }
     if (ovReviewFailed(p)) out.push({ ico: "review", words: T("Review: not counted"), act: 'data-act="ov-sec" data-v="proposals" data-dir="' + dir + '"', soft: 1 });
     else if (seen != null && seen > 0) out.push({ ico: "review", words: T("Review: {N}", { N: seen }), act: 'data-act="ov-sec" data-v="proposals" data-dir="' + dir + '"', look: 1 });
@@ -490,8 +491,7 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
             + '<span class="zin zdim">' + esc(desks) + "</span>";
         } else {
           line = T("Not copied here.");
-          lines = '<span class="zin zdim">' + esc(line) + "</span>"
-            + (s === "following" ? '<a class="zin zmk" data-act="ov-follow" tabindex="0">' + esc(T("Take it as a base in Settings, Teams and licence")) + '<i class="arr">' + I("forward") + "</i></a>" : "");
+          lines = '<span class="zin zdim">' + esc(line) + "</span>";
         }
         const say = T("{TITLE}, rev {N}, published {DATE}. {COPY_LINE}", { TITLE: title, N: c.rev, DATE: edDay(c.date || ""), COPY_LINE: line });
         return '<div class="zc" data-zone-catalog="' + esc(c.catalog) + '" role="group" aria-label="' + esc(say) + '"><span class="zt1">' + I("catalog") + "<b>" + esc(title) + '</b><span class="mono">'

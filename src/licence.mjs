@@ -89,6 +89,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { verifySignature, signDocument, delegationRules } from "./sign.mjs";
 import { createRequire } from "node:module";
+/* As the other reads ask again. A copy of this module alone, as legs plant one, reads once. */
+const { readOwn } = (() => { try { return createRequire(import.meta.url)("./whole-write.cjs"); } catch { return { readOwn: (at, enc) => fs.readFileSync(at, enc) }; } })();
 /* The sign-in lab (src/signin-lab.cjs). A copy of this module alone, as legs plant one, has no lab beside it, and reads as today. */
 const signinLab = (() => { try { return createRequire(import.meta.url)("./signin-lab.cjs"); } catch { return { lab: null }; } })();
 
@@ -335,9 +337,9 @@ function revokedCopyFor(licenceFile) { return path.join(path.dirname(path.resolv
 /** The list at `file` where the root `trusted` signed it, else null. */
 function readRevocations(file, trusted) {
   try {
-    const r = JSON.parse(fs.readFileSync(String(file), "utf8").replace(/^\uFEFF/, ""));
+    const r = JSON.parse(readOwn(String(file), "utf8").replace(/^\uFEFF/, ""));
     return revocationsHold(r, trusted) ? r : null;
-  } catch { return null; }
+  } catch { return null; } /* never a refusal on a list it cannot read */
 }
 /**
  * Whether `next` may replace `kept` (either may be null): {take, why}. It is taken only where the root signed it, and, where

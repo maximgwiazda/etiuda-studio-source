@@ -7,6 +7,7 @@
  * (or, of a "seat", when this Studio first found no seat free), `pass` the pass that did it, `seen` once the leader closed its notice. An order
  * marked quiet is never kept here, so nothing is ever said of it. Pure, but for reading the file. */
 import fs from "node:fs";
+import { unreadAs, readOwn } from "./whole-write.cjs";
 
 const ORDERS_FILE = "people-orders.json";
 /** How long a member's row on the Team page says what was done. */
@@ -14,7 +15,7 @@ const ROW_MS = 7 * 86400000;
 const plain = (v) => !!v && typeof v === "object" && !Array.isArray(v);
 
 function readBook(file) {
-  try { const b = JSON.parse(fs.readFileSync(file, "utf8")); return plain(b) ? b : {}; } catch { return {}; }
+  try { const b = JSON.parse(readOwn(file, "utf8")); return plain(b) ? b : {}; } catch (e) { return unreadAs({}, e); }
 }
 
 /* `out` ({team id: {person: entry}}) with the withdrawal from the licence owed for `person`, at any team, let go of: an administrator's order is the later
@@ -85,12 +86,12 @@ function noteNoSeat(book, o, now) {
 /** `book` after a read of the list naming the orders `ids`, `more` where it was cut short: one done here whose answer never came and which the list no
  *  longer names was taken; one that waited for a seat and is named no more was withdrawn; and what was said and stands no longer goes. */
 function noteList(book, ids, more, now) {
-  const on = new Set(ids), out = {};
+  const on = new Set(ids), out = Object.assign({}, book); /* a copy, so a reading's mark of a book that could not be read goes with it */
   for (const [id, e] of Object.entries(book)) {
-    if (!plain(e)) continue;
+    if (!plain(e)) { delete out[id]; continue; }
     const gone = !more && !on.has(id);
-    if (e.kind === "seat" && gone) continue;
-    if (e.seen === true && Number.isFinite(e.done) && now - e.done > ROW_MS && !(e.kind === "seat")) continue;
+    if (e.kind === "seat" && gone) { delete out[id]; continue; }
+    if (e.seen === true && Number.isFinite(e.done) && now - e.done > ROW_MS && !(e.kind === "seat")) { delete out[id]; continue; }
     out[id] = gone && !Number.isFinite(e.done) ? Object.assign({}, e, { done: now }) : e;
   }
   return out;

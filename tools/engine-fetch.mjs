@@ -37,7 +37,7 @@ import { shellSlicesFrom, SHELL_SLICES, installerHooksFrom, INSTALLER_HOOKS } fr
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
-const PUBLIC_REMOTE = "https://github.com/maximgwiazda/Etiuda.git";
+const PUBLIC_REMOTE = "https://github.com/maximgwiazda/etiuda-desk.git";
 
 class Refusal extends Error {
   constructor(code, line) { super(line); this.code = code; }

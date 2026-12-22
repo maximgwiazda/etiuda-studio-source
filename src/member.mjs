@@ -34,9 +34,10 @@ import { socketWatch } from "./socket-watch.mjs";
 import { relayKnown } from "./relay-known.mjs";
 
 const require = createRequire(import.meta.url);
-const { writeWhole } = require("./whole-write.cjs");
+const { writeWhole, refusedRead, readOwn } = require("./whole-write.cjs");
 
 const MEMBER_FILE = "member-key.json";
+const HELD_AGAIN_MS = 5000;
 const MEMBER_KIND = "etiuda-studio-member-key";
 const FOLLOW_DIR = "following";
 const TEAM_NAME = "etiuda-team.json";
@@ -74,15 +75,19 @@ function followMirror(teamsFile, team) {
 
 /* ---- the member key ----------------------------------------------------------------------------------------------- */
 
+/* The member key's document, null where there is none or it does not read; throws where the system will not let it be read, so no new key
+   is made over it. */
 function readMemberDoc(file) {
   let d = null;
-  try { d = JSON.parse(fs.readFileSync(file, "utf8").replace(/^\uFEFF/, "")); } catch { return null; }
+  try { d = JSON.parse(readOwn(file, "utf8").replace(/^\uFEFF/, "")); } catch (e) { if (refusedRead(e)) throw e; return null; }
   if (!d || d.kind !== MEMBER_KIND || !HEX64.test(String(d.key)) || !HEX64.test(String(d.box)) || typeof d.sign !== "string" || typeof d.boxSecret !== "string") return null;
   return d;
 }
+/* As readMemberDoc, for a reader that writes nothing: one it cannot read is none. */
+const memberDocOf = (file) => { try { return readMemberDoc(file); } catch { return null; } };
 /** The member key's public halves, {id, key, box}, without opening anything; null where there is none. */
 function memberPublic(file) {
-  const d = readMemberDoc(file);
+  const d = memberDocOf(file);
   return d ? { id: Engine.joinRules().branchIdOf(d.key), key: d.key, box: d.box } : null;
 }
 /* Whether the member key stands apart from this Studio's signing key, whose public half is `signingPublic`. */
@@ -94,7 +99,7 @@ function apartFrom(pub, signingPublic) {
 /** The member key opened by the vault: {id, key, box, privateKey, boxKey}, or null where there is none, it does not open, its
  *  halves do not match, or it is this Studio's signing key (`o.signingPublic`). */
 function openMember(file, vault, o) {
-  const d = readMemberDoc(file);
+  const d = memberDocOf(file);
   if (!d) return null;
   try {
     const privateKey = crypto.createPrivateKey({ key: Buffer.from(String(vault.open(Buffer.from(d.sign, "base64"))), "base64"), format: "der", type: "pkcs8" });
@@ -318,7 +323,7 @@ function startFollow(o) {
   const now = () => Store.followingOf(x.teamsFile, x.vault) || f;
   const keyFor = (epoch) => { const k = now().keys[String(epoch)]; return k ? Buffer.from(k) : null; };
   const pin = () => { const c = now(); return c.lead ? { keyId: c.lead.keyId, public: c.lead.public } : null; };
-  let last = f.state, answered = null, transport = null, stopped = false, switchWait = null, switching = false;
+  let last = f.state, answered = null, transport = null, stopped = false, switchWait = null, switching = false, again = null;
   const tell = (state) => { if (state && state !== last) { last = state; if (typeof x.onState === "function") x.onState(state); } };
   /* The lead's refusal is a state, not only an answer the channel remembered. The plant line is the whole decision. */
   function noteRefusal(a) {
@@ -355,7 +360,8 @@ function startFollow(o) {
     if (!known) return null;
     const C = Engine.relayRules().channel;
     const watch = socketWatch({ clock: x.clock });
-    const ch = C.createChannel({ rt: rec.relay.rt, url: rec.relay.url, mirror, stateFile: mirror + ".json", write: writeWhole,
+    let ch = null;
+    try { ch = C.createChannel({ rt: rec.relay.rt, url: rec.relay.url, mirror, stateFile: mirror + ".json", write: writeWhole,
       pin: () => ({ teamId: rec.team, rt: rec.relay.rt, lead: pin() }),
       me: () => ({ keyId: me.id, public: me.key, privateKey: me.privateKey, place: "desk:" + me.id, box: me.box }),
       agree: agreeOf(me.boxKey), /* plant:962s7b-agree */
@@ -364,6 +370,12 @@ function startFollow(o) {
       request: watch.request(x.request), connect: watch.connect(x.connect), say: x.say, clock: x.clock, watch: x.watch, pollMs: x.pollMs,
       /* A team whose licence follows Entra asks this Studio's session for its person's lead-seat certificate, named for the member key. */
       seat: x.seat, seatRenew: x.seatRenew, onSeat: x.onSeat ? (s) => x.onSeat(rec.team, s) : undefined }); /* plant:c1-member-seat */
+    } catch (e) {
+      /* The channel makes none while another program holds its record: asked again shortly. */
+      if (!e || !e.held) throw e;
+      armLater();
+      return null;
+    }
     ch.start();
     const settle = async (ms) => {
       let timer = null;
@@ -372,6 +384,16 @@ function startFollow(o) {
       try { await Promise.race([sent, late]); } finally { clearTimeout(timer); }
     };
     return { kind: "relay", rt: rec.relay.rt, run: ch, kick: () => ch.kick(), idle: () => ch.idle(), settle, stop: () => ch.stop(), notLive: watch.notLive };
+  }
+  function armLater() {
+    if (again) return;
+    again = setTimeout(() => {
+      again = null;
+      if (stopped || transport || switching) return;
+      transport = armRelay(now());
+      if (transport) transport.kick();
+    }, HELD_AGAIN_MS);
+    if (again.unref) again.unref();
   }
   /* After onChange returns. idle captures switchWait before its first await, so this job is the one it waits for.
      A missing relay transport is not armed. */
@@ -415,7 +437,7 @@ function startFollow(o) {
     get run() { return transport ? transport.run : null; },
     kick: () => { if (transport && !stopped) transport.kick(); },
     idle, settle: (ms) => (transport && transport.settle ? transport.settle(ms) : Promise.resolve(false)),
-    stop: async () => { stopped = true; if (transport) await transport.stop(); },
+    stop: async () => { stopped = true; clearTimeout(again); if (transport) await transport.stop(); },
     heed: heedNow, answer: () => answered,
     /* True while the relay's socket does not get through and the asking does (board 989). */
     notLive: () => !stopped && !!transport && typeof transport.notLive === "function" && transport.notLive(),

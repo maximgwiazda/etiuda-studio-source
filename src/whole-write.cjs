@@ -120,4 +120,42 @@ function writeWhole(at, text, o) {
 /* Read and written by the account that made it alone, where the system decides by the mode (Windows decides by the folder's access list). */
 const OWNER_ONLY = 0o600;
 
-module.exports = { writeWhole, renamePatiently, tempName, lockOf, TRIES, PAUSE_MS, BUSY, OWNER_ONLY, LOCK_WAIT_MS, LOCK_STALE_MS };
+/* A FILE THE SYSTEM WOULD NOT LET BE READ (held by another program, or no right to it) IS NOT ONE THAT IS MISSING OR DAMAGED, and what its
+   empty reading gave is never written over it. */
+const UNREAD = Symbol.for("etiuda.unread");
+const refusedRead = (e) => !!(e && e.code && e.code !== "ENOENT");
+/* A hold of a moment is waited out: a read refused as busy is asked again for about half a second before it is a refusal, which is then
+   marked `reading`, so it is said as a read. A path waited for in vain is then asked once for ASK_ONCE_MS, so one denied for good does
+   not hold up every read of it. */
+const READ_TRIES = 10, ASK_ONCE_MS = 5000;
+const inVain = new Map();
+function patiently(at, read, clock = Date.now) {
+  for (let i = 1; ; i++) {
+    try { const got = read(); inVain.delete(at); return got; }
+    catch (e) {
+      if (e && BUSY.indexOf(e.code) >= 0 && !(clock() < inVain.get(at))) {
+        if (i < READ_TRIES) { nap(PAUSE_MS); continue; }
+        inVain.set(at, clock() + ASK_ONCE_MS);
+      }
+      if (refusedRead(e)) { e.reading = true; e.path = e.path || at; }
+      throw e;
+    }
+  }
+}
+const readOwn = (at, enc) => patiently(at, () => fs.readFileSync(at, enc));
+/** The reading of a read that failed with `e`: `empty`, carrying the refusal where the system gave one, which Object.assign and a spread keep. */
+const unreadAs = (empty, e) => (refusedRead(e) ? Object.assign(empty, { [UNREAD]: e }) : empty);
+/** The refusal `reading` carries, or undefined. */
+const unreadOf = (reading) => (reading ? reading[UNREAD] : undefined);
+/** Before the store at `at` is written from `next`: throws the refusal `next` was read under, or the one `at` answers now. A file that
+ *  reads but does not parse is damaged, and is copied aside under another name before it is replaced. */
+function mayWrite(at, next) {
+  if (unreadOf(next)) throw unreadOf(next);
+  let text = "";
+  try { text = readOwn(at, "utf8"); } catch (e) { if (refusedRead(e)) throw e; return; }
+  if (!text.trim()) return;
+  try { JSON.parse(text.replace(/^\uFEFF/, "")); } catch { fs.copyFileSync(at, at + ".damaged-" + Date.now()); }
+}
+
+module.exports = { writeWhole, renamePatiently, tempName, lockOf, TRIES, PAUSE_MS, BUSY, OWNER_ONLY, LOCK_WAIT_MS, LOCK_STALE_MS,
+  refusedRead, unreadAs, unreadOf, mayWrite, patiently, readOwn, READ_TRIES };

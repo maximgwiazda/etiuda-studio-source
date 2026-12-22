@@ -3,7 +3,7 @@
    list of teams before the press and after it (the designer's values). One function of the names of ui/app.js it reads, as the
    other screens are; CT_ACTS joins the act table. */
 (window.STUDIO_SCREENS = window.STUDIO_SCREENS || {}).catalogTeams = function (core) {
-  const { $, API, I, S, T, chooseTeams, errOf, errText, esc, onScreen, openHomeTeam, paint, paintCover, paintMain, refreshHeld, samePath, signInBeside, teamDefaultName, teamName, tell } = core;
+  const { $, API, I, S, T, chooseTeams, errOf, errText, esc, heldBase, landOn, loadProjects, onScreen, openHomeTeam, paint, paintCover, paintMain, refreshHeld, samePath, signInBeside, teamDefaultName, teamName, tell } = core;
   const C = window.STUDIO_T.C;
 
   /* A line of names holds six and Show all; a team that has not got the revision always stands among them. */
@@ -96,7 +96,7 @@
     return "<h2>" + esc(a.offer ? T("Offer {CATALOG} to a team", { CATALOG: a.name || "" }) : T("Add {CATALOG} to a team", { CATALOG: a.name || "" })) + '</h2><div class="body"><div class="ct-pick" role="group" aria-label="' + esc(T("Teams")) + '">'
       + free.map((t) => '<label><input type="checkbox" data-act="team-add-tick" data-team="' + esc(t.id) + '"' + (a.picks.includes(t.id) ? " checked" : "") + (a.busy ? " disabled" : "") + "><span>" + esc(named(t)) + (t.other && t.leader ? '<small>' + esc(T("led by {PERSON}", { PERSON: t.leader })) + "</small>" : "") + "</span></label>").join("")
       + "</div>" + (own ? "<p>" + esc(a.rev ? T("Each team added is sent rev {N}.", { N: a.rev }) : T("Each team added receives the first revision when it is published.")) + "</p>" : "")
-      + (ask ? "<p>" + esc(T("A team led by somebody else receives the catalog once its team leader accepts.")) + "</p>" : "")
+      + (ask ? "<p>" + esc(T("A team led by somebody else receives the catalog once its team leader accepts.") + " " + T("After accepting, that leader can also make their own copy of the catalog.")) + "</p>" : "")
       + (S.err ? '<div class="kv" data-err><span class="n">' + esc(errText()) + signInBeside() + "</span></div>" : "")
       + '</div><div class="foot"><span class="spacer"></span><button class="btn" data-act="cover-close">' + esc(T("Cancel")) + "</button>"
       + '<button class="btn solid" id="teamAddGo" data-act="do-team-add"' + (a.picks.length && !a.busy ? "" : " disabled") + ">" + esc(T("Confirm")) + "</button></div>";
@@ -270,6 +270,15 @@
       S.cover = "team-add"; S.err = null; paintCover();
     },
     "author-stop": (el) => ctOfferGo(el, () => API.authorStop(el.getAttribute("data-team") || "", el.getAttribute("data-cat") || "", el.getAttribute("data-how") || "keep")),
+    "offer-base-take": async (el) => {
+      if (el.disabled) return;
+      el.disabled = true; el.setAttribute("aria-busy", "true"); S.err = null;
+      let r = null;
+      try { r = await API.baseTake(el.getAttribute("data-team") || "", el.getAttribute("data-cat") || ""); } catch { r = null; }
+      if (!r || r.error) { S.err = errOf(r); tell(errText()); await offersRead(); if (!S.cover) paint(); return; }
+      await loadProjects();
+      landOn(r);
+    },
     "offer-see": async (el) => {
       const i = (S.teams || []).findIndex((t) => t && t.id === el.getAttribute("data-team"));
       if (i < 0) return;
@@ -315,11 +324,17 @@
       : by === "role" ? T("{PERSON} is no longer a team leader, so can no longer publish this catalog.", { PERSON })
       : T("{PERSON} can no longer publish this catalog: their signing key is no longer in use, or their place on the licence has ended.", { PERSON });
   }
+  /** The press that makes a catalog of this leader's own from the revision the team has, or, once made, opens it by its name. */
+  function ctCopyBtn(o) {
+    const held = heldBase(o.catalog, o.team);
+    if (held) return '<button class="btn sm" data-act="open" data-dir="' + esc(held.dir) + '">' + esc(T("Open {TAB}", { TAB: held.name || held.dir })) + "</button>";
+    return o.rev == null ? "" : '<button class="btn sm" data-act="offer-base-take" data-team="' + esc(o.team) + '" data-cat="' + esc(o.catalog) + '">' + I("add") + esc(T("Take as a base")) + "</button>";
+  }
   /** The Team page's rows about them: what is offered, then what others write here, each with its one press and what that press does. */
   function ctAuthorRows(team) {
     const btn = (act, words, data) => '<button class="btn sm" data-act="' + act + '"' + data + ">" + esc(words) + "</button>";
     const asked = ctAsked(team).map((o) => { const d = ' data-offer="' + esc(o.offer) + '"'; return { key: "offer", say: esc(o.author ? T("{PERSON} offers this team the catalog {TITLE}.", { PERSON: o.author, TITLE: o.name || "" }) : T("This team is offered the catalog {TITLE}.", { TITLE: o.name || "" })),
-      beside: '<p class="tm-dim">' + esc(T("Once accepted, every revision the author publishes reaches this team. The author sees which revision the team has, and nothing of its people.")) + (o.replaces ? " " + esc(T("This team already has the catalog {TITLE} under the same id, and accepting replaces it.", { TITLE: o.replaces })) : "") + "</p>"
+      beside: '<p class="tm-dim">' + esc(T("Once accepted, every revision the author publishes reaches this team. The author sees which revision the team has, and nothing of its people.") + " " + T("After accepting, you can also make your own copy of the catalog.")) + (o.replaces ? " " + esc(T("This team already has the catalog {TITLE} under the same id, and accepting replaces it.", { TITLE: o.replaces })) : "") + "</p>"
         + '<div class="ct-foot">' + btn("offer-accept", T("Accept"), d) + btn("offer-decline", T("Decline"), d) + "</div>" }; });
     const led = ctLed(team).map((o) => {
       const d = (how) => ' data-team="' + esc(team) + '" data-cat="' + esc(o.catalog) + '" data-how="' + how + '"', back = o.back != null, N = o.rev;
@@ -327,7 +342,7 @@
       if (o.stopping) return { key: "author", say: esc(T("{TITLE}, written by {PERSON}", { TITLE: o.name || "", PERSON: o.author || "" })), beside: '<p class="tm-dim">'
         + esc(N == null ? T("Stopped on this computer. It takes effect when Studio is next online.") : T("Stopped on this computer. It takes effect when Studio is next online, and rev {N} then stands on the team.", { N })) + "</p>" };
       if (!o.ended) return { key: "author", say: esc(say), beside: '<p class="tm-dim">' + esc(back ? T("Stop puts rev {N} back on every computer of the team, under your signature.", { N: o.back })
-        : N == null ? T("Stop ends it before anything is sent.") : T("Stop keeps rev {N} on the team, under your signature.", { N })) + '</p><div class="ct-foot">' + btn("author-stop", T("Stop"), d(back ? "back" : "keep")) + "</div>" };
+        : N == null ? T("Stop ends it before anything is sent.") : T("Stop keeps rev {N} on the team, under your signature.", { N })) + '</p><div class="ct-foot">' + btn("author-stop", T("Stop"), d(back ? "back" : "keep")) + ctCopyBtn(o) + "</div>" };
       return { key: "author", look: true, say: esc(ctStoodSaid(o)), beside: '<p class="tm-dim">' + esc(say) + '</p><div class="ct-foot">' + (back ? btn("author-stop", T("Put rev {N} back", { N: o.back }), d("back")) : "")
         + (o.keep !== false || !back ? btn("author-stop", N == null ? T("Close") : T("Keep rev {N}", { N }), d("keep")) : "") + "</div>" };
     });

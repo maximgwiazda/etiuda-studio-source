@@ -5,8 +5,8 @@
  * overflows every recursive reader after the parse. Both are refused here, by a walk that keeps
  * its own stack, so the check cannot itself overflow on the file it is judging.
  */
-import fs from "node:fs";
 import { refuse } from "./refusal.mjs";
+import { readOwn } from "./whole-write.cjs";
 
 const HOSTILE = new Set(["__proto__", "constructor", "prototype"]);
 const MAX_DEPTH = 64;
@@ -49,7 +49,7 @@ function parsePlain(text) {
  * and four the writer. The reader drops a leading byte order mark, which a file saved by a Windows
  * editor may carry; `plain` reads it through parsePlain, which a file a desk or a share wrote must be. */
 function readJson(p, opts) {
-  const text = fs.readFileSync(p, "utf8").replace(/^\uFEFF/, "");
+  const text = readOwn(p, "utf8").replace(/^\uFEFF/, "");
   return opts && opts.plain ? parsePlain(text) : JSON.parse(text);
 }
 /** The text a JSON file is written as here: one space of indent and a final newline. */

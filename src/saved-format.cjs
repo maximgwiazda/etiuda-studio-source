@@ -11,6 +11,7 @@
  * CommonJS, so the shell requires it and src/team-store.mjs imports it. */
 const fs = require("node:fs");
 const path = require("node:path");
+const { refusedRead, unreadAs, unreadOf, readOwn } = require("./whole-write.cjs");
 
 const SAVED_FORMAT = 1;
 const VERSION_RE = /^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.+-]{1,40})?$/;
@@ -38,17 +39,12 @@ function stamped(doc, version) {
   return Object.assign({}, doc, { format: SAVED_FORMAT, writtenBy: String(version == null ? studioVersion() : version) });
 }
 
-/* A file the system would not let be read (held, or no right to it) is not one that is missing or damaged. Its empty reading carries
- * the refusal, which a copy keeps, so nothing built on that reading is ever written. */
-const UNREAD = Symbol("unread");
-const refused = (e) => !!(e && e.code && e.code !== "ENOENT");
-
 /** studio.json as read: {doc, newer, unread}. A newer file reads as {} with `newer` saying why; one that stands there and does not read,
  *  held or not parsing, reads as {} with `unread`. */
 function readSaved(file) {
   let doc;
-  try { doc = JSON.parse(fs.readFileSync(file, "utf8").replace(/^﻿/, "")); }
-  catch (e) { return { doc: refused(e) ? { [UNREAD]: e } : {}, newer: null, unread: !(e && e.code === "ENOENT") }; }
+  try { doc = JSON.parse(readOwn(file, "utf8").replace(/^﻿/, "")); }
+  catch (e) { return { doc: unreadAs({}, e), newer: null, unread: !(e && e.code === "ENOENT") }; }
   const newer = savedNewer(doc);
   if (newer) return { doc: {}, newer }; /* plant:u2-store-read */
   return { doc: doc && typeof doc === "object" && !Array.isArray(doc) ? doc : {}, newer: null };
@@ -65,9 +61,9 @@ function readWhole(file) {
 /** Writes `next` to `file` with `write(file, text)`, stamped; false, and nothing written, where the file there now was
  *  written by a newer Studio. A file the system would not let be read, now or when `next` was read, throws the system's error. */
 function writeSaved(file, next, write, version) {
-  if (next && next[UNREAD]) throw next[UNREAD];
+  if (unreadOf(next)) throw unreadOf(next);
   let onDisk = null;
-  try { onDisk = JSON.parse(fs.readFileSync(file, "utf8").replace(/^﻿/, "")); } catch (e) { if (refused(e)) throw e; }
+  try { onDisk = JSON.parse(readOwn(file, "utf8").replace(/^﻿/, "")); } catch (e) { if (refusedRead(e)) throw e; }
   if (savedNewer(onDisk)) return false; /* plant:u2-store-write */
   write(file, JSON.stringify(stamped(next, version), null, 1) + "\n");
   return true;

@@ -11,6 +11,7 @@
 "use strict";
 const fs = require("node:fs");
 const path = require("node:path");
+const { refusedRead, readOwn } = require("./whole-write.cjs");
 
 const OWNER_NAME = "work-owner.json", KEPT_DIR = "kept-work", MOVE_MARK = ".work-pending", FIELDS_NAME = "studio-fields.json", LAST_NAME = "last-account";
 /* Work that stood here with no account recorded, met by an account whose own work waits here. */
@@ -22,12 +23,19 @@ const person = (v) => (PERSON_RE.test(String(v || "")) ? String(v) : "");
 const blank = (v) => v === undefined || v === null || (Array.isArray(v) ? !v.length : plain(v) && Array.isArray(v.open) && !v.open.length);
 const folderName = (v) => (v === UNOWNED ? UNOWNED : person(v));
 
-const readJson = (at) => { try { const d = JSON.parse(fs.readFileSync(at, "utf8")); return plain(d) ? d : null; } catch { return null; } };
-/** The account the work in `ud` belongs to, {person}, or null where none is recorded. */
-function ownerOf(ud) {
-  const d = readJson(path.join(ud, OWNER_NAME)), who = d ? person(d.person) : "";
+/* The object `at` holds, null where there is none or it does not read; throws where the system will not let it be read, so nothing is
+   written over it. */
+function heldJson(at) {
+  try { const d = JSON.parse(readOwn(at, "utf8")); return plain(d) ? d : null; } catch (e) { if (refusedRead(e)) throw e; return null; }
+}
+const readJson = (at) => { try { return heldJson(at); } catch { return null; } };
+/** As ownerOf, but throwing where the record cannot be read. */
+function ownerNow(ud) {
+  const d = heldJson(path.join(ud, OWNER_NAME)), who = d ? person(d.person) : "";
   return who ? { person: who } : null;
 }
+/** The account the work in `ud` belongs to, {person}, or null where none is recorded or the record does not read. */
+function ownerOf(ud) { try { return ownerNow(ud); } catch { return null; } }
 const ownerText = (who) => JSON.stringify({ person: who });
 const keptAt = (ud, who) => { const n = folderName(who); return n ? path.join(ud, KEPT_DIR, n) : ""; };
 /** The account whose work was set aside last, whose key a sign-in starts under; "" where none. */
@@ -60,12 +68,13 @@ function workMover(o) {
     const dir = keptAt(ud, who), done = [];
     if (!dir) return true;
     const names = list(ud).filter(isWork);
-    /* A settings file that does not read stops the move with nothing moved: its rows would be left for the next account. */
-    let doc;
-    try { doc = o.read(); } catch { return false; }
+    /* A settings file that does not read stops the move with nothing moved: its rows would be left for the next account. So does an
+       owner's record or waiting rows that cannot be read, which would be written over. */
+    let doc, owned, waiting;
+    try { doc = o.read(); owned = ownerNow(ud); waiting = heldJson(path.join(dir, FIELDS_NAME)); } catch { return false; }
     const fields = {};
     if (doc) for (const k of o.fields) if (!blank(doc[k])) fields[k] = doc[k];
-    if (!ownerOf(ud)) {
+    if (!owned) {
       if (!names.length && !Object.keys(fields).length) return true;
       put(path.join(ud, OWNER_NAME), ownerText(who));
     }
@@ -73,7 +82,7 @@ function workMover(o) {
     try {
       fs.mkdirSync(dir, { recursive: true });
       /* The rows of studio.json copied first and taken out of it before the owner's record goes: while that stands here, the next start goes on. */
-      if (Object.keys(fields).length) put(path.join(dir, FIELDS_NAME), JSON.stringify(Object.assign({}, readJson(path.join(dir, FIELDS_NAME)), fields)));
+      if (Object.keys(fields).length) put(path.join(dir, FIELDS_NAME), JSON.stringify(Object.assign({}, waiting, fields)));
       for (const n of names.concat([OWNER_NAME])) {
         if (n === OWNER_NAME && Object.keys(fields).length) { /* plant:kw-fields-first */
           const next = Object.assign({}, doc);
@@ -117,7 +126,9 @@ function workMover(o) {
   function settle() {
     const at = path.join(ud, MOVE_MARK);
     if (!fs.existsSync(at)) { const own = ownerOf(ud); if (own) bring(own.person); return false; }
-    const m = readJson(at) || {}, from = folderName(m.away), to = person(m.to), own = ownerOf(ud);
+    let asked;
+    try { asked = heldJson(at); } catch { return false; } /* asked again at the next start */
+    const m = asked || {}, from = folderName(m.away), to = person(m.to), own = ownerOf(ud);
     /* `to`'s work already here is a stop part way through bringing it: there is nothing more to set aside. */
     if (from && from !== to && !(to && own && own.person === to) && !away(from)) { try { fs.unlinkSync(at); } catch { /* asked again at the next start */ } return false; } /* plant:kw-away */
     if (to && !bring(to)) return false;
@@ -140,4 +151,4 @@ function moveAtNextStart(ud, from, to) {
  *  next start would make the move. */
 function moveDropped(ud) { try { fs.unlinkSync(path.join(ud, MOVE_MARK)); } catch (e) { if (!e || e.code !== "ENOENT") throw e; } }
 
-module.exports = { moveDropped, OWNER_NAME, KEPT_DIR, MOVE_MARK, FIELDS_NAME, LAST_NAME, UNOWNED, ownerOf, ownerText, keptAt, lastOf, workMover, moveAtNextStart };
+module.exports = { moveDropped, OWNER_NAME, KEPT_DIR, MOVE_MARK, FIELDS_NAME, LAST_NAME, UNOWNED, ownerOf, ownerNow, ownerText, keptAt, lastOf, workMover, moveAtNextStart };

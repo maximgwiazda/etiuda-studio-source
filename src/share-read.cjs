@@ -9,6 +9,7 @@
  * architect's edit of 931, 2026-11-11).
  */
 const fs = require("node:fs");
+const { patiently } = require("./whole-write.cjs");
 
 const TEAM_READ_MAX = 1024 * 1024;
 
@@ -20,7 +21,7 @@ function refusal(message, code) {
 
 function readWithin(file, cap) {
   const limit = cap == null ? TEAM_READ_MAX : cap;
-  const fd = fs.openSync(file, "r");
+  const fd = patiently(file, () => fs.openSync(file, "r"));
   try {
     const st = fs.fstatSync(fd);
     if (!st.isFile()) throw refusal("not a file", "EISDIR");

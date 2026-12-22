@@ -389,7 +389,7 @@ async function main() {
       const control = await boot(browser, 1440, 900, zoneCase(null));
       const c = await zoneRead(control);
       await control.close();
-      check(r.zone && r.heading === 2 && r.beside && r.tied === 0 && r.wires === 1 && r.order.join() === "qa-handbook,escalation" && r.make === 1
+      check(r.zone && r.heading === 2 && r.beside && r.tied === 0 && r.wires === 1 && r.order.join() === "qa-handbook,escalation" && r.make === 0
         && r.chips.indexOf("your own catalog, a copy of QA handbook from Halina's team") >= 0
         && r.head === c.head && !c.zone && c.heading === 0,
         "oc6 a followed team stands in a zone of its own beside the canvas, tied to nothing, its cards in order, and the catalog taken as a base says whose copy it is on its own card and is no need of its own; with no team followed there is no zone", { r, c });

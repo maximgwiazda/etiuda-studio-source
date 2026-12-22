@@ -17,7 +17,7 @@ import { createRequire } from "node:module";
 import * as Engine from "./engine.mjs";
 import { signCatalog, signatureHolds, keyIdFor } from "./sign.mjs";
 
-const { writeWhole } = createRequire(import.meta.url)("./whole-write.cjs");
+const { writeWhole, refusedRead, patiently, readOwn } = createRequire(import.meta.url)("./whole-write.cjs");
 const TEAM_RE = /^t-[0-9a-f]{16}$/, CATALOG_RE = /^[a-z0-9][a-z0-9-]{2,63}$/, ID_RE = /^[0-9a-f]{32}$/, HEX64 = /^[0-9a-f]{64}$/;
 const KEPT_MOST = 4;
 const blob = () => Engine.relayRules().blob;
@@ -37,9 +37,11 @@ const bookAt = (teamsFile, team, catalog) => {
   if (!CATALOG_RE.test(String(catalog))) throw new Error("a catalog is named by its id");
   return path.join(booksAt(teamsFile, team), String(catalog) + ".json");
 };
+/* One catalog's record, null where there is none or it does not read; throws where the system will not let it be read, so nothing is written
+   over what it kept. */
 function readBook(teamsFile, team, catalog) {
   let b = null;
-  try { b = parsed(fs.readFileSync(bookAt(teamsFile, team, catalog), "utf8")); } catch { b = null; }
+  try { b = parsed(readOwn(bookAt(teamsFile, team, catalog), "utf8")); } catch (e) { if (refusedRead(e)) throw e; b = null; }
   return b && b.catalog === catalog ? Object.assign(b, { kept: Array.isArray(b.kept) ? b.kept : [] }) : null;
 }
 function writeBook(teamsFile, team, book) {
@@ -49,11 +51,16 @@ function writeBook(teamsFile, team, book) {
   return book;
 }
 function dropBook(teamsFile, team, catalog) { fs.rmSync(bookAt(teamsFile, team, catalog), { force: true }); }
-/** Every catalog somebody else writes, or wrote, on the team, as this computer keeps it. */
-function booksOf(teamsFile, team) {
+/** Every catalog somebody else writes, or wrote, on the team, as this computer keeps it. Throws where the folder or a record cannot be
+ *  read: a list short of one would have the page and the server's pass take it as not there. `passing`, for what is only shown: a record
+ *  that cannot be read is left out. */
+function booksOf(teamsFile, team, passing) {
   let names = [];
-  try { names = fs.readdirSync(booksAt(teamsFile, team)); } catch { return []; }
-  return names.filter((n) => /\.json$/.test(n) && CATALOG_RE.test(n.slice(0, -5))).sort().map((n) => readBook(teamsFile, team, n.slice(0, -5))).filter(Boolean);
+  const at = booksAt(teamsFile, team);
+  try { names = patiently(at, () => fs.readdirSync(at)); } catch (e) { if (refusedRead(e)) throw e; return []; }
+  return names.filter((n) => /\.json$/.test(n) && CATALOG_RE.test(n.slice(0, -5))).sort().map((n) => {
+    try { return readBook(teamsFile, team, n.slice(0, -5)); } catch (e) { if (passing && refusedRead(e)) return null; throw e; }
+  }).filter(Boolean);
 }
 /** The leader's own highest of the revisions kept: a desk takes nothing under the leader's name below a number it has had under it. */
 const highestOwn = (kept) => kept.filter((k) => k.lead).sort((a, b) => b.rev - a.rev)[0] || null;
@@ -89,16 +96,18 @@ function openedText(raw, keys) {
   if (!key) return "";
   try { const t = S.openSealed(key, doc); return typeof t === "string" ? t : ""; } catch { return ""; }
 }
-/** The catalog's file in the team's folder, {name, raw, text, doc}, under whatever name it has, or null. */
-function standing(folder, catalog, keys) {
-  let names = [];
-  try { names = fs.readdirSync(folder).filter((n) => /\.ec$/i.test(n)); } catch { return null; }
+/** The catalog's file in the team's folder, {name, raw, text, doc}, under whatever name it has, or null. `strict` throws the refusal of a read
+ *  where the catalog is in none of the files that could be read. */
+function standing(folder, catalog, keys, strict) {
+  let names = [], held = null;
+  try { names = patiently(folder, () => fs.readdirSync(folder)).filter((n) => /\.ec$/i.test(n)); } catch (e) { if (strict && refusedRead(e)) throw e; return null; }
   for (const name of names) {
     let raw = "";
-    try { raw = fs.readFileSync(path.join(folder, name), "utf8"); } catch { continue; }
+    try { raw = readOwn(path.join(folder, name), "utf8"); } catch (e) { if (refusedRead(e)) held = e; continue; }
     const text = openedText(raw, keys), doc = text ? parsed(text) : null;
     if (doc && doc.id === catalog) return { name, raw, text, doc };
   }
+  if (strict && held) throw held; /* plant:au-standing-held */
   return null;
 }
 /** What a stop has to choose from: {now, back, keep}, `now` the revision the team has and `back` the one kept before it, each {rev, edition}, or null;
@@ -108,6 +117,24 @@ function choices(book, here) {
   const earlier = at < 0 ? book.kept : book.kept.slice(0, at), last = earlier[earlier.length - 1] || null, own = highestOwn(book.kept), rev = here ? Number(here.doc.rev) || 0 : 0;
   const before = own && (!last || last.rev < own.rev) ? own : last, back = before && before.sig !== sig ? before : null; /* plant:au-back-own */
   return { now: here ? { rev, edition: String(here.doc.date || ""), sig } : null, back: back ? { rev: back.rev, edition: back.edition, sig: back.sig } : null, keep: !own || rev >= own.rev }; /* plant:au-keep-low */
+}
+/**
+ * What a catalog of the leader's own may be made from: {ok: true, catalog, team, rev, name, text}, the revision of `catalog` that stands on the team;
+ * or {ok: false, why}: "offer" where no accepted offer stands, "unread" where no revision opens, "signed" where neither the author's key nor the
+ * leader's own signed it (an author offering again under a new key, before publishing under it). A file another program holds throws.
+ * `team` is the verified team file, null where it does not read; `o` {rt, folder, keys, offers as permissionsNow takes them, own: the leader's public key}.
+ */
+function copyable(teamsFile, team, catalog, o) {
+  if (!team) return { ok: false, why: "unread" };
+  const book = readBook(teamsFile, team.id, catalog), said = book && o.offers ? o.offers.find((x) => x.offer === book.offer) : null;
+  const row = book ? blob().authorsOf(team, o.rt).find((r) => r.catalog === catalog && r.id === book.offer) : null;
+  /* A leader's own new key leaves the permission behind until the next sync signs it again (keepAsks). */
+  const asked = book && book.ask && said && said.accepted && said.key === book.ask.key ? said.key : "", author = row ? row.public : asked;
+  if (!author || book.done || book.ended || (said && (said.ended || !said.accepted))) return { ok: false, why: "offer" }; /* plant:au-copy-over */
+  const here = standing(o.folder, catalog, o.keys, true), rev = here ? here.doc.rev : 0;
+  if (!Number.isSafeInteger(rev) || rev < 1) return { ok: false, why: "unread" };
+  if (![author, o.own].some((k) => signatureHolds(here.doc, k))) return { ok: false, why: "signed" }; /* plant:au-copy-signed */
+  return { ok: true, catalog, team: team.id, rev, name: String(book.name || here.doc.name || ""), text: here.text };
 }
 
 /* ---- the permission ---------------------------------------------------------------------------------------------------- */
@@ -223,4 +250,4 @@ async function sendAuthored(o) {
   return { ok: false, why: "refused" };
 }
 
-export { authorFile, readBook, writeBook, dropBook, booksOf, keepRevision, keepAsks, openedText, standing, choices, permission, permissionsNow, signedByLead, authorHello, rowFor, sendAuthored };
+export { authorFile, readBook, writeBook, dropBook, booksOf, keepRevision, keepAsks, openedText, standing, choices, copyable, permission, permissionsNow, signedByLead, authorHello, rowFor, sendAuthored };

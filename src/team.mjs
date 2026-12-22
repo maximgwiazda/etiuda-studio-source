@@ -32,7 +32,7 @@ import crypto from "node:crypto";
 import * as Engine from "./engine.mjs";
 import { readKeyFile, unlockKey, signDocument, wrapKey, recoverySecret, ensureLeadBox, statsBoxOf, KDF, CIPHER } from "./sign.mjs";
 import { RING_KIND, RING_FORMAT } from "./ring.mjs";
-import { writeWhole } from "./whole-write.cjs";
+import { writeWhole, unreadAs, unreadOf, mayWrite, readOwn } from "./whole-write.cjs";
 import { readWithin, TEAM_READ_MAX } from "./share-read.cjs";
 import { jsonText as json } from "./plain-json.mjs";
 import { hintOf } from "./desk-seat.mjs";
@@ -124,18 +124,21 @@ function revOf(team) {
 /** Where the floors for the teams led under the key file `keyFile` are kept. */
 function revsFile(keyFile) { return path.join(path.dirname(path.resolve(String(keyFile || ""))), REVS_FILE); }
 
-/* A floor file that is not there or will not read floors nothing. */
+/* A floor file that is not there or will not read floors nothing; one the system would not let be read carries that. */
 function readRevs(keyFile) {
   try {
-    const d = JSON.parse(fs.readFileSync(revsFile(keyFile), "utf8").replace(/^\uFEFF/, ""));
+    const d = JSON.parse(readOwn(revsFile(keyFile), "utf8").replace(/^\uFEFF/, ""));
     if (d && d.kind === REVS_KIND && own(d, "teams") && typeof d.teams === "object" && !Array.isArray(d.teams)) return d;
-  } catch { /* none yet */ }
+  } catch (e) { return unreadAs({ format: 1, kind: REVS_KIND, teams: {} }, e); }
   return { format: 1, kind: REVS_KIND, teams: {} };
 }
 
 /** The floor kept for team `team`: {epoch, rev}, or null. */
-function revFloor(keyFile, team, lead) {
-  const teams = readRevs(keyFile).teams, byKey = own(teams, String(team)) ? teams[String(team)] : null;
+function revFloor(keyFile, team) { return floorIn(readRevs(keyFile), team); }
+/* As revFloor, of the floors `d` already read, so that what is raised or lowered is what will be written. */
+function floorIn(d, team) {
+  if (unreadOf(d)) throw unreadOf(d); /* a floor that cannot be read is not no floor: nothing is taken as current by it */
+  const teams = d.teams, byKey = own(teams, String(team)) ? teams[String(team)] : null;
   if (!byKey) return null;
   let teamFloor = null;
   if (Number.isInteger(byKey.epoch) && byKey.epoch >= 1 && Number.isSafeInteger(byKey.rev) && byKey.rev >= 0) {
@@ -158,12 +161,13 @@ function revFloor(keyFile, team, lead) {
    with no rev raises the floor to that epoch at rev 0 and never deletes it, so the older epoch's file put back is still below
    it (board 931). Where no floor is kept, a floor of 0 refuses nothing and is not kept. */
 function raiseRevFloor(keyFile, team) {
-  const rev = revOf(team), had = revFloor(keyFile, team.id);
+  const rev = revOf(team), d = readRevs(keyFile), had = floorIn(d, team.id);
   if (rev === null || (!had && !rev) || (had && (team.epoch < had.epoch || (team.epoch === had.epoch && rev <= had.rev)))) return;
-  const d = readRevs(keyFile), byKey = own(d.teams, team.id) && typeof d.teams[team.id] === "object" ? d.teams[team.id] : {};
+  const byKey = own(d.teams, team.id) && typeof d.teams[team.id] === "object" ? d.teams[team.id] : {};
   const lead = team.lead && team.lead.public ? String(team.lead.public) : "";
   byKey.epoch = team.epoch; byKey.rev = rev; if (lead) byKey[lead] = { epoch: team.epoch, rev }; /* plant:tr2j */
   d.teams[team.id] = byKey;
+  mayWrite(revsFile(keyFile), d);
   writeWhole(revsFile(keyFile), JSON.stringify(d, null, 1) + "\n");
 }
 
@@ -175,13 +179,14 @@ async function forkRevFloor(keyFile, team) {
   const key = readKeyFile(keyFile), T = Engine.teamRules();
   if (!key || !team || !team.lead || team.lead.keyId !== key.keyId || team.lead.public !== key.public) return false;
   if (await T.v2TeamSigState(team) !== T.states.valid) return false;
-  const rev = revOf(team), had = revFloor(keyFile, team.id);
+  const rev = revOf(team), d = readRevs(keyFile), had = floorIn(d, team.id);
   if (rev === null || !had || team.epoch > had.epoch || (team.epoch === had.epoch && rev >= had.rev)) return false;
-  const d = readRevs(keyFile), was = own(d.teams, team.id) && typeof d.teams[team.id] === "object" ? d.teams[team.id] : {};
+  const was = own(d.teams, team.id) && typeof d.teams[team.id] === "object" ? d.teams[team.id] : {};
   const lead = team.lead && team.lead.public ? String(team.lead.public) : "";
   const next = { epoch: team.epoch, rev, aside: (Array.isArray(was.aside) ? was.aside : []).concat([{ epoch: had.epoch, rev: had.rev }]) };
   if (lead) next[lead] = { epoch: team.epoch, rev };
   d.teams[team.id] = next;
+  mayWrite(revsFile(keyFile), d);
   writeWhole(revsFile(keyFile), JSON.stringify(d, null, 1) + "\n");
   return true;
 }

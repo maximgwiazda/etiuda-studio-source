@@ -20,7 +20,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
-import { writeWhole } from "./whole-write.cjs";
+import { writeWhole, refusedRead, readOwn } from "./whole-write.cjs";
 
 export const DRAFTS_FILE = "model-drafts.json";
 export const DRAFTS_KIND = "etiuda-studio-model-drafts";
@@ -95,8 +95,12 @@ export function jobParts(draft, job, o) {
 const atOf = (dir) => path.join(path.resolve(String(dir || "")), DRAFTS_FILE);
 /** The drafts waiting in the project at `dir`, oldest first; none where the file is absent or not of its kind. */
 export function draftsRead(dir) {
+  try { return draftsToWrite(dir); } catch { return []; }
+}
+/* The drafts a write is made from: as draftsRead, but a file the system will not let be read throws, so it is never written over. */
+function draftsToWrite(dir) {
   let doc = null;
-  try { doc = JSON.parse(fs.readFileSync(atOf(dir), "utf8").replace(/^﻿/, "")); } catch { doc = null; }
+  try { doc = JSON.parse(readOwn(atOf(dir), "utf8").replace(/^﻿/, "")); } catch (e) { if (refusedRead(e)) throw e; doc = null; }
   return doc && doc.kind === DRAFTS_KIND && Array.isArray(doc.drafts) ? doc.drafts.filter((d) => d && typeof d.id === "string") : [];
 }
 function draftsWrite(dir, drafts) {
@@ -108,7 +112,7 @@ function draftsWrite(dir, drafts) {
  *  for the same card and language, since the lead asked again. Answers the draft as kept. */
 export function draftKeep(dir, draft) {
   const kept = Object.assign({ id: "d-" + crypto.randomBytes(6).toString("hex"), at: new Date().toISOString() }, draft);
-  const rest = draftsRead(dir).filter((d) => !(kept.job === "language" && d.job === "language" && d.card === kept.card && d.lang === kept.lang));
+  const rest = draftsToWrite(dir).filter((d) => !(kept.job === "language" && d.job === "language" && d.card === kept.card && d.lang === kept.lang));
   draftsWrite(dir, rest.concat([kept]));
   return kept;
 }
@@ -116,12 +120,12 @@ export function draftKeep(dir, draft) {
 export function draftFind(dir, id) { return draftsRead(dir).find((d) => d.id === String(id)) || null; }
 /** Puts a draft taken away back as it was, unless one of its id waits. */
 export function draftRestore(dir, draft) {
-  const all = draftsRead(dir);
+  const all = draftsToWrite(dir);
   if (!all.some((d) => d.id === draft.id)) draftsWrite(dir, all.concat([draft]));
 }
 /** Takes the draft `id` away; true where there was one. */
 export function draftDrop(dir, id) {
-  const all = draftsRead(dir), rest = all.filter((d) => d.id !== String(id));
+  const all = draftsToWrite(dir), rest = all.filter((d) => d.id !== String(id));
   if (rest.length === all.length) return false;
   draftsWrite(dir, rest);
   return true;

@@ -12,7 +12,7 @@ let doorButtonsWere = false;
 (window.STUDIO_SCREENS = window.STUDIO_SCREENS || {}).settings = function (core) {
   const {
     $, ACTS, API, I, PREF_DEFAULTS, S, T, TOUR, aiHost, announce, applyAnimations, applyDensity, applyTheme, chordSaid, coverCancel, edDropUnsaved, edsClear,
-    doorDown, edUnsavedAll, errOf, errText, esc, heldBase, landOn, licenceSaid, loadProjects, localDay, markHtml, monoSaid, monoVars, newerNote,
+    doorDown, edUnsavedAll, errOf, errText, esc, licenceSaid, loadProjects, localDay, markHtml, monoSaid, monoVars, newerNote,
     newerOut, newerStands, onScreen, paint, paintAcctPop, paintCover, paintMain, paintNewPage, paintOverview, paintUndo, proxyAskHang,
     saidOn, saidOnIn, saidText, samePath, sayOnly, screenOpen, searchFold, seg, signOutGo, sizeAsk, switchAsk, teamDefaultName, teamName, teamOwnName, tell, tourState, updateOffer,
     updateSeeHtml
@@ -343,12 +343,7 @@ let doorButtonsWere = false;
       const title = c.title || c.name || c.catalog || "";
       const rev = c.rev != null ? c.rev : "";
       const text = T("{TITLE}, rev {R}", { TITLE: title, R: String(rev) });
-      const held = heldBase(c.catalog, f.team);
-      const act = held
-        ? '<button class="btn sm" data-act="open" data-dir="' + esc(held.dir) + '">' + esc(held.name || held.dir) + "</button>"
-        : '<button class="btn sm" data-act="follow-base-take" data-catalog="' + esc(c.catalog || "") + '">'
-          + I("add") + esc(T("Take as a base")) + "</button>";
-      return '<div class="sx-cat-row"><span>' + esc(text) + "</span> " + act + "</div>";
+      return '<div class="sx-cat-row"><span>' + esc(text) + "</span></div>";
     }).join("");
     const sub = '<div class="sx-sub-body">'
       + '<div class="sx-meta">' + esc(lead) + " · " + esc(conn) + "</div>"
@@ -2075,15 +2070,6 @@ let doorButtonsWere = false;
 
   /* THE ACTS ONLY SETTINGS, THE DOOR, ACCOUNT, BUY AND ABOUT WRITE, joined to ui/app.js's ACTS. Each is looked up by name when pressed. */
   const SETTINGS_ACTS = {
-    "follow-base-take": async (el) => {
-      const cat = el && el.getAttribute("data-catalog");
-      if (!cat) return;
-      const r = await API.baseTake(cat);
-      if (!r || r.error) { S.err = errOf(r); paintMain(); return; }
-      S.err = null;
-      await loadProjects();
-      landOn(r);
-    },
     /* THE INTERFACE LANGUAGE, CHOSEN AND KEPT (board 465). The choice is stored as it is made,
        as the theme is; what the screens then paint is still the table's business - a screen
        whose words have no Polish stays English on a Polish desk, which is ui/lang.js's rule and

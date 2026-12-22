@@ -8,6 +8,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
+import { unreadAs, unreadOf, readOwn } from "./whole-write.cjs";
 
 const COMPUTER_FILE = "computer-key.json";
 const COMPUTER_KIND = "etiuda-studio-computer-key";
@@ -31,9 +32,11 @@ function openComputer(doc, vault) {
     return rawPublic(crypto.createPublicKey(privateKey)) === doc.key ? { public: doc.key, privateKey } : null;
   } catch { return null; }
 }
-/** The document in `file`, or null where there is none or it does not read. */
+/** The document in `file`, or null where there is none or it does not read; one the system would not let be read answers an empty one
+ *  carrying that, which opens no key. */
 function readComputer(file) {
-  try { const d = JSON.parse(fs.readFileSync(file, "utf8").replace(/^\uFEFF/, "")); return d && d.kind === COMPUTER_KIND ? d : null; } catch { return null; }
+  try { const d = JSON.parse(readOwn(file, "utf8").replace(/^\uFEFF/, "")); return d && d.kind === COMPUTER_KIND ? d : null; }
+  catch (e) { const none = unreadAs({}, e); return unreadOf(none) ? none : null; }
 }
 
 export { COMPUTER_FILE, computerKeyFile, makeComputer, openComputer, readComputer };

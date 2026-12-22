@@ -678,16 +678,17 @@ function people(w) {
       }
       return up();
     }
+    drawnAct(act) { return this.page.evaluate((a) => [...document.querySelectorAll('[data-signin-act="' + a + '"]')].some((b) => b.getClientRects().length > 0), act); }
+    /** The account's bubble, open with `act` or Join in it: one that opens late closes it, and it is then opened again. */
+    async opensAct(act) {
+      let said = "";
+      for (let i = 0; i < 20 && !(await this.drawnAct(act)) && !(await this.drawnAct("join")); i++) { said = await this.account(); await sleep(500); }
+      if (!(await this.drawnAct(act)) && !(await this.drawnAct("join"))) throw new Error(this.name + " shows no " + act + "; its account says: " + said.replace(/\s+/g, " ").slice(0, 400));
+    }
     /** Join, pressed on the invitation the desk shows; and the question before it, answered yes. */
     async pressesJoin() {
       await w.pass(31000); /* a desk that signed in less than thirty seconds ago asks nothing at Check now */
-      /* Until it stands there: a bubble that opens late closes the account's, which is then opened again. */
-      const there = (act) => this.page.evaluate((a) => [...document.querySelectorAll('[data-signin-act="' + a + '"]')].some((b) => b.getClientRects().length > 0), act);
-      const opens = async (act) => {
-        let said = "";
-        for (let i = 0; i < 20 && !(await there(act)) && !(await there("join")); i++) { said = await this.account(); await sleep(500); }
-        if (!(await there(act)) && !(await there("join"))) throw new Error(this.name + " shows no " + act + "; its account says: " + said.replace(/\s+/g, " ").slice(0, 400));
-      };
+      const there = (act) => this.drawnAct(act), opens = (act) => this.opensAct(act);
       await opens("check");
       if (!(await there("join"))) { await this.press('[data-signin-act="check"]'); await sleep(300); } /* else it came by itself */
       await opens("join");

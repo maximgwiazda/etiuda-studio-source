@@ -21,9 +21,13 @@
  *   behind    the author's last revision is on the desks and not yet on the leader's computer when the leader presses: what the leader saw stands
  *   lost      the answer to the leader's yes is lost on the way: the catalog comes all the same, and a yes that never arrived signs nothing
  *   offline   Stop pressed with no network: the row stays and says so, and the stop is made once the leader's Studio is online
+ *   copy      the leader makes a catalog of their own from the accepted one: new, unpublished, with nothing of the author's in it; a second press opens
+ *             it, the author's next revision leaves it as it is, it publishes to the team as the leader's own, and after a stop no other is made
  *   alone     a catalog on no team of its author's: offered before its first revision, it is published to the other leader's team by itself
  * Exit code is the number of failed checks, capped at 63.
  */
+import fs from "node:fs";
+import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { movingWorld, HOUR } from "./moving-lab.mjs";
@@ -96,6 +100,37 @@ legs.stop = async () => {
   await anna.publishes(A, "Third line");
   await w.pass(HOUR);
   check(await has(c, ["Warm opening"])() && !(await led(boris, c)), "what the author publishes then does not arrive", { replies: await ada.replies(), led: await led(boris, c) });
+  return c;
+};
+legs.copy = async () => {
+  const c = await company("copy"), { w, boris, anna, ada, A, B } = c, take = () => boris.ask("studio:base-take", B.id, A.catalog), read = (d, f) => JSON.parse(fs.readFileSync(path.join(d, f), "utf8"));
+  good(await anna.ask("studio:offer-make", A.dir, B.id), "the offer");
+  await offers(boris);
+  const early = await take(), n = async () => good(await boris.ask("studio:projects"), "the catalogs").projects.length, had = await n();
+  check(/That offer is no longer open/.test(JSON.stringify(early)) && had === 1, "before the leader's yes there is no copy to make", early);
+  const got = await accepted(c);
+  let r = await w.until(async () => ((await led(boris, c)) || {}).rev === 1);
+  if (!r.ok) throw new Error("the revision did not reach the leader");
+  const made = good(await take(), "the copy"), draft = read(made.dir, "draft.json"), rec = read(made.dir, "project.json"), text = JSON.stringify(draft);
+  check(made.name === "Lodz Claims replies" && draft.id !== A.catalog && draft.rev === 0 && rec.rev === 0 && !rec.edition && !(rec.teams || []).length && draft.cards.length === 1 && same(rec.base, { from: A.catalog, team: B.id, rev: 1 }), "the leader's copy is a new catalog, never published, and its record says what it was made from", { name: made.name, rec });
+  const said = [got.author, A.id, B.id, A.catalog, got.offer].filter((x) => text.includes(x)).concat(text.match(/studio-[0-9a-f]{16}|\b[kt]-[0-9a-f]{16}/g) || []);
+  check(!said.length && !("sig" in draft) && !("notes" in draft) && !("date" in draft), "with no name, key, team or offer of the author's in it", [said, Object.keys(draft)]);
+  boris.offline = true;
+  const dark = await take();
+  check(/could not be reached, so nothing was changed/.test(JSON.stringify(dark)), "with the service out of reach nothing is copied, since the offer may be over", dark);
+  boris.offline = false;
+  const again = good(await take(), "the second press");
+  check(again.dir === made.dir && (await n()) === 2, "a second press opens the copy already made", again.dir);
+  await anna.publishes(A, "Second line");
+  r = await w.until(async () => ((await led(boris, c)) || {}).rev === 2);
+  check(r.ok && same(read(made.dir, "draft.json"), draft), "the author's next revision reaches the team and leaves the copy as it is", await led(boris, c));
+  good(await boris.ask("studio:team-choose", made.dir, B.id), "the team chosen"); good(await boris.ask("studio:publish", made.dir, { notes: "Our own." }), "the copy's first revision");
+  r = await w.until(async () => { const l = await ada.library(); await ada.leavesLibrary(); return l.filter((x) => /lodz.claims/i.test(x.text)).length === 2; });
+  check(r.ok, "published, it is one more catalog in the team's Library", (await ada.library()).map((x) => x.text)); await ada.leavesLibrary();
+  good(await boris.ask("studio:author-stop", B.id, A.catalog, "keep"), "the stop");
+  fs.renameSync(made.dir, path.join(path.dirname(path.dirname(made.dir)), "copy-set-aside"));
+  const late = await take();
+  check(/That offer is no longer open/.test(JSON.stringify(late)) && (await n()) === 1, "after the stop no new copy is made", late);
   return c;
 };
 legs.author = async () => {
@@ -235,6 +270,8 @@ legs.ownkey = async () => {
   await ada.loads("Lodz Claims").catch(async () => { await w.pass(HOUR); await ada.loads("Lodz Claims"); });
   await rests(c);
   await boris.replacesKey();
+  const own = await boris.ask("studio:base-take", B.id, A.catalog);
+  check(!!own.dir && !own.error, "after the leader's own new key the catalog can still be copied", own);
   await anna.publishes(A, "Second line");
   r = await w.until(has(c, ["Warm opening", "Second line"]), { within: 6 * HOUR });
   check(r.ok && !(await row(c)).owed && !(await led(boris, c)).ended, "after the leader's own new key, made on another computer than said yes, the author's next revision reaches the desk", { row: await row(c), led: await led(boris, c), desk: await ada.replies() });

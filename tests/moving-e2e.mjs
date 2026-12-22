@@ -233,7 +233,7 @@ legs.leader = async () => {
   const c = await company("leader"), { w, ada, anna, boris, olga, A, B } = c, hers = await w.desk("anna");
   await boris.invites(B, "anna");
   if ((await hers.says()).bubbles.some((x) => x.startsWith("Load catalog file?"))) await hers.press("button", "Not now");
-  await hers.account(); await hers.press('[data-signin-act="check"]');
+  await hers.opensAct("check"); await hers.press('[data-signin-act="check"]');
   await w.pass(HOUR);
   const card = await hers.account(), page = await boris.ask("studio:people-list", B.dir), rows = page.invites || [];
   check(!card.includes(B.name) && !(await hers.page.$('[data-signin-act="join"]')) && rows.length === 1 && !("elsewhere" in rows[0]), "the leader of " + A.name + ", invited by another leader, is offered no move on her desk, and he is not told that she is on a team", { card, rows });

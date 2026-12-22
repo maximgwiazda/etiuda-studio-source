@@ -17,6 +17,7 @@
  * named to the service (move/team); the service answers a second team named for the same order with the first (409 "named").
  * Pure, but for the book's file and the hand-up's opening. */
 import fs from "node:fs";
+import { unreadAs, readOwn } from "./whole-write.cjs";
 import path from "node:path";
 import * as Engine from "./engine.mjs";
 import { offTime } from "./team-store.mjs";
@@ -43,9 +44,9 @@ const count = (v) => (Number.isSafeInteger(v) && v >= 0 ? v : 0);
 /* The newer hand-up whose line still stands at `now`: with its catalog kept, however long it takes; with none, for LINE_MS. */
 const newerOf = (m, now) => (plain(m) && plain(m.hand) && plain(m.hand.newer) && (m.hand.newer.file || now - count(m.hand.newer.at) <= LINE_MS) ? m.hand.newer : null); /* plant:mv-newer-stands */
 
-/** The book from its file's text, or an empty one where it is not there or does not read. */
+/** The book from its file's text, or an empty one where it is not there or does not read; one the system would not let be read carries that. */
 function readBook(file) {
-  try { const b = JSON.parse(fs.readFileSync(file, "utf8")); return plain(b) ? b : {}; } catch { return {}; }
+  try { const b = JSON.parse(readOwn(file, "utf8")); return plain(b) ? b : {}; } catch (e) { return unreadAs({}, e); }
 }
 
 /** `book` after the rows of one read of the service's list: a move is one entry by its id, so a move read again is no new line, its

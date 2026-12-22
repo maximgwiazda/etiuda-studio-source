@@ -843,15 +843,14 @@ async function behaviour() {
      What the file held before the write is kept beside it, so a shape an earlier write put there
      is not counted against the act that only rewrote the file. */
   const realWhole = require(path.join(ROOT, "src", "whole-write.cjs"));
-  const whole = {
+  const whole = Object.assign({}, realWhole, {
     writeWhole: (at, text) => {
       let was = null;
       try { was = realFs.readFileSync(at, "utf8"); } catch { was = null; }
       sinks.push({ kind: "writeWhole", args: [at, text], was });
       return realWhole.writeWhole(at, text);
     },
-    renamePatiently: realWhole.renamePatiently,
-  };
+  });
   const wrappedFs = new Proxy(realFs, {
     get(t, k, r) {
       const v = Reflect.get(t, k, r);
