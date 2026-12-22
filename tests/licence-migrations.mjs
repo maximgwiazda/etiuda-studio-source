@@ -48,6 +48,8 @@
  *   m28  0066 holds one order for a person at a team, waiting until said done, and its undo leaves the rest as it stood
  *   m29  0067 marks a move by a leader's invitation on both rows it writes, none from before, and its undo leaves the rest as it stood
  *   m30  0068 keeps no time for an admission or a kept one from before, takes none away, and its undo leaves the rest as it stood
+ *   m31  0069 says nothing of an email for an invitation from before and opens no domain; a day's counts are one a bucket, and its undo
+ *        leaves the rest as it stood
  */
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -72,8 +74,8 @@ const DAY = 24 * 3600000;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 /* The last terms: m23, the record of a team, and its plant; m24, each computer's own key; m25 and m26, the keys kept with each account and team; m27, each
    team's sealed name; m28, an administrator's orders on a team's members; m29, a move by a leader's invitation; m30, when a
-   person was put on a team. */
-const EXPECTED = 12 + 19 + 6 + 6 + 2 + 2 + 2 + 2 + 2 + 2 + 2 + 2 + 2 + 1 + 1 + 1 + 1 + 1 + 1 + 1;
+   person was put on a team; m31, the invitation's email. */
+const EXPECTED = 12 + 19 + 6 + 6 + 2 + 2 + 2 + 2 + 2 + 2 + 2 + 2 + 2 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1;
 /* The last migration applied on the test service (0010 to 0020 were, 2026-11-17): what m12 calls yesterday's database. */
 const APPLIED = "0020";
 /* The one-seat fold, which changes rows by design: m15 holds what it changes, and the legs before it run up to it. */
@@ -302,6 +304,7 @@ async function runLegs(migDir, checkFn, mods) {
   await peopleOrderLegs(migDir, checkFn, migs);
   await invitedMoveLegs(migDir, checkFn, migs);
   await placedLegs(migDir, checkFn, migs);
+  await mailLegs(migDir, checkFn, migs);
 
   /* ---- Main 0009 -> 0020 database ---- */
   const db = standInD1("");
@@ -1065,6 +1068,27 @@ async function placedLegs(migDir, checkFn, migs) {
   }
   checkFn(has && JSON.stringify(got) === JSON.stringify({ times: "0,0", kept: true, undone: true }),
     "m30 0068 keeps no time for an admission or a kept one from before, takes none away, and its undo leaves the rest as it stood: " + JSON.stringify({ has, got }));
+}
+
+/* m31: THE INVITATION'S EMAIL (0069_invite_mail.sql) over a database just before it, an invitation and a licence in it. */
+async function mailLegs(migDir, checkFn, migs) {
+  const db = standInD1(""), file = "0069_invite_mail.sql", has = migs.includes(file);
+  for (const f of migs.filter(x => x < "0069")) db.raw.exec(fs.readFileSync(path.join(migDir, f), "utf8"));
+  const shape = () => JSON.stringify(db.raw.prepare("SELECT name, sql FROM sqlite_master ORDER BY name").all()), was = shape();
+  db.raw.exec("INSERT INTO licences (key_hash, email_hash, org, seats, updates_until, paid_until) VALUES ('k', 'e', 'Acme Tools', 2, '2027-11-02', 9)");
+  db.raw.exec("INSERT INTO invites (licence, address, lead, team, at) VALUES (1, 'a', 'p2', 't1', 5)");
+  let got = null;
+  if (has) {
+    db.raw.exec(fs.readFileSync(path.join(migDir, file), "utf8"));
+    const no = sql => { try { db.raw.exec(sql); return "taken"; } catch { return "refused"; } };
+    const count = "INSERT INTO mail_counts (bucket, day, n) VALUES ('to:a', 1, 1)";
+    got = { invite: JSON.stringify(db.raw.prepare("SELECT mail, mail_at, at FROM invites").get()), domains: db.raw.prepare("SELECT mail_domains AS d FROM licences").get().d,
+      said: no("UPDATE invites SET mail = 'delivered'"), once: no(count), twice: no(count) };
+    db.raw.exec(fs.readFileSync(path.join(SERVICE, "undo", file), "utf8"));
+    got.undone = shape() === was;
+  }
+  checkFn(has && JSON.stringify(got) === JSON.stringify({ invite: '{"mail":null,"mail_at":0,"at":5}', domains: null, said: "refused", once: "taken", twice: "refused", undone: true }),
+    "m31 0069 says nothing of an email for an invitation from before and opens no domain; a day's counts are one a bucket, and its undo leaves the rest as it stood: " + JSON.stringify({ has, got }));
 }
 
 const PLANTS = [

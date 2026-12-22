@@ -36,7 +36,6 @@ import { clearScratch, dropScratch } from "./scratch.mjs";
 import { seatEnv } from "./seated.mjs";
 import { dropEntry } from "./cache-drop.mjs";
 import { ON_RELAY, EMPTY_RING, relayTeamAt } from "./relay-team.mjs";
-import { onTeamRecord } from "./plain-publish.mjs";
 
 const nodeRequire = createRequire(import.meta.url);
 
@@ -1722,7 +1721,7 @@ async function runTeamRev(argv) {
 
     const projDir = path.join(dir, "proj");
     fs.mkdirSync(projDir, { recursive: true });
-    fs.writeFileSync(path.join(projDir, "project.json"), JSON.stringify(onTeamRecord({ folder: dir, draft: "draft.json" }, teamId)));
+    fs.writeFileSync(path.join(projDir, "project.json"), JSON.stringify({ folder: dir, sealedTeam: teamId, draft: "draft.json" }));
     fs.writeFileSync(path.join(projDir, "draft.json"), JSON.stringify({ id: "cat1" }));
 
     const r = await S.removeMember(projDir, keyPath, teamId, deskBob.id, PASS, {

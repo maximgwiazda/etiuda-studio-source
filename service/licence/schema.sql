@@ -52,7 +52,9 @@ CREATE TABLE IF NOT EXISTS licences (
   -- "entra", the roles the organisation assigns in Microsoft Entra, set only by the attach script's --entra-roles.
   seat_source TEXT NOT NULL DEFAULT 'admit' CHECK (seat_source IN ('admit', 'entra')),
   -- When it turned "entra" (ms, migrations/0014_seat_source.sql): a licence bought on a person's own before then stays theirs (core.mjs ownBefore).
-  entra_at INTEGER
+  entra_at INTEGER,
+  -- The owner's other domains an invitation may be emailed to, comma-joined (migrations/0069_invite_mail.sql; core.mjs inviteMail).
+  mail_domains TEXT
 );
 CREATE INDEX IF NOT EXISTS licences_by_email ON licences (email_hash);
 CREATE UNIQUE INDEX IF NOT EXISTS licences_one_trial ON licences (trial_unit) WHERE trial_unit IS NOT NULL;
@@ -499,6 +501,9 @@ CREATE TABLE IF NOT EXISTS invites (
   -- The one person the colleague search found behind the address, where the seats follow Entra (migrations/0037_managed_joining.sql; core.mjs
   -- invitableAt): only that person takes the invitation, vouched or not, under any later address; NULL for an invitation by address alone.
   person TEXT,
+  -- Whether the invitation's email went, and when (migrations/0069_invite_mail.sql): "sent", or why not; NULL where none was tried.
+  mail TEXT CHECK (mail IN ('sent', 'held', 'listed', 'off', 'limit', 'failed', 'unsure')),
+  mail_at INTEGER NOT NULL DEFAULT 0,
   -- One per inviting lead (migrations/0040_invites_per_lead.sql): where the seats follow Entra each lead's invitation stands beside another's;
   -- elsewhere the invite route keeps one live per address, the first standing.
   PRIMARY KEY (licence, address, lead)
@@ -920,6 +925,14 @@ CREATE TRIGGER IF NOT EXISTS team_names_team_gone AFTER UPDATE OF ended_at, lice
 BEGIN DELETE FROM team_names WHERE team = NEW.team; END;
 -- An administrator's orders on the members of another leader's team (migrations/0066_people_orders.sql, whose header says what each column holds, and invited 0067's;
 -- core.mjs team/people, people/done).
+-- One UTC day's sends of invitation emails, by team, licence and address (migrations/0069_invite_mail.sql).
+CREATE TABLE IF NOT EXISTS mail_counts (
+  bucket TEXT NOT NULL,
+  day INTEGER NOT NULL,
+  n INTEGER NOT NULL,
+  PRIMARY KEY (bucket, day)
+);
+
 CREATE TABLE IF NOT EXISTS people_orders (
   id TEXT PRIMARY KEY,
   licence INTEGER NOT NULL,

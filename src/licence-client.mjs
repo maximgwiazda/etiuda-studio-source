@@ -87,6 +87,8 @@ async function call(ask, route, body, max) {
   if (json.agent === true) no.agent = true; /* plant:client-agent-carry */
   /* invite's "already-invited" names the lead whose invitation stands, said in Studio's sentence. */
   if (no.reason === "already-invited" && typeof json.name === "string" && json.name.trim()) no.name = textOr(json.name.trim(), 128); /* plant:client-invite-held */
+  /* invite's "domain" names the domain it may not email, said in Studio's sentence. */
+  if (no.reason === "domain" && typeof json.domain === "string") no.domain = textOr(json.domain, 253);
   /* invite's "removed" says where it was the mark of a pasted list, not the person's rank, that refused it. */
   if (no.reason === "removed" && json.listed === true) no.listed = true;
   /* owner/take's "owned" names who took the ownership first, said in Studio's sentence. */
@@ -1645,7 +1647,8 @@ async function orgTeams(ask, open, now) {
   const counts = a.counts && Number.isSafeInteger(a.counts.held) && Number.isSafeInteger(a.counts.of) ? { held: a.counts.held, of: a.counts.of } : null;
   return { ok: true, org: { as: a.as, you: orgPerson(a.you), owner: orgPerson(a.owner), counts, window: Number.isSafeInteger(a.window) && a.window > 0 ? a.window : null,
     leaders: (Array.isArray(a.leaders) ? a.leaders : []).filter((p) => PERSON_RE.test(String(p))), orgDesks: a.orgDesks === true,
-    coadmins: admins.coadmins || [], lapsed: admins.lapsed || [], transfer: admins.transfer || null, notes: admins.notes || [], noOwner: admins.noOwner === true, teams } };
+    coadmins: admins.coadmins || [], lapsed: admins.lapsed || [], transfer: admins.transfer || null, notes: admins.notes || [], noOwner: admins.noOwner === true, teams,
+    inviteDomains: Array.isArray(a.inviteDomains) ? a.inviteDomains.filter((d) => typeof d === "string" && d.length <= 253).slice(0, 50) : null } };
 }
 /** A person's orders that wait, as org/people gives them: the team, "joining" or "leaving", since when, when it lapsed, a move's other team, the
  *  reason its leader's Studio gave, and `fixed` where it cannot be withdrawn. */
@@ -1703,24 +1706,35 @@ async function stopLead(ask, open, person, now) {
   const lead = open.public, t = Math.floor(now);
   return call(ask, "lead/stop", Object.assign({ person: p, lead, t, sig: signHex(open, Q.leadStopBytes(Object.assign({ person: p, lead, t }, namedLicence(open)))) }, namedLicence(open)));
 }
+/* Whether an invitation's email went, as the service says it, and when; nothing where it says neither (core.mjs inviteMail). */
+const MAIL_SAID = new Set(["sent", "held", "listed", "off", "limit", "failed", "unsure"]);
+const mailOf = (x) => (x && MAIL_SAID.has(x.mail) ? { mail: x.mail, mailAt: Number.isSafeInteger(x.mailAt) ? x.mailAt : null } : {});
 /** A lead invites an email address to its team (invite), `team` the relay team's id where it is one, and `person`, where the lead picked
  *  someone from the colleague search, that person's pseudonym: {ok, invite, until, person?, name?} or a refusal ("already-invited", with
  *  the name of the lead whose invitation stands where the service keeps one, "no-seat", and for a pick "several" or "gone"); anything but an address sends nothing and is "address". */
-async function invitePerson(ask, open, address, team, now, person, list) {
+async function invitePerson(ask, open, address, team, now, person, list, lang) {
   const a = addressForm(address);
   if (!a) return { ok: false, reason: "address" };
   const tm = TEAM_RE.test(String(team || "")) ? String(team) : undefined;
   const pk = PERSON_RE.test(String(person || "")) ? String(person) : undefined;
   const lead = open.public, t = Math.floor(now);
-  const body = Object.assign({ address: a, lead, t }, tm ? { team: tm } : {}, pk ? { person: pk } : {}, list === true ? { list: true } : {}, namedLicence(open));
-  body.sig = signHex(open, Q.inviteBytes(Object.assign({ address: a, team: tm, lead, t, person: pk, list: list === true ? true : undefined }, namedLicence(open))));
+  /* The language of the email the service sends for this invitation: the inviting Studio's. */
+  const lg = lang === "pl" || lang === "en" ? lang : undefined;
+  const body = Object.assign({ address: a, lead, t }, tm ? { team: tm } : {}, pk ? { person: pk } : {}, list === true ? { list: true } : {}, lg ? { lang: lg } : {}, namedLicence(open));
+  body.sig = signHex(open, Q.inviteBytes(Object.assign({ address: a, team: tm, lead, t, person: pk, list: list === true ? true : undefined, lang: lg }, namedLicence(open))));
   const r = await call(ask, "invite", body);
   if (r.ok !== true) return r;
   if (!HANDLE_RE.test(String(r.invite))) return { ok: false, reason: "untrusted" };
   /* Whom the invitation went to, as the service bound it: from the search only the person picked; typed, the one person behind the address. */
   const bound = pk ? r.person === pk : PERSON_RE.test(String(r.person));
-  return Object.assign({ ok: true, invite: r.invite, until: Number.isSafeInteger(r.until) ? r.until : null },
+  return Object.assign({ ok: true, invite: r.invite, until: Number.isSafeInteger(r.until) ? r.until : null }, mailOf(r),
     bound ? { person: String(r.person), name: typeof r.name === "string" ? textOr(r.name, 128) : null } : {});
+}
+/** The owner sets the other domains an invitation may be emailed to (licence/set): {ok, inviteDomains}, or a refusal. */
+async function setInviteDomains(ask, open, domains, now) {
+  const lead = open.public, t = Math.floor(now), inviteDomains = domains.map((d) => String(d));
+  const body = Object.assign({ inviteDomains, lead, t }, namedLicence(open));
+  return call(ask, "licence/set", Object.assign(body, { sig: signHex(open, Q.inviteDomainsBytes(body)) }));
 }
 /** A lead withdraws an invitation by its handle (invite/withdraw): {ok} alike whether or not there was one. */
 async function withdrawInvite(ask, open, invite, now) {
@@ -1893,7 +1907,7 @@ async function listPeople(ask, open, now) {
   /* Every invitation a paged list gave, with no cap of its own (the service caps each page). */
   const invites = (Array.isArray(a.invites) ? a.invites : []).filter((x) => x && HANDLE_RE.test(String(x.invite)))
     .map((x) => Object.assign({ invite: x.invite, team: TEAM_RE.test(String(x.team)) ? x.team : null, until: Number.isSafeInteger(x.until) ? x.until : null, claimed: count(x.claimed) },
-      x.elsewhere === true ? { elsewhere: true } : {}));
+      mailOf(x), x.elsewhere === true ? { elsewhere: true } : {}));
   const moves = parseMoves(a.moves); /* plant:mv-client-moves */
   const movesEnded = parseEnded(a.movesEnded), orders = parseOrders(a.orders);
   /* Who left the asker's teams for a licence of their own (core.mjs person/list's `left`): the person, the team or null, and when; and, for the
@@ -1901,7 +1915,7 @@ async function listPeople(ask, open, now) {
   const left = (Array.isArray(a.left) ? a.left : []).filter((x) => x && PERSON_RE.test(String(x.person)) && (x.team === null || TEAM_RE.test(String(x.team)))
     && (x.why === "own-licence" || x.why === "no-seat") && Number.isSafeInteger(x.at) && x.at > 0).slice(0, 200)
     .map((x) => Object.assign({ person: x.person, team: x.team, at: x.at }, x.why === "no-seat" ? { why: "no-seat", name: textOr(x.name, 200) } : {}));
-  return Object.assign({ ok: true, people, asks, invites }, reduction ? { reduction } : {}, staysKept.length ? { staysKept } : {}, moves.length ? { moves } : {},
+  return Object.assign({ ok: true, people, asks, invites }, a.mailing === true ? { mailing: true } : {}, reduction ? { reduction } : {}, staysKept.length ? { staysKept } : {}, moves.length ? { moves } : {},
     orders.length ? { orders } : {}, orders.length && a.ordersMore === true ? { ordersMore: true } : {},
     movesEnded.length ? { movesEnded } : {}, left.length ? { left } : {}); /* plant:left-client-list */
 }
@@ -2096,7 +2110,7 @@ const keyEndFlow = (io, provider, open, key, clock) => signInFlow(io, provider, 
 export { signinTurned, quietCheck, take, planFor, grantHeld, CHECK_MS, RETRY_MS, ENDED, PAID_ENDED, BEFORE_SIGNIN,
   SIGN_IN_PROVIDERS, PROVIDERS_NOW, signInProviders, signInPreview, providerOf, authorizeRequest, loopbackAnswer, loopbackEnds, codeForm, refreshForm,
   tokensOf, signIn, signInRenew, sealRefresh, signInFlow, renewSignIn, keepWho, afterCheck, renewsUnseated, seatList, seatListPage, teamList, teamLeader, makeLead, stopLead,
-  invitePerson, withdrawInvite, admitAsk, refuseAsk, searchPeople, addressForm, setOrgDesks, freeSeat, SEAT_REFUSED, STAY_REFUSED, seatStay, SEAT_CODE,
+  invitePerson, withdrawInvite, admitAsk, refuseAsk, searchPeople, addressForm, setOrgDesks, setInviteDomains, freeSeat, SEAT_REFUSED, STAY_REFUSED, seatStay, SEAT_CODE,
   listPeople, LIST_PAGES, admitPerson, withdrawPerson, setDoors, moveTeam, moveTaken, moveState, endTeam, myTeams, takeTeam, storeStudio, storeKeys, teamKey, licenceAdmin, adminCard, adminCheck, SIGNIN_SECRET_FILE, SIGNIN_SECRET_SHAPE, signinSecretRead, setSigninPacked, signinSecretPart, traceLine,
   setSigninPolicy, pinnedProviders, pinRefuses, whoOf, serviceScopeOf, ACCESS_MAX,
   PICTURE_SCOPE, PICTURE_OFF_MS, PICTURE_MAX, accountOf, accountKept, pictureRefused, pictureTokenOf, pictureType, pictureFetch,

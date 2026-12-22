@@ -65,7 +65,8 @@
  *                                                          the keys of one of its person's copies (THE KEYS KEPT WITH THE ACCOUNT, below)
  * THE ONE ACT (part S2; each route's own comment says the rest): ask {kind, key, licence, lead, t, sig[, team]}, a signed-in person's press;
  * ask/refuse {ask, lead, t, sig} by a lead, or {kind, key, t, sig}, the asker taking it back; invite and invite/withdraw {address, lead, t, sig[, team]}; and person/admit {ask, lead, t, sig[, team]}
- * beside its code form.
+ * beside its code form. invite takes lang too, and answers whether its email went (mail.mjs); licence/set {inviteDomains, lead, t, sig} sets
+ * the other domains an invitation may be emailed to.
  * seat/desk, once a lead's forward of a desk's token, is no route now: it is answered "not there" (404), as any unknown route is.
  * So is the front door (activate, activate/email, activate/confirm, trial, trial/confirm): a purchase key, an emailed code
  * and a trial by code bind nothing, since signing in is the only way to hold a paid seat.
@@ -288,6 +289,7 @@ import { paddleProvider } from "./pay-paddle.mjs";
 import { stripeProvider, stripePortal } from "./pay-stripe.mjs";
 import { keepOf, keepVersions, sealKeep, openKeep, storeKeysBound, teamKeyBound, teamNameBound } from "./keep.mjs";
 import { eraseStatements, NAMES_LEFT, FREED_UNTIL_MERGED, MEMBER_CHANGE_DAYS, MEMBER_CHANGE_MS } from "./erase.mjs";
+import { mailSetup, mailSends, listed as mailListed, countedAs, plainName, invitationMail, publicDomain, domainList, sendOne, LANGS, PER_DAY, SENDER_NAME } from "./mail.mjs";
 
 const API = "/licence/v1/";
 /* The Test Service's path, wrangler.toml's API_PREFIX for the staging Worker: onTestService matches it exactly. */
@@ -378,7 +380,8 @@ const LIMITS = Object.freeze({
   /* The one act (part S2): a desk looks at its ask every two minutes while it waits (the design's 1.1), so its status is wide. */
   "ask": { ip: ADDRESS_DESKS, signed: ADDRESS_DESKS_SIGNED, lead: 20 },
   "ask/refuse": { ip: ADDRESS_LEADS, signed: ADDRESS_LEADS_SIGNED, lead: 60 },
-  "invite": { ip: ADDRESS_LEADS, signed: ADDRESS_LEADS_SIGNED, lead: 60 },
+  /* A first day invites hundreds, one a request; the emails have their own ceilings (mail.mjs PER_DAY). */
+  "invite": { ip: ADDRESS_LEADS, signed: ADDRESS_LEADS_SIGNED, lead: 800 },
   "invite/withdraw": { ip: ADDRESS_LEADS, signed: ADDRESS_LEADS_SIGNED, lead: 60 },
   /* A person's own computers: Account's list, and Sign out of one. */
   "keys/list": { ip: ADDRESS_LEADS, signed: ADDRESS_LEADS_SIGNED, lead: 60 },
@@ -4573,6 +4576,61 @@ function makeService(o) {
      their last desk sign-in, their name and address, the team, when they were last put on it (`placed`), whether their desk seat there is held
      now (proved within ENTRA_PROOF_DAYS and seen within the grace), and `agent`, whether their latest proved sign-in held Etiuda.Agent, so the lead sees a member the organisation no
      longer gives the role and can remove them; then that lead's own open invitations. No other lead's team, no ask and no seat count. */
+  /* WHO MAY BE INVITED BY EMAIL on `licence`: a domain the owner listed; a person of the licence at exactly that address; and, a public mail
+     service never, a domain the licence's own people sign in with: a work account of the owner or of an organisation the licence admits,
+     never that of a guest admitted by name. "listed" where the owner's list alone allows it and nothing may be emailed there: on a trial, or at
+     a public mail service. */
+  async function mayInvite(db, licence, address) {
+    const key = keyOfAddress(address), domain = key.slice(key.lastIndexOf("@") + 1);
+    const row = await db.prepare("SELECT mail_domains, trial_ends FROM licences WHERE id = ?1").bind(licence).first();
+    const listed = String((row && row.mail_domains) || "").split(",").includes(domain);
+    if (await db.prepare("SELECT 1 AS k FROM persons p WHERE lower(p.address) = ?2 AND (EXISTS (SELECT 1 FROM seats s WHERE s.person = p.person AND s.licence = ?1) "
+      + "OR EXISTS (SELECT 1 FROM admitted_by x WHERE x.person = p.person AND x.licence = ?1)) LIMIT 1").bind(licence, key).first()) return true;
+    if (!publicDomain(domain) && await db.prepare("SELECT 1 AS d FROM seats s JOIN persons p ON p.person = s.person JOIN licences l ON l.id = s.licence "
+      + "WHERE s.licence = ?1 AND substr(s.org, 1, ?3) <> ?4 AND (l.owner = s.person OR EXISTS (SELECT 1 FROM admits a WHERE a.licence = ?1 "
+      + "AND a.provider = s.provider AND a.org = s.org)) AND (p.domain = ?2 OR substr(lower(p.address), instr(p.address, '@') + 1) = ?2) LIMIT 1")
+      .bind(licence, domain, PERSON.length, PERSON).first()) return true;
+    if (!listed) return false;
+    return publicDomain(domain) || row.trial_ends !== null ? "listed" : true;
+  }
+  /* A PLACE IN TODAY'S SENDS (mail.mjs PER_DAY) for this team, licence and address, taken whole or not at all by one statement, so two
+     presses at once never pass one ceiling. The address is counted by the keyed hash of its inbox (countedAs); a day's counts go once over. */
+  async function mailRoom(c, licence, team, key) {
+    const day = Math.floor(c.now / DAY);
+    const row = await c.db.prepare("SELECT trial_ends FROM licences WHERE id = ?1").bind(licence).first();
+    const want = [["team:" + licence + ":" + team, PER_DAY.team],
+      ["licence:" + licence, row && row.trial_ends !== null ? PER_DAY.trial : PER_DAY.licence], ["to:" + key, PER_DAY.address]];
+    const res = await c.db.batch([c.db.prepare("DELETE FROM mail_counts WHERE day < ?1").bind(day)].concat(
+      want.map(([bucket]) => c.db.prepare("INSERT INTO mail_counts (bucket, day, n) VALUES (?1, ?2, 0) ON CONFLICT (bucket, day) DO NOTHING").bind(bucket, day)),
+      [c.db.prepare("UPDATE mail_counts SET n = n + 1 WHERE day = ?1 AND bucket IN (?2, ?4, ?6) AND (SELECT COUNT(*) FROM mail_counts WHERE day = ?1 AND "
+        + "((bucket = ?2 AND n < ?3) OR (bucket = ?4 AND n < ?5) OR (bucket = ?6 AND n < ?7))) = 3").bind(day, ...want.flat())]));
+    return res[res.length - 1].meta.changes === 3;
+  }
+  /* THE INVITATION'S EMAIL, after the invitation is written, which stands whatever comes of this: {mail, mailAt}, kept beside it, "sent" or why
+     not: "off" (this service emails no one), "listed" (mayInvite), "held" (the address is not on the service's list), "limit" (today's
+     ceiling), "failed", "unsure" (the sender had not answered in time). The address goes to the sender and nowhere else. */
+  async function inviteMail(c, o) {
+    const set = mailSetup(c.env);
+    let mail = !mailSends(c.env) ? "off" : o.listed ? "listed" : !mailListed(c.env, o.address) ? "held" : null;
+    /* The invitation is already written: a fault from here on is an email not sent, never a failed request. */
+    try {
+      if (!mail) {
+        const names = await teamNames(c.db, c.env, [[o.licence, o.team]]), team = plainName(names(o.licence, o.team));
+        const who = await c.db.prepare("SELECT name FROM persons WHERE person = ?1").bind(o.by).first(), name = plainName(who && who.name);
+        if (!name || !team) mail = "failed";
+        else if (!await mailRoom(c, o.licence, o.team, await addressKeyed(c.cfg, countedAs(o.address)))) mail = "limit";
+        else mail = await sendOne(set.binding, Object.assign({ to: o.address, from: { email: set.from, name: SENDER_NAME } },
+          invitationMail({ name, team, address: o.address, lang: o.lang, firm: set.firm })));
+      }
+    } catch { mail = "failed"; }
+    try {
+      await c.db.prepare("UPDATE invites SET mail = ?4, mail_at = ?5 WHERE licence = ?1 AND address = ?2 AND lead = ?3").bind(o.licence, o.key, o.lead, mail, c.now).run();
+    } catch { /* the row then says nothing of an email */ }
+    return { mail, mailAt: c.now };
+  }
+  /* Whether an invitation's email went, as a list says it: yesterday's "limit" is only "not sent". */
+  const mailSaid = (r, now) => (r.mail ? { mail: r.mail === "limit" && Math.floor(r.mail_at / DAY) < Math.floor(now / DAY) ? "failed" : r.mail, mailAt: r.mail_at } : {});
+
   async function memberList(c, mine, b) {
     /* A PAGE AT A TIME (the scale the ruling's licences reach, thousands of people and many teams): LIST_PAGE members and LIST_PAGE invitations
        from `page` (0 where the request names none), read through admitted_by_lead and invites_by_lead, `more` while a later page holds any;
@@ -4589,13 +4647,14 @@ function makeService(o) {
     for (const r of rows.slice(0, LIST_PAGE)) people.push({ person: await personOutOf(c.cfg, mine.licence, r.person), signedIn: dayOf(Number(r.at) || 0), added: true,
       name: typeof r.name === "string" ? r.name : null, address: typeof r.address === "string" ? r.address : null, team: r.team, seated: r.seated === 1, placed: r.placed,
       agent: ((Number(r.roles) || 0) & ROLE_BITS.agent) === ROLE_BITS.agent });
-    const inv = (await c.db.prepare("SELECT address, team, at, person FROM invites WHERE licence = ?1 AND lead = ?2 AND at > ?3 ORDER BY at DESC, address LIMIT ?4 OFFSET ?5")
+    const inv = (await c.db.prepare("SELECT address, team, at, person, mail, mail_at FROM invites WHERE licence = ?1 AND lead = ?2 AND at > ?3 ORDER BY at DESC, address LIMIT ?4 OFFSET ?5")
       .bind(mine.licence, mine.person, c.now - INVITE_MS, LIST_PAGE + 1, from).all()).results;
     const invites = [], elsewhere = await elsewhereOf(c, mine.licence, inv.slice(0, LIST_PAGE));
     for (const r of inv.slice(0, LIST_PAGE)) invites.push(Object.assign({ invite: await handleOf(c.cfg, "desk", mine.licence, r.address), team: r.team, until: r.at + INVITE_MS, claimed: 0 },
-      elsewhere.has(r) ? { elsewhere: true } : {}));
+      mailSaid(r, c.now), elsewhere.has(r) ? { elsewhere: true } : {}));
     const moves = b.page ? [] : await movesListed(c, mine, b.lead), ended = b.page ? [] : await movesEnded(c, mine), orders = b.page ? {} : await ordersListed(c, mine);
     return answer(200, Object.assign({ ok: true, people, asks: [], invites, notJoined: 0 }, rows.length > LIST_PAGE || inv.length > LIST_PAGE ? { more: true } : {},
+      mailSends(c.env) ? { mailing: true } : {},
       orders,
       ended.length ? { movesEnded: ended } : {}, /* plant:list-ended-managed */
       moves.length ? { moves } : {})); /* plant:list-moves-managed */
@@ -5450,7 +5509,7 @@ function makeService(o) {
       /* The invitations by their handle (handleOf), never an address: a Studio keeps what it typed beside the handle `invite` answered. */
       /* The asker's own asks and invitations first, so another lead's volume never pushes them past LIST_MAX (the sign-in and seats review,
          finding 8): a Studio prunes its own address book to what this list names. */
-      const inv = await c.db.prepare("SELECT address, team, at, person, lead FROM invites WHERE licence = ?1 AND at > ?2 AND (lead = ?3 OR ?4 = 1) ORDER BY (lead = ?3) DESC, at DESC, address LIMIT ?5")
+      const inv = await c.db.prepare("SELECT address, team, at, person, lead, mail, mail_at FROM invites WHERE licence = ?1 AND at > ?2 AND (lead = ?3 OR ?4 = 1) ORDER BY (lead = ?3) DESC, at DESC, address LIMIT ?5")
         .bind(mine.licence, c.now - INVITE_MS, mine.person, own, LIST_MAX).all();
       for (const r of inv.results) r.handle = await handleOf(c.cfg, "desk", mine.licence, r.address); /* plant:list-handle */
       for (const r of inv.results) r.claimed = claims.get(r.address) || 0; /* plant:invite-claimed */
@@ -5486,7 +5545,8 @@ function makeService(o) {
         people.forEach((p, i) => { if (waitingIds.has(rows.results[i].person)) p.waiting = true; }); /* plant:seat-stay-list-waiting */
       }
       const listed = { ok: true, people, asks, invites: inv.results.map(r => Object.assign({ invite: r.handle, team: r.team, until: r.at + INVITE_MS, claimed: r.claimed },
-        elsewhere.has(r) ? { elsewhere: true } : {})), notJoined };
+        mailSaid(r, c.now), elsewhere.has(r) ? { elsewhere: true } : {})), notJoined };
+      if (mailSends(c.env)) listed.mailing = true;
       const moves = await movesListed(c, mine, b.lead);
       if (moves.length) listed.moves = moves; /* plant:list-moves */
       Object.assign(listed, await ordersListed(c, mine));
@@ -5768,6 +5828,11 @@ function makeService(o) {
         frame = { as: admin.via, you: await out(admin.person), owner: row.owner ? await out(row.owner) : null, counts: await seatCounts(c.db, row, c.now),
           window: row.seat_source === "entra" ? ENTRA_PROOF_DAYS : PROOF_DAYS, leaders: leaderOuts, orgDesks: extras.orgDesks,
           coadmins: extras.coadmins, lapsed: extras.lapsed, transfer: extras.transfer || null, notes: extras.notes || [], noOwner: extras.noOwner === true };
+        /* The owner's other domains an invitation may be emailed to, for whoever may set them; where the seats follow Entra none is set. */
+        if (admin.via !== "directory" && row.seat_source !== "entra") {
+          const set = await c.db.prepare("SELECT mail_domains FROM licences WHERE id = ?1").bind(L).first();
+          frame.inviteDomains = String((set && set.mail_domains) || "").split(",").filter(Boolean);
+        }
       }
       return answer(200, Object.assign({ ok: true }, frame, { teams },
         rest.length > ORG_PAGE ? { next: await cursorSeal(c.cfg.hmac, [L, c.route, shown[shown.length - 1].team]) } : {}));
@@ -6280,14 +6345,21 @@ function makeService(o) {
        nobody seated is dropped; turned on, nothing that exists changes. Anyone but the owner is answered as a key with no seat. */
     async "licence/set"(c) {
       const b = c.body;
-      if (!exactly(b, ["orgDesks", "lead", "t", "sig"]) || typeof b.orgDesks !== "boolean" || !HEX64.test(String(b.lead))
-          || !isT(b.t) || !HEX128.test(String(b.sig))) return malformed();
-      const no = await signedOk(c.db, c.cfg, namedBytes(c, Q.licenceSetBytes({ orgDesks: b.orgDesks, lead: b.lead, t: b.t })), b.lead, b.sig, b.t, c.now);
+      const domains = b.inviteDomains !== undefined, list = domains ? domainList(b.inviteDomains) : null;
+      if (!exactly(b, [domains ? "inviteDomains" : "orgDesks", "lead", "t", "sig"]) || (domains ? !list : typeof b.orgDesks !== "boolean")
+          || !HEX64.test(String(b.lead)) || !isT(b.t) || !HEX128.test(String(b.sig))) return malformed();
+      const no = await signedOk(c.db, c.cfg, namedBytes(c, domains ? Q.inviteDomainsBytes({ inviteDomains: b.inviteDomains, lead: b.lead, t: b.t })
+        : Q.licenceSetBytes({ orgDesks: b.orgDesks, lead: b.lead, t: b.t })), b.lead, b.sig, b.t, c.now);
       if (no) return unsigned(c, no);
       if (await keyOver(c, b.lead)) return slowDown();
       if (await managedKey(c.db, b.lead)) return managed(); /* plant:managed-set */
       const mine = await adminOf(c, b.lead); /* plant:set-owner */
       if (!mine) return gateRefused(c);
+      if (domains) {
+        await c.db.batch([c.db.prepare("UPDATE licences SET mail_domains = ?2 WHERE id = ?1").bind(mine.licence, list.length ? list.join(",") : null),
+          adminAct(c, mine, "licence/set", { what: "inviteDomains" })]);
+        return answer(200, { ok: true, inviteDomains: list });
+      }
       const SEATED = "FROM seats s WHERE s.licence = ?1 AND s.proved_at > 0 "
         + "AND s.seen_at > ?2 - (SELECT grace_days FROM licences WHERE id = ?1) * ?3 "
         + "AND EXISTS (SELECT 1 FROM admits a WHERE a.licence = ?1 AND a.provider = s.provider AND a.org = s.org AND substr(a.org, 1, ?4) <> ?5) "
@@ -6829,10 +6901,10 @@ function makeService(o) {
        where the safeguard holds, else makes the request a lead confirms. Anyone else is answered as a key with no seat; an address out of shape is malformed. */
     async "invite"(c) {
       const b = c.body;
-      if (!exactly(b, ["address", "lead", "t", "sig"], ["team", "person", "list"]) || addressOf(b.address) !== b.address || (b.team !== undefined && !DOOR_TEAM_RE.test(String(b.team)))
+      if (!exactly(b, ["address", "lead", "t", "sig"], ["team", "person", "list", "lang"]) || (b.lang !== undefined && !LANGS.includes(b.lang)) || addressOf(b.address) !== b.address || (b.team !== undefined && !DOOR_TEAM_RE.test(String(b.team)))
           || (b.person !== undefined && !HEX64.test(String(b.person))) || (b.list !== undefined && b.list !== true)
           || !HEX64.test(String(b.lead)) || !isT(b.t) || !HEX128.test(String(b.sig))) return malformed(); /* plant:invite-shape */
-      const no = await signedOk(c.db, c.cfg, namedBytes(c, Q.inviteBytes({ address: b.address, team: b.team, lead: b.lead, t: b.t, person: b.person, list: b.list })), b.lead, b.sig, b.t, c.now);
+      const no = await signedOk(c.db, c.cfg, namedBytes(c, Q.inviteBytes({ address: b.address, team: b.team, lead: b.lead, t: b.t, person: b.person, list: b.list, lang: b.lang })), b.lead, b.sig, b.t, c.now);
       if (no) return unsigned(c, no);
       if (await keyOver(c, b.lead)) return slowDown();
       /* Where the seats follow Entra, a lead holding Etiuda.Lead invites onto its own team (managedLead); the invitation is membership alone. */
@@ -6870,6 +6942,10 @@ function makeService(o) {
         if (found.length !== 1) return answer(409, { ok: false, reason: "several" }); /* plant:invite-typed-several */
         named = found[0];
       }
+      /* Where the service can write, an invitation is made only to whom it may (mayInvite); a colleague found above is one already. */
+      const may = !mailSetup(c.env) || found.length > 0 || await mayInvite(c.db, mine.licence, b.address);
+      if (!may)
+        return answer(409, { ok: false, reason: "domain", domain: keyOfAddress(b.address).slice(b.address.lastIndexOf("@") + 1) });
       /* ONE INVITATION PER INVITING LEAD WHERE THE SEATS FOLLOW ENTRA: another lead's invitation to the address is left as it is, the person
          choosing which to join (joinTeam ends the others), and a lead's own is renewed whole, its latest pick or address binding whom it binds.
          ELSEWHERE THE FIRST INVITATION STANDS (the ruling (b)): another lead's live invitation for this address on this licence
@@ -6890,9 +6966,10 @@ function makeService(o) {
         return answer(409, Object.assign({ ok: false, reason: "already-invited" }, held ? { lead: await personOutOf(c.cfg, mine.licence, held.lead), /* plant:invite-held-named */
           name: typeof held.name === "string" ? held.name : null } : {}));
       }
+      const sent = await inviteMail(c, { licence: mine.licence, lead: mine.person, by: asker.person, team: b.team, address: b.address, key: addressKey, lang: b.lang, listed: may === "listed" });
       /* Whom an invitation went to: their pseudonym, and their name as their latest sign-in gave it, where one is kept. */
       const bound = named ? await c.db.prepare("SELECT name FROM persons WHERE person = ?1").bind(named).first() : null;
-      return answer(200, Object.assign({ ok: true, invite: await handleOf(c.cfg, "desk", mine.licence, await addressKeyed(c.cfg, b.address)), until: c.now + INVITE_MS },
+      return answer(200, Object.assign({ ok: true, invite: await handleOf(c.cfg, "desk", mine.licence, await addressKeyed(c.cfg, b.address)), until: c.now + INVITE_MS }, sent,
         named ? { person: await personOutOf(c.cfg, mine.licence, named), name: bound && typeof bound.name === "string" ? bound.name : null } : {})); /* plant:invite-bound-said */
     },
 
@@ -8204,6 +8281,7 @@ async function purgeRetention(db, now) {
     + "WHERE k.id = move_orders.id AND k.taken_at = 0)))").bind(now - MOVE_KEEP_MS, now - MOVE_SAID_MS).all()).results.map(r => r.id); /* plant:moves-lapse */
   await db.batch((lapsed.length ? restoreMoved(db, lapsed, null, now, "lapse") : []).concat(removalStatements, pendingLapse(db, now, null), [ /* plant:sweep-lapses */
     db.prepare("DELETE FROM erasures WHERE until > 0 AND until <= ?1").bind(now),
+    db.prepare("DELETE FROM mail_counts WHERE day < ?1").bind(Math.floor(now / DAY)),
     /* A freed key whose own end has passed goes with it, as freedEnded reads it, so an erased person's desks leave the list with their erasures rows. */
     db.prepare("DELETE FROM freed_desks WHERE until > 0 AND until <= ?1").bind(now), /* plant:freed-ended-purge */
     /* A shared computer held back at erasure (until = 0) starts its ERASURE_DAYS once the last other person's row on that licence goes. */

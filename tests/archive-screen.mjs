@@ -157,7 +157,7 @@ async function s5UndoHold() {
     const pw = async () => {
       Object.assign(P.S, { open: await wire(S.openProject(dir)), screen: "project", section: "cards", lang: "en", err: null, undo: null,
         cover: null, sent: "" });
-      P.S.open.project.teams = [{ team: "t-0123456789abcdef" }];
+      P.S.open.project.sealedTeam = "t-0123456789abcdef";
       await P.ACTS.publish();
       const r = (P.S.chg.list || []).find((e) => e.did && e.did.kind === "rollback");
       const rows = P.__get("prRows")();

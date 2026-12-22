@@ -414,7 +414,7 @@ async function legs() {
 
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const SCRATCH = path.join(ROOT, "scratch", "licence-ops-trials-legs");
-const PLANT_FILES = ["core.mjs", "requests.mjs", "schema.sql", "pay.mjs", "pay-paddle.mjs", "pay-stripe.mjs", "attach.mjs", "erase.mjs", "keep.mjs", "scripts/attach-seats.mjs"];
+const PLANT_FILES = ["core.mjs", "requests.mjs", "schema.sql", "pay.mjs", "pay-paddle.mjs", "pay-stripe.mjs", "attach.mjs", "erase.mjs", "keep.mjs", "mail.mjs", "scripts/attach-seats.mjs"];
 /* One plant a mend: each puts back the fault its ASSERT leg names. */
 const PLANTS = [
   { name: "attach-fresh-period-end", reds: ["T8a"], marks: [["scripts/attach-seats.mjs", "/* plant:attach-fresh-period-end */", "  const newPaid = paidNamed !== null ? paidNamed : at + YEAR;"]] },

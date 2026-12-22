@@ -36,13 +36,7 @@ const BUNDLE_KIND = "etiuda-studio-catalog", BUNDLE_FORMAT = 1;
 const PROJECT_FILE = "project.json", DRAFT_FILE = "draft.json", ARCHIVE = "archive";
 /* The fields of project.json that are this computer's own (the open's stamp, the account, the folder it publishes to, that folder's
    place, the editions it has still to send, and `lost`, the kept file a mend has still to say), so they neither travel nor are taken. */
-const LOCAL_FIELDS = ["opened", "account", "folder", "place", "lost"]; /* plant:ct-local-fields */
-/* A catalog's teams travel by which they are and where they stand on the server; what this computer wrote and sent to each stays here
-   (src/on-teams.cjs). */
-const TEAM_FIELDS = ["team", "relay", "plain"]; /* plant:ct-team-fields */
-const teamsTravel = (rows) => (Array.isArray(rows) ? rows : []).filter(plain).map((r) => Object.fromEntries(TEAM_FIELDS.filter((k) => has(r, k)).map((k) => [k, r[k]])));
-/* The teams `rows` of a landed record with what this computer's own record `cur` holds of each. */
-const teamsLanded = (rows, cur) => teamsTravel(rows).map((r) => Object.assign({}, (plain(cur) && Array.isArray(cur.teams) ? cur.teams : []).find((x) => plain(x) && x.team === r.team) || {}, r));
+const LOCAL_FIELDS = ["opened", "account", "folder", "place", "owed", "lost"]; /* plant:ct-local-fields */
 const ACCOUNT_FIELD = "account";
 const ID_OK = /^[a-z0-9][a-z0-9-]{2,63}$/;
 const EDITION_FILES_MAX = 16, WROTE_KEPT = 8;
@@ -163,7 +157,8 @@ function bundleOf(dir, o) {
     for (const n of names.slice(0, EDITION_FILES_MAX)) { const t = textAt(path.join(at, n)); if (t === null) whole = false; else files[n] = t; }
     edition = { name: last, files };
   }
-  const travelling = travellingOf(project);
+  const travelling = Object.assign({}, project);
+  for (const k of LOCAL_FIELDS) delete travelling[k];
   const shown = typeof project.displayName === "string" && project.displayName.trim() ? project.displayName.trim() : path.basename(home);
   const name = typeof o.name === "string" && o.name ? o.name : shown;
   const text = JSON.stringify({ kind: BUNDLE_KIND, format: BUNDLE_FORMAT, id: project.id, name, project: travelling, draft: { name: draftName, text: draftText }, edition });
@@ -239,7 +234,6 @@ function landIn(home, b, o, seen) {
   if (b.edition) answersLanded(home, b.edition.files[CATALOG_IN_ARCHIVE], o); /* plant:ct-answers-landed */
   const next = Object.assign({}, b.project);
   for (const k of LOCAL_FIELDS) { delete next[k]; if (plain(cur) && has(cur, k)) next[k] = cur[k]; }
-  if (Array.isArray(next.teams)) next.teams = teamsLanded(next.teams, cur); /* plant:ct-teams-landed */
   if (!has(next, "folder")) next.folder = null;
   if (typeof o.mark === "string" && o.mark) next[ACCOUNT_FIELD] = o.mark;
   o.write(projectAt, jsonText(next), seen && curText !== null ? Buffer.from(curText, "utf8") : undefined);
@@ -265,7 +259,6 @@ function travellingOf(project) {
   if (!plain(project)) return null;
   const t = Object.assign({}, project);
   for (const k of LOCAL_FIELDS) delete t[k];
-  if (Array.isArray(t.teams)) t.teams = teamsTravel(t.teams);
   return t;
 }
 /* WHETHER A FOLDER HOLDS A TEAM'S FILE, at any depth a team's folder kept inside a catalog's sits (Remove refuses such a catalog,
@@ -643,5 +636,5 @@ function createCatalogTravel(o) {
   return { tend, holding, removed, counted, bigNames, here: hereNow };
 }
 
-module.exports = { teamsLanded, travellingOf, LEDGER_NAME, PLACE_DIR, BUNDLE_KIND, LOCAL_FIELDS, ACCOUNT_FIELD, STAGE, accountMark, itemOf, idOfItem, idsHeld, ledgerRel, fileRel, bundleOf, bundleRead,
+module.exports = { LEDGER_NAME, PLACE_DIR, BUNDLE_KIND, LOCAL_FIELDS, ACCOUNT_FIELD, STAGE, accountMark, itemOf, idOfItem, idsHeld, ledgerRel, fileRel, bundleOf, bundleRead,
   landBundle, keptBundle, holdsTeam, catalogsHere, createCatalogTravel };

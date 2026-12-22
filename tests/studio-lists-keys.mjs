@@ -153,7 +153,7 @@ const handlers = {
   projects: async () => Object.assign({ made: true }, S.listProjects(root)),
   open: async (d) => {
     const o = await wire(S.openProject(d));
-    if (PUB && o.project) o.project.teams = [{ team: "t-0123456789abcdef" }];
+    if (PUB && o.project) o.project.sealedTeam = "t-0123456789abcdef";
     return Object.assign({}, o, { lint: Object.assign({ errors: 0, warnings: 0, rows: [] }, o.lint || {}), awaiting: o.awaiting || [] });
   },
   tabs: async () => [],

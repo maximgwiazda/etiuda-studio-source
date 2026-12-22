@@ -6,7 +6,7 @@
  *
  * A team file always names a relay (src/team.mjs relayOf), so a leg that writes one puts its team on the relay first. relayTeamAt writes
  * a new team at the place the project at `dir` names, which stands for the mirror: the signed team file, sealed, listing the project's
- * catalog with nobody on the roster, with the recovery copy where `teamKeys` holds the key, and the project's row for it. It answers
+ * catalog with nobody on the roster, with the recovery copy where `teamKeys` holds the key, and the project's seal mark. It answers
  * {folder, created, team, written}. With `o.rt` the team is on that relay team id and the project's record names it, as a catalog on a
  * team's does. With `o.url` it names that address: one this build does not reach keeps the shell's relay runner off the team. With
  * `o.teamsFile` it also keeps the team in that teams file, with its relay and its folder. The modules of src/ are loaded at the call,
@@ -34,8 +34,8 @@ export async function relayTeamAt(dir, o) {
   const teamKey = opts.teamKeys && opts.teamKeys[team.id] && opts.teamKeys[team.id][team.epoch];
   if (teamKey) team = withRecovery(team, teamKey, recoveryOf(opts.key, opts.passphrase));
   const written = (await writeTeam(folder, team, { key: opts.key, passphrase: opts.passphrase })).team;
-  const row = Object.assign({ team: written.id, folder }, opts.rt ? { relay: { rt: on.rt, url: on.url, lead: key.public } } : {});
-  fs.writeFileSync(projectAt, JSON.stringify(Object.assign({}, project, { folder: null, teams: (project.teams || []).concat([row]) }), null, 1) + "\n");
+  fs.writeFileSync(projectAt, JSON.stringify(Object.assign({}, project, { sealedTeam: written.id },
+    opts.rt ? { relay: { rt: on.rt, url: on.url, lead: key.public } } : {}), null, 1) + "\n");
   if (opts.teamsFile) {
     chooseSealed(opts.teamsFile, written.id, true, folder, written);
     const doc = JSON.parse(fs.readFileSync(opts.teamsFile, "utf8").replace(/^\uFEFF/, ""));

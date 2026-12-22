@@ -12,7 +12,7 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
 
 (window.STUDIO_SCREENS = window.STUDIO_SCREENS || {}).home = function (core) {
   const {
-    $, ACTS, API, I, S, T, dated, edDay, aiLoad, aiSet, computerHtml, computerNumbers, personLine, chosenAll, chosenOf, chosenPrune, cutSoon, errBoxHtml, errText, esc, faceBlank, faceScroll, heldBase, listedProjects, nameField,
+    $, ACTS, API, I, S, T, dated, edDay, aiLoad, aiSet, computerHtml, computerNumbers, personLine, chosenAll, chosenOf, chosenPrune, cutSoon, errBoxHtml, errText, esc, faceBlank, faceScroll, heldLinked, listedProjects, nameField,
     namesKept, naming, openHomeTeam, openToSection, paint, paintDiscs, projectsMark, revTitle, saidOn, samePath, searchFold, stateHtml,
     onlyOf, teamCarries, teamName, teamOwnName, tickCell, travelIn, updateOffer, updateSeeHtml, fieldCount, fieldHtml
   } = core;
@@ -48,9 +48,7 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
     return '<span class="st-cell"><i class="st-dot look" aria-hidden="true"></i><button type="button" class="st-link" data-act="lib-findings" data-dir="'
       + esc(p.dir) + '"><span class="w">' + esc(words) + '</span><span class="num" aria-hidden="true">' + n + "</span></button></span>";
   }
-  /** A team going to another leader keeps the revision it has and receives no other from here. */
-  const teamGoes = (t) => !!(t && t.move && t.move.gone);
-  const reachNames = (p) => (S.teams || []).filter((t) => teamCarries(t, p) && !teamGoes(t)).map(teamName).filter((n) => n);
+  const reachNames = (p) => (S.teams || []).filter((t) => teamCarries(t, p)).map(teamName).filter((n) => n);
   /* Up to three teams are named; from four, the first two and a count, the whole list being the tooltip of whatever shows it. */
   const reachShort = (names) => (names.length > 3 ? names.slice(0, 2).join(", ") + " +" + (names.length - 2) : names.join(", "));
   function reachesWords(p) {
@@ -321,17 +319,24 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
   const homeCounting = () => Array.isArray(S.projects) && listedProjects().some(ovReviewPending);
   /** The teams of S.teams, as the Team screen lists them (the old map drew each too); a team this Studio follows is not among them. */
   const ovLed = () => (S.teams || []).filter(Boolean);
-  const ovTeamOf = (p) => ovLed().find((t) => teamCarries(t, p) && !teamGoes(t)) || null;
+  const ovTeamOf = (p) => ovLed().find((t) => teamCarries(t, p)) || null;
   /* A team is called by the name its lead gave it (teamName reads it first); one made before names existed is titled as Studio
      always titled it, and its catalogs' ports say "to its team". */
   const ovTeamName = (t) => teamName(t);
   const ovNamed = (t) => !!teamOwnName(t);
-  /** A catalog taken as a base from the followed team: `f` that team where it is still followed, `orig` the edition of it received. */
+  /* A COPY OF A CATALOG THE FOLLOWED TEAM SENT: its link names that team. `orig` is the edition received (the
+     follow's view), and `ahead` the rev the original has published since the copy was made or last brought up, above `brought`
+     (which equals the made-at rev until a press), known only while following. Nothing behind the Review counts it (reviewWaiting
+     reads the inbox, drafts and findings; a press is what puts the original's changes there), so it is never counted twice. */
   function ovCopyOf(p) {
-    const b = p && p.base;
-    if (!b) return null;
-    const f = S.follow && S.follow.team === b.team ? S.follow : null;
-    return { f, orig: f ? (f.catalogs || []).find((c) => c && c.catalog === b.from) || null : null, lead: f ? String(f.leadName || "") : "" };
+    const l = p && p.linked;
+    if (!l || !l.team) return null;
+    const f = S.follow && S.follow.team === l.team ? S.follow : null;
+    const orig = f ? (f.catalogs || []).find((c) => c && c.catalog === l.from) || null : null;
+    const base = l.brought != null ? l.brought : l.madeAt;
+    let ahead = 0;
+    ahead = f && f.state === "following" && orig && base != null && orig.rev > base ? orig.rev : 0; /* plant:cz-ahead */
+    return { f, orig, ahead, lead: f ? String(f.leadName || "") : "" };
   }
   /** One catalog's chips: what it states, and its needs (amber), each a link to the place where it is done (handoff, section 4). */
   function ovChips(p, team, open) {
@@ -341,11 +346,13 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
     out.push({ ico: "cards", words: T("replies: {N}", { N: n }), act: 'data-act="ov-sec" data-v="cards" data-dir="' + dir + '"', plain: 1 });
     out.push({ ico: "archive", words: p.rev ? (p.edition ? T("rev {N} · {DATE}", { N: p.rev, DATE: edDay(p.edition) }) : T("rev {N}", { N: p.rev }))
       : T("not published yet"), act: 'data-act="ov-sec" data-v="archive" data-dir="' + dir + '"', plain: 1 });
-    /* A copy says what it is, outlined, and leads to where the follow is kept. */
+    /* A copy says what it is, outlined, and leads to where the follow is kept; its original moved on is a need, which leads to the
+       catalog's own Settings, where "Bring up to the original" is pressed. */
     const cp = ovCopyOf(p);
     if (cp) {
       out.push({ ico: "duplicate", act: cp.f ? 'data-act="ov-follow"' : "", copy: 1, /* a copy of a team this Studio no longer follows is stated, not a link */
         words: open && cp.orig && cp.orig.title && cp.lead ? T("your own catalog, a copy of {ORIGINAL} from {LEAD}'s team", { ORIGINAL: cp.orig.title, LEAD: cp.lead }) : T("your own copy") });
+      if (cp.ahead) out.push({ ico: "sync", words: T("original now at rev {N}", { N: cp.ahead }), act: 'data-act="ov-orig" data-dir="' + dir + '"', look: 1, orig: 1 });
     }
     if (ovReviewFailed(p)) out.push({ ico: "review", words: T("Review: not counted"), act: 'data-act="ov-sec" data-v="proposals" data-dir="' + dir + '"', soft: 1 });
     else if (seen != null && seen > 0) out.push({ ico: "review", words: T("Review: {N}", { N: seen }), act: 'data-act="ov-sec" data-v="proposals" data-dir="' + dir + '"', look: 1 });
@@ -354,7 +361,7 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
     return out;
   }
   /** A catalog needs the lead when one of its chips is amber and is a need of section 4: edits not published count only where a team carries it. */
-  const ovNeedy = (chips, team) => chips.some((c) => c.look && (c.port || c.ico === "review" || (c.ico === "diff" && team)));
+  const ovNeedy = (chips, team) => chips.some((c) => c.look && (c.port || c.orig || c.ico === "review" || (c.ico === "diff" && team)));
   /* A chip with no act is stated, not pressed: a span, no Tab stop. */
   const ovChipHtml = (c) => (c.act ? '<a class="cc' : '<span class="cc') + (c.look ? " look" : "") + (c.copy ? " out" : "") + '" '
     + (c.act ? c.act + ' tabindex="0"' : "") + ">" + I(c.ico) + "<span>" + esc(c.words) + "</span>"
@@ -378,7 +385,7 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
     const say = T("Catalog {NAME}. {CHIPS}. Enter opens it.", { NAME: p.name, CHIPS: chips.map((c) => c.words).join(". ") });
     if (open) {
       faces.push(p);
-      const portHtml = team ? '<span class="cp"><span>' + esc(ovNamed(team) ? T("to {TEAM}", { TEAM: reachShort(reachNames(p)) }) : T("to its team")) + "</span>" + port + "</span>"
+      const portHtml = team ? '<span class="cp"><span>' + esc(ovNamed(team) ? T("to {TEAM}", { TEAM: ovTeamName(team) }) : T("to its team")) + "</span>" + port + "</span>"
         : noTeam ? ovChipHtml(noTeam) : "";
       return '<div class="cv open' + (cur ? " cur" : "") + '" data-cv="cat" data-catalog data-proj="' + dir + '" data-dir="' + dir + '"'
         + (team ? ' data-team-id="' + esc(team.id) + '"' : "") + ' tabindex="0" role="group" aria-label="' + esc(say) + '">'
@@ -409,8 +416,8 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
     const say = T("{TEAM}. Computers: {N}. Computers with the new revision: {K}. Enter opens Team.", { TEAM: name, N, K });
     let body;
     {
-      const rows = cats.length ? cats.map((p) => '<span class="tr" data-in="' + esc(p.dir) + '">' + (teamGoes(t) ? "" : '<span class="port in' + ((ovFactsOf(p).changes | 0) > 0 ? " old" : "")
-        + '" data-port-in="' + esc(p.dir) + '"></span>') + '<span class="tn">' + esc(p.name) + '</span><span class="mono"' + (p.rev ? revTitle(p.rev, p.edition) : "") + ">" + esc(p.rev ? T("rev {N}", { N: p.rev }) : T("not published yet")) + "</span></span>").join("") /* plant:rd8-team */
+      const rows = cats.length ? cats.map((p) => '<span class="tr" data-in="' + esc(p.dir) + '"><span class="port in' + ((ovFactsOf(p).changes | 0) > 0 ? " old" : "")
+        + '" data-port-in="' + esc(p.dir) + '"></span><span class="tn">' + esc(p.name) + '</span><span class="mono"' + (p.rev ? revTitle(p.rev, p.edition) : "") + ">" + esc(p.rev ? T("rev {N}", { N: p.rev }) : T("not published yet")) + "</span></span>").join("") /* plant:rd8-team */
         : '<a class="tr none" data-act="ov-team" data-i="' + i + '" tabindex="0">' + esc(T("This team holds no catalog.")) + '<i class="arr">' + I("forward") + "</i></a>";
       const shown = mates.slice(0, 16), nth = computerNumbers(mates.map((m) => ({ id: m && m.id, person: m && typeof m.person === "string" ? m.person : "" })));
       const desks = mates.length ? '<div class="tdk">' + (cats.length && N ? fieldHtml(N, K, cats.some((p) => p.rev), fieldCount(N, K)) + '<span class="tw">' + esc(fieldCount(N, K)) + "</span>" : "")
@@ -462,16 +469,22 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
     let cards = "";
     if (withCards) {
       const rows = (s === "joining" ? [] : (f.catalogs || [])).filter((c) => c && c.catalog).map((c) => {
-        const copy = heldBase(c.catalog, f.team);
-        return { c, copy, rank: copy ? 0 : 1 };
+        const copy = heldLinked(c.catalog, f.team), cp = copy ? ovCopyOf(copy) : null;
+        return { c, copy, rank: copy ? (cp && cp.ahead ? 0 : 1) : 2 };
       });
-      /* those taken as a base, then the rest; within each the newest published first */
+      /* copies whose original moved on, then other copies, then catalogs not copied; within each the newest published first */
       rows.sort((a, b) => a.rank - b.rank || String(b.c.date || "").localeCompare(String(a.c.date || "")) || (b.c.rev | 0) - (a.c.rev | 0));
       const card = ({ c, copy }) => {
         const title = c.title || c.catalog, date = c.date ? T("published {DATE}", { DATE: edDay(c.date) }) : "";
         let line = "", lines = "";
         if (copy) {
-          const K = copy.base.rev, said = K != null ? T("Copied at its rev {K} into {NAME}, your own catalog (now rev {M}).", { K, NAME: "\u0002", M: copy.rev | 0 }) : "";
+          const l = copy.linked || {}, M = copy.rev | 0;
+          /* the rev it was made from: recorded since the made-at fact exists; on an older copy no press has moved `brought` yet
+             exactly when it never recorded a press's file, so `brought` is still that rev */
+          const K = l.madeAt != null ? l.madeAt : !l.broughtUp ? l.brought : null, L = l.broughtUp ? l.brought : null;
+          const said = K != null && L == null ? T("Copied at its rev {K} into {NAME}, your own catalog (now rev {M}).", { K, NAME: "\u0002", M })
+            : K != null ? T("Copied at its rev {K} into {NAME}, your own catalog (now rev {M}); its changes up to rev {L} went to the copy's Review.", { K, NAME: "\u0002", M, L })
+            : L != null ? T("Copied into {NAME}, your own catalog (now rev {M}); its changes up to rev {L} went to the copy's Review.", { NAME: "\u0002", M, L }) : "";
           const desks = T("Your desks receive {NAME}, not this one.", { NAME: copy.name || "" });
           line = said.split("\u0002").join(copy.name || "") + " " + desks;
           lines = (said ? '<span class="zcopy">' + I("duplicate") + "<span>" + ovNamed1(said, copy.name || "") + "</span></span>" : "")
@@ -479,7 +492,7 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
         } else {
           line = T("Not copied here.");
           lines = '<span class="zin zdim">' + esc(line) + "</span>"
-            + (s === "following" ? '<a class="zin zmk" data-act="ov-follow" tabindex="0">' + esc(T("placeholder: Take it as a base in Settings, Teams and licence")) + '<i class="arr">' + I("forward") + "</i></a>" : "");
+            + (s === "following" ? '<a class="zin zmk" data-act="ov-follow" tabindex="0">' + esc(T("Make a linked copy in Settings, Teams and licence")) + '<i class="arr">' + I("forward") + "</i></a>" : "");
         }
         const say = T("{TITLE}, rev {N}, published {DATE}. {COPY_LINE}", { TITLE: title, N: c.rev, DATE: edDay(c.date || ""), COPY_LINE: line });
         return '<div class="zc" data-zone-catalog="' + esc(c.catalog) + '" role="group" aria-label="' + esc(say) + '"><span class="zt1">' + I("catalog") + "<b>" + esc(title) + '</b><span class="mono">'
@@ -543,7 +556,7 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
        Grouping by team is what keeps the wires from crossing. A closed catalog on no team is not drawn here: Catalogs lists it. */
     const shown = all.filter(match);
     const left = [], seen = new Set();
-    const teamCats = led.map((t) => shown.filter((p) => teamCarries(t, p) && !teamGoes(t))); /* plant:ct-ov-each */
+    const teamCats = led.map((t) => shown.filter((p) => ovTeamOf(p) === t));
     led.forEach((t, i) => {
       const cs = teamCats[i];
       cs.filter(tabbed).concat(cs.filter((p) => !tabbed(p))).forEach((p) => { if (!seen.has(p.dir)) { seen.add(p.dir); left.push({ p, team: t }); } });
@@ -559,7 +572,7 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
       + (all.some(tabbed) ? "" : '<div class="cv vacant" data-ov-vacant="catalogs"><p>' + esc(T("No catalog is open")) + '</p><button class="btn sm" data-act="new">'
         + I("add") + esc(T("Make a catalog")) + "</button></div>");
     const rightHtml = led.length
-      ? teamsShown.map((t) => ovTeamHtml(t, led.indexOf(t), all.filter((p) => teamCarries(t, p)))).join("")
+      ? teamsShown.map((t) => ovTeamHtml(t, led.indexOf(t), all.filter((p) => ovTeamOf(p) === t))).join("")
       : '<div class="cv team vacant" data-ov-vacant="teams"><p>' + esc(T("This Studio leads no team yet.")) + '</p><button class="btn sm" data-act="team-new">' + I("add") + esc(T("New team…")) + "</button></div>";
     const keys = '<div class="ckeys"><span><i class="k"></i>' + esc(T("published as the draft stands")) + '</span><span><i class="k dt"></i>' + esc(T("edits not published"))
       + '</span><span><i class="dk"><i></i></i>' + esc(T("desk has the new revision")) + '</span><span><i class="dk old"><i></i></i>' + esc(T("desk has an older one")) + "</span></div>";
@@ -668,13 +681,12 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
     const mid = (el) => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2 - o.left, r.top + r.height / 2 - o.top]; };
     const paths = [], heads = [], list = [], byCard = new Map();
     pad.querySelectorAll(".canvas .port.out[data-port-out]").forEach((p) => {
-      /* one wire to every team that receives it */
-      pad.querySelectorAll('.tcol .port.in[data-port-in="' + CSS.escape(p.getAttribute("data-port-out")) + '"]').forEach((to) => {
-        const [x1, y1] = mid(p), [x2, y2] = mid(to), w = { x1, y1, x2, y2, k: p.classList.contains("old") ? "old" : "" }, card = to.closest(".cv.team") || to;
-        list.push(w);
-        if (!byCard.has(card)) byCard.set(card, []);
-        byCard.get(card).push(w);
-      });
+      const to = pad.querySelector('.tcol .port.in[data-port-in="' + CSS.escape(p.getAttribute("data-port-out")) + '"]');
+      if (!to) return;
+      const [x1, y1] = mid(p), [x2, y2] = mid(to), w = { x1, y1, x2, y2, k: p.classList.contains("old") ? "old" : "" }, card = to.closest(".cv.team") || to;
+      list.push(w);
+      if (!byCard.has(card)) byCard.set(card, []);
+      byCard.get(card).push(w);
     });
     ovLaneGroups(Array.from(byCard.values())).forEach((ws) => {
       const lane = ovLanes(ws, Math.max(...ws.map((w) => w.x1)), ws[0].x2);
@@ -910,6 +922,12 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
       if (ACTS.settings) await ACTS.settings();
       const row = document.querySelector('#main .sx-row[data-row="follow"]'); /* plant:cz-follow-row */
       if (row) row.scrollIntoView({ block: "start" });
+    },
+    /* A copy's original moved on: the catalog's own Settings, where "Bring up to the original" is pressed. */
+    "ov-orig": async (el) => {
+      await openToSection(el.getAttribute("data-dir"), "settings");
+      const b = document.querySelector('#main [data-act="link-bring"]');
+      if (b) b.scrollIntoView({ block: "center" });
     },
     "ov-team": async (el) => {
       const led = ovLed(), t = led[+el.getAttribute("data-i") || 0];

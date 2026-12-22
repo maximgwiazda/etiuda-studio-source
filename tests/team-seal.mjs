@@ -293,7 +293,7 @@ async function main(argv) {
     process.stdout.write("       share's copy " + JSON.stringify({ kind: env.kind, team: env.team === team.id, epoch: env.epoch,
       opens: inner !== null, sealed: r.sealed }) + "\n");
     return env.kind === "etiuda-sealed" && env.team === team.id && env.epoch === 1 && inner !== null && inner === archived()
-      && JSON.parse(inner).rev === 3 && JSON.parse(inner).sig && r.sealed.map((s) => s.team).join() === team.id
+      && JSON.parse(inner).rev === 3 && JSON.parse(inner).sig && r.sealed && r.sealed.team === team.id
       && holding(SHARE, "only in the sealed edition") === 0;
   });
   await leg("ts2b the next sealed publish finds its own sealed copy under its name and replaces it, edition raised (red"
@@ -359,7 +359,7 @@ async function main(argv) {
     await T.writeTeam(SHARE, e2.team, { key: keyAt, passphrase: PASS });
     const r = await pub({ teamKeys: { [team.id]: { 1: LK, 2: e2.teamKey } }, now: "2026-10-05T09:00:00.000Z" });
     const env = readJson(ec);
-    return env.epoch === 2 && r.sealed.map((s) => s.epoch).join() === "2" && openAsDesk(e2.teamKey, env) === archived()
+    return env.epoch === 2 && r.sealed && r.sealed.epoch === 2 && openAsDesk(e2.teamKey, env) === archived()
       && openAsDesk(LK, env) === null;
   });
   /* ---- 3. Once sealed, sealed (the test architect's read of this half) -------------------------------------------------
@@ -381,7 +381,7 @@ async function main(argv) {
     const open = unlockKey(readKeyFile(keyAt), PASS);
     return signDocument(d, { privateKey: open.privateKey, keyId: open.keyId });
   };
-  const markOf = () => (readJson(path.join(dir, "project.json")).teams || []).map((r) => r.team)[0];
+  const markOf = () => readJson(path.join(dir, "project.json")).sealedTeam;
   await leg("ts3a the project has published sealed and the team file is deleted: nothing is written, and the refusal says"
     + " the folder holds no team file (red where the share's copy goes out in the clear)", async () => {
     fs.rmSync(T.teamPath(SHARE));
@@ -406,9 +406,10 @@ async function main(argv) {
     putTeam(d);
     return await unmoved(() => pub({ teamKeys: K3, now: "2026-10-07T09:00:00.000Z" }), /published sealed for team .*not this Studio.s own/);
   });
-  await leg("ts3e the project's memory that it sealed survives the verbs that rewrite its record (opening it, saving a"
-    + " card): with the team file deleted after them, nothing is written (red where any of them forgets)", async () => {
+  await leg("ts3e the project's memory that it sealed survives the verbs that rewrite its record (opening it, choosing its"
+    + " folder, saving a card): with the team file deleted after them, nothing is written (red where any of them forgets)", async () => {
     await S.openProject(dir);
+    S.setPublishFolder(dir, SHARE);
     await S.saveCard(dir, ids.z, { body: { en: "The z answer, never published either." } });
     fs.rmSync(T.teamPath(SHARE), { force: true });
     return markOf() === team.id
@@ -424,10 +425,10 @@ async function main(argv) {
       /earlier revisions of this catalog were signed/i);
   });
   await leg("ts3A THE CONTROL: the lead's own Plain, handed in as unsealed with the team file saying so, publishes in the"
-    + " clear and the project records the team plain, so a later publish with the team file deleted goes out in the clear too", async () => {
+    + " clear and the project forgets it sealed, so a later publish with the team file deleted goes out in the clear too", async () => {
     putTeam(await signedOwn(d => { d.sealed = false; }));
     const a = await pub({ teamKeys: K3, unsealed: [team.id], now: "2026-10-09T09:00:00.000Z" });
-    const clear1 = fs.readFileSync(ec, "utf8") === archived() && !a.sealed && readJson(path.join(dir, "project.json")).teams[0].plain === true;
+    const clear1 = fs.readFileSync(ec, "utf8") === archived() && !a.sealed && markOf() === undefined;
     fs.rmSync(T.teamPath(SHARE), { force: true });
     const b = await pub({ teamKeys: K3, now: "2026-10-10T09:00:00.000Z" });
     return clear1 && !b.sealed && fs.readFileSync(ec, "utf8") === archived() && readJson(ec).id === projectId;
@@ -453,7 +454,7 @@ async function main(argv) {
   await leg("fh4 Sealed at a place with no team writes no team: the verb refuses in one sentence, no team file lands and the project keeps no seal mark", async () => {
     const share = path.join(SCRATCH, "fh4-share"), p = await fhProject("Fh four", share);
     const said = await throwsOn(() => S.setTeamSealed(p.dir, true, { key: fhKeyAt, passphrase: PASS, teamId: "t-" + crypto.randomBytes(8).toString("hex") }));
-    const ok = said === "Assign this catalog to a team before publishing." && !fs.existsSync(T.teamPath(share)) && !readJson(path.join(p.dir, "project.json")).teams;
+    const ok = said === "Assign this catalog to a team before publishing." && !fs.existsSync(T.teamPath(share)) && !readJson(path.join(p.dir, "project.json")).sealedTeam;
     if (!ok) process.stderr.write("fh4 " + JSON.stringify({ said, file: fs.existsSync(T.teamPath(share)) }) + NL);
     return ok;
   });

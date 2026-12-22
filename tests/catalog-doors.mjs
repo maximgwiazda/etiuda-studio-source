@@ -312,7 +312,7 @@ async function noteHeld(source, lang, kind) {
   const G = loadPage({ uiLang: lang, source, api });
   const S = G.page.S;
   const open = await wireUp(Studio.openProject(dir));
-  open.project.teams = [{ team: "t-0123456789abcdef" }];
+  open.project.sealedTeam = "t-0123456789abcdef";
   Object.assign(S, { screen: "project", section: "cards", lang: "en", open, sel: null });
   try { await G.page.ACTS.publish(); } catch (e) { return false; }
   const note = S.chg && S.chg.note;

@@ -342,7 +342,7 @@ async function windowHalf() {
      and the profile keeps that team as Plain (src/team-store.mjs chooseSealed, as tests/team-leave.mjs does), so the edition goes
      out in the clear to the folder the record names. */
   const setFolder = (f) => {
-    const p = readJson(path.join(dir, PROJECT_FILE)); p.folder = f; p.teams = [{ team: TEAM, folder: f, plain: true }];
+    const p = readJson(path.join(dir, PROJECT_FILE)); p.folder = f; p.sealedTeam = TEAM;
     fs.writeFileSync(path.join(dir, PROJECT_FILE), JSON.stringify(p, null, 1));
     chooseSealed(teamsFile(ud), TEAM, false, f);
   };

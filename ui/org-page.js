@@ -511,6 +511,31 @@
     if (!managed() && asOf() === "coadmin" && t.lead && t.lead === m.owner) return T("Only the owner changes the team leader of a team the owner leads.");
     return adminAs() || managed() ? "" : null;
   }
+  /* THE OTHER DOMAINS AN INVITATION MAY BE EMAILED TO, one field, domains separated by commas, where the service gives the list (never where the
+     seats follow Entra). Saved as the field is left or Enter pressed; what was typed stands until the service takes it. */
+  function domainsHtml(m) {
+    const g = st(), list = m.org.inviteDomains;
+    if (!Array.isArray(list) || managed()) return "";
+    return '<label class="lbl" for="ogDomains">' + esc(T("Other domains that can be invited")) + '</label><span class="dom"><input class="field" id="ogDomains" type="text" spellcheck="false" autocomplete="off" maxlength="4000" value="'
+      + esc(g.domTyped != null ? g.domTyped : list.join(", ")) + '"' + (g.domBusy ? " disabled" : "") + "><small>" + esc(T("The organisation's own domains are always allowed.")) + "</small></span>";
+  }
+  async function domainsSave(el) {
+    const g = st();
+    if (!API || !API.licenceInviteDomains || g.domBusy) return;
+    const typed = el.value;
+    Object.assign(g, { domBusy: true, domSaid: null, domTyped: typed });
+    redraw();
+    let r = null;
+    try { r = await API.licenceInviteDomains(typed, shownRef()); } catch (e) { r = { error: String((e && e.message) || e) }; }
+    g.domBusy = false;
+    if (r && !r.error) {
+      g.domTyped = null;
+      if (g.data && g.data.org) g.data.org.inviteDomains = r.inviteDomains;
+    } else g.domSaid = errOf(r);
+    redraw();
+  }
+  document.addEventListener("input", (e) => { if (e.target && e.target.id === "ogDomains") st().domTyped = e.target.value; });
+  document.addEventListener("change", (e) => { if (e.target && e.target.id === "ogDomains") domainsSave(e.target); });
   /* WHO MAY TAKE A SEAT, and what waits on the seats, over everyone's list in the place the list leaves for the page: the list draws the
      seats line itself. */
   function whoHtml(m) {
@@ -519,7 +544,8 @@
     const who = managed() ? esc(T("Anyone your company's Microsoft sign-in allows"))
       : whoOn() ? '<span role="radiogroup" class="who" aria-label="' + esc(T("Who may take a seat")) + '">' + radio("off", T("People a team leader adds")) + radio("on", T("Anyone who signs in")) + "</span>"
         : esc(S.lic && S.lic.orgDesks ? T("Anyone who signs in") : T("People a team leader adds"));
-    let h = '<div class="ph-lic" data-og-licence><span class="lbl">' + esc(T("Who may take a seat")) + "</span>" + who + "</div>"
+    let h = '<div class="ph-lic" data-og-licence><span class="lbl">' + esc(T("Who may take a seat")) + "</span>" + who + domainsHtml(m) + "</div>"
+      + (st().domSaid ? '<p class="vb-said ph-note" data-domains-refused>' + esc(saidText(st().domSaid)) + "</p>" : "")
       + (S.licSwitchSaid ? '<p class="vb-said ph-note" data-switch-refused>' + esc(saidText(S.licSwitchSaid)) + "</p>" : "");
     if (over(m) && !managed()) h = '<div class="ph-fact amber" data-og-over><span class="ring" aria-hidden="true"></span><span class="tt"><b>' + esc(T("More seats are in use than bought: {N} of {M}", { N: N(m.held), M: N(m.of) }))
       + "</b><small>" + esc(T("Release {N} here, or buy more in Settings, Account. Otherwise the service keeps the owner, the people chosen to stay and then those seated longest.", { N: N(m.held - m.of) })) + "</small></span></div>" + h;
@@ -719,7 +745,7 @@
   function keepFor() {
     const g = st(), k = readKey();
     if (g.key === k) return;
-    Object.assign(g, { key: k, data: null, orgSaid: null, peopleSaid: null, scope: null, open: null, act: null, notes: [], q: "", asked: new Set(), view: "org" });
+    Object.assign(g, { key: k, data: null, orgSaid: null, peopleSaid: null, scope: null, open: null, act: null, notes: [], q: "", asked: new Set(), view: "org", domTyped: null, domSaid: null });
     FOUND = null;
   }
   async function orgLoad(which) {

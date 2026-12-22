@@ -347,6 +347,7 @@
     "Esc goes back to the replies.": "Esc wraca do odpowiedzi.",
     "Publishing rev {n}": "Publikowanie wersji {n}",
     /* The designer's words: the title after a publish, by where the revision is. */
+    "Published, rev {REV}": "Opublikowano, wer.\u00a0{REV}",
     "Revision {N} is published.": "Wersja {N} została opublikowana.",
     "Revision {N} is being sent.": "Wersja {N} jest wysyłana.",
     "Revision {N} is saved, not yet sent.": "Wersja {N} jest zapisana, jeszcze niewysłana.",
@@ -1216,7 +1217,6 @@
       "Nieużywana {WHO}: 1 odpowiedź, opublikowana przed początkiem okresu.",
     "{COUNT} replies were used by {WHO}, each published before the period began.":
       "Nieużywane {WHO}: {CARDS}, każda opublikowana przed początkiem okresu.",
-    "placeholder: How often each team used it.": "placeholder: Ile razy korzystał z niego każdy zespół.",
     "The catalog was not used.": "Z katalogu nie skorzystano ani razu.",
     "The catalog was used {TIMES}, and its one reply at least once.":
       "Z katalogu skorzystano {TIMES}; co najmniej raz użyto jego jedynej odpowiedzi.",
@@ -1587,6 +1587,10 @@
       "Obok zmiennych wbudowanych zespół może mieć własne: nazwę oraz reguły, które dobierają słowa. Proszę kliknąć <b>Zmienne</b>.",
     "The catalog's languages and folder, and its file name and team once it has them. Click <b>Catalog details</b>.":
       "Języki katalogu i jego folder, a także nazwa pliku i zespół, gdy już są. Proszę kliknąć <b>Szczegóły katalogu</b>.",
+    "A linked copy":
+      "Połączona kopia",
+    "A copy of this catalog for a second team, with its own edits. It can take the original's published changes when asked, and each is decided in Review.":
+      "Kopia tego katalogu dla drugiego zespołu, z własnymi zmianami. Na żądanie pobiera opublikowane zmiany z oryginału, a o każdej decyduje się w części <b>Do przejrzenia</b>.",
     "Everything that waits for a decision: changes team members propose, imported replies, a model's drafts, flagged replies, and findings, which are what Studio's own checks would put right. Click <b>Review</b>.":
       "Wszystko, co czeka na decyzję: zmiany proponowane przez członków zespołu, odpowiedzi z importu, szkice modelu, zgłoszone odpowiedzi oraz usterki, czyli to, co Studio radzi poprawić. Proszę kliknąć <b>Do przejrzenia</b>.",
     "A decision":
@@ -1623,8 +1627,8 @@
       "Stan samego Studia: katalogi, klucz podpisujący, połączenie z serwerami Etiudy. Tu warto zajrzeć, gdy coś nie działa.",
     "Ready for the first catalog":
       "Pora na pierwszy katalog",
-    "<b>+</b> makes one: empty or from a file. <b>Open a catalog file…</b> in the Repertoire brings in one made elsewhere. <b>Show tour</b> brings this tour back.":
-      "<b>+</b> tworzy katalog: pusty albo z pliku. <b>Otwórz plik katalogu…</b> w Repertuarze wczytuje katalog przygotowany gdzie indziej. <b>Pokaż przewodnik</b> otwiera ten przewodnik ponownie.",
+    "<b>+</b> makes one: empty, from a file, or as a linked copy. <b>Open a catalog file…</b> in the Repertoire brings in one made elsewhere. <b>Show tour</b> brings this tour back.":
+      "<b>+</b> tworzy katalog: pusty, z pliku albo jako połączoną kopię. <b>Otwórz plik katalogu…</b> w Repertuarze wczytuje katalog przygotowany gdzie indziej. <b>Pokaż przewodnik</b> otwiera ten przewodnik ponownie.",
     "The practice catalog":
       "Katalog do ćwiczeń",
     "The next steps are about this catalog. Click its tab to carry on.":
@@ -1996,12 +2000,19 @@
     "Made on Create, in the catalogs folder.": "Powstanie przy tworzeniu, w folderze katalogów.",
     "Languages ##catalog": "Języki katalogu",
     "The first is the primary one. They can be changed later.": "Pierwszy jest główny. Można je później zmienić.",
+    "as the original": "jak w oryginale",
     "Starts ##catalog": "Na początek",
     "Empty": "Pusty",
     "From a file": "Z pliku",
     "No replies yet.": "Bez odpowiedzi.",
     "Create opens the import next.": "Po utworzeniu otworzy się import.",
+    "Original": "Oryginał",
+    "A copy of a catalog already here. It can later take the original's published changes.":
+      "Kopia katalogu, który już tu jest. Później można do niej pobierać opublikowane zmiany z oryginału.",
+    "has a linked copy": "ma połączoną kopię",
+    "There is no catalog here that can be copied.": "Nie ma tu katalogu, który można skopiować.",
     "Create and import…": "Utwórz i importuj…",
+    "Create the copy": "Utwórz kopię",
     "A code, as en and pl are, and what the language is called in itself.":
       "Kod, na przykład en albo pl, i nazwa języka w tym języku.",
     "Every reply must carry this one. A reply with no text in another language shows this one on the desk instead of a gap.":
@@ -2121,7 +2132,22 @@
        the same file name (board 962 stage 5). */
     "{FILE} in the team's place is another catalog's file, or a file this Studio cannot open, so it was left as it is and nothing was written. Under another file name, this catalog can go there.":
       "Plik {FILE} w miejscu zespołu należy do innego katalogu albo to plik, którego to Studio nie potrafi otworzyć, więc pozostawiono go bez zmian i nic nie zapisano. Pod inną nazwą pliku ten katalog może tam trafić.",
-    /* A catalog taken off a team: shell/main.js, src/studio.mjs leaveTeam, src/publish.mjs. */
+    /* A linked copy and "Bring up to the original" (src/link.mjs, board 962, 2026-11-08 16:36): Catalog details' rows and the
+       press's refusals, in the copywriter's words. */
+    "Linked to": "Oryginał",
+    "Linked copy": "Połączona kopia",
+    "Make a linked copy": "Utwórz połączoną kopię",
+    "Bring up to the original": "Pobierz zmiany z oryginału",
+    "For a second team: a catalog of its own, which one press brings up to this one through the review.": "Dla drugiego zespołu: osobny katalog, do którego jednym przyciskiem pobiera się zmiany z tego katalogu, do przejrzenia.",
+    "The original has published rev {REV} since this copy was last brought up to it.": "Od ostatniego pobrania zmian w oryginale opublikowano wer. {REV}.",
+    "Up to date with the original's latest published revision.": "Najnowsze opublikowane wydanie oryginału jest już pobrane.",
+    "The original is no longer among this Studio's catalogs, so there is nothing to bring.": "Oryginału nie ma już wśród katalogów tego Studia, więc nie ma czego pobrać.",
+    "What the last press brought waits in the review queue.": "Zmiany z ostatniego pobrania czekają w części Do przejrzenia.",
+    "this catalog is not a linked copy, so there is no original to bring it up to": "ten katalog nie jest połączoną kopią, więc nie ma oryginału, z którego można pobrać zmiany",
+    "the original of this linked copy, catalog {ID}, is not in {DIR} any more, so nothing was brought": "oryginał tej połączonej kopii, katalog {ID}, nie znajduje się już w {DIR}, więc nic nie zostało pobrane",
+    "this catalog has no id yet, so a linked copy of it could not say what it was copied from": "ten katalog nie ma jeszcze identyfikatora, więc połączona kopia nie mogłaby wskazać, z czego ją skopiowano",
+    "brought from the original catalog at rev {REV}: each row is a change made there since this copy last took it in": "pobrane z oryginalnego katalogu w wer. {REV}: każdy wiersz to zmiana wprowadzona tam od ostatniego przyjęcia zmian przez tę kopię",
+    /* A catalog taken off its team or moved to another (board 962 stage 6, U1): shell/main.js, src/studio.mjs leaveTeam, src/publish.mjs. */
     "{FOLDER} is the place of a sealed team, and this catalog is not one of its catalogs, so it was not published there in the clear. Nothing was written.": "Folder {FOLDER} należy do zapieczętowanego zespołu, a ten katalog nie jest jednym z jego katalogów, więc nie opublikowano go tam jawnie. Nic nie zapisano.",
     "The team file in {FOLDER} is not the team this Studio leads, so the catalog was not taken off it. Nothing was changed.": "Plik zespołu w folderze {FOLDER} nie należy do zespołu, który prowadzi to Studio, więc nie odłączono od niego katalogu. Nic nie zmieniono.",
     "A move or a handover of this team is under way, so no catalog can be taken off it until that ends. Nothing was changed.": "Trwa przeniesienie lub przekazanie tego zespołu, więc dopóki się nie zakończy, nie można odłączyć od niego żadnego katalogu. Nic nie zmieniono.",
@@ -2129,6 +2155,10 @@
     "The team's licence is being renewed. The catalog can be removed from the team once it completes.": "Trwa odnawianie licencji zespołu. Katalog będzie można odłączyć od zespołu po jego zakończeniu.",
     "This Studio does not lead that team as a sealed one, so no catalog was taken off it. Nothing was changed.": "To Studio nie prowadzi tego zespołu jako zapieczętowanego, więc nie odłączono od niego żadnego katalogu. Nic nie zmieniono.",
     "This catalog is on no team, so there is no team to take it off. Nothing was changed.": "Ten katalog nie należy do żadnego zespołu, więc nie ma go od czego odłączyć. Nic nie zmieniono.",
+    "This catalog is part way through a move to another team, so it can be taken off only once the move is finished or the catalog is back on its old team. Nothing was changed.": "Ten katalog jest w trakcie przenoszenia do innego zespołu, więc można go odłączyć dopiero po dokończeniu przenoszenia albo po przywróceniu do dawnego zespołu. Nic nie zmieniono.",
+    "This catalog is on no team, so it cannot be moved; it can be added to a team instead. Nothing was changed.": "Ten katalog nie należy do żadnego zespołu, więc nie można go przenieść; można go natomiast dodać do zespołu. Nic nie zmieniono.",
+    "This catalog is on that team already, so it was not moved. Nothing was changed.": "Ten katalog jest już w tym zespole, więc go nie przeniesiono. Nic nie zmieniono.",
+    "The catalog is off its old team, and that team's place has not yet taken the change, so for now it is on no team. Finish the move completes it.": "Katalog jest już odłączony od dawnego zespołu, ale miejsce tego zespołu nie przyjęło jeszcze zmiany, więc na razie nie należy do żadnego zespołu. Przenoszenie można dokończyć przyciskiem Dokończ przenoszenie.",
     "Publishing cannot be set to Plain for a team with more than one catalog. Nothing was changed.": "W zespole z więcej niż jednym katalogiem Publikowania nie można ustawić na Jawne. Nic nie zmieniono.",
     "The name could not be saved, and the folder could not be restored. The catalog is now in {NOW} and was in {WAS}. Open it there, or move the folder back manually.":
       "Nie udało się zapisać nazwy ani przywrócić folderu. Katalog jest teraz w folderze {NOW}, a był w {WAS}. Można otworzyć go w obecnym miejscu albo ręcznie przenieść folder z powrotem.",
@@ -3002,9 +3032,11 @@
     /* What the team key means for the lead, in place of its generation number (rev words, 2026-10-15). A draft, the copywriter's to replace. */
     "A team file is signed with this Studio's signing key, and Settings shows there is none yet.": "Plik zespołu podpisuje się kluczem podpisu tego Studia, a Ustawienia pokazują, że jeszcze go nie ma.",
     "This catalog is kept inside {FOLDER}, so a sealed copy there would sit beside the catalog in the clear; nothing was changed.": "Ten katalog leży w folderze {FOLDER}, więc zapieczętowana kopia leżałaby tam obok jawnego katalogu; nic nie zmieniono.",
+    "This catalog has a team already, so it did not join another.": "Ten katalog ma już zespół, więc nie dołączono go do innego.",
     "The team file in {FOLDER} is not the team this Studio leads, so this catalog did not join it.": "Plik zespołu w folderze {FOLDER} nie należy do zespołu, który prowadzi to Studio, więc nie dołączono do niego tego katalogu.",
     "This team's catalogs go out in the clear, so another catalog cannot join it.": "Katalogi tego zespołu są publikowane jawnie, więc nie może do niego dołączyć inny katalog.",
     "{FOLDER} already holds {FILE}, which is another catalog, so this catalog did not join the team. Under another file name it can.": "W folderze {FOLDER} jest już plik {FILE}, a to inny katalog, więc nie dołączono tego katalogu do zespołu. Pod inną nazwą pliku będzie to możliwe.",
+    "This catalog is on another team this Studio leads, so it did not join this one.": "Ten katalog należy do innego zespołu, który prowadzi to Studio, więc nie dołączono go do tego zespołu.",
     "A move or a handover of this team is under way, so no catalog can join it until that ends. Nothing was changed.": "Trwa przeniesienie lub przekazanie tego zespołu, więc dopóki się nie zakończy, żaden katalog nie może do niego dołączyć. Nic nie zmieniono.",
     "The team's licence has ended, so no catalog can join the team until it is renewed. Nothing was changed.": "Licencja zespołu wygasła, więc dopóki nie zostanie odnowiona, żaden katalog nie może dołączyć do zespołu. Nic nie zmieniono.",
     "The team's licence is being renewed. The catalog can be added to the team once it completes.": "Trwa odnawianie licencji zespołu. Katalog będzie można dodać do zespołu po jego zakończeniu.",
@@ -3027,45 +3059,12 @@
     "Back to the default": "Przywrócono domyślny skrót",
     "Alternative cleared": "Usunięto skrót alternatywny",
     "none": "brak",
-    /* A catalog taken off a team. */
+    /* A catalog taken off its team, or moved to another (board 962 stage 6, U1 and U3). */
     "Remove {TITLE} from {TEAM}?": "Usunąć katalog {TITLE} z zespołu {TEAM}?",
-    /* One catalog on several teams (ui/catalog-teams.js). A key that begins "placeholder:" waits for the designer's words. */
-    "Add to a team…": "Dodaj do zespołu…",
-    "Still on rev {N}.": "Nadal wer. {N}.",
-    "Studio tries again by itself.": "Studio samo ponawia próbę.",
-    "Sending rev {N}…": "Wysyłanie wer. {N}…",
-    "Add {CATALOG} to a team": "Dodaj katalog {CATALOG} do zespołu",
-    "Each team added is sent rev {N}.": "Każdy dodany zespół otrzyma wer. {N}.",
-    "It leaves the Library on every team member's desk, and no new revision reaches them.": "Katalog zniknie z Biblioteki na stanowisku każdego członka zespołu i nie dotrze do nich żadna nowa wersja.",
-    "The other teams keep it.": "Pozostałe zespoły go zachowają.",
-    "Adding it to the team again restores it.": "Ponowne dodanie go do zespołu go przywraca.",
-    "Every computer on the {N} teams loads this revision by itself, between conversations.": "Każdy komputer w zespołach ({N}) wczyta tę wersję samodzielnie, między rozmowami.",
-    "{N} teams": "Zespoły: {N}",
-    "computer": "komputer",
-    "computers": "komputerów",
-    "{N} computer": "komputery: {N}",
-    "{N} computers": "komputery: {N}",
-    "Revision {N} is published": "Wersja {N} została opublikowana",
-    "Revision {N} is published on {A} of {B} teams": "Wersja {N} opublikowana, zespoły: {A} z {B}",
-    "Each computer loads it by itself, between conversations.": "Każdy komputer wczyta ją samodzielnie, między rozmowami.",
-    "Studio sends it to the remaining team by itself. This window can be closed.": "Do pozostałego zespołu Studio wyśle ją samo. To okno można zamknąć.",
-    "Studio sends it to the remaining teams by itself. This window can be closed.": "Do pozostałych zespołów Studio wyśle ją samo. To okno można zamknąć.",
-    "Where it went": "Dokąd trafiła",
-    "not sent yet": "jeszcze nie wysłano",
-    "{N} reply went out in {REV}": "Odpowiedzi w {REV}: {N}",
-    "{N} replies went out in {REV}": "Odpowiedzi w {REV}: {N}",
-    "placeholder: Etiuda's servers cannot be reached just now.": "placeholder: Serwery Etiudy są teraz niedostępne.",
-    "placeholder: The team's copy on this computer cannot be written just now.": "placeholder: Kopii zespołu na tym komputerze nie można teraz zapisać.",
-    "placeholder: No revision has reached it yet.": "placeholder: Nie dotarła do niego jeszcze żadna wersja.",
-    "placeholder: Each team added receives the first revision when it is published.": "placeholder: Każdy dodany zespół otrzyma pierwszą wersję po jej opublikowaniu.",
-    "placeholder: The catalog is off {TEAM}. The other teams keep it.": "placeholder: Katalog jest odłączony od zespołu {TEAM}. Pozostałe zespoły go zachowują.",
-    "placeholder: Computers that already use this catalog load this revision by themselves, between conversations. The others are offered it and decide.": "placeholder: Komputery, na których ten katalog jest już używany, wczytają tę wersję samodzielnie, między rozmowami. Pozostałe otrzymają propozycję jej wczytania, a decyzja należy do użytkownika.",
-    "placeholder: Each computer offers it, and its user decides.": "placeholder: Każdy komputer zaproponuje jej wczytanie, a decyzja należy do użytkownika.",
-    "placeholder: rev {REV} published on {A} of {B} teams": "placeholder: wer. {REV} opublikowana, zespoły: {A} z {B}",
-    "placeholder: Computers on the {N} teams: {M}": "placeholder: Komputery w zespołach ({N}): {M}",
-    "placeholder: Take as a base": "placeholder: Użyj jako podstawy",
-    "placeholder: Take it as a base in Settings, Teams and licence": "placeholder: Użyj jako podstawy w Ustawieniach, w części Zespoły i licencja",
+    "Its revisions are withdrawn from the team, so it leaves the Library on every team member's desk and no new revision reaches them.": "Jego wydania zostaną wycofane z zespołu, więc katalog zniknie z Biblioteki na stanowisku każdego członka zespołu i nie dotrze do nich żadne nowe wydanie.",
+    "Adding it to {TEAM} again and publishing restores it.": "Ponowne dodanie go do zespołu {TEAM} i opublikowanie go przywraca.",
     "Take off this team": "Odłącz od tego zespołu",
+    "Move to another team…": "Przenieś do innego zespołu…",
     "{TITLE}, not among this Studio's catalogs": "{TITLE}, poza katalogami tego Studia",
     "catalog {ID}, not among this Studio's catalogs": "katalog {ID}, poza katalogami tego Studia",
     "This team holds no catalog.": "Ten zespół nie ma żadnego katalogu.",
@@ -3073,6 +3072,13 @@
     "This catalog is on no team, so it publishes nowhere yet. Put it on a team, or make one first.": "Ten katalog nie należy do żadnego zespołu, więc nigdzie jeszcze nie jest publikowany. Dodaj go do zespołu albo najpierw utwórz zespół.",
     /* The publishing refusal opens with its outcome, as Studio's refusals do; the page's own line above keeps the state's wording. */
     "Assign this catalog to a team before publishing.": "Przed publikacją należy przypisać katalog do zespołu.",
+    "Move {CATALOG} to another team?": "Przenieść katalog {CATALOG} do innego zespołu?",
+    "Team members on {TO} receive the catalog. Team members on {FROM} keep the revision they have, and changes waiting in Review are withdrawn.":
+      "Członkowie zespołu {TO} otrzymają katalog. Członkowie zespołu {FROM} zachowają wydanie, które mają, a zmiany czekające w części Do przejrzenia zostaną wycofane.",
+    "The catalog is on {TEAM} now.": "Katalog jest teraz w zespole {TEAM}.",
+    "Moving to {TEAM}": "W trakcie przenoszenia do zespołu {TEAM}",
+    "Finish the move": "Dokończ przenoszenie",
+    "Put it back on {TEAM}": "Przywróć do zespołu {TEAM}",
     "Part way off {TEAM}": "W trakcie odłączania od zespołu {TEAM}",
     "Waiting for the team leader to publish the first revision.": "Oczekiwanie na pierwsze wydanie od lidera zespołu.",
     "Finish taking off": "Dokończ odłączanie",
@@ -4360,7 +4366,24 @@
     "No seat is free, so anyone added now who has no seat joins once one is.": "Brak wolnych miejsc: jeśli ktoś dodany teraz nie ma miejsca, dołączy, gdy któreś się zwolni.",
     "Add people to {TEAM}": "Dodaj osoby do zespołu {TEAM}",
     "Email addresses, one or a whole list, or a colleague's name": "Adresy e-mail, jeden lub cała lista, albo imię i nazwisko",
+    "Each person gets an email with the steps. The invitation waits in Etiuda Desk until they sign in with that address.": "Każda osoba dostanie e-mail z instrukcją. Zaproszenie czeka w Etiudzie Desk do zalogowania na ten adres.",
+    "email sent {DATE}": "e-mail wysłany: {DATE}",
+    "Email not sent": "E-mail nie został wysłany",
+    "Send again": "Wyślij ponownie",
+    "Copy message": "Skopiuj wiadomość",
+    "Today's limit is reached. It can be sent tomorrow.": "Dzisiejszy limit został wyczerpany. Można wysłać jutro.",
+    "Etiuda does not email this address yet.": "Etiuda nie wysyła jeszcze e-maili na ten adres.", "Etiuda does not email this address. Copy the message and send it.": "Etiuda nie wysyła e-maili na ten adres. Proszę skopiować wiadomość i ją wysłać.",
     "No email is sent. The invitation appears in Etiuda Desk when the person signs in with that address.": "Żadna wiadomość nie jest wysyłana. Zaproszenie pojawia się w Etiudzie Desk po zalogowaniu na ten adres.",
+    "{NAME} invites you to {TEAM}.": "{NAME} zaprasza do zespołu {TEAM}.",
+    "The team's ready replies to customers are in Etiuda Desk, a program for your computer.": "Gotowe odpowiedzi zespołu dla klientów są w Etiudzie Desk, programie na komputer.",
+    "Install Etiuda Desk from etiuda.dev. If your company installs programs for you, ask its IT department.": "Zainstalować Etiudę Desk ze strony etiuda.dev. Jeśli programy instaluje firma, należy poprosić o to dział IT.",
+    "Sign in with this address: {ADDRESS}.": "Zalogować się na ten adres: {ADDRESS}.",
+    "Press Join on the invitation.": "Nacisnąć „Dołącz” przy zaproszeniu.",
+    "Not expecting this? You can ignore it. Nobody joins unless they sign in with this address and press Join.": "Zaproszenie przyszło przez pomyłkę? Można je zignorować. Do zespołu dołącza tylko ten, kto zaloguje się na ten adres i naciśnie „Dołącz”.",
+    "{DOMAIN} is not among the domains your organisation allows. The licence's owner can add it in Administration.": "Domeny {DOMAIN} nie ma wśród dozwolonych w organizacji. Może ją dodać właściciel licencji w Administracji.",
+    "Write domains such as example.com, separated by commas.": "Proszę wpisać domeny, np. example.com, oddzielone przecinkami.",
+    "Other domains that can be invited": "Inne domeny, do których można wysyłać zaproszenia",
+    "The organisation's own domains are always allowed.": "Domeny organizacji są zawsze dozwolone.",
     "“{NAME}” is neither an email address nor a ticked name.": "„{NAME}” nie jest adresem e-mail ani zaznaczoną osobą.",
     "A catalog is published to a team and reaches everyone on it.": "Katalog publikuje się zespołowi i trafia on do każdego, kto do niego należy.",
     "New team": "Nowy zespół",
@@ -4811,9 +4834,10 @@
     "Waiting for {NEW} to take the team over.": "Zespół czeka na przejęcie. Nowy lider zespołu: {NEW}.",
     "Withdraw the change": "Wycofaj zmianę",
     /* THE SECOND ZONE AND A COPY'S CHIPS: the copywriter's words (the same file, strings 12 to 14 and 26 to 48, as her
-       addendum replaces them: the follow's six states, and Settings' "Teams and keys").
+       addendum replaces them: the follow's six states, the copy lines after a Bring up, and Settings' "Teams and keys").
        "{LEAD}'s team ##zone" is her heading for the zone, whose Polish puts the name after a colon; the same English stands
        inside Settings' sentences with its own Polish. */
+    "original now at rev {N}": "oryginał ma już wersję {N}",
     "your own catalog, a copy of {ORIGINAL} from {LEAD}'s team": "własny katalog, kopia katalogu {ORIGINAL} z zespołu, który prowadzi {LEAD}",
     "your own copy": "własna kopia",
     "Yours: what you publish, and to which teams": "Własne: co publikuje to Studio i dla jakich zespołów",
@@ -4828,8 +4852,11 @@
     "· you are a member": "· członek zespołu",
     "published {DATE}": "opublikowano {DATE}",
     "Copied at its rev {K} into {NAME}, your own catalog (now rev {M}).": "Skopiowano w wersji {K} jako {NAME}, własny katalog tego Studia (teraz wersja {M}).",
+    "Copied at its rev {K} into {NAME}, your own catalog (now rev {M}); its changes up to rev {L} went to the copy's Review.": "Skopiowano w wersji {K} jako {NAME}, własny katalog tego Studia (teraz wersja {M}); zmiany do wersji {L} trafiły do części Do przejrzenia w kopii.",
+    "Copied into {NAME}, your own catalog (now rev {M}); its changes up to rev {L} went to the copy's Review.": "Skopiowano jako {NAME}, własny katalog tego Studia (teraz wersja {M}); zmiany do wersji {L} trafiły do części Do przejrzenia w kopii.",
     "Your desks receive {NAME}, not this one.": "Na stanowiska trafia {NAME}, a nie ten katalog.",
     "Not copied here.": "Brak kopii w tym Studiu.",
+    "Make a linked copy in Settings, Teams and licence": "Utwórz połączoną kopię w Ustawieniach, w części Zespoły i licencja",
     "More in Settings, Teams and licence: {N}": "Więcej w Ustawieniach, w części Zespoły i licencja: {N}",
     "Nothing has been sent yet.": "Nic jeszcze nie przysłano.",
     "What this team sends reaches this Studio only, never your desks.": "To, co wysyła ten zespół, trafia tylko do tego Studia, nigdy na stanowiska.",
@@ -4873,6 +4900,8 @@
       "To Studio nie jest członkiem żadnego zespołu.",
     "A team member writes only its request to join and the catalog it has in use, so nothing else was written.":
       "Członek zespołu zapisuje tylko swoją prośbę o dołączenie i katalog, którego używa, więc nic więcej nie zostało zapisane.",
+    "the team that holds the original is out of reach from here, so nothing was brought":
+      "zespół, w którym jest oryginał, jest stąd nieosiągalny, więc nic nie zostało pobrane",
     "the team this Studio is on holds no revision of that catalog this Studio can open, so no copy was made":
       "w zespole, którego członkiem jest to Studio, nie ma wydania tego katalogu, które to Studio może otworzyć, więc nie utworzono kopii",
     /* A request to join a team as a teammate, by the team leader's name or address, in place of a pasted invitation: placeholders for
@@ -5120,9 +5149,6 @@
     "{N} more are named and not admitted yet.": "{N} kolejne są nazwane, ale jeszcze nieprzyjęte.",
     "people, on {M} computers": "osoby, komputery: {M}",
     /* the same Polish as the many form: the count is said with no word to agree with it ("z {M} komputerów", "komputery: {N}") */
-    "computers": "komputery",
-    "{N} computers": "komputery: {N}",
-    "{N} replies went out in {REV}": "Odpowiedzi w {REV}: {N}",
     "of {M} computers have revision {REV}": "z {M} komputerów ma już wydanie {REV}",
     "Not yet loaded on {N} computers": "Jeszcze bez wydania {REV}, komputery: {N}",
   };

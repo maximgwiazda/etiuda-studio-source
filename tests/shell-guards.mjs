@@ -3451,7 +3451,7 @@ async function main() {
 
     /* 19g G2: the project remembers a seal, the folder has no team file, and this Studio kept no team for it */
     const dirG = await signProject("first-key-g2-project");
-    editProject(dirG, (p) => { p.teams = [{ team: "t-0123456789abcdef", folder: p.folder }]; });
+    editProject(dirG, (p) => { p.sealedTeam = "t-0123456789abcdef"; });
     const g2 = await pressAll("first-key-g2", dirG);
     check(!g2.made && !g2.makes,
       "19g a project that remembers a seal, with no team file at the folder: the plan promises no key, and the publish makes"
@@ -3470,7 +3470,7 @@ async function main() {
     const teamH = fs.readdirSync(shareH).find((f) => !beforeH.has(f));
     fs.renameSync(atH, atH + ".aside");
     if (teamH) fs.renameSync(path.join(shareH, teamH), path.join(SCRATCH, "first-key-g3-team-aside.json"));
-    editProject(dirH, (p) => { p.folder = p.teams[0].folder; delete p.teams; });
+    editProject(dirH, (p) => { delete p.sealedTeam; });
     const g3 = await pressAll("first-key-g3", dirH);
     check(!!sealedH && !sealedH.error && !!teamH && !g3.made && !g3.makes,
       "19h a team this Studio kept for the folder, its file gone from the share and the key moved aside: the plan promises no key"
@@ -4847,7 +4847,7 @@ async function main() {
       const A = await here.M.newProject(root, "Alpha catalog", L), B = await here.M.newProject(root, "Beta catalog", L);
       const X = await here.M.newProject(away, "Other catalog", L);
       const id = A.project.id;
-      putProject(A.dir, { teams: [{ team: TEAM, folder: null }], base: { from: "a-source-catalog", team: TEAM, rev: 3 } });
+      putProject(A.dir, { sealedTeam: TEAM, linked: { from: "a-source-catalog", team: TEAM } });
       const twin = path.join(away, "Twin of Alpha"); fs.cpSync(A.dir, twin, { recursive: true });
       const empty = path.join(away, "Nothing here"); fs.mkdirSync(empty);
       const broken = path.join(away, "Broken one"); fs.mkdirSync(broken); fs.writeFileSync(path.join(broken, "project.json"), "{ not json");
@@ -4894,11 +4894,11 @@ async function main() {
         pl.page.S.screen = "unopened"; pl.page.paint();
         await withPoint(X.dir, () => press(pl.page, "point-catalog"));
         rec.pl = pl.node("#main").innerHTML.indexOf("jest inny katalog: Other catalog, a nie Alpha catalog, więc niczego nie zmieniono.") >= 0;
-        /* the folder holding this catalog: it opens as itself, in its own tab, with its team and what it was taken from */
+        /* the folder holding this catalog: it opens as itself, in its own tab, with its team and link */
         await withPoint(moved, () => press(P, "point-catalog"));
         rec.landed = P.S.screen === "project" && !!P.S.open && P.S.open.dir === moved && P.S.open.project.id === id;
         rec.tab = P.S.tabs.length === 2 && P.S.tabs[at] && P.S.tabs[at].dir === moved && P.S.tabs[at].id === id && P.S.tabs.every((t) => t.dir !== A.dir);
-        rec.team = !!P.S.open && P.S.open.project.teams.map((t) => t.team).join() === TEAM && P.S.open.project.base.from === "a-source-catalog";
+        rec.team = !!P.S.open && P.S.open.project.sealedTeam === TEAM && !!P.S.open.project.linked && P.S.open.project.linked.from === "a-source-catalog";
         rec.row = P.S.projects.some((p) => p.dir === moved && p.id === id) && P.S.projects.filter((p) => p.id === id).length === 1;
         rec.placed = (store().placed || {})[id];
         rec.listed = (await ask("studio:projects")).projects.some((p) => p.dir === moved && p.id === id);

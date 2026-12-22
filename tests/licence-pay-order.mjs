@@ -443,7 +443,7 @@ async function legs(ck) {
 
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const SCRATCH = path.join(ROOT, "scratch", "licence-pay-order-legs");
-const PLANT_FILES = ["core.mjs", "requests.mjs", "schema.sql", "pay.mjs", "pay-paddle.mjs", "pay-stripe.mjs", "attach.mjs", "erase.mjs", "keep.mjs", "scripts/attach-seats.mjs"];
+const PLANT_FILES = ["core.mjs", "requests.mjs", "schema.sql", "pay.mjs", "pay-paddle.mjs", "pay-stripe.mjs", "attach.mjs", "erase.mjs", "keep.mjs", "mail.mjs", "scripts/attach-seats.mjs"];
 /* One plant a mend: each puts back the fault its leg names. */
 const PLANTS = [
   { name: "pay-refund-changed", reds: ["F1b"], subs: [["pay.mjs", "THEN 'once' ELSE NULL END\")])); /* plant:pay-refund-changed */", "THEN 'once' ELSE 'held:changed' END\")]));"]] },

@@ -51,7 +51,6 @@ import { teamsFile, chooseSealed } from "../src/team-store.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { dayWords } from "./date-words.mjs";
 import { pressWhen, settleOn } from "./press.mjs";
-import { onTeamRecord } from "./plain-publish.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
@@ -105,7 +104,7 @@ const TEAM = "t-0123456789abcdef";
 function onTeam(dir, userData) {
   const at = path.join(dir, PROJECT_FILE);
   const p = JSON.parse(fs.readFileSync(at, "utf8"));
-  fs.writeFileSync(at, json(onTeamRecord(p, TEAM, { plain: true })), "utf8");
+  fs.writeFileSync(at, json(Object.assign(p, { sealedTeam: TEAM })), "utf8");
   if (!userData) return;
   fs.mkdirSync(userData, { recursive: true });
   chooseSealed(teamsFile(userData), TEAM, false, p.folder);

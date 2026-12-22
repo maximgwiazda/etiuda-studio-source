@@ -73,6 +73,7 @@ const DOMAINS = Object.freeze({
   askRefuse: "etiuda-licence-ask-refuse",
   askPass: "etiuda-licence-ask-pass",
   invite: "etiuda-licence-invite",
+  inviteDomains: "etiuda-licence-invite-domains",
   inviteWithdraw: "etiuda-licence-invite-withdraw",
   personAdmitAsk: "etiuda-licence-person-admit-ask",
   /* A lead admitting a person by the pseudonym its list gave, in place of a sign-in code (board 1017). */
@@ -246,6 +247,8 @@ const leadStopBytes = ({ person, lead, t, licence }) => lines(DOMAINS.leadStop, 
 /** The owner setting its licence's switch (decision 47's addition): "1" where colleagues' desks are seated by themselves, "0"
  *  where only people admitted are, the lead, t. Signed by the owner's key. */
 const licenceSetBytes = ({ orgDesks, lead, t, licence }) => lines(DOMAINS.licenceSet, ([orgDesks === true ? "1" : "0", lead, t]).concat(licenceLine(licence)));
+/** The owner's other domains an invitation may be emailed to (licence/set), comma-joined, the lead, t. Signed by the owner's key. */
+const inviteDomainsBytes = ({ inviteDomains, lead, t, licence }) => lines(DOMAINS.inviteDomains, ([inviteDomains.join(","), lead, t]).concat(licenceLine(licence)));
 /** The administrator's card on a licence whose seats follow Entra (decision 49): the provider, the ID token's hash, the Studio key,
  *  t. Signed by that Studio key, which it binds to nothing. */
 const licenceAdminBytes = ({ provider, tokenHash, lead, t, seed }) => lines(DOMAINS.licenceAdmin, [provider, tokenHash, lead, t].concat(seedLine(seed)));
@@ -426,8 +429,9 @@ const askRefuseBytes = ({ ask, lead, t, licence }) => lines(DOMAINS.askRefuse, (
 /** A lead inviting an address, and withdrawing it: the address as sent, the team or "-" (invite only), the lead, t. An address holds no
  *  newline (core.mjs addressOf). Signed by the lead's key. */
 /* `person`, where the lead picked someone from the colleague search, is that person's pseudonym on the licence (core.mjs invite). `list` marks an
-   invitation made as one of a pasted list: a line "list" before the licence line, so every request without it signs the bytes it always did. */
-const inviteBytes = ({ address, team, lead, t, person, licence, list }) => lines(DOMAINS.invite, (person === undefined ? [address, team || "-", lead, t] : [address, team || "-", person, lead, t]).concat(list === true ? ["list"] : [], licenceLine(licence)));
+   invitation made as one of a pasted list: a line "list" before the licence line, and `lang`, the email's language, a line "lang:xx" after it; without them nothing is added. */
+const inviteBytes = ({ address, team, lead, t, person, licence, list, lang }) => lines(DOMAINS.invite, (person === undefined ? [address, team || "-", lead, t] : [address, team || "-", person, lead, t])
+  .concat(list === true ? ["list"] : [], lang === undefined ? [] : ["lang:" + lang], licenceLine(licence)));
 const inviteWithdrawBytes = ({ address, lead, t, licence }) => lines(DOMAINS.inviteWithdraw, ([address, lead, t]).concat(licenceLine(licence)));
 /** A lead withdrawing an invitation by the handle invite and person/list answered (32 hex), the lead, t. Signed by the lead's key. */
 const inviteWithdrawHandleBytes = ({ invite, lead, t, licence }) => lines(DOMAINS.inviteWithdrawHandle, ([invite, lead, t]).concat(licenceLine(licence)));
@@ -495,7 +499,7 @@ const adminKeepBytes = ({ after, t }) => lines(DOMAINS.adminKeep, [after, t]);
 const signinNonce = (lead, seed) => hashLine(HASH_LINES.nonce, String(lead) + "\n" + String(seed));
 
 export { DOMAINS, HASH_LINES, CROCKFORD, checkBytes,
-  grantFetchBytes, signinBytes, seatDeskBytes, signinDeskBytes, signoutDeskBytes, personListBytes, personSearchBytes, personSearchAdminBytes, personAdmitBytes, personWithdrawBytes, personWithdrawAdminBytes, doorSetBytes, leadMakeBytes, leadStopBytes, licenceSetBytes, licenceAdminBytes, signinManagedBytes, signinDeskManagedBytes, signinRenewManagedBytes, licenceAdminManagedBytes, signinDeskPooledBytes, signinDeskManagedPooledBytes, personEraseBytes, storeGrantBytes, storeEndBytes, storeStudioBytes, storeKeysBytes, teamKeyBytes, askBytes, askBackBytes, askRefuseBytes, inviteBytes, inviteWithdrawBytes, inviteWithdrawHandleBytes, personAdmitAskBytes, personAdmitPersonBytes, leadKeyId, seatCertBytes, seatDoorsBytes, seatFreeBytes, seatStayBytes, signinRenewBytes, keysListBytes, keysEndBytes, seatListBytes, adminOrgBytes, adminAddressBytes, adminKeepBytes, signinNonce, tokenHash, orgHash,
+  grantFetchBytes, signinBytes, seatDeskBytes, signinDeskBytes, signoutDeskBytes, personListBytes, personSearchBytes, personSearchAdminBytes, personAdmitBytes, personWithdrawBytes, personWithdrawAdminBytes, doorSetBytes, leadMakeBytes, leadStopBytes, licenceSetBytes, inviteDomainsBytes, licenceAdminBytes, signinManagedBytes, signinDeskManagedBytes, signinRenewManagedBytes, licenceAdminManagedBytes, signinDeskPooledBytes, signinDeskManagedPooledBytes, personEraseBytes, storeGrantBytes, storeEndBytes, storeStudioBytes, storeKeysBytes, teamKeyBytes, askBytes, askBackBytes, askRefuseBytes, inviteBytes, inviteWithdrawBytes, inviteWithdrawHandleBytes, personAdmitAskBytes, personAdmitPersonBytes, leadKeyId, seatCertBytes, seatDoorsBytes, seatFreeBytes, seatStayBytes, signinRenewBytes, keysListBytes, keysEndBytes, seatListBytes, adminOrgBytes, adminAddressBytes, adminKeepBytes, signinNonce, tokenHash, orgHash,
   teamMoveBytes, teamMoveAdminBytes, teamLeaderBytes, teamLeaderAdminBytes, teamLeaderMakeBytes, teamDismissBytes, teamDismissAdminBytes, teamPeopleBytes, teamPeopleAdminBytes, peopleDoneBytes, moveTeamBytes, moveTakenBytes, moveStateBytes, teamListBytes, teamEndBytes, teamMineBytes, teamTakeBytes,
   coadminAddBytes, coadminAddAddressBytes, coadminRemoveBytes, coadminRemoveHandleBytes, ownerTransferBytes, ownerTransferCancelBytes, lapseDismissBytes, seatListFindBytes, personRemoveBytes, ownerTakeBytes, orgTeamsBytes, orgPeopleBytes, seatFreeManyBytes, personRemoveManyBytes,
   licenceLine, sha256Hex, hashLine, toHex };

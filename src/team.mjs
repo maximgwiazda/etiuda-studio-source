@@ -296,9 +296,8 @@ function withCatalog(team, catalog, entry, adopted) {
       throw new Error("the team's ring already holds key " + entry.keyId + " for catalog " + id + " under another public key; nothing changed");
     if (!same.length) out.ring.keys.push(JSON.parse(JSON.stringify(entry))); /* plant:with-catalog-ring */
   }
-  /* The author's desk is named only to the team it is on: a catalog can go on several, and none hears of another's people. */
-  const from = adoptedFromOf(adopted), ours = !!from && (out.roster || []).some((e) => e && e.desk && e.desk.id === from.desk);
-  if (ours) out.adopted = (Array.isArray(out.adopted) ? out.adopted.filter((a) => !a || String(a.catalog) !== id) : []).concat([{ catalog: id, desk: from.desk, original: from.original }]); /* plant:adopted-write */
+  const from = adoptedFromOf(adopted);
+  if (from) out.adopted = (Array.isArray(out.adopted) ? out.adopted.filter((a) => !a || String(a.catalog) !== id) : []).concat([{ catalog: id, desk: from.desk, original: from.original }]); /* plant:adopted-write */
   return hold(out);
 }
 

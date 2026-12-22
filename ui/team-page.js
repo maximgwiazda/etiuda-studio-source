@@ -5,7 +5,7 @@
 (window.STUDIO_SCREENS = window.STUDIO_SCREENS || {}).team = function (core) {
   const {
     $, ACTS, API, I, S, SELECTS, T, acctWhen, addressShaped, bubbleModule, chooseTeams, chosenAll, chosenDrop, chosenOf, chosenPaint, chosenPrune,
-    ctxStub, edsUp, emptyIcon, errOf, errBoxHtml, errText,
+    ctxCopy, ctxStub, edsUp, emptyIcon, errOf, errBoxHtml, errText,
     esc, fullNamed, hasRev, joinedSaid, knownName, personLine, lapseSaid, loadProjects, localDay, motionOff, newComputerHtml, newerOut, onRelay, onScreen, onTeamDir, onlyOf,
     openHomeTeam, openUpgradePlan, ownerOn, paint, paintCover, paintMain, personShown, prBackTo, refreshHeld, rowHeld, saidText, samePath,
     saveTeamTyped, searchFold, seg, selectedSaid, sentLine, signDay, signInBeside, signedIn, teamName, teamNewName, teamOwnName, teamProjects, teamTakes, tell, tickCell,
@@ -40,8 +40,6 @@
     if (teams.length) {
       const idx = Math.max(0, Math.min(S.teamTab || 0, teams.length - 1));
       const t = teams[idx];
-      /* A catalog on several teams names no one of them, so such a team is asked for by its own id. */
-      if (teamTakes(t) && t.relay && teamProjects(t).some((x) => { const p = (S.projects || []).find((y) => y && x && y.dir === x.dir); return p && (p.teams || []).length > 1; })) return t.id; /* plant:ct-team-by-id */
       const ps = teamProjects(t).filter((x) => x && x.dir);
       if (S.teamDir && ps.some((x) => samePath(x.dir, S.teamDir))) return S.teamDir;
       if (S.open && ps.some((x) => samePath(x.dir, S.open.dir))) return S.open.dir;
@@ -313,10 +311,47 @@
       + tickCell(on, name, "tick", ' data-of="waiting" data-id="' + esc(key) + '"')
       + '<div class="t"><b>' + esc(name) + "</b><small>" + line + "</small>" + (sub || "") + '</div><div class="a">' + acts + "</div></div>";
   }
-  /* WHERE AN INVITATION STANDS, in one place: its row's line and what the row offers. */
+  /* WHERE AN INVITATION STANDS, in one place: its row's line and what the row offers. Its email went, or did not, or the service says
+     nothing of one. */
+  /* "off" is a service that emails nobody; "unsure" may still arrive, so neither is offered again. */
+  const tmUnsent = (x) => !!x.mail && x.mail !== "sent" && x.mail !== "off" && x.mail !== "unsure";
+  const TM_MAIL_WHY = { held: () => T("Etiuda does not email this address yet."), listed: () => T("Etiuda does not email this address. Copy the message and send it.") };
   function tmInviteState(x, off) {
-    return { line: esc([Number.isFinite(x.at) ? T("invited {DATE}", { DATE: tpDay(x.at) }) : "", x.elsewhere ? T("On another team until they join.") : ""].filter(Boolean).join(" · ")),
-      acts: tpBtn("undo", T("Withdraw"), "person-invite-withdraw", ' data-v="' + esc(x.invite) + '"' + off, "quiet") };
+    const unsent = tmUnsent(x), why = TM_MAIL_WHY[x.mail] ? TM_MAIL_WHY[x.mail]() : "", at = ' data-v="' + esc(x.invite) + '"';
+    const first = unsent ? '<span class="tm-unsent"' + (why ? ' title="' + esc(why) + '"' : "") + ">" + esc(T("Email not sent")) + "</span>"
+      : x.mail === "sent" && Number.isFinite(x.mailAt) ? esc(T("email sent {DATE}", { DATE: tpDay(x.mailAt) }))
+        : Number.isFinite(x.at) ? esc(T("invited {DATE}", { DATE: tpDay(x.at) })) : "";
+    const again = !unsent || x.mail === "listed" ? "" : x.mail === "limit" ? '<small class="tm-lim">' + esc(T("Today's limit is reached. It can be sent tomorrow.")) + "</small>"
+      : tpBtn("sync", T("Send again"), "person-invite-again", at + (off || (S.tmSending === x.invite ? " disabled" : "")));
+    return { line: [first, x.elsewhere ? esc(T("On another team until they join.")) : ""].filter(Boolean).join(" · "),
+      acts: again + (unsent ? tpBtn("copy", T("Copy message"), "person-invite-copy", at, "quiet") : "")
+        + tpBtn("undo", T("Withdraw"), "person-invite-withdraw", at + off, "quiet") };
+  }
+  /* THE MESSAGE TO COPY, for a leader to send by their own means: the email's own words (service/licence/mail.mjs), without its footer. */
+  function tmMessage(address) {
+    const teams = S.teams || [], team = teamName(teams[Math.max(0, Math.min(S.teamTab || 0, teams.length - 1))]);
+    const name = S.lic && typeof S.lic.accountName === "string" ? S.lic.accountName.trim() : "";
+    return (name ? [T("{NAME} invites you to {TEAM}.", { NAME: name, TEAM: team }), ""] : []).concat([
+      T("The team's ready replies to customers are in Etiuda Desk, a program for your computer."), "",
+      "1. " + T("Install Etiuda Desk from etiuda.dev. If your company installs programs for you, ask its IT department."),
+      "2. " + T("Sign in with this address: {ADDRESS}.", { ADDRESS: address }), "3. " + T("Press Join on the invitation."), "",
+      "https://etiuda.dev", "", T("Not expecting this? You can ignore it. Nobody joins unless they sign in with this address and press Join.")]).join("\n");
+  }
+  const tmInvite = (key) => (S.people && (S.people.invites || []).find((x) => x.invite === key)) || null;
+  /* SEND AGAIN: the invitation made over, for the email it did not send. The row says what came of it, and nothing else is said. */
+  async function tmSendAgain(key) {
+    const dir = teamTargetDir(), x = tmInvite(key);
+    if (!dir || !x || !x.address || !API || !API.personInvite || S.tmSending || waitRunning) return;
+    S.tmSending = key;
+    paint();
+    let r = null;
+    try { r = await API.personInvite(dir, x.address); } catch (e) { r = { error: String((e && e.message) || e) }; }
+    if (onTeamDir(dir) && S.people && samePath(S.people.dir, dir)) {
+      S.people.said = !r || r.error ? Object.assign({}, S.people.said, { [key]: errOf(r) }) : {};
+      await peopleLoad(dir);
+    }
+    S.tmSending = null;
+    paint();
   }
   /* The account a person signed in with, by the provider's own name, then what it says: a work account's verified domain beside the name. */
   const TM_PROVIDERS = { microsoft: "Microsoft", google: "Google", lab: "Lab" };
@@ -332,7 +367,9 @@
     if (P.unread) return tmRow("unread", esc(T("Who is waiting could not be read just now.")), tpBtn("sync", T("Try again"), "people-again", P.reading ? " disabled" : ""), "", " data-people-unread"); /* plant:tp-waiting-unread */
     const run = waitDoneHere(), gone = new Set(run ? run.rows.filter((r) => r.state === "done").map((r) => r.key) : []), off = waitRunning ? " disabled" : "", none = tmNone();
     const said = (k) => (P.said && P.said[k] ? '<small class="tm-no" data-person-refused>' + esc(saidText(P.said[k])) + "</small>" : "");
-    const confirms = (P.confirms || []).filter((c) => !gone.has(c.ask)), invites = (P.invites || []).filter((x) => !gone.has(x.invite)), out = [];
+    const confirms = (P.confirms || []).filter((c) => !gone.has(c.ask)), out = [];
+    /* Those whose email did not go stand first. */
+    const invites = (P.invites || []).filter((x) => !gone.has(x.invite)).sort((a, b) => tmUnsent(b) - tmUnsent(a));
     if (none && led) {
       const of = Number(tmPool().of), say = of === 1 ? T("No seat is free: the <b>{K}</b> seat on the licence is taken. Only people who already have a seat can join until one is free or added.", { K: num(of) })
         : T("No seat is free: all <b>{K}</b> on the licence are taken. Only people who already have a seat can join until one is free or added.", { K: num(of) });
@@ -354,7 +391,7 @@
       const n = invites.length, v = { K: num(n) };
       out.push(tmRow("invites", n === 1 ? T("<b>{K}</b> invitation has not been accepted yet.", v) : T("<b>{K}</b> invitations have not been accepted yet.", v),
         tmFew("invites", invites, (x) => { const is = tmInviteState(x, off);
-          return tmWaitRow(x.invite, is.line, is.acts, ' data-person-invited="' + esc(x.invite) + '"' + (x.elsewhere ? " data-person-elsewhere" : ""), said(x.invite), x.address); }, FEW)));
+          return tmWaitRow(x.invite, is.line, is.acts, ' data-person-invited="' + esc(x.invite) + '"' + (x.elsewhere ? " data-person-elsewhere" : "") + (tmUnsent(x) ? " data-person-unsent" : ""), said(x.invite), x.address); }, FEW)));
     }
     return out.join("");
   }
@@ -740,6 +777,7 @@
     if (why === "invite-several") return { k: "several" };
     if (why === "invite-not-signed-in") return { k: "nosignin" };
     if (why === "invite-gone") return { k: "gone" };
+    if (why === "invite-domain") return { k: "domain", said };
     if (why === "lead-name-address") return { k: "bad" };
     if (why === "unreached") return { k: "unsent" };
     if (why === "slow-down") return { k: "limit" };
@@ -761,7 +799,7 @@
       case "unsent": return T("Not sent: Etiuda's servers did not answer");
       case "limit": return T("Not sent: the limit for one hour has been reached");
       case "stopped": return T("Not sent");
-      case "said": return saidText(o.said);
+      case "domain": case "said": return saidText(o.said);
       default: return "";
     }
   }
@@ -1068,7 +1106,7 @@
   }
   function tmCountHtml() {
     const A = tmAdd(), t = tmTyped(A.text), p = tmPool(), free = p ? Math.max(0, Number(p.of) - Number(p.held)) : Infinity, n = t.good.length + A.picks.length, out = [];
-    if (A.err) out.push(esc(A.err));
+    [].concat(A.err || []).forEach((e) => out.push(esc(e)));
     if (t.bad.length) out.push(esc(T("Not an email address: {LIST}", { LIST: t.bad.slice(0, 3).join(", ") })) + (t.bad.length > 3 ? " +" + (t.bad.length - 3) : ""));
     if (t.good.length > 1 || (t.good.length && A.picks.length)) out.push(T("To be added: <b>{N}</b>", { N: num(n) }));
     if (free < Math.max(1, n)) out.push(free ? T("Seats free on the licence: <b>{N}</b>. Beyond that, people who have no seat join as seats are freed or added.", { N: num(free) })
@@ -1081,7 +1119,8 @@
     const label = T("Email addresses, one or a whole list, or a colleague's name"); /* plant:invite-words */
     return "<h2>" + esc(T("Add people to {TEAM}", { TEAM: teamName(t) })) + '</h2><div class="body tm-add"><label for="tmAddText">' + esc(label) + "</label>"
       + '<textarea id="tmAddText" rows="3" spellcheck="false" maxlength="20000">' + esc(tmAdd().text) + '</textarea><div data-tm-picks>' + tmPickHtml() + '</div><div data-tm-count>' + tmCountHtml() + "</div><p>"
-      + esc(T("No email is sent. The invitation appears in Etiuda Desk when the person signs in with that address.")) + "</p></div>"
+      + esc(S.people && S.people.mailing ? T("Each person gets an email with the steps. The invitation waits in Etiuda Desk until they sign in with that address.")
+        : T("No email is sent. The invitation appears in Etiuda Desk when the person signs in with that address.")) + "</p></div>"
       + '<div class="foot"><span class="spacer"></span><button class="btn" data-act="cover-close">' + esc(T("Cancel")) + "</button>"
       + '<button class="btn solid" data-act="tm-add-go"' + (tmCan() ? "" : " disabled") + ">" + esc(T("Confirm")) + "</button></div>";
   }
@@ -1400,6 +1439,7 @@
     S.people.reduction = whole && r.reduction && typeof r.reduction === "object" ? r.reduction : null;
     S.people.staysKept = whole && Array.isArray(r.staysKept) ? r.staysKept.filter((x) => typeof x === "string" && /^[0-9a-f]{64}$/.test(x)) : [];
     S.people.invites = whole && Array.isArray(r.invites) ? r.invites : [];
+    S.people.mailing = whole && r.mailing === true;
     S.people.confirms = whole && Array.isArray(r.confirms) ? r.confirms : [];
     /* Who left this team for a licence of their own, each by the name the shell gives (studio:people-list's `left`). */
     S.people.left = whole && Array.isArray(r.left) ? r.left.filter((x) => x && typeof x.name === "string" && x.name) : []; /* plant:left-tp-load */
@@ -1627,6 +1667,32 @@
     return "";   /* no other want has a bubble; the caller sets the text as markup */
   }
 
+  /* MOVING A CATALOG TO ANOTHER TEAM: the team, chosen only where there is more than one other, and one line of what the move
+     does; Confirm is the solid press. */
+  function teamMoveCoverHtml() {
+    onScreen("team");
+    const tm = S.teamMove || {};
+    const fromTeam = (S.teams || []).find((t) => t && t.id === tm.fromTeamId);
+    const otherTeams = chooseTeams().filter((t) => t && t.id !== tm.fromTeamId);
+    const targetId = tm.targetId || (otherTeams[0] ? otherTeams[0].id : "");
+    const toTeam = (S.teams || []).find((t) => t && t.id === targetId);
+    const teamPicker = otherTeams.length > 1 /* plant:move-pick-one */
+      ? '<div class="kv" data-move-team><span class="k">' + esc(T("The team")) + "</span>"
+        + seg("team-move-pick", otherTeams.map((t) => [t.id, teamName(t)]), targetId, "", T("The team")) + "</div>"
+      : "";
+    const outcome = T("Team members on {TO} receive the catalog. Team members on {FROM} keep the revision they have, and changes waiting in Review are withdrawn.",
+      { TO: toTeam ? teamName(toTeam) : "", FROM: fromTeam ? teamName(fromTeam) : "" });
+    return "<h2>" + esc(T("Move {CATALOG} to another team?", { CATALOG: tm.catTitle || "" })) + "</h2>"
+      + '<div class="body">'
+      + teamPicker
+      + '<p class="lede" data-move-said>' + esc(outcome) + "</p>"
+      + (S.err ? '<div class="kv" data-err><span class="n">' + esc(errText()) + signInBeside() + "</span></div>" : "")
+      + "</div>"
+      + '<div class="foot"><span class="spacer"></span>'
+      + '<button class="btn" data-act="cover-close">' + esc(T("Cancel")) + "</button>"
+      + '<button class="btn solid" data-act="do-team-move-catalog">' + esc(T("Confirm")) + "</button></div>"; /* plant:move-solid */
+  }
+
   /* THE QUESTION OF LETTING GO OF A TEAM THIS STUDIO HOLDS NO KEYS FOR (Team screen). The facts it carries are the copywriter's: what the
      team's members keep, what this Studio can no longer do, and that the draft stays. */
   function teamLetGoCoverHtml() {
@@ -1638,6 +1704,25 @@
       + '<div class="foot"><span class="spacer"></span>'
       + '<button class="btn solid" data-act="cover-close">' + esc(T("Cancel")) + "</button>"
       + '<button class="btn" data-act="do-team-letgo">' + esc(T("Confirm")) + "</button></div>";
+  }
+
+  function teamLeaveCoverHtml() {
+    onScreen("team");
+    const tl = S.teamLeave || {};
+    const catTitle = tl.catTitle || "";
+    const team = tl.teamName || "";
+    const heading = T("Remove {TITLE} from {TEAM}?", { TITLE: catTitle, TEAM: team });
+    const line1 = T("Its revisions are withdrawn from the team, so it leaves the Library on every team member's desk and no new revision reaches them.");
+    const line2 = T("Adding it to {TEAM} again and publishing restores it.", { TEAM: team });
+    return "<h2>" + esc(heading) + "</h2>"
+      + '<div class="body">'
+      + '<p class="lede">' + esc(line1) + "</p>"
+      + '<p class="lede">' + esc(line2) + "</p>"
+      + (S.err ? '<div class="kv" data-err><span class="n">' + esc(errText()) + signInBeside() + "</span></div>" : "")
+      + "</div>"
+      + '<div class="foot"><span class="spacer"></span>'
+      + '<button class="btn solid" data-act="cover-close">' + esc(T("Cancel")) + "</button>"
+      + '<button class="btn" data-act="do-team-catalog-leave">' + esc(T("Confirm")) + "</button></div>";
   }
 
   /* THE ACTS THE TEAM PAGE WRITES, joined to ui/app.js's ACTS. Each is looked up by name when pressed. */
@@ -1677,16 +1762,26 @@
       await piRun(L);
     }
     L.busy = false;
-    L.rows = no.concat(rows);
+    /* An address at a domain not allowed goes back to the field with why, once the others have gone through. */
+    const refused = rows.filter((x) => x.o && x.o.k === "domain");
+    L.rows = no.concat(rows.filter((x) => !refused.includes(x)));
     const left = L.rows.some((x) => x.o && x.o.k !== "invited" && x.o.k !== "dup");
     piKeep(dir, left ? L : null);
     const sent = rows.filter((x) => x.o && x.o.k === "invited").length;
     const note = [sent ? T("Invited: {N}.", { N: num(sent) }) : "", admitted ? T("Admitted: {N}.", { N: num(admitted) }) : ""].filter(Boolean).join(" ");
-    if (!onTeamDir(dir)) return;
+    /* Where the field cannot take them back, they stay on the list with why rather than being lost. */
+    const listThem = () => { if (refused.length) { L.rows = L.rows.concat(refused); piKeep(dir, L); } };
+    if (!onTeamDir(dir)) return listThem();
     S.dkNote = note ? [note] : null;
     await peopleLoad(dir);
     paint();
     await tmAfter();
+    if (!refused.length) return;
+    if (S.cover || !onTeamDir(dir)) { listThem(); paint(); return; }
+    S.tmAdd = { text: refused.map((x) => x.address).join("\n"), picks: [], err: [...new Set(refused.map((x) => saidText(x.o.said)))] };
+    S.teamWant = "add";
+    S.cover = "team";
+    paint();
   }
   const TEAM_ACTS = {
     "team-rename": async () => {
@@ -1902,7 +1997,7 @@
     },
     "do-team-catalog-leave": async () => {
       if (!S.teamLeave || S.teamLeaveBusy) return;
-      const { dir, teamId, catId, others, teamName: name } = S.teamLeave;
+      const { dir, teamId, catId } = S.teamLeave;
       if (!teamId || !catId) return;
       S.teamLeaveBusy = true;
       const res = API && API.teamLeave ? await API.teamLeave(dir, teamId, catId) : { error: "No API" };
@@ -1924,7 +2019,7 @@
       S.cover = null;
       S.teamLeave = null;
       S.err = null;
-      S.teamToast = core.ctLeftSaid(others, name);
+      S.teamToast = T("The catalog is off the team, and it publishes nowhere until it is given a team.");
       tell(S.teamToast);
       if (API && API.teams) {
         try {
@@ -1953,7 +2048,7 @@
       const dir = teamTargetDir();
       if (!dir) return;
       S.letGoBusy = true; S.err = null; paintCover();
-      const res = API && API.teamLetGo ? await API.teamLetGo(dir, (S.desks && S.desks.team && S.desks.team.id) || "") : { error: "No API" };
+      const res = API && API.teamLetGo ? await API.teamLetGo(dir) : { error: "No API" };
       S.letGoBusy = false;
       if (!res || res.error) { S.err = errOf(res); paintCover(); return; }
       S.cover = null; S.err = null;
@@ -1962,6 +2057,58 @@
       }
       await refreshHeld(dir);
       paint();
+    },
+    "team-move-pick": (el) => {
+      const tid = el && el.getAttribute && el.getAttribute("data-v");
+      if (S.teamMove && tid) {
+        S.teamMove.targetId = tid;
+        paintCover();
+      }
+    },
+    "do-team-move-catalog": async () => {
+      if (!S.teamMove || S.teamMoveBusy) return;
+      const { dir, targetId } = S.teamMove;
+      if (!dir || !targetId) return;
+      S.teamMoveBusy = true;
+      const res = API && API.teamMoveCatalog ? await API.teamMoveCatalog(dir, targetId) : { error: "No API" };
+      S.teamMoveBusy = false;
+      if (!res || res.error) {
+        S.err = errOf(res);
+        if (API && API.teams) {
+          try {
+            const tr = await API.teams();
+            if (tr && tr.teams) S.teams = tr.teams;
+          } catch {}
+        }
+        await refreshHeld(dir);
+        paintCover();
+        const said = errText();
+        if (said) tell(said);
+        return;
+      }
+      const toTeam = (S.teams || []).find((t) => t && t.id === targetId);
+      const teamLabel = toTeam ? teamName(toTeam) : "";
+      S.cover = null;
+      S.teamMove = null;
+      S.err = null;
+      S.teamToast = T("The catalog is on {TEAM} now.", { TEAM: teamLabel });
+      tell(S.teamToast);
+      if (API && API.teams) {
+        try {
+          const tr = await API.teams();
+          if (tr && tr.teams) S.teams = tr.teams;
+        } catch {}
+      }
+      if (API && API.projects) {
+        try {
+          const pr = await API.projects();
+          if (pr && pr.projects) S.projects = pr.projects;
+        } catch {}
+      }
+      if (S.teamDir && samePath(S.teamDir, dir)) S.teamDir = "";
+      await refreshHeld(dir);
+      if (S.screen === "projects" && S.home === "team") await desksLoad();
+      else paint();
     },
     /* A desk's export, Plain or Sealed: one press writes the team file, no cover, and the segment shows what the team file says. */
     "team-exports": async (el) => {
@@ -2084,6 +2231,8 @@
     },
     /* Withdraw, Confirm and admit, and Decline on the rows under the field: at once, then the list again; a refusal is said on its row. */
     "person-invite-withdraw": async (el) => peopleAct(el, API && API.personInviteWithdraw),
+    "person-invite-again": async (el) => tmSendAgain(el.getAttribute("data-v")),
+    "person-invite-copy": async (el) => { const x = tmInvite(el.getAttribute("data-v")); if (x && x.address) await ctxCopy(tmMessage(x.address)); },
     "person-confirm": async (el) => peopleAct(el, API && API.personConfirm, true),
     "person-decline": async (el) => peopleAct(el, API && API.personDecline),
     "person-stay": (el) => {
@@ -2154,7 +2303,7 @@
   }
 
   return {
-    TEAM_ACTS, desksBodyHtml, desksLoad, keyMade, ordersAsk, ordersPaint, paintDesks, paintTeams, teamCoverHtml, teamLetGoCoverHtml,
-    teamProjectInfo, teamTargetDir, tpToggle
+    TEAM_ACTS, desksBodyHtml, desksLoad, keyMade, ordersAsk, ordersPaint, paintDesks, paintTeams, teamCoverHtml, teamLeaveCoverHtml, teamLetGoCoverHtml,
+    teamMoveCoverHtml, teamProjectInfo, teamTargetDir, tpToggle
   };
 };

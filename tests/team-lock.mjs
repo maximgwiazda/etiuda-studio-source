@@ -306,12 +306,12 @@ async function makeTestWorld(tag, o = {}) {
   fs.writeFileSync(path.join(projDir, "draft.json"), JSON.stringify(draft, null, 1) + "\n");
 
   const projectJson = {
-    folder: null,
-    teams: [{ team: teamId, folder: workDir }],
+    folder: workDir,
+    sealedTeam: teamId,
     draft: "draft.json",
     rev: 1,
   };
-  if (o.relay) projectJson.teams[0].relay = { rt, url: Relay.RELAY_URL, lead: keyDoc.public };
+  if (o.relay) projectJson.relay = { rt, url: Relay.RELAY_URL, lead: keyDoc.public };
   fs.writeFileSync(path.join(projDir, "project.json"), JSON.stringify(projectJson, null, 1) + "\n");
 
   const ringDoc = { format: Ring.RING_FORMAT, kind: Ring.RING_KIND, keys: [{ catalog: "cat1", keyId: keyDoc.keyId, public: keyDoc.public }] };

@@ -7,7 +7,8 @@
  * tc1   catalog B joins A's team: rev plus one listing both, the share's ring vouching both, B's edition sealed
  *       under the team key at the root, B's project pointed at the share under the team, and the head's editions naming both
  * tc2   on a relay mirror, B joins A's team: the ring inside the signed team file vouches both, the project names the relay and lead
- * tc3   refused by its sentence with nothing written: another key's team, a Plain team, B's fixed file name held by another catalog at the root
+ * tc3   refused by its sentence with nothing written: B has a team, another key's team, a Plain team, B's id on another team of
+ *       this Studio, B's fixed file name held by another catalog at the root
  * tc4   through the shell's studio:team-choose, refused by its sentence with nothing written: a move of the team under way, a
  *       handover under way, a team this Studio does not keep, a relay team whose move the relay was not told of, a relay team past its
  *       grant; and one that lands
@@ -64,7 +65,7 @@ const NL = "\n";
 const PASS = "harbour-lamp-passphrase";
 const ONLY = process.env.TEAM_CHOOSE_ONLY || "";
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 20;
+const EXPECTED = 19;
 
 let asserted = 0, failed = 0, skipped = 0;
 function check(cond, line) {
@@ -140,7 +141,6 @@ async function placeWorld(tag, o) {
 const chooseOpts = (w, more) => Object.assign({ key: w.keyPath, passphrase: PASS, teamId: w.teamId, folder: w.share, work: w.share,
   relay: { rt: ON_RELAY.rt, url: ON_RELAY.url }, elsewhere: [], teamKeys: w.teamKeys, userData: w.ud }, more || {});
 const projectOf = (dir) => JSON.parse(fs.readFileSync(path.join(dir, "project.json"), "utf8"));
-const rowOf = (dir, team) => (projectOf(dir).teams || []).find((r) => r.team === team) || null;
 
 /* A relay team for A, started as the shell starts one, with B published to a place of its own. */
 async function relayWorld(tag) {
@@ -227,8 +227,8 @@ await leg("tc1 B joins A's team: rev plus one listing both, the ring vouching bo
   const vouched = [w.idA, w.idB].every((id) => ring.keys.some((k) => k && (k.catalog === id || (Array.isArray(k.catalogs) && k.catalogs.indexOf(id) >= 0)) && k.public === w.keyDoc.public));
   const name = Pub.fixedName(w.B, projectOf(w.B), w.idB, w.B);
   const sealedThere = !!name && Pub.holdsId(path.join(w.share, name), w.idB, w.teamKeys) && !Pub.holdsId(path.join(w.share, name), w.idB, {});
-  const p = rowOf(w.B, w.teamId);
-  const pointed = !!p && path.resolve(p.folder) === path.resolve(w.share) && !!p.relay && p.relay.rt === ON_RELAY.rt;
+  const p = projectOf(w.B);
+  const pointed = path.resolve(p.folder) === path.resolve(w.share) && p.sealedTeam === w.teamId && !!p.relay && p.relay.rt === ON_RELAY.rt;
   const eds = Relay.editionsLed(w.share, after, w.teamKeys[w.teamId]).map((e) => e && e.catalog).sort();
   const head = eds.indexOf(w.idA) >= 0 && eds.indexOf(w.idB) >= 0;
   const ok = listed && vouched && sealedThere && pointed && head && r.carried === true;
@@ -243,22 +243,31 @@ await leg("tc2 on a relay mirror, B joins A's team: the ring inside the signed t
   const after = (await Team.heldTeam(w.mirror, { key: w.keyPath })).team;
   const listed = !!after && after.rev === before.rev + 1 && after.catalogs.indexOf(w.idC) >= 0 && after.catalogs.indexOf(w.idB) >= 0;
   const inside = !!after && !!after.ring && after.ring.keys.some((k) => k && k.catalog === w.idB && k.public === w.keyDoc.public);
-  const p = rowOf(w.B, w.relayTeam);
-  const pointed = !!p && path.resolve(p.folder) === path.resolve(w.mirror) && !!p.relay && p.relay.rt === w.rt && p.relay.lead === w.keyDoc.public;
+  const p = projectOf(w.B);
+  const pointed = path.resolve(p.folder) === path.resolve(w.mirror) && p.sealedTeam === w.relayTeam && !!p.relay && p.relay.rt === w.rt && p.relay.lead === w.keyDoc.public;
   const ok = listed && inside && pointed && r.carried === true;
   if (!ok) process.stderr.write("tc2 " + JSON.stringify({ listed, inside, pointed, carried: r.carried }) + NL);
   return ok;
 });
 
-await leg("tc3 refused by its sentence with nothing written: another key's team, a Plain team, a same-named file", async () => {
+await leg("tc3 refused by its sentence with nothing written: has a team, another key's team, a Plain team, the id on another team, a same-named file", async () => {
   const w = await placeWorld("tc3");
   const look = () => snap({ share: w.share, b: w.B, own: w.own });
   const out = {};
+  /* B has a team: its project names one. */
+  const pj = projectOf(w.B), withTeam = Object.assign({}, pj, { sealedTeam: "t-" + "a".repeat(16) });
+  fs.writeFileSync(path.join(w.B, "project.json"), JSON.stringify(withTeam, null, 1) + NL);
+  let was = look();
+  out.has = await refusedBy(Studio.chooseTeam(w.B, chooseOpts(w)), "This catalog has a team already") === true && look() === was;
+  fs.writeFileSync(path.join(w.B, "project.json"), JSON.stringify(pj, null, 1) + NL);
   /* Another key's team: this Studio's key is not the one the team names. */
   const other = path.join(w.ud, "other-key.json");
   fs.writeFileSync(other, JSON.stringify(await Sign.makeKeyFile({ passphrase: PASS }), null, 1) + NL);
-  let was = look();
+  was = look();
   out.other = await refusedBy(Studio.chooseTeam(w.B, chooseOpts(w, { key: other })), "The team file in {FOLDER} is not the team") === true && look() === was;
+  /* The id on another team of this Studio. */
+  was = look();
+  out.elsewhere = await refusedBy(Studio.chooseTeam(w.B, chooseOpts(w, { elsewhere: [w.idB] })), "This catalog is on another team") === true && look() === was;
   /* A same-named file holding another catalog at the root: A's own edition put there under B's fixed name. */
   const name = Pub.fixedName(w.B, projectOf(w.B), w.idB, w.B), aName = Pub.fixedName(w.A, projectOf(w.A), w.idA, w.A);
   fs.copyFileSync(path.join(w.share, aName), path.join(w.share, name));
@@ -275,7 +284,7 @@ await leg("tc3 refused by its sentence with nothing written: another key's team,
   return ok;
 });
 
-await leg("tc4 through the shell: a handover under way, a team going to another leader, a team not kept here, past its grant, its licence revoked (fetching, and fetched with none), each refused with nothing written; then one lands", async () => {
+await leg("tc4 through the shell: a handover under way, a team not kept here, past its grant, its licence revoked (fetching, and fetched with none), each refused with nothing written; then one lands", async () => {
   const w = await relayWorld("tc4");
   const sh = await loadShell(w.ud, studioThread);
   const out = {};
@@ -289,11 +298,6 @@ await leg("tc4 through the shell: a handover under way, a team going to another 
     putStore({ handover: { team: w.relayTeam, step: "(ii)" } });
     out.handover = await refusedWith("A move or a handover of this team is under way");
     if (storeWas === null) fs.writeFileSync(storeAt, "{}\n"); else fs.writeFileSync(storeAt, storeWas);
-    /* A team that goes to another leader takes no catalog from the moment the order stands. */
-    const bookAt = path.join(w.ud, "moves.json");
-    fs.writeFileSync(bookAt, JSON.stringify({ ["0".repeat(31) + "1"]: { kind: "out", team: w.relayTeam, into: null, name: "Team", to: "Nia Holm", total: 3, taken: 0, at: Date.now(), seen: Date.now(), whole: true, persons: [] } }) + NL);
-    out.given = await refusedWith("A move or a handover of this team is under way");
-    fs.writeFileSync(bookAt, "{}" + NL);
     /* A team this Studio does not keep: refused in the choose's sentence. */
     { const was = look(); const r = await sh.ask("studio:team-choose", w.B, "t-0123456789abcdef");
       out.notKept = !!r && !!r.error && JSON.stringify(r).indexOf("This Studio does not lead that team as a sealed one") >= 0 && look() === was ? true : r; }
@@ -325,18 +329,18 @@ await leg("tc5 a choose stopped after step 4 and after step 5, then pressed agai
   try { await Studio.chooseTeam(w4.B, chooseOpts(w4, { stopAfter: 4 })); } catch (e) { stop4 = /step 4/.test(String(e && e.message)); }
   const mid4 = (await Team.heldTeam(w4.share, { key: w4.keyPath })).team;
   const name4 = Pub.fixedName(w4.B, projectOf(w4.B), w4.idB, w4.B);
-  const listedNoFile = !!mid4 && mid4.catalogs.indexOf(w4.idB) >= 0 && !fs.existsSync(path.join(w4.share, name4)) && !rowOf(w4.B, w4.teamId);
+  const listedNoFile = !!mid4 && mid4.catalogs.indexOf(w4.idB) >= 0 && !fs.existsSync(path.join(w4.share, name4)) && !projectOf(w4.B).sealedTeam;
   const headSilent = Relay.editionsLed(w4.share, mid4, w4.teamKeys[w4.teamId]).every((e) => e.catalog !== w4.idB);
   await Studio.chooseTeam(w4.B, chooseOpts(w4));
   const end4 = (await Team.heldTeam(w4.share, { key: w4.keyPath })).team;
-  const whole4 = end4.rev === mid4.rev && fs.existsSync(path.join(w4.share, name4)) && !!rowOf(w4.B, w4.teamId);
+  const whole4 = end4.rev === mid4.rev && fs.existsSync(path.join(w4.share, name4)) && projectOf(w4.B).sealedTeam === w4.teamId;
   const w5 = await placeWorld("tc5b");
   let stop5 = false;
   try { await Studio.chooseTeam(w5.B, chooseOpts(w5, { stopAfter: 5 })); } catch (e) { stop5 = /step 5/.test(String(e && e.message)); }
   const name5 = Pub.fixedName(w5.B, projectOf(w5.B), w5.idB, w5.B);
-  const mid5 = fs.existsSync(path.join(w5.share, name5)) && !rowOf(w5.B, w5.teamId);
+  const mid5 = fs.existsSync(path.join(w5.share, name5)) && !projectOf(w5.B).sealedTeam;
   await Studio.chooseTeam(w5.B, chooseOpts(w5));
-  const whole5 = !!rowOf(w5.B, w5.teamId) && path.resolve(rowOf(w5.B, w5.teamId).folder) === path.resolve(w5.share);
+  const whole5 = projectOf(w5.B).sealedTeam === w5.teamId && path.resolve(projectOf(w5.B).folder) === path.resolve(w5.share);
   const ok = stop4 && listedNoFile && headSilent && whole4 && stop5 && mid5 && whole5;
   if (!ok) process.stderr.write("tc5 " + JSON.stringify({ stop4, listedNoFile, headSilent, whole4, stop5, mid5, whole5 }) + NL);
   return ok;
@@ -518,9 +522,9 @@ await leg("962s5k a handover writes relay.lead into every library project of the
   const fresh = Sign.readKeyFile(newKey);
   await Studio.handoverTeam(w.C, { key: newKey, passphrase: PASS, oldKey: w.keyPath, oldPassphrase: PASS, folder: w.mirror, projectsRoot: w.projects,
     userData: w.ud, teamKeys: w.teamKeys });
-  const c = rowOf(w.C, w.relayTeam), b = rowOf(w.B, w.relayTeam), a = rowOf(w.A, w.relayTeam);
-  const ok = !!c && c.relay.lead === fresh.public && !!b && !!b.relay && b.relay.lead === fresh.public && !a;
-  if (!ok) process.stderr.write("962s5k " + JSON.stringify({ c, b, a }) + NL);
+  const c = projectOf(w.C), b = projectOf(w.B), a = projectOf(w.A);
+  const ok = c.relay.lead === fresh.public && b.relay && b.relay.lead === fresh.public && !a.relay;
+  if (!ok) process.stderr.write("962s5k " + JSON.stringify({ c: c.relay && c.relay.lead === fresh.public, b: b.relay && b.relay.lead === fresh.public }) + NL);
   return ok;
 });
 
@@ -554,13 +558,13 @@ await leg("tc6 a publish from the screen runs inside the team's lock and writes 
   } finally { await sh.done(); }
 });
 
-await leg("tc7 a team file that cannot be read at the catalog's own place does not stop the choose: the catalog goes on the team beside it, that file left as it is", async () => {
+await leg("tc7 a team file at the catalog's own place that cannot be read refuses the choose, the target team and the project unchanged", async () => {
   const w = await placeWorld("tc7");
   /* A team file that will not read: a folder in its place, so reading it throws as an unreadable file does. */
   fs.mkdirSync(path.join(w.own, "etiuda-team.json"), { recursive: true });
-  const was = snap({ own: w.own });
-  const r = await Studio.chooseTeam(w.B, chooseOpts(w)).catch((e) => ({ error: said(e) }));
-  const ok = !r.error && rowOf(w.B, w.teamId) !== null && (await teamAt(w)).catalogs.indexOf(w.idB) >= 0 && snap({ own: w.own }) === was;
+  const was = snap({ share: w.share, b: w.B });
+  const r = await refusedBy(Studio.chooseTeam(w.B, chooseOpts(w)), "The team file in {FOLDER} does not read whole, so it is left as it is.");
+  const ok = r === true && snap({ share: w.share, b: w.B }) === was;
   if (!ok) process.stderr.write("tc7 " + JSON.stringify({ r }) + NL);
   return ok;
 });
@@ -636,23 +640,11 @@ async function genuineDeskFile() {
   if (!D.deskFileGenuine(doc, id)) throw new Error("the desk file made for this leg is not genuine");
   return { doc, deskId: id };
 }
-await leg("tc1015b a team whose roster does not hold the author's desk is told nothing of it: the catalog joins, and the team file names neither the desk nor the original", async () => {
-  const w = await placeWorld("tc1015b"), { doc, deskId } = await genuineDeskFile();
-  const landed = await Studio.landCatalog(w.projects, doc, path.join(w.ud, "temp-copy"), { title: "Tide notes", lang: "en" });
-  await Studio.chooseTeam(landed.dir, chooseOpts(w));
-  const text = fs.readFileSync(Team.teamPath(w.share), "utf8"), id = String(Pub.readProject(landed.dir).draft.id);
-  const ok = JSON.parse(text).catalogs.indexOf(id) >= 0 && text.indexOf(deskId) < 0 && text.indexOf(sha(ORIGINAL_ID)) < 0 && JSON.stringify(projectOf(landed.dir)).indexOf(deskId) >= 0;
-  if (!ok) process.stderr.write("tc1015b " + text.slice(0, 900) + NL);
-  return ok;
-});
-
 await leg("tc1015a a team catalog made from a member's desk file is listed in `adopted` as {catalog, desk, sha256 of the original}, signed, whole and heeded by the pinned engine as without it, its lineage and listing answers unmoved; a catalog not made from one adds no entry", async () => {
   const w = await placeWorld("tc1015a");
   const E = Engine, T = Engine.teamRules();
-  const { doc, deskId } = await genuineDeskFile();
-  const joins = async () => Team.writeTeam(w.share, Team.withDesk(await teamAt(w), { id: deskId, key: doc.desk.key, box: doc.desk.box }, "Ada desk"), { key: w.keyPath, passphrase: PASS });
-  await joins();
   const beforeText = fs.readFileSync(Team.teamPath(w.share), "utf8");
+  const { doc, deskId } = await genuineDeskFile();
   const temp = path.join(w.ud, "temp-copy");
   const landed = await Studio.landCatalog(w.projects, doc, temp, { title: "Tide notes", lang: "en" });
   const newId = String(Pub.readProject(landed.dir).draft.id);
@@ -713,6 +705,8 @@ const PLANTS = [
   ["seal-after-stale-kept", "src/studio.mjs", "962s5y", "    if (true) {"],
   ["handover-was", "src/studio.mjs", "962s5z", "  const written = (await writeTeam(folder, teamDoc, { key: opts.key, passphrase: opts.passphrase })).team;"],
   ["with-catalog-ring", "src/team.mjs", "tc2", "    ;"],
+  ["choose-has-team", "src/studio.mjs", "tc3", "  ;"],
+  ["choose-elsewhere", "src/studio.mjs", "tc3", "  ;"],
   ["choose-ours", "src/studio.mjs", "tc3", "  ;"],
   ["choose-sealed", "src/studio.mjs", "tc3", "  ;"],
   ["choose-taken", "src/studio.mjs", "tc3", "  if (false)"],
@@ -721,11 +715,11 @@ const PLANTS = [
   ["handover-every-lead", "src/studio.mjs", "962s5k", "    ;"],
   ["sharing-field", "src/team.mjs", "1013sw1", "  else ;"],
   ["place-under-way", "shell/main.js", "tc4", "  ;"],
-  ["ct-choose-given", "shell/main.js", "tc4", "    ;"],
   ["place-kept", "shell/main.js", "tc4", "  ;"],
   ["place-grant", "shell/main.js", "tc4", "    ;"],
   ["place-revoked", "shell/main.js", "tc4", "    ;"],
   ["adopted-write", "src/team.mjs", "tc1015a", "  ;"],
+  ["choose-own-unread", "src/studio.mjs", "tc7", "      ;"],
   ["publish-team-act", "shell/main.js", "tc6", "  const r = await (async (fn) => fn())(async () => {"],
 ];
 if (PLANTS_OFF || ONLY) {

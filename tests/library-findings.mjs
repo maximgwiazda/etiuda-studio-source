@@ -130,7 +130,7 @@ async function main() {
     const plans = {};
     for (const x of [F, D, E]) {
       opens[x.dir] = opens[x.dir] || await wire(Studio.openProject(x.dir));
-      opens[x.dir].project.teams = [{ team: "t-0123456789abcdef" }];
+      opens[x.dir].project.sealedTeam = "t-0123456789abcdef";
       plans[x.dir] = await wire(Studio.publishPlan(x.dir, licence));
     }
     const lintOf = (x) => opens[x.dir].lint;

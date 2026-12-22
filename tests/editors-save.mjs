@@ -202,7 +202,7 @@ const handlers = {
   open: async (d) => {
     if (OPEN_HELD && OPEN_HELD.dir === d) await OPEN_HELD.until;
     const o = await wire(S.openProject(d));
-    if (d === PUB) o.project.teams = [{ team: "t-0123456789abcdef" }];
+    if (d === PUB) o.project.sealedTeam = "t-0123456789abcdef";
     return Object.assign({}, o, { lint: Object.assign({ errors: 0, warnings: 0, rows: [] }, o.lint || {}), awaiting: o.awaiting || [] });
   },
   tabs: async () => [],
@@ -241,6 +241,7 @@ const handlers = {
   publish: (d, o) => { SENT.push({ verb: "publish" }); return wire(S.publishProject(d, { leadNotes: o.leadNotes, coverShowed: o.coverShowed })); },
   changesSince: async (d) => { const r = await wire(S.changesSince(d)); CHANGES = r.list || []; return r; },
   undoChange: (d, n, spot, sure) => { SENT.push({ verb: "undoChange", n }); return wire(S.undoChange(d, n, spot, sure)); },
+  linkedCopy: async () => { SENT.push({ verb: "linkedCopy" }); return { error: "not here" }; },
   csvPick: async () => { SENT.push({ verb: "csvPick" }); return { folder: "" }; },
   editorsUnsaved: async (on) => { UNSAVED.push(!!on); return { ok: true }; },
   /* the statistics answer names one reply nobody used, for es10's Show them in Replies */
@@ -440,7 +441,7 @@ try {
     const w = await openReply(page, q.a);
     await typeIn(page, w + ' textarea[data-f="body"][data-l="en"]', "Held over it all.");
     const went = {};
-    for (const [name, verb, attr] of [["lang-go", "removeLang", { "data-v": "pl" }], ["export-cards", "csvPick", {}],
+    for (const [name, verb, attr] of [["lang-go", "removeLang", { "data-v": "pl" }], ["link-copy", "linkedCopy", {}], ["export-cards", "csvPick", {}],
       ["arch-restore", "", { "data-e": "2026-01" }]]) {
       await minimise(page, w); SENT.length = 0;
       await page.evaluate((a, m) => { const b = document.createElement("button"); b.setAttribute("data-act", a); Object.keys(m).forEach((k) => b.setAttribute(k, m[k])); b.hidden = true; document.body.appendChild(b); b.click(); b.remove(); }, name, attr);

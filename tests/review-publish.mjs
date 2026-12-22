@@ -263,7 +263,7 @@ async function review(root) {
 
   /* ---- rv12: the mark the answer wrote, in the publish window's list, and its Undo there ---- */
   const opened12 = await wire(S.openProject(dir));
-  opened12.project.teams = [{ team: "t-0123456789abcdef" }];
+  opened12.project.sealedTeam = "t-0123456789abcdef";
   Object.assign(P.S, { open: opened12, screen: "project", section: "cards", sel: null, cover: null, tabs: [{ dir, name: "Harbour lamps", rev: 1 }] });
   await P.ACTS.publish();
   const mark12 = (P.S.chg && P.S.chg.list || []).find((e) => (e.cards || []).some((c) => c && c.id === id["Broken shade"] && c.now && c.now.commits));
@@ -671,7 +671,7 @@ async function publish(root) {
   const R = pageOn(root, "en");
   const P = R.page;
   const opened = await wire(S.openProject(dir));
-  opened.project.teams = [{ team: "t-0123456789abcdef" }];
+  opened.project.sealedTeam = "t-0123456789abcdef";
   Object.assign(P.S, { open: opened, screen: "project", section: "cards", lang: "en", sel: null,
     tabs: [{ dir, name: "Harbour lamps", rev: 1 }] });
   await P.ACTS.publish();
@@ -743,7 +743,7 @@ async function noTeam(root) {
   const R = pageOn(root, "en", { teams: () => Promise.resolve({ error: null, teams: [] }) });
   const P = R.page;
   const opened = await wire(S.openProject(dir));
-  delete opened.project.teams;
+  delete opened.project.sealedTeam;
   Object.assign(P.S, { open: opened, screen: "project", section: "cards", lang: "en", sel: null, tabs: [{ dir, name: "Harbour lamps", rev: 1 }] });
   await P.ACTS.publish();
   const h = R.node("#dlg").innerHTML;
@@ -765,7 +765,7 @@ async function afterRestore(root) {
   const R = pageOn(root, "en");
   const P = R.page;
   const opened = await wire(S.openProject(dir));
-  opened.project.teams = [{ team: "t-0123456789abcdef" }];
+  opened.project.sealedTeam = "t-0123456789abcdef";
   Object.assign(P.S, { open: opened, screen: "project", section: "cards", lang: "en", sel: null, tabs: [{ dir, name: "Harbour lamps", rev: 1 }] });
   await P.ACTS.publish();
   const btns = countButtons(R.node("#dlg").innerHTML);

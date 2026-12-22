@@ -46,6 +46,13 @@
 # and store/end are unchanged, so a person can still end their store). Unset, empty or any other text: the offer is as built. Use it
 # on a bad first day: `wrangler deploy --var STORE_OFFER:closed`, and a deploy without it opens the offer again.
 #
+# THE INVITATION'S EMAIL (mail.mjs), sent through the MAIL binding below (Cloudflare Email Sending, its sending domain onboarded and
+# its message previews off). Three settings, put with `wrangler secret put` so that no deploy of this file overwrites them:
+#   MAIL_FROM     the sender's address, on the onboarded domain
+#   MAIL_FIRM     the firm's details as the email's footer shows them, one line each
+#   MAIL_ONLY_TO  the addresses that may be written to, separated by commas or spaces; empty or missing means nobody, as in production
+# Without MAIL_FROM and MAIL_FIRM nothing is sent and every invitation is made as before.
+#
 # One optional variable, CONTACT: the way to reach us that the refusal of a full licence names; "etiuda.dev" unless set.
 name = "etiuda-licence-staging"
 main = "worker.mjs"
@@ -84,6 +91,9 @@ crons = ["17 3 * * *"]
 # The service logs nothing per request.
 [observability]
 enabled = false
+
+[[send_email]]
+name = "MAIL"
 
 # The database. schema.sql is its shape; create it in the EU jurisdiction (wrangler d1 create --jurisdiction eu),
 # apply migrations/, and write its id here before the deploy.

@@ -111,7 +111,7 @@ const W = await import(pathToFileURL(path.join(SERVICE, "worker.mjs")).href);
 const RQ = await import(pathToFileURL(path.join(SERVICE, "requests.mjs")).href);
 const AT = await import(pathToFileURL(path.join(SERVICE, "scripts", "attach-seats.mjs")).href);
 const L = await import("../src/licence.mjs");
-const FILES = ["core.mjs", "requests.mjs", "schema.sql", "pay.mjs", "pay-paddle.mjs", "pay-stripe.mjs", "attach.mjs", "erase.mjs", "keep.mjs"];
+const FILES = ["core.mjs", "requests.mjs", "schema.sql", "pay.mjs", "pay-paddle.mjs", "pay-stripe.mjs", "attach.mjs", "erase.mjs", "keep.mjs", "mail.mjs"];
 const realModules = async () => ({ core: await import(pathToFileURL(path.join(SERVICE, "core.mjs")).href), AT,
   held: await import(pathToFileURL(path.join(SERVICE, "scripts", "pay-held.mjs")).href),
   schema: fs.readFileSync(path.join(SERVICE, "schema.sql"), "utf8") });

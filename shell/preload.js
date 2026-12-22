@@ -62,7 +62,7 @@ contextBridge.exposeInMainWorld("STUDIO", {
   /* What the editors hold unsaved now, kept on this computer's disk in place of what was kept before. */
   editorsKept: (open) => ipcRenderer.invoke("studio:editors-kept", open),
   newProject: (name, langs, opts) => ipcRenderer.invoke("studio:new", name, langs, opts),
-  newFolder: (name) => ipcRenderer.invoke("studio:new-folder", name),
+  newFolder: (name, numbered) => ipcRenderer.invoke("studio:new-folder", name, numbered),
   practiceAdd: () => ipcRenderer.invoke("studio:practice-add"),
   /* A closed tab's project, removed only where "+" made it and nobody touched it (src/studio.mjs discardUntouched). */
   discardUntouched: (dir) => ipcRenderer.invoke("studio:discard-untouched", dir),
@@ -102,7 +102,8 @@ contextBridge.exposeInMainWorld("STUDIO", {
   teamChoose: (dir, teamId) => ipcRenderer.invoke("studio:team-choose", dir, teamId),
   teamEnd: (teamId) => ipcRenderer.invoke("studio:team-end", teamId),
   teamLeave: (dir, teamId, catalog) => ipcRenderer.invoke("studio:team-leave", dir, teamId, catalog),
-  teamLetGo: (dir, teamId) => ipcRenderer.invoke("studio:team-let-go", dir, teamId),
+  teamLetGo: (dir) => ipcRenderer.invoke("studio:team-let-go", dir),
+  teamMoveCatalog: (dir, teamId) => ipcRenderer.invoke("studio:team-move-catalog", dir, teamId),
   teamHandover: (dir, why) => ipcRenderer.invoke("studio:team-handover", dir, why),
   memberRemove: (dir, team, member, confirm) => ipcRenderer.invoke("studio:member-remove", dir, team, member, confirm),
   adminRefusedSeen: (n) => ipcRenderer.invoke("studio:admin-refused-seen", n),
@@ -178,6 +179,7 @@ contextBridge.exposeInMainWorld("STUDIO", {
   keysReplace: () => ipcRenderer.invoke("studio:keys-replace"),
   licenceTeam: () => ipcRenderer.invoke("studio:licence-team"),
   licenceSwitch: (on) => ipcRenderer.invoke("studio:licence-switch", on),
+  licenceInviteDomains: (typed, shown) => ipcRenderer.invoke("studio:licence-invite-domains", typed, shown),
   /* The lead's list of people who signed in, on a team's screen, each by pseudonym, and one admitted from the list (board 980, 1017). */
   peopleList: (dir) => ipcRenderer.invoke("studio:people-list", dir),
   personAdmit: (dir, person, from) => ipcRenderer.invoke("studio:person-admit", dir, person, from),
@@ -268,6 +270,8 @@ contextBridge.exposeInMainWorld("STUDIO", {
 
   renameProject: (dir, name) => ipcRenderer.invoke("studio:rename", dir, name),
   changeFileName: (dir, name) => ipcRenderer.invoke("studio:file-name", dir, name),
+  linkedCopy: (dir, name) => ipcRenderer.invoke("studio:linked-copy", dir, name),
+  bringUp: (dir) => ipcRenderer.invoke("studio:bring-up", dir),
   /* Board 962 stage 7: a Studio on another Studio's team. */
   followLeave: () => ipcRenderer.invoke("studio:follow-leave"),
   followState: () => ipcRenderer.invoke("studio:follow-state"),

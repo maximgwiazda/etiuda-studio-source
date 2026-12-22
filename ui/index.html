@@ -2094,7 +2094,6 @@ input.vr-big{width:15em}
 #main .rvw-g h2{font:400 17px/1.3 var(--sans);margin:0;color:var(--dim)}
 .rvw-g h2 b,.rvw-who{font:600 17px/1.3 var(--sans);color:var(--ink)}
 .rvw-who{border:0;background:none;padding:0;text-align:left}
-.rvw-team{font:400 14px/1.3 var(--sans);color:var(--dim);margin-left:10px}
 .rvw-who:hover{text-decoration:underline}
 .rvw-gone{color:var(--dim);font-size:13px}
 .stk-k.rvw-many{height:30px} /* plant:stk-many-place */
@@ -2733,45 +2732,6 @@ body.s-test-service .scrim.press{top:calc(var(--s-tb-h) + var(--band-h))}
 .pwd-say{margin:20px 0 0;font-size:13.5px;line-height:1.45;color:var(--dim)}
 /* after the press the other panes stand as they were, and take nothing */
 .pwc-cols.pd-on .pwc-pane:not(.dest){pointer-events:none}
-/* the teams the revision goes to, before the press and after it (the designer's values) */
-.pwt-list{margin:16px 0 0;padding:0;list-style:none;font-size:13.5px;min-height:0;overflow:auto;scrollbar-width:thin;flex:0 1 auto}
-.pwt-list li{display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:0 8px;align-items:center;padding:7px 2px;border-top:1px solid var(--line)}
-.pwt-list li:first-child{border-top:0}
-.pwt-list li.plain{grid-template-columns:minmax(0,1fr) auto}
-.pwt-list .nm{min-width:0;overflow-wrap:anywhere}
-.pwt-list .c{color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap}
-.pwt-list .ic{width:16px;height:16px;color:var(--mark)}
-.pwt-list .ring{width:9px;height:9px;border-radius:50%;border:1.5px solid var(--mark);margin-left:3px}
-.pwt-list .why{grid-column:2/-1;font-size:12.5px;line-height:1.4;color:var(--dim)}
-.pwt-list li.late .nm{font-weight:600}
-.pwc-cols.ct-after{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
-.pwc-cols.ct-after.ct-quiet{grid-template-columns:minmax(0,1fr)}
-.pwc-cols.ct-after .pwc-pane.gates,.pwc-cols.ct-after.ct-quiet .pwc-pane.write{display:none}
-.pwc-cols.ct-after .pwc-pane.dest{display:flex;order:-1}
-.pwc-cols.ct-after:not(.ct-quiet) .pwc-pane.write{display:flex;pointer-events:auto}
-/* The columns stand inside what scrolls: columns held to a height set the names past it to the right, out of sight. */
-.pwt-scroll{margin:16px 0 0;min-height:min(116px,100%);overflow:auto;scrollbar-width:thin;flex:0 1 auto}
-.ct-after .pwt-list.many{columns:260px 3;column-gap:32px;margin:0;overflow:visible}
-.ct-after .pwt-list.many li{break-inside:avoid;border-top:0;border-bottom:1px solid var(--line)}
-.ct-after .pwt-list.lateonly{margin-top:18px;flex:none}
-.ct-note{margin:0;padding:12px 0;font-size:14px;line-height:1.5;overflow-wrap:anywhere}
-.ct-note+.ct-note{border-top:1px solid var(--line)}
-.ct-before .pwc-dest>*,.ct-after .pwc-dest>*{flex:none}
-.pwc-dest>.pwt-list:not(.lateonly){min-height:min(116px,100%)}
-.ct-before .pwc-dest>.pwt-list,.ct-after .pwc-dest>.pwt-list:not(.lateonly),.ct-after .pwc-dest>.pwd-list.long,.ct-after .pwc-dest>.pwt-scroll{flex:0 1 auto}
-/* Catalog details' Teams row, and the bubble that adds one */
-.ct-list{display:grid;margin:2px 0 6px}
-.ct-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;align-items:center;min-height:38px;padding:4px 0;border-top:1px solid var(--line)}
-.ct-row:first-child{border-top:0}
-.ct-row .nm{font-size:14px;min-width:0;overflow-wrap:anywhere}
-.ct-row .why{grid-column:1/-1;font-size:12.5px;line-height:1.4;color:var(--dim);padding-bottom:4px}
-.ct-row .st{font-size:12.5px;color:var(--dim)}
-.ct-foot{display:flex;gap:8px;flex-wrap:wrap}
-.ct-pick{background:#fff;border-radius:8px;padding:4px 10px;margin:4px 0 10px;max-height:232px;overflow:auto;scrollbar-width:thin;color:#0f172a}
-.dlg.bub .ct-pick label{display:flex;gap:9px;align-items:center;padding:5px 0;font-size:13.5px;color:#0f172a}
-.ct-pick label span{min-width:0;overflow-wrap:anywhere}
-.ct-pick input{flex:none;accent-color:#5729a6;width:15px;height:15px;margin:0}
-.scrim.bubbled>.dlg.bub:has(.ct-pick){width:380px;max-width:calc(100vw - 24px)}
 .pwc-pane.pwc-gone,.dlg.press .foot.pwc-foot .btn.pwc-none{visibility:hidden}
 .dlg.press .foot.pwc-foot{display:flex;align-items:center;gap:10px;padding:10px 22px;background:var(--chrome);border-top:1px solid var(--line);border-radius:0}
 .pwc-foot .say{font-size:12.5px;color:var(--dim);display:inline-flex;gap:7px;align-items:center}
@@ -3000,11 +2960,10 @@ body.s-test-service .scrim.press{top:calc(var(--s-tb-h) + var(--band-h))}
   .pwc-bar{height:26px}.pwc-bar.c{height:35px}.pwc-bar.n{height:44px}.pwc-bar.r{height:16px}
   .pwc-labels{display:none}
   .pwc-legend{gap:12px}
-  /* Where it goes stands under the note, the checks beside both */
-  .pwc-cols.ct-before{grid-template-rows:auto minmax(0,1fr)}
-  .pwc-cols.ct-before .gates{grid-row:1/3}
-  .pwc-cols.ct-before .pwd-big{margin-top:12px}
-  .pwc-cols.ct-before .pwc-dest{padding:14px 16px}
+  .pwc-pane.dest{display:none}
+  /* after the press, Where it goes takes the note's place */
+  .pwc-cols.pd-on .pwc-pane.write{display:none}
+  .pwc-cols.pd-on .pwc-pane.dest{display:flex}
   .dlg.press .foot.pwc-foot{padding:8px 14px}
 }
 @media (max-height:600px){
@@ -3100,10 +3059,14 @@ body.s-test-service .scrim.press{top:calc(var(--s-tb-h) + var(--band-h))}
 .newcat .nc-pill{height:26px;padding:0 10px;font-size:12.5px;color:var(--ink)}
 .newcat .nc-pill .mono{font-size:12.5px;font-weight:600;color:var(--ink)}
 .newcat .nc-prim{font-weight:400;color:var(--dim);font-size:11.5px}
+.newcat .nc-as{color:var(--dim);font-size:13px}
 .newcat .nc-add{margin-left:4px}
 .newcat .nc-add .field{width:120px;flex:0 0 auto}
 .newcat .sx-row .c.nc-start{flex-direction:column;align-items:flex-start;gap:10px}
 .newcat .nc-line{margin:0;color:var(--dim);font-size:13px;line-height:1.4}
+.newcat .nc-orig{display:flex;align-items:center;gap:10px}
+.newcat .nc-orig label{color:var(--dim);font-size:13px}
+.newcat .nc-orig select.field{width:auto;min-width:220px;max-width:100%}
 .newcat .nc-acts{display:flex;align-items:center;gap:8px;margin-top:14px}
 .newcat .nc-err{color:var(--ink);font-size:13px;min-width:0;overflow-wrap:anywhere}
 @media (max-width:720px){.newcat .sx-row{grid-template-columns:minmax(0,1fr)}.newcat .sx-row .t{padding-top:0}}
@@ -3783,6 +3746,11 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 .tm-w small{font-size:12.5px;color:var(--dim)}
 .tm-w small.tm-no{color:var(--state-look)}
 .tm-w .a{flex:none;display:flex;gap:6px}
+/* An invitation whose email did not go: said in the waiting colour, with what can be done; the day's limit stands where Send again would. */
+.tm-unsent{color:var(--state-look)}
+.tm-w[data-person-unsent]{flex-wrap:wrap;row-gap:4px;padding-bottom:8px}
+.tm-w[data-person-unsent] .a{flex:1 0 100%;flex-wrap:wrap;align-items:center;padding-left:28px;box-sizing:border-box}
+.tm-w small.tm-lim{flex:1 0 100%;text-wrap:pretty}
 .tm-more{display:flex;gap:6px;flex-wrap:wrap}
 .tm-ev .wdone{border:0;padding:0}
 .tm-lines{padding:12px 20px}
@@ -4070,6 +4038,11 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 #main.org .ph-fact .btn{flex:none}
 #main.org .ph-lic{display:grid;grid-template-columns:max-content 1fr;gap:7px 14px;align-items:center;margin:10px 0 0;font-size:13px;font-variant-numeric:tabular-nums}
 #main.org .ph-lic .who{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+/* The other domains an invitation may be emailed to: the field and its note, the label level with the field. */
+#main.org .ph-lic .dom{display:flex;flex-direction:column;gap:4px;min-width:0}
+#main.org .ph-lic .dom .field{width:100%;max-width:420px;box-sizing:border-box}
+#main.org .ph-lic .dom small{font-size:12.5px;color:var(--dim);text-wrap:pretty}
+#main.org .ph-lic label.lbl{align-self:start;padding-top:7px}
 #main.org .radio{display:inline-flex;align-items:center;gap:7px;font-size:13px;border-radius:6px;outline:none}
 #main.org .radio::before{content:"";width:14px;height:14px;border-radius:50%;border:1.5px solid var(--edge);background:var(--field);flex:none;box-sizing:border-box}
 #main.org .radio.on::before{border:4.5px solid var(--mark-fill);background:#fff}
@@ -4403,7 +4376,6 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 <script src="repertoire-home.js"></script>
 <script src="settings-and-signin.js"></script>
 <script src="team-page.js"></script>
-<script src="catalog-teams.js"></script>
 <script src="administration.js"></script>
 <script src="org-page.js"></script>
 <script src="org-people.js"></script>

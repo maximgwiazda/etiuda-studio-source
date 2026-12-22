@@ -26,17 +26,22 @@
  * whose thread runs the verbs of src/studio.mjs on a scratch catalogs folder. NEW_CATALOG_SHOTS=<folder> also writes the shots.
  *
  *   nc10  the page is one Settings card of four rows (Name, Folder, Languages, Starts), the columns starting alike in every row, the
- *         name at most 520 px, the cursor in it, the folder a text, the languages pills, the two starts, the buttons under the
+ *         name at most 520 px, the cursor in it, the folder a text, the languages pills, the three starts, the buttons under the
  *         card at its right edge, the main one disabled while the name is blank
  *   nc11  the folder shown is the folder Create makes, for awkward names; no name shows the catalogs folder; a folder that exists
  *         refuses an empty catalog and one from a file as before, the refusal under the card left of the buttons
+ *   nc12  a linked copy's Folder line shows the next free number, and it is the folder made
  *   nc13  an answer that arrives late for an earlier name never replaces a newer one
- *   nc14  each start's button, what it calls and leaves behind: Empty, From a file (cancelled; the import failing)
- *   nc17  changing the start keeps the name and the languages set by hand
+ *   nc14  each start's button, what it calls and leaves behind: Empty, From a file (cancelled; the import failing), Linked copy
+ *   nc15  the picked original moved away before the press: refused, nothing made
+ *   nc16  Linked copy disabled with no catalog to copy (and where all hold a copy); the picker's held and last opened
+ *   nc17  changing the start keeps the name and the languages set by hand; a copy's languages are the original's
  *   nc18  a double press makes one catalog
  *   nc19  the keyboard order, the switch by Enter and Space, Enter in the name
  *   nc20  the Polish word for word, and every string the page asks for has its twin
  *   nc21  a narrow window, and a long path wraps
+ *   nc22  Make a linked copy in a catalog, naming none, is as it was
+ *   nc23  a copy that came to stand before the press is shown, never made over
  *   nc24  a repaint of the page keeps the hand on the control in use, the name's caret included
  *
  * WHAT IT CANNOT SEE, said rather than implied: the real window's focus ring and the look of the page, which are checked by eye in the shots.
@@ -63,7 +68,7 @@ import { dropEntry } from "./cache-drop.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "new-catalog-one");
-const EXPECTED = 35;
+const EXPECTED = 49;
 const SOURCE_AT = process.env.NEW_CATALOG_ONE_APP ? path.resolve(process.env.NEW_CATALOG_ONE_APP) : path.join(ROOT, "ui", "app.js");
 const source = fs.readFileSync(SOURCE_AT, "utf8");
 
@@ -324,8 +329,8 @@ async function pageLegsIn(browser) {
     check(f.focused === "newName" && f.nameTag === "INPUT" && f.folderTabbable === 0 && f.folderIsText,
       "nc10b the cursor is in the name field on opening, and the folder is text, not a control: " + JSON.stringify([f.focused, f.folderTabbable]));
     check(f.pills.join("|") === "EN Primary|PL" && f.pillRemovals === 2 && f.addField && /Add a language/.test(f.addBtn)
-          && f.seg.join("|") === "Empty|From a file" && f.segOn === "Empty" && f.under === "No replies yet.",
-      "nc10c the languages are pills, the first marked Primary, each removable while more than one is left, with Add a language and its code field; the two starts, Empty on, its line under them: " + JSON.stringify([f.pills, f.pillRemovals, f.seg, f.segOn, f.under]));
+          && f.seg.join("|") === "Empty|From a file|Linked copy" && f.segOn === "Empty" && f.under === "No replies yet.",
+      "nc10c the languages are pills, the first marked Primary, each removable while more than one is left, with Add a language and its code field; the three starts, Empty on, its line under them: " + JSON.stringify([f.pills, f.pillRemovals, f.seg, f.segOn, f.under]));
     check(f.btns.join("|") === "Cancel|Create" && f.createOff === true && f.below && f.rightEdge && f.solid && f.cancelAct === "close-screen",
       "nc10d Cancel and Create stand under the card at its right edge, Create disabled while the name is blank: " + JSON.stringify([f.btns, f.createOff, f.below, f.rightEdge]));
     await w.type("x");
@@ -365,7 +370,7 @@ async function pageLegsIn(browser) {
     await sleep(150);
     check(same(await w.folder(), w.root), "nc11a with no name, or blanks, it shows the catalogs folder alone");
 
-    /* a folder that exists: refused as today for an empty catalog and one from a file */
+    /* a folder that exists: refused as today for an empty catalog and one from a file; a copy takes the next number */
     fs.mkdirSync(path.join(w.root, "Taken"));
     await w.type("Taken");
     await w.settle((r) => (document.querySelector("#newFolder") || {}).textContent.endsWith("Taken"), w.root);
@@ -396,6 +401,35 @@ const tabsOf = (page) => page.evaluate(() => Array.from(document.querySelectorAl
 const jread = (dir, f) => { try { return JSON.parse(fs.readFileSync(path.join(dir, f), "utf8")); } catch { return null; } };
 
 async function pageLegsMore(browser) {
+  /* ---- nc12 A LINKED COPY'S FOLDER TAKES THE NEXT FREE NUMBER, AND THE LINE SHOWS IT --------------------------------------- */
+  await leg("nc12", async () => {
+    const w = await openWorld(browser, { catalogs: [{ name: "Alpha", opened: ago(1) }, { name: "Bravo", opened: ago(2) }, { name: "Charlie", opened: ago(3) }] });
+    fs.mkdirSync(path.join(w.root, "Taken")); fs.mkdirSync(path.join(w.root, "Taken 2"));
+    await w.open();
+    await w.start("copy");
+    const picks = [["Alpha", "Taken"], ["Bravo", "CON"], ["Charlie", "x".repeat(300)]];
+    const seen = [];
+    for (const [orig, name] of picks) {
+      await w.page.select("#newFrom", w.made[orig].dir);
+      await sleep(150);
+      const before = await w.folder();
+      await w.type(name);
+      await w.settle((was) => (document.querySelector("#newFolder") || {}).textContent !== was, before);
+      await sleep(80);
+      const shown = await w.folder(), was = w.names();
+      await w.click('#main .newcat [data-act="do-new"]');
+      await w.settle(() => !document.querySelector("#main .newcat"));
+      const added = w.names().filter((n) => was.indexOf(n) < 0);
+      seen.push({ orig, shown: path.basename(shown), made: added.map((n) => n.length > 20 ? n.slice(0, 8) + "..(" + n.length + ")" : n).join("|"),
+        ok: added.length === 1 && same(shown, path.join(w.root, added[0])), linked: !!(added[0] && (jread(path.join(w.root, added[0]), "project.json") || {}).linked) });
+      await w.open();
+      await w.start("copy");
+    }
+    check(seen.every((x) => x.ok && x.linked) && seen[0].shown === "Taken 3",
+      "nc12 for a linked copy the Folder line shows the next free number, as the making takes it, and the folder made is the one shown: " + JSON.stringify(seen));
+    await w.close();
+  });
+
   /* ---- nc13 AN ANSWER THAT COMES LATE FOR AN EARLIER NAME NEVER REPLACES A NEWER ONE ----------------------------------------- */
   await leg("nc13", async () => {
     const w = await openWorld(browser, { catalogs: [] });
@@ -421,7 +455,7 @@ async function pageLegsMore(browser) {
     w.calls.length = 0;
     await w.click('#main .newcat [data-act="do-new"]');
     await w.settle(() => /^Alpha/.test((document.querySelector("#tabs .tab.on") || {}).textContent || ""));
-    const a = { calls: w.calls.filter((c) => c[0] === "newProject"), dir: path.join(w.root, "Alpha"),
+    const a = { calls: w.calls.filter((c) => /^(newProject|linkedCopy)$/.test(c[0])), dir: path.join(w.root, "Alpha"),
       tabs: await tabsOf(w.page), door: await w.page.evaluate(() => !!document.querySelector("#wizPaste")) };
     const ad = jread(a.dir, "draft.json") || {};
     check(say0 === "Create" && a.calls.length === 1 && a.calls[0][0] === "newProject" && a.calls[0][1] === "Alpha"
@@ -462,10 +496,87 @@ async function pageLegsMore(browser) {
     check(said && /^Gamma/.test(c.on) && c.cards === 0 && c.there,
       "nc14b From a file, the import failing: the catalog stays, empty, and the tab is its own: " + JSON.stringify([said, c]));
 
+    /* Linked copy */
+    await w.open();
+    await w.start("copy");
+    const sel0 = await w.page.evaluate(() => { const s = document.querySelector("#newFrom"); return { v: s.value, opts: Array.from(s.options).map((o) => o.textContent) }; });
+    await w.page.select("#newFrom", w.made["Harbour lamps"].dir);
+    await sleep(150);
+    const sel = await w.page.evaluate(() => { const s = document.querySelector("#newFrom"); return { v: s.value, opts: Array.from(s.options).map((o) => o.textContent) }; });
+    await w.type("Delta");
+    const say2 = await w.page.evaluate(() => document.querySelector("#main .newcat .nc-acts .btn.solid").textContent.trim());
+    w.calls.length = 0;
+    await w.click('#main .newcat [data-act="do-new"]');
+    await w.settle(() => /^Delta/.test((document.querySelector("#tabs .tab.on") || {}).textContent || ""));
+    const orig = w.made["Harbour lamps"], dd = path.join(w.root, "Delta");
+    const dp = jread(dd, "project.json") || {}, dr = jread(dd, "draft.json") || {}, od = jread(orig.dir, "draft.json") || {};
+    const lc = w.calls.filter((x) => /^(newProject|linkedCopy)$/.test(x[0]));
+    check(say2 === "Create the copy" && sel0.v === path.join(w.root, "Gamma") && sel.v === orig.dir && lc.length === 1 && lc[0][0] === "linkedCopy" && lc[0][1] === orig.dir && lc[0][2] === "Delta"
+          && dp.displayName === "Delta" && dp.linked && dp.linked.from === od.id && JSON.stringify(dr.langs) === JSON.stringify(od.langs) && dr.id !== od.id,
+      "nc14c Linked copy (the picker opened on Gamma, the catalog last opened, and Harbour lamps picked): Create the copy calls the linked copy of the picked catalog under the name typed, and leaves it linked to the original in the folder: " + JSON.stringify([say2, lc.map((x) => x.slice(0, 3)), dp.linked && dp.linked.from === od.id]));
     check(w.errors.length === 0, "nc14d the page threw nothing in these legs: " + JSON.stringify(w.errors));
     await w.close();
   });
 
+  /* ---- nc15 THE ORIGINAL PICKED MAY BE MOVED OR GONE BY THE PRESS ----------------------------------------------------------- */
+  await leg("nc15", async () => {
+    const w = await openWorld(browser, { catalogs: [{ name: "Alpha", opened: ago(3) }, { name: "Bravo", opened: ago(2) }] });
+    await w.open();
+    await w.start("copy");
+    await w.page.select("#newFrom", w.made["Alpha"].dir);
+    await sleep(120);
+    await w.type("Copy of A");
+    const moved = path.join(w.base, "moved-alpha");
+    fs.renameSync(w.made["Alpha"].dir, moved);
+    const was = w.names();
+    w.calls.length = 0;
+    await w.click('#main .newcat [data-act="do-new"]');
+    await sleep(400);
+    const shown = await w.errText();
+    const lc = w.calls.filter((c) => c[0] === "linkedCopy");
+    const ask = await w.sh.api.linkedCopy(w.made["Alpha"].dir, "Copy of A");
+    const page = await w.page.evaluate(() => ({ up: !!document.querySelector("#main .newcat"), name: (document.querySelector("#newName") || {}).value }));
+    check(lc.length === 1 && lc[0][1] === w.made["Alpha"].dir && /project\.json/.test(shown) && shown.indexOf(w.made["Alpha"].dir) >= 0 && /project\.json/.test(ask.error || "") && w.names().join() === was.join() && page.up && page.name === "Copy of A",
+      "nc15 a picked catalog moved away before the press: the copy is refused in the words the shell gives for a catalog that is not there, nothing is made, the page and the name stay: " + JSON.stringify([shown.slice(0, 80), ask.error && ask.error.slice(0, 80), w.names(), page]));
+    check(w.names().join() === was.join(), "nc15a and asked again nothing is made either: " + JSON.stringify(w.names()));
+    await w.close();
+  });
+
+  /* ---- nc16 NO CATALOG THAT CAN BE COPIED, AND THE PICKER'S HELD AND LAST OPENED -------------------------------------------- */
+  await leg("nc16", async () => {
+    const w = await openWorld(browser, { catalogs: [] });
+    await w.open();
+    const none = await w.page.evaluate(() => { const s = Array.from(document.querySelectorAll("#main .newcat .seg span")).find((x) => x.getAttribute("data-v") === "copy");
+      return { off: s.getAttribute("aria-disabled"), title: s.title, act: s.getAttribute("data-act"), tab: s.tabIndex }; });
+    await w.click('#main .newcat .seg [data-v="copy"]');
+    const still = await w.page.evaluate(() => document.querySelector("#main .newcat .seg span.on").textContent.trim());
+    check(none.off === "true" && none.title === "There is no catalog here that can be copied." && none.act === null && none.tab === -1 && still === "Empty",
+      "nc16 with no catalog in Studio, Linked copy is disabled, its hover saying why, and a press leaves Empty on: " + JSON.stringify([none, still]));
+    await w.close();
+
+    const SET = [{ name: "Alpha", opened: ago(1) }, { name: "Bravo", opened: ago(5) }, { name: "Charlie", opened: ago(3) }];
+    const v = await openWorld(browser, { catalogs: SET });
+    await v.open(); await v.start("copy");
+    const first = await v.page.evaluate(() => { const s = document.querySelector("#newFrom"); return { v: s.value, opts: Array.from(s.options).map((o) => [o.textContent, o.disabled]) }; });
+    await v.close();
+    const x = await openWorld(browser, { catalogs: SET, prepare: async (made, root) => { await S.makeLinkedCopy(made["Bravo"].dir, { root }); } });
+    await x.open(); await x.start("copy");
+    const held = await x.page.evaluate(() => { const s = document.querySelector("#newFrom"); return { v: s.value, opts: Array.from(s.options).map((o) => [o.textContent, o.disabled]) }; });
+    check(first.v === v.made["Bravo"].dir && first.opts.map((o) => o[0]).join("|") === "Alpha|Bravo|Charlie" && first.opts.every((o) => !o[1]),
+      "nc16a the picker lists the catalogs by name and opens on the one last opened: " + JSON.stringify(first));
+    check(held.opts.map((o) => o[0]).join("|") === "Alpha|Bravo · has a linked copy|Charlie" && held.opts.map((o) => o[1]).join() === "false,true,false",
+      "nc16b a catalog that already has a linked copy stands in the picker disabled with \"has a linked copy\" beside its name, and a copy is no original: " + JSON.stringify(held.opts));
+    check(held.v === x.made["Charlie"].dir,
+      "nc16c where the last opened is the disabled one, the picker opens on the next that can be copied: " + JSON.stringify(held.v));
+    await x.close();
+    /* every original holding its copy: none can be copied */
+    const y = await openWorld(browser, { catalogs: SET, prepare: async (made, root) => { for (const n of Object.keys(made)) await S.makeLinkedCopy(made[n].dir, { root }); } });
+    await y.open();
+    const all = await y.page.evaluate(() => { const s = Array.from(document.querySelectorAll("#main .newcat .seg span")).find((z) => z.getAttribute("data-v") === "copy"); return { off: s.getAttribute("aria-disabled"), title: s.title }; });
+    check(all.off === "true" && all.title === "There is no catalog here that can be copied.",
+      "nc16d where every catalog already has its copy, none can be copied and Linked copy is disabled with the same hover: " + JSON.stringify(all));
+    await y.close();
+  });
 }
 
 async function pageLegsLast(browser) {
@@ -482,17 +593,28 @@ async function pageLegsLast(browser) {
     const hand = await w.pills();
     await w.start("file");
     const file = { pills: await w.pills(), name: await w.page.evaluate(() => document.querySelector("#newName").value) };
+    await w.start("copy");
+    const copy = await w.page.evaluate(() => ({ pills: Array.from(document.querySelectorAll("#main .newcat .nc-pill")).map((p) => p.textContent.replace(/\s+/g, " ").trim()),
+      removals: document.querySelectorAll("#main .newcat .nc-pill button.x").length, add: !!document.querySelector("#newProjLang") || !!document.querySelector('[data-act="new-lang-add"]'),
+      as: (document.querySelector(".newcat .nc-as") || {}).textContent, small: !!document.querySelector('.newcat [data-row="langs"] .t small'),
+      name: document.querySelector("#newName").value, orig: (document.querySelector(".newcat .nc-orig label") || {}).textContent,
+      lines: Array.from(document.querySelectorAll(".newcat .nc-line")).map((p) => p.textContent),
+      order: Array.from(document.querySelector(".newcat .nc-start").children).map((e) => e.className.split(" ")[0]) }));
     await w.start("empty");
     const back = { pills: await w.pills(), name: await w.page.evaluate(() => document.querySelector("#newName").value) };
     check(hand.join() === "EN,UK" && file.pills.join() === "EN,UK" && file.name === "Keep me" && back.pills.join() === "EN,UK" && back.name === "Keep me",
       "nc17 changing the start keeps the name typed and the languages set by hand, and going back to Empty brings them back: " + JSON.stringify({ hand, file, back }));
+    check(copy.pills.join("|") === "EN Primary|PL" && copy.removals === 0 && !copy.add && copy.as === "as the original" && !copy.small && copy.name === "Keep me"
+          && copy.orig === "Original" && copy.lines.join("|") === "A copy of a catalog already here. It can later take the original's published changes."
+          && copy.order.join() === "seg,nc-orig,nc-line",
+      "nc17a for a linked copy the languages are the original's as pills with no remove and no Add, then \"as the original\", the small line gone; under the switch the Original and its picker, then the explanation: " + JSON.stringify(copy));
     await w.close();
   });
 
   /* ---- nc18 A DOUBLE PRESS MAKES ONE CATALOG -------------------------------------------------------------------------------- */
   await leg("nc18", async () => {
     const w = await openWorld(browser, { catalogs: CAT });
-    w.delay.newProject = () => 400;
+    w.delay.newProject = () => 400; w.delay.linkedCopy = () => 400;
     await w.open();
     await w.type("Twice");
     const was = w.names();
@@ -500,8 +622,14 @@ async function pageLegsLast(browser) {
     await w.settle(() => /^Twice/.test((document.querySelector("#tabs .tab.on") || {}).textContent || ""));
     await sleep(600);
     const one = { made: w.names().filter((n) => was.indexOf(n) < 0), calls: w.calls.filter((c) => c[0] === "newProject").length, err: await w.page.evaluate(() => /already a folder/.test(document.body.innerText)) };
-    check(one.made.join() === "Twice" && one.calls === 1 && !one.err,
-      "nc18 a double press on the button makes one catalog: " + JSON.stringify(one));
+    await w.open(); await w.start("copy"); await w.type("Twice copy");
+    const was2 = w.names();
+    await w.page.evaluate(() => { const b = document.querySelector('#main .newcat [data-act="do-new"]'); b.click(); b.click(); });
+    await w.settle(() => /^Twice copy/.test((document.querySelector("#tabs .tab.on") || {}).textContent || ""));
+    await sleep(600);
+    const two = { made: w.names().filter((n) => was2.indexOf(n) < 0), calls: w.calls.filter((c) => c[0] === "linkedCopy").length };
+    check(one.made.join() === "Twice" && one.calls === 1 && !one.err && two.made.join() === "Twice copy" && two.calls === 1,
+      "nc18 a double press on the button makes one catalog, for an empty one and for a copy: " + JSON.stringify({ one, two }));
     await w.close();
   });
 
@@ -512,7 +640,7 @@ async function pageLegsLast(browser) {
     await w.type("Kbd");
     const at = () => w.page.evaluate(() => { const e = document.activeElement; return e ? (e.id || [e.getAttribute("data-act"), e.getAttribute("data-v")].filter(Boolean).join(":") || e.tagName) : ""; });
     const order = [await at()];
-    for (let i = 0; i < 8; i++) { await w.page.keyboard.press("Tab"); order.push(await at()); }
+    for (let i = 0; i < 9; i++) { await w.page.keyboard.press("Tab"); order.push(await at()); }
     await w.page.keyboard.down("Shift"); await w.page.keyboard.press("Tab"); await w.page.keyboard.up("Shift");
     const back = await at();
     /* the switch by the keyboard: Enter on From a file, the focus staying on that part */
@@ -520,13 +648,16 @@ async function pageLegsLast(browser) {
     await w.page.keyboard.press("Enter");
     await sleep(250);
     const sw = await w.page.evaluate(() => ({ on: document.querySelector("#main .newcat .seg span.on").textContent.trim(), at: document.activeElement.getAttribute("data-v"), act: document.activeElement.getAttribute("data-act") }));
-    await w.page.focus('#main .newcat .seg [data-v="empty"]');
+    await w.page.focus('#main .newcat .seg [data-v="copy"]');
     await w.page.keyboard.press("Space");
     await sleep(250);
     const sp = await w.page.evaluate(() => document.querySelector("#main .newcat .seg span.on").textContent.trim());
-    const WANT = ["newName", "new-lang-rm:en", "new-lang-rm:pl", "newProjLang", "new-lang-add", "new-start:empty", "new-start:file", "close-screen:new", "do-new"];
-    check(order.join(" > ") === WANT.join(" > ") && back === "close-screen:new" && sw.on === "From a file" && sw.at === "file" && sw.act === "new-start" && sp === "Empty",
-      "nc19 the keyboard walks Name, the pills' removals, the code field and its button, the two starts, Cancel and Create in that order, back by Shift+Tab; Enter and Space on a start choose it and the focus stays on it: " + JSON.stringify({ order, back, sw, sp }));
+    await w.page.focus('#main .newcat .seg [data-v="empty"]');
+    await w.page.keyboard.press("Enter");
+    await sleep(250);
+    const WANT = ["newName", "new-lang-rm:en", "new-lang-rm:pl", "newProjLang", "new-lang-add", "new-start:empty", "new-start:file", "new-start:copy", "close-screen:new", "do-new"];
+    check(order.join(" > ") === WANT.join(" > ") && back === "close-screen:new" && sw.on === "From a file" && sw.at === "file" && sw.act === "new-start" && sp === "Linked copy",
+      "nc19 the keyboard walks Name, the pills' removals, the code field and its button, the three starts, Cancel and Create in that order, back by Shift+Tab; Enter and Space on a start choose it and the focus stays on it: " + JSON.stringify({ order, back, sw, sp }));
     /* Enter in the name, with and without one */
     await w.close();
     const e = await openWorld(browser, { catalogs: CAT });
@@ -560,21 +691,37 @@ async function pageLegsLast(browser) {
     });
     const empty = await txt();
     await w.start("file"); const file = await txt();
+    await w.start("copy"); const copy = await txt();
     check(empty.h1 === "Nowy katalog" && empty.labels.join("|") === "Nazwa|Folder|Języki katalogu|Na początek"
           && empty.small.join("|") === "Powstanie przy tworzeniu, w folderze katalogów.|Pierwszy jest główny. Można je później zmienić."
-          && empty.pills.join("|") === "PL Główny|EN" && empty.code === "Kod" && empty.add === "Dodaj język" && empty.seg.join("|") === "Pusty|Z pliku"
+          && empty.pills.join("|") === "PL Główny|EN" && empty.code === "Kod" && empty.add === "Dodaj język" && empty.seg.join("|") === "Pusty|Z pliku|Połączona kopia"
           && empty.lines.join("|") === "Bez odpowiedzi." && empty.btns.join("|") === "Anuluj|Utwórz" && empty.remove === "Usuń",
       "nc20 the page's Polish, Empty: " + JSON.stringify(empty));
     check(file.lines.join("|") === "Po utworzeniu otworzy się import." && file.btns.join("|") === "Anuluj|Utwórz i importuj…",
       "nc20a the Polish for From a file: " + JSON.stringify([file.lines, file.btns]));
+    check(copy.orig === "Oryginał" && copy.as === "jak w oryginale" && copy.pills.join("|") === "EN Główny|PL" && copy.small.join("|") === "Powstanie przy tworzeniu, w folderze katalogów."
+          && copy.lines.join("|") === "Kopia katalogu, który już tu jest. Później można do niej pobierać opublikowane zmiany z oryginału." && copy.btns.join("|") === "Anuluj|Utwórz kopię",
+      "nc20b the Polish for Linked copy: " + JSON.stringify(copy));
     await w.close();
+    const h = await openWorld(browser, { catalogs: CAT, pl: true, prepare: async (made, root) => { await S.makeLinkedCopy(made["Harbour lamps"].dir, { root }); } });
+    await h.open(); await h.start("copy");
+    const heldPl = await h.page.evaluate(() => Array.from(document.querySelectorAll("#newFrom option")).map((o) => o.textContent.trim()));
+    await h.close();
+    const n = await openWorld(browser, { catalogs: [], pl: true });
+    await n.open();
+    const hover = await n.page.evaluate(() => Array.from(document.querySelectorAll("#main .newcat .seg span")).find((s) => s.getAttribute("data-v") === "copy").title);
+    await n.close();
+    check(heldPl.join("|") === "Harbour lamps · ma połączoną kopię|Quay ropes" && hover === "Nie ma tu katalogu, który można skopiować.",
+      "nc20c the Polish for a catalog that holds a copy and for the disabled Linked copy: " + JSON.stringify([heldPl, hover]));
     const table = fs.readFileSync(path.join(ROOT, "ui", "lang.js"), "utf8");
-    const keys = ["Folder", "Made on Create, in the catalogs folder.", "Languages ##catalog", "The first is the primary one. They can be changed later.", "Starts ##catalog", "Empty", "From a file", "No replies yet.", "Create opens the import next.", "Create and import…"];
+    const keys = ["Folder", "Made on Create, in the catalogs folder.", "Languages ##catalog", "The first is the primary one. They can be changed later.", "as the original",
+      "Starts ##catalog", "Empty", "From a file", "No replies yet.", "Create opens the import next.", "Original", "A copy of a catalog already here. It can later take the original's published changes.",
+      "has a linked copy", "There is no catalog here that can be copied.", "Create and import…", "Create the copy"];
     const missing = keys.filter((k) => !new RegExp("\"" + k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\":\\s*\"[^\"]+\"").test(table));
     const src = uiCode(ROOT);
     const asked = Array.from(src.slice(src.indexOf("function newPageHtml()"), src.indexOf("function paintNewPage(")).matchAll(/\bT\("((?:[^"\\]|\\.)*)"\)/g)).map((m) => m[1]);
     const lacking = asked.filter((k) => !new RegExp("\"" + k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\":\\s*\"[^\"]+\"").test(table));
-    check(missing.length === 0 && lacking.length === 0 && asked.length >= 15,
+    check(missing.length === 0 && lacking.length === 0 && asked.length >= 20,
       "nc20d every string the page asks for has its Polish in the table: " + JSON.stringify({ missing, lacking, asked: asked.length }));
   });
 
@@ -592,10 +739,41 @@ async function pageLegsLast(browser) {
         acts: document.querySelector("#main .newcat .nc-acts").getBoundingClientRect().right <= card.right + 1, width: Math.round(card.width) };
     });
     const a = await probe();
-    await w.start("file");
+    await w.start("copy");
     const b = await probe();
     check(!a.overflowX && a.inside && a.pathFits && a.lines >= 2 && a.acts && !b.overflowX && b.inside && b.acts,
       "nc21 at 900 px nothing runs past the card and a long path wraps, never cut: " + JSON.stringify({ a, b }));
+    await w.close();
+  });
+
+  /* ---- nc22 MAKE A LINKED COPY IN A CATALOG IS AS IT WAS ------------------------------------------------------------------------ */
+  await leg("nc22", async () => {
+    const w = await openWorld(browser, { catalogs: [{ name: "Orig", opened: ago(1) }] });
+    const r = await w.sh.api.linkedCopy(w.made["Orig"].dir);
+    const named = await w.sh.api.linkedCopy(w.made["Orig"].dir, "  ");
+    await w.close();
+    check(!r.error && path.basename(r.dir) === "Orig (linked copy)"
+          && named.dir === r.dir && jread(r.dir, "project.json").displayName === "Orig (linked copy)",
+      "nc22 the details page's Make a linked copy, which names no copy, still makes \"<name> (linked copy)\", and a blank name is none: " + JSON.stringify([path.basename(r.dir || ""), named.dir === r.dir]));
+  });
+
+  /* ---- nc23 A COPY THAT COMES TO STAND BEFORE THE PRESS IS SHOWN AND NEVER MADE OVER --------------------------------------------- */
+  await leg("nc23", async () => {
+    const w = await openWorld(browser, { catalogs: [{ name: "Alpha", opened: ago(2) }, { name: "Bravo", opened: ago(1) }] });
+    await w.open(); await w.start("copy");
+    await w.page.select("#newFrom", w.made["Bravo"].dir);
+    await sleep(120);
+    await w.type("Late copy");
+    await S.makeLinkedCopy(w.made["Bravo"].dir, { root: w.root });
+    const was = w.names();
+    w.calls.length = 0;
+    await w.click('#main .newcat [data-act="do-new"]');
+    await sleep(500);
+    const page = await w.page.evaluate(() => ({ up: !!document.querySelector("#main .newcat"), name: document.querySelector("#newName").value,
+      opts: Array.from(document.querySelectorAll("#newFrom option")).map((o) => [o.textContent.trim(), o.disabled]), on: ((document.querySelector("#tabs .tab.on") || {}).textContent || "").trim() }));
+    check(w.calls.filter((c) => c[0] === "linkedCopy").length === 0 && w.names().join() === was.join() && page.up && page.name === "Late copy"
+          && page.opts.some((o) => /^Bravo/.test(o[0]) && o[1] && /has a linked copy/.test(o[0])) && /^New catalog/.test(page.on),
+      "nc23 a copy of the picked original that came to stand since the page was opened is shown in the picker and no second is asked for, the name typed kept: " + JSON.stringify([page, w.calls.filter((c) => c[0] === "linkedCopy").length]));
     await w.close();
   });
 
@@ -636,27 +814,31 @@ async function pageLegsLast(browser) {
           && refused.at === "new-lang-add" && refused.err !== "" && last.at === "newProjLang" && last.pills.join() === "EN",
       "nc24a a language removed, added or refused by the keyboard leaves the hand on the control used, and on the code field where the one pressed is gone: " + JSON.stringify({ removed, added, refused, last }));
     await w.close();
-    /* the starts */
+    /* the starts and the original picked */
     const y = await openWorld(browser, { catalogs: CAT });
     await y.open();
     await y.page.focus('#main .newcat .seg [data-v="file"]');
     await y.page.keyboard.press("Enter"); await sleep(250);
     const file = await y.page.evaluate(() => document.activeElement.getAttribute("data-act") + ":" + document.activeElement.getAttribute("data-v"));
-    check(file === "new-start:file",
-      "nc24b choosing a start by the keyboard leaves the hand on that choice: " + JSON.stringify({ file }));
+    await y.page.focus('#main .newcat .seg [data-v="copy"]');
+    await y.page.keyboard.press("Enter"); await sleep(250);
+    await y.page.select("#newFrom", y.made["Harbour lamps"].dir); await sleep(250);
+    const from = await y.page.evaluate(() => [document.activeElement.id, document.querySelector("#newFrom").value]);
+    check(file === "new-start:file" && from[0] === "newFrom" && from[1] === y.made["Harbour lamps"].dir,
+      "nc24b choosing a start by the keyboard, and then an original, leaves the hand on that choice: " + JSON.stringify({ file, from: from[0] }));
     await y.close();
   });
 }
 
-/* The two starts in both themes and both languages, and one at 900 px, as the shots of the look. */
+/* The three starts in both themes and both languages, and one at 900 px, as the shots of the look. */
 async function takeShots(browser) {
   fs.mkdirSync(SHOTS, { recursive: true });
-  const say = { en: { name: "Summer lamps" }, pl: { name: "Lampy letnie" } };
+  const say = { en: { name: "Summer lamps", copy: "Summer lamps copy" }, pl: { name: "Lampy letnie", copy: "Lampy letnie, kopia" } };
   for (const lang of ["en", "pl"]) for (const theme of ["light", "dark"]) {
     const w = await openWorld(browser, { catalogs: [{ name: "Harbour lamps", opened: ago(2) }, { name: "Quay ropes", opened: ago(1) }, { name: "Mooring posts", opened: ago(3) }],
       pl: lang === "pl", dark: theme === "dark" });
     await w.open();
-    for (const start of ["empty", "file"]) {
+    for (const start of ["empty", "file", "copy"]) {
       await w.start(start);
       await w.type(say[lang].name);
       await sleep(200);
@@ -665,7 +847,7 @@ async function takeShots(browser) {
     if (lang === "pl" && theme === "dark") {
       await w.page.setViewport({ width: 900, height: 700 });
       await sleep(300);
-      await w.page.screenshot({ path: path.join(SHOTS, "file-dark-pl-900.png") });
+      await w.page.screenshot({ path: path.join(SHOTS, "copy-dark-pl-900.png") });
       await w.start("empty");
       await w.page.screenshot({ path: path.join(SHOTS, "empty-dark-pl-900.png") });
     }
@@ -677,6 +859,11 @@ async function takeShots(browser) {
     }
     await w.close();
   }
+  const n = await openWorld(browser, { catalogs: [] });
+  await n.open(); await n.type("Summer lamps");
+  await n.page.hover('#main .newcat .seg [data-v="copy"]');
+  await n.page.screenshot({ path: path.join(SHOTS, "nocopy-light-en.png") });
+  await n.close();
 }
 
 async function main(argv) {

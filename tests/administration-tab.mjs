@@ -630,7 +630,9 @@ function orgMemory(n) {
     if (M.hold && (route === "org/teams" || route === "org/people")) await new Promise((r) => { M.release = r; });
     if (route === "org/teams") { M.sent.push(route); const t = M.teams();
       return res(200, { ok: true, as: "owner", you: owner, owner, counts: { held: people.filter((p) => p.seat === "held").length, of: n + 5 }, window: 30,
-        leaders: t.map((x) => x.lead).filter(Boolean), orgDesks: false, coadmins: M.coadmins, lapsed: M.lapsed, transfer: null, notes: [], teams: t }); }
+        leaders: t.map((x) => x.lead).filter(Boolean), orgDesks: false, coadmins: M.coadmins, lapsed: M.lapsed, transfer: null, notes: [], teams: t,
+        ...(M.domains ? { inviteDomains: M.domains } : {}) }); }
+    if (route === "licence/set" && b.inviteDomains) { (M.set = M.set || []).push([b.inviteDomains, b.licence, typeof b.sig]); M.domains = b.inviteDomains; return res(200, { ok: true, inviteDomains: M.domains }); }
     if (route === "org/people") { M.sent.push(route); return res(200, { ok: true, people: JSON.parse(JSON.stringify(people)) }); }
     if (route === "team/leader") { (M.leader = M.leader || []).push({ team: b.team, to: b.to, make: b.make === true }); return res(200, { ok: true, order: "ab".repeat(16), moved: 1, desks: 0 }); }
     /* The acts on one person, each kept in M.admin as [route, whom, licence]; the seats read after each, as the shell does. */
@@ -687,7 +689,7 @@ async function orgPage(browser, n, run, prep) {
       ipcRenderer: { invoke: (ch, ...a) => ask(ch, ...a), on() {}, send() {}, removeListener() {}, removeAllListeners() {} }, webUtils: {} } : null);
     new Function("require", fs.readFileSync(path.join(ROOT, "shell", "preload.js"), "utf8"))(fake);
     const via = ["licenceOrg", "licencePeople", "licencePeopleAct", "orgExport", "licenceOrgLeader", "licenceLeadMake", "licenceLeadStop", "licenceTeamLapseDismiss",
-      "licenceCoadminAdd", "licenceCoadminRemove", "licenceTransfer", "licenceLapseDismiss", "licenceTeamPeople", "licenceCoadminWithdraw", "licenceTransferCancel"];
+      "licenceCoadminAdd", "licenceCoadminRemove", "licenceTransfer", "licenceLapseDismiss", "licenceTeamPeople", "licenceCoadminWithdraw", "licenceTransferCancel", "licenceInviteDomains"];
     const { page, errors } = await boot(browser, { administers: OWNED, via, size: [1440, 900],
       before: async (pg) => { await pg.exposeFunction("__viaShell", (k, ...a) => api[k](...a.map((x) => (x && Array.isArray(x.u8) ? Uint8Array.from(x.u8) : x)))); } });
     try {
@@ -1130,6 +1132,25 @@ Object.assign(LEGS, {
     check(Object.values(f).every(Boolean), "ad73 Export to Excel on the page writes through the shell exactly the workbook the page handed over and says it by the file's name in the bubble at the button, with Close; no workbook, or one over the shell's size, is refused and writes nothing",
       { f, said: res.said, handed: res.handed && res.handed.length, wrote: res.wrote && res.wrote.length, notBook: res.notBook, tooBig: res.tooBig && res.tooBig.error, small: res.small });
   },
+  /* The other domains an invitation may be emailed to, one field: typed with commas, sent as domains for the licence shown, and what is no domain
+     is refused with nothing sent. */
+  async ad92(browser) {
+    const out = await orgPage(browser, 4, async (page, M, errors) => {
+      const read = () => page.evaluate(() => ({ value: (document.querySelector("#main #ogDomains") || {}).value, row: ((document.querySelector("#main [data-og-licence]") || {}).textContent || "").replace(/\u00a0/g, " "),
+        said: ((document.querySelector("#main [data-domains-refused]") || {}).textContent || "").replace(/\u00a0/g, " ") }));
+      const type = async (v) => { await page.evaluate((v) => { const f = document.querySelector("#main #ogDomains"); f.value = v; f.dispatchEvent(new Event("input", { bubbles: true })); f.dispatchEvent(new Event("change", { bubbles: true })); }, v); await W(700); };
+      const before = await read();
+      await type(" @New.Example,other.example, new.example ");
+      const after = await read(), sent = (M.set || []).slice();
+      await type("not a domain");
+      return { before, after, sent, bad: await read(), later: (M.set || []).length, errors };
+    }, (M) => { M.domains = ["harbour.example"]; });
+    const f = { shown: out.before.value === "harbour.example" && /Other domains that can be invited/.test(out.before.row) && /The organisation's own domains are always allowed\./.test(out.before.row),
+      sent: out.sent.length === 1 && out.sent[0][0].join() === "new.example,other.example" && /^[0-9a-f]{32}$/.test(String(out.sent[0][1])) && out.sent[0][2] === "string",
+      after: out.after.value === "new.example, other.example" && out.after.said === "",
+      refused: out.later === 1 && /Write domains such as example\.com/.test(out.bad.said) && out.bad.value === "not a domain", clean: out.errors.length === 0 };
+    check(Object.values(f).every(Boolean), "ad92 Administration's one field of other domains shows the list, sends what is typed as domains on the licence shown and keeps what is no domain at the field with why, sending nothing", { f, out });
+  },
   /* Change team leader from the page: someone the page's data says leads no team goes with make, and the bubble says the press makes them one;
      a team leader goes without, and the bubble says nothing of it. */
   async ad74(browser) {
@@ -1328,7 +1349,8 @@ function stubbedTree() {
     "export const teamList = (...a) => D().teamList(...a);",
     /* The organisation's reads and acts: the real client's, asking through globalThis.__adOrg.ask where a leg sets one (orgShell). */
     'import * as R from "./licence-client-real.mjs";', "const O = () => globalThis.__adOrg;",
-    "export const orgTeams = (ask, ...a) => R.orgTeams(O() ? O().ask : ask, ...a);", "export const orgPeople = (ask, ...a) => R.orgPeople(O() ? O().ask : ask, ...a);",
+    "export const orgTeams = (ask, ...a) => R.orgTeams(O() ? O().ask : ask, ...a);", "export const setInviteDomains = (ask, ...a) => R.setInviteDomains(O() ? O().ask : ask, ...a);",
+    "export const orgPeople = (ask, ...a) => R.orgPeople(O() ? O().ask : ask, ...a);",
     "export const peopleAct = (ask, ...a) => R.peopleAct(O() ? O().ask : ask, ...a);",
     "export const seatList = (ask, ...a) => (D().seatList ? D().seatList(ask, ...a) : R.seatList(O() ? O().ask : ask, ...a));",
     ...["teamLeader", "teamLeaderMaking", "makeLead", "stopLead", "dismissTeamLapse", "dismissLapse", "addCoadmin", "removeCoadmin", "transferOwner", "teamPeople", "withdrawCoadmin", "cancelTransfer"].map((f) => "export const " + f + " = (ask, ...a) => R." + f + "(O() ? O().ask : ask, ...a);"), ""].join("\n"));

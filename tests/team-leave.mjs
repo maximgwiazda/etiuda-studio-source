@@ -1,4 +1,5 @@
-/* A CATALOG TAKEN OFF A TEAM (board 962 stage 6, U1). Another of its teams is put on beside it (tests/catalog-teams.mjs).
+/* A CATALOG TAKEN OFF ITS TEAM, AND MOVED TO ANOTHER OF THE LEAD'S TEAMS (board 962 stage 6, U1; the design note
+ * sections 3.1 and 3.2, with its amendments).
  *
  *     node tests/team-leave.mjs
  *
@@ -12,14 +13,21 @@
  * tl3b   the head stays where a file at the root does not open under the keys held, or opens as no catalog with an id (headGone), so
  *        a key this Studio lacks or a file it cannot read never hides a catalog the team still leads
  * 962s6a a leave stopped after each step (2, 3, 4, 5), then pressed again, ends whole, and a desk reads nothing of B after step 2
+ * 962s6b through the shell, B moved from team X to team Y, stopped after each step of the leave and of the choose: at no stop do X
+ *        and Y both list B, the project names the move, and a second press finishes it: Y lists B, B's edition is sealed for Y at
+ *        Y's root, B's project points at Y with no move standing; a move stopped part way and pressed towards X is put back on X
+ * 962s6c two moves in opposite directions at once (B from X to Y, C from Y to X) both finish; neither waits forever
  * 962s6d a publish with no sealing is refused, nothing written, where the folder holds this Studio's sealed team file that does
  *        not list the catalog, another Studio's sealed team file, no team file while teams.json keeps the folder as a sealed team,
  *        an older team file of this Studio's put back saying it does not seal, or where the publish holds no key; a folder whose
  *        team the lead turned to Plain here, and a folder with no team, still take it in the clear
  * tl4    through the shell's studio:team-leave, refused by its sentence with nothing written: a move or handover of the team under
- *        way, a catalog on no team, a team not kept here; then one lands and the kept
+ *        way, a catalog part way through a move, a catalog on no team, a move to the team it is on; then one lands and the kept
  *        team file stops listing B; a catalog the team lists with no project in this library is taken off by team and id
  * tl4r   on a relay team, refused with nothing written: the relay not told of a move, past its grant, its licence revoked
+ * tl5    the team lock a catalog part way through a move takes is its old team's
+ * tl7    a move whose old team's place has not taken the leave (a relay team, offline) stops with the catalog on no team and the
+ *        move standing, said so, and the new team untouched
  * tl1015a    (board 1015) a team catalog's `adopted` entry goes with the catalog when it is taken off the team
  * lgt1   a project naming a relay team this Studio holds no keys for (a fresh profile after a reinstall): lists, opens, publish refused with
  *        nothing written, its Team facts offer to let go, and letting go through the shell clears the mark and the dead mirror place only;
@@ -50,7 +58,7 @@ import * as Pub from "../src/publish.mjs";
 import * as Studio from "../src/studio.mjs";
 import { clearScratch } from "./scratch.mjs";
 import { seatEnv } from "./seated.mjs";
-import { publishAt, onTeamRecord } from "./plain-publish.mjs";
+import { publishAt } from "./plain-publish.mjs";
 import { markHolder } from "./plant-copy.mjs";
 import { cacheMark, dropSince } from "./cache-drop.mjs";
 import { ON_RELAY, EMPTY_RING, relayTeamAt } from "./relay-team.mjs";
@@ -82,7 +90,7 @@ const NL = "\n";
 const PASS = "harbour-lamp-passphrase";
 const ONLY = process.env.TEAM_LEAVE_ONLY || "";
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 15;
+const EXPECTED = 19;
 
 let asserted = 0, failed = 0, skipped = 0;
 function check(cond, line) {
@@ -182,7 +190,7 @@ async function world(tag, o) {
   return w;
 }
 const chooseOpts = (w, more) => Object.assign({ key: w.keyPath, passphrase: PASS, teamId: w.teamId, folder: w.share, work: w.share,
-  relay: { rt: w.rtX, url: ON_RELAY.url }, teamKeys: w.teamKeys, userData: w.ud }, more || {});
+  relay: { rt: w.rtX, url: ON_RELAY.url }, elsewhere: [], teamKeys: w.teamKeys, userData: w.ud }, more || {});
 const leaveOpts = (w, more) => Object.assign({ key: w.keyPath, passphrase: PASS, teamId: w.teamId, folder: w.share, work: w.share,
   relay: { rt: w.rtX, url: ON_RELAY.url }, root: w.projects, teamKeys: w.teamKeys, userData: w.ud }, more || {});
 const projectOf = (dir) => JSON.parse(fs.readFileSync(path.join(dir, "project.json"), "utf8"));
@@ -194,8 +202,7 @@ const filesOf = (dir, team, id, keys) => fs.readdirSync(dir).filter((n) => /\.ec
   try { const d = JSON.parse(fs.readFileSync(path.join(dir, n), "utf8")); return d.kind === Engine.sealRules().SEALED_KIND && d.team === team && Pub.holdsId(path.join(dir, n), id, keys); } catch { return false; }
 });
 const headEditions = (dir) => { try { return (JSON.parse(fs.readFileSync(path.join(dir, Relay.HEAD_NAME), "utf8")).editions || []).map((e) => e.catalog).sort(); } catch { return null; } };
-const onTeam = (dir, team) => (projectOf(dir).teams || []).some((r) => r.team === team);
-const freed = (dir) => { const p = projectOf(dir); return !p.teams && !p.folder && !p.place; };
+const freed = (dir) => { const p = projectOf(dir); return !p.sealedTeam && !p.folder && !p.relay && !p.place; };
 
 /* A relay team for catalog D, started as the shell starts one, with B chosen into it (`o.noChoose` leaves B out). */
 async function relayWorld(tag, o) {
@@ -210,7 +217,7 @@ async function relayWorld(tag, o) {
   /* MOVED 2026-11-26 with the folder remnants' retirement. Was: startRelayTeam(D, ...) made the team and took D in one call. Now: the team is made on its own and D joins it by chooseTeam. */
   await Studio.startRelayTeam(null, { key: w.keyPath, passphrase: PASS, teamId: relayTeam, rt, url: Relay.RELAY_URL, mirror, teamKeys, userData: w.ud });
   const r = await Studio.chooseTeam(D, { key: w.keyPath, passphrase: PASS, teamId: relayTeam, folder: mirror, work: mirror, relay: { rt, url: Relay.RELAY_URL },
-    teamKeys, userData: w.ud });
+    elsewhere: [], teamKeys, userData: w.ud });
   Store.chooseSealed(w.tf, relayTeam, true, mirror, r.written);
   const out = Object.assign(w, { D, rt, relayTeam, relayKey, mirror, teamKeys, idD: String(Pub.readProject(D).draft.id) });
   if (!(o && o.noChoose)) {
@@ -384,13 +391,78 @@ await leg("962s6a a leave stopped after each step (2, 3, 4, 5), then pressed aga
     const before = teamAt(w.share), aBytes = aBytesOf(w);
     let stopped = false;
     try { await Studio.leaveTeam(w.B, leaveOpts(w, { stopAfter: at })); } catch (e) { stopped = new RegExp("step " + at).test(String(e && e.message)); }
-    const mid = !lists(w.share, w.idB) && onTeam(w.B, w.teamId);
+    const mid = !lists(w.share, w.idB) && projectOf(w.B).sealedTeam === w.teamId;
     await Studio.leaveTeam(w.B, leaveOpts(w));
     const end = leftWhole(w, before, aBytes);
     out[at] = stopped && mid && Object.values(end).every((v) => v === true) ? true : { stopped, mid, end };
   }
   const ok = Object.values(out).every((v) => v === true);
   if (!ok) process.stderr.write("962s6a " + JSON.stringify(out) + NL);
+  return ok;
+});
+
+/* What a whole move of B from X to Y leaves behind. */
+function movedWhole(w) {
+  const p = projectOf(w.B);
+  return {
+    xDrops: !lists(w.share, w.idB) && filesOf(w.share, w.teamId, w.idB, w.teamKeys).length === 0,
+    yLists: lists(w.share2, w.idB) && filesOf(w.share2, w.teamY, w.idB, w.teamKeys).length === 1,
+    project: p.sealedTeam === w.teamY && path.resolve(String(p.folder || "")) === path.resolve(w.share2) && !p.moving,
+    kept: (() => { const kx = Store.keptTeam(w.tf, w.teamId), ky = Store.keptTeam(w.tf, w.teamY); return kx.file.catalogs.indexOf(w.idB) < 0 && ky.file.catalogs.indexOf(w.idB) >= 0; })(),
+  };
+}
+await leg("962s6b B moved from X to Y through the shell, stopped after each step: never on both teams, the move named, and a second press finishes it; one stopped part way is put back on X", async () => {
+  const out = {};
+  const stops = [{ verb: "leaveTeam", at: 2 }, { verb: "leaveTeam", at: 3 }, { verb: "leaveTeam", at: 4 }, { verb: "leaveTeam", at: 5 },
+    { verb: "chooseTeam", at: 4 }, { verb: "chooseTeam", at: 5 }, null];
+  for (const stop of stops) {
+    const tag = stop ? stop.verb.slice(0, 5) + stop.at : "whole";
+    const w = await world("s6b-" + tag);
+    let midOk = true;
+    if (stop) {
+      const sh = await loadShell(w.ud, stoppingThread(stop));
+      try {
+        const r = await sh.ask("studio:team-move-catalog", w.B, w.teamY);
+        const p = projectOf(w.B);
+        midOk = !!r && !!r.error && !(lists(w.share, w.idB) && lists(w.share2, w.idB)) && !!p.moving && p.moving.from === w.teamId && p.moving.to === w.teamY
+          ? true : { r: errorOf(r).slice(0, 120), both: lists(w.share, w.idB) && lists(w.share2, w.idB), moving: p.moving || null };
+      } finally { await sh.done(); }
+    }
+    const sh = await loadShell(w.ud, studioThread);
+    let r = null;
+    try { r = await sh.ask("studio:team-move-catalog", w.B, w.teamY); } finally { await sh.done(); }
+    const end = movedWhole(w);
+    out[tag] = midOk === true && !!r && !r.error && Object.values(end).every((v) => v === true) ? true : { midOk, r: errorOf(r).slice(0, 160), end };
+  }
+  /* Put back: a move stopped after the leave's step 4, pressed towards X, puts B back on X and leaves Y as it was. */
+  const w = await world("s6b-back");
+  const yBefore = snap({ y: w.share2 });
+  const sh1 = await loadShell(w.ud, stoppingThread({ verb: "leaveTeam", at: 4 }));
+  try { await sh1.ask("studio:team-move-catalog", w.B, w.teamY); } finally { await sh1.done(); }
+  const sh2 = await loadShell(w.ud, studioThread);
+  let back = null;
+  try { back = await sh2.ask("studio:team-move-catalog", w.B, w.teamId); } finally { await sh2.done(); }
+  const p = projectOf(w.B);
+  out.back = !!back && !back.error && lists(w.share, w.idB) && filesOf(w.share, w.teamId, w.idB, w.teamKeys).length === 1 && !lists(w.share2, w.idB)
+    && p.sealedTeam === w.teamId && !p.moving && snap({ y: w.share2 }) === yBefore ? true : { back: errorOf(back).slice(0, 160), p };
+  const ok = Object.values(out).every((v) => v === true);
+  if (!ok) process.stderr.write("962s6b " + JSON.stringify(out).slice(0, 1500) + NL);
+  return ok;
+});
+
+await leg("962s6c two moves in opposite directions at once (B from X to Y, C from Y to X) both finish, neither waits forever", async () => {
+  const w = await world("s6c");
+  const sh = await loadShell(w.ud, studioThread);
+  let res = null;
+  try {
+    const one = sh.ask("studio:team-move-catalog", w.B, w.teamY), two = sh.ask("studio:team-move-catalog", w.C, w.teamId);
+    let timer = null;
+    res = await Promise.race([Promise.all([one, two]), new Promise((r) => { timer = setTimeout(() => r("timed out"), 30000); })]);
+    if (timer) clearTimeout(timer);
+  } finally { if (res !== "timed out") await sh.done(); }
+  const ok = Array.isArray(res) && res.every((r) => r && !r.error) && lists(w.share2, w.idB) && !lists(w.share, w.idB)
+    && lists(w.share, w.idC) && !lists(w.share2, w.idC) && projectOf(w.B).sealedTeam === w.teamY && projectOf(w.C).sealedTeam === w.teamId;
+  if (!ok) process.stderr.write("962s6c " + JSON.stringify(Array.isArray(res) ? res.map(errorOf) : res).slice(0, 400) + NL);
   return ok;
 });
 
@@ -442,7 +514,7 @@ await leg("962s6d a publish with no sealing is refused into a sealed team's plac
   return ok;
 });
 
-await leg("tl4 through the shell's studio:team-leave, refused with nothing written (under way, on no team, a team not kept here); then one lands and the kept file stops listing B; an orphan id is taken off by team and id", async () => {
+await leg("tl4 through the shell's studio:team-leave, refused with nothing written (under way, part way through a move, on no team, a move to its own team); then one lands and the kept file stops listing B; an orphan id is taken off by team and id", async () => {
   const w = await world("tl4");
   const sh = await loadShell(w.ud, studioThread);
   const out = {};
@@ -456,8 +528,13 @@ await leg("tl4 through the shell's studio:team-leave, refused with nothing writt
     putStore({ handover: { team: w.teamId, step: "(ii)" } });
     out.handover = await refusedWith(leave, "A move or a handover of this team is under way, so no catalog can be taken off");
     if (storeWas === null) fs.writeFileSync(storeAt, "{}\n"); else fs.writeFileSync(storeAt, storeWas);
+    const pj = projectOf(w.B);
+    fs.writeFileSync(path.join(w.B, "project.json"), JSON.stringify(Object.assign({}, pj, { moving: { from: w.teamId, to: w.teamY } }), null, 1) + NL);
+    out.partWay = await refusedWith(leave, "This catalog is part way through a move to another team.");
+    fs.writeFileSync(path.join(w.B, "project.json"), JSON.stringify(pj, null, 1) + NL);
     const loose = (await Studio.newProject(w.projects, "Loose", [{ code: "en", name: "English" }])).dir;
     out.onNone = await refusedWith(() => sh.ask("studio:team-leave", loose), "This catalog is on no team, so there is no team to take it off.");
+    out.same = await refusedWith(() => sh.ask("studio:team-move-catalog", w.B, w.teamId), "This catalog is on that team already, so it was not moved.");
     out.notKept = await refusedWith(() => sh.ask("studio:team-leave", "", "t-0123456789abcdef", w.idA), "This Studio does not lead that team as a sealed one, so no catalog was taken off");
     const r = await leave();
     const kept = Store.keptTeam(w.tf, w.teamId);
@@ -501,11 +578,42 @@ await leg("tl4r on a relay team, studio:team-leave refused with nothing written:
   return ok;
 });
 
+await leg("tl5 the team lock a catalog part way through a move takes is its old team's", async () => {
+  const w = await world("tl5");
+  const pj = projectOf(w.B);
+  const next = Object.assign({}, pj, { moving: { from: w.teamId, to: w.teamY } });
+  delete next.sealedTeam; next.folder = null;
+  fs.writeFileSync(path.join(w.B, "project.json"), JSON.stringify(next, null, 1) + NL);
+  const sh = await loadShell(w.ud, studioThread);
+  let k = null;
+  try { k = typeof sh.shell.teamKeyFor === "function" ? await sh.shell.teamKeyFor(w.B) : "no teamKeyFor"; } finally { await sh.done(); }
+  const ok = k === w.teamId;
+  if (!ok) process.stderr.write("tl5 " + JSON.stringify({ k, want: w.teamId }) + NL);
+  return ok;
+});
+
+await leg("tl7 a move whose old team's place has not taken the leave (a relay team, offline) stops with B on no team and the move standing, said so, and the new team untouched", async () => {
+  const w = await relayWorld("tl7");
+  const xBefore = snap({ x: w.share });
+  const sh = await loadShell(w.ud, studioThread, { STUDIO_TEST_RELAY_CAUGHT_UP: "", STUDIO_MOVE_SETTLE_MS: "300" });
+  let r = null;
+  try { r = await sh.ask("studio:team-move-catalog", w.B, w.teamId); } finally { await sh.done(); }
+  const p = projectOf(w.B);
+  const out = {
+    said: !!r && !!r.error && errorOf(r).indexOf("The catalog is off its old team, and that team's place has not yet taken the change") >= 0,
+    off: !lists(w.mirror, w.idB) && !lists(w.share, w.idB),
+    standing: !!p.moving && p.moving.from === w.relayTeam && p.moving.to === w.teamId && !p.sealedTeam,
+    untouched: snap({ x: w.share }) === xBefore,
+  };
+  const ok = Object.values(out).every((v) => v === true);
+  if (!ok) process.stderr.write("tl7 " + JSON.stringify(Object.assign(out, { r: errorOf(r).slice(0, 160) })) + NL);
+  return ok;
+});
+
 await leg("tl1015a (board 1015) a team catalog's `adopted` entry goes with the catalog: B chosen with an entry, then taken off, the team file lists no entry and no key for it and is otherwise as before B joined", async () => {
   const w = await world("tl1015a", { noChoose: true });
-  const entry = { desk: "k-" + "a1".repeat(8), original: sha("lovelace-tide-notes") };
-  await Team.writeTeam(w.share, Team.withDesk((await Team.heldTeam(w.share, { key: w.keyPath })).team, { id: entry.desk, key: "a1".repeat(32), box: "b2".repeat(32) }, "Ada desk"), { key: w.keyPath, passphrase: PASS });
   const before = teamAt(w.share);
+  const entry = { desk: "k-" + "a1".repeat(8), original: sha("lovelace-tide-notes") };
   const pj = projectOf(w.B);
   fs.writeFileSync(path.join(w.B, "project.json"), JSON.stringify(Object.assign({}, pj, { adoptedFrom: entry }), null, 1) + NL);
   await Studio.chooseTeam(w.B, chooseOpts(w));
@@ -526,14 +634,14 @@ await leg("tlpl a catalog the lead pointed at outside the projects folder (the s
   /* the thread, handed placed */
   const w1 = await world("tlpl1");
   const t1 = twinOf(w1);
-  const had = onTeam(t1, w1.teamId);
+  const had = projectOf(t1).sealedTeam === w1.teamId;
   await Studio.leaveTeam(w1.B, leaveOpts(w1, { placed: [t1] }));
   const taken = freed(t1) && freed(w1.B);
   /* the control: the same without placed leaves the twin sealed, so the check above rests on placed */
   const w2 = await world("tlpl2");
   const t2 = twinOf(w2);
   await Studio.leaveTeam(w2.B, leaveOpts(w2));
-  const control = onTeam(t2, w2.teamId);
+  const control = projectOf(t2).sealedTeam === w2.teamId;
   /* the shell, which reads placed from its store and hands it to the thread */
   const w3 = await world("tlpl3");
   const t3 = twinOf(w3);
@@ -557,7 +665,7 @@ async function staleProject(w, name) {
   await Studio.addCard(dir, shelf, name + " card", "The answer, in full.");
   const rt = Relay.relayId(), team = "t-" + crypto.randomBytes(8).toString("hex");
   const old = path.join(w.ud + "-old-profile", "relay", rt);
-  fs.writeFileSync(path.join(dir, "project.json"), JSON.stringify(onTeamRecord(projectOf(dir), team, { folder: old,
+  fs.writeFileSync(path.join(dir, "project.json"), JSON.stringify(Object.assign(projectOf(dir), { sealedTeam: team, folder: old,
     relay: { rt, url: Relay.RELAY_URL, lead: w.keyDoc.public } }), null, 1) + NL);
   return { dir, rt, team, old };
 }
@@ -569,7 +677,7 @@ const lookAt = (w, s, skip) => {
   for (const k of Object.keys(all)) if ((skip && skip.test(k)) || /licence-service\.json$/.test(k) || isHoldPath(k)) delete all[k];
   return JSON.stringify(all);
 };
-const noMark = (p) => { const q = Object.assign({}, p); delete q.teams; return q; };
+const noMark = (p) => { const q = Object.assign({}, p); delete q.sealedTeam; delete q.relay; return q; };
 const differing = (a, b) => Object.keys(Object.assign({}, a, b)).filter((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k])).sort().join();
 
 await leg("lgt1 a project naming a relay team this Studio holds no keys for lists, opens (only the open stamped) and refuses to publish with nothing written; its Team facts offer to let go; letting go through the shell clears the team mark and the place at the dead mirror and nothing else; then the project can choose a team and start one again", async () => {
@@ -592,21 +700,23 @@ await leg("lgt1 a project naming a relay team this Studio holds no keys for list
     out.offered = facts.letGo === true && facts.mark === s.team && facts.file === "none" && !facts.team;
     const desks = await sh.ask("studio:desks", s.dir);
     out.desksOffer = !!desks && !desks.error && desks.letGo === true;
+    /* Before: choosing a team is refused for the stale mark. */
+    out.refusedBefore = (await refusedBy(Studio.chooseTeam(s2.dir, chooseOpts(w)), "This catalog has a team already, so it did not join another.")) === true;
     const restBefore = lookAt(w, s, /projects\/Stale\/project\.json$/);
     const r = await sh.ask("studio:team-let-go", s.dir);
     const after = projectOf(s.dir);
-    out.cleared = !!r && !r.error && differing(after, noMark(opened)) === "" && after.folder === null && !("teams" in after);
+    out.cleared = !!r && !r.error && differing(after, noMark(opened)) === "folder" && after.folder === null && !("sealedTeam" in after) && !("relay" in after);
     out.nothingElse = lookAt(w, s, /projects\/Stale\/project\.json$/) === restBefore && !fs.existsSync(mirror) && !fs.existsSync(s.old);
     const again = await Studio.teamFacts(s.dir, { key: w.keyPath, userData: w.ud });
     out.noLonger = again.letGo === false && !again.mark;
     /* After: the other stale project lets go the same way and then joins a team of this Studio. */
     const r2 = await sh.ask("studio:team-let-go", s2.dir);
     const joined = r2 && !r2.error ? await Studio.chooseTeam(s2.dir, chooseOpts(w)).catch((e) => ({ error: said(e) })) : { error: "let go refused" };
-    out.chooses = !!joined && !joined.error && !!joined.team && onTeam(s2.dir, w.teamId);
+    out.chooses = !!joined && !joined.error && !!joined.team && projectOf(s2.dir).sealedTeam === w.teamId;
     /* And the first can be put on a team again: the catalog is on none after the let-go. MOVED 2026-11-26: was "the relay handler no longer says it has a team already"
        (studio:team-relay on the catalog, retired: a team is made with no catalog, and a catalog joins one by the choose). */
     const rejoined = await Studio.chooseTeam(s.dir, chooseOpts(w)).catch((e) => ({ error: said(e) }));
-    out.starts = !!rejoined && !rejoined.error && onTeam(s.dir, w.teamId);
+    out.starts = !!rejoined && !rejoined.error && projectOf(s.dir).sealedTeam === w.teamId;
   } finally { await sh.done(); }
   const ok = Object.values(out).every((v) => v === true);
   if (!ok) process.stderr.write("lgt1 " + JSON.stringify(out) + NL);
@@ -625,7 +735,7 @@ await leg("lgt2 a team this Studio holds is never offered for letting go, and a 
     out.keptNotOffered = gone.mark === w.teamId && gone.file === "none" && gone.letGo === false;
     const was = lookAt(w, s);
     const r = await sh.ask("studio:team-let-go", w.A);
-    out.keptRefused = !!r && !!r.error && lookAt(w, s) === was && onTeam(w.A, w.teamId);
+    out.keptRefused = !!r && !!r.error && lookAt(w, s) === was && projectOf(w.A).sealedTeam === w.teamId;
     /* A relay team this Studio keeps a row for, its mirror gone: the row decides. */
     const held = await staleProject(w, "Held");
     Store.keepTeamKey(w.tf, TEST_VAULT, held.team, 1, crypto.randomBytes(32));
@@ -634,7 +744,7 @@ await leg("lgt2 a team this Studio holds is never offered for letting go, and a 
     out.rowNotOffered = rowOnly.mark === held.team && rowOnly.letGo === false;
     const was2 = lookAt(w, s);
     const r3 = await sh.ask("studio:team-let-go", held.dir);
-    out.rowRefused = !!r3 && !!r3.error && lookAt(w, s) === was2 && onTeam(held.dir, held.team);
+    out.rowRefused = !!r3 && !!r3.error && lookAt(w, s) === was2 && projectOf(held.dir).sealedTeam === held.team;
     /* A relay row with no key in it (what opening such a project through the shell leaves) holds nothing: still offered. */
     const bare = await staleProject(w, "Bare");
     Store.keepRelay(w.tf, bare.team, bare.rt, Relay.RELAY_URL);
@@ -651,7 +761,7 @@ await leg("lgt2 a team this Studio holds is never offered for letting go, and a 
     const r4 = await sh.ask("studio:team-let-go", loose);
     out.noneRefused = none.letGo === false && !!r4 && !!r4.error && lookAt(w, s) === was3;
     /* The stale project is still the stale project after every refusal above. */
-    out.staleStill = onTeam(s.dir, s.team) && !!projectOf(s.dir).teams[0].relay;
+    out.staleStill = projectOf(s.dir).sealedTeam === s.team && !!projectOf(s.dir).relay;
   } finally { await sh.done(); }
   const ok = Object.values(out).every((v) => v === true);
   if (!ok) process.stderr.write("lgt2 " + JSON.stringify(out) + NL);
@@ -698,7 +808,7 @@ await leg("lgt3 the Team screen offers 'Let go of the team…' only where the fa
   const open = (lang, letGo) => {
     const home = loadPage({ api: { teamLetGo: async (dir) => { asked.push(dir); return { letGo: true }; }, desks: async () => facts(false) }, uiLang: lang });
     const P = home.page;
-    P.S.open = { dir: "C:\\harbour", editions: [], name: "Harbour tide", project: { teams: [{ team: TEAM, relay: true, rev: 1, owed: false, why: "" }] } };
+    P.S.open = { dir: "C:\\harbour", editions: [], name: "Harbour tide", project: { sealedTeam: TEAM } };
     P.S.screen = "projects"; P.S.home = "team"; P.S.teamDir = "C:\\harbour"; P.S.lang = "en";
     P.S.desks = facts(letGo);
     P.paintMain();
@@ -742,16 +852,25 @@ const PLANTS = [
   ["leave-project", "src/studio.mjs", "tl1", "    ;"],
   ["leave-placed", "src/studio.mjs", "tlpl", "    ;"],
   ["leave-ours", "src/studio.mjs", "tl1", "  ;"],
+  ["leave-moving", "src/studio.mjs", "962s6b", "    ;"],
+  ["choose-drops-moving", "src/studio.mjs", "962s6b", "  ;"],
   ["clear-into-sealed", "src/publish.mjs", "962s6d", "    ;"],
   ["place-under-way", "shell/main.js", "tl4", "  ;"],
   ["place-kept", "shell/main.js", "tl4", "    ;"],
   ["place-revoked", "shell/main.js", "tl4r", "    ;"],
   ["place-grant", "shell/main.js", "tl4r", "    ;"],
+  ["leave-part-way", "shell/main.js", "tl4", "    ;"],
   ["leave-keep-file", "shell/main.js", "tl4", "    ;"],
+  ["move-same", "shell/main.js", "tl4", "  ;"],
+  ["move-sorted", "shell/main.js", "962s6c", "  const order = [from, to];"],
+  ["move-settled", "shell/main.js", "tl7", "    ;"],
+  ["key-for-moving", "shell/main.js", "tl5", "  ;"],
+  ["move-back-free", "shell/main.js", "962s6b", "    if (false) {"],
   ["head-gone-known", "src/relay.mjs", "tl3b", "  return names.every((n) => !!catalogIn(folder, n, keys));"],
   ["letgo-row", "src/team-store.mjs", "lgt2", "  ;"],
   ["letgo-held", "src/studio.mjs", "lgt2", "  return !!mark && !!tf;"],
   ["letgo-refuse", "src/studio.mjs", "lgt2", "  ;"],
+  ["letgo-mirror", "src/studio.mjs", "lgt1", "  ;"],
   ["letgo-write", "src/studio.mjs", "lgt1", "  ;"],
   ["letgo-shown", "ui/app.js", "lgt3", "    const letGoNow = !t;"],
   ["letgo-newer", "src/team-store.mjs", "lgt4", "  ;"],

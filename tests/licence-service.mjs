@@ -418,7 +418,7 @@ const SERVICE = path.join(ROOT, "service", "licence");
 const SCRATCH = path.join(ROOT, "scratch", "licence-service-legs");
 const VECTOR = path.join(SERVICE, "request-vector.json");
 const NL = "\n";
-const EXPECTED = 2607; /* every check a whole run makes: the legs' checks, one s27 line per plant, and s27z */
+const EXPECTED = 2633; /* every check a whole run makes: the legs' checks, one s27 line per plant, and s27z */
 
 /* The pin's catalog-v2.js is an ES module in a folder whose package.json says CommonJS; the bundler reads it by its
    syntax, and so does this hook, for that one file. */
@@ -2174,12 +2174,13 @@ async function legs(K, ck) {
       + " the variable API_PREFIX naming that path, PROVIDERS naming Microsoft and Google by id and client id alone, PADDLE_ENV the sandbox and"
       + " PADDLE_PRICES price ids to kinds alone, STRIPE_VERSION basil, STRIPE_PRICES the same and STRIPE_MODE test, no payment secret and no PAY_PROVIDERS: " + routeLines.join() + " " + vars.join("|"));
     ck(/\[\[d1_databases\]\]\s*\nbinding = "DB"/.test(live) && /database_id\s*=\s*"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"/.test(live)
-      && /^main = "worker\.mjs"$/m.test(live) && /nodejs_compat/.test(live),
-      "s23b it declares the D1 binding DB with a database_id of D1's shape (the placeholder until a chief writes the staging database's), worker.mjs and nodejs_compat");
+      && /^main = "worker\.mjs"$/m.test(live) && /nodejs_compat/.test(live)
+      && /\[\[send_email\]\]\s*\nname = "MAIL"/.test(live) && !/^\s*MAIL_(FROM|FIRM|ONLY_TO)\s*=/m.test(live),
+      "s23b it declares the D1 binding DB with a database_id of D1's shape (the placeholder until a chief writes the staging database's), worker.mjs, nodejs_compat and the send_email binding MAIL, none of the email's settings written here");
     /* The migrations, applied in order to an empty database, make schema.sql's shape (s49 holds the shape table by table). */
     const migs = fs.readdirSync(path.join(SERVICE, "migrations")).sort();
-    ck(migs.join() === "0001_init.sql,0002_signin.sql,0003_desk_keys.sql,0004_hardening.sql,0005_desks_own.sql,0006_signout_list.sql,0007_admitted_by.sql,0008_doors.sql,0009_retention.sql,0010_paddle.sql,0011_pay.sql,0012_pay_org.sql,0013_team_own.sql,0014_seat_source.sql,0015_entra_keys.sql,0016_erase.sql,0017_pooled_desks.sql,0018_freed_desks.sql,0019_stores.sql,0020_erasure2.sql,0021_person_names.sql,0022_one_act.sql,0023_desk_trials.sql,0024_member_keys.sql,0025_seat_stays.sql,0026_naming_press.sql,0027_naming_by_address.sql,0028_buyer_facts.sql,0029_pay_parts.sql,0030_seat_cert_until.sql,0031_colleague_search.sql,0032_member_was.sql,0033_freed_until.sql,0034_pooled_only.sql,0035_team_ties.sql,0036_desk_mark.sql,0037_managed_joining.sql,0038_store_role.sql,0039_key_proof.sql,0040_invites_per_lead.sql,0041_join_requests.sql,0042_admins.sql,0043_freed_notices.sql,0044_signed_out.sql,0045_moves.sql,0046_move_kept.sql,0047_move_kept_fell.sql,0048_move_ended.sql,0049_hand_next.sql,0050_one_seat.sql,0051_rise_count.sql,0052_departures.sql,0053_key_cert_until.sql,0054_departures_no_seat.sql,0055_co_admins.sql,0056_coadmin_revokes.sql,0057_directory_cards.sql,0058_owner_notes.sql,0059_store_seat.sql,0060_teams.sql,0061_computers.sql,0062_store_keys.sql,0063_team_keys.sql,0064_team_ended_own.sql,0065_team_names.sql,0066_people_orders.sql,0067_invited_moves.sql,0068_placed_at.sql" && shapeOf(migs.map(m => fs.readFileSync(path.join(SERVICE, "migrations", m), "utf8")).join("\n"))
-      === shapeOf(SCHEMA), "s23c D1 migrations 0001_init.sql to 0068_placed_at.sql make schema.sql's tables, columns and indexes (moved for a move by a leader's invitation, an administrator's orders on a team's members, each team's sealed name, whose act ended a team, the keys kept with each account and each team, each computer's own key, the lasting record of a team, a store following its person's seat, the lines telling who took an erased owner's licence, the administrator's card kept, a co-administrator's removal kept, co-administrators, a licence's ownership moving and an administrator's own proof, a trial's person left without a seat, each key's own certificate end, a seat's departure at its person's own purchase, a rise's own count, the one kind of seat, a company store following its role, a key's own proof, several leads' invitations to one address, a Studio's request to join, the freed notices, a desk signed out, the move of the members, what an order nobody took kept, the end of a fallen admission's mark, such an order's end and the hand-up's next desk; was: to 0037_managed_joining.sql): " + migs.join());
+    ck(migs.join() === "0001_init.sql,0002_signin.sql,0003_desk_keys.sql,0004_hardening.sql,0005_desks_own.sql,0006_signout_list.sql,0007_admitted_by.sql,0008_doors.sql,0009_retention.sql,0010_paddle.sql,0011_pay.sql,0012_pay_org.sql,0013_team_own.sql,0014_seat_source.sql,0015_entra_keys.sql,0016_erase.sql,0017_pooled_desks.sql,0018_freed_desks.sql,0019_stores.sql,0020_erasure2.sql,0021_person_names.sql,0022_one_act.sql,0023_desk_trials.sql,0024_member_keys.sql,0025_seat_stays.sql,0026_naming_press.sql,0027_naming_by_address.sql,0028_buyer_facts.sql,0029_pay_parts.sql,0030_seat_cert_until.sql,0031_colleague_search.sql,0032_member_was.sql,0033_freed_until.sql,0034_pooled_only.sql,0035_team_ties.sql,0036_desk_mark.sql,0037_managed_joining.sql,0038_store_role.sql,0039_key_proof.sql,0040_invites_per_lead.sql,0041_join_requests.sql,0042_admins.sql,0043_freed_notices.sql,0044_signed_out.sql,0045_moves.sql,0046_move_kept.sql,0047_move_kept_fell.sql,0048_move_ended.sql,0049_hand_next.sql,0050_one_seat.sql,0051_rise_count.sql,0052_departures.sql,0053_key_cert_until.sql,0054_departures_no_seat.sql,0055_co_admins.sql,0056_coadmin_revokes.sql,0057_directory_cards.sql,0058_owner_notes.sql,0059_store_seat.sql,0060_teams.sql,0061_computers.sql,0062_store_keys.sql,0063_team_keys.sql,0064_team_ended_own.sql,0065_team_names.sql,0066_people_orders.sql,0067_invited_moves.sql,0068_placed_at.sql,0069_invite_mail.sql" && shapeOf(migs.map(m => fs.readFileSync(path.join(SERVICE, "migrations", m), "utf8")).join("\n"))
+      === shapeOf(SCHEMA), "s23c D1 migrations 0001_init.sql to 0069_invite_mail.sql make schema.sql's tables, columns and indexes (moved for an invitation's email, a move by a leader's invitation, an administrator's orders on a team's members, each team's sealed name, whose act ended a team, the keys kept with each account and each team, each computer's own key, the lasting record of a team, a store following its person's seat, the lines telling who took an erased owner's licence, the administrator's card kept, a co-administrator's removal kept, co-administrators, a licence's ownership moving and an administrator's own proof, a trial's person left without a seat, each key's own certificate end, a seat's departure at its person's own purchase, a rise's own count, the one kind of seat, a company store following its role, a key's own proof, several leads' invitations to one address, a Studio's request to join, the freed notices, a desk signed out, the move of the members, what an order nobody took kept, the end of a fallen admission's mark, such an order's end and the hand-up's next desk; was: to 0037_managed_joining.sql): " + migs.join());
     const trigM = triggersOf(migs.map(m => fs.readFileSync(path.join(SERVICE, "migrations", m), "utf8")).join("\n")), trigS = triggersOf(K.schema);
     ck(trigM.length > 0 && JSON.stringify(trigM) === JSON.stringify(trigS),
       "s23d the migrations' triggers are schema.sql's, name for name and text for text: " + trigM.map(t => t.split(" ")[0]).join() + " / " + trigS.map(t => t.split(" ")[0]).join());
@@ -2868,7 +2869,10 @@ async function legs(K, ck) {
     const m67 = fs.existsSync(m67p) ? fs.readFileSync(m67p, "utf8") : "";
     const m68p = path.join(SERVICE, "migrations", "0068_placed_at.sql");
     const m68 = fs.existsSync(m68p) ? fs.readFileSync(m68p, "utf8") : "";
-    ck(!!m2 && !!m3 && !!m4 && !!m5 && !!m6 && !!m7 && !!m8 && !!m9 && !!m10 && !!m11 && !!m12 && !!m13 && !!m14 && !!m15 && !!m16 && !!m17 && !!m18 && !!m19 && !!m20 && !!m21 && !!m22 && !!m24 && !!m25 && !!m26 && !!m27 && !!m28 && !!m29 && !!m30 && !!m31 && !!m32 && !!m33 && !!m34 && !!m35 && !!m36 && !!m37 && !!m38 && !!m39 && !!m40 && !!m41 && !!m42 && !!m43 && !!m44 && !!m45 && !!m46 && !!m47 && !!m48 && !!m49 && !!m50 && !!m51 && !!m52 && !!m53 && !!m54 && !!m55 && !!m56 && !!m57 && !!m58 && !!m59 && !!m60 && !!m61 && !!m64 && !!m65 && !!m66 && !!m67 && !!m68 && shapeOf([m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15, m16, m17, m18, m19, m20, m21, m22, m24, m25, m26, m27, m28, m29, m30, m31, m32, m33, m34, m35, m36, m37, m38, m39, m40, m41, m42, m43, m44, m45, m46, m47, m48, m49, m50, m51, m52, m53, m54, m55, m56, m57, m58, m59, m60, m61, m62, m63, m64, m65, m66, m67, m68].join(NL)) === shapeOf(K.schema), "s49a 0001 to 0068 make exactly schema.sql's tables, columns and indexes (0023 moves rows alone; was: 0001 to 0058)");
+    /* And the invitation's email (0069): invites.mail and mail_at, licences.mail_domains and mail_counts. */
+    const m69p = path.join(SERVICE, "migrations", "0069_invite_mail.sql");
+    const m69 = fs.existsSync(m69p) ? fs.readFileSync(m69p, "utf8") : "";
+    ck(!!m2 && !!m3 && !!m4 && !!m5 && !!m6 && !!m7 && !!m8 && !!m9 && !!m10 && !!m11 && !!m12 && !!m13 && !!m14 && !!m15 && !!m16 && !!m17 && !!m18 && !!m19 && !!m20 && !!m21 && !!m22 && !!m24 && !!m25 && !!m26 && !!m27 && !!m28 && !!m29 && !!m30 && !!m31 && !!m32 && !!m33 && !!m34 && !!m35 && !!m36 && !!m37 && !!m38 && !!m39 && !!m40 && !!m41 && !!m42 && !!m43 && !!m44 && !!m45 && !!m46 && !!m47 && !!m48 && !!m49 && !!m50 && !!m51 && !!m52 && !!m53 && !!m54 && !!m55 && !!m56 && !!m57 && !!m58 && !!m59 && !!m60 && !!m61 && !!m64 && !!m65 && !!m66 && !!m67 && !!m68 && !!m69 && shapeOf([m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15, m16, m17, m18, m19, m20, m21, m22, m24, m25, m26, m27, m28, m29, m30, m31, m32, m33, m34, m35, m36, m37, m38, m39, m40, m41, m42, m43, m44, m45, m46, m47, m48, m49, m50, m51, m52, m53, m54, m55, m56, m57, m58, m59, m60, m61, m62, m63, m64, m65, m66, m67, m68, m69].join(NL)) === shapeOf(K.schema), "s49a 0001 to 0069 make exactly schema.sql's tables, columns and indexes (0023 moves rows alone; was: 0001 to 0058)");
     /* a database made before sign-in, holding a purchase and the key it bound, keeps both through 0002 to 0009 */
     const db = standInD1(m1);
     const lead = newKey();
@@ -11897,7 +11901,7 @@ async function legs(K, ck) {
       await purge(w);
       ok = a.status === 200 && b.status === 200 && c.status === 200;
     } finally { for (const m of Object.keys(kept)) console[m] = kept[m]; }
-    const code = ["core.mjs", "erase.mjs", "keep.mjs", "requests.mjs", "worker.mjs", "attach.mjs", "pay.mjs", "pay-paddle.mjs", "pay-stripe.mjs"]
+    const code = ["core.mjs", "erase.mjs", "keep.mjs", "mail.mjs", "requests.mjs", "worker.mjs", "attach.mjs", "pay.mjs", "pay-paddle.mjs", "pay-stripe.mjs"]
       .filter(f => /(?<![\w$.])console\s*\./.test(fs.readFileSync(path.join(SERVICE, f), "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "")));
     ck(ok && said.length === 0 && code.length === 0,
       "N7 nothing of a person is logged: sign-ins, renewals and the purge write nothing to the console, and no file of the service calls it: "
@@ -23647,7 +23651,7 @@ async function legs(K, ck) {
     await T.desk("v");
     await inviteAddr(w, kb, T.addr("v"), doorB.team);
     got.member = [(await T.join("v", await T.desk("v"))).body.state, onAB(T, P("v"))];
-    const plain = r => !!r && keysOf(r) === "claimed,invite,team,until";
+    const plain = r => !!r && keysOf(r) === "claimed,invite,mail,mailAt,team,until";
     f.own = JSON.stringify(got.own.slice(0, 3)) === JSON.stringify([0, no, no]) && plain(got.own[3]);
     f.superior = JSON.stringify(got.superior.slice(0, 3)) === JSON.stringify([0, no, no]) && plain(got.superior[3]) && onAB(T, P("m")) === "A";
     f.between = JSON.stringify(got.between.slice(0, 4)) === JSON.stringify([1, "404 no-seat", 1, 0]) && plain(got.between[4]) && onAB(T, P("n")) === "A";
@@ -23748,7 +23752,7 @@ async function legs(K, ck) {
     const nobody = await inviteAddr(w, kb, "nobody.oj3@far.example", doorB.team);
     const run = async (name, x) => { const before = await x.row(), b = wrote(), r = await x.press(), same = wrote() === b, plain = keysOf(await x.row()) + "|" + JSON.stringify(Object.assign({}, before, { invite: 0, until: 0 }));
       got[name] = [x.card ? "card" : "no card", r.status === 200 ? r.body.state : reason(r), x.at(), same ? "nothing written" : "written"].join(); return { before, plain, text: r.text }; };
-    const waiting = ((await listPeople(w, kb, { t: mt(w) })).body.invites || []).find(i => i.invite === nobody.body.invite), alike = "claimed,invite,team,until|" + JSON.stringify(Object.assign({}, waiting, { invite: 0, until: 0 }));
+    const waiting = ((await listPeople(w, kb, { t: mt(w) })).body.invites || []).find(i => i.invite === nobody.body.invite), alike = "claimed,invite,mail,mailAt,team,until|" + JSON.stringify(Object.assign({}, waiting, { invite: 0, until: 0 }));
     const NO = "no card,409 cannot-join,there,nothing written", YES = "card,accepted,here,written", said = {};
     said.trial = await run("trial", await far("a")); want.trial = NO;
     said.paid = await run("paid", await far("b", paid(w.clock.now + 30 * DAY))); want.paid = NO;
@@ -25525,6 +25529,243 @@ async function legs(K, ck) {
   await leg("s52", async () => {
     ck(NET.calls === 0, "s52 no leg reached the network: the service's fetch was the stand-in's alone (" + NET.calls + " calls to globalThis.fetch)");
   });
+  /* THE INVITATION BY EMAIL (mail.mjs): one message through the MAIL binding at a team leader's press, stood in for here. */
+  const mailWorld = async (label, o) => {
+    const T = await actOf(label, o), sent = [];
+    T.w.env.MAIL = { send: async m => { sent.push(m); return { messageId: "m" + sent.length }; } };
+    Object.assign(T.w.env, { MAIL_FROM: "invitations@etiuda.example", MAIL_FIRM: "Harbour Lamp sp. z o.o.\nHarbour Lamp, second footer line",
+      MAIL_ONLY_TO: "new.one@contoso.example, two@contoso.example three@contoso.example" });
+    T.w.db.raw.prepare("UPDATE licences SET trial_ends = NULL WHERE id = ?").run(T.lic.id);
+    return Object.assign(T, { sent });
+  };
+  const mailInvite = (T, address, more, key) => signedCall(T.w, key || T.kl, "invite", RQ.inviteBytes,
+    Object.assign({ address, team: T.door.team, t: tq(T.w) }, more || {}));
+  const mailRow = (T, address) => T.w.db.raw.prepare("SELECT mail, mail_at AS at FROM invites WHERE address = ?").get(addrKey(T.w, address)) || null;
+  const gateAll = (T, ...list) => { T.w.env.MAIL_ONLY_TO = list.join(","); };
+  const everyRow = w => JSON.stringify(w.db.raw.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all()
+    .map(t => w.db.raw.prepare("SELECT * FROM \"" + t.name + "\"").all()));
+  const countAt = (T, bucket, n) => T.w.db.raw.prepare("INSERT OR REPLACE INTO mail_counts (bucket, day, n) VALUES (?, ?, ?)")
+    .run(bucket, Math.floor(T.w.clock.now / DAY), n);
+
+  await leg("IM1", async () => {
+    const T = await mailWorld("IM1");
+    const r = await mailInvite(T, "new.one@contoso.example");
+    const m = T.sent[0] || {}, plain = x => String(x).replace(/\u2060/g, "");
+    ck(r.status === 200 && r.body.mail === "sent" && r.body.mailAt === T.w.clock.now && T.sent.length === 1 && m.to === "new.one@contoso.example"
+      && !!m.from && m.from.email === "invitations@etiuda.example" && m.from.name === "Etiuda"
+      && m.subject === "Jan Kowal invites you to Support north"
+      && plain(m.text).includes("2. Sign in with this address: new.one@contoso.example.") && m.text.includes("https://etiuda.dev\n")
+      && m.text.includes("Nobody joins unless they sign in with this address and press Join.")
+      && m.text.includes("Harbour Lamp sp. z o.o.") && m.text.includes("Privacy: https://etiuda.dev/en/privacy/")
+      && m.html.includes('href="https://etiuda.dev"') && m.html.includes("Get Etiuda Desk") && !/<img|<script|src=/i.test(m.html)
+      && Object.keys(m).sort().join() === "from,html,subject,text,to",
+      "IM1a a team leader's invitation sends one email to the address, from Etiuda, naming the leader and the team, with the steps, the site,"
+      + " the small line, the firm's details and Privacy, and fetching nothing: " + JSON.stringify([r.status, r.body, m.subject]));
+    const listed = await listPeople(T.w, T.kl), row = ((listed.body || {}).invites || [])[0] || {};
+    ck(mailRow(T, "new.one@contoso.example").mail === "sent" && row.mail === "sent" && row.mailAt === T.w.clock.now,
+      "IM1b the invitation keeps that it was sent and when, and the leader's list says both: " + JSON.stringify([mailRow(T, "new.one@contoso.example"), row]));
+    const pl = await mailInvite(T, "two@contoso.example", { lang: "pl" });
+    ck(pl.status === 200 && T.sent[1].subject === "Jan Kowal zaprasza do zespołu Support north"
+      && plain(T.sent[1].text).includes("2. Zalogować się na ten adres: two@contoso.example.") && T.sent[1].text.includes("Prywatność: https://etiuda.dev/pl/prywatnosc/")
+      && (await mailInvite(T, "three@contoso.example", { lang: "de" })).status === 400,
+      "IM1c the email is in the language the inviting Studio names, Polish or English, and no other: " + (T.sent[1] || {}).subject);
+    /* Who cannot: a key with no seat, a signature that does not hold, a team that is not theirs, a copy of an answered request. */
+    const stranger = newKey(), before = T.sent.length;
+    const a = await mailInvite(T, "new.one@contoso.example", null, stranger);
+    const b = await signedCall(T.w, T.kl, "invite", RQ.inviteBytes, { address: "new.one@contoso.example", team: T.door.team, t: tq(T.w) }, { signer: stranger });
+    const c = await mailInvite(T, "new.one@contoso.example", { team: "t-" + "0".repeat(16) });
+    const body = Object.assign({ address: "new.one@contoso.example", team: T.door.team, t: tq(T.w), lead: T.kl.pub });
+    body.sig = T.kl.sign(RQ.inviteBytes(body));
+    const once = await T.w.call("invite", body), again = await T.w.call("invite", body);
+    ck(a.status !== 200 && b.status !== 200 && c.status !== 200 && once.status === 200 && again.status !== 200 && T.sent.length === before + 1,
+      "IM1d a key with no seat, a signature that does not hold, another team and a request sent twice cause no email: "
+      + JSON.stringify([a.status, b.status, c.status, once.status, again.status, T.sent.length - before]));
+  });
+
+  await leg("IM2", async () => {
+    const T = await mailWorld("IM2"), held = [];
+    const full = Object.assign({}, T.w.env);
+    for (const [key, value] of [["MAIL_ONLY_TO", undefined], ["MAIL_ONLY_TO", ""], ["MAIL_ONLY_TO", "other@contoso.example"], ["MAIL_ONLY_TO", "*"],
+      ["MAIL_FIRM", undefined], ["MAIL_FIRM", "  "], ["MAIL_FROM", undefined], ["MAIL", undefined]]) {
+      Object.assign(T.w.env, full);
+      if (value === undefined) delete T.w.env[key]; else T.w.env[key] = value;
+      const r = await mailInvite(T, "new.one@contoso.example");
+      held.push(r.status === 200 ? r.body.mail : r.status);
+    }
+    ck(T.sent.length === 0 && held.join() === "off,off,held,held,off,off,off,off" && mailRow(T, "new.one@contoso.example").mail === "off",
+      "IM2a an empty or missing list of who may be written to means nobody, and without the firm's details, the sender or the binding nothing is"
+      + " sent; the invitation stands and says why: " + held.join());
+    Object.assign(T.w.env, full, { MAIL_ONLY_TO: "NEW.ONE@Contoso.example" });
+    const r = await mailInvite(T, "new.one@contoso.example");
+    ck(r.body.mail === "sent" && T.sent.length === 1, "IM2b an address on the list is written to, whatever its case: " + r.body.mail);
+  });
+
+  await leg("IM3", async () => {
+    const T = await mailWorld("IM3"), said = [], kept = {};
+    for (const m of ["log", "info", "warn", "error", "debug", "trace"]) { kept[m] = console[m]; console[m] = (...a) => { said.push(a.map(String).join(" ")); }; }
+    let failed, limited, ok, address = "new.one@contoso.example";
+    try {
+      T.w.env.MAIL = { send: async m => { throw Object.assign(new Error("cannot deliver to " + m.to), { code: "E_DELIVERY_FAILED" }); } };
+      failed = await mailInvite(T, address);
+      T.w.env.MAIL = { send: async () => { throw Object.assign(new Error("quota"), { code: "E_DAILY_LIMIT_EXCEEDED" }); } };
+      limited = await mailInvite(T, "two@contoso.example");
+      T.w.env.MAIL = { send: async m => { T.sent.push(m); return { messageId: "x" }; } };
+      ok = await mailInvite(T, "three@contoso.example");
+    } finally { for (const m of Object.keys(kept)) console[m] = kept[m]; }
+    ck(failed.status === 200 && failed.body.ok === true && failed.body.mail === "failed" && !failed.text.includes("deliver")
+      && !failed.text.includes("@") && mailRow(T, address).mail === "failed" && limited.body.mail === "limit" && ok.body.mail === "sent",
+      "IM3a a sender that fails leaves the invitation standing, not sent, and the answer carries nothing of the address or the sender's words: "
+      + JSON.stringify([failed.status, failed.body, limited.body.mail]));
+    const all = everyRow(T.w);
+    ck(said.length === 0 && [address, "two@contoso.example", "three@contoso.example"].every(a => !all.includes(a)),
+      "IM3b nothing of an invited address is written in any table or to the console, sent or not: " + JSON.stringify([said.slice(0, 2), all.includes(address)]));
+  });
+
+  await leg("IM4", async () => {
+    const T = await mailWorld("IM4");
+    T.w.db.raw.prepare("UPDATE persons SET name = ? WHERE person = ?").run("Jan\r\nBcc: x@evil.example <b>Kowal</b> " + "w".repeat(80), T.pl);
+    await nameTeam(T.w, T.door.team, "Visit www.example.com or https://a.bc/d now, call 600 123 456 =?utf-8?x");
+    const r = await mailInvite(T, "new.one@contoso.example");
+    const m = T.sent[0] || { subject: "", text: "", html: "" };
+    const parts = [m.subject, m.text, m.html];
+    ck(r.body.mail === "sent" && !/[\r\n\u2028\u2029\t]/.test(m.subject) && !/Jan\s*\n\s*Bcc/.test(m.text) && !m.html.includes("<b>Kowal")
+      && m.html.includes("&lt;") && !/w{61}/.test(m.subject),
+      "IM4a a name and a team name typed by people go in as plain text, on one line, escaped in HTML and cut: " + JSON.stringify(m.subject));
+    ck(parts.every(p => !p.includes("www.example") && !p.includes("example.com") && !p.includes("https://a.bc") && !p.includes("evil.example")
+      && !p.includes("x@evil") && !p.includes("600 123") && !p.includes("=?utf")) && m.subject.includes("www"),
+      "IM4b nothing typed can become a link, a telephone number or an encoded word in a mail program: " + JSON.stringify(m.subject));
+  });
+
+  await leg("IM5", async () => {
+    const T = await mailWorld("IM5"), lic = T.lic.id;
+    gateAll(T, "who@elsewhere.example", "noreply@gmail.com", "guest.two@guest.example", "in@contoso.example");
+    const out = await mailInvite(T, "who@elsewhere.example"), pub = await mailInvite(T, "noreply@gmail.com"), own = await mailInvite(T, "in@contoso.example");
+    ck(out.status === 409 && out.body.reason === "domain" && out.body.domain === "elsewhere.example" && pub.status === 409 && pub.body.reason === "domain"
+      && !mailRow(T, "who@elsewhere.example") && own.status === 200 && T.sent.length === 1,
+      "IM5a an address outside the organisation's own domains, a public one among them, is refused with its domain and no invitation is made; the"
+      + " organisation's own is invited: " + JSON.stringify([out.status, out.body, pub.status, own.status]));
+    /* A person admitted by name from another organisation does not make their domain one of the organisation's own. */
+    const g = await signin(T.w, newKey(), MS, msToken(T.w, { tid: TENANT_B, sub: "IM5-guest", claims: { name: "Gu Est", preferred_username: "guest@guest.example" } }), { t: T.tn() });
+    admitPerson(T.w, T.kl, g.body.me);
+    const guest = personHash(T.w, msIss(TENANT_B), "IM5-guest");
+    T.w.db.raw.prepare("INSERT OR REPLACE INTO seats (person, licence, provider, org, seated_at, seen_at, proved_at) SELECT ?, ?, provider, ?, ?, ?, ? FROM persons WHERE person = ?")
+      .run(guest, lic, orgKey(T.w, MS, TENANT_B), T.w.clock.now, T.w.clock.now, T.w.clock.now, guest);
+    const two = await mailInvite(T, "guest.two@guest.example"), same = await mailInvite(T, "guest@guest.example");
+    ck(two.status === 409 && two.body.reason === "domain" && same.status === 200,
+      "IM5b a guest admitted by name opens no domain, and may be written to at their own address: " + JSON.stringify([two.status, two.body, same.status]));
+    const set = (key, domains) => signedCall(T.w, key, "licence/set", RQ.inviteDomainsBytes, { inviteDomains: domains, t: tq(T.w) });
+    const byLead = await set(T.kl, ["elsewhere.example"]), bad = await set(T.ko, ["not a domain"]), by = await set(T.ko, ["elsewhere.example", "gmail.com"]);
+    const after = await mailInvite(T, "who@elsewhere.example"), freeMail = await mailInvite(T, "noreply@gmail.com");
+    ck(byLead.status !== 200 && bad.status === 400 && by.status === 200 && JSON.stringify(by.body.inviteDomains) === '["elsewhere.example","gmail.com"]'
+      && after.status === 200 && after.body.mail === "sent" && freeMail.status === 200 && freeMail.body.mail === "listed" && T.sent.length === 2,
+      "IM5c the owner alone sets the other domains, a public one among them, and then they are invited, a paid licence's other organisation written"
+      + " to and a public mail service never: " + JSON.stringify([byLead.status, bad.status, by.status, by.body, after.body, freeMail.body, T.sent.length]));
+    const services = ["web.de", "laposte.net", "libero.it", "seznam.cz"];
+    await set(T.ko, services);
+    gateAll(T, ...services.map(d => "noreply@" + d), "trial@elsewhere.example", "in@contoso.example");
+    const free = [];
+    for (const d of services) free.push((await mailInvite(T, "noreply@" + d)).body.mail);
+    await set(T.ko, ["elsewhere.example"]);
+    T.w.db.raw.prepare("UPDATE licences SET trial_ends = ? WHERE id = ?").run(T.w.clock.now + 5 * DAY, lic);
+    const tried = await mailInvite(T, "trial@elsewhere.example"), mine = await mailInvite(T, "in@contoso.example");
+    ck(free.join() === "listed,listed,listed,listed" && tried.status === 200 && tried.body.mail === "listed" && mailRow(T, "trial@elsewhere.example").mail === "listed"
+      && mine.body.mail === "sent" && T.sent.length === 3,
+      "IM5e on a trial, or at a public mail service, the owner's list allows the invitation and not the email; the organisation's own is still written"
+      + " to: " + JSON.stringify([free, tried.body, mine.body, T.sent.length]));
+    T.w.db.raw.prepare("UPDATE licences SET trial_ends = NULL WHERE id = ?").run(lic);
+    await set(T.ko, []);
+    delete T.w.env.MAIL;
+    const off = await mailInvite(T, "new@third.example");
+    ck(off.status === 200 && off.body.mail === "off", "IM5d a service that can write to no one refuses no address: " + JSON.stringify([off.status, off.body]));
+  });
+
+  await leg("IM6", async () => {
+    const T = await mailWorld("IM6"), lic = T.lic.id, team = "team:" + lic + ":" + T.door.team, whole = "licence:" + lic;
+    const four = [];
+    for (let i = 0; i < 4; i++) { T.w.clock.now += 60000; four.push((await mailInvite(T, "new.one@contoso.example")).body.mail); }
+    const stood = mailRow(T, "new.one@contoso.example");
+    T.w.clock.now += DAY;
+    const nextDay = (await mailInvite(T, "new.one@contoso.example")).body.mail;
+    ck(four.join() === "sent,sent,sent,limit" && stood.mail === "limit" && nextDay === "sent" && T.sent.length === 4,
+      "IM6a one address is written to three times in a day, the invitation standing, and again the next day: " + four.join() + " " + nextDay);
+    const edge = async (bucket, limit) => {
+      T.w.db.raw.prepare("DELETE FROM mail_counts").run();
+      countAt(T, bucket, limit - 1);
+      return [(await mailInvite(T, "two@contoso.example")).body.mail, (await mailInvite(T, "three@contoso.example")).body.mail].join();
+    };
+    const t = await edge(team, 800), l = await edge(whole, 2000);
+    T.w.db.raw.prepare("UPDATE licences SET trial_ends = ? WHERE id = ?").run(T.w.clock.now + 5 * DAY, lic);
+    const tr = await edge(whole, 60);
+    T.w.db.raw.prepare("UPDATE licences SET trial_ends = NULL WHERE id = ?").run(lic);
+    ck(t === "sent,limit" && l === "sent,limit" && tr === "sent,limit",
+      "IM6b a team's day is 800, a licence's 2000 and a trial's 60, each to the last and no further: " + [t, l, tr].join(" "));
+    T.w.db.raw.prepare("DELETE FROM mail_counts").run();
+    countAt(T, team, 799);
+    const two = await Promise.all([mailInvite(T, "two@contoso.example"), mailInvite(T, "three@contoso.example")]);
+    ck(two.map(r => r.body.mail).sort().join() === "limit,sent", "IM6c two presses at once take the day's last place once: " + two.map(r => r.body.mail).join());
+    const listed = async () => (((await listPeople(T.w, T.kl)).body || {}).invites || []).map(x => x.mail);
+    T.w.clock.now += DAY;
+    const later = await listed();
+    ck(!later.includes("limit"), "IM6d the next day a row no longer says the day's limit is reached: " + later.join());
+    await K.core.purgeRetention(T.w.db, T.w.clock.now);
+    ck(T.w.db.raw.prepare("SELECT COUNT(*) AS n FROM mail_counts").get().n === 0, "IM6e the counts are gone with their day");
+    const many = [];
+    for (let i = 0; i < 70; i++) many.push((await mailInvite(T, "p" + i + "@contoso.example")).status);
+    ck(many.every(s => s === 200), "IM6f seventy invitations in one hour are all taken: " + many.filter(s => s !== 200).length);
+  });
+
+  await leg("IM7", async () => {
+    const T = await mailWorld("IM7");
+    await check_(T.w, T.ko, { t: T.tn() });
+    const theirs = doorFor(T.ko, "IM7-owner", { label: "Support south" });
+    const doors = await setDoors(T.w, T.ko, [theirs]), co = await addCo(T.w, T.ko, personOn(T.w, T.lic.id, T.pl));
+    const owner = T.w.db.raw.prepare("SELECT name FROM persons WHERE person = ?").get(T.po).name;
+    const r = await mailInvite(T, "two@contoso.example", { team: theirs.team }), m = T.sent[0] || { subject: "", text: "" };
+    const row = T.w.db.raw.prepare("SELECT lead FROM invites WHERE address = ?").get(addrKey(T.w, "two@contoso.example"));
+    const said = (m.subject + "\n" + m.text).replace(/\u2060/g, "");
+    ck(r.body.mail === "sent" && !!row && row.lead === T.po && said.includes("Jan Kowal") && !!owner && owner !== "Jan Kowal" && !said.includes(owner),
+      "IM7 a co-administrator's invitation onto the owner's team is kept in the owner's name and emailed in the name of who pressed it: "
+      + JSON.stringify([r.body, owner, m.subject, doors.body, co.body]));
+  });
+
+  await leg("IM8", async () => {
+    const T = await mailWorld("IM8"), tagged = [1, 2, 3, 4].map(n => "ana+www" + n + ".contoso.example@contoso.example");
+    gateAll(T, ...tagged);
+    const said = [];
+    for (const a of tagged) said.push((await mailInvite(T, a)).body.mail);
+    const m = T.sent[0] || { text: "", html: "" }, { countedAs } = await import("../service/licence/mail.mjs");
+    const one = countedAs && [countedAs("noreply@gmail.com"), countedAs("NoReply@googlemail.com"), countedAs("No.Reply+a@contoso.example")].join();
+    ck(said.join() === "sent,sent,sent,limit" && one === "noreply@gmail.com,noreply@gmail.com,no.reply@contoso.example"
+      && !m.text.includes(tagged[0]) && !m.html.includes(tagged[0]) && m.text.replace(/\u2060/g, "").includes(tagged[0]),
+      "IM8 one inbox is counted once whatever its +tag or Gmail's other domain, and an address the email prints is not made a link: "
+      + JSON.stringify([said, one]));
+  });
+
+  await leg("IM9", async () => {
+    const T = await mailWorld("IM9"), SCL9 = await import("../src/licence-client.mjs");
+    const read = async () => {
+      const a = await listPeople(T.w, T.kl), open = { public: T.kl.pub, privateKey: crypto.generateKeyPairSync("ed25519").privateKey };
+      return (await SCL9.listPeople(async () => ({ status: a.status, bytes: Buffer.from(JSON.stringify(a.body)) }), open, T.w.clock.now)).mailing === true;
+    };
+    const yes = await read();
+    gateAll(T);
+    const none = await mailInvite(T, "two@contoso.example"), no = await read();
+    delete T.w.env.MAIL;
+    const bare = await read();
+    ck(yes === true && no === false && bare === false && none.body.mail === "off" && T.sent.length === 0,
+      "IM9 Studio is told whether this service emails anyone, which with no address listed it does not: " + JSON.stringify([yes, no, bare, none.body]));
+  });
+
+  await leg("IM10", async () => {
+    const T = await mailWorld("IM10");
+    T.w.db.raw.exec("DROP TABLE mail_counts");
+    const r = await mailInvite(T, "two@contoso.example"), row = mailRow(T, "two@contoso.example");
+    ck(r.status === 200 && r.body.ok === true && r.body.mail === "failed" && !!row && row.mail === "failed" && T.sent.length === 0,
+      "IM10a a database fault after the invitation is written leaves it standing and says its email failed: " + JSON.stringify([r.status, r.body, row]));
+    const { sendOne } = await import("../service/licence/mail.mjs");
+    const slow = await sendOne({ send: () => new Promise(() => {}) }, {}, 5), no = await sendOne({ send: async () => { throw new Error("refused"); } }, {}, 5);
+    ck(slow === "unsure" && no === "failed", "IM10b a send past its time is not known to have failed, one the sender refuses is: " + slow + " " + no);
+  });
 }
 
 async function vectorEntries(V, Q) {
@@ -25792,6 +26033,7 @@ async function admitScript(K) {
     keep("check", await check_(w, ko, { t: tn() }));
     return out;
   } finally { delete globalThis.crypto.getRandomValues; }
+
 }
 
 async function writeVector() {
@@ -27051,7 +27293,7 @@ const PLANTS = [
   { name: "place-team", reds: ["OA3a"], subs: [["core.mjs", "[q(L), q(P), q(lead), q(team), q(now)].join(\", \") + \" WHERE \" + done(q)", "[q(L), q(P), q(lead), \"NULL\", q(now)].join(\", \") + \" WHERE \" + done(q)"]] },
   { name: "ask-back", reds: ["s152e"], subs: [["core.mjs", "if (who) await c.db.prepare(\"DELETE FROM asks WHERE person = ?1 AND state <> 'accepted'\")", "if (who) await c.db.prepare(\"DELETE FROM asks WHERE 0 AND person = ?1 AND state <> 'accepted'\")"]] },
   { name: "refuse-lead", reds: ["OA4"], subs: [["core.mjs", "+ \"AND (lead = ?5 OR ?6 = 1)\").bind(c.now, b.ask, mine.licence, c.now - ASK_MS, mine.person, admin ? 1 : 0)].concat(", "+ \"AND (?5 IS NOT NULL OR ?6 = 1)\").bind(c.now, b.ask, mine.licence, c.now - ASK_MS, mine.person, admin ? 1 : 0)].concat("]] },
-  { name: "invite-shape", reds: ["OA8"], subs: [["core.mjs", "if (!exactly(b, [\"address\", \"lead\", \"t\", \"sig\"], [\"team\", \"person\", \"list\"]) || addressOf(b.address) !== b.address ||", "if (!exactly(b, [\"address\", \"lead\", \"t\", \"sig\"], [\"team\", \"person\", \"list\"]) || typeof b.address !== \"string\" ||"]] },
+  { name: "invite-shape", reds: ["OA8"], subs: [["core.mjs", "|| addressOf(b.address) !== b.address || (b.team !== undefined && !DOOR_TEAM_RE.test(String(b.team)))", "|| typeof b.address !== \"string\" || (b.team !== undefined && !DOOR_TEAM_RE.test(String(b.team)))"]] },
   { name: "invite-team", reds: ["OA8"], subs: [["core.mjs", "if (b.team !== undefined && !await leadsTeam(c.db, mine.person, b.team)) return noSeatHere(); /* plant:invite-team */", ""]] },
   { name: "withdraw-invite", reds: ["OA8"], subs: [["core.mjs", "\"DELETE FROM invites WHERE licence = ?1 AND address = ?2 AND (lead = ?3 OR ?4 = 1)\"", "\"DELETE FROM invites WHERE licence = ?1 AND address = ?2 AND (?3 IS NOT NULL OR ?4 = 1)\""]] },
   { name: "unname-asks", reds: ["OA4b"], subs: [["core.mjs", "db.prepare(\"UPDATE asks SET lead = ?3 WHERE licence = ?1 AND lead = ?2 AND ?2 <> ?3\").bind(licence, person, owner), /* plant:unname-asks */\n", ""]] },
@@ -27532,7 +27774,7 @@ const PLANTS = [
   { name: "buyer-took", reds: ["OE11"], subs: [["pay.mjs", `"EXISTS (SELECT 1 FROM admin_acts a WHERE a.licence = l.id AND a.act = 'owner/take' AND a.actor = ?1) AS took " /* plant:buyer-took */`, `"1 AS took "`]] },
   { name: "buyer-previous-owner", reds: ["OE9"], subs: [["pay.mjs", "own ? {} : { previousOwner: true, until: r.until }); /* plant:buyer-previous-owner */", "{});"]] },
 ];
-const FILES = ["core.mjs", "requests.mjs", "schema.sql", "pay.mjs", "pay-paddle.mjs", "pay-stripe.mjs", "attach.mjs", "erase.mjs", "keep.mjs"];
+const FILES = ["core.mjs", "requests.mjs", "schema.sql", "pay.mjs", "pay-paddle.mjs", "pay-stripe.mjs", "attach.mjs", "erase.mjs", "keep.mjs", "mail.mjs"];
 /* The files a plant may change that are not copied as modules: the scripts are rewritten to sit beside the copies, the migrations read as text. */
 const SIDE = ["scripts/attach-seats.mjs", "scripts/erase-person.mjs", "scripts/lead-seats.mjs", "migrations/0016_erase.sql", "migrations/0020_erasure2.sql"];
 

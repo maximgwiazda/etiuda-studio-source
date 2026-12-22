@@ -3,7 +3,6 @@
  * will not open is handed to nobody. `sealed: false` is the lead's own Plain, which src/publish.mjs takes as `unsealed`:
  * the mirror's team file cannot say it, since anybody who writes the mirror can write one. `file` is the last team file this
  * Studio wrote, public halves and wraps only, so one taken away can be put back. */
-import { teamsOf, teamRow } from "./on-teams.cjs";
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
@@ -433,15 +432,8 @@ async function placeForLooked(folder, opts) {
    that made the team. Another computer of the same lead names its own mirror, from the relay team id and its own teams
    file, and nothing here writes that path back. With no teams file named, the stored folder stands. A project with no relay whose
    record carries a place is read from this computer's root of that kind; how "ask" keeps the stored path, and the
-   existing picker is the ask. A catalog's record answers for its first team, or for the one `opts.onTeam` names and null where it is not on
-   it; one row of its teams (src/on-teams.cjs) answers for itself. A record of the one team an older Studio kept is on none. */
+   existing picker is the ask. */
 function folderHere(project, opts) {
-  const rows = teamsOf(project), named = opts && opts.onTeam ? String(opts.onTeam) : "";
-  if (named || rows.length) {
-    const row = named ? teamRow(project, named) : rows[0];
-    return row ? folderHere(row, Object.assign({}, opts, { onTeam: "" })) : null; /* plant:ct-on-team */
-  }
-  if (project && typeof project.sealedTeam === "string") return null; /* plant:ct-old-record */
   const stored = project && project.folder ? String(project.folder) : null;
   const rt = project && project.relay && RELAY_RT.test(String(project.relay.rt || "")) ? String(project.relay.rt) : "";
   const o = opts || {};
@@ -452,11 +444,6 @@ function folderHere(project, opts) {
   const said = folderSaid(project, o);
   if (!said || said.how === "ask" || !said.path) return stored;
   return said.path;
-}
-
-/** Where the catalog of `project` stands on this computer, one place for each team it is on: [{team, folder, row}]. */
-function placesOf(project, opts) {
-  return teamsOf(project).map((row) => ({ team: row.team, folder: folderHere(row, Object.assign({}, opts, { onTeam: "" })), row }));
 }
 
 /* Two paths are one place: the same letters, except on Windows, where case does not tell two folders apart. */
@@ -1118,6 +1105,6 @@ function followBackupRow(file, vault) {
 
 export { teamsRead, grantNews, setUnsigned, unsignedOf, dropUnsigned, TEAMS_FILE, teamsFile, teamsNewer, keepTeamKey, markKeyPending, clearKeyPending, unsentOf, markUnsent, editRows, keepEditRows, pendingEpochsOf, epochRowsOf, endedHere, endsOwed, endTold, forgetTeam, endTeam, chooseSealed, teamKeysOf, asideTeamKeysOf, unsealedOf, keptTeam, teamHeldBy, teamForFolder, admittedOf, studioTeammates,
   watchedTeams,
-  relayMirror, folderHere, placesOf, folderSaid, placeFor, placeForLooked, keepRelay, relayTeams, markRelay, markAsked, markAskedDone, askedOf, askedLetIn, askedDoorDesks, markRemoved, removedOf, removedOfStrict, offMore, offTime, removalsOn,
+  relayMirror, folderHere, folderSaid, placeFor, placeForLooked, keepRelay, relayTeams, markRelay, markAsked, markAskedDone, askedOf, askedLetIn, askedDoorDesks, markRemoved, removedOf, removedOfStrict, offMore, offTime, removalsOn,
   addRemovals, removalsOf, dropRemoval, setAsideTeamKey,
   keepFollowing, followingOf, markFollowing, retargetFollowing, resealFollowing, keepFollowKey, forgetFollowing, followBackupRow };

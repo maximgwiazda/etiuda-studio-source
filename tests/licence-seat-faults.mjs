@@ -398,7 +398,7 @@ async function legs() {
 
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const SCRATCH = path.join(ROOT, "scratch", "licence-seat-faults-legs");
-const PLANT_FILES = ["core.mjs", "requests.mjs", "schema.sql", "pay.mjs", "pay-paddle.mjs", "pay-stripe.mjs", "attach.mjs", "erase.mjs", "keep.mjs", "scripts/attach-seats.mjs"];
+const PLANT_FILES = ["core.mjs", "requests.mjs", "schema.sql", "pay.mjs", "pay-paddle.mjs", "pay-stripe.mjs", "attach.mjs", "erase.mjs", "keep.mjs", "mail.mjs", "scripts/attach-seats.mjs"];
 /* One plant a mend: each puts back the fault its leg names. */
 const PLANTS = [
   { name: "seat-holds-staying", reds: ["F4a", "F4b"], subs: [["core.mjs", "\"(\" + s + \".person IN (\" + stayingPersons(s + \".licence\", NOW, \"(CASE l.seat_source WHEN 'entra' THEN \" + FRESH_ENTRA\n    + \" ELSE \" + FRESH + \" END)\") + \") OR l.owner = \" + s + \".person \" /* plant:seat-holds-staying */",

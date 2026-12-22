@@ -315,7 +315,7 @@ async function legR1(cleanCsv, PASS) {
     teamKeys: { [team.id]: { 1: K1, 2: next.teamKey } } }); }
   catch { third = null; }
   const env3 = third ? JSON.parse(fs.readFileSync(first.ec, "utf8")) : null;
-  check(!!third && third.sealed.map((s) => s.epoch).join() === "2" && !!env3 && env3.epoch === 2 && S.openSealed(K1, env3) === null,
+  check(!!third && third.sealed && third.sealed.epoch === 2 && !!env3 && env3.epoch === 2 && S.openSealed(K1, env3) === null,
     "r1b and once the new key is held here the next publish seals under epoch 2: " + JSON.stringify(third && third.sealed));
 }
 
@@ -376,7 +376,7 @@ async function legP1(cleanCsv, PASS) {
     try { innerRead = !!Old.catalogFromV2(doc); } catch { innerRead = false; }
   }
   check(fix.commit.length === 40 && Old.isV2(archived) && Old.v2Problems(archived).length === 0 && innerRead
-    && innerProblems.length === 0 && done.sealed.map((s) => s.team).join() === team.id,
+    && innerProblems.length === 0 && done.sealed && done.sealed.team === team.id,
     "p1a " + where + " opens the sealed edition this Studio published and reads it, the archive's copy and the envelope's, with"
     + " no problem: " + JSON.stringify({ archive: Old.v2Problems(archived), sealed: innerProblems, read: innerRead }));
   const teamText = fs.readFileSync(path.join(share, "etiuda-team.json"), "utf8");
@@ -468,11 +468,11 @@ async function legLate(cleanCsv, F) {
   const planA = await Studio.publishPlan(moved.dir);
   Studio.setPublishFolder(moved.dir, placeB);
   let toB = null;
-  try { toB = await Studio.publishProject(moved.dir, { now: CLOCK, coverShowed: planA.print, coverFolder: planA.place }); }
+  try { toB = await Studio.publishProject(moved.dir, { now: CLOCK, coverShowed: planA.print, coverFolder: planA.folder }); }
   catch (e) { toB = { threw: String(e && e.message || e) }; }
   const planB = await Studio.publishPlan(moved.dir);
   let atB = null;
-  try { atB = await Studio.publishProject(moved.dir, { now: CLOCK, coverShowed: planB.print, coverFolder: planB.place }); }
+  try { atB = await Studio.publishProject(moved.dir, { now: CLOCK, coverShowed: planB.print, coverFolder: planB.folder }); }
   catch (e) { atB = { threw: String(e && e.message || e) }; }
   check(toB && toB.refused === "changed" && ecsIn(placeA).length === 0
         && atB && !atB.threw && !atB.refused && ecsIn(placeB).length === 1 && toB.threw === undefined,
@@ -494,10 +494,10 @@ async function legLate(cleanCsv, F) {
   Studio.setPublishFolder(where.dir, whereB);
   await pressClosed(pw.page, { getAttribute: () => null });
   const whereNow = pw.page.S.plan;
-  check(sent.length === 1 && sent[0].coverFolder === wherePlan.place && ecsIn(whereA).length === 0 && ecsIn(whereB).length === 0
+  check(sent.length === 1 && sent[0].coverFolder === wherePlan.folder && ecsIn(whereA).length === 0 && ecsIn(whereB).length === 0
         && pw.page.S.cover === "publish" && !!whereNow && whereNow.reopened === true && whereNow.folder === path.resolve(whereB),
     "pl3b Confirm hands back the folder the cover showed, and over another one the cover is shown again over the new place with nothing written: "
-    + JSON.stringify({ sent: sent.map((o) => o.coverFolder), shown: wherePlan.place, a: ecsIn(whereA).length, b: ecsIn(whereB).length,
+    + JSON.stringify({ sent: sent.map((o) => o.coverFolder), shown: wherePlan.folder, a: ecsIn(whereA).length, b: ecsIn(whereB).length,
       cover: pw.page.S.cover, now: whereNow && whereNow.folder }));
 
   const late = await project("late-record", cleanCsv, "late-record");

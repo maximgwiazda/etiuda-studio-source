@@ -57,11 +57,10 @@ import { lintSaid, displayLintSaid } from "./lint-said.mjs";
 /* The review queue's own file and its own key, read here and written nowhere else: src/review.mjs
    holds the log's shape, and this file holds the archive's. The import goes one way - review.mjs
    reaches this file only through a dynamic import inside a function - so there is no cycle. */
-import { acceptancesSince, markPublished, parseKey, teamKeyOf, readLog,
+import { acceptancesSince, markPublished, parseKey, teamKeyOf,
          ACCOUNT_STATEMENT } from "./review.mjs";
 import { readTeam, heldTeam, conflictSiblingName } from "./team.mjs";
 import { clearKeyPending, teamsFile, teamForFolder, relayTeams, keptTeam } from "./team-store.mjs";
-import { teamsOf, teamRow, withRow, owedOf, owedByAll, sentRow, owingRow, plainRow } from "./on-teams.cjs";
 /* THE REFUSALS A PERSON MEETS AT A SCREEN GO THROUGH refuse(), which keeps the English as
    the Error's message and carries the frame and its variables beside it so the page can say
    the same thing in Polish (board 523, src/refusal.mjs). A plain `throw new Error` below
@@ -198,26 +197,18 @@ function revHeld(at, id, teamKeys) {
    is about to replace, so a newer edition of this catalog there, another Studio's of the same team or one this project's record never
    claimed, is never written over by a lower rev; and past every revision kept from another computer, so a number is never used twice once
    that file is gone or the catalog goes to another place. The head beside the file counts too where `o.leadPub` signed it: it names the
-   team's newest even where this computer cannot open the file yet. A catalog on several teams (`o.places`) counts past every one of them, so
-   one number is the same on all. `from` is the rev the draft was made from: this computer's last that
+   team's newest even where this computer cannot open the file yet. `from` is the rev the draft was made from: this computer's last that
    reached the team (sentRecord), or a newer one of another computer's restored whole since (project.draftFrom). `folderNewer` is the team's
    rev where it is ahead of that, else 0. */
-/** The places the catalog's file stands at, [{team, ecAt}]: `o.places`, one for each team, or the one file `o.ecAt`. */
-function standsAt(project, o) {
-  if (o && Array.isArray(o.places)) return o.places;
-  return o && o.ecAt ? [{ team: (teamsOf(project)[0] || {}).team || "", ecAt: o.ecAt }] : [];
-}
 function revAhead(home, project, o) {
   const revOf = (v) => (Number.isFinite(+v) ? +v : 0), all = editionsIn(home), sent = sentRecord(home, project);
   let last = 0;
   if (all.length) { try { last = revOf(archivedCatalog(home, all[all.length - 1]).rev); } catch { last = 0; } }
   const from = Math.max(revOf(sent && sent.rev), sent === project ? last : 0, revOf(project && project.draftFrom));
-  let there = 0;
-  for (const { team, ecAt } of standsAt(project, o)) { /* plant:ct-rev-all */
-    const atRev = revHeld(ecAt, o.id, o.teamKeys); /* plant:r2-dest-rev */
-    const said = team && o.leadPub ? headNamed(path.dirname(ecAt), { id: String(team) }, [o.leadPub]).find((e) => e.catalog === o.id) : null;
-    there = Math.max(there, atRev, said && Number.isSafeInteger(said.rev) ? said.rev : 0);
-  }
+  const atRev = o.ecAt ? revHeld(o.ecAt, o.id, o.teamKeys) : 0; /* plant:r2-dest-rev */
+  const team = project && project.sealedTeam, said = o.ecAt && team && o.leadPub
+    ? headNamed(path.dirname(o.ecAt), { id: String(team) }, [o.leadPub]).find((e) => e.catalog === o.id) : null;
+  const there = Math.max(atRev, said && Number.isSafeInteger(said.rev) ? said.rev : 0);
   return { rev: Math.max(revOf(project && project.rev), last, from, there, ...elsewhereIn(home).map((e) => e.rev)) + 1, from, there, folderNewer: there > from ? there : 0 };
 }
 /** The public half of the key file a publish or its plan is led by, or "". */
@@ -262,24 +253,22 @@ function sentIn(home) {
   const not = new Set(unsentIn(home));
   return editionsIn(home).filter((e) => !not.has(e));
 }
-/** Whether the last revision this computer published is still owed to a team (its row's `owed`): it has not arrived there. */
+/** Whether the last revision this computer published is still owed to the team (`project.owed`): it has not arrived there. */
 function owedLast(home, project) {
-  const sent = sentIn(home), last = sent[sent.length - 1];
-  return !!last && teamsOf(project).some((r) => owedOf(r).includes(last));
+  const sent = sentIn(home), owed = project && Array.isArray(project.owed) ? project.owed : [];
+  return !!sent.length && owed.includes(sent[sent.length - 1]);
 }
-/** The teams a report's copies were sealed for, [{team, epoch}]. */
-const sealedIn = (report) => (report && Array.isArray(report.sealed) ? report.sealed : []);
-/** What this computer knows of the newest revision of this catalog that reached the team at `o` {team, ecAt}, sealed for it: {rev, keyId}
+/** What this computer knows of the team's newest revision of this catalog that reached the team the project is on, sealed for it: {rev, keyId}
  *  or null. Read from the reports of the revisions this computer sent and of those kept from another computer of the leader's, and from the
  *  team's own file where it is sealed for the team and opens here. `keyId` is the key that signed it, "" where it is unsigned. A catalog sent
  *  before only as a file, in the clear, or to another team is not known, and a team's computers meet its next revision as the first. */
 function teamKnown(home, project, o) {
-  const row = teamRow(project, o && o.team), team = row ? row.team : "", found = [];
+  const team = project && project.sealedTeam, found = [];
   if (!team) return null;
   const note = (rev, sig) => { if (Number.isSafeInteger(rev)) found.push({ rev, keyId: sig && sig.keyId ? String(sig.keyId) : "" }); };
-  const report = (at) => { try { const r = readJson(path.join(at, REPORT_IN_ARCHIVE)); if (r && (sealedIn(r).some((x) => x.team === team) || (row.sent && row.sent.edition === r.edition))) note(r.rev, r.sig); } catch { /* not a report */ } };
-  /* What this computer still owes the team has not reached it: the editions in the row's `owed`, and the team's file where it is one of them. */
-  const owed = new Set(owedOf(row));
+  const report = (at) => { try { const r = readJson(path.join(at, REPORT_IN_ARCHIVE)); if (r && r.sealed && r.sealed.team === team) note(r.rev, r.sig); } catch { /* not a report */ } };
+  /* What this computer still owes the team has not reached it: the editions in `project.owed`, and the team's file where it is one of them. */
+  const owed = new Set(project && Array.isArray(project.owed) ? project.owed : []);
   sentIn(home).filter((e) => !owed.has(e)).forEach((e) => report(path.join(home, ARCHIVE, e)));
   elsewhereIn(home).forEach((e) => report(e.at));
   if (o && o.ecAt && !owedHeld(home, project, o)) {
@@ -343,13 +332,12 @@ function keepElsewhere(home, doc, text, instead) {
 /* THE TEAM'S FILE TAKEN AMONG THE ARCHIVE'S REVISIONS where another computer published it, before this computer's next publish writes over
    it. False where it is signed by another key than this lead's, or unsigned after signed ones: that is no revision of this lead's, so
    nothing is said of it. On a team of Etiuda's servers it names this computer's own that never went out because it came first, each one
-   still owed to every team the catalog is on (src/on-teams.cjs owedByAll): those of its number and above, and one the relay's channel set aside
-   beside it. An edition here that is not owed may be the other computer's, come in with the person's catalogs (src/catalog-travel.cjs), and is never named. */
-function takeIn(home, project, o) { return standsAt(project, o).map((at) => takeInAt(home, project, Object.assign({}, o, at))).every(Boolean); } /* plant:ct-take-all */
-function takeInAt(home, project, o) {
+   still owed (project.owed, publishProject): those of its number and above, and one the relay's channel set aside beside it. An edition
+   here that is not owed may be the other computer's, come in with the person's catalogs (src/catalog-travel.cjs), and is never named. */
+function takeIn(home, project, o) {
   const held = fileHeld(o.ecAt, o.teamKeys), doc = held && held.doc.id === o.id ? held.doc : null;
   if (!doc || !Number.isSafeInteger(doc.rev)) return true;
-  const eds = editionsIn(home).reverse(), row = teamRow(project, o.team), relay = !!(row && row.relay && row.relay.rt), read = new Map();
+  const eds = editionsIn(home).reverse(), relay = !!(project.relay && project.relay.rt), read = new Map();
   const own = (e) => { if (!read.has(e)) { try { read.set(e, archivedCatalog(home, e)); } catch { read.set(e, {}); } } return read.get(e); };
   /* This computer's edition that is `d` itself, looked for among those of its rev and above; `above` those passed on the way. */
   const ownOf = (d, above) => {
@@ -360,7 +348,7 @@ function takeInAt(home, project, o) {
     }
     return "";
   };
-  const owed = relay ? owedByAll(project) : []; /* plant:ct-unsent-all */
+  const owed = relay && Array.isArray(project.owed) ? project.owed : [];
   const above = [], known = Math.max(+project.rev || 0, eds.length ? +own(eds[0]).rev || 0 : 0);
   const here = ownOf(doc, above), instead = here ? [] : above.filter((e) => owed.includes(e));
   if (here ? !owed.length || owed.includes(here) : doc.rev <= known && !instead.length) return true;
@@ -384,16 +372,16 @@ function takeInAt(home, project, o) {
  */
 function newerHeld(home, project, o) {
   const ours = takeIn(home, project, o), ahead = revAhead(home, project, o), revOf = (e) => { try { return +archivedCatalog(home, e).rev || 0; } catch { return 0; } };
-  const not = unsentIn(home), owed = owedByAll(project);
+  const not = unsentIn(home), owed = (project && Array.isArray(project.owed) ? project.owed : []).filter((e) => typeof e === "string");
   const lost = ours && owed.length && not.includes(owed[owed.length - 1]) && !((+project.draftFrom || 0) >= ahead.there)
     ? owed.filter((e) => not.includes(e)).map(revOf).filter(Boolean) : [];
   if (!ours || !(ahead.folderNewer || lost.length)) return { ahead, newer: null };
   const rev = ahead.folderNewer || ahead.there;
   return { ahead, newer: { rev, from: ahead.from, opens: keptIn(home).some((e) => e.rev === rev), ...(lost.length ? { unsent: Math.min(...lost) } : {}) } };
 }
-/** The edition owed to the team at `o` {team, ecAt} that its file itself is, or "": what a sync has sent once the relay holds that file. */
+/** The edition of `owed` (project.owed) that the team's file itself is, or "": what a sync has sent once the relay holds that file. */
 function owedHeld(home, project, o) {
-  const doc = docHeld(o.ecAt, o.teamKeys), owed = owedOf(teamRow(project, o.team));
+  const doc = docHeld(o.ecAt, o.teamKeys), owed = project && Array.isArray(project.owed) ? project.owed : [];
   if (!doc || doc.id !== o.id) return "";
   return owed.find((e) => { try { return archivedCatalog(home, e).hash === doc.hash; } catch { return false; } }) || "";
 }
@@ -435,19 +423,20 @@ function signedEarlier(archiveHome, at, id, teamKeys) {
   return !!doc && doc.id === id && signedDoc(doc);
 }
 
-/** The first free name for a catalog: the slug of `text`, then -2, -3 ... The names in `folder`, one or a list,
+/** The first free name for a catalog: the slug of `text`, then -2, -3 ... The names in `folder`
  *  that are absent, or are this catalog's own, are free; with no folder nothing is checked. */
 async function suggestFileName(text, folder, id, teamKeys) {
-  const base = (await fileSlug(text)) || "catalog", folders = [].concat(folder || []);
+  const base = (await fileSlug(text)) || "catalog";
   /* A copy of this catalog already in the folder keeps its name: a second file with the id would be refused. */
-  for (const f of folders) if (!holdsId(path.join(f, base + ".ec"), id, teamKeys)) {
-    const twin = copyOf(f, id, base + ".ec", teamKeys);
+  if (folder && !holdsId(path.join(folder, base + ".ec"), id, teamKeys)) {
+    const twin = copyOf(folder, id, base + ".ec", teamKeys);
     if (twin) return twin;
   }
   for (let n = 1; n < 10000; n++) {
     const tail = n === 1 ? "" : "-" + n;
     const name = base.slice(0, 64 - tail.length).replace(/-+$/, "") + tail + ".ec";
-    if (folders.every((f) => !fs.existsSync(path.join(f, name)) || holdsId(path.join(f, name), id, teamKeys))) return name;
+    const at = folder ? path.join(folder, name) : null;
+    if (!at || !fs.existsSync(at) || holdsId(at, id, teamKeys)) return name;
   }
   throw new Error("no free file name near " + base + " in " + folder);
 }
@@ -971,15 +960,12 @@ async function clearRefused(folder, o) {
 }
 
 /* ONCE SEALED, SEALED (the test architect's read of S6's Studio half). A project whose lead has chosen Sealed for a team
- * (setTeamSealed, src/studio.mjs), or that has published sealed for one, keeps a row for it in its own record (src/on-teams.cjs), and from then
+ * (setTeamSealed, src/studio.mjs), or that has published sealed for one, keeps `sealedTeam` in its own record, and from then
  * on the team file at the folder can no longer send it out in the clear: a file deleted, unsigned, saying not sealed or
  * dropping the catalog leaves the share untouched. Only the lead's own Plain, made in this Studio and handed in as
  * `o.unsealed` (team ids), lets it out in the clear again. */
 async function sealingFor(folder, id, homes, o, mark) {
   const sealing = await sealedByFile(folder, id, homes, o);
-  /* The key is the one of the team the file at the folder names, and that is the team this copy is for. */
-  if (sealing && mark && String(sealing.team) !== String(mark))
-    throw new Error("the team file at " + path.resolve(folder) + " is another team's; nothing was written"); /* plant:ct-seal-own */
   if (sealing) return sealing;
   if (!mark || [].concat(o.unsealed || []).map(String).indexOf(String(mark)) >= 0) {
     await clearRefused(folder, o); /* plant:clear-into-sealed */
@@ -1041,16 +1027,16 @@ async function editionContent(c) {
   return { catalog, acceptances };
 }
 
-/* NOTHING WOULD CHANGE FOR ANYONE: every team's file is the last revision sent, and a publish would
+/* NOTHING WOULD CHANGE FOR ANYONE: the team's file is the last revision sent, for the team the catalog is on, and a publish would
    write that revision again (its number, date and note aside) with no answer to a flag it does not carry. Any doubt is false. */
 async function nothingNew(home, project, draft, o) {
-  const sent = sentIn(home), last = sent[sent.length - 1], rows = teamsOf(project), at = standsAt(project, o);
+  const sent = sentIn(home), last = sent[sent.length - 1], team = project.sealedTeam;
   /* A revision still owed is itself something to send, and this computer's copy of the team's file already holds it. */
-  if (!last || !rows.length || at.length !== rows.length || owedLast(home, project)) return false; /* plant:nn-owed */
+  if (!last || !team || !o.ecAt || owedLast(home, project)) return false; /* plant:nn-owed */
   try {
     const before = archivedCatalog(home, last), report = readJson(path.join(home, ARCHIVE, last, REPORT_IN_ARCHIVE));
-    if (!rows.every((r) => sealedIn(report).some((x) => x.team === r.team) || (r.sent && r.sent.edition === last))) return false; /* plant:nn-team */
-    if (!at.every((p) => revHeld(p.ecAt, String(draft.id || project.id || ""), o.teamKeys) === before.rev)) return false; /* plant:nn-held */
+    if (!report.sealed || report.sealed.team !== team) return false; /* plant:nn-team */
+    if (revHeld(o.ecAt, String(draft.id || project.id || ""), o.teamKeys) !== before.rev) return false; /* plant:nn-held */
     const carried = new Set((before.answered || []).map((a) => a.f + " " + a.o));
     if (o.answered.some((a) => !carried.has(a.f + " " + a.o))) return false; /* plant:nn-answer */
     const F = await Engine.format();
@@ -1090,9 +1076,6 @@ async function catalogAsItStands(dir) {
  *   o.project   a project folder, or
  *   o.csv       a CSV to import into a project held in memory
  *   o.folder    where the .ec goes. Defaults to the project folder.
- *   o.places    in its place, for a catalog on teams: [{team, folder}], one for each. The revision, its signature and its archive are made
- *               once; the seal and the write are each team's own, and so is what came of them (`places` in the answer). A place that cannot
- *               take the revision is owed it (its row, src/on-teams.cjs) and sent it later by sendOwed; where none can, nothing is published.
  *   o.fileName  the file's name on a project's first publish, as text: its slug is used. Handed
  *               once the name is fixed and different, it is a fault of the caller.
  *   o.notes     the author's notes for this revision. Absent, the archive's are made of o.leadNotes (leadNoteText).
@@ -1158,16 +1141,12 @@ async function publishFull(o) {
     project = { id: draft.id, rev: 0, edition: "" };
     home = path.resolve(opts.archive || path.join(path.resolve(opts.folder || "."), ".studio"));
   }
-  const rows = opts.project ? teamsOf(project) : [];
-  const places = Array.isArray(opts.places) && opts.places.length ? opts.places.map((p) => ({ team: String(p.team), folder: path.resolve(p.folder) }))
-    : [{ team: rows.length ? rows[0].team : "", folder: path.resolve(opts.folder || home) }];
-  const folder = places[0].folder;
+  const folder = path.resolve(opts.folder || home);
   const archiveHome = path.resolve(opts.archive || home);
   /* The CSV shape keeps <id>.ec, which tests/round-trip.mjs is the contract of. */
   const ecName = opts.project
-    ? await publishedName(home, archiveHome, project, draft, places.map((p) => p.folder), opts.fileName, opts.teamKeys)
+    ? await publishedName(home, archiveHome, project, draft, folder, opts.fileName, opts.teamKeys)
     : String(draft.id) + ".ec";
-  for (const p of places) p.ecAt = path.join(p.folder, ecName);
 
   /* ---- the licence: a trial or paid period past its end, and no licence at all, are what it refuses ---
      A valid licence publishes, whatever day its build was released. A missing or unusable file is no licence
@@ -1201,8 +1180,8 @@ async function publishFull(o) {
   const sent = sentIn(archiveHome), previous = sent.length ? sent[sent.length - 1] : null;
   const before = previous ? archivedCatalog(archiveHome, previous) : null;
   /* The lead is not stopped by a newer edition at the destination: this one goes above it, and the press says the folder held it. */
-  const catalogId = String(draft.id || project.id || ""), leadPub = leadPubOf(opts.leadKey || opts.key);
-  const place = { places, id: catalogId, teamKeys: opts.teamKeys, leadPub };
+  const catalogId = String(draft.id || project.id || ""), teamAt = path.join(folder, ecName), leadPub = leadPubOf(opts.leadKey || opts.key);
+  const place = { ecAt: teamAt, id: catalogId, teamKeys: opts.teamKeys, leadPub };
   /* Kept before the write below replaces it; and one the cover did not name (`coverNewer`, the newest it did, 0 for none) is said first. */
   const { ahead, newer } = opts.project ? newerHeld(archiveHome, project, place) : { ahead: revAhead(archiveHome, project, place), newer: null };
   const { rev, folderNewer } = ahead;
@@ -1216,7 +1195,7 @@ async function publishFull(o) {
     leadNotes: opts.leadNotes,
     answeredFor: opts.project ? (cat) => {
       flagPlan = answeredForCatalog(home, cat, {
-        places, teamKeys: opts.teamKeys, removed: opts.removed,
+        folder, teamKeys: opts.teamKeys, removed: opts.removed,
         userData: opts.userData, teamsFile: opts.teamsFile,
       });
       return flagPlan.answered;
@@ -1278,6 +1257,7 @@ async function publishFull(o) {
    * leaves no edition, no archive folder and no half-signed file on the share.
    */
   let sig = null, published = catalog, ringEntry = null, open = null;
+  const ringAt = ringPath(folder);
   if (opts.key) {
     const read = readKeyFile(opts.key);
     if (!read) throw new Error("no signing key file at " + path.resolve(String(opts.key)));
@@ -1299,36 +1279,27 @@ async function publishFull(o) {
        is not meant to carry trust anywhere. */
     if (opts.ring !== false) {
       ringEntry = await entryFor(read, catalog.id);
+      addToRing(ringAt, ringEntry, { dry: true });
     }
   }
-  /* WHAT KEEPS ONE PLACE FROM TAKING THE REVISION IS THAT PLACE'S ALONE. Every check below is asked of each before anything is written, and
-     only where no place is left is the publish refused, in the words of the first. */
-  const each = async (act) => {
-    for (const p of places) if (!p.fault) { try { await act(p); } catch (e) { if (e && e.stopped) throw e; p.fault = e; } } /* plant:ct-each-own */
-    if (places.every((p) => p.fault)) throw places[0].fault;
-  };
-  if (ringEntry) await each((p) => addToRing(ringPath(p.folder), ringEntry, { dry: true }));
 
   /* ---- seal, where the team beside the catalogs says so: decided before anything is written --- */
-  await each(async (p) => { p.sealing = await sealingFor(p.folder, catalog.id, [home, archiveHome], opts, p.team && !(teamRow(project, p.team) || {}).plain ? p.team : null); });
+  const sealing = await sealingFor(folder, catalog.id, [home, archiveHome], opts, opts.project ? project.sealedTeam : null);
   /* NO UNSIGNED EDITION AFTER SIGNED ONES, refused here, after the team's own refusals and still before anything is written. */
-  if (!opts.key && places.some((p) => signedEarlier(archiveHome, p.ecAt, String(draft.id || project.id || ""), opts.teamKeys)))
+  if (!opts.key && signedEarlier(archiveHome, path.join(folder, ecName), String(draft.id || project.id || ""), opts.teamKeys))
     throw refuse(SIGNED_BEFORE, {}, SIGNED_BEFORE_CLI); /* plant:s1-signed-before */
 
-  /* ---- write: the archive, then what each team is owed, then each team's place -----------------
+  /* ---- write: the archive, then the share, then the project's own record -----------------
      A desk is only ever given an edition the archive holds: it is staged beside the archive and
-     renamed in whole, the places take it after, and where none does it is taken back out. For a catalog on
-     teams the project's record claims the edition, owed to every team, before the first place is written: a
-     cut anywhere after leaves each place whole and the rest to sendOwed, under the one number. A cut before
-     it, or on no team past the share, leaves an unclaimed edition that the rev above counts past. */
-  await each((p) => {
-    if (fs.existsSync(p.ecAt) && !holdsId(p.ecAt, catalog.id, opts.teamKeys))
-      throw refuse(TAKEN_REFUSAL, { FOLDER: p.folder, FILE: ecName });
-    /* A record that lost a name change leaves the file under the new name: a second file with this id would list as a second catalog. */
-    const twin = opts.project && !fs.existsSync(p.ecAt) ? copyOf(p.folder, catalog.id, ecName, opts.teamKeys) : "";
-    if (twin) throw refuse(fixedName(home, project, String(catalog.id), archiveHome)
-      ? ELSEWHERE_REFUSAL : COVER_ELSEWHERE_REFUSAL, { FOLDER: p.folder, FILE: twin });
-  });
+     renamed in whole, the share takes it after, a refused share takes it back out, and a cut past
+     the share leaves an unclaimed edition that the rev above counts past. */
+  const ecAt = path.join(folder, ecName);
+  if (fs.existsSync(ecAt) && !holdsId(ecAt, catalog.id, opts.teamKeys))
+    throw refuse(TAKEN_REFUSAL, { FOLDER: folder, FILE: ecName });
+  /* A record that lost a name change leaves the file under the new name: a second file with this id would list as a second catalog. */
+  const twin = opts.project && !fs.existsSync(ecAt) ? copyOf(folder, catalog.id, ecName, opts.teamKeys) : "";
+  if (twin) throw refuse(fixedName(home, project, String(catalog.id), archiveHome)
+    ? ELSEWHERE_REFUSAL : COVER_ELSEWHERE_REFUSAL, { FOLDER: folder, FILE: twin });
   const archiveAt = path.join(archiveHome, ARCHIVE, edition);
   if (fs.existsSync(archiveAt))
     throw refuse("the archive already holds {E} at {P}; an archived revision is immutable and"
@@ -1350,8 +1321,8 @@ async function publishFull(o) {
   const report = {
     kind: "etiuda-studio-publish-report", schema: 1,
     id: catalog.id, rev, edition, hash: catalog.hash, file: ecName,
-    /* The teams and epochs its copies are sealed for, and null where it went out in the clear. */
-    sealed: places.some((p) => p.sealing) ? places.filter((p) => p.sealing).map((p) => ({ team: p.sealing.team, epoch: p.sealing.epoch })) : null,
+    /* The team and epoch the share's copy is sealed for, and null where it went out in the clear. */
+    sealed: sealing ? { team: sealing.team, epoch: sealing.epoch } : null,
     /* What a desk will be told to trust, and null where the file went out unsigned. The
        signature's own value is NOT kept here: the archived catalog carries it, and a second
        copy of it in a report is a second thing to keep in step. */
@@ -1388,28 +1359,8 @@ async function publishFull(o) {
     renamePatiently(staging, archiveAt);
   } catch (e) { dropFolder(staging); throw e; }
 
-  /* THE CLAIM: this edition is the project's, owed to every team, with `publishing` until the last write below (finishPublish). */
-  const recordAt = path.join(home, PROJECT_FILE), claims = opts.project && places.some((p) => p.team);
-  const record = (more) => {
-    let next = Object.assign({}, project, { rev, edition, id: catalog.id, fileName: ecName });
-    delete next.draftFrom; delete next.publishing;
-    Object.assign(next, more);
-    for (const p of places) {
-      const row = p.team ? teamRow(project, p.team) : p.sealing ? { team: p.sealing.team, folder: p.folder } : null;
-      if (!row) continue;
-      next = withRow(next, plainRow(p.done && !row.relay ? sentRow(row, rev, edition) : owingRow(row, edition, p.fault ? whyOf(p, row) : ""),
-        p.fault ? row.plain === true : !p.sealing));
-    }
-    return next;
-  };
-  let claimed = false;
-  if (claims) try { writeWhole(recordAt, json(record({ publishing: edition }))); claimed = true; } catch { /* asked again at the end, and said there */ } /* plant:ct-claim */
-  if (opts.stopAfter === 0) throw new Error("stopped after the claim, as the gate asked");
-
-  let written = 0;
-  try { await each(async (p) => {
-    const { ecAt, sealing } = p;
-    fs.mkdirSync(p.folder, { recursive: true });
+  try {
+    fs.mkdirSync(folder, { recursive: true });
     /* Read again at the write: a newer edition that landed there since the rev above was counted is not written over. */
     const nowRev = revHeld(ecAt, String(catalog.id), opts.teamKeys);
     if (nowRev >= rev) throw refuse(MOVED_ON_REFUSAL, { FILE: ecName, REV: nowRev }); /* plant:r2-moved-on */
@@ -1418,30 +1369,23 @@ async function publishFull(o) {
        team's current key, or says this Studio does not hold it yet. */
     if (sealing) {
       const lead = opts.leadKey || opts.key;
-      const now = lead ? await heldTeam(p.folder, { key: lead }) : null;
+      const now = lead ? await heldTeam(folder, { key: lead }) : null;
       if (!now || !now.team || String(now.team.id) !== String(sealing.team) || Number(now.team.epoch) !== Number(sealing.epoch))
         throw refuse(KEY_MOVED_REFUSAL, { FILE: ecName }); /* plant:r1-key-moved */
     }
     /* Whole or not at all (src/whole-write.cjs). The sibling it goes through does not end in .ec,
        so a desk listing the share never offers it. */
     writeWhole(ecAt, sealing ? json(Engine.sealRules().sealCatalog(sealing.key, sealing.team, sealing.epoch, json(published)))
-      : json(published)); /* plant:ct-seal-each */
-    p.done = true; written++;
-    if (opts.stopAfter === written) throw Object.assign(new Error("stopped after " + written + " places, as the gate asked"), { stopped: true });
-  }); } catch (e) {
-    if (e && e.stopped) throw e;
+      : json(published));
+  } catch (e) {
     /* Renamed out before it is removed, so a removal cut short leaves no part edition behind. */
     try { renamePatiently(archiveAt, staging); dropFolder(staging); } catch { /* the rev counts past it */ }
-    if (claimed) { try { writeWhole(recordAt, json(project)); } catch { /* it owes an edition the archive no longer has, and nothing is sent */ } }
     throw e;
   }
   /* Beside the catalog and immediately after it, so that the two files a person carries to a
      desk are never a step apart. The merge appends: a second key for this catalog, or another
      publisher's catalog in the same folder, leaves every entry already there where it was. */
-  let ring = null;
-  if (ringEntry) for (const p of places) if (p.done) {
-    try { ring = addToRing(ringPath(p.folder), ringEntry) || ring; } catch (e) { if (places.length < 2) throw e; process.stderr.write("studio  a team's ring could not be written: " + String(e && e.message || e) + "\n"); }
-  }
+  const ring = ringEntry ? addToRing(ringAt, ringEntry) : null;
   /* The team file's ring and etiuda-head.json are the relay runner's to write, from the mirror at its next sync. */
   /* The edition is in the folder by now: a review log or a flag store that will not take its mark is said with the result, never thrown as a
      failed publish, which would skip the draft's dates and the project's record below. */
@@ -1463,37 +1407,8 @@ async function publishFull(o) {
      Studio saved between, so a card saved meanwhile stays. A draft that cannot be written loses nothing: no comparison reads a date.
      It takes the edition's `answered` too, which the publish wrote and nobody edited, so Changes lists no answer of its own making
      and still lists an edit made to the draft's `answered` afterwards. */
-  const draftHash = draftAt ? await draftTakes(draftAt, published, F) : null;
-
-  /* The project's own record moves last, with what came of each place. The edition is in the folder by now, so a record
-     that cannot be written is no failure of the publish: it is answered as published, with `recordFault` saying the record
-     lags, and the next rev counts past the archive. */
-  let recordFault = null;
-  if (opts.project) {
-    try { writeWhole(recordAt, json(record({}))); } catch (e) { recordFault = String(e && e.message || e); } /* plant:pl2-record-after */
-    if (recordFault) process.stderr.write("studio  the edition is out, but the project's record could not take it: " + recordFault + "\n");
-  }
-
-  const sealedTo = report.sealed;
-  /* `answersUnread`: the flag store's path where it could not be read, so this edition carries no answers (answeredForCatalog). */
-  return { ec: (places.find((p) => p.done) || places[0]).ecAt, fileName: ecName, edition, rev, folderNewer, archive: archiveAt, counts, lint, awaiting, report, sig,
-           places: places.map((p) => ({ team: p.team || (p.sealing ? p.sealing.team : ""), folder: p.folder, ec: p.ecAt, written: !!p.done,
-             ...(p.fault ? { why: whyOf(p, teamRow(project, p.team)), fault: String(p.fault && p.fault.message || p.fault) } : {}) })),
-           sealed: sealedTo, ring, releaseNotes: path.join(archiveAt, RELEASE_IN_ARCHIVE),
-           draftHash, recordFault, marksFault, answersUnread: flagPlan.unread || null };
-}
-/** What kept a place from taking the revision, as its row keeps it: "folder" where a team's folder does not answer, else "team". A team on
- *  the server has no folder a person could reach, so for one it is always "team" here, and "server" is the shell's word. */
-function whyOf(p, row) {
-  if (row && row.relay) return "team";
-  const code = p.fault && p.fault.code;
-  let there = false;
-  try { there = fs.statSync(p.folder).isDirectory(); } catch { there = false; }
-  return !there || ["ENOENT", "ENOTDIR", "EACCES", "EPERM", "EBUSY", "EIO", "ENETUNREACH", "EHOSTDOWN", "ETIMEDOUT", "UNKNOWN"].includes(code) ? "folder" : "team";
-}
-/* The draft at `draftAt` with the dates and the answers of the edition `published`: {was, now} of its hash where it was written, else null. */
-async function draftTakes(draftAt, published, F) {
-    let draftHash = null;
+  let draftHash = null;
+  if (draftAt) {
     try {
       draftHash = await redoOnStale(() => {
         const raw = fs.readFileSync(draftAt);
@@ -1511,26 +1426,27 @@ async function draftTakes(draftAt, published, F) {
       });
       if (draftHash) listFollows(path.dirname(draftAt), draftHash);
     } catch (e) { process.stderr.write("studio  the draft could not take the edition's dates: " + String(e && e.message || e) + "\n"); }
-    return draftHash;
+  }
+
+  /* The project's own record moves last, so a crash between the archive and here leaves an
+     archive with an edition the project has not claimed rather than the other way round: the
+     first is visible and recoverable, the second silently skips an edition. The edition is in the folder by now, so a record
+     that cannot be written is no failure of the publish: it is answered as published, with `recordFault` saying the record
+     lags, and the next rev counts past the archive. */
+  let recordFault = null;
+  if (opts.project) {
+    const next = Object.assign({}, project, { rev, edition, id: catalog.id, fileName: ecName });
+    delete next.draftFrom;
+    if (sealing) next.sealedTeam = sealing.team; else delete next.sealedTeam;
+    try { writeWhole(path.join(home, PROJECT_FILE), json(next)); } catch (e) { recordFault = String(e && e.message || e); } /* plant:pl2-record-after */
+    if (recordFault) process.stderr.write("studio  the edition is out, but the project's record could not take it: " + recordFault + "\n");
+  }
+
+  /* `answersUnread`: the flag store's path where it could not be read, so this edition carries no answers (answeredForCatalog). */
+  return { ec: ecAt, fileName: ecName, edition, rev, folderNewer, archive: archiveAt, counts, lint, awaiting, report, sig,
+           sealed: report.sealed, ring, releaseNotes: path.join(archiveAt, RELEASE_IN_ARCHIVE),
+           draftHash, recordFault, marksFault, answersUnread: flagPlan.unread || null };
 }
-/**
- * A PUBLISH CUT OFF BETWEEN ITS TEAMS, FINISHED: the project's record claims an edition (`publishing`) whose marks were never made. The
- * reviews it took in, the flags it answered and the draft's dates are marked from the archive's own copy of it, never from what was decided
- * since. Answers {rev, edition, draftHash} for the caller's own marks, or null where no publish stands unfinished.
- */
-async function finishPublish(home) {
-  const { project, draftAt } = readProject(home), edition = project.publishing;
-  if (typeof edition !== "string" || !edition) return null;
-  const at = path.join(home, ARCHIVE, edition);
-  if (!fs.existsSync(path.join(at, CATALOG_IN_ARCHIVE))) return { rev: null, edition, draftHash: null };
-  const published = archivedCatalog(home, edition), through = (() => { try { return Number(readJson(path.join(at, ACCEPTANCES_IN_ARCHIVE)).window.lastReview); } catch { return NaN; } })();
-  const mark = (write) => { try { write(); } catch (e) { process.stderr.write("studio  a mark of an edition cut off could not be written: " + String(e && e.message || e) + "\n"); } };
-  const marks = readLogMarks(home);
-  if (Number.isFinite(through) && through > 0 && !marks.some((m) => m && m.edition === edition)) mark(() => markPublished(home, { edition, rev: published.rev, through }));
-  mark(() => commitPublishedFlags(home, (Array.isArray(published.answered) ? published.answered : []).filter((a) => a && a.o === "changed").map((a) => a.f)));
-  return { rev: published.rev, edition, draftHash: await draftTakes(draftAt, published, await Engine.format()) };
-}
-const readLogMarks = (home) => { try { const l = readLog(home); return Array.isArray(l.published) ? l.published : []; } catch { return []; } };
 
 /**
  * THE PUBLISHED EDITION COMES ALONG (the test architect's R1, first-hour triage). A project that published before
@@ -1564,24 +1480,14 @@ async function carryEdition(o) {
   const home = path.resolve(String(opts.project || "")), folder = path.resolve(String(opts.folder || ""));
   const newest = latestEdition(home);
   if (!newest) return null;
-  let { catalog } = newest, bytes = null;
+  const { name: latest, catalog } = newest;
   const read = opts.key ? readKeyFile(opts.key) : null;
-  const signed = async (c) => !!read && !!c && !!c.sig && c.sig.keyId === read.keyId && await verifySignature(c, read.public);
-  /* An edition an earlier key of this lead's signed was signed again at the teams they led when the key was replaced: the same edition, by its
-     content's hash, is taken from there. */
-  if (read && !await signed(catalog)) { /* plant:r1-signer */
-    for (const p of Array.isArray(opts.from) ? opts.from : []) {
-      const f = fileHeld(p.ecAt, opts.teamKeys);
-      if (f && f.doc.id === catalog.id && f.doc.rev === catalog.rev && f.doc.hash === catalog.hash && await signed(f.doc)) { catalog = f.doc; bytes = f.text; break; } /* plant:ct-carry-resigned */
-    }
-    if (!bytes) return null;
-  }
-  if (!read) return null;
+  if (!read || !catalog.sig || catalog.sig.keyId !== read.keyId || !await verifySignature(catalog, read.public)) return null; /* plant:r1-signer */
   const id = String(catalog.id || "");
   const name = fixedName(home, readProject(home).project, id, home);
   if (!name) return null;
   const sealing = await sealedByFile(folder, id, [home], Object.assign({}, opts, { leadKey: opts.key }));
-  if (!sealing || (opts.team && String(sealing.team) !== String(opts.team))) return null; /* plant:ct-carry-own */
+  if (!sealing) return null;
   const ecAt = path.join(folder, name);
   /* A file of that name that is not this catalog, or that no team key here opens as this catalog, is another catalog's, and
      writing over it would lose it (board 962 stage 5, section 4). An older edition of this catalog is written over, as before. */
@@ -1591,34 +1497,15 @@ async function carryEdition(o) {
   if (revHeld(ecAt, id, opts.teamKeys) > (Number.isFinite(+catalog.rev) ? +catalog.rev : 0)) return null; /* plant:r2-carry-newer */
   const entry = await entryFor(read, id);
   addToRing(ringPath(folder), entry, { dry: true });
-  if (bytes === null) bytes = newest.text();
+  const bytes = newest.text();
   writeWhole(ecAt, json(Engine.sealRules().sealCatalog(sealing.key, sealing.team, sealing.epoch, bytes))); /* plant:r1-seal */
   const ring = addToRing(ringPath(folder), entry); /* plant:r1-ring */
   return { ec: ecAt, ring: ring.file, rev: catalog.rev, edition: catalog.date };
 }
 
-/**
- * WHAT ONE TEAM IS STILL OWED, WRITTEN TO ITS PLACE: the last revision, the archive's own bytes, sealed for that team alone. `o` is
- * carryEdition's with `team` and its `folder`, and `ecAt` of every place in `from`. Answers {written, rev, edition}: `written` false where the
- * place still cannot take it, `why` then the row's word; null where the team is owed nothing, or its file already is that revision.
- */
-async function sendOwed(o) {
-  const home = path.resolve(String(o.project)), { project, draft } = readProject(home), row = teamRow(project, o.team), sent = sentIn(home), last = sent[sent.length - 1];
-  if (!row || !last || !owedOf(row).includes(last)) return null; /* plant:ct-owed-only */
-  const name = fixedName(home, project, String(draft.id || project.id || ""), home), rev = Number(archivedCatalog(home, last).rev);
-  const place = { team: row.team, ecAt: path.join(path.resolve(o.folder), name || ""), id: String(draft.id || project.id || ""), teamKeys: o.teamKeys };
-  if (name && owedHeld(home, project, place) === last) return row.relay ? null : { written: true, rev, edition: last };
-  try {
-    const got = await carryEdition(Object.assign({}, o, { project: home }));
-    return got ? { written: true, rev, edition: last } : { written: false, rev, edition: last, why: whyOf({ folder: o.folder }, row) };
-  } catch (e) {
-    process.stderr.write("studio  a team could not take the revision it is owed: " + String(e && e.message || e) + "\n");
-    return { written: false, rev, edition: last, why: whyOf({ folder: o.folder, fault: e }, row) };
-  }
-}
-
-/** A project's newest archived edition that reached a team: its folder name, its catalog, and its archived bytes on asking; null before the
- *  first publish. carryEdition carries it into a team's place. */
+/** A project's newest archived edition that reached the team: its folder name, its catalog, and its archived bytes on asking; null before the
+ *  first publish. carryEdition carries it into a team's place, and the one-press sync (src/link.mjs) brings it into a
+ *  linked copy, so both read one edition by one rule. */
 function latestEdition(home) {
   const taken = sentIn(home);
   if (!taken.length) return null;
@@ -1637,7 +1524,7 @@ function latestEdition(home) {
  */
 async function publish(o) { return (await publishFull(o)).ec; }
 
-export { publish, publishFull, revHeld, finishPublish, sendOwed, draftPrint, nothingNew, owedLast, catalogAsItStands, signedEarlier, revAhead, leadPubOf, keptIn, owedHeld, elsewhereIn, unsentIn, sentIn, sentRecord, teamKnown, revisionsIn, revisionAt, newerHeld, nextEdition, carryEdition, latestEdition, licenceFileFor, readProject, editionsIn, archivedCatalog, stampEdition, editionRules, lintOf, primaryOf,
+export { publish, publishFull, draftPrint, nothingNew, owedLast, catalogAsItStands, signedEarlier, revAhead, leadPubOf, keptIn, owedHeld, elsewhereIn, unsentIn, sentIn, sentRecord, teamKnown, revisionsIn, revisionAt, newerHeld, nextEdition, carryEdition, latestEdition, licenceFileFor, readProject, editionsIn, archivedCatalog, stampEdition, editionRules, lintOf, primaryOf,
          fileSlug, suggestFileName, fixedName, projectName, holdsId, idHeld, EMPTY_SLUG_REFUSAL, CARRY_TAKEN_REFUSAL, DEVICE_NAME,
          awaitingOf, releaseNotes, leadNoteText, acceptanceRecord, json, viewInput,
          PROJECT_FILE, DRAFT_FILE, plainName, ARCHIVE, CATALOG_IN_ARCHIVE, RELEASE_IN_ARCHIVE,

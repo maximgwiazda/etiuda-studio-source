@@ -48,6 +48,9 @@
  *       administrator to the choice
  *
  * WHAT IT CANNOT SEE: how the motion looks to the eye (a frame series is rendered for that, outside this leg) and the real window.
+ *  tp30 an invitation's row says its email was sent or not; one not sent is sent again from its row or waits for tomorrow, and copies
+ *       the email's own words
+ *  tp31 Add people says an email goes; refused domains stay at the field with why, and the other addresses go through
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -148,7 +151,9 @@ function world(o) {
     Object.assign(uses.find((u) => u.id === desk(1)), { unopened: true, why: { frame: "Stopped at line {N}.", vars: { N: 7 } } });
     Object.assign(uses.find((u) => u.id === desk(2)), { unread: true, kind: "" });
   }
-  return { catalogs, teams, facts, people: { people: list, away, invites: o && o.quiet ? [] : [Object.assign({ invite: "i1", address: "new.person@example.test", at: NOW - 8 * H }, o && o.elsewhere ? { elsewhere: true } : {})], confirms } };
+  /* Invitations as the service says their email went: sent, held back, the day's ceiling, failed. */
+  const mailed = [["sent", "sent"], ["held", "held"], ["listed", "listed"], ["limit", "limit"], ["failed", "failed"], ["off", "off"], ["unsure", "unsure"]].map(([id, mail]) => ({ invite: id, address: id + "@example.test", at: NOW - 8 * H, mail, mailAt: NOW - 8 * H }));
+  return { catalogs, teams, facts, people: { people: list, away, mailing: !!(o && o.mailing), invites: o && o.quiet ? [] : o && o.mail ? mailed : [Object.assign({ invite: "i1", address: "new.person@example.test", at: NOW - 8 * H }, o && o.elsewhere ? { elsewhere: true } : {})], confirms } };
 }
 
 async function boot(browser, o) {
@@ -803,6 +808,83 @@ const LEGS = {
     await page.close();
     const f = { full: /^No seat is free: all 5 on the licence are taken\. Only people who already have a seat can join until one is free or added\./.test(seats), pressed, asked: asked.length === 1, errors: errors.length === 0 };
     check(Object.values(f).every(Boolean), "tp29 with no seat free Admit can still be pressed: someone with a seat needs no other", { f, seats, asked });
+  },
+  async tp30(browser) {
+    const { page, errors } = await boot(browser, { mail: true, account: "Jan Kowal" }), f = {}, seen = {};
+    const rowsNow = () => page.evaluate(() => Array.from(document.querySelectorAll("#main [data-person-invited]")).map((r) => ({ id: r.getAttribute("data-person-invited"),
+      text: r.querySelector(".t small").textContent.replace(/\u00a0/g, " "), why: (r.querySelector(".tm-unsent") || {}).title || "",
+      acts: Array.from(r.querySelectorAll(".a button")).map((b) => b.getAttribute("data-act") + (b.disabled ? " off" : "")), lim: (r.querySelector(".tm-lim") || {}).textContent || "" })));
+    if (await page.evaluate(() => !!document.querySelector('#main .tm-more [data-act="tm-all"]'))) { await click(page, '#main .tm-more [data-act="tm-all"]'); await W(250); }
+    seen.rows = await rowsNow();
+    await page.evaluate(() => { const r = document.querySelector("#main [data-person-invited]"); if (r) r.scrollIntoView({ block: "center" }); });
+    await shot(page, "tp30-invited");
+    const by = (id) => seen.rows.find((r) => r.id === id) || { text: "", acts: [], why: "", lim: "" };
+    f.order = seen.rows.map((r) => r.id).join() === "held,listed,limit,failed,sent,off,unsure";
+    /* Where the service emails nobody a row says only when the invitation was made. */
+    f.off = /^invited \d/.test(by("off").text) && by("off").acts.join() === "person-invite-withdraw";
+    f.unsure = by("unsure").text === by("off").text && by("unsure").acts.join() === "person-invite-withdraw";
+    f.sent = /^email sent \d/.test(by("sent").text) && by("sent").acts.join() === "person-invite-withdraw";
+    f.unsent = ["held", "failed"].every((id) => by(id).text === "Email not sent" && by(id).acts.join() === "person-invite-again,person-invite-copy,person-invite-withdraw")
+      && by("held").why !== "" && !/placeholder/.test(by("held").why) && by("failed").why === "";
+    /* The owner's list alone: no email will go, so there is nothing to send again. */
+    f.listed = by("listed").text === "Email not sent" && by("listed").why !== "" && !/placeholder/.test(by("listed").why)
+      && by("listed").acts.join() === "person-invite-copy,person-invite-withdraw";
+    f.limit = by("limit").text === "Email not sent" && /Today's limit is reached\. It can be sent tomorrow\./.test(by("limit").lim.replace(/\u00a0/g, " "))
+      && by("limit").acts.join() === "person-invite-copy,person-invite-withdraw";
+    await page.evaluate(() => { window.__inv = []; window.__copied = []; const P = window.STUDIO_PEOPLE;
+      window.STUDIO.copy = async (t) => { window.__copied.push(t); return { copied: true }; };
+      window.STUDIO.personInvite = async (d, a) => { window.__inv.push(a); await new Promise((r) => setTimeout(r, 600));
+        P.invites.filter((x) => x.address === a).forEach((x) => { x.mail = "sent"; }); return { error: null }; }; });
+    await click(page, '#main [data-person-invited="failed"] [data-act="person-invite-copy"]'); await W(200);
+    const { invitationMail } = await import("../service/licence/mail.mjs");
+    /* The email's own plain words, without its footer. */
+    const team = await page.evaluate(() => window.STUDIO_FACTS.team.name);
+    const mail = invitationMail({ name: "Jan Kowal", team, address: "failed@example.test", lang: "en", firm: [] }).text.split("\n\nPrivacy:")[0].replace(/\u2060/g, "");
+    seen.copied = (await page.evaluate(() => window.__copied.slice())).map((t) => t.replace(/\u00a0/g, " "));
+    f.copy = seen.copied.length === 1 && seen.copied[0] === mail;
+    await click(page, '#main [data-person-invited="failed"] [data-act="person-invite-again"]'); await W(100);
+    seen.sending = (await rowsNow()).find((r) => r.id === "failed"); await W(1200);
+    seen.after = (await rowsNow()).find((r) => r.id === "failed"); seen.note = await note(page);
+    f.again = !!seen.sending && seen.sending.acts[0] === "person-invite-again off" && (await page.evaluate(() => window.__inv.join())) === "failed@example.test"
+      && /^email sent /.test(seen.after.text) && seen.after.acts.join() === "person-invite-withdraw" && seen.note === "";
+    f.errors = errors.length === 0;
+    await page.close();
+    check(Object.values(f).every(Boolean), "tp30 an invitation's row says its email was sent or not; one not sent stands first, says why where known, is sent again from its row with no message elsewhere or waits for tomorrow, and copies the email's own words", { f, seen, errors });
+  },
+  async tp31(browser) {
+    const quiet = await boot(browser, {}), f = {}, seen = {};
+    await click(quiet.page, '#main [data-act="team-add"]'); await W(250);
+    seen.quiet = (await bubble(quiet.page)).replace(/\u00a0/g, " ");
+    await quiet.page.close();
+    f.none = /No email is sent\. The invitation appears in Etiuda Desk when the person signs in with that address\./.test(seen.quiet) && !/gets an email/.test(seen.quiet);
+    const { page, errors } = await boot(browser, { mailing: true });
+    await page.evaluate(() => { window.__inv = []; window.STUDIO.personInvite = async (d, a) => { window.__inv.push(a);
+      return /@elsewhere\.example$/.test(a) ? { error: "x", said: { frame: "{DOMAIN} is not among the domains your organisation allows. The licence's owner can add it in Administration.", vars: { DOMAIN: "elsewhere.example" }, why: "invite-domain" } } : { error: null }; }; });
+    await click(page, '#main [data-act="team-add"]'); await W(250);
+    seen.open = await bubble(page);
+    f.words = /Each person gets an email with the steps\. The invitation waits in Etiuda Desk until they sign in with that address\./.test(seen.open.replace(/\u00a0/g, " ")) && !/No email is sent/.test(seen.open);
+    await addType(page, "ann@example.test\nal@elsewhere.example\nbo@example.test\ncy@elsewhere.example"); await click(page, '#dlg [data-act="tm-add-go"]'); await W(900);
+    seen.after = (await bubble(page)).replace(/\u00a0/g, " ");
+    await shot(page, "tp31-refused");
+    seen.field = await page.evaluate(() => { const t = document.querySelector("#dlg #tmAddText"); return t ? t.value : null; });
+    seen.sent = await page.evaluate(() => window.__inv.join());
+    seen.listed = await page.evaluate(() => document.querySelectorAll("#main [data-invite-row]").length);
+    seen.note = await note(page);
+    f.others = seen.sent === "ann@example.test,al@elsewhere.example,bo@example.test,cy@elsewhere.example" && /Invited: 2\./.test(seen.note);
+    f.held = seen.field === "al@elsewhere.example\ncy@elsewhere.example" && seen.after.split("elsewhere.example is not among the domains your organisation allows.").length === 2 && seen.listed === 0;
+    f.errors = errors.length === 0;
+    await page.close();
+    /* Another dialog is up by the time the service refuses. */
+    const later = await boot(browser, { mailing: true });
+    await later.page.evaluate(() => { window.STUDIO.personInvite = async (d, a) => { await new Promise((r) => setTimeout(r, 700));
+      return /@elsewhere\.example$/.test(a) ? { error: "x", said: { frame: "{DOMAIN} is not among the domains your organisation allows. The licence's owner can add it in Administration.", vars: { DOMAIN: "elsewhere.example" }, why: "invite-domain" } } : { error: null }; }; });
+    await click(later.page, '#main [data-act="team-add"]'); await W(250);
+    await addType(later.page, "ann@example.test\nal@elsewhere.example"); await click(later.page, '#dlg [data-act="tm-add-go"]'); await W(100);
+    await click(later.page, '#main [data-act="team-add"]'); await W(2000);
+    seen.kept = await later.page.evaluate(() => Array.from(document.querySelectorAll("#main [data-invite-row]")).map((r) => r.textContent).join(" | "));
+    f.kept = /al@elsewhere\.example/.test(seen.kept);
+    await later.page.close();
+    check(Object.values(f).every(Boolean), "tp31 Add people says an email goes; a pasted list sends the others and keeps the refused addresses at the field with why, said once", { f, seen, errors });
   },
 };
 /* ---- the selection, as a person makes and reads it ---- */

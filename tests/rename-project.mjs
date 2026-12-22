@@ -36,7 +36,6 @@ import { enterRow, pressWhen, settleOn } from "./press.mjs";
 import { publishFull, json, editionsIn, PROJECT_FILE, DRAFT_FILE, ARCHIVE,
          CATALOG_IN_ARCHIVE, RELEASE_IN_ARCHIVE } from "../src/publish.mjs";
 import { teamsFile, chooseSealed } from "../src/team-store.mjs";
-import { onTeamRecord } from "./plain-publish.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
@@ -65,7 +64,7 @@ const TEAM = "t-0123456789abcdef";
 function onTeam(dir, userData) {
   const at = path.join(dir, PROJECT_FILE);
   const p = JSON.parse(fs.readFileSync(at, "utf8"));
-  fs.writeFileSync(at, json(onTeamRecord(p, TEAM, { plain: true })), "utf8");
+  fs.writeFileSync(at, json(Object.assign(p, { sealedTeam: TEAM })), "utf8");
   fs.mkdirSync(userData, { recursive: true });
   chooseSealed(teamsFile(userData), TEAM, false, p.folder);
 }

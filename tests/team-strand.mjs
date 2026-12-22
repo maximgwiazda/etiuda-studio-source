@@ -12,11 +12,11 @@
  * 974c13   taking the only catalog off a sealed relay team leaves Catalog details matching the disk:
  *          no Part way off, no Writes to row (was: it read no folder chosen yet), and Publish opens the catalog's Team page (was: the place cover)
  * 974c13b  the same, while a second catalog stays on the team
- * 974c13e  a team act failing after its team file lands leaves no stale Part way off or Writes to row
+ * 974c13e  a team act failing after its team file lands leaves no stale Part way off, Moving to or Writes to row
  * 974c12   a project with no editions on a relay team (made on its own, the catalog joined by chooseTeam; was startRelayTeam on the project): the Team section names the first publish
  *          and offers its press
  * 974c12d  an admitted desk whose team lists a catalog with no edition says it waits for the lead's
- *          first edition, and that catalog is not offered as a base
+ *          first edition, and that catalog is not offered as a linked copy
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -78,13 +78,14 @@ function langsOf() {
 function opened(dir, name, project) {
   return {
     dir, name,
-    project: Object.assign({ id: "c-" + String(name || "").toLowerCase(), folder: null, rev: 0, fileName: "", teams: [], name }, project || {}),
+    project: Object.assign({ id: "c-" + String(name || "").toLowerCase(), folder: null, rev: 0, fileName: "", sealedTeam: null, relay: null, name }, project || {}),
     draft: { tags: [], cards: [], langs: [{ code: "en", name: "English", primary: true }], id: "c-" + String(name || "").toLowerCase() },
     editions: [],
     langs: langsOf(),
     counts: { cards: 0 },
     lint: { findings: [] },
     cloud: null,
+    linked: null,
   };
 }
 function bareDesks() {
@@ -196,7 +197,7 @@ async function main() {
         projects: async () => ({ projects: [libraryRow(dir, "Lantern")] }),
         open: async (d) => {
           openedCalls++;
-          return opened(d, "Lantern", { id: catId });
+          return opened(d, "Lantern", { id: catId, folder: null, sealedTeam: null, relay: null, moving: null });
         },
         desks: async () => bareDesks(),
         proposals: async () => ({ proposals: [], inbox: "" }),
@@ -206,7 +207,8 @@ async function main() {
     const P = home.page;
     const mainHtml = () => home.node("#main").innerHTML;
     const held = opened(dir, "Lantern", {
-      id: catId, folder: RELAY_FOLDER, teams: [{ team: teamId, relay: true, rev: null, owed: false, why: "" }],
+      id: catId, folder: RELAY_FOLDER, sealedTeam: teamId,
+      relay: { rt: "0123456789abcdef0123456789abcdef", url: "https://relay.etiuda.test/relay/v1" },
     });
     Object.assign(P.S, {
       screen: "project", section: "settings", open: held, teams: [team], projects: [libraryRow(dir, "Lantern")],
@@ -239,11 +241,51 @@ async function main() {
   await leg("974c13e", async () => {
     const dir = "C:\\catalogs\\Lantern";
     const team1Id = "t-00000000000000a1";
+    const team2Id = "t-00000000000000a2";
     const catId = "c-lantern";
     const team1 = {
       id: team1Id, connection: "folder", folder: "C:\\quay", sealed: true, led: true,
       catalogs: [catId], projects: [{ id: catId, dir, name: "Lantern" }],
     };
+    const team2 = {
+      id: team2Id, connection: "relay", sealed: true, led: true,
+      catalogs: [], projects: [],
+      relay: { url: "https://relay.etiuda.test/relay/v1", rt: "0123456789abcdef0123456789abcdef" },
+    };
+
+    let diskMoved = false;
+    const homeMove = loadPage({
+      uiLang: "en",
+      api: {
+        teamMoveCatalog: async () => {
+          diskMoved = true;
+          return { error: "Relay sync failed after move" };
+        },
+        open: async (d) => {
+          return diskMoved
+            ? opened(d, "Lantern", { id: catId, sealedTeam: team2Id, moving: null })
+            : opened(d, "Lantern", { id: catId, sealedTeam: team1Id, moving: { from: team1Id, to: team2Id } });
+        },
+        desks: async () => bareDesks(),
+        proposals: async () => ({ proposals: [], inbox: "" }),
+      },
+    });
+    const PM = homeMove.page;
+    Object.assign(PM.S, {
+      screen: "project", section: "settings",
+      open: opened(dir, "Lantern", { id: catId, sealedTeam: team1Id, moving: { from: team1Id, to: team2Id } }),
+      teams: [team1, team2], projects: [libraryRow(dir, "Lantern")],
+      desks: bareDesks(),
+      host: { tour: { offered: true } }, cover: null, err: null,
+    });
+    PM.paintProjectSettings();
+    check(/Moving to/.test(homeMove.node("#main").innerHTML),
+      "974c13e before finish, Catalog details shows Moving to");
+    await PM.ACTS["team-move-finish"]();
+    const afterMove = homeMove.node("#main").innerHTML;
+    check(!/Moving to/.test(afterMove),
+      "974c13e move failing after its team file lands leaves no stale Moving to row");
+
     let diskLeft = false;
     const homeLeave = loadPage({
       uiLang: "en",
@@ -254,8 +296,8 @@ async function main() {
         },
         open: async (d) => {
           return diskLeft
-            ? opened(d, "Lantern", { id: catId })
-            : opened(d, "Lantern", { id: catId, folder: "C:\\quay", teams: [{ team: team1Id, relay: false, rev: 1, owed: false, why: "" }] });
+            ? opened(d, "Lantern", { id: catId, sealedTeam: null, folder: null, relay: null })
+            : opened(d, "Lantern", { id: catId, sealedTeam: team1Id, folder: "C:\\quay", relay: null });
         },
         desks: async () => bareDesks(),
         proposals: async () => ({ proposals: [], inbox: "" }),
@@ -265,7 +307,7 @@ async function main() {
     const team1NoLantern = Object.assign({}, team1, { catalogs: [], projects: [] });
     Object.assign(PL.S, {
       screen: "project", section: "settings",
-      open: opened(dir, "Lantern", { id: catId, folder: "C:\\quay", teams: [{ team: team1Id, relay: false, rev: 1, owed: false, why: "" }] }),
+      open: opened(dir, "Lantern", { id: catId, sealedTeam: team1Id, folder: "C:\\quay", relay: null }),
       teams: [team1NoLantern], projects: [libraryRow(dir, "Lantern")],
       desks: bareDesks(),
       host: { tour: { offered: true } }, cover: null, err: null,
@@ -273,7 +315,7 @@ async function main() {
     PL.paintProjectSettings();
     check(/Part way off/.test(homeLeave.node("#main").innerHTML),
       "974c13e before finish taking off, Catalog details shows Part way off");
-    await PL.ACTS["team-leave-finish"](attr({ "data-dir": dir, "data-team": team1Id, "data-cat": catId }));
+    await PL.ACTS["team-leave-finish"]();
     const afterLeave = homeLeave.node("#main").innerHTML;
     check(!/Part way off/.test(afterLeave),
       "974c13e leave failing after its team file lands leaves no stale Part way off row");
@@ -300,7 +342,7 @@ async function main() {
     const teamKeys = { [teamId]: { 1: crypto.randomBytes(32) } };
     await Studio.startRelayTeam(null, { key: keyAt, passphrase: secret, teamId, mirror, rt, url: "https://relay.etiuda.test/relay/v1", teamKeys });
     await Studio.chooseTeam(made.dir, { key: keyAt, passphrase: secret, teamId, folder: mirror, work: mirror,
-      relay: { rt, url: "https://relay.etiuda.test/relay/v1" }, teamKeys });
+      relay: { rt, url: "https://relay.etiuda.test/relay/v1" }, elsewhere: [], teamKeys });
     const open = JSON.parse(JSON.stringify(await Studio.openProject(made.dir)));
     const facts = await Studio.teamFacts(made.dir, { key: keyAt, passphrase: secret });
     check(Array.isArray(open.editions) && open.editions.length === 0,
@@ -352,8 +394,8 @@ async function main() {
     const html = home.page.followedRowHtml();
     check(textOf(html).indexOf(WAITING) >= 0 && /data-waiting-edition/.test(html),
       "974c12d an admitted desk says it waits for the lead's first edition");
-    check(!/follow-base-take/.test(html),
-      "974c12d a catalog with no edition is not offered as a base");
+    check(!/Make a linked copy/.test(html),
+      "974c12d a catalog with no edition is not offered as a linked copy");
   });
 
   process.stdout.write("team-strand: " + asserted + " assertions, " + failed + " failed" + NL);

@@ -660,12 +660,31 @@ function classify(changes, base, F) {
   });
 }
 
+/* THE ORDER OF THE SCENARIOS, AND OF THE CATEGORIES, EACH AS ONE ROW, for the file a linked copy's press brought: a desk shows both
+ * in file order. Only the ids every side holds are compared, since an added or removed one is a row of its own, and the row
+ * follows classify's rule: dropped where the original did not move them, held where the copy did too. */
+function orderRows(head, proposal, base) {
+  const idsOf = (doc, kind) => (Array.isArray(doc && doc.tags) ? doc.tags : [])
+    .filter(t => t && t.kind === kind && t.id).map(t => String(t.id));
+  const same = (a, b) => a.join("\n") === b.join("\n");
+  return ["request", "shelf"].reduce((out, kind) => {
+    const sides = [head, proposal].concat(base || []).map(d => idsOf(d, kind));
+    const [from, to, was] = sides.map(l => l.filter(id => sides.every(s => s.indexOf(id) >= 0)));
+    if (!same(from, to) && !(was && same(to, was)))
+      out.push({ scope: "header", op: "move", id: null, kind, path: "order." + kind, from, to, conflict: !was || !same(from, was) });
+    return out;
+  }, []);
+}
+
+/* ---- the queue ------------------------------------------------------------------------------ */
+
 /**
  * Every field-level change the proposal makes to the head, as decidable rows.
  * @param head      the working copy, a format 2 document
  * @param proposal  the agent's exported file
  * @param F         the pinned engine's format module
  * @param opts.foreign  the file is another catalog's, so it may only add and change
+ * @param opts.linked   the file is the one a linked copy's press brought, so the order is offered too
  *
  * WHAT A FOREIGN FILE MAY PROPOSE, and the reasoning is at checkOrigin: additions and changes,
  * never a removal and never a header field. The filter is here rather than at the call site
@@ -707,6 +726,7 @@ function proposalChanges(head, proposal, F, opts) {
                kind: "card", path: f.path, from: f.from, to: f.to })));
 
   const kept = opts && opts.base ? classify(out, opts.base, F) : out;
+  if (opts && opts.linked) kept.push(...orderRows(head, proposal, opts.base && opts.base.primary));
   const mine = !!(opts && opts.desk);
   kept.forEach(c => {
     c.key = keyFor(c); c.conflict = !!c.conflict;
@@ -1040,14 +1060,22 @@ async function reviewProposal(o) {
     }
     return "";
   };
-  const origin = checkOrigin({ id: headId, rev: headRev, edition: String(p.project.edition || ""), datedOf }, proposal, imported,
-    imported ? null : deskOf(proposal, opts.file, D));
+  /* THE FILE "BRING UP TO THE ORIGINAL" WROTE INTO A LINKED COPY'S INBOX (src/link.mjs) is this catalog's own proposal,
+     read against the original's edition the copy last took in, so the copy's own edits since are conflicts and never
+     rows that undo them. Only that file as written is; anything else under its name is read as before. */
+  const sync = imported || !opts.file ? null : (await import("./link.mjs")).syncOf(dir, p.project, opts.file);
+  const origin = sync
+    ? { ok: true, foreign: false, foreignId: null, linked: sync, notes: [noteOf("brought from the original catalog at rev {REV}:"
+        + " each row is a change made there since this copy last took it in", { REV: String(sync.rev) })] }
+    : checkOrigin({ id: headId, rev: headRev, edition: String(p.project.edition || ""), datedOf }, proposal, imported,
+      imported ? null : deskOf(proposal, opts.file, D));
   if (!origin.ok)
     return { ok: false, refusal: origin.refusal, said: origin.said, changes: [], notes: [] };
 
-  const base = baseOf(dir, proposal, origin, imported, F, Publish, D);
+  const base = sync ? { primary: sync.base, others: [], seen: sync.base ? [sync.base] : [] }
+    : baseOf(dir, proposal, origin, imported, F, Publish, D);
   const changes = proposalChanges(draft, proposal, F, { foreign: origin.foreign, base,
-                                                        desk: !!origin.desk });
+                                                        desk: !!origin.desk, linked: !!sync });
   const held = changes.filter(c => c.conflict).length;
   const heldRows = counted(held, "{N} row", "{N} rows");
   if (held) origin.notes.push(base.primary
@@ -1114,7 +1142,7 @@ async function reviewProposal(o) {
                    applied: landed.applied, skipped: landed.skipped, draftAt: p.draftAt,
                    wrote: [], project: p.project, proposal,
                    foreign: !!origin.foreign, foreignId: origin.foreignId || null,
-                   desk: origin.desk || null,
+                   desk: origin.desk || null, linked: origin.linked ? origin.linked.from : null,
                    proposalAt: path.resolve(opts.file),
                    reworded, marksAt: marks ? marks.at : null, model: marks ? marks.model : null };
 
@@ -1154,7 +1182,7 @@ async function reviewProposal(o) {
     /* WHICH CATALOG THE ACCEPTED CARDS CAME OUT OF, null where the file is this project's own
        (539). An acceptance record read a year later has to say where a card came from, and the
        file's name is not that: an inbox is a folder anybody can drop a renamed file into. */
-    fromCatalog: origin.foreign ? origin.foreignId : null,
+    fromCatalog: origin.foreign ? origin.foreignId : origin.linked ? origin.linked.from : null,
     /* THE DESK WHOSE OWN FILE IT WAS, where it was one: what the decisions below are kept under. */
     ...(deskId ? { desk: deskId } : {}),
     /* THE ENGLISH SENTENCE, NOT THE FRAME: see the note at checkOrigin. */

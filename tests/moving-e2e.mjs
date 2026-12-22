@@ -29,8 +29,6 @@
  *   newkey      taken off, the team's leader replaces their signing key, and she is added back: the team's revisions reach her again
  *   staysoff    taken off by an administrator, or by the leader while another admission still seats the person, and not added back: a desk made to
  *               knock with a certificate issued since is let in by nobody, waits on no page and is sent nothing, a leader's Studio with older books included
- *   shared      one catalog on two teams of one leader: a person who joins the second team later opens its current revision, and a desk moved from the
- *               one to the other keeps its own reply, edit and Quick facts, by the catalog's id
  * A leg whose fault is known and not mended carries `open`, the first check it fails: said OPEN and not counted as a failure, and red once it
  * passes there. None is open today.
  *
@@ -402,45 +400,8 @@ legs.staysoff = async () => {
   return { w };
 };
 
-/* The catalog of team `a`, its current revision, put on `b` too, by the program's own writers. */
-const SHARES = (a, b) => `(async () => {
-  const src = (n) => import(require("node:url").pathToFileURL(path.join(__dirname, "..", "src", n)).href);
-  const P = await src("publish.mjs"), G = await src("ring.mjs"), S = await signLib(), T = await teamLib(), K = await teamStore(), at = await teamsAt();
-  const key = await keyFileNow(), secret = await keySecret(), { teamKeys } = await teamsNow(), folder = K.relayTeams(at).find((t) => t.team === "${b.id}").folder;
-  const held = (await T.heldTeam(folder, { key })).team, entry = await G.entryFor(S.readKeyFile(key), "${a.catalog}");
-  const put = await T.writeTeam(folder, T.withCatalog(held, "${a.catalog}", entry), { key, passphrase: secret });
-  const carried = await P.carryEdition({ project: ${JSON.stringify(a.dir)}, folder, key, teamKeys });
-  K.chooseSealed(at, "${b.id}", true, folder, put.team); await relaySync();
-  return carried && carried.rev; })()`;
-legs.shared = async () => {
-  const w = running = await movingWorld("shared", { seats: 8, leaders: ["anna"] });
-  const [anna, olga] = await Promise.all(["anna", "olga"].map((x) => w.studio(x)));
-  const A = await anna.team("Lodz Claims", "Warm opening");
-  await anna.publishes(A, "Second opening");
-  const B = { id: (await anna.ask("studio:team-new", "Porto Claims")).team.id, name: "Porto Claims", lead: anna, catalog: A.catalog, replies: A.replies };
-  B.dir = B.id;
-  check((await anna.call("eval", SHARES(A, B))) === 2, "the catalog of Lodz Claims is on Porto Claims too, at the same revision");
-  await w.pass(HOUR);
-  const ada = await w.desk("ada"), cleo = await w.desk("cleo");
-  await w.joins(cleo, B);
-  check(same(await cleo.replies(), ["Second opening", "Warm opening"]), "a person who joins Porto Claims later opens its current revision", { list: await cleo.replies(), says: await cleo.says() });
-  await w.joins(ada, A);
-  await ada.works("Warm opening"); await ada.begins(); await ada.watches();
-  check(same(await olga.moves(A, B, ["ada"]), { ada: "done" }), "the administrator's move of another from Lodz Claims to Porto Claims is taken");
-  const on = await w.until(async () => (await anna.teamPage(B)).on.includes("ada") && !(await anna.teamPage(A)).on.includes("ada"));
-  check(on.ok, "and stands on both Team pages" + (on.ok ? ", " + spent(on.took) + " later" : ""), { a: (await anna.teamPage(A)).on, b: (await anna.teamPage(B)).on });
-  await w.pass(HOUR); await ada.ends(); await w.pass(HOUR);
-  const m = await ada.mine();
-  check(m.own && m.edit && m.facts && (await ada.answersFrom()) === A.catalog, "her own reply, her edit and her Quick facts are there after the move", { m, says: await ada.says(), list: await ada.replies() });
-  check(!ada.had.includes(""), "her desk was never without a catalog", ada.had);
-  await ada.stop(); await ada.start(); await w.pass(MINUTE);
-  const again = await ada.mine();
-  check(again.own && again.edit && again.facts && (await ada.answersFrom()) === A.catalog, "and once her desk is opened again", { again, says: await ada.says() });
-  return { w };
-};
-
 /* How many checks each leg makes where it runs to its end. */
-const COUNTS = { move: 16, closed: 19, offthenon: 20, back: 14, invited: 19, takenback: 5, leader: 6, ownteam: 19, otherlicence: 5, newleader: 14, newkey: 13, staysoff: 15, shared: 9 };
+const COUNTS = { move: 16, closed: 19, offthenon: 20, back: 14, invited: 19, takenback: 5, leader: 6, ownteam: 19, otherlicence: 5, newleader: 14, newkey: 13, staysoff: 15 };
 
 async function alone() {
   for (const [name, leg] of Object.entries(legs)) {

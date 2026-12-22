@@ -53,7 +53,7 @@ import * as Studio from "../src/studio.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { copyPlants, markHolder, pageLine } from "./plant-copy.mjs";
 import { seatEnv } from "./seated.mjs";
-import { publishAt, onTeamRecord } from "./plain-publish.mjs";
+import { publishAt } from "./plain-publish.mjs";
 import { uiSources } from "./ui-code.mjs";
 import { cacheMark, dropSince, dropEntry } from "./cache-drop.mjs";
 import { ON_RELAY, EMPTY_RING, relayTeamAt } from "./relay-team.mjs";
@@ -394,7 +394,8 @@ async function leg962s5c() {
   }), ON_RELAY, EMPTY_RING);
   await Tmod.writeTeam(share5, teamDoc5, { key: keyAt5, passphrase: PASS5 });
   const projJson5 = JSON.parse(fs.readFileSync(path.join(dir5, "project.json"), "utf8"));
-  fs.writeFileSync(path.join(dir5, "project.json"), JSON.stringify(onTeamRecord(projJson5, teamId5), null, 1) + "\n");
+  projJson5.sealedTeam = teamId5;
+  fs.writeFileSync(path.join(dir5, "project.json"), JSON.stringify(projJson5, null, 1) + "\n");
   let refused = false;
   try {
     await Smod.setTeamSealed(dir5, false, { key: keyAt5, passphrase: PASS5 });
@@ -402,12 +403,11 @@ async function leg962s5c() {
     refused = /more than one catalog/i.test(String(e && e.message || e));
   }
   const held = await Tmod.heldTeam(share5, { key: keyAt5 });
-  const mark = teamOf(JSON.parse(fs.readFileSync(path.join(dir5, "project.json"), "utf8")));
+  const mark = JSON.parse(fs.readFileSync(path.join(dir5, "project.json"), "utf8")).sealedTeam;
   return refused && !!held.team && held.team.sealed === true && held.team.catalogs.length === 2 && mark === teamId5;
 }
 
 const TEAM_NAME = "etiuda-team.json";
-const teamOf = (project) => (project.teams || []).map((r) => r.team).join();
 const sha = (b) => crypto.createHash("sha256").update(b).digest("hex");
 function newTestKey() {
   const privateKey = crypto.generateKeyPairSync("ed25519").privateKey;
@@ -707,9 +707,10 @@ async function makeTestWorld(name, opts) {
   fs.writeFileSync(path.join(projDir, "draft.json"), JSON.stringify(draft, null, 1) + "\n");
 
   const projectJson = {
-    folder: null,
-    teams: [{ team: teamId, folder: mirror, relay: { rt, url: Relay.RELAY_URL, lead: keyDoc.public } }],
+    folder: mirror,
+    sealedTeam: teamId,
     draft: "draft.json",
+    relay: { rt, url: Relay.RELAY_URL, lead: keyDoc.public },
     rev: 1,
   };
   fs.writeFileSync(path.join(projDir, "project.json"), JSON.stringify(projectJson, null, 1) + "\n");
@@ -1064,12 +1065,12 @@ async function main(argv) {
     async () => {
       const r = await publishFull({ project: dir, folder: SHARE, leadKey: keyAt, teamKeys: { [NEW]: { 1: NK } },
         now: "2026-10-02T09:00:00.000Z", ...(await licensedOpts()) });
-      return r.sealed.length === 1 && r.sealed[0].team === NEW && readJson(r.ec).kind === "etiuda-sealed"
-        && teamOf(readJson(path.join(dir, "project.json"))) === NEW;
+      return r.sealed && r.sealed.team === NEW && readJson(r.ec).kind === "etiuda-sealed"
+        && readJson(path.join(dir, "project.json")).sealedTeam === NEW;
     });
   await leg("td2c a wrong passphrase changes nothing (red where the file is written unsigned or the switch moves)", async () =>
     await sameFile(() => S.setTeamSealed(dir, false, { key: keyAt, passphrase: "not it" }), /passphrase/)
-    && teamOf(readJson(path.join(dir, "project.json"))) === NEW);
+    && readJson(path.join(dir, "project.json")).sealedTeam === NEW);
   await leg("td2d a team file at the folder that is not this Studio's own is left byte for byte (red where it is signed over)",
     async () => {
       const ours = fs.readFileSync(teamAt, "utf8");
@@ -1088,24 +1089,22 @@ async function main(argv) {
     const share2 = path.join(SCRATCH, "share-2"), inside = path.join(share2, "project-here");
     fs.mkdirSync(share2, { recursive: true });
     fs.cpSync(dir, inside, { recursive: true });
-    const pj = path.join(inside, "project.json"), was = readJson(pj);
-    was.teams[0].folder = share2;
-    fs.writeFileSync(pj, JSON.stringify(was, null, 1));
+    S.setPublishFolder(inside, share2);
     const said = await throwsOn(() => S.setTeamSealed(inside, true, { key: keyAt, passphrase: PASS,
       teamId: "t-" + crypto.randomBytes(8).toString("hex") }));
     return /kept inside/.test(said) && !fs.existsSync(path.join(share2, "etiuda-team.json"));
   });
   await leg("962s5c Plain refused with two", () => leg962s5c());
-  await leg("td2g Plain writes this Studio's team saying not sealed and makes the project record it plain, so the next"
+  await leg("td2g Plain writes this Studio's team saying not sealed and makes the project forget it sealed, so the next"
     + " publish handed the lead's Plain goes out in the clear (red where the mark stays and the publish is refused)",
     async () => {
       const r = await S.setTeamSealed(dir, false, { key: keyAt, passphrase: PASS });
-      const held = await T.heldTeam(SHARE, { key: keyAt }), mark = readJson(path.join(dir, "project.json")).teams[0].plain;
+      const held = await T.heldTeam(SHARE, { key: keyAt }), mark = readJson(path.join(dir, "project.json")).sealedTeam;
       const p = await publishFull({ project: dir, folder: SHARE, leadKey: keyAt, teamKeys: { [NEW]: { 1: NK } },
         unsealed: [NEW], now: "2026-10-03T09:00:00.000Z", ...(await licensedOpts()) });
       written = r.written;
-      return !!held.team && held.team.sealed === false && held.team.id === NEW && mark === true
-        && !(p.sealed || []).length && readJson(p.ec).id === catId;
+      return !!held.team && held.team.sealed === false && held.team.id === NEW && mark === undefined
+        && !p.sealed && readJson(p.ec).id === catId;
     });
   await leg("td2h with the team file taken off the share, Sealed puts back the copy this Studio kept: the same team and"
     + " epoch, whole under its key, sealed again (red where a new team is made or nothing is written)", async () => {
@@ -1168,7 +1167,7 @@ async function main(argv) {
     fs.mkdirSync(share, { recursive: true });
     S.setPublishFolder(d, share);
     await relayTeamAt(d, { key: keyAt, passphrase: PASS, teamId: tid });
-    const mark = teamOf(readJson(path.join(d, "project.json")));
+    const mark = readJson(path.join(d, "project.json")).sealedTeam;
     if (drop) fs.rmSync(path.join(share, "etiuda-team.json"));
     let r = null;
     const said = await throwsOn(async () => { r = await publishFull({ project: d, folder: share, leadKey: keyAt,
@@ -1179,7 +1178,7 @@ async function main(argv) {
   await leg("td2B THE CONTROL: a project that never published, switched to Sealed, publishes sealed with the key kept for the"
     + " team", async () => {
     const o = await sealedThenPublish(1, false);
-    return !o.said && !!o.r && o.r.sealed.length === 1 && o.r.sealed[0].team === o.tid && o.ecs.length === 1
+    return !o.said && !!o.r && !!o.r.sealed && o.r.sealed.team === o.tid && o.ecs.length === 1
       && readJson(o.r.ec).kind === "etiuda-sealed";
   });
   await leg("td2i Sealed marks the project at once, so with the team file taken off the share before any publish the first"
@@ -1230,8 +1229,9 @@ async function main(argv) {
     teamExports: async (...a) => { asked.push(["teamExports", ...a]); return JSON.parse(JSON.stringify(expAnswer)); },
     teamSharing: async (...a) => { asked.push(["teamSharing", ...a]); return JSON.parse(JSON.stringify(shareAnswer)); },
     teamLeave: async (...a) => { asked.push(["teamLeave", ...a]); return JSON.parse(JSON.stringify(leaveAnswer)); },
+    teamMoveCatalog: async (...a) => { asked.push(["teamMoveCatalog", ...a]); return JSON.parse(JSON.stringify(moveAnswer)); },
   };
-  let shareAnswer = facts(), expAnswer = facts(), leaveAnswer = { error: null };
+  let shareAnswer = facts(), expAnswer = facts(), leaveAnswer = { error: null }, moveAnswer = { error: null };
   const home = loadPage({ api, uiLang: "en", source });
   const P = home.page;
   const open = JSON.parse(JSON.stringify(await S.openProject(dir)));
@@ -1791,8 +1791,8 @@ async function main(argv) {
     return Object.keys(f).every((k) => f[k]);
   });
 
-  await leg("962s6u3d on the catalog's screens: Catalog details' Teams row shows Part way off {TEAM} with Finish"
-    + " taking off, and Remove once it is whole; the Team page's opened row names a catalog of this"
+  await leg("962s6u3d on the catalog's screens: Catalog details Team row shows Moving to {TEAM} with its two presses and"
+    + " Part way off {TEAM} with Finish taking off; a refusal shows its sentence; the Team page's opened row names a catalog of this"
     + " library by its name, in use, with no Import; in both languages", async () => {
     P.setLang = (l) => { home.sandbox.STUDIO_T.force(l); P.S.uiLang = l; P.S.lang = l; };
     const was = { teams: P.S.teams, project: P.S.open.project, section: P.S.section, lang: P.S.lang, name: P.S.open.name };
@@ -1806,19 +1806,56 @@ async function main(argv) {
 
     P.S.teams = [team1, team2];
     P.S.open.name = "Harbour Lights";
-    P.S.open.project = Object.assign({}, P.S.open.project, { name: "Harbour Lights", teams: [{ team: TID1, relay: false, rev: 3, owed: false, why: "" }] });
+    P.S.open.project = Object.assign({}, P.S.open.project, { name: "Harbour Lights", sealedTeam: TID1 });
+
+    // 1. Moving state
+    P.S.open.project.moving = { from: TID1, to: TID2 };
+    P.paintProjectSettings();
+    const movHtmlEn = mainHtml();
+    const movRowEn = /Moving to Lantern Book/.test(movHtmlEn)
+      && /data-act="team-move-finish"/.test(movHtmlEn) && /Finish the move/.test(movHtmlEn)
+      && /data-act="team-move-back"/.test(movHtmlEn) && /Put it back on Harbour Lights/.test(movHtmlEn);
+
+    // Press Finish the move
+    const beforeMove = asked.filter((a) => a[0] === "teamMoveCatalog").length;
+    await P.ACTS["team-move-finish"]();
+    const sentFinish = asked.filter((a) => a[0] === "teamMoveCatalog").slice(beforeMove);
+    const finishOk = sentFinish.length === 1 && sentFinish[0][1] === open.dir && sentFinish[0][2] === TID2;
+
+    // Press Put it back on {TEAM}
+    await P.ACTS["team-move-back"]();
+    const sentBack = asked.filter((a) => a[0] === "teamMoveCatalog").slice(beforeMove + 1);
+    const backOk = sentBack.length === 1 && sentBack[0][1] === open.dir && sentBack[0][2] === TID1;
+
+    // Refusal shows its sentence
+    const REF_MOVE = "The catalog is off its old team, and that team's place has not yet taken the change, so for now it is on no team. Finish the move completes it.";
+    moveAnswer = { error: REF_MOVE };
+    await P.ACTS["team-move-finish"]();
+    const movRefOk = text(mainHtml()).indexOf(REF_MOVE) >= 0;
+    moveAnswer = { error: null };
+
+    // Moving state in Polish
+    P.setLang("pl");
+    P.paintProjectSettings();
+    const movHtmlPl = mainHtml();
+    const movRowPl = /W trakcie przenoszenia do zespołu Lantern Book/.test(movHtmlPl)
+      && /Dokończ przenoszenie/.test(movHtmlPl)
+      && /Przywróć do zespołu Harbour Lights/.test(movHtmlPl);
+    P.setLang("en");
 
     // 2. Part way off state
     // Project names team1, but team1 no longer lists catId
     const team1NoCat = Object.assign({}, team1, { catalogs: [], projects: [] });
     P.S.teams = [team1NoCat, team2];
+    delete P.S.open.project.moving;
+    P.S.open.project.sealedTeam = TID1;
     P.paintProjectSettings();
     const partHtmlEn = mainHtml();
     const partRowEn = /Part way off Harbour Lights/.test(partHtmlEn)
       && /data-act="team-leave-finish"/.test(partHtmlEn) && /Finish taking off/.test(partHtmlEn);
 
     const beforeLeave = asked.filter((a) => a[0] === "teamLeave").length;
-    await P.ACTS["team-leave-finish"]({ getAttribute: (k) => ({ "data-dir": open.dir, "data-team": TID1, "data-cat": catId })[k] || null });
+    await P.ACTS["team-leave-finish"]();
     const sentLeave = asked.filter((a) => a[0] === "teamLeave").slice(beforeLeave);
     const leaveOk = sentLeave.length === 1 && sentLeave[0][1] === open.dir;
 
@@ -1830,15 +1867,16 @@ async function main(argv) {
       && /Dokończ odłączanie/.test(partHtmlPl);
     P.setLang("en");
 
-    // 3. On the team, whole: Remove
+    // 3. Normal on team: has Take off and Move
     P.S.teams = [team1, team2];
+    P.S.open.project.sealedTeam = TID1;
     P.paintProjectSettings();
     const normHtmlEn = mainHtml();
-    const normEn = /data-act="team-catalog-leave"/.test(normHtmlEn) && />Remove</.test(normHtmlEn) && !/another team…/.test(normHtmlEn);
+    const normEn = /Take off this team/.test(normHtmlEn) && /Move to another team…/.test(normHtmlEn);
     P.setLang("pl");
     P.paintProjectSettings();
     const normHtmlPl = mainHtml();
-    const normPl = /data-act="team-catalog-leave"/.test(normHtmlPl) && />Usuń</.test(normHtmlPl);
+    const normPl = /Odłącz od tego zespołu/.test(normHtmlPl) && /Przenieś do innego zespołu…/.test(normHtmlPl);
     P.setLang("en");
 
     // 4. Desks screen: library kind saying
@@ -1880,6 +1918,7 @@ async function main(argv) {
     await P.desksLoad();
 
     const f = {
+      movRowEn, finishOk, backOk, movRefOk, movRowPl,
       partRowEn, leaveOk, partRowPl, normEn, normPl,
       libTeamEn, libTeamPl, libNoTeamEn, libNoTeamPl
     };

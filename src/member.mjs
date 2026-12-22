@@ -554,22 +554,6 @@ function seatAskOf(team, refused, st) {
   return s.signinNoRole === true ? "removed" : "renew";
 }
 
-/**
- * THE FOLLOWED TEAM'S CATALOGS, as the shell hands them to the verbs here: {team, state, editions: [{catalog, rev, file,
- * text?}]}, or null where no team is followed. Called in the shell, where the vault opens the followed record; the editions are
- * followedEditions's, each already judged under the pinned lead. `o.text` keeps each edition's catalog text, for
- * a take; without it only their names and revs cross to the thread.
- */
-async function followedFor(teamsFile, vault, o) {
-  const K = await import("./team-store.mjs");
-  const f = K.followingOf(teamsFile, vault);
-  if (!f) return null;
-  const withText = !!(o && o.text);
-  return { team: f.team, state: f.state,
-           editions: followedEditions(teamsFile, vault).map((e) => withText
-             ? { catalog: e.catalog, rev: e.rev, file: e.file, text: e.text } : { catalog: e.catalog, rev: e.rev, file: e.file }) };
-}
-
 export { MEMBER_FILE, MEMBER_FILES, FOLLOW_DIR, SAID as MEMBER_SAID, memberKeyFile, followMirror, memberPublic, openMember, ensureMember,
-  memberBackupRow, memberFromBackup, followFromBackup, memberWrite, judgeTeam, followedEditions, followedFor, heed, agreeOf,
+  memberBackupRow, memberFromBackup, followFromBackup, memberWrite, judgeTeam, followedEditions, heed, agreeOf,
   startFollow, writeInUse, leaveTeam, endJoining, followView, seatAskOf };
