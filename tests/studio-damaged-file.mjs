@@ -62,7 +62,7 @@ import { fileURLToPath } from "node:url";
 import puppeteer from "puppeteer-core";
 import * as S from "../src/studio.mjs";
 import { LINT_FRAMES } from "../src/lint-said.mjs";
-import { loadPage } from "./page-stand-in.mjs";
+import { loadPage, engineVars } from "./page-stand-in.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { copyPlants } from "./plant-copy.mjs";
 import * as Engine from "../src/engine.mjs";
@@ -551,14 +551,6 @@ async function faults(browser, root) {
 }
 
 /* ---- df22: Studio's own edits leave no frame line, on the stand-in ---- */
-/* The pinned engine's variables module as the page loads it (tests/variables-page.mjs engineVars). */
-function engineVars() {
-  const mod = (f, names) => new Function(fs.readFileSync(path.join(Engine.PINNED, "src", "modules", f), "utf8")
-    .replace(/\nexport \{[\s\S]*$/, "\n") + "\nreturn {" + names.join(",") + "};")();
-  const src = fs.readFileSync(path.join(Engine.PINNED, "src", "modules", "variables.js"), "utf8");
-  const names = (/\nexport \{([\s\S]*)\};?\s*$/.exec(src) || [, ""])[1].split(",").map((x) => x.trim()).filter(Boolean);
-  return Object.assign(mod("variables.js", names), mod("polish.js", ["plVocative", "plGenitive", "plFirstName", "zForm"]));
-}
 async function property(root) {
   const c = await catalog(root, true);
   const scen = (await S.addTag(c.dir, "request", two("Tide times|Pływy"))).tag.id;
@@ -571,7 +563,7 @@ async function property(root) {
   const office = (await S.addCard(c.dir, cat3, "Berth office", "Ask at {QUAY} for a berth.", "plain",
     { title: two("Berth office|Biuro portu"), body: two("Ask at {QUAY} for a berth.|Pytaj o miejsce w {QUAY}.") })).card.id;
   const via = (n) => (...a) => wire(S[n](...a));
-  const api = { renameTag: via("renameTag"), saveTag: via("saveTag"), deleteTags: via("deleteTags"), saveVariables: via("saveVariables"), deleteVariable: via("deleteVariable"),
+  const api = { renameTag: via("renameTag"), saveTag: via("saveTag"), deleteTags: via("deleteTags"), putVariable: via("putVariable"), deleteVariable: via("deleteVariable"),
     retireCards: via("retireCards"), deleteCards: via("deleteCards"), open: (dd) => wire(S.openProject(dd)),
     projects: () => wire(S.listProjects(root)), desks: () => Promise.resolve({ error: null, desks: [] }) };
   const P = loadPage({ api, uiLang: "en", vars: engineVars() }).page;
@@ -599,15 +591,18 @@ async function property(root) {
     (dd) => /Tide tables/.test(JSON.stringify(tag(dd, scen))));
   await reopen("variables");
   P.paint();
-  const nameEl = (val) => ({ getAttribute: (k) => (k === "data-vr" ? "name" : null), value: val, parentNode: { querySelector: () => null }, insertAdjacentHTML() {} });
+  /* a variable's window, and what its Save button writes */
+  const quay = P.__get("veNewState")("");
+  Object.assign(quay.staged, { name: "QUAY", about: "The berth", rules: [{ when: [], write: two("quay four|nabrzeże czwarte") }] });
+  const save = (w) => P.__get("veSave")("variable", w);
   const usedBy = (dd) => JSON.stringify(((dd.cards || []).find((x) => x.id === office) || {}).body || "");
-  await step("variable a reply uses made", async () => { P.ACTS["vr-new"](); P.vrInput(nameEl("QUAY")); await P.flushVars(); },
+  await step("variable a reply uses made", () => save(quay),
     (dd) => ((dd.variables || {}).list || []).some((x) => x.name === "QUAY"));
-  await step("variable a reply uses renamed", async () => { P.vrInput(nameEl("QUAYSIDE")); await P.flushVars(); },
-    (dd) => ((dd.variables || {}).list || []).some((x) => x.name === "QUAYSIDE") && !((dd.variables || {}).list || []).some((x) => x.name === "QUAY"));
-  /* the reply still says {QUAY}, the name typed on the way, so nothing uses {QUAYSIDE} and its Delete takes it */
-  await step("variable renamed as it was typed deleted", async () => { await P.ACTS["vr-del"](); },
-    (dd) => !((dd.variables || {}).list || []).some((x) => x.name === "QUAYSIDE") && /\{QUAY\}/.test(usedBy(dd)));
+  await step("variable a reply uses renamed", async () => { const w = P.__get("veState")("QUAY"); w.staged.name = "QUAYSIDE"; await save(w); },
+    (dd) => ((dd.variables || {}).list || []).some((x) => x.name === "QUAYSIDE") && !((dd.variables || {}).list || []).some((x) => x.name === "QUAY") && /\{QUAYSIDE\}/.test(usedBy(dd)));
+  /* its Delete is refused while the reply uses it, so a second one, used nowhere, is made and deleted */
+  await step("variable no reply uses deleted", async () => { const w = P.__get("veNewState")(""); Object.assign(w.staged, { name: "PIER", about: "The pier", rules: quay.staged.rules }); await save(w); await P.__get("vnDelete")("QUAYSIDE"); await P.__get("vnDelete")("PIER"); },
+    (dd) => ((dd.variables || {}).list || []).map((x) => x.name).join() === "QUAYSIDE");
   await reopen("cards");
   const lockers = c.id["Parcel lockers"];
   await step("reply retired", async () => { await P.__get("onThese")(api.retireCards, [lockers]); },

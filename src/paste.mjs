@@ -255,23 +255,24 @@ const PASTE_BASES = new Set([path.resolve(os.tmpdir())]);
 /* A second paste in the same millisecond still gets its own file. */
 let pasteSeq = 0;
 /** Where the paste is written under `base` (the temporary folder where none is given), `base` noted as a paste's own.
- *  The name is pasted-<time>-<seq>.csv, base 36, so two pastes never share a file. */
-function pasteFileIn(base) {
+ *  The name is pasted-<time>-<seq>, base 36, so two pastes never share a file: .csv for a table, .json for a text with its cuts
+ *  (src/studio.mjs writeCut). */
+function pasteFileIn(base, ext) {
   const at = path.resolve(base ? String(base) : os.tmpdir());
   PASTE_BASES.add(at);
-  const name = "pasted-" + Date.now().toString(36) + "-" + pasteSeq.toString(36) + ".csv";
+  const name = "pasted-" + Date.now().toString(36) + "-" + pasteSeq.toString(36) + (ext || ".csv");
   pasteSeq += 1;
   return path.join(at, "etiuda-studio-paste", name);
 }
 
 /** A paste this process would write: pasted.csv, which the command line and a reset still lay,
- *  or pasted-<time>-<seq>.csv, under an etiuda-studio-paste directory of a base noted here. */
+ *  or pasted-<time>-<seq>.csv or .json, under an etiuda-studio-paste directory of a base noted here. */
 function isPasteFile(file) {
   if (!file) return false;
   const resolved = path.resolve(String(file));
   const dir = path.dirname(resolved);
   if (path.basename(dir).toLowerCase() !== "etiuda-studio-paste") return false;
-  if (!/^pasted(-[a-z0-9]+)*\.csv$/.test(path.basename(resolved).toLowerCase())) return false;
+  if (!/^pasted(-[a-z0-9]+)*\.(csv|json)$/.test(path.basename(resolved).toLowerCase())) return false;
   const holder = path.dirname(dir).toLowerCase();
   for (const base of PASTE_BASES) if (holder === path.resolve(base).toLowerCase()) return true;
   return false;

@@ -71,7 +71,7 @@
  *        keeps its words through the window's Undo, the publish and the re-read, and saves after it; an Undo that would end it waits
  *   es39 an Undo that brings back another reply is no Undo for this one: a held reply deleted elsewhere, met while a delete of one's own
  *        is offered, opens as a new one with its typing and says so
- *   es35 a new variable begun and not named stays with its catalog: another catalog's page has none, and it is there on the way back
+ *   es35 a new variable begun and not created stays with its catalog: another catalog's tab has none, and it is there on the way back
  *   es36 its catalog's tab does not close over it, Studio's close asks, and the shell is told as it is typed
  *   es37 a practice catalog whose draft holds a change missing from its list stays edited once every listed change is undone
  *   es43 the round buttons stay drawn and in their place while an editor stands, and the editor gives them room: at 900, 930, 960 and
@@ -219,8 +219,7 @@ const handlers = {
   saveCard: (d, id, patch) => { SENT.push({ verb: "saveCard", id, keys: Object.keys(patch || {}).sort() });
     if (CARD_REFUSED_AT) return wire(Promise.reject(diskRefusal(Object.assign(new Error("EPERM: operation not permitted"), { code: "EPERM", path: CARD_REFUSED_AT }))));
     return SLOW ? sleep(SLOW).then(() => wire(S.saveCard(d, id, patch))) : wire(S.saveCard(d, id, patch)); },
-  renameVariable: (d, from, to) => wire(S.renameVariable(d, from, to)),
-  saveVariables: (d, v) => wire(S.saveVariables(d, v)),
+  putVariable: (d, o) => wire(S.putVariable(d, o)),
   saveTag: (d, id, patch) => { SENT.push({ verb: "saveTag", id, keys: Object.keys(patch || {}).sort() }); return wire(S.saveTag(d, id, patch)); },
   renameTag: (d, id, text) => { SENT.push({ verb: "renameTag", id }); return wire(S.renameTag(d, id, text)); },
   duplicateCard: (d, id) => { SENT.push({ verb: "duplicateCard", id }); return wire(S.duplicateCard(d, id)); },
@@ -511,12 +510,12 @@ try {
     errs.push(...page.__errs); await page.close(); BOOT = HOME; PUB = "";
   }
 
-  /* ---- es35 and es36: a new variable begun and not named ------------------------------------------------------------------------------- */
+  /* ---- es35 and es36: a new variable begun and not created ------------------------------------------------------------------------------- */
   if (reach("es35", "es36")) {
     const q = await quay("Quay vars"), r = await quay("Quay vars two");
     BOOT = [{ dir: q.dir, name: q.name }, { dir: r.dir, name: r.name }];
-    const page = await boot(browser, "en"), about = '#main [data-vr="about"]', words = "Where the boat lies";
-    const begun = () => page.evaluate((a) => { const n = document.querySelector('#main [data-vr="name"]'), f = document.querySelector(a); return n && n.value === "" && f ? f.value : null; }, about);
+    const page = await boot(browser, "en"), about = '.edw[data-wk^="variable"] [data-vr="about"]', words = "Where the boat lies";
+    const begun = () => page.evaluate((a) => { const f = document.querySelector(a); return f && f.getClientRects().length ? f.value : null; }, about);
     await toSection(page, "variables"); await page.waitForFunction(() => !!document.querySelector('#main [data-act="vr-new"]'), { timeout: 8000 });
     await tap(page, '#main [data-act="vr-new"]'); await settle(page, 300);
     UNSAVED.length = 0;
@@ -526,7 +525,7 @@ try {
     const other = await begun();
     await toTab(page, q.dir); await toSection(page, "variables");
     const back = await begun();
-    check("es35", other === null && back === words, "a new variable begun in one catalog is not on another's page, and stands in its own on the way back", { other, back });
+    check("es35", other === null && back === words, "a new variable begun in one catalog stands in no other's tab, and in its own on the way back", { other, back });
     await toTab(page, r.dir);
     await page.evaluate((x) => document.querySelector('[data-act="tab-x"][data-dir="' + CSS.escape(x) + '"], .tab[data-dir="' + CSS.escape(x) + '"] .x, .tab[data-dir="' + CSS.escape(x) + '"] [data-act]').click(), q.dir);
     await settle(page, 700);
@@ -584,7 +583,7 @@ try {
     await act(page, "eds-rest"); await settle(page, 300);
     await toSection(page, "variables"); await page.waitForFunction(() => !!document.querySelector('#main [data-act="vr-new"]'), { timeout: 8000 });
     await tap(page, '#main [data-act="vr-new"]'); await settle(page, 300);
-    await typeIn(page, '#main [data-vr="about"]', "Typed in a variable");
+    await typeIn(page, '.edw[data-wk^="variable"]:not([hidden]) [data-vr="about"]', "Typed in a variable");
     await sleep(PAUSE);
     errs.push(...page.__errs);
     /* ended as Windows ends it: the process gone, no close, no unload */
@@ -1741,7 +1740,7 @@ try {
   }
   if (reach("es46")) {
     const q = await quay("Shift quay");
-    await S.saveVariables(q.dir, { list: [{ name: "SHIFT", rules: [{ when: [], write: { en: "day", pl: "dzień" } }] }] });
+    await S.saveVariables(q.dir, { list: [{ name: "SHIFT", about: "The shift", rules: [{ when: [], write: { en: "day", pl: "dzień" } }] }] });
     await S.saveCard(q.dir, q.a, { body: { en: "Open {SHIFT}." } });
     await S.saveCard(q.dir, q.b, { replies: { shape: "steps", blocks: [{ label: {}, text: { en: "First {SHIFT}." } }, { label: {}, text: { en: "Stop." } }] } });
     BOOT = [{ dir: q.dir, name: q.name }];
@@ -1758,8 +1757,10 @@ try {
       await toSection("variables");
       await page.waitForFunction((x) => !!document.querySelector('#main .reg [data-act="vn-open"][data-id="' + x + '"]'), { timeout: 8000 }, from);
       await tap(page, '#main .reg [data-act="vn-open"][data-id="' + from + '"]'); await settle(page, 300);
-      await typeIn(page, '#main input[data-vr="name"]', to);
-      await page.evaluate(() => document.querySelector('#main input[data-vr="name"]').blur()); await settle(page, 1200);
+      const v = '.edw[data-wk^="variable"]:not([hidden])';
+      await typeIn(page, v + ' [data-vr="name"]', to);
+      await tap(page, v + ' [data-act="ve-save"]'); await settle(page, 1200);
+      await tap(page, v + ' [data-act="ve-cancel"]'); await settle(page, 300);
     };
     /* every window back from the button: the showcase takes a digit, one alone comes straight back */
     const allUp = async () => {
@@ -1805,9 +1806,7 @@ const PLANTS = [
   { mark: "es-reset-asks", leg: "es32", line: "    \"reset-defaults\": () => resetDefaultsGo()," },
   { mark: "es-insert-own", leg: "es33", line: "    void k; return $(sel);" },
   { mark: "es-whole-held", leg: "es34", line: "    void held;" },
-  { mark: "es-vars-own", leg: "es35", line: "      situation: S.aiSituation || \"\"," },
-  { mark: "es-vars-held", leg: "es36", line: "    void 0;" },
-  { mark: "es-vars-told", leg: "es36", line: "    if (el.getAttribute && el.getAttribute(\"data-vr\") && vrInput(el)) return;" },
+  { mark: "ve-staged", leg: "es36", line: "      staged: () => false," },
   { mark: "es-sample-edited", leg: "es37", rel: "src/studio.mjs", line: "  const whole = true;" },
   { mark: "es-gap-kept", leg: "es37", rel: "src/studio.mjs", line: "      void gone;" },
   { mark: "es-foot", leg: "es1", line: "        + esc(T(\"Close\")) + \"</button>\";" },

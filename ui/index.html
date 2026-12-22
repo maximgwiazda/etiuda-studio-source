@@ -1503,6 +1503,8 @@ section.sp{background:var(--panel);border:1px solid var(--line);border-radius:va
 .reg .cf-n{font-size:13px;color:var(--dim);white-space:nowrap}
 .reg .cf-s{min-width:0;overflow:hidden;display:flex}
 .reg .cf-s:empty{display:none}
+.reg .cfx[data-give="1"]{grid-template-columns:minmax(0,max-content) max-content}
+.reg .cfx[data-give="1"] .cf-n{min-width:0;overflow:hidden}
 @container reg (max-width:800px){ .reg .cfx{grid-template-columns:fit-content(88px)} }
 .reg .cf-s .st{max-width:100%;min-width:0;box-sizing:border-box}
 .reg .st .tx{overflow:hidden;white-space:nowrap;min-width:0}
@@ -1936,86 +1938,88 @@ button.pm-end{font:inherit;background:transparent;cursor:default;grid-auto-flow:
 @media (prefers-reduced-motion:reduce){
   .tour-hole,.tour-card{transition:none}
 }
-/* THE VARIABLES PAGE (board 845, the designer's A): the list of variables beside the one open, its rules as
-   cards read top to bottom, Otherwise last. The list stays beside the open variable at every width, as the rail does
-   (of the rail: the left side panel stays a side panel); below 1100 it is narrower. */
-.vr-top{display:flex;gap:14px;align-items:flex-start;justify-content:space-between}
+/* A VARIABLE'S EDITOR (ui/app.js ED_KIND.variable; the designer's values), inside the editors' own window and its section panel: a rule closed
+   is a row, a rule open is its conditions over its words. The menus are the reply's Insert variable's too. */
+.edw .mono{font-family:var(--mono)}
 .vr-tok{font:600 13.5px var(--mono);overflow-wrap:anywhere}
-.vr-ab{grid-column:1 / -1;font-size:13px;color:var(--dim)}
-.vr-open>.sc{padding:0 16px 16px}
-.vr-head{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;padding:14px 0 12px;border-bottom:1px solid var(--line)}
-.vr-head .vr-ab{font-size:14px;color:var(--dim)}
-.vr-big{font:600 16px var(--mono)}
-input.vr-big{width:15em}
-.vr-namew{display:inline-flex;flex-direction:column;gap:3px}
-.vr-bad{font-size:12.5px;color:var(--dim)}
-.vr-about{min-width:14em;flex:1 1 14em;max-width:26em}
-.vr-sec{padding:14px 0 4px;border-bottom:1px solid var(--line)}
-.vr-sec:last-child{border-bottom:0}
-.vr-h{font:600 11.5px var(--sans);letter-spacing:.6px;text-transform:uppercase;color:var(--dim);margin:0 0 10px}
-.vr-lab2{font-size:13px;color:var(--dim)}
-.vr-choices{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin:6px 0 12px}
-.vr-choice{display:grid;gap:4px;align-content:start;text-align:left;padding:10px 12px;border:1px solid var(--line-strong);
-  border-radius:var(--radius-sm);background:var(--panel);color:var(--ink);font:inherit}
-.vr-choice.on{border-color:var(--mark);box-shadow:0 0 0 1px var(--mark)}
-.vr-cn{font-weight:600;font-size:13.5px}
-.vr-ex{font-size:12.5px;color:var(--dim)}
-.vr-en{display:flex;gap:10px;align-items:center;margin:0 0 10px}
-.vr-note{margin:0 0 10px;font-size:13px;color:var(--dim)}
-.vr-hours{display:flex;flex-wrap:wrap;gap:12px 18px;margin:0 0 10px}
-.vr-hour{display:grid;gap:4px}
-.vr-hour .field{width:7em}
+.vr-bad{color:var(--edp-rd)}
 .vr-was{font-size:12.5px;color:var(--dim)}
-.vr-rule{border:1px solid var(--line);border-radius:var(--radius-sm);padding:10px 12px;margin:0 0 10px;background:var(--panel)}
-.vr-rule.vr-other{background:color-mix(in srgb,var(--quiet) 50%,var(--panel))}
-.vr-rh{display:flex;gap:8px;align-items:center;margin:0 0 8px}
-.vr-no{display:inline-grid;place-items:center;width:22px;height:22px;border:1px solid var(--line-strong);border-radius:50%;
-  font-size:12px;color:var(--dim);flex:0 0 auto}
-.vr-rn{font-size:14px}
-.vr-rname{flex:1 1 auto;max-width:20em;font-weight:600}
-.vr-grip{margin-left:auto;color:var(--dim);display:inline-flex}
-.vr-row{display:grid;grid-template-columns:64px minmax(0,1fr);gap:8px;align-items:start;margin:6px 0}
-.vr-lab{font:600 11.5px var(--sans);letter-spacing:.6px;text-transform:uppercase;color:var(--dim);padding-top:8px}
-.vr-conds{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}
+.ve-two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+.ve-hours{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.edw :is(.ve-two,.ve-hours,.ve-rules) .tw-f{padding:0;align-content:start}
+/* the line under a name keeps its place while it says nothing, so what stands below never moves as a name is typed */
+.ve-two .tw-f>small{min-height:1.5em}
+.edw[data-wk^=variable] .tw-tabs{margin-bottom:0}
+.ve-two+.tw-tabs{margin-top:-14px}
+.ve-lost{display:block}
+.ve-lost .btn{margin-top:7px}
+.ve-rules{display:grid;gap:10px}
+.ve-rs{display:grid;gap:6px}
+.ve-rl{display:grid;gap:1px;width:100%;text-align:left;border:0;border-left:2px solid var(--edp-ln);background:none;padding:5px 10px 6px 12px;border-radius:0 9px 9px 0;font:inherit;color:inherit}
+button.ve-rl:hover{background:color-mix(in srgb,var(--edp-in) 4%,transparent)}
+.ve-rl.going{opacity:.4}
+.ve-when{font-weight:600;font-size:13.5px}
+.ve-when small{font-weight:400;color:var(--edp-di);margin-left:8px;font-size:12.5px}
+.ve-when.bad,.ve-miss{color:var(--edp-am)}
+.ve-miss{font-style:normal}
+.ve-rl>span{color:var(--edp-di);overflow-wrap:anywhere}
+.ve-r{display:grid;gap:7px;border-left:2px solid var(--edp-ac);padding:2px 0 6px 12px}
+.ve-rh{display:flex;align-items:center;gap:4px;min-height:28px}
+.ve-rh>b{font-size:13.5px}
+.ve-rh input.field.vr-rname{flex:1;min-width:0;height:28px;margin-left:4px;padding:3px 6px;border-color:transparent;background:none;box-shadow:none;font-size:13.5px;font-weight:600}
+.ve-rh input.field.vr-rname::placeholder{font-weight:400}
+.ve-rh input.field.vr-rname:hover,.ve-rh input.field.vr-rname:focus{border-color:var(--edp-ln2);background:var(--edp-fd)}
+.vr-conds{display:flex;flex-wrap:wrap;gap:7px 8px;align-items:center}
 .vr-cond{display:inline-flex;flex-wrap:wrap;gap:6px;align-items:center}
 .vr-fact{display:inline-flex;gap:6px;align-items:center;background:var(--field);color:var(--ink);font:inherit;font-size:13px}
-.vr-fact.ro{display:inline-flex;align-items:center}
-.vr-cond select.field,.vr-cond input.field,select.field.vr-join{width:auto;flex:0 0 auto;font-size:13px}
+.vr-fact .ic{width:14px;height:14px}
+.vr-conds :is(select.field,input.field,.vr-fact){width:auto;flex:0 0 auto;height:32px;padding:4px 9px;font-size:13px}
+.vr-conds select.field{padding-right:24px}
 .vr-cond input.field.vr-val{width:9em}
 .vr-cond input.field.vr-num{width:5em}
-.vr-head input.field.vr-big{width:15em;flex:0 0 auto}
-.vr-head input.field.vr-about{width:auto}
-.vr-rh input.field.vr-rname{width:auto}
 .vr-many{display:inline-flex;flex-wrap:wrap;gap:6px;align-items:center}
 .vr-x{border:0;background:none;color:var(--dim);font:inherit;padding:0 0 0 2px}
-.vr-and{font-size:13px;color:var(--dim)}
 .vr-link{display:inline-flex;gap:6px;align-items:center;border:0;background:none;color:var(--dim);font:inherit;font-size:13px;
   padding:4px 2px}
 .vr-link:hover,.vr-link:focus-visible{color:var(--ink);outline:none}
-.vr-ws{display:grid;gap:8px}
-.vr-wl{display:grid;grid-template-columns:28px minmax(0,1fr);gap:2px 8px;align-items:start}
-.vr-wl .vr-was{grid-column:2}
-.vr-code{font:600 12px var(--mono);color:var(--dim);padding-top:8px}
-.vr-write{min-height:32px;height:auto;padding:5px 9px;line-height:1.55;white-space:pre-wrap;word-break:break-word}
+.vr-write{min-height:38px;height:auto;color:var(--ink);padding:7px 11px;font-size:15px;line-height:1.5;white-space:pre-wrap;word-break:break-word}
+.vr-write:empty::before{content:attr(data-ph);color:color-mix(in srgb,var(--edp-di) 85%,transparent);pointer-events:none}
 /* The words inside a writing box are the page's own and are not typed: they show the arrow, not the box's caret
    they would inherit (tests/cursor.mjs 1h). */
 .vr-w{font-size:12px;margin:0 2px;vertical-align:1px;user-select:none;cursor:default}
+.ve-addr .vr-lab2{display:block;font-weight:600;font-size:13px;color:var(--edp-in);margin:0 0 6px}
+.vr-choices{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 18px}
+.vr-choice{display:grid;gap:4px;align-content:start;text-align:left;padding:9px 12px;border:1px solid var(--edp-ln2);border-radius:11px;background:none;color:inherit;font:inherit}
+.vr-choice.on{border-color:var(--edp-ac);background:var(--edp-acs)}
+.vr-cn{font-weight:600;font-size:13.5px}
+.vr-ex{font-size:12.5px;color:var(--edp-di)}
+.ve-form{display:grid;gap:4px;color:var(--edp-di);font-size:13px}
+.ve-form .edp-sub{color:var(--edp-in)}
+.ve-form code{font:600 12.5px/1.6 var(--mono);color:var(--edp-in);overflow-wrap:anywhere}
+.ve-form p:last-child{display:flex;flex-wrap:wrap;gap:4px 14px}
+/* A variable's words in a preview; in a reply's they open its editor. */
+.pv-v{text-decoration:none;color:var(--edp-act);border-radius:4px}
+.pv-v[role=button]:hover,.pv-v[role=button]:focus-visible{background:var(--edp-acs)}
+.pv-v.bad{color:var(--edp-rd)}
+.pv-in{margin:6px 0 0;color:var(--dim);font-size:12.5px}
 .vr-mw{position:relative;display:inline-block}
 .vr-menu{position:absolute;left:0;top:calc(100% + 4px);z-index:5;min-width:280px;max-height:420px;overflow:auto;
   padding:6px;background:var(--panel-raised);border:1px solid var(--line-strong);border-radius:var(--radius-sm);
   box-shadow:0 8px 24px rgba(0,0,0,.16)}
+.vr-conds .vr-menu{max-height:290px;width:330px}
 .vr-mg{font:600 11px var(--sans);letter-spacing:.6px;text-transform:uppercase;color:var(--dim);padding:8px 8px 3px}
 .vr-mi{display:flex;gap:16px;justify-content:space-between;width:100%;padding:6px 8px;border:0;border-radius:var(--radius-xs);
   background:none;color:var(--ink);font:inherit;font-size:13.5px;text-align:left}
-.vr-mi:hover,.vr-mi:focus-visible{background:var(--quiet);outline:none}
+.vr-mi:hover,.vr-mi:focus-visible,.vr-pen:hover,.vr-pen:focus-visible{background:var(--quiet);outline:none}
+.vr-mr{display:flex;align-items:center}
+.vr-mr>.vr-mi{flex:1;min-width:0}
+.vr-pen{width:30px;height:30px;flex:none;display:grid;place-items:center;border:0;border-radius:var(--radius-xs);background:none;color:var(--dim);padding:0}
+.vr-pen .ic{width:15px;height:15px}
+.vr-mi.vr-mnew{justify-content:flex-start;gap:8px;align-items:center}
 .vr-now{color:var(--dim);white-space:nowrap}
 .vr-mf{padding:8px 8px 4px;border-top:1px solid var(--line);margin-top:6px;font-size:12.5px;color:var(--dim)}
-.vr-foot .vr-in{display:grid;grid-template-columns:minmax(120px,auto) minmax(0,1fr);gap:8px;align-items:baseline;
-  font-size:13.5px;margin:0 0 6px}
-.vr-n{font-size:12px}
 .vr-insrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0 2px}
 .vr-or{font-size:12.5px;color:var(--dim)}
-.vr-for{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0 0;font-size:13px;color:var(--dim)}
 /* ---- THE TRAVEL BETWEEN A CATALOG AND ITS CARD (the canvas's motion; board 862's places before it). The overlay lies over all
    that is under the band while a catalog's window travels to or from its card's face (ui/app.js travelOut, travelIn): the window is
    a copy at full size, scaled and clipped onto the face; under it the veil (the page fading in) or the Overview held as a still. Going
@@ -2076,7 +2080,42 @@ input.vr-big{width:15em}
 .im-src h4{margin:20px 0 4px;font:600 11.5px var(--sans);letter-spacing:.6px;text-transform:uppercase;color:var(--dim)}
 .im-again{display:flex;flex-wrap:wrap;gap:8px;padding-top:4px}
 .pad.im .btn:not(.solid){background:var(--panel)}
-#main #imText{width:100%;min-height:min(44vh,410px);resize:vertical;margin:6px 0 0;font:14.5px/1.6 var(--sans)}
+/* The text field with its margin (ui/import-field.js). The box wears the program's own field; the text and its unseen copy keep the
+   same letters, lines and width, or the marks part from their lines. */
+#main .tf{--tf-m:28px;height:min(44vh,410px);min-height:150px;margin:6px 0 0;padding:0;resize:vertical;overflow:hidden auto;font:14.5px/1.6 var(--sans);color:var(--ink);border-color:var(--edge);box-shadow:inset 0 -1px 0 0 var(--field-edge)}
+#main .tf:has(textarea:focus){box-shadow:none;background-image:linear-gradient(var(--mark),var(--mark));background-size:100% 2px;background-position:0 100%;background-repeat:no-repeat;background-attachment:scroll}
+.tf-in{position:relative;min-height:100%;display:flow-root}
+.tf-m{padding:9px 0;user-select:none}
+.tf-m::before{content:"";position:absolute;left:0;top:0;bottom:0;width:var(--tf-m);background:color-mix(in srgb,var(--ink) 3.5%,transparent)}
+.tf-m>div{position:relative;padding:0 11px 0 calc(var(--tf-m) + 9px);white-space:pre-wrap;overflow-wrap:break-word;color:transparent}
+#main #imText{position:absolute;left:var(--tf-m);top:0;width:calc(100% - var(--tf-m));height:100%;min-height:0;margin:0;padding:9px 11px 9px 9px;border:0;border-radius:0;outline:0;resize:none;overflow:hidden;background:transparent;box-shadow:none;color:var(--ink);font:inherit;letter-spacing:inherit;white-space:pre-wrap;overflow-wrap:break-word}
+#imText::placeholder{color:var(--dim);opacity:1}
+.tf-l.on{background:color-mix(in srgb,var(--mark) 8%,transparent);box-shadow:0 -1px 0 0 color-mix(in srgb,var(--mark) 42%,transparent)}
+.tf-l.first.on{box-shadow:none}
+.tf-l::before{content:"";position:absolute;left:calc(var(--tf-m)/2 - 6px);top:calc(.8em - 5.5px);width:12px;height:11px;clip-path:polygon(0 0,55% 0,100% 50%,55% 100%,0 100%);background:var(--mark);opacity:0;transition:opacity .12s}
+.tf-l.on::before{opacity:1}
+.tf-l.would::before{opacity:.38}
+.tf-l.gone::before{opacity:.32}
+.tf-l.hand::after{content:"";position:absolute;left:calc(var(--tf-m) - 3px);top:0;bottom:0;width:3px;background:var(--mark)}
+@media (prefers-reduced-motion:reduce){.tf-l::before{transition:none}}
+@media (pointer:coarse){#main .tf{--tf-m:36px}}
+#main .im-foot .tf-say{flex:1 1 100%}
+.tf-key{display:inline-block;font:11.5px/1.5 var(--mono);border:1px solid var(--line-strong);border-radius:5px;padding:0 5px;color:var(--dim);background:var(--panel);white-space:nowrap}
+#main .tf-like{flex:1 1 100%;margin:0;font-size:14px;line-height:1.6}
+.tf-like b{font-weight:600}
+.tf-like .btn{margin-left:8px}
+#main .ba-words>p.tf-j{margin:14px 0 12px}
+.im-src .im-again+.tf{margin-top:12px}
+.im-hd .im-f{overflow-wrap:anywhere}
+/* A text's list scrolls within the page's height; its sides leave room for the card, which is wider than the rows. */
+.im-rows{position:relative;overflow:hidden auto;margin:0 -24px;padding:0 24px 96px}
+.pad.im:has(.im-grid.paste){padding-bottom:0}
+.im-grid.paste .im-src{padding-bottom:44px}
+.im-rows .im-r:first-child.open{margin-top:2px}
+#imAsk,#imList{min-width:0}
+#imAsk:empty,#imList:empty{display:none}
+/* The second line of the sentence keeps its room where marks are being made, so the text does not move under the pointer. */
+.im-say.two .im-lede:not(:has(.im-parts))::after{content:"\00a0";display:block;font-size:19.5px;line-height:1.65;margin-top:6px}
 .im-foot{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:12px}
 .im-kv{display:inline-flex;gap:8px;align-items:center;font-size:13px;color:var(--dim);margin:0}
 .im-kv .field{width:auto;max-width:190px;color:var(--ink)}
@@ -2107,6 +2146,9 @@ input.vr-big{width:15em}
 .im-q .field{width:auto;min-width:170px}
 .im-q.wide{display:grid;justify-content:stretch}
 .im-q .seg{flex:none}
+.im-q.tf-q .seg{flex:0 1 auto;max-width:100%}
+.tf-q .seg span{flex:0 0 auto;white-space:nowrap}
+.tf-q .seg [data-v=lines]{flex:0 1 auto;min-width:0;max-width:320px;white-space:nowrap;overflow:hidden}
 .im-os{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px}
 .im-o{display:grid;gap:4px;text-align:left;font:14px/1.5 var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line-strong);border-radius:10px;padding:10px 14px;overflow-wrap:anywhere}
 .im-o[aria-checked=true]{border-color:var(--mark);box-shadow:inset 0 0 0 1px var(--mark)}
@@ -2131,11 +2173,12 @@ input.vr-big{width:15em}
 #main .im-r.open .ba-words>p.im-m{margin:-4px 0 12px}
 .im-dim{color:var(--dim)}
 .im-w{margin:12px 0 0;padding:7px 12px;border-radius:8px;font-size:13.5px;line-height:1.5;background:color-mix(in srgb,var(--state-look) 12%,var(--panel))}
+#main .ba-words>p.im-w.top{margin:4px 0 12px}
 .im-out{display:grid;grid-template-columns:150px minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:baseline;padding:9px 0;font-size:14px}
-.im-out b{font-weight:600}
+.im-out b{font-weight:600;min-width:0}
+.im-out.of{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.im-out.of .im-n{display:none}
+.im-out .im-tb{display:block;max-width:100%;white-space:nowrap;overflow:hidden}
 .im-out span{color:var(--dim)}
-.im-more{margin-top:10px;padding:2px 4px;border:0;background:none;font:600 13.5px var(--sans);color:var(--mark)}
-.im-more:hover{text-decoration:underline}
 .im-ghost div{display:flex;gap:22px;padding:13px 0}
 .im-ghost i{height:12px;border-radius:6px;background:var(--line);flex:0 0 230px}
 .im-ghost i+i{flex:1}
@@ -2151,7 +2194,9 @@ input.vr-big{width:15em}
   .im-acts{grid-area:auto;justify-self:end}
   .im-grid.paste,.im-grid.file,.im-grid.going{grid-template-columns:minmax(0,1fr)}
   .im-grid.file .im-res,.im-grid.going .im-res{order:-1}
-  #main .im-grid.paste #imText{min-height:150px;height:220px}
+  #main .im-grid.paste .tf{height:220px}
+  .im-grid.paste .im-src{padding-bottom:0}
+  .im-say.two .im-lede:not(:has(.im-parts))::after{font-size:17px}
   .im-grid.door{grid-template-columns:minmax(0,1fr) 230px;gap:26px}
   .im-col{grid-template-columns:minmax(0,1fr) 210px}
   .im-h{grid-template-columns:minmax(0,196px) minmax(0,1fr) 92px;gap:4px 16px}
@@ -2421,10 +2466,6 @@ button.ba-src:hover,button.ba-src:focus-visible{color:var(--ink);text-decoration
 .ed-gone{display:flex;align-items:center;gap:10px;background:var(--chrome);border-radius:10px;padding:6px 8px 6px 12px;font-size:13.5px}
 .ed-gone>span{flex:1}
 .edp-body textarea.ta[data-f=k]{min-height:110px;line-height:1.5}
-/* {INT}: the tag a card wears on the desk under a picked intent, the engine's .cbadge.hit in the desk's green, in both themes */
-.cbadge{font:600 11px var(--sans);padding:1px 7px;border-radius:6px;vertical-align:1px;margin:0 1px}
-.cbadge.hit{background:#d1fae5;color:#047857}
-:root[data-theme=dark] .cbadge.hit{background:#132419;color:#4ec98a}
 /* a shaped card's replies in the Reply's place say their shape in a line; the choice of shape is Advanced's */
 .rp-inplace-k{display:block;margin:0 0 8px;font-size:12.5px;color:var(--dim)}
 /* THE EDITORS KEEP THE DESK EDITOR'S MEASURES AND ANSWERS (tests/editors-like-desk.mjs holds each against the pinned desk sheet):
@@ -2450,7 +2491,7 @@ button.ba-src:hover,button.ba-src:focus-visible{color:var(--ink);text-decoration
 /* In the dark the window is the desk's raised face and its fields take the page's ground, the darker of the two, as the desk's do. */
 :root[data-theme=dark] .edw{background:var(--win-raised);--field:var(--bg)}
 .edw .foot .ed-acts{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0}
-.edw .foot .ed-acts [data-act=card-del],.edw .foot [data-act=tw-del]{color:#c44;border-color:currentColor}
+.edw .foot .ed-acts [data-act=card-del],.edw .foot [data-act=tw-del],.edw .foot [data-act=vr-del]{color:#c44;border-color:currentColor}
 .edw .ce-name .chip{margin-left:6px}
 /* THE EDITORS' HOST (board 1018, piece G; ui/app.js paintEds): the desk's stack in violet. The windows stand on the host's own
    coordinates, which ui/app.js works out with editor-stack.js and writes as left, top, width, max-height and a scale; nothing here
@@ -3802,7 +3843,7 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 :root:not([data-theme=dark]) .teams-screen .sec-box,
 :root:not([data-theme=dark]) .si-people,
 :root:not([data-theme=dark]) .pwc-pane{box-shadow:0 1px 2px rgba(15,23,42,.05)}
-/* BORDERED GROUPS THAT STACK keep one space, the Settings groups' own (--group-gap, the 20px of .sx-group): a pane that follows a pane,
+/* BORDERED GROUPS THAT STACK keep one space (--group-gap; Settings sets its own groups closer, .sx-group): a pane that follows a pane,
    or the grid of panes that follows one (the Team page's receives pane and its roster sat flush), no longer touches or sits closer.
    The panes' own margins come from markup (inline), so this overrules them, and only for children of the page itself that follow one
    another down the page; panes side by side in a row (the Variables list and its editor) and a grid's own panes keep their grid's gap. */
@@ -4543,7 +4584,7 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
     <p id="veilLine"></p>
   </div>
 </section>
-<!-- THE EDITORS' HOST (board 1018, piece G): the card, intent and category editors as windows over the table, placed by
+<!-- THE EDITORS' HOST (board 1018, piece G): the card, intent, category and variable editors as windows over the table, placed by
      editor-stack.js. One element per kind, kept whole while it is minimised or held under a cover; ui/app.js paintEds() draws and
      places them. Beside the cover's scrim and under it, so a dialog of another kind opened over editors covers them. -->
 <div class="eds" id="eds" hidden>
@@ -4551,6 +4592,7 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
   <section class="edw edp-card" id="edw-card" role="dialog" tabindex="-1" hidden></section>
   <section class="edw edp-card" id="edw-intent" role="dialog" tabindex="-1" hidden></section>
   <section class="edw edp-card" id="edw-category" role="dialog" tabindex="-1" hidden></section>
+  <section class="edw edp-card" id="edw-variable" role="dialog" tabindex="-1" hidden></section>
 </div>
 <div class="scrim" id="scrim" hidden><div class="dlg" id="dlg"></div></div>
 <!-- THE MENU'S LIST (S1, 2026-10-06), outside .screen so the band's drag region never swallows it;
@@ -4603,6 +4645,8 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 <script src="administration.js"></script>
 <script src="org-page.js"></script>
 <script src="org-people.js"></script>
+<script src="cutting.js"></script>
+<script src="import-field.js"></script>
 <script src="import-page.js"></script>
 <script src="page-table.js"></script>
 <script src="archive-page.js"></script>

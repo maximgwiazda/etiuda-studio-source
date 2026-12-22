@@ -32,11 +32,13 @@
  */
 import fs from "node:fs";
 import { decode, rows as csvRows, table as csvTable, agreedWidth, delimiterOf } from "./csv.mjs";
-import { readWorkbook, sheetGrid, trimGrid, firstSheetWithCells, colNumber } from "./workbook.mjs";
+import { readWorkbook, sheetGrid, trimGrid, firstSheetWithCells, colNumber, zipEntries } from "./workbook.mjs";
+import { readWord, wordSegments, tableLines, unreadNotes, isWordZip, oldDocument, notWord, WORD_NAME } from "./word.mjs";
+import { detect } from "./lang.mjs";
 import { detectPeriod, proposePeriodic } from "./periodic.mjs";
 import { adapt, shapeOf, COLUMNS as EXPORT_COLUMNS } from "./adapt.mjs";
 import { refuse, noteOf, counted } from "./refusal.mjs";
-import { mapColumn, mapHeaders, languageNamed, knownLanguage, guessColumns, fuller } from "./mapping.mjs";
+import { mapColumn, mapHeaders, languageNamed, knownLanguage, guessColumns, fuller, key as wordKey } from "./mapping.mjs";
 import { splitPaste } from "./paste.mjs";
 
 /* Score bands for periodic cycle clarity (adjustable). */
@@ -153,27 +155,33 @@ function sheetsTable(chosen, named, primary) {
   const mapped = chosen.map(t => mapHeaders(t.head.names, {}).columns);
   const main = primary || (mapped.flat().find(c => c.field === "body" && c.lang) || {}).lang || "";
   const speaks = ["title", "body", "note"];
-  const names = new Map();
+  const names = new Map(), heads = new Map(), tabled = new Set();
+  /* The text under a document's headings keeps a column of its own name: what it shares a field with is settled, and said, by
+     the import. */
+  const own = new Set(chosen.some(t => t.prose) ? ["Text"] : []);
   const keys = chosen.map((t, s) => {
-    const own = [], used = new Set();
+    const taken = [], used = new Set();
     const values = (j) => t.body.map(r => r[j]);
     t.head.names.map((n, j) => j).sort((a, b) => fuller(values(a), values(b)) || a - b).forEach((j) => {
       const n = t.head.names[j], c = mapped[s][j];
       if (!n || t.head.names.indexOf(n) !== j) return;
-      let key = c.field ? c.field + " " + (speaks.includes(c.field) ? c.lang || main : "") : " " + n;
+      let key = c.field && !own.has(n) ? c.field + " " + (speaks.includes(c.field) ? c.lang || main : "") : " " + n;
       if (used.has(key)) key = " " + n;
       used.add(key);
-      own[j] = key;
+      taken[j] = key;
     });
-    own.forEach((key, j) => {
+    taken.forEach((key, j) => {
       if (!key) return;
+      if (!heads.has(key)) heads.set(key, new Map());
+      if (t.body.some(r => String(r[j] == null ? "" : r[j]).trim())) heads.get(key).set(wordKey(t.head.names[j]), t.head.names[j]);
+      if (!t.prose) tabled.add(key);
       const had = names.get(key);
       if (!had || (!mapColumn(had).lang && mapColumn(t.head.names[j]).lang)) names.set(key, t.head.names[j]);
     });
-    return own;
+    return taken;
   });
   const head = [], at = new Map(), rows = [], dup = new Set(), unnamed = [];
-  keys.forEach(own => own.forEach((key) => {
+  keys.forEach(taken => taken.forEach((key) => {
     if (!key || at.has(key)) return;
     let h = names.get(key);
     for (let k = 2; head.includes(h); k++) h = names.get(key) + " " + k;
@@ -199,7 +207,10 @@ function sheetsTable(chosen, named, primary) {
       rows.push(o);
     });
   });
-  return { head, rows, duplicateHeaders: Array.from(dup), unnamed };
+  /* Headings of different names that went to one column, and the columns no table has. */
+  const merged = Array.from(heads.values()).filter(m => m.size > 1).map(m => Array.from(m.values()));
+  const untabled = Array.from(at.keys()).filter(key => !tabled.has(key)).map(key => at.get(key));
+  return { head, rows, duplicateHeaders: Array.from(dup), unnamed, merged, untabled };
 }
 
 /** A region merged down the rows carries its value to each row it covers that holds anything else, below the headings. */
@@ -254,6 +265,38 @@ function blocksOf(text) {
   });
   if (cur.length) out.push(cur);
   return out;
+}
+
+/** The running text of a file that has no table and no replies under headings of their own, for a person to cut: {text, head, encoding,
+ *  encodings, notes}, `head` the line of its one heading or -1. Null for any other file. A .txt is a table where its rows are
+ *  parted alike, by tabs or under a heading that names a field. */
+function runningText(o) {
+  const buf = bufOf(o), name = String(o.name || o.file || "");
+  const found = (text, more) => (text.trim() ? Object.assign({ text, head: -1, encoding: "", encodings: null, notes: [] }, more) : null);
+  if (looksLikeZip(buf)) {
+    if (!isWordZip(zipEntries(buf, WORD_NAME.test(name)))) return null;
+    const doc = readWord(buf), heads = doc.blocks.filter(b => b.kind === "h");
+    if (heads.length > 1 || doc.blocks.some(b => b.kind === "table" && b.grid[0].length > 1 && dataTable(b))) return null;
+    const lines = [];
+    let head = -1;
+    doc.blocks.forEach((b) => {
+      if (b.kind === "h") head = lines.length;
+      lines.push(...(b.kind === "blank" ? [""] : b.kind === "table" ? tableLines(b.grid) : String(b.text).split("\n")));
+    });
+    return found(lines.join("\n"), { head,
+      notes: unreadNotes(doc.unread).map(n => ({ severity: "warning", what: n.message, said: n.said, loss: true })) });
+  }
+  if (!/\.(txt|text|md)$/i.test(name) || exportOf(buf)) return null;
+  const dec = decode(buf, o.encoding), delim = delimiterOf(dec.text, r => headingRows(r).at);
+  const raw = csvRows(dec.text, delim).filter(r => r.some(v => String(v).trim())), head = headingRows(raw);
+  if ((delim === "\t" || head.names.some(n => mapColumn(n).field)) && agreedWidth([head.names].concat(raw.slice(head.next))) >= 2) return null;
+  return found(dec.text.replace(/^\uFEFF/, ""), { encoding: dec.encoding, encodings: dec.samples });
+}
+/** Whether a Word table holds replies: a heading names their text, or a column reads as one. */
+function dataTable(b) {
+  const head = headed(b.grid), body = fillDown(b.grid, b.merges, 0, 0, head.next, () => {}).slice(head.next);
+  return body.some(filled) && (head.names.some(n => mapColumn(n).field === "body")
+    || !!guessColumns(head.names, h => body.map(r => r[head.names.indexOf(h)])));
 }
 
 /** The table a grid of cells means, by the same three rules src/csv.mjs's table() follows:
@@ -382,7 +425,7 @@ function reportHidden(sheet, note) {
  *  model door the project has configured, or nothing, and is only reported. */
 function examine(o) {
   const opts = o || {};
-  const buf = bufOf(opts);
+  const buf = opts.pieces ? null : bufOf(opts);
   const notes = [];
   /* A sentence, or a frame built by noteOf() with its English as `what` and the frame beside it
      as `said`, so the wizard can say it in Polish (item 21); see the same helper in import.mjs. */
@@ -397,6 +440,28 @@ function examine(o) {
   /* True where the cells are blocks of a text file rather than rows of a column, so the first
      one is content and not the column's name (item 2). */
   let headless = false;
+
+  /* A text already cut (ui/cutting.js pieces): each piece a row, numbered by the line it begins at. */
+  if (opts.pieces) {
+    source = "text";
+    rows0 = [["Title", "Text"]].concat(opts.pieces.map(p => [p.title, p.body]));
+    table = gridTable(rows0, 0);
+    table.rows.forEach((r, i) => { r.__row = opts.pieces[i].at; r.__prose = true; });
+    return Object.assign(done(rows0.map(r => r[0]), "table"), { prose: { header: "Text", alone: true } });
+  }
+
+  /* A compound file is an old Word or Excel document, or a password-protected one; by its name and its streams. */
+  const fileName = String(opts.name || opts.file || "");
+  const compound = buf.length >= 8 && buf.readUInt32LE(0) === 0xE011CFD0;
+  if (compound) {
+    if (WORD_NAME.test(fileName) || buf.includes(Buffer.from("WordDocument", "utf16le"))) throw oldDocument();
+    zipEntries(buf);
+  }
+  const wordNamed = WORD_NAME.test(fileName);
+  const zipped = looksLikeZip(buf) ? zipEntries(buf, wordNamed) : null;
+  if (zipped && isWordZip(zipped)) return wordDocument();
+  if (wordNamed && !(zipped && zipped.has("xl/workbook.xml"))) throw notWord();
+  if (buf.toString("latin1", 0, 5) === "{\\rtf") throw notWord();
 
   if (looksLikeZip(buf)) {
     source = "workbook";
@@ -584,6 +649,68 @@ function examine(o) {
   column = raw.map(r => String(r[0] == null ? "" : r[0]));
   return periodicOrColumn();
 
+  /* A WORD DOCUMENT: its headed and pasted replies (src/word.mjs) and its tables of replies, each read as a sheet is, under
+     the category its heading gives. Rows are numbered in the document's order. */
+  function wordDocument() {
+    source = "word";
+    const doc = readWord(buf);
+    const tables = new Map();
+    const tableOf = (b) => {
+      if (tables.has(b)) return tables.get(b);
+      let t = null;
+      if (b.grid[0].length >= 2) {
+        const head = headed(b.grid), down = new Set();
+        const body = fillDown(b.grid, b.merges, 0, 0, head.next, r => down.add(r + 1)).slice(head.next);
+        const has = body.some(filled) && (head.names.some(n => mapColumn(n).field === "body")
+          || !!guessColumns(head.names, h => body.map(r => r[head.names.indexOf(h)])));
+        if (has) t = { head, body, down };
+      }
+      tables.set(b, t);
+      return t;
+    };
+    const { segments, categories } = wordSegments(doc.blocks, (b) => !!tableOf(b));
+    unreadNotes(doc.unread).forEach(n => note("warning", n, { loss: true }));
+    const prose = segments.flatMap(g => (g.rows || []).map(r => r.text));
+    const main = opts.primary || (prose.length ? detect(prose).verdict : "") || "";
+    const names = categories ? ["Title", "Text", "Category"] : ["Title", "Text"];
+    const loose = [], mine = [];
+    const sheets = segments.map((g) => {
+      if (g.rows) {
+        g.rows.forEach((r) => { loose.push(r.loose); mine.push(true); });
+        return { prose: true, sheet: { name: "" }, head: { names, next: 0 }, top: 0, down: new Set(),
+          body: g.rows.map(r => names.map(n => r[n.toLowerCase()])) };
+      }
+      const t = tableOf(g.table);
+      t.body.filter(filled).forEach(() => { loose.push(0); mine.push(false); });
+      return Object.assign({ sheet: { name: g.category }, top: 0 }, t);
+    });
+    if (!loose.length) throw refuse("this document has no text that can become replies. Text in text boxes, headers, footers and "
+      + "footnotes is not read. Move it into the body of the document and import it again", {});
+    table = sheetsTable(sheets, true, main);
+    if (table.unnamed.length)
+      note("warning", noteOf("Some fields have no heading, so they were not imported: {FIELDS}. Add a heading in the file and "
+        + "import again.", { FIELDS: counted(table.unnamed.length, "{N} field", "{N} fields") }), { loss: true });
+    table.rows.forEach((o, i) => {
+      o.__row = i + 1;
+      o.__loose = loose[i];
+      o.__prose = mine[i];
+      delete o.__sheet;
+      if (!o.__shelf) delete o.__shelf;
+    });
+    rows0 = [table.head].concat(table.rows.map(r => table.head.map(h => r[h] == null ? "" : r[h])));
+    const out = done(rows0.map(r => r[0]), "table");
+    /* With no table of replies the text names no language, as a paste's does not. */
+    out.textual = segments.every(g => !!g.rows);
+    /* A column made of the document's headings is named for what it holds, and so is it where it is said to be merged. */
+    const underHeadings = segments.some(g => g.rows && g.rows.some(r => !r.loose));
+    const called = { Title: underHeadings ? "Headings" : "First lines", Text: underHeadings ? "Text under headings" : "Following lines",
+      Category: "Upper headings" };
+    out.labels = {};
+    table.untabled.forEach((h) => { if (called[h]) out.labels[h] = called[h]; });
+    if (prose.length) out.prose = { header: "Text", alone: !!out.labels.Text };
+    return out;
+  }
+
   /* BLOCKS WITH MORE THAN ONE LINE ARE REPLIES AS A PASTE IS ONE: each block's first line its title. No cycle is looked for
      among blocks, which would cut a short and a long reply into pairs. */
   function asReplies() {
@@ -594,8 +721,8 @@ function examine(o) {
     });
     rows0 = [["Title", "Text"]].concat(splitPaste(dec.text, "").map(x => [x.title, x.body]));
     table = gridTable(rows0, 0);
-    table.rows.forEach((o) => { o.__row = starts[o.__row - 2]; });
-    return done(rows0.map(r => r[0]), "table");
+    table.rows.forEach((o) => { o.__row = starts[o.__row - 2]; o.__prose = true; });
+    return Object.assign(done(rows0.map(r => r[0]), "table"), { prose: { header: "Text", alone: true } });
   }
 
   /* ---- the two one-column endings, which is where the whole of 641 lives ------------------- */
@@ -661,6 +788,7 @@ function examine(o) {
             unread: workbook.unread, date1904: workbook.date1904 }
         : null,
       periodic: (extra && extra.period) ? extra : null,
+      merged: (table && table.merged) || [],
       detection: (extra && extra.detection) ? extra.detection : null,
       fork: forkFor(shape || "empty", values, opts.provider),
       /* THE FILE ITSELF, cut small, so a cover can show it rather than assert what it says
@@ -731,4 +859,4 @@ function attempt(o) {
   }
 }
 
-export { examine, attempt, gridTable, looksLikeZip, wouldSend, CYCLE_BANDS };
+export { examine, runningText, attempt, gridTable, looksLikeZip, wouldSend, CYCLE_BANDS };

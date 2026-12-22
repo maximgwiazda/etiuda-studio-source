@@ -3,7 +3,7 @@
  *
  * gate-kind: node
  *
- * src/studio.mjs putVariable, renameVariable, deleteVariable, mendVariableName and deleteTags over scratch catalogs, every word invented.
+ * src/studio.mjs putVariable, deleteVariable, mendVariableName and deleteTags over scratch catalogs, every word invented.
  * What the file holds is read back from the disk, never from the answer.
  *
  *   va1  a new name goes into every reply (title and text, each language, the inline form), the quick facts, a scenario's words and another
@@ -31,7 +31,7 @@ import { clearScratch, dropScratch } from "./scratch.mjs";
 
 const SELF = fileURLToPath(import.meta.url), ROOT = path.resolve(path.dirname(SELF), "..");
 const SCRATCH = path.join(ROOT, "scratch", "variable-acts");
-const EXPECTED = 21;
+const EXPECTED = 23;
 const J = JSON.stringify;
 let asserted = 0, failed = 0;
 function check(cond, line, detail) {
@@ -76,7 +76,7 @@ const same = (x, y) => Buffer.compare(x, y) === 0;
 async function main(argv) {
   clearScratch(SCRATCH);
   {
-    const m = await mk(), was = m.bytes(), r = await S.renameVariable(m.dir, "SHIFT", "OPENING"), c = cardOf(m, m.a), t = text(m);
+    const m = await mk(), was = m.bytes(), r = await S.putVariable(m.dir, { from: "SHIFT", name: "OPENING", def: varOf(m, "SHIFT") }), c = cardOf(m, m.a), t = text(m);
     check(!r.refused && c.title.en === "Open {OPENING}" && c.title.pl === "Otwarte {OPENING}" && c.body.pl === "Zapraszamy {OPENING:rano|wieczorem}."
       && m.draft().facts === "The office opens {OPENING}." && /a berth, \{OPENING\}/.test(t) && varOf(m, "LINE").rules[0].write.pl === "linia {OPENING}"
       && !!varOf(m, "OPENING") && !varOf(m, "SHIFT"), "va1a the new name stands in every reply, the quick facts, the scenario and the other variable's rule", t);
@@ -86,7 +86,7 @@ async function main(argv) {
   }
   {
     const m = await mk(), was = m.bytes(), got = [];
-    for (const n of ["LINE", "shift two", "GREET", "INTENT", ""]) got.push((await S.renameVariable(m.dir, "SHIFT", n)).refused, (await S.putVariable(m.dir, { from: "SHIFT", name: n, def: varOf(m, "SHIFT") })).refused);
+    for (const n of ["LINE", "shift two", "GREET", "INTENT", ""]) got.push((await S.putVariable(m.dir, { from: "SHIFT", name: n, def: varOf(m, "SHIFT") })).refused);
     let undo = ""; try { await S.undoBulk(m.dir); undo = "undone"; } catch { undo = "none"; }
     check(got.every((x) => x === "name") && same(was, m.bytes()) && undo === "none", "va2 a taken, malformed or reserved name writes nothing and offers no Undo", { got, undo });
   }
@@ -128,6 +128,16 @@ async function main(argv) {
     check(varOf(m, "SHIFT").about === "Mine", "va6b and written over only where that was asked");
   }
   {
+    const m = await mk(), noon = { morning: "04:00", afternoon: "12:00", evening: "18:00" }, theirs = Object.assign({}, noon, { evening: "19:00" });
+    await S.saveVariables(m.dir, Object.assign(m.draft().variables, { hours: theirs }));
+    const was = m.bytes(), mine = { from: "GREET", name: "GREET", base: null, def: null, baseHours: null, hours: Object.assign({}, noon, { evening: "17:00" }) };
+    const r = await S.putVariable(m.dir, mine);
+    check(r.refused === "changed" && r.theirs === null && J(r.hours) === J(theirs) && same(was, m.bytes()),
+      "va6c the times of day another Studio changed since are not written over: the answer holds them", r);
+    const on = await S.putVariable(m.dir, Object.assign({}, mine, { baseHours: theirs }));
+    check(!on.refused && m.draft().variables.hours.evening === "17:00", "va6d and are written where the editor was opened on them", on.refused);
+  }
+  {
     const m = await mk(), was = m.bytes(), r = await S.deleteVariable(m.dir, "SHIFT"), p = r.places || {};
     check(r.refused === "in use" && same(was, m.bytes()) && J((p.replies || []).map((c) => c.id)) === J([m.a]) && p.facts === true && J(p.scenarios) === J([m.berth]) && J(p.variables) === J(["LINE"]),
       "va7a a variable in use is kept, with every place that uses it", r);
@@ -166,7 +176,7 @@ async function main(argv) {
     await S.saveCard(m.dir, m.a, { body: { en: "Come {SHIFT}." } }); /* a publish refuses a name nothing fills and a doubled brace */
     const out = await publishAt(S, m.dir, share, { notes: "one", now: "2026-11-01T09:00:00.000Z" });
     const none = await S.changedSince(m.dir);
-    await S.renameVariable(m.dir, "SPARE", "EXTRA");
+    await S.putVariable(m.dir, { from: "SPARE", name: "EXTRA", def: varOf(m, "SPARE") });
     await S.putVariable(m.dir, { from: "GREET", name: "GREET", base: null, def: { rules: [rule("Ahoy", "Ahoj")] } });
     await S.saveTag(m.dir, m.berth, { action: { en: "berth given" } });
     const w = await S.changedSince(m.dir), row = await S.rowFacts(m.dir);

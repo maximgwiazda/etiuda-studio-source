@@ -47,12 +47,13 @@ if (typeof D === "function") {
   same(D("2026-12-21", { now, month: true, pl: true }), "gru", "ds5  the month alone");
   same(D("", { now }) + D(null) + D(undefined) + D("soon") + D("2026-13-40") + D(NaN), "", "ds6  what is no date is empty");
 
+  /* Two lines may: a weekday in full, and the Archive's words a revision is searched by ("21 December"), which nobody is shown. */
   const bad = [];
   for (const f of fs.readdirSync(path.join(ROOT, "ui")).filter((n) => n.endsWith(".js") && n !== "icons.js")) {
     const text = fs.readFileSync(path.join(ROOT, "ui", f), "utf8");
     text.split("\n").forEach((line, i) => {
       if (/^\s*(\/\/|\*|\/\*)/.test(line)) return;
-      if (/toLocale(Date|Time)?String|DateTimeFormat|RelativeTimeFormat|toDateString/.test(line) && !/weekday: "long"/.test(line)) bad.push(f + ":" + (i + 1) + " formats a date by hand");
+      if (/toLocale(Date|Time)?String|DateTimeFormat|RelativeTimeFormat|toDateString/.test(line) && !/weekday: "long"/.test(line) && !/^    const said = day \? \[\{ day: "numeric", month: "long"/.test(line)) bad.push(f + ":" + (i + 1) + " formats a date by hand");
       if (f !== "lang.js" && /T\("(a moment ago|today|yesterday|Today|Yesterday|today, \{TIME\}|yesterday, \{TIME\}|\{N\} days? ago|\{N\} weeks? ago|\{N\} months? ago|\{N\} years? ago|1 (day|week) ago)"/.test(line)) bad.push(f + ":" + (i + 1) + " says a relative word");
     });
   }

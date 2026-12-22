@@ -78,6 +78,7 @@ const SINK_LAST = new Set(["bringBack", "desksNow", "openPath", "openExternal", 
 const SENT = [
   ["studio:import-read", "choices", "what the person chose on the Import page; importRead takes only the fields it knows (src/reading.mjs)"],
   ["studio:import-send", "choices", "the same choices, when the replies are sent"],
+  ["studio:import-paste", "cut", "where the replies begin; writeCut keeps only whole numbers from three lists (src/studio.mjs)"],
   ["studio:save-card", "patch", "the card's edited fields; saveCard reads only the fields it knows, each by its type"],
   ["studio:proposal-decide", "decisions", "the verdicts by pattern; decideProposal keeps only the values accept and reject"],
   ["studio:proposal-revert", "reverts", "the marks to put back, once seen to be an array; revertProposalMarks keeps only entries whose marks are an array"],

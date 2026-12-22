@@ -420,8 +420,8 @@ try {
     const page = await boot(browser, { dir, name: "Quayside" }, (p) => section(p, "variables"));
     /* the groups' rows walk with the variables under them: the team's, empty here, and Etiuda's own */
     const rows = '#main .reg tr[data-k][data-id]';
-    const opened = () => page.evaluate(() => { const e = document.querySelector("#main .vr-open"); return e ? e.textContent : ""; });
-    const back = async () => { await page.evaluate(() => { const b = document.querySelector('#main [data-act="vr-list"]'); if (b) b.click(); }); await sleep(400); };
+    const opened = () => page.evaluate(() => { const e = document.querySelector('.edw[data-wk^="variable"]:not([hidden]) :is(.vr-tok,[data-vr="name"])'); return e ? e.value || e.textContent : ""; });
+    const back = async () => { await page.evaluate(() => { const b = document.querySelector('.edw[data-wk^="variable"]:not([hidden]) [data-act="ve-cancel"]'); if (b) b.click(); }); await sleep(400); };
     const nameAt = (i) => page.evaluate((s, i) => document.querySelectorAll(s)[i].getAttribute("data-id"), rows, i);
     const a = await walk(page, rows);
     check("va.a", held(a), "Variables: the rows are one Tab stop and the arrows, Home and End walk them", a);

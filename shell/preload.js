@@ -76,10 +76,10 @@ contextBridge.exposeInMainWorld("STUDIO", {
   lostRead: (dir) => ipcRenderer.invoke("studio:lost-read", dir),
   saveCard: (dir, id, patch) => ipcRenderer.invoke("studio:save-card", dir, id, patch),
   importPick: (title, kinds) => ipcRenderer.invoke("studio:import-pick", title, kinds),
-  /* The paste's plain text and its HTML, as the clipboard offered them. The shell writes the
-     CSV. Neither argument is turned into a string here, so a value keeps its shape until the
-     shell reads it (tests/ipc-coerce.mjs). */
-  importPaste: (plain, html, old) => ipcRenderer.invoke("studio:import-paste", plain, html, old),
+  /* The field's text, where its replies begin, and the name of the text file it came from. No
+     argument is turned into a string here, so a value keeps its shape until the shell reads it
+     (tests/ipc-coerce.mjs). */
+  importPaste: (text, cut, name, old) => ipcRenderer.invoke("studio:import-paste", text, cut, name, old),
   importRead: (file, choices, into) => ipcRenderer.invoke("studio:import-read", file, choices, into),
   importSend: (file, choices, into, fingerprint, ids, name) => ipcRenderer.invoke("studio:import-send", file, choices, into, fingerprint, ids, name),
   importUnsend: (dir, file) => ipcRenderer.invoke("studio:import-unsend", dir, file),
@@ -227,8 +227,6 @@ contextBridge.exposeInMainWorld("STUDIO", {
   setCommentLang: (dir, code) => ipcRenderer.invoke("studio:comment-lang", dir, code),
 
   saveFacts: (dir, text) => ipcRenderer.invoke("studio:facts", dir, text),
-  saveVariables: (dir, variables) => ipcRenderer.invoke("studio:variables", dir, variables),
-  renameVariable: (dir, from, to) => ipcRenderer.invoke("studio:variable-rename", dir, from, to),
   linkTag: (dir, id, what) => ipcRenderer.invoke("studio:tag-link", dir, id, what),
   putVariable: (dir, o) => ipcRenderer.invoke("studio:variable-put", dir, o),
   deleteVariable: (dir, name) => ipcRenderer.invoke("studio:variable-delete", dir, name),

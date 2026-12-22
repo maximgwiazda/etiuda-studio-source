@@ -745,7 +745,7 @@ async function main(argv) {
       { mark: "edh-tab-key", leg: "edh20", rel: "ui/app.js", line: "    if (S.cover || S.tour != null) return \"\";" },
       { mark: "edh-close-held", leg: "edh21", rel: "ui/app.js", line: "    void 0;" },
       { mark: "edh-create-away", leg: "edh22", rel: "ui/app.js", line: "    if (Object.keys(patch).length && onDir(dir)) {" },
-      { mark: "edh-rebase-draw", leg: "edh23b", rel: "ui/app.js", line: "    Object.keys(e.win).filter((k) => edKindOf(k) !== \"card\").forEach((k) => { tagWinRebase(e.win[k]); });" },
+      { mark: "edh-rebase-draw", leg: "edh23b", rel: "ui/app.js", line: "    Object.keys(e.win).filter((k) => edKindOf(k) !== \"card\").forEach((k) => { edDesc(k).rebase(e.win[k]); });" },
       { mark: "edh-ch-word", leg: "edh17b", rel: "ui/app.js", line: "      + '<span class=\"edw-ch\">' + esc(T(\"Changed\")) + \"</span>\"" },
       { mark: "ij-jump-open", leg: "edh24", rel: "ui/app.js", line: "    if (false) return edJumpTag(id, field, lang);" },
       { mark: "ij-jump-lang", leg: "edh24b", rel: "ui/app.js", line: "    void 0;" },

@@ -925,7 +925,7 @@ async function pick(kind, win, opts) {
 function catalogKind(kind) { return String(kind || "Etiuda catalog file").slice(0, 60); }
 
 /* What the importer reads: CSV and its tab and text cousins, a workbook, a JSON export. */
-const PICKER_EXTENSIONS = ["csv", "tsv", "txt", "xlsx", "json"];
+const PICKER_EXTENSIONS = ["docx", "doc", "csv", "tsv", "txt", "xlsx", "json"];
 
 /* SPELLING ON LINUX, FROM THE PACKAGE AND NEVER FROM THE WEB. Windows checks spelling with its own checker, Electron
    fetches nothing for it, and none of this runs there. On Linux Electron uses Hunspell and, for each language the
@@ -1256,7 +1256,7 @@ const CLOSED_STOPPED = new Set([
   "studio:move-copy", "studio:move-dismiss",
   /* Editing a draft. */
   "studio:save-card", "studio:tag-add", "studio:tag-rename", "studio:tag-save", "studio:tag-move", "studio:tags-delete",
-  "studio:lang-add", "studio:lang-move", "studio:lang-remove", "studio:comment-lang", "studio:facts", "studio:variables", "studio:variable-rename",
+  "studio:lang-add", "studio:lang-move", "studio:lang-remove", "studio:comment-lang", "studio:facts",
   "studio:variable-put", "studio:variable-delete", "studio:variable-mend", "studio:tag-link",
   "studio:card-add", "studio:card-duplicate", "studio:card-delete", "studio:card-retire", "studio:card-restore", "studio:card-undo",
   "studio:card-not-promise", "studio:pair-not-path", "studio:finding-left", "studio:number-dismiss",
@@ -2879,7 +2879,7 @@ answer("studio:import-pick", async (e, title, kinds) => guard(async () => {
   const k = kinds || {};
   const r = await pick("open", win, {
     title: String(title || ""), properties: ["openFile"],
-    filters: [{ name: String(k.files || "Spreadsheets, text and exports"),
+    filters: [{ name: String(k.files || "Word, spreadsheets, text and exports"),
                 extensions: PICKER_EXTENSIONS },
               { name: String(k.all || "All files"), extensions: ["*"] }],
   });
@@ -2912,16 +2912,12 @@ answer("studio:import-dropped", async (e, file) => guard(async () => {
   return { file: isFile ? chosen.keep("import", at) : null };
 }));
 
-/* A PASTE IS THE IMPORT'S PICK (board 956). The page hands the plain text and the HTML the
-   clipboard offered. The shell writes the CSV the importer already reads and keeps that file
-   as the choice, the same way a picked file is kept. Nothing here splits the text. The count
-   of replies and whether the one-block notice applies come back with the file. */
-answer("studio:import-paste", async (e, plain, html, old) => guard(async () => {
-  const wrote = await thread.call("writePaste", String(plain || ""), String(html || ""), workDir(), chosen.every("import", old) ? String(old) : "");
-  const file = wrote && typeof wrote === "object" ? wrote.file : wrote;
-  return { file: chosen.keep("import", file),
-    replies: wrote && wrote.replies ? (wrote.replies | 0) : 0,
-    oneBlock: !!(wrote && wrote.oneBlock) };
+/* A PASTE IS THE IMPORT'S PICK (board 956). The page hands its text and where the replies begin in it, with the name of the text file
+   it came from. The shell writes them as one file of its own and keeps that file as the choice, the same way a picked file is kept. */
+answer("studio:import-paste", async (e, text, cut, name, old) => guard(async () => {
+  const wrote = await thread.call("writeCut", String(text || ""), cut && typeof cut === "object" ? cut : {}, String(name || ""), workDir(),
+    chosen.every("import", old) ? String(old) : "");
+  return { file: chosen.keep("import", wrote.file) };
 }));
 
 /* THE IMPORT PAGE'S CALLS: the reading of a chosen file or written paste, the replies sent, and a send taken back. A file is one
@@ -9568,17 +9564,6 @@ answer("studio:comment-lang", async (e, dir, code) => guard(async () => {
 /* THE CATALOG'S QUICK FACTS, one text, as the format carries it. */
 answer("studio:facts", async (e, dir, text) => guard(async () => {
   return thread.call("saveFacts", projectDir(dir), String(text == null ? "" : text));
-}));
-
-/* THE TEAM'S VARIABLES, one object written whole, as the format carries it. */
-answer("studio:variables", async (e, dir, variables) => guard(async () => {
-  return thread.call("saveVariables", projectDir(dir),
-    variables && typeof variables === "object" ? JSON.parse(JSON.stringify(variables)) : null);
-}));
-
-/* A variable renamed in the replies as well as in its definition, one change (src/studio.mjs renameVariable). */
-answer("studio:variable-rename", async (e, dir, from, to) => guard(async () => {
-  return thread.call("renameVariable", projectDir(dir), String(from || ""), String(to || ""));
 }));
 
 /* A scenario linked to replies and taken off others, one change (src/studio.mjs linkTag). */

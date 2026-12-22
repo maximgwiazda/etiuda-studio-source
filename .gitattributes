@@ -15,3 +15,6 @@
 # `text` unset, which tests/eol-attrs.mjs accepts as "declared binary, no conversion"; without
 # the line the answer comes from text=auto's detection, and a detection is a guess.
 *.ico -text
+
+# A document saved by Word itself, for the Word reader's leg; its text is invented.
+*.docx -text

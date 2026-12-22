@@ -76,10 +76,18 @@ function endRecord(buf) {
   return -1;
 }
 
+/* The zip half is shared with the Word reader (src/word.mjs), which passes `word` so that a refusal
+   speaks of its own kind of file. Every file is held to the same ceilings. */
+const ENTRIES_MAX = 10000;
+const damaged = (word) => refuse(word ? "this Word document is damaged and cannot be read. Word may be able to repair it: "
+  + "open it there, save a copy as .docx, and import that" : "this workbook's directory is damaged and it cannot be opened", {});
+const zip64 = (word) => refuse(word ? "this Word document is in the zip64 format, which this reader does not read. Open it in Word, "
+  + "save a copy as .docx, and import that" : "this workbook is in the zip64 format, which this reader does not read", {});
+
 /** Every entry's name, method, sizes and local header offset, from the central directory.
  *  The central directory is used rather than the local headers because a local header may
  *  carry zeroes and a data descriptor after the data, and the directory never does. */
-function zipEntries(buf) {
+function zipEntries(buf, word) {
   /* THE OLE2 SIGNATURE IS TWO FILES AT ONCE and the difference cannot be told from these bytes:
      an old .xls is a compound file, and so is a password-protected .xlsx, whose one stream is
      the encrypted package. One sentence covers both, and it names the remedy they share. */
@@ -87,19 +95,20 @@ function zipEntries(buf) {
     throw refuse("this file is an old .xls workbook or a password-protected one, and neither can be read. Open "
       + "it, save a copy as .xlsx without a password, and import that", {});
   const end = endRecord(buf);
-  if (end < 0 || buf.readUInt32LE(0) !== LOCAL_SIG)
+  if (end < 0 || buf.readUInt32LE(0) !== LOCAL_SIG) {
+    if (word) throw damaged(word);
     throw refuse("this file is not a workbook: a .xlsx is a zip and this does not begin like"
       + " one", {});
+  }
   const count = buf.readUInt16LE(end + 10);
   const cdSize = buf.readUInt32LE(end + 12);
   const cdOff = buf.readUInt32LE(end + 16);
-  if (count === 0xFFFF || cdSize === 0xFFFFFFFF || cdOff === 0xFFFFFFFF)
-    throw refuse("this workbook is in the zip64 format, which this reader does not read", {});
+  if (count === 0xFFFF || cdSize === 0xFFFFFFFF || cdOff === 0xFFFFFFFF) throw zip64(word);
+  if (count > ENTRIES_MAX) throw refuse("this file holds too many parts to be read", {});
   const out = new Map();
   let p = cdOff;
   for (let i = 0; i < count; i++) {
-    if (p + 46 > buf.length || buf.readUInt32LE(p) !== CD_SIG)
-      throw refuse("this workbook's directory is damaged and it cannot be opened", {});
+    if (p + 46 > buf.length || buf.readUInt32LE(p) !== CD_SIG) throw damaged(word);
     const method = buf.readUInt16LE(p + 10);
     const csize = buf.readUInt32LE(p + 20);
     const usize = buf.readUInt32LE(p + 24);
@@ -108,8 +117,7 @@ function zipEntries(buf) {
     const clen = buf.readUInt16LE(p + 32);
     const local = buf.readUInt32LE(p + 42);
     const name = buf.toString("utf8", p + 46, p + 46 + nlen);
-    if (csize === 0xFFFFFFFF || usize === 0xFFFFFFFF || local === 0xFFFFFFFF)
-      throw refuse("this workbook is in the zip64 format, which this reader does not read", {});
+    if (csize === 0xFFFFFFFF || usize === 0xFFFFFFFF || local === 0xFFFFFFFF) throw zip64(word);
     out.set(name, { name, method, csize, usize, local });
     p += 46 + nlen + elen + clen;
   }
@@ -120,17 +128,17 @@ function zipEntries(buf) {
    and held against the bytes while they are: a zip of a hundred kilobytes
    can unpack to gigabytes, and its directory can say anything. No pile of cards comes near it. */
 const UNPACKED_MAX = 64 * 1024 * 1024;
-const tooBig = () => refuse("this workbook unpacks to more than {MB} MB, which this reader does"
-  + " not read", { MB: String(UNPACKED_MAX / 1048576) });
+const tooBig = (word) => refuse(word ? "this Word document unpacks to more than {MB} MB, which this reader does not read"
+  : "this workbook unpacks to more than {MB} MB, which this reader does not read", { MB: String(UNPACKED_MAX / 1048576) });
 
 /** One entry's bytes. Stored and deflate only; the length is the directory's, so a data
  *  descriptor after the data is never read as content. `room` is what the ceiling has left. */
-function entryBytes(buf, e, room) {
+function entryBytes(buf, e, room, word) {
   const left = room == null ? UNPACKED_MAX : room;
-  if (e.usize > left) throw tooBig();
-  if (buf.readUInt32LE(e.local) !== LOCAL_SIG)
-    throw refuse("this workbook's entry {NAME} is damaged and it cannot be opened",
-      { NAME: e.name });
+  if (e.usize > left) throw tooBig(word);
+  const broken = () => (word ? damaged(word) : refuse("this workbook's entry {NAME} is damaged and it cannot be opened",
+    { NAME: e.name }));
+  if (e.local + 30 > buf.length || buf.readUInt32LE(e.local) !== LOCAL_SIG) throw broken();
   const nlen = buf.readUInt16LE(e.local + 26);
   const elen = buf.readUInt16LE(e.local + 28);
   const at = e.local + 30 + nlen + elen;
@@ -138,8 +146,10 @@ function entryBytes(buf, e, room) {
   if (e.method === 0) return raw;
   if (e.method === 8) {
     try { return zlib.inflateRawSync(raw, { maxOutputLength: Math.max(1, left) }); }
-    catch (x) { if (x && x.code === "ERR_BUFFER_TOO_LARGE") throw tooBig(); throw x; }
+    catch (x) { if (x && x.code === "ERR_BUFFER_TOO_LARGE") throw tooBig(word); throw broken(); }
   }
+  if (word) throw refuse("this Word document is packed in a way this reader does not read. Open it in Word, save a copy as "
+    + ".docx, and import that", {});
   throw refuse("this workbook's entry {NAME} is packed by a method this reader does not read"
     + " (method {METHOD})", { NAME: e.name, METHOD: String(e.method) });
 }
@@ -168,9 +178,10 @@ function unescapeXml(s) {
 
 function attrs(text) {
   const out = {};
-  const re = /([A-Za-z_:][-A-Za-z0-9_:.]*)\s*=\s*"([^"]*)"/g;
+  /* A name starts where no name character stands before it, so a long run of letters is read once and not from each of them. */
+  const re = /(?<![-A-Za-z0-9_:.])([A-Za-z_:][-A-Za-z0-9_:.]*)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
   let m;
-  while ((m = re.exec(text))) out[m[1]] = unescapeXml(m[2]);
+  while ((m = re.exec(text))) out[m[1]] = unescapeXml(m[2] != null ? m[2] : m[3]);
   return out;
 }
 
@@ -773,5 +784,5 @@ function firstSheetWithCells(wb) {
 }
 
 export { readWorkbook, sheetGrid, trimGrid, firstSheetWithCells, colNumber, colLetters,
-         parseRef, unescapeXml, textOf, sharedStrings, looksLikeDate, zipEntries, entryBytes,
-         CELL_BUDGET };
+         parseRef, unescapeXml, attrs, textOf, sharedStrings, looksLikeDate, zipEntries, entryBytes,
+         damaged, UNPACKED_MAX, CELL_BUDGET };

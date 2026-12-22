@@ -113,7 +113,6 @@ function check(cond, line) {
   /* [what, builder, Confirm's act, state, arguments]. Two acts each draw two bubbles: the exports' two directions, and End with and
      without a team name to hand. */
   const BUBBLES = [
-    ["discard a new variable", "vrDiscardCoverHtml", "vr-discard-go", () => ({})],
     ["undo a restore from its offer", "undoAskHtml", "undo-ask-go", () => ({ undoAsk: { later: 2 } })],
     ["undo a restore", "undoRestoreCoverHtml", "undo-restore-go", () => ({ prRoll: { n: 1, later: 2 } })],
     ["reset Studio", "resetStudioCoverHtml", "do-reset-studio", () => ({ resetWord: "", resetBusy: false })],
@@ -163,7 +162,7 @@ function check(cond, line) {
   }
   const asked = sourced.filter((a) => NOT_ASKED.indexOf(a) < 0).sort().join(" ");
   const listed = [...new Set(BUBBLES.map((b) => b[2]))].sort().join(" ");
-  check(BUBBLES.length === 14 && asked === listed,
+  check(BUBBLES.length === 13 && asked === listed,
     "wd6b the page's sources hold a Confirm for exactly the entries' acts, " + BUBBLES.length + " bubbles: " + JSON.stringify({ asked, listed }));
 }
 

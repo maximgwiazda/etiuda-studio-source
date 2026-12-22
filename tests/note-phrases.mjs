@@ -49,6 +49,7 @@ import { FIELDS } from "../src/mapping.mjs";
 import { LINT_FRAMES, importLintSaid } from "../src/lint-said.mjs";
 import { say } from "../src/refusal.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
+import { zip } from "../tools/fixtures/workbook.mjs";
 import { uiCode } from "./ui-code.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -172,6 +173,22 @@ const GUESSED = [
     "Zwrot rozpoczęty,Das zweite Haus ist auch ganz bestimmt deutsch,The refund is on its way."].join(CRLF) + CRLF },
 ];
 
+/* The note of columns read as one, where no row fills two: two, three and four headings of a sheet, and a document's own
+   column among them, which is said by its name and not by a heading. */
+const APART = [["Text", "Body"], ["Text", "Body", "Content"], ["Text", "Body", "Content", "Message"]].map((heads) => ({
+  heads, text: [["Title"].concat(heads).join(",")].concat(heads.map((h, i) =>
+    ["Reply " + i].concat(heads.map((x, j) => (j === i ? SENTENCES[i] : ""))).join(","))).join(CRLF) + CRLF }));
+function document() {
+  const p = (words, level) => "<w:p>" + (level == null ? "" : '<w:pPr><w:outlineLvl w:val="' + level + '"/></w:pPr>')
+    + "<w:r><w:t>" + words + "</w:t></w:r></w:p>";
+  const row = (cells) => "<w:tr>" + cells.map((c) => "<w:tc>" + p(c) + "</w:tc>").join("") + "</w:tr>";
+  const file = path.join(SCRATCH, "replies.docx");
+  fs.writeFileSync(file, zip([{ name: "word/document.xml", data: '<w:document xmlns:w="w"><w:body>' + p("Parcel", 0) + p(SENTENCES[0])
+    + "<w:tbl>" + row(["Title", "English"]) + row(["Refund", SENTENCES[1]]) + "</w:tbl></w:body></w:document>" }]));
+  return file;
+}
+const ONE = /^Read as one column, as no row fills more than one of them/;
+
 const TWOCLAIM = /^The columns \{COLUMNS\} went under the same field/;
 const GUESS = /^Column \{COLUMN\} .*"\{FIELD\}".*headings beside it/;
 
@@ -194,7 +211,7 @@ function nested(said, trail, out) {
    taken away, and the line says what to do about it. */
 /* lint-said's seven in UNREADABLE_WHY are said only with a file named (importLintSaid's second argument, the upgrade cover), which no import
    note passes, so no sheet here raises them; tests/format-said.mjs fs4l is their oracle. */
-const SITES = { "src/import.mjs": 13, "src/refusal.mjs": 2, "src/source.mjs": 1, "src/mapping.mjs": 2, "src/lint-said.mjs": 27 };
+const SITES = { "src/import.mjs": 16, "src/refusal.mjs": 2, "src/source.mjs": 1, "src/mapping.mjs": 2, "src/lint-said.mjs": 27 };
 
 function sitesNow() {
   const seen = new Set(), counts = {};
@@ -246,6 +263,12 @@ async function main() {
       const col = r.report.columns.find(c => JSON.stringify(c.header) === f.said.vars.COLUMN) || {};
       met.push({ note: "guessed", sheet: g.name, field: col.field, lang: col.lang || null, said: f.said });
     });
+  }
+  const together = [];       /* the columns each note of one column names */
+  for (const a of APART.concat({ file: document() })) {
+    const r = await importCsv(a.file ? { dir: SCRATCH, file: a.file } : { dir: SCRATCH, text: a.text });
+    runs.push(r);
+    r.report.findings.filter(f => f.said && ONE.test(f.said.frame)).forEach(f => together.push(f.said.vars.COLUMNS));
   }
   runs.forEach(r => r.report.findings.forEach(f => { if (f.said) nested(f.said, [], allNested); }));
 
@@ -338,6 +361,11 @@ async function main() {
     + " three or more with commas and the word before the last: "
     + JSON.stringify(Array.from(new Set(joinRows.map(r => r.pl))).slice(0, 3))
     + (wrongJoin.length ? "; wrong at " + JSON.stringify(wrongJoin.slice(0, 3).map(r => [r.at, r.pl, r.wantPl, r.en])) : ""));
+
+  const onePl = together.map(v => inPl(() => P.saidText(v))), oneEn = together.map(v => inEn(() => P.saidText(v)));
+  check(JSON.stringify(onePl) === JSON.stringify(APART.map(a => joinOf(a.heads, "i")).concat('Tekst pod nagłówkami i "English"'))
+    && JSON.stringify(oneEn) === JSON.stringify(APART.map(a => joinOf(a.heads, "and")).concat('Text under headings and "English"')),
+    "2b the columns read as one are joined the same way, a document's own column by its name: " + JSON.stringify([onePl, oneEn]));
 
   /* ---- 3. THE LINT LINE INSIDE "Etiuda's checks: {LINE}" ------------------------------------------ */
 

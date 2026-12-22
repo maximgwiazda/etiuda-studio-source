@@ -12,7 +12,23 @@
  *   ip18        the Undo of an older send ends at the first typing on the page
  *   ip19        replies rejected before are said, and where none would wait nothing is sent
  *   ip20        a category the catalog has lost while the replies wait is offered again; a decided send stays
- *   ip21        of two rows with one title, the one the catalog holds word for word takes the reply */
+ *   ip21        of two rows with one title, the one the catalog holds word for word takes the reply
+ *   ip23, ip24  a Word file: what it left out is named on the page and no row is numbered; an old .doc is refused on it
+ *   ip25, ip26  marks made by hand: at once in the replies, and one history with the typing, a visit to another page between
+ *   ip27        a text file's text in the same field, its marks its own, the file on disk as it was
+ *   ip28        a text's marks come back with it at the next start
+ *   ip29        every reply is in the list, none behind a press
+ *   ip30        a send right after a mark sends the replies as they are marked
+ *   ip31        the running text of a Word file in the same field, its one heading a mark
+ *   ip32        a reply's variables read as words, and the field keeps them as they were pasted
+ *   ip33        the language named under the text is the one its replies were read in, a reply marked this moment included
+ *   ip36, ip37  a send whose text cannot be written sends nothing and says why; a refused file leaves the text read as it stands
+ *   ip38        a file read in another encoding keeps its marks when it is opened again
+ *   ip39        every marked or typed text of the page comes back at the next start, the ones not on show too
+ *   ip40        a marked file changed on disk says so, one never marked does not
+ *   ip35        a reply cut by a mark is in its own language at once, as the reading then says
+ *   ip34        a document saved by Word: its columns named, those read as one said, a reply in another language marked
+ *   ip41        a column whose replies come in two languages is called the text, with no language */
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -20,13 +36,14 @@ import { createRequire } from "node:module";
 import * as S from "../src/studio.mjs";
 import { reviewProposal } from "../src/review.mjs";
 import { csvOf } from "../src/csv.mjs";
+import { zip } from "../tools/fixtures/workbook.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { loadPage } from "./page-stand-in.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "import-page");
-const EXPECTED = 21;
+const EXPECTED = 40;
 const require = createRequire(import.meta.url);
 const Typing = require(path.join(ROOT, "src", "typing-kept.cjs"));
 
@@ -76,7 +93,8 @@ async function main(argv) {
   api.importRead = (file, ch, into) => wire(S.importRead(root, file, ch, into));
   api.importSend = (file, ch, into, fp, ids, name) => { sends.push(into); return wire(S.importSend(root, file, ch, into, fp, ids, name)); };
   api.importUnsend = (d, f) => wire(S.importUnsend(d, f));
-  api.importPaste = (plain, html, old) => wire(S.writePaste(plain, html, work, old));
+  let refusePaste = false;
+  api.importPaste = (words, cut, name, old) => (refusePaste ? Promise.resolve({ error: "the disk is full" }) : wire(S.writeCut(words, cut, name, work, old)));
   let picked = csv;
   api.importPick = async () => ({ error: null, file: picked });
   let dropped = null;
@@ -102,7 +120,20 @@ async function main(argv) {
   P.paint();
   const bytes = (d) => fs.readFileSync(path.join(d, "draft.json"), "utf8");
   const inbox = () => (fs.existsSync(path.join(dir, "inbox")) ? fs.readdirSync(path.join(dir, "inbox")).filter((f) => /\.ec$/.test(f)) : []);
-  const read = () => until(() => im() && im().R && !im().reading && !im().busy);
+  /* Typing as the field tells it: the whole of `value` in the place of what was there. */
+  const typeIn = (value) => {
+    const target = { id: "imText", value, selectionStart: value.length, selectionEnd: value.length, closest: () => null, getAttribute: () => null };
+    home.doc.heard.filter((h) => h.type === "input").forEach((h) => { try { h.fn({ target, inputType: "insertFromPaste" }); } catch (e) { if (/import-/.test(String(e.stack))) throw e; } });
+  };
+  const Field = require(path.join(ROOT, "ui", "cutting.js"));
+  /* A press beside the line that begins with `s`. */
+  const mark = (s) => {
+    const lines = im().text.split("\n").map(() => ({})), l = lines[im().text.split("\n").findIndex((x) => x.startsWith(s))];
+    l.parentNode = { children: lines };
+    home.doc.heard.filter((h) => h.type === "click").forEach((h) => { try { h.fn({ target: { closest: (q) => (q === ".tf-l" ? l : null) } }); } catch (e) { if (/import-/.test(String(e.stack))) throw e; } });
+  };
+  const titles = () => (im().R ? im().R.replies.map((r) => Object.values(r.title)[0]) : []);
+  const read = () => until(() => im() && im().R && !im().pending && !im().reading && !im().busy);
 
   /* ---- the sentence and its filters --------------------------------------------------------------------------- */
   act("import");
@@ -164,7 +195,7 @@ async function main(argv) {
   act("im-cancel");
   act("import");
   act("im-text");
-  im().text = "Parking\nParking is free for two hours.";
+  typeIn("Parking\nParking is free for two hours.");
   const aside = P.__get("editorsAsideNow()") || [];
   const store = Typing.typingKept({ dir: () => SCRATCH, write: (at, t) => fs.writeFileSync(at, t) });
   store.put(aside.concat([{ dir, w: { id: "" } }]));
@@ -219,9 +250,9 @@ async function main(argv) {
     "ip14 a dropped file is at once the page of the catalog on screen: " + (im().R && im().R.replies.length) + " replies");
 
   /* ---- Enter, and a catalog with nothing in it ----------------------------------------------------------------- */
-  const press = (key) => home.doc.heard.filter((h) => h.type === "keydown").forEach((h) => {
-    try { h.fn({ key, shiftKey: false, ctrlKey: false, altKey: false, metaKey: false, target: { closest: () => null },
-      preventDefault() {}, stopPropagation() {}, stopImmediatePropagation() {} }); } catch (_) { /* a listener for a real event */ }
+  const press = (key, more) => home.doc.heard.filter((h) => h.type === "keydown").forEach((h) => {
+    try { h.fn(Object.assign({ key, shiftKey: false, ctrlKey: false, altKey: false, metaKey: false, target: { closest: () => null },
+      preventDefault() {}, stopPropagation() {}, stopImmediatePropagation() {} }, more)); } catch (_) { /* a listener for a real event */ }
   });
   const was = bytes(dir);
   press("Enter");
@@ -248,10 +279,7 @@ async function main(argv) {
   St.section = "cards";
   act("import");
   act("im-text");
-  const typed = { id: "imText", value: "Parking\nParking is free for two hours.\n\nSeats\nSeats can be chosen at booking.",
-    closest: () => null, getAttribute: () => null };
-  home.doc.heard.filter((h) => h.type === "input").forEach((h) => { try { h.fn({ target: typed }); } catch (_) { /* a listener for a real event */ } });
-  await sleep(400);
+  typeIn("Parking\nParking is free for two hours.\n\nSeats\nSeats can be chosen at booking.");
   await read();
   act("im-send");
   await until(() => St.section === "proposals" && !!St.stack && !St.stack.reading && St.stack.items.some((x) => x.paste));
@@ -260,13 +288,9 @@ async function main(argv) {
   check(/^Pasted text brings /.test(said2) && !/\.(csv|ec)\b/.test(said2), "ip17 Review names a pasted import in words and no file: " + said2);
 
   /* ---- a second import beside the first ------------------------------------------------------------------------- */
-  const typeIn = (value) => home.doc.heard.filter((h) => h.type === "input").forEach((h) => {
-    try { h.fn({ target: { id: "imText", value, closest: () => null, getAttribute: () => null } }); } catch (_) { /* a listener for a real event */ }
-  });
   act("import");
   typeIn("Lockers\nLockers are free for a day.");
   if (St.undo) act("card-undo");
-  await sleep(500);
   await read();
   check(!St.undo && !!im() && im().text === "Lockers\nLockers are free for a day.",
     "ip18 once something is typed the older send's Undo is gone and the new text stays: " + JSON.stringify(im() && im().text));
@@ -321,6 +345,244 @@ async function main(argv) {
     ["Lost bag", "Baggage", now]]), {}, dir);
   check(twins.same.length === 1 && twins.replies.length === 1 && twins.replies[0].op === "new",
     "ip21 the row the catalog holds word for word takes the reply, and the other is new: " + JSON.stringify([twins.same.length, twins.replies.map((r) => r.op)]));
+
+  /* ---- a Word file ------------------------------------------------------------------------------------------------ */
+  const para = (words, level) => "<w:p>" + (level == null ? "" : '<w:pPr><w:outlineLvl w:val="' + level + '"/></w:pPr>')
+    + (words ? "<w:r><w:t>" + words + "</w:t></w:r>" : "") + "</w:p>";
+  const word = path.join(SCRATCH, "winter.docx");
+  fs.writeFileSync(word, zip([{ name: "word/document.xml", data: '<?xml version="1.0"?><w:document xmlns:w="w"><w:body>'
+    + para("Snow", 0) + para("Flights may be late in snow.") + para("Ice", 0) + para("Fog", 0)
+    + para("Flights may be late in fog.") + "<w:p><w:r><w:drawing><a:blip/></w:drawing></w:r></w:p></w:body></w:document>" }]));
+  if (im()) act("im-cancel");
+  picked = word;
+  act("import");
+  act("im-pick");
+  await read();
+  const page = text(main());
+  act("im-show", { "data-v": "out" });
+  const gone = text(list());
+  check(/2 new replies from winter\.docx/.test(page) && /1 reply is left out/.test(page) && /Pictures not read: 1\./.test(page)
+    && /Ice .*No text/.test(gone) && !/Row \d/.test(page + gone),
+    "ip23 a Word file names what it left out beside the file and numbers no row: " + JSON.stringify([page.slice(0, 200), gone.slice(0, 80)]));
+  act("im-cancel");
+  const old = path.join(SCRATCH, "autumn.doc");
+  fs.writeFileSync(old, Buffer.concat([Buffer.from([0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1]), Buffer.alloc(600)]));
+  picked = old;
+  act("import");
+  act("im-pick");
+  await until(() => im() && !im().going && !!im().bad);
+  check(/autumn\.doc could not be read\. this file is an old \.doc document.*save a copy as \.docx/.test(text(main())),
+    "ip24 an old .doc is refused on the page, saying what to do: " + text(main()).slice(0, 200));
+
+  act("im-cancel");
+
+  /* ---- marks made by hand --------------------------------------------------------------------------------------------- */
+  const prose = "Refund\nA refund arrives within two weeks.\n\nIt goes to the same card.\n\nThe bank may take a day longer than that.\nWindow seat\n"
+    + "A window seat is chosen at booking, {NAME}.\nChild seat\nA child under two travels on a lap.";
+  act("import");
+  typeIn(prose);
+  await read();
+  const guessed = titles().length, asked = Field.view(im().doc).ask;
+  mark("It goes");
+  const atOnce = titles();
+  await read();
+  const settled = titles();
+  check(asked && guessed === 3 && JSON.stringify(atOnce) === JSON.stringify(settled) && settled.length === 2 && im().R === im().real,
+    "ip25 a press joins a reply at once, and the shell's reading says the same: " + JSON.stringify([guessed, atOnce, settled]));
+  mark("Window seat");
+  typeIn(prose + " So does a cot.");
+  const before2 = titles().length;
+  St.section = "cards"; P.paint();
+  act("import");
+  mark("Child seat");
+  const seen = [titles().length];
+  const step = (k) => press(k, { ctrlKey: true });
+  step("z"); seen.push(im().text.endsWith("cot."), Field.view(im().doc).pieces.length);
+  step("z"); seen.push(im().text === prose, Field.view(im().doc).pieces.length);
+  step("z"); seen.push(Field.view(im().doc).pieces.length);
+  step("z"); seen.push(Field.view(im().doc).pieces.length);
+  step("y"); step("y"); step("y"); seen.push(im().text.endsWith("cot."), Field.view(im().doc).pieces.length);
+  check(JSON.stringify(seen) === JSON.stringify([before2 + 1, true, 3, true, 3, 2, 3, true, 3]),
+    "ip26 Ctrl+Z takes back the mark made after a visit to another page, the typing before it and the marks before that, and Ctrl+Y makes them again: " + JSON.stringify(seen));
+
+  const gap = path.join(SCRATCH, "ferry.txt"), bytesOf = () => fs.readFileSync(gap, "utf8");
+  fs.writeFileSync(gap, prose.replace(/\n/g, "\r\n"));
+  const onFile = bytesOf(), mine = im().text;
+  picked = gap;
+  act("im-pick");
+  await until(() => im() && im().src === gap && !im().going);
+  await read();
+  const fromFile = [text(main()), im().text === prose, im().doc.past.length];
+  mark("It goes");
+  mark("Window seat");
+  act("im-text");
+  const back2 = [im().text === mine, im().doc.past.length];
+  act("im-pick");
+  await until(() => im() && im().src === gap && !im().going);
+  await read();
+  check(/from ferry\.txt/.test(fromFile[0]) && fromFile[1] && fromFile[2] === 0 && back2[0] && back2[1] === 0 && Object.keys(im().doc.hand).length === 2 && bytesOf() === onFile,
+    "ip27 a text file stands in the field under its name, each text with its own marks, no step back into another, and the file is not written: "
+      + JSON.stringify([fromFile, back2, im().doc.hand]));
+
+  const aside2 = JSON.parse(JSON.stringify(P.__get("editorsAsideNow()") || [])).find((x) => x.im);
+  const hands = JSON.stringify(im().doc.hand), cut2 = titles();
+  P.__get("imForget")(dir);
+  P.__get("imGiveBack")(aside2);
+  P.paint();
+  act("import");
+  await read();
+  check(JSON.stringify(im().doc.hand) === hands && JSON.stringify(titles()) === JSON.stringify(cut2) && im().texts[""].doc.text === mine,
+    "ip28 a text comes back at the next start with its marks, and the pasted one beside it: " + JSON.stringify([im().doc.hand, titles(), im().texts[""] && im().texts[""].doc.text.length, mine.length]));
+
+  const lane = home.node("#imVl").innerHTML, named = P.__get("(r) => { imHere().open = r; paint(); return document.querySelector('#imVl').innerHTML; }")(im().R.replies.find((r) => /\{NAME\}/.test(Object.values(r.body)[0])).id);
+  check(!/\{NAME\}/.test(lane + named) && /<u>customer(&#39;|')s name<\/u>/.test(named) && im().text.includes("{NAME}"),
+    "ip32 a reply's variable reads as words, underlined, and the field keeps it as pasted: " + (named.match(/booking[^.]*\./) || [""])[0]);
+
+  act("im-text");
+  let many = "";
+  for (let i = 1; i <= 40; i++) many += "Berth " + i + "\nBerth number " + i + " is on the lower deck.\n\n";
+  typeIn(many);
+  await read();
+  P.paint();
+  /* What is not in view is room above and below the rows drawn, forty points a row, five rows for the open one. */
+  const drawn = home.node("#imVl"), rows40 = (drawn.innerHTML.match(/<article/g) || []).length + (parseFloat(drawn.style.paddingTop) + parseFloat(drawn.style.paddingBottom)) / 40 - (/im-r open/.test(drawn.innerHTML) ? 0 : 4);
+  check(im().R.replies.length === 40 && rows40 === 40 && !/Show all: /.test(main() + home.node("#imList").innerHTML), "ip29 the list holds every reply, none behind a press: " + rows40);
+
+  mark("Berth 7");
+  act("im-send");
+  await until(() => !!(St.undo && St.undo.sent) || (im() && im().err));
+  check(!!St.undo && /^Sent to Review:\s39/.test(St.undo.said) && !fs.readdirSync(path.join(work, "etiuda-studio-paste")).some((f) => /\.json$/.test(f) && fs.readFileSync(path.join(work, "etiuda-studio-paste", f), "utf8").includes("Berth 39")),
+    "ip30 a send right after a mark sends the replies as they are marked, and leaves no working file: " + JSON.stringify([(St.undo || {}).said, (im() || {}).err]));
+
+  const run = path.join(SCRATCH, "running.docx");
+  fs.writeFileSync(run, zip([{ name: "word/document.xml", data: '<?xml version="1.0"?><w:document xmlns:w="w"><w:body>'
+    + para("Winter on the coast", 0) + para("Boats leave an hour later.") + para("") + para("Ice on deck is cleared before sailing.") + para("") + para("Blankets are on board.") + "</w:body></w:document>" }]));
+  St.section = "cards"; P.paint();
+  picked = run;
+  act("import");
+  act("im-pick");
+  await until(() => im() && !im().going && !!im().text);
+  await read();
+  check(im().src === run && im().text.split("\n").length === 6 && titles().join() === "Winter on the coast" && Field.view(im().doc).ask,
+    "ip31 a Word file's running text stands in the field, cut at its one heading, and where replies begin is asked: " + JSON.stringify([im().text.split("\n").length, titles()]));
+  act("im-cancel");
+
+  act("import");
+  typeIn("Prom odwołany\nPrzykro nam, prom dzisiaj nie odpłynie z powodu wiatru.\nBilet zachowuje ważność przez cały rok.\n\nZgubiony bagaż\nSzukamy bagażu i odpiszemy jeszcze dzisiaj wieczorem.\n");
+  await read();
+  const named2 = () => (/value="(\w+)" selected/.exec(home.node("#imFoot").innerHTML.split('data-im="lang"')[1] || "") || [])[1];
+  const lacking = () => im().R.replies.filter((r) => r.bare).length;
+  P.paint();
+  const wasNamed = [named2(), lacking(), im().R.primary];
+  mark("Bilet");
+  const nowNamed = [named2(), lacking(), im().R.replies.length];
+  check(wasNamed.join() === "pl,2,en" && nowNamed.join() === "pl,3,3", "ip33 a Polish text in an English catalog is named Polish, and a reply marked this moment is counted as the others are: " + JSON.stringify([wasNamed, nowNamed]));
+  act("im-cancel");
+
+  act("import");
+  typeIn("Late ferry\nThe ferry is late and we are sorry for the delay.\n\nZgubiony bagaż\nSzukamy bagażu i odpiszemy jeszcze dzisiaj wieczorem.\nBilet zachowuje ważność przez cały rok.\n\nChild seat\nA child under two travels on a lap and that is free of charge.\n");
+  await read();
+  mark("Bilet");
+  const tongues = () => im().R.replies.map((r) => Object.keys(r.body).join("+")).join(), chips = () => (text(home.node("#imVl").innerHTML).match(/ Polish /g) || []).length;
+  P.paint();
+  const cutNow = [tongues(), chips()];
+  await read();
+  P.paint();
+  const cutRead = [tongues(), chips()];
+  check(cutNow.join("|") === cutRead.join("|") && cutRead[0] === "en,pl,pl,en" && cutRead[1] === 2,
+    "ip35 a reply cut from a Polish one is Polish at once and after the reading, its chip with it: " + JSON.stringify([cutNow, cutRead]));
+  act("im-cancel");
+
+  picked = path.join(ROOT, "tests", "fixtures", "replies-from-word.docx");
+  act("import");
+  act("im-pick");
+  await read();
+  const sample = text(main()), shown = text(list());
+  check(/9 new replies/.test(sample) && /Text under headings/.test(sample) && /Upper headings/.test(sample)
+    && /Read as one column, as no row fills more than one of them: Text under headings and .{1,8}English/.test(sample)
+    && /Zwrot pieniędzy Polish /.test(shown) && !/Changing a bulb (English|Polish)/.test(shown),
+    "ip34 columns named, those read as one said, the Polish reply marked: " + JSON.stringify([sample.slice(0, 600), shown.slice(0, 700)]));
+  const chosenOf = (h) => ((new RegExp('data-h="' + h + '"[^>]*>(?:(?!</select>).)*? selected>([^<]*)<').exec(main()) || [])[1]);
+  check(chosenOf("Text") === "Text" && chosenOf("English") === "Text (English)",
+    "ip41 the column of two languages names none, a column of one keeps it: " + JSON.stringify([chosenOf("Text"), chosenOf("English")]));
+  act("im-cancel");
+
+  /* ---- a text and its marks are never sent short, nor lost ------------------------------------------------------------- */
+  const quay = "Late ferry\nThe ferry is late and we are sorry.\n\nChild seat\nA child under two travels on a lap.\nIt is free.\n";
+  act("import");
+  typeIn(quay);
+  await read();
+  const sentWas = sends.length;
+  typeIn(quay + "And quiet.");
+  refusePaste = true;
+  act("im-send");
+  await until(() => im() && !im().busy && !im().reading);
+  const stopped = [sends.length - sentWas, !!im() && /disk is full/.test(im().err), JSON.stringify(im() && im().R.replies.map((r) => Object.values(r.body)[0])).includes("And quiet.")];
+  refusePaste = false;
+  check(stopped.join() === "0,true,true", "ip36 a letter typed, the text refused by the disk, and Send: nothing is sent, the reason is said and the letter is in its reply: " + JSON.stringify(stopped));
+  const broken = path.join(SCRATCH, "broken.pdf");
+  fs.writeFileSync(broken, Buffer.from("%PDF-1.4\n\x00\x01\x02"));
+  await read();
+  mark("It is free");
+  picked = broken;
+  act("im-pick");
+  await until(() => im().bad === "broken.pdf" && !im().going);
+  await until(() => im().read === Field.view(im().doc));
+  act("im-send");
+  await until(() => !im() || (!im().busy && !im().reading));
+  check(sends.length - sentWas === 1 && !!St.undo && /^Sent to Review:\s3/.test(St.undo.said), "ip37 a mark, a file that cannot be read, and Send: the three replies on the page go: " + JSON.stringify([sends.length - sentWas, (St.undo || {}).said]));
+
+  St.section = "cards"; P.paint();
+  const pierFile = path.join(SCRATCH, "pier.txt"), boatFile = path.join(SCRATCH, "boat.txt");
+  fs.writeFileSync(pierFile, Buffer.concat([Buffer.from("Pier\nThe pier opens at six"), Buffer.from([0xb9, 0x9c]), Buffer.from(".\nIt closes at nine.\n\nBerth\nThe berth is on the left.\n")]));
+  fs.writeFileSync(boatFile, "Boat\nThe boat leaves at ten.\nIt is on time.\n\nDeck\nThe deck is open.\n");
+  const pick = async (f) => { picked = f; act("im-pick"); await until(() => im() && im().src === f && !im().going); await read(); };
+  act("import");
+  typeIn(quay);
+  await read();
+  mark("It is free");
+  await read();
+  await pick(pierFile);
+  const other = im().doc.tag === "iso-8859-2" ? "windows-1250" : "iso-8859-2";
+  P.ACTS["im-enc"](button({ "data-v": other }));
+  await until(() => im().doc.tag === other);
+  await read();
+  mark("It closes");
+  await read();
+  const markedText = im().text;
+  await pick(boatFile);
+  await pick(pierFile);
+  check(im().text === markedText && Object.keys(im().doc.hand).length === 1 && im().doc.tag === other,
+    "ip38 a file read in another encoding, marked, and opened again after another file has its marks: " + JSON.stringify([im().doc.tag, im().doc.hand]));
+
+  await pick(boatFile);
+  mark("It is on time");
+  await read();
+  await pick(csv);
+  const keep3 = JSON.parse(JSON.stringify(P.__get("editorsAsideNow()") || [])).find((x) => x.im);
+  P.__get("imForget")(dir);
+  P.__get("imGiveBack")(keep3);
+  St.section = "cards"; P.paint();
+  act("import");
+  await read();
+  const backs = [Object.keys(im().doc.hand).length];
+  await pick(pierFile); backs.push(Object.keys(im().doc.hand).length);
+  await pick(boatFile); backs.push(Object.keys(im().doc.hand).length);
+  check(backs.join() === "1,1,1", "ip39 after a restart the pasted text and both marked files have their marks, a table being on show: " + JSON.stringify(backs));
+
+  const CHANGED = /This file has changed, so its marks begin anew\./;
+  const before4 = CHANGED.test(text(main()));
+  await pick(pierFile);
+  fs.writeFileSync(boatFile, "Boat\nThe boat leaves at eleven.\n\nDeck\nThe deck is open.\n");
+  await pick(boatFile);
+  P.paint();
+  const said4 = CHANGED.test(text(main()));
+  await pick(csv);
+  fs.writeFileSync(boatFile, "Boat\nThe boat leaves at noon.\n\nDeck\nThe deck is open.\n");
+  await pick(boatFile);
+  P.paint();
+  check(!before4 && said4 && !CHANGED.test(text(main())) && !Object.keys(im().doc.hand).length,
+    "ip40 a marked file changed on disk says that its marks begin anew, and one never marked says nothing: " + JSON.stringify([before4, said4, CHANGED.test(text(main()))]));
 
   process.stdout.write("\nimport-page  " + asserted + " assertion(s), " + failed + " failure(s)\n");
   if (asserted !== EXPECTED) { process.stderr.write("import-page  expected " + EXPECTED + " assertions, ran " + asserted + "\n"); failed++; }

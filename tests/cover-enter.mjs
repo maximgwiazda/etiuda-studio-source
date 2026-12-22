@@ -222,7 +222,7 @@ function control(box, tag) {
   return c;
 }
 ["do-key-restore", "do-team-new", "cover-close", "pr-lead",
-  "do-member-remove", "do-team-handover", "vr-discard-go"].forEach(watch);
+  "do-member-remove", "do-team-handover"].forEach(watch);
 
 P.S.plan = { dir: "p", next: 2, lint: { errors: 0, warnings: 1, rows: [] }, langs: ["en"] };
 const pubWarn = painted(cover("publish"));
@@ -345,20 +345,19 @@ const roster = { team: { sealed: true, roster: [{ id: "d-1", name: "Reception" }
 const confirmations = [
   ["remove", painted(cover("team", { teamWant: "remove", memberGoing: "d-1", desks: roster })), "do-member-remove"],
   ["handover", painted(cover("team", { teamWant: "handover", desks: roster })), "do-team-handover"],
-  ["discard", painted(cover("vr-discard")), "cover-close"],
 ];
 const fired = [];
 for (const [name, box, act] of confirmations) {
   pressed.length = 0;
-  const r = nowhere(name === "discard" ? "vr-discard" : "team", box);
+  const r = nowhere("team", box);
   if (box.typed || box.act !== act || box.enter || r.act !== "" || r.prevented || pressed.length) {
     fired.push(name + "=" + JSON.stringify({ act: box.act, typed: box.typed, marked: box.enter, pressed: r.act || pressed.join() }));
   }
 }
 check(fired.length === 0,
-  "ce21 Enter on a confirmation with no field presses nothing: Remove, Hand over and Discard"
+  "ce21 Enter on a confirmation with no field presses nothing: Remove and Hand over"
   + " (a desk's export is no confirmation: its switch writes on the press): "
-  + (fired.length ? fired.join(", ") : "the three, none pressed"));
+  + (fired.length ? fired.join(", ") : "the two, none pressed"));
 
 /* RESET STUDIO?: the word typed, its Reset is
    enabled and solid, and still Enter in the field or from nothing presses nothing, as the desk's Reset Etiuda?. */

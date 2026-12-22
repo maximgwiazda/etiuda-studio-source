@@ -15,7 +15,7 @@
 
    A row is drawn when it comes near the pane's view: until then it stands with its height and its marks, and no cells. */
 (window.STUDIO_SCREENS = window.STUDIO_SCREENS || {}).pageTable = function (core) {
-  const { $, CUT_EPS, I, S, T, esc, tickCell } = core;
+  const { $, CUT_EPS, I, S, T, cutSoon, esc, tickCell } = core;
 
   const COLGROUP = '<colgroup><col class="k-tk"><col class="k-tw"><col class="k-t"><col class="k-b"><col class="k-sc"><col class="k-ed"><col class="k-act"></colgroup>';
   /* where a number goes in a chip's words, so the frame binds it to its word as it binds a number */
@@ -277,14 +277,17 @@
     const rg = document.createRange();
     const cut = (e) => { rg.selectNodeContents(e); return rg.getBoundingClientRect().right - e.getBoundingClientRect().right > CUT_EPS; };
     Array.from(table.querySelectorAll(".cf-s .st[data-sh]")).forEach((c) => {
-      c.removeAttribute("data-at");
+      const row = c.closest(".cfx");
+      c.removeAttribute("data-at"); if (row.hasAttribute("data-give")) row.setAttribute("data-give", "0"); /* still named to the cut pass, which takes its fade off */
       if (!cut(c.querySelector(".tx"))) return;
       const forms = c.querySelectorAll(".sh");
       for (let i = 0; i < forms.length; i++) {
         c.setAttribute("data-at", String(i + 1));
         if (!Array.from(forms[i].querySelectorAll(".p")).some(cut)) return;
       }
+      row.setAttribute("data-give", "1"); /* the shortest form has no room either: the count beside it fades instead */
     });
+    if (table.querySelector(".cfx[data-give]")) cutSoon(); /* a resize runs the cut pass before this one */
   }
   let fitWatch = null;
   /** The heading and the chips fitted to the width, now and as it changes. */

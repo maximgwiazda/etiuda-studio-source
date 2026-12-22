@@ -54,7 +54,7 @@ const MAIN_DARK = {
   menu: { width: 230, height: 137, overflowX: "visible", overflowY: "visible", resize: "none", shadow: "rgba(0, 0, 0, 0.28) 0px 18px 48px 0px", radius: "10px" },
   /* MOVED (About in Settings): the plain cover measured is the new language's, 520 by 281.25 (was the About's, 620 by 470.25). */
   dlg: { width: 520, height: 281.25, overflowX: "hidden", overflowY: "hidden", resize: "none", shadow: "rgba(0, 0, 0, 0.28) 0px 18px 48px 0px", radius: "12px" },
-  vrmenu: { width: 280, height: 420, overflowX: "auto", overflowY: "auto", resize: "none", shadow: "rgba(0, 0, 0, 0.28) 0px 18px 48px 0px", radius: "10px" },
+  vrmenu: { width: 330, height: 290, overflowX: "auto", overflowY: "auto", resize: "none", shadow: "rgba(0, 0, 0, 0.28) 0px 18px 48px 0px", radius: "10px" },
   pmpanel: { width: 360, height: 283.75, overflowX: "auto", overflowY: "auto", resize: "none", shadow: "rgba(15, 23, 42, 0.14) 0px 8px 28px 0px", radius: "12px" },
 };
 
@@ -551,19 +551,18 @@ function fieldFails(r, theme, dpr, fails) {
   }
 }
 
-/* BORDERED GROUPS THAT STACK KEEP THE SETTINGS GROUPS' OWN SPACE. A pane that follows a pane (the markup gives some an inline margin of 14), the
+/* BORDERED GROUPS THAT STACK KEEP ONE SPACE, the page's own (--group-gap). A pane that follows a pane (the markup gives some an inline margin of 14), the
    Team page's receives pane and the grid of panes after it (flush), and the panes inside a grid are laid in the page in the shapes the screens
-   use, and each gap between neighbours is read against the bottom margin of a Settings group (.sx-group). One plant: the rule that spaces a
+   use, and each gap between neighbours is read against --group-gap. Settings sets its groups closer, by its own design. One plant: the rule that spaces a
    pane after a pane, given a selector that matches nothing. */
 const GAP_SHAPES = '<div class="pane" style="height:24px"></div><div class="pane" style="height:24px;margin-top:14px"></div>'
   + '<div class="pane team-receives" style="height:24px"></div><div class="cols team-cols"><div class="pane" style="height:24px"></div><div class="pane" style="height:24px"></div></div>'
-  + '<div class="pane fg-top" style="height:24px"></div><div class="fg-grid"><div class="pane" style="height:24px"></div></div>';
+  + '<div class="pane" style="height:24px"></div>';
 async function gapReads(browser, url) {
   const page = await openCatalogPage(browser, url, "dark", 1);
   try {
     return await page.evaluate((html) => {
-      const g = document.createElement("div"); g.className = "sx-group"; g.style.cssText = "position:fixed;left:0;top:0;width:10px;height:10px"; document.body.appendChild(g);
-      const want = parseFloat(getComputedStyle(g).marginBottom); g.remove();
+      const want = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--group-gap"));
       const h = document.createElement("div"); h.className = "pad"; h.style.cssText = "position:fixed;left:20px;top:60px;width:520px;z-index:99"; h.innerHTML = html; document.body.appendChild(h);
       const panes = [...h.querySelectorAll(".pane")].map((e) => { const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, cls: e.className }; });
       const gaps = []; for (let i = 1; i < panes.length; i++) { const a = panes[i - 1], b = panes[i]; if (Math.abs(a.left - b.left) < 4) gaps.push({ gap: Math.round((b.top - a.bottom) * 10) / 10, a: a.cls, b: b.cls }); }
@@ -574,9 +573,9 @@ async function gapReads(browser, url) {
   }
 }
 function gapFails(r, dpr, fails) {
-  if (!(r.want > 0)) { fails.push(`stacked groups (${dpr}x): the Settings group's space was not read`); return; }
-  if (r.gaps.length < 6) fails.push(`stacked groups (${dpr}x): too few neighbours read (${r.gaps.length})`);
-  for (const x of r.gaps) if (x.gap !== r.want) fails.push(`stacked groups (${dpr}x): ${x.gap}px between ${x.a} and ${x.b}, a Settings group keeps ${r.want}px`);
+  if (!(r.want > 0)) { fails.push(`stacked groups (${dpr}x): the page's space was not read`); return; }
+  if (r.gaps.length < 5) fails.push(`stacked groups (${dpr}x): too few neighbours read (${r.gaps.length})`);
+  for (const x of r.gaps) if (x.gap !== r.want) fails.push(`stacked groups (${dpr}x): ${x.gap}px between ${x.a} and ${x.b}, the page keeps ${r.want}px`);
 }
 
 async function runSuiteOnPage(browser, url, dpr) {
@@ -652,6 +651,8 @@ async function runSuiteOnPage(browser, url, dpr) {
     await page.click('a[data-act="section"][data-v="variables"]');
     await page.waitForSelector('#main .reg [data-act="vn-open"][data-id="TIER"]');
     await page.click('#main .reg [data-act="vn-open"][data-id="TIER"]');
+    await page.waitForSelector('#edw-variable [data-act="ve-rule"]');
+    await page.click('#edw-variable [data-act="ve-rule"]');
     await page.waitForSelector('[data-act="vr-fact-menu"]');
     await page.click('[data-act="vr-fact-menu"]');
     await page.waitForSelector(".vr-menu");
@@ -665,7 +666,7 @@ async function runSuiteOnPage(browser, url, dpr) {
       return el.scrollTop;
     });
     if (!(vrScrolled > 0)) fails.push(`.vr-menu (${dpr}x) failed to scroll`);
-    await page.click(".vr-top");
+    await page.click('#edw-variable [data-act="ve-cancel"]');
 
     // 5. .pm-panel (+ Paths dotted backdrop contrast + scroll check at compact height)
     await page.click('a[data-act="section"][data-v="paths"]');
@@ -737,11 +738,13 @@ async function runSuiteOnPage(browser, url, dpr) {
       await lpage.click('a[data-act="section"][data-v="variables"]');
       await lpage.waitForSelector('#main .reg [data-act="vn-open"][data-id="TIER"]');
       await lpage.click('#main .reg [data-act="vn-open"][data-id="TIER"]');
+      await lpage.waitForSelector('#edw-variable [data-act="ve-rule"]');
+      await lpage.click('#edw-variable [data-act="ve-rule"]');
       await lpage.waitForSelector('[data-act="vr-fact-menu"]');
       await lpage.click('[data-act="vr-fact-menu"]');
       await lpage.waitForSelector(".vr-menu");
       await checkLight("vrmenu", ".vr-menu");
-      await lpage.click(".vr-top");
+      await lpage.click('#edw-variable [data-act="ve-cancel"]');
 
       await lpage.click('a[data-act="section"][data-v="paths"]');
       await lpage.waitForSelector('tr[data-act="paths-show"][data-id="c1"]');

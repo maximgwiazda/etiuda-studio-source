@@ -59,7 +59,7 @@ import { refusalOf, noteOf, counted } from "./refusal.mjs";
 import { plainMarkerAmong, replyName, MARKER_THERE } from "./plain-marker.mjs";
 import { writeWhole, renamePatiently } from "./whole-write.cjs";
 import { HOSTILE, readJson, jsonText as json } from "./plain-json.mjs";
-import { DESK_FILE_HEADER } from "./format-fields.mjs";
+import { DESK_FILE_HEADER, RETIRED_MARKS, unmarked } from "./format-fields.mjs";
 /* A DATE IS NEVER A ROW (board 982, src/dated.mjs): a desk dates the agent's own cards, so its file differs from the
    edition by those dates; the diff leaves them out, and so does every comparison below that reads a whole card or tag. */
 import { undated } from "./dated.mjs";
@@ -405,7 +405,7 @@ function openedDeskFile(doc, file, teamKeys, S, inbox) {
 }
 
 /** Fields the queue never offers, and why is at the head of this file. */
-const NEVER = new Set(["id", "rev", "date", "hash", "sig", "modified", "evaluation", "answered"].concat(DESK_FILE_HEADER)); /* plant:flag-answered-never */
+const NEVER = new Set(["id", "rev", "date", "hash", "sig", "modified", "evaluation", "answered"].concat(DESK_FILE_HEADER, RETIRED_MARKS)); /* plant:flag-answered-never */
 
 const clone = v => JSON.parse(JSON.stringify(v === undefined ? null : v));
 
@@ -771,7 +771,7 @@ function proposalChanges(head, proposal, F, opts) {
                from: h.from, to: h.to }));
 
   const pTags = byId(proposal.tags), hTags = byId(head.tags);
-  const pCards = byId(proposal.cards), hCards = byId(head.cards);
+  const pCards = byId(unmarked(proposal.cards)), hCards = byId(head.cards); /* an added reply lands without the retired marks */
 
   d.tags.added.forEach(t => out.push({ scope: "tag", op: "add", id: t.id, kind: t.kind,
                                        path: null, from: undefined, to: pTags.get(t.id) }));

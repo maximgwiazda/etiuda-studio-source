@@ -664,11 +664,14 @@ function importPage(ai, api, uiLang, source) {
   ACTS.import();
   const im = () => P.page.__get("imHere()");
   /* A paste already read into one reply, so the page draws its choices and the model's button with no reading stood in. */
-  const paste = (words) => Object.assign(im(), { text: words, R: { replies: [], out: [], same: [], foreign: [], take: ["en"], shelves: [], columns: [],
+  const Cut = P.page.__get("window.STUDIO_CUTTING");
+  const paste = (words) => Object.assign(im(), { doc: Cut.doc(words), R: { replies: [], out: [], same: [], foreign: [], take: ["en"], shelves: [], columns: [],
     doubled: [], notes: [], sheets: null, encodings: null, changed: {}, primary: "en", unsure: "", matched: 0, byId: false, paste: true, fingerprint: "" } });
   const said = [];
   P.page.__set("sayOnly", (x) => { said.push(x); });
-  const door = () => { P.page.__get("paint")(); return P.page.__get('document.querySelector("#main")').innerHTML; };
+  /* Once the field stands on the page only what is round it is written again: those places are read, the whole page before. */
+  const node = (sel) => P.page.__get("document.querySelector(" + JSON.stringify(sel) + ")").innerHTML;
+  const door = () => { P.page.__get("paint")(); const round = ["#imSay", "#imFoot", "#imAsk", "#imList"].map(node).join(""); return round ? '<textarea id="imText">' + round : node("#main"); };
   return { P, S, asked, said, door, im, paste, ACTS };
 }
 await block(async () => {
@@ -1447,7 +1450,7 @@ async function droppedRun(source) {
     const still = !!S.aiJob["language|c1|pl"];
     await ACTS["ai-send"](btn("language", "c1", "pl"));
     if (still || asked.some((a) => a[0] === "send")) left.push("the reply a translation is asked from: line " + still); }
-  for (const [name, change] of [["the paste box", (im) => { im.text = "Other replies"; }], ["another catalog's import", (im) => { im.key = "E"; }]]) {
+  for (const [name, change] of [["the paste box", (im) => { im.doc.text = "Other replies"; }], ["another catalog's import", (im) => { im.key = "E"; }]]) {
     const { ACTS, asked, door, im, paste } = importPage(SET, {}, "en", source);
     paste("Some replies");
     await ACTS["ai-ask"](btn("import", "", ""));

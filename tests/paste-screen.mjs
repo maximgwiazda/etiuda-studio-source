@@ -109,7 +109,7 @@ async function main(argv) {
 
     await press('[data-act="import"]', 400);
     await settleOn(page, '!!document.querySelector("#main #imText")');
-    await pasteInto(page, "Only one reply\nIt stays one card.", "");
+    await pasteInto(page, "Only one reply\n" + "It stays one card, however long its text is. ".repeat(6).trim(), "");
     await settleOn(page, READY, { bound: 30000 });
     check((await text()).indexOf("This was read as one reply.") >= 0, "2 a paste with nothing to split on says it is one reply");
     await press('#main [data-act="im-to"][data-v="new"]', 600);

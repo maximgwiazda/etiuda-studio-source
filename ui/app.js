@@ -130,7 +130,7 @@
   /** A dated edition ("2026-12-21", "2026-12-21b") as a person reads it: its date as STUDIO_T.D says dates, "21 Dec", the letter dropped;
    *  a name that is not dated stands as it is. */
   const edDay = (stamp) => {
-    const s = String(stamp == null ? "" : stamp).trim(), m = /^(\d{4}-\d{2}-\d{2})([a-z]*)$/.exec(s);
+    const s = String(stamp == null ? "" : stamp).trim(), m = /^(\d{4}-\d{2}-\d{2})[a-z]*(?: \(.*\))?$/.exec(s); /* another computer's of a day used here is known by the day and, in brackets, its number */
     return m ? window.STUDIO_T.D(m[1]) : s;
   };
   const edPlain = (rev, dated) => (hasRev(rev) ? T("rev {REV}", { REV: +rev }) + (dated ? " (" + edDay(dated) + ")" : "") : edDay(dated || ""));
@@ -150,14 +150,14 @@
    * its content box (.is-cut in index.html fades it); a box of lines that runs out is cut at its foot
    * (.cut-b). A NEW BOX THAT CAN BE NARROWER THAN ITS LINE IS NAMED HERE, or it is clipped with no
    * fade: tests/fade-off.mjs holds every one-line overflow:hidden rule in index.html to this list. */
-  const CUT_SEL = ".tab .nm,.tab-list .nm,.rail a .rl,.sbar .sb-dir,.cn-row .tt,.cn-hit .tt,.pm-node .n,.pm-team .tt,.pm-trail .cr,.st-bars .tt,.sm-twin .nd,.st-names .tt,"
+  const CUT_SEL = ".reg .cfx[data-give] .cf-n,.tab .nm,.tab-list .nm,.rail a .rl,.sbar .sb-dir,.cn-row .tt,.cn-hit .tt,.pm-node .n,.pm-team .tt,.pm-trail .cr,.st-bars .tt,.sm-twin .nd,.st-names .tt,"
     + ".band .quiet,.tri-row .grow,.rv-file .nm,.tray-chip .nm,.tray-li .nm,"
     + ".pwc-labels>span,.pw-path,.pwd-team,.pwd-lead,.pwd-via,.stk-dt," /* plant:stk-cut */
     + "#main .projects .desk .wt-f,#main .projects .wt-in,#main .projects .pn,#main .projects .lib-pane .lib-sub,.sx-val,#main .projects .lib-pane th,#main .projects .lib-pane td,.edw-name,.edp-says,"
     + ".ov .cvh b,.ov .tr .tn,.ov .dk .dn,.ov .cp>span,"
     + ".pd-box,"
     + ".cchip>span,.ofoot>.n," /* the Team page: a catalog chip's name, an opened row's address. A person's name wraps whole */
-    + ".im-t,.im-r:not(.open) .im-tb,.im-cat,.im-col small,.im-ob,"
+    + ".im-t,.im-r:not(.open) .im-tb,.im-out .im-tb,.im-cat,.im-col small,.im-ob,.tf-q .seg [data-v=lines],"
     + ".reg .cat-n,.reg .vn-code,.reg .st .tx,.reg .st .sh .p,.reg td.cf,#ogTitle .og-tt"; /* Replies and Categories: a name, a chip's words, a cell; the Administration page's heading, beside its licence control */
   const CUT_FOOT = ".pm-node .tt,.ov .cv.open .cvn b,.ov .cv.team .cvn b,.rvw-w";
   const CUT_EPS = 0.01;
@@ -2319,15 +2319,13 @@
 
   /* ---- ADVANCED, AS DENSE AS THE DESK'S (the card window's sheet) ---------------------------------------------------------------
    *
-   * Three rows, no heads: the reply's shape and its sentence on one line; the two intent ticks side by side, {INT} the desk's green
-   * Linked tag, the engine's own markup; and the language pin as the desk builds it, a tick and then a segment of the catalog's own
-   * languages, greyed while the tick is off. A catalog of one language has no pin. The card's own forms of the customer's name are
-   * retired: their stored fields stay in the format, and nothing here writes them. */
-  /** A reply's shape, marks and pin, in a line (Review). */
+   * Two rows, no heads: the reply's shape and its sentence on one line; and the language pin as the desk builds it, a tick and then a
+   * segment of the catalog's own languages, greyed while the tick is off. A catalog of one language has no pin. The card's own
+   * forms of the customer's name are retired: their stored fields stay in the format, and nothing here writes them. */
+  /** A reply's shape and pin, in a line (Review). */
   function advWords(c) {
     const sh = c && c.bodyShape && c.bodyShape !== "plain" ? rpShapes().find((x) => x[0] === c.bodyShape) : null, pin = pinOf(c);
-    return [sh ? sh[1].toLowerCase() : "", c && c.allIntents ? T("every scenario") : "", c && c.intentTop ? T("top") : "",
-      pin ? T("{L} only", { L: langCode(pin) }) : ""].filter(Boolean).join(" · ") || T("nothing set");
+    return [sh ? sh[1].toLowerCase() : "", pin ? T("{L} only", { L: langCode(pin) }) : ""].filter(Boolean).join(" · ") || T("nothing set");
   }
   /** The language a card is pinned to, where the catalog still declares it; else "". */
   const pinOf = (c) => (c && langs().length > 1 && langs().indexOf(c.lockLang) >= 0 ? c.lockLang : "");
@@ -4322,7 +4320,7 @@
   function cv2Ready() {
     if (CV2 || cv2Asked) return CV2;
     cv2Asked = true;
-    Promise.resolve().then(cv2Module).then((m) => { CV2 = m; if (S.screen === "project" && ((S.sel && S.section === "cards") || stkShown())) paintMain(); })
+    Promise.resolve().then(cv2Module).then((m) => { CV2 = m; veSeeAll(); if (S.screen === "project" && ((S.sel && S.section === "cards") || stkShown())) paintMain(); })
       .catch(() => {});
     return null;
   }
@@ -4336,6 +4334,7 @@
       import("../engine/pinned/src/modules/card-model.js")])
       .then(([I, G, M]) => {
         TXT = { fill: I.fill, greetTableOf: G.greetTableOf, cardLang: M.cardLang };
+        veSeeAll();
         if (S.screen === "project" && ((S.sel && S.section === "cards") || stkShown())) paintMain();
       }).catch(() => {});
     return null;
@@ -4512,11 +4511,11 @@
     const ids = alts ? [at] : boxesOf(c); /* plant:cwd-each */
     const Lp = set ? set.X.cardLang(set.m, set.ctx.langs, l) : l; /* plant:cwd-lock */
     const reply = (i) => {
-      const said = deskSay(boxText(c, Lp, i), Lp, set).trim();
+      const said = seeHtml(boxText(c, Lp, i), Lp, set, seeMark);
       const lab = i == null || !r || !r.blocks[i] ? "" : (r.blocks[i].label || {})[Lp] || "";
       const k = [i == null || alts ? "" : "<b>" + (i + 1) + "</b>", esc(lab), Lp !== l ? esc(langCode(Lp)) : ""].filter(Boolean).join(" \u00b7 ");
       return '<div class="pv-row">' + (k ? '<span class="pv-k">' + k + "</span>" : "")
-        + (said ? '<div class="pv-say" data-say="' + esc(Lp) + '">' + esc(said) + "</div>"
+        + (said ? '<div class="pv-say" data-say="' + esc(Lp) + '">' + said + "</div>"
           : '<p class="pv-none">' + esc(T("The reply shows here as it is written.")) + "</p>") + "</div>";
     };
     const who = T("As {NAME} sees it", { NAME: t.name });
@@ -5241,7 +5240,7 @@
    * window's acts asked to save (patch), kept for the verbs whose patch is not a field of the reply (a shaped reply's blocks). Every
    * field of CE_FIELDS the window changed is written at Save and no other; a field another writer changed meanwhile is taken into the
    * window where the window left it alone (ceRebase), and Save asks which to keep where both changed it (ceClash). */
-  const CE_FIELDS = ["title", "body", "note", "shelf", "k", "requests", "next", "commits", "allIntents", "intentTop", "lockLang", "bodyShape"];
+  const CE_FIELDS = ["title", "body", "note", "shelf", "k", "requests", "next", "commits", "lockLang", "bodyShape"];
   const CE_MAPS = ["title", "body", "note"];
   const ceCopy = (c) => JSON.parse(JSON.stringify(c));
   const ceSnap = (c) => { const o = {}; CE_FIELDS.forEach((f) => { if (c[f] !== undefined) o[f] = JSON.parse(JSON.stringify(c[f])); }); return o; };
@@ -5324,6 +5323,23 @@
     if (blocks.length === file.length && blocks.every((x, i) => same(x, file[i]))) delete h.patch.replies;
     else { h.patch.replies = { shape: held.shape, blocks }; h.merged = true; } /* plant:es-merged-said */
     return true;
+  }
+  /** A window's own Save written: what it sent is its base from here, before any rebase, so words typed or put back while it wrote are the
+   *  window's and never read as left alone. Its tab may be away. */
+  function ceSent(job, now) {
+    [S.eds].concat(S.tabs.map((t) => t.place && t.place.eds)).forEach((e) => {
+      if (!e || e.dir !== job.dir) return;
+      Object.values(e.win).filter((w) => w && w.kind === "card" && w.id === job.id && w.hold).forEach((w) => {
+        const h = w.hold, take = (f) => { if (now[f] === undefined) delete h.base[f]; else h.base[f] = ceCopy({ v: now[f] }).v; };
+        CE_FIELDS.forEach((f) => {
+          const v = job.patch[f];
+          if (CE_MAPS.indexOf(f) >= 0) { if (v) h.base[f] = Object.assign({}, h.base[f], ceCopy(Object.fromEntries(Object.keys(v).map((l) => [l, text(now[f], l)])))); }
+          else if (f in job.patch) take(f);
+        });
+        /* blocks held now were typed since; with none, the rebase takes the file's text */
+        if (job.patch.replies && h.patch.replies) ["body", "bodyShape"].forEach((f) => { take(f); if (now[f] !== undefined) h.card[f] = ceCopy({ v: now[f] }).v; });
+      });
+    });
   }
   /** Another writer's change taken into a window, field by field: where the window left a field alone it takes the file's, base and
    *  copy; where the window changed it, the window's stays and its base does not move, so Save sees both changes (ceClash). The
@@ -5498,7 +5514,7 @@
     n.wayIn = w.wayIn;
     const el = edEl(key), at = document.activeElement;
     n.land = !!(el && el.contains && at && el.contains(at)); /* the next draw puts the caret back, or leaves no field with it */
-    if (n.land && typeof at.selectionStart !== "number") n.caret = null; /* a press was last, not a field: no field takes the caret */
+    if (n.land && !edCaretOf(at)) n.caret = null; /* a press was last, not a field: no field takes the caret */
     e.win[key] = n;
     edRekey(n);
     ncMark(n, key);
@@ -5536,7 +5552,7 @@
   }
   /** Which section each of the window's changes is in, for the panel's marks. */
   const CE_SEC_OF_FIELD = { title: "content", body: "content", note: "content", commits: "content", dismiss: "content", shelf: "cat",
-    requests: "scn", next: "next", k: "keys", lockLang: "layout", bodyShape: "layout", allIntents: "scn", intentTop: "scn" };
+    requests: "scn", next: "next", k: "keys", lockLang: "layout", bodyShape: "layout" };
   function ceDirtySecs(w) {
     const out = {};
     ceChanges(w).forEach((x) => {
@@ -5687,6 +5703,130 @@
     const k = edKeyOfWin(edsHere(), w);
     if (k) { S.sel = c.id; edDrawn[k] = null; }
     edBind();
+  }
+  /** What a new reply's window took after `sent` went to Create, over what the second write was refused: ceBecome's `unsaved`, null for
+   *  nothing. `ls` are its catalog's languages, whose tab may be away by now. */
+  function ceTypedSince(w, sent, ls, c, refused) {
+    const out = ceCopy(refused || {}), s = w.staged || {}, body = {}, id = (x, i) => (i ? x + "_" + ls[i] : x);
+    const moved = (k) => String(s[k] || "") !== String(sent[k] || "");
+    ls.forEach((l, i) => {
+      if (moved(id("newCard", i))) out.title = Object.assign({}, out.title, { [l]: s[id("newCard", i)] });
+      if (moved(id("newCardBody", i))) body[l] = s[id("newCardBody", i)];
+    });
+    if (s.newCardCat && moved("newCardCat") && s.newCardCat !== c.shelf) out.shelf = s.newCardCat;
+    const shape = ncShape(w), was = c.bodyShape || "plain", R = cv2Ready();
+    if (shape === "plain" && was === "plain") { if (Object.keys(body).length) out.body = Object.assign({}, out.body, body); }
+    else if (R && (shape !== was || Object.keys(body).length)) {
+      const blocks = (out.replies || {}).blocks || rpParse(R, c);
+      Object.assign(blocks[0].text, out.body, body);
+      out.replies = { shape, blocks }; out.bodyShape = shape;
+      if (shape === "plain") out.body = Object.assign({}, blocks[0].text); else delete out.body;
+    }
+    return Object.keys(out).length ? out : null;
+  }
+  /** The hand's place in a new reply's window as a place in the saved reply's, or null where no field of it has the hand. */
+  function ceHandAsSaved(w, shape) {
+    const el = edEl(edKeyOfWin(edsHere(), w)), f = document.activeElement, at = el && el.contains && f && el.contains(f) ? edCaretOf(f) : null;
+    const m = at ? /^(newCard|newCardBody)(?:_([a-z]+))?$/.exec(String(f.id || "").replace(/-w\d+$/, "")) : null;
+    return m ? { sel: (m[1] === "newCard" ? '[data-f="title"]' : shape ? '[data-rp="0"]' : '[data-f="body"]') + '[data-l="' + (m[2] || langs()[0] || "en") + '"]', start: at[0], end: at[1] } : null;
+  }
+  /** Create in a new reply's window: the reply made, the other languages written onto it, the window then the reply's own. */
+  async function ceCreate(w) {
+    const sfx = ncSfx(w);
+    const pick = $("#newCardCat" + sfx);
+    const first = $("#newCardCatName" + sfx);
+    /* the tab drawn answers from its field, another language from what was staged as it was typed */
+    const at = (base, l) => {
+      const f = ncLang(w) === l ? $("#" + ncId(base, l) + sfx) : null;
+      return f && typeof f.value === "string" ? f.value : String((w.staged || {})[ncId(base, l)] || "");
+    };
+    const ls = langs().slice(), own = ls[0] || "en";
+    const name = at("newCard", own).trim();
+    /* ONE REPLY IS ASKED FOR AS IT ALWAYS WAS, four values and no shape; Steps or Alternatives is the fifth (E2). */
+    const shape = ncShape(w) === "plain" ? "" : ncShape(w);
+    const dir = S.open.dir;   /* the project this window was opened in: every verb below is for it, and the page takes the answers only while it is on screen */
+    /* AN EMPTY TITLE IS REFUSED BY src/studio.mjs IN ITS OWN WORDS (polish 02, fault 18), asked before a first category is
+       made, so the refusal leaves nothing behind it; the press used to return without a word. */
+    if (!name) {
+      const r = await API.addCard(dir, pick ? pick.value : "", "", "");
+      if (!onDir(dir)) { edSettle(w, errOf(r)); return; }
+      /* The refusal is the window's own, as an intent's and a category's are: not the page's, so no other window draws it. */
+      w.miss = true; w.missErr = errOf(r); w.sec = "content"; w.lang = own; /* plant:nc-miss */
+      edDraw(edKeyOfWin(edsHere(), w), true);
+      const f = $("#newCard" + sfx); if (f) f.focus();
+      return;
+    }
+    const text = at("newCardBody", own);
+    const more = {};
+    langs().slice(1).forEach((l) => ["title", "body"].forEach((f) => {
+      const v = at(f === "title" ? "newCard" : "newCardBody", l);
+      if (v.trim()) (more[f] = more[f] || {})[l] = v;
+    }));
+    /* a scenario deleted since the window opened is left out, or the reply could never be made */
+    const scen = (w.staged.newCardScen || []).filter((id) => intents().some((t) => t.id === id));
+    if (w.carry) {
+      const rest = ceCopy(w.carry);
+      if (rest.requests) rest.requests = scen.concat(rest.requests.filter((id) => scen.indexOf(id) < 0 && intents().some((t) => t.id === id)));
+      if (rest.next) rest.next = rest.next.filter((id) => cards().some((c) => c.id === id));
+      if (rest.replies && shape) {
+        const first = rest.replies.blocks[0] || { label: {}, text: {} };
+        first.text = Object.assign({}, first.text, more.body, { [own]: text });
+        rest.replies = { shape, blocks: [first].concat(rest.replies.blocks.slice(1)) };
+        delete more.body;
+      } else delete rest.replies;
+      Object.assign(more, rest);
+    }
+    /* everything this Create sends is read here, before the first write: what is typed from now on is not in it */
+    ls.forEach((l) => ["newCard", "newCardBody"].forEach((x) => ceStage(w, ncId(x, l), at(x, l))));
+    const sent = ceCopy(w.staged);
+    let shelf = pick ? pick.value : "";
+    if (first) {
+      if (!first.value.trim()) {
+        w.catMiss = true; w.sec = "cat";
+        edDraw(edKeyOfWin(edsHere(), w), true);
+        const f = $("#newCardCatName" + sfx); if (f) f.focus();
+        return;
+      }
+      const box = {}; box[langs()[0] || "en"] = first.value.trim();
+      const made = await API.addTag(dir, "shelf", box);
+      if (!made || made.error) {
+        if (onDir(dir)) { S.err = errOf(made); edDraw(edKeyOfWin(edsHere(), w), true); } else edSettle(w, errOf(made));
+        return;
+      }
+      if (onDir(dir)) tookTags(made);
+      shelf = made.tag.id;
+    }
+    let r = await (scen.length ? API.addCard(dir, shelf, name, text, shape, { requests: scen }) : shape ? API.addCard(dir, shelf, name, text, shape) : API.addCard(dir, shelf, name, text));
+    /* The other languages are written onto the card just made; where that is refused they stay typed in its window. */
+    let unsaved = null, left = null;
+    if (r && !r.error && Object.keys(more).length) {
+      const put = await API.saveCard(dir, r.card.id, more); /* plant:nc-langs */
+      if (put && !put.error) r = put; else { unsaved = more; left = errOf(put); }
+    }
+    const failed = !r || !!r.error;
+    if (!failed && !CV2 && (shape || ncShape(w) !== "plain")) {
+      try { CV2 = await cv2Module(); } catch (_) {}
+    }
+    if (!failed) unsaved = ceTypedSince(w, sent, ls, r.card, unsaved);
+    if (!onDir(dir)) {   /* as deskAsk */
+      if (unsaved) ceBecome(w, r.card, unsaved);
+      if (failed || left || !unsaved) edSettle(w, failed ? errOf(r) : left);
+      edKept.soon();
+      return;
+    }
+    if (failed) { S.err = errOf(r); edDraw(edKeyOfWin(edsHere(), w), true); return; }
+    S.err = left;
+    S.aiShow = null;
+    tookCard(r);
+    const hand = ceHandAsSaved(w, shape);
+    ceBecome(w, r.card, unsaved); /* plant:ckw-create */
+    if (hand) Object.assign(w, { caret: hand, land: true });   /* a hand in a field stays in it */
+    paint();
+    edKept.soon();
+    /* A card made as Steps or Alternatives opens with its second reply added and focused, so the lead types it at once
+       (ux triage, Studio 10); One reply stays one. */
+    if (shape) ACTS["rp-add"](null, false, r.card.id);   /* the card made, not whatever a paint left in S.sel */
+    if (shape && hand && unsaved) { w.caret = hand; edFocus(edKeyOfWin(edsHere(), w)); }   /* who typed on goes on where they were */
   }
   /** The save line and the head's title of a card window said in place while typing, never redrawing a field under the hand. */
   function ceSaidInPlace(k, w) {
@@ -6224,8 +6364,8 @@
     if (!S.undo || S.undo.dir !== here || (here === "" && !S.undo.im) || (S.undo.review && stkShown())) { /* plant:stk-no-line */
       bar.hidden = true; bar.innerHTML = ""; return;
     }
-    const said = S.undo.bulk || S.undo.vars || S.undo.eds ? S.undo.said : T("Deleted the reply “{TITLE}”.", { TITLE: S.undo.title });
-    bar.innerHTML = (S.undo.bulk || S.undo.vars || S.undo.eds ? I("undo") : I("delete"))
+    const said = S.undo.bulk || S.undo.eds ? S.undo.said : T("Deleted the reply “{TITLE}”.", { TITLE: S.undo.title });
+    bar.innerHTML = (S.undo.bulk || S.undo.eds ? I("undo") : I("delete"))
       + "<span>" + esc(said) + "</span>"
       + (S.undo.undone ? "" : '<button class="btn sm" data-act="card-undo">' + esc(T("Undo")) + "</button>")
       + keySpan;
@@ -6365,7 +6505,7 @@
    *  and paints nothing, so after Escape the list stays as it was until the next save or paint. */
   function regFresh() {
     /* the other pages of the table are brought level by their own paint, which keeps what is drawn */
-    if (S.screen === "project" && (S.section === "intents" || (S.section === "variables" && !vrOpened())) && $("#main .reg")) { paintMain(); return; }
+    if (S.screen === "project" && (S.section === "intents" || S.section === "variables") && $("#main .reg")) { paintMain(); return; }
     const table = S.screen === "project" && S.section === "cards" && !S.find ? $("#main .reg") : null;
     const head = table && grid && grid.table === table ? $("#main .rc-head") : null;
     if (!head || document.querySelector("#main .reg [data-naming]")) return;
@@ -7523,7 +7663,7 @@
   function tagWinRebaseAll() {
     const e = edsHere();
     if (!e) return;
-    Object.keys(e.win).filter((k) => edKindOf(k) !== "card").forEach((k) => { if (tagWinRebase(e.win[k])) edDrawn[k] = null; }); /* plant:edh-rebase-draw */
+    Object.keys(e.win).filter((k) => edKindOf(k) !== "card").forEach((k) => { if (edDesc(k).rebase(e.win[k])) edDrawn[k] = null; }); /* plant:edh-rebase-draw */
   }
   /** The fields a scenario's or category's window changed that another writer changed too, since the window took the entry. */
   function tagWinClash(w) {
@@ -7539,6 +7679,8 @@
     ? T("This reply changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there.")
     : kind === "scenario"
     ? T("This scenario changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there.")
+    : kind === "variable"
+    ? T("This variable changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there.")
     : T("This category changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there."));
   const edNoteHtml = (kind, on) => (on ? '<div class="hint edw-note" role="status">' + I("info") + "<span>" + esc(edNoteText(kind)) + "</span></div>" : ""); /* plant:es-note-line */
   /** Save for a scenario's or category's window: only what it changed, what is written here kept where another writer changed it too.
@@ -7915,9 +8057,14 @@
     const w = S.tagWin;
     if (!w || w.id || !S.open) return;
     const dir = S.open.dir, req = w.kind === "request", k0 = edKeyOfWin(edsHere(), w);
-    if (k0 && tagWinRefused(k0, w)) return;
+    if (edBusy.has(w) || (k0 && tagWinRefused(k0, w))) return;
+    edBusy.add(w);
+    try { await tagWinMake(w, dir, req); } finally { edBusy.delete(w); }
+  }
+  async function tagWinMake(w, dir, req) {
+    const sent = ceCopy(w.staged);   /* what is typed from here on is not in this Create */
     const given = (m) => Object.keys(m || {}).reduce((o, l) => { if (String(m[l] || "").trim()) o[l] = String(m[l]).trim(); return o; }, {});
-    const r = await API.addTag(dir, w.kind, given(w.staged.text), req ? given(w.staged.topic) : null);
+    const r = await API.addTag(dir, w.kind, given(sent.text), req ? given(sent.topic) : null);
     /* An answer that lands after its tab went away is that tab's window's own (edSettle), as a cover's was (settleCover); a name that
        was made is made whole there first, the rest written by the second save before the window ends. */
     if (!r || r.error) {
@@ -7929,9 +8076,9 @@
       return;
     }
     let done = r, refused = null;
-    const patch = {}, linked = req ? w.staged.linked || [] : [];
-    if (req) { const tp = given(w.staged.topic), ac = given(w.staged.action); if (Object.keys(tp).length) patch.topic = tp; if (Object.keys(ac).length) patch.action = ac; }
-    else { if (w.staged.icon) patch.icon = w.staged.icon; if (w.staged.hue != null) patch.hue = w.staged.hue; if (w.staged.supporting) patch.supporting = true; }
+    const patch = {}, linked = req ? sent.linked || [] : [];
+    if (req) { const tp = given(sent.topic), ac = given(sent.action); if (Object.keys(tp).length) patch.topic = tp; if (Object.keys(ac).length) patch.action = ac; }
+    else { if (sent.icon) patch.icon = sent.icon; if (sent.hue != null) patch.hue = sent.hue; if (sent.supporting) patch.supporting = true; }
     if (Object.keys(patch).length) { /* plant:edh-create-away */
       const r2 = await API.saveTag(dir, r.tag.id, patch); /* plant:twb-create-rest */
       if (!r2 || r2.error) refused = errOf(r2); else done = r2;
@@ -7942,7 +8089,11 @@
       const r3 = await linkWrite(dir, r.tag.id, linked, []);
       if (!r3 || r3.error) refused = refused || errOf(r3);
     }
-    if (!refused) { if (onDir(dir)) tagWinClose(w); else edSettle(w, null); return; }
+    if (!refused) {
+      const here = onDir(dir), ended = edCreated(w, r.tag.id, sent, here);
+      if (here) { S.err = null; paint(); if (ended) edFocusHand(); }
+      return;
+    }
     /* The name is made and something after it was refused: the window goes on as that entry's own, saying why, the rest unsaved. */
     w.id = r.tag.id; w.base = tagSnapOf((done.tags || []).find((t) => t.id === w.id) || r.tag);
     edRekey(w);
@@ -7998,7 +8149,7 @@
         || !!w.staged.icon || w.staged.hue != null || !!w.staged.supporting || !!(w.staged.linked || []).length)),
     saved: (w) => tags().some((t) => t.id === w.id),
     entry: (id) => tags().find((t) => t.id === id) || null,
-    rebase: (w) => { if (w.staged && w.base) tagWinRebase(w); },
+    rebase: (w) => !!w.staged && !!w.base && tagWinRebase(w),
     entering: () => {},
     bind: (w) => { S.tagWin = w; },
     leave: (w) => { if (S.tagWin === w) S.tagWin = null; },
@@ -8059,6 +8210,37 @@
     category: tagKindOf("shelf", { newWord: () => T("New category"),
       goneSaid: () => T("This category has been deleted. Create adds it as a new one."),
       gone: (name) => T("“{TITLE}” was deleted elsewhere, so its editor was closed. ##category", { TITLE: name }) }),
+    variable: {
+      of: "variable",
+      first: () => "words",
+      caretAsNew: (at) => at,
+      asNew: (w, caret) => ({ kind: "variable", id: null, lang: w.lang, ri: w.ri, staged: Object.assign(ceCopy(w.staged), { hours: null }), gone: true, caret }),
+      goneSaid: () => T("This variable has been deleted. Create adds it as a new one."),
+      staged: (w) => veStaged(w), /* plant:ve-staged */
+      saved: (w) => veThere(w),
+      entry: (id) => { const u = vnUses().of(id); return [vrCat(id), vrVars().hours || null, u.cards.map((c) => [c.id, titleShown(c)]), u.vars, u.scenarios.map((t) => t.id), u.facts]; },
+      rebase: (w) => veRebase(w),
+      entering: () => {},
+      bind: () => {},
+      leave: (w) => { if (veMenuOf(w)) veMenu = null; },
+      html: (key, w) => veHtml(key, w),
+      title: (w) => veTitle(w),
+      newWord: () => T("New variable"),
+      onScreen: "variables",
+      focusHeld: () => null,
+      typedIn: () => ({}),   /* every key is in the window's own copy, which the redraw is made from */
+      drawn: () => {},
+      redrawsOnChange: true,
+      said: () => {},
+      gone: (key, w) => tagWinGone(key, w, { gone: (name) => T("“{TITLE}” was deleted elsewhere, so its editor was closed. ##variable", { TITLE: name }) }, veTitle(w)),
+      tabAct: "ve-tab",
+      ownEscape: () => !!veMenu,
+      step: (key, w, d) => veStep(key, w, d),
+      says: (w) => veSays(w),
+      dirtySecs: (w) => veDirtySecs(w),
+      status: (w) => veStatus(w),
+      shown: (w, sec) => { if (sec !== "where") w.kept = false; },
+    },
   };
   const ED_KINDS = Object.keys(ED_KIND);
   /** The kind of editor a window state belongs to. */
@@ -8072,8 +8254,8 @@
   const edMade = new Set(ED_KINDS);
   /* Where the windows last stood and how each was drawn, for the legs and for the next paint. */
   let edLast = { mode: "", items: [] }, edDrawn = {}, edDeskFocus = null;
-  /* WHAT HAS CHANGED SINCE THE LAST PUBLISHED EDITION (src/studio.mjs changedSince, the read door): the ids of the intents and the
-     categories that differ, for the head's Changed mark on a saved entry's window and the button's count of the minimised ones.
+  /* WHAT HAS CHANGED SINCE THE LAST PUBLISHED EDITION (src/studio.mjs changedSince, the read door): the ids of the intents, the
+     categories, the cards and the variables that differ, for the head's Changed mark on a saved entry's window and the button's count of the minimised ones.
      Asked again when the draft's tags, or the catalog's rev, differ from the last ask. */
   let edChanged = { dir: "", stamp: "", ids: new Set(), asking: false };
   /** The id of the catalog open, "" where none is. */
@@ -8229,9 +8411,19 @@
   }
   /** A window's record follows its entry once a new one is made (a Create whose second write was refused). */
   function edRekey(w) {
-    const e = [edsHere()].concat(S.tabs.map((t) => t.place && t.place.eds)).find((x) => x && edKeyOfWin(x, w)); /* a tab not on screen too */
-    const rec = e ? edRec(e, edKeyOfWin(e, w)) : null;
-    if (rec) rec.id = w.id || "new";
+    [edsHere()].concat(S.tabs.map((t) => t.place && t.place.eds)).forEach((e) => { const rec = edRec(e, edKeyOfWin(e, w)); if (rec) rec.id = w.id || "new"; });
+  }
+  /** A new entry's Create answered: its window ends, or, where it no longer holds what was `sent`, goes on as entry `id`'s own with the rest
+   *  unsaved, its tab in front (`here`) or not. True where it ended. */
+  function edCreated(w, id, sent, here) {
+    const k = here ? edKeyOfWin(edsHere(), w) : null;
+    if (!edStaged(Object.assign({}, w, { id, base: sent }))) { if (k) edCloseWin(k, false); else if (!here) edSettle(w, null); return true; }
+    Object.assign(w, { id, base: sent });
+    ["gone", "lost"].forEach((f) => { delete w[f]; });
+    edRekey(w);
+    if (k) { edDrawn[k] = null; edBind(); }
+    edKept.soon();
+    return false;
   }
   /** The window that was in hand before anything opened: where the keyboard goes back when the desk comes to the front. */
   function edKeepDeskFocus() {
@@ -8258,6 +8450,8 @@
     let key = edKeyOfWin(e, w) || edKeyOf(kind, w.id), busy = false;
     /* typing from a deleted entry stands in a new window of its own beside another's */
     if (key && !w.id && e.win[key] !== w && edStaged(w) && edStaged(e.win[key]) && (w.gone || e.win[key].gone)) key = null;
+    /* so does a new variable for a name nothing fills, beside one for another name */
+    if (key && !w.id && (e.win[key].lost || "") !== (w.lost || "")) key = null;
     if (!key) {
       key = edSlot(kind);
       e.win[key] = w;
@@ -8323,7 +8517,6 @@
   }
   /** Every editor holding changes, in every tab, closed with nothing kept: what the close's question said would be lost. */
   function edDropUnsaved() {
-    vrsHeld().forEach((v) => Object.assign(v, { name: null, fresh: null, typedName: null, typing: null }));
     const here = edsHere(), all = [here].concat(S.tabs.map((t) => t.place && t.place.eds)).filter((e, i, a) => e && a.indexOf(e) === i);
     all.forEach((e) => e.st.wins.filter((r) => edStaged(e.win[r.key])).map((r) => r.key).forEach((k) => {
       if (e === here) { edCloseWin(k, false); return; }
@@ -8343,7 +8536,6 @@
     }
     const held = edHeldIn(dir);
     if (held.length) return edShowHeld(dir, held[0], how === "close").then(() => false); /* plant:es-whole-held */
-    if (vrsHeld(dir).length) return vrShowHeld(dir, how === "close").then(() => false); /* plant:es-vars-held */
     return true;
   }
   /** Every unsaved editor, and every new variable begun, with what it holds, as one text: an answer covers them as they stood when it was
@@ -8373,16 +8565,15 @@
       const d = ED_KIND[r.kind];
       out.push({ key: r.key, w, title: d.title(w) || d.newWord() });
     }));
-    vrsHeld().forEach((v) => out.push({ key: "", v, title: String(v.typedName || v.fresh.name || v.fresh.about || "").trim() || T("New variable") }));
     return out;
   }
   let resetHeld = false;
   /** RESET DEFAULTS: what waits is sent, the shell resets, and only then do the open catalogs leave the page with what their editors held. */
   async function resetDefaultsGo() {
-    clearTimeout(timer); clearTimeout(factsTimer); clearTimeout(tagTimer); clearTimeout(projTimer); clearTimeout(varsTimer);
-    const cards = await flush(), facts = await flushFacts(), vars = await flushVars();
+    clearTimeout(timer); clearTimeout(factsTimer); clearTimeout(tagTimer); clearTimeout(projTimer);
+    const cards = await flush(), facts = await flushFacts();
     const named = await flushTag(), project = await flushProject();
-    if (!(cards && facts && vars && named && project)) {
+    if (!(cards && facts && named && project)) {
       paintMain(); paintStatus();
       return;
     }
@@ -8404,7 +8595,7 @@
     edDropUnsaved();
     S.open = null;
     S.tabs = [];
-    S.vr = vrPage(); S.aiSituation = "";
+    S.aiSituation = "";
     S.prefs = Object.assign({}, PREF_DEFAULTS, r.prefs || {});
     applyAnimations(S.prefs.animations);
     applyDensity(S.prefs.density);
@@ -8513,7 +8704,7 @@
   }
   /** The windows an Undo kept, each opened again over the entry it brought back; false where there is none. */
   function edHeldBack(held) {
-    const back = (held || []).filter((w) => ED_KIND[edKindFor(w)].saved(w));
+    const back = (held || []).filter((w) => !w.id || ED_KIND[edKindFor(w)].saved(w));
     back.forEach((w) => { delete w.deleting; edOpenTag(w); });
     return back.length > 0;
   }
@@ -8547,17 +8738,30 @@
       }
       if (w.staged) w.staged = swap(w.staged, w, ["staged"]);
       if (w.carry && w.carry.replies) w.carry.replies = swap(w.carry.replies, w, ["carry", "replies"]);   /* a gone reply's other blocks */
-      if (w.base) w.base = swap(w.base, w, ["base"]);   /* a scenario's or a category's window */
+      if (w.base) w.base = swap(w.base, w, ["base"]);   /* a scenario's, a category's or a variable's window */
+      if (w.kind === "variable") {
+        /* the variable's own window goes with its name, which is its key; a name typed in it and not saved stays typed */
+        const put = (at, v) => { const o = at.length > 1 ? w[at[0]] : w, f = at[at.length - 1]; if (!o || o[f] === v) return; log.push({ w, at, was: o[f], now: v }); o[f] = v; };
+        if (w.id === from) {
+          if (w.staged.name === from || w.staged.name === to) { w.staged.name = from; put(["staged", "name"], to); }
+          put(["base", "name"], to); put(["id"], to);
+        }
+        if (w.lost === from) put(["lost"], "");
+      }
       edDrawn[k] = null;
     });
+    edRekeyVars(e);
     return log;
   }
+  /** The stack's records follow the names their variables' windows hold. */
+  const edRekeyVars = (e) => { if (e) e.st.wins.forEach((r) => { const w = e.win[r.key]; if (w && w.kind === "variable") r.id = w.id || "new"; }); };
   /** What edRenameHeld changed put back, text by text, where it still reads as it was left: the name put in may stand elsewhere rightly. */
   function edRenameBack(log) {
     log.forEach((x) => {
       const o = x.at.slice(0, -1).reduce((v, k) => (v && typeof v === "object" ? v[k] : null), x.w), k = x.at[x.at.length - 1];
       if (o && o[k] === x.now) o[k] = x.was;
     });
+    [S.eds].concat(S.tabs.map((t) => t.place && t.place.eds)).forEach(edRekeyVars);
     Object.keys(edDrawn).forEach((k) => { edDrawn[k] = null; });
   }
   /** Undo: the windows come back as they were left, typing and all. */
@@ -8645,11 +8849,16 @@
     const req = kind === "intent";
     const nav = w.id ? step(-1, "chevron-up", req ? T("Previous scenario") : T("Previous category"))
       + step(1, "chevron-down", req ? T("Next scenario") : T("Next category")) : "";
-    return '<div class="edw-head"><span class="edw-i">' + I(req ? "intent" : "categories") + "</span>"
+    return edFrame(key, req ? "intent" : "categories", { title: p.title, name: p.name, note: p.note, body: p.body, foot: p.foot, nav });
+  }
+  /** A scenario's, a category's and a variable's window: its head, {title, name, nav}, its body under the line about a change made elsewhere
+   *  (`note`), and its foot. */
+  function edFrame(key, icon, p) {
+    return '<div class="edw-head"><span class="edw-i">' + I(icon) + "</span>"
       + '<h2 class="edw-t" id="edwT-' + key + '">' + esc(p.title) + "</h2>"
       + '<span class="edw-name">' + esc(p.name) + "</span>"
       + '<span class="edw-ch">' + esc(T("Changed ##card")) + "</span>" /* plant:edh-ch-word */
-      + '<span class="edw-sp"></span>' + nav
+      + '<span class="edw-sp"></span>' + (p.nav || "")
       + '<button type="button" class="edw-b" data-act="ed-min" data-k="' + key + '" title="' + esc(T("Minimise this editor"))
       + '" aria-label="' + esc(T("Minimise this editor")) + '"><svg class="ic" viewBox="0 0 20 20" aria-hidden="true" focusable="false">'
       + '<path d="M5 10h10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>'
@@ -8687,7 +8896,7 @@
     const html = edHtml(key, w);
     if (html == null) return;    /* the entry is gone from the draft: paintEds closes the window */
     const at = document.activeElement, atId = mine && at && at.id && el.contains && el.contains(at) ? at.id : "";
-    const caret = atId && typeof at.selectionStart === "number" ? [at.selectionStart, at.selectionEnd] : null;
+    const caret = atId ? edCaretOf(at) : null;
     /* the same window drawn again stands where the person scrolled it, each section of it */
     const scrolls = same ? edScrolls(el) : {};
     el.innerHTML = html;
@@ -8702,7 +8911,7 @@
     const back = atId && el.querySelector ? el.querySelector("#" + CSS.escape(atId)) : null; /* plant:zk-draw-focus */
     if (back && back.focus) {
       back.focus({ preventScroll: true });
-      if (caret && back.setSelectionRange) try { back.setSelectionRange(caret[0], caret[1]); } catch (x) { /* a field with no caret */ }
+      if (caret) edCaretPut(back, caret[0], caret[1]);
     }
     if (held) edFocusRestore(held);
     if (w.land) {
@@ -8711,7 +8920,7 @@
       const f = at && el.querySelector ? el.querySelector(/^#newCard/.test(at) ? at.replace(/-w[0-9]+$/, "") + ncSfx(w) : at) : null;
       if (f && f.focus) {
         f.focus({ preventScroll: true });
-        if (f.setSelectionRange) f.setSelectionRange(w.caret.start, w.caret.end);
+        edCaretPut(f, w.caret.start, w.caret.end);
       }
     }
     d.drawn(w, el);
@@ -9011,13 +9220,13 @@
     if (!Object.keys(e.win).some((k) => e.win[k] && e.win[k].id)) return;
     const cw = ceKeys().map((k) => (e.win[k].id ? cardById(e.win[k].id) : null)).filter(Boolean);
     /* The tags, the card windows' cards AND the catalog's rev: a publish moves the last edition and leaves the draft's tags as they were. */
-    const dir = S.open.dir, stamp = JSON.stringify(tags()) + (cw.length ? JSON.stringify(cw) : "") + "|" + String((S.open.project || {}).rev); /* plant:ij-count-rev */
+    const dir = S.open.dir, stamp = JSON.stringify(tags()) + JSON.stringify(vrVars()) + (cw.length ? JSON.stringify(cw) : "") + "|" + String((S.open.project || {}).rev); /* plant:ij-count-rev */
     if (edChanged.asking || (edChanged.dir === dir && edChanged.stamp === stamp)) return;
     edChanged.asking = true;
     Promise.resolve(API.changedSince(dir)).then((r) => {
       edChanged.asking = false;
       if (!r || r.error) return;
-      const ids = new Map([].concat(r.intents || [], r.categories || [], r.cards || []).filter((x) => x && (x.k === "n" || x.k === "c")).map((x) => [x.id, x.k]));
+      const ids = new Map([].concat(r.intents || [], r.categories || [], r.cards || [], r.variables || []).filter((x) => x && (x.k === "n" || x.k === "c")).map((x) => [x.id, x.k]));
       edChanged = { dir, stamp, ids, first: !!r.first, asking: false };
       if (onDir(dir) && edsUp()) { edPlace(); paintDiscs(); } /* plant:ij-count-draw */
     }, () => { edChanged.asking = false; });
@@ -9029,14 +9238,14 @@
     if (!e || !edsUp() || !S.open || edChanged.dir !== S.open.dir) return 0; /* plant:ij-count */
     return EDS.minimised(e.st).filter((r) => r.id && r.id !== "new" && edChanged.ids.has(r.id)).length; /* plant:ij-count-named */
   }
-  /** A scenario's or a category's window whose entry left the draft: it closes, and a line says why. */
-  function tagWinGone(k, w, words) {
+  /** A scenario's, a category's or a variable's window whose entry left the draft: it closes, and a line says why. */
+  function tagWinGone(k, w, words, title) {
     let lost = edStaged(w);
     if (edHoldForUndo(w)) lost = false; /* plant:es-tag-held */
     if (lost && !w.deleting && w.base && edBecomeNew(k, w)) { S.diskErr = false; paintMain(); return; }
     edCloseWin(k, false);
     if (w.deleting || !w.base) return;   /* its own Delete ended it */
-    const name = firstText(w.base.text) || firstText(w.base.topic) || w.id;
+    const name = title || firstText(w.base.text) || firstText(w.base.topic) || w.id;
     S.diskErr = false;
     S.err = words.gone(name); /* plant:es-tag-gone-said */
     tell(S.err);
@@ -9108,7 +9317,7 @@
   function edLangHeld(key) {
     const a = document.activeElement, box = edEl(key);
     if (!a || !a.getAttribute || !box || !box.contains || !box.contains(a)) return null;
-    const f = a.getAttribute("data-f") || a.getAttribute("data-tw"), l = a.getAttribute("data-l");
+    const f = a.getAttribute("data-f") || a.getAttribute("data-tw") || a.getAttribute("data-vr"), l = a.getAttribute("data-l");
     return f && l ? { f, l } : null;
   }
   /** THE CARET CROSSES WITH THE TAB: the field just left is gone from the page, so the caret lands in the same field of the other language,
@@ -9117,7 +9326,7 @@
     const box = edEl(key);
     if (!held || !box || !box.querySelector) return;
     const q = CSS.escape;
-    const el = box.querySelector('[data-f="' + q(held.f) + '"][data-l="' + q(to) + '"],[data-tw="' + q(held.f) + '"][data-l="' + q(to) + '"]')
+    const el = box.querySelector('[data-f="' + q(held.f) + '"][data-l="' + q(to) + '"],[data-tw="' + q(held.f) + '"][data-l="' + q(to) + '"],[data-vr="' + q(held.f) + '"][data-l="' + q(to) + '"]')
       || box.querySelector('[data-lp="' + q(to) + '"] input, [data-lp="' + q(to) + '"] textarea, [data-lp="' + q(to) + '"] select');
     if (el && el.focus) el.focus({ preventScroll: true }); /* plant:ech-caret */
   }
@@ -9129,13 +9338,33 @@
     const parts = ED_FIELD_ATTRS.filter((a) => f.getAttribute(a) != null).map((a) => "[" + a + '="' + String(f.getAttribute(a)).replace(/["\\]/g, "\\$&") + '"]');
     return parts.length ? parts.join("") : "";
   }
+  /** Where the caret stands in a field, a box of words with chips in it included: [start, end] in its text, null where it has none. */
+  function edCaretOf(f) {
+    if (typeof f.selectionStart === "number") return [f.selectionStart, f.selectionEnd];
+    const s = f.isContentEditable === true ? getSelection() : null, r = s && s.rangeCount ? s.getRangeAt(0) : null;
+    if (!r || !f.contains(r.startContainer) || !f.contains(r.endContainer)) return null;
+    const upTo = (n, o) => { const x = document.createRange(); x.selectNodeContents(f); x.setEnd(n, o); return x.toString().length; };
+    return [upTo(r.startContainer, r.startOffset), upTo(r.endContainer, r.endOffset)];
+  }
+  function edCaretPut(f, start, end) {
+    if (f.setSelectionRange) { try { f.setSelectionRange(start, end); } catch (x) { /* a field with no caret */ } return; }
+    if (f.isContentEditable !== true) return;
+    /* a place inside a chip is the place after it: a chip takes no caret */
+    const at = (n) => {
+      let left = n;
+      for (const x of f.childNodes) { const len = x.textContent.length; if (left <= len && x.nodeType === 3) return [x, left]; if (left <= len && left) return [f, Array.prototype.indexOf.call(f.childNodes, x) + 1]; left -= len; }
+      return [f, f.childNodes.length];
+    };
+    const r = document.createRange(), s = getSelection();
+    r.setStart(...at(start)); r.setEnd(...at(end)); s.removeAllRanges(); s.addRange(r);
+  }
   function edCaretKeep() {
     const a = document.activeElement, box = a && a.closest ? a.closest(".edw") : null, e = edsHere();
-    const w = box && e && e.win[box.getAttribute("data-wk")];
-    if (!w || typeof a.selectionStart !== "number") return;
+    const w = box && e && e.win[box.getAttribute("data-wk")], at = w ? edCaretOf(a) : null;
+    if (!at) return;
     const sel = edFieldSel(a);
     if (!sel) return;
-    w.caret = { sel, start: a.selectionStart, end: a.selectionEnd };
+    w.caret = { sel, start: at[0], end: at[1] };
     edKept.soon(); /* plant:es-caret */
   }
   if (typeof document.addEventListener === "function") document.addEventListener("selectionchange", edCaretKeep);
@@ -9145,10 +9374,11 @@
     const e = edsHere(), at = e && e.win[key] && e.win[key].caret, held = at ? el.querySelector(at.sel) : null;
     if (held && held.focus && !(held.closest && held.closest("[hidden]"))) {
       held.focus({ preventScroll: true });
-      if (held.setSelectionRange) held.setSelectionRange(at.start, at.end);
+      edCaretPut(held, at.start, at.end);
       return;
     }
-    const f = el.querySelector("[data-tw-first]") || el.querySelector(".foot .btn.solid") || el;
+    const first = el.querySelector("[data-tw-first]");
+    const f = (first && !(first.closest && first.closest("[hidden]")) ? first : null) || el.querySelector(".foot .btn.solid") || el;
     if (f && f.focus) f.focus({ preventScroll: true });
   }
   /** The controls Tab reaches in a window, in order: enabled, shown, and not taken out of the order by tabindex="-1". */
@@ -9272,8 +9502,6 @@
       case "k": return T("keywords");
       case "commits": return T("commitment mark");
       case "retired": return T("retired");
-      case "allIntents": return T("marked under every scenario");
-      case "intentTop": return T("first among marked replies");
       case "lockLang": return T("always one language");
       case "from": return T("origin");
       case "label": return T("name");
@@ -9579,105 +9807,7 @@
   }
   const VR_Z_BEFORE = /(?<![\p{L}\p{M}\p{N}_\p{Pd}])([zZ][eE]?)([^\S\r\n]+)(?=\{SCENARIO_INSTRUMENTAL\})/gu;
 
-  /* ---- writing the definitions: one object, saved whole, debounced as the facts are ------------- */
-  let varsPending = null, varsTimer = 0;
-  /* What the disk refused, and what a change of project left behind, by project folder: the slot above holds one project's
-     edit, and a second project's edit used to take it (the editing review of 2026-11-22). Sent again by the next flush. */
-  const varsKept = new Map();
   const vrCopy = (o) => JSON.parse(JSON.stringify(o || {}));
-  function vrPut(next, undo) {
-    const was = vrCopy(vrVars());
-    const clean = {};
-    if (next && next.hours) clean.hours = next.hours;
-    if (next && Array.isArray(next.list) && next.list.length) clean.list = next.list;
-    if (Object.keys(clean).length) S.open.draft.variables = clean; else delete S.open.draft.variables;
-    if (undo) { S.undo = { dir: S.open.dir, vars: was, said: undo }; }
-    else unUndo();
-    const dir = S.open.dir;
-    if (varsPending && varsPending.dir !== dir) varsKept.set(varsPending.dir, varsPending); /* plant:esv-vars-kept */
-    const held = varsPending && varsPending.dir === dir ? varsPending : varsKept.get(dir);
-    varsKept.delete(dir);
-    varsPending = { dir, variables: vrCopy(S.open.draft.variables || {}), base: held ? held.base : was }; /* `base`: what the file held when the edit began */
-    clearTimeout(varsTimer);
-    varsTimer = setTimeout(flushVars, 350);
-    paintStatus();
-  }
-  /** An edit of the variables laid over the file read again: what it changed against its `base` stands, the rest is the file's. */
-  function vrOver(base, mine, disk) {
-    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-    const by = (o) => new Map(((o && o.list) || []).map((d) => [d.name, d]));
-    const was = by(base), now = by(mine), theirs = by(disk), list = [];
-    theirs.forEach((d, n) => {
-      if (was.has(n) && !now.has(n)) return;
-      list.push(now.has(n) && !same(now.get(n), was.get(n)) ? now.get(n) : d);
-    });
-    now.forEach((d, n) => { if (!theirs.has(n) && !same(d, was.get(n))) list.push(d); });
-    const hours = same((mine || {}).hours, (base || {}).hours) ? (disk || {}).hours : mine.hours;
-    return vrCopy(Object.assign({}, hours ? { hours } : {}, list.length ? { list } : {}));
-  }
-  /** A catalog just read, with the edit of its variables that still waits laid over it. */
-  function vrWaitingOver(r) {
-    const job = varsPending && varsPending.dir === r.dir ? varsPending : varsKept.get(r.dir);
-    if (!job || !r.draft) return;
-    const file = vrCopy(r.draft.variables), next = vrOver(job.base, job.variables, file);
-    if (Object.keys(next).length) r.draft.variables = next; else delete r.draft.variables;
-    job.variables = vrCopy(next); job.base = file;
-  }
-  async function flushVars() {
-    if (varRenaming) await varRenaming;
-    return flushVarsNow();
-  }
-  /** Every waiting edit of the variables, one project's after another's, the ones left behind first. True when none is left unsaved. */
-  async function flushVarsNow() {
-    if (readingAgain) await readingAgain; /* a whole block is sent only over the file as it was read last */
-    const jobs = Array.from(varsKept.values()).concat(varsPending ? [varsPending] : []);
-    if (!jobs.length) return true;
-    varsKept.clear(); varsPending = null;
-    if (renaming) { await renaming; jobs.forEach((j) => { j.dir = movedTo(j.dir); }); } /* plant:esv-follow-vars */
-    for (let i = 0; i < jobs.length; i++) {
-      const job = jobs[i];
-      S.saving++; paintStatus();
-      const r = await API.saveVariables(job.dir, job.variables);
-      S.saving--;
-      if (!r || r.error) {
-        /* what the disk refused, and what was not sent yet, wait for the next flush; a newer edit of that project's takes the place */
-        jobs.slice(i + 1).forEach((j) => keepVars(j, false));
-        if (r && r.disk) keepVars(job, true);
-        S.err = errOf(r); S.diskErr = !!(r && r.disk); if (!(r && r.disk)) refusedOf(r);
-        paintMain(); paintStatus(); return false;
-      }
-      diskMended();
-      if (!S.open || S.open.dir !== job.dir) continue;
-      regTick++;
-      listedTook(r);
-      S.open.lint = r.lint || S.open.lint;
-      touchRail();
-      paintStatus();
-    }
-    return true;
-  }
-  function keepVars(job, held) {
-    const newer = varsPending && varsPending.dir === job.dir ? varsPending : varsKept.get(job.dir);
-    if (newer) { newer.base = job.base; return; } /* it holds the refused edit too */
-    varsKept.set(job.dir, held ? Object.assign(job, { held: true }) : job);
-  }
-  /* A change to one definition: an Etiuda's own variable is taken into the list as it stands first. */
-  function vrEdit(name, fn) {
-    const next = vrCopy(vrVars());
-    next.list = Array.isArray(next.list) ? next.list : [];
-    let d = next.list.find((x) => x && x.name === name);
-    /* A built-in copied to be edited keeps the words of the catalog's own languages alone: Etiuda's writes Polish too, which an English-only
-       catalog does not declare and the reader refuses (rename review 7). */
-    if (!d) {
-      d = vrCopy(vrOwnDef(name)); delete d.builtin;
-      const L = langs();
-      (d.rules || []).forEach((r) => { if (r && r.write) Object.keys(r.write).forEach((k) => { if (L.indexOf(k) < 0) delete r.write[k]; }); }); /* plant:vr-own-langs */
-      next.list.push(d);
-    }
-    fn(d);
-    vrPut(next);
-    return d;
-  }
 
   /* ---- one condition ----------------------------------------------------------------------------- */
   function vrFactName(f) {
@@ -9767,30 +9897,31 @@
     return null;
   }
   const vrAt = (ri, ci) => ' data-ri="' + ri + '"' + (ci == null ? "" : ' data-ci="' + ci + '"');
-  function vrValueHtml(c, ri, ci, live) {
+  /** The value a condition compares with; `sfx`, what the window's own ids add (edSfx). */
+  function vrValueHtml(c, ri, ci, sfx) {
     const v = V(), kind = v.VAR_FACTS[c.fact];
     if (!kind || c.op === "set" || c.op === "unset") return "";
-    const dis = live ? "" : " disabled";
+    const own = ' id="vrVal-' + ri + "-" + ci + sfx + '"' + vrAt(ri, ci) + ' aria-label="' + esc(vrFactName(c.fact)) + '"';
     const choices = vrChoices(c.fact);
     if (c.op === "oneof" && choices) {
       const have = Array.isArray(c.value) ? c.value.map(String) : [];
       return '<span class="vr-many">' + have.map((x) => '<span class="chip vr-pick">' + esc(vrValName(c.fact, x))
-        + (live ? '<button type="button" class="vr-x" data-act="vr-oneof-del"' + vrAt(ri, ci) + ' data-v="' + esc(x)
-          + '" aria-label="' + esc(vrValName(c.fact, x)) + '">×</button>' : "") + "</span>").join("")
-        + (live ? '<select class="field vr-sel" data-vr="oneof-add"' + vrAt(ri, ci) + '><option value=""></option>'
-          + choices.filter((x) => have.indexOf(String(x)) < 0).map((x) => '<option value="' + esc(x) + '">'
-            + esc(vrValName(c.fact, x)) + "</option>").join("") + "</select>" : "") + "</span>";
+        + '<button type="button" class="vr-x" data-act="vr-oneof-del"' + vrAt(ri, ci) + ' data-v="' + esc(x)
+          + '" title="' + esc(T("Remove")) + '" aria-label="' + esc(T("Remove “{NAME}”", { NAME: vrValName(c.fact, x) })) + '">×</button></span>').join("")
+        + '<select class="field vr-sel" data-vr="oneof-add"' + own + '><option value=""></option>'
+        + choices.filter((x) => have.indexOf(String(x)) < 0).map((x) => '<option value="' + esc(x) + '">'
+          + esc(vrValName(c.fact, x)) + "</option>").join("") + "</select></span>";
     }
-    if (choices) return '<select class="field vr-sel" data-vr="val"' + vrAt(ri, ci) + dis + ">"
+    if (choices) return '<select class="field vr-sel" data-vr="val"' + own + ">"
       + choices.map((x) => '<option value="' + esc(x) + '"' + (String(c.value) === String(x) ? " selected" : "") + ">"
         + esc(vrValName(c.fact, x)) + "</option>").join("") + "</select>";
     if (kind === "date") {
       const m = /^(\d{2})-(\d{2})$/.exec(String(c.value || ""));
-      return '<input class="field vr-val" type="date" data-vr="val-date"' + vrAt(ri, ci) + dis
+      return '<input class="field vr-val" type="date" data-vr="val-date"' + own
         + ' value="' + (m ? "2024-" + m[1] + "-" + m[2] : "") + '">';
     }
     const ph = kind === "time" ? "17:00" : "";
-    return '<input class="field vr-val' + (kind === "count" ? " vr-num" : "") + '" data-vr="val"' + vrAt(ri, ci) + dis
+    return '<input class="field vr-val' + (kind === "count" ? " vr-num" : "") + '" data-vr="val"' + own
       + (kind === "count" ? ' inputmode="numeric"' : "") + ' value="' + esc(c.value == null ? "" : String(c.value))
       + '"' + (ph ? ' placeholder="' + ph + '"' : "") + ">";
   }
@@ -9804,19 +9935,13 @@
           + ' data-v="' + f + '"><span>' + esc(vrFactName(f)) + '</span><span class="vr-now">' + esc(vrNow(f))
           + "</span></button>").join("")).join("") + "</div>";
   }
-  function vrCondHtml(c, ri, ci, live) {
-    const v = V(), kind = v.VAR_FACTS[c.fact];
-    const open = S.vr.menu && S.vr.menu.ri === ri && S.vr.menu.ci === ci;
-    const fact = live
-      ? '<span class="vr-mw"><button type="button" class="field vr-fact" data-act="vr-fact-menu"' + vrAt(ri, ci)
-        + ' aria-haspopup="menu" aria-expanded="' + (open ? "true" : "false") + '">' + esc(vrFactName(c.fact))
-        + I("chevron-down") + "</button>" + (open ? vrMenuHtml(ri, ci) : "") + "</span>"
-      : '<span class="field vr-fact ro">' + esc(vrFactName(c.fact)) + "</span>";
-    const ops = kind ? v.VAR_OPS[kind] : [];
-    const op = ops.length ? '<select class="field vr-sel" data-vr="op"' + vrAt(ri, ci) + (live ? "" : " disabled") + ">"
-      + ops.map((o) => '<option value="' + o + '"' + (c.op === o ? " selected" : "") + ">" + esc(vrOpName(o))
-        + "</option>").join("") + "</select>" : "";
-    return '<span class="vr-cond">' + fact + op + vrValueHtml(c, ri, ci, live) + "</span>";
+  function vrCondHtml(c, ri, ci, sfx, menu) {
+    const v = V(), kind = v.VAR_FACTS[c.fact], open = !!menu && menu.ri === ri && menu.ci === ci, ops = kind ? v.VAR_OPS[kind] : [];
+    return '<span class="vr-mw"><button type="button" class="field vr-fact" data-act="vr-fact-menu"' + vrAt(ri, ci) + ' aria-haspopup="menu" aria-expanded="' + (open ? "true" : "false") + '">'
+      + esc(vrFactName(c.fact)) + I("chevron-down") + "</button>" + (open ? vrMenuHtml(ri, ci) : "") + "</span>"
+      + (ops.length ? '<select class="field vr-sel" data-vr="op" id="vrOp-' + ri + "-" + ci + sfx + '"' + vrAt(ri, ci) + ' aria-label="' + esc(T("Comparison")) + '">'
+        + ops.map((o) => '<option value="' + o + '"' + (c.op === o ? " selected" : "") + ">" + esc(vrOpName(o)) + "</option>").join("") + "</select>" : "")
+      + vrValueHtml(c, ri, ci, sfx);
   }
 
   /* ---- a rule's words: text and the desk's own words as chips ------------------------------------- */
@@ -9854,42 +9979,6 @@
   /* The words as a reader sees them, for "Etiuda's own: ..." under a changed field. */
   const vrWordsSaid = (s) => String(s || "").replace(/\{@([a-z][a-z-]*)\}/g, (raw, w) => vrWordName(w));
 
-  function vrRuleHtml(name, def, ri, live) {
-    const r = def.rules[ri], last = ri === def.rules.length - 1, own = vrOwnDef(name);
-    const ownRule = own && own.rules.length === def.rules.length ? own.rules[ri] : null;
-    const inline = V().VAR_INLINE_ONLY.indexOf(name) >= 0;
-    const head = '<div class="vr-rh">' + (last ? '<b class="vr-rn">' + esc(T("Otherwise")) + "</b>"
-      : '<span class="vr-no">' + (ri + 1) + "</span>" + (live
-        ? '<input class="field vr-rname" data-vr="rname"' + vrAt(ri) + ' value="' + esc(String(r.name || ""))
-          + '" placeholder="' + esc(vrKeyName(r.key) || T("Rule {N}", { N: String(ri + 1) })) + '">'
-        : '<b class="vr-rn">' + esc(vrRuleName(def, ri)) + "</b>"))
-      + (live && !last ? '<span class="vr-grip" title="' + esc(T("Drag to change the order")) + '">' + I("drag-handle") + "</span>"
-        + '<button type="button" class="btn sm icon" data-act="vr-rule-del"' + vrAt(ri) + ' title="'
-        + esc(T("Remove this rule")) + '" aria-label="' + esc(T("Remove this rule")) + '">' + I("close") + "</button>" : "")
-      + "</div>";
-    const conds = last ? "" : '<div class="vr-row"><span class="vr-lab">' + esc(T("If")) + '</span><div class="vr-conds">'
-      + (r.when || []).map((c, ci) => (ci ? (live ? '<select class="field vr-join" data-vr="join"' + vrAt(ri) + ">"
-          + '<option value="and"' + (r.join === "or" ? "" : " selected") + ">" + esc(T("and")) + "</option>"
-          + '<option value="or"' + (r.join === "or" ? " selected" : "") + ">" + esc(T("or")) + "</option></select>"
-          : '<span class="vr-and">' + esc(r.join === "or" ? T("or") : T("and")) + "</span>") : "")
-        + vrCondHtml(c, ri, ci, live)).join("")
-      + (live ? '<button type="button" class="vr-link" data-act="vr-cond-add"' + vrAt(ri) + ">" + I("add")
-        + esc(T("Add a condition")) + "</button>" : "") + "</div></div>";
-    const writes = inline ? "" : '<div class="vr-row"><span class="vr-lab">' + esc(T("Write")) + '</span><div class="vr-ws">'
-      + langs().map((l) => {
-        const now = String(((r.write || {})[l]) == null ? "" : r.write[l]);
-        const was = ownRule ? String(((ownRule.write || {})[l]) == null ? "" : ownRule.write[l]) : null;
-        return '<div class="vr-wl"><span class="vr-code">' + esc(langCode(l)) + "</span>"
-          + '<div class="field vr-write" role="textbox"' + (live ? ' contenteditable="true"' : "") + ' data-vr="write"'
-          + vrAt(ri) + ' data-l="' + esc(l) + '">' + vrWordsHtml(now) + "</div>"
-          + (was != null && was !== now && vrCat(name) ? '<span class="vr-was">' + esc(T("Etiuda's own: {VALUE}",
-            { VALUE: was ? vrWordsSaid(was) : T("left blank") })) + "</span>" : "") + "</div>";
-      }).join("") + "</div></div>";
-    return '<div class="vr-rule' + (last ? " vr-other" : "") + '"' + vrAt(ri) + (live && !last ? ' draggable="true"' : "") + ">"
-      + head + conds + writes + "</div>";
-  }
-
-  /* ---- the open variable -------------------------------------------------------------------------- */
   /* The engine's address rules with the words of the catalog's own languages alone: it writes Polish and English both, and the reader
      refuses a language the catalog does not declare. */
   function vrAddressRules(pl, en) {
@@ -9907,7 +9996,7 @@
     return null;
   }
 
-  /* THE TEAM'S ADDRESS, the rules of {NAME_VOCATIVE}: each language's choices only for a language the catalog declares. */
+  /* THE TEAM'S ADDRESS, the rules of {NAME_VOCATIVE}: each language's choices only for a language the catalog declares. Read inside veWith. */
   function vrAddressHtml() {
     const v = V(), at = vrAddressAt() || {}, ls = langs();
     if (ls.indexOf("pl") < 0 && ls.indexOf("en") < 0) return "";
@@ -9919,74 +10008,15 @@
     }).join("");
     const choice = (k, name) => '<button type="button"' + saidOn("radio", at.pl === k, "vr-choice") + ' data-act="vr-pax" data-l="pl" data-v="'
       + k + '"><span class="vr-cn">' + esc(name) + "</span>" + ex(k) + "</button>";
-    const pl = ls.indexOf("pl") < 0 ? "" : '<div class="vr-lab2">' + esc(T("Polish replies")) + '</div><div class="vr-choices" role="radiogroup">'
+    const pl = ls.indexOf("pl") < 0 ? "" : '<div class="vr-lab2">' + esc(T("Polish replies")) + '</div><div class="vr-choices" role="radiogroup" aria-label="' + esc(T("Polish replies")) + '">'
       + choice("first", T("First name ##address")) + choice("titleFirst", T("Pani or Pan, with the first name"))
       + choice("titleSurname", T("Pani or Pan, with the surname")) + choice("none", T("No name")) + "</div>";
-    const en = ls.indexOf("en") < 0 ? "" : '<div class="vr-en"><span class="vr-lab2">' + esc(T("English replies")) + '</span><span class="seg" role="radiogroup">'
+    const en = ls.indexOf("en") < 0 ? "" : '<div class="vr-en"><span class="vr-lab2">' + esc(T("English replies")) + '</span><span class="seg" role="radiogroup" aria-label="' + esc(T("English replies")) + '">'
       + "<span" + saidOn("radio", at.en === "first") + ' data-act="vr-pax" data-l="en" data-v="first" tabindex="0">'
       + esc(T("First name ##address")) + "</span>"
       + "<span" + saidOn("radio", at.en === "titleSurname") + ' data-act="vr-pax" data-l="en" data-v="titleSurname" tabindex="0">'
       + esc(T("Title and surname")) + "</span></span></div>";
-    return '<div class="vr-sec"><div class="vr-h">' + esc(T("How the team addresses customers")) + "</div>" + pl + en
-      + '<p class="vr-note">' + esc(T("The desk reads the customer's gender from the first name, and the agent corrects it in one click.")) + "</p>"
-      + "</div>";
-  }
-  function vrHoursHtml() {
-    const v = V(), h = v.varHours(vrVars()), own = v.VAR_HOURS, typed = S.vr.hours || {};
-    const field = (k, name) => {
-      const now = typed[k] != null ? typed[k] : v.varClock(h[k]);
-      return '<label class="vr-hour"><span class="vr-lab2">' + esc(name) + '</span><input class="field mono" data-vr="hour" data-k="'
-        + k + '" value="' + esc(now) + '" placeholder="' + v.varClock(own[k]) + '">'
-        + (h[k] !== own[k] ? '<span class="vr-was">' + esc(T("Etiuda's own: {VALUE}", { VALUE: v.varClock(own[k]) })) + "</span>" : "")
-        + "</label>";
-    };
-    return '<div class="vr-sec"><div class="vr-h">' + esc(T("The hours, shared with {DAYPART}", { DAYPART: "{DAYPART}" })) + "</div>"
-      + '<div class="vr-hours">' + field("morning", T("Morning from")) + field("afternoon", T("Afternoon from"))
-      + field("evening", T("Evening from")) + "</div></div>";
-  }
-  function vrFootHtml(name, def) {
-    const L = langs()[0] || "en";
-    const lines = [];
-    const inline = V().VAR_INLINE_ONLY.indexOf(name) >= 0;
-    if (!inline) VR_TEST.forEach((c) => {
-      const w = vrValue("{" + name + "}", c, L);
-      lines.push('<div class="vr-in"><span class="mono">{' + esc(name) + "}</span><span>"
-        + esc(T("{WORDS} ({DAY}, {TIME})", { WORDS: w == null ? "" : (w || T("left blank")), DAY: vrDay(c.day), TIME: vrClock(c) }))
-        + "</span></div>");
-    });
-    lines.push('<div class="vr-in"><span class="mono">' + esc("{" + name + ":" + def.rules.map(() => "…").join("|") + "}")
-      + "</span><span>" + esc(T("This reply's own words, rule by rule:")) + " "
-      + def.rules.map((r, i) => '<span class="chip vr-n">' + (i + 1) + " " + esc(vrRuleName(def, i)) + "</span>").join(" ")
-      + "</span></div>");
-    return '<div class="vr-sec vr-foot"><div class="vr-h">' + esc(T("In a reply")) + "</div>" + lines.join("") + "</div>";
-  }
-  function vrOpenHtml() {
-    const n = S.vr.name, fresh = n === "" && S.vr.fresh;
-    const own = VR_OWN.indexOf(n) >= 0, def = fresh ? S.vr.fresh : vrDef(n);
-    if (!def) return '<div class="pane vr-open"></div>';
-    const live = vrEditable(n) || fresh;
-    const chips = '<span class="chip">' + esc(own ? T("Etiuda's own ##chip") : T("your team's")) + "</span>"
-      + (vrChanged(n) ? '<span class="chip">' + esc(T("changed")) + "</span>" : "");
-    const act = own ? (vrChanged(n) ? '<button class="btn sm" data-act="vr-back">' + esc(T("Back to Etiuda's own")) + "</button>" : "")
-      : '<button class="btn sm" data-act="vr-del">' + esc(T("Delete")) + "</button>";
-    const typed = S.vr.typedName != null ? S.vr.typedName : (fresh ? "" : n);
-    const nameSaid = vrNameSaid(typed, fresh ? null : n);
-    const head = own
-      ? '<div class="vr-head"><span class="vr-big mono">' + esc(vrShown(n)) + '</span><span class="vr-ab">' + esc(vrAbout(n))
-        + "</span>" + chips + '<span class="spacer"></span>' + act + "</div>"
-      : '<div class="vr-head"><span class="vr-namew"><input class="field mono vr-big" data-vr="name" value="' + esc(typed)
-        + '" placeholder="' + esc(T("Name, in capitals")) + '" spellcheck="false">'
-        + (nameSaid ? '<span class="vr-bad">' + esc(nameSaid) + "</span>" : "") + "</span>"
-        + '<input class="field vr-about" data-vr="about" value="' + esc(String(def.about || "")) + '" placeholder="'
-        + esc(T("What it is for")) + '">' + chips + '<span class="spacer"></span>' + (fresh ? "" : act) + "</div>";
-    const inline = V().VAR_INLINE_ONLY.indexOf(n) >= 0;
-    const rules = !live && !inline ? "" : '<div class="vr-sec"><div class="vr-h">' + esc(T("Rules: the first that fits writes its words")) + "</div>"
-      + def.rules.map((r, i) => vrRuleHtml(n, def, i, live)).join("")
-      + (live && !fresh ? '<button type="button" class="vr-link" data-act="vr-rule-add">' + I("add") + esc(T("Add a rule")) + "</button>" : "")
-      + "</div>";
-    return '<div class="pane vr-open"><div class="sc">' + head
-      + (n === "NAME_VOCATIVE" ? vrAddressHtml() : "") + (n === "GREET" || n === "DAYPART" ? vrHoursHtml() : "")
-      + rules + (fresh ? "" : vrFootHtml(n, def)) + "</div></div>";
+    return '<div class="ve-addr">' + pl + en + "</div>";
   }
   /* What is wrong with a name being typed, or nothing: the rule, then a name already here. */
   function vrNameSaid(s, was) {
@@ -9999,10 +10029,10 @@
   }
   /* ---- the variables' list: the table of Replies (ui/page-table.js), three groups that fold --------------- */
   /** This page's own state, a catalog's: the row or the group in hand, the filter, the sort, the groups folded (`shutQ` while something
-   *  narrows the list), a deletion refused and a name being mended. */
+   *  narrows the list). */
   function vnState() {
     const dir = S.open ? S.open.dir : "";
-    if (!S.vn || S.vn.dir !== dir) S.vn = { dir, at: "", only: "", sort: null, shut: new Set(), shutQ: new Set(), no: null, mend: "" };
+    if (!S.vn || S.vn.dir !== dir) S.vn = { dir, at: "", only: "", sort: null, shut: new Set(), shutQ: new Set() };
     return S.vn;
   }
   const vnNarrowed = () => !!(S.q.trim() || vnState().only);
@@ -10011,25 +10041,39 @@
   const vrSaid = (n) => vrAbout(n) || "{" + n + "}";
   const VN_TOKEN = /(?<!\{)\{([A-Z][A-Z0-9_]*)(?=[:}])/g;
   const vnTokens = (s, into) => { if (typeof s === "string" && s.indexOf("{") >= 0) for (const m of s.matchAll(VN_TOKEN)) into.add(m[1]); };
-  /** Where every name stands, read once a paint: `cards(name)`, the replies, and `lost`, the names in replies nothing fills. */
+  /** The names a desk fills: the variables, and what the engine fills besides. */
+  const vnKnown = () => new Set(vrNames().concat((S.open.tokens || []).map((x) => String(x).replace(/[{}]/g, ""))));
+  let vnRead = null; /* the replies by the names in them, read once for all that asks in one turn */
+  /** Where every name stands: `cards(name)`, the replies; `of(name)`, those, the other variables, the scenarios and the quick facts; and
+   *  `lost`, the names in replies nothing fills. */
   function vnUses() {
-    const by = new Map(), known = new Set(vrNames().concat((S.open.tokens || []).map((x) => String(x).replace(/[{}]/g, ""))));
-    cards().forEach((c) => {
-      const seen = new Set();
-      [c.title, c.body].concat(((c.replies && c.replies.blocks) || []).reduce((a, b) => a.concat(b ? [b.text, b.label] : []), []))
-        .forEach((m) => { if (m) Object.keys(m).forEach((l) => vnTokens(m[l], seen)); });
-      seen.forEach((n) => { if (by.has(n)) by.get(n).push(c); else by.set(n, [c]); });
-    });
-    return { cards: (n) => by.get(n) || [], lost: Array.from(by.keys()).filter((n) => !known.has(n)) };
+    const all = cards(), draft = S.open.draft;
+    if (!vnRead || vnRead.draft !== draft) {
+      const by = new Map(), mine = vnRead = { draft, by };
+      all.forEach((c) => {
+        const seen = new Set();
+        [c.title, c.body].concat(((c.replies && c.replies.blocks) || []).reduce((a, b) => a.concat(b ? [b.text, b.label] : []), []))
+          .forEach((m) => { if (m) Object.keys(m).forEach((l) => vnTokens(m[l], seen)); });
+        seen.forEach((n) => { if (by.has(n)) by.get(n).push(c); else by.set(n, [c]); });
+      });
+      Promise.resolve().then(() => { if (vnRead === mine) vnRead = null; });
+    }
+    const by = vnRead.by, known = vnKnown(), at = (n) => by.get(n) || [];
+    const has = (n, list) => { const s = new Set(); list.forEach((m) => (typeof m === "string" ? vnTokens(m, s) : Object.keys(m || {}).forEach((l) => vnTokens(m[l], s)))); return s.has(n); };
+    return { cards: at, lost: Array.from(by.keys()).filter((n) => !known.has(n)),
+      of: (n) => ({ cards: at(n), vars: vrListOf().filter((d) => d && d.name !== n && has(n, (d.rules || []).map((r) => (r || {}).write))).map((d) => d.name),
+        scenarios: intents().filter((t) => has(n, [t.clause, t.topic, t.action])), facts: has(n, [String(draft.facts || "")]) }) };
   }
   const vnInline = (n) => V().VAR_INLINE_ONLY.indexOf(n) >= 0;
   const vnBare = (s) => String(s || "").replace(/\{[^{}]*\}/g, "").replace(/[^\p{L}\p{N}]/gu, "");
+  /** A rule's words where the language asked for has none. */
+  const vnAny = (r) => { const L = langs(), w = (r || {}).write || {}; return w[L[0]] || L.map((l) => w[l]).find(Boolean) || w.en || ""; };
   /** What is wrong with one: the languages a rule has no words in where another has some, and whether a rule never applies. */
   function vnFaults(n) {
     const d = vrDef(n), out = { langs: [], rule: false }, L = langs();
     if (!d || vnInline(n)) return out;
-    const rules = d.rules || [], any = (r) => { const w = r.write || {}; return w[L[0]] || L.map((l) => w[l]).find(Boolean) || w.en || ""; };
-    out.langs = L.filter((l) => rules.some((r) => (r.write || {})[l] == null && vnBare(any(r))));
+    const rules = d.rules || [];
+    out.langs = L.filter((l) => rules.some((r) => (r.write || {})[l] == null && vnBare(vnAny(r))));
     out.rule = rules.slice(0, -1).some((r) => (r.when || []).some((c) => !c.fact));
     return out;
   }
@@ -10071,29 +10115,18 @@
   }
   function paintVariables() {
     onScreen("variables");
-    S.vr = S.vr || vrPage();
     if (!V()) {
       $("#main").innerHTML = '<div class="pad"><h1>' + esc(T("Variables")) + "</h1></div>";
       varsLoad().then((v) => { if (v && S.section === "variables") paintMain(); });
       return;
     }
-    if (S.vr.name && (vrNames().indexOf(S.vr.name) < 0 || (VR_OWN.indexOf(S.vr.name) >= 0 && vrOwnShown().indexOf(S.vr.name) < 0))) S.vr.name = null;
-    if (vrOpened()) paintVariable(); else paintVarList();
-    edReportUnsaved(); /* a new variable begun, or let go, by a press here */
-  }
-  /** Whether one variable is open in the list's place, a new one not yet named included. */
-  const vrOpened = () => !!(S.vr && (S.vr.name || (S.vr.name === "" && S.vr.fresh)));
-  function paintVariable() {
-    $("#main").innerHTML = '<div class="pad vr"><div class="vr-top"><button class="btn sm" data-act="vr-list">' + esc(T("Variables")) + "</button></div>"
-      + (S.err ? '<div class="dashed" style="margin:0 0 14px">' + esc(errText()) + "</div>" : "") + vrOpenHtml() + "</div>";
+    paintVarList();
   }
   function paintVarList() {
     const st = vnState(), u = vnUses(), names = vrTeam().map((d) => d.name).concat(vrOwnShown()), faults = new Map(names.map((n) => [n, vnFaults(n)]));
     const w = regSinceOf(), sinceK = (n) => { const k = w && w.vars.get(n); return k === "n" || k === "c" ? k : ""; };
     const lists = { wait: names.filter(sinceK), lost: u.lost, lack: names.filter((n) => faults.get(n).langs.length), rule: names.filter((n) => faults.get(n).rule) };
     if (st.only && !lists[st.only].length) st.only = "";
-    if (st.no && names.indexOf(st.no.name) < 0) st.no = null;
-    if (st.mend && u.lost.indexOf(st.mend) < 0) st.mend = "";
     const nar = vnNarrowed(), q = S.q.trim().toLowerCase(), groups = vnGroups(u, faults, sinceK), seen = groups.filter((g) => g.rows.length || (!nar && g.id === "team")), rows = [];
     const lacks = Array.from(new Set(lists.lack.reduce((a, n) => a.concat(faults.get(n).langs), [])));
     const chip = (v, dot, full, short) => (lists[v].length ? ptChip({ act: "vn-only", v, on: st.only === v, dot, full, short, n: lists[v].length }) : "");
@@ -10117,11 +10150,7 @@
         acts: g.id === "team" ? ptAct("vr-new", "", "add", T("New variable")) : "" }));
       if (!g.open) return;
       if (!n) rows.push(ptLine("e\n" + g.id, "rw-none", g.id, esc(T("None yet. A variable holds words a reply takes as it is copied."))));
-      g.rows.forEach((x) => {
-        rows.push(row(x, g));
-        if (st.no && st.no.name === x) rows.push(ptLine("r\n" + x, "rw-refused", g.id, vnKeptHtml(st.no)));
-        if (g.lost && st.mend === x) rows.push(ptLine("m\n" + x, "rw-refused", g.id, vnMendHtml(x, u.cards(x).length)));
-      });
+      g.rows.forEach((x) => rows.push(row(x, g)));
     });
     if (!seen.length) rows.push(ptLine("none", "rw-empty", "", ptNoneHtml({ said: q ? T("No variable matches “{WORDS}”", { WORDS: S.q.trim() }) : T("No variable is shown"),
       acts: (q ? '<button class="btn" data-act="bar-clear">' + esc(T("Clear the search")) + "</button>" : "") + (st.only ? '<button class="btn" data-act="vn-unfilter">' + esc(T("Show every variable")) + "</button>" : "") })));
@@ -10133,21 +10162,6 @@
         cols: [{ k: "name", said: T("Variable"), attrs: ' class="h-w" colspan="2"' }, { k: "code", said: T("In a reply ##code"), attrs: ' class="c-sc"' }, { k: "n", said: T("Replies") }] }) });
     ptWire(table, "variables", { several: false, open: (id) => !vnShut().has(id), fold: vnFold, main: (id, isG) => (isG ? vnFold(id) : vnOpen(id)),
       choose: (r, why, from, isG) => vnHold((isG ? "c:" : "r:") + r.getAttribute("data-id")), menu: (id, isG) => (isG ? vnGroupMenu(id) : vnMenu(id)) });
-  }
-  /** Why a deleted variable stayed, and the way to what uses it. */
-  function vnKeptHtml(no) {
-    const p = no.places, ids = p.replies.map((c) => c.id), other = p.variables[0];
-    return ptRefusedHtml({ close: "vn-no-off", said: ids.length ? T("Not deleted, because these replies still use it.") : other ? T("Not deleted, because another variable still uses it.")
-      : T("Not deleted, because the catalog still uses {VAR}.", { VAR: "{" + no.name + "}" }),
-    acts: ids.length ? '<button class="btn sm" data-act="vn-show" data-id="' + esc(no.name) + '">' + esc(ids.length === 1 ? T("Show it in Replies") : T("Show them in Replies")) + "</button>"
-      : other ? '<button class="btn sm" data-act="vn-open" data-id="' + esc(other) + '">' + esc(T("Edit the variable")) + "</button>" : "" });
-  }
-  /** A name nothing fills, mended under its row: the closest variable in its place, or a variable of that name. */
-  function vnMendHtml(lost, n) {
-    const near = vnNear(lost), v = { NAME: "{" + lost + "}", N: n };
-    return ptRefusedHtml({ close: "vn-no-off", said: n === 1 ? T("Nothing fills {NAME}, so the customer sees it as typed in {N} reply.", v) : T("Nothing fills {NAME}, so the customer sees it as typed in {N} replies.", v),
-      acts: (near ? '<button class="btn sm" data-act="vn-near" data-id="' + esc(lost) + '" data-v="' + esc(near) + '">' + esc(T("Use “{NAME}” instead", { NAME: vrSaid(near) })) + "</button>" : "")
-        + '<button class="btn sm" data-act="vn-make" data-id="' + esc(lost) + '">' + I("add") + esc(T("New variable")) + "</button>" });
   }
   /** The row or group in hand, marked where it stands. */
   function vnHold(key) {
@@ -10167,17 +10181,9 @@
     ptFolding(id, paintMain);
   }
   const vnLost = (n) => vrNames().indexOf(n) < 0;
-  /** A variable opened in its editor; a name nothing fills, its mending under its row. */
-  function vnOpen(n) {
-    if (S.section !== "variables") { S.section = "variables"; S.q = ""; S.err = null; }
-    if (vnLost(n)) { const st = vnState(); st.mend = st.mend === n ? "" : n; st.at = "r:" + n; paint(); return; }
-    S.vr = Object.assign(S.vr || {}, { name: n, menu: null, typedName: null, hours: null });
-    if (!S.vr.fresh || !vrDraftHasText()) S.vr.fresh = null; else { S.vr.name = ""; S.vr.askOpen = n; S.vr.askNew = null; S.cover = "vr-discard"; }
-    paint();
-  }
   function vnGroupMenu(id) {
     const acts = [{ label: vnShut().has(id) ? T("Expand") : T("Collapse"), run: () => vnFold(id), main: true }];
-    if (id === "team") acts.push({ label: T("New variable"), glyph: I("add"), run: () => VR_ACTS["vr-new"]() });
+    if (id === "team") acts.push({ label: T("New variable"), glyph: I("add"), run: () => veNew("") });
     return { copy: [], acts };
   }
   function vnMenu(n) {
@@ -10191,17 +10197,19 @@
   }
 
   /* ---- ONE VARIABLE WRITTEN, with no screen in it: what Save, a deletion and a mending do, for the list and for the editor alike. Each
-     sends what waits first and stops where that is refused, takes the answer, keeps the open editors level with it, and leaves one Undo; it answers what the shell did. */
-  async function vnWrite(verb, said, held) {
+     sends what waits first and stops where that is refused, takes the answer, keeps the open editors level with it, and leaves one Undo; it answers what the shell did.
+     `after(here)` comes with what was written on the page and nothing painted yet, `here` false where another catalog came on screen meanwhile. */
+  async function vnWrite(verb, said, held, after) {
     const dir = S.open && S.open.dir;
     if (!dir) return null;
-    if (!(await flush()) || !(await flushTag()) || !(await flushFacts()) || !(await flushVars())) return null;
+    if (!(await flush()) || !(await flushTag()) || !(await flushFacts())) return null;
     const r = await verb(dir), done = !!r && !r.error && !r.refused;
     const log = done && held ? held(dir, r) : null;
-    if (!onDir(dir)) return r;
+    if (!onDir(dir)) { if (done && after) after(false); return r; }
     if (!r || r.error) { S.err = errOf(r); paintMain(); return r; }
     if (!done) return r;
     S.err = null; tookBulk(r);
+    if (after) after(true);
     const line = said ? said(r) : "";
     if (line && S.undo) Object.assign(S.undo, { said: line, heldLog: log }); else S.undo = null;
     paint();
@@ -10212,33 +10220,442 @@
     return v.N === 1 ? T("Renamed {WAS} to {NOW} in {N} reply.", v) : T("Renamed {WAS} to {NOW} in {N} replies.", v); };
   /** WHAT THE EDITOR'S SAVE CALLS (src/studio.mjs putVariable): {from, name, def, hours, base, over}. A new name is carried into what the
    *  open editors hold. Refused as "name", "gone", "changed" (with `theirs`) or "no changes", and nothing is written. */
-  const vnSave = (o) => vnWrite((dir) => API.putVariable(dir, o),
+  const vnSave = (o, after) => vnWrite((dir) => API.putVariable(dir, o),
     (r) => (r.did.renamed ? renamedSaid(r.did) : ""),
-    (dir, r) => (r.did.renamed ? edRenameHeld(dir, r.did.renamed[0], r.did.renamed[1]) : null));
-  /** A team's variable deleted, or kept with its places under its row (src/studio.mjs deleteVariable). */
-  async function vnDelete(n) {
-    const name = vrSaid(n), r = await vnWrite((dir) => API.deleteVariable(dir, n), () => T("Deleted “{NAME}”. ##variable", { NAME: name }));
-    if (r && r.refused === "in use") {
-      S.vr.name = null; vnState().no = { name: n, places: r.places }; vnShut().delete("team"); paint();
-      const line = document.querySelector("#main .rw-refused"); if (line && line.scrollIntoView) line.scrollIntoView({ block: "nearest" });
-    }
-    return r;
-  }
-  /** One of Etiuda's own put back as it came; the parts of the day, which two share, with either of them. */
-  const vnBack = (n) => vnWrite((dir) => API.putVariable(dir, Object.assign({ from: n, name: n, def: null }, n === "GREET" || n === "DAYPART" ? { hours: null } : {})),
-    () => T("“{NAME}” is Etiuda's own again.", { NAME: vrSaid(n) }));
+    (dir, r) => (r.did.renamed ? edRenameHeld(dir, r.did.renamed[0], r.did.renamed[1]) : null), after);
   /** Another variable put in the place of a name nothing fills, in what the open editors hold too. */
   const vnMend = (lost, to) => vnWrite((dir) => API.mendVariableName(dir, lost, to),
     (r) => { const v = { NAME: vrSaid(to), WAS: "{" + lost + "}", N: r.did.cards | 0 };
       return v.N === 1 ? T("Put “{NAME}” in the place of {WAS} in {N} reply.", v) : T("Put “{NAME}” in the place of {WAS} in {N} replies.", v); },
     (dir) => edRenameHeld(dir, lost, to));
 
-  /* ---- the acts ------------------------------------------------------------------------------------ */
-  const riOf = (el) => +el.getAttribute("data-ri");
-  const ciOf = (el) => +el.getAttribute("data-ci");
-  function vrCondEdit(el, fn) {
-    const ri = riOf(el), ci = ciOf(el);
-    vrEdit(S.vr.name, (d) => { const c = d.rules[ri] && d.rules[ri].when[ci]; if (c) fn(c); });
+
+  /* ---- A RULE'S CONDITIONS AS A PHRASE, for its row in the editor: "In the morning, from 04:00". ------------------------------------ */
+  const vnList = (xs) => (xs.length < 2 ? xs.join("") : xs.slice(0, -1).join(", ") + " " + T("or") + " " + xs[xs.length - 1]);
+  const vnQuoted = (s) => T("“{TEXT}”", { TEXT: s });
+  function vnOnDay(d) {
+    switch (+d) {
+      case 1: return T("on Monday");
+      case 2: return T("on Tuesday");
+      case 3: return T("on Wednesday");
+      case 4: return T("on Thursday");
+      case 5: return T("on Friday");
+      case 6: return T("on Saturday");
+      case 7: return T("on Sunday");
+    }
+    return String(d);
+  }
+  const vnPart = (p, no) => (p === "morning" ? (no ? T("not in the morning") : T("in the morning")) : p === "afternoon" ? (no ? T("not in the afternoon") : T("in the afternoon"))
+    : no ? T("not in the evening") : T("in the evening"));
+  const vnInLang = (l, no) => (l === "en" ? (no ? T("in replies not in English") : T("in English replies")) : l === "pl" ? (no ? T("in replies not in Polish") : T("in Polish replies"))
+    : no ? T("in replies not in {LANGUAGE}", { LANGUAGE: langSaid(l) }) : T("in {LANGUAGE} replies", { LANGUAGE: langSaid(l) }));
+  const vnForWhom = (g, no) => (g === "m" ? (no ? T("for anyone but a man") : T("for a man")) : g === "f" ? (no ? T("for anyone but a woman") : T("for a woman"))
+    : no ? T("for anyone but a nonbinary customer") : T("for a nonbinary customer"));
+  /** One condition as a phrase, "" where nothing is chosen in it yet. */
+  function vnCond(c) {
+    const many = [].concat(c.value == null ? [] : c.value).map(String), v = many[0], no = c.op === "isnot", set = c.op === "set", unset = c.op === "unset";
+    if (!c.fact) return "";
+    if (many.length || set || unset) switch (c.fact) {
+      case "time": return c.op === "before" ? T("before {TIME}", { TIME: v }) : T("from {TIME}", { TIME: v });
+      case "weekday": return no ? T("on any day but {DAY}", { DAY: vrDay(+v) }) : vnList(many.map(vnOnDay));
+      case "date": { const d = vrValName("date", v);
+        return c.op === "before" ? T("before {DATE}", { DATE: d }) : c.op === "after" ? T("after {DATE}", { DATE: d }) : no ? T("on any day but {DAY}", { DAY: d }) : T("on {DATE}", { DATE: d }); }
+      case "daypart": return no ? vnPart(v, true) : many.length > 1 ? vnList(many.map((x) => vnPart(x))) : T("{PART}, from {TIME}", { PART: vnPart(v), TIME: V().varClock(V().varHours(vrVars())[v]) });
+      case "lang": return no ? vnInLang(v, true) : vnList(many.map((x) => vnInLang(x)));
+      case "gender": return no ? vnForWhom(v, true) : vnList(many.map((x) => vnForWhom(x)));
+      case "intent": case "topic": { const names = vnList(many.map((x) => vnQuoted(vrValName(c.fact, x))));
+        return set ? T("when a scenario is chosen") : unset ? T("when no scenario is chosen") : no ? T("when the scenario is not {NAME}", { NAME: names }) : T("when the scenario is {NAME}", { NAME: names }); }
+      case "intents": if (c.op === "less" && +v === 2) return T("when one scenario is chosen"); if (c.op === "more" && +v === 1) return T("when several scenarios are chosen"); break;
+      case "name": if (set || unset) return set ? T("when the full name is known") : T("when the full name is not known"); break;
+      case "first": if (set || unset) return set ? T("when the first name is known") : T("when the first name is not known"); break;
+      case "surname": if (set || unset) return set ? T("when the surname is known") : T("when the surname is not known"); break;
+    }
+    return [c.fact === "surname" ? T("surname") : vrFactName(c.fact), vrOpName(c.op), many.map((x) => vrValName(c.fact, x)).join(", ")].filter(Boolean).join(" ");
+  }
+  /** When rule `i` of these applies, as a phrase. */
+  function vnWhen(rules, i) {
+    const r = rules[i] || {}, cs = r.when || [];
+    if (rules.length === 1 || (!cs.length && i < rules.length - 1)) return T("Always ##rule");
+    if (i === rules.length - 1) return T("Otherwise");
+    if (cs.some((c) => !c.fact)) return T("No condition yet, so it never applies");
+    const one = cs.length > 1 && cs.every((c) => c.fact === "intents" || (c.fact === "intent" && c.op === "set"));
+    const s = (one ? cs.slice(0, 1) : cs).map(vnCond).join(" " + (r.join === "or" ? T("or") : T("and")) + " ");
+    return s.charAt(0).toUpperCase() + s.slice(1);
+  }
+
+  /* ---- THE VARIABLE'S EDITOR, the fourth kind of window in the editors' host (ED_KIND.variable). A window holds a copy of its variable,
+     {name, about, rules, hours}, until Save: `staged` is the window's, `base` the variable as the window last took it. What the window
+     shows is read by the page's own functions with that copy laid over the catalog (veWith). */
+  const veHasHours = (n) => n === "GREET" || n === "DAYPART"; /* the two read the same hours */
+  const veOwn = (w) => !!w.id && VR_OWN.indexOf(w.id) >= 0, veLive = (w) => !w.id || vrEditable(w.id), veInline = (w) => !!w.id && vnInline(w.id);
+  const veThere = (w) => VR_OWN.indexOf(w.id) >= 0 || !!vrCat(w.id);
+  const veTitle = (w) => { const s = w.id && w.base ? w.base : w.staged || {}; return veOwn(w) ? vrAbout(w.id) : String(s.about || "").trim() || (s.name ? "{" + s.name + "}" : ""); };
+  /** Etiuda's own rules with the words of the catalog's own languages alone: it writes Polish too, which an English-only catalog does not
+   *  declare and the reader refuses. */
+  function veOwnRules(n) {
+    const L = langs(), rules = vrCopy(vrOwnDef(n)).rules || [];
+    rules.forEach((r) => { if (r && r.write) Object.keys(r.write).forEach((k) => { if (L.indexOf(k) < 0) delete r.write[k]; }); }); /* plant:vr-own-langs */
+    return rules;
+  }
+  const veClocks = (at) => { const o = {}; V().VAR_DAYPARTS.forEach((k) => { o[k] = V().varClock(at[k]); }); return o; };
+  const veHoursOwn = () => veClocks(V().VAR_HOURS);
+  const veMins = (h) => V().VAR_DAYPARTS.map((k) => V().varMinutes((h || {})[k]));
+  const veHoursOk = (h) => { const m = veMins(h); return m.every(isFinite) && m[0] < m[1] && m[1] < m[2]; };
+  const veNoRules = () => [{ when: [], write: {} }];
+  /** A variable as the catalog has it now, the shape a window holds. */
+  function veSnap(n) {
+    const own = VR_OWN.indexOf(n) >= 0, d = vrCat(n);
+    return { name: n, about: own ? "" : String((d || {}).about || ""), rules: d ? ceCopy(d.rules && d.rules.length ? d.rules : veNoRules()) : own ? veOwnRules(n) : veNoRules(),
+      hours: veHasHours(n) ? veClocks(V().varHours(vrVars())) : null };
+  }
+  const veState = (n) => ({ kind: "variable", id: n, lang: tagWinLang(), ri: -1, staged: veSnap(n), base: veSnap(n) });
+  /** A new variable's window; `lost`, a name standing in replies that nothing fills. */
+  const veNewState = (lost) => ({ kind: "variable", id: null, lang: tagWinLang(), ri: 0, lost: lost || "", staged: { name: lost || "", about: "", rules: veNoRules(), hours: null } });
+  /** The parts these copies are compared by, each a path: a rule's name and its words in each language apart where every copy has the same rules
+   *  in the same order, else the rules whole. The languages are the copies' own: a window of a catalog behind another tab is asked too. */
+  function veParts(list) {
+    const shape = (o) => JSON.stringify(o.rules.map((r) => [r.key || "", r.when || [], r.join || ""])), out = [["name"], ["about"]].concat(list.every((o) => o.hours) ? Object.keys(list[0].hours).map((k) => ["hours", k]) : [["hours"]]);
+    if (list.some((o) => shape(o) !== shape(list[0]))) return out.concat([["rules"]]);
+    list[0].rules.forEach((r, i) => { out.push(["rules", i, "name"]); new Set(list.flatMap((o) => Object.keys(o.rules[i].write || {}))).forEach((l) => out.push(["rules", i, "write", l])); });
+    return out;
+  }
+  const veGet = (o, at) => at.reduce((v, k) => (v == null ? undefined : v[k]), o);
+  function veSet(o, at, v) {
+    const k = at[at.length - 1], to = at.slice(0, -1).reduce((x, y) => (x[y] = x[y] || {}), o);
+    if (v === undefined) delete to[k]; else to[k] = ceCopy(v);
+  }
+  const veChanges = (w) => (w.id && w.base && w.staged ? veParts([w.staged, w.base]).filter((at) => !ceSame(veGet(w.staged, at), veGet(w.base, at))) : []);
+  const veWorded = (s) => s.rules.some((r) => Object.values(r.write || {}).some((x) => String(x || "").trim()));
+  /** Whether a window holds anything not saved; a new one, whether anything was typed or chosen in it. */
+  function veStaged(w) {
+    const s = w.staged;
+    if (!s) return false;
+    if (w.id) return veChanges(w).length > 0;
+    return !!(String(s.about || "").trim() || (s.name && s.name !== w.lost) || s.rules.length > 1 || veWorded(s));
+  }
+  /** Another writer's change taken into a window where it left that part alone, as a scenario's does (tagWinRebase). True where it moved. */
+  function veRebase(w) {
+    if (!V() || !w.id || !w.base || !w.staged || !veThere(w)) return false;
+    const now = veSnap(w.id);
+    let moved = false;
+    veParts([now, w.base, w.staged]).forEach((at) => {
+      const n = veGet(now, at), b = veGet(w.base, at), mine = veGet(w.staged, at);
+      if (at[0] === "name" || ceSame(n, b) || (!ceSame(mine, b) && !ceSame(mine, n))) return;
+      veSet(w.staged, at, n); veSet(w.base, at, n); moved = true;
+    });
+    const clashed = veClash(w).length > 0;
+    if (clashed !== !!w.clashed) { w.clashed = clashed; moved = true; }
+    return moved;
+  }
+  /** The parts a window changed that another writer changed too, since the window took the variable. */
+  function veClash(w) {
+    if (!V() || !w.id || !w.base || !veThere(w)) return [];
+    const now = veSnap(w.id);
+    return veParts([now, w.base, w.staged]).filter((at) => { const n = veGet(now, at), b = veGet(w.base, at), mine = veGet(w.staged, at);
+      return at[0] !== "name" && !ceSame(n, b) && !ceSame(mine, b) && !ceSame(mine, n); });
+  }
+  /** The definition a window would save under `name`: null for one of Etiuda's own as it came. */
+  function veDef(w, name) {
+    const own = veOwn(w);
+    if (own && ceSame(w.staged.rules, veOwnRules(w.id))) return null;
+    return Object.assign(vrCopy(w.id ? vrCat(w.id) : null), { name, rules: ceCopy(w.staged.rules) }, own ? {} : { about: String(w.staged.about || "").trim() });
+  }
+  const veKey = (w) => w.id || (w.staged.name && !vrNameSaid(w.staged.name, null) ? w.staged.name : "NEW_VARIABLE");
+  /** `f(name)` read with the window's copy laid over the catalog's variables; nothing is written, and what was there is back after it. */
+  function veWith(w, f) {
+    const d = S.open.draft, had = "variables" in d, was = d.variables, key = veKey(w), next = vrCopy(was), def = veDef(w, key);
+    next.list = (next.list || []).filter((x) => x && x.name !== key).concat(def ? [def] : []);
+    if (veHasHours(w.id) && veHoursOk(w.staged.hours)) next.hours = Object.assign({}, w.staged.hours);
+    try { d.variables = next; return f(key); } finally { if (had) d.variables = was; else delete d.variables; }
+  }
+  const veAt = (w) => (w.staged.rules.length === 1 ? 0 : w.ri >= 0 && w.ri < w.staged.rules.length ? w.ri : -1);
+  const veMissing = (r, l) => ((r || {}).write || {})[l] == null && !!vnBare(vnAny(r));
+  /** The window a press or a key came from, else the one in hand: {key, w}, or null. */
+  function veFrom(el) {
+    const e = edsHere(), box = el && el.closest ? el.closest(".edw") : null, key = box ? box.getAttribute("data-wk") : e && e.st.active ? e.st.active.key : "";
+    return e && key && edKindOf(key) === "variable" && e.win[key] ? { key, w: e.win[key] } : null;
+  }
+  /** The menu of conditions open in one window, never kept with its typing: {w, ri, ci}. */
+  let veMenu = null;
+  const veMenuOf = (w) => (veMenu && veMenu.w === w ? veMenu : null);
+
+  /* What the panel's rows say, and which of them hold unsaved work. */
+  const veAddressSaid = () => {
+    const a = vrAddressAt() || {}, k = langs().indexOf("pl") >= 0 ? a.pl : a.en;
+    return k === "first" ? T("first name") : k === "titleFirst" ? T("Pani or Pan, first name") : k === "titleSurname" ? (langs().indexOf("pl") >= 0 ? T("Pani or Pan, surname") : T("title and surname"))
+      : k === "none" ? T("no name") : T("own rules");
+  };
+  function veSays(w) {
+    if (!V() || !w.staged) return {};
+    const n = w.staged.rules.length, u = w.id || w.staged.name ? vnUses().of(w.id || w.staged.name) : null;
+    return veWith(w, (key) => {
+      const f = vnFaults(key), others = u ? u.vars.length : 0;
+      return {
+        words: f.rule ? { text: T("A rule is unfinished"), warn: true } : f.langs.length ? { text: vnNoWords(f.langs), warn: true }
+          : { text: !w.id && !veWorded(w.staged) ? T("not written yet") : n > 1 ? C(n, "{N} rule", "{N} rules") : veLive(w) || veInline(w) ? T("always the same") : T("Etiuda fills it in") },
+        hours: { text: w.staged.hours ? V().VAR_DAYPARTS.map((k) => w.staged.hours[k]).join(", ") : "", warn: !!w.staged.hours && !veHoursOk(w.staged.hours) },
+        addr: { text: w.id === "NAME_VOCATIVE" ? veAddressSaid() : "" },
+        where: { text: u && u.cards.length ? C(u.cards.length, "{N} reply", "{N} replies") : others ? C(others, "{N} variable", "{N} variables") : T("in no reply") },
+      };
+    });
+  }
+  function veDirtySecs(w) {
+    if (!V()) return {};
+    if (!w.id) return { words: veStaged(w) };
+    const ch = veChanges(w), rules = ch.some((at) => at[0] === "rules"), said = (o) => veWith(Object.assign({}, w, { staged: o }), () => JSON.stringify(vrAddressAt()));
+    return { words: ch.some((at) => at[0] !== "hours"), hours: ch.some((at) => at[0] === "hours"), addr: rules && w.id === "NAME_VOCATIVE" && said(w.staged) !== said(w.base) };
+  }
+  const veStatus = (w) => (!w.id ? "" : edBusy.has(w) ? T("Saving") : veChanges(w).length ? T("Not saved yet") : T("Saved to the draft"));
+
+  /* ---- a text as the test customer gets it, its variables marked --------------------------------------------------------------------- */
+  const SEE_A = "\uE000", SEE_B = "\uE001";
+  const SEE_TOKEN = /((?<![\p{L}\p{M}\p{N}_\p{Pd}])[zZ][eE]?[^\S\r\n]+)?(?<!\{)\{([A-Z][A-Z0-9_]*)(?::[^{}]*)?\}/gu;
+  /** `body` as the pinned desk's fill writes it, the words of each token `mark(name, words)` answers for in that answer's markup. A mark that
+   *  would change what is written is left off, so the words are always the desk's. */
+  function seeHtml(body, l, set, mark) {
+    const s = String(body || ""), plain = deskSay(s, l, set).trim(), bare = (x) => x.split(SEE_A).join("").split(SEE_B).join("");
+    const names = Array.from(s.matchAll(SEE_TOKEN)).map((m) => (mark(m[2], null) == null ? null : { n: m[2], z: !!m[1] }));
+    const say = (on) => { let i = -1; return deskSay(s.replace(SEE_TOKEN, (raw) => (on.has(++i) ? SEE_A + raw + SEE_B : raw)), l, set).trim(); };
+    let on = new Set(names.map((n, i) => (n ? i : -1)).filter((i) => i >= 0)), said = say(on);
+    if (bare(said) !== plain) {
+      const all = Array.from(on); on = new Set();
+      all.slice(0, 12).forEach((i) => { const next = new Set(on).add(i); if (bare(say(next)) === plain) on = next; });
+      said = say(on);
+    }
+    const order = names.filter((n, i) => on.has(i)); let k = 0;
+    return said.split(SEE_A).map((x, i) => {
+      if (!i) return esc(x);
+      const cut = x.indexOf(SEE_B), words = x.slice(0, cut), to = order[k++], z = to.z ? /^[zZ][eE]?[^\S\r\n]+/.exec(words) : null, own = z ? words.slice(z[0].length) : words;
+      return esc(words.slice(0, words.length - own.length)) + mark(to.n, own) + esc(x.slice(cut + 1));
+    }).join("");
+  }
+  /** A variable's words in a reply's preview, pressed to open its editor; a name nothing fills, to mend it. */
+  function seeMark(n, words) {
+    const lost = vnLost(n);
+    if (lost && vnKnown().has(n)) return null;
+    return !words ? "" : '<u class="pv-v' + (lost ? " bad" : "") + '" role="button" tabindex="0" data-act="vr-see" data-v="' + esc(n) + '" title="' + esc(lost ? T("Mend this name") : T("Edit variable")) + '">' + esc(words) + "</u>";
+  }
+  /** The reply a variable is shown in: the first whose text has it in `l`, else in any language, with that text. */
+  function veSample(n, l) {
+    const has = (m, k) => { const s = new Set(); vnTokens((m || {})[k], s); return s.has(n); };
+    const all = vnUses().cards(n).reduce((a, c) => a.concat([c.body].concat(((c.replies && c.replies.blocks) || []).map((b) => b && b.text), [c.title]).filter(Boolean).map((m) => ({ c, m }))), []);
+    return all.find((x) => has(x.m, l)) || all.find((x) => Object.keys(x.m).some((k) => has(x.m, k))) || null;
+  }
+  /** The variable as the test customer gets it, inside a reply that uses it. */
+  function veSeeHtml(w) {
+    const n = w.id || w.staged.name, l = w.lang, t = vrTest(), req = vrIntentOf(t), at = n ? veSample(n, l) : null, bare = !!w.lost && !veWorded(w.staged);
+    if (veInline(w) && !at) return "";
+    const words = (x) => '<u class="pv-v">' + esc(x || T("nothing ##words")) + "</u>";
+    const say = (key) => {
+      if (!at) { const x = bare || veInline(w) ? "" : vrValue("{" + key + "}", t, l); return x ? words(x) : ""; }
+      const set = deskSet(at.c), Lp = set ? set.X.cardLang(set.m, set.ctx.langs, l) : l;
+      return seeHtml(text(at.m, Lp) || firstText(at.m, langs()), Lp, set, (x, y) => (x !== n ? null : y == null ? "" : words(y)));
+    };
+    const said = bare ? say(n) : veWith(w, say);
+    return '<section class="ed-see"><header><h4>' + esc(T("As {NAME} sees it", { NAME: t.name })) + "</h4>"
+      + '<button type="button" class="btn sm" data-act="vr-test">' + esc(T("Another customer")) + "</button></header>"
+      + '<p class="pv-ctx">' + esc(req ? T("{DAY} {TIME} · scenario: {INTENT}", { DAY: vrDay(t.day), TIME: vrClock(t), INTENT: label(req) }) : T("{DAY} {TIME}", { DAY: vrDay(t.day), TIME: vrClock(t) })) + "</p>"
+      + (said ? '<div class="pv-say">' + said + "</div>" : '<p class="pv-none">' + esc(w.id || veWorded(w.staged) ? T("Nothing for this customer.") : T("The words show here as they are written.")) + "</p>")
+      + (at ? '<p class="pv-in">' + esc(T("In the reply “{TITLE}”", { TITLE: titleShown(at.c) })) + "</p>" : "") + "</section>";
+  }
+  /** Every variable's window's preview said again in place, or one window's. */
+  function veSeeAll(key) {
+    const e = edsHere();
+    if (!e || !V()) return;
+    Object.keys(e.win).filter((k) => edKindOf(k) === "variable" && (!key || k === key)).forEach((k) => {
+      const el = edEl(k), boxes = el && el.querySelectorAll ? el.querySelectorAll("[data-ve-see]") : [];
+      if (boxes.length) { const html = veSeeHtml(e.win[k]); Array.prototype.forEach.call(boxes, (b) => { b.innerHTML = html; }); }
+    });
+  }
+
+  /* ---- the sections ------------------------------------------------------------------------------------------------------------------ */
+  const VE_DRAWN = { /* the designer's marks the engine's panel has none for */
+    variable: '<path d="M8 4c-1.700 0-2.300.8-2.300 2.200v1.900c0 1.100-.6 1.900-1.700 1.900 1.100 0 1.700.8 1.700 1.900v1.900C5.700 15.200 6.300 16 8 16M12 4c1.700 0 2.300.8 2.300 2.200v1.900c0 1.100.6 1.900 1.700 1.900-1.100 0-1.700.8-1.700 1.900v1.900c0 1.300-.6 2.100-2.300 2.100"/>',
+    hail: '<circle cx="10" cy="7" r="3"/><path d="M4.500 16c.6-3 2.700-4.500 5.500-4.500s4.900 1.500 5.500 4.500"/>',
+    clock: '<circle cx="10" cy="10" r="6.500"/><path d="M10 6.200V10l2.600 1.700"/>' };
+  const veIcon = (k) => (VE_DRAWN[k] ? '<svg class="edp-ic" viewBox="0 0 20 20" aria-hidden="true" focusable="false">' + VE_DRAWN[k] + "</svg>" : EDP().edpIcon(k));
+  const veBtn = (act, icon, said, at, off) => '<button type="button" class="edp-i" data-act="' + act + '"' + at + ' title="' + esc(said) + '" aria-label="' + esc(said) + '"' + (off ? " disabled" : "") + ">" + EDP().edpIcon(icon) + "</button>";
+  /** One rule: a row saying when it applies and what it writes, or, open, its conditions and its words. */
+  function veRuleHtml(w, i, when, sfx) {
+    const rules = w.staged.rules, r = rules[i], l = w.lang, last = i === rules.length - 1, at = vrAt(i), o = r.write || {}, miss = veMissing(r, l), bad = !last && (r.when || []).some((c) => !c.fact);
+    if (!veLive(w) || veAt(w) !== i) {
+      const words = veInline(w) ? vnNil(i === 0 ? T("the first words written in the reply") : i === 1 ? T("the second words written in the reply") : T("the third words written in the reply"))
+        : miss ? '<em class="ve-miss">' + esc(vnNoWords([l])) + "</em>" : vnWords(o[l] != null ? o[l] : vnAny(r)) || vnNil(T("nothing ##words"));
+      const tag = veLive(w) ? "button" : "div";
+      return "<" + tag + (veLive(w) ? ' type="button" data-act="ve-rule"' + (veOwn(w) ? " data-tw-first" : "") + (last ? "" : ' draggable="true"') : "") + ' class="ve-rl"' + at + '><b class="ve-when' + (bad ? " bad" : "") + '">' + esc(when)
+        + (r.name && !last ? " <small>" + esc(r.name) + "</small>" : "") + "</b><span>" + words + "</span></" + tag + ">";
+    }
+    const own = veOwn(w) ? veOwnRules(w.id) : null, was = own && own.length === rules.length ? String(((own[i].write || {})[l]) == null ? "" : own[i].write[l]) : null, now = o[l] == null ? "" : String(o[l]);
+    const hint = miss ? T("Not written yet. Customers get: {WORDS}", { WORDS: vrWordsSaid(vnAny(r)) }) : T("Left empty, nothing is written");
+    const box = '<div class="field vr-write" role="textbox" contenteditable="true" id="vrWrite-' + i + "-" + esc(l) + sfx + '" data-vr="write"' + at + ' data-l="' + esc(l) + '" lang="' + esc(l) + '"' + (veOwn(w) ? " data-tw-first" : "")
+      + ' aria-label="' + esc(T("Writes ##rule")) + '" data-ph="' + esc(hint) + '">' + vrWordsHtml(now) + "</div>"
+      + (was != null && was !== now ? '<small class="vr-was">' + esc(T("Etiuda's own: {VALUE}", { VALUE: was ? vrWordsSaid(was) : T("left blank") })) + "</small>" : "");
+    if (rules.length === 1) return '<div class="tw-f"><span class="tw-k">' + esc(T("Always writes")) + "</span>" + box + "</div>";
+    const many = (r.when || []).length > 1;
+    const cond = (c, ci) => (ci ? '<select class="field vr-join" id="vrJoin-' + i + "-" + ci + sfx + '" data-vr="join"' + at + ' aria-label="' + esc(T("and, or")) + '"><option value="and"' + (r.join === "or" ? "" : " selected") + ">" + esc(T("and"))
+      + '</option><option value="or"' + (r.join === "or" ? " selected" : "") + ">" + esc(T("or")) + "</option></select>" : "")
+      + '<span class="vr-cond">' + vrCondHtml(c, i, ci, sfx, veMenuOf(w)) + (many ? veBtn("ve-cond-del", "x", T("Remove this condition"), vrAt(i, ci)) : "") + "</span>";
+    return '<div class="ve-r"' + at + '><div class="ve-rh"><b>' + esc(last ? T("Otherwise") : T("If")) + "</b>" + (last ? ""
+      : '<input class="field vr-rname" id="vrName-' + i + sfx + '" data-vr="rname"' + at + ' value="' + esc(String(r.name || "")) + '" aria-label="' + esc(T("The rule's name")) + '" placeholder="' + esc(vrKeyName(r.key) || T("Rule's name, if one is needed")) + '" autocomplete="off">'
+        + veBtn("ve-rule-up", "up", T("Move up"), at, !i) + veBtn("ve-rule-down", "down", T("Move down"), at, i >= rules.length - 2) + veBtn("vr-rule-del", "x", T("Remove this rule"), at)) + "</div>"
+      + (last ? "" : '<div class="vr-conds">' + (r.when || []).map(cond).join("") + '<button type="button" class="vr-link" data-act="vr-cond-add"' + at + ">" + I("add") + esc(T("Add a condition")) + "</button></div>") + box + "</div>";
+  }
+  /** What stands under the name's field: what is wrong with it, else in how many replies Save changes it. */
+  function veNameNote(w) {
+    const s = w.staged.name, bad = !s || (w.lost && s === w.lost) ? "" : vrNameSaid(s, w.id);
+    if (bad) return '<span class="vr-bad">' + esc(bad) + "</span>";
+    const n = w.id && s && s !== w.id ? vnUses().cards(w.id).length : 0;
+    return n ? esc(T("Changes on Save in this many replies: {N}.", { N: n })) : "";
+  }
+  /** A new variable for a name nothing fills: what that name does now, and the closest variable to put in its place. */
+  function veLostHtml(w) {
+    if (!w.lost) return "";
+    const near = vnNear(w.lost), n = vnUses().cards(w.lost).length, v = { NAME: "{" + w.lost + "}", N: n };
+    return '<div class="ed-gone ve-lost"><span>' + esc((n === 1 ? T("Nothing fills {NAME}, so the customer sees it as typed in {N} reply.", v) : T("Nothing fills {NAME}, so the customer sees it as typed in {N} replies.", v)) + " "
+      + (near ? T("Create the variable here, or put another in its place.") : T("Create the variable here."))) + "</span>"
+      + (near ? '<button type="button" class="btn sm" data-act="ve-near" data-v="' + esc(near) + '">' + esc(T("Use “{NAME}” instead", { NAME: vrSaid(near) })) + "</button>" : "") + "</div>";
+  }
+  function veWordsHtml(w, sfx) {
+    const s = w.staged, own = veOwn(w), live = veLive(w), whens = veWith(w, () => s.rules.map((r, i) => vnWhen(s.rules, i))), see = '<div data-ve-see>' + veSeeHtml(w) + "</div>";
+    const field = (k, id, name, value, attrs, under) => '<div class="tw-f"><label for="' + id + sfx + '">' + esc(name) + '</label><input class="field' + (k === "name" ? " mono" : "") + '" id="' + id + sfx + '" data-vr="' + k + '" value="' + esc(value) + '" autocomplete="off"' + attrs + ">" + under + "</div>";
+    const top = own ? '<div class="edp-head"><div><h3>' + esc(vrAbout(w.id)) + '</h3><p class="vr-tok">' + esc(vrShown(w.id)) + "</p></div></div>"
+      : goneHtml(w) + veLostHtml(w) + '<div class="ve-two">' + field("about", "vrAbout", T("What it fills in"), s.about, ' data-tw-first placeholder="' + esc(T("The workshop's phone number")) + '"', "")
+        + field("name", "vrCode", T("Name in replies"), s.name, ' spellcheck="false"' + (w.lost ? " readonly" : ""), '<small data-ve-name>' + veNameNote(w) + "</small>") + "</div>";
+    if (!live && !veInline(w)) return top + '<p class="edp-none">' + esc(T("Etiuda fills this in by itself, so there is nothing to set.")) + "</p>" + see;
+    const lack = live ? veWith(w, (key) => vnFaults(key)).langs : [];
+    return top + (live ? winTabsHtml(winLangTabs(langs(), w.lang), "ve-tab", "", "", lack, (l) => vnNoWords([l])) : "")
+      + '<div class="ve-rules">' + (s.rules.length > 1 ? '<p class="edp-sub">' + esc(T("What it writes: the first rule that fits")) + "</p>" : "") + '<div class="ve-rs">' + s.rules.map((r, i) => veRuleHtml(w, i, whens[i], sfx)).join("") + "</div>"
+      + (live ? '<div><button type="button" class="btn sm" data-act="vr-rule-add">' + I("add") + esc(T("Add a rule")) + "</button></div>" : "") + "</div>" + see;
+  }
+  function veHoursHtml(w, sfx) {
+    const own = veHoursOwn(), names = [T("Morning from"), T("Afternoon from"), T("Evening from")];
+    return edHeadHtml(T("Hours of the day"), T("When each part begins. “{NAME}” uses the same hours.", { NAME: vrAbout(w.id === "GREET" ? "DAYPART" : "GREET") }))
+      + '<div class="ve-hours">' + V().VAR_DAYPARTS.map((k, i) => '<div class="tw-f"><label for="vrHour-' + k + sfx + '">' + esc(names[i]) + '</label><input class="field mono" id="vrHour-' + k + sfx + '" data-vr="hour" data-k="' + k + '" value="'
+        + esc(w.staged.hours[k]) + '" placeholder="' + own[k] + '" autocomplete="off"><small class="vr-was"' + (w.staged.hours[k] === own[k] ? " hidden" : "") + ">" + esc(T("Etiuda's own: {VALUE}", { VALUE: own[k] })) + "</small></div>").join("") + "</div>"
+      + '<div data-ve-see>' + veSeeHtml(w) + "</div>";
+  }
+  /** Everywhere the variable stands, each a press away; and why Delete left it. */
+  function veWhereHtml(w) {
+    const n = w.id || w.staged.name, u = n ? vnUses().of(n) : { cards: [], vars: [], scenarios: [], facts: false }, rules = w.staged.rules, any = u.cards.length || u.vars.length || u.scenarios.length || u.facts;
+    const row = (act, attrs, mark, said) => '<button type="button" class="edp-row ed-reply" data-act="' + act + '"' + attrs + ">" + mark + "<span>" + esc(said) + "</span></button>";
+    const kept = w.kept && any ? '<div class="edp-missing" role="alert" data-err>' + esc(u.cards.length ? T("Not deleted, because these replies still use it.") : u.vars.length ? T("Not deleted, because another variable still uses it.")
+      : T("Not deleted, because the catalog still uses {VAR}.", { VAR: "{" + n + "}" })) + "</div>" : "";
+    return edHeadHtml(T("Where it is used"), u.cards.length ? T("A press opens the reply's editor.") : "") + kept
+      + (any ? '<div class="edp-rows">' + u.cards.map((c) => row("jump", ' data-id="' + esc(c.id) + '"', dotOf(c.shelf), titleShown(c))).join("")
+        + u.scenarios.map((t) => row("jump", ' data-sec="intents" data-id="' + esc(t.id) + '"', EDP().edpIcon("scenario"), label(t))).join("")
+        + u.vars.map((x) => row("vn-open", ' data-id="' + esc(x) + '"', veIcon("variable"), vrSaid(x))).join("")
+        + (u.facts ? row("jump", ' data-sec="facts"', EDP().edpIcon("keys"), T("Quick facts")) : "") + "</div>"
+        : '<p class="edp-none">' + esc(T("In no reply yet. It is put into a reply from the reply's editor.")) + "</p>")
+      + (w.id && rules.length > 1 ? '<div class="ve-form"><p class="edp-sub">' + esc(T("With one reply's own words")) + "</p><code>" + esc("{" + n + ":" + rules.map(() => "…").join("|") + "}") + "</code><p>"
+        + veWith(w, () => rules.map((r, i) => "<span>" + (i + 1) + " " + esc(r.name || vnWhen(rules, i)) + "</span>").join("")) + "</p></div>" : "");
+  }
+  /** The window's sections, in the designer's order. */
+  function veSections(w, sfx) {
+    const out = [["words", veLive(w) || veInline(w) ? T("Content") : T("What it writes"), "variable", () => veWordsHtml(w, sfx)]];
+    if (veHasHours(w.id)) out.push(["hours", T("Hours of the day"), "clock", () => veHoursHtml(w, sfx)]);
+    if (w.id === "NAME_VOCATIVE") out.push(["addr", T("Form of address"), "hail", () => edHeadHtml(T("Form of address"), T("The desk reads the customer's gender from the first name, and the agent corrects it in one click.")) + veWith(w, () => vrAddressHtml())]);
+    out.push(["where", T("Where it is used"), "reply", () => veWhereHtml(w)]);
+    return out;
+  }
+  /** The window's head, body and foot; null where its variable has left the catalog, or the engine's module is still on its way. */
+  function veHtml(key, w) {
+    if (!V()) { varsLoad().then((v) => { if (v) { edDrawn[key] = null; paintEds(); } }); return null; }
+    if (w.id && !veThere(w)) return null;
+    if (w.lost && !vnLost(w.lost)) w.lost = "";   /* filled meanwhile: the name is a variable's again */
+    txtReady(); cv2Ready();
+    const sfx = edSfx(key), secs = veSections(w, sfx), own = veOwn(w), list = w.id ? vnInOrder() : [], at = list.indexOf(w.id);
+    let body = EDP().edPanelHtml({ sections: secs.map(([k, label, icon, html]) => ({ key: k, icon, label: esc(label), body: html() })), open: secs.some((x) => x[0] === w.sec) ? w.sec : "words", label: esc(T("Sections")) });
+    secs.forEach(([k, , icon]) => { if (VE_DRAWN[icon]) body = body.replace(new RegExp('(data-sec="' + k + '"[^>]*>)<svg[^>]*></svg>'), (all, a) => a + veIcon(icon)); });
+    const step = (d, icon, word) => '<button type="button" class="edw-b" data-act="ed-step" data-k="' + key + '" data-d="' + d + '"' + (at < 0 || !list[at + d] ? " disabled" : "") + edStepSays(d, word) + ">" + I(icon) + "</button>";
+    const left = !w.id ? "" : !own ? '<button class="btn" data-act="vr-del">' + I("delete") + esc(T("Delete")) + "</button>" : vrChanged(w.id) ? '<button class="btn" data-act="vr-back">' + esc(T("Back to Etiuda's own")) + "</button>" : "";
+    return edFrame(key, "placeholder", { title: w.id ? T("Edit variable") : T("New variable"), name: veTitle(w), note: edNoteHtml("variable", !!w.id && veClash(w).length > 0), body,
+      nav: w.id ? step(-1, "chevron-up", T("Previous variable")) + step(1, "chevron-down", T("Next variable")) : "",
+      foot: left + '<span class="spacer"></span>' + edErrHtml() + '<span class="edp-status' + (w.id ? " tw-saved" : "") + '" role="status">' + esc(veStatus(w)) + '</span><button class="btn" data-act="ve-cancel">' + esc(T("Cancel")) + "</button>"
+        + (w.id ? '<button class="btn solid" data-act="ve-save">' + esc(T("Save")) + "</button>" : '<button class="btn solid" data-act="ve-save">' + I("add") + esc(T("Create")) + "</button>") });
+  }
+  /** The variables in the order their page shows them, every one of them where another page is on screen. */
+  function vnInOrder() {
+    const all = vrTeam().map((d) => d.name).concat(vrOwnShown());
+    if (S.section !== "variables") return all;
+    const w = regSinceOf(), k = (n) => { const x = w && w.vars.get(n); return x === "n" || x === "c" ? x : ""; };
+    return vnGroups(vnUses(), new Map(all.map((n) => [n, vnFaults(n)])), k).filter((g) => !g.lost).reduce((a, g) => a.concat(g.rows), []);
+  }
+  /** Prev and Next in a variable's window. */
+  function veStep(key, w, d) {
+    const e = edsHere(), list = vnInOrder(), at = list.indexOf(w.id), to = list[at + d];
+    if (at < 0 || !to) return;
+    const has = edKeyOf("variable", to);
+    if (!has) {
+      if (edStaged(w)) edKeepUndo([{ kind: "variable", w }]);
+      e.win[key] = Object.assign(veState(to), { lang: w.lang });
+      edDrawn[key] = null;
+    }
+    EDS.open(e.st, has || key, to);
+    S.err = null; edBind(); paint(); edFocus(has || key);
+  }
+
+  /* ---- the doors --------------------------------------------------------------------------------------------------------------------- */
+  /** A variable's editor opened, or brought forward; a name nothing fills, a new variable of that name. `o.name` puts the hand in its name;
+   *  `o.kept` opens where it is used, saying why it was not deleted. */
+  function vnOpen(n, o) {
+    if (!V()) { varsLoad().then((v) => { if (v) vnOpen(n, o); }); return true; }
+    if (vnLost(n)) { veNew(n); return true; }
+    if (S.section === "variables") vnState().at = "r:" + n;
+    if (!edOpenTag(veState(n))) return false;
+    const e = edsHere(), key = edKeyOf("variable", n), w = key ? e.win[key] : null;
+    if (!w) return false;
+    if (o && (o.kept || o.name)) { w.sec = o.kept ? "where" : "words"; w.kept = !!o.kept; edDraw(key, true); edPlace(); }
+    if (o && o.name) { const f = $("#vrCode" + edSfx(key)); if (f && f.focus) { f.focus(); if (f.select) f.select(); } }
+    return true;
+  }
+  /** A new variable's editor: the one already open comes forward as it was, one for a name nothing fills beside it. */
+  function veNew(lost) {
+    if (!V()) { varsLoad().then((v) => { if (v) veNew(lost); }); return; }
+    const e = edsMake(), name = lost || "";
+    if (!e) return;
+    const news = Object.keys(e.win).filter((k) => edKindOf(k) === "variable" && !e.win[k].id), has = news.find((k) => (e.win[k].lost || "") === name && !e.win[k].gone);
+    if (!has) news.filter((k) => !edStaged(e.win[k])).forEach((k) => edCloseWin(k, false));
+    edOpenTag(has ? e.win[has] : veNewState(name));
+  }
+
+  /* ---- what a hand types and chooses ------------------------------------------------------------------------------------------------- */
+  const riOf = (el) => +el.getAttribute("data-ri"), ciOf = (el) => +el.getAttribute("data-ci");
+  /** The name made from what a variable fills in, until one is typed by hand: its first words that say something, in capitals. */
+  function vnNameFrom(s) {
+    const drop = "the a an of for to in on is what when where who how our we it s w z i na sie do o od po co kiedy gdzie kto jak dla".split(" ");
+    const base = searchFold(s).split(/[^a-z0-9]+/).filter((x) => x && drop.indexOf(x) < 0).slice(0, 3).join("_").toUpperCase().replace(/^[0-9_]+/, "");
+    if (!base) return "";
+    let n = base;
+    for (let i = 2; vrNameSaid(n, null); i++) { if (i > 99) return ""; n = base + "_" + i; }
+    return n;
+  }
+  /** What the window says of its typing, in place: its marks, its rows, its preview, and the language tabs' marks. The field typed in is never drawn again. */
+  function veLight(key, w) {
+    const e = edsHere(), el = edEl(key);
+    S.err = null;
+    if (e) edDirtySync(e);
+    edSaidInPlace(); edPlace(); veSeeAll(key);
+    if (!el || !el.querySelectorAll) return;
+    const note = el.querySelector("[data-ve-name]"), err = el.querySelector(".foot [data-err]"), lack = veLive(w) ? veWith(w, (n) => vnFaults(n)).langs : [];
+    if (note) note.innerHTML = veNameNote(w);
+    if (err && err.remove) err.remove();
+    Array.prototype.forEach.call(el.querySelectorAll('[data-act="ve-tab"]'), (b) => {
+      const l = b.getAttribute("data-v"), on = lack.indexOf(l) >= 0, i = b.firstElementChild;
+      b.classList.toggle("ck-tab", on);
+      if (on) b.setAttribute("aria-description", vnNoWords([l])); else b.removeAttribute("aria-description");
+      if (on && !i) b.innerHTML = '<span class="mg-w lit">' + esc(winLangWord(l)) + "</span>"; else if (!on && i) b.textContent = winLangWord(l);
+    });
+  }
+  /** An act on the window's copy: done, the window drawn again from it, and the hand put where `focus` says. */
+  function veAct(el, fn, focus) {
+    const at = veFrom(el);
+    if (!at || !at.w.staged || !veLive(at.w)) return;
+    fn(at.w, at.w.staged);
+    S.err = null;
+    const e = edsHere(); if (e) edDirtySync(e);
+    edDraw(at.key, true); edPlace();
+    const box = edEl(at.key), q = typeof focus === "function" ? focus(at.w) : focus, f = q && box && box.querySelector ? box.querySelector(q) : null;
+    if (f && f.focus) { f.focus({ preventScroll: true }); if (f.isContentEditable === true) edCaretPut(f, f.textContent.length, f.textContent.length); if (f.scrollIntoView) f.scrollIntoView({ block: "nearest" }); }
   }
   /* A fact chosen takes its kind's first comparison and a value of its kind. */
   function vrFresh(fact) {
@@ -10249,33 +10666,194 @@
       : ch && ch.length ? (fact === "weekday" ? 6 : ch[0]) : "";
     return op === "set" || op === "unset" ? { fact, op } : { fact, op, value };
   }
-  function vrDraftHasText(vr) {
-    const v = vr || S.vr, f = v && v.fresh;
-    if (!f) return false;
-    if (String(v.typedName || f.name || "").trim()) return true;
-    if (String(f.about || "").trim()) return true;
-    return (f.rules || []).some((r) =>
-      (r.when && r.when.some((c) => c.fact || c.op || c.value)) ||
-      (r.write && Object.values(r.write).some((w) => String(w || "").trim())));
+  /** A field of a variable's window typed into or chosen: kept in the window's copy until Save. True where it was one. */
+  function vrInput(el) {
+    const k = el.getAttribute("data-vr"), at = k ? veFrom(el) : null;
+    if (!at || !at.w.staged) return false;
+    const w = at.w, s = w.staged, ri = riOf(el), ci = ciOf(el), r = s.rules[ri], c = r && r.when ? r.when[ci] : null, v = String(el.value == null ? "" : el.value);
+    if (k === "about") {
+      s.about = v;
+      if (!w.id && !w.lost && !w.named && !w.gone) { s.name = vnNameFrom(v); const f = $("#vrCode" + edSfx(at.key)); if (f) f.value = s.name; }
+    } else if (k === "name") {
+      const up = v.toUpperCase().replace(/[\s-]/g, "_"), from = el.selectionStart;
+      if (up !== v) { el.value = up; if (el.setSelectionRange && from != null) el.setSelectionRange(from, from); }
+      s.name = up; w.named = !!up;
+    } else if (k === "hour") {
+      const key = el.getAttribute("data-k"), was = el.nextElementSibling; s.hours = Object.assign({}, s.hours, { [key]: v });
+      if (was && was.classList && was.classList.contains("vr-was")) was.hidden = v === veHoursOwn()[key];
+    } else if (!r) return true;
+    else if (k === "rname") { if (v.trim()) r.name = v; else delete r.name; }
+    else if (k === "write") {
+      /* a language emptied is one without words, and the first language's words stand for it; one that was saved empty stays so */
+      const l = el.getAttribute("data-l"), words = vrWordsOf(el), was = w.base ? veGet(w.base, ["rules", ri, "write", l]) : undefined;
+      r.write = Object.assign({}, r.write, { [l]: words });
+      if (!words && (was === undefined || (was && l !== langs()[0]))) delete r.write[l];
+      if (!words && el.innerHTML) el.innerHTML = "";   /* the line left behind by the last letter would hide the hint */
+    } else if (k === "join") { if (v === "or") r.join = "or"; else delete r.join; }
+    else if (!c) return true;
+    else if (k === "op") {
+      c.op = v;
+      if (v === "set" || v === "unset") delete c.value;
+      else if (v === "oneof") c.value = c.value == null || c.value === "" ? [] : [].concat(c.value);
+      else if (Array.isArray(c.value)) c.value = c.value.length ? c.value[0] : vrFresh(c.fact).value;
+      else if (c.value == null) c.value = vrFresh(c.fact).value;
+    } else if (k === "oneof-add") {
+      if (!v) return true;
+      const was = Array.isArray(c.value) ? c.value.map(String) : [];
+      if (was.indexOf(v) < 0) c.value = was.concat([v]);
+    } else if (k === "val-date") { const m = /^\d{4}-(\d{2})-(\d{2})$/.exec(v); if (m) c.value = m[1] + "-" + m[2]; }
+    else if (k === "val") { const kind = V().VAR_FACTS[c.fact]; c.value = kind === "count" || kind === "weekday" ? +v || 0 : v; }
+    if (k === "op" || k === "oneof-add") { edDraw(at.key, true); edPlace(); }
+    veLight(at.key, w);
+    return true;
   }
-  /* THE VARIABLES PAGE'S STATE IS ITS CATALOG'S: the one on screen's is S.vr, another tab's is in its place (placeOf). */
-  const vrPage = () => ({ name: null });
-  /** The pages holding a new variable with something in it, a catalog's (`dir`) or every open one's. */
-  function vrsHeld(dir) {
-    const all = S.tabs.filter((t) => dir == null || t.dir === dir).map((t) => (S.open && S.open.dir === t.dir ? S.vr : t.place && t.place.vr));
-    return all.filter((v) => v && v.fresh && vrDraftHasText(v));
+  /** A rule put in another's place, the last staying last; the open one stays open. */
+  function veMoved(w, from, to) {
+    const rules = w.staged.rules, open = rules[veAt(w)] || null, t = Math.min(Math.max(0, to), rules.length - 2);
+    if (from >= rules.length - 1 || from === t) return;
+    rules.splice(t, 0, rules.splice(from, 1)[0]);
+    w.ri = open ? rules.indexOf(open) : -1;
   }
-  /** An act held for a new variable not yet named: its page in front with what was typed, and why said there. */
-  async function vrShowHeld(dir, closing) {
-    await openToSection(dir, "variables");
-    if (!onDir(dir) || S.section !== "variables") return;
-    S.vr.name = ""; S.vr.menu = null;
-    S.vr.heldSaid = S.err = closing ? T("This catalog stays open while an editor holds a new entry not yet created")
-      : T("This catalog has a new variable without a name. Name it first, or choose another variable to discard it.");
-    paint();
-    const said = document.querySelector("#main .vr > .dashed");
-    if (said && said.scrollIntoView) said.scrollIntoView({ block: "center" }); /* the page may stand scrolled down its list */
+  /* A RULE IS CARRIED TO ITS PLACE by its row, as a reply's are; the last, for every other customer, stays last. */
+  let veDrag = null;
+  document.addEventListener("dragstart", (e) => {
+    const r = e.target && e.target.closest ? e.target.closest(".ve-rl[draggable]") : null;
+    veDrag = r;
+    if (r && e.dataTransfer) { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", ""); }
+    if (r) r.classList.add("going");
+  });
+  document.addEventListener("dragover", (e) => {
+    const r = veDrag && e.target.closest ? e.target.closest(".ve-rs>*") : null;
+    if (!r || r.parentNode !== veDrag.parentNode) return;
+    e.preventDefault();
+    if (r === veDrag) return;
+    const b = r.getBoundingClientRect(), last = r === r.parentNode.lastElementChild;
+    if (last || e.clientY < b.top + b.height / 2) r.before(veDrag); else r.after(veDrag);
+  });
+  document.addEventListener("dragend", () => {
+    const r = veDrag; veDrag = null;
+    if (r) veAct(r, (w) => veMoved(w, riOf(r), Array.prototype.indexOf.call(r.parentNode.children, r)));
+  });
+  /** The menu of conditions put away, in place. */
+  function veMenuShut(focus) {
+    const m = veMenu, e = edsHere(), key = m ? edKeyOfWin(e, m.w) : null, el = key ? edEl(key) : null;
+    veMenu = null;
+    const b = el && el.querySelector ? el.querySelector('[data-act="vr-fact-menu"][aria-expanded="true"]') : null, list = el && el.querySelector ? el.querySelector(".vr-conds .vr-menu") : null;
+    if (list) list.remove();
+    if (b) { b.setAttribute("aria-expanded", "false"); if (focus) b.focus({ preventScroll: true }); }
   }
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && e.target && e.target.getAttribute && e.target.getAttribute("data-vr") === "write") { e.preventDefault(); return; }   /* a variable's words are one line */
+    if (!veMenu || e.ctrlKey || e.altKey || e.metaKey || e.isComposing) return;
+    if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); veMenuShut(true); return; }
+    const a = document.activeElement, list = a && a.closest ? a.closest(".vr-conds .vr-menu") : null, rows = list ? Array.from(list.querySelectorAll('[role="menuitem"]')) : [];
+    const at = rows.indexOf(a), to = e.key === "ArrowDown" ? at + 1 : e.key === "ArrowUp" ? at - 1 : e.key === "Home" ? 0 : e.key === "End" ? rows.length - 1 : null;
+    if (to == null || !rows.length) return;
+    e.preventDefault(); rows[(to + rows.length) % rows.length].focus();
+  }, true);
+
+  /* ---- Save, Create, Delete ---------------------------------------------------------------------------------------------------------- */
+  const edBusy = new WeakSet();
+  /** What Save refuses, at its field: [{sec, field, message}]. */
+  function veRefusals(w) {
+    const s = w.staged, out = [];
+    if (!veOwn(w)) {
+      const bad = !s.name ? T("A variable needs a name.") : w.lost && s.name === w.lost ? "" : vrNameSaid(s.name, w.id);
+      if (!String(s.about || "").trim()) out.push({ sec: "words", field: "#vrAbout", message: T("Say what it fills in.") });
+      if (bad) out.push({ sec: "words", field: "#vrCode", message: bad });
+      if (!veWorded(s)) out.push({ sec: "words", field: "", message: T("A variable needs words to write.") });
+    }
+    if (s.hours && !veHoursOk(s.hours)) {
+      const m = veMins(s.hours), k = V().VAR_DAYPARTS[!isFinite(m[0]) ? 0 : !isFinite(m[1]) || m[1] <= m[0] ? 1 : 2];
+      out.push({ sec: "hours", field: "#vrHour-" + k, after: ".ve-hours", message: T("Three times, each later than the one before.") });
+    }
+    return out;
+  }
+  /** Those said at their fields, the first one's section open with the hand in it. */
+  function veShowRefused(key, w, list) {
+    const sfx = edSfx(key), words = list.find((m) => !m.field);
+    w.sec = list[0].sec;
+    if (words && veAt(w) < 0) w.ri = w.staged.rules.length - 1;
+    edDraw(key, true); edPlace();
+    const el = edEl(key), q = (s) => (el && el.querySelector ? el.querySelector(s) : null);
+    if (list.some((m) => m.field === "#vrCode") && q("[data-ve-name]")) q("[data-ve-name]").textContent = "";
+    if (edPanelIn(el)) EDP().edPanelMiss(el, list.map((m) => ({ sec: m.sec, field: m.field ? q(m.field + sfx) : q('[data-vr="write"]'), after: m.after ? q(m.after) : null, message: m.message })));
+  }
+  /** SAVE, and Create: the window's copy goes to the file in one change, a new name into every reply, scenario and variable that uses it. A saved
+   *  one's window stays open and a new one's closes; a refusal keeps everything the window holds. */
+  async function veSave(key, w) {
+    if (!w || !w.staged || !S.open || !V() || edBusy.has(w)) return;
+    const bad = veRefusals(w);
+    if (bad.length) { veShowRefused(key, w, bad); return; }
+    if (w.staged.hours) w.staged.hours = veClocks(Object.fromEntries(V().VAR_DAYPARTS.map((k, i) => [k, veMins(w.staged.hours)[i]])));
+    w.staged.about = String(w.staged.about || "").trim();
+    if (w.id && !veChanges(w).length) { S.err = null; edDraw(key, true); edPlace(); return; }
+    edBusy.add(w); edSaidInPlace();
+    try { await veSend(w, false); }
+    catch (err) { S.err = errOf({ error: String((err && err.message) || err) }); }
+    finally { edBusy.delete(w); }
+    const k = edKeyOfWin(edsHere(), w);
+    if (k) { edDraw(k, true); edPlace(); }
+  }
+  async function veSend(w, again) {
+    const dir = S.open.dir, from = w.id || "", to = veOwn(w) ? from : w.staged.name, o = { from, name: to, def: veDef(w, to) }, file = vrVars().hours || null;
+    if (from) o.base = vrCat(from) ? ceCopy(vrCat(from)) : null;
+    if (w.staged.hours && !ceSame(w.staged.hours, w.base.hours)) Object.assign(o, { hours: ceSame(w.staged.hours, veHoursOwn()) ? null : ceCopy(w.staged.hours), baseHours: file });
+    const sent = Object.assign(ceCopy(w.staged), { name: to });
+    /* the page holds what was written before it is painted, so the window is never taken for one whose variable is gone */
+    const r = await vnSave(o, (here) => { if (from) { w.base = here ? veSnap(to) : sent; w.clashed = false; w.kept = false; } });
+    if (!r) return;
+    const e = edsHere(), here = onDir(dir), key = edKeyOfWin(e, w);
+    if (r.error) { if (!here) edSettle(w, errOf(r)); return; }
+    if (r.refused === "changed" || r.refused === "gone") {
+      if (!here) return;
+      veTook(from, r.refused === "gone" ? null : r.theirs, r.hours);
+      veRebase(w);
+      const bad = r.refused === "changed" && !veClash(w).length ? veRefusals(w) : null;   /* their hours and these together may be out of order */
+      if (bad && !bad.length && !again) return veSend(w, true);
+      paint();
+      if (bad && bad.length) { const k = edKeyOfWin(edsHere(), w); if (k) veShowRefused(k, w, bad); return; }
+      if (r.refused === "changed") tell(edNoteText("variable"));
+      return;
+    }
+    if (r.refused === "name" && !here) { edSettle(w, T("{VAR} is already a variable here.", { VAR: "{" + to + "}" })); return; }
+    if (r.refused === "name" && key) { veShowRefused(key, w, [{ sec: "words", field: "#vrCode", message: vrNameSaid(to, from) || T("{VAR} is already a variable here.", { VAR: "{" + to + "}" }) }]); return; }
+    if (r.refused === "no changes") { if (from) w.base = sent; return; }
+    if (r.refused || from) return;
+    if (here) vnState().at = "r:" + to;
+    const ended = edCreated(w, to, sent, here);
+    if (here) { S.err = null; paint(); if (ended) edFocusHand(); }
+  }
+  /** What the file holds of one variable, and of the hours, taken into the page where another Studio changed it. */
+  function veTook(name, def, hours) {
+    const v = vrCopy(vrVars()), list = (v.list || []).filter((d) => d && d.name !== name).concat(def ? [def] : []);
+    if (list.length) v.list = list; else delete v.list;
+    if (hours) v.hours = hours; else if (hours === null) delete v.hours;
+    if (Object.keys(v).length) S.open.draft.variables = v; else delete S.open.draft.variables;
+    regTick++;
+  }
+  /** The window's own Delete, and the row's: a variable still used is kept, its editor open where it is used. What an open window of it held
+   *  waits with the Undo. */
+  async function vnDelete(n) {
+    const name = vrSaid(n), k = edKeyOf("variable", n), w = k ? edsHere().win[k] : null;
+    if (w) w.deleting = true;   /* its own Delete: the window ends without the line for a deletion elsewhere */
+    const r = await vnWrite((dir) => API.deleteVariable(dir, n), () => T("Deleted “{NAME}”. ##variable", { NAME: name }));
+    if (w && (!r || r.error || r.refused)) { delete w.deleting; const at = edKeyOfWin(edsHere(), w); if (at) { edDraw(at, true); edPlace(); } }
+    if (r && r.refused === "in use" && S.open) { vnShut().delete("team"); vnOpen(n, { kept: true }); }
+    return r;
+  }
+  /** One of Etiuda's own put back as it came; the parts of the day, which two share, with either of them. What its window held unsaved waits with
+   *  the Undo. */
+  async function vnBack(n) {
+    const k = edKeyOf("variable", n), w = k ? edsHere().win[k] : null, typed = w && edStaged(w) ? Object.assign({}, w, { staged: ceCopy(w.staged), base: ceCopy(w.base), wayIn: null }) : null;
+    const r = await vnWrite((dir) => API.putVariable(dir, Object.assign({ from: n, name: n, def: null }, veHasHours(n) ? { hours: null } : {})),
+      () => T("“{NAME}” is Etiuda's own again.", { NAME: vrSaid(n) }), null, (here) => { if (w && here) { w.staged = veSnap(n); w.base = veSnap(n); w.ri = -1; w.clashed = false; } });
+    if (r && !r.error && !r.refused && typed && S.undo) S.undo.held = [typed];
+    const at = w ? edKeyOfWin(edsHere(), w) : null;
+    if (at) { edDraw(at, true); edPlace(); }
+    return r;
+  }
+
   /* STUDIO'S WINDOW CLOSING OVER UNSAVED EDITORS, in the shape of the desk's "Close Etiuda Desk?" (src/modules/tabs.js askClose): the
      designer's words, Cancel then Confirm, or the act's own name for Quit and Sign out, Cancel holding the focus. */
   function studioCloseCoverHtml() {
@@ -10295,16 +10873,6 @@
       + '<div class="foot"><span class="spacer"></span><button class="btn solid" data-act="cover-close" id="scStay">' + esc(T("Cancel")) + "</button>"
       + '<button class="btn" data-act="studio-close-go">' + esc(quit ? T("Quit ##button") : edCloseFrom === "signout" ? T("Sign out") : edCloseFrom === "switch" ? T("Restart") : T("Confirm")) + "</button></div>";
   }
-  function vrDiscardCoverHtml() {
-    onScreen("variables");
-    return "<h2>" + esc(T("Discard this new variable?")) + "</h2>"
-      + '<div class="body"><p class="lede">'
-      + esc(T("Choosing another variable discards what was typed for this one."))
-      + "</p></div>"
-      + '<div class="foot"><span class="spacer"></span>'
-      + '<button class="btn solid" data-act="cover-close">' + esc(T("Cancel")) + "</button>"
-      + '<button class="btn" data-act="vr-discard-go">' + esc(T("Confirm")) + "</button></div>";
-  }
   /** What the next publish of the catalog on screen makes: past its last published revision, and past every one the Archive holds. */
   const nextRevHere = () => (S.open && S.open.project ? Math.max((S.open.project.rev | 0) + 1, S.open.next | 0) : 1);
   /* UNDOING A RESTORE THAT LATER EDITS SIT AFTER, asked under its row of the publish window's list. The count is the journal
@@ -10319,88 +10887,67 @@
       + '<button type="button" class="btn sm" data-act="undo-restore-go">' + esc(T("Confirm")) + "</button></span></div>";
   }
   const VR_ACTS = {
-    "vr-open": (el) => {
-      const v = el.getAttribute("data-v");
-      if (v && S.vr.fresh && vrDraftHasText()) {
-        S.vr.askOpen = v; S.vr.askNew = null;
-        S.cover = "vr-discard";
-        paintCover();
-        return;
-      }
-      S.vr.name = v; S.vr.menu = null; S.vr.typedName = null; S.vr.hours = null;
-      if (S.vr.name) S.vr.fresh = null;
-      paintMain();
+    "vr-new": () => { if (S.vrIns) { S.vrIns = null; vrInsPaint(); } veNew(""); },
+    /* a variable's words pressed in a reply's preview, or its pen in the menu of Insert variable */
+    "vr-see": (el) => { if (S.vrIns) { S.vrIns = null; vrInsPaint(); } vnOpen(el.getAttribute("data-v")); },
+    "ve-save": (el) => { const at = veFrom(el); return at ? veSave(at.key, at.w) : null; },
+    "ve-cancel": (el) => { const at = veFrom(el); if (at) edX(at.key); },
+    "ve-tab": (el) => {
+      const at = veFrom(el), l = el.getAttribute("data-v");
+      if (!at || langs().indexOf(l) < 0 || at.w.lang === l) return;
+      at.w.lang = l; edDraw(at.key, true); edPlace();
+      const b = document.querySelector("#edw-" + at.key + ' [data-act="ve-tab"][data-v="' + CSS.escape(l) + '"]');
+      if (b && b.focus) b.focus({ preventScroll: true });
     },
-    "vr-discard-go": () => {
-      const v = S.vr.askOpen, fresh = S.vr.askNew === true;
-      S.vr.askOpen = null; S.vr.askNew = null;
-      S.vr.fresh = null;
-      S.vr.typedName = null;
-      S.cover = null;
-      paintCover();
-      if (fresh) { ACTS["vr-new"](); return; }
-      if (v) { S.vr.name = v; S.vr.menu = null; S.vr.hours = null; }
-      paintMain();
-    },
-    "vr-new": () => {
-      /* A new variable over a draft with text in it asks first, as choosing another variable does (rename review 5). */
-      if (S.vr.fresh && vrDraftHasText()) { S.vr.askNew = true; S.vr.askOpen = null; S.cover = "vr-discard"; paintCover(); return; } /* plant:vr-new-asks */
-      S.vr.fresh = { name: "", about: "", rules: [{ when: [{ fact: "", op: "" }], write: {} }, { when: [], write: {} }] };
-      S.vr.name = ""; S.vr.typedName = ""; S.vr.menu = null; paintMain();
-    },
-    /* back to the list; a new variable with something in it asks first */
-    "vr-list": () => {
-      if (S.vr.fresh && vrDraftHasText()) { S.vr.askOpen = null; S.vr.askNew = null; S.cover = "vr-discard"; paintCover(); return; }
-      S.vr = vrPage(); S.err = null; paint();
-    },
-    "vr-back": () => vnBack(S.vr.name),
-    "vr-del": () => vnDelete(S.vr.name),
-    "vr-rule-add": () => {
-      vrEdit(S.vr.name, (d) => { d.rules.splice(d.rules.length - 1, 0, { when: [{ fact: "", op: "" }], write: {} }); });
-      paintMain();
-    },
-    "vr-rule-del": (el) => {
-      const ri = riOf(el);
-      vrEdit(S.vr.name, (d) => { if (ri < d.rules.length - 1) d.rules.splice(ri, 1); });
-      paintMain();
-    },
-    "vr-cond-add": (el) => {
-      const ri = riOf(el);
-      vrEdit(S.vr.name, (d) => { if (d.rules[ri]) d.rules[ri].when.push({ fact: "", op: "" }); });
-      paintMain();
-    },
+    "vr-back": (el) => { const at = veFrom(el); return at ? vnBack(at.w.id) : null; },
+    "vr-del": (el) => { const at = veFrom(el); return at ? vnDelete(at.w.id) : null; },
+    "ve-rule": (el) => { const i = riOf(el); veAct(el, (w) => { w.ri = i; }, '[data-vr="write"]'); },
+    "vr-rule-add": (el) => veAct(el, (w, s) => { w.ri = s.rules.length - 1; s.rules.splice(w.ri, 0, { when: [{ fact: "", op: "" }], write: {} }); }, '[data-act="vr-fact-menu"]'),
+    "vr-rule-del": (el) => veAct(el, (w, s) => { if (riOf(el) < s.rules.length - 1) s.rules.splice(riOf(el), 1); w.ri = -1; }, '[data-act="vr-rule-add"]'),
+    "ve-rule-up": (el) => veAct(el, (w) => veMoved(w, riOf(el), riOf(el) - 1), (w) => '[data-act="ve-rule-up"]' + (w.ri ? "" : ", .ve-rh input")),
+    "ve-rule-down": (el) => veAct(el, (w) => veMoved(w, riOf(el), riOf(el) + 1), (w) => (w.ri < w.staged.rules.length - 2 ? '[data-act="ve-rule-down"]' : ".ve-rh input")),
+    "vr-cond-add": (el) => veAct(el, (w, s) => { const r = s.rules[riOf(el)]; if (r) r.when = (r.when || []).concat([{ fact: "", op: "" }]); }, ".vr-cond:last-of-type [data-act=\"vr-fact-menu\"]"),
+    "ve-cond-del": (el) => veAct(el, (w, s) => { s.rules[riOf(el)].when.splice(ciOf(el), 1); }, '[data-act="vr-cond-add"]'),
     "vr-fact-menu": (el) => {
-      const ri = riOf(el), ci = ciOf(el), m = S.vr.menu;
-      S.vr.menu = m && m.ri === ri && m.ci === ci ? null : { ri, ci };
-      paintMain();
+      const ri = riOf(el), ci = ciOf(el);
+      veAct(el, (w) => { const m = veMenuOf(w); veMenu = m && m.ri === ri && m.ci === ci ? null : { w, ri, ci }; }, () => (veMenu ? ".vr-conds .vr-menu .vr-mi" : '[data-act="vr-fact-menu"][data-ri="' + ri + '"][data-ci="' + ci + '"]'));
+      const list = veMenu ? document.querySelector("#edw-" + edKeyOfWin(edsHere(), veMenu.w) + " .vr-conds .vr-menu") : null;
+      if (list && list.scrollIntoView) list.scrollIntoView({ block: "nearest" });
     },
     "vr-fact": (el) => {
-      const f = el.getAttribute("data-v");
-      S.vr.menu = null;
-      if (S.vr.fresh && S.vr.name === "") {
-        const c = S.vr.fresh.rules[riOf(el)].when[ciOf(el)];
-        Object.keys(c).forEach((k) => delete c[k]); Object.assign(c, vrFresh(f));
-      } else vrCondEdit(el, (c) => { Object.keys(c).forEach((k) => delete c[k]); Object.assign(c, vrFresh(f)); });
-      paintMain();
+      const ri = riOf(el), ci = ciOf(el), f = el.getAttribute("data-v");
+      veMenu = null;
+      veAct(el, (w, s) => { s.rules[ri].when[ci] = vrFresh(f); }, '[data-act="vr-fact-menu"][data-ri="' + ri + '"][data-ci="' + ci + '"]');
     },
     "vr-oneof-del": (el) => {
       const x = el.getAttribute("data-v");
-      vrCondEdit(el, (c) => { c.value = (Array.isArray(c.value) ? c.value : []).filter((y) => String(y) !== x); });
-      paintMain();
+      veAct(el, (w, s) => { const c = s.rules[riOf(el)].when[ciOf(el)]; c.value = (Array.isArray(c.value) ? c.value : []).filter((y) => String(y) !== x); }, '[data-vr="oneof-add"][data-ri="' + riOf(el) + '"][data-ci="' + ciOf(el) + '"]');
     },
     "vr-pax": (el) => {
-      const was = vrAddressAt() || { pl: "first", en: "first" };
-      const at = Object.assign({}, was); at[el.getAttribute("data-l")] = el.getAttribute("data-v");
-      const next = vrCopy(vrVars());
-      next.list = (next.list || []).filter((d) => d && d.name !== "NAME_VOCATIVE");
-      if (!(at.pl === "first" && at.en === "first")) next.list.push({ name: "NAME_VOCATIVE", rules: vrAddressRules(at.pl, at.en) });
-      vrPut(next);
-      paintMain();
+      const l = el.getAttribute("data-l"), v = el.getAttribute("data-v");
+      veAct(el, (w, s) => {
+        const at = Object.assign({ pl: "first", en: "first" }, veWith(w, () => vrAddressAt()), { [l]: v });
+        s.rules = at.pl === "first" && at.en === "first" ? veOwnRules(w.id) : vrAddressRules(at.pl, at.en); w.ri = -1;
+      }, '[data-act="vr-pax"][data-l="' + l + '"][data-v="' + v + '"]');
     },
-    "vr-test": () => {
+    "vr-test": (el) => {
       S.vrTest = (S.vrTest || 0) + 1;
-      paintMain();
+      const box = el && el.closest ? el.closest("[data-ve-see]") : null;
+      paintMain(); veSeeAll();
       ceKeys().forEach((k) => { const w = edsHere().win[k], c = w && w.id ? cardById(w.id) : null; if (c) pvPaint(c); }); /* plant:cwd-own-card */
+      const b = box && box.querySelector ? box.querySelector('[data-act="vr-test"]') : null;
+      if (b && b.focus) b.focus({ preventScroll: true });
+    },
+    /* the closest variable in the place of the name nothing fills: its window ends, what was typed in it waiting with the Undo */
+    "ve-near": async (el) => {
+      const at = veFrom(el);
+      if (!at || !at.w.lost) return null;
+      const w = at.w, typed = edStaged(w), r = await vnMend(w.lost, el.getAttribute("data-v")), k = edKeyOfWin(edsHere(), w);
+      if (!r || r.error || r.refused || !k) { if (k) { edDraw(k, true); edPlace(); } return r; }
+      edCloseWin(k, false);
+      if (typed && S.undo) S.undo.held = [w];
+      paint(); edFocusHand();
+      return r;
     },
     "vn-pick": (el) => vnHold("r:" + el.getAttribute("data-id")), "vn-group": (el) => vnHold("c:" + el.getAttribute("data-id")),
     "vn-fold": (el) => vnFold(el.getAttribute("data-id")),
@@ -10413,14 +10960,6 @@
     "vn-unfilter": () => { vnState().only = ""; paintMain(); },
     "vn-sort": (el) => { const st = vnState(); st.sort = ptTurn(st.sort, el.getAttribute("data-v")); paintMain(); }, "vn-sort-off": () => { vnState().sort = null; paintMain(); },
     "vn-open": (el) => vnOpen(el.getAttribute("data-id")),
-    "vn-no-off": () => { const st = vnState(); st.no = null; st.mend = ""; paintMain(); },
-    "vn-show": (el) => { const no = vnState().no; return no && no.name === el.getAttribute("data-id") ? repliesShow(no.places.replies.map((c) => c.id)) : null; },
-    "vn-near": (el) => vnMend(el.getAttribute("data-id"), el.getAttribute("data-v")),
-    "vn-make": async (el) => {
-      const n = el.getAttribute("data-id"), r = await vnSave({ from: "", name: n, def: { about: "", rules: [{ when: [], write: {} }] } });
-      if (r && !r.error && !r.refused) vnOpen(n);
-      return r;
-    },
     "vr-insert": (el) => {
       const l = el.getAttribute("data-l"), at = el.getAttribute("data-vr-at"), i = at == null ? null : +at;
       S.vrIns = S.vrIns && S.vrIns.card === S.sel && boxKey(S.vrIns.l, S.vrIns.i) === boxKey(l, i) && !S.vrIns.brace ? null : { l, i, brace: false, card: S.sel };
@@ -10429,182 +10968,11 @@
     "vr-ins": (el) => vrInsTake(el.getAttribute("data-v")),
   };
 
-  /* Leaving the name field ends that typing, and a saved variable's new name is taken up there (vrRename). */
-  function vrNameLeave(e) {
-    const t = e && e.target;
-    if (!t || !t.getAttribute || t.getAttribute("data-vr") !== "name" || !S.vr) return;
-    const ty = S.vr.typing, to = S.vr.typedName;
-    S.vr.typing = null; /* plant:vr-name-leave */
-    if (!ty || ty.was == null || !to || to === ty.was || vrNameSaid(to, ty.was) || !S.open) return;
-    const page = S.vr, dir = S.open.dir;
-    varRenaming = (async () => {
-      await 0; /* a repaint that takes the field off and puts it back under the hand is no leaving */
-      const now = document.querySelector('#main input[data-vr="name"]');
-      if (now && now === document.activeElement && S.vr === page) { page.typing = ty; return; }
-      if (S.open && S.open.dir === dir) await vrRename(page, ty.was, to);
-    })().catch((err) => { S.err = errOf({ error: String((err && err.message) || err) }); paint(); })
-      .finally(() => { varRenaming = null; });
-  }
-  let varRenaming = null;
-  /* A NAME TYPED AND STILL IN ITS FIELD IS A WAITING EDIT, as the other fields' are: the window closing or another catalog opening takes it. */
-  function vrNamePending() {
-    const ty = S.vr && S.vr.typing, to = S.vr && S.vr.typedName;
-    return S.open && ty && ty.was != null && to && to !== ty.was && !vrNameSaid(to, ty.was) ? { page: S.vr, from: ty.was, to } : null;
-  }
-  function vrNameTake() {
-    const p = vrNamePending();
-    if (!p) return;
-    p.page.typing = null;
-    varRenaming = vrRename(p.page, p.from, p.to)
-      .catch((err) => { S.err = errOf({ error: String((err && err.message) || err) }); paint(); })
-      .finally(() => { varRenaming = null; });
-  }
-  /* A press under way is let finish before a repaint, or it would take the thing pressed from under the pointer. */
-  let pressing = false;
-  document.addEventListener("pointerdown", () => { pressing = true; }, true);
-  ["pointerup", "pointercancel"].forEach((k) => document.addEventListener(k, () => { pressing = false; }, true));
-  const pressOver = () => (pressing ? new Promise((ok) => document.addEventListener("pointerup", () => setTimeout(ok, 0), { once: true })) : Promise.resolve());
-  /** A saved variable renamed in its definition and every place its token stands, one change the undo bar takes back. The page takes the
-   *  name first, so an edit made before the answer goes under it. */
-  async function vrRename(page, from, to) {
-    const dir = S.open.dir, d = vrListOf().find((x) => x && x.name === from);
-    if (!d) return;
-    const sent = [flush(), flushTag(), flushFacts(), flushVarsNow()]; /* each takes what waits before the first await */
-    d.name = to; page.typedName = null;
-    if (page.name === from) page.name = to;
-    /* one refused waits with the old name in it, so the rename is not sent; its error is already said */
-    const r = (await Promise.all(sent)).every(Boolean) ? await API.renameVariable(dir, from, to) : { refused: "waiting" };
-    const log = r && !r.error && !r.refused ? edRenameHeld(dir, from, to) : null;
-    await pressOver();
-    if (!onDir(dir)) return;
-    if (!r || r.error || r.refused) {
-      d.name = from;
-      if (page.name === to) page.name = from;
-      if (r && r.error) S.err = errOf(r);
-      paint();
-      return;
-    }
-    vrWaitingOver({ dir, draft: r.draft }); /* an edit made meanwhile stays over the answer */
-    S.err = null; tookBulk(r);
-    if (S.undo) S.undo.heldLog = log;
-    paint();
-  }
-  document.addEventListener("focusout", vrNameLeave);
-  /* A field of the open variable typed into: the words and names save without a repaint, so the
-     caret stays; a choice that changes what the row offers repaints it. */
-  function vrInput(el) {
-    const k = el.getAttribute("data-vr");
-    if (!k || S.section !== "variables" || !S.open) return false;
-    const n = S.vr.name;
-    if (k === "name") {
-      const s = String(el.value || "");
-      S.vr.typedName = s;
-      /* What the name was when this typing began: a refused name puts the variable back to it, so the letters typed on the way to a refused
-         name (INTEN on the way to INTENT) leave no definition (rename review 12). */
-      if (!S.vr.typing || S.vr.typing.now !== n) S.vr.typing = { was: S.vr.fresh ? null : n, now: n };
-      const ty = S.vr.typing;
-      const bad = vrNameSaid(s, ty.was);
-      const holder = el.parentNode && el.parentNode.querySelector ? el.parentNode.querySelector(".vr-bad") : null;
-      if (holder) holder.textContent = bad;
-      else if (bad && el.insertAdjacentHTML) el.insertAdjacentHTML("afterend", '<span class="vr-bad">' + esc(bad) + "</span>");
-      if (bad && ty.was == null && ty.now !== "") { /* plant:vr-name-back */
-        const next = vrCopy(vrVars()), d = (next.list || []).find((x) => x && x.name === ty.now);
-        next.list = (next.list || []).filter((x) => x !== d); S.vr.fresh = Object.assign(vrCopy(d || {}), { name: "" }); S.vr.name = "";
-        ty.now = ""; S.vr.typedName = s;
-        vrPut(next); paintRail(); return true;
-      }
-      if (ty.was != null) return true; /* a saved variable's name is taken up when the field is left */
-      if (bad || !s) return true;
-      if (S.vr.fresh) {
-        const d = Object.assign(vrCopy(S.vr.fresh), { name: s });
-        const next = vrCopy(vrVars()); next.list = (next.list || []).concat([d]);
-        S.vr.fresh = null; S.vr.name = s; S.vr.typedName = null; ty.now = s;
-        /* named, so the line that held an act for it goes, the field keeping its caret */
-        if (S.vr.heldSaid && S.err === S.vr.heldSaid) { S.err = S.vr.heldSaid = null; const at = document.querySelector("#main .vr > .dashed"); if (at) at.remove(); }
-        vrPut(next); paintRail(); return true;
-      }
-      const next = vrCopy(vrVars());   /* one just made, still being named */
-      (next.list || []).forEach((d) => { if (d && d.name === n) d.name = s; });
-      S.vr.name = s; ty.now = s; vrPut(next); paintRail(); return true;
-    }
-    if (k === "about") {
-      if (S.vr.fresh && n === "") { S.vr.fresh.about = el.value; return true; }
-      vrEdit(n, (d) => { d.about = String(el.value || ""); }); return true;
-    }
-    if (k === "hour") {
-      const key = el.getAttribute("data-k"), v = V();
-      S.vr.hours = Object.assign({}, S.vr.hours || {}, { [key]: String(el.value || "") });
-      const h = {}; v.VAR_DAYPARTS.forEach((p) => { h[p] = v.varClock(v.varHours(vrVars())[p]); });
-      Object.assign(h, S.vr.hours);
-      const mins = v.VAR_DAYPARTS.map((p) => v.varMinutes(h[p]));
-      if (mins.some((x) => !isFinite(x)) || !(mins[0] < mins[1] && mins[1] < mins[2])) return true;
-      const next = vrCopy(vrVars());
-      const own = v.VAR_DAYPARTS.every((p, i) => mins[i] === v.VAR_HOURS[p]);
-      if (own) delete next.hours; else next.hours = h;
-      vrPut(next); return true;
-    }
-    if (k === "rname") { vrEdit(n, (d) => { const r = d.rules[riOf(el)]; if (r) { if (el.value) r.name = el.value; else delete r.name; } }); return true; }
-    if (k === "write") {
-      const l = el.getAttribute("data-l"), words = vrWordsOf(el);
-      if (S.vr.fresh && n === "") { const r = S.vr.fresh.rules[riOf(el)]; r.write = Object.assign({}, r.write, { [l]: words }); return true; }
-      vrEdit(n, (d) => { const r = d.rules[riOf(el)]; if (r) r.write = Object.assign({}, r.write, { [l]: words }); });
-      return true;
-    }
-    if (k === "join") { vrEdit(n, (d) => { const r = d.rules[riOf(el)]; if (r) { if (el.value === "or") r.join = "or"; else delete r.join; } }); paintMain(); return true; }
-    if (k === "op") { vrCondEdit(el, (c) => { const v = V(), kind = v.VAR_FACTS[c.fact]; c.op = el.value;
-      if (c.op === "set" || c.op === "unset") delete c.value;
-      else if (c.op === "oneof") c.value = c.value == null || c.value === "" ? [] : [].concat(c.value);
-      else if (Array.isArray(c.value)) c.value = c.value.length ? c.value[0] : vrFresh(c.fact).value;
-      else if (c.value == null) c.value = vrFresh(c.fact).value; void kind; }); paintMain(); return true; }
-    if (k === "oneof-add") { const x = el.value; if (!x) return true;
-      vrCondEdit(el, (c) => { const was = Array.isArray(c.value) ? c.value.map(String) : [];
-        if (was.indexOf(String(x)) < 0) c.value = was.concat([x]); }); paintMain(); return true; }
-    if (k === "val" || k === "val-date") {
-      const raw = String(el.value || "");
-      vrCondEdit(el, (c) => {
-        const kind = V().VAR_FACTS[c.fact];
-        if (k === "val-date") { const m = /^\d{4}-(\d{2})-(\d{2})$/.exec(raw); if (m) c.value = m[1] + "-" + m[2]; }
-        else if (kind === "count") c.value = +raw || 0;
-        else if (kind === "weekday") c.value = +raw;
-        else c.value = raw;
-      });
-      return true;
-    }
-    return false;
-  }
-  /* Rules are reordered by dragging; Otherwise stays last. */
-  let vrDragFrom = null;
-  document.addEventListener("dragstart", (e) => {
-    const r = e.target && e.target.closest ? e.target.closest(".vr-rule[draggable]") : null;
-    vrDragFrom = r ? +r.getAttribute("data-ri") : null;
-  });
-  document.addEventListener("dragover", (e) => {
-    if (vrDragFrom != null && e.target.closest && e.target.closest(".vr-rule")) e.preventDefault();
-  });
-  document.addEventListener("drop", (e) => {
-    const r = e.target.closest ? e.target.closest(".vr-rule") : null;
-    if (vrDragFrom == null || !r) return;
-    e.preventDefault();
-    const from = vrDragFrom, to = +r.getAttribute("data-ri");
-    vrDragFrom = null;
-    vrMoveRule(from, to);
-  });
-  function vrMoveRule(from, to) {
-    vrEdit(S.vr.name, (d) => {
-      const last = d.rules.length - 1;
-      if (from === to || from >= last || to < 0) return;
-      const t = Math.min(to, last - 1), x = d.rules.splice(from, 1)[0];
-      d.rules.splice(t, 0, x);
-    });
-    paintMain();
-  }
-  /* A press outside an open menu shuts it: the fact menu by a paint, the insert menu in place. */
+  /* A press outside an open menu shuts it: the menu of conditions and the insert menu, in place. */
   document.addEventListener("click", (e) => {
     if (!e.target.closest) return;
     if (S.vrIns && !e.target.closest(".vr-insm") && !e.target.closest('[data-act="vr-insert"]')) { S.vrIns = null; vrInsPaint(); }
-    if (!S.vr || !S.vr.menu) return;
-    if (e.target.closest(".vr-menu") || e.target.closest('[data-act="vr-fact-menu"]')) return;
-    S.vr.menu = null; paintMain();
+    if (veMenu && !e.target.closest(".vr-menu") && !e.target.closest('[data-act="vr-fact-menu"]')) veMenuShut(false);
   });
 
   /* ---- a card using variables, in the card editor (the designer's E) ---------------------------------------- */
@@ -10615,15 +10983,16 @@
     const item = (n) => {
       const now = n === "GENDER" ? T("words by gender") : n === "DAYPART" ? T("words by the hour")
         : (vrValue("{" + n + "}", t, l) || "");
-      return '<button type="button" role="menuitem" class="vr-mi" data-act="vr-ins" data-v="' + esc(n) + '"><span class="mono">'
-        + esc(vrShown(n)) + '</span><span class="vr-now">' + esc(now) + "</span></button>";
+      return '<div class="vr-mr" role="none"><button type="button" role="menuitem" class="vr-mi" data-act="vr-ins" data-v="' + esc(n) + '"><span class="mono">'
+        + esc(vrShown(n)) + '</span><span class="vr-now">' + esc(now) + '</span></button><button type="button" role="menuitem" class="vr-pen" data-act="vr-see" data-v="' + esc(n)
+        + '" title="' + esc(T("Edit variable")) + '" aria-label="' + esc(T("Edit variable")) + '">' + I("edit") + "</button></div>";
     };
     const team = vrTeam();
     return '<div class="vr-menu vr-insm" role="menu" aria-label="' + esc(T("Insert variable")) + '">'
       + (team.length ? '<div class="vr-mg">' + esc(T("Your team's")) + "</div>" + team.map((d) => item(d.name)).join("") : "")
       + '<div class="vr-mg">' + esc(T("Etiuda's own")) + "</div>" + vrOwnShown().map(item).join("")
       + '<div class="vr-mf">' + esc(T("As {NAME} would read them on {DAY} at {TIME}", { NAME: t.name, DAY: vrDay(t.day), TIME: vrClock(t) })) + "</div>"
-      + "</div>";
+      + '<button type="button" role="menuitem" class="vr-mi vr-mnew" data-act="vr-new">' + I("add") + "<span>" + esc(T("New variable")) + "</span></button></div>";
   }
   /** Insert variable under a text box (boxKey), with the place its menu opens: under the body in each language, and under
    *  each reply of a shaped card (E3), where the line saying { does the same is said on the first reply only. */
@@ -10696,10 +11065,13 @@
     if (e.shiftKey || (!inMenu && (!from || a !== from))) return "";
     if (e.key === "Enter" && inMenu) {
       e.preventDefault(); e.stopImmediatePropagation();
+      if (a.getAttribute("data-act") !== "vr-ins") { run(a); return "open"; }
       vrInsTake(a.getAttribute("data-v"));
       return "take";
     }
-    const rows = Array.from(document.querySelectorAll('.vr-insm [role="menuitem"]')), at = rows.indexOf(a);
+    const pair = inMenu && (e.key === "ArrowRight" || e.key === "ArrowLeft") ? a[e.key === "ArrowRight" ? "nextElementSibling" : "previousElementSibling"] : null;
+    if (pair && pair.focus) { e.preventDefault(); e.stopImmediatePropagation(); pair.focus(); return "side"; }   /* a row's pen stands beside it */
+    const rows = Array.from(document.querySelectorAll('.vr-insm .vr-mi')), at = rows.indexOf(inMenu && a.closest(".vr-mr") ? a.closest(".vr-mr").firstElementChild : a);
     const to = e.key === "ArrowDown" ? at + 1 : e.key === "ArrowUp" ? (at < 0 ? rows.length - 1 : at - 1)
       : inMenu && e.key === "Home" ? 0 : inMenu && e.key === "End" ? rows.length - 1 : null;
     if (to == null || !rows.length) return "";
@@ -10824,13 +11196,13 @@
     const w = was || {}, n = now || {}, changed = (ks) => ks.some((k) => moved.indexOf(k) >= 0);
     const intents2 = (c) => (c.requests || []).map((id) => { const t = intents().find((x) => x.id === id); return t ? intentLabel(t) : id; }).join(", ");
     const nexts = (c) => nextIds(c).map((id) => titleShown(cardById(id)) || id).join(", ");
-    const adv = (c) => (c.bodyShape && c.bodyShape !== "plain") || c.allIntents || c.intentTop || pinOf(c) ? advWords(c) : "";
+    const adv = (c) => (c.bodyShape && c.bodyShape !== "plain") || pinOf(c) ? advWords(c) : "";
     const pair = (what, x, y) => { const p = chgWords(x, y); return { what, run: chgRun(p.pre, p.was, p.now, p.post) }; };
     const out = [];
     if (changed(["requests"]) && (intents2(w) || intents2(n))) out.push(pair(T("Scenarios"), intents2(w), intents2(n)));
     if (changed(["next"]) && (nexts(w) || nexts(n))) out.push(pair(T("Next replies"), nexts(w), nexts(n)));
     if (changed(["k"]) && (w.k || n.k)) out.push(pair(T("Keywords"), String(w.k || ""), String(n.k || "")));
-    if (changed(["bodyShape", "allIntents", "intentTop", "lockLang"]) && (adv(w) || adv(n))) out.push(pair(T("Advanced"), adv(w), adv(n)));
+    if (changed(["bodyShape", "lockLang"]) && (adv(w) || adv(n))) out.push(pair(T("Advanced"), adv(w), adv(n)));
     return out;
   }
   /** One plain sentence in a row's place for words. */
@@ -13544,7 +13916,7 @@
   /** WHAT A PUBLISH LEAVES OUT, each line only above nought: the catalog's unsaved editors and new variables. Information, never a
    *  check: it stops nothing and is in no count of them. */
   function prLeftHtml() {
-    const dir = S.open.dir, eds = edHeldIn(dir).length + vrsHeld(dir).length;
+    const dir = S.open.dir, eds = edHeldIn(dir).length;
     const line = (said, act, label) => '<div class="pwc-left">' + I("info") + "<span>" + esc(said) + '</span><button type="button" class="btn sm" data-act="' + act + '">' + esc(label) + "</button></div>";
     return eds ? line(T("Editors with unsaved changes: {N}. Those changes are not published.", { N: eds }), "pr-eds", T("Show the editors")) : "";
   }
@@ -14617,7 +14989,6 @@
       const from = S.editMany && S.editMany.scenarios ? '[data-act="tag-bulk-edit"]' : '[data-act="bulk-edit"]';
       return document.querySelector(from) ? from : "";
     },
-    "vr-discard": () => '[data-act="vr-list"]',
     "undo-restore": () => '#undo [data-act="card-undo"]',
     "team-leave": () => '[data-act="team-catalog-leave"][data-team=' + cssq(S.teamLeave && S.teamLeave.teamId)
       + "][data-cat=" + cssq(S.teamLeave && S.teamLeave.catId) + "]",
@@ -14826,7 +15197,6 @@
       : S.cover === "reset-unfinished" ? resetUnfinishedCoverHtml()
       : S.cover === "follow-leave" ? followLeaveCoverHtml()
       : S.cover === "keys-replace" ? keysReplaceCoverHtml()
-      : S.cover === "vr-discard" ? vrDiscardCoverHtml()
       : S.cover === "editors-many" ? editorsManyCoverHtml()
       : S.cover === "studio-close" ? studioCloseCoverHtml()
       : S.cover === "undo-restore" ? undoAskHtml() : coverHtml());
@@ -15250,7 +15620,7 @@
    * From its menu or F2, where the name stands: a project's on its row or its tab, a card's on its row or its
    * node, each a field over the name with the name chosen. Enter keeps it, Escape leaves it as it was, and leaving the
    * field keeps it, as a project's name always has. A category's, an intent's and a team variable's names are fields
-   * already: Rename takes the hand there, and the same two keys hold (fieldNameKey). A project's name goes the way it
+   * of their editors: Rename takes the hand there. A project's name goes the way it
    * always went (commitProjectName); a card's is one title in the language its row shows, saved as the editor saves it. */
   /** The field painted over a name while it is renamed. */
   const nameField = (attrs, value, said) => '<input class="field naming" data-naming' + attrs + ' value="' + esc(value)
@@ -15282,10 +15652,7 @@
       return !!f;
     }
     if (where === "variable") {
-      VR_ACTS["vr-open"](ctxStub({ "data-v": key }));
-      const f = document.querySelector('#main input[data-vr="name"]');
-      if (f && f.focus) { f.focus(); if (f.select) f.select(); }
-      return !!f;
+      return vnOpen(key, { name: true });
     }
     if (S.naming) nameEnd(false);
     S.naming = { where, key };
@@ -15373,33 +15740,6 @@
     nameEnd(false);
     return r;
   }
-  /* A NAME THAT IS ALWAYS A FIELD (a team variable's) keeps the same two keys: Enter keeps it at once, and Escape puts back the name
-     it had when the field was entered, sent as any edit of it is. */
-  let fieldWas = null;
-  function fieldNameIn(e) {
-    const t = e && e.target;
-    const own = !!(t && t.getAttribute && t.getAttribute("data-vr") === "name");
-    fieldWas = own ? { el: t, value: String(t.value == null ? "" : t.value) } : null;
-  }
-  function fieldNameKey(e) {
-    const t = e && e.target;
-    if (!t || !t.getAttribute || (e.key !== "Enter" && e.key !== "Escape") || e.isComposing) return "";
-    if (t.getAttribute("data-vr") !== "name") return "";
-    if (e.key === "Enter") {
-      if (e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return "";
-      if (e.preventDefault) e.preventDefault();
-      flushVars();
-      return "keep";
-    }
-    const was = fieldWas && fieldWas.el === t ? fieldWas.value : null;
-    if (was == null || String(t.value) === was) return "";
-    if (e.preventDefault) e.preventDefault();
-    if (e.stopImmediatePropagation) e.stopImmediatePropagation();
-    t.value = was;
-    vrInput(t); edReportUnsaved();
-    return "back";
-  }
-
   /** A CATALOG AS A CATALOG FILE (N14): the catalog as it stands in Studio now, edits since the last edition included, whether or not it was
    *  ever published, written where the person chooses by the shell's save dialog. The file is unsigned, so a desk opens it as a personal
    *  catalog. The published edition as a file is the Archive's Export, which this menu does not repeat. Where the file holds edits the
@@ -15535,8 +15875,8 @@
   function refusedOf(r) { saveRefused = true; refusedErr = errOf(r) || T("the reply was not saved"); }
   function saveState() {
     const heldIn = (m) => Array.from(m.values()).some((j) => j.held);
-    if (unsaved.size || tagsKept.size || namesKept.size || heldIn(factsKept) || heldIn(varsKept)) return "held";
-    if (pending || factsPending || factsKept.size || varsPending || varsKept.size || tagPending || S.saving > 0) return "saving";
+    if (unsaved.size || tagsKept.size || namesKept.size || heldIn(factsKept)) return "held";
+    if (pending || factsPending || factsKept.size || tagPending || S.saving > 0) return "saving";
     return saveRefused ? "refused" : "saved";
   }
   /** Where the revision last published stands, as the title after the publish says it: "held", "way" or "offline". */
@@ -17557,15 +17897,15 @@
       return false;
     }
     diskMended();
+    if ("page" in job) ceSent(job, r.card);
     const c = S.open && S.open.dir === job.dir ? savedCard(job.id) : null;
     if (c) {
       /* The answer is the card as it now stands on disk, so the copy on screen follows the file
          rather than the other way round: a field the shell refused is a field that snaps back. */
       c.title = r.card.title; c.body = r.card.body; c.note = r.card.note; c.bodyShape = r.card.bodyShape;
       c.shelf = r.card.shelf; c.requests = r.card.requests; c.k = r.card.k;
-      /* The card's own flags and language follow it too (board 1018, piece B); absent on disk is absent here. */
-      ["allIntents", "intentTop", "lockLang"]
-        .forEach((k) => { if (k in r.card) c[k] = r.card[k]; else delete c[k]; });
+      /* The card's language follows it too (board 1018, piece B); absent on disk is absent here. */
+      if ("lockLang" in r.card) c.lockLang = r.card.lockLang; else delete c.lockLang;
       S.open.edits = Object.assign({}, S.open.edits, { [c.id]: r.edited });
       /* THE TYPING STILL WAITING TO BE SAVED STAYS ON THE CARD. The answer is the file as this save left it, and the lead has
          typed on since: the words in the newer patch are put back over it, as the typing itself put them on the card. A rebuild
@@ -17627,7 +17967,7 @@
      a change of target to drop; what there is instead is a flush wherever the project can change
      underneath it, which is where the card editor's is called from too. */
   let factsPending = null, factsTimer = 0;
-  /* What the disk refused, and what a change of project left behind, by project folder, as `varsKept` is for the variables:
+  /* What the disk refused, and what a change of project left behind, by project folder:
      the slot above holds one project's text, and the next project's edit used to take it, so a text the disk refused was
      gone and nothing said so (the editing review of 2026-11-22). The comment above was true while nothing could be held. */
   const factsKept = new Map();
@@ -17686,7 +18026,7 @@
       return;
     }
     const presses = !closeSent && rvLeave(); /* plant:wy-close */
-    const waiting = presses || rvSending > 0 || stkSending > 0 || pending || unsaved.size || factsPending || factsKept.size || varsPending || varsKept.size || varRenaming || vrNamePending() || tagPending || tagsKept.size
+    const waiting = presses || rvSending > 0 || stkSending > 0 || pending || unsaved.size || factsPending || factsKept.size || tagPending || tagsKept.size
       || projPending || namesKept.size || S.removing || S.saving > 0;
     /* A SAVE THE PROGRAM REFUSED HOLDS THE CLOSE ONCE TOO: its edit snapped back and is in no slot, so nothing above says so, and
        the sentence was on screen only for as long as the window stayed (the editing review of 2026-11-22). The close after it goes. */
@@ -17752,17 +18092,16 @@
   /** EVERY EDIT WAITING IS SENT, now: the debounces are cut short, a save already on its way is waited for, and each queue is flushed. True when
    *  nothing is left unsaved. A close sends them so, and so does the shell before it lets the window hide to the tray. */
   async function sendAll() {
-    vrNameTake();
     edKept.now();
-    clearTimeout(timer); clearTimeout(factsTimer); clearTimeout(tagTimer); clearTimeout(projTimer); clearTimeout(varsTimer);
+    clearTimeout(timer); clearTimeout(factsTimer); clearTimeout(tagTimer); clearTimeout(projTimer);
     /* A SAVE ALREADY ON ITS WAY HAS LEFT ITS SLOT, and the disk may yet refuse it, after asking again for a few seconds:
        its answer is waited for, bounded, so a refusal comes back to be kept and sent below rather than to no window. */
     for (let i = 0; i < 200 && S.saving > 0; i++) await new Promise((r) => setTimeout(r, 50));
     /* AT MOST 10 S FOR REVIEW'S ANSWERS: a share that stalls never holds the window. */
     const answers = !stkSending || await Promise.race([stkWritten().then(() => true), new Promise((r) => setTimeout(() => r(false), 10000))]);
-    const cards = await flush(true), facts = await flushFacts(), vars = await flushVars();
+    const cards = await flush(true), facts = await flushFacts();
     const named = await flushTag(), project = await flushProject();
-    return !!(answers && cards && facts && vars && named && project);
+    return !!(answers && cards && facts && named && project);
   }
   /* THE SHELL'S TWO QUESTIONS (shell/main.js goAway, windowShown). It asks the page to send what waits before it lets the window hide to the
      tray and lets go of the projects folder, and tells it when the window is shown again, taking the folder again or finding another Studio
@@ -17776,18 +18115,13 @@
     aside: () => editorsAsideNow(), /* plant:es-aside */
   };
   /* WHAT THE EDITORS HOLD, HANDED TO THE SHELL as Studio restarts for another account (shell/main.js editorsAsideKept): every window holding
-     unsaved changes in every catalog's tab, and every new variable begun, each with its catalog, as plain data. What this start could not
+     unsaved changes in every catalog's tab, each with its catalog, as plain data. What this start could not
      give back stays with the shell already (editorsBack). Null where one cannot be written as data, which holds the switch. */
   function editorsAsideNow() {
     try {
       const plain = (o) => JSON.parse(JSON.stringify(o, (k, v) => (k === "wayIn" || k === "pv" || (v && typeof v === "object" && typeof v.nodeType === "number") ? undefined : v)));
       const out = [], here = edsHere(), all = [here].concat(S.tabs.map((t) => t.place && t.place.eds)).filter((e, i, a) => e && a.indexOf(e) === i);
       all.forEach((e) => e.st.wins.forEach((r) => { const w = e.win[r.key]; if (w && edStaged(w)) out.push({ dir: e.dir, cat: e.cat, w: plain(w) }); }));
-      S.tabs.forEach((t) => {
-        const v = S.open && S.open.dir === t.dir ? S.vr : t.place && t.place.vr;
-        const cat = S.open && S.open.dir === t.dir ? edCatalog() : t.place && t.place.cat;
-        if (v && v.fresh && vrDraftHasText(v)) out.push({ dir: t.dir, cat, v: plain({ fresh: v.fresh, typedName: v.typedName || null }) });
-      });
       imKept().forEach((x) => out.push(plain(x)));   /* a pasted text waiting on the Import page is typing too */
       return out;
     } catch { return null; }
@@ -17806,11 +18140,6 @@
   /** One entry of it given back on its catalog's tab: true where it stands there again or its entry is gone, false where it stays kept. */
   function edGiveBack(x) {
     if (x.cat && x.cat !== edCatalog()) return false; /* plant:ed-back-catalog */
-    if (x.v) {
-      if (!S.vr || S.vr.fresh) return false;
-      Object.assign(S.vr, { fresh: x.v.fresh, typedName: x.v.typedName || null });
-      return true;
-    }
     const w = x.w, kind = edKindFor(w);
     if (!kind) return true;
     if (w.id && !ED_KIND[kind].saved(w)) { const n = edAsNew(w); return !n || edOpenTag(n) !== "busy"; } /* plant:ed-gone-back */
@@ -17819,15 +18148,15 @@
   }
   /* THE TYPING GIVEN BACK at this person's next start, after Studio ended with it unsaved or another account had Studio (shell/main.js
      editorsAsideTaken): each window opened again over its entry in its catalog's tab, a tab opened for a catalog with none, taking in what
-     changed in the file meanwhile where the typing left it alone and marking where both changed (ceRebase, tagWinRebase), and each new
-     variable begun put back on its tab. One whose entry is gone is not opened. What could not be given back, a catalog whose folder does not
+     changed in the file meanwhile where the typing left it alone and marking where both changed (its kind's own rebase). One whose entry is gone is not opened. What could not be given back, a catalog whose folder does not
      answer or a stop part way, is told to the shell by its place in the list, which keeps it for a later start. The person ends where the start put them. */
   async function editorsBack(list) {
     const handed = Array.isArray(list) ? list : [];
-    let due = handed.filter((x) => x && typeof x.dir === "string" && ((x.w && typeof x.w === "object") || (x.v && x.v.fresh) || (x.im && typeof x.im.text === "string")));
+    let due = handed.filter((x) => x && typeof x.dir === "string" && ((x.w && typeof x.w === "object") || (x.im && typeof x.im.text === "string")));
     if (!handed.length) { edDuePlaces = null; edKept.go([]); return; }
     edDuePlaces = () => due.map((x) => handed.indexOf(x));
     edKept.go([]);
+    if (due.some((x) => x.w && x.w.kind === "variable")) await varsLoad();   /* what it is laid over is read by the engine's module */
     const was = S.screen === "project" && S.open ? S.open.dir : "";
     try {
       for (const x of due.filter((y) => !y.dir && y.im)) { if (imGiveBack(x)) due = due.filter((y) => y !== x); }   /* for a new catalog: no tab */
@@ -17859,9 +18188,8 @@
     const mine = readingAgain = new Promise((r) => { free = r; });
     try {
       for (let i = 0; i < 200 && S.saving > 0; i++) await new Promise((r) => setTimeout(r, 50)); /* a refused save comes back to its place */
-      [S].concat(S.tabs.map((t) => t.place)).forEach((h) => { if (h && h.undo && h.undo.vars) h.undo = null; }); /* a whole block of before */
-      const here = S.open && S.open.dir, slots = [pending, factsPending, varsPending, tagPending, projPending];
-      [unsaved, factsKept, varsKept, tagsKept].forEach((m) => slots.push(...m.values()));
+      const here = S.open && S.open.dir, slots = [pending, factsPending, tagPending, projPending];
+      [unsaved, factsKept, tagsKept].forEach((m) => slots.push(...m.values()));
       namesKept.forEach((v, dir) => slots.push({ dir }));
       for (const dir of new Set([here].concat(slots.map((j) => j && j.dir)).filter(Boolean))) {
         const r = await API.open(dir);
@@ -17871,7 +18199,6 @@
           if (tab) unopen(tab, errOf(r));
           continue;
         }
-        vrWaitingOver(r);
         if (S.open && S.open.dir === dir) { S.open = r; if (S.stack) S.stack.stale = true; }
       }
     } finally { if (readingAgain === mine) readingAgain = null; free(); }
@@ -18057,7 +18384,7 @@
 
   /* A RENAME MOVES THE PROJECT'S FOLDER, so every edit waiting for the old one is sent first. */
   async function saveName(job) {
-    if (!(await flush()) || !(await flushFacts()) || !(await flushVars()) || !(await flushTag())) { keepName(job); return false; }
+    if (!(await flush()) || !(await flushFacts()) || !(await flushTag())) { keepName(job); return false; }
     S.saving++; paintStatus();
     let moved = () => {};
     renaming = new Promise((res) => { moved = res; });
@@ -18115,8 +18442,8 @@
       if (k.indexOf(from + "\n") !== 0) return;
       const v = m.get(k); m.delete(k); v.dir = to; m.set(to + k.slice(from.length), v);
     }));
-    [pending, factsPending, varsPending, tagPending, projPending].forEach((j) => { if (j && j.dir === from) j.dir = to; });
-    [factsKept, varsKept].forEach((m) => {
+    [pending, factsPending, tagPending, projPending].forEach((j) => { if (j && j.dir === from) j.dir = to; });
+    [factsKept].forEach((m) => {
       if (!m.has(from)) return;
       const v = m.get(from); m.delete(from); v.dir = to; m.set(to, v);
     });
@@ -18389,9 +18716,8 @@
   }
 
   async function openDir(dir) {
-    vrNameTake();
     movedDirs.clear();
-    await flush(); await flushTag(); await flushProject(); await flushFacts(); await flushVars(); /* plant:esv-open-vars */
+    await flush(); await flushTag(); await flushProject(); await flushFacts();
     while (movedDirs.has(dir)) dir = movedDirs.get(dir);   /* a name sent above may have moved it */
     if (await stoppedHome(null)) return; /* plant:stop-asked-first */
     const r = await API.open(dir);
@@ -18521,7 +18847,6 @@
     if (!here && TAB_COVERS.indexOf(S.cover) >= 0) { S.cover = null; coverHeld = null; }
     const at = S.tabs.findIndex((t) => t.dir === r.dir);
     const was = at >= 0 ? S.tabs[at].place : null;
-    vrWaitingOver(r);
     S.open = r; S.screen = "project"; S.section = "cards"; S.sel = null; S.q = ""; S.err = null; S.unopened = null;
     S.rv = null; S.langPrimary = null; S.arch = null; S.ar = null; S.sent = "";
     S.stats = null; S.desks = null; S.desksLoadedFor = ""; S.dkNote = null;
@@ -18537,7 +18862,7 @@
     if (!S.only || CATALOG_LISTS.indexOf(S.only.list) >= 0) S.only = (was && was.only) || null;
     S.lang = (langs()[0] || "en");
     S.fileNameEditing = false; S.fileNameTyped = null; S.langGoing = null;
-    if (!here) { S.vr = (was && was.vr) || vrPage(); S.vrIns = null; S.aiSituation = (was && was.situation) || ""; }
+    if (!here) { S.vrIns = null; S.aiSituation = (was && was.situation) || ""; }
     if (was) {
       S.section = was.section === "desks" ? "cards" : was.section; S.sel = was.sel && cardById(was.sel) ? was.sel : null; S.q = was.q;
       if (langs().indexOf(was.lang) >= 0) S.lang = was.lang;
@@ -18615,8 +18940,8 @@
       eds: S.screen === "project" ? edsHere() : null, /* plant:edh-tab */ /* plant:ckw-tab-keep */
       /* the roster as last read, for the rail's number until Team reads it again */
       desks: S.desks,
-      /* a new variable begun, and a situation typed for a draft */
-      vr: S.vr, cat: edCatalog(), situation: S.aiSituation || "", /* plant:es-vars-own */
+      /* a situation typed for a draft */
+      cat: edCatalog(), situation: S.aiSituation || "",
       fileNameEdit: S.fileNameEditing
         ? { editing: true, typed: ($("#fileNameSet") ? $("#fileNameSet").value : S.fileNameTyped) }
         : null };
@@ -18694,9 +19019,8 @@
        the middle button, the keys with every editor minimised, Close others, Remove) is refused, the window comes forward with its
        typing and says why. */
     if (!(await edsClear(dir, "close"))) return false; /* plant:edh-close-held */
-    vrNameTake();
     movedDirs.clear();
-    const sent = [await flush(), await flushTag(), await flushProject(), await flushFacts(), await flushVars()];
+    const sent = [await flush(), await flushTag(), await flushProject(), await flushFacts()];
     if (!sent.every(Boolean)) return false;
     while (movedDirs.has(dir)) dir = movedDirs.get(dir);   /* a name sent above may have moved it */
     const at = S.tabs.findIndex((t) => t.dir === dir);
@@ -18956,17 +19280,16 @@
       /* A FINDING ABOUT AN INTENT OR A CATEGORY OPENS THAT ENTRY'S WINDOW (board 1018, I), over the table of its kind, on the finding's
          language with the field it names focused; one whose entry is no longer in the draft falls through to the table's own Jump. */
       if ((sec === "intents" || sec === "categories") && tagWinOpen(id)) { edJumpTag(id, sec, field, lang); return; } /* plant:ij-jump-open */
+      if (sec === "variables" && id && (vrNames().indexOf(id) >= 0 || vnUses().cards(id).length)) {
+        S.section = "variables"; S.q = ""; S.err = null; paint();
+        vnOpen(id); return;
+      }
       /* A Jump from an editor goes to the table, so the editors go to the button first, the desk in front; a Jump to a card then opens
          the card's window over it (board 1018, H: ceSync), the windows it came from staying minimised. */
       const eds = edsModal() ? edsHere() : null;
       if (eds) { if (eds.st.show) EDS.endShow(eds.st); EDS.toDesk(eds.st); } /* plant:ij-jump-min */
       S.section = sec === "categories" ? "cards" : sec; S.q = ""; S.err = null;
       S.sel = sec === "cards" ? id : S.sel;
-      /* A finding about a variable opens the variables page on that variable's row; over a new variable with text in it, the page opens on
-         the draft and asks first, hung from that variable's row, as choosing it there does (rename review 5). */
-      const keepDraft = sec === "variables" && id && S.vr && S.vr.fresh && S.vr.name === "" && vrDraftHasText(); /* plant:vr-jump-asks */
-      if (keepDraft) Object.assign(S.vr, { askOpen: id, askNew: null, menu: null });
-      else if (sec === "variables" && id) S.vr = Object.assign(S.vr || {}, { name: vrNames().indexOf(id) >= 0 ? id : null, fresh: null, menu: null, typedName: null, hours: null });
       /* the card's window comes forward, minimised or not, so the field the finding names is on the screen (board 1018, H) */
       if (sec === "cards" && cardById(id) && EDS) ceInto(id); /* plant:ckw-jump-up */
       /* A finding about the Polish of something, with the language control on English, would land on a
@@ -18974,7 +19297,6 @@
       if (lang && S.lang !== lang && langs().indexOf(lang) >= 0)
         S.lang = lang;
       paint();
-      if (keepDraft) { S.cover = "vr-discard"; paintCover(); return; }
       focusFinding(sec, id, field, lang, rp == null || rp === "" ? null : +rp);
       /* A Review card's finding names its words: the caret goes to them (the promise as the finder reads it, or the number). */
       const find = el.getAttribute("data-find") || "", box = find ? document.activeElement : null;
@@ -19223,91 +19545,9 @@
     },
     "do-card-new": async () => {
       const w = ceNew();
-      if (!w || !S.open) return;
-      const sfx = ncSfx(w);
-      const pick = $("#newCardCat" + sfx);
-      const first = $("#newCardCatName" + sfx);
-      /* the tab drawn answers from its field, another language from what was staged as it was typed */
-      const at = (base, l) => {
-        const f = ncLang(w) === l ? $("#" + ncId(base, l) + sfx) : null;
-        return f && typeof f.value === "string" ? f.value : String((w.staged || {})[ncId(base, l)] || "");
-      };
-      const own = langs()[0] || "en";
-      const name = at("newCard", own).trim();
-      /* ONE REPLY IS ASKED FOR AS IT ALWAYS WAS, four values and no shape; Steps or Alternatives is the fifth (E2). */
-      const shape = ncShape(w) === "plain" ? "" : ncShape(w);
-      const dir = S.open.dir;   /* the project this window was opened in: every verb below is for it, and the page takes the answers only while it is on screen */
-      /* AN EMPTY TITLE IS REFUSED BY src/studio.mjs IN ITS OWN WORDS (polish 02, fault 18), asked before a first category is
-         made, so the refusal leaves nothing behind it; the press used to return without a word. */
-      if (!name) {
-        const r = await API.addCard(dir, pick ? pick.value : "", "", "");
-        if (!onDir(dir)) { edSettle(w, errOf(r)); return; }
-        /* The refusal is the window's own, as an intent's and a category's are: not the page's, so no other window draws it. */
-        w.miss = true; w.missErr = errOf(r); w.sec = "content"; w.lang = own; /* plant:nc-miss */
-        edDraw(edKeyOfWin(edsHere(), w), true);
-        const f = $("#newCard" + sfx); if (f) f.focus();
-        return;
-      }
-      let shelf = pick ? pick.value : "";
-      if (first) {
-        if (!first.value.trim()) {
-          w.catMiss = true; w.sec = "cat";
-          edDraw(edKeyOfWin(edsHere(), w), true);
-          const f = $("#newCardCatName" + sfx); if (f) f.focus();
-          return;
-        }
-        const box = {}; box[langs()[0] || "en"] = first.value.trim();
-        const made = await API.addTag(dir, "shelf", box);
-        if (!made || made.error) {
-          if (onDir(dir)) { S.err = errOf(made); edDraw(edKeyOfWin(edsHere(), w), true); } else edSettle(w, errOf(made));
-          return;
-        }
-        if (onDir(dir)) tookTags(made);
-        shelf = made.tag.id;
-      }
-      const text = at("newCardBody", own);
-      const more = {};
-      langs().slice(1).forEach((l) => ["title", "body"].forEach((f) => {
-        const v = at(f === "title" ? "newCard" : "newCardBody", l);
-        if (v.trim()) (more[f] = more[f] || {})[l] = v;
-      }));
-      /* a scenario deleted since the window opened is left out, or the reply could never be made */
-      const scen = (w.staged.newCardScen || []).filter((id) => intents().some((t) => t.id === id));
-      let r = await (scen.length ? API.addCard(dir, shelf, name, text, shape, { requests: scen }) : shape ? API.addCard(dir, shelf, name, text, shape) : API.addCard(dir, shelf, name, text));
-      if (w.carry) {
-        const rest = ceCopy(w.carry);
-        if (rest.requests) rest.requests = scen.concat(rest.requests.filter((id) => scen.indexOf(id) < 0 && intents().some((t) => t.id === id)));
-        if (rest.next) rest.next = rest.next.filter((id) => cards().some((c) => c.id === id));
-        if (rest.replies && shape) {
-          const first = rest.replies.blocks[0] || { label: {}, text: {} };
-          first.text = Object.assign({}, first.text, more.body, { [own]: text });
-          rest.replies = { shape, blocks: [first].concat(rest.replies.blocks.slice(1)) };
-          delete more.body;
-        } else delete rest.replies;
-        Object.assign(more, rest);
-      }
-      /* The other languages are written onto the card just made; where that is refused they stay typed in its window. */
-      let unsaved = null, left = null;
-      if (r && !r.error && Object.keys(more).length) {
-        const put = await API.saveCard(dir, r.card.id, more); /* plant:nc-langs */
-        if (put && !put.error) r = put; else { unsaved = more; left = errOf(put); }
-      }
-      if (!onDir(dir)) {   /* as deskAsk */
-        if (unsaved) ceBecome(w, r.card, unsaved);
-        edSettle(w, !r || r.error ? errOf(r) : left); return;
-      }
-      if (!r || r.error) { S.err = errOf(r); edDraw(edKeyOfWin(edsHere(), w), true); return; }
-      S.err = left;
-      S.aiShow = null;
-      if (shape && !CV2) {
-        try { CV2 = await cv2Module(); } catch (_) {}
-      }
-      tookCard(r);
-      ceBecome(w, r.card, unsaved); /* plant:ckw-create */
-      paint();
-      /* A card made as Steps or Alternatives opens with its second reply added and focused, so the lead types it at once
-         (ux triage, Studio 10); One reply stays one. */
-      if (shape) ACTS["rp-add"](null, false, r.card.id);   /* the card made, not whatever a paint left in S.sel */
+      if (!w || !S.open || edBusy.has(w)) return;
+      edBusy.add(w);
+      try { await ceCreate(w); } finally { edBusy.delete(w); }
     },
     /* DUPLICATE COPIES WHAT THE WINDOW HOLDS: the copy is made from the file, and what the window changed is written onto the copy,
        never onto the reply it was pressed on, whose window keeps it. */
@@ -19406,7 +19646,6 @@
       if (!u || u.out) return; /* plant:es-undo-once */
       if (u.im) return imUndo();   /* an import sent or closed: back on its page as it was left */
       if (u.review) { stkUndo(u.dir, u.act); return; }   /* a Review answer: the one the line names */
-      if (u.vars) { S.undo = null; vrPut(u.vars); paint(); return; }
       if (u.eds) { edUndo(); return; }   /* editors closed with typing in them come back as they were */
       if (u.n) { u.out = true; try { if ((await undoRestore(u)) && S.undo === u) { S.undo = null; paintUndo(); } } finally { delete u.out; } return; }
       const dir = S.open.dir;
@@ -19573,10 +19812,10 @@
       const teamId = (el && el.getAttribute && el.getAttribute("data-team")) || "", others = ctOthers(dir, teamId);
       const leftTeam = (S.teams || []).find((t) => t && t.id === teamId), leftName = leftTeam ? teamName(leftTeam) : T("Team");
       const catId = (p.project && p.project.id) || p.id || (el && el.getAttribute && el.getAttribute("data-cat")) || "";
-      if (S.teamLeaveBusy) return;
-      S.teamLeaveBusy = true;
+      if (S.teamLeaedBusy) return;
+      S.teamLeaedBusy = true;
       const res = API && API.teamLeave ? await API.teamLeave(dir, teamId, catId) : { error: "No API" };
-      S.teamLeaveBusy = false;
+      S.teamLeaedBusy = false;
       if (!res || res.error) {
         S.err = errOf(res);
         if (API && API.teams) {
@@ -20254,7 +20493,7 @@
       }
       /* Every waiting save lands first: a save refused leaves Publish shut and its refusal on the screen, never a cover over a
          draft without the edit. */
-      if (!(await flush()) || !(await flushTag()) || !(await flushFacts()) || !(await flushVars())) return; /* plant:esv-publish-flush */
+      if (!(await flush()) || !(await flushTag()) || !(await flushFacts())) return; /* plant:esv-publish-flush */
       /* PUBLISH EXPLAINS ITSELF WHEN A CATALOG HAS NO TEAM (the owner's ruling, first-hour finding 10): the step stays the
          publish step, names the catalog, and offers to put it on a team or make one; once it is on a team, publishing comes back here
          (prBackTo). Was: the press threw the team leader onto that catalog's Team page, which did not name it. */
@@ -20303,7 +20542,7 @@
       if (prBusy) return;
       const dir = S.open.dir, e = edsHere(), held = edHeldIn(dir);
       coverCancel();
-      if (!held.length) return vrShowHeld(dir);
+      if (!held.length) return;
       if (e.st.show) EDS.endShow(e.st);
       held.slice().reverse().forEach((k) => EDS.bringUp(e.st, k));
       paint();
@@ -20574,7 +20813,7 @@
     /* THE UPDATE OFFER (board 991): the release page by name, and Later, which hides the strip for seven days. */
     "update-open": () => { if (API && API.updateOpen) API.updateOpen(); },
     /* The status text's two buttons: the held changes sent again, as every way out of a screen sends them; a refusal put away. */
-    "stx-retry": async () => { await flush(); await flushTag(); await flushProject(); await flushFacts(); await flushVars(); paintStatus(); },
+    "stx-retry": async () => { await flush(); await flushTag(); await flushProject(); await flushFacts(); paintStatus(); },
     "stx-close": () => { stxClosed = true; paintStatus(); },
     "lost-show": async () => {
       const r = S.open && lostIn[S.open.dir] && API.show ? await API.show(lostIn[S.open.dir]) : null;
@@ -20618,7 +20857,6 @@
         : job === "import" && !card ? String((box && box.value) || im.text || "") : "";
       const shelf = job === "situation" ? String((cat && cat.value) || (cat ? "" : ncCatNow())) : "";
       if (job === "situation") { S.aiSituation = words; if (cat) ceStage(ceNew(), "newCardCat", shelf); }
-      if (job === "import" && !card) im.text = words;
       const made = aiMade(job, card);   /* as it stands at the press: what changes while the line is read takes the line away */
       const r = await API.aiJobLine(dir, job, card, lang, words, shelf);
       if (im ? imHere() !== im : (!S.open || S.open.dir !== dir)) return;
@@ -20637,9 +20875,9 @@
       const dir = im ? im.key : S.open.dir;
       /* A box or a picker filled with no typing is read here: nothing goes but what the line shows. */
       const box = aiBox(job, card), cat = aiCat(job);
-      if (box && job === "situation") S.aiSituation = box.value; else if (box) im.text = box.value;
+      if (box && job === "situation") S.aiSituation = box.value;
       if (cat) ceStage(ceNew(), "newCardCat", cat.value);
-      if (!aiStands(job, card, st)) { delete S.aiJob[key]; aiJobPaint(job, card, lang); return; }
+      if (!aiStands(job, card, st) || (im && box && box.value !== im.text)) { delete S.aiJob[key]; aiJobPaint(job, card, lang); return; }
       const totalParts = (st.line && st.line.parts) || 1;
       const going = { state: "drafting", line: st.line, words: st.words, shelf: st.shelf, part: 1, total: totalParts, answered: 0 };
       S.aiJob[key] = going;
@@ -20836,10 +21074,8 @@
       /* A suggestion's two decisions (S3e): the commitment's tick, and the Next field's Add a card. */
       else if (field === "commits") sel = '[data-act="commits"]';
       else if (field === "next") sel = '#cardNext [data-act="next-pick"]';
-    } else if (sec === "variables" && id) {
-      sel = '#main .vr-open input, #main .vr-open button, #main [data-act="vr-list"]';
     }
-    /* A finding on a scenario or a category opens its editor (jump, ij-jump-open); one whose entry has gone has nothing to focus. */
+    /* A finding on a scenario, a category or a variable opens its editor (jump, ij-jump-open); one whose entry has gone has nothing to focus. */
     const el = !sel ? null : sec === "cards" && id ? ceQ(sel, id) : document.querySelector(sel);
     if (el && el.focus) el.focus();
     return !!el;
@@ -21186,9 +21422,7 @@
   document.addEventListener("keydown", ctxKey);
   document.addEventListener("keydown", objectKey); /* plant:txom-rn1 */
   document.addEventListener("keydown", cardNameKey, true);
-  document.addEventListener("keydown", fieldNameKey, true);
   document.addEventListener("focusout", cardNameLeave);
-  document.addEventListener("focusin", fieldNameIn);
   document.addEventListener("scroll", (e) => {
     if (S.ctx && !(e.target && e.target.closest && e.target.closest("#ctxMenu"))) ctxShow(false);
   }, true);
@@ -21300,7 +21534,7 @@
     else if (e.ctrlKey || e.shiftKey) return "";
     if (t.closest && t.closest("button")) return "";
     const attr = (n) => t.getAttribute && t.getAttribute(n);
-    if (attr("data-proj") != null || attr("data-f") || attr("data-facts") || attr("data-vr")) return "";
+    if (attr("data-proj") != null || attr("data-f") || attr("data-facts") || (tag === "SELECT" && attr("data-vr"))) return "";
     if (t.id === "intentFind" || t.id === "nextFind" || t.id === "pathsNewFind" || t.id === "placeName" || t.id === "q" || t.id === "findTo") return "";
     /* THE NEW CATALOG TAB ANSWERS ENTER AS ITS COVER DID (board 1019 (12)): in a language row's field the row's own press,
        in the name the page's New catalog. */
@@ -21591,7 +21825,7 @@
 
   document.addEventListener("input", (e) => {
     const el = e.target;
-    if (el.getAttribute && el.getAttribute("data-vr") && vrInput(el)) { edReportUnsaved(); return; } /* plant:es-vars-told */
+    if (el.getAttribute && el.getAttribute("data-vr") && vrInput(el)) return;   /* a field of a variable's window */
     /* THE LIST FOLLOWS A PAUSE IN THE TYPING, NOT EACH KEY (sense pass 3, item 31): a team's
        table took up to a fifth of a second to build, once per key. */
     if (el.id === "q") { barSet(el.value); return; }
@@ -21851,7 +22085,7 @@
     actedIds, cardById, cardEditMany, ctxStub, cutHtml, diffField, diffPhrase, dotOf, edHoldsReply, flushFacts, flushProject, flushTag, hitHtml, hueName, iconName,
     namedHtml, pageErrHtml, pathObject, plBound, rowWalked, run, savedCard, shown, tags, text, tkTokens,
     aiJobHtml, cards, edsClear, editHtml, flush, label, langName, langSaid, langs, paintUndo, shelves, stkLoad, tookBulk, undoAway,
-    onDir, typingSoon: () => edKept.soon(), replyCardHtml,
+    onDir, typingSoon: () => edKept.soon(), replyCardHtml, varPlain,
     signOutGo, sizeAsk, stateHtml, switchAsk, teamCarries, teamDefaultName, teamName, teamNewName, teamOwnName, teamProjects, teamTakes, tell, tickCell, tierMs, tourPlace: (el, target, opts) => tourPlace(el, target, opts), travelIn, updateOffer,
     updateSeeHtml, CUT_EPS
   };

@@ -4325,7 +4325,7 @@ async function main() {
     const sG = await shell("hold-placed", local);
     const refusedG = async (file, frame, vars) => {
       fs.writeFileSync(file, held());
-      const r = [await sG.ask("studio:open", far.dir), await sG.ask("studio:variables", far.dir, { list: [] })];
+      const r = [await sG.ask("studio:open", far.dir), await sG.ask("studio:variable-put", far.dir, { from: "", name: "TIDE", def: { rules: [] } })];
       fs.unlinkSync(file);
       return r.every((x) => x && x.error && x.disk === true && x.said.frame === shellConst(frame) && JSON.stringify(x.said.vars) === JSON.stringify(vars)) && draftG() === wasG;
     };
@@ -4505,7 +4505,7 @@ async function main() {
     /* 24t to 24x: a hold lost and taken anew. The real page (ui/app.js on the stand-in) over the real preload and this shell; the other
        Studio is its hold file and the real verbs on the same folder. */
     const until = async (cond) => { for (let i = 0; i < 200 && !cond(); i++) await sleep(20); return !!cond(); };
-    const { loadPage } = await import("./page-stand-in.mjs");
+    const { loadPage, engineVars } = await import("./page-stand-in.mjs");
     const joined = async (tag, beat) => {
       const root = synced(tag), made = await Studio.newProject(root, "Harbour", [{ code: "en", name: "English" }]);
       const told = [], box = { h: null };
@@ -4520,7 +4520,7 @@ async function main() {
           ipcRenderer: { invoke: async (ch, ...a) => (box.h ? s.ask(ch, ...JSON.parse(JSON.stringify(a))) : { error: "ended" }), send() {}, on() {}, sendSync: () => null } }), process, console);
       box.h = {};
       const api = new Proxy(bridge.STUDIO, { get: (o, k) => (typeof o[k] === "function" && typeof k === "string" ? o[k] : async () => ({ error: "not in this leg" })) });
-      const h = box.h = loadPage({ api, uiLang: "en" }), P = h.page;
+      const h = box.h = loadPage({ api, uiLang: "en", vars: engineVars() }), P = h.page, typed = [];
       P.S.host = { tour: { offered: true }, langs: { builtIn: ["en", "pl"], endonyms: { en: "English", pl: "Polski" } } };
       await s.ask("studio:projects");
       const open = async () => P.landOn(await api.open(made.dir));
@@ -4531,8 +4531,10 @@ async function main() {
       const onDisk = () => JSON.parse(fs.readFileSync(path.join(made.dir, "draft.json"), "utf8")).variables;
       /* the page's own timers outlive the leg and the environment is the next shell's, so the page is cut off and the hold let go first */
       const end = async () => { box.h = null; await s.fire("winOn", "close", ev()); await until(() => holdOf(root) === null); s.done(); };
-      return { s, P, end, root, dir: made.dir, told, names, open, file: path.join(root, HOLD), save: () => P.__get("flushVars")(),
-        add: (name) => { const v = P.S.open.draft.variables || {}; P.__get("vrPut")({ hours: v.hours, list: (v.list || []).concat([one(name)]) }); },
+      return { s, P, end, root, dir: made.dir, told, names, open, file: path.join(root, HOLD), 
+        /* a new variable typed in its editor, and Create pressed */
+        add: (name) => { const w = P.__get("veNewState")(""); Object.assign(w.staged, one(name), { about: name }); typed.push(w); },
+        save: async () => { for (const w of typed.splice(0)) await P.__get("veSave")("variable", w); },
         theirs: (name) => { const v = onDisk() || {}; return Studio.saveVariables(made.dir, { hours: v.hours, list: (v.list || []).concat([one(name)]) }); } };
     };
     {
@@ -4571,11 +4573,11 @@ async function main() {
         fs.unlinkSync(A.file);
         A.add("HARBOUR_THREE");
         out.again = await until(() => A.told.length > 0);
-        await until(() => A.names().length > 1); await A.save();
+        await until(() => A.P.__get("vrTeam")().length > 0); await A.save();
         out.names = A.names(); out.shown = A.P.__get("vrTeam")().map((d) => d.name);
       } finally { await A.end(); }
       check(out.again && out.names.join() === "HARBOUR_TWO,HARBOUR_THREE" && out.shown.join() === out.names.join(),
-        "24v a hold the beat takes anew has the open catalog read again before the edit waiting in it is saved, and both writers' variables stand: " + JSON.stringify(out));
+        "24v a hold the beat takes anew has the open catalog read again, and the variable typed meanwhile is then created beside the other writer's: both writers' variables stand: " + JSON.stringify(out));
     }
     {
       const A = await joined("s24-act-anew", 10000), out = {}, clock = Date.now;
@@ -4585,9 +4587,9 @@ async function main() {
         A.add("HARBOUR_THREE");
         /* the computer slept past the hold's age: the hold's own look at the clock alone, as a licence reads a clock that jumps as wound back */
         Date.now = () => clock() + (/holdFresh/.test(new Error().stack) ? 60000 : 0);
-        const asked = await A.s.ask("studio:variables", A.dir, { list: [] });
+        const asked = await A.s.ask("studio:variable-put", A.dir, { from: "", name: "TIDE", def: { rules: [] } });
         out.refused = !!asked && !!asked.error && asked.disk === true;
-        await until(() => A.names().length > 1); await A.save();
+        await until(() => A.P.__get("vrTeam")().length > 0); await A.save();
         out.told = A.told.length; out.names = A.names(); out.err = A.P.S.err;
         out.open = await A.s.ask("studio:facts", A.dir, "A fact.");
         out.open = !!out.open && !out.open.error;

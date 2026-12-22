@@ -137,6 +137,17 @@ function knownLanguage(code) {
   return Engine.builtInLangs().includes(code) ? code : null;
 }
 
+/* A HEADING THAT IS A LANGUAGE'S NAME AND NOTHING ELSE, in English, in Polish or in its own, is that language's reply text, for
+   the languages a bare code is read for and under the same two rules below. */
+function namedAlone(header) {
+  const k = key(header);
+  if (!k) return null;
+  return Engine.builtInLangs().find(code => ["en", "pl", code].some((loc) => {
+    try { return key(new Intl.DisplayNames([loc], { type: "language" }).of(code) || "") === k; }
+    catch { return false; }
+  })) || null;
+}
+
 /** One column's verdict. `field` null means nothing claimed it. */
 function mapColumn(header) {
   const raw = String(header || "").trim();
@@ -171,6 +182,8 @@ function mapColumn(header) {
   }
   const bare = knownLanguage(flat);
   if (bare) return { header: raw, field: "body", lang: bare, rule: "bare language code" };
+  const alone = namedAlone(raw);
+  if (alone) return { header: raw, field: "body", lang: alone, rule: "bare language name" };
   return { header: raw, field: null, lang: null, rule: "nothing claimed it" };
 }
 
@@ -180,7 +193,11 @@ function mapColumn(header) {
    `values(header)` answers the column's cells; the answer is an override for mapHeaders. */
 const LONG_TEXT = 30, TITLE_TEXT = 120;
 function guessColumns(headers, values) {
-  const claimed = headers.map(h => mapColumn(h).field);
+  /* A column under a language's name that holds yes and no, or a word or two repeated, is no text where a long one stands by. */
+  const flags = headers.filter((h) => h && /^bare language/.test(mapColumn(h).rule)
+    && new Set(values(h).map(v => String(v == null ? "" : v).trim().toLowerCase()).filter(Boolean)).size <= 2
+    && values(h).every(v => String(v == null ? "" : v).trim().length <= 20));
+  const claimed = headers.map(h => (flags.includes(h) ? "flag" : mapColumn(h).field));
   if (claimed.includes("body") || headers.filter(Boolean).length < 2) return null;
   const free = headers.filter((h, i) => h && !claimed[i]).map(h => {
     const full = values(h).map(v => String(v == null ? "" : v).trim()).filter(Boolean);
@@ -188,7 +205,7 @@ function guessColumns(headers, values) {
       alike: 1 - new Set(full).size / (full.length || 1), num: full.every(x => /^[\d.,\s:/-]+$/.test(x)) };
   }).filter(c => c.full.length && !c.num).sort((a, b) => b.len - a.len);
   if (!free.length || free[0].len <= LONG_TEXT) return null;
-  const out = { [free[0].h]: "body" }, rest = free.slice(1).sort((a, b) => headers.indexOf(a.h) - headers.indexOf(b.h));
+  const out = Object.assign({ [free[0].h]: "body" }, ...flags.map(h => ({ [h]: "none" }))), rest = free.slice(1).sort((a, b) => headers.indexOf(a.h) - headers.indexOf(b.h));
   const title = claimed.includes("title") ? null : rest.find(c => c.alike < 0.1 && c.len <= TITLE_TEXT);
   if (title) out[title.h] = "title";
   const shelf = claimed.includes("shelf") ? null : rest.find(c => c !== title && c.alike > 0 && c.len <= TITLE_TEXT);
@@ -207,7 +224,7 @@ const fuller = (a, b) => {
  *  An override is `{ "<header>": "<field>" }` or `{ "<header>": "<field>.<lang>" }`, and
  *  `{ "<header>": null }` drops a column deliberately, which is a decision worth recording
  *  rather than a column that happens to match nothing. */
-function mapHeaders(headers, override, guess) {
+function mapHeaders(headers, override, guess, prose) {
   const ov = override || {};
   const errorNotes = [];
   for (const h of Object.keys(ov)) {
@@ -230,13 +247,17 @@ function mapHeaders(headers, override, guess) {
           + " language: write {F}.en or {F}.pl", { H: h, F: f }));
       return { header: h, field: f, lang: lang || null, rule: "override" };
     }
+    if (guess && guess[h] === "none") return { header: h, field: null, lang: null, rule: "nothing claimed it" };
     if (guess && guess[h]) return { header: h, field: guess[h], lang: null, rule: "guessed by content" };
     return mapColumn(h);
   });
   /* A HELPDESK CALLS ITS REPLY THE COMMENT, so where no column is the text a column headed
      Comment is, and a Comment beside a Body stays the note. A bare language code does not count
      as a column that is the text here, for the reason below. */
-  const bareCode = c => c.rule === "bare language code";
+  const bareCode = c => c.rule === "bare language code" || c.rule === "bare language name";
+  /* `prose` is `{header, main}`: the text a document or a paste wrote under no heading of its own. It contests no language
+     column, and takes the language most of it reads as. */
+  const soft = c => !!prose && c.header === prose.header;
   if (!cols.some(c => c.field === "body" && !bareCode(c))) cols.forEach(c => {
     if (c.field === "note" && c.rule !== "override" && /^(comment|komentarz)/.test(key(c.header)))
       Object.assign(c, { field: "body", rule: "comment, and no other column is the text" });
@@ -247,7 +268,7 @@ function mapHeaders(headers, override, guess) {
      claimed would have made English the primary and dropped Treść without a word. Beside such a
      column a bare code stays unclaimed, as it was before the rule existed, and the importer says
      so; the override table gives it a language when that is what the author meant. */
-  if (cols.some(c => c.field === "body" && !c.lang && !bareCode(c))) cols.forEach(c => {
+  if (cols.some(c => c.field === "body" && !c.lang && !bareCode(c) && !soft(c))) cols.forEach(c => {
     if (bareCode(c)) Object.assign(c, { field: null, lang: null,
       rule: "bare language code beside a text column with no language named" });
   });
@@ -262,8 +283,8 @@ function mapHeaders(headers, override, guess) {
     const sheetHasPl = cols.some(c => isPolishHeader(c.header));
     cols.forEach(c => {
       if (c.field === "body" && !c.lang) {
-        const lang = (isPolishHeader(c.header) || sheetHasPl) ? "pl" : "en";
-        Object.assign(c, { lang, rule: "alias, main language of the sheet" });
+        const lang = (soft(c) && prose.main) || ((isPolishHeader(c.header) || sheetHasPl) ? "pl" : "en");
+        Object.assign(c, { lang, rule: soft(c) ? "the document's own text" : "alias, main language of the sheet" });
       }
     });
   }

@@ -16,6 +16,7 @@
  *   ap9  one revision, and none
  *   ap10 a restored text and its Undo stand in the reply's open editor, the same from Replies and from the editor's own History
  *   ap11 the editor's History and Replies name the same revisions, one reworded while retired and one new to the Archive with them
+ *   ap12 a revision never sent, another computer's of the same number and day, and one landed here carry the marks the warning quotes
  *
  * AP_ONLY=<leg> runs one leg. What it cannot see is the real window, which is the window legs'.
  */
@@ -38,7 +39,7 @@ const executablePath = [process.env.ETIUDA_CHROME, "C:/Program Files/Google/Chro
   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"].filter(Boolean).find((p) => fs.existsSync(p));
 if (!executablePath) { process.stderr.write("No Chrome browser found to drive\n"); process.exit(1); }
 
-const LEGS = ["ap1", "ap2", "ap3", "ap4", "ap5", "ap6", "ap7", "ap8", "ap9", "ap10", "ap11"];
+const LEGS = ["ap1", "ap2", "ap3", "ap4", "ap5", "ap6", "ap7", "ap8", "ap9", "ap10", "ap11", "ap12"];
 let checks = 0, fails = 0;
 function check(id, ok, line, detail) {
   checks++;
@@ -82,12 +83,12 @@ async function catalog(few) {
 }
 /** The words of a revision, without what a restore keeps as the catalog's own. */
 const words = (doc) => { const o = Object.assign({}, doc); ["id", "rev", "date", "notes", "hash", "sig", "evaluation", "edited"].forEach((k) => delete o[k]); return JSON.stringify(o); };
-let SENT = [], FAIL = 0;
+let SENT = [], FAIL = 0, LANG = "en", BARE = false;
 const ON = () => ({ dir: C.dir, name: "Quayside" });
 const handlers = {
-  prefs: async () => ({ theme: "light", lang: "en", tourSeen: true }), projects: async () => ({ root: C.root, made: true, projects: [ON()] }),
+  prefs: async () => ({ theme: "light", lang: LANG, tourSeen: true }), projects: async () => ({ root: C.root, made: true, projects: [ON()] }),
   open: async (d) => { const o = await wire(S.openProject(d)); return Object.assign({}, o, { lint: Object.assign({ errors: 0, warnings: 0, rows: [] }, o.lint || {}), awaiting: o.awaiting || [] }); },
-  tabs: async () => [], host: async () => ({ version: "0.1.0", theme: "light", lang: "en", prefs: {}, signIn: [], providers: [], tour: { offered: true, taken: true },
+  tabs: async () => [], host: async () => ({ version: "0.1.0", theme: "light", lang: LANG, prefs: {}, signIn: [], providers: [], tour: { offered: true, taken: true },
     langs: { builtIn: ["en", "pl"], endonyms: { en: "English", pl: "Polski" } }, tabs: { open: [ON()], on: C.dir } }),
   licence: async () => ({ ok: true, by: "signin", provider: "google", email: "alex@example.invalid", name: "Alex" }), teams: async () => ({ ok: true, teams: [] }),
   proposals: async () => [], aiDrafts: async () => [], aiSettings: async () => ({}), tour: async () => ({ offered: true, taken: true }), seatNames: async () => [],
@@ -96,6 +97,7 @@ const handlers = {
 handlers.archive = async (d) => {
   if (FAIL) { FAIL--; return { error: "the folder cannot be opened" }; }
   const r = await wire(S.archiveTimeline(d));
+  if (BARE) return r; /* the marks as the program gives them */
   const row = (rev) => (r.editions || []).find((e) => e.edition === published[rev]) || {};
   Object.assign(row(14), { by: "Iga Nowak" }); Object.assign(row(12), { override: "sent as it is" }); Object.assign(row(10), { unsent: true }); Object.assign(row(8), { elsewhere: true, by: "Hania Wrona" });
   return r;
@@ -194,6 +196,7 @@ try {
     seen.four = await page.text(rev(4)); f.four = /^Rev 4 ?Note for revision 4\..* ?2 changed ?14 Sep/.test(seen.four);
     seen.said = [await page.text(rev(12)), await page.text(rev(10)), await page.text(rev(8))];
     f.said = /Published with errors/.test(seen.said[0]) && /Not sent to the team/.test(seen.said[1]) && /Published from another computer.*Hania Wrona/.test(seen.said[2]);
+    await page.tap(rev(12) + ' [data-act="ar-fold"]'); seen.why = await page.text("#main .reg tbody"); f.why = /Published with errors: sent as it is/.test(seen.why);
     await page.choose(4); seen.bar = await page.text("#bulk"); f.bar = /1 revision selected/.test(seen.bar) && /Compare with the draft ?Audit ?Export ?Restore to the draft/.test(seen.bar);
     f.quiet = !(await page.text("#main")).includes("placeholder:") && SENT.every((k) => ["archiveStory", "changesSince", "changedSince"].includes(k)); seen.sent = SENT.slice();
   });
@@ -304,6 +307,33 @@ try {
     await publishFull({ project: C.dir, notes: "Fifteen.", now: "2026-09-25T10:00:00.000Z" });
     for (const k of ["charlie", "bravo", "alpha"]) { const v = await view(k), h = await history(k); seen[k] = [v, h]; f[k] = v.length > 0 && v.join() === h.join(); await page.key("Escape"); }
     f.reworded = seen.charlie[0].join() === "15,1";
+  });
+  await leg("ap12", "a revision never sent, another computer's of the same number and day, and one of another computer's landed here each carry the mark the warning quotes, in both languages and at either width", async (page, f, seen) => {
+    /* the warning over a draft whose last revision never reached the team (the publish window and the notice of a sync say it) */
+    const WARNING = "Revision {N} from this computer was not sent, because the team already had a revision {N} from another computer. Both are in the Archive: this computer's is marked “Not sent to the team”, the other's “Published from another computer”. Publishing the draft makes revision {NEXT} with what the draft holds now, so anything in either revision that is not in the draft will not reach the team. To keep it, restore it from the Archive first.";
+    const keep = (rev, name, more) => { const from = path.join(C.dir, "archive", published[rev]), to = path.join(C.dir, "elsewhere", name), at = path.join(to, "report.json"); fs.cpSync(from, to, { recursive: true });
+      fs.writeFileSync(at, JSON.stringify(Object.assign(JSON.parse(fs.readFileSync(at, "utf8")), more))); };
+    keep(13, "theirs", { hash: "sha256:another", instead: [published[13]] }); keep(12, "landed", {});
+    const twin = published[13] + " (13)", marked = (id) => page.evaluate((q) => Array.from(document.querySelectorAll(q + " .cf-s .st")).map((e) => { const n = e.getAttribute("data-at"); const on = e.querySelector(n ? ".sh.f" + n : ".tx"), r = document.createRange(); r.selectNodeContents(on); const w = r.getBoundingClientRect(), box = e.closest(".cf-s").getBoundingClientRect();
+      return { said: e.querySelector(".tx").textContent, tip: e.title, short: n ? on.textContent : "", whole: w.width > 20 && w.left >= box.left && w.right <= box.right && Array.from(on.querySelectorAll(".p")).every((p) => p.scrollWidth <= p.clientWidth) }; }), rev(id));
+    /* one mark, its words the quoted ones; where the row has no room it shows their short form, and the quoted words stay its tooltip */
+    const is = (marks, words, short) => marks.length === 1 && marks[0].said === words && marks[0].tip === words && marks[0].short === short && marks[0].whole, SHORT = { en: ["Not sent", "Other computer"], pl: ["Niewysłana", "Inny komputer"] };
+    BARE = true;
+    try {
+      for (const lang of ["en", "pl"]) for (const width of [1440, 900]) {
+        LANG = lang; await page.setViewport({ width, height: 900 }); await page.reload({ waitUntil: "load" }); await page.waitForFunction(() => document.querySelectorAll("#main tr.pick").length >= 1, { timeout: 20000 }); await sleep(600);
+        await page.go("archive"); await page.waitForFunction(() => !/Being read|Trwa odczyt/.test(document.querySelector("#main").textContent), { timeout: 20000 });
+        const at = lang + width, quoted = await page.evaluate((k) => (window.STUDIO_T.T(k, { N: 13, NEXT: 15 }).replace(/\u00a0/g, " ").match(/[“„][^”]+”/g) || []).map((w) => w.slice(1, -1)), WARNING);
+        const s = seen[at] = { quoted, own: await marked(13), other: await marked(twin), landed: await marked(12), none: await marked(11), names: [await page.text(rev(13) + " .cat-n"), await page.text(rev(twin) + " .cat-n")], days: [await page.text(rev(13) + " .c-ed"), await page.text(rev(twin) + " .c-ed")] }, sh = width > 1000 ? ["", ""] : SHORT[lang];
+        f[at] = quoted.length === 2 && is(s.own, quoted[0], sh[0]) && is(s.other, quoted[1], sh[1]) && is(s.landed, quoted[1], sh[1]) && !s.none.length && s.names[0] === s.names[1] && s.names[0].endsWith(" 13") && s.days.join() === (lang === "pl" ? "23 wrz,23 wrz" : "23 Sep,23 Sep");
+        f[at + "restore"] = await page.evaluate((qs) => qs.every((q) => !!document.querySelector(q + ' [data-act="ar-restore"]')), [rev(13), rev(twin)]);
+        if (width > 1000) continue;
+        /* the same page widened and narrowed: the count beside the mark is whole again, then fades again with its words as its tooltip */
+        const count = async (w) => { await page.setViewport({ width: w, height: 900 }); await sleep(500); return page.evaluate((q) => { const e = document.querySelector(q + " .cf-n"); return { faded: e.classList.contains("is-cut"), tip: e.title, words: e.textContent.trim() }; }, rev(13)); };
+        const wide = await count(1440), slim = await count(900); s.count = [wide, slim];
+        f[at + "count"] = !wide.faded && !wide.tip && slim.faded && slim.tip === slim.words;
+      }
+    } finally { BARE = false; LANG = "en"; }
   });
   await leg("ap9", "one revision: its replies are counted, its note stands and nothing is compared", async (page, f, seen) => {
     seen.one = await page.text("#main .reg"); f.one = /Rev 1 ?First revision, 4 replies/.test(seen.one) && /Its texts are under Replies\./.test(seen.one);

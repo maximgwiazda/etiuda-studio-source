@@ -326,9 +326,6 @@ import { cacheMark, dropSince, dropEntry } from "./cache-drop.mjs";
 import { ON_RELAY, EMPTY_RING, relayTeamAt } from "./relay-team.mjs";
 import { dayWords } from "./date-words.mjs";
 
-/** A dated edition as a screen says it: "2026-12-21a" is "21 Dec a" (spaces plain). */
-const edW = (stamp, pl) => { const m = /^(\d{4}-\d{2}-\d{2})([a-z]*)$/.exec(String(stamp)); return m ? dayWords(m[1], !!pl) : String(stamp); };
-
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 /* The string table's pairs (ui/lang.js, its PL block): a settled sentence is found by its key, whole or by its opening words,
    and its Polish read beside it, so a change of wording needs no second copy here. */
@@ -9065,9 +9062,9 @@ LEGS.rnw1 = async () => {
     "rnw1b where no key here opens the file, the team's signed head names it, it is said not to open, and it counts towards the next number: " + JSON.stringify([x.shut && x.shut.newer, x.shut && x.shut.next]));
   check(!!x.row && x.row.elsewhere === true && x.row.edition !== String(a1.edition) && x.row.edition.indexOf(String(b2.edition)) === 0 && x.bytes === theirs
       && x.arch.editions.map((e) => e.rev).join() === "1,2" && x.opened.editions.length === 1 && x.opened.kept === 2 && x.opened.project.rev === 1
-      && !!x.diff && !x.diff.error && x.diff.counts.added === 1 && x.diff.counts.changed === 1,
+      && !!x.diff && !x.diff.error && ["new", "changed"].every((how) => x.diff.items.filter((it) => it.kind === "reply" && it.how === how).length === 1),
     "rnw1c it stands in the Archive byte for byte as published, marked, after rev 1 and comparable with it, and counts as no publish of this computer's: "
-    + JSON.stringify([x.row && [x.row.edition, x.row.elsewhere], x.bytes === theirs, x.arch && x.arch.editions && x.arch.editions.map((e) => e.rev), x.opened.editions, x.opened.kept, x.diff && (x.diff.error || x.diff.counts)]));
+    + JSON.stringify([x.row && [x.row.edition, x.row.elsewhere], x.bytes === theirs, x.arch && x.arch.editions && x.arch.editions.map((e) => e.rev), x.opened.editions, x.opened.kept, x.diff && (x.diff.error || x.diff.items.map((it) => it.kind + " " + it.how))]));
   check(x.oneText === "Good day from the second computer." && named(x.afterText) === JSON.stringify({ rev: 2, from: 1, opens: true }),
     "rnw1d one text restored from it leaves the line: " + JSON.stringify([x.oneText, x.afterText && x.afterText.newer]));
   check(!!x.whole && !x.whole.error && !x.whole.refused && x.afterWhole.newer === null && named(x.afterUndo) === named(x.plan) && named(x.afterList) === named(x.plan),
@@ -9084,24 +9081,22 @@ LEGS.rnw1 = async () => {
     gone: await published(sh, R.proj, { coverNewer: 4 }) }));
   check(!!b4 && b4.rev === 4 && late.held.refused === "changed" && late.rev === 3 && named(late.plan) === JSON.stringify({ rev: 4, from: 3, opens: true }) && late.gone.rev === 5,
     "rnw1g a revision the window had not named stops the press once, and goes on once it is named: " + JSON.stringify([b4 && (b4.error || b4.rev), late.held.refused, late.rev, late.plan.newer, late.gone.error || late.gone.rev]));
-  /* The words, in the window and on the Archive's row. */
+  /* The words in the window; the marks on the Archive's rows are tests/archive-page.mjs ap12, on a page that is drawn. */
   const { loadPage } = await import("./page-stand-in.mjs");
   const textOf = (h) => String(h).replace(/<[^>]+>/g, " ").replace(/&quot;/g, '"').replace(/&#39;/g, "'").split("\u00a0").join(" ").replace(/\s+/g, " ");
   const WORDS = { en: ["The team already has revision 2, published from another computer. This draft was made from revision 1, so publishing it removes any changes made since then that were not restored.",
-      "To keep them, restore them from revision 2 in the Archive first.", "Revision 2 cannot be opened on this computer yet, so its changes cannot be brought into this draft for now.", "Published from another computer"],
+      "To keep them, restore them from revision 2 in the Archive first.", "Revision 2 cannot be opened on this computer yet, so its changes cannot be brought into this draft for now."],
     pl: ["Zespół ma już wersję 2, opublikowaną z innego komputera. Ten szkic powstał z wersji 1, więc jego publikacja usunie wprowadzone od tamtej pory zmiany, których nie przywrócono.",
-      "Aby je zachować, należy najpierw przywrócić je z wersji 2 w Archiwum.", "Wersji 2 nie można jeszcze otworzyć na tym komputerze, więc jej zmian nie da się na razie przenieść do szkicu.", "Opublikowano z innego komputera"] };
+      "Aby je zachować, należy najpierw przywrócić je z wersji 2 w Archiwum.", "Wersji 2 nie można jeszcze otworzyć na tym komputerze, więc jej zmian nie da się na razie przenieść do szkicu."] };
   for (const lang of ["en", "pl"]) {
     const home = loadPage({ api: {}, uiLang: lang }), P = home.page, W = WORDS[lang];
     Object.assign(P.S, { open: x.opened, screen: "project", section: "archive", lang: "en", tabs: [{ dir: R.proj, name: "Lantern Quay", rev: 1 }], host: { langs: S.builtLangs() } });
     const shown = (plan) => { P.S.plan = plan; return textOf(P.__get("coverHtml")()); };
     const on = shown(x.plan), shut = shown(Object.assign({}, x.plan, { newer: x.shut.newer })), off = shown(x.afterWhole);
-    P.S.arch = x.arch; P.paintArchive();
-    const rows = home.node("#main").innerHTML.match(/<tr class="pick[\s\S]*?<\/tr>/g) || [];
     check(on.includes(W[0] + " " + W[1]) && !on.includes(W[2]) && shut.includes(W[0] + " " + W[2]) && !shut.includes(W[1]) && !off.includes(W[0].slice(0, 20))
-        && /data-act="do-publish"/.test(P.__get("coverHtml")()) && rows.length === 2 && textOf(rows[0]).includes(edW(b2.edition, lang === "pl") + " " + W[3]) && !textOf(rows[1]).includes(W[3]),
-      "rnw1h " + lang + " the window says both revisions and the way to keep the changes, or that it does not open here yet, and nothing once restored; the Archive marks that one row: "
-      + JSON.stringify([on.includes(W[0]), on.includes(W[1]), shut.includes(W[2]), off.includes(W[0].slice(0, 20)), rows.map(textOf)]));
+        && /data-act="do-publish"/.test(P.__get("coverHtml")()),
+      "rnw1h " + lang + " the window says both revisions and the way to keep the changes, or that it does not open here yet, and nothing once restored: "
+      + JSON.stringify([on.includes(W[0]), on.includes(W[1]), shut.includes(W[2]), off.includes(W[0].slice(0, 20))]));
   }
   /* A revision kept here counts towards the next number though no file of the team's is there to say so, and where this computer never
      published the catalog the window names no revision the draft was made from. A retirement is this computer's own line's alone. */
@@ -9273,12 +9268,12 @@ LEGS.rnw1 = async () => {
 
   const SAID = { en: ["The team already has revision 5, published from another computer. Publishing this draft replaces it and removes any of its changes that were not restored.",
       "Revision 6 from this computer was not sent, because the team already had a revision 6 from another computer. Both are in the Archive: this computer's is marked “Not sent to the team”, the other's “Published from another computer”. Publishing the draft makes revision 7 with what the draft holds now, so anything in either revision that is not in the draft will not reach the team. To keep it, restore it from the Archive first.",
-      "marked “Not sent to the team”, the other's “Published from another computer”", "Not sent to the team", "This draft was made from", "The team has another revision",
-      "Every computer on the team loads this revision by itself, between conversations. One that is not using this catalog yet asks first.", "Every desk on the team loads this revision by itself, between conversations.", "No note was added to this revision.", "Published from another computer"],
+      "marked “Not sent to the team”, the other's “Published from another computer”", "This draft was made from", "The team has another revision",
+      "Every computer on the team loads this revision by itself, between conversations. One that is not using this catalog yet asks first.", "Every desk on the team loads this revision by itself, between conversations."],
     pl: ["Zespół ma już wersję 5, opublikowaną z innego komputera. Publikacja tego szkicu zastąpi ją i usunie te z jej zmian, których nie przywrócono.",
       "Wersja 6 z tego komputera nie została wysłana, ponieważ zespół miał już wersję 6 z innego komputera. Obie są w Archiwum: wersja z tego komputera jest oznaczona „Nie wysłano do zespołu”, a wersja z innego „Opublikowano z innego komputera”. Publikacja szkicu utworzy wersję 7 z tym, co szkic zawiera teraz, więc to, czego w nim nie ma, a było w którejś z tych wersji, nie trafi do zespołu. Aby to zachować, należy najpierw przywrócić to z Archiwum.",
-      "oznaczona „Nie wysłano do zespołu”, a wersja z innego „Opublikowano z innego komputera”", "Nie wysłano do zespołu", "Ten szkic powstał z", "Zespół ma inną wersję",
-      "Każdy komputer w zespole sam wczyta tę wersję, między rozmowami. Komputer, na którym ten katalog nie jest jeszcze używany, najpierw o to zapyta.", "Każde stanowisko w zespole samo wczyta tę wersję, między rozmowami.", "Do tej wersji nie dodano notatki.", "Opublikowano z innego komputera"] };
+      "oznaczona „Nie wysłano do zespołu”, a wersja z innego „Opublikowano z innego komputera”", "Ten szkic powstał z", "Zespół ma inną wersję",
+      "Każdy komputer w zespole sam wczyta tę wersję, między rozmowami. Komputer, na którym ten katalog nie jest jeszcze używany, najpierw o to zapyta.", "Każde stanowisko w zespole samo wczyta tę wersję, między rozmowami."] };
   for (const lang of ["en", "pl"]) {
     let dueNow = hit.due;
     const seenOf = [];
@@ -9290,29 +9285,21 @@ LEGS.rnw1 = async () => {
     const win = String(P.__get("coverHtml")()), gate = (/<div class="pwc-gate" data-gate="newer">([\s\S]*?)<\/div><\/div>/.exec(win) || [])[1] || "";
     P.S.plan = Object.assign({}, hit.plan, { folder: path.join(lab, "a-folder") });
     const plain = textOf(P.__get("coverHtml")());
-    P.S.plan = null; P.S.arch = hit.arch; P.paintArchive();
-    const rows = (home.node("#main").innerHTML.match(/<tr class="pick[\s\S]*?<\/tr>/g) || []).map(textOf);
-    P.S.arch = in9.arch; P.paintArchive();
-    const rows9 = (home.node("#main").innerHTML.match(/<tr class="pick[\s\S]*?<\/tr>/g) || []).map(textOf), marked9 = (ed, w) => { const rev = (in9.arch.editions.find((e) => e.edition === ed) || {}).rev; return rows9.filter((r) => new RegExp("(rev|wer\\.) " + rev + " ").test(r) && r.includes(w)).length; }; /* a stamp reads as its day, so two editions of one day are told apart by their rev */
-    const ours8 = in9.arch.editions.find((e) => e.unsent && e.rev === 8).edition;
-    check(marked9(ours8, W[3]) === 1 && marked9(theirs9, W[9]) === 1 && shown(in9.plan).includes(W[1].replace(/6/g, "8").replace("7", "10")),
-      "rnw1y " + lang + " once the other's has landed here, the Archive's two rows still carry the marks the warning names, and the window says the warning: "
-      + JSON.stringify([marked9(ours8, W[3]), marked9(theirs9, W[9]), in9.plan.next]));
-    P.S.plan = null; P.S.arch = hit.arch; P.paintArchive();
+    check(shown(in9.plan).includes(W[1].replace(/6/g, "8").replace("7", "10")),
+      "rnw1y " + lang + " once the other's has landed here the window still says the warning, with the numbers as they are then: " + JSON.stringify(in9.plan.next));
+    P.S.plan = null;
     P.S.published = { dir: R.proj, rev: 6, edition: "" };
     await P.relayLapseAsk();
     const notice = P.S.cover === "relay-lapse" ? textOf(P.relayLapseCoverHtml()) : "", raw = String(P.relayLapseCoverHtml());
     const still = P.S.published, tabRev = P.S.tabs[0].rev;
     P.relayLapseSeen();
-    check(zero.includes(W[0]) && !zero.includes(W[4]) && on.includes(W[1]) && !on.includes(W[4]) && !off.includes(W[1].slice(0, 20))
-        && rows.length === 7 && rows.filter((r) => r.includes(W[3])).length === 1 && rows.find((r) => r.includes(W[3])).includes(edW(hit.pressed.edition, lang === "pl")),
-      "rnw1q " + lang + " with nothing published here the window leaves out what the draft was made from; a revision never sent is said with its number and the next, and marked in the Archive: "
-      + JSON.stringify([zero.includes(W[0]), zero.includes(W[4]), on.includes(W[1]), on.includes(W[2]), off.includes(W[1].slice(0, 20)), rows.filter((r) => r.includes(W[3])).length]));
-    check(/^<span class="g warn"/.test(gate) && textOf((/<span class="t">([\s\S]*?)<\/span><div/.exec(gate) || [])[1]) === W[5] && textOf((/<div class="d">([\s\S]*)$/.exec(gate) || [])[1]).includes(W[1])
-        && win.indexOf('data-gate="newer"') < win.indexOf('data-gate="lint"') && textOf(win).includes(W[6]) && !textOf(win).includes(W[7]) && plain.includes(W[7]) && !plain.includes(W[6])
-        && rows.every((r) => r.includes(W[8])),
-      "rnw1s " + lang + " it stands first among the window's checks as one of them, under its heading; a team on Etiuda's servers is told of its computers and a folder of its desks; and a revision with no note says so in the person's language: "
-      + JSON.stringify([gate.slice(0, 60), textOf(win).includes(W[6]), plain.includes(W[7]), rows.filter((r) => r.includes(W[8])).length]));
+    check(zero.includes(W[0]) && !zero.includes(W[3]) && on.includes(W[1]) && !on.includes(W[3]) && !off.includes(W[1].slice(0, 20)),
+      "rnw1q " + lang + " with nothing published here the window leaves out what the draft was made from; a revision never sent is said with its number and the next: "
+      + JSON.stringify([zero.includes(W[0]), zero.includes(W[3]), on.includes(W[1]), on.includes(W[2]), off.includes(W[1].slice(0, 20))]));
+    check(/^<span class="g warn"/.test(gate) && textOf((/<span class="t">([\s\S]*?)<\/span><div/.exec(gate) || [])[1]) === W[4] && textOf((/<div class="d">([\s\S]*)$/.exec(gate) || [])[1]).includes(W[1])
+        && win.indexOf('data-gate="newer"') < win.indexOf('data-gate="lint"') && textOf(win).includes(W[5]) && !textOf(win).includes(W[6]) && plain.includes(W[6]) && !plain.includes(W[5]),
+      "rnw1s " + lang + " it stands first among the window's checks as one of them, under its heading; a team on Etiuda's servers is told of its computers and a folder of its desks: "
+      + JSON.stringify([gate.slice(0, 60), textOf(win).includes(W[5]), plain.includes(W[6])]));
     check(notice.includes("Lantern Quay") && notice.includes(W[1]) && notice.includes(W[2]) && !/lapse-licence/.test(raw) && seenOf.length === 1 && seenOf[0].key === d6.key
         && still === null && tabRev === 5 && P.S.open.project.rev === 5 && P.S.open.kept === 7,
       "rnw1r " + lang + " the notice of a sync says the same for the catalog by name, once, and Studio no longer says the revision was published: "

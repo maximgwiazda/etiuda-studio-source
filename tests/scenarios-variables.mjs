@@ -11,9 +11,28 @@
  *   sv4  the variables stand in three groups by what they fill in, no brace in a name or in the words; a group folds by Left and opens by Right
  *   sv5  a name nothing fills takes the closest variable in every reply and in an editor open on one, and the Undo puts back both, the same
  *        variable rightly used elsewhere in that editor left alone
- *   sv6  a variable replies use is kept, with the way to those replies; one nothing uses goes, and its Undo brings it back
+ *   sv6  a variable replies use is kept, its editor open where it is used, each reply a press away; one nothing uses goes, and its Undo
+ *        brings it back
  *   sv7  the round + makes what the page holds
  *   sv8  a mending undone from the publish window's list of changes leaves an open editor's own uses of that variable as they are
+ *   sv9  what is typed in a variable's editor is held through its sections, its button and another page, and nothing is written until Save;
+ *        Cancel leaves the file as it was, byte for byte
+ *   sv10 closing over typing asks nothing and its Undo brings the window back with it; a restart gives back both a changed and a new one
+ *   sv11 a new name goes into the replies, an open reply's typing and the variable's own window in one step, and one Undo takes all of it
+ *        back; a name another variable has is refused at its field
+ *   sv12 another writer's change to a part left alone is taken in, and Save keeps both; one to the part typed in is said, Save keeps the
+ *        window's. The hours too
+ *   sv13 a variable deleted elsewhere while typed in becomes a new one with its words, and Create adds it
+ *   sv14 a name in a reply's preview opens its variable's editor, a name nothing fills a new variable; Insert variable's menu has a pen
+ *        a row and New variable; two new variables stand side by side and nothing asks to discard one
+ *   sv15 a rule is added, given its condition, moved and taken away in the window, and Save writes it; Create with nothing said is refused
+ *        at its fields
+ *   sv16 one of Etiuda's own put back with typing in its window: the Undo returns the typing too
+ *   sv17 what is typed in a new variable while its Create is being written stays in the window, now the saved variable's own, unsaved, its
+ *        tab in front or not; a name another writer took meanwhile is said on the return
+ *   sv18 the same for a new scenario and a new category, the replies ticked for it linked
+ *   sv19 the same for a new reply, one text and Steps; a second press of Create while the first writes makes no second reply
+ *   sv20 what is typed in a saved reply while its Save is being written stays in the window, unsaved, its tab in front or not
  *
  * SV_ONLY=<leg> runs one leg. What it cannot see is the real window, which is the window legs'.
  */
@@ -34,7 +53,7 @@ const executablePath = [process.env.ETIUDA_CHROME, "C:/Program Files/Google/Chro
   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"].filter(Boolean).find((p) => fs.existsSync(p));
 if (!executablePath) { process.stderr.write("No Chrome browser found to drive\n"); process.exit(1); }
 
-const LEGS = ["sv1", "sv2", "sv3", "sv4", "sv5", "sv6", "sv7", "sv8"];
+const LEGS = ["sv1", "sv2", "sv3", "sv4", "sv5", "sv6", "sv7", "sv8", "sv9", "sv10", "sv11", "sv12", "sv13", "sv14", "sv15", "sv16", "sv17", "sv18", "sv19", "sv20"];
 let checks = 0, fails = 0;
 function check(id, ok, line, detail) {
   checks++;
@@ -63,7 +82,7 @@ clearScratch(SCRATCH);
 const S = await import("../src/studio.mjs");
 const wire = (p) => Promise.resolve(p).then((v) => JSON.parse(JSON.stringify(Object.assign({ error: null }, v))))
   .catch((e) => ({ error: e && e.message ? e.message : String(e), said: (e && e.said) || null }));
-let made = 0, C = null;
+let made = 0, C = null, ASIDE = null, KEPT = [];
 async function catalog() {
   const root = path.join(SCRATCH, "p" + (++made)), rule = (en, when) => ({ when: when || [], write: { en } });
   fs.mkdirSync(root, { recursive: true });
@@ -84,6 +103,7 @@ async function catalog() {
   C = { dir, root, shelf, T, R, bytes: () => fs.readFileSync(file), draft: () => JSON.parse(fs.readFileSync(file, "utf8")) };
   C.order = () => C.draft().tags.filter((t) => t.kind === "request").map((t) => Object.keys(T).find((k) => T[k] === t.id)).join();
   C.on = (k) => (C.draft().cards.find((c) => c.id === R[k]).requests || []).map((id) => Object.keys(T).find((x) => T[x] === id)).join();
+  C.vr = (n) => ((C.draft().variables || {}).list || []).find((d) => d.name === n) || null;
   C.body = (k) => C.draft().cards.find((c) => c.id === R[k]).body.en;
   return C;
 }
@@ -92,12 +112,13 @@ const handlers = {
   prefs: async () => ({ theme: "light", lang: "en", tourSeen: true }), projects: async () => ({ root: C.root, made: true, projects: [ON()] }),
   open: async (d) => { const o = await wire(S.openProject(d)); return Object.assign({}, o, { lint: Object.assign({ errors: 0, warnings: 0, rows: [] }, o.lint || {}), awaiting: o.awaiting || [] }); },
   tabs: async () => [], host: async () => ({ version: "0.1.0", theme: "light", lang: "en", prefs: {}, signIn: [], providers: [], tour: { offered: true, taken: true },
-    langs: { builtIn: ["en", "pl"], endonyms: { en: "English", pl: "Polski" } }, tabs: { open: [ON()], on: C.dir } }),
+    langs: { builtIn: ["en", "pl"], endonyms: { en: "English", pl: "Polski" } }, tabs: { open: [ON()], on: C.dir }, editorsAside: ASIDE || undefined }),
+  editorsKept: async (open) => { KEPT = open; return { kept: true }; }, editorsAside: async () => ({ kept: 0 }),
   licence: async () => ({ ok: true, by: "signin", provider: "google", email: "alex@example.invalid", name: "Alex" }), teams: async () => ({ ok: true, teams: [] }),
   proposals: async () => [], aiDrafts: async () => [], aiSettings: async () => ({}), tour: async () => ({ offered: true, taken: true }), seatNames: async () => [],
   lintProject: async () => [], shortcuts: async () => ({}),
 };
-["addTag", "saveTag", "deleteTags", "moveTag", "linkTag", "addCard", "saveCard", "undoBulk", "changedSince", "saveVariables", "putVariable", "deleteVariable", "mendVariableName", "renameVariable", "changesSince", "undoChange", "publishPlan"]
+["addTag", "saveTag", "renameTag", "deleteTags", "moveTag", "linkTag", "addCard", "saveCard", "undoBulk", "changedSince", "putVariable", "deleteVariable", "mendVariableName", "changesSince", "undoChange", "publishPlan"]
   .forEach((k) => { handlers[k] = (...a) => wire(S[k](...a)); });
 
 async function boot(browser) {
@@ -180,6 +201,20 @@ async function open(section) {
   return page;
 }
 const same = (a, b) => Buffer.compare(a, b) === 0;
+/* ---- a variable's editor ------------------------------------------------------------------------------------------------------- */
+/** The variable's window in hand, or the one named by its key. */
+const W = (key) => '.edw[data-wk' + (key ? "" : "^") + '="' + (key || "variable") + '"]:not([hidden])';
+const openVar = (page, id) => page.tap(rowOf(id) + ' [data-act="vn-open"]');
+/** A field of a window given a value, as a hand types it. */
+const put = async (page, sel, v) => {
+  await page.evaluate((q, v) => { const e = document.querySelector(q); if (!e) throw new Error("no field " + q); e.focus(); if (e.isContentEditable) e.textContent = v; else e.value = v;
+    e.dispatchEvent(new Event(e.tagName === "SELECT" ? "change" : "input", { bubbles: true })); }, sel, v);
+  await settle(page);
+};
+const read = (page, sel) => page.evaluate((q) => { const e = document.querySelector(q); return !e ? null : e.isContentEditable ? e.textContent : e.value; }, sel);
+/** What another Studio wrote, read by this one. */
+const readAgain = async (page) => { await page.evaluate(() => window.STUDIO_HOLD.shown({ again: true })); await settle(page); };
+const windows = (page) => page.evaluate(() => Array.from(document.querySelectorAll('.edw[data-wk^="variable"]')).filter((e) => !e.hidden).length);
 
 const browser = await puppeteer.launch({ executablePath, headless: true, args: ["--hide-scrollbars", "--no-sandbox"] });
 async function leg(id, line, section, fn) {
@@ -247,23 +282,25 @@ try {
     await page.evaluate(() => { const e = document.querySelector('.edw [data-f="body"][data-l="en"]'); e.focus(); e.value += " Mind it."; e.dispatchEvent(new Event("input", { bubbles: true })); }); await settle(page);
     seen.typed = await typed();
     await page.go("variables");
-    await page.tap(rowOf("LOW_TYDE") + ' [data-act="vn-open"]'); seen.line = await page.text("#main .rw-refused");
-    f.offered = /Nothing fills \{LOW_TYDE\}, so the customer sees it as typed in 1 reply\. ?Use “When the tide is low” instead/.test(seen.line);
-    await page.tap('#main [data-act="vn-near"]');
+    await openVar(page, "LOW_TYDE"); seen.line = await page.text(W() + " .ve-lost");
+    f.offered = /Nothing fills \{LOW_TYDE\}, so the customer sees it as typed in 1 reply\. .*put another in its place\. ?Use “When the tide is low” instead/.test(seen.line);
+    await page.tap(W() + ' [data-act="ve-near"]'); f.shut = (await windows(page)) === 0;
     f.mended = C.body("two") === "High water: {LOW_TIDE}. Low: {LOW_TIDE}." && (await page.ids()).indexOf("LOW_TYDE") < 0;
     seen.held = await typed(); f.held = seen.held === "High water: {LOW_TIDE}. Low: {LOW_TIDE}. Mind it.";
     await pressUndo(page); f.back = same(was, C.bytes());
     seen.after = await typed(); f.heldBack = seen.after === seen.typed && /\{LOW_TYDE\}\. Low: \{LOW_TIDE\}\. Mind it\.$/.test(seen.after);
   });
-  await leg("sv6", "a variable replies use is kept, with the way to them; one nothing uses goes, and its Undo brings it back", "variables", async (page, f, seen) => {
+  await leg("sv6", "a variable replies use is kept, its editor open where it is used; one nothing uses goes, and its Undo brings it back", "variables", async (page, f, seen) => {
     const was = C.bytes();
-    await page.menu("LOW_TIDE", "Delete"); seen.kept = await page.text("#main .rw-refused");
-    f.kept = same(was, C.bytes()) && /Not deleted, because these replies still use it\. ?Show them in Replies/.test(seen.kept);
+    await page.menu("LOW_TIDE", "Delete"); seen.kept = await page.text(W() + ' .edp-page:not([hidden]) .edp-missing');
+    f.kept = same(was, C.bytes()) && seen.kept === "Not deleted, because these replies still use it.";
+    seen.where = await page.evaluate((q) => Array.from(document.querySelectorAll(q + ' [data-act="jump"]')).map((b) => b.textContent.trim()), W()); f.where = seen.where.join() === "Low water,High water";
+    await page.tap(W() + ' [data-act="jump"]'); f.pressed = await page.evaluate((id) => !!document.querySelector('.edw[data-card="' + id + '"]:not([hidden])'), C.R.one);
+    await page.tap('.edw[data-card="' + C.R.one + '"] [data-act="ed-x"]'); await page.go("variables");
     await page.menu("SPARE_KEY", "Delete"); f.gone = (await page.ids()).indexOf("SPARE_KEY") < 0 && !C.draft().variables.list.some((d) => d.name === "SPARE_KEY");
     seen.undo = await page.text("#undo"); f.said = /Deleted “Where the spare key is”\./.test(seen.undo);
     await pressUndo(page); f.back = same(was, C.bytes()) && (await page.ids()).indexOf("SPARE_KEY") >= 0;
-    await page.menu("LOW_TIDE", "Delete"); await page.tap('#main [data-act="vn-show"]');
-    f.shown = (await page.ids()).sort().join() === [C.R.one, C.R.two].sort().join();
+    await openVar(page, "SPARE_KEY"); await page.tap(W() + ' [data-act="vr-del"]'); f.own = !C.vr("SPARE_KEY") && (await windows(page)) === 0;
   });
   await leg("sv7", "the round + makes a scenario on Scenarios, a variable on Variables and a reply on Replies", "intents", async (page, f, seen) => {
     const plus = () => page.evaluate(() => { const b = document.querySelector("#discNew"); return [b.getAttribute("data-act"), b.getAttribute("aria-label")]; });
@@ -275,7 +312,7 @@ try {
     await focusRow(page, C.R.one); await page.keyboard.press("Enter"); await settle(page);
     await page.evaluate(() => { const e = document.querySelector('.edw [data-f="body"][data-l="en"]'); e.focus(); e.value += " Mind it."; e.dispatchEvent(new Event("input", { bubbles: true })); }); await settle(page);
     await page.go("variables");
-    await page.tap(rowOf("LOW_TYDE") + ' [data-act="vn-open"]'); await page.tap('#main [data-act="vn-near"]');
+    await openVar(page, "LOW_TYDE"); await page.tap(W() + ' [data-act="ve-near"]');
     f.mended = C.body("two") === "High water: {LOW_TIDE}. Low: {LOW_TIDE}.";
     await page.tap("#discPublish"); await settle(page);
     seen.kinds = await page.evaluate(() => Array.from(document.querySelectorAll('#dlg [data-act="pr-count"]')).map((b) => b.getAttribute("data-k")));
@@ -291,6 +328,183 @@ try {
     seen.held = await typed();
     await page.tap('.edw [data-act="ce-save"]'); await settle(page);
     seen.one = C.body("one"); f.saved = seen.one === "Low water is {LOW_TIDE}. Mind it.";
+  });
+  const ABOUT = ' [data-vr="about"]', NAME = ' [data-vr="name"]', WORDS = ' [data-vr="write"]', SAVE = ' [data-act="ve-save"]', CANCEL = ' [data-act="ve-cancel"]';
+  await leg("sv9", "a variable's typing is held until Save, through its sections, its button and another page, and Cancel leaves the file as it was", "variables", async (page, f, seen) => {
+    const was = C.bytes();
+    await openVar(page, "LOW_TIDE"); seen.title = await page.text(W() + " .edw-head h2"); f.opened = /Edit variable/.test(seen.title);
+    await put(page, W() + ABOUT, "Low tide today"); await put(page, W() + WORDS, "at one");
+    f.unwritten = same(was, C.bytes()); seen.status = await page.text(W() + " .edp-status"); f.status = seen.status === "Not saved yet";
+    f.dot = await page.evaluate((q) => { const d = document.querySelector(q + ' .edp-s[data-sec="words"] .edp-dot'); return !!d && !d.hidden; }, W());
+    seen.see = await page.text(W() + " .pv-say"); f.see = seen.see === "Low water is at one.";
+    await page.tap(W() + ' .edp-s[data-sec="where"]'); await page.tap(W() + ' [data-act="ed-min"]'); f.away = (await windows(page)) === 0;
+    await page.go("cards"); await page.go("variables"); await openVar(page, "LOW_TIDE");
+    f.where = await page.evaluate((q) => document.querySelector(q + ' .edp-s[data-sec="where"]').classList.contains("edp-on"), W());
+    seen.held = [await read(page, W() + ABOUT), await read(page, W() + WORDS)]; f.held = seen.held.join() === "Low tide today,at one";
+    await page.tap(W() + SAVE); seen.saved = C.vr("LOW_TIDE"); f.saved = seen.saved.about === "Low tide today" && seen.saved.rules[0].write.en === "at one";
+    f.stays = (await windows(page)) === 1 && (await page.text(W() + " .edp-status")) === "Saved to the draft";
+    const saved = C.bytes(); await put(page, W() + WORDS, "at two"); await page.tap(W() + CANCEL); await openVar(page, "LOW_TIDE"); f.cancelled = same(saved, C.bytes()) && (await read(page, W() + WORDS)) === "at one";
+  });
+  await leg("sv10", "closing over typing asks nothing and its Undo brings it back; a restart gives back a changed and a new variable", "variables", async (page, f, seen) => {
+    await openVar(page, "SPARE_KEY"); await put(page, W() + ABOUT, "Where a key hangs"); await page.tap(W() + CANCEL);
+    f.shut = (await windows(page)) === 0 && !(await page.evaluate(() => !!document.querySelector("#dlg button")));
+    await pressUndo(page); f.undone = (await read(page, W() + ABOUT)) === "Where a key hangs";
+    await page.tap(W() + ' [data-act="ed-min"]'); await page.tap('#main [data-act="vr-new"]'); await put(page, W() + ABOUT, "The harbour's phone number"); await put(page, W() + WORDS, "555 0100");
+    seen.name = await read(page, W() + NAME); f.named = seen.name === "HARBOUR_PHONE_NUMBER";
+    ASIDE = JSON.parse(JSON.stringify(await page.evaluate(() => window.STUDIO_HOLD.aside()))); seen.aside = ASIDE.length;
+    const again = await boot(browser); await settle(again); await settle(again);
+    seen.back = await again.evaluate(() => Array.from(document.querySelectorAll('.edw[data-wk^="variable"]')).map((e) => [e.querySelector('[data-vr="about"]').value, e.querySelector('[data-vr="write"]').textContent]).sort());
+    f.back = JSON.stringify(seen.back) === JSON.stringify([["The harbour's phone number", "555 0100"], ["Where a key hangs", "{AGENT} has it"]]); f.unwritten = !C.vr(seen.name) && C.vr("SPARE_KEY").about === "Where the spare key is";
+    seen.againErrs = again.__errs; await again.close(); ASIDE = null;
+  });
+  await leg("sv11", "a new name reaches the replies, an open reply's typing and its own window in one step, one Undo takes it back; a name in use is refused", "cards", async (page, f, seen) => {
+    const was = C.bytes(), body = '.edw[data-card="' + C.R.one + '"] [data-f="body"][data-l="en"]';
+    await focusRow(page, C.R.one); await page.keyboard.press("Enter"); await settle(page); await put(page, body, "Low water is {LOW_TIDE}. Mind it.");
+    await page.go("variables"); await openVar(page, "LOW_TIDE");
+    await put(page, W() + NAME, "spare key"); await page.tap(W() + SAVE); seen.taken = await page.text(W()); f.taken = same(was, C.bytes()) && seen.taken.includes("{SPARE_KEY} is already a variable here.") && (await read(page, W() + NAME)) === "SPARE_KEY";
+    await put(page, W() + NAME, "EBB_HOUR"); seen.note = await page.text(W() + " [data-ve-name]"); f.note = /2/.test(seen.note);
+    await page.tap(W() + SAVE);
+    seen.bodies = [C.body("one"), C.body("two")]; f.bodies = seen.bodies.join("|") === "Low water is {EBB_HOUR}.|High water: {LOW_TYDE}. Low: {EBB_HOUR}." && !!C.vr("EBB_HOUR") && !C.vr("LOW_TIDE");
+    seen.held = await read(page, body); f.held = seen.held === "Low water is {EBB_HOUR}. Mind it.";
+    f.window = (await windows(page)) === 1 && (await read(page, W() + NAME)) === "EBB_HOUR";
+    await put(page, W() + ABOUT, "The hour of the ebb");
+    await pressUndo(page); f.back = same(was, C.bytes()); seen.after = [await read(page, body), await read(page, W() + NAME), await read(page, W() + ABOUT)];
+    f.after = seen.after.join("|") === "Low water is {LOW_TIDE}. Mind it.|LOW_TIDE|The hour of the ebb" && (await windows(page)) === 1;
+  });
+  await leg("sv12", "another writer's change to a part left alone is kept with the window's; to the part typed in it is said, and Save then keeps the window's", "variables", async (page, f, seen) => {
+    const theirs = async (n, over) => { const d = C.vr(n); await S.putVariable(C.dir, { from: n, name: n, def: Object.assign({}, d, over) }); };
+    await openVar(page, "LOW_TIDE"); await put(page, W() + ABOUT, "Mine");
+    await theirs("LOW_TIDE", { rules: [{ when: [], write: { en: "at two" } }] }); await page.tap(W() + SAVE);
+    seen.both = C.vr("LOW_TIDE"); f.both = seen.both.about === "Mine" && seen.both.rules[0].write.en === "at two" && (await read(page, W() + WORDS)) === "at two";
+    await put(page, W() + WORDS, "at three"); await theirs("LOW_TIDE", { rules: [{ when: [], write: { en: "at four" } }] }); await page.tap(W() + SAVE);
+    seen.note = await page.text(W() + " .edw-note"); f.told = C.vr("LOW_TIDE").rules[0].write.en === "at four" && /^This variable changed elsewhere/.test(seen.note) && (await read(page, W() + WORDS)) === "at three";
+    await page.tap(W() + SAVE); f.kept = C.vr("LOW_TIDE").rules[0].write.en === "at three" && (await page.text(W() + " .edw-note")) === "";
+    await page.tap(W() + CANCEL);
+    await openVar(page, "SPARE_KEY"); await put(page, W() + ABOUT, "Mine too"); await theirs("SPARE_KEY", { rules: [{ when: [], write: { en: "ask inside" } }] }); await readAgain(page);
+    f.read = (await read(page, W() + WORDS)) === "ask inside" && (await read(page, W() + ABOUT)) === "Mine too"; await page.tap(W() + CANCEL);
+    const H = (k) => W() + ' [data-vr="hour"][data-k="' + k + '"]', hours = (o) => S.putVariable(C.dir, { from: "GREET", name: "GREET", def: null, hours: Object.assign({ morning: "05:00", afternoon: "12:00", evening: "18:00" }, o) });
+    await openVar(page, "GREET"); await page.tap(W() + ' .edp-s[data-sec="hours"]'); await put(page, H("evening"), "19:00"); await hours({}); await page.tap(W() + SAVE);
+    seen.hours = C.draft().variables.hours; f.hours = JSON.stringify(seen.hours) === JSON.stringify({ morning: "05:00", afternoon: "12:00", evening: "19:00" });
+    await put(page, H("evening"), "11:00"); await page.tap(W() + SAVE); seen.refused = await page.text(W() + " .edp-page:not([hidden])"); f.refused = /Three times, each later than the one before\./.test(seen.refused) && C.draft().variables.hours.evening === "19:00";
+  });
+  await leg("sv13", "a variable deleted elsewhere while typed in becomes a new one with its words, and Create adds it", "variables", async (page, f, seen) => {
+    await openVar(page, "SPARE_KEY"); await put(page, W() + ABOUT, "Where a key hangs"); await S.deleteVariable(C.dir, "SPARE_KEY"); await readAgain(page);
+    seen.head = await page.text(W()); f.told = /This variable has been deleted\. Create adds it as a new one\./.test(seen.head) && /New variable/.test(seen.head);
+    seen.held = [await read(page, W() + ABOUT), await read(page, W() + NAME)]; f.held = seen.held.join() === "Where a key hangs,SPARE_KEY";
+    await page.tap(W() + SAVE); seen.made = C.vr("SPARE_KEY"); f.made = !!seen.made && seen.made.about === "Where a key hangs" && seen.made.rules[0].write.en === "{AGENT} has it" && (await windows(page)) === 0;
+    await openVar(page, "STORM_LINE"); await put(page, W() + ABOUT, "Gale words"); await S.deleteVariable(C.dir, "STORM_LINE"); await page.tap(W() + SAVE);
+    seen.met = await page.text(W()); f.met = /Create adds it as a new one/.test(seen.met) && (await read(page, W() + ABOUT)) === "Gale words" && !C.vr("STORM_LINE");
+    await page.tap(W() + SAVE); f.metMade = !!C.vr("STORM_LINE") && C.vr("STORM_LINE").rules.length === 2;
+  });
+  await leg("sv14", "a reply's preview and its Insert variable open the variables' editors, new ones side by side, and nothing asks to discard", "cards", async (page, f, seen) => {
+    const R = '.edw[data-card="' + C.R.two + '"]';
+    await focusRow(page, C.R.two); await page.keyboard.press("Enter"); await settle(page); await settle(page);
+    seen.marks = await page.evaluate((q) => Array.from(document.querySelectorAll(q + " .pv-v")).map((e) => [e.getAttribute("data-v"), e.textContent, e.classList.contains("bad")]), R);
+    f.marks = JSON.stringify(seen.marks) === JSON.stringify([["LOW_TYDE", "{LOW_TYDE}", true], ["LOW_TIDE", "at noon", false]]);
+    await page.tap(R + ' .pv-v[data-v="LOW_TIDE"]'); f.pressed = (await read(page, W() + NAME)) === "LOW_TIDE"; f.here = await page.evaluate(() => !!document.querySelector("#main .reg:not(.pt-variables)"));
+    await page.tap(W() + CANCEL); await page.tap(R + ' .pv-v[data-v="LOW_TYDE"]'); f.lost = (await read(page, W() + NAME)) === "LOW_TYDE" && /New variable/.test(await page.text(W() + " .edw-head"));
+    await put(page, W() + ABOUT, "The low tide, misspelt"); await page.tap(W() + ' [data-act="ed-min"]');
+    await focusRow(page, C.R.two); await page.keyboard.press("Enter"); await settle(page);
+    await page.tap(R + ' [data-act="vr-insert"]'); f.pen = await page.evaluate(() => !!document.querySelector('.vr-insm .vr-pen[data-v="SPARE_KEY"]'));
+    await page.tap('.vr-insm [data-act="vr-new"]'); seen.second = await read(page, W() + ABOUT); f.second = seen.second === "";
+    await put(page, W() + ABOUT, "Another"); f.both = await page.evaluate(() => { const a = Array.from(document.querySelectorAll('.edw[data-wk^="variable"]')).map((e) => (e.querySelector('[data-vr="about"]') || {}).value); return a.includes("Another") && a.includes("The low tide, misspelt"); });
+    f.unasked = !(await page.evaluate(() => !!document.querySelector("#dlg button")));
+  });
+  await leg("sv15", "a rule is added, given its condition, moved and taken away, Save writes it; Create with nothing said is refused at its fields", "variables", async (page, f, seen) => {
+    const was = C.bytes(), rule = (i, a) => W() + ' [data-act="' + a + '"][data-ri="' + i + '"]';
+    await openVar(page, "STORM_LINE"); await page.tap(W() + ' [data-act="vr-rule-add"]');
+    seen.says = await page.text(W() + ' .edp-s[data-sec="words"]'); f.says = /A rule is unfinished/.test(seen.says);
+    await page.tap(rule(1, "vr-fact-menu")); await page.tap(W() + ' .vr-menu [data-v="weekday"]'); await put(page, W() + WORDS, "it is quiet"); await page.tap(rule(1, "ve-rule-up"));
+    await page.tap(rule(1, "ve-rule")); seen.when = await page.evaluate((q) => Array.from(document.querySelectorAll(q + " .ve-when")).map((e) => e.textContent.trim()), W()); f.when = seen.when.join("|") === "On Saturday|Otherwise";
+    f.unwritten = same(was, C.bytes()); await page.tap(W() + SAVE);
+    seen.rules = C.vr("STORM_LINE").rules; f.saved = seen.rules.map((x) => x.write.en).join("|") === "it is quiet|stay ashore|fair winds" && seen.rules[0].when[0].fact === "weekday" && seen.rules[0].when[0].value === 6;
+    await page.tap(rule(0, "ve-rule")); await page.tap(rule(0, "vr-rule-del")); await page.tap(W() + SAVE); f.taken = C.vr("STORM_LINE").rules.length === 2;
+    await page.tap(W() + CANCEL); await page.tap('#main [data-act="vr-new"]'); await page.tap(W() + SAVE);
+    seen.refused = await page.text(W()); f.refused = ["Say what it fills in.", "A variable needs a name.", "A variable needs words to write."].every((x) => seen.refused.includes(x));
+    await put(page, W() + ABOUT, "the tide table"); await put(page, W() + WORDS, "on the wall"); await page.tap(W() + SAVE); seen.made = C.vr("TIDE_TABLE"); f.made = !!seen.made && seen.made.about === "the tide table" && (await windows(page)) === 0;
+  });
+  await leg("sv16", "one of Etiuda's own put back while typed in: the file and the typing both come back with the Undo", "variables", async (page, f, seen) => {
+    await openVar(page, "GREET"); await page.tap(W() + " .ve-rl"); await put(page, W() + WORDS, "Ahoy"); await page.tap(W() + SAVE);
+    seen.saved = C.vr("GREET"); f.saved = !!seen.saved && seen.saved.rules[0].write.en === "Ahoy" && !("about" in seen.saved); const was = C.bytes();
+    await put(page, W() + WORDS, "Ahoy there"); await page.tap(W() + ' [data-act="vr-back"]'); f.own = !C.vr("GREET") && (await read(page, W() + WORDS)) !== "Ahoy there";
+    await pressUndo(page); f.back = same(was, C.bytes()); seen.typed = await page.evaluate(() => Array.from(document.querySelectorAll('.edw[data-wk^="variable"] [data-vr="write"]')).map((e) => e.textContent)); f.typed = seen.typed.includes("Ahoy there");
+  });
+  /* A verb's answer held back, as a slow shared folder holds it: the write goes at `go`. */
+  const slow = (k) => { const was = handlers[k]; let go; const wait = new Promise((ok) => { go = ok; }); handlers[k] = async (...a) => { await wait; return was(...a); };
+    return () => { handlers[k] = was; go(); }; };
+  const away = (page) => page.tap('.tab[data-act="to-projects"]'), again = async (page) => { await page.tap('.tab[data-act="to-project"]'); await settle(page); };
+  await leg("sv17", "what is typed in a new variable while Create writes stays, unsaved, in the variable's own window, its tab in front or not; a name refused meanwhile is said on the return", "variables", async (page, f, seen) => {
+    const fill = async (name) => { await page.tap('#main [data-act="vr-new"]'); await put(page, W() + ' [data-vr="about"]', "The " + name); await put(page, W() + ' [data-vr="name"]', name); await put(page, W() + WORDS, "first"); };
+    for (const [k, name] of [["here", "BERTH_A"], ["gone", "BERTH_B"]]) {
+      await fill(name); const go = slow("putVariable");
+      await page.tap(W() + SAVE); await put(page, W() + WORDS, "first and later");
+      if (k === "gone") await away(page);
+      go(); await settle(page); if (k === "gone") await again(page);
+      seen[k] = { words: await read(page, W() + WORDS), save: await page.text(W() + SAVE), status: await page.text(W() + " .edp-status"), disk: C.vr(name) };
+      f[k] = seen[k].words === "first and later" && seen[k].save === "Save" && /Not saved/.test(seen[k].status) && !!seen[k].disk && seen[k].disk.rules[0].write.en === "first";
+      if (!f[k]) return;
+      await page.tap(W() + SAVE); f[k + "Saved"] = C.vr(name).rules[0].write.en === "first and later" && C.draft().variables.list.filter((d) => d.name === name).length === 1;
+      await page.tap(W() + ' [data-act="ve-cancel"]');
+    }
+    await fill("BERTH_C"); const go = slow("putVariable"); await page.tap(W() + SAVE); await away(page);
+    await S.putVariable(C.dir, { from: "", name: "BERTH_C", def: { name: "BERTH_C", about: "Another", rules: [{ when: [], write: { en: "theirs" } }] } });
+    go(); await settle(page); await again(page);
+    seen.said = await page.evaluate(() => Array.from(document.querySelectorAll("#main,.edw:not([hidden])")).map((e) => (/\{BERTH_C\} is already a variable here\./.exec(e.textContent) || [""])[0]).join("")); f.said = !!seen.said;
+    f.kept = (await read(page, W() + WORDS)) === "first" && C.vr("BERTH_C").about === "Another";
+  });
+  await leg("sv18", "what is typed in a new scenario or category while Create writes stays, unsaved, in its own window, its tab in front or not, the replies ticked for it linked", "intents", async (page, f, seen) => {
+    const T = ".edw[data-wk]:not([hidden])", name = (l) => T + ' input[data-tw="' + l + '"][data-l="en"]';
+    for (const [k, kind, where] of [["here", "request", "front"], ["gone", "request", "back"], ["shelf", "shelf", "front"]]) {
+      const first = "Name " + k, field = kind === "request" ? "topic" : "text";
+      if (kind === "shelf") await page.go("cards");
+      await act(page, "tag-new");
+      if (kind === "request") { await put(page, name("topic"), first); }
+      await put(page, name("text"), first.toLowerCase());
+      if (kind === "request") { await page.tap(T + ' .edp-s[data-sec="used"]'); await page.tap(T + ' [data-act="ed-link"][data-id="' + C.R.three + '"]'); await page.tap(T + ' .edp-s'); }
+      const go = slow("addTag"); await page.tap(T + ' [data-act="tw-create"]'); await put(page, name(field), first + " later");
+      if (where === "back") await away(page);
+      go(); await settle(page); if (where === "back") await again(page);
+      const tag = () => C.draft().tags.filter((t) => ((t.topic || t.label || {}).en || "").toLowerCase().startsWith(first.toLowerCase()));
+      seen[k] = { typed: await read(page, name(field)), save: await page.text(T + ' [data-act="tw-save"]'), disk: tag() };
+      f[k] = seen[k].typed === first + " later" && seen[k].save === "Save" && seen[k].disk.length === 1 && (kind === "shelf" || C.draft().cards.find((c) => c.id === C.R.three).requests.includes(seen[k].disk[0].id));
+      if (!f[k]) return;
+      await page.tap(T + ' [data-act="tw-save"]'); f[k + "Saved"] = tag().length === 1 && new RegExp(first + " later").test(JSON.stringify(tag()[0]));
+      await page.tap(T + ' [data-act="ed-x"]');
+    }
+  });
+  const RW = ".edw[data-wk]:not([hidden])", BODY = RW + ' [data-f="body"][data-l="en"]', TITLE = RW + ' [data-f="title"][data-l="en"]', FIRST = RW + ' [data-rp="0"][data-l="en"]';
+  const replySays = (page) => page.text(RW + " .tw-saved"), ofTitle = (t) => C.draft().cards.filter((c) => c.title.en.startsWith(t));
+  await leg("sv19", "what is typed in a new reply while Create writes stays, unsaved, in the reply's own window with the hand in its field, its tab in front or not; a second press makes no second reply", "cards", async (page, f, seen) => {
+    for (const k of ["here", "gone", "steps"]) {
+      const t = "Quay " + k;
+      await act(page, "card-new"); await put(page, "#newCard", t); await put(page, "#newCardBody", "Open at six.");
+      if (k === "steps") { await act(page, "card-new-shape", "steps"); await page.tap(RW + " .edp-s"); }
+      const go = slow("addCard"); await page.tap(RW + ' [data-act="do-card-new"]');
+      await put(page, "#newCard", t + " hours"); await put(page, "#newCardBody", "Open at six. And later.");
+      await page.tap(RW + ' [data-act="do-card-new"]');
+      if (k === "gone") await away(page);
+      go(); await settle(page); if (k === "gone") await again(page);
+      const box = k === "steps" ? FIRST : BODY;
+      seen[k] = { body: await read(page, box), title: await read(page, TITLE), says: await replySays(page), made: ofTitle(t).map((c) => c.body.en), hand: await page.evaluate((q) => document.activeElement === document.querySelector(q), box) };
+      f[k] = seen[k].body === "Open at six. And later." && seen[k].title === t + " hours" && /Not saved/.test(seen[k].says) && seen[k].made.length === 1 && !/later/.test(seen[k].made[0]) && (k === "gone" || seen[k].hand);
+      if (!f[k]) return;
+      await page.tap(RW + ' [data-act="ce-save"]'); seen[k].saved = ofTitle(t).map((c) => [c.title.en, c.body.en]);
+      f[k + "Saved"] = seen[k].saved.length === 1 && seen[k].saved[0][0] === t + " hours" && /Open at six\. And later\.$/.test(seen[k].saved[0][1].trim());
+      await page.tap(RW + ' [data-act="ed-x"]');
+    }
+  });
+  await leg("sv20", "what is typed in a saved reply while its Save writes stays, unsaved, its tab in front or not, words put back as they were included", "cards", async (page, f, seen) => {
+    for (const [k, later] of [["here", "Pay at the desk, later."], ["gone", "Pay at the desk, away."], ["back", null]]) {
+      const was = C.body("three"), then = later || was, sent = "Pay at the desk " + k + ".";
+      await focusRow(page, C.R.three); await page.keyboard.press("Enter"); await settle(page);
+      await put(page, BODY, sent); const go = slow("saveCard"); await page.tap(RW + ' [data-act="ce-save"]'); await put(page, BODY, then);
+      if (k === "gone") await away(page);
+      go(); await settle(page); if (k === "gone") await again(page);
+      seen[k] = { body: await read(page, BODY), says: await replySays(page), disk: C.body("three"), note: await page.text(RW + " .edw-note") };
+      f[k] = seen[k].body === then && /Not saved/.test(seen[k].says) && seen[k].disk === sent && !seen[k].note;
+      await page.tap(RW + ' [data-act="ce-save"]'); f[k + "Saved"] = C.body("three") === then;
+      await page.tap(RW + ' [data-act="ed-x"]');
+    }
   });
 } finally {
   await browser.close(); server.close();

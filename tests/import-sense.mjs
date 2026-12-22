@@ -414,7 +414,7 @@ async function main(argv) {
   const richShelf = richDraft.tags.find(t => t.kind === "shelf");
   Object.assign(richShelf, { icon: "parcel", hue: 3 });
   richShelf.label.pl = "Zamówienia";
-  richDraft.cards.find(c => c.id === "back-in-stock").intentTop = true;
+  richDraft.cards.find(c => c.id === "back-in-stock").commits = true;
   const richAt = (name) => {
     const at = path.join(projects, name);
     fs.mkdirSync(at, { recursive: true });
@@ -451,7 +451,7 @@ async function main(argv) {
   const after21 = JSON.parse(fs.readFileSync(path.join(rich1, DRAFT_FILE), "utf8"));
   const card21 = after21.cards.find(c => c.id === "back-in-stock");
   const shelf21 = after21.tags.find(t => t.id === richShelf.id);
-  const kept = ["title.pl", "body.pl", "note.en", "k", "requests", "intentTop"].filter(p => {
+  const kept = ["title.pl", "body.pl", "note.en", "k", "requests", "commits"].filter(p => {
     const get = (o) => p.split(".").reduce((v, k) => (v == null ? v : v[k]), o);
     return JSON.stringify(get(card21)) === JSON.stringify(get(had));
   });

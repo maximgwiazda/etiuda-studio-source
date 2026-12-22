@@ -10,6 +10,7 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import * as Engine from "./engine.mjs";
 import { diffCatalogs } from "./diff.mjs";
+import { unmarked } from "./format-fields.mjs";
 import { readJson } from "./plain-json.mjs";
 import { CATALOG_IN_ARCHIVE, revisionsIn, revisionAt, elsewhereIn } from "./publish.mjs";
 
@@ -46,7 +47,9 @@ function fieldOf(f) {
  *  moved and `f` the other fields; or a category, a scenario or a detail of the catalog. `names` says, by id and in every language, the
  *  categories, scenarios and replies the items name. */
 async function comparedOf(a, b) {
-  const F = await Engine.format(), d = diffCatalogs(a, b, F.canonical), items = [], names = {};
+  /* A revision or a draft may still hold the retired marks, and they are no change. */
+  const bare = (x) => Object.assign({}, x, { cards: unmarked(x.cards) });
+  const F = await Engine.format(), d = diffCatalogs(bare(a), bare(b), F.canonical), items = [], names = {};
   const cards = [byId(b.cards), byId(a.cards)], tags = [byId(b.tags), byId(a.tags)];
   const name = (id) => {
     if (names[id]) return;

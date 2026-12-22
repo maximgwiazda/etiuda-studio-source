@@ -2,15 +2,15 @@
  *
  *     node tests/card-fields.mjs [--keep]
  *
- * The format names on a card the two intent flags (allIntents, intentTop) and the language pin (lockLang); Studio
- * carried them and wrote none. saveCard writes each by the format's own reading; the card window offers the pin, and keeps
- * the two flags as the file holds them. The page runs on tests/page-stand-in.mjs with its bridge answered by the real module.
+ * The format names on a card the language pin (lockLang); saveCard writes it by the format's own reading and the card
+ * window offers it. The two marks a reply once had (allIntents, intentTop) are gone: a catalog that still holds them opens,
+ * and nothing writes, publishes or brings them in. The page runs on tests/page-stand-in.mjs with its bridge answered by the real module.
  *
- *   cfl1  the intent flags are written as true and taken off by false
+ *   cfl1  a save asked for either retired mark writes neither
  *   cfl4  the language pin is written for a declared language, taken off by "", and refused for one not declared
  *   cfl5  a pin on a third language survives saves of other fields, a reopen and a publish
- *   cfl6  reopened, the draft carries every field
- *   cfl7  published, the edition carries every field, and the pinned reader loads it with each in its runtime field
+ *   cfl6  a draft holding the retired marks reopens with every field and no finding it did not have
+ *   cfl7  published or exported as it stands, the file carries the pin and neither mark, and the pinned reader loads it with each in its runtime field
  *   cfl8  the window's Layout holds the shape and the reply's language, each showing what the card holds, and no control for the
  *         retired marks or forms of the name; a catalog of one language has no language choice, and a catalog with no Polish shows
  *         nothing Polish; there, a pin on a language no longer declared shows and is cleared
@@ -18,14 +18,19 @@
  *   cfl11 a field given in a shape the format cannot hold is refused, never skipped
  *   cfl12 removing a language takes the pin off a card pinned to it
  *   cfl13 the removal's confirmation counts the cards whose language pin it will clear
- *   cfl14 saving a title clears the four retired name fields and preserves the rest of the card
+ *   cfl14 saving a title clears the six retired fields and preserves the rest of the card
+ *   cfl15 a catalog file holding the marks comes in with nothing said of them and without them
+ *   cfl16 and so does a file of the older format
+ *   cfl17 a file taken through the review offers no change of the marks, and an added reply lands without them
+ *   cfl18 a revision that holds the marks, compared with a later one or the draft, and a reply's history, show no change for them
+ *   cfl19 a revision that holds the marks is restored without them, and a draft differing only in them is no change
  *   cfl10 every leg ran
  *
  * WHAT IT CANNOT SEE, said rather than implied: how the block looks in the pane, which is judged by eye against the sheet.
  *
- * PROVED BY MAKING IT FAIL, in a scratch copy of the tree (tests/plant-copy.mjs): the flags' write taken out
- * (b1018-flags) reddens cfl1; the pin (b1018-lock), cfl4; the page's language save (pin-seg), cfl9a; a flag that is not true
- * or false (f1-card-types), cfl11; a pin that is not a string (f1-card-lock), cfl11; the clearing of a pin on the removed
+ * PROVED BY MAKING IT FAIL, in a scratch copy of the tree (tests/plant-copy.mjs): the pin's write taken out
+ * (b1018-lock) reddens cfl4; the page's language save (pin-seg), cfl9a; a pin that is not a string (f1-card-lock),
+ * cfl11; the clearing of a pin on the removed
  * language (f2-pin), cfl12; the confirmation's count of those cards (f2-pins), cfl13. ETIUDA_PLANTS=off skips them and counts each.
  *
  * Node only, no window, no Electron. Exit 0 when every check holds, 1 when any fails.
@@ -35,7 +40,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import * as Engine from "../src/engine.mjs";
-import { DRAFT_FILE } from "../src/publish.mjs";
+import { DRAFT_FILE, catalogAsItStands, revisionsIn, revisionAt, CATALOG_IN_ARCHIVE } from "../src/publish.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { loadPage } from "./page-stand-in.mjs";
 import { copyPlants } from "./plant-copy.mjs";
@@ -45,7 +50,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SELF = fileURLToPath(import.meta.url);
 const SCRATCH = path.join(ROOT, "scratch", "card-fields");
-const EXPECTED = 28 - 3;
+const EXPECTED = 28 + 1;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -80,11 +85,8 @@ async function main(argv) {
   const cb = (await S.addCard(dir, shelf, "Internal note", "Customer asked about the tide.")).card.id;
 
   await S.saveCard(dir, ca, { allIntents: true, intentTop: true });
-  const c1a = pick(cardIn(ca));
-  await S.saveCard(dir, ca, { allIntents: false, intentTop: false });
-  const c1b = pick(cardIn(ca));
-  check(J(c1a) === J({ allIntents: true, intentTop: true }) && J(c1b) === J({}),
-    "cfl1 the intent flags are written as true, and false takes each off: " + J([c1a, c1b]));
+  const c1 = pick(cardIn(ca));
+  check(J(c1) === J({}), "cfl1 a save asked for either retired mark writes neither: " + J(c1));
 
   await S.saveCard(dir, cb, { lockLang: "en" });
   const c4a = pick(cardIn(cb));
@@ -102,18 +104,28 @@ async function main(argv) {
   check(J(c5) === J({ lockLang: "de" }),
     "cfl5a a pin on a third language survives saves of other fields: " + J(c5));
 
-  await S.saveCard(dir, ca, { intentTop: true });
-  const wantA = pick(cardIn(ca)), wantB = pick(cardIn(cb));
+  /* A draft as it may still stand: the marks written into the file itself, on a reply no save touches again. */
+  const F0 = await Engine.format();
+  const clean = await S.openProject(dir);
+  const held = readJson(file);
+  Object.assign(held.cards.find((c) => c.id === ca), { allIntents: true, intentTop: true });
+  delete held.hash;
+  held.hash = F0.contentHash(held);
+  fs.writeFileSync(file, J(held));
   const opened = await S.openProject(dir);
   const oc = (id) => pick(opened.draft.cards.find((c) => c.id === id));
-  check(J(oc(ca)) === J(wantA) && J(oc(cb)) === J(wantB),
-    "cfl6 reopened, the draft carries every field: " + J([oc(ca), oc(cb)]));
+  const found = (o) => J((o.lint && o.lint.rows || []).map((r) => r.what));
+  check(J(oc(ca)) === J({ allIntents: true, intentTop: true }) && J(oc(cb)) === J({ lockLang: "de" }) && found(opened) === found(clean),
+    "cfl6 a draft holding the retired marks reopens with every field and no finding it did not have: " + J([oc(ca), oc(cb), found(opened)]));
 
   const pub = await publishAt(S, dir, share, { notes: "card fields" });
   const ed = pub && pub.ec ? readJson(pub.ec) : { cards: [] };
   const ec = (id) => pick(ed.cards.find((c) => c.id === id) || {});
-  check(J(ec(ca)) === J(wantA) && J(ec(cb)) === J(wantB),
-    "cfl7a published, the edition carries every field, the third language's pin included: " + J([ec(ca), ec(cb)]));
+  const stands = (await catalogAsItStands(dir)).catalog;
+  const xc = (id) => pick(stands.cards.find((c) => c.id === id) || {});
+  check(ed.cards.length === 2 && J([ec(ca), xc(ca)]) === J([{}, {}]) && J([ec(cb), xc(cb)]) === J([{ lockLang: "de" }, { lockLang: "de" }]),
+    "cfl7a published or exported as it stands, the file carries the pin and neither mark the draft holds: " + J([ec(ca), ec(cb), xc(ca), xc(cb)]));
+  check(J(pick(cardIn(ca))) === J({}), "cfl7c and the publish leaves the draft without them too, as the edition is: " + J(pick(cardIn(ca))));
   check(J(ec(cb)) === J({ lockLang: "de" }),
     "cfl5b and so the pin on the third language round-trips through a publish: " + J(ec(cb)));
   const { loadCatalog, lintCatalog } = Engine.lint();
@@ -122,7 +134,7 @@ async function main(argv) {
   const errs = read ? lintCatalog(read).errors : ["unread"];
   const ra = read ? read.cards.find((m) => m.id === ca) || {} : {};
   const rb = read ? read.cards.find((m) => m.id === cb) || {} : {};
-  check(!why && errs.length === 0 && ra.intentTop === 1 && rb.lockLang === "de",
+  check(!why && errs.length === 0 && J(pick(ra)) === J({}) && rb.lockLang === "de",
     "cfl7b and the pinned reader loads it, no lint error, each field in its runtime field: " + J({ why, errs, ra: pick(ra), rb: { lockLang: rb.lockLang } }));
 
   /* ---- the page --------------------------------------------------------------------------------- */
@@ -151,7 +163,7 @@ async function main(argv) {
   const solo = await S.newProject(root, "Solo", [{ code: "en", name: "English" }]);
   const soloShelf = (await S.addTag(solo.dir, "shelf", { en: "Moorings" })).tag.id;
   const cs = (await wire(S.addCard(solo.dir, soloShelf, "Greeting", "Good morning, {NAME_VOCATIVE}."))).card.id;
-  await S.saveCard(solo.dir, cs, { allIntents: true, lockLang: "en" });
+  await S.saveCard(solo.dir, cs, { lockLang: "en" });
   const keep8 = P.S.open, so = await wire(S.openProject(solo.dir));
   P.S.open = Object.assign({}, so, { lint: so.lint || { errors: 0, warnings: 0, rows: [] }, awaiting: so.awaiting || [] });
   const hS = own(cs), soloWhole = P.editorHtml(P.cardById(cs));
@@ -195,12 +207,12 @@ async function main(argv) {
   /* ---- additional type and pin checks --------------------------------------------------------------- */
   const b11 = bytes();
   const types = [];
-  for (const patch of [{ allIntents: "yes" }, { intentTop: 1 }, { lockLang: 5 }]) {
+  for (const patch of [{ lockLang: 5 }]) {
     const r = await wire(S.saveCard(dir, ca, patch));
     types.push(r.error ? "refused" : "answered");
   }
   check(types.every((x) => x === "refused") && Buffer.compare(bytes(), b11) === 0,
-    "cfl11 a flag that is not true or false and a pin that is not a code are refused, never skipped, and the file is left byte for byte: " + J(types));
+    "cfl11 a pin that is not a code is refused, never skipped, and the file is left byte for byte: " + J(types));
 
   await S.saveCard(dir, ca, { lockLang: "pl" });
   await S.saveCard(dir, cb, { lockLang: "de" });
@@ -236,7 +248,7 @@ async function main(argv) {
   const legacyCard = legacyDraft.cards.find((c) => c.id === cb);
   const title = { en: "Updated title" };
   const expectedCard = { ...legacyCard, title: { ...legacyCard.title, ...title } };
-  const retiredFields = { firstOnly: true, paxVoc: 1, paxOwn: 0, address: { en: "Example" } };
+  const retiredFields = { firstOnly: true, paxVoc: 1, paxOwn: 0, address: { en: "Example" }, allIntents: true, intentTop: true };
   Object.assign(legacyCard, retiredFields);
   const F = await Engine.format();
   delete legacyDraft.hash;
@@ -246,16 +258,103 @@ async function main(argv) {
   const savedCard = cardIn(cb);
   const remaining = Object.keys(retiredFields).filter((k) => Object.hasOwn(savedCard, k));
   check(J(savedCard) === J(expectedCard),
-    "cfl14 saving a title clears the four retired name fields and preserves the rest of the card (retired keys remaining: "
+    "cfl14 saving a title clears the six retired fields and preserves the rest of the card (retired keys remaining: "
     + J(remaining) + ")");
+
+  /* ---- a catalog file that holds the marks -------------------------------------------------------- */
+  const MARKS = /allIntents|intentTop/;
+  const broughtIn = async (at, name) => {
+    const home = path.join(SCRATCH, name);
+    fs.mkdirSync(home, { recursive: true });
+    const plan = await S.upgradePlan(home, at);
+    const landed = await S.upgradeLand(home, at);
+    const draft = readJson(path.join(landed.dir, landed.project.draft));
+    return { said: J([plan.declared, plan.differs, plan.problems]), marks: draft.cards.filter((c) => "allIntents" in c || "intentTop" in c).length,
+      cards: draft.cards.length, hash: draft.hash === F.contentHash(Object.assign({}, draft, { hash: undefined, sig: undefined })),
+      lint: landed.lint.errors };
+  };
+  const file2 = Object.assign({}, ed, { id: "cat-" + "0123456789abcdef", cards: ed.cards.map((c) => Object.assign({}, c, { allIntents: true, intentTop: true })) });
+  delete file2.hash; delete file2.sig;
+  file2.hash = F.contentHash(file2);
+  const at2 = path.join(SCRATCH, "held.ec");
+  fs.writeFileSync(at2, J(file2));
+  const in2 = await broughtIn(at2, "from-two");
+  check(!MARKS.test(in2.said) && in2.cards === 2 && in2.marks === 0 && in2.hash && in2.lint === 0,
+    "cfl15 a catalog file holding the marks comes in with nothing said of them and without them: " + J(in2));
+  const at1 = path.join(SCRATCH, "older.js");
+  fs.writeFileSync(at1, [
+    "window.PB_SAMPLE={",
+    '  format:1, kind:"playbook-catalog", name:"Older marks", version:"2026-09-17",',
+    '  categories:{ gr:"Greeting" }, categoriesPl:{ gr:"Powitanie" },',
+    '  intents:{ en:["Asked twice"], pl:["Pytane dwa razy"], cmt:["a first ask"], cmtPl:["pierwsze pytanie"] },',
+    "  cards:[",
+    '    { c:"gr", t:"One", en:"Good morning.", pl:"Dzie\u0144 dobry.", intents:[0], allIntents:1 },',
+    '    { c:"gr", t:"Two", en:"Good evening.", pl:"Dobry wiecz\u00f3r.", intents:[0], intentTop:1 }',
+    "  ]",
+    "};",
+    "",
+  ].join("\n"), "utf8");
+  const in1 = await broughtIn(at1, "from-one");
+  check(!MARKS.test(in1.said) && in1.cards === 2 && in1.marks === 0 && in1.lint === 0,
+    "cfl16 and so does a file of the older format: " + J(in1));
+
+  const { reviewProposal } = await import("../src/review.mjs");
+  const here = readJson(file), offer = JSON.parse(J(here));
+  Object.assign(offer.cards.find((c) => c.id === ca), { allIntents: true, intentTop: true });
+  offer.cards.push({ id: "c-offered", shelf, bodyShape: "plain", title: { en: "Offered", de: "Angeboten" },
+    body: { en: "An offered reply.", de: "Eine angebotene Antwort." }, allIntents: true, intentTop: true });
+  delete offer.hash;
+  offer.hash = F.contentHash(offer);
+  const atOffer = path.join(SCRATCH, "offer.ec");
+  fs.writeFileSync(atOffer, J(offer));
+  const seen = await reviewProposal({ project: dir, file: atOffer, rules: [], write: false });
+  await reviewProposal({ project: dir, file: atOffer, rules: seen.changes.map((c) => ({ verb: "accept", pattern: c.key })), from: "offer.ec", write: true });
+  const added = cardIn("c-offered") || {};
+  check(J(seen.changes.map((c) => c.key)) === J(["card+:c-offered"]) && added.id === "c-offered" && J(pick(added)) === J({}) && J(pick(cardIn(ca))) === J({}),
+    "cfl17 a file taken through the review offers no change of the marks, and an added reply lands without them: "
+    + J([seen.changes.map((c) => c.key), pick(added)]));
+
+  /* ---- a revision that holds the marks ------------------------------------------------------------- */
+  const old = await S.newProject(root, "Older", [{ code: "en", name: "English" }]);
+  const oldShelf = (await S.addTag(old.dir, "shelf", { en: "Moorings" })).tag.id;
+  const oa = (await S.addCard(old.dir, oldShelf, "Greeting", "Good morning.")).card.id;
+  const ob = (await S.addCard(old.dir, oldShelf, "Farewell", "Good evening.")).card.id;
+  const oldShare = path.join(SCRATCH, "old-share");
+  fs.mkdirSync(oldShare, { recursive: true });
+  await publishAt(S, old.dir, oldShare, { notes: "one" });
+  const first = revisionsIn(old.dir)[0], firstAt = path.join(revisionAt(old.dir, first), CATALOG_IN_ARCHIVE);
+  const oldDoc = readJson(firstAt);
+  Object.assign(oldDoc.cards.find((c) => c.id === oa), { allIntents: true, intentTop: true });
+  delete oldDoc.hash;
+  oldDoc.hash = F.contentHash(oldDoc);
+  fs.writeFileSync(firstAt, J(oldDoc));
+  await S.saveCard(old.dir, ob, { title: { en: "Farewell, later" } });
+  await publishAt(S, old.dir, oldShare, { notes: "two" });
+  const second = revisionsIn(old.dir)[1];
+  const told = async (b) => (await S.diffEditions(old.dir, first, b)).items.map((i) => i.id);
+  const between = await told(second), toDraft = await told("draft"), history = (await S.cardHistory(old.dir, oa)).rows.length;
+  check(J([between, toDraft, history]) === J([[ob], [ob], 1]),
+    "cfl18 a revision that holds the marks shows no change for them, against a later one, the draft or in the reply's history: "
+    + J({ between, toDraft, history }));
+
+  /* ---- a revision that holds the marks, taken back into the draft ---------------------------------- */
+  const marksIn = () => readJson(path.join(old.dir, DRAFT_FILE)).cards.filter((c) => "allIntents" in c || "intentTop" in c).length;
+  const restored = await S.restoreEdition(old.dir, first);
+  const afterRestore = marksIn(), oldDraft = path.join(old.dir, DRAFT_FILE), heldAgain = readJson(oldDraft);
+  Object.assign(heldAgain.cards.find((c) => c.id === oa), { allIntents: true, intentTop: true });
+  delete heldAgain.hash;
+  heldAgain.hash = F.contentHash(heldAgain);
+  fs.writeFileSync(oldDraft, J(heldAgain));
+  const same2 = await S.restoreEdition(old.dir, first);
+  check(restored.restored === first && afterRestore === 0 && same2.refused === "no changes",
+    "cfl19 a revision that holds the marks is restored without them, and a draft that differs from it only in them is no change: "
+    + J({ restored: restored.restored === first, marks: afterRestore, again: same2.refused || same2.restored }));
 
   copyPlants({
     root: ROOT, self: SELF, label: "card-fields", onlyVar: "CARD_FIELDS_ONLY", check, skip,
     plants: [
-      { mark: "b1018-flags", leg: "cfl1", rel: "src/studio.mjs", line: "    void 0;" },
       { mark: "b1018-lock", leg: "cfl4", rel: "src/studio.mjs", line: "    else if (codes.indexOf(l) >= 0) void 0;" },
       { mark: "pin-seg", leg: "cfl9a", rel: "ui/app.js", line: "      queueSave(c.id, { lockLang: \"\" });" },
-      { mark: "f1-card-types", leg: "cfl11", rel: "src/studio.mjs", line: "    void 0;" },
       { mark: "f1-card-lock", leg: "cfl11", rel: "src/studio.mjs", line: "    void 0;" },
       { mark: "f2-pin", leg: "cfl12", rel: "src/studio.mjs", line: "    void 0;" },
       { mark: "f2-pins", leg: "cfl13", rel: "src/studio.mjs", line: "  const pins = 0;" },

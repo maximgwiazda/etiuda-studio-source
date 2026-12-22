@@ -412,18 +412,22 @@ async function main(argv) {
     "3f  the review queue reads it as another catalog's cards coming in: " + adds
     + " card(s) added, " + removes + " removals offered");
 
+  /* What the first row's reply names and the catalog lacks, which is what accepting it brings. */
+  const held = new Set((readCatalogDocument(path.join(proj, DRAFT_FILE)).tags || []).map((t) => t.id));
+  const offered = readCatalogDocument(path.join(inbox, "replies.ec")).cards.find((c) => "card+:" + c.id === queue.changes[0].key) || {};
+  const names = [offered.shelf].concat(offered.requests || []).filter((id) => id && !held.has(id)).sort();
   const decided = await reviewProposal({ project: proj, file: path.join(inbox, "replies.ec"),
     rules: [{ verb: "accept", pattern: queue.changes[0].key }],
     from: "the import model", now: "2026-09-21T00:00:00" });
   const log = readLog(proj);
   const entry = log.reviews[log.reviews.length - 1];
-  /* A reply brings its category, so one card row accepted records the category's row with it. */
+  /* A reply brings its category and scenarios, so one card row accepted records their rows with it. */
   const took = [queue.changes[0].key].concat((decided.brought || []).map((id) => "tag+:" + id)).sort().join(" ");
-  check(decided.ok && /^card\+:/.test(queue.changes[0].key) && (decided.brought || []).length === 1
+  check(decided.ok && /^card\+:/.test(queue.changes[0].key) && names.length > 0 && (decided.brought || []).slice().sort().join(" ") === names.join(" ")
         && decided.accepted.map((c) => c.key).sort().join(" ") === took
         && entry && entry.accepted.slice().sort().join(" ") === took && entry.by && entry.at
         && entry.from === "the import model",
-    "3g  accepting one reply records it and the category it brings, and who accepted them and when, in " + REVIEW_LOG
+    "3g  accepting one reply records it and what it brings, and who accepted them and when, in " + REVIEW_LOG
     + " (by " + JSON.stringify(entry ? entry.by : null) + ", " + took + ")");
 
   /* ---- 4. THE SCORE, OUT OF A REAL RUN ------------------------------------------------------ */

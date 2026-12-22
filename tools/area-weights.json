@@ -222,6 +222,7 @@
   "tests/icons.mjs": 0,
   "tests/import-charref.mjs": 0,
   "tests/import-faithful.mjs": 0,
+  "tests/import-marks.mjs": 3,
   "tests/import-page.mjs": 5,
   "tests/import-formula.mjs": 0,
   "tests/import-markup.mjs": 0,

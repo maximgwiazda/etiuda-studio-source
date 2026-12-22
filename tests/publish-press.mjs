@@ -862,18 +862,14 @@ async function main(argv) {
       + " colour are named and marked: " + JSON.stringify(all));
 
     const why = loadPage({ api, uiLang: "en" }), Y = why.page;
-    Object.assign(Y.S, { open: opened, screen: "project", section: "archive", lang: "en", pair: [],
-      arch: { editions: [{ edition: "2026-10-01", rev: 1, counts: { cards: 1 }, notes: "", noNote: true, override: "The tide table follows on Monday." }] } });
-    Y.__get("paintArchive")();
-    const archived = said(why.node("#main").innerHTML.replace(/<[^>]+>/g, " "));
-    Y.S.section = "audit";
-    Y.S.audit = { edition: "2026-10-01", rev: 1, all: ["2026-10-01"], revs: { "2026-10-01": 1 }, cards: [], counts: {}, person: { statement: "" },
+    Object.assign(Y.S, { open: opened, screen: "project", section: "audit", lang: "en" });
+    Y.S.audit = { edition: "2026-10-01", rev: 1, all: ["2026-10-01"], revs: { "2026-10-01": 1 }, cards: [], counts: { cards: 1 }, person: { statement: "" },
       catalog: { hash: "h", ok: false }, signature: { present: false }, limits: [], report: { override: "The tide table follows on Monday." } };
     Y.__get("paintAudit")();
     const audited = said(why.node("#main").innerHTML.replace(/<[^>]+>/g, " "));
-    check([archived, audited].every((t) => t.indexOf("Published with errors: The tide table follows on Monday.") >= 0),
-      "pr3ad the reason written for publishing with errors is read again in Archive and on the Audit page: "
-      + JSON.stringify([archived.slice(0, 200), audited.slice(0, 200)]));
+    check(audited.indexOf("Published with errors: The tide table follows on Monday.") >= 0,
+      "pr3ad the reason written for publishing with errors is read again on the Audit page (the Archive's row: tests/archive-page.mjs, ap1): "
+      + JSON.stringify(audited.slice(0, 200)));
 
     const rtDir = (await S.newProject(root, "Retired", [{ code: "en", name: "English" }])).dir;
     const rtCat = (await S.addTag(rtDir, "shelf", { en: "General" })).tag.id;
@@ -886,17 +882,14 @@ async function main(argv) {
     const rtOpen = await wire(S.openProject(rtDir)), rtArch = await wire(S.archiveTimeline(rtDir));
     const last = rtArch.editions[rtArch.editions.length - 1];
     const rtPage = loadPage({ api, uiLang: "en" }), Rt = rtPage.page;
-    Object.assign(Rt.S, { open: rtOpen, screen: "project", section: "archive", lang: "en", pair: [], arch: { editions: [last] } });
-    Rt.__get("paintArchive")();
-    const rtRow = said(rtPage.node("#main").innerHTML.replace(/<[^>]+>/g, " "));
-    Rt.S.section = "audit";
+    Object.assign(Rt.S, { open: rtOpen, screen: "project", section: "audit", lang: "en" });
     Rt.S.audit = JSON.parse(JSON.stringify(await S.auditEdition(rtDir, last.edition, null)));
     Rt.__get("paintAudit")();
     const rtAudit = said(rtPage.node("#main").innerHTML.replace(/<[^>]+>/g, " "));
     check(rtOpen.counts.cards === 2 && rtOpen.counts.retired === 1 && last.counts.cards === 2 && last.counts.retired === 1
-          && / 2 1 retired /.test(" " + rtRow + " ") && /2 Replies in this revision 1 retired/.test(rtAudit),
-      "pr3af a retired reply is not counted among the replies, in the catalog, the Archive or the Audit page, which say it retired: "
-      + JSON.stringify([rtOpen.counts, last.counts, rtRow.slice(0, 120), rtAudit.slice(0, 260)]));
+          && /2 Replies in this revision 1 retired/.test(rtAudit),
+      "pr3af a retired reply is not counted among the replies, in the catalog, the Archive's counts or the Audit page, which says it retired: "
+      + JSON.stringify([rtOpen.counts, last.counts, rtAudit.slice(0, 260)]));
 
     const plain = (h) => said(h.replace(/<[^>]+>/g, " "));
     const oneRev = loadPage({ api, uiLang: "en" }).page;

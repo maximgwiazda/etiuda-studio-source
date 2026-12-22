@@ -532,7 +532,7 @@ async function main() {
     const at = /data-vr-at="(\d+)"/.exec(s);
     return button((/data-l="(\w+)"/.exec(s) || [, ""])[1], at ? +at[1] : null);
   };
-  doc.querySelectorAll = (sel) => (sel === "[data-vr-ins]" ? allHolders : /role="menuitem"/.test(String(sel)) ? items() : qsaKeys.call(doc, sel));
+  doc.querySelectorAll = (sel) => (sel === "[data-vr-ins]" ? allHolders : sel === ".vr-insm .vr-mi" ? items() : qsaKeys.call(doc, sel));
   /* a box the hand can be in, its caret moved as the window moves it */
   const field = (t, value, caret) => {
     t.value = value; t.selectionStart = t.selectionEnd = caret;

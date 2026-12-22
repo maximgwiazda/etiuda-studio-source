@@ -470,7 +470,7 @@ async function main(argv) {
     const audit = await auditFor(proj.dir, pub.edition);
     const out = path.join(SCRATCH, "exported-after.ec");
     const exp = exportEdition(proj.dir, pub.edition, out);
-    check(back.draft.cards.length === 2 && diff.same === true && audit.cards.length === 2
+    check(back.draft.cards.length === 2 && diff.items.length === 0 && audit.cards.length === 2
           && exp.bytes > 0 && Buffer.compare(fs.readFileSync(out),
             fs.readFileSync(path.join(proj.dir, "archive", pub.edition, CATALOG_IN_ARCHIVE))) === 0,
       "8b and the project still reads, diffs, audits and exports, byte for byte");
@@ -975,7 +975,7 @@ async function main(argv) {
     const exp = exportEdition(proj.dir, pub.edition, out);
     const diff = await diffEditions(proj.dir, pub.edition, pub.edition);
     check(plan.licence.status === "trial-ended" && plan.licence.paused === true && plan.licence.canPublish === false
-        && !!plan.lint && exp.bytes > 0 && diff.same === true
+        && !!plan.lint && exp.bytes > 0 && diff.items.length === 0
         && Buffer.compare(fs.readFileSync(out), fs.readFileSync(path.join(proj.dir, "archive", pub.edition, CATALOG_IN_ARCHIVE))) === 0,
       "14j after it the cover's plan says the trial ended and paused, its lint still there, and the edition still diffs and exports,"
       + " byte for byte: " + JSON.stringify([plan.licence.status, plan.licence.paused, exp.bytes]));
@@ -1548,7 +1548,7 @@ async function main(argv) {
 
     const shellText = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
     const studioText = fs.readFileSync(path.join(ROOT, "src", "studio.mjs"), "utf8");
-    const pubCall = shellText.slice(shellText.indexOf("thread.call(\"publishProject\""), shellText.indexOf("thread.call(\"publishProject\"") + 1000);
+    const pubCall = shellText.slice(shellText.indexOf("thread.call(\"publishProject\""), shellText.indexOf("thread.call(\"publishProject\"") + 2000);
     const planCall = shellText.slice(shellText.indexOf("thread.call(\"publishPlan\""), shellText.indexOf("thread.call(\"publishPlan\"") + 1000);
     const clocked = (shellText.match(/L\.licenceState\([^)]*\)[^;]*;/g) || []).filter(s => /\bnow\s*:/.test(s));
     check(/\bseen:\s*await seenFor\(\)/.test(pubCall) && /\bseen:\s*await seenFor\(\)/.test(planCall) && clocked.length === 0

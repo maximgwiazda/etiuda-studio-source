@@ -73,4 +73,17 @@ function detect(passages) {
                + " or inside the margin of " + MARGIN };
 }
 
-export { detect, score, PL_WORDS, EN_WORDS, FLOOR, MARGIN };
+/** The verdict over one reply, only where it is plain. Names with Polish letters are not Polish text, and those letters weigh
+ *  enough to outvote a line of English, so for Polish the lower-case words must lean that way too. A reply too short for that,
+ *  with no English word, is Polish by one such letter in a word that is lower-case or opens a sentence. */
+function plainly(text) {
+  const s = String(text || ""), verdict = detect([s]).verdict;
+  if (verdict === "en") return verdict;
+  const lower = score((s.match(/(?<!\p{L})\p{Ll}\p{L}*/gu) || []).join(" "));
+  if (verdict === "pl" && lower.pl > lower.en) return verdict;
+  if (words(s).some((w) => EN_WORDS.includes(w) && !PL_WORDS.includes(w))) return null;
+  const ordinary = s.match(/(?<!\p{L})\p{Ll}\p{L}*|(?<=(?:^|[.!?\n])[^\p{L}\p{N}]*)\p{Lu}\p{L}*/gu) || [];
+  return ordinary.some((w) => /[ąćęłńóśźż]/i.test(w)) ? "pl" : null;
+}
+
+export { detect, plainly, score, PL_WORDS, EN_WORDS, FLOOR, MARGIN };

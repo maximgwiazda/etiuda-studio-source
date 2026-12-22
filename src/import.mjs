@@ -57,7 +57,7 @@ import * as Engine from "./engine.mjs";
 import { decode, rows, table, delimiterOf, cellText } from "./csv.mjs";
 import { examine } from "./source.mjs";
 import { mapHeaders, FIELDS, guessColumns, fuller } from "./mapping.mjs";
-import { detect } from "./lang.mjs";
+import { detect, plainly } from "./lang.mjs";
 import { translate, verify as verifyPlaceholders, tokensMet, untold } from "./placeholders.mjs";
 import { findDuplicates } from "./dedupe.mjs";
 import { htmlToText } from "./adapt.mjs";
@@ -465,6 +465,13 @@ function colsJoinFrame(cols) {
   return { frame: "{HEAD} and {LAST}", vars: { HEAD: head, LAST: JSON.stringify(cols[cols.length - 1]) } };
 }
 
+/* A list of any length, each part a name already quoted or a frame. */
+function joinFrame(parts) {
+  if (parts.length === 1) return parts[0];
+  const head = parts.slice(0, -1).reduce((acc, cur) => ({ frame: "{A}, {B}", vars: { A: acc, B: cur } }));
+  return { frame: "{A} and {B}", vars: { A: head, B: parts[parts.length - 1] } };
+}
+
 /* WHAT THE PINNED ENGINE SAYS OF A DRAFT, as findings tagged `engine`, so that a reading can ask again over only the replies
  * that would land (src/reading.mjs). `twins` are the cards that repeat another. */
 function engineFindings(F, lintCatalog, catalog, twins) {
@@ -523,14 +530,14 @@ async function importCsv(opts) {
 
   /* ---- the bytes ------------------------------------------------------------------------ */
 
-  const buf = o.text != null ? Buffer.from(String(o.text), "utf8") : fs.readFileSync(file);
+  const buf = o.pieces ? null : o.text != null ? Buffer.from(String(o.text), "utf8") : fs.readFileSync(file);
   /* WHAT THE FILE IS, BEFORE A COLUMN IS MAPPED (boards 641, 642). src/source.mjs reads the
      bytes and says whether this is a CSV or a workbook, and whether what is inside is a table,
      a column that comes round in a cycle, or a pile with no structure in it. What comes back is
      the table src/csv.mjs would have returned either way, so every verdict below - the column
      rules, the language guess, the engine's own lint - is the one a real CSV would have got. */
-  const src = examine({ buf, name: file, provider: o.provider || null, sheets: o.sheets || null, encoding: o.encoding || null,
-    primary: o.primary || null });
+  const src = o.pieces ? examine({ pieces: o.pieces }) : examine({ buf, name: file, provider: o.provider || null, sheets: o.sheets || null,
+    encoding: o.encoding || null, primary: o.primary || null });
   const dec = { encoding: src.encoding };
   if (!src.sure)
     note("warning", noteOf("Read as {ENC}. Check that the Polish letters are right.", { ENC: src.encoding.toUpperCase() }));
@@ -543,28 +550,48 @@ async function importCsv(opts) {
   t.duplicateHeaders.forEach(h =>
     note("error", noteOf("More than one column is headed {NAME}, and only the last of them"
       + " was read. Once each has a name of its own in the file, a second import reads them all.",
-      { NAME: JSON.stringify(h) })));
+      { NAME: JSON.stringify(h) }), null, { loss: true }));
 
   /* ---- columns to fields ----------------------------------------------------------------- */
 
   const chosenColumns = o.override || {};
   const guess = guessColumns(t.head, h => t.rows.map(r => r[h]));
-  const mapped = mapHeaders(t.head, chosenColumns, guess);
+  /* A REPLY UNDER A HEADING OR PASTED IS IN THE LANGUAGE IT PLAINLY READS AS. Where that is not sure it is in the main one, which
+     is the one most of them read as, never the side with the most Polish letters. */
+  const prose = src.prose ? src.prose.header : null;
+  const mine = prose ? t.rows.filter(r => r.__prose) : [];
+  const reads = new Map(mine.map(r => [r, plainly(r[prose])]));
+  const readingAs = (l) => mine.filter(r => reads.get(r) === l).length;
+  const main = readingAs("pl") > readingAs("en") ? "pl" : readingAs("en") > readingAs("pl") ? "en" : null;
+  const mapped = mapHeaders(t.head, chosenColumns, guess, src.prose && src.prose.alone ? { header: prose, main } : null);
+  mapped.columns.forEach((c) => { if (src.labels && src.labels[c.header]) c.label = src.labels[c.header]; });
+  /* Columns under one field of which no row fills two, as a document's replies and its table are, are one column in two
+     places: each row's own cell is read, and there is nothing to ask. */
+  const filledIn = (r, h) => String(r[h] == null ? "" : r[h]).trim() !== "";
+  const apart = (c) => ["title", "body", "note"].includes(c.field) && !t.rows.some(r => c.columns.filter(h => filledIn(r, h)).length > 1);
+  const split = new Set((mapped.collisions || []).filter(apart).map(c => c.field + "." + (c.lang || "")));
+  const clashes = (mapped.collisions || []).filter(c => !apart(c));
   /* Two columns for one text are the person's question; until it is answered the likelier is read. */
   const valuesOf = h => t.rows.map(r => r[h]);
   const likelier = (a, b) => fuller(valuesOf(a), valuesOf(b));
   const doubled = [];
-  (mapped.collisions || []).filter(c => ["title", "body", "note"].includes(c.field)).forEach(c => {
+  clashes.filter(c => ["title", "body", "note"].includes(c.field)).forEach(c => {
     const [chosen, ...others] = c.columns.slice().sort(likelier);
     c.first = chosen;
     doubled.push({ field: c.field, lang: c.lang || "", chosen, others });
   });
+  /* Columns read as one are named, whether the sheets of a workbook put them together or no row fills two of them. */
+  const nameOf = (h) => (src.labels && src.labels[h] ? { frame: src.labels[h] } : JSON.stringify(h));
+  (src.merged || []).concat((mapped.collisions || []).filter(apart)
+    .map(c => c.columns.filter(h => t.rows.some(r => filledIn(r, h)))).filter(names => names.length > 1))
+    .forEach(columns => note("warning", noteOf("Read as one column, as no row fills more than one of them: {COLUMNS}.",
+      { COLUMNS: joinFrame(columns.map(nameOf)) })));
   /* The two-claim note replaces the raw English '2 columns claim ...' error and points only
      at actions the screen really offers (board 780). */
   (mapped.errorNotes || mapped.errors)
     .filter(e => !/^columns claiming /.test(typeof e === "string" ? e : e.message))
     .forEach(e => note("error", e));
-  (mapped.collisions || []).forEach(c => {
+  clashes.forEach(c => {
     note("error", noteOf("The columns {COLUMNS} went under the same field, \"{FIELD}\", which"
       + " holds only one; for now, {FIRST} is the one read. On the screen \"What is in this file\","
       + " each can be given a field of its own on its row, or left out with \"Do not import\".", {
@@ -600,6 +627,8 @@ async function importCsv(opts) {
     c.field === field && (FIELDS[field].lang ? (c.lang || null) === (lang || null) : true))
     .sort((a, b) => (FIELDS[field].lang ? likelier(a.header, b.header) : 0));
   const one = (field, lang) => (colsFor(field, lang)[0] || {}).header || null;
+  const headFor = (r, field, lang) => (split.has(field + "." + (lang || ""))
+    && (colsFor(field, lang).find(c => filledIn(r, c.header)) || {}).header) || one(field, lang);
 
   /* ---- which languages, and what the text says about them -------------------------------- */
 
@@ -617,14 +646,27 @@ async function importCsv(opts) {
      the default. Undetermined stays English, as before. */
   const bare = mapped.columns.find(c => c.field === "body" && !c.lang);
   const readAs = (!o.primary && !headerLangs.length && bare)
-    ? detect(t.rows.map(r => r[bare.header])).verdict : null;
+    ? main || detect(t.rows.map(r => r[bare.header])).verdict : null;
   const primary = o.primary || headerLangs[0] || readAs || "en";
   if (!headerLangs.includes(primary)) headerLangs.unshift(primary);
+  /* What a person said of the text, by the language or by its column, holds for every reply not plainly in another. */
+  const chosen = o.primary || (mapped.columns.find(c => c.header === prose && c.rule === "override") || {}).lang;
+  mine.forEach((r) => {
+    if (!String(r[prose] || "").trim()) return;
+    const v = reads.get(r);
+    r.__lang = v && v !== main ? v : chosen || main || primary;
+    if (!headerLangs.includes(r.__lang)) headerLangs.push(r.__lang);
+  });
   const codes = [primary].concat(headerLangs.filter(l => l !== primary));
 
+  /* A column whose replies come in more than one language is called by no one of them. */
+  if (new Set(mine.map(r => r.__lang).filter(Boolean)).size > 1)
+    mapped.columns.forEach((c) => { if (c.header === prose) c.mixed = true; });
+
   const languages = codes.map(code => {
-    const header = one("body", code) || (code === primary ? one("body", null) : null);
-    const passages = header ? t.rows.map(r => r[header]) : [];
+    const header = one("body", code) || (code === primary ? one("body", null) : null)
+      || (mine.some(r => r.__lang === code) ? prose : null);
+    const passages = header ? t.rows.map(r => (r.__lang ? (r.__lang === code ? r[prose] : "") : r[headFor(r, "body", code) || header])) : [];
     const said = detect(passages);
     const filled = passages.filter(p => String(p || "").trim()).length;
     /* THE HEADER IS CHECKED BY THE TEXT AND KEPT ANYWAY. Overruling a column heading on a
@@ -763,13 +805,15 @@ async function importCsv(opts) {
   const roles = [];
   const lostIds = [];
   /* The text columns that hold HTML, and the rows it was taken out of. */
-  const markup = new Set(src.source === "export" || src.source === "text" || ownExport(t.head) || (file && isPasteFile(file)) ? []
+  const markup = new Set(["export", "text", "word"].includes(src.source) || ownExport(t.head) || (file && isPasteFile(file)) ? []
     : mapped.columns.filter(c => ["title", "body", "note"].includes(c.field) && t.rows.some(r => MARKUP.test(String(r[c.header] || ""))))
       .map(c => c.header));
   const cleaned = new Set(), recoded = new Set();
   /* Studio's own export writes a reply as it is, an Excel code spelled out in it included. */
   const own = ownExport(t.head);
   const textIn = (r, h) => {
+    /* The replies of a text already cut are its lines as they stand; no cell of a table was read. */
+    if (o.pieces) return r[h];
     const written = cellText(r[h] == null ? "" : r[h]), s = own ? written : excelBreaks(written);
     if (s !== written) recoded.add(r);
     if (!markup.has(h) || !(MARKUP.test(s) || ENTITY.test(s))) return s;
@@ -780,7 +824,7 @@ async function importCsv(opts) {
 
   const cards = t.rows.map(r => {
     const shelfKey = written(r) || none;
-    const titleHead = r[one("title", primary)] ? one("title", primary) : one("title", null);
+    const titleHead = r[headFor(r, "title", primary)] ? headFor(r, "title", primary) : headFor(r, "title", null);
     const titleRaw = titleHead ? textIn(r, titleHead) : "";
     const own = String(idCol ? (r[idCol] || "") : "").trim();
     /* THE ROW'S OWN IDENTITY IS KEPT WHEREVER ONE CHARACTER STANDS IN THE WAY.
@@ -806,7 +850,7 @@ async function importCsv(opts) {
     ["title", "body", "note"].forEach(field => {
       const map = {};
       codes.forEach(code => {
-        const h = one(field, code) || (code === primary ? one(field, null) : null);
+        const h = headFor(r, field, code) || (code === primary ? headFor(r, field, null) : null);
         if (!h) return;
         const raw = textIn(r, h);
         if (!raw) return;
@@ -816,6 +860,11 @@ async function importCsv(opts) {
         map[code] = tr.text;
       });
       if (Object.keys(map).length) card[field] = map;
+    });
+    /* The whole reply goes under its own language: it is never split over two. */
+    if (r.__lang) ["title", "body", "note"].forEach((field) => {
+      const said = card[field] && Object.values(card[field])[0];
+      if (said) card[field] = { [r.__lang]: said };
     });
     /* PLAIN, UNLESS THE CELL IS ALREADY WRITTEN IN THE ENGINE'S OWN ENCODING. A CSV cell carries
        prose, and nothing here splits a numbered list into steps. But a cell whose first line is
@@ -1012,6 +1061,8 @@ async function importCsv(opts) {
   };
   return { catalog, report, stem, changed, doubled, rowNumbers: t.rows.map(r => r.__row),
            rowSheets: t.rows.map(r => r.__sheet || ""), source: src.source, sheets: src.sheets, samples: src.samples,
+           /* Text that names no language, and the run each row split as a paste is (src/word.mjs). */
+           textual: src.source === "text" || !!src.textual, loose: t.rows.map(r => r.__loose || 0),
            first: Object.fromEntries(t.head.map(h => [h, cellText((t.rows.find(r => String(r[h] || "").trim()) || {})[h] || "")])),
            /* Platform tokens the engine has nothing for, by the card that carries them. */
            unfilled: placeholders.filter(p => !p.to).map(p => ({ card: p.card, token: p.token })), twiceHeaded: t.duplicateHeaders.slice(),

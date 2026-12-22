@@ -461,22 +461,11 @@ async function eyesStrip(helper, page, ground, sel) {
   return { found: true, lines: line.n, rightOn: right.filter((d) => d.on).length, rightCells: right.length, freeOn: free.filter((d) => d.on).length, freeCells: free.length, row: rowY, x0: Math.round(x0) };
 }
 
-/* dh5: text the screen's own code adds after the paint is hugged as the paint is: a refusal sentence under the Variables screen's name
-   field, and a lede and a heading written into the page */
+/* dh5: text the screen's own code adds after the paint is hugged as the paint is: a lede and a heading written into the page */
 async function lateText(page) {
-  const out = { refusal: null, written: null };
+  const out = { written: null };
   await press(page, '#rail [data-act="home"][data-v="library"]'); await sleep(700);
   await press(page, '#main [data-act="open"]'); await sleep(1500);
-  await press(page, '#rail a[data-v="variables"]'); await sleep(900);
-  await press(page, '#main [data-act="vr-new"]'); await sleep(500);
-  out.refusal = await page.evaluate(async () => {
-    const f = document.querySelector('#main input[data-vr="name"]'); if (!f) return { found: false };
-    f.value = "bad name"; f.dispatchEvent(new Event("input", { bubbles: true }));
-    await new Promise((r) => setTimeout(r, 120));
-    const bad = document.querySelector("#main .vr-bad"); if (!bad) return { found: false };
-    const D = window.__dots, g = document.querySelector("#main"), mine = (s) => /Capital letters/.test(s);
-    return { found: true, text: bad.textContent.slice(0, 30), missed: D.scan(g).filter((t) => mine(t.el.textContent || "")).length, wide: D.wide(g).bad.filter((b) => mine(b.el)).length };
-  });
   await press(page, '#rail [data-act="home"][data-v="library"]'); await sleep(700);
   out.written = await page.evaluate(async () => {
     const m = document.querySelector("#main .pad") || document.querySelector("#main");
@@ -643,8 +632,8 @@ function report(result, eyes, late, cost, widths, themes, mark, own) {
   }
   if (want("dh5")) for (const theme of THEMES) {
     const l = late[theme] || {};
-    const ok = !!l.refusal && l.refusal.found && l.refusal.missed === 0 && l.refusal.wide === 0 && !!l.written && l.written.found && l.written.missed === 0 && l.written.wide === 0;
-    check(ok, "dh5 in the " + theme + " theme text that arrives after the paint is hugged as the paint is: the Variables name refusal and a written lede and heading, none left on the ground, none too wide", l);
+    const ok = !!l.written && l.written.found && l.written.missed === 0 && l.written.wide === 0;
+    check(ok, "dh5 in the " + theme + " theme text that arrives after the paint is hugged as the paint is: a written lede and heading, none left on the ground, none too wide", l);
   }
   if (want("dh6")) check(!!cost && cost.rows >= 200 && cost.medianMs < 2, "dh6 the pass costs under 2 ms a paint on the Cards screen of a catalog of "
     + (cost ? cost.rows : 0) + " rows: median " + (cost && cost.medianMs) + " ms, worst " + (cost && cost.maxMs) + " ms over " + (cost && cost.paints) + " repaints (" + (cost && cost.passes) + " passes)", cost);

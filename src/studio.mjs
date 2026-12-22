@@ -19,7 +19,7 @@ import * as Engine from "./engine.mjs";
 import { readImport, buildImport } from "./reading.mjs";
 import { importCsv, writeImport, awaitingCards, NO_PRIMARY, NO_CATEGORY, REPORT_KIND as IMPORT_REPORT } from "./import.mjs";
 import { pasteCsv, PASTE_NAME, pasteAccount, isPasteFile, pasteFileIn } from "./paste.mjs";
-import { attempt, looksLikeZip } from "./source.mjs";
+import { attempt, looksLikeZip, runningText } from "./source.mjs";
 import { FIELDS, mapHeaders } from "./mapping.mjs";
 import { translate, unknownTokens, tokensMet, untold, noteless } from "./placeholders.mjs";
 import { lintSaid, displayLintSaid, importLintSaid } from "./lint-said.mjs";
@@ -53,6 +53,7 @@ import { FLAGS_FILE, validateDeskFlags, deskAllowedForFlags, readFlagStore, sett
   writeFlagStore, flagsInReviewCount, flagsWaiting, flagKeep, flagsAnswered, removedAt } from "./flags.mjs";
 import { defaultLicenceFile, readLicenceFile, licenceState, localDay } from "./licence.mjs";
 import { seatHolds, draftPrint, nothingNew, owedLast, finishPublish, sendOwed, takeIn, otherStands } from "./publish.mjs";
+import { unmarked } from "./format-fields.mjs";
 import { rowsOf, teamsOf, teamRow, withRow, withoutRow, owedOf, sentRow, owingRow, plainRow, teamsShown } from "./on-teams.cjs";
 import { readStatsAll, readSpan, writeSpan, rowOf, HEAD, refusalLines, viewsOf,
          viewBlocks, spanKept, spanCounted, spanTrackOf, spanPresetRows, ymd } from "./stats.mjs";
@@ -1251,18 +1252,10 @@ async function saveCardOnce(dir, id, patch) {
   if (typeof patch.commits === "boolean") {
     if (patch.commits) card.commits = true; else delete card.commits;
   }
-  /* THE CARD'S OWN FLAGS AND LANGUAGE (board 1018, piece B), every field the format names on a card that had no
-     write path here (catalog-v2.js V2_CARD_NAMED), each by the format's own reading. The two intent flags are
-     true or absent, as `commits` is. `lockLang` is a language this catalog declares, or "" for none. */
-  /* A field of these given in a shape the format cannot hold is refused, never skipped (the test architect's F1). */
-  for (const f of ["allIntents", "intentTop"])
-    if (f in patch && typeof patch[f] !== "boolean") throw refuse("{FIELD} cannot be {VALUE}", { FIELD: f, VALUE: JSON.stringify(patch[f]) }); /* plant:f1-card-types */
+  /* THE CARD'S LANGUAGE (board 1018, piece B): `lockLang` is a language this catalog declares, or "" for none, and one
+     given in a shape the format cannot hold is refused, never skipped. */
   if ("lockLang" in patch && typeof patch.lockLang !== "string")
     throw refuse("{FIELD} cannot be {VALUE}", { FIELD: "lockLang", VALUE: JSON.stringify(patch.lockLang) }); /* plant:f1-card-lock */
-  for (const f of ["allIntents", "intentTop"]) {
-    if (typeof patch[f] !== "boolean") continue;
-    if (patch[f]) card[f] = true; else delete card[f]; /* plant:b1018-flags */
-  }
   if (typeof patch.lockLang === "string") {
     const l = patch.lockLang.trim();
     const codes = (draft.langs || []).map(x => x && x.code).filter(Boolean);
@@ -1275,6 +1268,8 @@ async function saveCardOnce(dir, id, patch) {
   delete card.paxVoc;
   delete card.paxOwn;
   delete card.address;
+  delete card.allIntents;
+  delete card.intentTop;
 
   const F = await Engine.format();
   delete draft.hash; delete draft.sig;
@@ -1692,15 +1687,25 @@ function freeProjectDir(root, name) {
 }
 
 /* THE IMPORT PAGE'S TWO CALLS. The reading is of the file or written paste as chosen, against the catalog it would go into;
-   nothing is written. */
+   nothing is written. A file of running text answers with its text alone, {text, head, encoding, encodings, notes}: a person cuts it
+   on the page, and it comes back through writeCut. */
 async function importRead(root, file, choices, into) {
+  const running = textOf(file, choices);
+  if (running) return Object.assign(running, { file: path.resolve(String(file)), base: path.basename(String(file)),
+    name: path.basename(freeProjectDir(root, path.basename(String(file)).replace(/\.[^.]+$/, ""))) });
   const { reading, at, fingerprint, target } = await readFor(file, choices, into);
   const { doc, report, catalog, ...facts } = reading;
   const stem = String((report && report.source) || path.basename(at)).replace(/\.[^.]+$/, "");
-  const paste = isPasteFile(at);
+  const paste = isPasteFile(at) && !(reading.cut && reading.cut.name);
   /* A paste has no name of its own to offer a new catalog. */
   return Object.assign(facts, { file: at, base: path.basename(at), paste, fingerprint,
     into: landsIn(target, at), name: target ? target.name : paste ? "" : path.basename(freeProjectDir(root, stem)) });
+}
+
+function textOf(file, choices) {
+  const at = path.resolve(String(file || ""));
+  if (isPasteFile(at) || !fs.existsSync(at)) return null;
+  try { return runningText({ file: at, encoding: (choices || {}).encoding }); } catch (e) { if (!e || !e.said) throw e; return null; }
 }
 
 async function readFor(file, choices, into) {
@@ -1709,8 +1714,11 @@ async function readFor(file, choices, into) {
   const target = intoProject(into);
   const seen = shaOf(fs.readFileSync(at));
   const F = await Engine.format();
-  const catalog = target ? target.draft : {};
-  const reading = await readImport({ file: at, choices: choices || {}, catalog, paste: isPasteFile(at), id: newCatalogId(F) });
+  const catalog = target ? target.draft : {}, cut = cutOf(at), paste = isPasteFile(at);
+  const reading = await readImport({ file: at, choices: choices || {}, catalog, paste, cut, id: newCatalogId(F) });
+  /* A paste keeps no name; a text file's words come from the file the person chose. */
+  if (cut && !cut.name && reading.report) reading.report.paste = true;
+  reading.cut = cut ? { name: cut.name } : null;
   if (shaOf(fs.readFileSync(at)) !== seen) throw refuse(FILE_CHANGED);
   return { reading, at, seen, fingerprint: seen + "." + sha256Text(asRead(choices || {}, reading)), target };
 }
@@ -1735,7 +1743,7 @@ async function importSend(root, file, choices, into, fingerprint, ids, name) {
   if ((shown && shown !== now) || (ids || []).some((i) => !known.has(i))) throw refuse(READ_AGAIN);
   const doc = await buildImport(reading, ids);
   if (!doc.cards.length) throw refuse("No reply is chosen to import.");
-  const isPaste = isPasteFile(at), n = doc.cards.length;
+  const written = isPasteFile(at), named = (reading.cut || {}).name || "", isPaste = written && !named, n = doc.cards.length;
   /* What to check first stays beside the file in the inbox, for Review's cards. */
   const chosen = new Set(doc.cards.map((c) => c.id));
   reading.report.checks = Object.fromEntries(reading.replies.filter((r) => chosen.has(r.id) && r.checks.length).map((r) => [r.id, r.checks]));
@@ -1746,7 +1754,7 @@ async function importSend(root, file, choices, into, fingerprint, ids, name) {
   if (target && (target.draft.cards || []).length) {
     /* A decision on this file made from now on keeps the send from being taken back. */
     reading.report.sentAt = new Date().toISOString();
-    done = await writeProposal(target, at, doc, reading.report, isPaste);
+    done = await writeProposal(target, named || at, doc, reading.report, isPaste);
     Object.assign(done, await whatWaits(target.dir, done.file));
   } else {
     const marked = plainMarkerAmong(Engine.bodyRules(), null, doc.cards);
@@ -1763,7 +1771,7 @@ async function importSend(root, file, choices, into, fingerprint, ids, name) {
       done = Object.assign(await writeNewCatalog(root, freeProjectDir(root, stem), doc, reading.report), { n });
     }
   }
-  if (isPaste) fs.rmSync(at, { force: true });
+  if (written) fs.rmSync(at, { force: true });
   return done;
 }
 
@@ -1821,6 +1829,22 @@ function writePaste(plain, html, base, replaces) {
   fs.writeFileSync(at, pasteCsv(account.pieces), "utf8");
   return { file: at, replies: account.replies, oneBlock: account.oneBlock };
 }
+
+/* A TEXT WITH THE LINES ITS REPLIES BEGIN AT, written beside the pastes and read by readImport as one file. `cut` is {starts, joined,
+   heads}, lines from 0, as ui/cutting.js view() gives them; `name` the text file it came from, "" for pasted text. The file on disk the
+   text came from is never written. */
+function writeCut(text, cut, name, base, replaces) {
+  const words = String(text == null ? "" : text).replace(/\r\n?/g, "\n"), from = cut && typeof cut === "object" ? cut : {};
+  if (!words.trim()) throw refuse("the paste has no reply in it");
+  const lines = (list) => (Array.isArray(list) ? list.filter((i) => Number.isInteger(i) && i >= 0) : []);
+  if (replaces && isPasteFile(path.resolve(String(replaces)))) fs.rmSync(path.resolve(String(replaces)), { force: true });
+  const at = pasteFileIn(base, ".json");
+  fs.mkdirSync(path.dirname(at), { recursive: true });
+  fs.writeFileSync(at, JSON.stringify({ text: words, name: path.basename(String(name || "").replace(/\\/g, "/")), starts: lines(from.starts),
+    joined: lines(from.joined), heads: lines(from.heads) }), "utf8");
+  return { file: at };
+}
+const cutOf = (at) => (isPasteFile(at) && /\.json$/i.test(at) ? JSON.parse(fs.readFileSync(at, "utf8")) : null);
 
 /* ---- the review queue's screen ----------------------------------------------------------------
  *
@@ -3176,7 +3200,8 @@ async function restoreEdition(dir, edition, shown) {
     const next = JSON.parse(JSON.stringify(kept));
     OWN_ON_ROLLBACK.forEach((k) => { if (k in own) next[k] = own[k]; else delete next[k]; });
     delete next.hash; delete next.sig; delete next.evaluation;
-    const bare = Object.assign({}, draft);
+    if (next.cards) next.cards = unmarked(next.cards);
+    const bare = Object.assign({}, draft, draft.cards ? { cards: unmarked(draft.cards) } : {});
     delete bare.hash; delete bare.sig; delete bare.evaluation;
     if (F.canonical(undatedDoc(bare)) === F.canonical(undatedDoc(next))) return { refused: "no changes" };
     Object.keys(draft).forEach((k) => { delete draft[k]; });
@@ -4309,8 +4334,8 @@ function namesKeep(home, key) {
 }
 
 /** Every reply, scenario and category a draft holds, by id. */
-const entriesOf = (draft) => (draft.cards || []).concat(draft.tags || []).map((x) => x.id);
-/* `restores` is what this change took out, by id, read from the draft on disk: the entries its Undo brings back. `n` is the change's own
+const entriesOf = (draft) => (draft.cards || []).concat(draft.tags || []).map((x) => x.id).concat(variablesOf(draft).map((d) => d && d.name).filter(Boolean));
+/* `restores` is what this change took out, by id or by a variable's name, read from the draft on disk: the entries its Undo brings back. `n` is the change's own
    number on the list of changes (undoChange), left out where the list could not be written. */
 async function changeMany(dir, act, o) {
   const home = path.resolve(dir);
@@ -4571,7 +4596,7 @@ async function historiesOf(home) {
     try { cat = archivedCatalog(home, edition); } catch { continue; }
     const head = editionHead(home, edition, cat);
     const cur = new Map();
-    (Array.isArray(cat.cards) ? cat.cards : []).forEach(c => { if (c && c.id) cur.set(String(c.id), c); });
+    (Array.isArray(cat.cards) ? unmarked(cat.cards) : []).forEach(c => { if (c && c.id) cur.set(String(c.id), c); });
     cur.forEach((card, id) => {
       const kinds = kindsOf(prev.get(id), card, same);
       if (kinds.length) {
@@ -4766,11 +4791,11 @@ async function upgradeOf(file) {
     /* A newer hand-up kept from a move (src/move.mjs KEPT_DIR) lands as a catalog of its own, as a desk's file does: a new id at revision
        0, so neither it nor the team's catalog it came from ever publishes as the other's next revision. Named for its file. */
     if (!problems.length && keptHandUp(at)) /* plant:mv-copy-new-id */
-      return { at, v2: asNewCatalog(doc, F, D), declared: [], problems, differs: [], named: path.basename(at).replace(/\.ec$/i, "") };
+      return { at, v2: markless(asNewCatalog(doc, F, D), F), declared: [], problems, differs: [], named: path.basename(at).replace(/\.ec$/i, "") };
     if (!problems.length && doc.desk && D.deskFileGenuine(doc, doc.desk.id))
-      return { at, v2: asNewCatalog(doc, F, D), declared: [], problems, differs: [], adoptedFrom: adoptedFromOf(doc),
+      return { at, v2: markless(asNewCatalog(doc, F, D), F), declared: [], problems, differs: [], adoptedFrom: adoptedFromOf(doc),
                named: path.basename(at).replace(/\.ec$/i, "") };
-    return { at, v2: doc, declared: [], problems, differs: [] };
+    return { at, v2: markless(doc, F), declared: [], problems, differs: [] };
   }
   const R = await Engine.converter();
   const readV1 = Engine.readCatalogV1();
@@ -4779,10 +4804,11 @@ async function upgradeOf(file) {
   if (!v1 || typeof v1 !== "object" || Array.isArray(v1)) throw notACatalog(at);
   const r = R.roundTrip(v1, {});
   return {
-    at, v2: r.v2,
+    at, v2: markless(r.v2, F),
     /* Only the kinds that happened: a row saying that none of something was lost is a row
-       about nothing. The counts are the converter's own, in its own order. */
-    declared: Object.keys(r.declared).filter(k => r.declared[k])
+       about nothing. The counts are the converter's own, in its own order. A converter that
+       declares the two retired marks as a loss is not quoted on it: they are left out silently. */
+    declared: Object.keys(r.declared).filter(k => r.declared[k] && k !== R.MARK_LOSS)
       .map(k => ({ what: k, n: r.declared[k] })),
     problems: r.problems.slice(),
     /* Paths, never values, exactly as the command line prints them: an unexpected difference is
@@ -4808,6 +4834,16 @@ function adoptedFromOf(doc) {
 }
 /* A file in a move's folder of Studio's kept hand-ups: <data>/handup-kept/<move id>/<name>.ec. */
 const keptHandUp = (at) => path.basename(path.dirname(path.dirname(at))) === KEPT_DIR && /^[0-9a-f]{32}$/.test(path.basename(path.dirname(at)));
+/* A file read in leaves the retired marks behind. A document that held one is hashed again, and its signature goes with the
+   old bytes. */
+function markless(doc, F) {
+  const cards = unmarked(doc.cards);
+  if (cards === doc.cards) return doc;
+  const out = Object.assign({}, doc, { cards });
+  delete out.sig;
+  out.hash = F.contentHash(out);
+  return out;
+}
 function asNewCatalog(doc, F, D) {
   const out = JSON.parse(JSON.stringify(doc));
   delete out.grew; /* plant:grew-drop */
@@ -5052,11 +5088,9 @@ async function saveFacts(dir, text) {
 
 /* ---- the team's variables ----------------------------------------------------------------------
  *
- * THE FORMAT'S `variables`, WRITTEN WHOLE: the page holds the one object a lead edits and sends it as
- * it stands, so there is no partial write to merge. Its shape is the engine's (catalog-v2.js
- * v2VarProblems at the pin), which the lint reports through the engine's reader; nothing here
- * re-reads it. A list emptied and the hours put back leave no key behind, so a catalog that never
- * had variables does not gain one.
+ * THE FORMAT'S `variables`, WRITTEN WHOLE: what fills a catalog at once, no window calls it; the editor writes one variable at a time
+ * (putVariable). The shape is the engine's (catalog-v2.js v2VarProblems at the pin), which the lint reports. An empty list and no hours leave no
+ * key behind, so a catalog that never had variables does not gain one.
  */
 async function saveVariables(dir, variables) {
   return withDraft(dir, (draft) => {
@@ -5095,14 +5129,6 @@ function varPut(draft, name, def) {
   varsTidy(draft);
 }
 
-/** A team variable renamed with every place its token stands; a name that will not do, or is taken, is refused. */
-function renameVariable(dir, from, to) {
-  return changeMany(dir, (draft) => {
-    const name = String(to == null ? "" : to), was = String(from);
-    if (!varFree(draft, name) || !variablesOf(draft).some((d) => d && d.name === was)) return { refused: "name" };
-    return { did: renamedDid(draft, was, name) };
-  });
-}
 /** The rename made in the draft, as the change says it. `renamed` lets the page rename what its open editors hold, and put it back on Undo. */
 const renamedDid = (draft, from, to) => Object.assign({ kind: "replace", find: "{" + from + "}", to: "{" + to + "}", renamed: [from, to] }, renameVariableIn(draft, from, to));
 
@@ -5111,7 +5137,8 @@ const renamedDid = (draft, from, to) => Object.assign({ kind: "replace", find: "
  *    o.def     its definition ({about, rules}); null for one of Etiuda's own put back as it came
  *    o.hours   the parts of the day, where the editor holds them: an object, or null for Etiuda's own; left out, they are not touched
  *    o.base    the definition the editor was opened on, null where the catalog held none: where the disk holds another now, the answer is
- *              refused as "changed" with `theirs`, unless o.over says to write over it
+ *              refused as "changed" with `theirs` and the `hours` it holds, unless o.over says to write over it
+ *    o.baseHours  the parts of the day it was opened on, null for Etiuda's own: compared as o.base is, where o.hours is sent
  *  Refused as "name" where the name will not do or is taken, "gone" where a variable opened by its name is no longer there. */
 function putVariable(dir, o) {
   const from = String((o && o.from) || ""), name = String((o && o.name) || "");
@@ -5121,7 +5148,10 @@ function putVariable(dir, o) {
     if (own ? from !== name : from === name ? !now : !varFree(draft, name)) return { refused: from === name ? "gone" : "name" };
     if (from && !own && !now) return { refused: "gone" };
     if (!own && !def) return { refused: "name" };
-    if (o.base !== undefined && !o.over && from && !same(o.base || {}, now || {})) return { refused: "changed", theirs: copyOf(now) };
+    const dayNow = (draft.variables || {}).hours || null;
+    const moved = (o.base !== undefined && !same(o.base || {}, now || {}))
+      || (o.hours !== undefined && o.baseHours !== undefined && !same(o.baseHours || {}, dayNow || {}));
+    if (from && !o.over && moved) return { refused: "changed", theirs: copyOf(now), hours: copyOf(dayNow) };
     const before = hashNow(draft, F);
     const did = from && from !== name ? renamedDid(draft, from, name) : { kind: "variable", name, act: def ? (from ? "save" : "new") : "own" };
     /* the definition as typed may name the variable itself, by the name it had */
@@ -8396,14 +8426,14 @@ async function modelDraftAccept(dir, id, edit, o) {
 
 export { listProjects, openProject, lostRead, newProject, catalogFolder, discardUntouched, saveCard, setPublishFolder, bringKind, seedSample, addSample, sampleId, SAMPLE_REVIEW, folderCheck, cloudOf, teamFacts, setTeamSealed, startRelayTeam, chooseTeam, leaveTeam, undoRelayTeam, letGoTeam, handoverTeam, lintProject, faultLines, rootFor, pointCheck,
          keptTabs, openTabs, signingKey, defaultKeyFile, defaultLicenceFile,
-         publishPlan, publishProject, countsOf, draftReads, findings, whereTo, unplacedKind, importPlan, importLand, importRead, importSend, importUnsend, writePaste, landCatalog,
+         publishPlan, publishProject, countsOf, draftReads, findings, whereTo, unplacedKind, importPlan, importLand, importRead, importSend, importUnsend, writePaste, writeCut, cutOf, landCatalog,
          setStatsSpan, statsFor, exportStatsBook,
          listProposals, reviewCounts, openProposal, answeredDecide as decideProposal, revertProposalMarks, undoAnswer,
          flagsWaiting, answeredFlagKeep as flagKeep, flagsAnswered,
          marksShown, INBOX, DECIDED, proposalName,
          addTag, renameTag, saveTag, moveTag, deleteTag, deleteTags, cardsUsing,
          addCard, duplicateCard, deleteCard, undoDelete, retireCard, restoreCard,
-         findPlaces, replacePlaces, renameVariable, putVariable, deleteVariable, mendVariableName, linkTag, variablePlaces, retireCards, moveCards, deleteCards, undoBulk, exportCards, answeredCommit as commitCards, answeredNotPromises as dismissMany, changesCount, changesSince, changedSince, rowFacts, undoChange,
+         findPlaces, replacePlaces, putVariable, deleteVariable, mendVariableName, linkTag, variablePlaces, retireCards, moveCards, deleteCards, undoBulk, exportCards, answeredCommit as commitCards, answeredNotPromises as dismissMany, changesCount, changesSince, changedSince, rowFacts, undoChange,
          cardHistory, restoreText,
          upgradePlan, upgradeLand, landKept, saveFacts, saveVariables,
          archiveTimeline, archiveStory, unsentRevision, publishSent, owedSent, diffEditions, exportEdition, exportCatalogFile, saveDrafts, restoreEdition, renameProject, changeFileName,

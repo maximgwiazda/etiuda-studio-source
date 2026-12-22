@@ -64,7 +64,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import * as S from "../src/studio.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
-import { loadPage } from "./page-stand-in.mjs";
+import { loadPage, engineVars } from "./page-stand-in.mjs";
 import { pageLine } from "./plant-copy.mjs";
 import { uiCode, UI_TABLE } from "./ui-code.mjs";
 import { LINT_FRAMES } from "../src/lint-said.mjs";
@@ -150,7 +150,7 @@ function pageOn(root, uiLang, extra, src) {
   for (const k of VERBS) api[k] = (...a) => wire(S[k](...a));
   api.answerUndo = (d, id) => wire(S.undoAnswer(d, id));
   Object.assign(api, extra || {});
-  const R = loadPage({ api, uiLang, source: src === undefined ? SOURCE : src });
+  const R = loadPage({ api, uiLang, source: src === undefined ? SOURCE : src, vars: engineVars() });
   R.page.S.host = { tour: { offered: true }, langs: S.builtLangs() };
   return R;
 }
@@ -632,7 +632,7 @@ async function mends(root, src) {
     if (l.kind === "unplaced") { bad.push({ frame: l.frame, why: "no place written for this frame in rv14" }); continue; }
     const go = typeof S.whereTo === "function" ? S.whereTo(l.line, draft) : null;
     const row = { severity: "error", what: l.line, why: l.line, go, card: go && go.section === "cards" ? go.id : null, where: "" };
-    Object.assign(P.S, { open: o, screen: "project", section: "proposals", lang: "en", sel: null, vr: null, cover: null });
+    Object.assign(P.S, { open: o, screen: "project", section: "proposals", lang: "en", sel: null, vn: null, cover: null });
     const load = get(P, "stkLoad"); if (load && !P.S.stack) await load();
     const x = { key: "check:rv14:" + lines.indexOf(l), kind: "check", finding: row, title: "t", tag: "Error", body: "<p>" + l.line + "</p>", n: 1 };
     const st = P.S.stack;
@@ -646,7 +646,7 @@ async function mends(root, src) {
       const w = want(l.kind, l, go);
       opened = !w ? P.S.section === "proposals" && !st.answers[x.key]
         : w.win ? !!(e && e.win[w.win === "new-reply" ? get(P, "ceNewKey")() : get(P, "edKeyOf")(get(P, "ED_OF_TAG").shelf, null)])
-        : P.S.section === w.section && (!w.sel || P.S.sel === w.sel) && (!w.tag || tagOpen(w.tag)) && (!w.vr || (P.S.vr && P.S.vr.name === w.vr));
+        : P.S.section === w.section && (!w.sel || P.S.sel === w.sel) && (!w.tag || tagOpen(w.tag)) && (!w.vr || !!(e && e.win[get(P, "edKeyOf")("variable", w.vr)]));
     } catch (err) { opened = "threw " + err.message; }
     const first = keys[0] || "", ok = l.kind === "none"
       ? keys.length === 1 && first === "S Later" && opened === true

@@ -19,11 +19,9 @@
  *   esv2c a card save refused for another reason holds the close once, and the close after it goes through
  *   esv3  quick facts the disk refused in one project are kept beside the next project's, and both are saved
  *   esv3b quick facts typed in one project and then another, with nothing sent between (the page moved by a way that flushes nothing), are both saved
- *   esv4a a variable edited while its project's folder is being renamed (slower than the debounce) lands in the new folder
+ *   esv4a quick facts edited while its project's folder is being renamed (slower than the debounce) land in the new folder
  *   esv4b a card edited the same way lands in the new folder
- *   esv4c a variable edited in one project and another opened inside the debounce is saved in both
- *   esv4d variables the disk refused in one project are kept beside the next project's, and both are saved
- *   esv4e the same for a variable
+ *   esv4c quick facts edited in one project and another opened inside the debounce are saved in both
  *   esv4f (esv7) Undo of a bulk change in one Studio, after another Studio saved a card, puts back the bulk's cards and not the other's
  *   esv5a one place of "replace with nothing" cannot be undone once its field was rewritten; the whole-field undo and the
  *         ordinary place still can
@@ -68,7 +66,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SELF = fileURLToPath(import.meta.url);
 const SCRATCH = path.join(ROOT, "scratch", "editing-saves");
-const EXPECTED = 59;
+const EXPECTED = 54;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 /* The one key of the language table that starts with `start`: the sentence as the table holds it. */
 const langKey = (start) => {
@@ -195,11 +193,6 @@ function pageOver(root, knob) {
       log.push("facts " + path.basename(d) + "=" + t);
       return wire(S.saveFacts(d, t));
     }),
-    saveVariables: (d, v) => serial(async () => {
-      if (k.vars) { const r = k.vars(d, v); if (r) { log.push("vars REFUSED " + path.basename(d)); return r; } }
-      log.push("vars " + path.basename(d));
-      return wire(S.saveVariables(d, v));
-    }),
     renameProject: (d, n) => serial(async () => {
       if (k.renameMs) await sleep(k.renameMs);
       log.push("rename " + path.basename(d) + "->" + n);
@@ -217,9 +210,6 @@ function pageOver(root, knob) {
   return { P, home, api, log, closed: () => closed };
 }
 const refusedDisk = { error: "Could not write to the folder, because the drive it is on is full.", said: null, disk: true };
-const hoursA = { list: [{ name: "SHOP", about: "when the shop answers", rules: [{ when: [], write: { en: "within the hour" } }] }] };
-const hoursB = { list: [{ name: "SHOP", about: "when the shop answers", rules: [{ when: [], write: { en: "by tomorrow" } }] }] };
-const varsOf = (dir) => draftOf(dir).variables || null;
 
 const EXIT = { prevented: false, returnValue: true, preventDefault() { this.prevented = true; } };
 const closeEvent = () => Object.assign({}, EXIT, { prevented: false, preventDefault() { this.prevented = true; } });
@@ -414,20 +404,20 @@ async function main(argv) {
       "esv3b quick facts typed in one project and then in another, with nothing sent between, are both saved: " + J({ c: draftOf(C.dir).facts, d: draftOf(D.dir).facts, log: w.log }));
   }
 
-  /* ---- 4. VARIABLES AND CARDS WHILE A PROJECT'S FOLDER MOVES, AND WHEN THE PROJECT CHANGES -------------------------------- */
+  /* ---- 4. FACTS AND CARDS WHILE A PROJECT'S FOLDER MOVES, AND WHEN THE PROJECT CHANGES -------------------------------- */
   {
     const A = await mk("Rename A");
     const { P, log } = pageOver(root, { renameMs: 600 });
     await P.openDir(A.dir);
     const named = P.__get("saveName")({ dir: A.dir, name: "Rename A moved" });
     await sleep(100);
-    P.vrPut(hoursA);
+    P.queueFacts("A hours");
     await named;
     await sleep(900);
     const moved = path.join(root, "Rename A moved");
-    check(fs.existsSync(moved) && J(varsOf(moved)) === J(hoursA) && P.__get("saveRefused") === false && !P.S.err,
-      "esv4a a variable edited while the folder is being renamed, which takes longer than the debounce, lands in the new folder and nothing"
-      + " is said to have failed: " + J({ vars: varsOf(moved), refused: P.__get("saveRefused"), err: P.S.err, log }));
+    check(fs.existsSync(moved) && draftOf(moved).facts === "A hours" && P.__get("saveRefused") === false && !P.S.err,
+      "esv4a quick facts edited while the folder is being renamed, which takes longer than the debounce, land in the new folder and nothing"
+      + " is said to have failed: " + J({ facts: fs.existsSync(moved) ? draftOf(moved).facts : "no folder", refused: P.__get("saveRefused"), err: P.S.err, log }));
 
     const A2 = await mk("Rename C");
     const w = pageOver(root, { renameMs: 600 });
@@ -444,44 +434,17 @@ async function main(argv) {
       "esv4b a card and a category edited while the folder is being renamed land in the new folder: "
       + J({ text: fs.existsSync(moved2) ? [cardText(moved2, A2.card), labelOf(moved2, A2.shelf2)] : "no folder", log: w.log }));
 
-    const X = await mk("Vars X"), Y = await mk("Vars Y");
+    const X = await mk("Facts X"), Y = await mk("Facts Y");
     const t = pageOver(root, {});
     await t.P.openDir(X.dir);
-    t.P.vrPut(hoursA);
+    t.P.queueFacts("X hours");
     await t.P.openDir(Y.dir);
-    const atOpen = J(varsOf(X.dir)) === J(hoursA);
-    t.P.vrPut(hoursB);
+    const atOpen = draftOf(X.dir).facts === "X hours";
+    t.P.queueFacts("Y hours");
     await sleep(500);
-    check(atOpen && J(varsOf(X.dir)) === J(hoursA) && J(varsOf(Y.dir)) === J(hoursB),
-      "esv4c a variable edited in one project, and another project opened inside the debounce, is sent as the project changes and"
-      + " saved in both: " + J({ atOpen, x: varsOf(X.dir), y: varsOf(Y.dir), log: t.log }));
-
-    const U = await mk("Vars U"), V = await mk("Vars V");
-    let full = true;
-    const h = pageOver(root, { vars: () => (full ? refusedDisk : null) });
-    await h.P.openDir(U.dir);
-    h.P.vrPut(hoursA);
-    await sleep(450);
-    await h.P.openDir(V.dir);
-    h.P.vrPut(hoursB);
-    full = false;
-    await sleep(500);
-    await h.P.flushVars();
-    check(J(varsOf(U.dir)) === J(hoursA) && J(varsOf(V.dir)) === J(hoursB),
-      "esv4d variables the disk refused in one project are kept beside the next project's, and once the disk is back both are saved: "
-      + J({ u: varsOf(U.dir), v: varsOf(V.dir), log: h.log }));
-  }
-
-  {
-    const E = await mk("Vars E"), F = await mk("Vars F");
-    const w = pageOver(root, {});
-    await w.P.openDir(E.dir);
-    w.P.vrPut(hoursA);
-    w.P.S.open = await wire(S.openProject(F.dir));
-    w.P.vrPut(hoursB);
-    await sleep(500);
-    check(J(varsOf(E.dir)) === J(hoursA) && J(varsOf(F.dir)) === J(hoursB),
-      "esv4e a variable edited in one project and then in another, with nothing sent between, is saved in both: " + J({ e: varsOf(E.dir), f: varsOf(F.dir), log: w.log }));
+    check(atOpen && draftOf(X.dir).facts === "X hours" && draftOf(Y.dir).facts === "Y hours",
+      "esv4c quick facts edited in one project, and another project opened inside the debounce, are sent as the project changes and"
+      + " saved in both: " + J({ atOpen, x: draftOf(X.dir).facts, y: draftOf(Y.dir).facts, log: t.log }));
   }
 
   /* ---- 4f. A BULK CHANGE'S UNDO MUST NOT PUT BACK THE OTHER STUDIO'S SAVE ------------------------------------------------------ */
@@ -779,10 +742,7 @@ async function main(argv) {
       { mark: "esv-any-fault", leg: "esv2a", rel: "src/refusal.mjs", line: "  if (!r) return e;" },
       { mark: "esv-close-refused", leg: "esv2c", rel: "ui/app.js", line: "    if (closeSent || !waiting) return;" },
       { mark: "esv-facts-kept", leg: "esv3b", rel: "ui/app.js", line: "    if (factsPending && factsPending.dir !== dir) void 0;" },
-      { mark: "esv-vars-kept", leg: "esv4e", rel: "ui/app.js", line: "    if (varsPending && varsPending.dir !== dir) void 0;" },
-      { mark: "esv-follow-vars", leg: "esv4a", rel: "ui/app.js", line: "    if (false) void 0;" },
       { mark: "esv-follow-card", leg: "esv4b", rel: "ui/app.js", line: "    if (false) void 0;" },
-      { mark: "esv-open-vars", leg: "esv4c", rel: "ui/app.js", line: "    await flush(); await flushTag(); await flushProject(); await flushFacts();" },
       { mark: "esv-spot-empty", leg: "esv5a", rel: "src/studio.mjs", line: "      if ((one.id && !card) || text.slice(one.at, one.at + to.length) !== to)" },
       { mark: "esv-undo-landed", leg: "esv7", rel: "src/studio.mjs", line: "    if (o && o.seen) o.seen.raw = o.seen.raw || seen.raw;" },
       { mark: "esv-lock-stuck", leg: "esv1f", rel: "src/whole-write.cjs", line: "        l.locked = true;" },
@@ -797,7 +757,7 @@ async function main(argv) {
       { mark: "esv-own-page", leg: "esv18", rel: "ui/app.js", line: "      const keep = job.patch;" },
       { mark: "esv-own-order", leg: "esv18", rel: "ui/app.js", line: "        else unsaved.set(key, { dir: job.dir, id: job.id, patch: mergePatch(keep, had) });" },
       { mark: "esv-spot-facts", leg: "esv16", rel: "src/studio.mjs", line: "      if (!one.id && kept.facts) kept.facts.now = after;" },
-      { mark: "esv-publish-flush", leg: "esv14", rel: "ui/app.js", line: "      await flush(); await flushTag(); await flushFacts(); await flushVars();" },
+      { mark: "esv-publish-flush", leg: "esv14", rel: "ui/app.js", line: "      await flush(); await flushTag(); await flushFacts();" },
     ],
   });
 

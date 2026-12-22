@@ -91,7 +91,7 @@ const NAMES = ["S", "ACTS", "T", "C", "rowHtml", "viewBar", "editorHtml", "cardA
   "winMaxSay",
   /* the Variables page and a card using variables (board 845, tests/variables-page.mjs) */
   "paintVariables", "vrInput", "vrValue", "vrFacts", "vrWordsOf", "vrWordsHtml", "vrInsHtml", "vrInsTake",
-  "vrMoveRule", "leaveWindow", "flushVars", "vrPut", "vrDef", "vrCat", "vrTest", "vrNameSaid", "vrNameLeave", "VR_OWN", "VR_TEST",
+  "leaveWindow", "vrCat", "vrTest", "vrNameSaid", "VR_OWN", "VR_TEST",
   /* a window kept as a still, and the travel to its card that replaced the places (board 862, tests/places.mjs) */
   "faceOf", "faceBlank", "travelOut", "travelIn", "travelStop",
   /* a file dropped on the window (board 862, tests/import-page.mjs) */
@@ -111,7 +111,7 @@ const NAMES = ["S", "ACTS", "T", "C", "rowHtml", "viewBar", "editorHtml", "cardA
   "mgKey",
   /* the object menus, the rename in place and a project to the Recycle Bin (board 901, tests/object-menus.mjs) */
   "CTX_KINDS", "ctxItems", "ctxOpen", "ctxShow", "ctxMouse", "ctxKey", "objectKey", "ctxCopy", "ctxReveal",
-  "nameStart", "nameEnd", "nameText", "cardNameKey", "cardNameLeave", "fieldNameIn", "fieldNameKey",
+  "nameStart", "nameEnd", "nameText", "cardNameKey", "cardNameLeave",
   "projectRemove", "removeCommit", "listedProjects", "paintProjects", "paintUndo", "paintTeams",
   /* the licence cover (board 936, S6, tests/licence-page.mjs) */
   "licenceCoverHtml", "licenceTook", "licenceSaid", "paintCover",
@@ -203,4 +203,13 @@ export function loadPage({ api, uiLang, source, sources, vars } = {}) {
     vm.runInContext(app, sandbox, { filename: "ui/app.js (stand-in copy)" });
   }
   return { page: sandbox.__page, doc, node: (sel) => doc.querySelector(sel), calls, sandbox };
+}
+
+/** The pinned engine's variables and Polish names as the page loads them, for loadPage's `vars`: ES modules evaluated here, since this package
+ *  is CommonJS. */
+export function engineVars() {
+  const at = (f) => path.join(ROOT, "engine", "pinned", "src", "modules", f);
+  const mod = (f, names) => new Function(fs.readFileSync(at(f), "utf8").replace(/\nexport \{[\s\S]*$/, "\n") + "\nreturn {" + names.join(",") + "};")();
+  const names = (/\nexport \{([\s\S]*)\};?\s*$/.exec(fs.readFileSync(at("variables.js"), "utf8")) || [, ""])[1].split(",").map((x) => x.trim()).filter(Boolean);
+  return Object.assign(mod("variables.js", names), mod("polish.js", ["plVocative", "plGenitive", "plFirstName", "zForm"]));
 }

@@ -584,9 +584,10 @@ function editionsOf(dir) {
   try { eds = fs.readdirSync(path.join(dir, "archive"), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name); } catch { eds = []; }
   return eds.sort((x, y) => (older(x, y) ? -1 : older(y, x) ? 1 : 0));
 }
+/* summary.json is each computer's own word on what a revision changed, and never travels. */
 function editionFiles(dir, ed) {
   const out = {};
-  try { for (const n of fs.readdirSync(path.join(dir, "archive", ed)).sort()) out[n] = fs.readFileSync(path.join(dir, "archive", ed, n), "utf8"); } catch { /* none */ }
+  try { for (const n of fs.readdirSync(path.join(dir, "archive", ed)).filter((n) => n !== Travel.SUMMARY_FILE).sort()) out[n] = fs.readFileSync(path.join(dir, "archive", ed, n), "utf8"); } catch { /* none */ }
   return out;
 }
 const shelfOf = (dir) => { try { return (JSON.parse(draftOf(dir)).tags || []).find((t) => t.kind === "shelf").id; } catch { return ""; } };

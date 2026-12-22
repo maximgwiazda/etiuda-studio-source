@@ -84,8 +84,8 @@ function writeDraft(dir, catalog) {
   fs.writeFileSync(path.join(dir, DRAFT_FILE), json(catalog), "utf8");
 }
 
-/* UNDOING A RESTORE ASKS FIRST WHEN A LATER EDIT WOULD GO.
-   The count is the journal entries after the rollback. Yes drops them. No leaves the edit and
+/* UNDOING A RESTORE ASKS FIRST WHEN A LATER EDIT WOULD GO. The program counts them as it is about to write, and its answer with the count
+   writes nothing, so an Undo here is one that wrote. The count is the journal entries after the rollback. Yes drops them. No leaves the edit and
    its row. With none after the rollback, Undo acts at once, as it did. */
 async function s5UndoHold() {
   let uN = 0, uFail = 0;
@@ -113,7 +113,7 @@ async function s5UndoHold() {
       (e) => ({ error: e && e.message ? e.message : String(e), said: (e && e.said) || null }));
     const api = {};
     for (const k of ["saveCard", "saveFacts", "changesSince", "undoChange", "publishPlan"])
-      api[k] = (...a) => { calls.push(k); return wire(S[k](...a)); };
+      api[k] = async (...a) => { const r = await wire(S[k](...a)); calls.push([k, r.error || r.refused || "wrote"]); return r; };
     const home = loadPage({ api, uiLang: "en" });
     const P = home.page;
     const el = (attrs) => ({ getAttribute: (k) => (attrs[k] == null ? null : String(attrs[k])) });
@@ -125,7 +125,7 @@ async function s5UndoHold() {
       const c = (d.cards || []).find((x) => x.id === card.card.id);
       return ((c && c.body) || {}).en || "";
     };
-    const undos = () => calls.filter((k) => k === "undoChange").length;
+    const undos = () => calls.filter(([k, did]) => k === "undoChange" && did === "wrote").length;
     /* The publish window over the catalog on a team, the count holding the restore's row opened. */
     const pw = async () => {
       Object.assign(P.S, { open: await wire(S.openProject(dir)), screen: "project", section: "cards", lang: "en", err: null, undo: null,
@@ -151,7 +151,7 @@ async function s5UndoHold() {
     checkU(P.S.cover === "publish" && !!P.S.prRoll && P.S.prRoll.n === roll.n
       && asked.indexOf(tEn("Undo this restore?")) >= 0 && asked.indexOf(undoLine) >= 0
       && asked.indexOf(tEn("Confirm")) >= 0 && asked.indexOf(tEn("Cancel")) >= 0
-      && undos() === 0
+      && undos() === 0 && calls.some((c) => c.join() === "undoChange,later")
       && bodyEn() === "Body typed after the restore."
       && laterAsk.length === 1,
       "s5ua restore, then one card edit, then Undo on the restore in the publish window's list: a confirm under its row names 1"
@@ -333,15 +333,20 @@ async function main(argv) {
   const wayChanges = String(wayP.__get("prListHtml")(""));
   checkS5(!!wayRoll && !!wayK && wayChanges.indexOf('data-act="pr-undo" data-n="' + wayRoll.n + '"') >= 0,
     "s5d the publish window's list still shows Undo on the restore's row after that later edit");
-  let wayUndone = null, wayUndoErr = "";
-  try { wayUndone = await S.undoChange(wayDir, wayRoll && wayRoll.n); }
+  let wayUndone = null, wayUndoErr = "", wayAsked = null, wayStood = false;
+  try {
+    const wayHeld = fs.readFileSync(wayAt, "utf8");
+    wayAsked = await S.undoChange(wayDir, wayRoll && wayRoll.n);
+    wayStood = fs.readFileSync(wayAt, "utf8") === wayHeld;
+    wayUndone = await S.undoChange(wayDir, wayRoll && wayRoll.n, null, { later: wayAsked.later });
+  }
   catch (e) { wayUndoErr = e && e.message ? e.message : String(e); }
   const wayAfter = JSON.parse(fs.readFileSync(wayAt, "utf8"));
   const wayLabel = ((wayAfter.tags[0].label || {}).en) || "";
   const wayBody = ((wayAfter.cards.find((c) => c.id === wayCard.card.id) || {}).body || {}).en || "";
-  checkS5(!wayUndoErr && !!wayUndone && wayOwn(wayAfter) === wayOwn(wayPre)
+  checkS5(!wayUndoErr && wayAsked.refused === "later" && wayAsked.later === 1 && wayStood && !!wayUndone && !wayUndone.refused && wayOwn(wayAfter) === wayOwn(wayPre)
         && wayLabel === "Renamed shelf" && wayBody === "Body typed before the restore.",
-    "s5e undoChange of that row puts the pre-restore draft back, the flushed rename included and"
+    "s5e undoChange of that row answers that one later change would go and writes nothing; with the yes to that one it puts the pre-restore draft back, the flushed rename included and"
     + " the later edit gone: " + (wayUndoErr || wayLabel + " / " + wayBody));
   process.stdout.write("archive-screen-s5  " + s5n + " assertion(s), " + s5fail + " failure(s)\n");
   await s5UndoHold();
@@ -386,7 +391,7 @@ async function main(argv) {
     await bar("Compare");
     await settleOn(page, 'document.querySelectorAll("#main .reg tr.pick").length > 0', { bound: 30000 });
     onScreen = await state(`Array.from(document.querySelectorAll("#main .reg tr.pick")).map((r) => ({ id: String(r.getAttribute("data-id")).split("|")[1], said: r.textContent.replace(/\\s+/g, " ").trim(), title: r.getAttribute("title") || "" }))`);
-    const head = await state(`(document.querySelector("${list} .cat-n") || {}).textContent || ""`);
+    const head = await state(`(document.querySelector("#main .reg tr.cat .cat-n") || {}).textContent || ""`);
     check(head.replace(/\s+/g, " ") === "Rev 2 to rev 3", "1c the comparison stands in the same table, from the older to the newer: " + JSON.stringify(head));
     await page.keyboard.press("Escape"); await sleep(400);
     check(await state(`document.querySelectorAll('${list}').length`) === 3, "1d Escape goes back to the list");

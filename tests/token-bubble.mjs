@@ -446,10 +446,9 @@ async function main(argv) {
   let c13hung = "", c13dialog = "";
   try {
     const T13 = PLp.get("T"), cover13 = () => "<p>" + T13(KEY13, VALS13) + "</p>";
-    PLp.P.__set("vrDiscardCoverHtml", cover13);
+    PLp.P.__set("resetStudioCoverHtml", cover13);
     PLp.P.__set("upgradeCoverHtml", cover13);
-    PLp.P.S.vr = Object.assign({}, PLp.P.S.vr, { askOpen: "X" });
-    PLp.P.S.cover = "vr-discard"; PLp.get("paintCoverOnly")(); c13hung = PLp.h.node("#dlg").innerHTML;
+    PLp.P.S.cover = "reset-studio"; PLp.get("paintCoverOnly")(); c13hung = PLp.h.node("#dlg").innerHTML;
     PLp.P.S.cover = "upgrade"; PLp.get("paintCoverOnly")(); c13dialog = PLp.h.node("#dlg").innerHTML;
     PLp.P.S.cover = null;
   } catch (e) { c13hung = c13hung || "threw: " + (e && e.message); }

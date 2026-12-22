@@ -4,12 +4,16 @@
  * src/import.mjs's. */
 import crypto from "node:crypto";
 import fs from "node:fs";
+import path from "node:path";
 import { importCsv, idOf, noCategoryNote, engineFindings, lintBlock } from "./import.mjs";
 import { examine } from "./source.mjs";
 import { mapHeaders } from "./mapping.mjs";
-import { detect } from "./lang.mjs";
+import { plainly } from "./lang.mjs";
 import * as Engine from "./engine.mjs";
-import { noteOf } from "./refusal.mjs";
+import { noteOf, refuse } from "./refusal.mjs";
+import { createRequire } from "node:module";
+
+const Cutting = createRequire(import.meta.url)("../ui/cutting.js");
 
 const TITLE_WORDS = 5;
 /* A spreadsheet's error value left in a cell, as a workbook holds it or a Polish one exports it. */
@@ -24,19 +28,23 @@ const wordsOf = (t) => fold(Object.values((t && (t.clause || t.topic)) || {})[0]
 
 /** `file` with the person's `choices`, against `catalog` ({langs, cards, tags}; empty for a new one). A choice is
  *  `{sheets: [name], columns: {header: "field.lang"|""}, add: {lang: bool}, lang, encoding, shelf: ""|id|"=name",
- *  match: ""|"new"}`. `paste` says the file is a written paste. Each reply's id follows from the file and the catalog alone. */
+ *  match: ""|"new"}`. `paste` says the file is a written paste; `cut` is a text with the lines its replies begin at, in place of the
+ *  file ({text, name, starts, joined, heads}, src/studio.mjs writeCut), its replies numbered by those lines. Each reply's id follows
+ *  from the file and the catalog alone. */
 async function readImport(o) {
   const choices = o.choices || {}, catalog = o.catalog || {};
   const F = await Engine.format();
+  const pieces = o.cut ? Cutting.pieces(o.cut.text, o.cut) : null, pieceAt = new Map((pieces || []).map((p) => [p.at, p]));
+  if (pieces && !pieces.length) throw refuse("the paste has no reply in it");
   const columns = {};
   Object.keys(choices.columns || {}).forEach((h) => { columns[h] = choices.columns[h] || null; });
   let made;
   try {
-    made = await importCsv({ file: o.file, id: o.id || "import", override: columns, sheets: choices.sheets,
+    made = await importCsv({ file: o.cut && o.cut.name ? path.join(path.dirname(o.file), o.cut.name) : o.file, pieces, id: o.id || "import", override: columns, sheets: choices.sheets,
       encoding: choices.encoding, primary: choices.lang || undefined });
   } catch (e) {
     if (!e || !e.said) throw e;
-    return Object.assign(nothing(), { refused: { error: e.message, said: e.said } }, headingsOf(o.file, choices, columns));
+    return Object.assign(nothing(), { refused: { error: e.message, said: e.said } }, pieces ? {} : headingsOf(o.file, choices, columns));
   }
   const { catalog: doc, report, rowNumbers, rowSheets, ownIds } = made;
 
@@ -74,39 +82,48 @@ async function readImport(o) {
   const ownId = (i) => String(ownIds[i] || "").replace(/_/g, "-");
 
   /* In a paste or a text file of replies, a line standing alone among fuller blocks ends the reply above it. */
-  const textual = o.paste || made.source === "text";
+  const textual = o.paste || made.textual;
   const mostlyFull = doc.cards.filter((c) => c.body).length * 2 >= doc.cards.length;
 
   /* First the rows that are replies, so that a title can be counted among them before any is matched. */
   const rows = [], out = [], same = [], seen = new Map();
+  /* The block directly above: `r` its reply, or none where it was left out with text of its own, which a line alone under it shares. */
+  let above = null;
   doc.cards.forEach((c, i) => {
     const pick = (m) => { const map = {}; take.forEach((l) => { if (m && m[l]) map[l] = m[l]; }); return map; };
     const title = pick(c.title), body = pick(c.body), note = pick(c.note);
     let say = title[primary] || Object.values(title)[0] || Object.values(c.title || {})[0] || "";
-    if (textual && mostlyFull && !Object.keys(body).length && say && rows.length) {
-      const last = rows[rows.length - 1].r, l = Object.keys(last.body)[0];
+    const loose = pieces ? 0 : o.paste || made.source === "text" ? 1 : made.loose[i];
+    /* A line alone has no text in any language: a reply in a language left out is not one, and is listed as left out. */
+    if (loose && mostlyFull && !Object.keys(c.body || {}).length && say && above && above.loose === loose) {
+      const last = above.r;
+      if (!last) return;
+      const l = Object.keys(last.body)[0];
       last.body[l] += "\n\n" + say;
       if (!last.checks.some((k) => k.kind === "joined")) last.checks.push({ kind: "joined" });
       return;
     }
     if (!Object.keys(body).length) {
+      above = Object.keys(c.body || {}).length ? { loose, r: null } : null;
       const mine = byId.get(ownId(i));
       /* A reply of the catalog that has no text of its own comes back as it went. */
       if (mine && !Object.keys(pick(mine.body)).length) same.push(Object.assign(at(i), { id: mine.id, title: say }));
       else out.push(Object.assign(at(i), { title: say, why: Object.keys(c.body || {}).length ? "language" : "text" }));
       return;
     }
-    const untitled = !say;
-    if (untitled) { say = firstWords(body[primary] || Object.values(body)[0]); title[body[primary] ? primary : Object.keys(body)[0]] = say; }
+    const piece = pieceAt.get(rowNumbers[i]), untitled = piece ? !piece.named : !say;
+    if (!say) { say = firstWords(body[primary] || Object.values(body)[0]); title[body[primary] ? primary : Object.keys(body)[0]] = say; }
     const key = JSON.stringify([c.shelf, take.map((l) => tidy(title[l])), take.map((l) => tidy(body[l]))]);
-    if (seen.has(key)) { out.push(Object.assign(at(i), { title: say, why: "twice", of: seen.get(key) })); return; }
+    if (seen.has(key)) { above = { loose, r: null }; out.push(Object.assign(at(i), { title: say, why: "twice", of: seen.get(key) })); return; }
     seen.set(key, at(i));
     const r = Object.assign({ id: c.id, checks: [], untitled, cleaned: cleaned.has(i), title, body }, at(i));
+    if (piece) ["joined", "long"].forEach((kind) => { if (piece[kind]) r.checks.push({ kind }); });
     if (Object.keys(note).length) r.note = note;
     if (c.k) r.k = c.k;
     if (c.requests) r.requests = c.requests;
     r.bodyShape = c.bodyShape;
-    rows.push({ i, c, r, say });
+    rows.push({ i, c, r, say, loose });
+    above = { loose, r };
   });
 
   const titled = new Map();
@@ -184,9 +201,12 @@ async function readImport(o) {
     landing.push(c);
   });
 
-  /* A language is asked for only of text that names none: a paste or a text file, in a catalog of more than one. */
-  const unsure = textual && !choices.lang && langs.length > 1
-    && !detect(replies.map((r) => Object.values(r.body)[0])).verdict ? "lang" : "";
+  /* A language is asked for only of text that names none, in a catalog of more than one, and only where some reply reads as
+     neither and no language is most of the replies'. */
+  const guesses = replies.map((r) => plainly(Object.values(r.body)[0]));
+  const readingAs = (l) => guesses.filter((g) => g === l).length;
+  const unsure = textual && !choices.lang && langs.length > 1 && guesses.includes(null) && readingAs("en") === readingAs("pl")
+    ? "lang" : "";
   const count = (test) => replies.filter(test).length;
   /* What was changed is counted over the replies that would land, not over the rows left out. */
   const kept = new Set(replies.map((r) => r.sheet + "\n" + r.row));
@@ -205,7 +225,8 @@ async function readImport(o) {
     shelves: Array.from(new Set(replies.filter((r) => r.shelfNew).map((r) => r.shelfNew))), doubled: made.doubled,
     columns: report.columns.map((c) => Object.assign({ first: made.first[c.header] || "" }, c)),
     guessed: report.columns.some((c) => c.rule === "guessed by content"),
-    sheets: made.sheets, textual: made.source === "text", encoding: report.encoding, encodings: made.samples, notes: report.findings,
+    sheets: made.sheets, textual: made.textual, word: made.source === "word",
+    titled: made.source === "word" && made.loose.some((l) => !l), encoding: report.encoding, encodings: made.samples, notes: report.findings,
     counts: { replies: replies.length, new: count((r) => r.op === "new"), change: count((r) => r.op === "change"),
       same: same.length, out: out.length, check: count((r) => r.checks.length) },
     doc, report, catalog,
