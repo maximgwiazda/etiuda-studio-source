@@ -1987,6 +1987,20 @@ function prunePool(kept, draft) {
 /* ONE LISTING OF A PROJECT AT A TIME: one asked while another runs starts when that one ends,
    from what it kept, and reads the folder afresh. Two at once read every file twice. */
 const LISTING = new Map();
+/* Whether the log holds an answer given to these bytes. */
+function answeredFile(log, file) {
+  let sha = "";
+  try { sha = sha256(file); } catch { return false; }
+  return ((log && log.reviews) || []).some((e) => e.sourceSha256 === sha && ((e.accepted || []).length || (e.rejected || []).length));
+}
+/* Decided inbox files that would not move, each with its bytes' hash: a later file under the same name stays. */
+const UNPUT = new Map();
+function putAwayLate(home) {
+  for (const [file, sha] of UNPUT) {
+    if (path.dirname(file) !== path.join(home, INBOX)) continue;
+    try { if (fs.existsSync(file) && sha256(file) === sha) putAway(home, file); UNPUT.delete(file); } catch { /* the look after tries again */ }
+  }
+}
 async function listProposals(dir, o) {
   const home = path.resolve(dir), teamKeys = (o && o.teamKeys) || null, removed = (o && o.removed) || null;
   const ahead = LISTING.get(home) || Promise.resolve();
@@ -2068,6 +2082,7 @@ const INBOX_MAX = 64 * 1024 * 1024;
 const TOO_BIG = Symbol("too big");
 async function readInbox(home, teamKeys, removed, o) {
   const at = path.join(home, INBOX);
+  putAwayLate(home);
   let names = [];
   /* `.lint.json` IS THE ONE NAME THIS FOLDER HOLDS THAT IS NOT A PROPOSAL. An import into this
      project writes the importer's own report beside the pile under the same stem, as
@@ -2198,6 +2213,9 @@ async function readInbox(home, teamKeys, removed, o) {
       /* THE SERVICE AND MODEL THAT WROTE IT, where the customer's own AI service brought the replies in (board 992, job 1). */
       model: (r && r.ok && r.model) || null,
       known: r && r.ok ? r.known.length : 0,
+      /* "Decided" only where an answer was given: a file can wait for nothing because it offered nothing. */
+      ...(r && r.ok && !r.pending.length ? { decided: r.known.length > 0 || answeredFile(look.log, file),
+        ...(!r.changes.length && r.dropped ? { dropped: r.dropped } : {}), ...(r.unshown ? { unshown: true } : {}) } : {}),
       rev: r && r.ok && r.proposal.rev != null ? r.proposal.rev : null,
       edition: r && r.ok ? (r.proposal.date || null) : null,
       modified: !!(r && r.ok && r.proposal.modified === true),
@@ -2291,15 +2309,14 @@ function marksShown(c, lang, marks) {
  * category its label, as the tags table does - and the title is not repeated here because the
  * row's own first column already carries it.
  *
- * A ROW WITH A PATH IS A FIELD AND ITS VALUE IS A VALUE: a string is itself, and a field holding
- * a list or a block shows the document it is, because there is nothing else it could show.
+ * A ROW WITH A PATH IS A FIELD AND ITS VALUE IN WORDS (fieldWords): never a list's brackets, a block's braces or an id.
  *
  * ABSENT AND EMPTY ARE TWO ANSWERS AND THE MODULE DISTINGUISHES THEM: null where the side is
  * not there at all, "" where it is there and has no text in this language. The screen has a
  * word for each, in both languages, where `excerpt`'s own "(absent)" is English and belongs to
  * the command line that prints it.
  */
-function rowSides(c, lang, marks) {
+function rowSides(c, lang, head, proposal) {
   const inLang = (v) => {
     if (v == null) return "";
     if (typeof v === "string") return v;
@@ -2312,8 +2329,30 @@ function rowSides(c, lang, marks) {
     };
     return [say(c.from), say(c.to)];
   }
-  const side = (v) => (v === undefined ? null : typeof v === "string" ? v : JSON.stringify(v));
+  const side = (v) => fieldWords(c, v, lang, head, proposal);
   return [side(c.from), side(c.to)];
+}
+
+/* A FIELD'S VALUE AS A PERSON READS IT: an id is named by what it points to, a list by its names, a block by its words in the
+   reading language. Null for a flag, a number and where a reply came from: the page, which has the words, says those. */
+function fieldWords(c, v, lang, head, proposal) {
+  const field = String(c.path).split(".")[0];
+  const named = (scope, id) => rowTitle(head, proposal, { scope, id: String(id) }, lang);
+  const list = (names) => names.filter(Boolean).join(", ");
+  if (v === undefined || v === null || field === "from") return null;
+  if (c.scope === "card" && field === "shelf") return named("tag", v) || "";
+  if (c.scope === "card" && field === "requests") return list([].concat(v).map((id) => named("tag", id)));
+  if (c.scope === "card" && field === "next") return list([].concat(v).map((e) => e && named("card", e.to)));
+  if (c.scope === "header" && field === "variables") return list([].concat(v.list || []).map((d) => d && d.name));
+  return wordsIn(v, lang);
+}
+function wordsIn(v, lang) {
+  if (typeof v === "string") return v;
+  if (!v || typeof v !== "object") return null;
+  if (Array.isArray(v)) return v.map((x) => wordsIn(x, lang)).filter(Boolean).join(", ");
+  if (typeof v.label === "string") return v.label; /* a language the catalog declares */
+  if (v[lang] != null) return wordsIn(v[lang], lang);
+  return Object.values(v).map((x) => wordsIn(x, lang)).filter(Boolean).join(" · ");
 }
 
 /* THE REST OF THE WORDS A WHOLE CARD OR TAG CARRIES, for a row with no path: the side shows the
@@ -2324,7 +2363,7 @@ function rowSides(c, lang, marks) {
 /* `src` is the converter's note of where a card came from, carried and never a word; `address` is a card's form
    of address, a setting the engine names; and any key on a card the pinned engine does not name is carried whole and
    is none either (`named`). */
-const NOT_WORDS = ["id", "kind", "icon", "bodyShape", "lockLang", "src", "address"];
+const NOT_WORDS = ["id", "kind", "icon", "bodyShape", "lockLang", "src", "address", "from", "changedAt"];
 function alsoOf(c, lang, head, proposal, named) {
   if (c.path != null || c.scope === "header") return null;
   const unnamed = (f) => c.scope === "card" && named && named.card.indexOf(f) < 0;
@@ -2421,14 +2460,14 @@ async function openProposal(dir, file, o) {
     changes: r.changes.map(c => {
       /* An order is read by the names of what it orders. */
       const names = (ids) => ids.map(id => rowTitle(head, r.proposal, { scope: "tag", id }, lang) || id).join(", ");
-      const [was, becomes] = c.scope === "header" && c.op === "move" ? [names(c.from), names(c.to)] : rowSides(c, lang, c.marks);
+      const [was, becomes] = c.scope === "header" && c.op === "move" ? [names(c.from), names(c.to)] : rowSides(c, lang, head, r.proposal);
       const mine = marksShown(c, lang, c.marks) ? c.marks[lang] : null;
       const cardLang = (c.to && c.to.body && Object.keys(c.to.body)[0]) || (c.to && c.to.title && Object.keys(c.to.title)[0]) || lang || "en";
       return { key: c.key, op: c.op, scope: c.scope, kind: c.kind || null, id: c.id,
                path: c.path, title: rowTitle(head, r.proposal, c, lang),
                was, becomes, decided: known.has(c.key), conflict: !!c.conflict, fingerprint: c.fingerprint,
                also: alsoOf(c, lang, head, r.proposal, named),
-               cardLang, origLang: cardLang, to: copyOf(c.to),
+               cardLang, origLang: cardLang, from: copyOf(c.from), to: copyOf(c.to),
                /* THE LANGUAGE THE SIDE IS IN, so the press that puts a passage back can name
                   the body it belongs to without the page guessing which one it read. */
                lang: mine ? lang : null,
@@ -2442,7 +2481,7 @@ async function openProposal(dir, file, o) {
                marks: mine ? mine.map(m => ({ at: m.at, len: m.len, kind: m.kind })) : null,
                spliced: c.spliced || null, unread: c.unread || null, checks: c.checks || null };
     }),
-    pending: r.pending.length, decidedBefore: r.known.length,
+    pending: r.pending.length, decidedBefore: r.known.length, ...(r.unshown ? { unshown: true } : {}),
     /* A NEWER DESK'S minEngine, AND A FIELD THIS STUDIO DOES NOT KNOW, SAID ONCE BEFORE THE
        FILE IS ARCHIVED. engine is the pin's own version. aboveEngine is that version below the
        proposal's minEngine, by major, minor and patch. unknownHead is a top-level field outside
@@ -2642,8 +2681,11 @@ async function decideProposal(dir, file, decisions, from, note, o) {
   const at = path.resolve(file);
   /* The proposal file is archived by rename, so its bytes stay its own. An unknown field is
      not copied onto the draft on the way. */
-  const decidedTo = !r.pending.length && path.dirname(at) === path.join(home, INBOX)
-    && fs.existsSync(at) ? putAway(home, at) : null;
+  let decidedTo = null;
+  if (!r.pending.length && path.dirname(at) === path.join(home, INBOX) && fs.existsSync(at)) {
+    /* The decision is written by now: a file that will not move is put away at the next look, not answered as refused. */
+    try { decidedTo = putAway(home, at); } catch { UNPUT.set(at, sha256(at)); }
+  }
   return { ok: true, applied: r.applied, skipped: r.skipped,
            accepted: r.accepted.map(c => c.key), rejected: r.rejected.map(c => c.key),
            pending: r.pending.map(c => c.key), wrote: r.wrote, decidedTo, unlisted: !listed, brought: r.brought };
@@ -3552,12 +3594,11 @@ function tagInUse(draft, tag) {
   const name = tagWords(tag, primaryOf(draft), primaryOf(draft)) || tag.id;
   if (tag.kind !== "shelf") return Object.assign({ refused: "in use", tag: { id: tag.id, kind: tag.kind, name }, cards: used, variables: vars },
     refusalOf("The scenario “{TAG}” was not deleted, because rules of these variables use it: {VARIABLES}. Remove it from those rules first.", { TAG: name, VARIABLES: vars.join(", ") }));
-  /* The category half of this sentence is the engine's own, from its Library: the wording a
-     person already meets when they try to delete a category that still has cards in it. */
+  /* N is the bare number, which the Polish sentence takes after a colon. */
   return Object.assign({ refused: "in use", tag: { id: tag.id, kind: tag.kind, name },
     cards: used },
-    refusalOf("{TAG} is on {CARDS}. Move or delete replies in this category first.",
-      { TAG: name, CARDS: counted(used.length, "{N} reply", "{N} replies") }));
+    refusalOf("The category “{TAG}” holds {CARDS}. Move or delete them first.",
+      { TAG: name, CARDS: counted(used.length, "{N} reply", "{N} replies"), N: used.length }));
 }
 
 /** The scenarios named taken off every reply linked to them; answers how many replies changed. A reply left with none loses the key, as
@@ -3605,7 +3646,9 @@ function deleteTags(dir, ids) {
     if (!gone.length) return Object.assign({}, held[0], { kept });
     draft.tags = tags.filter((t) => gone.indexOf(t) < 0);
     const off = unlinkTags(draft, gone.filter((t) => t.kind === "request").map((t) => t.id));
-    return { did: { kind: "tags-delete", of: gone[0].kind, tags: gone.length, off }, deleted: gone.map((t) => ({ id: t.id, kind: t.kind })), kept };
+    /* one category deleted is named by what it was called, the draft holding it no longer */
+    const one = gone.length === 1 && gone[0].kind === "shelf" ? { one: gone[0] } : {};
+    return { did: Object.assign({ kind: "tags-delete", of: gone[0].kind, tags: gone.length, off }, one), deleted: gone.map((t) => ({ id: t.id, kind: t.kind })), kept };
   });
 }
 

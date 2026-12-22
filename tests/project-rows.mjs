@@ -47,6 +47,8 @@
  * one check and must print PLANT-RED, and the file is put back by its sha256 before the next plant.
  *
  * Node only, no window. Exit 0 when every plant bites and every check holds, 1 otherwise.
+ *   pr22 the practice catalog added from the page opens
+ *   pr23 a Catalogs filter with nothing to show says so, with a way back, and draws no column heads
  */
 import "./reg-stand-on.mjs";
 import crypto from "node:crypto";
@@ -83,7 +85,7 @@ const UI = path.join(ROOT, "ui", "index.html");
 const SCRATCH = path.join(ROOT, "scratch", "project-rows");
 const ONLY = process.env.PROJECT_ROWS_ONLY || "";
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const IDS = ["pr1", "pr2", "pr3", "pr4", "pr5", "pr6", "pr7", "pr8", "pr9", "pr10", "pr11", "pr12", "pr13", "pr14", "pr15", "pr16", "pr17", "pr18", "pr19", "pr20", "pr21"];
+const IDS = ["pr22", "pr23", "pr1", "pr2", "pr3", "pr4", "pr5", "pr6", "pr7", "pr8", "pr9", "pr10", "pr11", "pr12", "pr13", "pr14", "pr15", "pr16", "pr17", "pr18", "pr19", "pr20", "pr21"];
 const require = createRequire(import.meta.url);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 function no(id, why) { console.error(id + " " + why); return false; }
@@ -385,13 +387,13 @@ const CHECKS = {
     const shut = Array.from(html.matchAll(/<div class="cv shut[^"]*" data-cv="cat"[^>]*data-dir="([^"]*)"/g)).map((m) => nameOf(m[1]));
     if (JSON.stringify(large) !== JSON.stringify(["Bollard", "Fender"])) return no("pr7", "large cards " + JSON.stringify(large));
     if (shut.length !== 0) return no("pr7", "one-line cards " + JSON.stringify(shut));
-    /* a catalog never published has nothing to publish changes to: its card states none, and shut it is not counted as a need */
+    /* a catalog never published counts its replies as waiting, the same figure its own Replies page gives: open or closed */
     w.P.S.projects.forEach((p) => { if (p.name === "Bollard") Object.assign(p, { rev: 1, changes: 2 });
       if (p.name === "Fender" || p.name === "Anchor") p.changes = 3; });
     const said = w.painted().replace(/\u00a0/g, " ");
     const chips = (said.match(/Changes to publish: \d+/g) || []).filter((x, i, all) => all.indexOf(x) === i);
-    const head = (said.match(/catalogs needing you: \d+|nothing needs you|catalogs needing you: [a-z ]+/) || [""])[0];
-    if (JSON.stringify(chips) !== JSON.stringify(["Changes to publish: 2"]) || head !== "catalogs needing you: 2")
+    const head = (said.match(/catalogs needing you: \d+|catalogs needing you: [a-z ]+/) || [""])[0];
+    if (JSON.stringify(chips) !== JSON.stringify(["Changes to publish: 2", "Changes to publish: 3"]) || head !== "catalogs needing you: 3")
       return no("pr7", "a catalog never published: " + JSON.stringify(chips) + ", " + JSON.stringify(head));
     w.P.S.tabs = [];
     return true;
@@ -602,9 +604,9 @@ const CHECKS = {
     w.P.S.pfilter = "changes";
     html = w.painted();
     rows = Array.from(html.matchAll(/<tr class="[^"]*pick[^"]*"[^>]*>/g));
-    /* the two published catalogs with changes; the never published ProjB and ProjD are not listed, whatever they hold */
+    /* every catalog with changes, the never published ProjB and ProjD too */
     const listed = Array.from(html.matchAll(/<tr class="[^"]*pick[^"]*"[^>]*data-dir="([^"]*)"/g)).map((m) => path.basename(unesc(m[1])));
-    if (changeCount !== "2" || listed.join() !== "ProjA,ProjC") return no("pr16", "changes count mismatch: bar=" + changeCount + " rows=" + JSON.stringify(listed));
+    if (changeCount !== "4" || listed.join() !== "ProjA,ProjB,ProjC,ProjD") return no("pr16", "changes count mismatch: bar=" + changeCount + " rows=" + JSON.stringify(listed));
 
     const deskCount = (html.match(/data-v="desks"[^>]*>.*?<span class="num">(\d+)<\/span>/) || [])[1];
     w.P.S.pfilter = "desks";
@@ -667,6 +669,27 @@ const CHECKS = {
 
     return true;
   },
+  async pr22() {
+    const w = await page("pr22");
+    w.P.S.host = { tour: { offered: true }, langs: Studio.builtLangs() };
+    w.P.S.home = "overview";
+    w.P.S.projects = [];
+    w.pg.sandbox.STUDIO.practiceAdd = async () => ({ error: null, added: true, dir: w.lamps.dir });
+    await w.P.ACTS["practice-add"]();
+    for (let i = 0; i < 100 && !(w.P.S.screen === "project"); i++) await sleep(5);
+    if (w.P.S.screen !== "project" || !w.P.S.open || path.resolve(w.P.S.open.dir) !== path.resolve(w.lamps.dir))
+      return no("pr22", "the added catalog is not open: " + JSON.stringify([w.P.S.screen, w.P.S.open && w.P.S.open.dir]));
+    return true;
+  },
+  async pr23() {
+    const w = await page("pr23");
+    w.P.S.home = "library"; w.P.S.pfilter = "published"; w.P.S.q = "";
+    const html = w.painted();
+    if (/<table/.test(html)) return no("pr23", "bare column heads over no row: " + (html.match(/<thead>[\s\S]{0,80}/) || [""])[0]);
+    if (!/No catalog is shown/.test(html) || !/data-act="section" data-v="all"[^>]*>Show every catalog</.test(html))
+      return no("pr23", "nothing says the filter is empty, or there is no way back: " + html.slice(-300));
+    return true;
+  },
   async pr17() {
     const dirA = "C:/lib/Harbour", dirB = "C:/lib/Quay", dirC = "C:/lib/Mole";
     /* the shell's answer once the table is on screen: Harbour has three changes to publish, Quay none, and Mole was never published */
@@ -684,20 +707,22 @@ const CHECKS = {
     const before = at(html);
     if (before[1] !== "With changes to publish" || before[2] !== "0")
       return no("pr17", "the pill as painted: " + JSON.stringify(before.slice(1)));
-    for (let i = 0; i < 50 && w.P.S.projects[0].changes == null; i++) await sleep(5);
+    for (let i = 0; i < 50 && w.P.S.projects[2].changes == null; i++) await sleep(5);
     await sleep(20);
     if (w.P.S.projects[0].changes !== 3) return no("pr17", "the row facts never filled: " + JSON.stringify(w.P.S.projects[0]));
     const num = w.pg.node('#main .lib-filters [data-v="changes"] .num');
-    if (String(num.textContent) !== "1") return no("pr17", "the pill's number after the fill on All: " + JSON.stringify(num.textContent));
+    if (String(num.textContent) !== "2") return no("pr17", "the pill's number after the fill on All: " + JSON.stringify(num.textContent));
     /* the next paint agrees with the number the fill wrote */
     const again = at(w.painted());
-    if (again[2] !== "1") return no("pr17", "the next paint's pill: " + JSON.stringify(again.slice(1)));
+    if (again[2] !== "2") return no("pr17", "the next paint's pill: " + JSON.stringify(again.slice(1)));
     /* T() binds a number to its word with a no-break space; the words are what is held here */
     const cell = String(w.P.__get("draftWords")(w.P.S.projects[0])).replace(/ /g, " ");
     if (cell !== "Changes to publish: 3") return no("pr17", "the Draft cell: " + JSON.stringify(cell));
-    if (String(w.P.__get("draftWords")(w.P.S.projects[1])) !== "as published") return no("pr17", "a catalog with nothing to publish");
-    const never = String(w.P.__get("draftWords")(w.P.S.projects[2]));
-    if (never !== "") return no("pr17", "a catalog never published says nothing in Draft: " + JSON.stringify(never));
+    if (String(w.P.__get("draftWords")(w.P.S.projects[1])) !== "") return no("pr17", "a catalog with nothing to publish");
+    const never = String(w.P.__get("draftWords")(w.P.S.projects[2])).replace(/\u00a0/g, " ");
+    if (never !== "Changes to publish: 2") return no("pr17", "a catalog never published says its own count in Draft: " + JSON.stringify(never));
+    const empty = String(w.P.__get("draftWords")(Object.assign({}, w.P.S.projects[2], { changes: 0 })));
+    if (empty !== "") return no("pr17", "one never published with nothing in it says nothing: " + JSON.stringify(empty));
     return true;
   },
   async pr18() {
@@ -851,6 +876,8 @@ const PLANTS = [
   ["pr21", "ui/app.js", "const searchFold = (s) => String(s || \"\").replace(/[\\u0141\\u0142]/g, \"l\").toLocaleLowerCase().normalize(\"NFD\").replace(/[\\u0300-\\u036f]/g, \"\").trim();",
     "const searchFold = (s) => String(s || \"\").toLocaleLowerCase().normalize(\"NFD\").replace(/[\\u0300-\\u036f]/g, \"\").trim();"],
   /* moved 2026-11-29 with the map: the Settings row's sentence for grace, not the channel's phrase */
+  ["pr22", "ui/app.js", "        if (r && r.dir && S.tour == null) await core.openDir(r.dir);\n", ""],
+  ["pr23", "ui/app.js", "(list.length ? '<div class=\"pane lib-pane\">", "(kept.length ? '<div class=\"pane lib-pane\">"],
   ["pr20", "ui/app.js", "if (step === \"grace\") return T(" + JSON.stringify(tableSaid("The team's licence has ended. Only the team leader").en) + ");", "if (step === \"grace\") return \"\";"],
   ["pr16", "ui/app.js", "      + pill(\"published\", T(\"Published\"), kept.filter(isPublished).length, S.pfilter === \"published\")", ""],
   ["pr9", "shell/main.js", "  try { await shell.trashItem(gone); }", "  try { await shell.trashItem(path.dirname(gone)); }"],

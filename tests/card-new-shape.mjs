@@ -205,7 +205,7 @@ async function main() {
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const radios = (html) => Array.from(html.matchAll(/role="radio" aria-checked="(true|false)"[^>]* data-act="card-new-shape" data-v="(\w+)"/g),
     (m) => m[2] + (m[1] === "true" ? "*" : ""));
-  const label = (html) => (/<span class="n ce-k">([^<]*)<\/span><textarea class="ta tall" id="newCardBody"/.exec(html) || [])[1] || null;
+  const label = (html) => (/<span class="n ce-k">([^<]*)<\/span><div class="vm-field"><div class="mg-mirror" aria-hidden="true">(?:(?!<\/div>)[^])*<\/div><textarea class="ta tall" id="newCardBody"/.exec(html) || [])[1] || null;
   /** The chosen shape's own line, under its name. */
   const shapeLine = (html) => (/aria-checked="true"[^>]* data-act="card-new-shape"[^>]*><i><\/i><span><b>[^<]*<\/b><small>([^<]*)<\/small>/.exec(html) || [])[1] || null;
   const ONE_LINE = "One press copies all of it.", STEPS_LINE = "Sent one after another. Each press copies the next.",
@@ -492,7 +492,7 @@ async function main() {
   hn.doc.heard.filter((v) => v.type === "input").forEach((v) => v.fn({ target: box }));
   PN.paint();
   check(calls.length === 0 && /id="newCardCatName"[^>]*aria-invalid="true"[^>]*aria-describedby="ncCatMiss"/.test(none)
-        && /id="ncCatMiss"><span class="bub-tip"><\/span><p>Name the first category</.test(none)
+        && /<div class="edp-missing" role="alert" id="ncCatMiss">Name the first category</.test(none)
         && !(left.cards || []).length && !(left.tags || []).some((t) => t.kind === "shelf")
         && !/ncCatMiss/.test(hn.node("#edw-card").innerHTML),
     "ns15 Create with the first category unnamed makes nothing and says why under its box, until the box is typed into");

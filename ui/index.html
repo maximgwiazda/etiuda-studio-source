@@ -43,7 +43,7 @@
      the dark theme's --mark could not be one. Dark steps to #6d3fc4 (6.7:1), the violet of Studio's dark bubble (
      option B), so the dark theme has one accent. */
   --mark-fill:#5729a6;
-  /* The Library's state dots (2026-11-11): as published or all clear, and something waiting. */
+  /* The Library's state dots (2026-11-11): all clear, and something waiting. */
   --state-ok:#2e9e6a; --state-look:#d98a1f;
   --radius:12px; --radius-sm:8px; --radius-xs:6px; --group-gap:20px;
   --app-pad:14px; --band-h:36px;
@@ -1456,9 +1456,10 @@ section.sp{background:var(--panel);border:1px solid var(--line);border-radius:va
 .reg tbody td{padding:var(--row-py) 0;background:var(--panel)}
 .reg tbody tr:last-child td{border-bottom:1px solid var(--line)}
 .reg tbody tr.rw-lede td{border-bottom:0;background:transparent}
-.reg tbody tr:focus-visible td{box-shadow:inset 0 2px 0 var(--mark),inset 0 -2px 0 var(--mark)}
-.reg tbody tr:focus-visible td:first-child{box-shadow:inset 2px 2px 0 var(--mark),inset 0 -2px 0 var(--mark)}
-.reg tbody tr:focus-visible td:last-child{box-shadow:inset -2px 2px 0 var(--mark),inset 0 -2px 0 var(--mark)}
+/* the negative spread keeps each shadow's inner edge off the cell's edges, where a fraction of a pixel left a violet line between cells */
+.reg tbody tr:focus-visible td{box-shadow:inset 0 4px 0 -2px var(--mark),inset 0 -4px 0 -2px var(--mark)}
+.reg tbody tr:focus-visible td:first-child{box-shadow:inset 4px 4px 0 -2px var(--mark),inset 0 -4px 0 -2px var(--mark)}
+.reg tbody tr:focus-visible td:last-child{box-shadow:inset -4px 4px 0 -2px var(--mark),inset 0 -4px 0 -2px var(--mark)}
 #main .reg td.tk{padding-left:14px;padding-right:0;width:auto}
 .reg td.t-title{padding:var(--row-py) 18px var(--row-py) 6px;font:600 14px/20px var(--sans);color:var(--ink);overflow-wrap:anywhere}
 .reg td.c-wb{padding-right:14px}
@@ -1467,7 +1468,7 @@ section.sp{background:var(--panel);border:1px solid var(--line);border-radius:va
   -webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}
 .reg .w-c{flex:0 0 auto;display:flex;gap:6px;align-items:center}
 .reg .w-c:empty{display:none}
-.reg .lt{display:inline-block;font:600 10.5px/14px var(--sans);letter-spacing:.04em;border:1px solid var(--line-strong);border-radius:4px;padding:0 4px;
+.reg .lt,.rvw-pc .lt{display:inline-block;font:600 10.5px/14px var(--sans);letter-spacing:.04em;border:1px solid var(--line-strong);border-radius:4px;padding:0 4px;
   margin-right:7px;color:var(--dim);vertical-align:1px}
 .reg .st{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 9px;border-radius:999px;font:12.5px/16px var(--sans);white-space:nowrap;
   flex:0 0 auto;background:var(--quiet);color:var(--dim)}
@@ -1505,6 +1506,13 @@ section.sp{background:var(--panel);border:1px solid var(--line);border-radius:va
 .reg .cf-s:empty{display:none}
 .reg .cfx[data-give="1"]{grid-template-columns:minmax(0,max-content) max-content}
 .reg .cfx[data-give="1"] .cf-n{min-width:0;overflow:hidden}
+/* a narrow category's count loses its word: the number stands after the name, the words stay for a reader of the screen (ptFit) */
+.reg .cat-num{display:none;font-size:13px;color:var(--dim)}
+.reg tr[data-num] .cat-num{display:inline}
+.reg tr[data-num] .cfx{grid-template-columns:none;column-gap:6px}
+.reg tr[data-num] td.c-wb{padding-right:4px}
+.reg tr[data-num] .cf-s .st{padding:0 6px}
+.reg tr[data-num] .cf-n{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 @container reg (max-width:800px){ .reg .cfx{grid-template-columns:fit-content(88px)} }
 .reg .cf-s .st{max-width:100%;min-width:0;box-sizing:border-box}
 .reg .st .tx{overflow:hidden;white-space:nowrap;min-width:0}
@@ -1538,6 +1546,18 @@ section.sp{background:var(--panel);border:1px solid var(--line);border-radius:va
 /* The Archive, on the same table: a revision's note beside its number, what moved in a text word by word, and one wording read whole */
 @container reg (min-width:801px){ .reg.pt-archive .cfx{grid-template-columns:minmax(120px,auto)} }
 @container reg (min-width:1090px){ .reg.pt-archive .cfx{grid-template-columns:minmax(196px,max-content)} }
+/* NARROW: the change takes more of the row and begins at the word before it, a long removal is cut so the new words are in sight, and a
+   count stops short of its date and goes whole rather than cut a chip beside it (ptFit). */
+@container reg (max-width:800px){
+  .reg.pt-archive col.k-t{width:30%}
+  .reg.pt-archive .cfx{grid-template-columns:minmax(0,max-content)}
+  .pt-archive .ar-far{display:none}
+  .pt-archive .ar-near{-webkit-mask-image:linear-gradient(to right,transparent,#000);mask-image:linear-gradient(to right,transparent,#000)}
+  .pt-archive .w-b del{display:inline-block;max-width:9ch;overflow:hidden;vertical-align:bottom}
+}
+.reg.pt-archive .cf-n{min-width:0;overflow:hidden}
+.reg.pt-archive .cfx[data-give="1"]{grid-template-columns:minmax(0,max-content)}
+.reg.pt-archive .cfx[data-give="1"]:has(.cf-s:not(:empty)) .cf-n{display:none}
 .pt-archive .cn .cbx{flex:none}
 .pt-archive tr.cat[data-list] .cat-n{flex:none}
 .pt-archive td.cf>span{display:block;overflow:hidden}
@@ -1658,8 +1678,6 @@ section.sp{background:var(--panel);border:1px solid var(--line);border-radius:va
 /* A secondary button cut into the fill, as the tour's are, for the tour's measured contrast. */
 .kv .cn-bub .btn{background:rgba(0,0,0,.14);color:#fff;border-color:transparent;font-weight:600}
 .kv .cn-bub .btn:hover,.kv .cn-bub .btn:focus-visible{background:rgba(0,0,0,.26);color:#fff;border-color:transparent}
-#cardNext .cn-head{display:flex;align-items:center;gap:10px}
-#cardNext .cn-head .k{flex:1 1 auto}
 .cn-list{list-style:none;margin:6px 0 4px;padding:0;display:grid;gap:6px}
 .cn-row{display:flex;align-items:center;gap:8px;min-height:38px;padding:0 4px;border:1px solid var(--line-strong);
   border-radius:var(--radius-sm);background:var(--field);user-select:none;touch-action:none}
@@ -2208,7 +2226,10 @@ button.ve-rl:hover{background:color-mix(in srgb,var(--edp-in) 4%,transparent)}
 .stk-team{--k:var(--stk-team)}.stk-import{--k:var(--stk-import)}.stk-check{--k:var(--stk-check)}
 .stk-join{--k:var(--stk-join)}.stk-model{--k:var(--stk-model)}.stk-flag{--k:var(--stk-flag)}
 /* The page ends above the round buttons, so the last heading's button can be scrolled clear of them. */
-.pad.stk{container:stk / inline-size;padding-bottom:calc(var(--disc) + var(--disc-inset) + 14px)} /* plant:stk-foot */
+.pad.stk{container:stk / inline-size;padding-bottom:var(--stk-foot)} /* plant:stk-foot */
+/* The room at the foot clears the round buttons, and in a narrow window the line that stands over them. */
+.pad.stk{--stk-foot:calc(var(--disc) + var(--disc-inset) + 14px)}
+@media (max-width:1160px){ body:has(#undo:not([hidden])) .pad.stk{--stk-foot:156px} }
 .rvw-page{padding:0 18px;outline:none}
 #main .rvw-h{font:600 12px var(--sans);letter-spacing:.7px;text-transform:uppercase;color:var(--dim);margin:0}
 /* The archive question stays in view over the page. */
@@ -2235,8 +2256,10 @@ button.ve-rl:hover{background:color-mix(in srgb,var(--edp-in) 4%,transparent)}
 .rvw-team{font:400 14px/1.3 var(--sans);color:var(--dim);margin-left:10px}
 .rvw-who:hover{text-decoration:underline}
 .rvw-gone{color:var(--dim);font-size:13px}
+.rvw-unshown{flex-basis:100%;color:var(--dim);font-size:13px}
 .stk-k.rvw-many{height:30px} /* plant:stk-many-place */
 .rvw-more{padding-top:10px}
+.rvw-none{padding-top:10px;color:var(--dim)}
 /* A layer of its own for every row: the words' patch (.dg-hug) stands below, and would else be painted over by the row's ground. */
 .rvw-row{position:relative;isolation:isolate;display:grid;grid-template-columns:240px minmax(0,1fr) auto;gap:4px 24px;padding:11px 12px;margin:0 -12px;align-items:baseline;border-radius:8px;outline:none} /* plant:stk-under */
 .rvw-row[data-act]:not(.hand)::before{content:"";position:absolute;inset:0;border-radius:8px;z-index:-1;pointer-events:none}
@@ -2257,9 +2280,11 @@ button.ve-rl:hover{background:color-mix(in srgb,var(--edp-in) 4%,transparent)}
 .rvw-t .chip{margin-left:8px}
 .rvw-w{font-size:14.5px;line-height:1.5;color:var(--ink);max-height:3em;overflow:hidden;overflow-wrap:anywhere}
 .rvw-w i{font-style:normal;color:var(--dim);margin-left:6px}
-.rvw-w del,.ba-words del{color:var(--dim)}
+.rvw-w:has(.rvw-pc){max-height:none}
+.rvw-pc{display:block;white-space:nowrap;overflow:hidden;-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 3em),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 3em),transparent)}
+.rvw-w del,.ba-words del,.ba-side del{color:var(--dim)}
 /* a mark reaches no further than 1 px past its words, so the dots give way only where the words are */
-.rvw-w ins,.ba-words ins{text-decoration:none;background:color-mix(in srgb,var(--mark) 14%,transparent);border-radius:3px;padding:1px}
+.rvw-w ins,.ba-words ins,.ba-side ins{text-decoration:none;background:color-mix(in srgb,var(--mark) 14%,transparent);border-radius:3px;padding:1px}
 .rvw-w .stk-mk,.ba-words .stk-mk{padding:1px;margin:0 -1px}
 .ba-cut{display:inline-block;-webkit-mask-image:linear-gradient(to right,transparent,#000 3em);mask-image:linear-gradient(to right,transparent,#000 3em)}
 /* The two answers have a width of their own, held while they are out of sight, so they never stand on the words. */
@@ -2271,7 +2296,7 @@ button.ve-rl:hover{background:color-mix(in srgb,var(--edp-in) 4%,transparent)}
 .rvw-row.done .rvw-link{justify-self:end}
 .rvw-said::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#2e9e6a;margin-right:8px}
 .rvw-row.no .rvw-said::before{background:none;box-shadow:inset 0 0 0 1.5px var(--dim)}
-.rvw-row.hand{display:block;margin:14px -18px;padding:16px 18px 14px;border:1px solid var(--mark);border-radius:12px;background:var(--panel);box-shadow:0 14px 34px -18px rgba(15,23,42,.35);scroll-margin:12px 0 calc(var(--disc) + var(--disc-inset) + 14px)} /* plant:stk-one-card */
+.rvw-row.hand{display:block;margin:14px -18px;padding:16px 18px 14px;border:1px solid var(--mark);border-radius:12px;background:var(--panel);box-shadow:0 14px 34px -18px rgba(15,23,42,.35);scroll-margin:12px 0 var(--stk-foot)} /* plant:stk-one-card */
 
 /* ONE REPLY, BEFORE AND AFTER (replyCardHtml): its head, its words beside what they rest on, its keys. */
 .ba-top{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}
@@ -2340,12 +2365,15 @@ button.ba-src:hover,button.ba-src:focus-visible{color:var(--ink);text-decoration
 #arrive h3{margin:0 0 6px;font-size:15px;font-weight:700;letter-spacing:-.2px;font-family:var(--sans-display)}
 #arrive p{margin:0 0 8px;font-size:13px;line-height:1.45;color:var(--bub-dim);text-wrap:balance}
 #arrive p:last-of-type{margin-bottom:12px}
-.rv-in{display:grid;grid-template-columns:minmax(220px,320px) minmax(0,1fr);gap:0 22px;align-items:stretch}
-.rv-in>.rv-main{grid-column:2;grid-row:1;min-width:0}
-.rv-in>.rv-aside{grid-column:1;grid-row:1;min-width:0;padding-right:18px;border-right:1px solid var(--line)}
-.rv-ah{font:350 26px/1.2 var(--sans-display);margin:0 0 4px}
+/* The whole file behind a name, on Review's own measures: the file across the page, the folder's files under it. */
+.pad.rv-in{padding:16px calc(var(--app-pad) + 18px) calc(var(--disc) + var(--disc-inset) + 14px)}
+.rv-main{min-width:0}
+#main .rv-main>h1{font:300 34px/1.25 var(--sans-display);margin:4px 0 26px;overflow-wrap:anywhere}
+.rv-aside{min-width:0;margin-top:30px;padding-top:12px;border-top:1px solid var(--line-strong)}
+.rv-ah{display:none}
 .rv-note{margin:0 0 14px;color:var(--dim);font-size:13.5px}
-.rv-note.mono{font:12.5px var(--mono);white-space:normal;word-break:break-all;margin-top:12px}
+.rv-note.mono{font:12.5px var(--mono);white-space:nowrap;overflow:hidden;margin-top:12px;
+  -webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 24px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 24px),transparent)}
 .rv-files{display:grid;gap:6px}
 .rv-file{display:flex;align-items:center;gap:10px;min-width:0;padding:8px 10px 8px 12px;border:1px solid var(--line);
   border-radius:var(--radius-sm);background:var(--panel)}
@@ -2478,7 +2506,7 @@ button.ba-src:hover,button.ba-src:focus-visible{color:var(--ink);text-decoration
 .ce .ce-row{position:relative;min-height:0;margin-top:0}
 .ce .ce-row>.ce-stamp{position:absolute;right:0;top:-5px;height:24px}
 .edw .ce-lang input.field[data-f=title],.edw .tw-pane input.field{height:auto;padding:8px 10px;font-size:14px}
-.edw .mg-field>textarea.ta.tall{min-height:110px}
+.edw .mg-field>textarea.ta.tall,.edw .vm-field>textarea.ta.tall{min-height:110px}
 .edw textarea.ta[data-f=note]{min-height:0;padding:8px 10px;font-size:14px;line-height:normal}
 .tw-tab:not(.on):hover{color:var(--ink)}
 /* One mark: only the chosen tile wears the violet fill, Automatic included, and a chosen colour is ringed in it; the pointer tints
@@ -2623,17 +2651,14 @@ body.s-test-service .eds{top:var(--s-tb-h)}
 .edw .foot.edp-foot{min-height:52px;padding:9px 14px;align-items:center}
 .edw .foot .edp-status{margin-right:6px}
 .edw .foot [data-err]{color:var(--edp-rd);font-size:13px;min-width:0}
-/* THE ONE BUTTON (the desk's edFab): a disc with its count in a badge, amber, and saying "N changed", while a minimised one holds an entry changed since the last edition. Taken out
+/* THE ONE BUTTON (the desk's edFab): a disc with its count in a badge, amber while a minimised one holds unsaved work. Taken out
    of the row while away, so the corner does not move for it; while editors show it stands above their dim with the other discs. */
 .disc.eds{position:relative}
 .disc.eds:not(.on){display:none}
 .disc.eds .eb{position:absolute;top:-5px;right:-5px;min-width:18px;height:18px;padding:0 5px;box-sizing:border-box;border-radius:9px;
   background:var(--mark-fill);color:#fff;font:700 11px/18px var(--sans);text-align:center;pointer-events:none}
 .disc.eds .eb:empty{display:none}
-.disc.eds.changed .eb{background:var(--state-look)}
-/* "N changed": the sheet's amber pill, above the button so it covers no neighbour of the row; dark ink on the amber, which white is not. */
-.disc.eds .ec{position:absolute;right:0;bottom:calc(100% + 8px);height:22px;padding:0 9px;box-sizing:border-box;border-radius:11px;background:var(--state-look);
-  color:#1e2430;font:600 11.5px/22px var(--sans);white-space:nowrap;pointer-events:none}
+.disc.eds.unsaved .eb{background:var(--state-look)}
 /* The corner's actions stand over the editors' dim, as the desk's action buttons do (ui/app.js edsDiscPress). */
 body.eds-up .discs{z-index:6}
 /* A search's find, in the marker's ink: the one violet these ideas lend to words. */
@@ -2654,8 +2679,9 @@ html.carrying,html.carrying *{cursor:default!important;user-select:none!importan
    two wrap alike. The bubble is Studio's violet one, beside the box. */
 :root{--mg-wave:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='4' viewBox='0 0 6 4'%3E%3Cpath d='M0 3 Q1.5 0.6 3 3 T6 3' fill='none' stroke='%237c4ddb' stroke-width='1.3'/%3E%3C/svg%3E");--mg-tint:rgba(124,77,219,.11)} /* plant:mg-violet-l */
 :root[data-theme=dark]{--mg-wave:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='4' viewBox='0 0 6 4'%3E%3Cpath d='M0 3 Q1.5 0.6 3 3 T6 3' fill='none' stroke='%23a78bfa' stroke-width='1.3'/%3E%3C/svg%3E");--mg-tint:rgba(167,139,250,.16)} /* plant:mg-violet-d */
-.mg-field{position:relative;border-radius:var(--radius-sm);background:var(--field)}
-.mg-field>textarea.ta{position:relative;z-index:1;background:transparent;scrollbar-gutter:stable}
+.mg-field,.vm-field{position:relative;border-radius:var(--radius-sm);background:var(--field)}
+.mg-field>textarea.ta,.vm-field>textarea.ta{position:relative;z-index:1;background:transparent;scrollbar-gutter:stable}
+.mg-mirror u{text-decoration:none;border-radius:4px;background:color-mix(in srgb,var(--mark) 14%,transparent);box-shadow:0 0 0 2px color-mix(in srgb,var(--mark) 14%,transparent)}
 .mg-mirror{position:absolute;inset:0;z-index:0;padding:9px 11px;border:1px solid transparent;font:13.5px/1.5 var(--sans);
   white-space:pre-wrap;overflow-wrap:break-word;color:transparent;overflow:hidden;scrollbar-gutter:stable;pointer-events:none}
 .mg-w{background-image:var(--mg-wave);background-repeat:repeat-x;background-position:0 100%;background-size:6px 4px;
@@ -2665,7 +2691,7 @@ html.carrying,html.carrying *{cursor:default!important;user-select:none!importan
    when one comes, changes or goes. Each is placed (ui/app.js mgFloat) inside its own window's scroll body, so it scrolls and clips
    with it; it stays hidden until it is placed, and wherever it cannot be. */
 :is(.kv,.ed-f) .mg-bub{position:absolute;left:0;top:0;z-index:3;margin:0;max-width:none;overflow:visible;--bub-fit:1} /* plant:mg-float */
-.mg-slot,.kv:has(>.mg-bub),.ed-f:has(>.mg-bub),.tw-f:has(>.mg-bub){position:relative}
+.mg-slot,.kv:has(>.mg-bub),.ed-f:has(>.mg-bub){position:relative}
 .mg-bub:not(.mg-on){visibility:hidden} /* plant:mg-hide */
 :is(.kv,.ed-f) .mg-bub p{margin:0 0 9px;font-size:13.5px;color:var(--bub-ink);line-height:1.45}
 :is(.kv,.ed-f) .mg-bub p b{font-weight:700}
@@ -2705,9 +2731,7 @@ html.carrying,html.carrying *{cursor:default!important;user-select:none!importan
 .mg-bub .btn.solid{background:var(--bub-main,#fff);border-color:var(--bub-main,#fff);color:var(--bub-main-ink,var(--bub))}
 :is(.kv,.ed-f) .mg-bub .btn.solid:hover,:is(.kv,.ed-f) .mg-bub .btn.solid:focus-visible{background:var(--bub-main,#fff);color:var(--bub-main-ink,var(--bub));filter:brightness(.94)}
 input.field[aria-invalid=true],input.field[aria-invalid=true]:focus,input.field[aria-invalid=true]:focus-visible{box-shadow:inset 0 0 0 1.5px var(--mark),inset 0 -2px 0 0 var(--mark);background:color-mix(in srgb,var(--mark) 6%,var(--field))} /* plant:ec-edge */
-.tw-f .mg-bub{position:absolute;left:0;top:0;z-index:3;margin:0;padding:10px 13px;--bub-fit:1} /* plant:ec-bubble */
-.tw-f .mg-bub p{margin:0;font-size:13.5px;line-height:1.45;color:var(--bub-ink)}
-.tw-f .mg-bub:not([data-side=right]):not([data-side=left])>.bub-tip,:is(.kv,.ed-f) .mg-bub:not([data-side=right]):not([data-side=left])>.bub-tip{left:22px} /* plant:ec-tip */
+:is(.kv,.ed-f) .mg-bub:not([data-side=right]):not([data-side=left])>.bub-tip{left:22px}
 
 /* THE BAR OF THE ROWS SELECTED, one line: the count, how many are not shown with Show, then the acts (paintBulk in ui/app.js). */
 .bulk.picked{flex-wrap:wrap;row-gap:8px}
@@ -2719,6 +2743,15 @@ input.field[aria-invalid=true],input.field[aria-invalid=true]:focus,input.field[
 .sel-move>select{appearance:none;height:100%;padding:0 10px 0 31px;border:0;border-radius:inherit;background:transparent;color:inherit;font:inherit}
 .bulk .sel-clear{border-color:transparent;background:transparent;color:var(--dim)}
 .bulk .sel-clear:hover,.bulk .sel-clear:focus-visible{color:var(--ink)}
+/* A CHOSEN REVISION'S ACTS ARE LONG: narrow, they take two lines, Clear a cross beside the count and no glyphs on the acts. */
+@media (max-width:1000px){
+  .bulk.picked[data-list="archive"]{column-gap:6px}
+  .bulk.picked[data-list="archive"]>.spacer{display:none}
+  .bulk.picked[data-list="archive"]>b{order:-2;margin-right:0}
+  .bulk.picked[data-list="archive"]>.sel-clear{order:-1;width:26px;padding:0;font-size:0}
+  .bulk.picked[data-list="archive"]>.sel-clear::after{content:"\00d7";font-size:18px;line-height:1}
+  .bulk.picked[data-list="archive"]>[data-act="sel-act"]>.ic{display:none}
+}
 /* A menu on several rows is headed by their count. */
 .mi-head{margin:0;padding:6px 10px 7px;font-size:12.5px;font-weight:600;color:var(--dim);border-bottom:1px solid var(--line)}
 .fstrip .tr-scope{font-weight:600}
@@ -2759,9 +2792,9 @@ body[data-discs="4"]{--disc-room:240px}
 body[data-discs="5"]{--disc-room:294px}
 body[data-discs="6"]{--disc-room:348px}
 #main > .pad.desks-screen{padding-right:max(var(--app-pad),var(--disc-room,0px))}
-/* Off a catalog's tab the corner holds the editors' button and Home's Review: Home, Settings, Maintenance and New catalog take
-   the same gutter while one stands, so no act of theirs lies under it. */
-#main > .pad.projects{padding-right:max(var(--app-pad),var(--disc-room,0px))} body[data-discs] #main .newcat{padding-right:var(--disc-room)} body[data-discs] #main .sx-page{padding-right:max(var(--app-pad),var(--disc-room,0px))} /* plant:ce-gutter */
+/* Off a catalog's tab the corner holds the editors' button and Home's Review: Settings, Maintenance and New catalog take the same
+   gutter while one stands, so no act of theirs lies under it. Overview and Catalogs keep their width and have room at the foot. */
+body[data-discs] #main .newcat{padding-right:var(--disc-room)} body[data-discs] #main .sx-page{padding-right:max(var(--app-pad),var(--disc-room,0px))} /* plant:ce-gutter */
 /* The Archive's revisions end in their buttons, under the corner at a narrow window: its page ends the corner's height lower, so
    the last row scrolls clear of it and nothing is made narrower. */
 /* ---- THE PUBLISHING WINDOW: the press (the designer's sheet, ui/app.js coverHtml). A mode of the whole window under the band,
@@ -3114,7 +3147,7 @@ body.s-test-service .scrim.press{top:calc(var(--s-tb-h) + var(--band-h))}
 /* THE ROW FOR NEEDS OUT OF VIEW (section 5): pinned to the foot over the page, 46 px, reserving no space, so it moves no card or wire */
 .ov-row-at{position:sticky;bottom:0;height:0;margin:auto calc(-1 * var(--app-pad)) -72px;z-index:4}
 .ov-row{position:absolute;left:0;right:0;bottom:0;box-sizing:border-box;height:46px;
-  display:flex;align-items:center;gap:8px 18px;flex-wrap:nowrap;overflow:hidden;padding:0 var(--app-pad);font-size:13.5px;
+  display:flex;align-items:center;gap:8px 18px;flex-wrap:nowrap;overflow:hidden;padding:0 max(var(--app-pad),var(--disc-room,0px)) 0 var(--app-pad);font-size:13.5px;
   background:var(--panel);border-top:1px solid var(--line-strong);box-shadow:0 -6px 16px -10px color-mix(in srgb,var(--ink) 30%,transparent);
   visibility:hidden;opacity:0;transition:opacity .12s,visibility 0s .12s}
 .ov-row.on{visibility:visible;opacity:1;transition:opacity .12s,visibility 0s}
@@ -3148,7 +3181,6 @@ body.s-test-service .scrim.press{top:calc(var(--s-tb-h) + var(--band-h))}
 .ov .zcopy b{font-weight:600}
 .ov .zdim{color:var(--dim)}
 .ov a.zmk{display:block;font-size:13px;font-weight:600}.ov a.zmk>.arr{vertical-align:-2px;margin-left:6px}
-.ov .zc.none{border:1px dashed var(--line-strong);background:none;color:var(--dim)}
 .ov a.zc.more{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--dim)}
 .ov .zstand{margin:12px 0 0;font:13px/19px var(--sans);color:var(--dim)}
 .ov a.zwho:focus-visible,.ov a.zmk:focus-visible,.ov a.zc.more:focus-visible{outline:2px solid var(--mark);outline-offset:3px;border-radius:8px}
@@ -3282,6 +3314,9 @@ body.s-test-service .scrim.press{top:calc(var(--s-tb-h) + var(--band-h))}
 /* the folder's path fades where it runs out, as every cut line here does (CUT_SEL) */
 .sx-val{font:12.5px var(--mono);color:var(--dim);overflow:hidden;white-space:nowrap;max-width:420px;min-width:0}
 .sx-note{display:flex;flex-wrap:wrap;align-items:center;gap:12px;color:var(--dim);font:400 13px/19px var(--sans);margin:10px 0 0}
+/* the catalogs folder: its path under the row's name and the button under the path, as on the Desk */
+.sx-row[data-row="root"] .c{grid-column:2 / -1;flex-direction:column;align-items:flex-start;justify-content:flex-start}
+.sx-row[data-row="root"] .sx-val{max-width:100%}
 .sc-binds{display:flex;align-items:center;gap:6px}
 .sc-bind{min-width:64px;justify-content:center}
 .sc-bind.sc-empty{color:var(--dim);border-style:dashed}

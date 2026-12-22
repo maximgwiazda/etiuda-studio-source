@@ -727,10 +727,10 @@ function valueIn(doc, c) {
   return String(c.path).split(".").reduce((v, k) => own(v, k), x);
 }
 
-/* A ROW IS DROPPED where the file holds the base's value, the difference being the author's;
- * HELD where the draft moved from the base too, or where no base is known and the row would
- * change or remove something here, or where it proposes a value another candidate edition held
- * or brings back a card an edition had. A held row is accepted only by its own key.
+/* A ROW IS DROPPED where the file holds the base's value, the difference being the author's, and where no base is known and it
+ * has nothing in the new value's place: what the file lacks, a field as much as a reply, may have been added here since. HELD where the
+ * draft moved from the base too, or no base is known and the row changes something here, or it proposes a value another
+ * candidate edition held or brings back a card an edition had. A held row is accepted only by its own key.
  */
 function classify(changes, base, F) {
   const eq = (x, y) => F.canonical(x === undefined ? null : undated(x))
@@ -740,7 +740,8 @@ function classify(changes, base, F) {
       const was = valueIn(base.primary, c);
       if (eq(c.to, was)) return false;
       c.conflict = !eq(c.from, was);
-    } else c.conflict = c.op !== "add";
+    } else if (c.to === undefined) return false;
+    else c.conflict = c.op !== "add";
     if (!c.conflict && c.op === "add")
       c.conflict = base.seen.some(d => valueIn(d, c) !== undefined);
     else if (!c.conflict && c.op !== "remove")
@@ -796,6 +797,8 @@ function proposalChanges(head, proposal, F, opts) {
                kind: "card", path: f.path, from: f.from, to: f.to })));
 
   const kept = opts && opts.base ? classify(out, opts.base, F) : out;
+  /* With no base, what a file lacks cannot be told from what it never had: those rows are left out and counted. */
+  if (opts && opts.base && !opts.base.primary) kept.dropped = out.length - kept.length;
   const mine = !!(opts && opts.desk);
   kept.forEach(c => {
     c.key = keyFor(c); c.conflict = !!c.conflict;
@@ -1162,6 +1165,9 @@ async function reviewProposal(o) {
       + " each such row before accepting it", { ROWS: heldRows })
     : noteOf("nothing here shows which copy this file was made from, so {ROWS} may undo a"
       + " change made here; look at each such row before accepting it", { ROWS: heldRows }));
+  /* A teammate's file only: an import into a catalog never published says nothing. */
+  const dropped = changes.dropped || 0, unshown = !!origin.desk && dropped > 0;
+  if (unshown) origin.notes.push(noteOf("Made from a revision that is not on this computer, so what is missing from it is not shown."));
   /* ATTACHED HERE AND NOT INSIDE proposalChanges, which is handed two documents and no
      path: the marks are a property of the FILE this proposal arrived as, not of the
      comparison between it and the working copy. */
@@ -1242,7 +1248,7 @@ async function reviewProposal(o) {
     if (card) proved[key] = valueHash(F, valueAt(card, k.path));
   });
 
-  const result = { ok: true, importedFrom: imported, ...(paste ? { paste: true } : {}),
+  const result = { ok: true, importedFrom: imported, ...(paste ? { paste: true } : {}), ...(unshown ? { unshown } : {}), ...(dropped ? { dropped } : {}),
                    notes: origin.notes, changes, known,
                    accepted, rejected, pending, brought, cameWithout,
                    applied: landed.applied, skipped: landed.skipped, draftAt: p.draftAt,

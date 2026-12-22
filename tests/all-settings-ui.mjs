@@ -14,6 +14,8 @@
  *   au4  the side list's All settings row, beside the section at 1280 and at the 900 px minimum, by click and by keyboard Enter
  *        brings the all-sections page back, scrolled to top, and marks "All settings" alone; no horizontal overflow in light or
  *        dark theme at 1280 px wide (MOVED: the crumb was pressed)
+ *   au5  the catalogs folder's row reads at an ordinary path length: its name and line are not squeezed, and the button stands
+ *        under the path, at 1280 and at 900 px
  *
  * Proved by making each claim fail on a scratch copy of the tree (ETIUDA_PLANTS=off skips).
  */
@@ -33,7 +35,7 @@ const HTML_FILE = path.join(ROOT, "ui", "index.html");
 const SCRATCH = path.join(ROOT, "scratch", "all-settings-ui");
 const ONLY = process.env.ALL_SETTINGS_UI_ONLY || "";
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const IDS = ["au1", "au2", "au3", "au4"];
+const IDS = ["au1", "au2", "au3", "au4", "au5"];
 let plantsCopy = null;
 
 const CHROME_PATHS = [
@@ -69,7 +71,7 @@ async function openSettingsPage(browser) {
         signIn: ["microsoft", "google"],
         signinDoor: true,
       }),
-      projects: async () => ({ root: "C:/studio", projects: [], sample: "" }),
+      projects: async () => ({ root: "C:\\Users\\joanna.kowalska\\Documents\\Etiuda Studio", projects: [], sample: "" }),
       teams: async () => ({ teams: [] }),
       licence: async () => ({ licence: { status: "active" }, works: true, by: "signin", provider: "microsoft", signIn: ["microsoft", "google"] }),
       aiSettings: async () => ({
@@ -279,7 +281,26 @@ async function runBrowserChecks(onlyId) {
       return true;
     };
 
-    const map = { au1: checkAu1, au2: checkAu2, au3: checkAu3, au4: checkAu4 };
+    const checkAu5 = async () => {
+      const seen = {};
+      for (const [w, h] of [[1280, 900], [900, 600]]) {
+        await page.setViewport({ width: w, height: h });
+        await page.click('.sx-nav a[data-act="sx-all"]');
+        await page.mouse.move(2, 2);
+        await settle(page);
+        seen[w] = await page.evaluate(() => {
+          const row = document.querySelector('#sxPage .sx-row[data-row="root"]');
+          const hint = row.querySelector(".t small"), path = row.querySelector(".sx-val"), btn = row.querySelector('[data-act="pick-root"]');
+          const p = path.getBoundingClientRect(), b = btn.getBoundingClientRect();
+          return { lines: Math.round(hint.getBoundingClientRect().height / parseFloat(getComputedStyle(hint).lineHeight)),
+            under: b.top >= p.bottom - 1, path: path.textContent };
+        });
+      }
+      await page.setViewport({ width: 1280, height: 900 });
+      return Object.values(seen).every((r) => r.lines === 1 && r.under && /Etiuda Studio$/.test(r.path)) || no("au5", JSON.stringify(seen));
+    };
+
+    const map = { au1: checkAu1, au2: checkAu2, au3: checkAu3, au4: checkAu4, au5: checkAu5 };
     if (onlyId) {
       return await map[onlyId]();
     }

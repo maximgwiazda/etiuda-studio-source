@@ -12,7 +12,7 @@
  *          (was: a tab each and Both at two, a tab each and no Both from three)
  *   twb2   the examples under a scenario's two forms and its comment action are the pinned editor's own
  *   twb3   the intent body at ONE language: no strip, no Both, Nominative, Instrumental and Comment action with their examples
- *   twb4   at TWO: English and Polski and no Both; the other language's pane hidden, no pane captioned, a Both asked for opens the first,
+ *   twb4   at TWO: English and Polish and no Both; the other language's pane hidden, no pane captioned, a Both asked for opens the first,
  *          the Polish case hint shown; Both, its side-by-side panes and its captions are gone from the page and the words
  *          (was: English, Polski and Both; Both laid the two side by side, each captioned)
  *   twb5   at THREE: a tab each and no Both, the third language with no example, and the toolbar's All opens the first
@@ -71,7 +71,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SELF = fileURLToPath(import.meta.url);
 const SCRATCH = path.join(ROOT, "scratch", "tag-window");
-const EXPECTED = 1 + 41 + 4 + 3 + 2 + 1 + 1 + 1 + 3 + 3 + 5 + 4 + 1 + 1 + 2 + 5 + 3 + 3 + 2 + 3 + 1 + 2 + 1 - 1 - 4 + 1;
+const EXPECTED = 1 + 41 + 4 + 3 + 2 + 1 + 1 + 1 + 3 + 3 + 5 + 4 + 1 + 1 + 2 + 5 + 3 + 3 + 2 + 3 + 1 + 2 + 1 - 1 - 4 + 1 - 3;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -216,13 +216,13 @@ async function main(argv) {
   const appSrc = uiCode(ROOT);
   /* Was: "twb4 at two languages the strip is English, Polski and Both; one pane at a time, and Both lays the two side
      by side, each captioned, the Polish case hints shown". */
-  check(J(tabsOf(p2.tabs)) === J(["en:English*", "pl:Polski"]) && J(panesOf(p2.body)) === J(["en+", "pl-"])
-        && J(tabsOf(p2pl.tabs)) === J(["en:English", "pl:Polski*"]) && J(panesOf(p2pl.body)) === J(["en-", "pl+"])
-        && J(tabsOf(p2both.tabs)) === J(["en:English*", "pl:Polski"]) && J(panesOf(p2both.body)) === J(["en+", "pl-"])
+  check(J(tabsOf(p2.tabs)) === J(["en:English*", "pl:Polish"]) && J(panesOf(p2.body)) === J(["en+", "pl-"])
+        && J(tabsOf(p2pl.tabs)) === J(["en:English", "pl:Polish*"]) && J(panesOf(p2pl.body)) === J(["en-", "pl+"])
+        && J(tabsOf(p2both.tabs)) === J(["en:English*", "pl:Polish"]) && J(panesOf(p2both.body)) === J(["en+", "pl-"])
         && ![p2, p2pl, p2both].some((p) => /Both|tw-panes both|tw-cap/.test(p.tabs + p.body))
         && !/\.tw-panes\.both|\.tw-cap\b/.test(pageCss) && !/^\s*"Both":/m.test(words) && !/T\("Both"\)/.test(appSrc)
         && f2pl.text[0] === "pytaniem o pływ" && f2pl.topic[1] === "np. rezerwacja miejsca" && f2pl.text[1] === "np. (pomoc z) rezerwacją miejsca",
-    "twb4 at two languages the strip is English and Polski and no Both, one pane at a time and none captioned, a Both asked for opens the"
+    "twb4 at two languages the strip is English and Polish and no Both, one pane at a time and none captioned, a Both asked for opens the"
     + " first, the Polish case hints shown, and Both, its side-by-side panes, its captions and its words are gone from the page: "
     + J([tabsOf(p2.tabs), panesOf(p2.body), panesOf(p2pl.body), panesOf(p2both.body), f2pl]));
 
@@ -233,7 +233,7 @@ async function main(argv) {
   const f3 = fieldsOf(p3.body, "tx");
   w3.P.S.tagWin.lang = "tx";
   const p3tx = w3.P.tagWinParts();
-  check(J(tabsOf(p3.tabs)) === J(["en:English*", "pl:Polski", "tx:Texan"]) && !/Both/.test(p3.tabs) && J(panesOf(p3.body)) === J(["en+", "pl-", "tx-"])
+  check(J(tabsOf(p3.tabs)) === J(["en:English*", "pl:Polish", "tx:TX"]) && !/Both/.test(p3.tabs) && J(panesOf(p3.body)) === J(["en+", "pl-", "tx-"])
         && J(panesOf(p3tx.body)) === J(["en-", "pl-", "tx+"]) && f3.text[0] === "changin" && f3.text[1] === "" && f3.topic[1] === "" && f3.action[1] === ""
         && !/class="tw-panes both"/.test(p3.body),
     "twb5 at three languages there is a tab each and no Both, the toolbar's All opens the first, and the third language shows no example: "
@@ -501,12 +501,10 @@ async function main(argv) {
   await wr.press("tag-new");
   wr.type(null, "#tw-text-pl", "pl", "text", "stawkami w doku");
   await wr.press("tw-create");
-  /* MOVED (the field hints): the refusal for an empty required field is the bubble under it, in place of the grey line above the foot, its
-     first letter capital. */
-  const said2 = unesc((/<div class="bub mg-bub"[^>]*><span class="bub-tip"><\/span><p>([^<]*)<\/p>/.exec(wr.h.node("#edw-intent").innerHTML) || [])[1] || "");
-  /* MOVED (the language named): was "in en", the code; now the word the tab shows. */
-  check(said2 === "A scenario needs its nominative or its instrumental in English, the catalog's primary language" && said2 !== said && Buffer.compare(bytesR2, wr.bytes()) === 0 && wr.P.S.tagWin && wr.P.S.tagWin.staged.text.pl === "stawkami w doku",
-    "twb12c neither form in the primary language, whatever the other language holds, is refused in the module's sentence and kept: " + J(said2));
+  /* the refusal for an empty required field is the red line under it, in the designer's sentence */
+  const said2 = unesc((/<div class="edp-missing" role="alert" id="twMiss">([^<]*)<\/div>/.exec(wr.h.node("#edw-intent").innerHTML) || [])[1] || "");
+  check(said2 === "Fill in the nominative or the instrumental." && said2 !== said && Buffer.compare(bytesR2, wr.bytes()) === 0 && wr.P.S.tagWin && wr.P.S.tagWin.staged.text.pl === "stawkami w doku",
+    "twb12c neither form in the primary language, whatever the other language holds, is refused and kept: " + J(said2));
 
   /* ---- twb13: Delete refuses where cards use the tag ------------------------------------------------- */
   const wd = await world(2, "Deleting");
@@ -517,7 +515,7 @@ async function main(argv) {
   const useBox = (html) => (/<div class="edp-use" data-err>[\s\S]*?<\/div><\/div>/.exec(html) || [""])[0];
   const jumps = rowsOf(useBox(useHtml)).map((m) => m[0]), titles = rowsOf(useBox(useHtml)).map((m) => m[2]);
   const sentence = unesc((/<div class="edp-use" data-err><p>([^<]*)<\/p>/.exec(useHtml) || [])[1] || "");
-  check(Buffer.compare(bytesD, wd.bytes()) === 0 && J(jumps) === J([wd.ca]) && J(titles) === J(["Berths"]) && /Moorings is on[\s\u00a0]1[\s\u00a0]reply\./.test(sentence)
+  check(Buffer.compare(bytesD, wd.bytes()) === 0 && J(jumps) === J([wd.ca]) && J(titles) === J(["Berths"]) && /^The category “Moorings” holds[\s\u00a0]1[\s\u00a0]reply\. Move or delete them first\.$/.test(sentence)
         && wd.P.S.tagWin && wd.P.S.tagWin.id === wd.shelf,
     "twb13a a category with a card in it is not deleted, the file is byte for byte as it was, and the window names the card, a press opening it, under the module's sentence: "
     + J([sentence, jumps, titles]));
@@ -531,16 +529,18 @@ async function main(argv) {
   wd.win(wd.shelf);
   await wd.press("tw-del");
   const catUse = wd.P.tagWinParts().body;
-  check(Buffer.compare(bytesD, wd.bytes()) === 0 && /Move or delete replies in this category first/.test(unesc((/<div class="edp-use" data-err><p>([^<]*)<\/p>/.exec(catUse) || [])[1] || ""))
+  check(Buffer.compare(bytesD, wd.bytes()) === 0 && /^The category “[^”]+” holds[\s\u00a0]1[\s\u00a0]reply\. Move or delete them first\.$/.test(unesc((/<div class="edp-use" data-err><p>([^<]*)<\/p>/.exec(catUse) || [])[1] || ""))
         && rowsOf(useBox(catUse)).length === 1,
-    "twb13b a category with a card in it is refused the same way, in the engine's own sentence, with the card and its Jump in the refusal's list"
+    "twb13b a category with a card in it is refused the same way, saying what it holds, with the card and its Jump in the refusal's list"
     + " first section");
   wd.win(wd.r3);
   await wd.press("tw-del");
   wd.win(wd.empty);
+  const emptyName = ((wd.tag(wd.empty) || {}).label || {}).en;
   await wd.press("tw-del");
-  check(!wd.tag(wd.r3) && !wd.tag(wd.empty) && !!wd.tag(wd.r1) && wd.P.S.tagWin === null && !wd.P.S.open.draft.tags.some((t) => t.id === wd.r3 || t.id === wd.empty),
-    "twb13c an intent no card answers and an empty category are deleted on the press, the window ends and the page's tags follow the file");
+  const said13 = String((wd.P.S.undo || {}).said || "");
+  check(!!emptyName && said13 === "Deleted the category “" + emptyName + "”." && !wd.tag(wd.r3) && !wd.tag(wd.empty) && !!wd.tag(wd.r1) && wd.P.S.tagWin === null && !wd.P.S.open.draft.tags.some((t) => t.id === wd.r3 || t.id === wd.empty),
+    "twb13c an intent no card answers and an empty category are deleted on the press, the window ends and the page's tags follow the file; a category deleted alone is named: " + J([emptyName, said13]));
 
   /* ---- twb14: Done and Cancel ------------------------------------------------------------------------- */
   const wf = await world(2, "Done");
@@ -611,15 +611,15 @@ async function main(argv) {
   const wq = await world(2, "Required");
   wq.P.S.section = "intents";
   await wq.press("tag-new");
-  wq.h.node("#tw-text-en").focus = () => asked18.push("en clause");
+  wq.h.node("#tw-topic-en").focus = () => asked18.push("en nominative");
   wq.type(null, "#tw-text-pl", "pl", "text", "zmianą trasy");
   await wq.press("tw-tab", { "data-v": "pl" });
   const was18 = sha(wq.bytes()), lang18a = wq.P.S.tagWin.lang;
   await wq.press("tw-create");
   const html18 = wq.h.node("#edw-intent").innerHTML, marked18 = html18.match(/aria-invalid="true"/g) || [];
-  check(lang18a === "pl" && wq.P.S.tagWin.lang === "en" && J(tabsOf(html18)) === J(["en:English*", "pl:Polski"])
-        && /<input class="field" id="tw-text-en" data-tw="text" data-l="en"[^>]*aria-invalid="true"/.test(html18) && marked18.length === 1
-        && /^A scenario needs its nominative or its instrumental/.test(wq.P.__get("tagWinSaid")(wq.P.S.tagWin)) && !wq.P.S.err && sha(wq.bytes()) === was18 && asked18.length === 1,
+  check(lang18a === "pl" && wq.P.S.tagWin.lang === "en" && J(tabsOf(html18)) === J(["en:English*", "pl:Polish"])
+        && /<input class="field" id="tw-topic-en" data-tw="topic" data-l="en"[^>]*aria-invalid="true"/.test(html18) && marked18.length === 1
+        && /^Fill in the nominative or the instrumental\.$/.test(wq.P.__get("tagWinSaid")(wq.P.S.tagWin)) && !wq.P.S.err && sha(wq.bytes()) === was18 && asked18.length === 1,
     "twb18a Create with the primary clause empty and the other language's typed opens the primary tab, marks that field and no other, holds"
     + " the caret there, and leaves the file as it was: " + J({ from: lang18a, now: wq.P.S.tagWin.lang, marked: marked18.length, focus: asked18 }));
   wq.type(null, "#tw-text-en", "en", "text", "changing your route");
@@ -633,9 +633,9 @@ async function main(argv) {
   wrq.type(null, "#tw-text-en", "en", "text", "");
   await wrq.press("tw-save");
   const html18c = wrq.h.node("#edw-intent").innerHTML;
-  check(!!wrq.P.S.tagWin && wrq.P.S.tagWin.lang === "en" && /<input class="field" id="tw-text-en" data-tw="text" data-l="en"[^>]*aria-invalid="true"/.test(html18c)
-        && /^A scenario needs its nominative or its instrumental/.test(wrq.P.__get("tagWinSaid")(wrq.P.S.tagWin)) && !wrq.P.S.err && sha(wrq.bytes()) === was18c,
-    "twb18c Save on a saved intent whose primary clause was emptied keeps the window, marks the field and says the shell's sentence, the file unchanged: "
+  check(!!wrq.P.S.tagWin && wrq.P.S.tagWin.lang === "en" && /<input class="field" id="tw-topic-en" data-tw="topic" data-l="en"[^>]*aria-invalid="true"/.test(html18c)
+        && /^Fill in the nominative or the instrumental\.$/.test(wrq.P.__get("tagWinSaid")(wrq.P.S.tagWin)) && !wrq.P.S.err && sha(wrq.bytes()) === was18c,
+    "twb18c Save on a saved intent whose primary clause was emptied keeps the window, marks the field and says what is wanted, the file unchanged: "
     + J({ win: !!wrq.P.S.tagWin, lang: wrq.P.S.tagWin && wrq.P.S.tagWin.lang, marked: /aria-invalid="true"/.test(html18c), said: wrq.P.__get("tagWinSaid")(wrq.P.S.tagWin), same: sha(wrq.bytes()) === was18c }));
   const wkq = await world(2, "Required shelf");
   wkq.P.S.section = "cards";
@@ -667,7 +667,7 @@ async function main(argv) {
   await wtw.press("tw-open", { "data-id": wtw.r2 });
   const hand = wtw.P.__get("edHand"), eds21 = () => wtw.P.__get("edsHere")();
   const asked21 = [];
-  wtw.h.node("#tw-text-en").focus = () => asked21.push("first window's clause");
+  wtw.h.node("#tw-topic-en").focus = () => asked21.push("first window's nominative");
   hand("intent");
   wtw.type(null, "#tw-text-en", "en", "text", "");
   const save21 = wtw.press("tw-save");               /* the first window's Save, its answer still on the way */
@@ -675,7 +675,7 @@ async function main(argv) {
   wtw.type(null, "#tw-text-en-w2", "en", "text", "asking about the tide, today");
   await save21; await sleep(30);
   const first21 = wtw.h.node("#edw-intent").innerHTML, second21 = wtw.h.node("#edw-intent-2").innerHTML;
-  check(asked21.length === 0 && /id="tw-text-en" data-tw="text" data-l="en"[^>]*aria-invalid="true"/.test(first21) && !/aria-invalid/.test(second21)
+  check(asked21.length === 0 && /id="tw-topic-en" data-tw="topic" data-l="en"[^>]*aria-invalid="true"/.test(first21) && !/aria-invalid/.test(second21)
         && eds21().st.active.key === "intent-2",
     "twb21 the refusal of the first window's emptied clause, its Save answered while the person types in the second (moved: sent by that"
     + " typing), marks the first window and leaves the caret in the"
@@ -694,44 +694,40 @@ async function main(argv) {
   check(marked23 && cleared23,
     "twb23 a name filled through the table's own rename ends the mark in the window of that entry: " + J({ marked23, cleared23 }));
 
-  /* ---- twb24: the empty required field's bubble --------------------------------------------------------------------------- */
-  const wbb = await world(2, "Required bubble");
+  /* ---- twb24: the empty required field's line ----------------------------------------------------------------------------- */
+  const wbb = await world(2, "Required line");
   wbb.P.S.section = "intents";
   await wbb.press("tag-new");
-  const edge24 = wbb.h.node("#tw-text-en");
+  const edge24 = wbb.h.node("#tw-topic-en");
   edge24.attrs["aria-invalid"] = "true"; edge24.attrs["aria-describedby"] = "twMiss";
   const gone24 = [];
-  wbb.h.node("#twMiss").remove = () => gone24.push("bubble");
+  wbb.h.node("#twMiss").remove = () => gone24.push("line");
   await wbb.press("tw-create");
   const html24 = wbb.h.node("#edw-intent").innerHTML, said24 = unesc(wbb.P.__get("tagWinSaid")(wbb.P.S.tagWin));
-  /* MOVED (the language named): twb24a read "in en", the code; it reads the word the tab shows. */
-  const bub24 = (/<div class="bub mg-bub" data-side="below" id="twMiss"><span class="bub-tip"><\/span><p>([^<]*)<\/p><\/div>/.exec(html24) || [])[1];
-  const field24 = (/<input class="field" id="tw-text-en"[^>]*>/.exec(html24) || [""])[0];
-  check(!!bub24 && unesc(bub24) === said24 && /^A scenario needs its nominative or its instrumental in English,/.test(said24) && /aria-describedby="twMiss"/.test(field24)
-        && html24.indexOf(field24) < html24.indexOf('id="twMiss"') && html24.indexOf('id="twMiss"') < html24.indexOf('for="tw-action-en"'),
-    "twb24a an empty required field carries, under it and before the next field, a bubble with the shell's own sentence, its first letter capital, and the field is described by it: "
-    + J({ bub24, said24, field24 }));
-  const bubOnly24 = (/<div class="bub mg-bub"[\s\S]*?<\/div>/.exec(html24) || [""])[0];
-  check(bubOnly24 !== "" && !/<button/.test(bubOnly24) && !/tabindex/.test(bubOnly24) && !/data-err/.test(html24),
-    "twb24b the bubble has no button and takes no tab stop, and the grey refusal line above the foot is not drawn beside it: "
-    + J({ grey: /data-err/.test(html24) }));
+  const lineOf = (h) => (/<div class="edp-missing" role="alert" id="twMiss">([^<]*)<\/div>/.exec(h) || [])[1];
+  const line24 = lineOf(html24), field24 = (/<input class="field" id="tw-topic-en"[^>]*>/.exec(html24) || [""])[0];
+  check(!!line24 && unesc(line24) === said24 && said24 === "Fill in the nominative or the instrumental." && /aria-describedby="twMiss"/.test(field24)
+        && html24.indexOf(field24) < html24.indexOf('id="twMiss"') && html24.indexOf('id="twMiss"') < html24.indexOf('for="tw-text-en"'),
+    "twb24a an empty scenario carries, under its nominative and before the next field, a line saying what to fill in, and the field is described by it: "
+    + J({ line24, said24, field24 }));
+  check(!/mg-bub/.test(html24) && !/data-err/.test(html24),
+    "twb24b no bubble and no grey refusal line above the foot is drawn beside it: " + J({ grey: /data-err/.test(html24) }));
   wbb.type(null, "#tw-text-en", "en", "text", "c");
   check(!wbb.P.S.tagWin.miss && !("aria-invalid" in edge24.attrs) && !("aria-describedby" in edge24.attrs) && gone24.length === 1,
-    "twb24c the first key in the field takes the edge, the description and the bubble away at once, without a redraw, the caret where it is: "
+    "twb24c the first key in either field takes the edge, the description and the line away at once, without a redraw, the caret where it is: "
     + J({ miss: wbb.P.S.tagWin.miss, attrs: edge24.attrs, gone: gone24 }));
   wbb.P.tagWinPaint();
-  check(!/mg-bub|aria-describedby|aria-invalid/.test(wbb.h.node("#edw-intent").innerHTML),
-    "twb24d a window drawn after the first key has no bubble, no description and no mark");
+  check(!/edp-missing|aria-describedby|aria-invalid/.test(wbb.h.node("#edw-intent").innerHTML),
+    "twb24d a window drawn after the first key has no line, no description and no mark");
   check(wbb.P.S.err === null && !/data-err/.test(wbb.h.node("#edw-intent").innerHTML),
-    "twb24f the refusal the bubble said is answered by the first key: it is not kept to come back as the grey line above the foot at the next draw: " + J(wbb.P.S.err));
-  const wbc = await world(2, "Required category bubble");
+    "twb24f the refusal the line said is answered by the first key: it is not kept to come back as the grey line above the foot at the next draw: " + J(wbb.P.S.err));
+  const wbc = await world(2, "Required category line");
   wbc.P.S.section = "cards";
   await wbc.press("tag-new");
   await wbc.press("tw-create");
   const html24e = wbc.h.node("#edw-category").innerHTML;
-  check(/<input class="field" id="tw-name-en"[^>]*aria-describedby="twMiss"/.test(html24e) && /id="twMiss"><span class="bub-tip"><\/span><p>A category needs a name/.test(html24e) && !/data-err/.test(html24e),
-    "twb24e a category's empty name has the same bubble under its Name field, with the shell's sentence for a category: "
-    + J(/id="twMiss"><span class="bub-tip"><\/span><p>([^<]*)/.exec(html24e)));
+  check(/<input class="field" id="tw-name-en"[^>]*aria-describedby="twMiss"/.test(html24e) && /^A category needs a name/.test(lineOf(html24e) || "") && !/data-err/.test(html24e),
+    "twb24e a category's empty name has the same line under its Name field, with the shell's sentence for a category: " + J(lineOf(html24e)));
 
   /* ---- twb25: what the eye sees of the required field and of the margin's mark ---------------------------------------------------- */
   /* The sheet's values: the margin's wave and tint are Studio's violet in both themes (#7c4ddb light, #a78bfa dark), and an empty
@@ -748,14 +744,9 @@ async function main(argv) {
     "twb25a the margin's wave and tint are Studio's violet in both themes, each at 4.5:1 or more against the field: "
     + J({ waveL, waveD, light: ratio("#" + (waveL[1] || "000000"), fieldL || "#ffffff").toFixed(2), dark: ratio("#" + (waveD[1] || "000000"), fieldD || "#23262c").toFixed(2) }));
   const edgeRule = (/^input\.field\[aria-invalid=true\],[^{]*\{([^}]*)\}/m.exec(pageCss) || [])[1] || "";
-  const bubRule = (/^\.tw-f \.mg-bub\{([^}]*)\}/m.exec(pageCss) || [])[1] || "";
   check(/box-shadow:inset 0 0 0 1\.5px var\(--mark\),inset 0 -2px 0 0 var\(--mark\)/.test(edgeRule) && /background:color-mix\(in srgb,var\(--mark\) 6%,var\(--field\)\)/.test(edgeRule)
-        && /^input\.field\[aria-invalid=true\],input\.field\[aria-invalid=true\]:focus,input\.field\[aria-invalid=true\]:focus-visible\{/m.test(pageCss)
-        && /padding:10px 13px/.test(bubRule) && /position:absolute/.test(bubRule) && /margin:0/.test(bubRule)
-        && /^\.tw-f \.mg-bub:not\(\[data-side=right\]\):not\(\[data-side=left\]\)>\.bub-tip,[^{]*\{left:22px\}/m.test(pageCss),
-    "twb25b an empty required field has a full violet edge and a faint violet ground, kept in focus, and its bubble floats (no margin, placed by"
-    + " tests/bubbles-float.mjs's measure), padded 10px 13px, its tip 22px from its left until placed (MOVED; was: in the flow, a margin of 10px"
-    + " 0 2px): " + J({ edgeRule, bubRule }));
+        && /^input\.field\[aria-invalid=true\],input\.field\[aria-invalid=true\]:focus,input\.field\[aria-invalid=true\]:focus-visible\{/m.test(pageCss),
+    "twb25b an empty required field has a full violet edge and a faint violet ground, kept in focus: " + J({ edgeRule }));
 
   /* ---- twb26: a refusal names the language in the interface's language ---------------------------------------------------------- */
   /* Three primaries (en, pl, and tx, a code nothing has a name for), two pages (English and Polish), and the card's title refusal beside
@@ -791,9 +782,9 @@ async function main(argv) {
     "twb26 a refusal for an empty primary (an intent's clause, a category's name, a card's title) names the language in the interface's language,"
     + " the code's capitals only where nothing names it, and never the code: " + J({ bad: rows26.filter((x) => !x.ok), cli: cli26.filter((x) => !x.ok) }));
 
-  /* ---- twb27: the refusal is its own window's, on any tab, and never beside the bubble ------------------------------------------------ */
-  /* An intent window refused for its empty clause, a category window beside it: the category window says nothing of it; the intent window's
-     refusal is the bubble on its primary tab and a line above the foot on the other, never both, and the page holds none of it. */
+  /* ---- twb27: the refusal is its own window's, on either tab --------------------------------------------------------------------- */
+  /* A scenario window refused for its empty names, a category window beside it: the category window says nothing of it; the scenario's line
+     stands under its field whichever tab shows, and the page holds none of it. */
   const wp = await world(2, "Required scope");
   wp.P.S.section = "intents";
   await wp.press("tag-new");
@@ -810,29 +801,26 @@ async function main(argv) {
   const plP = wp.h.node("#edw-intent").innerHTML;
   await wp.press("tw-tab", { "data-v": "en" });
   const enP = wp.h.node("#edw-intent").innerHTML;
-  /* The refusal is kept as the shell gave it, so a switch of the screen's language says it in the other. */
+  /* The sentence is said in the screen's language at each draw. */
   const said27 = () => { try { return wp.P.__get("tagWinSaid")(wp.P.S.tagWin); } catch (e) { return "absent"; } };
   const en27 = said27();
   wp.h.sandbox.STUDIO_T.set("pl"); const pl27 = said27(); wp.h.sandbox.STUDIO_T.set("en");
-  const lineP = (h) => (/<span data-err role="alert">([^<]*)<\/span>/.exec(h) || [])[1];
-  check(errP === null && /id="twMiss"/.test(intentP) && !/data-err/.test(intentP)
-        && !/data-err|A scenario needs/.test(catP)
-        && /^A scenario needs its nominative or its instrumental in English,/.test(unesc(lineP(plP) || "")) && (plP.match(/data-err/g) || []).length === 1
-        && /id="twMiss"/.test(enP) && !/data-err/.test(enP) && /^A scenario needs its nominative or its instrumental in English/.test(en27) && /^Sytuacja musi mieć mianownik albo narzędnik w\u00a0głównym języku katalogu \(angielski\)/.test(pl27),
-    "twb27 an empty required field's refusal belongs to its window: the page holds none, the category window beside it shows none, the intent window shows the bubble on its"
-    + " primary tab and one line above the foot on the other, and never both: " + J({ errP, cat: /data-err|A scenario needs/.test(catP), line: lineP(plP), enLine: lineP(enP) }));
+  check(errP === null && [intentP, plP, enP].every((h) => /id="twMiss"/.test(h) && !/data-err/.test(h)) && !/data-err|twMiss|Fill in/.test(catP)
+        && en27 === "Fill in the nominative or the instrumental." && pl27 === "Należy wypełnić mianownik albo narzędnik.",
+    "twb27 an empty scenario's refusal belongs to its window: the page holds none, the category window beside it shows none, and the line stands"
+    + " under its field on either tab, in the screen's language: " + J({ errP, cat: /data-err|twMiss/.test(catP), en27, pl27 }));
 
   /* ---- twb28: said once ------------------------------------------------------------------------------------------------------------ */
   /* The window not in hand has nobody at its field, so its refusal is said; the window in hand reads it with the field's description, so the
      page's live line does not say it too. */
   const said28 = () => unesc(String(wtw.h.node("#said").textContent || ""));
-  check(/^A scenario needs its nominative or its instrumental in English/.test(said28()) && wtw.P.S.err === null && !/data-err/.test(wtw.h.node("#edw-intent-2").innerHTML),
+  check(said28() === "Fill in the nominative or the instrumental." && wtw.P.S.err === null && !/data-err/.test(wtw.h.node("#edw-intent-2").innerHTML),
     "twb28a the refusal of a window that is not in hand is said once and is not the page's: it is not left in the other window: " + J({ said: said28(), err: wtw.P.S.err }));
   wrq.h.node("#said").textContent = "";
   wrq.type(null, "#tw-text-en", "en", "text", "");
   await wrq.press("tw-save");
   await sleep(10);
-  check(wrq.P.S.err === null && !/A scenario needs/.test(String(wrq.h.node("#said").textContent)) && /aria-describedby="twMiss"/.test(wrq.h.node("#edw-intent").innerHTML),
+  check(wrq.P.S.err === null && !/Fill in the/.test(String(wrq.h.node("#said").textContent)) && /aria-describedby="twMiss"/.test(wrq.h.node("#edw-intent").innerHTML),
     "twb28b a saved window's refusal, read with its field's description as the caret lands, is not said again by the page's live line: " + J({ err: wrq.P.S.err, said: wrq.h.node("#said").textContent }));
 
   /* ---- twb30: the note under a scenario's two forms while one of them is empty --------------------------------- */
@@ -906,7 +894,7 @@ async function main(argv) {
     root: ROOT, self: SELF, label: "tag-window", onlyVar: "TAG_WINDOW_ONLY", check, skip,
     plants: [
       { mark: "twb-both", leg: "twb1", rel: "ui/app.js",
-        line: '    return { tabs: list.map((c) => ({ v: c, word: winLangWord(c) })).concat(list.length === 2 ? [{ v: "both", word: "Both" }] : []), shown: [at], on: at };' },
+        line: '    return { tabs: list.map((c) => ({ v: c, word: langName(c) })).concat(list.length === 2 ? [{ v: "both", word: "Both" }] : []), shown: [at], on: at };' },
       { mark: "twb-stage", leg: "twb10a", rel: "ui/app.js", line: "    else void 0;" },
       { mark: "tw-note-waits", leg: "twb30", rel: "ui/app.js", line: "    return note;" },
       { mark: "twb-create-rest", leg: "twb11a", rel: "ui/app.js", line: "      const r2 = { tag: r.tag, tags: r.tags, looks: r.looks, counts: r.counts, lint: r.lint, awaiting: r.awaiting };" },
@@ -922,18 +910,15 @@ async function main(argv) {
       { mark: "rq-front", leg: "twb21", rel: "ui/app.js", line: "    const front = true;" },
       { mark: "rq-filled", leg: "twb23", rel: "ui/app.js", line: "    void 0;" },
       { mark: "rq-said", leg: "twb24a", rel: "ui/app.js", line: '      + ""' },
-      { mark: "rq-bubble", leg: "twb24a", rel: "ui/app.js", line: '      + ""' },
-      { mark: "rq-line", leg: "twb27", rel: "ui/app.js", line: "    const missLine = \"\";" },
+      { mark: "rq-line", leg: "twb24a", rel: "ui/app.js", line: '      + ""' },
       { mark: "rq-gone", leg: "twb24c", rel: "ui/app.js", line: "    void 0;" },
       { mark: "rq-err", leg: "twb24f", rel: "ui/app.js", line: "      S.err = errOf(r);" },
       { mark: "rq-err-save", leg: "twb28b", rel: "ui/app.js", line: "      S.err = errOf(r);" },
       { mark: "mg-violet-l", leg: "twb25a", rel: "ui/index.html", line: ":root{--mg-wave:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='4' viewBox='0 0 6 4'%3E%3Cpath d='M0 3 Q1.5 0.6 3 3 T6 3' fill='none' stroke='%232563eb' stroke-width='1.3'/%3E%3C/svg%3E\");--mg-tint:rgba(37,99,235,.10)}" },
       { mark: "mg-violet-d", leg: "twb25a", rel: "ui/index.html", line: ":root[data-theme=dark]{--mg-wave:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='4' viewBox='0 0 6 4'%3E%3Cpath d='M0 3 Q1.5 0.6 3 3 T6 3' fill='none' stroke='%236b9bff' stroke-width='1.3'/%3E%3C/svg%3E\");--mg-tint:rgba(107,155,255,.16)}" },
       { mark: "ec-edge", leg: "twb25b", rel: "ui/index.html", line: ".ec-none{}" },
-      { mark: "ec-tip", leg: "twb25b", rel: "ui/index.html", line: ".ec-none-tip{}" },
       { mark: "said-lang", leg: "twb26", rel: "ui/app.js", line: "        : (v && typeof v === \"object\" && typeof v.lang === \"string\") ? v.lang" },
       { mark: "lang-said-name", leg: "twb26", rel: "src/studio.mjs", line: "  return langNamed(code, code);" },
-      { mark: "ec-bubble", leg: "twb25b", rel: "ui/index.html", line: ".tw-f .mg-bub{position:relative;margin:0;padding:12px 14px;max-width:100%}" },
     ],
   });
 

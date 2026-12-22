@@ -20,6 +20,7 @@
  *          tm the Team page's members, tw its waiting invitations, pq the Proposals table
  *          rv Review (which keeps its own keys for the arrows), ch the publish window's list of changes
  *   sw a switch offered by a list is a checkable menu item (role menuitemcheckbox, aria-checked), and nothing else is
+ *   im on Import, Enter straight after a file is chosen sends, as its button says, and Tab still reaches "Another file…"
  *
  * LEFT AS THEY WERE, by the owner's word on lists: the read-only tables (Statistics, Audit, the diffs, Find results, the bulk and import
  * tables), the editors' sub-lists (next replies, finders, their own Alt keys) and the rows of Settings. They offer no act on a row.
@@ -659,6 +660,37 @@ try {
       } finally { TEAM = false; PROPOSALS = false; THEME = "light"; }
     }
     check("shots", fs.readdirSync(SHOTS).length >= 6, "the shots written", fs.readdirSync(SHOTS));
+  });
+
+  /* ---- Import: the hand does not stay on the button that asked for the file ---- */
+  await leg("im", async () => {
+    const csv = path.join(SCRATCH, "offered.csv");
+    fs.writeFileSync(csv, "Title,Category,Text\nParking,Visitors,Parking is free for two hours.\nSeats,Visitors,Seats can be chosen.\n");
+    handlers.importPick = async () => ({ file: csv });
+    handlers.importRead = (file, ch, into) => wire(S.importRead(root, file, ch, into));
+    handlers.importSend = async () => ({ error: "Held by the leg: nothing is sent." });
+    const page = await boot(browser, { dir, name: "Quayside" });
+    await act(page, "import");
+    const f = {};
+    for (const [name, sel] of [["door", '#main .im-door [data-act="im-pick"]'], ["again", '#main .im-again [data-act="im-pick"]']]) {
+      await mouse(page, sel);
+      await page.waitForSelector("#main .im-again", { timeout: 8000 });
+      await sleep(400);
+      const before = CALLS.length;
+      await page.keyboard.press("Enter");
+      await sleep(500);
+      const sent = CALLS.slice(before).map((c) => c[0]).filter((k) => k === "importPick" || k === "importSend");
+      f[name] = sent.join() === "importSend";
+      f[name + "Sent"] = sent.join();
+    }
+    let reached = false;
+    for (let i = 0; i < 40 && !reached; i++) {
+      await page.keyboard.press("Tab");
+      reached = await page.evaluate(() => !!document.activeElement && !!document.activeElement.closest(".im-again"));
+    }
+    f.reached = reached;
+    check("im", f.door && f.again && f.reached, "Enter straight after a file is chosen sends, and Tab still reaches Another file", f);
+    await page.close();
   });
 
   /* ---- a switch in a list is a checkable item, and nothing else is ---- */

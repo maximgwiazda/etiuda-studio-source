@@ -563,23 +563,18 @@ async function main(argv) {
     file: nowAt(screenDir, "desk-four.ec"), rules: [], write: false });
   /* The two accepted changes are no longer changes at all - the working copy now says what the
      proposal says - and the rejected one is still a difference and is not offered again. */
-  /* THE SAME-ID PATH, UNCHANGED, WHICH IS THE CONTROL BOARD 539 ASKS FOR. Two of this file's
-     three changes are in the working copy now and are no longer differences; the third was
-     rejected and is not offered again. The two rows it DOES have are the cards the import
-     brought in, which this export predates - and they are REMOVALS, which is exactly what a
-     proposal carrying this catalog's own id may still offer and a file from another catalog
-     may not. */
+  /* THE SAME-ID PATH. Two of this file's three changes are in the working copy now and are no longer differences; the third was
+     rejected and is not offered again. The cards the import brought in since, which this export predates, are not offered for
+     removal: this catalog has no revision to show what the file was made from. */
   const decidedKeys = ACCEPT.concat(REJECT);
   const oldRows = again.changes.filter(c => decidedKeys.indexOf(c.key) >= 0);
   const freshRows = again.changes.filter(c => decidedKeys.indexOf(c.key) < 0);
   check(oldRows.length === 1 && again.known.length === 1
     && !again.pending.some(c => decidedKeys.indexOf(c.key) >= 0)
-    && freshRows.length === 2 && freshRows.every(c => c.op === "remove"),
+    && freshRows.length === 0,
     "4g reopening the same file offers none of its own changes again - " + oldRows.length
-    + " left of the three, " + again.known.length + " decided before, 0 of them waiting - and"
-    + " the " + freshRows.length + " rows it now has are REMOVALS of the cards the import"
-    + " brought in, which a proposal carrying this catalog's own id may still offer and one"
-    + " from another catalog may not");
+    + " left of the three, " + again.known.length + " decided before, 0 of them waiting - and "
+    + freshRows.length + " other rows: the cards the import brought in are not offered for removal");
 
   /* ---- 6. A FILE WITH NOTHING LEFT TO DECIDE STILL SAYS HOW BIG IT IS --------------------
    *
@@ -665,11 +660,11 @@ async function main(argv) {
     && fieldRow.becomes !== fieldRow.was,
     "7b a field of a card keeps the diff's own window on the difference: "
     + JSON.stringify(fieldRow && fieldRow.becomes.slice(-40)));
-  check(!!listRow && listRow.becomes.indexOf("[") === 0
-    && listRow.becomes.indexOf(intents[1]) >= 0 && listRow.was.indexOf("[") === 0,
-    "7c AND THE CONTROL: a field whose value really is a document still shows the document,"
-    + " because there is nothing else it could show - " + JSON.stringify(listRow && listRow.was)
-    + " -> " + JSON.stringify(listRow && listRow.becomes));
+  check(!!listRow && [listRow.was, listRow.becomes].every((s) => !!s && s.indexOf("[") < 0 && intents.every((id) => s.indexOf(id) < 0))
+    && listRow.becomes.indexOf(listRow.was + ", ") === 0
+    && JSON.stringify(listRow.from) === JSON.stringify([intents[0]]) && JSON.stringify(listRow.to) === JSON.stringify([intents[0], intents[1]]),
+    "7c AND A LIST IS SAID BY ITS NAMES: the two sides name the scenarios, never their ids or the document, and the ids stand beside them for the write - "
+    + JSON.stringify(listRow && listRow.was) + " -> " + JSON.stringify(listRow && listRow.becomes));
   /* A ROW IS ACCEPTED WHOLE, SO IT IS SHOWN WHOLE (polish 03, item 1): the changed field's two
      sides are the two bodies, and the card arriving carries its other language beside it. */
   const takenHead = sayHead.cards.find(c => c.id === TAKEN).body.en;

@@ -227,12 +227,87 @@ async function bringsItsCategory() {
     "20j a No category made for one reply goes with its Undo");
 }
 
+/* ---- 21. A REPLY THE FILE'S BASE NEVER HELD IS NOT ONE IT REMOVES ----
+   With no revision to compare with, nothing shows which copy a file was made from, and a reply it lacks may be one added here since:
+   it is not offered for removal. With the revision it was made from, what that held and the file dropped still is. */
+async function removesOnlyWhatItHeld() {
+  const Studio = await import("../src/studio.mjs");
+  const F = await Engine.format();
+  const home = path.join(SCRATCH, "removals");
+  const root = path.join(home, "projects"), share = path.join(home, "share");
+  fs.mkdirSync(root, { recursive: true }); fs.mkdirSync(share, { recursive: true });
+  const csv = path.join(home, "harbour.csv");
+  fs.writeFileSync(csv, "Category,Title,Reply\nHarbour,Berth,The berth is yours.\nHarbour,Tide,The tide turns at noon.\n", "utf8");
+
+  /* A catalog of three replies, and a file of it as it stood: one reply reworded, one left out. */
+  async function world(name, publish) {
+    const dir = (await Studio.newProject(root, name, [{ code: "en", name: "English" }])).dir;
+    const shelf = (await Studio.addTag(dir, "shelf", { en: "General" })).tag.id;
+    const card = async (title, text) => (await Studio.addCard(dir, shelf, title, text)).card.id;
+    const reworded = await card("Alpha", "The alpha answer, in full.");
+    const left = await card("Bravo", "The bravo answer, in full.");
+    await card("Charlie", "The charlie answer, in full.");
+    const from = publish ? readJson((await publishAt(Studio, dir, share, { notes: "one" })).ec) : readJson(path.join(dir, DRAFT_FILE));
+    const doc = JSON.parse(JSON.stringify(from));
+    cardOf(doc, reworded).body.en = "The alpha answer, as the desk words it.";
+    doc.cards = doc.cards.filter((c) => c.id !== left);
+    doc.modified = true; delete doc.hash; delete doc.sig; doc.hash = F.contentHash(doc);
+    const file = path.join(dir, "inbox", "desk.ec");
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify(doc, null, 1) + "\n", "utf8");
+    const look = () => reviewProposal({ project: dir, file, rules: [], write: false });
+    /* since the file was made: a reply written here, and two imported and accepted */
+    const written = (await Studio.addCard(dir, shelf, "Delta", "The delta answer, in full.")).card.id;
+    const sent = await Studio.importLand(root, csv, {}, dir);
+    const imported = await reviewProposal({ project: dir, file: sent.file, rules: [], write: false });
+    const took = await Studio.decideProposal(dir, sent.file, Object.fromEntries(imported.changes.map((c) => [c.key, "accept"])), "harbour.csv");
+    const added = (readJson(path.join(dir, DRAFT_FILE)).cards || []).map((c) => c.id).filter((id) => !from.cards.some((c) => c.id === id));
+    /* a note on a reply and the catalog's quick facts, both written here since */
+    await Studio.saveCard(dir, reworded, { note: { en: "Read before sending." } });
+    const at = path.join(dir, DRAFT_FILE), mine = readJson(at);
+    mine.facts = "Open on weekdays.";
+    fs.writeFileSync(at, JSON.stringify(mine, null, 1) + "\n", "utf8");
+    return { dir, file, look, reworded, left, written, added, imported, took };
+  }
+  const removals = (r) => r.changes.filter((c) => c.op === "remove").map((c) => c.key);
+
+  const n = await world("Never published", false);
+  const seen = await n.look();
+  check(n.took.ok && n.added.length === 3 && seen.ok && removals(seen).length === 0,
+    "21a never published, a waiting file offers no removal of the replies and categories added since it was made: "
+    + JSON.stringify(removals(seen)));
+  check(seen.changes.map((c) => c.key).join() === "card:" + n.reworded + ":body.en" && seen.changes[0].conflict === true,
+    "21b and its own change still waits, held to be looked at first: " + JSON.stringify(seen.changes.map((c) => [c.key, c.conflict])));
+  const empties = seen.changes.filter((c) => c.to === undefined).map((c) => c.key);
+  check(!empties.length, "21f nor a change to nothing: a note or the quick facts the file lacks are not offered for removal: " + JSON.stringify(empties));
+  check(n.imported.ok && n.imported.changes.length > 0 && removals(n.imported).length === 0,
+    "21c an import offers what it brings and removes nothing: " + JSON.stringify(n.imported.changes.map((c) => c.key)));
+
+  const p = await world("Published", true);
+  const after = await p.look();
+  check(p.added.length === 3 && after.ok && removals(after).join() === "card-:" + p.left,
+    "21d published, the reply the file's revision held and the file dropped is still offered for removal, and none added since: "
+    + JSON.stringify(removals(after)));
+  await Studio.decideProposal(n.dir, n.file, Object.fromEntries(seen.changes.map((c) => [c.key, "accept"])), "Desk four");
+  const kept = (readJson(path.join(n.dir, DRAFT_FILE)).cards || []).map((c) => c.id);
+  check(n.added.concat(n.left).every((id) => kept.includes(id)),
+    "21e accepting everything the never published file offers takes out no reply: " + kept.length + " held");
+}
+
 async function main(argv) {
   const only = process.env.REVIEW_LEG || "";
   if (only === "20") {
     clearScratch(SCRATCH);
     fs.mkdirSync(SCRATCH, { recursive: true });
     await bringsItsCategory();
+    process.stdout.write("\nreview  " + asserted + " assertion(s), " + failed + " failure(s)\n");
+    if (!argv.includes("--keep")) dropScratch(SCRATCH, "review");
+    process.exit(failed ? 1 : 0);
+  }
+  if (only === "21") {
+    clearScratch(SCRATCH);
+    fs.mkdirSync(SCRATCH, { recursive: true });
+    await removesOnlyWhatItHeld();
     process.stdout.write("\nreview  " + asserted + " assertion(s), " + failed + " failure(s)\n");
     if (!argv.includes("--keep")) dropScratch(SCRATCH, "review");
     process.exit(failed ? 1 : 0);
@@ -496,6 +571,8 @@ async function main(argv) {
     JSON.stringify(head, null, 1) + "\n", "utf8");
   fs.writeFileSync(path.join(dir10, PROJECT_FILE), JSON.stringify(
     { id: head.id, rev: 1, edition: "" }, null, 1) + "\n", "utf8");
+  /* with the revision the file was made from, so that a removal can be told at all */
+  fs.cpSync(path.join(p.dir, "archive"), path.join(dir10, "archive"), { recursive: true });
 
   const before10 = treeFingerprint(dir10);
   const asForeign = await reviewProposal({ project: dir10, file: foreignAt, rules: [],
@@ -610,6 +687,7 @@ async function main(argv) {
   await acceptMeetsASave();
   await acceptOverSameField();
   await bringsItsCategory();
+  await removesOnlyWhatItHeld();
   copyPlants({
     root: ROOT, self: fileURLToPath(import.meta.url), label: "review", onlyVar: "REVIEW_LEG",
     plants: [

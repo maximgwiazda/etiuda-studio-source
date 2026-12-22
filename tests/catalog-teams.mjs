@@ -22,6 +22,7 @@
  *       computer's own of it
  * ct13  the leader's two computers publish one number, each first at one team: the retry writes over neither, the other's text is kept in the
  *       Archive, and the next revision reaches both
+ * ct17  the Archive compares another computer's revision with the newest earlier one the team received, never with one that was never sent
  * ct14  a further revision stands as well, and a team left with neither waits for the next publish
  * ct15  a team added, or given back, while a publish is writing keeps its row and is sent that revision
  * ct16  a team added that already has another computer's revision keeps it, and its row says so from the start
@@ -471,7 +472,27 @@ await leg("ct15", async () => {
   check(back.rev === 3 && !!row(w, b) && then.length === 1 && then[0].written && revAt(w, b) === 3, "ct15 a team given back while a publish runs stays on the list and gets that revision", [projectOf(w.dir).teams, then]);
 });
 
-const EXPECTED = 40;
+await leg("ct17", async () => {
+  const w = await world("ct17", 1), [a] = w.teams;
+  await add(w, a);
+  await press(w);
+  settled(w, a);
+  const z = otherComputer(w, "ct17b");
+  await Studio.addCard(w.dir, w.shelf, "Here", "Written on this computer.");
+  await Studio.addCard(z.dir, z.shelf, "There", "Written on the other computer.");
+  await press(w); await press(z);
+  fs.copyFileSync(fileAt(z, z.teams[0]), fileAt(w, a));
+  await again(w);
+  const eds = Studio.archiveTimeline(w.dir).editions, theirs = eds.find((e) => e.elsewhere);
+  const before = Studio.archiveTimeline(w.dir).editions.filter((e) => e.unsent).length;
+  const told = theirs ? (await Studio.archiveStory(w.dir, theirs.edition)).story[theirs.edition] : null;
+  const said17 = told ? told.items.filter((x) => x.kind === "reply").map((x) => [x.how, x.title.en]) : null;
+  const left = Studio.archiveStory(w.dir);
+  check(before === 1 && JSON.stringify(said17) === JSON.stringify([["new", "There"]]) && theirs && !(await left).left.includes(theirs.edition),
+    "ct17 the other computer's revision is told against the one the team had, so nothing the team never saw is said taken away", { before, said17 });
+});
+
+const EXPECTED = 41;
 if (!ONLY && asserted !== EXPECTED) { failed++; process.stderr.write("  FAIL expected " + EXPECTED + " checks and made " + asserted + "\n"); }
 process.stdout.write(asserted + " checks, " + failed + " failed\n");
 process.exitCode = failed ? 1 : 0;

@@ -124,7 +124,8 @@
     return groupTag(o)
       + '<td class="tk"><button type="button" class="tw-b" data-act="' + o.foldAct + '" data-id="' + esc(o.id) + '" title="' + esc(o.open ? T("Collapse") : T("Expand"))
       + '" aria-label="' + esc((o.open ? T("Collapse") : T("Expand")) + " " + o.name) + '"><span class="tw-chev" aria-hidden="true"></span></button></td>'
-      + '<td class="cn-c" colspan="2"><span class="cn">' + (o.lead || "") + '<span class="cat-n">' + (o.nameHtml || esc(o.name)) + "</span>" + (o.after || "") + "</span></td>"
+      + '<td class="cn-c" colspan="2"><span class="cn">' + (o.lead || "") + '<span class="cat-n">' + (o.nameHtml || esc(o.name)) + "</span>"
+      + (o.num == null ? "" : '<span class="cat-num" aria-hidden="true">' + esc(o.num) + "</span>") + (o.after || "") + "</span></td>"
       + '<td class="c-wb"><span class="cfx"><span class="cf-n"' + (o.countTip ? ' title="' + esc(o.countTip) + '"' : "") + ">" + esc(o.count || "") + "</span>"
       + (o.facts || []).map((f) => '<span class="cf-s">' + (f || "") + "</span>").join("") + "</span></td>"
       + '<td class="c-sc cf">' + (o.side || "") + '</td><td class="c-ed cf">' + (o.end || "") + '</td><td class="r-acts">' + (o.acts || "") + "</td></tr>";
@@ -276,16 +277,33 @@
     /* cut as the cut pass reads it (ink past the box by any amount), so a word is never faded where a shorter form would fit whole */
     const rg = document.createRange();
     const cut = (e) => { rg.selectNodeContents(e); return rg.getBoundingClientRect().right - e.getBoundingClientRect().right > CUT_EPS; };
-    Array.from(table.querySelectorAll(".cf-s .st[data-sh]")).forEach((c) => {
-      const row = c.closest(".cfx");
+    /* one chip at the first of its forms that fits, no earlier than `from`: 0 its sentence, else the form's number, -1 where
+       none has room */
+    const fit = (c, from) => {
+      const row = c.closest(".cfx"), forms = c.querySelectorAll(".sh");
       c.removeAttribute("data-at"); if (row.hasAttribute("data-give")) row.setAttribute("data-give", "0"); /* still named to the cut pass, which takes its fade off */
-      if (!cut(c.querySelector(".tx"))) return;
-      const forms = c.querySelectorAll(".sh");
+      if (!(from && forms.length) && !cut(c.querySelector(".tx"))) return 0;
       for (let i = 0; i < forms.length; i++) {
         c.setAttribute("data-at", String(i + 1));
-        if (!Array.from(forms[i].querySelectorAll(".p")).some(cut)) return;
+        if (!Array.from(forms[i].querySelectorAll(".p")).some(cut)) return i + 1;
       }
       row.setAttribute("data-give", "1"); /* the shortest form has no room either: the count beside it fades instead */
+      return -1;
+    };
+    Array.from(table.querySelectorAll(".cfx")).forEach((row) => {
+      const tr = row.closest("tr"), chips = Array.from(row.querySelectorAll(".cf-s .st[data-sh]")), counted = tr && tr.querySelector(".cat-num");
+      if (counted) tr.removeAttribute("data-num");
+      /* a category's count gives way first, by losing its word, so that its chips keep their words */
+      if (chips.map((c) => fit(c)).every((at) => at === 0 || at === 1) || !counted) return;
+      tr.setAttribute("data-num", "1");
+      chips.forEach((c) => fit(c, 1));
+    });
+    /* the Archive's count beside a chip is shown whole or not at all, so the chip is never the one cut */
+    if (table.classList.contains("pt-archive")) Array.from(table.querySelectorAll(".cfx .cf-n")).forEach((n) => {
+      const row = n.parentNode;
+      if (!row.querySelector(".cf-s .st")) return;
+      if (!row.querySelector(".cf-s .st[data-sh]")) row.removeAttribute("data-give"); /* measured with the count showing */
+      if (row.getAttribute("data-give") !== "1" && cut(n)) row.setAttribute("data-give", "1");
     });
     if (table.querySelector(".cfx[data-give]")) cutSoon(); /* a resize runs the cut pass before this one */
   }

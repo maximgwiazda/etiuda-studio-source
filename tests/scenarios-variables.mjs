@@ -33,6 +33,12 @@
  *   sv18 the same for a new scenario and a new category, the replies ticked for it linked
  *   sv19 the same for a new reply, one text and Steps; a second press of Create while the first writes makes no second reply
  *   sv20 what is typed in a saved reply while its Save is being written stays in the window, unsaved, its tab in front or not
+ *   sv21 a new variable's one field holds no placeholder, and "A variable needs a name." goes once the name has filled itself in
+ *   sv22 a new scenario or category with nothing written is told as a variable is: a red line under the field, the hand in it, and the
+ *        section says Something is missing
+ *   sv23 a scenario, category, variable or reply just made is brought into view in its list and selected there
+ *   sv24 at 1440 by 900 a reply's window is tall enough for its note, and a variable in its text, or in a new reply's, stands marked
+ *   sv25 a catalog with no scenario says so in the middle of the page, with its mark and New scenario
  *
  * SV_ONLY=<leg> runs one leg. What it cannot see is the real window, which is the window legs'.
  */
@@ -53,7 +59,7 @@ const executablePath = [process.env.ETIUDA_CHROME, "C:/Program Files/Google/Chro
   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"].filter(Boolean).find((p) => fs.existsSync(p));
 if (!executablePath) { process.stderr.write("No Chrome browser found to drive\n"); process.exit(1); }
 
-const LEGS = ["sv1", "sv2", "sv3", "sv4", "sv5", "sv6", "sv7", "sv8", "sv9", "sv10", "sv11", "sv12", "sv13", "sv14", "sv15", "sv16", "sv17", "sv18", "sv19", "sv20"];
+const LEGS = ["sv1", "sv2", "sv3", "sv4", "sv5", "sv6", "sv7", "sv8", "sv9", "sv10", "sv11", "sv12", "sv13", "sv14", "sv15", "sv16", "sv17", "sv18", "sv19", "sv20", "sv21", "sv22", "sv23", "sv24", "sv25"];
 let checks = 0, fails = 0;
 function check(id, ok, line, detail) {
   checks++;
@@ -505,6 +511,77 @@ try {
       await page.tap(RW + ' [data-act="ce-save"]'); f[k + "Saved"] = C.body("three") === then;
       await page.tap(RW + ' [data-act="ed-x"]');
     }
+  });
+  await leg("sv21", "a new variable's one field holds no placeholder, and the line asking for a name goes once the name has filled itself in", "variables", async (page, f, seen) => {
+    await page.tap('#main [data-act="vr-new"]');
+    seen.hint = await page.evaluate((q) => document.querySelector(q + ' [data-vr="write"]').getAttribute("data-ph"), W()); f.blank = !seen.hint;
+    await page.tap(W() + ' [data-act="ve-save"]');
+    const lines = () => page.evaluate((q) => Array.from(document.querySelectorAll(q + " .edp-missing")).map((e) => e.textContent), W());
+    seen.before = await lines(); f.asked = seen.before.includes("A variable needs a name.");
+    await put(page, W() + ' [data-vr="about"]', "the tide table");
+    seen.after = await lines(); seen.name = await read(page, W() + ' [data-vr="name"]');
+    f.gone = seen.name === "TIDE_TABLE" && !seen.after.includes("A variable needs a name.") && !seen.after.includes("Say what it fills in.") && seen.after.includes("A variable needs words to write.");
+    f.marks = await page.evaluate((q) => !document.querySelector(q + ' [data-vr="name"]').hasAttribute("aria-invalid"), W());
+  });
+  await leg("sv22", "a new scenario or category with nothing written is told as a variable is, under its field, with the hand in it", "intents", async (page, f, seen) => {
+    const T = ".edw[data-wk]:not([hidden])";
+    const told = (field) => page.evaluate((q, field) => { const w = document.querySelector(q), i = w.querySelector(field), line = w.querySelector(".edp-missing");
+      return { line: line ? line.textContent : "", under: !!line && i.compareDocumentPosition(line) === Node.DOCUMENT_POSITION_FOLLOWING, hand: document.activeElement === i,
+        invalid: i.getAttribute("aria-invalid"), section: (w.querySelector(".edp-s.on, .edp-s[aria-selected=true], .edp-s") || {}).textContent, bubble: !!w.querySelector(".bub") }; }, T, field);
+    await act(page, "tag-new"); await page.tap(T + ' [data-act="tw-create"]');
+    seen.scenario = await told('input[data-tw="topic"][data-l="en"]'); const s = seen.scenario;
+    f.scenario = s.line === "Fill in the nominative or the instrumental." && s.under && s.hand && s.invalid === "true" && /Something is missing/.test(s.section) && !s.bubble;
+    await put(page, T + ' input[data-tw="topic"][data-l="en"]', "a late ferry");
+    seen.typed = await page.evaluate((q) => ({ lines: document.querySelectorAll(q + " .edp-missing").length, miss: document.querySelectorAll(q + " .edp-miss").length }), T);
+    f.gone = seen.typed.lines === 0 && seen.typed.miss === 0;
+    await page.tap(T + ' [data-act="ed-x"]'); await page.go("cards"); await act(page, "tag-new"); await page.tap(T + ' [data-act="tw-create"]');
+    seen.category = await told('input[data-tw="text"][data-l="en"]'); const c = seen.category;
+    f.category = /category needs a name/i.test(c.line) && c.under && c.hand && c.invalid === "true" && /Something is missing/.test(c.section) && !c.bubble;
+  });
+  await leg("sv23", "a scenario, category, variable or reply just made is brought into view in its list and selected there", "intents", async (page, f, seen) => {
+    for (let i = 0; i < 40; i++) await S.addTag(C.dir, "request", { en: "crossing " + i });
+    for (let i = 0; i < 40; i++) await S.addCard(C.dir, C.shelf, "Filler " + i, "Words.");
+    await readAgain(page);
+    const T = ".edw[data-wk]:not([hidden])";
+    const row = (sel) => page.evaluate((q) => { const r = document.querySelector(q); if (!r) return null; const p = r.closest(".rc-pane, .pane") || document.querySelector("#main"), a = r.getBoundingClientRect(), b = p.getBoundingClientRect();
+      return { sel: r.classList.contains("sel"), seen: a.height > 0 && a.top >= b.top - 1 && a.bottom <= b.bottom + 1 }; }, sel);
+    const shown = (k, v) => { seen[k] = v; f[k] = !!v && v.sel && v.seen; };
+    await act(page, "tag-new"); await put(page, T + ' input[data-tw="topic"][data-l="en"]', "the last ferry"); await page.tap(T + ' [data-act="tw-create"]');
+    const made = (kind, said) => C.draft().tags.find((t) => t.kind === kind && ((t.topic || t.label || {}).en) === said).id;
+    shown("scenario", await row(rowOf(made("request", "the last ferry"))));
+    await page.go("variables"); await page.tap('#main [data-act="vr-new"]');
+    await put(page, W() + ' [data-vr="about"]', "zebra crossing words"); await put(page, W() + ' [data-vr="write"]', "stripes"); await page.tap(W() + ' [data-act="ve-save"]');
+    shown("variable", await row(rowOf("ZEBRA_CROSSING_WORDS")));
+    await page.go("cards"); await act(page, "tag-new"); await put(page, T + ' input[data-tw="text"][data-l="en"]', "Zulu"); await page.tap(T + ' [data-act="tw-create"]');
+    shown("category", await row('#main .reg tr.cat[data-id="' + made("shelf", "Zulu") + '"]'));
+    await act(page, "card-new"); await put(page, "#newCard", "Zephyr"); await put(page, "#newCardBody", "A light wind."); await page.tap(T + ' [data-act="do-card-new"]');
+    shown("reply", await row(rowOf(C.draft().cards.find((c) => c.title.en === "Zephyr").id)));
+  });
+  await leg("sv24", "at 1440 by 900 a reply's window holds its note whole, and a variable in its text or a new reply's stands marked", "cards", async (page, f, seen) => {
+    const T = ".edw[data-wk]:not([hidden])";
+    /* a text long enough that the window's own height would leave the note under its foot */
+    await S.saveCard(C.dir, C.R.one, { body: { en: "Low water is {LOW_TIDE}.\n" + "Please wait by the steps.\n".repeat(9) } });
+    await readAgain(page);
+    await page.tap(rowOf(C.R.one) + ' [data-act="card-edit"]');
+    const fit = () => page.evaluate((q) => { const w = document.querySelector(q), p = w.querySelector('.edp-page[data-page="content"]'), n = w.querySelector('textarea[data-f="note"]');
+      return { over: p.scrollHeight - p.clientHeight, note: n.getBoundingClientRect().bottom <= p.getBoundingClientRect().bottom, height: w.offsetHeight, foot: Math.round(w.getBoundingClientRect().bottom) }; }, T);
+    const marks = () => page.evaluate((q) => Array.from(document.querySelectorAll(q + " .mg-mirror u")).map((u) => ({ said: u.textContent, ground: getComputedStyle(u).backgroundColor !== "rgba(0, 0, 0, 0)" })), T);
+    seen.fit = await fit(); f.note = seen.fit.over <= 0 && seen.fit.note && seen.fit.foot <= 900;
+    seen.marks = await marks(); f.marked = seen.marks.some((m) => m.said === "{LOW_TIDE}" && m.ground);
+    await page.tap(T + ' [data-act="ed-x"]'); await act(page, "card-new"); await put(page, "#newCardBody", "Ask {AGENT} at the desk.");
+    seen.made = await marks(); f.typed = seen.made.some((m) => m.said === "{AGENT}" && m.ground);
+  });
+  await leg("sv25", "a catalog with no scenario says so in the middle of the page, with its mark and New scenario", "intents", async (page, f, seen) => {
+    await S.saveVariables(C.dir, { list: [] });
+    await S.deleteTags(C.dir, Object.values(C.T));
+    await readAgain(page);
+    seen.empty = await page.evaluate(() => { const e = document.querySelector("#main .reg .rc-empty"); if (!e) return null;
+      return { mark: !!e.querySelector("svg.empty-ic"), title: e.querySelector(".empty-t").textContent, act: (e.querySelector("button[data-act]") || { textContent: "" }).textContent.trim(),
+        middle: getComputedStyle(e).textAlign === "center" }; });
+    const e = seen.empty;
+    f.form = !!e && e.mark && e.middle && e.title === "No scenarios yet" && e.act === "New scenario";
+    await page.tap('#main .reg .rc-empty [data-act="tag-new"]');
+    f.opens = await page.evaluate(() => !!document.querySelector('.edw[data-wk]:not([hidden]) input[data-tw="topic"]'));
   });
 } finally {
   await browser.close(); server.close();

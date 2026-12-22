@@ -16,8 +16,7 @@
  *   edh3   at 960 the two stack: the one in hand in front a head lower, the other's head above it a step smaller
  *   edh4   minimise: the other stands alone, the minimised one is hidden and not redrawn, and the button shows a count of 1
  *   edh5   the button with one minimised brings it straight back, in hand, the row restored
- *   edh6   the button says the unsaved work is kept while a minimised window holds a new entry's typing, and is not amber for it
- *          (was: amber exactly then; amber is the changed-since mark now, edh27)
+ *   edh6   the button is amber, and says the unsaved work is kept, only while a minimised window holds a new entry's typing
  *   edh7   with two minimised the button opens the showcase, both at half size, the last used ringed; a digit picks one back
  *   edh8   a press on the dim minimises every editor and puts the table in front: nothing modal, the dim gone, the button counts 2
  *   edh9   a short Esc is the X of the window in hand: a saved one ends as Cancel does (its typing not written, kept for the Undo
@@ -60,9 +59,8 @@
  *   edh26  a saved entry's foot says Not saved yet while the window holds its typing (moved: it said Saving while the typing waited to
  *          save), the retry line while the disk has refused its Save, and Saved to the draft once the retry took, each said in place;
  *          another entry's save does not move it
- *   edh27  the button is amber and says "Changes to publish: N" for the minimised windows whose entry the changed-since read names new or
- *          changed, and nothing for the ones it does not name; a window still showing is not counted
- *   edh27b a publish (the catalog's rev moving) asks the read again, so the count and the mark go
+ *   edh27  saved entries that wait for a publish leave the button violet, with its count and no label
+ *   edh27b a publish (the catalog's rev moving) asks the read again, so the head's mark goes
  *   edh28  two windows of one kind: a second intent opens its own window beside the first, its fields' ids its own (-w2), and a
  *          key in each window's field, then its Save, saves that window's intent
  *   edh18  every leg ran
@@ -89,7 +87,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SELF = fileURLToPath(import.meta.url);
 const SCRATCH = path.join(ROOT, "scratch", "editor-host");
-const EXPECTED = 68 + 8 + 4 + 1 + 1 + 1;
+const EXPECTED = 65 + 8 + 4 + 1 + 1 + 1;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const pinShortcuts = fs.readFileSync(path.join(ROOT, "engine", "pinned", "src", "modules", "shortcuts.js"), "utf8");
 const source = process.env.EDITOR_HOST_APP ? fs.readFileSync(path.resolve(process.env.EDITOR_HOST_APP), "utf8") : undefined;
@@ -236,17 +234,14 @@ async function main(argv) {
 
   /* ---- edh6: amber only while a minimised one holds a new entry's typing -------------------------------- */
   await press("ed-min", { "data-k": "category" });
-  const cleanMin = { unsaved: get("EDS").marks(eds().st).unsaved, title: fab().title };
+  const cleanMin = { unsaved: get("EDS").marks(eds().st).unsaved, title: fab().title, amber: fabClass.has("unsaved") };
   await press("eds-fab");
   await press("ed-min", { "data-k": "intent" });
-  const dirtyMin = { unsaved: get("EDS").marks(eds().st).unsaved, title: fab().title, amber: fabClass.has("changed") };
+  const dirtyMin = { unsaved: get("EDS").marks(eds().st).unsaved, title: fab().title, amber: fabClass.has("unsaved") };
   await press("eds-fab");
-  /* Was: "edh6 the button is amber, and says the unsaved work is kept, only while the minimised window holds a new entry's typing".
-     Amber is now the changed-since mark (edh27): a new entry's typing, which is in no draft, is kept for the Undo bar and said so in
-     the button's words, and turns nothing amber. */
-  check(!cleanMin.unsaved && cleanMin.title === "Bring back the minimised editor" && dirtyMin.unsaved && !dirtyMin.amber && !fabClass.has("changed")
+  check(!cleanMin.unsaved && !cleanMin.amber && cleanMin.title === "Bring back the minimised editor" && dirtyMin.unsaved && dirtyMin.amber && !fabClass.has("unsaved")
         && dirtyMin.title === "Bring back the minimised editor. Its unsaved changes are kept",
-    "edh6 the button says the unsaved work is kept while the minimised window holds a new entry's typing, and is not amber for it: " + J([cleanMin, dirtyMin]));
+    "edh6 the button is amber, and says the unsaved work is kept, only while the minimised window holds a new entry's typing: " + J([cleanMin, dirtyMin]));
 
   /* ---- edh7: the showcase ------------------------------------------------------------------------- */
   await press("ed-min", { "data-k": "intent" });
@@ -600,14 +595,14 @@ async function main(argv) {
     "edh26 a saved entry's foot says Not saved yet while the window holds its typing, the retry line while the disk has refused its Save, and Saved to the draft"
     + " once the retry took, in place, Saving while a save of the entry waits, and another entry's foot is not moved by it: " + J([f4, f5, f0, f1, f2, f3, clauseOnDisk]));
 
-  /* ---- edh27: the button's count of changed ------------------------------------------------------------------------------ */
+  /* ---- edh27: saved and not yet published turns the button nothing ------------------------------------------------------- */
   key("Escape", { repeat: true }); P.S.undo = null; P.S.err = null;
   let named = { intents: [{ id: A.r1, k: "n" }], categories: [{ id: A.shelf, k: "c" }] };
   let askedAt = 0;
   known.changedSince = async () => { askedAt++; return { error: null, first: false, cards: [], intents: named.intents, categories: named.categories, counts: { n: 0, c: 0, r: 0 } }; };
   const resetChanged = () => get("edChanged") && P.__set("edChanged", { dir: "", stamp: "", ids: new Set(), asking: false });
   const fabSay = () => ({ count: (/<b class="eb" aria-hidden="true">(\d*)<\/b>/.exec(fab().innerHTML) || [])[1], ec: (/<b class="ec" aria-hidden="true">([^<]*)<\/b>/.exec(fab().innerHTML) || [])[1] || "",
-    amber: fabClass.has("changed"), title: fab().title });
+    amber: fabClass.has("unsaved") || fabClass.has("changed"), title: fab().title });
   resetChanged();
   await press("tw-open", { "data-id": A.r1 });
   await press("tw-open", { "data-id": A.shelf });
@@ -616,30 +611,23 @@ async function main(argv) {
   const cA = fabSay();
   await press("ed-min", { "data-k": "intent" });
   const cB = fabSay();
-  named = { intents: [], categories: [{ id: A.shelf, k: "c" }] };
-  resetChanged(); P.paint(); await sleep(10);
-  const cC = fabSay();
-  named = { intents: [{ id: A.r1, k: "r" }], categories: [] };
-  resetChanged(); P.paint(); await sleep(10);
-  const cD = fabSay();
-  /* Moved: the count follows a colon, as every count on the page does ("changed: N"). Was: "N\u00a0changed" (a counted-noun form few-forms 1d refused). */
-  check(cA.count === "1" && cA.amber && cA.ec === "Changes to publish:\u00a01" && cA.title === "Bring back the minimised editor. Changes to publish:\u00a01"
-        && cB.count === "2" && cB.amber && cB.ec === "Changes to publish:\u00a02" && cB.title === "Choose a minimised editor. Changes to publish:\u00a02"
-        && cC.count === "2" && cC.amber && cC.ec === "Changes to publish:\u00a01" && cC.title === "Choose a minimised editor. Changes to publish:\u00a01"
-        && cD.count === "2" && !cD.amber && cD.ec === "" && cD.title === "Choose a minimised editor",
-    "edh27 the button is amber and says N changed for the minimised windows whose entry the read names new or changed (a window still showing"
-    + " is not counted, a removed entry and an entry not named are not): " + J({ cA, cB, cC, cD }));
+  check(cA.count === "1" && !cA.amber && cA.ec === "" && cA.title === "Bring back the minimised editor"
+        && cB.count === "2" && !cB.amber && cB.ec === "" && cB.title === "Choose a minimised editor",
+    "edh27 saved entries with changes to publish leave the button violet, with its count and no label: " + J({ cA, cB }));
 
   /* ---- edh27b: a publish asks again ------------------------------------------------------------------------------------- */
-  named = { intents: [], categories: [{ id: A.shelf, k: "c" }] };
+  await press("eds-fab");
+  key("1");
+  const marked = () => lay().items.some((i) => i.changed);
+  named = { intents: [{ id: A.r1, k: "c" }], categories: [{ id: A.shelf, k: "c" }] };
   resetChanged(); P.paint(); await sleep(10);
-  const before27 = { say: fabSay(), asked: askedAt };
+  const before27 = { mark: marked(), asked: askedAt };
   named = { intents: [], categories: [] };
   P.S.open.project = Object.assign({}, P.S.open.project, { rev: ((P.S.open.project || {}).rev | 0) + 1 });   /* a publish moves the rev, the draft's tags standing */
   P.paint(); await sleep(10);
-  const after27 = { say: fabSay(), asked: askedAt };
-  check(before27.say.amber && before27.say.ec === "Changes to publish:\u00a01" && !after27.say.amber && after27.say.ec === "" && after27.asked === before27.asked + 1,
-    "edh27b a publish moves the catalog's rev and the read is asked again, so the count and the amber go with the mark: " + J({ before27, after27 }));
+  const after27 = { mark: marked(), asked: askedAt };
+  check(before27.mark && !after27.mark && after27.asked === before27.asked + 1,
+    "edh27b a publish moves the catalog's rev and the read is asked again, so the head's mark goes: " + J({ before27, after27 }));
 
   /* ---- edh28: two windows of one kind -------------------------------------------------------------------------------- */
   key("Escape", { repeat: true }); P.S.undo = null; P.S.err = null;
@@ -754,10 +742,7 @@ async function main(argv) {
       { mark: "ij-chip", leg: "edh25", rel: "ui/app.js", line: "        + (t ? '<button type=\"button\" class=\"edp-i\" data-id=\"' + esc(id) + '\" title=\"' + esc(T(\"Edit scenario\"))" },
       { mark: "ij-foot-kept", leg: "edh26", rel: "ui/app.js", line: "    if (false) return T(\"Not saved yet; Studio tries again\");" },
       { mark: "ij-foot-saving", leg: "edh26", rel: "ui/app.js", line: "    if (S.saving) return T(\"Saving\");" },
-      { mark: "ij-count", leg: "edh27", rel: "ui/app.js", line: "    return 0;" },
-      { mark: "ij-count-named", leg: "edh27", rel: "ui/app.js", line: "    return EDS.minimised(e.st).filter((r) => r.id !== \"new\").length;" },
       { mark: "ij-count-rev", leg: "edh27b", rel: "ui/app.js", line: "    const dir = S.open.dir, stamp = JSON.stringify(tags());" },
-      { mark: "ij-count-draw", leg: "edh27", rel: "ui/app.js", line: "      if (onDir(dir) && edsUp()) edPlace();" },
       { mark: "zk-slot", leg: "edh9", rel: "ui/app.js", line: "    return kind;" },
       { mark: "zk-sfx", leg: "edh28", rel: "ui/app.js", line: "    const sfx = \"\";" },
       { mark: "ech-take", leg: "edh29a", rel: "ui/app.js", line: "    if (chord && !st.show && edChord(chord, ev.target)) { return; }" },

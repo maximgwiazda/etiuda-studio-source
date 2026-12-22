@@ -7,7 +7,7 @@
    their own, and AR_ACTS joins the act table. */
 (window.STUDIO_SCREENS = window.STUDIO_SCREENS || {}).archive = function (core) {
   const {
-    $, ACTS, API, I, S, SELECTS, T, actedIds, bubbleModule, cardById, cardEditMany, cards, chosenDrop, chosenOf, chosenPaint, chosenPrune, ctxStub, cutHtml,
+    $, ACTS, API, I, S, SELECTS, T, actedIds, bubbleModule, cardById, cardEditMany, cards, commitSaid, chosenDrop, chosenOf, chosenPaint, chosenPrune, ctxStub, cutHtml,
     diffField, diffPhrase, dotOf, edDay, edHoldsReply, edsClear, errOf, errText, esc, flush, flushFacts, flushProject, flushTag, hasRev, hitHtml, hueName, iconName, label,
     langs, langSaid, namedHtml, onDir, onlyOf, onScreen, pageErrHtml, paint, paintCover, paintMain, paintUndo, pathObject, plBound, rowWalked, run, savedCard,
     searchFold, seg, shelves, shown, tags, tell, text, tickCell, tkTokens, tookBulk, undoAway,
@@ -204,34 +204,38 @@
     return out;
   }
   const plainWords = (ws) => ws.map((x) => x.w).join(" ");
+  /* Choices that differ are said on both sides: the variable's name alone would read the same. */
+  const choicesDiffer = (a, b) => { const own = (s) => JSON.stringify(tkTokens(String(s || "")).filter((x) => x.inner.indexOf(":") >= 0).map((x) => x.raw)); return own(a) !== own(b); };
   /** A few words of a run, the end where more follows fading: never dots. */
-  function few(ws, l, r, q) {
-    if (ws.length < 2) return namedHtml(plainWords(ws), q);
-    const end = (w, a, b) => (tkTokens(w.w).length ? namedHtml(w.w, q) : cutHtml(w.w, a, b));
+  function few(ws, l, r, q, long) {
+    if (ws.length < 2) return namedHtml(plainWords(ws), q, long);
+    const end = (w, a, b) => (tkTokens(w.w).length ? namedHtml(w.w, q, long) : cutHtml(w.w, a, b));
     const mid = ws.slice(l ? 1 : 0, r ? -1 : ws.length);
-    return (l ? end(ws[0], true, false) + " " : "") + namedHtml(plainWords(mid), q) + (r ? " " + end(ws[ws.length - 1], false, true) : "");
+    return (l ? end(ws[0], true, false) + " " : "") + namedHtml(plainWords(mid), q, long) + (r ? " " + end(ws[ws.length - 1], false, true) : "");
   }
   /** `now` beside `was`, on one line: the words that moved and a few on each side; `only` leaves out what went. */
   function lineOf(was, now, q, only) {
-    const ops = moves(wordsOf(was), wordsOf(now)), last = ops.length - 1;
+    const ops = moves(wordsOf(was), wordsOf(now)), last = ops.length - 1, long = choicesDiffer(was, now);
     return ops.map((o, i) => {
-      if (o.k === "-") return only ? "" : "<del>" + namedHtml(plainWords(o.a), q) + "</del>";
-      if (o.k === "+") return "<ins>" + namedHtml(plainWords(o.b), q) + "</ins>";
+      if (o.k === "-") return only ? "" : "<del>" + namedHtml(plainWords(o.a), q, long) + "</del>";
+      if (o.k === "+") return "<ins>" + namedHtml(plainWords(o.b), q, long) + "</ins>";
       const ws = o.b;
-      if (!i && last && ws.length > 5) return few(ws.slice(-4), true, false, q);
-      if (i === last && last && ws.length > 5) return few(ws.slice(0, 4), false, true, q);
-      if (i && i < last && ws.length > 9) return few(ws.slice(0, 4), false, true, q) + " " + few(ws.slice(-4), true, false, q);
-      return namedHtml(plainWords(ws), q);
+      /* the words before the first change: a narrow row keeps only the nearest (.ar-far, .ar-near) */
+      if (!i && last && ws.length > 5) return '<span class="ar-far">' + few(ws.slice(-4, -1), true, false, q, long) + ' </span><span class="ar-near">' + namedHtml(plainWords(ws.slice(-1)), q, long) + "</span>";
+      if (i === last && last && ws.length > 5) return few(ws.slice(0, 4), false, true, q, long);
+      if (i && i < last && ws.length > 9) return few(ws.slice(0, 4), false, true, q, long) + " " + few(ws.slice(-4), true, false, q, long);
+      return namedHtml(plainWords(ws), q, long);
     }).filter(Boolean).join(" ");
   }
   /** `now` whole, its own lines kept, with what moved since `was` marked. */
   function wholeOf(was, now) {
     if (!was || was === now) return namedHtml(String(now || ""), "");
     let first = true;
+    const long = choicesDiffer(was, now);
     return moves(wordsOf(was), wordsOf(now)).map((o) => {
       const ws = o.k === "-" ? o.a : o.b, gap = first ? "" : ws[0].gap || " ", said = ws.map((x, i) => (i ? x.gap : "") + x.w).join("");
       first = false;
-      return esc(gap) + (o.k === "-" ? "<del>" + namedHtml(said, "") + "</del>" : o.k === "+" ? "<ins>" + namedHtml(said, "") + "</ins>" : namedHtml(said, ""));
+      return esc(gap) + (o.k === "-" ? "<del>" + namedHtml(said, "", long) + "</del>" : o.k === "+" ? "<ins>" + namedHtml(said, "", long) + "</ins>" : namedHtml(said, "", long));
     }).join("");
   }
   const lead = (s) => '<i class="ar-l">' + esc(s) + "</i>";
@@ -241,17 +245,20 @@
   function fieldMovedHtml(f, q) {
     const said = diffField({ verb: "changed", field: f.field }), lang = f.rest && /^[a-z]{2,3}$/.test(f.rest) && langs().length > 1 ? " (" + langSaid(f.rest) + ")" : "";
     const moved = (a, b) => lead(said + lang + ": ") + (a ? "<del>" + a + "</del>" : "") + (a && b ? " " : "") + (b ? "<ins>" + b + "</ins>" : "");
+    if (f.field === "commits") return lead(commitSaid(f.to));
     if (f.field === "requests" || f.field === "next") {
       const gone = f.from.filter((x) => f.to.indexOf(x) < 0), come = f.to.filter((x) => f.from.indexOf(x) < 0), all = (l) => esc(l.map(nameOf).join(", "));
       return gone.length || come.length ? moved(all(gone), all(come)) : lead(T("changed: {WHAT}", { WHAT: said }));
     }
     const one = (v) => (v == null || v === "" ? "" : typeof v === "boolean" || v === "true" || v === "false" ? T(String(v) === "true" ? "yes" : "no")
+      : f.field === "lockLang" ? langSaid(v) : f.field === "bodyShape" ? shapeSaid(v)
       : f.field === "shelf" ? nameOf(v) : f.field === "icon" ? iconName(String(v)) : f.field === "hue" ? hueSaid(v)
         : f.field === "langs" ? v.map(langSaid).join(", ") : Array.isArray(v) ? v.join(", ") : String(v));
     if (f.deep) return lead(T("changed: {WHAT}", { WHAT: said }));
-    const a = one(f.from), b = one(f.to), words = typeof f.from === "string" && typeof f.to === "string" && !/^(shelf|icon|hue)$/.test(f.field);
+    const a = one(f.from), b = one(f.to), words = typeof f.from === "string" && typeof f.to === "string" && !/^(shelf|icon|hue|lockLang|bodyShape)$/.test(f.field);
     return words ? lead(said + lang + ": ") + lineOf(f.from, f.to, q) : !a && !b ? lead(T("changed: {WHAT}", { WHAT: said })) : moved(esc(a), esc(b));
   }
+  const shapeSaid = (v) => (v === "steps" ? T("Steps") : v === "alts" ? T("Alternatives") : T("One text"));
   function hueSaid(v) {
     const h = (((S.open && S.open.offered) || {}).hues || []).find((x) => x.slot === +v);
     return h ? hueName(h.name) : "";

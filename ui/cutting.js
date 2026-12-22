@@ -36,7 +36,7 @@
     const plain = full.filter((b) => short(words[b.at])).length;
     const inner = worded.filter((i) => i && words[i - 1] && words[i].length <= 40 && titled(i)).length;
     const tidy = blocks.length > 0 && plain >= blocks.length * 0.6 && inner < 2 && (blocks.length > 1 || worded.length <= 6);
-    const v = { lines, words, worded, first: worded.length ? worded[0] : -1, starts, like, next, count, ask: !tidy && worded.length > 3 };
+    const v = { lines, words, worded, first: worded.length ? worded[0] : -1, starts, like, titled, ask: !tidy && worded.length > 3 };
     v.guess = !v.ask ? "tidy" : like.length > 2 && like[0] === v.first
       && longOnes(sizes(v, like)).filter(Boolean).length <= like.length / 5 ? "lines" : "blank";
     /* In a tidy text a line standing alone between fuller pieces ends the reply above it. */
@@ -89,23 +89,22 @@
     });
   }
 
-  /** The lines similar to those marked by hand. A line is similar where it begins and ends as every marked one does, stands after a blank
-   *  line, above a longer one or with a comma in it where they all do, is not much longer than the longest of them, and is no repeated
-   *  line unless one of them is. Never one a person has marked or unmarked; a heading's own mark is no hand's. */
+  /** The lines similar to those marked by hand, offered only where every marked line reads as a title; a sentence is like any other
+   *  sentence. A similar line reads as a title too, begins and ends as the marked ones do, stands after a blank line or has a comma in it
+   *  where they all do, and is not much longer than the longest of them. Never one a person has marked or unmarked. */
   function similar(v, starts, hand) {
     const made = Object.keys(hand).map(Number).filter((i) => hand[i] === 1 && v.words[i]);
-    if (made.length < 2) return [];
+    if (made.length < 2 || !made.every(v.titled)) return [];
     const kind = (i) => {
-      const w = v.words[i], a = Array.from(w)[0], z = w[w.length - 1], n = v.next.get(i);
+      const w = v.words[i], a = Array.from(w)[0], z = w[w.length - 1];
       return { head: /\d/.test(a) ? "1" : /\p{L}/u.test(a) ? (a === a.toLowerCase() ? "a" : "A") : a, end: /[.,:;!?]/.test(z) ? z : "",
-        caps: /\p{L}/u.test(w) && w === w.toUpperCase(), gap: !v.words[i - 1], under: n != null && v.words[n].length > w.length, comma: /,/.test(w) };
+        caps: /\p{L}/u.test(w) && w === w.toUpperCase(), gap: !v.words[i - 1], comma: /,/.test(w) };
     };
     const kinds = made.map(kind), first = kinds[0];
-    const shared = Object.keys(first).filter((k) => (!["gap", "under", "comma"].includes(k) || first[k]) && kinds.every((x) => x[k] === first[k]));
-    const most = Math.max(...made.map((i) => v.words[i].length)) * 1.6 + 8, on = new Set(starts), twice = (i) => v.count.get(fold(v.words[i])) > 1;
-    const twin = made.some(twice);
+    const shared = Object.keys(first).filter((k) => (!["gap", "comma"].includes(k) || first[k]) && kinds.every((x) => x[k] === first[k]));
+    const most = Math.max(...made.map((i) => v.words[i].length)) * 1.6 + 8, on = new Set(starts);
     return v.worded.filter((i) => {
-      if (on.has(i) || hand[i] || (!twin && twice(i)) || v.words[i].length > most) return false;
+      if (on.has(i) || hand[i] || !v.titled(i) || v.words[i].length > most) return false;
       const x = kind(i);
       return shared.every((k) => x[k] === first[k]);
     });

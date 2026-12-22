@@ -39,7 +39,7 @@
  * none when nothing waits; read by studio:review-count, stubbed here by folder:
  *   oc11 a catalog whose only waiting thing is a teammate's row, a flagged card, an AI draft (with a service set) or a finding shows
  *       "Review: 1" with its Review never opened this session, and counts in the head; the controls, the same catalog with nothing
- *       waiting and the same draft with no service set, show no chip and do not count; with nothing waiting anywhere the head says so
+ *       waiting and the same draft with no service set, show no chip and do not count; with nothing waiting anywhere the head says nothing there
  *   oc12 nothing is counted twice: one catalog with edits not published, taken as a base, and a waiting row says each
  *       once, and the head counts that catalog once
  *   oc13 while the counts are being read the head states no number (its dot neither amber nor green) and the cards no Review chip, and
@@ -51,7 +51,7 @@
  *   oc16 a return visit does not show the number of the last one as settled: until the new read lands the card has no chip and the head says
  *       it is counting, then the new number shows
  *   oc17 a count that fails (an error answered, or a call that throws) says "Review: not counted" on its card, leading to Review, and the head
- *       never says "nothing needs you" while any count is unknown ("not all counted", dot neither amber nor green); a failed count is not kept
+ *       is never left empty while any count is unknown ("not all counted", dot neither amber nor green); a failed count is not kept
  *       as settled: the next paint reads it again and the number shows
  *   oc18 a read that never answers counts as not counted after twenty seconds, and the head stops saying it is counting
  *   oc19 a catalog listed while the reads run is read by the same pass, and so is one listed after they ended
@@ -63,7 +63,8 @@
  * NO NEW CATALOG CARD (the + tab makes one):
  *   oc21 with no catalog open, the catalogs' column holds no New catalog card and, beside the teams' vacant area, a vacant area of its
  *        own whose button makes a catalog (pressed, the New catalog page stands); with a catalog open neither is drawn. Every dashed
- *        or dotted area on the Overview is transparent, and so are .dashed, .dashed.empty and .strip placed on the page, in both themes
+ *        or dotted area on the Overview is transparent, and so are .dashed, .dashed.empty and .strip placed on the page, in both themes.
+ *        The key under the canvas stands only while a line or a team's computer is drawn
  *
  * THE WIRES ON THEIR PORTS:
  *   oc22 every wire leaves from the centre of its catalog's out-port and lands on the centre of its team's in-port, within a pixel, on
@@ -397,7 +398,7 @@ async function main() {
       const page = await boot(browser, 1440, 900, zoneCase(following("joining", [])));
       const seen = {};
       const want = {
-        joining: { amber: true, tail: true, cards: 1, none: 1, standing: 1, words: tableSaid("waiting for the team leader to accept this Studio").en },
+        joining: { amber: true, tail: true, cards: 0, none: 0, standing: 1, words: tableSaid("waiting for the team leader to accept this Studio").en },
         following: { amber: false, tail: true, cards: 2, none: 0, standing: 1, words: "revisions arrive" },
         unverified: { amber: true, tail: true, cards: 2, none: 0, standing: 1, words: tableSaid("not verified: not signed by the team leader known here").en },
         unread: { amber: true, tail: false, cards: 0, none: 0, standing: 1, words: "membership not readable here: leave, and join again with a new invitation" },
@@ -518,7 +519,7 @@ async function main() {
       const a = got["with a service"], b = got["no service"], c = got["nothing waiting"];
       const ok = [0, 1, 2, 3].every((i) => d(a, i) === "Review: 1") && d(a, 4) === "" && a.head === "catalogs needing you: 4"
         && [0, 1, 3].every((i) => d(b, i) === "Review: 1") && d(b, 2) === "" && d(b, 4) === "" && b.head === "catalogs needing you: 3"
-        && [0, 1, 2, 3, 4].every((i) => d(c, i) === "") && c.head === "nothing needs you";
+        && [0, 1, 2, 3, 4].every((i) => d(c, i) === "") && c.head === "";
       check(ok, "oc11 a catalog whose only waiting thing is a teammate's row, a flagged card, an AI draft (service set) or a finding shows \"Review: 1\" with its Review never opened, and counts in the head; with nothing waiting, or a draft and no service, it shows no chip and does not count", got);
     }
     if (on("oc12")) {
@@ -637,7 +638,7 @@ async function main() {
       check(failedOk(got.error) && failedOk(got.throw) && got.alone.head === "catalogs needing you: not all counted" && !got.alone.amber
         && got.once.before === "catalogs needing you: not all counted" && got.once.chipBefore.length === 1 && got.once.chipBefore[0].t === "Review: not counted"
         && got.once.after === "catalogs needing you: 1" && got.once.cards.join("|") === "Review: 2",
-        "oc17 a count that fails (an error, a throw) says \"Review: not counted\" on its card, opening the Review, and the head says \"not all counted\" with a neutral dot, never \"nothing needs you\"; the next paint reads it again and the number shows", got);
+        "oc17 a count that fails (an error, a throw) says \"Review: not counted\" on its card, opening the Review, and the head says \"not all counted\" with a neutral dot, never an empty place; the next paint reads it again and the number shows", got);
     }
     if (on("oc18")) {
       const one = six.slice(0, 1);
@@ -704,7 +705,7 @@ async function main() {
         }).map((e) => ({ cls: e.className, bg: getComputedStyle(e).backgroundColor, a: alpha(getComputedStyle(e).backgroundColor) }));
         const vr = vac && vac.getBoundingClientRect(), tr = team && team.getBoundingClientRect();
         return { newCard: document.querySelectorAll("#main .cv.new").length, vacant: !!vac, make: !!(vac && vac.querySelector('button[data-act="new"]')),
-          words: vac ? vac.querySelector("p").textContent.trim().length : 0, beside: !!(vr && tr) && vr.right <= tr.left && Math.abs(vr.top - tr.top) < 2, areas };
+          words: vac ? vac.querySelector("p").textContent.trim().length : 0, key: !!document.querySelector("#main .ckeys"), beside: !!(vr && tr) && vr.right <= tr.left && Math.abs(vr.top - tr.top) < 2, areas };
       });
       const closed = await boot(browser, 1440, 900, { catalogs: [cat(0)], tabs: [], teams: [] });
       const a = await read(closed);
@@ -727,15 +728,19 @@ async function main() {
       await sleep(400);
       const made = await closed.evaluate(() => !!document.querySelector("#main .newcat"));
       await closed.close();
+      /* the key under the canvas, with a line and a team's computers to explain */
+      const tied = await boot(browser, 1440, 900, { catalogs: [cat(0)], tabs: [cat(0).dir], teams: [team("t1", [cat(0)])] });
+      const keyed = await read(tied);
+      await tied.close();
       const open = await boot(browser, 1440, 900, { catalogs: [cat(0)], tabs: [cat(0).dir], teams: [] });
       const b = await read(open);
       await open.close();
       const clear = (c) => c === "rgba(0, 0, 0, 0)" || c === "transparent";
       const placedOk = ["light", "dark"].every((t) => Object.values(placed[t]).every(clear));
-      check(a.newCard === 0 && a.vacant && a.make && a.words > 0 && a.beside && made && b.newCard === 0 && !b.vacant
+      check(!a.key && !b.key && keyed.key && a.newCard === 0 && a.vacant && a.make && a.words > 0 && a.beside && made && b.newCard === 0 && !b.vacant
         && a.areas.length >= 2 && a.areas.every((x) => x.a === 0) && b.areas.every((x) => x.a === 0) && placedOk,
-        "oc21 no New catalog card; with no catalog open a vacant area beside the teams' makes a catalog, with one open none; every dashed area is transparent",
-        { a, made, b: { newCard: b.newCard, vacant: b.vacant, areas: b.areas }, placed });
+        "oc21 no New catalog card; with no catalog open a vacant area beside the teams' makes a catalog, with one open none; every dashed area is transparent; the key to lines and dots stands only while there is one to explain",
+        { keyed: keyed.key, a, made, b: { newCard: b.newCard, vacant: b.vacant, areas: b.areas }, placed });
     }
     if (on("oc22")) {
       const cats = [0, 1, 2, 3, 4].map((i) => cat(i));

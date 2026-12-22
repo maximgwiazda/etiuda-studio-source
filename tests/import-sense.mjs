@@ -22,6 +22,7 @@
  * these is a guess about bytes and a guess that rescues one file by breaking another has made
  * things worse.
  */
+import "./licensed-env.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -29,7 +30,7 @@ import { examine } from "../src/source.mjs";
 import { importPlan, importLand, openProposal, decideProposal, listProposals, INBOX,
          DECIDED } from "../src/studio.mjs";
 import { importCsv, REPORT_KIND as IMPORT_REPORT_KIND } from "../src/import.mjs";
-import { json, PROJECT_FILE, DRAFT_FILE } from "../src/publish.mjs";
+import { json, publishFull, PROJECT_FILE, DRAFT_FILE } from "../src/publish.mjs";
 import { reviewProposal } from "../src/review.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 
@@ -476,7 +477,9 @@ async function main(argv) {
 
   const F21 = await (await import("../src/engine.mjs")).format();
   const rich3 = richAt("rich-three");
-  const desk21 = JSON.parse(JSON.stringify(richDraft));
+  /* published first: with no revision to read a file against, a field it lacks is not offered for removal */
+  await publishFull({ project: rich3, notes: "One.", now: "2026-10-01T09:00:00.000Z" });
+  const desk21 = Object.assign(JSON.parse(fs.readFileSync(path.join(rich3, DRAFT_FILE), "utf8")), { rev: 1 });
   delete desk21.cards.find(c => c.id === "back-in-stock").note;
   desk21.modified = true;
   delete desk21.hash; desk21.hash = F21.contentHash(desk21);

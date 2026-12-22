@@ -467,6 +467,7 @@ function readWord(buf) {
 function unreadNotes(u) {
   return [
     u.titles && noteOf("Document titles not read: {N}.", { N: u.titles }),
+    u.above && noteOf("Lines above a table not read: {N}.", { N: u.above }),
     u.textboxes && noteOf("Text boxes not read: {N}.", { N: u.textboxes }),
     u.footnotes && noteOf("Footnotes not read: {N}.", { N: u.footnotes }),
     u.endnotes && noteOf("Endnotes not read: {N}.", { N: u.endnotes }),
@@ -507,11 +508,11 @@ function levelsOf(blocks, isData) {
 
 /** The blocks as segments, in the document's order: `{ rows: [{title, text, category, loose}] }` of replies, and `{ table,
  *  category }` for a table whose columns `isData` recognises. `loose` numbers a run of text split as a paste is, 0 a headed
- *  reply. `categories` says whether any segment has one. */
+ *  reply. `categories` says whether any segment has one, `above` how many lines stand alone over such a table and are no reply. */
 function wordSegments(blocks, isData) {
   const levels = levelsOf(blocks, isData);
   const segments = [];
-  let category = "", over = null, head = null, run = [], runs = 1, categories = false;
+  let category = "", over = null, head = null, run = [], runs = 1, categories = false, above = 0;
   const shelf = () => (over == null ? category : over);
   const add = (title, text, loose) => {
     let last = segments[segments.length - 1];
@@ -519,10 +520,13 @@ function wordSegments(blocks, isData) {
     last.rows.push({ title, text, category: shelf(), loose });
     categories = categories || !!shelf();
   };
-  const flush = () => {
+  const flush = (overTable) => {
     if (head) add(head.title, trimLines(head.lines).join("\n"), 0);
     head = null;
-    splitPaste(run.join("\n"), "").forEach((x) => add(x.title, x.body, runs));
+    const pieces = splitPaste(run.join("\n"), "");
+    /* Lines standing alone before a table, with no reply's text among them, head the table. */
+    if (overTable && pieces.every((x) => !x.body)) above += pieces.length;
+    else pieces.forEach((x) => add(x.title, x.body, runs));
     run = [];
     runs++;
   };
@@ -539,13 +543,13 @@ function wordSegments(blocks, isData) {
     } else if (b.kind === "p") line(b.text);
     else if (b.kind === "blank") line("");
     else if (isData(b)) {
-      flush();
+      flush(true);
       segments.push({ table: b, category: shelf() });
       categories = categories || !!shelf();
     } else tableLines(b.grid).forEach(line);
   });
   flush();
-  return { segments, categories };
+  return { segments, categories, above };
 }
 
 export { readWord, wordSegments, tableLines, unreadNotes, isWordZip, oldDocument, notWord, WORD_NAME };

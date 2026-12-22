@@ -18,18 +18,18 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
   } = core;
 
   const isPublished = (p) => !!(p.rev | 0);
-  /* With changes to publish counts published catalogs that differ from their last revision, not one never published. */
-  const hasChanges = (p) => !p.unreadable && isPublished(p) && (p.changes | 0) > 0;
+  /* The one count of unpublished work (src/studio.mjs changedSince), the Replies page's own: a catalog never published counts too. */
+  const hasChanges = (p) => !p.unreadable && (p.changes | 0) > 0;
   function isReadByTeam(p) {
     if (!Array.isArray(S.teams)) return false;
     return S.teams.some((t) => teamCarries(t, p) && Array.isArray(t.teammates) && t.teammates.some((m) => m && m.admitted));
   }
 
   function draftWords(p) {
-    /* a catalog never published has nothing to differ from, so its Draft says nothing */
-    if (!isPublished(p) || p.changes == null || p.changes === "") return "";
+    if (p.changes == null || p.changes === "") return "";
     const n = p.changes | 0;
-    return n > 0 ? T("Changes to publish: {N}", { N: n }) : T("as published");
+    /* only what waits is said: an empty cell never stands for changes */
+    return n > 0 ? T("Changes to publish: {N}", { N: n }) : "";
   }
   function checksWords(p) {
     if (p.checks == null || p.checks === "") return "";
@@ -98,6 +98,7 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
     const num = document.querySelector('#main .lib-filters [data-v="changes"] .num');
     if (num) num.textContent = String(listedProjects().filter(hasChanges).length);
   }
+  const libTried = new Set();
   function fillLibraryFacts() {
     if (!API || typeof API.rowFacts !== "function") return;
     const gen = ++libFill;
@@ -108,12 +109,13 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
         if (gen !== libFill || S.home !== "library" || S.screen !== "projects") return;
         let r = null;
         try { r = await API.rowFacts(p.dir); } catch (e) { r = null; }
+        libTried.add(p.dir);
         if (gen !== libFill || !r || r.error) continue;
         const was = p.changes;
         if (typeof r.changes === "number") p.changes = r.changes;
         if (typeof r.checks === "number") p.checks = r.checks;
         p.damaged = !!r.damaged;
-        const wasIn = isPublished(p) && was != null && (was | 0) > 0;
+        const wasIn = !p.unreadable && was != null && (was | 0) > 0;
         const nowIn = hasChanges(p);
         if (S.pfilter === "changes" && wasIn !== nowIn) {
           paintLibrary();
@@ -132,6 +134,8 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
         if (checks && p.checks != null) checks.innerHTML = checksCell(p);
         libFit();
       }
+      /* the filter's rows were still being counted at the paint, and none came: say so, once */
+      if (gen === libFill && S.pfilter === "changes" && !S.q && !$("#main [data-lib-empty]") && !listedProjects().some(hasChanges)) paintLibrary();
     })();
   }
 
@@ -230,8 +234,7 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
     const f = ovFacts.get(p.dir);
     const fresh = f && f.key === ovFactsKey(p);
     const changes = p.changes != null && p.changes !== "" ? p.changes | 0 : fresh ? f.changes : null;
-    /* a catalog never published has no changes to publish: its card already says it is not published */
-    return { changes: isPublished(p) ? changes : 0, findings: fresh ? f.findings : null };
+    return { changes, findings: fresh ? f.findings : null };
   }
   /** The facts every listed catalog lacks, read one at a time after the page is on screen, then one paint if anything changed. */
   function ovFillFacts() {
@@ -497,7 +500,7 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
       const more = rows.length - OV_ZONE_CAP;
       cards = rows.length ? rows.slice(0, OV_ZONE_CAP).map(card).join("")
         + (more > 0 ? '<a class="zc more" data-act="ov-follow" tabindex="0"><span>' + esc(T("More in Settings, Teams and licence: {N}", { N: more })) + '</span><i class="arr">' + I("forward") + "</i></a>" : "")
-        : s === "following" || s === "joining" ? '<div class="zc none">' + esc(T("Nothing has been sent yet.")) + "</div>" : "";
+        : "";
     }
     return '<div class="zone-m" data-zone="member"><div class="zh">' + esc(T("A team you are a member of")) + "</div>" + who
       + (cards ? '<div class="zcards">' + cards + "</div>" : "")
@@ -525,13 +528,13 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
       /* the archive's editions (listProjects' `editions`), not the rev, which is the project's own counter */
       const totalEditions = all.reduce((acc, p) => acc + (p.editions | 0), 0); /* plant:txpr-pr18 */
       const totalTeammates = led.reduce((acc, t) => acc + ((t.teammates && t.teammates.length) || 0), 0);
-      /* While any catalog's Review is still being read, or one could not be counted, the head states no number and no "nothing needs you",
-         and its dot is neither amber nor green: a number it does not have is never told. */
+      /* While a Review is still being read, or one could not be counted, the head states no number: one it does not have is never told.
+         With nothing waiting it says nothing. */
       const counting = all.some(ovReviewPending); /* plant:rv-head */
       const notAll = !counting && all.some(ovReviewFailed);
-      const count = '<span class="hn"><i class="st-dot' + (needN && !counting && !notAll ? " look" : "") + '" aria-hidden="true"></i>'
-        + esc(counting ? T("catalogs needing you: still counting") : notAll ? T("catalogs needing you: not all counted")
-          : needN ? T("catalogs needing you: {N}", { N: needN }) : T("nothing needs you")) + "</span>";
+      const needs = counting ? T("catalogs needing you: still counting") : notAll ? T("catalogs needing you: not all counted")
+        : needN ? T("catalogs needing you: {N}", { N: needN }) : "";
+      const count = needs ? '<span class="hn"><i class="st-dot' + (needN && !counting && !notAll ? " look" : "") + '" aria-hidden="true"></i>' + esc(needs) + "</span>" : "";
       const sep = " · ";
       const totals = '<span class="tot">' + ovNumHtml(T("catalogs: {N}", { N: "\u0001" }), "catalogs", all.length) /* plant:ov-total */
         + sep + ovNumHtml(T("replies: {N}", { N: "\u0001" }), "cards", totalCards)
@@ -572,8 +575,10 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
     const rightHtml = led.length
       ? teamsShown.map((t) => ovTeamHtml(t, led.indexOf(t), all.filter((p) => teamCarries(t, p)))).join("")
       : '<div class="cv team vacant" data-ov-vacant="teams"><p>' + esc(T("This Studio leads no team yet.")) + '</p><button class="btn sm" data-act="team-new">' + I("add") + esc(T("New team…")) + "</button></div>";
-    const keys = '<div class="ckeys"><span><i class="k"></i>' + esc(T("published as the draft stands")) + '</span><span><i class="k dt"></i>' + esc(T("changes to publish"))
-      + '</span><span><i class="dk"><i></i></i>' + esc(T("desk has the new revision")) + '</span><span><i class="dk old"><i></i></i>' + esc(T("desk has an older one")) + "</span></div>";
+    /* the key stands only while there is a line or a team's computer for it to explain */
+    const explains = left.some((x) => x.team) || teamsShown.some((t) => (t.teammates || []).length);
+    const keys = explains ? '<div class="ckeys"><span><i class="k"></i>' + esc(T("published")) + '</span><span><i class="k dt"></i>' + esc(T("changes to publish"))
+      + '</span><span><i class="dk"><i></i></i>' + esc(T("desk has the new revision")) + '</span><span><i class="dk old"><i></i></i>' + esc(T("desk has an older one")) + "</span></div>" : "";
     /* THE ROW FOR NEEDS OUT OF VIEW (section 5): one pill per catalog with a need and a card on the page, its card's own amber chips. */
     const pills = left.map((x) => x.p).map((p) => {
       const team = ovTeamOf(p), chips = ovChips(p, team, tabbed(p));
@@ -828,6 +833,7 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
       : S.pfilter === "published" ? isPublished(p)
       : S.pfilter === "desks" ? isReadByTeam(p) : true));
     const none = emptyBlockHtml();
+    const counting = S.pfilter === "changes" && kept.some((p) => !p.unreadable && p.changes == null && !libTried.has(p.dir));
     const pill = (key, name, num, on) => "<a" + saidOn("filter", on, "fchip") + ' data-act="section" data-v="' + esc(key)
       + '" tabindex="0">' + esc(name) + '<span class="num">' + esc(num) + "</span></a>";
     /* While words stand each filter counts the catalogs it would show under them, never the totals. */
@@ -883,9 +889,12 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
       + '<p class="lede">' + esc(T("Every catalog this Studio holds.")) + " "
       + esc(T("A catalog is one folder on disk: its draft, its published revisions and its details.")) + "</p>"
       + (kept.length ? "" : none)
-      + (kept.length ? '<div class="pane lib-pane"><table class="reg"><thead>' + head + "</thead><tbody>" + rows + "</tbody></table></div>" : "")
+      + (list.length ? '<div class="pane lib-pane"><table class="reg"><thead>' + head + "</thead><tbody>" + rows + "</tbody></table></div>" : "") /* no bare column heads */
       /* With words in the bar and no catalog found, the one line of the designer's sheet. */
       + (q && kept.length && !list.length ? '<p class="sx-none" data-lib-none>' + esc(T("No catalog matches this search.")) + "</p>" : "")
+      /* a filter with nothing under it, once every row it asks about has been counted */
+      + (!q && kept.length && !list.length && !counting ? '<div data-lib-empty>' + core.ptNoneHtml({ said: T("No catalog is shown"),
+        acts: '<button type="button" class="btn sm" data-act="section" data-v="all">' + esc(T("Show every catalog")) + "</button>" }) + "</div>" : "")
       + fileToastHtml()
       + (S.err ? '<div class="dashed" style="margin-top:14px">' + esc(errText()) + "</div>" : "")
       + "</div>";

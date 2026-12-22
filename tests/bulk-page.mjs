@@ -15,7 +15,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SELF = fileURLToPath(import.meta.url);
 const SCRATCH = path.join(ROOT, "scratch", "bulk-page");
-const EXPECTED = 56;
+const EXPECTED = 58;
 const NB = String.fromCharCode(160);
 
 let asserted = 0, skipped = 0, failed = 0;
@@ -113,7 +113,7 @@ async function main(argv) {
      owner's notes of 16 December (moved: the acts began at Move to a category). */
   check(home.node("#bulk").hidden === false && text(bar).startsWith("3 replies selected Edit Move to a category Delivery Workshops Retire ")
         && !/data-act="bulk-delete"/.test(bar)
-        && /title="Shift\+click selects a range"/.test(bar) && /data-act="sel-more"/.test(bar) && /data-act="bulk-untick">Clear</.test(bar)
+        && /title="Shift\+click selects a range"/.test(bar) && /data-act="sel-more"/.test(bar) && /data-act="bulk-untick"[^>]*>Clear</.test(bar)
         && /<span class="btn sm sel-move"><svg[\s\S]*?<\/svg><select id="bulkMove"/.test(bar) && count(bar, "<option") === 3,
     "bp2b with 3 ticked the bar says so, offers Edit, each category to move to, Retire (published cards only retire, no Delete), More and Clear: " + text(bar));
   P.S.find = { whole: true, matchCase: false, to: "", rows: null, places: 0, off: new Set(), asked: null };
@@ -134,6 +134,21 @@ async function main(argv) {
     "bp3b the undo bar says what was done and offers Undo: " + text(undoBar));
   check(P.S.open.draft.cards.filter(c => c.retired).length === 3 && home.node("#bulk").hidden === true,
     "bp3c the page's own draft took the change and the bar went with the ticks");
+  P.__get("window.STUDIO_T.set")("pl");
+  P.paintUndo();
+  const inPolish = [text(home.node("#undo").innerHTML), P.__get("document.documentElement.lang")];
+  P.__get("window.STUDIO_T.set")("en");
+  P.paintUndo();
+  check(/^Wycofano:\s3\sodpowiedzi\./.test(inPolish[0]) && inPolish[1] === "pl" && P.__get("document.documentElement.lang") === "en",
+    "bp3h after a change of language the standing line speaks it, and the page says which language it is: " + JSON.stringify(inPolish));
+  const offer = P.S.undo;
+  P.S.undo = { dir, bulk: true, review: true, undone: true, said: "Undone: Card one" };
+  P.paintUndo();
+  const goneLine = home.node("#undo").innerHTML;
+  check(/Undone: Card one/.test(goneLine) && !/data-act="card-undo"/.test(goneLine) && !/class="key"/.test(goneLine) && /data-act="undo-close"/.test(goneLine),
+    "bp3i a line that has no Undo button shows no key for one: " + text(goneLine));
+  P.S.undo = offer;
+  P.paintUndo();
   await P.ACTS["card-undo"]();
   check(Buffer.compare(bytes(dir), before) === 0 && P.S.undo === null && P.S.open.draft.cards.every(c => !c.retired),
     "bp3d one Undo takes all 3 flags off, in the file byte for byte and in the page");

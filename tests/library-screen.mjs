@@ -390,7 +390,7 @@ async function main() {
       };
       return { heads, harbour: row("Harbour lamps"), quay: row("Quay ropes"), pier: row("Pier signs"), bollards: row("Bollards") };
     });
-    check(cells.harbour && cells.harbour.Draft === "as published" && cells.harbour.Findings === "none"
+    check(cells.harbour && cells.harbour.Draft === "" && cells.harbour.Findings === "none"
       && cells.harbour.Published === "rev 4" && cells.harbour.Reaches === "North quay"
       && cells.harbour.Languages === "EN, PL" && /^\d{1,2}\s[^\s\d]{3}(\s\d{4})?$/.test(cells.harbour["Last edited"] || "")
       && cells.quay && cells.quay.Draft === "Changes to publish: 3" && cells.quay.Findings === "2 findings"
@@ -673,8 +673,8 @@ async function main() {
       pl: { harbour: "wersja 12 · trafia do: Orders, Returns", quay: "wersja 4 · nie trafia jeszcze do nikogo", pier: "nieopublikowany · nie trafia jeszcze do nikogo",
         bollards: "wersja 2 · trafia do: Orders, Returns, Warranty", lanterns: "wersja 3 · trafia do: Orders, Returns +2", fenders: "wersja 7 · trafia do: Orders, Returns +10" },
     };
-    const WORDS = { en: { d17: "Changes to publish: 17", d0: "as published", f3: "3 findings", f1: "1 finding", f0: "none" },
-      pl: { d17: "Zmiany do publikacji: 17", d0: "bez zmian", f3: "Usterki: 3", f1: "Usterki: 1", f0: "brak" } };
+    const WORDS = { en: { d17: "Changes to publish: 17", f3: "3 findings", f1: "1 finding", f0: "none" },
+      pl: { d17: "Zmiany do publikacji: 17", f3: "Usterki: 3", f1: "Usterki: 1", f0: "brak" } };
     const l17 = [];
     for (const lang of ["en", "pl"]) {
       const lp = await libAt(900, lang);
@@ -690,7 +690,7 @@ async function main() {
       if (!(f.subTitle && TEAM12.every((t) => f.subTitle.indexOf(t) >= 0))) fails17.push("sub tooltip");
       if (!(r.rows.every((x) => x.unread || (x.reach === null && x.pub === null)))) fails17.push("columns");
       if (!(h.draft && h.draft.seen === "17" && h.draft.title === WORDS[lang].d17 && h.draft.heard === WORDS[lang].d17
-        && q.draft && q.draft.seen === "" && q.draft.title === WORDS[lang].d0 && q.draft.heard === WORDS[lang].d0)) fails17.push("compact");
+        && !q.draft)) fails17.push("compact");
       /* Findings in the compact cells: a count shows its number as the link, its words the tooltip and what is heard; none shows none */
       const bo = by.bollards || {};
       if (!(h.checks && h.checks.seen === "3" && h.checks.title === WORDS[lang].f3 && h.checks.heard === WORDS[lang].f3
@@ -806,13 +806,13 @@ async function main() {
           .some((tr) => tr.children[col(h)] && dotIn(tr.children[col(h)])) ? "dot in " + h : "")).filter(Boolean);
         const shape = (d) => !!d && d.w === 7 && d.h === 7 && d.round && Math.abs(d.gap - 8) <= 0.6 && Math.abs(d.off) <= 1 && d.ink === ink;
         return { theme, heads, harbourDraft, quayDraft, quayChecks, harbourChecks, others,
-          ok: shape(harbourDraft) && shape(quayDraft) && shape(quayChecks) && shape(harbourChecks)
-            && harbourDraft.colour === want.ok && harbourChecks.colour === want.ok && quayDraft.colour === want.look && quayChecks.colour === want.look
+          ok: harbourDraft === null && shape(quayDraft) && shape(quayChecks) && shape(harbourChecks)
+            && harbourChecks.colour === want.ok && quayDraft.colour === want.look && quayChecks.colour === want.look
             && !others.length };
       }, theme));
     }
     check(l12.every((x) => x.ok),
-      "l12 in Polish, light and dark, Draft and Findings carry a 7 px round dot 8 px before their words and centred on the line, green for as published and all clear, amber for waiting, the words in ink; Reaches and Published carry none", l12);
+      "l12 in Polish, light and dark, Draft and Findings carry a 7 px round dot 8 px before their words and centred on the line, green for all clear, amber for waiting, the words in ink; a draft with nothing to publish is an empty cell; Reaches and Published carry none", l12);
     await pl.close();
 
   } finally {

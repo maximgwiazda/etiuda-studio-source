@@ -77,7 +77,7 @@ const WORDS = [
   ["A13", "The customer's full name", "Imię i nazwisko klienta"],
   ["A14", "Words by the customer's gender", "Słowa dobrane do płci klienta"], ["A15", "Words by the time of day", "Słowa dobrane do pory dnia"],
   ["A16", "The chosen scenario, worded for a sentence", "Wybrana sytuacja, w formie do zdania"], ["A17", "The chosen scenario's name", "Nazwa wybranej sytuacji"],
-  ["A18", "The agent's name as customers see it", "Imię agenta widoczne dla klientów"], ["A19", "The agent's initials", "Inicjały agenta"],
+  ["A18", "The agent's name as customers see it", "Imię konsultanta widoczne dla klientów"], ["A19", "The agent's initials", "Inicjały konsultanta"],
   ["A20", "Who is on the chat, for a comment", "Kto jest na czacie, do komentarza"], ["A21", "What was done, for a comment", "Co zrobiono, do komentarza"],
   ["A23", "Back to Etiuda's own", "Przywróć ustawienia domyślne"], ["A24", "“{NAME}” is Etiuda's own again.", "Przywrócono ustawienia domyślne: „{NAME}”."],
   ["A25", "Delete", "Usuń"], ["A26", "Deleted “{NAME}”. ##variable", "Usunięto zmienną „{NAME}”."],

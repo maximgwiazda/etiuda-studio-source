@@ -252,7 +252,7 @@ async function main(argv) {
   P.ACTS.tick(el({ "data-id": card.a }));
   const bar4 = () => home.node("#bulk").innerHTML;
   check(/^<b title="Shift\+click selects a range">2\sreplies selected<\/b>/.test(bar4()) && !/not shown/.test(bar4())
-        && /data-act="sel-more"/.test(bar4()) && /data-act="bulk-untick">Clear</.test(bar4()),
+        && /data-act="sel-more"/.test(bar4()) && /data-act="bulk-untick"[^>]*>Clear</.test(bar4()),
     "g4a the bar says how many replies are selected, with More and Clear, and nothing of rows not shown while every one is");
   check(/^2\sreplies selected$/.test(home.node("#said").textContent),
     "g4b a press on a box is said with the count: " + home.node("#said").textContent);

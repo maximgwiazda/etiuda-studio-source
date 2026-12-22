@@ -654,6 +654,8 @@
         S.err = null;
         await core.loadProjects();
         paint();
+        /* Added from the page, the catalog opens. The tour asks for its Open as a step of its own. */
+        if (r && r.dir && S.tour == null) await core.openDir(r.dir);
       } finally { run.adding = false; }
     },
   };

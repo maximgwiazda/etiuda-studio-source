@@ -31,8 +31,8 @@
  *   rc14 a title begun in a row before a Save of that reply answers is kept, field and words, and Enter then saves it
  *   rc15 a retired reply the list does not show is stepped past: Move up and Alt+Down always change what is seen, and the first
  *       reply shown has Move up greyed
- *   rc16 in Polish at 900 by 560 a category with a change waiting keeps its count of replies whole beside the chip, which gives its
- *       number and says its sentence on the pointer's rest
+ *   rc16 in Polish at 900 by 560 a category's count gives way by losing its word, the number after its name, and both of its
+ *        chips stand whole
  *
  * RC_ONLY=<leg> runs one leg.
  *
@@ -520,24 +520,31 @@ try {
     for (const id of Object.values(R)) await S.saveCard(dir, id, { title: { pl: "Tytuł " + name(id) }, body: { pl: "Zdanie." } });
     await publishFull({ project: dir, folder: path.join(SCRATCH, "share"), notes: "Narrow." });
     await S.saveCard(dir, R.t1, { body: { pl: "Zdanie zmienione." } });
+    await S.saveCard(dir, R.t2, { body: { pl: "" } });
     LANG = "pl";
     const page = await boot(browser);
     await page.setViewport({ width: 900, height: 560, deviceScaleFactor: 1 });
     await settle(page);
     seen.row = await page.evaluate((id) => {
-      const row = document.querySelector('#main .reg tr.cat[data-id="' + id + '"]'), n = row.querySelector(".cf-n"), chip = row.querySelector(".cf-s .st.wait");
-      const rg = document.createRange();
-      rg.selectNodeContents(n);
-      return { count: n.textContent.replace(/\u00a0/g, " "), over: rg.getBoundingClientRect().right - n.getBoundingClientRect().right,
-        chipOver: chip.scrollWidth - chip.clientWidth, shown: chip.innerText.replace(/\s+/g, " ").trim(), tip: chip.title.replace(/\u00a0/g, " ") };
+      const row = document.querySelector('#main .reg tr.cat[data-id="' + id + '"]'), num = row.querySelector(".cat-num"), words = row.querySelector(".cf-n");
+      const chips = Array.from(row.querySelectorAll(".cf-s .st"));
+      /* the words a chip shows are its sentence, or the short form standing in for it */
+      const on = (c) => c.querySelector(c.getAttribute("data-at") ? ".sh.f" + c.getAttribute("data-at") : ".tx");
+      return { num: num && getComputedStyle(num).display !== "none" ? num.textContent : "", after: !!num && num.previousElementSibling.classList.contains("cat-n"),
+        hidden: words.getBoundingClientRect().width <= 1, said: words.textContent.replace(/\u00a0/g, " "),
+        shown: chips.map((c) => on(c).textContent.replace(/\s+/g, " ").trim()),
+        whole: chips.every((c) => on(c).getBoundingClientRect().right <= c.closest(".cf-s").getBoundingClientRect().right + 0.5
+          && [on(c)].concat(Array.from(on(c).querySelectorAll(".p"))).every((p) => p.scrollWidth <= p.clientWidth + 1)) };
     }, tide);
-    f.count = seen.row.count === "2 odpowiedzi" && seen.row.over <= 0.5;
-    f.chip = seen.row.chipOver <= 0 && /1$/.test(seen.row.shown) && seen.row.tip === "Zmiany do publikacji: 1";
+    seen.head = await page.evaluate(() => Array.from(document.querySelectorAll("#main .rc-head .fchip")).map((c) => c.innerText.replace(/\s+/g, " ").trim()));
+    f.count = seen.row.num === "2" && seen.row.after && seen.row.hidden && seen.row.said === "2 odpowiedzi";
+    f.chips = seen.row.shown.join("|") === "Do publikacji: 2|Braki: 1" && seen.row.whole;
+    f.head = seen.head.join("|") === "Do publikacji: 2|Braki: 1";
     f.clean = page.__errs.length === 0;
     seen.errs = page.__errs;
     await page.close();
     LANG = "en";
-    check("rc16", held(f), "in Polish at 900 by 560 a category with a change waiting keeps its count whole beside the chip", { f, seen });
+    check("rc16", held(f), "in Polish at 900 by 560 a category's count gives way by losing its word, the number after its name, and both chips stand whole", { f, seen });
   });
 } finally {
   await browser.close();

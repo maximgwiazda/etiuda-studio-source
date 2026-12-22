@@ -1,6 +1,6 @@
 /* WHERE A TEXT IS CUT INTO REPLIES, AND ITS HISTORY: node tests/import-marks.mjs [--seed N]. No page; the page's own legs are tests/import-page.mjs.
  *   mk1  the guess over invented texts in both languages, and the question only where the text does not tell
- *   mk2  similar lines: after two marks by hand, never one a person unmarked, one step for them all
+ *   mk2  similar lines: after two marks by hand on titles, never one a person unmarked, one step for them all
  *   mk3  one history: marks, typing and the answer come back in the order they were made, the caret with them
  *   mk4  a run of typing is one step; a pause, a move of the caret and another kind of edit begin the next
  *   mk5  random edits and marks against a model of lines: a mark goes with its line, every line stands in one piece, and each step back
@@ -20,7 +20,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "import-marks");
 const Cut = createRequire(import.meta.url)(path.join(ROOT, "ui", "cutting.js"));
-const EXPECTED = 33;
+const EXPECTED = 35;
 
 let asserted = 0, failed = 0;
 function check(cond, line) {
@@ -57,6 +57,12 @@ const mail = (l) => PARAS[l].map((r) => r.join("\n\n") + "\n\n" + END[l]).join("
 const LOOSE = {
   en: "lost ticket\nA new one is printed at the pier office, at no cost.\nThe old one stops working.\nlate boat\nThe boat waits for the train from the coast tonight.\n\nLater ones leave as planned.\nwet seats\nThe crew dries them before every sailing in the season.\nno signal\nThe upper deck has a stronger signal than the cabin does.",
   pl: "zgubiony bilet\nNowy drukuje biuro przystani, bez żadnych kosztów.\nPoprzedni traci ważność.\nspóźniony prom\nProm czeka dziś na pociąg znad morza.\n\nKolejne odpływają zgodnie z rozkładem.\nmokre fotele\nZałoga wyciera je przed każdym rejsem w sezonie.\nbrak zasięgu\nNa górnym pokładzie zasięg jest lepszy niż w kabinie.",
+};
+const SENTENCES = {
+  en: ["The pier opens at nine tomorrow.", "Tickets are sold on board.", "The boat leaves from the north steps.", "A bicycle travels free on the lower deck.",
+    "Your refund was sent this morning.", "It should reach the account within two days.", "The office is closed on Sunday.", "A message left there is answered on Monday."].join("\n\n"),
+  pl: ["Przystań otwiera jutro o dziewiątej.", "Bilety sprzedawane są na pokładzie.", "Prom odpływa od północnych schodów.", "Rower podróżuje bezpłatnie na dolnym pokładzie.",
+    "Zwrot wysłaliśmy dziś rano.", "Powinien dotrzeć na konto w ciągu dwóch dni.", "W niedzielę biuro jest nieczynne.", "Na zostawioną wiadomość odpowiadamy w poniedziałek."].join("\n\n"),
 };
 const TIDY = {
   en: "Pier closed\nThe pier is closed this Friday.\n\nNew hour\nThe boat leaves at nine from now on.\n\nTwo tickets\nBoth stand in one message.\n\nPlease keep it.",
@@ -104,6 +110,14 @@ async function main(argv) {
     const all = marksOf(d).join("|");
     Cut.undo(d);
     check(all === [e, a, b, c].join("|") && marksOf(d).join("|") === [e, a, b].join("|"), "mk2 " + l + " the similar lines are marked, and taken back, as one step");
+    /* Marks on sentences: nothing says which other sentences begin a reply. */
+    const q = Cut.doc(SENTENCES[l]);
+    Cut.choose(q, "marks");
+    const heads = Cut.view(q).look.words;
+    Cut.press(q, heads.indexOf(heads.filter(Boolean)[2]));
+    Cut.press(q, heads.indexOf(heads.filter(Boolean)[4]));
+    const offered = Cut.similar(Cut.view(q).look, Cut.view(q).starts, q.hand);
+    check(Object.keys(q.hand).length === 2 && !offered.length, "mk2 " + l + " two marks on sentences offer nothing: " + offered.length);
   }
 
   /* ---- mk3 ---- */

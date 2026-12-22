@@ -668,8 +668,8 @@ function examine(o) {
       tables.set(b, t);
       return t;
     };
-    const { segments, categories } = wordSegments(doc.blocks, (b) => !!tableOf(b));
-    unreadNotes(doc.unread).forEach(n => note("warning", n, { loss: true }));
+    const { segments, categories, above } = wordSegments(doc.blocks, (b) => !!tableOf(b));
+    unreadNotes({ ...doc.unread, above }).forEach(n => note("warning", n, { loss: true }));
     const prose = segments.flatMap(g => (g.rows || []).map(r => r.text));
     const main = opts.primary || (prose.length ? detect(prose).verdict : "") || "";
     const names = categories ? ["Title", "Text", "Category"] : ["Title", "Text"];

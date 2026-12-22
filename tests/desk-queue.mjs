@@ -33,7 +33,7 @@ import { publishAt } from "./plain-publish.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "desk-queue");
-const EXPECTED = 27;
+const EXPECTED = 29;
 const NL = String.fromCharCode(10);
 const PREFIX = "etiuda-desk-branch" + NL;
 const PASS = "a passphrase for the lead's key in this gate";
@@ -155,8 +155,8 @@ async function main(argv) {
     process.stdout.write("       rows " + JSON.stringify(keysOf(r1)) + "\n");
     return r1.ok && same(keysOf(r1), [X_GOES, Y_CHANGES].sort());
   });
-  await leg("dq1d THE CONTROL: the same file pinning an edition no archived one hashes to has no base, so nothing"
-    + " is left out and every row is held, the lead's z and w included", async () => {
+  await leg("dq1d THE CONTROL: the same file pinning an edition no archived one hashes to has no base, so no removal is"
+    + " offered and every other row is held, the lead's z and w included", async () => {
     const unpinned = deskFile(ala, rev4, { grew: { id: projectId, rev: 4, sha: "sha256:" + "0".repeat(64) }, edit: d => {
       d.cards = d.cards.filter(c => c.id !== ids.x); d.cards.find(c => c.id === ids.y).body.en = yAla;
     } });
@@ -165,7 +165,24 @@ async function main(argv) {
     fs.rmSync(at);
     const held = r.changes.filter(c => c.conflict).map(c => c.key);
     return r.ok && held.length === r.changes.length && held.indexOf("card:" + ids.z + ":body.en") >= 0
-      && held.indexOf("card:" + ids.w + ":body.en") >= 0 && held.indexOf(X_GOES) >= 0;
+      && held.indexOf("card:" + ids.w + ":body.en") >= 0 && !r.changes.some(c => c.op === "remove");
+  });
+  await leg("dq1f where that file lacks replies, its proposal says once that they are not shown; a file with a base here, and one"
+    + " lacking none, say nothing", async () => {
+    const zeros = { id: projectId, rev: 4, sha: "sha256:" + "0".repeat(64) };
+    const note = "Made from a revision that is not on this computer, so what is missing from it is not shown.";
+    const said = async (opts, ext) => {
+      const at = place(SHARE, deskFile(ala, rev4, opts), path.relative(SHARE, fileOf(ala)) + ext);
+      const o = await S.openProposal(dir, at);
+      fs.rmSync(at);
+      return o.ok && [o.unshown === true, o.notes.filter(n => (n.said || n).frame === note).length];
+    };
+    const lacks = d => { d.cards = d.cards.filter(c => c.id !== ids.x); d.cards.find(c => c.id === ids.y).body.en = yAla; };
+    const got = [await said({ grew: zeros, edit: lacks }, ".lacks.ec"), await said({ edit: lacks }, ".based.ec"),
+      await said({ grew: zeros, edit: d => { d.cards.find(c => c.id === ids.y).body.en = yAla; } }, ".whole.ec"),
+      await said({ grew: zeros, edit: d => { delete d.cards.find(c => c.id === ids.y).body.pl; } }, ".field.ec")];
+    process.stdout.write("       said " + JSON.stringify(got) + "\n");
+    return same(got, [[true, 1], [false, 0], [false, 0], [true, 1]]);
   });
   const copyA = path.join(projects, "accept-all");
   fs.cpSync(dir, copyA, { recursive: true });
@@ -179,6 +196,22 @@ async function main(argv) {
         && /lead rewrote it\.$/.test(card("z").body.en) && /lead rewrote it today\.$/.test(card("w").body.en)
         && entry.from === "Ala" && entry.desk === ala.id && log.decided.every(d => d.desk === ala.id);
     });
+
+  await leg("dq1g in the queue a desk's file answered in full is decided, one only lacking what has no base is not, and it"
+    + " says it left rows out", async () => {
+    const zeros = { id: projectId, rev: 4, sha: "sha256:" + "0".repeat(64) };
+    const rowOf = async (project, at) => (await S.listProposals(project)).proposals.find(p => p.file === at) || {};
+    const done = await rowOf(copyA, alaAt);
+    const eli = newDesk("Eli");
+    const at = place(SHARE, deskFile(eli, readJson(path.join(dir, DRAFT_FILE)), { grew: zeros,
+      edit: d => { d.cards = d.cards.filter(c => c.id !== ids.x); } }), path.relative(SHARE, fileOf(eli)));
+    const only = await S.openProposal(dir, at);
+    const bare = await rowOf(dir, at);
+    fs.rmSync(at);
+    process.stdout.write("       " + JSON.stringify([done.pending, done.decided, done.dropped, only.changes.length, bare.pending, bare.decided, bare.dropped, bare.unshown]) + "\n");
+    return done.pending === 0 && done.decided === true && !done.dropped
+      && bare.pending === 0 && !bare.decided && bare.dropped > 0 && bare.unshown === true;
+  });
 
   /* A KEPT SHARED CARD (board 1013): a custom card carrying `from: {desk, card}` in the keeper's own desk file. The row's card
      must reach the page whole, `from` included, so that the page can group every keeper's copy of one shared card. */

@@ -15,7 +15,8 @@
  *   wd14 a document saved by Word itself comes in whole, each reply in its language
  *   wd15 a column headed by a language's name is that language's text
  *   wd16 a reply under a heading or pasted comes in as the language it plainly reads as
- *   wd17 columns read as one are named */
+ *   wd17 columns read as one are named
+ *   wd18 a line alone above a table of replies is no reply: it is named as not read, and no column takes it for its example */
 import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
@@ -27,7 +28,7 @@ import { clearScratch, dropScratch } from "./scratch.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "import-word");
-const EXPECTED = 60;
+const EXPECTED = 62;
 
 let asserted = 0, failed = 0;
 function check(cond, line) {
@@ -426,6 +427,17 @@ async function main() {
   const full = await csv("full.csv", ["Title,Text,Body", "Parking,one,two"]);
   check(full.doubled.length === 1 && !whats(full).some((x) => /^Read as one column/.test(x)),
     "wd17 two columns a row fills both of stay the question: " + JSON.stringify(whats(full)));
+
+  /* ---- wd18: lines above a table ---- */
+  const rowsOf = table([["Title", "Text"], ["Parking", "Parking is free."], ["Seats", "Chosen at booking."]]);
+  const headed = await read(docx(para("Replies, December") + blank + rowsOf + para("Written by the desk")
+    + table([["Title", "Text"], ["Garage", "The garage shuts at ten."]])));
+  const example = headed.columns.map((c) => c.first).join(" | ");
+  check(headed.replies.length === 3 && !headed.out.length && notes(headed).join() === "Lines above a table not read: 2." && example === "Parking | Parking is free.",
+    "wd18 a line alone above a table is not counted, is named, and no column takes it: " + JSON.stringify([headed.out.map((x) => x.title), notes(headed), example]));
+  const signedOff = await read(docx(para("Lost bag") + para("We are looking for it.") + blank + para("With thanks") + rowsOf));
+  check(bodies(signedOff)[0] === "We are looking for it.\n\nWith thanks" && !notes(signedOff).length,
+    "wd18 a line that ends the reply above it stays with that reply: " + JSON.stringify([bodies(signedOff)[0], notes(signedOff)]));
 
   dropScratch(SCRATCH, "import-word");
   if (asserted !== EXPECTED) {

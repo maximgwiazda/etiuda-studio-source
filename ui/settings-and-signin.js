@@ -13,7 +13,7 @@ let doorButtonsWere = false;
   const {
     $, ACTS, API, I, PREF_DEFAULTS, S, T, TOUR, aiHost, announce, applyAnimations, applyDensity, applyTheme, chordSaid, coverCancel, edDropUnsaved, edsClear,
     doorDown, edUnsavedAll, errOf, errText, esc, heldBase, landOn, licenceSaid, loadProjects, localDay, markHtml, monoSaid, monoVars, newerNote,
-    newerOut, newerStands, onScreen, paint, paintAcctPop, paintCover, paintMain, paintNewPage, paintOverview, proxyAskHang,
+    newerOut, newerStands, onScreen, paint, paintAcctPop, paintCover, paintMain, paintNewPage, paintOverview, paintUndo, proxyAskHang,
     saidOn, saidOnIn, saidText, samePath, sayOnly, screenOpen, searchFold, seg, signOutGo, sizeAsk, switchAsk, teamDefaultName, teamName, teamOwnName, tell, tourState, updateOffer,
     updateSeeHtml
   } = core;
@@ -2364,10 +2364,22 @@ let doorButtonsWere = false;
         sayOnly(T("Press the new shortcut (Esc to cancel, Ctrl+Backspace for the default)"));
       }
     },
+    "sc-undo": async () => {
+      const t = S.scTaken;
+      if (!t) return;
+      const now = StudioKeys.getStoredOverrides();
+      StudioKeys.loadShortcuts(t.was);
+      const kept = saveShortcuts(t.row, now);
+      sxPagePaint();
+      /* refused, the line stays and the row says why */
+      if ((await kept) && S.scTaken === t) { S.scTaken = null; paintUndo(); }
+    },
     "reset-shortcuts": async () => {
       if (typeof StudioKeys !== "undefined" && StudioKeys.resetShortcuts) {
         const was = StudioKeys.getStoredOverrides();
         StudioKeys.resetShortcuts();
+        S.scTaken = null;
+        paintUndo();
         const kept = saveShortcuts("shortcuts-reset", was);
         sxPagePaint();
         if (await kept) sayOnly(T("Shortcuts reset"));

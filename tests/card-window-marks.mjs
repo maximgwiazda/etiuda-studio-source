@@ -201,7 +201,7 @@ async function main(argv) {
   const h1 = await open(A.tok, "en");
   const m1 = mirror(h1, "en");
   const tab1 = (/<button[^>]*data-v="pl"[^>]*>/.exec(h1) || [""])[0];
-  check(/<span class="mg-w">\{OLDX\}<\/span>/.test(m1) && !waved(h1, "r") && /aria-description="Finding: /.test(box(h1, "en")) && tabWaved(h1, "pl")
+  check(/<span class="mg-w"><u>\{OLDX\}<\/u><\/span>/.test(m1) && !waved(h1, "r") && /aria-description="Finding: /.test(box(h1, "en")) && tabWaved(h1, "pl")
         && /aria-description="Finding: [^"]*OLDX/.test(tab1),
     "mk1 a body finding with words is waved under those words, not under the Reply label, the box described, the Polish tab waved and described: "
     + J({ mirror: plain(m1), label: waved(h1, "r"), box: box(h1, "en").slice(0, 160), pl: tabWaved(h1, "pl"), tab: tab1 }));
@@ -280,7 +280,7 @@ async function main(argv) {
   /* ---- mk11: a clean card ---- */
   const h11 = await open(A.clean, "en");
   const others = (P.S.open.lint.rows || []).filter((r) => r.card && r.card !== A.clean && r.severity !== "awaiting").length;
-  check(others >= 6 && !/mg-w/.test(h11) && !/ck-tab/.test(h11) && !/data-ck-head/.test(h11) && row("content").text === "English, Polski" && !row("content").warn,
+  check(others >= 6 && !/mg-w/.test(h11) && !/ck-tab/.test(h11) && !/data-ck-head/.test(h11) && row("content").text === "English, Polish" && !row("content").warn,
     "mk11 a card with no finding carries no mark, Content's row saying its languages, while other cards hold findings: "
     + J({ others, waves: (h11.match(/mg-w/g) || []).length, content: row("content") }));
 

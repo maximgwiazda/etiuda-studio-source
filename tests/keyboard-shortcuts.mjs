@@ -11,6 +11,8 @@
  *   ks5  search filters shortcut rows by title and hint across sections
  *   ks6  every key in the list fires its act through the registry
  *   ks7  a key not in the registry fires nothing new
+ *   ks17 a combination taken from another command is said, naming it, with an Undo that puts both back; a refused save says it was
+ *        not saved and offers none
  *
  * Node only, no window, no Electron. Exit 0 when every check holds, 1 when any fails.
  */
@@ -317,6 +319,53 @@ async function run() {
   await uiPage.ACTS["reset-shortcuts"]();
   check(savedApiChords && Object.keys(savedApiChords).length === 0,
     "ks12d Reset shortcuts clears stored overrides via API");
+
+  /* ks17: a combination taken from another command */
+  let refuse = false, kept = null;
+  const takeApi = Object.assign({}, fakeApi, {
+    shortcuts: async (raw) => { if (refuse) return { error: "the disk is full" }; kept = raw; return { error: null }; },
+  });
+  const tick = () => new Promise((r) => setTimeout(r, 30));
+  const boot = (uiLang) => {
+    const made = loadPage({ api: takeApi, uiLang });
+    made.page.screenOpen("settings");
+    made.page.S.sx = { sec: "keys", q: "" };
+    made.page.paintMain();
+    return made;
+  };
+  const bind = async (made, id, ev) => {
+    made.page.ACTS["sc-bind"]({ getAttribute: (k) => (k === "data-bind" ? id : null) });
+    for (const h of made.doc.heard) if (h.type === "keydown" && h.capture) { h.fn(ev); if (ev.defaultPrevented) break; }
+    await tick();
+  };
+  const line = (made) => { const b = made.doc.querySelector("#undo"); return b.hidden ? "" : b.innerHTML.replace(/\u00a0/g, " "); };
+  const ctrlH = () => keyEv("h", { code: "KeyH", ctrlKey: true });
+  const chord = (made, id) => made.sandbox.StudioKeys.formatChord(made.sandbox.StudioKeys.scChord(id));
+
+  const en = boot("en");
+  await bind(en, "places", ctrlH());
+  const said = line(en);
+  check(/Saved Ctrl\+H\. Find and replace has no shortcut now\./.test(said) && /data-act="sc-undo"/.test(said),
+    "ks17a a combination another command held is said, naming that command, with Undo: " + said.slice(0, 200));
+  await en.page.ACTS["sc-undo"]();
+  await tick();
+  check(chord(en, "find") === "Ctrl+H" && chord(en, "places") === "Ctrl+Up" && kept && Object.keys(kept).length === 0 && line(en) === "",
+    "ks17b Undo puts both back, on screen and as kept: " + JSON.stringify([chord(en, "places"), chord(en, "find"), kept, line(en)]));
+  await bind(en, "rename", keyEv("F3", { code: "F3" }));
+  await bind(en, "maintenance", keyEv("F3", { code: "F3" }));
+  check(/Saved F3\. Rename is back to F2\./.test(line(en)), "ks17c one that goes back to its own combination is said so: " + line(en).slice(0, 200));
+
+  const pl = boot("pl");
+  await bind(pl, "places", ctrlH());
+  check(/Zapisano Ctrl\+H\. Polecenie „Znajdź i zamień” nie ma teraz skrótu\./.test(line(pl)),
+    "ks17d the line in Polish: " + line(pl).slice(0, 200));
+
+  const no = boot("en");
+  refuse = true;
+  await bind(no, "places", ctrlH());
+  const row = no.doc.querySelector("#sxPage").innerHTML;
+  check(/Not saved\./.test(row) && line(no) === "" && chord(no, "find") === "Ctrl+H",
+    "ks17e a refused save says it was not saved, offers no Undo and leaves both as they were: " + JSON.stringify([line(no), chord(no, "find")]));
 
   /* ks13: field keys refused during recording (board 965, S4b condition) */
   const refusedCases = [

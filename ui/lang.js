@@ -680,6 +680,8 @@
     "quick facts": "szybkie fakty",
     "variables": "zmienne",
     "compatibility": "zgodność",
+    "words search skips": "słowa pomijane w wyszukiwaniu",
+    "sample mark": "oznaczenie katalogu przykładowego",
     "other detail": "inny szczegół",
     "yes": "tak",
     "no": "nie",
@@ -1020,6 +1022,8 @@
       "odpowiedź {ID}: next[{I}] nie jest wpisem z polem to",
     "reply {ID}: next[{I}] names the reply itself":
       "odpowiedź {ID}: next[{I}] wskazuje tę samą odpowiedź",
+    "A next reply is gone: {TITLE}.": "Nie ma już następnej odpowiedzi: {TITLE}.",
+    "A next reply is gone.": "Nie ma już następnej odpowiedzi.",
     "reply {ID}: next[{I}] names {TO}, which is no reply":
       "odpowiedź {ID}: next[{I}] wskazuje {TO}, a takiej odpowiedzi nie ma",
     "reply {ID}: next[{I}] names {TO} a second time":
@@ -2330,11 +2334,9 @@
       "to licencja w formacie, którego ta wersja nie czyta",
     "it cannot be read as a licence": "nie da się go odczytać jako licencji",
 
-    /* Something is still in use. THE TWO RULED TO KEEP THEIR ENGLISH WORDING (479); the
-       Polish is new, and the count moves behind a colon because jest na 2 kartach would need
-       the locative, which C() cannot make. Ją agrees with intencja in the second. */
-    "{TAG} is on {CARDS}. Move or delete replies in this category first.":
-      "{TAG} jest jeszcze w użyciu: {CARDS}. Kategorię można usunąć, gdy jej odpowiedzi zostaną przeniesione albo usunięte.",
+    /* Something is still in use. The Polish takes the bare number behind a colon, because "są na niej 2 odpowiedzi" would need the count's own verb forms. */
+    "The category “{TAG}” holds {CARDS}. Move or delete them first.":
+      "W kategorii „{TAG}” są jeszcze odpowiedzi: {N}. Najpierw należy je przenieść albo usunąć.",
     "The scenario “{TAG}” was not deleted, because rules of these variables use it: {VARIABLES}. Remove it from those rules first.":
       "Nie usunięto sytuacji „{TAG}”, ponieważ korzystają z niej reguły zmiennych: {VARIABLES}. Najpierw należy usunąć ją z tych reguł.",
 
@@ -2431,6 +2433,8 @@
     "{ROWS} changed here as well since the copy this file was made from, so look at each such row before accepting it":
       "zmienione również w szkicu od czasu kopii, z której powstał ten plik: {ROWS};"
       + " każdy taki wiersz warto obejrzeć przed przyjęciem",
+    "Made from a revision that is not on this computer, so what is missing from it is not shown.": "Plik powstał na podstawie wersji, której nie ma na tym komputerze, więc tego, czego w nim brakuje, nie pokazano.",
+    "Nothing here to accept.": "Nie ma tu nic do przyjęcia.",
     "nothing here shows which copy this file was made from, so {ROWS} may undo a change made here; look at each such row before accepting it":
       "nic tutaj nie wskazuje, z jakiej kopii powstał ten plik, więc wiersz może cofać zmianę"
       + " zrobioną w szkicu. Do obejrzenia przed przyjęciem: {ROWS}",
@@ -3155,7 +3159,6 @@
     "Never sent to the customer": "Nigdy nie trafia do klienta",
     "Sections": "Części",
     "Layout": "Układ",
-    "Layout and language": "Układ i język",
     "Where the reply stands among the others.": "Miejsce odpowiedzi wśród innych.",
     "What the customer writes about. The reply is offered under each one ticked.": "O czym pisze klient. Odpowiedź pojawia się przy każdej zaznaczonej.",
     "Words an agent might search for that are not in the reply itself.": "Słowa, których można szukać, a których nie ma w samej odpowiedzi.",
@@ -3302,8 +3305,8 @@
     "The customer's first name, as written": "Imię klienta bez odmiany",
     "Words by the customer's gender": "Słowa dobrane do płci klienta",
     "Words by the time of day": "Słowa dobrane do pory dnia",
-    "The agent's name as customers see it": "Imię agenta widoczne dla klientów",
-    "The agent's initials": "Inicjały agenta",
+    "The agent's name as customers see it": "Imię konsultanta widoczne dla klientów",
+    "The agent's initials": "Inicjały konsultanta",
     "Back to Etiuda's own": "Przywróć ustawienia domyślne",
     /* placeholder: the designer's words wanted, for a variable used only outside the replies */
     "Not deleted, because the catalog still uses {VAR}.": "Nie usunięto, bo katalog nadal używa {VAR}.",
@@ -3451,6 +3454,17 @@
     "Replies left in their category: {N}.": "Odpowiedzi, które zostały w swojej kategorii:\u00a0{N}.",
     "Stayed where it was": "Została tam, gdzie była",
     "Stayed where it was: {TITLE}": "Została tam, gdzie była: {TITLE}",
+    "Marked as a commitment": "Oznaczono jako zobowiązanie",
+    "No longer a commitment": "Już nie jest zobowiązaniem",
+    "No longer retired": "Już nie jest wycofana",
+    "Marked as a sample catalog": "Oznaczono jako katalog przykładowy",
+    "No longer a sample catalog": "Już nie jest katalogiem przykładowym",
+    "Only spacing or line breaks change.": "Zmieniają się tylko odstępy lub podziały wierszy.",
+    "Only part was saved, and it could not be taken back: {PARTS}.": "Zapisano tylko część i nie udało się jej cofnąć: {PARTS}.",
+    "Only part was taken back: {PARTS}.": "Cofnięto tylko część: {PARTS}.",
+    "Now a supporting category": "Teraz kategoria pomocnicza",
+    "No longer a supporting category": "Już nie kategoria pomocnicza",
+    "Changed: {FIELD}": "Zmieniono: {FIELD}",
     "Replies saved without a scenario: {N}.": "Odpowiedzi zapisane bez scenariusza:\u00a0{N}.",
     "Rejected: {TITLE}": "Odrzucono: {TITLE}",
     "Left as it is: {TITLE}": "Bez zmian: {TITLE}",
@@ -4563,7 +4577,6 @@
     "catalogs needing you: {N}": "katalogi wymagające uwagi: {N}",
     "catalogs needing you: still counting": "katalogi wymagające uwagi: trwa liczenie",
     "catalogs needing you: not all counted": "katalogi wymagające uwagi: nie wszystkie policzone",
-    "nothing needs you": "nic nie wymaga uwagi",
     "replies: {N}": "odpowiedzi: {N}",
     "rev {N} · {DATE}": "wersja {N} · {DATE}",
     "not published yet": "jeszcze nieopublikowany",
@@ -4576,7 +4589,7 @@
     "computers: {N}": "komputery: {N}",
     "Not in view": "Poza widokiem",
     "more: {N}": "więcej: {N}",
-    "published as the draft stands": "szkic w całości opublikowany",
+    "published": "opublikowane",
     "changes to publish": "zmiany do publikacji",
     "desk has the new revision": "stanowisko ma nową wersję",
     "desk has an older one": "stanowisko ma starszą wersję",
@@ -4897,14 +4910,12 @@
     "Your desks receive {NAME}, not this one.": "Na stanowiska trafia {NAME}, a nie ten katalog.",
     "Not copied here.": "Brak kopii w tym Studiu.",
     "More in Settings, Teams and licence: {N}": "Więcej w Ustawieniach, w części Zespoły i licencja: {N}",
-    "Nothing has been sent yet.": "Nic jeszcze nie przysłano.",
     "What this team sends reaches this Studio only, never your desks.": "To, co wysyła ten zespół, trafia tylko do tego Studia, nigdy na stanowiska.",
     "{LEAD}'s team, {STATE}. Opens Settings, Teams and licence.": "Zespół, który prowadzi {LEAD}, {STATE}. Otwiera Ustawienia, część Zespoły i licencja.",
     "{TITLE}, rev {N}, published {DATE}. {COPY_LINE}": "{TITLE}, wersja {N}, opublikowano {DATE}. {COPY_LINE}",
     "Every catalog this Studio holds.": "Wszystkie katalogi tego Studia.",
     "With changes to publish": "Ze zmianami do publikacji",
     "Draft": "Szkic",
-    "as published": "bez zmian",
     "Changes to publish: {N}": "Zmiany do publikacji: {N}",
     "Name the first category": "Nazwij pierwszą kategorię",
     "To publish: {N}": "Do publikacji: {N}",
@@ -5083,9 +5094,8 @@
     "Select these replies": "Zaznacz te odpowiedzi",
     "Select its reply": "Zaznacz jej odpowiedź",
     "No {LANGUAGE} {N}": "Bez {LANGUAGE_GEN} {N}",
-    "No {CODE} {N}": "Bez {CODE} {N}",
-    "No text {N}": "Bez tekstu {N}",
     "Missing {N}": "Braki {N}",
+    "Missing: {N}": "Braki: {N}",
     "Select its {N} replies": "Zaznacz jej odpowiedzi ({N})",
     "{N} alternative": "wersje: {N}",
     "{N} alternatives": "wersje: {N}",
@@ -5206,6 +5216,7 @@
     "Remove “{NAME}”": "Usuń „{NAME}”",
     "Writes ##rule": "Wpisuje",
     "Left empty, nothing is written": "Puste pole nic nie wpisuje",
+    "Fill in the nominative or the instrumental.": "Należy wypełnić mianownik albo narzędnik.",
     "Not written yet. Customers get: {WORDS}": "Jeszcze bez tekstu. Klient dostaje: {WORDS}",
     "the first words written in the reply": "pierwsze słowa zapisane w odpowiedzi",
     "the second words written in the reply": "drugie słowa zapisane w odpowiedzi",
@@ -5290,6 +5301,11 @@
     "Search every reply": "Szukaj we wszystkich odpowiedziach",
     "No reply is shown": "Nie wyświetla się żadna odpowiedź",
     "Show every reply": "Pokaż wszystkie odpowiedzi",
+    "No catalog is shown": "Nie wyświetla się żaden katalog",
+    "Show every catalog": "Pokaż wszystkie katalogi",
+    "Saved {KEYS}. {COMMAND} has no shortcut now.": "Zapisano {KEYS}. Polecenie „{COMMAND}” nie ma teraz skrótu.",
+    "Saved {KEYS}. {COMMAND} is back to {OLD}.": "Zapisano {KEYS}. Polecenie „{COMMAND}” ma znów skrót {OLD}.",
+    "{COMMAND} has no shortcut now.": "Polecenie „{COMMAND}” nie ma teraz skrótu.",
     "The first reply of its category": "Pierwsza odpowiedź w kategorii",
     "The last reply of its category": "Ostatnia odpowiedź w kategorii",
     "The first category": "Pierwsza kategoria",
@@ -5298,7 +5314,7 @@
     "Moved “{TITLE}” within “{CATEGORY}”.": "Przesunięto „{TITLE}” w kategorii „{CATEGORY}”.",
     "Moved within “{CATEGORY}”: {N} replies.": "Przesunięto w kategorii „{CATEGORY}”, odpowiedzi: {N}.",
     "Moved the category “{CATEGORY}”.": "Przesunięto kategorię „{CATEGORY}”.",
-    "Deleted the category “{CATEGORY}”.": "Usunięto kategorię „{CATEGORY}”.",
+    "Deleted the category “{NAME}”.": "Usunięto kategorię „{NAME}”.",
     "Made a supporting category: “{CATEGORY}”.": "Kategoria pomocnicza: „{CATEGORY}”.",
     "No longer a supporting category: “{CATEGORY}”.": "Już nie kategoria pomocnicza: „{CATEGORY}”.",
     "Collapse": "Zwiń",
@@ -5310,6 +5326,12 @@
     "{NAME} changes {C} replies": "{NAME} zmienia istniejące:\u00a0{C}",
     "{NAME} brings a new reply and changes {C}": "{NAME} wnosi nową odpowiedź i zmienia istniejące:\u00a0{C}",
     "{NAME} brings {N} new replies and changes {C}": "{NAME} wnosi nowe odpowiedzi:\u00a0{N}, zmienia istniejące:\u00a0{C}",
+    "{SAID}, and adds a new category": "{SAID}; dodaje też nową kategorię",
+    "{SAID}, and adds {N} new categories": "{SAID}; dodaje też nowe kategorie:\u00a0{N}",
+    "{SAID}, and adds a new scenario": "{SAID}; dodaje też nową sytuację",
+    "{SAID}, and adds {N} new scenarios": "{SAID}; dodaje też nowe sytuacje:\u00a0{N}",
+    "{SAID}, and makes one other change": "{SAID}; wprowadza też jedną inną zmianę",
+    "{SAID}, and makes {N} other changes": "{SAID}; inne zmiany:\u00a0{N}",
     "{LANG}, changed too": "{LANG}, też zmieniony",
     "Reading {FILE}…": "Trwa odczyt pliku {FILE}…",
     "Paste the replies, or choose their file. They are shown here before the catalog changes.": "Odpowiedzi można wkleić albo wskazać plik. Zanim katalog się zmieni, widać je tutaj.",
@@ -5355,6 +5377,7 @@
     "First lines": "Pierwsze wiersze",
     "Following lines": "Kolejne wiersze",
     "Document titles not read: {N}.": "Nieodczytane tytuły dokumentu:\u00a0{N}.",
+    "Lines above a table not read: {N}.": "Nieodczytane wiersze nad tabelą:\u00a0{N}.",
     "Text boxes not read: {N}.": "Nieodczytane pola tekstowe:\u00a0{N}.",
     "Footnotes not read: {N}.": "Nieodczytane przypisy dolne:\u00a0{N}.",
     "Endnotes not read: {N}.": "Nieodczytane przypisy końcowe:\u00a0{N}.",
@@ -5683,7 +5706,12 @@
   let forced = false;
   /* The pinned engine's own words, an empty place in a preview among them, take their language from its stored key and else
      follow the system's. */
-  const tellEngine = (l) => { try { localStorage.setItem("eUiLang", l); } catch (e) { /* a page with no storage */ } return l; };
+  const tellEngine = (l) => {
+    /* the page says which language it is in, or a screen reader reads Polish out as English */
+    if (typeof document !== "undefined" && document.documentElement) document.documentElement.lang = l;
+    try { localStorage.setItem("eUiLang", l); } catch (e) { /* a page with no storage */ }
+    return l;
+  };
   /* how deep in STUDIO_T.bound() the painting is */
   let binding = 0;
 

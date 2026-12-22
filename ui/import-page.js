@@ -6,7 +6,7 @@
   const {
     $, ACTS, API, I, S, T, aiJobHtml, aiSet, cards, edsClear, editHtml, errOf, esc, flush, label, landOn, langName, langSaid, langs,
     loadProjects, onDir, onScreen, paint, paintDiscs, paintUndo, saidOn, saidText, sayOnly, searchFold, seg, shelves, stkLoad, tookBulk,
-    tkTokens, typingSoon, replyCardHtml, namedHtml, varPlain
+    typingSoon, replyCardHtml, namedHtml, namedIn, handLetGo, worded
   } = core;
 
   const Cut = window.STUDIO_CUTTING;
@@ -30,7 +30,13 @@
   /* The categories the send would make, the one for rows that name none left out. */
   const imNewShelves = (R) => Array.from(new Set(R.replies.filter((r) => r.shelfNew && !r.noCategory).map((r) => r.shelfNew)));
   const imInto = (im) => (im.to === "new" ? "" : im.key);
-  const imWords = (r) => (r && r.said ? saidText(r.said) : String((r && (r.error || r.refusal)) || ""));
+  /* A reader words its reason as a clause; here it stands as a sentence. One that opens on a file's name keeps its first letter. */
+  const sentence = (words) => {
+    const s = String(words).trim();
+    if (!s) return "";
+    return (/^\S+\.\p{L}/u.test(s) ? s[0] : s[0].toLocaleUpperCase()) + s.slice(1) + (/[.!?]$/.test(s) ? "" : ".");
+  };
+  const imWords = (r) => sentence(r && r.said ? saidText(r.said) : (r && (r.error || r.refusal)) || "");
 
   const num = (n) => "<b>" + window.STUDIO_T.N(n) + "</b>";
   /** A sentence of T() with markup in the places its names hold. */
@@ -175,9 +181,9 @@
     if (im.turn !== turn) return;
     const R = im.R, running = im.running;
     if (!running && (!R || (R.refused && !(tabled(base) && headed(R))))) {
-      const why = R && R.refused ? R.refused.said : null;
+      const why = R && R.refused && R.refused.said ? R.refused : null;
       /* A file of a kind that holds no rows is said plainly; the reading's own reason is about rows. */
-      Object.assign(im, prev, { going: "", bad: base, badWhy: tabled(base) ? (why ? saidText(why) : im.err) : "", err: "",
+      Object.assign(im, prev, { going: "", bad: base, badWhy: tabled(base) ? (why ? imWords(why) : im.err) : "", err: "",
         badFile: /\.(txt|md)$/i.test(base) ? file : "" });
       /* A letter or a mark made just before the file was dropped was still waiting for its reading. */
       if (im.text.trim() && imBehind(im)) { im.R = imCut(im); imAgain(im); }
@@ -231,7 +237,8 @@
         : "Nothing {FROM} is new: {N} replies are the same as in the catalog.", { FROM: from, N: num(same) });
       else head = im.base ? mix("No replies were found in {FILE}.", { FILE: fileSpan(im.base) }) : esc(T("No replies were found in the pasted text."));
     } else {
-      const shelved = new Set(R.replies.map((r) => r.shelf || r.shelfNew)).size, plain = straight || !chg;
+      /* A row that names no category counts only where one has been chosen for such rows. */
+      const shelved = new Set(R.replies.filter((r) => !r.noCategory || im.ch.shelf).map((r) => r.shelf || r.shelfNew)).size, plain = straight || !chg;
       const vars = { N: num(n), FROM: from, C: num(shelved) };
       if (plain && !straight && !chg) head = mix(n === 1 ? "{N} new reply {FROM}." : shelved > 1 ? "{N} new replies {FROM}, in {C} categories."
         : "{N} new replies {FROM}.", vars);
@@ -352,12 +359,6 @@
       + (r.op === "change" && !imBare(im) ? '<span class="chip im-c change">' + esc(T("Changed")) + "</span>" : "")
       + (r.checks.length ? '<span class="chip im-c check">' + esc(T("Check first ##card")) + "</span>" : "");
   }
-  /* The variables of words already marked up, as namedHtml names them: a token holds nothing the markup changes. */
-  function namedIn(html) {
-    let out = "", at = 0;
-    tkTokens(html).forEach((x) => { out += html.slice(at, x.at) + "<u>" + esc(varPlain(x.name)) + "</u>"; at = x.end; });
-    return out + html.slice(at);
-  }
   /* A row's own key: a text's reply is named by its line, so the reading that lands behind a mark leaves its row as it stands. */
   const imRowKey = (im, r) => (im.file ? r.id : "~" + r.row);
   function imRow(im, r) {
@@ -390,8 +391,8 @@
     ? (!im.file ? T("The same reply as one earlier in the text") : im.R.word ? T("The same reply as one earlier in the document")
       : T("The same reply as in row {ROW}", { ROW: o.of.row }))
     : T("The text is only in a language left out."));
-  /* A text's own row is a button that shows its lines in the field. */
-  const imOutRow = (im, o) => '<div class="im-out' + (im.file ? "" : " of") + '"><span class="im-n">' + esc(im.R.word || !im.file ? "" : T("Row {ROW}", { ROW: o.row }) + (o.sheet ? ", " + o.sheet : ""))
+  /* A text's own row is a button that shows its lines in the field. A row with no number to show keeps no room for one. */
+  const imOutRow = (im, o) => '<div class="im-out' + (im.file && !im.R.word ? "" : " of") + '"><span class="im-n">' + esc(im.R.word || !im.file ? "" : T("Row {ROW}", { ROW: o.row }) + (o.sheet ? ", " + o.sheet : ""))
     + "</span>" + (im.file ? '<b class="im-ob">' + esc(o.title || "") + "</b>" : '<b><button type="button" class="im-tb" data-act="cut-see" data-v="' + o.row + '">'
       + namedHtml(o.title || "") + "</button></b>") + "<span>" + esc(imWhyOut(im, o)) + "</span></div>";
 
@@ -727,19 +728,20 @@
       sayOnly(T("Catalog created: {NAME}", { NAME: im.name.trim() }));
       return;
     }
-    const said = r.straight ? T("Replies saved to the draft: {N}", { N: n }) + (check ? T(". To check first: {N}", { N: check }) : "")
+    const saySent = () => (r.straight ? T("Replies saved to the draft: {N}", { N: n }) + (check ? T(". To check first: {N}", { N: check }) : "")
       : T("Sent to Review: {N}", { N: n }) + (r.rejected ? T(". Rejected before: {N}", { N: r.rejected }) : "")
-        + (r.accepted ? T(". Accepted before: {N}", { N: r.accepted }) : "");
+        + (r.accepted ? T(". Accepted before: {N}", { N: r.accepted }) : ""));
+    const said = saySent();
     if (!onDir(key)) { paintDiscs(); return; }
     if (r.straight) {
       tookBulk(r);
-      S.undo = { dir: key, bulk: true, im, said };
+      S.undo = worded({ dir: key, bulk: true, im }, saySent);
       S.section = "cards"; S.lang = langs()[0]; S.err = null;
       paint();
       sayOnly(said);
       return;
     }
-    S.undo = { dir: key, bulk: true, im, sent: r.file, said };
+    S.undo = worded({ dir: key, bulk: true, im, sent: r.file }, saySent);
     S.section = "proposals"; S.q = ""; S.err = null;
     S.stkWant = r.file;
     await stkLoad();
@@ -755,7 +757,7 @@
     if (im.key) S.section = im.from && im.from !== IM_SEC ? im.from : "cards";
     else S.home = "overview";
     S.err = null;
-    S.undo = live ? { dir: im.key, bulk: true, im, left: true, said: T("Import closed: {FILE}", { FILE: im.base || T("pasted text") }) } : null;
+    S.undo = live ? worded({ dir: im.key, bulk: true, im, left: true }, () => T("Import closed: {FILE}", { FILE: im.base || T("pasted text") })) : null;
     typingSoon();
     paint();
   }
@@ -872,7 +874,8 @@
       const key = imKey(), im = imHere();
       const r = await API.importPick(T("Import a file"), { files: T("Word, spreadsheets, text and exports"), all: T("All files") });
       if (imHere() !== im || imKey() !== key) return;
-      if (r && r.file) await imTake(im, r.file);
+      /* a file chosen leaves Enter to the page's own act, never to the button that opens the file window again */
+      if (r && r.file) { handLetGo("im-pick"); await imTake(im, r.file); }
       else if (r && r.error) { im.err = imWords(r); paint(); }
     },
     "im-text": () => {

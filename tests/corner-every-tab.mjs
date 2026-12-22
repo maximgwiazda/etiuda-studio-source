@@ -23,6 +23,8 @@
  *   ce6 on each tab with a disc up (Home's three, Settings, Maintenance, New catalog), at 1280x800 and 900x560, the top of the page
  *       and every scroller of it at its foot: the box of the discs shown intersects no button, input, select, textarea or link of
  *       the page
+ *   ce7 the Overview and Catalogs keep their full width while a disc stands: the same right padding as with none, and the room for the
+ *       disc is at the page's foot
  *
  * Each plant below turns its check red in a scratch copy of the tree (tests/plant-copy.mjs). ETIUDA_PLANTS=off skips them and
  * counts each as skipped. Every word in the fixtures is invented. Exit 0 when every check holds, 1 when any fails.
@@ -247,6 +249,22 @@ async function main() {
       await page.close();
       check(before.disc.review && after.tab === B.dir && after.screen === "proposals",
         "ce5 Home's Review pressed opens the first catalog waiting in the band's order, B, at its Review", { before, after });
+    }
+    if (on("ce7")) {
+      const page = await boot(browser, 1280, 800, O);
+      const got = {};
+      for (const k of ["overview", "library"]) {
+        await TABS[k](page);
+        got[k] = await page.evaluate(() => {
+          const pad = document.querySelector("#main > .pad.projects"), cs = getComputedStyle(pad);
+          const disc = document.querySelector("#discReview").getBoundingClientRect();
+          return { discs: document.body.getAttribute("data-discs"), right: cs.paddingRight, left: cs.paddingLeft,
+            foot: parseFloat(cs.paddingBottom), need: Math.ceil(innerHeight - disc.top) };
+        });
+      }
+      await page.close();
+      const ok = Object.values(got).every((r) => r.discs && r.right === r.left && r.foot >= r.need);
+      check(ok, "ce7 the Overview and Catalogs keep their full width while the Review disc stands, with room for it at the foot", got);
     }
     if (on("ce6")) {
       const got = {};

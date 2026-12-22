@@ -350,7 +350,7 @@ async function main(argv) {
     check(cat.stands && cat.cards.join("|") === "Card 1|Card 2",
       "4a a category two replies sit in is refused and stays, and one press selects them: "
       + JSON.stringify(cat.cards));
-    check(/Greeting is on 2 replies\. Move or delete replies in this category first\./.test(cat.note),
+    check(/The category “Greeting” holds 2 replies\. Move or delete them first\./.test(cat.note),
       "4b in the engine's own sentence for that refusal: " + JSON.stringify(cat.note));
   } finally {
     await studio.shut();

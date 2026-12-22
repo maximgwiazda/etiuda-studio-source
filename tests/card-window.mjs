@@ -59,7 +59,7 @@
  *   ckw27  two card windows stand side by side at 1920 (188 and 972, one top) and stack at 1440 and
  *          900, the one in hand in front a head lower, the other's head above it a step smaller
  *   ckw28  minimise and the button per window: each window minimises alone, the button counts 1 then 2, the showcase holds both
- *          and a digit brings one back; "Changes to publish: N" counts each minimised window whose card the changed-since read names;
+ *          and a digit brings one back; the button says nothing of what waits for a publish;
  *          only the window holding a new card's typing is marked unsaved, and the button says it is kept
  *   ckw29  the tab's X refuses while any window of it holds a new entry's typing, the new card in a third window: the tab stays,
  *          that window comes forward with its typing, the two saved windows still open
@@ -131,7 +131,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SELF = fileURLToPath(import.meta.url);
 const SCRATCH = path.join(ROOT, "scratch", "card-window");
-const EXPECTED = 3 + 79 + 3 + 2 + 17 + 2 + 18 + 12 + 17 + 5 + 7 + 5 + 4 + 11 + 12 + 5 + 5 + 5 + 7 + 4 + 1 + 1 + 1 + 2 + 4 + 1 + 9; /* and ckw31d, ckw80 to 85d */
+const EXPECTED = 3 + 79 + 3 + 2 + 17 + 2 + 18 + 12 + 17 + 5 + 7 + 5 + 4 + 11 + 12 + 5 + 5 + 5 + 7 + 4 + 1 + 1 + 1 + 2 + 4 + 1 + 9 + 2; /* and ckw31d, ckw80 to 85d, ckw55c, ckw55d */
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const source = process.env.CARD_WINDOW_APP ? fs.readFileSync(path.resolve(process.env.CARD_WINDOW_APP), "utf8") : undefined;
 
@@ -265,7 +265,7 @@ async function main(argv) {
   const footOrder = at(foot, ['data-act="card-dup"', 'data-act="card-retire"', 'class="edp-status tw-saved"', 'data-act="ce-cancel"', 'data-act="ce-save"']);
   const rows2 = get("ceSaysOf")(W()), heads = {};
   ["content", "cat", "scn", "next", "layout"].forEach((k) => { heads[k] = String((rows2[k] || {}).text).replace(/\u00a0/g, " "); });
-  check(rising(order) && heads.cat === "Moorings" && heads.next === "none yet" && heads.layout === "one text" && heads.content === "English, Polski",
+  check(rising(order) && heads.cat === "Moorings" && heads.next === "none yet" && heads.layout === "one text" && heads.content === "English, Polish",
     "ckw2 the panel runs Content, Category, Scenarios, Next replies, Keywords, Layout and History, Content holding its tabs, Title, Reply and"
     + " Note, each row saying what it holds: " + J({ order, heads }));
   check(rising(footOrder),
@@ -609,9 +609,9 @@ async function main(argv) {
   P.paint(); await sleep(10); P.paint();
   await press("ed-min", { "data-k": "card-2" });
   const one28 = { count: count(), alone: lay().mode, hidden: node("#edw-card-2").hidden, first: node("#edw-card").hidden === false,
-    chg: /Changes to publish: 1/.test(fabNode.innerHTML) };
+    chg: /Changes to publish/.test(fabNode.innerHTML + fabNode.title) };
   await press("ed-min", { "data-k": "card" });
-  const two28 = { count: count(), rest: E().st.rest, chg: /Changes to publish: 2/.test(fabNode.innerHTML) };
+  const two28 = { count: count(), rest: E().st.rest, chg: /Changes to publish/.test(fabNode.innerHTML + fabNode.title) };
   await press("eds-fab");
   const show28 = { mode: lay().mode, keys: lay().items.map((i) => i.key).sort() };
   key("1");
@@ -622,11 +622,11 @@ async function main(argv) {
   typeIn("#newCard", {}, "Ferry times");
   await press("ed-min", { "data-k": "card-3" });
   const dirty28 = { recs: E().st.wins.filter((r) => r.dirty).map((r) => r.key), title: fabNode.title };
-  check(one28.count === "1" && one28.alone === "alone" && one28.hidden && one28.first && one28.chg && two28.count === "2" && two28.rest && two28.chg
+  check(one28.count === "1" && one28.alone === "alone" && one28.hidden && one28.first && !one28.chg && two28.count === "2" && two28.rest && !two28.chg
         && show28.mode === "show" && J(show28.keys) === J(["card", "card-2"]) && !back28.show && back28.active === "card" && J(back28.min) === J(["card-2"])
         && J(dirty28.recs) === J(["card-3"]) && / Its unsaved changes are kept|Unsaved changes in them are kept/.test(dirty28.title),
-    "ckw28 each window minimises alone, the button counts 1 then 2, the showcase holds both and a digit brings one back, Changes to publish: N"
-    + " counts the minimised windows' cards, and only the new card's window is unsaved: " + J({ one28, two28, show28, back28, dirty28 }));
+    "ckw28 each window minimises alone, the button counts 1 then 2, the showcase holds both and a digit brings one back, the button says nothing"
+    + " of what waits for a publish, and only the new card's window is unsaved: " + J({ one28, two28, show28, back28, dirty28 }));
 
   /* ---- ckw29: the tab's X with a new card in a third window ---------------------------------------------------------------- */
   await press("close-tab", { "data-dir": A.dir }); await sleep(30);
@@ -938,22 +938,22 @@ async function main(argv) {
   const field39 = sp(lcall("mgField", lc(), "en") || "");
   check(slot39 === want39,
     "ckw39a the finding is the violet bubble under the box: the name in code, the near name as the main button, Leave as it is, and the F8 count of two: " + slot39);
-  check(field39.indexOf('<div class="mg-mirror" aria-hidden="true">Hello <span class="mg-w" data-mg-cur>{NMAE}</span>, berths are given at the quay today. <span class="mg-w">{OLD}</span> stays.\n</div>') > 0
+  check(field39.indexOf('<div class="mg-mirror" aria-hidden="true">Hello <span class="mg-w" data-mg-cur><u>{NMAE}</u></span>, berths are given at the quay today. <span class="mg-w"><u>{OLD}</u></span> stays.\n</div>') > 0
         && field39.indexOf('<textarea class="ta tall" data-f="body" data-l="en" aria-description="Finding: Perhaps {NAME}, the customer&#39;s full name?">') > 0,
     "ckw39b the live wave is under the word in hand and only that word; the card's own {OLD} carries only its Checks finding's wave, never the live note's, and the box is described by the finding: " + field39.slice(0, 460));
 
   /* ckw40: the one language left untouched takes the wave under its tab */
   const tabs40 = (stale) => lcall("winTabsHtml", lcall("winLangTabs", ["en", "pl"], "en"), "ce-tab", stale) || "";
   const withTab = tabs40("pl"), noTab = tabs40("");
-  check(/class="tw-tab mg-stale"[^>]*data-v="pl"><span class="mg-w lit">Polski<\/span><\/button>/.test(withTab)
+  check(/class="tw-tab mg-stale"[^>]*data-v="pl"><span class="mg-w lit">Polish<\/span><\/button>/.test(withTab)
         && !/mg-w|mg-stale/.test(noTab) && /data-v="en">English<\/button>/.test(withTab),
     "ckw40a the other language's tab carries the wave under its word and no other tab does: " + withTab);
   LP.S.mgDone = null;
   const w40 = lwin(), ml40 = lcall("mlOf", w40) || {};
   ml40.at = (lcall("mlFinds", lc()) || []).find((f) => f.kind === "lang");
   const slot40 = sp(lcall("mgSlot", lc(), "en", null) || "");
-  check(slot40.indexOf("<p><b>Polski still has the previous text</b> In that language, the reply still goes out as it was before this edit.</p>") > 0
-        && slot40.indexOf('<button class="btn sm solid" data-act="ml-open">Open Polski</button><button class="btn sm" data-act="ml-leave">Leave as it is</button>') > 0
+  check(slot40.indexOf("<p><b>Polish still has the previous text</b> In that language, the reply still goes out as it was before this edit.</p>") > 0
+        && slot40.indexOf('<button class="btn sm solid" data-act="ml-open">Open Polish</button><button class="btn sm" data-act="ml-leave">Leave as it is</button>') > 0
         && slot40.indexOf("2 of 2 · <kbd>F8</kbd>: next") > 0 && lcall("mlStale", lc()) === "pl",
     "ckw40b the language finding's bubble: the tab named, what happens if it is left, Open the tab as the main button, and the F8 count: " + slot40);
 
@@ -971,7 +971,7 @@ async function main(argv) {
   const f8a = { at: atOf(), said: lsaid(), sel: LP.S.sel };
   lkey("F8");
   const f8b = { at: atOf(), said: lsaid() };
-  check(f8a.at === "lang:pl" && f8a.said === "Finding 2 of 2: Polski still has the previous text" && f8a.sel === LV.c1
+  check(f8a.at === "lang:pl" && f8a.said === "Finding 2 of 2: Polish still has the previous text" && f8a.sel === LV.c1
         && f8b.at === "field:{NMAE}" && f8b.said === "Finding 1 of 2: Perhaps {NAME}, the customer's full name?",
     "ckw41 F8 walks the findings of the card in the window, across the field and the language and round again, each said with its count: " + J({ f8a, f8b }));
 
@@ -996,7 +996,7 @@ async function main(argv) {
   await lpress("ml-open");
   const open43 = { lang: lwin().lang, at: ml43.at, polish: lta2.focused };
   check(J(had43) === J(["lang:pl#0"]) && open43.lang === "pl" && open43.at === null && open43.polish > 0,
-    "ckw43a Open Polski turns the window to the Polish tab, ends that finding and puts the keyboard in the Polish box: " + J({ had43, open43 }));
+    "ckw43a Open Polish turns the window to the Polish tab, ends that finding and puts the keyboard in the Polish box: " + J({ had43, open43 }));
   await lpress("ce-tab", { "data-v": "en" });
   ml43.at = (lcall("mlFinds", lc(), true) || []).find((f) => f.kind === "lang") || null;
   await lpress("ml-leave");
@@ -1386,6 +1386,21 @@ async function main(argv) {
   check(J(en55) === J(["English", "Polish", "German", "TX"]) && J(pl55) === J(["angielski", "polski", "niemiecki", "TX"]) && sp(f8pl55) === "Usterka 2 z 5: „Berths”, język: angielski.",
     "ckw55 a language named in a sentence takes the interface's language, a code with no name its capitals, and the Polish walk line takes it after a colon: " + J({ en55, pl55, f8pl55 }));
   try { TP.__set("mlPauseMs", defaultPause); } catch (e) { /* absent in this source */ }
+  const asked55 = (pg, f) => { try { return f(); } catch (e) { return "absent: " + e.message; } };
+  const row55 = (pg) => ["en", "pl", "de"].map((c) => asked55(pg, () => [pg.__get("langName")(c), sp(pg.__get("T")("Always {L}", { L: pg.__get("langAlways")(c) }))]));
+  const rows55 = { en: row55(TP), pl: row55(pagePl) };
+  check(J(rows55.en) === J([["English", "Always English"], ["Polish", "Always Polish"], ["German", "Always German"]])
+        && J(rows55.pl) === J([["Angielski", "Zawsze po angielsku"], ["Polski", "Zawsze po polsku"], ["Niemiecki", "Zawsze po niemiecku"]]),
+    "ckw55c a tab and a choice name a language by the interface's own name for it, and Polish says Always the way of speaking: " + J(rows55));
+  const hist55 = TP.S.hist;
+  TP.S.hist = null;
+  const part55 = (k) => String(asked55(TP, () => TP.__get("ceSection")(null, tcard(TW.c1), k)));
+  const head55 = { layout: part55("layout"), next: part55("next"), hist: part55("hist"), row: asked55(TP, () => TP.__get("ceSaysOf")({ id: TW.c1 }).hist.text) };
+  TP.S.hist = hist55;
+  check(/<h3>Layout<\/h3>/.test(head55.layout) && !/Layout and language/.test(head55.layout)
+        && /<div class="edp-head"><div><h3>Next replies<\/h3><p>After this reply, every desk offers these in this order\. Drag to reorder\.<\/p>/.test(head55.next)
+        && /<h3>History<\/h3>/.test(head55.hist) && !/class="k">History|No earlier versions|none yet/.test(head55.hist) && head55.row === "",
+    "ckw55d the sections are headed alike, and History says nothing of the archive until it has been read: " + J(head55).slice(0, 900));
 
   /* ---- ckw56 to ckw59: WHAT THE NOTE KEEPS OF A CARD FOLLOWS WHAT HAPPENS TO THE CARD ------------------------------------------------ */
   /* The base is keyed by the box (a reply by its place), so a reply moved or taken out carries its base with it; a text replaced from outside
@@ -1467,8 +1482,8 @@ async function main(argv) {
   tType("card", "Hello {PXE} one!");
   await sleep(20);
   const key59 = tw.card.mirror.innerHTML;
-  check(/<span class="mg-w" data-mg-cur>\{PXE\}<\/span>/.test(paint59), "ckw59a a paint of the card draws the wave under the finding it has said: " + J(paint59));
-  check(/<span class="mg-w" data-mg-cur>\{PXE\}<\/span>/.test(key59), "ckw59b a key keeps the wave under the finding already said, in the next frame's write of the mirror: " + J(key59));
+  check(/<span class="mg-w" data-mg-cur><u>\{PXE\}<\/u><\/span>/.test(paint59), "ckw59a a paint of the card draws the wave under the finding it has said: " + J(paint59));
+  check(/<span class="mg-w" data-mg-cur><u>\{PXE\}<\/u><\/span>/.test(key59), "ckw59b a key keeps the wave under the finding already said, in the next frame's write of the mirror: " + J(key59));
 
   /* ckw60: a pause kept for a window that is gone says nothing */
   tn("#said").textContent = "";
@@ -1564,15 +1579,15 @@ async function main(argv) {
   const savedAfter = nh.node("#edw-" + keySaved).innerHTML, newAfter = nh.node("#edw-" + keyNew).innerHTML;
   const gone64 = [], edge64 = nh.node("#newCard");
   edge64.attrs["aria-invalid"] = "true"; edge64.attrs["aria-describedby"] = "ncMiss"; edge64.id = "newCard"; edge64.value = "Slip";
-  nh.node("#ncMiss").remove = () => gone64.push("bubble");
+  nh.node("#ncMiss").remove = () => gone64.push("line");
   nh.doc.heard.filter((v) => v.type === "input").forEach((v) => v.fn({ target: edge64 }));
   const win64 = eds64[keyNew];
   const pl64 = (() => { win64.miss = true; win64.missErr = { frame: "a reply needs a title in {LANG}, the catalog's primary language", vars: { LANG: { lang: "en", name: "English" } } };
     const said = (w) => { try { return NP.__get("tagWinSaid")(w); } catch (err) { return "absent"; } };
     nh.sandbox.STUDIO_T.set("pl"); const v = said(win64); nh.sandbox.STUDIO_T.set("en"); const e = said(win64); win64.miss = false; win64.missErr = null; return [v, e]; })();
-  check(NP.S.err === null && /id="newCard"[^>]*aria-invalid="true"[^>]*aria-describedby="ncMiss"/.test(newHtml) && /id="ncMiss"><span class="bub-tip"><\/span><p>A reply needs a title in English/.test(newHtml)
+  check(NP.S.err === null && /id="newCard"[^>]*aria-invalid="true"[^>]*aria-describedby="ncMiss"/.test(newHtml) && /<div class="edp-missing" role="alert" id="ncMiss">A reply needs a title in English/.test(newHtml)
         && !/needs a title|data-err/.test(savedHtml) && !/needs a title|data-err/.test(savedAfter) && /id="ncMiss"/.test(newAfter),
-    "ckw64a a new card with no title is refused in its own window, by the bubble under the field: the page holds no error and no other window draws the sentence, through a paint of all: "
+    "ckw64a a new card with no title is refused in its own window, by the line under the field: the page holds no error and no other window draws the sentence, through a paint of all: "
     + J({ err: NP.S.err, saved: /needs a title/.test(savedHtml), fieldHtml: (/<input class="field" id="newCard"[^>]*>/.exec(newHtml) || [])[0] }));
   check(gone64.length === 1 && !("aria-invalid" in edge64.attrs) && !("aria-describedby" in edge64.attrs) && !win64.miss
         && /^Odpowiedź musi mieć tytuł w\u00a0głównym języku katalogu \(angielski\)/.test(pl64[0]) && /^A reply needs a title in English/.test(pl64[1]),
@@ -1695,12 +1710,12 @@ async function main(argv) {
   await mpress("do-card-new");
   const newMiss = (() => { const w = MP.__get("edsHere")().win.card; return !!(w && w.id === null && w.miss); })();
   const gone71 = [];
-  mh.node("#twMiss").remove = () => gone71.push("intent window's bubble");
-  mh.node("#ncMiss").remove = () => gone71.push("new card's bubble");
+  mh.node("#twMiss").remove = () => gone71.push("intent window's line");
+  mh.node("#ncMiss").remove = () => gone71.push("new card's line");
   const key71 = mh.node("#newCard"); key71.id = "newCard"; key71.value = "S";
   mh.doc.heard.filter((v) => v.type === "input").forEach((v) => v.fn({ target: key71 }));
-  check(intentMiss && newMiss && J(gone71) === J(["new card's bubble"]) && MP.__get("edsHere")().win.intent.miss === true,
-    "ckw71 the first key in a new card's title, with an intent window marked beside it, ends the new card's bubble and leaves the intent window's, which is still marked: " + J({ intentMiss, newMiss, gone71 }));
+  check(intentMiss && newMiss && J(gone71) === J(["new card's line"]) && MP.__get("edsHere")().win.intent.miss === true,
+    "ckw71 the first key in a new card's title, with an intent window marked beside it, ends the new card's line and leaves the intent window's, which is still marked: " + J({ intentMiss, newMiss, gone71 }));
 
   /* ckw72: the same card id in two catalogs does not share a quiet line */
   tcall("mlFold", tcard(TW.c2), { kind: "field", raw: "{Z}", nth: 1, bl: "en", i: null, at: 0, end: 3 }, "Left as it is. Still to answer: 3. F8: next", 0);
@@ -1808,7 +1823,7 @@ async function main(argv) {
   await q.act("ce-lock", { "data-v": "pl" });
   const r81 = Object.keys(q.Q.__get("ceDirtySecs")(q.win())).sort();
   check(J(r81) === J(["content", "layout"]),
-    "ckw81 the rows marked unsaved are those holding a change, here Content and Layout and language: " + J(r81));
+    "ckw81 the rows marked unsaved are those holding a change, here Content and Layout: " + J(r81));
   q.win().sec = "layout"; q.win().lang = "pl";
   const held = q.pg.node("#held81");
   held.attrs["data-f"] = "title"; held.attrs["data-l"] = "pl"; held.selectionStart = 2; held.selectionEnd = 5;
@@ -2053,7 +2068,7 @@ async function main(argv) {
       { mark: "ml-go-raise", leg: "ckw68", rel: "ui/app.js", line: "    if (ceKeyOf(id)) return;" },
       { mark: "ml-f8-rebind", leg: "ckw69", rel: "ui/app.js", line: "    if (false) return;" },
       { mark: "ml-walk-claimed", leg: "ckw70", rel: "ui/app.js", line: "    void 0;" },
-      { mark: "nc-unmark-key", leg: "ckw71", rel: "ui/app.js", line: "    const bub = $(\"#twMiss\" + edSfx(edKeyOfWin(edsHere(), w)));" },
+      { mark: "nc-unmark-key", leg: "ckw71", rel: "ui/app.js", line: "    const line = $(\"#twMiss\" + edSfx(edKeyOfWin(edsHere(), w)));" },
       { mark: "ml-done-dir", leg: "ckw72", rel: "ui/app.js", line: "    return d && d.id === id ? d : (S.mgKept || {})[id] || null;" },
       { mark: "ml-go-shelf", leg: "ckw74", rel: "ui/app.js", line: "    if (ceKeyOf(id)) { ceInto(id, undefined, true); return; }" },
       { mark: "ml-f8-focus", leg: "ckw75", rel: "ui/app.js", line: "    void 0;" },
@@ -2077,8 +2092,8 @@ async function main(argv) {
       { mark: "ml-walk-live", leg: "ckw54", rel: "ui/app.js", line: "      if (c) void 0;" },
       { mark: "ml-walk-other", leg: "ckw54", rel: "ui/app.js", line: "    if (e) void 0;" },
       { mark: "ml-lang-f8", leg: "ckw54", rel: "ui/app.js", line: "    tell(T(\"Finding {AT} of {ALL}: \u201c{TITLE}\u201d, {LANG} text.\", { AT: step + 1, ALL: total, TITLE: c ? titleShown(c) : r.card, LANG: langCode(r.lang) }));" },
-      { mark: "lang-lower", leg: "ckw55", rel: "ui/app.js", line: "    if (code === \"en\" || code === \"pl\") return langName(code);" },
-      { mark: "lang-intl", leg: "ckw55", rel: "ui/app.js", line: "    return langName(code);" },
+      { mark: "lang-lower", leg: "ckw55", rel: "ui/app.js", line: "    return s;" },
+      { mark: "lang-intl", leg: "ckw55", rel: "ui/app.js", line: "    return String(code).toUpperCase();" },
     ],
   });
 

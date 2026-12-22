@@ -212,7 +212,7 @@ async function main() {
         && ins[1].text.en === "Dear {NAME}, thank you for waiting." && ins[0].text.en === "Thank you for writing to us. " + LATER + "."
         && ins[1].text.pl === "Dziękujemy za cierpliwość." && w.bodyShape === "alts"
         && w.body.en.split("\n\n")[1] === "[alt]\nDear {NAME}, thank you for waiting." && !/\{NAME\}/.test(w.body.pl) && errs === 0
-        && P.S.vrIns === null && insMirror === "Dear {NAME}, thank you for waiting.\n",
+        && P.S.vrIns === null && insMirror === "Dear <u>{NAME}</u>, thank you for waiting.\n",
     "rx5 {NAME} chosen from the second reply's English menu goes in at its caret and is saved in that reply alone, the card still"
     + " alternatives, the lint clean and the box's mirror following: " + JSON.stringify({ en: w.body.en, mirror: insMirror }));
 
@@ -272,7 +272,7 @@ async function main() {
         && !/rp-row/.test(plainEd) && bodyOpened && bodyBox.value === "Hello {NAME}" && bodyBox.caret === 12
         && saved.length >= 1 && saved.every((p) => p.body && !p.replies) && plainCard.body.en === "Hello {NAME}"
         && ["alts", "steps"].indexOf(plainCard.bodyShape) < 0
-        && keyed.mirror === "Hello {\n" && took.mirror === "Hello {NAME}\n" && !/data-chips/.test(plainEd),
+        && keyed.mirror === "Hello {\n" && took.mirror === "Hello <u>{NAME}</u>\n" && !/data-chips/.test(plainEd),
     "rx8 CONTROL: a one-reply card keeps its body's box, its { opening the body's menu and the variable saved as the body, its"
     + " mirror following the key and the variable, and no list of variables beside it (moved: its chips followed them too): "
     + JSON.stringify({ opened: bodyOpened, body: plainCard.body.en, patches: saved.length, mirror: took.mirror }));
@@ -348,7 +348,7 @@ async function main() {
   const sugB = P.likelyFor(P.cardById(k12b)), hB = edOf(k12b);
   const cased = String(P.mgMirror("Thank you. we WILL send you a replacement today, as promised.", "We will send you a replacement today"));
   check(sugA && sugA.phrase === "We will send you today" && lineUnder(hA) === "r1-en" && wavesIn(hA) === "r0-en:0,r0-pl:0,r1-en:6,r1-pl:0"
-        && /<span class="mg-w">\{PRODUCT\}<\/span> <span class="mg-w">today<\/span>\./.test(hA)
+        && /<span class="mg-w"><u>\{PRODUCT\}<\/u><\/span> <span class="mg-w">today<\/span>\./.test(hA)
         && sugB && sugB.phrase === "We'll send you a new one today" && lineUnder(hB) === "r1-en" && wavesIn(hB) === "r0-en:0,r0-pl:0,r1-en:7,r1-pl:0"
         && /<span class="mg-w">We\u2019ll<\/span>/.test(hB)
         && count(cased, /class="mg-w"/g) === 7 && /^Thank you\. <span class="mg-w">we<\/span>/.test(cased),

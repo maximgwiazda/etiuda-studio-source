@@ -3,19 +3,16 @@
  * gate-kind: node
  *
  * The owner's rule: Studio's warning bubbles float like the desk's, or the design language breaks. A bubble is drawn over what is
- * already there and displaces nothing. Three bubbles stood in the flow and pushed the window's content down: the margin's (a likely
- * commitment, and a field hint the pause finds in a reply), the tag window's empty required field, and the new card's empty title.
+ * already there and displaces nothing. The margin's bubble (a likely commitment, and a field hint the pause
+ * finds in a reply) stood in the flow and pushed the window's content down. An empty required field is a line, not a bubble.
  *
  * Headless Chrome on ui/index.html, served over a local port so the page imports the pinned engine's bubble.js as the packaged program
  * does, its bridge answered by the real module over a scratch catalog (src/studio.mjs), every word invented. The real layout of real
- * card, intent and new card windows. Reduced motion, so a bubble stands where it lands.
+ * card windows. Reduced motion, so a bubble stands where it lands.
  *
  *   bf1  the margin's commitment bubble: shown, clear of the reply box, outside it on a side, wholly in the body's view, its tip at the
  *        phrase; the Note below keeps its place to the pixel with the bubble and without it
  *   bf2  a field hint the pause finds in a reply: the same, its tip at the name typed; the Note keeps its place through the pause
- *   bf3  the tag window's empty required field, refused at Create: the same against the field, its tip at the field; the next field keeps
- *        its place through the refusal
- *   bf4  the new card's empty title, refused at Create: the same; the Category below keeps its place through the refusal
  *   bf5  the side that fits: the window's body scrolled from top to bottom, wherever the bubble shows it takes the first of below and
  *        above the view holds, outside the box and in the view; both sides are met; and it follows the scroll
  *   bf6  where no side fits (a short window scrolled in steps, its phrase in view and no room above or below) the bubble is hidden, and
@@ -72,7 +69,6 @@ if (!fs.existsSync(path.join(ROOT, "engine", "pinned", "src", "modules", "bubble
 /* Each plant: the line carrying its mark, in the file named, swapped whole for `line`; the leg it reddens. */
 const PLANTS = [
   { mark: "mg-float", leg: "bf1", rel: "ui/index.html", line: ".kv .mg-bub{position:relative;margin:10px 0 2px;max-width:100%;overflow:visible}" },
-  { mark: "ec-bubble", leg: "bf3", rel: "ui/index.html", line: ".tw-f .mg-bub{position:relative;margin:10px 0 2px;padding:10px 13px;max-width:100%}" },
   { mark: "mg-fit", leg: "bf5", rel: "ui/app.js", line: "      void 0;" },
   { mark: "mg-hide", leg: "bf6", rel: "ui/index.html", line: ".mg-none{}" },
   { mark: "mg-off-away", leg: "bf7", rel: "ui/app.js", line: "    void 0;" },
@@ -82,7 +78,7 @@ const PLANTS = [
   { mark: "cover-only", leg: "bf15", rel: "ui/app.js", line: "    void 0;" },
   { mark: "cover-flight", leg: "bf16", rel: "ui/app.js", line: "      void 0;" },
 ];
-const EXPECTED = ONLY ? 1 : 15 + PLANTS.length;
+const EXPECTED = ONLY ? 1 : 13 + PLANTS.length;
 
 let checks = 0, fails = 0, skipped = 0;
 const want = (id) => !ONLY || ONLY === id;
@@ -127,7 +123,7 @@ const shelf = (await S.addTag(dir, "shelf", { en: "Moorings", pl: "Cumowanie" })
 const c1 = (await S.addCard(dir, shelf, "Berths", "Berths are given at the quay and we refund the fee.")).card.id;
 const c2 = (await S.addCard(dir, shelf, "Tides", "The tide turns twice a day.")).card.id;
 const c3 = (await S.addCard(dir, shelf, "Ropes", "Ropes are lent at the office and we replace a lost one.")).card.id;
-/* One card writes {ACTION}, so the intent window offers its Comment action field (bf3 measures the field after the clause). */
+/* One card writes {ACTION}, so a scenario window offers its Comment action field. */
 await S.addCard(dir, shelf, "Slips", "Slips are booked at the office. Noted: {ACTION}");
 const likely = {
   [c1]: { lang: "en", phrase: "we refund the fee", kind: "later", rule: "later" },
@@ -326,43 +322,6 @@ const SCENES = {
       const p = placed(m, m.word);
       await shot(page, "bf2-hint");
       out.bf2 = { ok: p.ok && still(m) && !(before.bub && before.shown) && Math.abs(m.nextTop - before.nextTop) < 0.5, p,
-        before: { bub: before.bub, nextTop: before.nextTop }, nextTop: m.nextTop, nextTopWithout: m.nextTopWithout };
-    } finally { await page.close(); }
-  },
-  /* bf3: New intent, Create with its clause empty. */
-  async tag(browser, out) {
-    const page = await boot(browser, 1280, 860);
-    try {
-      await page.click('#rail a[data-act="section"][data-v="intents"]');
-      await sleep(250);
-      await page.click('[data-act="tag-new"]');
-      await sleep(300); await frames(page);
-      const q = { win: "#edw-intent", bub: ".tw-f .mg-bub", field: 'input[data-tw="text"]', next: '.tw-f:has(>input[data-tw="action"])' };
-      const before = await measure(page, q);
-      await page.click('#edw-intent [data-act="tw-create"]');
-      await sleep(400); await frames(page);
-      const m = await measure(page, q);
-      const p = placed(m, m.f);
-      await shot(page, "bf3-tag");
-      out.bf3 = { ok: p.ok && still(m) && before.nextTop != null && Math.abs(m.nextTop - before.nextTop) < 0.5, p,
-        before: { bub: before.bub, nextTop: before.nextTop }, nextTop: m.nextTop, nextTopWithout: m.nextTopWithout };
-    } finally { await page.close(); }
-  },
-  /* bf4: New card, Create with its title empty. */
-  async newcard(browser, out) {
-    const page = await boot(browser, 1280, 860);
-    try {
-      await page.click("#discNew");
-      await sleep(300); await frames(page);
-      const win = await page.evaluate(() => { const i = document.querySelector(".edw #newCard"); const w = i && i.closest(".edw"); return w ? "#" + w.id : ""; });
-      const q = { win, bub: ".ed-f .mg-bub", field: "#newCard", next: ".ed-f:has(#newCardBody)" };
-      const before = await measure(page, q);
-      await page.click(win + ' [data-act="do-card-new"]');
-      await sleep(400); await frames(page);
-      const m = await measure(page, q);
-      const p = placed(m, m.f);
-      await shot(page, "bf4-new-card");
-      out.bf4 = { ok: p.ok && still(m) && before.nextTop != null && Math.abs(m.nextTop - before.nextTop) < 0.5, p,
         before: { bub: before.bub, nextTop: before.nextTop }, nextTop: m.nextTop, nextTopWithout: m.nextTopWithout };
     } finally { await page.close(); }
   },
@@ -595,8 +554,6 @@ const SCENES = {
 const LEGS = {
   bf1: ["margin", "the margin's commitment bubble is shown clear of the reply box, outside it on its side, wholly in the body's view, its tip at the phrase, and the Note below keeps its place to the pixel with the bubble and without it"],
   bf2: ["hint", "a field hint the pause finds in a reply is shown clear of the box, outside it, in view, its tip at the name typed, and the Note keeps its place through the pause and without the bubble"],
-  bf3: ["tag", "the tag window's empty clause refused at Create: its bubble is shown clear of the field, outside it, in view, its tip at the field, and the next field keeps its place through the refusal"],
-  bf4: ["newcard", "the new card's empty title refused at Create: its bubble is shown clear of the field, outside it, in view, its tip at the field, and the Category keeps its place through the refusal"],
   bf5: ["scroll", "the body scrolled from top to bottom: wherever the bubble shows it takes the first of below and above that the view holds, outside the box, in the view, its tip at the phrase; both sides are met"],
   bf6: ["short", "a short window scrolled in steps: wherever the phrase shows and neither side has room the bubble is hidden, at no step is it over the box, and the window made tall again shows it placed"],
   bf7: ["scroll", "the box and its phrase scrolled out of the body's view hide the bubble at every such step, and scrolled back the bubble is placed again"],

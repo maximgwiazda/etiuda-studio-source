@@ -10,6 +10,8 @@
  *        project and a reading with nothing new raise nothing; a file no desk sent is counted with no bubble
  *   rp5  the bubble's Review opens that file beside the list; Later takes the bubble down and leaves the file counted
  *   rp7  in Polish
+ *   rp11 no row of a file reads the same on both sides: a part of the catalog itself is shown by language and part, and a
+ *        difference words cannot show is said or shown whole
  *
  * RETIRED WITH BOARD 1016 ITEM 7 (the stack is the one way to decide, and the proposal's table a view), old and then new:
  *   rp1a "the review stands first, its own h1 and lede leading" - the lede said how many rows were decided here, and nothing
@@ -30,14 +32,16 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import "./licensed-env.mjs";
 import * as S from "../src/studio.mjs";
+import { publishFull } from "../src/publish.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { loadPage } from "./page-stand-in.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "review-in-place");
-const EXPECTED = 13;
+const EXPECTED = 37;
 const source = process.env.INPLACE_APP ? fs.readFileSync(path.resolve(process.env.INPLACE_APP), "utf8") : undefined;
 
 let asserted = 0, failed = 0;
@@ -68,6 +72,7 @@ function pageOver(root, uiLang) {
     importPlan: (f, o, i) => wire(S.importPlan(root, f, o || {}, i || "")),
     importLand: (f, o, i, fingerprint) => wire(S.importLand(root, f, o || {}, i || "", fingerprint)),
     cardHistory: (d, i) => wire(S.cardHistory(d, i)),
+    changesSince: (d) => wire(S.changesSince(d)),
     discardUntouched: (d) => wire(S.discardUntouched(d)),
   };
   const home = loadPage({ api, uiLang, source });
@@ -185,6 +190,256 @@ async function main(argv) {
         && plain(pl.home.node("#arriveBody").textContent) === "Anna proponuje zmiany w katalogu North shop: 3 zmiany."
         && pl.home.node("#arriveReview").textContent === "Przejrzyj" && pl.home.node("#arriveLater").textContent === "Później",
     "rp7 in Polish: " + JSON.stringify(plain(pl.home.node("#arriveBody").textContent)));
+
+  /* ---- 8. A VALUE THAT IS NO TEXT --------------------------------------------------------------- */
+
+  const b = await S.newProject(root, "South shop", L);
+  const t = async (kind, en) => (await S.addTag(b.dir, kind, { en, pl: en + " pl" })).tag.id;
+  const post = await t("shelf", "Post"), counter = await t("shelf", "Counter"), parcels = await t("request", "parcels");
+  const make = async (title) => (await S.addCard(b.dir, post, title, title + " answer text.")).card.id;
+  const promise = await make("Promise"), firm = await make("Firm"), linked = await make("Linked");
+  const draftAt = path.join(b.dir, "draft.json");
+  const draft = JSON.parse(fs.readFileSync(draftAt, "utf8"));
+  draft.cards.find((c) => c.id === firm).commits = true;
+  fs.writeFileSync(draftAt, JSON.stringify(draft));
+  /* published, so the file has a revision to be read against and what it takes away is offered */
+  await publishFull({ project: b.dir, notes: "One.", now: "2026-10-01T09:00:00.000Z" });
+  const doc = Object.assign(JSON.parse(fs.readFileSync(draftAt, "utf8")), { rev: 1 });
+  const its = (id) => doc.cards.find((c) => c.id === id);
+  its(promise).commits = true;
+  delete its(firm).commits;
+  Object.assign(its(linked), { retired: true, shelf: counter, requests: [parcels], next: [{ to: firm }], bodyShape: "alts" });
+  doc.modified = true; delete doc.hash; delete doc.sig;
+  const file = path.join(b.dir, "inbox", "desk.ec");
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify(doc));
+  const shown = async (uiLang) => {
+    const { P: Q } = pageOver(root, uiLang);
+    await Q.ACTS["to-projects"]();
+    await Q.ACTS.open(el({ "data-act": "open", "data-dir": b.dir }));
+    await sleep(30);
+    Q.S.rv = Q.rvState({ inbox: "x", proposals: [] });
+    const o = await S.openProposal(b.dir, file, { lang: "en" });
+    const body = Q.__get("stkRowBody"), of = (id, f) => o.changes.find((c) => c.id === id && c.path === f) || {};
+    Q.S.rv.open = o;
+    return { card: (id, f) => textOf(body(of(id, f))), row: (id, f) => textOf(Q.rvRow(of(id, f))) };
+  };
+  const en = await shown("en"), inPl = await shown("pl");
+  check(en.card(promise, "commits") === "Marked as a commitmentPromise answer text." && /Marked as a commitment/.test(en.row(promise, "commits"))
+        && /commitment mark/.test(en.row(promise, "commits")) && !/true/.test(en.row(promise, "commits")),
+    "rp8a a reply's new commitment is said in words, with its text under it: " + JSON.stringify(en.card(promise, "commits")));
+  check(en.card(firm, "commits") === "No longer a commitmentFirm answer text." && !/true|false/.test(en.row(firm, "commits")),
+    "rp8b and one taken away: " + JSON.stringify(en.card(firm, "commits")));
+  const rest = ["retired", "shelf", "requests", "next", "bodyShape"].map((f) => [f, en.card(linked, f), en.row(linked, f)]);
+  const raw = rest.filter(([, c, r]) => /true|false|\[|\{"|\bc-|\bt-|\balts\b|commits|retired:|requests|next\b|bodyShape/.test(c + " " + r.replace(/next replies/g, "")));
+  check(!raw.length && /Counter/.test(rest[1][1]) && /parcels/.test(rest[2][1]) && /Firm/.test(rest[3][1]) && /Alternatives/.test(rest[4][1]),
+    "rp8c every other field that is a flag, a code, an id or a list is said in names and words: " + JSON.stringify(rest.map(([f, c]) => [f, c])));
+  check(inPl.card(promise, "commits") === "Oznaczono jako zobowiązaniePromise answer text."
+        && inPl.card(firm, "commits") === "Już nie jest zobowiązaniemFirm answer text.",
+    "rp8d in Polish: " + JSON.stringify([inPl.card(promise, "commits"), inPl.card(firm, "commits")]));
+
+  /* ---- 9. A VARIABLE IS SAID IN WORDS ----------------------------------------------------------- */
+
+  const c = await S.newProject(root, "West shop", L);
+  const tag = (await S.addTag(c.dir, "shelf", { en: "Post", pl: "Poczta" })).tag.id;
+  const add = async (title, text) => (await S.addCard(c.dir, tag, title, text)).card.id;
+  const hail = await add("Hail", "Hello {NAME_VOCATIVE}, thank you."), greet = await add("Greet", "{DAYPART:good morning|good evening} and welcome.");
+  const swapped = await add("Swapped", "Thank you {GENDER:|madam}.");
+  const west = JSON.parse(fs.readFileSync(path.join(c.dir, "draft.json"), "utf8"));
+  const sent = JSON.parse(JSON.stringify(west));
+  const sentCard = (id) => sent.cards.find((x) => x.id === id);
+  sentCard(hail).body.en = "Hello {NAME_GENITIVE}, thank you.";
+  sentCard(greet).body.en = "{DAYPART:good day|good night} and welcome.";
+  sentCard(swapped).body.en = "Thank you {GENDER:madam|}.";
+  sent.cards.push({ id: "c-brought", shelf: tag, bodyShape: "plain", title: { en: "Brought", pl: "Przyniesiona" },
+    body: { en: "Dear {NAME}, it is here.", pl: "Jest, {NAME_VOCATIVE}." } });
+  sent.modified = true; delete sent.hash; delete sent.sig;
+  const west2 = path.join(c.dir, "inbox", "desk.ec");
+  fs.mkdirSync(path.dirname(west2), { recursive: true });
+  fs.writeFileSync(west2, JSON.stringify(sent));
+  const worded = async (uiLang) => {
+    const { P: Q } = pageOver(root, uiLang);
+    await Q.ACTS["to-projects"]();
+    await Q.ACTS.open(el({ "data-act": "open", "data-dir": c.dir }));
+    await sleep(30);
+    Q.S.rv = Q.rvState({ inbox: "x", proposals: [] });
+    Q.S.section = "proposals";
+    const o = await S.openProposal(c.dir, west2, { lang: "en" });
+    Q.S.rv.open = o;
+    Q.S.stack = { refused: {} };
+    const of = (id) => o.changes.find((x) => x.id === id && x.scope === "card") || {};
+    const body = (id) => plain(Q.__get("stkRowBody")(of(id)));
+    const asRow = (id) => { const x = of(id), v = Q.__get("rvSides")(x); return { op: x.op, was: v.was, becomes: v.becomes }; };
+    /* a passage a model reworded, marked in the whole file and listed under it */
+    const marked = () => { const x = Object.assign({}, of(hail), { segs: [{ i: 0, was: "Hi {NAME_VOCATIVE}", text: "Hello {NAME_GENITIVE}" }] });
+      Q.S.rv.open = Object.assign({}, o, { changes: [x] });
+      return plain(Q.rvRow(x)).split("<p class")[0] + plain(Q.__get("rvMarkList")()); };
+    return { body, marked, table: (id) => plain(Q.rvRow(of(id))), short: (id) => plain(Q.__get("stkShort")(asRow(id))),
+      card: () => { const x = of("c-brought"); return plain(Q.__get("replyCardHtml")(Q.__get("stkCardOf")(
+        { key: "k", kind: "team", op: "add", title: x.title, becomes: x.becomes, beside: Q.__get("stkBeside")(x, []), body: "" }))); } };
+  };
+  const wEn = await worded("en"), wPl = await worded("pl");
+  const all = (w) => [w.body(hail), w.table(hail), w.short(hail), w.body(greet), w.table(greet), w.short(greet), w.body("c-brought")];
+  const code = (list) => list.filter((h) => /\{[A-Z]/.test(h.replace(/<[^>]*>/g, "")));
+  const nameWas = "<del><u>customer's name</u>,</del>", nameNow = "<ins><u>customer's name (genitive)</u>,</ins>";
+  check([wEn.body(hail), wEn.table(hail), wEn.short(hail)].every((h) => h.replace(/&#39;/g, "'").includes(nameWas) && h.replace(/&#39;/g, "'").includes(nameNow)),
+    "rp9a a changed variable is said in words, underlined, and still marked as changed: " + JSON.stringify(wEn.body(hail)));
+  check(/<del><u>time of day \(good morning \/ good evening\)<\/u><\/del> <ins><u>time of day \(good day \/ good night\)<\/u><\/ins>/.test(wEn.body(greet))
+        && [wEn.table(greet), wEn.short(greet)].every((h) => h.includes("good morning / good evening") && h.includes("good day / good night")),
+    "rp9b a variable with choices is named with them on every view of Review, so a changed choice is seen: " + JSON.stringify(wEn.body(greet)));
+  const held = wEn.card();
+  check(!code(all(wEn).concat(held)).length && (held.match(/<u>customer(&#39;|')s name<\/u>/g) || []).length === 2,
+    "rp9c a reply brought, and its card with the other language beside it, show no code: " + JSON.stringify([code(all(wEn)), held]));
+  check(!code(all(wPl)).length && /<u>/.test(wPl.body(hail)) && !/customer/.test(wPl.body(hail)),
+    "rp9d in Polish: " + JSON.stringify(wPl.body(hail)));
+  const marks = wEn.marked();
+  check(!code([marks]).length && (marks.match(/<u>customer(&#39;|')s name( \(genitive\))?<\/u>/g) || []).length >= 3,
+    "rp9e a reworded passage marked in the whole file, and its row in the list under it, show no code: " + JSON.stringify(marks.slice(-260)));
+
+  const turns = [wEn.body(swapped), wPl.body(swapped)];
+  check(turns[0].includes("<u>gender (nothing / madam)</u>") && turns[0].includes("<u>gender (madam / nothing)</u>") && /\(nic \/ madam\)/.test(turns[1]) && /\(madam \/ nic\)/.test(turns[1]),
+    "rp9f an empty choice keeps its place and is said: " + JSON.stringify(turns));
+
+  /* ---- 10. A NEXT REPLY THAT IS GONE ------------------------------------------------------------- */
+
+  const g = await S.newProject(root, "East shop", L);
+  const east = (await S.addTag(g.dir, "shelf", { en: "Post", pl: "Poczta" })).tag.id;
+  const eastAt = path.join(g.dir, "draft.json");
+  const kept = (await S.addCard(g.dir, east, "Kept", "Kept text.")).card.id, lost = "c-lost";
+  /* a reply the catalog held before the list of changes knew of it, as one that came with the catalog did */
+  const seeded = JSON.parse(fs.readFileSync(eastAt, "utf8"));
+  seeded.cards.push({ id: lost, shelf: east, bodyShape: "plain", title: { en: "Lost parcel", pl: "Zagubiona" }, body: { en: "Lost text.", pl: "Tekst." } });
+  fs.writeFileSync(eastAt, JSON.stringify(seeded));
+  await S.deleteCard(g.dir, lost);
+  const eastDraft = JSON.parse(fs.readFileSync(eastAt, "utf8"));
+  eastDraft.cards.find((x) => x.id === kept).next = [{ to: lost }];
+  fs.writeFileSync(eastAt, JSON.stringify(eastDraft));
+  const gone = async (uiLang) => {
+    const { P: Q } = pageOver(root, uiLang);
+    await Q.ACTS["to-projects"]();
+    await Q.ACTS.open(el({ "data-act": "open", "data-dir": g.dir }));
+    await sleep(30);
+    const r = Q.S.open.lint.rows.find((x) => x.said && /names \{TO\}, which is no reply/.test(x.said.frame));
+    const say = () => [plain(Q.__get("findingLine")(r, false)), plain(Q.__get("ckWhat")(r)), plain(Q.__get("ckWhy")(r))];
+    const bare = say();
+    await Q.__get("chgRead")(g.dir);
+    return { bare, named: say() };
+  };
+  const gEn = await gone("en"), gPl = await gone("pl");
+  check(gEn.named[0] === "A next reply is gone: Lost parcel." && gEn.named[1] === gEn.named[0] && gEn.named[2] === "",
+    "rp10a a next reply that is gone is said by the title it had, once: " + JSON.stringify(gEn.named));
+  check(gEn.bare[0] === "A next reply is gone." && !/c-|\[|next\[/.test(gEn.bare.join(" ")),
+    "rp10b where the title can no longer be known, the sentence stands without it: " + JSON.stringify(gEn.bare));
+  check(gPl.named[0] === "Nie ma już następnej odpowiedzi: Lost parcel." && gPl.bare[0] === "Nie ma już następnej odpowiedzi.",
+    "rp10c in Polish: " + JSON.stringify([gPl.named[0], gPl.bare[0]]));
+
+  /* ---- 11. NO ROW WITH TWO SIDES THAT READ THE SAME --------------------------------------------- */
+
+  const hs = await S.newProject(root, "Hill shop", L);
+  const hillTag = (await S.addTag(hs.dir, "shelf", { en: "Post", pl: "Poczta" })).tag.id;
+  const pair = (await S.addCard(hs.dir, hillTag, "Pair", "{SHIFT} is here.")).card.id, spaced = (await S.addCard(hs.dir, hillTag, "Spaced", "See you soon.")).card.id;
+  const other = (await S.addTag(hs.dir, "shelf", { en: "Counter", pl: "Lada" })).tag.id;
+  const twin = async (shelf, text) => (await S.addCard(hs.dir, shelf, "Twin", text)).card.id;
+  const monday = await twin(hillTag, "Come on Monday. Bring the slip."), away = await twin(other, "Come on Monday. Bring the slip."), later = await twin(hillTag, "Come on Friday. Bring the slip.");
+  const byShelf = (await S.addCard(hs.dir, hillTag, "By shelf", "One.")).card.id, byText = (await S.addCard(hs.dir, hillTag, "By text", "Two.")).card.id;
+  const hillAt = path.join(hs.dir, "draft.json");
+  const hill = JSON.parse(fs.readFileSync(hillAt, "utf8"));
+  [byShelf, byText].forEach((id) => { hill.cards.find((x) => x.id === id).next = [{ to: monday }]; });
+  const team = (name, en, pl) => ({ name, about: "team", rules: [{ when: [], write: { en, pl } }] });
+  hill.greet = { en: ["Good morning", "Good afternoon", "Good evening"], pl: ["Dzie\u0144 dobry", "Dzie\u0144 dobry", "Dobry wiecz\u00f3r"] };
+  hill.stop = { en: ["the", "of"], pl: ["i", "w"] };
+  hill.variables = { list: [team("SHIFT", "Day shift", "Zmiana dzienna"), team("CREW", "Night crew", "Nocna ekipa")] };
+  fs.writeFileSync(hillAt, JSON.stringify(hill));
+  const theirs = JSON.parse(JSON.stringify(hill));
+  theirs.greet.pl[2] = "Mi\u0142ego wieczoru";
+  theirs.stop.pl = ["i", "w", "z"];
+  theirs.variables.list[0].rules[0].write.pl = "Zmiana nocna";
+  theirs.sample = true;
+  theirs.cards.find((x) => x.id === pair).body.en = "{CREW} is here.";
+  theirs.cards.find((x) => x.id === spaced).body.en = "See you soon. ";
+  theirs.cards.find((x) => x.id === byShelf).next = [{ to: away }];
+  theirs.cards.find((x) => x.id === byText).next = [{ to: later }];
+  theirs.modified = true; delete theirs.hash; delete theirs.sig;
+  const hillFile = path.join(hs.dir, "inbox", "desk.ec");
+  fs.mkdirSync(path.dirname(hillFile), { recursive: true });
+  fs.writeFileSync(hillFile, JSON.stringify(theirs));
+  const sides = async (uiLang) => {
+    const { P: Q } = pageOver(root, uiLang);
+    await Q.ACTS["to-projects"]();
+    await Q.ACTS.open(el({ "data-act": "open", "data-dir": hs.dir }));
+    await sleep(30);
+    Q.S.rv = Q.rvState({ inbox: "x", proposals: [] });
+    const o = await S.openProposal(hs.dir, hillFile, { lang: "en" });
+    Q.S.rv.open = o;
+    const of = (path, id) => o.changes.find((x) => x.path === path && (id === undefined || x.id === id)) || {};
+    const body = (path, id) => plain(Q.__get("stkRowBody")(of(path, id)));
+    const same = o.changes.filter((x) => { const v = Q.__get("rvSides")(x); return !v.said && v.was != null && v.becomes != null && textOf(Q.__get("namedHtml")(v.was)) === textOf(Q.__get("namedHtml")(v.becomes)); });
+    return { body, same: same.map((x) => x.key), table: (path, id) => plain(Q.rvRow(of(path, id))) };
+  };
+  const sEn = await sides("en"), sPl = await sides("pl");
+  check(!sEn.same.length && !sPl.same.length, "rp11a no row of the file reads the same on both sides: " + JSON.stringify([sEn.same, sPl.same]));
+  const gr = textOf(sEn.body("greet"));
+  check(/Polish \u00b7 evening: Dobry/.test(gr) && /Mi\u0142ego wieczoru/.test(gr) && !/Good/.test(gr),
+    "rp11b a greeting changed in one language and one part is shown as that part, its language named: " + JSON.stringify(gr));
+  check(/Polish: i, w/.test(textOf(sEn.body("stop"))) && /<ins>[^<]*z/.test(sEn.body("stop")) && !/the/.test(textOf(sEn.body("stop"))),
+    "rp11c and the words search leaves out: " + JSON.stringify(sEn.body("stop")));
+  const vr = textOf(sEn.body("variables"));
+  check(/team: English: Day shift \/ Polish: Zmiana/.test(vr) && /dzienna/.test(vr) && /nocna/.test(vr) && !/Night crew/.test(vr) && !/SHIFT|\{/.test(vr),
+    "rp11d a variable's written words changed in one language are shown, and only that variable: " + JSON.stringify(vr));
+  check(textOf(sEn.body("sample")) === "Marked as a sample catalog" && textOf(sPl.body("sample")) === "Oznaczono jako katalog przyk\u0142adowy",
+    "rp11e a flag of the catalog is a sentence: " + JSON.stringify([sEn.body("sample"), sPl.body("sample")]));
+  const two = sEn.body("body.en", pair).split("\u2060").join(""), twoAll = sEn.table("body.en", pair).split("\u2060").join("");
+  check(/\{SHIFT\}/.test(two) && /\{CREW\}/.test(two) && /\{SHIFT\}/.test(twoAll) && /\{CREW\}/.test(twoAll),
+    "rp11f where two variables read by one name, the text is shown whole: " + JSON.stringify(two));
+  check(textOf(sEn.body("body.en", spaced)) === "Only spacing or line breaks change." && textOf(sPl.body("body.en", spaced)) === "Zmieniaj\u0105 si\u0119 tylko odst\u0119py lub podzia\u0142y wierszy.",
+    "rp11g and a difference no text can show is said: " + JSON.stringify(sEn.body("body.en", spaced)));
+  const moved = [textOf(sEn.body("next", byShelf)), textOf(sEn.body("next", byText))];
+  check(/Post/.test(moved[0]) && /Counter/.test(moved[0]) && /Monday/.test(moved[1]) && /Friday/.test(moved[1]) && !moved.some((m) => /spacing|c-[0-9a-f]{8}/.test(m)),
+    "rp11h a next reply moved to another of the same title is named with its category, else with how it starts: " + JSON.stringify(moved));
+
+  const titles = (run) => ["greet", "stop", "variables", "sample"].map((p) => (/<b>([^<]*)<\/b>/.exec(run.table(p)) || [])[1]);
+  const named = [titles(sEn), titles(sPl)];
+  check(named[0].join("|") === ["greeting", "words search skips", "variables", "sample mark"].map((w) => "The catalog itself \u00b7 " + w).join("|")
+      && named[1].join("|") === ["powitanie", "s\u0142owa pomijane w wyszukiwaniu", "zmienne", "oznaczenie katalogu przyk\u0142adowego"].map((w) => "Sam katalog \u00b7 " + w).join("|"),
+    "rp11i the catalog's own rows are titled in words: " + JSON.stringify(named));
+
+  /* ---- 12. A DECIDED FILE THAT CANNOT BE PUT AWAY ------------------------------- */
+  const n = await S.newProject(root, "North wharf", L);
+  const shelf = (await S.addTag(n.dir, "shelf", { en: "Post", pl: "Poczta" })).tag.id;
+  const one = (await S.addCard(n.dir, shelf, "Gate", "Come in.")).card.id;
+  const came = JSON.parse(fs.readFileSync(path.join(n.dir, "draft.json"), "utf8"));
+  came.cards.find((x) => x.id === one).body.en = "Come round.";
+  const parcel = path.join(n.dir, "inbox", "came.json"), shut = path.join(n.dir, "decided");
+  fs.mkdirSync(path.dirname(parcel), { recursive: true });
+  fs.writeFileSync(parcel, JSON.stringify(came));
+  fs.writeFileSync(shut, "a file where the folder goes");
+  let said = null, stood = "";
+  try { said = await S.decideProposal(n.dir, parcel, { ["card:" + one + ":body.en"]: "accept" }, "Anna"); }
+  catch (e) { stood = String(e && e.message); }
+  const written = JSON.parse(fs.readFileSync(path.join(n.dir, "draft.json"), "utf8")).cards.find((x) => x.id === one).body.en;
+  fs.renameSync(shut, shut + "-aside");
+  const left = (await S.listProposals(n.dir)).proposals.map((r) => r.name);
+  check(!stood && said && said.ok && said.accepted.length === 1 && said.decidedTo === null && written === "Come round." && !left.length && fs.existsSync(path.join(shut, "came.json")),
+    "rp12a a decision stands where its file cannot be put away, and the file is put away at the next look: " + JSON.stringify({ stood: stood.slice(0, 120), written, left }));
+
+  /* ---- 13. A FILE THAT OFFERS NOTHING IS NOT CALLED DECIDED ---------------------- */
+  const bare = JSON.parse(fs.readFileSync(path.join(n.dir, "draft.json"), "utf8"));
+  bare.cards = bare.cards.filter((x) => x.id !== one);
+  const thin = path.join(n.dir, "inbox", "thin.json");
+  fs.writeFileSync(thin, JSON.stringify(bare));
+  const queue = (await S.listProposals(n.dir)).proposals;
+  const { P: R, home: seen } = pageOver(root, "en");
+  await R.ACTS["to-projects"]();
+  await R.ACTS.open(el({ "data-act": "open", "data-dir": n.dir }));
+  await sleep(30);
+  R.S.rv = R.rvState({ inbox: "x", proposals: queue.concat([{ name: "old.json", file: "old", ok: true, pending: 0, decided: true }]) });
+  const listing = plain(R.__get("rvAsideHtml")());
+  R.S.rv.open = await S.openProposal(n.dir, thin, { lang: "en" });
+  R.__get("paintProposal")();
+  const opened = plain(seen.node("#main").innerHTML);
+  check(queue.length === 1 && queue[0].pending === 0 && queue[0].decided === false && /thin\.json[\s\S]*Nothing here to accept\.[\s\S]*old\.json[\s\S]*Decided/.test(listing)
+    && /<td colspan="3">Nothing here to accept\.<\/td>/.test(opened),
+    "rp13a a file that offers nothing says so in the list and where its rows would stand: " + JSON.stringify({ rows: queue.map((r) => [r.pending, r.decided, r.dropped]), listing: textOf(listing).slice(0, 200) }));
 
   return finish(argv);
 }

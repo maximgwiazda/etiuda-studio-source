@@ -16,7 +16,11 @@
  *   ap9  one revision, and none
  *   ap10 a restored text and its Undo stand in the reply's open editor, the same from Replies and from the editor's own History
  *   ap11 the editor's History and Replies name the same revisions, one reworded while retired and one new to the Archive with them
+ *   ap13 where a variable's choices changed, both sides of the comparison name them; the name alone would read the same
  *   ap12 a revision never sent, another computer's of the same number and day, and one landed here carry the marks the warning quotes
+ *   ap13 a reply that became a commitment, or stopped being one, says so in words, in both languages
+ *   ap14 at 900 wide, in both languages: a change's new words are in sight, a revision's count stops at its date and gives way whole before
+ *        "Other computer" is cut, and the bar of a chosen revision takes two lines at most
  *
  * AP_ONLY=<leg> runs one leg. What it cannot see is the real window, which is the window legs'.
  */
@@ -39,7 +43,7 @@ const executablePath = [process.env.ETIUDA_CHROME, "C:/Program Files/Google/Chro
   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"].filter(Boolean).find((p) => fs.existsSync(p));
 if (!executablePath) { process.stderr.write("No Chrome browser found to drive\n"); process.exit(1); }
 
-const LEGS = ["ap1", "ap2", "ap3", "ap4", "ap5", "ap6", "ap7", "ap8", "ap9", "ap10", "ap11", "ap12"];
+const LEGS = ["ap1", "ap2", "ap3", "ap4", "ap5", "ap6", "ap7", "ap8", "ap9", "ap10", "ap11", "ap12", "ap13", "ap14", "ap15"];
 let checks = 0, fails = 0;
 function check(id, ok, line, detail) {
   checks++;
@@ -328,12 +332,74 @@ try {
         f[at] = quoted.length === 2 && is(s.own, quoted[0], sh[0]) && is(s.other, quoted[1], sh[1]) && is(s.landed, quoted[1], sh[1]) && !s.none.length && s.names[0] === s.names[1] && s.names[0].endsWith(" 13") && s.days.join() === (lang === "pl" ? "23 wrz,23 wrz" : "23 Sep,23 Sep");
         f[at + "restore"] = await page.evaluate((qs) => qs.every((q) => !!document.querySelector(q + ' [data-act="ar-restore"]')), [rev(13), rev(twin)]);
         if (width > 1000) continue;
-        /* the same page widened and narrowed: the count beside the mark is whole again, then fades again with its words as its tooltip */
-        const count = async (w) => { await page.setViewport({ width: w, height: 900 }); await sleep(500); return page.evaluate((q) => { const e = document.querySelector(q + " .cf-n"); return { faded: e.classList.contains("is-cut"), tip: e.title, words: e.textContent.trim() }; }, rev(13)); };
+        /* the same page widened and narrowed: the count beside the mark is whole again, then goes whole again, never cut beside it */
+        const count = async (w) => { await page.setViewport({ width: w, height: 900 }); await sleep(500); return page.evaluate((q) => { const e = document.querySelector(q + " .cf-n"); return { shown: e.getClientRects().length > 0, faded: e.classList.contains("is-cut") }; }, rev(13)); };
         const wide = await count(1440), slim = await count(900); s.count = [wide, slim];
-        f[at + "count"] = !wide.faded && !wide.tip && slim.faded && slim.tip === slim.words;
+        f[at + "count"] = wide.shown && !wide.faded && !slim.shown;
       }
     } finally { BARE = false; LANG = "en"; }
+  });
+  await leg("ap13", "a reply that became a commitment, or stopped being one, says so in words, in both languages", async (page, f, seen) => {
+    await S.saveCard(C.dir, ids.bravo, { commits: true });
+    await publishFull({ project: C.dir, notes: "Marked.", now: "2026-09-25T10:00:00.000Z" });
+    await S.saveCard(C.dir, ids.bravo, { commits: false });
+    try {
+      for (const [lang, made, gone, compare] of [["en", "Marked as a commitment", "No longer a commitment", "Compare with the draft"], ["pl", "Oznaczono jako zobowiązanie", "Już nie jest zobowiązaniem", "Porównaj ze szkicem"]]) {
+        LANG = lang; await page.reload({ waitUntil: "load" }); await page.waitForFunction(() => document.querySelectorAll("#main tr.pick").length >= 1, { timeout: 20000 }); await sleep(600);
+        await page.go("archive"); await page.told();
+        seen[lang] = await page.text("#main .reg tbody"); f[lang + "Made"] = seen[lang].includes(made) && !/commitment mark|oznaczenie zobowiązania|other detail|: (yes|tak)/.test(seen[lang]);
+        await page.choose("2026-09-25"); await page.bar(compare); await page.told();
+        seen[lang + "Gone"] = await page.text("#main .reg"); f[lang + "Gone"] = seen[lang + "Gone"].includes(gone);
+      }
+    } finally { LANG = "en"; }
+  });
+  await leg("ap14", "at 900 wide a change's new words are in sight, a count stops short of its date and gives way whole to a chip, and the bar takes two lines", async (page, f, seen) => {
+    const said = "Thank you for writing to us about the place you asked about for the summer. ";
+    await S.saveCard(C.dir, ids.bravo, { body: { en: said + "Take your time." } });
+    await publishFull({ project: C.dir, notes: "Long.", now: "2026-09-25T10:00:00.000Z" });
+    await S.saveCard(C.dir, ids.bravo, { body: { en: said + "There is no hurry." } });
+    await publishFull({ project: C.dir, notes: "Longer.", now: "2026-09-26T10:00:00.000Z" });
+    await page.setViewport({ width: 900, height: 760, deviceScaleFactor: 1 });
+    try {
+      for (const lang of ["en", "pl"]) {
+        LANG = lang; await page.reload({ waitUntil: "load" }); await page.waitForFunction(() => document.querySelectorAll("#main tr.pick").length >= 1, { timeout: 20000 }); await sleep(600);
+        await page.go("archive"); await page.told(); await settle(page);
+        const rows = await page.evaluate(() => Array.from(document.querySelectorAll("#main .reg tr.cat")).map((r) => {
+          const n = r.querySelector(".cf-n"), box = r.querySelector("td.c-wb"), rg = document.createRange();
+          rg.selectNodeContents(n);
+          const up = getComputedStyle(n).display !== "none" && !!n.textContent, nb = n.getBoundingClientRect(), ink = rg.getBoundingClientRect();
+          const chips = Array.from(r.querySelectorAll(".cf-s .st .tx, .cf-s .st .sh .p")).filter((e) => e.getClientRects().length && e.getBoundingClientRect().width > 2);
+          /* what is painted stops where the cell's own words may, short of the date */
+          const right = getComputedStyle(n).overflow === "hidden" ? Math.min(ink.right, nb.right) : ink.right;
+          return { id: r.getAttribute("data-id"), count: up ? n.textContent : "", run: up && right > box.getBoundingClientRect().right - parseFloat(getComputedStyle(box).paddingRight) + 1,
+            chip: chips.length > 0, chipCut: chips.some((e) => { rg.selectNodeContents(e); return rg.getBoundingClientRect().right - e.getBoundingClientRect().right > 1; }),
+            countCut: up && ink.right - nb.right > 1 };
+        }));
+        seen[lang] = rows.filter((r) => r.run || r.chipCut || (r.chip && r.countCut));
+        f[lang + "Rows"] = rows.length >= 14 && !seen[lang].length;
+        seen[lang + "New"] = await page.evaluate(() => {
+          const ins = document.querySelector("#main .reg tr.pick .w-b ins"), wb = ins.closest(".w-b").getBoundingClientRect(), b = ins.getBoundingClientRect();
+          return { start: Math.round(b.left - wb.left), box: Math.round(wb.width) };
+        });
+        f[lang + "New"] = seen[lang + "New"].start < seen[lang + "New"].box - 40;
+        await page.choose("2026-09-26");
+        /* the room the corner takes with every action button standing */
+        seen[lang + "Bar"] = await page.evaluate(() => { document.body.setAttribute("data-discs", "5");
+          return Array.from(new Set(Array.from(document.querySelectorAll("#bulk > :is(b, button)")).filter((e) => e.getClientRects().length)
+            .map((e) => Math.round((e.getBoundingClientRect().top + e.getBoundingClientRect().bottom) / 20)))).length; });
+        f[lang + "Bar"] = seen[lang + "Bar"] === 1 || seen[lang + "Bar"] === 2;
+        await page.key("Escape");
+      }
+    } finally { LANG = "en"; }
+  });
+  await leg("ap15", "where a variable's choices changed, the comparison names them on both sides", async (page, f, seen) => {
+    const say = async (body, n) => { await S.saveCard(C.dir, ids.bravo, { body: { en: body } }); await publishFull({ project: C.dir, notes: "Choices " + n + ".", now: "2026-09-2" + n + "T10:00:00.000Z" }); };
+    await say("Dear {GENDER:he|she}, it is here.", 5); await say("Dear {GENDER:sir|madam}, it is here.", 6);
+    await page.reload({ waitUntil: "load" }); await page.waitForFunction(() => document.querySelectorAll("#main tr.pick").length >= 1, { timeout: 20000 }); await sleep(600);
+    await page.go("archive"); await page.told();
+    const marked = () => page.evaluate(() => Array.from(document.querySelectorAll("#main .reg tbody del, #main .reg tbody ins")).map((e) => e.tagName + " " + e.textContent.replace(/\s+/g, " ")));
+    seen.marked = await marked();
+    f.both = seen.marked.some((m) => /^DEL .*gender \(he \/ she\)/.test(m)) && seen.marked.some((m) => /^INS .*gender \(sir \/ madam\)/.test(m));
   });
   await leg("ap9", "one revision: its replies are counted, its note stands and nothing is compared", async (page, f, seen) => {
     seen.one = await page.text("#main .reg"); f.one = /Rev 1 ?First revision, 4 replies/.test(seen.one) && /Its texts are under Replies\./.test(seen.one);

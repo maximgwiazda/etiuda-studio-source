@@ -88,7 +88,7 @@ const PLANTS = [
   { mark: "stk-sent", leg: "rp17", rel: "ui/app.js", line: "    const sent = \"\";" },
   { mark: "stk-back-after-mend", leg: "rp20", rel: "ui/app.js", line: "" },
 ];
-const LEGS = ["rp1", "rp2", "rp3", "rp4", "rp5", "rp6", "rp7", "rp8", "rp9", "rp10", "rp11", "rp12", "rp13", "rp14", "rp15", "rp16", "rp17", "rp18", "rp19", "rp20", "rp21", "rp22", "rp23", "rp24", "rp25", "rp26", "rp27", "rp28", "rp29", "rp30", "rp31", "rp32", "rp33", "rp34", "rp35"];
+const LEGS = ["rp1", "rp2", "rp3", "rp4", "rp5", "rp6", "rp7", "rp8", "rp9", "rp10", "rp11", "rp12", "rp13", "rp14", "rp15", "rp16", "rp17", "rp18", "rp19", "rp20", "rp21", "rp22", "rp23", "rp24", "rp25", "rp26", "rp27", "rp28", "rp29", "rp30", "rp31", "rp32", "rp33", "rp34", "rp35", "rp36", "rp37", "rp38", "rp39", "rp40", "rp41", "rp42", "rp43", "rp44", "rp45", "rp46", "rp47"];
 /* one a leg, one a plant, the checkout unchanged and rp0 */
 const EXPECTED = LEGS.length + PLANTS.length + 1 + 1;
 
@@ -233,6 +233,7 @@ async function boot(browser, data, opened, catalogs, width, lang) {
          refuses the call as a whole. Each write names itself (`answer`) and answerUndo puts it back. */
       answerUndo: async (dir, id) => {
         window.__calls.push(["answerUndo", id]);
+        if (window.__failUndoAt && (window.__undos = (window.__undos || 0) + 1) === window.__failUndoAt) return { error: "refused here" };
         const back = window.__answers && window.__answers[id];
         if (back) back();
         return { error: null, undone: true, file: null };
@@ -244,7 +245,7 @@ async function boot(browser, data, opened, catalogs, width, lang) {
         /* each row's fingerprint as the screen showed it; where a leg asks, a row that has moved since waits, as src/review.mjs has it */
         (window.__seen = window.__seen || []).push([file, seen || null]);
         if (window.__hold) await window.__hold;
-        if (window.__failDecide) return { error: null, ok: false, refusal: "refused here", said: null };
+        if (window.__failDecide || window.__failRow && window.__failRow in d) return { error: null, ok: false, refusal: "refused here", said: null };
         const f = window.__door.files[file];
         if (!f) return { error: null, ok: false, refusal: "Could not reach " + file, said: { frame: "Could not reach {P}, perhaps because the drive or share it is on is not connected. Once it is, try again.", vars: { P: file } } };
         /* a reply accepted takes its new category and scenario with it, as src/review.mjs does */
@@ -1226,6 +1227,244 @@ async function main() {
         && /In the draft: 2, rejected: 2, left as they are: 1\./.test(lede) && !open.done,
         "rp35 where the category or scenario was rejected the reply comes in without it, said in the bubble; a move into it says in its row that the reply stayed, and Undo reopens it",
         { one, both, at, stayed, lede, open: open.done });
+    });
+    await leg("rp36", async () => {
+      const got = [];
+      for (const [width, height] of [[1440, 900], [1000, 700]]) {
+        page = await fresh(many, "en", width, height);
+        const at = await page.evaluate(() => { const rows = Array.from(document.querySelectorAll("#stkList .rvw-row"));
+          return rows.findIndex((r) => r.getBoundingClientRect().bottom > innerHeight - 130); });
+        for (let i = 0; i < at; i++) await answer(page, "j");
+        await click(page, '#rail a[data-v="cards"]');
+        await enter(page, "rail");
+        const where = () => page.evaluate(() => {
+          const h = document.querySelector("#stkList .rvw-row.hand").getBoundingClientRect(), line = document.querySelector("#undo");
+          const tops = Array.from(document.querySelectorAll(".disc")).map((d) => d.getBoundingClientRect()).filter((r) => r.width && r.bottom > innerHeight / 2).map((r) => r.top);
+          if (!line.hidden) tops.push(line.getBoundingClientRect().top);
+          return { w: innerWidth, top: Math.round(h.top), bottom: Math.round(h.bottom), foot: Math.round(Math.min(...tops)), line: !line.hidden };
+        });
+        got.push(await where());
+        /* a line at the foot, as one stands after an import */
+        await page.evaluate(() => { const u = document.querySelector("#undo"); u.innerHTML = '<span>Sent to review: 7</span><button class="btn sm">Undo</button>'; u.hidden = false; });
+        await answer(page, "j");
+        await answer(page, "k");
+        got.push(await where());
+        got.push(await page.evaluate(() => {
+          [document.querySelector("#main"), document.querySelector("#stk")].forEach((el) => { el.scrollTop = el.scrollHeight; });
+          const rows = document.querySelectorAll("#stkList .rvw-row"), line = document.querySelector("#undo");
+          return { w: innerWidth, top: 0, bottom: Math.round(rows[rows.length - 1].getBoundingClientRect().bottom), foot: Math.round(line.getBoundingClientRect().top), line: !line.hidden };
+        }));
+        await page.close();
+      }
+      check(got.every((g) => g.top >= 0 && g.bottom <= g.foot) && got.filter((g) => g.line).length === 4,
+        "rp36 the card in hand stands clear of the round buttons and the line at the foot, on coming back and on moving, and the last row scrolls clear of the line", got);
+    });
+    /* One teammate's file, and only it, with `changes`. */
+    const onlyTheirs = (changes) => {
+      const data = Object.assign(inbox(0, 0), { lint: { errors: 0, warnings: 0, rows: [] }, requests: [], drafts: [] });
+      data.files["S:\\inbox\\desk-four.ec"].changes = changes;
+      data.list.proposals = [Object.assign(data.list.proposals[0], { pending: changes.length })];
+      return data;
+    };
+    await leg("rp37", async () => {
+      const lang = (l, was, becomes) => row(0, { key: "card:c-two:body." + l, id: "c-two", title: "Order status", op: "change", path: "body." + l, was, becomes });
+      page = await fresh(onlyTheirs([lang("en", "Good day.", "Good news and good day."), lang("pl", "Dzie\u0144 dobry.", "Dobra wiadomo\u015b\u0107."),
+        row(1, { key: "card:c-one:body.en", id: "c-one", title: "Closing", op: "change" })]));
+      const a = await look(page), shown = a.hand || { words: "" };
+      const beside = await page.evaluate(() => (document.querySelector("#stkList .rvw-row.hand .ba-side") || {}).textContent || "");
+      /* what moved is marked beside as it is in the words, so it is never read as a variable's underline */
+      const marked = await page.evaluate(() => { const look = (q) => { const e = document.querySelector("#stkList .rvw-row.hand " + q + " ins"); if (!e) return "";
+        const s = getComputedStyle(e); return s.backgroundColor + " " + s.textDecorationLine; }; return [look(".ba-words"), look(".ba-side")]; });
+      await answer(page, "a");
+      const calls = await callsOf(page), b = await look(page);
+      await page.keyboard.down("Control"); await page.keyboard.press("z"); await page.keyboard.up("Control"); await idle(page);
+      const back = await undone(page), c = await look(page);
+      check(/^2 decisions wait/.test(a.lede) && a.heads.join() === "Desk four suggests 2 changes" && a.cards.length === 2
+        && /Good news/.test(shown.words) && /Polish, changed too/.test(beside) && /Dobra/.test(beside) && marked[0] !== "" && marked[0] === marked[1]
+        && JSON.stringify(calls.map((x) => x[2])) === '[{"card:c-two:body.en":"accept"},{"card:c-two:body.pl":"accept"}]'
+        && /^1 decision waits/.test(b.lede) && b.rows.filter((r) => r.done).length === 1
+        && back.length === 2 && /^2 decisions wait/.test(c.lede) && c.cards.length === 2,
+        "rp37 a reply a teammate changed in both languages is one card with the other beside it, one press writes both and one Undo takes both back", { a, beside, marked, calls, lede: b.lede, back, after: c.lede });
+    });
+    await leg("rp38", async () => {
+      const data = bringing(), theirs = data.files["S:\\inbox\\desk-four.ec"];
+      theirs.importedFrom = "harbour.csv";
+      theirs.changes = theirs.changes.filter((c) => c.scope === "card" || c.id === "t-lamps");
+      theirs.pending = data.list.proposals[0].pending = theirs.changes.length;
+      data.list.proposals[0].imported = true;
+      delete data.list.proposals[0].desk;
+      delete theirs.desk;
+      page = await fresh(data);
+      const a = await look(page), many = await page.evaluate(() => (document.querySelector("#stkList .rvw-many") || {}).textContent || "");
+      check(/^3 decisions wait/.test(a.lede) && a.heads.join() === "harbour.csv brings 2 new replies, and adds a new category" && /Accept all\s3/.test(many),
+        "rp38 an import's heading says what it brings beside replies, so the heading, the sentence and Accept all count the same", { lede: a.lede, heads: a.heads, many });
+    });
+    await leg("rp39", async () => {
+      page = await fresh(seven, "en", 1440, 900);
+      await click(page, '#stkList [data-act="stk-src"]');
+      await page.waitForSelector(".rv-in", { timeout: 8000 }).catch(() => {});
+      const got = await page.evaluate(() => {
+        const main = document.querySelector("#main").getBoundingClientRect(), box = document.querySelector(".rv-main"), path = document.querySelector(".rv-note.mono"),
+          go = document.querySelector('[data-act="rv-stack"]');
+        if (!box || !path || !go) return { open: false };
+        return { open: true, wide: box.getBoundingClientRect().width / main.width, lines: (() => { const r = document.createRange(); r.selectNodeContents(path); return new Set(Array.from(r.getClientRects()).map((x) => Math.round(x.top))).size; })(),
+          button: go.className, over: document.querySelector("#main").scrollWidth - document.querySelector("#main").clientWidth };
+      });
+      check(got.open && got.wide > 0.9 && got.lines === 1 && !/\bsolid\b/.test(got.button) && /stk-k/.test(got.button) && got.over <= 0,
+        "rp39 the whole file behind a name takes the page's width, its folder stands on one line, and its way to Review is the page's own press", got);
+    });
+    /* A teammate's reply changed in both languages, one card: what each write and each Undo leaves in the file. */
+    const both = () => ["en", "pl"].map((l, i) => row(0, { key: "card:c-two:body." + l, id: "c-two", title: "Order status", op: "change", path: "body." + l,
+      was: ["Good day.", "Dzie\u0144 dobry."][i], becomes: ["Good news and good day.", "Dobra wiadomo\u015b\u0107."][i] }))
+      .concat([row(1, { key: "card:c-one:body.en", id: "c-one", title: "Closing", op: "change" })]);
+    const decided = (pg) => pg.evaluate(() => window.__door.files["S:\\inbox\\desk-four.ec"].changes.slice(0, 2).map((c) => !!c.decided));
+    const wrote = async (pg) => (await callsOf(pg)).filter((c) => c[0] === "proposalDecide").map((c) => Object.keys(c[2])[0].slice(-2));
+    const said = async (pg) => ((await look(pg)).hand || {}).words || "";
+    await leg("rp40", async () => {
+      const got = {};
+      const press1 = async (name, set) => {
+        page = await fresh(onlyTheirs(both()));
+        await page.evaluate(set);
+        await answer(page, "a");
+        got[name] = { wrote: await wrote(page), undos: (await undone(page)).length, decided: await decided(page), said: await said(page) };
+        if (name !== "half") await page.close();
+      };
+      await press1("moved", () => { window.__door.files["S:\\inbox\\desk-four.ec"].changes[1].becomes = "Inna."; });
+      await press1("refused", () => { window.__failRow = "card:c-two:body.pl"; });
+      await press1("half", () => { window.__failRow = "card:c-two:body.pl"; window.__failUndoAt = 1; });
+      const m = got.moved, r = got.refused, h = got.half;
+      check(!m.wrote.length && /Not saved\./.test(m.said) && !m.decided[0]
+        && r.wrote.join() === "en,pl" && r.undos === 1 && !r.decided[0] && /Not saved\./.test(r.said)
+        && h.decided[0] && !h.decided[1] && /Only part was saved, and it could not be taken back: [^.]*English/.test(h.said),
+        "rp40 a card of both languages is saved whole or not at all, and where the first cannot be taken back the card says which part is saved", got);
+    });
+    await leg("rp41", async () => {
+      const got = {};
+      page = await fresh(onlyTheirs(both()));
+      await answer(page, "a");
+      await page.evaluate(() => { window.__failUndoAt = 2; });
+      await page.keyboard.down("Control"); await page.keyboard.press("z"); await page.keyboard.up("Control"); await idle(page);
+      got.kept = { wrote: await wrote(page), decided: await decided(page), lede: (await look(page)).lede };
+      await page.keyboard.down("Control"); await page.keyboard.press("z"); await page.keyboard.up("Control"); await idle(page);
+      got.again = { decided: await decided(page), lede: (await look(page)).lede };
+      check(got.kept.wrote.join() === "en,pl,pl" && got.kept.decided.join() === "true,true" && /^1 decision waits/.test(got.kept.lede)
+        && got.again.decided.join() === "false,false" && /^2 decisions wait/.test(got.again.lede),
+        "rp41 an Undo of that card takes back both or neither, and can be pressed again", got);
+    });
+    await leg("rp42", async () => {
+      const long = (w) => w + " " + LONG;
+      page = await fresh(onlyTheirs([row(1, { key: "card:c-one:body.en", id: "c-one", title: "Closing", op: "change" })].concat(
+        ["en", "pl"].map((l, i) => row(0, { key: "card:c-two:body." + l, id: "c-two", title: "Order status", op: "change", path: "body." + l,
+          was: long(["Good day.", "Dzie\u0144 dobry."][i]), becomes: long(["Good news and good day.", "Kurier przyjedzie."][i]) })))));
+      const seen = () => page.evaluate(() => {
+        const r = Array.from(document.querySelectorAll("#stkList .rvw-row:not(.hand)")).find((x) => /Order status/.test(x.textContent)), box = r && r.querySelector(".rvw-w");
+        if (!box) return null;
+        const b = box.getBoundingClientRect();
+        return Array.from(box.querySelectorAll("ins")).map((e) => { const q = e.getClientRects()[0];
+          return { text: e.textContent, in: !!q && q.top >= b.top - 1 && q.bottom <= b.bottom + 1 && q.left >= b.left && q.right <= b.right,
+            lang: (e.closest(".rvw-pc") || box).querySelector(".lt") ? (e.closest(".rvw-pc") || box).querySelector(".lt").textContent : "" }; });
+      });
+      const row_ = await seen();
+      await page.type("#q", "kurier");
+      await sleep(700);
+      await idle(page);
+      const found = await page.evaluate(() => Array.from(document.querySelectorAll("#stkList .rvw-row")).map((r) => (r.querySelector(".rvw-t, .ba-t") || {}).textContent || ""));
+      check(!!row_ && row_.length === 2 && row_.every((x) => x.in) && row_.map((x) => x.lang).join() === "EN,PL" && /news and good/.test(row_[0].text) && /Kurier/.test(row_[1].text)
+        && found.join() === "Order status",
+        "rp42 a collapsed card of both languages shows a piece of each under its code, and the bar finds words in either", { row: row_, found });
+    });
+    await leg("rp43", async () => {
+      const got = {};
+      for (const lang of ["en", "pl"]) {
+        const data = onlyTheirs([row(1, { key: "card:c-one:body.en", id: "c-one", title: "Closing", op: "change" }), row(2, { key: "card:c-two:body.en", id: "c-two", title: "Order status", op: "change" })]);
+        data.files["S:\\inbox\\desk-four.ec"].unshown = true;
+        page = await fresh(data, lang);
+        got[lang] = await page.evaluate(() => Array.from(document.querySelectorAll("#stkList .rvw-g > header")).map((h) => (h.querySelector(".rvw-unshown") || {}).textContent || ""));
+        await page.close();
+      }
+      page = await fresh(onlyTheirs([row(1, { key: "card:c-one:body.en", id: "c-one", title: "Closing", op: "change" })]));
+      got.none = await page.evaluate(() => document.querySelectorAll("#stkList .rvw-unshown").length);
+      check(got.en.join("|") === "Made from a revision that is not on this computer, so what is missing from it is not shown."
+        && got.pl.join("|") === "Plik powsta\u0142 na podstawie wersji, kt\u00f3rej nie ma na tym komputerze, wi\u0119c tego, czego w nim brakuje, nie pokazano." && got.none === 0,
+        "rp43 a proposal that hides what its file lacks says so once under its heading, and no other does", got);
+    });
+    await leg("rp44", async () => {
+      const part = (id, title, path) => row(0, { key: "card:" + id + ":" + path, id, title, op: "change", path, was: "Good day.", becomes: "Good news." });
+      const changes = [row(1, { key: "card:c-one:body.en", id: "c-one", title: "Closing", op: "change" }),
+        part("c-two", "Both languages", "body.en"), part("c-two", "Both languages", "body.pl"),
+        part("c-three", "Also the title", "body.en"), part("c-three", "Also the title", "body.pl"), part("c-three", "Also the title", "title.en")];
+      const quick = (pg) => pg.evaluate(() => Array.from(document.querySelectorAll("#stkList .rvw-row:not(.hand)"))
+        .map((r) => r.querySelector(".rvw-t").textContent + " " + r.querySelectorAll(".rvw-quick [data-a]").length));
+      page = await fresh(onlyTheirs(changes));
+      const team = await quick(page);
+      await page.close();
+      const imported = onlyTheirs(changes.slice(0, 1).concat([part("c-four", "Text and title", "body.en"), part("c-four", "Text and title", "title.en")]));
+      const f = imported.files["S:\\inbox\\desk-four.ec"];
+      f.importedFrom = "harbour.csv"; delete f.desk; imported.list.proposals[0].imported = true; delete imported.list.proposals[0].desk;
+      page = await fresh(imported);
+      const file = await quick(page);
+      check(team.join("|") === "Both languages 2|Also the title 0" && file.join("|") === "Text and title 0",
+        "rp44 a collapsed card holding more than its row shows has no quick presses, and is opened first", { team, file });
+    });
+    await leg("rp45", async () => {
+      /* an import's card keeps its key with one row left, so a line left on it would still be read */
+      const data = onlyTheirs(["en", "pl"].map((l) => row(0, { key: "card:c-two:body." + l, id: "c-two", title: "Order status", op: "change", path: "body." + l, was: "Good day.", becomes: "Good news." })));
+      const f = data.files["S:\\inbox\\desk-four.ec"];
+      f.importedFrom = "harbour.csv"; delete f.desk; data.list.proposals[0].imported = true; delete data.list.proposals[0].desk;
+      page = await fresh(data);
+      await page.evaluate(() => { window.__failRow = "card:c-two:body.pl"; window.__failUndoAt = 1; });
+      await answer(page, "a");
+      const half = ((await look(page)).hand || {}).words || "";
+      await page.evaluate(() => { window.__failRow = ""; });
+      await page.keyboard.down("Control"); await page.keyboard.press("z"); await page.keyboard.up("Control"); await idle(page);
+      const after = await page.evaluate(() => document.querySelector("#stkList").textContent);
+      const decided = await page.evaluate(() => window.__door.files["S:\\inbox\\desk-four.ec"].changes.map((c) => !!c.decided));
+      check(/Only part was saved/.test(half) && !/Only part was saved|Not saved/.test(after) && decided.join() === "false,false",
+        "rp45 once the part that stood is taken back, the card no longer says that part is saved", { half, after: after.slice(0, 300), decided });
+    });
+    await leg("rp46", async () => {
+      const got = {};
+      for (const lang of ["en", "pl"]) {
+        const data = onlyTheirs([row(1, { key: "card:c-one:body.en", id: "c-one", title: "Closing", op: "change" })]);
+        const quiet = (name, who, o) => Object.assign({ name, file: "S:\\inbox\\" + name, ok: true, pending: 0, decided: false, desk: { id: "k-" + name, name: who } }, o);
+        data.list.proposals.push(quiet("ola.ec", "Ola", { dropped: 2, unshown: true }), quiet("jan.ec", "Jan", {}), quiet("ewa.ec", "Ewa", { decided: true }));
+        page = await fresh(data, lang);
+        const heads = () => page.evaluate(() => Array.from(document.querySelectorAll("#stkList .rvw-g")).map((g) => Array.from(g.children).map((k) => k.textContent).join("|"))
+          .filter((t) => /Ola|Jan|Ewa/.test(t)));
+        got[lang] = await heads();
+        if (lang === "en") {
+          await answer(page, "a");
+          got.after = await heads();
+        }
+        await page.close();
+      }
+      const one = (l) => got[l].join("//");
+      check(got.en.length === 1 && got.after.length === 1 && got.pl.length === 1 && /^Ola[\s\S]*not shown\.\|Nothing here to accept\.$/.test(one("en"))
+        && /^Ola[\s\S]*nie pokazano\.\|Nie ma tu nic do przyj\u0119cia\.$/.test(one("pl")),
+        "rp46 a file whose rows are all left out keeps its heading and says there is nothing to accept", got);
+    });
+    await leg("rp47", async () => {
+      const line = async () => (await tray(page)).line;
+      /* on Review the rows say the answer; the line at the foot is read on another page */
+      const to = async (v) => { await page.evaluate((x) => document.querySelector('#rail a[data-v="' + x + '"]').click(), v); await idle(page); };
+      /* the interface's own change of language, pressed from where the page stands */
+      const speak = async (l) => {
+        await page.evaluate((v) => { const b = document.createElement("button"); b.setAttribute("data-act", "set-lang"); b.setAttribute("data-v", v); document.querySelector("#main").appendChild(b); b.click(); }, l);
+        await idle(page);
+      };
+      page = await fresh(onlyTheirs([row(1, { key: "card:c-one:body.en", id: "c-one", title: "Closing", op: "change" }), row(2, { key: "card:c-two:body.en", id: "c-two", title: "Order status", op: "change" })]));
+      await answer(page, "a");
+      await to("cards");
+      const saved = [await line()];
+      await speak("pl"); saved.push(await line());
+      await speak("en");
+      await to("proposals");
+      await page.keyboard.down("Control"); await page.keyboard.press("z"); await page.keyboard.up("Control"); await idle(page);
+      await to("cards");
+      const undone = [await line()];
+      await speak("pl"); undone.push(await line());
+      check(saved.join("|") === "Saved to the draft: Closing|Zapisano w szkicu: Closing" && undone.join("|") === "Undone: Closing|Cofni\u0119to: Closing",
+        "rp47 Review's line at the foot speaks the language chosen after it was written", { saved, undone });
     });
     if (SHOTS) await shots(browser, { seven, many, none, opened, catalogs, cardIds });
   } finally {

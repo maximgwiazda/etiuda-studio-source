@@ -28,7 +28,9 @@
  *   ip40        a marked file changed on disk says so, one never marked does not
  *   ip35        a reply cut by a mark is in its own language at once, as the reading then says
  *   ip34        a document saved by Word: its columns named, those read as one said, a reply in another language marked
- *   ip41        a column whose replies come in two languages is called the text, with no language */
+ *   ip41        a column whose replies come in two languages is called the text, with no language
+ *   ip42        rows that name no category are not counted as one in "in N categories"
+ *   ip43        the reason a file is refused is a sentence of its own in Polish too (ip24, ip36 in English) */
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -43,7 +45,7 @@ import { loadPage } from "./page-stand-in.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "import-page");
-const EXPECTED = 40;
+const EXPECTED = 42;
 const require = createRequire(import.meta.url);
 const Typing = require(path.join(ROOT, "src", "typing-kept.cjs"));
 
@@ -360,10 +362,10 @@ async function main(argv) {
   await read();
   const page = text(main());
   act("im-show", { "data-v": "out" });
-  const gone = text(list());
+  const gone = text(list()), unnumbered = /class="im-out of"/.test(list());
   check(/2 new replies from winter\.docx/.test(page) && /1 reply is left out/.test(page) && /Pictures not read: 1\./.test(page)
-    && /Ice .*No text/.test(gone) && !/Row \d/.test(page + gone),
-    "ip23 a Word file names what it left out beside the file and numbers no row: " + JSON.stringify([page.slice(0, 200), gone.slice(0, 80)]));
+    && /Ice .*No text/.test(gone) && !/Row \d/.test(page + gone) && unnumbered,
+    "ip23 a Word file names what it left out beside the file and numbers no row, nor keeps room for one: " + JSON.stringify([page.slice(0, 200), gone.slice(0, 80)]));
   act("im-cancel");
   const old = path.join(SCRATCH, "autumn.doc");
   fs.writeFileSync(old, Buffer.concat([Buffer.from([0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1]), Buffer.alloc(600)]));
@@ -371,8 +373,16 @@ async function main(argv) {
   act("import");
   act("im-pick");
   await until(() => im() && !im().going && !!im().bad);
-  check(/autumn\.doc could not be read\. this file is an old \.doc document.*save a copy as \.docx/.test(text(main())),
-    "ip24 an old .doc is refused on the page, saying what to do: " + text(main()).slice(0, 200));
+  check(/autumn\.doc could not be read\. This file is an old \.doc document.*save a copy as \.docx without a password, and import that\./.test(text(main())),
+    "ip24 an old .doc is refused on the page in a sentence of its own, saying what to do: " + text(main()).slice(0, 200));
+  act("im-cancel");
+  P.__get("window.STUDIO_T.set")("pl");
+  act("import");
+  act("im-pick");
+  await until(() => im() && !im().going && !!im().bad);
+  const powod = (text(main()).match(/autumn\.doc\.\s+(.*?) (?:Wklejony|Anuluj)/) || [])[1] || "";
+  check(/^\p{Lu}.*\.$/u.test(powod), "ip43 and so it is in Polish: " + JSON.stringify(powod));
+  P.__get("window.STUDIO_T.set")("en");
 
   act("im-cancel");
 
@@ -517,7 +527,7 @@ async function main(argv) {
   refusePaste = true;
   act("im-send");
   await until(() => im() && !im().busy && !im().reading);
-  const stopped = [sends.length - sentWas, !!im() && /disk is full/.test(im().err), JSON.stringify(im() && im().R.replies.map((r) => Object.values(r.body)[0])).includes("And quiet.")];
+  const stopped = [sends.length - sentWas, !!im() && im().err === "The disk is full.", JSON.stringify(im() && im().R.replies.map((r) => Object.values(r.body)[0])).includes("And quiet.")];
   refusePaste = false;
   check(stopped.join() === "0,true,true", "ip36 a letter typed, the text refused by the disk, and Send: nothing is sent, the reason is said and the letter is in its reply: " + JSON.stringify(stopped));
   const broken = path.join(SCRATCH, "broken.pdf");
@@ -583,6 +593,14 @@ async function main(argv) {
   P.paint();
   check(!before4 && said4 && !CHANGED.test(text(main())) && !Object.keys(im().doc.hand).length,
     "ip40 a marked file changed on disk says that its marks begin anew, and one never marked says nothing: " + JSON.stringify([before4, said4, CHANGED.test(text(main()))]));
+
+  const noCat = path.join(SCRATCH, "three.csv");
+  fs.writeFileSync(noCat, csvOf([["Title", "Category", "Text"], ["Gangway", "Boarding", "The gangway opens at nine."],
+    ["Ramp", "Vehicles", "The ramp takes cars only."], ["Lookout", "", "The lookout is open all day."]]));
+  await pick(noCat);
+  P.paint();
+  const counted = text(main()).replace(/\u00a0/g, " ");
+  check(/3 new replies from three\.csv ?, in 2 categories\./.test(counted), "ip42 rows that name no category are not counted as one: " + counted.slice(0, 200));
 
   process.stdout.write("\nimport-page  " + asserted + " assertion(s), " + failed + " failure(s)\n");
   if (asserted !== EXPECTED) { process.stderr.write("import-page  expected " + EXPECTED + " assertions, ran " + asserted + "\n"); failed++; }

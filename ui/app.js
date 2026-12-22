@@ -150,7 +150,7 @@
    * its content box (.is-cut in index.html fades it); a box of lines that runs out is cut at its foot
    * (.cut-b). A NEW BOX THAT CAN BE NARROWER THAN ITS LINE IS NAMED HERE, or it is clipped with no
    * fade: tests/fade-off.mjs holds every one-line overflow:hidden rule in index.html to this list. */
-  const CUT_SEL = ".reg .cfx[data-give] .cf-n,.tab .nm,.tab-list .nm,.rail a .rl,.sbar .sb-dir,.cn-row .tt,.cn-hit .tt,.pm-node .n,.pm-team .tt,.pm-trail .cr,.st-bars .tt,.sm-twin .nd,.st-names .tt,"
+  const CUT_SEL = ".reg .cfx[data-give] .cf-n,.reg.pt-archive .cf-n,.pt-archive .w-b del,.tab .nm,.tab-list .nm,.rail a .rl,.sbar .sb-dir,.cn-row .tt,.cn-hit .tt,.pm-node .n,.pm-team .tt,.pm-trail .cr,.st-bars .tt,.sm-twin .nd,.st-names .tt,"
     + ".band .quiet,.tri-row .grow,.rv-file .nm,.tray-chip .nm,.tray-li .nm,"
     + ".pwc-labels>span,.pw-path,.pwd-team,.pwd-lead,.stk-dt," /* plant:stk-cut */
     + "#main .projects .desk .wt-f,#main .projects .wt-in,#main .projects .pn,#main .projects .lib-pane .lib-sub,.sx-val,#main .projects .lib-pane th,#main .projects .lib-pane td,.edw-name,.edp-says,"
@@ -586,17 +586,24 @@
     return S.newLangs;
   }
 
+  /** A language by the interface's own name for it, as a tab, a section or a row says it: "Polish" on an English screen, "Polski" on a
+   *  Polish one, the platform's name for any other code, and the code's capitals where there is none. */
   function langName(code) {
-    return code === "en" ? T("English") : code === "pl" ? T("Polish") : code.toUpperCase();
-  }
-  /** A language named inside a sentence, in the interface's language: "Polish" on an English screen, "polski" on a Polish one, the
-   *  platform's name for any other code, and the code's capitals where there is none. */
-  function langSaid(code) {
-    const pl = window.STUDIO_T.lang() === "pl";
-    if (code === "en" || code === "pl") return pl ? langName(code).toLowerCase() : langName(code); /* plant:lang-lower */
+    if (code === "en") return T("English");
+    if (code === "pl") return T("Polish");
     let n = "";
-    try { n = new Intl.DisplayNames([pl ? "pl" : "en"], { type: "language" }).of(code) || ""; } catch (e) { n = ""; }
-    return n && n.toLowerCase() !== String(code).toLowerCase() ? n : langName(code); /* plant:lang-intl */
+    try { n = new Intl.DisplayNames([window.STUDIO_T.lang() === "pl" ? "pl" : "en"], { type: "language" }).of(code) || ""; } catch (e) { n = ""; }
+    return n && n.toLowerCase() !== String(code).toLowerCase() ? n.charAt(0).toUpperCase() + n.slice(1) : String(code).toUpperCase(); /* plant:lang-intl */
+  }
+  /** The same name inside a sentence, where Polish writes it in lower case: "polski". */
+  function langSaid(code) {
+    const s = langName(code);
+    return window.STUDIO_T.lang() === "pl" && s !== String(code).toUpperCase() ? s.toLowerCase() : s; /* plant:lang-lower */
+  }
+  /** A language in "Always ...": Polish says it the way of speaking, "po polsku", and any other name stands as it is. */
+  function langAlways(code) {
+    const s = langSaid(code);
+    return window.STUDIO_T.lang() === "pl" && /[sc]ki$/.test(s) ? "po " + s.slice(0, -1) + "u" : langName(code);
   }
   /** A language named after "Bez", where Polish wants the genitive: an adjective in "-ski" or "-cki" takes "-ego" (polski, polskiego);
    *  any other name stays as it is, as does every name on an English screen. */
@@ -1682,8 +1689,8 @@
   const chooseTeams = () => (S.teams || []).filter((t) => teamTakes(t) && !(t.move && t.move.gone)); /* plant:t5-only-led */
   const teamless = () => listedProjects().filter((p) => p && !p.unreadable && p.id
     && !(S.teams || []).some((t) => teamCarries(t, p)));
-  /* THE STATE DOT before Draft's and Checks' words (the designer's 3b): green where the catalog is as published or
-     all clear, amber where something waits; the words keep the ink. A cell still being filled says nothing and has no dot.
+  /* THE STATE DOT before Draft's and Checks' words (the designer's 3b): green where all clear, amber where something waits;
+     the words keep the ink. A cell still being filled says nothing and has no dot.
      The dot and its words stand in one row centred on each other, and the row keeps the words' baseline for the table. A narrow
      Library (libFit, lib-tight) shows the number in place of the words, which stay what is heard. */
   const stateHtml = (words, n) => (words ? '<span class="st-cell"><i class="st-dot' + ((n | 0) > 0 ? " look" : "") + '" aria-hidden="true"></i><span class="w">'
@@ -2080,14 +2087,27 @@
     }
     return String((vrDef(name) || {}).about || "").trim() || name;
   }
-  /** Words as markup, each variable the catalog fills replaced by its plain name, underlined; a hit is marked only between them. */
-  function namedHtml(s, q) {
+  /* On Review a variable written with choices is named with them: two sets of choices under one name are two different words. */
+  const onReview = () => S.screen === "project" && S.section === "proposals";
+  /* An empty choice keeps its place: which gender or hour writes nothing is part of the change. */
+  const choicesOf = (x) => { const at = x.inner.indexOf(":"); return at < 0 ? "" : x.inner.slice(at + 1).split("|").map((t) => t.trim() || T("nothing ##words")).join(" / "); };
+  /** Words as markup, each variable the catalog fills replaced by its plain name, underlined; a hit is marked only between them.
+   *  `long` adds a variable's own choices. */
+  function namedHtml(s, q, long = onReview()) {
     let out = "", at = 0;
     for (const x of tkTokens(s)) {
-      out += hitHtml(s.slice(at, x.at), q) + "<u>" + esc(varPlain(x.name)) + "</u>";
+      const own = long ? choicesOf(x) : "";
+      out += hitHtml(s.slice(at, x.at), q) + "<u>" + esc(varPlain(x.name) + (own ? " (" + own + ")" : "")) + "</u>";
       at = x.end;
     }
     return out + hitHtml(s.slice(at), q);
+  }
+  /* The variables of words already marked up, named as namedHtml names them: a token holds nothing the markup changes. */
+  function namedIn(html) {
+    let out = "", at = 0;
+    tkTokens(html).forEach((x) => { const own = onReview() ? choicesOf(x) : ""; /* already escaped with the words around it */
+      out += html.slice(at, x.at) + "<u>" + esc(varPlain(x.name)) + (own ? " (" + own + ")" : "") + "</u>"; at = x.end; });
+    return out + html.slice(at);
   }
 
   /** A reply's own words on its row: its text in the language shown, else in the first language that has one, tagged with it. */
@@ -2165,11 +2185,10 @@
     return ptGroupHtml({ id: t.id, name, open: g.open, on: sel, act: "cat-pick", foldAct: "cat-fold",
       lead: dotOf(t.id), nameHtml: hitHtml(name, g.named ? S.q.trim().toLowerCase() : ""),
       after: (k ? ptDot(regSinceSaid(w, k)) : "") + (k === "n" ? ptMark("new", T("new")) : ""),
-      count, countTip: said,
+      count, countTip: said, num: regNarrowed() && n !== total ? null : n,
       /* where no words fit beside the count, the waiting chip is its dot and number, as the heading's chips are */
       facts: [waits ? ptChipFact("wait", T("Changes to publish: {N}", { N: waits }), { dot: true, short: [T("To publish: {N}", { N: PT_N }), PT_N], n: waits }) : "",
-        lacks ? ptChipFact("miss", T("{N} without a text", { N: lacks }), { short: lackLangs.length === 1
-          ? [noLangShort(lackLangs[0], PT_N), T("No {CODE} {N}", { CODE: langCode(lackLangs[0]), N: PT_N })] : T("No text {N}", { N: PT_N }), n: lacks })
+        lacks ? ptChipFact("miss", T("{N} without a text", { N: lacks }), { short: T("Missing: {N}", { N: PT_N }), n: lacks })
           : lacking.length ? ptChipFact("miss", regNoNameSaid(lacking)) : ""],
       side: t.supporting ? '<span class="cf-sup" title="' + esc(T("Supporting category, relevant regardless of the scenario")) + '">'
         + esc(T("every scenario")) + "</span>" : ids.size ? esc(C(ids.size, "{N} scenario", "{N} scenarios")) : "",
@@ -2224,7 +2243,7 @@
     return ptHead({ name: T("Replies"), lead: viewBar(),
       chips: [wait ? ptChip({ act: "reg-waiting", on: S.regWait, dot: "w", full: T("Changes to publish: {N}", { N: PT_N }), short: T("To publish: {N}", { N: PT_N }), tip: sinceTip, n: wait }) : "",
         miss ? ptChip({ act: "await-filter", on: S.awaitOnly, dot: "m", full: aw.length === 1 ? T("No {LANGUAGE} text {N}", { LANGUAGE: langSaid(aw[0].lang), N: PT_N }) : T("Texts missing {N}", { N: PT_N }),
-          short: aw.length === 1 ? noLangShort(aw[0].lang, PT_N) : T("Missing {N}", { N: PT_N }), n: miss }) : ""],
+          short: T("Missing: {N}", { N: PT_N }), n: miss }) : ""],
       shown: regNarrowed() || S.cardView !== "active" ? { n: list.length, of: all } : null,
       fold: groups.some((g) => g.t) ? { act: "reg-fold-all", folded } : null,
       acts: ptMake("tag-new", T("New category")) });
@@ -2345,7 +2364,7 @@
     const lock = ls.length < 2 && !stale ? "" : '<h4 class="edp-sub">' + esc(T("Language")) + "</h4>"
       + '<div class="ed-radios" role="radiogroup" aria-label="' + esc(T("Language")) + '">'
       + radio("ce-lock", "", !pin && !stale, T("The conversation's"), T("As every other reply."))
-      + (stale ? [c.lockLang] : ls).map((l) => radio("ce-lock", l, stale || pin === l, T("Always {L}", { L: winLangWord(l) }), "")).join("") + "</div>";
+      + (stale ? [c.lockLang] : ls).map((l) => radio("ce-lock", l, stale || pin === l, T("Always {L}", { L: langAlways(l) }), "")).join("") + "</div>";
     return '<div id="cardOwn">' + shape + lock + "</div>";
   }
   const cardOwnPaint = (c, keep) => { onScreen("cards"); if (S.sel === c.id) edPart("cardOwn", layoutHtml(c), keep); };
@@ -2422,7 +2441,9 @@
     /* The live note's words (mlMarks) are waved too, the one at the bubble marked for the tip; where they meet the phrase, the phrase keeps its own. */
     const spans = (at ? [{ at, cur: false }] : []).concat((marks || []).filter((m) => !at || m.at[1] <= at[0] || m.at[0] >= at[1]))
       .sort((a, b) => a.at[0] - b.at[0]);
-    if (!spans.length) return esc(s) + "\n";
+    /* a variable stands on a soft ground, so it is read as a place to be filled rather than as words */
+    const vars = (html) => html.replace(/\{[A-Z0-9_]+\}/g, "<u>$&</u>");
+    if (!spans.length) return vars(esc(s)) + "\n";
     let out = "", from = 0;
     spans.forEach((sp) => {
       const words = s.slice(sp.at[0], sp.at[1]).split(/(\s+)/).map((w) => (/\S/.test(w)
@@ -2430,8 +2451,10 @@
       out += esc(s.slice(from, sp.at[0])) + words;
       from = sp.at[1];
     });
-    return out + esc(s.slice(from)) + "\n";
+    return vars(out + esc(s.slice(from))) + "\n";
   }
+  /** The mirror a text box lies over: the box's text laid out unseen, so a mark can be drawn under its own words. */
+  const mirrorHtml = (body, phrase, marks) => '<div class="mg-mirror" aria-hidden="true">' + mgMirror(body, phrase, marks) + "</div>";
   const keyed = (said) => {
     const k = keyLabel("findings", "F8") || "F8";
     return esc(said).replace("F8", "<kbd>" + esc(k) + "</kbd>");
@@ -2494,8 +2517,8 @@
     const w = ceWinOf(c.id), marks = ckWith(c, l, i, mlMarks(c, l, i)); /* plant:ml-marks */
     const word = one ? "" : c.bodyShape === "steps" ? T("Step {N}", { N: i + 1 }) : T("Alternative {N}", { N: i + 1 });
     if (w) mlBaseOf(w, boxKey(l, i), v);
-    return '<div class="mg-field"><div class="mg-mirror" aria-hidden="true">' + mgMirror(v, sug ? sug.phrase : "", marks)
-      + '</div><textarea class="ta' + (one ? ' tall" data-f="body"' : '" data-rp="' + i + '"') + ' data-l="' + esc(l) + '"'
+    return '<div class="mg-field">' + mirrorHtml(v, sug ? sug.phrase : "", marks)
+      + '<textarea class="ta' + (one ? ' tall" data-f="body"' : '" data-rp="' + i + '"') + ' data-l="' + esc(l) + '"'
       + (one ? "" : ' aria-label="' + esc(word + " " + langCode(l)) + '"')
       + (desc ? ' aria-description="' + esc(desc) + '"' : sug ? ' aria-description="' + esc(T("Checks: “{PHRASE}” reads like a commitment.", { PHRASE: mgPhrase(sug.phrase) })) + '"' : ckDesc(c, l, i, false))
       + ">" + esc(v) + '</textarea></div><div class="mg-slot" data-mg="' + esc(boxKey(l, i)) + '">' + mgSlot(c, l, i) + "</div>";
@@ -3049,7 +3072,7 @@
   const mlSugName = (sug) => { const m = /^\{([A-Z][A-Z0-9_]*)/.exec(String(sug || "")); return m ? m[1] : ""; };
   /** The heading of a finding, plain: said aloud, and the box's description. */
   function mlHead(f) {
-    if (f.kind === "lang") return T("{TAB} still has the previous text", { TAB: winLangWord(f.l) });
+    if (f.kind === "lang") return T("{TAB} still has the previous text", { TAB: langName(f.l) });
     if (f.retired) return f.sug ? T("{OLD} is no longer a token. Write {NEW} in its place.", { OLD: f.raw, NEW: f.sug })
       : T("{OLD} is no longer a variable. Outside Polish nothing takes its place, so delete it.", { OLD: f.raw });
     if (f.sug) return T("Perhaps {SUGGESTED}, {WHAT}?", { SUGGESTED: f.sug, WHAT: mlWhat(mlSugName(f.sug), mlKnown()) });
@@ -3069,9 +3092,9 @@
     const f = cur.f, all = cur.all + rows;
     let head, line, acts = "";
     if (f.kind === "lang") {
-      head = esc(T("{TAB} still has the previous text", { TAB: winLangWord(f.l) }));
+      head = esc(T("{TAB} still has the previous text", { TAB: langName(f.l) }));
       line = esc(mlLine(f));
-      acts = '<button class="btn sm solid" data-act="ml-open">' + esc(T("Open {TAB}", { TAB: winLangWord(f.l) })) + "</button>";
+      acts = '<button class="btn sm solid" data-act="ml-open">' + esc(T("Open {TAB}", { TAB: langName(f.l) })) + "</button>";
     } else if (f.retired && !f.sug) {
       head = mlCode(T("{OLD} is no longer a variable. Outside Polish nothing takes its place, so delete it.", { OLD: "{OLD}" }), "{OLD}", f.raw);
       line = "";
@@ -3112,7 +3135,7 @@
       if (b.classList.contains("mg-stale") === on && b.classList.contains("ck-tab") === ck) return;
       b.classList.toggle("mg-stale", on);
       b.classList.toggle("ck-tab", ck);
-      const word = winLangWord(v);
+      const word = langName(v);
       b.innerHTML = on || ck ? '<span class="mg-w lit">' + esc(word) + "</span>" : esc(word);
     });
   }
@@ -3297,10 +3320,9 @@
     /* THE DOOR TO THE PATHS MAP (S3c: something to click within the Next field that brings you to
        the Paths map): it opens the map at this card, and on the map's own panel it opens the chosen card's map. */
     const mapHere = S.section === "paths" && !!S.paths && S.paths.root === c.id;
-    return '<div class="kv" id="cardNext"><div class="cn-head"><span class="k">' + esc(T("Next replies")) + "</span>"
-      + (mapHere ? "" : '<button class="btn sm cn-door" data-act="paths-show" data-id="' + esc(c.id) + '">' + I("paths")
-        + esc(T("Show on the Paths map")) + "</button>") + "</div>"
-      + '<span class="n">' + esc(T("After this reply, every desk offers these in this order. Drag to reorder.")) + "</span>"
+    return '<div class="kv" id="cardNext">' + edHeadHtml(T("Next replies"), T("After this reply, every desk offers these in this order. Drag to reorder."),
+      mapHere ? "" : '<button class="btn sm cn-door" data-act="paths-show" data-id="' + esc(c.id) + '">' + I("paths")
+        + esc(T("Show on the Paths map")) + "</button>")
       + (rows ? '<ol class="cn-list">' + rows + "</ol>" : "")
       + teamHtml(c)
       + (p
@@ -5116,9 +5138,10 @@
       return edHeadHtml(T("Keywords"), T("Words an agent might search for that are not in the reply itself."))
         + '<div id="cardBag"><textarea class="ta" data-f="k" rows="5" aria-label="' + esc(T("Keywords")) + '">' + esc(String(c.k || "")) + "</textarea></div>";
     }
-    if (key === "layout") return edHeadHtml(langs().length > 1 ? T("Layout and language") : T("Layout"), "") + layoutHtml(c);
+    if (key === "layout") return edHeadHtml(T("Layout"), "") + layoutHtml(c);
     const hist = histHtml(c);
-    return edHeadHtml(T("History"), "") + '<div id="cardHistBox">' + (hist || '<p class="edp-none">' + esc(T("No earlier versions yet.")) + "</p>") + "</div>";
+    const unread = !(S.hist && S.hist.id === c.id && S.hist.rows);
+    return edHeadHtml(T("History"), "") + '<div id="cardHistBox">' + (hist || (unread ? "" : '<p class="edp-none">' + esc(T("No earlier versions yet.")) + "</p>")) + "</div>";
   }
   /** The category, one of the catalog's, as a group of choices. */
   function ceCatHtml(c) {
@@ -5535,16 +5558,17 @@
     const shape = c.bodyShape === "steps" ? T("steps, {N}", { N: (repliesOf(c) || { blocks: [] }).blocks.length })
       : c.bodyShape === "alts" ? T("alternatives, {N}", { N: (repliesOf(c) || { blocks: [] }).blocks.length }) : T("one text");
     const pin = pinOf(c);
-    const rows = S.hist && S.hist.id === c.id && S.hist.rows ? S.hist.rows.length : 0;
+    /* until the archive has been read nothing is said of it, not even "none yet" */
+    const read = !!(S.hist && S.hist.id === c.id && S.hist.rows), rows = read ? S.hist.rows.length : 0;
     const out = {
-      content: { text: !has.length ? T("not written yet") : lack.length ? T("No {L} text", { L: lack.map(winLangWord).join(", ") }) : has.map(winLangWord).join(", "),
+      content: { text: !has.length ? T("not written yet") : lack.length ? T("No {L} text", { L: lack.map(langName).join(", ") }) : has.map(langName).join(", "),
         warn: !has.length || !!lack.length },
       cat: { text: cat ? label(cat) : none },
       scn: { text: !scn.length ? none : scn.length === 1 ? scn[0] : T("{NAME} and {N} more", { NAME: scn[0], N: scn.length - 1 }) },
       next: { text: nextIds(c).length ? C(nextIds(c).length, "{N} reply", "{N} replies") : none },
       keys: { text: words ? C(words, "{N} word", "{N} words") : none },
       layout: { text: pin ? T("{SHAPE}, always {L}", { SHAPE: shape, L: langCode(pin) }) : shape },
-      hist: { text: rows ? C(rows, "{N} change", "{N} changes") : none },
+      hist: { text: !read ? "" : rows ? C(rows, "{N} change", "{N} changes") : none },
     };
     Object.keys(out).forEach((key) => {
       const n = key === "content" ? ckPlaces(c).filter((p) => p.at === "title" || p.at === "body" || p.at === "margin").length : ceSecPlaces(c, key).length; /* plant:ck-says */
@@ -5823,7 +5847,9 @@
     const hand = ceHandAsSaved(w, shape);
     ceBecome(w, r.card, unsaved); /* plant:ckw-create */
     if (hand) Object.assign(w, { caret: hand, land: true });   /* a hand in a field stays in it */
+    regFoldSet().delete(shelf);
     paint();
+    madeShown("cards", r.card.id, false);   /* the window stays in hand, so only the list moves */
     edKept.soon();
     /* A card made as Steps or Alternatives opens with its second reply added and focused, so the lead types it at once
        (ux triage, Studio 10); One reply stays one. */
@@ -6257,8 +6283,7 @@
     const h = histOf(c.id);
     /* A CARD NO EDITION HAS CHANGED HAS NO HISTORY TO SHOW, and the block is then not there. */
     if (!h || !h.rows.length) return "";
-    return '<div class="kv hist" id="cardHist"><span class="k">' + esc(T("History"))
-      + '</span><span class="n">' + esc(T("From the published revisions in the archive, as far back as the first.")) + "</span>"
+    return '<div class="kv hist" id="cardHist"><span class="n">' + esc(T("From the published revisions in the archive, as far back as the first.")) + "</span>"
       + h.rows.map((r, i) => histRow(r, i === 0)).join("") + "</div>";
   }
 
@@ -6327,13 +6352,20 @@
       bar.style.bottom = Math.round(window.innerHeight - top - h) + "px";
     });
   }
+  /** An offer whose line is said in the language of whoever reads it, made again only when that changes. */
+  function worded(u, say) {
+    let at = window.STUDIO_T.lang(), words = say();
+    Object.defineProperty(u, "said", { enumerable: true, configurable: true,
+      get: () => { const l = window.STUDIO_T.lang(); if (l !== at) { at = l; words = say(); } return words; } });
+    return u;
+  }
   function paintUndo() {
     onScreen("cards");
     const bar = $("#undo");
     if (!bar) return;
     const uKey = keyLabel("undo", "Ctrl+Z");
-    const keySpan = (uKey ? '<span class="key">' + esc(uKey) + "</span>" : "")
-      + '<button class="btn sm undo-x" data-act="undo-close" title="' + esc(T("Close")) + '" aria-label="' + esc(T("Close")) + '">' + I("close") + "</button>";
+    const shut = '<button class="btn sm undo-x" data-act="undo-close" title="' + esc(T("Close")) + '" aria-label="' + esc(T("Close")) + '">' + I("close") + "</button>";
+    const keySpan = (uKey ? '<span class="key">' + esc(uKey) + "</span>" : "") + shut;
     /* A PROJECT REMOVED FROM THE LIST, while its folder has not gone yet (board 901). */
     if (S.screen === "projects" && S.removing) {
       bar.innerHTML = I("delete") + "<span>" + esc(T("Removed “{NAME}”. Its folder goes to the Recycle Bin.", { NAME: S.removing.name }))
@@ -6351,6 +6383,14 @@
       undoLift();
       return;
     }
+    if (onScreenTab() && S.scTaken) {
+      bar.innerHTML = I("undo") + "<span>" + esc(scTakenSaid(S.scTaken))
+        + "</span>" + '<button class="btn sm" data-act="sc-undo">' + esc(T("Undo")) + "</button>"
+        + keySpan;
+      bar.hidden = false;
+      undoLift();
+      return;
+    }
     /* On Review each answer's row says it and holds its Undo, so no line stands at the foot; elsewhere the line does. */
     /* An import closed on the list of catalogs has its line there (ui/import-page.js). */
     const here = S.screen === "project" && S.open ? S.open.dir : S.screen === "projects" ? "" : null;
@@ -6360,10 +6400,11 @@
     const said = S.undo.bulk || S.undo.eds ? S.undo.said : T("Deleted the reply “{TITLE}”.", { TITLE: S.undo.title });
     bar.innerHTML = (S.undo.bulk || S.undo.eds ? I("undo") : I("delete"))
       + "<span>" + esc(said) + "</span>"
-      + (S.undo.undone ? "" : '<button class="btn sm" data-act="card-undo">' + esc(T("Undo")) + "</button>")
-      + keySpan;
+      /* a line with no Undo button shows no key for one */
+      + (S.undo.undone ? shut : '<button class="btn sm" data-act="card-undo">' + esc(T("Undo")) + "</button>" + keySpan);
     bar.hidden = false;
     undoLift();
+    if (stkShown()) stkClear(); /* a line newly at the foot takes room the card in hand may be in */
   }
   /* THE CLOSE CONTROL AND ESCAPE PUT THE OFFER AWAY: it lapses as a later act lets it, and never takes the Undo. A project
      removed from the list goes to the Recycle Bin then, as the next act sends it. True where an offer stood. */
@@ -6372,10 +6413,11 @@
     if (!bar || bar.hidden) return false;
     if (S.screen === "projects" && S.removing) { removeCommit(); return true; }
     if ((S.screen === "projects" || onScreenTab()) && S.clearedMemory) { S.clearedMemory = false; paintUndo(); return true; }
+    if (onScreenTab() && S.scTaken) { S.scTaken = null; paintUndo(); return true; }
     if (S.undo && (S.screen === "project" && S.open ? S.undo.dir === S.open.dir : S.screen === "projects" && !!S.undo.im)) { S.undo = null; paintUndo(); return true; }
     return false;
   }
-  const unUndo = () => { if (S.undo) { S.undo = null; paintUndo(); } if (S.clearedMemory) { S.clearedMemory = false; paintUndo(); } };
+  const unUndo = () => { if (S.undo) { S.undo = null; paintUndo(); } if (S.clearedMemory || S.scTaken) { S.clearedMemory = false; S.scTaken = null; paintUndo(); } };
 
   const Q_PAUSE_MS = 120;
   let qPaint = null;
@@ -6520,6 +6562,15 @@
       choose: (r, why, from, isCat) => { if (!isCat) rowWalked("cards")(r, why, from); else if (why !== "range") catHold(r.getAttribute("data-id")); },
       menu: (id, isCat) => (isCat ? catRowMenu(id) : cardRowsMenu(id)) });
   }
+  /** What was just made, chosen in its list and brought into view; `hand` puts the keyboard on its row, where its window has closed. */
+  function madeShown(list, id, hand) {
+    const cat = list === "cats";
+    const row = document.querySelector("#main .reg tr." + (cat ? "cat" : "pick") + '[data-id="' + CSS.escape(id) + '"]');
+    if (!row) return;
+    if (cat) catHold(id);
+    else if (SELECTS[list]) rowPress(list, id, "one");
+    if (hand) ptHandTo(cat ? "c" : "r", id); else if (row.scrollIntoView) row.scrollIntoView({ block: "nearest" });
+  }
   /** A category held: tinted, for its own acts, the replies ticked let go. Marked where it stands; nothing else is drawn again. */
   function catHold(id) {
     const had = chosenOf("cards").ids.size;
@@ -6583,7 +6634,7 @@
   /** A category deleted: one change and its Undo; refused while a reply is in it, and the refusal stands under its row. */
   async function catDelete(id) {
     if (!S.open) return;
-    const dir = S.open.dir, t = shelves().find((x) => x.id === id), name = t ? label(t, shown()) : id;
+    const dir = S.open.dir;
     await flushTag();
     const r = await API.deleteTags(dir, [id]);
     if (!onDir(dir)) return;
@@ -6593,7 +6644,6 @@
       regFoldSet().delete(id); S.catSel = id; paintMain(); tell(S.regRefused.said); return;
     }
     S.regRefused = null; tookBulk(r); regTick++;
-    if (S.undo) S.undo.said = T("Deleted the category “{CATEGORY}”.", { CATEGORY: name });
     if (S.catSel === id) S.catSel = null;
     paint();
     tell(S.undo ? S.undo.said : "");
@@ -6608,7 +6658,7 @@
     if (!r || r.error) { S.err = errOf(r); paintMain(); return; }
     if (r.refused) return;
     S.err = null; tookBulk(r); regTick++;
-    if (S.undo && t) S.undo.said = T("Moved the category “{CATEGORY}”.", { CATEGORY: label(t, shown()) });
+    if (S.undo && t) { const moved = label(t, shown()); worded(S.undo, () => T("Moved the category “{CATEGORY}”.", { CATEGORY: moved })); }
     S.catSel = id;
     paint();
     ptHandTo("c", id);
@@ -6657,9 +6707,10 @@
     if (r.refused) return;
     S.err = null; tookBulk(r); regTick++;
     const one = ids.length === 1 ? cardById(ids[0]) : null, name = label(t, shown()), within = r.did && r.did.kind === "place";
-    if (S.undo) S.undo.said = within ? (one ? T("Moved “{TITLE}” within “{CATEGORY}”.", { TITLE: titleShown(one), CATEGORY: name })
+    const title = one ? titleShown(one) : "";
+    if (S.undo && (within || one)) worded(S.undo, () => (within ? (one ? T("Moved “{TITLE}” within “{CATEGORY}”.", { TITLE: title, CATEGORY: name })
         : T("Moved within “{CATEGORY}”: {N} replies.", { CATEGORY: name, N: ids.length }))
-      : one ? T("Moved “{TITLE}” to “{CATEGORY}”.", { TITLE: titleShown(one), CATEGORY: name }) : S.undo.said;
+      : T("Moved “{TITLE}” to “{CATEGORY}”.", { TITLE: title, CATEGORY: name })));
     regFolded().delete(shelf);
     paint();
     if (ids.length) ptHandTo("r", ids[0]);
@@ -7072,13 +7123,14 @@
       : '<button class="btn sm" data-act="' + a.bar + '"' + (a.bar === "sel-act" ? ' data-i="' + acts.indexOf(a) + '"' : "")
         + (a.off ? ' disabled title="' + esc(a.off) + '"' : "") + ">" + (a.glyph || "") + esc(a.label + took) + "</button>");
     bar.classList.add("picked");
+    bar.setAttribute("data-list", list);
     bar.innerHTML = '<b title="' + esc(T("Shift+click selects a range")) + '">' + esc(sel.said(n)) + "</b>"
       + (off || only ? '<button class="sel-off" data-act="sel-show" aria-pressed="' + only + '">' + (off ? esc(T("{N} of them not shown", { N: off })) + " · " : "")
         + "<u>" + esc(only ? T("Show all") : T("Show ##selection")) + "</u></button>" : "")
       + '<span class="spacer"></span>' + (S.bulkSent && list === "cards" ? pathObject(S.bulkSent) : "")
       + acts.filter((a) => a.bar).map((a) => btn(a)).join("")
       + (acts.some((a) => !a.bar) ? '<button class="btn sm" data-act="sel-more" aria-haspopup="menu">' + esc(T("More")) + "</button>" : "")
-      + '<button class="btn sm sel-clear" data-act="bulk-untick">' + esc(T("Clear ##selection")) + "</button>";
+      + '<button class="btn sm sel-clear" data-act="bulk-untick" title="' + esc(T("Clear ##selection")) + '">' + esc(T("Clear ##selection")) + "</button>";
     bar.hidden = false;
     undoLift();   /* the status text rides above this bar as the offer does */
     if (was && bar.offsetHeight) glideAnim(bar, [{ height: "0px", paddingTop: "0px", paddingBottom: "0px", opacity: 0 },
@@ -7107,7 +7159,8 @@
     if (d.kind === "retire") return T("Retired: {CARDS}.", { CARDS: cards2(d.cards) });
     if (d.kind === "delete") return T("Deleted: {CARDS}.", { CARDS: cards2(d.cards) });
     if (d.kind === "commit") return T("Marked as commitments: {N}.", { N: d.cards });
-    if (d.kind === "tags-delete") return d.of === "request" ? T("Scenarios deleted: {N}", { N: d.tags }) : T("Categories deleted: {N}", { N: d.tags });
+    if (d.kind === "tags-delete") return d.of === "request" ? T("Scenarios deleted: {N}", { N: d.tags })
+      : d.one ? T("Deleted the category “{NAME}”.", { NAME: label(d.one, shown()) }) : T("Categories deleted: {N}", { N: d.tags });
     if (d.kind === "move") {
       const t = tags().find((x) => x.id === d.shelf);
       return T("Moved to “{CATEGORY}”: {CARDS}.", { CATEGORY: t ? label(t) : d.shelf, CARDS: cards2(d.cards) });
@@ -7143,8 +7196,8 @@
     if (r.langs) S.open.langs = r.langs;
     if (r.changes != null) S.open.changes = r.changes;
     listedTook(r);
-    S.undo = !r.undone && r.did ? { dir: S.open.dir, bulk: true, renamed: r.did.renamed, whole: WHOLE_DID.indexOf(r.did.kind) >= 0, said: bulkSaid(r.did),
-      restores: r.restores || [], n: ["rollback", "text"].indexOf(r.did.kind) >= 0 ? r.n : undefined, reply: r.did.kind === "text" ? r.did.id : "" } : null;
+    S.undo = !r.undone && r.did ? worded({ dir: S.open.dir, bulk: true, renamed: r.did.renamed, whole: WHOLE_DID.indexOf(r.did.kind) >= 0,
+      restores: r.restores || [], n: ["rollback", "text"].indexOf(r.did.kind) >= 0 ? r.n : undefined, reply: r.did.kind === "text" ? r.did.id : "" }, () => bulkSaid(r.did)) : null;
     pruneTicks();
     if (S.sel && !cardById(S.sel)) S.sel = null;
     /* The card whose text the answer changed has its window's note start again from the card as it stands; the others' stand. */
@@ -7371,7 +7424,9 @@
         acts: st.no.rules.length ? '<button class="btn sm" data-act="vn-open" data-id="' + esc(st.no.rules[0]) + '">' + esc(T("Edit the variable")) + "</button>" : "" })));
     });
     if (!list.length) rows.push(ptLine("none", "rw-empty", "", !all.length
-      ? ptNoneHtml({ said: T("No scenarios yet"), more: T("A scenario is what the customer writes about. Replies are offered for it.") })
+      ? '<div class="dashed empty rc-empty">' + I("intents").replace('class="ic"', 'class="empty-ic"') + '<span class="empty-t">' + esc(T("No scenarios yet")) + "</span>"
+        + '<span class="empty-s">' + esc(plBound(() => T("A scenario is what the customer writes about. Replies are offered for it."))) + "</span>"
+        + '<button class="btn" data-act="tag-new">' + I("add") + esc(T("New scenario")) + "</button></div>"
       : ptNoneHtml({ said: q ? T("No scenario matches “{WORDS}”", { WORDS: S.q.trim() }) : T("No scenario is shown"),
         acts: (q ? '<button class="btn" data-act="bar-clear">' + esc(T("Clear the search")) + "</button>" : "")
           + (st.only || onlyOf("request") ? '<button class="btn" data-act="sc-unfilter">' + esc(T("Show every scenario")) + "</button>" : "") })));
@@ -7441,7 +7496,7 @@
     S.err = null;
     if (!r.refused) {
       tookBulk(r);
-      if (S.undo) S.undo.said = tagsGoneSaid(r, names);
+      if (S.undo) worded(S.undo, () => tagsGoneSaid(r, names));
       (r.deleted || []).forEach((t) => chosenOf("request").ids.delete(t.id));
       paint();
       tell(S.undo ? S.undo.said : "");
@@ -7486,7 +7541,7 @@
     if (!r || r.error) { S.err = errOf(r); paintMain(); return; }
     if (r.refused) return;
     S.err = null; tookBulk(r);
-    if (S.undo && t) S.undo.said = T("Moved “{NAME}”. ##scenario", { NAME: label(t, shown()) });
+    if (S.undo && t) { const moved = label(t, shown()); worded(S.undo, () => T("Moved “{NAME}”. ##scenario", { NAME: moved })); }
     paint();
     ptHandTo("r", id);
     tell(S.undo ? S.undo.said : "");
@@ -7573,11 +7628,7 @@
     const list = (codes || []).filter(Boolean);
     if (list.length < 2) return { tabs: [], shown: list.slice(0, 1), on: list[0] || "" };
     const at = list.indexOf(on) >= 0 ? on : list[0];
-    return { tabs: list.map((c) => ({ v: c, word: winLangWord(c) })), shown: [at], on: at }; /* plant:twb-both */
-  }
-  /** A language in its own name, as the sheet's tabs read English and Polski; a code the host has no name for says its capitals. */
-  function winLangWord(c) {
-    return ((S.host && S.host.langs && S.host.langs.endonyms) || {})[c] || langName(c);
+    return { tabs: list.map((c) => ({ v: c, word: langName(c) })), shown: [at], on: at }; /* plant:twb-both */
   }
   /** `stale` is the language whose tab carries the live note's wave under its word (mlStale); `lab`, a word standing before the tabs,
    *  not a tab itself (the card window's "Editing", as the desk's); `marked`, the languages whose tab carries the wave for a finding there. */
@@ -7809,17 +7860,17 @@
        field the save sends. */
     const sfx = edSfx(edKeyOfWin(edsHere(), w)); /* plant:zk-sfx */
     const fid = (f, l) => "tw-" + (req ? f : "name") + "-" + esc(l) + sfx;
-    /* THE REQUIRED FIELD LEFT EMPTY: its edge (aria-invalid, in the page's css) and, under it, the shell's sentence in a violet bubble. */
-    const missing = (f, l) => !!w.miss && f === "text" && l === langs()[0], missId = "twMiss" + sfx, missSaid = tagWinSaid(w);
+    /* THE REQUIRED FIELD LEFT EMPTY, marked as every editor marks one: its edge and a red line under it; a scenario's is its nominative. */
+    const missing = (f, l) => !!w.miss && f === tagWinMissField(w) && l === langs()[0], missId = "twMiss" + sfx, missSaid = tagWinSaid(w);
     /* What each of a scenario's three forms is for, under its field. */
     const sub = { topic: T("Names the scenario in the list. It fills {SCENARIO_NOMINATIVE}."), text: T("Reads after “help with”. It fills {SCENARIO}."),
       action: T("What was done, for an internal comment. It fills {ACTION}.") };
     const field = (f, l, word, ph, first) => '<div class="tw-f"><label for="' + fid(f, l) + '">' + esc(word) + "</label>"
       + '<input class="field" id="' + fid(f, l) + '" data-tw="' + f + '" data-l="' + esc(l) + '"' + (first ? " data-tw-first" : "")
-      + (missing(f, l) ? ' aria-invalid="true"' : "") /* plant:rq-mark */
+      + (missing(f, l) ? ' aria-invalid="true" data-missing="' + (req ? "names" : "name") + '"' : "") /* plant:rq-mark */
       + (missing(f, l) && missSaid ? ' aria-describedby="' + missId + '"' : "") /* plant:rq-said */
       + ' value="' + esc(v[f](l)) + '"' + (ph ? ' placeholder="' + esc(ph) + '"' : "") + ' autocomplete="off" spellcheck="false">'
-      + (missing(f, l) && missSaid ? tagWinMissHtml(missSaid, missId) : "") /* plant:rq-bubble */
+      + (missing(f, l) && missSaid ? edMissHtml(missSaid, missId) : "") /* plant:rq-line */
       + (req ? "<small>" + esc(sub[f]) + "</small>" : "")
       + "</div>";
     const primary = langs()[0] || "";
@@ -7831,19 +7882,16 @@
        falling back to the first when left empty. */
     const panes = langs().map((l) => {
       const note = req ? tagWinNoteShown(w, v, l) : "";
-      return '<div class="tw-pane" role="group" aria-label="' + esc(winLangWord(l)) + '" data-lp="' + esc(l) + '"'
+      return '<div class="tw-pane" role="group" aria-label="' + esc(langName(l)) + '" data-lp="' + esc(l) + '"'
       + (req && lt.shown.indexOf(l) < 0 ? " hidden" : "") + ">"
       + (req ? field("topic", l, T("Nominative"), hint("topic", l), l === lt.shown[0]) + field("text", l, T("Instrumental"), hint("text", l))
           + tagWinNoteHtml(note, l, sfx)
           + (w.cmtShown ? field("action", l, T("Comment action"), hint("action", l)) : "")
-        : field("text", l, langs().length < 2 ? T("Name") : winLangWord(l), l === primary ? "" : v.text(primary), l === lt.on))
+        : field("text", l, langs().length < 2 ? T("Name") : langName(l), l === primary ? "" : v.text(primary), l === lt.on))
       + "</div>";
     }).join("");
     const use = w.use && w.use.cards && w.use.cards.length
       ? '<div class="edp-use" data-err><p>' + esc(saidText(w.use.said)) + "</p>" + edReplyRows(w.use.cards) + "</div>" : "";
-    /* THE WINDOW'S OWN REFUSAL (w.missErr, said in the screen's language at each draw) is the bubble under the field while that field is on screen, and a line in the foot on
-       any other tab; it is never S.err, so no other window shows it and the bubble and the line are never both there. */
-    const missLine = req && w.miss && missSaid && lt.shown.indexOf(primary) < 0 ? missSaid : ""; /* plant:rq-line */
     let sections;
     if (req) {
       sections = [{ key: "names", icon: "name", label: T("Names"), body: use + (req ? winTabsHtml(lt) : "") + '<div class="tw-panes">' + panes + "</div>" },
@@ -7861,7 +7909,7 @@
     sections[0].body = goneHtml(w) + sections[0].body;
     const body = EDP().edPanelHtml({ sections: sections.map((x) => ({ key: x.key, icon: x.icon, label: esc(x.label), body: x.body })),
       open: w.sec || sections[0].key, label: esc(T("Sections")) });
-    const err = (S.err && !use ? edErrHtml() : "") + (missLine ? '<span data-err role="alert">' + esc(missLine) + "</span>" : "");
+    const err = (S.err && !use ? edErrHtml() : "");
     return {
       title: isNew ? (req ? T("New scenario") : T("New category")) : (req ? T("Edit scenario") : T("Edit category")),
       name: t ? label(t, langs()) : "",
@@ -7912,7 +7960,7 @@
     if (w.kind === "request") {
       const has = ls.filter((l) => v.topic(l).trim() || v.text(l).trim()), lack = has.length ? ls.filter((l) => has.indexOf(l) < 0) : [];
       const used = ((w.staged || {}).linked || []).length;
-      return { names: { text: !has.length ? T("not written yet") : lack.length ? T("No {L} text", { L: lack.map(winLangWord).join(", ") }) : has.map(winLangWord).join(", "), warn: !!lack.length },
+      return { names: { text: !has.length ? T("not written yet") : lack.length ? T("No {L} text", { L: lack.map(langName).join(", ") }) : has.map(langName).join(", "), warn: !!lack.length },
         used: { text: used ? C(used, "{N} reply", "{N} replies") : T("none yet") } };
     }
     return { name: { text: firstText(Object.fromEntries(ls.map((l) => [l, v.text(l)])), ls) || T("not named yet") },
@@ -7963,9 +8011,8 @@
     edDraw(k, true);
     edPlace();
   }
-  /** THE REQUIRED FIELD, TAKEN TO (the desk's own, src/modules/editors.js): an intent's clause and a category's name in the primary language
-   *  are what the shell refuses without, in its own words. The window shows that language's tab, the field is marked (aria-invalid, until
-   *  the next key in it) and holds the caret. A tab that was elsewhere opens itself, which says which language is wanted. */
+  /** THE REQUIRED FIELD, TAKEN TO: a scenario's nominative and a category's name in the primary language are what the shell refuses
+   *  without. The window shows that language's tab, the field is marked until the next key in it and holds the caret. */
   function tagWinMissing(key, err) {
     const e = edsHere(), w = e && e.win[key], primary = langs()[0] || "";
     if (!w || !primary || !edRec(e, key)) return;
@@ -7975,7 +8022,7 @@
     w.missErr = err;
     edDraw(key, true);
     edPlace();
-    const el = $("#tw-" + (w.kind === "request" ? "text" : "name") + "-" + primary + edSfx(key));
+    const el = $("#tw-" + (w.kind === "request" ? "topic" : "name") + "-" + primary + edSfx(key));
     /* THE CARET GOES ONLY TO THE WINDOW IN HAND: a refused save can be another window's (typing in a second window sends the first's
        pending change), and the keys still being typed belong where they were. That window is marked and left alone. */
     const front = e.st.active === edRec(e, key) && !e.st.rest && !e.st.show; /* plant:rq-front */
@@ -7983,41 +8030,51 @@
     if (front && el && el.focus) el.focus({ preventScroll: true }); /* plant:rq-focus */
     else tell(tagWinSaid(w)); /* plant:rq-tell */
   }
-  /** The shell's sentence as the bubble says it, its first letter capital. */
+  /** A sentence of the shell's, said under a field, its first letter capital. */
   const tagWinCap = (s) => String(s || "").replace(/^./, (c) => c.toUpperCase());
   /** The window's refusal in the screen's language now: it is kept as the shell gave it (its frame and its values), not as text, so a
    *  switch of language says it in the other. */
-  const tagWinSaid = (w) => (w && w.miss && w.missErr != null ? plBound(() => tagWinCap(saidText(w.missErr))) : "");
-  /** The bubble under the required field: no button, no tab stop; the field names it in aria-describedby. */
-  const tagWinMissHtml = (said, id) => '<div class="bub mg-bub" data-side="below" id="' + id + '"><span class="bub-tip"></span><p>' + esc(said) + "</p></div>";
+  const tagWinSaid = (w) => (w && w.miss && w.missErr != null
+    ? plBound(() => (w.kind === "request" ? T("Fill in the nominative or the instrumental.") : tagWinCap(saidText(w.missErr)))) : "");
+  /** The field a tag window marks when nothing is written. */
+  const tagWinMissField = (w) => (w.kind === "request" ? "topic" : "text");
+  /** The red line under a required field; the field names it in aria-describedby. */
+  const edMissHtml = (said, id) => '<div class="edp-missing" role="alert" id="' + id + '">' + esc(said) + "</div>";
+  /** A required field answered: its edge and description go in place, and its section stops saying something is missing. */
+  function edMissGone(el) {
+    if (!el || !el.removeAttribute) return;
+    const win = el.closest ? el.closest(".edw") : null;
+    ["aria-invalid", "aria-describedby", "data-missing"].forEach((a) => el.removeAttribute(a));
+    if (win) edMissRows(win);
+  }
   /** The new card's title typed into ends its refusal, in place, as an intent's and a category's end (tagWinUnmark). */
   function ncUnmark(w, el) {
     w.miss = false;
     w.missErr = null;
-    if (el && el.removeAttribute) { el.removeAttribute("aria-invalid"); el.removeAttribute("aria-describedby"); }
-    const bub = $("#ncMiss" + ncSfx(w)); /* plant:nc-unmark-key */ /* its own bubble, not the first intent or category window's (#twMiss) */
-    if (bub && bub.remove) bub.remove();
+    const line = $("#ncMiss" + ncSfx(w)); /* plant:nc-unmark-key */ /* its own line, not the first scenario or category window's (#twMiss) */
+    if (line && line.remove) line.remove();
+    edMissGone(el);
   }
   /** The first category's name typed into ends its refusal the same way. */
   function ncCatUnmark(w, el) {
     w.catMiss = false;
-    if (el && el.removeAttribute) { el.removeAttribute("aria-invalid"); el.removeAttribute("aria-describedby"); }
-    const bub = $("#ncCatMiss" + ncSfx(w));
-    if (bub && bub.remove) bub.remove();
+    const line = $("#ncCatMiss" + ncSfx(w));
+    if (line && line.remove) line.remove();
+    edMissGone(el);
   }
-  /** The mark, the description and the bubble of a required field end together, in place, so the caret stays where it is. */
+  /** The mark, the description and the line of a required field end together, in place, so the caret stays where it is. */
   function tagWinUnmark(w, el) {
     w.miss = false;
     w.missErr = null;
-    if (el && el.removeAttribute) { el.removeAttribute("aria-invalid"); el.removeAttribute("aria-describedby"); }
-    const bub = $("#twMiss" + edSfx(edKeyOfWin(edsHere(), w)));
-    if (bub && bub.remove) bub.remove(); /* plant:rq-gone */
+    const line = $("#twMiss" + edSfx(edKeyOfWin(edsHere(), w)));
+    if (line && line.remove) line.remove(); /* plant:rq-gone */
+    edMissGone(el);
   }
   /** A name typed into the primary language of an entry that has a window marked missing ends the mark, whichever door typed it. */
   function tagWinFilled(id, l, v, f) {
     const e = edsHere(), t = tags().find((x) => x.id === id), k = t && e ? edKeyOf(ED_OF_TAG[t.kind], id) : null, w = k && e.win[k];
     if (!w || !w.miss || (f !== "text" && !(f === "topic" && w.kind === "request")) || l !== langs()[0] || !String(v || "").trim()) return;
-    const el = $("#tw-" + (w.kind === "request" ? "text" : "name") + "-" + l + edSfx(k));
+    const el = $("#tw-" + (w.kind === "request" ? "topic" : "name") + "-" + l + edSfx(k));
     tagWinUnmark(w, el); /* plant:rq-filled */
   }
   /** Whether a staged or typed name leaves the primary language empty; a scenario's, whether neither of its forms is left there. */
@@ -8027,9 +8084,9 @@
     const w = S.tagWin;
     if (!w) return;
     const f = el.getAttribute("data-tw"), l = el.getAttribute("data-l");
-    if (w.miss && f === "text" && l === langs()[0]) tagWinUnmark(w, el);
-    /* Either form fills a scenario, so a nominative typed ends the mark the instrumental's field carries. */
-    else if (w.miss && f === "topic" && l === langs()[0] && el.value.trim()) tagWinUnmark(w, $("#tw-text-" + l + edSfx(edKeyOfWin(edsHere(), w))));
+    /* either form fills a scenario, so an instrumental typed ends the mark the nominative's field carries */
+    if (w.miss && l === langs()[0] && (f === tagWinMissField(w) || (w.kind === "request" && f === "text" && el.value.trim())))
+      tagWinUnmark(w, f === tagWinMissField(w) ? el : $("#tw-topic-" + l + edSfx(edKeyOfWin(edsHere(), w))));
     if (w.id && !w.staged) queueTagSave(w.id, l, el.value, f);
     else w.staged[f] = Object.assign({}, w.staged[f], { [l]: el.value }); /* plant:twb-stage */
     tagWinNotePaint();
@@ -8084,7 +8141,7 @@
     }
     if (!refused) {
       const here = onDir(dir), ended = edCreated(w, r.tag.id, sent, here);
-      if (here) { S.err = null; paint(); if (ended) edFocusHand(); }
+      if (here) { S.err = null; if (!req) regFoldSet().delete(r.tag.id); paint(); if (ended) edFocusHand(); madeShown(req ? "request" : "cats", r.tag.id, ended); }
       return;
     }
     /* The name is made and something after it was refused: the window goes on as that entry's own, saying why, the rest unsaved. */
@@ -8119,9 +8176,8 @@
    * entry keeps what was typed (it is S.tagWin.staged) and a saved one is drawn again from the draft.
    *
    * WHAT "CHANGED" MEANS HERE: changed since the last published edition, which the changed-since read answers per entry (edChanged).
-   * That is the head's Changed mark and the button's amber and "N changed" (edChangedMinimised). What a window holds unsaved is another
-   * thing: a new entry with something typed or picked, or a saved one with changes not yet saved (edStaged); that is what Esc keeps
-   * for the one Undo, and the button says it is kept. */
+   * That is the head's Changed mark. What a window holds unsaved is another thing: a new entry with something typed or picked, or a
+   * saved one with changes not yet saved (edStaged); that is what Esc keeps for the one Undo, and what turns the button amber. */
   const EDS = typeof window !== "undefined" && window.STUDIO_EDITOR_STACK ? window.STUDIO_EDITOR_STACK : null;
   /* The engine's editor panel (ed-panel.js), loaded at boot before anything opens; a page that cannot load it still opens. */
   const EDP = () => (typeof window !== "undefined" && window.ED_PANEL) || null;
@@ -8685,7 +8741,7 @@
     if (!S.open || !list.length) return;
     const prev = S.undo && S.undo.eds && S.undo.dir === S.open.dir ? S.undo.eds : [];
     const all = prev.concat(list.map((x) => ({ kind: x.kind, w: x.w })));
-    S.undo = { dir: S.open.dir, eds: all, said: all.length === 1 ? T("Editor closed") : T("Editors closed") };
+    S.undo = worded({ dir: S.open.dir, eds: all }, () => (all.length === 1 ? T("Editor closed") : T("Editors closed")));
   }
   /** A deleted entry's window that held changes, kept with the Undo that brings the entry back: `held`, where `eds` is the offer for
    *  windows closed on their own. Nothing is kept where the Undo on offer does not bring back this very entry (`restores`). True where it
@@ -8710,7 +8766,7 @@
     if (!r || r.error) { if (r && r.said && r.said.why === "undo-over") place.undo = null; return; }
     const held = (u.held || []).filter(Boolean);
     held.forEach((w) => { delete w.deleting; });
-    place.undo = held.length ? { dir, eds: held.map((w) => ({ kind: w.kind, w })), said: held.length === 1 ? T("Editor closed") : T("Editors closed") } : null;
+    place.undo = held.length ? worded({ dir, eds: held.map((w) => ({ kind: w.kind, w })) }, () => (held.length === 1 ? T("Editor closed") : T("Editors closed"))) : null;
   }
   /* A VARIABLE RENAMED IS RENAMED IN WHAT THE CATALOG'S OPEN EDITORS HOLD TOO, or their Save would write the old name back. */
   function edRenameHeld(dir, from, to) {
@@ -8873,6 +8929,7 @@
     const w = e.win[key], was = edDrawn[key], lang = window.STUDIO_T.lang();
     if (!w) return;
     const same = !!was && was.w === w && was.eds === e;
+    if (!same && el.style) el.style.height = "";   /* a window given to another entry starts at its own height (edTall) */
     /* BROUGHT BACK AFTER ITS ENTRY CHANGED (the table edits it while the window is minimised or at rest): drawn again from the entry,
        nothing put back over it, so a key typed next saves on what the entry now holds. While the window shows, its own typing is
        what changes the entry, so the mark follows it there. */
@@ -8896,6 +8953,7 @@
     edSayChanged(el, rec);
     edWire(key, el, w);
     edScrollBack(el, scrolls); /* plant:ed-keep-scroll */
+    if (w.miss || w.catMiss) edMissRows(el);
     el.setAttribute("data-kind", kind);
     el.setAttribute("data-wk", key);
     el.setAttribute("aria-labelledby", "edwT-" + key);
@@ -8923,6 +8981,23 @@
     if (said && said.scrollIntoView) said.scrollIntoView({ block: "nearest" });
   }
   /** Whether a window holds the engine's panel, drawn (not a section-less window, nor a page with no layout). */
+  /** The rows of the sections holding a field drawn as missing say so, and the others stop. */
+  function edMissRows(el) {
+    if (!edPanelIn(el)) return;
+    el.querySelectorAll(".edp-nav > .edp-s").forEach((b) => {
+      const page = el.querySelector('.edp-page[data-page="' + b.getAttribute("data-sec") + '"]');
+      b.classList.toggle("edp-miss", !!(page && page.querySelector("[data-missing]")));
+    });
+    EDP().edPanelDraw(el);
+  }
+  /** A reply's window takes the height its text and note need, where the room has it (edPlace caps it); every section keeps it. */
+  function edTall(el) {
+    if (!el.getAttribute || el.getAttribute("data-kind") !== "card" || !el.querySelector) return;
+    const page = el.querySelector('.edp-page[data-page="content"]');
+    if (!page || page.hidden || !page.clientHeight) return;
+    const more = page.scrollHeight - page.clientHeight;
+    if (more > 0) el.style.height = el.offsetHeight + more + "px";
+  }
   const edPanelIn = (el) => { const p = el && el.querySelector ? el.querySelector(".edp") : null; return !!EDP() && !!p && typeof p.querySelectorAll === "function" && typeof p.addEventListener === "function"; };
   const edScrollers = (el) => (el && el.querySelectorAll ? Array.from(el.querySelectorAll(".body, .edp-page")) : []);
   const edScrolls = (el) => Object.fromEntries(edScrollers(el).map((x) => [x.getAttribute("data-page") || "", x.scrollTop]));
@@ -9137,6 +9212,7 @@
       const el = edEl(r.key);
       if (!el) return;
       if (el.hidden) el.hidden = false;
+      edTall(el);
       const h = el.offsetHeight | 0;
       if (h > 0) e.heights[r.key] = h;
     });
@@ -9228,15 +9304,8 @@
       if (!r || r.error) return;
       const ids = new Map([].concat(r.intents || [], r.categories || [], r.cards || [], r.variables || []).filter((x) => x && (x.k === "n" || x.k === "c")).map((x) => [x.id, x.k]));
       edChanged = { dir, stamp, ids, first: !!r.first, asking: false };
-      if (onDir(dir) && edsUp()) { edPlace(); paintDiscs(); } /* plant:ij-count-draw */
+      if (onDir(dir) && edsUp()) edPlace();
     }, () => { edChanged.asking = false; });
-  }
-  /** How many of the minimised windows hold an entry the changed-since read names new or changed: the button's "N changed". A
-   *  window still showing is counted by its own head's mark, and a new entry, which is in no draft, by neither. */
-  function edChangedMinimised() {
-    const e = edsHere();
-    if (!e || !edsUp() || !S.open || edChanged.dir !== S.open.dir) return 0; /* plant:ij-count */
-    return EDS.minimised(e.st).filter((r) => r.id && r.id !== "new" && edChanged.ids.has(r.id)).length; /* plant:ij-count-named */
   }
   /** A scenario's, a category's or a variable's window whose entry left the draft: it closes, and a line says why. */
   function tagWinGone(k, w, words, title) {
@@ -9489,6 +9558,8 @@
     if (it.kind === "category") return v === "added" ? T("Category added") : v === "removed" ? T("Category removed") : T("Category changed");
     return v === "order" ? T("Scenario order changed") : v === "added" ? T("Scenario added") : v === "removed" ? T("Scenario removed") : T("Scenario changed");
   }
+  /** A reply marked as a commitment or unmarked, in the one sentence Review and the Archive both say. */
+  const commitSaid = (on) => (on ? T("Marked as a commitment") : T("No longer a commitment"));
   function diffField(it) {
     if (it.verb !== "changed") return "";
     switch (it.field) {
@@ -9517,6 +9588,8 @@
       case "greet": return T("greeting");
       case "facts": return T("quick facts");
       case "variables": return T("variables");
+      case "stop": return T("words search skips");
+      case "sample": return T("sample mark");
       case "minEngine": return T("compatibility");
       default: return T("other detail");
     }
@@ -10211,7 +10284,7 @@
     S.err = null; tookBulk(r);
     if (after) after(true);
     const line = said ? said(r) : "";
-    if (line && S.undo) Object.assign(S.undo, { said: line, heldLog: log }); else S.undo = null;
+    if (line && S.undo) { S.undo.heldLog = log; worded(S.undo, () => said(r)); } else S.undo = null;
     paint();
     tell(line);
     return r;
@@ -10486,7 +10559,8 @@
         + (r.name && !last ? " <small>" + esc(r.name) + "</small>" : "") + "</b><span>" + words + "</span></" + tag + ">";
     }
     const own = veOwn(w) ? veOwnRules(w.id) : null, was = own && own.length === rules.length ? String(((own[i].write || {})[l]) == null ? "" : own[i].write[l]) : null, now = o[l] == null ? "" : String(o[l]);
-    const hint = miss ? T("Not written yet. Customers get: {WORDS}", { WORDS: vrWordsSaid(vnAny(r)) }) : T("Left empty, nothing is written");
+    /* a variable with one rule must be given words, so its field promises nothing about being left empty */
+    const hint = miss ? T("Not written yet. Customers get: {WORDS}", { WORDS: vrWordsSaid(vnAny(r)) }) : rules.length === 1 ? "" : T("Left empty, nothing is written");
     const box = '<div class="field vr-write" role="textbox" contenteditable="true" id="vrWrite-' + i + "-" + esc(l) + sfx + '" data-vr="write"' + at + ' data-l="' + esc(l) + '" lang="' + esc(l) + '"' + (veOwn(w) ? " data-tw-first" : "")
       + ' aria-label="' + esc(T("Writes ##rule")) + '" data-ph="' + esc(hint) + '">' + vrWordsHtml(now) + "</div>"
       + (was != null && was !== now ? '<small class="vr-was">' + esc(T("Etiuda's own: {VALUE}", { VALUE: was ? vrWordsSaid(was) : T("left blank") })) + "</small>" : "");
@@ -10643,7 +10717,7 @@
       const l = b.getAttribute("data-v"), on = lack.indexOf(l) >= 0, i = b.firstElementChild;
       b.classList.toggle("ck-tab", on);
       if (on) b.setAttribute("aria-description", vnNoWords([l])); else b.removeAttribute("aria-description");
-      if (on && !i) b.innerHTML = '<span class="mg-w lit">' + esc(winLangWord(l)) + "</span>"; else if (!on && i) b.textContent = winLangWord(l);
+      if (on && !i) b.innerHTML = '<span class="mg-w lit">' + esc(langName(l)) + "</span>"; else if (!on && i) b.textContent = langName(l);
     });
   }
   /** An act on the window's copy: done, the window drawn again from it, and the hand put where `focus` says. */
@@ -10673,7 +10747,13 @@
     const w = at.w, s = w.staged, ri = riOf(el), ci = ciOf(el), r = s.rules[ri], c = r && r.when ? r.when[ci] : null, v = String(el.value == null ? "" : el.value);
     if (k === "about") {
       s.about = v;
-      if (!w.id && !w.lost && !w.named && !w.gone) { s.name = vnNameFrom(v); const f = $("#vrCode" + edSfx(at.key)); if (f) f.value = s.name; }
+      if (!w.id && !w.lost && !w.named && !w.gone) {
+        s.name = vnNameFrom(v);
+        const f = $("#vrCode" + edSfx(at.key));
+        if (f) f.value = s.name;
+        /* a name that has filled itself in is no longer asked for */
+        if (f && s.name && f.getAttribute && f.getAttribute("data-missing")) EDP().edPanelUnmiss(edEl(at.key), f);
+      }
     } else if (k === "name") {
       const up = v.toUpperCase().replace(/[\s-]/g, "_"), from = el.selectionStart;
       if (up !== v) { el.value = up; if (el.setSelectionRange && from != null) el.setSelectionRange(from, from); }
@@ -10822,7 +10902,7 @@
     if (r.refused || from) return;
     if (here) vnState().at = "r:" + to;
     const ended = edCreated(w, to, sent, here);
-    if (here) { S.err = null; paint(); if (ended) edFocusHand(); }
+    if (here) { S.err = null; paint(); if (ended) edFocusHand(); madeShown("variables", to, ended); }
   }
   /** What the file holds of one variable, and of the hours, taken into the page where another Studio changed it. */
   function veTook(name, def, hours) {
@@ -11227,25 +11307,31 @@
     });
     return out;
   }
+  const vrHoursSaid = (h) => ["morning", "afternoon", "evening"].filter((k) => h && h[k] != null).map((k) => vrValName("daypart", k) + " " + h[k]).join(", ");
+  /** A variable's rules on one line: each condition, then the words it writes, each under its language where `named`;
+   *  `full` adds the rule's own name. */
+  function vrDefSaid(d, named, full) {
+    const cond = (c) => [vrFactName(c.fact), vrOpName(c.op), [].concat(c.value == null ? [] : c.value).map((v) => vrValName(c.fact, v)).join(", ")]
+      .filter(Boolean).join(" ");
+    return ((d && d.rules) || []).map((r, i) => {
+      const when = (r.when || []).map(cond).join(" " + (r.join === "or" ? T("or") : T("and")) + " ");
+      const text = Object.keys(r.write || {}).map((l) => { const t = vrWordsSaid(r.write[l]); return t && named ? langName(l) + ": " + t : t; })
+        .filter(Boolean).join(" / ");
+      const name = full && r.name ? " (" + r.name + ")" : "";
+      return (when ? T("If") + " " + when + name + ": " : i ? T("Otherwise") + name + ": " : "") + text;
+    }).join(" \u00b7 ");
+  }
   /** A row a variable, with its name and what it writes before and after; the shared hours under {DAYPART}. */
   function chgVarRows(was, now) {
     const w = was || {}, n = now || {}, by = (v) => new Map((Array.isArray(v.list) ? v.list : []).map((d) => [d && d.name, d]));
     const x = by(w), y = by(n), out = [];
-    const cond = (c) => [vrFactName(c.fact), vrOpName(c.op), [].concat(c.value == null ? [] : c.value).map((v) => vrValName(c.fact, v)).join(", ")]
-      .filter(Boolean).join(" ");
-    const said = (d) => ((d && d.rules) || []).map((r, i) => {
-      const when = (r.when || []).map(cond).join(" " + (r.join === "or" ? T("or") : T("and")) + " ");
-      const text = Object.keys(r.write || {}).map((l) => vrWordsSaid(r.write[l])).filter(Boolean).join(" / ");
-      return (when ? T("If") + " " + when + ": " : i ? T("Otherwise") + ": " : "") + text;
-    }).join(" · ");
     const row = (name, a, b) => { const p = chgWords(a, b); out.push({ what: vrShown(name), run: chgRun(p.pre, p.was, p.now, p.post) }); };
     Array.from(new Set([...x.keys(), ...y.keys()])).filter((k) => stable(x.get(k)) !== stable(y.get(k))).forEach((k) => {
       const a = x.get(k), b = y.get(k), about = (d) => (a && b && a.about !== b.about && d.about ? d.about + " · " : "");
-      row(k, a ? about(a) + said(a) : "", b ? about(b) + said(b) : "");
+      row(k, a ? about(a) + vrDefSaid(a) : "", b ? about(b) + vrDefSaid(b) : "");
     });
     if (stable(w.hours) !== stable(n.hours)) {
-      const hours = (h) => ["morning", "afternoon", "evening"].filter((k) => h && h[k] != null).map((k) => vrValName("daypart", k) + " " + h[k]).join(", ");
-      row("DAYPART", hours(w.hours), hours(n.hours));
+      row("DAYPART", vrHoursSaid(w.hours), vrHoursSaid(n.hours));
     }
     return out;
   }
@@ -11502,16 +11588,24 @@
 
   /** One finding as Studio words it, for a card's own Checks fold and the publish window's checks: the pill's class and word, the
    *  sentence (as text, and as markup where a phrase is drawn in it) and the reason. */
+  /* A next reply that is gone is named by the title it had, from the list of changes; the engine's line holds only its id. */
+  function goneSaid(said) {
+    if (!said || said.frame !== "reply {ID}: next[{I}] names {TO}, which is no reply") return said;
+    const id = said.vars.TO, list = S.chg && S.open && S.chg.dir === S.open.dir ? S.chg.list || [] : [];
+    let was = null;
+    list.some((e) => (was = ((e.cards || []).find((x) => x && x.id === id && x.was) || {}).was));
+    return was ? { frame: "A next reply is gone: {TITLE}.", vars: { TITLE: titleShown(was) } } : { frame: "A next reply is gone.", vars: {} };
+  }
   function lintLine(r) {
     const a = waitRow(r), g = sugRow(r), n = numRow(r);
     return {
       a, g, n,
       cls: a ? "await" : g ? "note" : r.severity === "error" ? "err" : "warn",
       pill: a ? a.pill : g ? T("Suggestion") : r.severity === "error" ? T("Error") : T("Warning"),
-      what: a ? a.what : g ? g.what : n ? n.what : (r.said ? saidText(r.said) : r.what),
+      what: a ? a.what : g ? g.what : n ? n.what : (r.said ? saidText(goneSaid(r.said)) : r.what),
       whatHtml: g && g.whatHtml ? g.whatHtml : null,
       /* An awaiting row's sentence says it all; the engine's own line under it ("1 card(s) lacking text") is English the page cannot say. */
-      why: a ? "" : g ? g.why : n ? n.why : r.whySaid ? saidText(r.whySaid) : r.why, /* plant:lint-await-why */
+      why: a ? "" : g ? g.why : n ? n.why : r.whySaid ? saidText(goneSaid(r.whySaid)) : r.why, /* plant:lint-await-why */
     };
   }
 
@@ -11959,12 +12053,93 @@
   const rvOrder = (c) => (c.scope !== "header" ? "" : c.path === "order.request" ? T("Scenarios") : c.path === "order.shelf" ? T("Categories") : "");
   function rvWhat(c) {
     if (rvOrder(c)) return rvOrder(c);
-    if (c.scope === "header") return T("The catalog itself") + " · " + c.path;
+    if (c.scope === "header") return T("The catalog itself") + " · " + diffField({ verb: "changed", field: c.path });
     const head = c.title ? c.title : c.id;
     if (!c.path) return head;
-    const bits = String(c.path).split(".");
-    const word = fieldWord(bits[0], bits.length > 1 ? bits[1] : null);
-    return head + " · " + word;
+    return head + " · " + rvField(c.path);
+  }
+  /** A field's name, with its language where the path ends in one. */
+  function rvField(path) {
+    const [f, l] = String(path).split(".");
+    return fieldWord(FIELD_WORD[f] ? f : diffField({ verb: "changed", field: f }), l || null);
+  }
+  /* A PART OF THE CATALOG ITSELF, by language and by part: only what differs from `other`, each under its name. */
+  const rvLangs = (a, b) => Array.from(new Set(Object.keys(a || {}).concat(Object.keys(b || {}))));
+  const rvNamed = (v, o, l) => (langs().length > 1 || rvLangs(v, o).length > 1 ? langName(l) + " \u00b7 " : "");
+  const rvHead = {
+    greet: (v, o) => rvLangs(v, o).flatMap((l) => ["morning", "afternoon", "evening"].map((part, i) => {
+      const x = ((v || {})[l] || [])[i];
+      return x && x !== ((o || {})[l] || [])[i] ? rvNamed(v, o, l) + vrValName("daypart", part) + ": " + x : "";
+    })).filter(Boolean).join("; "),
+    stop: (v, o) => rvLangs(v, o).filter((l) => stable((v || {})[l]) !== stable((o || {})[l]))
+      .map((l) => (v && v[l] ? (langs().length > 1 ? langName(l) + ": " : "") + v[l].join(", ") : "")).filter(Boolean).join("; "),
+    variables: (v, o) => {
+      const by = (x) => new Map(((x || {}).list || []).map((d) => [d && d.name, d]));
+      const mine = by(v), theirs = by(o);
+      const moved = Array.from(new Set([...mine.keys(), ...theirs.keys()])).filter((k) => stable(mine.get(k)) !== stable(theirs.get(k)));
+      const hours = stable((v || {}).hours) !== stable((o || {}).hours);
+      const said = (d) => (String(d.about || "").trim() || d.name) + ": " + vrDefSaid(d, langs().length > 1, true);
+      const out = moved.filter((k) => mine.has(k)).map((k) => said(mine.get(k)));
+      if (hours && v && v.hours) out.push(T("time of day") + ": " + vrHoursSaid(v.hours));
+      /* a list only reordered is read by its names in their order */
+      return (moved.length || hours ? out : Array.from(mine.values()).map((d) => String(d.about || "").trim() || d.name)).join("; ");
+    },
+  };
+  /** A value whole, every language and every part, as words. A reply it names is told apart by as much as `depth` asks: its
+   *  category, then how it starts, then all its words. */
+  function rvFull(v, depth) {
+    if (v == null) return "";
+    if (Array.isArray(v)) return v.map((x) => rvFull(x, depth)).join(", ");
+    if (typeof v !== "object") return v === true ? T("yes") : v === false ? T("no") : String(v);
+    const card = typeof v.to === "string" ? cardById(v.to) : null;
+    if (card) return [titleShown(card), depth > 0 ? stkCardShelf(v.to) : "", depth > 1 ? rvStart(card, depth > 2) : ""]
+      .concat(Object.keys(v).filter((k) => k !== "to").map((k) => k + ": " + rvFull(v[k], depth))).filter(Boolean).join(" \u00b7 ");
+    const coded = Object.keys(v).every((k) => langs().indexOf(k) >= 0);
+    return Object.keys(v).map((k) => (coded ? langName(k) : k) + ": " + rvFull(v[k], depth)).join(" \u00b7 ");
+  }
+  /** A reply's first sentence or line, or all its words where `all`. */
+  function rvStart(card, all) {
+    const words = stkWords(card, shown()[0]) || stkWords(card, langs()[0]);
+    return all ? words : (/^[\s\S]*?(?:[.!?](?=\s)|\n|$)/.exec(words) || [words])[0].trim();
+  }
+  /** `v` with each run of spacing in its words as one space. */
+  const rvSquash = (v) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim() : Array.isArray(v) ? v.map(rvSquash)
+    : v && typeof v === "object" ? Object.keys(v).reduce((o, k) => { o[k] = rvSquash(v[k]); return o; }, {}) : v);
+  /* The word joiner keeps a code shown whole from being named again. */
+  const rvLiteral = (s) => s.replace(/\{/g, "{\u2060");
+  const rvSeen = (v) => namedHtml(String(v)).replace(/\s+/g, " ").trim();
+  /* A ROW'S TWO SIDES AS THE PAGE SAYS THEM, for every row: a row whose two sides read the same tells the person nothing, so
+     it says that only spacing differs where that is so, and else shows its values whole, as far as it takes to tell them apart. */
+  function rvSides(c) {
+    const s = rvTold(c);
+    if (s.said || s.was == null || s.becomes == null || rvSeen(s.was) !== rvSeen(s.becomes)) return s;
+    if (c.from === undefined && c.to === undefined) return s;
+    if (stable(rvSquash(c.from)) === stable(rvSquash(c.to))) return { said: T("Only spacing or line breaks change.") };
+    for (let depth = 0; depth < 4; depth++) {
+      const was = rvFull(c.from, depth), becomes = rvFull(c.to, depth);
+      if (rvSquash(was) !== rvSquash(becomes)) return { said: null, was: rvLiteral(was), becomes: rvLiteral(becomes) };
+    }
+    return { said: null, was: rvLiteral(stable(c.from)), becomes: rvLiteral(stable(c.to)) };
+  }
+  /* src/studio.mjs fieldWords names ids and lists; here a flag, and a field with no words of its own, is one sentence, `said`,
+     a code is read by its name, and a part of the catalog itself is read by language and part. */
+  function rvTold(c) {
+    const f = c.path ? String(c.path).split(".")[0] : "", on = c.to === true;
+    if (c.scope === "header" && f === "sample") return { said: on ? T("Marked as a sample catalog") : T("No longer a sample catalog") };
+    if (c.scope === "header" && rvHead[f]) return { said: null, was: rvHead[f](c.from, c.to), becomes: rvHead[f](c.to, c.from) };
+    if (c.scope === "card" && f === "commits") return { said: commitSaid(on) };
+    if (c.scope === "card" && f === "retired") return { said: on ? T("Retired") : T("No longer retired") };
+    if (c.scope === "tag" && f === "supporting") return { said: on ? T("Now a supporting category") : T("No longer a supporting category") };
+    if (f && (f === "icon" || f === "address" || (c.was == null && c.becomes == null && c.op !== "move"))) return { said: T("Changed: {FIELD}", { FIELD: rvField(f) }) };
+    const named = f === "bodyShape" ? (v) => (rpShapes().find((x) => x[0] === (v || "plain")) || [])[1] || ""
+      : f === "lockLang" ? (v) => (v ? T("Always {L}", { L: winLangWord(v) }) : T("The conversation's"))
+        : f === "commentLang" ? (v) => (v ? langName(v) : "") : null;
+    return named ? { said: null, was: named(c.was), becomes: named(c.becomes) } : { said: null, was: c.was, becomes: c.becomes };
+  }
+  /** The reply's own words under a sentence about its commitment, in the language on screen or the catalog's first. */
+  function rvMarkedText(c) {
+    const card = c.scope === "card" && c.path === "commits" ? cardById(c.id) : null;
+    return card ? stkWords(card, shown()[0]) || stkWords(card, langs()[0]) : "";
   }
 
   /** The review reads in the language the EN / PL / Both control names, where it names one. */
@@ -12053,9 +12228,9 @@
         + '<td><div class="rvwhat"><b>' + esc(rvWhat(c)) + "</b></div></td>"
         + '<td><div class="mkl">'
         + "<i>" + esc(T("the file")) + "</i>"
-        + '<span class="' + (off ? "" : "old") + '">' + esc(s.was) + "</span>"
+        + '<span class="' + (off ? "" : "old") + '">' + namedHtml(s.was) + "</span>"
         + "<i>" + esc(T("proposed")) + "</i>"
-        + '<span class="' + (off ? "old" : "") + '">' + esc(s.text) + "</span>"
+        + '<span class="' + (off ? "old" : "") + '">' + namedHtml(s.text) + "</span>"
         + "</div></td>"
         + '<td style="text-align:right"><button class="btn sm" data-act="rv-mark" data-k="'
         + esc(c.key) + '" data-i="' + s.i + '" title="' + esc(put.title) + '">'
@@ -12186,7 +12361,7 @@
        it is put back, and then the file's, so the panel carries the other side either way and
        its button offers the swap the run is not showing. */
     $("#mkTipK").textContent = found.off ? T("The proposal said") : T("The file said");
-    $("#mkTipWas").textContent = found.off ? found.s.text : found.s.was;
+    $("#mkTipWas").innerHTML = namedHtml(found.off ? found.s.text : found.s.was);
     const put = $("#mkTipPut");
     put.innerHTML = esc(found.off ? T("Use the proposal's words") : T("Put it back"))
       + '<span class="key">&#9003;</span>';
@@ -12246,7 +12421,7 @@
       ? '<span class="miss">' + esc(T("nothing")) + "</span>"
       : (v === ""
         ? '<span class="miss">' + esc(T("empty")) + "</span>"
-        : "<span>" + esc(v) + "</span>");
+        : "<span>" + namedHtml(v) + "</span>");
     /* THE MARKER PEN (604: every reworded span highlighted in the
        review and reversible there in one press, the original words carried with it).
        src/studio.mjs cut the body at the marks and gave each marked run the words it replaced,
@@ -12268,21 +12443,23 @@
          to carry are on the list's own buttons below, where nothing floats. */
       return '<span class="mk' + (off ? " off" : "") + '" role="button" tabindex="0"'
         + ' data-act="rv-mark" data-k="' + esc(c.key) + '" data-i="' + s.i + '">'
-        + esc(off ? s.was : s.text) + "</span>";
+        + namedHtml(off ? s.was : s.text) + "</span>";
     };
+    const sides = rvSides(c), under = sides.said ? rvMarkedText(c) : "";
     const becomes = c.segs
-      ? "<span>" + c.segs.map(s => s.i === null ? esc(s.text) : mark(s)).join("") + "</span>"
-      : side(c.becomes);
+      ? "<span>" + c.segs.map(s => s.i === null ? namedHtml(s.text) : mark(s)).join("") + "</span>"
+      : side(sides.becomes);
     /* THE REST OF A WHOLE CARD'S WORDS, under the side that carries it (src/studio.mjs alsoOf).
        A <div>, not a span: the queue's legs read a row's two sides as its first two spans. */
     const also = (c.also || []).map(a => '<i></i><div class="also"><em>'
-      + esc(fieldWord(a.field, a.lang)) + "</em> " + esc(a.text) + "</div>").join("");
-    const stack = '<div class="stack">'
-      + "<i>-</i>" + side(c.was) + (c.op === "remove" ? also : "")
-      + "<i>+</i>" + becomes + (c.op === "remove" ? "" : also) + "</div>";
+      + esc(rvField(a.field + (a.lang ? "." + a.lang : ""))) + "</em> " + namedHtml(a.text) + "</div>").join("");
+    const stack = sides.said ? '<div class="stack"><i></i><span>' + esc(sides.said) + "</span>"
+      + (under ? "<i></i><span>" + namedHtml(under) + "</span>" : "") + "</div>"
+      : '<div class="stack">' + "<i>-</i>" + side(sides.was) + (c.op === "remove" ? also : "")
+        + "<i>+</i>" + becomes + (c.op === "remove" ? "" : also) + "</div>";
     /* AN EDIT READ AS ONE beside the review's list (board 862): the two sides stay, for a screen reader and the marks. */
-    const ed = c.segs || c.was == null || c.becomes == null || c.was === c.becomes ? ""
-      : '<p class="ed" aria-hidden="true">' + editHtml(c.was, c.becomes) + "</p>";
+    const ed = c.segs || sides.said || sides.was == null || sides.becomes == null || sides.was === sides.becomes ? ""
+      : '<p class="ed" aria-hidden="true">' + namedIn(editHtml(sides.was, sides.becomes)) + "</p>";
     const isModel = !!(S.rv && S.rv.open && S.rv.open.model);
     const cardLang = c.cardLang || (c.to && c.to.body && Object.keys(c.to.body)[0]) || c.lang || "en";
     const pickable = langs().slice();
@@ -12320,6 +12497,9 @@
       + "</td></tr>";
   }
 
+  /* A file with nothing waiting was answered, or offers nothing: "Decided" only for the first. */
+  const rvNoneChip = (p) => '<span class="chip">' + esc(p.decided ? T("Decided") : T("Nothing here to accept.")) + "</span>";
+
   function paintProposalList() {
     onScreen("queue");
     const r = S.rv;
@@ -12336,7 +12516,7 @@
       + '<td class="mono">' + esc(edPlain(p.rev, p.edition)) + "</td>" /* plant:txrd-rd9 */
       /* THE PANE'S OWN WORDS, not the row count they add up to: see proposeBits. */
       + "<td>" + (p.ok ? esc(proposeBits(p.proposes).join(", ")) : "") + "</td>"
-      + '<td class="mono">' + (!p.ok ? "" : p.pending > 0 ? p.pending : '<span class="chip">' + esc(T("Decided")) + "</span>") + "</td>"
+      + '<td class="mono">' + (!p.ok ? "" : p.pending > 0 ? p.pending : rvNoneChip(p)) + "</td>"
       /* HOW MANY REWORDED PASSAGES ARE WAITING IN IT (604). A file no model wrote has none and
          the cell is empty rather than nought: nothing to read is not the same fact as a model
          having changed nothing. */
@@ -12419,13 +12599,12 @@
       + "</div></div>";
   }
 
-  /* THE TABLE IS A VIEW, AND ONE LINE OPENS REVIEW (board 1016, item 7). The item's requirement: one mechanic, not the same one written underneath more than once;
-     so Review is the one way to decide, so a row here
+  /* THE TABLE IS A VIEW, AND ONE LINE OPENS REVIEW. Review is the one way to decide, so a row here
      carries no Accept or Reject, the table no Accept all and no Land, and a file with rows still waiting says so in one line
      that takes them to Review. */
   function rvGoHtml(o) {
     if (!o.changes.some((c) => !c.decided)) return "";
-    return '<div class="row2 rv-go" style="margin-bottom:14px"><button class="btn solid" data-act="rv-stack">' + I("review") + esc(T("Decide the waiting rows in Review")) + "</button></div>"; /* plant:wy-line */ /* words: the copywriter's, 2026-11-22 */
+    return '<div class="row2 rv-go" style="margin-bottom:14px"><button class="stk-k yes" data-act="rv-stack">' + I("review") + esc(T("Decide the waiting rows in Review")) + "</button></div>"; /* plant:wy-line */
   }
 
   function paintProposal() {
@@ -12442,7 +12621,7 @@
       + rvGoHtml(o)
       + '<div class="pane"><table class="rvq"><tr><th>' + esc(T("What changes")) + "</th><th>"
       + esc(T("Was, and what it becomes")) + "</th><th></th></tr>"
-      + o.changes.map(rvRow).join("") + "</table></div>"
+      + (o.changes.length ? o.changes.map(rvRow).join("") : '<tr><td colspan="3">' + esc(T("Nothing here to accept.")) + "</td></tr>") + "</table></div>"
       + rvMarkList()
       + '<div class="row2" style="padding:11px 0">'
       + '<button class="btn" data-act="rv-back">' + I("back") + esc(T("Back")) + "</button></div>"
@@ -12463,7 +12642,7 @@
     onScreen("queue");
     const off = rvMarkOff(k, String(i));
     mk.className = "mk" + (off ? " off" : "");
-    mk.textContent = off ? s.was : s.text;
+    mk.innerHTML = namedHtml(off ? s.was : s.text);
     runs[0].className = off ? "" : "old";
     runs[1].className = off ? "old" : "";
     const words = rvPutWords(off);
@@ -12582,15 +12761,14 @@
     const r = S.rv, open = r.open;
     const row = (p) => '<div class="rv-file' + (open && p.file === open.file ? ' cur" aria-current="true' : "") + '">'
       + '<span class="nm">' + esc(p.name) + "</span>"
-      + (p.pending > 0 ? '<span class="n">' + esc(String(p.pending)) + "</span>"
-        : '<span class="chip">' + esc(T("Decided")) + "</span>")
+      + (p.pending > 0 ? '<span class="n">' + esc(String(p.pending)) + "</span>" : rvNoneChip(p))
       + (open && p.file === open.file ? "" : '<button class="btn sm" data-act="rv-open" data-file="' + esc(p.file) + '">'
         + esc(T("Open")) + "</button>") + "</div>";
     return '<aside class="rv-aside" aria-label="' + esc(T("Review")) + '"><h2 class="rv-ah">' + esc(T("Review")) + "</h2>"
       + '<p class="rv-note">' + esc(T("A file an agent exported, dropped into this folder. Nothing is decided until you"
               + " decide it.")) + "</p>"
       + '<div class="rv-files">' + r.list.filter((p) => p.ok).map(row).join("") + "</div>"
-      + '<p class="rv-note mono">' + esc(r.inbox) + "</p></aside>";
+      + '<p class="rv-note mono" title="' + esc(r.inbox) + '">' + esc(r.inbox) + "</p></aside>";
   }
   function rvAsidePaint() {
     const a = $("#main .rv-aside");
@@ -12622,8 +12800,10 @@
       { duration: ms * 2, delay: delay || 0, easing: "ease-out" }));
   }
   /** Old words struck and the new ones beside them, what did not change said once around both. */
+  /* A variable's choices hold spaces and stay one word, so a marked difference never cuts through a token. */
+  const editWords = (s) => String(s == null ? "" : s).match(/\s+|(?:\{[^{}\r\n]*\}|[^\s{]|\{)+/g) || [];
   function editHtml(was, now) {
-    const a = String(was == null ? "" : was).split(/(\s+)/), b = String(now == null ? "" : now).split(/(\s+)/);
+    const a = editWords(was), b = editWords(now);
     let i = 0;
     while (i < a.length && i < b.length && a[i] === b[i]) i++;
     let j = 0;
@@ -14061,7 +14241,7 @@
   }
   /** One refused line under the publish cover, as the Checks list says it. */
   function refuseLine(r) {
-    return r.whySaid ? saidText(r.whySaid) : r.why;
+    return r.whySaid ? saidText(goneSaid(r.whySaid)) : r.why;
   }
   /** A FINDING AS A SENTENCE a person reads (the designer's ruling): it starts with a capital and ends with a full stop, the reply
    *  is named by its title and the language by its name, never by an id, an index or a code. The engine's line carries each as a slot
@@ -14072,16 +14252,16 @@
     const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
     const stop = (s) => (/[.!?…]["”)]?$/.test(s) ? s : s + ".");
     if (l.a || l.g || l.n || !r.said) { const t = ckWhat(r) || refuseLine(r) || ""; return t ? stop(cap(String(t))) : ""; }
-    const c = r.card ? cardById(r.card) : null, title = c ? titleShown(c) : String(r.where || "");
-    const ID = "\u0001", LG = "\u0002", vars = Object.assign({}, r.said.vars || {});
+    const c = r.card ? cardById(r.card) : null, title = c ? titleShown(c) : String(r.where || ""), said = goneSaid(r.said);
+    const ID = "\u0001", LG = "\u0002", vars = Object.assign({}, said.vars || {});
     const code = typeof vars.LANG === "string" && /^[a-z]{2,8}(?:-[a-z0-9]{1,8})*$/i.test(vars.LANG) ? vars.LANG : "";
     if (vars.ID != null) vars.ID = ID;
     if (code) vars.LANG = LG;
-    if (/^same title as reply \{N\}/.test(r.said.frame) && vars.N != null) {
+    if (/^same title as reply \{N\}/.test(said.frame) && vars.N != null) {
       const other = (((S.open && S.open.draft) || {}).cards || [])[(+vars.N) - 1];
       if (other) vars.N = (window.STUDIO_T.lang() === "pl" ? "„" : "“") + titleShown(other) + "”";
     }
-    let text = saidText({ frame: r.said.frame, vars }), lead = "";
+    let text = saidText({ frame: said.frame, vars }), lead = "";
     const at = text.indexOf(": ");
     if (at > 0 && text.slice(0, at).indexOf(ID) >= 0) {
       const head = text.slice(0, at);
@@ -14831,7 +15011,7 @@
     const content = goneHtml(w) + winTabsHtml(winLangTabs(langs(), l), "ce-tab") + '<div class="ed-f"><span class="n ce-k">' + esc(T("Title")) + "</span>"
       + '<input class="field" id="' + esc(title + sfx) + '" data-tw-first lang="' + esc(l) + '" value="' + esc(s[title] || "") + '" autocomplete="off" placeholder="'
       + esc(T("What the team will look for")) + '"'
-      + (miss ? ' aria-invalid="true" aria-describedby="ncMiss' + sfx + '"' : "") + ">" + (miss ? tagWinMissHtml(miss, "ncMiss" + sfx) : "") + "</div>"
+      + (miss ? ' aria-invalid="true" data-missing="content" aria-describedby="ncMiss' + sfx + '"' : "") + ">" + (miss ? edMissHtml(miss, "ncMiss" + sfx) : "") + "</div>"
       /* A CARD FROM A SITUATION (board 992, stage 4), above the body while a service is set: an empty box draws no button
          (its typing shows it, aiSituationTyped), and the form works as it always did. */
       + (aiSet() && !w.gone ? '<div class="ed-f"><span class="n ce-k">' + esc(T("What happened, and what does the team do about it?")) + "</span>"
@@ -14839,7 +15019,8 @@
         + aiJobHtml("situation", { hidden: !String(S.aiSituation || "").trim() }) + "</div>" : "")
       + '<div class="ed-f"><span class="n ce-k">' + esc(shape === "steps" ? T("First step") : shape === "alts" ? T("First alternative")
         : T("Text")) + "</span>"
-      + '<textarea class="ta tall" id="' + esc(text + sfx) + '" lang="' + esc(l) + '" placeholder="' + esc(T("Write as the customer should read it")) + '">' + esc(s[text] || "") + "</textarea>"
+      + '<div class="vm-field">' + mirrorHtml(s[text] || "", "", [])
+      + '<textarea class="ta tall" id="' + esc(text + sfx) + '" lang="' + esc(l) + '" placeholder="' + esc(T("Write as the customer should read it")) + '">' + esc(s[text] || "") + "</textarea></div>"
       + (shape === "plain" ? "" : '<span class="n rp-warn" id="newCardBlank' + sfx + '"' + (RP_BLANK.test(s[text] || "") ? "" : " hidden") + ">"
         + esc(T("A blank line would split this text in two on the desks, so it is saved as a single line break.")) + "</span>")
       + "</div>" + (S.err ? '<div class="kv"><span class="n" data-err>' + esc(errText()) + "</span></div>" : "");
@@ -14850,8 +15031,8 @@
           + dotOf(t.id) + "<span>" + esc(label(t)) + "</span></button>").join("") + "</div>"
       : '<div class="ed-f"><span class="n ce-k">' + esc(T("Name")) + "</span>"
         + '<input class="field" id="newCardCatName' + sfx + '" value="' + esc(s.newCardCatName || "") + '" autocomplete="off"'
-        + (w.catMiss ? ' aria-invalid="true" aria-describedby="ncCatMiss' + sfx + '"' : "") + ">"
-        + (w.catMiss ? tagWinMissHtml(T("Name the first category"), "ncCatMiss" + sfx) : "") + "</div>");
+        + (w.catMiss ? ' aria-invalid="true" data-missing="cat" aria-describedby="ncCatMiss' + sfx + '"' : "") + ">"
+        + (w.catMiss ? edMissHtml(T("Name the first category"), "ncCatMiss" + sfx) : "") + "</div>");
     const lines = { plain: T("One press copies all of it."), alts: T("Several ways to say it. The agent picks one."),
       steps: T("Sent one after another. Each press copies the next.") };
     const layout = edHeadHtml(T("Layout"), "") + '<div class="ed-radios" role="radiogroup" aria-label="' + esc(T("Text shape")) + '">'
@@ -16122,8 +16303,23 @@
     checks.forEach((r) => out.push({ kind: "check", key: doorKey(r), row: r, n: 1 })); /* plant:door-check */
     return out;
   }
-  /* How many cards a file's waiting rows make: one a reply in an import, else one a row. */
-  const rowUnits = (x) => (x.kind === "import" ? new Set(x.rows.map((r) => (r.scope === "card" ? "card " + r.id : r.key))).size : x.rows.length);
+  /* The replies a file changes in more than one language: their words' rows are one thing to answer (stkJoin). */
+  const STK_WORDS = /^(?:title|body|note)\.(.+)$/;
+  function stkTwo(rows) {
+    const by = new Map();
+    rows.forEach((r) => {
+      const m = r.scope === "card" && r.op === "change" && STK_WORDS.exec(r.path || "");
+      if (m) by.set(r.id, (by.get(r.id) || new Set()).add(m[1]));
+    });
+    return new Set([...by.keys()].filter((id) => by.get(id).size > 1));
+  }
+  /* How many cards a file's waiting rows make: one a reply in an import; else one a row, save the words of a reply changed in
+     more than one language. */
+  function rowUnits(x) {
+    const two = x.kind === "import" ? null : stkTwo(x.rows);
+    return new Set(x.rows.map((r) => (x.kind === "import" ? (r.scope === "card" ? "card " + r.id : r.key)
+      : two.has(r.id) && STK_WORDS.test(r.path || "") ? "words " + r.id : r.key))).size;
+  }
   /** How many things wait, every kind together: a file read row by row counts its rows still waiting. */
   function reviewCount(list) {
     const on = !!(S.rv && S.rv.flagsCounted);
@@ -16197,13 +16393,16 @@
     return sh ? label(sh) : "";
   }
   function stkRowBody(c) {
-    if (c.op === "remove") return "<p><del>" + esc(c.was || c.becomes || "") + "</del></p>";
+    const s = rvSides(c);
+    if (s.said) { const words = rvMarkedText(c); return "<p><b>" + esc(s.said) + "</b></p>" + (words ? "<p>" + namedHtml(words) + "</p>" : ""); }
+    if (c.op === "remove") return "<p><del>" + namedHtml(c.was || c.becomes || "") + "</del></p>";
     if (c.op === "add") {
       return [c.becomes].concat((c.also || []).filter((a) => a.field === "body").map((a) => a.text))
-        .filter((t) => t != null && t !== "").map((t) => "<p><ins>" + esc(t) + "</ins></p>").join("");
+        .filter((t) => t != null && t !== "").map((t) => "<p><ins>" + namedHtml(t) + "</ins></p>").join("");
     }
-    if (c.was != null && c.becomes != null && c.was !== c.becomes) return "<p>" + editHtml(c.was, c.becomes) + "</p>";
-    return "<p>" + esc(c.becomes == null ? c.was || "" : c.becomes) + "</p>";
+    if (s.was != null && s.becomes != null && s.was !== s.becomes) return "<p>" + namedIn(editHtml(s.was, s.becomes)) + "</p>";
+    if (s.becomes == null && s.was) return "<p><del>" + namedHtml(s.was) + "</del></p>";
+    return "<p>" + namedHtml(s.becomes == null ? "" : s.becomes) + "</p>";
   }
   function stkTeamName() {
     const t = S.open ? (S.teams || []).find((x) => teamCarries(x, { dir: S.open.dir })) : null;
@@ -16221,7 +16420,7 @@
     const others = Math.max(0, (f.count | 0) - 1);
     /* The card edited in a flagged language since the desk saw it is said before the answer (flags-stats 5). */
     const edited = f.changed === true ? '<p class="stk-was">' + esc(T("This reply has changed since it was flagged.")) + "</p>" : ""; /* plant:stk-flag-changed */
-    return (text ? "<p>" + esc(text) + "</p>" : "")
+    return (text ? "<p>" + namedHtml(text) + "</p>" : "")
       + edited
       + notes
       + (others > 0 ? '<p class="stk-was">' + esc(T("Also flagged by {N} more.", { N: others })) + "</p>" : "");
@@ -16243,9 +16442,9 @@
     let end = span ? span[1] : 0;
     if (span && !num) { const stop = /[.!?]/.exec(words.slice(end)); end = stop ? end + stop.index + 1 : words.length; }
     const said = span ? esc(words.slice(0, span[0])) + '<mark class="stk-mk">' + esc(words.slice(span[0], end)) + "</mark>" + esc(words.slice(end)) : esc(words);
-    if (!num) return "<p>" + said + "</p>";
+    if (!num) return "<p>" + namedIn(said) + "</p>";
     const from = cardById(r.from), was = from ? stkNumChange(r.from, l) : "";
-    return "<p>" + said + '</p><p class="stk-was">' + esc(T("{NUMBER} was changed in “{FROM}”. This reply still has it.",
+    return "<p>" + namedIn(said) + '</p><p class="stk-was">' + esc(T("{NUMBER} was changed in “{FROM}”. This reply still has it.",
       { NUMBER: r.number, FROM: from ? titleShown(from) : r.fromTitle || "" })) + "</p>"
       + (was ? '<p class="stk-flag-note stk-num-was"><b>' + esc(titleShown(from)) + "</b><br>" + was + "</p>" : "");
   }
@@ -16258,7 +16457,7 @@
       if (!c) continue;
       const moved = chgMoved((c.was || {}).body, (c.now || {}).body);
       const at = moved.indexOf(l) >= 0 ? l : moved[0];
-      if (at) return editHtml(text(c.was.body, at), text(c.now.body, at));
+      if (at) return namedIn(editHtml(text(c.was.body, at), text(c.now.body, at)));
     }
     return "";
   }
@@ -16281,8 +16480,7 @@
     if (c.op === "add") return (c.to.shelf ? [one("shelf", c.to.shelf)] : []).concat((c.to.requests || []).map((r) => one("request", r)));
     if (c.path === "shelf") return [one("shelf", c.to, true)];
     if (c.path !== "requests") return [];
-    let had = [];
-    try { had = JSON.parse(c.was || "[]") || []; } catch { had = []; }
+    const had = c.from || [];
     return (c.to || []).filter((r) => had.indexOf(r) < 0).map((r) => one("request", r));
   }
   /** Every thing behind the door as a card, in the kinds' order; a card changed since the last read comes first. */
@@ -16293,12 +16491,12 @@
     const ok = f && typeof f === "object" && typeof f.desk === "string" && f.desk !== "" && typeof f.card === "string" && f.card !== ""; /* plant:stk-kept-valid */
     return ok ? f : null;
   };
-  /* AN IMPORTED REPLY IS ONE CARD in all its languages: the rows of one reply are its members and are answered together,
-     and what the reading wants looked at first holds it out of the press for many. */
-  function stkJoin(out, file) {
+  /* ONE REPLY IS ONE CARD: the rows of `file` that `takes` passes are joined by reply, as members answered together, each still
+     decided under its own key; `under` names the card. What a reading wants looked at first holds it out of the press for many. */
+  function stkJoin(out, file, under, takes) {
     const by = new Map();
     out.forEach((y) => {
-      if (y.file !== file || !y.change || y.change.scope !== "card") return;
+      if (y.file !== file || !y.change || y.change.scope !== "card" || (takes && !takes(y.change))) return;
       const id = y.change.id;
       if (!by.has(id)) by.set(id, []);
       by.get(id).push(y);
@@ -16309,13 +16507,16 @@
       const why = (first.change.checks || []).map((k) => ({ head: "", html: '<p class="im-w">' + esc(imWhy(k)) + "</p>" }));
       const also = cs.filter((y) => y !== first && y.change.op === "change").map((y) => {
         const c = y.change, m = /^(title|body|note)\.(.+)$/.exec(c.path || ""), lang = m ? m[2] : "";
-        return { head: m && m[1] === "body" ? T("{LANG}, changed too", { LANG: langName(lang) }) : fieldWord(m ? m[1] : c.path, lang || null),
-          html: "<p>" + editHtml(String(c.was == null ? "" : c.was), String(c.becomes == null ? "" : c.becomes)) + "</p>" };
+        return { head: m && m[1] === "body" ? T("{LANG}, changed too", { LANG: langName(lang) }) : rvField(c.path), html: stkRowBody(c) };
       });
       const still = first.beside.filter((b) => !cs.some((y) => y !== first && b.head === T("{LANG}, unchanged", { LANG: langName(String(y.change.path || "").slice(5)) })));
-      Object.assign(first, { reply: true, key: "reply:" + file + ":" + id, beside: why.concat(also, still), names: cs.flatMap((y) => y.names),
+      Object.assign(first, { reply: true, key: "reply:" + under + ":" + id, beside: why.concat(also, still), names: cs.flatMap((y) => y.names),
         held: cs.some((y) => y.held) || why.length > 0, clash: cs.some((y) => y.clash) });
       if (cs.length < 2) return;
+      /* Words changed in more than one language are shown a piece of each, so the quick press hides none of what it takes. */
+      const said = new Map();
+      cs.forEach((y) => { const m = /^(title|body|note)\.(.+)$/.exec(y.change.path || ""); if (m && y.change.op === "change" && (!said.has(m[2]) || m[1] === "body")) said.set(m[2], y); });
+      if (said.size > 1) first.pieces = langs().filter((l) => said.has(l)).map((l) => ({ lang: l, html: stkShort(said.get(l)) }));
       Object.assign(first, { members: cs.map((y) => ({ key: y.key, file, row: y.row, sig: y.sig, fp: y.fp, who: first.who })),
         sig: JSON.stringify(cs.map((y) => y.sig)) });
       cs.forEach((y) => { if (y !== first) out.splice(out.indexOf(y), 1); });
@@ -16332,10 +16533,11 @@
         const nameless = T("a person whose name is not known"), who = x.kind === "team" ? knownName(o.deskName) || knownName(x.desk && x.desk.name) || (x.desk ? nameless : x.name)
           : o.paste ? T("Imported from pasted text") : o.importedFrom || x.name;
         x.rows.forEach((c) => {
+          const sides = rvSides(c);
           const card = { key: "row:" + (x.desk ? "desk:" + x.desk.id : x.file) + ":" + c.key, kind: x.kind,
-            file: x.file, row: c.key, who, at: o.edition || null, title: c.title || rvOrder(c) || c.id, held: !!c.conflict,
+            file: x.file, row: c.key, who, at: o.edition || null, title: c.title || rvOrder(c) || (c.scope === "header" ? rvWhat(c) : c.id), held: !!c.conflict,
             tag: c.op === "remove" ? T("Removed ##card") : c.op === "add" && c.scope === "card" && x.kind === "team" ? T("New reply") : "",
-            op: c.op, was: c.was, becomes: c.becomes, beside: stkBeside(c, x.rows), paste: !!o.paste,
+            op: c.op, was: sides.was, becomes: sides.becomes, said: sides.said, beside: stkBeside(c, x.rows), paste: !!o.paste,
             src: x.kind !== "team" ? who : ctFrom(x.desk && who === nameless && joinedOf(x.desk.id)
               ? T("A proposal from a person whose name is not known, joined {DATE}", { DATE: joinedOf(x.desk.id) }) : T("from {DESK}", { DESK: who }), x.team),
             nameless: x.kind === "team" && !!x.desk && who === nameless && !!joinedOf(x.desk.id), team: x.kind === "team" ? ctFrom("", x.team) : "", /* plant:ct-row-team */
@@ -16352,7 +16554,11 @@
           }
           out.push(card);
         });
-        if (x.kind === "import") stkJoin(out, x.file);
+        if (x.kind === "import") stkJoin(out, x.file, x.file);
+        else {
+          const two = stkTwo(x.rows);
+          if (two.size) stkJoin(out, x.file, x.desk ? "desk:" + x.desk.id : x.file, (c) => two.has(c.id) && STK_WORDS.test(c.path || ""));
+        }
       } else if (x.kind === "model") {
         const d = x.draft, c = d.job === "language" ? cardById(d.card) : null, l = d.lang || langs()[0];
         const text = aiHeld(d, "body", l);
@@ -16361,7 +16567,7 @@
         out.push({ key: x.key, kind: "model", draft: d, title: c ? titleShown(c) : aiHeld(d, "title", langs()[0]) || d.id,
           tag: d.job === "language" ? langName(l) : T("New reply"), beside,
           src: "", where: stkDraftWhere(d),
-          body: text ? "<p><ins>" + esc(text) + "</ins></p>" : "" });
+          body: text ? "<p><ins>" + namedHtml(text) + "</ins></p>" : "" });
       } else if (x.kind === "check") {
         const r = x.row, c = cardById(r.card), sh = c ? shelves().find((t) => t.id === c.shelf) : null;
         const what = r.said ? saidText(r.said) : r.what, why = r.whySaid ? saidText(r.whySaid) : r.why;
@@ -16446,7 +16652,9 @@
   const stkLeft = () => S.stack.items.filter((x) => !Object.prototype.hasOwnProperty.call(S.stack.answers, x.key));
   /* THE BAR'S WORDS narrow what waits to the things whose title, kind, source, category or body holds them; the kinds' counts and
      the lede count what they leave. */
-  const stkSeen = () => (searchFold(S.q) ? stkLeft().filter((x) => barHit([x.title, x.tag, x.src, x.where, htmlSaid(x.body)].join(" "))) : stkLeft());
+  /* A card's words are searched with what stands beside them, its other languages included. */
+  const stkText = (x) => [x.title, x.tag, x.src, x.where, htmlSaid(x.body)].concat((x.beside || []).map((b) => htmlSaid(b.html || b.text))).join(" ");
+  const stkSeen = () => (searchFold(S.q) ? stkLeft().filter((x) => barHit(stkText(x))) : stkLeft());
   /* EACH CATALOG'S SITTING IS KEPT while Studio runs: the one on screen is S.stack, every other's waits here, by folder. */
   const stkAway = new Map();
   const stkOf = (dir) => (S.stack && S.stack.dir === dir ? S.stack : stkAway.get(dir) || null);
@@ -16587,12 +16795,12 @@
     const refused = S.stack.refused[x.key];
     /* A commitment's reply stands beside why it is here; a flag's notes stand beside the reply, each under its name. */
     const words = cmt ? x.body.replace(/<p class="stk-was">[\s\S]*$/, "") : x.kind === "flag" ? x.body.replace(/<p class="stk-flag-note">[\s\S]*?<\/p>/g, "")
-      : x.op === "add" ? "<p>" + esc(x.becomes) + "</p>" : x.body;
+      : x.op === "add" ? "<p>" + namedHtml(x.becomes) + "</p>" : x.body;
     const side = cmt ? [{ head: T("Why it is here"), html: "<p>" + esc(T("The marked words promise the customer something. Once marked as a commitment, the reply carries a stamp on every desk.")) + "</p>" }]
       : x.kind === "flag" ? (x.notes || []).map((n) => ({ head: n.name, html: '<p class="ba-said">' + esc(n.note) + "</p>" }))
-        : (x.beside || []).map((b) => ({ head: b.head, html: b.html || "<p>" + esc(b.text) + "</p>" }));
+        : (x.beside || []).map((b) => ({ head: b.head, html: b.html || "<p>" + namedHtml(b.text) + "</p>" }));
     return {
-      title: x.title, where: x.where,
+      title: x.title, titleHtml: namedHtml(x.title), where: x.where,
       chips: stkChips(x) + (x.later ? '<span class="chip stk-q">' + esc(T("Later ##tag")) + "</span>" : ""),
       src: x.later || (x.members && !x.reply) || x.nameless || x.fromTeam ? stkSrc(x) : "",
       words: words
@@ -16614,21 +16822,23 @@
   function stkShort(x) {
     if (x.kind === "flag") {
       const n = (x.notes || [])[0];
-      return n ? "<q>" + esc(n.note) + "</q>" + (n.name ? "<i>" + esc(n.name) + "</i>" : "") : esc(htmlSaid(x.body));
+      return n ? "<q>" + esc(n.note) + "</q>" + (n.name ? "<i>" + esc(n.name) + "</i>" : "") : x.body.replace(/<(?!\/?u>)[^>]*>/g, " ");
     }
     if (stkCmt(x)) { const m = /<mark[\s\S]*?<\/mark>/.exec(x.body); if (m) return m[0]; }
     if (x.kind === "check") { const m = /^<p>([\s\S]*?)<\/p>/.exec(x.body); return m ? m[1] : ""; }
-    if (x.kind === "model") return esc(aiHeld(x.draft, "body", x.draft.lang || langs()[0]));
-    if (x.op === "remove") return "<del>" + esc(x.was || x.becomes || "") + "</del>";
-    if (x.op !== "change" || x.was == null || x.becomes == null) return esc(x.becomes || x.was || "");
-    const a = String(x.was).split(" "), b = String(x.becomes).split(" ");
+    if (x.kind === "model") return namedHtml(aiHeld(x.draft, "body", x.draft.lang || langs()[0]));
+    if (x.pieces) return x.pieces.map((p) => '<span class="rvw-pc"><span class="lt">' + esc(langCode(p.lang)) + "</span>" + p.html + "</span>").join("");
+    if (x.said) return esc(x.said);
+    if (x.op === "remove" || (x.op === "change" && x.becomes == null)) return "<del>" + namedHtml(x.was || x.becomes || "") + "</del>";
+    if (x.op !== "change" || x.was == null || x.becomes == null) return namedHtml(x.becomes || x.was || "");
+    const spaced = (s) => String(s).match(/(?:\{[^{}\r\n]*\}|[^ {]|\{)+/g) || [], a = spaced(x.was), b = spaced(x.becomes);
     let i = 0, j = 0;
     while (i < a.length && i < b.length && a[i] === b[i]) i++;
     while (j < a.length - i && j < b.length - i && a[a.length - 1 - j] === b[b.length - 1 - j]) j++;
     const out = a.slice(i, a.length - j).join(" "), into = b.slice(i, b.length - j).join(" ");
     /* The words before fade in from the left where more stood before them. */
-    const lead = esc(a.slice(Math.max(0, i - 4), i).join(" "));
-    return (i > 4 ? '<span class="ba-cut">' + lead + "</span>" : lead) + (out ? " <del>" + esc(out) + "</del>" : "") + (into ? " <ins>" + esc(into) + "</ins>" : "");
+    const lead = namedHtml(a.slice(Math.max(0, i - 4), i).join(" "));
+    return (i > 4 ? '<span class="ba-cut">' + lead + "</span>" : lead) + (out ? " <del>" + namedHtml(out) + "</del>" : "") + (into ? " <ins>" + namedHtml(into) + "</ins>" : "");
   }
 
   /* ---- THE PAGE: one page read from top to bottom, under who sent what ------------------------------------------------ */
@@ -16658,7 +16868,7 @@
     const st = S.stack, given = stkGiven(st), live = new Map(st.items.map((x) => [x.key, x]));
     stkKeepOrder(st, given);
     const waits = (k) => live.has(k) && !Object.prototype.hasOwnProperty.call(st.answers, k);
-    const found = searchFold(S.q) ? (x) => barHit([x.title, x.tag, x.src, x.where, htmlSaid(x.body)].join(" ")) : () => true;
+    const found = searchFold(S.q) ? (x) => barHit(stkText(x)) : () => true;
     const all = st.order.map((k) => (waits(k) ? live.get(k) : given.has(k) ? given.get(k).rec.card : null)).filter((x) => x && found(x));
     all.sort((a, b) => (b.changed && waits(b.key) ? 1 : 0) - (a.changed && waits(a.key) ? 1 : 0));
     const groups = new Map();
@@ -16731,6 +16941,14 @@
     if (!n) return c === 1 ? T("{NAME} changes a reply", v) : T("{NAME} changes {C} replies", v);
     return n === 1 ? T("{NAME} brings a new reply and changes {C}", v) : T("{NAME} brings {N} new replies and changes {C}", v);
   }
+  /* What a file brings beside its replies, said after them, so its heading counts what its press for many takes. */
+  function stkAlso(said, rest) {
+    const n = rest.length, v = { SAID: said, N: String(n) };
+    const all = (kind) => rest.every((y) => y.change && y.change.op === "add" && y.change.scope === "tag" && y.change.kind === kind);
+    if (all("shelf")) return n === 1 ? T("{SAID}, and adds a new category", v) : T("{SAID}, and adds {N} new categories", v);
+    if (all("request")) return n === 1 ? T("{SAID}, and adds a new scenario", v) : T("{SAID}, and adds {N} new scenarios", v);
+    return n === 1 ? T("{SAID}, and makes one other change", v) : T("{SAID}, and makes {N} other changes", v);
+  }
   /** A group's heading: who, and what they ask. */
   function stkHeadHtml(gr) {
     const x = gr.rows[0], n = gr.rows.length, SLOT = String.fromCharCode(4);
@@ -16745,8 +16963,10 @@
       const name = gr.rows.some((y) => S.stack.files[y.file] && S.stack.files[y.file].ok && !Object.prototype.hasOwnProperty.call(S.stack.answers, y.key))
         ? '<button type="button" class="rvw-who" data-act="stk-src" data-file="' + esc(x.file) + '">' + esc(who) + "</button>" : bold(who);
       const replies = x.kind === "import" ? gr.rows.filter((y) => y.reply) : [];
-      const said = replies.length ? stkBrings(replies.filter((y) => y.op === "add").length, replies.filter((y) => y.op !== "add").length, vars)
+      const rest = replies.length ? gr.rows.filter((y) => !y.reply) : [];
+      let said = replies.length ? stkBrings(replies.filter((y) => y.op === "add").length, replies.filter((y) => y.op !== "add").length, vars)
         : n === 1 ? T("{NAME} suggests a change", vars) : T("{NAME} suggests {N} changes", vars);
+      if (rest.length) said = stkAlso(said, rest);
       return say(said, name) + (x.team ? '<span class="rvw-team">' + esc(x.team) + "</span>" : "");
     }
     if (gr.id === "promise") return say(n === 1 ? T("{NAME} found a promise that is not marked", vars) : T("{NAME} found {N} promises that are not marked", vars), bold("Studio"));
@@ -16762,29 +16982,34 @@
       const said = stkCmt(x) ? (yes ? T("A commitment") : T("Not a commitment")) : own ? T("Left as it is") : !yes ? T("Rejected ##state")
         : r.stayed ? T("Stayed where it was") : T("In the draft");
       return { k: x.key, cls: "rvw-row done" + (stkCmt(x) ? (yes ? "" : " no") : !own && yes && !r.stayed ? "" : " no"), attrs,
-        html: '<span class="rvw-t">' + esc(x.title) + '</span><span class="rvw-said">' + esc(said) + "</span>"
+        html: '<span class="rvw-t">' + namedHtml(x.title) + '</span><span class="rvw-said">' + esc(said) + "</span>"
           + (g.act && !r.brought ? '<button type="button" class="rvw-link" data-act="stk-unanswer" data-key="' + esc(x.key) + '">' + esc(T("Undo")) + "</button>" : "") };
     }
     attrs["data-act"] = "stk-go";
     if (x.kind === "check" && x.finding) Object.assign(attrs, { "data-ctx": "finding", "data-id": x.finding.card || "" });
     const hand = x.key === S.stack.hand, refused = S.stack.refused[x.key];
+    /* A quick press takes every member, so a card holding more than its row shows has none: it is opened first. */
+    const more = !!x.reply && !!x.members && x.members.length > (x.pieces ? x.pieces.length : 1);
     return { k: x.key, cls: "rvw-row stk-" + x.kind + (hand ? " hand ba-card" : ""), attrs,
       html: hand ? stkCardHtml(x)
-        : '<span class="rvw-t">' + esc(x.title) + stkChips(x) + (x.fromTeam ? '<span class="rvw-team">' + esc(x.fromTeam) + "</span>" : "") + '</span><span class="rvw-w">' + (refused ? stkRefusedHtml(refused) : stkShort(x)) + '</span><span class="rvw-quick">'
-          + stkAnswers(x).map((a) => stkKey(x, a[0], a[1])).join("") + "</span>" };
+        : '<span class="rvw-t">' + namedHtml(x.title) + stkChips(x) + (x.fromTeam ? '<span class="rvw-team">' + esc(x.fromTeam) + "</span>" : "") + '</span><span class="rvw-w">' + (refused ? stkRefusedHtml(refused) : stkShort(x)) + "</span>"
+          + (more ? "" : '<span class="rvw-quick">' + stkAnswers(x).map((a) => stkKey(x, a[0], a[1])).join("") + "</span>") };
   }
+  const stkUnshownHtml = () => '<span class="rvw-unshown">' + esc(T("Made from a revision that is not on this computer, so what is missing from it is not shown.")) + "</span>";
   /** A group: its heading with what is decided and its one press for many, its rows, and Show all. */
   function stkGroupPart(gr, v) {
     const g = esc(gr.id), waiting = gr.rows.filter((x) => v.waits(x.key)), gone = gr.rows.length - waiting.length;
     const many = gr.id === "later" ? [] : stkMany(gr.id), held = many.length ? waiting.filter((x) => x.held).length : 0;
     const undo = gr.shut && gone && gr.rows.some((x) => !v.waits(x.key) && v.given.get(x.key).act);
     /* The press for many stands right after the heading's words, clear of the round buttons at every scroll position. */
+    const lead = gr.rows[0], unshown = gr.id !== "later" && lead.kind === "team" && !!(S.stack.files[lead.file] || {}).unshown;
     const head = "<h2>" + stkHeadHtml(gr) + "</h2>"
       + (many.length > 1 ? '<button type="button" class="stk-k rvw-many" data-act="stk-a" data-a="rest" data-g="' + g + '">'
         + (waiting.some((x) => x.key === S.stack.hand) ? "<kbd>Shift A</kbd>" : "")
         + esc(held ? T("Accept {N}, leave {M} to check", { N: many.length, M: held }) /* plant:wy-clean-words */ : T("Accept all {N}", { N: many.length })) + "</button>" : "")
       + (gr.shut && gone ? '<span class="rvw-gone">' + esc(T("Decided: {N}", { N: gone })) + "</span>" : "")
-      + (undo ? '<button type="button" class="rvw-link" data-act="stk-undo-group" data-g="' + g + '">' + esc(T("Undo")) + "</button>" : "");
+      + (undo ? '<button type="button" class="rvw-link" data-act="stk-undo-group" data-g="' + g + '">' + esc(T("Undo")) + "</button>" : "")
+      + (unshown ? stkUnshownHtml() : "");
     const kids = [{ k: "#head", tag: "header", cls: "", html: head }].concat(gr.shown.map((x) => stkRowPart(x, v)));
     if (gr.shut && (waiting.length > gr.shown.filter((x) => v.waits(x.key)).length || gone)) {
       kids.push({ k: "#more", cls: "rvw-more", html: '<button type="button" class="rvw-link" data-act="stk-more" data-g="' + g + '">' + esc(T("Show all: {N}", { N: gr.rows.length })) + "</button>" });
@@ -16948,7 +17173,31 @@
     const to = (row && held.a && row.querySelector('[data-a="' + held.a + '"]')) || row || $("#stkStage");
     if (to) to.focus({ preventScroll: true });
   }
+  /** The card in hand brought clear of the buttons and the line at the foot: where the hand has moved, or the card or the room
+   *  at the foot is no longer the size it was. A page scrolled by hand is otherwise left where it is. */
+  function stkClear() {
+    const st = S.stack, hand = $("#stkList .rvw-row.hand");
+    if (!st || !hand) return;
+    const now = [st.hand, hand.offsetHeight, getComputedStyle(hand).scrollMarginBottom], was = st.clear;
+    if (was && was.every((v, i) => v === now[i])) return;
+    st.clear = now;
+    if (!was || was[0] !== now[0] || !stkOver) hand.scrollIntoView({ block: "nearest" });
+  }
   /** The page drawn: the sentence and the groups, the hand brought into view where it moved, each refusal said once. */
+  /** A file whose rows were all left out has nothing to gather: it keeps its heading, and says so where its rows would stand. */
+  function stkBareParts() {
+    const st = S.stack;
+    if (searchFold(S.q)) return [];
+    return ((S.rv && S.rv.list) || []).filter((p) => p.ok && p.dropped && !p.decided && !(p.pending > 0)
+      && (!st.filter || st.filter === (p.foreign || p.imported ? "import" : "team"))).map((p) => {
+      const who = p.desk ? knownName(p.desk.name) || T("A person whose name is not known ##desk") : p.name;
+      const head = '<h2><button type="button" class="rvw-who" data-act="stk-src" data-file="' + esc(p.file) + '">' + esc(who) + "</button>"
+        + (p.desk && p.team ? '<span class="rvw-team">' + esc(ctFrom("", p.team)) + "</span>" : "") + "</h2>"
+        + (p.unshown ? stkUnshownHtml() : "");
+      return { k: "bare:" + p.file, tag: "section", cls: "rvw-g", kids: [{ k: "#head", tag: "header", cls: "", html: head },
+        { k: "#none", cls: "rvw-none", html: esc(T("Nothing here to accept.")) }] };
+    });
+  }
   function stkDraw(held, was) {
     const st = S.stack, list = $("#stkList"), lede = $("#stkLede");
     if (!st || !list || !lede || st.reading) return;
@@ -16962,17 +17211,14 @@
       st.hand = walk.length && !(stkOver && st.unhand) ? walk[st.at].key : null;
       const v = stkView(), said = stkLedeHtml(v);
       if (lede.__sig !== said) { lede.__sig = said; lede.innerHTML = said; }
-      const parts = [...v.groups.values()].map((gr) => stkGroupPart(gr, v));
+      const parts = [...v.groups.values()].map((gr) => stkGroupPart(gr, v)).concat(stkBareParts());
       const folded = (k) => { const x = v.all.find((y) => y.key === k); return x && stkRowPart(x, v); };
       stkPatch(list, lay ? stkHold(parts, lay, st.hand, folded) : parts);
       stkHeights(list);
       if (was === undefined) stkLevel(lay);
       const hand = list.querySelector(".rvw-row.hand");
-      if (hand) {
-        if (window.StudioRows && window.StudioRows.stop) window.StudioRows.stop(hand);
-        if (st.hand !== st.seenHand && st.seenHand !== undefined) hand.scrollIntoView({ block: "nearest" });
-      }
-      st.seenHand = st.hand;
+      if (hand && window.StudioRows && window.StudioRows.stop) window.StudioRows.stop(hand);
+      if (was === undefined) stkClear();
       stkGiveBack(focus);
       walk = st.items.filter((x) => st.refused[x.key] && !st.refused[x.key].heard);
       walk.forEach((x) => { st.refused[x.key].heard = true; tell(x.title + ": " + stkRefusedLine(st.refused[x.key])); });
@@ -16984,20 +17230,20 @@
     const st = S.stack;
     if (!st.reading) stkRegather();
     const main = $("#main"), was = $("#stk"), held = stkHeld(), top = main.scrollTop, inner = was ? was.scrollTop : 0;
-    if (!was) stkOver = false; /* come to from elsewhere */
+    if (!was) { stkOver = false; st.clear = null; } /* come to from elsewhere */
     const lay = stkLay();
     main.innerHTML = '<div class="pad stk" id="stk"><div class="rvw-page" id="stkStage" tabindex="-1"><h1 class="rvw-h">' + esc(T("Review")) + "</h1>"
       + '<div class="rvw-ask" id="stkAsk">' + stkAskHtml() + "</div>"
       + '<p class="rvw-lede" id="stkLede"></p>'
       + (S.err ? '<div class="dashed rvw-err">' + esc(errText()) + "</div>" : "")
       + '<div id="stkList"></div></div></div>';
-    st.seenHand = undefined;
     if (lay) $("#stkList").style.paddingBottom = lay.pad ? lay.pad + "px" : "";
     stkDraw(held, lay);
     main.scrollTop = top;
     const box = $("#stk");
     if (box && inner) box.scrollTop = inner;
     if (lay) stkLevel(lay);
+    stkClear();
     if (!st.reading) stkReadFiles(st.dir).then((more) => { if (more && S.stack === st && stkShown()) paintMain(); });
   }
   /** AN ANSWER'S RECORD, one a card: `key`, `kind`, `card` (the card as gathered, so it can come back), `verdict` "yes" or "no",
@@ -17028,6 +17274,7 @@
   /** Why an answer was not saved: "Not saved.", the reason as a sentence and that it can be made again; a reason that says
    *  nothing was saved says what to do itself, and stands alone. */
   function stkRefusedParts(ref) {
+    if (ref && ref.half) return { lead: "", reason: T("Only part was saved, and it could not be taken back: {PARTS}.", { PARTS: ref.half }), tail: "" };
     const r = String(stkRefusalReason(ref) || "").trim().replace(/\.$/, "");
     if (!r) return null;
     const says = !!ref.said && /\bnot (been )?saved\b/.test(ref.said.frame || "");
@@ -17086,13 +17333,13 @@
     } finally { onScreen(was); }
   }
   /** The Undo line at the foot, one at a time: what an answer saved, or what Undo took back (`undone`, with no Undo of its own). */
-  function stkLine(dir, said, undone, act) {
+  function stkLine(dir, say, undone, act) {
     if (onDir(dir)) {
-      S.undo = { dir, bulk: true, review: true, undone: !!undone, said, act };
+      S.undo = worded({ dir, bulk: true, review: true, undone: !!undone, act }, say);
       const was = onScreen("queue");
       try { paintUndo(); } finally { onScreen(was); }
     }
-    tell(said);
+    tell(say());
   }
   function stkSavedLine(all) {
     const recs = all.filter((r) => !r.stayed), x = recs[0] || all[0], title = x.card.title, yes = x.verdict === "yes";
@@ -17125,6 +17372,8 @@
     const again = await API.open(dir);
     if (stkSending || !onDir(dir)) return;
     if (again && !again.error) S.open = again;
+    /* a finding about a reply just taken out is named from the list of changes, so that list is read again first */
+    if (((S.open.lint && S.open.lint.rows) || []).some((r) => goneSaid(r.said) !== r.said)) await chgRead(dir);
     if (!st || S.stack !== st || !stkShown()) {
       if (st) st.stale = true;
       reviewCountPaint();
@@ -17299,6 +17548,14 @@
     recs.forEach((r) => (r.members || []).forEach((m) => parts.push(Object.assign({}, r, { key: r.key + "|" + m.file + "|" + m.row, file: m.file, row: m.row, card: { sig: m.sig, fp: m.fp, clash: !!(r.card && r.card.clash) }, group: r })))); /* plant:stk-kept-apply */ /* plant:wy-held-part */
     return parts;
   }
+  /* Why a part is not written over the file as it now is, "" where it is. A ROW HELD SINCE IT WAS SHOWN IS NOT ACCEPTED: an earlier
+     answer for the same reply, or another computer's change to the draft, can hold it, and an accept given to a clear row is no
+     accept of a held one. */
+  const stkJudged = (c, x) => (!c ? "changed" : c.decided ? "decided" : x.verdict === "yes" && c.conflict && !(x.card && x.card.clash) ? "held"
+    : x.card && x.card.sig && stkSig(c) !== x.card.sig ? "changed" : "");
+  const stkUnreached = (o, file) => (o && errOf(o) ? o : { said: { frame: "Could not reach {P}, perhaps because the drive or share it is on is not connected. Once it is, try again.", vars: { P: file } } });
+  /* A part as the card names it: the field and its language, else the reply's title. */
+  const stkPartSaid = (p) => { const path = String(p.row || "").split(":")[2]; return path ? rvField(path) : p.card && p.card.title || ""; };
   /* ONE PRESS, WRITTEN: each file's rows in one landing with their attribution, a finding, a flag or a draft by its own verb. Each
      write names what it did (`answer`), which Undo takes back. What was not written comes back to the pile with its reason. */
   async function stkWrite(st, act) {
@@ -17307,28 +17564,38 @@
     const refuse = (rec, r, why) => { rec.refused = { why: why || (r && (r.refusal || r.error)) || "refused", said: (r && errOf(r)) || null }; };
     /* Each write is named with the record it answered, so an Undo refused in part says whose. */
     const listed = (r) => { if (r && r.unlisted === true && onDir(dir)) { listedTook(r); paintStatus(); } };
-    const wrote = (rec, r) => { written.add(rec.key); if (r && r.answer) act.ids.push({ id: r.answer, rec: rec.group || rec }); listed(r); };
+    const wrote = (rec, r, part) => { written.add(rec.key); if (r && r.answer) act.ids.push({ id: r.answer, rec: rec.group || rec, part }); listed(r); };
     /* A shared card kept by several desks is one record that stands for a row in each keeper's file: a part for each, answered as a row is. */
-    const parts = stkParts(act.recs);
+    const parts = stkParts(act.recs), groups = act.recs.filter((r) => r.members);
+    /* A JOINED CARD IS WRITTEN WHOLE OR NOT AT ALL: every part is judged before any is written. */
+    for (const g of groups) {
+      const mine = parts.filter((p) => p.group === g);
+      for (const file of new Set(mine.map((p) => p.file))) {
+        const o = await call(() => API.proposalOpen(dir, file, rvLang()));
+        const list = o && !o.error && o.ok && Array.isArray(o.changes) ? o.changes : null;
+        mine.filter((p) => p.file === file).forEach((p) => {
+          const why = list ? stkJudged(list.find((c) => c.key === p.row), p) : "";
+          if (!list) refuse(p, stkUnreached(o, file));
+          else if (why) refuse(p, null, why);
+        });
+      }
+      const bad = mine.find((p) => p.refused);
+      if (bad) mine.forEach((p) => { p.refused = p.refused || bad.refused; });
+    }
     const byFile = new Map();
     parts.forEach((r) => { if (!byFile.has(r.file)) byFile.set(r.file, []); byFile.get(r.file).push(r); });
     for (const [file, rows] of byFile) {
       const o = await call(() => API.proposalOpen(dir, file, rvLang())); /* plant:stk-file-check */
       if (!o || o.error || !o.ok) {
-        const gone = o && errOf(o) ? o : { said: { frame: "Could not reach {P}, perhaps because the drive or share it is on is not connected. Once it is, try again.", vars: { P: file } } };
+        const gone = stkUnreached(o, file);
         rows.forEach((x) => refuse(x, gone));
         continue;
       }
       const list = Array.isArray(o.changes) ? o.changes : [], byKey = new Map(list.map((c) => [c.key, c])), todo = [];
       rows.forEach((x) => {
-        const c = byKey.get(x.row);
-        if (!c) refuse(x, null, "changed");
-        else if (c.decided) refuse(x, null, "decided");
-        /* A ROW HELD SINCE IT WAS SHOWN IS NOT ACCEPTED: an earlier answer for the same reply, or another computer's change to the
-           draft, can hold it, and an accept given to a clear row is no accept of a held one. */
-        else if (x.verdict === "yes" && c.conflict && !(x.card && x.card.clash)) refuse(x, null, "held");
-        else if (x.card && x.card.sig && stkSig(c) !== x.card.sig) refuse(x, null, "changed");
-        else todo.push(x);
+        if (x.refused) return;
+        const why = stkJudged(byKey.get(x.row), x);
+        if (why) refuse(x, null, why); else todo.push(x);
       });
       if (!todo.length) continue;
       const todoKeys = new Set(todo.map((x) => x.row).concat(act.recs.filter((r) => r.brought && r.file === file).map((r) => r.row)));
@@ -17346,13 +17613,25 @@
         const c = byKey.get(x.row), seen = {};
         const fp = x.card && typeof x.card.fp === "string" && x.card.fp ? x.card.fp : c && typeof c.fingerprint === "string" ? c.fingerprint : "";
         if (fp) seen[x.row] = fp;
-        const r = await call(() => API.proposalDecide(dir, file, { [x.row]: x.verdict === "yes" ? "accept" : "reject" }, stkFrom(st, file, o), null, seen)); /* plant:wy-apply */
+        const sent = { file, row: x.row, from: stkFrom(st, file, o), verdict: x.verdict === "yes" ? "accept" : "reject", seen, card: x.card };
+        const r = await call(() => API.proposalDecide(dir, file, { [x.row]: sent.verdict }, sent.from, null, seen)); /* plant:wy-apply */
         if (!r || r.error || !r.ok) { refuse(x, r); continue; } /* plant:stk-keep */
-        if ([].concat(r.accepted || [], r.rejected || []).indexOf(x.row) >= 0) wrote(x, r);
-        else { refuse(x, r, "changed"); if (r.answer) act.ids.push({ id: r.answer, rec: x.group || x }); }
+        if ([].concat(r.accepted || [], r.rejected || []).indexOf(x.row) >= 0) wrote(x, r, sent);
+        else { refuse(x, r, "changed"); if (r.answer) act.ids.push({ id: r.answer, rec: x.group || x, part: sent }); }
       }
     }
-    act.recs.filter((r) => r.members).forEach((g) => {
+    /* A later part refused: what was written of that card is taken back, and what cannot be is named. */
+    for (const g of groups) {
+      if (!parts.some((p) => p.group === g && p.refused)) continue;
+      const half = [];
+      for (const it of act.ids.filter((i) => i.rec === g).reverse()) {
+        const r = await call(() => API.answerUndo(dir, it.id));
+        if (!r || r.error) half.unshift(stkPartSaid(it.part));
+        else { act.ids.splice(act.ids.indexOf(it), 1); listed(r); }
+      }
+      if (half.length) parts.filter((p) => p.group === g && p.refused).forEach((p) => { p.refused = Object.assign({}, p.refused, { half: half.join(", ") }); });
+    }
+    groups.forEach((g) => {
       const mine = parts.filter((p) => p.group === g), bad = mine.find((p) => p.refused);
       if (bad) { g.refused = bad.refused; g.members.forEach((m) => { st.refused[m.key] = bad.refused; }); }
       else if (mine.every((p) => written.has(p.key))) written.add(g.key);
@@ -17400,7 +17679,7 @@
     now.own = true;
     const saved = act.recs.filter((x) => written.has(x.key));
     if (!act.ids.length) { const i = st.acts.indexOf(act); if (i >= 0) st.acts.splice(i, 1); }
-    else if (saved.length && !act.undoing) stkLine(dir, stkSavedLine(saved), false, act);
+    else if (saved.length && !act.undoing) stkLine(dir, () => stkSavedLine(saved), false, act);
     const back = act.recs.find((x) => x.refused);
     /* A refused row comes back into the hand, unless the person has moved on meanwhile. */
     if (back && act.seq === now.seq && (act.next === undefined || now.hand === act.next)) { if (stkOver && now === S.stack) now.jumpTo = back.key; else now.hand = back.key; }
@@ -17444,16 +17723,32 @@
   /** An act's writes taken back, newest first. One that cannot be taken back keeps its answer and is said why. */
   async function stkUnwrite(st, act) {
     const dir = movedTo(act.dir), wrote = act.ids.length, many = act.recs.length > 1;
-    const failed = [];
-    /* Newest first, and a refused one does not stop the rest. */
+    const failed = [], taken = new Map(), held = new Set(), half = [];
+    const call = (f) => Promise.resolve(f()).catch((e) => ({ error: String((e && e.message) || e) }));
+    /* Newest first, and a refused one does not stop the rest, except within a joined card: it is taken back whole or not at
+       all, so what was already taken back of it is written again. */
     for (const it of act.ids.slice().reverse()) {
-      const r = await Promise.resolve(API.answerUndo(dir, it.id)).catch((e) => ({ error: String((e && e.message) || e) }));
-      if (!r || r.error) failed.push({ it, r: r || { error: "undo" } });
-      else if (r.unlisted === true && onDir(dir)) { listedTook(r); paintStatus(); }
+      if (held.has(it.rec)) continue;
+      const r = await call(() => API.answerUndo(dir, it.id));
+      if (r && !r.error) {
+        if (it.rec.members) taken.set(it.rec, [it].concat(taken.get(it.rec) || []));
+        if (r.unlisted === true && onDir(dir)) { listedTook(r); paintStatus(); }
+        continue;
+      }
+      failed.push({ it, r: r || { error: "undo" } });
+      if (!it.rec.members) continue;
+      held.add(it.rec);
+      for (const u of taken.get(it.rec) || []) {
+        const p = u.part, again = await call(() => API.proposalDecide(dir, p.file, { [p.row]: p.verdict }, p.from, null, p.seen));
+        if (again && !again.error && again.ok && again.answer) u.id = again.answer;
+        else { u.gone = true; half.push(stkPartSaid(p)); }
+      }
     }
     const done = ++stkTick, stuck = new Set(failed.map((f) => f.it.rec));
     act.recs.filter((r) => r.brought).forEach((t) => { if (Array.from(stuck).some((y) => stkNeeds(y, t))) stuck.add(t); });
     (stkOf(dir) || st).own = true;
+    /* A line saying part of a card stands comes down with that part. */
+    act.recs.forEach((x) => { if (x.refused && x.refused.half && !stuck.has(x)) [x.key].concat((x.members || []).map((m) => m.key)).forEach((k) => delete st.refused[k]); });
     act.recs.forEach((x) => {
       if (stuck.has(x)) { delete st.back[x.key]; x.done = done; st.answers[x.key] = x; }
       else if (st.back[x.key] === x) x.done = done;
@@ -17461,7 +17756,9 @@
     const undone = act.recs.filter((x) => !x.refused && !stuck.has(x));
     if (failed.length) {
       /* Refused for good leaves the walk; a disk's fault leaves the answer to be taken back again, in its own place. */
-      const again = failed.filter((f) => !(f.r.said && f.r.said.why === "undo-over")).map((f) => f.it).reverse();
+      const whole = (it) => (it.rec.members ? it.rec : it);
+      const over = new Set(failed.filter((f) => f.r.said && f.r.said.why === "undo-over").map((f) => whole(f.it)));
+      const again = act.ids.filter((it) => !it.gone && !over.has(whole(it)) && (it.rec.members ? held.has(it.rec) : failed.some((f) => f.it === it)));
       if (again.length) {
         const left = Object.assign({}, act, { ids: again, undoing: false,
           recs: act.recs.filter((x) => again.some((it) => it.rec === x || x.brought && stkNeeds(it.rec, x))) });
@@ -17472,15 +17769,16 @@
         const why = errOf(failed[0].r);
         /* The reason follows a full stop here, so it opens with a capital. */
         const next = saidText(why);
-        S.err = many ? T("Replies that could not be undone: {N}.", { N: Array.from(stuck).filter((x) => !x.brought).length }) + " " + next.charAt(0).toUpperCase() + next.slice(1) : why;
+        S.err = half.length ? T("Only part was taken back: {PARTS}.", { PARTS: half.join(", ") }) + " " + next.charAt(0).toUpperCase() + next.slice(1)
+          : many ? T("Replies that could not be undone: {N}.", { N: Array.from(stuck).filter((x) => !x.brought).length }) + " " + next.charAt(0).toUpperCase() + next.slice(1) : why;
       }
       paint();
     }
-    if (wrote && undone.length && failed.length < wrote) {
-      const was = onScreen("queue");
-      let said = "";
-      try { said = T("Undone: {TITLE}", { TITLE: undone.map((x) => x.card.title).join(", ") }); } finally { onScreen(was); }
-      stkLine(dir, said, true);
+    if (wrote && undone.length && failed.length + held.size < wrote) {
+      stkLine(dir, () => {
+        const was = onScreen("queue");
+        try { return T("Undone: {TITLE}", { TITLE: undone.map((x) => x.card.title).join(", ") }); } finally { onScreen(was); }
+      }, true);
     }
   }
   function stkMove(d) {
@@ -17608,19 +17906,16 @@
     /* THE TEAM SCREEN ENDS LEFT OF THE CORNER (board 994; the product designer's choice, "(a), the gutter"):
        its right padding is as wide as the discs standing, counted to the leftmost one shown, since a disc not shown keeps its
        place in the row (.disc.q is hidden, not removed): New card alone, Review with it, or the backup disc beyond. */
-    /* THE EDITORS' ONE BUTTON (board 1018, G; the desk's edFab): there while an editor is minimised, its count how many, amber and
-       "N changed" while some of them hold an entry changed since the last edition; one comes straight back, two or more open the showcase. Unlike Review and the
+    /* THE EDITORS' ONE BUTTON (board 1018, G; the desk's edFab): there while an editor is minimised, its count how many, amber while
+       one of them holds unsaved work; one comes straight back, two or more open the showcase. Unlike Review and the
        backup disc it keeps no place while it is away (it is taken out of the row), so the corner does not shift for it; while
-       editors show it stands above their dim with the others (body.eds-up). The words are the desk's own, bar the count's. */
-    const chg = ed.visible ? edChangedMinimised() : 0, chgSay = chg ? T("Changes to publish: {N}", { N: chg }) : "";
+       editors show it stands above their dim with the others (body.eds-up). The words are the desk's own. */
     const edSay = (ed.one ? T("Bring back the minimised editor") : T("Choose a minimised editor"))
-      + (ed.unsaved ? ". " + (ed.one ? T("Its unsaved changes are kept") : T("Unsaved changes in them are kept")) : "")
-      + (chg ? ". " + chgSay : "");
+      + (ed.unsaved ? ". " + (ed.one ? T("Its unsaved changes are kept") : T("Unsaved changes in them are kept")) : "");
     discBtn($("#discEds"), '<svg class="ic" viewBox="0 0 20 20" aria-hidden="true" focusable="false" fill="none" stroke="currentColor"'
       + ' stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path class="ic-a" stroke-width="1.92" d="M6.1 7H5.5a2 2 0 0 0-2 2v5.5a2 2 0 0 0 2 2h7a2 2 0 0 0 2-2v-1.6"/>'
-      + '<rect x="6.5" y="3.5" width="10" height="9" rx="1.5"/></svg><b class="eb" aria-hidden="true">' + (ed.visible ? ed.count : "") + "</b>"
-      + (chg ? '<b class="ec" aria-hidden="true">' + esc(chgSay) + "</b>" : ""), edSay, ed.visible);
-    if ($("#discEds")) $("#discEds").classList.toggle("changed", chg > 0);
+      + '<rect x="6.5" y="3.5" width="10" height="9" rx="1.5"/></svg><b class="eb" aria-hidden="true">' + (ed.visible ? ed.count : "") + "</b>", edSay, ed.visible);
+    if ($("#discEds")) $("#discEds").classList.toggle("unsaved", ed.visible && ed.unsaved);
     /* Off a catalog's tab the three catalog discs are taken out of the row, so the count is the two that come and go. */
     document.body.setAttribute("data-discs", String((cat ? 3 : 0) + (wait ? 1 : 0) + (ed.visible ? 1 : 0)));
     edRoomAgain();
@@ -18856,7 +19151,7 @@
       }
     }
     /* The open renamed {PAX} (src/studio.mjs paxRename): the undo bar offers it back, as for any change of several places. */
-    if (r.renamed) S.undo = { dir: r.dir, bulk: true, said: bulkSaid(r.renamed) };
+    if (r.renamed) S.undo = worded({ dir: r.dir, bulk: true }, () => bulkSaid(r.renamed));
     /* ITS OWN EDITORS, as they were left (placeOf): a window whose Create was refused while away says why on its return. */
     if (!here) {
       S.eds = was && was.eds && was.eds.dir === r.dir ? was.eds : null;
@@ -19951,7 +20246,7 @@
       if (r.refused) { S.err = w.kind === "request" ? scKeptSaid(r.variables || []) : null; w.use = { said: r.said || r.message, cards: r.cards || [] }; w.sec = w.kind === "request" ? "names" : "name"; tagWinPaint(); return; } /* plant:twb-del-refused */
       const was = new Map([[w.id, label(tags().find((t) => t.id === w.id), shown())]]);
       tookBulk(r); chosenOf(w.kind).ids.delete(w.id);
-      if (S.undo && w.kind === "request") S.undo.said = tagsGoneSaid(r, was);
+      if (S.undo && w.kind === "request") worded(S.undo, () => tagsGoneSaid(r, was));
       edHoldForUndo(w); /* plant:es-tag-own-held */
       tagWinClose();
     },
@@ -21124,6 +21419,12 @@
       if (el && el.focus) el.focus({ preventScroll: true });
     };
   }
+  /** The press that asked for something has had its answer: the hand leaves that button, and no paint puts it back, so Enter is the page's. */
+  function handLetGo(act) {
+    if (pressed && pressed.some(([a, v]) => a === "data-act" && v === act)) pressed = null;
+    const a = document.activeElement;
+    if (a && a.getAttribute && a.getAttribute("data-act") === act && a.blur) a.blur();
+  }
   function refocus() {
     const a = document.activeElement;
     if (!pressed || (a && a !== document.body && a.isConnected)) return;
@@ -21257,12 +21558,8 @@
     /* As on the desk (keydown.js), one rule for both apps (board 967): unmodified Backspace and Delete are refused above as
        typing keys; a modified one puts the shortcut back to its default. */
     if (e.key === "Backspace" || e.key === "Delete") {
-      const def = StudioKeys.getShortcut(id), was = StudioKeys.getStoredOverrides();
-      if (def && !def.fixed) StudioKeys.scTake(id, def.def);
-      StudioKeys.stopCapture();
-      const kept = saveShortcuts(id, was);
-      sxPagePaint();
-      kept.then((taken) => { if (taken) sayOnly(T("Back to the default")); });
+      const def = StudioKeys.getShortcut(id);
+      takeChord(id, def && !def.fixed ? def.def : null, () => T("Back to the default"));
       return;
     }
 
@@ -21272,14 +21569,38 @@
       return;
     }
 
+    takeChord(id, chord, () => T("Saved {KEY}", { KEY: StudioKeys.formatChord(chord) }));
+  }, true);
+  /** A combination given to a command and kept. One taken from another command is said at the foot, naming it, with an Undo;
+   *  otherwise `plain` says what was saved. A refused save says so in its row and nothing here. */
+  function takeChord(id, chord, plain) {
     const was = StudioKeys.getStoredOverrides();
-    const clash = StudioKeys.scTake(id, chord);
+    const held = chord ? StudioKeys.SHORTCUTS.filter((x) => x.id !== id && !x.fixed && StudioKeys.chordsEqual(StudioKeys.scChord(x.id), chord)) : [];
+    if (chord) StudioKeys.scTake(id, chord);
+    const lost = held.filter((x) => !StudioKeys.chordsEqual(StudioKeys.scChord(x.id), chord));
     StudioKeys.stopCapture();
+    S.scTaken = null;
+    paintUndo();
     const kept = saveShortcuts(id, was);
     sxPagePaint();
-
-    kept.then((taken) => { if (taken) sayOnly(T("Saved {KEY}", { KEY: StudioKeys.formatChord(chord) })); });
-  }, true);
+    kept.then((taken) => {
+      if (!taken) return;
+      if (!lost.length) { sayOnly(plain()); return; }
+      S.scTaken = { row: id, was, chord, lost: lost.map((x) => x.id) };
+      paintUndo();
+      tell(scTakenSaid(S.scTaken));
+    });
+  }
+  /** Made at each paint, so it speaks the language on screen. */
+  function scTakenSaid(t) {
+    const keys = StudioKeys.formatChord(t.chord);
+    return t.lost.map((id, i) => {
+      const def = StudioKeys.getShortcut(id), now = StudioKeys.scChord(id), v = { KEYS: keys, COMMAND: T(def.label), OLD: StudioKeys.formatChord(now) };
+      const back = StudioKeys.chordsEqual(now, def.def);
+      if (i) return T("{COMMAND} has no shortcut now.", v);
+      return back ? T("Saved {KEYS}. {COMMAND} is back to {OLD}.", v) : T("Saved {KEYS}. {COMMAND} has no shortcut now.", v);
+    }).join(" ");
+  }
 
   /* The account panel shuts on Escape, the hand back on its button. */
   document.addEventListener("keydown", (e) => {
@@ -21445,7 +21766,7 @@
   /* The mirror under a text box scrolls with it, so the wave stays under its words. */
   document.addEventListener("scroll", (e) => {
     const t = e.target;
-    if (t && t.matches && t.matches(".mg-field>textarea") && t.previousElementSibling) t.previousElementSibling.scrollTop = t.scrollTop;
+    if (t && t.matches && t.matches(".mg-field>textarea,.vm-field>textarea") && t.previousElementSibling) t.previousElementSibling.scrollTop = t.scrollTop;
   }, true);
   /* A FOCUSED CONTROL KEEPS ENTER AND SPACE, the engine's rule since its item 411: everything
      the mouse can press here is reachable by Tab, and a span with a data-act is pressed by the
@@ -21583,12 +21904,13 @@
     /* On the list, the project removed a moment ago comes back (board 901), or cleared local memory (board 960). */
     const listed = S.screen === "projects" && !!S.removing;
     const cleared = (S.screen === "projects" || onScreenTab()) && !!S.clearedMemory;
+    const rebound = onScreenTab() && !!S.scTaken;
     const isUndo = typeof StudioKeys !== "undefined" && StudioKeys.matchKey ? StudioKeys.matchKey(e, "undo") : (e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey && (e.key === "z" || e.key === "Z"));
-    if ((!S.undo && !listed && !cleared) || !isUndo) return;
+    if ((!S.undo && !listed && !cleared && !rebound) || !isUndo) return;
     const t = e.target;
     if (S.cover || S.tour != null || (t && t.closest && t.closest("input, textarea, select, [contenteditable]"))) return;
     e.preventDefault();
-    ACTS[cleared ? "defaults-undo" : listed ? "project-undo" : "card-undo"]();
+    ACTS[cleared ? "defaults-undo" : rebound ? "sc-undo" : listed ? "project-undo" : "card-undo"]();
   });
   /* THE SIZE OF EVERYTHING lives in the shell, which knows the steps (shell/main.js sizeSet). Ctrl with the wheel moves one step per
      notch as a browser's zoom does (a pinch arrives as the same wheel, in small deltas, so they add up to a notch), up for a wheel
@@ -21849,7 +22171,11 @@
       ceStage(ncOf, ncAt[1], el.value);
       if (ncAt[1] === "newCard" && ncOf.miss) ncUnmark(ncOf, el); /* plant:nc-unmark */
       if (ncAt[1] === "newCardCatName" && ncOf.catMiss) ncCatUnmark(ncOf, el);
-      if (ncAt[1].indexOf("newCardBody") === 0) ncBlankSay(ncOf);
+      if (ncAt[1].indexOf("newCardBody") === 0) {
+        ncBlankSay(ncOf);
+        const mirror = el.previousElementSibling;
+        if (mirror && mirror.classList && mirror.classList.contains("mg-mirror")) mirror.innerHTML = mgMirror(el.value, "", []);
+      }
       edPlace(); paintDiscs();
       return;
     }
@@ -22065,10 +22391,10 @@
     motionOff, nameField, namesKept, naming, newerNote, newerOut, newerStands, onRelay, onScreen, onTeamDir, openHomeTeam,
     openToSection, openUpgradePlan, paint, paintAcctPop, paintCover, paintDiscs, paintMain, paintNewPage, personShown, prBackTo, projectsMark, proxyAskHang,
     fieldCount, fieldHtml, refreshHeld, revTitle, saidOn, saidOnIn, saidText, samePath, saveTeamTyped, sayOnly, screenOpen, searchFold, seg, sentLine,
-    actedIds, cardById, cardEditMany, ctxStub, cutHtml, diffField, diffPhrase, dotOf, edHoldsReply, flushFacts, flushProject, flushTag, hitHtml, hueName, iconName,
-    namedHtml, pageErrHtml, pathObject, plBound, rowWalked, run, savedCard, shown, tags, text, tkTokens,
+    actedIds, cardById, cardEditMany, commitSaid, ctxStub, cutHtml, diffField, diffPhrase, dotOf, edHoldsReply, flushFacts, flushProject, flushTag, hitHtml, hueName, iconName,
+    namedHtml, namedIn, pageErrHtml, pathObject, plBound, rowWalked, run, savedCard, shown, tags, text, tkTokens,
     aiJobHtml, cards, edsClear, editHtml, flush, label, langName, langSaid, langs, paintUndo, shelves, stkLoad, tookBulk, undoAway,
-    onDir, typingSoon: () => edKept.soon(), replyCardHtml, varPlain,
+    handLetGo, onDir, openDir, worded, typingSoon: () => edKept.soon(), replyCardHtml, varPlain,
     signOutGo, sizeAsk, stateHtml, switchAsk, teamCarries, teamDefaultName, teamName, teamNewName, teamOwnName, teamProjects, teamTakes, tell, tickCell, tierMs, tourPlace: (el, target, opts) => tourPlace(el, target, opts), travelIn, updateOffer,
     updateSeeHtml, CUT_EPS
   };

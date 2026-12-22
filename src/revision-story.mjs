@@ -12,7 +12,7 @@ import * as Engine from "./engine.mjs";
 import { diffCatalogs } from "./diff.mjs";
 import { unmarked } from "./format-fields.mjs";
 import { readJson } from "./plain-json.mjs";
-import { CATALOG_IN_ARCHIVE, revisionsIn, revisionAt, elsewhereIn } from "./publish.mjs";
+import { CATALOG_IN_ARCHIVE, revisionsIn, revisionAt, elsewhereIn, unsentIn } from "./publish.mjs";
 
 const need = createRequire(import.meta.url);
 const { writeWhole } = need("./whole-write.cjs");
@@ -124,7 +124,8 @@ function catalogRead(at, stamp) {
 /** The Archive's revisions in their order, each with its folder and the stamp of its catalog, null where that file is missing. */
 function shelfOf(home) {
   const others = new Map(elsewhereIn(home).map((e) => [e.key, e.at]));
-  return revisionsIn(home).map((key) => { const at = others.get(key) || revisionAt(home, key); return { key, at, stamp: stampOf(at) }; });
+  const unsent = new Set(unsentIn(home));
+  return revisionsIn(home).map((key) => { const at = others.get(key) || revisionAt(home, key); return { key, at, stamp: stampOf(at), unsent: unsent.has(key) }; });
 }
 const told = (d) => ({ first: d.from === null, items: d.items, names: d.names });
 
@@ -139,13 +140,13 @@ function storiesIn(home) {
     if (about && d.damaged) { lost.push(r.key); continue; }
     if (about && (before ? plain(d.from) && d.from.key === before.key && sameStamp(d.from.of, before.stamp) : d.from === null)) story[r.key] = told(d);
     else left.push(r.key);
-    before = r;
+    if (!r.unsent) before = r;
   }
   return { story, left: left.reverse(), lost };
 }
 
 /** The story of the revision `key` made from the catalogs and written beside it, answered as storiesIn answers it. What a revision is
- *  compared with is the nearest earlier one whose catalog reads. */
+ *  compared with is the nearest earlier one the team was sent whose catalog reads. */
 async function storyOf(home, key) {
   const all = shelfOf(home), i = all.findIndex((r) => r.key === key), out = { story: {}, left: [], lost: [] };
   const read = (r) => {
@@ -160,7 +161,7 @@ async function storyOf(home, key) {
   const now = read(all[i]);
   if (!now) { if (!all[i].stamp) out.lost.push(key); return out; }
   let k = i - 1, was = null;
-  for (; k >= 0 && !was; k--) was = read(all[k]);
+  for (; k >= 0 && !was; k--) was = all[k].unsent ? null : read(all[k]);
   const from = was ? all[k + 1] : null;
   const doc = Object.assign({ kind: KIND, schema: SCHEMA, of: all[i].stamp, from: from && { key: from.key, of: from.stamp } }, await comparedOf(was || { cards: [], tags: [] }, now));
   if (!from) doc.items = doc.items.filter((x) => x.kind === "reply");
