@@ -316,7 +316,7 @@ async function main(argv) {
   /* The publish window over the catalog as it now stands, on a team, its counts and its list read from it. */
   const pw = async (Vp, d) => {
     Object.assign(Vp.S, { open: await wire(S.openProject(d)), screen: "project", section: "cards", lang: "en", cover: null, err: null });
-    Vp.S.open.project.sealedTeam = "t-0123456789abcdef";
+    Vp.S.open.project.teams = [{ team: "t-0123456789abcdef" }];
     await Vp.ACTS.publish();
   };
   const dlg = () => H.node("#dlg").innerHTML;

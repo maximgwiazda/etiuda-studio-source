@@ -204,6 +204,7 @@ const { seatEnv } = await import("./seated.mjs");
 const { licensedOpts } = await import("./licensed.mjs");
 const { copyPlants } = await import("./plant-copy.mjs");
 const { relayTeamAt } = await import("./relay-team.mjs");
+const { onTeamRecord } = await import("./plain-publish.mjs");
 const LS = nodeRequire("../src/lead-store.cjs");
 const Kept = nodeRequire("../src/kept-work.cjs");
 const Travel = nodeRequire("../src/catalog-travel.cjs");
@@ -488,7 +489,7 @@ async function computerA(world, svc, lab) {
   /* The catalog names its relay team, as one started on the relay does, so each computer it travels to publishes into its own mirror
      (src/team-store.mjs folderHere) whatever folder the shared project.json last recorded. */
   const pj = JSON.parse(fs.readFileSync(path.join(dir, "project.json"), "utf8"));
-  fs.writeFileSync(path.join(dir, "project.json"), JSON.stringify(Object.assign(pj, { relay: { rt, url: Relay.RELAY_URL, lead: lead.public } }), null, 1) + NL);
+  fs.writeFileSync(path.join(dir, "project.json"), JSON.stringify(onTeamRecord(pj, teamId, { folder: mirror, relay: { rt, url: Relay.RELAY_URL, lead: lead.public } }), null, 1) + NL);
   const desk = Object.assign(keyPair(true), { box: boxPair() });
   let team = withDesk((await heldTeam(mirror, { key: keyAt })).team, { id: desk.keyId, key: desk.pub, box: desk.box.pub });
   team.roster.find((e) => e.desk.id === desk.keyId).wrap = Engine.hpkeRules().wrapTeamKey(teamKey, desk.box.pub, teamId, 1, desk.keyId);
@@ -1327,8 +1328,9 @@ async function computers() {
     const bCat = catalogsIn(bRoot)[catId] || "";
     const aEds = editionsOf(A.dir), bEds = bCat ? editionsOf(bCat) : [];
     const sameEdition = aEds.length === 1 && bEds.length === 1 && bEds[0] === aEds[0] && JSON.stringify(editionFiles(bCat, bEds[0])) === JSON.stringify(editionFiles(A.dir, aEds[0]));
-    const travelling = (d) => { const p = projectOf(d); if (p) for (const k of Travel.LOCAL_FIELDS) delete p[k]; return p; };
-    const ownKept = !!bCat && (projectOf(bCat) || {}).folder === null && !("place" in (projectOf(bCat) || {})) && !!(projectOf(A.dir) || {}).folder;
+    const travelling = (d) => Travel.travellingOf(projectOf(d));
+    const rowAt = (d) => ((projectOf(d) || {}).teams || [])[0] || {};
+    const ownKept = !!bCat && (projectOf(bCat) || {}).folder === null && !("place" in (projectOf(bCat) || {})) && rowAt(bCat).team === A.teamId && !("folder" in rowAt(bCat)) && !("sent" in rowAt(bCat)) && !!rowAt(A.dir).folder;
     check(bGot && !!bCat && JSON.stringify(travelling(bCat)) === JSON.stringify(travelling(A.dir)) && ownKept && draftOf(bCat) === draftOf(A.dir) && sameEdition,
       "lc1 B, its catalogs folder empty, has A's catalog after its look: project.json, the draft as A last saved it and A's latest edition, byte for byte: "
       + short({ got: bGot, folder: bCat && path.basename(bCat), editions: [aEds, bEds], project: JSON.stringify(projectOf(bCat)) === JSON.stringify(projectOf(A.dir)), same: sameEdition }));
@@ -1344,8 +1346,7 @@ async function computers() {
     const bMirror = K.relayMirror(B.teamsFile, (K.keptTeam(B.teamsFile, A.teamId).relay || {}).rt || A.rt);
     const teamThere = await until(async () => { await B.shell.fire("focus"); try { return !!(await heldTeam(bMirror, { key: B.keyAt })).team; } catch { return false; } }, 20000);
     const bDir = bCat;
-    Studio.setPublishFolder(bDir, bMirror);
-    const pubB = await Studio.publishProject(bDir, { notes: "Edition two, from B.", leadKey: B.keyAt, teamKeys: K.teamKeysOf(B.teamsFile, B.vault), key: B.keyAt,
+    const pubB = await Studio.publishProject(bDir, { notes: "Edition two, from B.", teamsFile: B.teamsFile, leadKey: B.keyAt, teamKeys: K.teamKeysOf(B.teamsFile, B.vault), key: B.keyAt,
       passphrase: labSecret(B.keyAt), ...(await licensedOpts()) }).catch((e) => ({ error: String(e && e.message) }));
     /* The desk holds the team key as its wrap gave it (the wrap's own path is tests/relay-studio.mjs's) and a seat certificate on A's
        licence, as a real desk on the team receives from the service: what is judged here is that the leader's edition from B is taken,
@@ -2846,7 +2847,7 @@ async function keysSpared() {
     const pub = await Studio.publishProject(A.dir, { notes: "Edition two.", leadKey: A.keyAt, teamKeys: K.teamKeysOf(A.teamsFile, A.vault), key: A.keyAt, passphrase: labSecret(A.keyAt), ...(await licensedOpts()) }).catch((e) => ({ error: String(e && e.message) }));
     const up = await until(async () => { hourPassed(); await A.shell.mod.relaySync(); return (await relayOwed(A.teamsFile, keyPub(A))) === 0; }, 15000);
     const after = ((await A.shell.ask("studio:licence")) || {}).replacing;
-    check(!said2.error && done2 && third !== next && third !== was && ends.every(Boolean) && !!held && held.catalogs.length === 1 && pj.sealedTeam === A.teamId && held.roster.some((e) => e.desk.id === A.desk.keyId) && !pub.error && up
+    check(!said2.error && done2 && third !== next && third !== was && ends.every(Boolean) && !!held && held.catalogs.length === 1 && (pj.teams || []).map((r) => r.team).join() === A.teamId && held.roster.some((e) => e.desk.id === A.desk.keyId) && !pub.error && up
       && !A.shell.mod.formersNow().length && after && !after.kept.length,
       "le53 once that licence has ended, a second press makes a further key and the team comes over as it is, its people and its catalog, which is published from here; no former key is left: "
       + short({ said: said2.error || "", done2, ends, catalogs: held && held.catalogs.length, pub: pub.error || "", up, formers: A.shell.mod.formersNow().length, after, log: A.shell.said.slice(-5) }));

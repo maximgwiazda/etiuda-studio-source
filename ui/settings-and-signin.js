@@ -12,7 +12,7 @@ let doorButtonsWere = false;
 (window.STUDIO_SCREENS = window.STUDIO_SCREENS || {}).settings = function (core) {
   const {
     $, ACTS, API, I, PREF_DEFAULTS, S, T, TOUR, aiHost, announce, applyAnimations, applyDensity, applyTheme, chordSaid, coverCancel, edDropUnsaved, edsClear,
-    doorDown, edUnsavedAll, errOf, errText, esc, heldLinked, landOn, licenceSaid, loadProjects, localDay, markHtml, monoSaid, monoVars, newerNote,
+    doorDown, edUnsavedAll, errOf, errText, esc, heldBase, landOn, licenceSaid, loadProjects, localDay, markHtml, monoSaid, monoVars, newerNote,
     newerOut, newerStands, onScreen, paint, paintAcctPop, paintCover, paintMain, paintNewPage, paintOverview, proxyAskHang,
     saidOn, saidOnIn, saidText, samePath, sayOnly, screenOpen, searchFold, seg, signOutGo, sizeAsk, switchAsk, teamDefaultName, teamName, teamOwnName, tell, tourState, updateOffer,
     updateSeeHtml
@@ -304,11 +304,11 @@ let doorButtonsWere = false;
       const title = c.title || c.name || c.catalog || "";
       const rev = c.rev != null ? c.rev : "";
       const text = T("{TITLE}, rev {R}", { TITLE: title, R: String(rev) });
-      const held = heldLinked(c.catalog, f.team);
+      const held = heldBase(c.catalog, f.team);
       const act = held
         ? '<button class="btn sm" data-act="open" data-dir="' + esc(held.dir) + '">' + esc(held.name || held.dir) + "</button>"
         : '<button class="btn sm" data-act="follow-base-take" data-catalog="' + esc(c.catalog || "") + '">'
-          + I("add") + esc(T("Make a linked copy")) + "</button>";
+          + I("add") + esc(T("placeholder: Take as a base")) + "</button>";
       return '<div class="sx-cat-row"><span>' + esc(text) + "</span> " + act + "</div>";
     }).join("");
     const sub = '<div class="sx-sub-body">'

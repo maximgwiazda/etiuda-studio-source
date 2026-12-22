@@ -38,8 +38,7 @@
  *      team; the old sentence is gone in both languages, tests/team-on-its-own.mjs tib3 holds the press), and a lead can end an empty team, freeing its slot.
  *      A team with a teammate or a catalog draws no End. An empty team's End leaves the key backup holding the team's key.
  *  974e1  an empty sealed team on the relay draws End, and its read counts no invitation.
- *  974m8  a lead holding a linked copy is shown it, and a catalog with no copy still offers to make one
- *  mv1  the move cover chooses the team only where there is more than one other, says the move in one line naming the team
+ *  974m8  a lead holding a catalog taken as a base is shown it, and one not taken still offers to be
  *      chosen, and draws Confirm as its solid press, as the exports' question does
  */
 import "./reg-stand-on.mjs";
@@ -1251,6 +1250,7 @@ async function main(argv) {
     }
   });
 
+  let away = null;
   await leg("962s5x a team of two catalogs: each teammate's catalog is named and judged by its own project, and project stays beside projects", async () => {
     if (!Reader || !Reader.readAllTeams) return false;
     const teamAt = path.join(share1, "etiuda-team.json"), useAt = path.join(share1, "desks", foreignDesk.id, "in-use.ec");
@@ -1272,6 +1272,9 @@ async function main(argv) {
       const res = await Reader.readAllTeams({ userData: ud, teamsFile: teamsJsonPath, projectsRoot, keyFile: leadKeyPath, teamKeys: teamKeysMap });
       const t1 = res.teams.find((t) => t.id === team1Id);
       const ch = t1 && t1.teammates.find((m) => m.id === foreignDesk.id);
+      fs.renameSync(path.join(proj2Dir, "project.json"), path.join(proj2Dir, "aside.json"));
+      const res2 = await Reader.readAllTeams({ userData: ud, teamsFile: teamsJsonPath, projectsRoot, keyFile: leadKeyPath, teamKeys: teamKeysMap });
+      away = ((res2.teams.find((t) => t.id === team1Id) || { teammates: [] }).teammates.find((m) => m.id === foreignDesk.id) || {}).catalog || null;
       const al = t1 && t1.teammates.find((m) => m.id === alice.id);
       const named = !!ch && !!ch.catalog && ch.catalog.title === "Second Light" && ch.catalog.rev === 3 && ch.catalog.foreign === false
         && ch.catalog.current === true;
@@ -1286,6 +1289,10 @@ async function main(argv) {
       fs.writeFileSync(teamsJsonPath, tjWas);
       fs.rmSync(proj2Dir, { recursive: true, force: true });
     }
+  });
+  await leg("962s5y a revision of the team's catalog that is not among this Studio's catalogs is neither the newest nor behind it", async () => {
+    if (!(away && away.rev === 3 && away.foreign === false && away.current === false && away.behind === false)) process.stderr.write("962s5y " + JSON.stringify(away) + "\n");
+    return !!away && away.rev === 3 && away.foreign === false && away.current === false && away.behind === false;
   });
 
   /* BOARD 962 STAGE 5, T5: what the cover's third choice and the Teams screen's "Add a catalog to this team" list from. */
@@ -1449,7 +1456,7 @@ async function main(argv) {
     const joinEnOk = joinEn.includes("Led by Ada") && joinEn.includes("Etiuda's servers")
       && joinEn.includes(tableSaid("Waiting for the team leader to accept this Studio").en)
       && (joinEn.includes("Harbour lamps, rev 2") || joinEn.includes("Harbour lamps, rev\u00a02"))
-      && joinEn.includes("Make a linked copy")
+      && joinEn.includes("Take as a base")
       && joinEn.includes("Leave the team");
 
     Pl.page.S.cover = null;
@@ -1462,7 +1469,7 @@ async function main(argv) {
     const joinPlOk = joinPl.includes("Prowadzi: Ada") && joinPl.includes("serwery Etiudy")
       && joinPl.includes("Oczekiwanie na przyjęcie przez lidera zespołu")
       && (joinPl.includes("Harbour lamps, wer. 2") || joinPl.includes("Harbour lamps, wer.\u00a02"))
-      && joinPl.includes("Utwórz połączoną kopię") && joinPl.includes("Opuść zespół");
+      && joinPl.includes(tableSaid("placeholder: Take as a base").pl) && joinPl.includes("Opuść zespół");
 
     // 17.4 Not reached and removed states
     P.page.S.follow.state = "not-reached";
@@ -1491,36 +1498,7 @@ async function main(argv) {
     const lcovPl = unesc(Pl.node("#dlg").innerHTML).includes(tableSaid("Leave the team?").pl)
       && unesc(Pl.node("#dlg").innerHTML).includes(tableSaid("Confirm").pl);
 
-    // 17.6 Catalog details linked to followed team out of reach
-    const Pdet = loadPage({ api: { teams: () => Promise.resolve({ teams: [] }), projects: () => Promise.resolve({ root: "C:\\Projects", projects: [] }) } });
-    Pdet.page.S.screen = "project";
-    Pdet.page.S.section = "settings";
-    Pdet.page.S.open = {
-      dir: "C:\\Projects\\Copy",
-      project: { name: "Copy", rev: 0, tags: [] },
-      langs: { rows: [] },
-      editions: [],
-      linked: { from: "cat-orig", team: "t-central", found: false, name: "Original" }
-    };
-    Pdet.page.paintMain();
-    const detEn = unesc(Pdet.node("#main").innerHTML).includes("the team that holds the original is out of reach from here, so nothing was brought")
-      && unesc(Pdet.node("#main").innerHTML).includes("Bring up to the original");
-
-    const PdetPl = loadPage({ uiLang: "pl", api: { teams: () => Promise.resolve({ teams: [] }), projects: () => Promise.resolve({ root: "C:\\Projects", projects: [] }) } });
-    PdetPl.page.S.screen = "project";
-    PdetPl.page.S.section = "settings";
-    PdetPl.page.S.open = {
-      dir: "C:\\Projects\\Copy",
-      project: { name: "Copy", rev: 0, tags: [] },
-      langs: { rows: [] },
-      editions: [],
-      linked: { from: "cat-orig", team: "t-central", found: false, name: "Original" }
-    };
-    PdetPl.page.paintMain();
-    const detPl = unesc(PdetPl.node("#main").innerHTML).includes("zespół, w którym jest oryginał, jest stąd nieosiągalny, więc nic nie zostało pobrane")
-      && unesc(PdetPl.node("#main").innerHTML).includes("Pobierz zmiany z oryginału");
-
-    return hasRowEn && hasRowPl && covEnOk && covPlOk && joinEnOk && joinPlOk && nrEn && nrPl && remEn && remPl && lcovEn && lcovPl && detEn && detPl;
+    return hasRowEn && hasRowPl && covEnOk && covPlOk && joinEnOk && joinPlOk && nrEn && nrPl && remEn && remPl && lcovEn && lcovPl;
   });
 
   // --- Claim 18: studio:base-take end to end ---
@@ -1614,9 +1592,8 @@ async function main(argv) {
   await leg("962s6u3 on the Team page: each listed catalog of a sealed team a link to the Library and no catalog press; the orphan shown by its title or id with its one press;"
     + " an empty team; the move cover's heading and its one line of what the move does, with no counts and no Review first; a refusal shows its sentence; the two toasts; in both languages", async () => {
     const TID1 = "t-00000000000000a1", TID2 = "t-00000000000000a2", TID_EMPTY = "t-00000000000000a3", PID = "t-00000000000000b2";
-    const left = [], moved = [];
+    const left = [];
     let leaveResult = { error: null, team: { id: TID1 }, removed: 1, relay: false };
-    let moveResult = { error: null, team: { id: TID2 }, carried: true, relay: false };
 
     const two = {
       id: TID1, connection: "relay", folder: "", relay: { rt: "0123456789abcdef0123456789abcdef", url: "https://etiuda.dev" }, sealed: true, led: true, leadPrint: "aaaa111122223333",
@@ -1686,10 +1663,6 @@ async function main(argv) {
         teamLeave: (dir, teamId, catalog) => {
           left.push([dir, teamId, catalog]);
           return Promise.resolve(leaveResult);
-        },
-        teamMoveCatalog: (dir, toTeam) => {
-          moved.push([dir, toTeam]);
-          return Promise.resolve(moveResult);
         }
       }
     });
@@ -1712,7 +1685,7 @@ async function main(argv) {
        the Team page; the page links each listed catalog to the Library, and the presses stand on the catalog's own Settings page (the move cover
        read below is the same act from there). */
     const bothPresses = /data-act="tp-lib" data-dir="C:\\Second"/.test(rowTwoEn) && /data-act="tp-lib" data-dir="C:\\Harbour"/.test(rowTwoEn)
-      && !/data-act="team-catalog-leave"[^>]*data-dir="C:\\Second"/.test(rowTwoEn) && !/data-act="team-catalog-move"/.test(rowTwoEn);
+      && !/data-act="team-catalog-leave"[^>]*data-dir="C:\\Second"/.test(rowTwoEn);
 
     const orphanTitle = /Orphan Book, not among this Studio(&#39;|')s catalogs/.test(rowTwoEn)
       && /data-act="team-catalog-leave"[^>]*data-team="t-00000000000000a1"[^>]*data-cat="c-orphan-title"/.test(rowTwoEn);
@@ -1721,7 +1694,7 @@ async function main(argv) {
       && /data-act="team-catalog-leave"[^>]*data-team="t-00000000000000a1"[^>]*data-cat="c-orphan-notitle"/.test(rowTwoEn);
 
     const emptyTeamSaid = /data-act="tp-lib" data-dir=""/.test(rowEmptyEn) && /Choose one under Catalogs/.test(rowEmptyEn); /* MOVED: was "This team holds no catalog." */
-    const plainOffersNone = !/team-catalog-leave/.test(rowPlainEn) && !/team-catalog-move/.test(rowPlainEn);
+    const plainOffersNone = !/team-catalog-leave/.test(rowPlainEn);
 
     // Press Take off on orphan through the cover
     await P.page.ACTS["team-catalog-leave"]({
@@ -1731,40 +1704,6 @@ async function main(argv) {
     const leftOrphan = left.length === 1 && left[0][0] === "" && left[0][1] === TID1 && left[0][2] === "c-orphan-title";
     const toastLeave = (P.node("#said") && P.node("#said").textContent.indexOf("The catalog is off the team, and it publishes nowhere until it is given a team.") >= 0)
       || /The catalog is off the team, and it publishes nowhere until it is given a team\./.test(P.node("#main").innerHTML);
-
-    // Open Move cover for Second Light
-    await P.page.ACTS["team-catalog-move"]({
-      getAttribute: (k) => (k === "data-dir" ? "C:\\Second" : k === "data-team" ? TID1 : k === "data-cat" ? "c-second" : null)
-    });
-    const dlgEn = P.node("#dlg").innerHTML;
-    /* the question and the one line of what the move does, read from the table with this fixture's names; the three counts and the
-       side-trip to Review are gone */
-    const nb = (h) => h.replace(/\u00a0/g, " ");
-    const moveAsk = tableSaid("Move {CATALOG} to another team?", { CATALOG: "Second Light" });
-    const outcome = tableSaid("Team members on {TO} receive the catalog.", { TO: "Other Catalog", FROM: "Harbourlight Insurance, Second Light" });
-    const coverHeading = nb(dlgEn).includes(moveAsk.en);
-    const outcomeLine = nb(dlgEn).includes(outcome.en) && (dlgEn.match(/<p class="lede"/g) || []).length === 1;
-    const noCounts = !/move-review-first|Review first|using this catalog|who will receive|waiting in Review, withdrawn/.test(dlgEn)
-      && !P.page.ACTS["move-review-first"];
-
-    // Reopen move cover and test refusal then success
-    P.page.S.screen = "projects"; P.page.S.home = "team"; P.page.S.teamTab = 0;
-    await P.page.ACTS["team-catalog-move"]({
-      getAttribute: (k) => (k === "data-dir" ? "C:\\Second" : k === "data-team" ? TID1 : k === "data-cat" ? "c-second" : null)
-    });
-    const REFUSAL_MSG = "This catalog is on that team already, so it was not moved. Nothing was changed.";
-    moveResult = { error: REFUSAL_MSG };
-    await P.page.ACTS["do-team-move-catalog"]();
-    const dlgRefused = P.node("#dlg").innerHTML;
-    const refusalShown = P.page.S.cover === "team-move" && dlgRefused.indexOf(REFUSAL_MSG) >= 0;
-
-    // Successful move
-    moveResult = { error: null, team: { id: TID2 }, carried: true, relay: true };
-    await P.page.ACTS["do-team-move-catalog"]();
-    const movedOk = moved.length >= 1 && moved[moved.length - 1][0] === "C:\\Second" && moved[moved.length - 1][1] === TID2
-      && P.page.S.cover === null;
-    const toastMove = (P.node("#said") && P.node("#said").textContent.indexOf("The catalog is on Other Catalog now.") >= 0)
-      || /The catalog is on Other Catalog now\./.test(P.node("#main").innerHTML);
 
     // 2. Polish
     const P_PL = makePage("pl");
@@ -1779,72 +1718,16 @@ async function main(argv) {
     const rowEmptyPl = P_PL.node("#main").innerHTML;
     P_PL.page.S.teamTab = 0; P_PL.page.paintTeams();
 
-    const pressesPl = /data-act="tp-lib" data-dir="C:\\Second"/.test(rowTwoPl) && !/Przenieś do innego zespołu…/.test(rowTwoPl); /* MOVED: was the two presses' Polish */
+    const pressesPl = /data-act="tp-lib" data-dir="C:\\Second"/.test(rowTwoPl); /* MOVED: was the two presses' Polish */
     const orphanTitlePl = /Orphan Book, poza katalogami tego Studia/.test(rowTwoPl);
     const orphanNoTitlePl = /katalog c-orphan-notitle, poza katalogami tego Studia/.test(rowTwoPl);
     const emptyTeamPl = /Wybierz w.części Katalogi/.test(rowEmptyPl); /* MOVED: was "Ten zespół nie ma żadnego katalogu." */
 
-    await P_PL.page.ACTS["team-catalog-move"]({
-      getAttribute: (k) => (k === "data-dir" ? "C:\\Second" : k === "data-team" ? TID1 : k === "data-cat" ? "c-second" : null)
-    });
-    const dlgPl = P_PL.node("#dlg").innerHTML;
-    const coverHeadingPl = nb(dlgPl).includes(moveAsk.pl);
-    const outcomePl = nb(dlgPl).includes(outcome.pl) && !/Najpierw przejrzyj/.test(dlgPl);
-    const moveBtnPl = dlgPl.includes(tableSaid("Confirm").pl);
-
     const f = {
       bothPresses, orphanTitle, orphanNoTitle, emptyTeamSaid, plainOffersNone, leftOrphan, toastLeave,
-      coverHeading, outcomeLine, noCounts, refusalShown, movedOk, toastMove,
-      pressesPl, orphanTitlePl, orphanNoTitlePl, emptyTeamPl, coverHeadingPl, outcomePl, moveBtnPl
+      pressesPl, orphanTitlePl, orphanNoTitlePl, emptyTeamPl
     };
     if (!Object.keys(f).every((k) => f[k])) process.stderr.write("962s6u3 " + JSON.stringify(f) + "\n");
-    return Object.keys(f).every((k) => f[k]);
-  });
-
-  await leg("mv1 the move cover chooses the team only where there is more than one other, says the move in one line naming the team chosen,"
-    + " and draws Confirm as its solid press and Cancel plain, as the exports' question does; the choice moves to the team pressed", async () => {
-    const team = (id, name) => ({ id, connection: "relay", folder: "", relay: { rt: "0123456789abcdef0123456789abcdef", url: "https://etiuda.dev" },
-      sealed: true, led: true, leadPrint: "aaaa111122223333", catalogs: [], name, project: null, projects: [], teammates: [], count: 0 });
-    const A = team("t-00000000000000c1", "Harbour desks"), B = team("t-00000000000000c2", "Night shift"), C = team("t-00000000000000c3", "Day shift");
-    const moved = [];
-    const open = (teams, lang) => {
-      const box = loadPage({ uiLang: lang || "en", api: { teamMoveCatalog: (dir, to) => { moved.push([dir, to]); return Promise.resolve({ error: null, team: { id: to } }); } } });
-      if (lang === "pl") box.sandbox.STUDIO_T.force("pl");
-      Object.assign(box.page.S, { screen: "projects", home: "team", teams, projects: [], teamTab: 0, host: { tour: { offered: true } } });
-      return box;
-    };
-    const press = (box) => box.page.ACTS["team-catalog-move"]({ getAttribute: (k) => (k === "data-dir" ? "C:\\Harbour" : k === "data-team" ? A.id : k === "data-cat" ? "c-harbour" : null) });
-    const buttons = (h) => Array.from(h.matchAll(/<button class="([^"]*)" data-act="([^"]+)"/g), (m) => m[2] + (/\bsolid\b/.test(m[1]) ? ":solid" : ""));
-    const line = (to) => tableSaid("Team members on {TO} receive the catalog.", { TO: to, FROM: "Harbour desks" });
-    const nb = (h) => h.replace(/\u00a0/g, " ").replace(/&#39;/g, "'");
-
-    /* one other team: no choice, the line names it */
-    const one = open([A, B]);
-    await press(one);
-    const h1 = one.node("#dlg").innerHTML;
-    const oneOk = !/data-move-team|team-move-pick/.test(h1) && nb(h1).includes(line("Night shift").en)
-      && buttons(h1).join(",") === "cover-close,do-team-move-catalog:solid";
-
-    /* two other teams: the choice, the first chosen; a press on the second moves the choice and the line */
-    const two = open([A, B, C]);
-    await press(two);
-    const h2 = two.node("#dlg").innerHTML;
-    const offered = /data-move-team/.test(h2) && /data-act="team-move-pick" data-v="t-00000000000000c2"/.test(h2)
-      && /data-act="team-move-pick" data-v="t-00000000000000c3"/.test(h2) && !/data-v="t-00000000000000c1"/.test(h2)
-      && nb(h2).includes(line("Night shift").en) && buttons(h2).join(",") === "cover-close,do-team-move-catalog:solid";
-    two.page.ACTS["team-move-pick"]({ getAttribute: (k) => (k === "data-v" ? C.id : null) });
-    const h3 = two.node("#dlg").innerHTML;
-    const picked = nb(h3).includes(line("Day shift").en) && two.page.S.teamMove.targetId === C.id;
-    await two.page.ACTS["do-team-move-catalog"]();
-    const sent = moved.length === 1 && moved[0][0] === "C:\\Harbour" && moved[0][1] === C.id && two.page.S.cover === null;
-
-    /* in Polish, the line is the table's */
-    const pl = open([A, B], "pl");
-    await press(pl);
-    const plOk = nb(pl.node("#dlg").innerHTML).includes(line("Night shift").pl);
-
-    const f = { oneOk, offered, picked, sent, plOk };
-    if (!Object.keys(f).every((k) => f[k])) process.stderr.write("mv1 " + JSON.stringify(f) + " " + JSON.stringify([buttons(h1), buttons(h2)]) + "\n");
     return Object.keys(f).every((k) => f[k]);
   });
 
@@ -1907,7 +1790,7 @@ async function main(argv) {
     /* the question and its two lines, read from the table with this fixture's names; Confirm answers it */
     const TEAM1 = "Harbourlight Insurance, Second Light";
     const offAsk = (title) => tableSaid("Remove {TITLE} from {TEAM}?", { TITLE: title, TEAM: TEAM1 });
-    const offLine1 = tableSaid("Its revisions are withdrawn from the team"), offLine2 = tableSaid("Adding it to {TEAM} again", { TEAM: TEAM1 });
+    const offLine1 = tableSaid("It leaves the Library on every team member's desk"), offLine2 = tableSaid("Adding it to the team again restores it.");
     const headingEn = dlgEn.includes(offAsk("Second Light").en);
     const line1En = dlgEn.includes(offLine1.en);
     const line2En = dlgEn.includes(offLine2.en);
@@ -2206,11 +2089,10 @@ async function main(argv) {
     return Object.keys(f).every((k) => f[k]);
   });
 
-  /* BOARD 974, MATURITY 8. The copy already held is what the screen shows; the make button stays where none is held. */
-  await leg("974m8 a lead holding a linked copy is shown it", async () => {
+  /* BOARD 974, MATURITY 8. The catalog already taken is what the screen shows; the take button stays where none is held. */
+  await leg("974m8 a lead holding a catalog taken as a base is shown it", async () => {
     const team = "t-1122334455667788";
-    const copyLib = { dir: "C:\\Projects\\Varnel copy", name: "Varnel (linked copy)", linked: { from: "c-varnel", team: null } };
-    const copyBase = { dir: "C:\\Projects\\Lamps copy", name: "Lamps base", linked: { from: "c-lamps", team } };
+    const copyBase = { dir: "C:\\Projects\\Lamps copy", name: "Lamps base", base: { from: "c-lamps", team, rev: 1 } };
     const api = {
       teams: () => Promise.resolve({ teams: [] }),
       projects: () => Promise.resolve({ root: "C:\\Projects", projects: [] }),
@@ -2223,16 +2105,10 @@ async function main(argv) {
         { catalog: "c-other", title: "Other lamps", rev: 1 }
       ]
     };
-    const openOrig = {
-      dir: "C:\\Projects\\Varnel", name: "Varnel", id: "c-varnel",
-      project: { id: "c-varnel", name: "Varnel", rev: 1, tags: [], folder: null },
-      langs: { rows: [], commentLang: "en", of: { cards: 0, intents: 0 }, reads: "en" },
-      editions: []
-    };
     const paintFollow = (lang) => {
       const P = loadPage({ uiLang: lang, api });
       if (lang === "pl") P.sandbox.STUDIO_T.force("pl");
-      Object.assign(P.page.S, { screen: "settings", sx: { sec: "teams", q: "" }, projects: [copyLib, copyBase], follow });
+      Object.assign(P.page.S, { screen: "settings", sx: { sec: "teams", q: "" }, projects: [copyBase], follow });
       P.node("#main").innerHTML = P.page.settingsPageHtml();
       return P.node("#main").innerHTML;
     };
@@ -2245,23 +2121,9 @@ async function main(argv) {
     const still = other.indexOf('data-act="follow-base-take"') >= 0 && other.indexOf('data-catalog="c-other"') >= 0;
     const pl = paintFollow("pl");
     const lampsPl = sliceAt(pl, "Harbour lamps", "Other lamps");
-    const shownPl = lampsPl.indexOf('data-act="open"') >= 0 && lampsPl.indexOf("Utwórz połączoną kopię") < 0
-      && pl.indexOf("Other lamps") >= 0 && pl.slice(pl.indexOf("Other lamps")).indexOf("Utwórz połączoną kopię") >= 0;
-    const paintOrig = (lang) => {
-      const P = loadPage({ uiLang: lang, api });
-      if (lang === "pl") P.sandbox.STUDIO_T.force("pl");
-      Object.assign(P.page.S, { screen: "project", section: "settings", projects: [copyLib, copyBase], open: openOrig });
-      P.page.paintMain();
-      return P.node("#main").innerHTML;
-    };
-    const det = paintOrig("en");
-    const lib = det.indexOf("Varnel (linked copy)") >= 0 && det.indexOf('data-act="open"') >= 0
-      && det.indexOf("C:\\Projects\\Varnel copy") >= 0 && det.indexOf('data-act="link-copy"') < 0
-      && det.indexOf("Linked copy") >= 0;
-    const detPl = paintOrig("pl");
-    const libPl = detPl.indexOf("Varnel (linked copy)") >= 0 && detPl.indexOf("Połączona kopia") >= 0
-      && detPl.indexOf("Utwórz połączoną kopię") < 0 && detPl.indexOf('data-act="link-copy"') < 0;
-    const f = { shown, still, shownPl, lib, libPl };
+    const shownPl = lampsPl.indexOf('data-act="open"') >= 0 && lampsPl.indexOf("follow-base-take") < 0
+      && pl.indexOf("Other lamps") >= 0 && pl.slice(pl.indexOf("Other lamps")).indexOf("follow-base-take") >= 0;
+    const f = { shown, still, shownPl };
     if (!Object.keys(f).every((k) => f[k])) process.stderr.write("974m8 " + JSON.stringify(f) + "\n");
     return Object.keys(f).every((k) => f[k]);
   });
@@ -2317,10 +2179,8 @@ async function main(argv) {
   /* THE DECIDING LINES OF 974s5 AND mv1, each proved in a scratch copy of the tree: with the line lifted, its leg is red and the
      checkout is unchanged. Not run with ETIUDA_PLANTS=off or for one leg. */
   const FH_PLANTS = [
+    ["tr-unknown", "src/team-reader.mjs", "962s5y", "  return { current: !known || rev >= newest, behind: known && rev < newest };"],
     ["stats-team-reader", "src/team-reader.mjs", "974s5", "              if (sdoc && sdoc.kind === \"etiuda-stats-sealed\") {"],
-    /* the move cover: its team choice offered with one other team, and its Cancel drawn solid in Confirm's place */
-    ["move-pick-one", "ui/team-page.js", "mv1", "    const teamPicker = otherTeams.length > 0"],
-    ["move-solid", "ui/team-page.js", "mv1", "      + '<button class=\"btn\" data-act=\"do-team-move-catalog\">' + esc(T(\"Confirm\")) + \"</button></div>\";"],
   ];
   if (process.env.ETIUDA_PLANTS !== "off" && !ONLY) {
     await leg("fhP the deciding lines of 974s5 and mv1 each turn their leg red in a scratch copy, and the checkout is unchanged", async () => {

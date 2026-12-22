@@ -119,7 +119,7 @@
  *        window over the real thread verbs, keeps the team and its key, keeps the mirror through keepRelay with the built-in
  *        address, has the signed team file written there with the relay as its channel, points the project's publish place at
  *        the mirror, and answers with no path, address or relay team id
- *   rs926b a project that has a team is not given another by a second press; a throw part way leaves nothing behind (no team, key
+ *   rs926b a second press makes a second team and the catalog is on both; a throw part way leaves nothing behind (no team, key
  *        or mirror, the project's place as it was)
  *   rs926c a desk of the team the handler made reads its team file and an edition the project published into its own place,
  *        through the lab relay, whose space the runner makes as for any kept relay team
@@ -320,7 +320,7 @@ import { dropPlantsTree } from "./plants-tree.mjs";
 import { processStart as lockProcessStart } from "../tools/machine-lock.mjs";
 import { seatEnv, keyConfirmed } from "./seated.mjs";
 import { licensedOpts } from "./licensed.mjs";
-import { publishAt } from "./plain-publish.mjs";
+import { publishAt, onTeamRecord, oneTeam } from "./plain-publish.mjs";
 import { pageLine, markHolder } from "./plant-copy.mjs";
 import { cacheMark, dropSince, dropEntry } from "./cache-drop.mjs";
 import { ON_RELAY, EMPTY_RING, relayTeamAt } from "./relay-team.mjs";
@@ -3757,7 +3757,7 @@ async function leadAtRest(lab, name, noKey, o) {
   const proj = (await S.newProject(path.join(lab, "projects"), name, [{ code: "en", name: "English" }])).dir;
   const shelf = (await S.addTag(proj, "shelf", { en: "Openers" })).tag.id;
   await S.addCard(proj, shelf, "Warm opening", "Good day, and welcome to Lantern Quay.");
-  const projectJson = () => JSON.parse(fs.readFileSync(path.join(proj, "project.json"), "utf8"));
+  const projectJson = () => oneTeam(JSON.parse(fs.readFileSync(path.join(proj, "project.json"), "utf8")));
   return { S, ud, keyAt, made, grant, proj, teamsFile: K.teamsFile(ud), vault: shellVault(), projectJson,
     env: Object.assign({ STUDIO_PROJECTS: path.join(lab, "projects"), STUDIO_SIGNING_KEY: keyAt, STUDIO_RELAY_ROOT: GRANT_ROOT_PUB },
       x.passphraseFile ? { STUDIO_KEY_PASSPHRASE: PASS } : {}),
@@ -3820,7 +3820,7 @@ LEGS.rs926a = async () => {
     + (leaks.length ? "; the reply leaks " + JSON.stringify(leaks) : "") + (reply && reply.error ? "; error " + JSON.stringify(reply.error) : ""));
 };
 
-/* The first-time rule and the undo. A project that has a team is not given another by a second press; a throw part way leaves
+/* A second team, and the undo. A second press makes another team and the catalog goes on both; a throw part way leaves
    nothing behind: not the team, not its key, not the mirror, and the project's place is as it was. */
 LEGS.rs926b = async () => {
   const lab = labDir("relay-rs926b"), R = await leadAtRest(lab, "Lantern Quay");
@@ -3831,11 +3831,10 @@ LEGS.rs926b = async () => {
     if (have) { first = await madeWithCatalog(shell, R.proj); await shellSettled(shell); second = await madeWithCatalog(shell, R.proj); }
   } finally { shell.done(); }
   const book = () => { try { return Object.keys(JSON.parse(fs.readFileSync(R.teamsFile, "utf8")).teams); } catch { return []; } };
-  /* MOVED 2026-11-26 with studio:team-relay. Was: the second press was refused in "This catalog has a team already, so no other was started." and one team was kept. Now the
-     second Make a team makes a second team on its own, and the catalog's join is refused in the choose's sentence, the catalog staying on the first. */
-  const twice = { first: !!first && first.error === null, refused: !!second && !!second.error && !!second.said
-    && second.said.frame === "This catalog has a team already, so it did not join another."
-    && R.projectJson().sealedTeam === (first && first.team && first.team.id),
+  /* The team of its own a second press makes takes the catalog too: a catalog goes on as many of its leader's teams as they choose. */
+  const rows = (JSON.parse(fs.readFileSync(path.join(R.proj, "project.json"), "utf8")).teams || []).map((r) => r.team);
+  const twice = { first: !!first && first.error === null, both: !!second && second.error === null
+    && rows.join() === [first && first.team && first.team.id, second.team && second.team.id].join() && rows[0] !== rows[1],
     one: K.relayTeams(R.teamsFile).length === 2 && book().length === 2 };
   /* A key that will not open: the thread throws before it writes, and the shell forgets the team it had kept. */
   const labW = labDir("relay-rs926b-key"), W = await leadAtRest(labW, "Quay Lamps", false, { passphraseFile: true });
@@ -3858,9 +3857,9 @@ LEGS.rs926b = async () => {
     await U.S.startRelayTeam(null, { key: U.keyAt, passphrase: labSecret(U.keyAt), teamId, rt, url: Relay.RELAY_URL, mirror, teamKeys: K.teamKeysOf(U.teamsFile, U.vault) });
   } catch (e) { threw = e; }
   const undone = { threw: !!threw && threw.older === true, mirror: !fs.existsSync(mirror), place: U.projectJson().folder === null };
-  check(have && twice.first && twice.refused && twice.one && Object.keys(none).every((k) => none[k]) && Object.keys(undone).every((k) => undone[k]),
-    "rs926b a project that has a team is not given another, and a throw part way leaves nothing behind: handler " + have + ", first press "
-    + twice.first + ", second refused in its frame " + twice.refused + ", one team kept " + twice.one + "; a key that will not open: " + JSON.stringify(none)
+  check(have && twice.first && twice.both && twice.one && Object.keys(none).every((k) => none[k]) && Object.keys(undone).every((k) => undone[k]),
+    "rs926b a catalog on a team takes another beside it, and a throw part way leaves nothing behind: handler " + have + ", first press "
+    + twice.first + ", the catalog on both " + twice.both + ", two teams kept " + twice.one + "; a key that will not open: " + JSON.stringify(none)
     + "; a write the signing refuses after the mirror is made: " + JSON.stringify(undone));
 };
 
@@ -9112,7 +9111,7 @@ LEGS.rnw1 = async () => {
   const recordOf = (dir, act) => { const at = path.join(dir, "project.json"), doc = JSON.parse(fs.readFileSync(at, "utf8")); act(doc); fs.writeFileSync(at, JSON.stringify(doc)); };
   const last5 = String(late.gone.edition);
   fs.renameSync(path.join(bare, "archive", last5), path.join(lab, "rev-5"));
-  recordOf(bare, (d) => { delete d.relay; delete d.sealedTeam; d.folder = path.join(lab, "elsewhere-place"); d.rev = 3; });
+  recordOf(bare, (d) => { delete d.teams; d.folder = path.join(lab, "elsewhere-place"); d.rev = 3; });
   const planBare = await S.publishPlan(bare, { userData: R.ud, leadKey: R.keyAt });
     fs.renameSync(path.join(fresh, "archive"), path.join(lab, "fresh-archive"));
   fs.renameSync(path.join(fresh, "elsewhere"), path.join(lab, "fresh-elsewhere"));
@@ -9205,7 +9204,7 @@ LEGS.rnw1 = async () => {
   const CT = nodeRequire("../src/catalog-travel.cjs"), older = Engine.editionRules().catalogEditionOlder;
   const landed = () => { const b = CT.bundleRead(CT.bundleOf(projB, { older }).text, JSON.parse(fs.readFileSync(path.join(projB, "project.json"), "utf8")).id);
     CT.landBundle(path.dirname(R.proj), R.proj, b, { write: (at, text) => fs.writeFileSync(at, text) }, null); return b.edition.name; };
-  const owedOf = () => JSON.parse(fs.readFileSync(path.join(R.proj, "project.json"), "utf8")).owed || [];
+  const owedOf = () => (JSON.parse(fs.readFileSync(path.join(R.proj, "project.json"), "utf8")).teams || []).flatMap((r) => r.owed || []);
   const shut = world.transport("rnw1-shut"), offA = async (act) => { shut.down = true; const sh = await loadStudioShell(R.ud, { relay: shut, env: R.env, thread: threadOf }); try { return await act(sh); } finally { sh.done(); } };
   const look = async (sh) => ({ plan: await sh.ask("studio:publish-plan", R.proj), arch: await sh.ask("studio:archive", R.proj), owed: owedOf() });
   const owedWas = owedOf(), theirs9 = landed(), in9 = await offA(async (sh) => {
@@ -9607,9 +9606,7 @@ LEGS.s932key = async () => {
     const pj = path.join(dir, "project.json");
     const project = JSON.parse(fs.readFileSync(pj, "utf8"));
     const folderBefore = project.folder;
-    project.sealedTeam = S.teamId;
-    project.relay = { rt: S.rt, url: Relay.RELAY_URL, lead: S.lead.public };
-    fs.writeFileSync(pj, JSON.stringify(project, null, 1) + "\n");
+    fs.writeFileSync(pj, JSON.stringify(onTeamRecord(project, S.teamId, { relay: { rt: S.rt, url: Relay.RELAY_URL, lead: S.lead.public } }), null, 1) + "\n");
     const taken = await storeTakeAt(ud, place, { relay: world.transport("s932-new"), verbs: ["storeOpen", "teamFacts", "teamKeyBack"],
       env: { STUDIO_PROJECTS: projects, STUDIO_RELAY_ROOT: GRANT_ROOT_PUB } });
     shell2 = taken.shell;
@@ -9622,7 +9619,7 @@ LEGS.s932key = async () => {
     ok.sealed = !!(held && held.sealed === true);
     ok.mirror = await until(() => fs.existsSync(mirror), 20000);
     const desks = await shell2.ask("studio:desks", dir);
-    const after = JSON.parse(fs.readFileSync(pj, "utf8"));
+    const after = oneTeam(JSON.parse(fs.readFileSync(pj, "utf8")));
     ok.project = after.folder === folderBefore;
     ok.desks = !!desks && !desks.error && path.resolve(String(desks.folder || "")) === path.resolve(mirror);
   } finally {
@@ -10871,9 +10868,8 @@ const PLANTS = [
   { leg: "g2s37", file: "src/relay.mjs", mark: "rr-retry-fetch", line: "    const dueFetch = asking || !lastFetched.has(fetchedKey);" },
   { leg: "g2s38", file: "src/relay.mjs", mark: "rr-hour-expired", line: "    const expired = false;" },
   { leg: "g2s39", file: "src/relay.mjs", mark: "rr-ask-none", line: "    if (expired) noneLeft(team);" },
-  { leg: "h2a", file: "shell/main.js", mark: "h2-folder", line: "    if (p.folder !== mirror) {" },
   { leg: "h2a", file: "src/team-store.mjs", mark: "h2-mirror", line: "  return stored;" },
-  { leg: "h2e", file: "src/studio.mjs", mark: "h2-publish", line: "  const folder = p.project.folder;" }, /* MOVED 2026-11-26: the fault was `opts.folder ? String(opts.folder) : p.project.folder` while publishProject took a named folder */
+  { leg: "h2e", file: "src/studio.mjs", mark: "h2-publish", line: "  const onTeams = teamsOf(p.project).length > 0, places = teamsOf(p.project).map((r) => ({ team: r.team, folder: r.folder }));" },
   /* RE-ANCHORED (B1b): h2-licence stood on the licence half of keepWords's choice, `      ? T("This Studio holds no licence yet, ...")`;
      the choice went with the row If this computer is lost, and the mark is on `    const keepWords = T("This Studio holds no licence yet, ...");`,
      the licence line shown above the page's groups for any relay team that needs a licence. The plant puts the older sentence back. */

@@ -120,7 +120,7 @@ async function boot(browser, root, dir, how) {
   const page = await browser.newPage();
   await page.setViewport({ width: 1366, height: 900 });
   await page.exposeFunction("__real", async (name, args) => {
-    if (name === "open") return wire(S.openProject(args[0]).then((o) => { if (team) o.project.sealedTeam = "t-0123456789abcdef"; return o; }));
+    if (name === "open") return wire(S.openProject(args[0]).then((o) => { if (team) o.project.teams = [{ team: "t-0123456789abcdef" }]; return o; }));
     if (name === "projects") return wire(S.listProjects(root));
     return wire(S[name](...args));
   });

@@ -499,17 +499,17 @@ await leg("tn14", async () => {
   const pl = await homeTeam([teamRow("")], { uiLang: "pl", lic: ACCOUNT }), T = pl.P.T, name = pl.P.__get("teamName");
   const drawn = name(teamRow(""));
   out.drawn = drawn === "Zespół: Stanislaw Nowak";
-  out.goes = T("Moving to {TEAM}", { TEAM: drawn }) === "W trakcie przenoszenia do zespołu „Stanislaw Nowak”";
+  out.goes = T("Part way off {TEAM}", { TEAM: drawn }) === "W trakcie odłączania od zespołu „Stanislaw Nowak”";
   out.end = T("End {TEAM}?", { TEAM: drawn }) === "Rozwiązać zespół „Stanislaw Nowak”?";
   out.leader = T("{TEAM} has a new team leader", { TEAM: drawn }) === "Zespół „Stanislaw Nowak” ma nowego lidera";
   out.colon = T("Give {TEAM} a team leader", { TEAM: drawn }) === "Nowy lider dla zespołu: „Stanislaw Nowak”";
   out.alone = T("{TEAM}. Computers: {N}. Computers with the new revision: {K}. Enter opens Team.", { TEAM: drawn, N: 1, K: 1 }).indexOf("Zespół: Stanislaw Nowak. ") === 0;
   const typed = name(teamRow("Nocna zmiana"));
-  out.renamed = T("Moving to {TEAM}", { TEAM: typed }) === "W trakcie przenoszenia do zespołu Nocna zmiana" && T("End {TEAM}?", { TEAM: typed }) === "Rozwiązać zespół Nocna zmiana?";
+  out.renamed = T("Part way off {TEAM}", { TEAM: typed }) === "W trakcie odłączania od zespołu Nocna zmiana" && T("End {TEAM}?", { TEAM: typed }) === "Rozwiązać zespół Nocna zmiana?";
   const en = await homeTeam([teamRow("")], { lic: ACCOUNT });
-  out.english = en.P.T("Moving to {TEAM}", { TEAM: en.P.__get("teamName")(teamRow("")) }) === "Moving to Stanislaw Nowak's team";
+  out.english = en.P.T("Part way off {TEAM}", { TEAM: en.P.__get("teamName")(teamRow("")) }) === "Part way off Stanislaw Nowak's team";
   const ok = Object.values(out).every((v) => v === true);
-  if (!ok) process.stderr.write("tn14 " + said(out) + " goes=" + said(T("Moving to {TEAM}", { TEAM: drawn })) + NL);
+  if (!ok) process.stderr.write("tn14 " + said(out) + " goes=" + said(T("Part way off {TEAM}", { TEAM: drawn })) + NL);
   check(ok, "tn14 inside a Polish sentence, after a colon too, a default name is the leader's full name alone in quotation marks, and it stands whole where it opens a label; a renamed team keeps its typed name, and English the whole name");
 });
 

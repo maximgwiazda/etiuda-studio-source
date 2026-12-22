@@ -38,6 +38,7 @@ import { loadPage } from "./page-stand-in.mjs";
 import { seatEnv } from "./seated.mjs";
 import { cacheMark, dropSince } from "./cache-drop.mjs";
 import { copyPlants } from "./plant-copy.mjs";
+import { onTeamRecord } from "./plain-publish.mjs";
 
 const SELF = fileURLToPath(import.meta.url);
 const HERE = path.dirname(SELF);
@@ -92,11 +93,11 @@ async function handover(name, keepKey, mode) {
   const project = (folderName, doc) => {
     const at = path.join(projects, folderName);
     fs.mkdirSync(at, { recursive: true });
-    fs.writeFileSync(path.join(at, "project.json"), JSON.stringify(Object.assign({ rev: 2, draft: "draft.json", folder: dir }, doc), null, 1) + NL);
+    fs.writeFileSync(path.join(at, "project.json"), JSON.stringify(onTeamRecord(Object.assign({ rev: 2, draft: "draft.json", folder: dir }, doc), teamId), null, 1) + NL);
     fs.writeFileSync(path.join(at, "draft.json"), "{}" + NL);
   };
-  project("Harbour Lamps", { id: "harbour-lamps", displayName: "Harbour Lamps", fileName: "harbour-lamps-2.ec", sealedTeam: teamId });
-  project("salt-quay-folder", { id: "salt-quay", sealedTeam: teamId });
+  project("Harbour Lamps", { id: "harbour-lamps", displayName: "Harbour Lamps", fileName: "harbour-lamps-2.ec" });
+  project("salt-quay-folder", { id: "salt-quay" });
   if (mode !== "nohead") fs.writeFileSync(path.join(dir, HEAD_NAME), JSON.stringify(headOf(oldOpen, team2, Date.now(), [
     { catalog: "harbour-lamps", rev: 2, edition: "2026-11-02", published: "2026-11-02" },
     { catalog: "salt-quay", rev: 2, edition: "2026-11-02", published: "2026-11-02" }]), null, 1) + NL);
@@ -258,8 +259,8 @@ async function resumed() {
   fs.writeFileSync(newKey, JSON.stringify(await makeKeyFile({ passphrase: PASS }), null, 1) + NL);
   fs.writeFileSync(oldKey, JSON.stringify(await makeKeyFile({ passphrase: PASS }), null, 1) + NL);
   const nk = readKeyFile(newKey), ok = readKeyFile(oldKey);
-  fs.writeFileSync(path.join(home, "project.json"), JSON.stringify({ id: "harbour-lamps", rev: 2, draft: "draft.json", folder: share,
-    displayName: "Harbour Lamps", sealedTeam: teamId }, null, 1) + NL);
+  fs.writeFileSync(path.join(home, "project.json"), JSON.stringify(onTeamRecord({ id: "harbour-lamps", rev: 2, draft: "draft.json", folder: share,
+    displayName: "Harbour Lamps" }, teamId), null, 1) + NL);
   fs.writeFileSync(path.join(home, "draft.json"), "{}" + NL);
   const tf = Store.teamsFile(ud);
   Store.chooseSealed(tf, teamId, true, share);

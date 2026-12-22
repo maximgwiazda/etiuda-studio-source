@@ -156,7 +156,7 @@
     + "#main .projects .desk .wt-f,#main .projects .wt-in,#main .projects .pn,#main .projects .lib-pane .lib-sub,.sx-val,#main .projects .lib-pane th,#main .projects .lib-pane td,.edw-name,.ce-fold-v,"
     + ".ov .cvh b,.ov .tr .tn,.ov .dk .dn,.ov .cp>span,"
     + ".pd-box,"
-    + ".cchip>span,.ofoot>.n," /* the Team page: a catalog chip's name, an opened row's address; a person's name wraps whole */
+    + ".cchip>span,.ofoot>.n," /* the Team page: a catalog chip's name, an opened row's address. A person's name wraps whole */
     + ".reg .cat-n,.reg .st .tx,.reg .st .sh .p,.reg td.cf,#ogTitle .og-tt"; /* Replies and Categories: a name, a chip's words, a cell; the Administration page's heading, beside its licence control */
   const CUT_FOOT = ".pm-node .tt,.ov .cv.open .cvn b,.ov .cv.team .cvn b,.rvw-w";
   const CUT_EPS = 0.01;
@@ -491,7 +491,7 @@
     /* THE LANGUAGES THE NEW PROJECT COVER IS HOLDING (board 579). A project used to be born
        with English and Polish written into src/studio.mjs; this is where the person says
        otherwise, and it opens on the pinned engine's own built-in set. */
-    newLangs: null, newStart: "empty", newFrom: "", newFolder: null, newBusy: false,
+    newLangs: null, newStart: "empty", newFolder: null, newBusy: false,
     /* WHICH STEP OF THE TOUR IS SHOWING, or null for no tour (board 720). It is an index into
        this session and not the remembered one: what is remembered lives in the desk's store,
        beside the theme, because a tour half-taken must survive the program closing. */
@@ -1699,14 +1699,13 @@
     const ps = teamProjects(t);
     if (p.dir && ps.some((x) => x && x.dir && samePath(x.dir, p.dir))) return true;
     if (p.id && (ps.some((x) => x && x.id === p.id) || (Array.isArray(t.catalogs) && t.catalogs.includes(p.id)))) return true;
-    if (p.folder && t.folder && samePath(p.folder, t.folder)) return true;
-    return false;
+    return Array.isArray(p.teams) && p.teams.some((x) => x && x.team === t.id); /* plant:ct-carries */
   }
   /* A CATALOG CHOOSES ITS TEAM (board 962 stage 5, T5): a team takes a catalog where it is sealed and led by this Studio's key, as
      studio:team-choose requires; the reader says both. The cover's third choice lists these teams, and the Teams screen offers them
      this library's catalogs with no team. */
   const teamTakes = (t) => !!t && !t.unreadable && t.sealed === true && t.led === true;
-  const chooseTeams = () => (S.teams || []).filter(teamTakes); /* plant:t5-only-led */
+  const chooseTeams = () => (S.teams || []).filter((t) => teamTakes(t) && !(t.move && t.move.gone)); /* plant:t5-only-led */
   const teamless = () => listedProjects().filter((p) => p && !p.unreadable && p.id
     && !(S.teams || []).some((t) => teamCarries(t, p)));
   /* THE STATE DOT before Draft's and Checks' words (the designer's 3b): green where the catalog is as published or
@@ -11036,19 +11035,8 @@
     };
   }
 
-  /* A linked copy this Studio already holds of `from`: a library copy has no team, a base copy names the followed team. */
-  function heldLinked(from, team) {
-    const id = String(from || "");
-    if (!id) return null;
-    const rows = S.projects || [];
-    for (let i = 0; i < rows.length; i++) {
-      const p = rows[i], link = p && p.linked;
-      if (!link || String(link.from || "") !== id) continue;
-      if (team) { if (String(link.team || "") === String(team)) return p; }
-      else if (!link.team) return p;
-    }
-    return null;
-  }
+  /** The catalog this Studio took as a base from catalog `from` of the followed team `team`, or null. */
+  const heldBase = (from, team) => (S.projects || []).find((p) => p && p.base && !!from && String(p.base.from) === String(from) && String(p.base.team) === String(team)) || null;
   /** The host an address names, or "": the shell answers only https addresses of the door's shape (src/customer-ai.mjs
    *  endpointShape), so what stands between "https://" and the first "/" is the host it reaches. */
   function aiHost(address) {
@@ -11328,36 +11316,7 @@
         T("The draft, its archive, and the inbox an agent drops a file into.")
         + ((p.cloud || (p.project && p.project.cloud)) ? " " + cloudSaid(p.cloud || p.project.cloud) : ""),
         btn("settings-reveal", T("Open the folder"), "folder"))
-      + (() => {
-        const pProj = p.project || p;
-        const catId = pProj.id || p.id || "";
-        const moving = pProj.moving || p.moving;
-        const stId = pProj.sealedTeam || p.sealedTeam;
-        if (moving && moving.to) {
-          const toTeam = (S.teams || []).find((t) => t && t.id === moving.to);
-          const fromTeam = (S.teams || []).find((t) => t && t.id === moving.from);
-          const toName = toTeam ? teamName(toTeam) : moving.to;
-          const fromName = fromTeam ? teamName(fromTeam) : moving.from;
-          const acts = '<button class="btn sm" data-act="team-move-finish" data-dir="' + esc(p.dir) + '" data-to="' + esc(moving.to) + '">' + esc(T("Finish the move")) + "</button> "
-            + '<button class="btn sm" data-act="team-move-back" data-dir="' + esc(p.dir) + '" data-to="' + esc(moving.from) + '">' + esc(T("Put it back on {TEAM}", { TEAM: fromName })) + "</button>";
-          return kv(T("Team"), '<span class="v">' + esc(T("Moving to {TEAM}", { TEAM: toName })) + "</span>", "", acts);
-        }
-        if (stId) {
-          const st = (S.teams || []).find((t) => t && t.id === stId);
-          const stName = (st && teamProjects(st).length) ? teamName(st) : (p.name || (p.project && p.project.name) || (st && st.id) || stId);
-          const isListed = st && Array.isArray(st.catalogs) ? st.catalogs.includes(catId) : (st && teamProjects(st).some((tp) => tp.id === catId || (tp.dir && samePath(tp.dir, p.dir))));
-          if (st && !isListed) {
-            const acts = '<button class="btn sm" data-act="team-leave-finish" data-dir="' + esc(p.dir) + '" data-team="' + esc(stId) + '" data-cat="' + esc(catId) + '">' + esc(T("Finish taking off")) + "</button>";
-            return kv(T("Team"), '<span class="v">' + esc(T("Part way off {TEAM}", { TEAM: stName })) + "</span>", "", acts);
-          }
-          if (st && st.sealed) {
-            const acts = '<button class="btn sm" data-act="team-catalog-leave" data-dir="' + esc(p.dir) + '" data-team="' + esc(st.id) + '" data-cat="' + esc(catId) + '">' + esc(T("Take off this team")) + "</button> "
-              + '<button class="btn sm" data-act="team-catalog-move" data-dir="' + esc(p.dir) + '" data-team="' + esc(st.id) + '" data-cat="' + esc(catId) + '">' + esc(T("Move to another team…")) + "</button>";
-            return kv(T("Team"), '<span class="v">' + esc(stName) + "</span>", "", acts);
-          }
-        }
-        return "";
-      })()
+      + ctDetailsHtml(p)
       + (onRelay(p.project.folder)
         ? kv(T("Writes to"), "<span>" + esc(relayName()) + "</span>", T("Published revisions reach every team member through Etiuda's servers."), "")
         : "")
@@ -11373,31 +11332,6 @@
           '<span class="mono">' + esc(p.fileName) + "</span>",
           T("What every desk lists it as. A new name keeps what each desk has made its own."),
           btn("file-name", T("Change file name"), "change"))) : "")
-      /* A LINKED COPY (src/link.mjs): what it is linked to, whether the original has published since, and the press, which
-         stands out only when there is something newer to bring. Any other catalog offers to make one, for a second team. */
-      + (p.linked
-        ? kv(T("Linked to"), "<span>" + esc(p.linked.name || p.linked.from) + "</span>",
-          !p.linked.found
-            ? (p.linked.team
-              ? T("the team that holds the original is out of reach from here, so nothing was brought")
-              : T("The original is no longer among this Studio's catalogs, so there is nothing to bring."))
-            : p.linked.newer ? T("The original has published rev {REV} since this copy was last brought up to it.",
-              { REV: String(p.linked.latest ? p.linked.latest.rev : "") })
-            : T("Up to date with the original's latest published revision."),
-          (p.linked.found || p.linked.team) ? '<button class="btn sm' + (p.linked.newer ? " solid" : "") + '" data-act="link-bring">'
-            + I("change") + esc(T("Bring up to the original")) + "</button>" : "",
-          p.linked.waiting ? T("What the last press brought waits in the review queue.") : "")
-        : (() => {
-          const held = heldLinked((p.project && p.project.id) || p.id || "", "");
-          return held
-            ? kv(T("Linked copy"),
-              '<button class="btn sm" data-act="open" data-dir="' + esc(held.dir) + '">' + esc(held.name || held.dir) + "</button>",
-              T("For a second team: a catalog of its own, which one press brings up to this one through the review."))
-            : kv(T("Linked copy"), "",
-              T("For a second team: a catalog of its own, which one press brings up to this one through the review."),
-              btn("link-copy", T("Make a linked copy"), "add"));
-        })())
-      + (S.err && S.linkErr ? '<p class="lss hard">' + esc(errText()) + "</p>" : "")
       + kv(T("Last published"), last
         ? '<span class="mono">' + esc(edPlain(p.project.rev, last)) + "</span>" /* plant:txrd-rd13 */
         : '<span class="miss">' + esc(T("never")) + "</span>",
@@ -11914,7 +11848,7 @@
          in. The two are read differently and a folder can hold both. */
       + "<td>" + (p.ok ? '<span class="chip">' + esc(p.foreign
           ? T("Another catalog") : p.removed ? T("From a team member since removed") : T("From a team member")) + "</span>" : "")
-      + (p.ok && p.desk ? " " + esc(personLine(p.desk.name, p.desk.id)) : "")
+      + (p.ok && p.desk ? " " + esc(ctFrom(personLine(p.desk.name, p.desk.id), p.team)) : "")
       /* WRITTEN BY THE ORGANISATION'S MODEL (board 992, job 1): the tag a model's drafts carry, in the import marker's colour. */
       + (p.ok && p.model ? ' <span class="chip model">' + esc(T("model")) + "</span>" : "") + "</td>"
       + '<td class="mono">' + esc(edPlain(p.rev, p.edition)) + "</td>" /* plant:txrd-rd9 */
@@ -11998,7 +11932,7 @@
           : (o.importedFrom
           ? T("imported from {FILE}", { FILE: o.importedFrom })
           : (o.foreign ? T("another catalog, {ID}", { ID: JSON.stringify(o.fromCatalog) })
-                       : T("this catalog, from a team member"))))
+                       : ctFrom(T("this catalog, from a team member"), o.team))))
       + kv(T("What it proposes"), bits.length ? bits.join(", ") : T("nothing"))
       + "</div></div>";
   }
@@ -12306,6 +12240,9 @@
         f: stShare([{ c: "used", n: c.used, t: T("Used") }, { c: "nobody", n: c.rotting, t: T("Not used") },
           { c: "open", n: c.notJudged, t: T("Too little data") }]) });
     }
+    /* The same uses, each of the catalog's teams apart. */
+    const parts = (t.teams || []).length > 1 ? t.teams.map((x) => ({ name: ctFrom("", x) || x.name || T("Team"), n: x.uses | 0 })).sort((a, b) => b.n - a.n || a.name.localeCompare(b.name)) : [];
+    if (parts.length && counted > 0 && team.uses) rows.push({ key: "teams", s: smSay(T("placeholder: How often each team used it.")), f: stBars("teams", parts) }); /* plant:ct-stats-row */
     /* The two cards the team leans on. */
     const top = (v.top.every || v.top.rows || []).filter((r) => cardById(r[0]));
     if (top.length >= 2) {
@@ -12416,14 +12353,14 @@
     const person = (n) => knownName(n) || T("a person whose name is not known ##figures").replace(/^./, (x) => x.toUpperCase());
     const out = [];
     const days = t.spanOmitDay || [];
-    (t.spanOmit || []).forEach((n, i) => out.push({ name: person(n), why: days[i]
+    (t.spanOmit || []).forEach((n, i) => out.push({ name: ctFrom(person(n), (t.spanOmitTeam || [])[i]), why: days[i]
       ? T("No new figures since {D}.", { D: smDay(days[i]) }) : T("Counted for a different period.") }));
-    (t.away || []).forEach((n) => out.push({ name: person(n), why: T("On another catalog or none.") }));
-    (t.part || []).forEach((p) => out.push({ name: person(p.name),
+    (t.away || []).forEach((n, i) => out.push({ name: ctFrom(person(n), (t.awayTeam || [])[i]), why: T("On another catalog or none.") }));
+    (t.part || []).forEach((p) => out.push({ name: ctFrom(person(p.name), p.team),
       why: T("Counted for part of the period, {FROM} to {TO}.", { FROM: smDay(p.from), TO: smDay(p.to) }) }));
-    (t.quiet || []).forEach((q) => out.push({ name: person(q.desk), why: T("No figures yet.") }));
-    (t.unknown || []).forEach((q) => out.push({ name: person(q.desk), why: T("The folder cannot be reached just now.") }));
-    (t.refused || []).forEach((r) => out.push({ name: r.person || r.name, file: !r.person, why: T("Contains figures this Studio does not read.") }));
+    (t.quiet || []).forEach((q) => out.push({ name: ctFrom(person(q.desk), q.team), why: T("No figures yet.") }));
+    (t.unknown || []).forEach((q) => out.push({ name: ctFrom(person(q.desk), q.team), why: T("The folder cannot be reached just now.") }));
+    (t.refused || []).forEach((r) => out.push({ name: ctFrom(r.person || r.name, r.team), file: !r.person, why: T("Contains figures this Studio does not read.") }));
     const removedSaid = T("From a person removed from the team. When it was sent cannot be confirmed.");
     (t.removedLeft || []).forEach((r) => out.push({ name: r.name, file: true, why: removedSaid })); /* plant:f2-left-said */
     return out;
@@ -14186,6 +14123,7 @@
     }
   }
   function prDestHtml(p) {
+    if (prSeveral()) return ctGoesHtml(fullNameOf(S.lic && S.lic.accountName), "");
     const { people, rows } = prPeople(), n = people.length, m = rows.length;
     const said = n === 1 && m === 1 ? T("person, on 1 computer") : C(n, "person, on {M} computers", "people, on {M} computers").split("{M}").join(String(m));
     const shown = people.slice(0, PR_FACES);
@@ -14209,6 +14147,7 @@
   }
   /** The computers on the team, said in the bubble after a publish; the line under the map says the same with what each one does. */
   function prDeskLine() {
+    if (prSeveral()) return ctOnSaid() + ".";
     return T("Computers on the team: {N}", { N: prAdmitted() }) + "." + prNamedLine();
   }
   function prNamedLine() {
@@ -14220,10 +14159,10 @@
      quiet; after the publish every bar is the new edition's baseline. src/studio.mjs stripFor reads it against the last
      edition. */
   function prStripHtml(p, after) {
-    const st = p.strip || { first: true, groups: [] };
-    const shade = (k) => (after ? "" : st.first ? " c" : k === "u" ? "" : " " + k);
+    const st = p.strip || { first: true, groups: [] }, went = after === "went";
+    const shade = (k) => (after && !went ? "" : st.first ? " c" : k === "u" ? "" : " " + k);
     const catName = (g) => firstText(g.label, shown().concat(langs())) || "";
-    const bars = st.groups.map((g) => '<div class="pwc-cat" title="' + esc(catName(g)) + '">' + g.cards.filter((k) => !after || k !== "r")
+    const bars = st.groups.map((g) => '<div class="pwc-cat" title="' + esc(catName(g)) + '">' + g.cards.filter((k) => !after || went || k !== "r")
       .map((k) => '<i class="pwc-bar' + shade(k) + '"></i>').join("") + "</div>").join("");
     const labels = st.groups.map((g, i) => '<span class="r' + (i % 2) + '" title="' + esc(catName(g)) + '"><span>' + esc(catName(g)) + "</span></span>").join("");
     const lg = prLegend(p, after);
@@ -14232,10 +14171,10 @@
   }
   /** The strip's counts, {html, open}: `open` the words of the count whose list is open, else "". */
   function prLegend(p, after) {
-    const st = p.strip || { first: true, groups: [] };
+    const st = p.strip || { first: true, groups: [] }, went = after === "went";
     const tally = { u: 0, c: 0, n: 0, r: 0 };
     st.groups.forEach((g) => g.cards.forEach((k) => { tally[k] = (tally[k] | 0) + 1; }));
-    const out = tally.u + tally.c + tally.n, others = after ? 0 : prTally(p).o;
+    const out = tally.u + tally.c + tally.n, others = after && !went ? 0 : prTally(p).o;
     /* A COUNT IS A BUTTON where it has changes to show, by its number or by the list (none at nought with an empty list, nor "as in rev"):
        a draft put back to the last edition counts nought and its list still holds the restore. Pressed, its list opens under the counts
        and pressed again it shuts (the designer's values). */
@@ -14248,16 +14187,17 @@
         + dot + prFig(said) + I("chevron-down") + "</button>";
     };
     const far = (said) => '<span class="pwc-out">' + esc(said) + "</span>";
-    const legend = after
+    const gone = () => far(C(out, "{N} reply went out in {REV}", "{N} replies went out in {REV}").split("{REV}").join(T("rev {REV}", { REV: revText(p.next, p.edition) })));
+    const legend = after && !went
       ? key("", prRev(C(out, "{N} reply as in rev {REV}", "{N} replies as in rev {REV}"), p.next))
       : st.first
         ? key("c", C(out, "{N} reply, new", "{N} replies, every one new"), "n", out) + (others ? key(null, C(others, "{N} other change", "{N} other changes"), "o", others) : "")
-          + far(T("The first revision of {name}", { name: p.name }))
+          + (went ? gone() : far(T("The first revision of {name}", { name: p.name })))
         : key("n", C(tally.n, "{N} new reply", "{N} new replies"), "n", tally.n) + key("c", C(tally.c, "{N} reply changed", "{N} replies changed"), "c", tally.c)
           + key("r", C(tally.r, "{N} reply retired", "{N} replies retired"), "r", tally.r)
           + (others ? key(null, C(others, "{N} other change", "{N} other changes"), "o", others) : "")
           + key("", prRev(C(tally.u, "{N} reply as in rev {REV}", "{N} replies as in rev {REV}"), p.rev))
-          + far(prRev(C(out, "{N} reply goes out in rev {REV}", "{N} replies go out in rev {REV}"), p.next)); /* plant:txrd-rd6 */
+          + (went ? gone() : far(prRev(C(out, "{N} reply goes out in rev {REV}", "{N} replies go out in rev {REV}"), p.next))); /* plant:txrd-rd6 */
     return { html: legend, open };
   }
   /** The window painted again where it stands, its notes kept: after a count is pressed, or a restore's undo is asked or put away. */
@@ -14589,8 +14529,11 @@
     /* A first publish has no revision before it to name. */
     const firstRev = !p.rev;
     return '<div class="pwc" id="press">'
-      + '<div class="pwc-top"><div class="pwc-title"><h2>' + esc(p.owed ? prTitle("offline", p.rev) : T("Publish {name}", { name: p.name })) + '</h2><p class="pwc-line">'
+      + '<div class="pwc-top"><div class="pwc-title"><h2>' + esc(p.owed ? ctOwedTitle(p) || prTitle("offline", p.rev) : T("Publish {name}", { name: p.name })) + '</h2><p class="pwc-line">'
       + esc(nothing ? T("Since rev {REV}: nothing yet", { REV: revText(p.rev, p.was) })
+        : prSeveral()
+        ? (prLater(p) ? T("Every computer on the {N} teams loads this revision by itself, between conversations.", { N: p.teams.length })
+          : T("placeholder: Computers that already use this catalog load this revision by themselves, between conversations. The others are offered it and decide."))
         : onRelay(p.folder)
         ? (prLater(p) ? T("Every computer on the team loads this revision by itself, between conversations. One that is not using this catalog yet asks first.")
           : T("Every computer on the team is offered this revision, and nothing changes for anyone until they accept it."))
@@ -14606,7 +14549,7 @@
       + "</div></div>"
       + '<div class="pwc-strip' + ((p.strip || {}).first ? " first" : "") + '">'
       + prStripHtml(nothing ? Object.assign({}, p, { next: p.rev, edition: p.was }) : p, nothing) + "</div>"
-      + '<div class="pwc-cols" id="prCols">'
+      + '<div class="pwc-cols ct-before" id="prCols">'
       + '<section class="pwc-pane gates"><h3>' + I("verified") + esc(T("Before publishing")) + '<span class="n">'
         + esc(T("{A} of {B}", { A: passing, B: gates.length })) + '</span></h3><div class="in" id="prGates">'
         + (S.err ? '<div class="pw-refuse" data-err>' + I("error") + "<span>" + esc(errText()) + signInBeside() + "</span></div>" : "")
@@ -14768,7 +14711,11 @@
   /** A revision the servers do not hold yet: what is owed, and the one thing that can take its place. */
   const prOwedSaid = () => T("Saved on this computer. Studio sends it when it next connects, unless another computer publishes a revision before then.");
   /** Where a publish to a team on Etiuda's servers stands: "held" only where the shell has said they hold the revision, in the answer or after a later sync (pressSent). */
-  const prStateOf = (r) => (r && r.held ? "held" : r && r.syncFailed ? "offline" : "way");
+  const prStateOf = (r) => {
+    const w = ctWent(r);
+    if (w.all > 1) return w.sent === w.all ? "held" : w.way ? "way" : "offline"; /* plant:ct-state-each */
+    return r && r.held ? "held" : r && r.syncFailed ? "offline" : "way";
+  };
   /** The title over a publish, in the window and in the bubble after it, by that state. */
   const prTitle = (state, n) => (state === "held" ? T("Revision {N} is published.", { N: n }) : state === "offline" ? T("Revision {N} is saved, not yet sent.", { N: n })
     : T("Revision {N} is being sent.", { N: n }));
@@ -14800,6 +14747,8 @@
    *  name. A computer counts as having it only from its own report of this revision or a later one; a folder whose computers have reported
    *  nothing shows no count (none would be true), only that the revision is there. */
   function pdHtml(live) {
+    const lead = fullNameOf(S.lic && S.lic.accountName);
+    if (prSeveral()) return live.state === "sending" ? ctGoesHtml(lead, live.dots ? T("Sending to Etiuda's servers…") : "") : ctWentHtml(live, lead);
     const head = prTeamHtml(S.plan || {}), list = pdComputers(live.rev), m = list.length, have = list.filter((x) => x.has).length;
     const counted = live.state === "held" || (live.state === "written" && list.some((x) => x.heard)); /* plant:pd-folder-quiet */
     if (!counted || !m) {
@@ -14832,7 +14781,7 @@
   function pdStart() {
     const p = S.plan, cols = $("#prCols"), pane = $("#pwcDest");
     if (!p || !cols || !pane) return null;
-    const live = { frame: pane, dots: onRelay(p.folder), n: prAdmitted(), state: "sending", have: 0, rev: p.next, later: prLater(p) };
+    const live = { frame: pane, dots: prSeveral() ? p.teams.some((t) => t.relay) : onRelay(p.folder), n: prAdmitted(), state: "sending", have: 0, rev: p.next, later: prLater(p) };
     S.prNames = false;
     cols.classList.add("pd-on");
     cols.querySelectorAll("textarea").forEach((box) => { box.readOnly = true; }); /* the note was read at the press */
@@ -14856,18 +14805,36 @@
     const at = (s) => $("#dlg " + s), title = at(".pwc-title h2"), facts = at(".pwc-top .facts"), strip = at(".pwc-strip");
     if (!title) return;
     const keep = (el) => { if (el.offsetHeight) el.style.minHeight = el.offsetHeight + "px"; };
-    title.textContent = live.state === "held" || live.state === "written" ? T("Published, rev {REV}", { REV: live.rev }) : prTitle(live.state, live.rev);
-    [".pwc-title .pwc-line", ".pwc-title [data-pr-back]"].forEach((s) => { const el = at(s); if (el) el.style.visibility = "hidden"; });
-    [".pwc-pane.gates", ".pwc-pane.write"].forEach((s) => { const el = at(s); if (el) el.classList.add("pwc-gone"); });
+    const several = ctAfterSaid(live.r, live.rev), out = live.state === "held" || live.state === "written" || !!(several && several.title);
+    title.textContent = (several && several.title) || (out ? T("Revision {N} is published", { N: live.rev }) : prTitle(live.state, live.rev));
+    const line = at(".pwc-title .pwc-line"), back = at(".pwc-title [data-pr-back]"), said = several && several.line ? several.line : !out ? ""
+      : live.later ? T("Each computer loads it by itself, between conversations.") : T("placeholder: Each computer offers it, and its user decides.");
+    if (back) back.style.visibility = "hidden";
+    if (line) { line.textContent = said; line.style.visibility = said ? "" : "hidden"; }
+    prNoteSaid();
+    const tab = $("#tabs .tab.on .rev");
+    if (tab) tab.textContent = T("rev {REV}", { REV: live.rev });
+    const dest = $("#pwcDestH");
+    if (dest && dest.lastChild) dest.lastChild.textContent = T("Where it went");
     if (facts) {
       keep(facts);
       facts.innerHTML = '<div><span class="k">' + esc(T("Rev")) + '</span><span class="big">' + esc(T("rev {REV}", { REV: live.rev })) + "</span></div>";
     }
     if (strip) {
       keep(strip);
-      strip.innerHTML = prStripHtml(Object.assign({}, S.plan, { next: live.rev, edition: (live.r && live.r.edition) || S.plan.edition }), true);
+      strip.innerHTML = prStripHtml(Object.assign({}, S.plan, { next: live.rev, edition: (live.r && live.r.edition) || S.plan.edition }), "went");
       prFitStrip();
     }
+  }
+  /** The checks go and where it went takes their room, the note beside it as text; with none written it takes the whole width. */
+  function prNoteSaid() {
+    const cols = $("#prCols"), box = $("#dlg .pwc-pane.write .in");
+    if (!cols || !box || cols.classList.contains("ct-after")) return;
+    const notes = Array.from(box.querySelectorAll("textarea[data-lead]")).map((b) => ({ code: b.getAttribute("data-lead"), said: String(b.value || "").trim() })).filter((x) => x.said);
+    cols.classList.remove("ct-before");
+    cols.classList.add("ct-after");
+    cols.classList.toggle("ct-quiet", !notes.length);
+    box.innerHTML = notes.map((x) => '<p class="ct-note" lang="' + esc(x.code) + '">' + esc(x.said) + "</p>").join("");
   }
   /** The answer is in: nothing is left to cancel, and the press's button closes the window. */
   function prKnown() {
@@ -14965,25 +14932,32 @@
     if (a && a.finished) a.finished.then(done, done); else done();
   }
   const prMarks = () => ({ tab: $("#tabs .tab.on .rev"), arch: $('#rail a[data-v="archive"] .num') });
-  /* What the bubble says, kept while it may stand: {dir, r, line}. `prSent` and `prLost` the last revision the shell said a later sync has
-     sent, and could not: {dir, edition}. */
-  let prShown = null, prSent = null, prLost = null;
+  /* What the bubble says, kept while it may stand: {dir, r, line}. `prTold` the last of what the shell said a later sync has sent to a team,
+     or could not: {dir, team, edition, sent}. */
+  let prShown = null, prTold = [];
   const prToldOf = (v, dir, r) => !!(v && r && v.edition === r.edition && dir && samePath(v.dir, dir));
-  const prSentIs = (dir, r) => prToldOf(prSent, dir, r);
+  /** One team's word, taken into the answer to the press: the team has the revision, or a sync ended without it. */
+  function prTakes(r, v) {
+    const sent = v.sent !== false, t = (r.teams || []).find((x) => x && x.team === v.team), several = (r.teams || []).length > 1;
+    if (t) t.state = sent ? "sent" : "failed";
+    if (!several) { if (sent) r.held = true; else r.syncFailed = true; }
+    else if (r.teams.every((x) => x.state === "sent")) r.held = true;
+  }
   /** A later sync has sent a revision, or the sync the press did not wait for has ended without it (studio:publish-sent, sent false):
    *  the window, or the bubble after it, says published or saved and not yet sent from then on. */
   function pressSent(v) {
     if (!v || !v.dir) return;
     const sent = v.sent !== false;
-    if (sent) prSent = v; else prLost = v;
-    const mark = (x) => { if (sent) x.held = true; else x.syncFailed = true; }; /* plant:late-said */
+    prTold = prTold.concat([v]).slice(-200);
+    const mark = (x) => prTakes(x, v); /* plant:late-said */
+    ctHeard(v.dir);
     const live = pdLive, box = $("#pressed");
     if (live && live.r && S.plan && prToldOf(v, S.plan.dir, live.r)) { mark(live.r); pdAnswer(live, live.r); return; }
     /* A window reopened while the send ran still offers it: with the send done its plan is read again, or Confirm sends it twice. */
     if (sent && !live && S.cover === "publish" && S.plan && S.plan.owed && samePath(S.plan.dir, v.dir)) prReread(S.plan.dir); /* plant:late-reread */
     /* The bubble and the status text hold the one answer. */
     const r = [prShown, S.published].filter((x) => x && prToldOf(v, x.dir, x.r)).map((x) => x.r)
-      .find((x) => (sent ? prStateOf(x) !== "held" : prStateOf(x) === "way"));
+      .find((x) => prStateOf(x) !== "held" && (sent || prStateOf(x) === "way"));
     if (!r) return;
     mark(r);
     if (box && !box.hidden && prShown && prShown.r === r) prLandedSay();
@@ -15008,8 +14982,8 @@
   }
   /** The bubble's words, and the same told to a screen reader, as the publish stands now. */
   function prLandedSay() {
-    const { r, line } = prShown, relay = onRelay(r.folder), state = relay ? prStateOf(r) : "written";
-    const title = (n) => (relay ? prTitle(state, n) : T("Written to {FOLDER}.", { FOLDER: prLeaf(r.folder) }));
+    const { r, line } = prShown, w = ctWent(r), several = w.all > 1, relay = several || onRelay(r.folder), state = relay ? prStateOf(r) : "written";
+    const title = (n) => (several && w.sent && w.sent < w.all ? T("Revision {N} is published on {A} of {B} teams", { N: n, A: w.sent, B: w.all }) + "." : relay ? prTitle(state, n) : T("Written to {FOLDER}.", { FOLDER: prLeaf(r.folder) }));
     $("#pressedTitle").textContent = title(r.rev);
     /* The folder held a newer edition of this catalog than this project knew of, and this one went above it. */
     const above = r && r.folderNewer ? " " + T("The folder already held revision {N} of this catalog, newer than this project's, so this one went out above it.", { N: r.folderNewer }) : ""; /* plant:r2-press */
@@ -15036,27 +15010,10 @@
   });
 
   /* THE NEW CATALOG PAGE, in its own tab (board 1019 (12)), laid out as Settings is: one card of rows, the label and its line on the
-     left and the control on the right. What is typed is held in S.newName, S.newLangs, S.newStart and S.newFrom, so a repaint by the
+     left and the control on the right. What is typed is held in S.newName, S.newLangs and S.newStart, so a repaint by the
      language row, a change of start or a refusal keeps it. */
-  /** The catalogs a linked copy can be made of: readable, carrying an id, and not themselves a copy (the details page offers a copy
-   *  of an original only); each with whether this Studio already holds a copy of it. Studio keeps one copy per original. */
-  function newCopyable() {
-    return (S.projects || []).filter((p) => p && p.id && !p.unreadable && !p.linked)
-      .map((p) => ({ p, held: !!heldLinked(p.id, "") }))
-      .sort((a, b) => String(a.p.name || "").localeCompare(String(b.p.name || "")));
-  }
-  /** The start in force: Linked copy only while a catalog is there to copy. */
-  function newStartNow() {
-    return S.newStart === "file" ? "file" : S.newStart === "copy" && newCopyable().some((x) => !x.held) ? "copy" : "empty";
-  }
-  /** The original a linked copy is made of: the one picked, else the catalog last opened that can be copied. */
-  function newOriginal() {
-    const open = newCopyable().filter((x) => !x.held);
-    const picked = open.find((x) => x.p.dir === S.newFrom);
-    if (picked) return picked.p;
-    const last = open.slice().sort((a, b) => String(b.p.opened || "").localeCompare(String(a.p.opened || "")))[0];
-    return last ? last.p : null;
-  }
+  /** The start in force. */
+  const newStartNow = () => (S.newStart === "file" ? "file" : "empty");
   /** One row of the card: its label and small line, and the control. */
   const newRow = (k, title, hint, ctl, cls) => '<div class="sx-row" data-row="' + k + '"><div class="t"><b>' + esc(title) + "</b>"
     + (hint ? "<small>" + esc(hint) + "</small>" : "") + '</div><div class="c' + (cls ? " " + cls : "") + '">' + ctl + "</div></div>";
@@ -15067,28 +15024,17 @@
       + esc(T("Remove") + " " + l.code.toUpperCase()) + '">' + I("close") + "</button>" : "") + "</span>";
   function newPageHtml() {
     onScreen("new");
-    const start = newStartNow(), copy = start === "copy", from = copy ? newOriginal() : null, langs = newLangs();
-    const copyable = newCopyable(), any = copyable.some((x) => !x.held), blank = !String(S.newName || "").trim();
+    const start = newStartNow(), langs = newLangs(), blank = !String(S.newName || "").trim();
     /* THE LANGUAGES ARE DECLARED HERE OR NOT AT ALL (board 579). A project was born with English and Polish written into
        src/studio.mjs, so a catalog for a Czech company began life declaring two languages nobody there wrote. The row opens on the
-       PINNED ENGINE'S OWN built-in set rather than on a literal, and the Settings page is where it is changed afterwards. A linked
-       copy declares the original's, which it is made from. */
-    const langRow = copy
-      ? (from ? from.langs : []).map((c, i) => newPill({ code: c, label: ((S.host && S.host.langs && S.host.langs.endonyms) || {})[c] || "" }, i, false)).join("")
-        + '<span class="nc-as">' + esc(T("as the original")) + "</span>"
-      : langs.map((l, i) => newPill(l, i, langs.length > 1)).join("")
-        + '<span class="row2 nc-add"><input class="field" id="newProjLang" placeholder="' + esc(T("Code")) + '" autocomplete="off">'
+       PINNED ENGINE'S OWN built-in set rather than on a literal, and the Settings page is where it is changed afterwards. */
+    const langRow = langs.map((l, i) => newPill(l, i, langs.length > 1)).join("")
+      + '<span class="row2 nc-add"><input class="field" id="newProjLang" placeholder="' + esc(T("Code")) + '" autocomplete="off">'
         + '<button class="btn sm" data-act="new-lang-add">' + I("add") + esc(T("Add a language")) + "</button></span>";
     const line = (w) => '<p class="nc-line">' + esc(w) + "</p>";
-    const pick = copy
-      ? '<div class="nc-orig"><label for="newFrom">' + esc(T("Original")) + '</label><select class="field" id="newFrom" data-act="new-from">'
-        + copyable.map((x) => '<option value="' + esc(x.p.dir) + '"' + (x.held ? " disabled" : "") + (from && x.p.dir === from.dir ? " selected" : "") + ">"
-          + esc(x.p.name || x.p.dir) + (x.held ? " · " + esc(T("has a linked copy")) : "") + "</option>").join("") + "</select></div>"
-        + line(T("A copy of a catalog already here. It can later take the original's published changes."))
-      : line(start === "file" ? T("Create opens the import next.") : T("No replies yet."));
-    const starts = seg("new-start", [["empty", T("Empty")], ["file", T("From a file")],
-      ["copy", T("Linked copy"), any ? "" : T("There is no catalog here that can be copied.")]], start, "", T("Starts ##catalog"));
-    const said = start === "copy" ? T("Create the copy") : start === "file" ? T("Create and import…") : T("Create");
+    const pick = line(start === "file" ? T("Create opens the import next.") : T("No replies yet."));
+    const starts = seg("new-start", [["empty", T("Empty")], ["file", T("From a file")]], start, "", T("Starts ##catalog"));
+    const said = start === "file" ? T("Create and import…") : T("Create");
     return '<div class="newcat">'
       + "<h1>" + esc(T("New catalog")) + "</h1>"
       + '<p class="lede">' + esc(T("A catalog is one folder on disk: its draft, its published revisions and its details.")) + "</p>"
@@ -15096,7 +15042,7 @@
       + newRow("name", T("Name"), "", '<input class="field" id="newName" autocomplete="off" value="' + esc(S.newName || "") + '">')
       + newRow("folder", T("Folder"), T("Made on Create, in the catalogs folder."),
         '<span class="mono nc-path" id="newFolder">' + esc(S.newFolder ? S.newFolder.dir : S.root || "") + "</span>")
-      + newRow("langs", T("Languages ##catalog"), copy ? "" : T("The first is the primary one. They can be changed later."), langRow, "nc-pills")
+      + newRow("langs", T("Languages ##catalog"), T("The first is the primary one. They can be changed later."), langRow, "nc-pills")
       + newRow("start", T("Starts ##catalog"), "", starts + pick, "nc-start")
       + "</div>"
       + '<div class="nc-acts">' + (S.err ? '<span class="n nc-err" role="alert">' + esc(errText()) + "</span>" : "") + '<span class="spacer"></span>'
@@ -15138,7 +15084,7 @@
   function newFolderAsk() {
     if (!API || typeof API.newFolder !== "function") return;
     const seq = ++newFolderSeq;
-    Promise.resolve(API.newFolder(S.newName || "", newStartNow() === "copy")).then((r) => {
+    Promise.resolve(API.newFolder(S.newName || "")).then((r) => {
       if (seq !== newFolderSeq || !r || r.error || typeof r.dir !== "string") return;
       S.newFolder = { dir: r.dir };
       const at = S.screen === "new" ? $("#newFolder") : null;
@@ -15157,7 +15103,7 @@
   /** "+" and New catalog alike: the New catalog tab, opened fresh, or fronted with what was typed in it where it is open. */
   async function newOpen() {
     await flush(); await flushTag(); await flushProject(); await flushFacts();
-    if (S.screens.indexOf("new") < 0) { S.newName = ""; S.newLangs = null; S.err = null; S.newStart = "empty"; S.newFrom = ""; S.newFolder = null; }
+    if (S.screens.indexOf("new") < 0) { S.newName = ""; S.newLangs = null; S.err = null; S.newStart = "empty"; S.newFolder = null; }
     screenOpen("new");
   }
   /* THE NEW CATALOG TAB BECOMES THE CATALOG'S TAB, where it stood in the band: landOn added the catalog after the others, and
@@ -15365,8 +15311,7 @@
     "team-leave": () => '[data-act="team-catalog-leave"][data-team=' + cssq(S.teamLeave && S.teamLeave.teamId)
       + "][data-cat=" + cssq(S.teamLeave && S.teamLeave.catId) + "]",
     "team-letgo": () => '[data-act="team-letgo-ask"]',
-    "team-move": () => '[data-act="team-catalog-move"][data-team=' + cssq(S.teamMove && S.teamMove.fromTeamId)
-      + "][data-cat=" + cssq(S.teamMove && S.teamMove.catId) + "]",
+    "team-add": () => '[data-act="team-add-ask"]',
     /* The team head's asks and a removal; the team's other covers stay covers, and so does New team from the publish
        step, whose button the cover took away. */
     "team": () => S.teamWant === "rename" ? '[data-act="team-rename"]'
@@ -15399,7 +15344,7 @@
     const asked = S.cover === "studio-close" ? edCloseHow : "";
     if (asked === "switch") switchStay(); /* plant:sw-stay-told */
     const lapseNext = S.lapseDue && S.lapseDue.length ? "relay-lapse" : null;
-    S.cover = lapseNext; S.plan = null; S.planDesks = null; S.up = null; S.err = null; S.memberName = ""; S.teamLeave = null;
+    S.cover = lapseNext; S.plan = null; S.planDesks = null; S.up = null; S.err = null; S.memberName = ""; S.teamLeave = S.teamAdd = null;
     S.prNoTeam = null; S.prMake = ""; S.prBack = null;
     S.teamWant = ""; S.teamEnding = "";
     /* a close's question that took the place of the switch's gives it back */
@@ -15559,7 +15504,7 @@
       : S.cover === "pr-noteam" ? prNoTeamCoverHtml()
       : S.cover === "pr-damaged" ? prDamagedCoverHtml()
       : S.cover === "pr-fault" ? prFaultCoverHtml()
-      : S.cover === "team-move" ? teamMoveCoverHtml()
+      : S.cover === "team-add" ? teamAddCoverHtml()
       : S.cover === "team-leave" ? teamLeaveCoverHtml()
       : S.cover === "team-letgo" ? teamLetGoCoverHtml()
       : S.cover === "licence" ? licenceCoverHtml()
@@ -16303,9 +16248,15 @@
     return saveRefused ? "refused" : "saved";
   }
   /** Where the revision last published stands, as the title after the publish says it: "held", "way" or "offline". */
-  const stxSent = () => { const r = S.published && S.published.r; return r && onRelay(r.folder) ? prStateOf(r) : "held"; };
+  const stxSent = () => {
+    const r = S.published && S.published.r, w = ctWent(r);
+    if (w.all > 1) return w.sent && w.sent < w.all ? "part " + w.sent : prStateOf(r);
+    return r && onRelay(r.folder) ? prStateOf(r) : "held";
+  };
   function stxPublished() {
     const REV = revText(S.published.rev, S.published.edition), at = stxSent();
+    const w = ctWent(S.published.r);
+    if (at.indexOf("part") === 0) return T("placeholder: rev {REV} published on {A} of {B} teams", { REV, A: w.sent, B: w.all });
     return at === "held" ? T("published rev {REV}", { REV }) : at === "offline" ? T("rev {REV} saved, not yet sent", { REV }) : T("rev {REV} being sent", { REV });
   }
   const SAVE_SAID = {
@@ -16550,7 +16501,7 @@
     const out = [];
     const files = ((S.rv && S.rv.list) || []).filter((p) => p.ok && (p.pending | 0) > 0);
     files.forEach((p) => out.push({ kind: p.foreign || p.imported ? "import" : "team", key: "file:" + p.file, file: p.file,
-      name: p.name, desk: p.desk || null, n: p.pending | 0, rows: stkRows(p.file) }));
+      name: p.name, desk: p.desk || null, team: p.team || null, n: p.pending | 0, rows: stkRows(p.file) }));
     const drafts = aiSet() ? aiDrafts() : [];
     drafts.forEach((d) => out.push({ kind: "model", key: "draft:" + d.id, draft: d, n: 1 })); /* plant:door-model */
     const checks = ((S.open.lint && S.open.lint.rows) || []).filter((r) => doorCheck(r) && !findingGone(r));
@@ -16648,7 +16599,7 @@
     const raw = c ? firstText(c.body, showLangs) : "";
     const text = raw && c && shaped(c) && cv2Ready() ? cv2Ready().v2Unmark(raw) : raw;
     const notes = (Array.isArray(f.notes) ? f.notes : []).filter((n) => n && n.note).map((n) => {
-      const who = knownName(n.name !== undefined ? n.name : n.label);
+      const who = ctFrom(knownName(n.name !== undefined ? n.name : n.label), n.team);
       return '<p class="stk-flag-note">' + esc(who ? [who, n.note].join(": ") : n.note) + "</p>";
     }).join("");
     const others = Math.max(0, (f.count | 0) - 1);
@@ -16730,8 +16681,9 @@
             file: x.file, row: c.key, who, at: o.edition || null, title: c.title || rvOrder(c) || c.id, held: !!c.conflict,
             tag: c.op === "remove" ? T("Removed ##card") : c.op === "add" && c.scope === "card" && x.kind === "team" ? T("New reply") : "",
             op: c.op, was: c.was, becomes: c.becomes, beside: stkBeside(c, x.rows), paste: !!o.paste,
-            src: x.kind !== "team" ? who : x.desk && who === nameless && joinedOf(x.desk.id)
-              ? T("A proposal from a person whose name is not known, joined {DATE}", { DATE: joinedOf(x.desk.id) }) : T("from {DESK}", { DESK: who }),
+            src: x.kind !== "team" ? who : ctFrom(x.desk && who === nameless && joinedOf(x.desk.id)
+              ? T("A proposal from a person whose name is not known, joined {DATE}", { DATE: joinedOf(x.desk.id) }) : T("from {DESK}", { DESK: who }), x.team),
+            nameless: x.kind === "team" && !!x.desk && who === nameless && !!joinedOf(x.desk.id), team: x.kind === "team" ? ctFrom("", x.team) : "", /* plant:ct-row-team */
             where: stkWhere(c), /* plant:stk-where */
             body: stkRowBody(c),
             sig: stkSig(c), fp: typeof c.fingerprint === "string" ? c.fingerprint : "" };
@@ -16774,7 +16726,7 @@
        came from, its id there and its content (its words, shelf and the rest the row shows), is one card naming the keepers; one answer is each keeper's proposal's. A lone keeper's is its row as before. */
     kept.forEach((cs, g) => {
       if (cs.length < 2) return;
-      const names = cs.map((c) => c.who).join(", "), first = cs[0];
+      const names = cs.map((c) => (c.team ? c.who + " (" + c.team + ")" : c.who)).join(", "), first = cs[0];
       Object.assign(first, { key: "kept:" + g, members: cs.map((c) => c.member), who: names, src: T("from {DESK}", { DESK: names }),
         held: cs.some((c) => c.held), sig: JSON.stringify(cs.map((c) => c.sig)) });
       cs.slice(1).forEach((c) => out.splice(out.indexOf(c), 1)); /* plant:stk-kept-group */
@@ -16792,8 +16744,9 @@
           title: c ? titleShown(c) : f.card,
           tag: "",
           notes: (Array.isArray(f.notes) ? f.notes : []).filter((n) => n && n.note)
-            .map((n) => ({ name: knownName(n.name !== undefined ? n.name : n.label), note: n.note })),
-          src: deskName ? T("from {DESK}", { DESK: deskName }) : T("from a team member"),
+            .map((n) => ({ name: ctFrom(knownName(n.name !== undefined ? n.name : n.label), n.team), note: n.note })),
+          src: ctFrom(deskName ? T("from {DESK}", { DESK: deskName }) : T("from a team member"), f.team),
+          fromTeam: ctFrom("", f.team), /* plant:ct-flag-row */
           where: stkCardShelf(f.card),
           body: stkFlagBody(f),
         });
@@ -16980,11 +16933,10 @@
     const side = cmt ? [{ head: T("Why it is here"), html: "<p>" + esc(T("The marked words promise the customer something. Once marked as a commitment, the reply carries a stamp on every desk.")) + "</p>" }]
       : x.kind === "flag" ? (x.notes || []).map((n) => ({ head: n.name, html: '<p class="ba-said">' + esc(n.note) + "</p>" }))
         : (x.beside || []).map((b) => ({ head: b.head, html: "<p>" + esc(b.text) + "</p>" }));
-    const nameless = x.kind === "team" && x.src !== T("from {DESK}", { DESK: x.who });
     return {
       title: x.title, where: x.where,
       chips: stkChips(x) + (x.later ? '<span class="chip stk-q">' + esc(T("Later ##tag")) + "</span>" : ""),
-      src: x.later || x.members || nameless ? stkSrc(x) : "",
+      src: x.later || x.members || x.nameless || x.fromTeam ? stkSrc(x) : "",
       words: words
         + (sent ? '<p class="stk-was">' + esc(sent) + "</p>" : "")
         + stkWhoseHtml(x)
@@ -17129,7 +17081,8 @@
         ? '<button type="button" class="rvw-who" data-act="stk-src" data-file="' + esc(x.file) + '">' + esc(who) + "</button>" : bold(who);
       const added = x.kind === "import" && gr.rows.every((y) => y.op === "add");
       return say(added ? (n === 1 ? T("{NAME} brings a new reply", vars) : T("{NAME} brings {N} new replies", vars))
-        : n === 1 ? T("{NAME} suggests a change", vars) : T("{NAME} suggests {N} changes", vars), name);
+        : n === 1 ? T("{NAME} suggests a change", vars) : T("{NAME} suggests {N} changes", vars), name)
+        + (x.team ? '<span class="rvw-team">' + esc(x.team) + "</span>" : "");
     }
     if (gr.id === "promise") return say(n === 1 ? T("{NAME} found a promise that is not marked", vars) : T("{NAME} found {N} promises that are not marked", vars), bold("Studio"));
     if (gr.id === "check") return say(n === 1 ? T("{NAME} found a place to check", vars) : T("{NAME} found {N} places to check", vars), bold("Studio"));
@@ -17151,7 +17104,7 @@
     const hand = x.key === S.stack.hand;
     return { k: x.key, cls: "rvw-row stk-" + x.kind + (hand ? " hand ba-card" : ""), attrs,
       html: hand ? stkCardHtml(x)
-        : '<span class="rvw-t">' + esc(x.title) + stkChips(x) + '</span><span class="rvw-w">' + stkShort(x) + '</span><span class="rvw-quick">'
+        : '<span class="rvw-t">' + esc(x.title) + stkChips(x) + (x.fromTeam ? '<span class="rvw-team">' + esc(x.fromTeam) + "</span>" : "") + '</span><span class="rvw-w">' + stkShort(x) + '</span><span class="rvw-quick">'
           + stkAnswers(x).map((a) => stkKey(x, a[0], a[1])).join("") + "</span>" };
   }
   /** A group: its heading with what is decided and its one press for many, its rows, and Show all. */
@@ -19025,7 +18978,7 @@
         || (S.open && samePath(S.open.dir, targetDir) ? S.open : null);
       const tIdx = teams.findIndex((t) => teamCarries(t, {
         dir: targetDir, id: (tp && ((tp.project && tp.project.id) || tp.id)) || "",
-        folder: (tp && tp.project && tp.project.folder) || (tp && tp.folder) || ""
+        teams: (tp && tp.project && tp.project.teams) || (tp && tp.teams) || []
       }));
       if (tIdx >= 0) {
         S.teamTab = tIdx;
@@ -20096,7 +20049,8 @@
         teamId,
         catId,
         catTitle,
-        teamName: fromName
+        teamName: fromName,
+        others: ctOthers(dir, teamId)
       };
       S.cover = "team-leave";
       S.err = null;
@@ -20104,104 +20058,11 @@
     },
     "do-team-leave": () => ACTS["do-team-catalog-leave"](),
     "team-leave": (el) => ACTS["team-catalog-leave"](el),
-    "team-catalog-move": async (el) => {
-      const dir = (el && el.getAttribute && el.getAttribute("data-dir")) || "";
-      const teamId = (el && el.getAttribute && el.getAttribute("data-team")) || "";
-      const catId = (el && el.getAttribute && el.getAttribute("data-cat")) || "";
-      const fromTeam = (S.teams || []).find((t) => t && t.id === teamId);
-      const pr = (S.projects || []).find((p) => (dir && samePath(p.dir, dir)) || p.id === catId);
-      const catTitle = (pr && (pr.name || pr.title)) || (fromTeam && fromTeam.project && fromTeam.project.name) || catId;
-      const otherTeams = chooseTeams().filter((t) => t && t.id !== teamId);
-      const targetId = otherTeams[0] ? otherTeams[0].id : "";
-      S.teamMove = {
-        dir,
-        fromTeamId: teamId,
-        catId,
-        catTitle,
-        targetId
-      };
-      S.cover = "team-move";
-      S.err = null;
-      paintCover();
-    },
-    "team-move-finish": async (el) => {
-      const p = S.open || {};
-      const dir = (p.project && p.project.dir) || p.dir || "";
-      const moving = (p.project && p.project.moving) || p.moving || {};
-      const toTeamId = moving.to || (el && el.getAttribute && el.getAttribute("data-to")) || "";
-      if (S.teamMoveBusy) return;
-      S.teamMoveBusy = true;
-      const res = API && API.teamMoveCatalog ? await API.teamMoveCatalog(dir, toTeamId) : { error: "No API" };
-      S.teamMoveBusy = false;
-      if (!res || res.error) {
-        S.err = errOf(res);
-        if (API && API.teams) {
-          try {
-            const tr = await API.teams();
-            if (tr && tr.teams) S.teams = tr.teams;
-          } catch {}
-        }
-        await refreshHeld(dir);
-        paint();
-        const said = errText();
-        if (said) tell(said);
-        return;
-      }
-      S.err = null;
-      const toTeam = (S.teams || []).find((t) => t && t.id === toTeamId);
-      const teamLabel = toTeam ? teamName(toTeam) : "";
-      S.teamToast = T("The catalog is on {TEAM} now.", { TEAM: teamLabel });
-      tell(S.teamToast);
-      if (API && API.teams) {
-        try {
-          const tr = await API.teams();
-          if (tr && tr.teams) S.teams = tr.teams;
-        } catch {}
-      }
-      await refreshHeld(dir);
-      paint();
-    },
-    "team-move-back": async (el) => {
-      const p = S.open || {};
-      const dir = (p.project && p.project.dir) || p.dir || "";
-      const moving = (p.project && p.project.moving) || p.moving || {};
-      const fromTeamId = moving.from || (el && el.getAttribute && el.getAttribute("data-to")) || "";
-      if (S.teamMoveBusy) return;
-      S.teamMoveBusy = true;
-      const res = API && API.teamMoveCatalog ? await API.teamMoveCatalog(dir, fromTeamId) : { error: "No API" };
-      S.teamMoveBusy = false;
-      if (!res || res.error) {
-        S.err = errOf(res);
-        if (API && API.teams) {
-          try {
-            const tr = await API.teams();
-            if (tr && tr.teams) S.teams = tr.teams;
-          } catch {}
-        }
-        await refreshHeld(dir);
-        paint();
-        const said = errText();
-        if (said) tell(said);
-        return;
-      }
-      S.err = null;
-      const fromTeam = (S.teams || []).find((t) => t && t.id === fromTeamId);
-      const teamLabel = fromTeam ? teamName(fromTeam) : "";
-      S.teamToast = T("The catalog is on {TEAM} now.", { TEAM: teamLabel });
-      tell(S.teamToast);
-      if (API && API.teams) {
-        try {
-          const tr = await API.teams();
-          if (tr && tr.teams) S.teams = tr.teams;
-        } catch {}
-      }
-      await refreshHeld(dir);
-      paint();
-    },
     "team-leave-finish": async (el) => {
       const p = S.open || {};
       const dir = (p.project && p.project.dir) || p.dir || "";
-      const teamId = (p.project && p.project.sealedTeam) || p.sealedTeam || (el && el.getAttribute && el.getAttribute("data-team")) || "";
+      const teamId = (el && el.getAttribute && el.getAttribute("data-team")) || "", others = ctOthers(dir, teamId);
+      const leftTeam = (S.teams || []).find((t) => t && t.id === teamId), leftName = leftTeam ? teamName(leftTeam) : T("Team");
       const catId = (p.project && p.project.id) || p.id || (el && el.getAttribute && el.getAttribute("data-cat")) || "";
       if (S.teamLeaveBusy) return;
       S.teamLeaveBusy = true;
@@ -20222,7 +20083,7 @@
         return;
       }
       S.err = null;
-      S.teamToast = T("The catalog is off the team, and it publishes nowhere until it is given a team.");
+      S.teamToast = ctLeftSaid(others, leftName);
       tell(S.teamToast);
       if (API && API.teams) {
         try {
@@ -20543,28 +20404,6 @@
       S.fileNameEditing = false; S.fileNameTyped = null; S.err = null;
       if (onDir(dir)) paintMain();
     },
-    /* A LINKED COPY, made beside the original and opened in a tab of its own (src/link.mjs). */
-    "link-copy": async () => {
-      if (!S.open || !(await edsClear(S.open.dir))) return;
-      const r = await API.linkedCopy(S.open.dir);
-      if (!r || r.error) { S.err = errOf(r); S.linkErr = true; paintMain(); return; }
-      S.err = null; S.linkErr = false;
-      await loadProjects();
-      landOn(r);
-    },
-    /* "Bring up to the original": the original's latest published edition into this copy's review queue. */
-    "link-bring": async () => {
-      if (!S.open) return;
-      const dir = S.open.dir;
-      const r = await API.bringUp(dir);
-      if (!S.open || S.open.dir !== dir) return;
-      if (!r || r.error) { S.err = errOf(r); S.linkErr = true; if (onDir(dir)) paintMain(); return; }
-      const again = await API.open(dir);
-      if (!S.open || S.open.dir !== dir) return;
-      if (again && !again.error) S.open = again;
-      S.err = null; S.linkErr = false;
-      if (onDir(dir)) paintMain();
-    },
     "file-name-cancel": () => {
       if (!S.fileNameEditing) return;
       S.fileNameEditing = false; S.fileNameTyped = null; S.err = null;
@@ -20810,10 +20649,6 @@
       S.newStart = el.getAttribute("data-v");
       newRepaint('.newcat .seg [data-v="' + S.newStart + '"]');
     },
-    "new-from": (el) => {
-      S.newFrom = el.value;
-      newRepaint("#newFrom");
-    },
     /* One press makes one catalog: a second while the first is under way is let go. A catalog made from a file stays where the
        import is cancelled or fails, empty, and its tab is the catalog's from the moment it is made. */
     "do-new": async () => {
@@ -20822,19 +20657,12 @@
       const name = el ? el.value.trim() : "";
       if (el) S.newName = el.value;
       if (!name) return; /* plant:nco-blank */
-      const start = newStartNow(), from = start === "copy" ? newOriginal() : null;
-      if (start === "copy" && !from) return;
+      const start = newStartNow();
       S.newBusy = true;
       try {
-        if (from) {
-          /* The list is read again, and a copy that has come to stand meanwhile is shown, never made over (the shell would open it). The
-             original picked is sent as it stands, gone or moved or not: the shell refuses it in its own words. */
-          await loadProjects();
-          if (heldLinked(from.id, "")) { newRepaint(); return; }
-        }
-        const r = from ? await API.linkedCopy(from.dir, name) : await API.newProject(name, newLangs());
+        const r = await API.newProject(name, newLangs());
         if (!r || r.error) { S.err = errOf(r); newRepaint(); return; }
-        S.err = null; S.newLangs = null; S.newName = ""; S.newStart = "empty"; S.newFrom = ""; S.newFolder = null;
+        S.err = null; S.newLangs = null; S.newName = ""; S.newStart = "empty"; S.newFolder = null;
         await loadProjects();
         landOn(r);
         newMade(r.dir); /* plant:nco-becomes */
@@ -21208,7 +21036,7 @@
          (prBackTo). Was: the press threw the team leader onto that catalog's Team page, which did not name it. */
       S.prList = null; S.prRoll = null;
       if (damagedAsk()) return;
-      if (!S.open.project.sealedTeam) { /* plant:u1-publish-place */
+      if (!(S.open.project.teams || []).length) { /* plant:u1-publish-place */
         const dir = S.open.dir;
         const [p] = await Promise.all([API.publishPlan ? API.publishPlan(dir) : null, chgRead(dir)]);
         if (p && p.damaged) { damagedAsk(p); return; }
@@ -21217,6 +21045,8 @@
         S.prNoTeam = { dir }; S.cover = "pr-noteam"; S.err = null; paint();
         return;
       }
+      /* The computers of several teams are counted from the teams as they stand now. */
+      if (S.open.project.teams.length > 1 && API.teams) { const tr = await API.teams().catch(() => null); if (tr && Array.isArray(tr.teams)) S.teams = tr.teams; }
       const back = S.prBackNext && samePath(S.prBackNext.dir, S.open.dir) ? S.prBackNext : null;
       S.prBackNext = null;
       const [r, desks] = await Promise.all([API.publishPlan(S.open.dir), prDesksRead(S.open.dir), chgRead(S.open.dir)]);
@@ -21408,15 +21238,14 @@
       try {
         prPressing(S.plan.next);
         pdStart();
-        r = await API.publish(S.plan.dir, { override: over || null, leadNotes: sent, coverShowed: S.plan.print || null, coverFolder: S.plan.folder || "", coverNewer: S.plan.newer ? S.plan.newer.rev : 0 });
+        r = await API.publish(S.plan.dir, { override: over || null, leadNotes: sent, coverShowed: S.plan.print || null, coverFolder: S.plan.place || "", coverNewer: S.plan.newer ? S.plan.newer.rev : 0 });
       } finally { if (!r || r.error || r.refused) { prBusy = false; prSkipped = false; pdDrop(); } }
       /* A key the press made (the sense pass's finding 9) reaches every screen that shows it, landed or refused. */
       if (r && r.signing && S.host) S.host.signing = r.signing;
       if (!r || r.error) { S.err = errOf(r); paintCover(); return; }
       if (r.refused === "changed") { await prAgain(); return; } /* plant:pl1-cover-again */
       if (r.refused) { S.err = r.said || r.message; paintCover(); return; }
-      if (prSentIs(S.plan.dir, r)) r.held = true;
-      else if (prToldOf(prLost, S.plan.dir, r)) r.syncFailed = true; /* told before the answer was in */
+      prTold.filter((v) => prToldOf(v, S.plan.dir, r)).forEach((v) => prTakes(r, v)); /* told before the answer was in */
       /* THE DRAWING IS NOT THE PUBLISH: the file is written by now, and whatever the drawing meets, the window lands */
       try { await prGo(r); } catch (_) { /* nothing to undo: the edition is out */ }
       pdDrop();
@@ -22822,7 +22651,7 @@
   const CORE = {
     $, ACTS, API, I, PREF_DEFAULTS, S, T, adminTabIn, dated, edDay, aiHost, aiLoad, aiSet, announce, applyAnimations, applyDensity, applyTheme,
     bubbleModule, ceKeyOf, chooseTeams, chordSaid, computerHtml, computerNumbers, coverCancel, cutSoon, edDropUnsaved, edUnsavedAll, edsClear, edsUp, emptyIcon, errBoxHtml, errOf, errText, esc, faceBlank, faceScroll, firstNameOf, fullNamed, hasRev, joinedSaid, knownName, personLine,
-    chosenAll, chosenDrop, chosenIds, chosenOf, chosenPaint, chosenPrune, ctxStub, onlyOf, rowHeld, SELECTS, selectedSaid, doorDown, heldLinked, homeWaitStart, landOn, leave, licenceSaid, listedProjects, loadProjects, localDay, markHtml, monoSaid, monoVars,
+    chosenAll, chosenDrop, chosenIds, chosenOf, chosenPaint, chosenPrune, ctxStub, onlyOf, rowHeld, SELECTS, selectedSaid, doorDown, heldBase, homeWaitStart, landOn, leave, licenceSaid, listedProjects, loadProjects, localDay, markHtml, monoSaid, monoVars,
     motionOff, nameField, namesKept, naming, newerNote, newerOut, newerStands, onRelay, onScreen, onTeamDir, openHomeTeam,
     openToSection, openUpgradePlan, paint, paintAcctPop, paintCover, paintDiscs, paintMain, paintNewPage, personShown, prBackTo, projectsMark, proxyAskHang,
     fieldCount, fieldHtml, refreshHeld, revTitle, saidOn, saidOnIn, saidText, samePath, saveTeamTyped, sayOnly, screenOpen, searchFold, seg, sentLine,
@@ -22849,10 +22678,14 @@
   } = Object.assign(CORE, window.STUDIO_SCREENS.settings(CORE));
   Object.assign(ACTS, SETTINGS_ACTS);
   const {
-    TEAM_ACTS, desksBodyHtml, desksLoad, keyMade, ordersAsk, ordersPaint, paintDesks, paintTeams, teamCoverHtml, teamLeaveCoverHtml, teamLetGoCoverHtml,
-    teamMoveCoverHtml, teamProjectInfo, teamTargetDir, tpToggle
+    TEAM_ACTS, desksBodyHtml, desksLoad, keyMade, ordersAsk, ordersPaint, paintDesks, paintTeams, teamCoverHtml, teamLetGoCoverHtml,
+    teamProjectInfo, teamTargetDir, tpToggle
   } = Object.assign(CORE, window.STUDIO_SCREENS.team(CORE));
   Object.assign(ACTS, TEAM_ACTS);
+  const {
+    CT_ACTS, ctAfterSaid, ctDetailsHtml, ctFrom, ctGoesHtml, ctHeard, ctLeftSaid, ctOnSaid, ctOthers, ctOwedTitle, ctRead, ctRows, ctWent, ctWentHtml, prSeveral, teamAddCoverHtml, teamLeaveCoverHtml
+  } = Object.assign(CORE, window.STUDIO_SCREENS.catalogTeams(CORE));
+  Object.assign(ACTS, CT_ACTS);
   const { adminOn } = Object.assign(CORE, window.STUDIO_SCREENS.admin(CORE));
   /* The Administration page (ui/org-page.js), on the parts of ui/administration.js it reads. */
   const {

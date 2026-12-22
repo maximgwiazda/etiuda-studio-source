@@ -18,6 +18,7 @@ import path from "node:path";
 import * as Engine from "./engine.mjs";
 import { readKeyFile, unlockKey, openLeadBox, statsKeysOf, keyIdFor } from "./sign.mjs";
 import { teamsFile, relayMirror } from "./team-store.mjs";
+import { rowsOf } from "./on-teams.cjs";
 import { versionParts } from "./engine-floor.mjs";
 import { readTeam, heldTeam, teamNameOf } from "./team.mjs";
 import { classify, editionsOf } from "./catalog-use.mjs";
@@ -42,6 +43,12 @@ function fileStamp(at) {
   } catch (e) { return e && e.code === "ENOENT" ? "-" : "?"; }
 }
 
+/* Whether a revision a desk reports is the newest, or behind it, by this Studio's own record of the catalog; where that record is not here it
+   is neither, since what is newest is not known. */
+function standing(rev, own) {
+  const newest = own && Number.isInteger(+own.rev) ? +own.rev : null, known = rev != null && newest != null;
+  return { current: known && rev >= newest, behind: known && rev < newest }; /* plant:tr-unknown */
+}
 function keyFor(teamKeys, team, epoch) {
   const own = (o, k) => !!o && typeof o === "object" && Object.prototype.hasOwnProperty.call(o, k);
   const byEpoch = own(teamKeys, String(team)) ? teamKeys[String(team)] : null;
@@ -65,12 +72,6 @@ function openInner(file, teamKeys) {
     const inner = JSON.parse(text);
     return inner && typeof inner === "object" && !Array.isArray(inner) ? inner : null;
   } catch { return null; }
-}
-
-function pathsSame(a, b) {
-  if (!a || !b) return false;
-  const p1 = path.resolve(String(a)), p2 = path.resolve(String(b));
-  return process.platform === "win32" ? p1.toLowerCase() === p2.toLowerCase() : p1 === p2;
 }
 
 // Caches by file path:
@@ -149,7 +150,7 @@ export async function readAllTeams(opts) {
           name: typeof pj.displayName === "string" && pj.displayName ? pj.displayName : base,
           id: draftId,
           rev,
-          folder: typeof pj.folder === "string" && pj.folder ? path.resolve(pdir, pj.folder) : ""
+          teams: rowsOf(pj).map((r) => r.team)
         });
       } catch {}
     }
@@ -270,12 +271,12 @@ export async function readAllTeams(opts) {
     // Listed catalogs
     const catalogs = Array.isArray(teamObj.catalogs) ? teamObj.catalogs.slice() : [];
 
-    // The library's catalogs of this team: every one the team lists, or whose folder is the team's (board 962 stage 5, T3). The
+    // The library's catalogs of this team: every one the team lists, or whose own record names the team (src/on-teams.cjs). The
     // first stays `project`, which stage 1's screens read until T5 moves them; a teammate's catalog takes its title and rev from
     // its own project, so a teammate on the team's second catalog is not named or judged by the first.
     const teamProjects = [];
     for (const p of projects) {
-      if (catalogs.includes(p.id) || (folder && p.folder && pathsSame(p.folder, folder))) {
+      if (catalogs.includes(p.id) || p.teams.includes(tid)) {
         teamProjects.push({ id: p.id, name: p.name, dir: p.dir, rev: p.rev });
       }
     }
@@ -393,14 +394,13 @@ export async function readAllTeams(opts) {
                 behind: false
               };
             } else {
-              const currentRev = ownP && Number.isInteger(+ownP.rev) ? +ownP.rev : inRev;
-              const isCurrent = inRev != null && currentRev != null ? inRev >= currentRev : true;
+              const stands = standing(inRev, ownP);
               catalogInUse = {
                 title: (ownP && ownP.name) || catFacts.title || catId,
                 rev: inRev,
                 foreign: false,
-                current: isCurrent,
-                behind: !isCurrent
+                current: stands.current,
+                behind: stands.behind
               };
             }
           }
@@ -443,14 +443,13 @@ export async function readAllTeams(opts) {
                 behind: false
               };
             } else {
-              const currentRev = ownP && Number.isInteger(+ownP.rev) ? +ownP.rev : inRev;
-              const isCurrent = inRev != null && currentRev != null ? inRev >= currentRev : true;
+              const stands = standing(inRev, ownP);
               catalogInUse = {
                 title: (ownP && ownP.name) || c.title || catId,
                 rev: inRev,
                 foreign: false,
-                current: isCurrent,
-                behind: !isCurrent
+                current: stands.current,
+                behind: stands.behind
               };
             }
           } else if (last.catalog) {
