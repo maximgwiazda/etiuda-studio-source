@@ -366,7 +366,7 @@ function takeInAt(home, project, o) {
   const owed = relay ? owedByAll(project) : []; /* plant:ct-unsent-all */
   const above = [], known = Math.max(+project.rev || 0, eds.length ? +own(eds[0]).rev || 0 : 0);
   const here = ownOf(doc, above), instead = here ? [] : above.filter((e) => owed.includes(e));
-  const beside = relay && !here && owedOf(row).some((e) => Number(own(e).rev) <= doc.rev); /* plant:ct-take-beside */
+  const beside = !here && owedOf(row).some((e) => Number(own(e).rev) <= doc.rev); /* plant:ct-take-beside */
   if (here ? !owed.length || owed.includes(here) : doc.rev <= known && !instead.length && !beside) return true;
   if (signedDoc(doc) ? !signatureHolds(doc, o.leadPub) : signedDoc(eds.length ? own(eds[0]) : null)) return false;
   const stem = path.basename(o.ecAt, ".ec") + " (conflicted copy";

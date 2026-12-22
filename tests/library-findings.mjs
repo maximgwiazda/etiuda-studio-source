@@ -259,9 +259,10 @@ async function main() {
     }
 
     /* lf10: the row facts count what Review holds, never a language still awaited */
-    const main = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
-    const facts = main.slice(main.indexOf('answer("studio:row-facts"'), main.indexOf('answer("studio:import-pick"'));
-    check(/const checks = findings \+ \(lint\.suggestions \| 0\);/.test(facts) && !/awaiting/.test(facts.replace(/\/\*[\s\S]*?\*\//g, "")),
+    const main = fs.readFileSync(path.join(ROOT, "src", "studio.mjs"), "utf8"), at = main.indexOf("function rowFacts(");
+    const facts = at < 0 ? "" : main.slice(at, main.indexOf("\n}", at));
+    check(/const findings = inReview\(lint\);/.test(facts) && /const inReview = \(lint\) => \(lint\.errors \| 0\) \+ \(lint\.warnings \| 0\) \+ \(lint\.suggestions \| 0\);/.test(main)
+      && !/awaiting/.test(facts.replace(/\/\*[\s\S]*?\*\//g, "")),
       "lf10 the Library's count is errors, warnings and suggestions, the findings Review holds, with no language awaited added", facts.slice(0, 600));
 
     /* lf7 the table and the source, read as text */
