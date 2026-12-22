@@ -1010,11 +1010,12 @@ async function main(argv) {
     page.S.rv = page.rvState(clone(listed));
     page.S.stack = { dir: p.dir, files: {}, fresh: new Set(), answers: {}, changed: {}, seen: {}, later: {}, from: {}, applied: 0, wholes: [], seq: 0 };
     const items = page.__get("stkGather")();
-    const SAID = "This reply has changed since the desk flagged it.";
+    const SAID = "This reply has changed since it was flagged.";
     const one = items.find((x) => x.kind === "flag" && x.cardId === p.c1), two = items.find((x) => x.kind === "flag" && x.cardId === p.c2);
     /* The designer's Polish for it. */
     const plSaid = loadPage({ api: {}, uiLang: "pl" }).page.__get("T")(SAID);
-    const ok = !!one && !!two && one.body.indexOf(SAID) >= 0 && two.body.indexOf(SAID) < 0 && plSaid === "Odpowiedź zmieniono po tym, jak stanowisko ją zgłosiło.";
+    const ok = !!one && !!two && one.body.indexOf(SAID) >= 0 && two.body.indexOf(SAID) < 0 && plSaid === "Odpowiedź zmieniono po zgłoszeniu."
+      && one.tag === "Flagged by a team member" && !/\bdesks?\b/i.test(one.tag + " " + one.src + " " + one.body.replace(/<[^>]+>/g, " "));
     if (!ok) process.stderr.write("       fl5c failed: " + JSON.stringify({ flags: listed.flags, one: one && one.body, two: two && two.body }) + "\n");
     return ok;
   });

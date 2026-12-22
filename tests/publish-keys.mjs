@@ -165,6 +165,7 @@ async function openPublish(page) {
   await page.evaluate(() => document.querySelector("#discPublish").click());
   await until(page, () => !!document.querySelector('#dlg [data-act="do-publish"]'), "the publish window");
   await idle(page);
+  await new Promise((r) => setTimeout(r, 1100)); /* Confirm takes no press for the window's first second */
 }
 const look = (page) => page.evaluate(() => {
   const a = document.activeElement;

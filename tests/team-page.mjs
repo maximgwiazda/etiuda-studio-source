@@ -669,7 +669,8 @@ const barSaid = (page) => page.evaluate(() => { const b = document.querySelector
 const barPress = (page, words) => page.evaluate((w) => { const b = Array.from(document.querySelectorAll("#bulk button")).find((x) => x.textContent.replace(/\u00a0/g, " ").trim() === w); if (b) b.click(); return !!b; }, words);
 const cover = (page) => page.evaluate(() => { const b = document.querySelector("#scrim:not([hidden]) #dlg, #dlg:not([hidden])"), h = b && b.getClientRects().length ? b.querySelector("h2") : null;
   return { title: h ? h.textContent.replace(/\u00a0/g, " ").trim() : "", body: h ? b.innerText.replace(/\s+/g, " ") : "" }; });
-const coverPress = (page) => page.evaluate(() => { const b = document.querySelector('#dlg [data-act="do-member-remove"]'); if (b) b.click(); return !!b; });
+/* The cover's Confirm takes no press for its first second. */
+const coverPress = async (page) => (await new Promise((r) => setTimeout(r, 1100)), page.evaluate(() => { const b = document.querySelector('#dlg [data-act="do-member-remove"]'); if (b) b.click(); return !!b; }));
 const waited = (page) => page.evaluate(() => { const b = document.querySelector("#main [data-waiting-done]"); return b ? { text: b.innerText.replace(/\s+/g, " ").trim(), states: Array.from(b.querySelectorAll("[data-waiting-one]")).map((x) => x.getAttribute("data-waiting-one") + (x.hasAttribute("data-n") ? " " + x.getAttribute("data-n") : "")),
   again: !!b.querySelector('[data-act="waiting-again"]') } : { text: "", states: [], again: false }; });
 /* TEAM_PAGE_SHOTS=<folder> writes the selection's scenes, each in both themes. */

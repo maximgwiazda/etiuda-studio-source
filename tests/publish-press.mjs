@@ -40,7 +40,7 @@ const tableSaid = (start, vars) => {
 const SCRATCH = path.join(ROOT, "scratch", "publish-press");
 /* The window stays after a publish until Close; Close asked while the press is out closes it as soon as the answer is in. */
 const pressClosed = (page, a) => { const g = page.ACTS["do-publish"](a); if (page.__get("prBusy")) page.ACTS["cover-close"](); return g; };
-const EXPECTED = 50; /* pr3l and pr3n with the window that stays after the press and the one computer's words; 32 before, less p5d with the desks' versions no longer said, and pr3t, pr3u, pw1, pn1, pn2 and pf1 with the simpler publish window, pr3v, pr3w, pr2e2 and pr2e3, and pr3e in each language, pr3x and pr3y, and pr3z in each language */
+const EXPECTED = 67; /* pr3l and pr3n with the window that stays after the press and the one computer's words; 32 before, less p5d with the desks' versions no longer said, and pr3t, pr3u, pw1, pn1, pn2 and pf1 with the simpler publish window, pr3v, pr3w, pr2e2 and pr2e3, and pr3e in each language, pr3x and pr3y, and pr3z in each language */
 
 /* ETIUDA_PLANTS=off (a merge's area run) skips the plant legs pr3i, pr3l and pr3n and counts them toward EXPECTED;
    the release profile runs with plants on, so they still run there. */
@@ -99,6 +99,49 @@ async function main(argv) {
       "pr1b after a publish every card is as it was; then a changed, a retired, a new and a deleted card read c, r, n and r;"
       + " CONTROL: the same edition untouched reads u throughout: " + JSON.stringify([kinds(same), kinds(moved)]));
 
+    /* NOTHING WOULD CHANGE FOR ANYONE: the team holds the last revision and the draft would publish as that one. Any change, the order of
+       two replies included, another team, or a file gone from the team's place, and there is something to send. */
+    {
+      const still = (await S.newProject(root, "Still", [{ code: "en", name: "English" }])).dir, place = path.join(SCRATCH, "still-share");
+      fs.mkdirSync(place, { recursive: true });
+      const shelf = (await S.addTag(still, "shelf", { en: "General" })).tag.id;
+      const x = (await S.addCard(still, shelf, "One", "Hello.")).card.id;
+      await S.addCard(still, shelf, "Two", "Good day.");
+      await S.setPublishFolder(still, place);
+      const unchanged = async () => (await S.publishPlan(still)).unchanged;
+      const never = await unchanged();
+      await S.publishProject(still, { now: "2026-09-01T09:00:00.000Z" });
+      const TEAM = "t-0123456789abcdef", record = path.join(still, "project.json");
+      const report = path.join(still, "archive", fs.readdirSync(path.join(still, "archive")).filter((n) => !n.startsWith("."))[0], "report.json");
+      const onTeam = (f, v) => fs.writeFileSync(f, JSON.stringify(Object.assign(JSON.parse(fs.readFileSync(f, "utf8")), v)));
+      onTeam(record, { sealedTeam: TEAM });
+      onTeam(report, { sealed: { team: TEAM, epoch: 1 } });
+      const same = await unchanged();
+      onTeam(record, { owed: [path.basename(path.dirname(report))] });
+      const owedPlan = await S.publishPlan(still);
+      onTeam(record, { owed: undefined });
+      await S.saveCard(still, x, { title: { en: "One, again" } });
+      const edited = await unchanged();
+      await S.saveCard(still, x, { title: { en: "One" } });
+      const back = await unchanged();
+      const at = path.join(still, "draft.json"), draft = JSON.parse(fs.readFileSync(at, "utf8"));
+      fs.writeFileSync(at, JSON.stringify(Object.assign({}, draft, { cards: draft.cards.slice().reverse() })));
+      const reordered = await unchanged();
+      fs.writeFileSync(at, JSON.stringify(draft));
+      onTeam(record, { sealedTeam: "t-fedcba9876543210" });
+      const moved = await unchanged();
+      onTeam(record, { sealedTeam: TEAM });
+      const file = path.join(place, fs.readdirSync(place).find((n) => n.endsWith(".ec")));
+      fs.renameSync(file, file + ".away");
+      const gone = await unchanged();
+      check([never, same, edited, back, reordered, moved, gone].join() === "false,true,false,true,false,false,false",
+        "pr1c nothing would change only where the team's file is the last revision, on the same team, and the draft is as it was: "
+        + JSON.stringify({ never, same, edited, back, reordered, moved, gone }));
+      check(owedPlan.unchanged === false && owedPlan.owed === true,
+        "pr1d a last revision still owed to the team is something to send, though the draft has not moved since: "
+        + JSON.stringify([owedPlan.unchanged, owedPlan.owed]));
+    }
+
     /* ---- 2. THE PRESS, painted ----------------------------------------------------------------------------------- */
     const desks = { value: null };
     const calls = [];
@@ -124,10 +167,87 @@ async function main(argv) {
     const legend = said((/id="pwcLegend">([\s\S]*?)<\/div>/.exec(h) || [])[1]);
     const line = said((/<p class="pwc-line">([\s\S]*?)<\/p>/.exec(h) || [])[1]);
     check(P.S.cover === "publish" && /<h2>Publish Press<\/h2>/.test(h) && said((/aria-label="(rev[^"]*)"/.exec(h) || [])[1]) === "rev 1 becomes rev 2"
-          && /^1 new reply 1 reply changed 2 replies retired 1 reply as in rev 1 \([^)]+\) 3 replies go out in rev 2 \([^)]+\)$/.test(legend)
+          && /^1 new reply 1 reply changed 2 replies retired 1 reply as in rev 1 3 replies go out in rev 2$/.test(legend)
           && line === "Every desk that reads the folder is offered this revision, and nothing changes for anyone until they accept it.",
       "pr2a the press names the project, the revision it makes, the strip's counts and the line under the title: "
       + JSON.stringify([legend, line]));
+    /* A SLOW DOUBLE CLICK ON PUBLISH LANDS ON CONFIRM: for the window's first second no press reaches it, by pointer or key (run) or by
+       Enter from the empty note (confirmKey), and the same holds for the other two confirmations that cannot be taken back. */
+    {
+      const clock = home.sandbox.performance, held = [], kept = {};
+      let now = 1000;
+      home.sandbox.performance = { now: () => now };
+      const acts = ["do-publish", "do-member-remove", "keys-replace-go", "cover-close"];
+      acts.forEach((a) => { kept[a] = P.ACTS[a]; P.ACTS[a] = () => { held.push(a); }; });
+      const button = (a) => ({ getAttribute: (k) => (k === "data-act" ? a : null), closest: () => null, disabled: false });
+      P.S.cover = null; P.paintCoverOnly(); P.S.cover = "publish"; P.paintCoverOnly();
+      const note = { tagName: "TEXTAREA", value: "", getAttribute: (k) => (k === "data-lead" ? "en" : null), closest: (s) => (s === "#dlg" ? { querySelector: () => button("do-publish") } : null) };
+      const press = () => { acts.forEach((a) => P.run(button(a))); P.confirmKey({ key: "Enter", target: note, preventDefault() {} }); };
+      now = 1999; press();
+      const early = held.splice(0).join();
+      now = 2000; press();
+      const late = held.splice(0).join();
+      acts.forEach((a) => { P.ACTS[a] = kept[a]; });
+      home.sandbox.performance = clock;
+      check(early === "cover-close" && late === "do-publish,do-member-remove,keys-replace-go,cover-close,do-publish",
+        "pr2w for a second after the window opens its Confirm takes no press, by pointer, key or Enter from the empty note; Cancel does: "
+        + JSON.stringify([early, late]));
+    }
+    /* A HELD KEY REPEATS, so past the second it would confirm by itself: a repeat presses none of the three, from the empty note or on the
+       button in hand, where the browser would click it unless the key is refused. */
+    {
+      const clock = home.sandbox.performance, held = [], kept = {}, acts = ["do-publish", "do-member-remove", "keys-replace-go", "cover-close"];
+      home.sandbox.performance = { now: () => 1e9 };
+      acts.forEach((a) => { kept[a] = P.ACTS[a]; P.ACTS[a] = () => { held.push(a); }; });
+      const button = (a) => { const el = { tagName: "BUTTON", disabled: false, getAttribute: (k) => (k === "data-act" ? a : null), closest: (s) => (s === "[data-act]" ? el : null) }; return el; };
+      const note = { tagName: "TEXTAREA", value: "", getAttribute: (k) => (k === "data-lead" ? "en" : null), closest: (s) => (s === "#dlg" ? { querySelector: () => button("do-publish") } : null) };
+      let refused = [];
+      const key = (target, repeat, name) => ({ key: "Enter", repeat, target, preventDefault() { refused.push(name); } });
+      P.S.cover = "publish";
+      P.confirmKey(key(note, true, "note"));
+      acts.forEach((a) => P.confirmKey(key(button(a), true, a)));
+      const repeated = [held.splice(0).join(), refused.join()];
+      refused = [];
+      P.confirmKey(key(note, false, "note"));
+      const once = [held.splice(0).join(), refused.join()];
+      acts.forEach((a) => { P.ACTS[a] = kept[a]; });
+      home.sandbox.performance = clock;
+      check(repeated.join("|") === "|note,do-publish,do-member-remove,keys-replace-go" && once.join("|") === "do-publish|note",
+        "pr2z a repeated Enter confirms nothing, from the empty note or on the button, and Cancel is left to the key; CONTROL: one press publishes: "
+        + JSON.stringify([repeated, once]));
+    }
+    {
+      const was = P.S.plan, confirm = /data-act="do-publish"/;
+      const painted = (more) => { P.S.plan = Object.assign({}, was, more); return P.coverHtml(); };
+      const off = painted({ unchanged: true, lastKeyId: "k1" });
+      const foot = off.slice(off.indexOf("pwc-foot"));
+      const newKey = painted({ unchanged: true, lastKeyId: "k1", signing: { opens: true, keyId: "k2" } });
+      const owed = painted({ owed: true });
+      P.S.plan = was;
+      check(/<h2>Revision 1 is saved, not yet sent\.<\/h2>/.test(owed.replace(/\u00a0/g, " ")) && confirm.test(owed),
+        "pr2y over a revision still owed the window's title says it has not been sent, and Confirm is offered: "
+        + JSON.stringify((/<h2>[^<]*<\/h2>/.exec(owed) || [])[0]));
+      check(!confirm.test(off) && /id="prCancel"[\s\S]*<button class="btn solid pwc-none" disabled/.test(foot)
+            && said(off).indexOf("Since rev 1 (") >= 0 && /pwc-pane write pwc-gone/.test(off) && said(off).indexOf("Enter publishes") < 0
+            && said(off).indexOf("go out") < 0 && confirm.test(newKey),
+        "pr2x where nothing would change the window says so, Confirm keeps its place unseen and Cancel stays; CONTROL: a revision another key would sign is offered: "
+        + JSON.stringify([said((/<p class="pwc-line">([\s\S]*?)<\/p>/.exec(off) || [])[1]), foot.slice(-260)]));
+    }
+    /* A REFUSED PRESS OVER A CHANGED DRAFT repaints the window with counts nobody has read, so the second starts again. */
+    {
+      const clock = home.sandbox.performance, held = [], kept = P.ACTS["do-publish"], plan = P.S.plan;
+      let now = 1e9;
+      home.sandbox.performance = { now: () => now };
+      P.ACTS["do-publish"] = () => { held.push(now - 1e9); };
+      const button = { getAttribute: (k) => (k === "data-act" ? "do-publish" : null), closest: () => null, disabled: false };
+      P.S.plan = Object.assign({}, plan, { dir });
+      await P.__get("prAgain")();
+      now += 999; P.run(button);
+      now += 1; P.run(button);
+      P.ACTS["do-publish"] = kept; P.S.plan = plan;
+      home.sandbox.performance = clock;
+      check(held.join() === "1000", "pr2aa after the catalog changed under the window, its Confirm takes no press for a second again: " + JSON.stringify(held));
+    }
     const gates = [...h.matchAll(/<div class="pwc-gate" data-gate="[a-z]+"><span class="g ([a-z]+)"/g)].map(m => m[1]);
     const gateNames = [...h.matchAll(/data-gate="([a-z]+)"/g)].map(m => m[1]).join(",");
     check(gates.length === 5 && gates.every(g => g === "ok") && /5 of 5/.test(said(h)) && !/id="notes"/.test(h)
@@ -135,9 +255,9 @@ async function main(argv) {
           && gateNames === "lint,langs,file,sign,licence",
       "pr2b five gates pass, the signature's among them, and none for the seal or the archive copy; one note box in each language, one shown at a time, and no second box: "
       + gateNames);
-    check(!/Plain|Sealed/.test(said(h)) && !/class="kdisc/.test(h) && /<span class="stamp mono" data-stamp>[^<]+<\/span>/.test(h)
+    check(!/Plain|Sealed/.test(said(h)) && !/class="kdisc/.test(h) && !/data-stamp/.test(h)
           && !/<span class="k">Revision<\/span>/.test(h),
-      "pr2c the press says neither Plain nor Sealed and prints no key; the dated stamp is small print under the rev, not a column of its own (was: a Revision column)");
+      "pr2c the press says neither Plain nor Sealed and prints no key; it says the rev and no date beside it");
     desks.value = { team: { sealed: true, epoch: 3, leadPrint: "87ad0879ac3e9ff6", roster: [
       { name: "Ola", admitted: true }, { name: "Jan", admitted: true }, { name: "Ewa", admitted: false }] } };
     await P.ACTS.publish();
@@ -175,9 +295,8 @@ async function main(argv) {
           && headOf(P, asFile, relayAt) === firstEn && headOf(P, toOther, relayAt) === firstEn
           && headOf(P, withK1, relayAt) === laterEn && headOf(P, withK1, share) === folderLaterEn
           && headOf(P, asFile, share) === "Every desk that reads the folder is offered this revision, and nothing changes for anyone until they accept it."
-          && (headOf(P, withK1, relayAt), /<p class="pwd-how">Each computer loads revision \d+ by itself, between conversations\./.test(P.coverHtml().replace(/\u00a0/g, " ")))
-          && (headOf(P, asFile, relayAt), !/pwd-how/.test(P.coverHtml())),
-      "pr2f a revision after one that reached this team says the computers load it by itself, the pane's foot too; a first one, a catalog sent before only as a file and one going to another team than last time keep the sentence that each asks, and the pane's foot says nothing: "
+          && (headOf(P, withK1, relayAt), !/pwd-how/.test(P.coverHtml()) && (P.coverHtml().match(/by itself, between conversations/g) || []).length === 1),
+      "pr2f a revision after one that reached this team says once that the computers load it by itself; a first one, a catalog sent before only as a file and one going to another team than last time keep the sentence that each asks: "
       + JSON.stringify([asFile.toTeamBefore, toOther.toTeamBefore, toThis.toTeamBefore]));
     /* THE DESK LOADS BY ITSELF ONLY A REVISION SIGNED UNDER THE KEY IT ALREADY HOLDS: an unsigned one, one signed with another key than the last
        edition's, and one after an edition that was itself unsigned are asked about, so they keep the first publish's sentences. */
@@ -347,11 +466,14 @@ async function main(argv) {
     const words = (page, o) => page.__get("pdWords")(Object.assign({ dots: true, rev: 2 }, o));
     const wantEn = { sending: "Sending to Etiuda's servers…", way: "Sending to Etiuda's servers…",
       offline: "Saved on this computer. Studio sends it when it next connects, unless another computer publishes a revision before then.",
-      folder: "Revision 2 is in the folder. Each computer loads it from there by itself, between conversations." };
+      folder: "Revision 2 is in the folder. Each computer offers it, and its user decides.",
+      folderLater: "Revision 2 is in the folder. Each computer loads it from there by itself, between conversations." };
     const wantPl = { sending: "Wysyłanie na serwery Etiudy…", way: "Wysyłanie na serwery Etiudy…",
       offline: "Zapisano na tym komputerze. Studio wyśle wydanie przy najbliższym połączeniu, chyba że wcześniej nowe wydanie opublikuje inny komputer.",
-      folder: "Wydanie 2 jest już w folderze. Każdy komputer sam wczytuje je stamtąd, między rozmowami." };
-    const cases = { sending: { state: "sending" }, way: { state: "way" }, offline: { state: "offline" }, folder: { dots: false, state: "written" } };
+      folder: "Wersja 2 jest już w folderze. Każdy komputer zaproponuje jej wczytanie, a decyzja należy do użytkownika.",
+      folderLater: "Wydanie 2 jest już w folderze. Każdy komputer sam wczytuje je stamtąd, między rozmowami." };
+    const cases = { sending: { state: "sending" }, way: { state: "way" }, offline: { state: "offline" }, folder: { dots: false, state: "written" },
+      folderLater: { dots: false, state: "written", later: true } };
     const gotEn = {}, gotPl = {};
     Object.keys(cases).forEach((k) => { gotEn[k] = words(P, cases[k]).replace(/\u00a0/g, " "); gotPl[k] = words(pl.page, cases[k]).replace(/\u00a0/g, " "); });
     check(Object.keys(cases).every((k) => gotEn[k] === wantEn[k] && gotPl[k] === wantPl[k]),
@@ -384,6 +506,43 @@ async function main(argv) {
       const at = (b, k, dot) => nbsp(b.status[0]) === STATUS[lang][k] && b.status[1] === dot;
       check([heldAt, lateHeld, wayThen, offThen].every((b) => at(b, "held", "saved")) && [asked, way, other].every((b) => at(b, "way", "wait")) && at(off, "offline", "wait"),
         "pr3z " + lang + " the status text says the same of the revision, its dot green only for a published one: " + JSON.stringify([heldAt, asked, way, wayThen, off, offThen].map((b) => b.status)));
+    }
+    {
+      const dir = home.page.S.open.dir, sentNow = (v) => { home.page.__get("pressSent")(v); return bubble(home); };
+      home.page.__set("prSent", null);
+      titled(home, { syncPending: true });
+      const lost = sentNow({ dir, edition: "2026-10-22", sent: false }), found = sentNow({ dir, edition: "2026-10-22" });
+      /* the same in the window, still open on its pane */
+      const box = loadPage({ api, uiLang: "en" }), Z = box.page;
+      Z.S.plan = { dir, folder: relayFolder, rev: 1, next: 2, edition: "2026-10-22", langs: ["en"] };
+      Z.S.planDesks = { team: { id: "t-0123456789abcdef", roster: [{ id: "k-1", name: "Ola", admitted: true }] } };
+      const live = Z.__get("pdStart")();
+      Z.__get("pdAnswer")(live, { rev: 2, edition: "2026-10-22", syncPending: true });
+      Z.__get("pressSent")({ dir, edition: "2026-10-22", sent: false });
+      const inWindow = [live.state, said(box.node("#dlg .pwc-title h2").textContent), said(live.frame.innerHTML.replace(/<[^>]+>/g, " "))];
+      check(lost.title === TITLE.en.offline && /computer/i.test(lost.body) && found.title === TITLE.en.held && inWindow[0] === "offline"
+            && inWindow[1] === TITLE.en.offline && inWindow[2].indexOf("Saved on this computer") >= 0 && inWindow[2].indexOf("Sending") < 0,
+        "pr3ae a sending that fails after the press was answered is said as saved and not yet sent, in the window and in the bubble, never as"
+        + " still sending; a later sync that sends it says published: " + JSON.stringify([lost.title, found.title, inWindow.slice(0, 2)]));
+    }
+
+    {
+      /* A SLOW SEND THAT ENDS UNDER A REOPENED WINDOW: nothing is owed any more, so the window reads its plan again, or its Confirm would
+         send the same revision twice. */
+      let read = null, reads = 0;
+      const re = loadPage({ api: Object.assign({}, api, { publishPlan: (d) => { reads++; read = wire(S.publishPlan(d, licence)); return read; } }), uiLang: "en" }), Z = re.page;
+      const reopened = await wire(S.openProject(home.page.S.open.dir));
+      reopened.project.sealedTeam = "t-0123456789abcdef";
+      Object.assign(Z.S, { open: reopened, screen: "project", section: "cards", lang: "en", cover: "publish",
+        plan: Object.assign(await wire(S.publishPlan(reopened.dir, licence)), { owed: true }) });
+      const end = async (v) => { read = null; Z.__get("pressSent")(Object.assign({ dir: reopened.dir, edition: "2026-10-22" }, v)); await read; await new Promise((r) => setImmediate(r)); };
+      await end({ sent: false });
+      const lost = [reads, Z.S.plan.owed];
+      await end({});
+      const title = said((/<h2>([\s\S]*?)<\/h2>/.exec(re.node("#dlg").innerHTML) || [])[1]);
+      check(lost.join() === "0,true" && reads === 1 && Z.S.plan.owed === false && title === "Publish Press",
+        "pr3aj a send that ends while the reopened window stands takes the not-yet-sent title and its offer away; one that fails leaves them: "
+        + JSON.stringify([lost, reads, Z.S.plan.owed, title]));
     }
 
     const w2FolderEn = "The edition is in the team's folder.", w2FolderPl = "Wydanie jest już w folderze zespołu.";
@@ -526,6 +685,8 @@ async function main(argv) {
       const live = page.__get("pdStart")(), button = () => [box.node("#prGo").getAttribute("data-act"), said(box.node("#prGo").innerHTML.replace(/<[^>]+>/g, "")), box.node("#prCancel").hidden], before = button();
       const plain = (h) => nbsp(h).replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
       const first = live ? { state: live.state, have: live.have, html: plain(live.frame.innerHTML) } : null;
+      const gone = [], node = (s) => box.node("#dlg " + s);
+      [".pwc-pane.gates", ".pwc-pane.write"].forEach((s) => { node(s).classList = { add: (c) => gone.push(s.split(".").pop() + " " + c), remove() {}, toggle() {}, contains: () => false }; });
       let last = null;
       const realDrop = page.__get("pdDrop");
       page.__set("pdDrop", () => { const l = page.__get("pdLive"); if (l && !last) last = { state: l.state, have: l.have, html: plain(l.frame.innerHTML), button: button() }; realDrop(); });
@@ -533,7 +694,9 @@ async function main(argv) {
       page.__get("prSkip")();
       try { page.__get("prShut")(); } catch (_) { /* a tree before the window stayed has no Close to wait for */ }
       await run;
-      return { first, last, before, after: page.__get("pdLive") };
+      const top = { title: said(node(".pwc-title h2").textContent), line: node(".pwc-title .pwc-line").style.visibility || "", gone,
+        facts: said(node(".pwc-top .facts").innerHTML.replace(/<[^>]+>/g, " ")), strip: said(node(".pwc-strip").innerHTML.replace(/<[^>]+>/g, " ")) };
+      return { first, last, before, after: page.__get("pdLive"), top };
     };
     /* Ola has rev 2; Jan reports rev 1; Ewa, not admitted, rev 2; a teammate with no id, and one of Jan's name on another id, rev 2 */
     const reported = [{ id: "t-0123456789abcdef", teammates: [{ id: "k-1", admitted: true, catalog: { rev: 2 } }, { id: "k-2", admitted: true, catalog: { rev: 1 } },
@@ -563,6 +726,12 @@ async function main(argv) {
           && rFolderHeard.last.html.indexOf(wantEn.folder) < 0,
       "pr3k a team on a shared folder: the pane names the folder under the team's line; where its computers report nothing it shows no count and no bar, only that the"
       + " revision is in the folder; where a computer has reported, it is counted as on the servers: " + JSON.stringify([rFolder.last && rFolder.last.html.slice(0, 300), rFolderHeard.last && rFolderHeard.last.html.slice(0, 300)]));
+    const tops = [rGood, rFolder, rPending, rFailed].map((x) => x.top);
+    check(tops.map((t) => t.title).join("|") === "Published, rev 2|Published, rev 2|Revision 2 is being sent.|Revision 2 is saved, not yet sent."
+          && tops.every((t) => t.line === "hidden" && t.gone.join() === "gates pwc-gone,write pwc-gone" && /^Rev rev.2$/.test(t.facts)
+            && /as in rev.2/.test(t.strip) && !/go(es)? out/.test(t.strip)),
+      "pr3z after the press the window says what happened: its title and one rev, the strip as the new revision's, and neither the checks nor the note: "
+      + JSON.stringify(tops.map((t) => [t.title, t.line, t.gone.length, t.facts, t.strip.slice(0, 60)])));
 
     /* THE WINDOW STAYS AFTER THE PRESS until Close: four and a half seconds on, past any hold it ever had, it is still open on its pane,
        and Close, pressed then, closes it. */
@@ -626,6 +795,121 @@ async function main(argv) {
     });
     check(whereOf.every((w) => w.line === w.want && w.faces.join() === "O,J" && !w.old),
       "pr3y Where it goes counts each person once on the admitted computers, a face each, and holds no map and no count of computers in its heading, in English and Polish: " + JSON.stringify(whereOf));
+
+    const bare = (await S.newProject(root, "Bare", [{ code: "en", name: "English" }])).dir;
+    const bareOpen = await S.openProject(bare), barePlan = await S.publishPlan(bare);
+    check(bareOpen.lint.rows.length === 0 && barePlan.lint.rows.some((r) => r.why === "no cards"),
+      "pr3aa a new catalog's emptiness is no finding; CONTROL: the publish plan still says it cannot go out with no replies: "
+      + JSON.stringify([bareOpen.lint.rows.map((r) => r.why), barePlan.lint.rows.map((r) => r.why)]));
+
+    const mvDir = (await S.newProject(root, "Moved", [{ code: "en", name: "English" }])).dir;
+    const cat = (await S.addTag(mvDir, "shelf", { en: "Moorings" })).tag.id;
+    const scOne = (await S.addTag(mvDir, "request", { en: "A late boat" })).tag.id;
+    await S.addTag(mvDir, "request", { en: "A lost rope" });
+    await S.addCard(mvDir, cat, "First", "Hello.");
+    const second = (await S.addCard(mvDir, cat, "Second", "Goodbye.")).card.id;
+    await S.moveTag(mvDir, scOne, 1);
+    await S.moveCards(mvDir, [second], cat, (await S.openProject(mvDir)).draft.cards[0].id);
+    const changed = await S.changesSince(mvDir), mvOpen = await wire(S.openProject(mvDir));
+    const Q = loadPage({ api, uiLang: "en" }).page;
+    Object.assign(Q.S, { open: mvOpen, chg: Object.assign(JSON.parse(JSON.stringify(changed)), { dir: mvOpen.dir }) });
+    const orderRows = Q.__get("prRows")().o.map((r) => [r.t, said(r.run.replace(/<[^>]+>/g, "")), r.e.n]).filter((r) => /order/i.test(r[1]));
+    check(orderRows.map((r) => r[0] + ": " + r[1]).sort().join("|") === "Moorings: Order of replies changed|Scenarios: Scenario order changed"
+          && orderRows.every((r) => r[2] > 0),
+      "pr3ab a moved scenario and a reply moved within its category each have a row of their own, under what they belong to, with its Undo: "
+      + JSON.stringify(orderRows));
+
+    /* AN ORDER ROW'S UNDO BESIDE A REPLY'S EDIT puts the order back and leaves the edit. The one entry holding both is made here from two. */
+    {
+      const two = (await S.newProject(root, "Both", [{ code: "en", name: "English" }])).dir;
+      const bCat = (await S.addTag(two, "shelf", { en: "Moorings" })).tag.id;
+      const one = (await S.addCard(two, bCat, "First", "Hello.")).card.id;
+      const other = (await S.addCard(two, bCat, "Second", "Goodbye.")).card.id;
+      await S.saveCard(two, one, { body: { en: "Hello there." } });
+      await S.moveCards(two, [other], bCat, one);
+      const at = path.join(two, "changes.json"), j = JSON.parse(fs.readFileSync(at, "utf8"));
+      const moving = j.list.pop(), edit = j.list.pop();
+      j.list.push(Object.assign({}, moving, { cards: edit.cards }));
+      fs.writeFileSync(at, JSON.stringify(j));
+      const open = await wire(S.openProject(two)), chg = await S.changesSince(two);
+      const R = loadPage({ api, uiLang: "en" }).page;
+      Object.assign(R.S, { open, chg: Object.assign(JSON.parse(JSON.stringify(chg)), { dir: open.dir }), prList: "o", plan: { dir: two, strip: { groups: [] } } });
+      const button = (/<button[^>]*data-act="pr-undo" data-n="\d+"[^>]*>/.exec(R.__get("prListHtml")("")) || [""])[0];
+      const undone = await S.undoChange(two, moving.n, "order").catch((e) => ({ error: e.message }));
+      const after = (await S.openProject(two)).draft.cards.map((c) => c.body.en), left = (await S.changesSince(two)).list.find((x) => x.n === moving.n);
+      check(/data-part="order"/.test(button) && !undone.error && after.join("|") === "Hello there.|Goodbye." && !!left && !left.order && left.cards.length === 1,
+        "pr3ai an order row's Undo, where its change also rewrote a reply, puts the order back and keeps the words: "
+        + JSON.stringify([button.slice(0, 120), undone.error || null, after, left && [!!left.order, left.cards.length]]));
+    }
+
+    const wdDir = (await S.newProject(root, "Words", [{ code: "en", name: "English" }])).dir;
+    const wCat = (await S.addTag(wdDir, "shelf", { en: "Moorings" })).tag.id;
+    const wSc = (await S.addTag(wdDir, "request", { en: "A late boat" })).tag.id;
+    const signOff = (said) => ({ list: [{ name: "SIGN_OFF", about: "closing words", rules: [{ when: [], write: { en: said } }] }] });
+    await S.saveVariables(wdDir, signOff("Kind regards"));
+    await S.saveVariables(wdDir, signOff("Best wishes"));
+    await S.saveTag(wdDir, wSc, { action: { en: "Check the berth" } });
+    await S.saveTag(wdDir, wCat, { hue: 2 });
+    const wOpen = await wire(S.openProject(wdDir));
+    const W = loadPage({ api, uiLang: "en" }).page;
+    Object.assign(W.S, { open: wOpen, chg: Object.assign(JSON.parse(JSON.stringify(await S.changesSince(wdDir))), { dir: wOpen.dir }) });
+    const all = W.__get("prRows")().o.map((r) => [r.t, r.what, said(r.run.replace(/<\/?(del|ins)>/g, "|").replace(/<[^>]+>/g, ""))]);
+    const has = (t, what, text) => all.some((r) => r[0] === t && r[1] === what && r[2].indexOf(text) >= 0);
+    check(has("Variables", "{SIGN_OFF}", "|Kind regards||Best wishes|") && !all.some((r) => /list:|\{"/.test(r[2]))
+          && has("Scenarios", "comment action", "|Check the berth|") && has("Category", "colour", "|Green|"),
+      "pr3ac a changed variable has a row with its name and its words before and after, and a scenario's comment action and a category's"
+      + " colour are named and marked: " + JSON.stringify(all));
+
+    const why = loadPage({ api, uiLang: "en" }), Y = why.page;
+    Object.assign(Y.S, { open: opened, screen: "project", section: "archive", lang: "en", pair: [],
+      arch: { editions: [{ edition: "2026-10-01", rev: 1, counts: { cards: 1 }, notes: "", noNote: true, override: "The tide table follows on Monday." }] } });
+    Y.__get("paintArchive")();
+    const archived = said(why.node("#main").innerHTML.replace(/<[^>]+>/g, " "));
+    Y.S.section = "audit";
+    Y.S.audit = { edition: "2026-10-01", rev: 1, all: ["2026-10-01"], revs: { "2026-10-01": 1 }, cards: [], counts: {}, person: { statement: "" },
+      catalog: { hash: "h", ok: false }, signature: { present: false }, limits: [], report: { override: "The tide table follows on Monday." } };
+    Y.__get("paintAudit")();
+    const audited = said(why.node("#main").innerHTML.replace(/<[^>]+>/g, " "));
+    check([archived, audited].every((t) => t.indexOf("Published with errors: The tide table follows on Monday.") >= 0),
+      "pr3ad the reason written for publishing with errors is read again in Archive and on the Audit page: "
+      + JSON.stringify([archived.slice(0, 200), audited.slice(0, 200)]));
+
+    const rtDir = (await S.newProject(root, "Retired", [{ code: "en", name: "English" }])).dir;
+    const rtCat = (await S.addTag(rtDir, "shelf", { en: "General" })).tag.id;
+    const rtIds = [];
+    for (const t of ["One", "Two", "Three"]) rtIds.push((await S.addCard(rtDir, rtCat, t, "Hello " + t + ".")).card.id);
+    await S.setPublishFolder(rtDir, path.join(SCRATCH, "rt-share"));
+    await S.publishProject(rtDir, { now: "2026-09-01T09:00:00.000Z" });
+    await S.retireCards(rtDir, [rtIds[0]]);
+    await S.publishProject(rtDir, { now: "2026-09-02T09:00:00.000Z" });
+    const rtOpen = await wire(S.openProject(rtDir)), rtArch = await wire(S.archiveTimeline(rtDir));
+    const last = rtArch.editions[rtArch.editions.length - 1];
+    const rtPage = loadPage({ api, uiLang: "en" }), Rt = rtPage.page;
+    Object.assign(Rt.S, { open: rtOpen, screen: "project", section: "archive", lang: "en", pair: [], arch: { editions: [last] } });
+    Rt.__get("paintArchive")();
+    const rtRow = said(rtPage.node("#main").innerHTML.replace(/<[^>]+>/g, " "));
+    Rt.S.section = "audit";
+    Rt.S.audit = JSON.parse(JSON.stringify(await S.auditEdition(rtDir, last.edition, null)));
+    Rt.__get("paintAudit")();
+    const rtAudit = said(rtPage.node("#main").innerHTML.replace(/<[^>]+>/g, " "));
+    check(rtOpen.counts.cards === 2 && rtOpen.counts.retired === 1 && last.counts.cards === 2 && last.counts.retired === 1
+          && / 2 1 retired /.test(" " + rtRow + " ") && /2 Replies in this revision 1 retired/.test(rtAudit),
+      "pr3af a retired reply is not counted among the replies, in the catalog, the Archive or the Audit page, which say it retired: "
+      + JSON.stringify([rtOpen.counts, last.counts, rtRow.slice(0, 120), rtAudit.slice(0, 260)]));
+
+    const plain = (h) => said(h.replace(/<[^>]+>/g, " "));
+    const oneRev = loadPage({ api, uiLang: "en" }).page;
+    Object.assign(oneRev.S, { open: opened, screen: "project", section: "cards", lang: "en", planDesks: null, cover: "publish",
+      plan: Object.assign({}, plan, { rev: 0, next: 1, published: null }) });
+    const firstHead = oneRev.coverHtml().split('class="pwc-strip')[0];
+    const rowText = plain(oneRev.__get("rvRow")({ key: "card:c-0123456789:body.pl", op: "change", scope: "card", lang: "pl", was: "Old", becomes: "New" }));
+    why.page.S.section = "audit";
+    why.page.__get("paintAudit")();
+    const auditText = plain(why.node("#main").innerHTML);
+    check(plain(firstHead).indexOf("rev 1") >= 0 && plain(firstHead).indexOf("rev 0") < 0 && !/becomes/.test(firstHead)
+          && rowText.indexOf("c-0123456789") < 0 && auditText.indexOf("This file has changed since it was published.") >= 0 && !/recompute/.test(auditText),
+      "pr3ag a first publish says rev 1 alone, a row of a file in Review shows no key, and an altered file is said as changed: "
+      + JSON.stringify([plain(firstHead), rowText, auditText.slice(0, 80)]));
 
     /* a refusal: the folder holds another catalog's file under the name this one would take */
     const other = await S.newProject(root, "Other", [{ code: "en", name: "English" }]);

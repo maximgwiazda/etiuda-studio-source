@@ -1,4 +1,4 @@
-/* SETTINGS S3: RESET DEFAULTS, ANIMATIONS, DENSITY, REOPEN LAST CATALOGS, AND EVERY CATALOG IN A NEW TAB.
+/* SETTINGS S3: RESET DEFAULTS, ANIMATIONS, DENSITY, THE KEPT CATALOGS, AND EVERY CATALOG IN A NEW TAB.
  *
  * gate-kind: node
  *
@@ -9,8 +9,8 @@
  *   sp2  Reset defaults clears the merged whitelist (settings + tabs, tour, keyNudge, recentCleared) with Undo, and keeps key, licence, root and AI service
  *   sp3  Animations off stills every site the system's reduced motion stills
  *   sp4  Compact shortens table rows
- *   sp5  every catalog opens in a new tab, whatever an older store says, and Layout offers no choice of it
- *   sp6  Reopen off starts on the Library
+ *   sp5  every catalog opens in a new tab, whatever an older store says, and Settings offers no choice of it
+ *   sp6  launch always reopens the kept catalogs
  *
  * Node only, no Electron window.
  */
@@ -201,7 +201,6 @@ function pageOver(root, opts = {}) {
   let prefsStored = Object.assign({
     animations: true,
     density: "comfortable",
-    reopenTabs: true,
   }, opts.initialPrefs || {});
 
   const api = {
@@ -236,7 +235,7 @@ function pageOver(root, opts = {}) {
     },
     resetDefaults: async () => {
       calls.push("resetDefaults");
-      prefsStored = { animations: true, density: "comfortable", reopenTabs: true };
+      prefsStored = { animations: true, density: "comfortable" };
       return { error: null, reset: true, theme: "system", lang: "en", prefs: prefsStored };
     },
   };
@@ -298,8 +297,8 @@ async function main(argv) {
       });
       check(updated && updated.prefs && updated.prefs.animations === false
             && updated.prefs.density === "compact" && !("openCatalog" in updated.prefs)
-            && updated.prefs.reopenTabs === false,
-        "sp1b studio:prefs updates all three preferences and keeps no choice of tab: " + JSON.stringify(updated && updated.prefs));
+            && !("reopenTabs" in updated.prefs),
+        "sp1b studio:prefs updates both preferences and keeps no choice of tab or of reopening: " + JSON.stringify(updated && updated.prefs));
     } finally {
       lab.restore();
     }
@@ -310,7 +309,7 @@ async function main(argv) {
       const reboot = await lab2.ask("studio:host");
       check(reboot && reboot.prefs && reboot.prefs.animations === false
             && reboot.prefs.density === "compact" && !("openCatalog" in reboot.prefs)
-            && reboot.prefs.reopenTabs === false,
+            && !("reopenTabs" in reboot.prefs),
         "sp1c prefs survive restart across shell instances: " + JSON.stringify(reboot && reboot.prefs));
     } finally {
       lab2.restore();
@@ -341,6 +340,25 @@ async function main(argv) {
     }
   }
 
+  /* A settings file that still says the count on the tray icon or the reopening is off: nothing reads it. */
+  {
+    const dir = path.join(SCRATCH, "old-settings");
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, "studio.json"), JSON.stringify({ format: 1, writtenBy: "0.1.0",
+      trayBadge: false, reopenTabs: false, reopenLast: false }), "utf8");
+    const lab = await loadShellLab(dir);
+    try {
+      const host = await lab.ask("studio:host");
+      const told = JSON.stringify({ notifications: host && host.notifications, prefs: host && host.prefs });
+      let channel = "";
+      try { await lab.ask("studio:tray-badge-set", false); channel = "answers"; } catch (e) { channel = "no handler"; }
+      check(!/trayBadge|reopen/i.test(told) && channel === "no handler",
+        "sp1f an old file's tray count and reopening choices are not read, and no call sets the count: " + told + " " + channel);
+    } finally {
+      lab.restore();
+    }
+  }
+
   /* ---- 2. RESET DEFAULTS CLEARS EXACTLY THE WHITELIST AND NEVER TABS, TOUR, RECENT, KEY OR LICENCE ---- */
   {
     const lab = await loadShellLab(ud);
@@ -355,10 +373,8 @@ async function main(argv) {
         animations: false,
         density: "compact",
         openCatalog: "this",
-        reopenTabs: false,
         quitOnClose: true,
         trayNotes: false,
-        trayBadge: false,
         notifyProposals: false,
         notifyRequests: false,
         /* Protected items that MUST NOT be cleared */
@@ -379,10 +395,10 @@ async function main(argv) {
       const after = JSON.parse(fs.readFileSync(storeFile, "utf8"));
       check(after.theme === undefined && after.lang === undefined
             && after.animations === undefined && after.density === undefined
-            && after.openCatalog === undefined && after.reopenTabs === undefined
+            && after.openCatalog === undefined
             && after.prefs === undefined
             && after.quitOnClose === undefined && after.trayNotes === undefined
-            && after.trayBadge === undefined && after.notifyProposals === undefined
+            && after.notifyProposals === undefined
             && after.notifyRequests === undefined,
         "sp2b Reset defaults clears exactly the settings whitelist: theme/lang/prefs/tray deleted");
       check(res.quitOnClose === false, "sp2d res.quitOnClose is false");
@@ -460,7 +476,11 @@ async function main(argv) {
   {
     const { P, home, press } = pageOver(root, { initialPrefs: { density: "comfortable" } });
     await press("settings");
-    await press("sx-sec", { "data-v": "layout" });
+    await press("sx-sec", { "data-v": "appearance" });
+    const appearance = P.sxPageHtml();
+    check(appearance.indexOf('data-row="density"') > appearance.indexOf('data-row="animations"') && appearance.indexOf('data-row="animations"') > 0
+          && !/data-v="layout"/.test(P.sxRailHtml ? P.sxRailHtml() : appearance),
+      "sp4d Density stands under Appearance, after Animations");
 
     check(home.doc.documentElement.getAttribute("data-density") !== "compact"
           && !home.doc.documentElement.classList.contains("density-compact"),
@@ -502,31 +522,26 @@ async function main(argv) {
     await pageThis.press("open", { "data-dir": p2.dir });
     check(pageThis.P.S.tabs.length === 2 && pageThis.P.S.tabs[1].dir === p2.dir && pageThis.P.S.open.dir === p2.dir,
       "sp5d a store saying 'this tab' still opens catalog Two in a second tab: " + pageThis.P.S.tabs.map(t => t.name).join(", "));
-    pageThis.P.S.sx.sec = "layout"; pageThis.P.S.sx.q = "";
-    const layout = pageThis.P.sxPageHtml();
-    check(layout.indexOf('data-row="open-in"') < 0 && layout.indexOf('data-act="set-open-in"') < 0 && !pageThis.P.ACTS["set-open-in"],
-      "sp5e Layout has no row and no act choosing where a catalog opens");
+    pageThis.P.S.sx.sec = "all"; pageThis.P.S.sx.q = "";
+    const every = pageThis.P.sxPageHtml();
+    check(every.indexOf('data-row="open-in"') < 0 && every.indexOf('data-act="set-open-in"') < 0 && !pageThis.P.ACTS["set-open-in"],
+      "sp5e no row and no act chooses where a catalog opens");
+    check(every.indexOf('data-row="density"') >= 0 && every.indexOf('data-row="reopen"') < 0 && every.indexOf('data-row="traybadge"') < 0
+          && !pageThis.P.ACTS["set-reopen"] && !pageThis.P.ACTS["set-tray-badge"] && every.indexOf(">Layout<") < 0,
+      "sp5f Settings has no row or act for reopening or the tray count, and no Layout section");
   }
 
-  /* ---- 6. REOPEN OFF STARTS ON THE LIBRARY ---- */
+  /* ---- 6. THE KEPT CATALOGS ALWAYS REOPEN ---- */
   {
     const L = [{ code: "en" }];
     const p1 = await S.newProject(root, "Kept Catalog", L);
     const keptTabs = { open: [{ dir: p1.dir, name: "Kept Catalog", rev: 1 }], on: p1.dir, away: [] };
 
-    /* When reopenTabs is true, restoreTabs opens the kept catalog */
-    const pageOn = pageOver(root, { initialPrefs: { reopenTabs: true }, tabs: keptTabs });
-    pageOn.P.S.projects = S.listProjects(root).projects;
-    const restoredOn = await pageOn.P.restoreTabs(keptTabs);
-    check(restoredOn === true && pageOn.P.S.screen === "project" && pageOn.P.S.tabs.length === 1,
-      "sp6a with Reopen on, launch restores tabs and lands on catalog: " + pageOn.P.S.screen);
-
-    /* When reopenTabs is false, starts on Library */
-    const pageOff = pageOver(root, { initialPrefs: { reopenTabs: false }, tabs: keptTabs });
-    pageOff.P.S.projects = S.listProjects(root).projects;
-    const restoredOff = await pageOff.P.restoreTabs(keptTabs);
-    check(restoredOff === false && pageOff.P.S.screen === "projects" && pageOff.P.S.tabs.length === 0,
-      "sp6b with Reopen off, launch starts on the Library with no tabs: " + pageOff.P.S.screen);
+    const page = pageOver(root, { initialPrefs: { reopenTabs: false, reopenLast: false }, tabs: keptTabs });
+    page.P.S.projects = S.listProjects(root).projects;
+    const restored = await page.P.restoreTabs(keptTabs);
+    check(restored === true && page.P.S.screen === "project" && page.P.S.tabs.length === 1,
+      "sp6a launch restores the tabs and lands on the catalog, whatever an old file said: " + page.P.S.screen);
   }
 
   /* ---- 7. SETTINGS DOES NOT CLEAR COVER BEFORE LEAVE (Finding 2) ---- */

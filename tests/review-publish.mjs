@@ -700,7 +700,8 @@ async function publish(root) {
   check(shut && countButtons(ho).filter((b) => b.open).length === 1
       && nRows.length >= 1 && /Spare bulbs/.test(said(nRows[0])) && /<ins>[^<]*E27/.test(nRows.join(""))
       && rRows.length >= 1 && /Return by courier/.test(said(rRows.join(""))) && /<del>/.test(rRows.join(""))
-      && oRows.length === 1 && /<del>Payments<\/del>/.test(oRows[0].replace(/\s+/g, " ")) === false && /Payments/.test(said(oRows[0])) && /invoices/.test(said(oRows[0])),
+      && oRows.length === 2 && undos(oRows[0]) === 1 && undos(oRows[1]) === 0 && /Payments/.test(said(oRows[0])) && /invoices/.test(said(oRows[0]))
+      && /Polish/.test(said(oRows[1])) && /faktury/.test(said(oRows[1])),
     "pw3 pressed again a count shuts; one list is open at a time; a new reply shows whole, a retired one struck, a category renamed"
     + " under \"other change\"", { shut, n: nRows.map(said), r: rRows.map(said), o: oRows.map(said) });
 

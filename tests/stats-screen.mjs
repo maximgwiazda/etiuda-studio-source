@@ -448,7 +448,7 @@ async function main(argv) {
     }));
     const unused = V.first.cards.filter(c => !placed.has(c.id) && !unplaced.has(c.id)).length;
     check(mine.length === 3 && keyOf("use", "Used") === String(mineUsed) && keyOf("use", "Not used") === String(unused)
-          && keyOf("use", "Not judged") === String(all - mineUsed - unused)
+          && keyOf("use", "Too little data") === String(all - mineUsed - unused)
           && ((seen.rows.rot || {}).s || "").indexOf("none of the three computers counted") >= 0
           && cliRow.used === String(mineUsed) && cliRow.rotting === String(unused)
           && cliRow["not judged"] === String(all - mineUsed - unused),

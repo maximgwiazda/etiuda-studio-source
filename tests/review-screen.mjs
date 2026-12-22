@@ -325,7 +325,7 @@ async function main(argv) {
       h1: document.querySelector("#main h1").textContent,
       facts: Array.from(document.querySelectorAll("#main .facts .kv"))
         .map(k => k.querySelector(".k").textContent + ": " + k.querySelector(".v").textContent),
-      keys: ${QROWS}.map(tr => tr.cells[0].querySelector(".mono").textContent),
+      keys: ${QROWS}.map(tr => tr.cells[0].querySelector("[data-key]").getAttribute("data-key")),
       titles: ${QROWS}.map(tr => tr.cells[0].querySelector("b").textContent),
       chips: ${QROWS}.map(tr => tr.cells[0].querySelector(".chip").textContent),
       was: ${QROWS}.map(tr => tr.cells[1].querySelectorAll(".stack span")[0].textContent),
@@ -1323,8 +1323,8 @@ async function main(argv) {
     await pressWhen(page, '[data-act="stk-src"][data-file*="joined"]', { who: "tests/review-screen.mjs" });
     await settleOn(page, 'document.querySelectorAll("#main [data-splice]").length > 0', { bound: 30000 });
     const said = await page.evaluate((ids) => ids.map((id) => {
-      const k = Array.from(document.querySelectorAll("#main table.rvq tr .rvwhat .mono"))
-        .find(b => b.textContent.indexOf(id) >= 0);
+      const k = Array.from(document.querySelectorAll("#main table.rvq tr .rvwhat[data-key]"))
+        .find(b => b.getAttribute("data-key").indexOf(id) >= 0);
       const row = k ? k.closest("tr") : null;
       return row ? Array.from(row.querySelectorAll("[data-splice]")).map(e => e.textContent) : null;
     }), [splCard.id, wholeCard.id]);
@@ -1392,8 +1392,8 @@ async function main(argv) {
     await pressWhen(page, '[data-act="stk-src"][data-file*="unread"]', { who: "tests/review-screen.mjs" });
     await settleOn(page, 'document.querySelectorAll("#main [data-unread]").length > 0', { bound: 30000 });
     const said = await page.evaluate((ids) => ids.map((id) => {
-      const k = Array.from(document.querySelectorAll("#main table.rvq tr .rvwhat .mono"))
-        .find(b => b.textContent.indexOf(id) >= 0);
+      const k = Array.from(document.querySelectorAll("#main table.rvq tr .rvwhat[data-key]"))
+        .find(b => b.getAttribute("data-key").indexOf(id) >= 0);
       const row = k ? k.closest("tr") : null;
       return row ? Array.from(row.querySelectorAll("[data-unread]")).map(e => e.textContent) : null;
     }), [unr.before, unr.after, unrOther.id]);

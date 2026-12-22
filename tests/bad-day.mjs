@@ -312,6 +312,8 @@ async function windowHalf() {
     projects, userDataDir: ud, env: { STUDIO_TEST_ROOT: dir } });
   const page = studio.page;
   const press = async (sel, ms) => {
+    /* Confirm takes no press for the window's first second */
+    if (sel === '[data-act="do-publish"]') await sleep(1100);
     await pressWhen(page, sel, { who: "tests/bad-day.mjs" });
     /* the press draws the edition going out once the file is written: Escape finishes it, as a person's would */
     if (sel === '[data-act="do-publish"]') await page.evaluate(() => { if (document.querySelector('#prGo[aria-busy], #prGo[data-act="cover-close"]'))

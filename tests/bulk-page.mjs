@@ -15,7 +15,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SELF = fileURLToPath(import.meta.url);
 const SCRATCH = path.join(ROOT, "scratch", "bulk-page");
-const EXPECTED = 75;
+const EXPECTED = 76;
 const NB = String.fromCharCode(160);
 
 let asserted = 0, skipped = 0, failed = 0;
@@ -624,6 +624,15 @@ async function main(argv) {
   check(askedScen.cover === "editors-many" && askedScen.open === 0 && /^Open 11 editors\? Each selected scenario opens in an editor of its own\. Three show at a time, and the rest are minimised\. Cancel Open$/.test(sq)
         && scenShut.cover === null && scenShut.open === 0 && scenShut.ticked && scenGone.cover === null && scenGone.open === 11,
     "bp10d on eleven scenarios it asks first and opens none, Cancel opens none and keeps the ticks, and Open opens all eleven: " + JSON.stringify({ askedScen, sq, scenShut, scenGone }));
+
+  const bare = (await S.newProject(root, "No scenarios", [{ code: "en", name: "English" }])).dir;
+  const none = loadPage({ api, uiLang: "en" });
+  Object.assign(none.page.S, { open: await wire(S.openProject(bare)), screen: "project", section: "intents", lang: "en" });
+  none.page.paint();
+  const empty = none.node("#main").innerHTML;
+  check(!/<table|<th/.test(empty) && /A scenario is what the customer came about\./.test(empty) && /data-act="tag-new"/.test(empty)
+        && /<table/.test((await scenPage(0)).H.node("#main").innerHTML),
+    "bp10e the Scenarios page with no scenario says what one is for, over New scenario, and no headings over nothing: " + text(empty).slice(0, 200));
 
   /* The deciding lines of Add every row as a new card, each made void in a scratch copy of the tree: its leg turns red. */
   copyPlants({

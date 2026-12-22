@@ -52,7 +52,7 @@ import { removedHeld, deskSnapshot } from "./removed.mjs";
 import { FLAGS_FILE, validateDeskFlags, deskAllowedForFlags, readFlagStore, settledSetOf, unsettledDeskFlags, aggregateWaitingFlags,
   flagsInReviewCount, flagsWaiting, flagKeep, flagsAnswered } from "./flags.mjs";
 import { defaultLicenceFile, readLicenceFile, licenceState, localDay } from "./licence.mjs";
-import { seatHolds, draftPrint } from "./publish.mjs";
+import { seatHolds, draftPrint, nothingNew, owedLast } from "./publish.mjs";
 import { readStatsAll, readSpan, writeSpan, rowOf, HEAD, refusalLines, viewsOf,
          viewBlocks, spanKept, spanCounted, spanTrackOf, spanPresetRows, ymd } from "./stats.mjs";
 import { writeStatsBook } from "./stats-book.mjs";
@@ -236,9 +236,10 @@ function projectAt(dir) {
    pinned shell's ecCounts), which agrees on all three but where no request has a clause in the
    primary language: the desk then counts no intents, because it offers none. */
 function countsOf(draft) {
-  const tags = draft.tags || [];
+  const tags = draft.tags || [], all = draft.cards || [], retired = all.filter(c => c && c.retired).length;
   return {
-    cards: (draft.cards || []).length,
+    cards: all.length - retired, /* a retired reply is counted apart, as nobody is offered it */
+    retired,
     intents: tags.filter(t => t.kind === "request").length,
     cats: tags.filter(t => t.kind === "shelf").length,
   };
@@ -353,7 +354,7 @@ function langState(draft, home) {
        be a word nobody translated. */
     reads: builtIn.join(", "),
     commentLang: draft.commentLang || "",
-    of: Object.assign(countsOf(draft), { vars: variablesOf(draft).length }),
+    of: Object.assign(countsOf(draft), { cards: (draft.cards || []).length, vars: variablesOf(draft).length }),
     rows: declared.map((l, i) => Object.assign(langUses(draft, l.code), {
       /* THE NAME IS THE ENGINE'S ENDONYM WHERE IT HAS ONE and the declared label otherwise,
          which is the order the engine itself uses: `langEndonym` falls back to the code's own
@@ -972,14 +973,16 @@ const notCatalog = (draft, F) => {
 };
 /** The lint of a file that is damaged as a whole: no finding, only the state. */
 const damagedLint = () => ({ errors: 0, warnings: 0, awaiting: 0, suggestions: 0, rows: [], damaged: true, studioFault: [] });
-function findings(draft, classed, awaits, dismissed, left, changedNumbers) {
+function findings(draft, classed, awaits, dismissed, left, changedNumbers, publishing) {
   if (notCatalog(draft)) return damagedLint();
   const held = classed || new Set();
   const all = lintOf(withHash(draft));
   const tokens = Engine.cardTokens().tokens;
-  const r = { errors: all.errors.filter(e => !held.has(e))
+  /* A CATALOG WITH NO REPLIES IS NEW, NOT AT FAULT: its emptiness is no finding, save to the publish, which cannot write it. */
+  const bare = !publishing && !(draft.cards || []).length; /* plant:bare-findings */
+  const r = { errors: all.errors.filter(e => !held.has(e) && !(bare && e === "no cards"))
     .concat(unknownTokens(draft, tokens, all.errors)).concat(emptyReplies(draft)),
-    warnings: untold(all.warnings, tokensMet(draft, tokens, all.errors)) };
+    warnings: untold(all.warnings, tokensMet(draft, tokens, all.errors)).filter(w => !(bare && w === "no categories declared")) };
   const one = (line, severity) => {
     const go = whereTo(line, draft);
     const m = CARD_IX_AT.exec(String(line));
@@ -2848,7 +2851,7 @@ async function exportAuditPack(dir, edition, to, keyFile, o) {
   const at = String(to || "");
   if (!at) throw refuse("an audit pack needs a folder to write");
   const pack = await auditEdition(home, edition, keyFile, o);
-  return writePack(home, pack.edition, at, { keyFile: keyFile || null, pack });
+  return writePack(home, pack.edition, at, { keyFile: keyFile || null, pack, lang: o && o.lang });
 }
 
 /* ---- the intents and the categories -----------------------------------------------------------
@@ -3529,22 +3532,23 @@ function changesNote(home) {
 
 /** The catalog's project.json as it stands now, or null where the folder holds none. */
 function projectNow(home) { const f = projectAt(home); return f ? f.project : null; }
-/** One change undone on its own, or one place of a replace: refused where what it changed has changed since. `sure` is the person's yes to
+/** One change undone on its own, one place of a replace, or ("order") the change's order of replies alone: refused where what it changed has changed since. `sure` is the person's yes to
  *  a rollback's Undo dropping later changes the list does not hold; without it such an Undo is refused and nothing is written. */
 async function undoChange(dir, n, spot, sure) {
   const home = path.resolve(dir);
   const listed = await changesSince(home);
   const e = listed.list.find(x => x.n === +n);
   if (!e) throw refuse("Studio no longer holds this change, so it cannot be undone");
-  const one = spot != null && e.did && Array.isArray(e.did.spots) ? e.did.spots[+spot] : null;
-  if (spot != null && (!one || one.undone)) throw refuse("this place is no longer in the change, so it cannot be undone");
+  const orderOnly = spot === "order" && !!e.order; /* plant:undo-order */
+  const one = !orderOnly && spot != null && e.did && Array.isArray(e.did.spots) ? e.did.spots[+spot] : null;
+  if (!orderOnly && spot != null && (!one || one.undone)) throw refuse("this place is no longer in the change, so it cannot be undone");
   /* The rollback keeps the whole pre-restore draft. A later edit does not close this way back:
      the field diff would refuse, and the draft comes back as it was, later edits included in
      that return only as what is left behind. Entries from before the rollback stand again.
      The Changes screen asks first when journal entries sit after this one. This drop is the yes. What the list does not hold
      is in no count the person was shown, so the drop of that is refused here without its own yes. */
   const rawRoll = changesOf(home).list.find(x => x.n === e.n);
-  if (!one && rawRoll && rawRoll.snap && rawRoll.did && rawRoll.did.kind === "rollback") {
+  if (!one && !orderOnly && rawRoll && rawRoll.snap && rawRoll.did && rawRoll.did.kind === "rollback") {
     const out = await withDraft(home, (draft, F) => {
       if (sure !== true && unlistedIn(changesOf(home), hashNow(draft, F), rawRoll.n)) /* plant:cl-undo-unlisted */
         throw refuse("the draft holds later changes that would be dropped too, so the restore was not undone");
@@ -3566,6 +3570,10 @@ async function undoChange(dir, n, spot, sure) {
     const same = sameOf(F);
     const cards = draft.cards || (draft.cards = []);
     rawDraft = hashNow(draft, F);
+    if (orderOnly) {
+      if (!orderBack(cards, e.order)) throw refuse("the catalog has changed there since, so this change can no longer be undone on its own");
+      return { undone: e.n };
+    }
     if (one) {
       const card = one.id ? cards.find(c => c.id === one.id) : null;
       const text = one.id ? String(((card || {})[one.field] || {})[one.lang] || "") : String(draft.facts || "");
@@ -3643,13 +3651,15 @@ async function undoChange(dir, n, spot, sure) {
       if (c) c.now = Object.assign({}, c.now, { [one.field]: left }); /* plant:esv-spot-field */
       if (!one.id && kept.facts) kept.facts.now = String(kept.facts.now || "").slice(0, one.at) + one.was + String(kept.facts.now || "").slice(one.at + to.length); /* plant:esv-spot-facts */
       kept.hash = out.hash;
+    } else if (orderOnly) {
+      delete j.list[k].order; j.list[k].hash = out.hash; /* the change stays listed for what else it did */
     } else {
       /* a change missing from before the one undone is still missing: the next entry says so, or the draft named stays another than this one */
       const [gone] = j.list.splice(k, 1);
       if (gone.gap) { if (j.list[k]) j.list[k].gap = true; else j.draft = rawDraft; } /* plant:es-gap-kept */
     }
   }) && held) out.unlisted = true;
-  if (!one && e.did && e.did.names) namesKeep(home);
+  if (!one && !orderOnly && e.did && e.did.names) namesKeep(home);
   const found = projectAt(home);
   /* The practice catalog's one edit undone: it is untouched again (see editedStamp), unless the draft holds a change its list could not take. */
   const whole = !unlistedIn(changesOf(home), out.hash); /* plant:es-sample-edited */
@@ -6224,7 +6234,7 @@ async function publishPlan(dir, opts) {
      through the one door the open and the save go through since board 548. */
   const awaits = await awaitingFor(p.draft);
   /* NO FINDING IS LEFT OUT HERE: the cover asks for the note over every error, as src/publish.mjs refuses without one. */
-  const lint = findings(p.draft, awaits.classed, awaits.rows, p.project.notPromises, null, p.project.changedNumbers);
+  const lint = findings(p.draft, awaits.classed, awaits.rows, p.project.notPromises, null, p.project.changedNumbers, true);
   if (lint.damaged) return { dir: home, damaged: true }; /* plant:dmg-plan */
   /* An error the publish refuses that is Studio's own fault: its state, with what a person may copy to report it. */
   if (lint.studioFault.length) return { dir: home, studioFault: { id: String(p.draft.id || ""), rev: p.draft.rev, lines: lint.studioFault } }; /* plant:fault-plan */
@@ -6242,9 +6252,15 @@ async function publishPlan(dir, opts) {
   const { ahead, newer } = newerFor(home, p, opts, suggested);
   const edition = nextEdition(rules, p.project.edition || p.draft.date || "", home, taken);
   const after = nextEdition(rules, edition, home, taken.concat([edition])), record = sentRecord(home, p.project);
+  const unchanged = !newer && !!planFolder && await nothingNew(home, p.project, p.draft, { ecAt: path.join(planFolder, suggested),
+    teamKeys: opts && opts.teamKeys, answered: flagsAnswered(home, { folder: planFolder, teamKeys: opts && opts.teamKeys, userData: opts && opts.userData }) });
   return {
     dir: home, name, fileName: suggested, fileFixed: !!fixed, id: p.draft.id,
     rev: record.rev || 0, next: ahead.rev,
+    /* Nothing would change for anyone (src/publish.mjs nothingNew): the window offers no Confirm. */
+    unchanged,
+    /* The last revision has not arrived at the team: the window says so over its offer. */
+    owed: owedLast(home, p.project),
     /* A revision the team holds that is newer than the one this draft was made from, which publishing goes over: {rev, from, opens, unsent}, or null. */
     newer,
     /* The draft's print as this plan read it, and `folder` below, the place: the cover hands both back with Confirm, and the press

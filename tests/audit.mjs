@@ -41,7 +41,7 @@ import { fileURLToPath } from "node:url";
 import { importCsv } from "../src/import.mjs";
 import { publishFull, PROJECT_FILE, DRAFT_FILE, ARCHIVE,
          ACCEPTANCES_IN_ARCHIVE, CATALOG_IN_ARCHIVE } from "../src/publish.mjs";
-import { saveCard } from "../src/studio.mjs";
+import { saveCard, retireCards } from "../src/studio.mjs";
 import { makeKeyFile } from "../src/sign.mjs";
 import { newTeam, withChannel, writeTeam } from "../src/team.mjs";
 import { RELAY_URL, relayId } from "../src/relay.mjs";
@@ -366,15 +366,31 @@ async function main(argv) {
   const outA = (await writePack(typed.dir, secondA.edition, path.join(SCRATCH, "the-typed-pack"), { keyFile: keyAt })).folder;
   const flatOf = (dir) => fs.readFileSync(path.join(dir, README_IN_PACK), "utf8").replace(/\s+/g, " ");
   const textA = flatOf(outA), textB = flatOf(out);
-  check(textA.includes(" 1 written or imported, with no proposal behind it ")
-        && textB.includes(" 0 written or imported, with no proposal behind them ")
+  check(textA.includes(" Written or imported, with no proposal: 1 ")
+        && textB.includes(" Written or imported, with no proposal: 0 ")
         && textA.includes("written or imported in Etiuda Studio with no proposal behind it,")
-        && textA.includes(" and 13 written or imported there ") && !/by the owner|written here|written there/.test(textA + textB),
-    "3g the README claims no author, the count of one in the singular");
+        && textA.includes("; written or imported there: 13 ") && !/by the owner|written here|written there/.test(textA + textB),
+    "3g the README claims no author");
   const rowsA = table(fs.readFileSync(path.join(outA, RECORD_CSV), "utf8")).rows;
   const howA = (id) => String((rowsA.find(r => r.reply === id) || {})["how it got here"]);
   check(howA(MOVED) === "written or imported" && /^unchanged since .+, written or imported there$/.test(howA(STILL)),
     "3h and so does the approval record: " + JSON.stringify([howA(MOVED), howA(STILL)]));
+  const outPl = (await writePack(typed.dir, secondA.edition, path.join(SCRATCH, "the-polish-pack"), { keyFile: keyAt, lang: "pl" })).folder;
+  const textPl = flatOf(outPl);
+  check(!/tools\/audit|--verify/.test(textA + textPl) && textPl.startsWith("PAKIET AUDYTU ") && textPl.includes("CO ZAWIERAJĄ PLIKI")
+        && textPl.includes("Nieudokumentowane: ") && textPl.includes(polishOf(LIMITS[0]).slice(0, 40))
+        && !/WHAT |The published catalog|Replies in this|content hash|signature /.test(textPl),
+    "3i no pack tells its reader to run a command, and in a Polish Studio the README is Polish throughout: " + JSON.stringify(textPl.slice(0, 160)));
+
+  /* A RETIRED REPLY IS IN THE FILE AND NOT IN THE REVISION'S COUNT, so the four ways a reply got here add up to that count. */
+  const oneLess = path.join(SCRATCH, "one-retired");
+  copyTree(typed.dir, oneLess);
+  await retireCards(oneLess, [STILL]);
+  const third = await publishFull(Object.assign({ project: oneLess, folder: path.join(SCRATCH, "out-retired"), notes: "the third", now: CLOCK }, KEY));
+  const k = (await auditFor(oneLess, third.edition, { keyFile: keyAt })).counts;
+  check(k.retired === 1 && k.accepted + k.written + k.unchanged + k.unaccounted === k.cards - k.retired
+        && k.unchangedAccepted + k.unchangedWritten === k.unchanged,
+    "3j with a reply retired, the ways the replies got here add up to the replies in the revision: " + JSON.stringify(k));
 
   /* ---- 4. THE STRANGER'S REPETITION, AND THE PACK THAT WAS ALTERED -------------------------- */
 

@@ -4130,16 +4130,15 @@ LEGS.rs926d = async () => {
     P.paintProjectSettings();
     const settings = home.node("#main").innerHTML;
     const row = String(P.__get("writtenTo")({ folder: mirror, fileName: "lanterns.ec", published: "2026-10-20T07:00:00.000Z" }));
-    const stats = String(P.__get("statsWhere")({ folder: mirror }));
-    const all = [desksHtml, settings, row, stats].join("\n");
+    const all = [desksHtml, settings, row].join("\n");
     /* The IT department's policy template now carries LeadKey alone and is offered on both folder and relay teams. */
     state(P, { cover: null, open: project(share), desks: Object.assign(await api.desks(), { folder: share }) });
     P.paintMain();
     const policy = home.node("#main").innerHTML.indexOf("data-it") >= 0 && desksHtml.indexOf("data-it") >= 0;
     /* MOVED 2026-12-01 (the owner's ruling: the Team page loses its internals): was named over
-       [desksHtml, settings, row, stats], every one naming the relay. The Team page names no relay now (unnamed); the other three still
+       [desksHtml, settings, row, stats], every one naming the relay. The Team page names no relay now (unnamed); the other two still
        name it, and the mirror's path, the address and the relay team id are still shown nowhere (nothing, below). */
-    shown[lang] = { named: [settings, row, stats].every((h) => h.indexOf(name.replace(/'/g, "&#39;")) >= 0), unnamed: desksHtml.indexOf(name.replace(/'/g, "&#39;")) < 0, policy,
+    shown[lang] = { named: [settings, row].every((h) => h.indexOf(name.replace(/'/g, "&#39;")) >= 0), unnamed: desksHtml.indexOf(name.replace(/'/g, "&#39;")) < 0, policy,
       nothing: [mirror, mirror.split("\\").join("/"), ud, ud.split("\\").join("/"), rt, Relay.RELAY_URL, "etiuda.dev"].every((x) => all.indexOf(x) < 0),
       noChange: settings.indexOf('data-act="settings-folder"') < 0 };
   }
@@ -4353,6 +4352,25 @@ LEGS.r2pub = async () => {
     check(lateOk, "r2late a publish whose catch-up the relay answers only after the bound is marked not in step (syncPending) " + lateOk
       + " (took " + elapsedLate + "ms, edition " + (replyLate && replyLate.edition) + ", syncPending " + (replyLate && replyLate.syncPending)
       + ", syncFailed " + (replyLate && replyLate.syncFailed) + ")" + (replyLate && replyLate.error ? ": " + JSON.stringify(replyLate.error) : ""));
+    await wait(500);
+
+    /* a publish that hangs past the bound and then fails is told to the page, as not sent */
+    process.env.STUDIO_PUBLISH_SYNC_WAIT_MS = "50";
+    const heard = [];
+    S.shell.win.webContents.send = (ch, v) => { if (ch === "studio:publish-sent") heard.push(v); };
+    let fail = null;
+    const failing = new Promise((r) => { fail = r; });
+    S.t.answer = async () => { await failing; return { status: 503, header: () => null, bytes: Buffer.alloc(0) }; };
+    await Studio.addCard(S.dir, shelf, "Lost card", "Still here.");
+    const replyLost = await S.shell.ask("studio:publish", S.dir, { notes: "Edition lost." });
+    fail();
+    const lost = () => heard.some((v) => v && v.sent === false && replyLost && v.edition === replyLost.edition && v.dir === S.dir);
+    await until(lost, 5000);
+    S.t.answer = null;
+    delete process.env.STUDIO_PUBLISH_SYNC_WAIT_MS;
+    const lostOk = !!replyLost && replyLost.syncPending === true && lost();
+    check(lostOk, "r2lost a publish whose sending fails after the press was answered is told to the page as not sent " + lostOk
+      + " (heard " + JSON.stringify(heard) + ")");
     await wait(500);
 
     /* condition E1: the landing line shows whenever this publish's sync ended without the relay holding the edition */

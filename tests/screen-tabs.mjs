@@ -65,7 +65,6 @@ const tableRow = (n, start) => { const t = tableSaid(start); return [n, t.en, t.
 const WORDS = [
   [0, "General", "Ogólne"],
   [1, "Appearance", "Wygląd"],
-  [2, "Layout", "Układ"],
   [3, "Keyboard shortcuts", "Skróty klawiszowe"],
   [4, "Notifications", "Powiadomienia"],
   [5, "Teams and licence", "Zespoły i licencja"],
@@ -76,7 +75,6 @@ const WORDS = [
   [12, "No setting matches this search.", "Żadne ustawienie nie pasuje do tego wyszukiwania."],
   tableRow(14, "The language, the catalogs folder"),
   tableRow(15, "How Studio looks and moves."),
-  [16, "How the screen is laid out.", "Jak rozłożony jest ekran."],
   [17, "Every shortcut, and how to change it.", "Wszystkie skróty i sposób ich zmiany."],
   [18, "What the app tells you, also while its window is closed.", "O czym program powiadamia, także gdy jego okno jest zamknięte."],
   [20, "This Studio's teams and its licence.", "Zespoły i licencja tego Studia."],
@@ -86,7 +84,7 @@ const WORDS = [
   [80, "Catalogs folder", "Folder katalogów"],
   [81, "Where new catalogs are made.", "Tu powstają nowe katalogi."],
 ];
-/* The rows the Settings tab paints in this run; 16 to 18 are the ledes of sections with no row yet, kept for the runs
+/* The rows the Settings tab paints in this run; 17 and 18 are the ledes of sections with no row yet, kept for the runs
    that fill them, and 12 is said by the search's empty line (st11). */
 const PAINTED_NOW = [0, 1, 5, 6, 7, 9, 10, 14, 15, 20, 21, 22, 23, 80, 81];
 

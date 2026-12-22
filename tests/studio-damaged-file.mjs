@@ -366,6 +366,8 @@ const look = (page) => page.evaluate(() => {
 });
 /** A press on what `sel` names, where it stands; a page without it is left as it is, and the checks after read that. */
 async function press(page, sel) {
+  /* Confirm takes no press for its window's first second. */
+  if (/do-publish/.test(sel)) await new Promise((r) => setTimeout(r, 1100));
   const there = await page.evaluate((s) => { const b = document.querySelector(s); if (b) b.click(); return !!b; }, sel);
   await idle(page);
   return there;

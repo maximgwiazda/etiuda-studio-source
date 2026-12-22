@@ -263,7 +263,7 @@ async function main(argv) {
       desk(roster[1][0], "dtest-two", "2026-09-30 09:00", pub.rev, [["a", 30], ["c", 1]], { misses: 1, pairs: [{ from: id.a, to: id.c, n: 4 }] });
       desk(roster[2][0], "dtest-three", "2026-09-30 08:00", pub.rev - 1, [["b", 2]]);
       await P.statsLoad();
-      check(JSON.stringify(got) === JSON.stringify(["Missing from these figures: 2",
+      check(JSON.stringify(got) === JSON.stringify(["Missing from these figures, wholly or in part: 2",
               "Lamp three No new figures since " + dayWords("2026-08-31", false) + ".", "Lamp two Contains figures this Studio does not read."])
             && missing().length === 0,
         "sw2g an answer from before the period and a file Studio does not read are each named with their reason, and nothing"
@@ -281,7 +281,7 @@ async function main(argv) {
       desk(roster[2][0], "dtest-three", "2026-09-30 08:00", pub.rev - 1, [["b", 2]]);
       await P.statsLoad();
       const part = "Lamp three Counted for part of the period, " + dayWords("2026-09-21", false) + " to " + dayWords("2026-09-30", false) + ".";
-      check(got[0] === "Missing from these figures: 2" && got.indexOf("Lamp two On another catalog or none.") > 0 && got.indexOf(part) > 0
+      check(got[0] === "Missing from these figures, wholly or in part: 2" && got.indexOf("Lamp two On another catalog or none.") > 0 && got.indexOf(part) > 0
             && band.indexOf(", 2 computers, as of ") > 0
             && rot.indexOf("Five replies were used by neither of the two computers counted,") === 0
             && use === "The catalog was used 12,045 times, and three of its eight replies at least once.",
@@ -331,11 +331,11 @@ async function main(argv) {
       const polish = missing(pl.node("#main").innerHTML);
       P.S.stats = was; P.S.statsAll = {}; P.paint(); pl.page.S.stats = was; pl.page.S.statsAll = {};
       const removed = "From a person removed from the team. When it was sent cannot be confirmed.";
-      check(first.length === 7 && more && JSON.stringify(all) === JSON.stringify(["Missing from these figures: 7",
+      check(first.length === 7 && more && JSON.stringify(all) === JSON.stringify(["Missing from these figures, wholly or in part: 7",
               "Ewa Counted for a different period.", "Jan No figures yet.", "Piotr The folder cannot be reached just now.",
               "k-0000000000000000 Contains figures this Studio does not read.", "Marta Contains figures this Studio does not read.",
               "desks/k-2/stats.estat " + removed, "desks/k-3/stats.estat " + removed])
-            && polish[0] === "Brakujące dane: 7" && polish[1] === "Ewa Dane liczone za inny okres."
+            && polish[0] === "Brakujące dane, w całości lub w części: 7" && polish[1] === "Ewa Dane liczone za inny okres."
             && polish[3] === "Piotr Folder jest teraz niedostępny." && polish[5] === "Marta Zawiera dane, których to Studio nie odczytuje."
             && polish[7] === "desks/k-3/stats.estat Od osoby usuniętej z zespołu. Nie można potwierdzić, kiedy wysłano plik.",
         "sw2h each thing left out is a row with its reason, six of them before Show all, in English and in Polish: "

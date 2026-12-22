@@ -473,10 +473,6 @@ async function run() {
   const langText = fs.readFileSync(path.join(ROOT, "ui", "lang.js"), "utf8");
   check(langText.includes("Powiadomienia od Etiudy Studio, także gdy okno programu jest zamknięte."),
     "ws8a ui/lang.js contains Notifications hint in Polish");
-  check(langText.includes("Licznik na ikonie w zasobniku"),
-    "ws8b ui/lang.js contains tray badge label in Polish");
-  check(langText.includes("Ile spraw czeka na decyzję."),
-    "ws8c ui/lang.js contains tray badge hint in Polish");
   check(langText.includes("Powiadamiaj, gdy"),
     "ws8d ui/lang.js contains Tell me when in Polish");
   check(langText.includes("Członek zespołu wysyła propozycję"),
@@ -502,9 +498,9 @@ async function run() {
 
   /* Settings UI check */
   const appText = uiCode(ROOT);
-  check(appText.includes("set-notifications") && appText.includes("set-tray-badge")
+  check(appText.includes("set-notifications") && !appText.includes("set-tray-badge")
     && appText.includes("set-notify-proposals") && appText.includes("set-notify-requests"),
-    "ws9a ui/app.js handles all 4 notification toggle actions");
+    "ws9a ui/app.js handles the 3 notification toggle actions, and no tray count switch");
 
   /* Leg 10: a proposal from a verified desk whose roster name is X toasts X even when the file's own origin names something else */
   const fakeElecLeg1 = makeFakeElectron();

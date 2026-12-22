@@ -14,8 +14,8 @@
  *   rd4  short labels carry the rev alone and the date in their title: the tab's chip, the open-projects list, the
  *        publish button (MOVED: "a place's caption says both in words" left with the places' overlay; rd8 holds the canvas)
  *   rd5  Statistics says the newest edition by its rev and date, in a sentence and beside its figure
- *   rd6  the publish cover's strip says each rev with its date, its dated stamp stands under the rev in small print, and
- *        the next rev goes with the edition it will be stamped with
+ *   rd6  the publish cover says each rev once, with no date beside it, and Confirm's title carries the next rev with the
+ *        edition it will be stamped with
  *   rd7  the node half on a real archive (three publishes on a fixed clock): a desk's in-use row carries its rev and date,
  *        restoring from a rev that lacks the card is refused by the rev and date, the audit names every edition's rev and
  *        the rev a card has stood since, its pack's README and diff name both, the archive's notes name both, and a review
@@ -132,8 +132,9 @@ async function checkRd6() {
   let html = "";
   try { html = P.coverHtml(); } catch (e) { return no("rd6", "coverHtml threw " + (e && e.message)); }
   const t = textOf(html);
-  const ok = t.includes("1 reply as in rev 14 (" + ed("2026-10-15a") + ")") && t.includes("2 replies go out in rev 15 (" + ed("2026-10-16a") + ")")
-    && html.split(NB).join(" ").includes('<span class="stamp mono" data-stamp>' + ed("2026-10-16a") + "</span>") && !/catalog's archive/.test(t)
+  /* The window's visible words say the rev alone; Confirm's title carries its date. */
+  const ok = /1 reply as in rev 14(?! \()/.test(t) && /2 replies go out in rev 15(?! \()/.test(t)
+    && !/data-stamp/.test(html) && !/catalog's archive/.test(t)
     && html.split(NB).join(" ").replace(/&nbsp;/g, " ").includes('id="prGo" title="rev 15 (' + ed("2026-10-16a") + ')"');
   if (!ok) return no("rd6", JSON.stringify({ text: t.slice(0, 600) }));
   return true;
@@ -185,7 +186,7 @@ async function checkRd7() {
   const w = await Audit.writePack(dir, eds[1], out);
   const readme = fs.readFileSync(path.join(w.folder, "README.txt"), "utf8");
   const diffFile = fs.readFileSync(path.join(w.folder, "changed-since-" + eds[0] + ".txt"), "utf8");
-  facts.readme = readme.includes("Lamp rota, rev 2 (" + eds[1] + ")") && readme.includes("What this one changed against revision 1 (" + eds[0] + ")")
+  facts.readme = readme.includes("Lamp rota, rev 2 (" + eds[1] + ")") && readme.replace(/\s+/g, " ").includes("What changed against revision 1 (" + eds[0] + ")")
     && diffFile.startsWith("What rev 2 (" + eds[1] + ") changed against rev 1 (" + eds[0] + ")");
   /* the archive's release notes: headed by the rev and its date (condition 4), and naming the earlier one so */
   const notes = fs.readFileSync(path.join(dir, "archive", eds[1], "release-notes.md"), "utf8");
@@ -327,10 +328,10 @@ const PLANTS = [
   ["rd3", "ui/app.js", "const said = !h ? \"\" : h.retiredIn && hasRev(h.retiredRev)", "const said = !h ? \"\" : h.retiredIn && false"],
   ["rd4", "ui/app.js", "const revTitle = (rev, dated) => (dated ?", "const revTitle = (rev, dated) => (false ?"],
   ["rd5", "ui/app.js", 'smFig(T("rev {REV}", { REV: rel.rev })) + (rel.edition ? " (" + edDay(rel.edition) + ")" : "")', 'smFig(T("rev {REV}", { REV: rel.rev }))'],
-  ["rd6", "ui/app.js", "\"{N} replies go out in rev {REV}\"), revText(p.next, p.edition)));", "\"{N} replies go out in rev {REV}\"), p.next));"],
+  ["rd6", "ui/app.js", "\"{N} replies go out in rev {REV}\"), p.next));", "\"{N} replies go out in rev {REV}\"), revText(p.next, p.edition)));"],
   ["rd7", "src/studio.mjs", "if (!was && keptRev !== null) throw", "if (false) throw"],
   ["rd7", "src/audit.mjs", "      sinceRev: how === HOW.unchanged ? revAt(steps, origin.edition) : null,\n", ""],
-  ["rd7", "src/audit.mjs", "  rule(pack.name + \", \" + named(pack.rev, pack.edition));", "  rule(pack.name + \", edition \" + pack.edition + (pack.rev == null ? \"\" : \", rev \" + pack.rev));"],
+  ["rd7", "src/audit.mjs", "  rule(pack.name + \", \" + (pack.rev == null ? pack.edition : T(\"rev {REV}\", { REV: pack.rev }) + \" (\" + pack.edition + \")\"));", "  rule(pack.name + \", edition \" + pack.edition + (pack.rev == null ? \"\" : \", rev \" + pack.rev));"],
   ["rd7", "src/publish.mjs", "  L.push(\"Rev \" + o.rev + \" (\" + o.edition + \"), catalog id `\" + o.id + \"`.\");",
     "  L.push(\"Rev \" + o.rev + \", edition \" + o.edition + \", catalog id `\" + o.id + \"`.\");"],
   ["rd7", "src/review.mjs", "  return String(rev) + (d ? \" (\" + d + \")\" : \"\");", "  return String(rev);"],

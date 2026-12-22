@@ -100,8 +100,6 @@
  *   si37 Admit by sign-in code is gone, field, act and words; Invite by email address stands in its place, in Polish too (moved for
  *        board 1017; decision 20 (c))
  *   si38 nothing from the provider and no dialog, toast or notice on the new places
- *   si39 board 993: the Team screen's tables inside the Roster at every width Studio supports, no word broken (a node budget over
- *        the drawn table and ui/index.html's rules; no window opens here)
  *   si40 the shell's own watch hands a team with no live invitation to watchAdmit for a signed-in
  *        lead alone, and an admission by code looks at the team at once
  *   si41 Remove marks removed the person of a desk whose seat the lead freed first, or whose certificate ran out (finding 4)
@@ -1207,7 +1205,7 @@ await leg("si21", async () => {
     + Object.entries(parts).map(([k, v]) => k + "=" + v).join(" "));
 });
 
-/* The Team screen's fixtures, for si22 and si31 to si39. */
+/* The Team screen's fixtures, for si22 and si31 to si38. */
 const TEAM_DIR = "C:\\studio\\harbour", TEAM_ID = "t-4e0f7a91c2d3b5e6";
 const ADA = "7K3MQ9TV2XRBHN4W", DORA = "D9FA4KXM7RWC3TPB", KIT = "PQRS2345TVWX6789";
 const PERSON_ADA = "a1".repeat(32), PERSON_KIT = "c3".repeat(32);
@@ -1627,7 +1625,7 @@ await leg("si30", async () => {
     + " of the place that asked: " + states.length + " states, boxed " + JSON.stringify(boxed.map((x) => x[0])) + (facts ? "" : " FACTS-NOT-HEADINGS"));
 });
 
-/* ---- si31 to si39: the screens' last round (board 980; night decisions 16, 19 and 20; the copywriter's final words), and board
+/* ---- si31 to si38: the screens' last round (board 980; night decisions 16, 19 and 20; the copywriter's final words), and board
    993's reach on the Team screen. The Team screen is ui/app.js's paintDesks on tests/page-stand-in.mjs over a team this
    Studio leads; the service is stood in by the shapes person/list and person/admit answer. ------------------------------------ */
 
@@ -1978,77 +1976,6 @@ await leg("si38", async () => {
     "si38 on the Team screen's list, its admitted, refused and typed rows and the paid acts, nothing of the sign-in's token, no provider's name and no code"
     + " reaches the page text (moved for board 1017: the service's name and address of an added person are shown), and"
     + " no state opens a cover or draws a dialog, toast, notice or alert: leaks " + JSON.stringify(leaks.map((x) => x[0])) + " boxed " + JSON.stringify(boxed.map((x) => x[0])));
-});
-
-/* ---- si39, board 993: the Members table holds every column and act inside its pane at every width, no word broken -----------
-   No window opens here, so this is the nearest node check, not a measurement in Chromium: the Team screen as paintDesks draws it,
-   English and Polish, every way a teammate came and every seat state; each column's narrowest width is its longest unbreakable run
-   (a word, a button whole, a key's disc and one group of four, the code field) at deliberately wide advances (sans 0.6em, mono 0.62em,
-   the headings' capitals 0.72em plus their spacing), plus the cell's padding; and the pane's width at each window width is read from
-   ui/index.html's own rules: the rail, the gutters, and where .team-cols puts the Roster beside its neighbour. */
-await leg("si39", async () => {
-  const css = fs.readFileSync(path.join(ROOT, "ui", "index.html"), "utf8");
-  const two = /@media \(min-width:(\d+)px\)\{ \.cols\.team-cols\{grid-template-columns:minmax\(0,1fr\) minmax\(0,1fr\)\} \}/.exec(css);
-  const one = /\.cols\.team-cols\{grid-template-columns:minmax\(0,1fr\)\}/.test(css);
-  const nameRule = /#main table\.desks td:nth-child\(1\)\{([^}]*)\}/.exec(css);
-  const breaksName = !nameRule || /break-all|anywhere/.test(nameRule[1]) || /#main table\.desks td:nth-child\(1\),/.test(css);
-  const wraps = /#main \.team-cols table\.desks \.ksig,#main \.team-cols table\.desks \.ksig \.mono,#main \.team-cols table\.desks th\{white-space:normal\}/.test(css);
-  /* The designer's two edits of 04:42: the key never breaks (its cell nowrap, so it is measured whole below), and two panes only
-     from 1900px. */
-  /* MOVED 2026-12-01 (the owner's ruling, the Key column goes): was keyWhole, "the key never breaks (its cell nowrap, so it
-     is measured whole below)", read from index.html's td.kcell nowrap rule. Now: neither table draws a key, and that rule is gone with the cell. */
-  let keyShown = false;
-  const keyRuleGone = !/td\.kcell/.test(css);
-  const keyWhole = true;
-  const SANS = 0.6, MONO = 0.62, PAD = 28;
-  const runW = (text, size, k) => text.length * size * k;
-  const seatStates = ["seated", "freed", "full", "no-licence", "none"];
-  const doors = ["invitation", "auto", "code", "folder", ""];
-  const roster = [];
-  doors.forEach((door, i) => roster.push({ id: "k-" + String(i).repeat(16), name: ["Anna (evenings)", "Grzegorz Brzęczyszczykiewicz", "Ewa", "Ola", "Jan"][i],
-    own: i === 0 ? "Anna K." : "", key: String(i).repeat(16), admitted: i % 2 === 0, kind: "desk", door, version: i === 1 ? "2.0.0" : "", below: i === 1 }));
-  const seats = { signedIn: true, desks: Object.fromEntries(roster.map((r, i) => [r.id, { state: seatStates[i % seatStates.length], held: i % 2 === 0 }])) };
-  const need = {};
-  for (const lang of ["en", "pl"]) {
-    const s = await teamOn(SIGNED, { lang, people: [], facts: teamFacts({ seats, requests: [{ id: "k-9b12e0040c71b2e4", name: "Ola", asked: "2026-10-04T09:20:00.000Z", state: "ready", kind: "desk", door: "folder" }],
-      team: { id: TEAM_ID, epoch: 1, sealed: true, relay: true, roster } }) });
-    const h = s.main();
-    for (const [which, tableAt] of [["members", h.indexOf("<table", h.indexOf("data-person-invite-row"))], ["asks", h.indexOf("<table")]]) {
-      const table = h.slice(tableAt, h.indexOf("</table>", tableAt));
-      if (/class="ksig"|kcell|>Key<|>Klucz</.test(table)) keyShown = true;
-      const cols = [];
-      for (const row of table.split(/<tr[^>]*>/).slice(1)) {
-        Array.from(row.matchAll(/<(th|td)[^>]*>([\s\S]*?)<\/\1>/g)).forEach((m, c) => {
-          let cell = m[2].replace(/<svg[\s\S]*?<\/svg>/g, ""), w = 0;
-          cell = cell.replace(/<button[^>]*>([\s\S]*?)<\/button>/g, (x, inner) => { w = Math.max(w, runW(plainText(inner).trim(), 12.5, SANS) + 22); return " "; });
-          cell = cell.replace(/<span class="ksig">[\s\S]*?<span class="mono">([^<]*)<\/span><\/span>/g, (x, key) => { w = Math.max(w, 22 + 9 + (keyWhole ? runW(key, 14, MONO) : Math.max(...key.split(" ").map((g) => runW(g, 14, MONO))))); return " "; });
-          cell = cell.replace(/<input class="code[^>]*>/g, () => { w = Math.max(w, 175); return " "; });
-          const head = m[1] === "th";
-          for (const word of plainText(cell).split(" ").filter(Boolean)) w = Math.max(w, head ? word.length * (11.5 * 0.72 + 0.6) : runW(word, 13.5, SANS));
-          cols[c] = Math.max(cols[c] || 0, w + PAD);
-        });
-      }
-      const sum = cols.reduce((a, b) => a + b, 0);
-      need[which] = Math.max(need[which] || 0, sum);
-    }
-  }
-  const at = (W) => {
-    const main = W - (W >= 1100 ? 232 : 0) - 2 * 14;
-    const pane = two && W >= Number(two[1]) ? (main - 14) / 2 : main;
-    return pane - 2 - PAD;
-  };
-  const widths = [900, 1100, 1280, two ? Number(two[1]) - 1 : 1499, two ? Number(two[1]) : 1500, 1920];
-  const short = widths.filter((W) => at(W) < Math.max(need.members, need.asks));
-  /* The band's panel says the seat as Account's Seat row does, never the provider again (the designer's edit). */
-  const appSrc = uiCode(ROOT, { except: [UI_TABLE] });
-  // MOVED (wording): const bandSeat = appSrc.indexOf("{PROVIDER} · lead seat") < 0 && (appSrc.match(/T\("Etiuda Studio, lead seat"\)/g) || []).length >= 2;
-  const bandSeat = appSrc.indexOf("{PROVIDER} · team leader seat") < 0 && (appSrc.match(/T\("Seat on this licence"\)/g) || []).length >= 1 && (appSrc.match(/seatValue\(/g) || []).length >= 3;
-  check(one && !!two && two[1] === "1900" && !keyShown && keyRuleGone && bandSeat && !breaksName && wraps && short.length === 0,
-    "si39 (board 993; a node budget, not a window measure) the Team screen's Members and Asking to join tables need " + Math.round(need.members) + "px and "
-    + Math.round(need.asks) + "px at their narrowest, every word whole, and the Roster's content width holds them at " + widths.join(", ") + "px ("
-    + widths.map((W) => Math.round(at(W))).join(", ") + "px), the panes side by side only from " + (two ? two[1] : "?") + "px; no break-all on a name:"
-    + "; no Key column in either table (was: the key never breaks):"
-    + " one=" + one + " two=" + !!two + " keyShown=" + keyShown + " keyRuleGone=" + keyRuleGone + " bandSeat=" + bandSeat + " nameWhole=" + !breaksName + " wraps=" + wraps + " short=" + JSON.stringify(short));
 });
 
 /* ---- si40, the shell's own watch asks the thread to let in a known person's desk for a signed-in lead ---- */

@@ -157,6 +157,8 @@ async function main(argv) {
     /* THE PRESS DRAWS THE EDITION GOING OUT once the file is written (the Publishing window, 2026-10-08): where Publish
        goes ahead, Escape finishes the drawing as a person's would, so what is read next is the window landed. */
     const press = async (sel, ms) => {
+      /* Confirm takes no press for the window's first second */
+      if (sel === '[data-act="do-publish"]') await sleep(1100);
       await pressWhen(page, sel, { who: "tests/publish-screen.mjs" });
       if (sel === '[data-act="do-publish"]') await page.evaluate(() => { if (document.querySelector('#prGo[aria-busy], #prGo[data-act="cover-close"]'))
         document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
@@ -185,15 +187,15 @@ async function main(argv) {
     await settleOn(page, '!document.querySelector("#scrim").hidden && !!document.querySelector("#dlg")', { bound: 30000 });
     const cover = await page.evaluate(() => {
       const d = document.querySelector("#dlg");
-      const rev = d && d.querySelector(".facts [aria-label]");
+      const rev = d && d.querySelector(".facts .big");
       return d ? { up: !document.querySelector("#scrim").hidden, text: d.textContent,
-        rev: rev ? rev.getAttribute("aria-label").split(String.fromCharCode(160)).join(" ") : "" } : null;
+        rev: rev ? (rev.getAttribute("aria-label") || rev.textContent).split(String.fromCharCode(160)).join(" ") : "" } : null;
     });
     /* The line under the title is the offer (board 873): every desk that reads the folder is offered this edition. */
     check(cover && cover.up && /Before publishing/.test(cover.text) && /Where it goes/.test(cover.text)
           && /Every desk that reads the folder is offered this revision, and nothing changes for anyone until they accept it\./.test(cover.text),
       "1a the press comes up on Publish with its checks, where it goes, and the line under the title");
-    check(cover && cover.rev === "rev 0 becomes rev 1",
+    check(cover && cover.rev === "rev 1",
       "1b it names the revision the publish will write: " + JSON.stringify(cover && cover.rev));
 
     /* THE OTHER HALF OF BOARD 560'S MOVE, ASSERTED WHERE THE CONTROL USED TO BE. The row is
@@ -436,6 +438,7 @@ async function main(argv) {
     await settleOn(page, `(window.STUDIO_READY || {}).cover === "publish"
       && !!document.querySelector("#dlg h2")`);
     if (press) {
+      await sleep(1100);
       await pressWhen(page, '[data-act="do-publish"]', { who });
       await settleOn(page, `((document.querySelector("#dlg [data-err]") || {}).textContent || "")
         !== ""`);

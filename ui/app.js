@@ -434,7 +434,6 @@
   const PREF_DEFAULTS = {
     animations: true,
     density: "comfortable",
-    reopenTabs: true,
   };
 
   function applyDensity(d) {
@@ -447,17 +446,13 @@
     document.documentElement.classList.toggle("e-still", on === false);
   }
 
-  function reopenOn() {
-    return !S.prefs || (S.prefs.reopenTabs !== false && S.prefs.reopenLast !== false);
-  }
-
   const S = {
     host: null, root: "", rootMissing: false, projects: [], tabs: [], open: null,
     screen: "projects", home: "overview", section: "cards", pfilter: "all",
     lang: "en", q: "", sel: null, cover: null, plan: null, planDesks: null, leadOn: "", theme: "system", uiLang: "en",
     prefs: Object.assign({}, PREF_DEFAULTS),
     recentCleared: null, clearedMemory: false,
-    trayNotes: true, trayBadge: true, trayBubble: true, notifyProposals: true, notifyRequests: true,
+    trayNotes: true, trayBubble: true, notifyProposals: true, notifyRequests: true,
     saving: 0, err: null, wiz: null, rv: null,
     coverKind: "shelf", tagWin: null, eds: null, tagUse: null, arch: null, pair: [], diff: null, sent: "",
     up: null, asked: null, stats: null, statsAll: {}, desks: null, teamWant: "",
@@ -7509,10 +7504,13 @@
         + "</table></div>"
       : (S.err ? '<div class="dashed" style="margin-top:14px">' + esc(errText()) + "</div>" : "");
     const allOn = chosenAll(lk, list.map((t) => t.id));
-    $("#main").innerHTML = '<div class="pad"><h1>' + esc(head) + "</h1>"
-      + '<div class="pane"><table><tr><th class="tk">' + tickCell(allOn, head, "tick-all", ' data-of="' + lk + '"') + "</th>"
-      + heads + "<th>" + esc(T("Replies"))
-      + "</th><th></th></tr>" + rows + "</table></div>"
+    /* With no scenario at all the page says what one is for, rather than headings over nothing. */
+    const table = tags().some((t) => t.kind === kind)
+      ? '<div class="pane"><table><tr><th class="tk">' + tickCell(allOn, head, "tick-all", ' data-of="' + lk + '"') + "</th>"
+        + heads + "<th>" + esc(T("Replies")) + "</th><th></th></tr>" + rows + "</table></div>"
+      : '<div class="dashed empty">' + I("intents").replace('class="ic"', 'class="empty-ic"') + '<span class="empty-s">'
+        + esc(T("A scenario is what the customer came about. Choosing one brings the replies that answer it forward.")) + "</span></div>";
+    $("#main").innerHTML = '<div class="pad"><h1>' + esc(head) + "</h1>" + table
       + '<div class="row2" style="margin-top:12px"><span class="spacer"></span>'
       + '<button class="btn solid" data-act="tag-new">' + I("add")
       + esc(T("New scenario")) + "</button></div>"
@@ -8367,7 +8365,6 @@
     }
     S.quitOnClose = false;
     S.trayNotes = true;
-    S.trayBadge = true;
     S.trayBubble = true;
     S.notifyProposals = true;
     S.notifyRequests = true;
@@ -8376,7 +8373,6 @@
       if (S.host.loginItem) S.host.loginItem.openAtLogin = false;
       if (S.host.notifications) {
         S.host.notifications.trayNotes = true;
-        S.host.notifications.trayBadge = true;
         S.host.notifications.trayBubble = true;
         S.host.notifications.notifyProposals = true;
         S.host.notifications.notifyRequests = true;
@@ -9232,21 +9228,27 @@
       + (said ? '<p class="lede" style="margin-top:8px">' + esc(said) + "</p>" : "");
   }
 
+  /** The reason a leader wrote for publishing with errors, under what the row or the page says of the revision. */
+  const publishedWith = (why) => (why ? '<br><span class="n">' + esc(T("Published with errors: {NOTE}", { NOTE: why })) + "</span>" : "");
+
+  /** How many replies are retired, under the count that leaves them out. */
+  const retiredSaid = (c) => (c && c.retired ? '<br><span class="n">' + esc(T("{N} retired", { N: c.retired })) + "</span>" : "");
+
   function paintArchive() {
     onScreen("archive");
     const t = S.arch;
     if (!t) { $("#main").innerHTML = ""; return; }
-    /* THE BAR'S WORDS narrow the revisions to those whose rev, date or note holds them. */
+    /* THE BAR'S WORDS narrow the revisions to those whose rev, date, note or reason for errors holds them. */
     const noted = (e) => (e.noNote ? T("No note was added to this revision.") : String(e.notes || "").split("\n")[0]);
-    const eds = t.editions.slice().reverse().filter((e) => barHit([e.rev == null ? "" : T("rev {REV}", { REV: e.rev }), e.edition, e.noNote ? noted(e) : e.notes].join(" "))); /* plant:cr-archive-rows */
+    const eds = t.editions.slice().reverse().filter((e) => barHit([e.rev == null ? "" : T("rev {REV}", { REV: e.rev }), e.edition, e.noNote ? noted(e) : e.notes, e.override || ""].join(" "))); /* plant:cr-archive-rows */
     const rows = eds.map((e) => '<tr class="pick' + (S.pair.indexOf(e.edition) >= 0 ? " sel" : "")
       + '" data-ctx="edition" data-act="arch-pick" data-e="' + esc(e.edition) + '" tabindex="0">'
       + '<td class="tk">' + tickCell(S.pair.indexOf(e.edition) >= 0, e.rev == null ? e.edition : T("rev {REV}", { REV: e.rev }), "arch-pick", ' data-e="' + esc(e.edition) + '"') + "</td>"
       /* The rev first and the dated edition after it (board 902, the test architect's condition 3). */
       + '<td class="mono">' + (e.rev == null ? "" : esc(bindTo(T("rev {REV}", { REV: e.rev }), String(e.rev)))) + "</td>"
       + '<td><span class="mono">' + esc(edDay(e.edition)) + "</span>" + (e.elsewhere || e.fromOther || e.unsent ? ' <span class="n">' + esc(e.unsent ? T("Not sent to the team") : T("Published from another computer")) + "</span>" : "") + "</td>"
-      + '<td class="mono">' + ((e.counts || {}).cards == null ? "" : e.counts.cards) + "</td>"
-      + "<td>" + esc(noted(e)) + "</td>"
+      + '<td class="mono">' + ((e.counts || {}).cards == null ? "" : e.counts.cards) + retiredSaid(e.counts) + "</td>"
+      + "<td>" + esc(noted(e)) + publishedWith(e.override) + "</td>"
       /* An audit accounts for how each reply was accepted here, which another computer's revision has no record of. */
       + '<td style="text-align:right">' + (e.elsewhere ? "" : '<button class="btn sm" data-act="arch-audit" data-e="'
       + esc(e.edition) + '">' + I("verified") + esc(T("Audit")) + "</button>") + '<button class="btn sm" data-act="arch-export" data-e="'
@@ -9380,7 +9382,7 @@
     return T("does not verify");
   }
 
-  function countTile(key, n, label) {
+  function countTile(key, n, label, under) {
     /* THE ONE MEASUREMENT THE CANVAS HAS NO CLASS FOR. The designer's five tiles put the number above
        its label at about twice the body size, and `.kv` is the canvas's own label-and-value pair
        with nothing that size in it; the order is the pair's own children reversed and the size is
@@ -9391,7 +9393,7 @@
        against the wrong pane the day either moves. The number before the label is the pair's own
        two children in the other order, and .tiles in ui/index.html says why. */
     return '<div class="kv" data-tile="' + esc(key) + '"><span class="v">' + esc(n)
-      + '</span><span class="k">' + esc(label) + "</span></div>";
+      + '</span><span class="k">' + esc(label) + "</span>" + (under || "") + "</div>";
   }
 
   function paintAudit() {
@@ -9422,7 +9424,7 @@
       + '<td class="mono">' + esc(window.STUDIO_T.D(c.at, { time: true })) + "</td>"
       + '<td class="mono wide-only">' + esc(c.from || "") + "</td></tr>").join("");
 
-    const tiles = countTile("cards", p.counts.cards, T("Replies in this revision"))
+    const tiles = countTile("cards", p.counts.cards - (p.counts.retired | 0), T("Replies in this revision"), retiredSaid(p.counts))
       + countTile("accepted", p.counts.accepted, T("Accepted from a proposal"))
       + countTile("written", p.counts.written, T("Changed in this Studio"))
       + countTile("unchanged", p.counts.unchanged, T("Unchanged since an earlier revision"))
@@ -9446,11 +9448,11 @@
       + esc(p.rev == null ? "" : p.rev) + "</span></div>"
       + '<div class="kv"><span class="k">' + esc(T("Content hash"))
       + '</span><span class="v mono">' + esc(p.catalog.hash || "") + '</span><span class="n">'
-      + esc(p.catalog.ok ? T("recomputes over these bytes") : T("DOES NOT recompute"))
+      + esc(p.catalog.ok ? T("recomputes over these bytes") : T("This file has changed since it was published."))
       + "</span></div>"
       + '<div class="kv"><span class="k">' + esc(T("Signature")) + '</span><span class="v">'
       + esc(auditSig(p.signature)) + "</span></div>"
-      + "</div></div></div>"
+      + "</div>" + publishedWith(p.report && p.report.override) + "</div></div>"
       + '<div class="pane" style="margin-top:14px"><h3 class="t">'
       + esc(hasRev(p.rev) ? bindTo(T("Every reply in rev {R}", { R: revText(p.rev, p.edition) }), revText(p.rev, p.edition)) : T("Every reply in revision {E}", { E: edDay(p.edition) })) /* plant:txrd-rd10-2 */
       + "</h3><table>"
@@ -10714,6 +10716,48 @@
   }
   /** One plain sentence in a row's place for words. */
   const chgSaid = (s) => '<div class="fl">' + esc(s) + "</div>";
+  /** A category's or scenario's changes as rows {what, run}: added or removed, its name; changed, each field by the Archive's word, its
+   *  words before and after, behind the name where the field is not one of its names. */
+  function chgTagRows(was, now) {
+    const row = (what, pre, x, y) => { const p = chgWords(x, y); return { what, run: chgRun(pre + p.pre, p.was, p.now, p.post) }; };
+    if (!was || !now) return [row("", "", was ? label(was) : "", now ? label(now) : "")];
+    const said = (f, v) => {
+      if (f === "icon") return iconName(v || "");
+      if (f === "hue") { const h = (((S.open && S.open.offered) || {}).hues || []).find((x) => x.slot === v); return h ? hueName(h.name) : ""; }
+      if (f === "supporting") return v ? T("yes") : T("no");
+      return v == null ? "" : typeof v === "string" ? v : stable(v);
+    };
+    const out = [];
+    Array.from(new Set([...Object.keys(was), ...Object.keys(now)])).filter((f) => f !== "id" && f !== "kind" && stable(was[f]) !== stable(now[f])).forEach((f) => {
+      const what = diffField({ verb: "changed", field: f }), pre = ["label", "topic", "clause"].indexOf(f) >= 0 ? "" : label(now) + " · ";
+      if (["label", "topic", "clause", "action"].indexOf(f) < 0) out.push(row(what, pre, said(f, was[f]), said(f, now[f])));
+      else chgMoved(was[f], now[f]).forEach((l) => out.push(row(what + (langs().length > 1 ? " · " + langName(l) : ""), pre,
+        (was[f] || {})[l] || "", (now[f] || {})[l] || "")));
+    });
+    return out;
+  }
+  /** A row a variable, with its name and what it writes before and after; the shared hours under {DAYPART}. */
+  function chgVarRows(was, now) {
+    const w = was || {}, n = now || {}, by = (v) => new Map((Array.isArray(v.list) ? v.list : []).map((d) => [d && d.name, d]));
+    const x = by(w), y = by(n), out = [];
+    const cond = (c) => [vrFactName(c.fact), vrOpName(c.op), [].concat(c.value == null ? [] : c.value).map((v) => vrValName(c.fact, v)).join(", ")]
+      .filter(Boolean).join(" ");
+    const said = (d) => ((d && d.rules) || []).map((r, i) => {
+      const when = (r.when || []).map(cond).join(" " + (r.join === "or" ? T("or") : T("and")) + " ");
+      const text = Object.keys(r.write || {}).map((l) => vrWordsSaid(r.write[l])).filter(Boolean).join(" / ");
+      return (when ? T("If") + " " + when + ": " : i ? T("Otherwise") + ": " : "") + text;
+    }).join(" · ");
+    const row = (name, a, b) => { const p = chgWords(a, b); out.push({ what: vrShown(name), run: chgRun(p.pre, p.was, p.now, p.post) }); };
+    Array.from(new Set([...x.keys(), ...y.keys()])).filter((k) => stable(x.get(k)) !== stable(y.get(k))).forEach((k) => {
+      const a = x.get(k), b = y.get(k), about = (d) => (a && b && a.about !== b.about && d.about ? d.about + " · " : "");
+      row(k, a ? about(a) + said(a) : "", b ? about(b) + said(b) : "");
+    });
+    if (stable(w.hours) !== stable(n.hours)) {
+      const hours = (h) => ["morning", "afternoon", "evening"].filter((k) => h && h[k] != null).map((k) => vrValName("daypart", k) + " " + h[k]).join(", ");
+      row("DAYPART", hours(w.hours), hours(n.hours));
+    }
+    return out;
+  }
   /** THE CHANGES BY THE PUBLISH WINDOW'S COUNTS: `n` new replies, `c` changed, `r` retired or deleted, `o` the rest of the catalog
    *  (categories, scenarios, variables, quick facts, languages). A row is a reply and a language (or a field), {e, t, what, run}, and a
    *  replace's place carries `spot`; a reply new in this draft keeps every change of it under `n`. Rows of one reply sit together. */
@@ -10722,6 +10766,25 @@
     const list = S.chg && S.open && samePath(S.chg.dir, S.open.dir) ? (S.chg.list || []).filter((e) => !chgNote(e)) : [];
     const born = new Set();
     list.forEach((e) => (e.cards || []).forEach((c) => { if (c && !c.was && c.now) born.add(c.id); }));
+    let shelfOf = null;
+    /* THE ORDER OF REPLIES has a row under each category where it changed; a reply that changed category has its own. */
+    const ordered = (e) => {
+      if (!e.order || (e.cards || []).some((c) => c && c.was && c.now && c.was.shelf !== c.now.shelf)) return;
+      shelfOf = shelfOf || new Map(cards().map((c) => [c.id, c.shelf]));
+      const by = (ids) => ids.reduce((m, id) => {
+        const k = shelfOf.get(id), of = m.get(k);
+        if (of) of.push(id); else m.set(k, [id]);
+        return m;
+      }, new Map());
+      const was = by(e.order.was);
+      by(e.order.now).forEach((ids, shelf) => {
+        if (ids.join("\n") === (was.get(shelf) || []).join("\n")) return;
+        const t = tags().find((x) => x.id === shelf);
+        /* Where the change did more than reorder, this row's Undo takes back the order alone. */
+        out.o.push({ e, t: t ? label(t) : T("Replies"), what: "", run: chgSaid(T("Order of replies changed")), key: "order:" + e.n + ":" + shelf,
+          alone: !!((e.cards || []).length || e.facts || e.other) });
+      });
+    };
     const ls = (card) => Array.from(new Set(Object.keys((card && card.title) || {}).concat(Object.keys((card && card.body) || {}))));
     list.forEach((e) => {
       const d = e.did;
@@ -10764,18 +10827,30 @@
         if (key === "tags") {
           const x = new Map((was.tags || []).map((t) => [t && t.id, t])), y = new Map((now.tags || []).map((t) => [t && t.id, t]));
           Array.from(new Set([...x.keys(), ...y.keys()])).filter((id) => stable(x.get(id)) !== stable(y.get(id))).forEach((id) => {
-            const t = x.get(id) || y.get(id) || {}, p = chgWords(x.has(id) ? label(x.get(id)) : "", y.has(id) ? label(y.get(id)) : "");
-            out.o.push({ e, t: t.kind === "request" ? T("Scenarios") : T("Category"), what: "", run: chgRun(p.pre, p.was, p.now, p.post), key: "tag:" + id });
+            const of = (x.get(id) || y.get(id) || {}).kind === "request" ? T("Scenarios") : T("Category");
+            chgTagRows(x.get(id), y.get(id)).forEach((r) => out.o.push({ e, t: of, what: r.what, run: r.run, key: "tag:" + id }));
           });
+          /* The order of a kind, read over the ids both sides hold. */
+          ["request", "shelf"].forEach((kind) => {
+            const ids = (from, to) => [...from.values()].filter((t) => t && t.kind === kind && to.has(t.id)).map((t) => t.id).join("\n");
+            if (ids(x, y) === ids(y, x)) return;
+            out.o.push({ e, t: kind === "request" ? T("Scenarios") : T("Category"), what: "",
+              run: chgSaid(kind === "request" ? T("Scenario order changed") : chgLine(e).line), key: "order:" + kind + ":" + e.n });
+          });
+          return;
+        }
+        if (key === "variables") {
+          chgVarRows(was[key], now[key]).forEach((r) => out.o.push({ e, t: T("Variables"), what: r.what, run: r.run, key: "other:" + key }));
           return;
         }
         const said = (v) => (Array.isArray(v) ? v.map((z) => (z && typeof z === "object" ? z.code || z.name || z.id || stable(z) : String(z))).join(", ")
           : v && typeof v === "object" ? Object.keys(v).sort().map((z) => z + ": " + (typeof v[z] === "string" ? v[z] : stable(v[z]))).join("; ") : v == null ? "" : String(v));
         const p = chgWords(said(was[key]), said(now[key]));
-        out.o.push({ e, t: key === "langs" || key === "commentLang" ? T("Languages") : key === "variables" ? T("Variables") : T("Catalog"), what: "",
+        out.o.push({ e, t: key === "langs" || key === "commentLang" ? T("Languages") : T("Catalog"), what: "",
           run: chgRun(p.pre, p.was, p.now, p.post), key: "other:" + key });
       });
       if (e.facts) { const p = chgWords(e.facts.was, e.facts.now); out.o.push({ e, t: T("Quick facts"), what: "", run: chgRun(p.pre, p.was, p.now, p.post), key: "facts" }); }
+      ordered(e);
     });
     /* Newest first, and every row of one reply (or one replace) beside the first of them: one pass, as a change may hold thousands. */
     Object.keys(out).forEach((k) => {
@@ -10822,7 +10897,8 @@
       last = r.t; seen.add(r.e);
       const btn = r.spot != null ? (r.off ? '<span class="tm">' + esc(T("undone")) + "</span>"
         : '<button type="button" class="btn sm" data-act="pr-spot" data-n="' + r.e.n + '" data-i="' + r.spot + '">' + esc(T("Undo here")) + "</button>")
-        : first ? '<button type="button" class="btn sm" data-act="pr-undo" data-n="' + r.e.n + '">' + I("undo") + esc(prUndoWords(r.e)) + "</button>" : "<span></span>";
+        : first ? '<button type="button" class="btn sm" data-act="pr-undo" data-n="' + r.e.n + (r.alone ? '" data-part="order' : "") + '">' + I("undo")
+          + esc(r.alone ? T("Undo") : prUndoWords(r.e)) + "</button>" : "<span></span>";
       return '<div class="pwc-chg' + (t ? "" : " more") + (r.off ? " off" : "") + '" data-ctx="change" data-n="' + r.e.n + '"><b>' + esc(t) + '</b><span class="w">' + esc(r.what) + "</span>" + r.run
         + '<span class="tm mono">' + (first && !r.e.elsewhere ? esc(hhmm(r.e.at)) : "") + "</span>" + btn + "</div>"
         + (first && S.prRoll && S.prRoll.n === r.e.n ? undoRestoreCoverHtml() : "");
@@ -10881,7 +10957,7 @@
     const dir = S.open.dir, e = S.chg && S.chg.list.find((x) => x.n === n);
     if (!e) return;
     if (spot == null && chgEndsEditor(e, dir)) { S.err = T("An editor of this catalog has unsaved changes. Save or cancel them first."); paintCover(); return; }
-    const line = chgLine(e).line;
+    const line = spot === "order" ? T("Order of replies changed") : chgLine(e).line;
     await flush(); await flushFacts();
     const sure = S.rollYes === n;
     if (sure) S.rollYes = null;
@@ -11805,7 +11881,7 @@
         + "</select></label></div>"
       : "";
     return "<tr>"
-      + '<td><div class="rvwhat">'
+      + '<td><div class="rvwhat" data-key="' + esc(c.key) + '">'
       + '<span><span class="chip">' + esc(rvKind(c.op)) + "</span>"
       /* A BODY JOINED FROM PASSAGES IN MORE THAN ONE PLACE (sense pass item 22): every span is
          in the file and the whole is not, so it is said where the reviewer decides. */
@@ -11820,7 +11896,7 @@
         + "</span>" : "")
       + "</span>"
       + "<b>" + esc(rvWhat(c)) + "</b>"
-      + '<span class="mono">' + esc(c.key) + "</span>" + langPicker + "</div></td>"
+      + langPicker + "</div></td>"
       + "<td>" + (ed ? stack.replace('<div class="stack">', '<div class="stack sr">') : stack) + ed + "</td>"
       /* NO ACCEPT AND NO REJECT ON A ROW (board 1016, item 7): the stack is the one way to decide, and the cell says only
          what an earlier review decided. */
@@ -12229,7 +12305,7 @@
         : T("The catalog was used {TIMES}, and its one reply not once.", vars);
       rows.push({ key: "use", s: smSay(said),
         f: stShare([{ c: "used", n: c.used, t: T("Used") }, { c: "nobody", n: c.rotting, t: T("Not used") },
-          { c: "open", n: c.notJudged, t: T("Not judged") }]) });
+          { c: "open", n: c.notJudged, t: T("Too little data") }]) });
     }
     /* The two cards the team leans on. */
     const top = (v.top.every || v.top.rows || []).filter((r) => cardById(r[0]));
@@ -12330,7 +12406,7 @@
             ? T("{ON} of the {ALL} computers that have reported hold the newest revision, {EDITION}. ##few", vars)
             : T("{ON} of the {ALL} computers that have reported hold the newest revision, {EDITION}.", vars);
       rows.push({ key: "edition", s: smSay(said), f: stShare([{ c: "used", n: ad.on, t: T("Newest") },
-        { c: "older", n: ad.behind, t: T("Older") }, { c: "newer", n: ad.ahead, t: T("On a newer one") },
+        { c: "older", n: ad.behind, t: T("Older") }, { c: "ahead", n: ad.ahead, t: T("On a newer one") },
         { c: "open", n: ad.other, t: T("Another catalog or none") }]) });
     }
     return rows;
@@ -12358,7 +12434,7 @@
     const list = statsMissingRows(t);
     if (!list.length) return "";
     const shown = S.statsAll.missing ? list : list.slice(0, ST_MISS_FIRST);
-    return '<section class="pane st-miss"><h3 class="t">' + esc(T("Missing from these figures: {N}", { N: stNum(list.length) })) + "</h3><ul>"
+    return '<section class="pane st-miss"><h3 class="t">' + esc(T("Missing from these figures, wholly or in part: {N}", { N: stNum(list.length) })) + "</h3><ul>"
       + shown.map((x) => '<li><span class="' + (x.file ? "mono" : "") + '">' + esc(x.name) + "</span><span>" + esc(x.why) + "</span></li>").join("")
       + "</ul>" + (shown.length < list.length ? '<div class="st-foot">' + stMore("missing", list.length) + "</div>" : "") + "</section>";
   }
@@ -13644,8 +13720,7 @@
               + " archive.")) + "</p>"
       + ((r.findings || []).some((x) => x.severity === "awaiting")
         ? '<p class="lede" style="margin:8px 0 0">'
-          + esc(T("It is a state, not a fault: the draft publishes as it stands, and the count"
-                  + " travels with it.")) + "</p>"
+          + esc(T("The catalog can be published without it.")) + "</p>"
         : "")
       + "</div></div>"
       + '<div class="pane"><h3>' + esc(T("What is left out")) + '</h3><div style="padding:14px">'
@@ -13882,7 +13957,7 @@
     const openedOn = intoDir ? String(intoDir) : ""; /* plant:fd5-aim */
     /* A PROJECT WITH NO CARDS TAKES THE IMPORT DIRECTLY: there is nothing in it for a row to be weighed against, so the rows land in
        its draft at the wizard's Land, with no stop in Proposals. Read from the project on screen when the wizard opens. */
-    const bare = !!openedOn && !!S.open && samePath(S.open.dir, openedOn) && !!S.open.counts && (S.open.counts.cards | 0) === 0;
+    const bare = !!openedOn && !!S.open && samePath(S.open.dir, openedOn) && !!S.open.counts && (S.open.counts.cards | 0) + (S.open.counts.retired | 0) === 0;
     return { intoDir: openedOn, target: openedOn ? "into" : "new", into: !!openedOn, direct: bare }; /* plant:fd5-direct */
   }
   /* Whether the wizard on screen lands its rows straight into the project it was opened on (wizAim). */
@@ -14070,7 +14145,7 @@
   /** The rev put into a counted line, bound to the word before it (bindTo), so a line never ends on "rev" (tests/polish.mjs 8). */
   const prRev = (said, rev) => bindTo(String(said).split("{REV}").join(String(rev)), String(rev));
   /* WHERE IT GOES, the pane beside the note: the team and who leads it, its people and their computers counted, a face for each person
-     as many as fit, and how the revision reaches them. Each person counts once however many computers they have, in the order they
+     as many as fit. Each person counts once however many computers they have, in the order they
      joined; an admitted computer whose person is not known stands for one person. */
   function prPeople() {
     const seats = (S.planDesks && S.planDesks.seats && S.planDesks.seats.desks) || {};
@@ -14116,12 +14191,9 @@
     const shown = people.slice(0, PR_FACES);
     const faces = shown.map((x) => '<i class="pf" title="' + esc(x.name) + '">' + esc(prInitials(x.name)) + "</i>").join("")
       + (n > shown.length || n > 0 ? '<i class="pf more"' + (n > shown.length ? "" : " hidden") + ">+" + (n - shown.length) + "</i>" : "");
-    /* only where each computer loads the revision by itself; where each asks first, the window's opening line says so */
-    const how = prLater(p) ? prRev(T("Each computer loads revision {REV} by itself, between conversations. A computer that is off loads it when Etiuda next starts there."), p.next) : "";
     return prTeamHtml(p)
       + '<p class="pwd-big"><b>' + n + "</b><span>" + esc(said) + "</span></p>"
-      + (n ? '<div class="pwd-faces" id="pwcFaces" aria-hidden="true" data-n="' + n + '">' + faces + "</div>" : "")
-      + (how ? '<p class="pwd-how">' + esc(how) + "</p>" : "");
+      + (n ? '<div class="pwd-faces" id="pwcFaces" aria-hidden="true" data-n="' + n + '">' + faces + "</div>" : "");
   }
   /** As many faces as the pane's width holds, each 26 px past the first's 32 as they overlap, and the rest counted in the last chip. */
   function prFitFaces() {
@@ -14177,16 +14249,15 @@
     };
     const far = (said) => '<span class="pwc-out">' + esc(said) + "</span>";
     const legend = after
-      ? key("", prRev(C(out, "{N} reply as in rev {REV}", "{N} replies as in rev {REV}"), revText(p.next, p.edition)))
-        + far(T("Since rev {REV}: nothing yet", { REV: revText(p.next, p.edition) }))
+      ? key("", prRev(C(out, "{N} reply as in rev {REV}", "{N} replies as in rev {REV}"), p.next))
       : st.first
         ? key("c", C(out, "{N} reply, new", "{N} replies, every one new"), "n", out) + (others ? key(null, C(others, "{N} other change", "{N} other changes"), "o", others) : "")
           + far(T("The first revision of {name}", { name: p.name }))
         : key("n", C(tally.n, "{N} new reply", "{N} new replies"), "n", tally.n) + key("c", C(tally.c, "{N} reply changed", "{N} replies changed"), "c", tally.c)
           + key("r", C(tally.r, "{N} reply retired", "{N} replies retired"), "r", tally.r)
           + (others ? key(null, C(others, "{N} other change", "{N} other changes"), "o", others) : "")
-          + key("", prRev(C(tally.u, "{N} reply as in rev {REV}", "{N} replies as in rev {REV}"), revText(p.rev, p.was)))
-          + far(prRev(C(out, "{N} reply goes out in rev {REV}", "{N} replies go out in rev {REV}"), revText(p.next, p.edition))); /* plant:txrd-rd6 */
+          + key("", prRev(C(tally.u, "{N} reply as in rev {REV}", "{N} replies as in rev {REV}"), p.rev))
+          + far(prRev(C(out, "{N} reply goes out in rev {REV}", "{N} replies go out in rev {REV}"), p.next)); /* plant:txrd-rd6 */
     return { html: legend, open };
   }
   /** The window painted again where it stands, its notes kept: after a count is pressed, or a restore's undo is asked or put away. */
@@ -14423,6 +14494,10 @@
     return cap(lead ? lead + ":" + NB + stop(text) : stop(text));
   }
   /* src/placeholders.mjs NOTELESS, the page's copy. */
+  /** WHETHER CONFIRM IS OFFERED: never over an old variable among the errors, nor where nothing would change for anyone (src/publish.mjs
+   *  nothingNew), unless a key other than the team's last would sign the revision. */
+  const prNothing = (p) => { const sg = (p && p.signing) || {}; return !!(p && p.unchanged) && !(sg.opens && sg.keyId && sg.keyId !== p.lastKeyId); };
+  const prOffered = (p) => !prNothing(p) && !((p.lint && p.lint.rows) || []).some((r) => r.severity === "error" && PR_NOTELESS.test(String(r.why || "")));
   const PR_NOTELESS = /^(?:(?:card \S+ \([a-z]{2,8}(?:-[a-z0-9]{1,8})*\)|tag \S+ (?:clause|topic|action) \([a-z]{2,8}(?:-[a-z0-9]{1,8})*\)|variables [A-Za-z0-9_]+(?: rule \d+ \([a-z]{2,8}(?:-[a-z0-9]{1,8})*\))?): \{[A-Za-z][A-Za-z0-9_]*(?::[^{}]*)?\} is no longer a (?:token|variable)\.|card \S+ \([^()]+\): bodyShape is plain and the body carries \d+ marker\(s\)$)/;
   function coverHtml() {
     onScreen("publish");
@@ -14433,6 +14508,7 @@
     /* A former scenario token or a held marker line among them is fixed, never published over, so no note is asked for (src/placeholders.mjs noteless). */
     const unnotedRows = (f.rows || []).filter((r) => r.severity === "error" && PR_NOTELESS.test(String(r.why || "")));
     const unnoted = unnotedRows.length > 0, mendSaid = notelessSaid(f.rows);
+    const nothing = prNothing(p), offered = prOffered(p);
     /* Every one in a scenario's forms (src/placeholders.mjs tokensMet names them "tag ..."): the line sends it there; any in a reply keeps the reply's. */
     const inScenario = unnoted && unnotedRows.every((r) => /^tag /.test(String(r.why || "")));
     /* The canvas printed "0 errors, 7 warnings, 3 notes" and never printed a one. Both nouns
@@ -14461,23 +14537,22 @@
       + (errs
         /* WHAT THE NOTE IS BEING WRITTEN OVER, on the screen where it is written: each error as a sentence a person reads
            (findingLine, the designer's ruling); the archive keeps the engine's own lines beside the note (src/publish.mjs). */
-        ? '<span class="n">' + esc(mendSaid || T("Publishing with them needs a note saying why, and the note is kept in the"
-            + " archive.")) + "</span>"
+        ? (mendSaid || !nothing ? '<span class="n">' + esc(mendSaid || T("Publishing with them needs a note saying why, and the note is kept in the"
+            + " archive.")) + "</span>" : "")
           + (f.rows || []).filter((r) => r.severity === "error")
             .map((r) => '<div class="pw-refuse">' + I("lint-error") + "<span>" + esc(findingLine(r, true)) + "</span></div>").join("")
-          + (unnoted ? "" : '<textarea class="ta" id="override" placeholder="' + esc(T("Why these can go out as they are")) + '"></textarea>')
+          + (!offered ? "" : '<textarea class="ta" id="override" placeholder="' + esc(T("Why these can go out as they are")) + '"></textarea>')
         : "")); /* plant:pw-no-tick */
     /* A MODEL'S DRAFTS WAITING ARE SAID AS INFORMATION, NEVER AS A STOP (board 992, stage 4): they are not in the catalog,
        so this edition goes out without them, and the gate stays as it is. */
     const drafted = aiSet() ? aiDrafts().length : 0;
     const langGate = prGate("langs", "translate", "ok", esc((p.langs || []).map(langCode).join(", ")),
-      (awaits.length ? awaits.join(" ") + " " + esc(T("It is a state, not a fault: the draft publishes as it stands, and the count"
-        + " travels with it.")) : esc(T("Every reply has its text in each language.")))
+      (awaits.length ? awaits.join(" ") + " " + esc(T("The catalog can be published without it.")) : esc(T("Every reply has its text in each language.")))
       + (drafted ? ' <span data-ai-waiting>' + esc(T("Drafts waiting to be accepted, not in this revision: {N}", { N: drafted })) + "</span>" : ""));
     /* THE FIRST PUBLISH NAMES THE FILE FROM THE CATALOG'S TITLE (publishPlan's suggestion), and nothing is typed here;
        Settings renames it afterwards. */
     const fileGate = prGate("file", "file", "ok", '<span class="mono">' + esc(p.fileName) + "</span>", /* plant:pf-title-name */
-      esc(p.fileFixed ? T("The name every desk lists it under, fixed by the first publish.")
+      esc(p.fileFixed ? T("The name every desk lists it under.")
         : T("Every desk will list the catalog under this name.")));
     const licGate = lic ? prGate("licence", "licence", locked ? "stop" : "ok", esc(lic.v), lic.where) : "";
     /* THE SIGNATURE: hidden when signing works; when it cannot sign, a single plain line says why or asks to sign in again. */
@@ -14512,39 +14587,43 @@
       + '<span class="n">' + esc(T("Shown to each agent when the revision loads, in their language where there is one, and kept in the archive."))
       + "</span></div>" : "";
     const last = p.published ? String(p.published).slice(0, 10) : "";
+    /* A first publish has no revision before it to name. */
+    const firstRev = !p.rev;
     return '<div class="pwc" id="press">'
-      + '<div class="pwc-top"><div class="pwc-title"><h2>' + esc(T("Publish {name}", { name: p.name })) + '</h2><p class="pwc-line">'
-      + esc(onRelay(p.folder)
+      + '<div class="pwc-top"><div class="pwc-title"><h2>' + esc(p.owed ? prTitle("offline", p.rev) : T("Publish {name}", { name: p.name })) + '</h2><p class="pwc-line">'
+      + esc(nothing ? T("Since rev {REV}: nothing yet", { REV: revText(p.rev, p.was) })
+        : onRelay(p.folder)
         ? (prLater(p) ? T("Every computer on the team loads this revision by itself, between conversations. One that is not using this catalog yet asks first.")
           : T("Every computer on the team is offered this revision, and nothing changes for anyone until they accept it."))
         : (prLater(p) ? T("Every desk on the team loads this revision by itself, between conversations. Any other desk that reads the folder asks first.")
           : T("Every desk that reads the folder is offered this revision, and nothing changes for anyone until they accept it.")))
       + "</p>" + (S.prBack && S.prBack.line ? '<p class="pwc-line" data-pr-back><b>' + esc(S.prBack.line) + "</b></p>" : "") + '</div><span class="sp"></span><div class="facts">'
-      + '<div><span class="k">' + esc(T("Rev")) + '</span><span class="big" role="img" aria-label="'
-        + esc(T("rev {a} becomes rev {b}", { a: p.rev, b: p.next })) + '"><span class="was">' + esc(T("rev {REV}", { REV: p.rev }))
-        + "</span>" + I("forward") + esc(T("rev {REV}", { REV: p.next })) + "</span>"
-        /* The dated stamp is the archive's name for this revision, kept as small print under the rev. */
-        + '<span class="stamp mono" data-stamp>' + esc(edDay(p.edition)) + "</span></div>"
+      + '<div><span class="k">' + esc(T("Rev")) + "</span>"
+      + (nothing || firstRev ? '<span class="big">' + esc(T("rev {REV}", { REV: nothing ? p.rev : p.next })) + "</span>"
+        : '<span class="big" role="img" aria-label="' + esc(T("rev {a} becomes rev {b}", { a: p.rev, b: p.next })) + '"><span class="was">'
+          + esc(T("rev {REV}", { REV: p.rev })) + "</span>" + I("forward") + esc(T("rev {REV}", { REV: p.next })) + "</span>")
+      + "</div>"
       + (last ? '<div><span class="k">' + esc(T("Last published")) + '</span><span class="big mono dim">' + esc(edDay(last)) + "</span></div>" : "")
       + "</div></div>"
-      + '<div class="pwc-strip' + ((p.strip || {}).first ? " first" : "") + '">' + prStripHtml(p, false) + "</div>"
+      + '<div class="pwc-strip' + ((p.strip || {}).first ? " first" : "") + '">'
+      + prStripHtml(nothing ? Object.assign({}, p, { next: p.rev, edition: p.was }) : p, nothing) + "</div>"
       + '<div class="pwc-cols" id="prCols">'
       + '<section class="pwc-pane gates"><h3>' + I("verified") + esc(T("Before publishing")) + '<span class="n">'
         + esc(T("{A} of {B}", { A: passing, B: gates.length })) + '</span></h3><div class="in" id="prGates">'
         + (S.err ? '<div class="pw-refuse" data-err>' + I("error") + "<span>" + esc(errText()) + signInBeside() + "</span></div>" : "")
         + prNewerHtml(p) + prLeftHtml() + gates.join("") + "</div></section>"
-      + '<section class="pwc-pane write"><h3>' + I("note") + esc(T("Note for this revision")) + '</h3><div class="in">' + write
+      + '<section class="pwc-pane write' + (nothing ? " pwc-gone" : "") + '"><h3>' + I("note") + esc(T("Note for this revision")) + '</h3><div class="in">' + write
         + "</div></section>"
       + '<section class="pwc-pane dest"><h3 id="pwcDestH">' + I("folder") + esc(T("Where it goes")) + '</h3><div class="pwc-dest" id="pwcDest">'
         + prDestHtml(p) + "</div></section>"
       + "</div>"
-      + '<div class="foot pwc-foot"><span class="say">' + I("info") + esc(unnoted ? T("Esc goes back to the replies.") : T("Enter publishes; Esc goes back to the replies."))
+      + '<div class="foot pwc-foot"><span class="say">' + I("info") + esc(!offered ? T("Esc goes back to the replies.") : T("Enter publishes; Esc goes back to the replies."))
       + "</span>"
       + '<span class="spacer"></span>'
       + '<button class="btn" id="prCancel" data-act="cover-close">' + esc(T("Cancel")) + "</button>"
-      /* An old variable among the errors: no Confirm, so Cancel is the only way on. */
-      + (unnoted ? "" : '<button class="btn solid" data-act="do-publish" id="prGo"' + revTitle(p.next, p.edition) + ">" + I("publish") + '<span class="lbl">'
-      + esc(T("Confirm")) + '</span><span class="pw-prog"></span></button>') + "</div></div>";
+      /* Where Confirm is not offered it keeps its place, unseen and pressed by nothing, so Cancel stays where it was. */
+      + '<button class="btn solid' + (offered ? '" data-act="do-publish" id="prGo"' + revTitle(p.next, p.edition) : ' pwc-none" disabled aria-hidden="true"')
+      + ">" + I("publish") + '<span class="lbl">' + esc(T("Confirm")) + '</span><span class="pw-prog"></span></button></div></div>';
   }
 
   /* ---- laying the press out once it is on the screen ---- */
@@ -14697,7 +14776,8 @@
   /** The pane's one line while the press has not shown who holds the revision: sending, still on its way, could not connect, or a folder
    *  that reports nothing back about who has loaded it. */
   function pdWords(o) {
-    if (o.state === "written") return prRev(T("Revision {REV} is in the folder. Each computer loads it from there by itself, between conversations."), o.rev);
+    if (o.state === "written") return prRev(o.later ? T("Revision {REV} is in the folder. Each computer loads it from there by itself, between conversations.")
+      : T("Revision {REV} is in the folder. Each computer offers it, and its user decides."), o.rev);
     if (!o.dots) return "";
     if (o.state === "sending" || o.state === "way") return T("Sending to Etiuda's servers…");
     if (o.state === "offline") return prOwedSaid();
@@ -14756,6 +14836,7 @@
     const live = { frame: pane, dots: onRelay(p.folder), n: prAdmitted(), state: "sending", have: 0, rev: p.next, later: prLater(p) };
     S.prNames = false;
     cols.classList.add("pd-on");
+    cols.querySelectorAll("textarea").forEach((box) => { box.readOnly = true; }); /* the note was read at the press */
     pdLive = live;
     pdSay(live);
     return live;
@@ -14768,6 +14849,26 @@
     if (r && r.rev != null) live.rev = r.rev;
     pdSay(live);
     prKnown();
+    prAfter(live);
+  }
+  /** THE WINDOW AFTER THE PRESS says what happened: the title and the rev, no checks and no note, the strip as the new revision's.
+   *  Each part keeps the room it had, so Close stays where Confirm was. */
+  function prAfter(live) {
+    const at = (s) => $("#dlg " + s), title = at(".pwc-title h2"), facts = at(".pwc-top .facts"), strip = at(".pwc-strip");
+    if (!title) return;
+    const keep = (el) => { if (el.offsetHeight) el.style.minHeight = el.offsetHeight + "px"; };
+    title.textContent = live.state === "held" || live.state === "written" ? T("Published, rev {REV}", { REV: live.rev }) : prTitle(live.state, live.rev);
+    [".pwc-title .pwc-line", ".pwc-title [data-pr-back]"].forEach((s) => { const el = at(s); if (el) el.style.visibility = "hidden"; });
+    [".pwc-pane.gates", ".pwc-pane.write"].forEach((s) => { const el = at(s); if (el) el.classList.add("pwc-gone"); });
+    if (facts) {
+      keep(facts);
+      facts.innerHTML = '<div><span class="k">' + esc(T("Rev")) + '</span><span class="big">' + esc(T("rev {REV}", { REV: live.rev })) + "</span></div>";
+    }
+    if (strip) {
+      keep(strip);
+      strip.innerHTML = prStripHtml(Object.assign({}, S.plan, { next: live.rev, edition: (live.r && live.r.edition) || S.plan.edition }), true);
+      prFitStrip();
+    }
   }
   /** The answer is in: nothing is left to cancel, and the press's button closes the window. */
   function prKnown() {
@@ -14829,6 +14930,7 @@
     if (!r || r.error) { S.err = errOf(r); paintCover(); return; }
     S.plan = Object.assign({}, r, { reopened: true }); S.planDesks = desks; S.err = null;
     paintCover();
+    coverShownAt = performance.now(); /* these counts are new to the reader, so Confirm's first second starts again */
     Object.keys(kept).forEach((id) => { const b = document.getElementById(id); if (b) b.value = kept[id]; });
   }
   /** After the press has closed: its motions let go, so the next cover is not born faded. */
@@ -14864,19 +14966,27 @@
     if (a && a.finished) a.finished.then(done, done); else done();
   }
   const prMarks = () => ({ tab: $("#tabs .tab.on .rev"), arch: $('#rail a[data-v="archive"] .num') });
-  /* What the bubble says, kept while it may stand: {dir, r, line}. `prSent` the last revision the shell said a later sync has sent, {dir, edition}. */
-  let prShown = null, prSent = null;
-  const prSentIs = (dir, r) => !!(prSent && r && prSent.edition === r.edition && dir && samePath(prSent.dir, dir));
-  /** A later sync has sent a revision (studio:publish-sent): the window, or the bubble after it, says it published from then on. */
+  /* What the bubble says, kept while it may stand: {dir, r, line}. `prSent` and `prLost` the last revision the shell said a later sync has
+     sent, and could not: {dir, edition}. */
+  let prShown = null, prSent = null, prLost = null;
+  const prToldOf = (v, dir, r) => !!(v && r && v.edition === r.edition && dir && samePath(v.dir, dir));
+  const prSentIs = (dir, r) => prToldOf(prSent, dir, r);
+  /** A later sync has sent a revision, or the sync the press did not wait for has ended without it (studio:publish-sent, sent false):
+   *  the window, or the bubble after it, says published or saved and not yet sent from then on. */
   function pressSent(v) {
     if (!v || !v.dir) return;
-    prSent = v;
+    const sent = v.sent !== false;
+    if (sent) prSent = v; else prLost = v;
+    const mark = (x) => { if (sent) x.held = true; else x.syncFailed = true; }; /* plant:late-said */
     const live = pdLive, box = $("#pressed");
-    if (live && live.r && S.plan && prSentIs(S.plan.dir, live.r)) { live.r.held = true; pdAnswer(live, live.r); return; }
+    if (live && live.r && S.plan && prToldOf(v, S.plan.dir, live.r)) { mark(live.r); pdAnswer(live, live.r); return; }
+    /* A window reopened while the send ran still offers it: with the send done its plan is read again, or Confirm sends it twice. */
+    if (sent && !live && S.cover === "publish" && S.plan && S.plan.owed && samePath(S.plan.dir, v.dir)) prReread(S.plan.dir); /* plant:late-reread */
     /* The bubble and the status text hold the one answer. */
-    const r = [prShown, S.published].filter((x) => x && prSentIs(x.dir, x.r)).map((x) => x.r).find((x) => prStateOf(x) !== "held");
+    const r = [prShown, S.published].filter((x) => x && prToldOf(v, x.dir, x.r)).map((x) => x.r)
+      .find((x) => (sent ? prStateOf(x) !== "held" : prStateOf(x) === "way"));
     if (!r) return;
-    r.held = true;
+    mark(r);
     if (box && !box.hidden && prShown && prShown.r === r) prLandedSay();
     paintStatus();
   }
@@ -15374,7 +15484,7 @@
   /* A PRESS ELSEWHERE PUTS A HUNG QUESTION AWAY, as its Cancel would: not one in the bubble or on the control it hangs from (that
      act decides), not a notice, and not while it holds typed text (an input or a textarea; a choice is not text), while its own
      button's act is in flight, or when it has no Cancel to press. */
-  let coverFlight = 0;
+  let coverFlight = 0, coverShownAt = -Infinity;
   function coverAway(t) {
     if (!S.cover || !t || !t.closest || BUBBLE_STAYS.indexOf(S.cover) >= 0 || !coverHangs() || coverFlight > 0 || S.resetBusy) return false;
     const d = $("#dlg");
@@ -15432,6 +15542,7 @@
     coverBack = null;
     const had = document.activeElement && document.activeElement.id;
     if (prBusy && S.cover === "publish") return;
+    if (S.cover !== coverHeld) coverShownAt = performance.now();
     coverHeld = S.cover;
     const press = S.cover === "publish";
     scrim.classList.toggle("press", press);
@@ -16496,7 +16607,7 @@
   const STK = { top: 62, row: 38, edge: 44, foot: 110, slivers: [8, 6, 5, 4], above: [30, 8, 6, 4, 4], per: 2.5,
     narrow: 0.014, least: 0.86, wheel: 50, rest: 300, flight: 340, move: 260, fade: 100, ease: "cubic-bezier(.2,.8,.2,1)" };
   const stkWord = (k) => (k === "team" ? T("From team members") : k === "import" ? T("Imported") : k === "model" ? T("AI drafts")
-    : k === "check" ? T("Findings") : T("Flagged by desks"));
+    : k === "check" ? T("Findings") : T("Flagged by team members"));
   /** The rows of an inbox file the stack has read, still waiting; null until it is read. */
   function stkRows(file) {
     const st = S.stack;
@@ -16556,11 +16667,11 @@
     }).join("");
     const others = Math.max(0, (f.count | 0) - 1);
     /* The card edited in a flagged language since the desk saw it is said before the answer (flags-stats 5). */
-    const edited = f.changed === true ? '<p class="stk-was">' + esc(T("This reply has changed since the desk flagged it.")) + "</p>" : ""; /* plant:stk-flag-changed */
+    const edited = f.changed === true ? '<p class="stk-was">' + esc(T("This reply has changed since it was flagged.")) + "</p>" : ""; /* plant:stk-flag-changed */
     return (text ? "<p>" + esc(text) + "</p>" : "")
       + edited
       + notes
-      + (others > 0 ? '<p class="stk-was">' + esc(T("Other desks that flagged it too: {N}.", { N: others })) + "</p>" : "");
+      + (others > 0 ? '<p class="stk-was">' + esc(T("Also flagged by {N} more.", { N: others })) + "</p>" : "");
   }
   /** A reply's words in one language as the reader sees them: a shaped reply's marks taken out. */
   function stkWords(c, l) {
@@ -16681,8 +16792,8 @@
           f: Array.isArray(f.f) ? f.f.slice() : [],
           langs: Array.isArray(f.langs) ? f.langs.slice() : [],
           title: c ? titleShown(c) : f.card,
-          tag: T("Looks wrong to a desk"),
-          src: deskName ? T("from {DESK}", { DESK: deskName }) : T("from a desk"),
+          tag: T("Flagged by a team member"),
+          src: deskName ? T("from {DESK}", { DESK: deskName }) : T("from a team member"),
           where: stkCardShelf(f.card),
           body: stkFlagBody(f),
         });
@@ -19134,12 +19245,6 @@
   /** At the launch: the tabs the store kept, named as the list names them, and the one that was
    *  on screen opened. A tab whose project will not open now is left out, and nothing is said. */
   async function restoreTabs(kept) {
-    if (!reopenOn()) {
-      S.tabs = [];
-      S.screen = "projects";
-      keepTabs();
-      return false;
-    }
     const k = kept || {};
     const listed = new Map(S.projects.map((p) => [p.dir, p]));
     S.tabs = (k.open || []).map((t) => {
@@ -19762,7 +19867,7 @@
       S.prRoll = null;
       prRepaint();
     },
-    "pr-undo": (el) => chgUndo(+el.getAttribute("data-n"), null),
+    "pr-undo": (el) => chgUndo(+el.getAttribute("data-n"), el.getAttribute("data-part") === "order" ? "order" : null),
     "pr-spot": (el) => chgUndo(+el.getAttribute("data-n"), +el.getAttribute("data-i")),
     "undo-restore-keep": () => { S.prRoll = null; S.rollYes = null; prRepaint(); },
     "undo-restore-go": async () => {
@@ -21265,8 +21370,8 @@
     "do-publish": async () => {
       const over = $("#override") ? $("#override").value.trim() : "";
       if (prBusy) return;
-      /* An error no note publishes over among them: the cover offers no Confirm, and no other way in publishes. */
-      if (((S.plan.lint && S.plan.lint.rows) || []).some((r) => r.severity === "error" && PR_NOTELESS.test(String(r.why || "")))) return;
+      /* Where the cover offers no Confirm, no other way in publishes. */
+      if (!prOffered(S.plan)) return;
       if (S.plan.lint.errors && !over) {            /* the note is the gate, not a warning */
         /* THE GATE IS BROUGHT INTO VIEW, NOT ONLY THE BOX: the sentences above the box are why the
            press did nothing, and a box scrolled to the top of the view hid them. */
@@ -21300,6 +21405,7 @@
       if (r.refused === "changed") { await prAgain(); return; } /* plant:pl1-cover-again */
       if (r.refused) { S.err = r.said || r.message; paintCover(); return; }
       if (prSentIs(S.plan.dir, r)) r.held = true;
+      else if (prToldOf(prLost, S.plan.dir, r)) r.syncFailed = true; /* told before the answer was in */
       /* THE DRAWING IS NOT THE PUBLISH: the file is written by now, and whatever the drawing meets, the window lands */
       try { await prGo(r); } catch (_) { /* nothing to undo: the edition is out */ }
       pdDrop();
@@ -21603,8 +21709,6 @@
       S.prefs = Object.assign({}, PREF_DEFAULTS, s.prefs || {});
       if (typeof s.animations === "boolean") S.prefs.animations = s.animations;
       if (s.density) S.prefs.density = s.density;
-      if (typeof s.reopenTabs === "boolean") S.prefs.reopenTabs = s.reopenTabs;
-      else if (typeof s.reopenLast === "boolean") S.prefs.reopenTabs = s.reopenLast;
       applyAnimations(S.prefs.animations);
       applyDensity(S.prefs.density);
       if (typeof StudioKeys !== "undefined") {
@@ -21616,7 +21720,6 @@
       }
       S.quitOnClose = !!s.quitOnClose;
       S.trayNotes = s.trayNotes !== false;
-      S.trayBadge = s.trayBadge !== false;
       S.trayBubble = s.trayBubble !== false;
       S.notifyProposals = s.notifyProposals !== false;
       S.notifyRequests = s.notifyRequests !== false;
@@ -21624,7 +21727,6 @@
         S.host.quitOnClose = S.quitOnClose;
         if (S.host.notifications) {
           S.host.notifications.trayNotes = S.trayNotes;
-          S.host.notifications.trayBadge = S.trayBadge;
           S.host.notifications.trayBubble = S.trayBubble;
           S.host.notifications.notifyProposals = S.notifyProposals;
           S.host.notifications.notifyRequests = S.notifyRequests;
@@ -21680,9 +21782,15 @@
     return !!el;
   }
 
+  /* A CONFIRM THAT SENDS TO THE TEAM OR CANNOT BE UNDONE takes no press for its window's first second, where the second click of a
+     slow double click on the button that opened it lands. Every press, by pointer, touch or key, comes through run(). */
+  const LATE_CONFIRMS = ["do-publish", "do-member-remove", "keys-replace-go"];
+  const tooSoon = (act) => LATE_CONFIRMS.indexOf(act) >= 0 && performance.now() - coverShownAt < 1000; /* plant:late-confirm */
+
   function run(el) {
     const act = el.getAttribute("data-act");
     if (!act || !ACTS[act]) return false;
+    if (tooSoon(act)) return true;
     if ((signedOut() || S.soBusy) && OUT_ACTS.indexOf(act) < 0) return true; /* plant:so-door-acts */
     if (newerHeld(act)) { tell(savedNewerLine()); return true; } /* plant:u2-hold-act */
     told = "";
@@ -22125,11 +22233,16 @@
     if (S.cover === "reset-studio") return ""; /* plant:reset-word-enter */
     const t = e.target;
     if (!t) return "";
+    /* A KEY HELD DOWN CONFIRMS NONE OF THE THREE: past the first second its repeat would. Refused on the button in hand too, or
+       the browser clicks it. */
+    const heldOn = (el) => !!(e.repeat && el && el.getAttribute && LATE_CONFIRMS.indexOf(el.getAttribute("data-act")) >= 0); /* plant:late-repeat */
+    if (heldOn(t.closest && t.closest("[data-act]"))) { e.preventDefault(); return ""; }
     const press = (el) => {
       if (!el || el.disabled) return "";
       const act = el.getAttribute && el.getAttribute("data-act");
       if (!act || !ACTS[act]) return "";
       if (e.preventDefault) e.preventDefault();
+      if (heldOn(el)) return "";
       run(el);
       return act;
     };
@@ -22603,7 +22716,6 @@
     if (typeof h.quitOnClose === "boolean") S.quitOnClose = h.quitOnClose;
     if (h && h.notifications) {
       if (typeof h.notifications.trayNotes === "boolean") S.trayNotes = h.notifications.trayNotes;
-      if (typeof h.notifications.trayBadge === "boolean") S.trayBadge = h.notifications.trayBadge;
       if (typeof h.notifications.trayBubble === "boolean") S.trayBubble = h.notifications.trayBubble;
       if (typeof h.notifications.notifyProposals === "boolean") S.notifyProposals = h.notifications.notifyProposals;
       if (typeof h.notifications.notifyRequests === "boolean") S.notifyRequests = h.notifications.notifyRequests;

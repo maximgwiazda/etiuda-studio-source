@@ -557,6 +557,13 @@ async function main() {
         await setTheme(page, "light");
       };
       await walkScreens(page, visit);
+      /* dh9's own case: a tinted control on the page's ground, whatever the screens above hold */
+      if (width === 1280) {
+        await page.addStyleTag({ content: "button.dgt{display:inline-block;padding:6px 14px;border:0;background:rgba(20,20,20,.06);color:inherit}" });
+        await page.evaluate(() => { document.querySelector("#main").innerHTML = '<div class="pad"><h1>A tinted control</h1><button class="dgt">Badge</button></div>'; });
+        await sleep(400);
+        await visit("tinted");
+      }
       await page.close();
     }
     if (!ONLY || ONLY === "dh4" || ONLY === "dh5" || ONLY === "dh11") {

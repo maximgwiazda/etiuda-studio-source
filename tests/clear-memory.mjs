@@ -213,7 +213,6 @@ async function main() {
       animations: false,
       density: "compact",
       openCatalog: "this",
-      reopenTabs: false,
       quitOnClose: true,
       trayNotes: false,
       shortcuts: { "zoom-in": { chord: "Ctrl+=" } },
@@ -266,7 +265,6 @@ async function main() {
       check(afterStore.animations === undefined, "1h1 animations goes");
       check(afterStore.density === undefined, "1h2 density goes");
       check(afterStore.openCatalog === undefined, "1h3 openCatalog goes");
-      check(afterStore.reopenTabs === undefined, "1h4 reopenTabs goes");
       check(afterStore.quitOnClose === undefined, "1h5 quitOnClose goes");
       check(afterStore.trayNotes === undefined, "1h6 trayNotes goes");
       check(afterStore.shortcuts === undefined, "1h7 shortcuts goes");

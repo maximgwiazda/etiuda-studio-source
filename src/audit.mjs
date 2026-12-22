@@ -51,6 +51,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
+import vm from "node:vm";
 import * as Engine from "./engine.mjs";
 import { diffCatalogs, diffLines, summary } from "./diff.mjs";
 import { ARCHIVE, CATALOG_IN_ARCHIVE, REPORT_IN_ARCHIVE, ACCEPTANCES_IN_ARCHIVE,
@@ -304,14 +305,16 @@ async function auditFor(dir, edition, o) {
     };
   });
 
-  const n = w => cards.filter(c => c.how === w).length;
+  /* The breakdown counts the replies the revision offers, so it adds up to their total; a retired one has its row and no count. */
+  const offered = cards.filter((c, i) => !(catalog.cards[i] || {}).retired);
+  const n = w => offered.filter(c => c.how === w).length;
   /* UNCHANGED IS NOT A SYNONYM FOR APPROVED, and the count says so rather than leaving a reader
      to assume the kinder reading. A card that has stood since an earlier edition got into that
      edition one of the two ways any card does, and "0 unaccounted for" beside a column of
      unchanged rows would otherwise read as "everything was approved". The row itself already
      shows it - an unchanged card whose origin was an acceptance carries that account and its
      time - and these two numbers are the same fact said where the totals are. */
-  const unchangedBy = w => cards.filter(c => c.how === HOW.unchanged && c.origin === w).length;
+  const unchangedBy = w => offered.filter(c => c.how === HOW.unchanged && c.origin === w).length;
   /* THE HASH RECOMPUTED HERE AND NOW, over the document as it sits in the archive. The engine's
      own contentHash leaves `hash` and `sig` out of what it covers, so this is the same question a
      desk asks when it loads the file, asked of the bytes the archive kept. */
@@ -342,7 +345,7 @@ async function auditFor(dir, edition, o) {
     limits: LIMITS.slice(),
     record: here.record,
     counts: {
-      cards: cards.length,
+      cards: cards.length, retired: cards.length - offered.length,
       accepted: n(HOW.accepted), written: n(HOW.written),
       unchanged: n(HOW.unchanged), unaccounted: n(HOW.unaccounted),
       unchangedAccepted: unchangedBy(HOW.accepted), unchangedWritten: unchangedBy(HOW.written),
@@ -433,60 +436,61 @@ function wrap(text, width, lead, hang) {
   return out.join("\n");
 }
 
-function readme(pack, names, files) {
+/* The page's own table (ui/lang.js): the pack's page is written in the interface's language, and says in it what the page says. */
+function sayerFor(lang) {
+  const page = { window: {}, Intl };
+  vm.runInNewContext(fs.readFileSync(new URL("../ui/lang.js", import.meta.url), "utf8"), page);
+  page.window.STUDIO_T.set(lang);
+  /* A file of text has no use for the screen's no-break spaces. */
+  return (said, vars) => page.window.STUDIO_T.T(said, vars).replace(/\u00a0/g, " ");
+}
+
+function readme(pack, names, files, T) {
   const L = [];
   const rule = s => L.push(s);
-  rule("AUDIT PACK");
+  const signed = () => (pack.signature.state === "valid" ? T("verified against the key below")
+    : pack.signature.state === "unknown" ? T("there is no key on this computer to check it against") : T("does not verify"));
+  const row = (label, value) => rule(("  " + label).padEnd(Math.max(18, label.length + 4)) + value);
+  rule(T("AUDIT PACK"));
   rule("");
-  rule(pack.name + ", " + named(pack.rev, pack.edition)); /* plant:txrd-rd7-3 */
-  rule("Catalog id " + pack.id);
+  rule(pack.name + ", " + (pack.rev == null ? pack.edition : T("rev {REV}", { REV: pack.rev }) + " (" + pack.edition + ")")); /* plant:txrd-rd7-3 */
+  rule(T("Catalog id {ID}", { ID: pack.id }));
   rule("");
-  rule("READ THIS FIRST");
-  rule(wrap(pack.person.statement, 92));
+  rule(T("READ THIS FIRST"));
+  rule(wrap(T(pack.person.statement), 92));
   rule("");
-  rule("WHAT THIS PACK SHOWS");
-  rule(wrap("Every reply in this revision of the catalog, and how it came to be there: accepted"
-    + " from a proposal that somebody reviewed, written or imported in Etiuda Studio with no"
-    + " proposal behind it, unchanged since an earlier revision, or unaccounted for, which means"
-    + " this archive does not say.", 92));
+  rule(T("WHAT THIS PACK SHOWS"));
+  rule(wrap(T("Every reply in this revision of the catalog, and how it came to be there: accepted from a proposal that somebody reviewed, written or imported in Etiuda Studio with no proposal behind it, unchanged since an earlier revision, or unaccounted for, which means this archive does not say."), 92));
   rule("");
-  rule("  " + pack.counts.cards + " replies in this revision");
-  rule("  " + pack.counts.accepted + " accepted from a proposal");
-  rule("  " + pack.counts.written + " written or imported, with no proposal behind "
-    + (pack.counts.written === 1 ? "it" : "them"));
-  rule("  " + pack.counts.unchanged + " unchanged since an earlier revision");
-  rule("      of those, " + pack.counts.unchangedAccepted + " accepted in the revision they"
-    + " arrived in and " + pack.counts.unchangedWritten + " written or imported there");
-  rule("  " + pack.counts.unaccounted + " unaccounted for");
+  rule("  " + T("Replies in this revision: {N}", { N: pack.counts.cards - pack.counts.retired })
+    + (pack.counts.retired ? ", " + T("{N} retired", { N: pack.counts.retired }) : ""));
+  rule("  " + T("Accepted from a proposal: {N}", { N: pack.counts.accepted }));
+  rule("  " + T("Written or imported, with no proposal: {N}", { N: pack.counts.written }));
+  rule("  " + T("Unchanged since an earlier revision: {N}", { N: pack.counts.unchanged }));
+  rule(wrap(T("of those, accepted in the revision they arrived in: {N}; written or imported there: {M}",
+    { N: pack.counts.unchangedAccepted, M: pack.counts.unchangedWritten }), 92, "      ", "      "));
+  rule("  " + T("Unaccounted for: {N}", { N: pack.counts.unaccounted }));
   rule("");
-  rule("WHAT THIS PACK DOES NOT SHOW");
-  LIMITS.forEach(l => { rule(wrap(l, 92, "  - ", "    ")); });
+  rule(T("WHAT THIS PACK DOES NOT SHOW"));
+  LIMITS.forEach(l => { rule(wrap(T(l), 92, "  - ", "    ")); });
   rule("");
-  rule("THE CATALOG'S OWN CHECKS");
-  rule("  content hash    " + (pack.catalog.hash || "none"));
-  rule("  recomputed      " + pack.catalog.recomputed
-    + (pack.catalog.ok ? "  (the same)" : "  (DIFFERENT)"));
-  rule("  signature       " + (pack.signature.present
-    ? pack.signature.alg + ", key " + pack.signature.keyId + ", " + pack.signature.state
-    : "none: this catalog was published unsigned"));
+  rule(T("THE CATALOG'S OWN CHECKS"));
+  row(T("content hash"), pack.catalog.hash || T("none"));
+  row(T("recomputed"), pack.catalog.recomputed + "  " + (pack.catalog.ok ? T("(the same)") : T("(DIFFERENT)")));
+  row(T("signature"), pack.signature.present
+    ? T("{ALG}, key {KEY}, {STATE}", { ALG: pack.signature.alg, KEY: pack.signature.keyId, STATE: signed() })
+    : T("none: this catalog was published unsigned"));
   rule("");
-  rule(wrap("The content hash is the Etiuda reader's own hash over the catalog's canonical form,"
-    + " which is what a desk recomputes when it loads the file. The signature is over the same"
-    + " canonical form with the hash left out and the signature's own value absent. Etiuda"
-    + " Studio repeats both checks over this folder alone with:", 92));
+  rule(wrap(T("The content hash is worked out from the catalog's contents, and Etiuda Desk works it out again when it loads the file. The signature covers the same contents, without the hash itself."), 92));
   rule("");
-  rule("  node tools/audit.mjs --verify <this folder>");
-  rule("");
-  rule("WHAT EACH FILE IS");
+  rule(T("WHAT EACH FILE IS"));
   rule("");
   files.forEach(f => {
     rule("  " + f.name);
     rule(wrap(f.what, 92, "      ", "      "));
   });
   rule("");
-  rule(wrap("The catalog in this folder is named catalog-<edition>.json and its signature is"
-    + " that name with .sig after it. Nothing here is a program: every file opens in something"
-    + " you already have, and the folder copies, posts and prints whole.", 92));
+  rule(wrap(T("The catalog file is named catalog-<edition>.json, and its signature has the same name followed by .sig."), 92));
   rule("");
   return L.join("\n") + "\n";
 }
@@ -496,7 +500,7 @@ function readme(pack, names, files) {
  * @param {string} dir      the project folder
  * @param {string} edition  an edition in its archive
  * @param {string} to       where to put the pack; it gets a folder of its own inside this one
- * @param {object} [o]      o.keyFile, o.pack (an auditFor answer already in hand)
+ * @param {object} [o]      o.keyFile, o.pack (an auditFor answer already in hand), o.lang (the interface's, else English)
  */
 async function writePack(dir, edition, to, o) {
   const opts = o || {};
@@ -514,49 +518,41 @@ async function writePack(dir, edition, to, o) {
       { P: at });
   fs.mkdirSync(at, { recursive: true });
 
-  const files = [];
+  const files = [], T = sayerFor(opts.lang);
   const put = (name, what, write) => { write(path.join(at, name)); files.push({ name, what }); };
 
-  put(names.ec, "The published catalog itself, byte for byte as the desks read it. Everything"
-    + " else in this folder is about this file.",
+  put(names.ec, T("The published catalog itself, byte for byte as the desks read it. Everything else in this folder is about this file."),
     p => fs.copyFileSync(pack.catalog.file, p));
 
   if (pack.signature.present)
-    put(names.sig, "The detached " + pack.signature.alg + " signature of that catalog, as"
-      + " hexadecimal on one line. Checked against the public key below.",
+    put(names.sig, T("The {ALG} signature of that catalog, as hexadecimal on one line. Checked against the public key below.", { ALG: pack.signature.alg }),
       p => fs.writeFileSync(p, sigValueOf(pack) + "\n", "utf8"));
 
   if (pack.signature.present && pack.signature.key)
-    put(names.key, "The public half of key " + pack.signature.keyId + ", as hexadecimal on one"
-      + " line. " + (pack.signature.key.from === "ring"
-        ? "It was taken from the ring beside the published catalog, since this copy of Etiuda"
-          + " Studio now signs with another key"
-        : "It is the key this copy of Etiuda Studio signs with") + "; it does not show who holds"
-      + " it.",
+    put(names.key, pack.signature.key.from === "ring"
+      ? T("The public half of key {KEY}, as hexadecimal on one line. It was taken from the published catalog's folder, since this copy of Etiuda Studio now signs with another key; it does not show who holds it.", { KEY: pack.signature.keyId })
+      : T("The public half of key {KEY}, as hexadecimal on one line. It is the key this copy of Etiuda Studio signs with; it does not show who holds it.", { KEY: pack.signature.keyId }),
       p => fs.writeFileSync(p, pack.signature.key.public + "\n", "utf8"));
 
-  put(names.csv, "One row per reply in this revision: how it got here, who decided it, when, and"
-    + " which proposal it came from. Opens in a spreadsheet.",
+  put(names.csv, T("One row per reply in this revision: how it got here, who decided it, when, and which proposal it came from. Opens in a spreadsheet."),
     p => fs.writeFileSync(p, recordCsv(pack), "utf8"));
 
   if (fs.existsSync(path.join(pack.at, ACCEPTANCES_IN_ARCHIVE)))
-    put(names.record, "The acceptance record the archive kept for this revision, byte for byte:"
-      + " every decision that landed since the revision before, with the account that took it.",
+    put(names.record, T("The record the archive kept for this revision: every decision made since the revision before, with the account that made it."),
       p => fs.copyFileSync(path.join(pack.at, ACCEPTANCES_IN_ARCHIVE), p));
 
   put(names.diff, pack.previous
-    ? "What this one changed against " + named(pack.previousRev, pack.previous).replace(/^rev /, "revision ") + ", field by field."
-    : "A note that this is the first published revision of this catalog, so there is nothing to"
-      + " compare it with.",
+    ? T("What changed against revision {REV}, field by field.",
+      { REV: pack.previousRev == null ? pack.previous : pack.previousRev + " (" + pack.previous + ")" })
+    : T("This is the first published revision of this catalog, so there is nothing to compare it with."),
     p => fs.writeFileSync(p, diffText(pack), "utf8"));
 
   /* THE README IS WRITTEN LAST AND NAMES ITSELF FIRST. It is the index of the folder, so a
      reader holding it must be able to account for every file they can see - including the one
      they are reading, which was missing from the list until tests/audit.mjs 3d asked for it.
      It is also the file `verifyPack` looks for to decide that a folder is a pack at all. */
-  files.unshift({ name: README_IN_PACK, what: "This page: what the pack shows, what it does not"
-    + " show, and what each of the other files is." });
-  fs.writeFileSync(path.join(at, README_IN_PACK), readme(pack, names, files), "utf8");
+  files.unshift({ name: README_IN_PACK, what: T("This page: what the pack shows, what it does not show, and what each of the other files is.") });
+  fs.writeFileSync(path.join(at, README_IN_PACK), readme(pack, names, files, T), "utf8");
 
   return { folder: at, into, edition: pack.edition, files: files.map(f => ({
     name: f.name, what: f.what, bytes: fs.statSync(path.join(at, f.name)).size })) };

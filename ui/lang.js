@@ -247,9 +247,7 @@
        written yet is a state - and it is the same sentence the wizard's pane says. */
     "Awaiting": "Czeka",
     "the whole catalog": "cały katalog",
-    "It is a state, not a fault: the draft publishes as it stands, and the count travels with it.":
-      "To stan, a nie błąd: szkic można opublikować w obecnej postaci, a ta liczba zostanie w nim"
-      + " zapisana.",
+    "The catalog can be published without it.": "Katalog można opublikować bez niego.",
 
     /* The publish cover, from the canvas's publish-pl screen, word for word, with the heading
        as the copywriter corrected it: the colon goes and the noun the name belongs to carries it. */
@@ -319,8 +317,7 @@
     "Before publishing": "Przed publikacją",
     "{A} of {B}": "{A} z {B}",
     "Every reply has its text in each language.": "Każda odpowiedź ma treść we wszystkich językach.",
-    "The name every desk lists it under, fixed by the first publish.":
-      "Pod tą nazwą katalog widnieje na każdym stanowisku; ustaliła ją pierwsza publikacja.",
+    "The name every desk lists it under.": "Pod tą nazwą katalog widnieje na każdym stanowisku.",
     /* plant:txrw-rw1-4 stood on the seal's line of the publish window, which is gone; the mark stays until the plant guard has a
        way to retire one. */
     "Where it goes": "Dokąd trafia",
@@ -329,8 +326,6 @@
     "person, on 1 computer": "osoba, komputery: 1",
     "person, on {M} computers": "osoba, komputery: {M}",
     "people, on {M} computers": "osób, komputery: {M}",
-    "Each computer loads revision {REV} by itself, between conversations. A computer that is off loads it when Etiuda next starts there.":
-      "Każdy komputer sam wczytuje wydanie {REV}, między rozmowami. Wyłączony komputer wczyta je przy następnym uruchomieniu Etiudy.",
     "through the folder {PATH}": "przez folder {PATH}",
     /* after the press */
     "of {M} computers has revision {REV}": "z {M} komputerów ma już wydanie {REV}",
@@ -343,6 +338,8 @@
     "All {M} computers have revision {REV}": "Wydanie {REV} jest już na wszystkich komputerach ({M})",
     "Revision {REV} is in the folder. Each computer loads it from there by itself, between conversations.":
       "Wydanie {REV} jest już w folderze. Każdy komputer sam wczytuje je stamtąd, między rozmowami.",
+    "Revision {REV} is in the folder. Each computer offers it, and its user decides.":
+      "Wersja {REV} jest już w folderze. Każdy komputer zaproponuje jej wczytanie, a decyzja należy do użytkownika.",
     "Computers on the team: {N}": "Komputery w zespole: {N}",
     "{N} more is named and not admitted yet.": "{N} kolejne jest nazwane, ale jeszcze nieprzyjęte.",
     "{N} more are named and not admitted yet.": "{N} kolejnych jest nazwanych, ale jeszcze nieprzyjętych.",
@@ -351,6 +348,7 @@
     "Esc goes back to the replies.": "Esc wraca do odpowiedzi.",
     "Publishing rev {n}": "Publikowanie wersji {n}",
     /* The designer's words: the title after a publish, by where the revision is. */
+    "Published, rev {REV}": "Opublikowano, wer.\u00a0{REV}",
     "Revision {N} is published.": "Wersja {N} została opublikowana.",
     "Revision {N} is being sent.": "Wersja {N} jest wysyłana.",
     "Revision {N} is saved, not yet sent.": "Wersja {N} jest zapisana, jeszcze niewysłana.",
@@ -547,6 +545,76 @@
     "Scenario removed": "Usunięto sytuację",
     "Scenario changed": "Zmieniono sytuację",
     "Scenario order changed": "Zmieniono kolejność sytuacji",
+    "Order of replies changed": "Zmieniono kolejność odpowiedzi",
+    "{N} retired": "wycofane: {N}",
+    /* The audit pack's page (src/audit.mjs): the designer's words. */
+    "AUDIT PACK":
+      "PAKIET AUDYTU",
+    "Catalog id {ID}":
+      "Identyfikator katalogu: {ID}",
+    "READ THIS FIRST":
+      "NA POCZĄTEK",
+    "WHAT THIS PACK SHOWS":
+      "CO TEN PAKIET POKAZUJE",
+    "Every reply in this revision of the catalog, and how it came to be there: accepted from a proposal that somebody reviewed, written or imported in Etiuda Studio with no proposal behind it, unchanged since an earlier revision, or unaccounted for, which means this archive does not say.":
+      "Każda odpowiedź w tej wersji katalogu i to, jak do niej trafiła: przyjęta z propozycji, którą ktoś przejrzał, napisana lub zaimportowana w Etiudzie Studio bez propozycji, bez zmian od wcześniejszej wersji albo nieudokumentowana, czyli taka, o której archiwum nic nie mówi.",
+    "Replies in this revision: {N}":
+      "Odpowiedzi w tej wersji: {N}",
+    "Accepted from a proposal: {N}":
+      "Przyjęte z propozycji: {N}",
+    "Written or imported, with no proposal: {N}":
+      "Napisane lub zaimportowane, bez propozycji: {N}",
+    "Unchanged since an earlier revision: {N}":
+      "Bez zmian od wcześniejszej wersji: {N}",
+    "of those, accepted in the revision they arrived in: {N}; written or imported there: {M}":
+      "w tym przyjęte w wersji, w której się pojawiły: {N}; napisane lub zaimportowane w niej: {M}",
+    "Unaccounted for: {N}":
+      "Nieudokumentowane: {N}",
+    "WHAT THIS PACK DOES NOT SHOW":
+      "CZEGO TEN PAKIET NIE POKAZUJE",
+    "THE CATALOG'S OWN CHECKS":
+      "KONTROLA KATALOGU",
+    "content hash":
+      "skrót zawartości",
+    "recomputed":
+      "obliczony ponownie",
+    "(the same)":
+      "(taki sam)",
+    "(DIFFERENT)":
+      "(INNY)",
+    "signature":
+      "podpis",
+    "{ALG}, key {KEY}, {STATE}":
+      "{ALG}, klucz {KEY}, {STATE}",
+    "none: this catalog was published unsigned":
+      "brak: katalog opublikowano bez podpisu",
+    "The content hash is worked out from the catalog's contents, and Etiuda Desk works it out again when it loads the file. The signature covers the same contents, without the hash itself.":
+      "Skrót oblicza się z zawartości katalogu, a Etiuda Desk oblicza go ponownie przy wczytywaniu pliku. Podpis obejmuje tę samą zawartość, bez samego skrótu.",
+    "WHAT EACH FILE IS":
+      "CO ZAWIERAJĄ PLIKI",
+    "This page: what the pack shows, what it does not show, and what each of the other files is.":
+      "Ta strona: co pakiet pokazuje, czego nie pokazuje i co zawierają pozostałe pliki.",
+    "The published catalog itself, byte for byte as the desks read it. Everything else in this folder is about this file.":
+      "Opublikowany katalog, dokładnie taki, jaki czytają stanowiska. Wszystko inne w tym folderze dotyczy tego pliku.",
+    "The {ALG} signature of that catalog, as hexadecimal on one line. Checked against the public key below.":
+      "Podpis {ALG} tego katalogu, zapisany szesnastkowo w jednym wierszu. Sprawdza się go kluczem publicznym poniżej.",
+    "The public half of key {KEY}, as hexadecimal on one line. It is the key this copy of Etiuda Studio signs with; it does not show who holds it.":
+      "Publiczna część klucza {KEY}, zapisana szesnastkowo w jednym wierszu. Tym kluczem podpisuje ta Etiuda Studio; nie pokazuje on, kto go posiada.",
+    "The public half of key {KEY}, as hexadecimal on one line. It was taken from the published catalog's folder, since this copy of Etiuda Studio now signs with another key; it does not show who holds it.":
+      "Publiczna część klucza {KEY}, zapisana szesnastkowo w jednym wierszu. Pochodzi z folderu opublikowanego katalogu, ponieważ ta Etiuda Studio podpisuje teraz innym kluczem; nie pokazuje, kto go posiada.",
+    "One row per reply in this revision: how it got here, who decided it, when, and which proposal it came from. Opens in a spreadsheet.":
+      "Jeden wiersz na każdą odpowiedź w tej wersji: jak tu trafiła, kto i kiedy zdecydował oraz z której propozycji pochodzi. Otwiera się w arkuszu kalkulacyjnym.",
+    "The record the archive kept for this revision: every decision made since the revision before, with the account that made it.":
+      "Zapis przechowany w archiwum dla tej wersji: każda decyzja podjęta od poprzedniej wersji, z kontem, które ją podjęło.",
+    "What changed against revision {REV}, field by field.":
+      "Co zmieniło się względem wersji {REV}, pole po polu.",
+    "This is the first published revision of this catalog, so there is nothing to compare it with.":
+      "To pierwsza opublikowana wersja tego katalogu, więc nie ma jej z czym porównać.",
+    "The catalog file is named catalog-<edition>.json, and its signature has the same name followed by .sig.":
+      "Plik katalogu nazywa się catalog-<wersja>.json, a jego podpis ma tę samą nazwę z końcówką .sig.",
+    "Published with errors: {NOTE}": "Opublikowano mimo błędów: {NOTE}",
+    "A scenario is what the customer came about. Choosing one brings the replies that answer it forward.":
+      "Sytuacja to sprawa, z którą przychodzi klient. Po jej wybraniu pasujące odpowiedzi trafiają na początek.",
     "Catalog details changed": "Zmieniono szczegóły katalogu",
     "note": "notatka",
     "scenarios": "sytuacje",
@@ -1115,7 +1183,7 @@
     /* THE STATISTICS PAGE. Nieocenione rather than nieosądzone: the reply is not being judged in the courtroom sense, it is
        being left out of a verdict. NOTHING HERE INFLECTS AFTER A COUNT the frames do not decline: a bare numeral follows a
        colon or a comma. */
-    "Not judged": "Nieocenione",
+    "Too little data": "Za mało danych",
     "Searches that found nothing": "Wyszukiwania bez wyniku",
     "On a newer one": "Na nowszym",
     "Catalog": "Katalog",
@@ -1192,7 +1260,7 @@
     "Older": "Starsza",
     "Another catalog or none": "Inny katalog lub żaden",
     "Show all: {N}": "Pokaż wszystkie: {N}",
-    "Missing from these figures: {N}": "Brakujące dane: {N}",
+    "Missing from these figures, wholly or in part: {N}": "Brakujące dane, w całości lub w części: {N}",
     "No new figures since {D}.": "Brak nowych danych od {D}.",
     "Counted for a different period.": "Dane liczone za inny okres.",
     "No figures yet.": "Jeszcze bez danych.",
@@ -1593,13 +1661,12 @@
     "Settings": "Ustawienia",
     "Catalog details": "Szczegóły katalogu",
     /* THE SETTINGS TAB (board 965, S1): the copywriter's rows (rows
-       0 to 7, 10, 12, 14 to 18, 20 to 23, 80 and 81), landed as she wrote them in both languages. "Settings" (row 9) is the
+       0, 1, 3 to 7, 10, 12, 14, 15, 17, 18, 20 to 23, 80 and 81), landed as she wrote them in both languages. "Settings" (row 9) is the
        pair above. "Library folder" replaces "Catalogs" as the folder row's name, renamed with the Library (row 80). The
-       ledes of Layout, Keyboard shortcuts and Notifications are said by the section table already and painted once those
+       ledes of Keyboard shortcuts and Notifications are said by the section table already and painted once those
        sections hold a row. */
     "General": "Ogólne",
     "Appearance": "Wygląd",
-    "Layout": "Układ",
     "Keyboard shortcuts": "Skróty klawiszowe",
     "Notifications": "Powiadomienia",
     "Teams and licence": "Zespoły i licencja",
@@ -1675,7 +1742,6 @@
     "In an editor: the language tab after this one": "W edytorze: następny język",
     "The language, the catalogs folder, and how Studio starts and closes.": "Język, folder katalogów oraz sposób uruchamiania i zamykania Studia.",
     "How Studio looks and moves.": "Wygląd i animacje Studia.",
-    "How the screen is laid out.": "Jak rozłożony jest ekran.",
     "Every shortcut, and how to change it.": "Wszystkie skróty i sposób ich zmiany.",
     "What the app tells you, also while its window is closed.": "O czym program powiadamia, także gdy jego okno jest zamknięte.",
     "This Studio's teams and its licence.": "Zespoły i licencja tego Studia.",
@@ -1803,8 +1869,6 @@
       "Systemowy: zgodnie z ustawieniem tego komputera.",
     "Interface language": "Język interfejsu",
     /* THE SETTINGS S3 WORDS (board 965): rows 41, 42, 78, 79, 82, 83, 88 to 94, 113, 115. */
-    "Reopen the last catalogs": "Przywracaj ostatnio otwarte katalogi",
-    "Catalog tabs open as they were left.": "Zakładki katalogów otwierają się w ostatnim układzie.",
     "Animations": "Animacje",
     "Size": "Rozmiar",
     "The size of everything in Etiuda Studio.": "Rozmiar wszystkich elementów Etiudy Studio.",
@@ -1838,8 +1902,6 @@
     "Etiuda Studio keeps running in the tray": "Etiuda Studio działa dalej w zasobniku",
     "Proposals and requests to join still arrive. The tray icon quits it, and Settings, under General, changes this.": "Propozycje i prośby o dołączenie wciąż docierają. Program zamyka się z ikony w zasobniku, a to zachowanie zmienia się w Ustawieniach, w części Ogólne.",
     "Notifications from Etiuda Studio, also while its window is closed.": "Powiadomienia od Etiudy Studio, także gdy okno programu jest zamknięte.",
-    "A count on the tray icon": "Licznik na ikonie w zasobniku",
-    "How much is waiting for an answer.": "Ile spraw czeka na decyzję.",
     "Tell me when": "Powiadamiaj, gdy",
     "A team member sends a proposal": "Członek zespołu wysyła propozycję",
     "Someone requests to join a team": "Ktoś prosi o dołączenie do zespołu",
@@ -2708,7 +2770,7 @@
     "This revision": "To wydanie",
     "Content hash": "Suma kontrolna treści",
     "recomputes over these bytes": "zgadza się z zawartością pliku",
-    "DOES NOT recompute": "NIE zgadza się z zawartością pliku",
+    "This file has changed since it was published.": "Plik zmienił się po publikacji.",
     "Signature": "Podpis",
     "Every reply in revision {E}": "Każda odpowiedź w wydaniu {E}",
     "Every reply in rev {R}": "Każda odpowiedź w wersji {R}",
@@ -3367,18 +3429,18 @@
     "Waiting on you: {N}. Nothing is written until you apply it.": "Czeka na decyzję: {N}. Nic nie zostanie zapisane przed zastosowaniem.",
     "From team members": "Od zespołu",
     "Imported": "Zaimportowane",
-    "Flagged by desks": "Zgłoszenia ze stanowisk",
+    "Flagged by team members": "Zgłoszenia od członków zespołu",
     "Changed ##card": "Zmieniona",
     "Removed ##card": "Usunięta",
     "Finding ##card": "Usterka",
-    "Looks wrong to a desk": "Zgłoszone ze stanowiska",
+    "Flagged by a team member": "Zgłoszone przez członka zespołu",
     "Check first ##card": "Najpierw sprawdzić",
     "Later ##tag": "Na później",
     "from {DESK}": "od: {DESK}",
-    "from a desk": "od jednego ze stanowisk",
-    "Other desks that flagged it too: {N}.": "Inne stanowiska, które też to zgłosiły: {N}.",
+    "from a team member": "od członka zespołu",
+    "Also flagged by {N} more.": "Inne osoby, które też to zgłosiły: {N}.",
     /* A flagged reply edited since the desk saw it. */
-    "This reply has changed since the desk flagged it.": "Odpowiedź zmieniono po tym, jak stanowisko ją zgłosiło.",
+    "This reply has changed since it was flagged.": "Odpowiedź zmieniono po zgłoszeniu.",
     "Accept ##door": "Akceptuj",
     "Accepted": "Zaakceptowano",
     "Rejected": "Odrzucono",

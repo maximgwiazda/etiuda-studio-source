@@ -847,10 +847,9 @@ function recoveryLang() {
 const PREF_DEFAULTS = {
   animations: true,
   density: "comfortable",
-  reopenTabs: true,
 };
-const PREFS_WHITELIST = ["theme", "lang", "animations", "density", "reopenTabs", "reopenLast"];
-const RESET_WHITELIST = ["theme", "lang", "tour", "tabs", "keyNudge", "recentCleared", "animations", "density", "openCatalog", "openIn", "reopenTabs", "reopenLast", "prefs", "shortcuts", "quitOnClose", "trayNotes", "trayBadge", "trayBubble", "notifyProposals", "notifyRequests", "size"];
+const PREFS_WHITELIST = ["theme", "lang", "animations", "density"];
+const RESET_WHITELIST = ["theme", "lang", "tour", "tabs", "keyNudge", "recentCleared", "animations", "density", "openCatalog", "openIn", "prefs", "shortcuts", "quitOnClose", "trayNotes", "trayBubble", "notifyProposals", "notifyRequests", "size"];
 
 function shortcutsNow() {
   const s = readStore();
@@ -862,11 +861,9 @@ function prefsNow() {
   const p = (s.prefs && typeof s.prefs === "object") ? s.prefs : {};
   const anim = typeof s.animations === "boolean" ? s.animations : (typeof p.animations === "boolean" ? p.animations : true);
   const dens = (s.density === "compact" || p.density === "compact") ? "compact" : "comfortable";
-  const ro = typeof s.reopenTabs === "boolean" ? s.reopenTabs : (typeof p.reopenTabs === "boolean" ? p.reopenTabs : (typeof s.reopenLast === "boolean" ? s.reopenLast : true));
   return {
     animations: anim,
     density: dens,
-    reopenTabs: ro,
   };
 }
 
@@ -1211,7 +1208,7 @@ const OPEN_STOPPED = new Set([
   "studio:projects", "studio:csv-pick", "studio:csv-export", "studio:drafts-save", "studio:archive", "studio:export-pick", "studio:export-edition", "studio:export-catalog-file",
   "studio:audit-pack-pick", "studio:audit-pack", "studio:stats-export-pick", "studio:stats-export",
   "studio:login-item-set", "studio:login-item-state", "studio:close-policy-set", "studio:close-policy-state",
-  "studio:notifications-set", "studio:tray-badge-set", "studio:tray-bubble-set", "studio:notify-proposals-set", "studio:notify-requests-set",
+  "studio:notifications-set", "studio:tray-bubble-set", "studio:notify-proposals-set", "studio:notify-requests-set",
   "studio:notifications-state", "studio:reset-defaults-undo",
   "studio:reset", "studio:reset-again", "studio:reset-stop", "studio:maintenance",
   /* The signing key's facts. */
@@ -1980,7 +1977,6 @@ function notificationStateNow() {
   const s = readStore() || {};
   return {
     trayNotes: s.trayNotes !== false,
-    trayBadge: s.trayBadge !== false,
     trayBubble: s.trayBubble !== false,
     notifyProposals: s.notifyProposals !== false,
     notifyRequests: s.notifyRequests !== false,
@@ -1991,13 +1987,6 @@ answer("studio:notifications-set", async (e, on) => {
   setTrayNotes(on);
   checkWaitingSafe();
   return { ok: true, trayNotes: !!on };
-});
-answer("studio:tray-badge-set", async (e, on) => {
-  const s = readStore() || {};
-  s.trayBadge = !!on;
-  writeStore(s);
-  rebuildTrayMenu();
-  return { ok: true, trayBadge: !!on };
 });
 answer("studio:tray-bubble-set", async (e, on) => {
   setTrayBubble(on);
@@ -2580,8 +2569,6 @@ answer("studio:prefs", async (e, patch) => guard(async () => {
     const s = readStore();
     if (typeof patch.animations === "boolean") { s.animations = patch.animations; }
     if (patch.density === "comfortable" || patch.density === "compact") { s.density = patch.density; }
-    if (typeof patch.reopenTabs === "boolean") { s.reopenTabs = patch.reopenTabs; s.reopenLast = patch.reopenTabs; }
-    else if (typeof patch.reopenLast === "boolean") { s.reopenTabs = patch.reopenLast; s.reopenLast = patch.reopenLast; }
     s.prefs = prefsNow();
     if (writeStore(s) === false) throw (await refusal()).refuse("Studio's settings file could not be written, so this change was not saved.");
   }
@@ -4221,7 +4208,7 @@ async function goneAsk() {
   }
 }
 /* A REVISION PUBLISHED WITH NO CONNECTION, OR NOT SENT INSIDE THE PUBLISH'S WAIT, IS OWED UNTIL A SYNC HAS SENT IT: noted then, and the page told
-   (studio:publish-sent). Looked for after a sync only while one may be owed, from the start on. */
+   (studio:publish-sent; with sent false where the sync that outran the publish's wait ended without it). Looked for after a sync only while one may be owed, from the start on. */
 let owedLook = true;
 async function owedSettled() {
   if (!owedLook || !relayRunner) return;
@@ -7678,7 +7665,8 @@ answer("studio:licence-keys", async () => guard(async () => leadKeysNow()));
 async function keyEndSaid(reason) {
   if (!reason || ["signin-cancelled", "fresh", "signin", "busy"].includes(reason)) return null;
   const own = reason === "token" ? "signin-token" : reason;
-  return Object.assign({}, (await refusal()).refuse(LICENCE_SAID[own.startsWith("signin-") && LICENCE_SAID[own] ? own : "end-unconfirmed"]).said, { why: reason });
+  const say = own.startsWith("signin-") && LICENCE_SAID[own] || LICENCE_SAID["end-unconfirmed"];
+  return Object.assign({}, (await refusal()).refuse(say).said, { why: reason });
 }
 answer("studio:licence-key-end", async (e, key) => guard(async () => {
   const C = await licenceClient(), st = readServiceState();
@@ -9706,7 +9694,7 @@ answer("studio:changed-since", async (e, dir) => guard(async () => {
 }));
 
 answer("studio:change-undo", async (e, dir, n, spot, sure) => guard(async () => {
-  return thread.call("undoChange", projectDir(dir), Number(n) | 0, spot == null ? null : Number(spot) | 0, ...(sure === true ? [true] : []));
+  return thread.call("undoChange", projectDir(dir), Number(n) | 0, spot == null ? null : spot === "order" ? "order" : Number(spot) | 0, ...(sure === true ? [true] : []));
 }));
 
 answer("studio:cards-not-promise", async (e, dir, pairs) => guard(async () => {
@@ -9849,7 +9837,7 @@ answer("studio:audit-pack-pick", async (e, title) => guard(async () => {
 answer("studio:audit-pack", async (e, dir, edition, folder) => !chosen.took("pack", folder, true)
   ? unchosen("studio:audit-pack", folder) : guard(async () => {
   return thread.call("exportAuditPack", projectDir(dir), String(edition || ""),
-    String(folder || ""), await keyFileNow(), withHere());
+    String(folder || ""), await keyFileNow(), withHere({ lang: uiLangNow() }));
 }));
 
 answer("studio:publish-plan", async (e, dir) => guard(async () => {
@@ -10011,7 +9999,15 @@ answer("studio:publish", async (e, dir, o) => guard(async () => {
         new Promise((resolve) => { timer = setTimeout(() => resolve(true), waitMs); }),
       ]);
       if (timer) clearTimeout(timer);
-      if (timedOut) { syncPending = owedLook = true; syncTask.then(() => owedSettled()); }
+      if (timedOut) {
+        syncPending = owedLook = true;
+        /* The press is already answered, so the page is told of a failure too; a success it hears from owedSettled. */
+        syncTask.then(() => {
+          if (!relayHoldsEdition(relayRunner, relayTeam, r) && theWindow && !theWindow.isDestroyed())
+            theWindow.webContents.send("studio:publish-sent", { dir: projectDir(dir), edition: r.edition, sent: false }); /* plant:r2-late-failed */
+          return owedSettled();
+        });
+      }
       else if (!relayHoldsEdition(relayRunner, relayTeam, r)) {
         syncFailed = owedLook = true; /* plant:r2-sync-failed */
       } else {
@@ -10642,10 +10638,7 @@ function rebuildTrayMenu() {
       : w.trayTip;
     if (typeof studioTray.setToolTip === "function") studioTray.setToolTip(tip);
 
-    const s = readStore() || {};
-    const showBadge = s.trayBadge !== false;
-    const badgeLabel = showBadge ? pickBadge(lastWaiting.totalWaiting) : null;
-    const icon = trayIcon(badgeLabel);
+    const icon = trayIcon(pickBadge(lastWaiting.totalWaiting));
     if (icon && typeof studioTray.setImage === "function") studioTray.setImage(icon);
   } catch (e) {
     console.error("studio: the tray menu could not be rebuilt - " + e.message);

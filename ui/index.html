@@ -1254,7 +1254,7 @@ section.sp{background:var(--panel);border:1px solid var(--line);border-radius:va
 .st-key b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
 .st-bar .used,.st-key .used{background:var(--mark)}
 .st-bar .older,.st-key .older{background:color-mix(in srgb,var(--mark) 45%,var(--panel))}
-.st-bar .newer,.st-key .newer{background:color-mix(in srgb,var(--mark) 70%,var(--panel))}
+.st-bar .ahead,.st-key .ahead{background:color-mix(in srgb,var(--mark) 70%,var(--panel))}
 .st-bar .nobody,.st-key .nobody{background:repeating-linear-gradient(135deg,var(--line-strong) 0 2px,transparent 2px 5px);
   box-shadow:inset 0 0 0 1px var(--line-strong)}
 .st-bar .open,.st-key .open{background:var(--quiet);box-shadow:inset 0 0 0 1px var(--line-strong)}
@@ -2624,7 +2624,6 @@ body.s-test-service .scrim.press{top:calc(var(--s-tb-h) + var(--band-h))}
 .pwc-top .facts .big.mono{font:500 17px var(--mono)}
 .pwc-top .facts .big.dim{color:var(--dim)}
 .pwc-top .facts .big .was{color:var(--dim);font-size:15px}
-.pwc-top .facts .stamp{font:500 11.5px var(--mono);color:var(--dim)}
 .pwc-strip{padding:14px 22px 10px;background:var(--chrome);border-bottom:1px solid var(--line);position:relative}
 .pwc-bars{position:relative;display:flex;align-items:flex-end;gap:9px;height:62px;transform-origin:50% 100%}
 .pwc-cat{display:flex;align-items:flex-end;gap:2px;height:100%;min-width:0;flex:0 0 auto}
@@ -2651,7 +2650,7 @@ body.s-test-service .scrim.press{top:calc(var(--s-tb-h) + var(--band-h))}
 .pwc-legend .pwc-out{margin-left:auto;color:var(--ink)}
 /* THE COUNTS ARE BUTTONS; each opens its changes in place under them, on the surface tier, scrolling in its own box (the designer's values). */
 .pwc-legend{gap:22px}
-.pwc-cnt{display:inline-flex;align-items:center;margin:-4px -8px;padding:3px 6px 3px 8px;border:1px solid transparent;border-radius:999px;background:none;color:var(--dim);font:12.5px var(--sans);cursor:pointer;gap:3px}
+.pwc-cnt{display:inline-flex;align-items:center;margin:-4px -8px;padding:3px 6px 3px 8px;border:1px solid transparent;border-radius:999px;background:none;color:var(--dim);font:12.5px var(--sans);gap:3px}
 .pwc-cnt .ic{width:14px;height:14px;color:var(--dim);transition:transform var(--m-tone)}
 .pwc-cnt:hover,.pwc-cnt:focus-visible{color:var(--ink);border-color:var(--line-strong)}
 .pwc-cnt.on{color:var(--ink);border-color:var(--mark);background:color-mix(in srgb,var(--mark) 9%,var(--panel))}
@@ -2738,8 +2737,6 @@ body.s-test-service .scrim.press{top:calc(var(--s-tb-h) + var(--band-h))}
   font:600 11.5px var(--sans);font-style:normal;color:var(--mark);background:color-mix(in srgb,var(--mark) 13%,var(--panel))}
 .pwd-faces .pf.more{width:auto;padding:0 10px;border-radius:16px;color:var(--dim);background:color-mix(in srgb,var(--ink) 5%,var(--panel))}
 .pwd-faces .pf[hidden]{display:none}
-.pwd-how{margin:auto 0 0;padding-top:14px;border-top:1px solid var(--line);font-size:13px;line-height:1.45;color:var(--dim)}
-.pwd-big+.pwd-how,.pwd-faces+.pwd-how{margin-top:auto}
 .pwd-via{margin:1px 0 0;font-size:13px;color:var(--dim);white-space:nowrap;overflow:hidden}
 /* after the press: the count, a bar, and the computers still without the revision */
 .pwd-bar{height:6px;border-radius:3px;margin:14px 0 0;background:color-mix(in srgb,var(--mark) 13%,var(--panel));overflow:hidden;flex:none}
@@ -2760,6 +2757,7 @@ body.s-test-service .scrim.press{top:calc(var(--s-tb-h) + var(--band-h))}
 .pwd-say{margin:20px 0 0;font-size:13.5px;line-height:1.45;color:var(--dim)}
 /* after the press the other panes stand as they were, and take nothing */
 .pwc-cols.pd-on .pwc-pane:not(.dest){pointer-events:none}
+.pwc-pane.pwc-gone,.dlg.press .foot.pwc-foot .btn.pwc-none{visibility:hidden}
 .dlg.press .foot.pwc-foot{display:flex;align-items:center;gap:10px;padding:10px 22px;background:var(--chrome);border-top:1px solid var(--line);border-radius:0}
 .pwc-foot .say{font-size:12.5px;color:var(--dim);display:inline-flex;gap:7px;align-items:center}
 .btn.solid#prGo{position:relative;overflow:hidden;transition:transform var(--m-tone) var(--m-ease)}

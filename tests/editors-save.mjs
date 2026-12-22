@@ -471,6 +471,7 @@ try {
     const after = await lines(), back = replyIn(q.dir, q.b).body.en;
     await press("pr-undo", { "data-n": String(add && add.n) });
     const held = { on: !!replyIn(q.dir, q.a), said: (await lines()).text.indexOf(sorry) >= 0, value: await valueOf(page, w + body) };
+    await settle(page, 1100); /* Confirm takes no press for the window's first second */
     await press("do-publish", {}, 300);
     /* the window stays after the press until Close: Escape, as a person's would */
     await page.evaluate(() => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));

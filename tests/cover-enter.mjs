@@ -82,6 +82,9 @@ function key(target, extra) {
 
 const home = loadPage({ uiLang: "en", source });
 const P = home.page;
+/* A press here comes after the first second of the window it answers, which tests/publish-press.mjs holds. */
+let late = 0;
+home.sandbox.performance = { now: () => (late += 2000) };
 const pressed = [];
 function watch(act) {
   P.ACTS[act] = () => { pressed.push(act); };

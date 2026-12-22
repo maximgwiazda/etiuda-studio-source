@@ -98,7 +98,7 @@ const CHECKS = {
   async ss4() {
     const { page } = loadPage({ api: {}, uiLang: "pl" });
     page.S.screen = "settings";
-    page.S.sx.sec = "layout";
+    page.S.sx.sec = "appearance";
 
     /* The probe is read from the page: the first row whose Polish holds a word with "ł", typed with "l" and with "ł", in both cases.
        Each found row must hold the word, the word must be shown as written, and the search must leave some rows out. */

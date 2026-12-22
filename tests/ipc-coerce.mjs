@@ -970,6 +970,8 @@ async function behaviour() {
     keep("undo objects", last("undoChange").slice(1), [placed("d"), 0, 0]);
     await ask("studio:change-undo", "d", [3], null);
     keep("undo array", last("undoChange").slice(1), [placed("d"), 3, null]);
+    await ask("studio:change-undo", "d", 3, "order");
+    keep("undo the order alone", last("undoChange").slice(1), [placed("d"), 3, "order"]);
     const en = await ask("studio:agreement", "en");
     const pl = await ask("studio:agreement", "pl");
     const others = [];

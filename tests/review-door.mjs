@@ -493,7 +493,7 @@ async function main() {
         await idle(page);
         const dark = (await look(page)).chips.find((c) => c.k === "model").ink;
         await page.evaluate(() => document.documentElement.setAttribute("data-theme", "light"));
-        check(words === "team:From team members 3|import:Imported 2|model:AI drafts 1|check:Findings 1|flag:Flagged by desks 0"
+        check(words === "team:From team members 3|import:Imported 2|model:AI drafts 1|check:Findings 1|flag:Flagged by team members 0"
           && slate === "rgb(71, 85, 105)" && dark === "rgb(154, 164, 178)",
           "rd3 the kind chips count by kind in the kinds' order, the drafts in the neutral slate, #475569 light and #9aa4b2 dark (P2: the Asking to join chip is gone with the request card)", { words, slate, dark });
       }
@@ -709,8 +709,8 @@ async function main() {
         await page.evaluate(() => document.querySelector('#stkStage [data-act="stk-all"]').click());
         await idle(page);
         const all = await look(page);
-        check(said === "Nothing waits under Flagged by desks. Waiting elsewhere: 7. Show everything" && all.hand && all.cards.length >= 7,
-          "rd14 a kind with nothing under it says so and how many wait elsewhere, and Show everything brings the pile back (P2: the kind is Flagged by desks, where it was Asking to join)", { said, back: all.cards.length });
+        check(said === "Nothing waits under Flagged by team members. Waiting elsewhere: 7. Show everything" && all.hand && all.cards.length >= 7,
+          "rd14 a kind with nothing under it says so and how many wait elsewhere, and Show everything brings the pile back (P2: the kind is Flagged by team members, where it was Asking to join)", { said, back: all.cards.length });
       }
       await page.close();
     });
@@ -2173,10 +2173,10 @@ async function main() {
         const plChip = pl.lightLook.chips.find((c) => c.k === "flag");
         const okEn = en.lightLook.cards.length === 2
           && en.lightLook.num === "2"
-          && enChip && enChip.text === "Flagged by desks 2" && enChip.ink === "rgb(166, 27, 86)"
+          && enChip && enChip.text === "Flagged by team members 2" && enChip.ink === "rgb(166, 27, 86)"
           && enChipDark && enChipDark.ink === "rgb(244, 114, 166)"
           && en.hand1Light && en.hand1Light.kind === "flag"
-          && en.hand1Light.tag === "Looks wrong to a desk" && en.hand1Light.tagInk === "rgb(166, 27, 86)"
+          && en.hand1Light.tag === "Flagged by a team member" && en.hand1Light.tagInk === "rgb(166, 27, 86)"
           && en.hand1Dark && en.hand1Dark.tagInk === "rgb(244, 114, 166)"
           && en.hand1Light.title === "Returns window" && en.hand1Light.where === "Returns"
           && en.hand1Light.src === "from Marta, desk 4"
@@ -2185,18 +2185,18 @@ async function main() {
           && en.hand1Light.notes[0].text === "Marta, desk 4: The shop told a customer 14 days yesterday. Which is right?"
           && en.hand1Light.notes[0].borderLeftColor === "rgb(166, 27, 86)"
           && en.hand1Dark.notes[0].borderLeftColor === "rgb(244, 114, 166)"
-          && en.hand1Light.was === "Other desks that flagged it too: 1."
+          && en.hand1Light.was === "Also flagged by 1 more."
           && en.hand1Light.btns.join("|") === "A Mend the reply|R Leave as it is|S Later"
           && noTime(en.hand1Light)
-          && en.hand2 && en.hand2.kind === "flag" && en.hand2.src === "from a desk"
+          && en.hand2 && en.hand2.kind === "flag" && en.hand2.src === "from a team member"
           && en.hand2.notes.length === 0 && en.hand2.was === "" && noTime(en.hand2);
         const okPl = pl.lightLook.cards.length === 2
-          && plChip && plChip.text === "Zgłoszenia ze stanowisk 2"
-          && pl.hand1Light && pl.hand1Light.tag === "Zgłoszone ze stanowiska"
+          && plChip && plChip.text === "Zgłoszenia od członków zespołu 2"
+          && pl.hand1Light && pl.hand1Light.tag === "Zgłoszone przez członka zespołu"
           && pl.hand1Light.src === "od: Marta, desk 4"
-          && pl.hand1Light.was === "Inne stanowiska, które też to zgłosiły: 1."
+          && pl.hand1Light.was === "Inne osoby, które też to zgłosiły: 1."
           && pl.hand1Light.btns.join("|") === "A Popraw odpowiedź|R Zostaw bez zmian|S Później"
-          && pl.hand2 && pl.hand2.src === "od jednego ze stanowisk" && pl.hand2.was === "";
+          && pl.hand2 && pl.hand2.src === "od członka zespołu" && pl.hand2.was === "";
         check(okEn && okPl,
           "rd52 flags from two desks (two on one card, one with a note, one nameless) show one item per card of the sixth kind with count, tag, note, source, other desks, no time, both themes and both languages",
           { enChip, enChipDark, enH1: en.hand1Light, enH2: en.hand2, plChip, plH1: pl.hand1Light, plH2: pl.hand2 });
@@ -2287,7 +2287,7 @@ async function main() {
           && h.notes.length === 2
           && h.notes[0].text === "Desk 7: Second desk note."
           && h.notes[1].text === "Marta, desk 4: First desk note."
-          && h.was === "Other desks that flagged it too: 1.",
+          && h.was === "Also flagged by 1 more.",
           "rd54 Review count 1 always has its flag item in the stack (count-and-stack coupling) and several notes render one under another",
           { num: l.num, cards: l.cards.length, notes: h && h.notes, was: h && h.was });
       });

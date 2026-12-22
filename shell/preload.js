@@ -40,7 +40,6 @@ contextBridge.exposeInMainWorld("STUDIO", {
   setLoginItem: (on) => ipcRenderer.invoke("studio:login-item-set", on),
   setClosePolicy: (quit) => ipcRenderer.invoke("studio:close-policy-set", quit),
   setNotifications: (on) => ipcRenderer.invoke("studio:notifications-set", on),
-  setTrayBadge: (on) => ipcRenderer.invoke("studio:tray-badge-set", on),
   setTrayBubble: (on) => ipcRenderer.invoke("studio:tray-bubble-set", on),
   setNotifyProposals: (on) => ipcRenderer.invoke("studio:notify-proposals-set", on),
   setNotifyRequests: (on) => ipcRenderer.invoke("studio:notify-requests-set", on),

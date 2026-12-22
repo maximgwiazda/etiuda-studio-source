@@ -67,7 +67,7 @@ import { clearKeyPending, teamsFile, teamForFolder, relayTeams, keptTeam } from 
    names a flag or reports a fault in this program, and stays English on purpose. */
 import { refuse, say } from "./refusal.mjs";
 import { minEngineFor } from "./engine-floor.mjs";
-import { CHANGES_FILE, datesFor, datesIntoDraft } from "./dated.mjs";
+import { CHANGES_FILE, datesFor, datesIntoDraft, undatedDoc } from "./dated.mjs";
 import { readJson, jsonText as json } from "./plain-json.mjs";
 import { answeredForCatalog, commitPublishedFlags } from "./flags.mjs";
 import { writeWhole, renamePatiently } from "./whole-write.cjs";
@@ -154,6 +154,12 @@ async function fileSlug(text) {
   const F = await Engine.format();
   const s = F.slug(String(text == null ? "" : text).trim().replace(/\.ec$/i, ""), 64);
   return DEVICE_NAME.test(s) ? s + "-catalog" : s;
+}
+
+/** A catalog's replies as they are counted: those offered, and those retired apart. */
+function replyCounts(doc) {
+  const all = doc.cards || [], retired = all.filter((c) => c && c.retired).length;
+  return { cards: all.length - retired, retired };
 }
 
 /** The catalog the file at `at` holds, or null where it will not parse. An envelope counts by the catalog inside where
@@ -247,6 +253,11 @@ function sentIn(home) {
   const not = new Set(unsentIn(home));
   return editionsIn(home).filter((e) => !not.has(e));
 }
+/** Whether the last revision this computer published is still owed to the team (`project.owed`): it has not arrived there. */
+function owedLast(home, project) {
+  const sent = sentIn(home), owed = project && Array.isArray(project.owed) ? project.owed : [];
+  return !!sent.length && owed.includes(sent[sent.length - 1]);
+}
 /** What this computer knows of the team's newest revision of this catalog that reached the team the project is on, sealed for it: {rev, keyId}
  *  or null. Read from the reports of the revisions this computer sent and of those kept from another computer of the leader's, and from the
  *  team's own file where it is sealed for the team and opens here. `keyId` is the key that signed it, "" where it is unsigned. A catalog sent
@@ -313,7 +324,7 @@ function keepElsewhere(home, doc, text, instead) {
     fs.writeFileSync(path.join(staging, CATALOG_IN_ARCHIVE), text, "utf8");
     if (note) fs.writeFileSync(path.join(staging, NOTES_IN_ARCHIVE), note + "\n", "utf8");
     fs.writeFileSync(path.join(staging, REPORT_IN_ARCHIVE), json({ kind: "etiuda-studio-elsewhere", schema: 1, id: doc.id, rev: doc.rev, edition: doc.date,
-      hash: doc.hash, ...(instead.length ? { instead } : {}), counts: { cards: (doc.cards || []).length, macros: desk.macros, intents: desk.intents, cats: desk.cats } }), "utf8");
+      hash: doc.hash, ...(instead.length ? { instead } : {}), counts: { ...replyCounts(doc), macros: desk.macros, intents: desk.intents, cats: desk.cats } }), "utf8");
     fs.mkdirSync(path.join(home, ELSEWHERE), { recursive: true });
     renamePatiently(staging, at);
   } finally { fs.rmSync(staging, { recursive: true, force: true }); }
@@ -688,7 +699,7 @@ function releaseNotes(o) {
   L.push("");
   L.push("## What is in it");
   L.push("");
-  L.push("- " + o.counts.cards + " replies");
+  L.push("- " + o.counts.cards + " replies" + (o.counts.retired ? ", " + o.counts.retired + " retired" : ""));
   L.push("- " + o.counts.macros + " macros");
   L.push("- " + o.counts.intents + " scenarios");
   L.push("- " + o.counts.cats + " categories");
@@ -1011,6 +1022,30 @@ async function editionContent(c) {
   return { catalog, acceptances };
 }
 
+/* NOTHING WOULD CHANGE FOR ANYONE: the team's file is the last revision sent, for the team the catalog is on, and a publish would
+   write that revision again (its number, date and note aside) with no answer to a flag it does not carry. Any doubt is false. */
+async function nothingNew(home, project, draft, o) {
+  const sent = sentIn(home), last = sent[sent.length - 1], team = project.sealedTeam;
+  /* A revision still owed is itself something to send, and this computer's copy of the team's file already holds it. */
+  if (!last || !team || !o.ecAt || owedLast(home, project)) return false; /* plant:nn-owed */
+  try {
+    const before = archivedCatalog(home, last), report = readJson(path.join(home, ARCHIVE, last, REPORT_IN_ARCHIVE));
+    if (!report.sealed || report.sealed.team !== team) return false; /* plant:nn-team */
+    if (revHeld(o.ecAt, String(draft.id || project.id || ""), o.teamKeys) !== before.rev) return false; /* plant:nn-held */
+    const carried = new Set((before.answered || []).map((a) => a.f + " " + a.o));
+    if (o.answered.some((a) => !carried.has(a.f + " " + a.o))) return false; /* plant:nn-answer */
+    const F = await Engine.format();
+    const { catalog } = await editionContent({ F, home, project, draft, before, rev: before.rev, edition: last, fromProject: true,
+      leadNotes: null, answeredFor: null });
+    const bare = (c) => {
+      const x = Object.assign({}, undatedDoc(c));
+      ["rev", "date", "hash", "sig", "notes", "answered"].forEach((k) => delete x[k]);
+      return F.canonical(x);
+    };
+    return bare(catalog) === bare(before);
+  } catch { return false; }
+}
+
 /* A CATALOG AS IT STANDS (N14), the file the menu's Export catalog file… writes: the draft as the person has it now, edits since the last
    edition included, a catalog never published too. It is built by editionContent, the steps an edition is, at the rev and edition the catalog
    already has (nothing is counted past them: no edition is made, nothing is archived and the project's record does not move), and it is
@@ -1199,7 +1234,7 @@ async function publishFull(o) {
 
   const desk = Engine.countRules().ecCounts(catalog);
   const counts = {
-    cards: (catalog.cards || []).length,
+    ...replyCounts(catalog),
     macros: desk.macros,
     intents: desk.intents,
     cats: desk.cats,
@@ -1484,7 +1519,7 @@ function latestEdition(home) {
  */
 async function publish(o) { return (await publishFull(o)).ec; }
 
-export { publish, publishFull, draftPrint, catalogAsItStands, signedEarlier, revAhead, leadPubOf, keptIn, owedHeld, elsewhereIn, unsentIn, sentIn, sentRecord, teamKnown, revisionsIn, revisionAt, newerHeld, nextEdition, carryEdition, latestEdition, licenceFileFor, readProject, editionsIn, archivedCatalog, stampEdition, editionRules, lintOf, primaryOf,
+export { publish, publishFull, draftPrint, nothingNew, owedLast, catalogAsItStands, signedEarlier, revAhead, leadPubOf, keptIn, owedHeld, elsewhereIn, unsentIn, sentIn, sentRecord, teamKnown, revisionsIn, revisionAt, newerHeld, nextEdition, carryEdition, latestEdition, licenceFileFor, readProject, editionsIn, archivedCatalog, stampEdition, editionRules, lintOf, primaryOf,
          fileSlug, suggestFileName, fixedName, projectName, holdsId, idHeld, EMPTY_SLUG_REFUSAL, CARRY_TAKEN_REFUSAL, DEVICE_NAME,
          awaitingOf, releaseNotes, leadNoteText, acceptanceRecord, json, viewInput,
          PROJECT_FILE, DRAFT_FILE, plainName, ARCHIVE, CATALOG_IN_ARCHIVE, RELEASE_IN_ARCHIVE,

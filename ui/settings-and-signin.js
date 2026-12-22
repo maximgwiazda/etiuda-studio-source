@@ -48,15 +48,13 @@ let doorButtonsWere = false;
       groups: () => acctGroups() },
     { id: "general", glyph: "settings", name: () => T("General"),
       lede: () => T("The language, the catalogs folder, and how Studio starts and closes."),
-      rows: () => [sxLangRow(), sxRootRow(), sxReopenRow(), sxStartWinRow(), sxCloseHowRow(), sxFirstCloseRow()].filter(Boolean),
+      rows: () => [sxLangRow(), sxRootRow(), sxStartWinRow(), sxCloseHowRow(), sxFirstCloseRow()].filter(Boolean),
       groups: () => [
-        { rows: [sxLangRow(), sxRootRow(), sxReopenRow()] },
+        { rows: [sxLangRow(), sxRootRow()] },
         { head: T("Starting and closing"), rows: [sxStartWinRow(), sxCloseHowRow(), sxFirstCloseRow()].filter(Boolean) },
       ] },
     { id: "appearance", glyph: "theme-system", name: () => T("Appearance"),
-      lede: () => T("How Studio looks and moves."), rows: () => [sxSizeRow(), sxThemeRow(), sxAnimationsRow()].filter(Boolean) },
-    { id: "layout", glyph: "places", name: () => T("Layout"),
-      lede: () => T("How the screen is laid out."), rows: () => [sxDensityRow()] },
+      lede: () => T("How Studio looks and moves."), rows: () => [sxSizeRow(), sxThemeRow(), sxAnimationsRow(), sxDensityRow()].filter(Boolean) },
     { id: "keys", glyph: "keyboard", name: () => T("Keyboard shortcuts"),
       lede: () => T("Every shortcut, and how to change it."), rows: () => sxKeysRows(),
       note: () => T("A shortcut can be an F key or a combination with Ctrl or Alt. Keys used for typing cannot be shortcuts."),
@@ -64,9 +62,9 @@ let doorButtonsWere = false;
         + sxBtn("reset-shortcuts", T("Reset shortcuts")) },
     { id: "notifications", glyph: "request", name: () => T("Notifications"),
       lede: () => T("What the app tells you, also while its window is closed."),
-      rows: () => [sxNotesRow(), sxTrayBadgeRow(), sxNotifyProposalsRow(), sxNotifyRequestsRow()],
+      rows: () => [sxNotesRow(), sxNotifyProposalsRow(), sxNotifyRequestsRow()],
       groups: () => [
-        { rows: [sxNotesRow(), sxTrayBadgeRow()] },
+        { rows: [sxNotesRow()] },
         { head: T("Tell me when"), rows: [sxNotifyProposalsRow(), sxNotifyRequestsRow()] },
       ] },
     { id: "teams", glyph: "sync", name: () => T("Teams and licence"),
@@ -154,12 +152,6 @@ let doorButtonsWere = false;
       T("Notifications from Etiuda Studio, also while its window is closed."),
       seg("set-notifications", [["no", T("Off")], ["yes", T("On")]], on ? "yes" : "no", "", T("Notifications")));
   }
-  function sxTrayBadgeRow() {
-    const on = S.trayBadge !== false;
-    return sxRow("traybadge", "awaiting", T("A count on the tray icon"),
-      T("How much is waiting for an answer."),
-      seg("set-tray-badge", [["no", T("Off")], ["yes", T("On")]], on ? "yes" : "no", "", T("A count on the tray icon")));
-  }
   function sxNotifyProposalsRow() {
     const on = S.notifyProposals !== false;
     return sxRow("notifyproposals", "proposal", T("A team member sends a proposal"), "",
@@ -186,11 +178,6 @@ let doorButtonsWere = false;
     const now = S.theme === "light" || S.theme === "dark" ? S.theme : "system";
     return sxRow("theme", "theme-system", T("Theme"), T("System follows this computer's setting."),
       seg("set-theme", [["light", T("Light")], ["dark", T("Dark")], ["system", T("System")]], now, "", T("Theme")));
-  }
-  function sxReopenRow() {
-    const on = !S.prefs || (S.prefs.reopenTabs !== false && S.prefs.reopenLast !== false);
-    return sxRow("reopen", "open-project", T("Reopen the last catalogs"), T("Catalog tabs open as they were left."),
-      seg("set-reopen", [["no", T("Off")], ["yes", T("On")]], on ? "yes" : "no", "", T("Reopen the last catalogs")));
   }
   function sxAnimationsRow() {
     const on = !S.prefs || S.prefs.animations !== false;
@@ -2292,25 +2279,6 @@ let doorButtonsWere = false;
       paint();
     },
     "set-size": async (el) => { await sizeAsk(+el.value, true); }, /* plant:size-seg */
-    "set-reopen": async (el) => {
-      const v = el.getAttribute("data-v") === "yes";
-      if (!S.prefs) S.prefs = Object.assign({}, PREF_DEFAULTS);
-      const wasTabs = S.prefs.reopenTabs;
-      const wasLast = S.prefs.reopenLast;
-      S.prefs.reopenTabs = v;
-      S.prefs.reopenLast = v;
-      if (API && API.prefs) {
-        const r = await API.prefs({ reopenTabs: v });
-        if (r && r.error) {
-          S.prefs.reopenTabs = wasTabs;
-          S.prefs.reopenLast = wasLast;
-          S.err = errOf(r);
-        } else {
-          S.err = null;
-        }
-      }
-      sxPagePaint();
-    },
     "set-animations": async (el) => {
       const v = el.getAttribute("data-v") === "yes";
       if (!S.prefs) S.prefs = Object.assign({}, PREF_DEFAULTS);
@@ -2371,12 +2339,6 @@ let doorButtonsWere = false;
       const on = el.getAttribute("data-v") === "yes";
       S.trayBubble = on;
       if (API && API.setTrayBubble) API.setTrayBubble(on);
-      paint();
-    },
-    "set-tray-badge": (el) => {
-      const on = el.getAttribute("data-v") === "yes";
-      S.trayBadge = on;
-      if (API && API.setTrayBadge) API.setTrayBadge(on);
       paint();
     },
     "set-notify-proposals": (el) => {
