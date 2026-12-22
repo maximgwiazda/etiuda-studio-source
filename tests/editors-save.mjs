@@ -198,7 +198,7 @@ let SLOW = 0;
 let PROPOSALS = [];
 const handlers = {
   prefs: async () => ({ theme: "light", lang: LANG, tourSeen: true }),
-  projects: async () => ({ root, made: true, projects: BOOT }),
+  projects: async () => ({ root, made: true, projects: BOOT.map((p) => (p.dir === PUB ? Object.assign({}, p, { teams: [{ team: "t-0123456789abcdef" }] }) : p)) }),
   open: async (d) => {
     if (OPEN_HELD && OPEN_HELD.dir === d) await OPEN_HELD.until;
     const o = await wire(S.openProject(d));

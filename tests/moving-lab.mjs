@@ -328,6 +328,8 @@ export async function movingWorld(name, o) {
       name: p.name, preferred_username: p.address, email: p.address, xms_edov: true }, nonce ? { nonce } : {})));
     return h + "." + c + "." + b64u(crypto.sign("sha256", Buffer.from(h + "." + c), privateKey));
   }
+  /* Every real server says when it answered; a removal waits for the service's clock (wire.serviceTime). */
+  const dated = (r) => Object.assign({ date: new Date(Date.now()).toUTCString() }, Object.fromEntries(r.headers));
   const json = (status, doc) => ({ status, headers: { "content-type": "application/json" }, body: Buffer.from(JSON.stringify(doc)) });
   function tokens(form) {
     const f = new URLSearchParams(form), got = f.get("grant_type") === "refresh_token" ? refreshes.get(f.get("refresh_token")) : codes.get(f.get("code"));
@@ -389,12 +391,12 @@ export async function movingWorld(name, o) {
       if (down.service) throw new Error("the service does not answer");
       const r = await service.fetch(new Request(m.url, Object.assign({}, init, { headers: Object.assign({}, m.headers, { "cf-connecting-ip": "198.51.100." + ((ip = ip + 1) % 250) + "-" + ip }) })), env);
       if (down.answer && down.answer.test(m.url)) throw new Error("the service's answer is lost");
-      return { status: r.status, headers: Object.fromEntries(r.headers), body: Buffer.from(await r.arrayBuffer()) };
+      return { status: r.status, headers: dated(r), body: Buffer.from(await r.arrayBuffer()) };
     }
     if (m.url.startsWith(RELAY_BASE)) {
       if (down.relay) throw new Error("the relay does not answer");
       const r = await relay.relayFetch(m.url, init);
-      return { status: r.status, headers: Object.fromEntries(r.headers), body: Buffer.from(await r.arrayBuffer()) };
+      return { status: r.status, headers: dated(r), body: Buffer.from(await r.arrayBuffer()) };
     }
     if (m.url === MS_TOKEN) return tokens(Buffer.from(m.body || "").toString("utf8"));
     if (m.url.startsWith("https://graph.microsoft.com/")) return json(404, {});

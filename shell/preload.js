@@ -215,7 +215,7 @@ contextBridge.exposeInMainWorld("STUDIO", {
   offerStop: (offer) => ipcRenderer.invoke("studio:offer-stop", offer),
   offerStopAll: (offer) => ipcRenderer.invoke("studio:offer-stop-all", offer),
   authorStop: (team, catalog, how) => ipcRenderer.invoke("studio:author-stop", team, catalog, how),
-  onOffersHeard: (fn) => ipcRenderer.on("studio:offers-heard", () => fn()),
+  onOffersHeard: (fn) => ipcRenderer.on("studio:offers-heard", (_e, v) => fn(v)),
   onRelaySyncNote: (fn) => ipcRenderer.on("studio:relay-sync-note", (_e, v) => fn(v)),
   proposalOpen: (dir, file, lang) => ipcRenderer.invoke("studio:proposal-open", dir, file, lang),
   proposalDecide: (dir, file, decisions, from, note, seen) => ipcRenderer.invoke("studio:proposal-decide", dir, file, decisions, from, note, seen),

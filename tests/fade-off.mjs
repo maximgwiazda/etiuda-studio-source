@@ -222,6 +222,7 @@ const KEPT = {
        copy…" and "Make another team…" left with the old page, and the head's three and the plain copy's press took their places. */
     "Rename…": "the Team page's head: a button that opens the rename cover",
     "New team…": "the Team page's head and its menu of teams: a button that opens the new team's cover",
+    "Offer to a team…": "a catalog's teams: a button that opens the cover asking for the other team's number",
     "The people who receive a catalog. <b>New team…</b> starts one; <b>Add people…</b> then invites by email address, and admits a colleague who has signed in. Click <b>Team</b>.": "the tour names two buttons by their own words",
     "Add people…": "the Team page's head: a button that opens a bubble",
     "Choose a team leader…": "the Team page of a team with no leader: a button that opens a choice",
@@ -274,6 +275,7 @@ const KEPT = {
     "Point to this catalog's folder…": "the key of the English above", "Wskaż folder tego katalogu…": "its Polish",
     "Rename…": "the key of the English above", "Zmień nazwę…": "its Polish",
     "New team…": "the key of the English above", "Nowy zespół…": "its Polish",
+    "Offer to a team…": "the key of the English above", "Zaproponuj zespołowi…": "its Polish",
     "The people who receive a catalog. <b>New team…</b> starts one; <b>Add people…</b> then invites by email address, and admits a colleague who has signed in. Click <b>Team</b>.": "the key of the English above", "Osoby, które otrzymują katalog. <b>Nowy zespół…</b> tworzy zespół; potem <b>Dodaj osoby…</b> zaprasza adresem e-mail i przyjmuje osoby z organizacji, które już się zalogowały. Proszę kliknąć <b>Zespół</b>.": "its Polish",
     "Add people…": "the key of the English above", "Dodaj osoby…": "its Polish",
     "Choose a team leader…": "the key of the English above", "Wybierz lidera zespołu…": "its Polish",

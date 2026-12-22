@@ -150,7 +150,7 @@ const teamWorld = () => {
 let TEAM = false, PROPOSALS = false, PUB = false, THEME = "light";
 const handlers = {
   prefs: async () => ({ theme: THEME, lang: "en", tourSeen: true }),
-  projects: async () => Object.assign({ made: true }, S.listProjects(root)),
+  projects: async () => { const l = S.listProjects(root); if (PUB) l.projects.forEach((p) => { p.teams = [{ team: "t-0123456789abcdef" }]; }); return Object.assign({ made: true }, l); },
   open: async (d) => {
     const o = await wire(S.openProject(d));
     if (PUB && o.project) o.project.teams = [{ team: "t-0123456789abcdef" }];

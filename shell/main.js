@@ -4482,9 +4482,9 @@ answer("studio:offer-make", async (e, dir, team) => guard(async () => {
   });
   return offersShown();
 }));
-answer("studio:offer-also", async (e, offer, team) => guard(async () => { await offerCall((C, open) => C.catalogOfferAlso(wire.licenceRequest, open, offerIdOf(offer), String(team), Date.now())); return offersShown(); }));
+answer("studio:offer-also", async (e, offer, team) => guard(async () => { await offerCall((C, open) => C.catalogOfferAlso(wire.licenceRequest, open, offerIdOf(String(offer)), String(team), Date.now())); return offersShown(); }));
 answer("studio:offer-answer", async (e, offer, say) => guard(async () => {
-  const id = offerIdOf(offer), o = offersNow && offersNow.got.find((x) => x.offer === id), yes = say === "accept", A = await authoredLib(), at = await teamsAt();
+  const id = offerIdOf(String(offer)), o = offersNow && offersNow.got.find((x) => x.offer === id), yes = say === "accept", A = await authoredLib(), at = await teamsAt();
   if (!o || o.ended) await offerRefused({ reason: "offer" });
   if (yes && (await thread.call("listProjects", projectsRoot(), listOpts())).projects.some((p) => p.id === o.catalog && (p.teams || []).some((t) => t.team === o.team))) await offerRefused({ reason: "own" }); /* plant:au-own */
   /* What this leader said yes to is kept before it is said: the permission is signed for this very key and no other the service may name later. */
@@ -4501,9 +4501,9 @@ answer("studio:offer-answer", async (e, offer, say) => guard(async () => {
   return offersShown();
 }));
 /* The author stops sending to one team; the team keeps what it has until its leader says otherwise. */
-answer("studio:offer-stop", async (e, offer) => guard(async () => { await offerCall((C, open) => C.catalogStop(wire.licenceRequest, open, offerIdOf(offer), false, Date.now())); return offersShown(); }));
+answer("studio:offer-stop", async (e, offer) => guard(async () => { await offerCall((C, open) => C.catalogStop(wire.licenceRequest, open, offerIdOf(String(offer)), false, Date.now())); return offersShown(); }));
 /* An administrator stops that catalog on every team it was offered to. */
-answer("studio:offer-stop-all", async (e, offer) => guard(async () => { await offerCall((C, open) => C.catalogStop(wire.licenceRequest, open, offerIdOf(offer), true, Date.now())); return offersShown(); }));
+answer("studio:offer-stop-all", async (e, offer) => guard(async () => { await offerCall((C, open) => C.catalogStop(wire.licenceRequest, open, offerIdOf(String(offer)), true, Date.now())); return offersShown(); }));
 /* The team's leader stops an author, or says what stands once one is over: `how` "back" or "keep". */
 answer("studio:author-stop", async (e, team, catalog, how) => guard(async () => {
   const id = String(team);

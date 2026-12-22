@@ -3564,9 +3564,9 @@ const LAND = (() => {
   const i = t.indexOf(head), j = t.indexOf("\n};\n", i);
   return new Function("return " + t.slice(i + head.length, j + 2))();
 })();
-/* One sentence of the shell's said table, by its key, read from the source. */
+/* One sentence of the licence's said table (LICENCE_SAID), by its key, read from the source; other tables of the shell share its keys. */
 const shellSaid = (key) => {
-  const m = new RegExp('"?' + key + '"?: "((?:[^"\\\\]|\\\\.)*)"').exec(fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8"));
+  const m = new RegExp('"?' + key + '"?: "((?:[^"\\\\]|\\\\.)*)"').exec(fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8").split("const LICENCE_SAID = {")[1]);
   return m ? JSON.parse('"' + m[1] + '"') : "";
 };
 const LAND_KINDS = Object.keys(LAND.en).filter((k) => k !== "foot");
