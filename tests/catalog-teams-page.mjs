@@ -91,7 +91,7 @@ async function open(w, o) {
     window.W = w; window.CALLS = [];
     const find = (t) => w.projects[0].teams.find((x) => x.team === t);
     window.STUDIO = new Proxy({
-      host: async () => ({ version: "0.1.0", lang, uiLang: lang, theme: "light", signIn: ["microsoft"], tour: { offered: true, taken: true, at: 0 } }),
+      host: async () => ({ version: "0.1.0", lang, uiLang: lang, tabs: w.tabs ? { open: w.tabs.map((d) => ({ dir: d, name: "Harbour Lamps", rev: 1 })), on: "" } : undefined, theme: "light", signIn: ["microsoft"], tour: { offered: true, taken: true, at: 0 } }),
       projects: async () => ({ root: "C:/studio", projects: copy(w.projects), sample: "" }),
       open: async () => copy(w.opened), teams: async () => ({ teams: copy(w.teams) }), publishPlan: async () => copy(w.plan),
       licence: async () => ({ error: null, licence: { status: "active", org: "Harbour Ltd" }, by: "signin", provider: "microsoft", signIn: ["microsoft"], account: "iga@example.test", accountName: "Iga Northfield", holdsLicence: true }),
@@ -268,6 +268,20 @@ await leg("cp9", async () => {
   const teams = await list(p, '[data-cv="team"] .tin'), wires = await p.$$eval(".wires path", (l) => l.length), cards = await p.$$eval("[data-catalog]", (l) => l.length);
   check(/Harbour Lamps/.test(teams[0]) && /holds no catalog/.test(teams[1]) && /Harbour Lamps/.test(teams[2]) && (cards === 0 || wires === 2 * cards), "cp9 each team that has the catalog shows it, and only the one without says it holds none", [teams, wires, cards]);
   await p.close();
+
+  const q = await open(world([row(0), row(2)], 3, { tabs: [dir] }), { overview: true, lang: "pl" });
+  await q.waitForSelector('.cv.open[data-cv="cat"]', { timeout: 8000 });
+  await settle(q);
+  const port = await q.$eval(".cv.open .cp > span", (e) => ({ text: e.innerText.replace(/\u00a0/g, " ").replace(/\s+/g, " "), tip: (e.querySelector("[title]") || e).getAttribute("title") }));
+  check(port.text === "do zespo\u0142\u00f3w: Harbour team, Weekend team" && port.tip === "Harbour team, Weekend team", "cp9 a catalog on two teams names both in the plural, the whole list its tooltip", port);
+  const landed = [];
+  for (const i of [0, 2]) {
+    await q.evaluate((n) => document.querySelector('.tcol [data-cv="team"][data-i="' + n + '"]').focus(), i);
+    await q.keyboard.press("ArrowLeft");
+    landed.push(await q.evaluate(() => [document.activeElement.getAttribute("data-cv"), document.activeElement.getAttribute("data-dir")]));
+  }
+  check(landed.every((l) => l[0] === "cat" && l[1] === dir), "cp9 Left from either team that carries it reaches the catalog", landed);
+  await q.close();
 });
 
 await leg("cp10", async () => {
@@ -323,7 +337,7 @@ await leg("cp12", async () => {
 
 await browser.close();
 if (errors.length) check(false, "the page threw nothing", errors.slice(0, 3)); else check(true, "the page threw nothing");
-const EXPECTED = 20;
+const EXPECTED = 22;
 if (!ONLY && asserted !== EXPECTED) { failed++; process.stderr.write("  FAIL expected " + EXPECTED + " checks and made " + asserted + "\n"); }
 process.stdout.write(asserted + " checks, " + failed + " failed\n");
 process.exitCode = failed ? 1 : 0;

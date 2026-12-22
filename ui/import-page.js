@@ -5,7 +5,7 @@
 (window.STUDIO_SCREENS = window.STUDIO_SCREENS || {}).importing = function (core) {
   const {
     $, ACTS, API, I, S, T, aiJobHtml, aiSet, cards, edsClear, editHtml, errOf, esc, flush, label, landOn, langName, langSaid, langs,
-    loadProjects, onDir, onScreen, paint, paintDiscs, paintUndo, saidText, sayOnly, searchFold, seg, shelves, stkLoad, tookBulk,
+    loadProjects, onDir, onScreen, paint, paintDiscs, paintUndo, saidOn, saidText, sayOnly, searchFold, seg, shelves, stkLoad, tookBulk,
     typingSoon, replyCardHtml
   } = core;
 
@@ -117,8 +117,8 @@
 
   /* ---- THE SENTENCE ----------------------------------------------------------------------------------------------- */
 
-  const imPart = (im, k, words) => '<button type="button" class="rvw-part im-k-' + k + (im.show === k ? " on" : "")
-    + '" aria-pressed="' + (im.show === k) + '" data-act="im-show" data-v="' + k + '">' + words + "</button>";
+  const imPart = (im, k, words) => '<button type="button"' + saidOn("filter", im.show === k, "rvw-part im-k-" + k)
+    + ' data-act="im-show" data-v="' + k + '">' + words + "</button>";
   function imLede(im) {
     const R = im.R;
     if (im.going) return '<span class="im-spin" aria-hidden="true"></span>' + mix("Reading {FILE}…", { FILE: fileSpan(im.going) });

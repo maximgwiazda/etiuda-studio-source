@@ -38,12 +38,17 @@ function stamped(doc, version) {
   return Object.assign({}, doc, { format: SAVED_FORMAT, writtenBy: String(version == null ? studioVersion() : version) });
 }
 
+/* A file the system would not let be read (held, or no right to it) is not one that is missing or damaged. Its empty reading carries
+ * the refusal, which a copy keeps, so nothing built on that reading is ever written. */
+const UNREAD = Symbol("unread");
+const refused = (e) => !!(e && e.code && e.code !== "ENOENT");
+
 /** studio.json as read: {doc, newer, unread}. A newer file reads as {} with `newer` saying why; one that stands there and does not read,
  *  held or not parsing, reads as {} with `unread`. */
 function readSaved(file) {
   let doc;
   try { doc = JSON.parse(fs.readFileSync(file, "utf8").replace(/^﻿/, "")); }
-  catch (e) { return { doc: {}, newer: null, unread: !(e && e.code === "ENOENT") }; }
+  catch (e) { return { doc: refused(e) ? { [UNREAD]: e } : {}, newer: null, unread: !(e && e.code === "ENOENT") }; }
   const newer = savedNewer(doc);
   if (newer) return { doc: {}, newer }; /* plant:u2-store-read */
   return { doc: doc && typeof doc === "object" && !Array.isArray(doc) ? doc : {}, newer: null };
@@ -58,10 +63,11 @@ function readWhole(file) {
 }
 
 /** Writes `next` to `file` with `write(file, text)`, stamped; false, and nothing written, where the file there now was
- *  written by a newer Studio. */
+ *  written by a newer Studio. A file the system would not let be read, now or when `next` was read, throws the system's error. */
 function writeSaved(file, next, write, version) {
+  if (next && next[UNREAD]) throw next[UNREAD];
   let onDisk = null;
-  try { onDisk = JSON.parse(fs.readFileSync(file, "utf8").replace(/^﻿/, "")); } catch { onDisk = null; }
+  try { onDisk = JSON.parse(fs.readFileSync(file, "utf8").replace(/^﻿/, "")); } catch (e) { if (refused(e)) throw e; }
   if (savedNewer(onDisk)) return false; /* plant:u2-store-write */
   write(file, JSON.stringify(stamped(next, version), null, 1) + "\n");
   return true;

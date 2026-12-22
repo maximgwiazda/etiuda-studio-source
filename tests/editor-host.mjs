@@ -707,20 +707,20 @@ async function main(argv) {
   const pinChord = (id) => { const m = new RegExp('id:"' + id + '"[^}]*def:(\{[^}]*\})').exec(pinShortcuts); return m ? J(new Function("return " + m[1])()) : ""; };
   check(["edPrevEntry", "edNextEntry", "edPrevLang", "edNextLang"].every((id, i) => defs[i] === pinChord(id) && !!defs[i]),
     "edh29e the four chords are the pinned desk's own defaults (Alt with the four arrows): " + J(defs));
-  K29.scTake("edNextEntry", 1, ch("KeyK", "k"));
+  K29.scTake("edNextEntry", ch("KeyK", "k"));
   const k1 = alt("k", inWin); await sleep(10);
   const rebound = shows();
   const old = alt("ArrowDown", inWin); await sleep(10);
   check(rebound === reqs[1] && !old.defaultPrevented && shows() === reqs[1],
     "edh29f a rebound chord walks the entries and the old one no longer does: " + J({ rebound, was: reqs[0] }));
   K29.resetShortcuts();
-  const take1 = K29.scTake("edNextLang", 1, ch("ArrowUp", "ArrowUp"));
+  const take1 = K29.scTake("edNextLang", ch("ArrowUp", "ArrowUp"));
   const own = K29.formatChord(K29.scChord("nextMoveUp"));
   check(take1 && take1.id === "edPrevEntry" && own === "Alt+Up" && K29.scChord("edNextLang").code === "ArrowUp",
     "edh29g an editor chord taken for another editor action clashes with its own kind only: the Next cards move keeps"
     + " the same chord on its own ground: " + J(own));
   K29.resetShortcuts();
-  const take2 = K29.scTake("find", 1, ch("ArrowUp", "ArrowUp"));
+  const take2 = K29.scTake("find", ch("ArrowUp", "ArrowUp"));
   const gone = ["nextMoveUp", "edPrevEntry"].map((id) => K29.scChord(id).code + "/" + K29.scChord(id).alt);
   check(!!take2 && J(gone) === J(["/0", "/0"]),
     "edh29h a chord taken by an action that works everywhere displaces every scope's owner of it: " + J(gone));

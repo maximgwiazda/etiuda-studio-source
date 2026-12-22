@@ -1610,9 +1610,7 @@
     "Reset shortcuts": "Przywróć skróty",
     "Shortcuts reset": "Przywrócono domyślne skróty",
     "Click, then press the new combination": "Kliknij, a następnie naciśnij nową kombinację klawiszy",
-    "An alternative: click, then press the key combo": "Skrót alternatywny: kliknij, a następnie naciśnij kombinację klawiszy",
     "Press the new shortcut (Esc to cancel, Ctrl+Backspace for the default)": "Oczekiwanie na nowy skrót (Esc anuluje, Ctrl+Backspace przywraca domyślny)",
-    "Press the alternative (Esc to cancel, Ctrl+Backspace to clear)": "Oczekiwanie na skrót alternatywny (Esc anuluje, Ctrl+Backspace usuwa)",
     "Press keys…": "Naciśnij klawisze…",
     "Saved {KEY}": "Zapisano {KEY}",
     "{KEY} is fixed and keeps its own meaning": "{KEY} to klawisz stały i zachowuje swoje znaczenie",
@@ -2911,7 +2909,6 @@
       "Zespół nie został rozwiązany. Ma członków albo katalog dodane na innym komputerze, które ten komputer otrzymał dopiero teraz; widać je na tej stronie. Zespół można rozwiązać, gdy nie ma członków ani katalogu.",
     "A shortcut can be an F key or a combination with Ctrl or Alt. Keys used for typing cannot be shortcuts.": "Skrótem może być klawisz F albo połączenie z Ctrl lub Alt. Klawisze używane do pisania nie mogą być skrótami.",
     "Back to the default": "Przywrócono domyślny skrót",
-    "Alternative cleared": "Usunięto skrót alternatywny",
     "none": "brak",
     /* A catalog taken off a team. */
     "Remove {TITLE} from {TEAM}?": "Usunąć katalog {TITLE} z zespołu {TEAM}?",
@@ -4379,8 +4376,12 @@
       "Nie wysłano. To Studio nie może podpisywać na tym komputerze. Należy zalogować się ponownie, aby przywrócić podpisywanie.",
     "Studio's settings file could not be written, so nothing was restored.":
       "Nie udało się zapisać pliku ustawień Studia, więc niczego nie przywrócono.",
-    "Studio's settings file could not be written, so nothing was reset.":
-      "Nie udało się zapisać pliku ustawień Studia, więc nic nie zresetowano.",
+    "The disk is full.": "Dysk jest pełny.",
+    "The settings file is in use by another program.": "Plik ustawień jest zajęty przez inny program.",
+    "There is no permission to write the file.": "Brak uprawnień do zapisu pliku.",
+    "The settings file could not be written.": "Nie udało się zapisać pliku ustawień.",
+    "Windows did not accept the change.": "System Windows nie przyjął zmiany.",
+    "The system did not accept the change.": "System nie przyjął zmiany.",
     "The reset was pointed at a folder outside Studio's own data, so nothing was reset.":
       "Reset wskazywał folder spoza własnych danych Studia, więc nic nie zresetowano.",
     "Studio's settings file could not be written, so this change was not saved.":
@@ -4414,6 +4415,7 @@
     "rev {N} · {DATE}": "wersja {N} · {DATE}",
     "not published yet": "jeszcze nieopublikowany",
     "to {TEAM}": "do zespołu: {TEAM}",
+    "to {TEAMS}": "do zespołów: {TEAMS}",
     "to its team": "do swojego zespołu",
     "Review: {N}": "Do przejrzenia: {N}",
     "Review: not counted": "Do przejrzenia: nie policzono",

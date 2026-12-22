@@ -417,10 +417,14 @@ async function main(argv) {
     from: "the import model", now: "2026-09-21T00:00:00" });
   const log = readLog(proj);
   const entry = log.reviews[log.reviews.length - 1];
-  check(decided.ok && decided.accepted.length === 1 && entry && entry.by && entry.at
+  /* A reply brings its category, so one card row accepted records the category's row with it. */
+  const took = [queue.changes[0].key].concat((decided.brought || []).map((id) => "tag+:" + id)).sort().join(" ");
+  check(decided.ok && /^card\+:/.test(queue.changes[0].key) && (decided.brought || []).length === 1
+        && decided.accepted.map((c) => c.key).sort().join(" ") === took
+        && entry && entry.accepted.slice().sort().join(" ") === took && entry.by && entry.at
         && entry.from === "the import model",
-    "3g  accepting one row stamps who accepted it and when, in " + REVIEW_LOG
-    + " (by " + JSON.stringify(entry ? entry.by : null) + ")");
+    "3g  accepting one reply records it and the category it brings, and who accepted them and when, in " + REVIEW_LOG
+    + " (by " + JSON.stringify(entry ? entry.by : null) + ", " + took + ")");
 
   /* ---- 4. THE SCORE, OUT OF A REAL RUN ------------------------------------------------------ */
 

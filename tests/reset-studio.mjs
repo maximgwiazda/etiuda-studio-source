@@ -562,6 +562,28 @@ async function main() {
 
         const markerKeptOnFail = fs.existsSync(markerFail);
         check(markerKeptOnFail, "rs12c marker .reset-pending is kept when any path stays undone (never unlinked after failed pass)");
+
+        const udUnread = path.join(SCRATCH, "ud-unread");
+        fs.mkdirSync(udUnread, { recursive: true });
+        const unread = path.join(udUnread, "studio.json"), had = JSON.stringify({ format: 1, root: path.join(SCRATCH, "kept-root") });
+        fs.writeFileSync(unread, had, "utf8");
+        const markerUnread = path.join(udUnread, ".reset-pending");
+        fs.writeFileSync(markerUnread, "1", "utf8");
+        const origRead = fs.readFileSync;
+        fs.readFileSync = (p, ...a) => {
+          if (p === unread) throw Object.assign(new Error("EBUSY"), { code: "EBUSY", syscall: "open", path: unread });
+          return origRead(p, ...a);
+        };
+        let unreadLab = null;
+        try {
+          unreadLab = await loadShellLab(udUnread);
+        } catch {}
+        finally {
+          fs.readFileSync = origRead;
+          if (unreadLab) unreadLab.restore();
+        }
+        check(fs.readFileSync(unread, "utf8") === had && fs.existsSync(markerUnread),
+          "rs12d a settings file Reset cannot read is left as it is, and the reset stays unfinished");
       }
     }
 

@@ -813,7 +813,7 @@ const JOB1 = [
   ["Splitting… part {N} of {TOTAL}", "Dzielenie… część {N} z {TOTAL}"],
   /* the Polish was "… są w kolejce do przeglądu." before Review became „Do przejrzenia” in Studio's Polish */
   ["{N} of {TOTAL} parts were sent before Cancel; the rest were not. Their replies are in the review queue.", "Przed anulowaniem wysłano części: {N} z {TOTAL}; pozostałych nie wysłano. Odpowiedzi z nich czekają w części Do przejrzenia."],
-  ["This text is {CHARS}, and one import carries at most {MAX}, so nothing was sent. A shorter part of it can be brought in instead, or the whole of it pasted on the Import page, which splits it and sends nothing.", "Ten tekst ma {CHARS}, a jeden import obejmuje najwyżej {MAX}, więc nic nie zostało wysłane. Zamiast tego można wczytać jego krótszą część albo wkleić całość na stronie importu, która podzieli ją, niczego nie wysyłając."],
+  ["This text is {CHARS}, and one import carries at most {MAX}, so nothing was sent. A shorter part of it can be brought in instead, or the whole of it pasted on the Import page, which splits it and sends nothing.", "Ten tekst ma\u00a0{CHARS}, a jeden import obejmuje najwyżej\u00a0{MAX}, więc nic nie zostało wysłane. Zamiast tego można wczytać jego krótszą część albo wkleić całość na stronie importu, która podzieli ją, niczego nie wysyłając."],
 ];
 await block(async () => {
   const off = rowsOff(JOB1);

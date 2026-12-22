@@ -99,15 +99,12 @@ async function run() {
   check(!!iconSet && noGlyph.length === 0, "ks1c every shortcut's glyph is in the icon set"
     + (noGlyph.length ? ": " + noGlyph.join("; ") : " (" + sandbox.StudioKeys.SHORTCUTS.length + " shortcuts)"));
 
-  /* ks1d: a row never shows the same chord twice. Zoom in, Zoom out and Default size each have a second chord on the number pad, and
-     both read "Ctrl++" (and so on) before; the number pad's now says "Num". */
+  /* ks1d: each command has one combination, and the number pad's plus is the main row's "+" (its minus and 0 type the same character). */
   const K = sandbox.StudioKeys;
-  const twins = K.SHORTCUTS.filter((d) => d.def && d.def2 && K.formatChord(d.def, d) === K.formatChord(d.def2, d))
-    .map((d) => d.id + " shows " + JSON.stringify(K.formatChord(d.def, d)) + " twice");
-  const pads = K.SHORTCUTS.filter((d) => d.def2 && /^Numpad/.test(d.def2.code || "")).map((d) => K.formatChord(d.def2, d));
-  check(twins.length === 0 && pads.length === 3 && pads.join(", ") === "Ctrl+Num +, Ctrl+Num -, Ctrl+Num 0",
-    "ks1d no row shows the same chord twice, and a number pad's chord names the number pad: "
-    + (twins.length ? twins.join("; ") : pads.join(", ")));
+  const pad = (code, key) => K.lookupKey(keyEv(key, { code, ctrlKey: true }));
+  const zooms = [pad("NumpadAdd", "+"), pad("NumpadSubtract", "-"), pad("Numpad0", "0"), pad("F4", "F4")];
+  check(!/sc-alt|data-slot/.test(mainHtml) && zooms.join() === "zoomIn,zoomOut,zoomReset,",
+    "ks1d a row holds one combination, and the number pad still moves the size: " + zooms.join());
 
   /* ks2: list names Rename F2 and Maintenance Ctrl+Shift+M; no entry of the registry and no row of the list carries a chip */
   const hasRename = /data-row="rename"/.test(mainHtml) && /F2/.test(mainHtml);
@@ -227,7 +224,7 @@ async function run() {
 
   /* ks8: a rebound chord fires, the old one does not */
   check(typeof sandbox.StudioKeys.scTake === "function", "ks8a StudioKeys.scTake exists");
-  sandbox.StudioKeys.scTake("rename", 1, { code: "F3", key: "F3", ctrl: 0, alt: 0, shift: 0, meta: 0 });
+  sandbox.StudioKeys.scTake("rename", { code: "F3", key: "F3", ctrl: 0, alt: 0, shift: 0, meta: 0 });
   renameFired = false;
   const f3ReboundRes = page.objectKey(f3Ev);
   check(renameFired && f3ReboundRes === "rename", "ks8b rebound chord F3 fires rename in objectKey");
@@ -240,7 +237,7 @@ async function run() {
   // Rebind rename to F8, which is findings' default chord
   mgNextCalled = false;
   renameFired = false;
-  const clash = sandbox.StudioKeys.scTake("rename", 1, { code: "F8", key: "F8", ctrl: 0, alt: 0, shift: 0, meta: 0 });
+  const clash = sandbox.StudioKeys.scTake("rename", { code: "F8", key: "F8", ctrl: 0, alt: 0, shift: 0, meta: 0 });
   check(clash && clash.id === "findings", "ks9a clash with previous owner findings is reported");
 
   const f8RenameEv = keyEv("F8", { code: "F8", target: fakeElem });
@@ -298,7 +295,6 @@ async function run() {
   const bindBtn = {
     getAttribute(k) {
       if (k === "data-bind") return "rename";
-      if (k === "data-slot") return "1";
       return null;
     },
   };
@@ -395,34 +391,27 @@ async function run() {
   check(uiBox.StudioKeys.matchKey(bsEv, "pathsBack"), "ks15d default Backspace fires pathsBack after reset");
   check(uiBox.StudioKeys.matchKey(delEv, "nextRemove"), "ks15e default Delete fires nextRemove after reset");
 
-  // ks15f to ks15k: one rule with the desk (board 967). Unmodified Backspace and Delete are typing keys, refused with
-  // nothing changed; Ctrl+Backspace or Ctrl+Delete puts slot 1 back to its default and clears slot 2.
-  const bindBtn2 = {
-    getAttribute(k) { return k === "data-bind" ? "rename" : k === "data-slot" ? "2" : null; }
-  };
+  // ks15f, ks15g: one rule with the desk (board 967). Unmodified Backspace and Delete are typing keys, refused with
+  // nothing changed; Ctrl+Backspace or Ctrl+Delete puts the shortcut back to its default.
   const press = (btn, ev) => { uiPage.ACTS["sc-bind"](btn); uiDoc.heard.forEach((h) => { if (h.type === "keydown") h.fn(ev); }); };
-  const F3 = { code: "F3", key: "F3", ctrl: 0, alt: 0, shift: 0, meta: 0 }, F4 = { code: "F4", key: "F4", ctrl: 0, alt: 0, shift: 0, meta: 0 };
+  const F3 = { code: "F3", key: "F3", ctrl: 0, alt: 0, shift: 0, meta: 0 };
   const plainDel = keyEv("Delete", { code: "Delete" });
   for (const [name, ev] of [["Backspace", bsEv], ["Delete", plainDel]]) {
-    uiBox.StudioKeys.scTake("rename", 1, F3); uiBox.StudioKeys.scTake("rename", 2, F4);
+    uiBox.StudioKeys.scTake("rename", F3);
     press(bindBtn, ev);
     const s1 = uiBox.StudioKeys.scChord("rename").code;
-    press(bindBtn2, ev);
-    const s2 = uiBox.StudioKeys.scChord2("rename").code;
-    check(s1 === "F3" && s2 === "F4", "ks15f unmodified " + name + " is refused as a typing key in both slots, nothing changed: " + s1 + " " + s2);
+    check(s1 === "F3", "ks15f unmodified " + name + " is refused as a typing key, nothing changed: " + s1);
   }
   for (const [name, ev] of [["Ctrl+Backspace", keyEv("Backspace", { code: "Backspace", ctrlKey: true })], ["Ctrl+Delete", keyEv("Delete", { code: "Delete", ctrlKey: true })]]) {
-    uiBox.StudioKeys.scTake("rename", 1, F3); uiBox.StudioKeys.scTake("rename", 2, F4);
+    uiBox.StudioKeys.scTake("rename", F3);
     press(bindBtn, ev);
     const s1 = uiBox.StudioKeys.scChord("rename").code;
-    press(bindBtn2, ev);
-    const c2 = uiBox.StudioKeys.scChord2("rename");
-    check(s1 === "F2" && (!c2 || (!c2.code && !c2.key)), "ks15g " + name + " restores slot 1's default and clears slot 2: " + s1 + " " + JSON.stringify(c2 && c2.code));
+    check(s1 === "F2", "ks15g " + name + " restores the default: " + s1);
   }
 
   // ks16: Finding 8 control labels reflect rebound chords
   // Rebind Maintenance to Ctrl+Shift+K
-  uiBox.StudioKeys.scTake("maintenance", 1, { code: "KeyK", key: "k", ctrl: 1, alt: 0, shift: 1, meta: 0 });
+  uiBox.StudioKeys.scTake("maintenance", { code: "KeyK", key: "k", ctrl: 1, alt: 0, shift: 1, meta: 0 });
   uiPage.screenOpen("settings");
   uiPage.paintMain();
   const mainHtmlNow = (uiDoc.querySelector("#main") || {})._html || "";
@@ -435,7 +424,7 @@ async function run() {
     "ks16d Settings footer has no new key chip beside Maintenance at default shortcut, rail does not overflow");
 
   // Rebind Find to Ctrl+F
-  uiBox.StudioKeys.scTake("find", 1, { code: "KeyF", key: "f", ctrl: 1, alt: 0, shift: 0, meta: 0 });
+  uiBox.StudioKeys.scTake("find", { code: "KeyF", key: "f", ctrl: 1, alt: 0, shift: 0, meta: 0 });
   uiPage.S.open = { dir: "cat1", project: { id: "p1", rev: 1 } };
   uiPage.S.screen = "project";
   uiPage.S.section = "cards";
@@ -444,7 +433,7 @@ async function run() {
   check(chromeHtml.indexOf("Ctrl+F") >= 0, "ks16c Find button title reflects rebound chord Ctrl+F");
 
   // Rebind Undo to Ctrl+U
-  uiBox.StudioKeys.scTake("undo", 1, { code: "KeyU", key: "u", ctrl: 1, alt: 0, shift: 0, meta: 0 });
+  uiBox.StudioKeys.scTake("undo", { code: "KeyU", key: "u", ctrl: 1, alt: 0, shift: 0, meta: 0 });
   uiPage.S.screen = "projects";
   uiPage.S.clearedMemory = true;
   uiPage.paintUndo();
@@ -453,13 +442,13 @@ async function run() {
   uiPage.S.clearedMemory = false;
 
   // Rebind Rename to F3
-  uiBox.StudioKeys.scTake("rename", 1, { code: "F3", key: "F3", ctrl: 0, alt: 0, shift: 0, meta: 0 });
+  uiBox.StudioKeys.scTake("rename", { code: "F3", key: "F3", ctrl: 0, alt: 0, shift: 0, meta: 0 });
   const ctxItems = uiPage.CTX_KINDS.project(fakeElem);
   const renameAct = ctxItems && ctxItems.acts && ctxItems.acts.find(a => a.said === "Rename");
   check(renameAct && renameAct.key === "F3", "ks16e Project context menu reflects rebound Rename chord F3");
 
   // Rebind Places to Ctrl+Down
-  uiBox.StudioKeys.scTake("places", 1, { code: "ArrowDown", key: "ArrowDown", ctrl: 1, alt: 0, shift: 0, meta: 0 });
+  uiBox.StudioKeys.scTake("places", { code: "ArrowDown", key: "ArrowDown", ctrl: 1, alt: 0, shift: 0, meta: 0 });
   uiPage.paint();
   /* Moved: the band's places button left with the canvas, and its key is on the Overview tab's title. Was: "Places tooltip
      reflects rebound Places chord Ctrl+Down", read on #btnPlaces. */

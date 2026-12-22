@@ -59,7 +59,7 @@ let doorButtonsWere = false;
       lede: () => T("Every shortcut, and how to change it."), rows: () => sxKeysRows(),
       note: () => T("A shortcut can be an F key or a combination with Ctrl or Alt. Keys used for typing cannot be shortcuts."),
       noteHtml: () => '<span>' + esc(T("A shortcut can be an F key or a combination with Ctrl or Alt. Keys used for typing cannot be shortcuts.")) + '</span>'
-        + sxBtn("reset-shortcuts", T("Reset shortcuts")) },
+        + sxBtn("reset-shortcuts", T("Reset shortcuts")) + sxRefusal("shortcuts-reset") },
     { id: "notifications", glyph: "request", name: () => T("Notifications"),
       lede: () => T("What the app tells you, also while its window is closed."),
       rows: () => [sxNotesRow(), sxNotifyProposalsRow(), sxNotifyRequestsRow()],
@@ -105,8 +105,41 @@ let doorButtonsWere = false;
   /** The sections that hold a row, in their order. */
   const sxListed = () => SX_SECTIONS.filter((x) => x.rows().length > 0);
 
+  /* A REFUSED SAVE IS SAID AT ITS OWN CONTROL, which shows the stored value again (`back` puts it back): S.sx.said names the row. */
+  const sxRefusal = (k) => S.sx.said && S.sx.said.row === k
+    ? '<div class="sx-line alert" data-refused role="alert">' + esc(T("Not saved.") + " " + saidText(S.sx.said.said)) + "</div>" : "";
+  /** Whether the save `r` answers was taken. */
+  function sxSaved(row, r, back) {
+    const no = !!(r && r.error);
+    if (no && back) back();
+    if (no) S.sx.said = { row, said: errOf(r) };
+    else if (S.sx.said && S.sx.said.row === row) S.sx.said = null;
+    return !no;
+  }
+  /* ONLY THE NEWEST PRESS OF A SETTING MOVES ITS CONTROL. An older answer only notes what the shell now holds, which is what a
+     refused newer one goes back to. */
+  const sxPresses = {};
+  /** Keeps `now` under `key`: the shell's answer, what it holds now, and whether no later press has overtaken this one. */
+  async function sxKept(key, now, was, keep) {
+    const p = sxPresses[key] || (sxPresses[key] = { n: 0, open: 0 });
+    if (!p.open++) p.held = was;
+    const n = ++p.n, r = await keep(now);
+    p.open--;
+    if (!(r && r.error)) p.held = now;
+    return { r, held: p.held, newest: n === p.n };
+  }
+  /** One choice: shown at once, then kept by the shell; refused, the control goes back and says so. */
+  async function sxChoose(row, put, now, was, keep) {
+    put(now);
+    paint();
+    if (!keep) return;
+    const shown = S.sx.said;
+    const k = await sxKept(row, now, was, keep);
+    if (k.newest && (!sxSaved(row, k.r, () => put(k.held)) || S.sx.said !== shown)) paint();
+  }
   /** One row: its glyph, its name and line on the left, its control on the right, and anything under both. */
   function sxRow(k, glyph, title, hint, ctl, sub) {
+    sub = (sub || "") + sxRefusal(k);
     return '<div class="sx-row" data-row="' + esc(k) + '">' + I(glyph) + '<div class="t">'
       + (title ? "<b>" + esc(title) + "</b>" : "") + (hint ? "<small>" + esc(hint) + "</small>" : "") + "</div>"
       + '<div class="c">' + (ctl || "") + "</div>" + (sub ? '<div class="sx-sub">' + sub + "</div>" : "") + "</div>";
@@ -395,35 +428,28 @@ let doorButtonsWere = false;
   /* The Keyboard shortcuts section rows, populated from the StudioKeys registry (board 965, S4, S4b). */
   function sxKeysRows() {
     if (typeof StudioKeys === "undefined" || !StudioKeys.SHORTCUTS) return [];
-    const cap = StudioKeys.captureState ? StudioKeys.captureState() : { id: null, slot: 1 };
+    const cap = StudioKeys.captureState ? StudioKeys.captureState() : { id: null };
     /* Administration's key is listed only for one who may open Administration. */
     return StudioKeys.SHORTCUTS.filter((d) => d.id !== "administration" || (typeof core.adminOn === "function" && core.adminOn())).map((d) => {
-      const isListening1 = cap.id === d.id && cap.slot === 1;
-      const isListening2 = cap.id === d.id && cap.slot === 2;
-      const c1 = StudioKeys.scChord ? StudioKeys.scChord(d.id) : d.def;
-      const c2 = StudioKeys.scChord2 ? StudioKeys.scChord2(d.id) : (d.def2 || null);
-      const empty1 = !c1 || (!c1.code && !c1.key);
-      const empty2 = !c2 || (!c2.code && !c2.key);
-      const text1 = isListening1 ? T("Press keys…") : (empty1 ? T("none") : chordSaid(StudioKeys.formatChord(c1, d)));
-      const text2 = isListening2 ? T("Press keys…") : (empty2 ? T("none") : chordSaid(StudioKeys.formatChord(c2, d)));
-
-      const title1 = T("Click, then press the new combination");
-      const title2 = T("An alternative: click, then press the key combo");
-
-      const b1 = '<button type="button" class="btn sm mono sc-bind' + (isListening1 ? " listening" : "") + (empty1 ? " sc-empty" : "") + '" data-act="sc-bind" data-bind="' + esc(d.id) + '" data-slot="1" title="' + esc(title1) + '">' + esc(text1) + '</button>';
-      const b2 = '<button type="button" class="btn sm mono sc-bind sc-alt' + (isListening2 ? " listening" : "") + (empty2 ? " sc-empty" : "") + '" data-act="sc-bind" data-bind="' + esc(d.id) + '" data-slot="2" title="' + esc(title2) + '">' + esc(text2) + '</button>';
-
-      const ctl = '<div class="sc-binds">' + b1 + b2 + '</div>';
+      const listening = cap.id === d.id;
+      const c = StudioKeys.scChord ? StudioKeys.scChord(d.id) : d.def;
+      const empty = !c || (!c.code && !c.key);
+      const text = listening ? T("Press keys…") : (empty ? T("none") : chordSaid(StudioKeys.formatChord(c, d)));
+      const ctl = '<div class="sc-binds"><button type="button" class="btn sm mono sc-bind' + (listening ? " listening" : "") + (empty ? " sc-empty" : "")
+        + '" data-act="sc-bind" data-bind="' + esc(d.id) + '" title="' + esc(T("Click, then press the new combination")) + '">' + esc(text) + "</button></div>";
       return sxRow(d.id, d.glyph || "keyboard", T(d.label), d.hint ? T(d.hint) : "", ctl);
     });
   }
 
-  function saveShortcuts() {
-    if (typeof StudioKeys === "undefined" || !StudioKeys.getStoredOverrides) return;
-    const out = StudioKeys.getStoredOverrides();
-    if (API && API.shortcuts) {
-      API.shortcuts(out);
-    }
+  /** The chords as they stand, kept; refused, `was` comes back and the row `row` says so. Answers whether they were taken. */
+  async function saveShortcuts(row, was) {
+    if (typeof StudioKeys === "undefined" || !StudioKeys.getStoredOverrides || !API || !API.shortcuts) return true;
+    const shown = S.sx.said;
+    const k = await sxKept("shortcuts", StudioKeys.getStoredOverrides(), was, API.shortcuts);
+    if (!k.newest) return true;
+    const taken = sxSaved(row, k.r, () => StudioKeys.loadShortcuts(k.held));
+    if (!taken || S.sx.said !== shown) sxPagePaint();
+    return taken;
   }
 
   /** A row's words as the search reads them: what it says, its buttons included, folded for accent-free search. */
@@ -491,12 +517,22 @@ let doorButtonsWere = false;
       + (maintText ? '<span class="sx-chord">' + esc(maintText) + '</span>' : '') + '</a></div>'
       + '</nav><div class="sx-page" id="sxPage">' + sxPageHtml() + "</div></div>";
   }
+  /* A Polish line never ends on a word of one letter. */
+  function sxTie(root) {
+    if (S.uiLang !== "pl" || !root || !document.createTreeWalker) return;
+    const w = document.createTreeWalker(root, 4);
+    for (let n = w.nextNode(); n; n = w.nextNode()) {
+      const t = n.nodeValue.replace(/(^|[\s(\u00a0])([aiouwzAIOUWZ]) /g, "$1$2\u00a0");
+      if (t !== n.nodeValue) n.nodeValue = t;
+    }
+  }
   /** The page beside the list alone, for the search's typing. */
   function sxPagePaint() {
     onScreen("settings");
     const page = $("#sxPage");
     if (!page) return paintMain();
     page.innerHTML = newerOut(sxPageHtml());
+    sxTie(page);
     acctListsWire();
     const searching = !!String(S.sx.q || "").trim();
     const allLink = document.querySelector('.sx-nav a[data-act="sx-all"]');
@@ -508,7 +544,7 @@ let doorButtonsWere = false;
   /** The screen tab in front, painted into the work area. While saved data a newer Studio wrote stand, its acts that make or
    *  replace an identity are taken out and said, as on every screen and cover (newerOut, updates 2). */
   function paintScreenTab() {
-    if (S.screen === "settings") { $("#main").innerHTML = newerOut(settingsPageHtml()); acctListsWire(); }
+    if (S.screen === "settings") { $("#main").innerHTML = newerOut(settingsPageHtml()); sxTie($("#sxPage")); acctListsWire(); }
     else if (S.screen === "maintenance") paintMaintenanceTab();
     else if (S.screen === "new") paintNewPage();
   }
@@ -539,6 +575,7 @@ let doorButtonsWere = false;
     main.innerHTML = newerOut(maintenancePageHtml(S.mt));
     mtPainted = key;
     const now = main.querySelector("#mtPage");
+    sxTie(now);
     if (now && top) now.scrollTop = top; /* plant:mt-keep-scroll */
     if (!S.mt && !S.mtLoading) loadMaintenance();
   }
@@ -640,7 +677,8 @@ let doorButtonsWere = false;
   function maintenanceModel(data) {
     const d = data || {}, h = d.health || {}, unav = T("unavailable");
     const said = (v) => (v === "not recorded" ? T("not recorded") : v);
-    const row = (k, v) => '<div class="mt-row"><span class="k">' + esc(k) + '</span><span class="v">' + esc(v == null || v === "" ? unav : String(v)) + "</span></div>";
+    const row = (k, v, isPath) => '<div class="mt-row' + (isPath ? " mt-path" : "") + '"><span class="k">' + esc(k) + '</span><span class="v">'
+      + esc(v == null || v === "" ? unav : String(v)) + "</span></div>";
     const out = !!h.relay && (h.relay.indexOf("out of reach") >= 0 || h.relay === "out-of-reach");
     const up = !out && !!h.relay && (h.relay.indexOf("reachable") >= 0 || h.relay === "reachable");
     const lib = catalogsHealth(d);
@@ -664,11 +702,11 @@ let doorButtonsWere = false;
         { name: T("Display"), rows: [row(T("window"), win), row(T("notifications"), notif)] },
       ],
       catalogs: [
-        { name: T("Catalogs"), rows: [row(T("open catalogs"), d.openCatalogs), row(T("catalogs folder"), d.libraryFolder), reread] },
+        { name: T("Catalogs"), rows: [row(T("open catalogs"), d.openCatalogs), row(T("catalogs folder"), d.libraryFolder, true), reread] },
         { name: T("Teams"), rows: [row(T("teams"), d.teamsCount), row(T("team members"), d.teammatesCount)] },
       ],
       storage: [
-        { name: T("Storage"), rows: [row(T("data folder"), d.dataFolder), row(T("local memory used"), d.localMemory)] },
+        { name: T("Storage"), rows: [row(T("data folder"), d.dataFolder, true), row(T("local memory used"), d.localMemory)] },
         { name: T("Starts"), rows: [row(T("Last start"), said(d.lastStart)), row(T("Last crash"), said(d.lastCrash))] },
       ],
     };
@@ -2045,10 +2083,17 @@ let doorButtonsWere = false;
        not this control's. So the control shows the CHOICE and the screens show what the table
        can honour. */
     "set-lang": async (el) => {
-      S.uiLang = el.getAttribute("data-v") === "pl" ? "pl" : "en";
-      window.STUDIO_T.set(S.uiLang);
-      for (const t of S.tabs || []) if (t && t.place) t.place.face = null;
-      if (API) await API.uiLang(S.uiLang);
+      const speak = (l) => {
+        S.uiLang = l;
+        window.STUDIO_T.set(l);
+        for (const t of S.tabs || []) if (t && t.place) t.place.face = null;
+      };
+      const was = S.uiLang;
+      speak(el.getAttribute("data-v") === "pl" ? "pl" : "en");
+      if (API) {
+        const k = await sxKept("lang", S.uiLang, was, API.uiLang);
+        if (k.newest) sxSaved("lang", k.r, () => speak(k.held));
+      }
       paint();
     },
     "follow-leave-ask": () => {
@@ -2081,7 +2126,7 @@ let doorButtonsWere = false;
     },
     /* the all-sections page of Settings */
     "sx-all": () => {
-      S.sx.sec = "all"; S.sx.q = ""; S.err = null;
+      S.sx.sec = "all"; S.sx.q = ""; S.sx.said = null; S.err = null;
       paint();
     },
     /* a section of the Settings tab; a search typed is let go, since the section asked for is the answer wanted */
@@ -2089,7 +2134,7 @@ let doorButtonsWere = false;
       const v = el.getAttribute("data-v");
       if (v === "all") { ACTS["sx-all"](); return; }
       if (!SX_SECTIONS.some((x) => x.id === v)) return;
-      S.sx.sec = v; S.sx.q = ""; S.err = null;
+      S.sx.sec = v; S.sx.q = ""; S.sx.said = null; S.err = null;
       paint();
     },
     /* Sign-in (board 980), from the door or from Account: the provider's name to the shell, which answers once the browser has come
@@ -2265,13 +2310,8 @@ let doorButtonsWere = false;
     /* THE MAKER'S LINK: the shell opens its one address in the browser; the page hands none over. */
     maker: () => { if (API && API.maker) API.maker(); },
     "buy-open": () => { if (API && API.buyOpen) API.buyOpen(); }, /* plant:buy-open-name */
-    "set-theme": (el) => {
-      S.theme = el.getAttribute("data-v");
-      applyTheme(S.theme);
-      if (API) API.theme(S.theme);
-      paint();
-    },
-    "set-size": async (el) => { await sizeAsk(+el.value, true); }, /* plant:size-seg */
+    "set-theme": (el) => sxChoose("theme", (v) => { S.theme = v; applyTheme(v); }, el.getAttribute("data-v"), S.theme, API && API.theme),
+    "set-size": async (el) => { const shown = S.sx.said; if (!sxSaved("size", await sizeAsk(+el.value, true)) || S.sx.said !== shown) sxPagePaint(); }, /* plant:size-seg */
     "set-animations": async (el) => {
       const v = el.getAttribute("data-v") === "yes";
       if (!S.prefs) S.prefs = Object.assign({}, PREF_DEFAULTS);
@@ -2279,14 +2319,8 @@ let doorButtonsWere = false;
       S.prefs.animations = v;
       applyAnimations(v);
       if (API && API.prefs) {
-        const r = await API.prefs({ animations: v });
-        if (r && r.error) {
-          S.prefs.animations = was;
-          applyAnimations(was);
-          S.err = errOf(r);
-        } else {
-          S.err = null;
-        }
+        const k = await sxKept("animations", v, was, (to) => API.prefs({ animations: to }));
+        if (k.newest) sxSaved("animations", k.r, () => { S.prefs.animations = k.held; applyAnimations(k.held); });
       }
       sxPagePaint();
     },
@@ -2297,72 +2331,37 @@ let doorButtonsWere = false;
       S.prefs.density = v;
       applyDensity(v);
       if (API && API.prefs) {
-        const r = await API.prefs({ density: v });
-        if (r && r.error) {
-          S.prefs.density = was;
-          applyDensity(was);
-          S.err = errOf(r);
-        } else {
-          S.err = null;
-        }
+        const k = await sxKept("density", v, was, (to) => API.prefs({ density: to }));
+        if (k.newest) sxSaved("density", k.r, () => { S.prefs.density = k.held; applyDensity(k.held); });
       }
       sxPagePaint();
     },
     "set-start-win": (el) => {
-      const on = el.getAttribute("data-v") === "yes";
       if (!S.host) S.host = {};
       if (!S.host.loginItem) S.host.loginItem = {};
-      S.host.loginItem.openAtLogin = on;
-      if (API && API.setLoginItem) API.setLoginItem(on);
-      paint();
+      const item = S.host.loginItem;
+      return sxChoose("startwin", (v) => { item.openAtLogin = v; }, el.getAttribute("data-v") === "yes", item.openAtLogin, API && API.setLoginItem);
     },
-    "set-close-policy": (el) => {
-      const quit = el.getAttribute("data-v") === "quit";
-      S.quitOnClose = quit;
-      if (API && API.setClosePolicy) API.setClosePolicy(quit);
-      paint();
-    },
-    "set-notifications": (el) => {
-      const on = el.getAttribute("data-v") === "yes";
-      S.trayNotes = on;
-      if (API && API.setNotifications) API.setNotifications(on);
-      paint();
-    },
-    "set-tray-bubble": (el) => {
-      const on = el.getAttribute("data-v") === "yes";
-      S.trayBubble = on;
-      if (API && API.setTrayBubble) API.setTrayBubble(on);
-      paint();
-    },
-    "set-notify-proposals": (el) => {
-      const on = el.getAttribute("data-v") === "yes";
-      S.notifyProposals = on;
-      if (API && API.setNotifyProposals) API.setNotifyProposals(on);
-      paint();
-    },
-    "set-notify-requests": (el) => {
-      const on = el.getAttribute("data-v") === "yes";
-      S.notifyRequests = on;
-      if (API && API.setNotifyRequests) API.setNotifyRequests(on);
-      paint();
-    },
+    "set-close-policy": (el) => sxChoose("closehow", (v) => { S.quitOnClose = v; }, el.getAttribute("data-v") === "quit", S.quitOnClose, API && API.setClosePolicy),
+    "set-notifications": (el) => sxChoose("notes", (v) => { S.trayNotes = v; }, el.getAttribute("data-v") === "yes", S.trayNotes, API && API.setNotifications),
+    "set-tray-bubble": (el) => sxChoose("firstclose", (v) => { S.trayBubble = v; }, el.getAttribute("data-v") === "yes", S.trayBubble, API && API.setTrayBubble),
+    "set-notify-proposals": (el) => sxChoose("notifyproposals", (v) => { S.notifyProposals = v; }, el.getAttribute("data-v") === "yes", S.notifyProposals, API && API.setNotifyProposals),
+    "set-notify-requests": (el) => sxChoose("notifyrequests", (v) => { S.notifyRequests = v; }, el.getAttribute("data-v") === "yes", S.notifyRequests, API && API.setNotifyRequests),
     "sc-bind": (el) => {
       const id = el.getAttribute("data-bind");
-      const slot = +(el.getAttribute("data-slot") || 1);
       if (typeof StudioKeys !== "undefined" && StudioKeys.startCapture) {
-        StudioKeys.startCapture(id, slot);
+        StudioKeys.startCapture(id);
         sxPagePaint();
-        sayOnly(slot === 2
-          ? T("Press the alternative (Esc to cancel, Ctrl+Backspace to clear)")
-          : T("Press the new shortcut (Esc to cancel, Ctrl+Backspace for the default)"));
+        sayOnly(T("Press the new shortcut (Esc to cancel, Ctrl+Backspace for the default)"));
       }
     },
     "reset-shortcuts": async () => {
       if (typeof StudioKeys !== "undefined" && StudioKeys.resetShortcuts) {
+        const was = StudioKeys.getStoredOverrides();
         StudioKeys.resetShortcuts();
-        saveShortcuts();
+        const kept = saveShortcuts("shortcuts-reset", was);
         sxPagePaint();
-        sayOnly(T("Shortcuts reset"));
+        if (await kept) sayOnly(T("Shortcuts reset"));
       }
     },
   };
@@ -2374,6 +2373,6 @@ let doorButtonsWere = false;
     loadMaintenance, makerHtml, newComputerHtml, leftBubbleHtml, leftOffer, ownerOn, paintScreenTab, proxyAskWords, relayLapseAsk,
     copiedOn, leadSeatsLoad, relayLapseSeen, unsentTold, saveShortcuts, settingsPageHtml, signDay, signInBeside, signInButtons, signInCopyBtn, signInFact,
     signInFootHtml, signInLinkHtml, signInLinkTook, signInLoad, signOutAsk, signedIn, signedOut, studioDoorState, switchAsking,
-    sxAiRows, sxKeysRows, sxListed, sxPageHtml, sxPagePaint
+    sxAiRows, sxSaved, sxKeysRows, sxListed, sxPageHtml, sxPagePaint
   };
 };

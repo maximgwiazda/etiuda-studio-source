@@ -33,6 +33,7 @@
  * Translating the second kind would dress a defect as a choice the person made.
  */
 "use strict";
+import { closeSync, openSync } from "node:fs";
 
 /** A count and the two English forms of its noun, for a slot in a frame. */
 export function counted(n, one, many) {
@@ -110,6 +111,21 @@ export function diskRefusal(e) {
   r.disk = true;
   r.code = e.code;
   return r;
+}
+
+/* WHY A SETTING WAS NOT KEPT, as the cause alone, since the page says that it was not saved. A rename Windows refuses means a file
+   another program holds where the file still opens for writing, and a right that is missing where it does not. */
+const opensForWriting = (at) => {
+  try { closeSync(openSync(at, "r+")); return true; }
+  catch (e) { return !!e && e.code === "EBUSY"; }
+};
+export function settingFault(e) {
+  const code = e && e.code;
+  if (FULL.indexOf(code) >= 0) return refuse("The disk is full.");
+  if (code === "EBUSY") return refuse("The settings file is in use by another program.");
+  if (HELD.indexOf(code) < 0) return refuse("The settings file could not be written.");
+  if (e.syscall === "rename" && e.path && opensForWriting(e.path)) return refuse("The settings file is in use by another program."); /* plant:sf-held */
+  return refuse("There is no permission to write the file.");
 }
 
 /** A NOTE AT THE HEAD OF A SCREEN, WHICH IS NOT A REFUSAL AND IS SAID THE SAME WAY. The review

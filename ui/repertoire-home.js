@@ -328,6 +328,12 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
      always titled it, and its catalogs' ports say "to its team". */
   const ovTeamName = (t) => teamName(t);
   const ovNamed = (t) => !!teamOwnName(t);
+  /* An open card's words beside its port: every team it reaches, two named and a count from four, the whole list the tooltip. */
+  function ovTo(p, team) {
+    if (!ovNamed(team)) return "<span>" + esc(T("to its team")) + "</span>";
+    const names = reachNames(p), short = reachShort(names).replace(/ (\+\d)/, "\u00a0$1");
+    return '<span title="' + esc(names.join(", ")) + '">' + esc(names.length > 1 ? T("to {TEAMS}", { TEAMS: short }) : T("to {TEAM}", { TEAM: short })) + "</span>";
+  }
   /** A catalog taken as a base from the followed team: `f` that team where it is still followed, `orig` the edition of it received. */
   function ovCopyOf(p) {
     const b = p && p.base;
@@ -380,7 +386,7 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
     const say = T("Catalog {NAME}. {CHIPS}. Enter opens it.", { NAME: p.name, CHIPS: chips.map((c) => c.words).join(". ") });
     if (open) {
       faces.push(p);
-      const portHtml = team ? '<span class="cp"><span>' + esc(ovNamed(team) ? T("to {TEAM}", { TEAM: reachShort(reachNames(p)) }) : T("to its team")) + "</span>" + port + "</span>"
+      const portHtml = team ? '<span class="cp">' + ovTo(p, team) + port + "</span>"
         : noTeam ? ovChipHtml(noTeam) : "";
       return '<div class="cv open' + (cur ? " cur" : "") + '" data-cv="cat" data-catalog data-proj="' + dir + '" data-dir="' + dir + '"'
         + (team ? ' data-team-id="' + esc(team.id) + '"' : "") + ' tabindex="0" role="group" aria-label="' + esc(say) + '">'
@@ -497,7 +503,9 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
       + (standing ? '<p class="zstand">' + esc(T("What this team sends reaches this Studio only, never your desks.")) + "</p>" : "") + "</div>";
   }
 
-  function paintOverview(keepFocus) {
+  /* A Polish one-letter word never ends a line, so both pages' frames are bound as they are drawn. */
+  const paintOverview = (keepFocus) => window.STUDIO_T.bound(() => drawOverview(keepFocus));
+  function drawOverview(keepFocus) {
     if (!ovVisitOpen) ovRevGen++; /* the first paint of a visit: every count read before stands as not read until it is read again */
     ovVisitOpen = true;
     const q = searchFold(S.q);
@@ -773,7 +781,8 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
     else if (e.key === "ArrowRight" && c.getAttribute("data-cv") === "cat" && c.getAttribute("data-team-id"))
       to = pad.querySelector('.tcol [data-cv="team"][data-team-id="' + CSS.escape(c.getAttribute("data-team-id")) + '"]');
     else if (e.key === "ArrowLeft" && c.getAttribute("data-cv") === "team")
-      to = pad.querySelector('.ccol [data-cv="cat"][data-team-id="' + CSS.escape(c.getAttribute("data-team-id")) + '"]');
+      /* the first catalog this team lists that has a card: a catalog on two teams carries only the first team's mark */
+      to = Array.from(c.querySelectorAll(".port.in[data-port-in]"), (x) => pad.querySelector('.ccol [data-cv="cat"][data-dir="' + CSS.escape(x.getAttribute("data-port-in")) + '"]')).find((x) => x);
     else return false;
     e.preventDefault();
     if (to) to.focus();
@@ -806,7 +815,8 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
      the row's menu or by F2 (nameStart), never by a cover. Enter keeps the new name and Escape leaves the old one.
      The name still carries `data-proj`. A project that will not read says so in its own row, with none of a fresh
      draft's words, and it cannot be renamed, because a rename writes the file that is damaged. */
-  function paintLibrary() {
+  const paintLibrary = () => window.STUDIO_T.bound(drawLibrary);
+  function drawLibrary() {
     if (S.pfilter !== "all" && S.pfilter !== "changes" && S.pfilter !== "published" && S.pfilter !== "desks") S.pfilter = "all";
     const q = searchFold(S.q);
     const kept = listedProjects();
@@ -817,7 +827,7 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
       : S.pfilter === "published" ? isPublished(p)
       : S.pfilter === "desks" ? isReadByTeam(p) : true));
     const none = emptyBlockHtml();
-    const pill = (key, name, num, on) => "<a" + saidOn("filter", on) + ' data-act="section" data-v="' + esc(key)
+    const pill = (key, name, num, on) => "<a" + saidOn("filter", on, "fchip") + ' data-act="section" data-v="' + esc(key)
       + '" tabindex="0">' + esc(name) + '<span class="num">' + esc(num) + "</span></a>";
     /* While words stand each filter counts the catalogs it would show under them, never the totals. */
     const counted = q ? kept.filter(match) : kept;
@@ -868,12 +878,11 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
       + "</th><th>" + esc(T("Findings")) + '</th><th class="col-reach">' + esc(T("Reaches"))
       + '</th><th class="col-edited">' + esc(T("Last edited")) + '</th><th class="col-pub">'
       + esc(T("Published")) + '</th><th class="lib-acts"></th></tr>';
-    $("#main").innerHTML = '<div class="pad projects"><h1>' + esc(T("Catalogs")) + "</h1>"
+    $("#main").innerHTML = '<div class="pad projects cats"><div class="rc-head cats-head"><h1>' + esc(T("Catalogs")) + "</h1>" + filters + "</div>"
       + '<p class="lede">' + esc(T("Every catalog this Studio holds.")) + " "
       + esc(T("A catalog is one folder on disk: its draft, its published revisions and its details.")) + "</p>"
-      + filters
       + (kept.length ? "" : none)
-      + (kept.length ? '<div class="pane lib-pane"><table>' + head + rows + "</table></div>" : "")
+      + (kept.length ? '<div class="pane lib-pane"><table class="reg"><thead>' + head + "</thead><tbody>" + rows + "</tbody></table></div>" : "")
       /* With words in the bar and no catalog found, the one line of the designer's sheet. */
       + (q && kept.length && !list.length ? '<p class="sx-none" data-lib-none>' + esc(T("No catalog matches this search.")) + "</p>" : "")
       + fileToastHtml()

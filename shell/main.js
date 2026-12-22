@@ -261,12 +261,22 @@ function storeAt() { return path.join(app.getPath("userData"), "studio.json"); }
 function readStore() {
   return Saved.readSaved(storeAt()).doc;
 }
+let storeFault = null; /* why the last write of studio.json was refused */
 function writeStore(next) {
+  storeFault = null;
   try {
     fs.mkdirSync(path.dirname(storeAt()), { recursive: true });
     return Saved.writeSaved(storeAt(), next, writeWhole, app.getVersion() || Saved.studioVersion());
-  } catch { return false; }
+  } catch (e) { storeFault = e; return false; }
 }
+/* A CHOICE THE STORE WOULD NOT TAKE IS REFUSED IN WORDS, so the page puts its control back: a newer Studio's saved data in their own
+   sentence, else the cause the write gave (src/refusal.mjs, settingFault). */
+async function notKept() {
+  const fault = storeFault;
+  await newerHold();
+  throw (await refusal()).settingFault(fault);
+}
+async function keepStore(s) { if (writeStore(s) === false) await notKept(); }
 /** The saved data a newer Studio wrote, studio.json first and then teams.json, as the page says it; null where neither is. */
 async function savedNewerNow() {
   let newer = Saved.readSaved(storeAt()).newer;
@@ -1966,15 +1976,19 @@ function loginItemTo(on) {
 answer("studio:login-item-set", async (e, on) => {
   if (process.platform !== "win32" && process.platform !== "linux") return { ok: false };
   try { loginItemTo(!!on); return { ok: true }; }
-  catch (err) { return { error: String(err && err.message || err) }; }
+  catch {
+    /* the choice is the system's own record, so no sentence about the settings file fits */
+    const R = await refusal();
+    return bad(process.platform === "linux" ? R.refuse("The system did not accept the change.") : R.refuse("Windows did not accept the change."));
+  }
 });
 answer("studio:login-item-state", async () => {
   return loginItemStateNow();
 });
-answer("studio:close-policy-set", async (e, quit) => {
-  storeQuitOnClose(!!quit);
+answer("studio:close-policy-set", async (e, quit) => guard(async () => {
+  if (!storeQuitOnClose(!!quit)) await notKept();
   return { ok: true, quitOnClose: readQuitOnClose() };
-});
+}));
 answer("studio:close-policy-state", async () => {
   return { quitOnClose: readQuitOnClose() };
 });
@@ -1989,27 +2003,27 @@ function notificationStateNow() {
   };
 }
 
-answer("studio:notifications-set", async (e, on) => {
-  setTrayNotes(on);
+answer("studio:notifications-set", async (e, on) => guard(async () => {
+  if (!setTrayNotes(on)) await notKept();
   checkWaitingSafe();
   return { ok: true, trayNotes: !!on };
-});
-answer("studio:tray-bubble-set", async (e, on) => {
-  setTrayBubble(on);
+}));
+answer("studio:tray-bubble-set", async (e, on) => guard(async () => {
+  if (!setTrayBubble(on)) await notKept();
   return { ok: true, trayBubble: !!on };
-});
-answer("studio:notify-proposals-set", async (e, on) => {
+}));
+answer("studio:notify-proposals-set", async (e, on) => guard(async () => {
   const s = readStore() || {};
   s.notifyProposals = !!on;
-  writeStore(s);
+  await keepStore(s);
   return { ok: true, notifyProposals: !!on };
-});
-answer("studio:notify-requests-set", async (e, on) => {
+}));
+answer("studio:notify-requests-set", async (e, on) => guard(async () => {
   const s = readStore() || {};
   s.notifyRequests = !!on;
-  writeStore(s);
+  await keepStore(s);
   return { ok: true, notifyRequests: !!on };
-});
+}));
 answer("studio:notifications-state", async () => {
   return notificationStateNow();
 });
@@ -2069,7 +2083,7 @@ function sizeApplyAll(from) {
 function sizePx(n) { return Math.round(n * sizeNow() / 100); }
 function sizeSet(pct, from) {
   const to = sizeSnap(pct);
-  if (to !== sizeNow()) { const s = readStore(); s.size = to; writeStore(s); } /* plant:size-keep */
+  if (to !== sizeNow()) { const s = readStore(); s.size = to; if (writeStore(s) === false) return null; } /* plant:size-keep */
   sizeApplyAll(from);
   return to;
 }
@@ -2078,23 +2092,26 @@ hear("studio:zoom", (e, how) => {
   if (typeof how === "string" && Object.prototype.hasOwnProperty.call(SIZE_HOW, how)) sizeSet(sizeMove(sizeNow(), SIZE_HOW[how]), e.sender); /* plant:size-key */
 });
 /* The size as the page asks it: "state" or nothing reads it, a step's percent sets it, in, out and reset move it. */
-answer("studio:size", async (e, how) => {
-  if (typeof how === "number") sizeSet(how, e.sender);
-  else if (typeof how === "string" && Object.prototype.hasOwnProperty.call(SIZE_HOW, how)) sizeSet(sizeMove(sizeNow(), SIZE_HOW[how]), e.sender);
-  return ok({ steps: SIZE_STEPS, percent: sizeNow() });
-});
+answer("studio:size", async (e, how) => guard(async () => {
+  let kept = 0;
+  if (typeof how === "number") kept = sizeSet(how, e.sender);
+  else if (typeof how === "string" && Object.prototype.hasOwnProperty.call(SIZE_HOW, how)) kept = sizeSet(sizeMove(sizeNow(), SIZE_HOW[how]), e.sender);
+  if (kept === null) await notKept();
+  return { steps: SIZE_STEPS, percent: sizeNow() };
+}));
 
-answer("studio:theme", async (e, v) => {
+answer("studio:theme", async (e, v) => guard(async () => {
   const t = applyTheme(v);
-  const s = readStore(); s.theme = t; writeStore(s);
-  return ok({ theme: t });
-});
+  const s = readStore(); s.theme = t;
+  if (writeStore(s) === false) { applyTheme(themeNow()); await notKept(); }
+  return { theme: t };
+}));
 
-answer("studio:ui-lang", async (e, v) => {
+answer("studio:ui-lang", async (e, v) => guard(async () => {
   const l = (v === "en" || v === "pl") ? v : "en";
-  const s = readStore(); s.lang = l; writeStore(s);
-  return ok({ lang: l });
-});
+  const s = readStore(); s.lang = l; await keepStore(s);
+  return { lang: l };
+}));
 
 /* THE TOUR'S THREE VALUES, WRITTEN WHOLE RATHER THAN MERGED HERE. The renderer holds the state
    it is showing and sends all three, so a merge in this process could only disagree with what
@@ -2252,8 +2269,10 @@ function resetStudioUserData(userDataDir) {
       try {
         const raw = fs.readFileSync(path.join(ud, "studio.json"), "utf8");
         storeToRewrite = JSON.parse(raw);
-      } catch {
-        storeToRewrite = {};
+      } catch (e) {
+        /* one the system will not let be read stays, and the reset stays unfinished */
+        if (e && e.code && e.code !== "ENOENT") { failedAny = true; blocked.push(name); }
+        else storeToRewrite = {};
       }
       continue;
     }
@@ -2526,7 +2545,7 @@ async function resetDefaults() {
   RESET_WHITELIST.forEach((k) => { delete next[k]; });
   const recentCleared = new Date().toISOString();
   next.recentCleared = recentCleared;
-  if (writeStore(next) === false) throw (await refusal()).refuse("Studio's settings file could not be written, so nothing was reset.");
+  if (writeStore(next) === false) await notKept();
   /* The tabs closed, so the pointed-at catalogs they held are let go, as closing each tab would. */
   holdTabs(cur.tabs, null);
   lastResetStore = was;
@@ -2581,21 +2600,20 @@ answer("studio:prefs", async (e, patch) => guard(async () => {
     if (typeof patch.animations === "boolean") { s.animations = patch.animations; }
     if (patch.density === "comfortable" || patch.density === "compact") { s.density = patch.density; }
     s.prefs = prefsNow();
-    if (writeStore(s) === false) throw (await refusal()).refuse("Studio's settings file could not be written, so this change was not saved.");
+    await keepStore(s);
   }
   return ok({ prefs: prefsNow() });
 }));
 
 /* KEYBOARD SHORTCUTS (board 965, run S4b). Stored chord overrides in studio.json. */
-/* THE PAGE'S STORED SHORTCUTS, REBUILT FROM THEIR SHAPE ALONE (board 965, S4b): an own key naming a shortcut (its id, and "~2"
-   for its second chord) holding a chord of two short strings and four flags, as ui/keys.js keeps them. Anything else, an array
+/* THE PAGE'S STORED SHORTCUTS, REBUILT FROM THEIR SHAPE ALONE (board 965, S4b): an own key naming a shortcut (its id) holding a chord of two short strings and four flags, as ui/keys.js keeps them. Anything else, an array
    or a value with its own toString among them, is dropped, so nothing the page sends reaches the store as sent (ipc-coerce). */
 function shortcutsFrom(raw) {
   const out = {};
   if (!raw || typeof raw !== "object" || Array.isArray(raw) || Object.getPrototypeOf(raw) !== Object.prototype) return out;
   const str = (v) => (typeof v === "string" && v.length <= 40 ? v : "");
   for (const k of Object.keys(raw)) {
-    if (!/^[A-Za-z][A-Za-z0-9-]{0,40}(~2)?$/.test(k)) continue;
+    if (!/^[A-Za-z][A-Za-z0-9-]{0,40}$/.test(k)) continue;
     const c = raw[k];
     if (!c || typeof c !== "object" || Array.isArray(c) || Object.getPrototypeOf(c) !== Object.prototype) continue;
     out[k] = { code: str(c.code), key: str(c.key), ctrl: c.ctrl ? 1 : 0, alt: c.alt ? 1 : 0, shift: c.shift ? 1 : 0, meta: c.meta ? 1 : 0 };
@@ -2610,7 +2628,7 @@ answer("studio:shortcuts", async (e, raw) => guard(async () => {
   } else {
     delete s.shortcuts;
   }
-  writeStore(s);
+  await keepStore(s);
   return ok({ shortcuts: shortcutsNow() });
 }));
 
@@ -2729,7 +2747,8 @@ answer("studio:pick-root", async (e, title) => guard(async () => {
   const S = await studio();
   const to = S.rootFor(chosen);
   holdCheck(to.root, true); /* a folder another Studio has is not chosen: the old one stays */
-  const s = readStore(); s.root = to.root; writeStore(s);
+  const s = readStore(); s.root = to.root;
+  if (writeStore(s) === false) { holdCheck(projectsRoot()); await notKept(); } /* the old folder stays, and its hold */
   return Object.assign(await thread.call("listProjects", to.root, listOpts()), { open: to.open });
 }));
 
@@ -2917,7 +2936,7 @@ answer("studio:import-send", async (e, file, choices, into, fingerprint, ids, na
 }));
 answer("studio:import-unsend", async (e, dir, file) => guard(async () => {
   const home = projectDir(dir);
-  return thread.call("importUnsend", home, proposalFile(home, file, false));
+  return thread.call("importUnsend", home, await proposalFile(home, file, false));
 }));
 
 answer("studio:save-card", async (e, dir, id, patch) => guard(async () => {
@@ -8983,13 +9002,15 @@ answer("studio:ai-save", async (e, provider, endpoint, model, key, forget) => gu
   const dropped = !drop && !newKey && next.endpoint !== cfg.endpoint && !!aiKeyRead();
   let sealed = null;
   if (newKey) { sealed = C.keySealed(vault, next.endpoint, newKey); if (!sealed) throw R.refuse(noKeyring() ? C.SAID.unsealed : C.SAID.unsealedWindows); }
-  fs.mkdirSync(path.dirname(aiServiceAt()), { recursive: true });
-  writeWhole(aiServiceAt(), JSON.stringify({ format: 1, kind: "etiuda-studio-ai", provider: want.provider, endpoint: want.endpoint, model: want.model }, null, 1) + "\n");
-  if (drop) aiKeyWrite(null);
-  else if (sealed) aiKeyWrite(sealed);
-  /* A key is used only for the address it was given for (src/customer-ai.mjs), so it never follows a changed address: the
-     kept one goes and the lead gives it again (on finding 1 of the 992 review). */
-  else if (next.endpoint !== cfg.endpoint) aiKeyWrite(null);
+  try {
+    fs.mkdirSync(path.dirname(aiServiceAt()), { recursive: true });
+    writeWhole(aiServiceAt(), JSON.stringify({ format: 1, kind: "etiuda-studio-ai", provider: want.provider, endpoint: want.endpoint, model: want.model }, null, 1) + "\n");
+    if (drop) aiKeyWrite(null);
+    else if (sealed) aiKeyWrite(sealed);
+    /* A key is used only for the address it was given for (src/customer-ai.mjs), so it never follows a changed address: the
+       kept one goes and the lead gives it again (on finding 1 of the 992 review). */
+    else if (next.endpoint !== cfg.endpoint) aiKeyWrite(null);
+  } catch (e) { throw e && e.code ? R.settingFault(e) : e; }
   return dropped ? Object.assign(await aiShown(), { keyDropped: true }) : aiShown();
 }));
 /* The connection test: the fixed sentence of src/customer-ai.mjs and nothing of a catalog. Answers {ok, ms}, or the refusal. */
@@ -10478,11 +10499,14 @@ function setQuitOnClose(on) {
 }
 
 function storeQuitOnClose(on) {
+  const was = readQuitOnClose();
   setQuitOnClose(on);
   const s = readStore() || {};
   if (on) s.quitOnClose = true;
   else delete s.quitOnClose;
-  writeStore(s);
+  const kept = writeStore(s) !== false;
+  if (!kept) setQuitOnClose(was);
+  return kept;
 }
 
 function notesOn() {
@@ -10493,8 +10517,9 @@ function notesOn() {
 function setTrayNotes(on) {
   const s = readStore() || {};
   s.trayNotes = !!on;
-  writeStore(s);
+  const kept = writeStore(s) !== false;
   rebuildTrayMenu();
+  return kept;
 }
 
 /* On while any value starts this Studio at sign-in, its own or an earlier build's, so the switch shows what the next sign-in
@@ -10844,7 +10869,7 @@ function bubbleOn() {
 function setTrayBubble(on) {
   const s = readStore() || {};
   s.trayBubble = !!on;
-  writeStore(s);
+  return writeStore(s) !== false;
 }
 function bubbleAct(go) {
   if (go !== "ok" && go !== "off" && go !== "open") return;

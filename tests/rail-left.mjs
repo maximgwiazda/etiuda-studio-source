@@ -27,7 +27,7 @@
  *   rl8 Back to Overview stands once (it stood in the chrome row and again at the page's head)
  *   rl9 what the team receives names its catalog as a link that opens it, by the Library's name where the team's entry carries none
  * SCREENS: the Overview, the Library, Teams, a catalog's cards, its Variables (the list of variables beside the one
- * open), the import's paste step, and Settings. Maintenance has no side panel.
+ * open), the Import page, and Settings. Maintenance has no side panel.
  * With --shots, a PNG per screen at MIN_W and at 1099, light and dark, goes into the folder named (the product
  * designer's pictures); the checks are the same either way.
  *
@@ -118,7 +118,7 @@ const SCREENS = [
     ready: `!!document.querySelector("#main .vr-list") && !!document.querySelector("#main .vr-open")`,
     panel: "#main .vr-list", content: "#main .vr-open", part: true },
   { key: "import", go: `(document.querySelector('#discImport') || document.querySelector('#rail a[data-v="import"]')).click()`,
-    ready: `/Import/.test((document.querySelector("#rail .grp") || {}).textContent || "")`, panel: "#rail", content: "#main" },
+    ready: `!!document.querySelector("#main #imText")`, panel: "#rail", content: "#main" },
 ];
 
 async function boot(browser, catalogs, opened) {

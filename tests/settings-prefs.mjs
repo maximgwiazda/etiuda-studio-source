@@ -45,6 +45,7 @@ function check(cond, line) {
 /* A skip is not a pass, and it is said and counted. Only sp2f uses it, off Windows (tests/off-windows.cjs). */
 function skip(line) { skipped++; process.stdout.write("  SKIP  " + line + "\n"); }
 
+const NOT_SAVED = "The settings file could not be written.";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const wire = (p) => Promise.resolve(p)
   .then(v => JSON.parse(JSON.stringify(Object.assign({ error: null }, v))))
@@ -226,8 +227,8 @@ function pageOver(root, opts = {}) {
       prefsWritten.push(patch);
       if (opts.failPrefs) {
         return {
-          error: "Studio's settings file could not be written, so this change was not saved.",
-          said: { frame: "Studio's settings file could not be written, so this change was not saved.", vars: {} }
+          error: NOT_SAVED,
+          said: { frame: NOT_SAVED, vars: {} }
         };
       }
       Object.assign(prefsStored, patch);
@@ -239,6 +240,13 @@ function pageOver(root, opts = {}) {
       return { error: null, reset: true, theme: "system", lang: "en", prefs: prefsStored };
     },
   };
+
+  if (opts.refuseAll) {
+    const no = async () => ({ error: NOT_SAVED, said: { frame: NOT_SAVED, vars: {} } });
+    for (const name of ["uiLang", "theme", "setLoginItem", "setClosePolicy", "setNotifications", "setTrayBubble", "setNotifyProposals",
+      "setNotifyRequests", "size", "shortcuts", "pickRoot", "aiSave"]) api[name] = no;
+    api.aiSettings = async () => ({ error: null });
+  }
 
   const home = loadPage({ api, uiLang: opts.uiLang || "en" });
   const P = home.page;
@@ -328,13 +336,83 @@ async function main(argv) {
       } finally {
         Saved.writeSaved = origWriteSaved;
       }
-      check(refused && refused.error && refused.said && refused.said.frame === "Studio's settings file could not be written, so this change was not saved.",
+      check(refused && refused.error && refused.said && refused.said.frame === NOT_SAVED,
         "sp1d with writeStore made to fail, studio:prefs refuses: " + JSON.stringify(refused));
 
       const after = await lab3.ask("studio:host");
       check(after && after.prefs && after.prefs.animations === before.prefs.animations
             && after.prefs.density === before.prefs.density,
         "sp1e with writeStore made to fail, stored prefs are unchanged: " + JSON.stringify(after && after.prefs));
+
+      const kept = JSON.stringify(await lab3.ask("studio:host"));
+      const chord = { rename: { code: "F9", key: "F9", ctrl: 0, alt: 0, shift: 0, meta: 0 } };
+      process.env.STUDIO_TEST_ROOT = path.join(SCRATCH, "elsewhere");
+      fs.mkdirSync(process.env.STUDIO_TEST_ROOT, { recursive: true });
+      Saved.writeSaved = () => false;
+      const said = [];
+      try {
+        for (const [ch, v] of [["studio:ui-lang", "pl"], ["studio:theme", "dark"], ["studio:size", 125], ["studio:close-policy-set", true],
+          ["studio:notifications-set", false], ["studio:tray-bubble-set", false], ["studio:notify-proposals-set", false],
+          ["studio:notify-requests-set", false], ["studio:shortcuts", chord], ["studio:pick-root", "t"]]) {
+          const r = await lab3.ask(ch, v);
+          if (!(r && r.said && r.said.frame === NOT_SAVED)) said.push(ch);
+        }
+      } finally {
+        Saved.writeSaved = origWriteSaved;
+        delete process.env.STUDIO_TEST_ROOT;
+      }
+      check(said.length === 0, "sp1f with writeStore made to fail, every setting's channel refuses: " + JSON.stringify(said));
+      const close = await lab3.ask("studio:close-policy-state");
+      check(JSON.stringify(await lab3.ask("studio:host")) === kept && close.quitOnClose === false,
+        "sp1g and nothing Studio says it holds has moved");
+
+      /* the cause the system gave is said, whichever way it came out of the write */
+      const store = path.join(ud, "studio.json");
+      const faulted = async (code, syscall) => {
+        Saved.writeSaved = () => { throw Object.assign(new Error(code), { code, syscall, path: store }); };
+        try { const r = await lab3.ask("studio:ui-lang", "pl"); return r && r.said && r.said.frame; }
+        finally { Saved.writeSaved = origWriteSaved; }
+      };
+      const full = await faulted("ENOSPC", "write");
+      check(full === "The disk is full.", "sp1h a full disk is said as one: " + full);
+      const busy = await faulted("EBUSY", "rename"), heldOpen = await faulted("EPERM", "rename");
+      check(busy === "The settings file is in use by another program." && heldOpen === busy,
+        "sp1i a file another program holds is said as held: " + busy + " | " + heldOpen);
+      const folder = await faulted("EACCES", "open");
+      fs.chmodSync(store, 0o444);
+      let locked;
+      try { locked = await faulted("EPERM", "rename"); } finally { fs.chmodSync(store, 0o644); }
+      check(folder === "There is no permission to write the file." && locked === folder,
+        "sp1j a file or folder Studio may not write is said as no permission: " + folder + " | " + locked);
+
+      /* a file the system will not let be read is never written over with what an empty reading gave */
+      const realRead = fs.readFileSync, was = fs.readFileSync(store, "utf8");
+      const unreadable = async (released) => {
+        fs.readFileSync = (p, ...a) => {
+          if (path.resolve(String(p)) === store) throw Object.assign(new Error("EBUSY"), { code: "EBUSY", syscall: "open", path: store });
+          return realRead(p, ...a);
+        };
+        if (released) Saved.writeSaved = (...a) => { fs.readFileSync = realRead; return origWriteSaved(...a); };
+        try { const r = await lab3.ask("studio:ui-lang", "pl"); return r && r.said && r.said.frame; }
+        finally { fs.readFileSync = realRead; Saved.writeSaved = origWriteSaved; }
+      };
+      const heldOn = await unreadable(false), heldThen = await unreadable(true);
+      check(heldOn === busy && heldThen === busy && fs.readFileSync(store, "utf8") === was,
+        "sp1k a settings file that cannot be read is left as it is: " + heldOn + " | " + heldThen);
+
+      /* Start with Windows is the system's own record, so a refusal there does not speak of the settings file */
+      const sp1lAside = OffWindows.standAside("sp1l", "Studio keeps no start-at-login entry off Windows (the Run key is Windows'), so there is no write for Windows to refuse");
+      if (sp1lAside) skip(sp1lAside);
+      else {
+        const A = labApp, set = A.setLoginItemSettings, packaged = A.isPackaged;
+        A.isPackaged = true;
+        A.setLoginItemSettings = () => { throw Object.assign(new Error("denied"), { code: "EPERM" }); };
+        let r;
+        try { r = await lab3.ask("studio:login-item-set", true); }
+        finally { A.setLoginItemSettings = set; A.isPackaged = packaged; }
+        check(r && r.said && r.said.frame === "Windows did not accept the change.",
+          "sp1l a refused Start with Windows says Windows did not accept it: " + (r && r.said && r.said.frame));
+      }
     } finally {
       lab3.restore();
     }
@@ -472,8 +550,9 @@ async function main(argv) {
     await pageFail.press("settings");
     await pageFail.press("sx-sec", { "data-v": "appearance" });
     await pageFail.press("set-animations", { "data-v": "no" });
-    check(pageFail.P.S.err && (pageFail.P.S.err.frame === "Studio's settings file could not be written, so this change was not saved." || pageFail.P.S.err === "Studio's settings file could not be written, so this change was not saved."),
-      "sp3c page shows refusal where a pref was changed on failed write: " + JSON.stringify(pageFail.P.S.err));
+    const saidRow = pageFail.P.S.sx.said;
+    check(saidRow && saidRow.row === "animations" && saidRow.said && saidRow.said.frame === NOT_SAVED,
+      "sp3c page shows refusal at the row of a pref whose write failed: " + JSON.stringify(saidRow));
     check(!pageFail.home.doc.documentElement.classList.contains("e-still") && pageFail.P.S.prefs.animations === true,
       "sp3d pref control reverts to stored value when write fails: animations=" + pageFail.P.S.prefs.animations);
   }
@@ -572,6 +651,102 @@ async function main(argv) {
     check(page.P.S.screen === "settings", "sp7a navigating via settings act opens settings screen");
     check(!!keptCover && keptCover.kind === "lang" && keptCover.typed && keptCover.typed.newLangName === "My Typed Card Title",
       "sp7b settings does not clear cover before leave: typed pop-up text parked in tab place");
+  }
+
+  /* ---- 8. A REFUSED SAVE PUTS EVERY SWITCH AND CHOICE BACK, AND IS SAID UNDER ITS OWN ROW ---- */
+  {
+    const { P, home, press } = pageOver(root, { refuseAll: true, failPrefs: true });
+    const at = P.S;
+    await press("settings");
+    Object.assign(at, { root: "C:/kept", size: 100, theme: "system", uiLang: "en", quitOnClose: false,
+      trayBubble: true, trayNotes: true, notifyProposals: true, notifyRequests: true, prefs: { animations: true, density: "comfortable" } });
+    Object.assign(at.host, { platform: "win32", sizeSteps: [100, 125], loginItem: { openAtLogin: false } });
+    at.ai = { provider: "openai", endpoint: "", address: "", model: "kept", hasKey: true, managed: {}, said: [],
+      providers: [{ id: "openai", endpoint: "https://api.openai.com/v1" }, { id: "anthropic", endpoint: "https://api.anthropic.com" }] };
+    const rowOf = (key) => P.sxPageHtml().split('<div class="sx-row"').find((h) => h.startsWith(' data-row="' + key + '"')) || "";
+    const saidAt = (key) => /data-refused[^>]*>Not saved\.[^<]*could not be written/.test(rowOf(key));
+    const act = async (name, attrs, value) => {
+      if (value === undefined) await press(name, attrs);
+      else { await P.ACTS[name]({ value, getAttribute: () => null }); await sleep(20); }
+    };
+    const cases = [
+      ["set-lang", "general", "lang", () => at.uiLang, "en", { "data-v": "pl" }],
+      ["set-theme", "appearance", "theme", () => at.theme, "system", { "data-v": "dark" }],
+      ["set-size", "appearance", "size", () => at.size, 100, {}, 125],
+      ["set-animations", "appearance", "animations", () => at.prefs.animations, true, { "data-v": "no" }],
+      ["set-density", "appearance", "density", () => at.prefs.density, "comfortable", { "data-v": "compact" }],
+      ["set-start-win", "general", "startwin", () => at.host.loginItem.openAtLogin, false, { "data-v": "yes" }],
+      ["set-close-policy", "general", "closehow", () => at.quitOnClose, false, { "data-v": "quit" }],
+      ["set-tray-bubble", "general", "firstclose", () => at.trayBubble, true, { "data-v": "no" }],
+      ["set-notifications", "notifications", "notes", () => at.trayNotes, true, { "data-v": "no" }],
+      ["set-notify-proposals", "notifications", "notifyproposals", () => at.notifyProposals, true, { "data-v": "no" }],
+      ["set-notify-requests", "notifications", "notifyrequests", () => at.notifyRequests, true, { "data-v": "no" }],
+      ["pick-root", "general", "root", () => at.root, "C:/kept", {}],
+      ["ai-provider", "ai", "ai-service", () => at.ai.provider, "openai", {}, "anthropic"],
+      ["ai-forget", "ai", "ai-key", () => at.ai.hasKey, true, {}],
+    ];
+    for (const [name, sec, key, read, stored, attrs, value] of cases) {
+      at.screen = "settings";
+      at.sx = { sec, q: "" };
+      await act(name, attrs, value);
+      const said = saidAt(key);
+      check(read() === stored && said && !at.err,
+        "sp8 " + name + ", refused, keeps the stored value and says so under its row: " + JSON.stringify({ now: read(), said, page: at.err }));
+    }
+    const keys = home.sandbox.StudioKeys;
+    keys.scTake("rename", { code: "F9", key: "F9", ctrl: 0, alt: 0, shift: 0, meta: 0 });
+    at.sx = { sec: "keys", q: "" };
+    await press("reset-shortcuts");
+    check(keys.scChord("rename").code === "F9" && /data-refused[^>]*>[^<]*could not be written/.test(P.sxPageHtml()),
+      "sp8 reset-shortcuts, refused, keeps the stored chords and says so: " + keys.scChord("rename").code);
+    await press("sc-bind", { "data-bind": "rename", "data-slot": "1" });
+    home.doc.heard.forEach((h) => { if (h.type === "keydown") h.fn({ key: "K", code: "KeyK", ctrlKey: true, shiftKey: true, altKey: false, metaKey: false,
+      target: null, preventDefault() {}, stopPropagation() {}, stopImmediatePropagation() {} }); });
+    await sleep(30);
+    check(keys.scChord("rename").code === "F9" && saidAt("rename"),
+      "sp8 a shortcut pressed, refused, keeps the stored chord and says so under its row: " + keys.scChord("rename").code);
+    await press("sx-sec", { "data-v": "general" });
+    check(P.sxPageHtml().indexOf("data-refused") < 0, "sp8 another section lets the refusal go");
+  }
+
+  /* ---- 9. ONLY THE NEWEST PRESS OF A SETTING MOVES ITS CONTROL ---- */
+  {
+    const { P, home, api, press } = pageOver(root);
+    const at = P.S;
+    await press("settings");
+    at.theme = "system";
+    at.sx = { sec: "appearance", q: "" };
+    const waiting = [], later = () => new Promise((done) => waiting.push(done));
+    const no = { error: NOT_SAVED, said: { frame: NOT_SAVED, vars: {} } }, yes = { error: null };
+    api.theme = later;
+    const twice = async (one, two, first, second) => {
+      const went = [one, two].map((v) => P.ACTS["set-theme"]({ getAttribute: () => v }));
+      await sleep(20);
+      waiting.shift()(first);
+      waiting.shift()(second);
+      await Promise.all(went);
+      return at.theme;
+    };
+    const taken = await twice("dark", "light", no, yes);
+    check(taken === "light" && P.sxPageHtml().indexOf("data-refused") < 0,
+      "sp9a an older press refused does not move the control from the newer one taken: " + taken);
+    const neither = await twice("dark", "system", no, no);
+    check(neither === "light", "sp9b both refused, the control shows what is stored: " + neither);
+
+    const keys = home.sandbox.StudioKeys;
+    api.shortcuts = later;
+    at.sx = { sec: "keys", q: "" };
+    for (const k of ["J", "K"]) {
+      await press("sc-bind", { "data-bind": "rename" });
+      home.doc.heard.forEach((h) => { if (h.type === "keydown") h.fn({ key: k, code: "Key" + k, ctrlKey: true, shiftKey: true, altKey: false,
+        metaKey: false, target: null, preventDefault() {}, stopPropagation() {}, stopImmediatePropagation() {} }); });
+      await sleep(20);
+    }
+    waiting.shift()(no);
+    waiting.shift()(yes);
+    await sleep(30);
+    check(keys.scChord("rename").code === "KeyK",
+      "sp9c an older shortcut refused does not undo the newer one taken: " + keys.scChord("rename").code);
   }
 
   process.stdout.write("\nsettings-prefs  " + asserted + " assertion(s), " + (skipped ? skipped + " skipped, " : "") + failed + " failure(s)\n");

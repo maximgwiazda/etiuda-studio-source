@@ -510,7 +510,7 @@
     unopened: null,
     /* THE SCREEN TABS OPEN (board 965, S1): their ids in the order they opened, where each was opened from, so that its
        close lands there, and the Settings tab's own section and search. */
-    screens: [], screenFrom: {}, sx: { sec: "all", q: "" },
+    screens: [], screenFrom: {}, sx: { sec: "all", q: "", said: null },
     /* THE CUSTOMER'S OWN AI SERVICE (board 992): what studio:ai-settings answered (never the key, only whether one is
        kept), the connection test's state, and each drafting job's place in the card or the New card cover. */
     ai: null, aiTest: null, aiJob: {}, aiDrafts: null, aiEdit: {},
@@ -1166,7 +1166,8 @@
    * under its name (faceBlank). */
   /* the desk's bubble (#arrive) belongs to the catalog's live screen, never to a copy of it */
   const FACE_SKIP = new Set(["band", "tourInvite", "mkTip", "said", "places", "arrive", "sbar"]); /* plant:ovm-arrive-skip */
-  /** Everything under the band as it is now, with its fields' values and its scroll: no id and no act. */
+  /** Everything under the band as it is now, with its fields' values and its scroll, no act, and no id but #main's and #q's: the sheet
+   *  styles the window by them, and the real ones stand first in the document, where every look-up stops. */
   function faceOf() {
     const face = document.createElement("div");
     face.className = "face va";
@@ -1176,8 +1177,9 @@
     const all = (sel, roots) => [].concat(...roots.map((r) => Array.from(r.querySelectorAll(sel))));
     const was = all("input, textarea, select", from);
     all("input, textarea, select", [face]).forEach((el, i) => { if (was[i]) el.value = was[i].value; });
-    face.__scroll = all(".main, .main .sc", from).map((el) => [el.scrollTop | 0, el.scrollLeft | 0]);
-    face.querySelectorAll("[id]").forEach((el) => el.removeAttribute("id"));
+    /* whatever is scrolled, by its place in the walk of the window, which every copy of the still keeps */
+    face.__scroll = [].concat(...from.map((r) => [r, ...r.querySelectorAll("*")])).map((el, i) => [i, el.scrollTop | 0, el.scrollLeft | 0]).filter((s) => s[1] || s[2]);
+    face.querySelectorAll("[id]:not(#main, #q)").forEach((el) => el.removeAttribute("id"));
     face.querySelectorAll("[data-act]").forEach((el) => el.removeAttribute("data-act"));
     face.setAttribute("aria-hidden", "true");
     face.inert = true;
@@ -1193,10 +1195,8 @@
     return face;
   }
   function faceScroll(face) {
-    const s = face.__scroll || [];
-    Array.from(face.querySelectorAll(".main, .main .sc")).forEach((el, i) => {
-      if (s[i]) { el.scrollTop = s[i][0]; el.scrollLeft = s[i][1]; }
-    });
+    const els = face.querySelectorAll("*");
+    (face.__scroll || []).forEach(([i, top, left]) => { if (els[i]) { els[i].scrollTop = top; els[i].scrollLeft = left; } });
   }
 
   /* ---- THE TRAVEL BETWEEN A CATALOG AND ITS CARD (the canvas's motion) ----
@@ -8326,7 +8326,7 @@
     if (!API || !API.resetDefaults) return;
     const r = await API.resetDefaults();
     if (!r || r.error) {
-      S.err = errOf(r);
+      sxSaved("reset", r || { error: true });
       sxPagePaint();
       return;
     }
@@ -11056,7 +11056,10 @@
     const ok = !!(r && !r.error);
     /* A key kept for the address before is forgotten when the address moves (the key fix of a9a3c5bc): the answer says so, and
        the card says it until the next save (the copywriter's line, one for both apps). */
-    if (ok) { S.ai = r; S.err = null; S.aiKeyDropped = !!r.keyDropped; aiLinesCheck(); } else S.err = errOf(r);
+    if (ok) { S.ai = r; S.err = null; S.aiKeyDropped = !!r.keyDropped; aiLinesCheck(); }
+    /* A refusal stands under the row whose field was changed, which shows the stored value again. */
+    const field = forget || key ? "key" : Object.keys(change || {})[0];
+    sxSaved({ provider: "ai-service", endpoint: "ai-address", model: "ai-model", key: "ai-key" }[field], r);
     S.aiTest = null;
     if (S.screen === "settings" && !S.cover) sxPagePaint();
     return ok;
@@ -16771,7 +16774,7 @@
   const stkFiles = (y) => (y.members ? y.members.map((m) => m.file) : [y.file]);
   const stkNeeds = (y, tag) => !y.brought && y.verdict === "yes" && (y.card.names || []).some((n) => n.id === String(tag.card.change.id));
   /** The press's cards and the new categories and scenarios its replies bring with them (src/review.mjs bringTags), and `left`,
-   *  what a reply comes without. */
+   *  what a reply comes without; `alone` where the card is that one row, so nothing else of it went into the draft. */
   function stkBring(st, took) {
     const waits = (y) => !Object.prototype.hasOwnProperty.call(st.answers, y.key);
     const offered = st.items.filter((y) => y.change && y.change.scope === "tag" && y.change.op === "add");
@@ -16781,7 +16784,7 @@
     took.forEach((y) => (y.names || []).forEach((n) => {
       if (have.has(n.id)) return;
       const rows = offered.filter((r) => String(r.change.id) === n.id && stkFiles(y).indexOf(r.file) >= 0 && waits(r));
-      if (!rows.length) left.push({ key: y.key, kind: n.kind, moved: n.moved });
+      if (!rows.length) left.push({ key: y.key, kind: n.kind, moved: n.moved, alone: !y.members });
       rows.forEach((r) => { brought.add(r.key); if (!all.includes(r)) all.push(r); });
     }));
     return { all, brought, left };
@@ -16789,7 +16792,7 @@
   /** A press's answer given, with what its replies bring; `say` puts up the bubble once the rows are drawn. */
   function stkTake(st, took, verdict) {
     const b = verdict === "yes" ? stkBring(st, took) : { all: took, brought: new Set(), left: [] };
-    const act = stkGive(st, b.all, verdict, b.brought, new Set(b.left.filter((l) => l.moved).map((l) => l.key)));
+    const act = stkGive(st, b.all, verdict, b.brought, new Set(b.left.filter((l) => l.moved && l.alone).map((l) => l.key)));
     return { act, say: () => { if (b.left.length) stkNote(b.left[0].key, stkLeftSaid(b.left)); } };
   }
   /** One answer to `took` (cards as stkGather makes them), "yes" or "no": taken into the sitting at once and written in its
@@ -18549,17 +18552,17 @@
     /* the window as it was left, for the places (faceOf) */
     if (t) { t.place = placeOf(); t.place.face = faceOf(); ovFront = t.dir; }
   }
-  /* The main pane and every scrolling pane inside it, by their order on the screen: the same
+  /* The main pane and every pane inside it that can scroll, by their order on the screen: the same
      section with the same card picked paints the same panes. */
+  const scrollPanes = () => { const m = $("#main"); return m && m.querySelectorAll ? Array.from(m.querySelectorAll(".sc, .pane, .pm-scroll")) : []; };
   function scrollOf() {
     return { main: ($("#main") || {}).scrollTop | 0,
-      panes: Array.from(document.querySelectorAll("#main .sc")).map((e) => e.scrollTop | 0) };
+      panes: scrollPanes().map((e) => [e.scrollTop | 0, e.scrollLeft | 0]) };
   }
   function putScroll(sc) {
     const m = $("#main");
     if (m) m.scrollTop = sc ? sc.main : 0;
-    Array.from(document.querySelectorAll("#main .sc"))
-      .forEach((e, i) => { e.scrollTop = sc && sc.panes[i] != null ? sc.panes[i] : 0; });
+    scrollPanes().forEach((e, i) => { const at = (sc && sc.panes[i]) || [0, 0]; e.scrollTop = at[0]; e.scrollLeft = at[1]; });
   }
 
   /* WHAT THE NEXT LAUNCH OPENS: the tabs in their order and the one on screen, written whole at
@@ -19915,13 +19918,14 @@
       if (r && !r.error && r.projects) {
         S.root = r.root; S.rootMissing = r.made === false; S.projects = r.projects;
         S.err = null;
+        S.sx.said = null;
         if (r.open && !onCover) { await openDir(r.open); return true; }
         if (!onCover) S.screen = "projects";
         paint();
         return true;
       } else if (r && r.error) {
         if (S.screen === "unopened" && (await stoppedHome(r))) return false; /* plant:stop-root-door */
-        S.err = errOf(r);
+        if (onCover) sxSaved("root", r); else S.err = errOf(r);
       }
       paint();
       return false;
@@ -20502,6 +20506,7 @@
     settings: async () => {
       if (prBusy) return;
       screenOpen("settings");
+      S.sx.said = null;
       if (S.cover) { S.cover = null; coverHeld = null; paint(); }
       const r = API && API.signing ? await API.signing() : null;
       if (r && !r.error && S.host) S.host.signing = r.signing;
@@ -21009,7 +21014,7 @@
     e.preventDefault();
     e.stopPropagation();
 
-    const id = cap.id, slot = cap.slot;
+    const id = cap.id;
 
     if (typeof StudioKeys.isRefusedChord === "function" && StudioKeys.isRefusedChord(chord)) {
       StudioKeys.stopCapture();
@@ -21023,30 +21028,30 @@
     }
 
     /* As on the desk (keydown.js), one rule for both apps (board 967): unmodified Backspace and Delete are refused above as
-       typing keys; a modified one clears the alternative, or puts the first slot back to its default. */
+       typing keys; a modified one puts the shortcut back to its default. */
     if (e.key === "Backspace" || e.key === "Delete") {
-      const def = StudioKeys.getShortcut(id);
-      if (slot === 2) StudioKeys.scClear2(id);
-      else if (def && !def.fixed) StudioKeys.scTake(id, 1, def.def);
+      const def = StudioKeys.getShortcut(id), was = StudioKeys.getStoredOverrides();
+      if (def && !def.fixed) StudioKeys.scTake(id, def.def);
       StudioKeys.stopCapture();
-      saveShortcuts();
+      const kept = saveShortcuts(id, was);
       sxPagePaint();
-      sayOnly(slot === 2 ? T("Alternative cleared") : T("Back to the default"));
+      kept.then((taken) => { if (taken) sayOnly(T("Back to the default")); });
       return;
     }
 
-    const fixedOwner = StudioKeys.SHORTCUTS.find((x) => x.fixed && (StudioKeys.chordsEqual(x.def, chord) || StudioKeys.chordsEqual(x.def2, chord)));
+    const fixedOwner = StudioKeys.SHORTCUTS.find((x) => x.fixed && StudioKeys.chordsEqual(x.def, chord));
     if (fixedOwner) {
       sayOnly(T("{KEY} is fixed and keeps its own meaning", { KEY: StudioKeys.formatChord(chord) }));
       return;
     }
 
-    const clash = StudioKeys.scTake(id, slot, chord);
+    const was = StudioKeys.getStoredOverrides();
+    const clash = StudioKeys.scTake(id, chord);
     StudioKeys.stopCapture();
-    saveShortcuts();
+    const kept = saveShortcuts(id, was);
     sxPagePaint();
 
-    sayOnly(T("Saved {KEY}", { KEY: StudioKeys.formatChord(chord) }));
+    kept.then((taken) => { if (taken) sayOnly(T("Saved {KEY}", { KEY: StudioKeys.formatChord(chord) })); });
   }, true);
 
   /* The account panel shuts on Escape, the hand back on its button. */
@@ -21407,7 +21412,8 @@
   function sizeAsk(how, quiet) {
     if (!API || !API.size) return Promise.resolve(null);
     return API.size(how).then((r) => {
-      if (!r || r.error || typeof r.percent !== "number") return null;
+      if (r && r.error) return r; /* the refusal, for Settings' row */
+      if (!r || typeof r.percent !== "number") return null;
       sizeShow(r.percent);
       if (!quiet) sizeNote(r.percent);
       return r;
@@ -21866,7 +21872,7 @@
     loadMaintenance, makerHtml, leftBubbleHtml, leftOffer, ownerOn, paintScreenTab, proxyAskWords, relayLapseAsk,
     copiedOn, relayLapseSeen, unsentTold, saveShortcuts, settingsPageHtml, signDay, signInBeside, signInButtons, signInCopyBtn, signInFact,
     signInFootHtml, signInLinkHtml, signInLinkTook, signInLoad, signOutAsk, signedIn, signedOut, studioDoorState, switchAsking,
-    sxAiRows, sxKeysRows, sxListed, sxPageHtml, sxPagePaint
+    sxAiRows, sxKeysRows, sxListed, sxPageHtml, sxPagePaint, sxSaved
   } = Object.assign(CORE, window.STUDIO_SCREENS.settings(CORE));
   Object.assign(ACTS, SETTINGS_ACTS);
   const {

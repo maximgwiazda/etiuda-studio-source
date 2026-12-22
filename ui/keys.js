@@ -85,7 +85,6 @@
       label: "Close tab",
       hint: "Close the tab in front",
       def: { code: "KeyW", key: "w", ctrl: 1, alt: 0, shift: 0, meta: 0 },
-      def2: { code: "F4", key: "F4", ctrl: 1, alt: 0, shift: 0, meta: 0 },
       display: "Ctrl+W"
     },
     {
@@ -145,7 +144,6 @@
       label: "Zoom in",
       hint: "Ctrl with the mouse wheel also changes the size.",
       def: { code: "Equal", key: "=", ctrl: 1, alt: 0, shift: 0, meta: 0 },
-      def2: { code: "NumpadAdd", key: "+", ctrl: 1, alt: 0, shift: 0, meta: 0 },
       display: "Ctrl++"
     },
     {
@@ -154,7 +152,6 @@
       label: "Zoom out",
       hint: "Ctrl with the mouse wheel also changes the size.",
       def: { code: "Minus", key: "-", ctrl: 1, alt: 0, shift: 0, meta: 0 },
-      def2: { code: "NumpadSubtract", key: "-", ctrl: 1, alt: 0, shift: 0, meta: 0 },
       display: "Ctrl+-"
     },
     {
@@ -163,7 +160,6 @@
       label: "Default size",
       hint: "Returns everything to the default size.",
       def: { code: "Digit0", key: "0", ctrl: 1, alt: 0, shift: 0, meta: 0 },
-      def2: { code: "Numpad0", key: "0", ctrl: 1, alt: 0, shift: 0, meta: 0 },
       display: "Ctrl+0"
     },
     {
@@ -217,6 +213,8 @@
     let key = e.key, code = e.code || "";
     if (key && key.length === 1) key = key.toLowerCase();
     if (key === "Control" || key === "Alt" || key === "Shift" || key === "Meta") return null;
+    /* The number pad's plus types "+" where the main row's key types "=": one key to a person, so one combination. */
+    if (code === "NumpadAdd") { code = "Equal"; key = "="; }
     return {
       code: code,
       key: key,
@@ -292,14 +290,11 @@
   }
 
   var scMap = {};
-  var scMap2 = {};
 
   function initMaps() {
     scMap = {};
-    scMap2 = {};
     SHORTCUTS.forEach(function (d) {
       scMap[d.id] = cloneChord(d.def);
-      scMap2[d.id] = cloneChord(d.def2 || emptyChord());
     });
   }
   initMaps();
@@ -307,14 +302,12 @@
   function loadShortcuts(raw) {
     initMaps();
     if (raw && typeof raw === "object") {
-      Object.keys(raw).forEach(function (k) {
-        var alt = /~2$/.test(k), id = alt ? k.slice(0, -2) : k;
+      Object.keys(raw).forEach(function (id) {
         if (!scMap[id]) return;
         var def = SHORTCUTS.find(function (d) { return d.id === id; });
         if (def && def.fixed) return;
-        var c = raw[k];
-        if (alt) scMap2[id] = (c && (c.code || c.key)) ? cloneChord(c) : emptyChord();
-        else if (c && typeof c === "object") scMap[id] = (c.code || c.key) ? cloneChord(c) : emptyChord();
+        var c = raw[id];
+        if (c && typeof c === "object") scMap[id] = (c.code || c.key) ? cloneChord(c) : emptyChord();
       });
     }
   }
@@ -325,8 +318,6 @@
       if (d.fixed) return;
       var c = scMap[d.id];
       if (!chordsEqual(c, d.def)) out[d.id] = cloneChord(c);
-      var a = scMap2[d.id] || emptyChord();
-      if (!chordsEqual(a, d.def2 || emptyChord())) out[d.id + "~2"] = cloneChord(a);
     });
     return out;
   }
@@ -337,26 +328,13 @@
     return d ? cloneChord(d.def) : emptyChord();
   }
 
-  function scChord2(id) {
-    if (scMap2 && scMap2[id]) return scMap2[id];
-    var d = SHORTCUTS.find(function (x) { return x.id === id; });
-    return d ? cloneChord(d.def2 || emptyChord()) : emptyChord();
-  }
-
-  /* Clearing the alternative is an assignment, as on the desk (keydown.js): through scTake an empty chord would "clash"
-     with any action whose first slot an earlier displacement left empty, and reset it. */
-  function scClear2(id) {
-    if (!scMap2) initMaps();
-    if (scMap && scMap[id]) scMap2[id] = emptyChord();
-  }
-
   /* A chord has one owner on the ground it works on: a shortcut that names a scope (the editor's windows, the Next cards list)
      shares its chord with another scope's, and clashes only with its own scope's and with those that work everywhere. */
   function sameGround(a, b) {
     return !a.scope || !b.scope || a.scope === b.scope; /* plant:ech-ground */
   }
 
-  function scTake(id, slot, chord) {
+  function scTake(id, chord) {
     var mine = SHORTCUTS.find(function (d) { return d.id === id; }) || {};
     if (isRefusedChord(chord)) return null;
     var clash = null;
@@ -364,23 +342,18 @@
     SHORTCUTS.forEach(function (d) {
       if (d.fixed) return;
       if (!sameGround(d, mine)) return;
-      if (!(d.id === id && slot === 1) && chordsEqual(scMap[d.id], chord)) {
+      if (d.id !== id && chordsEqual(scMap[d.id], chord)) {
         clash = d;
         scMap[d.id] = cloneChord(d.def);
         back.push(d.id);
       }
-      if (!(d.id === id && slot === 2) && chordsEqual(scMap2[d.id], chord)) {
-        clash = d;
-        scMap2[d.id] = emptyChord();
-      }
     });
-    if (slot === 2) scMap2[id] = cloneChord(chord);
-    else scMap[id] = cloneChord(chord);
+    scMap[id] = cloneChord(chord);
     back.forEach(function (b) {
       var c = scMap[b];
       if (SHORTCUTS.some(function (d) {
         return !d.fixed && d.id !== b && sameGround(d, SHORTCUTS.find(function (x) { return x.id === b; })) &&
-          (chordsEqual(scMap[d.id], c) || chordsEqual(scMap2[d.id], c));
+          chordsEqual(scMap[d.id], c);
       })) {
         scMap[b] = emptyChord();
       }
@@ -400,10 +373,7 @@
     var c = chordFromEvent(e);
     if (!c) return false;
     var c1 = scChord(id);
-    if (c1 && (c1.code || c1.key) && chordsEqual(c, c1)) return true;
-    var c2 = scChord2(id);
-    if (c2 && (c2.code || c2.key) && chordsEqual(c, c2)) return true;
-    return false;
+    return !!(c1 && (c1.code || c1.key) && chordsEqual(c, c1));
   }
 
   function lookupKey(e) {
@@ -411,17 +381,15 @@
     if (!c) return null;
     for (var i = 0; i < SHORTCUTS.length; i++) {
       var d = SHORTCUTS[i];
-      var c1 = scChord(d.id), c2 = scChord2(d.id);
-      if ((c1 && (c1.code || c1.key) && chordsEqual(c, c1)) ||
-          (c2 && (c2.code || c2.key) && chordsEqual(c, c2))) return d.id;
+      var c1 = scChord(d.id);
+      if (c1 && (c1.code || c1.key) && chordsEqual(c, c1)) return d.id;
     }
     return null;
   }
 
   function formatChord(c, def) {
-    /* The default's own text stands for the default chord, and never for a number pad's key that merely types the same character
-       (chordsEqual falls back to the key, as matching a pressed key must): that one is written out, "Ctrl+Num -". */
-    if (def && def.display && (!c || (chordsEqual(c, def.def) && !/^Numpad/.test(c.code || "")))) return def.display;
+    /* The default's own text stands for the default chord. */
+    if (def && def.display && (!c || chordsEqual(c, def.def))) return def.display;
     if (!c || (!c.code && !c.key)) return "-";
     var parts = [];
     if (c.ctrl) parts.push("Ctrl");
@@ -439,7 +407,7 @@
     else if (lab === "Equal") lab = "+";
     else if (lab === "Minus") lab = "-";
     else if (lab.indexOf("Numpad") === 0) {
-      /* A number pad's key names the number pad, so a row's two chords never read alike ("Ctrl++" and "Ctrl+Num +"). */
+      /* A number pad's key names the number pad. */
       var pad = lab.slice(6);
       var padNames = { Add: "+", Subtract: "-", Multiply: "*", Divide: "/", Decimal: ".", Equal: "=" };
       lab = "Num " + (Object.prototype.hasOwnProperty.call(padNames, pad) ? padNames[pad] : pad);
@@ -450,11 +418,9 @@
   }
 
   var scCaptureId = null;
-  var scCaptureSlot = 1;
 
-  function startCapture(id, slot) {
+  function startCapture(id) {
     scCaptureId = id;
-    scCaptureSlot = slot === 2 ? 2 : 1;
   }
 
   function stopCapture() {
@@ -462,7 +428,7 @@
   }
 
   function captureState() {
-    return { id: scCaptureId, slot: scCaptureSlot };
+    return { id: scCaptureId };
   }
 
   return {
@@ -478,9 +444,7 @@
     loadShortcuts: loadShortcuts,
     getStoredOverrides: getStoredOverrides,
     scChord: scChord,
-    scChord2: scChord2,
     scTake: scTake,
-    scClear2: scClear2,
     resetShortcuts: resetShortcuts,
     startCapture: startCapture,
     stopCapture: stopCapture,

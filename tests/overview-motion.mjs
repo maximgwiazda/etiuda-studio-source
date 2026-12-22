@@ -30,7 +30,7 @@
  *   ovm10 Esc pressed while a window travels out ends the travel and goes back into that catalog
  *   ovm11 a relay change and a follow change told while a window travels out repaint the Overview after it, and the card it landed
  *        in keeps the focus
- *   ovm12 a card's face shows the catalog's window scrolled as it was left: each scrolling pane of the face at the scroll it had
+ *   ovm12 a card's face shows the catalog's window as it was left, its list scrolled where it stood, and the window it opens too
  *   ovm13 into a catalog whose open is slow (3 s): the grown window goes soon after the travel (by 1.1 s), so the Overview is not
  *        held under a still, and the catalog is on screen once its open lands
  *
@@ -398,16 +398,22 @@ async function main() {
     if (on("ovm12")) {
       const page = await boot(browser, o);
       await intoA(page);
-      const left = await page.evaluate(() => Array.from(document.querySelectorAll("#main, #main .sc")).map((el) => { el.scrollTop = 300; return el.scrollTop; }));
+      /* The Replies page scrolls in its own pane; its size and the heading's place say the still is styled as the window is. */
+      const read = (root) => page.evaluate((r) => {
+        const pane = document.querySelector(r + " .rc-pane"), head = document.querySelector(r + " .rc-head h1");
+        return pane && head ? { top: pane.scrollTop, w: pane.clientWidth, h: pane.clientHeight, headTop: head.offsetTop, headH: head.offsetHeight } : null;
+      }, root);
+      await page.evaluate(() => { document.querySelector("#main .rc-pane").scrollTop = 300; });
+      const left = await read("#main");
       await press(page, '#tabs .tab[data-act="to-projects"]');
       await sleep(1500);
-      const shown = await page.evaluate((sel) => {
-        const f = document.querySelector(sel + " .ov-face > .face");
-        return f ? Array.from(f.querySelectorAll(".main, .main .sc")).map((el) => el.scrollTop) : null;
-      }, cardSel(A.dir));
+      const shown = await read(cardSel(A.dir) + " .ov-face > .face");
+      await intoA(page);
+      const back = await read("#main");
       await page.close();
-      check(left.some((n) => n > 0) && !!shown && shown.length === left.length && shown.every((n, i) => Math.abs(n - left[i]) <= 1),
-        "ovm12 a card's face shows the catalog's window scrolled as it was left, each scrolling pane at its scroll", { left, shown });
+      const same = (x) => !!x && !!left && ["top", "w", "h", "headTop", "headH"].every((k) => Math.abs(x[k] - left[k]) <= 1);
+      check(!!left && left.top === 300 && same(shown) && same(back),
+        "ovm12 a card's face shows the catalog's window as it was left, its list scrolled where it stood, and the window opened from it stands there too", { left, shown, back });
     }
 
     if (on("ovm13")) {

@@ -794,7 +794,7 @@ async function main() {
           const tr = range.getClientRects()[0];
           return { w: Math.round(dr.width * 10) / 10, h: Math.round(dr.height * 10) / 10, round: parseFloat(cs.borderTopLeftRadius) >= dr.width / 2 - 0.5,
             colour: cs.backgroundColor, gap: Math.round((tr.left - dr.right) * 10) / 10,
-            off: Math.round(((dr.top + dr.bottom) / 2 - (tr.top + tr.bottom) / 2) * 10) / 10, ink: getComputedStyle(td).color };
+            off: Math.round(((dr.top + dr.bottom) / 2 - (tr.top + tr.bottom) / 2) * 10) / 10, ink: getComputedStyle(d.closest(".st-cell") || td).color };
         };
         const ink = getComputedStyle(document.querySelector("#main")).color;
         const cell = (name, h) => { const tr = rowOf(name); return tr ? tr.children[col(h)] : null; };

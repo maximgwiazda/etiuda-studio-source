@@ -13,7 +13,7 @@
  *   rp4   the words of a row stay in view under the pointer, on the dotted ground, light and dark, and so do the sentence's parts
  *   rp5   a row's two answers never stand on its words, at any width
  *   rp6   the page ends above the round buttons at every width, so its last row can be scrolled clear of them
- *   rp7   only the reply in hand is a card: no other row has a border, a ground or a shadow
+ *   rp7   only the reply in hand is a card: no other row has a border, a ground or a shadow; its paragraphs stand apart
  *   rp8   J, K and the arrows move the hand and are silent in a field; Esc leaves for the section the door was opened from
  *   rp9   A and R write at once: the row says so with Undo, no line stands at the foot, the live line says it, the hand moves on
  *         and the focus stays with it
@@ -668,8 +668,16 @@ async function main() {
           ground: s.backgroundColor !== "rgba(0, 0, 0, 0)" };
       }));
       const inHand = got.filter((g) => g.hand), rest = got.filter((g) => !g.hand);
-      check(inHand.length === 1 && inHand[0].edge && inHand[0].ground && inHand[0].shadow && rest.length >= 6 && !rest.some((g) => g.edge || g.ground || g.shadow),
-        "rp7 only the reply in hand is a card: no other row has a border, a ground or a shadow", { inHand, rest: rest.filter((g) => g.edge || g.ground || g.shadow).length });
+      /* A reply's own paragraphs, in its words and beside them. */
+      const paras = await page.evaluate(() => {
+        const body = document.querySelector("#stkList .rvw-row.hand .ba-body");
+        if (!body.querySelector(".ba-side p")) body.insertAdjacentHTML("beforeend", '<div class="ba-side"><p></p></div>');
+        return [".ba-words>p", ".ba-side p"].map((q) => { const p = body.querySelector(q), tall = (t) => { p.textContent = t; return p.offsetHeight; };
+          return tall("One.\n\nTwo.\n\nThree.") > 2 * tall("One. Two. Three."); });
+      });
+      check(inHand.length === 1 && inHand[0].edge && inHand[0].ground && inHand[0].shadow && rest.length >= 6 && !rest.some((g) => g.edge || g.ground || g.shadow)
+        && paras.every(Boolean),
+        "rp7 only the reply in hand is a card: no other row has a border, a ground or a shadow; and its paragraphs stand apart", { inHand, rest: rest.filter((g) => g.edge || g.ground || g.shadow).length, paras });
     });
     await leg("rp8", async () => {
       page = await boot(browser, seven, opened, catalogs);

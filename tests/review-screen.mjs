@@ -96,7 +96,9 @@ async function stackDecide(page, press, base, want, who) {
       return { key: h.getAttribute("data-key") || "", file: src ? src.getAttribute("data-file") || "" : "" };
     });
     if (!hand) break;
-    const k = hand.file.indexOf(base) >= 0 ? keys.find((x) => hand.key.endsWith(":" + x)) : null;
+    /* An imported reply is one card, keyed by its file and reply, so it is found by the reply a change key names. */
+    const names = (x) => hand.key.endsWith(":" + x) || (/^reply:/.test(hand.key) && hand.key.endsWith(":" + x.split(":")[1]));
+    const k = hand.file.indexOf(base) >= 0 ? keys.find(names) : null;
     const v = k ? want[k] : null;
     await page.evaluate((a) => {
       const f = document.querySelector("#stk .rvw-row.hand .stk-from");

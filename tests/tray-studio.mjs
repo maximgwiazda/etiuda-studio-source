@@ -277,15 +277,15 @@ async function run() {
     try {
       fn = new Function("BrowserWindow", "app", "out", "switchGoes", "typingKept", "let quitting = false; const f = " + winActs
         + "; return (act) => { f({ sender: null }, act); out.quitting = quitting; };")(
-        { fromWebContents: () => fw }, app, out, () => { out.goes++; }, { put: (list) => out.dropped.push(list) });
+        { fromWebContents: () => fw }, app, out, () => { out.goes++; }, { closing: () => out.dropped.push("closing") });
     } catch (e) { return { error: e.message }; }
     fn("unsaved"); const unsaved = fw.etiudaEditorsUnsaved, early = out.goes;
     fn("saved"); const saved = fw.etiudaEditorsUnsaved, goes = early === 0 && out.goes === 1, keeps = out.dropped.length === 0;
     fn("close-quit");
-    return { unsaved, saved, goes, quitting: out.quitting, quit: out.quit, closeOk: !!fw.etiudaCloseOk, drops: keeps && JSON.stringify(out.dropped) === "[[]]" };
+    return { unsaved, saved, goes, quitting: out.quitting, quit: out.quit, closeOk: !!fw.etiudaCloseOk, drops: keeps && JSON.stringify(out.dropped) === '["closing"]' };
   })();
   check(actsRun.unsaved === true && actsRun.saved === false && actsRun.goes && actsRun.quitting && actsRun.quit === 1 && actsRun.closeOk && actsRun.drops,
-    "ts1l the page's close question confirmed: close-quit quits, lets the close through and drops the typing kept of the editors, whose state"
+    "ts1l the page's close question confirmed: close-quit quits, lets the close through and drops the typing kept of the editors (typingKept.closing), whose state"
     + " is kept on the window until then, a waiting switch of account told once they are saved: " + JSON.stringify(actsRun));
 
   /* Leg 1m: THE MENU'S QUIT (ui/app.js, the quit act) sends close-quit, the act the close question's Confirm sends, so it goes the one way
@@ -302,7 +302,7 @@ async function run() {
         "return { act: (a) => f({ sender: null }, a), close: (w, e) => closeHeld(w, e) };"].join("\n")
     )({ fromWebContents: () => win }, { quit() { out.quit++; } }, decideClose, createTray, fakeElec.Tray, fakeElec.Menu,
       () => ({ isEmpty: () => false }), () => ({ trayOpen: "Open", trayTip: "Tip", trayQuit: "Quit" }), () => [], () => {}, {}, () => {},
-      () => !stay, () => {}, { error() {}, log() {}, warn() {} }, () => Promise.resolve("none"), 15000, () => {}, () => {}, { put() {} });
+      () => !stay, () => {}, { error() {}, log() {}, warn() {} }, () => Promise.resolve("none"), 15000, () => {}, () => {}, { closing() {} });
     const ev = { preventDefault() { out.prevented++; } };
     const before = api.close(win, ev), hidBefore = out.hidden;
     out.hidden = 0; out.prevented = 0;
