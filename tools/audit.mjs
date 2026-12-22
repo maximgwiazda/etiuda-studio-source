@@ -97,7 +97,7 @@ async function main(argv) {
     say("note   edition " + e.edition + "'s record and its archived catalogs disagree about"
       + " which cards changed"));
   process.stdout.write("\n");
-  pack.cards.forEach(c => process.stdout.write("  " + pad(c.id, 26) + pad(howWord(c), 46)
+  pack.cards.forEach(c => process.stdout.write("  " + pad(c.id, 26) + pad(howWord(c), 68)
     + pad(c.by == null ? "-" : c.by, 18) + (c.at || "") + "\n"));
   process.stdout.write("\n");
   pack.limits.forEach(l => say("limit  " + l));

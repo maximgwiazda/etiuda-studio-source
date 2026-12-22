@@ -234,7 +234,7 @@ async function main(argv) {
      the screen shows that in its own column instead; and a date is a sortable one there and a day and its month here.
      The command line's line is put into the screen's words, the revision it names kept, and nothing on the screen's side is touched. */
   const MOMENT = /\d{4}-\d\d-\d\dT[\d:.]+Z/;
-  const want = cli.map((l) => flat(l.replace(/, \w+ there\s*/, " ").replace(/\((\d{4}-\d\d-\d\d)\w*\)/, (m, d) => "(" + dayWords(d) + ")")
+  const want = cli.map((l) => flat(l.replace(/, [\w ]+ there\s*/, " ").replace(/\((\d{4}-\d\d-\d\d)\w*\)/, (m, d) => "(" + dayWords(d) + ")")
     .replace(MOMENT, (iso) => momentWords(iso))));
   const screenWant = screenRows;
   const off = screenWant.findIndex((l, i) => l !== want[i]);
