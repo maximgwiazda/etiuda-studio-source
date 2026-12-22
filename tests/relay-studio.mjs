@@ -5670,8 +5670,8 @@ LEGS.g2s6 = async () => {
       gone: "This team's copy was deleted from Etiuda's servers on {SWEPT}, after its licence ended. Nothing on the team's computers or in Studio was deleted. Renewing the licence brings the team back: at the next sync Studio puts it on Etiuda's servers again with its latest revision, and the team members on the team's list rejoin by themselves. To renew: Menu, then Settings, then Account." },
     pl: { grace: "Licencja tego zespołu wygasła dnia {UNTIL}. Do dnia {READONLY} zespół działa jak dotąd; potem może tylko odczytywać to, co jest na serwerach Etiudy, a dnia {SWEPT} jego kopia zostanie z nich usunięta. Z komputerów zespołu i ze Studia nic nie zostanie usunięte. Licencję kupuje lub przedłuża osoba, która składa zamówienia w organizacji: z menu, w Ustawieniach, w części Konto.",
       "read-only": "Licencja tego zespołu wygasła dnia {UNTIL}, a od dnia {READONLY} zespół może tylko odczytywać to, co jest na serwerach Etiudy: nic nowego przez nie nie przechodzi, ani ze Studia, ani od członków zespołu, więc publikacja czeka na odnowienie. Dnia {SWEPT} kopia zespołu zostanie usunięta z serwerów Etiudy. Z komputerów zespołu i ze Studia nic nie zostanie usunięte. Licencję kupuje lub przedłuża osoba, która składa zamówienia w organizacji: z menu, w Ustawieniach, w części Konto.",
-      lapsed: "Licencja albo okres próbny tego zespołu skończyły się dnia {UNTIL} i serwery Etiudy nie przenoszą już jego wydań. Dnia {SWEPT} kopia zespołu zostanie usunięta z serwerów Etiudy. Z komputerów zespołu i ze Studia nic nie zostanie usunięte. Aby zespół mógł działać dalej, to Studio potrzebuje licencji: daje ją zalogowanie się z menu, w Ustawieniach, w części Konto.",
-      gone: "Kopia zespołu została usunięta z serwerów Etiudy dnia {SWEPT}, po wygaśnięciu licencji. Z komputerów zespołu i ze Studia nic nie zostało usunięte. Po odnowieniu licencji zespół wróci sam: przy następnej synchronizacji Studio ponownie umieści go na serwerach Etiudy z najnowszym wydaniem, a członkowie z listy zespołu dołączą sami. Licencję można odnowić z menu, w Ustawieniach, w części Konto." },
+      lapsed: "Licencja albo okres próbny tego zespołu skończyły się dnia {UNTIL} i serwery Etiudy nie przenoszą już jego wersji katalogu. Dnia {SWEPT} kopia zespołu zostanie usunięta z serwerów Etiudy. Z komputerów zespołu i ze Studia nic nie zostanie usunięte. Aby zespół mógł działać dalej, to Studio potrzebuje licencji: daje ją zalogowanie się z menu, w Ustawieniach, w części Konto.",
+      gone: "Kopia zespołu została usunięta z serwerów Etiudy dnia {SWEPT}, po wygaśnięciu licencji. Z komputerów zespołu i ze Studia nic nie zostało usunięte. Po odnowieniu licencji zespół wróci sam: przy następnej synchronizacji Studio ponownie umieści go na serwerach Etiudy z najnowszą wersją, a członkowie z listy zespołu dołączą sami. Licencję można odnowić z menu, w Ustawieniach, w części Konto." },
   };
   /* Where the relay told no sweep date, the sentence that holds it alone is left out, and nothing else changes. */
   const SWEPT_ALONE = { en: ["On {SWEPT} the team's copy is deleted from Etiuda's servers. ", "This team's copy was deleted from Etiuda's servers on {SWEPT}, after its licence ended. "],
@@ -6107,7 +6107,7 @@ LEGS.g2s18 = async () => {
   const want = {
     en: { gone: "Renewing the licence brings the team back: at the next sync Studio puts it on Etiuda's servers again with its latest revision, and the team members on the team's list rejoin by themselves. To renew: Menu, then Settings, then Account.",
       renew: "A licence is bought or renewed by the person who orders for the organisation: from the Menu, under Settings, then Account." },
-    pl: { gone: "Po odnowieniu licencji zespół wróci sam: przy następnej synchronizacji Studio ponownie umieści go na serwerach Etiudy z najnowszym wydaniem, a członkowie z listy zespołu dołączą sami. Licencję można odnowić z menu, w Ustawieniach, w części Konto.",
+    pl: { gone: "Po odnowieniu licencji zespół wróci sam: przy następnej synchronizacji Studio ponownie umieści go na serwerach Etiudy z najnowszą wersją, a członkowie z listy zespołu dołączą sami. Licencję można odnowić z menu, w Ustawieniach, w części Konto.",
       renew: "Licencję kupuje lub przedłuża osoba, która składa zamówienia w organizacji: z menu, w Ustawieniach, w części Konto." } };
   const bad = [];
   for (const lang of ["en", "pl"]) {
@@ -7261,10 +7261,10 @@ LEGS.g2s50 = async () => {
         "Do dnia {READONLY} zespół działa jak dotąd; potem może tylko odczytywać to, co jest na serwerach Etiudy, a dnia {SWEPT} jego kopia zostanie z nich usunięta. " + NOTHING.pl, KEEPS.pl],
       "read-only": ["Licencja tego zespołu wygasła dnia {UNTIL}, a od dnia {READONLY} zespół może tylko odczytywać to, co jest na serwerach Etiudy: nic nowego przez nie nie przechodzi, ani ze Studia, ani od członków zespołu, więc publikacja czeka na odnowienie.",
         SWEPT.pl + " " + NOTHING.pl, KEEPS.pl],
-      lapsed: ["Licencja albo okres próbny skończyły się dnia {UNTIL} i serwery Etiudy nie przenoszą już wydań tego zespołu.", SWEPT.pl + " " + NOTHING.pl,
+      lapsed: ["Licencja albo okres próbny skończyły się dnia {UNTIL} i serwery Etiudy nie przenoszą już wersji katalogu tego zespołu.", SWEPT.pl + " " + NOTHING.pl,
         "Aby zespół mógł działać dalej, to Studio potrzebuje licencji."],
       gone: ["Kopia zespołu została usunięta z serwerów Etiudy dnia {SWEPT}, po wygaśnięciu licencji.", "Z komputerów zespołu i ze Studia nic nie zostało usunięte.",
-        "Po odnowieniu licencji zespół wróci sam: przy następnej synchronizacji Studio ponownie umieści go na serwerach Etiudy z najnowszym wydaniem, a członkowie z listy zespołu dołączą sami."] },
+        "Po odnowieniu licencji zespół wróci sam: przy następnej synchronizacji Studio ponownie umieści go na serwerach Etiudy z najnowszą wersją, a członkowie z listy zespołu dołączą sami."] },
   };
   const TITLE = { en: { one: "Team licence: {TEAM}", none: "The team's licence", many: "Team licences" },
     pl: { one: "Licencja zespołu: {TEAM}", none: "Licencja zespołu", many: "Licencje zespołów" } };
@@ -9277,8 +9277,8 @@ LEGS.rnw1 = async () => {
       "Every computer on the team loads this revision by itself, between conversations. One that is not using this catalog yet asks first.", "Every desk on the team loads this revision by itself, between conversations.", "No note was added to this revision.", "Published from another computer"],
     pl: ["Zespół ma już wersję 5, opublikowaną z innego komputera. Publikacja tego szkicu zastąpi ją i usunie te z jej zmian, których nie przywrócono.",
       "Wersja 6 z tego komputera nie została wysłana, ponieważ zespół miał już wersję 6 z innego komputera. Obie są w Archiwum: wersja z tego komputera jest oznaczona „Nie wysłano do zespołu”, a wersja z innego „Opublikowano z innego komputera”. Publikacja szkicu utworzy wersję 7 z tym, co szkic zawiera teraz, więc to, czego w nim nie ma, a było w którejś z tych wersji, nie trafi do zespołu. Aby to zachować, należy najpierw przywrócić to z Archiwum.",
-      "oznaczona „Nie wysłano do zespołu”, a wersja z innego „Opublikowano z innego komputera”", "Nie wysłano do zespołu", "Ten szkic powstał z", "Zespół ma inne wydanie",
-      "Każdy komputer w zespole sam wczyta to wydanie, między rozmowami. Komputer, na którym ten katalog nie jest jeszcze używany, najpierw o to zapyta.", "Każde stanowisko w zespole samo wczyta to wydanie, między rozmowami.", "Do tego wydania nie dodano notatki.", "Opublikowano z innego komputera"] };
+      "oznaczona „Nie wysłano do zespołu”, a wersja z innego „Opublikowano z innego komputera”", "Nie wysłano do zespołu", "Ten szkic powstał z", "Zespół ma inną wersję",
+      "Każdy komputer w zespole sam wczyta tę wersję, między rozmowami. Komputer, na którym ten katalog nie jest jeszcze używany, najpierw o to zapyta.", "Każde stanowisko w zespole samo wczyta tę wersję, między rozmowami.", "Do tej wersji nie dodano notatki.", "Opublikowano z innego komputera"] };
   for (const lang of ["en", "pl"]) {
     let dueNow = hit.due;
     const seenOf = [];

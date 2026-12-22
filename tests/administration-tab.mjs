@@ -884,7 +884,7 @@ Object.assign(LEGS, {
     }, (M) => { const p = (i) => M.people.find((x) => x.person === pid(i)), on = (o) => Object.assign({ team: T2, kind: "joining", at }, o);
       p(3).orders = [on({ kind: "leaving" })]; p(4).orders = [on()]; p(5).orders = [on({ kind: "leaving", fixed: true })]; p(6).orders = [on()]; M.keep = { [pid(6)]: "done" };
       const was = M.teams; M.teams = () => was().map((t) => (t.team === T2 ? Object.assign(t, { orders: { n: 4, at } }) : t)); });
-    const f = { head: /^4 changes to its people wait for Person's Studio\. Asked .+\. ?Withdraw them$/.test(out.head || ""), leaving: out.leaving,
+    const f = { head: /^4 changes to its people wait for Person 002's Studio\. Asked .+\. ?Withdraw them$/.test(out.head || ""), leaving: out.leaving,
       sent: out.first.length === 1 && out.first[0].act === "withdraw" && out.first[0].team === T2 && out.first[0].persons.slice().sort().join() === [pid(3), pid(4), pid(6)].sort().join(),
       told: out.told.note.includes("Left out: Person 006: the change is already completed."), fixed: out.fixed.some((x) => x === "leaving \u00b7 waiting for Person 002's Studio|"), waits: out.waits.join() === "joining \u00b7 waiting for Person 002's Studio|Withdraw",
       gone: out.after === "under Person 002", own: out.orders.length === 2 && out.orders[1].act === "withdraw" && out.orders[1].team === T2 && out.orders[1].persons.join() === pid(6), clean: out.errors.length === 0 };
@@ -907,8 +907,8 @@ Object.assign(LEGS, {
       return { need, line, head, fact, own, lapsed: /lapsed/i.test(all), sent: (M.orders || []).map((o) => [o.act, o.team, o.persons.join()].join("|")), errors };
     }, (M) => { M.people.find((x) => x.person === pid(4)).orders = [{ team: T2, kind: "joining", at, lapsed }];
       const was = M.teams; M.teams = () => was().map((t) => (t.team === T2 ? Object.assign(t, { orders: { n: 1, at, lapsed } }) : t)); });
-    const f = { need: out.need.length === 1 && /1 waiting\|Still waiting since 20\s.*Person's Studio makes the changes when it next opens\.$/.test(out.need[0]), line: out.line.length === 1 && /amber.*:.*1\swaiting/.test(out.line[0]),
-      head: /^Still waiting since [^.]*20[^.]*\. Person's Studio makes the changes when it next opens\. ?Withdraw them$/.test(out.head), fact: /Team leader/.test(out.fact), own: /joining \u00b7 waiting for Person 002's Studio/.test(out.own) && /Withdraw/.test(out.own),
+    const f = { need: out.need.length === 1 && /1 waiting\|Still waiting since 20\s.*Person 002's Studio makes the changes when it next opens\.$/.test(out.need[0]), line: out.line.length === 1 && /amber.*:.*1\swaiting/.test(out.line[0]),
+      head: /^Still waiting since [^.]*20[^.]*\. Person 002's Studio makes the changes when it next opens\. ?Withdraw them$/.test(out.head), fact: /Team leader/.test(out.fact), own: /joining \u00b7 waiting for Person 002's Studio/.test(out.own) && /Withdraw/.test(out.own),
       never: !out.lapsed, sent: out.sent.join() === ["withdraw", T2, pid(4)].join("|"), clean: out.errors.length === 0 };
     check(Object.values(f).every(Boolean), "ad89 changes to a team's people waiting past 14 days are still waiting since the day they were asked for, under Needs a decision, on the team and on the person, and can be withdrawn", { f, out });
   },
@@ -1173,8 +1173,31 @@ Object.assign(LEGS, {
       return { sent: M.leader || [], newMakes, oldMakes, errors };
     });
     const f = { sent: JSON.stringify(out.sent) === JSON.stringify([{ team: team(0x71), to: pid(4), make: true }, { team: team(0x70), to: pid(2), make: false }]),
-      said: /This makes Person a team leader\./.test(out.newMakes || "") && out.oldMakes === null, clean: out.errors.length === 0 };
+      said: /This makes Person 004 a team leader\./.test(out.newMakes || "") && out.oldMakes === null, clean: out.errors.length === 0 };
     check(Object.values(f).every(Boolean), "ad74 Change team leader on the page sends make for someone who leads no team, saying so in the bubble, and not for a team leader", { f, out });
+  },
+  /* The team's own people are named in full in every bubble that names one: to be made a team leader, to stop being one, to
+     join a team and to leave one. */
+  async ad95(browser) {
+    const T1 = team(0x70), T2 = team(0x71);
+    const out = await orgPage(browser, 8, async (page, M, errors) => {
+      const read = async (id, item, pick) => {
+        await rowMenu(page, id, item); await W(150);
+        if (pick) await pickTeamRow(page, pick);
+        const said = await page.evaluate(() => { const b = document.querySelector("#ogActBub"); return b ? b.innerText.replace(/\s+/g, " ") : ""; });
+        await press(page, '#ogActBub [data-act="og-act-close"]'); await W(100);
+        return said;
+      };
+      const make = await read(pid(4), "Make team leader"), stop = await read(pid(6), "Remove as team leader"), add = await read(pid(8), "Add to a team", T1);
+      await toTeam(page, pid(4), T2);
+      const off = await read(pid(4), "Remove from South");
+      return { make, stop, add, off, errors };
+    }, (M) => { M.people.find((x) => x.person === pid(8)).teams = []; const ask = M.ask; M.ask = async (route, bytes) => { const r = await ask(route, bytes); if (route !== "org/teams") return r;
+      const o = JSON.parse(r.bytes.toString("utf8")); o.leaders.push(pid(6)); return { status: r.status, bytes: Buffer.from(JSON.stringify(o)) }; }; });
+    const f = { make: out.make.includes("Person 004 can then be given teams to lead."), stop: out.stop.includes("Person 006 leads no team, so no team is affected."),
+      add: out.add.includes("Person 008 gets North's catalogs once Owner Ash's Studio lets them in."), off: out.off.includes("Person 004 stays on the licence and keeps the seat.")
+        && out.off.includes("once Person 002's Studio takes them off."), clean: out.errors.length === 0 };
+    check(Object.values(f).every(Boolean), "ad95 the bubbles that make or remove a team leader, add to a team and remove from one name the person in full", { f, out });
   },
   /* Another account on this Studio: while the page reads again, it shows nothing it read for the one before. */
   async ad75(browser) {

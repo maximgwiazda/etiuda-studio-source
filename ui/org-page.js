@@ -6,7 +6,7 @@
    What it shows is read by the shell's licenceOrg() and licencePeople(), each of which may fail alone; nothing here guesses a
    number either did not give. */
 (window.STUDIO_SCREENS = window.STUDIO_SCREENS || {}).org = function (core) {
-  const { $, API, I, S, T, adminOn, adminTabIn, bubbleModule, errOf, esc, firstNameOf, onScreen, openHomeTeam, paint, saidOn, saidText, searchFold, switchAsking } = core;
+  const { $, API, I, S, T, adminOn, adminTabIn, bubbleModule, errOf, esc, onScreen, openHomeTeam, paint, saidOn, saidText, searchFold, switchAsking } = core;
   const ADM = core.admParts;
 
   const st = () => S.og || (S.og = { data: null, orgSaid: null, peopleSaid: null, view: "org", scope: null, full: false, cur: -1, q: "", act: null, notes: [], asked: new Set() });
@@ -108,7 +108,7 @@
     if (!teamsKnown()) return a;
     return a.concat(m.teams.filter((t) => !t.lead && !t.w).map((t) => ({ t, label: t.name, why: T("no leader") })),
       m.teams.filter((t) => (t.x || (t.o && t.o.lapsed)) && t.lead && !t.w).map((t) => (t.x ? { t, label: t.name, why: T("lapsed") }
-        : { t, label: t.name, why: T("{N} waiting", { N: N(t.o.n) }), say: T("Still waiting since {DATE}. {LEADER}'s Studio makes the changes when it next opens.", { DATE: dayMs(t.o.at), LEADER: nameOf(m, t.lead).trim().split(/\s+/)[0] }) })));
+        : { t, label: t.name, why: T("{N} waiting", { N: N(t.o.n) }), say: T("Still waiting since {DATE}. {LEADER}'s Studio makes the changes when it next opens.", { DATE: dayMs(t.o.at), LEADER: nameOf(m, t.lead) }) })));
   }
 
   /* ---- THE BOARD ----------------------------------------------------------------------------------------------------------------------
@@ -1005,15 +1005,15 @@
         : T("{NEW} becomes team leader once their Studio takes the team over.", { NEW: r.name }) + " " + T("Until then the team has no team leader.");
       const keep = t.on > 0 ? T("The people on the team keep the catalogs they have. New revisions wait until {NEW} publishes one.", { NEW: r.name }) : "";
       /* Only where the page's data says they lead no team: the press then makes them one, and the shell is told so. */
-      const makes = isLeader(m, r.v) ? "" : T("This makes {FIRST} a team leader.", { FIRST: firstNameOf(r.name) || r.name });
+      const makes = isLeader(m, r.v) ? "" : T("This makes {PERSON} a team leader.", { PERSON: r.name });
       const dim = [keep, makes].filter(Boolean).join(" ");
       return '<p class="vb-out" data-og-out>' + esc(first) + "</p>" + (dim ? '<p class="vb-out vb-dim"' + (makes ? " data-og-makes" : "") + ">" + esc(dim) + "</p>" : "");
     }
     if (!r) return "";
     if (picksTeam(a)) {
-      const t = m.byTeam.get(a.pick), one = a.keep.length === 1, v = { FIRST: one ? firstNameOf(nameIs(a.keep[0])) || nameIs(a.keep[0]) : "", TEAM: t.label, NEW: t.label, OLD: teamLabel(a.team), LEADER: nameIs(t.lead) || T("Team leader") };
-      return '<p class="vb-out" data-og-out>' + esc(a.kind === "team-add" ? (one ? T("{FIRST} gets {TEAM}'s catalogs once {LEADER}'s Studio lets them in.", v) : T("They get {TEAM}'s catalogs once {LEADER}'s Studio lets them in.", v))
-        : one ? T("{FIRST} gets {NEW}'s catalogs once its team leader's Studio lets them in, and leaves {OLD} once that team's Studio takes them off.", v)
+      const t = m.byTeam.get(a.pick), one = a.keep.length === 1, v = { PERSON: one ? nameIs(a.keep[0]) : "", TEAM: t.label, NEW: t.label, OLD: teamLabel(a.team), LEADER: nameIs(t.lead) || T("Team leader") };
+      return '<p class="vb-out" data-og-out>' + esc(a.kind === "team-add" ? (one ? T("{PERSON} gets {TEAM}'s catalogs once {LEADER}'s Studio lets them in.", v) : T("They get {TEAM}'s catalogs once {LEADER}'s Studio lets them in.", v))
+        : one ? T("{PERSON} gets {NEW}'s catalogs once its team leader's Studio lets them in, and leaves {OLD} once that team's Studio takes them off.", v)
         : T("They get {NEW}'s catalogs once its team leader's Studio lets them in, and leave {OLD} once that team's Studio takes them off.", v)) + "</p>";
     }
     if (a.kind === "transfer") return '<p class="vb-out" data-og-out>' + esc(T("{PERSON} becomes the owner when they next open Studio. Until then you remain the owner and can cancel; afterwards, a co-administrator.", { PERSON: r.name })) + "</p>";
@@ -1037,17 +1037,17 @@
     }
     if (a.kind === "team-off") {
       const t = m.byTeam.get(a.team), last = a.keep.filter((q) => { const x = pOf(q); return x && new Set(x.leads.concat(x.teams)).size === 1; }).length;
-      const v = { FIRST: firstNameOf(nameIs(a.keep[0])) || nameIs(a.keep[0]), LEADER: (t && nameIs(t.lead)) || T("Team leader") };
+      const v = { PERSON: nameIs(a.keep[0]), LEADER: (t && nameIs(t.lead)) || T("Team leader") };
       return p + esc(many ? T("They stay on the licence and keep their seats. From now on the team's catalogs reach no new computer of theirs. Their computers keep what they have and get no new revision once {LEADER}'s Studio takes them off.", v)
-        : T("{FIRST} stays on the licence and keeps the seat. From now on the team's catalogs reach no new computer of theirs. Their computers keep what they have and get no new revision once {LEADER}'s Studio takes them off.", v)) + "</p>"
+        : T("{PERSON} stays on the licence and keeps the seat. From now on the team's catalogs reach no new computer of theirs. Their computers keep what they have and get no new revision once {LEADER}'s Studio takes them off.", v)) + "</p>"
         + (!last ? "" : d + esc(!many ? T("This is their only team: without a team, they receive no team catalogs.") : last === 1 ? T("1 of them is on no other team: without a team, they receive no team catalogs.")
           : T("{N} of them are on no other team: without a team, they receive no team catalogs.", { N: N(last) })) + "</p>");
     }
-    if (a.kind === "make") return p + esc(T("{FIRST} can then be given teams to lead.", { FIRST: firstNameOf(nameIs(a.persons[0])) || nameIs(a.persons[0]) })) + "</p>";
+    if (a.kind === "make") return p + esc(T("{PERSON} can then be given teams to lead.", { PERSON: nameIs(a.persons[0]) })) + "</p>";
     if (a.kind === "stop") {
       const x = pOf(a.persons[0]), led = x ? x.leads.map((id) => (m.byTeam.get(id) || {}).label).filter(Boolean) : [];
       return (led.length ? p + "<b>" + esc(T("{TEAMS} will have no team leader until one is chosen.", { TEAMS: led.join(", ") })) + "</b></p>"
-        : p + esc(T("{FIRST} leads no team, so no team is affected.", { FIRST: firstNameOf(nameIs(a.persons[0])) || nameIs(a.persons[0]) })) + "</p>")
+        : p + esc(T("{PERSON} leads no team, so no team is affected.", { PERSON: nameIs(a.persons[0]) })) + "</p>")
         + d + esc(T("They stay on the licence and on the teams they are a member of.")) + "</p>";
     }
     if (a.kind === "co-remove") return p + esc(youAre(a.persons[0]) ? T("You lose access to this tab at once. Your teams and work are unchanged.") : T("{PERSON} loses access to this tab at once. Their teams and work are unchanged.", { PERSON: nameIs(a.persons[0]) })) + "</p>";
@@ -1429,11 +1429,15 @@
     "og-lic-pick": async (el) => {
       const v = el.getAttribute("data-v"), g = st();
       g.lics = false;
-      const r = API && API.licenceChoose ? await API.licenceChoose(v) : null;
+      let r = null, lost = false;
+      try { r = API && API.licenceChoose ? await API.licenceChoose(v) : null; } catch { lost = true; }
+      /* A rejected choice: which licence is held is read, not assumed. */
+      if (lost) { let l = null; try { l = await API.licence(); } catch { l = null; } if (l && !l.error) S.lic = l; }
       if (r && !r.error && S.lic) { S.lic.administers = r.administers; S.lic.adminLicence = r.adminLicence; }
       g.data = null; g.orgSaid = null; g.peopleSaid = null; g.scope = null; g.view = "org"; g.act = null; g.notes = []; g.q = ""; FOUND = null;
       orgPaint();
       await orgLoad();
+      if (lost) note(g.orgSaid ? ADM.notRead() : ADM.notConfirmed(""), { elKey: '#main [data-act="og-lic"]' });
     },
     "og-export": () => pageExport(),
     "og-leader": (el) => leaderAsk(el.getAttribute("data-v"), el),

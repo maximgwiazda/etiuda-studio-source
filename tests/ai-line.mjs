@@ -133,6 +133,8 @@ async function sendLine(page, job) {
   await page.waitForFunction((q) => { const e = document.querySelector(q); return !!e && !e.querySelector("[data-ai-send]") && !e.querySelector('[role="status"]'); }, { timeout: 15000 }, JOB(job));
   return sh.sent.slice(n).map((r) => { const m = JSON.parse(r.body).messages; return { system: m[0].content, user: m[1].content, turns: m.length }; });
 }
+/** The new reply's category, chosen in its section as a press does. */
+const pickCat = (page, id) => page.evaluate((x) => document.querySelector('.edw [data-act="nc-cat"][data-id="' + x + '"]').click(), id);
 const fill = async (page, sel, words) => { await page.evaluate((q) => { const f = document.querySelector(q); f.focus(); f.select(); }, sel); await page.keyboard.press("Delete"); await page.evaluate((w) => document.execCommand("insertText", false, w), words); };
 async function situation(page) { await act(page, "card-new"); await page.waitForSelector("#newCardSituation", { visible: true, timeout: 8000 }); }
 async function importDoor(page) { await act(page, "import"); await page.waitForSelector("#imText", { visible: true, timeout: 8000 }); }
@@ -197,7 +199,7 @@ try {
       "a translation's line draws the message and the instruction the door is handed, character for character", { requests: went.length, drawn: drawn[0] });
   });
   if (reach("al6")) await block("al6", async (page) => {
-    await situation(page); await fill(page, "#newCardSituation", SHORT); await page.select("#newCardCat", storms);
+    await situation(page); await fill(page, "#newCardSituation", SHORT); await pickCat(page, storms);
     const drawn = await askLine(page, "situation");
     const at = await page.evaluate((q) => { const e = document.querySelector(q + " .ai-shown"), s = document.querySelector(q + " [data-ai-send]"); e.scrollTop = e.scrollHeight; s.scrollIntoView({ block: "nearest" });
       const r = document.createRange(), t = e.firstChild; r.setStart(t, t.length - 9); r.setEnd(t, t.length); const l = r.getBoundingClientRect(), b = e.getBoundingClientRect(), x = s.getBoundingClientRect();
@@ -221,7 +223,7 @@ try {
     await situation(page);
     const off = await edits(page, "situation", "#newCardSituation");
     await fill(page, "#newCardSituation", SHORT); await askLine(page, "situation");
-    await page.select("#newCardCat", fuel); await frame(page);
+    await pickCat(page, fuel); await frame(page);
     if (await sendThere(page, "situation")) off.push("another category: Send still stands");
     const next = await askLine(page, "situation");
     if (!/north quay/.test(next[0]) || /Open at eight/.test(next[0])) off.push("another category: the next line shows the category before's replies");
@@ -237,6 +239,9 @@ try {
     await page.waitForFunction((x) => !!document.querySelector('.edw[data-card="' + x + '"]'), { timeout: 8000 }, ex);
     const w = '.edw[data-card="' + ex + '"]';
     await situation(page); await fill(page, "#newCardSituation", SHORT); await askLine(page, "situation");
+    /* the two editors stand one over the other: a press brings the reply's to the front, as a person's would */
+    await page.evaluate((q) => document.querySelector(q + " .edw-head").dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })), w);
+    await page.waitForFunction((q) => !document.querySelector(q).classList.contains("ed-back"), { timeout: 8000 }, w);
     await page.evaluate((q) => { const f = document.querySelector(q + ' textarea[data-f="body"]'); f.focus(); f.select(); }, w);
     await page.keyboard.type("Open at nine.");
     await page.evaluate((q) => document.querySelector(q + ' [data-act="ce-save"]').click(), w);

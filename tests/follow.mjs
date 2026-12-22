@@ -370,7 +370,7 @@ LEGS["962s7e"] = async () => {
     && pairedPl(WINDOWS_NO_VAULT, "Nie wysłano prośby o dołączenie: system Windows nie mógł zapieczętować klucza dla tego konta. Pomóc może wylogowanie z systemu Windows, ponowne zalogowanie i ponowne otwarcie programu.");
   /* A member key that will not open, with the vault able to seal, says so and not that no keyring is open, on every platform. */
   const deaf = Object.assign({}, o.vault, { open: () => { throw new Error("will not open"); } });
-  const UNOPENED = "This Studio's member key could not be opened, so no request to join was sent.";
+  const UNOPENED = "This Studio's team member key could not be opened, so no request to join was sent.";
   const unopenedOn = (platform) => {
     Object.defineProperty(process, "platform", { value: platform, configurable: true });
     try { M.ensureMember(o.memberFile, deaf, { signingPublic: o.open.public + "00" }); return ""; }

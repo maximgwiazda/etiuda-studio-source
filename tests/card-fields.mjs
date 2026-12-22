@@ -3,18 +3,18 @@
  *     node tests/card-fields.mjs [--keep]
  *
  * The format names on a card the two intent flags (allIntents, intentTop) and the language pin (lockLang); Studio
- * carried them and wrote none. saveCard now writes each by the format's own reading, and the card pane holds a tick
- * or a select for each. The page runs on tests/page-stand-in.mjs with its bridge answered by the real module.
+ * carried them and wrote none. saveCard writes each by the format's own reading; the card window offers the pin, and keeps
+ * the two flags as the file holds them. The page runs on tests/page-stand-in.mjs with its bridge answered by the real module.
  *
  *   cfl1  the intent flags are written as true and taken off by false
  *   cfl4  the language pin is written for a declared language, taken off by "", and refused for one not declared
  *   cfl5  a pin on a third language survives saves of other fields, a reopen and a publish
  *   cfl6  reopened, the draft carries every field
  *   cfl7  published, the edition carries every field, and the pinned reader loads it with each in its runtime field
- *   cfl8  the window's Advanced holds the two intent ticks and the pin, each showing what the card holds, and no control for the
- *         retired forms of the name, the pin's segment out of the Tab order while its tick is off; a catalog of one language has no
- *         pin, and a catalog with no Polish shows nothing Polish; there, a pin on a language no longer declared shows and is cleared
- *   cfl9  ticks pressed and the pin turned in the page land in the file through saveCard, and the page's card follows it
+ *   cfl8  the window's Layout holds the shape and the reply's language, each showing what the card holds, and no control for the
+ *         retired marks or forms of the name; a catalog of one language has no language choice, and a catalog with no Polish shows
+ *         nothing Polish; there, a pin on a language no longer declared shows and is cleared
+ *   cfl9  a language chosen in the page lands in the file through saveCard, and the page's card follows it
  *   cfl11 a field given in a shape the format cannot hold is refused, never skipped
  *   cfl12 removing a language takes the pin off a card pinned to it
  *   cfl13 the removal's confirmation counts the cards whose language pin it will clear
@@ -24,11 +24,9 @@
  * WHAT IT CANNOT SEE, said rather than implied: how the block looks in the pane, which is judged by eye against the sheet.
  *
  * PROVED BY MAKING IT FAIL, in a scratch copy of the tree (tests/plant-copy.mjs): the flags' write taken out
- * (b1018-flags) reddens cfl1; the pin (b1018-lock), cfl4; the pin's segment kept out of the Tab order while off
- * (pin-off-keys), cfl8a; the page's tick save (b1018-flag-act), cfl9a; the pin's segment (pin-seg) and tick (pin-tick)
- * actions, cfl9b; a flag that is not true or false (f1-card-types), cfl11; a pin that is not a string (f1-card-lock),
- * cfl11; the clearing of a pin on the removed language (f2-pin), cfl12; the confirmation's count of those cards
- * (f2-pins), cfl13. ETIUDA_PLANTS=off skips them and counts each.
+ * (b1018-flags) reddens cfl1; the pin (b1018-lock), cfl4; the page's language save (pin-seg), cfl9a; a flag that is not true
+ * or false (f1-card-types), cfl11; a pin that is not a string (f1-card-lock), cfl11; the clearing of a pin on the removed
+ * language (f2-pin), cfl12; the confirmation's count of those cards (f2-pins), cfl13. ETIUDA_PLANTS=off skips them and counts each.
  *
  * Node only, no window, no Electron. Exit 0 when every check holds, 1 when any fails.
  */
@@ -47,7 +45,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SELF = fileURLToPath(import.meta.url);
 const SCRATCH = path.join(ROOT, "scratch", "card-fields");
-const EXPECTED = 28;
+const EXPECTED = 28 - 3;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -129,7 +127,7 @@ async function main(argv) {
 
   /* ---- the page --------------------------------------------------------------------------------- */
   const calls = [], calls0 = calls;
-  const api = { saveCard: (d, i, p) => { calls.push(p); return wire(S.saveCard(d, i, p)); } };
+  const api = { saveCard: (d, i, p) => { calls.push(p); return wire(S.saveCard(d, i, p)); }, cardHistory: (d, i) => wire(S.cardHistory(d, i)) };
   /* CARD_FIELDS_APP=<a copy of ui/app.js> reads that copy instead, which is how the page's legs were shown red before Advanced */
   const home = loadPage({ uiLang: "en", api, source: process.env.CARD_FIELDS_APP ? fs.readFileSync(path.resolve(process.env.CARD_FIELDS_APP), "utf8") : undefined });
   const P = home.page;
@@ -139,24 +137,17 @@ async function main(argv) {
   P.S.host = { tour: { offered: true }, langs: { builtIn: ["en", "pl"], endonyms: { en: "English", pl: "Polski" } } };
   P.S.open = Object.assign({}, o, { lint: o.lint || { errors: 0, warnings: 0, rows: [] }, awaiting: o.awaiting || [] });
   P.S.screen = "project"; P.S.section = "cards"; P.S.lang = "en"; P.S.sel = ca; P.S.q = "";
-  const own = (id) => P.cardOwnHtml(P.cardById(id));
-  const tickOn = (h, k) => new RegExp('class="cbx on"[^>]*data-act="card-flag" data-k="' + k + '"').test(h);
-  const tickHas = (h, k) => new RegExp('data-act="card-flag" data-k="' + k + '"').test(h);
-  const segOf = (h, act) => (h.match(new RegExp('data-act="' + act + '" data-v="[^"]*"', "g")) || []).map((x) => /data-v="([^"]*)"/.exec(x)[1]);
-  const segOn = (h, act) => (new RegExp('class="on"[^>]*data-act="' + act + '" data-v="([^"]*)"').exec(h)
-    || new RegExp('data-act="' + act + '" data-v="([^"]*)"[^>]*aria-checked="true"').exec(h) || [])[1] || "";
-  const pinOn = (h) => /class="cbx on"[^>]*data-act="card-pin"/.test(h);
-  /* the segment's radios out of the keyboard's reach: each tabindex -1 and aria-disabled, none in the Tab order */
-  const segKeys = (h, act) => (h.match(new RegExp('<span[^>]*data-act="' + act + '"[^>]*>', "g")) || []).map((x) => /tabindex="-1"/.test(x) && /aria-disabled="true"/.test(x) ? "off" : /tabindex="0"/.test(x) ? "on" : "?");
-  const retired = (h) => ["firstOnly", "paxVoc", "paxOwn"].some((k) => tickHas(h, k)) || /card-address|card-lock|vocative|Polish only/i.test(h);
+  const own = (id) => P.layoutHtml(P.cardById(id));
+  const radios = (h, act) => Array.from(h.matchAll(new RegExp('role="radio" aria-checked="(true|false)"[^>]*data-act="' + act + '" data-v="([^"]*)"', "g")), (m) => [m[2], m[1] === "true"]);
+  const segOf = (h, act) => radios(h, act).map((x) => x[0]);
+  const segOn = (h, act) => radios(h, act).filter((x) => x[1]).map((x) => x[0]).join(",") || (radios(h, act).length ? "none" : "");
+  const retired = (h) => /card-flag|card-address|card-pin|vocative|Polish only/i.test(h);
   const hA = own(ca), hB = own(cb);
-  check(tickHas(hA, "allIntents") && tickHas(hA, "intentTop") && !tickOn(hA, "allIntents") && tickOn(hA, "intentTop")
-        && J(segOf(hA, "rp-shape")) === J(["plain", "alts", "steps"]) && J(segOf(hA, "card-pin-lang")) === J(["en", "pl", "de"])
-        && !pinOn(hA) && /class="adv-pin off"/.test(hA) && pinOn(hB) && segOn(hB, "card-pin-lang") === "de" && !retired(hA) && !retired(hB)
-        && J(segKeys(hA, "card-pin-lang")) === J(["off", "off", "off"]) && J(segKeys(hB, "card-pin-lang")) === J(["on", "on", "on"]),
-    "cfl8a Advanced holds the shape, the two intent ticks showing what the card holds, and the pin as a tick and a segment of the"
-    + " catalog's languages showing the card's, greyed and out of the Tab order while off; no first-name, vocative, own-form or address control: "
-    + J({ shape: segOf(hA, "rp-shape"), pin: segOf(hA, "card-pin-lang"), pinB: segOn(hB, "card-pin-lang"), keys: [segKeys(hA, "card-pin-lang"), segKeys(hB, "card-pin-lang")], retired: [retired(hA), retired(hB)] }));
+  check(J(segOf(hA, "rp-shape")) === J(["plain", "alts", "steps"]) && J(segOf(hA, "ce-lock")) === J(["", "en", "pl", "de"])
+        && radios(hA, "ce-lock")[0][1] === true && segOn(hB, "ce-lock") === "de" && !retired(hA) && !retired(hB),
+    "cfl8a Layout holds the shape and the reply's language, the conversation's or one of the catalog's, each showing what the reply"
+    + " holds; no tick for the retired marks, no first-name, vocative, own-form or address control: "
+    + J({ shape: segOf(hA, "rp-shape"), lock: radios(hA, "ce-lock"), lockB: segOn(hB, "ce-lock"), retired: [retired(hA), retired(hB)] }));
   const solo = await S.newProject(root, "Solo", [{ code: "en", name: "English" }]);
   const soloShelf = (await S.addTag(solo.dir, "shelf", { en: "Moorings" })).tag.id;
   const cs = (await wire(S.addCard(solo.dir, soloShelf, "Greeting", "Good morning, {NAME_VOCATIVE}."))).card.id;
@@ -169,39 +160,36 @@ async function main(argv) {
   pinStale.lockLang = "de";
   const hStale = own(cs), soloSel = P.S.sel, soloCalls = calls0.length;
   P.S.sel = cs;
-  P.ACTS["card-pin"]({ getAttribute: () => null });
+  P.ACTS["ce-lock"]({ getAttribute: (n) => (n === "data-v" ? "" : null) });
   await P.flush(); await settle();
   const staleGone = !("lockLang" in pinStale), staleSent = J(calls0.slice(soloCalls));
   P.S.sel = soloSel;
   P.S.open = keep8;
-  check(tickHas(hS, "allIntents") && tickHas(hS, "intentTop") && !/data-act="card-pin/.test(hS) && !retired(hS) && !/data-l="pl"|Polish|Polski/.test(soloWhole),
-    "cfl8b a catalog of one language shows no pin, though the card holds one, and nothing Polish anywhere in the card's editor: "
-    + J({ pin: /card-pin/.test(hS), polish: /data-l="pl"|Polish|Polski/.test(soloWhole) }));
-  check(pinOn(hStale) && !/data-act="card-pin-lang"/.test(hStale) && staleGone && staleSent === J([{ lockLang: "" }]),
-    "cfl8c on a catalog of one language a pin on a language it no longer declares shows ticked with no segment, and its tick clears it: "
-    + J({ ticked: pinOn(hStale), seg: /card-pin-lang/.test(hStale), gone: staleGone, sent: staleSent }));
+  check(!/data-act="ce-lock"/.test(hS) && !retired(hS) && !/data-l="pl"|Polish|Polski/.test(soloWhole),
+    "cfl8b a catalog of one language shows no language choice, though the card holds one, and nothing Polish anywhere in the card's editor: "
+    + J({ lock: /ce-lock/.test(hS), polish: /data-l="pl"|Polish|Polski/.test(soloWhole) }));
+  check(segOn(hStale, "ce-lock") === "de" && J(segOf(hStale, "ce-lock")) === J(["", "de"]) && staleGone && staleSent === J([{ lockLang: "" }]),
+    "cfl8c on a catalog of one language a pin on a language it no longer declares shows chosen, and the conversation's clears it: "
+    + J({ lock: radios(hStale, "ce-lock"), gone: staleGone, sent: staleSent }));
 
   calls.length = 0;
   P.S.sel = cb;
-  const press = (act, extra, value) => P.ACTS[act]({ getAttribute: (n) => Object.assign({ "data-act": act }, extra)[n] || null, value });
+  const press = (act, extra, value) => P.ACTS[act]({ getAttribute: (n) => { const a = Object.assign({ "data-act": act }, extra); return n in a ? a[n] : null; }, value });
   const was9 = pick(cardIn(cb));
-  press("card-flag", { "data-k": "allIntents" });
-  press("card-pin-lang", { "data-v": "pl" });
+  press("ce-lock", { "data-v": "pl" });
   await P.flush(); await settle();
   const c9 = pick(cardIn(cb));
-  check(J(c9) === J(pick(Object.assign({}, was9, { allIntents: true, lockLang: "pl" }))) && calls.length === 1 && J(calls[0]) === J({ allIntents: true, lockLang: "pl" }),
-    "cfl9a a tick pressed and the pin's segment turned go as one save and land in the file: " + J([was9, c9, calls]));
+  check(J(c9) === J(pick(Object.assign({}, was9, { lockLang: "pl" }))) && calls.length === 1 && J(calls[0]) === J({ lockLang: "pl" }),
+    "cfl9a a language chosen goes as one save and lands in the file, the card's other marks as they were: " + J([was9, c9, calls]));
   const pc = P.cardById(cb);
   calls.length = 0;
-  press("card-pin", {});
+  press("ce-lock", { "data-v": "" });
   await P.flush(); await settle();
   const off9 = pick(cardIn(cb));
-  press("card-pin-lang", { "data-v": "pl" });   /* the segment is greyed while the tick is off, and writes nothing */
-  await P.flush(); await settle();
-  press("card-pin", {});
+  press("ce-lock", { "data-v": "en" });
   await P.flush(); await settle();
   check(!("lockLang" in off9) && cardIn(cb).lockLang === "en" && J(pick(pc)) === J(pick(cardIn(cb))) && J(calls) === J([{ lockLang: "" }, { lockLang: "en" }]),
-    "cfl9b the pin's tick takes the pin off, the segment then writes nothing, and the tick pressed again pins the catalog's first language, the page's card following the file: "
+    "cfl9b the conversation's takes the pin off, and a language chosen again pins it, the page's card following the file: "
     + J({ off: off9, now: pick(cardIn(cb)), calls }));
 
   /* ---- additional type and pin checks --------------------------------------------------------------- */
@@ -266,10 +254,7 @@ async function main(argv) {
     plants: [
       { mark: "b1018-flags", leg: "cfl1", rel: "src/studio.mjs", line: "    void 0;" },
       { mark: "b1018-lock", leg: "cfl4", rel: "src/studio.mjs", line: "    else if (codes.indexOf(l) >= 0) void 0;" },
-      { mark: "b1018-flag-act", leg: "cfl9a", rel: "ui/app.js", line: "      void on;" },
-      { mark: "pin-seg", leg: "cfl9b", rel: "ui/app.js", line: "      if (!c || langs().indexOf(v) < 0 || v === c.lockLang) return;" },
-      { mark: "pin-tick", leg: "cfl9b", rel: "ui/app.js", line: "      const v = langs()[0];" },
-      { mark: "pin-off-keys", leg: "cfl8a", rel: "ui/app.js", line: "      + pinSeg + \"</div>\";" },
+      { mark: "pin-seg", leg: "cfl9a", rel: "ui/app.js", line: "      queueSave(c.id, { lockLang: \"\" });" },
       { mark: "f1-card-types", leg: "cfl11", rel: "src/studio.mjs", line: "    void 0;" },
       { mark: "f1-card-lock", leg: "cfl11", rel: "src/studio.mjs", line: "    void 0;" },
       { mark: "f2-pin", leg: "cfl12", rel: "src/studio.mjs", line: "    void 0;" },

@@ -1443,17 +1443,17 @@ async function main() {
       html[lang + k] = P.node("#main").innerHTML.replace(/&#39;/g, "'").replace(/&amp;/g, "&").replace(/\u00a0/g, " ");
     }
     const has = (h, t) => h.indexOf(t) >= 0;
-    const COMING = "Quay team is now led from here. Its catalog is on its way: it arrives once a member's computer is online, usually within minutes.";
-    const COMING_PL = "Zespół Quay team jest teraz prowadzony z tego Studia. Katalog zespołu jest w drodze: dotrze, gdy komputer któregoś z członków połączy się z siecią, zwykle w ciągu kilku minut.";
+    const COMING = "Quay team is now led from here. Its catalog is on its way: it arrives once a team member's computer is online, usually within minutes.";
+    const COMING_PL = "Zespół Quay team jest teraz prowadzony z tego Studia. Katalog zespołu jest w drodze: dotrze, gdy komputer któregoś z członków zespołu połączy się z siecią, zwykle w ciągu kilku minut.";
     const text = Object.values(html).join("\n");
     const parts = {
       views: !!views.mid && views.mid.ins[0].moving === true && views.mid.ins[0].catalog === "coming" && views.done.ins[0].moving === false && views.done.ins[0].catalog === "coming"
         && views.came.ins[0].catalog === "came" && stale === null && (() => { const v = M.teamView(M.noteMoves({}, [FX.rows.inSome], NOW), T_NEW, NOW); return !!v && v.ins[0].moving === true && v.ins[0].catalog === ""; })(),
-      moving: has(html.enmid, "members moved: 1 of 4") && has(html.enmid, "Desks that are switched off move when next opened.") && has(html.enmid, COMING),
+      moving: has(html.enmid, "team members moved: 1 of 4") && has(html.enmid, "Desks that are switched off move when next opened.") && has(html.enmid, COMING),
       done: has(html.endone, COMING) && !has(html.endone, "members moved"),
       /* MOVED (the copywriter's rewording): was "Quay team's catalog has arrived." */
       came: has(html.encame, "The catalog for Quay team has arrived.") && !has(html.encame, "is on its way"),
-      polish: has(html.plmid, "przeniesieni członkowie: 1 z 4") && has(html.plmid, "Wyłączone stanowiska przejdą po ponownym uruchomieniu.") && has(html.plmid, COMING_PL)
+      polish: has(html.plmid, "przeniesieni członkowie zespołu: 1 z 4") && has(html.plmid, "Wyłączone stanowiska przejdą po ponownym uruchomieniu.") && has(html.plmid, COMING_PL)
         && has(html.plcame, "Katalog zespołu Quay team dotarł."),
       none: !/until|returns to|do kiedy|wróci/i.test(text),
     };
@@ -1913,7 +1913,7 @@ async function main() {
         && [edited, published].every((r) => !!r.late && r.late.ins.length === 1 && !!r.late.ins[0].newer && r.late.ins[0].newer.copy === true),
       en: has(html.enedited, NEWER) && /data-act="tp-move-copy" data-move="[0-9a-f]{32}"/.test(html.enedited) && has(html.enedited, "Add as a separate catalog")
         && has(html.enpublished, SAME) && !has(html.enpublished, "newer revision"),
-      pl: has(html.pledited, "Z komputera członka zespołu przyszło nowsze wydanie katalogu, ale katalog zmieniono już tutaj, więc go nie przyjęto.")
+      pl: has(html.pledited, "Z komputera członka zespołu przyszła nowsza wersja katalogu, ale katalog zmieniono już tutaj, więc jej nie przyjęto.")
         && has(html.pledited, "Dodaj jako osobny katalog")
         && has(html.plpublished, "Z komputera członka zespołu przyszła wersja 6, ale tutaj opublikowano już wersję 6, więc nie została przyjęta."),
       act: !!pressed.edited && pressed.edited.asked[0] === MOVE_A && pressed.edited.cover === "upgrade" && pressed.edited.file === edited.c.file,

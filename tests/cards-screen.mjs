@@ -345,7 +345,7 @@ async function main(argv) {
       review: +((document.querySelector('#rail a[data-v="proposals"] .num') || {}).textContent || 0),
       awaits: !!document.querySelector('#main [data-act="await-filter"]'),
       editor: (function () { const w = ${HAND}, n = w && w.querySelector(".ce-name"); return n && n.firstChild ? n.firstChild.textContent || "" : ""; })(),
-      shelf: ((${HAND} || document).querySelector('[data-f="shelf"]') || {}).value || "",
+      shelf: (((${HAND} || document).querySelector('[data-act="ce-cat"][aria-checked="true"]') || document.createElement("i")).getAttribute("data-id")) || "",
       id: (window.STUDIO_READY || {}).sel || "",   /* moved: was the row marked sel, as HAND */
       cover: !document.querySelector("#scrim").hidden,
       acts: ${ACTS},
@@ -472,7 +472,7 @@ async function main(argv) {
       rows: Array.from(document.querySelectorAll("#main tr.pick[data-id]")).map(e => e.getAttribute("data-id")),
       rail: (document.querySelector('#rail a[data-v="cards"] .num') || {}).textContent || "",
       review: +((document.querySelector('#rail a[data-v="proposals"] .num') || {}).textContent || 0),
-      intents: Array.from(((${HAND}) || document).querySelectorAll('#intentChips .chip')).map(e => e.getAttribute("data-id")),   /* the copy's own window, in hand */
+      intents: Array.from(((${HAND}) || document).querySelectorAll('#intentRows [data-act="intent-remove"]')).map(e => e.getAttribute("data-id")),   /* the copy's own window, in hand */
     }`);
     lintAfterDup = dup.review;
     dupId = dup.rows[2] || "";

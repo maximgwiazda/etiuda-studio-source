@@ -573,7 +573,7 @@ const PLANTS = [
   /* ui-new-name-field went with Make a team's cover. ui-new-name-sent RE-AIMED: was "API.teamNew()" sending nothing typed, now a name sent. */
   { mark: "ui-new-name-sent", leg: "tn6", rel: "ui/app.js", line: "      try { r = await API.teamNew(\"Team\"); } catch (e) { r = null; }" },
   { mark: "ui-team-default", leg: "tn11", rel: "ui/app.js", line: "    || \"\";" },
-  { mark: "ui-team-default-pl", leg: "tn11", rel: "ui/app.js", line: "    const full = T(\"{PERSON}'s team\", { PERSON: firstNameOf(person) });" },
+  { mark: "ui-team-default-pl", leg: "tn11", rel: "ui/app.js", line: "    const full = T(\"{PERSON}'s team\", { PERSON: person.split(\" \")[0] });" },
   { mark: "toast-team-default", leg: "tn11", rel: "src/waiting.mjs", line: "    const teamName = named;" },
   { mark: "st-toast-first", leg: "tn11", rel: "shell/main.js", line: "    leadName: \"\"," },
   { mark: "ui-team-own", leg: "tn13", rel: "ui/app.js", line: "  const teamOwnName = (t) => false" },

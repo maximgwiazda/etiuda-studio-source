@@ -429,10 +429,10 @@ async function main(argv) {
       "Enter publishes", "of 5", "Every desk that reads the folder is offered this revision",
       "rev "].filter(w => ph.indexOf(w) >= 0);
     check(pl.sandbox.STUDIO_T.ready("publish") && english.length === 0 && /Przed publikacją/.test(ph) && !/Przez co przechodzi/.test(ph)
-          && !/Opis wydania/.test(ph) && /5 z 5/.test(ph)
+          && !/Opis (wydania|wersji)/.test(ph) && /5 z 5/.test(ph)
           && /3 odpowiedzi wycofane|2 odpowiedzi wycofane/.test(ph) && /2 osoby, komputery: 2/.test(ph)
-          && ph.indexOf("Notatka do tego wydania") >= 0
-          && ph.indexOf("Każde stanowisko, które czyta ten folder, dostanie propozycję tego wydania, a u nikogo nic się nie zmieni, dopóki jej nie przyjmie.") >= 0
+          && ph.indexOf("Notatka do tej wersji") >= 0
+          && ph.indexOf("Każde stanowisko, które czyta ten folder, dostanie propozycję tej wersji, a u nikogo nic się nie zmieni, dopóki jej nie przyjmie.") >= 0
           && !/epok/i.test(ph),
       "pr2f the press turns Polish whole, its counted words in their few forms: " + JSON.stringify(english));
 
@@ -470,9 +470,9 @@ async function main(argv) {
       folder: "Revision 2 is in the folder. Each computer offers it, and its user decides.",
       folderLater: "Revision 2 is in the folder. Each computer loads it from there by itself, between conversations." };
     const wantPl = { sending: "Wysyłanie na serwery Etiudy…", way: "Wysyłanie na serwery Etiudy…",
-      offline: "Zapisano na tym komputerze. Studio wyśle wydanie przy najbliższym połączeniu, chyba że wcześniej nowe wydanie opublikuje inny komputer.",
+      offline: "Zapisano na tym komputerze. Studio wyśle wersję przy najbliższym połączeniu, chyba że wcześniej nową wersję opublikuje inny komputer.",
       folder: "Wersja 2 jest już w folderze. Każdy komputer zaproponuje jej wczytanie, a decyzja należy do użytkownika.",
-      folderLater: "Wydanie 2 jest już w folderze. Każdy komputer sam wczytuje je stamtąd, między rozmowami." };
+      folderLater: "Wersja 2 jest już w folderze. Każdy komputer sam wczytuje ją stamtąd, między rozmowami." };
     const cases = { sending: { state: "sending" }, way: { state: "way" }, offline: { state: "offline" }, folder: { dots: false, state: "written" },
       folderLater: { dots: false, state: "written", later: true } };
     const gotEn = {}, gotPl = {};
@@ -546,7 +546,7 @@ async function main(argv) {
         + JSON.stringify([lost, reads, Z.S.plan.owed, title]));
     }
 
-    const w2FolderEn = "The edition is in the team's folder.", w2FolderPl = "Wydanie jest już w folderze zespołu.";
+    const w2FolderEn = "The edition is in the team's folder.", w2FolderPl = "Wersja jest już w folderze zespołu.";
     /* (b) a publish reply with syncFailed shows the W2 failure sentence in English and Polish, and a sync that outlasts the wait still says today's sentence */
     P.__get("prLanded")({ rev: 2, edition: "2026-10-22", ec: "press.ec", folder: relayFolder, syncFailed: true }, {}, P.__get("prDeskLine")());
     const bodyFailedEn = said(home.node("#pressedBody").textContent);
@@ -562,7 +562,7 @@ async function main(argv) {
 
     /* (c) pr3o: a reply is said by what the page knows, so a field it does not know adds no sentence. */
     const w4LaterEn = "The edition is in the team's folder. The team's own records could not be brought up to date this time, so they follow with the next publish; nothing needs doing now.";
-    const w4LaterPl = "Wydanie jest już w folderze zespołu. Zapisów zespołu nie udało się tym razem zaktualizować, więc zostaną uzupełnione przy następnej publikacji; teraz nic nie trzeba robić.";
+    const w4LaterPl = "Wersja jest już w folderze zespołu. Zapisów zespołu nie udało się tym razem zaktualizować, więc zostaną uzupełnione przy następnej publikacji; teraz nic nie trzeba robić.";
     P.__get("prLanded")({ rev: 2, edition: "2026-10-22", ec: "press.ec", folder: share, ringHeadLater: true }, {}, P.__get("prDeskLine")());
     const bodyLaterEn = said(home.node("#pressedBody").textContent);
     pl.page.__get("prLanded")({ rev: 2, edition: "2026-10-22", ec: "press.ec", folder: share, ringHeadLater: true }, {}, pl.page.__get("prDeskLine")());
@@ -579,7 +579,7 @@ async function main(argv) {
     /* (d) review 29, finding 2: a publish that went above a newer edition the folder already held says so, with that rev, in
        English and Polish (the copywriter's words), and an ordinary publish does not. */
     const r2En = "The folder already held revision 5 of this catalog, newer than this project's, so this one went out above it.";
-    const r2Pl = "W folderze była już wersja 5 tego katalogu, nowsza niż w tym projekcie, więc to wydanie wyszło z wyższym numerem.";
+    const r2Pl = "W folderze była już wersja 5 tego katalogu, nowsza niż w tym projekcie, więc ta wersja wyszła z wyższym numerem.";
     P.__get("prLanded")({ rev: 6, edition: "2026-10-22", ec: "press.ec", folder: share, folderNewer: 5 }, {}, P.__get("prDeskLine")());
     const bodyAboveEn = said(home.node("#pressedBody").textContent);
     pl.page.__get("prLanded")({ rev: 6, edition: "2026-10-22", ec: "press.ec", folder: share, folderNewer: 5 }, {}, pl.page.__get("prDeskLine")());
@@ -772,9 +772,9 @@ async function main(argv) {
           && /<b>Not yet loaded<\/b> on 1 computer/.test(sp(enYet.html)) && /on\u00a01/.test(enYet.html) && sp(enYet.field) === "0 of 1 computer has it",
         enAll: sp(said(enAll.html)).indexOf("Revision 2 is on the team's only computer.") >= 0,
         tick: /class="pwd-done"/.test(enAll.html) && enAll.html.indexOf(P.__get("I")("accept")) >= 0 && enAll.html.indexOf(P.__get("I")("verified")) < 0,
-        plYet: /<b>0<\/b><span>z 1 komputera ma już wydanie 2<\/span>/.test(sp(plYet.html)) && /komputery:\u00a01/.test(plYet.html)
-          && sp(plYet.field) === "Komputer z tym wydaniem: 0 z 1",
-        plAll: sp(said(plAll.html)).indexOf("Wydanie 2 jest już na jedynym komputerze zespołu.") >= 0,
+        plYet: /<b>0<\/b><span>z 1 komputera ma już wersję 2<\/span>/.test(sp(plYet.html)) && /komputery:\u00a01/.test(plYet.html)
+          && sp(plYet.field) === "Komputer z tą wersją: 0 z 1",
+        plAll: sp(said(plAll.html)).indexOf("Wersja 2 jest już na jedynym komputerze zespołu.") >= 0,
       };
       check(Object.values(f).every(Boolean), "pr3n a team of one computer: of 1 is singular in the count, the bar's words and the Overview's, all of one is said as the"
         + " designer wrote it with a plain tick, and the count yet to load stays with the word before it, in English and Polish: "

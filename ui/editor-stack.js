@@ -6,9 +6,12 @@
  * side, shrunk, to pick one. This file is placement and state only. It has no DOM, reads no window and binds no look; how an
  * editor is drawn and how it saves are the page's (ui/app.js, the editors' host).
  *
+ * The card's size is the engine's editor panel's, 760 wide; which kinds of editor there are is the host's (create(kinds)), and
+ * the showcase's places are the panel's own (view.spots, ed-panel.js edShowSpots): two rows below a third of full size.
+ *
  * PORTED from the desk, the engine's src/modules/dialog.js, with the same numbers:
- *   constants          dialog.js 491 to 493: ED_EDGE 8, ED_GAP 24, ED_HEAD 34, ED_SHOW_S 0.5, ED_SHOW_GAP 28; the card is 560 wide
- *                      (src/template.html 3002, .modal-card max-width) and the band 36 (the desk measures it; tests/module-calls.mjs
+ *   constants          dialog.js 491 to 493: ED_EDGE 8, ED_GAP 24, ED_HEAD 34, ED_SHOW_S 0.5, ED_SHOW_GAP 28; the card is 760 wide
+ *                      (src/template.html, the editor panel) and the band 36 (the desk measures it; tests/module-calls.mjs
  *                      7939 gives 36), so the first top is band + 8 = 44
  *   layout()           edPlaceSync 531 to 556 (one alone, a row, a stack) and edShowLay 676 to 698 (the showcase)
  *   open and close     edAfterOpen 766 to 781, edAlreadyOpen 1090 to 1101, closeModal 447 to 460
@@ -23,7 +26,7 @@
  * WHO CALLS IT: the page's editors' host in ui/app.js, which ui/index.html loads this file before. It asks layout() after every
  * open, close, minimise, restore, key and resize, and draws what comes back.
  *
- * THE STATE is one plain object from create(): wins (one record per window, {key, kind, id, seq, min, dirty}), hist (most
+ * THE STATE is one plain object from create(kinds): wins (one record per window, {key, kind, id, seq, min, dirty}), hist (most
  * recently in front last), active (the record in hand), rest (the desk in front, every editor minimised), show (the showcase is
  * up), showAt (the ringed thumbnail) and seq. A function that acts changes the state and returns true where it acted, as the
  * desk's do.
@@ -33,11 +36,11 @@
  * page's choice. Every function below that takes a key reads a kind's name as its first window's key.
  */
 (function (root) {
-  const KINDS = Object.freeze(["card", "intent", "category"]);
-  const CARD_W = 560, BAND = 36, EDGE = 8, GAP = 24, HEAD = 34, SHOW_S = 0.5, SHOW_GAP = 28, BACK_STEP = 0.03;
+  const CARD_W = 760, BAND = 36, EDGE = 8, GAP = 24, HEAD = 34, SHOW_S = 0.5, SHOW_GAP = 28, BACK_STEP = 0.03;
 
-  function create() {
-    return { wins: [], hist: [], active: null, rest: false, show: false, showAt: 0, seq: 0 };
+  /* `kinds`, the host's own list of kinds of editor: a key of another kind opens nothing. */
+  function create(kinds) {
+    return { kinds: (kinds || []).slice(), wins: [], hist: [], active: null, rest: false, show: false, showAt: 0, seq: 0 };
   }
   const kindOf = (key) => String(key || "").replace(/-[0-9]+$/, "");
   const byKey = (st, key) => st.wins.filter((r) => r.key === key)[0] || null;
@@ -48,7 +51,7 @@
   const toFrontOfHist = (st, rec) => { st.hist = st.hist.filter((r) => r !== rec); st.hist.push(rec); };
   const last = (list) => list[list.length - 1];
 
-  /* ---- Placement. view is {W, H, w (the card's width, 560), band (36), heights: {kind: its height}}. The answer is
+  /* ---- Placement. view is {W, H, w (the card's width, 760), band (36), heights: {key: its height}, spots (edShowSpots)}. The answer is
      {mode, items}: mode "alone" (nothing placed: one editor, or the desk in front, stands where every dialog stands, centred),
      "row", "stack" or "show"; each item {key, kind, x, y, room (the height it may fill from y), scale, back, z, pick, off}. */
   function layout(st, view) {
@@ -57,16 +60,15 @@
     const floor = band + EDGE, foot = H - EDGE;
     if (st.show) {
       const list = minimised(st), n = list.length;
-      const s = Math.min(SHOW_S, (W - 2 * EDGE - (n - 1) * SHOW_GAP) / Math.max(1, n * w));
-      const row = n * w * s + (n - 1) * SHOW_GAP, x0 = Math.round((W - row) / 2);
-      const tall = Math.max.apply(null, [0].concat(list.map(h)));
-      const top = Math.max(floor, Math.round((H - tall * s) / 2)), room = (foot - top) / s;
+      const tall = Math.max.apply(null, [1].concat(list.map(h)));
+      const at = view.spots({ n, w, h: tall, gap: SHOW_GAP, edge: EDGE, most: SHOW_S, top: floor, W, H });
       return {
         mode: "show",
         items: st.wins.slice().sort((a, b) => a.seq - b.seq).map((r) => {
           const i = list.indexOf(r);
           return i < 0 ? { key: r.key, kind: r.kind, off: true }
-            : { key: r.key, kind: r.kind, x: Math.round(x0 + i * (w * s + SHOW_GAP)), y: top, room, scale: s, pick: i === st.showAt, off: false };
+            : { key: r.key, kind: r.kind, x: at.spots[i].x, y: at.spots[i].y, room: at.rows > 1 ? tall : (foot - at.spots[i].y) / at.scale,
+              scale: at.scale, pick: i === st.showAt, off: false };
         }),
       };
     }
@@ -99,7 +101,7 @@
      the desk's rest ending. True where a window was made or brought forward. */
   function open(st, key, id) {
     const kind = kindOf(key);
-    if (KINDS.indexOf(kind) < 0) return false;
+    if (st.kinds.indexOf(kind) < 0) return false;
     const w = byKey(st, key);
     if (st.show) endShow(st);
     if (w) {
@@ -273,7 +275,7 @@
   }
 
   const api = Object.freeze({
-    KINDS, CARD_W, BAND, EDGE, GAP, HEAD, SHOW_S, SHOW_GAP, BACK_STEP,
+    CARD_W, BAND, EDGE, GAP, HEAD, SHOW_S, SHOW_GAP, BACK_STEP,
     create, kindOf, find, layout, open, alreadyOpen, close, closeAll, setDirty, bringForward, shelve, bringUp, toDesk, toFront, minimise,
     fabPress, marks, openShow, endShow, pick, keys, f6, showing, minimised,
   });

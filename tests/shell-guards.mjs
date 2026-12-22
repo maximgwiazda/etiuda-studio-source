@@ -145,7 +145,7 @@ const require = createRequire(import.meta.url);
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 /* RETIRED (B1b, the key screens go): five checks with plants and without, 2r, 904c, 904d, 904e and 19e, so 229 - 5 = 224 and 271 - 5 = 266. */
 /* RETIRED with the hand-carried link: 18h (the screen's read letting in a request that proved an invitation), so 224 - 1. */
-const EXPECTED = PLANTS_OFF ? 216 - 6 + 5 + 9 + 5 + 1 + 4 - 5 - 1 + 1 + 1 + 1 + 1 + 6 : 245 - 6 + 8 + 9 + 5 + 5 + 4 + 2 + 4 - 5 - 1 + 1 + 1 + 1 + 1 + 6; /* and 26a to 26f, a kept catalog */ /* and 23h, Reset letting go, and 23i, accounts apart on any drive */ /* and 2l3 */ /* and 24t to 24x, a hold taken anew */ /* and 14g, the tray host's question */ /* and four of the review count's (2l2, 12j, 12k, 12l) */ /* two of main's (5b, and with plants 5c: N14, showOverwriteConfirmation) and two of this branch's (17d, and with plants 17q); 212 and 241, less 2o and 2p (the code door, P2), 2c (the chosen folder), 2m, 2n, 19a1, 19c, 19i and 19j (studio:team-sealed and the key the first publish made, 2026-11-26), and 12i and 12j added; and 25a to 25i, with plants 25j's five (Point to this catalog's folder) */
+const EXPECTED = PLANTS_OFF ? 216 - 6 + 5 + 9 + 5 + 1 + 4 - 5 - 1 + 1 + 1 + 1 + 1 + 6 + 3 : 245 - 6 + 8 + 9 + 5 + 5 + 4 + 2 + 4 - 5 - 1 + 1 + 1 + 1 + 1 + 6 + 3; /* and 26a to 26f, a kept catalog */ /* and 23h, Reset letting go, and 23i, accounts apart on any drive */ /* and 2l3 */ /* and 24t to 24x, a hold taken anew */ /* and 14g, the tray host's question */ /* and four of the review count's (2l2, 12j, 12k, 12l) */ /* two of main's (5b, and with plants 5c: N14, showOverwriteConfirmation) and two of this branch's (17d, and with plants 17q); 212 and 241, less 2o and 2p (the code door, P2), 2c (the chosen folder), 2m, 2n, 19a1, 19c, 19i and 19j (studio:team-sealed and the key the first publish made, 2026-11-26), and 12i and 12j added; and 25a to 25i, with plants 25j's five (Point to this catalog's folder) */
 let LR_PROBE = null; /* 21b probe of the refused licence file name, kept for 22h10 */
 const REG_TOOL = "C:\\Windows\\System32\\reg.exe";
 const REG_KEY = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings";
@@ -667,6 +667,26 @@ async function main() {
       "1j with Polish chosen in Settings the hang window is Polish: " + JSON.stringify(links));
   }
   {
+    const s = await loadShell("watch-en", { store: { lang: "en" }, locale: "pl-PL" });
+    if (s.win) await s.fire("winOn", "unresponsive");
+    const r = recovery(s), page = r ? pageOf(r) : "";
+    shut(r);
+    s.done();
+    const links = [...page.matchAll(/<a href="[^"]*"[^>]*>([^<]*)<\/a>/g)].map((m) => m[1]);
+    check(s.boxes.length === 0 && (/<h1>([^<]*)<\/h1>/.exec(page) || [])[1] === "Etiuda Studio is not responding."
+          && links.join("|") === "Restart|Wait",
+      "1r with English chosen in Settings on a Polish computer the hang window is English: " + JSON.stringify(links));
+  }
+  {
+    const s = await loadShell("lang-tray", { tray: true, locale: "pl-PL" });
+    const opens = () => ((s.menus.filter((m) => m.items.some((i) => /Studio/.test(i.label || ""))).pop() || { items: [{}] }).items[0].label);
+    const seen = [opens()];
+    for (const l of ["en", "pl"]) { await s.ask("studio:ui-lang", l); seen.push(opens()); }
+    s.done();
+    check(seen.join("|") === "Otw\u00f3rz Etiud\u0119 Studio|Open Etiuda Studio|Otw\u00f3rz Etiud\u0119 Studio",
+      "1s the tray's menu takes the language chosen in Settings at once: " + JSON.stringify(seen));
+  }
+  {
     const s = await loadShell("watch-aside", { env: { STUDIO_TEST_OFFSCREEN: "1" } });
     if (s.win) {
       await s.fire("wcOn", "render-process-gone", {}, { reason: "crashed", exitCode: 1 });
@@ -701,6 +721,16 @@ async function main() {
       ["studio:audit-pack", "d", "e1", P("pack")], ["studio:audit-pack", "d", "e1", P("pack")]]);
     check(pack === "null,ok,ok,null " + JSON.stringify(["exportAuditPack:" + P("pack")]),
       "2b an audit pack goes only into the folder its picker answered, once: " + pack);
+    const written = [];
+    for (const [name, o] of [["pack-lang-pl", { locale: "pl-PL" }], ["pack-lang-en", { locale: "pl-PL", store: { lang: "en" } }]]) {
+      const l = await loadShell(name, Object.assign({ picks: [open(P("pack"))] }, o));
+      await l.ask("studio:audit-pack-pick", "t");
+      await l.ask("studio:audit-pack", "d", "e1", P("pack"));
+      written.push((l.calls.filter((c) => c[0] === "exportAuditPack").map((c) => c[5] && c[5].lang)[0]) || null);
+      l.done();
+    }
+    check(written.join(",") === "pl,en",
+      "2y2 an audit pack is written in the interface's language, the computer's where none is chosen: " + JSON.stringify(written));
     /* 2c retired 2026-11-26 with the folder a person chose for a team to read from (retired): the folder the desks read from was only one its
        picker answered, and clearing it needed no pick; studio:set-folder and studio:pick-folder are gone. */
     const imp = await run([["studio:import-read", Q, {}, ""], ["studio:import-pick", "t", {}],
@@ -2866,15 +2896,17 @@ async function main() {
     await s.ask("studio:card-add", "d", "sh", "Widuma", "Sarnesk.");
     await s.ask("studio:card-add", "d", "sh", "Widuma", "Sarnesk.", offered);
     await s.ask("studio:card-add", "d", "sh", "Widuma", "Sarnesk.", "alts");
+    await s.ask("studio:card-add", "d", "sh", "Widuma", "Sarnesk.", "", { requests: ["t-one", 7], body: { en: "Written past the verb." } });
     s.done();
     const got = s.calls.filter((c) => c[0] === "addCard").map((c) => c.slice(1));
     const cardDir = path.join(cardRoot, "d");
-    check(got.length === 4 && JSON.stringify(got.slice(0, 2)) === JSON.stringify([[cardDir, "sh", "Widuma", "Sarnesk.", "steps"],
-          [cardDir, "sh", "Widuma", "Sarnesk.", ""]]) && got.every((a) => a.length === 5 && a.every((v) => typeof v === "string"))
+    check(got.length === 5 && JSON.stringify(got.slice(0, 2)) === JSON.stringify([[cardDir, "sh", "Widuma", "Sarnesk.", "steps", null],
+          [cardDir, "sh", "Widuma", "Sarnesk.", "", null]]) && got.every((a) => a.length === 6 && a.slice(0, 5).every((v) => typeof v === "string"))
+          && JSON.stringify(got[4].slice(4)) === JSON.stringify(["", { requests: ["t-one", "7"] }])
           && JSON.stringify(got[2].slice(0, 4)) === JSON.stringify([cardDir, "sh", "Widuma", "Sarnesk."])
-          && JSON.stringify(got[3]) === JSON.stringify([cardDir, "sh", "Widuma", "Sarnesk.", "alts"]),
+          && JSON.stringify(got[3]) === JSON.stringify([cardDir, "sh", "Widuma", "Sarnesk.", "alts", null]),
       "16a the card-add channel hands the thread the shape as the word sent, \"\" for none, a string for an object, and"
-      + " \"alts\" last when Alternatives is named, beside the four strings it always carried: " + JSON.stringify(got));
+      + " \"alts\" last when Alternatives is named, beside the four strings it always carried, and of a sixth only the scenarios the reply is made for, as strings: " + JSON.stringify(got));
     const heard = [];
     const stub = { contextBridge: { exposeInMainWorld: (k, api) => { stub.api = api; } },
       ipcRenderer: { invoke: async (ch, ...a) => { heard.push([ch].concat(a)); return null; }, send() {}, on() {} } };
@@ -2884,12 +2916,12 @@ async function main() {
     await stub.api.addCard("d", "sh", "Widuma", "Sarnesk.", "alts");
     await stub.api.addCard("d", "sh", "Widuma", "Sarnesk.");
     await stub.api.addCard("d", "sh", "Widuma", "Sarnesk.", offered);
-    check(heard.length === 3 && heard.every((a) => a[0] === "studio:card-add" && a.length === 6)
-          && JSON.stringify(heard[0]) === JSON.stringify(["studio:card-add", "d", "sh", "Widuma", "Sarnesk.", "alts"])
+    check(heard.length === 3 && heard.every((a) => a[0] === "studio:card-add" && a.length === 7 && a[6] === undefined)
+          && JSON.stringify(heard[0]) === JSON.stringify(["studio:card-add", "d", "sh", "Widuma", "Sarnesk.", "alts", undefined])
           && heard[1][1] === "d" && heard[1][2] === "sh" && heard[1][3] === "Widuma" && heard[1][4] === "Sarnesk."
           && heard[1][5] === undefined && heard[2][5] === offered
           && JSON.stringify(heard[2].slice(0, 5)) === JSON.stringify(["studio:card-add", "d", "sh", "Widuma", "Sarnesk."]),
-      "16b the preload's addCard passes the five arguments through, an omitted shape included, and an object stays that object: "
+      "16b the preload's addCard passes its arguments through, an omitted shape included, and an object stays that object: "
       + JSON.stringify(heard));
   }
 

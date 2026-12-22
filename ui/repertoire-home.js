@@ -461,7 +461,7 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
     const tail = !!st.tail; /* plant:cz-tail */
     const team = lead ? T("{LEAD}'s team ##zone", { LEAD: lead }) : T("Team");
     const stLine = '<span class="zst"><i class="st-dot' + (st.ok ? "" : " look") + '" aria-hidden="true"></i><span>' + esc(st.words)
-      + (tail ? " " + esc(T("· you are a member")) : "") + "</span></span>";
+      + (tail ? " " + esc(T("· you are a team member")) : "") + "</span></span>";
     const who = '<a class="zwho" data-act="ov-follow" tabindex="0" aria-label="' + esc(T("{LEAD}'s team, {STATE}. Opens Settings, Teams and licence.", { LEAD: lead, STATE: st.words })) + '">'
       + '<span class="zdisc" aria-hidden="true">' + esc(initial) + '</span><span class="zt"><b>' + esc(team) + "</b>" + stLine + '</span><i class="arr">' + I("forward") + "</i></a>";
     const s = f.state;

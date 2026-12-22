@@ -3,7 +3,7 @@
  *     node tests/tags-screen.mjs [--keep]
  *
  * THE ORACLE IS A SECOND IMPLEMENTATION, not src/studio.mjs's opinion of itself. The five acts
- * the screen performs - add, rename, reorder, delete, and the delete that is refused - are
+ * the screen performs - add, rename, reorder, delete, and a category's delete that is refused - are
  * applied a second time in this file, to the same starting catalog, by hand: the id comes from
  * the PINNED format's own `tagId`, the hash from its own `contentHash`, and the file is written
  * by the one JSON writer this repository has. The claim is then byte equality between the two
@@ -136,11 +136,9 @@ function missingMembers(seen, required, ordered) {
   return missing;
 }
 
-/* MOVED AT BOARD 1018, PIECES C AND A (not run by the builder: this is a window leg). Was: the Intents table's heads before
-   Cards are the shown languages alone, ["English"]. Now an intent's row holds its name (the topic), its clause and its
-   comment action, a field each per shown language, so the heads before Cards are those three for English. */
-const TAG_HEADS = ["Nominative (English)", "Replies"];
-const TAG_LANGS = ["Nominative (English)", "Instrumental (English)", "Comment action (English)"];
+/* The Scenarios list's heads: the name, the comment action in the language shown, the count of replies. */
+const TAG_HEADS = ["Scenario", "Replies"];
+const TAG_LANGS = ["Scenario", "Comment action"];
 function tagHeadsHeld(heads) {
   const list = (heads || []).map(s => String(s));
   const missing = missingMembers(list, TAG_HEADS, true);
@@ -171,8 +169,8 @@ async function main(argv) {
     projects, userDataDir: path.join(SCRATCH, "ud"),
   });
 
-  let idAfterRename = "", refusal = null, refusedCards = [], catRefusal = "";
-  let jumped = null, orderOnScreen = [];
+  let idAfterRename = "", refusal = null, catRefusal = "";
+  let orderOnScreen = [];
   try {
     const page = studio.page;
     const press = async (sel, ms) => {
@@ -188,12 +186,18 @@ async function main(argv) {
       await sleep(150);
     };
     const state = async (js) => JSON.parse(await page.evaluate("JSON.stringify(" + js + ")"));
-    /* THE ROWS HOLD NO FIELD since the owner's notes of 16 December: a scenario's clause is read from its row's third cell (the
-       tick, the topic, then the clause, one language showing), its id from the row, and a rename is typed in the scenario's editor,
-       which the row's pencil opens. Was: one input[data-tag] per clause, read and typed in the table. */
-    const CLAUSES = 'Array.from(document.querySelectorAll("#main tr.tag-row td:nth-child(3)")).map(e => e.textContent)';
-    const ROW_IDS = 'Array.from(document.querySelectorAll("#main tr.tag-row")).map(e => e.getAttribute("data-id"))';
-    const ROWS = 'document.querySelectorAll("#main tr.tag-row").length';
+    /* a scenario reads by its name in its row, or by the clause where it has none; what is typed goes in its editor, which the row's pencil opens */
+    const CLAUSES = 'Array.from(document.querySelectorAll("#main .reg tr.pick .t-title")).map(e => e.textContent.trim())';
+    const ROW_IDS = 'Array.from(document.querySelectorAll("#main .reg tr.pick")).map(e => e.getAttribute("data-id"))';
+    const ROWS = 'document.querySelectorAll("#main .reg tr.pick").length';
+    /* one act of a row's menu, the row's right click first */
+    const menuAct = async (id, word) => {
+      await page.evaluate((id) => { const r = document.querySelector('#main .reg tr.pick[data-id="' + id + '"]'), b = r.getBoundingClientRect();
+        r.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: b.left + 120, clientY: b.top + b.height / 2 })); }, id);
+      await settleOn(page, '!!document.querySelector("#ctxMenu:not([hidden]) .mi")', { bound: 30000 });
+      await page.evaluate((w) => Array.from(document.querySelectorAll("#ctxMenu .mi")).find((b) => b.textContent.trim().startsWith(w)).click(), word);
+      await sleep(500);
+    };
     const IN_FRONT = (l) => '.edw.ed-front input[data-tw="text"][data-l="' + l + '"]';
 
     /* From the Library (board 982 E, 2026-11-11): Overview shows a catalog only once it has been opened, so a planted one is
@@ -216,36 +220,21 @@ async function main(argv) {
       + JSON.stringify(first.fields));
     const heads1 = tagHeadsHeld(first.heads);
     check(heads1.ok,
-      /* Was: "1b one column per shown language, the count of cards beside it". */
-      "1b the name, the clause and the comment action per shown language, the count of replies beside them"
+      "1b the name and the comment action, the count of replies beside them"
       + (heads1.missing.length ? ", missing " + heads1.missing.join(", ") : "")
       + ": " + JSON.stringify(first.heads));
 
-    /* ---- the delete that is refused ---------------------------------------------------------- */
+    /* ---- the delete that takes a scenario off its replies, and its Undo ------------------------- */
     const usedId = F.tagId("Asked twice");
-    await press('[data-act="tag-del"][data-id="' + usedId + '"]', 600);
-    await settleOn(page, '((document.querySelector("#main .dashed") || {}).textContent || "").trim() !== ""', { bound: 30000 });
-    const refused = await state(`{
-      note: (document.querySelector("#main .dashed") || {}).textContent || "",
-      cards: Array.from(document.querySelectorAll("#main .pane:last-of-type .t-title")).map(e => e.textContent),
-      jumps: document.querySelectorAll('[data-act="jump"]').length,
-      fields: ${CLAUSES},
-    }`);
-    refusal = refused.note; refusedCards = refused.cards;
-    check(refused.fields.length === 3 && Buffer.compare(before, fs.readFileSync(draftAt)) === 0,
-      "2a an intent two cards point at is not deleted, and the draft on disk is byte for byte"
-      + " what it was before the press");
-    check(refused.cards.join("|") === "Card 1|Card 2" && refused.jumps === 2,
-      "2b the two cards that point at it are named, each with the lint list's own Jump: "
-      + JSON.stringify(refused.cards));
-
-    await press('[data-act="jump"]', 600);
-    await settleOn(page, '(window.STUDIO_READY || {}).screen === "cards"', { bound: 30000 });
-    jumped = await state(`{ screen: window.STUDIO_READY.screen,
-      title: (document.querySelector("#eds .ce-name") || {}).textContent || "" }`);
-    /* MOVED (board 1018, G): the card editor is a window in the editors' host, its card named in the head's .ce-name.
-       Was: the pane's heading, #main .pane h3.t. */
-    await press('[data-act="section"][data-v="intents"]', 500);
+    await menuAct(usedId, "Delete");
+    await settleOn(page, ROWS + ' === 2', { bound: 30000 });
+    const gone = JSON.parse(fs.readFileSync(draftAt, "utf8"));
+    refusal = await state('(document.querySelector("#undo:not([hidden])") || {}).textContent || ""');
+    check(!gone.tags.some((t) => t.id === usedId) && !gone.cards.some((c) => (c.requests || []).indexOf(usedId) >= 0),
+      "2a an intent two cards point at is deleted, and is off both of them on disk");
+    await press('#undo [data-act="card-undo"]', 600);
+    await settleOn(page, ROWS + ' === 3', { bound: 30000 });
+    check(Buffer.compare(before, fs.readFileSync(draftAt)) === 0, "2b its Undo puts the draft on disk back byte for byte");
 
     /* ---- add, rename in both languages, move ------------------------------------------------- */
     /* MOVED (a window leg, not run when it was moved). Was: New intent opened a cover of one field,
@@ -312,28 +301,19 @@ async function main(argv) {
       + " made with, " + JSON.stringify(F.tagId(NEW_INTENT)) + ", not "
       + JSON.stringify(F.tagId(RENAMED_EN)));
 
-    /* BOARD 479: THE ARROWS KEEP THEIR GLYPH AND GAIN THEIR WORD WHERE A GLYPH'S WORD GOES.
-       Read off every row rather than off the first, because the buttons are built per row and a
-       word put on one of them would be a word on one of them. The claim a person can check is
-       what the eye sees: a button showing a drawing and no text, which answers with a word when
-       it is hovered and to a screen reader. */
-    const arrows = await state(`Array.from(document.querySelectorAll('#main [data-act="tag-up"],'
-      + ' #main [data-act="tag-down"]')).map(b => ({ act: b.getAttribute("data-act"),
-        title: b.title, label: b.getAttribute("aria-label"),
-        word: b.textContent.trim(), svg: b.querySelectorAll("svg").length }))`);
-    const wrongArrow = arrows.find(b => b.word !== "" || b.svg !== 1
-      || b.title !== (b.act === "tag-up" ? "Move up" : "Move down")
-      || b.label !== b.title);
-    check(arrows.length === 8 && !wrongArrow,
-      "3d1 all " + arrows.length + " reorder arrows show one drawing and no word, and each"
-      + " answers with its own - Move up or Move down - as its tooltip and its accessible name"
-      + (wrongArrow ? ": " + JSON.stringify(wrongArrow) : ""));
+    /* the first scenario's Move up is off with its reason */
+    await page.evaluate((id) => { const r = document.querySelector('#main .reg tr.pick[data-id="' + id + '"]'), b = r.getBoundingClientRect();
+      r.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: b.left + 120, clientY: b.top + b.height / 2 })); }, usedId);
+    await settleOn(page, '!!document.querySelector("#ctxMenu:not([hidden]) .mi")', { bound: 30000 });
+    const up = await state('Array.from(document.querySelectorAll("#ctxMenu .mi")).filter((b) => /^Move up/.test(b.textContent.trim())).map((b) => [b.disabled, b.title])');
+    await page.keyboard.press("Escape"); await sleep(200);
+    check(up.length === 1 && up[0][0] === true && up[0][1] === "The first scenario", "3d1 the first scenario's Move up is off, and says why: " + JSON.stringify(up));
 
-    await press('[data-act="tag-up"][data-id="' + added.ids[3] + '"]', 700);
+    await menuAct(added.ids[3], "Move up");
     await settleOn(page, CLAUSES + '.indexOf(' + JSON.stringify(RENAMED_EN) + ') === 2', { bound: 30000 });
     orderOnScreen = await state(CLAUSES);
     check(orderOnScreen.join("|") === "Asked twice|Baggage|" + RENAMED_EN + "|Cancelled",
-      "3d one press of the up arrow moves it one place among the intents: "
+      "3d one press of Move up moves it one place among the intents: "
       + JSON.stringify(orderOnScreen));
 
     /* ---- one added and deleted, so that delete is proved rather than assumed ------------------ */
@@ -342,7 +322,7 @@ async function main(argv) {
     await press('[data-act="tw-create"]', 800);
     await settleOn(page, ROWS + ' === 5', { bound: 30000 });
     const five = await state(ROWS);
-    await press('[data-act="tag-del"][data-id="' + F.tagId(THROWAWAY) + '"]', 800);
+    await menuAct(F.tagId(THROWAWAY), "Delete");
     await settleOn(page, ROWS + ' === 4', { bound: 30000 });
     const four = await state(`{
       n: ${ROWS},
@@ -423,16 +403,10 @@ async function main(argv) {
 
   /* ---- what the refusals said --------------------------------------------------------------- */
 
-  /* THE BRACKETED PLURAL IS GONE SINCE BOARD 523: a count in a refusal is a counted noun, in
-     English as on a screen, because Polish cannot write "2 karta(y)" at all. */
-  check(/Asked twice is on 2 replies\. Take it off them first\./.test(refusal),
-    "7a the scenario refusal names the tag and the number of replies: " + JSON.stringify(refusal));
-  check(refusedCards.length === 2 && jumped && jumped.screen === "cards"
-    && jumped.title.trim() === "Card 1",
-    "7b and Jump goes from the refusal to the first of those replies, opened in the editor (screen "
-    + (jumped && jumped.screen) + ", " + JSON.stringify(jumped && jumped.title) + ")");
+  check(/Deleted “Asked twice” and took it off[\s\u00a0]2[\s\u00a0]replies\./.test(refusal),
+    "7a the line beside the Undo names the scenario and counts the replies it came off: " + JSON.stringify(refusal));
   check(catRefusal.indexOf("Greeting is on 2 replies.") === 0,
-    "7c the category refusal is the same shape: " + JSON.stringify(catRefusal));
+    "7b the category refusal names the category and counts its replies: " + JSON.stringify(catRefusal));
 
   if (!keep) dropScratch(SCRATCH, "tags-screen");
   process.stdout.write("tags-screen  " + asserted + " assertion(s), " + failed + " failure(s)\n");

@@ -12,7 +12,7 @@
  * with its bridge answered by the real module over a scratch catalog, so what a window saves is written to a real draft.
  *
  *   edh1   New intent opens the intent window's new mode in the host, not in the cover: one window, alone, centred under the band
- *   edh2   a category opened from its row's pencil takes its own window beside it at 1280, the desk's row: 68 and 652, one top
+ *   edh2   a category opened from its row's pencil takes its own window beside it at 1920, in a row: 188 and 972, one top
  *   edh3   at 960 the two stack: the one in hand in front a head lower, the other's head above it a step smaller
  *   edh4   minimise: the other stands alone, the minimised one is hidden and not redrawn, and the button shows a count of 1
  *   edh5   the button with one minimised brings it straight back, in hand, the row restored
@@ -56,8 +56,8 @@
  *          the field it names focused; an entry no longer in the draft opens none; edh24b the category's, beside the intent's;
  *          edh24c a Jump from inside a window to a card minimises the windows it came from and opens the card's window in front
  *          (moved with board 1018, H, the editor windows: was "minimises the editors first and shows the card on the table")
- *   edh25  an intent chip's name on a card opens the intent's window
- *   edh26  a saved entry's foot says nothing while the window holds its typing (moved: it said Saving while the typing waited to
+ *   edh25  a ticked intent's own button on a card opens the intent's window
+ *   edh26  a saved entry's foot says Not saved yet while the window holds its typing (moved: it said Saving while the typing waited to
  *          save), the retry line while the disk has refused its Save, and Saved to the draft once the retry took, each said in place;
  *          another entry's save does not move it
  *   edh27  the button is amber and says "Changes to publish: N" for the minimised windows whose entry the changed-since read names new or
@@ -136,6 +136,7 @@ async function main(argv) {
   const api = new Proxy(known, { get: (o, k) => (k in o ? o[k] : typeof k === "string" ? async () => ({ error: "not in this leg" }) : undefined) });
   const h = loadPage({ uiLang: "en", api, source }), P = h.page, sb = h.sandbox;
   const node = (sel) => h.node(sel);
+  sb.innerWidth = 1920;   /* two of the editor panel's 760 stand side by side */
   const get = (n) => { try { return P.__get(n); } catch (e) { return undefined; } };
   const opened = async (p) => {
     const o = await wire(S.openProject(p.dir));
@@ -197,32 +198,32 @@ async function main(argv) {
   check(P.S.cover === null && node("#dlg").innerHTML === dlgBefore && !!e1 && e1.st.wins.length === 1 && node("#eds").hidden === false
         && /<h2 class="edw-t" id="edwT-intent">New scenario<\/h2>/.test(html("intent")) && /data-act="ed-min" data-k="intent"/.test(html("intent"))
         && /data-act="ed-x" data-k="intent"/.test(html("intent")) && /data-act="tw-create"/.test(html("intent"))
-        && lay().mode === "alone" && at() === "intent 360 190" && modal(),
-    "edh1 New scenario opens the intent window's new mode in the host, not the cover: one window, alone, centred at 1280 (x 360, top 190"
+        && lay().mode === "alone" && at() === "intent 580 190" && modal(),
+    "edh1 New scenario opens the intent window's new mode in the host, not the cover: one window, alone, centred at 1920 (x 580, top 190"
     + " for a window 500 high): " + J({ cover: P.S.cover, mode: lay().mode, at: at() }));
 
-  /* ---- edh2: a second kind, side by side at 1280 ---------------------------------------------------- */
+  /* ---- edh2: a second kind, side by side at 1920 ---------------------------------------------------- */
   typeIn("#tw-topic-en", "en", "topic", "Fuel stop");
   typeIn("#tw-text-en", "en", "text", "stopping for fuel");
   await press("tw-open", { "data-id": A.shelf });
   const pencil = /data-act="tw-open" data-id="/.test(node("#main").innerHTML);
-  check(lay().mode === "row" && at() === "category 652 190, intent 68 190" && eds().st.active.kind === "category"
+  check(lay().mode === "row" && at() === "category 972 190, intent 188 190" && eds().st.active.kind === "category"
         && P.S.tagWin === eds().win.category && P.S.tagWin.id === A.shelf && /<h2 class="edw-t" id="edwT-category">Edit category<\/h2>/.test(html("category"))
         && /<span class="edw-name">Moorings<\/span>/.test(html("category")) && pencil,
-    "edh2 a category opened from its row's pencil stands beside the intent at 1280, the desk's row (68 and 652, one top), in hand: "
+    "edh2 a category opened from its row's pencil stands beside the intent at 1920, in a row (188 and 972, one top), in hand: "
     + J({ mode: lay().mode, at: at(), pencil }));
 
   /* ---- edh3: at 960 they stack ------------------------------------------------------------------- */
   place(960);
   /* Moved with the band at the desk's 36 (was 40): the first top is the band and 8, so 44, and the head lower 78 (were 48 and 82). */
-  check(lay().mode === "stack" && at() === "category 200 78, intent 200 44 s0.97",
+  check(lay().mode === "stack" && at() === "category 100 78, intent 100 44 s0.97",
     "edh3 at 960 the two stack: the category in front a head lower (78), the intent's head above it at 44, a step smaller: " + at());
-  place(1280);
+  place(1920);
 
   /* ---- edh4: minimise --------------------------------------------------------------------------- */
   const catHtml = html("category");
   await press("ed-min", { "data-k": "category" });
-  check(lay().mode === "alone" && at() === "intent 360 190" && node("#edw-category").hidden === true && html("category") === catHtml
+  check(lay().mode === "alone" && at() === "intent 580 190" && node("#edw-category").hidden === true && html("category") === catHtml
         && fab().attrs["aria-hidden"] === "false" && /<b class="eb" aria-hidden="true">1<\/b>/.test(fab().innerHTML)
         && fab().title === "Bring back the minimised editor" && eds().st.active.kind === "intent",
     "edh4 minimised, the category is hidden and not redrawn, the intent stands alone, and the button counts 1: "
@@ -230,7 +231,7 @@ async function main(argv) {
 
   /* ---- edh5: one comes straight back -------------------------------------------------------------- */
   await press("eds-fab");
-  check(lay().mode === "row" && at() === "category 652 190, intent 68 190" && eds().st.active.kind === "category" && fab().attrs["aria-hidden"] === "true",
+  check(lay().mode === "row" && at() === "category 972 190, intent 188 190" && eds().st.active.kind === "category" && fab().attrs["aria-hidden"] === "true",
     "edh5 the button with one minimised brings it straight back, in hand, and the row stands again: " + at());
 
   /* ---- edh6: amber only while a minimised one holds a new entry's typing -------------------------------- */
@@ -557,12 +558,12 @@ async function main(argv) {
 
   /* ---- edh25: an intent chip's name opens the intent ------------------------------------------------------------- */
   const chipHtml = get("intentHtml")({ id: "c-chip", requests: [A.r1] });
-  const chipOn = chipHtml.indexOf('<span class="chip" data-id="' + A.r1 + '"><button type="button" class="nm" data-act="tw-open" data-id="' + A.r1 + '"') >= 0
-    && chipHtml.indexOf('data-act="intent-remove" data-id="' + A.r1 + '"') >= 0;
+  const row = (chipHtml.split('<div class="edp-row ed-tick" data-id="' + A.r1 + '">')[1] || "").split('class="edp-row ed-tick"')[0];
+  const chipOn = row.indexOf('data-act="intent-remove" data-id="' + A.r1 + '"') >= 0 && row.indexOf('data-act="tw-open" data-id="' + A.r1 + '"') >= 0;
   key("Escape", { repeat: true }); P.S.undo = null; P.S.err = null;
   await press("tw-open", { "data-id": A.r1 });
   check(chipOn && !!eds() && (eds().win.intent || {}).id === A.r1,
-    "edh25 an intent chip on a card carries the intent's name as a button that opens its window, beside its own remove button: " + J({ chipOn }));
+    "edh25 an intent ticked on a card carries a button that opens its window, beside its own tick: " + J({ chipOn }));
 
   /* ---- edh26: the foot says what the entry's own saves are doing ------------------------------------------------------- */
   key("Escape", { repeat: true }); P.S.undo = null; P.S.err = null;
@@ -594,9 +595,9 @@ async function main(argv) {
   const f4 = feet();
   await get("flushTag")(); await sleep(0); P.paint(); await sleep(0);
   const f5 = feet();
-  check(clauseHeld === clauseWas && f0 === SAVED + " | " + SAVED && f1 === " | " + SAVED && f2 === RETRY + " | " + SAVED && f3 === f0
+  check(clauseHeld === clauseWas && f0 === SAVED + " | " + SAVED && f1 === "Not saved yet | " + SAVED && f2 === RETRY + " | " + SAVED && f3 === f0
         && f4 === SAVING + " | " + SAVED && f5 === f0 && clauseOnDisk !== clauseWas && /asking about the tide today/.test(clauseOnDisk),
-    "edh26 a saved entry's foot says nothing while the window holds its typing, the retry line while the disk has refused its Save, and Saved to the draft"
+    "edh26 a saved entry's foot says Not saved yet while the window holds its typing, the retry line while the disk has refused its Save, and Saved to the draft"
     + " once the retry took, in place, Saving while a save of the entry waits, and another entry's foot is not moved by it: " + J([f4, f5, f0, f1, f2, f3, clauseOnDisk]));
 
   /* ---- edh27: the button's count of changed ------------------------------------------------------------------------------ */
@@ -750,7 +751,7 @@ async function main(argv) {
       { mark: "ij-jump-lang", leg: "edh24b", rel: "ui/app.js", line: "    void 0;" },
       { mark: "ij-jump-focus", leg: "edh24", rel: "ui/app.js", line: "    void 0;" },
       { mark: "ij-jump-min", leg: "edh24c", rel: "ui/app.js", line: "      if (eds) { if (eds.st.show) EDS.endShow(eds.st); }" },
-      { mark: "ij-chip", leg: "edh25", rel: "ui/app.js", line: "          const nm = '<span class=\"nm\">' + esc(name) + \"</span>\";" },
+      { mark: "ij-chip", leg: "edh25", rel: "ui/app.js", line: "        + (t ? '<button type=\"button\" class=\"edp-i\" data-id=\"' + esc(id) + '\" title=\"' + esc(T(\"Edit scenario\"))" },
       { mark: "ij-foot-kept", leg: "edh26", rel: "ui/app.js", line: "    if (false) return T(\"Not saved yet; Studio tries again\");" },
       { mark: "ij-foot-saving", leg: "edh26", rel: "ui/app.js", line: "    if (S.saving) return T(\"Saving\");" },
       { mark: "ij-count", leg: "edh27", rel: "ui/app.js", line: "    return 0;" },

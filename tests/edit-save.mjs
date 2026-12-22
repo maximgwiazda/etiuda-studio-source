@@ -142,19 +142,18 @@ async function main(argv) {
 
     /* A category and an intent, the two fields that are ids rather than text, so the leg covers
        the half of the patch that the screen refuses on the shell's side. */
+    await press('#edw-card .edp-s[data-sec="cat"]');
     const shelf = await page.evaluate(() => {
-      const s = document.querySelector('select[data-f="shelf"]');
-      const other = Array.from(s.options).find(o => o.value && o.value !== s.value);
-      s.value = other.value;
-      s.dispatchEvent(new Event("input", { bubbles: true }));
-      return other.value;
+      const other = Array.from(document.querySelectorAll('#edw-card [data-act="ce-cat"]')).find(b => b.getAttribute("aria-checked") !== "true");
+      other.click();
+      return other.getAttribute("data-id");
     });
     await sleep(150);
+    await press('#edw-card .edp-s[data-sec="scn"]');
     const hasIntent = await page.evaluate(() => !!document.querySelector('[data-act="intent-remove"]'));
     if (hasIntent) {
       await press('[data-act="intent-remove"]');
     } else {
-      await press('#intentFind');
       await settleOn(page, '!!document.querySelector(\'[data-act="intent-add"]\')', { bound: 30000 });
       await press('[data-act="intent-add"]');
     }
@@ -199,19 +198,19 @@ async function main(argv) {
       }
       return false;
     };
-    await put('input.field[data-f="k"]', NEW_KEYS);
+    await put('textarea.ta[data-f="k"]', NEW_KEYS);
     await sleep(600);
     check(JSON.parse(fs.readFileSync(draftAt, "utf8")).cards.find(x => x.title && x.title.en === NEW_TITLE_EN).k !== NEW_KEYS,
       "1d0 the keyword bag typed is held by the window until its Save");
     await press('#edw-card [data-act="ce-save"]');
     check(await onDraft(c => c.k === NEW_KEYS),
       "1d the keyword bag typed into the box reaches the file as the one string it was typed as");
-    await put('input.field[data-f="k"]', "   ");
+    await put('textarea.ta[data-f="k"]', "   ");
     await press('#edw-card [data-act="ce-save"]');
     check(await onDraft(c => !("k" in c)),
       "1e and an emptied box takes the field OFF the card rather than writing an empty string,"
       + " so a bag nobody filled cannot move the content hash");
-    await put('input.field[data-f="k"]', NEW_KEYS);
+    await put('textarea.ta[data-f="k"]', NEW_KEYS);
     await press('#edw-card [data-act="ce-save"]');
     check(await onDraft(c => c.k === NEW_KEYS),
       "1f and typing it back puts it back, which is what leaves it there for the oracle below");

@@ -2,33 +2,14 @@
  *
  * gate-kind: node
  *
- * The owner's notes on Studio's reply, scenario and category editors, measured against the desk's own editors: the pinned engine's
- * built page (engine/pinned/engine/etiuda.html) is opened in the same browser on the pin's shipped sample, and its own builder draws
- * its New reply editor and its category editor, so every desk value below is measured on what the desk draws. Its motion is read from
- * the pin's motion code (src/modules/motion.js M_MS, E_EASE, E_FLY) and the showcase's rules from its sheet; nothing is copied.
+ * The owner's notes on Studio's editors, held on Studio's own page. Their look is the shared panel's (engine/pinned ed-panel.js);
+ * what is held here is how they move and answer: the desk's motion, read from the pin's motion code (src/modules/motion.js M_MS,
+ * E_EASE, E_FLY), and the showcase's and the dim's rules, read from the pinned built page's sheet; nothing is copied.
  *
  * Headless Chrome on ui/index.html, served over a local port, its bridge answered by the real module over a scratch catalog
  * (src/studio.mjs), every word invented; 1440 by 900.
  *
- * A COLOUR IS HELD BY ITS ROLE. Studio speaks in violet where the desk speaks in blue, so a colour is never compared across the two:
- * the desk's measured colour is named by the token it equals (ink, dim, accent, the accent's soft ground), and Studio's must equal
- * Studio's token of that role (ROLES below).
- *
- *   eld1  in the dark theme the reply, scenario and category windows' face is the desk editor's face and their fields' ground the
- *         desk's field ground, so the face is the lighter of the two, as on the desk
- *   eld2  the language tabs' foot stands as far above the first field's title as the desk's, in the reply window in English and in
- *         Polish and in the category window (from the tabs' foot to the title's middle)
- *   eld3  Title, Text and Note, and a category's Name, start at the desk's heights, in English and in Polish; the Note can still be
- *         drawn taller by its corner
- *   eld4  the fields' titles (Title, Text and Note; Name, Icon and Colour; a scenario's forms) carry the desk's title weight and the
- *         desk's title role
- *   eld5  a fold's heading and its chevron take the desk's roles at rest and under the pointer (its accent there)
- *   eld6  under the pointer an unselected language tab takes the desk's roles, and a colour's ring takes its own colour at the desk's
- *         strength
- *   eld7  the category window has no fold of its replies and no pill of its name under the tabs; the scenario window keeps its fold
  *   eld8  the reply window lists no variables above the Note, for a reply whose text holds them
- *   eld9  the reply window's folds read Linked scenarios and Parent category, in each language from the table
- *   eld10 a fold opened or shut glides the window's height on the desk's resize tier and curve; under reduced motion it does not
  *   eld11 minimised, a copy of the window leaves from where the window stood and ends on the editors' button, fitted to it, on the
  *         desk's fly tier and its accelerating curve (E_FLY), and the button rings on the celebrate tier; under reduced motion the
  *         copy only fades, on the reveal tier
@@ -37,11 +18,8 @@
  *   eld13 the showcase opens with only its dim fading in, on the desk's scrim tier and easing, its windows standing still from the
  *         first frame as the desk's (its sheet gives them no animation); under reduced motion the dim fades and nothing moves
  *   eld14 in the showcase each window carries an X 40px on screen centred on the window's own X, covering it, clear of the tabs,
- *         the Content line and the stamp, the head's small controls (up, down, minimise, its own X) hidden, named Close this editor
+ *         the panel's rows and the name, the head's small controls (up, down, minimise, its own X) hidden, named Close this editor
  *         and pressable; pressed, it closes that window alone and the others stay; the last but one closed ends the showcase
- *   eld15 the reply window keeps the desk editor's rhythm, measured on the desk's own: a title's middle to its field, a field to the
- *         next title's middle, Content's middle to the tabs' middle, and one closed section to the next, in English and in Polish;
- *         and the category window's Name to its field and its field to Icon
  *   eld16 the category window's icons stand in 13 columns, Automatic spanning three, filling four rows in English and in Polish;
  *         each icon and colour is named by the table (an icon never by its key), in both languages
  *   eld17 a chosen thing wears one mark, as on the desk's current editors (not read from the pin): only the chosen tile is filled, in the
@@ -58,8 +36,8 @@
  *   plant ed-fly-out (eld11) and ed-showx-drop (eld14), each swapped into ui/app.js as the page is served, turn their leg red
  *   eld0  every leg ran
  *
- * ETIUDA_PLANTS=off skips the plants and counts each. ELD_SHOTS=<folder> writes a shot of each window in both themes and both
- * languages, the pointer over a tab, an icon, a colour and a section in the dark, and the desk's two editors beside them.
+ * ETIUDA_PLANTS=off skips the plants and counts each. ELD_SHOTS=<folder> writes a shot of the reply and category windows in both
+ * languages.
  * ELD_UI=<folder> serves ui/ from a copy, for a fault planted by hand.
  * ELD_ONLY=dim runs eld18 and eld19 alone.
  *
@@ -124,11 +102,6 @@ const ROLES = {
   ink: ["--ink", "--ink"], dim: ["--dim", "--dim"], accent: ["--accent", "--mark"],
   "accent-soft": ["--accent-soft", "color-mix(in srgb,var(--mark) 12%,var(--panel))"],
 };
-/** The roles a measured colour plays among a side's resolved tokens (`toks`, by role). */
-const rolesOf = (c, toks) => Object.keys(toks).filter((k) => toks[k] === c);
-/** Studio's colour plays the role the desk's plays: the desk's must have one, and Studio's must equal Studio's token of it. */
-const sameRole = (desk, dToks, studio, sToks) => { const r = rolesOf(desk, dToks); return r.length > 0 && r.some((k) => sToks[k] === studio); };
-
 /* ---- the desk's motion, from the pin's code and sheet ------------------------------------------------------------------------------ */
 function deskCss() {
   const html = fs.readFileSync(DESK, "utf8"), out = [];
@@ -232,15 +205,6 @@ async function shot(page, name) {
   fs.mkdirSync(SHOTS, { recursive: true });
   await page.screenshot({ path: path.join(SHOTS, name + ".png") });
 }
-async function hoverInk(page, hoverSel, readSel, prop) {
-  await page.evaluate((q) => { const e = document.querySelector(q); if (e) e.scrollIntoView({ block: "nearest" }); }, hoverSel);
-  await page.mouse.move(2, 2); await sleep(60);
-  const rest = await page.evaluate((q) => window.__box(document.querySelector(q)), readSel || hoverSel);
-  await page.hover(hoverSel); await sleep(60);
-  const over = await page.evaluate((q) => window.__box(document.querySelector(q)), readSel || hoverSel);
-  await page.mouse.move(2, 2);
-  return prop ? { rest: rest && rest[prop], over: over && over[prop] } : { rest, over };
-}
 
 /** A chosen thing's look in the category window: every tile (icons and both Automatics) and swatch as drawn, then after choosing an icon
  *  and a colour, with the pointer over an unchosen tile, and with keyboard focus on one tile and one swatch. */
@@ -280,75 +244,6 @@ async function chosenLook(page, cat) {
 }
 
 /* ---- the desk's editors, drawn by the pinned engine's own page ------------------------------------------------------------------- */
-async function deskPage(browser, theme) {
-  const page = await browser.newPage();
-  const errs = [];
-  page.on("pageerror", (e) => errs.push(e.message));
-  await page.setViewport({ width: 1440, height: 900, deviceScaleFactor: 1 });
-  await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]);
-  await page.evaluateOnNewDocument((t) => { window.E_CATALOG = JSON.parse(t); }, fs.readFileSync(SAMPLE, "utf8"));
-  await page.evaluateOnNewDocument(MEASURE);
-  await page.evaluateOnNewDocument(ROLES_IN);
-  await page.goto(pathToFileURL(DESK).href, { waitUntil: "load" });
-  await page.waitForSelector("#addCardFab", { timeout: 15000 });
-  /* the first sign-in's door and the launch lifted (the desktop shell's own path), the theme the one asked for */
-  await page.evaluate((th) => { document.body.classList.remove("e-launch", "e-launch-out", "e-first-signin"); document.documentElement.setAttribute("data-theme", th); }, theme);
-  await sleep(300);
-  page.__errs = errs;
-  return page;
-}
-async function deskMeasure(browser, theme) {
-  const page = await deskPage(browser, theme);
-  /* THE NEW REPLY EDITOR, as its button opens it: Content open in two languages, then the closed sections */
-  await page.evaluate(() => document.querySelector("#addCardFab").click());
-  await page.waitForFunction(() => { const i = document.querySelector("#me_t_en"); return !!i && i.getClientRects().length > 0; }, { timeout: 8000 });
-  await sleep(200);
-  const reply = await page.evaluate(() => {
-    const B = window.__box, q = (s) => document.querySelector(s), pane = q(".lang-pane.on"), labs = Array.from(pane.querySelectorAll(".mf>label"));
-    const wrap = (id) => q(id).closest(".field-wrap") || q(id);
-    const closed = Array.from(document.querySelectorAll("#modalCard details.mf-fold:not([open])")).map(B);
-    return { tabs: B(q(".lang-tabs")), tabOn: B(q(".lang-tabs button.on")), head: B(q("details.mf-main>summary .mf-lab")),
-      labs: labs.map(B), fields: [B(wrap("#me_t_en")), B(q("#me_body_en")), B(wrap("#me_note_en"))],
-      above: labs.map((l) => window.__box(l.parentElement.previousElementSibling)),
-      closed, face: B(q("#modalCard")).bg, field: B(wrap("#me_t_en")).bg, toks: window.__toks(0),
-      tab: B(q('.lang-tabs [data-l="pl"]')), lab: B(q("#modalCard details.mf-fold:not([open])>summary .mf-lab")),
-      chev: B(q("#modalCard details.mf-fold:not([open])>summary .acc-tw")) };
-  });
-  await shot(page, "desk-reply-" + theme);
-  const tabHover = await hoverInk(page, '.lang-tabs [data-l="pl"]', null, "ink");
-  await page.evaluate(() => { document.querySelector("#modalCard details.mf-fold:not([open])>summary").id = "eldFold"; });
-  const foldHover = { label: await hoverInk(page, "#eldFold", "#eldFold .mf-lab", "ink"), chevron: await hoverInk(page, "#eldFold", "#eldFold .acc-tw", "ink") };
-  /* THE CATEGORY EDITOR, as a pill's own menu opens it */
-  await page.evaluate(() => document.querySelector("#meCancel").click());
-  await sleep(300);
-  const opened = await page.evaluate(() => {
-    const p = Array.from(document.querySelectorAll(".pill[data-k]")).find((x) => x.dataset.k);
-    if (!p) return false;
-    const r = p.getBoundingClientRect();
-    p.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: r.left + 5, clientY: r.top + 5, button: 2 }));
-    return true;
-  });
-  await sleep(300);
-  if (opened) await page.evaluate(() => { const b = Array.from(document.querySelectorAll("[role=menuitem], button")).find((x) => /^Edit this category/.test(x.textContent.trim())); if (b) b.click(); });
-  await page.waitForFunction(() => !!document.querySelector("#ceIcons .ic-opt"), { timeout: 8000 });
-  await sleep(200);
-  const cat = await page.evaluate(() => {
-    const B = window.__box, q = (s) => document.querySelector(s), name = q(".lang-pane.on .mf>label"), icon = q("#ceIcons").closest(".mf").querySelector("label");
-    const sw = q(".col-opt:not(.on)");
-    if (sw) sw.id = "eldSw";
-    const ic = q(".ic-opt:not(.on)");
-    if (ic) ic.id = "eldIc";
-    return { tabs: B(q(".lang-tabs")), name: B(name), field: B(q("#ce_name_en").closest(".field-wrap")), icon: B(icon),
-      swOwn: sw ? B(sw.querySelector("i")).bg : null };
-  });
-  await shot(page, "desk-category-" + theme);
-  const iconHover = await hoverInk(page, "#eldIc", null);
-  const swHover = await hoverInk(page, "#eldSw", null, "border");
-  const errs = page.__errs;
-  await page.close();
-  return { reply, cat, tabHover, foldHover, iconHover: { ink: iconHover.over && iconHover.over.ink, bg: iconHover.over && iconHover.over.bg }, swHover, errs };
-}
-
 /* ---- a page: the catalog open on Replies ------------------------------------------------------------------------------------------ */
 async function boot(browser, o) {
   THEME = o.theme || "light"; LANG = o.lang || "en";
@@ -406,39 +301,15 @@ async function openTag(page, section, id) {
   return "#edw-" + kind;
 }
 
-/* ---- the reply window's measures, then the category's and the scenario's ------------------------------------------------------------- */
-async function replyMeasure(page, win) {
-  return page.evaluate((W) => {
-    const B = window.__box, w = document.querySelector(W), q = (s) => w.querySelector(s);
-    const labEl = (txt) => Array.prototype.find.call(w.querySelectorAll(".ce-lang .n, .ce-lang [data-ck-lab]"), (x) => x.textContent.trim() === txt);
-    const ce = q(".ce-lang"), note = q('textarea[data-f="note"]'), body = q('textarea[data-f="body"]');
-    const between = [];
-    if (body && note) for (let n = body.closest(".mg-field"); n && n !== note; n = n.nextElementSibling) if (n !== body.closest(".mg-field")) between.push(n);
-    const heads = Array.from(w.querySelectorAll(".ce-fold-h")).map((h) => ({ v: h.getAttribute("data-v"), k: (h.querySelector(".ce-fold-k") || {}).textContent }));
-    const T = window.STUDIO_T.T, labs = [T("Title"), T("Text"), T("Note")].map(labEl);
-    /* a title's field is the box after it; the Title's label stands in a row with the stamp, so its field follows the row */
-    const fieldOf = (l) => { let n = l && (l.closest(".ce-row") || l).nextElementSibling; while (n && !(n.getClientRects().length && n.getBoundingClientRect().height > 0)) n = n.nextElementSibling; return B(n); };
-    const closed = Array.from(w.querySelectorAll('.ce-fold:not(.ce-content)')).filter((f) => f.querySelector('.ce-fold-h[aria-expanded="false"]') && f.getClientRects().length).map(B);
-    return { tabs: B(q(".tw-tabs")), tabOn: B(q(".tw-tabs .tw-tab.on")), head: B(q('.ce-fold-h[data-v="content"] .ce-fold-k')),
-      labs: labs.map(B), fields: [B(q('input[data-f="title"]')), B(body), B(note)], after: labs.map(fieldOf),
-      above: labs.map((l) => window.__above(l && (l.closest(".ce-row") || l))), closed,
-      face: B(w).bg, field: B(q('input[data-f="title"]')).bg, noteBg: B(note).bg, toks: window.__toks(1),
-      chips: !!(ce && ce.querySelector("[data-chips] .chip, [data-chips] .vr-pair")) || between.some((n) => n.querySelector && n.querySelector(".chip")),
-      heads, words: { linked: T("Linked scenarios"), parent: T("Parent category") } };
-  }, win);
-}
+/* ---- the category window's Appearance section ------------------------------------------------------------------------------------ */
 async function tagMeasure(page, win) {
   return page.evaluate((W) => {
-    const B = window.__box, w = document.querySelector(W), q = (s) => w.querySelector(s);
+    const w = document.querySelector(W);
     const icons = Array.from(w.querySelectorAll('.tw-grid[id^="twIcons"] .tw-ic')), sws = Array.from(w.querySelectorAll(".tw-sw"));
     const cols = (els) => new Set(els.map((e) => Math.round(e.getBoundingClientRect().left))).size;
     const rows = (els) => new Set(els.map((e) => Math.round(e.getBoundingClientRect().top))).size;
-    const grid = q('.tw-grid[id^="twIcons"]');
-    return { tabs: B(q(".tw-tabs")), first: B(q(".tw-pane:not([hidden]) .tw-f label")), name: B(q(".tw-pane:not([hidden]) input.field")),
-      iconLab: B(q(".tw-k")),
-      labels: Array.from(w.querySelectorAll(".tw-pane:not([hidden]) .tw-f label, .tw-k")).map(B), face: B(w).bg,
-      field: B(q(".tw-pane:not([hidden]) input.field")).bg, toks: window.__toks(1),
-      fold: !!q(".tw-fold"), pill: !!q(".tw-prev, .tw-pill"),
+    const grid = w.querySelector('.tw-grid[id^="twIcons"]');
+    return { toks: window.__toks(1),
       grid: grid ? { template: getComputedStyle(grid).gridTemplateColumns.split(" ").length, rows: rows(icons), cols: cols(icons.filter((e) => e.getAttribute("data-v"))),
         autoSpan: getComputedStyle(icons[0]).gridColumnStart,
         n: icons.length - 1, keys: icons.slice(1).map((e) => e.getAttribute("data-v")), names: icons.slice(1).map((e) => e.title),
@@ -497,8 +368,6 @@ async function motion(browser, reduce) {
   const r = {}, page = await boot(browser, { reduce });
   const w1 = await pickRow(page, c1);
   r.w1 = w1;
-  r.fold = await anims(page, "#" + w1 + ' .ce-fold-h[data-v="next"]');
-  await sleep(400);
   r.min = await anims(page, "#" + w1 + ' [data-act="ed-min"]', 320);
   await sleep(600);
   r.back = await anims(page, "#discEds", 400);
@@ -521,7 +390,7 @@ async function motion(browser, reduce) {
       const onOwn = or ? document.elementFromPoint(or.left + or.width / 2, or.top + or.height / 2) : null;
       const meets = (r, e) => { if (!r || !e || !e.getClientRects().length) return false; const b = e.getBoundingClientRect();
         return r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top; };
-      const clear = ["tw-tabs", "ce-fold-v", "ce-stamp", "edw-name"].filter((c) => meets(xr, w.querySelector("." + c)));
+      const clear = ["tw-tabs", "ed-lang", "edp-nav", "edw-name"].filter((c) => meets(xr, w.querySelector("." + c)));
       const small = Array.from(w.querySelectorAll(".edw-head .edw-b")).map((e) => getComputedStyle(e).visibility);
       return { win: w.id, card: w.getAttribute("data-card"), x: !!xr, size: xr ? Math.min(xr.width, xr.height) : 0,
         centre: mid(xr), own: mid(or), covers: !!onOwn && !!x && x.contains(onOwn), meets: clear, small,
@@ -562,11 +431,7 @@ const sameBox = (a, b, d) => !!a && !!b && near(a.l, b.l, d || 1) && near(a.t, b
 const travels = (f) => !!f && dist(centre(f.mid), centre(f.end)) < dist(centre(f.start), centre(f.end)) - 1 && dist(centre(f.mid), centre(f.start)) > 1;
 function motionLegs(D, M, Q) {
   const ease = curve(D.ease), fly = curve(D.fly), easeIs = (x) => curve(x) === ease;
-  const growing = (l) => has(l, (a) => /^edw-/.test(a.on) && a.props.includes("height"));
   const legs = {};
-  legs.eld10 = { ok: has(M.fold.first, (a) => /^edw-/.test(a.on) && a.props.includes("height") && a.dur === D.ms.resize && easeIs(a.ease)) && !growing(Q.fold.first),
-    line: "a fold glides the window's height on the desk's resize tier (" + D.ms.resize + "ms) and curve, and not under reduced motion",
-    detail: { on: M.fold.first, reduced: Q.fold.first } };
   const ghostRuns = (l) => (l || []).filter((a) => a.on === "ghost");
   const g = ((M.min.sampled || {}).ghost || [])[0], src = (M.min.before || {})[M.w1];
   const ring = (l) => has(l, (a) => a.on === "discEds" && a.dur === D.ms.celebrate && a.props.includes("boxShadow"));
@@ -695,128 +560,25 @@ const out = {};
 const browser = await puppeteer.launch({ executablePath, headless: true, args: ["--hide-scrollbars", "--no-sandbox"] });
 try {
   const D = deskMotion();
-  const desk = { light: await deskMeasure(browser, "light"), dark: await deskMeasure(browser, "dark") };
-  const dl = desk.light;
-  process.stdout.write("  desk: fields " + dl.reply.fields.map((f) => f.h).join(", ") + ", title weight " + dl.reply.labs[0].weight + ", dark face " + desk.dark.reply.face
-    + ", dark field " + desk.dark.reply.field + "; motion " + JSON.stringify({ fly: D.ms.fly, resize: D.ms.resize, E_FLY: D.fly, E_EASE: D.ease, dim: D.dimTier }) + "\n");
-  /* THE RHYTHM, one side's: a title's middle to its field, a field to the next title's middle, Content's middle to the tabs' middle,
-     one closed section to the next, the tabs' foot to the first title's middle */
-  const rhythm = (r, fieldsAfter) => ({
-    labToField: r.labs.map((l, i) => +(fieldsAfter[i].top - l.mid).toFixed(1)),
-    fieldToLab: r.labs.slice(1).map((l, i) => +(l.mid - r.above[i + 1].bottom).toFixed(1)),
-    headToTabs: +(r.tabOn.mid - r.head.mid).toFixed(1),
-    rows: r.closed.slice(1).map((f, i) => +(f.top - r.closed[i].top).toFixed(1)),
-    tabsToLab: +(r.labs[0].mid - r.tabs.bottom).toFixed(1) });
-  const deskRhythm = rhythm(dl.reply, dl.reply.fields);
-  const deskCat = { labToField: +(dl.cat.field.top - dl.cat.name.mid).toFixed(1), fieldToLab: +(dl.cat.icon.mid - dl.cat.field.bottom).toFixed(1),
-    tabsToLab: +(dl.cat.name.mid - dl.cat.tabs.bottom).toFixed(1) };
-  for (const theme of ["light", "dark"]) for (const lang of ["en", "pl"]) {
-    const page = await boot(browser, { theme, lang });
-    const r = await replyMeasure(page, await openReply(page, c1));
-    await shot(page, "reply-" + theme + "-" + lang);
-    if (theme === "light") {
-      out["rhythm-" + lang] = rhythm(r, r.after);
-      out["heights-" + lang] = { studio: r.fields.map((f) => f && f.h), resize: r.fields[2] && r.fields[2].resize };
-      out["replyLabels-" + lang] = r.labs.map((x) => (x ? { w: x.weight, ink: x.ink, text: x.text } : null));
-      out.replyToks = r.toks;
-    }
-    if (theme === "light" && lang === "en") {
-      out.chips = r.chips;
-      out.foldHover = { label: await hoverInk(page, '#edw-card .ce-fold-h[data-v="next"]', '#edw-card .ce-fold-h[data-v="next"] .ce-fold-k', "ink"),
-        chevron: await hoverInk(page, '#edw-card .ce-fold-h[data-v="next"]', '#edw-card .ce-fold-h[data-v="next"] .tw-chev', "ink") };
-      out.tabHover = await hoverInk(page, "#edw-card .tw-tab:not(.on)", null, "ink");
-    }
-    if (theme === "dark" && lang === "en") {
-      out.darkReply = { face: r.face, field: r.field, note: r.noteBg };
-      if (SHOTS) {
-        await page.hover("#edw-card .tw-tab:not(.on)"); await sleep(80); await shot(page, "hover-tab-dark");
-        await page.hover('#edw-card .ce-fold-h[data-v="next"]'); await sleep(80); await shot(page, "hover-section-dark");
-        await page.mouse.move(2, 2);
-      }
-    }
-    out["heads-" + lang] = { heads: r.heads, words: r.words };
+  for (const lang of ["en", "pl"]) {
+    const page = await boot(browser, { lang });
+    const win = await openReply(page, c1);
+    await shot(page, "reply-" + lang);
+    if (lang === "en") out.chips = await page.evaluate((w) => !!document.querySelector(w + ' .edp-page[data-page="content"] :is([data-chips] .chip,.vr-pair)'), win);
     const cat = await openTag(page, "categories", shelf);
+    await press(page, cat + ' .edp-s[data-sec="look"]');
     const c = await tagMeasure(page, cat);
-    if (theme === "dark" && lang === "en" && SHOTS) {
-      await page.hover(cat + ' .tw-ic[data-act="tw-icon"]:not(.on):not([data-v=""])'); await sleep(80); await shot(page, "hover-icon-dark");
-      await page.hover(cat + " .tw-sw:not(.on)"); await sleep(80); await shot(page, "hover-colour-dark");
-      await page.mouse.move(2, 2); await sleep(60);
-    }
-    await shot(page, "category-" + theme + "-" + lang);
-    if (theme === "light") {
-      out["grid-" + lang] = c.grid;
-      out["hues-" + lang] = c.hues;
-      /* what the table says for each English name, read in this language's page: an icon's name is keyed " ##icon" */
-      if (lang === "pl" && out["grid-en"]) out.saidPl = { icons: await tableSays(page, out["grid-en"].names.map((n) => n + " ##icon")),
-        hues: await tableSays(page, out["hues-en"].map((h) => h.title)) };
-    }
-    if (theme === "light" && lang === "en") {
-      out.catRhythm = { labToField: c.first && c.name ? +(c.name.top - c.first.mid).toFixed(1) : null,
-        fieldToLab: c.name && c.iconLab ? +(c.iconLab.mid - c.name.bottom).toFixed(1) : null, tabsToLab: c.first && c.tabs ? +(c.first.mid - c.tabs.bottom).toFixed(1) : null };
-      out.nameH = c.name && c.name.h;
-      out.catLabels = c.labels.map((x) => ({ w: x.weight, ink: x.ink, text: x.text }));
-      out.catParts = { fold: c.fold, pill: c.pill };
-      out.catToks = c.toks;
-      const icon = await hoverInk(page, cat + ' .tw-ic[data-act="tw-icon"]:not(.on):not([data-v=""])', null);
-      const auto = await hoverInk(page, cat + ' .tw-ic[data-act="tw-icon"][data-v=""]', null, "ink");
-      const sw = await hoverInk(page, cat + " .tw-sw:not(.on)", null, "border");
-      const swOwn = await page.evaluate((q) => window.__box(document.querySelector(q + " .tw-sw:not(.on) i")).bg, cat);
-      out.pickHover = { icon: icon.over ? { ink: icon.over.ink, bg: icon.over.bg } : null, auto, sw, swOwn };
-      out.chosenLook = await chosenLook(page, cat);
-    }
-    if (theme === "dark" && lang === "en") out.darkCat = { face: c.face, field: c.field };
-    await page.keyboard.press("Escape"); await sleep(200);
-    if (lang === "en") {
-      const sc = await openTag(page, "intents", scen);
-      const s = await tagMeasure(page, sc);
-      if (theme === "light") { out.scenLabels = s.labels.map((x) => ({ w: x.weight, ink: x.ink, text: x.text })); out.scenFold = s.fold; }
-      else out.darkScen = { face: s.face, field: s.field };
-      await shot(page, "scenario-" + theme + "-" + lang);
-    }
-    if (page.__errs.length) out.errors = (out.errors || []).concat(page.__errs.map((e) => theme + "/" + lang + ": " + e));
+    await shot(page, "category-" + lang);
+    out["grid-" + lang] = c.grid;
+    out["hues-" + lang] = c.hues;
+    /* what the table says for each English name, read in this language's page: an icon's name is keyed " ##icon" */
+    if (lang === "pl" && out["grid-en"]) out.saidPl = { icons: await tableSays(page, out["grid-en"].names.map((n) => n + " ##icon")),
+      hues: await tableSays(page, out["hues-en"].map((h) => h.title)) };
+    if (lang === "en") { out.catToks = c.toks; out.chosenLook = await chosenLook(page, cat); }
+    if (page.__errs.length) out.errors = (out.errors || []).concat(page.__errs.map((e) => lang + ": " + e));
     await page.close();
   }
-  /* the table's words for the icons, in English and in Polish, read in a page of each language */
-  const dt = desk.dark.reply, dToks = dl.reply.toks, sToks = out.replyToks;
-  const dr = out.darkReply || {}, dc = out.darkCat || {}, ds = out.darkScen || {};
-  check("eld1", dr.face === dt.face && dr.field === dt.field && dr.note === dt.field && dc.face === dt.face && dc.field === dt.field
-    && ds.face === dt.face && ds.field === dt.field && lum(dr.face) > lum(dr.field),
-    "in the dark the reply, scenario and category windows' face is the desk's and their fields' ground the desk's, the face the lighter",
-    { reply: dr, category: dc, scenario: ds, desk: { face: dt.face, field: dt.field } });
-  const R = { en: out["rhythm-en"], pl: out["rhythm-pl"] };
-  check("eld2", ["en", "pl"].every((l) => near(R[l].tabsToLab, deskRhythm.tabsToLab)) && near(out.catRhythm.tabsToLab, deskCat.tabsToLab),
-    "the tabs' foot stands as far above the first field's title as the desk's", { reply: [R.en.tabsToLab, R.pl.tabsToLab], category: out.catRhythm.tabsToLab,
-      desk: { reply: deskRhythm.tabsToLab, category: deskCat.tabsToLab } });
-  const dH = dl.reply.fields.map((f) => f.h);
-  check("eld3", ["en", "pl"].every((l) => out["heights-" + l].studio.every((h, i) => near(h, dH[i]))) && near(out.nameH, dl.cat.field.h)
-    && /vertical|both/.test(out["heights-en"].resize || ""),
-    "Title, Text and Note, and a category's Name, start at the desk's heights, and the Note grows by its corner",
-    { reply: [out["heights-en"], out["heights-pl"]], name: out.nameH, desk: { reply: dH, name: dl.cat.field.h } });
-  const dLab = dl.reply.labs[0];
-  const titled = (l, toks) => !!l && l.w === dLab.weight && sameRole(dLab.ink, dToks, l.ink, toks);
-  check("eld4", out["replyLabels-en"].every((l) => titled(l, sToks)) && out["replyLabels-pl"].every((l) => titled(l, sToks))
-    && out.catLabels.length >= 3 && out.catLabels.every((l) => titled(l, out.catToks)) && out.scenLabels.length >= 2 && out.scenLabels.every((l) => titled(l, out.catToks)),
-    "the fields' titles carry the desk's title weight and role", { reply: [out["replyLabels-en"], out["replyLabels-pl"]], category: out.catLabels, scenario: out.scenLabels,
-      desk: { weight: dLab.weight, ink: dLab.ink, roles: rolesOf(dLab.ink, dToks) } });
-  const fh = out.foldHover, dfh = dl.foldHover;
-  check("eld5", sameRole(dfh.label.rest, dToks, fh.label.rest, sToks) && sameRole(dfh.label.over, dToks, fh.label.over, sToks)
-    && sameRole(dfh.chevron.rest, dToks, fh.chevron.rest, sToks) && sameRole(dfh.chevron.over, dToks, fh.chevron.over, sToks),
-    "a fold's heading and chevron take the desk's roles at rest and under the pointer",
-    { studio: fh, desk: dfh, roles: { label: [rolesOf(dfh.label.rest, dToks), rolesOf(dfh.label.over, dToks)], chevron: [rolesOf(dfh.chevron.rest, dToks), rolesOf(dfh.chevron.over, dToks)] } });
-  const th = out.tabHover, ph = out.pickHover, dsw = rgba(dl.swHover.over), ssw = rgba(ph.sw.over), own = rgba(ph.swOwn), downR = rgba(dl.cat.swOwn);
-  check("eld6", sameRole(dl.tabHover.rest, dToks, th.rest, sToks) && sameRole(dl.tabHover.over, dToks, th.over, sToks)
-    && !!dsw && !!downR && dsw.slice(0, 3).join() === downR.slice(0, 3).join() && dsw[3] < 1
-    && !!ssw && !!own && ssw.slice(0, 3).join() === own.slice(0, 3).join() && near(ssw[3], dsw[3], 0.01),
-    "under the pointer a tab takes the desk's roles, and a colour's ring takes its own colour at the desk's strength",
-    { tab: th, pick: ph, desk: { tab: dl.tabHover, ring: dl.swHover.over, own: dl.cat.swOwn,
-      roles: { tab: [rolesOf(dl.tabHover.rest, dToks), rolesOf(dl.tabHover.over, dToks)] } } });
-  check("eld7", !out.catParts.fold && !out.catParts.pill && out.scenFold === true,
-    "the category window has no fold of its replies and no pill under the tabs; the scenario's keeps its fold", { category: out.catParts, scenario: out.scenFold });
   check("eld8", out.chips === false, "the reply window lists no variables above the Note", { chips: out.chips });
-  const headsOk = (h) => !!h && h.heads.some((x) => x.v === "intents" && x.k === h.words.linked) && h.heads.some((x) => x.v === "category" && x.k === h.words.parent)
-    && h.words.linked !== "Linked scenarios" === (h === out["heads-pl"]);
-  check("eld9", headsOk(out["heads-en"]) && headsOk(out["heads-pl"]) && out["heads-en"].words.linked === "Linked scenarios" && out["heads-en"].words.parent === "Parent category",
-    "the reply window's folds read Linked scenarios and Parent category, in each language from the table", { en: out["heads-en"], pl: out["heads-pl"] });
 
   const DM = await dimMotion(browser, false), DQ = await dimMotion(browser, true), DK = await discsRun(browser);
   const dimL = dimLegs(D, DM, DQ, DK);
@@ -829,14 +591,8 @@ try {
   }
   const M = await motion(browser, false), Q = await motion(browser, true);
   const legs = motionLegs(D, M, Q);
-  for (const k of ["eld10", "eld11", "eld12", "eld13", "eld14"]) check(k, legs[k].ok, legs[k].line, legs[k].detail);
+  for (const k of ["eld11", "eld12", "eld13", "eld14"]) check(k, legs[k].ok, legs[k].line, legs[k].detail);
 
-  const rowsOk = (rows) => rows.length >= 2 && rows.every((x) => near(x, deskRhythm.rows[0])) && deskRhythm.rows.every((x) => near(x, deskRhythm.rows[0]));
-  check("eld15", ["en", "pl"].every((l) => R[l].labToField.every((x, i) => near(x, deskRhythm.labToField[i])) && R[l].fieldToLab.every((x, i) => near(x, deskRhythm.fieldToLab[i]))
-      && near(R[l].headToTabs, deskRhythm.headToTabs) && rowsOk(R[l].rows))
-    && near(out.catRhythm.labToField, deskCat.labToField) && near(out.catRhythm.fieldToLab, deskCat.fieldToLab),
-    "the reply and category windows keep the desk editor's rhythm: title to field, field to title, Content to the tabs, section to section",
-    { reply: R, category: out.catRhythm, desk: { reply: deskRhythm, category: deskCat } });
   const G = { en: out["grid-en"], pl: out["grid-pl"] }, H = { en: out["hues-en"], pl: out["hues-pl"] };
   const SP = out.saidPl || {};
   const gridOk = (g) => !!g && g.template === 13 && g.autoSpan === "span 3" && g.n >= 40 && g.rows === Math.ceil((g.n + 3) / 13) && g.cols === 13;
@@ -885,7 +641,7 @@ try {
   await browser.close().catch(() => {});
   server.close();
 }
-const EXPECTED = 20 + PLANTS.length;
+const EXPECTED = 10 + PLANTS.length;
 check("eld0", checks + skipped === EXPECTED, "every leg ran: " + (checks + skipped) + " of " + EXPECTED);
 if (!process.argv.includes("--keep")) dropScratch(SCRATCH, "editors-like-desk");
 process.stdout.write("#counts checks=" + checks + " skipped=" + skipped + " failed=" + fails + " expected=" + (EXPECTED + 1) + "\n");

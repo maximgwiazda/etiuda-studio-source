@@ -749,6 +749,36 @@ async function main(argv) {
       "sp9c an older shortcut refused does not undo the newer one taken: " + keys.scChord("rename").code);
   }
 
+  /* ---- 10. THE CHOSEN LANGUAGE, EITHER ONE, WINS OVER THE COMPUTER'S, on the page at its first paint ---- */
+  {
+    const got = [];
+    for (const [computer, chosen] of [["pl-PL", "en"], ["en-GB", "pl"], ["pl-PL", null], ["en-GB", null]]) {
+      const home = loadPage({ api: {} });
+      home.sandbox.navigator = { language: computer };
+      home.page.__get("chooseLang")({ uiLang: chosen });
+      got.push(home.page.S.uiLang + "/" + home.sandbox.STUDIO_T.lang());
+    }
+    check(got.join(" ") === "en/en pl/pl pl/pl en/en",
+      "sp10 the stored language wins over the computer's, either way round, and none stored follows the computer: " + got.join(" "));
+  }
+
+  /* ---- 11. WHO MAY TAKE A SEAT, ASKED OF A CALL THAT REJECTS: said, and the choice shown is the service's ---- */
+  {
+    const { P, api, press } = pageOver(root);
+    api.licenceSwitch = () => Promise.reject(new Error("cut"));
+    api.licence = () => Promise.resolve({ signinOwner: true, orgDesks: false, orgDesksAsk: true });
+    const got = [];
+    for (const [act, attrs] of [["lic-switch", { "data-v": "on" }], ["switch-ask", {}]]) {
+      P.S.lic = { signinOwner: true, orgDesks: true, orgDesksAsk: true };
+      P.S.licSwitchSaid = null;
+      P.S.switchPick = act === "switch-ask" ? "on" : null; /* a radio picks only while the question stands */
+      const ran = await press(act, attrs);
+      got.push([ran, /did not confirm the change/.test(String(P.S.licSwitchSaid)), P.S.lic.orgDesks, P.S.switchPick || null, P.S.switchAsk === "done"].join());
+    }
+    check(got.join(" ") === "true,true,false,,false true,true,false,,false",
+      "sp11 a rejected call for who may take a seat is said, and the choice shown is what the service holds: " + got.join(" "));
+  }
+
   process.stdout.write("\nsettings-prefs  " + asserted + " assertion(s), " + (skipped ? skipped + " skipped, " : "") + failed + " failure(s)\n");
   if (!argv.includes("--keep")) dropScratch(SCRATCH, "settings-prefs");
   process.exit(failed ? 1 : 0);

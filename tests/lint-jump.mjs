@@ -58,7 +58,7 @@ const WANT = [
   { key: "dangling-category-ref", says: /^(?:card|reply) c-farlil: shelf t-nowhere names no tag$/,
     section: "cards", id: "c-farlil", focus: { f: "shelf" } },
   { key: "dangling-intent-ref", says: /^(?:card|reply) c-tosan: requests names t-nowhere, which is no tag$/,
-    section: "cards", id: "c-tosan", focus: { id: "intentFind" } },
+    section: "cards", id: "c-tosan", focus: { act: "intent-remove" } },
   { key: "duplicate-card-id", says: /^(?:card|reply) c-tosan: the id is claimed twice$/,
     section: "cards", id: "c-tosan", focus: {} },
   { key: "duplicate-card-title", says: /^(?:card|reply) 3 \("Tosan widil"\): same title as (?:card|reply) 1 in this category, /,

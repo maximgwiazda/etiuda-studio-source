@@ -1,7 +1,8 @@
-/* THE ENGINE'S BUBBLE, FROM THE PINNED FILE INTO THIS PAGE'S ONE <style>.
+/* THE ENGINE'S BUBBLE AND ITS EDITORS' PANEL, FROM THE PINNED FILES INTO THIS PAGE'S ONE <style>.
  *
- *   node tools/bubble-css.mjs            splices engine/pinned/engine/bubble.css into ui/index.html
- *   node tools/bubble-css.mjs --check    prints the disagreement and exits 1 if the two differ
+ *   node tools/bubble-css.mjs            splices engine/pinned/engine/bubble.css and the EDPANEL span of
+ *                                        engine/pinned/src/template.html into ui/index.html
+ *   node tools/bubble-css.mjs --check    prints the disagreement and exits 1 where either differs
  *
  * WHY A SPLICE AND NOT A <link>, weighed 2026-09-21 and the choice the engine's E1 left to this
  * tree. Both work; the splice was taken for three reasons and one of them is not tidiness.
@@ -25,9 +26,9 @@
  * the chore the pin already imposes and tests/tour-words.mjs refuses a page that has skipped it, so it
  * is a loud chore rather than a silent one.
  *
- * NOTHING BETWEEN THE MARKERS IS EDITED HERE. The family is defined in the engine's
- * src/template.html, published by its tools/build.mjs, fetched by tools/engine-fetch.mjs and
- * copied in by this. Four hands and not one of them writes a rule.
+ * NOTHING BETWEEN THE MARKERS IS EDITED HERE. Both are defined in the engine's src/template.html,
+ * fetched by tools/engine-fetch.mjs and copied in by this; the host's own colours and rules stand
+ * outside them.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -42,16 +43,31 @@ const TO = path.join(ROOT, "ui", "index.html");
 const OPEN = "/* >>> THE ENGINE'S BUBBLE, SPLICED BY tools/bubble-css.mjs - DO NOT EDIT HERE <<< */";
 const SHUT = "/* >>> END OF THE ENGINE'S BUBBLE <<< */";
 
-/** The pinned file's bytes as text, LF, with no trailing blank line of its own. */
-export function source() {
-  if (!fs.existsSync(FROM))
-    throw new Error("no " + path.relative(ROOT, FROM).split(path.sep).join("/")
-      + "; run node tools/engine-fetch.mjs (the pin must carry engine/bubble.css)");
-  return fs.readFileSync(FROM, "utf8").split("\r\n").join("\n").replace(/\n+$/, "");
+const PANEL_FROM = path.join(ROOT, "engine", "pinned", "src", "template.html");
+const PANEL_OPEN = "/* >>> THE ENGINE'S EDITOR PANEL, SPLICED BY tools/bubble-css.mjs - DO NOT EDIT HERE <<< */";
+const PANEL_SHUT = "/* >>> END OF THE ENGINE'S EDITOR PANEL <<< */";
+const PANEL_BEGIN = "/*@EDPANEL-BEGIN*/", PANEL_END = "/*@EDPANEL-END*/";
+
+const rel = (f) => path.relative(ROOT, f).split(path.sep).join("/");
+function read(file, what) {
+  if (!fs.existsSync(file))
+    throw new Error("no " + rel(file) + "; run node tools/engine-fetch.mjs (the pin must carry " + what + ")");
+  return fs.readFileSync(file, "utf8").split("\r\n").join("\n");
 }
 
-/** Where the region is in a page, asserted to be there exactly once. */
-export function region(html) {
+/** The pinned bubble's bytes as text, LF, with no trailing blank line of its own. */
+export function source() { return read(FROM, "engine/bubble.css").replace(/\n+$/, ""); }
+
+/** The pinned panel's span, its two marker lines left out. */
+export function panelSource() {
+  const lines = read(PANEL_FROM, "src/template.html").split("\n");
+  const a = lines.indexOf(PANEL_BEGIN), b = lines.indexOf(PANEL_END);
+  if (a < 0 || b <= a) throw new Error(rel(PANEL_FROM) + " carries no " + PANEL_BEGIN + " span");
+  return lines.slice(a + 1, b).join("\n").replace(/\n+$/, "");
+}
+
+/** Where a region is in a page, asserted to be there exactly once. */
+export function region(html, open = OPEN, shut = SHUT) {
   const lines = String(html).split("\n");
   const at = (m) => {
     const hits = [];
@@ -61,41 +77,41 @@ export function region(html) {
         + " " + hits.length + " time(s) as a line of its own, wanted exactly 1");
     return hits[0];
   };
-  const a = at(OPEN), b = at(SHUT);
-  if (b <= a) throw new Error("the bubble's closing marker is above its opening one");
+  const a = at(open), b = at(shut);
+  if (b <= a) throw new Error("a region's closing marker is above its opening one");
   return { lines, a, b, held: lines.slice(a + 1, b).join("\n") };
 }
 
+const REGIONS = [
+  { open: OPEN, shut: SHUT, from: source, name: "engine/pinned/engine/bubble.css" },
+  { open: PANEL_OPEN, shut: PANEL_SHUT, from: panelSource, name: "the EDPANEL span of engine/pinned/src/template.html" },
+];
+
 /** The page as it should stand, with the pinned bytes between the markers. */
 export function spliced(html) {
-  const { lines, a, b } = region(html);
-  return lines.slice(0, a + 1).concat(source().split("\n"), lines.slice(b)).join("\n");
+  return REGIONS.reduce((page, r) => {
+    const { lines, a, b } = region(page, r.open, r.shut);
+    return lines.slice(0, a + 1).concat(r.from().split("\n"), lines.slice(b)).join("\n");
+  }, html);
 }
 
 function main(argv) {
   const html = fs.readFileSync(TO, "utf8");
   const want = spliced(html);
-  const check = argv.indexOf("--check") >= 0;
-  const held = region(html).held, from = source();
-  if (want === html) {
-    process.stdout.write("bubble-css: ui/index.html holds the pin's "
-      + Buffer.byteLength(from) + " bytes, " + from.split("\n").length + " line(s)\n");
-    return 0;
-  }
-  if (check) {
-    process.stderr.write("bubble-css: the page and the pinned file disagree - "
-      + Buffer.byteLength(held) + " byte(s) in ui/index.html against "
-      + Buffer.byteLength(from) + " in engine/pinned/engine/bubble.css;"
-      + " run node tools/bubble-css.mjs\n");
+  const said = REGIONS.map((r) => Buffer.byteLength(r.from()) + " byte(s) of " + r.name).join(" and ");
+  if (want === html) { process.stdout.write("bubble-css: ui/index.html holds the pin's " + said + "\n"); return 0; }
+  if (argv.indexOf("--check") >= 0) {
+    const off = REGIONS.filter((r) => region(html, r.open, r.shut).held !== r.from()).map((r) => r.name);
+    process.stderr.write("bubble-css: the page and the pin disagree on " + off.join(" and ")
+      + "; run node tools/bubble-css.mjs\n");
     return 1;
   }
   fs.writeFileSync(TO, want, "utf8");
-  process.stdout.write("bubble-css: wrote " + Buffer.byteLength(from) + " byte(s) of the pin's"
-    + " bubble.css into ui/index.html\n");
+  process.stdout.write("bubble-css: wrote the pin's " + said + " into ui/index.html\n");
   return 0;
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1]))
   process.exit(main(process.argv.slice(2)));
 
-export { OPEN, SHUT, FROM, TO };
+export { OPEN, SHUT, FROM, TO, PANEL_OPEN, PANEL_SHUT, PANEL_FROM };

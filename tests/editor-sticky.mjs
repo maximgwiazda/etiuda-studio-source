@@ -138,11 +138,11 @@ function main() {
     "stk3 with a card open the work area holds no editor and no .cols, the card's window does (was: the editor aligns to the start"
     + " of its row): " + summary({ inMain: /id="cardEditor"/.test(main), cols: /class="cols"/.test(main), inWindow: /id="cardEditor"/.test(win) }));
 
-  const body = styleAt(1100, [".edw .body"]);
-  check(/^(auto|scroll)$/.test(body.overflow || body["overflow-y"] || "") && body["min-height"] === "0" && /^1 1 auto$/.test(body.flex || ""),
-    "stk5 the window's body scrolls inside it, a flex child that may shrink (was: the editor's fields scroll inside it): " + summary(body));
+  const body = styleAt(1100, [".edw .body"]), page = styleAt(1100, [".edp-page"]);
+  check(/^(auto|scroll)$/.test(page.overflow || page["overflow-y"] || "") && body["min-height"] === "0" && /^1 1 auto$/.test(body.flex || ""),
+    "stk5 the window's body is a flex child that may shrink, and the section shown scrolls inside it: " + summary(Object.assign({}, body, { page: page.overflow })));
 
-  check(/<div class="edw-head">[^]*<\/div><div class="body ce-body"><div class="ce" id="cardEditor">[^]*<\/div><div class="foot"><div class="row2 acts ed-acts">/.test(win),
+  check(/<div class="edw-head">[^]*<\/div><div class="body ce-body edp-body"><div class="ce" id="cardEditor">[^]*<\/div><div class="foot edp-foot"><div class="row2 acts ed-acts">/.test(win),
     "stk7 the editor is #cardEditor in the card window's body, under its head, and its acts are in the window's foot (was: the"
     + " second child of the screen's .cols, its acts under the heading): " + JSON.stringify((/<div class="body[^]{0,80}/.exec(win) || [""])[0]));
 

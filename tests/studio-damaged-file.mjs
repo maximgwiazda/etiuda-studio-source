@@ -377,7 +377,7 @@ const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 const WORDS = {
   en: { s1: "This catalog's file is damaged, so it cannot be published.", s2: "Restore a revision from the Archive, or open the file again.",
     b: ["Open the Archive", "Open the file again", "Close"], line: " · the file is damaged", cell: "file damaged" },
-  pl: { s1: "Plik tego katalogu jest uszkodzony, więc nie można go opublikować.", s2: "Należy przywrócić wydanie z Archiwum albo ponownie otworzyć plik.",
+  pl: { s1: "Plik tego katalogu jest uszkodzony, więc nie można go opublikować.", s2: "Należy przywrócić wersję z Archiwum albo ponownie otworzyć plik.",
     b: ["Otwórz Archiwum", "Otwórz plik ponownie", "Zamknij"], line: " · plik jest uszkodzony", cell: "plik uszkodzony" },
 };
 const stateHolds = (x, w) => x.shown && x.said.indexOf(w.s1) >= 0 && x.said.indexOf(w.s2) >= 0 && x.buttons.join("|") === w.b.join("|")
@@ -464,7 +464,7 @@ const FAULT = {
     "Copy the details to report the fault, or restore a revision from the Archive."],
   b: ["Copy the details", "Open the Archive", "Close"], line: " · Studio's own error stops publishing", copied: "Details copied" },
   pl: { s: ["Studio popełniło błąd w szkicu tego katalogu, więc nie można go opublikować.", "Nic nie zmieniono.",
-    "Należy skopiować szczegóły, żeby zgłosić błąd, albo przywrócić wydanie z Archiwum."],
+    "Należy skopiować szczegóły, żeby zgłosić błąd, albo przywrócić wersję z Archiwum."],
   b: ["Skopiuj szczegóły", "Otwórz Archiwum", "Zamknij"], line: " · błąd Studia wstrzymuje publikację", copied: "Skopiowano szczegóły" },
 };
 const faultHolds = (x, w) => x.shown && w.s.every((t) => x.said.indexOf(t) >= 0) && x.buttons.join("|") === w.b.join("|")
@@ -571,7 +571,7 @@ async function property(root) {
   const office = (await S.addCard(c.dir, cat3, "Berth office", "Ask at {QUAY} for a berth.", "plain",
     { title: two("Berth office|Biuro portu"), body: two("Ask at {QUAY} for a berth.|Pytaj o miejsce w {QUAY}.") })).card.id;
   const via = (n) => (...a) => wire(S[n](...a));
-  const api = { renameTag: via("renameTag"), saveTag: via("saveTag"), deleteTags: via("deleteTags"), saveVariables: via("saveVariables"),
+  const api = { renameTag: via("renameTag"), saveTag: via("saveTag"), deleteTags: via("deleteTags"), saveVariables: via("saveVariables"), deleteVariable: via("deleteVariable"),
     retireCards: via("retireCards"), deleteCards: via("deleteCards"), open: (dd) => wire(S.openProject(dd)),
     projects: () => wire(S.listProjects(root)), desks: () => Promise.resolve({ error: null, desks: [] }) };
   const P = loadPage({ api, uiLang: "en", vars: engineVars() }).page;
@@ -605,8 +605,9 @@ async function property(root) {
     (dd) => ((dd.variables || {}).list || []).some((x) => x.name === "QUAY"));
   await step("variable a reply uses renamed", async () => { P.vrInput(nameEl("QUAYSIDE")); await P.flushVars(); },
     (dd) => ((dd.variables || {}).list || []).some((x) => x.name === "QUAYSIDE") && !((dd.variables || {}).list || []).some((x) => x.name === "QUAY"));
-  await step("variable a reply uses deleted", async () => { P.ACTS["vr-del"](); await P.flushVars(); },
-    (dd) => !((dd.variables || {}).list || []).some((x) => x.name === "QUAYSIDE") && /\{QUAY(SIDE)?\}/.test(usedBy(dd)));
+  /* the reply still says {QUAY}, the name typed on the way, so nothing uses {QUAYSIDE} and its Delete takes it */
+  await step("variable renamed as it was typed deleted", async () => { await P.ACTS["vr-del"](); },
+    (dd) => !((dd.variables || {}).list || []).some((x) => x.name === "QUAYSIDE") && /\{QUAY\}/.test(usedBy(dd)));
   await reopen("cards");
   const lockers = c.id["Parcel lockers"];
   await step("reply retired", async () => { await P.__get("onThese")(api.retireCards, [lockers]); },

@@ -341,10 +341,10 @@ async function main(argv) {
   /* MOVED (board 1018, piece H): the window's body order puts the language's Title, Reply and Note first and then the
      folds, the pane's history among the three after them. Was: "the History block sits under the language blocks and above
      Keywords, and Category and Intent sit above the language blocks (board 960)". */
-  /* The desk editor's arrangement: Content (Title, Reply, Note), then Next cards, Keywords, Category, Intents, Advanced, the History last. */
-  check(at10('data-f="note"') > 0 && at10('id="cardBag"') > ed10.lastIndexOf('data-f="note"') && at10('data-f="shelf"') > at10('id="cardBag"')
-        && at10('data-fold="intents"') > at10('data-f="shelf"') && at10('data-fold="adv"') > at10('data-fold="intents"') && at10('id="cardHist"') > at10('data-fold="adv"'),
-    "pg10a markup: the language's fields come first, then Keywords, Category, Intents and Advanced, and the History after them, the desk editor's order");
+  /* The panel's order: Content (Title, Reply, Note), Category, Scenarios, Next replies, Keywords, Layout and History. */
+  const order10 = ['data-f="note"', 'data-f="shelf"', 'id="cardIntents"', 'id="cardNext"', 'id="cardBag"', 'id="cardOwn"', 'id="cardHist"'].map(at10);
+  check(order10.every((x, i) => x > 0 && (i === 0 || x > order10[i - 1])),
+    "pg10a markup: the language's fields come first, then Category, Scenarios, Next replies, Keywords and Layout, and the History last: " + JSON.stringify(order10));
   const fresh10 = await wire(S.addCard(dir, open.draft.tags[0].id, "Foxtrot", "A body."));
   P.S.open.draft.cards.push(fresh10.card);
   const ed10b = P.editorHtml(P.cardById(fresh10.card.id));

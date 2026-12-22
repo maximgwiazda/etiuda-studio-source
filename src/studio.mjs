@@ -3536,6 +3536,7 @@ async function deleteTag(dir, id) {
     const held = tagInUse(draft, tag);
     if (held) return held;
     tags.splice(at, 1);
+    if (tag.kind === "request") unlinkTags(draft, [tag.id]);
     return { tag: { id: tag.id, kind: tag.kind }, deleted: true };
   });
 }
@@ -3548,26 +3549,55 @@ function variablesUsing(draft, tag) {
     .map(d => String(d.name));
 }
 
-/** The refusal of a tag some reply or some variable's rule still uses, or null where none does. */
+/** The refusal of a category some reply is in, or of a scenario some variable's rule asks for; null where nothing holds it. A reply
+ *  linked to a scenario does not: the deletion takes the link off (unlinkTags). */
 function tagInUse(draft, tag) {
-  const used = cardsUsing(draft, tag), vars = variablesUsing(draft, tag);
+  const used = tag.kind === "shelf" ? cardsUsing(draft, tag) : [], vars = variablesUsing(draft, tag);
   if (!used.length && !vars.length) return null;
   const name = tagWords(tag, primaryOf(draft), primaryOf(draft)) || tag.id;
-  if (!used.length) return Object.assign({ refused: "in use", tag: { id: tag.id, kind: tag.kind, name }, cards: used, variables: vars },
+  if (tag.kind !== "shelf") return Object.assign({ refused: "in use", tag: { id: tag.id, kind: tag.kind, name }, cards: used, variables: vars },
     refusalOf("The scenario “{TAG}” was not deleted, because rules of these variables use it: {VARIABLES}. Remove it from those rules first.", { TAG: name, VARIABLES: vars.join(", ") }));
   /* The category half of this sentence is the engine's own, from its Library: the wording a
      person already meets when they try to delete a category that still has cards in it. */
   return Object.assign({ refused: "in use", tag: { id: tag.id, kind: tag.kind, name },
     cards: used },
-    refusalOf(tag.kind === "shelf"
-      ? "{TAG} is on {CARDS}. Move or delete replies in this category first."
-      : "{TAG} is on {CARDS}. Take it off them first.",
+    refusalOf("{TAG} is on {CARDS}. Move or delete replies in this category first.",
       { TAG: name, CARDS: counted(used.length, "{N} reply", "{N} replies") }));
 }
 
-/* SEVERAL SCENARIOS OR CATEGORIES DELETED AS ONE CHANGE, one or many, which the undo bar takes back whole (undoBulk). Those some
-   reply still uses stay, named in `kept`; where every one named is in use nothing is written and the first one's refusal is the
-   answer, as deleteTag gives it. */
+/** The scenarios named taken off every reply linked to them; answers how many replies changed. A reply left with none loses the key, as
+ *  one that never had any. */
+function unlinkTags(draft, ids) {
+  const gone = new Set(ids);
+  let n = 0;
+  (draft.cards || []).forEach((c) => {
+    if (!c || !Array.isArray(c.requests) || !c.requests.some((id) => gone.has(id))) return;
+    const left = c.requests.filter((id) => !gone.has(id));
+    if (left.length) c.requests = left; else delete c.requests;
+    n++;
+  });
+  return n;
+}
+
+/** A scenario linked to replies and taken off others ({add, drop}, their ids), as one change the undo bar takes back. What a list of the
+ *  replies did not name keeps the link it has, so another Studio's stays. */
+function linkTag(dir, id, what) {
+  return changeMany(dir, (draft) => {
+    if (!(draft.tags || []).some((t) => t.id === String(id) && t.kind === "request")) return { refused: "gone" };
+    const add = new Set(((what && what.add) || []).map(String)), drop = new Set(((what && what.drop) || []).map(String));
+    let n = 0;
+    (draft.cards || []).forEach((c) => {
+      const on = Array.isArray(c.requests) && c.requests.indexOf(String(id)) >= 0;
+      if (!on && add.has(c.id)) { c.requests = (c.requests || []).concat([String(id)]); n++; }
+      else if (on && drop.has(c.id)) { const left = c.requests.filter((x) => x !== String(id)); if (left.length) c.requests = left; else delete c.requests; n++; }
+    });
+    return n ? { did: { kind: "tag-link", tag: String(id), cards: n } } : { refused: "no changes" };
+  });
+}
+
+/* SEVERAL SCENARIOS OR CATEGORIES DELETED AS ONE CHANGE, one or many, which the undo bar takes back whole (undoBulk): a scenario goes
+   off its replies with it. A category with a reply in it, and a scenario some variable's rule asks for, stay, named in `kept`; where
+   every one named is held nothing is written and the first one's refusal is the answer, as deleteTag gives it. */
 function deleteTags(dir, ids) {
   return changeMany(dir, (draft) => {
     const tags = draft.tags || [], list = (Array.isArray(ids) ? ids : []).map(String);
@@ -3576,10 +3606,11 @@ function deleteTags(dir, ids) {
     const named = list.map((id) => tags.find((t) => t.id === id));
     const held = named.map((t) => tagInUse(draft, t)).filter(Boolean);
     const gone = named.filter((t) => !tagInUse(draft, t));
-    if (!gone.length) return Object.assign({}, held[0], { kept: held.map((h) => h.tag) });
+    const kept = held.map((h) => Object.assign({}, h.tag, h.variables ? { variables: h.variables } : {}));
+    if (!gone.length) return Object.assign({}, held[0], { kept });
     draft.tags = tags.filter((t) => gone.indexOf(t) < 0);
-    return { did: { kind: "tags-delete", of: gone[0].kind, tags: gone.length }, deleted: gone.map((t) => ({ id: t.id, kind: t.kind })),
-      kept: held.map((h) => h.tag) };
+    const off = unlinkTags(draft, gone.filter((t) => t.kind === "request").map((t) => t.id));
+    return { did: { kind: "tags-delete", of: gone[0].kind, tags: gone.length, off }, deleted: gone.map((t) => ({ id: t.id, kind: t.kind })), kept };
   });
 }
 
@@ -5058,15 +5089,107 @@ async function saveVariables(dir, variables) {
   });
 }
 
-/** A team variable renamed with every place its token stands, as one change the undo bar takes back; a name that will not do, or is
- *  taken, is refused and nothing written. */
+/* ONE VARIABLE AT A TIME, each act one change with one Undo (changeMany), read and written over the draft as it stands on the disk: another
+   Studio's variables stay as it left them, and a name typed in a reply meanwhile is found. Every refusal writes nothing. */
+
+const varFree = (draft, name) => {
+  const names = Engine.variableNames();
+  return names.pattern.test(name) && names.taken.indexOf(name) < 0 && !variablesOf(draft).some((d) => d && d.name === name);
+};
+const varOwn = (name) => Engine.variableNames().own.indexOf(name) >= 0;
+/** The variables' list as the format carries it: no key where nothing is left in it, no `variables` where both keys are gone. */
+function varsTidy(draft) {
+  const v = draft.variables;
+  if (!v) return;
+  if (Array.isArray(v.list) && !v.list.length) delete v.list;
+  if (!v.hours) delete v.hours;
+  if (!Object.keys(v).length) delete draft.variables;
+}
+function varPut(draft, name, def) {
+  const v = draft.variables = draft.variables && typeof draft.variables === "object" ? draft.variables : {}, list = variablesOf(draft);
+  const at = list.findIndex((d) => d && d.name === name);
+  if (def && at >= 0) list[at] = def; else if (def) list.push(def); else if (at >= 0) list.splice(at, 1);
+  v.list = list;
+  varsTidy(draft);
+}
+
+/** A team variable renamed with every place its token stands; a name that will not do, or is taken, is refused. */
 function renameVariable(dir, from, to) {
   return changeMany(dir, (draft) => {
-    const list = variablesOf(draft), names = Engine.variableNames(), name = String(to == null ? "" : to);
-    if (!names.pattern.test(name) || names.taken.indexOf(name) >= 0 || list.some((d) => d && d.name === name)
-        || !list.some((d) => d && d.name === from)) return { refused: "name" };
-    /* `renamed` lets the page rename what its open editors hold, and put it back on Undo */
-    return { did: Object.assign({ kind: "replace", find: "{" + from + "}", to: "{" + name + "}", renamed: [String(from), name] }, renameVariableIn(draft, String(from), name)) };
+    const name = String(to == null ? "" : to), was = String(from);
+    if (!varFree(draft, name) || !variablesOf(draft).some((d) => d && d.name === was)) return { refused: "name" };
+    return { did: renamedDid(draft, was, name) };
+  });
+}
+/** The rename made in the draft, as the change says it. `renamed` lets the page rename what its open editors hold, and put it back on Undo. */
+const renamedDid = (draft, from, to) => Object.assign({ kind: "replace", find: "{" + from + "}", to: "{" + to + "}", renamed: [from, to] }, renameVariableIn(draft, from, to));
+
+/** WHAT SAVE WRITES FOR ONE VARIABLE: its definition, with a new name where it has one, in one change.
+ *    o.from    the name it was opened by, "" for a new one; o.name the name it takes, the same or another
+ *    o.def     its definition ({about, rules}); null for one of Etiuda's own put back as it came
+ *    o.hours   the parts of the day, where the editor holds them: an object, or null for Etiuda's own; left out, they are not touched
+ *    o.base    the definition the editor was opened on, null where the catalog held none: where the disk holds another now, the answer is
+ *              refused as "changed" with `theirs`, unless o.over says to write over it
+ *  Refused as "name" where the name will not do or is taken, "gone" where a variable opened by its name is no longer there. */
+function putVariable(dir, o) {
+  const from = String((o && o.from) || ""), name = String((o && o.name) || "");
+  const def = o && o.def ? Object.assign(copyOf(o.def), { name }) : null;
+  return changeMany(dir, (draft, F) => {
+    const own = varOwn(name), now = variablesOf(draft).find((d) => d && d.name === from) || null, same = sameOf(F);
+    if (own ? from !== name : from === name ? !now : !varFree(draft, name)) return { refused: from === name ? "gone" : "name" };
+    if (from && !own && !now) return { refused: "gone" };
+    if (!own && !def) return { refused: "name" };
+    if (o.base !== undefined && !o.over && from && !same(o.base || {}, now || {})) return { refused: "changed", theirs: copyOf(now) };
+    const before = hashNow(draft, F);
+    const did = from && from !== name ? renamedDid(draft, from, name) : { kind: "variable", name, act: def ? (from ? "save" : "new") : "own" };
+    /* the definition as typed may name the variable itself, by the name it had */
+    if (def && from && from !== name) renameVariableIn({ variables: { list: [def] } }, from, name);
+    varPut(draft, name, def);
+    if (o.hours !== undefined) {
+      const v = draft.variables = draft.variables || {};
+      if (o.hours) v.hours = copyOf(o.hours); else delete v.hours;
+      varsTidy(draft);
+    }
+    if (hashNow(draft, F) === before) return { refused: "no changes" };
+    return { did, variable: name };
+  });
+}
+
+/** Every place a variable's token stands: the replies as {id, title}, whether the quick facts hold it, and the names of the scenarios and
+ *  of the other variables that do. */
+function variablePlaces(draft, name) {
+  const re = new RegExp("(?<!\\{)\\{" + name + "(?=[:}])"), primary = primaryOf(draft);
+  const holds = (m) => !!m && typeof m === "object" && Object.values(m).some((v) => typeof v === "string" && re.test(v));
+  const blocks = (c) => (c.replies && Array.isArray(c.replies.blocks) ? c.replies.blocks : []);
+  return {
+    replies: (draft.cards || []).filter((c) => c && (holds(c.title) || holds(c.body) || blocks(c).some((b) => b && (holds(b.text) || holds(b.label)))))
+      .map((c) => ({ id: c.id, title: String((c.title || {})[primary] || c.id) })),
+    facts: typeof draft.facts === "string" && re.test(draft.facts),
+    scenarios: (draft.tags || []).filter((t) => t && t.kind === "request" && (holds(t.clause) || holds(t.topic) || holds(t.action))).map((t) => t.id),
+    variables: variablesOf(draft).filter((d) => d && d.name !== name && (d.rules || []).some((r) => r && holds(r.write))).map((d) => String(d.name)),
+  };
+}
+
+/** A team's variable deleted. One still used anywhere is kept and refused as "in use" with its places, read as the change is written. */
+function deleteVariable(dir, name) {
+  return changeMany(dir, (draft) => {
+    const n = String(name || "");
+    if (varOwn(n) || !variablesOf(draft).some((d) => d && d.name === n)) return { refused: "gone" };
+    const at = variablePlaces(draft, n);
+    if (at.replies.length || at.facts || at.scenarios.length || at.variables.length) return { refused: "in use", places: at };
+    varPut(draft, n, null);
+    return { did: { kind: "variable", name: n, act: "delete" } };
+  });
+}
+
+/** A name nothing fills mended: another variable put in its place wherever it stands. Refused where the name is a variable after all, or
+ *  the other is none. */
+function mendVariableName(dir, lost, to) {
+  return changeMany(dir, (draft) => {
+    const from = String(lost || ""), name = String(to || ""), has = (n) => varOwn(n) || variablesOf(draft).some((d) => d && d.name === n);
+    if (!Engine.variableNames().pattern.test(from) || has(from) || !has(name)) return { refused: "name" };
+    const did = Object.assign({ mended: true }, renamedDid(draft, from, name));
+    return did.places ? { did } : { refused: "no places" };
   });
 }
 
@@ -6758,7 +6881,7 @@ async function stripFor(home, draft) {
  *
  * `total` IS THE CHANGES TO PUBLISH, the one count of unpublished work: every entry named, and what no entry names (unnamedChanges).
  *
- * THE ANSWER names only what differs, as {id, k}: "n" new since, "c" changed, "r" live in the edition and gone from the draft (a card
+ * THE ANSWER names only what differs, as {id, k}, a variable by its name: "n" new since, "c" changed, "r" live in the edition and gone from the draft (a card
  * retired or deleted, an intent or a category deleted). Before a first edition every entry is "n" (the strip's `first`). `counts` is
  * the three kinds' totals, n plus c being what the Publishing strip counts as new and changed, plus the tags. THE ORDER OF THE INTENTS
  * AND OF THE CATEGORIES IS NOT PER ENTRY: a move swaps two slots and changes no entry, so it shows only in the Changes list's line for
@@ -6773,7 +6896,7 @@ async function changedSince(dir) {
   const eds = sentIn(home);
   let base = null; /* plant:cds-first */
   if (eds.length) { try { base = archivedCatalog(home, eds[eds.length - 1]); } catch { base = null; } }
-  const out = { dir: home, first: !base, edition: base ? eds[eds.length - 1] : "", cards: [], intents: [], categories: [], counts: { n: 0, c: 0, r: 0 } };
+  const out = { dir: home, first: !base, edition: base ? eds[eds.length - 1] : "", cards: [], intents: [], categories: [], variables: [], counts: { n: 0, c: 0, r: 0 } };
   const put = (list, id, k) => { list.push({ id, k }); out.counts[k]++; };
   const was = new Map(((base && base.cards) || []).filter(c => c && c.id).map(c => [c.id, c]));
   const ids = new Set();
@@ -6796,17 +6919,32 @@ async function changedSince(dir) {
     if (k !== "u") put(listOf(t), t.id, k);
   });
   wasTags.forEach((w, id) => { if (!tids.has(id) && ours(w)) put(listOf(w), id, "r"); }); /* plant:cds-gone-tag */
-  out.total = out.counts.n + out.counts.c + out.counts.r + unnamedChanges(base, draft, same, out.intents.length + out.categories.length > 0);
+  variablesSince(base, draft, same).forEach((v) => put(out.variables, v.id, v.k));
+  out.total = out.counts.n + out.counts.c + out.counts.r
+    + unnamedChanges(base, draft, same, (out.intents.length + out.categories.length ? ["tags"] : []).concat(out.variables.length ? ["variables"] : []));
+  return out;
+}
+
+/** The variables that differ from the edition, by name: a team's own as any entry; one of Etiuda's own is "c" however its rules came or
+ *  went, since it is always there. The parts of the day are GREET's and DAYPART's together, one change under the first of them. */
+function variablesSince(base, draft, same) {
+  const by = (cat) => new Map(variablesOf(cat || {}).filter((d) => d && d.name).map((d) => [String(d.name), d]));
+  const was = by(base), now = by(draft), own = Engine.variableNames().own, out = [];
+  now.forEach((d, id) => { const w = was.get(id); if (!w || !same(w, d)) out.push({ id, k: w || own.indexOf(id) >= 0 ? "c" : "n" }); });
+  was.forEach((w, id) => { if (!now.has(id)) out.push({ id, k: own.indexOf(id) >= 0 ? "c" : "r" }); });
+  const hours = (cat) => ((cat || {}).variables || {}).hours || null;
+  if (!same(hours(base), hours(draft)) && !out.some((x) => x.id === "GREET" || x.id === "DAYPART")) out.push({ id: "GREET", k: "c" });
   return out;
 }
 
 /* WHAT THE ENTRIES DO NOT NAME, one each: the replies' order, the quick facts, the languages, every other part that differs from the
-   edition, and the order of categories and scenarios where no entry of theirs differs, so that nought means publishing changes nothing. */
-function unnamedChanges(base, draft, same, tagsNamed) {
+   edition, and the order of categories and scenarios, or of variables, where no entry of theirs differs (`named` holds the parts whose
+   entries do), so that nought means publishing changes nothing. */
+function unnamedChanges(base, draft, same, named) {
   if (!base) return 0;
   const other = otherMoved(base, draft, same);
   const keys = new Set((other ? other.keys : []).map((k) => (k === "commentLang" ? "langs" : k)));
-  if (tagsNamed) keys.delete("tags");
+  named.forEach((k) => keys.delete(k));
   return keys.size + (orderMoved(base.cards, draft.cards) ? 1 : 0) + (same(base.facts, draft.facts) ? 0 : 1);
 }
 
@@ -7973,7 +8111,7 @@ async function removeMemberOnce(dir, keyFile, teamId, memberId, secret, o) {
   const onRoster = members.length > 0 && members.every(entryOf); /* plant:rmm-all-on */
   const completing = opts.nextEpoch != null && Number(opts.nextEpoch) === h.team.epoch;
   if (!onRoster && !completing)
-    throw refuse("This member is not on the team's list, so nothing changed.");
+    throw refuse("This team member is not on the team's list, so nothing changed.");
   if (!String(secret == null ? "" : secret)) throw notOpened();
   const recordsNow = () => members.map((id) => {
     const e = entryOf(id);
@@ -8280,7 +8418,7 @@ export { listProjects, openProject, lostRead, newProject, catalogFolder, discard
          marksShown, INBOX, DECIDED, proposalName,
          addTag, renameTag, saveTag, moveTag, deleteTag, deleteTags, cardsUsing,
          addCard, duplicateCard, deleteCard, undoDelete, retireCard, restoreCard,
-         findPlaces, replacePlaces, renameVariable, retireCards, moveCards, deleteCards, undoBulk, exportCards, answeredCommit as commitCards, answeredNotPromises as dismissMany, changesCount, changesSince, changedSince, rowFacts, undoChange,
+         findPlaces, replacePlaces, renameVariable, putVariable, deleteVariable, mendVariableName, linkTag, variablePlaces, retireCards, moveCards, deleteCards, undoBulk, exportCards, answeredCommit as commitCards, answeredNotPromises as dismissMany, changesCount, changesSince, changedSince, rowFacts, undoChange,
          cardHistory, restoreText, diffCardEditions,
          upgradePlan, upgradeLand, landKept, saveFacts, saveVariables,
          archiveTimeline, unsentRevision, publishSent, owedSent, diffEditions, exportEdition, exportCatalogFile, saveDrafts, restoreEdition, renameProject, changeFileName,

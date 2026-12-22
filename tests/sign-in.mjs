@@ -6081,7 +6081,7 @@ const removeKit = async (root, people, o = {}) => {
   /* `o.refuses`: the thread refuses the removal as it does for a desk not on the roster or a team file it cannot write (a throw that did not
      land); `o.hangs`: the service never answers a withdrawal; `o.took` and `o.answer` come back filled with how long Remove took and what it said. */
   const thread = (verb) => { if (verb === "removeMember") removals++;
-    if (verb === "removeMember" && o.refuses) return Promise.reject(new Error("This member is not on the team's list, so nothing changed."));
+    if (verb === "removeMember" && o.refuses) return Promise.reject(new Error("This team member is not on the team's list, so nothing changed."));
     return Promise.resolve(verb === "teamFacts" ? { team: { id: TEAM_ID, epoch: 1, roster: [Object.assign({ id: DESK }, o.name ? { name: o.name } : {})] } } : verb === "removeMember" ? { removed: true, team: { id: TEAM_ID, epoch: 1 } } : {}); };
   /* As run120: the catch-up counts as run, so the Remove goes ahead in step; `o.env` may change that (si128's "race"). */
   const sh = await shellOn({ thread, root, env: Object.assign({ STUDIO_TEST_RELAY_CAUGHT_UP: "1" }, o.env || {}) });
@@ -8310,7 +8310,7 @@ await leg("si169", async () => {
     asked: all.every((x) => !x.before && !!x.asked && !x.early && !x.closed && !x.after && x.sent === 1),
     leader: en.text.indexOf("Sign out this computer?") >= 0 && /macOS, signed in (\d{1,2}\s[^\s\d,]{3}(?:\s\d{4})?(?:, \d\d:\d\d)?), last used (\d{1,2}\s[^\s\d,]{3}(?:\s\d{4})?(?:, \d\d:\d\d)?)/.test(en.text) && en.text.indexOf("Until the keys are replaced, it can still lead your teams and read their files.") >= 0 && other.text.indexOf("lead your teams") < 0,
     anyone: other.text.indexOf("it can still open what it already holds, and for up to 30 days it can go on receiving new revisions from your teams.") >= 0,
-    polish: pl.text.indexOf("Wylogować ten komputer?") >= 0 && /macOS, zalogowano (\d{1,2}\s[^\s\d,]{3}(?:\s\d{4})?(?:, \d\d:\d\d)?), ostatnio używany (\d{1,2}\s[^\s\d,]{3}(?:\s\d{4})?(?:, \d\d:\d\d)?)/.test(pl.text) && pl.text.indexOf("nadal może prowadzić zespoły i odczytywać ich pliki.") >= 0 && plOther.text.indexOf("nadal może otwierać to, co już ma, i najwyżej przez 30 dni otrzymywać nowe wydania z zespołów tej osoby.") >= 0,
+    polish: pl.text.indexOf("Wylogować ten komputer?") >= 0 && /macOS, zalogowano (\d{1,2}\s[^\s\d,]{3}(?:\s\d{4})?(?:, \d\d:\d\d)?), ostatnio używany (\d{1,2}\s[^\s\d,]{3}(?:\s\d{4})?(?:, \d\d:\d\d)?)/.test(pl.text) && pl.text.indexOf("nadal może prowadzić zespoły i odczytywać ich pliki.") >= 0 && plOther.text.indexOf("nadal może otwierać to, co już ma, i najwyżej przez 30 dni otrzymywać nowe wersje z zespołów tej osoby.") >= 0,
     buttons: /data-act="key-end-close">Cancel</.test(en.asked) && /data-act="key-end-go" data-v="b2[^>]*>Sign out</.test(en.asked) && /data-act="key-end-go"[^>]*>Wyloguj</.test(pl.asked)
       && all.every((x) => (x.asked.match(/<button/g) || []).length === 3),
     /* MOVED (two buttons until the keys could be replaced): between the two, the window that asks of the keys; and the password comes first. */

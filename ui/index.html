@@ -945,12 +945,12 @@ body.e-band-in.e-launch-out #band>*{animation:e-launch-fade var(--e-launch-out,.
 #main .projects .lib-pane td{padding:var(--row-py) 10px;font:13px/19px var(--sans);color:var(--dim)}
 #main .projects .lib-pane tr:last-child td{border-bottom:0}
 #main .projects .lib-pane tr.sel td{background:var(--sel-tint)}
-#main .projects .lib-pane :is(th.col-name,td.t-title){padding-left:18px}
+#main .projects .lib-pane th.col-name,#main .projects .lib-pane td.t-title{padding-left:18px}
 #main .projects .lib-pane td.t-title{font:600 14px/20px var(--sans);color:var(--ink)}
 #main .projects .lib-pane td .st-cell:not(.bad),#main .projects .lib-pane td .lib-msg{color:var(--ink)}
 #main .projects .lib-pane td .mono{font:13px/19px var(--sans);font-variant-numeric:tabular-nums}
 #main .projects .lib-pane td.lib-acts{padding:var(--row-slim) 7px var(--row-slim) 0}
-#main .projects .lib-pane .tk:is(th,td){width:40px;padding:0 0 0 14px}
+#main .projects .lib-pane th.tk,#main .projects .lib-pane td.tk{width:40px;padding:0 0 0 14px}
 .lib-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin:0 0 14px}
 .lib-filters{display:flex;flex-wrap:wrap;gap:8px;min-width:0}
 .lib-bar-acts{display:flex;flex-wrap:wrap;gap:8px}
@@ -1421,6 +1421,8 @@ section.sp{background:var(--panel);border:1px solid var(--line);border-radius:va
 .rc-head.short .fchip .fs{display:inline}
 .rc-head.tight .rc-fold .lb{display:none}
 .rc-head.tight .rc-fold{padding:0 8px}
+.rc-head.least .fchip .fs,.rc-head.least .fchip .fl:not(:has(+ .fs)){font-size:0}
+.rc-head.least .fchip b{font-size:13px}
 #main .rc-head h1{margin:0 4px 0 0;white-space:nowrap}
 .rc-head .viewbar{margin:0}
 .rc-head .viewbar .seg span{padding:4px 11px;line-height:18px;white-space:nowrap}
@@ -1521,6 +1523,27 @@ section.sp{background:var(--panel);border:1px solid var(--line);border-radius:va
 /* the lines across the list: a category's nothing, a refused Delete, the empty list, the lede */
 .reg tr.rw-none td{padding:11px 14px 11px 60px;font:13.5px/20px var(--sans);color:var(--dim)}
 .reg tr.rw-refused td{padding:8px 14px 8px 60px}
+.reg td.rw-bare{padding:0;height:var(--row-h)}
+/* Scenarios and Variables, on the same table: a linked reply with its category's dot, a variable's code, and what a desk fills in by its name */
+.rc .pt-err{margin:0 0 10px}
+.reg .sc-t{display:inline-flex;align-items:center;gap:6px;margin-right:16px;vertical-align:top}
+.reg .sc-t .cat-dot{width:15px;height:15px;flex:none}
+.reg .vn-code{font:600 12.5px/18px var(--mono)}
+.vn-nil{color:var(--dim)}
+.vn-or{padding:0 8px;color:var(--dim)}
+.reg.pt-variables col.k-act{width:48px}
+@container reg (max-width:1089px){ .reg.pt-variables col.k-sc{width:176px} .reg.pt-variables .c-sc{visibility:visible;padding-right:14px} .reg.pt-variables col.k-ed,.reg.pt-request col.k-ed{width:84px} }
+@container reg (min-width:1090px){ .reg.pt-variables col.k-sc{width:210px} .reg.pt-request col.k-sc{width:196px} .reg.pt-variables col.k-ed,.reg.pt-request col.k-ed{width:92px} .reg.pt-variables col.k-t{width:28%} }
+@container reg (max-width:760px){ .reg.pt-variables col.k-sc{width:0} .reg.pt-variables .c-sc{visibility:hidden;padding-right:0} .reg.pt-variables col.k-t,.reg.pt-request col.k-t{width:37%} }
+/* too narrow for every chip: new is the row's dot, No replies the dash in its column, and the last chip stands whole */
+@container reg (max-width:760px){ .reg.pt-request .w-c .st.new:not(:only-child),.reg.pt-variables .w-c .st.new:not(:only-child),.reg.pt-request .w-c .st.miss:has(+ .st.miss){display:none} }
+#linkFind{margin-top:10px}
+.lk-list{max-height:min(46vh,420px);overflow:auto;margin-top:10px}
+.lk-r{display:flex;align-items:center;gap:10px;min-height:var(--row-h);padding:0 4px;content-visibility:auto;contain-intrinsic-height:var(--row-h)}
+.lk-r .cat-dot{width:15px;height:15px;flex:none}
+.lk-r .lk-t{flex:1;min-width:0;overflow:hidden;white-space:nowrap;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 24px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 24px),transparent)}
+.lk-r button.lk-t{border:0;background:transparent;color:inherit;font:inherit;text-align:left;padding:2px 0}
+.lk-r button.lk-open:hover{text-decoration:underline}
 .reg .rf{display:flex;align-items:center;gap:8px}
 .reg .rf .dashed{flex:1 1 auto;min-width:0;margin:0}
 .reg .rf .undo-x{border-color:transparent;background:transparent;color:var(--dim);padding:0 7px}
@@ -1636,13 +1659,6 @@ section.sp{background:var(--panel);border:1px solid var(--line);border-radius:va
   border-radius:var(--radius-xs);background:transparent;color:var(--ink);font:inherit}
 .cn-hit.on,.cn-hit:hover{background:var(--line)}
 .cn-hit .n{font-size:12.5px;color:var(--dim);white-space:nowrap}
-.ci-pick{display:grid;gap:4px;margin-top:6px}
-.ci-found{display:grid;gap:2px;max-height:220px;overflow-y:auto;scrollbar-width:thin}
-.ci-hit{display:flex;align-items:center;gap:8px;width:100%;text-align:left;padding:6px 10px;border:0;
-  border-radius:var(--radius-xs);background:transparent;color:var(--ink);font:inherit}
-.ci-hit.on,.ci-hit:hover{background:var(--line)}
-.ci-hit .tt{flex:1 1 auto;min-width:0;font-size:13.5px}
-.ci-none{padding:8px 10px;color:var(--dim);font-size:13px}
 /* THE PATHS MAP (board 814, S3c), the designer's frames C3 and C4: the catalog's links in the marker's violet, the team's
    totals dotted in the dim ink, cards as the editor's panes on a dotted ground, the chosen thing's panel floating at the
    foot of the frame. Positions are the page's arithmetic (PM in ui/app.js), so nothing here sets a card's place. */
@@ -1901,20 +1917,8 @@ button.pm-end{font:inherit;background:transparent;cursor:default;grid-auto-flow:
    cards read top to bottom, Otherwise last. The list stays beside the open variable at every width, as the rail does
    (of the rail: the left side panel stays a side panel); below 1100 it is narrower. */
 .vr-top{display:flex;gap:14px;align-items:flex-start;justify-content:space-between}
-.vr-top .lede{max-width:860px}
-.vr-top>.btn{flex:0 0 auto;margin-top:34px}
-.vr-work{display:grid;gap:14px;grid-template-columns:minmax(200px,240px) minmax(0,1fr);align-items:start}
-@media (min-width:1100px){ .vr-work{grid-template-columns:minmax(260px,340px) minmax(0,1fr)} }
-.vr-list>.sc{padding:4px 8px 10px}
-.vr-grp{font:600 11.5px var(--sans);letter-spacing:.6px;text-transform:uppercase;color:var(--dim);padding:12px 10px 4px}
-.vr-li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;align-content:center;min-height:var(--row-h);padding:var(--row-py) 10px;border-radius:var(--radius-sm);
-  color:var(--ink);text-decoration:none;border-left:3px solid transparent}
-.vr-li:hover,.vr-li:focus-visible{background:var(--quiet);outline:none}
-.vr-li.on{background:var(--quiet);border-left-color:var(--mark)}
-.vr-li .chip{grid-column:2;grid-row:1;align-self:center;font-size:11.5px}
 .vr-tok{font:600 13.5px var(--mono);overflow-wrap:anywhere}
 .vr-ab{grid-column:1 / -1;font-size:13px;color:var(--dim)}
-.vr-none{margin:4px 10px 8px;font-size:13px;color:var(--dim)}
 .vr-open>.sc{padding:0 16px 16px}
 .vr-head{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;padding:14px 0 12px;border-bottom:1px solid var(--line)}
 .vr-head .vr-ab{font-size:14px;color:var(--dim)}
@@ -2322,14 +2326,6 @@ button.ba-src:hover,button.ba-src:focus-visible{color:var(--ink);text-decoration
 .tw-sw{width:30px;height:30px;padding:0;border:2px solid transparent;border-radius:50%;background:none;display:inline-flex;align-items:center;justify-content:center}
 .tw-sw i{display:block;width:17px;height:17px;border-radius:50%;background:var(--sw)}
 .tw-sup{display:flex;align-items:center;gap:8px;font-size:13.5px;color:var(--ink)}
-.tw-fold{display:flex;flex-wrap:wrap;align-items:center;gap:8px;border-top:1px solid var(--line);margin-top:10px;padding-top:10px}
-.tw-fold-h{background:none;border:0;padding:0;font:600 13.5px var(--sans);color:var(--ink);display:inline-flex;align-items:center;gap:8px}
-.tw-chev{width:7px;height:7px;border-right:1.6px solid currentColor;border-bottom:1.6px solid currentColor;transform:rotate(-45deg)}
-.tw-fold-h[aria-expanded=true] .tw-chev{transform:rotate(45deg)}
-.tw-fold-n{margin-left:auto;font-size:12.5px;color:var(--dim)}
-.tw-chips{flex:1 0 100%;display:flex;flex-wrap:wrap;gap:6px}
-.chip .nm[data-act]{border:0;background:none;padding:0;font:inherit;letter-spacing:inherit;color:inherit}
-.chip .nm[data-act]:hover,.chip .nm[data-act]:focus-visible{color:var(--ink);text-decoration:underline;outline:none}
 .tw-chip{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px 0 5px;border:1px solid var(--line-strong);border-radius:14px;
   background:var(--panel);color:var(--ink);font:inherit;font-size:13px}
 .tw-saved{align-self:center;margin-right:10px;font-size:12.5px;color:var(--dim)}
@@ -2338,67 +2334,70 @@ button.ba-src:hover,button.ba-src:focus-visible{color:var(--ink);text-decoration
 .ce .ce-lang{border-top:0;padding-top:0}
 .ce .ce-lang>.n{margin-top:2px}
 .ce .ce-lang>.vr-insrow+.n{margin-top:4px}
-.ce-fold{border-top:1px solid var(--line)}
-.ce-fold[hidden]{display:none}
-.ce-fold-h{width:100%;display:flex;align-items:center;gap:8px;background:none;border:0;padding:8.5px 0;font:600 13.5px var(--sans);
-  color:var(--ink);text-align:left;min-width:0}
-.ce-fold-h:focus-visible{outline:2px solid var(--mark);outline-offset:2px;border-radius:var(--radius-xs)}
-.ce-fold-h[aria-expanded=true] .tw-chev{transform:rotate(45deg)}
-.ce-fold-k{flex:0 0 auto}
-/* a head's value that runs out fades, as every cut line in Studio does (CUT_SEL in ui/app.js measures it) */
-.ce-fold-v{margin-left:auto;min-width:0;overflow:hidden;white-space:nowrap;font-weight:400;font-size:12.5px;color:var(--dim)}
-/* a part's own heading inside its fold says again what the fold's head says, so the fold keeps one */
-.ce-fold-b>.kv>.k:first-child,.ce-fold-b>#cardHistBox>.kv>.k:first-child,.ce-fold-b .cn-head>.k,.ce-fold-b .rp-head>.k{display:none}
-.ce-fold-b{padding:0 0 10px}
-.ce-fold-b[hidden]{display:none}
-.ce-fold-b>.kv{border-top:0;padding-top:0}
-/* THE CARD WINDOW IN THE DESK EDITOR'S ARRANGEMENT (the card window's sheet; ui/app.js editorHtmlIn). Content is the first fold,
-   no rule above it, "Editing" standing before its tabs, not a tab; the Title's row carries the commitment's stamp, as the desk's. */
-.ce-fold.ce-content{border-top:0}
-.ce-fold.ce-content>.ce-fold-h{padding:2px 0 3.5px}
-.ce-fold.ce-content>.ce-fold-b{padding-bottom:14px}
 .tw-tabs>.tw-lab{align-self:center;padding:6px 12px 6px 0;font-size:13.5px;color:var(--dim)}
-.ce .ce-lang>.ce-row{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:28px;margin-top:6px}
+.ce .ce-row{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:28px;margin-top:6px}
 .ce-stamp{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:999px;border:1px solid var(--line);
   background:none;font:600 12.5px var(--sans);color:var(--dim)}
 .ce-stamp .ic{width:14px;height:14px}
 .ce-stamp:hover,.ce-stamp:focus-visible{color:var(--ink);border-color:var(--line-strong)}
 .ce-stamp[aria-pressed=true],.ce-stamp[aria-pressed=true]:hover{background:var(--mark-fill);border-color:var(--mark-fill);color:#fff}
-/* THE PREVIEW'S OPENER at the right end of the row under a reply, and its bubble, Studio's violet one, drawn over whatever is below:
-   placed by ui/app.js pvFloatOne in the window's body, so it takes no height and displaces nothing, hidden until placed. */
-.vr-insrow{position:relative}
-.pv-open{margin-left:auto;display:inline-flex;align-items:center;gap:6px}
-.pv-open .ic{width:15px;height:15px}
-.pv-open[aria-expanded=true]{background:color-mix(in srgb,var(--mark) 12%,transparent);border-color:var(--mark);color:var(--mark)}
-.pv-slot{display:contents}
-.pv-bub{position:absolute;left:0;top:0;z-index:6;width:444px;max-width:none;box-sizing:border-box;padding:12px 14px 14px} /* plant:pv-float */
-.pv-bub:not(.mg-on){visibility:hidden}
-.pv-bub>.bub-tip{left:76px}
-.pv-head{display:flex;align-items:center;gap:8px;margin:0 0 4px}
-.pv-who{font:700 13.5px var(--sans);color:var(--bub-ink)}
-.pv-head .sp{flex:1}
-.pv-ctx{margin:0 0 10px;font-size:12.5px;line-height:1.4;color:var(--bub-dim)}
-.pv-bub .btn{background:rgba(0,0,0,.14);color:#fff;border-color:transparent;font-weight:600}
-.pv-bub .btn:hover,.pv-bub .btn:focus-visible{background:rgba(0,0,0,.26);color:#fff;border-color:transparent}
-.pv-lang{display:inline-flex;border-radius:8px;background:rgba(0,0,0,.14);padding:2px}
-.pv-lang span{padding:2px 8px;border-radius:6px;font:600 12px var(--sans);color:rgba(255,255,255,.86)}
-.pv-lang span.on{background:var(--bub-main,#fff);color:var(--bub-main-ink,var(--bub))}
-.pv-list{display:grid;gap:10px;max-height:330px;overflow:auto;margin:0;padding:0}
-.pv-list.pv-more{-webkit-mask-image:linear-gradient(#000 calc(100% - 34px),transparent);mask-image:linear-gradient(#000 calc(100% - 34px),transparent)}
-.pv-k{display:block;margin:0 0 4px;font-size:12px;color:var(--bub-dim)}
-.pv-k b{font-weight:700;color:var(--bub-ink)}
-/* the reply itself: the desk's message shape, in paper on the violet, so the words read as the customer gets them */
-.pv-say{padding:10px 14px;border-radius:14px 14px 14px 4px;background:var(--bub-main,#fff);color:var(--bub-main-ink,#1d1b24);
-  font-size:14px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
-/* ADVANCED, AS DENSE AS THE DESK'S: the shape and its sentence on one line, the two intent ticks side by side, the pin across. */
-.kv.adv{display:grid;grid-template-columns:max-content 1fr;gap:8px 16px;align-items:center}
-.adv>.adv-shape{grid-column:1/-1;display:flex;align-items:center;gap:12px;min-width:0}
-.adv-n{font-size:12.5px;line-height:1.35;color:var(--dim)}
-.adv label.cn-tick{margin:0}
-.adv label.cn-tick>span:last-child{white-space:nowrap}
-.adv>.adv-pin{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
-.adv-pin .seg span{width:34px;padding:3px 0;text-align:center;font:600 12px var(--sans)}
-.adv-pin.off .seg{opacity:.45;pointer-events:none}
+/* A REPLY'S SECTIONS (ui/app.js ceSection; the designer's values). Content: the fields, and what the test customer gets under them. */
+.ed-lang{display:grid;gap:14px;align-content:start}
+.ed-lang[hidden]{display:none}
+.ed-f{display:grid;gap:4px;min-width:0}
+.ed-see{background:var(--chrome);border-radius:12px;padding:10px 14px 13px}
+.ed-see>header{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:3px}
+.ed-see h4{margin:0;font:600 13px var(--sans)}
+.ed-see h4 small{font-weight:400;color:var(--dim);margin-left:6px}
+.pv-ctx{margin:0 0 8px;font-size:12.5px;line-height:1.4;color:var(--dim)}
+.pv-list{display:grid;gap:7px;margin:0;padding:0}
+.pv-k{display:block;margin:0 0 3px;font-size:12px;color:var(--dim)}
+.pv-k b{font-weight:700;color:var(--ink)}
+.pv-say{padding:10px 14px;border-radius:12px;background:var(--panel-raised);box-shadow:0 1px 2px rgba(15,23,42,.1);
+  font-size:14.5px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
+:root[data-theme=dark] .pv-say{background:#242933}
+.pv-none{margin:0;color:var(--dim)}
+/* Category: the catalog's own, two to a row. */
+.ed-cats{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.ed-cat{display:flex;align-items:center;gap:10px;min-width:0;border:1px solid transparent;background:none;border-radius:11px;padding:7px 10px;
+  text-align:left;font:inherit;color:var(--ink)}
+.ed-cat>span{min-width:0;overflow-wrap:anywhere}
+.ed-cat:hover{background:color-mix(in srgb,var(--ink) 5%,transparent)}
+.ed-cat.on{border-color:var(--mark-fill);background:var(--edp-acs);font-weight:600}
+/* Ticked rows and radios: the box or the ring, then the words. */
+#cardIntents{display:grid;gap:8px}
+.ed-tick{padding-right:2px}
+.ed-tk,.ed-radio{display:flex;align-items:center;gap:11px;border:0;background:none;text-align:left;font:inherit;color:var(--ink)}
+.ed-tk{flex:1;min-width:0;padding:7px 0}
+.ed-tk>span{min-width:0;overflow-wrap:anywhere}
+.ed-tk>i{width:18px;height:18px;flex:none;border:1.5px solid var(--line-strong);border-radius:5px;position:relative}
+.ed-tk[aria-checked=true]>i{background:var(--mark-fill);border-color:var(--mark-fill)}
+.ed-tk[aria-checked=true]>i::after{content:"";position:absolute;left:5px;top:1.5px;width:5px;height:9px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(42deg)}
+.ed-radios{display:grid;gap:2px}
+.ed-radio{align-items:flex-start;padding:8px 10px;border-radius:10px;font-size:13.5px;color:var(--dim)}
+.ed-radio:hover{background:color-mix(in srgb,var(--ink) 4%,transparent)}
+.ed-radio b{display:block;color:var(--ink);font-weight:550;font-size:14px}
+.ed-radio small{display:block;font-size:13px}
+.ed-radio>i{width:18px;height:18px;flex:none;margin-top:1px;border-radius:50%;border:1.5px solid var(--line-strong)}
+.ed-radio.on>i{border:5.5px solid var(--mark-fill)}
+.ed-ck{display:grid;gap:4px;font-size:13px}
+.edp-body .tw-f>small{font-size:12.5px;color:var(--dim)}
+/* A scenario's and a category's sections: a reply as a row, and the category as it will look. */
+.ed-reply>span{min-width:0;overflow:hidden;white-space:nowrap;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 24px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 24px),transparent);flex:1}
+.ed-reply:hover{background:color-mix(in srgb,var(--ink) 4%,transparent)}
+.edp-rows .cat-dot{flex:none}
+.tw-sup{display:flex;align-items:flex-start;gap:8px}
+.tw-sup small{display:block;font-size:12.5px;color:var(--dim)}
+.ed-pv{display:flex;justify-content:center;background:var(--chrome);border-radius:12px;padding:14px}
+.ed-pill{display:inline-flex;align-items:center;gap:8px;max-width:100%;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:6px 14px 6px 8px;font-weight:600}
+.ed-pill .cat-dot,.ed-dot{width:22px;height:22px;flex:none}
+.ed-dot{display:inline-grid;place-items:center;border-radius:50%;background:var(--sw);color:#fff}
+.ed-dot svg{width:16px;height:16px}
+.ed-f>.n,.ed-lang .rp-warn{font-size:12.5px;color:var(--dim)}
+.edw .ed-f>.ce-k{font-size:13px;font-weight:600;color:var(--ink)}
+.ed-gone{display:flex;align-items:center;gap:10px;background:var(--chrome);border-radius:10px;padding:6px 8px 6px 12px;font-size:13.5px}
+.ed-gone>span{flex:1}
+.edp-body textarea.ta[data-f=k]{min-height:110px;line-height:1.5}
 /* {INT}: the tag a card wears on the desk under a picked intent, the engine's .cbadge.hit in the desk's green, in both themes */
 .cbadge{font:600 11px var(--sans);padding:1px 7px;border-radius:6px;vertical-align:1px;margin:0 1px}
 .cbadge.hit{background:#d1fae5;color:#047857}
@@ -2411,16 +2410,13 @@ button.ba-src:hover,button.ba-src:focus-visible{color:var(--ink);text-decoration
 .edw .tw-f label,.edw .tw-k,.ce .ce-lang [data-ck-lab],.ce .ce-lang>.ce-k{font-weight:600;color:var(--ink)}
 /* a title's line is the desk's (its font shorthand leaves it normal), so the gaps around it measure as the desk's */
 .edw .tw-f label,.edw .tw-k,.ce .ce-lang .n,.ce .ce-lang [data-ck-lab]{line-height:normal}
-.ce-fold-h .tw-chev{color:var(--dim)}
 .ce .ce-lang{gap:4px}
-.ce .ce-lang>.ce-row{position:relative;min-height:0;margin-top:0}
-.ce .ce-lang>.ce-row>.ce-stamp{position:absolute;right:0;top:-5px;height:24px}
+.ce .ce-row{position:relative;min-height:0;margin-top:0}
+.ce .ce-row>.ce-stamp{position:absolute;right:0;top:-5px;height:24px}
 .edw .ce-lang input.field[data-f=title],.edw .tw-pane input.field{height:auto;padding:8px 10px;font-size:14px}
 .edw .mg-field>textarea.ta.tall{min-height:110px}
 .edw textarea.ta[data-f=note]{min-height:0;padding:8px 10px;font-size:14px;line-height:normal}
 .tw-tab:not(.on):hover{color:var(--ink)}
-.ce-fold-h:hover .ce-fold-k,.ce-fold-h:hover .tw-chev,.ce-fold-h:focus-visible .ce-fold-k,.ce-fold-h:focus-visible .tw-chev,
-.tw-fold-h:hover,.tw-fold-h:focus-visible{color:var(--mark)}
 /* One mark: only the chosen tile wears the violet fill, Automatic included, and a chosen colour is ringed in it; the pointer tints
    the ground in ink and keyboard focus is a ring, so neither reads as a second choice. The desk's .ic-opt and .col-opt, in Studio's violet. */
 .tw-ic:hover{background:color-mix(in srgb,var(--ink) 6%,var(--panel));border-color:color-mix(in srgb,var(--ink) 35%,var(--line-strong))}
@@ -2431,12 +2427,67 @@ button.ba-src:hover,button.ba-src:focus-visible{color:var(--ink);text-decoration
 /* In the dark the window is the desk's raised face and its fields take the page's ground, the darker of the two, as the desk's do. */
 :root[data-theme=dark] .edw{background:var(--win-raised);--field:var(--bg)}
 .edw .foot .ed-acts{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0}
-.edw .foot .ed-acts [data-act=card-del]{color:#c44;border-color:currentColor}
+.edw .foot .ed-acts [data-act=card-del],.edw .foot [data-act=tw-del]{color:#c44;border-color:currentColor}
 .edw .ce-name .chip{margin-left:6px}
 /* THE EDITORS' HOST (board 1018, piece G; ui/app.js paintEds): the desk's stack in violet. The windows stand on the host's own
    coordinates, which ui/app.js works out with editor-stack.js and writes as left, top, width, max-height and a scale; nothing here
    places them. Over the table and under a cover's scrim (z 5), with the dim the cover's own tint and blur. Every editor
    minimised is the desk in front: the host takes no press and draws nothing but the button in the corner. */
+/* THE EDITORS' SECTION PANEL, the engine's part (ed-panel.js); Studio gives its colours and its own rules after it. */
+/* >>> THE ENGINE'S EDITOR PANEL, SPLICED BY tools/bubble-css.mjs - DO NOT EDIT HERE <<< */
+/* THE EDITOR WITH A SECTION PANEL (ed-panel.js): the panel, the sections and the controls inside them, the designer's values.
+   One size in every section. The host gives the colours in --edp-* and writes nothing else into these rules. */
+.edp-card{max-width:760px;height:620px}
+.edp{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:206px minmax(0,1fr);color:var(--edp-in);font:14px/1.5 var(--sans)}
+.edp *{box-sizing:border-box}
+.edp [hidden],.edp-card [hidden]{display:none!important}
+.edp h3,.edp h4,.edp p,.edp ol{margin:0;padding:0}
+.edp-ic{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.edp-nav{background:var(--edp-rail);border-right:1px solid var(--edp-ln);padding:10px 8px;display:flex;flex-direction:column;gap:2px;overflow:auto;min-height:0;scrollbar-width:thin}
+.edp-s{display:flex;align-items:center;gap:10px;width:100%;flex:none;border:0;background:transparent;border-radius:9px;padding:7px 10px;text-align:left;color:inherit;font:inherit;cursor:default}
+.edp-s>.edp-ic{width:18px;height:18px;color:var(--edp-di)}
+.edp-t{flex:1;min-width:0}
+.edp-lab{display:block;font-weight:500;font-size:14px;line-height:1.3}
+.edp-says{display:block;min-height:1.3em;font-size:12.5px;line-height:1.3;color:var(--edp-di);white-space:nowrap;overflow:hidden}
+.edp-says.edp-warn{color:var(--edp-am)}
+.edp-s:hover{background:color-mix(in srgb,var(--edp-in) 5%,transparent)}
+.edp-s.edp-on{background:var(--edp-on);box-shadow:0 1px 2px rgba(15,23,42,.14)}
+.edp-s.edp-on .edp-lab{font-weight:650}
+.edp-s.edp-on>.edp-ic{color:var(--edp-act)}
+.edp-s.edp-miss>.edp-ic,.edp-s.edp-miss .edp-says{color:var(--edp-rd)}
+.edp-dot{width:8px;height:8px;flex:none;border-radius:50%;background:var(--edp-dot)}
+.edp-pages{min-width:0;min-height:0;display:flex;flex-direction:column}
+.edp-page{flex:1 1 auto;min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-gutter:stable;overscroll-behavior:contain}
+.edp-in{padding:14px 12px 20px 22px;display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-content:start}
+.edp-in .mf{margin:0;gap:5px}
+.edp-in > .modal-note{padding:0}
+.edp-head{display:flex;justify-content:space-between;gap:16px;align-items:flex-start}
+.edp .edp-head h3{font:350 23px/1.25 var(--sans-display)}
+.edp .edp-head p{color:var(--edp-di);margin-top:2px;font-size:13.5px;text-wrap:pretty}
+.edp-head .btn{margin-top:3px;flex:none}
+.edp-hint{color:var(--edp-di);font-size:12.5px}
+.edp-use{background:color-mix(in srgb,var(--edp-rd) 7%,var(--edp-card));border-radius:12px;padding:11px 14px 6px}
+.edp-use>p{font-weight:600;margin-bottom:5px}
+.edp-sub{font-size:13px;font-weight:600}
+.edp-i{width:26px;height:26px;flex:none;display:grid;place-items:center;border:0;border-radius:8px;background:transparent;color:var(--edp-di);padding:0;cursor:default}
+.edp-i:hover:not(:disabled){background:color-mix(in srgb,var(--edp-in) 7%,transparent);color:var(--edp-in)}
+.edp-i:disabled{opacity:.3}
+.edp .btn{display:inline-flex;align-items:center;gap:6px}
+.edp .btn.edp-small,.edp .btn.me-small{padding:3px 10px;font-size:13px}
+.edp .btn .edp-ic{width:15px;height:15px}
+.edp-missing{color:var(--edp-rd);background:color-mix(in srgb,var(--edp-rd) 10%,var(--edp-card));border-radius:8px;padding:6px 11px;font-size:13.5px;justify-self:start;align-self:flex-start}
+.edp [aria-invalid=true]{border-color:var(--edp-rd)!important}
+/* A list of rows: ticks, linked entries, candidates. */
+.edp-rows{display:grid;gap:1px;list-style:none}
+.edp-row{display:flex;align-items:center;gap:10px;min-height:38px;padding:2px 4px 2px 8px;border:0;border-bottom:1px solid var(--edp-ln);background:transparent;text-align:left;width:100%;color:inherit;font:inherit}
+.edp-rows>:last-child{border-bottom-color:transparent}
+.edp-none{color:var(--edp-di)}
+/* The foot: the same buttons in the same places whatever the section. */
+.edp-card .modal-body{padding:0;overflow:hidden;display:flex;flex-direction:column;scrollbar-gutter:auto}
+.edp-card .modal-actions{padding:9px 14px;align-items:center;min-height:52px}
+.edp-status{color:var(--edp-di);font-size:13px;margin-right:6px}
+@media (max-width:960px){.edp{grid-template-columns:200px minmax(0,1fr)}}
+/* >>> END OF THE ENGINE'S EDITOR PANEL <<< */
 .eds{position:absolute;inset:0;z-index:4}
 .eds[hidden],.edw[hidden],.eds-dim[hidden]{display:none}
 .eds.rest{pointer-events:none}
@@ -2484,12 +2535,9 @@ body.s-test-service .eds{top:var(--s-tb-h)}
 .edw-t{margin:0;padding:0;font:600 16px var(--sans-display);color:var(--ink);white-space:nowrap}
 /* The entry's name fades where it runs out, as every cut line in Studio does (CUT_SEL in ui/app.js measures it). */
 .edw-name{min-width:0;overflow:hidden;white-space:nowrap;font-size:15px;color:var(--dim)}
-/* A new entry with typing in it: the flag's amber dot, the colour the button wears for it. */
-.edw-dot{display:none;flex:0 0 auto;width:8px;height:8px;border-radius:50%;background:var(--state-look)}
-.edw.ed-dirty .edw-dot{display:block}
 /* A saved entry changed since the last published edition: the sheet's amber dot and word, Changed (ui/app.js edChangedAsk). */
-.edw-ch{display:none;flex:0 0 auto;align-items:center;gap:5px;font-size:12.5px;font-weight:600;color:var(--state-look)}
-.edw-ch::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--state-look)}
+.edw-ch{display:none;flex:0 0 auto;align-items:center;gap:5px;font-size:12.5px;font-weight:600;color:var(--mark)}
+.edw-ch::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--mark)}
 .edw.ed-changed .edw-ch{display:inline-flex}
 .edw-sp{flex:1 1 auto}
 .edw-b{flex:0 0 auto;width:28px;height:28px;padding:0;border:0;border-radius:var(--radius-xs);background:none;color:var(--dim);
@@ -2498,6 +2546,19 @@ body.s-test-service .eds{top:var(--s-tb-h)}
 .edw-b[disabled]{opacity:.35;pointer-events:none}
 .edw .body{flex:1 1 auto;min-height:0;overflow:auto;padding:12px 18px 8px}
 .edw .foot{background:none;border-top:1px solid var(--line);padding:12px 18px;justify-content:flex-end;gap:8px;z-index:auto}
+/* THE SECTION PANEL IN STUDIO (the engine's part, spliced above): Studio's colours in --edp-*, and the window's body as the panel's
+   two columns, each section scrolling on its own, the size the same in every one. */
+.edw{--edp-ac:var(--mark-fill);--edp-acs:color-mix(in srgb,var(--mark) 10%,var(--panel));--edp-act:var(--mark);--edp-card:var(--panel-raised);
+  --edp-rail:var(--chrome);--edp-on:var(--panel);--edp-ln:var(--line);--edp-ln2:var(--line-strong);--edp-in:var(--ink);--edp-di:var(--dim);
+  --edp-fd:var(--field);--edp-am:var(--state-look);--edp-rd:#b42318;--edp-dot:var(--state-look)}
+:root[data-theme=dark] .edw{--edp-rd:#ff8a7d}
+.edw.edp-card{max-width:760px;height:620px}
+.edw .body.edp-body{padding:0;overflow:hidden;display:flex;flex-direction:column}
+.edp-body>#cardEditor{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+.edp-body .edw-note{margin:8px 18px 0;flex:none}
+.edw .foot.edp-foot{min-height:52px;padding:9px 14px;align-items:center}
+.edw .foot .edp-status{margin-right:6px}
+.edw .foot [data-err]{color:var(--edp-rd);font-size:13px;min-width:0}
 /* THE ONE BUTTON (the desk's edFab): a disc with its count in a badge, amber, and saying "N changed", while a minimised one holds an entry changed since the last edition. Taken out
    of the row while away, so the corner does not move for it; while editors show it stands above their dim with the other discs. */
 .disc.eds{position:relative}
@@ -2539,13 +2600,13 @@ html.carrying,html.carrying *{cursor:default!important;user-select:none!importan
 /* A WINDOW'S BUBBLES FLOAT, as the desk's margin does: drawn over what is there and never in the flow, so nothing in the window moves
    when one comes, changes or goes. Each is placed (ui/app.js mgFloat) inside its own window's scroll body, so it scrolls and clips
    with it; it stays hidden until it is placed, and wherever it cannot be. */
-.kv .mg-bub{position:absolute;left:0;top:0;z-index:3;margin:0;max-width:none;overflow:visible;--bub-fit:1} /* plant:mg-float */
-.mg-slot,.kv:has(>.mg-bub),.tw-f:has(>.mg-bub){position:relative}
+:is(.kv,.ed-f) .mg-bub{position:absolute;left:0;top:0;z-index:3;margin:0;max-width:none;overflow:visible;--bub-fit:1} /* plant:mg-float */
+.mg-slot,.kv:has(>.mg-bub),.ed-f:has(>.mg-bub),.tw-f:has(>.mg-bub){position:relative}
 .mg-bub:not(.mg-on){visibility:hidden} /* plant:mg-hide */
-.kv .mg-bub p{margin:0 0 9px;font-size:13.5px;color:var(--bub-ink);line-height:1.45}
-.kv .mg-bub p b{font-weight:700}
-.kv .mg-bub .btn{background:rgba(0,0,0,.14);color:#fff;border-color:transparent;font-weight:600}
-.kv .mg-bub .btn:hover,.kv .mg-bub .btn:focus-visible{background:rgba(0,0,0,.26);color:#fff;border-color:transparent}
+:is(.kv,.ed-f) .mg-bub p{margin:0 0 9px;font-size:13.5px;color:var(--bub-ink);line-height:1.45}
+:is(.kv,.ed-f) .mg-bub p b{font-weight:700}
+:is(.kv,.ed-f) .mg-bub .btn{background:rgba(0,0,0,.14);color:#fff;border-color:transparent;font-weight:600}
+:is(.kv,.ed-f) .mg-bub .btn:hover,:is(.kv,.ed-f) .mg-bub .btn:focus-visible{background:rgba(0,0,0,.26);color:#fff;border-color:transparent}
 .mg-acts{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .mg-next{margin-left:auto;font-size:12.5px;color:var(--bub-dim);white-space:nowrap}
 .mg-next kbd,.mg-said kbd{font:600 11.5px var(--mono);padding:1px 6px;border-radius:5px;border:1px solid rgba(255,255,255,.45)}
@@ -2562,9 +2623,8 @@ html.carrying,html.carrying *{cursor:default!important;user-select:none!importan
 [data-ck-lab]>.mg-w{padding-bottom:2px}
 /* a box's findings while their bubble does not stand: a small pill beside the label, the bubble on the pointer or the focus */
 [data-ck-lab]>.ck-pill{margin:-2px 0 -2px 6px;padding:0 7px;font-size:10.5px;line-height:15px;vertical-align:1px}
-.ce-fold-v>.chip{margin-right:4px;vertical-align:1px}
-.kv .mg-bub p+p{margin-top:-3px}
-.kv .mg-bub p .chip{vertical-align:1px}
+:is(.kv,.ed-f) .mg-bub p+p{margin-top:-3px}
+:is(.kv,.ed-f) .mg-bub p .chip{vertical-align:1px}
 /* THE TOKEN BUBBLE (the designer's values): the token's name in mono, what it fills, the example, and the scenario pair's lines under
    a rule; the token ringed under the clear box while it stands. */
 .kv .tk-bub h4{margin:0 0 5px;font:700 13px var(--mono);letter-spacing:.2px;color:var(--bub-ink)}
@@ -2579,11 +2639,11 @@ html.carrying,html.carrying *{cursor:default!important;user-select:none!importan
 .tk-ring{position:absolute;z-index:0;pointer-events:none;border-radius:4px;background:color-mix(in srgb,var(--bub) 24%,transparent);outline:1px solid var(--bub)}
 .mg-bub code{font:600 12.5px var(--mono);padding:1px 5px;border-radius:5px;background:rgba(255,255,255,.18);color:#fff;white-space:nowrap}
 .mg-bub .btn.solid{background:var(--bub-main,#fff);border-color:var(--bub-main,#fff);color:var(--bub-main-ink,var(--bub))}
-.kv .mg-bub .btn.solid:hover,.kv .mg-bub .btn.solid:focus-visible{background:var(--bub-main,#fff);color:var(--bub-main-ink,var(--bub));filter:brightness(.94)}
+:is(.kv,.ed-f) .mg-bub .btn.solid:hover,:is(.kv,.ed-f) .mg-bub .btn.solid:focus-visible{background:var(--bub-main,#fff);color:var(--bub-main-ink,var(--bub));filter:brightness(.94)}
 input.field[aria-invalid=true],input.field[aria-invalid=true]:focus,input.field[aria-invalid=true]:focus-visible{box-shadow:inset 0 0 0 1.5px var(--mark),inset 0 -2px 0 0 var(--mark);background:color-mix(in srgb,var(--mark) 6%,var(--field))} /* plant:ec-edge */
 .tw-f .mg-bub{position:absolute;left:0;top:0;z-index:3;margin:0;padding:10px 13px;--bub-fit:1} /* plant:ec-bubble */
 .tw-f .mg-bub p{margin:0;font-size:13.5px;line-height:1.45;color:var(--bub-ink)}
-.tw-f .mg-bub:not([data-side=right]):not([data-side=left])>.bub-tip,.kv .mg-bub:not([data-side=right]):not([data-side=left])>.bub-tip{left:22px} /* plant:ec-tip */
+.tw-f .mg-bub:not([data-side=right]):not([data-side=left])>.bub-tip,:is(.kv,.ed-f) .mg-bub:not([data-side=right]):not([data-side=left])>.bub-tip{left:22px} /* plant:ec-tip */
 
 /* THE BAR OF THE ROWS SELECTED, one line: the count, how many are not shown with Show, then the acts (paintBulk in ui/app.js). */
 .bulk.picked{flex-wrap:wrap;row-gap:8px}
@@ -4467,9 +4527,9 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
      places them. Beside the cover's scrim and under it, so a dialog of another kind opened over editors covers them. -->
 <div class="eds" id="eds" hidden>
   <div class="eds-dim" id="edsDim" data-act="eds-rest"></div>
-  <section class="edw" id="edw-card" role="dialog" tabindex="-1" hidden></section>
-  <section class="edw" id="edw-intent" role="dialog" tabindex="-1" hidden></section>
-  <section class="edw" id="edw-category" role="dialog" tabindex="-1" hidden></section>
+  <section class="edw edp-card" id="edw-card" role="dialog" tabindex="-1" hidden></section>
+  <section class="edw edp-card" id="edw-intent" role="dialog" tabindex="-1" hidden></section>
+  <section class="edw edp-card" id="edw-category" role="dialog" tabindex="-1" hidden></section>
 </div>
 <div class="scrim" id="scrim" hidden><div class="dlg" id="dlg"></div></div>
 <!-- THE MENU'S LIST (S1, 2026-10-06), outside .screen so the band's drag region never swallows it;
@@ -4523,5 +4583,6 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 <script src="org-page.js"></script>
 <script src="org-people.js"></script>
 <script src="import-page.js"></script>
+<script src="page-table.js"></script>
 <script src="app.js"></script>
 </body></html>

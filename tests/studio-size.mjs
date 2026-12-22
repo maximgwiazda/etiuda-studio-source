@@ -192,10 +192,10 @@ try {
     const body = ["const SIZE_STEPS = " + STEPS + ";", "const RESET_WHITELIST = " + list("RESET_WHITELIST") + ";",
       "let lastResetStore = null;", fnOf(src, "sizeSnap"), fnOf(src, "sizeNow"), "const holdTabs = () => {};", afn("resetDefaults"), afn("undoResetDefaults"),
       "return { reset: resetDefaults, undo: undoResetDefaults };"].join("\n");
-    const made = new Function("readStore", "writeStore", "sizeApplyAll", "refusal", "nativeTheme", "setQuitOnClose", "loginItemTo", "rebuildTrayMenu", "recoveryLang", "prefsNow",
+    const made = new Function("readStore", "writeStore", "sizeApplyAll", "refusal", "nativeTheme", "setQuitOnClose", "loginItemTo", "rebuildTrayMenu", "updateJumpList", "recoveryLang", "prefsNow",
       "loginItemStateNow", "notificationStateNow", body)(
       () => store, (n) => { const c = Object.assign({}, n); Object.keys(store).forEach((k) => delete store[k]); Object.assign(store, c); return true; }, () => { log.applied.push(store.size === undefined ? "none" : store.size); },
-      async () => ({ refuse: (m) => new Error(m) }), { themeSource: "" }, () => {}, () => {}, () => {}, () => "en", () => ({}), () => ({}), () => ({}));
+      async () => ({ refuse: (m) => new Error(m) }), { themeSource: "" }, () => {}, () => {}, () => {}, () => {}, () => "en", () => ({}), () => ({}), () => ({}));
     return { made, log, store };
   };
   const resetReads = async (src) => {

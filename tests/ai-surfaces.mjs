@@ -133,7 +133,7 @@ await block(async () => {
   const h = html(), t = textOf(h);
   const key = (h.match(/<input[^>]*data-ai-f="key"[^>]*>/) || [""])[0];
   check(/Left empty, the service's own address is used: https:\/\/published\.example\.test\/v1\//.test(t)
-    && /type="password"/.test(key) && /value=""/.test(key) && key.includes(tableSaid("A key is saved.").en)
+    && /type="password"/.test(key) && /value=""/.test(key) && key.includes(tableSaid("Key saved.").en)
     && /What a job sends goes to <span class="mono">published\.example\.test<\/span> and nowhere else\./.test(h)
     && !/Set by the organisation/.test(t),
   "as2 a service set: the address's hint names the shell's address, the key is a password field drawn empty with the kept"
@@ -202,7 +202,7 @@ const STAGE3 = [
   ["Model", "Model"], ["The model's name exactly as the service lists it.", "Nazwa modelu dokładnie taka, jak podaje ją usługa."],
   ["Key", "Klucz"],
   tablePair("Stored on this computer, encrypted for this Windows account"),
-  tablePair("A key is saved."),
+  tablePair("Key saved."),
   ["Test the connection", "Sprawdź połączenie"],
   ["Asks the model for a one-word answer. No catalog text is sent.", "Prosi model o odpowiedź jednym słowem. Żaden tekst z katalogu nie jest wysyłany."],
   ["Testing…", "Sprawdzanie…"],
@@ -830,7 +830,7 @@ const STAGE4 = [
   ["Send", "Wyślij"], ["Drafting…", "Szkicowanie…"], ["model", "model"], ["other language", "drugi język"], ["new reply", "nowa odpowiedź"],
   ["no source: written by the model", "bez źródła: napisane przez model"],
   ["Written by the model, not yet accepted", "Napisane przez model, jeszcze nie przyjęte"],
-  ["Drafts waiting to be accepted, not in this revision: {N}", "Szkice czekające na przyjęcie, poza tym wydaniem: {N}"],
+  ["Drafts waiting to be accepted, not in this revision: {N}", "Szkice czekające na przyjęcie, poza tą wersją: {N}"],
   ["Could not reach {HOST}, so nothing was drafted.", "Nie udało się połączyć z {HOST}, więc nic nie powstało."],
   ["{HOST} did not accept the key, so nothing was drafted.", "{HOST} nie przyjął klucza, więc nic nie powstało."],
   ["{HOST} is busy and asked for a pause, so nothing was drafted.", "{HOST} jest zajęty i poprosił o przerwę, więc nic nie powstało."],

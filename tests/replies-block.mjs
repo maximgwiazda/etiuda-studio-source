@@ -52,7 +52,7 @@ async function deskReader() {
   const CV2 = await import("data:text/javascript;base64," + Buffer.from(CV2src).toString("base64"));
   const fieldKey = (field, l) => (field === "body" ? (l === "en" ? "en" : l === "pl" ? "pl" : "body:" + l) : "");
   const D = new Function("v2PartText", "v2AltLabel", "cardFieldKey", "REWORDED",
-    sliceFn(CM, "cardText") + "\n" + sliceFn(CM, "parts") + "\n" + sliceFn(CM, "altLabelAt") + "\n" + sliceFn(CM, "splitPartsRaw")
+    sliceFn(CM, "cardText") + "\n" + sliceFn(CM, "parts") + "\n" + sliceFn(CM, "partsOfRaw") + "\n" + sliceFn(CM, "altLabelAt") + "\n" + sliceFn(CM, "splitPartsRaw")
     + "\nreturn { parts, altLabelAt, cardText };")(CV2.v2PartText, CV2.v2AltLabel, fieldKey, new Map());
   return (dir, id, langs) => {
     const draft = JSON.parse(fs.readFileSync(path.join(dir, "draft.json"), "utf8"));

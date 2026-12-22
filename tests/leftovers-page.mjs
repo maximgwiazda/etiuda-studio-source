@@ -190,7 +190,7 @@ check(/aria-label="Pokazywane odpowiedzi"/.test(plHead) && /^<span class="viewba
     && /Aktywne\u00a02/.test(plHead) && /Wycofane\u00a01/.test(plHead) && /Wszystkie\u00a03/.test(plHead),
   "R5 in Polish: Karta, Aktywne, Wycofane, Wszystkie, and Pokazywane odpowiedzi heard");
 const appNow = uiCode(ROOT);
-check(!/const strip = viewBar\(\)/.test(appNow) && /esc\(T\("Replies"\)\) \+ "<\/h1>" \+ viewBar\(\)/.test(appNow),
+check(!/const strip = viewBar\(\)/.test(appNow) && /ptHead\(\{ name: T\("Replies"\), lead: viewBar\(\)/.test(appNow),
   "R6 the strip over the table no longer carries the switch; the heading does, beside the page's name");
 
 console.log(legs + " leg(s), " + failures + " failure(s)");

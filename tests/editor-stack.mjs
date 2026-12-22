@@ -7,7 +7,8 @@
  * ui/editor-stack.js is placement and state with no DOM, ported from the desk's dialog.js. The oracle is the desk's own rule set: tests/module-calls.mjs legs
  * 1018a to 1018g and the 983 legs that concern placement. Rules are ported, not DOM assertions: where the desk reads
  * offsetLeft and offsetTop off stub nodes, this reads x and y off layout(), and the numbers are the desk's own
- * (a 1280 by 800 window, a 560 card 500 high, a band of 36).
+ * (a 1280 by 800 window, a 560 card 500 high, a band of 36). Studio's card is 760 (the engine's editor panel), so the desk's
+ * numbers are asked with the width given, and Studio's own width, its two-row showcase and a kind added have legs of their own.
  *
  * WHICH LEGS WERE TAKEN, and from where
  *   ef1018a  1018a  place by width: 960, 1280 and 1920 with two and three editors
@@ -49,13 +50,16 @@ const SRC = process.env.STACK_SRC ? path.resolve(process.env.STACK_SRC) : path.j
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const srcText = fs.readFileSync(SRC, "utf8");
 
+/* The showcase's places are the engine's panel's (edShowSpots), read off the pinned module as the page reads them. */
+const PANEL = fs.readFileSync(path.join(ROOT, "engine", "pinned", "src", "modules", "ed-panel.js"), "utf8");
+const edShowSpots = new Function(PANEL.slice(0, PANEL.lastIndexOf("export {")) + "\nreturn edShowSpots;")();
 function load(text) {
   const mod = { exports: {} };
   new Function("module", "window", text).call({}, mod, undefined);
   return mod.exports;
 }
 
-const EXPECTED = 89 + (PLANTS_OFF ? 0 : 1);
+const EXPECTED = 93 + (PLANTS_OFF ? 0 : 1);
 let asserted = 0, failed = 0;
 function check(cond, line) {
   asserted++;
@@ -69,9 +73,10 @@ function legs(S, say) {
   const out = [];
   const leg = (id, cond) => out.push([id, !!cond]);
   /* The page measures the card: 560, or the window less the dialog's 16 px of padding a side where it is narrower (the desk's 983b legs). */
-  const view = (W, H) => ({ W: W, H: H == null ? 800 : H, w: Math.min(560, W - 32), band: 36, heights: { card: 500, intent: 500, category: 500 } });
+  const view = (W, H) => ({ W: W, H: H == null ? 800 : H, w: Math.min(560, W - 32), band: 36, heights: { card: 500, intent: 500, category: 500 }, spots: edShowSpots });
+  const KINDS = ["card", "intent", "category"];
   const rig = (W, kinds, H) => {
-    const st = S.create();
+    const st = S.create(KINDS);
     kinds.forEach((k) => S.open(st, k, k + "1"));
     return { st, v: view(W, H), lay: () => S.layout(st, view(W, H)) };
   };
@@ -84,7 +89,13 @@ function legs(S, say) {
     leg("ef1018a.2", l(1280, ["card", "intent"]) === "row: card 68 150, intent 652 150");
     leg("ef1018a.3", l(1280, ["card", "intent", "category"]) === "stack: card 360 44, category 360 112, intent 360 78");
     leg("ef1018a.4", l(1920, ["card", "intent", "category"]) === "row: card 96 150, category 1264 150, intent 680 150");
-    leg("ef1018a.5", [S.CARD_W, S.EDGE, S.GAP, S.HEAD, S.SHOW_S, S.SHOW_GAP, S.BAND].join() === "560,8,24,34,0.5,28,36");
+    leg("ef1018a.5", [S.CARD_W, S.EDGE, S.GAP, S.HEAD, S.SHOW_S, S.SHOW_GAP, S.BAND].join() === "760,8,24,34,0.5,28,36");
+    /* Studio's own width where none is given: two side by side at 1920, the card 760. */
+    const wide = rig(1920, ["card", "intent"]);
+    leg("ef760.1", at(S.layout(wide.st, { W: 1920, H: 800, heights: wide.v.heights })) === "card 188 150, intent 972 150");
+    /* A kind added by the host opens; one it did not name does not. */
+    const four = S.create(KINDS.concat("variable"));
+    leg("ef760.2", S.open(four, "variable", "v1") === true && S.open(four, "variable-2", "v2") === true && S.open(four, "about", "x") === false);
   }
   /* ef1018b */
   {
@@ -173,6 +184,15 @@ function legs(S, say) {
     S.toDesk(n.st); S.fabPress(n.st);
     const nl = S.layout(n.st, view(900)).items;
     leg("ef1018e.11", Math.abs(nl[0].scale - (900 - 16 - 56) / 1680) < 1e-9 && nl[0].x === 8 && nl[2].x + 560 * nl[2].scale <= 892.5);
+    /* Eight of Studio's width would fall below a third of full size in one row, so they stand in two, four and four. */
+    const many = S.create(KINDS);
+    for (let i = 1; i <= 8; i++) S.open(many, i === 1 ? "card" : "card-" + i, "c" + i);
+    S.toDesk(many); S.fabPress(many);
+    const tall = {}; many.wins.forEach((r) => { tall[r.key] = 620; });
+    const mi = S.layout(many, { W: 1280, H: 800, heights: tall, spots: edShowSpots }).items;
+    const rows = Array.from(new Set(mi.map((i) => i.y)));
+    leg("ef760.3", rows.length === 2 && mi.filter((i) => i.y === rows[0]).length === 4 && mi.every((i) => i.scale > 1 / 3 && i.scale <= 0.5 && i.room === 620));
+    leg("ef760.4", mi.every((i) => i.x >= 8 && i.x + 760 * i.scale <= 1272.5));
     /* Two minimised: the first top is at least band + 8 in a short window. */
     const sh = rig(1280, ["card", "intent"], 300);
     S.toDesk(sh.st); S.fabPress(sh.st);
@@ -213,7 +233,7 @@ function legs(S, say) {
     const a = r.lay();
     leg("ef983w2.2", a.mode === "row" && at(a) === "card 68 150, category 652 150" && a.items.every((i) => i.y === 150));
     const x = a.items.map((i) => i.x);
-    leg("ef983w2.3", x[1] - x[0] - S.CARD_W === 24 && x[0] === Math.round((1280 - (2 * 560 + 24)) / 2));
+    leg("ef983w2.3", x[1] - x[0] - 560 === 24 && x[0] === Math.round((1280 - (2 * 560 + 24)) / 2));
     const n = rig(900, ["card"]);
     S.open(n.st, "intent", "i1");
     leg("ef983w2.4", n.lay().mode === "stack" && n.st.active.kind === "intent");
@@ -339,7 +359,7 @@ function legs(S, say) {
   }
   /* efk: two windows of one kind, by key. */
   {
-    const st = S.create(), v = (W) => Object.assign(view(W), { heights: { card: 500, "card-2": 500 } });
+    const st = S.create(KINDS), v = (W) => Object.assign(view(W), { heights: { card: 500, "card-2": 500 } });
     S.open(st, "card", "c1");
     S.open(st, "card-2", "c2");
     const byKey = (lay) => lay.items.map((i) => i.key + " " + i.kind + " " + i.x + " " + i.y).sort().join(", ");
@@ -369,7 +389,7 @@ if (!PLANTS_OFF) {
   const PLANTS = [
     ["gap", "GAP = 24", "GAP = 12"],
     ["head", "HEAD = 34", "HEAD = 30"],
-    ["card-w", "CARD_W = 560", "CARD_W = 500"],
+    ["card-w", "CARD_W = 760", "CARD_W = 700"],
     ["edge", "EDGE = 8,", "EDGE = 4,"],
     ["band", "BAND = 36,", "BAND = 30,"],
     ["show-s", "SHOW_S = 0.5", "SHOW_S = 0.4"],
@@ -382,7 +402,8 @@ if (!PLANTS_OFF) {
     ["stack-room", "room: fh + (i + 1) * HEAD", "room: fh"],
     ["one-alone", "if (st.rest || up.length < 2)", "if (st.rest || up.length < 1)"],
     ["rest-alone", "if (st.rest || up.length < 2)", "if (up.length < 2)"],
-    ["show-scale", "const s = Math.min(SHOW_S, (W - 2 * EDGE - (n - 1) * SHOW_GAP) / Math.max(1, n * w));", "const s = SHOW_S;"],
+    ["show-rows", "room: at.rows > 1 ? tall :", "room:"],
+    ["show-scale", "most: SHOW_S, top: floor", "most: 9, top: floor"],
     ["show-ring", "st.showAt = Math.max(0, list.indexOf(last(st.hist.filter((r) => r.min))));", "st.showAt = 0;"],
     ["show-arrows", "(st.showAt + (e.key === \"ArrowRight\" ? 1 : list.length - 1)) % list.length", "(st.showAt + 1) % list.length"],
     ["show-off", "return i < 0 ? { key: r.key, kind: r.kind, off: true }", "return i < 0 ? { key: r.key, kind: r.kind, off: false, x: 0, y: 0 }"],
@@ -399,7 +420,7 @@ if (!PLANTS_OFF) {
     ["close-desk", "if (next.min && !st.rest) st.rest = true;", ""],
     ["open-kind", "const w = byKey(st, key);\n    if (st.show) endShow(st);", "const w = null;\n    if (st.show) endShow(st);"],
     ["open-seq", "if (w.id !== id) { w.id = id; w.dirty = false; }", "if (w.id !== id) { w.id = id; w.dirty = false; w.seq = ++st.seq; }"],
-    ["open-kinds", "if (KINDS.indexOf(kind) < 0) return false;", ""],
+    ["open-kinds", "if (st.kinds.indexOf(kind) < 0) return false;", ""],
     ["undo-order", "((a === st.active ? 0 : 1) - (b === st.active ? 0 : 1)) || (a.seq - b.seq)", "(a.seq - b.seq)"],
     ["undo-clean", "st.wins.filter((r) => r.dirty)\n      .sort", "st.wins\n      .sort"],
     ["key-by", "const byKey = (st, key) => st.wins.filter((r) => r.key === key)[0] || null;", "const byKey = (st, key) => st.wins.filter((r) => r.kind === kindOf(key))[0] || null;"],

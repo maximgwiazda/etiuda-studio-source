@@ -700,8 +700,8 @@
     const ins = (Array.isArray(v.ins) ? v.ins : []).map((m) => {
       const from = m.from || own;
       if (m.stuck) return line("stuck", T("The members of {TEAM} are waiting for the licence service to accept the team. If this lasts, the licence owner or the organisation's IT can check that this account still holds a team leader seat.", { TEAM: from })); /* plant:mv-line-stuck */
-      return (m.moving ? line("moving", T("members moved: {K} of {N}", { K: m.K, N: m.N })) + line("moving-sub", T("Desks that are switched off move when next opened.")) : "") /* plant:mv-line-moving */
-        + (m.catalog === "coming" ? line("coming", T("{TEAM} is now led from here. Its catalog is on its way: it arrives once a member's computer is online, usually within minutes.", { TEAM: from })) /* plant:mv-line-coming */
+      return (m.moving ? line("moving", T("team members moved: {K} of {N}", { K: m.K, N: m.N })) + line("moving-sub", T("Desks that are switched off move when next opened.")) : "") /* plant:mv-line-moving */
+        + (m.catalog === "coming" ? line("coming", T("{TEAM} is now led from here. Its catalog is on its way: it arrives once a team member's computer is online, usually within minutes.", { TEAM: from })) /* plant:mv-line-coming */
           : m.catalog === "came" ? line("came", T("The catalog for {TEAM} has arrived.", { TEAM: from })) : "")
         + newerLine(m.newer);
     }).join("");
@@ -1267,7 +1267,7 @@
       + (d.licenceHeld === true ? '<p class="lede" data-licence-held>' + esc(T("The team keeps working on its paid licence until the paid time it already holds runs out, within 45 days.")) + "</p>" : "") /* plant:trial-held-page */
       /* The members the standing list lacks (the ruling), the one line that names the people to admit again. */
       + (Array.isArray(d.addedElsewhere) && d.addedElsewhere.length ? '<p class="lede" data-added-elsewhere>'
-        + esc(T("The member list that stands lacks people added on one of the computers this team is led from; they wait to be admitted again: {NAMES}.", { NAMES: d.addedElsewhere.map((id) => personLine((d.addedNames || {})[id], id)).join(", ") })) + "</p>" : "")
+        + esc(T("The team member list that stands lacks people added on one of the computers this team is led from; they wait to be admitted again: {NAMES}.", { NAMES: d.addedElsewhere.map((id) => personLine((d.addedNames || {})[id], id)).join(", ") })) + "</p>" : "")
       /* A thing of the team changed differently on two of the leader's computers at once: one sentence under the other. */
       + twiceSaid(d).map((s) => '<p class="lede" data-changed-twice>' + esc(s) + "</p>").join("")
       + (d.handoverEnded ? '<p class="lede" data-handover-ended>' + esc(T(d.handoverEnded)) + "</p>" : "")

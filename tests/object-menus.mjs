@@ -409,7 +409,6 @@ const CHECKS = {
     P.S.rv = { list: [{ name: "desk-a.ec", file: path.join(w.base, "share", "desk-a.ec"), ok: true, proposes: {}, pending: 1 }], inbox: path.join(w.base, "share") };
     P.paintProposalList();
     const props = w.pg.node("#main").innerHTML;
-    const vr = P.__get("vrRow")("NAME_VOCATIVE", true);
     /* Review's finding rows, as the page builds them, and the publish window's rows of changes */
     await Studio.saveCard(w.lamps.dir, w.card.id, { body: { en: "We will refund the lantern by Friday." } });
     await P.openDir(w.lamps.dir);
@@ -427,8 +426,8 @@ const CHECKS = {
     const marks = {
       "project rows": (projects.match(/<tr[^>]*data-ctx="project"[^>]*data-where="row"[^>]*data-act="row-pick" data-list="library"/g) || []).length === 2,
       "tabs": /data-ctx="project" data-where="tab"/.test(tabs),
-      /* a card's row and a category's are rows of their lists since the owner's notes of 16 December, their menus the lists' own
-         (ui/row-walk.js; tests/tables-select.mjs reads them). Moved: were data-ctx="card" and data-ctx="tag". */
+      /* a card's row, a category's and a variable's are rows of their lists since the owner's notes of 16 December, their menus the lists' own
+         (ui/row-walk.js; tests/tables-select.mjs and tests/studio-lists-keys.mjs read them). Moved: were data-ctx="card" and data-ctx="tag". */
       "card rows": /data-ctx="row" data-where="card"/.test(row),
       "map nodes": /data-ctx="card" data-where="node"/.test(nodeHtml),
       "editions": /data-ctx="edition" data-act="arch-pick"/.test(arch),
@@ -436,7 +435,6 @@ const CHECKS = {
       "languages": /data-ctx="lang" data-v="pl"/.test(langRow),
       "proposals": /data-ctx="proposal" data-file="/.test(props),
       "the inbox path": /data-ctx="path" data-path="/.test(props),
-      "variables": /data-ctx="variable"/.test(vr),
       "Review's finding cards": checks.length > 0 && checks.every((k) => k.attrs && k.attrs["data-ctx"] === "finding" && k.attrs["data-id"] === w.card.id),
       "the publish window's changes": /<div class="pwc-chg[^"]*" data-ctx="change" data-n="\d+"/.test(listHtml),
       "the catalog's path": (() => {

@@ -70,7 +70,7 @@
  *   es38 Publish opens over an editor holding changes, after an answer in Review, counts the editor and does not stop for it; the editor
  *        keeps its words through the window's Undo, the publish and the re-read, and saves after it; an Undo that would end it waits
  *   es39 an Undo that brings back another reply is no Undo for this one: a held reply deleted elsewhere, met while a delete of one's own
- *        offers its Undo, is said to have lost its changes, and that Undo does not open its window
+ *        is offered, opens as a new one with its typing and says so
  *   es35 a new variable begun and not named stays with its catalog: another catalog's page has none, and it is there on the way back
  *   es36 its catalog's tab does not close over it, Studio's close asks, and the shell is told as it is typed
  *   es37 a practice catalog whose draft holds a change missing from its list stays edited once every listed change is undone
@@ -794,9 +794,9 @@ try {
 
     SENT.length = 0;
     await typeIn(page, title, "Berth gone");
-    await page.evaluate((q, to) => { const s = document.querySelector(q + ' select[data-f="shelf"]'); s.value = to; s.dispatchEvent(new Event("change", { bubbles: true })); }, w, shelf2);
+    await page.evaluate((q, to) => document.querySelector(q + ' [data-act="ce-cat"][data-id="' + to + '"]').click(), w, shelf2);
     await tap(page, w + ' .ce-stamp[data-act="commits"]'); await settle(page, 300);
-    const heldCat = await page.evaluate((q) => document.querySelector(q + ' select[data-f="shelf"]').value, w);
+    const heldCat = await page.evaluate((q) => (document.querySelector(q + ' [data-act="ce-cat"][aria-checked="true"]') || document.createElement("i")).getAttribute("data-id"), w);
     await tap(page, w + ' [data-act="ce-cancel"]'); await settle(page, 600);
     const d4 = await diskCard(c1), gone = !(await winOf(page, c1));
     const bar = await page.evaluate(() => { const b = document.querySelector("#undo"); return b && !b.hidden ? b.textContent.trim() : ""; });
@@ -1440,12 +1440,14 @@ try {
     const ticked = await page.evaluate((id) => { const t = document.querySelector('#main tr[data-id="' + id + '"] [data-act="tick"]'); if (!t) return false; t.click(); return true; }, q.a);
     await settle(page);
     await act(page, "bulk-delete"); await settle(page, 900);
-    const want = await T(page, "“{TITLE}” was deleted elsewhere, so its editor was closed and its unsaved changes were not kept. ##reply", { TITLE: "Rope spare" });
-    const main = await page.evaluate(() => (document.querySelector("#main") || document.body).textContent.replace(/\s+/g, " "));
+    const want = await T(page, "This reply has been deleted. Create adds it as a new one.");
     const closed = !(await winOf(page, q.b)), undone = await tap(page, '#undo [data-act="card-undo"]'); await settle(page, 900);
+    await bringBack(page);
+    const made = await page.evaluate(() => { const b = document.querySelector("#newCardBody"), w = b && b.closest(".edw");
+      return w ? { body: b.value, text: w.textContent.replace(/\s+/g, " ") } : null; });
     const back = !!replyIn(q.dir, q.a), other = await winOf(page, q.b);
-    check("es39", ticked && closed && main.indexOf(want) >= 0 && undone && back && !other,
-      "a held reply deleted elsewhere is said to have lost its changes where the Undo on offer brings back another", { ticked, closed, want, main: main.slice(0, 300), undone, back, other });
+    check("es39", ticked && closed && !!made && made.body === "Two spare ropes." && made.text.indexOf(want) >= 0 && undone && back && !other,
+      "a held reply deleted elsewhere opens as a new one with its typing and says so, beside the Undo of another's delete", { ticked, closed, want, made, undone, back, other });
     errs.push(...page.__errs);
     await page.close();
   }
@@ -1754,8 +1756,8 @@ try {
     const rename = async (from, to) => {
       for (const id of [q.a, q.b]) { const w = await winOf(page, id); if (w && (await shown(page, w))) await minimise(page, w); }
       await toSection("variables");
-      await page.waitForFunction((x) => !!document.querySelector('[data-act="vr-open"][data-v="' + x + '"]'), { timeout: 8000 }, from);
-      await tap(page, '[data-act="vr-open"][data-v="' + from + '"]'); await settle(page, 300);
+      await page.waitForFunction((x) => !!document.querySelector('#main .reg [data-act="vn-open"][data-id="' + x + '"]'), { timeout: 8000 }, from);
+      await tap(page, '#main .reg [data-act="vn-open"][data-id="' + from + '"]'); await settle(page, 300);
       await typeIn(page, '#main input[data-vr="name"]', to);
       await page.evaluate(() => document.querySelector('#main input[data-vr="name"]').blur()); await settle(page, 1200);
     };

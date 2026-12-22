@@ -28,10 +28,11 @@
  *   twb11  Create makes the intent and the category in one go, and the file is byte for byte the one a second implementation writes
  *   twb12  a refused Create keeps everything typed, says why in the window, and leaves the file as it was; either form alone makes a
  *          scenario, and neither is refused
- *   twb13  Delete refuses where cards use the tag, listing them with Jump and leaving the file, and deletes where none does
+ *   twb13  Delete refuses where replies use the tag, listing them and leaving the file, and deletes where none does
+ *   twb19  Delete stays on for an entry in use: the press says why, with the replies to go to
  *   twb14  Save sends what is typed and the window stays, as the desk's Save does (moved: Done sent it and ended the window);
  *          Cancel ends a new one with nothing written
- *   twb15  the foot says nothing while the window holds its typing (moved: Saving while it waited to save), Saved to the draft
+ *   twb15  the foot says Not saved yet while the window holds its typing (moved: Saving while it waited to save), Saved to the draft
  *          when nothing waits, and Not saved yet; Studio tries again while
  *          the disk's refusal of it waits for a retry; another save moves nothing (was: read from the page's global saving and disk
  *          flags, set by hand)
@@ -70,7 +71,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SELF = fileURLToPath(import.meta.url);
 const SCRATCH = path.join(ROOT, "scratch", "tag-window");
-const EXPECTED = 41 + 4 + 3 + 2 + 1 + 1 + 1 + 3 + 3 + 5 + 4 + 1 + 1 + 2 + 5 + 3 + 3 + 2 + 3 + 1 + 2 + 1 - 1;
+const EXPECTED = 1 + 41 + 4 + 3 + 2 + 1 + 1 + 1 + 3 + 3 + 5 + 4 + 1 + 1 + 2 + 5 + 3 + 3 + 2 + 3 + 1 + 2 + 1 - 1 - 4 + 1;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -129,6 +130,7 @@ async function main(argv) {
     renameTag: (...a) => { calls.push(["renameTag"].concat(a.slice(1)));
       return diskRefuses ? wire(Promise.reject(Object.assign(new Error("the disk is full"), { disk: true }))) : wire(S.renameTag(...a)); },
     deleteTag: (...a) => { calls.push(["deleteTag"].concat(a.slice(1))); return wire(S.deleteTag(...a)); },
+    linkTag: (...a) => { calls.push(["linkTag"].concat(a.slice(1))); return wire(S.linkTag(...a)); },
     deleteTags: (...a) => { calls.push(["deleteTags"].concat(a.slice(1))); return wire(S.deleteTags(...a)); },
     undoBulk: (...a) => { calls.push(["undoBulk"].concat(a.slice(1))); return wire(S.undoBulk(...a)); },
     cardHistory: (d, i) => wire(S.cardHistory(d, i)),
@@ -245,22 +247,33 @@ async function main(argv) {
   w2.P.S.tagWin.lang = "pl";
   const p6pl = w2.P.tagWinParts();
   const fe = fieldsOf(p6.body, "en"), fp = fieldsOf(p6pl.body, "pl");
-  const chips = Array.from(p6.body.matchAll(/<button type="button" class="tw-chip" data-act="jump" data-id="([^"]+)">(<svg class="cat-dot" data-ec="(\d+)"[^>]*>[\s\S]*?<\/svg>)([^<]*)</g),
+  const rowsOf = (html) => Array.from(html.matchAll(/<button type="button" class="edp-row ed-reply" data-act="jump" data-id="([^"]+)">(<svg class="cat-dot" data-ec="(\d+)"[^>]*>[\s\S]*?<\/svg>)<span>([^<]*)</g),
     (m) => [m[1], m[3], m[4]]);
+  /* the linked section's ticked list: [id, ticked, dot hue, title] */
+  const listOf = (html) => Array.from(html.matchAll(/<div class="lk-r"><span class="cbx( on)?"[^>]*data-act="ed-link" data-id="([^"]+)"[^>]*><\/span><svg class="cat-dot" data-ec="(\d+)"[^>]*>[\s\S]*?<\/svg><button type="button" class="lk-t lk-open" data-act="jump" data-id="\2">([^<]*)</g),
+    (m) => [m[2], !!m[1], m[3], m[4]]);
+  const chips = listOf(p6.body).filter((c) => c[1]);
   const dotHue = (id) => String(w2.P.S.open.looks[w2.P.S.open.draft.cards.find((c) => c.id === id).shelf].hue);
   check(p6.name === "Berth change" && fe.topic[0] === "Berth change" && fe.text[0] === "changing your berth" && fe.action[0] === ""
         && fp.action[0] === "zmieniono miejsce" && fp.topic[0] === "" && fp.text[0] === "zmianą miejsca"
-        && /<span class="tw-fold-n">2[\s\u00a0]replies<\/span>/.test(p6.body) && /<span class="tw-chev" aria-hidden="true"><\/span>Replies linked to it<\/button>/.test(p6.body)
-        && J(chips.map((c) => c[0])) === J([w2.ca, w2.cb]) && J(chips.map((c) => c[2])) === J(["Berths", "Berth fees"])
-        && chips.every((c) => c[1] === dotHue(c[0])),
-    "twb6 an intent's window shows its Name, Clause and Comment action as the file holds them, and Replies linked to it counts its 2 cards and lists them as"
-    + " chips with their category's dot, each a Jump: " + J([p6.name, fe, fp, chips]));
-  w2.P.S.tagWin.fold = false;
-  const shut = w2.P.tagWinParts().body;
+        && w2.P.tagWinSays(w2.P.S.tagWin).used.text.replace(/\u00a0/g, " ") === "2 replies" && /<h3>Linked replies<\/h3>/.test(p6.body)
+        && J(chips.map((c) => c[0])) === J([w2.ca, w2.cb]) && J(chips.map((c) => c[3])) === J(["Berths", "Berth fees"])
+        && chips.every((c) => c[2] === dotHue(c[0])),
+    "twb6 a scenario's window shows its names and comment action as the file holds them, and its Linked replies section counts its 2 and lists them"
+    + " ticked with their category's dot, a title opening the reply: " + J([p6.name, fe, fp, chips]));
   const none = (w2.win(w2.r3), w2.P.tagWinParts().body);
-  check(!/class="tw-chip"/.test(shut) && !/class="tw-chips"/.test(shut) && /aria-expanded="false"/.test(shut) && /<span class="tw-fold-n">2[\s\u00a0]replies<\/span>/.test(shut)
-        && /<span class="tw-fold-n">0[\s\u00a0]replies<\/span>/.test(none) && !/class="tw-chip"/.test(none),
-    "twb6b a shut fold lists nothing but still counts, and an intent no card answers says 0 cards");
+  check(listOf(none).length === 2 && listOf(none).every((c) => !c[1]) && w2.P.tagWinSays(w2.P.S.tagWin).used.text === "none yet",
+    "twb6b a scenario no reply answers lists every reply unticked, and its row in the panel says none yet: " + J(listOf(none)));
+  const asks = () => readJson(w2.file).cards.map((c) => (c.requests || []).indexOf(w2.r3) >= 0);
+  const box = { getAttribute: (k) => (k === "data-id" ? w2.ca : null), setAttribute() {}, classList: { toggle() {} } };
+  await w2.P.ACTS["ed-link"](box);
+  const held6 = asks(), marked6 = w2.P.tagWinDirtySecs(w2.P.S.tagWin).used === true;
+  await w2.press("tw-save");
+  const saved6 = asks(), clean6 = w2.P.tagWinDirtySecs(w2.P.S.tagWin).used !== true;
+  await w2.P.ACTS["ed-link"](box);
+  await w2.press("tw-cancel");
+  check(J(held6) === J([false, false]) && marked6 && J(saved6) === J([true, false]) && clean6 && J(asks()) === J([true, false]),
+    "twb6c a reply ticked in the section is held until Save, which links it, and a tick taken back with Cancel writes nothing: " + J([held6, marked6, saved6, clean6, asks()]));
 
   /* ---- twb29: the comment action shows only where it can be used (the desk's rule, editors.js) ------------------------------ */
   const cmP = await world(2, "Plain cards", "plain");
@@ -297,20 +310,20 @@ async function main(argv) {
   const own2 = w2.P.S.open.looks[w2.shelf];
   const nameF = (html, l) => fieldsOf(html, l).text;
   check(bodies[1].title === "Edit category" && bodies[1].tabs === "" && J(panesOf(bodies[1].body)) === J(["en+"])
-        && J(tabsOf(bodies[2].tabs)) === J(["en:English*", "pl:Polski"]) && J(panesOf(bodies[2].body)) === J(["en+", "pl-"])
-        && J(tabsOf(bodies[3].tabs)) === J(["en:English*", "pl:Polski", "tx:Texan"]) && J(panesOf(bodies[3].body)) === J(["en+", "pl-", "tx-"])
+        && bodies[2].tabs === "" && J(panesOf(bodies[2].body)) === J(["en+", "pl+"])
+        && bodies[3].tabs === "" && J(panesOf(bodies[3].body)) === J(["en+", "pl+", "tx+"])
         && nameF(bodies[2].body, "en")[0] === "Moorings" && nameF(bodies[2].body, "en")[1] === "" && nameF(bodies[2].body, "pl")[0] === "Cumowanie"
         && nameF(bodies[2].body, "pl")[1] === "Moorings" && nameF(bodies[3].body, "tx")[0] === "Mooringz" && nameF(bodies[3].body, "tx")[1] === "Moorings"
         && [1, 2, 3].every((n) => !/Both/.test(bodies[n].tabs + bodies[n].body)),
     /* Was: "... under no strip at one, Both at two only, and no Both at three". */
-    "twb7a the category window names the category in each language (a second name's example is the first), under no strip at one, a tab"
-    + " per language from two, and no Both at any count: " + J([tabsOf(bodies[1].tabs), tabsOf(bodies[2].tabs), tabsOf(bodies[3].tabs), nameF(bodies[2].body, "pl")]));
+    "twb7a the category window names the category in every language at once (a second name's example is the first), under no strip and"
+    + " no Both at any count: " + J([panesOf(bodies[1].body), panesOf(bodies[2].body), panesOf(bodies[3].body), nameF(bodies[2].body, "pl")]));
   check(J(iconKeys) === J([""].concat(offered.icons)) && /class="tw-ic on" role="radio" aria-checked="true" data-act="tw-icon" data-v=""/.test(icons2)
         && J(hueSlots) === J([""].concat(offered.hues.map((h) => String(h.slot)))) && J(hueNames) === J(offered.hues.map((h) => h.name))
         && (icons2.match(/<svg viewBox="0 0 20 20"/g) || []).length === offered.icons.length && !/<svg viewBox="0 0 20 20"[^>]*><\/svg>/.test(icons2)
         && Object.keys(PIN_ICON).length > 20 && offered.icons.every((k) => !PIN_ICON[k] || icons2.includes(PIN_ICON[k]))
         && !/tw-pill|tw-prev/.test(bodies[2].body)
-        && /<span class="cbx" role="checkbox" aria-checked="false" data-act="tw-sup" tabindex="0" aria-label="Supporting category"><\/span><span data-act="tw-sup">Supporting category<\/span>/.test(bodies[2].body),
+        && /<span class="cbx" role="checkbox" aria-checked="false" data-act="tw-sup" tabindex="0" aria-label="Supporting category"><\/span><span data-act="tw-sup">Supporting category<small>/.test(bodies[2].body),
     "twb7b the icon grid is Automatic then every icon the engine offers, each drawn, the colours are Automatic then its swatches in its order"
     + " and by its names, no pill of its name stands under the tabs (the owner's ruling; moved: the pill wore the look the desk works out),"
     + " and the supporting tick is off: " + J([iconKeys.length, hueSlots, hueNames, own2.hue]));
@@ -472,7 +485,7 @@ async function main(argv) {
   /* MOVED (board 1018, G). Was: read from #dlg with S.cover "tag". Now from #edw-intent, the window still in the host. */
   const refusedHtml = wr.h.node("#edw-intent").innerHTML;
   const wrHost = wr.P.__get("edsHere")();
-  const said = unesc((/<span class="n" data-err>([^<]*)<\/span>/.exec(refusedHtml) || [])[1] || "");
+  const said = unesc((/<span data-err[^>]*>([^<]*)<\/span>/.exec(refusedHtml) || [])[1] || "");
   check(said.length > 0 && wr.P.S.cover === null && !!wrHost && wrHost.win.intent === wr.P.S.tagWin && wr.P.S.tagWin && wr.P.S.tagWin.id === null && Buffer.compare(bytesR, wr.bytes()) === 0
         && wr.P.S.tagWin.staged.topic.en === "Dock rates" && wr.P.S.tagWin.staged.text.en === "?" && fieldsOf(refusedHtml, "en").text[0] === "?" && fieldsOf(refusedHtml, "en").topic[0] === "Dock rates",
     "twb12a a name the format refuses is said in the window, every field still holds what was typed, the window stays and the file is untouched: " + J(said));
@@ -498,23 +511,30 @@ async function main(argv) {
   /* ---- twb13: Delete refuses where cards use the tag ------------------------------------------------- */
   const wd = await world(2, "Deleting");
   const bytesD = wd.bytes();
-  wd.win(wd.r1);
+  wd.win(wd.shelf);
   await wd.press("tw-del");
   const useHtml = wd.P.tagWinParts().body;
-  const jumps = Array.from(useHtml.matchAll(/<button class="btn sm" data-act="jump" data-id="([^"]+)">Jump to it<\/button>/g), (m) => m[1]);
-  const titles = Array.from(useHtml.matchAll(/<td class="t-title">([^<]*)<\/td>/g), (m) => m[1]);
-  const sentence = unesc((/<div class="dashed" data-err>([^<]*)<\/div>/.exec(useHtml) || [])[1] || "");
-  check(Buffer.compare(bytesD, wd.bytes()) === 0 && J(jumps) === J([wd.ca, wd.cb]) && J(titles) === J(["Berths", "Berth fees"]) && /changing your berth is on[\s\u00a0]2[\s\u00a0]replies\./.test(sentence)
-        && wd.P.S.tagWin && wd.P.S.tagWin.id === wd.r1,
-    "twb13a an intent two cards point at is not deleted, the file is byte for byte as it was, and the window names the two cards each with Jump, under the module's sentence: "
+  const useBox = (html) => (/<div class="edp-use" data-err>[\s\S]*?<\/div><\/div>/.exec(html) || [""])[0];
+  const jumps = rowsOf(useBox(useHtml)).map((m) => m[0]), titles = rowsOf(useBox(useHtml)).map((m) => m[2]);
+  const sentence = unesc((/<div class="edp-use" data-err><p>([^<]*)<\/p>/.exec(useHtml) || [])[1] || "");
+  check(Buffer.compare(bytesD, wd.bytes()) === 0 && J(jumps) === J([wd.ca]) && J(titles) === J(["Berths"]) && /Moorings is on[\s\u00a0]1[\s\u00a0]reply\./.test(sentence)
+        && wd.P.S.tagWin && wd.P.S.tagWin.id === wd.shelf,
+    "twb13a a category with a card in it is not deleted, the file is byte for byte as it was, and the window names the card, a press opening it, under the module's sentence: "
     + J([sentence, jumps, titles]));
+  /* Moved: a scenario on replies was refused; its Delete takes it off them, and says so beside the Undo. */
+  wd.win(wd.r1);
+  await wd.press("tw-del");
+  const off13 = [wd.ca, wd.cb].map((id) => (readJson(wd.file).cards.find((c) => c.id === id).requests || []).join());
+  check(!wd.tag(wd.r1) && J(off13) === J(["", wd.r2]) && wd.P.S.tagWin === null && !!wd.P.S.undo && /^Deleted “[^”]+” and took it off[\s\u00a0]2[\s\u00a0]replies\.$/.test(wd.P.S.undo.said),
+    "twb13d a scenario on two replies is deleted and taken off both, and the line beside the Undo counts them: " + J([off13, wd.P.S.undo && wd.P.S.undo.said]));
+  await wire(S.undoBulk(wd.dir)); await wd.open(); wd.P.S.undo = null;
   wd.win(wd.shelf);
   await wd.press("tw-del");
   const catUse = wd.P.tagWinParts().body;
-  check(Buffer.compare(bytesD, wd.bytes()) === 0 && /Move or delete replies in this category first/.test(unesc((/<div class="dashed" data-err>([^<]*)<\/div>/.exec(catUse) || [])[1] || ""))
-        && (catUse.slice(catUse.indexOf('<div class="dashed" data-err>')).match(/data-act="jump"/g) || []).length === 1,
+  check(Buffer.compare(bytesD, wd.bytes()) === 0 && /Move or delete replies in this category first/.test(unesc((/<div class="edp-use" data-err><p>([^<]*)<\/p>/.exec(catUse) || [])[1] || ""))
+        && rowsOf(useBox(catUse)).length === 1,
     "twb13b a category with a card in it is refused the same way, in the engine's own sentence, with the card and its Jump in the refusal's list"
-    + " (the fold of its cards is beside it, and has its own)");
+    + " first section");
   wd.win(wd.r3);
   await wd.press("tw-del");
   wd.win(wd.empty);
@@ -544,7 +564,7 @@ async function main(argv) {
   /* ---- twb15: what the foot says -------------------------------------------------------------------------- */
   const wsv = await world(2, "Saying");
   wsv.win(wsv.r2);
-  const foot = () => (/<span class="tw-saved" role="status">([^<]*)<\/span>/.exec(wsv.P.tagWinParts().foot) || [])[1];
+  const foot = () => (/<span class="edp-status tw-saved" role="status">([^<]*)<\/span>/.exec(wsv.P.tagWinParts().foot) || [])[1];
   const rest = foot();
   /* Was: the foot read the page's global flags (S.saving, S.diskErr), set here by hand. It reads the entry's own place in the tag
      save queue now (pending, in flight, kept after a refusal), so each state is made the way the page makes it. */
@@ -564,11 +584,11 @@ async function main(argv) {
   diskRefuses = false;
   await wsv.flush();
   const mended = foot();
-  /* Moved: the foot said Saving while the typing waited to save; the window holds it now, and the foot says nothing until Save. */
-  check(rest === "Saved to the draft" && otherSaving === rest && otherRefused === rest && waiting === "" && disk15 !== "Tide"
+  /* Moved: the foot said Saving while the typing waited to save; the window holds it now, and the foot says it is not saved until Save. */
+  check(rest === "Saved to the draft" && otherSaving === rest && otherRefused === rest && waiting === "Not saved yet" && disk15 !== "Tide"
         && (wsv.tag(wsv.r2).topic || {}).en === "Tide" && after === "Saved to the draft"
         && retry === "Not saved yet; Studio tries again" && mended === "Saved to the draft",
-    "twb15 the foot says Saved to the draft at rest, nothing while the window holds its typing, the retry line while the disk's refusal of its Save waits for"
+    "twb15 the foot says Saved to the draft at rest, Not saved yet while the window holds its typing, the retry line while the disk's refusal of its Save waits for"
     + " a retry, and Saved to the draft again once it took; a card's or another entry's save moves nothing here: " + J([rest, otherSaving, otherRefused, waiting, after, retry, mended]));
 
   /* ---- twb16: the cover ---------------------------------------------------------------------------------------- */
@@ -625,18 +645,12 @@ async function main(argv) {
   check(/<input class="field" id="tw-name-en" data-tw="text" data-l="en"[^>]*aria-invalid="true"/.test(html18d) && /^A category needs a name/.test(wkq.P.__get("tagWinSaid")(wkq.P.S.tagWin)) && !wkq.P.S.err,
     "twb18d a new category with no name in the primary language is marked the same way, on its Name field");
 
-  /* ---- twb19: a Delete the shell would refuse says why before the press ------------------------------------------------------ */
+  /* ---- twb19: a Delete of an entry in use stays on, and the press says why with the replies to go to ------------------------ */
   const wy = await world(2, "Said before");
   const delOf = (id) => { const f = wy.win(id).foot; const m = /<button class="btn" data-act="tw-del"([^>]*)>/.exec(f); return m ? m[1] : null; };
-  const attrOf = (a, n) => unesc((new RegExp(" " + n + '="([^"]*)"').exec(a || "") || [])[1] || "");
   const onShelf = delOf(wy.shelf), onIntent = delOf(wy.r1), onEmpty = delOf(wy.empty), onFree = delOf(wy.r3);
-  check(/ disabled aria-disabled="true"/.test(onShelf) && /^Moorings is on[\s\u00a0]1[\s\u00a0]reply\. Move or delete replies in this category first\.$/.test(attrOf(onShelf, "title"))
-        && /^changing your berth is on[\s\u00a0]2[\s\u00a0]replies\. Take it off them first\.$/.test(attrOf(onIntent, "title")) && / disabled/.test(onIntent)
-        && wy.win(wy.shelf).foot.indexOf('<span title="Moorings is on') >= 0,
-    "twb19a a category with a card in it, and an intent on cards, show Delete off with the shell's own sentence for it on the button and the span"
-    + " around it: " + J([onShelf, onIntent]));
-  check(onEmpty === "" && onFree === "",
-    "twb19b a category with no card and an intent on none show Delete as it was, on and with no reason: " + J([onEmpty, onFree]));
+  check(onShelf === "" && onIntent === "" && onEmpty === "" && onFree === "",
+    "twb19 Delete is on and carries no reason, for an entry in use and for one free: " + J([onShelf, onIntent, onEmpty, onFree]));
 
   /* ---- twb20: a category's window has no fold of its replies (the owner's ruling), saved or new ---------------------------------- */
   const wsf = await world(2, "Shelf fold");
@@ -666,18 +680,6 @@ async function main(argv) {
     "twb21 the refusal of the first window's emptied clause, its Save answered while the person types in the second (moved: sent by that"
     + " typing), marks the first window and leaves the caret in the"
     + " second: " + J({ asked: asked21, firstMarked: /aria-invalid/.test(first21), secondMarked: /aria-invalid/.test(second21), active: eds21().st.active.key }));
-
-  /* ---- twb22: the sentence before the press is the sentence after it -------------------------------------------------------- */
-  const wns = await world(2, "Same name");
-  await S.saveTag(wns.dir, wns.r1, { topic: { pl: "Zmiana trasy" } });
-  await wns.open();
-  wns.P.S.section = "intents";
-  const before22 = unesc(attrOf(/<button class="btn" data-act="tw-del"([^>]*)>/.exec(wns.win(wns.r1).foot)[1], "title"));
-  await wns.press("tw-del");
-  const after22 = unesc((/<div class="dashed" data-err>([^<]*)<\/div>/.exec(wns.P.tagWinParts().body) || [])[1] || "");
-  check(before22 !== "" && before22 === after22 && /^changing your berth is on/.test(after22),
-    "twb22 an intent named in the primary language by its clause and in the other by a topic is called the same in the sentence before the"
-    + " press as in the refusal after it: " + J([before22, after22]));
 
   /* ---- twb23: the mark goes when the name is filled by another door -------------------------------------------------------- */
   const wf2 = await world(2, "Filled");
@@ -812,7 +814,7 @@ async function main(argv) {
   const said27 = () => { try { return wp.P.__get("tagWinSaid")(wp.P.S.tagWin); } catch (e) { return "absent"; } };
   const en27 = said27();
   wp.h.sandbox.STUDIO_T.set("pl"); const pl27 = said27(); wp.h.sandbox.STUDIO_T.set("en");
-  const lineP = (h) => (/<div class="kv"><span class="n" data-err>([^<]*)<\/span><\/div>/.exec(h) || [])[1];
+  const lineP = (h) => (/<span data-err role="alert">([^<]*)<\/span>/.exec(h) || [])[1];
   check(errP === null && /id="twMiss"/.test(intentP) && !/data-err/.test(intentP)
         && !/data-err|A scenario needs/.test(catP)
         && /^A scenario needs its nominative or its instrumental in English,/.test(unesc(lineP(plP) || "")) && (plP.match(/data-err/g) || []).length === 1
@@ -917,9 +919,7 @@ async function main(argv) {
       { mark: "rq-mark", leg: "twb18a", rel: "ui/app.js", line: '      + ""' },
       { mark: "rq-focus", leg: "twb18a", rel: "ui/app.js", line: "    if (false) void 0;" },
       { mark: "rq-tell", leg: "twb28a", rel: "ui/app.js", line: "    else void 0;" },
-      { mark: "ndl-why", leg: "twb19a", rel: "ui/app.js", line: "    const why = \"\";" },
       { mark: "rq-front", leg: "twb21", rel: "ui/app.js", line: "    const front = true;" },
-      { mark: "ndl-name", leg: "twb22", rel: "ui/app.js", line: "    const nameOf = t ? label(t, langs()) : \"\";" },
       { mark: "rq-filled", leg: "twb23", rel: "ui/app.js", line: "    void 0;" },
       { mark: "rq-said", leg: "twb24a", rel: "ui/app.js", line: '      + ""' },
       { mark: "rq-bubble", leg: "twb24a", rel: "ui/app.js", line: '      + ""' },

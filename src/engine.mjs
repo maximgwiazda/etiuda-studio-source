@@ -939,7 +939,7 @@ function variableNames() {
   const v = rulesFrom(fs.readFileSync(at("src", "modules", "variables.js"), "utf8"),
     ["const VAR_NAME_RE=", "const VAR_BUILTIN_NAMES=", "const VAR_RETIRED="],
     { where: "the pinned engine", file: "src/modules/variables.js", names: ["VAR_NAME_RE", "VAR_BUILTIN_NAMES", "VAR_RETIRED"] });
-  return { pattern: v.VAR_NAME_RE, taken: v.VAR_BUILTIN_NAMES.concat(v.VAR_RETIRED, ["PAX"]) };
+  return { pattern: v.VAR_NAME_RE, own: v.VAR_BUILTIN_NAMES.slice(), taken: v.VAR_BUILTIN_NAMES.concat(v.VAR_RETIRED, ["PAX"]) };
 }
 
 /** The pin this tree was fetched at, for a release notes file that has to say what it was

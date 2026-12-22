@@ -13,7 +13,7 @@
  *   st2  a second open fronts it: from a catalog, and with it already in front, there is still one
  *   st3  "+" on the Settings tab opens the New catalog tab, and the catalog named there is in front where that tab stood,
  *        after Settings, which stays to return to (it made a numbered catalog at once until board 1019 (12))
- *   st4  Ctrl+Tab and Ctrl+Shift+Tab walk it with the rest; Ctrl+W, Ctrl+F4 and its cross close it and land on the tab
+ *   st4  Ctrl+Tab and Ctrl+Shift+Tab walk it with the rest; Ctrl+W and its cross close it and land on the tab
  *        that was in front before it; Ctrl+W on a catalog never closes it
  *   st5  what is kept for the next launch never holds it: no kept tab is a screen, the one on screen is a catalog or none,
  *        and a launch from what was kept shows no Settings tab
@@ -241,14 +241,14 @@ async function main(argv) {
     "st4d Ctrl+W on the Settings tab closes it and lands on the tab in front before it: " + where());
   await press("to-projects");
   await press("settings");
-  const kf = tk("F4", { code: "F4" }); await sleep(80);
-  const afterF4 = where();
+  const kf = tk("w", { code: "KeyW" }); await sleep(80);
+  const afterW = where();
   await press("to-project", { "data-dir": C });
   await press("settings");
   await press("close-screen", { "data-v": "settings" });
-  check(kf.did === "close" && afterF4 === "projects" && where() === path.basename(C) && tabs().every((t) => !/\bscreen\b/.test(t.cls)),
-    "st4e Ctrl+F4 does the same, landing on the Library it was opened from, and its cross on the catalog it was opened from: "
-    + afterF4 + ", " + where());
+  check(kf.did === "close" && afterW === "projects" && where() === path.basename(C) && tabs().every((t) => !/\bscreen\b/.test(t.cls)),
+    "st4e from the Library Ctrl+W on it lands on the Library it was opened from, and its cross on the catalog it was opened from: "
+    + afterW + ", " + where());
   P.S.cover = "licence";
   await press("settings");
   P.S.cover = null;

@@ -127,11 +127,11 @@ const WORDS_LIST1 = {
   },
   "12-count": {
     en: "this draft is waiting for its {LANG} text: the catalog declares {LANGS}, and replies lacking {LANG}: {N} of {TOTAL}. A language beyond the first is optional, so the import stands as it is and the gap is shown here once rather than on every reply. It publishes as it stands, and what is still missing is counted on the publish cover and in the release notes.",
-    pl: "ten szkic czeka na treść w języku {LANG}: katalog deklaruje {LANGS}, a odpowiedzi bez języka {LANG}: {N} z {TOTAL}. Język inny niż pierwszy jest opcjonalny, więc import zostaje taki, jaki jest, a brak widać tu raz, a nie przy każdej odpowiedzi. Katalog publikuje się w tej postaci, a to, czego jeszcze brakuje, jest podane na ekranie publikacji i w informacjach o wydaniu.",
+    pl: "ten szkic czeka na treść w języku {LANG}: katalog deklaruje {LANGS}, a odpowiedzi bez języka {LANG}: {N} z {TOTAL}. Język inny niż pierwszy jest opcjonalny, więc import zostaje taki, jaki jest, a brak widać tu raz, a nie przy każdej odpowiedzi. Katalog publikuje się w tej postaci, a to, czego jeszcze brakuje, jest podane na ekranie publikacji i w informacjach o wersji.",
   },
   "12-says": {
     en: 'this draft is waiting for its {LANG} text: the catalog declares {LANGS}, and the engine says "{SAYS}". A language beyond the first is optional, so the import stands as it is and the gap is shown here once rather than on every reply. It publishes as it stands, and what is still missing is counted on the publish cover and in the release notes.',
-    pl: "ten szkic czeka na treść w języku {LANG}: katalog deklaruje {LANGS}, a silnik podaje: „{SAYS}”. Język inny niż pierwszy jest opcjonalny, więc import zostaje taki, jaki jest, a brak widać tu raz, a nie przy każdej odpowiedzi. Katalog publikuje się w tej postaci, a to, czego jeszcze brakuje, jest podane na ekranie publikacji i w informacjach o wydaniu.",
+    pl: "ten szkic czeka na treść w języku {LANG}: katalog deklaruje {LANGS}, a silnik podaje: „{SAYS}”. Język inny niż pierwszy jest opcjonalny, więc import zostaje taki, jaki jest, a brak widać tu raz, a nie przy każdej odpowiedzi. Katalog publikuje się w tej postaci, a to, czego jeszcze brakuje, jest podane na ekranie publikacji i w informacjach o wersji.",
   },
   "14": tableSentence("no category was made for them: {N} ({LIST})"),
   "15": {

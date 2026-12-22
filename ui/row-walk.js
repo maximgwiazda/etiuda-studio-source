@@ -258,5 +258,11 @@
     if (at) { WALKED.set(at.spec.name, keyOf(at.spec, at.row)); rove(at.list, at.spec, at.row); }
   }
 
-  window.StudioRows = { wire, menu, groups, findRow, buttons, auto, stop };
+  /** Rows of a wired list whose controls were drawn since: the one Tab stop holds over them too. */
+  function again(list) {
+    const spec = specOf(list);
+    if (spec) rove(list, spec, null);
+  }
+
+  window.StudioRows = { wire, menu, groups, findRow, buttons, auto, stop, again };
 })();

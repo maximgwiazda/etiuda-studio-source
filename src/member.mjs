@@ -51,8 +51,8 @@ const X_SPKI = Buffer.from("302a300506032b656e032100", "hex");
 const SAID = {
   noVault: "Asking to join a team needs a keyring, and none is open on this computer, so no request was sent. Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Studio, makes it available.",
   noVaultWindows: "No request to join was sent: Windows could not seal a key for this account. Signing out of Windows and back in, then reopening Etiuda Studio, may clear this.",
-  unopened: "This Studio's member key could not be opened, so no request to join was sent.",
-  apart: "This Studio's member key is the same as its signing key, so no request to join was sent.",
+  unopened: "This Studio's team member key could not be opened, so no request to join was sent.",
+  apart: "This Studio's team member key is the same as its signing key, so no request to join was sent.",
   none: "This Studio is not a team member on any team.",
   notOwn: "A team member writes only its request to join and the catalog it has in use, so nothing else was written.",
 };

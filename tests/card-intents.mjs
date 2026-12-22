@@ -1,20 +1,17 @@
-/* ASSIGNED INTENTS AS CHIPS WITH SEARCH PICKER (board 960).
+/* THE SCENARIOS OF A REPLY, IN THEIR OWN SECTION OF THE CARD WINDOW.
  *
  *     node tests/card-intents.mjs [--keep]
  *
- * Today every intent was a checkbox row at the bottom of the editor. Assigned intents become chips with a remove
- * button; a search field filters the catalog's intents by what is typed in the shown language and offers those not
- * yet on the card; Category and Intent move to the top of the editor before the language blocks (retBox first);
- * and with 75 intents the editor no longer grows by 75 rows.
+ * The scenarios are ticked rows, the ticked ones first, each with a pencil to the scenario's editor, a search over more than
+ * twelve. 75 scenarios stay in their section and never make 75 checkbox rows elsewhere in the editor.
  *
- *   ci1  75 catalog intents do not make 75 checkbox rows in the editor
- *   ci2  Category and Intent sit near the top of the editor, after retBox and before the language blocks
- *   ci3  assigned intents show as chips, each with a remove button
- *   ci4  search filters catalog intents in the shown language and offers only those not yet assigned
- *   ci5  search with no match shows the copywriter's sentence
- *   ci6  Escape in the search closes the list and leaves the field
+ *   ci1  75 catalog scenarios add no checkbox rows of the old kind
+ *   ci2  they stand in their own section after Category, with a search
+ *   ci3  the ticked ones are ticked and first, each row with its pencil
+ *   ci4  the search filters the rows in the shown language
+ *   ci5  a search with no match says so, in English and Polish
  *   ci7  add and remove update c.requests and trigger save
- *   ci8  lint focus for requests lands on the new search control
+ *   ci8  a finding about scenarios lands on the rows
  *   ci9  all checks ran
  *
  * Node only, no window, no Electron.
@@ -108,83 +105,41 @@ function run() {
   const row2Count = (html.match(/class="row2"/g) || []).length;
   check(row2Count < 10, "ci1b the editor has no 75 row2 elements (found " + row2Count + ")");
 
-  // ci2: Category and Intent sit near the top of the editor, after retBox and before language blocks
+  // ci2: Scenarios stand in their own section, after Category, with a search over a long list
   const retIdx = html.indexOf('class="ret-box"');
-  const catIdx = html.indexOf('data-f="shelf"');
-  const intIdx = html.indexOf('id="cardIntents"');
-  const blkIdx = html.indexOf('data-f="title"');
-  check(catIdx > 0 && intIdx > 0, "ci2a Category and Intent containers are present in editorHtml");
-  /* MOVED (board 1018, H): the card window's body is the pane's order, the language's fields first and the folds after, Category
-     then Intents. Was: "ci2b Category and Intent move before language blocks" (board 960). */
-  check(catIdx > blkIdx && intIdx > catIdx, "ci2b Category and then Intents follow the language's fields, folds in the sheet's order (cat: " + catIdx + ", int: " + intIdx + ", blocks: " + blkIdx + ")");
-  if (retIdx >= 0) check(retIdx < catIdx && retIdx < intIdx, "ci2c retBox stays before Category and Intent");
+  const catIdx = html.indexOf('data-page="cat"');
+  const intIdx = html.indexOf('data-page="scn"');
+  const listIdx = html.indexOf('id="cardIntents"');
+  check(catIdx > 0 && intIdx > catIdx && listIdx > intIdx && /id="intentFind"[^>]*placeholder="Search scenarios"/.test(html),
+    "ci2a the scenarios are a section of their own after Category, with a search over 75");
+  if (retIdx >= 0) check(retIdx < catIdx, "ci2c retBox stays before Category and Scenarios");
 
-  // ci3: Assigned intents show as chips, each with a remove button
-  check(/class="chips"/.test(html) && /class="chip"/.test(html), "ci3a assigned intents show inside .chips container as .chip");
-  check(/data-act="intent-remove"[^>]*data-id="in-01"/.test(html), "ci3b chip in-01 carries a remove button with data-act=\"intent-remove\"");
-  check(/data-act="intent-remove"[^>]*data-id="in-02"/.test(html), "ci3c chip in-02 carries a remove button with data-act=\"intent-remove\"");
+  // ci3: the ticked scenarios are ticked rows and stand first, each with its pencil
+  const rows = (h) => Array.from(h.matchAll(/aria-checked="(true|false)" class="ed-tk" data-act="(intent-[a-z]+)" data-id="([^"]+)"/g), (m) => [m[3], m[1], m[2]]);
+  const listed = rows(html);
+  check(listed.length === 75 && listed[0].join() === "in-01,true,intent-remove" && listed[1].join() === "in-02,true,intent-remove"
+    && listed[2].join() === "in-03,false,intent-add", "ci3a the two ticked scenarios stand first, ticked, and the rest follow unticked");
+  check(/data-act="tw-open" data-id="in-01"[^>]*aria-label="Edit scenario"/.test(html), "ci3b a row carries its scenario's pencil");
 
-  // ci4: Search filters catalog intents in the shown language and offers only those not yet assigned
-  check(typeof P.intentFound === "function", "ci4b P.intentFound is defined");
-  if (typeof P.intentFound === "function") {
-    const unassigned = P.intentFound(card1, "");
-    check(unassigned.length === 73, "ci4c with empty query, offers all 73 unassigned intents");
-    check(unassigned.every(t => t.id !== "in-01" && t.id !== "in-02"), "ci4d offers do not include already assigned intents");
+  // ci4: the search filters the rows in the shown language, and in Polish on a Polish screen
+  const found = (page, q) => { page.S.intentPick = { dir: page.S.open.dir, id: "c1", q }; const out = rows(page.intentRowsHtml(card1)).map((r) => r[0]); page.S.intentPick = null; return out; };
+  check(found(P, "tracking").join() === "in-10", "ci4e searching 'tracking' filters to intent 10");
+  P.S.lang = "pl";
+  check(found(P, "paczki").join() === "in-20", "ci4f on Polish screen, filters in Polish ('paczki' finds intent 20)");
+  P.S.lang = "en";
 
-    const filtered = P.intentFound(card1, "tracking");
-    check(filtered.length === 1 && filtered[0].id === "in-10", "ci4e searching 'tracking' filters to intent 10");
-
-    // Polish screen language
-    P.S.lang = "pl";
-    const filteredPl = P.intentFound(card1, "paczki");
-    check(filteredPl.length === 1 && filteredPl[0].id === "in-20", "ci4f on Polish screen, filters in Polish ('paczki' finds intent 20)");
-    P.S.lang = "en";
-  }
-
-  // ci5: Search with no match shows copywriter sentence
-  if (typeof P.intentFoundHtml === "function") {
-    P.S.intentPick = { q: "nonexistent xyz", at: 0, open: true };
-    const emptyHtml = P.intentFoundHtml(card1);
-    check(emptyHtml.indexOf("No scenario matches this.") >= 0, "ci5a search with no match shows 'No scenario matches this.'");
-
-    const homePl = loadPage({ uiLang: "pl" });
-    const PPl = homePl.page;
-    PPl.S.host = P.S.host;
-    PPl.S.open = P.S.open;
-    PPl.S.screen = "project";
-    PPl.S.section = "cards";
-    PPl.S.sel = "c1";
-    PPl.S.lang = "pl";
-    PPl.S.intentPick = { dir: P.S.open.dir, id: "c1", q: "nonexistent xyz", at: 0, open: true };
-    const emptyHtmlPl = PPl.intentFoundHtml(card1);
-    check(emptyHtmlPl.indexOf("Żadna sytuacja do tego nie pasuje.") >= 0, "ci5b on Polish screen, shows 'Żadna sytuacja do tego nie pasuje.'");
-    const edPl = PPl.editorHtml(card1);
-    check(edPl.indexOf("Szukaj sytuacji do dodania") >= 0, "ci5c Polish editor shows placeholder 'Szukaj sytuacji do dodania'");
-    check(edPl.indexOf("Usuń z tej odpowiedzi: Intencja 01") >= 0, "ci5d Polish editor shows chip remove title 'Usuń z tej odpowiedzi: Intencja 01'");
-  } else {
-    check(false, "ci5a intentFoundHtml is defined");
-  }
-
-  // ci6: Escape in search closes list and leaves search
-  if (typeof P.intentKey === "function") {
-    let blurred = false;
-    const dummyEl = {
-      id: "intentFind",
-      closest: () => null,
-      getAttribute: () => null,
-      blur() { blurred = true; },
-    };
-    P.S.intentPick = { q: "abc", at: 0, open: true };
-    const res = P.intentKey({
-      target: dummyEl,
-      key: "Escape",
-      preventDefault() {},
-      stopPropagation() {},
-    });
-    check(res === "close" && P.S.intentPick && !P.S.intentPick.open && blurred, "ci6 Escape in search closes list and blurs the field");
-  } else {
-    check(false, "ci6 intentKey is defined");
-  }
+  // ci5: a search with no match says so, in both languages
+  const homePl = loadPage({ uiLang: "pl" });
+  const PPl = homePl.page;
+  Object.assign(PPl.S, { host: P.S.host, open: P.S.open, screen: "project", section: "cards", sel: "c1", lang: "pl" });
+  P.S.intentPick = { dir: P.S.open.dir, id: "c1", q: "nonexistent xyz" };
+  check(P.intentRowsHtml(card1).indexOf("No scenario matches this.") >= 0, "ci5a a search with no match says 'No scenario matches this.'");
+  P.S.intentPick = null;
+  PPl.S.intentPick = { dir: P.S.open.dir, id: "c1", q: "nonexistent xyz" };
+  check(PPl.intentRowsHtml(card1).indexOf("Żadna sytuacja do tego nie pasuje.") >= 0, "ci5b on a Polish screen, 'Żadna sytuacja do tego nie pasuje.'");
+  PPl.S.intentPick = null;
+  const edPl = PPl.editorHtml(card1);
+  check(edPl.indexOf("Szukaj sytuacji") >= 0, "ci5c the Polish editor's search reads 'Szukaj sytuacji'");
 
   // ci7: Add and remove reach c.requests and trigger save
   saved.length = 0;
@@ -214,13 +169,13 @@ function run() {
       return el;
     };
     const found = P.focusFinding("cards", "c1", "requests", "");
-    check(found && focused === "#intentFind", "ci8 focusFinding for requests targets #intentFind (got: " + focused + ")");
+    check(found && focused === "#intentRows button", "ci8 focusFinding for requests lands on the scenario rows (got: " + focused + ")");
     home.doc.querySelector = origQuery;
   } else {
     check(false, "ci8 focusFinding is available");
   }
 
-  check(asserted >= 18, "ci9 all checks ran (" + asserted + " assertions, " + failed + " failures)");
+  check(asserted >= 15, "ci9 all checks ran (" + asserted + " assertions, " + failed + " failures)");
   process.stdout.write("card-intents  " + asserted + " assertion(s), " + failed + " failure(s)\n");
   if (failed > 0) process.exit(1);
 }

@@ -88,8 +88,15 @@
     const loans = run.loans.splice(0).reverse();
     loans.forEach((undo) => { try { undo(); } catch (_) { /* a loan that cannot be returned is already gone */ } });
   }
-  const pvOpener = () => inEditor('[data-act="pv-open"]');
-  const foldHead = (k) => inEditor('[data-act="ce-fold"][data-v="' + k + '"]');
+  /** The editor's section opened by a press on its row, and the first section given back when the step is left. */
+  const secRow = (k) => inEditor('.edp-s[data-sec="' + k + '"]');
+  async function openSection(k, there) {
+    const row = secRow(k);
+    if (!row || row.classList.contains("edp-on")) return;
+    row.click();
+    await waitFor(() => inEditor(there), 1500);
+    lend(() => { const c = secRow("content"); if (c) c.click(); });
+  }
   /* The word typed into the search box for the find strip, so that matches show: the interface's own word for an order. */
   const FIND_WORD = { en: "order", pl: "zamówienie" };
 
@@ -190,20 +197,14 @@
     { id: "preview", title: "Preview", body: "The reply as a customer would receive it, with the variables filled in. <b>Another customer</b> tries a different name.", at: "practice", ask: "next", editor: true, prefer: "right",
       on: () => !!editor(),
       stand: async () => {
-        const mine = !first(".pv-bub");
-        if (mine) { const b = pvOpener(); if (b) b.click(); await waitFor(() => first(".pv-bub"), 1500); }
-        if (mine) lend(() => { const b = pvOpener(); if (first(".pv-bub") && b) b.click(); });
+        await openSection("content", ".ed-see");
+        const see = inEditor(".ed-see");
+        if (see && see.scrollIntoView) see.scrollIntoView({ block: "nearest" });
       },
-      ring: () => first(".pv-bub") },
+      ring: () => inEditor(".ed-see") },
     { id: "shape", title: "Alternatives and steps", body: "A reply can be one text, several alternatives to choose from, or steps sent one after another.", at: "practice", ask: "next", editor: true, prefer: "left",
       on: () => !!editor(),
-      stand: async () => {
-        const h = foldHead("adv");
-        if (!h || h.getAttribute("aria-expanded") === "true") return;
-        h.click();
-        await waitFor(() => inEditor('[data-act="rp-shape"]'), 1500);
-        lend(() => { const g = foldHead("adv"); if (g && g.getAttribute("aria-expanded") === "true") g.click(); });
-      },
+      stand: () => openSection("layout", '[data-act="rp-shape"]'),
       /* Where the tour skips Save (a catalog in real use) it leaves the window it opened as it found it: closed, nothing written. */
       leave: () => { const c = real() ? inEditor('[data-act="ce-cancel"]') : null; if (c) c.click(); },
       ring: () => { const s = inEditor('[data-act="rp-shape"]'); return s ? s.parentElement : null; } },

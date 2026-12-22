@@ -315,7 +315,7 @@ const calls = (k) => CALLS.filter((c) => c[0] === k);
 try {
   /* ---- the three tables of Fold 331 answer the rulings already (ui/app.js wireRows): held here so one helper keeps all of them ---- */
   /* Replies walk their categories' rows and the replies under each alike; the menu and the double click are read on the first reply */
-  for (const [id, sec, what, rows, del] of [["rp", "cards", "Replies", '#main .reg tr[data-k][data-id]', "Delete reply"], ["sc", "intents", "Scenarios", '#main tr.tag-row[data-list="request"]', "Delete"],
+  for (const [id, sec, what, rows, del] of [["rp", "cards", "Replies", '#main .reg tr[data-k][data-id]', "Delete reply"], ["sc", "intents", "Scenarios", '#main .reg tr[data-k][data-id]', "Delete"],
     ["ct", "cards", "Categories, folded in Replies", '#main tr.cat[data-k="c"]', "Delete"]]) {
     await leg(id, async () => {
       /* a category's row stands in Replies; folded, the arrows walk the categories alone */
@@ -417,19 +417,27 @@ try {
   /* ---- Variables: one row a variable; a click opens it ---- */
   await leg("va", async () => {
     const page = await boot(browser, { dir, name: "Quayside" }, (p) => section(p, "variables"));
-    const rows = '#main a[data-act="vr-open"][data-ctx="variable"]';
+    /* the groups' rows walk with the variables under them: the team's, empty here, and Etiuda's own */
+    const rows = '#main .reg tr[data-k][data-id]';
+    const opened = () => page.evaluate(() => { const e = document.querySelector("#main .vr-open"); return e ? e.textContent : ""; });
+    const back = async () => { await page.evaluate(() => { const b = document.querySelector('#main [data-act="vr-list"]'); if (b) b.click(); }); await sleep(400); };
+    const nameAt = (i) => page.evaluate((s, i) => document.querySelectorAll(s)[i].getAttribute("data-id"), rows, i);
     const a = await walk(page, rows);
     check("va.a", held(a), "Variables: the rows are one Tab stop and the arrows, Home and End walk them", a);
+    const n1 = await nameAt(2);
     await focusRow(page, rows, 2);
     await page.keyboard.press("Enter"); await sleep(400);
-    const on1 = await page.evaluate((s) => Array.from(document.querySelectorAll(s)).findIndex((r) => r.classList.contains("on")), rows);
-    check("va.e", on1 === 2, "Variables: Enter opens that variable, as a click does", { on1 });
-    const m = await menus(page, rows, 1, null, "Open");
+    const on1 = await opened();
+    check("va.e", on1.indexOf(n1) >= 0, "Variables: Enter opens that variable, as a double click does", { on1: on1.slice(0, 80), n1 });
+    await back();
+    const m = await menus(page, rows, 2, null, "Edit");
     check("va.m", held(m.f), "Variables: a right click, the Menu key and Shift+F10 offer the same acts", m);
-    await rowMouse(page, rows, 3, { count: 2, dx: 8 });
-    const on2 = await page.evaluate((s) => Array.from(document.querySelectorAll(s)).findIndex((r) => r.classList.contains("on")), rows);
+    const n2 = await nameAt(3);
+    await rowMouse(page, rows, 3, { count: 2, dx: 120 });
+    await sleep(300);
+    const on2 = await opened();
     await page.close();
-    check("va.d", on2 === 3, "Variables: a double click on a row opens that variable and nothing else", { on2 });
+    check("va.d", on2.indexOf(n2) >= 0, "Variables: a double click on a row opens that variable and nothing else", { on2: on2.slice(0, 80), n2 });
   });
 
   /* ---- a catalog's languages: no act opens, so Enter and a double click do nothing; Remove stands last under a line ---- */

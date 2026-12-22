@@ -42,7 +42,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { loadPage } from "./page-stand-in.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const EXPECTED = 12;
+const EXPECTED = 13;
 
 let asserted = 0, failed = 0;
 function check(cond, line) {
@@ -166,6 +166,17 @@ async function main() {
     "sw12 the prefix floor is 5 and the stem floor is 4: zmianą's fold matches zmiany, and refuse does not match refund ("
     + WORDS.WORD_PREFIX_MIN + ", " + WORDS.WORD_STEM_MIN + ", " + WORDS.wordMatchesTerm("zmiana", "zmiany") + ", " + WORDS.wordMatchesTerm("refuse", "refund") + ")");
   if (hadWindow === undefined) delete globalThis.window; else globalThis.window = hadWindow;
+  /* sw13: a reply's row names each variable the catalog fills, underlined; an unknown one stays as typed, and a hit inside a
+     name never breaks the text */
+  draft.variables = { list: [{ name: "SHOP" }] };
+  const vcard = card("c-var", "Callback", "Dear {NAME_VOCATIVE}, {GENDER:he|she} will call {SHOP} about {FOO}.");
+  draft.cards.push(vcard);
+  const words = (q) => (/<span class="w-b">([\s\S]*?)<\/span><span class="w-c">/.exec(shown("c-var", q)) || [])[1] || "";
+  const plain = words(""), hit = words("name"), dear = words("dear");
+  const NAMED = "Dear <u>customer&#39;s name</u>, <u>gender</u> will call <u>SHOP</u> about {FOO}.";
+  check(plain.replace(/&#039;|&apos;|'/g, "&#39;") === NAMED && hit.replace(/&#039;|&apos;|'/g, "&#39;") === NAMED
+        && dear.replace(/&#039;|&apos;|'/g, "&#39;") === NAMED.replace("Dear", "<mark class=\"hit\">Dear</mark>"),
+    "sw13 the row's words name each variable, searched or not: " + JSON.stringify([plain, hit, dear]));
 
   check(asserted === EXPECTED - 1, "sw9 every leg ran: " + (asserted + 1) + " of " + EXPECTED);
 }

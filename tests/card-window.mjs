@@ -15,9 +15,8 @@
  *   ckw1   a row's pick opens the card's window in the host, not the cover: Edit card and the card's title in its head, the
  *          editor (#cardEditor) inside it, one window alone at 1280; the table is painted without the editor's column (no
  *          .cols, no #cardEditor in the work area) and S.sel is the card in the window
- *   ckw2   the window's body runs in the desk editor's order: the Content fold holding the language tabs, Title, Reply and
- *          Note, then the folds Next cards, Keywords, Category, Intents and Advanced, each head saying what it holds; the foot Delete, Duplicate, Retire,
- *          the save line and Done
+ *   ckw2   the panel runs Content, Category, Scenarios, Next replies, Keywords, Layout and History, Content holding the language
+ *          tabs, Title, Reply and Note, each row saying what it holds; the foot Duplicate, Retire, the save line, Cancel and Save
  *   ckw3   two languages, two tabs and no Both; the tab picks the language the fields are drawn in, the toolbar's language
  *          left as it was
  *   ckw4   one language, no strip, the one language's fields; three (the third an invented code), three tabs and no Both
@@ -36,7 +35,7 @@
  *   ckw11  Cancel closes the window, S.sel is cleared and the table's row loses its mark (moved: was Done)
  *   ckw12  a tab switch hides the window and the tab coming back shows it, a new card's staged typing in place
  *   ckw13  Prev and Next step to the card before and after in the table's order
- *   ckw14  a Jump to a finding on a card's category opens the window with the Category fold open
+ *   ckw14  a Jump to a finding on a card's category opens the window at the Category section
  *   ckw15  a deleted card's window closes with it
  *   ckw15b a card that leaves the draft with S.sel still naming it (deleted behind the page) closes its window too
  *   ckw20  a key in the card window's title is held for the card the window shows, and its Save writes that card, though the Paths
@@ -57,7 +56,7 @@
  *   ckw26  two card windows each write to their own card: a key in each window's title, then its Save, saves that window's card; a key in the
  *          second, a full paint inside the save's pause leaving S.sel at the first's card, still saves the second's; Retire
  *          pressed in the second window retires its card, not the first's
- *   ckw27  two card windows stand side by side at 1280 and 1440 (the desk's row: 68 and 652, 148 and 732, one top) and stack at
+ *   ckw27  two card windows stand side by side at 1920 (188 and 972, one top) and stack at 1440 and
  *          900, the one in hand in front a head lower, the other's head above it a step smaller
  *   ckw28  minimise and the button per window: each window minimises alone, the button counts 1 then 2, the showcase holds both
  *          and a digit brings one back; "Changes to publish: N" counts each minimised window whose card the changed-since read names;
@@ -85,7 +84,7 @@
  *          opened it), not to whatever opened the first window of all
  *   ckw16  S.cover and the host were never modal at once, at every step of this leg, a language cover opened over the card's
  *          window among them
- *   ckw19  an Escape with the card's intent picker open is the picker's, the window staying; the next Escape is the window's
+ *   ckw19  an Escape with the variables menu open is the menu's, the window staying; the next Escape is the window's
  *   ckw18  Enter in the new card's title presses the window's Create (moved here from tests/cover-enter.mjs ce17, where the New
  *          card cover was pressed from nothing)
  *   ckw50  two card windows and the live note: the wave, the tip and the fold are the card's own window's, the paint too whichever card is in hand (a,
@@ -104,6 +103,10 @@
  *          window of its own at most; ckw71 a new card's first key ends its own bubble only; ckw72 a quiet line is its catalog's
  *   ckw73  an answer from the walk's bubble and a save in flight leave the walk's window the walk's, a picked card's window is the person's;
  *          ckw74 the stack's limit holds when the walk raises a window; ckw75 the keyboard goes where the walk goes
+ *   ckw80  Save pressed in another section opens the section and language of what is missing; ckw81 the rows marked unsaved;
+ *          ckw82 section, language and caret survive minimising and a next start; ckw83 held blocks and another writer's both stay,
+ *          ckw84 a new reply takes every language,
+ *          ckw85 typing for a deleted entry opens as a new one, only in its own catalog, the caret kept from the first section
  *   ckw17  every leg ran
  *
  * WHAT IT CANNOT SEE, said rather than implied: how the window looks, its real height, the caret, the dim's blur. Those are the
@@ -128,7 +131,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SELF = fileURLToPath(import.meta.url);
 const SCRATCH = path.join(ROOT, "scratch", "card-window");
-const EXPECTED = 80 + 3 + 2 + 17 + 2 + 18 + 12 + 17 + 5 + 7 + 5 + 4 + 11 + 12 + 5 + 5 + 5 + 7 + 4 + 1 + 1 + 1 + 2 + 4 + 1; /* and ckw31d */
+const EXPECTED = 3 + 80 + 3 + 2 + 17 + 2 + 18 + 12 + 17 + 5 + 7 + 5 + 4 + 11 + 12 + 5 + 5 + 5 + 7 + 4 + 1 + 1 + 1 + 2 + 4 + 1 + 9; /* and ckw31d, ckw80 to 85d */
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const source = process.env.CARD_WINDOW_APP ? fs.readFileSync(path.resolve(process.env.CARD_WINDOW_APP), "utf8") : undefined;
 
@@ -247,26 +250,24 @@ async function main(argv) {
   const main1 = node("#main").innerHTML, html1 = card();
   check(P.S.cover === null && !!win() && W().id === A.c1 && P.S.sel === A.c1 && /<h2 class="edw-t" id="edwT-card">Edit reply<\/h2>/.test(html1)
         && /Berths/.test((/<span class="edw-name[^"]*"[^>]*>([\s\S]*?)<\/span>/.exec(html1) || [])[1] || "") && /id="cardEditor"/.test(html1)
-        && lay().mode === "alone" && atLay() === "card 360 190" && modal(),
+        && lay().mode === "alone" && atLay() === "card 260 190" && modal(),
     "ckw1 a row's pick opens the card's window in the host, Edit card and its title in the head, the editor inside, alone at 1280: "
     + J({ cover: P.S.cover, sel: P.S.sel, mode: lay().mode, at: atLay() }));
   check(!/class="cols"/.test(main1) && !/id="cardEditor"/.test(main1) && /<div class="pad rc">/.test(main1),
     "ckw1b the table is painted without the editor's column: no .cols and no #cardEditor in the work area: "
     + J({ cols: /class="cols"/.test(main1), editor: /id="cardEditor"/.test(main1) }));
 
-  /* ---- ckw2: the order of the body ------------------------------------------------------------------------------------ */
-  const order = at(html1, ['data-fold="content"', 'data-act="ce-tab"', 'data-f="title"', 'data-f="body"', 'data-f="note"', 'data-fold="next"',
-    'data-fold="keywords"', 'data-fold="category"', 'data-fold="intents"', 'data-fold="adv"']);
+  /* ---- ckw2: the order of the sections and of Content ---------------------------------------------------------------- */
+  const order = at(html1, ['data-sec="content"', 'data-sec="cat"', 'data-sec="scn"', 'data-sec="next"', 'data-sec="keys"', 'data-sec="layout"', 'data-sec="hist"',
+    'data-page="content"', 'data-act="ce-tab"', 'data-f="title"', 'data-f="body"', 'data-f="note"', 'data-page="cat"']);
   /* the foot, then the showcase's X, which the window draws last */
-  const foot = (/<div class="foot">([\s\S]*)<\/div><button type="button" class="edw-showx"[^>]*>[\s\S]*<\/button>\s*$/.exec(html1) || [])[1] || "";
-  const footOrder = at(foot, ['data-act="card-dup"', 'data-act="card-retire"', 'class="tw-saved"', 'data-act="ce-cancel"', 'data-act="ce-save"']);
-  const heads = {
-    category: (/data-fold-v="category">([^<]*)</.exec(html1) || [])[1], keywords: /data-fold-v="keywords">/.test(html1),
-    adv: (/data-fold-v="adv">([^<]*)</.exec(html1) || [])[1], next: (/data-fold-v="next">([^<]*)</.exec(html1) || [])[1],
-    content: (/data-fold-v="content">([^<]*)</.exec(html1) || [])[1] };
-  check(rising(order) && heads.category === "Moorings" && heads.adv === "nothing set" && heads.next === "none" && heads.keywords && heads.content === "EN + PL",
-    "ckw2 the body runs Content (tabs, Title, Reply, Note), then Next cards, Keywords, Category, Intents and Advanced, each head saying"
-    + " what it holds: " + J({ order, heads }));
+  const foot = (/<div class="foot edp-foot">([\s\S]*)<\/div><button type="button" class="edw-showx"[^>]*>[\s\S]*<\/button>\s*$/.exec(html1) || [])[1] || "";
+  const footOrder = at(foot, ['data-act="card-dup"', 'data-act="card-retire"', 'class="edp-status tw-saved"', 'data-act="ce-cancel"', 'data-act="ce-save"']);
+  const rows2 = get("ceSaysOf")(W()), heads = {};
+  ["content", "cat", "scn", "next", "layout"].forEach((k) => { heads[k] = String((rows2[k] || {}).text).replace(/\u00a0/g, " "); });
+  check(rising(order) && heads.cat === "Moorings" && heads.next === "none yet" && heads.layout === "one text" && heads.content === "English, Polski",
+    "ckw2 the panel runs Content, Category, Scenarios, Next replies, Keywords, Layout and History, Content holding its tabs, Title, Reply and"
+    + " Note, each row saying what it holds: " + J({ order, heads }));
   check(rising(footOrder),
     "ckw2b the foot runs Duplicate, Retire, the save line, Cancel and Save (moved: was Done): " + J(footOrder));
 
@@ -292,7 +293,7 @@ async function main(argv) {
     first: node("#edw-card").hidden === false };
   await press("pick", { "data-id": A.c2 });
   const back5 = E().st.wins.find((r) => r.key === "card-2") || {};
-  check(J(after5.wins) === J(["card:" + A.c1, "card-2:" + A.c2]) && after5.sel === A.c2 && after5.head && after5.first && after5.mode === "row"
+  check(J(after5.wins) === J(["card:" + A.c1, "card-2:" + A.c2]) && after5.sel === A.c2 && after5.head && after5.first && after5.mode === "stack"
         && min5.min && min5.hidden && min5.alone === "alone" && min5.first && !back5.min && E().st.active === back5 && node("#edw-card-2").hidden === false,
     "ckw5 another pick opens that card's own window beside the first, which keeps its card, S.sel following; minimised, a pick of its card"
     + " brings it back: " + J({ after5, min5 }));
@@ -323,14 +324,14 @@ async function main(argv) {
   check(i13 >= 0 && next13 === visible[i13 + 1] && P.S.sel === A.c1 && W().id === A.c1 && /data-act="ed-step" data-k="card" data-d="-1"/.test(card()),
     "ckw13 Prev and Next step to the card before and after in the table's order: " + J({ from: A.c1, next: next13, back: P.S.sel }));
 
-  /* ---- ckw19: an Escape a picker keeps ----------------------------------------------------------------------------------- */
-  P.S.intentPick = { dir: A.dir, id: A.c1, q: "", at: 0, open: true };
+  /* ---- ckw19: an Escape a menu keeps -------------------------------------------------------------------------------------- */
+  P.S.vrIns = { id: A.c1, l: "en", q: "" };
   const esc19 = key("Escape");
   const kept19 = { win: !!win(), taken: esc19.stopped };
-  P.S.intentPick = null;
+  P.S.vrIns = null;
   key("Escape"); await sleep(10);
-  check(kept19.win && !kept19.taken && !win() && P.S.sel === null,
-    "ckw19 an Escape with the card's intent picker open is the picker's and the window stays; the next Escape closes it: " + J(kept19));
+  check(kept19.win && !win() && P.S.sel === null,
+    "ckw19 an Escape with the variables menu open is the menu's and the window stays; the next Escape closes it: " + J(kept19));
   await press("pick", { "data-id": A.c1 });
 
   /* ---- ckw11: Cancel --------------------------------------------------------------------------------------------------- */
@@ -387,11 +388,14 @@ async function main(argv) {
     "ckw8 Create writes the card from the window and the window becomes that card's own, in hand: "
     + J({ made: made && { id: made.id, shelf: made.shelf }, win: win() && W().id }));
   await press("ce-cancel");
+  P.S.undo = null;
   await press("card-new");
   typeIn("#newCard", {}, "Crane");
   await press("ce-cancel");
-  check(!win() && !(P.S.undo && P.S.undo.eds) && draftCards(A) === n6 + 1,
-    "ckw7b Cancel on a new card closes it and keeps nothing: " + J({ win: !!win(), undo: !!(P.S.undo && P.S.undo.eds) }));
+  const undo7 = (P.S.undo && P.S.undo.eds) || [];
+  check(!win() && undo7.length === 1 && (undo7[0].w.staged || {}).newCard === "Crane" && draftCards(A) === n6 + 1,
+    "ckw7b Cancel on a new card with a typed title closes it, writes nothing and offers Undo: " + J({ win: !!win(), undo: undo7.length }));
+  P.S.undo = null;
 
   /* ---- ckw18: Enter in the new card's title presses Create -------------------------------------------------------- */
   await press("card-new");
@@ -410,10 +414,10 @@ async function main(argv) {
 
   /* ---- ckw14: a Jump opens the fold ------------------------------------------------------------------------------------ */
   await press("jump", { "data-sec": "cards", "data-id": A.c3, "data-fld": "shelf" });
+  if (win()) get("edDraw")("card", true);
   const html14 = card();
-  check(!!win() && W().id === A.c3 && !!W().folds && W().folds.category === true
-        && /data-fold="category"[^>]*>[\s\S]*?aria-expanded="true"/.test(html14),
-    "ckw14 a Jump to a finding on a card's category opens its window with the Category fold open: " + J({ win: win() && W().id, folds: win() && W().folds }));
+  check(!!win() && W().id === A.c3 && W().sec === "cat" && /data-page="cat">/.test(html14),
+    "ckw14 a Jump to a finding on a card's category opens its window at the Category section: " + J({ win: win() && W().id, sec: win() && W().sec }));
 
   /* ---- ckw15: a deleted card's window closes --------------------------------------------------------------------------- */
   await press("card-del"); await sleep(10);
@@ -522,7 +526,7 @@ async function main(argv) {
   const r22 = { id: w22("card").id, typed: (w22("card").staged || {}).newCard, other: w22("card-2").id, sel: P.S.sel, undo: !!(P.S.undo && P.S.undo.eds),
     said: P.S.err, mode: lay().mode, shows: E().st.wins.every((r) => !r.min), picked: /Berths/.test(node("#edw-card-2").innerHTML) };
   check(r22.id === null && r22.typed === "Crane hire" && r22.other === A.c1 && r22.sel === A.c1 && !r22.undo && r22.said === null
-        && r22.mode === "row" && r22.shows && r22.picked && E().st.active && E().st.active.key === "card-2",
+        && r22.mode === "stack" && r22.shows && r22.picked && E().st.active && E().st.active.key === "card-2",
     "ckw22 while a new card holds typing a row pick goes through: the card opens in its own window beside the new card, which keeps its"
     + " typing; nothing said, nothing to an Undo: " + J(r22));
   await press("ed-x", { "data-k": "card-2" });
@@ -585,16 +589,17 @@ async function main(argv) {
   const elLay = () => ["card", "card-2"].map((k) => { const n = node("#edw-" + k); return k + " " + (n.hidden ? "hidden" : n.style.left + " " + n.style.top); }).join(", ");
   const at27 = {}, el27 = {};
   let band27 = 0;
-  for (const Wd of [900, 1280, 1440]) { place(Wd); at27[Wd] = keyLay(); el27[Wd] = elLay(); if (Wd === 900) band27 = lay().band; }
+  for (const Wd of [900, 1440, 1920]) { place(Wd); at27[Wd] = keyLay(); el27[Wd] = elLay(); if (Wd === 900) band27 = lay().band; }
   /* The stack's tops from the band as the page read it: the one behind at band and the edge (8), the one in hand a head (34) lower. */
   const back27 = band27 + 8, front27 = back27 + 34;
   place(1280);
-  check(band27 > 0 && at27[1280] === "row: card 68 190, card-2 652 190" && at27[1440] === "row: card 148 190, card-2 732 190"
-        && at27[900] === "stack: card 170 " + back27 + " s0.97, card-2 170 " + front27
-        && el27[1280] === "card 68px 190px, card-2 652px 190px" && el27[1440] === "card 148px 190px, card-2 732px 190px"
-        && el27[900] === "card 170px " + back27 + "px, card-2 170px " + front27 + "px",
-    "ckw27 two card windows side by side at 1280 and 1440, stacked at 900 with the one in hand in front, each window where its key"
-    + " stands: " + J({ band27, at27, el27 }));
+  check(band27 > 0 && at27[1920] === "row: card 188 190, card-2 972 190"
+        && at27[1440] === "stack: card 340 " + back27 + " s0.97, card-2 340 " + front27
+        && at27[900] === "stack: card 70 " + back27 + " s0.97, card-2 70 " + front27
+        && el27[1920] === "card 188px 190px, card-2 972px 190px" && el27[1440] === "card 340px " + back27 + "px, card-2 340px " + front27 + "px"
+        && el27[900] === "card 70px " + back27 + "px, card-2 70px " + front27 + "px",
+    "ckw27 two card windows side by side at 1920, stacked at 1440 and 900 where two do not fit, with the one in hand in front, each window"
+    + " where its key stands: " + J({ band27, at27, el27 }));
 
   /* ---- ckw28: minimise, the button, the count and the unsaved mark per window --------------------------------------------- */
   const fabNode = node("#discEds");
@@ -1494,16 +1499,16 @@ async function main(argv) {
   if (w61) {
     const body61 = c61.body;
     w61.lang = "en";
-    w61.folds = Object.assign({}, w61.folds, { content: false });
+    w61.sec = "keys";
     c61.body = { en: "Bulk {PXY} {NEWX}.", pl: LV_PL };
     lcall("mgGo", LV.c1, "pl");
-    const kept61 = { lang: lwinOf(LV.c1).lang, fold: (lwinOf(LV.c1).folds || {}).content !== false };
+    const kept61 = { lang: lwinOf(LV.c1).lang, sec: lwinOf(LV.c1).sec };
     c61.body = { en: "Bulk {PXY}.", pl: LV_PL };
     w61.lang = "en";
     lcall("mgGo", LV.c1, "pl");
     const moved61 = lwinOf(LV.c1).lang;
-    check(kept61.lang === "en" && kept61.fold && moved61 === "pl",
-      "ckw61b a step of the walk to a commitment in the other language leaves the tab where it is while the window has findings in its own (Content, which holds the commitment's stamp, opened), and turns the tab where it has none: "
+    check(kept61.lang === "en" && kept61.sec === "content" && moved61 === "pl",
+      "ckw61b a step of the walk to a commitment in the other language leaves the tab where it is while the window has findings in its own (Content, which holds the commitment's stamp, shown), and turns the tab where it has none: "
       + J({ kept61, moved61 }));
     c61.body = body61;
   } else check(false, "ckw61b no window for the first card");
@@ -1767,12 +1772,199 @@ async function main(argv) {
     "ckw75 an F8 step to a finding puts the keyboard in that finding's box, in the window it went to: " + J({ sel: who(TP.S.sel), focused: tw[kk75].ta.focused - before75 }));
   await sleep(60);
 
+  /* ---- ckw80: the sections ------------------------------------------------------------------------------------------ */
+  const Sec = await project("Sections", [EN, PL]);
+  await S.saveCard(Sec.dir, Sec.c2, { replies: { shape: "alts", blocks: [{ label: { en: "Short" }, text: { en: "Low water at six." } }, { label: { en: "Long" }, text: { en: "Low water at six, high at noon." } }] } });
+  const secPage = async () => {
+    const pg = loadPage({ uiLang: "en", api, source }), Q = pg.page;
+    Q.S.host = P.S.host; Q.S.screen = "projects"; Q.S.tabs = [];
+    Q.__set("CV2", P.__get("CV2"));
+    Q.landOn(await opened(Sec)); Q.S.section = "cards";
+    ["card", "card-2"].forEach((k) => { pg.node("#edw-" + k).offsetHeight = 500; });
+    const act = async (a, attrs) => { await Q.ACTS[a]({ getAttribute: (k) => (k in (attrs || {}) ? String(attrs[k]) : null),
+      closest: (sel) => (sel === ".edw" ? { getAttribute: () => "card" } : null) }); await sleep(0); };
+    const type = (sel, attrs, v) => {
+      const f = pg.node(sel); f.value = v;
+      Object.keys(attrs).forEach((k) => { f.attrs[k] = attrs[k]; });
+      f.closest = (s2) => (s2 === "#edw-card" || s2 === ".edw" ? pg.node("#edw-card") : null);
+      for (const capture of [true, false]) pg.doc.heard.filter((x) => x.type === "input" && x.capture === capture).forEach((x) => x.fn({ target: f }));
+    };
+    const win = () => (Q.__get("edsHere")() || { win: {} }).win.card || {};
+    return { pg, Q, act, type, win };
+  };
+  const q = await secPage();
+  await q.act("pick", { "data-id": Sec.c1 });
+  q.type('[data-f="title"][data-l="en"]', { "data-f": "title", "data-l": "en" }, "");
+  q.win().sec = "keys"; q.win().lang = "pl";
+  await q.act("ce-save");
+  const r80 = { sec: q.win().sec, lang: q.win().lang, disk: ((readJson(Sec.file).cards.find((c) => c.id === Sec.c1) || {}).title || {}).en };
+  check(r80.sec === "content" && r80.lang === "en" && r80.disk === "Berths",
+    "ckw80 Save pressed in another section, with the title emptied, opens Content in the title's language and writes nothing: " + J(r80));
+
+  /* ---- ckw81: what a section's row is marked for, and what survives minimising -------------------------------------------- */
+  q.type('[data-f="title"][data-l="en"]', { "data-f": "title", "data-l": "en" }, "Berthing");
+  await q.act("ce-lock", { "data-v": "pl" });
+  const r81 = Object.keys(q.Q.__get("ceDirtySecs")(q.win())).sort();
+  check(J(r81) === J(["content", "layout"]),
+    "ckw81 the rows marked unsaved are those holding a change, here Content and Layout and language: " + J(r81));
+  q.win().sec = "layout"; q.win().lang = "pl";
+  const held = q.pg.node("#held81");
+  held.attrs["data-f"] = "title"; held.attrs["data-l"] = "pl"; held.selectionStart = 2; held.selectionEnd = 5;
+  held.closest = (sel) => (sel === ".edw" ? { getAttribute: () => "card" } : null);
+  q.pg.doc.focused = held;
+  q.pg.doc.heard.filter((x) => x.type === "selectionchange").forEach((x) => x.fn({ target: held }));
+  await q.act("ed-min", { "data-k": "card" });
+  const list82 = JSON.parse(JSON.stringify(q.Q.__get("editorsAsideNow")()));
+  const r82 = list82.map((x) => ({ sec: x.w.sec, lang: x.w.lang, caret: x.w.caret, title: x.w.hold.card.title.en, lock: x.w.hold.card.lockLang }));
+  const again = await secPage();
+  again.Q.__get("edGiveBack")(list82[0]);
+  const back = { sec: again.win().sec, lang: again.win().lang, caret: again.win().caret, open: /data-page="layout"(?![^>]*hidden)/.test(again.pg.node("#edw-card").innerHTML) };
+  const caret = { sel: '[data-f="title"][data-l="pl"]', start: 2, end: 5 };
+  check(J(r82) === J([{ sec: "layout", lang: "pl", caret, title: "Berthing", lock: "pl" }]) && back.sec === "layout" && back.lang === "pl"
+        && J(back.caret) === J(caret) && back.open,
+    "ckw82 minimised, the typing is held with its section, language and caret, and a next start opens the window there: " + J({ r82, back }));
+
+  /* ---- ckw83: held blocks and a change made in the file meanwhile -------------------------------------------------------- */
+  const b = await secPage();
+  await b.act("pick", { "data-id": Sec.c2 });
+  b.type('textarea[data-rp="0"][data-l="en"]', { "data-f": "rp", "data-rp": "0", "data-l": "en" }, "Low water at seven.");
+  await S.saveCard(Sec.dir, Sec.c2, { replies: { shape: "alts", blocks: [{ label: { en: "Short" }, text: { en: "Low water at six." } }, { label: { en: "Long" }, text: { en: "High water at noon." } }] } });
+  b.Q.landOn(await opened(Sec)); b.Q.__get("ceRebaseAll")();
+  const r83 = { held: ((b.win().hold || {}).patch || {}).replies };
+  await b.act("ce-save"); await b.Q.__get("flush")(); await sleep(0);
+  const d83 = String(((readJson(Sec.file).cards.find((c) => c.id === Sec.c2) || {}).body || {}).en);
+  check(/at seven/.test(d83) && /High water at noon/.test(d83) && !/high at noon/.test(d83),
+    "ckw83 an alternative changed here and another changed in the file meanwhile are both kept at Save: " + J({ d83, r83 }));
+
+  /* ---- ckw84: a new reply in two languages ------------------------------------------------------------------------- */
+  const n = await secPage();
+  await n.act("card-new");
+  const nType = (id, v) => { const f = n.pg.node("#" + id); f.id = id; f.value = v; n.pg.doc.heard.filter((x) => x.type === "input").forEach((x) => x.fn({ target: f })); };
+  nType("newCard", "Crane"); nType("newCardBody", "The crane lifts at noon.");
+  n.win().lang = "pl";
+  nType("newCard_pl", "Dźwig"); nType("newCardBody_pl", "Dźwig podnosi w południe.");
+  n.pg.doc.absent = new Set(["#newCardCatName"]);
+  n.pg.node("#newCardCat").value = Sec.shelf;
+  await n.act("do-card-new"); await sleep(10);
+  const two = readJson(Sec.file).cards.find((c) => (c.title || {}).en === "Crane") || {};
+  check(J(two.title) === J({ en: "Crane", pl: "Dźwig" }) && J(two.body) === J({ en: "The crane lifts at noon.", pl: "Dźwig podnosi w południe." }),
+    "ckw84 a new reply typed in both languages is created with both: " + J({ title: two.title, body: two.body }));
+
+  /* ---- ckw84b: the second write of a Create refused ----------------------------------------------------------------- */
+  const n2 = await secPage();
+  await n2.act("card-new");
+  const n2Type = (id, v) => { const f = n2.pg.node("#" + id); f.id = id; f.value = v; n2.pg.doc.heard.filter((x) => x.type === "input").forEach((x) => x.fn({ target: f })); };
+  n2Type("newCard", "Winch"); n2Type("newCardBody", "The winch is manual.");
+  n2.win().lang = "pl";
+  n2Type("newCard_pl", "Wyciągarka"); n2Type("newCardBody_pl", "Wyciągarka jest ręczna.");
+  n2.win().carry = { k: "winch hand" };
+  n2.pg.doc.absent = new Set(["#newCardCatName"]);
+  n2.pg.node("#newCardCat").value = Sec.shelf;
+  const saveCardReal = known.saveCard;
+  known.saveCard = async () => ({ error: "the disk is full" });
+  await n2.act("do-card-new"); await sleep(10);
+  known.saveCard = saveCardReal;
+  const w84b = n2.win(), held84 = ((w84b.hold || {}).card || {});
+  const r84b = { pl: (held84.title || {}).pl, plBody: (held84.body || {}).pl, k: held84.k };
+  await n2.act("ce-save"); await sleep(10);
+  const winch = readJson(Sec.file).cards.find((c) => (c.title || {}).en === "Winch") || {};
+  check(J(r84b) === J({ pl: "Wyciągarka", plBody: "Wyciągarka jest ręczna.", k: "winch hand" }) && (winch.title || {}).pl === "Wyciągarka" && winch.k === "winch hand",
+    "ckw84b a new reply whose second write is refused keeps the second language and the keywords in its window, and Save writes them: " + J([r84b, winch.title, winch.k]));
+
+  /* ---- ckw85: typing for an entry deleted meanwhile ------------------------------------------------------------------ */
+  const d = await secPage();
+  const goneId = (await S.addCard(Sec.dir, Sec.shelf, "Buoys", "Buoys are red.")).card.id;
+  await S.saveCard(Sec.dir, goneId, { note: { en: "Ask the harbour master." }, k: "buoy red" });
+  d.Q.landOn(await opened(Sec));
+  await d.act("pick", { "data-id": goneId });
+  d.type('[data-f="title"][data-l="en"]', { "data-f": "title", "data-l": "en" }, "Buoys, typed");
+  const held85 = JSON.parse(JSON.stringify(d.Q.__get("editorsAsideNow")()));
+  await S.deleteCard(Sec.dir, goneId);
+  const later = await secPage();
+  later.Q.__get("edGiveBack")(held85[0]);
+  const w85 = later.win(), html85 = later.pg.node("#edw-card").innerHTML;
+  const r85 = { id: w85.id, title: (w85.staged || {}).newCard, line: /This reply has been deleted\. Create adds it as a new one\./.test(html85),
+    create: /data-act="do-card-new"/.test(html85), drawn: /id="newCard"[^>]*value="Buoys, typed"/.test(html85) && />Buoys are red\.<\/textarea>/.test(html85) };
+  /* the stand-in's fields take no value from the markup: as the page's own would hold them */
+  later.pg.node("#newCard").value = "Buoys, typed"; later.pg.node("#newCardBody").value = "Buoys are red.";
+  later.pg.doc.absent = new Set(["#newCardCatName"]);
+  later.pg.node("#newCardCat").value = Sec.shelf;
+  await later.act("do-card-new"); await sleep(10);
+  const made85 = readJson(Sec.file).cards.find((c) => (c.title || {}).en === "Buoys, typed") || {};
+  r85.made = [(made85.body || {}).en, (made85.note || {}).en, made85.k];
+  check(!r85.id && r85.title === "Buoys, typed" && r85.line && r85.create && r85.drawn && J(r85.made) === J(["Buoys are red.", "Ask the harbour master.", "buoy red"]),
+    "ckw85 typing for a reply deleted meanwhile opens as a new entry saying so, and Create writes it with the parts that window does not draw: " + J(r85));
+  /* ckw85c: typing comes back only in the catalog it was written in */
+  const other = await secPage();
+  const took = other.Q.__get("edGiveBack")(Object.assign(JSON.parse(JSON.stringify(held85[0])), { cat: "another-catalog" }));
+  const r85c = { kept: held85[0].cat === readJson(Sec.file).id && !!held85[0].cat, took, open: !!other.win().kind };
+  check(r85c.kept && r85c.took === false && !r85c.open, "ckw85c typing kept in one catalog opens nothing in another and stays kept: " + J(r85c));
+  /* ckw85d: the caret goes to the same field of the new window from the first section, to no field from another */
+  const asNew = (sec, sel) => other.Q.__get("edAsNew")(Object.assign(JSON.parse(JSON.stringify(held85[0].w)), { sec, caret: { sel, start: 2, end: 4 } })).caret;
+  const r85d = [asNew("content", '[data-f="title"][data-l="en"]'), asNew(undefined, '[data-rp="0"][data-l="en"]'), asNew("cat", '[data-f="title"][data-l="en"]'),
+    asNew("content", '[data-f="note"][data-l="en"]')].map((c) => (c ? c.sel + " " + c.start + " " + c.end : null));
+  check(J(r85d) === J(["#newCard 2 4", "#newCardBody 2 4", null, null]), "ckw85d the caret moves to the new reply's same field only from the first section: " + J(r85d));
+  /* ckw85b: a scenario's window open when its scenario goes */
+  const sc85 = (await S.addTag(Sec.dir, "request", { en: "with a buoy" }, { en: "a buoy" })).tag.id;
+  const open85 = await secPage();
+  await open85.act("tw-open", { "data-id": sc85 });
+  open85.type("#tw-topic-en", { "data-tw": "topic", "data-l": "en" }, "a loose buoy");
+  const took85 = [], host85 = open85.pg.node("#edw-intent");
+  host85.contains = () => true;
+  host85.querySelector = (sel) => ({ focus: () => took85.push(sel), setSelectionRange: (a, b) => took85.push(a + "-" + b), closest: () => null });
+  Object.assign(open85.Q.__get("edsHere")().win.intent, { caret: { sel: "#tw-topic-en", start: 3, end: 5 }, sec: "names" });
+  open85.pg.doc.focused = open85.pg.node("#tw-topic-en");
+  open85.pg.doc.focused.selectionStart = 3; /* a text field, as the page's is */
+  await S.deleteTag(Sec.dir, sc85);
+  open85.Q.landOn(await opened(Sec)); await sleep(0);
+  const back85 = took85.slice(took85.indexOf("#tw-topic-en"));
+  const i85 = (open85.Q.__get("edsHere")() || { win: {} }).win.intent || {};
+  const r85b = { id: i85.id, topic: ((i85.staged || {}).topic || {}).en, line: /This scenario has been deleted\. Create adds it as a new one\./.test(host85.innerHTML), caret: back85 };
+  check(r85b.id === null && r85b.topic === "a loose buoy" && r85b.line && J(back85.slice(0, 2)) === J(["#tw-topic-en", "3-5"]),
+    "ckw85b a scenario's window open with typing when its scenario is deleted stays, as a new one, says so and keeps the caret: " + J(r85b));
+  /* ckw85f: and it goes on answering */
+  open85.type("#tw-topic-en", { "data-tw": "topic", "data-l": "en" }, "a loose buoy two");
+  await open85.act("tw-create"); await sleep(10);
+  const made85f = readJson(Sec.file).tags.some((t) => (t.topic || {}).en === "a loose buoy two");
+  check(made85f && !((open85.Q.__get("edsHere")() || { win: {} }).win.intent),
+    "ckw85f a word typed into a scenario's window that became new is kept, and Create makes the scenario and ends the window: " + J([made85f]));
+  /* ckw85e: two replies with typing deleted at once */
+  const t2 = await secPage();
+  const two85 = [];
+  for (const title of ["Fender", "Cleat"]) two85.push((await S.addCard(Sec.dir, Sec.shelf, title, title + " words.")).card.id);
+  t2.Q.landOn(await opened(Sec));
+  await t2.act("pick", { "data-id": two85[0] });
+  t2.type('[data-f="title"][data-l="en"]', { "data-f": "title", "data-l": "en" }, "Fender, typed");
+  await t2.act("pick", { "data-id": two85[1] });
+  const second = t2.pg.node("#typed85e");
+  second.attrs["data-f"] = "title"; second.attrs["data-l"] = "en"; second.value = "Cleat, typed";
+  second.closest = (sel) => (sel === "#edw-card-2" || sel === ".edw" ? t2.pg.node("#edw-card-2") : null);
+  for (const capture of [true, false]) t2.pg.doc.heard.filter((x) => x.type === "input" && x.capture === capture).forEach((x) => x.fn({ target: second }));
+  for (const id of two85) await S.deleteCard(Sec.dir, id);
+  t2.Q.landOn(await opened(Sec)); await sleep(0);
+  const wins85 = () => (t2.Q.__get("edsHere")() || { win: {} }).win;
+  const titles = () => Object.keys(wins85()).map((k) => (wins85()[k].staged || {}).newCard).filter(Boolean).sort();
+  const both85 = titles(), kept85 = JSON.parse(JSON.stringify(t2.Q.__get("editorsAsideNow")()));
+  const after = await secPage();
+  kept85.forEach((x) => after.Q.__get("edGiveBack")(x));
+  const restored = Object.values((after.Q.__get("edsHere")() || { win: {} }).win).map((w) => (w.staged || {}).newCard).filter(Boolean).sort();
+  const eds85 = t2.Q.__get("edsHere")();
+  t2.Q.__get("EDS").bringForward(eds85.st, "card"); t2.Q.__get("edBind")();
+  t2.pg.node("#newCard").value = "Fender, typed"; t2.pg.node("#newCardBody").value = "Fender words.";
+  t2.pg.doc.absent = new Set(["#newCardCatName"]);
+  t2.pg.node("#newCardCat").value = Sec.shelf;
+  await t2.act("do-card-new"); await sleep(10);
+  const left = titles(), made85e = readJson(Sec.file).cards.filter((c) => /, typed$/.test((c.title || {}).en || "")).map((c) => c.title.en);
+  check(J(both85) === J(["Cleat, typed", "Fender, typed"]) && J(restored) === J(both85) && made85e.indexOf("Fender, typed") >= 0 && J(left) === J(["Cleat, typed"]),
+    "ckw85e two replies with typing deleted at once each become a new one, kept over a restart, and creating the first leaves the second's text: "
+    + J({ both: both85, restored, made: made85e, left }));
+
   /* ---- plants -------------------------------------------------------------------------------------------------------- */
   copyPlants({
     root: ROOT, self: SELF, label: "card-window", onlyVar: "CARD_WINDOW_ONLY", check, skip,
     plants: [
       { mark: "ckw-pick", leg: "ckw1", rel: "ui/app.js", line: "    void 0;" },
-      { mark: "ckw-order", leg: "ckw2", rel: "ui/app.js", line: "    const order = [\"content\", \"category\", \"intents\", \"next\", \"keywords\", \"adv\"];" },
+      { mark: "ckw-order", leg: "ckw2", rel: "ui/app.js", line: "  const CE_ORDER = [\"content\", \"scn\", \"cat\", \"next\", \"keys\", \"layout\", \"hist\"];" },
       { mark: "ckw-tab", leg: "ckw3", rel: "ui/app.js", line: "    void 0;" },
       { mark: "ckw-one", leg: "ckw5", rel: "ui/app.js", line: "    if (false) {" },
       { mark: "ckw-stage", leg: "ckw6", rel: "ui/app.js", line: "    void 0;" },

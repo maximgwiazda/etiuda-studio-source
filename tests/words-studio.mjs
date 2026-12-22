@@ -12,6 +12,8 @@
  *        English and in Polish, and its two presses are Cancel then Confirm, in that order in every bubble, the Confirm on its act
  *   wd6b the bubbles are counted against the page's sources: every Confirm press there is one of theirs, save the named forms
  *
+ *   wd7  Polish says wydanie only of a release of the program: a revision of a catalog is a wersja
+ *
  * Node only, no window. Exit 0 when every check holds, 1 when any fails.
  */
 import fs from "node:fs";
@@ -19,7 +21,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadPage } from "./page-stand-in.mjs";
 
-const EXPECTED = 8;
+const EXPECTED = 9;
 
 let asserted = 0, failed = 0;
 function check(cond, line) {
@@ -173,6 +175,13 @@ function check(cond, line) {
   const listed = [...new Set(BUBBLES.map((b) => b[2]))].sort().join(" ");
   check(BUBBLES.length === 14 && asked === listed,
     "wd6b the page's sources hold a Confirm for exactly the entries' acts, " + BUBBLES.length + " bubbles: " + JSON.stringify({ asked, listed }));
+}
+
+/* Every Polish string of the table, comments aside: "wydanie" in any case but the one sentence about the program. */
+{
+  const table = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "ui", "lang.js"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  const said = (table.match(/"(?:[^"\\\n]|\\.)*"/g) || []).filter((x) => /wydani|wydań/i.test(x) && x !== '"Otwiera stronę tego wydania"');
+  check(said.length === 0, "wd7 no Polish sentence calls a revision a wydanie: " + (said.length ? said.join(" ") : "none"));
 }
 
 process.stdout.write("\nwords-studio  " + asserted + " assertion(s), " + failed + " failure(s)\n");

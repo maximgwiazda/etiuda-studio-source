@@ -229,6 +229,10 @@ contextBridge.exposeInMainWorld("STUDIO", {
   saveFacts: (dir, text) => ipcRenderer.invoke("studio:facts", dir, text),
   saveVariables: (dir, variables) => ipcRenderer.invoke("studio:variables", dir, variables),
   renameVariable: (dir, from, to) => ipcRenderer.invoke("studio:variable-rename", dir, from, to),
+  linkTag: (dir, id, what) => ipcRenderer.invoke("studio:tag-link", dir, id, what),
+  putVariable: (dir, o) => ipcRenderer.invoke("studio:variable-put", dir, o),
+  deleteVariable: (dir, name) => ipcRenderer.invoke("studio:variable-delete", dir, name),
+  mendVariableName: (dir, lost, to) => ipcRenderer.invoke("studio:variable-mend", dir, lost, to),
 
   upgradePick: (title, kind) => ipcRenderer.invoke("studio:v1-pick", title, kind),
   bringPick: (title, all) => ipcRenderer.invoke("studio:bring-pick", title, all),
@@ -237,7 +241,7 @@ contextBridge.exposeInMainWorld("STUDIO", {
   moveCopy: (move) => ipcRenderer.invoke("studio:move-copy", move),
   moveDismiss: (move) => ipcRenderer.invoke("studio:move-dismiss", move),
 
-  addCard: (dir, shelf, title, body, shape) => ipcRenderer.invoke("studio:card-add", dir, shelf, title, body, shape),
+  addCard: (dir, shelf, title, body, shape, more) => ipcRenderer.invoke("studio:card-add", dir, shelf, title, body, shape, more),
   duplicateCard: (dir, id) => ipcRenderer.invoke("studio:card-duplicate", dir, id),
   deleteCard: (dir, id) => ipcRenderer.invoke("studio:card-delete", dir, id),
   retireCard: (dir, id) => ipcRenderer.invoke("studio:card-retire", dir, id),

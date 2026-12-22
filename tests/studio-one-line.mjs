@@ -557,8 +557,7 @@ function fieldFails(r, theme, dpr, fails) {
    pane after a pane, given a selector that matches nothing. */
 const GAP_SHAPES = '<div class="pane" style="height:24px"></div><div class="pane" style="height:24px;margin-top:14px"></div>'
   + '<div class="pane team-receives" style="height:24px"></div><div class="cols team-cols"><div class="pane" style="height:24px"></div><div class="pane" style="height:24px"></div></div>'
-  + '<div class="pane fg-top" style="height:24px"></div><div class="fg-grid"><div class="pane" style="height:24px"></div></div>'
-  + '<div class="vr-work"><div class="pane vr-list" style="height:24px"></div><div class="pane vr-open" style="height:24px"></div></div>';
+  + '<div class="pane fg-top" style="height:24px"></div><div class="fg-grid"><div class="pane" style="height:24px"></div></div>';
 async function gapReads(browser, url) {
   const page = await openCatalogPage(browser, url, "dark", 1);
   try {
@@ -566,10 +565,9 @@ async function gapReads(browser, url) {
       const g = document.createElement("div"); g.className = "sx-group"; g.style.cssText = "position:fixed;left:0;top:0;width:10px;height:10px"; document.body.appendChild(g);
       const want = parseFloat(getComputedStyle(g).marginBottom); g.remove();
       const h = document.createElement("div"); h.className = "pad"; h.style.cssText = "position:fixed;left:20px;top:60px;width:520px;z-index:99"; h.innerHTML = html; document.body.appendChild(h);
-      const panes = [...h.querySelectorAll(".pane:not(.vr-list):not(.vr-open)")].map((e) => { const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, cls: e.className }; });
+      const panes = [...h.querySelectorAll(".pane")].map((e) => { const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, cls: e.className }; });
       const gaps = []; for (let i = 1; i < panes.length; i++) { const a = panes[i - 1], b = panes[i]; if (Math.abs(a.left - b.left) < 4) gaps.push({ gap: Math.round((b.top - a.bottom) * 10) / 10, a: a.cls, b: b.cls }); }
-      const side = [...h.querySelectorAll(".vr-work>.pane")].map((e) => Math.round(e.getBoundingClientRect().top * 10) / 10);
-      return { want, gaps, side };
+      return { want, gaps };
     }, GAP_SHAPES);
   } finally {
     await page.close();
@@ -579,7 +577,6 @@ function gapFails(r, dpr, fails) {
   if (!(r.want > 0)) { fails.push(`stacked groups (${dpr}x): the Settings group's space was not read`); return; }
   if (r.gaps.length < 6) fails.push(`stacked groups (${dpr}x): too few neighbours read (${r.gaps.length})`);
   for (const x of r.gaps) if (x.gap !== r.want) fails.push(`stacked groups (${dpr}x): ${x.gap}px between ${x.a} and ${x.b}, a Settings group keeps ${r.want}px`);
-  if (r.side.length !== 2 || r.side[0] !== r.side[1]) fails.push(`stacked groups (${dpr}x): panes side by side no longer share a top (${r.side.join(", ")})`);
 }
 
 async function runSuiteOnPage(browser, url, dpr) {
@@ -653,8 +650,8 @@ async function runSuiteOnPage(browser, url, dpr) {
 
     // 4. .vr-menu (+ scroll check)
     await page.click('a[data-act="section"][data-v="variables"]');
-    await page.waitForSelector('[data-act="vr-open"][data-v="TIER"]');
-    await page.click('[data-act="vr-open"][data-v="TIER"]');
+    await page.waitForSelector('#main .reg [data-act="vn-open"][data-id="TIER"]');
+    await page.click('#main .reg [data-act="vn-open"][data-id="TIER"]');
     await page.waitForSelector('[data-act="vr-fact-menu"]');
     await page.click('[data-act="vr-fact-menu"]');
     await page.waitForSelector(".vr-menu");
@@ -668,7 +665,7 @@ async function runSuiteOnPage(browser, url, dpr) {
       return el.scrollTop;
     });
     if (!(vrScrolled > 0)) fails.push(`.vr-menu (${dpr}x) failed to scroll`);
-    await page.click("h1");
+    await page.click(".vr-top");
 
     // 5. .pm-panel (+ Paths dotted backdrop contrast + scroll check at compact height)
     await page.click('a[data-act="section"][data-v="paths"]');
@@ -738,13 +735,13 @@ async function runSuiteOnPage(browser, url, dpr) {
       await lpage.waitForSelector("#scrim[hidden]");
 
       await lpage.click('a[data-act="section"][data-v="variables"]');
-      await lpage.waitForSelector('[data-act="vr-open"][data-v="TIER"]');
-      await lpage.click('[data-act="vr-open"][data-v="TIER"]');
+      await lpage.waitForSelector('#main .reg [data-act="vn-open"][data-id="TIER"]');
+      await lpage.click('#main .reg [data-act="vn-open"][data-id="TIER"]');
       await lpage.waitForSelector('[data-act="vr-fact-menu"]');
       await lpage.click('[data-act="vr-fact-menu"]');
       await lpage.waitForSelector(".vr-menu");
       await checkLight("vrmenu", ".vr-menu");
-      await lpage.click("h1");
+      await lpage.click(".vr-top");
 
       await lpage.click('a[data-act="section"][data-v="paths"]');
       await lpage.waitForSelector('tr[data-act="paths-show"][data-id="c1"]');

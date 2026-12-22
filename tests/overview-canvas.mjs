@@ -410,7 +410,7 @@ async function main() {
         await page.evaluate((v) => { window.__follow = v; return window.__followChanged && window.__followChanged(); }, views[k]);
         await sleep(400);
         const r = await zoneRead(page), w = want[k];
-        const tail = /you are a member/.test(r.state);
+        const tail = /you are a team member/.test(r.state);
         seen[k] = { ok: r.zone && r.amber === w.amber && tail === w.tail && r.state.indexOf(w.words) === 0 && r.cards === w.cards && r.none === w.none && r.standing === w.standing, state: r.state, cards: r.cards, standing: r.standing, amber: r.amber };
       }
       await page.close();

@@ -34,6 +34,10 @@ const WIRES = [
   ["deleteCards", "studio:cards-delete", "deleteCards"],
   ["undoBulk", "studio:cards-undo", "undoBulk"],
   ["deleteTags", "studio:tags-delete", "deleteTags"],
+  ["linkTag", "studio:tag-link", "linkTag"],
+  ["putVariable", "studio:variable-put", "putVariable"],
+  ["deleteVariable", "studio:variable-delete", "deleteVariable"],
+  ["mendVariableName", "studio:variable-mend", "mendVariableName"],
   ["exportCards", "studio:csv-export", "exportCards"],
 ];
 

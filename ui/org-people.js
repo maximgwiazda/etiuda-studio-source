@@ -394,15 +394,14 @@
         : T("{N} of {M} in use, {F} more than bought", { N: nf(used), M: nf(of), F: nf(-free) })) + "</span>"
         + (rel ? link("released", T("{N} released", { N: nf(rel) })) : "") + (lap ? link("lapsed", T("{N} lapsed", { N: nf(lap) })) : "") + "</span></div>";
     }
-    const firstName = (name) => String(name || "").trim().split(/\s+/)[0] || "";
     /** What waits for the team leader's Studio to do about its people, and Withdraw them for those that still can be. Nothing asked for ends by waiting:
      *  `lapsed` on an order is the service's 14-day mark, past which the team also needs a decision; `at` is the day it was asked for. */
     function waitFact(t, v) {
       const o = t.orders, lead = t.lead ? M.by.get(t.lead) : null;
       if (!o || !(o.n > 0) || !lead) return "";
       const mine = v.base.some((r) => M.canWithdraw(r, t.team));
-      const words = o.lapsed && !t.waiting ? T("Still waiting since {DATE}. {LEADER}'s Studio makes the changes when it next opens.", { DATE: sinceDay(o.at), LEADER: firstName(lead.name) }) : o.n === 1 ? T("1 change to its people waits for {LEADER}'s Studio. Asked {DATE}.", { LEADER: firstName(lead.name), DATE: sinceDay(o.at) })
-        : T("{N} changes to its people wait for {LEADER}'s Studio. Asked {DATE}.", { N: nf(o.n), LEADER: firstName(lead.name), DATE: sinceDay(o.at) });
+      const words = o.lapsed && !t.waiting ? T("Still waiting since {DATE}. {LEADER}'s Studio makes the changes when it next opens.", { DATE: sinceDay(o.at), LEADER: lead.name }) : o.n === 1 ? T("1 change to its people waits for {LEADER}'s Studio. Asked {DATE}.", { LEADER: lead.name, DATE: sinceDay(o.at) })
+        : T("{N} changes to its people wait for {LEADER}'s Studio. Asked {DATE}.", { N: nf(o.n), LEADER: lead.name, DATE: sinceDay(o.at) });
       return "<p class=\"op-wait\" data-op-wait><span>" + esc(words) + "</span>" + (mine ? "<button type=\"button\" class=\"op-link strong\" data-op=\"team-withdraw-all\">" + esc(T("Withdraw them")) + "</button>" : "") + "</p>";
     }
     function teamFact(t) {

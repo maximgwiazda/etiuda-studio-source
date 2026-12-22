@@ -17,24 +17,23 @@
  *         box as a whole, its tooltip the finding's pill and sentence, and under the other language's tab; Content shut, its head
  *         counts it
  *   mk3   a number another card no longer uses (Still uses): the wave under that number; its bubble says the finding and offers
- *         Dismiss before the box is touched, as the margin's does, and in hand; Content shut, its head counts it
+ *         Dismiss before the box is touched, as the margin's does, and in hand; away from Content, its row counts it
  *   mk4   a Title finding in the other language: that tab waved and this Title not; on that tab, the Title label waved and the Reply's
- *         not; Content shut, its head counts it
+ *         not; away from Content, its row counts it
  *   mk5   an empty reply of a card of alternatives: that reply's box described by the finding, the first not; the Reply label waved
- *   mk6   a Category finding stands on the Category head in place of its summary, shut and open
- *   mk7   an Intents finding stands on the Intents head in place of its summary, shut and open
- *   mk8   a card with nothing after it carries no terminus: the Next cards head says its summary, shut and open, and the fold no line
- *   mk9   a finding that names no field stands on the window's head beside the card's name, and Content shut does not count it
+ *   mk6   a Category finding stands in the Category section, its row counting it
+ *   mk7   a scenario finding stands in the Scenarios section, its row counting it
+ *   mk8   a card with nothing after it carries no terminus: the Next replies row says none yet
+ *   mk9   a finding that names no field stands on the window's head beside the card's name, and Content's row does not count it
  *   mk10  a likely commitment keeps the margin's wave and its bubble with Mark as a commitment; on the other language's tab, its own
- *         language's tab is waved; Content shut counts it
+ *         language's tab is waved; Content's row counts it
  *   mk11  a card with no finding carries no mark anywhere, while other cards hold findings
- *   mk12  a finding's Jump lands on the marks: a Category finding opens that fold and focuses the category, a body finding opens
- *         a shut Content on the finding's language and focuses that box
+ *   mk12  a finding's Jump lands on the marks: a Category finding opens that section and focuses the category, a body finding
+ *         opens Content on the finding's language and focuses that box
  *   mk13  on a card of alternatives, Review's Mend lands on the reply its finding names: an unknown variable in the third
- *         reply on the third, and an empty second reply, Content shut, opens Content on the second
+ *         reply on the third, and an empty second reply, from another section, opens Content on the second
  *   mk14  one findings bubble a window, shown untouched: on the first box holding findings, and on the box in hand where it holds them
  *   mk15  a language with a model's draft waiting keeps the Title label's wave
- *   mk16  a language tab turned with the preview open puts the preview away
  *   mk17  a box's findings have a severity pill beside its label, in the worst one's colour, every finding in its tooltip, and it stays
  *         while a quiet line speaks and no findings bubble stands; a clean card has none
  *   mk18  with the reply in hand, a quiet line on it keeps its slot over the box's findings bubble
@@ -45,8 +44,8 @@
  *   mk22  Dismiss in the opened bubble dismisses the number still used, and the window's marks follow in place
  *   mkz   every leg ran
  *
- * WHAT IT CANNOT SEE: how the marks look, and a paint in place on a live page (the stand-in answers any selector with one element):
- * tests/card-window-float.mjs holds a box taken in hand and a save that mends a finding on a real page; the look is the window legs'.
+ * WHAT IT CANNOT SEE: how the marks look, a paint in place on a live page (the stand-in answers any selector with one element), and a
+ * save that mends a finding on a real page. Those are the window legs'.
  *
  * PROVED BY MAKING IT FAIL, in a scratch copy of the tree (tests/plant-copy.mjs), one plant per deciding line, each named with the leg
  * it reddens at the foot of this file. ETIUDA_PLANTS=off skips them and counts each. CARD_WINDOW_MARKS_APP=<a copy of ui/app.js> reads
@@ -67,7 +66,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SELF = fileURLToPath(import.meta.url);
 const SCRATCH = path.join(ROOT, "scratch", "card-window-marks");
-const EXPECTED = 47;
+const EXPECTED = 47 - 3;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const source = process.env.CARD_WINDOW_MARKS_APP ? fs.readFileSync(path.resolve(process.env.CARD_WINDOW_MARKS_APP), "utf8") : undefined;
 
@@ -176,12 +175,14 @@ async function main(argv) {
   const draw = () => { const d = get("edDraw"); if (d) d(keyNow(), true); return node("#edw-" + keyNow()).innerHTML; };
   const open = async (id, lang) => {
     await press("pick", { "data-id": id });
-    if (win()) { win().lang = lang || "en"; win().folds = {}; }
+    if (win()) { win().lang = lang || "en"; win().sec = "content"; }
     return draw();
   };
-  const shut = (key) => { win().folds = Object.assign({}, win().folds, { [key]: key === "content" ? false : undefined }); return draw(); };
-  const unfold = (key) => { win().folds = Object.assign({}, win().folds, { [key]: true }); return draw(); };
-  const head = (html, key) => (new RegExp('data-fold-v="' + key + '">([\\s\\S]*?)</span></button>').exec(html) || [])[1] || "";
+  /* What a section's row says in the panel; `away` shows another section than the named one. */
+  const away = (key) => { win().sec = key === "content" ? "keys" : "content"; return draw(); };
+  const flat = (x) => String(x).replace(/\u00a0/g, " ");
+  const row = (key) => { const r = get("ceSaysOf")(win())[key] || { text: "" }; return Object.assign({}, r, { text: flat(r.text) }); };
+  const page = (html, key) => { const at = html.indexOf('data-page="' + key + '"'), end = html.indexOf('data-page="', at + 10); return at < 0 ? "" : html.slice(at, end < 0 ? html.length : end); };
   const mirror = (html, l, rp) => {
     const at = html.indexOf(rp == null ? 'data-f="body" data-l="' + l + '"' : 'data-rp="' + rp + '" data-l="' + l + '"');
     const from = at < 0 ? -1 : html.lastIndexOf('<div class="mg-mirror"', at);
@@ -204,18 +205,17 @@ async function main(argv) {
         && /aria-description="Finding: [^"]*OLDX/.test(tab1),
     "mk1 a body finding with words is waved under those words, not under the Reply label, the box described, the Polish tab waved and described: "
     + J({ mirror: plain(m1), label: waved(h1, "r"), box: box(h1, "en").slice(0, 160), pl: tabWaved(h1, "pl"), tab: tab1 }));
-  const h1s = shut("content");
-  check(chip(head(h1s, "content")) === "2 findings" && /chip err/.test(head(h1s, "content")) && !/class="mg-mirror"/.test(h1s.replace(/<div class="ce-fold-b" hidden>[\s\S]*$/, "")),
-    "mk1s Content shut, its head counts the two findings inside it, the worst one's colour: " + J(plain(head(h1s, "content"))));
+  away("content");
+  const s1 = row("content");
+  check(s1.text === "2 findings" && s1.warn === true, "mk1s away from Content, its row counts the two findings inside it, marked: " + J(s1));
 
   /* ---- mk2: the box as a whole ---- */
   const h2 = await open(A.hrs, "en");
   check(waved(h2, "r") && /^Warning: Numbers differ/.test(tip(h2, "r")) && !/class="mg-w"/.test(mirror(h2, "en")) && tabWaved(h2, "pl") && !waved(h2, "t"),
     "mk2 numbers that differ wave the Reply label, the box as a whole, its tooltip saying the finding's pill and sentence, and the Polish tab, the words unmarked: "
     + J({ label: lab(h2, "r"), tip: tip(h2, "r"), mirror: plain(mirror(h2, "en")), pl: tabWaved(h2, "pl") }));
-  const h2s = shut("content");
-  check(chip(head(h2s, "content")) === "1 finding" && /chip warn/.test(head(h2s, "content")),
-    "mk2s Content shut, its head counts the one finding: " + J(plain(head(h2s, "content"))));
+  away("content");
+  check(row("content").text === "1 finding" && row("content").warn, "mk2s away from Content, its row counts the one finding: " + J(row("content")));
 
   /* ---- mk3: a number still used ---- */
   const h3 = await open(A.fee, "en");
@@ -227,8 +227,8 @@ async function main(argv) {
         && /data-ck/.test(slotOut) && /Still uses 17/.test(plain(slotOut)) && /data-act="number-dismiss"/.test(slotOut) && /chip note/.test(slotOut),
     "mk3 a number still used is waved under it; its bubble says it with its pill and offers Dismiss untouched, and in hand: "
     + J({ mirror: plain(mirror(h3, "en")), inHand: plain(slotIn).slice(0, 120), out: plain(slotOut).slice(0, 60) }));
-  const h3s = shut("content");
-  check(chip(head(h3s, "content")) === "1 finding", "mk3s Content shut, its head counts the number still used: " + J(plain(head(h3s, "content"))));
+  away("content");
+  check(row("content").text === "1 finding", "mk3s away from Content, its row counts the number still used: " + J(row("content")));
 
   /* ---- mk4: the Title ---- */
   const h4 = await open(A.ttl, "en");
@@ -236,8 +236,8 @@ async function main(argv) {
   check(tabWaved(h4, "pl") && !waved(h4, "t") && waved(h4pl, "t") && !waved(h4pl, "r"),
     "mk4 a Polish Title finding waves the Polish tab on English, and on Polish the Title label and not the Reply's: "
     + J({ enTab: tabWaved(h4, "pl"), enTitle: waved(h4, "t"), plTitle: waved(h4pl, "t"), plReply: waved(h4pl, "r") }));
-  const h4s = shut("content");
-  check(chip(head(h4s, "content")) === "1 finding", "mk4s Content shut, its head counts the Title finding: " + J(plain(head(h4s, "content"))));
+  away("content");
+  check(row("content").text === "1 finding", "mk4s away from Content, its row counts the Title finding: " + J(row("content")));
 
   /* ---- mk5: an empty reply ---- */
   const h5 = await open(A.alt, "en");
@@ -245,59 +245,56 @@ async function main(argv) {
     "mk5 an empty reply's box is described by its finding, the first reply's not, and the Reply label is waved: "
     + J({ second: box(h5, "en", 1).slice(0, 200), first: box(h5, "en", 0).slice(0, 220), label: lab(h5, "r"), labs: (h5.match(/data-ck-lab="r"/g) || []).length }));
 
-  /* ---- mk6, mk7: Category and Intents ---- */
-  const h6 = await open(A.cat, "en"), h6o = unfold("category");
-  check(/unknown category/.test(plain(head(h6, "category"))) && !/Moorings/.test(plain(head(h6, "category"))) && /chip err/.test(head(h6, "category"))
-        && /unknown category/.test(plain(head(h6o, "category"))),
-    "mk6 a Category finding stands on its head in place of the category, shut and open: " + J({ shut: plain(head(h6, "category")), open: plain(head(h6o, "category")) }));
-  const h7 = await open(A.int, "en"), h7o = unfold("intents");
-  check(/intent link/.test(plain(head(h7, "intents"))) && /chip warn/.test(head(h7, "intents")) && /intent link/.test(plain(head(h7o, "intents"))),
-    "mk7 an Intents finding stands on its head in place of its summary, shut and open: " + J({ shut: plain(head(h7, "intents")), open: plain(head(h7o, "intents")) }));
+  /* ---- mk6, mk7: Category and Scenarios ---- */
+  const h6 = await open(A.cat, "en"), r6 = row("cat");
+  check(r6.text === "1 finding" && r6.warn && /unknown category/.test(flat(plain(page(h6, "cat")))),
+    "mk6 a Category finding stands in the Category section, its row counting it: " + J({ row: r6, page: plain(page(h6, "cat")).slice(0, 200) }));
+  const h7 = await open(A.int, "en"), r7 = row("scn");
+  check(r7.text === "1 finding" && r7.warn && /intent link/.test(flat(plain(page(h7, "scn")))),
+    "mk7 a scenario finding stands in the Scenarios section, its row counting it: " + J({ row: r7, page: plain(page(h7, "scn")).slice(0, 200) }));
 
   /* ---- mk8: no terminus ---- */
   const ends = (P.S.open.lint.rows || []).some((r) => r.card === A.end && r.kind === "ends");
-  const h8 = await open(A.end, "en"), h8o = unfold("next");
-  check(!ends && plain(head(h8, "next")) === "none" && plain(head(h8o, "next")) === "none" && !/terminus|cn-end/i.test(h8 + h8o),
-    "mk8 a card with nothing after it carries no terminus: the Next cards head says none, shut and open, and the fold no line: "
-    + J({ lint: ends, shut: plain(head(h8, "next")), open: plain(head(h8o, "next")), line: /class="cn-end"/.test(h8o) }));
+  const h8 = await open(A.end, "en"), r8 = row("next");
+  check(!ends && r8.text === "none yet" && !/terminus|cn-end/i.test(h8),
+    "mk8 a card with nothing after it carries no terminus: the Next replies row says none yet: " + J({ lint: ends, row: r8 }));
 
   /* ---- mk9: no field ---- */
-  const h9 = await open(A.hd, "en"), h9s = shut("content");
+  const h9 = await open(A.hd, "en");
   const head9 = (/<div class="head"[\s\S]*?<\/div>/.exec(h9) || [])[0] || h9.slice(0, 1200);
-  check(/data-ck-head[^>]*>the card reads oddly as a whole</.test(h9) && head9.indexOf("data-ck-head") > head9.indexOf("edw-name") && !/class="chip/.test(head(h9s, "content")),
-    "mk9 a finding that names no field stands on the window's head after the card's name, and Content shut does not count it: "
-    + J({ head: plain(head9).slice(0, 120), content: plain(head(h9s, "content")) }));
+  check(/data-ck-head[^>]*>the card reads oddly as a whole</.test(h9) && head9.indexOf("data-ck-head") > head9.indexOf("edw-name") && !/finding/.test(row("content").text),
+    "mk9 a finding that names no field stands on the window's head after the card's name, and Content's row does not count it: "
+    + J({ head: plain(head9).slice(0, 120), content: row("content") }));
 
   /* ---- mk10: a likely commitment ---- */
   const h10 = await open(A.cm, "en");
   const c10 = P.cardById(A.cm), slot10 = get("mgSlot")(c10, "en", null) || "";
   const h10pl = (() => { win().lang = "pl"; return draw(); })();
   win().lang = "en";
-  const h10s = shut("content");
+  away("content");
   const waved10 = (mirror(h10, "en").match(/<span class="mg-w[^"]*"[^>]*>[^<]*<\/span>/g) || []).map(plain).join(" ");
-  check(waved10 === "We refund the fee" && /data-act="mg-mark"/.test(slot10) && chip(head(h10s, "content")) === "1 finding" && tabWaved(h10pl, "en") && !tabWaved(h10, "pl"),
-    "mk10 a likely commitment keeps the margin's wave and bubble with Mark as a commitment, and Content shut counts it: "
-    + J({ mirror: plain(mirror(h10, "en")), slot: plain(slot10).slice(0, 80), content: plain(head(h10s, "content")) }));
+  check(waved10 === "We refund the fee" && /data-act="mg-mark"/.test(slot10) && row("content").text === "1 finding" && tabWaved(h10pl, "en") && !tabWaved(h10, "pl"),
+    "mk10 a likely commitment keeps the margin's wave and bubble with Mark as a commitment, and Content's row counts it: "
+    + J({ mirror: plain(mirror(h10, "en")), slot: plain(slot10).slice(0, 80), content: row("content") }));
 
   /* ---- mk11: a clean card ---- */
-  const h11 = await open(A.clean, "en"), h11s = shut("content");
+  const h11 = await open(A.clean, "en");
   const others = (P.S.open.lint.rows || []).filter((r) => r.card && r.card !== A.clean && r.severity !== "awaiting").length;
-  check(others >= 6 && !/mg-w/.test(h11) && !/ck-tab/.test(h11) && !/data-ck-head/.test(h11) && !/class="chip/.test(head(h11s, "content"))
-        && plain(head(h11s, "content")) === "EN + PL",
-    "mk11 a card with no finding carries no mark, its shut Content saying its languages, while other cards hold findings: "
-    + J({ others, waves: (h11.match(/mg-w/g) || []).length, content: plain(head(h11s, "content")) }));
+  check(others >= 6 && !/mg-w/.test(h11) && !/ck-tab/.test(h11) && !/data-ck-head/.test(h11) && row("content").text === "English, Polski" && !row("content").warn,
+    "mk11 a card with no finding carries no mark, Content's row saying its languages, while other cards hold findings: "
+    + J({ others, waves: (h11.match(/mg-w/g) || []).length, content: row("content") }));
 
   /* ---- mk12: a finding's Jump ---- */
   await open(A.cat, "en");
   focusedSel.length = 0;
   await press("jump", { "data-id": A.cat, "data-sec": "cards", "data-fld": "shelf", "data-l": "" });
-  const catOpen = !!(win() && win().folds && win().folds.category), catFocus = focusedSel[focusedSel.length - 1] || "";
-  await open(A.hrs, "en"); shut("content");
+  const catOpen = !!win() && win().sec === "cat", catFocus = focusedSel[focusedSel.length - 1] || "";
+  await open(A.hrs, "en"); away("content");
   focusedSel.length = 0;
   await press("jump", { "data-id": A.hrs, "data-sec": "cards", "data-fld": "body", "data-l": "pl" });
-  const bodyOpen = !!win() && (win().folds || {}).content !== false, bodyLang = win() && win().lang, bodyFocus = focusedSel[focusedSel.length - 1] || "";
+  const bodyOpen = !!win() && win().sec === "content", bodyLang = win() && win().lang, bodyFocus = focusedSel[focusedSel.length - 1] || "";
   check(catOpen && /\[data-f="shelf"\]/.test(catFocus) && bodyOpen && bodyLang === "pl" && /\[data-f="body"\]\[data-l="pl"\]/.test(bodyFocus),
-    "mk12 a finding's Jump opens the Category fold on its finding and focuses it, and a shut Content on the body's language, focusing that box: "
+    "mk12 a finding's Jump opens the Category section on its finding and focuses it, and Content, from another section, on the body's language, focusing that box: "
     + J({ catOpen, catFocus, bodyOpen, bodyLang, bodyFocus }));
 
   /* ---- mk13: Review's Mend on a card of alternatives ---- */
@@ -311,13 +308,13 @@ async function main(argv) {
   focusedSel.length = 0;
   const jz = fz ? await mend(fz) : {};
   const zFocus = focusedSel[focusedSel.length - 1] || "";
-  await open(A.alt, "en"); shut("content");
+  await open(A.alt, "en"); away("content");
   focusedSel.length = 0;
   const je = fe ? await mend(fe) : {};
   P.ACTS.jump = jump0;
-  const eOpen = !!win() && (win().folds || {}).content !== false, eFocus = focusedSel[focusedSel.length - 1] || "";
+  const eOpen = !!win() && win().sec === "content", eFocus = focusedSel[focusedSel.length - 1] || "";
   check(jz["data-rp"] === "2" && /textarea\[data-rp="2"\]\[data-l="en"\]/.test(zFocus) && je["data-rp"] === "1" && eOpen && /textarea\[data-rp="1"\]\[data-l="en"\]/.test(eFocus),
-    "mk13 on a card of alternatives Review's Mend lands on the reply its finding names: the third's variable on the third, the empty second, Content shut, on the second with Content open: "
+    "mk13 on a card of alternatives Review's Mend lands on the reply its finding names: the third's variable on the third, the empty second, from another section, on the second in Content: "
     + J({ third: jz["data-rp"], zFocus, empty: je["data-rp"], eOpen, eFocus }));
 
   /* ---- mk14: one bubble a window ---- */
@@ -338,13 +335,6 @@ async function main(argv) {
   const ai15 = get("aiDraftLangHtml")(P.cardById(A.ttl), "pl", { id: "d-15", job: "language", card: A.ttl, lang: "pl", fields: {} }) || "";
   check(waved(ai15, "t") && /^Error: no title in pl/.test(tip(ai15, "t")),
     "mk15 a language with a model's draft waiting keeps the Title label's wave for its finding: " + J({ label: lab(ai15, "t"), tip: tip(ai15, "t") }));
-
-  /* ---- mk16: a tab turned with the preview open ---- */
-  await open(A.fee, "en");
-  win().pv = { bl: "en", i: null, l: "en" };
-  await press("ce-tab", { "data-v": "pl" });
-  check(!!win() && win().lang === "pl" && !win().pv,
-    "mk16 a language tab turned, by the keyboard as by a press, puts the open preview away: " + J({ lang: win() && win().lang, pv: win() && win().pv }));
 
   /* ---- mk17: the pill ---- */
   const pillOf = (html, k) => (new RegExp('<button[^>]*data-ck-pill="' + k + '"[^>]*>[^<]*</button>').exec(html) || [""])[0];
@@ -422,21 +412,19 @@ async function main(argv) {
     plants: [
       { mark: "ck-span", leg: "mk1", rel: "ui/app.js", line: "    return [];" },
       { mark: "ck-tab", leg: "mk1", rel: "ui/app.js", line: "    const ck = (v) => false;" },
-      { mark: "ck-content", leg: "mk1s", rel: "ui/app.js", line: "      return \"\";" },
+      { mark: "ck-says", leg: "mk1s", rel: "ui/app.js", line: "      const n = 0;" },
       { mark: "ck-whole", leg: "mk2", rel: "ui/app.js", line: "      .find((p) => t);" },
-      { mark: "ck-bubble", leg: "mk3", rel: "ui/app.js", line: "    if (!w || !w.id || w.ckAt !== ckKeyOf(l, i, t) || !list.length || pvOf(c)) return \"\";" },
+      { mark: "ck-bubble", leg: "mk3", rel: "ui/app.js", line: "    if (!w || !w.id || w.ckAt !== ckKeyOf(l, i, t) || !list.length) return \"\";" },
       { mark: "ck-tip", leg: "mk2", rel: "ui/app.js", line: "    return '<span class=\"n\" data-ck-lab=\"' + (t ? \"t\" : \"r\") + '\">' + (p ? '<span class=\"mg-w lit\">' + esc(word) + \"</span>\" : esc(word)) + pill + \"</span>\";" },
       { mark: "ck-jump-rp", leg: "mk13", rel: "ui/app.js", line: "      at[\"data-rp\"] = null;" },
       { mark: "ck-shown", leg: "mk14", rel: "ui/app.js", line: "    void 0;" },
       { mark: "ck-ai-labs", leg: "mk15", rel: "ui/app.js", line: "      + \"\"" },
-      { mark: "pv-tab", leg: "mk16", rel: "ui/app.js", line: "      void 0;" },
       { mark: "ck-pill", leg: "mk17", rel: "ui/app.js", line: "    return \"\";" },
       { mark: "ck-done-slot", leg: "mk18", rel: "ui/app.js", line: "    const done = null;" },
       { mark: "ck-what", leg: "mk19", rel: "ui/app.js", line: "    return w;" },
       { mark: "ck-asked-all", leg: "mk20", rel: "ui/app.js", line: "    const list = ckOfBox(c, l, i, t);" },
       { mark: "ck-said", leg: "mk21", rel: "ui/app.js", line: "      + '<span class=\"sr\" id=\"' + esc(said) + '\">' + esc(ckPillSays(list[0].r)) + \"</span>\";" },
       { mark: "ck-dismiss", leg: "mk22", rel: "ui/app.js", line: "    const acts = \"\"; void list.filter((p) => p.r.kind === \"changed-number\").map((p) => '' + esc(c.id)" },
-      { mark: "ck-fold", leg: "mk6", rel: "ui/app.js", line: "    return \"\";" },
       { mark: "ck-head", leg: "mk9", rel: "ui/app.js", line: "      return { r, at: \"body\", ls: [], i: null, find: \"\" };" },
       { mark: "cwd-card", leg: "mk11", rel: "ui/app.js", line: "    return all;" },
     ],

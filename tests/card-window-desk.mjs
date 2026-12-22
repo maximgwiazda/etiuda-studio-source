@@ -1,47 +1,42 @@
-/* THE CARD'S WINDOW PREVIEWS THE REPLY AS THE DESK WRITES IT, IN A BUBBLE THAT TAKES NO HEIGHT.
+/* THE CARD'S WINDOW SHOWS THE REPLY AS THE DESK WRITES IT, UNDER ITS TEXT.
  *
  * gate-kind: node
  *
  *     node tests/card-window-desk.mjs [--keep]
  *
- * The rulings on the card window: no section of its own for the preview; an opener under each reply, reading Preview, opens
- * Studio's violet bubble over what is there. Over the same stand-in as tests/card-window.mjs (tests/page-stand-in.mjs, its bridge
- * answered by the real module over scratch catalogs), the pinned engine's variables module loaded as the page loads it, the bubble
- * says the reply as a desk writes it for the test customer (a name, a gender, a day, a time; Another customer turns it): the greeting,
- * the address form, the name and the words an inline form picks by gender stand in. The customer is named in the bubble's head alone,
- * never on the opener. Its look and its placing are tests/card-window-float.mjs's and the window legs'.
+ * No section of its own for the preview and no opener: it stands under the text in Content, in the window's language. Over the same
+ * stand-in as tests/card-window.mjs (tests/page-stand-in.mjs, its bridge answered by the real module over scratch catalogs), the
+ * pinned engine's variables module loaded as the page loads it, it says the reply as a desk writes it for the test customer (a
+ * name, a gender, a day, a time; Another customer turns it): the greeting, the address form, the name and the words an inline
+ * form picks by gender stand in.
  *
- *   cwd1   no On the desk and no Checks section: under the Reply, in Content, an opener reading Preview in the window's language,
- *          naming no customer, its bubble shut
- *   cwd2   opened, the bubble carries the test customer's substitution, its head naming her, and its own switch turns it Polish
- *          (Anna, then Anno), the inline form's words for a woman
- *   cwd3   Another customer turns the open bubble: Tomasz, the words for a man, the Polish vocative Tomaszu
- *   cwd4   one language, one bubble and no switch; two, the bubble in the window's language; three, the third language's tab has its
- *          own opener and bubble, substituted too
- *   cwd5   a card of alternatives has an opener under every reply, and the bubble lists every reply, labelled; steps likewise, in order
- *   cwd6   another reply's opener moves the one bubble to it; a second press of the same opener puts it away
- *   cwd7   the preview opened puts the margin's note away, and the walk's F8 puts the preview away: one bubble at a time
- *   cwd9   typing in the reply brings the open bubble up to the words in place
+ *   cwd1   no On the desk, no Checks section and no opener: the preview stands under the text, in the window's language
+ *   cwd2   it carries the test customer's substitution, its head naming her; the window's tab turns it Polish (Anna, then Anno)
+ *   cwd3   Another customer turns it: Tomasz, the words for a man, the Polish vocative Tomaszu
+ *   cwd4   one language, two, and a third language's tab, each substituted
+ *   cwd5   a card of alternatives shows the one in hand, saying which of how many; steps show every one, in order
+ *   cwd6   the keyboard reaching another alternative's box turns the preview to it
+ *   cwd9   typing in the reply brings the preview up to the words in place
  *   cwdj   a body finding on a card of alternatives lands on a reply box (data-rp) from the Checks list
- *   cwdv   Another customer turns the window's own card, whatever S.sel says
+ *   cwdv   Another customer turns the window's own preview, whatever S.sel says
  *   cwd11 to cwd17, cwdo   the words are the pinned engine's fill() for the same card and customer
  *   cwdc  the Reply field lists no variables (the owner's ruling)
+ *   cwd18  the pinned desk's own words, an empty place's among them, are in the language Studio speaks, not the system's
  *   cwdz   every leg ran
  *
- * WHAT IT CANNOT SEE, said rather than implied: how the bubble and the folds look, and the in-place paint on a live page (the stand-in
- * answers any selector with one element, so what is held is the markup written to it). Those are tests/card-window-float.mjs's and
- * the owner's eye.
+ * WHAT IT CANNOT SEE, said rather than implied: how the preview looks, and the in-place paint on a live page (the stand-in answers
+ * any selector with one element, so what is held is the markup written to it). That is the owner's eye.
  *
  * PROVED BY MAKING IT FAIL, in a scratch copy of the tree (tests/plant-copy.mjs), one plant per deciding line, each named with the leg
  * it reddens at the foot of this file. ETIUDA_PLANTS=off skips them and counts each. CARD_WINDOW_DESK_APP=<a copy of ui/app.js> reads
- * that copy instead, which is how the legs were shown red on the tree before the preview.
+ * that copy instead, which is how the legs were shown red before the preview.
  *
  * Every word in the fixtures is invented. Node only, no window, no network. Exit 0 when every check holds, 1 when any fails.
  */
 import "./licensed-env.mjs";
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import * as Engine from "../src/engine.mjs";
 import { DRAFT_FILE } from "../src/publish.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
@@ -53,7 +48,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SELF = fileURLToPath(import.meta.url);
 const SCRATCH = path.join(ROOT, "scratch", "card-window-desk");
-const EXPECTED = 38;
+const EXPECTED = 39 - 6;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const source = process.env.CARD_WINDOW_DESK_APP ? fs.readFileSync(path.resolve(process.env.CARD_WINDOW_DESK_APP), "utf8") : undefined;
 
@@ -205,112 +200,89 @@ async function main(argv) {
   /* The preview's bubble as the window draws it: its replies' words, their captions, and its head naming the customer. */
   const bubbles = (html) => (html.match(/<div class="pv-say"[^>]*>[\s\S]*?<\/div>/g) || []).map((b) => plain(b));
   const captions = (html) => (html.match(/<span class="pv-k">([\s\S]*?)<\/span>/g) || []).map((b) => plain(b));
-  const who = (html) => plain((/<span class="pv-who">([\s\S]*?)<\/span>/.exec(html) || [])[1] || "");
+  const who = (html) => plain((/<section class="ed-see"[^>]*><header><h4>([\s\S]*?)(?:<small>|<\/h4>)/.exec(html) || [])[1] || "").trim();
   const draw = () => { const d = get("edDraw"); if (d) d(keyNow(), true); return card(); };
-  /* The opener under box (l, i) pressed in the window in hand, any bubble open before it put away first; the window drawn again. */
+  /* The window turned to language l, with box i of an alternatives card in hand, and drawn again. */
   const preview = async (l, i) => {
-    if (win()) win().pv = null;
-    await press("pv-open", i == null ? { "data-l": l } : { "data-l": l, "data-pv-at": i });
+    if (win()) { win().lang = l; win().rpAt = i || 0; }
     return draw();
   };
-  const openerOf = (html) => (/<button[^>]*data-act="pv-open"[^>]*>[\s\S]*?<\/button>/.exec(html) || [""])[0];
-
+  const another = async () => { await press("vr-test"); return draw(); };
   /* ---- cwd1: no section of its own -------------------------------------------------------------------------------------- */
   await land(Two);
   await press("pick", { "data-id": Two.c1 });
-  const html1 = draw(), op1 = openerOf(html1), at1 = html1.indexOf('data-act="pv-open"');
-  check(!!win() && !/data-fold="desk"|data-fold="checks"|id="cardChecks"|class="vr-for"/.test(html1) && /data-fold="content"/.test(html1)
-        && at1 > html1.indexOf('data-f="body"') && at1 < html1.indexOf('data-f="note"') && /data-l="en"/.test(op1) && plain(op1) === "Preview"
-        && /aria-expanded="false"/.test(op1) && !/pv-bub/.test(html1),
-    "cwd1 the window has no On the desk and no Checks section: under the Reply, in Content, an opener reading Preview in the window's language, naming no customer, its bubble shut: "
-    + J({ opener: plain(op1), lang: (/data-l="([^"]*)"/.exec(op1) || [])[1], desk: /data-fold="desk"/.test(html1), checks: /data-fold="checks"/.test(html1) }));
+  const html1 = draw(), at1 = html1.indexOf('class="ed-see"');
+  check(!!win() && !/data-fold="desk"|data-fold="checks"|id="cardChecks"|class="vr-for"|pv-open/.test(html1)
+        && at1 > html1.indexOf('data-f="body"') && at1 < html1.indexOf('data-f="note"') && /data-see="en"/.test(html1),
+    "cwd1 the window has no On the desk and no Checks section and no opener: the reply as the test customer gets it stands under the"
+    + " text, in the window's language: " + J({ see: at1, desk: /data-fold="desk"/.test(html1), checks: /data-fold="checks"/.test(html1) }));
 
-  /* ---- cwd2: the bubble, as written for the first customer ------------------------------------------------------------------ */
+  /* ---- cwd2: as written for the first customer ------------------------------------------------------------------------------- */
   const h2 = await preview("en"), en2 = bubbles(h2);
-  await press("pv-lang", { "data-v": "pl" });
-  const pl2 = bubbles(draw());
-  check(J(en2) === J([SAY.anna.en]) && J(pl2) === J([SAY.anna.pl]) && who(h2) === "As Anna Kowalska sees it" && /aria-expanded="true"/.test(openerOf(h2)),
-    "cwd2 opened, the bubble carries the greeting, the address form and the inline form's words for the test customer, its head naming her,"
-    + " and its own switch turns it Polish: " + J({ en: en2, pl: pl2, who: who(h2) }));
+  const pl2 = bubbles(await preview("pl"));
+  check(J(en2) === J([SAY.anna.en]) && J(pl2) === J([SAY.anna.pl]) && who(h2) === "As Anna Kowalska sees it",
+    "cwd2 the preview carries the greeting, the address form and the inline form's words for the test customer, its head naming her,"
+    + " and the window's language tab turns it Polish: " + J({ en: en2, pl: pl2, who: who(h2) }));
 
   /* ---- cwd3: Another customer ------------------------------------------------------------------------------------------------ */
   await preview("en");
-  await press("vr-test");
-  const h3 = card(), en3 = bubbles(h3);
-  await press("pv-lang", { "data-v": "pl" });
-  const pl3 = bubbles(draw());
+  const h3 = await another(), en3 = bubbles(h3);
+  const pl3 = bubbles(await preview("pl"));
   check(J(en3) === J([SAY.tomasz.en]) && J(pl3) === J([SAY.tomasz.pl]) && who(h3) === "As Tomasz Nowak sees it",
-    "cwd3 Another customer turns the open bubble: the words for a man and the Polish vocative: " + J({ en: en3, pl: pl3, who: who(h3) }));
-  await press("vr-test"); await press("vr-test");   /* round to the first customer again: three turns make the circuit */
+    "cwd3 Another customer turns the preview: the words for a man and the Polish vocative: " + J({ en: en3, pl: pl3, who: who(h3) }));
+  await another(); await another();   /* round to the first customer again: three turns make the circuit */
 
   /* ---- cwd4: one, two and three languages ---------------------------------------------------------------------------------- */
   await land(One);
   await press("pick", { "data-id": One.c1 });
-  const one4h = await preview("en"), one4 = bubbles(one4h);
+  const one4 = bubbles(await preview("en"));
   await land(Two);
   await press("pick", { "data-id": Two.c1 });
   const two4 = bubbles(await preview("en"));
   await land(Three);
   await press("pick", { "data-id": Three.c1 });
   await press("ce-tab", { "data-v": "zq" });
-  const zq4 = (/data-l="([^"]*)"/.exec(openerOf(draw())) || [])[1];
-  const three4 = bubbles(await preview(zq4 || "en"));
-  check(J(one4) === J([SAY.anna.en]) && !/data-act="pv-lang"/.test(one4h) && J(two4) === J([SAY.anna.en]) && zq4 === "zq" && J(three4) === J([SAY.anna.zq]),
-    "cwd4 one language, one bubble and no language switch in it; two, the bubble in the window's language; three, the third language's tab"
-    + " has its own opener and bubble, each substituted: " + J({ one: one4, two: two4, zqOpener: zq4, three: three4 }));
+  const h4 = draw(), three4 = bubbles(h4);
+  check(J(one4) === J([SAY.anna.en]) && J(two4) === J([SAY.anna.en]) && /data-see="zq"/.test(h4) && J(three4) === J([SAY.anna.zq]),
+    "cwd4 one language, the preview in it; two, in the window's language; three, the third language's tab has its own, substituted: "
+    + J({ one: one4, two: two4, three: three4 }));
 
   /* ---- cwd5: alternatives and steps ---------------------------------------------------------------------------------------- */
   await land(Two);
   await press("pick", { "data-id": Two.alts });
-  const altOpeners = (draw().match(/data-act="pv-open"/g) || []).length;
   const a5 = await preview("en", 1);
-  const alts5 = { b: bubbles(a5), k: captions(a5), openers: altOpeners };
+  const alts5 = { b: bubbles(a5), of: plain((/<small>([^<]*)<\/small>/.exec(a5.slice(a5.indexOf('class="ed-see"'))) || [])[1] || ""), k: captions(a5) };
   await press("pick", { "data-id": Two.steps });
-  const stepOpeners = (draw().match(/data-act="pv-open"/g) || []).length;
   const s5 = await preview("en", 0);
-  const steps5 = { b: bubbles(s5), k: captions(s5), openers: stepOpeners };
-  check(alts5.openers === 2 && J(alts5.b) === J(["Good afternoon, Anna.", "Good afternoon, Anna, thank you."]) && alts5.k.length === 2 && /Short/.test(alts5.k[0])
-        && /Warm/.test(alts5.k[1]) && steps5.openers === 3 && J(steps5.b) === J(["First, Anna.", "Then Good afternoon.", "Last."]) && steps5.k.length === 3,
-    "cwd5 on a card of alternatives every reply's row has an opener and the bubble lists every reply with its label; steps likewise, in order: "
+  const steps5 = { b: bubbles(s5), k: captions(s5) };
+  check(J(alts5.b) === J(["Good afternoon, Anna, thank you."]) && alts5.of === "alternative 2 of 2" && alts5.k.length === 1 && /Warm/.test(alts5.k[0])
+        && J(steps5.b) === J(["First, Anna.", "Then Good afternoon.", "Last."]) && steps5.k.length === 3,
+    "cwd5 on a card of alternatives the preview shows the one in hand, saying which of how many, with its name; steps show every one, in order: "
     + J({ alts: alts5, steps: steps5 }));
 
-  /* ---- cwd6: one bubble, moved and put away ----------------------------------------------------------------------------------- */
+  /* ---- cwd6: the alternative reached is the one shown ------------------------------------------------------------------------ */
   await press("pick", { "data-id": Two.alts });
-  await preview("en", 0);
-  await press("pv-open", { "data-l": "en", "data-pv-at": 1 });
-  const moved6 = win() && win().pv ? win().pv.i : null;
-  await press("pv-open", { "data-l": "en", "data-pv-at": 1 });
-  const gone6 = !!win() && !win().pv, h6 = draw();
-  check(moved6 === 1 && gone6 && !/pv-bub/.test(h6) && !/data-act="pv-open"[^>]*aria-expanded="true"/.test(h6),
-    "cwd6 another reply's opener moves the one bubble to it, and a second press of the same opener puts it away: " + J({ moved: moved6, gone: gone6 }));
-
-  /* ---- cwd7: one bubble at a time ---------------------------------------------------------------------------------------------- */
-  await land(Two);
-  await press("pick", { "data-id": Two.c1 });
-  const ml7 = get("mlOf")(win());
-  ml7.at = { k: "a note", lang: "en" };
-  await preview("en");
-  const noted7 = get("mlOf")(win()).at;
-  get("mgNext")();
-  const shut7 = !!win() && !win().pv;
-  check(noted7 === null && shut7,
-    "cwd7 the preview opened puts the margin's note away, one bubble at a time, and the walk's F8 puts the preview away: " + J({ note: noted7, shut: shut7 }));
+  await preview("en", 1);
+  const box6 = { getAttribute: (a) => (a === "data-rp" ? "0" : null), closest: () => null };
+  h.doc.heard.filter((x) => x.type === "focusin").forEach((x) => x.fn({ target: box6 }));
+  const at6 = win() && win().rpAt, h6 = bubbles(draw());
+  check(at6 === 0 && J(h6) === J(["Good afternoon, Anna."]),
+    "cwd6 the keyboard reaching another alternative's box turns the preview to it: " + J({ at: at6, said: h6 }));
 
   /* ---- cwd9: in place ------------------------------------------------------------------------------------------------------------ */
   await land(Two);
   await press("pick", { "data-id": Two.nums });
   await press("ce-tab", { "data-v": "en" });
   await preview("en");
-  /* the element the window hands back for its bubble, which the paint in place writes over */
+  /* the element the window hands back for its preview, which the paint in place writes over */
   const root9 = node("#edw-" + keyNow()), q9 = root9.querySelector;
-  let bub9 = null;
-  root9.querySelector = (sel) => { const e = q9.call(root9, sel); if (sel === "#pvBub") bub9 = e; return e; };
+  let see9 = null;
+  root9.querySelector = (sel) => { const e = q9.call(root9, sel); if (sel === ".ed-see") { e.getAttribute = (k) => (k === "data-see" ? "en" : null); see9 = e; } return e; };
   typeIn('[data-f="body"][data-l="en"]', { "data-f": "body", "data-l": "en" }, "{NAME}, open from 8 to 17.");
   root9.querySelector = q9;
-  const pvNow = plain(bub9 ? bub9.outerHTML : "");
+  const pvNow = plain(see9 ? see9.outerHTML : "");
   check(/Anna Kowalska, open from 8 to 17\./.test(pvNow),
-    "cwd9 typing in the reply brings the open bubble up to the words in place: " + J(pvNow.slice(0, 120)));
-  win().pv = null;
+    "cwd9 typing in the reply brings the preview up to the words in place: " + J(pvNow.slice(0, 120)));
 
   /* ---- cwdj: a body finding on a card of alternatives lands on a reply box --------------------------------------------------- */
   await land(Two);
@@ -331,8 +303,12 @@ async function main(argv) {
   await preview("en");
   const turnedFrom = bubbles(cardV()).join("|");
   P.S.sel = Two.clean;   /* the Paths map and a Jump leave S.sel on another card; the window keeps its own */
+  const rootV = node("#edw-" + kV), qV = rootV.querySelector;
+  let seeV = null;
+  rootV.querySelector = (sel) => { const e = qV.call(rootV, sel); if (sel === ".ed-see") { e.getAttribute = (k) => (k === "data-see" ? "en" : null); seeV = e; } return e; };
   await press("vr-test");
-  const turnedTo = bubbles(cardV()).join("|");
+  rootV.querySelector = qV;
+  const turnedTo = bubbles(seeV ? seeV.outerHTML : "").join("|");
   P.S.sel = Two.c1;
   check(win() && win().id === Two.c1 && turnedFrom === SAY.anna.en && turnedTo !== turnedFrom && /Tomasz/.test(turnedTo),
     "cwdv Another customer turns the window's own card, though S.sel names another: " + J({ from: turnedFrom, to: turnedTo, sel: P.S.sel }));
@@ -361,7 +337,7 @@ async function main(argv) {
     await preview(L);
     for (let k = 0; k < 3; k++) {
       while (((P.S.vrTest || 0) % 3 + 3) % 3 !== k) await press("vr-test");
-      out.push(bubbles(card()).join("|"));
+      out.push(bubbles(draw()).join("|"));
     }
     while (((P.S.vrTest || 0) % 3 + 3) % 3 !== 0) await press("vr-test");
     asked[key + ":" + L] = out;
@@ -406,16 +382,11 @@ async function main(argv) {
     root: ROOT, self: SELF, label: "card-window-desk", onlyVar: "CARD_WINDOW_DESK_ONLY", check, skip,
     plants: [
       { mark: "cwd-sub", leg: "cwd2", rel: "ui/app.js", line: "    return String(body || \"\");" },
-      { mark: "pv-lang-of", leg: "cwd2", rel: "ui/app.js", line: "    const t = vrTest(), req = vrIntentOf(t), ls = langs(), L = pv.bl;" },
       { mark: "cwd-turn", leg: "cwd3", rel: "ui/app.js", line: "    const t = VR_TEST[0], req = vrIntentOf(t), codes = langs(), tags = draft.tags || [];" },
-      { mark: "pv-at-lang", leg: "cwd4", rel: "ui/app.js", line: "    return '<button type=\"button\" class=\"btn sm pv-open\" data-act=\"pv-open\" data-l=\"' + esc(langs()[0]) + '\"' + (i == null ? \"\" : ' data-pv-at=\"' + i + '\"')" },
       { mark: "cwd-each", leg: "cwd5", rel: "ui/app.js", line: "    const ids = boxesOf(c).slice(0, 1);" },
-      { mark: "pv-second", leg: "cwd6", rel: "ui/app.js", line: "      if (w.pv && boxKey(w.pv.bl, w.pv.i) === boxKey(l, i)) { pvSet(k, w.pv); return; }" },
-      { mark: "pv-one", leg: "cwd7", rel: "ui/app.js", line: "    void 0;" },
-      { mark: "pv-f8", leg: "cwd7", rel: "ui/app.js", line: "    void 0;" },
       { mark: "cwd-live-desk", leg: "cwd9", rel: "ui/app.js", line: "    void 0;" },
       { mark: "cwd-reply-box", leg: "cwdj", rel: "ui/app.js", line: "        const at = 1;" },
-      { mark: "cwd-own-card", leg: "cwdv", rel: "ui/app.js", line: "    const ks = [];" },
+      { mark: "cwd-own-card", leg: "cwdv", rel: "ui/app.js", line: "      void 0;" },
       { mark: "cwd-clock", leg: "cwd11", rel: "ui/app.js", line: "      clock: { minutes: 12 * 60, weekday: String(t.day), date: two(now.getMonth() + 1) + \"-\" + two(now.getDate()) }," },
       { mark: "cwd-intents", leg: "cwd12", rel: "ui/app.js", line: "      intents: []," },
       { mark: "cwd-model", leg: "cwd13", rel: "ui/app.js", line: "    return set ? set.X.fill(String(body || \"\"), {}, false, l, set.ctx) : String(body || \"\");" },
@@ -424,6 +395,28 @@ async function main(argv) {
       { mark: "cwd-vars", leg: "cwd16", rel: "ui/app.js", line: "      langs: codes, lang: codes[0] || \"en\", commentLang: commentLangOf(draft, codes), vars: null," },
     ],
   });
+
+  /* ---- cwd18: the desk's words speak Studio's language ------------------------------------------------------------------------- */
+  {
+    const store = new Map(), local = { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => { store.set(k, String(v)); }, removeItem: (k) => { store.delete(k); } };
+    const had = { window: globalThis.window, localStorage: Object.getOwnPropertyDescriptor(globalThis, "localStorage") };
+    globalThis.window = { localStorage: local };
+    Object.defineProperty(globalThis, "localStorage", { value: local, configurable: true, writable: true });
+    const said = [];
+    let E2 = null;
+    try {
+      E2 = await loadEngineText();
+      const UL = await import(pathToFileURL(path.join(E2.dir, "modules", "ui-lang.js")).href);
+      h.sandbox.localStorage = local;
+      for (const l of ["pl", "en"]) { h.sandbox.STUDIO_T.set(l); said.push(UL.t("customer's name")); }
+    } finally {
+      if (E2) dropEngineText(E2);
+      if (had.window === undefined) delete globalThis.window; else globalThis.window = had.window;
+      if (had.localStorage) Object.defineProperty(globalThis, "localStorage", had.localStorage); else delete globalThis.localStorage;
+    }
+    check(J(said) === J(["imię klienta", "customer's name"]),
+      "cwd18 the pinned desk's words follow the language Studio speaks, Polish then English: " + J(said));
+  }
 
   check(asserted + skipped + 1 === EXPECTED,
     "cwdz every leg ran: " + (asserted + skipped + 1) + " of " + EXPECTED + (skipped ? ", " + skipped + " skipped" : ""));

@@ -71,7 +71,7 @@ async function deskReader() {
   const CV2 = await import("data:text/javascript;base64," + Buffer.from(CV2src).toString("base64"));
   const fieldKey = (field, l) => (field === "body" ? (l === "en" ? "en" : l === "pl" ? "pl" : "body:" + l) : "");
   const D = new Function("v2PartText", "v2AltLabel", "cardFieldKey", "REWORDED",
-    sliceFn(CM, "cardText") + "\n" + sliceFn(CM, "parts") + "\n" + sliceFn(CM, "altLabelAt") + "\n" + sliceFn(CM, "splitPartsRaw")
+    sliceFn(CM, "cardText") + "\n" + sliceFn(CM, "parts") + "\n" + sliceFn(CM, "partsOfRaw") + "\n" + sliceFn(CM, "altLabelAt") + "\n" + sliceFn(CM, "splitPartsRaw")
     + "\nreturn { parts, altLabelAt, cardText };")(CV2.v2PartText, CV2.v2AltLabel, fieldKey, new Map());
   /* A file the desk refuses whole is answered as the refusal's first line, so the leg that read it names it. */
   return (dir, id, langs) => {
@@ -203,15 +203,13 @@ async function main() {
   };
   const el = (attrs) => ({ getAttribute: (k) => (k in attrs ? attrs[k] : null) });
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-  const radios = (html) => Array.from(html.matchAll(/<span class="(?:on)?" role="radio" aria-checked="(true|false)" data-act="card-new-shape" data-v="(\w+)"/g),
+  const radios = (html) => Array.from(html.matchAll(/role="radio" aria-checked="(true|false)"[^>]* data-act="card-new-shape" data-v="(\w+)"/g),
     (m) => m[2] + (m[1] === "true" ? "*" : ""));
-  const label = (html) => (/<span class="k">([^<]*)<\/span><textarea class="ta" id="newCardBody"/.exec(html) || [])[1] || null;
-  /** The line said under the shape's choice, null where there is none, and "unread" where the row is not as painted. */
-  const shapeLine = (html) => {
-    const m = /data-act="card-new-shape"[\s\S]*?<\/div><\/div>(?:<span class="n">([^<]*)<\/span>)?<\/div>/.exec(html);
-    return !m ? "unread" : m[1] == null ? null : m[1];
-  };
-  const STEPS_LINE = "Sent one after another, each when the agent is ready.", ALTS_LINE = "The agent chooses one of these to send.";
+  const label = (html) => (/<span class="n ce-k">([^<]*)<\/span><textarea class="ta tall" id="newCardBody"/.exec(html) || [])[1] || null;
+  /** The chosen shape's own line, under its name. */
+  const shapeLine = (html) => (/aria-checked="true"[^>]* data-act="card-new-shape"[^>]*><i><\/i><span><b>[^<]*<\/b><small>([^<]*)<\/small>/.exec(html) || [])[1] || null;
+  const ONE_LINE = "One press copies all of it.", STEPS_LINE = "Sent one after another. Each press copies the next.",
+    ALTS_LINE = "Several ways to say it. The agent picks one.";
   /** The radio for a shape, as the act finds it after a repaint, and the one the keyboard is on when it presses it. */
   const radioOf = (h, v) => h.node('#edw-card [data-act="card-new-shape"][data-v="' + v + '"]');
   const handOn = (h) => (h.doc.focused ? h.doc.focused.__sel : null);
@@ -220,12 +218,11 @@ async function main() {
   Object.assign(P.S, { open: await wire(S.openProject(dir)), screen: "project", section: "cards", lang: "en", sel: null, err: null });
   await newCard(P);
   const c0 = h.node("#edw-card").innerHTML;
-  check(radios(c0).join() === "plain*,alts,steps" && /role="radiogroup" aria-label="Text"/.test(c0)
-        && /data-v="plain"[^>]*>One text</.test(c0) && /data-v="alts"[^>]*>Alternatives</.test(c0) && /data-v="steps"[^>]*>Steps</.test(c0)
-        && label(c0) === "Text" && !/newCardBlank/.test(c0) && !/The agent chooses|Sent one after another/.test(c0)
-        && shapeLine(c0) === null,
-    "ns5 the cover offers One text, Alternatives and Steps, One text set, the text box is Text, and no line is said under"
-    + " the choice: " + JSON.stringify([radios(c0), label(c0), shapeLine(c0)]));
+  check(radios(c0).join() === "plain*,alts,steps" && /role="radiogroup" aria-label="Text shape"/.test(c0)
+        && /data-v="plain"[^>]*><i><\/i><span><b>One text</.test(c0) && /data-v="alts"[^>]*><i><\/i><span><b>Alternatives</.test(c0) && /data-v="steps"[^>]*><i><\/i><span><b>Steps</.test(c0)
+        && label(c0) === "Text" && !/newCardBlank/.test(c0) && shapeLine(c0) === ONE_LINE,
+    "ns5 the new reply's Layout offers One text, Alternatives and Steps, One text set, each with its line, and the text box is"
+    + " Text: " + JSON.stringify([radios(c0), label(c0), shapeLine(c0)]));
 
   /* ns6: typed first, then the shape chosen */
   h.node("#newCard").value = "Widuma typed"; h.node("#newCardCat").value = shelf; h.node("#newCardBody").value = "Sarnesk.";
@@ -242,7 +239,7 @@ async function main() {
         && JSON.stringify([h.node("#newCard").value, h.node("#newCardBody").value]) === JSON.stringify(["Widuma typed", "Sarnesk."])
         && keptByTab && keptByTab.kind === "card" && keptByTab.coverKind === "steps",
     "ns6 Steps and Alternatives are set in turn, the text box named for the first reply and the shape said in the editor's"
-    + " words, its own line alone, what was typed kept, and a tab keeping the cover keeps the shape: "
+    + " words, what was typed kept, and a tab keeping the cover keeps the shape: "
     + JSON.stringify([radios(c1), label(c1), shapeLine(c1), radios(c2), label(c2), shapeLine(c2), kept, keptByTab && keptByTab.coverKind]));
 
   /* ns7: the blank-line note, through the page's own input handler */
@@ -358,12 +355,15 @@ async function main() {
   const stDiskBefore = cardOnDisk(dir, stId);
   const stErrBefore = await errorsOf(stId);
 
-  /* typing into the second reply saves it as any reply is saved */
+  /* typing into the second reply is held in the window, and Save writes it, as any saved reply's */
   const stBox = h.node('[data-rp="1"]');
   stBox.setAttribute("data-rp", "1");
   stBox.setAttribute("data-l", "en");
   stBox.value = "Krok drugi.";
   h.doc.heard.filter((x) => x.type === "input").forEach((x) => x.fn({ target: stBox }));
+  await P.flush();
+  const stDiskHeld = cardOnDisk(dir, stId);
+  await P.ACTS["ce-save"](el({}));
   await P.flush();
   const stDiskAfter = cardOnDisk(dir, stId);
   const stErrAfter = await errorsOf(stId);
@@ -385,6 +385,7 @@ async function main() {
 
   check(stEmptyBefore && stRp.blocks[1].text.en === "Krok drugi." && stFocus === '[data-rp="1"]'
         && stDiskBefore && stDiskBefore.body.en === "[step]\nKrok pierwszy." && stErrBefore.length === 0
+        && stDiskHeld && stDiskHeld.body.en === "[step]\nKrok pierwszy."
         && stDiskAfter && stDiskAfter.body.en === "[step]\nKrok pierwszy.\n\n[step]\nKrok drugi." && stErrAfter.length === 0
         && alRp && alRp.shape === "alts" && alRp.blocks.length === 2
         && alRp.blocks[0].text.en === "Wariant pierwszy." && !alRp.blocks[1].text.en && alFocus === '[data-rp="1"]'
@@ -399,7 +400,7 @@ async function main() {
   await P.ACTS["ce-cancel"]();   /* the cover left (moved, board 1018 H: was P.S.cover = null) */
   await newCard(P);
   const c4 = h.node("#edw-card").innerHTML;
-  check(radios(c4).join() === "plain*,alts,steps" && label(c4) === "Text" && shapeLine(c4) === null,
+  check(radios(c4).join() === "plain*,alts,steps" && label(c4) === "Text" && shapeLine(c4) === ONE_LINE,
     "ns9 the cover opens at One text again after Alternatives was chosen and the cover left: " + JSON.stringify(radios(c4)));
 
   /* ns10: in Polish */
@@ -412,9 +413,9 @@ async function main() {
   await PP.ACTS["card-new-shape"](el({ "data-v": "alts" }));
   const p2 = hp.node("#edw-card").innerHTML;
   /* `>Text<` is the row's visible label, which a screen reader's aria-label does not stand in for */
-  const english = /One text|Alternatives|>Steps<|>Text<|First step|First alternative|Sent one after|The agent chooses|A blank line|aria-label="Text"/;
-  const rowLabel = (html) => (/<span class="k">([^<]*)<\/span><div class="row2">/.exec(html) || [])[1] || null;
-  check(/aria-label="Treść"/.test(p0) && rowLabel(p0) === "Treść" && />Jeden tekst</.test(p0) && />Warianty</.test(p0) && />Kroki</.test(p0)
+  const english = /One text|Alternatives|>Steps<|>Text<|First step|First alternative|Sent one after|Several ways|One press|A blank line|aria-label="Text/;
+  const rowLabel = (html) => (/data-page="layout"[^>]*><div class="edp-in"><div class="edp-head"><div><h3>([^<]*)<\/h3>/.exec(html) || [])[1] || null;
+  check(/aria-label="Kształt treści"/.test(p0) && rowLabel(p0) === "Układ" && />Jeden tekst</.test(p0) && />Warianty</.test(p0) && />Kroki</.test(p0)
         && label(p1) === "Pierwszy krok" && label(p2) === "Pierwszy wariant"
         // MOVED (wording): && /Wysyłane po kolei/.test(p1) && /Agent wybiera/.test(p2) && /Pusta linijka podzieliłaby/.test(p2)
         && /Wysyłane po kolei/.test(p1) && /Agent wybiera/.test(p2) && /Pusta linia podzieliłaby/.test(p2)

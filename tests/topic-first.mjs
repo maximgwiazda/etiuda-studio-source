@@ -21,7 +21,7 @@
  * WHAT IT CANNOT SEE, said rather than implied: how the table looks with the extra column, which is the vendor's eye.
  *
  * PROVED BY MAKING IT FAIL, in a scratch copy of the tree (tests/plant-copy.mjs): the topic taken out of the page's one
- * naming function (c1018-topic-first) reddens tpf2; out of the picker's search (c1018-pick-topic), tpf3; out of the cards
+ * naming function (c1018-topic-first) reddens tpf2; out of the list's search (c1018-pick-topic), tpf3; out of the cards
  * search's text (c1018-hay-topic), tpf4; the name cell out of the table (c1018-tag-name), tpf5; and out of the module's
  * name for a tag (c1018-tag-words), tpf7. ETIUDA_PLANTS=off skips them and counts each.
  *
@@ -101,32 +101,31 @@ async function main(argv) {
     P.S.screen = "project"; P.S.section = "cards"; P.S.lang = lang || "en"; P.S.q = "";
     return { P, home };
   };
-  const names = (P, open) => {
-    const c = P.cardById(ca);
-    /* MOVED: a chip's name is now a button that opens the intent's window, so the name is read on either element. Was:
-       /<span class="nm">[^<]*<\/span>/g */
-    const chips = (P.intentHtml(c).match(/<(span|button)[^>]* class="nm"[^>]*>[^<]*<\/\1>/g) || []).map((s) => s.replace(/<[^>]+>/g, ""));
-    P.S.intentPick = { dir: open.dir, id: ca, q: "", at: 0, open: true };
-    const offers = (P.intentFoundHtml(c).match(/<span class="tt">[^<]*<\/span>/g) || []).map((s) => s.replace(/<[^>]+>/g, ""));
-    return { chips, offers };
+  /* The scenario rows of a reply, ticked or not: [name, ticked], in the order drawn. */
+  const rowsOf = (P, c) => Array.from(P.intentRowsHtml(c).matchAll(/aria-checked="(true|false)" class="ed-tk"[^>]*><i><\/i><span>([^<]*)<\/span>/g), (m) => [m[2], m[1] === "true"]);
+  const names = (P) => {
+    const rows = rowsOf(P, P.cardById(ca));
+    return { ticked: rows.filter((r) => r[1]).map((r) => r[0]), offers: rows.filter((r) => !r[1]).map((r) => r[0]) };
   };
 
   const { P } = pageOn(opened, "en");
-  const n1 = names(P, opened);
-  check(n1.chips.join("|") === "Berth change|Harbour fee" && n1.offers.join("|") === "asking about the tide",
-    "tpf2 the card's chips name its intents by their topics, and the picker offers the one with none by its clause: chips "
-    + JSON.stringify(n1.chips) + ", offers " + JSON.stringify(n1.offers));
+  const n1 = names(P);
+  check(n1.ticked.join("|") === "Berth change|Harbour fee" && n1.offers.join("|") === "asking about the tide",
+    "tpf2 the reply's ticked rows name its scenarios by their topics, and the list offers the one with none by its clause: ticked "
+    + JSON.stringify(n1.ticked) + ", offers " + JSON.stringify(n1.offers));
 
   const cB = P.cardById(cb);
-  const byTopic = P.intentFound(cB, "berth CHANGE").map((t) => t.id).join(",");
-  const byClause = P.intentFound(cB, "changing your").map((t) => t.id).join(",");
+  const idOf = { "Berth change": r1, "asking about the tide": r2, "Harbour fee": r3 };
+  const found = (q) => { P.S.intentPick = { dir: opened.dir, id: cb, q }; const out = rowsOf(P, cB).filter((r) => !r[1]).map((r) => idOf[r[0]] || r[0]).join(","); P.S.intentPick = null; return out; };
+  const byTopic = found("berth CHANGE");
+  const byClause = found("changing your");
   /* Both languages shown: the name is the English topic, and the Polish one is found as the Polish clause is. */
   P.S.lang = "both";
-  const byOther = P.intentFound(cB, "zmiana miejsca").map((t) => t.id).join(",");
-  const byOtherClause = P.intentFound(cB, "zmianą").map((t) => t.id).join(",");
+  const byOther = found("zmiana miejsca");
+  const byOtherClause = found("zmianą");
   P.S.lang = "en";
   check(byTopic === r1 && byClause === r1 && byOther === r1 && byOtherClause === r1,
-    "tpf3 the picker finds the intent by a word of its topic and by a word of its clause, and with both languages shown by"
+    "tpf3 the list's search finds the scenario by a word of its topic and by a word of its clause, and with both languages shown by"
     + " the other language's topic and clause: " + JSON.stringify([byTopic, byClause, byOther, byOtherClause]));
 
   const find = (q) => { P.S.q = q; const out = P.visibleCards().map((c) => c.id).sort().join(","); P.S.q = ""; return out; };
@@ -140,34 +139,29 @@ async function main(argv) {
     const html = P.__get("$")("#main").innerHTML; P.S.q = ""; P.S.section = "cards"; return html;
   };
   const t0 = tableOf("");
-  const rows = t0.split('<tr class="tag-row').slice(1);
+  const rows = t0.split("<tr ").slice(1);
   const row1 = rows.find((r) => r.indexOf('data-id="' + r1 + '"') >= 0) || "";
   const row2 = rows.find((r) => r.indexOf('data-id="' + r2 + '"') >= 0) || "";
-  /* MOVED AT THE OWNER'S NOTES OF 16 DECEMBER. Was, from piece A: the row leads with the topic's field, the clause as its
-     placeholder. The table is read now, not edited: the row leads with the topic as text after its tick, the clause dimmed in its
-     place where the intent has no topic, so the row still reads by its name either way. */
-  const firstCell = (r) => {
-    const m = /<td class="t-title">(?:<span class="n">)?([^<]*)/.exec(r);
-    return m ? m[1] : "";
-  };
-  check(firstCell(row1) === "Berth change" && firstCell(row2) === "asking about the tide" && /<td class="t-title"><span class="n">/.test(row2)
-        && /<td>changing your berth<\/td>/.test(row1),
-    "tpf5a each row of the Intents table leads with the name, the topic, the clause dimmed in its place where it has"
-    + " none, and the clause's cell shows the clause: " + JSON.stringify([firstCell(row1), firstCell(row2)]));
-  const hit = (q) => tableOf(q).split('<tr class="tag-row').slice(1).map((r) => (/data-id="([^"]*)"/.exec(r) || [])[1]).join(",");
+  /* the row leads with the topic, or the clause where the scenario has none; what its replies are stands beside it */
+  const firstCell = (r) => ((/<td class="t-title"[^>]*>([^]*?)<\/td>/.exec(r) || [])[1] || "").replace(/<[^>]*>/g, "").trim();
+  check(firstCell(row1) === "Berth change" && firstCell(row2) === "asking about the tide" && /<span class="sc-t">/.test(row1),
+    "tpf5a each row of the Scenarios list leads with the topic, or with the clause where it has none, and shows the replies linked to it: "
+    + JSON.stringify([firstCell(row1), firstCell(row2)]));
+  const hit = (q) => tableOf(q).split("<tr ").slice(1).map((r) => (/data-id="([^"]*)"/.exec(r) || [])[1]).filter(Boolean).join(",");
   check(hit("berth change") === r1 && hit("changing your") === r1 && hit("fee") === r3,
     "tpf5b the table's search finds an intent by its topic and by its clause: " + JSON.stringify([hit("berth change"), hit("changing your"), hit("fee")]));
 
   const { P: Ppl } = pageOn(opened, "pl", "pl");
-  const n2 = names(Ppl, opened);
-  check(n2.chips.join("|") === "Zmiana miejsca|Harbour fee" && n2.offers.join("|") === "pytaniem o pływ",
+  const n2 = names(Ppl);
+  check(n2.ticked.join("|") === "Zmiana miejsca|Harbour fee" && n2.offers.join("|") === "pytaniem o pływ",
     "tpf6 with Polish shown the Polish topic is the name, an English-only topic comes before a Polish clause, and the"
-    + " intent with no topic is named by its Polish clause: chips " + JSON.stringify(n2.chips) + ", offers " + JSON.stringify(n2.offers));
+    + " intent with no topic is named by its Polish clause: ticked " + JSON.stringify(n2.ticked) + ", offers " + JSON.stringify(n2.offers));
 
+  await S.saveVariables(dir, { list: [{ name: "TIDE_NOTE", rules: [{ key: "r1", when: [{ fact: "intent", op: "oneof", value: [r1] }], write: { en: "Mind the tide." } }] }] });
   const refused = await S.deleteTag(dir, r1);
   const said = JSON.stringify(refused && refused.vars || refused);
   check(refused && refused.refused === "in use" && refused.tag && refused.tag.name === "Berth change",
-    "tpf7 a delete refused because a card uses the intent names it by its topic: " + JSON.stringify(refused && refused.tag) + " " + said.slice(0, 120));
+    "tpf7 a delete refused because a variable's rule asks for the intent names it by its topic: " + JSON.stringify(refused && refused.tag) + " " + said.slice(0, 120));
 
   const ruled = (await S.addTag(dir, "request", { en: "watching the weather" })).tag.id;
   await S.saveVariables(dir, { list: [{ name: "TIDE_NOTE", rules: [{ key: "r1", when: [{ fact: "intent", op: "oneof", value: [ruled] }], write: { en: "Mind the tide." } }] }] });
@@ -205,9 +199,9 @@ async function main(argv) {
     plants: [
       { mark: "c1018-topic-first", leg: "tpf2", rel: "ui/app.js", line: "  const label = (t, ls) => (t ? (false" },
       { mark: "c1018-pick-topic", leg: "tpf3", rel: "ui/app.js",
-        line: '        || (sh.length && sh.some((l) => text(t.clause, l).toLowerCase().indexOf(w) >= 0)));' },
+        line: '        const hay = (name + " " + (t ? ceLangs().map((l) => text(t.clause, l)).join(" ") : "")).toLowerCase();' },
       { mark: "c1018-hay-topic", leg: "tpf4", rel: "ui/app.js", line: "      const l = tagText(t), tp = {};" },
-      { mark: "c1018-tag-name", leg: "tpf5a", rel: "ui/app.js", line: '      + "<td></td>"' }, /* the topic's fields out */
+      { mark: "c1018-tag-name", leg: "tpf5a", rel: "ui/app.js", line: '          title: "",' }, /* the topic out of its row */
       { mark: "c1018-tag-words", leg: "tpf7", rel: "src/studio.mjs",
         line: "  return tag && tag.kind === \"request\" ? pick(tag.clause) : pick(tag && tag.label);" },
     ],

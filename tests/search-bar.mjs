@@ -88,13 +88,13 @@ const SAYS = {
   en: { catalogs: "Search catalogs", team: "Search team members", settings: "Search settings", maintenance: "Search maintenance", admin: "Search people and teams",
     cards: "Search replies and categories", intents: "Search scenarios", paths: "Search replies by title",
     variables: "Search variables", proposals: "Search what waits", archive: "Search revisions",
-    none: { variables: "No variable matches this search.", archive: "No revision matches this search.",
+    none: { variables: "No variable matches “zzqqxx”", archive: "No revision matches this search.",
       proposals: "Nothing that waits matches this search." }, off: "No search on this page", noSetting: "No setting matches this search.",
     noMaint: "Nothing in Maintenance matches this search.", settingsTab: "Settings", maintTab: "Maintenance" },
   pl: { catalogs: "Szukaj katalogów", team: "Szukaj członków zespołu", settings: "Szukaj w ustawieniach", maintenance: "Szukaj w Konserwacji", admin: "Szukaj osób i zespołów",
     cards: "Szukaj odpowiedzi i kategorii", intents: "Szukaj sytuacji", paths: "Szukaj odpowiedzi po tytule",
-    variables: "Szukaj zmiennych", proposals: "Szukaj wśród oczekujących", archive: "Szukaj wydań",
-    none: { variables: "Żadna zmienna nie pasuje do tego wyszukiwania.", archive: "Żadne wydanie nie pasuje do tego wyszukiwania.",
+    variables: "Szukaj zmiennych", proposals: "Szukaj wśród oczekujących", archive: "Szukaj wersji",
+    none: { variables: "Żadna zmienna nie pasuje do „zzqqxx”", archive: "Żadna wersja nie pasuje do tego wyszukiwania.",
       proposals: "Nic z\u00a0oczekujących nie pasuje do tego wyszukiwania." },
     off: "Na tej stronie nie ma wyszukiwania", noSetting: "Żadne ustawienie nie pasuje do tego wyszukiwania.",
     noMaint: "Nic w Konserwacji nie pasuje do tego wyszukiwania.", settingsTab: "Ustawienia", maintTab: "Konserwacja" },
@@ -275,7 +275,7 @@ async function main() {
     await leg("sb2", async () => {
       const f = {}, seen = {};
       const LIVE = ["cards", "intents", "paths", "variables", "proposals", "archive"], OFF = ["facts", "stats", "settings"];
-      const LANG_LIVE = ["cards", "intents", "paths", "proposals"], LANG_OFF = ["facts", "variables", "archive", "stats", "settings"];
+      const LANG_LIVE = ["cards", "intents", "paths", "variables", "proposals"], LANG_OFF = ["facts", "archive", "stats", "settings"];
       for (const lang of ["en", "pl"]) {
         const w = SAYS[lang], { page, errors } = await boot(browser, Object.assign({ pl: lang === "pl" }, O));
         await act(page, "to-project", { "data-dir": A.dir });
@@ -515,7 +515,7 @@ async function main() {
         await act(page, "section", { "data-v": sec });
         const all = await rowsOn(page);
         /* a word from the last row's name (its first field, where the page draws one), so that row stays and rows without it go */
-        const word = await page.evaluate(() => { const rows = document.querySelectorAll("#main [data-ctx]"), last = rows[rows.length - 1];
+        const word = await page.evaluate(() => { const rows = document.querySelectorAll("#main [data-ctx]"), last = Array.from(rows).filter((r) => r.innerText.trim()).pop(); /* the last row drawn: one out of view stands bare */
           const cell = last && last.querySelector("input.field"), said = cell ? cell.value : (last && last.innerText) || "";
           const ws = said.toLowerCase().match(/[a-z]{5,}/g) || []; return ws.sort((a, b) => b.length - a.length)[0] || ""; });
         await type(page, word); await sleep(500);
@@ -578,7 +578,7 @@ async function main() {
         for (const sec of ["variables", "archive", "proposals"]) {
           await act(page, "section", { "data-v": sec });
           await sleep(300); await type(page, "zzqqxx"); await sleep(400);
-          none[sec] = await page.evaluate(() => ((document.querySelector("#main [data-none]") || {}).textContent || "").trim());
+          none[sec] = await page.evaluate(() => ((document.querySelector("#main [data-none], #main .rc-none h2") || {}).textContent || "").trim());
           if (sec === "proposals") {
             /* Review's line where the first thing would stand: small, dim and to the left, as the other pages' */
             said.rvLine = await page.evaluate(() => { const e = document.querySelector("#stkStage [data-none]"), st = document.querySelector("#stkStage");
@@ -606,7 +606,7 @@ async function main() {
       /* each new page narrowed by a word from its own rows, and emptied by words that match nothing */
       const { page, errors } = await boot(browser, O);
       await act(page, "to-project", { "data-dir": S.dir });
-      const COUNT = { variables: "#main .vr-list .vr-li", archive: '#main tr[data-ctx="edition"]' };
+      const COUNT = { variables: "#main .reg tr.pick", archive: '#main tr[data-ctx="edition"]' };
       const NARROW = { variables: "greet", archive: "wicks" };
       const count = (sel) => page.evaluate((sel) => document.querySelectorAll(sel).length, sel);
       for (const sec of Object.keys(COUNT)) {
@@ -618,9 +618,9 @@ async function main() {
         await type(page, "zzqqxx"); await sleep(400);
         const nothing = await count(COUNT[sec]);
         const unpublished = await page.evaluate(() => /never published/.test(document.querySelector("#main").textContent));
-        const line = await page.evaluate(() => Array.from(document.querySelectorAll("#main [data-none]")).map((e) => e.textContent.trim()));
+        const line = await page.evaluate(() => Array.from(document.querySelectorAll("#main [data-none], #main .rc-none h2")).map((e) => e.textContent.trim()));
         await type(page, ""); await sleep(300);
-        const lineGone = await page.evaluate(() => document.querySelectorAll("#main [data-none]").length === 0);
+        const lineGone = await page.evaluate(() => document.querySelectorAll("#main [data-none], #main .rc-none").length === 0);
         f[sec] = all > 1 && narrowed >= 1 && narrowed < all && nothing === 0 && !unpublished && line.length === 1 && line[0] === SAYS.en.none[sec] && lineGone;
         seen[sec] = { all, narrowed, nothing, unpublished, line, lineGone };
       }

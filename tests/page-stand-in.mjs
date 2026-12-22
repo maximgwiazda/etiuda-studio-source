@@ -18,7 +18,7 @@ const BOOT_FROM = "  boot();\n})();";
 /** An element that records. Unknown methods are no-ops and unknown properties are undefined. */
 function element(sel, doc) {
   const el = {
-    __sel: sel, _html: "", attrs: {}, children: [], hidden: false, isConnected: false,
+    __sel: sel, ownerDocument: doc, _html: "", attrs: {}, children: [], hidden: false, isConnected: false,
     parentNode: null, nextSibling: null, previousSibling: null, firstChild: null, style: {},
     dataset: {}, className: "", textContent: "", value: "", checked: false,
     classList: { add() {}, remove() {}, toggle() {}, contains() { return false; } },
@@ -32,6 +32,7 @@ function element(sel, doc) {
     insertBefore(c, ref) { if (c.remove) c.remove(); const i = ref ? this.children.indexOf(ref) : -1; this.children.splice(i < 0 ? this.children.length : i, 0, c); c.parentNode = this; return c; },
     remove() { const p = this.parentNode, i = p && p.children ? p.children.indexOf(this) : -1; if (i >= 0) p.children.splice(i, 1); this.parentNode = null; },
     insertAdjacentHTML(pos, h) { (this.inserts = this.inserts || []).push([pos, h]); this._html = pos === "afterbegin" ? h + this._html : this._html + h; },
+    after() {},
     querySelector(sel) { return element(sel, doc); }, querySelectorAll() { return []; },
     closest() { return null; }, matches() { return false; }, contains() { return false; },
     getBoundingClientRect() { return { top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0 }; },
@@ -72,9 +73,9 @@ const NAMES = ["S", "ACTS", "T", "C", "rowHtml", "viewBar", "editorHtml", "cardA
   "stampHtml", "nextHtml", "nextFound", "nextFoundHtml", "nextKey", "nextMove", "setNext", "tookLinks", "markOf",
   "likelyFor", "edHead",
   /* the card window's Advanced, its preview bubble and its findings marked in place (the card window's sheet) */
-  "cardOwnHtml", "pvHtml", "pvOf", "ckPlaces", "ckPaint", "ckBubbleHtml", "ceFoldSaid",
+  "layoutHtml", "ceSeeHtml", "ckPlaces", "ckPaint", "ckBubbleHtml",
   /* assigned intents as chips and search picker (board 960) */
-  "intentHtml", "intentFound", "intentFoundHtml", "intentKey", "intentAdd", "intentRemove", "focusFinding",
+  "intentHtml", "intentRowsHtml", "intentAdd", "intentRemove", "focusFinding",
   /* the team's candidates in the editor and titles in the shown language (S3c carves) */
   "teamHtml", "teamRead", "titleShown",
   /* (the unconnected Overview map's noneHtml, noneGeom, noneLay, fitNone, famGuess and famFit went with the map, board 994) */
@@ -129,7 +130,7 @@ const NAMES = ["S", "ACTS", "T", "C", "rowHtml", "viewBar", "editorHtml", "cardA
   /* two findings of the mended window legs (tests/windowleg-finds.mjs) */
   "stkCardHtml", "sxKeysRows",
   /* the intent and category windows' bodies (tests/tag-window.mjs) */
-  "tagWinParts", "tagWinNew", "tagWinOpen", "tagWinLang", "tagWinSaveWord", "tagWinPaint", "tagWinCreate", "tagCoverHtml", "winLangTabs", "TAG_HINT"];
+  "tagWinParts", "tagWinNew", "tagWinOpen", "tagWinLang", "tagWinSaveWord", "tagWinPaint", "tagWinSays", "tagWinDirtySecs", "ceSaysOf", "tagWinCreate", "tagCoverHtml", "winLangTabs", "TAG_HINT"];
 
 export function loadPage({ api, uiLang, source, sources, vars } = {}) {
   const scripts = uiScripts(ROOT);
@@ -192,6 +193,10 @@ export function loadPage({ api, uiLang, source, sources, vars } = {}) {
   sandbox.window = sandbox;
   sandbox.self = sandbox;
   vm.createContext(sandbox);
+  /* The engine's editor panel is a module the page imports at boot; here it is read off the pinned file and handed over the same way. */
+  const panel = fs.readFileSync(path.join(ROOT, "engine", "pinned", "src", "modules", "ed-panel.js"), "utf8");
+  const cut = panel.lastIndexOf("export {"), names = panel.slice(cut + 8, panel.indexOf("}", cut));
+  vm.runInContext("window.ED_PANEL = (() => {\n" + panel.slice(0, cut) + "\nreturn {" + names + "};\n})();", sandbox, { filename: "ed-panel.js" });
   for (const rel of scripts) {
     if (rel !== UI_HEAD) { vm.runInContext(texts.get(rel), sandbox, { filename: path.posix.basename(rel) }); continue; }
     if (uiLang) sandbox.STUDIO_T.force(uiLang);

@@ -123,8 +123,9 @@ let doorButtonsWere = false;
   async function sxKept(key, now, was, keep) {
     const p = sxPresses[key] || (sxPresses[key] = { n: 0, open: 0 });
     if (!p.open++) p.held = was;
-    const n = ++p.n, r = await keep(now);
-    p.open--;
+    const n = ++p.n;
+    let r;
+    try { r = await keep(now); } finally { p.open--; }
     if (!(r && r.error)) p.held = now;
     return { r, held: p.held, newest: n === p.n };
   }
@@ -404,7 +405,7 @@ let doorButtonsWere = false;
     rows.push(sxRow("ai-key", "key", T("Key"), m.key ? T("Set by the organisation in Group Policy, where every user of this computer can read it.")
       : T("Stored on this computer, encrypted for this Windows account, and never logged."),
       '<input class="field" type="password" data-ai-f="key" spellcheck="false" autocomplete="off" aria-label="' + esc(T("Key")) + '" value=""'
-        + (a.hasKey ? ' placeholder="' + esc(T("A key is saved. A new one replaces it.")) + '"' : "") + (m.key ? " disabled" : "") + ">"
+        + (a.hasKey ? ' placeholder="' + esc(T("Key saved. A new one replaces it.")) + '"' : "") + (m.key ? " disabled" : "") + ">"
         + aiManagedMark(m.key)
         + (a.hasKey && !m.key ? '<button class="btn sm" data-act="ai-forget" title="' + esc(T("Removes the AI service's key from this computer."))
           + '">' + esc(T("Forget the key")) + "</button>" : "")));
@@ -1563,8 +1564,8 @@ let doorButtonsWere = false;
       + (apart.length ? T("Nothing of yours is deleted: the teams led from this computer, their members and their catalogs stay as they are, and changes in Etiuda Desk that were not yet sent come back after you sign in.")
         : T("Nothing of yours is deleted: your teams, their members and their catalogs stay as they are, and changes in Etiuda Desk that were not yet sent come back after you sign in."));
     const theirs = !apart.length ? "" : " " + (apart.every((n) => !!n)
-      ? T("The teams led from another computer ({NAMES}) come under the new key with their members. Each one's catalog comes back from a member's computer; if no member has it, it does not come back.", { NAMES: apart.join(", ") })
-      : T("Teams led from another computer come under the new key with their members. Each one's catalog comes back from a member's computer; if no member has it, it does not come back."));
+      ? T("The teams led from another computer ({NAMES}) come under the new key with their members. Each one's catalog comes back from a team member's computer; if no team member has it, it does not come back.", { NAMES: apart.join(", ") })
+      : T("Teams led from another computer come under the new key with their members. Each one's catalog comes back from a team member's computer; if no team member has it, it does not come back."));
     return "<h2>" + esc(T("Replace the keys?")) + '</h2><div class="body" data-keys-replace>'
       + part(T("First, secure the account."), T("Change the password of your Google or Microsoft account and sign the lost computer out there. Otherwise whoever has it can sign in to Etiuda again and receive the new keys."))
       + part(T("What it does."), T("Etiuda makes new keys for your teams and your synced copy. Once it has finished, the old ones open nothing new anywhere. What a lost computer has already received stays on it; replacing the keys cannot delete that."))
@@ -2288,7 +2289,8 @@ let doorButtonsWere = false;
     "lic-switch": async (el) => {
       const v = el.getAttribute("data-v");
       if ((v !== "on" && v !== "off") || !API || !API.licenceSwitch) return;
-      const r = await API.licenceSwitch(v === "on");
+      let r = null;
+      try { r = await API.licenceSwitch(v === "on"); } catch { r = null; } /* rejected: not confirmed, and the licence read again */
       if (!r || r.error) { S.licSwitchSaid = await switchUnknown(r) || errOf(r); paint(); return; }
       S.licSwitchSaid = null; S.lic = r; if (r.seatsNow) leadSeatsTook(r.seatsNow);
       paint();
@@ -2302,7 +2304,8 @@ let doorButtonsWere = false;
     "switch-ask": async () => {
       if (!API || !API.licenceSwitch || !S.lic) return;
       const pick = S.switchPick === "on" || S.switchPick === "off" ? S.switchPick : S.lic.orgDesks ? "on" : "off";
-      const r = await API.licenceSwitch(pick === "on");
+      let r = null;
+      try { r = await API.licenceSwitch(pick === "on"); } catch { S.switchPick = null; } /* the pick goes: the radios show the licence's */
       if (!r || r.error) { S.licSwitchSaid = await switchUnknown(r) || errOf(r); paint(); return; }
       S.licSwitchSaid = null; S.switchAsk = "done"; S.lic = r; if (r.seatsNow) leadSeatsTook(r.seatsNow);
       paint();

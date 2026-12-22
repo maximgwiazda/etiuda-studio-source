@@ -80,18 +80,17 @@ function engineVars() {
 /* THE COPYWRITER'S PAIRS, as the draft writes them. A key ending " ##" and a word is one English sentence with two Polish ones. */
 const WORDS = [
   ["A1", "Variables", "Zmienne"],
-  ["A2", "Words a desk writes in as a reply is copied, chosen by the hour, the language, the customer's name and gender, the scenario and the agent. Change Etiuda's own, or make your own.", "Słowa, które stanowisko wstawia w chwili kopiowania odpowiedzi, dobrane do godziny, języka, imienia i płci klienta, sytuacji i agenta. Wbudowane można zmieniać, a własne tworzyć od zera."],
   ["A3", "New variable", "Nowa zmienna"], ["A4", "Etiuda's own", "Wbudowane"], ["A5", "Your team's", "Własne"],
-  ["A6", "Your team's variables gather here.", "Tu pojawią się własne zmienne zespołu."],
+  ["A6", "None yet. A variable holds words a reply takes as it is copied.", "Jeszcze żadnej. Zmienna przechowuje słowa, które odpowiedź przyjmuje przy kopiowaniu."],
   ["A7", "Etiuda's own ##chip", "wbudowana"], ["A8", "your team's", "własna"], ["A9", "changed", "zmieniona"], ["A10", "new", "nowa"],
-  ["A11", "Greeting by the hour", "Powitanie dobrane do godziny"], ["A12", "The customer, addressed", "Zwrot do klienta"],
-  ["A13", "The customer's full name, for a mention", "Imię i nazwisko klienta, do wzmianki"],
+  ["A11", "A greeting by the hour", "Powitanie zależne od godziny"], ["A12", "The customer's name, to address them", "Imię klienta, gdy się do niego zwracamy"],
+  ["A13", "The customer's full name", "Imię i nazwisko klienta"],
   ["A14", "Words by the customer's gender", "Słowa dobrane do płci klienta"], ["A15", "Words by the time of day", "Słowa dobrane do pory dnia"],
-  ["A16", "The chosen scenario in the instrumental", "Wybrana sytuacja w narzędniku"], ["A17", "The chosen scenario in the nominative", "Wybrana sytuacja w mianowniku"],
+  ["A16", "The chosen scenario, worded for a sentence", "Wybrana sytuacja, w formie do zdania"], ["A17", "The chosen scenario's name", "Nazwa wybranej sytuacji"],
   ["A18", "The agent's name as customers see it", "Imię agenta widoczne dla klientów"], ["A19", "The agent's initials", "Inicjały agenta"],
-  ["A20", "Who is on the chat, for a note", "Kto jest po drugiej stronie czatu, do notatki"], ["A21", "What was done, for a note", "Co zrobiono, do notatki"],
-  ["A23", "Back to Etiuda's own", "Przywróć ustawienia domyślne"], ["A24", "Restored Etiuda's own {VAR}.", "Przywrócono domyślne ustawienia {VAR}."],
-  ["A25", "Delete", "Usuń"], ["A26", "Deleted the variable {VAR}.", "Usunięto zmienną {VAR}."],
+  ["A20", "Who is on the chat, for a comment", "Kto jest na czacie, do komentarza"], ["A21", "What was done, for a comment", "Co zrobiono, do komentarza"],
+  ["A23", "Back to Etiuda's own", "Przywróć ustawienia domyślne"], ["A24", "“{NAME}” is Etiuda's own again.", "Przywrócono ustawienia domyślne: „{NAME}”."],
+  ["A25", "Delete", "Usuń"], ["A26", "Deleted “{NAME}”. ##variable", "Usunięto zmienną „{NAME}”."],
   ["A27", "Name, in capitals", "Nazwa wielkimi literami"], ["A28", "What it is for", "Do czego służy"],
   ["A29", "Capital letters and digits, starting with a letter.", "Wielkie litery i cyfry, na początku litera."],
   ["A30", "{VAR} is already a variable here.", "Zmienna {VAR} już tu jest."],
@@ -129,7 +128,7 @@ const WORDS = [
   /* E8 to E10, the inline form's lines beside the text, went with the list of variables (the owner's ruling). */
   ["L1", "This reply gives {VAR} fewer words than it has rules; the rest write the first.", "Ta odpowiedź podaje dla {VAR} mniej słów, niż zmienna ma reguł; w pozostałych wstawiane są pierwsze."],
   ["L2", "This reply gives {GENDER} no words for nonbinary, so for a nonbinary customer the desk leaves that place to the agent.", "Ta odpowiedź nie podaje słów {GENDER} dla płci niebinarnej, więc przy płci niebinarnej stanowisko zostawi to miejsce agentowi."],
-  ["N1", "The customer's first name, in the genitive", "Imię klienta w dopełniaczu"],
+  ["N1", "The customer's name in the genitive", "Imię klienta w dopełniaczu"],
   ["N2", "The customer's first name, as written", "Imię klienta bez odmiany"], ["N3", "first name, genitive", "imię w dopełniaczu"],
 ];
 
@@ -154,6 +153,9 @@ async function main(argv) {
     undoBulk: (d) => wire(S.undoBulk(d)),
     cardHistory: (d, i) => wire(S.cardHistory(d, i)),
     renameVariable: (d, from, to) => wire(S.renameVariable(d, from, to)),
+    putVariable: (d, o) => wire(S.putVariable(d, o)),
+    deleteVariable: (d, n) => wire(S.deleteVariable(d, n)),
+    changedSince: (d) => wire(S.changedSince(d)),
     close: async () => ({ ok: true }),
     open: (d) => wire(S.openProject(d)), proposals: async () => ({}),
   };
@@ -203,11 +205,11 @@ async function main(argv) {
     await openIn(P);
     P.paint();
     const main = home.node("#main").innerHTML;
-    check(text(main).indexOf("Your team's variables gather here.") >= 0 && /<h1>Variables<\/h1>/.test(main)
-          && main.indexOf("Words a desk writes in") >= 0 && /data-act="vr-new"/.test(main),
-      "3b the title, the summary, New variable, and the team's empty group saying what gathers there");
-    check(/class="vr-li on"[^>]*data-v="NAME_VOCATIVE"/.test(main) && main.indexOf("How the team addresses customers") >= 0,
-      "3c the page opens on {NAME_VOCATIVE}, with the team's address at its head");
+    check(text(main).indexOf("None yet. A variable holds words a reply takes as it is copied.") >= 0 && /<h1>Variables<\/h1>/.test(main)
+          && /data-act="vr-new"/.test(main) && !/vr-open/.test(main),
+      "3b the title, New variable, and the team's empty group saying what a variable is; none is open: " + JSON.stringify(text(main).slice(0, 300)));
+    P.ACTS["vn-open"](el({ "data-id": "NAME_VOCATIVE" }));
+    check(home.node("#main").innerHTML.indexOf("How the team addresses customers") >= 0, "3c {NAME_VOCATIVE} opened has the team's address at its head");
     const rail = home.node("#rail").innerHTML;
     check(/data-v="variables"[^>]*>.*Variables.*<span class="num">13<\/span>/.test(rail), "3d the rail's row, under Quick facts, counting 13");
   }
@@ -216,6 +218,7 @@ async function main(argv) {
   {
     const { home, P } = pageIn("en");
     await openIn(P);
+    P.S.vr = { name: "NAME_VOCATIVE" };
     P.paint();
     P.ACTS["vr-pax"](el({ "data-l": "pl", "data-v": "titleFirst" }));
     await P.flushVars();
@@ -232,15 +235,14 @@ async function main(argv) {
     const pax = file().variables.list[0];
     check(pax.rules[0].write.en === "Mr {@surname}" && JSON.stringify(pax.rules) === JSON.stringify(VARS.varAddressRules("titleFirst", "titleSurname")),
       "4c English cards, Title and surname, joins the Polish choice in the same rules");
-    P.ACTS["vr-back"]();
-    await P.flushVars();
+    await P.ACTS["vr-back"]();
     const bar = home.node("#undo").innerHTML;
-    check(!("variables" in file()) && text(bar).indexOf("Restored Etiuda's own {NAME_VOCATIVE}.") >= 0 && /data-act="card-undo"/.test(bar),
+    check(!("variables" in file()) && text(bar).indexOf("“The customer's name, to address them” is Etiuda's own again.") >= 0 && /data-act="card-undo"/.test(bar),
       "4d Back to Etiuda's own takes the rules away, and the bar says so with an Undo: " + JSON.stringify(text(bar)));
     await P.ACTS["card-undo"]();
     await P.flushVars();
     check(file().variables && file().variables.list[0].name === "NAME_VOCATIVE" && P.S.undo === null, "4e and Undo brings them back");
-    P.ACTS["vr-back"](); await P.flushVars(); P.S.undo = null;
+    await P.ACTS["vr-back"](); P.S.undo = null;
   }
 
   /* ---- 5. A VARIABLE MADE FROM NOTHING ---------------------------------------------------------------------------------- */
@@ -290,9 +292,8 @@ async function main(argv) {
     check(/<span class="chip vr-w" contenteditable="false" data-w="first-voc">first name, vocative<\/span>/.test(main)
           && main.indexOf(">Otherwise<") >= 0 && main.indexOf('title="Drag to change the order"') >= 0,
       "5e the words show the chip by its name, Otherwise heads the last rule, and a rule can be dragged");
-    P.ACTS["vr-del"]();
-    await P.flushVars();
-    check(!(file().variables || { list: [] }).list.some(x => x.name === "REPLYBY") && text(home.node("#undo").innerHTML).indexOf("Deleted the variable {REPLYBY}.") >= 0,
+    await P.ACTS["vr-del"]();
+    check(!(file().variables || { list: [] }).list.some(x => x.name === "REPLYBY") && text(home.node("#undo").innerHTML).indexOf("Deleted “{REPLYBY}”.") >= 0,
       "5f Delete takes it away, with an Undo");
     await P.ACTS["card-undo"](); await P.flushVars(); P.S.undo = null;
 
@@ -332,7 +333,7 @@ async function main(argv) {
     check(after5t.indexOf("INTENT_X") >= 0 && P.S.vr.name === "INTENT_X" && !P.S.vr.fresh,
       "5t a name refused after the field was left puts back the name the variable had when that typing began, never an older one: "
       + JSON.stringify({ after5t, name: P.S.vr.name }));
-    P.ACTS["vr-del"](); await P.flushVars(); P.S.undo = null; P.S.vr.name = "HOURS";
+    await P.ACTS["vr-del"](); P.S.undo = null; P.S.vr.name = "HOURS";
 
     // 5h: picking another variable while a new draft has text in it asks before discarding
     P.ACTS["vr-new"]();
@@ -393,11 +394,13 @@ async function main(argv) {
     await P.flushVars();
     check(kept && kept.evening === "17:00" && file().variables.hours.evening === "17:00",
       "6a an evening moved to 17:00 is kept, and one before the afternoon is not: " + JSON.stringify(file().variables.hours));
-    P.S.vr.hours = null; P.paint();
+    P.S.vr = { name: null }; P.paint();
+    const greeted = /changed/.test((/<tr[^>]*data-id="GREET"[^]*?<\/tr>/.exec(home.node("#main").innerHTML) || [""])[0]);
+    P.S.vr = { name: "GREET" }; P.paint();
     const main = home.node("#main").innerHTML;
-    check(text(main).indexOf("Etiuda's own: 18:00") >= 0 && /data-v="GREET"[^>]*>.*?changed/.test(main.replace(/\n/g, "")),
+    check(text(main).indexOf("Etiuda's own: 18:00") >= 0 && greeted,
       "6b Etiuda's own hour is said under the moved one, and the list marks {GREET} changed");
-    P.ACTS["vr-back"](); await P.flushVars(); P.S.undo = null;
+    await P.ACTS["vr-back"](); P.S.undo = null;
     const left = file().variables || {};
     check(!left.hours && !(left.list || []).some(x => x.name === "GREET"), "6c Back to Etiuda's own puts the hours back");
   }
@@ -467,7 +470,9 @@ async function main(argv) {
     await openIn(P);
     P.S.vr = { name: "NAME_VOCATIVE" };
     P.paint();
-    const t = text(home.node("#main").innerHTML);
+    let t = text(home.node("#main").innerHTML);
+    P.S.vr = { name: null }; P.paint();
+    t += text(home.node("#main").innerHTML);
     check(t.indexOf("Zmienne") >= 0 && t.indexOf("Wbudowane") >= 0 && t.indexOf("wbudowana") >= 0 && t.indexOf("Po imieniu") >= 0
           && t.indexOf("Jak zespół zwraca się do klientów") >= 0 && t.indexOf("W innym razie") >= 0,
       "9a the page speaks Polish whole, the group and the chip each in their own form");
@@ -504,9 +509,9 @@ async function main(argv) {
           && [own, editable, bare, args].every((l) => Array.isArray(l) && l.indexOf("PAX") < 0),
       "11a Etiuda's own and the ones a catalog may set are the pinned engine's two lists, and neither they nor the field hints offer {PAX}: "
       + JSON.stringify({ own, editable }));
-    P.S.vr = { name: "NAME_VOCATIVE" }; P.paint();
+    P.S.vr = { name: null }; P.paint();
     const main = home.node("#main").innerHTML, menu = P.vrInsHtml("pl");
-    const listed = [...main.matchAll(/data-act="vr-open" data-v="([^"]+)"/g)].map((m) => m[1]);
+    const listed = [...main.matchAll(/data-act="vn-open" data-id="([^"]+)"/g)].map((m) => m[1]);
     const offered = [...menu.matchAll(/data-act="vr-ins" data-v="([^"]+)"/g)].map((m) => m[1]);
     check(["NAME_VOCATIVE", "NAME_GENITIVE", "NAME_NOMINATIVE", "NAME"].every((n) => listed.indexOf(n) >= 0 && offered.indexOf(n) >= 0)
           && listed.indexOf("PAX") < 0 && offered.indexOf("PAX") < 0 && text(main).indexOf("{PAX}") < 0
@@ -523,7 +528,9 @@ async function main(argv) {
       Object.assign(P.S, { open, screen: "project", section: "variables", lang: "both", vr: { name: "NAME_VOCATIVE" } });
       P.paint();
       const main = home.node("#main").innerHTML;
-      return { t: text(main), listed: [...main.matchAll(/data-act="vr-open" data-v="([^"]+)"/g)].map((x) => x[1]),
+      P.S.vr = { name: null }; P.paint();
+      const list = home.node("#main").innerHTML;
+      return { t: text(main), listed: [...list.matchAll(/data-act="vn-open" data-id="([^"]+)"/g)].map((x) => x[1]),
         offered: [...P.vrInsHtml(langsOf[0]).matchAll(/data-act="vr-ins" data-v="([^"]+)"/g)].map((x) => x[1]),
         rail: (/data-v="variables"[^>]*>.*?<span class="num">(\d+)<\/span>/.exec(home.node("#rail").innerHTML) || [])[1] };
     };
@@ -586,8 +593,8 @@ async function main(argv) {
       + " pinned desk writes: " + JSON.stringify(rows));
     const named = ["INTENT", "TOPIC", "Z", "ZONE"].map((n) => P.vrNameSaid(n, null));
     const about = ["SCENARIO_INSTRUMENTAL", "SCENARIO_NOMINATIVE"].map((n) => { try { return P.__get("vrAbout")(n); } catch (e) { return null; } });
-    check(JSON.stringify(about) === JSON.stringify(["The chosen scenario in the instrumental", "The chosen scenario in the nominative"]),
-      "12f the list names the scenario's two tokens by the designer's labels, each its hint capitalised: " + JSON.stringify(about));
+    check(JSON.stringify(about) === JSON.stringify(["The chosen scenario, worded for a sentence", "The chosen scenario's name"]),
+      "12f the list names the scenario's two tokens by the drawing's labels: " + JSON.stringify(about));
     const NM = (n) => n + " was the name of Etiuda's scenario variable, so a team's own variable cannot take it. Choose another name.";
     const namedPl = loadPage({ api, uiLang: "pl", vars: VARS }).page.__get("T")("{NAME} was the name of Etiuda's scenario variable, so a team's own variable cannot take it. Choose another name.", { NAME: "{INTENT}" });
     check(JSON.stringify(named) === JSON.stringify([NM("{INTENT}"), NM("{TOPIC}"), NM("{Z}"), ""])
@@ -1008,12 +1015,13 @@ async function main(argv) {
     check(JSON.stringify(read()) === JSON.stringify(before) && P.S.vr.name === "SHIFT",
       "17c a name already taken, or not allowed, changes nothing");
     P.S.vr = { name: "SHIFT" }; P.paint();
-    P.ACTS["vr-del"](); await P.flushVars();
-    const said = text(home.node("#main").innerHTML), rows = (home.node("#main").innerHTML.match(/data-act="jump"/g) || []).length;
-    check(JSON.stringify(read()) === JSON.stringify(before) && said.indexOf("Not deleted, because replies still use {SHIFT}.") >= 0 && rows === 3,
-      "17d Delete is refused while replies use the variable, the replies listed: " + JSON.stringify({ rows }));
+    await P.ACTS["vr-del"]();
+    const said = text(home.node("#main").innerHTML), rows = ((P.S.vn && P.S.vn.no && P.S.vn.no.places.replies) || []).length;
+    check(JSON.stringify(read()) === JSON.stringify(before) && said.indexOf("Not deleted, because these replies still use it.") >= 0
+      && /data-act="vn-show"/.test(home.node("#main").innerHTML) && rows === 3,
+      "17d Delete is refused while replies use the variable, with the way to those replies: " + JSON.stringify({ rows }));
     P.S.vr = { name: "LINE" }; P.paint();
-    P.ACTS["vr-del"](); await P.flushVars();
+    await P.ACTS["vr-del"]();
     check(!read().variables.list.some((v) => v.name === "LINE"), "17e a variable no reply uses is deleted");
     /* used where no reply is: quick facts, a scenario's text, another variable's words */
     await S.saveFacts(d, "Berth at {DOCK}.");
@@ -1023,9 +1031,10 @@ async function main(argv) {
     P.S.open = await wire(S.openProject(d));
     const kept = {};
     for (const name of ["DOCK", "TIDE", "HOUR"]) {
-      P.S.vr = { name }; P.paint(); P.ACTS["vr-del"](); await P.flushVars();
+      P.S.vr = { name }; P.paint(); await P.ACTS["vr-del"]();
       kept[name] = read().variables.list.some((v) => v.name === name)
-        && text(home.node("#main").innerHTML).indexOf("Not deleted, because the catalog still uses {" + name + "}.") >= 0;
+        && text(home.node("#main").innerHTML).indexOf(name === "HOUR" ? "Not deleted, because another variable still uses it."
+          : "Not deleted, because the catalog still uses {" + name + "}.") >= 0;
     }
     check(kept.DOCK && kept.TIDE && kept.HOUR, "17f Delete is refused while quick facts, a scenario's text or another variable's words use it: "
       + JSON.stringify(kept));

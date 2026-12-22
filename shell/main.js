@@ -844,11 +844,10 @@ function tourNow() {
 }
 
 /* THE LANGUAGE OF THE RECOVERY WINDOW IS THE PAGE'S, by the page's rule (chooseLang in ui/app.js):
-   STUDIO_LANG, then a stored Polish, then the desk's locale, which is what navigator.language is. */
+   STUDIO_LANG, then the stored choice, then the desk's locale, which is what navigator.language is. */
 function recoveryLang() {
   if (process.env.STUDIO_LANG) return String(process.env.STUDIO_LANG).slice(0, 2);
-  if (uiLangNow() === "pl") return "pl";
-  return String(app.getLocale() || "").slice(0, 2) === "pl" ? "pl" : "en";
+  return uiLangNow() || (String(app.getLocale() || "").slice(0, 2) === "pl" ? "pl" : "en");
 }
 
 /* PREFERENCES (board 965, run S3). Stored in studio.json, with defaults when absent. */
@@ -1258,6 +1257,7 @@ const CLOSED_STOPPED = new Set([
   /* Editing a draft. */
   "studio:save-card", "studio:tag-add", "studio:tag-rename", "studio:tag-save", "studio:tag-move", "studio:tags-delete",
   "studio:lang-add", "studio:lang-move", "studio:lang-remove", "studio:comment-lang", "studio:facts", "studio:variables", "studio:variable-rename",
+  "studio:variable-put", "studio:variable-delete", "studio:variable-mend", "studio:tag-link",
   "studio:card-add", "studio:card-duplicate", "studio:card-delete", "studio:card-retire", "studio:card-restore", "studio:card-undo",
   "studio:card-not-promise", "studio:pair-not-path", "studio:finding-left", "studio:number-dismiss",
   "studio:card-history", "studio:card-restore-text", "studio:card-diff", "studio:find-places", "studio:replace-places",
@@ -2110,6 +2110,8 @@ answer("studio:theme", async (e, v) => guard(async () => {
 answer("studio:ui-lang", async (e, v) => guard(async () => {
   const l = (v === "en" || v === "pl") ? v : "en";
   const s = readStore(); s.lang = l; await keepStore(s);
+  rebuildTrayMenu();
+  updateJumpList();
   return { lang: l };
 }));
 
@@ -2555,6 +2557,7 @@ async function resetDefaults() {
   lastResetLogin = !!loginItemStateNow().openAtLogin;
   try { loginItemTo(false); } catch {}
   rebuildTrayMenu();
+  updateJumpList();
   sizeApplyAll(null); /* plant:size-reset */
   return {
     reset: true,
@@ -2586,6 +2589,7 @@ async function undoResetDefaults() {
   if (lastResetLogin) try { loginItemTo(true); } catch {} /* plant:reset-undo-login */
   lastResetLogin = false;
   rebuildTrayMenu();
+  updateJumpList();
   sizeApplyAll(null);
   return { undone: true, store: restored, loginItem: loginItemStateNow() };
 }
@@ -9577,6 +9581,23 @@ answer("studio:variable-rename", async (e, dir, from, to) => guard(async () => {
   return thread.call("renameVariable", projectDir(dir), String(from || ""), String(to || ""));
 }));
 
+/* A scenario linked to replies and taken off others, one change (src/studio.mjs linkTag). */
+answer("studio:tag-link", async (e, dir, id, what) => guard(async () => {
+  const ids = (l) => (Array.isArray(l) ? l.map(String) : []);
+  return thread.call("linkTag", projectDir(dir), String(id || ""), { add: ids(what && what.add), drop: ids(what && what.drop) });
+}));
+/* What Save writes for one variable, one deleted, and a name nothing fills given another variable's, each one change (src/studio.mjs
+   putVariable, deleteVariable, mendVariableName). */
+answer("studio:variable-put", async (e, dir, o) => guard(async () => {
+  return thread.call("putVariable", projectDir(dir), o && typeof o === "object" ? JSON.parse(JSON.stringify(o)) : {});
+}));
+answer("studio:variable-delete", async (e, dir, name) => guard(async () => {
+  return thread.call("deleteVariable", projectDir(dir), String(name || ""));
+}));
+answer("studio:variable-mend", async (e, dir, lost, to) => guard(async () => {
+  return thread.call("mendVariableName", projectDir(dir), String(lost || ""), String(to || ""));
+}));
+
 /* A FORMAT 1 CATALOG, UPGRADED INTO A PROJECT. Pick the file, see what the conversion would do,
    land it - the same three steps as the import wizard, and the plan writes nothing at all. */
 answer("studio:v1-pick", async (e, title, kind) => guard(async () => {
@@ -9613,9 +9634,9 @@ answer("studio:v1-land", async (e, file, name) => !chosen.took("v1", file)
    and a path: a bridge that took a payload could write anything into the draft. A new card's
    reply shape (the New card cover, E2) crosses as one more string, "" where the page names none,
    and src/studio.mjs refuses a word the format has not got. */
-answer("studio:card-add", async (e, dir, shelf, title, body, shape) => guard(async () => {
+answer("studio:card-add", async (e, dir, shelf, title, body, shape, more) => guard(async () => {
   return thread.call("addCard", projectDir(dir), String(shelf || ""), String(title || ""),
-    String(body || ""), String(shape || ""));
+    String(body || ""), String(shape || ""), more && Array.isArray(more.requests) ? { requests: more.requests.map(String) } : null);
 }));
 
 answer("studio:card-duplicate", async (e, dir, id) => guard(async () => {
@@ -9855,7 +9876,7 @@ answer("studio:audit-pack-pick", async (e, title) => guard(async () => {
 answer("studio:audit-pack", async (e, dir, edition, folder) => !chosen.took("pack", folder, true)
   ? unchosen("studio:audit-pack", folder) : guard(async () => {
   return thread.call("exportAuditPack", projectDir(dir), String(edition || ""),
-    String(folder || ""), await keyFileNow(), withHere({ lang: uiLangNow() }));
+    String(folder || ""), await keyFileNow(), withHere({ lang: recoveryLang() }));
 }));
 
 answer("studio:publish-plan", async (e, dir) => guard(async () => {

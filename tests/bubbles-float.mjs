@@ -168,7 +168,7 @@ const MEASURE = String.raw`(() => {
     const win = document.querySelector(q.win);
     const bub = win && win.querySelector(q.bub || ".mg-bub");
     const field = win && win.querySelector(q.field), next = q.next && win ? win.querySelector(q.next) : null;
-    const body = win && win.querySelector(".body");
+    const body = win && (win.querySelector(".edp-page:not([hidden])") || win.querySelector(".body"));
     const out = { win: !!win, bub: !!bub, field: !!field, nextTop: next ? next.getBoundingClientRect().top : null };
     if (body) {
       const br = body.getBoundingClientRect();
@@ -267,7 +267,7 @@ async function pick(page, id) {
 const winOf = (page, id) => page.evaluate((x) => { const w = document.querySelector('.edw[data-card="' + x + '"]'); return w ? "#" + w.id : ""; }, id);
 const MARGIN = (win) => ({ win, bub: ".mg-slot .mg-bub", field: '.mg-field>textarea[data-f="body"]', word: ".mg-mirror .mg-w", next: 'textarea[data-f="note"]' });
 async function scrollTo(page, win, y) {
-  await page.evaluate((w, t) => { const b = document.querySelector(w + " .body"); b.scrollTop = t; }, win, y);
+  await page.evaluate((w, t) => { const b = document.querySelector(w + " .edp-page:not([hidden])") || document.querySelector(w + " .body"); b.scrollTop = t; }, win, y);
   await frames(page, 3);
 }
 
@@ -355,7 +355,7 @@ const SCENES = {
       await page.click("#discNew");
       await sleep(300); await frames(page);
       const win = await page.evaluate(() => { const i = document.querySelector(".edw #newCard"); const w = i && i.closest(".edw"); return w ? "#" + w.id : ""; });
-      const q = { win, bub: ".kv .mg-bub", field: "#newCard", next: ".kv:has(#newCardCat), .kv:has(#newCardCatName)" };
+      const q = { win, bub: ".ed-f .mg-bub", field: "#newCard", next: ".ed-f:has(#newCardBody)" };
       const before = await measure(page, q);
       await page.click(win + ' [data-act="do-card-new"]');
       await sleep(400); await frames(page);
@@ -389,7 +389,17 @@ const SCENES = {
       const sides = new Set(steps.filter((r) => r.side !== "-").map((r) => r.side));
       out.bf5 = { ok: !bad.length && sides.has("below") && sides.has("above") && steps.length > 4, sides: [...sides], bad: bad.slice(0, 3),
         path: steps.map((r) => r.y + ":" + r.side + "/" + r.want).join(" ") };
-      const away = steps.filter((r) => !r.seen);
+      /* bf7's own steps: a section scrolls less than the whole window did, so room is added under it until the box leaves the view */
+      await page.evaluate((w) => { const d = document.createElement("div"); d.style.height = "700px";
+        document.querySelector(w + " .edp-page:not([hidden]) .edp-in").appendChild(d); }, win);
+      await frames(page, 3);
+      const away = [];
+      for (let y = 0; y <= 700; y += 40) {
+        await scrollTo(page, win, y);
+        const m = await measure(page, MARGIN(win));
+        const s = m.word || m.f;
+        if (!(s.bottom > m.view.top && s.top < m.view.bottom)) away.push({ y: m.scroll, side: m.shown ? m.side : "-" });
+      }
       await scrollTo(page, win, 0);
       const back = await measure(page, MARGIN(win));
       out.bf7 = { ok: away.length > 0 && away.every((r) => r.side === "-") && placed(back, back.word).ok, away: away.length,

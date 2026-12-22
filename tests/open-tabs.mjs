@@ -8,7 +8,7 @@
  *   ot2  an import under way belongs to the tab it was opened in, and the list's to the list
  *   ot3  each project's tab carries a cross that closes it, after its edits are on disk; the one on screen gives way to
  *        the tab on its left, and left of the first is the list; a refused save keeps the tab; the folder stays
- *   ot4  Ctrl+Tab and Ctrl+Shift+Tab walk the band round, Ctrl+W and Ctrl+F4 close the project on screen, and nothing
+ *   ot4  Ctrl+Tab and Ctrl+Shift+Tab walk the band round, Ctrl+W closes the project on screen, and nothing
  *        happens under a cover, the tour, without Ctrl, or on the list
  *   ot5  what is written for the next launch, and the launch that reads it back: the tab that was on screen opens, the
  *        others wait unopened, a folder gone is left out and a share that is down is held, and nothing is written then;
@@ -125,9 +125,9 @@ function pageOver(root, uiLang) {
   P.S.host = { tour: { offered: true }, langs: S.builtLangs() };
   /* the scrolling panes inside #main, which the stand-in cannot lay out: two that keep what is written to them */
   const panes = [{ scrollTop: 0 }, { scrollTop: 0 }];
-  const all = home.doc.querySelectorAll;
-  home.doc.querySelectorAll = (sel) => (sel === "#main .sc" ? panes : all.call(home.doc, sel));
   const main = home.node("#main");
+  const allIn = main.querySelectorAll;
+  main.querySelectorAll = (sel) => (sel === ".sc, .pane, .pm-scroll" ? panes : allIn ? allIn.call(main, sel) : []);
   const origQuery = home.doc.querySelector.bind(home.doc);
   home.doc.querySelector = (sel) => {
     if (sel === "#fileNameSet") {
@@ -365,15 +365,15 @@ async function main(argv) {
   const k6 = tk("w", { code: "KeyW" }); await sleep(80);
   const after6 = P.S.tabs.map((t) => path.basename(t.dir)).join();
   const on6 = P.S.screen === "project" ? path.basename(P.S.open.dir) : "list";
-  const k7 = tk("F4", { code: "F4" }); await sleep(80);
+  const k7 = tk("w", { code: "KeyW" }); await sleep(80);
   check(k6.e.prevented && k7.e.prevented && after6 === "Alpha project" && on6 === "Alpha project"
         && P.S.screen === "projects" && P.S.tabs.length === 0,
-    "ot4c Ctrl+W closes the project on screen and Ctrl+F4 does the same: " + after6 + " left on " + on6
+    "ot4c Ctrl+W closes the project on screen, and the last one lands on the list: " + after6 + " left on " + on6
     + ", then " + P.S.screen);
   await press("open", A.dir);
   const quiet = [tk("Tab", { ctrlKey: false }), tk("w", { ctrlKey: false, code: "KeyW" }), tk("Tab", { altKey: true })];
   P.S.cover = "licence"; quiet.push(tk("Tab"), tk("w", { code: "KeyW" })); P.S.cover = null;
-  P.S.tour = 2; quiet.push(tk("F4")); P.S.tour = null;
+  P.S.tour = 2; quiet.push(tk("w", { code: "KeyW" })); P.S.tour = null;
   await press("to-projects");
   quiet.push(tk("w", { code: "KeyW" }));
   await sleep(60);
@@ -933,6 +933,9 @@ async function main(argv) {
   /* d: a refusal said while its tab was away is on its own tab on return, with the text, and not on the tab on screen */
   const verbTag = napi.addTag, refuseGate9 = hold();
   await nineA.press("to-project", FOX.dir);
+  /* a name not in use, which the window would refuse at its own field before asking */
+  const nameWas = KINDS.tag.typed["tw-name-en"];
+  KINDS.tag.typed["tw-name-en"] = "Quay shelf";
   N.ACTS["tag-new"](); typeInto(nineA, "tag");
   napi.addTag = async () => { await refuseGate9.shut; return { error: "the share refused the tag", said: null, disk: true }; };
   const refusing9 = N.ACTS["tw-create"](); await sleep(30);
@@ -944,6 +947,7 @@ async function main(argv) {
   check(!errOnHot && upOf(nineA) === "tag" && /share refused/.test(String(N.S.err)) && typedNow(nineA, "tag") === typedWas("tag"),
     "ot9d a refusal that arrives while its tab is away puts no sentence on the tab on screen, and its own tab shows the cover on"
     + " return with the sentence and the text: " + JSON.stringify({ onHot: errOnHot || null, cover: upOf(nineA), err: N.S.err }));
+  KINDS.tag.typed["tw-name-en"] = nameWas;
   closeUp(nineA);
 
   /* e: CONTROL, one project: a cover answers as before, and its own tab pressed under it leaves it as it is */
