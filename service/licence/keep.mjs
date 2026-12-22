@@ -34,6 +34,7 @@ const keepVersions = text => { const v = readKeep(text); return v ? Object.keys(
 const storeKeysBound = r => JSON.stringify(["store_keys", r.person, r.kind, r.licence === undefined ? null : r.licence, r.rev]);
 const teamKeyBound = r => JSON.stringify(["team_keys", r.team, "team", r.epoch, r.rev]);
 const teamNameBound = r => JSON.stringify(["team_names", r.team, "team"]);
+const catalogNameBound = r => JSON.stringify(["catalog_offers", r.id, "name"]);
 
 const keyFor = (keep, by, use) => globalThis.crypto.subtle.importKey("raw", unhex(keep.keys[String(by)]), "AES-GCM", false, [use]);
 
@@ -56,4 +57,4 @@ async function openKeep(keep, bound, sealed, by, keys) {
   } catch { return null; }
 }
 
-export { keepOf, keepVersions, sealKeep, openKeep, storeKeysBound, teamKeyBound, teamNameBound };
+export { keepOf, keepVersions, sealKeep, openKeep, storeKeysBound, teamKeyBound, teamNameBound, catalogNameBound };

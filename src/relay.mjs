@@ -26,13 +26,14 @@ import path from "node:path";
 import crypto from "node:crypto";
 import * as Engine from "./engine.mjs";
 import * as Store from "./team-store.mjs";
-import { editsAgain, heldTeam, relayOf, withChannel, withoutDesk, writeTeam } from "./team.mjs";
+import { editsAgain, heldTeam, relayOf, withAuthors, withChannel, withoutDesk, writeTeam } from "./team.mjs";
 import { readKeyFile, unlockKey, openLeadBox, keyIdFor, signatureHolds } from "./sign.mjs";
 import { RING_FILE, ringPath } from "./ring.mjs";
 import { writeWhole } from "./whole-write.cjs";
 import { readWithin, TEAM_READ_MAX } from "./share-read.cjs";
 import { readJson } from "./plain-json.mjs";
 import { relayKnown } from "./relay-known.mjs";
+import * as Authored from "./authored.mjs";
 import { createRequire } from "node:module";
 
 /* The address is decided once, in src/wire.cjs, by the same installed-copy test and the same shape as the licence
@@ -505,6 +506,15 @@ async function postDoor(o, refs) {
   const r = await post(o.request, base(o.url) + "/t/" + o.rt + "/door", withLeadSeat(o, { refs: list, t: o.t, sig: signHex(o.open, C.doorBytes(o.rt, o.t, list)) }));
   return r.status === 200 ? { ok: true } : leadRefusedOf(r, o);
 }
+/* The lead's list of who else writes a catalog of this team, each {by, over}: `over` the server's file its first revision replaces. {ok: true,
+   authors, ended}, `ended` the permissions that are over there for good, or the relay's refusal. */
+async function postAuthors(o, authors) {
+  const C = Engine.relayRules().core;
+  const r = await post(o.request, base(o.url) + "/t/" + o.rt + "/authors", withLeadSeat(o, { authors, t: o.t, sig: signHex(o.open, C.authorsBytes(o.rt, o.t, authors)) }));
+  if (r.status !== 200) return leadRefusedOf(r, o);
+  const j = r.json && typeof r.json === "object" ? r.json : {}, list = (v) => (Array.isArray(v) ? v : []);
+  return { ok: true, authors: list(j.authors), ended: list(j.ended).map(String) };
+}
 /* The lead's own session, opened for this call and kept nowhere. The channel's session stays its own. */
 async function leadSession(o) {
   try {
@@ -569,6 +579,9 @@ function editionsLed(folder, team, keys, o) {
   const idOk = Engine.relayRules().blob.isId;
   const lead = team && team.lead && /^[0-9a-f]{64}$/.test(String(team.lead.public || "")) ? String(team.lead.public) : "";
   const holds = (doc, pub) => { try { return !!pub && signatureHolds(doc, pub); } catch { return false; } };
+  /* A catalog somebody else writes is signed by the author the lead's permission in the team file names for it. */
+  const rt = team && team.channel ? String(team.channel.rt || "") : "", authors = Engine.relayRules().blob.authorsOf(team, rt);
+  const authored = (doc) => authors.some((a) => a.catalog === doc.id && holds(doc, a.public)); /* plant:au-head */
   let names = [];
   try { names = fs.readdirSync(folder).filter((n) => /\.ec$/i.test(n)).sort(); } catch { names = []; }
   const best = new Map(), doubt = new Set();
@@ -579,7 +592,7 @@ function editionsLed(folder, team, keys, o) {
     if (!cat || typeof cat.id !== "string" || !cat.id) { blind = true; unread(name); continue; } /* plant:m9-blind */
     const catalogId = cat.id;
     if (!led.has(catalogId) || !idOk(catalogId)) continue;
-    if (!holds(cat, lead)) { doubt.add(catalogId); unread(name); continue; } /* plant:m9-lead-signed */
+    if (!holds(cat, lead) && !authored(cat)) { doubt.add(catalogId); unread(name); continue; } /* plant:m9-lead-signed */
     const rev = cat.rev;
     if (!Number.isSafeInteger(rev) || rev < 0) continue;
     const edition = typeof cat.date === "string" ? cat.date : "";
@@ -728,7 +741,7 @@ function leadChannel(o) {
     /* The lead's box, its public half: the pinned channel makes the key a request at the standing door is sealed under from it, so
        with none no door request opens. */
     me: () => { const k = o.open(); return k ? { keyId: k.keyId, public: k.public, privateKey: k.privateKey, place: "root", box: typeof o.box === "function" ? String(o.box() || "") : "" } : null; }, /* plant:a4-me-box */
-    agree: o.agree, keyFor: o.keyFor, sealEpoch: o.sealEpoch,
+    agree: o.agree, keyFor: o.keyFor, sealEpoch: o.sealEpoch, sealEdition: o.sealEdition,
     /* The pinned channel opens a request a desk sent at the door only where it is handed this list, which holds no key now. */
     inviteKeys: () => [],
     request, connect: o.connect, say: o.say, onTeam: o.onTeam, onHere: o.onHere, clock: o.clock, watch: o.watch, pollMs: o.pollMs, /* plant:rs-watch */
@@ -1180,6 +1193,7 @@ function relayRunner(d) {
       onLapse: (l) => keepLapse(t.team, l, clock()), /* plant:g2s-heard */
       onHere: () => markHere(t.team),
       sealEpoch: () => mirrorEpoch(t.folder, d.teamsFile, t.team, read), /* plant:rs920-seal */
+      sealEdition: (text) => sealTaken(t, text),
       onAsked: (writer, rec) => Store.markAsked(d.teamsFile, t.team, writer, rec),
       onRoot: (m, bytes) => noteServed(t, read, m, bytes),
       onTeam: () => keepLost(t.team),
@@ -1441,6 +1455,8 @@ function relayRunner(d) {
           (fresh) => (canon(ring) === canon(fresh.ring || null) ? null : withChannel(fresh, fresh.channel, ring))))) || now;
       }
     }
+    const authors = await authorDuties(t, call, now); /* plant:au-duties */
+    if (authors) now = authors;
     const stamp = rootStamp(t.folder) + "|" + now.epoch + "|" + now.rev;
     const unread = [];
     const editions = editionsLed(t.folder, now, keysOf(t.team), { unread });
@@ -1457,6 +1473,146 @@ function relayRunner(d) {
     }
     return { ok: true, team: true };
   }
+
+  /* THE CATALOGS SOMEBODY ELSE WRITES HERE (src/authored.mjs), at every sync: the permissions in the team file brought in line with their offers
+     and with the team's key, the server given the same list, and what an author sent kept, so that the one before it can go back. The file goes up
+     first, since a desk takes an author's revision by the permission it holds. A computer behind the server's team file posts nothing: its list
+     would end what another computer of the leader has let in since. Answers the team file as it then stands, or null. */
+  const authorRows = new Map(), authorsEnded = new Map();
+  async function authorDuties(t, call, held) {
+    /* Most teams have no such catalog: answered before the key is opened or the file read again, and with nothing, so the sync goes on by the file it read. */
+    if (!Array.isArray(held.authors) && !authorRows.has(t.team) && !Authored.booksOf(d.teamsFile, t.team).length) return null;
+    const secret = d.secret ? d.secret() : "", x = opened();
+    let team = await relayTeamIn(t);
+    if (!team || !x || !secret) return team;
+    const books = () => Authored.booksOf(d.teamsFile, t.team), has = () => Engine.relayRules().blob.authorsOf(team, t.rt);
+    const said = typeof d.offers === "function" ? d.offers() : null, offers = said ? said.filter((o) => o.team === t.team) : null;
+    for (let round = 0; round < 2; round++) {
+      const asks = books().filter((b) => b.ask && !b.done).map((b) => b.ask), doneHere = books().filter((b) => b.done).map((b) => b.offer), out = { ended: [], added: [] };
+      const next = await teamWrite(t.team, () => rewriteTeam(t, secret, (fresh) => {
+        const key = keysOf(t.team)[fresh.epoch];
+        if (!key) return null;
+        const r = Authored.permissionsNow(fresh, { rt: t.rt, teamKey: key, open: x.open, t: clock(), offers, asks, doneHere, endedThere: authorsEnded.get(t.team) });
+        Object.assign(out, { ended: r.ended, added: r.added });
+        return r.rows ? withAuthors(fresh, r.rows, r.added) : null;
+      }));
+      if (next) team = next;
+      for (const e of out.ended) keepBook(t, e.catalog, { ended: { at: Math.floor(clock()), by: e.by } });
+      for (const r of has()) keepBook(t, r.catalog, { offer: r.id }, (offers || []).find((o) => o.offer === r.id));
+      keepStanding(t);
+      dropSettled(t, has(), offers);
+      for (const r of has()) placeAt(t, r);
+      /* An author's revision that landed as the leader stopped it does not stand. */
+      for (const b of books()) if (b.done && b.kept.length) { const here = Authored.standing(t.folder, b.catalog, keysOf(t.team)); if (here && !byLead(here.doc)) await putSigned(t, b, x); } /* plant:au-stop-last */
+      await caughtUp(t);
+      const c = channels.get(t.team), prog = c && c.ch.program;
+      if (!prog || behindOf(t.team) || !prog.teamInStep()) return team; /* plant:au-file-first */
+      team = (await relayTeamIn(t)) || team;
+      const sent = prog.state().sent || {}, keyOf = Engine.relayRules().channel.pathKey;
+      const list = has().map((r) => { const s = sent[keyOf(r.file)]; return { by: r.by, over: s && !s.del ? s.id : null }; });
+      if (!list.length && !authorRows.has(t.team) && !out.ended.length && !books().length) return team;
+      const r = await postAuthors(Object.assign({}, call, { t: Math.floor(clock()) }), list);
+      if (!r.ok) { say("team " + t.team + ": the server did not take who else writes a catalog here - " + (r.said || r.reason)); return team; }
+      if (list.length) authorRows.set(t.team, r.authors); else authorRows.delete(t.team);
+      for (const b of books()) if (b.done && await offerOver(b.offer, offers)) Authored.dropBook(d.teamsFile, t.team, b.catalog);
+      if (!r.ended.length) return team;
+      authorsEnded.set(t.team, (authorsEnded.get(t.team) || []).concat(r.ended));
+    }
+    return team;
+  }
+  /* Whether the licence service has an offer as over, told now where it has not. */
+  async function offerOver(id, offers) {
+    const said = (offers || []).find((o) => o.offer === id);
+    if (said && said.ended) return true; /* plant:au-over-listed */
+    try { return typeof d.stopOffer === "function" && await d.stopOffer(id) === true; } catch { return false; }
+  }
+  /* The catalog's file moved to the one name its author writes to, where the team had it under another. */
+  function placeAt(t, r) {
+    const here = Authored.standing(t.folder, r.catalog, keysOf(t.team));
+    if (!here || here.name === r.file) return;
+    writeWhole(path.join(t.folder, r.file), here.raw);
+    fs.unlinkSync(path.join(t.folder, here.name));
+  }
+  /* This computer's record of one such catalog, made where the leader said yes on another computer of theirs. One settled here stays so until
+     another offer of that catalog comes. */
+  function keepBook(t, catalog, more, offer) {
+    const was = Authored.readBook(d.teamsFile, t.team, catalog), named = offer ? { name: offer.name || (was && was.name) || "", author: offer.author || (was && was.author) || "" } : {};
+    if (was && was.done && (!more.offer || more.offer === was.offer)) return; /* plant:au-done-kept */
+    const next = Object.assign({ catalog, name: "", author: "", kept: [] }, was && !was.done ? was : {}, named, more);
+    /* Named with its offer, the catalog is let in now: how an earlier offer ended, and what was answered to it, is over. */
+    if (more.offer) { delete next.ended; if (was && was.offer !== more.offer) delete next.ask; } /* plant:au-stands-again */
+    if (!was || JSON.stringify(was) !== JSON.stringify(next)) Authored.writeBook(d.teamsFile, t.team, next);
+  }
+  /* What another computer of this leader has settled is not asked here again: a permission it took out as the leader's own stop, an offer it
+     declined, one over before anybody said yes to it, and one over whose catalog now stands under the leader's signature. */
+  function dropSettled(t, rows, offers) {
+    for (const b of Authored.booksOf(d.teamsFile, t.team)) {
+      if (b.done || rows.some((r) => r.catalog === b.catalog)) continue;
+      const said = (offers || []).find((o) => o.offer === b.offer), here = b.ended && b.kept.some((k) => !k.lead) ? Authored.standing(t.folder, b.catalog, keysOf(t.team)) : null;
+      if ((said && said.ended && (!said.accepted || said.by === "leader")) || (here && byLead(here.doc))) Authored.dropBook(d.teamsFile, t.team, b.catalog); /* plant:au-settled-elsewhere */
+      else if (said && said.ended && !b.ended) keepBook(t, b.catalog, { ended: { at: Math.floor(clock()), by: said.by } });
+    }
+  }
+  /* The revision each such catalog has in the mirror now, kept where it is not yet: what stood there before an author's first, and any this
+     computer took while its record was not there. */
+  function keepStanding(t) {
+    for (const b of Authored.booksOf(d.teamsFile, t.team)) {
+      const here = b.done ? null : Authored.standing(t.folder, b.catalog, keysOf(t.team));
+      if (here) Authored.keepRevision(d.teamsFile, t.team, b.catalog, here.text, here.raw, byLead(here.doc));
+    }
+  }
+  /* An author's revision as the channel opened it: sealed under the team's key as every edition is, and kept. */
+  function sealTaken(t, text) {
+    const epoch = mirrorEpoch(t.folder, null, t.team), key = epoch ? keysOf(t.team)[epoch] : null;
+    if (!key) return null;
+    const sealed = JSON.stringify(Engine.sealRules().sealCatalog(key, t.team, epoch, text), null, 1) + "\n";
+    try { const id = JSON.parse(text).id; keepBook(t, id, {}); Authored.keepRevision(d.teamsFile, t.team, id, text, sealed, false); }
+    catch (e) { say("team " + t.team + ": a revision taken could not be kept to go back to - " + String(e && e.message || e)); }
+    return sealed;
+  }
+  /* THE LEADER STOPS AN AUTHOR, or settles what stands once one is over: the revision kept before the present one (`how` "back"), or the present
+     one ("keep"), signed by the leader, takes the catalog's place, then the permission leaves the team file. The record stays, `done`, with which
+     one it was, until the server and the licence service have both been told (authorDuties), so a stop made offline or cut short is finished
+     with the same; the service is told here first, so this leader's other computers hear it as soon. {ok: true, rev}, or {ok: false, reason}. */
+  async function stopAuthor(team, catalog, how) {
+    const t = Store.relayTeams(d.teamsFile).find((w) => w.team === team), x = opened(), secret = d.secret ? d.secret() : "";
+    if (!t || !x || !secret) return { ok: false, reason: "key" };
+    keepStanding(t);
+    const seen = Authored.readBook(d.teamsFile, team, catalog), here = () => Authored.standing(t.folder, catalog, keysOf(team));
+    if (!seen || seen.done) return { ok: false, reason: "gone" };
+    /* Settled by what the page showed; then what the author sent since is taken, so that the leader's own goes over it and is not refused for it. */
+    const c = Authored.choices(seen, here());
+    if (!seen.stop && how !== "back" && c.now && !c.keep) return { ok: false, reason: "below" };
+    await caughtUp(t); /* plant:au-stop-caught-up */
+    keepStanding(t);
+    const book = Authored.readBook(d.teamsFile, team, catalog), now = here();
+    if (!book || book.done) return { ok: false, reason: "gone" };
+    const pick = seen.stop || (how === "back" ? c.back && c.back.sig : c.now ? c.now.sig : now && now.doc.sig ? String(now.doc.sig.value) : "");
+    const kept = seen.kept.concat(book.kept).find((k) => k.sig === pick) || null;
+    if (now && !kept) return { ok: false, reason: "gone" };
+    const next = Object.assign({}, book, { stop: pick || "", kept: kept ? [kept] : [] });
+    delete next.ask;
+    if (kept && !(await putSigned(t, next, x))) return { ok: false, reason: "gone" };
+    await teamWrite(team, () => rewriteTeam(t, secret, (fresh) => {
+      const rows = (Array.isArray(fresh.authors) ? fresh.authors : []).filter((r) => r && r.catalog !== catalog);
+      return rows.length === (fresh.authors || []).length ? null : withAuthors(fresh, rows); /* plant:au-stop */
+    }));
+    Authored.writeBook(d.teamsFile, team, Object.assign(next, { done: true }));
+    await offerOver(next.offer, null); /* plant:au-stop-told */
+    return { ok: true, rev: kept ? kept.rev : null };
+  }
+  /* The revision a stop settled on, signed by the leader, at the catalog's place in the mirror; false where it does not open here. */
+  async function putSigned(t, book, x) {
+    const had = await relayTeamIn(t), key = had ? keysOf(t.team)[had.epoch] : null, kept = book.kept[0];
+    const text = key && kept ? Authored.openedText(kept.sealed, keysOf(t.team)) : "", signed = text ? await Authored.signedByLead(text, x.open) : null;
+    if (!signed) return false;
+    await teamWrite(t.team, () => {
+      const here = Authored.standing(t.folder, book.catalog, keysOf(t.team));
+      writeWhole(path.join(t.folder, here ? here.name : Authored.authorFile(book.catalog, book.name)), JSON.stringify(Engine.sealRules().sealCatalog(key, t.team, had.epoch, signed), null, 1) + "\n"); /* plant:au-put-back */
+    });
+    return true;
+  }
+  const byLead = (doc) => { const read = readKeyFile(d.keyFile); return !!read && signatureHolds(doc, read.public); };
 
   /* WHOSE REQUEST THE RELAY HOLDS AS TAKEN BACK, read from the relay itself on the lead's own session: every blob it still serves,
      from the start of the team's sequence. A blob carrying `pub` is a desk's upload by its invitation, and the pin takes a deletion
@@ -1737,6 +1893,8 @@ function relayRunner(d) {
     channel: (team) => (channels.has(team) ? channels.get(team).ch : null),
     idle: async () => { for (const c of channels.values()) await c.ch.idle(); },
     answer: answerOn,
+    stopAuthor,
+    authors: (team) => authorRows.get(team) || [],
     dropDoors,
     editAgain,
     doorsAgain,
@@ -1762,6 +1920,8 @@ function runnersJoined(main, make, leadOf) {
     channel: (team) => of(team).channel(team),
     idle: async () => { for (const r of all()) await r.idle(); },
     answer: (team, ...a) => of(team).answer(team, ...a),
+    stopAuthor: (team, ...a) => of(team).stopAuthor(team, ...a),
+    authors: (team) => of(team).authors(team),
     dropDoors: (team, ...a) => of(team).dropDoors(team, ...a),
     editAgain: (team, ...a) => of(team).editAgain(team, ...a),
     doorsAgain: () => main.doorsAgain(),

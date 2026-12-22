@@ -3,7 +3,7 @@
    list of teams before the press and after it (the designer's values). One function of the names of ui/app.js it reads, as the
    other screens are; CT_ACTS joins the act table. */
 (window.STUDIO_SCREENS = window.STUDIO_SCREENS || {}).catalogTeams = function (core) {
-  const { $, API, I, S, T, chooseTeams, errOf, errText, esc, onScreen, paint, paintCover, paintMain, refreshHeld, samePath, signInBeside, teamName, tell } = core;
+  const { $, API, I, S, T, chooseTeams, errOf, errText, esc, onScreen, openHomeTeam, paint, paintCover, paintMain, refreshHeld, samePath, signInBeside, teamDefaultName, teamName, tell } = core;
   const C = window.STUDIO_T.C;
 
   /* A line of names holds six and Show all; a team that has not got the revision always stands among them. */
@@ -15,14 +15,26 @@
   const byName = (a, b) => ctName(a.team).localeCompare(ctName(b.team));
   /** The teams of a catalog as the shell last told them: {team, relay, rev, owed, why}. */
   const ctRows = (p) => { const x = (p && p.project && p.project.teams) || (p && p.teams); return Array.isArray(x) ? x : []; };
+  /** The teams led by somebody else that this catalog is offered to: {offer, team, name, leader, state, by, rev, owed, why}. */
+  const ctElse = (p) => { const x = (p && p.project && p.project.others) || (p && p.others); return Array.isArray(x) ? x : []; };
+  const ctElseName = (o) => o.name || teamDefaultName(o.leader) || T("Team");
+  /** Every team a publish goes to: this leader's own, then those of other leaders that have said yes. */
+  const ctAll = (p) => ctRows(p).concat(ctElse(p).filter((o) => o.state !== "asked" && o.state !== "over").map((o) => Object.assign({}, o, { other: true, relay: true })));
+  const ctNameOf = (t) => (t.other ? ctElseName(t) : ctName(t.team));
   /** What keeps a revision from a team, and whether anything need be done: another computer's revision there, or this one's set aside for
       it, is mended by the next publish and by nothing else. "The folder" is said of a team in a folder alone. */
   const ctAgain = () => T("Publish again to give everyone the same revision.");
-  const ctStuck = (t) => t.why === "other" || t.why === "again";
+  const ctStuck = (t) => ["other", "again", "size", "number"].includes(t.why);
   function ctWhy(t) {
+    if (t.why === "size") return T("This revision is too large for a team. Make the catalog smaller, then publish again.");
+    if (t.why === "number") return T("This revision's number is more than 10,000 above the last one this team received, so the team does not take it.");
     if (ctStuck(t)) return (t.why === "other" ? T("This team has a different revision, published from another computer.") + " " : "") + ctAgain(); /* plant:ct-why-other-said */
     const again = T("Studio tries again by itself.");
     if (!t.relay) return T("The folder cannot be reached just now.") + " " + again;
+    if (t.why === "leader") return T("The team leader's Studio has not let this catalog in yet.") + " " + again;
+    const no = { licence: T("The licence does not cover this team just now."), seat: T("This Studio's place on the licence is not confirmed just now."), full: T("This team has no room for another revision just now."),
+      key: T("The signing key does not open on this computer."), refused: T("Etiuda's servers did not take this revision.") }[t.why];
+    if (no) return no + " " + again; /* plant:ct-why-refused */
     return (t.why === "server" ? T("Etiuda's servers cannot be reached just now.")
       : T("This team's files on this computer cannot be saved just now.")) + " " + again; /* plant:ct-why-server */
   }
@@ -44,24 +56,47 @@
     return '<div class="ct-row" data-team-row="' + esc(t.team) + '"><span class="nm">' + esc(part ? T("Part way off {TEAM}", { TEAM: ctPartName(t.team, p) }) : ctName(t.team)) + "</span>" + act
       + (why ? '<span class="why">' + esc(why) + "</span>" : "") + "</div>";
   }
+  /** The teams of other leaders this catalog can be offered to: none that has it or has been asked. */
+  const ctOffers = (p) => { const on = ctElse(p).filter((o) => o.state !== "over").map((o) => o.team); return ((S.offers && S.offers.teams) || []).filter((t) => !on.includes(t.team)).map((t) => ({ id: t.team, other: true, name: ctElseName({ name: t.label, leader: t.leader }), leader: t.leader || "" })); };
+  /** How an offer ended, for its author. */
+  function ctEndSaid(o) {
+    const PERSON = o.leader || T("The team leader");
+    return o.by === "declined" ? T("{PERSON} declined it.", { PERSON }) : o.by === "leader" ? T("{PERSON} stopped it. New revisions no longer reach this team.", { PERSON })
+      : o.by === "admin" ? T("An administrator stopped it. New revisions no longer reach this team.")
+        : o.by === "team" ? T("The team has a new team leader, or it has ended. New revisions no longer reach it.")
+          : o.by === "role" ? T("You are no longer a team leader on this licence. New revisions no longer reach this team.") : o.by === "key" ? T("It was offered under a signing key that is no longer in use. New revisions no longer reach this team.") : T("Sending was stopped. The team keeps the revision it has.");
+  }
+  function ctElseHtml(p, o) {
+    const rev = (p.project && p.project.rev) || 0, late = o.state === "on" && o.owed && !!o.why, led = o.leader && o.name ? T("led by {PERSON}", { PERSON: o.leader }) + ". " : "";
+    const btn = (act, words, glyph) => '<button class="btn sm" data-act="' + act + '" data-dir="' + esc(p.dir) + '" data-offer="' + esc(o.offer) + '" data-team="' + esc(o.team) + '">' + (glyph ? I(glyph) : "") + esc(words) + "</button>";
+    const DATE = o.again ? window.STUDIO_T.D(o.againAt) : "", again = !o.again ? "" : (o.againBy ? T("Offered again by an administrator: {NAME}, {DATE}.", { NAME: o.againBy, DATE }) : T("Offered again by an administrator, {DATE}.", { DATE })) + " ";
+    const act = o.state === "asked" ? btn("offer-stop", T("Withdraw"), "") : o.state === "over" ? btn("offer-again", T("Offer again"), "")
+      : o.owed && !o.why ? '<span class="st">' + esc(T("Sending rev {N}…", { N: rev })) + "</span>" + btn("offer-stop", T("Stop sending"), "remove") : btn("offer-stop", T("Stop sending"), "remove");
+    const why = o.state === "asked" ? T("Offered. Nothing is sent until the team leader accepts.") : o.state === "over" ? ctEndSaid(o)
+      : (o.rev ? (late ? T("Still on rev {N}.", { N: o.rev }) : T("On rev {N}.", { N: o.rev })) : T("No revision has reached it yet.")) + (late ? " " + ctWhy({ relay: true, why: o.why }) : " " + T("After a stop the team keeps the revision it has."));
+    return '<div class="ct-row" data-other-row="' + esc(o.team) + '" data-state="' + esc(o.state) + '"><span class="nm">' + esc(ctElseName(o)) + '</span><span class="ct-acts">' + act + '</span><span class="why">'
+      + esc((led ? led.charAt(0).toLocaleUpperCase() + led.slice(1) : "") + again + why) + "</span></div>";
+  }
   function ctDetailsHtml(p) {
-    const rows = ctRows(p), free = ctFree(p);
-    if (!rows.length && !free.length) return "";
+    const rows = ctRows(p), others = ctElse(p).filter((o) => !(o.state === "over" && o.by === "author")), free = ctFree(p).concat(ctOffers(p));
+    if (!rows.length && !others.length && !free.length) return "";
     const many = rows.length > CT_ROWS;
     const order = many ? rows.filter(ctLate).sort(byName).concat(rows.filter((t) => !ctLate(t)).sort(byName)) : rows;
     const shown = many && S.ctAll !== p.dir ? order.slice(0, CT_ROWS) : order;
     return '<div class="kv lsw" data-teams><span class="k">' + esc(T("Teams")) + "</span>"
       + (rows.length ? '<div class="ct-list">' + shown.map((t) => ctRowHtml(p, t)).join("") + "</div>" : "")
+      + (others.length ? '<div class="ct-list" data-teams-others>' + others.map((o) => ctElseHtml(p, o)).join("") + "</div>" : "")
       + '<div class="ct-foot">' + (free.length ? '<button class="btn sm" data-act="team-add-ask" data-dir="' + esc(p.dir) + '">' + I("add") + esc(T("Add to a team…")) + "</button>" : "")
       + (many ? '<button class="btn sm" data-act="team-rows-all" data-dir="' + esc(p.dir) + '">' + esc(shown.length < rows.length ? T("Show all: {N}", { N: rows.length }) : T("Show less")) + "</button>" : "")
       + "</div></div>";
   }
   function teamAddCoverHtml() {
     onScreen("langs");
-    const a = S.teamAdd || { picks: [] }, free = a.free || [];
-    return "<h2>" + esc(T("Add {CATALOG} to a team", { CATALOG: a.name || "" })) + '</h2><div class="body"><div class="ct-pick" role="group" aria-label="' + esc(T("Teams")) + '">'
-      + free.map((t) => '<label><input type="checkbox" data-act="team-add-tick" data-team="' + esc(t.id) + '"' + (a.picks.includes(t.id) ? " checked" : "") + (a.busy ? " disabled" : "") + "><span>" + esc(teamName(t)) + "</span></label>").join("")
-      + "</div><p>" + esc(a.rev ? T("Each team added is sent rev {N}.", { N: a.rev }) : T("Each team added receives the first revision when it is published.")) + "</p>"
+    const a = S.teamAdd || { picks: [] }, free = a.free || [], own = free.some((t) => !t.other), ask = free.some((t) => t.other), named = (t) => (t.other ? t.name : teamName(t));
+    return "<h2>" + esc(a.offer ? T("Offer {CATALOG} to a team", { CATALOG: a.name || "" }) : T("Add {CATALOG} to a team", { CATALOG: a.name || "" })) + '</h2><div class="body"><div class="ct-pick" role="group" aria-label="' + esc(T("Teams")) + '">'
+      + free.map((t) => '<label><input type="checkbox" data-act="team-add-tick" data-team="' + esc(t.id) + '"' + (a.picks.includes(t.id) ? " checked" : "") + (a.busy ? " disabled" : "") + "><span>" + esc(named(t)) + (t.other && t.leader ? '<small>' + esc(T("led by {PERSON}", { PERSON: t.leader })) + "</small>" : "") + "</span></label>").join("")
+      + "</div>" + (own ? "<p>" + esc(a.rev ? T("Each team added is sent rev {N}.", { N: a.rev }) : T("Each team added receives the first revision when it is published.")) + "</p>" : "")
+      + (ask ? "<p>" + esc(T("A team led by somebody else receives the catalog once its team leader accepts.")) + "</p>" : "")
       + (S.err ? '<div class="kv" data-err><span class="n">' + esc(errText()) + signInBeside() + "</span></div>" : "")
       + '</div><div class="foot"><span class="spacer"></span><button class="btn" data-act="cover-close">' + esc(T("Cancel")) + "</button>"
       + '<button class="btn solid" id="teamAddGo" data-act="do-team-add"' + (a.picks.length && !a.busy ? "" : " disabled") + ">" + esc(T("Confirm")) + "</button></div>";
@@ -121,43 +156,43 @@
     const name = on && id ? (ctTeam(id) ? ctName(id) : (team && team.name) || "") : "";
     return name ? (said ? said + " (" + name + ")" : name) : said || "";
   }
-  const prSeveral = () => !!S.plan && ctRows(S.plan).length > 1;
+  const prSeveral = () => { const r = S.plan ? ctAll(S.plan) : []; return r.length > 1 || r.some((t) => t.other); };
   const ctMates = (id) => { const t = ctTeam(id); return ((t && t.teammates) || []).filter((m) => m && m.admitted); };
   const ctSum = (rows, f) => rows.reduce((n, r) => n + f(r), 0);
   const ctComputers = (n) => C(n, "{N} computer", "{N} computers");
   function ctHeadHtml(n, lead) {
-    return '<p class="pwd-team">' + esc(T("{N} teams", { N: n })) + "</p>" + (lead ? '<p class="pwd-lead">' + esc(T("led by {PERSON}", { PERSON: lead })) + "</p>" : "");
+    return '<p class="pwd-team">' + esc(n === 1 ? T("1 team") : T("{N} teams", { N: n })) + "</p>" + (lead ? '<p class="pwd-lead">' + esc(T("led by {PERSON}", { PERSON: lead })) + "</p>" : "");
   }
   /** Where it goes, before the press and until it is answered: every team by name with its computers. */
   function ctGoesHtml(lead, say) {
-    const rows = ctRows(S.plan).map((t) => ({ name: ctName(t.team), c: ctMates(t.team).length }));
+    const rows = ctAll(S.plan).map((t) => ({ t, name: ctNameOf(t), c: t.other ? 0 : ctMates(t.team).length })), own = rows.some((r) => !r.t.other);
     const all = ctSum(rows, (r) => r.c);
-    return ctHeadHtml(rows.length, lead)
-      + '<p class="pwd-big"><b>' + all + "</b><span>" + esc(C(all, "computer", "computers")) + "</span></p>" + (say ? '<p class="pwd-say" aria-live="polite">' + esc(say) + "</p>" : "")
-      + '<ul class="pwt-list">' + rows.map((r) => '<li class="plain"><span class="nm">' + esc(r.name) + '</span><span class="c">' + esc(ctComputers(r.c)) + "</span></li>").join("") + "</ul>";
+    return ctHeadHtml(rows.length, rows.every((r) => !r.t.other) ? lead : "")
+      + (own ? '<p class="pwd-big"><b>' + all + "</b><span>" + esc(C(all, "computer", "computers")) + "</span></p>" : "") + (say ? '<p class="pwd-say" aria-live="polite">' + esc(say) + "</p>" : "")
+      + '<ul class="pwt-list">' + rows.map((r) => '<li class="plain"><span class="nm">' + esc(r.name) + '</span><span class="c">' + esc(r.t.other ? (r.t.leader ? T("led by {PERSON}", { PERSON: r.t.leader }) : "") : ctComputers(r.c)) + "</span></li>").join("") + "</ul>";
   }
   /** What became of a revision, team by team: `sent`, `late` and `way` count the teams that have it, wait for it and are being sent it. */
   function ctWent(r) {
-    const rows = (r && Array.isArray(r.teams)) ? r.teams : [], n = (s) => rows.filter((t) => t.state === s).length;
+    const rows = ((r && Array.isArray(r.teams)) ? r.teams : []).concat(((r && Array.isArray(r.others)) ? r.others : []).map((t) => Object.assign({}, t, { other: true }))), n = (s) => rows.filter((t) => t.state === s).length;
     return { rows, all: rows.length, sent: n("sent"), way: n("waiting"), late: n("failed") + n("kept") };
   }
   /** Where it went: the teams it did not reach first, then those with a computer still to load it, then those where every one has it. */
   function ctWentHtml(live, lead) {
-    const w = ctWent(live.r), was = new Map(ctRows(S.plan).map((t) => [t.team, t]));
+    const w = ctWent(live.r), was = new Map(ctAll(S.plan).map((t) => [t.team, t]));
     const rows = w.rows.map((t) => {
-      const mates = ctMates(t.team), out = t.state === "sent";
-      return { t, name: ctName(t.team), out, c: mates.length, has: out ? mates.filter((m) => m.catalog && !m.catalog.foreign && Number(m.catalog.rev) >= Number(live.rev)).length : 0 };
+      const mates = t.other ? [] : ctMates(t.team), out = t.state === "sent";
+      return { t, name: ctNameOf(t), out, c: mates.length, has: out ? mates.filter((m) => m.catalog && !m.catalog.foreign && Number(m.catalog.rev) >= Number(live.rev)).length : 0 };
     });
     const rank = (r) => (!r.out ? 0 : r.has < r.c ? 1 : 2);
     rows.sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
     const all = ctSum(rows, (r) => r.c), have = ctSum(rows, (r) => r.has), many = rows.length > CT_ROWS;
     const li = (r) => '<li class="' + (r.out ? "" : "late") + '" data-went="' + esc(r.t.team) + '" data-state="' + esc(r.t.state || "") + '">' + (r.out && r.has === r.c ? I("accept") : '<i class="ring"></i>')
-      + '<span class="nm">' + esc(r.name) + '</span><span class="c">' + esc(r.out ? T("{A} of {B}", { A: r.has, B: r.c }) : r.t.state === "waiting" ? T("Sending rev {N}…", { N: live.rev }) : T("not sent yet")) + "</span>"
+      + '<span class="nm">' + esc(r.name) + '</span><span class="c">' + esc(r.out && r.t.other ? T("sent") : r.out ? T("{A} of {B}", { A: r.has, B: r.c }) : r.t.state === "waiting" ? T("Sending rev {N}…", { N: live.rev }) : T("not sent yet")) + "</span>"
       + (r.out || r.t.state === "waiting" ? "" : '<span class="why">' + esc(ctWhy({ relay: !!(was.get(r.t.team) || {}).relay, why: r.t.state === "failed" ? "server" : r.t.why })) + "</span>") + "</li>";
     const late = rows.filter((r) => !r.out);
     const of = (all === 1 ? T("of 1 computer has revision {REV}") : C(have, "of {M} computers has revision {REV}", "of {M} computers have revision {REV}")).split("{M}").join(String(all)).split("{REV}").join(String(live.rev));
-    return ctHeadHtml(rows.length, lead) + '<p class="pwd-big" aria-live="polite"><b>' + have + "</b><span>" + esc(of) + "</span></p>"
-      + '<div class="pwd-bar" aria-hidden="true"><i style="width:' + (all ? (100 * have / all).toFixed(1) : 0) + '%"></i></div>'
+    return ctHeadHtml(rows.length, rows.every((r) => !r.t.other) ? lead : "") + (rows.every((r) => r.t.other) ? "" : '<p class="pwd-big" aria-live="polite"><b>' + have + "</b><span>" + esc(of) + "</span></p>"
+      + '<div class="pwd-bar" aria-hidden="true"><i style="width:' + (all ? (100 * have / all).toFixed(1) : 0) + '%"></i></div>')
       + (many && late.length ? '<ul class="pwt-list lateonly">' + late.map(li).join("") + "</ul>" : "")
       + (many ? '<div class="pwt-scroll"><ul class="pwt-list many">' + rows.filter((r) => r.out).map(li).join("") + "</ul></div>" : '<ul class="pwt-list">' + rows.map(li).join("") + "</ul>");
   }
@@ -169,16 +204,20 @@
   /** The title and the line under it once the press is answered, for several teams; null where one team's own words do. */
   function ctAfterSaid(r, rev) {
     const w = ctWent(r), togo = w.all - w.sent, stuck = w.rows.some((t) => t.state === "kept" && ctStuck(t));
-    if (w.all < 2) return null;
+    if (w.all < 2 && !w.rows.some((t) => t.other)) return null;
     return { title: !togo ? T("Revision {N} is published", { N: rev }) : w.sent ? T("Revision {N} is published on {A} of {B} teams", { N: rev, A: w.sent, B: w.all }) : "",
       line: !togo ? "" : stuck ? ctAgain() : togo === 1 ? T("Studio sends it to the remaining team by itself. This window can be closed.") : T("Studio sends it to the remaining teams by itself. This window can be closed.") };
   }
 
   /** The computers on the catalog's teams, for the bubble after a publish. */
-  const ctOnSaid = () => { const r = ctRows(S.plan); return T("Computers on the {N} teams: {M}", { N: r.length, M: ctSum(r, (t) => ctMates(t.team).length) }); };
+  const ctOnSaid = () => {
+    const r = ctRows(S.plan), n = ctAll(S.plan).length - r.length;
+    return [!r.length ? "" : r.length === 1 ? T("Computers on the team: {N}", { N: ctMates(r[0].team).length }) : ctOwnSaid(r), n ? T("Teams led by others: {N}", { N: n }) : ""].filter(Boolean).join(". ");
+  };
+  const ctOwnSaid = (r) => T("Computers on the {N} teams: {M}", { N: r.length, M: ctSum(r, (t) => ctMates(t.team).length) });
   /** The publish window's title over a revision some of its teams have and some do not; "" where none or all do. */
   function ctOwedTitle(p) {
-    const r = ctRows(p), a = r.filter((t) => !t.owed).length;
+    const r = ctAll(p), a = r.filter((t) => !t.owed).length;
     return a && a < r.length ? T("Revision {N} is published on {A} of {B} teams", { N: p.rev, A: a, B: r.length }) : "";
   }
 
@@ -187,7 +226,7 @@
     "team-add-ask": (el) => {
       const dir = el.getAttribute("data-dir") || "", p = S.open && samePath(S.open.dir, dir) ? S.open : null;
       if (!p) return;
-      const free = ctFree(p).sort((a, b) => teamName(a).localeCompare(teamName(b)));
+      const free = ctFree(p).sort((a, b) => teamName(a).localeCompare(teamName(b))).concat(ctOffers(p));
       S.teamAdd = { dir, name: p.name || "", rev: (p.project && p.project.rev) || 0, free, picks: free.length === 1 ? [free[0].id] : [] };
       S.cover = "team-add"; S.err = null; paintCover();
     },
@@ -205,17 +244,109 @@
       let bad = null;
       for (const id of a.picks.slice()) {
         let r = null;
-        try { r = await API.teamChoose(a.dir, id); } catch { r = null; }
+        const t = a.free.find((x) => x.id === id) || {};
+        try { r = await (a.offer ? API.offerAlso(a.offer, id) : t.other ? API.offerMake(a.dir, id) : API.teamChoose(a.dir, id)); } catch { r = null; }
+        if (t.other && r && !r.error) S.offers = r;
         if (!r || r.error) { bad = errOf(r); break; }
         a.picks = a.picks.filter((x) => x !== id); a.free = a.free.filter((t) => t.id !== id);
       }
       a.busy = false;
-      await ctRead(a.dir);
+      if (a.dir) await ctRead(a.dir);
       if (S.teamAdd !== a || S.cover !== "team-add") { if (bad) { S.err = bad; paint(); } return; }
       S.err = bad;
       if (bad) { paintMain(); paintCover(); tell(errText()); return; }
       S.cover = null; S.teamAdd = null; paint();
     },
+    "offer-stop": (el) => ctOfferGo(el, () => API.offerStop(el.getAttribute("data-offer") || "")),
+    "offer-again": (el) => ctOfferGo(el, () => API.offerMake(el.getAttribute("data-dir") || "", el.getAttribute("data-team") || "")),
+    "offer-accept": (el) => ctOfferGo(el, () => API.offerAnswer(el.getAttribute("data-offer") || "", "accept")),
+    "offer-decline": (el) => ctOfferGo(el, () => API.offerAnswer(el.getAttribute("data-offer") || "", "decline")),
+    "offer-stop-all": (el) => ctOfferGo(el, () => API.offerStopAll(el.getAttribute("data-offer") || "")),
+    "offer-also-ask": (el) => {
+      const o = ((S.offers && S.offers.all) || []).find((x) => x.offer === el.getAttribute("data-offer"));
+      if (!o) return;
+      const has = S.offers.all.filter((x) => x.catalog === o.catalog && !x.ended).map((x) => x.team), free = ctEvery().filter((t) => !has.includes(t.id));
+      S.teamAdd = { offer: o.offer, name: o.name || "", rev: 0, free, picks: free.length === 1 ? [free[0].id] : [] };
+      S.cover = "team-add"; S.err = null; paintCover();
+    },
+    "author-stop": (el) => ctOfferGo(el, () => API.authorStop(el.getAttribute("data-team") || "", el.getAttribute("data-cat") || "", el.getAttribute("data-how") || "keep")),
+    "offer-see": async (el) => {
+      const i = (S.teams || []).findIndex((t) => t && t.id === el.getAttribute("data-team"));
+      if (i < 0) return;
+      S.teamTab = i;
+      await openHomeTeam();
+    },
   };
-  return { CT_ACTS, ctAfterSaid, ctBeaten, ctBesides, ctDetailsHtml, ctFrom, ctGoesHtml, ctHeard, ctLeftSaid, ctOnSaid, ctOthers, ctOwedTitle, ctRead, ctRows, ctWent, ctWentHtml, prSeveral, teamAddCoverHtml, teamLeaveCoverHtml };
+
+  /* ---- a catalog written by somebody else, on a team led here; and an administrator's list ---- */
+  /** One press about an offer: the button waits, what came of it is drawn, and a refusal is said where errors are. */
+  async function ctOfferGo(el, call) {
+    if (!API || !API.offers || el.disabled) return;
+    const dir = el.getAttribute("data-dir") || "";
+    el.disabled = true; el.setAttribute("aria-busy", "true"); S.err = null;
+    let r = null;
+    try { r = await call(); } catch { r = null; }
+    if (r && !r.error) S.offers = r; else S.err = errOf(r);
+    if (dir) await ctRead(dir); else { try { const t = await API.teams(); if (t && Array.isArray(t.teams)) S.teams = t.teams; } catch { /* the teams as last read */ } }
+    if (S.err) tell(errText());
+    if (!S.cover) paint();
+  }
+  /** The offers read again, and the page with them where it shows any. */
+  async function offersRead(now) {
+    if (!API || !API.offers) return;
+    let r = null;
+    try { r = await API.offers(now === true); } catch { return; }
+    if (!r || r.error) return;
+    const was = JSON.stringify(S.offers); S.offers = r;
+    if (JSON.stringify(r) === was) return;
+    if (S.open) await ctHeard(S.open.dir);
+    if (!S.cover && S.screen === "projects" && (S.home === "team" || S.home === "overview")) paint();
+    else if (!S.cover && S.screen === "settings") paintMain();
+  }
+  /** Every team on the licence an administrator can offer a catalog to, by name with its leader. */
+  const ctEvery = () => ((S.offers && S.offers.teams) || []).map((t) => ({ id: t.team, other: true, name: ctElseName({ name: t.label, leader: t.leader }), leader: t.leader || "" }))
+    .concat(chooseTeams().map((t) => ({ id: t.id, other: true, name: teamName(t), leader: "" })));
+  const ctAsked = (team) => ((S.offers && S.offers.got) || []).filter((o) => !o.ended && !o.accepted && (!team || o.team === team));
+  const ctLed = (team) => ((S.offers && S.offers.led) || []).filter((o) => o.team === team);
+  const ctWrites = (team, id) => ctLed(team).some((o) => o.catalog === id); /* plant:au-page-own */
+  function ctStoodSaid(o) {
+    const PERSON = o.author || T("The author"), by = o.ended.by;
+    return by === "author" ? T("{PERSON} stopped sending this catalog.", { PERSON }) : by === "admin" ? T("An administrator stopped this catalog on every team.")
+      : by === "role" ? T("{PERSON} is no longer a team leader, so can no longer publish this catalog.", { PERSON })
+      : T("{PERSON} can no longer publish this catalog: their signing key is no longer in use, or their place on the licence has ended.", { PERSON });
+  }
+  /** The Team page's rows about them: what is offered, then what others write here, each with its one press and what that press does. */
+  function ctAuthorRows(team) {
+    const btn = (act, words, data) => '<button class="btn sm" data-act="' + act + '"' + data + ">" + esc(words) + "</button>";
+    const asked = ctAsked(team).map((o) => { const d = ' data-offer="' + esc(o.offer) + '"'; return { key: "offer", say: esc(o.author ? T("{PERSON} offers this team the catalog {TITLE}.", { PERSON: o.author, TITLE: o.name || "" }) : T("This team is offered the catalog {TITLE}.", { TITLE: o.name || "" })),
+      beside: '<p class="tm-dim">' + esc(T("Once accepted, every revision the author publishes reaches this team. The author sees which revision the team has, and nothing of its people.")) + (o.replaces ? " " + esc(T("This team already has the catalog {TITLE} under the same id, and accepting replaces it.", { TITLE: o.replaces })) : "") + "</p>"
+        + '<div class="ct-foot">' + btn("offer-accept", T("Accept"), d) + btn("offer-decline", T("Decline"), d) + "</div>" }; });
+    const led = ctLed(team).map((o) => {
+      const d = (how) => ' data-team="' + esc(team) + '" data-cat="' + esc(o.catalog) + '" data-how="' + how + '"', back = o.back != null, N = o.rev;
+      const say = N == null ? T("The team receives {TITLE}, written by {PERSON}. No revision has come yet.", { TITLE: o.name || "", PERSON: o.author || "" }) : T("The team receives {TITLE}, written by {PERSON}, rev {N}.", { TITLE: o.name || "", PERSON: o.author || "", N });
+      if (o.stopping) return { key: "author", say: esc(T("{TITLE}, written by {PERSON}", { TITLE: o.name || "", PERSON: o.author || "" })), beside: '<p class="tm-dim">'
+        + esc(N == null ? T("Stopped on this computer. It takes effect when Studio is next online.") : T("Stopped on this computer. It takes effect when Studio is next online, and rev {N} then stands on the team.", { N })) + "</p>" };
+      if (!o.ended) return { key: "author", say: esc(say), beside: '<p class="tm-dim">' + esc(back ? T("Stop puts rev {N} back on every computer of the team, under your signature.", { N: o.back })
+        : N == null ? T("Stop ends it before anything is sent.") : T("Stop keeps rev {N} on the team, under your signature.", { N })) + '</p><div class="ct-foot">' + btn("author-stop", T("Stop"), d(back ? "back" : "keep")) + "</div>" };
+      return { key: "author", look: true, say: esc(ctStoodSaid(o)), beside: '<p class="tm-dim">' + esc(say) + '</p><div class="ct-foot">' + (back ? btn("author-stop", T("Put rev {N} back", { N: o.back }), d("back")) : "")
+        + (o.keep !== false || !back ? btn("author-stop", N == null ? T("Close") : T("Keep rev {N}", { N }), d("keep")) : "") + "</div>" };
+    });
+    return asked.concat(led);
+  }
+  /** The Overview's line while an offer waits for this leader's answer. */
+  const ctAskedHtml = () => ctAsked("").map((o) => '<div class="ct-asked" data-offer-asked><span>' + esc(o.author ? T("{PERSON} offers {TEAM} the catalog {TITLE}.", { PERSON: o.author, TEAM: ctName(o.team), TITLE: o.name || "" })
+    : T("{TEAM} is offered the catalog {TITLE}.", { TEAM: ctName(o.team), TITLE: o.name || "" })) + '</span><button class="btn sm" data-act="offer-see" data-team="' + esc(o.team) + '">' + esc(T("Open the team")) + "</button></div>").join("");
+  /** An administrator's catalogs on teams of other leaders: one row a catalog and author, the teams it is on, and its two acts. */
+  function ctAdminRows() {
+    const by = new Map();
+    for (const o of (S.offers && S.offers.all) || []) { const k = o.catalog + " " + (o.author || ""); if (!by.has(k)) by.set(k, []); by.get(k).push(o); }
+    return Array.from(by.values()).filter((l) => l.some((o) => !o.ended)).map((l) => {
+      const on = l.filter((o) => !o.ended), o = on[0], has = on.map((x) => x.team), d = '" data-offer="' + esc(o.offer) + '">';
+      return '<div class="ct-row" data-offer-row="' + esc(o.catalog) + '"><span class="nm">' + esc(o.author ? T("{TITLE}, written by {PERSON}", { TITLE: o.name || "", PERSON: o.author }) : o.name || "") + '</span><span class="ct-acts">'
+        + (ctEvery().some((t) => !has.includes(t.id)) ? '<button class="btn sm" data-act="offer-also-ask' + d + esc(T("Offer to a team…")) + "</button>" : "")
+        + '<button class="btn sm" data-act="offer-stop-all' + d + esc(T("Stop on every team")) + '</button></span><span class="why">'
+        + esc(on.map((x) => ctElseName({ name: x.label, leader: x.leader }) + (x.accepted ? "" : " (" + T("not accepted yet") + ")")).join(", ") + ". " + T("After a stop each team keeps its revision until its team leader puts an earlier one back.")) + "</span></div>";
+    }).join("");
+  }
+  return { CT_ACTS, ctAdminRows, ctAfterSaid, ctAll, ctAsked, ctAskedHtml, ctAuthorRows, ctBeaten, ctBesides, ctDetailsHtml, ctFrom, ctGoesHtml, ctHeard, ctLed, ctLeftSaid, ctOnSaid, ctOthers, ctOwedTitle, ctRead, ctRows, ctWent, ctWentHtml, ctWrites, offersRead, prSeveral, teamAddCoverHtml, teamLeaveCoverHtml };
 };

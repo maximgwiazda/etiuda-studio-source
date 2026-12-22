@@ -31,6 +31,8 @@
  *   rc14 a title begun in a row before a Save of that reply answers is kept, field and words, and Enter then saves it
  *   rc15 a retired reply the list does not show is stepped past: Move up and Alt+Down always change what is seen, and the first
  *       reply shown has Move up greyed
+ *   rc16 in Polish at 900 by 560 a category with a change waiting keeps its count of replies whole beside the chip, which gives its
+ *       number and says its sentence on the pointer's rest
  *
  * RC_ONLY=<leg> runs one leg.
  *
@@ -54,7 +56,7 @@ const executablePath = [process.env.ETIUDA_CHROME, "C:/Program Files/Google/Chro
   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"].filter(Boolean).find((p) => fs.existsSync(p));
 if (!executablePath) { process.stderr.write("No Chrome browser found to drive\n"); process.exit(1); }
 
-const LEGS = ["rc1", "rc2", "rc3", "rc4", "rc5", "rc6", "rc7", "rc8", "rc9", "rc10", "rc11", "rc12", "rc13", "rc14", "rc15"];
+const LEGS = ["rc1", "rc2", "rc3", "rc4", "rc5", "rc6", "rc7", "rc8", "rc9", "rc10", "rc11", "rc12", "rc13", "rc14", "rc15", "rc16"];
 let checks = 0, fails = 0;
 function check(id, ok, line, detail) {
   checks++;
@@ -105,16 +107,16 @@ const wire = (p) => Promise.resolve(p).then((v) => JSON.parse(JSON.stringify(Obj
   .catch((e) => ({ error: e && e.message ? e.message : String(e), said: (e && e.said) || null }));
 const VERBS = ["addTag", "saveTag", "deleteTags", "moveTag", "moveCards", "saveCard", "undoBulk", "changedSince", "renameTag"];
 const ON = { dir, name: "Quayside" };
-let CLOUD = "", SLOW = 0;
+let CLOUD = "", SLOW = 0, LANG = "en";
 const handlers = {
-  prefs: async () => ({ theme: "light", lang: "en", tourSeen: true }),
+  prefs: async () => ({ theme: "light", lang: LANG, tourSeen: true }),
   projects: async () => ({ root, made: true, projects: [ON] }),
   open: async (d) => {
     const o = await wire(S.openProject(d));
     return Object.assign({}, o, { lint: Object.assign({ errors: 0, warnings: 0, rows: [] }, o.lint || {}), awaiting: o.awaiting || [] }, CLOUD ? { cloud: CLOUD } : {});
   },
   tabs: async () => [],
-  host: async () => ({ version: "0.1.0", theme: "light", lang: "en", prefs: {}, signIn: [], providers: [], tour: { offered: true, taken: true },
+  host: async () => ({ version: "0.1.0", theme: "light", lang: LANG, prefs: {}, signIn: [], providers: [], tour: { offered: true, taken: true },
     langs: { builtIn: ["en", "pl"], endonyms: { en: "English", pl: "Polski" } }, tabs: { open: [ON], on: ON.dir } }),
   licence: async () => ({ ok: true, by: "signin", provider: "google", email: "alex@example.invalid", name: "Alex" }),
   teams: async () => ({ ok: true, teams: [] }),
@@ -433,7 +435,7 @@ try {
     await page.close();
     check("rc14", held(f), "a title begun in a row before a Save of that reply answers is kept, field and words, and Enter then saves it", { f, seen });
   });
-  /* this and the leg after it publish, so they are last */
+  /* this and the legs after it publish, so they are last */
   await leg("rc7", async () => {
     const f = {}, seen = {};
     /* every reply with its Polish, and a revision out: nothing lacks a text and nothing waits */
@@ -458,6 +460,10 @@ try {
     await page.evaluate((q) => { document.querySelector(q).__was = true; }, field);
     await press(ed + ' [data-act="ce-save"]', 1500);
     seen.lacks = await read();
+    /* the editor's head, painted again by the Save, says what the row's dot says */
+    const head = (q) => page.evaluate((q) => document.querySelector(q + " .edw-ch").textContent.replace(/\u00a0/g, " "), q);
+    seen.head = await head(ed);
+    f.head = seen.head === seen.lacks.dot;
     f.lacks = seen.lacks.chips.join("|") === "Changes to publish: 1|No Polish text 1" && seen.lacks.strips === 0 && seen.lacks.row === "No Polish text"
       && seen.lacks.dot === "Changed since rev 1" && /Changes to publish: 1/.test(seen.lacks.cat) && /1 without a text/.test(seen.lacks.cat);
     f.field = await page.evaluate((q) => { const e = document.querySelector(q); return !!e && e.__was === true; }, field);
@@ -469,12 +475,14 @@ try {
     await type('.edw.ed-front input[data-tw="text"][data-l="en"]', "Tide times");
     await press('.edw.ed-front [data-act="tw-save"]', 1500);
     seen.cat = await read();
+    seen.catHead = await head('.edw.ed-front[data-kind="category"]');
+    f.catHead = seen.catHead === "Changed since rev 1";
     f.cat = seen.cat.chips.join("|") === "Changes to publish: 2" && seen.cat.catDot;
     f.clean = page.__errs.length === 0;
     seen.errs = page.__errs;
     await page.close();
     check("rc7", held(f), "a reply saved without its Polish is said at once in the heading, on its row and on its category, as lacking a text and waiting to be"
-      + " published, with no strip over the heading and the field typed in never drawn again; given its text it lacks nothing; a category renamed waits too", { f, seen });
+      + " published, with no strip over the heading and the field typed in never drawn again; given its text it lacks nothing; a category renamed waits too; and each editor's head says it in the list's words", { f, seen });
   });
   await leg("rc15", async () => {
     const f = {}, seen = {};
@@ -506,6 +514,30 @@ try {
     await second.close();
     fs.writeFileSync(FILE, was);
     check("rc15", held(f), "a retired reply the list does not show is stepped past, and the first reply shown cannot move up", { f, seen });
+  });
+  await leg("rc16", async () => {
+    const f = {}, seen = {};
+    for (const id of Object.values(R)) await S.saveCard(dir, id, { title: { pl: "Tytuł " + name(id) }, body: { pl: "Zdanie." } });
+    await publishFull({ project: dir, folder: path.join(SCRATCH, "share"), notes: "Narrow." });
+    await S.saveCard(dir, R.t1, { body: { pl: "Zdanie zmienione." } });
+    LANG = "pl";
+    const page = await boot(browser);
+    await page.setViewport({ width: 900, height: 560, deviceScaleFactor: 1 });
+    await settle(page);
+    seen.row = await page.evaluate((id) => {
+      const row = document.querySelector('#main .reg tr.cat[data-id="' + id + '"]'), n = row.querySelector(".cf-n"), chip = row.querySelector(".cf-s .st.wait");
+      const rg = document.createRange();
+      rg.selectNodeContents(n);
+      return { count: n.textContent.replace(/\u00a0/g, " "), over: rg.getBoundingClientRect().right - n.getBoundingClientRect().right,
+        chipOver: chip.scrollWidth - chip.clientWidth, shown: chip.innerText.replace(/\s+/g, " ").trim(), tip: chip.title.replace(/\u00a0/g, " ") };
+    }, tide);
+    f.count = seen.row.count === "2 odpowiedzi" && seen.row.over <= 0.5;
+    f.chip = seen.row.chipOver <= 0 && /1$/.test(seen.row.shown) && seen.row.tip === "Zmiany do publikacji: 1";
+    f.clean = page.__errs.length === 0;
+    seen.errs = page.__errs;
+    await page.close();
+    LANG = "en";
+    check("rc16", held(f), "in Polish at 900 by 560 a category with a change waiting keeps its count whole beside the chip", { f, seen });
   });
 } finally {
   await browser.close();

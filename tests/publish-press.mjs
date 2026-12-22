@@ -722,10 +722,9 @@ async function main(argv) {
       "pr3x after the press the pane keeps the team's line and draws no overlay, and once the answer is in the press's button closes the window and Cancel is gone: "
       + JSON.stringify([rGood, rPending, rFailed, rFolder].map((x) => [x.before, x.last.button, x.last.html.slice(0, 90)])));
     check(rFolder.last.state === "written" && !counted(rFolder.last.html) && rFolder.last.html.indexOf(wantEn.folder) >= 0
-          && /<p class="pwd-via" data-path="[^"]*" data-leaf="share"/.test(rFolder.last.html)
           && rFolderHeard.last.state === "written" && /<b>1<\/b><span>of 2 computers has revision 2<\/span>/.test(rFolderHeard.last.html)
           && rFolderHeard.last.html.indexOf(wantEn.folder) < 0,
-      "pr3k a team on a shared folder: the pane names the folder under the team's line; where its computers report nothing it shows no count and no bar, only that the"
+      "pr3k a team on a shared folder: where its computers report nothing the pane shows no count and no bar, only that the"
       + " revision is in the folder; where a computer has reported, it is counted as on the servers: " + JSON.stringify([rFolder.last && rFolder.last.html.slice(0, 300), rFolderHeard.last && rFolderHeard.last.html.slice(0, 300)]));
     const tops = [rGood, rFolder, rPending, rFailed].map((x) => x.top);
     check(tops.map((t) => t.title).join("|") === "Revision 2 is published|Revision 2 is published|Revision 2 is being sent.|Revision 2 is saved, not yet sent."

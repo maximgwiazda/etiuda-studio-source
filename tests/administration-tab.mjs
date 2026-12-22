@@ -11,11 +11,9 @@
  *   ad1 Repertoire is the one tab at the start, and the first; the Menu offers Administration, with its key, to a signed-in owner of an
  *       ordinary licence and to no one else, and Keyboard shortcuts lists that key only for them; the Menu's row and the key each open the
  *       page in a tab with its own glyph and a cross after the catalogs, and the cross closes it; English and Polish
- *   ad10 the client keeps of team/list's answer only what it can read: a team by its id, its team leader by pseudonym or none, its count,
- *       its members by pseudonym with their names; anything else is dropped
  *   ad19 the shell: a seat/list refusal is handed on as its reason
- *   ad20 the client keeps a team's waiting change only whole, and signs Change team leader over requests.mjs teamLeaderBytes, to a
- *       pseudonym or to no team leader ("-"), sending nothing for what is no team id or no pseudonym
+ *   ad20 the client signs Change team leader over requests.mjs teamLeaderBytes, to a pseudonym or to no team leader ("-"), sending
+ *       nothing for what is no team id or no pseudonym
  *   ad30 no Polish string of these pairs holds a fixed name: every person, address, organisation and day is a slot
  *   ad32 the client signs the search, a co-administrator added by address and by pseudonym, one removed, the transfer and a removal from
  *       the licence over requests.mjs's bytes with the licence named, and reads each answer as the service recorded it (no code kept); the
@@ -85,7 +83,7 @@ function check(ok, line, detail) {
 }
 const W = (ms) => new Promise((r) => setTimeout(r, ms));
 /* The legs that run in node alone, with no browser. */
-const NODE_LEGS = new Set(["ad84", "ad10", "ad19", "ad20", "ad30", "ad31", "ad32", "ad41", "ad43", "ad44", "ad46", "ad49", "ad60", "ad61"]);
+const NODE_LEGS = new Set(["ad84", "ad19", "ad20", "ad30", "ad31", "ad32", "ad41", "ad43", "ad44", "ad46", "ad49", "ad60", "ad61"]);
 
 /* THE LICENCE: Olga owns it and leads a team herself; Ada and Ben lead teams; Cleo and Dan lead none; Eve's seat is not proved and Finn was
    not named by the owner, so neither may be given a team. Each seat in the shape src/licence-client.mjs seatList hands the page. */
@@ -211,24 +209,6 @@ const LEGS = {
       + " Keyboard shortcuts lists the key only for them; the Menu's row and the key open the tab with its glyph and a cross, and the cross closes it;"
       + " English and Polish", { f, seen });
   },
-  async ad10() {
-    const C = await import(pathToFileURL(path.join(ROOT, "src", "licence-client.mjs")).href);
-    const keys = crypto.generateKeyPairSync("ed25519");
-    const open = { privateKey: keys.privateKey, public: keys.publicKey.export({ format: "der", type: "spki" }).subarray(-32).toString("hex") };
-    const sent = [];
-    const body = { ok: true, more: true, teams: [
-      { team: team(1), label: "Night\u0007shift", lead: ADA, size: 3, code: "SECRET", members: [{ person: P("11"), name: "Greta Ilves", address: "g@example.test", code: "X" }, { person: "short", name: "Nobody" }] },
-      { team: team(2), label: "Day shift", lead: "not-a-person", size: -4, members: "none" },
-      { team: "bad", label: "Stray", lead: BEN, size: 1, members: [] }] };
-    const ask = async (route, bytes) => { sent.push({ route, body: JSON.parse(Buffer.from(bytes).toString("utf8")) }); return { status: 200, bytes: Buffer.from(JSON.stringify(body)) }; };
-    const r = await C.teamList(ask, open, 1_800_000_000_000);
-    const t1 = r.teams && r.teams[0], t2 = r.teams && r.teams[1];
-    const f = { route: sent.length === 1 && sent[0].route === "team/list" && sent[0].body.lead === open.public && /^[0-9a-f]{128}$/.test(sent[0].body.sig),
-      teams: r.ok === true && r.more === true && r.teams.length === 2, first: !!t1 && t1.label === "Night shift" && t1.lead === ADA && t1.size === 3 && !("code" in t1)
-        && t1.members.length === 1 && t1.members[0].person === P("11") && t1.members[0].name === "Greta Ilves" && !("code" in t1.members[0]),
-      second: !!t2 && t2.lead === null && t2.size === 0 && Array.isArray(t2.members) && t2.members.length === 0 };
-    check(Object.values(f).every(Boolean), "ad10 the client keeps of team/list's answer a team by id, its team leader by pseudonym or none, its count and its members by pseudonym with names, and drops the rest", { f, r, sent });
-  },
   async ad19() {
     const shell = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8").replace(/\r\n/g, "\n");
     const at = shell.indexOf("async function leadSeatsNow() {"), seatsNow = at < 0 ? "" : shell.slice(at, shell.indexOf("\n}", at) + 2);
@@ -241,25 +221,18 @@ const LEGS = {
     const keys = crypto.generateKeyPairSync("ed25519");
     const open = { privateKey: keys.privateKey, public: keys.publicKey.export({ format: "der", type: "spki" }).subarray(-32).toString("hex") };
     const sent = [];
-    const body = { ok: true, teams: [
-      { team: team(1), label: "Night shift", lead: ADA, size: 2, members: [], waiting: { order: "cd".repeat(16), to: BEN, name: "Ben\u0007Moss", at: 5, code: "X" } },
-      { team: team(2), label: "Day shift", lead: null, size: 1, members: [], waiting: { order: "short", to: BEN, name: "Nobody", at: 5 } },
-      { team: team(3), label: "Returns", lead: OWNER, size: 1, members: [], waiting: { order: "cd".repeat(16), to: "nobody", name: "Nobody", at: 5 } }] };
-    const ask = async (route, bytes) => { sent.push({ route, body: JSON.parse(Buffer.from(bytes).toString("utf8")) }); return { status: 200, bytes: Buffer.from(JSON.stringify(route === "team/list" ? body : { ok: true, order: "ef".repeat(16), moved: 2, desks: 1 })) }; };
-    const r = await C.teamList(ask, open, 1_800_000_000_000);
-    const ws = (r.teams || []).map((t) => t.waiting || null);
+    const ask = async (route, bytes) => { sent.push({ route, body: JSON.parse(Buffer.from(bytes).toString("utf8")) }); return { status: 200, bytes: Buffer.from(JSON.stringify({ ok: true, order: "ef".repeat(16), moved: 2, desks: 1 })) }; };
     const pressed = await C.teamLeader(ask, open, team(1), BEN, 1_800_000_000_000);
-    const p = sent[1] && sent[1].body;
+    const p = sent[0] && sent[0].body;
     const holds = !!p && crypto.verify(null, Q.teamLeaderBytes({ team: team(1), to: BEN, lead: open.public, t: p.t }), keys.publicKey, Buffer.from(String(p.sig), "hex"));
-    const none = await C.teamLeader(ask, open, team(2), "-", 1_800_000_000_000), q = sent[2] && sent[2].body;
+    const none = await C.teamLeader(ask, open, team(2), "-", 1_800_000_000_000), q = sent[1] && sent[1].body;
     const noneHolds = !!q && q.to === "-" && q.team === team(2) && none.ok === true
       && crypto.verify(null, Q.teamLeaderBytes({ team: team(2), to: "-", lead: open.public, t: q.t }), keys.publicKey, Buffer.from(String(q.sig), "hex"));
     const n = sent.length, badTeam = await C.teamLeader(ask, open, "bad", BEN, 1), badTo = await C.teamLeader(ask, open, team(1), "nobody", 1);
-    const f = { whole: JSON.stringify(ws[0]) === JSON.stringify({ order: "cd".repeat(16), to: BEN, name: "Ben Moss", at: 5 }) && ws[1] === null && ws[2] === null,
-      press: sent[1] && sent[1].route === "team/leader" && JSON.stringify(Object.keys(p).sort()) === JSON.stringify(["lead", "sig", "t", "team", "to"]) && p.team === team(1) && p.to === BEN
+    const f = { press: sent[0] && sent[0].route === "team/leader" && JSON.stringify(Object.keys(p).sort()) === JSON.stringify(["lead", "sig", "t", "team", "to"]) && p.team === team(1) && p.to === BEN
         && p.lead === open.public && holds && pressed.ok === true && pressed.order === "ef".repeat(16),
       none: noneHolds, nothing: sent.length === n && badTeam.ok === false && badTo.ok === false };
-    check(Object.values(f).every(Boolean), "ad20 the client keeps a team's waiting change only whole, and signs Change team leader over teamLeaderBytes, to a pseudonym or to no team leader, sending nothing for no team id or no pseudonym", { f, ws, p, q, pressed });
+    check(Object.values(f).every(Boolean), "ad20 the client signs Change team leader over teamLeaderBytes, to a pseudonym or to no team leader, sending nothing for no team id or no pseudonym", { f, p, q, pressed });
   },
 };
 
@@ -381,7 +354,7 @@ const PEOPLE = await (async () => {
   const keys = crypto.generateKeyPairSync("ed25519");
   const open = { privateKey: keys.privateKey, public: keys.publicKey.export({ format: "der", type: "spki" }).subarray(-32).toString("hex"), licence: REF("1a") };
   const via = (r) => async () => ({ status: r.status, bytes: Buffer.from(JSON.stringify(r.body)) });
-  const list = await C.seatList(via(RECORD.seatList), open, 1_800_000_000_000), teams = await C.teamList(via(RECORD.teamList), open, 1_800_000_000_000);
+  const list = await C.seatList(via(RECORD.seatList), open, 1_800_000_000_000);
   const found = {};
   for (const [q, k] of [["colleague", "seatFind"], ["jan", "seatFindLeader"], ["nobody", "seatFindNone"]]) {
     const r = await C.seatFind(via(RECORD[k]), open, q, 1_800_000_000_000);
@@ -390,7 +363,7 @@ const PEOPLE = await (async () => {
   const seats = { seats: list.seats, counts: list.counts, as: list.as, lapsed: list.lapsed, transfer: list.transfer || null,
     coadmins: list.coadmins.map((x) => (x.coadmin ? Object.assign({ address: "new.ca14@contoso.example" }, x) : x)) };
   const by = (q, f) => found[q].people.find(f);
-  return { seats, teams: teams.teams, found, ida: by("colleague", (x) => x.team), ola: by("colleague", (x) => x.coadmin), nik: by("colleague", (x) => !x.team && !x.coadmin),
+  return { seats, found, ida: by("colleague", (x) => x.team), ola: by("colleague", (x) => x.coadmin), nik: by("colleague", (x) => !x.team && !x.coadmin),
     jan: found.jan.people[0], asCo: Object.assign({}, seats, { as: "coadmin" }) };
 })();
 const OWNED = [{ licence: REF("1a"), name: "Harbour Ltd", role: "owner", held: 5, of: 15 }];
@@ -402,11 +375,11 @@ const DIRP = await (async () => {
   const keys = crypto.generateKeyPairSync("ed25519");
   const open = { privateKey: keys.privateKey, public: keys.publicKey.export({ format: "der", type: "spki" }).subarray(-32).toString("hex"), licence: REF("1a") };
   const via = (r) => async () => ({ status: r.status, bytes: Buffer.from(JSON.stringify(r.body)) });
-  const list = await C.seatList(via(R.seatList), open, 1_800_000_000_000), teams = await C.teamList(via(R.teamList), open, 1_800_000_000_000);
+  const list = await C.seatList(via(R.seatList), open, 1_800_000_000_000);
   const seats = Object.assign({ seats: list.seats, counts: list.counts, orgDesks: list.orgDesks },
     list.as ? { as: list.as, coadmins: list.coadmins, lapsed: list.lapsed, transfer: list.transfer || null } : {});
   const card = await C.licenceAdmin(via(R.card), open, "microsoft", "id-token", 1_800_000_000_000);
-  return { seats, teams: teams.teams, card: card.card };
+  return { seats, teams: R.teamList.body.teams, card: card.card };
 })();
 Object.assign(LEGS, {
   async ad44() {
@@ -1369,7 +1342,6 @@ function stubbedTree() {
   fs.writeFileSync(path.join(src, "licence-client.mjs"), ['export * from "./licence-client-real.mjs";', "const D = () => globalThis.__adDirectory;",
     "export const providerOf = (id) => D().providerOf(id);", "export const signOutDirectory = (...a) => D().signOutDirectory(...a);",
     "export const signOutDirectoryFlow = (...a) => D().signOutDirectoryFlow(...a);",
-    "export const teamList = (...a) => D().teamList(...a);",
     /* The organisation's reads and acts: the real client's, asking through globalThis.__adOrg.ask where a leg sets one (orgShell). */
     'import * as R from "./licence-client-real.mjs";', "const O = () => globalThis.__adOrg;",
     "export const orgTeams = (ask, ...a) => R.orgTeams(O() ? O().ask : ask, ...a);", "export const setInviteDomains = (ask, ...a) => R.setInviteDomains(O() ? O().ask : ask, ...a);",
@@ -1415,7 +1387,7 @@ async function directoryShell() {
     providerOf: (id) => (id === "microsoft" ? Object.freeze({ id: "microsoft" }) : null),
     signOutDirectory: async (io, provider, open, sealed, person) => { D.calls.push(["kept", sealed, person, provider && provider.id, !!(open && open.licence)]); return D.kept(); },
     signOutDirectoryFlow: async (io, provider, open, person) => { D.calls.push(["browser", person, provider && provider.id]); return D.browser(); },
-    seatList: async () => JSON.parse(JSON.stringify(Object.assign({ ok: true }, PEOPLE.seats))), teamList: async () => ({ ok: true, teams: [], more: false }),
+    seatList: async () => JSON.parse(JSON.stringify(Object.assign({ ok: true }, PEOPLE.seats))),
     orgRead: [] };
   /* The organisation's reads and acts go by the real client, answered here: an act on an ordinary licence by Studio's key, kept in D.calls,
      and each read by the licence its request names, kept in D.orgRead (ad46). */
@@ -1591,8 +1563,6 @@ const PLANTS = [
   { mark: "keep-administers", leg: "ad31", rel: "src/licence-client.mjs", line: "  next.signinAdministers = a.administers;" },
   { mark: "seat-list-client-coadmins", leg: "ad31", rel: "src/licence-client.mjs", line: "      ? { coadmin: x.coadmin, added: x.added, lapses: x.lapses } : x)).filter(Boolean);" },
   { mark: "adm-tab", leg: "ad1", rel: "ui/app.js", line: "      + \"\"" },
-  { mark: "team-list-client", leg: "ad10", rel: "src/licence-client.mjs", line: "    members: (Array.isArray(x.members) ? x.members : []).map((m) => m) }));" },
-  { mark: "team-list-client-waiting", leg: "ad20", rel: "src/licence-client.mjs", line: "    ? { waiting: w } : {});" },
   { mark: "team-leader-client-none", leg: "ad20", rel: "src/licence-client.mjs", line: "  if (!TEAM_RE.test(String(team)) || !PERSON_RE.test(String(to))) return { ok: false, reason: \"no-team\" };" },
   /* The directory's administrator's reads (ad46). */
   { mark: "admin-card-licence", leg: "ad46", rel: "src/licence-client.mjs", line: "  const licence = null;" },

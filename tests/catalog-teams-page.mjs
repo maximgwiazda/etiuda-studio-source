@@ -18,6 +18,10 @@
  *   cp8   one team keeps its name, its count and the names of the computers waiting, under the same title
  *   cp9   the Overview shows the catalog on each of its teams, and none of them says it holds no catalog
  *   cp10  no line of the new parts is cut, in either language, at 1440 and 900 wide
+ *   cp14  a team of another leader: offered from the same bubble, its row says waiting, the revision it is on or how it ended, each with one act;
+ *         Publish names it beside the leader's own, and after the press it is one more row with its own outcome
+ *   cp15  the leader of such a team reads the offer on the Overview and the Team page, says yes there, and stops the author with one press that names
+ *         what goes back; an administrator stops the catalog on every team in Settings
  * CATALOG_TEAMS_SHOTS=<folder> writes the states, and adds no check.
  */
 import "./licensed-env.mjs";
@@ -89,7 +93,7 @@ async function open(w, o) {
   await page.evaluateOnNewDocument((w, lang) => {
     const copy = (v) => JSON.parse(JSON.stringify(v));
     window.W = w; window.CALLS = [];
-    const find = (t) => w.projects[0].teams.find((x) => x.team === t);
+    const find = (t) => w.projects[0].teams.concat(w.projects[0].others || []).find((x) => x.team === t);
     window.STUDIO = new Proxy({
       host: async () => ({ version: "0.1.0", lang, uiLang: lang, tabs: w.tabs ? { open: w.tabs.map((d) => ({ dir: d, name: "Harbour Lamps", rev: 1 })), on: "" } : undefined, theme: "light", signIn: ["microsoft"], tour: { offered: true, taken: true, at: 0 } }),
       projects: async () => ({ root: "C:/studio", projects: copy(w.projects), sample: "" }),
@@ -112,8 +116,13 @@ async function open(w, o) {
         window.CALLS.push(["publish", o]);
         if (window.HOLD) await window.HOLD;
         w.opened.project.rev = w.plan.next;
-        return { error: null, rev: w.plan.next, edition: w.plan.edition, folder: w.plan.folder, teams: w.projects[0].teams.map((t) => Object.assign({ team: t.team, written: true, why: "", state: "sent" }, (w.said || {})[t.team])), held: !w.said };
+        return { error: null, rev: w.plan.next, edition: w.plan.edition, folder: w.plan.folder, teams: w.projects[0].teams.map((t) => Object.assign({ team: t.team, written: true, why: "", state: "sent" }, (w.said || {})[t.team])), others: (w.plan.others || []).map((t) => Object.assign({}, t, { state: "sent", why: "" }, (w.said || {})[t.team])), held: !w.said };
       },
+      ...(w.offers ? Object.fromEntries(["offers", "offerMake", "offerAlso", "offerAnswer", "offerStop", "offerStopAll", "authorStop"].map((k) => [k, async (...a) => {
+        if (k !== "offers") window.CALLS.push([k, ...a.map((x) => String(x))]);
+        if (k !== "offers" && w.next) { Object.assign(w.offers, w.next.offers || {}); if (w.next.others) w.projects[0].others = w.opened.project.others = w.next.others; }
+        return Object.assign({ error: null }, copy(w.offers));
+      }])) : {}),
       onPublishSent: (fn) => { window.SENT = (v) => { const t = find(v.team); if (t && v.sent !== false) { t.owed = false; t.why = ""; t.rev = w.plan.next; } fn(v); }; },
     }, { get: (t, k) => (k in t ? t[k] : typeof k !== "string" || k === "then" ? undefined : /^on[A-Z]/.test(k) ? () => {} : async () => ({ error: null })) });
   }, w, at.lang || "en");
@@ -322,6 +331,84 @@ await leg("cp11", async () => {
     "cp11 on several teams Review names the team of each proposal and flag, on one team none", [two, one]);
 });
 
+/* A team led by somebody else, for its author: `state`, and what the page is told of it. */
+const OT = "t-" + "f".repeat(16), OT2 = "t-" + "e".repeat(16), OFFER = "a".repeat(32);
+const other = (state, more) => Object.assign({ offer: OFFER, team: OT, name: "Lighthouse team", leader: "Marta Quill", state, by: "", at: 1, rev: null, owed: false, why: "" }, more || {});
+const elsewhere = (others, more) => { const w = world(more && more.own === 0 ? [] : [row(0)], 1, { offers: { heard: true, made: [], got: [], led: [], teams: [{ team: OT, label: "Lighthouse team", leader: "Marta Quill" }, { team: OT2, label: "Harvest team", leader: "Otto Vane" }] } });
+  w.projects[0].others = others; w.opened.project.others = others; w.plan.others = others.filter((o) => o.state === "on"); return Object.assign(w, more || {}); };
+const shoot = async (p, name) => { if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await p.screenshot({ path: path.join(SHOTS, name + ".png") }); } };
+const calls = (p) => p.evaluate(() => window.CALLS);
+const LANGS = SHOTS ? ["en", "pl"] : ["en"];
+
+await leg("cp14", async () => {
+  const some = [];
+  for (const lang of LANGS) {
+    const en = lang === "en", p = await details(elsewhere([], { next: { others: [other("asked")] } }), { lang });
+    await press(p, '[data-act="team-add-ask"]'); await waitFor(p, ".ct-pick"); await settle(p); await shoot(p, "other-add-" + lang);
+    const offered = await list(p, ".ct-pick label");
+    await press(p, '.ct-pick input[data-team="' + OT + '"]'); await press(p, "#teamAddGo"); await waitFor(p, '[data-other-row]'); await settle(p); await shoot(p, "other-asked-" + lang);
+    if (en) check(offered.join("|") === "Lighthouse team led by Marta Quill|Harvest team led by Otto Vane" && JSON.stringify(await calls(p)).includes('["offerMake",') && /Led by Marta Quill\. Offered\. Nothing is sent until the team leader accepts\./.test(await said(p, "[data-other-row]")) && /Withdraw/.test(await said(p, "[data-other-row]")),
+      "cp14 a team of another leader is offered the catalog from the same bubble and waits", [offered, await said(p, "[data-other-row]")]);
+    some.push(...await cut(p)); await p.close();
+    for (const [name, o, re] of [["on", other("on", { rev: REV }), /On rev 1\. After a stop the team keeps the revision it has\./], ["late", other("on", { rev: REV, owed: true, why: "other" }), /Still on rev 1\. This team has a different revision, published from another computer\. Publish again/],
+      ["again", other("asked", { again: true, againBy: "Olga Fenn", againAt: Date.UTC(2026, 11, 21, 12) }), /led by Marta Quill\. Offered again by an administrator: Olga Fenn, 21 Dec( 2026)?\. Offered\. Nothing is sent until the team leader accepts\./i],
+      ["again-unnamed", other("on", { rev: REV, again: true, againBy: "", againAt: Date.UTC(2026, 11, 21, 12) }), /Offered again by an administrator, 21 Dec( 2026)?\. On rev 1\./],
+      ["over", other("over", { by: "leader", rev: REV }), /Marta Quill stopped it\. New revisions no longer reach this team\./]]) {
+      const q = await details(elsewhere([o]), { lang }); await waitFor(q, "[data-other-row]"); await settle(q); await shoot(q, "other-" + name + "-" + lang); some.push(...await cut(q));
+      if (en) check(re.test(await said(q, "[data-other-row]")), "cp14 its row says " + name, await said(q, "[data-other-row]"));
+      await q.close();
+    }
+    const lines = [];
+    for (const why of ["server", "leader", "licence", "seat", "full", "refused", "key", "size", "number", "again"]) {
+      const q = await details(elsewhere([other("on", { rev: REV, owed: true, why })]), { lang }); await waitFor(q, "[data-other-row]"); lines.push((await said(q, "[data-other-row] .why")).replace(/^.*? rev 1\. |^.*?Nadal wer\. 1\. /, "")); some.push(...await cut(q)); await q.close();
+    }
+    if (en) check(new Set(lines).size === lines.length && lines.filter((x) => /cannot be reached/.test(x)).length === 1 && lines.filter((x) => /Studio tries again by itself/.test(x)).length === 7,
+      "cp14 what keeps a revision back is said as it is, and only what Studio tries again by itself says so", lines);
+    const on = other("on", { rev: REV }), g = await window_(elsewhere([on]), { lang }); await settle(g); await shoot(g, "other-publish-" + lang); some.push(...await cut(g));
+    if (en) check(/2 teams/.test(await said(g, "#pwcDest")) && /Lighthouse team led by Marta Quill/.test(await said(g, "#pwcDest")), "cp14 Publish names it beside the leader's own", await said(g, "#pwcDest"));
+    await g.close();
+    const a = await pressed(elsewhere([on], { said: { [OT]: { state: "kept", why: "other" } } }), { lang }); await settle(a); await shoot(a, "other-after-" + lang); some.push(...await cut(a));
+    const w0 = await said(a, "#pwcDest");
+    await a.evaluate((t) => window.SENT({ dir: window.W.projects[0].dir, team: t, other: true, edition: window.W.plan.edition }), OT); await settle(a);
+    if (en) check(/Lighthouse team not sent yet This team has a different revision/.test(w0) && /Lighthouse team sent/.test(await said(a, "#pwcDest")), "cp14 after the press it is one more row with its own outcome, which moves up once it is sent", [w0, await said(a, "#pwcDest")]);
+    await a.close();
+  }
+  if (some.length) check(false, "cp14 nothing is cut", some);
+});
+
+await leg("cp15", async () => {
+  const got = { offer: OFFER, catalog: "tide-tables", name: "Tide tables", team: id(0), label: "Harbour team", leader: "Iga Northfield", author: "Marta Quill", via: "author", at: 1, accepted: 0, ended: 0, by: null };
+  const led = (more) => [Object.assign({ team: id(0), catalog: "tide-tables", offer: OFFER, name: "Tide tables", author: "Marta Quill", rev: 5, back: 4, ended: null }, more || {})];
+  const base = { heard: true, made: [], got: [], led: [], teams: [{ team: OT, label: "Lighthouse team", leader: "Marta Quill" }] };
+  for (const lang of LANGS) {
+    const en = lang === "en", p = await open(world([row(0)], 1, { offers: Object.assign({}, base, { got: [Object.assign({ replaces: "Tide hours" }, got)] }), next: { offers: { got: [], led: led({ rev: null, back: null }) } } }), { lang, overview: true });
+    await waitFor(p, "[data-offer-asked]"); await settle(p); await shoot(p, "leader-overview-" + lang);
+    const line = await said(p, "[data-offer-asked]"), count = await said(p, '#rail [data-act="home"][data-v="team"]');
+    await press(p, '[data-act="offer-see"]'); await waitFor(p, '[data-act="offer-accept"]'); await settle(p); await shoot(p, "leader-offer-" + lang);
+    const asks = await said(p, '[data-tm="offer"]');
+    await press(p, '[data-act="offer-accept"]'); await waitFor(p, '[data-tm="author"]'); await settle(p);
+    if (en) check(/Marta Quill offers Harbour team the catalog Tide tables\./.test(line) && count === "Team 1" && /This team already has the catalog Tide hours under the same id, and accepting replaces it\. Accept Decline/.test(asks) && JSON.stringify(await calls(p)).includes('["offerAnswer","' + OFFER + '","accept"]'), "cp15 the offer is read on the Overview and answered on the Team page", [line, asks]);
+    await p.close();
+    for (const [name, l, how, re] of [["stop", led(), "back", /rev 5\. Stop puts rev 4 back on every computer of the team, under your signature\. Stop$/], ["ended", led({ ended: { at: 1, by: "author" } }), "back", /Marta Quill stopped sending this catalog\..*Put rev 4 back Keep rev 5$/],
+      ["stopping", led({ stopping: true, rev: 4, back: null }), "", /^Tide tables, written by Marta Quill Stopped on this computer\. It takes effect when Studio is next online, and rev 4 then stands on the team\.$/]]) {
+      const q = await open(world([row(0)], 1, { offers: Object.assign({}, base, { led: l }), next: { offers: { led: [] } } }), { lang, overview: true });
+      const over = await said(q, '[data-cv="team"] .tin');
+      await press(q, '#rail [data-act="home"][data-v="team"]'); await waitFor(q, '[data-tm="author"]'); await settle(q); await shoot(q, "leader-" + name + "-" + lang);
+      const says = await said(q, '[data-tm="author"]');
+      if (how) await press(q, '[data-act="author-stop"][data-how="' + how + '"]'); await settle(q);
+      if (en && name === "stop") check(re.test(says) && JSON.stringify(await calls(q)).includes('["authorStop","' + id(0) + '","tide-tables","back"]') && !(await said(q, '[data-tm="author"]')) && /Harbour Lamps rev 1 Tide tables rev 5$/.test(over), "cp15 one press stops the author, and says before it which revision goes back", [says, over]);
+      else if (en) check(re.test(says), name === "ended" ? "cp15 an author who stopped leaves the choice to the leader" : "cp15 a stop that waits for the network says so and asks for nothing more", says);
+      await q.close();
+    }
+    const s = await open(world([row(0)], 1, { offers: Object.assign({}, base, { all: [Object.assign({}, got, { accepted: 5 })] }) }), { lang, overview: true });
+    await s.evaluate(() => { const b = document.querySelector('[data-act="settings"]'); if (b) b.click(); }); await settle(s);
+    await s.evaluate(() => { const b = document.querySelector('.sx-nav [data-v="teams"], .sx-nav [data-sec="teams"], [data-act="sx-sec"][data-v="teams"]'); if (b) b.click(); }); await waitFor(s, "[data-offer-row]"); await settle(s); await shoot(s, "admin-settings-" + lang);
+    const r = await said(s, "[data-offer-row]"); await press(s, '[data-act="offer-stop-all"]'); await settle(s);
+    if (en) check(/Tide tables, written by Marta Quill/.test(r) && /Harbour team\. After a stop/.test(r) && JSON.stringify(await calls(s)).includes('["offerStopAll","' + OFFER + '"]'), "cp15 an administrator stops it on every team in Settings", r);
+    await s.close();
+  }
+});
+
 await leg("cp12", async () => {
   const day = (back) => new Date(Date.now() - back * 86400000).toISOString().slice(0, 10), days = { from: day(29), to: day(0) };
   const answer = (name, n) => ({ name, data: { format: 1, kind: "etiuda-desk-stats", desk: name, period: days, sync: day(0) + " 09:00", cards: [{ id: first, n, at: day(1) }], intents: [], misses: 1, langs: { en: n }, since: day(29), pairs: [], catalog: { id: CAT, rev: REV }, hash: "h" } });
@@ -337,7 +424,7 @@ await leg("cp12", async () => {
 
 await browser.close();
 if (errors.length) check(false, "the page threw nothing", errors.slice(0, 3)); else check(true, "the page threw nothing");
-const EXPECTED = 22;
+const EXPECTED = 36;
 if (!ONLY && asserted !== EXPECTED) { failed++; process.stderr.write("  FAIL expected " + EXPECTED + " checks and made " + asserted + "\n"); }
 process.stdout.write(asserted + " checks, " + failed + " failed\n");
 process.exitCode = failed ? 1 : 0;

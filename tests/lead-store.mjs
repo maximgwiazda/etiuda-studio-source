@@ -533,7 +533,7 @@ function shellOf(world, svc, lab, name, ud, keyAt, relayT, policy, opts) {
 }
 /* What a sign-out must leave nothing of, in a profile: the person's key and every key set aside, the teams and their mirrors, the store, the books. */
 const personLeftNames = ["teams.json", "relay", "relay-grant.json", "member-key.json", "computer-key.json", LS.STATE_NAME, LS.OWN_NAME, LS.MIRROR_DIR, LS.LEAD_STATE_NAME, LS.LEAD_MIRROR_DIR, "team-revs.json",
-  "desk-seats.json", "team-people.json", "typed-addresses.json", "catalog-landed.json", "account-picture.json", "editors-typing.json", "handup-kept", "moves.json", "people-orders.json"];
+  "desk-seats.json", "team-people.json", "typed-addresses.json", "catalog-landed.json", "account-picture.json", "editors-typing.json", "handup-kept", "moves.json", "people-orders.json", "authored"];
 function personLeft(ud) {
   let names = [];
   try { names = fs.readdirSync(ud); } catch { names = []; }
@@ -2018,7 +2018,7 @@ async function heldAndShort() {
     const put = (n, v) => { fs.mkdirSync(path.dirname(at(n)), { recursive: true }); fs.writeFileSync(at(n), typeof v === "string" ? v : JSON.stringify(v)); };
     const keyText = fs.readFileSync(A.keyAt, "utf8"), store = () => JSON.parse(fs.readFileSync(at("studio.json"), "utf8"));
     put("signing-key.old-k1.json", keyText); put("signing-key.replaced-k2.json", keyText);
-    put("moves.json", { format: 1, moves: {} }); put("handup-kept/m1/a.ec/project.json", "{}"); put("catalog-landed.json", { folders: {} });
+    put("moves.json", { format: 1, moves: {} }); put("handup-kept/m1/a.ec/project.json", "{}"); put("authored/t-1/lamps.json", { catalog: "lamps", kept: [] }); put("catalog-landed.json", { folders: {} });
     put("typed-addresses.json", { lead: {}, desk: { h1: { address: "a@quillmoor.example.invalid" } }, coadmin: {} });
     put("studio.json", Object.assign(store(), { oldSigningKeys: [{ file: at("signing-key.old-k1.json"), keyId: "k1", public: "ab".repeat(32), when: "2020-01-01" }],
       handover: { team: "t-none" }, handoverEnded: { team: "t-1" }, handoverDone: { team: "t-2" }, keyBackup: { pub: "cd".repeat(32) } }));
@@ -2032,13 +2032,13 @@ async function heldAndShort() {
     let all = null;
     await w.again(A, "a", () => { all = workAll(A.ud); });
     const kept23 = workAll(keptDir(A, "quill-lead")), empty = personLeft(A.ud), rowsLeft = ROWS.filter((k) => store()[k] !== undefined);
-    const full = ["signing-key.old-k1.json", "signing-key.replaced-k2.json", "moves.json", "handup-kept/m1/a.ec/project.json", "typed-addresses.json", "catalog-landed.json", "teams.json", LS.STATE_NAME]
+    const full = ["signing-key.old-k1.json", "signing-key.replaced-k2.json", "moves.json", "handup-kept/m1/a.ec/project.json", "authored/t-1/lamps.json", "typed-addresses.json", "catalog-landed.json", "teams.json", LS.STATE_NAME]
       .concat(["oldSigningKeys", "handover", "handoverEnded", "handoverDone", "keyBackup"].map((k) => "studio.json:" + k)).filter((n) => !all[n]);
     const t23 = Date.now(), back23 = await w.signs(A, "a", "quill-lead");
     await A.shell.mod.leadStoreLook(false);
     const joined23 = A.shell.mod.leadStoreOf().state().joined >= t23;
     const on23 = await lookUntil(A, heldNow(A), 20), st23 = A.shell.mod.leadStoreOf().state(), now23 = workAll(A.ud);
-    const same23 = ["signing-key.json", "signing-key.old-k1.json", "signing-key.replaced-k2.json", "handup-kept/m1/a.ec/project.json", "studio.json:oldSigningKeys", "studio.json:handoverEnded", "studio.json:keyBackup"].filter((n) => now23[n] !== all[n]);
+    const same23 = ["signing-key.json", "signing-key.old-k1.json", "signing-key.replaced-k2.json", "handup-kept/m1/a.ec/project.json", "authored/t-1/lamps.json", "studio.json:oldSigningKeys", "studio.json:handoverEnded", "studio.json:keyBackup"].filter((n) => now23[n] !== all[n]);
     check(held && unlooked && resetKeeps && !!gone23 && !gone23.error && !full.length && filesSame(all, kept23) && !empty.length && !rowsLeft.length && !back23.error && on23 && !same23.length && st23.gen === 3 && joined23,
       "le23 Sign out sets aside everything that is the account's, byte for byte, older keys, a handover under way and the rows in Studio's settings included, and leaves none of it; its sign-in there brings it back, "
       + "the key's generation as it was and this computer joined again. Work recorded as another account's is never looked at for this one's store, and Reset Studio keeps it: "

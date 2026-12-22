@@ -417,13 +417,14 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
     const say = T("{TEAM}. Computers: {N}. Computers with the new revision: {K}. Enter opens Team.", { TEAM: name, N, K });
     let body;
     {
-      const rows = cats.length ? cats.map((p) => '<span class="tr" data-in="' + esc(p.dir) + '">' + (teamGoes(t) ? "" : '<span class="port in' + ((ovFactsOf(p).changes | 0) > 0 ? " old" : "")
+      const wrote = core.ctLed(t.id).map((o) => '<span class="tr" data-in-author><span class="tn">' + esc(o.name || "") + '</span><span class="mono">' + esc(o.rev ? T("rev {N}", { N: o.rev }) : T("not published yet")) + "</span></span>").join("");
+      const rows = cats.length || wrote ? cats.map((p) => '<span class="tr" data-in="' + esc(p.dir) + '">' + (teamGoes(t) ? "" : '<span class="port in' + ((ovFactsOf(p).changes | 0) > 0 ? " old" : "")
         + '" data-port-in="' + esc(p.dir) + '"></span>') + '<span class="tn">' + esc(p.name) + '</span><span class="mono"' + (p.rev ? revTitle(p.rev, p.edition) : "") + ">" + esc(p.rev ? T("rev {N}", { N: p.rev }) : T("not published yet")) + "</span></span>").join("") /* plant:rd8-team */
         : '<a class="tr none" data-act="ov-team" data-i="' + i + '" tabindex="0">' + esc(T("This team holds no catalog.")) + '<i class="arr">' + I("forward") + "</i></a>";
       const shown = mates.slice(0, 16), nth = computerNumbers(mates.map((m) => ({ id: m && m.id, person: m && typeof m.person === "string" ? m.person : "" })));
       const desks = mates.length ? '<div class="tdk">' + (cats.length && N ? fieldHtml(N, K, cats.some((p) => p.rev), fieldCount(N, K)) + '<span class="tw">' + esc(fieldCount(N, K)) + "</span>" : "")
         + '<span class="dks">' + shown.map((m) => ovDeskHtml(m, nth)).join("") + (mates.length > 16 ? '<a class="dk more" data-act="ov-team" data-i="' + i + '" tabindex="0">' + esc(T("more: {N}", { N: mates.length - 16 })) + "</a>" : "") + "</span></div>" : "";
-      body = '<div class="tin"><span class="tlab">' + esc(T("What the team receives")) + "</span>" + rows + "</div>" + desks;
+      body = '<div class="tin"><span class="tlab">' + esc(T("What the team receives")) + "</span>" + rows + wrote + "</div>" + desks;
     }
     return '<div class="cv team" data-cv="team" data-i="' + i + '" data-team-id="' + esc(t.id) + '" tabindex="0" role="group" aria-label="' + esc(say) + '">' + head + body + "</div>"; /* plant:ov-team-mark */
   }
@@ -542,7 +543,7 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
     if (!hasProjects) {
       /* THE START BLOCK AND NOTHING ELSE, as the Library's; New team… stays the way in while this Studio leads none. */
       const make = led.length ? "" : '<div class="row2 ov-make"><button class="btn" data-act="team-new">' + I("add") + esc(T("New team…")) + "</button></div>"; /* plant:ton-overview */ /* plant:nf-chans */
-      $("#main").innerHTML = '<div class="pad projects ov">' + head + updateStripHtml() + emptyBlockHtml() + make + (S.follow ? ovZoneHtml(S.follow) : "") + fileToastHtml()
+      $("#main").innerHTML = '<div class="pad projects ov">' + head + updateStripHtml() + core.ctAskedHtml() + emptyBlockHtml() + make + (S.follow ? ovZoneHtml(S.follow) : "") + fileToastHtml()
         + errBoxHtml() + "</div>";
       ovFill++;
       projectsMark();
@@ -584,7 +585,7 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
     const m = $("#main");
     const focused = keepFocus && document.activeElement && m.contains(document.activeElement) ? document.activeElement : null;
     const back = focused ? (focused.getAttribute("data-dir") ? '[data-cv][data-dir="' + CSS.escape(focused.getAttribute("data-dir")) + '"]' : focused.getAttribute("data-cv") === "team" ? '[data-cv="team"][data-i="' + focused.getAttribute("data-i") + '"]' : "") : "";
-    m.innerHTML = '<div class="pad projects ov">' + head + updateStripHtml()
+    m.innerHTML = '<div class="pad projects ov">' + head + updateStripHtml() + core.ctAskedHtml()
       + (S.follow ? '<div class="zones' + (few ? " few" : "") + '"><div class="zone-y"><div class="zh">' + esc(T("Yours: what you publish, and to which teams")) + "</div>" : "")
       + (q && hasProjects && !left.length && !teamsShown.length ? '<p class="sx-none" data-ov-none>' + esc(T("No catalog matches this search.")) + "</p>" : "")
       + '<div class="canvas' + (few ? " few" : "") + '"><div class="ccol">' + leftHtml + '</div><div class="cgap"></div><div class="tcol">' + rightHtml + "</div></div>"

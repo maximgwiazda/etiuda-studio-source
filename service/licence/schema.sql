@@ -123,6 +123,9 @@ CREATE TABLE IF NOT EXISTS admitted_by (
   team TEXT,
   -- When they were last put on that team, by the service's clock (migrations/0068_placed_at.sql); 0 where no time is kept.
   placed_at INTEGER NOT NULL DEFAULT 0,
+  -- When the act that put them there was made, and each change of the team's leader that carried them (migrations/0071_removals.sql).
+  put_at INTEGER NOT NULL DEFAULT 0,
+  came_from TEXT,
   PRIMARY KEY (licence, person, lead)
 );
 CREATE INDEX IF NOT EXISTS admitted_by_lead ON admitted_by (licence, lead, person);
@@ -571,7 +574,7 @@ AND NOT EXISTS (SELECT 1 FROM asks s WHERE s.licence = OLD.licence AND s.person 
 -- THE ADMINISTRATIVE ACTS (migrations/0042_admins.sql; core.mjs adminOf and adminAct): one row for each act the one authority gate let
 -- through: the licence, the act, who acted (actor, keyed as persons keeps them, never a name or address), how the gate admitted them (via:
 -- 'owner', 'coadmin' for a co-administrator (migrations/0055_co_admins.sql), or 'admin' for a directory administrator), whom it touched where that is a person, the team where one is named, what else it named
--- where that is no person (an address keyed as invites keep it, an ask's id, a kind or a switch), and when. A refused act writes none; at erasure the rows touching the person go and their own acts'
+-- where that is no person (an ask's id, a kind or a switch, never an address even keyed), and when. A refused act writes none; at erasure the rows touching the person go and their own acts'
 -- actor is written 'erased' (erase.mjs).
 CREATE TABLE IF NOT EXISTS admin_acts (
   id INTEGER PRIMARY KEY,
@@ -712,8 +715,10 @@ CREATE TABLE IF NOT EXISTS move_kept (
   lead TEXT,
   team TEXT,
   data TEXT,
-  -- An admission's own (migrations/0068_placed_at.sql).
-  placed_at INTEGER NOT NULL DEFAULT 0
+  -- An admission's own (migrations/0068_placed_at.sql, 0071_removals.sql).
+  placed_at INTEGER NOT NULL DEFAULT 0,
+  put_at INTEGER NOT NULL DEFAULT 0,
+  came_from TEXT
 );
 CREATE INDEX IF NOT EXISTS move_kept_by_id ON move_kept (id);
 CREATE INDEX IF NOT EXISTS move_kept_by_person ON move_kept (person);
@@ -953,3 +958,52 @@ CREATE TABLE IF NOT EXISTS people_orders (
 CREATE UNIQUE INDEX IF NOT EXISTS people_orders_one ON people_orders (team, person);
 CREATE INDEX IF NOT EXISTS people_orders_by_person ON people_orders (person);
 CREATE INDEX IF NOT EXISTS people_orders_by_licence ON people_orders (licence, done_at);
+
+-- A catalog offered to a team led by somebody else, and the ended permissions a relay has yet to be told of (migrations/0070_catalog_offers.sql, whose
+-- header says what each column holds; core.mjs catalog/offers).
+CREATE TABLE IF NOT EXISTS catalog_offers (
+  id TEXT PRIMARY KEY,
+  licence INTEGER NOT NULL,
+  catalog TEXT NOT NULL,
+  sealed TEXT NOT NULL,
+  sealed_by INTEGER NOT NULL,
+  author TEXT NOT NULL,
+  author_person TEXT NOT NULL,
+  box TEXT NOT NULL,
+  team TEXT NOT NULL,
+  via TEXT NOT NULL CHECK (via IN ('author', 'admin')),
+  offered_by TEXT,
+  at INTEGER NOT NULL,
+  accepted_at INTEGER NOT NULL DEFAULT 0,
+  ended_at INTEGER NOT NULL DEFAULT 0,
+  ended_by TEXT CHECK (ended_by IN ('author', 'admin', 'leader', 'declined', 'key', 'role', 'team'))
+);
+CREATE UNIQUE INDEX IF NOT EXISTS catalog_offers_one ON catalog_offers (team, catalog) WHERE ended_at = 0;
+CREATE INDEX IF NOT EXISTS catalog_offers_by_author ON catalog_offers (author);
+CREATE INDEX IF NOT EXISTS catalog_offers_by_licence ON catalog_offers (licence);
+CREATE TABLE IF NOT EXISTS author_ends (
+  id TEXT PRIMARY KEY,
+  rt TEXT NOT NULL,
+  url TEXT NOT NULL,
+  licence INTEGER NOT NULL,
+  at INTEGER NOT NULL,
+  tries INTEGER NOT NULL DEFAULT 0,
+  next_at INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS author_ends_by_next ON author_ends (next_at);
+CREATE TRIGGER IF NOT EXISTS catalog_offers_over AFTER UPDATE OF ended_at ON catalog_offers WHEN OLD.ended_at = 0 AND NEW.ended_at > 0 AND NEW.accepted_at > 0
+BEGIN INSERT OR REPLACE INTO author_ends (id, rt, url, licence, at) SELECT NEW.id, t.rt, t.url, NEW.licence, NEW.ended_at FROM teams t WHERE t.team = NEW.team AND t.rt IS NOT NULL AND t.url IS NOT NULL; END;
+CREATE TRIGGER IF NOT EXISTS catalog_offers_key AFTER INSERT ON freed_desks
+BEGIN UPDATE catalog_offers SET ended_at = NEW.at, ended_by = 'key' WHERE author = NEW.desk_key AND ended_at = 0; END;
+CREATE TRIGGER IF NOT EXISTS catalog_offers_key_later AFTER UPDATE OF at ON freed_desks WHEN NEW.at > OLD.at
+BEGIN UPDATE catalog_offers SET ended_at = NEW.at, ended_by = 'key' WHERE author = NEW.desk_key AND ended_at = 0; END;
+CREATE TRIGGER IF NOT EXISTS catalog_offers_unbound AFTER DELETE ON bindings
+BEGIN UPDATE catalog_offers SET ended_at = MAX(at, accepted_at, CAST(strftime('%s', 'now') AS INTEGER) * 1000), ended_by = 'key' WHERE author = OLD.lead AND ended_at = 0; END;
+-- An author who leads no more on that licence: taken off its team leaders, or, where its seats follow Entra, signed in without the role.
+CREATE TRIGGER IF NOT EXISTS catalog_offers_role AFTER DELETE ON lead_names WHEN EXISTS (SELECT 1 FROM licences l WHERE l.id = OLD.licence AND l.seat_source = 'admit' AND l.owner IS NOT OLD.person)
+BEGIN UPDATE catalog_offers SET ended_at = MAX(at, accepted_at, CAST(strftime('%s', 'now') AS INTEGER) * 1000), ended_by = 'role' WHERE licence = OLD.licence AND author_person = OLD.person AND ended_at = 0; END;
+CREATE TRIGGER IF NOT EXISTS catalog_offers_role_entra AFTER UPDATE OF roles ON persons WHEN (IFNULL(OLD.roles, 0) & 2) = 2 AND (IFNULL(NEW.roles, 0) & 2) = 0
+BEGIN UPDATE catalog_offers SET ended_at = MAX(at, accepted_at, CAST(strftime('%s', 'now') AS INTEGER) * 1000), ended_by = 'role' WHERE author_person = NEW.person AND ended_at = 0
+  AND licence IN (SELECT id FROM licences WHERE seat_source = 'entra'); END;
+CREATE TRIGGER IF NOT EXISTS catalog_offers_team AFTER UPDATE OF person, ended_at ON teams WHEN NEW.person IS NOT OLD.person OR (NEW.ended_at > 0 AND OLD.ended_at = 0)
+BEGIN UPDATE catalog_offers SET ended_at = MAX(at, accepted_at, CAST(strftime('%s', 'now') AS INTEGER) * 1000), ended_by = 'team' WHERE team = NEW.team AND ended_at = 0; END;

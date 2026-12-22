@@ -218,7 +218,6 @@ const KEPT = {
     "Settings…": "a Menu row that opens the Settings cover",
     "Add seats…": "Buy's button where the account already pays, which opens its subscription at the payment provider (board 1020)",
     "Show tour…": "a Menu row that opens the tour, the desk's own wording",
-    "\\u2026": "Where it goes: a folder's path too long for its line is cut in the middle, keeping the drive and the last folder, the whole path on the pointer's rest (the designer's)",
     /* Moved (the Team page redrawn as the design of record draws its head and Team settings): "Rename this team…", "Export a plain
        copy…" and "Make another team…" left with the old page, and the head's three and the plain copy's press took their places. */
     "Rename…": "the Team page's head: a button that opens the rename cover",
@@ -336,7 +335,7 @@ const SOURCES = ["ui/app.js"].concat(OWN_UI)
   .concat(fs.readdirSync(path.join(ROOT, "src")).filter((f) => /\.(mjs|cjs|js)$/.test(f)).map((f) => "src/" + f))
   .concat(fs.readdirSync(path.join(ROOT, "shell")).filter((f) => /\.(js|cjs|mjs|html)$/.test(f)).map((f) => "shell/" + f));
 /* Three dots kept for the screen's own handling of them are counted, so a new pair of dots is still found. */
-const TIMES = { "src/studio.mjs": { "\\u2026": 2 }, "ui/app.js": { "...": 2, "…": 1, "\\u2026": 1 }, "src/diff.mjs": { "...": 3 }, "src/commitment.mjs": { "...": 1 } };
+const TIMES = { "src/studio.mjs": { "\\u2026": 2 }, "ui/app.js": { "...": 2, "…": 1 }, "src/diff.mjs": { "...": 3 }, "src/commitment.mjs": { "...": 1 } };
 function codeFaults(file, src) {
   const kept = KEPT[file] || {}, times = TIMES[file] || {}, seen = {};
   const code = uncommented(src);

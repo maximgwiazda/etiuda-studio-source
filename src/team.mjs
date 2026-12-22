@@ -314,6 +314,8 @@ function withoutCatalog(team, catalog) {
   if (ringDoc(out.ring)) out.ring.keys = out.ring.keys.filter((k) => !(k && String(k.catalog) === id)); /* plant:without-catalog-ring */
   if (Array.isArray(out.adopted)) out.adopted = out.adopted.filter((a) => !a || String(a.catalog) !== id); /* plant:adopted-prune */
   if (Array.isArray(out.adopted) && !out.adopted.length) delete out.adopted;
+  if (Array.isArray(out.authors)) out.authors = out.authors.filter((a) => !a || String(a.catalog) !== id); /* plant:without-catalog-author */
+  if (Array.isArray(out.authors) && !out.authors.length) delete out.authors;
   return hold(out);
 }
 
@@ -441,6 +443,16 @@ function withoutDesk(team, id) {
   return hold(out);
 }
 
+/** The held team with `rows` as the permissions of its catalogs' authors (src/authored.mjs), none left where empty, and each of `catalogs` among
+ *  those it has. Nothing is written. */
+function withAuthors(team, rows, catalogs) {
+  if (!isHeld(team)) throw new Error(NOT_HELD + "; nothing changed");
+  const out = JSON.parse(JSON.stringify(team));
+  if (rows.length) out.authors = rows; else delete out.authors;
+  for (const c of catalogs || []) if (!out.catalogs.includes(c)) out.catalogs.push(c);
+  return hold(out);
+}
+
 /** The held team with handover step `step` appended and lead set to `newLead`. Nothing is written. */
 function withHandover(team, step, newLead) {
   if (!isHeld(team)) throw new Error(NOT_HELD + "; nothing changed");
@@ -473,6 +485,8 @@ function withHandover(team, step, newLead) {
   }
 
   out.handover = list.concat([step]);
+  /* A permission to write a catalog here is the leader's who signed it, and the new one is asked afresh. */
+  delete out.authors; /* plant:au-handover */
   out.lead = Object.assign({}, newLead);
   return hold(out);
 }
@@ -757,5 +771,5 @@ function rosterName(team, deskId) {
   return null;
 }
 
-export { teamPath, readTeam, heldTeam, heldCopy, newTeam, withName, teamNameOf, teamNameTold, TEAM_NAME_SAID, withSealed, withCatalog, withoutCatalog, withExportsSealed, withSharing, withSignin, editsAgain, withChannel, relayOf, withDesk, withFullNames, withoutDesk, withHandover, admit, admitRequest, admitAsked, newEpoch, withRecovery, openRecovery, recoveryOf,
+export { teamPath, readTeam, heldTeam, heldCopy, newTeam, withName, teamNameOf, teamNameTold, TEAM_NAME_SAID, withSealed, withCatalog, withoutCatalog, withExportsSealed, withSharing, withSignin, editsAgain, withChannel, relayOf, withDesk, withFullNames, withoutDesk, withAuthors, withHandover, admit, admitRequest, admitAsked, newEpoch, withRecovery, openRecovery, recoveryOf,
   writeTeam, landBeforeNextWrite, rosterName, revsFile, revFloor, raiseRevFloor, forkRevFloor, conflictSiblingName };

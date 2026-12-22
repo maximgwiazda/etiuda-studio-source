@@ -412,7 +412,7 @@ check(AI.test(studio),
 
 /* What the clause says is kept, encrypted, each with the place the service keeps it: a team's keys in team_keys, and in store_keys the keys of
    a person's synced files ("own", and "company" where the organisation's store holds them) and of a team leader's own copy ("lead"). Beside
-   them, in team_names, each team's name (P7). */
+   them, in team_names, each team's name, and in catalog_offers the name of a catalog offered to a team of another leader (P7). */
 const KEPT = { en: "It also keeps, encrypted, the keys that open each team's files, each person's synced files and each team leader's signing key.",
   pl: "Przechowuje też, w postaci zaszyfrowanej, klucze do plików każdego zespołu, do zsynchronizowanych plików każdej osoby i do klucza podpisującego każdego lidera zespołu." };
 const HELD = { en: "so we hold what opens all of these.", pl: "mamy więc to, co to wszystko otwiera." };
@@ -420,7 +420,7 @@ const keptWhy = core => {
   const list = /const KEPT_TABLES = Object\.freeze\(\[(.*)\]\);/.exec(core), kinds = /const COPY_KINDS = Object\.freeze\((\[[^\]]*\])\)/.exec(core);
   if (!list || !kinds) return "the service's lists not found";
   const tables = [...list[1].matchAll(/table: "([a-z_]+)"/g)].map(m => m[1]).sort().join(), copies = JSON.parse(kinds[1]).slice().sort().join();
-  return tables === "store_keys,team_keys,team_names" && copies === "company,lead,own" ? "" : "the service keeps " + tables + " and the kinds " + copies;
+  return tables === "catalog_offers,store_keys,team_keys,team_names" && copies === "company,lead,own" ? "" : "the service keeps " + tables + " and the kinds " + copies;
 };
 {
   const core = fs.readFileSync(path.join(SERVICE, "core.mjs"), "utf8"), page = l => flat(fs.readFileSync(path.join(ROOT, "packaging", "license_" + l + ".txt"), "utf8"));
@@ -459,9 +459,9 @@ const keptWhy = core => {
   check(kept.length === 1 && kept[0].team === door.team && kept[0].n >= 56 && readable.length === 0,
     "P7k the row the service keeps of a team's name does not hold it in readable form, and no other row does: " + JSON.stringify({ kept, readable }));
   check(["en", "pl"].every((l, i) => flat(fs.readFileSync(path.join(ROOT, "packaging", "license_" + l + ".txt"), "utf8")).includes([
-      "It also keeps, encrypted, the name a team leader gives a team, and shows it to the licence's owner and administrators, to a leader giving up or taking over the team or some of its people, to the people on it, to the leader of another team that a person leaves to join it by invitation, and to those invited to it, asking to join it or choosing a team to join, and to those a licence's administrator adds to it, moves to it or takes off it. It receives no catalog.",
-      "Przechowuje też, w postaci zaszyfrowanej, nazwę, którą lider nadał zespołowi, i pokazuje ją właścicielowi i administratorom licencji, liderowi, który oddaje lub przejmuje ten zespół albo część jego członków, członkom tego zespołu, liderowi innego zespołu, z którego ktoś przechodzi do tego na zaproszenie, oraz osobom zaproszonym do tego zespołu, proszącym o przyjęcie lub wybierającym zespół, do którego chcą dołączyć, a także tym, które administrator licencji do niego dodaje lub przenosi albo z niego usuwa. Nie otrzymuje żadnego katalogu."][i])),
-    "P7w the clause says in both languages that the service keeps a team's name encrypted, who is shown it, and that it receives no catalog");
+      "It also keeps, encrypted, the name a team leader gives a team, and shows it to the licence's owner and administrators, to its other team leaders, to a leader giving up or taking over the team or some of its people, to the people on it, to the leader of another team that a person leaves to join it by invitation, and to those invited to it, asking to join it or choosing a team to join, and to those a licence's administrator adds to it, moves to it or takes off it. When a team leader offers a catalog to a team led by somebody else, the service keeps that catalog's name, encrypted, and shows it to the catalog's author, to that team's leader and to the licence's owner and administrators. It receives no catalog.",
+      "Przechowuje też, w postaci zaszyfrowanej, nazwę, którą lider nadał zespołowi, i pokazuje ją właścicielowi i administratorom licencji, pozostałym liderom zespołów w tej licencji, liderowi, który oddaje lub przejmuje ten zespół albo część jego członków, członkom tego zespołu, liderowi innego zespołu, z którego ktoś przechodzi do tego na zaproszenie, oraz osobom zaproszonym do tego zespołu, proszącym o przyjęcie lub wybierającym zespół, do którego chcą dołączyć, a także tym, które administrator licencji do niego dodaje lub przenosi albo z niego usuwa. Gdy lider proponuje katalog zespołowi, który prowadzi ktoś inny, usługa przechowuje w postaci zaszyfrowanej nazwę tego katalogu i pokazuje ją jego autorowi, liderowi tego zespołu oraz właścicielowi i administratorom licencji. Nie otrzymuje żadnego katalogu."][i])),
+    "P7w the clause says in both languages that the service keeps a team's name and an offered catalog's encrypted, who is shown each, and that it receives no catalog");
 }
 
 process.stdout.write(NL + "privacy-sends  " + asserted + " assertion(s), " + failed + " failure(s), " + notRun + " not run" + NL);

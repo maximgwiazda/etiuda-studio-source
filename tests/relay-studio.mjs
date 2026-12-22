@@ -1516,7 +1516,7 @@ LEGS.rsm9c = async () => {
     await runner.sync(); await runner.idle();
     ok.kept = lastSet() === JSON.stringify(ids.slice().sort());
     atLate = sets.length ? sets[sets.length - 1] : [];
-    ok.told = lines.some((l) => l.indexOf(late) >= 0 && l.indexOf("16") >= 0);
+    ok.told = lines.some((l) => l.indexOf(late) >= 0 && /\b16\b/.test(l));
     /* CONTROL: one of the sixteen closes its door, and the seventeenth takes the place it frees. */
     K.markRelay(teamsFile, ids[5], { door: lead.public + ":" });
     await runner.sync(); await runner.idle();
@@ -1538,7 +1538,7 @@ LEGS.rsm9c = async () => {
     await runner.sync(); await runner.idle();
     await runner.sync(); await runner.idle();
     ok.askedAgain = sets.length === count + 3 && sets.slice(count).every((x) => x.length === 16)
-      && lines.slice(lined).filter((l) => l.indexOf(other) >= 0 && l.indexOf("16") >= 0).length === 1;
+      && lines.slice(lined).filter((l) => l.indexOf(other) >= 0 && /\b16\b/.test(l)).length === 1;
     const num = (file, re) => { const m = fs.readFileSync(path.join(ROOT, file), "utf8").match(re); return m ? +m[1] : NaN; };
     ok.sameCap = num("src/relay.mjs", /const SERVICE_DOORS = (\d+);/) === num("service/licence/core.mjs", /const DOORS_PER_LEAD = (\d+)/);
   } catch (e) { err = String(e && e.stack ? e.stack.split("\n").slice(0, 3).join(" / ") : e); }
@@ -2396,11 +2396,12 @@ async function loadStudioShell(ud, o) {
       setSpellCheckerEnabled() {} } },
     shell: { openPath: () => Promise.resolve(""), trashItem: () => Promise.resolve() },
     ipcMain: { handle: (ch, fn) => { got.handlers[ch] = fn; }, on() {} },
-    /* `opts.relay`, a lab transport, answers the shell's own calls to the relay; with none, net.fetch rejects. */
+    /* `opts.relay`, a lab transport, answers the shell's own calls to the relay, each answer with its Date as every real one
+       has; with none, net.fetch rejects. */
     net: { fetch: opts.relay ? async (url, init) => {
       const r = await opts.relay.request(String(init && init.method), String(url), init && init.headers, init && init.body);
       const bytes = Buffer.from(r.bytes);
-      return { status: r.status, headers: { get: (n) => r.header(n) },
+      return { status: r.status, headers: { get: (n) => (r.header(n) || (String(n).toLowerCase() === "date" ? new Date().toUTCString() : null)) },
         body: new ReadableStream({ start(c) { if (bytes.length) c.enqueue(new Uint8Array(bytes)); c.close(); } }) };
     } : () => Promise.reject(new Error("the lab does not reach the relay")) },
   };
@@ -4674,9 +4675,10 @@ LEGS.rs935n = async () => {
     const noKey = !!o.noKey;
     const R = await leadAtRest(lab, "Lantern Quay", noKey, o);
     if (o.notGrant) fs.writeFileSync(path.join(R.ud, "relay-grant.json"), JSON.stringify({ kind: "not-a-grant", note: "not a grant" }));
-    /* A lab relay of this case's own, its every call counted: what reaches it is what was sent. */
+    /* A lab relay of this case's own, its every call counted: what reaches it is what was sent. The team watch's own question to the licence
+       service, which catalogs were offered, comes on its beat and is no part of the press. */
     const world = await relayWorld(), lane = world.transport("shell"), sentCalls = [];
-    const relay = { request: async (method, url, headers, body) => { sentCalls.push(String(method) + " " + String(url)); return lane.request(method, url, headers, body); },
+    const relay = { request: async (method, url, headers, body) => { if (!/\/catalog\/offers$/.test(String(url))) sentCalls.push(String(method) + " " + String(url)); return lane.request(method, url, headers, body); },
       connect: lane.connect };
     const shell = await loadStudioShell(R.ud, { relay, env: Object.assign({}, R.env, noKey ? { STUDIO_KEY_PASSPHRASE: "" } : {}), thread: R.thread });
     let reply = null, before = null, after = null;
@@ -4695,7 +4697,7 @@ LEGS.rs935n = async () => {
       && (wantVars ? (!!reply.said.vars && reply.said.vars.DATE === wantVars.DATE) : true);
     const plActual = reply && reply.said ? homePl.page.T(reply.said.frame, reply.said.vars || {}) : null;
     const plOk = !!wantPl && plActual === wantPl && plActual !== wantEn;
-    out.push({ name, enOk, plOk, nothingWritten, nothingSent, error: reply && reply.error, plActual });
+    out.push({ name, enOk, plOk, nothingWritten, nothingSent, sent: sentCalls.slice(0, 4), error: reply && reply.error, plActual });
   }
   const bad = out.filter((x) => !(x.enOk && x.plOk && x.nothingWritten && x.nothingSent));
   check(out.length === cases.length && bad.length === 0,

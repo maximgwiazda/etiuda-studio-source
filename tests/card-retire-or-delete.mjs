@@ -18,7 +18,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SELF = fileURLToPath(import.meta.url);
 const SCRATCH = path.join(ROOT, "scratch", "card-retire-or-delete");
-const EXPECTED = 32;
+const EXPECTED = 33;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -257,6 +257,9 @@ async function main(argv = []) {
         && actsUR.includes('data-act="card-dup"')
         && !actsUR.includes('data-act="card-retire"'),
     "rd8a unpublished retired card foot offers Restore and Delete card, no Retire");
+  const feet = [actsP1, actsP2, actsU, actsUR].map((h) => Array.from(h.matchAll(/data-act="(card-[a-z]+)"/g), (m) => m[1]).join(" "));
+  check(feet.join("|") === "card-dup card-restore|card-dup card-retire|card-dup card-del|card-dup card-restore card-del",
+    "rd8e Duplicate stands first in every card editor foot, so it never changes places with a removal: " + JSON.stringify(feet));
 
   /* Context menu */
   const ctxUR = P.CTX_KINDS.card(elStub(idUnpubRet));

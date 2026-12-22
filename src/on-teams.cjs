@@ -73,4 +73,44 @@ function owedByAll(project) {
   return rows.length ? owedOf(rows[0]).filter((e) => rows.every((r) => owedOf(r).includes(e))) : [];
 }
 
-module.exports = { TEAM_RE, rowsOf, teamsOf, teamRow, withRow, withoutRow, owedOf, sentRow, owingRow, plainRow, owedByAll, teamsShown };
+/* THE TEAMS LED BY SOMEBODY ELSE THAN THE CATALOG'S AUTHOR, `others` of the record, one row a team it is offered to:
+ *
+ *     { offer, team, name, leader,         as the licence service last said them
+ *       state: "asked" | "on" | "over",    `by` who or what ended it: "declined", "author", "leader", "admin", "key", "role", "team"
+ *       again: {by, at}                    where an administrator offered it again: their name, or "", and when
+ *       sent, owed, why }                  as in `teams`, `why` one that is tried again: "server" (no answer), "leader" (its leader's Studio has not
+ *                                          let it in yet), "licence", "seat", "full", "key", "refused"; or one of OTHERS_STAY, which wait for the
+ *                                          next publish: "other", "again", "size" and "number"
+ *
+ * Such a team has no folder here, and nothing of it is read: every reader of `teams` passes it by, so none takes it for a team of this leader's. */
+const OFFER_RE = /^[0-9a-f]{32}$/, OTHERS_STAY = Object.freeze(["other", "again", "size", "number"]);
+function othersOf(project) {
+  const seen = new Set();
+  return (project && Array.isArray(project.others) ? project.others : []).filter((r) => plain(r) && TEAM_RE.test(String(r.team)) && OFFER_RE.test(String(r.offer)) && !seen.has(r.team) && seen.add(r.team));
+}
+/** The record with these rows; the key goes with the last of them. */
+function withOthers(project, rows) {
+  const next = Object.assign({}, project);
+  if (rows.length) next.others = rows; else delete next.others;
+  return next;
+}
+/** The record brought in line with `made`, the offers of this catalog as the licence service lists them, newest first: one row a team, its newest offer. A team that
+ *  has said yes and has not got the revision that stands, `edition`, is owed it. */
+function othersTold(project, made, edition) {
+  const newest = new Map();
+  for (const o of made) if (!newest.has(o.team)) newest.set(o.team, o);
+  return withOthers(project, Array.from(newest.values()).map((o) => {
+    const was = othersOf(project).find((r) => r.offer === o.offer) || {}, state = o.ended ? "over" : o.accepted ? "on" : "asked";
+    let row = Object.assign({}, was, { offer: o.offer, team: o.team, name: o.label || "", leader: o.leader || "", state, at: o.ended || o.accepted || o.at });
+    if (o.via === "admin") row.again = { by: o.again || "", at: o.at }; else delete row.again;
+    if (o.ended) { row.by = o.by; delete row.owed; delete row.why; } else delete row.by;
+    if (state === "on" && edition && !(row.sent && row.sent.edition === edition) && !owedOf(row).includes(edition)) row = owingRow(row, edition, ""); /* plant:au-first-owed */
+    return row;
+  }));
+}
+/** Those rows as a page reads them. */
+const othersShown = (project) => othersOf(project).map((r) => ({ offer: r.offer, team: r.team, name: String(r.name || ""), leader: String(r.leader || ""), state: r.state, by: r.by || "", at: Number(r.at) || 0,
+  rev: r.sent ? r.sent.rev : null, owed: owedOf(r).length > 0, why: r.why || "",
+  ...(plain(r.again) ? { again: true, againBy: String(r.again.by || ""), againAt: Number(r.again.at) || 0 } : {}) }));
+
+module.exports = { OTHERS_STAY, othersOf, withOthers, othersTold, othersShown, TEAM_RE, rowsOf, teamsOf, teamRow, withRow, withoutRow, owedOf, sentRow, owingRow, plainRow, owedByAll, teamsShown };

@@ -205,6 +205,7 @@ const catalogUse = lazy("catalog-use.mjs");
 const teamLib = lazy("team.mjs");
 /* The lead's book sealed into the team file (src/lead-book.mjs). The page never names it. */
 const leadBook = lazy("lead-book.mjs");
+const removedLib = lazy("removed.mjs");
 /* ON LINUX A SEAL NEEDS A KEYRING. safeStorage there asks the desktop's secret service (GNOME's keyring, KWallet) for its
    key, and where none answers it falls back to "basic_text", a password written into Chromium itself (on Ubuntu with
    Electron 44.4.5, as measured, it then also says encryption is unavailable; this test does not rely on that). A team key sealed that
@@ -1173,7 +1174,7 @@ let verbsRunning = 0;
    file of its own, which the store's refused write does not catch. Each act below is refused in the copywriter's saved-data
    sentence, the one the page shows (savedNewerNow). */
 const HELD_BY_NEWER = new Set(["studio:team-new", "studio:team-choose", "studio:team-handover",
-  "studio:team-leave", "studio:team-let-go",
+  "studio:team-leave", "studio:team-let-go", "studio:offer-answer", "studio:author-stop",
   "studio:licence-signin", "studio:licence-signout", "studio:licence-key-end", "studio:account-switch", "studio:keys-replace",
   /* Each mints a new epoch key kept in teams.json: under a newer teams.json that write throws, and if the team file with the new
      epoch had already landed, nobody would hold the key (the test architect's E2). */
@@ -1235,6 +1236,8 @@ const OPEN_STOPPED = new Set([
   "studio:org-export",
   "studio:licence-lead-make", "studio:licence-lead-stop", "studio:licence-org-leader", "studio:licence-team-dismiss",
   "studio:licence-team-people",
+  /* The catalogs offered to teams of other leaders, for an administrator, who may hold no seat: listed, offered to one more team, stopped on all. */
+  "studio:offers", "studio:offer-also", "studio:offer-stop-all",
   /* The computers this account is signed in on, and one of them signed out. */
   "studio:licence-keys", "studio:licence-key-end",
   /* Updates, the company proxy's question, and the clipboard the door's Copy writes through. */
@@ -1272,6 +1275,7 @@ const CLOSED_STOPPED = new Set([
   "studio:desks",
   "studio:policy-save", "studio:policy-copy", "studio:catalog-import", "studio:copy-import",
   "studio:catalog-withdraw", "studio:team-exports", "studio:team-sharing", "studio:team-name", "studio:team-choose",
+  "studio:offer-make", "studio:offer-answer", "studio:offer-stop", "studio:author-stop",
   "studio:team-leave", "studio:team-let-go", "studio:team-new", "studio:team-handover",
   "studio:relay-lapse", "studio:relay-lapse-seen", "studio:people-orders", "studio:people-orders-seen",
   /* A new signing key and new keys for every copy, which hands over each team this account leads. */
@@ -1608,12 +1612,13 @@ async function publishLead(teamId, folder) {
     return false;
   }
 }
-/** Whether the leader's book in the mirror's team file holds this computer's own record of each of `ids` taken off team `t`. */
+/** Whether the leader's book in the mirror's team file holds this computer's own record of each of `ids` taken off team `t`, with all it knows of whom and when (offMore). */
 async function bookHolds(t, ids) {
   const keyFile = await keyFileNow(), secret = await keySecret("open"), T = await teamLib();
   const held = secret ? (await T.heldTeam(t.folder, { key: keyFile }).catch(() => ({ team: null }))).team : null;
-  const book = held && (await leadBook()).openLeadBook(held, T.recoveryOf(keyFile, secret)), mine = (await teamStore()).removedOf(await teamsAt(), t.team);
-  return !!book && !!book.removed && ids.every((id) => mine[id] && book.removed[id] && book.removed[id].at === mine[id].at);
+  const book = held && (await leadBook()).openLeadBook(held, T.recoveryOf(keyFile, secret)), K = await teamStore(), mine = K.removedOf(await teamsAt(), t.team);
+  return !!book && !!book.removed && ids.every((id) => mine[id] && book.removed[id] && book.removed[id].at === mine[id].at
+    && Object.entries(K.offMore(mine[id])).every(([k, v]) => book.removed[id][k] === v)); /* plant:book-holds-who */
 }
 /* The team file's rev and lead last absorbed per folder: a watch pass where only a desk's file changed reads the
    file and returns before keySecret and absorbLeadBook, avoiding scrypt opens on the main thread. */
@@ -3428,7 +3433,7 @@ async function removeDeskOnce(dir, named, who, again, ordered, offAt) {
        removal waits, said on the Desks screen, until keysAndRemovals applies it on top of the newest file by itself. */
     if (onRelay && !again && !ordered) {
       const stood = await rosterAsked(K, at, named), pressed = Date.now();
-      K.addRemovals(at, named, rows.map((d) => ({ desk: d.id, name: d.name, key: d.key, person: d.person, epoch: stood.epoch, asked: stood.asked.get(d.id) || "" })), pressed, wire.serviceTime(pressed)); /* plant:rmo-intent */
+      K.addRemovals(at, named, rows.map((d) => ({ desk: d.id, name: d.name, key: d.key, pub: stood.keys.get(d.id) || "", person: d.person, epoch: stood.epoch, asked: stood.asked.get(d.id) || "" })), pressed, wire.serviceTime(pressed)); /* plant:rmo-intent */
     }
     let catchUpSaid = "";
     if (onRelay) {
@@ -3438,7 +3443,7 @@ async function removeDeskOnce(dir, named, who, again, ordered, offAt) {
       if (up && up.offline && up.said) catchUpSaid = up.said;
       let inStep = true;
       inStep = RELAY_CAUGHT_UP_TEST || (!!up && up.ok === true && teamInStepNow(named)); /* plant:rmo-in-step */
-      if (!inStep) return await waits();
+      if (!inStep) return !ordered && await removalsElsewhere(named) ? withLapse(await desksNow(dir)) : await waits();
     }
     const facts = await thread.call("teamFacts", home(), here({ key: keyFile }));
     /* Of several, one who left since the press is let go of here, and the rest are removed together. */
@@ -3522,7 +3527,7 @@ async function removeDeskOnce(dir, named, who, again, ordered, offAt) {
        counts (src/removed.mjs). */
     for (const d of r && r.team ? r.removedDesks || (r.removedDesk ? [Object.assign({ files: r.removedFiles }, r.removedDesk)] : []) : []) {
       const row = rows.find((x) => x.id === d.id) || {};
-      try { (await teamStore()).markRemoved(at, r.team.id, d, r.removedAt, r.team.epoch, d.files, { service: row.service, person: stay.has(row.person) ? "" : row.person }); } /* plant:off-person-shell */
+      try { (await teamStore()).markRemoved(at, r.team.id, d, r.removedAt, r.team.epoch, d.files, { service: row.service, person: stay.has(row.person) ? "" : row.person, stays: stay.has(row.person) }); } /* plant:off-person-shell */
       catch (err) { process.stderr.write("studio  the removal of " + String(d.id) + " could not be recorded: " + err.message + "\n"); }
     }
     if (r) { delete r.removedDesk; delete r.removedDesks; delete r.removedFiles; delete r.removedAt; }
@@ -3557,11 +3562,29 @@ async function removeDeskOnce(dir, named, who, again, ordered, offAt) {
     return ordered ? r : withKept(r);
 }
 
+/* WHOSE A COMPUTER WAS, SAID BY ITS OWN KNOCK: one taken off relay team `t` while nobody here knew its person, asking again and refused at the list
+   read now (`knocks`, src/studio.mjs watchAdmit). The licence service is asked to take that person off this team, and the record names them from then on, so
+   no other computer of theirs is let in. Not where they are on the team by another computer, nor while one on it is nobody's known: it may be theirs. */
+async function knockedOff(t, knocks, secret) {
+  const K = await teamStore(), at = await teamsAt();
+  await seatPass(t, secret);
+  const books = readSeatBooks(), on = Array.from((await rosterAsked(K, at, t.team)).asked.keys()).map((d) => personOfDesk(t.team, d, books)), off = K.removedOf(at, t.team);
+  const when = (d) => (Number.isFinite(off[d].service) ? off[d].service : wire.serviceTime(off[d].at));
+  const due = on.every(Boolean) ? knocks.filter((k) => off[k.desk] && when(k.desk) !== null && !off[k.desk].person && !off[k.desk].stays && on.indexOf(k.person) < 0) : []; /* plant:knock-stays */
+  if (!due.length) return;
+  await forgetAdmitted(t.team, due.map((k) => ({ id: "", name: "", person: k.person, service: when(k.desk) })), true);
+  for (const k of due) K.markRemoved(at, t.team, { id: k.desk, key: off[k.desk].key }, off[k.desk].at, off[k.desk].epoch, {}, { person: k.person });
+  await publishLead(t.team, t.folder);
+  withdrawOwed();
+}
+
 /* A REMOVAL LET GO OF BECAUSE ITS DESK IS OFF THE FILE ALREADY: taken off by the lead's other computer, or by this one, which stopped, or never
-   heard from the relay, before what the licence service is owed was written. That is written first, and only then is the removal let go of.
+   heard from the relay, before what the licence service is owed and the removal's record were written. Those are written first, the record in the
+   team's file for the leader's other computers too, and only then is the removal let go of.
    `on` is every desk the file names. Not owed for a person who is on it, on this desk or another, nor for one written since the press, nor for one
-   admitted here since it; a Join read since is no proof of one, as the service goes on naming a person it was never told of. */
-async function removalsLetGo(teamId, desks, on) {
+   admitted here since it; a Join read since is no proof of one, as the service goes on naming a person it was never told of. With `elsewhere` the team is
+   another's now (removalsElsewhere), whose file this leader writes no more, so the record is kept here alone. */
+async function removalsLetGo(teamId, desks, on, elsewhere) {
   const K = await teamStore(), at = await teamsAt();
   const left = K.removalsOf(at, teamId).filter((w) => desks.indexOf(w.desk) >= 0);
   if (left.some((w) => on.indexOf(w.desk) < 0)) {
@@ -3570,17 +3593,49 @@ async function removalsLetGo(teamId, desks, on) {
     try { if (secret) await seatPass(t, secret); } catch { /* the book stands as it was */ }
     const books = readSeatBooks(), people = readTeamPeople()[teamId] || {};
     const here = new Set(on.map((d) => personOfDesk(teamId, d, books)).filter(Boolean));
-    const owed = left.map((w) => ({ id: w.desk, name: w.name, person: w.person || personOfDesk(teamId, w.desk, books), pressed: w.pressed, service: w.service === null ? wire.serviceTime(Date.now()) : w.service })).filter((d) => {
+    const each = left.map((w) => ({ id: w.desk, name: w.name, person: w.person || personOfDesk(teamId, w.desk, books), pressed: w.pressed, service: w.service === null ? wire.serviceTime(Date.now()) : w.service, pub: w.pub, epoch: w.epoch }));
+    const owed = each.filter((d) => {
       const e = d.person && people[d.person];
       if (!d.person || on.indexOf(d.id) >= 0 || here.has(d.person)) return false;
       return !e || (Number.isFinite(e.removed) ? e.removed < d.pressed : e.via === "join" || !(e.at > d.pressed));
     });
     if (owed.length) await forgetAdmitted(teamId, owed); /* plant:rt-owed-first */
+    const off = K.removedOf(at, teamId), epoch = t ? (await rosterAsked(K, at, teamId)).epoch : 0, noted = [];
+    for (const d of t ? each.filter((x) => on.indexOf(x.id) < 0) : []) {
+      /* One made since the press, here or on another computer, is this removal's; it is told only what it did not know. */
+      const had = off[d.id] && off[d.id].epoch > d.epoch ? off[d.id] : null;
+      if (!had && !d.pub) continue;
+      const files = had ? {} : (await removedLib()).deskSnapshot(t.folder, d.id), stays = !!d.person && here.has(d.person);
+      K.markRemoved(at, teamId, { id: d.id, key: had ? had.key : d.pub }, had ? had.at : d.pressed, had ? had.epoch : epoch, files, { service: d.service, person: stays ? "" : d.person, stays }); /* plant:let-go-record */
+      noted.push(d.id);
+    }
+    /* Not in the team's file and not to be put there now: they wait on. */
+    if (!elsewhere && noted.length && !(await bookHolds(t, noted)) && !(await publishLead(teamId, t.folder))) return; /* plant:let-go-shared */
   }
   K.dropRemoval(at, teamId, desks);
   withdrawOwed();
 }
 
+/* Whether the desk the waiting removal `w` names is on the team's file `now` (askedOn) as it was at the press: one that left and was admitted again since
+   (another request, under a later key number) is not the one the press named. */
+const pressStands = (now, w) => now.asked.has(w.desk) && !(w.epoch > 0 && now.epoch > w.epoch && now.asked.get(w.desk) !== w.asked); /* plant:rmo-rejoined */
+/* REMOVALS WAITING ON A TEAM THAT IS ANOTHER'S NOW, or has ended: no key of this leader's moves it any more, so the licence service is told by the press's
+   own time and they are let go of. Only on a settled answer (teamGone), never where the server was not reached; who is on the team still is read off the
+   file read last, and where that does not read they wait. True where none waits any more. */
+async function removalsElsewhere(team) {
+  const K = await teamStore(), at = await teamsAt(), Rl = await relayLib(), t = K.relayTeams(at).find((x) => x.team === team);
+  if (!t || !teamGone(Rl, t)) return false; /* plant:elsewhere-settled */
+  const left = K.removalsOf(at, team), now = left.length ? await rosterAsked(K, at, team) : null;
+  if (!now) return true;
+  if (!now.epoch) return false;
+  await removalsLetGo(team, left.map((w) => w.desk), Array.from(now.asked.keys()).filter((d) => !left.some((w) => w.desk === d && pressStands(now, w))), true); /* plant:elsewhere-roster */
+  return true;
+}
+/* The same for every such team, after a sync has read how each stands. */
+async function removalsOfGone() {
+  const K = await teamStore(), at = await teamsAt();
+  for (const t of K.relayTeams(at)) if (removingNow === 0 && K.removalsOf(at, t.team).length) await asTeamLead(t.team, () => removalsElsewhere(t.team));
+}
 /* Whether the project at `project` is sealed to a relay team and the signing key here does not open: a key file that is there and is
    not kept by the operating system, which this Studio cannot sign with until it is restored. */
 async function keyToRestoreFor(project) {
@@ -3628,7 +3683,7 @@ async function removalWaits(dir, named, who) {
   const facts = await withLapse(await desksNow(dir));
   return Object.assign(facts || {}, { removed: null, pending: who });
 }
-/* The key number of relay team `team`'s file here, and each desk's own request to join as that file names it: an admission afterwards
+/* The key number of relay team `team`'s file here, each desk's key, and its own request to join as that file names it: an admission afterwards
    names another. {epoch 0} where the file does not open. */
 async function rosterAsked(K, at, team) {
   const t = K.relayTeams(at).find((x) => x.team === team);
@@ -3637,7 +3692,7 @@ async function rosterAsked(K, at, team) {
 }
 function askedOn(held) {
   const on = held && Array.isArray(held.roster) ? held.roster.filter((e) => e && e.desk && e.desk.id) : [];
-  return { epoch: held ? Number(held.epoch) || 0 : 0, asked: new Map(on.map((e) => [e.desk.id, e.asked && e.asked.id ? String(e.asked.id) : ""])) };
+  return { epoch: held ? Number(held.epoch) || 0 : 0, keys: new Map(on.map((e) => [e.desk.id, String(e.desk.key || "")])), asked: new Map(on.map((e) => [e.desk.id, e.asked && e.asked.id ? String(e.asked.id) : ""])) };
 }
 /* THE LEAD'S OTHER COMPUTER, AND THE REMOVALS THAT WAIT (the ruling), after each sync. A team whose
    mirror holds a team file this computer has no key for, which a remaining desk's copy brought, takes the key from that file's
@@ -3735,9 +3790,7 @@ async function keysAndRemovals() {
         } catch (err) { process.stderr.write("studio  a removal of team " + t.team + " is kept until the server holds it: " + String(err && err.message || err) + "\n"); }
       }
       if (!waiting.length) return;
-      /* Judged on the file as it stands: a desk that left is off it, and one that left and was admitted again since the press (another
-         request, under a later key number) is not the one the press named. */
-      const stands = (w) => now.asked.has(w.desk) && !(w.epoch > 0 && now.epoch > w.epoch && now.asked.get(w.desk) !== w.asked); /* plant:rmo-rejoined */
+      const stands = (w) => pressStands(now, w);
       const gone = waiting.filter((w) => !stands(w)).map((w) => w.desk), due = waiting.filter(stands).map((w) => w.desk);
       if (gone.length) {
         try { await removalsLetGo(t.team, gone, Array.from(now.asked.keys())); }
@@ -3920,7 +3973,8 @@ async function watchOnce(force) { /* plant:txjl-8jlc-5 */
             await (await deskSeatLib()).doorLook({ team: t.team, lookAt: Date.now(), people: readTeamPeople, admit: admitOnce, /* plant:jd-shell-look */
               fresh: (since) => joinedFresh(t.team, since), keep: (people, at) => joinedKept(t.team, people, at),
               drop: (refused) => dropDoorsRefused(t.team, refused), /* plant:a4-shell-drop */
-              relook: () => joinRelookFor(t) });
+              relook: () => joinRelookFor(t),
+              knew: async (knocks) => { await knockedOff(t, knocks, secret); stamp = W.folderStamp(work, watchMemo); } });
           } catch (err) {
             process.stderr.write("studio  the team watch could not let desks in at " + t.folder + ": " + String(err && err.message || err) + "\n");
           }
@@ -4185,6 +4239,7 @@ async function relayOnceNow() {
       leadRole: () => leadRoleNow(), onSeat: (team, s) => relaySeatTold(team, s),
       /* The standing door is open to this Studio's own licence while it is signed in, and to none otherwise (board 980, A4). */
       doorRefs: () => { const ref = seatRefNow(); return ref ? [ref] : []; }, /* plant:a4-shell-door */
+      offers: () => (offersNow ? offersNow.got : null), stopOffer: (id) => offerOver(id), /* plant:au-shell-offers */
       teamAct: runnerTeamAct };
     /* One runner for the key in place, and one for each former key that still leads a team, under its own grant and seat. A former key asks nothing of
        the licence service: a request under it would turn this computer back to it there. */
@@ -4211,10 +4266,15 @@ async function relayOnceNow() {
   catch (err) { process.stderr.write("studio  the removals waiting could not be looked at: " + String(err && err.message || err) + "\n"); }
   try { await goneAsk(); }
   catch (err) { process.stderr.write("studio  whether a team was ended could not be read: " + String(err && err.message || err) + "\n"); }
+  try { await removalsOfGone(); }
+  catch (err) { process.stderr.write("studio  the removals waiting on a team that is no longer this leader's are kept: " + String(err && err.message || err) + "\n"); }
   if (!replacingNow()) { try { await formersLetGo(false); await formersCurrent(); } catch (err) { process.stderr.write("studio  a former key could not be let go: " + String(err && err.message || err) + "\n"); } }
   else setImmediate(() => { replaceGoes(true); });
   await owedSettled();
   teamKeysTell();
+  /* What was offered and answered is asked once the sync is done and never waited for: the runner keeps each team's permissions by the last
+     answer, and a new one brings a sync of its own. */
+  offersBeside(false).catch((err) => { process.stderr.write("studio  the catalogs offered to other teams could not be followed: " + String(err && err.message || err) + "\n"); });
   await lapseNudge();
   return out;
 }
@@ -4283,6 +4343,180 @@ async function owedToTeam(p, t, relay) {
   else if (got && got.told) owedTold(p.dir, t.team, got.edition, got.why);
   return { sent: "", wrote: !!(got && got.written) };
 }
+/* ---- CATALOGS ON TEAMS LED BY SOMEBODY ELSE (src/authored.mjs) ----
+   The licence service keeps who offered what to which team, and what was answered. As an author, this Studio sends each such team its revisions
+   itself and reads nothing of the team; as a team's leader, it signs the permission, keeps what an author sent and puts the earlier one back. */
+const authoredLib = () => import("../src/authored.mjs");
+const OFFERS_MS = 5 * 60 * 1000, OFFERS_LEAST_MS = 20 * 1000;
+let offersNow = null, offersAt = 0, offersAsk = null, othersLook = true, othersBusy = null, madeSeen = "";
+/* What came of the last try for each offer, {edition, ok, why}, for the publish that waits on it. */
+const othersDid = new Map(), { OTHERS_STAY } = require("../src/on-teams.cjs");
+function offersTell() { if (theWindow && !theWindow.isDestroyed()) theWindow.webContents.send("studio:offers-heard"); }
+/* The offers as the service has them, asked at a sync at most each few seconds, and at once where `now`. Without an answer the last stand. */
+function offersHeard(now) {
+  if (offersAsk) return now ? offersAsk.then(() => offersHeard(false)) : offersAsk;
+  if (!now && Date.now() - offersAt < OFFERS_LEAST_MS) return Promise.resolve();
+  offersAsk = (async () => {
+    /* Not while a sign-in runs or the keys are being replaced: a request under the key that is going would turn this computer back to it there. */
+    const turning = () => relayClosed || !!signInRun || !!replacingNow(); /* plant:au-shell-turning */
+    const open = !turning() && ["signin", "admin"].includes(readServiceState().by) ? await leadOpen() : null;
+    if (!open || turning()) return;
+    offersAt = Date.now();
+    const a = await (await licenceClient()).catalogOffers(wire.licenceRequest, open, Date.now());
+    if (!a || a.ok !== true) return;
+    const was = JSON.stringify(offersNow);
+    offersNow = { made: a.made, got: a.got, teams: a.teams, ...(a.all ? { all: a.all } : {}) };
+    /* Each catalog's own list follows, read again while an offer stands, since another computer's catalog may have come in since. */
+    const made = JSON.stringify(a.made);
+    if ((a.made.length || made !== madeSeen) && !holdBlocks(projectsRoot())) {
+      if ((await thread.call("othersHeard", projectsRoot(), a.made, listOpts())).length) othersLook = true;
+      madeSeen = made;
+    }
+    if (JSON.stringify(offersNow) !== was) offersTell();
+  })().catch((err) => { process.stderr.write("studio  the catalogs offered to other teams could not be read: " + String(err && err.message || err) + "\n"); })
+    .finally(() => { offersAsk = null; });
+  return offersAsk;
+}
+/* Asked, and what changed acted on: what teams led from here were offered by a sync, what this Studio's own catalogs are owed by a send. */
+async function offersBeside(now) {
+  const got = () => JSON.stringify(offersNow && offersNow.got), was = got();
+  await offersHeard(now);
+  if (got() !== was && (was || offersNow.got.length || await authoredHere())) relaySync(); /* plant:au-shell-again */
+  await othersGo();
+}
+/* Whether somebody else writes, or wrote, a catalog on a team led from here. */
+async function authoredHere() {
+  const A = await authoredLib(), K = await teamStore(), at = await teamsAt();
+  return K.relayTeams(at).some((t) => A.booksOf(at, t.team).length > 0);
+}
+/* The same on the team watch's own beat: an author may lead no team, and one who does is asked rarely. */
+async function offersTick() {
+  if (relayClosed || relayBusy || Date.now() - offersAt < OFFERS_MS || !(await worksNow())) return;
+  await offersBeside(true);
+}
+/* Every revision a team of another leader is owed, sent, each team by itself; what keeps one back is said in its row, and it is tried again. */
+function othersGo() {
+  if (othersBusy) return othersBusy.then(() => (othersLook ? othersGo() : undefined));
+  if (!othersLook || relayClosed || !(offersNow && offersNow.made.length)) return Promise.resolve();
+  othersBusy = (async () => {
+    othersLook = false;
+    if (holdBlocks(projectsRoot())) { othersLook = true; return; }
+    const owed = await thread.call("othersOwed", projectsRoot(), listOpts());
+    if (!owed.length) return;
+    const A = await authoredLib(), Rl = await relayLib(), { relayKnown } = await import("../src/relay-known.mjs"), x = Rl.leadOpened(await keyFileNow(), await relaySecret());
+    for (const w of owed) {
+      const at = offersNow && offersNow.made.find((o) => o.offer === w.offer);
+      let r = { ok: false, why: !x || !x.box ? "key" : !at || !at.rt ? "leader" : "refused" };
+      if (x && x.box && at && at.rt && relayKnown(at.url)) /* plant:au-relay-known */
+        r = await A.sendAuthored({ url: at.url, rt: at.rt, leads: at.leads, team: w.team, catalog: w.catalog, name: at.name, offer: w.offer, text: w.text, open: x.open, box: x.box, agree: Rl.agreeFrom(x.box),
+          seat: () => leadSeatNow(), request: wire.relayRequest, clock: Date.now });
+      othersDid.set(w.offer, { edition: w.edition, ok: r.ok, why: r.why || "" });
+      if (!r.ok && !OTHERS_STAY.includes(r.why)) othersLook = true;
+      if (await thread.call("othersSent", w.dir, w.offer, w.edition, r.ok ? "" : r.why) && theWindow && !theWindow.isDestroyed())
+        theWindow.webContents.send("studio:publish-sent", { dir: w.dir, team: w.team, other: true, edition: w.edition, ...(r.ok ? {} : { sent: false, why: r.why }) });
+    }
+  })().catch((err) => { othersLook = true; process.stderr.write("studio  a revision could not be sent to a team of another leader: " + String(err && err.message || err) + "\n"); })
+    .finally(() => { othersBusy = null; });
+  return othersBusy;
+}
+/* An offer said to be over at the licence service, which tells the team's server; true once it has taken it. */
+async function offerOver(id) {
+  const open = await leadOpen(), a = open ? await (await licenceClient()).catalogStop(wire.licenceRequest, open, id, false, Date.now()) : null;
+  return !!a && (a.ok === true || a.reason === "offer");
+}
+const OFFER_SAID = {
+  unreached: "Etiuda's servers did not answer, so Studio does not know whether this was done. The page shows it once they answer again.",
+  "no-seat": "This account can no longer do this on the licence. Nothing was changed.",
+  team: "That team cannot be offered a catalog just now: it has no leader, or it is changing leaders. Nothing was changed.",
+  offered: "Another author's catalog of the same id is on that team, or is offered to it. Nothing was changed.",
+  offer: "That offer is no longer open. Nothing was changed.",
+  own: "This Studio already publishes that catalog to the team, so there is nothing to accept. Nothing was changed.",
+  gone: "The revision to go back to does not open on this computer, so nothing was changed. Stop the author on the computer that accepted the catalog.",
+  below: "This team has had a later revision under your signature, so this one cannot take its place. Put the later one back instead.",
+  key: "The signing key does not open on this computer, so nothing was changed.",
+};
+async function offerRefused(a) {
+  const why = (a && a.reason) || "unreached";
+  throw Object.assign((await refusal()).refuse(OFFER_SAID[why] || (why === "fault" ? LICENCE_SAID.unavailable : LICENCE_SAID[why]) || LICENCE_SAID.refused), { offer: why }); /* plant:au-offer-refused */
+}
+async function offerCall(act) {
+  await signInWaits("Offering a catalog to a team waits for sign-in.");
+  const open = await leadOpen();
+  if (!open) await offerRefused({ reason: "key" });
+  const a = await act(await licenceClient(), open);
+  if (!a || a.ok !== true) await offerRefused(a);
+  await offersHeard(true);
+  return a;
+}
+const offerIdOf = (v) => (/^[0-9a-f]{32}$/.test(String(v)) ? String(v) : "");
+/* What the page is given: nothing of a key or a server's address. `led` is each catalog somebody else writes on a team led from here, with what it has
+   now, what would go back, and how it ended where it has. */
+async function offersShown() {
+  const n = offersNow || { made: [], got: [], teams: [] }, A = await authoredLib(), K = await teamStore(), at = await teamsAt(), keys = (await teamsNow()).teamKeys || {}, led = [];
+  for (const t of (await worksNow()) ? K.relayTeams(at) : []) for (const b of A.booksOf(at, t.team)) {
+    const said = n.got.find((o) => o.offer === b.offer);
+    if (b.done) { /* Stopped here, and the servers not told yet. */
+      const h = A.standing(t.folder, b.catalog, keys[t.team]);
+      led.push({ team: t.team, catalog: b.catalog, offer: b.offer, name: b.name, author: b.author, rev: h ? Number(h.doc.rev) || null : null, back: null, keep: true, ended: null, stopping: true }); /* plant:au-stopping */
+      continue;
+    }
+    if (said ? !said.accepted && !said.ended : b.ask && !b.kept.length) continue; /* plant:au-led-accepted */
+    const c = A.choices(b, A.standing(t.folder, b.catalog, keys[t.team]));
+    led.push({ team: t.team, catalog: b.catalog, offer: b.offer, name: b.name, author: b.author, rev: c.now ? c.now.rev : null, back: c.back ? c.back.rev : null, keep: c.keep, ended: b.ended || null });
+  }
+  /* An offer of a catalog the team already has takes its place: named as the team has it, before this leader says yes. */
+  const wouldReplace = (o) => {
+    const t = !o.accepted && !o.ended && K.relayTeams(at).find((x) => x.team === o.team), here = t ? A.standing(t.folder, o.catalog, keys[t.team]) : null;
+    return here ? { replaces: String(here.doc.name || "").trim() || o.name } : {}; /* plant:au-replaces */
+  };
+  const bare = (o) => { const x = Object.assign({}, o); for (const k of ["key", "box", "rt", "url", "leads"]) delete x[k]; return x; };
+  return { heard: !!offersNow, made: n.made.map(bare), got: n.got.map((o) => Object.assign(bare(o), wouldReplace(o))), teams: n.teams, led, ...(n.all ? { all: n.all } : {}) };
+}
+answer("studio:offers", async (e, now) => guard(async () => { if (now === true || !offersNow) await offersHeard(true); return offersShown(); }));
+answer("studio:offer-make", async (e, dir, team) => guard(async () => {
+  const home = projectDir(dir), p = (await thread.call("listProjects", projectsRoot(), listOpts())).projects.find((x) => path.resolve(x.dir) === path.resolve(home));
+  if (!p || !p.id || !/^t-[0-9a-f]{16}$/.test(String(team))) await offerRefused({ reason: "team" });
+  await offerCall(async (C, open) => {
+    const S = await signLib(), box = S.ensureLeadBox(S.readKeyFile(await keyFileNow()), open);
+    return C.catalogOffer(wire.licenceRequest, open, { catalog: p.id, name: p.name, team: String(team), box: box.public }, Date.now());
+  });
+  return offersShown();
+}));
+answer("studio:offer-also", async (e, offer, team) => guard(async () => { await offerCall((C, open) => C.catalogOfferAlso(wire.licenceRequest, open, offerIdOf(offer), String(team), Date.now())); return offersShown(); }));
+answer("studio:offer-answer", async (e, offer, say) => guard(async () => {
+  const id = offerIdOf(offer), o = offersNow && offersNow.got.find((x) => x.offer === id), yes = say === "accept", A = await authoredLib(), at = await teamsAt();
+  if (!o || o.ended) await offerRefused({ reason: "offer" });
+  if (yes && (await thread.call("listProjects", projectsRoot(), listOpts())).projects.some((p) => p.id === o.catalog && (p.teams || []).some((t) => t.team === o.team))) await offerRefused({ reason: "own" }); /* plant:au-own */
+  /* What this leader said yes to is kept before it is said: the permission is signed for this very key and no other the service may name later. */
+  const had = A.readBook(at, o.team, o.catalog);
+  if (yes) A.writeBook(at, o.team, { catalog: o.catalog, offer: id, name: o.name, author: o.author, kept: had ? had.kept : [], ask: { offer: id, catalog: o.catalog, name: o.name, key: o.key, box: o.box } }); /* plant:au-ask-kept */
+  try { await offerCall((C, open) => C.catalogAnswer(wire.licenceRequest, open, id, yes ? "accept" : "decline", Date.now())); }
+  catch (err) {
+    /* Without an answer the yes may have been taken: it stays kept, and signs nothing until the service says the offer is accepted. */
+    if (yes && !["unreached", "fault", "unavailable"].includes(err.offer)) { if (had) A.writeBook(at, o.team, had); else A.dropBook(at, o.team, o.catalog); } /* plant:au-yes-unanswered */
+    throw err;
+  }
+  if (!yes && had && had.offer === id) A.dropBook(at, o.team, o.catalog);
+  if (yes) await relaySync();
+  return offersShown();
+}));
+/* The author stops sending to one team; the team keeps what it has until its leader says otherwise. */
+answer("studio:offer-stop", async (e, offer) => guard(async () => { await offerCall((C, open) => C.catalogStop(wire.licenceRequest, open, offerIdOf(offer), false, Date.now())); return offersShown(); }));
+/* An administrator stops that catalog on every team it was offered to. */
+answer("studio:offer-stop-all", async (e, offer) => guard(async () => { await offerCall((C, open) => C.catalogStop(wire.licenceRequest, open, offerIdOf(offer), true, Date.now())); return offersShown(); }));
+/* The team's leader stops an author, or says what stands once one is over: `how` "back" or "keep". */
+answer("studio:author-stop", async (e, team, catalog, how) => guard(async () => {
+  const id = String(team);
+  if (!relayRunner) await relaySync();
+  if (!relayRunner || typeof relayRunner.stopAuthor !== "function") await offerRefused({ reason: "unreached" });
+  const r = await asTeamLead(id, () => relayRunner.stopAuthor(id, String(catalog), how === "back" ? "back" : "keep"));
+  if (!r.ok) await offerRefused(r);
+  await relaySync();
+  await offersHeard(true);
+  offersTell();
+  return Object.assign(await offersShown(), { stood: r.rev });
+}));
+
 /* A step of a team's lapse the lead has not been given yet, as the relay tells it or as its dates pass: the page is told to ask for
    it (studio:relay-lapse), and is given it there once. */
 async function lapseNudge() {
@@ -5561,8 +5795,10 @@ const LICENCE_SAID = {
   "invite-several": "Several accounts use this email address, so no one was invited.",
   "invite-gone": "This person can no longer be invited.",
   /* An address the service may not email (invite's "domain"), and an Administration field that holds something that is no domain. The first is
-     the copywriter's; the second a placeholder. */
+     the copywriter's, as are a public mail service's two; the others await the copywriter. */
   "invite-domain": "{DOMAIN} is not among the domains your organisation allows. The licence's owner can add it in Administration.",
+  "invite-public-domain": "{DOMAIN} is a public mail service, so this address was not invited. Use a work address.",
+  "public-domain": "{DOMAIN} is a public mail service, so it cannot be added. The list was not changed.",
   "invite-domains-form": "Write domains such as example.com, separated by commas.",
   "invite-not-signed-in": "No one was invited. An invitation needs a recent sign-in to Etiuda with this email address, on an account the organisation has given access to Etiuda.",
   "switch-owner": "Only the licence's owner can change who may take a desk seat, so nothing was changed.",
@@ -6243,6 +6479,9 @@ async function signInOffer() {
   return { signIn: C.SIGN_IN_PROVIDERS.map((p) => p.id), signinPreview: true };
 }
 let signInRun = null;
+/* A sign-in under a new signing key is on its way: a request under the key it leaves would turn this computer back to that one at the service, so
+   what is told there unasked waits for the next sync. */
+let keyTurning = false;
 answer("studio:licence-signin", async (e, id) => guard(async () => signInAsked(e, String(id == null ? "" : id).slice(0, 40))));
 /* A sign-in in the browser with provider `id`, under the key in place: the press on the door or in Account, and Forget my other
    computers' own sign-in under its fresh key. */
@@ -6292,6 +6531,7 @@ async function signInAsked(e, id, under) {
   /* The browser's landing page, held at the loopback until the sign-in is taken or refused, says which. */
   const land = (kind) => { if (signInLoop && typeof signInLoop.land === "function") signInLoop.land(kind); }; /* plant:st-land-wired */
   /* An administrator holds no seat (decision 49): the landing says only that Studio has the sign-in and shows the result. */
+  keyTurning = !!under; /* plant:rk-turning */
   signInRun = licenceAct("signin", async (Cl, open) => {
     const ud = app.getPath("userData"), last = !under && (await keyNone()) ? Kept.lastOf(ud) : "";
     const mine = await withComputer(under ? under.open : open, last ? Kept.keptAt(ud, last) : ud);
@@ -6330,7 +6570,7 @@ async function signInAsked(e, id, under) {
     }
     return Object.assign(v, { picture: pictureNow(readServiceState()) });
   }, (err) => { land(signInLanding(flowed, managedHere())); throw err; })
-    .finally(() => { signInRun = null; signInLoop = null; signInOpened = ""; });
+    .finally(() => { signInRun = null; keyTurning = false; signInLoop = null; signInOpened = ""; });
   return signInRun;
 }
 /* Cancel on the door or in Account while the browser is out: the loopback closes, and the sign-in ends as cancelled, nothing changed. */
@@ -6533,11 +6773,11 @@ answer("studio:account-switch", async (e, act) => guard(async () => {
 /* WHAT IS THE ACCOUNT'S: what Studio made here for the person signed in, beside their signing key and every key set aside with it: the relay
    grant, the teams and their keys, the relay mirrors and the statistics the desks sent into them, the member key, the person's store (its
    state, this computer's key at it and its mirror), the books of people and seats, the addresses typed, what desks landed, the
-   catalogs' moves, the editors' typing, and the person's rows in studio.json, their open tabs, the folders they pointed at and where they are in the tour among them. A file or field Studio comes to keep for an account is named here. Not the
+   catalogs' moves, what others publish on its teams, the editors' typing, and the person's rows in studio.json, their open tabs, the folders they pointed at and where they are in the tour among them. A file or field Studio comes to keep for an account is named here. Not the
    account's: the catalogs folder, Studio's own settings, the AI service, a key's end still owed, and the record of the accounts whose catalogs
    this computer held (src/lead-store.cjs SEEN_NAME). */
 const WORK_NAMES = ["relay-grant.json", "teams.json", "team-revs.json", "member-key.json", "computer-key.json", "relay", "desk-seats.json",
-  "team-people.json", "typed-addresses.json", "catalog-landed.json", "account-picture.json", "editors-typing.json", "handup-kept", "moves.json" /* plant:mv-clear */, "people-orders.json",
+  "team-people.json", "typed-addresses.json", "catalog-landed.json", "account-picture.json", "editors-typing.json", "handup-kept", "moves.json" /* plant:mv-clear */, "people-orders.json", "authored",
   leadStoreLib.STATE_NAME, leadStoreLib.OWN_NAME, leadStoreLib.MIRROR_DIR, leadStoreLib.LEAD_STATE_NAME, leadStoreLib.LEAD_MIRROR_DIR, Replace.NEXT_DIR, Replace.FORMER_DIR,
   ...leadStoreLib.WORK_KINDS.flatMap((k) => Object.values(leadStoreLib.visitNames(k)))];
 const WORK_FIELDS = ["keyMade", "oldSigningKeys", "replacing", "formerKeys", "keyAgain", "copiesLeft", "replaceMissed", "handover", "handoverEnded", "handoverDone", "freshBox", "keyBackup", "erasedLeft", "adminRefused", "tabs", "placed", "tour"]; /* plant:kw-fields */
@@ -7627,7 +7867,11 @@ answer("studio:licence-invite-domains", async (e, typed, shown) => guard(async (
   const R = await refusal(), list = String(typed == null ? "" : typed).slice(0, 4000).split(/[\s,;]+/).map((d) => d.replace(/^@/, "").toLowerCase()).filter(Boolean);
   const domains = [...new Set(list)];
   if (domains.length > 50 || !domains.every((d) => /^(?=.{1,253}$)(?:[\p{L}\p{N}](?:[\p{L}\p{N}-]{0,61}[\p{L}\p{N}])?\.)+[\p{L}\p{N}-]{2,63}$/u.test(d))) throw R.refuse(licenceSaid("invite-domains-form"));
-  await adminAct(R, (C, open) => C.setInviteDomains(wire.licenceRequest, open, domains, Date.now()), String(shown == null ? "" : shown));
+  await adminAct(R, async (C, open) => {
+    const a = await C.setInviteDomains(wire.licenceRequest, open, domains, Date.now());
+    if (a && a.ok !== true && a.reason === "public-domain" && a.domain) throw R.refuse(licenceSaid("public-domain"), { DOMAIN: a.domain });
+    return a;
+  }, String(shown == null ? "" : shown));
   return { inviteDomains: domains };
 }));
 /* THE ORGANISATION FOR THE ADMINISTRATION TAB (org/teams, org/people), for whoever administers the licence the tab shows, the directory's
@@ -7940,8 +8184,9 @@ async function leadStays(teamId, deskId) {
  *  theirs is let in by its certificate, whatever another of their desks holds, until the lead admits them again (person-admit
  *  writes the entry afresh). The relay refuses a removed key at its door but cannot see that person's next desk, so Studio does
  *  not let it in by itself. `gone` is every desk of one removal, {id, name, person, service}: each book is written once for all of them, `person`,
- *  where given, stands before the book, which may have let the desk go, and `service` is when, by the service's clock, where known. */
-async function forgetAdmitted(teamId, gone) {
+ *  where given, stands before the book, which may have let the desk go, and `service` is when, by the service's clock, where known. With `alone`
+ *  the service is asked to take them off this team and no more. */
+async function forgetAdmitted(teamId, gone, alone) {
   const held = await heldTeamIds();
   /* STILL IN ANOTHER TEAM, ON A RELAY TEAM (board 1017's B; the test architect's read of ec990251): the service is still asked to take them off
      this team alone (`unplace`, person/withdraw with the team), so the lead's other computer no longer sees them on it, and a Join of theirs
@@ -7969,7 +8214,7 @@ async function forgetAdmitted(teamId, gone) {
     /* Admitted by this lead, by code or from the list, to any of its teams: the service's admission is withdrawn too, owed
        (`withdraw`) until it answers, but only where the person is left in none of this lead's teams (decision 27 (a)); still in
        another, they leave this team alone and keep their seat. */
-    const owed = prior.withdraw === true || (admittedHere(who, all) && !inOtherTeams(who, teamId, held, all, books));
+    const owed = prior.withdraw === true || (!alone && admittedHere(who, all) && !inOtherTeams(who, teamId, held, all, books));
     const fresh = Object.assign({}, prior, { removed: Date.now() }, owed ? { withdraw: true } : {}, owed && name ? { name: String(name).slice(0, 120) } : {},
       unplace ? { unplace: true } : {});
     delete fresh.ackAt;
@@ -8077,9 +8322,10 @@ async function withdrawPass() {
   if (!owed.size && !unplaced.length) return;
   const open = await leadOpen();
   if (!open) return;
-  const C = await licenceClient(), K = await teamStore();
-  /* When the removal owed was made: the service leaves the person where they were put on the team again since, by whomever, and the answer settles it. */
-  const offWhen = (list) => Math.max(...list.map((e) => K.offTime({ at: e.removed, service: e.service })));
+  const C = await licenceClient();
+  /* When the removal owed was made: the service leaves the person where they were put on the team again since, by whomever, and the answer settles it. By its own clock,
+     worked out now where the removal knew none; null while no answer has told it, and then that one waits for the next pass. */
+  const offWhen = (list) => { const at = list.map((e) => (Number.isFinite(e.service) ? e.service : wire.serviceTime(e.removed))); return at.includes(null) ? null : Math.max(...at); };
   /* Each answered removal marks when the service took it (`ackAt`, this computer's clock): a list asked after that shows the person on the team
      only through a place made since (src/desk-seat.mjs joinedPeople). Read again before each write, so an entry the lead admitted afresh meanwhile
      is left as the admission wrote it. */
@@ -8101,10 +8347,10 @@ async function withdrawPass() {
      later; the entry is settled as an answered one is, and the pass goes on, so the unplaces behind it are sent (was: kept owed and asked again
      at every look, holding every unplace behind it). Anything else not answered stays owed, as before. */
   const settled = (a) => !!a && (a.ok === true || a.reason === "managed" || NEVER_TAKEN.includes(a.reason)); /* plant:withdraw-managed-settled */
-  /* A refusal the service may lift later stays owed, asked again at the next pass, and holds none behind it; a service not reached or
-     asking to slow down ends the pass. */
+  /* A refusal the service may lift later stays owed, asked again at the next pass, and holds none behind it, "slow-down" among them, which one person's
+     row changing as it was read is answered too; a service not reached ends the pass. */
   const held = (a) => {
-    if (!a || a.reason === "unreached" || a.reason === "slow-down") return true; /* plant:withdraw-skip */
+    if (!a || a.reason === "unreached") return true; /* plant:withdraw-skip */
     process.stderr.write("studio  a withdrawal stays owed, refused " + String(a.reason).slice(0, 40) + "\n");
     return false;
   };
@@ -8116,7 +8362,7 @@ async function withdrawPass() {
     for (const p of owed) {
       /* Let go of by an administrator's order read since this pass began. */
       const due = Object.values(readTeamPeople()).map((m) => m && m[p]).filter(owedOf);
-      if (!due.length) continue;
+      if (!due.length || offWhen(due) === null) continue;
       const a = await C.withdrawPerson(wire.licenceRequest, open, p, Date.now(), undefined, offWhen(due)); /* plant:withdraw-when */
       if (!settled(a)) { if (held(a)) return; continue; }
       took = took || a.ok === true;
@@ -8129,7 +8375,7 @@ async function withdrawPass() {
     for (const [id, p] of unplaced) {
       if (above.has(p)) continue; /* plant:withdraw-admin-unplace */
       const due = (readTeamPeople()[id] || {})[p];
-      if (!unplaceOf(due)) continue;
+      if (!unplaceOf(due) || offWhen([due]) === null) continue;
       const a = await C.withdrawPerson(wire.licenceRequest, open, p, Date.now(), id, offWhen([due])); /* plant:jd-shell-unplace-send */
       if (!settled(a)) { if (held(a)) return; continue; }
       took = took || a.ok === true;
@@ -8141,9 +8387,10 @@ async function withdrawPass() {
    doors, set at the service under the lead's key (door/set), and the teams whose doors this computer closed, by name. {ok} as the
    service answers, or not ok where the key does not open. */
 async function serviceDoorsSet(doors, closed) {
-  const open = await leadOpen();
+  const open = await leadOpen(), C = await licenceClient();
   if (!open) return { ok: false, reason: "key" };
-  return (await licenceClient()).setDoors(wire.licenceRequest, open, doors, Date.now(), closed);
+  if (keyTurning) return { ok: false, reason: "unreached" };
+  return C.setDoors(wire.licenceRequest, open, doors, Date.now(), closed);
 }
 /* A TEAM ENDED HERE IS TOLD TO THE LICENCE SERVICE (team/end), whose record of it then ends: its door goes, no computer under this key sets
    it again, and the relay is told. Owed in the teams file until the service takes it, and asked again at each look; an answer no later
@@ -8194,7 +8441,9 @@ async function teamKeysPass() {
     const key = (K.teamKeysOf(at, vault)[t.team] || {})[file.epoch], books = readSeatBooks(), known = (books[t.team] && books[t.team].desks) || {}, desks = (file.roster || []).map((e) => e.desk);
     if (!key || desks.some((d) => !known[d.id])) continue;
     const removed = Object.values(K.removedOf(at, t.team)).filter((r) => r.key !== r.person).sort((a, b) => b.at - a.at).map((r) => r.key) /* plant:away-no-key */.filter((k) => !desks.some((d) => d.key === k));
-    const a = await (await licenceClient()).teamKey(wire.licenceRequest, open, { team: t.team, epoch: file.epoch, rev: file.rev, key: Buffer.from(key).toString("hex"),
+    const C = await licenceClient();
+    if (keyTurning) return;
+    const a = await C.teamKey(wire.licenceRequest, open, { team: t.team, epoch: file.epoch, rev: file.rev, key: Buffer.from(key).toString("hex"),
       people: teamPersons(t.team, desks.map((d) => d.id), books), removed: [...new Set(removed)].slice(0, TEAM_KEY_REMOVED), name }, Date.now());
     if (a.ok !== true && !(a.reason === "older" && Number.isSafeInteger(a.epoch) && Number.isSafeInteger(a.rev))) continue;
     const same = a.ok === true || (a.epoch === file.epoch && a.rev === file.rev);
@@ -8385,12 +8634,23 @@ async function ordersOff(t, persons) {
     const on = (file.roster || []).map((e) => e.desk.id), known = (books[t.team] && books[t.team].desks) || {};
     return on.some((d) => !known[d]) ? null : on.filter((d) => persons.has(personOfDesk(t.team, d, books)));
   };
+  /* An order done is named by no list any more, so the leader's other computers learn of it from the record alone: each person has one of their own,
+     after a stop before it was written and where they had no computer here too. */
+  const recorded = async () => {
+    const K = await teamStore(), at = await teamsAt(), epoch = (await rosterAsked(K, at, t.team)).epoch, ids = [];
+    for (const [p, when] of persons) {
+      const off = K.removedOf(at, t.team), had = Object.keys(off).find((id) => off[id].person === p && !(K.offTime(off[id]) < when));
+      if (!had) K.markRemoved(at, t.team, { id: awayId(p), key: p }, Date.now(), epoch, {}, { service: when, person: p }); /* plant:order-record */
+      ids.push(had || awayId(p));
+    }
+    return (await bookHolds(t, ids) || await publishLead(t.team, t.folder)) && teamWriteSettled(t.team);
+  };
   const desks = await left();
   if (!desks) return false;
-  if (!desks.length) return true;
+  if (!desks.length) return recorded();
   await removeDeskNow("", t.team, desks, t.folder, persons);
   const still = await left();
-  return !!still && !still.length && await teamWriteSettled(t.team);
+  return !!still && !still.length && recorded();
 }
 /** THE "ON" ORDERS OF ONE TEAM: each person among those the watch lets in, and the team's file signed again where one of them has no computer on it, so the
  *  list of people the service holds beside the team's key names them (teamKeysPass). */
@@ -8737,7 +8997,7 @@ answer("studio:people-list", async (e, dir) => guard(async () => {
   const unnamed = !file ? [] : file.roster.map((e) => e.desk.id).filter((d) => !personOfDesk(teamId, d, bookNow));
   const facts = awayNow.length ? await removalShown(teamId, [], awayNow.map((p) => p.person)) : {};
   const away = awayNow.map((p) => Object.assign({ person: p.person, name: p.name || "", address: p.address || "" }, facts[p.person] ? { removal: facts[p.person] } : {}));
-  return Object.assign({ people: rows, members, away, unnamed, invites, confirms, relay: !!relayId }, a.mailing === true ? { mailing: true } : {}, red ? { reduction: red } : {}, staysKept.length ? { staysKept } : {}, /* plant:seat-team-shell-list */
+  return Object.assign({ people: rows, members, away, unnamed, invites, confirms, relay: !!relayId }, a.mailing === true ? { mailing: true } : {}, a.mailFrom ? { mailFrom: a.mailFrom } : {}, red ? { reduction: red } : {}, staysKept.length ? { staysKept } : {}, /* plant:seat-team-shell-list */
     left.length ? { left } : {}, noSeat.length ? { noSeat } : {});
 }));
 answer("studio:person-admit", async (e, dir, person, from) => guard(async () => {
@@ -8811,12 +9071,14 @@ async function invitePersonAct(dir, address, note, list) {
   note.folder = !relayId;
   /* An address is offered on a relay team alone (board 1017, finding B). */
   if (!relayId) throw R.refuse(licenceSaid("unreached")); /* plant:invite-folder */
+  /* A removal still owed goes first, so it spends what was sent before it and never this. */
+  await withdrawOwed(); /* plant:invite-after-owed */
   /* The email the service sends is in this Studio's language. */
   const a = await C.invitePerson(wire.licenceRequest, open, typed, relayId, Date.now(), undefined, list === true, recoveryLang() === "pl" ? "pl" : "en");
   note.reason = a ? a.reason : null;
   if (a && a.ok !== true && a.reason === "removed" && a.listed === true) throw R.refuse(licenceSaid("removed-listed"));
   if (a && a.ok !== true && a.reason === "already-invited" && a.name) throw R.refuse(licenceSaid("already-invited-named"), { NAME: a.name }); /* plant:invite-held-said */
-  if (a && a.ok !== true && a.reason === "domain" && a.domain) throw R.refuse(licenceSaid("invite-domain"), { DOMAIN: a.domain });
+  if (a && a.ok !== true && a.reason === "domain" && a.domain) throw R.refuse(licenceSaid(a.public ? "invite-public-domain" : "invite-domain"), { DOMAIN: a.domain });
   if (!a || a.ok !== true) throw R.refuse(licenceSaidElse(a && a.reason === "no-seat" ? "person-lead-invite" : a && inviteReasons.includes(a.reason) ? "invite-" + a.reason : a && a.reason));
   keepTyped("desk", a.invite, { address: typed, at: Date.now(), team: teamId });
   return Object.assign({ invite: a.invite }, a.mail ? { mail: a.mail } : {});
@@ -10070,7 +10332,21 @@ answer("studio:publish", async (e, dir, o) => guard(async () => {
     syncFailed = true;
     process.stderr.write("studio  the server could not be kept in step after the publish: " + String(err && err.message || err) + "\n");
   }
-  const out = teams.length ? Object.assign({}, r, { teams }) : r;
+  /* THE TEAMS OF OTHER LEADERS, each its own row: sent straight to them inside the same bound, and what is not there by then goes with a later sync. */
+  const others = Array.isArray(r.others) ? r.others : [];
+  if (others.length) {
+    othersLook = true;
+    let timer = null;
+    await Promise.race([(async () => { if (!offersNow) await offersHeard(true); await othersGo(); })(), new Promise((resolve) => { timer = setTimeout(resolve, Number(testOnly("STUDIO_PUBLISH_SYNC_WAIT_MS") || PUBLISH_SYNC_WAIT_MS)); })]);
+    clearTimeout(timer);
+    for (const t of others) {
+      const did = othersDid.get(t.offer), mine = did && did.edition === r.edition ? did : null;
+      t.state = !mine ? "waiting" : mine.ok ? "sent" : mine.why === "other" || mine.why === "again" ? "kept" : "failed"; /* plant:au-each-state */
+      t.why = mine && !mine.ok ? mine.why : "";
+    }
+    if (others.some((t) => t.state !== "sent")) held = false;
+  }
+  const out = teams.length || others.length ? Object.assign({}, r, { teams, others }) : r;
   return syncPending || syncFailed
     ? Object.assign({}, out, {
         signing: await signingNow(),
@@ -11305,7 +11581,7 @@ if (studioRuns) app.whenReady().then(async () => {
   /* The team watch every five minutes besides, holding nothing open (board 885, S2). */
   teamWatchLib().then((W) => {
     if (relayClosed) return;
-    watchTimer = setInterval(() => { if (!relayClosed) teamWatch(""); }, W.WATCH_MS);
+    watchTimer = setInterval(() => { if (!relayClosed) { teamWatch(""); offersTick().catch(() => {}); } }, W.WATCH_MS);
     if (watchTimer && watchTimer.unref) watchTimer.unref();
   });
   try { await followStart(); } catch (err) { process.stderr.write("studio  the followed team could not be started: " + String(err && err.message || err) + "\n"); }
@@ -11345,6 +11621,7 @@ function endRelay() {
     try { if (watchRun) await watchRun; } catch { /* the watch already said why */ }
     try { if (relayBusy) await relayBusy; } catch { /* the sync already said why */ }
     if (waitingRun) await waitingRun; /* it says its own fault; a sync starts one as it ends */
+    for (const run of [offersAsk, othersBusy]) if (run) await run; /* each says its own fault */
     closeUseWatchers();
     if (relayRunner) {
       const running = relayRunner;

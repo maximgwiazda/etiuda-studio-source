@@ -41,6 +41,8 @@ function eraseStatements(o) {
   if (!Number.isSafeInteger(o.keyUntil)) throw new Error("eraseStatements needs keyUntil, a freed Studio key's end");
   const P = o.person;
   const leads = q => "SELECT lead FROM bindings WHERE person = " + P(q);
+  /* Offers of theirs, whether the key they were made under is still bound to them or was released since. */
+  const OFFERED = q => "(author_person = " + P(q) + " OR author IN (" + leads(q) + "))"; /* plant:erase-offers-person */
   /* A desk key is a computer's, and two people may sign in from one (review 3 of erasure, finding 1; the ruling):
      where another person has a desk_keys row for it on that licence, signed out or not, it is theirs too, so it is neither named to
      that licence's leads nor taken off its freed list; a held-back row (until = 0) waits in erasures until the last other person's row
@@ -64,6 +66,8 @@ function eraseStatements(o) {
       + " AND EXISTS (SELECT 1 FROM licences WHERE id = admitted_by.licence AND seat_source <> 'entra')" /* plant:erase-team-entra */
       + " AND EXISTS (SELECT 1 FROM licences WHERE id = admitted_by.licence AND owner IS NOT NULL AND owner <> " + P(q) + ")"), /* plant:erase-team-kept */
     statement(q => "DELETE FROM admitted_by WHERE person = " + P(q) + " OR lead = " + P(q)),
+    /* A row a change of leader carried names the leader it left no more, its place among the others kept. */
+    ...["admitted_by", "move_kept"].map(t => statement(q => "UPDATE " + t + " SET came_from = replace(came_from, " + P(q) + ", 'erased') WHERE instr(came_from, " + P(q) + ") > 0")), /* plant:erase-came-from */
     statement(q => "DELETE FROM team_ties WHERE person = " + P(q) + " OR lead = " + P(q)), /* plant:erase-ties */
     statement(q => "UPDATE lead_names SET named_by = 'erased' WHERE named_by = " + P(q)),
     /* Their place as a co-administrator, one pending for their address, an administrator's proof of theirs and a move of ownership naming
@@ -91,6 +95,10 @@ function eraseStatements(o) {
       + " AND t.ended_at = 0 AND t.licence IS NOT NULL AND t.rt IS NOT NULL AND NOT EXISTS (SELECT 1 FROM move_orders m WHERE m.licence = t.licence AND m.team = t.team AND m.whole = 1)"
       + " AND EXISTS (SELECT 1 FROM admitted_by a WHERE a.licence = t.licence AND a.team = t.team)"), /* plant:erase-team-left */
     statement(q => "UPDATE teams SET person = NULL WHERE person = " + P(q)), /* plant:erase-team-record */
+    /* The catalogs they published to other leaders' teams: ended first, so each team's relay is told (catalog_offers' trigger), then gone. */
+    statement(q => "UPDATE catalog_offers SET ended_at = " + q(o.now) + ", ended_by = 'key' WHERE ended_at = 0 AND " + OFFERED(q)),
+    statement(q => "DELETE FROM catalog_offers WHERE " + OFFERED(q)), /* plant:erase-offers */
+    statement(q => "UPDATE catalog_offers SET offered_by = NULL WHERE offered_by = " + P(q)), /* plant:erase-offered-by */
     statement(q => "DELETE FROM doors WHERE lead IN (" + leads(q) + ")"),
     /* A move order keeps no erased person. One to them into no team goes with its desks, and a whole team's such order, whose doors went with
        it, keeps that team by its relay team (teams_left) so it can be moved again; one to them into a team keeps its desks and forgets
@@ -158,8 +166,8 @@ function eraseStatements(o) {
     /* The administrative acts that touched them go; an act they took stays, its actor written 'erased', as a staying choice's maker is. */
     statement(q => "DELETE FROM admin_acts WHERE whom = " + P(q)), /* plant:erase-acts */
     statement(q => "UPDATE admin_acts SET actor = 'erased' WHERE actor = " + P(q)), /* plant:erase-acts-by */
-    /* An act that named their address (an invitation or a naming, keyed as invites keep it) goes by the keyed address the route hands; the hand
-       script has none, and such a row then holds a keyed hash alone until its licence's rows go. */
+    /* An act is written with no address; a row that holds theirs keyed all the same goes by the keyed address the route hands. The hand script has
+       none, and such a row then holds a keyed hash alone until its licence's rows go. */
     statement(q => "DELETE FROM admin_acts WHERE " + (o.addressKey ? "what = " + q(o.addressKey) : "0")), /* plant:erase-acts-address */
     /* An administrator's orders on them go; one they ordered stays for the people it names, its asker blanked, and so are they in what a withdrawal
        would put back. */

@@ -368,21 +368,24 @@ function withoutJoins(all) {
  * where no list is to be had at all (not signed in, not a relay team, never answered) the first pass's refusals are dropped, as before Joins were
  * read. The second pass admits by the Joins this read itself confirms, never by older kept ones, and is handed whom the read names on the team,
  * and since when ({person, placed}), on whose word alone a computer taken off it before that comes back. `o`: {team, lookAt, people() -> team-people
- * as kept, admit(people, named) -> the watch's answer, fresh(since) -> {at, people} | null | false, keep(people, at), drop(refused), relook()}.
+ * as kept, admit(people, named) -> the watch's answer, fresh(since) -> {at, people} | null | false, keep(people, at), drop(refused), relook(), knew(knocks)}, the last handed
+ * whose the computers taken off are that the second pass refuses (watchAdmit's `knocks`). Its `waits` are refused and dropped by nobody: they stay for the leader to see.
  * Answers {passes, read: "none" | "fresh" | "wait" | "no-list", dropped}.
  */
 async function doorLook(o) {
+  const toDrop = (r) => (Array.isArray(r.dropDoors) ? r.dropDoors : []).filter((x) => !(r.waits || []).includes(x.desk)); /* plant:knock-shown */
   const first = (await o.admit(withoutJoins(o.people()), [])) || {};
   const refused = Array.isArray(first.dropDoors) ? first.dropDoors : [];
   if (!refused.length) return { passes: 1, read: "none", dropped: [] };
   const got = await o.fresh(o.lookAt);
-  if (got === false) { await o.drop(refused); return { passes: 1, read: "no-list", dropped: refused }; }
+  if (got === false) { await o.drop(toDrop(first)); return { passes: 1, read: "no-list", dropped: toDrop(first) }; }
   if (!got) { o.relook(); return { passes: 1, read: "wait", dropped: [] }; } /* plant:jd-wait */
   await o.keep(got.people, got.at);
   const bare = withoutJoins(o.people());
   const named = (Array.isArray(got.people) ? got.people : []).filter((row) => onTeamRow(row, o.team)).map((row) => ({ person: row.person, placed: row.placed }));
   const second = (await o.admit(joinedPeople(bare, o.team, got.people, got.at) || bare, named)) || {}; /* plant:jd-second */
-  const still = Array.isArray(second.dropDoors) ? second.dropDoors : [];
+  const still = toDrop(second);
+  if (Array.isArray(second.knocks) && second.knocks.length) await o.knew(second.knocks); /* plant:knock-knew */
   if (still.length) await o.drop(still); /* plant:jd-drop-after */
   return { passes: 2, read: "fresh", dropped: still };
 }

@@ -53,8 +53,9 @@ import { FLAGS_FILE, validateDeskFlags, deskAllowedForFlags, readFlagStore, sett
   writeFlagStore, flagsInReviewCount, flagsWaiting, flagKeep, flagsAnswered, removedAt } from "./flags.mjs";
 import { defaultLicenceFile, readLicenceFile, licenceState, localDay } from "./licence.mjs";
 import { seatHolds, draftPrint, nothingNew, owedLast, finishPublish, sendOwed, takeIn, otherStands } from "./publish.mjs";
+import { keepAsks } from "./authored.mjs";
 import { unmarked } from "./format-fields.mjs";
-import { rowsOf, teamsOf, teamRow, withRow, withoutRow, owedOf, sentRow, owingRow, plainRow, teamsShown } from "./on-teams.cjs";
+import { OTHERS_STAY, rowsOf, teamsOf, teamRow, withRow, withoutRow, owedOf, sentRow, owingRow, plainRow, teamsShown, othersOf, withOthers, othersTold, othersShown } from "./on-teams.cjs";
 import { readStatsAll, readSpan, writeSpan, rowOf, HEAD, refusalLines, viewsOf,
          viewBlocks, spanKept, spanCounted, spanTrackOf, spanPresetRows, ymd } from "./stats.mjs";
 import { writeStatsBook } from "./stats-book.mjs";
@@ -456,6 +457,7 @@ function listProjects(root, o) {
       team: teamsOf(found.project).length > 0,
       teams: teamsShownAt(found.project, o),
       ...(teamsOf(found.project).some((r) => owedOf(r).length) ? { owed: true } : {}),
+      ...(othersOf(found.project).length ? { others: othersShown(found.project) } : {}),
     });
   }
   return made ? { root, projects: out } : { root, made: false, projects: out };
@@ -589,6 +591,7 @@ async function openProject(dir, o) {
   const here = folderHere(shown, o);
   if (here) shown.folder = here;
   shown.teams = teamsShownAt(project, o);
+  shown.others = othersShown(project);
   const env = (o && o.env) || process.env;
   const cloud = cloudOf(home, env); /* plant:c9-cloud-of */
   if (cloud) shown.cloud = cloud;
@@ -5645,8 +5648,10 @@ async function teamFactsRead(dir, o) {
   if (tf) clearKeyPending(tf, held.team.id, Number(held.team.epoch));
   /* Each desk's version as it reports it, shown on the Team page. */
   const versions = deskVersions(folder, held.team, opts.key, opts.passphrase);
-  /* Nobody waits by a request already refused, nor by a taken-off computer's, which is let in at a look by itself or not at all. */
-  const off = tf ? removedOf(tf, held.team.id) : {}, over = (r) => !!off[r.id] || !!(tf && (askedOf(tf, held.team.id, r.id) || {}).done);
+  /* Nobody waits by a request already refused, nor by a taken-off computer's, which is let in at a look by itself or not at all; but for one nobody can
+     say whose it was (leftUnnamed), asking since it was taken off. */
+  const waitsHere = (id) => { const s = seatAsked(folder, id), p = s && s.certificate ? String(s.certificate.person) : ""; return !!p && !!askedOf(tf, held.team.id, id) && !askedLetIn(tf, held.team.id, id) && leftUnnamed(folder, id, off[id], p); };
+  const off = tf ? removedOf(tf, held.team.id) : {}, over = (r) => (!!off[r.id] && !waitsHere(r.id)) || !!(tf && (askedOf(tf, held.team.id, r.id) || {}).done);
   return Object.assign(out, { file: "ours", letGo: false, team: teamSummary(held.team, id, versions),
     requests: listJoins(folder, held.team).filter((r) => !over(r)) }); /* plant:refused-not-waiting */
 }
@@ -6055,6 +6060,8 @@ async function handoverTeamOnce(dir, o) {
   const resolved = found ? folderHere(found.project, opts) : null;
   const folder = opts.folder ? path.resolve(String(opts.folder)) : (resolved ? path.resolve(resolved) : home);
 
+  const tf = opts.teamsFile || (opts.userData ? teamsFile(opts.userData) : "");
+
   const oldRead = readKeyFile(opts.oldKey);
   if (!oldRead) throw new Error("no old key at " + opts.oldKey);
   const oldOpen = unlockKey(oldRead, opts.oldPassphrase);
@@ -6160,6 +6167,7 @@ async function handoverTeamOnce(dir, o) {
   const hadFloor = revFloor(opts.oldKey, heldOld.team.id) || { epoch: heldOld.team.epoch, rev: (heldOld.team && heldOld.team.rev) || 0 };
   raiseRevFloor(opts.key, Object.assign({}, heldOld.team, hadFloor));
 
+  if (tf && heldOld.team.channel) keepAsks(tf, heldOld.team, heldOld.team.channel.rt); /* plant:handover-authors */
   const written = (await writeTeam(folder, teamDoc, Object.assign({ key: opts.key, passphrase: opts.passphrase }, readFirst ? { was: readFirst } : {}))).team; /* plant:handover-was */
   return finishHandover({ home, found, folder, opts, oldRead, newOpen, written, held: heldOld.team, tk, box: boxSaid, desks: atHandover });
 }
@@ -6652,8 +6660,11 @@ function newerFor(home, p, opts, name) {
 function publishPlaces(p, o) {
   if (teamsOf(p.project).length) return placesOf(p.project, o).map((x) => ({ team: x.team, folder: x.folder ? path.resolve(x.folder) : "" }));
   const at = folderHere(p.project, o);
+  /* On teams of other leaders alone it is written beside the catalog itself, and sent from its archive. */
+  if (!at && p.dir && othersOf(p.project).some((r) => r.state === "on")) return [{ team: "", folder: path.join(p.dir, OTHERS_SENT), beside: true }];
   return at ? [{ team: "", folder: path.resolve(at) }] : [];
 }
+const OTHERS_SENT = "sent";
 /** The catalog's file at each of those, [{team, ecAt}]. */
 function standsFor(home, p, o, name) {
   const file = name || fixedName(home, p.project, String(p.draft.id));
@@ -6694,6 +6705,44 @@ function publishKept(dir, team, why) {
     if (why) next.why = why; else delete next.why;
     return r ? withRow(cur, next) : cur;
   });
+  return true;
+}
+/* ---- the teams led by somebody else (src/on-teams.cjs `others`) ---- */
+/** What the licence service lists of this Studio's own offers, `made`, brought into the record of each catalog under `root` it names: the folders changed. */
+function othersHeard(root, made, opts) {
+  const out = [];
+  for (const x of listProjects(root, opts).projects) {
+    if (x.unreadable) continue;
+    const mine = made.filter((o) => o.catalog === x.id), p = projectAt(x.dir);
+    if (!p || (!mine.length && !othersOf(p.project).length)) continue;
+    const latest = sentIn(x.dir).pop() || "", told = (cur) => othersTold(cur, mine, latest);
+    if (JSON.stringify(othersOf(told(p.project))) === JSON.stringify(othersOf(p.project))) continue;
+    stampProject(x.dir, p.project, told);
+    out.push(x.dir);
+  }
+  return out;
+}
+/** The revisions teams of other leaders are owed, each with its text: [{dir, offer, team, catalog, edition, rev, text}]. One that waits for the next publish
+ *  is left out. */
+function othersOwed(root, opts) {
+  const out = [];
+  for (const x of listProjects(root, opts).projects) {
+    const p = x.unreadable ? null : projectAt(x.dir);
+    for (const r of p ? othersOf(p.project) : []) {
+      const edition = owedOf(r).pop();
+      if (r.state !== "on" || !edition || OTHERS_STAY.includes(r.why) || !editionsIn(x.dir).includes(edition)) continue;
+      const cat = archivedCatalog(x.dir, edition);
+      out.push({ dir: x.dir, offer: r.offer, team: r.team, catalog: x.id, edition, rev: Number(cat.rev), text: fs.readFileSync(path.join(x.dir, ARCHIVE, edition, CATALOG_IN_ARCHIVE), "utf8") });
+    }
+  }
+  return out;
+}
+/** What came of sending `edition` under `offer`: `why` "" once that team has it, else what keeps it back. Whether the row changed. */
+function othersSent(dir, offer, edition, why) {
+  const home = path.resolve(dir), p = projectAt(home), was = p ? othersOf(p.project).find((r) => r.offer === offer) : null;
+  if (!was || !owedOf(was).includes(edition) || (why && was.why === why)) return false;
+  const rev = Number(archivedCatalog(home, edition).rev);
+  stampProject(home, p.project, (cur) => withOthers(cur, othersOf(cur).map((r) => (r.offer !== offer ? r : why ? Object.assign({}, r, { why }) : sentRow(r, rev, edition))))); /* plant:au-row-own */
   return true;
 }
 /** THE TEAMS GOING TO ANOTHER LEADER LEAVE EVERY CATALOG'S LIST (src/move.mjs teamsGiven) the moment the order is heard: nothing is published or
@@ -6830,7 +6879,7 @@ async function publishPlan(dir, opts) {
     ...(() => { const all = known.length > 0 && known.every(Boolean); return { toTeamBefore: all, lastKeyId: all && known.every((k) => k.keyId === known[0].keyId) ? known[0].keyId : "" }; })(), /* plant:ct-known-all */
     folder: planFolder,
     /* The teams it goes to, and `place`, where, as the cover hands it back. */
-    teams: teamsShownAt(p.project, opts), place: placeOfAll(places),
+    teams: teamsShownAt(p.project, opts), others: othersShown(p.project).filter((r) => r.state === "on"), place: placeOfAll(places),
     editions: sentIn(home).length,
     counts: countsOf(p.draft),
     lint,
@@ -6839,7 +6888,7 @@ async function publishPlan(dir, opts) {
     langs: (p.draft.langs || []).map(l => l.code),
     licence: await licenceLine(opts),
     strip: await stripFor(home, p.draft),
-    where: planFolder ? folderCheck(planFolder, home) : null,
+    where: planFolder && !(places[0] && places[0].beside) ? folderCheck(planFolder, home) : null,
     /* Whether an edition already out was signed, so the cover can say an unsigned one will not go (src/publish.mjs signedEarlier,
        review mu). The file in the folder is read where this computer can open it, as the publisher reads it. */
     signedBefore: (stands.length ? stands : [{ ecAt: "" }]).some((x) => signedEarlier(home, x.ecAt, String(p.draft.id || ""), opts && opts.teamKeys)), /* plant:s1-plan */
@@ -6987,7 +7036,8 @@ async function publishNow(home, opts) {
      share and was recorded as one, so the list marked a folder no desk reads as the desks'.
      NO CALLER NAMES THE FOLDER: one a caller named would be published to in the clear. tests/publish-no-plain.mjs holds it out.
      A catalog publishes to its own places: each of its teams' folders on this computer, or the one its project names where it is on none. */
-  const onTeams = teamsOf(p.project).length > 0, places = publishPlaces(p, opts); /* plant:h2-publish */ /* plant:pnp-ignore */
+  const onTeams = teamsOf(p.project).length > 0;
+  const places = publishPlaces(p, opts), beside = places.length === 1 && places[0].beside === true; /* plant:h2-publish */ /* plant:pnp-ignore */
   if (!places.length || places.some((x) => !x.folder)) throw refuse("Assign this catalog to a team before publishing.");
   const work = places[0].folder;
   /* WHERE THE COVER SAID IS WHERE IT GOES: a catalog bound to another place since the cover read it, a team added or taken off among them, is
@@ -7037,7 +7087,9 @@ async function publishNow(home, opts) {
   try {
     const after = projectAt(home);
     if (after) stampProject(home, after.project, (cur) => Object.assign({}, cur,
-      { draft: after.draftName, published: new Date().toISOString() }, teamsOf(cur).length ? {} : { folder: work }));
+      { draft: after.draftName, published: new Date().toISOString() }, teamsOf(cur).length || beside ? {} : { folder: work }));
+    /* Each team of another leader that has said yes is owed it too, and is sent it by the shell (othersOwed). */
+    if (after) stampProject(home, after.project, (cur) => withOthers(cur, othersOf(cur).map((r) => (r.state === "on" ? owingRow(r, done.edition, "") : r)))); /* plant:au-owed */
     listed = journalFrom(home, done.rev);
   } catch (e) { recordFault = recordFault || String(e && e.message || e); }
   if (done.draftHash) undoFollows(home, done.draftHash);
@@ -7047,6 +7099,7 @@ async function publishNow(home, opts) {
     ec: done.ec, archive: done.archive,
     counts: done.counts, folder: path.dirname(done.ec),
     /* What came of each team: [{team, written, why}], `written` its folder here holding the revision, `why` its row's word where not. */
+    others: othersShown((projectAt(home) || p).project).filter((r) => r.state === "on"),
     teams: done.places.filter((x) => x.team).map((x) => ({ team: x.team, folder: x.folder, ec: x.ec, written: x.written, why: x.why || "" })),
     lint: { errors: done.lint.errors.length, warnings: done.lint.warnings.length },
     editions: sentIn(home).length,
@@ -7588,12 +7641,21 @@ function freedDesks(o, keyFile) {
   return out;
 }
 
+/** Whether nobody can say whose removed computer `desk` was: its record `gone` (removedOf) knew no person, and the seat it left behind in `folder` does not
+ *  name `person`, who asks from it now. */
+function leftUnnamed(folder, desk, gone, person) {
+  if (!gone || gone.person || gone.stays) return false;
+  const left = readSeat(folder, desk);
+  return !(left && left.certificate && String(left.certificate.person) === person); /* plant:knock-left */
+}
 /** The watch's admission, nobody present (src/join.mjs admitWaiting, at `o.now`): every desk asking to join the team this
  *  Studio leads at `folder`, on the relay, whose request names a known person's desk (below). The team is signed with the key `secret` opens. With
  *  no secret (a key that needs its passphrase) nothing is let in and `needKey` says so; with no team key, `needRecovery`.
  *  Answers {folder, team, admitted, skipped, doors, dropDoors, written}, `doors` the
  *  desks let in at a relay team's standing door ({desk, door, box}, for the lead's answer) and `dropDoors` the door requests refused
- *  ({desk, door}, to be dropped at the relay); nothing is written where nobody was let in. */
+ *  ({desk, door}, to be dropped at the relay), and `knocks` the desks refused that were taken off with nobody knowing whose they were ({desk, person},
+ *  the person their request's certificate names, whom the seat left behind names too), and `waits` those refused that nobody can say whose they were, which stay
+ *  among the requests to join; nothing is written where nobody was let in. */
 async function watchAdmit(folder, keyFile, secret, o) { return againIfStale(() => watchAdmitOnce(folder, keyFile, secret, o)); }
 async function watchAdmitOnce(folder, keyFile, secret, o) {
   const opts = o || {};
@@ -7619,6 +7681,7 @@ async function watchAdmitOnce(folder, keyFile, secret, o) {
      since, which their desk makes only at their press of Join, and one never taken off is not held to the others' removals. */
   const ref = seatRefOf(opts);
   let known = null;
+  const knocks = new Map(), waits = new Set();
   if (ref) {
     const at = opts.now || Date.now();
     /* A seat the lead freed (Free seat) is not known by a certificate issued before the freeing, the roster's or the asking desk's. */
@@ -7655,6 +7718,10 @@ async function watchAdmitOnce(folder, keyFile, secret, o) {
       /* The certificate inside a request says it was made after its issue, by the service's clock, whenever this Studio first saw it. */
       const own = c.person === opts.self && (!off[desk] || c.issued > offTime(off[desk])); /* plant:own-back */
       const back = !own && !onNow.has(c.person) && held.some((gone) => !since(c.person, gone));
+      /* Whose it was, where the removal did not know: said by the seat it left behind alone, as a colleague may sit at it now. */
+      const unnamed = leftUnnamed(h.folder, desk, off[desk], c.person);
+      if (off[desk] && !off[desk].person && !off[desk].stays && c.person !== opts.self && !unnamed) knocks.set(desk, c.person); /* plant:knock-named */
+      if (back && unnamed) waits.add(desk);
       if (back) return false; /* plant:back-named */
       return stands(c) && persons.has(c.person); /* plant:a3-person */
     };
@@ -7672,6 +7739,8 @@ async function watchAdmitOnce(folder, keyFile, secret, o) {
       { key: keyFile, passphrase: secret })).team;
   }
   return { folder: named, team, admitted: r.admitted, skipped: r.skipped, doors: r.doors || [], dropDoors,
+           knocks: Array.from(knocks, ([desk, person]) => ({ desk, person })).filter((k) => r.admitted.indexOf(k.desk) < 0),
+           waits: Array.from(waits),
            written: written ? JSON.parse(JSON.stringify(written)) : null };
 }
 
@@ -8436,7 +8505,7 @@ export { listProjects, openProject, lostRead, newProject, catalogFolder, discard
          findPlaces, replacePlaces, putVariable, deleteVariable, mendVariableName, linkTag, variablePlaces, retireCards, moveCards, deleteCards, undoBulk, exportCards, answeredCommit as commitCards, answeredNotPromises as dismissMany, changesCount, changesSince, changedSince, rowFacts, undoChange,
          cardHistory, restoreText,
          upgradePlan, upgradeLand, landKept, saveFacts, saveVariables,
-         archiveTimeline, archiveStory, unsentRevision, publishSent, owedSent, diffEditions, exportEdition, exportCatalogFile, saveDrafts, restoreEdition, renameProject, changeFileName,
+         archiveTimeline, archiveStory, unsentRevision, publishSent, owedSent, othersHeard, othersOwed, othersSent, diffEditions, exportEdition, exportCatalogFile, saveDrafts, restoreEdition, renameProject, changeFileName,
          addLang, moveLang, removeLang, setCommentLang, langState, langUses,
          builtLangs, agreementText, MIN_ENGINE,
          auditEdition, exportAuditPack,

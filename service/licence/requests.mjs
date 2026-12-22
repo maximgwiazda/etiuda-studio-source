@@ -131,6 +131,14 @@ const DOMAINS = Object.freeze({
   teamEnd: "etiuda-licence-team-end",
   teamMine: "etiuda-licence-team-mine",
   teamTake: "etiuda-licence-team-take",
+  /* A catalog offered to a team led by somebody else: the offers read; one made by the catalog's author, or by an administrator from an offer already
+     made; the team leader's answer; one stopped, or every one of that catalog by an administrator. */
+  catalogOffers: "etiuda-licence-catalog-offers",
+  catalogOffer: "etiuda-licence-catalog-offer",
+  catalogOfferAlso: "etiuda-licence-catalog-offer-also",
+  catalogAnswer: "etiuda-licence-catalog-answer",
+  catalogStop: "etiuda-licence-catalog-stop",
+  catalogStopAll: "etiuda-licence-catalog-stop-all",
   /* An owner or co-administrator adding a co-administrator, by the pseudonym on the licence or by an address, and removing one, by the
      pseudonym or, while pending, by its handle; the owner transferring ownership to a co-administrator, and cancelling it; and the owner
      dismissing a lapse the Administration tab shows. */
@@ -319,6 +327,15 @@ const moveTeamBytes = ({ order, team, lead, t, licence }) => lines(DOMAINS.moveT
 const moveTakenBytes = ({ order, lead, t }) => lines(DOMAINS.moveTaken, [order, lead, t]);
 /** A Studio asking how move order `order` (32 hex) of its own person stands: the order, the key, t. Signed by that key. */
 const moveStateBytes = ({ order, lead, t }) => lines(DOMAINS.moveState, [order, lead, t]);
+/** The offers of catalogs the asker's key made or was made, and, naming the licence, an administrator's of all of it (catalog/offers): the lead, t. An
+ *  offer by its author (catalog/offer): the catalog's id and name, the team, the author's box; by an administrator, an offer already made and the team.
+ *  The team leader's answer (catalog/answer), "accept" or "decline". A stop (catalog/stop) of one offer, or with `all` of every one of its catalog. */
+const catalogOffersBytes = ({ lead, t, licence }) => lines(DOMAINS.catalogOffers, [lead, t].concat(licenceLine(licence)));
+const catalogOfferBytes = ({ catalog, name, team, box, lead, t }) => lines(DOMAINS.catalogOffer, [catalog, name, team, box, lead, t]);
+const catalogOfferAlsoBytes = ({ offer, team, lead, t, licence }) => lines(DOMAINS.catalogOfferAlso, [offer, team, lead, t].concat(licenceLine(licence)));
+const catalogAnswerBytes = ({ offer, say, lead, t }) => lines(DOMAINS.catalogAnswer, [offer, say, lead, t]);
+const catalogStopBytes = ({ offer, lead, t }) => lines(DOMAINS.catalogStop, [offer, lead, t]);
+const catalogStopAllBytes = ({ offer, lead, t, licence }) => lines(DOMAINS.catalogStopAll, [offer, lead, t].concat(licenceLine(licence)));
 /** A team leader ending their own team `team`: the team, the lead, t. Signed by the lead. */
 const teamEndBytes = ({ team, lead, t }) => lines(DOMAINS.teamEnd, [team, lead, t]);
 /** A team leader reading the teams recorded under them: the lead, t. Signed by the lead. */
@@ -500,6 +517,6 @@ const signinNonce = (lead, seed) => hashLine(HASH_LINES.nonce, String(lead) + "\
 
 export { DOMAINS, HASH_LINES, CROCKFORD, checkBytes,
   grantFetchBytes, signinBytes, seatDeskBytes, signinDeskBytes, signoutDeskBytes, personListBytes, personSearchBytes, personSearchAdminBytes, personAdmitBytes, personWithdrawBytes, personWithdrawAdminBytes, doorSetBytes, leadMakeBytes, leadStopBytes, licenceSetBytes, inviteDomainsBytes, licenceAdminBytes, signinManagedBytes, signinDeskManagedBytes, signinRenewManagedBytes, licenceAdminManagedBytes, signinDeskPooledBytes, signinDeskManagedPooledBytes, personEraseBytes, storeGrantBytes, storeEndBytes, storeStudioBytes, storeKeysBytes, teamKeyBytes, askBytes, askBackBytes, askRefuseBytes, inviteBytes, inviteWithdrawBytes, inviteWithdrawHandleBytes, personAdmitAskBytes, personAdmitPersonBytes, leadKeyId, seatCertBytes, seatDoorsBytes, seatFreeBytes, seatStayBytes, signinRenewBytes, keysListBytes, keysEndBytes, seatListBytes, adminOrgBytes, adminAddressBytes, adminKeepBytes, signinNonce, tokenHash, orgHash,
-  teamMoveBytes, teamMoveAdminBytes, teamLeaderBytes, teamLeaderAdminBytes, teamLeaderMakeBytes, teamDismissBytes, teamDismissAdminBytes, teamPeopleBytes, teamPeopleAdminBytes, peopleDoneBytes, moveTeamBytes, moveTakenBytes, moveStateBytes, teamListBytes, teamEndBytes, teamMineBytes, teamTakeBytes,
+  teamMoveBytes, teamMoveAdminBytes, teamLeaderBytes, teamLeaderAdminBytes, teamLeaderMakeBytes, teamDismissBytes, teamDismissAdminBytes, teamPeopleBytes, teamPeopleAdminBytes, peopleDoneBytes, moveTeamBytes, moveTakenBytes, moveStateBytes, teamListBytes, catalogOffersBytes, catalogOfferBytes, catalogOfferAlsoBytes, catalogAnswerBytes, catalogStopBytes, catalogStopAllBytes, teamEndBytes, teamMineBytes, teamTakeBytes,
   coadminAddBytes, coadminAddAddressBytes, coadminRemoveBytes, coadminRemoveHandleBytes, ownerTransferBytes, ownerTransferCancelBytes, lapseDismissBytes, seatListFindBytes, personRemoveBytes, ownerTakeBytes, orgTeamsBytes, orgPeopleBytes, seatFreeManyBytes, personRemoveManyBytes,
   licenceLine, sha256Hex, hashLine, toHex };

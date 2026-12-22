@@ -640,34 +640,45 @@ function markRelay(file, team, patch) {
   return true;
 }
 
-/** Of a removal's record, what it holds only where it was known: {service, person}, either left out. */
+/** Of a removal's record, what it holds only where it was known: {service} and one of {person, stays}, each left out. */
 function offMore(r) {
-  return Object.assign({}, r && Number.isFinite(r.service) ? { service: r.service } : {}, r && /^[0-9a-f]{64}$/.test(String(r.person)) ? { person: String(r.person) } : {});
+  return Object.assign({}, r && Number.isFinite(r.service) ? { service: r.service } : {}, offWho(r));
 }
+function offWho(r) { return r && /^[0-9a-f]{64}$/.test(String(r.person)) ? { person: String(r.person) } : r && r.stays === true ? { stays: true } : {}; }
+/** Whether removal `a` was made after `b`, two readings of one clock: the service's where both keep it, a computer's own where neither does, and where
+ *  one does, the service's as offTime reads the other's. */
+function offLater(a, b) { return Number.isFinite(a.service) || Number.isFinite(b.service) ? offTime(a) > offTime(b) : a.at > b.at; }
 
 /** Records desk `desk` ({id, key}) taken off `team` at `at` (ms) by the move to key number `epoch`, with `files`
  *  ({path: sha256 hex}), what its folder held then. A desk recorded already is replaced when the new removal's epoch
- *  is later (or, at an equal epoch, its `at` later); kept otherwise. `more` is added to the same removal recorded without
+ *  is later (or, at an equal epoch, it was made later, offLater); kept otherwise. `more` is added to the same removal recorded without
  *  it: `service`, that time by the licence service's clock where it is known (offTime), and `person`, the pseudonym on the
- *  licence of the person the removal took off the team, given only where no computer of theirs stays on it. */
+ *  licence of the person the removal took off the team, given only where no computer of theirs stays on it, or `stays` where one does; neither
+ *  where Studio did not know them. Two removals at one epoch are the same one made on two computers, so what either knew of the person,
+ *  and of the folder, is kept. */
 function markRemoved(file, team, desk, at, epoch, files, more) {
   const d = desk || {};
   if (!/^k-[0-9a-f]{16}$/.test(String(d.id)) || !/^[0-9a-f]{64}$/.test(String(d.key))) throw new Error("a removed desk is named by its id and key");
   const doc = readTeams(file, true), e = entry(doc, String(team));
   const was = e.removed && typeof e.removed === "object" && !Array.isArray(e.removed) ? e.removed : {}, also = offMore(more);
+  let kept = {};
+  Object.keys(files || {}).forEach(k => { if (/^[0-9a-f]{64}$/.test(String(files[k]))) kept[k] = String(files[k]); });
   if (Object.prototype.hasOwnProperty.call(was, d.id)) {
     const prev = was[d.id] || {};
-    const replace = Number(epoch) > Number(prev.epoch) || (Number(epoch) === Number(prev.epoch) && Number(at) > Number(prev.at)); /* plant:rs923-c5 */
+    const one = Number(epoch) === Number(prev.epoch), same = one && Number(at) === Number(prev.at);
+    const replace = Number(epoch) > Number(prev.epoch) || (one && !same && offLater(Object.assign({ at: Number(at) }, also), Object.assign({ at: Number(prev.at) }, offMore(prev)))); /* plant:rs923-c5 */
     if (!replace) {
-      const same = Number(epoch) === Number(prev.epoch) && Number(at) === Number(prev.at), next = Object.assign({}, prev, also, offMore(prev));
-      if (!same || JSON.stringify(next) === JSON.stringify(prev)) return false;
+      const next = Object.assign({}, prev, same && !Number.isFinite(prev.service) && Number.isFinite(also.service) ? { service: also.service } : {});
+      if (one && !Object.keys(offWho(prev)).length) Object.assign(next, offWho(also)); /* plant:off-one-person */
+      if (one && !Object.keys(prev.files || {}).length) next.files = kept;
+      if (JSON.stringify(next) === JSON.stringify(prev)) return false;
       was[d.id] = next;
       putTeams(file, doc);
       return true;
     }
+    if (one && !Object.keys(offWho(also)).length) Object.assign(also, offWho(prev));
+    if (one && !Object.keys(kept).length) kept = prev.files || {};
   }
-  const kept = {};
-  Object.keys(files || {}).forEach(k => { if (/^[0-9a-f]{64}$/.test(String(files[k]))) kept[k] = String(files[k]); });
   was[d.id] = Object.assign({ key: String(d.key), at: Number(at), epoch: Number(epoch), files: kept }, also);
   e.removed = was;
   putTeams(file, doc);
@@ -680,6 +691,7 @@ function markRemoved(file, team, desk, at, epoch, files, more) {
    Several are kept by one write, all or none. `epoch` and `asked` are the team's key number and the desk's own request to join as the
    press found them, by which a desk that left and joined again since is told from the one the press named. `person` is the pseudonym the
    press found for the desk, kept because the seat book forgets a desk once it is off the file, and the licence service is still owed the word.
+   `pub` is the desk's key, which its removal record names (removalsLetGo).
    `service` is the last press's time by the licence service's clock, worked out then, since this computer's clock may be corrected before the
    removal lands; left out where that press knew none. */
 function addRemovals(file, team, list, at, service) {
@@ -696,6 +708,7 @@ function addRemovals(file, team, list, at, service) {
     /* pressed again, the removal means the desk as it stands now */
     if (Number.isFinite(service)) was[id].service = service; else delete was[id].service;
     if (/^[0-9a-f]{64}$/.test(String(d.person || ""))) was[id].person = String(d.person);
+    if (/^[0-9a-f]{64}$/.test(String(d.pub || ""))) was[id].pub = String(d.pub);
     if (Number.isSafeInteger(d.epoch) && d.epoch > 0) { was[id].epoch = d.epoch; was[id].asked = String(d.asked || "").slice(0, 200); }
   }
   if (JSON.stringify(was) === before) return false;
@@ -703,15 +716,15 @@ function addRemovals(file, team, list, at, service) {
   putTeams(file, doc);
   return true;
 }
-/** The removals waiting for `team`: [{desk, name, at, pressed, service, person, key, epoch, asked}], oldest first; `pressed` is the last press's time,
- *  `at` the first's, `service` the last press's by the licence service's clock, null where it knew none; `key` is the desk's key print and `person` its pseudonym where kept, else ""; `epoch` is 0 where none was kept. */
+/** The removals waiting for `team`: [{desk, name, at, pressed, service, person, key, pub, epoch, asked}], oldest first; `pressed` is the last press's time,
+ *  `at` the first's, `service` the last press's by the licence service's clock, null where it knew none; `key` is the desk's key print, `pub` its key and `person` its pseudonym where kept, else ""; `epoch` is 0 where none was kept. */
 function removalsOf(file, team) {
   const doc = readTeams(file, false), e = Object.prototype.hasOwnProperty.call(doc.teams, String(team)) ? doc.teams[String(team)] : null;
   const was = e && e.removals && typeof e.removals === "object" && !Array.isArray(e.removals) ? e.removals : {};
   return Object.keys(was).filter((d) => DESK_ID.test(d) && was[d] && typeof was[d] === "object")
     .map((d) => ({ desk: d, name: typeof was[d].name === "string" ? was[d].name : "", at: Number(was[d].at) || 0,
       pressed: Number(was[d].pressed) || Number(was[d].at) || 0, service: Number.isFinite(was[d].service) ? was[d].service : null, person: typeof was[d].person === "string" ? was[d].person : "",
-      key: typeof was[d].key === "string" ? was[d].key : "", epoch: Number(was[d].epoch) || 0, asked: typeof was[d].asked === "string" ? was[d].asked : "" }))
+      key: typeof was[d].key === "string" ? was[d].key : "", pub: typeof was[d].pub === "string" ? was[d].pub : "", epoch: Number(was[d].epoch) || 0, asked: typeof was[d].asked === "string" ? was[d].asked : "" }))
     .sort((a, b) => a.at - b.at);
 }
 /** The removal of `desk`, one id or a list, is done: the team file the relay holds no longer names it. */
@@ -771,7 +784,7 @@ function setAsideTeamKey(file, team, epoch) {
   return true;
 }
 
-/** The desks taken off `team`, by id: {key, at, epoch, files}, with `service` and `person` where they are known (markRemoved). */
+/** The desks taken off `team`, by id: {key, at, epoch, files}, with `service` and `person` or `stays` where they are known (markRemoved). */
 function removedOf(file, team, opts) {
   const strict = !!(opts && opts.strict);
   const doc = readTeams(file, strict), e = Object.prototype.hasOwnProperty.call(doc.teams, String(team)) ? doc.teams[String(team)] : null;

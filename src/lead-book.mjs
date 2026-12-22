@@ -22,9 +22,9 @@
 import crypto from "node:crypto";
 import { wrapKey, KDF, CIPHER } from "./sign.mjs";
 import { withRecovery, openRecovery, recoveryOf, writeTeam } from "./team.mjs";
-import { markRemoved, removedOf, offMore, keepTeamKey, teamKeysOf } from "./team-store.mjs";
+import { markRemoved, removedOf, offMore, offTime, keepTeamKey, teamKeysOf } from "./team-store.mjs";
 
-const MAX_REMOVED = 64;
+const MAX_REMOVED_FILES = 64;
 const MAX_HANDLED = 256;
 const TEAM_ID = /^t-[0-9a-f]{16}$/;
 const DESK_ID = /^k-[0-9a-f]{16}$/;
@@ -41,7 +41,8 @@ function copyFiles(files) {
   return out;
 }
 
-/* Drop order, from the front: a removal drops the oldest `at` first, the same time by id.
+/* No removal is dropped, as nobody else could say who was taken off; past MAX_REMOVED_FILES the oldest (offTime, the same time by id) go without the list of
+   what their folders held, which is the most of a record.
    Handled ids and unopened copies share one budget: handled ids from the front, and unopened copies only once those are gone. */
 /** The book cut to its bounds at `now` (the clock now, where it is left out). */
 function shapeBook(raw, now) {
@@ -51,10 +52,10 @@ function shapeBook(raw, now) {
   Object.keys(removedIn).forEach((id) => {
     const r = removedIn[id];
     if (!DESK_ID.test(id) || !r || !HEX64.test(String(r.key || "")) || !Number.isFinite(Number(r.at))) return;
-    gone.push({ id, at: Number(r.at), rec: Object.assign({ key: String(r.key), at: Number(r.at), epoch: Number(r.epoch) || 0, files: copyFiles(r.files) }, offMore(r)) });
+    gone.push({ id, rec: Object.assign({ key: String(r.key), at: Number(r.at), epoch: Number(r.epoch) || 0, files: copyFiles(r.files) }, offMore(r)) });
   });
-  gone.sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-  while (gone.length > MAX_REMOVED) gone.shift();
+  gone.sort((a, b) => offTime(a.rec) - offTime(b.rec) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  gone.slice(0, Math.max(0, gone.length - MAX_REMOVED_FILES)).forEach((r) => { r.rec.files = {}; }); /* plant:lb-files-alone */
   const removed = {};
   gone.forEach((r) => { removed[r.id] = r.rec; });
   const handled = (Array.isArray(src.handled) ? src.handled : []).filter((id) => typeof id === "string" && id.length > 0 && id.length <= 200);
@@ -197,4 +198,4 @@ async function publishLeadBook(o) {
   return writeTeam(opts.folder, team, { key: opts.keyFile, passphrase: signing });
 }
 
-export { MAX_REMOVED, MAX_HANDLED, shapeBook, sealLeadBook, openLeadBook, absorbLeadBook, publishLeadBook };
+export { MAX_REMOVED_FILES, MAX_HANDLED, shapeBook, sealLeadBook, openLeadBook, absorbLeadBook, publishLeadBook };

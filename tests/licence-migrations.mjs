@@ -50,6 +50,10 @@
  *   m30  0068 keeps no time for an admission or a kept one from before, takes none away, and its undo leaves the rest as it stood
  *   m31  0069 says nothing of an email for an invitation from before and opens no domain; a day's counts are one a bucket, and its undo
  *        leaves the rest as it stood
+ *   m33  0070 ends an offer whose author's key is freed, who leads no more, or whose team changes leader, tells the relay of an accepted one
+ *        alone, and is undone
+ *   m32  0071 dates the act that put each admission there, kept ones too, as it was placed, says none came from another leader, and its undo
+ *        leaves the rest as it stood
  */
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -74,8 +78,8 @@ const DAY = 24 * 3600000;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 /* The last terms: m23, the record of a team, and its plant; m24, each computer's own key; m25 and m26, the keys kept with each account and team; m27, each
    team's sealed name; m28, an administrator's orders on a team's members; m29, a move by a leader's invitation; m30, when a
-   person was put on a team; m31, the invitation's email. */
-const EXPECTED = 12 + 19 + 6 + 6 + 2 + 2 + 2 + 2 + 2 + 2 + 2 + 2 + 2 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1;
+   person was put on a team; m31, the invitation's email; m32, a removal heard of late; m33, a catalog offered to another leader's team. */
+const EXPECTED = 12 + 19 + 6 + 6 + 2 + 2 + 2 + 2 + 2 + 2 + 2 + 2 + 2 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1;
 /* The last migration applied on the test service (0010 to 0020 were, 2026-11-17): what m12 calls yesterday's database. */
 const APPLIED = "0020";
 /* The one-seat fold, which changes rows by design: m15 holds what it changes, and the legs before it run up to it. */
@@ -305,6 +309,8 @@ async function runLegs(migDir, checkFn, mods) {
   await invitedMoveLegs(migDir, checkFn, migs);
   await placedLegs(migDir, checkFn, migs);
   await mailLegs(migDir, checkFn, migs);
+  await offerLegs(migDir, checkFn, migs);
+  await removalLegs(migDir, checkFn, migs);
 
   /* ---- Main 0009 -> 0020 database ---- */
   const db = standInD1("");
@@ -1089,6 +1095,52 @@ async function mailLegs(migDir, checkFn, migs) {
   }
   checkFn(has && JSON.stringify(got) === JSON.stringify({ invite: '{"mail":null,"mail_at":0,"at":5}', domains: null, said: "refused", once: "taken", twice: "refused", undone: true }),
     "m31 0069 says nothing of an email for an invitation from before and opens no domain; a day's counts are one a bucket, and its undo leaves the rest as it stood: " + JSON.stringify({ has, got }));
+}
+
+/* m33: A CATALOG OFFERED TO ANOTHER LEADER'S TEAM (0070_catalog_offers.sql) over a database just before it: its triggers end an offer whose author's key
+   is freed or whose team changes leader, an accepted one alone is told to the relay, and its undo leaves the rest as it stood. */
+async function offerLegs(migDir, checkFn, migs) {
+  const db = standInD1(""), file = "0070_catalog_offers.sql", has = migs.includes(file);
+  for (const f of migs.filter(x => x < "0070")) db.raw.exec(fs.readFileSync(path.join(migDir, f), "utf8"));
+  const shape = () => JSON.stringify(db.raw.prepare("SELECT name, sql FROM sqlite_master ORDER BY name").all()), was = shape();
+  db.raw.exec("INSERT INTO licences (key_hash, email_hash, org, seats, updates_until, paid_until) VALUES ('k', 'e', 'Acme Tools', 2, '2027-11-02', 9)");
+  for (const t of ["t1", "t2", "t3", "t4"]) db.raw.exec("INSERT INTO teams (team, rt, url, person, licence, at) VALUES ('" + t + "', 'r" + t + "', 'u', 'p2', 1, 1)");
+  let got = null;
+  if (has) {
+    db.raw.exec(fs.readFileSync(path.join(migDir, file), "utf8"));
+    const put = (id, author, team, on) => db.raw.exec("INSERT INTO catalog_offers (id, licence, catalog, sealed, sealed_by, author, author_person, box, team, via, at, accepted_at) VALUES ('" + [id, 1, "lamps", "x", 1, author, "p-" + author, "b", team, "author", 1, on].join("', '") + "')");
+    put("o1", "a1", "t1", 2); put("o2", "a1", "t2", 0); put("o3", "a2", "t3", 2); put("o5", "a5", "t4", 2);
+    let twice = "taken";
+    try { put("o4", "a2", "t1", 0); } catch { twice = "refused"; }
+    db.raw.exec("INSERT INTO freed_desks (licence, desk_key, at, until) VALUES (1, 'a1', 5, 9)");
+    db.raw.exec("UPDATE teams SET person = 'p3' WHERE team = 't3'");
+    db.raw.exec("INSERT INTO lead_names (licence, person, named_by, at) VALUES (1, 'p-a5', 'p2', 1)"); db.raw.exec("DELETE FROM lead_names WHERE person = 'p-a5'");
+    got = { twice, by: db.raw.prepare("SELECT id, ended_by AS b FROM catalog_offers ORDER BY id").all().map(r => r.id + " " + r.b).join(), told: db.raw.prepare("SELECT id FROM author_ends ORDER BY id").all().map(r => r.id).join() };
+    db.raw.exec(fs.readFileSync(path.join(SERVICE, "undo", file), "utf8"));
+    got.undone = shape() === was;
+  }
+  checkFn(has && JSON.stringify(got) === JSON.stringify({ twice: "refused", by: "o1 key,o2 key,o3 team,o5 role", told: "o1,o3,o5", undone: true }),
+    "m33 0070 holds one standing offer a team and catalog, ends one whose author's key is freed or who leads no more, or whose team changes leader, tells the relay of an accepted one alone, and its undo leaves the rest as it stood: " + JSON.stringify({ has, got }));
+}
+/* m32: A REMOVAL HEARD OF LATE (0071_removals.sql) over a database just before it, an admission and one an order kept in it. */
+async function removalLegs(migDir, checkFn, migs) {
+  const db = standInD1(""), file = "0071_removals.sql", has = migs.includes(file), tables = ["admitted_by", "move_kept"];
+  for (const f of migs.filter(x => x < "0071")) db.raw.exec(fs.readFileSync(path.join(migDir, f), "utf8"));
+  const shape = () => JSON.stringify(db.raw.prepare("SELECT name, sql FROM sqlite_master ORDER BY name").all()), was = shape();
+  const rows = () => JSON.stringify(tables.map(t => db.raw.prepare("SELECT person, lead, team, placed_at FROM " + t).all()));
+  db.raw.exec("INSERT INTO licences (key_hash, email_hash, org, seats, updates_until, paid_until) VALUES ('k', 'e', 'Acme Tools', 2, '2027-11-02', 9)");
+  db.raw.exec("INSERT INTO admitted_by (licence, person, lead, team, placed_at) VALUES (1, 'p1', 'p2', 't1', 5)");
+  db.raw.exec("INSERT INTO move_kept (id, kind, person, lead, team, placed_at) VALUES ('m1', 'admit', 'p1', 'p2', 't1', 7)");
+  const held = rows();
+  let got = null;
+  if (has) {
+    db.raw.exec(fs.readFileSync(path.join(migDir, file), "utf8"));
+    got = { put: tables.map(t => JSON.stringify(db.raw.prepare("SELECT put_at, came_from FROM " + t).get())).join(), kept: rows() === held };
+    db.raw.exec(fs.readFileSync(path.join(SERVICE, "undo", file), "utf8"));
+    got.undone = shape() === was && rows() === held;
+  }
+  checkFn(has && JSON.stringify(got) === JSON.stringify({ put: '{"put_at":5,"came_from":null},{"put_at":7,"came_from":null}', kept: true, undone: true }),
+    "m32 0071 dates the act that put each admission there, kept ones too, as it was placed, says none came from another leader, and its undo leaves the rest as it stood: " + JSON.stringify({ has, got }));
 }
 
 const PLANTS = [

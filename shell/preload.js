@@ -206,6 +206,16 @@ contextBridge.exposeInMainWorld("STUDIO", {
   onRelayLapse: (fn) => ipcRenderer.on("studio:relay-lapse-due", (_e, v) => fn(v)),
   /* A revision that was still to be sent has been: {dir, edition}. */
   onPublishSent: (fn) => ipcRenderer.on("studio:publish-sent", (_e, v) => fn(v)),
+  /* The catalogs on teams led by somebody else: what stands, an offer made (by its author, or by an administrator from one made), a team leader's
+     answer, and each side's stop; the shell says when what stands has changed. */
+  offers: (now) => ipcRenderer.invoke("studio:offers", now),
+  offerMake: (dir, team) => ipcRenderer.invoke("studio:offer-make", dir, team),
+  offerAlso: (offer, team) => ipcRenderer.invoke("studio:offer-also", offer, team),
+  offerAnswer: (offer, say) => ipcRenderer.invoke("studio:offer-answer", offer, say),
+  offerStop: (offer) => ipcRenderer.invoke("studio:offer-stop", offer),
+  offerStopAll: (offer) => ipcRenderer.invoke("studio:offer-stop-all", offer),
+  authorStop: (team, catalog, how) => ipcRenderer.invoke("studio:author-stop", team, catalog, how),
+  onOffersHeard: (fn) => ipcRenderer.on("studio:offers-heard", () => fn()),
   onRelaySyncNote: (fn) => ipcRenderer.on("studio:relay-sync-note", (_e, v) => fn(v)),
   proposalOpen: (dir, file, lang) => ipcRenderer.invoke("studio:proposal-open", dir, file, lang),
   proposalDecide: (dir, file, decisions, from, note, seen) => ipcRenderer.invoke("studio:proposal-decide", dir, file, decisions, from, note, seen),

@@ -152,7 +152,7 @@
    * fade: tests/fade-off.mjs holds every one-line overflow:hidden rule in index.html to this list. */
   const CUT_SEL = ".reg .cfx[data-give] .cf-n,.tab .nm,.tab-list .nm,.rail a .rl,.sbar .sb-dir,.cn-row .tt,.cn-hit .tt,.pm-node .n,.pm-team .tt,.pm-trail .cr,.st-bars .tt,.sm-twin .nd,.st-names .tt,"
     + ".band .quiet,.tri-row .grow,.rv-file .nm,.tray-chip .nm,.tray-li .nm,"
-    + ".pwc-labels>span,.pw-path,.pwd-team,.pwd-lead,.pwd-via,.stk-dt," /* plant:stk-cut */
+    + ".pwc-labels>span,.pw-path,.pwd-team,.pwd-lead,.stk-dt," /* plant:stk-cut */
     + "#main .projects .desk .wt-f,#main .projects .wt-in,#main .projects .pn,#main .projects .lib-pane .lib-sub,.sx-val,#main .projects .lib-pane th,#main .projects .lib-pane td,.edw-name,.edp-says,"
     + ".ov .cvh b,.ov .tr .tn,.ov .dk .dn,.ov .cp>span,"
     + ".pd-box,"
@@ -1481,7 +1481,7 @@
      roster is on screen takes S.desks' requests where those are fresher. A roster read for a folder no team here carries adds its own. */
   const teamDirOf = (t) => (t && t.project && t.project.dir) || ((t && t.projects || []).find((x) => x && x.dir) || {}).dir || "";
   function teamsWaiting() {
-    let total = 0, shown = false;
+    let total = ctAsked("").length, shown = false;
     for (const t of S.teams || []) {
       if (!t) continue;
       let n = (t.teammates || []).filter((m) => m && m.admitted === false).length;
@@ -2166,7 +2166,8 @@
       lead: dotOf(t.id), nameHtml: hitHtml(name, g.named ? S.q.trim().toLowerCase() : ""),
       after: (k ? ptDot(regSinceSaid(w, k)) : "") + (k === "n" ? ptMark("new", T("new")) : ""),
       count, countTip: said,
-      facts: [waits ? ptChipFact("wait", T("Changes to publish: {N}", { N: waits }), { dot: true, short: T("To publish: {N}", { N: PT_N }), n: waits }) : "",
+      /* where no words fit beside the count, the waiting chip is its dot and number, as the heading's chips are */
+      facts: [waits ? ptChipFact("wait", T("Changes to publish: {N}", { N: waits }), { dot: true, short: [T("To publish: {N}", { N: PT_N }), PT_N], n: waits }) : "",
         lacks ? ptChipFact("miss", T("{N} without a text", { N: lacks }), { short: lackLangs.length === 1
           ? [noLangShort(lackLangs[0], PT_N), T("No {CODE} {N}", { CODE: langCode(lackLangs[0]), N: PT_N })] : T("No text {N}", { N: PT_N }), n: lacks })
           : lacking.length ? ptChipFact("miss", regNoNameSaid(lacking)) : ""],
@@ -5468,6 +5469,7 @@
     w.clashed = ceClash(w).length > 0;
     if (noted && !w.clashed) edDraw(key, true); else { edSaidInPlace(); ckPaint(); }
     edPlace();
+    edChangedAsk();   /* no paint follows a Save, and the head has to say what now waits to be published */
   }
   /** New mode: the category the cover opened on (the picked card's, else the first), everything else empty. */
   function ceNewState() {
@@ -6151,23 +6153,14 @@
      and above the fields, because under the table a long card left them off the screen. The
      row is absent until a card is picked. */
   function cardActs(c) {
-    /* IN THE WINDOW'S FOOT, Delete for unpublished, Retire or Restore for published, Duplicate on both. */
+    /* IN THE WINDOW'S FOOT, Duplicate first on every reply, so no removal ever stands where it stood; then Restore or Retire, and
+       Delete for unpublished. */
+    const published = !!c && isCardPublished(c);
     const some = c
-      ? (isCardPublished(c)
-        ? '<button class="btn sm" data-act="card-dup">' + I("duplicate")
-          + esc(T("Duplicate")) + "</button>"
-          + (c.retired
-            ? '<button class="btn sm" data-act="card-restore">' + I("restore") + esc(T("Restore"))
-              + "</button>"
-            : '<button class="btn sm" data-act="card-retire">' + esc(T("Retire")) + "</button>")
-        : '<button class="btn sm" data-act="card-del">' + I("delete")
-          + esc(T("Delete reply")) + "</button>"
-          + '<button class="btn sm" data-act="card-dup">' + I("duplicate")
-          + esc(T("Duplicate")) + "</button>"
-          + (c.retired
-            ? '<button class="btn sm" data-act="card-restore">' + I("restore") + esc(T("Restore"))
-              + "</button>"
-            : ""))
+      ? '<button class="btn sm" data-act="card-dup">' + I("duplicate") + esc(T("Duplicate")) + "</button>"
+        + (c.retired ? '<button class="btn sm" data-act="card-restore">' + I("restore") + esc(T("Restore")) + "</button>"
+          : published ? '<button class="btn sm" data-act="card-retire">' + esc(T("Retire")) + "</button>" : "")
+        + (published ? "" : '<button class="btn sm" data-act="card-del">' + I("delete") + esc(T("Delete reply")) + "</button>")
       : "";
     /* `acts` IS THE CLASS THE CARDS SCREEN'S WINDOW LEG LOOKS FOR. `ed-acts` is what drops the
        corner's padding: that padding belonged to this row when it shared the table's foot with
@@ -8900,6 +8893,7 @@
     /* the same window drawn again stands where the person scrolled it, each section of it */
     const scrolls = same ? edScrolls(el) : {};
     el.innerHTML = html;
+    edSayChanged(el, rec);
     edWire(key, el, w);
     edScrollBack(el, scrolls); /* plant:ed-keep-scroll */
     el.setAttribute("data-kind", kind);
@@ -9111,6 +9105,16 @@
   /* a window grows as it is typed in, which places nothing again */
   const edWatch = typeof ResizeObserver === "function" ? new ResizeObserver(() => undoLift()) : null;
 
+  /** The head's mark of an entry the published revision does not hold as it stands: the list's words and colour, apart from the amber of
+   *  what is unsaved. Said at every drawing of a window and at every placing, since a drawing writes the head anew. */
+  function edSayChanged(el, rec) {
+    const changed = !!(rec && rec.id && rec.id !== "new" && edChanged.dir === (S.open && S.open.dir) && edChanged.ids.has(rec.id)); /* plant:edh-changed */
+    el.classList.toggle("ed-changed", changed);
+    const word = changed && el.querySelector ? el.querySelector(".edw-ch") : null;
+    if (word) word.textContent = regSinceSaid({ first: edChanged.first }, edChanged.ids.get(rec.id)); /* plant:edh-changed-word */
+    return changed;
+  }
+
   /** Where every window stands, by the stack's layout() over the host's measured room. Moves nothing but styles and classes. */
   function edPlace() {
     const host = $("#eds"), e = edsHere();
@@ -9186,11 +9190,7 @@
       el.classList.toggle("ed-back", !!it.back);
       el.classList.toggle("ed-pick", !!it.pick);
       el.classList.toggle("ed-dirty", !!rec.dirty);
-      const changed = !!(rec.id && rec.id !== "new" && edChanged.dir === (S.open && S.open.dir) && edChanged.ids.has(rec.id)); /* plant:edh-changed */
-      el.classList.toggle("ed-changed", changed);
-      /* the head says it in the list's words and colour, apart from the amber of what is unsaved */
-      const word = changed && el.querySelector ? el.querySelector(".edw-ch") : null;
-      if (word) word.textContent = regSinceSaid({ first: edChanged.first }, edChanged.ids.get(rec.id)); /* plant:edh-changed-word */
+      const changed = edSayChanged(el, rec);
       it.changed = changed;
       el.setAttribute("aria-modal", front && edsModal() ? "true" : "false");
       /* In the showcase a window is one thing to press, its controls asleep (the desk's own rule); a window behind in a stack
@@ -13775,29 +13775,12 @@
   }
   const PR_FACES = 60;
   const prInitials = (name) => String(name || "").trim().split(/\s+/).filter(Boolean).slice(0, 2).map((w) => Array.from(w)[0]).join("").toUpperCase() || "?";
-  /** The pane's head, before the press and after it: the team, who leads it, and the project's folder path where the team is not on Etiuda's
-   *  servers (data-path, for a reader and a test; cut in the middle by prFitVia, whole on the pointer's rest). */
-  function prTeamHtml(p) {
+  /** The pane's head, before the press and after it: the team and who leads it. */
+  function prTeamHtml() {
     const t = prTeam() || {}, row = (S.teams || []).find((x) => x && t.id && x.id === t.id) || null;
     const name = row ? teamName(row) : teamOwnName(Object.assign({ led: true }, t)) || T("Team");
-    const lead = fullNameOf(S.lic && S.lic.accountName), folder = p && p.folder && !onRelay(p.folder) ? String(p.folder) : "";
-    const via = folder ? T("through the folder {PATH}").split("{PATH}") : null;
-    return '<p class="pwd-team">' + esc(name) + "</p>" + (lead ? '<p class="pwd-lead">' + esc(T("led by {PERSON}", { PERSON: lead })) + "</p>" : "")
-      + (via ? '<p class="pwd-via" data-path="' + esc(folder) + '" data-leaf="' + esc(prLeaf(folder)) + '" title="' + esc(folder) + '">' + esc(via[0])
-        + '<span class="pth">' + esc(folder) + "</span>" + esc(via.slice(1).join(folder)) + "</p>" : "");
-  }
-  /** A folder's path too long for its line keeps the drive and the last folder, and as many folders before the last as fit, cut in the middle. */
-  function prFitVia() {
-    const line = $("#dlg .pwd-via"), pth = line && line.querySelector(".pth");
-    if (!line || !pth || !line.clientWidth) return;
-    const full = line.getAttribute("data-path") || "", sep = full.indexOf("/") >= 0 && full.indexOf("\\") < 0 ? "/" : "\\";
-    const parts = full.split(/[\\/]+/).filter((x, i) => x || i === 0);
-    pth.textContent = full;
-    if (line.scrollWidth <= line.clientWidth || parts.length < 3) return;
-    for (let keep = parts.length - 2; keep >= 1; keep--) {
-      pth.textContent = parts[0] + sep + "\u2026" + sep + parts.slice(parts.length - keep).join(sep);
-      if (line.scrollWidth <= line.clientWidth) return;
-    }
+    const lead = fullNameOf(S.lic && S.lic.accountName);
+    return '<p class="pwd-team">' + esc(name) + "</p>" + (lead ? '<p class="pwd-lead">' + esc(T("led by {PERSON}", { PERSON: lead })) + "</p>" : "");
   }
   function prDestHtml(p) {
     if (prSeveral()) return ctGoesHtml(fullNameOf(S.lic && S.lic.accountName), "");
@@ -13806,7 +13789,7 @@
     const shown = people.slice(0, PR_FACES);
     const faces = shown.map((x) => '<i class="pf" title="' + esc(x.name) + '">' + esc(prInitials(x.name)) + "</i>").join("")
       + (n > shown.length || n > 0 ? '<i class="pf more"' + (n > shown.length ? "" : " hidden") + ">+" + (n - shown.length) + "</i>" : "");
-    return prTeamHtml(p)
+    return prTeamHtml()
       + '<p class="pwd-big"><b>' + n + "</b><span>" + esc(said) + "</span></p>"
       + (n ? '<div class="pwd-faces" id="pwcFaces" aria-hidden="true" data-n="' + n + '">' + faces + "</div>" : "");
   }
@@ -14209,7 +14192,7 @@
       + '<div class="pwc-top"><div class="pwc-title"><h2>' + esc(p.owed ? ctOwedTitle(p) || prTitle("offline", p.rev) : T("Publish {name}", { name: p.name })) + '</h2><p class="pwc-line">'
       + esc(nothing ? T("Since rev {REV}: nothing yet", { REV: revText(p.rev, p.was) })
         : prSeveral()
-        ? (prLater(p) ? T("Every computer on the {N} teams loads this revision by itself, between conversations.", { N: p.teams.length })
+        ? (prLater(p) ? T("Every computer on the {N} teams loads this revision by itself, between conversations.", { N: ctAll(p).length })
           : T("Computers that already use this catalog load this revision by themselves, between conversations. The others ask first."))
         : onRelay(p.folder)
         ? (prLater(p) ? T("Every computer on the team loads this revision by itself, between conversations. One that is not using this catalog yet asks first.")
@@ -14306,7 +14289,6 @@
     if (S.cover !== "publish" || !S.plan || prBusy) return;
     prFitStrip();
     prFitFaces();
-    prFitVia();
     prLeadDots();
     cutSoon();
   }
@@ -14390,7 +14372,7 @@
   /** Where a publish to a team on Etiuda's servers stands: "held" only where the shell has said they hold the revision, in the answer or after a later sync (pressSent). */
   const prStateOf = (r) => {
     const w = ctWent(r);
-    if (w.all > 1) return w.sent === w.all ? "held" : w.way ? "way" : "offline"; /* plant:ct-state-each */
+    if (w.all > 1 || w.rows.some((t) => t.other)) return w.sent === w.all ? "held" : w.way ? "way" : "offline"; /* plant:ct-state-each */
     return r && r.held ? "held" : r && r.syncFailed ? "offline" : "way";
   };
   /** The title over a publish, in the window and in the bubble after it, by that state. */
@@ -14426,7 +14408,7 @@
   function pdHtml(live) {
     const lead = fullNameOf(S.lic && S.lic.accountName);
     if (prSeveral()) return live.state === "sending" ? ctGoesHtml(lead, live.dots ? T("Sending to Etiuda's servers…") : "") : ctWentHtml(live, lead);
-    const head = prTeamHtml(S.plan || {}), list = pdComputers(live.rev), m = list.length, have = list.filter((x) => x.has).length;
+    const head = prTeamHtml(), list = pdComputers(live.rev), m = list.length, have = list.filter((x) => x.has).length;
     const counted = live.state === "held" || (live.state === "written" && list.some((x) => x.heard)); /* plant:pd-folder-quiet */
     if (!counted || !m) {
       const w = !counted ? pdWords(live) : T("Ready on Etiuda's servers. Etiuda Desk offers it on each computer that joins the team.");
@@ -14458,7 +14440,7 @@
   function pdStart() {
     const p = S.plan, cols = $("#prCols"), pane = $("#pwcDest");
     if (!p || !cols || !pane) return null;
-    const live = { frame: pane, dots: prSeveral() ? p.teams.some((t) => t.relay) : onRelay(p.folder), n: prAdmitted(), state: "sending", have: 0, rev: p.next, later: prLater(p) };
+    const live = { frame: pane, dots: prSeveral() ? ctAll(p).some((t) => t.relay) : onRelay(p.folder), n: prAdmitted(), state: "sending", have: 0, rev: p.next, later: prLater(p) };
     S.prNames = false;
     cols.classList.add("pd-on");
     cols.querySelectorAll("textarea").forEach((box) => { box.readOnly = true; }); /* the note was read at the press */
@@ -14530,7 +14512,6 @@
     if (!live || !live.frame) return;
     live.have = pdComputers(live.rev).filter((x) => x.has).length;
     live.frame.innerHTML = pdHtml(live);
-    prFitVia();
   }
   /** A report that comes while the window is open is counted, where the revision is out. */
   function pdRefill() {
@@ -14615,11 +14596,12 @@
   const prToldOf = (v, dir, r) => !!(v && r && v.edition === r.edition && dir && samePath(v.dir, dir));
   /** One team's word, taken into the answer to the press: the team has the revision, or a sync ended without it. */
   function prTakes(r, v) {
-    const sent = v.sent !== false, t = (r.teams || []).find((x) => x && x.team === v.team), several = (r.teams || []).length > 1;
-    if (t) t.state = sent ? "sent" : v.why && v.why !== "server" ? "kept" : "failed";
+    const sent = v.sent !== false, all = (r.teams || []).concat(r.others || []), t = ((v.other ? r.others : r.teams) || []).find((x) => x && x.team === v.team), several = all.length > 1 || !!v.other;
+    if (t) t.state = sent ? "sent" : v.why && v.why !== "server" && v.why !== "leader" ? "kept" : "failed";
+    if (t && v.why && v.other) t.why = v.why;
     if (t && t.state === "kept") t.why = v.why;
     if (!several) { if (sent) r.held = true; else r.syncFailed = true; }
-    else if (r.teams.every((x) => x.state === "sent")) r.held = true;
+    else if (all.every((x) => x.state === "sent")) r.held = true;
   }
   /** A later sync has sent a revision, or the sync the press did not wait for has ended without it (studio:publish-sent, sent false):
    *  the window, or the bubble after it, says published or saved and not yet sent from then on. */
@@ -14660,7 +14642,7 @@
   }
   /** The bubble's words, and the same told to a screen reader, as the publish stands now. */
   function prLandedSay() {
-    const { r, line } = prShown, w = ctWent(r), several = w.all > 1, relay = several || onRelay(r.folder), state = relay ? prStateOf(r) : "written";
+    const { r, line } = prShown, w = ctWent(r), several = w.all > 1 || w.rows.some((t) => t.other), relay = several || onRelay(r.folder), state = relay ? prStateOf(r) : "written";
     const title = (n) => (several && w.sent && w.sent < w.all ? T("Revision {N} is published on {A} of {B} teams", { N: n, A: w.sent, B: w.all }) + "." : relay ? prTitle(state, n) : T("Written to {FOLDER}.", { FOLDER: prLeaf(r.folder) }));
     $("#pressedTitle").textContent = title(r.rev);
     /* The folder held a newer edition of this catalog than this project knew of, and this one went above it. */
@@ -15882,7 +15864,7 @@
   /** Where the revision last published stands, as the title after the publish says it: "held", "way" or "offline". */
   const stxSent = () => {
     const r = S.published && S.published.r, w = ctWent(r);
-    if (w.all > 1) return w.sent && w.sent < w.all ? "part " + w.sent : prStateOf(r);
+    if (w.all > 1 || w.rows.some((t) => t.other)) return w.sent && w.sent < w.all ? "part " + w.sent : prStateOf(r);
     return r && onRelay(r.folder) ? prStateOf(r) : "held";
   };
   function stxPublished() {
@@ -20499,7 +20481,7 @@
          (prBackTo). Was: the press threw the team leader onto that catalog's Team page, which did not name it. */
       S.prList = null; S.prRoll = null;
       if (damagedAsk()) return;
-      if (!(S.open.project.teams || []).length) { /* plant:u1-publish-place */
+      if (!ctAll(S.open).length) { /* plant:u1-publish-place */
         const dir = S.open.dir;
         const [p] = await Promise.all([API.publishPlan ? API.publishPlan(dir) : null, chgRead(dir)]);
         if (p && p.damaged) { damagedAsk(p); return; }
@@ -20509,7 +20491,7 @@
         return;
       }
       /* The computers of several teams are counted from the teams as they stand now. */
-      if (S.open.project.teams.length > 1 && API.teams) { const tr = await API.teams().catch(() => null); if (tr && Array.isArray(tr.teams)) S.teams = tr.teams; }
+      if (ctAll(S.open).length > 1 && API.teams) { const tr = await API.teams().catch(() => null); if (tr && Array.isArray(tr.teams)) S.teams = tr.teams; }
       const back = S.prBackNext && samePath(S.prBackNext.dir, S.open.dir) ? S.prBackNext : null;
       S.prBackNext = null;
       const [r, desks] = await Promise.all([API.publishPlan(S.open.dir), prDesksRead(S.open.dir), chgRead(S.open.dir)]);
@@ -22064,6 +22046,7 @@
     if (API.onRelayLapse) API.onRelayLapse(() => { relayLapseAsk(); });
     if (API.onPeopleOrders) API.onPeopleOrders(() => { ordersAsk(); });
     if (API.onPublishSent) API.onPublishSent(pressSent);
+    if (API.onOffersHeard) { API.onOffersHeard(() => { offersRead(); }); offersRead(); }
     if (API.onRelaySyncNote) API.onRelaySyncNote(() => { if (S.screen === "projects" && S.home === "team" && !S.cover) desksLoad(); });
     if (API.onFollowChanged) API.onFollowChanged(followChanged); /* plant:974c1d-heard */
     if (API.onLicenceChanged) API.onLicenceChanged(licenceChanged); /* plant:licence-heard */
@@ -22126,7 +22109,7 @@
   } = Object.assign(CORE, window.STUDIO_SCREENS.team(CORE));
   Object.assign(ACTS, TEAM_ACTS);
   const {
-    CT_ACTS, ctAfterSaid, ctBeaten, ctBesides, ctDetailsHtml, ctFrom, ctGoesHtml, ctHeard, ctLeftSaid, ctOnSaid, ctOthers, ctOwedTitle, ctRead, ctRows, ctWent, ctWentHtml, prSeveral, teamAddCoverHtml, teamLeaveCoverHtml
+    CT_ACTS, ctAfterSaid, ctAll, ctAsked, ctBeaten, ctBesides, ctDetailsHtml, ctFrom, ctGoesHtml, ctHeard, ctLeftSaid, ctOnSaid, ctOthers, ctOwedTitle, ctRead, ctRows, ctWent, ctWentHtml, offersRead, prSeveral, teamAddCoverHtml, teamLeaveCoverHtml
   } = Object.assign(CORE, window.STUDIO_SCREENS.catalogTeams(CORE));
   Object.assign(ACTS, CT_ACTS);
   const { adminOn } = Object.assign(CORE, window.STUDIO_SCREENS.admin(CORE));

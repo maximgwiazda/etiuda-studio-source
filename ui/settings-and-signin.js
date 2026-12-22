@@ -68,8 +68,8 @@ let doorButtonsWere = false;
         { head: T("Tell me when"), rows: [sxNotifyProposalsRow(), sxNotifyRequestsRow()] },
       ] },
     { id: "teams", glyph: "sync", name: () => T("Teams and licence"),
-      lede: () => T("This Studio's teams and its licence."), rows: () => [sxLicenceRow(), followedRowHtml()].filter(Boolean).concat(sxTechRows()),
-      groups: () => [{ rows: [sxLicenceRow(), followedRowHtml()].filter(Boolean) }].concat(sxTechRows().length ? [sxTechGroup()] : []),
+      lede: () => T("This Studio's teams and its licence."), rows: () => [sxLicenceRow(), followedRowHtml(), sxOffersRow()].filter(Boolean).concat(sxTechRows()),
+      groups: () => [{ rows: [sxLicenceRow(), followedRowHtml(), sxOffersRow()].filter(Boolean) }].concat(sxTechRows().length ? [sxTechGroup()] : []),
       note: () => T("A catalog's name, folder and languages are in its Catalog details.") },
     { id: "ai", glyph: "external-link", name: () => T("AI service"),
       lede: () => T("Studio can use an AI service chosen by the organisation to import old replies, draft a reply's other language, or draft a new reply from a short description. Nothing is sent until the team leader starts a job and selects Send, and then only to the address below."),
@@ -289,6 +289,11 @@ let doorButtonsWere = false;
     if (S.screen === "settings" && !S.cover) sxPagePaint();
     else if (S.cover === "licence") paintCover();
     paintAcctPop();
+  }
+  /** An administrator's: every catalog offered to a team led by somebody else than its author. */
+  function sxOffersRow() {
+    const rows = core.ctAdminRows ? core.ctAdminRows() : "";
+    return rows ? sxRow("offers", "catalog", T("Catalogs on teams of other leaders"), T("Each reaches a team only once its team leader has accepted it."), "", '<div class="ct-list">' + rows + "</div>") : "";
   }
   function followedRowHtml() {
     const f = S.follow;

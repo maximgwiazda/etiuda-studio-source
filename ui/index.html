@@ -2908,7 +2908,6 @@ body.s-test-service .scrim.press{top:calc(var(--s-tb-h) + var(--band-h))}
   font:600 11.5px var(--sans);font-style:normal;color:var(--mark);background:color-mix(in srgb,var(--mark) 13%,var(--panel))}
 .pwd-faces .pf.more{width:auto;padding:0 10px;border-radius:16px;color:var(--dim);background:color-mix(in srgb,var(--ink) 5%,var(--panel))}
 .pwd-faces .pf[hidden]{display:none}
-.pwd-via{margin:1px 0 0;font-size:13px;color:var(--dim);white-space:nowrap;overflow:hidden}
 /* after the press: the count, a bar, and the computers still without the revision */
 .pwd-bar{height:6px;border-radius:3px;margin:14px 0 0;background:color-mix(in srgb,var(--mark) 13%,var(--panel));overflow:hidden;flex:none}
 .pwd-bar i{display:block;height:100%;border-radius:3px;background:var(--mark)}
@@ -2960,6 +2959,12 @@ body.s-test-service .scrim.press{top:calc(var(--s-tb-h) + var(--band-h))}
 .ct-row:first-child{border-top:0}
 .ct-row .nm{font-size:14px;min-width:0;overflow-wrap:anywhere}
 .ct-row .why{grid-column:1/-1;font-size:12.5px;line-height:1.4;color:var(--dim);padding-bottom:4px}
+.ct-acts{display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
+.ct-list+.ct-list{border-top:1px solid var(--line);margin-top:-6px}
+.ct-asked{display:flex;gap:12px;align-items:center;justify-content:space-between;margin:0 0 14px;padding:10px 14px;border:1px solid var(--line);border-radius:10px;font-size:13.5px;line-height:1.45}
+.ct-asked span{min-width:0;overflow-wrap:anywhere}
+.tm-row[data-tm-author] .ct-foot{margin-top:10px}
+.ct-pick label small{display:block;font-size:12px;color:#475569}
 .ct-row .st{font-size:12.5px;color:var(--dim)}
 .ct-foot{display:flex;gap:8px;flex-wrap:wrap}
 .ct-pick{background:#fff;border-radius:8px;padding:4px 10px;margin:4px 0 10px;max-height:232px;overflow:auto;scrollbar-width:thin;color:#0f172a}
@@ -3716,22 +3721,6 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 .si-sug .hd{font-size:11.5px;color:var(--dim);padding:4px 10px 2px;letter-spacing:.04em;text-transform:uppercase}
 .si-sug-hint{font-size:12.5px;color:var(--dim);padding:4px 10px}
 .si-gap{flex:1 1 auto}
-/* THE TEAM SCREEN KEEPS EVERY COLUMN AND ACT IN REACH (board 993). The Members table needs about 650px at its narrowest, its words
-   whole, its key and headings wrapping between words (tests/sign-in.mjs si39 holds the budget), so the Roster and Who can read what
-   you publish stand one above the other until a pane can hold it: two panes only from 1900px. */
-.cols.team-cols{grid-template-columns:minmax(0,1fr)}
-@media (min-width:1900px){ .cols.team-cols{grid-template-columns:minmax(0,1fr) minmax(0,1fr)} }
-/* 1900px was measured with one corner disc's 78px; the corner now always holds three discs or more (186, 240 or 294px of --disc-room: Import,
-   Publish and New card, Review beside them, the backup disc beyond, the editors' one button with them while an editor
-   is minimised), and the panes need that much more window, so they stay stacked to 2008, 2062, 2116 and 2170px. Home's Team page
-   holds two at most (132px, Review and the editors' button), stacked to 1954px. */
-@media (min-width:1900px) and (max-width:1953.98px){ body[data-discs="2"] .cols.team-cols{grid-template-columns:minmax(0,1fr)} }
-@media (min-width:1900px) and (max-width:2007.98px){ body:is([data-discs="3"],[data-discs="4"],[data-discs="5"],[data-discs="6"]) .cols.team-cols{grid-template-columns:minmax(0,1fr)} }
-@media (min-width:1900px) and (max-width:2061.98px){ body:is([data-discs="4"],[data-discs="5"],[data-discs="6"]) .cols.team-cols{grid-template-columns:minmax(0,1fr)} }
-@media (min-width:1900px) and (max-width:2115.98px){ body:is([data-discs="5"],[data-discs="6"]) .cols.team-cols{grid-template-columns:minmax(0,1fr)} }
-@media (min-width:1900px) and (max-width:2169.98px){ body[data-discs="6"] .cols.team-cols{grid-template-columns:minmax(0,1fr)} }
-#main .team-cols table.desks .ksig,#main .team-cols table.desks .ksig .mono,#main .team-cols table.desks th{white-space:normal}
-#main .team-cols table.desks td .btn{margin:2px 0}
 /* A list of members or of desks asking scrolls inside its own box past about two thirds of the window, its head kept in sight, so the
    rest of the Team page never sits a long list below it (no fixed number caps a team). */
 #main .desks-list{max-height:max(320px,66vh);overflow:auto}

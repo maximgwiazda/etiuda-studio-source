@@ -121,7 +121,6 @@
  *        all-users, with the variable set for it alone (its statements read, never run)
  *   si53 the preview's line as the product designer placed it: "Preview only." in the ink at 600, the rest at the caption's weight;
  *        on the door in the right panel before the providers' caption, nothing in the left column; in Account at the card's measure
- *   si54 with three to six corner discs the Team screen's panes stand one above the other below 2008, 2062, 2116 and 2170px
  *   si55 the preview's press says it once, with an ordinary Back, and nothing stopped: no amber, What happens as before
  * DECISION 27 (the test: "Remove does what a lead would expect of the word, and nothing happens unseen"):
  *   si56 Remove takes a person out of that team alone while they are in another of this lead's teams, by code or by a desk there,
@@ -277,7 +276,7 @@ const electron = { net: { fetch: async (url, init) => {
   asked.push({ url: String(url), init });
   const a = await answer(String(url), init);
   const bytes = new TextEncoder().encode(a.body);
-  return { status: a.status, headers: { get: () => null }, body: new ReadableStream({ start(c) { c.enqueue(bytes); c.close(); } }) };
+  return { status: a.status, headers: { get: (n) => (n === "date" ? new Date().toUTCString() : null) }, body: new ReadableStream({ start(c) { c.enqueue(bytes); c.close(); } }) };
 } } };
 const Module = require("node:module"), load = Module._load;
 Module._load = function (request) { return request === "electron" ? electron : load.apply(this, arguments); };
@@ -755,6 +754,13 @@ async function studio(held, o = {}) {
 const A5_SCRATCH = path.join(ROOT, "scratch", "sign-in-legs");
 let shells = 0;
 clearScratch(A5_SCRATCH);
+/* One answer of the service heard before the leg, as a Studio at work has: what it owes a removal is sent by the service's clock alone. */
+async function clockHeard(w) {
+  const was = answer, n = asked.length;
+  answer = () => ({ status: 404, body: "{}" });
+  try { await w.licenceRequest("person/list", Buffer.from("{}")); } catch { /* only its Date is wanted */ }
+  answer = was; asked.length = n;
+}
 async function shellOn(o = {}) {
   const Module = require("node:module"), ud = path.join(A5_SCRATCH, "profile-" + (++shells));
   fs.mkdirSync(ud, { recursive: true });
@@ -795,6 +801,7 @@ async function shellOn(o = {}) {
   };
   let mod = null;
   try { dropEntry(main); mod = require(main); } finally { Module._load = load; }
+  await clockHeard(require(path.join(root, "src", "wire.cjs")));
   /* `o.sender` stands for the asking page's webContents (e.sender), `o.storage` for safeStorage. */
   const ev ={ senderFrame: { parent: null, url: pathToFileURL(path.join(root, "ui", "index.html")).href }, sender: o.sender };
   const ask = async (ch, ...a) => { if (!handlers[ch]) throw new Error("no channel " + ch); return handlers[ch](ev, ...a); };
@@ -2117,8 +2124,8 @@ await leg("si42", async () => {
     freeNever: freeSent === 0 && freeWithdraws === 0,
     removeOnce: !!removed && removed.removed === true && whileHeld === 1 && !!body && body.person === PERSON_ADA
       && JSON.stringify(Object.keys(body).sort()) === '["lead","person","removed","sig","t"]' && signed,
-    /* When the person was taken off, and the same when it is asked again: the service leaves them where they were put on a team since. */
-    owedWhen: !!body && Number.isFinite(body.removed) && Math.abs(body.removed - body.t) <= 6 * 60000 && withdraws().every((x) => x.body && x.body.removed === body.removed),
+    /* When the person was taken off, and the same but for the second a Date leaves out when it is asked again: the service leaves them where they were put on a team since. */
+    owedWhen: !!body && Number.isFinite(body.removed) && Math.abs(body.removed - body.t) <= 6 * 60000 && withdraws().every((x) => x.body && Math.abs(x.body.removed - body.removed) <= 2000),
     owedKept: !!owedAfterMiss && Number.isFinite(owedAfterMiss.removed) && owedAfterMiss.withdraw === true,
     nextLook: !!afterLook && Number.isFinite(afterLook.removed) && afterLook.withdraw === undefined && again === 2
       && withdraws().every((x) => x.body && x.body.person === PERSON_ADA),
@@ -2657,24 +2664,6 @@ await leg("si53", async () => {
     "si53 the preview's line is one line in the caption's size, \"Preview only.\" in the ink at 600 and the rest at the caption's own weight; on the door it"
     + " stands in the right panel between its line and the providers' caption (under the heading after a press), 12 px above and 10 px below, nothing in"
     + " the left column; in Account before the buttons at the card's full measure, 10 px below: " + Object.entries(parts).map(([k, v]) => k + "=" + v).join(" "));
-});
-
-/* ---- si54, the Team screen's panes stand one above the other to 2008, 2062, 2116 or 2170px where the corner's discs take 186 to 348px - */
-await leg("si54", async () => {
-  const css = fs.readFileSync(path.join(ROOT, "ui", "index.html"), "utf8").replace(/\s+/g, " ");
-  /* The gutter is --disc-room: 186, 240 or 294px with three, four or five discs (Import, Publish and New card always stand; Review and the
-     backup disc come and go), against the 78px of the one disc the two-pane split at 1900px was measured with: it needs 108, 162 or 216px
-     more window, so the panes stay stacked to 2008, 2062 or 2116px. */
-  /* MOVED (board 1018, G, the editors' host): the editors' one button stands in the corner while an editor is minimised, so the corner
-     holds six discs at most, 348px, and the panes stay stacked to 2170px as well. Was: three, four or five, to 2116px. */
-  const stacked = css.indexOf("@media (min-width:1900px) and (max-width:2007.98px){ body:is([data-discs=\"3\"],[data-discs=\"4\"],[data-discs=\"5\"],[data-discs=\"6\"]) .cols.team-cols{grid-template-columns:minmax(0,1fr)} }") >= 0
-    && css.indexOf("@media (min-width:1900px) and (max-width:2061.98px){ body:is([data-discs=\"4\"],[data-discs=\"5\"],[data-discs=\"6\"]) .cols.team-cols{grid-template-columns:minmax(0,1fr)} }") >= 0
-    && css.indexOf("@media (min-width:1900px) and (max-width:2115.98px){ body:is([data-discs=\"5\"],[data-discs=\"6\"]) .cols.team-cols{grid-template-columns:minmax(0,1fr)} }") >= 0
-    && css.indexOf("@media (min-width:1900px) and (max-width:2169.98px){ body[data-discs=\"6\"] .cols.team-cols{grid-template-columns:minmax(0,1fr)} }") >= 0;
-  const rooms = ["3", "4", "5", "6"].map((n) => { const m = new RegExp('body\\[data-discs="' + n + '"\\]\\{--disc-room:(\\d+)px\\}').exec(css); return m ? Number(m[1]) : NaN; });
-  const enough = [2008, 2062, 2116, 2170].every((w, i) => 1900 + (rooms[i] - 78) <= w);
-  check(stacked && enough, "si54 with three to six corner discs the Team screen's panes stand one above the other below 2008, 2062, 2116 and 2170px, the 1900px split"
-    + " being measured with one disc's 78px: stacked=" + stacked + " rooms=" + JSON.stringify(rooms) + " enough=" + enough);
 });
 
 /* ---- si55, the preview's press: its heading says it once, its way on is Back, and nothing stopped (the designer's second shots) -- */
@@ -7856,13 +7845,13 @@ await leg("si162", async () => {
     + Object.entries(out).map(([k, v]) => k + "=" + v).join(" "));
 });
 /* si163: a queued withdrawal the service refuses "administrator" is settled, the next owed one is sent after it, and the lead is told by the
-   name the removed desk had; one refused "malformed" is settled too; one the service may take later ("no-seat") stays owed, and the one owed
+   name the removed desk had; one refused "malformed" is settled too; one the service may take later ("no-seat", "slow-down") stays owed, and the one owed
    after it is still sent and settled; a service not reached ends the pass, the one after it owed and not sent. */
-const PERSON_D4 = "d4".repeat(32), PERSON_E5 = "e5".repeat(32), PERSON_F6 = "f6".repeat(32), PERSON_A7 = "a7".repeat(32), PERSON_B8 = "b8".repeat(32);
+const PERSON_D4 = "d4".repeat(32), PERSON_E5 = "e5".repeat(32), PERSON_F6 = "f6".repeat(32), PERSON_A7 = "a7".repeat(32), PERSON_B8 = "b8".repeat(32), PERSON_C9 = "c9".repeat(32);
 const run163 = async (root, ack, newer) => {
   const owedEntry = { via: "admit", at: 1, removed: 1, withdraw: true };
-  const people = () => ({ [TEAM_ID]: { [PERSON_KIT]: { code: KIT, at: 1 }, [PERSON_ADA]: owedEntry, [PERSON_D4]: owedEntry, [PERSON_E5]: owedEntry, [PERSON_F6]: owedEntry, [PERSON_A7]: owedEntry, [PERSON_B8]: owedEntry } });
-  const o = { refusedFor: { [PERSON_KIT]: "administrator", [PERSON_D4]: "malformed", [PERSON_E5]: "no-seat", [PERSON_A7]: "unreached" }, name: "Kit", ack, newer };
+  const people = () => ({ [TEAM_ID]: { [PERSON_KIT]: { code: KIT, at: 1 }, [PERSON_ADA]: owedEntry, [PERSON_D4]: owedEntry, [PERSON_E5]: owedEntry, [PERSON_C9]: owedEntry, [PERSON_F6]: owedEntry, [PERSON_A7]: owedEntry, [PERSON_B8]: owedEntry } });
+  const o = { refusedFor: { [PERSON_KIT]: "administrator", [PERSON_D4]: "malformed", [PERSON_E5]: "no-seat", [PERSON_C9]: "slow-down", [PERSON_A7]: "unreached" }, name: "Kit", ack, newer };
   const r = await removeKit(root, people, o);
   const at = (p) => r.sent.findIndex((x) => x.team === undefined && x.person === p);
   const entry = (p) => (o.people && o.people[p]) || null;
@@ -7874,6 +7863,7 @@ const run163 = async (root, ack, newer) => {
     malformed: at(PERSON_D4) > at(PERSON_ADA) && settledOf(PERSON_D4),
     retryHolds: at(PERSON_E5) > at(PERSON_D4) && !!entry(PERSON_E5) && entry(PERSON_E5).withdraw === true && !Number.isFinite(entry(PERSON_E5).ackAt),
     nextAfterStuck: at(PERSON_F6) > at(PERSON_E5) && settledOf(PERSON_F6),
+    slowAlone: at(PERSON_C9) > at(PERSON_E5) && at(PERSON_F6) > at(PERSON_C9) && !!entry(PERSON_C9) && entry(PERSON_C9).withdraw === true && settledOf(PERSON_F6),
     unreachedStops: at(PERSON_A7) > at(PERSON_F6) && !!entry(PERSON_A7) && entry(PERSON_A7).withdraw === true && at(PERSON_B8) < 0
       && !!entry(PERSON_B8) && entry(PERSON_B8).withdraw === true,
     told: JSON.stringify((o.told || []).map((x) => x.name)) === JSON.stringify(["Kit"]) && /^[0-9a-f]{16}$/.test(o.told[0].id),
@@ -7890,8 +7880,9 @@ await leg("si163", async () => {
     ["withdraw-malformed-settled", 'const NEVER_TAKEN = Object.freeze(["administrator", "malformed"]);', 'const NEVER_TAKEN = Object.freeze(["administrator"]);', "malformed"],
     ["withdraw-retry-owed", 'const settled = (a) => !!a && (a.ok === true || a.reason === "managed" || NEVER_TAKEN.includes(a.reason)); /* plant:withdraw-managed-settled */',
       "const settled = (a) => !!a;", "retryHolds"],
-    ["withdraw-skip", 'if (!a || a.reason === "unreached" || a.reason === "slow-down") return true; /* plant:withdraw-skip */', "return true;", "nextAfterStuck"],
-    ["withdraw-unreached-ends", 'if (!a || a.reason === "unreached" || a.reason === "slow-down") return true; /* plant:withdraw-skip */', "if (!a) return true;", "unreachedStops"],
+    ["withdraw-skip", 'if (!a || a.reason === "unreached") return true; /* plant:withdraw-skip */', "return true;", "nextAfterStuck"],
+    ["withdraw-unreached-ends", 'if (!a || a.reason === "unreached") return true; /* plant:withdraw-skip */', "if (!a) return true;", "unreachedStops"],
+    ["withdraw-slow-alone", 'if (!a || a.reason === "unreached") return true; /* plant:withdraw-skip */', 'if (!a || a.reason === "unreached" || a.reason === "slow-down") return true;', "slowAlone"],
   ]) {
     const t = plantedTree(name, [[path.join("shell", "main.js"), from, to]]);
     planted[name] = !t ? "anchor" : (await run163(t))[part] === false ? "red" : "held";

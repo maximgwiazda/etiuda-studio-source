@@ -620,6 +620,8 @@ function pinnedDesk() {
   const body = [lineOf("const PIN_RE ="), lineOf("const LINEAGE_MAX ="),
     "let lineageAsked = null; let catalogLineage = {}; const catalogLineageSha = {}; let catalogRoots = {};",
     "function persistDeskEnvelope() {} function firstHopSha() { return \"\"; } function leadSignedPin() { return false; }",
+    /* No catalog here is written by somebody else than the team's leader. */
+    "function authorPub() { return \"\"; } function authorsFileOf() { return null; }",
     fnOf("function lineageOf("), fnOf("function lineageOfId("), fnOf("function chainListed("), fnOf("function teamListedDoc("),
     "return { lineageOf, chainListed, teamListedDoc };"].join("\n");
   return new Function("catalogSigValid", body)(Engine.folderRules().catalogSigValid);

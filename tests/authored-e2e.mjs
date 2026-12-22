@@ -1,0 +1,327 @@
+/* A CATALOG ON A TEAM LED BY SOMEBODY ELSE, END TO END: the author's Studio, the team leader's, an administrator's, a desk, the licence service
+ * and the team's server, each its real program (tests/moving-lab.mjs says what runs and what is stood in).
+ *
+ *     node tests/authored-e2e.mjs            every leg, one after the other, each in a process of its own
+ *     AUTHORED_ONLY=stop,key node tests/authored-e2e.mjs
+ *
+ * gate-kind: node
+ *
+ * THE CLAIMS.
+ *   stop      a catalog offered and accepted reaches the team's desk and each next revision after it, with the author told the revision and nothing of
+ *             the team; the leader's one press puts the revision before back, signed by the leader, and nothing the author publishes then arrives
+ *   author    the author stops sending: the team keeps what it has, the leader is told, and settles which revision stands
+ *   admin     an administrator offers it to one more team, whose leader says yes, then stops it on both at once
+ *   leader    a new leader of the team: the permission is over, and the new one is asked afresh
+ *   key       the author replaces the signing key: over, until it is offered again
+ *   place     the author has no place on the licence any more: over
+ *   role      an administrator takes the author's leader role away: over at once
+ *   again     stopped by the leader and offered again: the same revision is sent under the new offer
+ *   two       a leader with two computers: accepted on one and stopped on the other, it stays stopped, and the service knows at the press
+ *   ownkey    the leader replaces their own key on a computer that did not accept the catalog: the permission is signed again, and the author goes on
+ *   behind    the author's last revision is on the desks and not yet on the leader's computer when the leader presses: what the leader saw stands
+ *   lost      the answer to the leader's yes is lost on the way: the catalog comes all the same, and a yes that never arrived signs nothing
+ *   offline   Stop pressed with no network: the row stays and says so, and the stop is made once the leader's Studio is online
+ *   alone     a catalog on no team of its author's: offered before its first revision, it is published to the other leader's team by itself
+ * Exit code is the number of failed checks, capped at 63.
+ */
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { movingWorld, HOUR } from "./moving-lab.mjs";
+
+const ONLY = (process.env.AUTHORED_ONLY || "").split(",").filter(Boolean);
+let asserted = 0, failed = 0;
+const say = (v) => (typeof v === "string" ? v : JSON.stringify(v));
+function check(ok, line, got) { asserted++; if (ok) console.log("  ok   " + line); else { failed++; console.log("  FAIL " + line + (got === undefined ? "" : ": " + String(say(got)).slice(0, 900))); } return !!ok; }
+const good = (r, what) => { if (!r || r.error || r.refused) throw new Error(what + ": " + JSON.stringify(r).slice(0, 500)); return r; };
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+/* Anna writes a catalog on her own team; Boris leads another, with Ada on it, whose desk answers from Boris's own. */
+async function company(name, more) {
+  const w = await movingWorld("authored-" + name, { seats: 9, leaders: ["anna", "boris"].concat(more || []) });
+  const anna = await w.studio("anna"), boris = await w.studio("boris"), olga = await w.studio("olga");
+  const A = await anna.team("Lodz Claims", "Warm opening"), B = await boris.team("Porto Claims", "Calm closing");
+  const ada = await w.desk("ada");
+  await w.joins(ada, B);
+  return { w, anna, boris, olga, A, B, ada };
+}
+const offers = (s, now) => s.ask("studio:offers", now !== false).then((r) => good(r, "the offers"));
+const row = async (c) => ((good(await c.anna.ask("studio:projects"), "the catalogs").projects.find((p) => p.id === c.A.catalog) || {}).others || []).find((r) => r.team === c.B.id) || null;
+const led = async (s, c) => (await offers(s)).led.find((r) => r.catalog === c.A.catalog && r.team === c.B.id) || null;
+/* Offered by its author and accepted by the team's leader, and the revision that stands known to have arrived. */
+async function accepted(c, leader) {
+  const { w, anna, A, B } = c, boss = leader || c.boris;
+  good(await anna.ask("studio:offer-make", A.dir, B.id), "the offer");
+  const got = (await offers(boss)).got.find((o) => o.team === B.id && !o.ended);
+  if (!got) throw new Error("the team's leader was offered nothing");
+  good(await boss.ask("studio:offer-answer", got.offer, "accept"), "the yes");
+  const r = await w.until(async () => { const x = await row(c); return !!x && x.state === "on" && !x.owed; }, { within: HOUR });
+  if (!r.ok) throw new Error("the revision did not arrive: " + JSON.stringify(await row(c)));
+  return got;
+}
+/* The Library comes back open after a catalog is loaded from it; it, or a question standing, holds every revision back. */
+const rests = async (c) => { await c.w.pass(60000); await c.ada.page.evaluate(() => { const x = [...document.querySelectorAll(".tab-x")].find((b) => /Library/.test(b.parentNode.textContent)); if (screenOn && x) x.click(); }); await c.ada.closes();
+  if (await c.ada.page.evaluate(() => screenOn)) throw new Error("the Library did not close"); };
+const has = (c, titles) => async () => same(await c.ada.replies(), titles.slice().sort());
+
+const legs = {};
+legs.stop = async () => {
+  const c = await company("stop"), { w, anna, boris, ada, A, B } = c;
+  const before = good(await anna.ask("studio:offer-make", A.dir, B.id), "the offer");
+  check(before.made.length === 1 && before.made[0].leader && !before.made[0].accepted && (await row(c)).state === "asked", "the author offers the catalog and it waits for the leader's yes", before.made);
+  const got = (await offers(boris)).got[0];
+  check(!!got && got.author && got.name === "Lodz Claims replies", "the team's leader is told whose it is and which", got);
+  check(!(await ada.library()).some((r) => /Lodz Claims/.test(r.text)), "until then the desk has nothing of it"); await ada.leavesLibrary();
+  const got2 = await accepted(c);
+  check(got2.offer === got.offer, "offered once more, it is the same offer");
+  let r = await w.until(async () => { const l = await ada.library(); await ada.leavesLibrary(); return l.some((x) => /Lodz Claims/.test(x.text)); });
+  check(r.ok, "accepted, it is in the desk's Library", await ada.library()); await ada.leavesLibrary();
+  await ada.loads("Lodz Claims"); await rests(c);
+  check(await has(c, ["Warm opening"])(), "and the person loads it", await ada.replies());
+  await anna.publishes(A, "Second line");
+  r = await w.until(has(c, ["Warm opening", "Second line"]));
+  check(r.ok, "the author's next revision reaches the desk by itself", { replies: await ada.replies(), says: await ada.says(), row: await row(c), led: await led(boris, c) });
+  check((await row(c)).rev === 2 && !(await row(c)).owed, "the author sees which revision that team is on", await row(c));
+  const seen = JSON.stringify([await offers(anna), await row(c)]);
+  check(!/ada/i.test(seen) && !seen.includes(B.catalog) && !/"key"|"box"|"rt"|https:/.test(seen), "and nothing else of the team", seen);
+  const l = await led(boris, c);
+  check(l && l.rev === 2 && l.back === 1 && l.keep && !l.ended, "the leader sees it and what would go back", l);
+  const stop = good(await boris.ask("studio:author-stop", B.id, A.catalog, "back"), "the stop");
+  check(stop.stood === 1, "the leader's one press puts revision 1 back", stop);
+  r = await w.until(has(c, ["Warm opening"]));
+  check(r.ok, "the desk goes back to it by itself", { replies: await ada.replies(), says: await ada.says() });
+  const text = await ada.library(); await ada.leavesLibrary();
+  check(text.some((x) => /Lodz Claims/.test(x.text) && x.use), "and answers from it still", text);
+  r = await w.until(async () => (await offers(anna)) && (await row(c)).state === "over", { within: HOUR });
+  check(r.ok && (await row(c)).by === "leader", "the author sees that the leader stopped it", await row(c));
+  await anna.publishes(A, "Third line");
+  await w.pass(HOUR);
+  check(await has(c, ["Warm opening"])() && !(await led(boris, c)), "what the author publishes then does not arrive", { replies: await ada.replies(), led: await led(boris, c) });
+  return c;
+};
+legs.author = async () => {
+  const c = await company("author"), { w, anna, boris, ada, A } = c, got = await accepted(c);
+  await ada.loads("Lodz Claims").catch(async () => { await w.pass(HOUR); await ada.loads("Lodz Claims"); });
+  await rests(c);
+  await anna.publishes(A, "Second line");
+  let r = await w.until(has(c, ["Warm opening", "Second line"]));
+  if (!r.ok) throw new Error("the second revision did not arrive");
+  good(await anna.ask("studio:offer-stop", got.offer), "the author's stop");
+  r = await w.until(async () => ((await led(boris, c)) || {}).ended);
+  check(r.ok && (await led(boris, c)).ended.by === "author", "the author stops sending, and the leader is told", await led(boris, c));
+  check(await has(c, ["Warm opening", "Second line"])(), "the team keeps what it has", await ada.replies());
+  await anna.publishes(A, "Third line");
+  good(await boris.ask("studio:author-stop", c.B.id, A.catalog, "keep"), "the settling");
+  await w.pass(HOUR);
+  check(await has(c, ["Warm opening", "Second line"])() && !(await led(boris, c)), "the leader keeps the present revision, now their own", { replies: await ada.replies(), led: await led(boris, c) });
+  return c;
+};
+legs.admin = async () => {
+  const c = await company("admin", ["carl"]), { w, anna, boris, olga, ada, A, B } = c, got = await accepted(c), carl = await w.studio("carl"), D = await carl.team("Faro Claims", "Plain middle");
+  const all = (await offers(olga)).all;
+  check(Array.isArray(all) && all.some((o) => o.offer === got.offer) && !(await offers(boris)).all, "an administrator sees the catalogs offered on the licence, and a leader does not", all);
+  good(await olga.ask("studio:offer-also", got.offer, D.id), "the administrator's offer");
+  const his = (await offers(carl)).got.find((o) => o.team === D.id);
+  check(!!his && his.via === "admin", "an administrator offers it to one more team, and that leader is asked", his);
+  check(!(await led(carl, { A, B: D })), "nothing is on the team before that yes");
+  good(await carl.ask("studio:offer-answer", his.offer, "accept"), "the yes");
+  let r = await w.until(async () => ((await led(carl, { A, B: D })) || {}).rev === 1);
+  check(r.ok, "accepted, the author's Studio sends it there too", await led(carl, { A, B: D }));
+  const mine = good(await anna.ask("studio:projects"), "the catalogs").projects.find((p) => p.id === A.catalog).others, there = mine.find((x) => x.team === D.id), here = mine.find((x) => x.team === B.id);
+  check(there.again && /^Olga /.test(there.againBy) && there.againAt > 0 && !here.again, "and the author reads which administrator offered it there again", mine);
+  good(await olga.ask("studio:offer-stop-all", got.offer), "the administrator's stop");
+  r = await w.until(async () => ((await led(carl, { A, B: D })) || {}).ended && ((await led(boris, c)) || {}).ended);
+  check(r.ok && (await led(boris, c)).ended.by === "admin", "the administrator stops it on both teams at once", [await led(boris, c), await led(carl, { A, B: D })]);
+  await anna.publishes(A, "Second line");
+  await w.pass(HOUR);
+  check((await led(boris, c)).rev === 1 && (await led(carl, { A, B: D })).rev === 1, "and nothing more is sent to either", [await led(boris, c), await led(carl, { A, B: D })]);
+  void ada;
+  return c;
+};
+legs.leader = async () => {
+  const c = await company("leader", ["carl"]), { w, anna, olga, A, B } = c;
+  await accepted(c);
+  const carl = await w.studio("carl");
+  await olga.givesTeam(B, "carl");
+  let r = await w.until(async () => (await offers(anna)) && (await row(c)).state === "over", { within: 26 * HOUR });
+  check(r.ok && (await row(c)).by === "team", "the team gets a new leader, and the author may write there no more", await row(c));
+  await anna.publishes(A, "Second line");
+  let to = null;
+  r = await w.until(async () => { const t = good(await carl.ask("studio:teams"), "the teams").teams.find((x) => x.name === "Porto Claims" && x.led); to = t ? t.id : null; return !!to; }, { within: 26 * HOUR });
+  check(r.ok && !(await offers(carl)).led.length, "the new leader has the team and no author on it", await offers(carl));
+  const n = { A, B: { id: to } };
+  good(await anna.ask("studio:offer-make", A.dir, to), "the offer to the new leader");
+  const got = (await offers(carl)).got.find((o) => !o.ended);
+  check(!!got && !got.accepted, "and is asked afresh", got);
+  good(await carl.ask("studio:offer-answer", got.offer, "accept"), "the yes");
+  r = await w.until(async () => ((await led(carl, n)) || {}).rev === 2);
+  check(r.ok, "after whose yes the revision that stands arrives", await led(carl, n));
+  return c;
+};
+legs.key = async () => {
+  const c = await company("key"), { w, anna, boris, A } = c;
+  await accepted(c);
+  await anna.replacesKey();
+  let r = await w.until(async () => ((await led(boris, c)) || {}).ended);
+  check(r.ok && (await led(boris, c)).ended.by === "key", "the author's key is replaced, and the permission is over", await led(boris, c));
+  await anna.publishes(A, "Second line");
+  await w.pass(HOUR);
+  check((await led(boris, c)).rev === 1, "what the new key signs does not arrive", await led(boris, c));
+  await accepted(c);
+  r = await w.until(async () => ((await led(boris, c)) || {}).rev === 2 && !(await led(boris, c)).ended);
+  check(r.ok, "offered again and accepted, it does", await led(boris, c));
+  return c;
+};
+legs.place = async () => {
+  const c = await company("place"), { w, anna, boris, olga, A } = c;
+  await accepted(c);
+  const page = await olga.adminPage();
+  good(await olga.ask("studio:licence-people-act", "remove", [page.handles.anna], page.licence), "the removal");
+  const r = await w.until(async () => ((await led(boris, c)) || {}).ended, { within: 26 * HOUR });
+  check(r.ok && (await led(boris, c)).ended.by === "key", "the author has no place on the licence any more, and the permission is over", await led(boris, c));
+  await anna.publishes(A, "Second line").catch(() => {});
+  await w.pass(HOUR);
+  check((await led(boris, c)).rev === 1, "and nothing of theirs arrives", await led(boris, c));
+  return c;
+};
+legs.role = async () => {
+  const c = await company("role"), { w, anna, boris, olga, A } = c;
+  await accepted(c);
+  const page = await olga.adminPage();
+  good(await olga.ask("studio:licence-lead-stop", page.handles.anna, page.licence), "the role taken away");
+  const r = await w.until(async () => ((await led(boris, c)) || {}).ended, { within: HOUR });
+  check(r.ok && (await led(boris, c)).ended.by === "role", "the author is a team leader no more, and the permission is over", await led(boris, c));
+  await anna.publishes(A, "Second line").catch(() => {});
+  await w.pass(HOUR); await offers(anna);
+  check((await led(boris, c)).rev === 1, "what the author publishes then does not arrive", await led(boris, c));
+  check((await row(c)).state === "over" && (await row(c)).by === "role", "and the author is told why", await row(c));
+  return c;
+};
+legs.again = async () => {
+  const c = await company("again"), { w, boris, anna, B, A } = c, first = await accepted(c);
+  good(await boris.ask("studio:author-stop", B.id, A.catalog, "keep"), "the leader's stop");
+  await w.pass(HOUR); await offers(anna);
+  good(await anna.ask("studio:offer-make", A.dir, B.id), "the offer");
+  const asks = (await offers(boris)).got.find((o) => !o.ended);
+  check(asks.replaces === "Lodz Claims replies" && !first.replaces, "an offer of a catalog the team already has says which one it would replace, by name", asks);
+  let e = "", second = null;
+  try { second = await accepted(c); } catch (x) { e = x.message; }
+  check(!e && second.offer !== first.offer && (await row(c)).rev === 1 && !(await row(c)).why, "stopped and offered again, the revision that team already has is taken under the new offer", [e, await row(c)]);
+  await anna.publishes(A, "Second line");
+  const r = await w.until(async () => ((await led(boris, c)) || {}).rev === 2);
+  check(r.ok, "and the next one after it", { row: await row(c), led: await led(boris, c) });
+  return c;
+};
+legs.two = async () => {
+  const c = await company("two"), { w, boris, anna, B, A } = c, second = await w.studio("boris", "two");
+  let r = await w.until(async () => (await offers(second)) && good(await second.ask("studio:teams"), "the teams").teams.some((t) => t.id === B.id));
+  if (!r.ok) throw new Error("the team did not come to the leader's second computer");
+  await accepted(c, second);
+  r = await w.until(async () => ((await led(boris, c)) || {}).rev === 1);
+  check(r.ok, "accepted on one computer, the catalog is on the leader's other one too", await led(boris, c));
+  good(await boris.ask("studio:author-stop", B.id, A.catalog, "keep"), "the stop on the other");
+  const told = (await offers(anna)).made[0];
+  check(told.by === "leader" && told.ended > 0, "stopped there, the licence service has the offer over at the press", told);
+  await anna.publishes(A, "Second line");
+  for (let i = 0; i < 6; i++) { await second.looks(); await boris.looks(); await w.pass(HOUR / 2); }
+  check(!(await led(boris, c)) && !(await led(second, c)), "and neither computer puts the permission back", [await led(boris, c), await led(second, c)]);
+  return c;
+};
+legs.ownkey = async () => {
+  const c = await company("ownkey"), { w, boris, anna, ada, B, A } = c, second = await w.studio("boris", "two");
+  let r = await w.until(async () => (await offers(second)) && good(await second.ask("studio:teams"), "the teams").teams.some((t) => t.id === B.id));
+  if (!r.ok) throw new Error("the team did not come to the leader's second computer");
+  await accepted(c, second);
+  await second.stop();
+  await ada.loads("Lodz Claims").catch(async () => { await w.pass(HOUR); await ada.loads("Lodz Claims"); });
+  await rests(c);
+  await boris.replacesKey();
+  await anna.publishes(A, "Second line");
+  r = await w.until(has(c, ["Warm opening", "Second line"]), { within: 6 * HOUR });
+  check(r.ok && !(await row(c)).owed && !(await led(boris, c)).ended, "after the leader's own new key, made on another computer than said yes, the author's next revision reaches the desk", { row: await row(c), led: await led(boris, c), desk: await ada.replies() });
+  return c;
+};
+legs.behind = async () => {
+  const c = await company("behind"), { w, boris, anna, ada, B, A } = c;
+  await accepted(c);
+  await ada.loads("Lodz Claims").catch(async () => { await w.pass(HOUR); await ada.loads("Lodz Claims"); });
+  await rests(c);
+  boris.offline = true;
+  await anna.publishes(A, "Second line");
+  let r = await w.until(has(c, ["Warm opening", "Second line"]));
+  if (!r.ok) throw new Error("the second revision did not reach the desk");
+  boris.offline = false;
+  const stop = good(await boris.ask("studio:author-stop", B.id, A.catalog, "keep"), "the stop");
+  r = await w.until(has(c, ["Warm opening"]), { within: 6 * HOUR });
+  check(stop.stood === 1 && r.ok, "the revision the leader saw takes the place of one that computer had not taken yet, on the desk too", { stood: stop.stood, desk: await ada.replies() });
+  check(!(await led(boris, c)) && (await offers(anna)).made[0].by === "leader", "and the author is stopped", await led(boris, c));
+  return c;
+};
+legs.lost = async () => {
+  const c = await company("lost"), { w, boris, anna, B, A } = c;
+  good(await anna.ask("studio:offer-make", A.dir, B.id), "the offer");
+  let got = (await offers(boris)).got[0];
+  w.down.service = true;
+  const none = await boris.ask("studio:offer-answer", got.offer, "accept");
+  w.down.service = false;
+  await w.pass(HOUR); await offers(boris);
+  check(!!none.error && !(await led(boris, c)) && (await row(c)).state === "asked", "a yes that did not reach the service lets nothing in", [none, await led(boris, c), await row(c)]);
+  good(await anna.ask("studio:offer-stop", got.offer), "the author's withdrawal");
+  await w.pass(HOUR); await offers(boris); await w.pass(HOUR);
+  check(!(await led(boris, c)), "and withdrawn then, it leaves the leader nothing to settle", await led(boris, c));
+  good(await anna.ask("studio:offer-make", A.dir, B.id), "the offer again");
+  got = (await offers(boris)).got.find((o) => !o.ended);
+  w.down.answer = /\/catalog\/(answer|offers)$/;
+  const lost = await boris.ask("studio:offer-answer", got.offer, "accept");
+  w.down.answer = null;
+  const r = await w.until(async () => ((await led(boris, c)) || {}).rev === 1);
+  check(!!lost.error && r.ok, "one whose answer was lost is acted on once the service says it is accepted", { lost, led: await led(boris, c), row: await row(c) });
+  return c;
+};
+legs.offline = async () => {
+  const c = await company("offline"), { w, boris, anna, B, A } = c;
+  await accepted(c);
+  await w.until(async () => ((await led(boris, c)) || {}).rev === 1);
+  boris.offline = true;
+  const r = good(await boris.ask("studio:author-stop", B.id, A.catalog, "keep"), "the stop"), one = r.led.find((x) => x.catalog === A.catalog);
+  check(!!one && one.stopping === true && one.rev === 1, "stopped with no network, the row stays and says that it waits", r.led);
+  await w.pass(HOUR);
+  check(((await led(boris, c)) || {}).stopping === true && (await row(c)).state === "on", "for as long as it does", [await led(boris, c), await row(c)]);
+  boris.offline = false;
+  const done = await w.until(async () => !(await led(boris, c)) && (await offers(anna)).made[0].by === "leader");
+  check(done.ok, "and online again it is made, with no second press", [await led(boris, c), (await offers(anna)).made[0]]);
+  return c;
+};
+legs.alone = async () => {
+  const c = await company("alone"), { w, anna, boris, B } = c, own = c.A;
+  const dir = good(await anna.ask("studio:new", "Quiet replies", [{ code: "en", label: "English" }]), "the catalog").dir, tag = good(await anna.ask("studio:tag-add", dir, "shelf", { en: "Openers" }), "the shelf").tags[0].id;
+  const id = good(await anna.ask("studio:projects"), "the catalogs").projects.find((p) => p.dir === dir).id; c.A = { dir, tag, catalog: id, name: own.name, replies: [] };
+  good(await anna.ask("studio:card-add", dir, tag, "Quiet line", "A quiet line."), "the reply");
+  good(await anna.ask("studio:offer-make", dir, B.id), "the offer");
+  good(await boris.ask("studio:offer-answer", (await offers(boris)).got[0].offer, "accept"), "the yes");
+  await w.until(async () => (await offers(anna)) && (await row(c)).state === "on", { within: HOUR });
+  const plan = good(await anna.ask("studio:publish-plan", dir), "the plan"), sent = good(await anna.ask("studio:publish", dir, { notes: "First." }), "the publish");
+  check(plan.others.length === 1 && !plan.teams.length && sent.rev === 1 && sent.others.length === 1 && sent.others[0].state === "sent", "it is published to that team alone, and the answer says it has it", { plan: plan.others, sent: sent.others, folder: sent.folder });
+  const r = await w.until(async () => ((await led(boris, c)) || {}).rev === 1);
+  const after = good(await anna.ask("studio:projects"), "the catalogs").projects.find((p) => p.id === id);
+  check(r.ok && !after.teams.length && !after.folder, "the leader's Studio has it, and the author's record names no team or folder of its own", { led: await led(boris, c), folder: after.folder, teams: after.teams });
+  return c;
+};
+
+/* Each leg in a process of its own: the lab has one clock a process. */
+const mine = Object.keys(legs).filter((n) => !ONLY.length || ONLY.includes(n));
+if (mine.length > 1) for (const name of mine) {
+  const r = spawnSync(process.execPath, [fileURLToPath(import.meta.url)], { env: Object.assign({}, process.env, { AUTHORED_ONLY: name }), encoding: "utf8", windowsHide: true, timeout: 20 * 60000 });
+  process.stdout.write(String(r.stdout || "")); if (r.status !== 0) process.stderr.write(String(r.stderr || ""));
+  const n = /RESULT: (?:FAIL (\d+) of |PASS of )(\d+)/.exec(String(r.stdout || ""));
+  asserted += n ? Number(n[2]) : 1; failed += n ? Number(n[1] || 0) : 1;
+}
+else for (const [name, leg] of Object.entries(legs)) {
+  if (!mine.includes(name)) continue;
+  console.log("\n" + name);
+  let c = null;
+  try { c = await leg(); check(!c.w.foreign.length, "nothing outside the lab was reached", c.w.foreign); }
+  catch (e) { check(false, "the leg runs to its end", String(e && e.stack || e)); }
+  if (c) await c.w.done();
+}
+console.log("\n  RESULT: " + (failed ? "FAIL " + failed + " of " : "PASS of ") + asserted);
+process.exit(Math.min(failed, 63));

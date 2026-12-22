@@ -407,6 +407,48 @@
    "sig": "9521a60d31f149a2b07ae67cf8f3ce23ade29b43b0f28153f8c64d7b1fdacfa2e8c7030fd7ecbd46617b6c66901533fcd3dd6969d6e850cc66351b98e1411404"
   },
   {
+   "route": "catalog/offers",
+   "domain": "etiuda-licence-catalog-offers",
+   "signer": "lead",
+   "text": "etiuda-licence-catalog-offers\nd04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737\n1793610000000",
+   "sig": "bdf2b76555c63a6ff5c48c448d51ef7101b835f137245a6b00fe2980509cbfeec5c7e528cdbbfdef0dd0b5c4cb9f10ba7112f9581c73dd73d167494c1b17ca08"
+  },
+  {
+   "route": "catalog/offer",
+   "domain": "etiuda-licence-catalog-offer",
+   "signer": "lead",
+   "text": "etiuda-licence-catalog-offer\nharbour-lamps\nHarbour lamps\nt-1d1d1d1d1d1d1d1d\n8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c\nd04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737\n1793610000000",
+   "sig": "3a43298ad0c15b25c9ab183b59bd7daddb4167d028b38f1b15444ffe2e3bf08012eba6ed3907e729a8f283dbafc470f4cbb51f7737675a976e52b547260b4303"
+  },
+  {
+   "route": "catalog/offer",
+   "domain": "etiuda-licence-catalog-offer-also",
+   "signer": "lead",
+   "text": "etiuda-licence-catalog-offer-also\n6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e\nt-1d1d1d1d1d1d1d1d\nd04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737\n1793610000000\nlicence:6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f",
+   "sig": "b57afdada755827766b600e27d83257387b87d73921b4929ea3aca708a3c305a844410e8f3178852c12d89ab3278f0d976e4905cd079e31b6692e2d72adccf07"
+  },
+  {
+   "route": "catalog/answer",
+   "domain": "etiuda-licence-catalog-answer",
+   "signer": "lead",
+   "text": "etiuda-licence-catalog-answer\n6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e\naccept\nd04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737\n1793610000000",
+   "sig": "2e2ad466d861256874c8b5bce0c6038bf2449be1aa88e6a152ba36096bd3b448991ce4d636fe5bfde2a1cc019413c5d32beb86b2c6447294a5a614c8bfb37101"
+  },
+  {
+   "route": "catalog/stop",
+   "domain": "etiuda-licence-catalog-stop",
+   "signer": "lead",
+   "text": "etiuda-licence-catalog-stop\n6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e\nd04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737\n1793610000000",
+   "sig": "8eb3e8405fc8c65a09b7de8cc8ce2cf8ada7c3a78a9225b7983a74f4caf9085f83fa095722c2b2363178903b9361db9f3c6e1a9dcf54b3e64c31c1c986d28a0c"
+  },
+  {
+   "route": "catalog/stop",
+   "domain": "etiuda-licence-catalog-stop-all",
+   "signer": "lead",
+   "text": "etiuda-licence-catalog-stop-all\n6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e\nd04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737\n1793610000000\nlicence:6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f",
+   "sig": "666edeef300e8cc162dd13140ff44ac81ceb0626a08baff28ae36b9144d1485a2415dbe9720e6b3d1a1cc7a5df8f2829539e6ece3758694e98a3fd0855acc706"
+  },
+  {
    "route": "team/mine",
    "domain": "etiuda-licence-team-mine",
    "signer": "lead",

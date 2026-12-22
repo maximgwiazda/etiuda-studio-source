@@ -556,7 +556,7 @@ function fieldFails(r, theme, dpr, fails) {
    use, and each gap between neighbours is read against --group-gap. Settings sets its groups closer, by its own design. One plant: the rule that spaces a
    pane after a pane, given a selector that matches nothing. */
 const GAP_SHAPES = '<div class="pane" style="height:24px"></div><div class="pane" style="height:24px;margin-top:14px"></div>'
-  + '<div class="pane team-receives" style="height:24px"></div><div class="cols team-cols"><div class="pane" style="height:24px"></div><div class="pane" style="height:24px"></div></div>'
+  + '<div class="pane team-receives" style="height:24px"></div><div class="cols" style="grid-template-columns:minmax(0,1fr)"><div class="pane" style="height:24px"></div><div class="pane" style="height:24px"></div></div>'
   + '<div class="pane" style="height:24px"></div>';
 async function gapReads(browser, url) {
   const page = await openCatalogPage(browser, url, "dark", 1);

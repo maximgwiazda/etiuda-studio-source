@@ -348,19 +348,14 @@ async function windowHalf() {
   };
   /* The publish window's one note, its shown language's box: it reaches the desks and the archive alike. */
   const NOTE_BOX = "#dlg textarea[data-lead]:not([hidden])";
-  /* WHAT THE OPEN PROJECT HOLDS AS ITS FOLDER, read where the screen says it: Where it goes names a shared folder under the team's
-     line, its last part in data-leaf (ui/app.js prTeamHtml). Settings named it as Writes to until a team became the only place a catalog publishes,
-     and names only the relay now. A folder planted on disk is the page's once this says it, so a publish is pressed only then. */
+  /* A folder planted on disk is read from disk by the press's own plan; the page has only to hold that the catalog is on a team, or
+     Publish asks for one. */
   const cover = async (notes, folder) => {
     await press('[data-act="publish"]', 900);
     if (folder) {
       await settleOn(page, '!!document.querySelector("#dlg textarea[data-lead]:not([hidden])") || !!document.querySelector("#dlg [data-pr-noteam]")', { bound: 30000 });
       if (!(await page.$(NOTE_BOX)))
         throw new Error("page did not hold folder " + folder + ": Publish asked for a team, so the open project has none");
-      const leaf = path.basename(folder);
-      await settleOn(page, '((document.querySelector("#dlg .pwd-via") || { getAttribute: () => "" }).getAttribute("data-leaf") || "") === ' + JSON.stringify(leaf), { bound: 15000 });
-      const named = await page.evaluate(() => { const v = document.querySelector("#dlg .pwd-via"); return v ? v.getAttribute("data-leaf") || "" : ""; });
-      if (named !== leaf) throw new Error("page did not hold folder " + folder + ": the publish window names " + JSON.stringify(named));
     }
     await put(NOTE_BOX, notes);
   };

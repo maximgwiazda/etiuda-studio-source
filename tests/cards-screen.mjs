@@ -137,9 +137,9 @@ function missingMembers(seen, required, ordered) {
 }
 
 const CARD_IDS = ["c-one", "c-two", "c-three"];
-/* The foot of the window of a card made in this draft, which is unpublished: Delete and Duplicate, in that order. A published card
+/* The foot of the window of a card made in this draft, which is unpublished: Duplicate and Delete, in that order. A published card
    shows Duplicate and Retire or Restore instead, and this leg has none, so Retire is not asserted here. */
-const CARD_ACTS = ["Delete reply", "Duplicate"];
+const CARD_ACTS = ["Duplicate", "Delete reply"];
 const FILTER_WORDS = ["Active", "Retired", "All"];
 function filterHeld(view) {
   const labels = ((view || {}).labels || []).map(s => String(s));

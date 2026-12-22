@@ -331,9 +331,12 @@
   }
   /* THE MESSAGE TO COPY, for a leader to send by their own means: the email's own words (service/licence/mail.mjs), without its footer. */
   function tmMessage(address) {
-    const teams = S.teams || [], team = teamName(teams[Math.max(0, Math.min(S.teamTab || 0, teams.length - 1))]);
-    const name = S.lic && typeof S.lic.accountName === "string" ? S.lic.accountName.trim() : "";
-    return (name ? [T("{NAME} invites you to {TEAM}.", { NAME: name, TEAM: team }), ""] : []).concat([
+    /* As the email quotes them: a mark that could close the quotation is an apostrophe. */
+    const quotable = (s) => String(s).replace(/["\p{Pi}\p{Pf}\u201a\u201e\u2033\u02ee\u05f4\u301d-\u301f\uff02]/gu, "'").replace(/'{2,}/g, "'");
+    const teams = S.teams || [], team = quotable(teamName(teams[Math.max(0, Math.min(S.teamTab || 0, teams.length - 1))]));
+    const name = S.lic && typeof S.lic.accountName === "string" ? quotable(S.lic.accountName.trim()) : "";
+    return [T("Invitation to a team in Etiuda: “{TEAM}”.", { TEAM: team }), ""].concat(
+      name ? [T("“{NAME}” invites you to the team “{TEAM}”.", { NAME: name, TEAM: team }), ""] : [], [
       T("The team's ready replies to customers are in Etiuda Desk, a program for your computer."), "",
       "1. " + T("Install Etiuda Desk from etiuda.dev. If your company installs programs for you, ask its IT department."),
       "2. " + T("Sign in with this address: {ADDRESS}.", { ADDRESS: address }), "3. " + T("Press Join on the invitation."), "",
@@ -772,14 +775,15 @@
   }
   /** What one answer of the invitation call comes to. The refusal's `why` is the shell's name for its sentence. */
   function piOutcome(r) {
-    if (r && !r.error) return { k: "invited" };
+    /* `unmailed`: on the list, its email met the day's limit; its row under Waiting says so, and it is not counted as invited. */
+    if (r && !r.error) return r.mail === "limit" ? { k: "invited", unmailed: true } : { k: "invited" };
     const said = errOf(r), why = said && typeof said === "object" ? said.why : "";
     if (why === "already-invited-named") return { k: "held", name: said.vars && said.vars.NAME };
     if (why === "already-invited") return { k: "held" };
     if (why === "invite-several") return { k: "several" };
     if (why === "invite-not-signed-in") return { k: "nosignin" };
     if (why === "invite-gone") return { k: "gone" };
-    if (why === "invite-domain") return { k: "domain", said };
+    if (why === "invite-domain" || why === "invite-public-domain") return { k: "domain", said };
     if (why === "lead-name-address") return { k: "bad" };
     if (why === "unreached") return { k: "unsent" };
     if (why === "slow-down") return { k: "limit" };
@@ -805,6 +809,12 @@
       default: return "";
     }
   }
+  /** What a press says at once where every address it sent met the day's limit; "" otherwise. */
+  const piUnmailed = (rows) => {
+    const n = rows.filter((x) => x.o && x.o.unmailed).length;
+    return n && !rows.some((x) => x.o && x.o.k === "invited" && !x.o.unmailed)
+      ? T("Not emailed today: {N}.", { N: num(n) }) + " " + T("Today's limit is reached. The emails can be sent tomorrow.") : "";
+  };
   /** A list sent, row by row: each waiting row goes through the one-person call after the last answered; the servers silent once, the rest is not sent. */
   async function piRun(L) {
     const dir = L.dir, at = piKey(dir);
@@ -986,7 +996,7 @@
        that no catalog here carries, in turn, else by its id. */
     const knownTitles = new Set(ps.map((p) => p && (p.name || p.title)).filter(Boolean));
     const unused = (cur.teammates || []).map((m) => m && m.catalog && m.catalog.title).filter((x) => x && !knownTitles.has(x));
-    cats.forEach((cid) => {
+    cats.filter((id) => !core.ctWrites(cur.id, id)).forEach((cid) => {
       /* The Library's row first, as it carries the catalog's name where the team's own entry carries none. */
       const pr = (S.projects || []).find((p) => p && p.dir && (p.id === cid || ps.some((x) => x && x.id === cid && x.dir && samePath(x.dir, p.dir))))
         || ps.find((p) => p && p.id === cid);
@@ -1000,10 +1010,11 @@
       beside.push('<p class="tm-dim tp-orphan">' + esc(title ? T("{TITLE}, not among this Studio's catalogs", { TITLE: title }) : T("catalog {ID}, not among this Studio's catalogs", { ID: cid }))
         + (teamTakes(cur) ? " " + tpBtn("remove", T("Take off this team"), "team-catalog-leave", ' data-dir="" data-team="' + esc(cur.id) + '" data-cat="' + esc(cid) + '"') : "") + "</p>");
     });
-    if (!links.length && !beside.length) return tmRow("catalogs", esc(T("No catalog reaches this team yet.")), tpBtn("catalog", T("Choose one under Catalogs"), "tp-lib", ' data-dir=""'));
+    const authors = core.ctAuthorRows(cur.id).map((r) => tmRow(r.key, r.say, r.beside, r.look ? "look" : "", " data-tm-author")).join("");
+    if (!links.length && !beside.length) return authors || tmRow("catalogs", esc(T("No catalog reaches this team yet.")), tpBtn("catalog", T("Choose one under Catalogs"), "tp-lib", ' data-dir=""'));
     const last = links.length > 1 ? links.pop() : "";
     const say = !links.length ? "" : last ? T("The team receives {LIST} and {LAST}.", { LIST: links.join("; "), LAST: last }) : T("The team receives {LIST}.", { LIST: links[0] });
-    return tmRow("catalogs", say, beside.join(""));
+    return tmRow("catalogs", say, beside.join("")) + authors;
   }
   function tmSayHtml(d, dir, team, people, banners) {
     const led = team.led !== false, gap = tmGap(team), P = S.people && samePath(S.people.dir, dir) ? S.people : null, rows = [];
@@ -1122,6 +1133,7 @@
     return "<h2>" + esc(T("Add people to {TEAM}", { TEAM: teamName(t) })) + '</h2><div class="body tm-add"><label for="tmAddText">' + esc(label) + "</label>"
       + '<textarea id="tmAddText" rows="3" spellcheck="false" maxlength="20000">' + esc(tmAdd().text) + '</textarea><div data-tm-picks>' + tmPickHtml() + '</div><div data-tm-count>' + tmCountHtml() + "</div><p>"
       + esc(S.people && S.people.mailing ? T("Each person gets an email with the steps. The invitation waits in Etiuda Desk until they sign in with that address.")
+        + (S.people.mailFrom ? " " + T("The email shows your sign-in address: {ADDRESS}.", { ADDRESS: S.people.mailFrom }) : "")
         : T("No email is sent. The invitation appears in Etiuda Desk when the person signs in with that address.")) + "</p></div>"
       + '<div class="foot"><span class="spacer"></span><button class="btn" data-act="cover-close">' + esc(T("Cancel")) + "</button>"
       + '<button class="btn solid" data-act="tm-add-go"' + (tmCan() ? "" : " disabled") + ">" + esc(T("Confirm")) + "</button></div>";
@@ -1442,6 +1454,7 @@
     S.people.staysKept = whole && Array.isArray(r.staysKept) ? r.staysKept.filter((x) => typeof x === "string" && /^[0-9a-f]{64}$/.test(x)) : [];
     S.people.invites = whole && Array.isArray(r.invites) ? r.invites : [];
     S.people.mailing = whole && r.mailing === true;
+    S.people.mailFrom = S.people.mailing && typeof r.mailFrom === "string" ? r.mailFrom : "";
     S.people.confirms = whole && Array.isArray(r.confirms) ? r.confirms : [];
     /* Who left this team for a licence of their own, each by the name the shell gives (studio:people-list's `left`). */
     S.people.left = whole && Array.isArray(r.left) ? r.left.filter((x) => x && typeof x.name === "string" && x.name) : []; /* plant:left-tp-load */
@@ -1724,8 +1737,8 @@
     L.rows = no.concat(rows.filter((x) => !refused.includes(x)));
     const left = L.rows.some((x) => x.o && x.o.k !== "invited" && x.o.k !== "dup");
     piKeep(dir, left ? L : null);
-    const sent = rows.filter((x) => x.o && x.o.k === "invited").length;
-    const note = [sent ? T("Invited: {N}.", { N: num(sent) }) : "", admitted ? T("Admitted: {N}.", { N: num(admitted) }) : ""].filter(Boolean).join(" ");
+    const sent = rows.filter((x) => x.o && x.o.k === "invited" && !x.o.unmailed).length;
+    const note = [sent ? T("Invited: {N}.", { N: num(sent) }) : piUnmailed(rows), admitted ? T("Admitted: {N}.", { N: num(admitted) }) : ""].filter(Boolean).join(" ");
     /* Where the field cannot take them back, they stay on the list with why rather than being lost. */
     const listThem = () => { if (refused.length) { L.rows = L.rows.concat(refused); piKeep(dir, L); } };
     if (!onTeamDir(dir)) return listThem();
@@ -2126,8 +2139,11 @@
     "invite-list-retry": async () => {
       const dir = teamTargetDir(), L = piListAt(dir);
       if (!L || L.busy || !API || !API.personInvite) return;
-      L.rows.forEach((x) => { if (piAgain(x.o)) x.o = null; });
+      const again = L.rows.filter((x) => piAgain(x.o));
+      again.forEach((x) => { x.o = null; });
       await piRun(L);
+      const said = onTeamDir(dir) ? piUnmailed(again) : "";
+      if (said) { S.dkNote = [said]; paint(); }
     },
     "invite-list-dismiss": () => {
       const dir = teamTargetDir(), L = piListAt(dir);

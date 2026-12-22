@@ -87,8 +87,10 @@ async function call(ask, route, body, max) {
   if (json.agent === true) no.agent = true; /* plant:client-agent-carry */
   /* invite's "already-invited" names the lead whose invitation stands, said in Studio's sentence. */
   if (no.reason === "already-invited" && typeof json.name === "string" && json.name.trim()) no.name = textOr(json.name.trim(), 128); /* plant:client-invite-held */
-  /* invite's "domain" names the domain it may not email, said in Studio's sentence. */
-  if (no.reason === "domain" && typeof json.domain === "string") no.domain = textOr(json.domain, 253);
+  /* invite's "domain" names the domain it may not email, `public` where it is a public mail service; licence/set's "public-domain" the one
+     it would not list. Each is said in Studio's sentence. */
+  if ((no.reason === "domain" || no.reason === "public-domain") && typeof json.domain === "string") no.domain = textOr(json.domain, 253);
+  if (no.reason === "domain" && json.public === true) no.public = true;
   /* invite's "removed" says where it was the mark of a pasted list, not the person's rank, that refused it. */
   if (no.reason === "removed" && json.listed === true) no.listed = true;
   /* owner/take's "owned" names who took the ownership first, said in Studio's sentence. */
@@ -1506,23 +1508,6 @@ async function peopleAct(ask, open, act, persons, now, fresh) {
   return { ok: true, people: people.map((x) => Object.assign({ person: x.person, did: x.did }, x.did === "kept" ? { why: x.why } : {})), seats, led: r.led === true };
 }
 
-/** The owner's teams (team/list), signed by the lead's key: {ok, teams: [{team, label, lead, size, members: [{person, name, address}],
- *  waiting?: {order, to, name, at}}], more} or a refusal. A team of no team id's shape is dropped, a leader or member of no pseudonym's shape
- *  is none, and no code is kept. `waiting` is a Change team leader the team still waits on, kept only whole: the order by its 32-hex id, the
- *  new leader by pseudonym, the name kept for them or null, and when it was ordered. */
-async function teamList(ask, open, now) {
-  const lead = open.public, t = Math.floor(now);
-  const a = await call(ask, "team/list", Object.assign({ lead, t, sig: signHex(open, Q.teamListBytes(Object.assign({ lead, t }, namedLicence(open)))) }, namedLicence(open)), LIST_ANSWER_MAX);
-  if (a.ok !== true) return a;
-  const waitOf = (w) => (w && typeof w === "object" && HANDLE_RE.test(String(w.order)) && PERSON_RE.test(String(w.to))
-    ? { waiting: { order: w.order, to: w.to, name: textOr(w.name, 128), at: count(w.at) } } : {}); /* plant:team-list-client-waiting */
-  const teams = (Array.isArray(a.teams) ? a.teams : []).filter((x) => x && TEAM_RE.test(String(x.team))).slice(0, 100).map((x) => Object.assign({
-    team: x.team, label: textOr(x.label, 128), lead: PERSON_RE.test(String(x.lead)) ? x.lead : null, size: count(x.size),
-    ...(Number.isSafeInteger(x.since) && x.since > 0 ? { since: x.since } : {}),
-    members: (Array.isArray(x.members) ? x.members : []).filter((m) => m && PERSON_RE.test(String(m.person))).slice(0, 60).map(whoOfRow) }, waitOf(x.waiting))); /* plant:team-list-client */
-  return { ok: true, teams, more: a.more === true };
-}
-
 /** The owner's Change team leader (team/leader), signed by the lead's key: every member of team `team` to the team leader of pseudonym `to`,
  *  waiting until that leader's Studio takes the team over; with `to` the team's former leader while such an order waits, the order is put
  *  back. {ok, order, moved, desks}, `order` null where it was put back, or a refusal. Something that is no team id or no pseudonym sends nothing. */
@@ -1915,7 +1900,7 @@ async function listPeople(ask, open, now) {
   const left = (Array.isArray(a.left) ? a.left : []).filter((x) => x && PERSON_RE.test(String(x.person)) && (x.team === null || TEAM_RE.test(String(x.team)))
     && (x.why === "own-licence" || x.why === "no-seat") && Number.isSafeInteger(x.at) && x.at > 0).slice(0, 200)
     .map((x) => Object.assign({ person: x.person, team: x.team, at: x.at }, x.why === "no-seat" ? { why: "no-seat", name: textOr(x.name, 200) } : {}));
-  return Object.assign({ ok: true, people, asks, invites }, a.mailing === true ? { mailing: true } : {}, reduction ? { reduction } : {}, staysKept.length ? { staysKept } : {}, moves.length ? { moves } : {},
+  return Object.assign({ ok: true, people, asks, invites }, a.mailing === true ? { mailing: true } : {}, typeof a.mailFrom === "string" && a.mailFrom.length <= 254 ? { mailFrom: a.mailFrom } : {}, reduction ? { reduction } : {}, staysKept.length ? { staysKept } : {}, moves.length ? { moves } : {},
     orders.length ? { orders } : {}, orders.length && a.ordersMore === true ? { ordersMore: true } : {},
     movesEnded.length ? { movesEnded } : {}, left.length ? { left } : {}); /* plant:left-client-list */
 }
@@ -1963,6 +1948,47 @@ async function myTeams(ask, open, now) {
     .map((x) => ({ team: x.team, since: Number.isSafeInteger(x.since) ? x.since : null, on: x.on, size: count(x.size), moving: x.moving === true,
       door: x.door.state === "elsewhere" ? { state: "elsewhere", key: x.door.key, seen: Number.isSafeInteger(x.door.seen) ? x.door.seen : null } : { state: x.door.state } }));
   return { ok: true, teams, ended: (Array.isArray(a.ended) ? a.ended : []).filter((x) => TEAM_RE.test(String(x))) };
+}
+
+/** THE CATALOGS OFFERED TO TEAMS LED BY SOMEBODY ELSE (core.mjs catalog/offers), signed by the lead's key: {ok: true, made, got, teams, all}. `made` are the
+ *  offers of this key's catalogs, `got` those to a team this person leads, each with its author's key and box, `teams` the licence's teams of other
+ *  leaders, and `all`, for an administrator alone, every offer on the licence they named; or a refusal. One row: {offer, catalog, name, team, label, leader,
+ *  author, via, at, accepted, ended, by}, a time 0 where it has none. A row of another shape is left out. */
+const OFFER_ID_RE = /^[0-9a-f]{32}$/, OFFER_CATALOG_RE = /^[a-z0-9][a-z0-9-]{2,63}$/, OFFER_KEY_RE = /^[0-9a-f]{64}$/;
+async function catalogOffers(ask, open, now) {
+  const lead = open.public, t = Math.floor(now), body = Object.assign({ lead, t }, namedLicence(open));
+  const a = await call(ask, "catalog/offers", Object.assign(body, { sig: signHex(open, Q.catalogOffersBytes(body)) }));
+  if (a.ok !== true) return a;
+  const list = (v) => (Array.isArray(v) ? v : []).filter((x) => x && typeof x === "object");
+  const row = (x) => ({ offer: x.offer, catalog: x.catalog, name: textOr(x.name, 128), team: x.team, label: textOr(x.label, 128), leader: textOr(x.leader, 128), author: textOr(x.author, 128),
+    via: x.via === "admin" ? "admin" : "author", at: count(x.at), accepted: count(x.accepted), ended: count(x.ended), by: typeof x.by === "string" ? x.by : "" });
+  const rows = (v, more) => list(v).filter((x) => OFFER_ID_RE.test(String(x.offer)) && OFFER_CATALOG_RE.test(String(x.catalog)) && TEAM_RE.test(String(x.team))).map((x) => Object.assign(row(x), more ? more(x) : {}));
+  return { ok: true,
+    made: rows(a.made, (x) => Object.assign(x.via === "admin" ? { again: textOr(x.again, 128) } : {}, OFFER_ID_RE.test(String(x.rt)) && typeof x.url === "string" ? { rt: x.rt, url: x.url, leads: (Array.isArray(x.leads) ? x.leads : []).filter((k) => OFFER_KEY_RE.test(String(k))) } : {})),
+    got: rows(list(a.got).filter((x) => OFFER_KEY_RE.test(String(x.key)) && OFFER_KEY_RE.test(String(x.box))), (x) => ({ key: x.key, box: x.box })), /* plant:au-client-got */
+    teams: list(a.teams).filter((x) => TEAM_RE.test(String(x.team))).map((x) => ({ team: x.team, label: textOr(x.label, 128), leader: textOr(x.leader, 128) })),
+    ...(Array.isArray(a.all) ? { all: rows(a.all) } : {}) };
+}
+/** A catalog of this Studio's offered to a team of another leader (catalog/offer): `o` {catalog, name, team, box}, `box` the public half this key's
+ *  revisions are sealed with. {ok: true, offer}, or a refusal: "team" where it is no such team, "offered" where another author's stands there. */
+async function catalogOffer(ask, open, o, now) {
+  const body = { catalog: o.catalog, name: o.name, team: o.team, box: o.box, lead: open.public, t: Math.floor(now) };
+  return call(ask, "catalog/offer", Object.assign(body, { sig: signHex(open, Q.catalogOfferBytes(body)) }));
+}
+/** The same by an administrator, from an offer its author has made: that catalog, to `team` as well. */
+async function catalogOfferAlso(ask, open, offer, team, now) {
+  const body = Object.assign({ offer: String(offer), team: String(team), lead: open.public, t: Math.floor(now) }, namedLicence(open));
+  return call(ask, "catalog/offer", Object.assign(body, { sig: signHex(open, Q.catalogOfferAlsoBytes(body)) }));
+}
+/** The team leader's answer to an offer, `say` "accept" or "decline" (catalog/answer). */
+async function catalogAnswer(ask, open, offer, say, now) {
+  const body = { offer: String(offer), say: String(say), lead: open.public, t: Math.floor(now) };
+  return call(ask, "catalog/answer", Object.assign(body, { sig: signHex(open, Q.catalogAnswerBytes(body)) }));
+}
+/** One offer stopped, by its author or the team's leader; or, `all` by an administrator, that catalog on every team it was offered to (catalog/stop). */
+async function catalogStop(ask, open, offer, all, now) {
+  const body = Object.assign({ offer: String(offer), lead: open.public, t: Math.floor(now) }, all ? namedLicence(open) : {});
+  return call(ask, "catalog/stop", Object.assign(body, { sig: signHex(open, all ? Q.catalogStopAllBytes(body) : Q.catalogStopBytes(body)) }));
 }
 
 /** This Studio's own person taking up their team `team` into `target`, a team this Studio made and set a door of (core.mjs team/take), signed by the
@@ -2109,9 +2135,9 @@ const keyEndFlow = (io, provider, open, key, clock) => signInFlow(io, provider, 
 
 export { signinTurned, quietCheck, take, planFor, grantHeld, CHECK_MS, RETRY_MS, ENDED, PAID_ENDED, BEFORE_SIGNIN,
   SIGN_IN_PROVIDERS, PROVIDERS_NOW, signInProviders, signInPreview, providerOf, authorizeRequest, loopbackAnswer, loopbackEnds, codeForm, refreshForm,
-  tokensOf, signIn, signInRenew, sealRefresh, signInFlow, renewSignIn, keepWho, afterCheck, renewsUnseated, seatList, seatListPage, teamList, teamLeader, makeLead, stopLead,
+  tokensOf, signIn, signInRenew, sealRefresh, signInFlow, renewSignIn, keepWho, afterCheck, renewsUnseated, seatList, seatListPage, teamLeader, makeLead, stopLead,
   invitePerson, withdrawInvite, admitAsk, refuseAsk, searchPeople, addressForm, setOrgDesks, setInviteDomains, freeSeat, SEAT_REFUSED, STAY_REFUSED, seatStay, SEAT_CODE,
-  listPeople, LIST_PAGES, admitPerson, withdrawPerson, setDoors, moveTeam, moveTaken, moveState, endTeam, myTeams, takeTeam, storeStudio, storeKeys, teamKey, licenceAdmin, adminCard, adminCheck, SIGNIN_SECRET_FILE, SIGNIN_SECRET_SHAPE, signinSecretRead, setSigninPacked, signinSecretPart, traceLine,
+  listPeople, LIST_PAGES, admitPerson, withdrawPerson, setDoors, moveTeam, moveTaken, moveState, endTeam, myTeams, catalogOffers, catalogOffer, catalogOfferAlso, catalogAnswer, catalogStop, takeTeam, storeStudio, storeKeys, teamKey, licenceAdmin, adminCard, adminCheck, SIGNIN_SECRET_FILE, SIGNIN_SECRET_SHAPE, signinSecretRead, setSigninPacked, signinSecretPart, traceLine,
   setSigninPolicy, pinnedProviders, pinRefuses, whoOf, serviceScopeOf, ACCESS_MAX,
   PICTURE_SCOPE, PICTURE_OFF_MS, PICTURE_MAX, accountOf, accountKept, pictureRefused, pictureTokenOf, pictureType, pictureFetch,
   PLATFORM, keysList, keyEnd, keysEndOthers, keyEndFlow, administersOf, cancelTransfer, dismissLapse, withdrawCoadmin,

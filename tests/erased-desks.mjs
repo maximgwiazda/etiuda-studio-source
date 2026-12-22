@@ -83,7 +83,11 @@ const EXPECTED = 4 + 7;
    WAS: 718825b54820f43b8cd23f20dfe8ba23f694d5ba3e677775700fe76a7bb22971 */
 /* Moved again: a removal of someone with no computer waits until the relay holds the leader's record of it, and answers who was taken off and which computers have
    no known person. Nothing of erasing reaches the block. WAS: 410663c73fb235f471ecdade5ffc9b8d092991e52872bc1930e6a18a07494750 */
-const REMOVE_SHA = "ecdb229e197903cca9e6606c0767ae7b32d8d236476fc1df2158859c103ad4a6";
+/* Moved again: a removal that waits keeps the computer's key, and its record says where the person stays by another. Nothing of erasing reaches the block.
+   WAS: ecdb229e197903cca9e6606c0767ae7b32d8d236476fc1df2158859c103ad4a6 */
+/* Moved again: a removal out of step on a team that is another leader's by now is let go of there and then. Nothing of erasing reaches the block.
+   WAS: b9144d814864fe348c7b52098cd7898def0f39299f62218b9dd8c36585969140 */
+const REMOVE_SHA = "21ea99ad45f21439a58a79d70a7badf178755ab538f0039b42b0a087070b83fb";
 
 let asserted = 0, failed = 0, skipped = 0;
 function check(cond, line) {

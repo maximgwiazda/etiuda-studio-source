@@ -372,7 +372,8 @@ export async function movingWorld(name, o) {
   const signin = path.join(lab, "signin-lab.json");
   fs.writeFileSync(signin, JSON.stringify({ service: LICENCE_BASE, clientIds: { microsoft: MS_CLIENT }, root: RL.GRANT_ROOT_PUB }));
 
-  /* The network between them. `p.offline` is one program with no network; `w.down` a server that answers nobody. */
+  /* The network between them. `p.offline` is one program with no network; `w.down` a server that answers nobody, `w.down.answer` the
+     requests to the licence service that are done and whose answer is lost. */
   let flying = 0, touched = 0, ip = 0;
   async function net(p, m) {
     const line = [p.name, m.method, m.url.replace(/^https:\/\/etiuda\.dev/, ""), 0];
@@ -387,6 +388,7 @@ export async function movingWorld(name, o) {
     if (m.url.startsWith(LICENCE_BASE)) {
       if (down.service) throw new Error("the service does not answer");
       const r = await service.fetch(new Request(m.url, Object.assign({}, init, { headers: Object.assign({}, m.headers, { "cf-connecting-ip": "198.51.100." + ((ip = ip + 1) % 250) + "-" + ip }) })), env);
+      if (down.answer && down.answer.test(m.url)) throw new Error("the service's answer is lost");
       return { status: r.status, headers: Object.fromEntries(r.headers), body: Buffer.from(await r.arrayBuffer()) };
     }
     if (m.url.startsWith(RELAY_BASE)) {

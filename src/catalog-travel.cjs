@@ -37,8 +37,9 @@ const PROJECT_FILE = "project.json", DRAFT_FILE = "draft.json", ARCHIVE = "archi
 /* What a revision changed, kept beside it (src/revision-story.mjs): each computer makes its own, so it never travels. */
 const SUMMARY_FILE = "summary.json";
 /* The fields of project.json that are this computer's own (the open's stamp, the account, the folder it publishes to, that folder's
-   place, `publishing`, the publish it has not finished, and `lost`, the kept file a mend has still to say), so they neither travel nor are taken. */
-const LOCAL_FIELDS = ["opened", "account", "folder", "place", "lost", "publishing"]; /* plant:ct-local-fields */
+   place, `publishing`, the publish it has not finished, `lost`, the kept file a mend has still to say, and `others`, which each computer is told by the
+   licence service), so they neither travel nor are taken. */
+const LOCAL_FIELDS = ["opened", "account", "folder", "place", "lost", "publishing", "others"]; /* plant:ct-local-fields */
 /* A catalog's teams travel by which they are and where they stand on the server; what this computer wrote and sent to each stays here
    (src/on-teams.cjs). */
 const TEAM_FIELDS = ["team", "relay", "plain"]; /* plant:ct-team-fields */

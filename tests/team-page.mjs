@@ -153,7 +153,7 @@ function world(o) {
   }
   /* Invitations as the service says their email went: sent, held back, the day's ceiling, failed. */
   const mailed = [["sent", "sent"], ["held", "held"], ["listed", "listed"], ["limit", "limit"], ["failed", "failed"], ["off", "off"], ["unsure", "unsure"]].map(([id, mail]) => ({ invite: id, address: id + "@example.test", at: NOW - 8 * H, mail, mailAt: NOW - 8 * H }));
-  return { catalogs, teams, facts, people: { people: list, away, mailing: !!(o && o.mailing), invites: o && o.quiet ? [] : o && o.mail ? mailed : [Object.assign({ invite: "i1", address: "new.person@example.test", at: NOW - 8 * H }, o && o.elsewhere ? { elsewhere: true } : {})], confirms } };
+  return { catalogs, teams, facts, people: { people: list, away, mailing: !!(o && o.mailing), mailFrom: o && o.from, invites: o && o.quiet ? [] : o && o.mail ? mailed : [Object.assign({ invite: "i1", address: "new.person@example.test", at: NOW - 8 * H }, o && o.elsewhere ? { elsewhere: true } : {})], confirms } };
 }
 
 async function boot(browser, o) {
@@ -839,7 +839,10 @@ const LEGS = {
     const { invitationMail } = await import("../service/licence/mail.mjs");
     /* The email's own plain words, without its footer. */
     const team = await page.evaluate(() => window.STUDIO_FACTS.team.name);
-    const mail = invitationMail({ name: "Jan Kowal", team, address: "failed@example.test", lang: "en", firm: [] }).text.split("\n\nPrivacy:")[0].replace(/\u2060/g, "");
+    /* A leader sends the copy themselves: its first line is the subject, and it has neither the line on the names nor the sender's address. */
+    const sample = invitationMail({ name: "Jan Kowal", team, address: "failed@example.test", lang: "en", firm: [] });
+    const mail = (sample.subject + "." + sample.text.slice(sample.text.indexOf("\n"))).replace("\nBoth names were chosen by the sender, not by Etiuda.", "")
+      .split("\n\nPrivacy:")[0].replace(/\u2060/g, "");
     seen.copied = (await page.evaluate(() => window.__copied.slice())).map((t) => t.replace(/\u00a0/g, " "));
     f.copy = seen.copied.length === 1 && seen.copied[0] === mail;
     await click(page, '#main [data-person-invited="failed"] [data-act="person-invite-again"]'); await W(100);
@@ -862,7 +865,12 @@ const LEGS = {
       return /@elsewhere\.example$/.test(a) ? { error: "x", said: { frame: "{DOMAIN} is not among the domains your organisation allows. The licence's owner can add it in Administration.", vars: { DOMAIN: "elsewhere.example" }, why: "invite-domain" } } : { error: null }; }; });
     await click(page, '#main [data-act="team-add"]'); await W(250);
     seen.open = await bubble(page);
-    f.words = /Each person gets an email with the steps\. The invitation waits in Etiuda Desk until they sign in with that address\./.test(seen.open.replace(/\u00a0/g, " ")) && !/No email is sent/.test(seen.open);
+    f.words = /Each person gets an email with the steps\. The invitation waits in Etiuda Desk until they sign in with that address\./.test(seen.open.replace(/\u00a0/g, " ")) && !/No email is sent/.test(seen.open) && !/sign-in address/.test(seen.open);
+    const known = await boot(browser, { mailing: true, from: "jan.kowal@example.test" });
+    await click(known.page, '#main [data-act="team-add"]'); await W(250);
+    seen.from = (await bubble(known.page)).replace(/\u00a0/g, " ");
+    await known.page.close();
+    f.from = /until they sign in with that address\. The email shows your sign-in address: jan\.kowal@example\.test\./.test(seen.from);
     await addType(page, "ann@example.test\nal@elsewhere.example\nbo@example.test\ncy@elsewhere.example"); await click(page, '#dlg [data-act="tm-add-go"]'); await W(900);
     seen.after = (await bubble(page)).replace(/\u00a0/g, " ");
     await shot(page, "tp31-refused");
@@ -885,6 +893,26 @@ const LEGS = {
     f.kept = /al@elsewhere\.example/.test(seen.kept);
     await later.page.close();
     check(Object.values(f).every(Boolean), "tp31 Add people says an email goes; a pasted list sends the others and keeps the refused addresses at the field with why, said once", { f, seen, errors });
+  },
+  async tp32(browser) {
+    const { page, errors } = await boot(browser, { mailing: true }), f = {}, seen = {};
+    await page.evaluate(() => { window.__inv = []; const P = window.STUDIO_PEOPLE;
+      window.STUDIO.personInvite = async (d, a) => { window.__inv.push(a); const mail = /^ann@/.test(a) ? "sent" : "limit";
+        P.invites.push({ invite: a, address: a, at: Date.now(), mail, mailAt: Date.now() }); return { error: null, invite: a, mail }; }; });
+    await click(page, '#main [data-act="team-add"]'); await W(250);
+    await addType(page, "ann@example.test\nbo@example.test\ncy@example.test"); await click(page, '#dlg [data-act="tm-add-go"]'); await W(900);
+    if (await page.evaluate(() => !!document.querySelector('#main .tm-more [data-act="tm-all"]'))) { await click(page, '#main .tm-more [data-act="tm-all"]'); await W(250); }
+    seen.sent = await page.evaluate(() => window.__inv.join());
+    seen.note = await note(page);
+    seen.refused = await page.evaluate(() => document.querySelectorAll("#main [data-invite-row]").length);
+    seen.rows = await page.evaluate(() => ["bo@example.test", "cy@example.test"].map((id) => { const r = document.querySelector('#main [data-person-invited="' + id + '"]');
+      return r ? r.querySelector(".t small").textContent + " / " + ((r.querySelector(".tm-lim") || {}).textContent || "") : ""; }).map((x) => x.replace(/\u00a0/g, " ")));
+    f.all = seen.sent === "ann@example.test,bo@example.test,cy@example.test";
+    f.counted = /Invited: 1\./.test(seen.note) && seen.refused === 0;
+    f.said = seen.rows.join("|") === Array(2).fill("Email not sent / Today's limit is reached. It can be sent tomorrow.").join("|");
+    f.errors = errors.length === 0;
+    await page.close();
+    check(Object.values(f).every(Boolean), "tp32 a pasted address whose email met the day's limit is not counted as invited: its row on the list says the email was not sent and why", { f, seen, errors });
   },
 };
 /* ---- the selection, as a person makes and reads it ---- */

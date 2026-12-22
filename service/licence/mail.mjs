@@ -26,11 +26,19 @@ export const sendable = address => /^[A-Za-z0-9._%+'&-]+@[^@]*$/.test(address);
 /* Whether this service emails anyone at all: set up, and its list naming an address. */
 export const mailSends = env => !!mailSetup(env) && /[^\s,;]/.test(String(env.MAIL_ONLY_TO || ""));
 
-/* ONE INBOX AS THE DAY'S LIMIT COUNTS IT: lower case, without a +tag, and at Gmail without dots. For the counter only. */
+/* ONE INBOX AS THE DAY'S LIMIT COUNTS IT: lower case, without a +tag, one name for a provider's sister domains and without the marks it
+   reads past. The folding is for the counter alone: never the invitation's key, the address written to or who may join. Every domain here
+   is a public mail service (publicDomain). */
+const ONE_INBOX = [
+  [/^(?:gmail|googlemail)\.com$/, "gmail.com", b => b.replace(/\./g, "")],
+  [/^(?:proton\.me|protonmail\.com|protonmail\.ch|pm\.me)$/, "proton.me", b => b.replace(/[._-]/g, "")],
+  [/^(?:icloud|me|mac)\.com$/, "icloud.com", b => b],
+  [/^(?:yandex\.(?:com?\.)?[a-z]{2,3}|ya\.ru)$/, "yandex.ru", b => b.replace(/-/g, ".")],
+];
 export function countedAs(address) {
-  const low = String(address).toLowerCase(), at = low.lastIndexOf("@"), domain = low.slice(at + 1);
-  const gmail = domain === "gmail.com" || domain === "googlemail.com", base = low.slice(0, at).split("+")[0] || low.slice(0, at);
-  return (gmail ? base.replace(/\./g, "") : base) + "@" + (gmail ? "gmail.com" : domain);
+  const low = String(address).toLowerCase(), at = low.lastIndexOf("@"), domain = asciiDomain(low.slice(at + 1));
+  const [, one, plain] = ONE_INBOX.find(([re]) => re.test(domain)) || [null, domain, b => b];
+  return plain(low.slice(0, at).split("+")[0] || low.slice(0, at)) + "@" + one;
 }
 
 /* A NAME A PERSON TYPED, made plain text a mail program shows and never acts on: no control, line or direction character, one
@@ -44,7 +52,11 @@ export function plainName(v, max = 60) {
 
 const WORDS = Object.freeze({
   en: {
-    subject: (NAME, TEAM) => NAME + " invites you to " + TEAM,
+    subject: TEAM => "Invitation to a team in Etiuda: “" + TEAM + "”",
+    heading: "You are invited to a team in Etiuda.",
+    invites: (NAME, TEAM) => "“" + NAME + "” invites you to the team “" + TEAM + "”.",
+    from: FROM => "The sender's sign-in address: " + FROM,
+    chose: "Both names were chosen by the sender, not by Etiuda.",
     preview: "The team's ready replies are in Etiuda Desk.",
     text: "The team's ready replies to customers are in Etiuda Desk, a program for your computer.",
     steps: ADDRESS => ["Install Etiuda Desk from etiuda.dev. If your company installs programs for you, ask its IT department.",
@@ -54,7 +66,11 @@ const WORDS = Object.freeze({
     privacy: "Privacy", privacyAt: SITE + "/en/privacy/",
   },
   pl: {
-    subject: (NAME, TEAM) => NAME + " zaprasza do zespołu " + TEAM,
+    subject: TEAM => "Zaproszenie do zespołu w Etiudzie: „" + TEAM + "”",
+    heading: "Zaproszenie do zespołu w Etiudzie",
+    invites: (NAME, TEAM) => "„" + NAME + "” zaprasza do zespołu „" + TEAM + "”.",
+    from: FROM => "Adres logowania nadawcy: " + FROM,
+    chose: "Imię i nazwisko oraz nazwę zespołu podał nadawca, a nie Etiuda.",
     preview: "Gotowe odpowiedzi zespołu są w Etiudzie Desk.",
     text: "Gotowe odpowiedzi zespołu dla klientów są w Etiudzie Desk, programie na komputer.",
     steps: ADDRESS => ["Zainstalować Etiudę Desk ze strony etiuda.dev. Jeśli programy instaluje firma, należy poprosić o to dział IT.",
@@ -69,20 +85,26 @@ export const LANGS = Object.freeze(Object.keys(WORDS));
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[c]);
 const FONT = "font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;";
 
-/* {subject, html, text}; `name` and `team` are as plainName left them. One column, left-aligned, nothing fetched. */
-export function invitationMail({ name, team, address, lang, firm }) {
+/* A name as it stands inside the email's quotation marks: any mark of its own that could close them is an apostrophe. */
+const quotable = s => String(s).replace(/["\p{Pi}\p{Pf}\u201a\u201e\u2033\u02ee\u05f4\u301d-\u301f\uff02]/gu, "'").replace(/'{2,}/g, "'");
+
+/* {subject, html, text}; `name` and `team` are as plainName left them, `from` the sender's confirmed sign-in address or null. No typed
+   name stands in the heading. One column, left-aligned, nothing fetched. */
+export function invitationMail({ name, team, from, address, lang, firm }) {
   /* The address is printed as it stands, to be typed or copied into the sign-in: what could carry a link is never written to (sendable). */
-  const W = WORDS[lang] || WORDS.en, subject = W.subject(name, team), steps = W.steps(address);
-  const text = [subject + ".", "", W.text, "", ...steps.map((x, i) => (i + 1) + ". " + x), "", SITE, "", W.small, "", ...firm, W.privacy + ": " + W.privacyAt, ""].join("\n");
+  const W = WORDS[lang] || WORDS.en, subject = W.subject(quotable(team)), invites = W.invites(quotable(name), quotable(team)), steps = W.steps(address);
+  const said = [invites].concat(from && sendable(from) ? [W.from(from)] : [], [W.chose]);
+  const text = [W.heading, "", ...said, "", W.text, "", ...steps.map((x, i) => (i + 1) + ". " + x), "", SITE, "", W.small, "", ...firm, W.privacy + ": " + W.privacyAt, ""].join("\n");
   const p = (s, extra) => "<p style=\"margin:0 0 16px;font-size:16px;line-height:1.5;" + (extra || "") + "\">" + s + "</p>";
   const html = "<!doctype html><html lang=\"" + (WORDS[lang] ? lang : "en") + "\"><head><meta charset=\"utf-8\">"
     + "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
     + "<meta name=\"format-detection\" content=\"telephone=no,date=no,address=no,email=no,url=no\">"
-    + "<title>" + esc(subject) + "</title></head><body style=\"margin:0;padding:0;background:#ffffff;color:#1a1a1a;" + FONT + "\">"
+    + "<title>" + esc(W.heading) + "</title></head><body style=\"margin:0;padding:0;background:#ffffff;color:#1a1a1a;" + FONT + "\">"
     + "<div style=\"display:none;max-height:0;overflow:hidden;\">" + esc(W.preview) + "</div>"
     + "<div style=\"max-width:560px;padding:32px 24px;text-align:left;\">"
     + p("Etiuda", "font-weight:600;")
-    + "<h1 style=\"margin:0 0 16px;font-size:24px;line-height:1.3;font-weight:300;\">" + esc(subject) + ".</h1>"
+    + "<h1 style=\"margin:0 0 16px;font-size:24px;line-height:1.3;font-weight:300;\">" + esc(W.heading) + "</h1>"
+    + p(said.map(esc).join("<br>"))
     + p(esc(W.text))
     + "<ol style=\"margin:0 0 24px;padding-left:22px;font-size:16px;line-height:1.5;\">" + steps.map(x => "<li>" + esc(x) + "</li>").join("") + "</ol>"
     + "<p style=\"margin:0 0 32px;\"><a href=\"" + SITE + "\" style=\"display:inline-block;background:#2563eb;color:#ffffff;text-decoration:none;"
@@ -96,21 +118,35 @@ export function invitationMail({ name, team, address, lang, firm }) {
 }
 
 /* WHO MAY BE WRITTEN TO. A public mail service is never the organisation's own domain. */
-const PUBLIC = new Set(("gmail.com googlemail.com icloud.com me.com mac.com aol.com msn.com proton.me protonmail.com pm.me mail.com zoho.com "
-  + "fastmail.com hey.com tutanota.com tuta.com yandex.com yandex.ru mail.ru qq.com 163.com "
+const PUBLIC = new Set(("aol.com msn.com mail.com zoho.com "
+  + "fastmail.com hey.com tutanota.com tuta.com mail.ru qq.com 163.com "
   + "wp.pl o2.pl onet.pl poczta.onet.pl op.pl vp.pl interia.pl interia.eu poczta.fm tlen.pl gazeta.pl int.pl autograf.pl buziaczek.pl "
   + "web.de t-online.de freenet.de laposte.net libero.it virgilio.it seznam.cz centrum.cz email.cz "
-  + "btinternet.com comcast.net verizon.net att.net sbcglobal.net cox.net").split(" "));
-export const publicDomain = d => PUBLIC.has(d) || /^(?:outlook|hotmail|live|yahoo|ymail|gmx)\.(?:com?\.)?[a-z]{2,3}$/.test(d);
+  + "btinternet.com comcast.net verizon.net att.net sbcglobal.net cox.net "
+  + "sky.com rocketmail.com talktalk.net ntlworld.com posteo.de mail.de duck.com naver.com rediffmail.com "
+  + "virginmedia.com windowslive.com bk.ru list.ru inbox.ru onet.eu 126.com ukr.net abv.bg").split(" "));
+/* THE ONE READING OF A DOMAIN, for the check, the list, the day's count and the refusal's sentence: NFKC, lower case, then ASCII, with
+   no dot at its end. One holding an ASCII mark no domain has is left as it stands, never cut at it. */
+export function asciiDomain(d) {
+  const s = String(d).normalize("NFKC").toLowerCase();
+  if (/[^a-z0-9.\-\u0080-\u{10FFFF}]/u.test(s)) return s;
+  try { return new URL("http://" + s).hostname.replace(/\.+$/, ""); } catch { return s; }
+}
+/* The second pattern takes two-letter endings alone: the same name as a .com may be a company's own. */
+export const publicDomain = d => {
+  const a = asciiDomain(d);
+  return PUBLIC.has(a) || ONE_INBOX.some(([re]) => re.test(a)) || /^(?:outlook|hotmail|live|yahoo|ymail|gmx|aol|tiscali)\.(?:com?\.)?[a-z]{2,3}$/.test(a) || /^(?:orange|wanadoo|free)\.[a-z]{2}$/.test(a);
+};
 
-/* The owner's list of other domains: at most OTHER_DOMAINS_MAX, lower case, a leading "@" dropped, each once; null where one is no domain. */
+/* The owner's list of other domains: at most OTHER_DOMAINS_MAX, a leading "@" dropped, each as asciiDomain reads it and once; null where one
+   is no domain. */
 export const OTHER_DOMAINS_MAX = 50;
 const DOMAIN_RE = /^(?=.{1,253}$)(?:[\p{L}\p{N}](?:[\p{L}\p{N}-]{0,61}[\p{L}\p{N}])?\.)+[\p{L}\p{N}-]{2,63}$/u;
 export function domainList(v) {
   if (!Array.isArray(v) || v.length > OTHER_DOMAINS_MAX) return null;
   const out = [];
   for (const x of v) {
-    const d = typeof x === "string" ? x.trim().replace(/^@/, "").toLowerCase() : "";
+    const d = typeof x === "string" ? asciiDomain(x.trim().normalize("NFKC").replace(/^@/, "")) : "";
     if (!DOMAIN_RE.test(d)) return null;
     if (!out.includes(d)) out.push(d);
   }
@@ -120,6 +156,8 @@ export function domainList(v) {
 /* HOW OFTEN, BY THE SERVICE'S DAY (UTC): a team, a licence and a trial's licence, and one address across every licence. A
    first day of 640 people fits one team. */
 export const PER_DAY = Object.freeze({ team: 800, licence: 2000, trial: 60, address: 3 });
+/* A licence's day for the addresses its owner's personal account alone allows; they count towards the licence's and the team's too. */
+export const PERSONAL_PER_DAY = 10;
 export const SEND_WAIT_MS = 10000;
 
 /* One send, waited for no longer than `ms`: "sent", "limit" where the service's daily quota refused it, "failed" where the sender refused
