@@ -2169,7 +2169,7 @@ await leg("si42", async () => {
     body = withdraws()[0] ? withdraws()[0].body : null;
     if (body) {
       const pub = crypto.createPublicKey({ key: Buffer.concat([Buffer.from("302a300506032b6570032100", "hex"), Buffer.from(String(body.lead), "hex")]), format: "der", type: "spki" });
-      signed = !!Q.personWithdrawBytes && crypto.verify(null, Buffer.from(Q.personWithdrawBytes({ person: body.person, lead: body.lead, t: body.t, removed: body.removed })), pub, Buffer.from(String(body.sig), "hex"));
+      signed = !!Q.personWithdrawBytes && crypto.verify(null, Buffer.from(Q.personWithdrawBytes({ person: body.person, lead: body.lead, t: body.t })), pub, Buffer.from(String(body.sig), "hex"));
     }
     held = null;
     if (release) release();
@@ -2193,9 +2193,7 @@ await leg("si42", async () => {
        Was: freeSent === 1. */
     freeNever: freeSent === 0 && freeWithdraws === 0,
     removeOnce: !!removed && removed.removed === true && whileHeld === 1 && !!body && body.person === PERSON_ADA
-      && JSON.stringify(Object.keys(body).sort()) === '["lead","person","removed","sig","t"]' && signed,
-    /* When the person was taken off, and the same when it is asked again: the service leaves them where they were put on a team since. */
-    owedWhen: !!body && Number.isFinite(body.removed) && Math.abs(body.removed - body.t) <= 6 * 60000 && withdraws().every((x) => x.body && x.body.removed === body.removed),
+      && JSON.stringify(Object.keys(body).sort()) === '["lead","person","sig","t"]' && signed,
     owedKept: !!owedAfterMiss && Number.isFinite(owedAfterMiss.removed) && owedAfterMiss.withdraw === true,
     nextLook: !!afterLook && Number.isFinite(afterLook.removed) && afterLook.withdraw === undefined && again === 2
       && withdraws().every((x) => x.body && x.body.person === PERSON_ADA),
@@ -5566,10 +5564,9 @@ const ASK_MADE = Date.now() - 2 * DAY_MS;
 const relayRow = (team, extra) => ({ [team]: Object.assign({ relay: { rt: "6d".repeat(16), url: "https://etiuda.dev/relay/v1/", created: true } }, extra || {}) });
 const run109 = async (root) => {
   const thread = (verb) => Promise.resolve(verb === "teamFacts" ? { team: { id: TEAM_ID, epoch: 1, roster: [] } } : {});
-  let invites = [{ invite: H_MAREK, team: TEAM_ID, until: Date.now() + 30 * DAY_MS }], joined = [];
-  const HOUR_109 = 3600000;
+  let invites = [{ invite: H_MAREK, team: TEAM_ID, until: Date.now() + 30 * DAY_MS }];
   const routes = {
-    "person/list": () => ({ ok: true, people: [{ code: ADA, person: PERSON_ADA, signedIn: "2026-11-11", added: false }].concat(joined),
+    "person/list": () => ({ ok: true, people: [{ code: ADA, person: PERSON_ADA, signedIn: "2026-11-11", added: false }],
       asks: [{ ask: ASK_PIOTR, person: P_PIOTR, name: "Piotr Zielinski", address: "piotr.zielinski@example.com", vouched: false, provider: "microsoft", account: "personal",
         source: "unconfirmed", team: TEAM_ID, until: ASK_MADE + ASK_DAYS_SERVICE * DAY_MS },
       { ask: "5e".repeat(16), person: P_OLA, name: "Ola Nowicka", address: "ola@example.com", vouched: true, provider: "google", account: "work", source: "org", team: TEAM_ID, until: Date.now() + 7 * DAY_MS }],
@@ -5609,15 +5606,6 @@ const run109 = async (root) => {
     invites = [];
     await sh.ask("studio:people-list", TEAM_DIR);
     r.forgotten = JSON.stringify(JSON.parse(fs.readFileSync(sh.file("typed-addresses.json"), "utf8")).desk) === "{}";
-    /* Someone the service names on the team, with no computer there, is on it to the page; not where a computer was taken off since they were put on it,
-       so they can be invited again. */
-    const off = Date.now() - HOUR_109, members = async (placed, removed) => {
-      fs.writeFileSync(sh.file("team-people.json"), "{}");
-      fs.writeFileSync(sh.file("teams.json"), JSON.stringify({ format: 1, kind: "etiuda-studio-teams", teams: relayRow(TEAM_ID, removed ? { removed: { ["k-" + "4".repeat(16)]: { key: "4".repeat(64), at: off, epoch: 2, files: {}, service: off } } } : {}) }) + "\n");
-      joined = [{ person: "9a".repeat(32), signedIn: "2026-11-11", added: true, name: "Una Berg", address: "una@example.com", team: TEAM_ID, seated: true, placed }];
-      return (await sh.ask("studio:people-list", TEAM_DIR)).members.join(); };
-    r.members = [await members(off - 1, false), await members(off - 1, true), await members(off + 1, true)].join("/");
-    r.membersRight = r.members === "una@example.com//una@example.com";
     return r;
   });
 };
@@ -5635,7 +5623,7 @@ await leg("si109", async () => {
     /* MOVED (board 1017, Studio sends no person's code): the plant sends a code in the pseudonym's place, and the entry kept beside the team is planted by its own mark.
        Was: the code looked up for the pseudonym made the pseudonym itself, which is now the right act. */
     ["nba-shell-admit", "C.admitPerson(wire.licenceRequest, open, String(person == null ? \"\" : person), Date.now())", "C.admitPerson(wire.licenceRequest, open, \"7K3MQ9TV2XRBHN4W\", Date.now())", "admit"],
-    ["cr-shell-kept", "mine[got.person] = { via: \"admit\", at: now, placed: Math.max(wire.serviceTime(now) || 0, ...gone) }; /* plant:cr-shell-kept */", "mine[got.person] = { at: now };", "kept"],
+    ["cr-shell-kept", "mine[got.person] = { via: \"admit\", at: Date.now() }; /* plant:cr-shell-kept */", "mine[got.person] = { at: Date.now() };", "kept"],
     ["nba-shell-relay", "  const a = await C.invitePerson(wire.licenceRequest, open, typed, relayId, Date.now());", "  const a = await C.invitePerson(wire.licenceRequest, open, typed, undefined, Date.now());", "invited"],
   ]) {
     const t = plantedTree(name, [[path.join("shell", "main.js"), from, to]]);
@@ -6015,33 +6003,22 @@ await leg("si119", async () => {
   const off = await C.withdrawPerson(ask, open, PERSON_KIT, NOW + 1, TEAM_ID);
   const n = sent.length;
   const bad = await C.withdrawPerson(ask, open, PERSON_KIT, NOW + 2, "not a team");
-  const late = [await C.withdrawPerson(ask, open, PERSON_KIT, NOW + 3, TEAM_ID, NOW - 9.5), await C.withdrawPerson(ask, open, PERSON_KIT, NOW + 4, undefined, NOW - 9)], l = sent.slice(n).map((x) => x.body);
   const a = sent[0] ? sent[0].body : {}, b = sent[1] ? sent[1].body : {};
   const parts = {
     plain: plain.ok === true && JSON.stringify(Object.keys(a).sort()) === '["lead","person","sig","t"]' && verify(Q.personWithdrawBytes({ person: PERSON_KIT, lead: open.public, t: NOW }), a.sig),
     team: off.ok === true && JSON.stringify(Object.keys(b).sort()) === '["lead","person","sig","t","team"]' && b.team === TEAM_ID
       && verify(Q.personWithdrawBytes({ person: PERSON_KIT, team: TEAM_ID, lead: open.public, t: NOW + 1 }), b.sig)
       && !verify(Q.personWithdrawBytes({ person: PERSON_KIT, lead: open.public, t: NOW + 1 }), b.sig),
-    badSendsNothing: bad.ok === false && sent.length === n + 2,
-    when: late.every((r) => r.ok === true) && l[0].removed === NOW - 10 && l[1].removed === NOW - 9 && !("team" in l[1])
-      && verify(Q.personWithdrawBytes({ person: PERSON_KIT, team: TEAM_ID, lead: open.public, t: NOW + 3, removed: NOW - 10 }), l[0].sig)
-      && verify(Q.personWithdrawBytes({ person: PERSON_KIT, lead: open.public, t: NOW + 4, removed: NOW - 9 }), l[1].sig)
-      && !verify(Q.personWithdrawBytes({ person: PERSON_KIT, lead: open.public, t: NOW + 4 }), l[1].sig),
+    badSendsNothing: bad.ok === false && sent.length === n,
   };
   check(Object.values(parts).every(Boolean),
     "si119 withdrawPerson with a relay team's id posts person/withdraw {person, team, lead, t, sig}, the team signed in its own line; without one, the"
-    + " body and bytes as before; with when they were taken off, that signed in a line of its own; another team value sends nothing: " + Object.entries(parts).map(([k, v]) => k + "=" + v).join(" "));
+    + " body and bytes as before; another team value sends nothing: " + Object.entries(parts).map(([k, v]) => k + "=" + v).join(" "));
 });
 const run120 = async (root) => {
-  const DESK_KIT = "k-c3c3c3c3c3c3c3c3", KIT_TWO = "k-c4c4c4c4c4c4c4c4", OTHER = "t-5a5a5a5a5a5a5a5a", keyOf = (id) => id.slice(2).repeat(4);
-  let on = [DESK_KIT, KIT_TWO], epoch = 1;
-  const thread = (verb, ...a) => {
-    if (verb === "teamFacts") return Promise.resolve({ team: { id: TEAM_ID, epoch, roster: on.map((id) => ({ id, key: keyOf(id) })) } });
-    if (verb !== "removeMember") return Promise.resolve({});
-    on = on.filter((id) => id !== a[3]);
-    epoch += 1;
-    return Promise.resolve({ removed: a[3], removedDesk: { id: a[3], key: keyOf(a[3]) }, removedFiles: {}, removedAt: Date.now(), team: { id: TEAM_ID, epoch, roster: on.map((id) => ({ id })) } });
-  };
+  const DESK_KIT = "k-c3c3c3c3c3c3c3c3", OTHER = "t-5a5a5a5a5a5a5a5a";
+  const thread = (verb) => Promise.resolve(verb === "teamFacts" ? { team: { id: TEAM_ID, epoch: 1, roster: [{ id: DESK_KIT }] } }
+    : verb === "removeMember" ? { removed: true, team: { id: TEAM_ID, epoch: 1 } } : {});
   /* No relay is reached here: the catch-up counts as run, so the Remove goes ahead in step (a removal waits otherwise, the chief of staff's
      ruling). */
   const sh = await shellOn({ thread, root, env: { STUDIO_TEST_RELAY_CAUGHT_UP: "1" } });
@@ -6054,22 +6031,20 @@ const run120 = async (root) => {
   const settle = async () => { for (let i = 0; i < 200; i++) {
     const w = sh.mod.withdrawNow ? sh.mod.withdrawNow() : null;
     if (w) await w; else { await new Promise((r) => setTimeout(r, 10)); if (!(sh.mod.withdrawNow && sh.mod.withdrawNow())) return; } } };
-  let before = 0, after = null, body = null, teamSends = 0, record = {};
+  let before = 0, after = null, body = null, teamSends = 0;
   try {
     await sh.mod.makeKey();
     fs.writeFileSync(sh.file("licence-service.json"), JSON.stringify({ by: "signin", provider: "microsoft", signinCode: CODE1 }));
     fs.writeFileSync(sh.file("teams.json"), JSON.stringify({ format: 1, kind: "etiuda-studio-teams", teams: Object.assign(relayRow(TEAM_ID), relayRow(OTHER, {})) }) + "\n");
     fs.writeFileSync(sh.file("team-people.json"), JSON.stringify({ [TEAM_ID]: { [PERSON_KIT]: { via: "join", at: 1 } }, [OTHER]: { [PERSON_KIT]: { code: KIT, at: 1 } } }));
     fs.writeFileSync(sh.file("desk-seats.json"), JSON.stringify({ [TEAM_ID]: { desks: {
-      [DESK_KIT]: { state: "seated", seat: PERSON_KIT, code: KIT, until: NOW + 86400000, last: PERSON_KIT },
-      [KIT_TWO]: { state: "seated", seat: PERSON_KIT, code: KIT, until: NOW + 86400000, last: PERSON_KIT } } } }));
+      [DESK_KIT]: { state: "seated", seat: PERSON_KIT, code: KIT, until: NOW + 86400000, last: PERSON_KIT } } } }));
     before = Date.now();
     await sh.ask("studio:member-remove", TEAM_DIR, TEAM_ID, DESK_KIT, true);
     await settle();
     try { await sh.mod.watchOnce(); } catch { /* the look's withdrawal is what is read */ }
     await settle();
     after = (JSON.parse(fs.readFileSync(sh.file("team-people.json"), "utf8"))[TEAM_ID] || {})[PERSON_KIT] || null;
-    record = JSON.parse(fs.readFileSync(sh.file("teams.json"), "utf8")).teams[TEAM_ID].removed || {};
     const w = sent.filter((x) => x.route === "person/withdraw");
     teamSends = w.filter((x) => x.body && x.body.team === TEAM_ID).length;
     body = w.length ? w[w.length - 1].body : null;
@@ -6077,14 +6052,12 @@ const run120 = async (root) => {
   let signed = false;
   if (body) {
     const pub = crypto.createPublicKey({ key: Buffer.concat([Buffer.from("302a300506032b6570032100", "hex"), Buffer.from(String(body.lead), "hex")]), format: "der", type: "spki" });
-    signed = crypto.verify(null, Buffer.from(Q.personWithdrawBytes({ person: body.person, team: body.team, lead: body.lead, t: body.t, removed: body.removed })), pub, Buffer.from(String(body.sig), "hex"));
+    signed = crypto.verify(null, Buffer.from(Q.personWithdrawBytes({ person: body.person, team: body.team, lead: body.lead, t: body.t })), pub, Buffer.from(String(body.sig), "hex"));
   }
   /* MOVED twice. The read of ff35a9e5, finding 2: the unplace also went once before the relay removal, so the pass after it was the second
      (teamSends >= 2). The read of the relay door, D: it goes only once the removal has landed, and the pass that sends it is started at once and
      waited on, so that pass is the one send (teamSends >= 1). */
-  return { sent: !!body && body.person === PERSON_KIT && body.team === TEAM_ID && signed && teamSends >= 1 && Number.isFinite(body.removed),
-    /* Remove takes every computer of theirs, one after another: the record names them with the last, once none of theirs stays on the team. */
-    record: !!record[DESK_KIT] && !record[DESK_KIT].person && !!record[KIT_TWO] && record[KIT_TWO].person === PERSON_KIT,
+  return { sent: !!body && body.person === PERSON_KIT && body.team === TEAM_ID && signed && teamSends >= 1,
     acked: !!after && Number.isFinite(after.removed) && after.unplace === undefined && after.withdraw === undefined && Number.isFinite(after.ackAt) && after.ackAt >= before };
 };
 await leg("si120", async () => {
@@ -6092,7 +6065,7 @@ await leg("si120", async () => {
   const planted = process.env.ETIUDA_PLANTS === "off" ? { off: "skipped" } : {};
   if (!planted.off) for (const [name, from, to, part] of [
     ["jd-shell-unplace", "  const unplace = !!(await relayIdOf(teamId)); /* plant:jd-shell-unplace */", "  const unplace = false;", "sent"],
-    ["jd-shell-unplace-send", "      const a = await C.withdrawPerson(wire.licenceRequest, open, p, Date.now(), id, offWhen([due])); /* plant:jd-shell-unplace-send */", "      const a = await C.withdrawPerson(wire.licenceRequest, open, p, Date.now());", "sent"],
+    ["jd-shell-unplace-send", "      const a = await C.withdrawPerson(wire.licenceRequest, open, p, Date.now(), id); /* plant:jd-shell-unplace-send */", "      const a = await C.withdrawPerson(wire.licenceRequest, open, p, Date.now());", "sent"],
   ]) {
     const t = plantedTree(name, [[path.join("shell", "main.js"), from, to]]);
     planted[name] = !t ? "anchor" : !(await run120(t))[part] ? "red" : "held";
@@ -6101,7 +6074,7 @@ await leg("si120", async () => {
   out.planted = JSON.stringify(planted);
   check(Object.values(out).every(Boolean),
     "si120 Remove of a person still in another of the lead's teams, on a relay team, asks the service to take them off that team alone (person/withdraw"
-    + " with the team and when, signed), and the answer marks when (ackAt), nothing left owed; the removal record names them with the last of their computers: " + Object.entries(out).map(([k, v]) => k + "=" + v).join(" "));
+    + " with the team, signed), and the answer marks when (ackAt), nothing left owed: " + Object.entries(out).map(([k, v]) => k + "=" + v).join(" "));
 });
 
 /* ---- si121, the condition 2 on person/withdraw's team: Remove's words say, before the press, which it will be ---- */

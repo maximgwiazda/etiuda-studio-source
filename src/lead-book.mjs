@@ -12,8 +12,7 @@
  * from. This book's associated data is the team id and not the epoch, so the clone a new epoch makes still opens.
  *
  * What is sealed: {v, removed, handled, unopened}; an `invites` list an older book carries is not read. A removed desk
- * keeps the key the profile's record needs as well as when, the epoch and the files, and where it took its person off the team,
- * that person's pseudonym on the licence. A handled id is an ask id from the landing
+ * keeps the key the profile's record needs as well as when, the epoch and the files. A handled id is an ask id from the landing
  * record's done list. An unopened copy keeps its id and the sha256 of the bytes, not the path of the project on this
  * computer. Each list has a bound; what is past it is dropped from the front of the order below.
  *
@@ -22,7 +21,7 @@
 import crypto from "node:crypto";
 import { wrapKey, KDF, CIPHER } from "./sign.mjs";
 import { withRecovery, openRecovery, recoveryOf, writeTeam } from "./team.mjs";
-import { markRemoved, removedOf, offMore, keepTeamKey, teamKeysOf } from "./team-store.mjs";
+import { markRemoved, removedOf, keepTeamKey, teamKeysOf } from "./team-store.mjs";
 
 const MAX_REMOVED = 64;
 const MAX_HANDLED = 256;
@@ -51,7 +50,7 @@ function shapeBook(raw, now) {
   Object.keys(removedIn).forEach((id) => {
     const r = removedIn[id];
     if (!DESK_ID.test(id) || !r || !HEX64.test(String(r.key || "")) || !Number.isFinite(Number(r.at))) return;
-    gone.push({ id, at: Number(r.at), rec: Object.assign({ key: String(r.key), at: Number(r.at), epoch: Number(r.epoch) || 0, files: copyFiles(r.files) }, offMore(r)) });
+    gone.push({ id, at: Number(r.at), rec: { key: String(r.key), at: Number(r.at), epoch: Number(r.epoch) || 0, files: copyFiles(r.files) } });
   });
   gone.sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   while (gone.length > MAX_REMOVED) gone.shift();
@@ -110,7 +109,7 @@ function mergeRemoved(file, teamId, removed) {
   Object.keys(removed || {}).forEach((incomingId) => {
     const r = removed[incomingId];
     if (!r) return;
-    try { markRemoved(file, teamId, { id: incomingId, key: r.key }, r.at, r.epoch, r.files || {}, r); }
+    try { markRemoved(file, teamId, { id: incomingId, key: r.key }, r.at, r.epoch, r.files || {}); }
     catch { /* a record that is not a desk id and a key is not kept */ }
   });
 }

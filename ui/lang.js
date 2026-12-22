@@ -1048,7 +1048,8 @@
     "no column names a category, so every reply lands on one shelf":
       "żadna kolumna nie wskazuje kategorii, więc wszystkie odpowiedzi trafią do jednej kategorii",
     "this file is blocks of text of different lengths with blank lines between them, so each block was read as one cell":
-      "ten plik to bloki tekstu różnej długości rozdzielone pustymi wierszami, więc każdy blok odczytano jako jedną komórkę",
+      "ten plik to bloki tekstu różnej długości rozdzielone pustymi wierszami, więc każdy blok odczytano jako jedną komórkę"
+      + " wczytano jako jedną komórkę i nie szukano wzoru; z żadnego bloku nic nie zostało utracone",
     "this file is one column with no repeating pattern in it, so it was read as one column: {CELLS}":
       "ten plik to jedna kolumna bez powtarzającego się wzoru, więc wczytano go jako jedną"
       + " kolumnę: {CELLS}",
@@ -1096,9 +1097,11 @@
     /* The workbook's row for the copies the total holds beyond the cards ranked by day. */
     "Copies not counted by day (not in the ranking)": "Skopiowania nieliczone według dni (poza rankingiem)",
     "{F} is open in another program. Close it there, then export again.":
-      "Plik {F} jest otwarty w innym programie. Należy go tam zamknąć i ponowić eksport.",
+      "Plik {F} jest otwarty w innym programie. Należy go tam zamknąć i ponowić eksport."
+      + " Po zamknięciu go tam można wyeksportować ponownie.",
     "This computer cannot write in that folder. Choose another, such as Documents, and export again.":
-      "Ten komputer nie może zapisywać w tym folderze. Należy wybrać inny, na przykład Dokumenty, i ponowić eksport.",
+      "Ten komputer nie może zapisywać w tym folderze. Należy wybrać inny, na przykład Dokumenty, i ponowić eksport."
+      + " Można wybrać inny folder, na przykład Dokumenty, i wyeksportować ponownie.",
     /* A label beside a column, capitalised because the English beside it is. */
     "From": "Od",
     "Counting period": "Okres liczenia",
@@ -2412,7 +2415,9 @@
        "sheet"; a czytnik is the reader. Each of these is the whole of what a person can do
        about the file, so each ends with what to do rather than with what went wrong. */
     "this file is an old .xls workbook or a password-protected one, and neither can be read. Open it, save a copy as .xlsx without a password, and import that":
-      "ten plik to stary skoroszyt .xls albo skoroszyt chroniony hasłem, a żadnego z nich nie można odczytać. Należy go otworzyć, zapisać kopię jako .xlsx bez hasła i zaimportować ją",
+      "ten plik to stary skoroszyt .xls albo skoroszyt chroniony hasłem, a żadnego z nich nie można odczytać. Należy go otworzyć, zapisać kopię jako .xlsx bez hasła i zaimportować ją"
+      + " niż .xlsx; należy otworzyć go, zapisać kopię jako .xlsx bez hasła i zaimportować tę"
+      + " kopię",
     "this file is not a workbook: a .xlsx is a zip and this does not begin like one":
       "ten plik nie jest skoroszytem: .xlsx to archiwum zip, a ten plik nie zaczyna się jak"
       + " archiwum",
@@ -2430,14 +2435,19 @@
       "wpis {NAME} w tym skoroszycie jest spakowany metodą, której ten czytnik nie odczytuje"
       + " (metoda {METHOD})",
     "this workbook is password-protected. Open it, save a copy without the password, and import that":
-      "ten skoroszyt jest chroniony hasłem. Należy go otworzyć, zapisać kopię bez hasła i zaimportować ją",
+      "ten skoroszyt jest chroniony hasłem. Należy go otworzyć, zapisać kopię bez hasła i zaimportować ją"
+      + " zaimportować tę kopię",
     "this workbook declares no sheet at all": "ten skoroszyt nie deklaruje żadnego arkusza",
     "this sheet's used area exceeds the cell limit: {ROWS} rows by {COLUMNS} columns, {CELLS} cells, limit {BUDGET}. A cell far from the rest stretches the area, so move it nearer and import again":
-      "używany obszar tego arkusza przekracza limit komórek. Wiersze: {ROWS}, kolumny: {COLUMNS}, komórki: {CELLS}, limit: {BUDGET}. Komórka oddalona od pozostałych powiększa obszar, więc należy przenieść ją bliżej i zaimportować ponownie",
+      "używany obszar tego arkusza przekracza limit komórek. Wiersze: {ROWS}, kolumny: {COLUMNS}, komórki: {CELLS}, limit: {BUDGET}. Komórka oddalona od pozostałych powiększa obszar, więc należy przenieść ją bliżej i zaimportować ponownie"
+      + " czytnik buduje najwyżej {BUDGET}; komórka daleko od pozostałych rozciąga cały prostokąt,"
+      + " więc należy przysunąć ją bliżej i zaimportować jeszcze raz",
     "this workbook could not be read, as its file is damaged. Save it again from the spreadsheet program and import that copy":
-      "nie udało się odczytać tego skoroszytu, bo jego plik jest uszkodzony. Należy zapisać go ponownie w arkuszu kalkulacyjnym i zaimportować tę kopię",
+      "nie udało się odczytać tego skoroszytu, bo jego plik jest uszkodzony. Należy zapisać go ponownie w arkuszu kalkulacyjnym i zaimportować tę kopię"
+      + " go ponownie w arkuszu kalkulacyjnym i zaimportować tę kopię",
     "this workbook has more cells in one sheet than can be read: {BUDGET} at most. Split it and import the parts":
-      "ten skoroszyt ma w jednym arkuszu więcej komórek, niż można odczytać. Limit: {BUDGET}. Należy go podzielić i zaimportować części",
+      "ten skoroszyt ma w jednym arkuszu więcej komórek, niż można odczytać. Limit: {BUDGET}. Należy go podzielić i zaimportować części"
+      + " należy podzielić go i zaimportować części",
     "this JSON file is none of the exports Studio reads: a list of macros, of folders of responses, or of templates":
       "ten plik JSON nie jest żadnym z eksportów, które Studio czyta: listą makr, folderów"
       + " odpowiedzi ani szablonów",

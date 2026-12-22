@@ -49,13 +49,12 @@ function markOff(all, orders, now) {
   return changed ? out : null;
 }
 
-/** `all` with the person of the "on" order `o` among the team's people the watch lets in, `placed` when the service was given it, a removed mark lifted. null
- *  where they are among them already. */
+/** `all` with the person of the "on" order `o` among the team's people the watch lets in, a removed mark lifted. null where they are among them already. */
 function markOn(all, o, now) {
   const out = Object.assign({}, plain(all) ? all : {});
   let changed = seatStays(out, o.person);
   const mine = plain(out[o.team]) ? out[o.team] : {}, was = plain(mine[o.person]) ? mine[o.person] : null;
-  if (!was || Number.isFinite(was.removed)) { out[o.team] = Object.assign({}, mine, { [o.person]: { via: "order", at: now, placed: Number(o.at) || 0 } }); changed = true; }
+  if (!was || Number.isFinite(was.removed)) { out[o.team] = Object.assign({}, mine, { [o.person]: { via: "order", at: now } }); changed = true; }
   return changed ? out : null;
 }
 

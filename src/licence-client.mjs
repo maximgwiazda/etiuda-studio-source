@@ -1874,10 +1874,8 @@ async function listPeople(ask, open, now) {
       typeof x.name === "string" ? { name: textOr(x.name, 128) } : {}, typeof x.address === "string" ? { address: textOr(x.address, 254) } : {},
       x.waiting === true ? { waiting: true } : {} /* plant:seat-wait-client */,
       typeof x.stays === "boolean" ? { stays: x.stays } : {} /* plant:seat-team-client-stays */,
-      /* Board 1017's B: the asker's own team the person is on, and beside it whether their seat is held now and when they were last put on it, by the
-         service's clock (core.mjs person/list). */
-      TEAM_RE.test(String(x.team)) ? { team: x.team, seated: x.seated === true } : {} /* plant:jd-client-team */,
-      TEAM_RE.test(String(x.team)) && Number.isSafeInteger(x.placed) && x.placed > 0 ? { placed: x.placed } : {}));
+      /* Board 1017's B: the asker's own team the person is on, and beside it whether their seat is held now (core.mjs person/list). */
+      TEAM_RE.test(String(x.team)) ? { team: x.team, seated: x.seated === true } : {} /* plant:jd-client-team */));
   /* Newest first whatever order came: the newest's Admit is the solid one. */
   people.sort((x, y) => (x.signedIn < y.signedIn ? 1 : x.signedIn > y.signedIn ? -1 : 0));
   const reduction = parseReduction(a.reduction);
@@ -2001,15 +1999,14 @@ async function admitPerson(ask, open, person, now) {
 /** One person's admission by name withdrawn from the lead's licence (decision 22), by the per-licence pseudonym `person`
  *  that person/admit answered and their certificates name, signed by the lead's key: {ok: true}, the same whether or not they
  *  were admitted so, or a refusal ("no-seat": a lead who may not). Something else than a pseudonym sends nothing. With `team`, a
- *  relay team's id, the person is taken off that team alone (board 1017's B), their admission kept; another `team` sends nothing. `removed`, when
- *  the leader took them off by the service's clock, leaves them where they were put on the team again since, answered alike. */
-async function withdrawPerson(ask, open, person, now, team, removed) {
+ *  relay team's id, the person is taken off that team alone (board 1017's B), their admission kept; another `team` sends nothing. */
+async function withdrawPerson(ask, open, person, now, team) {
   const p = String(person || "");
   if (!/^[0-9a-f]{64}$/.test(p)) return { ok: false, reason: "no-seat" };
   if (team !== undefined && !TEAM_RE.test(String(team))) return { ok: false, reason: "no-seat" };
   const lead = open.public, t = Math.floor(now);
-  const said = Object.assign({ person: p, lead, t }, team === undefined ? {} : { team }, Number.isFinite(removed) && removed >= 1 ? { removed: Math.floor(removed) } : {});
-  return call(ask, "person/withdraw", Object.assign({ sig: signHex(open, Q.personWithdrawBytes(said)) }, said));
+  if (team === undefined) return call(ask, "person/withdraw", { person: p, lead, t, sig: signHex(open, Q.personWithdrawBytes({ person: p, lead, t })) });
+  return call(ask, "person/withdraw", { person: p, team, lead, t, sig: signHex(open, Q.personWithdrawBytes({ person: p, team, lead, t })) });
 }
 
 /* ---- THE DOORS AT THE LICENCE SERVICE (board 980, the door-finding) ---------------------------

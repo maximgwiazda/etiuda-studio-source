@@ -19,7 +19,6 @@
 import fs from "node:fs";
 import path from "node:path";
 import * as Engine from "./engine.mjs";
-import { offTime } from "./team-store.mjs";
 
 const MOVE_RE = /^[0-9a-f]{32}$/, TEAM_RE = /^t-[0-9a-f]{16}$/, PERSON_RE = /^[0-9a-f]{64}$/, DESK_RE = /^k-[0-9a-f]{16}$/;
 const MOVE_FILE = "moves.json";
@@ -204,9 +203,8 @@ function afterStates(book, answers, now) {
 }
 
 /** `all` (team-people.json's {team id: {person: entry}}) after the persons of the moves into team `teamId` are let in: each is kept as
- *  {via: "move", at, placed, move}, `placed` when the service was given the order, which the watch's admission reads as it reads a person admitted by
- *  code. A person this Studio removed from the team stays out unless the move was ordered after the removal, both by the service's clock (offTime), the
- *  order being the owner's or the administrator's. null where
+ *  {via: "move", at, move}, which the watch's admission reads as it reads a person admitted by code. A person this Studio removed
+ *  from the team stays out unless the move was ordered after the removal, the order being the owner's or the administrator's. null where
  *  nothing changes. `rows` as the client keeps them. */
 function notePeople(all, teamId, rows, now) {
   const book = plain(all) ? all : {};
@@ -217,9 +215,9 @@ function notePeople(all, teamId, rows, now) {
     for (const p of r.persons) {
       if (!PERSON_RE.test(String(p))) continue;
       const was = plain(mine[p]) ? mine[p] : null;
-      if (was && Number.isFinite(was.removed) && !(count(r.at) > offTime({ at: was.removed, service: was.service }))) continue; /* plant:mv-removed */
+      if (was && Number.isFinite(was.removed) && !(count(r.at) > was.removed)) continue; /* plant:mv-removed */
       if (was && !Number.isFinite(was.removed)) continue;
-      mine[p] = { via: "move", at: Number.isFinite(now) ? now : Date.now(), placed: count(r.at), move: String(r.move) }; /* plant:mv-admit */
+      mine[p] = { via: "move", at: Number.isFinite(now) ? now : Date.now(), move: String(r.move) }; /* plant:mv-admit */
       changed = true;
     }
   }

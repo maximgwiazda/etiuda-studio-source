@@ -47,7 +47,6 @@
  *        left on no licence and no other's does; its undo takes the table and its trigger and leaves the rest as it stood
  *   m28  0066 holds one order for a person at a team, waiting until said done, and its undo leaves the rest as it stood
  *   m29  0067 marks a move by a leader's invitation on both rows it writes, none from before, and its undo leaves the rest as it stood
- *   m30  0068 keeps no time for an admission or a kept one from before, takes none away, and its undo leaves the rest as it stood
  */
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -71,9 +70,8 @@ const NL = "\n";
 const DAY = 24 * 3600000;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 /* The last terms: m23, the record of a team, and its plant; m24, each computer's own key; m25 and m26, the keys kept with each account and team; m27, each
-   team's sealed name; m28, an administrator's orders on a team's members; m29, a move by a leader's invitation; m30, when a
-   person was put on a team. */
-const EXPECTED = 12 + 19 + 6 + 6 + 2 + 2 + 2 + 2 + 2 + 2 + 2 + 2 + 2 + 1 + 1 + 1 + 1 + 1 + 1 + 1;
+   team's sealed name; m28, an administrator's orders on a team's members; m29, a move by a leader's invitation. */
+const EXPECTED = 12 + 19 + 6 + 6 + 2 + 2 + 2 + 2 + 2 + 2 + 2 + 2 + 2 + 1 + 1 + 1 + 1 + 1 + 1;
 /* The last migration applied on the test service (0010 to 0020 were, 2026-11-17): what m12 calls yesterday's database. */
 const APPLIED = "0020";
 /* The one-seat fold, which changes rows by design: m15 holds what it changes, and the legs before it run up to it. */
@@ -301,7 +299,6 @@ async function runLegs(migDir, checkFn, mods) {
   await teamNameLegs(migDir, checkFn, migs);
   await peopleOrderLegs(migDir, checkFn, migs);
   await invitedMoveLegs(migDir, checkFn, migs);
-  await placedLegs(migDir, checkFn, migs);
 
   /* ---- Main 0009 -> 0020 database ---- */
   const db = standInD1("");
@@ -1044,27 +1041,6 @@ async function invitedMoveLegs(migDir, checkFn, migs) {
   }
   checkFn(has && JSON.stringify(got) === JSON.stringify({ before: "0,0", other: "refused,refused", undone: true }),
     "m29 0067 marks a move by a leader's invitation on both rows it writes, none from before, and its undo leaves the rest as it stood: " + JSON.stringify({ has, got }));
-}
-
-/* m30: WHEN A PERSON WAS PUT ON A TEAM (0068_placed_at.sql) over a database just before it, an admission and one an order kept in it. */
-async function placedLegs(migDir, checkFn, migs) {
-  const db = standInD1(""), file = "0068_placed_at.sql", has = migs.includes(file);
-  for (const f of migs.filter(x => x < "0068")) db.raw.exec(fs.readFileSync(path.join(migDir, f), "utf8"));
-  const shape = () => JSON.stringify(db.raw.prepare("SELECT name, sql FROM sqlite_master ORDER BY name").all()), was = shape();
-  const rows = () => JSON.stringify(["SELECT licence, person, lead, team FROM admitted_by", "SELECT id, kind, person, lead, team, data FROM move_kept"].map(q => db.raw.prepare(q).all()));
-  db.raw.exec("INSERT INTO licences (key_hash, email_hash, org, seats, updates_until, paid_until) VALUES ('k', 'e', 'Acme Tools', 2, '2027-11-02', 9)");
-  db.raw.exec("INSERT INTO admitted_by (licence, person, lead, team) VALUES (1, 'p1', 'p2', 't1')");
-  db.raw.exec("INSERT INTO move_kept (id, kind, person, lead, team) VALUES ('m1', 'admit', 'p1', 'p2', 't1')");
-  const held = rows();
-  let got = null;
-  if (has) {
-    db.raw.exec(fs.readFileSync(path.join(migDir, file), "utf8"));
-    got = { times: ["admitted_by", "move_kept"].map(t => db.raw.prepare("SELECT placed_at AS n FROM " + t).get().n).join(), kept: rows() === held };
-    db.raw.exec(fs.readFileSync(path.join(SERVICE, "undo", file), "utf8"));
-    got.undone = shape() === was && rows() === held;
-  }
-  checkFn(has && JSON.stringify(got) === JSON.stringify({ times: "0,0", kept: true, undone: true }),
-    "m30 0068 keeps no time for an admission or a kept one from before, takes none away, and its undo leaves the rest as it stood: " + JSON.stringify({ has, got }));
 }
 
 const PLANTS = [

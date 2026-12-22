@@ -418,7 +418,7 @@ const SERVICE = path.join(ROOT, "service", "licence");
 const SCRATCH = path.join(ROOT, "scratch", "licence-service-legs");
 const VECTOR = path.join(SERVICE, "request-vector.json");
 const NL = "\n";
-const EXPECTED = 2599; /* every check a whole run makes: the legs' checks, one s27 line per plant, and s27z */
+const EXPECTED = 2592; /* every check a whole run makes: the legs' checks, one s27 line per plant, and s27z */
 
 /* The pin's catalog-v2.js is an ES module in a folder whose package.json says CommonJS; the bundler reads it by its
    syntax, and so does this hook, for that one file. */
@@ -919,9 +919,9 @@ function listPeople(w, lead, o) {
 function withdrawPerson(w, lead, person, o) {
   const t = (o && o.t) || w.clock.now + 1 + (++seatOpTick); /* one t per call: a random one met another of the same code and lead about 1 in 1000 and read "replayed" (Studio fold 56, s87b) */
   /* A tree before decision 22 has no such bytes, and is answered as for any route it does not have. */
-  const said = Object.assign({ person, lead: lead.pub, t }, ...["team", "removed"].filter(k => o && o[k] !== undefined).map(k => ({ [k]: o[k] })));
-  const bytes = RQ.personWithdrawBytes ? RQ.personWithdrawBytes(said) : Buffer.from("person/withdraw");
-  return w.call("person/withdraw", Object.assign({}, said, { sig: ((o && o.signer) || lead).sign(bytes) }));
+  const team = o && o.team;
+  const bytes = RQ.personWithdrawBytes ? RQ.personWithdrawBytes(team === undefined ? { person, lead: lead.pub, t } : { person, team, lead: lead.pub, t }) : Buffer.from("person/withdraw");
+  return w.call("person/withdraw", Object.assign({ person, lead: lead.pub, t }, team === undefined ? {} : { team }, { sig: ((o && o.signer) || lead).sign(bytes) }));
 }
 /** The owner's or a co-administrator's removal of a person from the licence (person/remove), by the pseudonym. */
 function removePerson(w, lead, person, o) {
@@ -2178,8 +2178,8 @@ async function legs(K, ck) {
       "s23b it declares the D1 binding DB with a database_id of D1's shape (the placeholder until a chief writes the staging database's), worker.mjs and nodejs_compat");
     /* The migrations, applied in order to an empty database, make schema.sql's shape (s49 holds the shape table by table). */
     const migs = fs.readdirSync(path.join(SERVICE, "migrations")).sort();
-    ck(migs.join() === "0001_init.sql,0002_signin.sql,0003_desk_keys.sql,0004_hardening.sql,0005_desks_own.sql,0006_signout_list.sql,0007_admitted_by.sql,0008_doors.sql,0009_retention.sql,0010_paddle.sql,0011_pay.sql,0012_pay_org.sql,0013_team_own.sql,0014_seat_source.sql,0015_entra_keys.sql,0016_erase.sql,0017_pooled_desks.sql,0018_freed_desks.sql,0019_stores.sql,0020_erasure2.sql,0021_person_names.sql,0022_one_act.sql,0023_desk_trials.sql,0024_member_keys.sql,0025_seat_stays.sql,0026_naming_press.sql,0027_naming_by_address.sql,0028_buyer_facts.sql,0029_pay_parts.sql,0030_seat_cert_until.sql,0031_colleague_search.sql,0032_member_was.sql,0033_freed_until.sql,0034_pooled_only.sql,0035_team_ties.sql,0036_desk_mark.sql,0037_managed_joining.sql,0038_store_role.sql,0039_key_proof.sql,0040_invites_per_lead.sql,0041_join_requests.sql,0042_admins.sql,0043_freed_notices.sql,0044_signed_out.sql,0045_moves.sql,0046_move_kept.sql,0047_move_kept_fell.sql,0048_move_ended.sql,0049_hand_next.sql,0050_one_seat.sql,0051_rise_count.sql,0052_departures.sql,0053_key_cert_until.sql,0054_departures_no_seat.sql,0055_co_admins.sql,0056_coadmin_revokes.sql,0057_directory_cards.sql,0058_owner_notes.sql,0059_store_seat.sql,0060_teams.sql,0061_computers.sql,0062_store_keys.sql,0063_team_keys.sql,0064_team_ended_own.sql,0065_team_names.sql,0066_people_orders.sql,0067_invited_moves.sql,0068_placed_at.sql" && shapeOf(migs.map(m => fs.readFileSync(path.join(SERVICE, "migrations", m), "utf8")).join("\n"))
-      === shapeOf(SCHEMA), "s23c D1 migrations 0001_init.sql to 0068_placed_at.sql make schema.sql's tables, columns and indexes (moved for a move by a leader's invitation, an administrator's orders on a team's members, each team's sealed name, whose act ended a team, the keys kept with each account and each team, each computer's own key, the lasting record of a team, a store following its person's seat, the lines telling who took an erased owner's licence, the administrator's card kept, a co-administrator's removal kept, co-administrators, a licence's ownership moving and an administrator's own proof, a trial's person left without a seat, each key's own certificate end, a seat's departure at its person's own purchase, a rise's own count, the one kind of seat, a company store following its role, a key's own proof, several leads' invitations to one address, a Studio's request to join, the freed notices, a desk signed out, the move of the members, what an order nobody took kept, the end of a fallen admission's mark, such an order's end and the hand-up's next desk; was: to 0037_managed_joining.sql): " + migs.join());
+    ck(migs.join() === "0001_init.sql,0002_signin.sql,0003_desk_keys.sql,0004_hardening.sql,0005_desks_own.sql,0006_signout_list.sql,0007_admitted_by.sql,0008_doors.sql,0009_retention.sql,0010_paddle.sql,0011_pay.sql,0012_pay_org.sql,0013_team_own.sql,0014_seat_source.sql,0015_entra_keys.sql,0016_erase.sql,0017_pooled_desks.sql,0018_freed_desks.sql,0019_stores.sql,0020_erasure2.sql,0021_person_names.sql,0022_one_act.sql,0023_desk_trials.sql,0024_member_keys.sql,0025_seat_stays.sql,0026_naming_press.sql,0027_naming_by_address.sql,0028_buyer_facts.sql,0029_pay_parts.sql,0030_seat_cert_until.sql,0031_colleague_search.sql,0032_member_was.sql,0033_freed_until.sql,0034_pooled_only.sql,0035_team_ties.sql,0036_desk_mark.sql,0037_managed_joining.sql,0038_store_role.sql,0039_key_proof.sql,0040_invites_per_lead.sql,0041_join_requests.sql,0042_admins.sql,0043_freed_notices.sql,0044_signed_out.sql,0045_moves.sql,0046_move_kept.sql,0047_move_kept_fell.sql,0048_move_ended.sql,0049_hand_next.sql,0050_one_seat.sql,0051_rise_count.sql,0052_departures.sql,0053_key_cert_until.sql,0054_departures_no_seat.sql,0055_co_admins.sql,0056_coadmin_revokes.sql,0057_directory_cards.sql,0058_owner_notes.sql,0059_store_seat.sql,0060_teams.sql,0061_computers.sql,0062_store_keys.sql,0063_team_keys.sql,0064_team_ended_own.sql,0065_team_names.sql,0066_people_orders.sql,0067_invited_moves.sql" && shapeOf(migs.map(m => fs.readFileSync(path.join(SERVICE, "migrations", m), "utf8")).join("\n"))
+      === shapeOf(SCHEMA), "s23c D1 migrations 0001_init.sql to 0067_invited_moves.sql make schema.sql's tables, columns and indexes (moved for a move by a leader's invitation, an administrator's orders on a team's members, each team's sealed name, whose act ended a team, the keys kept with each account and each team, each computer's own key, the lasting record of a team, a store following its person's seat, the lines telling who took an erased owner's licence, the administrator's card kept, a co-administrator's removal kept, co-administrators, a licence's ownership moving and an administrator's own proof, a trial's person left without a seat, each key's own certificate end, a seat's departure at its person's own purchase, a rise's own count, the one kind of seat, a company store following its role, a key's own proof, several leads' invitations to one address, a Studio's request to join, the freed notices, a desk signed out, the move of the members, what an order nobody took kept, the end of a fallen admission's mark, such an order's end and the hand-up's next desk; was: to 0037_managed_joining.sql): " + migs.join());
     const trigM = triggersOf(migs.map(m => fs.readFileSync(path.join(SERVICE, "migrations", m), "utf8")).join("\n")), trigS = triggersOf(K.schema);
     ck(trigM.length > 0 && JSON.stringify(trigM) === JSON.stringify(trigS),
       "s23d the migrations' triggers are schema.sql's, name for name and text for text: " + trigM.map(t => t.split(" ")[0]).join() + " / " + trigS.map(t => t.split(" ")[0]).join());
@@ -2866,9 +2866,7 @@ async function legs(K, ck) {
     /* And a move by a leader's invitation (0067): invited, on people_orders and move_orders. */
     const m67p = path.join(SERVICE, "migrations", "0067_invited_moves.sql");
     const m67 = fs.existsSync(m67p) ? fs.readFileSync(m67p, "utf8") : "";
-    const m68p = path.join(SERVICE, "migrations", "0068_placed_at.sql");
-    const m68 = fs.existsSync(m68p) ? fs.readFileSync(m68p, "utf8") : "";
-    ck(!!m2 && !!m3 && !!m4 && !!m5 && !!m6 && !!m7 && !!m8 && !!m9 && !!m10 && !!m11 && !!m12 && !!m13 && !!m14 && !!m15 && !!m16 && !!m17 && !!m18 && !!m19 && !!m20 && !!m21 && !!m22 && !!m24 && !!m25 && !!m26 && !!m27 && !!m28 && !!m29 && !!m30 && !!m31 && !!m32 && !!m33 && !!m34 && !!m35 && !!m36 && !!m37 && !!m38 && !!m39 && !!m40 && !!m41 && !!m42 && !!m43 && !!m44 && !!m45 && !!m46 && !!m47 && !!m48 && !!m49 && !!m50 && !!m51 && !!m52 && !!m53 && !!m54 && !!m55 && !!m56 && !!m57 && !!m58 && !!m59 && !!m60 && !!m61 && !!m64 && !!m65 && !!m66 && !!m67 && !!m68 && shapeOf([m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15, m16, m17, m18, m19, m20, m21, m22, m24, m25, m26, m27, m28, m29, m30, m31, m32, m33, m34, m35, m36, m37, m38, m39, m40, m41, m42, m43, m44, m45, m46, m47, m48, m49, m50, m51, m52, m53, m54, m55, m56, m57, m58, m59, m60, m61, m62, m63, m64, m65, m66, m67, m68].join(NL)) === shapeOf(K.schema), "s49a 0001 to 0068 make exactly schema.sql's tables, columns and indexes (0023 moves rows alone; was: 0001 to 0058)");
+    ck(!!m2 && !!m3 && !!m4 && !!m5 && !!m6 && !!m7 && !!m8 && !!m9 && !!m10 && !!m11 && !!m12 && !!m13 && !!m14 && !!m15 && !!m16 && !!m17 && !!m18 && !!m19 && !!m20 && !!m21 && !!m22 && !!m24 && !!m25 && !!m26 && !!m27 && !!m28 && !!m29 && !!m30 && !!m31 && !!m32 && !!m33 && !!m34 && !!m35 && !!m36 && !!m37 && !!m38 && !!m39 && !!m40 && !!m41 && !!m42 && !!m43 && !!m44 && !!m45 && !!m46 && !!m47 && !!m48 && !!m49 && !!m50 && !!m51 && !!m52 && !!m53 && !!m54 && !!m55 && !!m56 && !!m57 && !!m58 && !!m59 && !!m60 && !!m61 && !!m64 && !!m65 && !!m66 && !!m67 && shapeOf([m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15, m16, m17, m18, m19, m20, m21, m22, m24, m25, m26, m27, m28, m29, m30, m31, m32, m33, m34, m35, m36, m37, m38, m39, m40, m41, m42, m43, m44, m45, m46, m47, m48, m49, m50, m51, m52, m53, m54, m55, m56, m57, m58, m59, m60, m61, m62, m63, m64, m65, m66, m67].join(NL)) === shapeOf(K.schema), "s49a 0001 to 0067 make exactly schema.sql's tables, columns and indexes (0023 moves rows alone; was: 0001 to 0058)");
     /* a database made before sign-in, holding a purchase and the key it bound, keeps both through 0002 to 0009 */
     const db = standInD1(m1);
     const lead = newKey();
@@ -2901,7 +2899,7 @@ async function legs(K, ck) {
     /* And 0033: a check's grant reads freed_desks' until (the sign-in and seats review, finding 9); and 0035, team_ties; and 0039, the key's
        own proof, which it starts at its person's seat's, so this check is answered as before; and 0045, the moves a check names.
        Since the one kind of seat (0050) every later migration, as a deploy applies each in its turn. */
-    d3.raw.exec([m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15, m16, m17, m18, m19, m20, m21, m22, m24, m25, m26, m27, m28, m29, m30, m31, m32, m33, m34, m35, m36, m37, m38, m39, m40, m41, m42, m43, m44, m45, m46, m47, m48, m49, m50, m51, m52, m53, m54, m55, m59, m60, m61, m62, m63, m64, m65, m66, m67, m68].filter(Boolean).join(NL));
+    d3.raw.exec([m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15, m16, m17, m18, m19, m20, m21, m22, m24, m25, m26, m27, m28, m29, m30, m31, m32, m33, m34, m35, m36, m37, m38, m39, m40, m41, m42, m43, m44, m45, m46, m47, m48, m49, m50, m51, m52, m53, m54, m55, m59, m60, m61, m62, m63, m64, m65, m66, m67].filter(Boolean).join(NL));
     const columns = () => d3.raw.prepare("SELECT * FROM seats").get();
     const kept = columns();
     const w4 = world(K);
@@ -2921,7 +2919,7 @@ async function legs(K, ck) {
       .run(T0 + 300 * DAY);
     d4.raw.prepare("INSERT INTO seats (kind, person, licence, provider, org, seated_at, seen_at, proved_at, code) VALUES ('lead', ?, 1, 'microsoft', 'o49', ?, ?, ?, ?)")
       .run(p5, seenAt, seenAt, seenAt, code5);
-    if (m5) d4.raw.exec([m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15, m16, m17, m18, m19, m20, m21, m22, m24, m25, m26, m27, m28, m29, m30, m31, m32, m33, m34, m35, m36, m37, m38, m39, m40, m41, m42, m43, m44, m45, m46, m47, m48, m49, m50, m51, m52, m53, m54, m55, m59, m60, m61, m62, m63, m64, m65, m66, m67, m68].filter(Boolean).join(NL));
+    if (m5) d4.raw.exec([m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15, m16, m17, m18, m19, m20, m21, m22, m24, m25, m26, m27, m28, m29, m30, m31, m32, m33, m34, m35, m36, m37, m38, m39, m40, m41, m42, m43, m44, m45, m46, m47, m48, m49, m50, m51, m52, m53, m54, m55, m59, m60, m61, m62, m63, m64, m65, m66, m67].filter(Boolean).join(NL));
     w5.env.DB = d4;
     const desk5 = await deskSignin(w5, msToken(w5, { sub: "s49-p5" }), { desk: "s49-5" });
     ck(desk5.status === 200 && desk5.body.code === code5,
@@ -23252,10 +23250,8 @@ async function legs(K, ck) {
         tried.push(who + ":" + act + ":" + reason(await people(w, k, act, team, ps, { into, named })));
     const co1 = [await people(w, co, "move", door.team, [m], { into: own.team }), await people(w, co, "off", own.team, [m]), await people(w, co, "add", doorB.team, [out(T.po)])].map(didOf);
     const gone = [await people(w, ko, "add", doorB.team, ["33".repeat(32)]), await people(w, ko, "add", doorB.team, [personOn(w, lic.id + 1, personHash(w, msIss(TENANT_B), "tp1-o2"))]),
-      await people(w, ko, "off", door.team, [out(T.pl)]), await people(w, ko, "add", doorB.team, [m]), await people(w, ko, "off", doorB.team, [m])].map(didOf);
+      await people(w, ko, "off", door.team, [out(T.pl)]), await people(w, ko, "add", door.team, [m]), await people(w, ko, "add", doorB.team, [m]), await people(w, ko, "off", doorB.team, [m])].map(didOf);
     const after = peopleRows(w);
-    /* Added to the team they are on: answered so, and the time they were put on it is now (PL1). */
-    gone.splice(3, 0, didOf(await people(w, ko, "add", door.team, [m])));
     /* What is asked is done to that person alone; asked again, nothing more. */
     const moved = didOf(await people(w, ko, "move", door.team, [m], { into: doorB.team })), again = didOf(await people(w, ko, "move", door.team, [m], { into: doorB.team }));
     const at = [T.seated.m.p, T.seated.n.p, T.seated.a.p].map(p => onAB(T, p)).join("/");
@@ -23676,128 +23672,6 @@ async function legs(K, ck) {
     f.leader = dl.status === 200 && il.status === 200 && dl2.status === 200 && !(dl2.body.invited || []).length && reason(jl) === "404 no-seat" && rows() === b0;
     ck(Object.values(f).every(Boolean), "IV4 where seats follow Entra someone on another team is moved by their own Join the same way, once from two presses, no seat written, the inviting leader told no more than elsewhere; a leader is offered and moved by none: "
       + JSON.stringify({ f, leader: [dl.status, il.status, dl2.body.invited || [], reason(jl)], at, found, invites: before.body.invites, card: d2.body.invited[0], orders, a, j: j.concat(again).map(reason) }));
-  });
-
-  /* PL (when a person was put on a team: admitted_by.placed_at, read by its own leader as `placed` in person/list). */
-  const placedOf = async (w, k, who) => { const r = ((await listPeople(w, k, { t: mt(w) })).body.people || []).find(p => p.person === who); return !r ? "none" : r.team === null ? "no team" : r.placed; };
-  const daysOn = w => (w.clock.now += 86400000);
-
-  await leg("PL1", async () => {
-    /* WHEN SOMEONE WAS PUT ON A TEAM, by this service's clock, and told to that team's own leader alone: a leader's Studio lets a computer it took off
-       back in for being named only where that is later. Whatever puts them on anew says so, though they are on it here already; nothing else does. */
-    const T = await inviteWorld("pl1", ["m", "n", "x"]), { w, ko, kl, kb, lic, door, doorB } = T, out = who => personOn(w, lic.id, T.seated[who].p), m = out("m");
-    /* Past every time the world's making signed at, so no list below is asked at one of them. */
-    w.clock.now += 60000;
-    const f = {}, start = [w.clock.now, await placedOf(w, kl, m)], other = await listPeople(w, kb, { t: mt(w) }), owner = await listPeople(w, ko, { t: mt(w) });
-    f.start = start[1] > 0 && start[1] <= start[0] && !/"placed"/.test(other.text) && !/"placed"/.test(owner.text) && !(other.body.people || []).some(p => p.team);
-    /* A press repeated with no new invitation, a new computer and a day passing are no new placing. */
-    const d1 = daysOn(w), day1 = await T.desk("m", { desk: "pl1-m2" }), press = await askFor(w, "desk", "pl1-m", { licence: day1.body.leads ? day1.body.leads.ref : refFor(w, lic.id), lead: personOn(w, lic.id, T.pl), team: door.team, t: mt(w) });
-    f.repeat = press.body.state === "accepted" && await placedOf(w, kl, m) === start[1];
-    /* Added by an administrator to the team they are on. */
-    const d2 = daysOn(w), added = didOf(await people(w, ko, "add", door.team, [m]));
-    f.added = added === "already" && await placedOf(w, kl, m) === d2 && await placedOf(w, kl, out("n")) < d1;
-    /* Invited again by the leader of the team they are on, and joined: the invitation is on their desk, once. */
-    const d3 = daysOn(w), none = (await T.desk("m")).body.invited || [], sent = await inviteAddr(w, kl, T.addr("m"), door.team), waits = await placedOf(w, kl, m), card = await T.desk("m"), i = (card.body.invited || [])[0];
-    const joined = i ? await T.join("m", card) : null, spent = (await T.desk("m")).body.invited || [];
-    f.invited = !none.length && sent.status === 200 && waits === d2 && !!i && i.team === door.team && !i.leaves && !!joined && joined.body.state === "accepted" && !spent.length && await placedOf(w, kl, m) === d3;
-    /* Moved to another team and back again. */
-    const d4 = daysOn(w), there = didOf(await people(w, ko, "move", door.team, [m], { into: doorB.team })), atB = [await placedOf(w, kb, m), await placedOf(w, kl, m)];
-    const d5 = daysOn(w), back = didOf(await people(w, ko, "move", doorB.team, [m], { into: door.team })), atA = await placedOf(w, kl, m);
-    f.moved = there === "done" && atB[0] === d4 && typeof atB[1] !== "number" && back === "done" && atA === d5;
-    /* Taken off by an administrator, and the order undone. */
-    daysOn(w);
-    const off = didOf(await people(w, ko, "off", door.team, [m])), d6 = daysOn(w), undone = didOf(await people(w, ko, "withdraw", door.team, [m]));
-    f.undone = off === "done" && undone === "done" && await placedOf(w, kl, m) === d6;
-    ck(Object.values(f).every(Boolean), "PL1 a leader is told when each person was put on their own team, and nobody else is; an administrator's add, a new invitation joined, a move there and back and an order undone each"
-      + " say so anew though they are on it already, a repeated press does not: " + JSON.stringify({ f, start, press: reason(press), added, none, i, joined: joined && reason(joined), spent, there, atB, back, atA, d: [d1, d2, d3, d4, d5, d6] }));
-  });
-
-  await leg("PL2", async () => {
-    /* A WHOLE TEAM'S NEW LEADER PLACES NOBODY: the members keep the time they had, and so they do put back; one an administrator names is placed anew. */
-    const T = await moveTeam("pl2", ["m", "n"], { leadSeats: 5 }), { w, ko, kl, kb, lic, door, B } = T, m = personOn(w, lic.id, T.seated.m.p), n = personOn(w, lic.id, T.seated.n.p), A = personOn(w, lic.id, T.pl);
-    const at = p => w.db.raw.prepare("SELECT placed_at AS n FROM admitted_by WHERE licence = ? AND person = ?").all(lic.id, p).map(r => r.n).join(), was = [T.seated.m.p, T.seated.n.p].map(at);
-    daysOn(w);
-    const whole = await leaderOrder(w, ko, { team: door.team, to: B }), led = [T.seated.m.p, T.seated.n.p].map(at);
-    daysOn(w);
-    const home = await leaderOrder(w, ko, { team: door.team, to: A }), kept = [T.seated.m.p, T.seated.n.p].map(at);
-    daysOn(w);
-    const some = await moveOrder(w, ko, { team: door.team, to: B, persons: [m] });
-    const now = daysOn(w), named = await moveOrder(w, ko, { team: door.team, to: A, persons: [m] }), last = [await placedOf(w, kl, m), await placedOf(w, kl, n)];
-    /* An order that names a team puts them on it as it is given. */
-    const then = daysOn(w), over = await moveOrder(w, ko, { team: door.team, to: B, persons: [n], target: T.doorB.team }), there = await placedOf(w, kb, n);
-    const f = { orders: [whole, home, some, named, over].every(r => r.status === 200), led: led.join() === was.join() && was.every(x => Number(x) > 0), kept: kept.join() === was.join(), named: last[0] === now && String(last[1]) === was[1], there: there === then };
-    ck(Object.values(f).every(Boolean), "PL2 a team's new leader, or its former one again, puts nobody on it anew; a member an administrator moves back by name, or to a named team, is: "
-      + JSON.stringify({ f, answers: [whole, home, some, named, over].map(reason), was, led, kept, last, now, there, then }));
-  });
-
-  await leg("PL3", async () => {
-    /* WHERE SEATS FOLLOW ENTRA the same, from the person's own Join. */
-    const M = await joinWorld("pl3", { seats: 8 }), { w, lic } = M, A = await M.lead("lead", "Olaf Ferris"), B = await M.lead("other", "Nell Harper"), ROLE = ["Etiuda.Agent"], p = personOn(w, lic.id, M.p("agent"));
-    await M.desk("agent", ROLE);
-    const go = async () => { const sent = await inviteAddr(w, A.k, M.addr("agent"), A.door.team), d = await M.desk("agent", ROLE, { renew: true }), i = (d.body.invited || [])[0];
-      const j = i ? await askFor(w, "desk", "pl3-agent", { licence: i.licence, lead: i.lead.person, team: i.team }) : null; return [reason(sent), !!i, j && reason(j), await placedOf(w, A.k, p)]; };
-    const t1 = w.clock.now, first = await go();
-    w.clock.now += 3600000;
-    const t2 = w.clock.now, second = await go(), other = await listPeople(w, B.k, { t: mt(w) });
-    const late = [], on = () => teamRow(w, lic.id, M.p("agent")).length;
-    for (const removed of [t1 + 1800000, w.clock.now]) late.push((await withdrawPerson(w, A.k, p, { removed, team: A.door.team, t: mt(w) })).status + ":" + on());
-    const f = { first: first[1] && first[3] >= t1 && first[3] < t2, second: second[1] && second[3] >= t2, own: !/"placed"/.test(other.text), late: late.join() === "200:1,200:0" };
-    ck(Object.values(f).every(Boolean), "PL3 where seats follow Entra a member's Join says when they were put on the team, a later one anew, to its own leader alone, and a withdrawal sent late leaves them: " + JSON.stringify({ f, t1, first, t2, second, late }));
-  });
-
-  await leg("PL4", async () => {
-    /* A WITHDRAWAL SENT LATE, naming when its leader took the person off: whoever was put on the team again since stays, on it and in their seat, and the
-       answer is the one any withdrawal gets, so it is owed no more. */
-    const T = await inviteWorld("pl4", ["m", "n", "x", "y", "z", "q", "u"]), { w, ko, kl, lic, door, doorB } = T, out = who => personOn(w, lic.id, T.seated[who].p), f = {}, OK = '200 {"ok":true}';
-    const all = who => JSON.stringify([w.db.raw.prepare("SELECT lead, team, placed_at FROM admitted_by WHERE licence = ? AND person = ? ORDER BY lead").all(lic.id, T.seated[who].p),
-      has(w, "admits WHERE org = ?", "person:" + T.seated[who].p), w.db.raw.prepare("SELECT proved_at > 0 AS on1 FROM seats WHERE person = ?").all(T.seated[who].p)]);
-    const off = async (who, o) => { const r = await withdrawPerson(w, kl, out(who), o); return r.status + " " + r.text; }, gone = who => onAB(T, T.seated[who].p) === "";
-    const removed = daysOn(w);
-    daysOn(w);
-    /* Not added again: both forms take them off, as without a time. */
-    f.gone = await off("n", { removed }) === OK && gone("n") && await off("x", { removed, team: door.team }) === OK && gone("x");
-    /* Added again by an administrator since. */
-    const added = didOf(await people(w, ko, "add", door.team, [out("m")])), m0 = all("m");
-    f.added = added === "already" && await off("m", { removed }) === OK && await off("m", { removed, team: door.team }) === OK && all("m") === m0 && await placedOf(w, kl, out("m")) === w.clock.now;
-    /* Moved since to another leader's team, whose seat there the late word does not free. */
-    await people(w, ko, "move", door.team, [out("y")], { into: doorB.team });
-    const y0 = all("y");
-    f.moved = await off("y", { removed }) === OK && await off("y", { removed, team: door.team }) === OK && all("y") === y0 && onAB(T, T.seated.y.p) === "B";
-    /* Admitted again since by an administrator, naming no team: neither that administrator's own late word nor the leader's undoes it. */
-    await off("q", { team: door.team });
-    const heard = gone("q"), admit = await signedCall(w, ko, "person/admit", RQ.personAdmitPersonBytes, { person: out("q"), t: mt(w) });
-    const q0 = all("q");
-    f.admitted = heard && onAB(T, T.seated.q.p) === "-" && await off("q", { removed }) === OK && (await withdrawPerson(w, ko, out("q"), { removed })).status === 200 && all("q") === q0;
-    /* Only that person, and only what stood at the removal: taken off after being added, they go. */
-    f.later = await off("m", { removed: daysOn(w), team: door.team }) === OK && gone("m");
-    ck(Object.values(f).every(Boolean), "PL4a a withdrawal sent late takes off someone who was not put on the team again since, and leaves in place, team, admission and seat, someone an administrator or their leader"
-      + " put back, answered alike: " + JSON.stringify({ f, added, m0, m: all("m"), y0, y: all("y"), q0, q: all("q"), admit: reason(admit) }));
-    /* A FALSE TIME: later than now is now, earlier only leaves more standing, and it is signed with the rest. */
-    const g = {}, z0 = all("z");
-    g.early = await off("z", { removed: 1 }) === OK && all("z") === z0;
-    g.bad = (await Promise.all([0, -5, 1.5, "1", null].map(async v => (await off("z", { removed: v })).startsWith("400 ")))).every(Boolean) && all("z") === z0;
-    const t = mt(w), said = { person: out("z"), lead: kl.pub, t }, sig = kl.sign(RQ.personWithdrawBytes(said));
-    const grafted = await w.call("person/withdraw", Object.assign({}, said, { removed: w.clock.now, sig })), stripped = await w.call("person/withdraw", Object.assign({}, said, { sig: kl.sign(RQ.personWithdrawBytes(Object.assign({}, said, { removed: 1 }))) }));
-    g.signed = [grafted, stripped].every(r => r.status === 403) && all("z") === z0;
-    /* Another leader's, or a stranger's, says nothing of this team whatever time it names. */
-    const kb = T.kb, theirs = [await withdrawPerson(w, kb, out("z"), { removed: w.clock.now + 9 * 86400000 }), await withdrawPerson(w, kb, out("z"), { removed: 1, team: door.team })];
-    g.others = theirs[0].status === 200 && theirs[1].status === 404 && all("z") === z0;
-    /* Far ahead of now, it is an ordinary withdrawal and no bar to being put back a moment after. */
-    const ahead = await off("z", { removed: w.clock.now + 9 * 86400000 });
-    g.ahead = ahead === OK && gone("z") && didOf(await people(w, ko, "add", door.team, [out("z")])) !== "" && onAB(T, T.seated.z.p) === "A";
-    ck(Object.values(g).every(Boolean), "PL4b a false time does no more than an ordinary withdrawal of the leader's own: ahead of the service's clock it is now, early it leaves the person be, and it is signed with the request: "
-      + JSON.stringify({ g, z0, z: all("z"), ahead, theirs: theirs.map(reason), sig: [grafted, stripped].map(reason) }));
-  });
-
-  await leg("PL5", async () => {
-    /* AN ADMISSION WRITTEN BESIDE ANOTHER ACT says when too: of someone their organisation seated who is made a team leader, and of each such person when
-       the organisation's own seating is turned off. */
-    const { w, ko, lic, tn } = await teamOf("PL5", { orgDesks: "on" }), seat = async who => { await deskSignin(w, msToken(w, { sub: "pl5-" + who, claims: { name: "Mover " + who, preferred_username: who + ".pl5@contoso.example" } }), { desk: "pl5-" + who, t: tn() }); return personHash(w, msIss(TENANT_A), "pl5-" + who); };
-    const a = await seat("a"), b = await seat("b"), rows = p => w.db.raw.prepare("SELECT placed_at AS n FROM admitted_by WHERE licence = ? AND person = ?").all(lic.id, p).map(r => r.n), none = [rows(a), rows(b)];
-    const d1 = daysOn(w), made = await signedCall(w, ko, "lead/make", RQ.leadMakeBytes, { person: personOn(w, lic.id, a), t: mt(w) }), atMade = rows(a);
-    const d2 = daysOn(w), off = await signedCall(w, ko, "licence/set", RQ.licenceSetBytes, { orgDesks: false, t: mt(w) }), atOff = [rows(a), rows(b)];
-    ck(none.every(r => !r.length) && made.status === 200 && atMade.join() === String(d1) && off.status === 200 && atOff[0].join() === String(d1) && atOff[1].join() === String(d2),
-      "PL5 the admission written with someone made a team leader, and with the organisation's seating turned off, says when it was made: " + JSON.stringify({ none, made: reason(made), d1, atMade, off: reason(off), d2, atOff }));
   });
 
   /* THE ADMINISTRATION TAB NAMES TEAM LEADERS (core.mjs lead/make, lead/stop, team/leader with `make`, team/dismiss). */
@@ -26367,7 +26241,7 @@ const PLANTS = [
   { name: "list-joined-lead", reds: ["PJ1j"], subs: [["core.mjs", '"WHERE x.licence = ?1 AND x.lead = ?4 " /* plant:list-joined-lead */', '"WHERE x.licence = ?1 "']] },
   { name: "list-joined-team", reds: ["PJ1k"], subs: [["core.mjs", '"AND x.team IN (SELECT team FROM teams WHERE person = ?4 AND ended_at = 0) " /* plant:list-joined-team */', '"AND 1 "']] },
   { name: "withdraw-team-lead", reds: ["PJ1m"], subs: [["core.mjs", "if (!await leadsTeam(c.db, mine.person, b.team)) return noSeatHere(); /* plant:withdraw-team-lead */", ""]] },
-  { name: "withdraw-team", reds: ["PJ1l"], subs: [["core.mjs", '"UPDATE admitted_by SET team = NULL WHERE licence = ?1 AND person = ?2 AND lead = ?3 AND team = ?4 AND placed_at <= ?5"', '"SELECT 1 WHERE ?1 = ?1 AND ?2 = ?2 AND ?3 = ?3 AND ?4 = ?4 AND ?5 = ?5"']] },
+  { name: "withdraw-team", reds: ["PJ1l"], subs: [["core.mjs", '"UPDATE admitted_by SET team = NULL WHERE licence = ?1 AND person = ?2 AND lead = ?3 AND team = ?4"', '"SELECT 1 WHERE ?1 = ?1 AND ?2 = ?2 AND ?3 = ?3 AND ?4 = ?4"']] },
   { name: "list-row-team", reds: ["PJ1a"], subs: [["core.mjs", '"(SELECT x.team FROM admitted_by x WHERE x.licence = ?1 AND x.person = d.person AND x.lead = ?4) AS team, " /* plant:list-row-team */', '"(SELECT x.team FROM admitted_by x WHERE x.licence = ?1 AND x.person = d.person AND x.lead <> ?4) AS team, "']] },
   { name: "list-seated-proved", reds: ["PJ1g"], subs: [["core.mjs", '"AND s.proved_at > ?6 " /* plant:list-seated-proved */', '"AND 1 "']] },
   { name: "list-seated-grace", reds: ["PJ1f"], subs: [["core.mjs", '"AND s.seen_at > ?7 - l.grace_days * ?8) AS seated "; /* plant:list-seated-grace */', '"AND 1) AS seated ";']] },
@@ -26693,12 +26567,11 @@ const PLANTS = [
     `c.db.prepare("UPDATE desk_keys SET seen_at = seen_at WHERE person = ?1 AND licence = ?2").bind(person, mine.licence),`]] },
   { name: "withdraw-kept", reds: ["s87d"], subs: [["core.mjs", "if (kept) break; /* plant:withdraw-kept */", ""]] },
   /* decision 27: each lead's admission its own, and the owner's withdrawal of a co-lead frees the lead seat */
-  { name: "admit-by", reds: ["PJ1b", "D1", "MM58a"], subs: [["core.mjs", `c.db.prepare("INSERT INTO admitted_by (licence, person, lead, placed_at) VALUES (?1, ?2, ?3, ?4) ON CONFLICT (licence, person, lead) DO UPDATE SET placed_at = excluded.placed_at WHERE team IS NULL")`,
-    `c.db.prepare("SELECT ?1, ?2, ?3, ?4")`]] },
-  { name: "withdraw-until", reds: ["PL4"], subs: [["core.mjs", "const until = Math.min(b.removed === undefined ? c.now : b.removed, c.now); /* plant:withdraw-until */", "const until = c.now;"]] },
+  { name: "admit-by", reds: ["PJ1b", "D1", "MM58a"], subs: [["core.mjs", `c.db.prepare("INSERT INTO admitted_by (licence, person, lead) VALUES (?1, ?2, ?3) ON CONFLICT DO NOTHING")`,
+    `c.db.prepare("SELECT ?1, ?2, ?3")`]] },
   /* s88b, a co-lead withdrawing a person only the owner admitted, is refused first, not having admitted them. */
-  { name: "withdraw-other", reds: ["s88a"], subs: [["core.mjs", ".bind(mine.licence, person, mine.person, until).first(); /* plant:withdraw-other */",
-    ".bind(mine.licence, person, mine.person, until).first() && false;"]] },
+  { name: "withdraw-other", reds: ["s88a"], subs: [["core.mjs", ".bind(mine.licence, person, mine.person).first(); /* plant:withdraw-other */",
+    ".bind(mine.licence, person, mine.person).first() && false;"]] },
   /* Trials and retention: personal 3 desk seats, desk-only 14d trial, 12-month retention purge. */
   { name: "trial-personal-desks", reds: ["s101b"], subs: [["core.mjs", "_SEATS = 3; /* plant:trial-personal-desks */", "_SEATS = 30;"]] },
   { name: "trial-seats-personal", reds: ["s101b"], subs: [["core.mjs", "(s.personal ? TRIAL_PERSONAL_SEATS : TRIAL_SEATS); /* plant:trial-seats-personal */", "TRIAL_SEATS; /* plant:trial-seats-personal */"]] },
@@ -26903,7 +26776,7 @@ const PLANTS = [
   { name: "accept-offered", reds: ["OA7a"], subs: [["core.mjs", "+ \" WHERE id = \" + q(b.ask) + \" AND \" + OPEN(q) + \" AND NOT \" + FITS(q)), /* plant:accept-offered */", "+ \" WHERE 0 AND id = \" + q(b.ask) + \" AND \" + OPEN(q) + \" AND NOT \" + FITS(q)),"]] },
   { name: "place-room", reds: ["OA3b"], subs: [["core.mjs", `+ "< (SELECT " + inForceCol("seats", "licences.id", q(now)) + " FROM licences WHERE id = " + q(L) + ") " /* plant:place-room */`, `+ "< 1000 + (SELECT " + inForceCol("seats", "licences.id", q(now)) + " FROM licences WHERE id = " + q(L) + ") "`]] },
   { name: "place-one-team", reds: ["OA3d"], subs: [["core.mjs", "+ \" AND lead <> \" + q(lead) + \" AND \" + done(q)), /* plant:place-one-team */", "+ \" AND lead <> \" + q(lead) + \" AND 0 AND \" + done(q)),"]] },
-  { name: "place-team", reds: ["OA3a"], subs: [["core.mjs", "[q(L), q(P), q(lead), q(team), q(now)].join(\", \") + \" WHERE \" + done(q)", "[q(L), q(P), q(lead), \"NULL\", q(now)].join(\", \") + \" WHERE \" + done(q)"]] },
+  { name: "place-team", reds: ["OA3a"], subs: [["core.mjs", "[q(L), q(P), q(lead), q(team)].join(\", \") + \" WHERE \" + done(q)", "[q(L), q(P), q(lead), \"NULL\"].join(\", \") + \" WHERE \" + done(q)"]] },
   { name: "ask-back", reds: ["s152e"], subs: [["core.mjs", "if (who) await c.db.prepare(\"DELETE FROM asks WHERE person = ?1 AND state <> 'accepted'\")", "if (who) await c.db.prepare(\"DELETE FROM asks WHERE 0 AND person = ?1 AND state <> 'accepted'\")"]] },
   { name: "refuse-lead", reds: ["OA4"], subs: [["core.mjs", "+ \"AND (lead = ?5 OR ?6 = 1)\").bind(c.now, b.ask, mine.licence, c.now - ASK_MS, mine.person, admin ? 1 : 0)].concat(", "+ \"AND (?5 IS NOT NULL OR ?6 = 1)\").bind(c.now, b.ask, mine.licence, c.now - ASK_MS, mine.person, admin ? 1 : 0)].concat("]] },
   { name: "invite-shape", reds: ["OA8"], subs: [["core.mjs", "if (!exactly(b, [\"address\", \"lead\", \"t\", \"sig\"], [\"team\", \"person\", \"list\"]) || addressOf(b.address) !== b.address ||", "if (!exactly(b, [\"address\", \"lead\", \"t\", \"sig\"], [\"team\", \"person\", \"list\"]) || typeof b.address !== \"string\" ||"]] },
@@ -27154,7 +27027,7 @@ const PLANTS = [
   { name: "move-taken", reds: ["MM3b", "MM17"], subs: [["core.mjs", "SET taken_at = CASE WHEN taken_at = 0 AND hands + 1 >= ?4 THEN ?3 ELSE taken_at END, handed_at", "SET handed_at"]] },
   { name: "move-team-own", reds: ["MM2b"], subs: [["core.mjs", "      const o = await c.db.prepare(\"SELECT team, to_team, rt, url, whole FROM move_orders WHERE id = ?1 AND licence = ?2 AND to_person = ?3\").bind(b.order, mine.licence, mine.person).first(); /* plant:move-team-own */\n", "      const o = await c.db.prepare(\"SELECT team, to_team, rt, url, whole FROM move_orders WHERE id = ?1 AND licence = ?2 AND (to_person = ?3 OR 1)\").bind(b.order, mine.licence, mine.person).first(); /* plant:move-team-own */\n"]] },
   { name: "move-team-leads", reds: ["MM2b"], subs: [["core.mjs", "      if (!o || !await leadsNow(c.db, mine.licence, mine.person, b.team) || b.team === o.team) return noSeatHere(); /* plant:move-team-leads */\n", "      if (!o || b.team === o.team) return noSeatHere(); /* plant:move-team-leads */\n"]] },
-  { name: "move-team-members", reds: ["MM2b", "MM18"], subs: [["core.mjs", "        c.db.prepare(\"UPDATE admitted_by SET team = ?4, placed_at = ?6 WHERE licence = ?1 AND lead = ?2 AND team = ?3 AND person IN (SELECT person FROM move_persons WHERE id = ?5)\") /* plant:move-team-scope */\n          .bind(mine.licence, mine.person, o.team, b.team, b.order, c.now), /* plant:move-team-members */\n", ""]] },
+  { name: "move-team-members", reds: ["MM2b", "MM18"], subs: [["core.mjs", "        c.db.prepare(\"UPDATE admitted_by SET team = ?4 WHERE licence = ?1 AND lead = ?2 AND team = ?3 AND person IN (SELECT person FROM move_persons WHERE id = ?5)\") /* plant:move-team-scope */\n          .bind(mine.licence, mine.person, o.team, b.team, b.order), /* plant:move-team-members */\n", ""]] },
   { name: "move-team-invites", reds: ["MM2b"], subs: [["core.mjs", "c.db.prepare(\"UPDATE invites SET team = ?4 WHERE licence = ?1 AND lead = ?2 AND team = ?3\").bind(mine.licence, mine.person, o.team, b.team), /* plant:move-team-invites */", "/* plant:move-team-invites */"]] },
   { name: "move-gate", reds: ["MM7a"], subs: [["core.mjs", "    const admin = await adminOf(c, b.lead); /* plant:move-gate */\n", "    const admin = Object.assign({ via: \"owner\" }, await leadOf(c.db, b.lead, c.now)); /* plant:move-gate */\n"]] },
   { name: "move-team-left", reds: ["MM5b"], subs: [["core.mjs", "t.team = ?2 AND t.ended_at = 0 AND t.rt IS NOT NULL\").bind(L, b.team).first(); /* plant:move-team-record */", "t.team = ?2 AND t.ended_at = 0 AND t.person IS NOT NULL\").bind(L, b.team).first(); /* plant:move-team-record */"]] },
@@ -27163,7 +27036,7 @@ const PLANTS = [
   { name: "move-target", reds: ["MM7a"], subs: [["core.mjs", "    if (b.target !== undefined && !await leadsNow(c.db, L, to, b.target)) return answer(404, { ok: false, reason: \"no-team\" }); /* plant:move-target */\n", "    if (b.target !== undefined && false) return answer(404, { ok: false, reason: \"no-team\" }); /* plant:move-target */\n"]] },
   { name: "move-desks", reds: ["MM1a", "MM1b"], subs: [["core.mjs", "        + \"AND person IN (SELECT value FROM json_each(?3)) GROUP BY desk_key\").bind(id, L, P), /* plant:move-desks */\n", "        + \"AND person IN (SELECT value FROM json_each(?3)) AND 0 GROUP BY desk_key\").bind(id, L, P), /* plant:move-desks */\n"]] },
   { name: "move-own-admission", reds: ["MM8b"], subs: [["core.mjs", "\" AND (team IS NULL OR \"", "\" AND 0 AND (team IS NULL OR \""]] },
-  { name: "move-admission", reds: ["MM1a"], subs: [["core.mjs", "PLACED_NOW + \" WHERE licence = ?1 AND lead <> ?6\"", "PLACED_NOW + \" WHERE licence = ?1 AND lead <> ?6 AND 0\""]] },
+  { name: "move-admission", reds: ["MM1a"], subs: [["core.mjs", "\"UPDATE OR IGNORE admitted_by SET lead = ?6, team = ?7 WHERE licence = ?1 AND lead <> ?6\"", "\"UPDATE OR IGNORE admitted_by SET lead = ?6, team = ?7 WHERE licence = ?1 AND lead <> ?6 AND 0\""]] },
   { name: "move-left", reds: ["MM8b"], subs: [["core.mjs", "\"DELETE FROM admitted_by WHERE licence = ?1 AND lead <> ?6\" + IN_P", "\"DELETE FROM admitted_by WHERE licence = ?1 AND lead <> ?6 AND 0\" + IN_P"]] },
   { name: "move-invites", reds: ["MM1c", "MM2b"], subs: [["core.mjs", "      c.db.prepare(\"UPDATE invites SET lead = ?5, team = ?6 WHERE licence = ?1 AND \" + ON(\"invites\")).bind(L, b.team, door.person, loose, to, dest), /* plant:move-invites */\n", "      c.db.prepare(\"UPDATE invites SET lead = ?5, team = ?6 WHERE licence = ?1 AND 0 AND \" + ON(\"invites\")).bind(L, b.team, door.person, loose, to, dest), /* plant:move-invites */\n"]] },
   { name: "move-team-end", reds: ["MM1a", "MM2b"], subs: [["core.mjs", "AND rt IS NOT NULL) t\" + ORDER_NAMES(4) + \" ON CONFLICT", "AND rt IS NOT NULL) t WHERE 0 AND ?4 IS ?5 ON CONFLICT"]] },
@@ -27262,7 +27135,7 @@ const PLANTS = [
   { name: "back-some-whole", reds: ["MM36b"], subs: [["core.mjs", "if (rows.some(r => r.whole === 1)) return null; /* plant:back-some-whole */", "/* plant:back-some-whole */"]] },
   { name: "back-stale", reds: ["MM40"], subs: [["core.mjs", "AND to_team IS NULL) = ?2 THEN '0' \"", "AND to_team IS NULL) >= 0 THEN '0' \""]] },
   { name: "back-made", reds: ["MM35", "MM36a", "MM38"], subs: [["core.mjs", "db.prepare(\"DELETE FROM admitted_by WHERE EXISTS (SELECT 1 FROM move_orders o JOIN move_persons mp ON mp.id = o.id WHERE \"", "db.prepare(\"DELETE FROM admitted_by WHERE 0 AND EXISTS (SELECT 1 FROM move_orders o JOIN move_persons mp ON mp.id = o.id WHERE \""]] },
-  { name: "back-admits", reds: ["MM35", "MM36a", "MM38", "MM41", "MM63"], subs: [["core.mjs", "KEPT(\"admit\") + \" AND \" + WP(\"k.person\")).bind(...[I, P]", "KEPT(\"admit\") + \" AND 0\").bind(...[I, P]"]] },
+  { name: "back-admits", reds: ["MM35", "MM36a", "MM38", "MM41", "MM63"], subs: [["core.mjs", "KEPT(\"admit\") + \" AND \" + WP(\"k.person\")).bind(I, P), /* plant:back-admits */", "KEPT(\"admit\") + \" AND 0\").bind(I, P), /* plant:back-admits */"]] },
   { name: "back-owner", reds: ["MM41"], subs: [["core.mjs", "\"UPDATE OR IGNORE admitted_by SET lead = \" + OWNER(\"admitted_by\") + \" WHERE \" + admitOwned", "\"UPDATE OR IGNORE admitted_by SET lead = \" + OWNER(\"admitted_by\") + \" WHERE 0 AND \" + admitOwned"]] },
   { name: "back-desks", reds: ["MM42"], subs: [["core.mjs", "+ \" AND \" + WP(\"k.person\") + \" AND EXISTS (SELECT 1 FROM move_orders e WHERE e.id = json_extract(k.data, '$.id'))\").bind(I, P), /* plant:back-desks */", "+ \" AND 0\").bind(I, P), /* plant:back-desks */"]] },
   { name: "back-invites-made", reds: ["MM35"], subs: [["core.mjs", "db.prepare(\"DELETE FROM invites WHERE ?2 IS NULL AND EXISTS", "db.prepare(\"DELETE FROM invites WHERE 0 AND ?2 IS NULL AND EXISTS"]] },
@@ -27273,7 +27146,7 @@ const PLANTS = [
   { name: "back-persons", reds: ["MM35", "MM36a"], subs: [["core.mjs", "db.prepare(\"DELETE FROM move_persons WHERE EXISTS (SELECT 1 FROM move_orders o WHERE \" + WO(\"o\")", "db.prepare(\"DELETE FROM move_persons WHERE 0 AND EXISTS (SELECT 1 FROM move_orders o WHERE \" + WO(\"o\")"]] },
   { name: "back-order", reds: ["MM35", "MM36a"], subs: [["core.mjs", "db.prepare(\"DELETE FROM move_orders WHERE \" + WO(\"move_orders\")", "db.prepare(\"DELETE FROM move_orders WHERE 0 AND \" + WO(\"move_orders\")"]] },
   { name: "kept-over", reds: ["MM38"], subs: [["core.mjs", "const KEPT_OF = \"WHERE id IN", "const KEPT_OF = \"WHERE 0 AND id IN"]] },
-  { name: "kept-admits", reds: ["MM35", "MM36a", "MM38"], subs: [["core.mjs", "SELECT ?7, 'admit', person, lead, team, placed_at FROM admitted_by WHERE licence = ?1\"", "SELECT ?7, 'admit', person, lead, team, placed_at FROM admitted_by WHERE 0 AND licence = ?1\""]] },
+  { name: "kept-admits", reds: ["MM35", "MM36a", "MM38"], subs: [["core.mjs", "SELECT ?7, 'admit', person, lead, team FROM admitted_by WHERE licence = ?1\"", "SELECT ?7, 'admit', person, lead, team FROM admitted_by WHERE 0 AND licence = ?1\""]] },
   { name: "kept-invites", reds: ["MM35"], subs: [["core.mjs", "+ \"FROM invites WHERE licence = ?1 AND \" + ON(\"invites\")", "+ \"FROM invites WHERE 0 AND licence = ?1 AND \" + ON(\"invites\")"]] },
   /* An order onward keeps none of the owner's rows its replaced order's new leader's unnaming left (MM87). */
   { name: "kept-fell", reds: ["MM87", "MM91", "MM92"], subs: [["core.mjs", "AND NOT EXISTS (SELECT 1 FROM move_kept f WHERE f.id = ?7 AND f.kind = 'admit' ", "AND NOT EXISTS (SELECT 1 FROM move_kept f WHERE 0 AND f.id = ?7 AND f.kind = 'admit' "]] },

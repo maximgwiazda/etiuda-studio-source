@@ -75,9 +75,7 @@ const EXPECTED = 4 + 7;
    reaches the block. WAS: fe4e6e70a8c26b6214c2967c2f6403ad411850aaa7d599c948fef8f7eb643574 */
 /* Moved again: an administrator's order to take people off makes the same removal, named by the team's own folder, and keeps no intent of its own, since
    the order stands at the service until it is done. Nothing of erasing reaches the block. WAS: 021c41970bbebcd222599ee2012c0e98b91f068f0286a17a1a369ee6cc6a521b */
-/* Moved again: the removal's record also says when it was by the licence service's clock, kept at the press, and whom it took off. Nothing of erasing reaches the block.
-   WAS: 9f0dd7a0fbff79307fe21debecd3d949ba36472c34227b70603c8df545ed737a */
-const REMOVE_SHA = "f19cf63777fa7433a08523f45109c2c30173628142298c0e3a3abbe138753683";
+const REMOVE_SHA = "9f0dd7a0fbff79307fe21debecd3d949ba36472c34227b70603c8df545ed737a";
 
 let asserted = 0, failed = 0, skipped = 0;
 function check(cond, line) {
