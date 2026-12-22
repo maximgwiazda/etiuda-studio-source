@@ -405,7 +405,7 @@ async function main(argv) {
 
   check(/Deleted “Asked twice” and took it off[\s\u00a0]2[\s\u00a0]replies\./.test(refusal),
     "7a the line beside the Undo names the scenario and counts the replies it came off: " + JSON.stringify(refusal));
-  check(catRefusal.indexOf("Greeting is on 2 replies.") === 0,
+  check(/^The category “Greeting” holds 2[ \u00a0]replies\. /.test(catRefusal),
     "7b the category refusal names the category and counts its replies: " + JSON.stringify(catRefusal));
 
   if (!keep) dropScratch(SCRATCH, "tags-screen");

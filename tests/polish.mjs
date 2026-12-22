@@ -797,6 +797,8 @@ async function main(argv) {
     /* The shortcut registry's rows in Settings: each label and hint is written in ui/keys.js, and 5b holds every one of
        them to the table. */
     "d.label", "d.hint",
+    /* The same registry's label again, in the line that says which command a taken combination left. */
+    "def.label",
     /* A count the node half marks grouped takes its noun through the same C() as a plain count, in a branch of its own
        (ui/app.js saidText), so the refusal's two forms are named twice; section 7 holds them as before. */
     "v.one", "v.many"];
@@ -1183,12 +1185,9 @@ async function main(argv) {
     + " against " + controlEn.length + " English labels on the same projects list read one"
     + " press before the switch (" + controlEn.slice(0, 4).join(", ") + ")");
 
-  /* THE REFUSAL, AS THE PERSON AT THE POLISH DESK MET IT. The count is read as a counted noun
-     with the no-break space the rule puts in, so this cannot pass against a bare number. */
-  const NB = String.fromCharCode(160);
-  const plCount = new RegExp("[0-9]+" + NB + "odpowied");
-  check(/jest jeszcze w u/.test(refusalSeen) && plCount.test(refusalSeen),
-    "6d and a refusal driven on that desk is Polish too, its count inflected: "
+  /* THE REFUSAL, AS THE PERSON AT THE POLISH DESK MET IT. The Polish sentence takes the bare number behind a colon. */
+  check(/^W kategorii „.+” są jeszcze odpowiedzi:[ \u00a0][0-9]+\. /.test(refusalSeen),
+    "6d and a refusal driven on that desk is Polish too, with its count: "
     + JSON.stringify(refusalSeen));
 
   /* ---- 7. EVERY REFUSAL THE NODE HALF BUILDS IS A PAIR ------------------------------------- */
