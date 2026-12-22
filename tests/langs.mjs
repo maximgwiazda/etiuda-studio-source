@@ -37,7 +37,7 @@ import * as S from "../src/studio.mjs";
 import * as Engine from "../src/engine.mjs";
 import { publishFull, lintOf, json, DRAFT_FILE } from "../src/publish.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
-import { pressWhen, settleOn } from "./press.mjs";
+import { pressWhen, settleOn, enterRow } from "./press.mjs";
 import { loadPage } from "./page-stand-in.mjs";
 import { uiCode } from "./ui-code.mjs";
 
@@ -602,7 +602,7 @@ async function main(argv) {
     await pressWhen(page, '[data-act="to-projects"]', { who: "tests/langs.mjs" });
     await sleep(500);
     await pressWhen(page, '#rail [data-act="home"][data-v="library"]', { who: "tests/langs.mjs" }); await sleep(500); /* the start screen is the Overview: a catalog's row is in Catalogs */
-    await pressWhen(page, '[data-act="open"]', { who: "tests/langs.mjs", attr: ["data-dir", wide.dir] });
+    await enterRow(page, wide.dir, { who: "tests/langs.mjs" }); /* open in a tab since section 5, so its row offers Close and Enter opens it */
     await sleep(900);
     await press('[data-act="section"][data-v="settings"]', 500);
     await page.setViewport({ width: 900, height: 700, deviceScaleFactor: 1 });
@@ -636,7 +636,7 @@ async function main(argv) {
       return { on: row ? row.textContent : "", text: b ? b.textContent : "",
                codes: Array.from(document.querySelectorAll("#main .ls .lsk")).map(e => e.textContent) };
     })()`);
-    check(block.on === "PL" && /Without text in this one: 1 reply\./.test(block.text)
+    check(block.on === "PL" && /Without text in this one: 1 reply, 1 category\./.test(block.text)
           && block.codes.join(",") === "EN,PL" && Buffer.compare(shotBefore, bytes(askAt)) === 0,
       "6a one press opens the block on the row that would become the primary, naming the card,"
       + " and the file is untouched: " + JSON.stringify(block));
@@ -647,14 +647,15 @@ async function main(argv) {
           && !(await state(`!!document.querySelector("#main .ls .lsgo")`)),
       "6b and Make it the primary moves it, on the screen and in the file: " + JSON.stringify(made));
 
-    /* ---- 7. the cards table follows the declaration (sense pass items 23 and 24) -------------
-       A third language added, and the table read with Polish primary: one column per declared
-       language in its order, and a card with no Polish title named by its English one rather
-       than by its id. */
+    /* ---- 7. the Replies list follows the declaration (sense pass items 23 and 24) ------------
+       A third language added and the list read with Polish primary: one list with no column per language, a reply's row saying
+       which declared languages lack its text in the declaration's order, and a reply with no Polish title named by its English
+       one rather than by its id. */
     await S.addLang(ask.dir, "uk");
+    await S.addCard(ask.dir, read(askAt).tags[0].id, "Zubynt widuma", "Sarnesk kelbun."); /* written in Polish alone, now the primary */
     await press('[data-act="to-projects"]', 500);
     await pressWhen(page, '#rail [data-act="home"][data-v="library"]', { who: "tests/langs.mjs" }); await sleep(500); /* the start screen is the Overview: a catalog's row is in Catalogs */
-    await pressWhen(page, '[data-act="open"]', { who: "tests/langs.mjs", attr: ["data-dir", ask.dir] });
+    await enterRow(page, ask.dir, { who: "tests/langs.mjs" });
     await sleep(900);
     await press('[data-act="section"][data-v="cards"]', 500);
     await page.setViewport({ width: 1700, height: 900, deviceScaleFactor: 1 });
@@ -663,15 +664,14 @@ async function main(argv) {
       who: !!document.querySelector('#rail [data-v="who"]'),
       ths: Array.from(document.querySelectorAll("#main table th")).filter(e => e.offsetWidth > 0)
         .map(e => e.textContent),
-      heads: Array.from(document.querySelectorAll("#main table th[data-lang]")).map(e => e.getAttribute("data-lang")),
-      cells: Array.from(document.querySelectorAll("#main table tr.pick:first-of-type td[data-lang], #main table tr.pick td[data-lang]"))
-        .slice(0, 3).map(e => e.getAttribute("data-lang") + ":" + e.className),
+      perLang: document.querySelectorAll("#main table th[data-lang], #main table td[data-lang]").length,
+      miss: Array.from(document.querySelectorAll("#main table tr.pick .st.miss")).map(e => e.textContent),
       title: (document.querySelector("#main table tr.pick td.t-title") || {}).textContent || "",
-      shelf: (document.querySelector("#main table tr.pick td:nth-child(3)") || {}).textContent || "" }`);
-    check(table.heads.join(",") === "pl,en,uk" && table.cells.join(",") === "pl:miss,en:miss,uk:miss"
+      shelf: (document.querySelector("#main table tr.cat .cat-n") || {}).textContent || "" }`);
+    check(table.perLang === 0 && table.miss.join("|") === "No English or Ukrainian text"
           && table.title === "Plasule widuma" && table.shelf === "Zubynt ondrave",
-      "7a the cards table has a column per declared language in its order and names a card and"
-      + " its category in the first language that has words: " + JSON.stringify(table));
+      "7a the Replies list has no column per language, a reply's row says the declared languages lacking its text in their order,"
+      + " and it and its category are named in the first language that has words: " + JSON.stringify(table));
     check(table.ths.length > 0 && table.ths.every(h => !/^who$/i.test(h.trim())) && !table.who,
       "7b and from 1600px the table carries no Who column, nor the rail a Who is writing row,"
       + " which format 2 has nothing to fill (item 26): " + JSON.stringify(table.ths));

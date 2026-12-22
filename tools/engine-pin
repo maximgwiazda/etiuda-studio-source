@@ -1,3 +1,3 @@
 # The engine commit Studio builds against. One line, the full hash; see CLAUDE.md.
-ENGINE_PIN=4823bc6314b2c622242416a611947de8d581621d
+ENGINE_PIN=5584712a84dc1ab0247ed528ffb26d444cc983f5
 DRIFT_MAX_COMMITS=20

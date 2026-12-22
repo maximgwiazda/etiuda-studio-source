@@ -706,16 +706,16 @@
   const ordRows = (d) => new Map((d && Array.isArray(d.orders) ? d.orders : []).map((r) => [r.person, r]));
   const ordName = (r) => r.name || T("Name not known");
   const ordNew = (r) => (S.ordDue || []).some((n) => n.id === r.notice) || (S.ordTint || []).some((n) => n.id === r.notice);
-  /** Someone who joined another team on its leader's invitation: the bubble's sentence, and their row's second half; the team's name, its leader's, or
-     neither, as the service gave them. */
+  /** Someone who joined another team: the bubble's sentence, and their row's second half; on its leader's invitation, the team's name, its leader's, or
+     neither, as the service gave them; `moved`, that they moved and no more. */
   const ordMoved = (m) => { const PERSON = m.name || T("Name not known"), NEW = m.to, NEWLEAD = m.by;
-    return NEW && NEWLEAD ? T("{PERSON} moved to {NEW}, invited by {NEWLEAD}.", { PERSON, NEW, NEWLEAD }) : NEW ? T("{PERSON} moved to {NEW} by invitation.", { PERSON, NEW })
+    return m.moved ? T("{PERSON} moved to another team.", { PERSON }) : NEW && NEWLEAD ? T("{PERSON} moved to {NEW}, invited by {NEWLEAD}.", { PERSON, NEW, NEWLEAD }) : NEW ? T("{PERSON} moved to {NEW} by invitation.", { PERSON, NEW })
       : NEWLEAD ? T("{PERSON} moved to {NEWLEAD}'s team by invitation.", { PERSON, NEWLEAD }) : T("{PERSON} moved to another team by invitation.", { PERSON }); };
-  const ordInto = (r) => (r.to ? T("to {NEW}", { NEW: r.to }) : r.by ? T("to {NEWLEAD}'s team", { NEWLEAD: r.by }) : "");
+  const ordInto = (r) => (r.moved ? T("to another team") : r.to ? T("to {NEW}", { NEW: r.to }) : r.by ? T("to {NEWLEAD}'s team", { NEWLEAD: r.by }) : "");
   /** A changed person's state: what was done, and who asked it where the service gave a name. */
   function ordState(r) {
     const seat = r.kind === "seat", DATE = tpDay(r.at);
-    if (r.invited) return '<span class="pstate po-state"><span><b>' + esc(T("Moved {DATE}", { DATE })) + "</b>" + (ordInto(r) ? " \u00b7 " + esc(ordInto(r)) : "") + "</span></span>";
+    if (r.invited || r.moved) return '<span class="pstate po-state"><span><b>' + esc(T("Moved {DATE}", { DATE })) + "</b>" + (ordInto(r) ? " \u00b7 " + esc(ordInto(r)) : "") + "</span></span>";
     const what = seat ? T("Not admitted: no seat is free") : r.kind === "on" ? T("Admitted {DATE}", { DATE }) : T("Taken off {DATE}", { DATE });
     const by = !r.by ? "" : r.kind === "off" ? T("by {ADMIN}", { ADMIN: r.by }) : T("added by {ADMIN}", { ADMIN: r.by });
     return '<span class="pstate po-state' + (seat ? " po-seat" : r.kind === "on" ? " po-on" : "") + '"><span><b>' + esc(what) + "</b>" + (by ? " \u00b7 " + esc(by) : "") + "</span></span>";

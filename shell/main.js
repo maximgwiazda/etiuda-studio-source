@@ -1240,7 +1240,7 @@ const OPEN_STOPPED = new Set([
 const CLOSED_STOPPED = new Set([
   /* The library's folder and its tabs. */
   "studio:tabs", "studio:editors-aside", "studio:teams", "studio:team-end", "studio:pick-root", "studio:point-catalog",
-  "studio:open", "studio:new", "studio:new-folder", "studio:practice-add", "studio:discard-untouched", "studio:row-facts", "studio:project-remove", "studio:reveal", "studio:show",
+  "studio:open", "studio:lost-read", "studio:new", "studio:new-folder", "studio:practice-add", "studio:discard-untouched", "studio:row-facts", "studio:project-remove", "studio:reveal", "studio:show",
   /* Importing. */
   "studio:import-pick", "studio:bring-pick", "studio:import-dropped", "studio:import-paste", "studio:import-plan", "studio:import-land",
   "studio:v1-pick", "studio:v1-plan", "studio:v1-land",
@@ -2783,6 +2783,9 @@ answer("studio:open", async (e, dir) => guard(async () => {
   return read;
 }));
 
+/* The page's Close on the line naming a replaced draft's kept file (src/studio.mjs lostRead). */
+answer("studio:lost-read", async (e, dir) => guard(async () => thread.call("lostRead", projectDir(dir))));
+
 /* THE DECLARED SET TRAVELS WITH THE NAME (board 579): a project is born in the languages the
    cover was left holding, and an absent list is the pin's own built-in pair rather than a
    literal here. The list is rebuilt from strings on this side, because what crosses the wire is
@@ -3806,7 +3809,7 @@ async function watchOnce(force) { /* plant:txjl-8jlc-5 */
     watchEditions.set(key, sealedHere ? W.editionStamp(work, watchMemo) : "");
     let told = (changed && was !== undefined) || forced;
     let watchDeferred = false;
-    /* A signed-in lead's watch asks: a known person's other desk, or one the lead admitted by code, is let in at the door
+    /* A signed-in lead's watch asks: a known person's other desk, one the lead admitted by code, or the lead's own, is let in at the door
        (watchAdmit's `known`). */
     if (offWaits(t.team)) watchDeferred = true; /* the door is held, and looked at again at the next look */
     else if (Use.admitOpen(paused) && !!seatRefNow()) {
@@ -3826,7 +3829,7 @@ async function watchOnce(force) { /* plant:txjl-8jlc-5 */
             const admitOnce = async (people, named) => {
               if (offWaits(t.team)) { watchDeferred = true; return {}; } /* an "off" the read between the two passes brought */
               const r = await thread.call("watchAdmit", t.folder, await keyFileNow(), secret,
-                withHere({ revoked: await revokedKeysNow(), teamKeys: (await teamsNow()).teamKeys, teamsFile: atNow, people, named }));
+                withHere({ revoked: await revokedKeysNow(), teamKeys: (await teamsNow()).teamKeys, teamsFile: atNow, people, named, self: await ownPersonNow() }));
               if (r && r.needKey) watchHeld.add(key); else watchHeld.delete(key);
               if (r && r.admitted && r.admitted.length) {
                 const doors = (r.doors || []).slice();
@@ -5811,6 +5814,11 @@ async function seatWhyNow() {
 }
 /** The certificate the publish thread is handed, where this Studio's own holds now; else undefined. */
 async function seatFor() { if (asLead.getStore()) return (await seatedNow()) ? formerSeat(asLead.getStore(), "studio") || undefined : undefined; return (await seatedNow()) && seatSeen ? seatSeen.cert : undefined; }
+/** The person this Studio is signed in as, by the pseudonym the licence service named them in the certificate of its sign-in, on the licence its
+ *  desks' certificates name; "" where that certificate does not hold here. A former key's own is never read for it. */
+function ownPersonNow() {
+  return asKeyHere(async () => { const c = await seatFor(), ref = seatRefNow(); return c && ref && c.licence === ref && typeof c.person === "string" ? c.person : ""; });
+}
 /* THE SENTENCE A STUDIO THAT DOES NOT WORK ANSWERS A CLOSED CHANNEL WITH, marked as a stop so the page can show the door (the
    words are the copywriter's to settle; the page reads the mark, not the sentence). */
 const STOPPED_SAID = "Studio works once you are signed in under a trial or a licence, so nothing was done.";
@@ -6725,6 +6733,8 @@ function leadStoreCatalogs(E) {
     /* A review's decision or a publish writes the draft and project.json on the worker thread without a guard of its own. A thread
        stood in without busy makes nothing busy. */
     busy: (dir) => typeof thread.busy === "function" && thread.busy(dir) === true,
+    /* A damaged draft was written over: the page reads that catalog again. */
+    mended: (dir) => { if (theWindow && !theWindow.isDestroyed()) theWindow.webContents.send("studio:catalog-mended", dir); },
   };
 }
 /* Whether the person's store may be on here, as the desk reads it (store.cjs storePolicy): on a managed computer only where PersonalStore
@@ -6773,10 +6783,12 @@ async function leadStoreRowsNow() {
   try { have = S.readKeyFile(await keyFileNow()); } catch { return null; }
   if (!have || !have.public) return null;
   /* Anything here that does not read throws: a place written without it would stand over the good one. */
-  (await teamStore()).teamsRead(await teamsAt()); /* plant:ls-rows-read */
+  (await teamStore()).teamsRead(await teamsAt());
   for (const at of [teamPeopleAt(), seatBooksAt(), path.join(app.getPath("userData"), "member-key.json")]) bookRead(at);
   const rows = { relays: await relayRows(), epochs: await epochRows(), member: await memberRows(), people: peopleRows() };
   const more = replaceRows();
+  /* Asked again: the readers above take a file damaged since the first asking for one that holds no team. */
+  (await teamStore()).teamsRead(await teamsAt()); /* plant:ls-rows-read */
   const digest = crypto.createHash("sha256").update(JSON.stringify({ pub: have.public, box: !!(have.doc && have.doc.box), rows, more })).digest("hex");
   return { pub: have.public, digest, make: async () => {
     const secret = await keySecret("open");
@@ -8177,6 +8189,9 @@ async function readMoveBook() { return (await moveLib()).readBook(await moveBook
 async function moveKept(a, asked) {
   moveReadAt = Date.now();
   peopleHeard(a && a.people);
+  /* The list names everyone but its reader, whose own computers may be on the team too. */
+  const own = await ownPersonNow(), ownName = accountFullName();
+  if (own && ownName) peopleHeard([{ person: own, name: ownName }]);
   await ordersHeard(a, asked);
   /* A move an administrator's order names is told by that order's own line. */
   const told = new Set((a && Array.isArray(a.orders) ? a.orders : []).map((o) => o.move).filter(Boolean));

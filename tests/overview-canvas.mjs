@@ -93,7 +93,7 @@
  *        byte as each card laid out alone
  *
  * A CLOSED CATALOG'S CARD IS ONE PRESS (the pointer here is the browser's own, sent into the headless page):
- *   oc26 in both themes, the pointer anywhere on a closed card changes its ground and its border and is a hand, over the rev and a stated
+ *   oc26 in both themes, the pointer anywhere on a closed card changes its ground and its border, the arrow staying, over the rev and a stated
  *        chip too, while nothing on the canvas moves (every card, port and wire) and nothing animates; over a chip with an act of its own
  *        the card keeps its rest look
  *   oc27 a press on a closed card's empty ground, its rev, a stated chip and its port's inner half opens that catalog once each, as its
@@ -1013,15 +1013,15 @@ async function main() {
           await over(await spot(1, ".cc[data-act]"));
           const chip = await look(1);
           await away();
-          seen[theme] = { rest: [rest.ground, rest.border], at: Object.fromEntries(Object.entries(at).map(([k, v]) => [k, { look: [v.ground, v.border], hand: v.cursor, still: v.place === rest.place }])),
-            chip: chip.ground === rest1.ground && chip.border === rest1.border, chipHand: chip.cursor };
-          seen[theme].ok = Object.values(at).every((v) => v.ground === at.ground.ground && v.ground !== rest.ground && v.border !== rest.border && v.cursor === "pointer" && v.place === rest.place)
-            && seen[theme].chip && chip.cursor === "pointer" && chip.place === rest1.place;
+          seen[theme] = { rest: [rest.ground, rest.border], at: Object.fromEntries(Object.entries(at).map(([k, v]) => [k, { look: [v.ground, v.border], cursor: v.cursor, still: v.place === rest.place }])),
+            chip: chip.ground === rest1.ground && chip.border === rest1.border, chipCursor: chip.cursor };
+          seen[theme].ok = Object.values(at).every((v) => v.ground === at.ground.ground && v.ground !== rest.ground && v.border !== rest.border && v.cursor === "default" && v.place === rest.place)
+            && seen[theme].chip && chip.cursor === "default" && chip.place === rest1.place;
         }
         const rules = fs.readFileSync(path.join(ROOT, "ui", "index.html"), "utf8").split("\n").filter((l) => /^\.ov \.cv\.shut/.test(l));
         const moves = rules.filter((l) => /transition|animation|transform/.test(l));
         check(seen.light.ok && seen.dark.ok && rules.length > 0 && moves.length === 0,
-          "oc26 the pointer anywhere on a closed card shows in its ground and border, a hand, in both themes, nothing on the canvas moving and nothing animated; over a chip with an act the card rests", { seen, moves });
+          "oc26 the pointer anywhere on a closed card shows in its ground and border, the arrow staying, in both themes, nothing on the canvas moving and nothing animated; over a chip with an act the card rests", { seen, moves });
       }
       if (on("oc27")) {
         await page.evaluate(() => { window.__opened = []; window.STUDIO.open = async (dir) => { window.__opened.push(String(dir)); return { error: "held shut by the leg" }; }; });

@@ -20,6 +20,10 @@
  *               her, the leader of the team left is told where she went, and the leader who invited her never which team that was
  *   takenback   that invitation taken back before she presses Join: nothing changes for anyone
  *   leader      the leader of one team invited by another leads it as before, and her desk offers no move
+ *   ownteam     a leader an administrator put on another's team: their desk says in Settings alone that they lead one and what its Join takes them
+ *               off, the Join moves the desk once and their own Studio lets it in, the leader of the team left is told only that they moved;
+ *               and a leader's desk on no team is offered theirs, joins it by one press and is let in with nobody pressing anything in Studio;
+ *               their computers taken off their own team stay off until that press
  *   otherlicence  an invitation from another company's licence makes no move and tells neither side of a team
  *   newleader   taken off, the team is given another leader, and she is added back: the new leader's catalog reaches her
  *   newkey      taken off, the team's leader replaces their signing key, and she is added back: the team's revisions reach her again
@@ -66,6 +70,7 @@ const check = (ok, what, detail) => {
   console.log("  " + (ok ? "ok   " : known ? "OPEN " : "FAIL ") + what + (ok || detail === undefined ? "" : " - " + (typeof detail === "string" ? detail : JSON.stringify(detail)).slice(0, 900)));
   if (known) { open.met = true; throw new Open(); }
 };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const spent = (ms) => (ms < HOUR ? Math.round(ms / MINUTE) + " min" : Math.round(ms / HOUR * 10) / 10 + " h");
 
@@ -236,6 +241,65 @@ legs.leader = async () => {
   await stays(c, "a revision she publishes to " + A.name + " afterwards reaches Ada");
   return c;
 };
+legs.ownteam = async () => {
+  const c = await company("ownteam"), { w, anna, boris, olga, A, B } = c, his = await w.desk("boris"), me = Object.assign({}, c, { ada: his });
+  const line = "This account leads " + B.name + ".", takes = line + " Joining " + B.name + " takes this desk off " + A.name + ", whose catalog stays in use until " + B.name + "'s arrives.";
+  check(same(await olga.adds(A, ["boris"]), { boris: "done" }), "the administrator puts the leader of " + B.name + " on " + A.name);
+  /* What it offered him while it was on no team, put off; the desk's own daily look at the sign-in brings the order. */
+  await his.press("button", "Not now");
+  const on = await w.until(async () => (await his.answersFrom()) === A.catalog, { within: A_DAY, step: 30 * MINUTE });
+  check(on.ok && (await anna.teamPage(A)).on.includes("boris"), "his desk is on it and answers from its catalog", await his.says());
+  await his.works("Warm opening"); await his.watches();
+  await his.closes(); await his.press("#signinBtn"); await sleep(400);
+  const bubble = (await his.account()).replace(/\s+/g, " "), says = await his.says();
+  await his.press('[data-signin-act="account"]'); await sleep(800);
+  const row = () => his.page.evaluate(() => { const r = document.querySelector('[data-row="own"]'); return r ? r.innerText.replace(/\s+/g, " ").trim() : ""; });
+  const said = await row();
+  check(said === "Your team " + takes + " Join" && !bubble.includes("Your team") && !says.bubbles.some((x) => x.includes("Your team")), "Settings, Account says that he leads " + B.name + " and what its Join takes this desk off; his account's bubble does not", { said, bubble, says });
+  await his.press('[data-signin-act="own"]');
+  const after1 = await row(), orders = () => w.db.raw.prepare("SELECT kind, COUNT(*) AS n FROM people_orders WHERE invited = 1 GROUP BY kind ORDER BY kind").all().map((x) => x.kind + x.n).join();
+  check(!after1 && orders() === "off1,on1", "pressed once, the offer goes and the service has the one move", { after1, orders: orders() });
+  await his.press('.tab.screen[data-sid="settings"] .tab-x'); await his.begins();
+  await moves(me, B, A, /Moved to Porto Claims Lodz Claims stays in use until Porto Claims's catalog arrives/);
+  const r = await w.until(async () => !(await anna.teamPage(A)).on.includes("boris") && !(await olga.adminPage()).people.boris.waits.length), told = await anna.told();
+  check(r.ok && told.some((x) => x.team === A.id && same(x.moved, [{ name: "Boris Example", moved: true }])) && !told.some((x) => JSON.stringify(x).includes(B.name) || JSON.stringify(x).includes(B.id)), "the leader of " + A.name + " is told that he moved to another team, and not which nor that he leads it", told);
+  const b = await boris.teamPage(B), page = await olga.adminPage();
+  check(same(b.on, ["boris"]) && !b.waiting.length && !b.invited.length && page.teams[B.name].lead === "boris" && page.seats.held === c.seats, "his Studio let the desk in by itself; he leads " + B.name + " as before and the seats held are the same", { b: [b.on, b.waiting, b.invited], page });
+  check(!his.had.includes(""), "his desk was never without a catalog", his.had);
+  await boris.publishes(B, "Fresh words of " + B.name);
+  const f = await w.until(async () => (await his.replies()).includes("Fresh words of " + B.name));
+  check(f.ok, "a revision he publishes reaches his own desk", await his.says());
+  /* His next computer, on no team, while the order of that move still names the team: offered, and joined by one press. */
+  const offers = async (d) => (await d.says()).bubbles.some((x) => x === "Your team " + line + " Join Not now"), at = async () => { const p = await boris.teamPage(B); return { on: p.on, waiting: p.waiting }; };
+  const next = await w.desk("boris", "two");
+  await w.pass(3 * HOUR);
+  check(await offers(next) && same(await at(), { on: ["boris"], waiting: [] }), "his next computer is offered " + B.name + " and does not join it by itself", { says: await next.says(), at: await at() });
+  await next.press('[data-signin-act="own"]');
+  const n = await w.until(async () => (await next.answersFrom()) === B.catalog);
+  check(n.ok && same((await at()).on, ["boris", "boris"]) && orders() === "off1,on1", "one press brings it there" + (n.ok ? ", " + spent(n.took) + " later" : "") + ", and the service has the one move still", { says: await next.says(), at: await at() });
+  /* He takes his own computers off his team, in his Studio. */
+  const row0 = (await boris.teamPage(B)).raw.team.roster.find((x) => /boris/i.test(x.rosterName || x.name)), out = await boris.ask("studio:member-remove", B.dir, B.id, row0 && row0.id, true);
+  const gone = await w.until(async () => !(await at()).on.length);
+  await w.pass(5 * HOUR);
+  /* Pressed once in this run, the offer is no bubble again; the account button's says it. */
+  await next.closes();
+  const offered = (await next.account()).replace(/\s+/g, " ");
+  check(!!out.removed && gone.ok && same(await at(), { on: [], waiting: [] }) && offered.includes("Your team " + line + " Join"), "taken off by himself, both stay off through the renewals of five hours, and his account offers the Join", { at: await at(), offered, removed: out.removed, error: out.error });
+  await next.press('[data-signin-act="account"]'); await sleep(800); await next.press('[data-row="own"] [data-signin-act="own"]'); await next.press('.tab.screen[data-sid="settings"] .tab-x');
+  const again = await w.until(async () => same((await at()).on, ["boris"]));
+  await boris.publishes(B, "Words after his return");
+  const reach = await w.until(async () => (await next.replies()).includes("Words after his return"));
+  check(again.ok && reach.ok && !(await at()).waiting.length && !(await his.replies()).includes("Words after his return"), "the computer he presses it on is let in again" + (again.ok ? ", " + spent(again.took) + " later" : "") + ", with nobody pressing anything in Studio, and the other stays off", { at: await at(), says: await next.says(), took: [again, reach] });
+  /* A leader no one ever put on another team, their computer on none. */
+  const hers = await w.desk("anna");
+  await hers.page.waitForSelector("[data-signin-own-row]", { visible: true, timeout: 10000 }).catch(() => null);
+  const offer = (await hers.says()).bubbles.find((x) => x.includes("Your team")) || "";
+  check(offer === "Your team This account leads " + A.name + ". Join Not now", "the desk of the leader of " + A.name + ", on no team, says at once that she leads it", { offer, says: await hers.says() });
+  await hers.press('[data-signin-act="own"]');
+  const h = await w.until(async () => (await hers.answersFrom()) === A.catalog);
+  check(h.ok && same((await anna.teamPage(A)).on, ["ada", "anna"]) && !(await anna.teamPage(A)).waiting.length && orders() === "off1,on1", "its Join brings her team's catalog, let in with nobody pressing anything in Studio" + (h.ok ? ", " + spent(h.took) + " later" : ""), { says: await hers.says(), on: (await anna.teamPage(A)).on });
+  return c;
+};
 legs.otherlicence = async () => {
   const c = await company("otherlicence"), { w, ada, anna, A } = c, db = w.db.raw, carol = w.handleOf("carol");
   /* Another company's licence, its owner and leader, written as the lab writes the first one's. */
@@ -337,7 +401,7 @@ legs.staysoff = async () => {
 };
 
 /* How many checks each leg makes where it runs to its end. */
-const COUNTS = { move: 16, closed: 19, offthenon: 20, back: 14, invited: 19, takenback: 5, leader: 6, otherlicence: 5, newleader: 14, newkey: 13, staysoff: 15 };
+const COUNTS = { move: 16, closed: 19, offthenon: 20, back: 14, invited: 19, takenback: 5, leader: 6, ownteam: 19, otherlicence: 5, newleader: 14, newkey: 13, staysoff: 15 };
 
 async function alone() {
   for (const [name, leg] of Object.entries(legs)) {

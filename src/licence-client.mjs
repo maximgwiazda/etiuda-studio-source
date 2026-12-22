@@ -1826,12 +1826,12 @@ const parseEnded = (list) => (Array.isArray(list) ? list : []).filter((x) => x &
 /* AN ADMINISTRATOR'S ORDERS ON THE ASKER'S OWN TEAMS the list names, for this Studio to do and say so (peopleDone): "on" to let in, "off" to take
    off, each with the person and their name, who asked by name, since when, `quiet` where nothing is said of it, and the row of `moves` that
    carries the person's computers. `invited` on an "off" is the person's own Join on another leader's invitation: `to` is the team they joined and
-   `by` its leader. A row of another shape is left out. */
+   `by` its leader; `moved` on one says only that the person moved to another team themselves. A row of another shape is left out. */
 const parseOrders = (list) => (Array.isArray(list) ? list : []).filter((x) => x && typeof x === "object" && HANDLE_RE.test(String(x.order))
     && (x.kind === "on" || x.kind === "off") && TEAM_RE.test(String(x.team)) && PERSON_RE.test(String(x.person))).slice(0, 200)
   .map((x) => Object.assign({ order: x.order, kind: x.kind, team: x.team, person: x.person, name: textOr(x.name, 128) || "", by: textOr(x.by, 128) || "", at: count(x.at) },
     x.quiet === true ? { quiet: true } : {}, HANDLE_RE.test(String(x.move)) ? { move: x.move } : {},
-    x.invited === true && x.kind === "off" ? { invited: true, to: textOr(x.to, 128) || "" } : {}));
+    x.invited === true && x.kind === "off" ? { invited: true, to: textOr(x.to, 128) || "" } : x.moved === true && x.kind === "off" ? { moved: true } : {}));
 
 /** The people of this Studio's licence whose name has a word starting with each word of `q` (person/search), signed by the owner's or a
  *  team leader's key: {ok, people: [{code, name}], more} or a refusal ("no-seat": a member who leads nothing). */

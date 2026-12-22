@@ -72,6 +72,7 @@ contextBridge.exposeInMainWorld("STUDIO", {
   resetDefaultsUndo: () => ipcRenderer.invoke("studio:reset-defaults-undo"),
 
   open: (dir) => ipcRenderer.invoke("studio:open", dir), /* plant:txic-preload */
+  lostRead: (dir) => ipcRenderer.invoke("studio:lost-read", dir),
   saveCard: (dir, id, patch) => ipcRenderer.invoke("studio:save-card", dir, id, patch),
   importPick: (title, kinds) => ipcRenderer.invoke("studio:import-pick", title, kinds),
   importPlan: (file, override, into) => ipcRenderer.invoke("studio:import-plan", file, override, into),
@@ -119,6 +120,7 @@ contextBridge.exposeInMainWorld("STUDIO", {
   /* A working copy the team does not list (board 962, stage 3). The shell judges the switch and the copy again. */
   copyImport: (dir, desk, ref) => ipcRenderer.invoke("studio:copy-import", dir, desk, ref),
   onTeamMoved: (fn) => ipcRenderer.on("studio:team-moved", (_e, folder) => fn(folder)),
+  onCatalogMended: (fn) => ipcRenderer.on("studio:catalog-mended", (_e, dir) => fn(dir)),
   resetStudio: () => ipcRenderer.invoke("studio:reset"),
   resetAgain: () => ipcRenderer.invoke("studio:reset-again"),
   resetStop: () => ipcRenderer.invoke("studio:reset-stop"),

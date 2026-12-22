@@ -418,7 +418,7 @@ const SERVICE = path.join(ROOT, "service", "licence");
 const SCRATCH = path.join(ROOT, "scratch", "licence-service-legs");
 const VECTOR = path.join(SERVICE, "request-vector.json");
 const NL = "\n";
-const EXPECTED = 2599; /* every check a whole run makes: the legs' checks, one s27 line per plant, and s27z */
+const EXPECTED = 2607; /* every check a whole run makes: the legs' checks, one s27 line per plant, and s27z */
 
 /* The pin's catalog-v2.js is an ES module in a folder whose package.json says CommonJS; the bundler reads it by its
    syntax, and so does this hook, for that one file. */
@@ -23482,14 +23482,15 @@ async function legs(K, ck) {
       "IV1a an invitation to someone on another team is on their desk, naming the team they leave and its leader; the inviting leader is told that they are on another team, no answer to them naming it, its leader or an id"
       + " of either, and the leader of that team is told nothing: " + JSON.stringify({ wire: wire.before, b: T.finds(b0.text, T.ofA), a: T.finds(a0.text, T.ofB) }));
     /* Joined: before either Studio has acted, and once both have. */
-    const joined = await T.join("m", dm), b1 = await T.all(kb), a1 = await T.all(kl), told = (await T.desk("m")).body;
+    w.clock.now += 60000;
+    const from = w.clock.now, joined = await T.join("m", dm), b1 = await T.all(kb), a1 = await T.all(kl), told = (await T.desk("m")).body;
     const on = (b1.list.orders || []).find(o => o.person === out("m")), off = (a1.list.orders || []).find(o => o.person === out("m"));
     const did = [await peopleSaid(w, kb, [{ order: on ? on.order : "0".repeat(32), did: "done" }]), await peopleSaid(w, kl, [{ order: off ? off.order : "0".repeat(32), did: "done" }])];
     const b2 = await T.all(kb), a2 = await T.all(kl);
     wire.after = { inviting: { person: b1.list.people.find(p => p.person === out("m")), order: on, moves: b1.list.moves || null, movesEnded: b1.list.movesEnded || null }, left: { order: off, moves: a1.list.moves || null } };
-    ck(joined.status === 200 && joined.body.state === "accepted" && !!on && on.kind === "on" && on.quiet === true && !b1.list.moves && !b2.list.moves && ![b1, b2].some(r => T.finds(r.text, T.ofA).length) && alike(b1, a1) && alike(b2, a2)
+    ck(joined.status === 200 && joined.body.state === "accepted" && !!on && on.kind === "on" && on.quiet === true && (wire.after.inviting.person || {}).placed >= from && !b1.list.moves && !b2.list.moves && ![b1, b2].some(r => T.finds(r.text, T.ofA).length) && alike(b1, a1) && alike(b2, a2)
       && !T.finds(did[0].text, T.ofA).length && did.every(r => reason(r) === "200 ok" && r.body.orders[0].did === "done"),
-      "IV1b joined, the inviting leader is told only to let the person in, and no answer to them names the team left, its leader or an id of either, before their Studio has done it or after: "
+      "IV1b joined, the inviting leader is told only to let the person in and that they were put on the team at the Join, and no answer to them names the team left, its leader or an id of either, before their Studio has done it or after: "
       + JSON.stringify({ wire: wire.after.inviting, found: [b1, b2].map(r => T.finds(r.text, T.ofA)), did: did.map(reason) }));
     ck(!!off && keysOf(off) === "at,by,invited,kind,name,order,person,team,to" && off.kind === "off" && off.invited === true && off.to === "Harbour wall" && off.by === "Nell Harper" && off.team === door.team
       && T.finds(a1.text, T.ofB).sort().join() === "Harbour wall,Nell Harper" && !T.finds(a2.text, T.ofB).length,
@@ -23654,6 +23655,150 @@ async function legs(K, ck) {
     f.member = JSON.stringify(got.member) === JSON.stringify(["accepted", "B"]);
     ck(Object.values(f).every(Boolean), "IV5 someone who leads a team on the licence is moved by no invitation, their desk on their own team or a superior's, or made leader between the card and the Join: no card, every press refused with"
       + " nothing written, and the inviting leader's row as for anyone: " + JSON.stringify({ f, got }));
+  });
+
+  /* OJ (a leader's own desk joins the team they lead: core.mjs ownTeamsOf, joinOwn). Over inviteWorld: Olaf leads team A; m, on it, leads a team of their own. */
+  const ownTeamWorld = async (label, members) => {
+    const T = await inviteWorld(label, members), { w, ko, lic } = T;
+    const claims = who => ({ name: "Mover " + who, preferred_username: T.addr(who), email: T.addr(who), xms_edov: true }), keys = {};
+    const leads = async (who, name) => { const k = keys[who] || (keys[who] = newKey()), s = await signin(w, k, MS, msToken(w, { sub: label + "-" + who, claims: claims(who) }), { t: mt(w) }), d = doorFor(k, label + "-" + who + "-own", { label: name });
+      await nameLead(w, ko, s.body.me, { t: mt(w) }); await check_(w, k, { t: mt(w) }); await setDoors(w, k, [d]);
+      await teamKeyAsk(w, k, computerIn(w, k, T.seated[who].p), { team: d.team, name, people: [] }); return { k, door: d, name }; };
+    const own = (who, d, o) => { const x = (d.body.own || [])[0] || {}; return askFor(w, "desk", label + "-" + who, Object.assign({ licence: x.licence, lead: x.person, team: x.team, t: mt(w) }, o)); };
+    const wrote = () => JSON.stringify(["admitted_by", "admits", "people_orders", "move_orders", "move_desks", "asks", "invites", "seats", "lead_names", "bindings", "teams"].map(t => w.db.raw.prepare("SELECT * FROM " + t + " ORDER BY 1, 2, 3").all().map(r => Object.assign({}, r, { seen_at: 0 }))));
+    const leading = () => JSON.stringify(["lead_names", "bindings", "teams", "doors", "team_keys", "stores"].map(t => w.db.raw.prepare("SELECT * FROM " + t + " ORDER BY 1, 2, 3").all().map(r => Object.assign({}, r, { seen_at: 0 }))));
+    return Object.assign(T, { claims, leads, own, wrote, leading });
+  };
+
+  await leg("OJ1", async () => {
+    /* ON NO TEAM: their desk is told the team they lead, and nobody else's is told anyone leads one; the Join is taken and nothing is written. */
+    const T = await ownTeamWorld("oj1", ["m"]), { w, kl, lic, door } = T, me = personOn(w, lic.id, T.pl);
+    const olaf = o => deskSignin(w, msToken(w, { sub: "oj1-lead", claims: { name: "Olaf Ferris", preferred_username: "olaf.oj1@contoso.example", email: "olaf.oj1@contoso.example", xms_edov: true } }), Object.assign({ desk: "oj1-olaf", t: mt(w) }, o));
+    await olaf();
+    const d = await olaf({ renew: true }), m = await T.desk("m"), own = d.body.own || [], b = T.wrote(), press = o => askFor(w, "desk", "oj1-olaf", Object.assign({ licence: refFor(w, lic.id), lead: me, team: door.team, t: mt(w) }, o));
+    const ok = await press(), again = await press(), same = T.wrote() === b;
+    const no = [await press({ team: T.doorB.team }), await press({ licence: "0".repeat(32) }), await askFor(w, "desk", "oj1-m", { licence: refFor(w, lic.id), lead: me, team: "t-" + "0".repeat(16), t: mt(w) }), await askFor(w, "studio", kl, { licence: refFor(w, lic.id), lead: me, team: door.team, t: mt(w) })].map(reason);
+    await endTeam(w, kl, door.team);
+    const ended = [((await olaf({ renew: true })).body.own || []).length, reason(await press())];
+    const f = { told: own.length === 1 && keysOf(own[0]) === "key,label,licence,person,team" && own[0].team === door.team && own[0].key === kl.pub && own[0].person === me && own[0].label === "Lantern quay", member: m.status === 200 && !("own" in m.body),
+      taken: [ok, again].every(r => r.status === 200 && r.body.state === "accepted") && same, no: no.every(x => x === "404 no-seat") && ended.join() === "0,404 no-seat" };
+    ck(Object.values(f).every(Boolean), "OJ1 a leader's own desk is told the team they lead, by its door, and a member's is told of none; its Join is taken with nothing written; another's team, another licence, a Studio and an ended team are refused: "
+      + JSON.stringify({ f, own, ok: ok.body || reason(ok), same, no, ended }));
+  });
+
+  await leg("OJ2", async () => {
+    /* ON A SUPERIOR'S TEAM: the Join takes them off it by the order a move by invitation is, once, whatever meets it; what they lead is as it was;
+       the superior is told that they moved and nothing else, in every answer their Studio can ask for. */
+    const T = await ownTeamWorld("oj2", ["m", "n", "x"]), { w, ko, kl, lic, door, doorB } = T, out = who => personOn(w, lic.id, T.seated[who].p);
+    for (const who of ["m", "n", "x"]) await T.desk(who);
+    const M = await T.leads("m", "Marl gate"), N = await T.leads("n", "Nettle row"), X = await T.leads("x", "Xebec lane");
+    const rows = who => w.db.raw.prepare("SELECT team, kind, invited FROM people_orders WHERE person = ? ORDER BY kind, invited").all(T.seated[who].p)
+      .map(r => (r.team === door.team ? "A" : r.team === doorB.team ? "B" : "own") + (r.kind === "on" ? "+" : "-") + (r.invited ? "i" : "")).join();
+    const doors = who => w.db.raw.prepare("SELECT COUNT(DISTINCT o.id) AS n FROM move_orders o JOIN move_persons p ON p.id = o.id WHERE o.invited = 1 AND p.person = ?").get(T.seated[who].p).n, says = r => (r.status === 200 ? r.body.state : reason(r));
+    await T.desk("m", { desk: "oj2-m2" });
+    const dm = await T.desk("m"), before = await T.all(kl), lead0 = T.leading(), seats0 = seatRows(w), card = (dm.body.own || [])[0] || {};
+    const both = await Promise.all([T.own("m", dm), askFor(w, "desk", "oj2-m2", { licence: card.licence, lead: card.person, team: card.team, t: mt(w) })]), again = await T.own("m", dm);
+    const strip = t => JSON.stringify(JSON.parse(t).map(s => [s.person, s.licence, s.seated_at, s.proved_at > 0]));
+    const after = await T.all(kl), off = (after.list.orders || []).find(o => o.person === out("m")), mine = (await ordersOf(w, M.k))[0], d2 = await T.desk("m"), j = (d2.body.orders || {}).joining || {}, kept = T.leading() === lead0 && strip(seatRows(w)) === strip(seats0);
+    const marks = ["Marl gate", M.door.team, M.door.rt, M.k.pub], leak = T.finds(after.text, marks), knew = T.finds(before.text, marks);
+    const did = [await peopleSaid(w, kl, [{ order: off ? off.order : "0".repeat(32), did: "done" }]), await peopleSaid(w, M.k, [{ order: mine ? mine.order : "0".repeat(32), did: "done" }])], end = await T.all(kl), d3 = await T.desk("m");
+    /* n: the press repeated once an administrator has put them on another team in its middle. x: the team ended, and the role taken, in its middle. */
+    const midway = async (between, press) => { const db = w.env.DB, real = db.batch; let n = 0;
+      db.batch = async function (stmts) { if (stmts.some(s => /INTO people_orders/.test(String(s.sql))) && n++ === 0) { db.batch = real; await between(); } return real.call(this, stmts); };
+      try { return await press(); } finally { db.batch = real; } };
+    const dn = await T.desk("n"), rn = says(await midway(() => people(w, ko, "move", door.team, [out("n")], { into: doorB.team }), () => T.own("n", dn))) + " " + onAB(T, T.seated.n.p) + " " + rows("n");
+    const dx = await T.desk("x");
+    let b = "";
+    const rx = says(await midway(async () => { await endTeam(w, X.k, X.door.team); b = T.wrote(); }, () => T.own("x", dx))) + " " + (T.wrote() === b) + " " + onAB(T, T.seated.x.p) + " " + rows("x");
+    /* Whom each act put on a team, it says when; the leader themselves needs no admission there and has none. */
+    const placed = w.db.raw.prepare("SELECT COUNT(*) AS n FROM admitted_by WHERE team IS NOT NULL AND placed_at = 0").get().n + " " + w.db.raw.prepare("SELECT COUNT(*) AS n FROM admitted_by WHERE person = ?").get(T.seated.m.p).n;
+    const f = { placed: placed === "0 0", card: keysOf(card) === "key,label,leaves,licence,person,team" && card.label === "Marl gate" && JSON.stringify(card.leaves) === JSON.stringify({ team: door.team, name: "Lantern quay", leader: "Olaf Ferris" }),
+      once: both.concat(again).map(says).join() === "accepted,accepted,accepted" && onAB(T, T.seated.m.p) === "" && rows("m") === "A-i,own+i" && doors("m") === 1, kept,
+      superior: !!off && keysOf(off) === "at,by,kind,moved,name,order,person,team" && off.kind === "off" && off.moved === true && off.by === "" && !leak.length && !knew.length && !after.list.moves && !T.finds(end.text, marks).length,
+      mine: !!mine && mine.kind === "on" && mine.quiet === true && mine.person === out("m") && !("move" in mine), desk: j.team === M.door.team && j.invited === true && !!j.from && j.from.name === "Lantern quay" && !!d2.body.move && d2.body.move.team === M.door.team,
+      done: did.every(r => reason(r) === "200 ok" && r.body.orders[0].did === "done") && !("leaves" in ((d3.body.own || [])[0] || { leaves: 1 })), race: rn === "accepted  A-,B-i,own+i", ended: rx === "404 no-seat true A " };
+    ck(Object.values(f).every(Boolean), "OJ2 a leader on a superior's team joins the team they lead by their own press, once, from two computers and with an administrator's move in its middle; their role, keys, team and seat stay; the superior is told"
+      + " only that they moved, no answer to them naming the team; a team ended in its middle moves nobody: " + JSON.stringify({ f, placed, card, both: both.concat(again).map(says), rows: rows("m"), doors: doors("m"), at: onAB(T, T.seated.m.p), off, leak, knew, mine, j, did: did.map(reason), rn, rx, own3: d3.body.own }));
+  });
+
+  await leg("OJ3", async () => {
+    /* AN INVITATION FROM ANOTHER LICENCE TO SOMEONE WHO LEADS A TEAM WHERE THEY SIT would move their one seat off the licence they lead on. Refused, and
+       not shown, only while that team stands and its licence or trial runs: the person who pressed is answered with a code of its own that says no
+       reason, the leader who confirms such a press as before. Each person here has a tenant, a trial and a Studio of their own. */
+    const T = await inviteWorld("oj3", ["m"]), { w, kb, pb, lic, doorB } = T, got = {}, want = {};
+    const wrote = () => JSON.stringify(["admitted_by", "admits", "people_orders", "move_orders", "asks", "invites", "seats", "teams"].map(t => w.db.raw.prepare("SELECT * FROM " + t + " ORDER BY 1, 2, 3").all()));
+    const other = w.db.raw.prepare("SELECT id FROM licences WHERE id = ?").get(lic.id);
+    const far = async (who, state, o) => {
+      const q = o || {}, tid = "cccc" + sha("oj3-" + who).slice(0, 4) + "-1111-dddd-2222-eeee3333ffff", address = who + ".oj3@far.example", P = personHash(w, msIss(tid), "oj3-" + who), k = newKey();
+      const tok = () => msToken(w, { tid, sub: "oj3-" + who, claims: { name: "Far " + who, preferred_username: address, email: address, xms_edov: !q.unvouched } });
+      const s = await signin(w, k, MS, tok(), { t: mt(w) }), L = (w.db.raw.prepare("SELECT licence FROM seats WHERE person = ?").get(P) || {}).licence, d = doorFor(k, "oj3-" + who, { label: "Far " + who });
+      const lead = async () => { await setDoors(w, k, [d]); };
+      if (!q.none && !q.later) await lead();
+      const desk = (first) => deskSignin(w, tok(), Object.assign({ desk: "oj3-" + who, t: mt(w) }, first ? {} : { renew: true }));
+      await desk(true);
+      if (state) await state({ L, P, k, d });
+      const sent = await inviteAddr(w, kb, address, doorB.team), dk = await desk(false), card = (dk.body.invited || [])[0];
+      const press = () => askFor(w, "desk", "oj3-" + who, { licence: refFor(w, lic.id), lead: personOn(w, lic.id, pb), team: q.unvouched ? undefined : doorB.team, t: mt(w) });
+      const row = async () => ((await listPeople(w, kb, { t: mt(w) })).body.invites || []).find(i => i.invite === sent.body.invite);
+      return { P, L, k, lead, card, press, row, at: () => { const s = w.db.raw.prepare("SELECT licence FROM seats WHERE person = ?").get(P); return s.licence === lic.id ? "here" : s.licence === L ? "there" : "?"; }, signed: s.status, sent };
+    };
+    const SQL = (sql, ...a) => w.db.raw.prepare(sql).run(...a), past = () => w.clock.now - 1;
+    /* A paid licence someone else owns, on which they are a named team leader: no owner's bar reads it. */
+    const paid = (until, refunded) => ({ L, P }) => { SQL("UPDATE licences SET trial_ends = NULL, trial_unit = NULL, owner = ?, paid_until = ?, refunded = ? WHERE id = ?", T.po, until, refunded ? 1 : 0, L); SQL("INSERT OR IGNORE INTO lead_names (licence, person, named_by, at) VALUES (?, ?, 'test', 0)", L, P); };
+    const nobody = await inviteAddr(w, kb, "nobody.oj3@far.example", doorB.team);
+    const run = async (name, x) => { const before = await x.row(), b = wrote(), r = await x.press(), same = wrote() === b, plain = keysOf(await x.row()) + "|" + JSON.stringify(Object.assign({}, before, { invite: 0, until: 0 }));
+      got[name] = [x.card ? "card" : "no card", r.status === 200 ? r.body.state : reason(r), x.at(), same ? "nothing written" : "written"].join(); return { before, plain, text: r.text }; };
+    const waiting = ((await listPeople(w, kb, { t: mt(w) })).body.invites || []).find(i => i.invite === nobody.body.invite), alike = "claimed,invite,team,until|" + JSON.stringify(Object.assign({}, waiting, { invite: 0, until: 0 }));
+    const NO = "no card,409 cannot-join,there,nothing written", YES = "card,accepted,here,written", said = {};
+    said.trial = await run("trial", await far("a")); want.trial = NO;
+    said.paid = await run("paid", await far("b", paid(w.clock.now + 30 * DAY))); want.paid = NO;
+    await run("lapsedTrial", await far("c", ({ L }) => SQL("UPDATE licences SET trial_ends = ? WHERE id = ?", past(), L))); want.lapsedTrial = YES;
+    await run("lapsedPaid", await far("d", paid(past()))); want.lapsedPaid = YES;
+    await run("refunded", await far("e", paid(w.clock.now + 30 * DAY, true))); want.refunded = YES;
+    await run("ended", await far("f", ({ k, d }) => endTeam(w, k, d.team))); want.ended = YES;
+    await run("noTeam", await far("g", null, { none: true })); want.noTeam = YES;
+    /* Their first team made in the middle of the Join, and between a press nobody vouched and the leader's confirm. */
+    const h = await far("h", null, { later: true }), db = w.env.DB, real = db.batch;
+    let n = 0, b = "", rh = null;
+    db.batch = async function (stmts) { if (stmts.some(s => /INTO seats/.test(String(s.sql))) && n++ === 0) { db.batch = real; await h.lead(); b = wrote(); } return real.call(this, stmts); };
+    try { rh = await h.press(); } finally { db.batch = real; }
+    got.between = [h.card ? "card" : "no card", reason(rh), h.at(), wrote() === b ? "nothing written" : "written", n].join(); want.between = "card,409 cannot-join,there,nothing written,1";
+    const u = await far("u", null, { later: true, unvouched: true }), ru = await u.press(), ask = ((await listPeople(w, kb, { t: mt(w) })).body.asks || []).find(a => a.person === personOn(w, lic.id, u.P));
+    await u.lead();
+    const b2 = wrote(), rc = await acceptAsk(w, kb, ask ? ask.ask : "0".repeat(32), doorB.team);
+    got.confirm = [ru.body.state, reason(rc), u.at(), wrote() === b2 ? "nothing written" : "written"].join(); want.confirm = "waiting,404 no-seat,there,nothing written";
+    /* The invitation taken back after its card was shown, their organisation admitted there: such a press is no ordinary request of a leader's either. */
+    const v = await far("v", ({ P }) => SQL("INSERT OR IGNORE INTO admits (licence, provider, org) SELECT ?, provider, org FROM person_desks JOIN persons USING (person) WHERE person = ? LIMIT 1", lic.id, P), { later: true });
+    await withdrawInviteByHandle(w, kb, v.sent.body.invite);
+    await v.lead();
+    const b3 = wrote(), rv = await v.press();
+    got.withdrawn = [v.card ? "card" : "no card", rv.status === 200 ? rv.body.state : reason(rv), v.at(), wrote() === b3 ? "nothing written" : "written"].join(); want.withdrawn = "card,409 cannot-join,there,nothing written";
+    const f = Object.fromEntries(Object.keys(want).map(k => [k, got[k] === want[k]]));
+    f.alike = [said.trial, said.paid].every(s => s.plain === alike);
+    f.bare = [said.trial.text, said.paid.text, rh.text].every(s => s === JSON.stringify({ ok: false, reason: "cannot-join" }));
+    f.kept = !((await listPeople(w, kb, { t: mt(w) })).text + rc.text).includes("cannot-join");
+    ck(!!other && Object.values(f).every(Boolean), "OJ3 an invitation from another licence is neither shown to nor taken by someone who leads a team on the licence they sit on, their press answered with a bare code of its own, nothing written and the inviting leader's row that of an address nobody has"
+      + " signed in with; their trial or licence run out or refunded, their team ended, or a trial they lead nothing on, it moves them as anyone; one taken back after its card was shown is refused alike: " + JSON.stringify({ f, got, alike, rows: [said.trial.plain, said.paid.plain] }));
+  });
+
+  await leg("OJ4", async () => {
+    /* THE NIGHT between their press and their own Studio: no admission names someone on the team they lead, so the order stands by their leading it. */
+    const T = await ownTeamWorld("oj4", ["m", "n"]), { w, lic, door } = T;
+    for (const who of ["m", "n"]) await T.desk(who);
+    const M = await T.leads("m", "Marl gate"), said = (await T.own("m", await T.desk("m"))).body.state;
+    const on = who => w.db.raw.prepare("SELECT team FROM people_orders WHERE person = ? AND kind = 'on'").all(T.seated[who].p).map(r => r.team).join(), told = async () => (((await T.desk("m")).body.orders || {}).joining || {}).team;
+    /* An 'on' of somebody else there, who neither leads it nor is admitted, and one on a team another leads. */
+    const put = w.db.raw.prepare("INSERT INTO people_orders (id, licence, team, person, kind, by, at) VALUES (?, ?, ?, ?, 'on', 'test', ?)");
+    put.run("a".repeat(32), lic.id, M.door.team, T.seated.n.p, w.clock.now);
+    const night = async () => { w.clock.now += DAY; await K.core.purgeRetention(w.db, w.clock.now); };
+    const before = on("m"), n0 = on("n");
+    await night();
+    const kept = on("m"), n1 = on("n"), still = await told();
+    await endTeam(w, M.k, M.door.team);
+    await night();
+    const f = { said: said === "accepted" && before === M.door.team && n0 === M.door.team, kept: kept === M.door.team && still === M.door.team, other: n1 === "", ended: on("m") === "" && M.door.team !== door.team };
+    ck(Object.values(f).every(Boolean), "OJ4 the nightly purge keeps the order by which someone joins the team they lead until their own Studio has done it, their desk still handed it; it goes once the team ends, as one on a team its person neither leads nor is admitted to does: "
+      + JSON.stringify({ f, before, kept, still, n0, n1 }));
   });
 
   await leg("IV4", async () => {
@@ -27181,6 +27326,11 @@ const PLANTS = [
   { name: "erase-moves", reds: ["MM10"], subs: [["erase.mjs", "    statement(q => \"DELETE FROM move_desks WHERE person = \" + P(q) + \" OR id IN (SELECT id FROM move_orders WHERE to_person = \" + P(q) + \" AND to_team IS NULL)\"), /* plant:erase-moves */\n", ""]] },
   { name: "erase-moves-to", reds: ["MM10"], subs: [["erase.mjs", "    statement(q => \"DELETE FROM move_orders WHERE to_person = \" + P(q) + \" AND to_team IS NULL\"), /* plant:erase-moves-to */\n", ""]] },
   { name: "erase-moves-from", reds: ["MM10"], subs: [["erase.mjs", "    statement(q => \"UPDATE move_orders SET from_person = NULL WHERE from_person = \" + P(q)), /* plant:erase-moves-from */\n", ""]] },
+  { name: "leads-away-running", reds: ["OJ3"], subs: [["core.mjs", `AND wl.refunded = 0 AND ((wl.trial_ends IS NULL AND wl.paid_until > " + t + ") OR wl.trial_ends > " + t + ") " /* plant:leads-away-running */`,
+    `AND " + t + " > 0 " /* plant:leads-away-running */`]] },
+  { name: "press-leads-away", reds: ["OJ3"], subs: [["core.mjs", "      if (leads && await leadsAway()) return heldBack(); /* plant:press-leads-away */\n", ""]] },
+  { name: "orders-led", reds: ["OJ4"], subs: [["core.mjs", "      + \"AND NOT EXISTS (SELECT 1 FROM teams l WHERE l.team = people_orders.team AND l.person = people_orders.person AND l.ended_at = 0))\") /* plant:orders-led */", "      + \")\")"]] },
+  { name: "cannot-join-said", reds: ["OJ3"], subs: [["core.mjs", `(await leadsAway() ? answer(409, { ok: false, reason: "cannot-join" }) : noSeatHere()); /* plant:cannot-join-said */`, "noSeatHere();"]] },
   { name: "list-moves-invited", reds: ["IV1b"], subs: [["core.mjs", "AND o.invited = 0 \" /* plant:list-moves-invited */", "\" /* plant:list-moves-invited */"]] },
   { name: "list-moves-in", reds: ["MM1c", "MM2a"], subs: [["core.mjs", "AND (o.kept = 0 OR o.to_lead = ?4) ORDER BY o.at DESC, o.id LIMIT ?3\") /* plant:list-moves-in */", "AND 0 AND ?4 = ?4 ORDER BY o.at DESC, o.id LIMIT ?3\") /* plant:list-moves-in */"]] },
   { name: "list-moves-out", reds: ["MM1c", "MM2c"], subs: [["core.mjs", "o.whole = 1 AND (o.kept = 0 OR o.from_lead = ?4) ORDER BY o.at DESC, o.id LIMIT ?3\") /* plant:list-moves-out */", "o.whole = 1 AND 0 AND ?4 = ?4 ORDER BY o.at DESC, o.id LIMIT ?3\") /* plant:list-moves-out */"]] },

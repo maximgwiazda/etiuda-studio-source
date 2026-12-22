@@ -499,13 +499,17 @@ const LEGS = {
     check(Object.values(f).every(Boolean), "tp14 an administrator's changes: Show marks every changed row and says what was done, someone signed in among them, until the page is left; then someone signed in is back to their state, and someone added with no computer signed in or taken off is still said", { f, shown, later });
   },
   async tp15(browser) {
-    /* The leader of the team left, and the invitation of the one joined, in both languages; the new team named, by its leader alone, and by neither. */
+    /* The leader of the team left, and the invitation of the one joined, in both languages; the new team named, by its leader alone, and by neither. The last
+       moved with no invitation: his order goes through the book the shell keeps (src/people-orders.mjs), so what it hands the page is what is read here. */
     const T1 = "t-00000000000000a1", notice = T1 + ":5", at = NOW;
+    const O = await import("../src/people-orders.mjs"), own = "0".repeat(31) + "5", WHO = { person: person("5"), name: "Piers Holt" };
+    const book = O.noteAnswer(O.noteSent({}, [Object.assign({ order: own, kind: "off", team: T1, by: "", at, moved: true }, WHO)], 5), own, "done", at);
+    const self = { due: O.dueOf(book), rows: O.rowsOf(book, T1, { [WHO.person]: { removed: at } }, at) };
     const said = {};
     for (const pl of [false, true]) {
       const row = (c, name, to, by) => ({ person: person(c), name, kind: "off", by, at, notice, open: true, invited: true, to });
-      const { page, errors } = await boot(browser, { pl, elsewhere: true, orders: [row("7", "Ola Finch", "Quay desk", "Nia Urban"), row("8", "Rob Tarn", "", "Nia Urban"), row("9", "Uma Reed", "", ""), row("6", "Iva Moss", "Quay desk", "")],
-        due: [{ id: notice, team: T1, asked: [], moved: [{ name: "Ola Finch", to: "Quay desk", by: "Nia Urban" }, { name: "Rob Tarn", to: "", by: "Nia Urban" }, { name: "Uma Reed", to: "", by: "" }, { name: "Iva Moss", to: "Quay desk", by: "" }] }] });
+      const { page, errors } = await boot(browser, { pl, elsewhere: true, orders: [row("7", "Ola Finch", "Quay desk", "Nia Urban"), row("8", "Rob Tarn", "", "Nia Urban"), row("9", "Uma Reed", "", ""), row("6", "Iva Moss", "Quay desk", "")].concat(self.rows),
+        due: [{ id: notice, team: T1, asked: [], moved: [{ name: "Ola Finch", to: "Quay desk", by: "Nia Urban" }, { name: "Rob Tarn", to: "", by: "Nia Urban" }, { name: "Uma Reed", to: "", by: "" }, { name: "Iva Moss", to: "Quay desk", by: "" }].concat(self.due[0].moved) }] });
       await page.evaluate(() => document.querySelector('#rail [data-act="home"][data-v="overview"]').click()); await W(500);
       const got = await page.evaluate(() => { const t = (e) => e.textContent.replace(/\u00a0/g, " "), b = document.querySelector("#ordBub");
         const r = { bubble: b ? Array.from(b.querySelectorAll("p")).map(t) : [] };
@@ -518,12 +522,13 @@ const LEGS = {
       said[pl ? "pl" : "en"] = Object.assign(got, { errors: errors.length });
     }
     const en = said.en, pl = said.pl, dE = (en.rows[0] || "").match(/^Moved (.+?) \u00b7/), dP = (pl.rows[0] || "").match(/^Przeniesiono (.+?) \u00b7/);
-    const f = { bubble: JSON.stringify(en.bubble) === JSON.stringify(["Ola Finch moved to Quay desk, invited by Nia Urban.", "Rob Tarn moved to Nia Urban's team by invitation.", "Uma Reed moved to another team by invitation.", "Iva Moss moved to Quay desk by invitation."]),
-      bubblePl: JSON.stringify(pl.bubble) === JSON.stringify(["Ola Finch: przejście do zespołu Quay desk na zaproszenie (prowadzi: Nia Urban).", "Rob Tarn: przejście na zaproszenie do zespołu, który prowadzi Nia Urban.", "Uma Reed: przejście na zaproszenie do innego zespołu.", "Iva Moss: przejście na zaproszenie do zespołu Quay desk."]),
-      rows: !!dE && JSON.stringify(en.rows) === JSON.stringify(["Moved " + dE[1] + " \u00b7 to Quay desk", "Moved " + dE[1] + " \u00b7 to Nia Urban's team", "Moved " + dE[1] + " \u00b7 to Quay desk", "Moved " + dE[1]]),
-      rowsPl: !!dP && JSON.stringify(pl.rows) === JSON.stringify(["Przeniesiono " + dP[1] + " \u00b7 do zespołu Quay desk", "Przeniesiono " + dP[1] + " \u00b7 do zespołu, który prowadzi Nia Urban", "Przeniesiono " + dP[1] + " \u00b7 do zespołu Quay desk", "Przeniesiono " + dP[1]]),
+    const f = { bubble: JSON.stringify(en.bubble) === JSON.stringify(["Ola Finch moved to Quay desk, invited by Nia Urban.", "Rob Tarn moved to Nia Urban's team by invitation.", "Uma Reed moved to another team by invitation.", "Iva Moss moved to Quay desk by invitation.", "Piers Holt moved to another team."]),
+      bubblePl: JSON.stringify(pl.bubble) === JSON.stringify(["Ola Finch: przejście do zespołu Quay desk na zaproszenie (prowadzi: Nia Urban).", "Rob Tarn: przejście na zaproszenie do zespołu, który prowadzi Nia Urban.", "Uma Reed: przejście na zaproszenie do innego zespołu.", "Iva Moss: przejście na zaproszenie do zespołu Quay desk.", "Piers Holt: przejście do innego zespołu."]),
+      own: self.due.length === 1 && self.due[0].id === notice && self.rows.length === 1 && Object.keys(self.due[0].moved[0]).sort().join() === "moved,name",
+      rows: !!dE && JSON.stringify(en.rows) === JSON.stringify(["Moved " + dE[1] + " \u00b7 to Quay desk", "Moved " + dE[1] + " \u00b7 to Nia Urban's team", "Moved " + dE[1] + " \u00b7 to Quay desk", "Moved " + dE[1] + " \u00b7 to another team", "Moved " + dE[1]]),
+      rowsPl: !!dP && JSON.stringify(pl.rows) === JSON.stringify(["Przeniesiono " + dP[1] + " \u00b7 do zespołu Quay desk", "Przeniesiono " + dP[1] + " \u00b7 do zespołu, który prowadzi Nia Urban", "Przeniesiono " + dP[1] + " \u00b7 do zespołu Quay desk", "Przeniesiono " + dP[1] + " \u00b7 do innego zespołu", "Przeniesiono " + dP[1]]),
       waits: en.waits.length === 2 && en.waits[1] === "On another team until they join." && pl.waits[1] === "Do czasu dołączenia w innym zespole.", errors: en.errors + pl.errors === 0 };
-    check(Object.values(f).every(Boolean), "tp15 someone who joined another team on an invitation is said to the leader of the team left, in the bubble and on their row, with the new team, its leader, or neither; and an invitation to someone on another team says only that, on a line of its own", { f, said });
+    check(Object.values(f).every(Boolean), "tp15 someone who joined another team on an invitation is said to the leader of the team left, in the bubble and on their row, with the new team, its leader, or neither; someone who moved with no invitation, only that they moved to another team; and an invitation to someone on another team says only that, on a line of its own", { f, said });
   },
 };
 /* ---- the selection, as a person makes and reads it ---- */

@@ -49,6 +49,12 @@
  *   lt7  a team's file counts as a team's folder inside the catalog, deeper than the walk reads too
  *   lt8  while a review's decision or a publish runs on a catalog, the merge neither lands into it nor removes it, and does both after
  *   lt9  the worker thread names a catalog busy while a verb that may write it runs, and not for a verb that only reads
+ *   lt10 to lt17  a draft that does not read as a catalog is never sent or landed: the store's good copy is put back with the damaged
+ *        bytes kept beside it, newer and older edits included, both computers, a write under way, a later format, no draft at all
+ *   lt18 to lt20  that catalog is held under a revision published here and while the agreed bytes are not read; edits made here since
+ *        then are kept and named once
+ *   lt21 a published revision whose catalog.ec does not parse never travels, is written over with the store's copy, and the sends stop
+ *   lt22 a catalog that had outgrown what travels, then damaged, is held
  *   le13 (moved: was "... and the door says it was cleared", then "... its catalogs included"): signed out and in again on the same
  *        computer, every file of every catalog is exactly as it was, byte for byte over the whole catalogs folder, while nothing
  *        of the person's stood here but in their own folder, the door is its ordinary one, and the sign-in gets the key and the team back
@@ -57,7 +63,7 @@
  *   le20 to le22 an account with no store ever made: its work waits byte for byte, another account signing in there meets none of it, and it
  *        is back at its own sign-in
  *   le23 to le30 everything that is the account's goes aside and comes back, the key's generation included; the account's later changes and
- *        what only this computer held are both there after it; a teams file that does not read; another account's folder with no store; a team
+ *        what only this computer held are both there after it; a teams file that does not read, or is damaged while being read (le62); another account's folder with no store; a team
  *        that will not land; two keys on one account (le28), and an older key
  *        replaced by the account's (le31); an administrator with no seat; work with no account recorded
  *   le32 a return cut short, and a sign-in over it, writes no place without the teams; le33 a switch of account takes the open editors' typing aside with the person, a page that does not hand it over holding it, le36 is made once, le37 and never brings back a window closed to the tray; le34 a
@@ -129,7 +135,7 @@
  *        ls-others-newest (lp9), fg-fresh (le5), fg-handover (le5), fg-mark (le10), clear-keys (le13),
  *        clear-names (le13), so-flush (le24), so-sends (le24), so-bound (le14),
  *        ct-land (lc1), ct-stamp (lc2), ct-keep-both (lc6), ct-latest (lc3), ct-held (le12), ct-missing-held (lc7),
- *        ct-team-deep (lt7), ct-team-file (lt7), ct-busy (lt8), st-thread-busy (lt9), ct-trash-team (lc14),
+ *        ct-team-deep (lt7), ct-team-file (lt7), ct-busy (lt8), ct-unread (lt10), st-thread-busy (lt9), ct-trash-team (lc14),
  *        so-writes-none (lc16), ct-theirs-refused (lc8), ct-list-theirs (lc8), ct-mark-open (lc15);
  *        retired with the wait and the question: so-owed-stays, so-wait-held, so-offline-asks, so-keeps, so-store-keeps, so-policy-keeps,
  *        so-nokey-keeps, so-relay-owed, ct-owed, rl-owed-read;
@@ -153,7 +159,7 @@ const SELF = fileURLToPath(import.meta.url);
 const nodeRequire = createRequire(import.meta.url);
 const NL = "\n";
 const ONLY = process.env.LEAD_STORE_ONLY || "";
-const EXPECTED = 196; /* 58 (lp12 among them), plus the catalogs' eleven checks (lc1 to lc16 but lc4 and lc10 to lc13), the travel's own nine (lt1 to lt9) and their twenty-seven plants, what a sign-out sets aside (le20 to le30, kw1 to kw3), and their plants, a return to the account's list (le38) with its two plants, and the word that the whole place is there (le39) with its three, and every place taken from (le40) with its two, and the plants of what an account switch sets aside (sw-aside-holds, sw-aside-kept, sw-aside-due) in place of sw-saved */
+const EXPECTED = 211; /* 58 (lp12 among them), plus the catalogs' eleven checks (lc1 to lc16 but lc4 and lc10 to lc13), the travel's own twenty-two (lt1 to lt22) and their twenty-eight plants, what a sign-out sets aside (le20 to le30, kw1 to kw3), and their plants, a teams file damaged while read (le62), a return to the account's list (le38) with its two plants, and the word that the whole place is there (le39) with its three, and every place taken from (le40) with its two, and the plants of what an account switch sets aside (sw-aside-holds, sw-aside-kept, sw-aside-due) in place of sw-saved */
 /* This computer's system, as a sign-in names it to the service. */
 const SYSTEM_HERE = { win32: "windows", darwin: "mac", linux: "linux" }[process.platform] || "";
 const HOUR = 3600000, DAY = 24 * HOUR;
@@ -649,19 +655,21 @@ async function travelChecks() {
     const root = path.join(base, name + "-projects"), bin = path.join(base, name + "-bin");
     fs.mkdirSync(root, { recursive: true }); fs.mkdirSync(bin, { recursive: true });
     let st = null;
-    const c = { name, root, bin, placed: [], busy: [], write: (at, text, was) => writeWhole(at, text, Buffer.isBuffer(was) ? { was } : undefined) };
+    const c = { name, root, bin, placed: [], busy: [], mended: [], write: (at, text, was) => writeWhole(at, text, Buffer.isBuffer(was) ? { was } : undefined) };
     c.t = Travel.createCatalogTravel({ SY: Object.assign({}, SY, o && o.SY), me: () => ids[name[0]], host: () => name, hostOf: (id) => (id === ids.A ? "LAPTOP-A" : id === ids.B ? "LAPTOP-B" : ""),
       roots: () => ({ root, placed: c.placed }), older: (a, b) => a < b, stem: (n) => n, sampleId: (o && o.sampleId) || "",
       write: (at, text, was) => c.write(at, text, was),
       trash: async (dir) => { fs.renameSync(dir, path.join(bin, path.basename(dir) + "-" + hex(3))); return true; },
-      mayLand: () => true, account: () => Travel.accountMark("lt-person"), busy: (dir) => c.busy.some((d) => path.resolve(d) === path.resolve(dir)), now: () => (clock += 1000), load: () => st, save: (x) => { st = x; }, seen: () => [], see: () => {} });
+      mayLand: () => true, account: () => Travel.accountMark("lt-person"), busy: (dir) => c.busy.some((d) => path.resolve(d) === path.resolve(dir)), mended: (dir) => c.mended.push(dir), now: () => (clock += 1000), load: () => st, save: (x) => { st = x; }, seen: () => [], see: () => {} });
     return c;
   };
+  const draftText = (id, marks, more) => JSON.stringify(Object.assign({ format: 2, kind: "etiuda-catalog", id, rev: 0, langs: [{ code: "en", label: "English" }],
+    commentLang: "en", name: marks.join(" | "), tags: [], cards: [] }, more || {}), null, 1) + NL;
   const cat = (root, folder, id, extra) => {
     const d = path.join(root, folder);
     fs.mkdirSync(d, { recursive: true });
     fs.writeFileSync(path.join(d, "project.json"), JSON.stringify(Object.assign({ id, displayName: folder, draft: "draft.json" }, extra || {}), null, 1) + NL);
-    fs.writeFileSync(path.join(d, "draft.json"), JSON.stringify({ id, cards: [folder] }, null, 1) + NL);
+    fs.writeFileSync(path.join(d, "draft.json"), draftText(id, [folder]));
     return d;
   };
   const names = (root) => { try { return fs.readdirSync(root).sort(); } catch { return []; } };
@@ -694,9 +702,9 @@ async function travelChecks() {
     const y = cat(A.root, "Y", Y);
     await both(A, B);
     const yB = path.join(B.root, names(B.root)[0] || "-");
-    fs.writeFileSync(path.join(y, "draft.json"), JSON.stringify({ id: Y, cards: ["Y", "from A"] }, null, 1) + NL);
+    fs.writeFileSync(path.join(y, "draft.json"), draftText(Y, ["Y", "from A"]));
     await A.t.tend(io, keys, true);
-    const save = JSON.stringify({ id: Y, cards: ["Y", "saved on B"] }, null, 1) + NL;
+    const save = draftText(Y, ["Y", "saved on B"]);
     let raced = false;
     B.write = (at, text, was) => {
       if (!raced && path.basename(at) === "draft.json" && path.dirname(at) === yB) { raced = true; fs.writeFileSync(at, save); }
@@ -737,7 +745,7 @@ async function travelChecks() {
   }
   /* lt5: a name from the store Windows cannot hold (a device name, a trailing dot) is no bundle. */
   {
-    const ok = { id: "lt-cat-n01", kind: Travel.BUNDLE_KIND, format: 1, name: "N", project: { id: "lt-cat-n01", draft: "draft.json" }, draft: { name: "draft.json", text: "{}" }, edition: null };
+    const ok = { id: "lt-cat-n01", kind: Travel.BUNDLE_KIND, format: 1, name: "N", project: { id: "lt-cat-n01", draft: "draft.json" }, draft: { name: "draft.json", text: draftText("lt-cat-n01", ["N"]) }, edition: null };
     const withEd = (files, name) => JSON.stringify(Object.assign({}, ok, { edition: { name: name || "rev-1", files } }));
     const r = { plain: !!Travel.bundleRead(JSON.stringify(ok), ok.id), edition: !!Travel.bundleRead(withEd({ "a.ec": "x" }), ok.id),
       device: Travel.bundleRead(withEd({ "aux.ec": "x" }), ok.id) === null, folder: Travel.bundleRead(withEd({ "a.ec": "x" }, "con"), ok.id) === null,
@@ -777,7 +785,7 @@ async function travelChecks() {
     const ya = cat(A.root, "Yew", Y), wa = cat(A.root, "Wren", W);
     await both(A, B, 2);
     const yb = dirOf(B.root, Y), wb = dirOf(B.root, W), had = !!yb && !!wb;
-    fs.writeFileSync(path.join(ya, "draft.json"), JSON.stringify({ id: Y, cards: ["Yew", "changed on A"] }, null, 1) + NL);
+    fs.writeFileSync(path.join(ya, "draft.json"), draftText(Y, ["Yew", "changed on A"]));
     fs.renameSync(wa, path.join(A.bin, "Wren"));
     A.t.removed(W);
     B.busy = [yb, wb];
@@ -802,6 +810,327 @@ async function travelChecks() {
     const after = T.busy(d);
     check(during.inner && during.outer && !during.other && !during.read && !after,
       "lt9 a catalog is busy while a verb that may write it runs, and not once it is answered or for a verb that only reads: " + short({ during, after }));
+  }
+  /* lt10 to lt17: A DRAFT THAT DOES NOT READ AS A CATALOG is never sent and never landed; the good copy the store holds is put back, the damaged
+     bytes kept beside it. `bad` are the ways a file is left unreadable: cut short, zeros, empty, other bytes, and a JSON that is no catalog. */
+  const bad = (good) => ({ cut: Buffer.from(good.slice(0, Math.floor(good.length / 2)), "utf8"), zeros: Buffer.alloc(good.length), empty: Buffer.alloc(0),
+    noise: Buffer.from([0xff, 0xfe, 0x00, 0x9c, 0x7b, 0x01]), hollow: Buffer.from("{}" + NL, "utf8") });
+  const draftAt = (dir) => path.join(dir, "draft.json");
+  const read = (dir) => { try { return fs.readFileSync(draftAt(dir), "utf8"); } catch { return null; } };
+  const asides = (dir) => names(dir).filter((n) => /^draft\.earlier-.*\.json$/.test(n));
+  const asideIs = (dir, bytes) => asides(dir).some((n) => fs.readFileSync(path.join(dir, n)).equals(bytes));
+  /* Every draft the store holds, in any computer's place, reads as JSON holding a catalog. */
+  const storeSound = () => [...store.entries()].filter(([k]) => k.indexOf("/catalogs/") >= 0).every(([, v]) => {
+    try { return JSON.parse(JSON.parse(v).draft.text).kind === "etiuda-catalog"; } catch { return false; } });
+  const dirOfId = (root, id) => { const n = names(root).find((x) => { try { return JSON.parse(fs.readFileSync(path.join(root, x, "project.json"), "utf8")).id === id; } catch { return false; } }); return n ? path.join(root, n) : ""; };
+  /* A pair of computers holding one catalog, agreed. */
+  const pair = async (tag, id) => {
+    store.clear();
+    const A = computer("A" + tag), B = computer("B" + tag), a = cat(A.root, "Cat", id);
+    await both(A, B, 2);
+    return { A, B, a, b: dirOfId(B.root, id) };
+  };
+  /* lt10: damaged on one computer, the other unchanged: nothing damaged is sent, the other keeps its draft, the damaged one gets the good copy
+     back with the damaged bytes beside it, and nothing more is set aside at later merges. */
+  {
+    const r = {};
+    let n = 0;
+    for (const kind of Object.keys(bad("x"))) {
+      const { A, B, a, b } = await pair("10" + kind, "lt-cat-q" + (10 + n++)), good = read(a), broken = bad(good)[kind];
+      fs.writeFileSync(draftAt(a), broken);
+      await both(A, B, 3);
+      r[kind] = read(a) === good && read(b) === good && asides(a).length === 1 && asideIs(a, broken) && !asides(b).length && !names(B.bin).length
+        && !names(A.bin).length && storeSound() && names(A.root).length === 1 && names(B.root).length === 1;
+    }
+    check(Object.values(r).every(Boolean), "lt10 a draft cut short, full of zeros, empty, of other bytes or holding no catalog is never sent: the good copy comes back to that computer and "
+      + "the damaged bytes are kept beside it: " + short(r));
+  }
+  /* lt11: damaged while the other computer has newer edits, and while it has older ones than the damaged computer had sent. */
+  {
+    const newer = await (async () => {
+      const id = "lt-cat-r11", { A, B, a, b } = await pair("11n", id), good = read(a);
+      fs.writeFileSync(draftAt(b), draftText(id, ["Cat", "newer on B"]));
+      await B.t.tend(io, keys, true);
+      const broken = bad(good).cut;
+      fs.writeFileSync(draftAt(a), broken);
+      await both(A, B, 3);
+      return read(a) === read(b) && read(b).indexOf("newer on B") >= 0 && asideIs(a, broken) && !asides(b).length && names(A.root).length === 1 && names(B.root).length === 1;
+    })();
+    const older = await (async () => {
+      const id = "lt-cat-r12", { A, B, a, b } = await pair("11o", id);
+      fs.writeFileSync(draftAt(a), draftText(id, ["Cat", "A's newer, sent"]));
+      await A.t.tend(io, keys, true);
+      const sent = read(a), broken = bad(sent).zeros;
+      fs.writeFileSync(draftAt(a), broken);
+      await both(A, B, 3);
+      return read(a) === sent && read(b) === sent && asideIs(a, broken) && names(A.root).length === 1 && names(B.root).length === 1;
+    })();
+    /* Both edited before they met, then one damaged: the two versions meet as any conflict does, and both stand. */
+    const apart = await (async () => {
+      const id = "lt-cat-r13", { A, B, a, b } = await pair("11b", id);
+      fs.writeFileSync(draftAt(a), draftText(id, ["Cat", "A's, sent"]));
+      await A.t.tend(io, keys, true);
+      fs.writeFileSync(draftAt(b), draftText(id, ["Cat", "B's, later"]));
+      fs.writeFileSync(draftAt(a), bad(read(a)).cut);
+      await both(B, A, 3);
+      const all = (root) => names(root).map((n) => read(path.join(root, n)) || "").join();
+      return [A, B].every((c) => names(c.root).length === 2 && all(c.root).indexOf("A's, sent") >= 0 && all(c.root).indexOf("B's, later") >= 0) && storeSound();
+    })();
+    /* Removed on the other computer: the damaged folder goes to the recycle bin, its file with it. */
+    const gone = await (async () => {
+      const id = "lt-cat-r14", { A, B, a, b } = await pair("11r", id), broken = bad(read(a)).zeros;
+      fs.writeFileSync(draftAt(a), broken);
+      fs.renameSync(b, path.join(B.bin, "Cat"));
+      B.t.removed(id);
+      await both(B, A, 3);
+      return !names(A.root).length && names(A.bin).length === 1 && fs.readFileSync(draftAt(path.join(A.bin, names(A.bin)[0]))).equals(broken);
+    })();
+    check(newer && older && apart && gone, "lt11 the other computer's newer edits reach the damaged one, an older copy there never takes the place of newer edits this computer had sent, "
+      + "edits on both sides both stand, and a removal there takes the damaged folder to the recycle bin: " + short({ newer, older, apart, gone }));
+  }
+  /* lt12: damaged on both computers after they agreed: each gets the good copy back from the store. A catalog damaged before the store ever held it
+     is not sent and not touched. */
+  {
+    const id = "lt-cat-s12", { A, B, a, b } = await pair("12", id), good = read(a), ka = bad(good).cut, kb = bad(good).zeros;
+    fs.writeFileSync(draftAt(a), ka);
+    fs.writeFileSync(draftAt(b), kb);
+    await both(A, B, 3);
+    const two = read(a) === good && read(b) === good && asideIs(a, ka) && asideIs(b, kb) && storeSound();
+    store.clear();
+    const C = computer("C12"), D = computer("D12"), c = cat(C.root, "Never", "lt-cat-s13"), kc = bad(read(c)).cut;
+    fs.writeFileSync(draftAt(c), kc);
+    await both(C, D, 3);
+    const never = fs.readFileSync(draftAt(c)).equals(kc) && !asides(c).length && !names(D.root).length && !names(D.bin).length
+      && ![...store.keys()].some((k) => k.indexOf("/catalogs/") >= 0) && C.t.counted(c) === "lt-cat-s13";
+    check(two && never, "lt12 damaged on both, each gets the good copy back; a catalog damaged before it was ever kept is not sent, not landed elsewhere and stays as it is: "
+      + short({ two, never }));
+  }
+  /* lt13: a damaged file is never recorded as what this computer last had: a landing refused for a while leaves the good copy good on the other computer,
+     and a computer with no memory of the store (signed in again) takes the good copy too. */
+  {
+    const held = await (async () => {
+      const id = "lt-cat-t13", { A, B, a, b } = await pair("13", id), good = read(a), broken = bad(good).cut;
+      fs.writeFileSync(draftAt(a), broken);
+      A.busy = [a];
+      await both(A, B, 3);
+      const stood = fs.readFileSync(draftAt(a)).equals(broken) && !asides(a).length && read(b) === good && storeSound();
+      A.busy = [];
+      await both(A, B, 3);
+      return stood && read(a) === good && read(b) === good && asideIs(a, broken) && asides(a).length === 1;
+    })();
+    const forgot = await (async () => {
+      const id = "lt-cat-t14", { A, B, a, b } = await pair("14", id), good = read(a), broken = bad(good).empty;
+      store.delete(Travel.ledgerRel(ids.A));
+      const again = computer("A14");
+      fs.writeFileSync(draftAt(a), broken);
+      await both(again, B, 3);
+      return read(a) === good && read(b) === good && asideIs(a, broken) && names(again.root).length === 1 && !names(again.bin).length;
+    })();
+    check(held && forgot, "lt13 a damaged file is never taken as what was agreed: with the landing held back, the other computer's copy stays good and this one gets it later; "
+      + "a computer with no memory of the store takes the good copy: " + short({ held, forgot }));
+  }
+  /* lt14: a draft written while the merge is landing into it stands: nothing is put over bytes that changed since the merge read them. */
+  {
+    const id = "lt-cat-u14", { A, B, a, b } = await pair("15", id), good = read(a), broken = bad(good).cut, saved = draftText(id, ["Cat", "written meanwhile"]);
+    fs.writeFileSync(draftAt(a), broken);
+    let raced = false;
+    A.write = (at, text, was) => {
+      if (!raced && at === draftAt(a)) { raced = true; fs.writeFileSync(at, saved); }
+      return writeWhole(at, text, Buffer.isBuffer(was) ? { was } : undefined);
+    };
+    await A.t.tend(io, keys, true);
+    const stood = raced && read(a) === saved;
+    A.write = (at, text, was) => writeWhole(at, text, Buffer.isBuffer(was) ? { was } : undefined);
+    await both(A, B, 3);
+    check(stood && read(a) === saved && read(b) === saved, "lt14 a draft written between the merge's read and its landing stands, and travels after: " + short({ raced, stood }));
+  }
+  /* lt15: a draft of a later format reads but is not understood: it travels as any draft, and one held here is never replaced. */
+  {
+    const id = "lt-cat-v15", { A, B, a, b } = await pair("16", id), later = draftText(id, ["Cat", "a later Studio's"], { format: 3 });
+    fs.writeFileSync(draftAt(a), later);
+    await both(A, B, 3);
+    const travelled = read(a) === later && read(b) === later && !asides(a).length && !asides(b).length;
+    const other = computer("B16");
+    await both(A, other, 3);
+    check(travelled && read(b) === later && read(a) === later && !asides(b).length,
+      "lt15 a later format's draft travels as it is and is never taken for a damaged one, on the computer holding it either: " + short({ travelled }));
+  }
+  /* lt16: a catalog with no draft file at all is left as it stood: nothing is landed into it and the other computer keeps its copy. */
+  {
+    const id = "lt-cat-w16", { A, B, a, b } = await pair("17", id), good = read(b);
+    fs.renameSync(draftAt(a), path.join(A.bin, "draft-moved.json"));
+    await both(A, B, 3);
+    check(read(a) === null && !asides(a).length && read(b) === good && names(A.root).length === 1 && !names(B.bin).length && storeSound(),
+      "lt16 a catalog whose draft file is gone is left as it stood, and the other computer keeps its copy: " + short({ a: names(a), b: names(b) }));
+  }
+  /* lt17: a damaged draft another computer's place holds (written by a Studio that sent one) is never landed, and is not recorded as taken. */
+  {
+    const id = "lt-cat-x17", { A, B, a, b } = await pair("18", id), good = read(b);
+    const item = Travel.itemOf(id), rel = Travel.fileRel(ids.A, item), bundle = JSON.parse(store.get(rel)), was = SY.syncRead(store.get(Travel.ledgerRel(ids.A)), ids.A).items[item];
+    bundle.draft.text = bundle.draft.text.slice(0, 20);
+    const text = JSON.stringify(bundle);
+    store.set(rel, text);
+    store.set(Travel.ledgerRel(ids.A), SY.syncText(ids.A, { [item]: { h: crypto.createHash("sha256").update(text, "utf8").digest("hex"), by: ids.A, t: (clock += 1000), seen: was.seen } }, {}));
+    await B.t.tend(io, keys, true);
+    await B.t.tend(io, keys, true);
+    const theirs = SY.syncRead(store.get(Travel.ledgerRel(ids.B)), ids.B).items[item];
+    check(read(b) === good && !asides(b).length && names(B.root).length === 1 && theirs.h === was.h,
+      "lt17 a damaged draft found in another computer's place is not landed and not recorded as taken: " + short({ same: read(b) === good, kept: theirs.h === was.h }));
+  }
+  const projectAt = (dir) => path.join(dir, "project.json");
+  const projectHere = (dir) => JSON.parse(fs.readFileSync(projectAt(dir), "utf8"));
+  /* A revision published in `dir`, as a publish leaves it: its folder in the Archive, the draft and project.json stamped. */
+  const published = (dir, id, name, mark) => {
+    fs.mkdirSync(path.join(dir, "archive", name), { recursive: true });
+    fs.writeFileSync(path.join(dir, "archive", name, "catalog.ec"), draftText(id, ["Cat", mark]));
+    fs.writeFileSync(draftAt(dir), draftText(id, ["Cat", mark]));
+    fs.writeFileSync(projectAt(dir), JSON.stringify(Object.assign(projectHere(dir), { rev: 6, edition: name, edited: "2026-01-06T10:00:00.000Z" }), null, 1) + NL);
+  };
+  /* lt18: a revision published here since the version agreed: an older draft is never put under it, nor a newer one over it, until the draft reads
+     again. The same where this computer keeps no memory of the store. */
+  {
+    const kept = await (async () => {
+      const id = "lt-cat-y18", { A, B, a, b } = await pair("19", id), good = read(b);
+      published(a, id, "rev-6", "six");
+      const six = read(a), broken = bad(six).cut;
+      fs.writeFileSync(draftAt(a), broken);
+      await both(A, B, 3);
+      const held = fs.readFileSync(draftAt(a)).equals(broken) && read(b) === good && projectHere(b).rev === undefined && storeSound();
+      fs.writeFileSync(draftAt(b), draftText(id, ["Cat", "newer on B"]));
+      await both(B, A, 3);
+      const still = fs.readFileSync(draftAt(a)).equals(broken) && projectHere(a).rev === 6;
+      /* The Archive's restore. */
+      fs.writeFileSync(draftAt(a), six);
+      await both(A, B, 3);
+      const all = (root) => names(root).map((n) => read(path.join(root, n)) || "").join();
+      return { held, still, sent: [A, B].every((c) => all(c.root).indexOf("six") >= 0) };
+    })();
+    const forgot = await (async () => {
+      const id = "lt-cat-y19", { A, B, a } = await pair("20", id);
+      published(a, id, "rev-6", "six");
+      const broken = bad(read(a)).cut;
+      store.delete(Travel.ledgerRel(ids.A));
+      const again = computer("A20");
+      fs.writeFileSync(draftAt(a), broken);
+      await both(again, B, 3);
+      return fs.readFileSync(draftAt(a)).equals(broken) && projectHere(a).rev === 6;
+    })();
+    check(kept.held && kept.still && kept.sent && forgot, "lt18 with a revision published here since the version agreed, the damaged draft is left, nothing is put under the revision "
+      + "or over it and nothing is sent, until the draft is restored: " + short({ kept, forgot }));
+  }
+  /* lt19: edits made here since the version agreed are not in what comes back: project.json is kept beside the draft, the catalog says which file
+     holds the damaged bytes at every open until the line is closed, and the page is told to read it again. With no edits nothing is said. */
+  {
+    const edit = (dir, id, mark) => {
+      fs.writeFileSync(draftAt(dir), draftText(id, ["Cat", mark]));
+      fs.writeFileSync(projectAt(dir), JSON.stringify(Object.assign(projectHere(dir), { edited: "2026-01-07T10:00:00.000Z" }), null, 1) + NL);
+    };
+    const projectsKept = (dir) => names(dir).filter((n) => /^project\.earlier-.*\.json$/.test(n));
+    const lost = await (async () => {
+      const id = "lt-cat-z19", { A, B, a } = await pair("21", id), good = read(a);
+      edit(a, id, "not yet sent");
+      const broken = bad(read(a)).cut;
+      fs.writeFileSync(draftAt(a), broken);
+      await both(A, B, 3);
+      const said = projectHere(a).lost, copy = projectsKept(a);
+      const first = await Studio.openProject(a), second = await Studio.openProject(a);
+      if (Studio.lostRead) await Studio.lostRead(a);
+      const third = await Studio.openProject(a);
+      return read(a) === good && asides(a).length === 1 && said === asides(a)[0] && copy.length === 1
+        && JSON.parse(fs.readFileSync(path.join(a, copy[0]), "utf8")).edited === "2026-01-07T10:00:00.000Z"
+        && first.lostIn === path.join(a, said) && second.lostIn === first.lostIn && third.lostIn === undefined && projectHere(a).lost === undefined && A.mended.length === 1 && path.resolve(A.mended[0]) === path.resolve(a);
+    })();
+    const newer = await (async () => {
+      const id = "lt-cat-z20", { A, B, a, b } = await pair("22", id);
+      edit(a, id, "not yet sent");
+      const broken = bad(read(a)).cut;
+      fs.writeFileSync(draftAt(b), draftText(id, ["Cat", "newer on B"]));
+      await B.t.tend(io, keys, true);
+      fs.writeFileSync(draftAt(a), broken);
+      await both(A, B, 3);
+      return read(a) === read(b) && projectHere(a).lost === asides(a)[0] && projectsKept(a).length === 1 && A.mended.length === 1 && projectHere(b).lost === undefined;
+    })();
+    const none = await (async () => {
+      const id = "lt-cat-z21", { A, B, a } = await pair("23", id), good = read(a);
+      fs.writeFileSync(draftAt(a), bad(good).cut);
+      await both(A, B, 3);
+      return read(a) === good && projectHere(a).lost === undefined && !projectsKept(a).length && A.mended.length === 1;
+    })();
+    check(lost && newer && none, "lt19 edits since the version agreed are kept and named until the line is closed, and none is said where there were none; the page is told either way: "
+      + short({ lost, newer, none }));
+  }
+  /* lt20: the agreed bytes not read at one merge: the catalog is held for it, so another computer's older copy never takes their place, here or in the store. */
+  {
+    const id = "lt-cat-q20", { A, B, a, b } = await pair("24", id), old = read(b);
+    fs.writeFileSync(draftAt(a), draftText(id, ["Cat", "A's newer, sent"]));
+    await A.t.tend(io, keys, true);
+    const sent = read(a), broken = bad(sent).cut, mine = Travel.fileRel(ids.A, Travel.itemOf(id)), placed = store.get(mine);
+    fs.writeFileSync(draftAt(a), broken);
+    await A.t.tend(Object.assign({}, io, { read: (r) => (r === mine ? null : io.read(r)) }), keys, true);
+    const held = fs.readFileSync(draftAt(a)).equals(broken) && store.get(mine) === placed;
+    await both(A, B, 3);
+    check(held && read(a) === sent && read(b) === sent, "lt20 one failed read of the store holds the catalog: the older copy elsewhere is not landed, and the newer one comes back after: "
+      + short({ held, a: read(a) === sent, b: read(b) === sent, old: read(a) === old }));
+  }
+  /* lt21: a published revision whose catalog.ec does not parse never travels, the store's sound copy replaces it where it lies with the damaged bytes
+     kept beside the catalog, and the two computers stop sending. `sends` counts the merges that wrote this computer's place again. */
+  {
+    const sends = async (A, B, rounds) => { let n = 0; for (let i = 0; i < rounds; i++) { n += (await A.t.tend(io, keys, true)) ? 1 : 0; n += (await B.t.tend(io, keys, true)) ? 1 : 0; } return n; };
+    const ecAt = (dir) => path.join(dir, "archive", "rev-6", "catalog.ec");
+    const ec = (dir) => { try { return fs.readFileSync(ecAt(dir)); } catch { return null; } };
+    const keptEc = (dir) => names(dir).filter((n) => /^rev-6\.catalog\.earlier-.*\.ec$/.test(n));
+    const soundEds = () => [...store.entries()].filter(([k]) => k.indexOf("/catalogs/") >= 0).every(([, v]) => {
+      const e = JSON.parse(v).edition;
+      try { return !e || JSON.parse(e.files["catalog.ec"]).kind === "etiuda-catalog"; } catch { return false; } });
+    const agreed = {};
+    let n = 0;
+    for (const kind of ["cut", "zeros", "noise"]) {
+      const id = "lt-cat-e2" + n++, { A, B, a, b } = await pair("25" + kind, id);
+      published(a, id, "rev-6", "six");
+      await both(A, B, 3);
+      const good = ec(a), broken = bad(good.toString("utf8"))[kind];
+      fs.writeFileSync(ecAt(a), broken);
+      const first = await sends(A, B, 3), later = await sends(A, B, 4);
+      agreed[kind] = later === 0 && !!ec(a) && ec(a).equals(good) && ec(b).equals(good) && soundEds()
+        && keptEc(a).length === 1 && fs.readFileSync(path.join(a, keptEc(a)[0])).equals(broken) && !keptEc(b).length && first <= 2;
+    }
+    const never = await (async () => {
+      const id = "lt-cat-e29", { A, B, a, b } = await pair("26", id);
+      published(a, id, "rev-6", "six");
+      fs.writeFileSync(ecAt(a), bad(ec(a).toString("utf8")).zeros);
+      await sends(A, B, 3);
+      const later = await sends(A, B, 4);
+      return later === 0 && ec(b) === null && read(b) === read(a) && soundEds();
+    })();
+    const busy = await (async () => {
+      const id = "lt-cat-e30", { A, B, a, b } = await pair("28", id);
+      published(a, id, "rev-6", "six");
+      await both(A, B, 3);
+      const good = ec(a);
+      fs.writeFileSync(ecAt(a), good.subarray(0, 20));
+      A.busy.push(a);
+      const waiting = await sends(A, B, 3), untouched = ec(a).length === 20;
+      A.busy.length = 0;
+      await sends(A, B, 3);
+      return waiting === 0 && untouched && ec(a).equals(good) && ec(b).equals(good);
+    })();
+    check(Object.values(agreed).every(Boolean) && never && busy, "lt21 a published revision whose catalog.ec does not parse is not sent, a sound copy from the store replaces it where it lies, "
+      + "and the computers stop sending: " + short({ agreed, never, busy }));
+  }
+  /* lt22: a catalog that outgrew the size that travels and was then damaged is held: the older, smaller copy is not put back over it. */
+  {
+    store.clear();
+    const small = { SY: { CATALOG_MAX: 1500 } }, A = computer("A27", small), B = computer("B27", small), id = "lt-cat-g27";
+    const a = cat(A.root, "Cat", id);
+    await both(A, B, 2);
+    const b = dirOfId(B.root, id), old = read(b), grown = draftText(id, ["Cat", "x".repeat(3000)]), mine = Travel.fileRel(ids.A, Travel.itemOf(id));
+    fs.writeFileSync(draftAt(a), grown);
+    await both(A, B, 2);
+    const placed = store.get(mine), broken = bad(grown).cut;
+    fs.writeFileSync(draftAt(a), broken);
+    await both(A, B, 3);
+    check(!!placed && fs.readFileSync(draftAt(a)).equals(broken) && !asides(a).length && read(b) === old && store.get(mine) === placed,
+      "lt22 a catalog that outgrew what travels, then damaged, is held and no older copy is put back: " + short({ a: asides(a), same: fs.readFileSync(draftAt(a)).equals(broken) }));
   }
 }
 /* lp11: the copy the store carries, made and read back. */
@@ -1736,6 +2065,25 @@ async function heldAndShort() {
       "le24 Sign out has the page save its edits first and sends the account what it has not got. The account changed elsewhere while its work waited here: after the sign-in here the account's change and what only this computer held are both there, the other computer takes the latter, "
       + "and it counts this computer as holding the key again: " + short({ gIn, before, marked, flushed, sentAtPress, gHeld, back24, both, epochs: epochsOf(A), holdsAgain }));
     if (ONLY === "le24") return;
+
+    /* le62: the teams file damaged while the place's rows are being read: the rows' reader of this computer's member key, between the first
+       asking and the digest, is where the file is spoilt. */
+    {
+      const ls = A.shell.mod.leadStoreOf(), placeAt = () => path.join(A.ud, LS.LEAD_MIRROR_DIR, ls.keys().rt, LS.placeRel(ls.me().id));
+      await ls.tend().catch(() => {});
+      const good = fs.readFileSync(A.teamsFile), place = fileSha(placeAt()), member = path.join(A.ud, "member-key.json"), real = fs.readFileSync;
+      let hit = false;
+      fs.readFileSync = function (at, ...rest) {
+        if (!hit && String(at) === member && / bookRead /.test(new Error().stack)) { hit = true; fs.writeFileSync(A.teamsFile, "{ not a teams file"); }
+        return real.call(this, at, ...rest);
+      };
+      try { for (let i = 0; i < 5 && !hit; i++) await ls.tend().catch(() => {}); } finally { fs.readFileSync = real; }
+      const placeSame = !!place && fileSha(placeAt()) === place;
+      fs.writeFileSync(A.teamsFile, good);
+      check(hit && placeSame, "le62 a teams file damaged while the account's place is being made: the place stays as it was written, never one without the team keys: "
+        + short({ hit, placeSame }));
+      if (ONLY === "le62") return;
+    }
 
     /* le25: a teams file that does not read. */
     const ls = A.shell.mod.leadStoreOf(), placeAt = () => path.join(A.ud, LS.LEAD_MIRROR_DIR, ls.keys().rt, LS.placeRel(ls.me().id));
@@ -2683,7 +3031,7 @@ async function keysReplaced() {
 async function main() {
   try {
     if (only("lp2", "lp3", "lp9")) pure();
-    if (only("lt1", "lt2", "lt3", "lt4", "lt5", "lt6", "lt7", "lt8", "lt9")) await travelChecks();
+    if (only("lt1", "lt2", "lt3", "lt4", "lt5", "lt6", "lt7", "lt8", "lt9", "lt10", "lt11", "lt12", "lt13", "lt14", "lt15", "lt16", "lt17", "lt18", "lt19", "lt20", "lt21", "lt22")) await travelChecks();
     if (only("lp11")) await copyCheck();
     if (only("lp6")) await unadoptedCheck();
     if (only("lp14", "lp15")) await genAndRestChecks();
@@ -2695,7 +3043,7 @@ async function main() {
     if (only("le1", "le2", "lc1", "lc2", "le3", "le4", "le6", "le7", "le8", "lc6", "le9", "le11", "lc3", "lc7", "le12", "le13", "le14", "lc5", "lc8", "lc15", "lc17", "lc9", "lc14", "le15", "le16", "le17", "le18", "lc16")) await computers();
     if (only("le19")) await companyCheck();
     if (only("le20", "le21", "le22")) await neverStored();
-    if (only("le23", "le24", "le25", "le26", "le27", "le31", "le28", "le29", "le30")) await heldAndShort();
+    if (only("le23", "le24", "le62", "le25", "le26", "le27", "le31", "le28", "le29", "le30")) await heldAndShort();
     if (only("le32", "le33", "le36", "le37", "le34", "le35")) await switchAndRepair();
     if (only("le38")) await backOnTheList();
     if (only("le39")) await saysWhole();
@@ -2757,6 +3105,7 @@ async function main() {
       { mark: "ct-team-file", leg: "lt7", rel: CT, line: "" },
       { mark: "ct-team-deep", leg: "lt7", rel: CT, line: "      if (d.isDirectory() && depth >= TEAM_DEPTH) continue;" },
       { mark: "ct-busy", leg: "lt8", rel: CT, line: "" },
+      { mark: "ct-unread", leg: "lt10", rel: CT, line: "" },
       { mark: "st-thread-busy", leg: "lt9", rel: "src/studio-thread.cjs", line: "" },
       { mark: "ct-trash-team", leg: "lc14", rel: SH, line: "  return true;" },
       { mark: "so-writes-none", leg: "lc16", rel: SH, line: "    mayLand: () => !holdBlocks(projectsRoot())," },
@@ -2799,7 +3148,7 @@ async function main() {
       { mark: "kw-kept-key", leg: "le22", rel: SH, line: "  if (false) {" },
       { mark: "kw-look-own", leg: "le23", rel: SH, line: "" },
       { mark: "reset-keep-aside", leg: "le23", rel: SH, line: "" },
-      { mark: "ls-rows-read", leg: "le25", rel: SH, line: "" },
+      { mark: "ls-rows-read", leg: "le62", rel: SH, line: "" },
       { mark: "kw-no-look", leg: "le22", rel: SH, line: "" },
       { mark: "ls-landed", leg: "le27", rel: SH, line: "  return true;" },
       { mark: "ls-rows-unadopted", leg: "le27", rel: LSF, line: "" },

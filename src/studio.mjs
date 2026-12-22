@@ -571,6 +571,17 @@ async function awaitingFor(draft) {
 
 /** Everything the authoring screen needs for one project, in one answer: a second round trip
  *  per section would let the draft on the screen and the draft on the disk drift apart. */
+/** The person has closed the line naming a replaced draft's kept file (openProject's lostIn). */
+async function lostRead(dir) {
+  const home = path.resolve(dir), found = projectAt(home);
+  if (found && found.project.lost !== undefined) {
+    const project = Object.assign({}, found.project);
+    delete project.lost;
+    writeProject(home, project);
+  }
+  return { ok: true };
+}
+
 async function openProject(dir, o) {
   const home = path.resolve(dir);
   const found = projectAt(home);
@@ -602,6 +613,8 @@ async function openProject(dir, o) {
     } catch { /* as above */ }
   }
   const project = Object.assign({}, projectAt(home).project, { draft: found.draftName });
+  /* The kept file of a damaged draft a mend replaced (src/catalog-travel.cjs), answered by every open until the page closes its line. */
+  const lostIn = plainName(project.lost) ? path.join(home, project.lost) : "";
   /* THE OPEN IS THE FIRST WRITE, never the list; but a Studio out of sight (the tray, or a start with Windows) opens what its page restores
      without writing, so that it writes nothing into a folder it holds no hold on (shell/main.js, the hold). */
   if (!(o && o.noStamp)) {
@@ -641,6 +654,7 @@ async function openProject(dir, o) {
        taken from a followed team's catalog is read against o.followed, which the shell hands over. */
     linked: Link.linkState(home, o),
     renamed,
+    ...(lostIn ? { lostIn } : {}),
   };
 }
 
@@ -1123,6 +1137,22 @@ function withHash(draft) {
   const copy = Object.assign({}, draft);
   delete copy.hash; delete copy.sig;
   return copy;
+}
+
+/* WHETHER A DRAFT'S BYTES READ AS A CATALOG, for the catalogs' travel between computers (src/catalog-travel.cjs): parsed as Studio
+   opens one, its lists countable, and not the damaged state findings() gives. A later format of this kind reads: a newer Studio's
+   draft is not a damaged one. The engine is loaded outside the try, so one that fails to load never makes a draft damaged. */
+function draftReads(raw) {
+  const F = Engine.formatNow();
+  Engine.lint();
+  try {
+    const draft = JSON.parse(String(raw).replace(/^\uFEFF/, ""));
+    if (draft && draft.kind === F.KIND && +draft.format > F.FORMAT) return true;
+    if (notCatalog(draft, F)) return false;
+    countsOf(draft);
+    const r = lintOf(withHash(draft));
+    return !r.errors.concat(r.warnings).some((l) => !whereTo(l, draft) && unplacedKind(l) === "damage");
+  } catch { return false; }
 }
 
 async function lintProject(dir) {
@@ -6957,11 +6987,13 @@ async function watchAdmitOnce(folder, keyFile, secret, o) {
      its own sign-in (the licence service's "full"), never held back by a count of this Studio's (src/team-store.mjs). */
   const canAdmit = null; /* plant:nc-watch */
   /* A KNOWN PERSON'S DESK, NOBODY ACTING (board 980, the person's own sign-in; A4 at a relay team's standing door): a desk asking to join whose seat certificate stands for this Studio's licence and names a person a
-     roster desk's certificate names now, or one the lead admitted by code, is let in as automatic joining would let it in. A person
+     roster desk's certificate names now, one the lead admitted by code, or the one this Studio is signed in as (`o.self`), is let in as automatic joining would let it in. A person
      marked removed is not, whatever another of their desks holds, until the lead admits them again.
      A COMPUTER TAKEN OFF THIS TEAM, OR ANY OF A PERSON TAKEN OFF IT (the removal record, which the leader's computers share, names the person where
      Studio knew them), is let in only for a person on the team now, or put on it since the removal: admitted here, or by the licence service's list as read at this look (`o.named`, [{person, placed}]). Being on that list is
-     not enough, since the service may never have heard of the removal; nor is a Join kept here, which is that list as read earlier. */
+     not enough, since the service may never have heard of the removal; nor is a Join kept here, which is that list as read earlier.
+     The leader's own (`o.self`), whom that list never names and nobody else could let in: a computer of theirs taken off comes back by a request made
+     since, which their desk makes only at their press of Join, and one never taken off is not held to the others' removals. */
   const ref = seatRefOf(opts);
   let known = null;
   if (ref) {
@@ -6979,6 +7011,9 @@ async function watchAdmitOnce(folder, keyFile, secret, o) {
     const people = teamPeople(opts, h.team.id);
     for (const p of people.admitted) persons.add(p); /* plant:nd20-admitted */
     for (const p of people.removed) persons.delete(p); /* plant:a4-removed */
+    /* The leader's own next computer: `self` is the person the certificate of this Studio's sign-in names (shell/main.js ownPersonNow), and no one
+       else. Nobody could let them in, so taking off a computer of theirs does not hold back another. */
+    if (/^[0-9a-f]{64}$/.test(String(opts.self))) persons.add(String(opts.self)); /* plant:own-known */
     /* Whether person `p` was put on the team after desk record `gone`: each time against the removal's by the clock that took it. */
     const since = (p, gone) => {
       const e = people.kept.get(p) || {};
@@ -6994,7 +7029,9 @@ async function watchAdmitOnce(folder, keyFile, secret, o) {
       const c = seatHeld(seat, { desk, deskKey, ref, now: at, revoked: opts.revoked });
       if (!keyStands(c, deskKey)) return false; /* plant:watch-freed-ask */
       const held = removalsOn(off, desk, c.person); /* plant:off-person */
-      const back = !onNow.has(c.person) && held.some((gone) => !since(c.person, gone));
+      /* The certificate inside a request says it was made after its issue, by the service's clock, whenever this Studio first saw it. */
+      const own = c.person === opts.self && (!off[desk] || c.issued > offTime(off[desk])); /* plant:own-back */
+      const back = !own && !onNow.has(c.person) && held.some((gone) => !since(c.person, gone));
       if (back) return false; /* plant:back-named */
       return stands(c) && persons.has(c.person); /* plant:a3-person */
     };
@@ -7764,9 +7801,9 @@ async function modelDraftAccept(dir, id, edit, o) {
   return Object.assign({}, out, { accepted: d.id, edited, drafts: Drafts.draftsRead(home) });
 }
 
-export { listProjects, openProject, newProject, catalogFolder, discardUntouched, saveCard, setPublishFolder, bringKind, seedSample, addSample, sampleId, SAMPLE_REVIEW, folderCheck, cloudOf, teamFacts, setTeamSealed, startRelayTeam, chooseTeam, leaveTeam, undoRelayTeam, letGoTeam, handoverTeam, lintProject, faultLines, rootFor, pointCheck,
+export { listProjects, openProject, lostRead, newProject, catalogFolder, discardUntouched, saveCard, setPublishFolder, bringKind, seedSample, addSample, sampleId, SAMPLE_REVIEW, folderCheck, cloudOf, teamFacts, setTeamSealed, startRelayTeam, chooseTeam, leaveTeam, undoRelayTeam, letGoTeam, handoverTeam, lintProject, faultLines, rootFor, pointCheck,
          keptTabs, openTabs, signingKey, defaultKeyFile, defaultLicenceFile,
-         publishPlan, publishProject, countsOf, findings, whereTo, unplacedKind, importPlan, importLand, writePaste, landCatalog,
+         publishPlan, publishProject, countsOf, draftReads, findings, whereTo, unplacedKind, importPlan, importLand, writePaste, landCatalog,
          setStatsSpan, statsFor, exportStatsBook,
          listProposals, reviewCounts, openProposal, decideProposal, revertProposalMarks,
          flagsWaiting, flagKeep, flagsAnswered,

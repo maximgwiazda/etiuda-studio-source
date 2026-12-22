@@ -287,7 +287,7 @@ async function main(argv) {
 
     const first = await state(`{
       rows: document.querySelectorAll("#main table tr").length,
-      ids: Array.from(document.querySelectorAll("#main tr[data-id]")).map(e => e.getAttribute("data-id")),
+      ids: Array.from(document.querySelectorAll("#main tr.pick[data-id]")).map(e => e.getAttribute("data-id")),
       head: !!document.querySelector("#main table thead, #main table tr:first-child th"),
       acts: ${ACTS},
       view: ${VIEW},
@@ -336,10 +336,10 @@ async function main(argv) {
     await type("#newCardCat", F.tagId("Refunds"));
     await type("#newCardBody", NEW_BODY_EN);
     await press('[data-act="do-card-new"]', 900);
-    await settleOn(page, 'document.querySelectorAll("#main tr[data-id]").length > 0', { bound: 30000 });
+    await settleOn(page, 'document.querySelectorAll("#main tr.pick[data-id]").length > 0', { bound: 30000 });
     made = await state(`{
       rows: document.querySelectorAll("#main table tr").length,
-      ids: Array.from(document.querySelectorAll("#main tr[data-id]")).map(e => e.getAttribute("data-id")),
+      ids: Array.from(document.querySelectorAll("#main tr.pick[data-id]")).map(e => e.getAttribute("data-id")),
       head: !!document.querySelector("#main table thead, #main table tr:first-child th"),
       rail: (document.querySelector('#rail a[data-v="cards"] .num') || {}).textContent || "",
       review: +((document.querySelector('#rail a[data-v="proposals"] .num') || {}).textContent || 0),
@@ -467,9 +467,9 @@ async function main(argv) {
     /* ---- one copied -------------------------------------------------------------------------- */
     await press('#main [data-act="card-edit"][data-id="c-two"]', 500);
     await press(win("c-two") + ' [data-act="card-dup"]', 900);   /* c-two's own window (was: the page's first Duplicate, the new card's) */
-    await settleOn(page, 'document.querySelectorAll("#main tr[data-id]").length > 4', { bound: 30000 });
+    await settleOn(page, 'document.querySelectorAll("#main tr.pick[data-id]").length > 4', { bound: 30000 });
     dup = await state(`{
-      rows: Array.from(document.querySelectorAll("#main tr[data-id]")).map(e => e.getAttribute("data-id")),
+      rows: Array.from(document.querySelectorAll("#main tr.pick[data-id]")).map(e => e.getAttribute("data-id")),
       rail: (document.querySelector('#rail a[data-v="cards"] .num') || {}).textContent || "",
       review: +((document.querySelector('#rail a[data-v="proposals"] .num') || {}).textContent || 0),
       intents: Array.from(((${HAND}) || document).querySelectorAll('#intentChips .chip')).map(e => e.getAttribute("data-id")),   /* the copy's own window, in hand */
@@ -488,7 +488,7 @@ async function main(argv) {
 
     /* ---- the linked copy, taken away in one press ------------------------------------------- */
     await press(win(dupId) + ' [data-act="card-del"]', 900);   /* the copy's own window (was: the page's first Delete card) */
-    await settleOn(page, 'document.querySelectorAll("#main tr[data-id]").length === 4', { bound: 30000 });
+    await settleOn(page, 'document.querySelectorAll("#main tr.pick[data-id]").length === 4', { bound: 30000 });
     /* EVERY EDITOR TO THE DESK (board 1018, entry-keyed): the new card's window and c-two's still stand after the copy goes, and a
        standing window is a card open, so the corner's edge stays closed and the host takes the clicks. The press on the dim is the
        person's own way to the desk. Was: the one window went with the deleted card, so nothing stood here. */
@@ -512,7 +512,7 @@ async function main(argv) {
     };
     await closeAll();
     gone = await state(`{
-      rows: Array.from(document.querySelectorAll("#main tr[data-id]")).map(e => e.getAttribute("data-id")),
+      rows: Array.from(document.querySelectorAll("#main tr.pick[data-id]")).map(e => e.getAttribute("data-id")),
       rail: (document.querySelector('#rail a[data-v="cards"] .num') || {}).textContent || "",
       acts: ${ACTS},
       view: ${VIEW},

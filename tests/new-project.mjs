@@ -30,6 +30,7 @@ import { fileURLToPath } from "node:url";
 import { openStudio } from "./shell-door.mjs";
 import { windowWall } from "./window-wall.mjs";
 import * as Engine from "../src/engine.mjs";
+import RootHold from "../src/root-hold.cjs";
 import { PROJECT_FILE, DRAFT_FILE } from "../src/publish.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { pressWhen, settleOn } from "./press.mjs";
@@ -97,9 +98,11 @@ async function main(argv) {
       "1b saying what a project is, with the one field ready to type into");
 
     await press('[data-act="do-new"]', 400);
-    check(fs.readdirSync(projects).length === 0,
+    /* a projects folder off the system disk, as a hosted runner's is, carries Studio's hold file (src/root-hold.cjs): not a catalog's folder */
+    const made = () => fs.readdirSync(projects).filter((n) => n !== RootHold.HOLD_FILE);
+    check(made().length === 0,
       "1c pressing it with the field empty made no folder at all ("
-      + fs.readdirSync(projects).length + " in the projects folder)");
+      + made().length + " in the projects folder)");
 
     /* A NAME NO LONGER MINTS THE ID, so the one refusal a name can still meet is a folder already
        there; one is planted for it and taken away after 1e. */
@@ -109,7 +112,7 @@ async function main(argv) {
     await settleOn(page, '((document.querySelector("#main .newcat .nc-err") || {}).textContent || "").indexOf("already a folder") >= 0', { bound: 30000 });
     const refused = await page.evaluate(
       "(document.querySelector('#main .newcat .nc-err') || {}).textContent || ''");
-    check(fs.readdirSync(projects).join(",") === "z" && /already a folder/.test(refused),
+    check(made().join(",") === "z" && /already a folder/.test(refused),
       "1d a name whose folder is already there is refused, and no other folder is made: "
       + JSON.stringify(String(refused).slice(0, 70)));
 
@@ -164,9 +167,9 @@ async function main(argv) {
       "2a the page gives way and the new project opens in the editor in its tab (screen=" + ready.screen + ")");
     check(band.tabs.some(t => t.indexOf(NAME) === 0 && /rev 0/.test(t)),
       "2b it is a tab in the band at rev 0: " + JSON.stringify(band.tabs));
-    check(band.rail.slice(0, 3).join("|") === "Replies0|Scenarios0|Categories0",
-      "2c and the rail counts nothing in it yet: " + JSON.stringify(band.rail.slice(0, 3)));
-    check(/^0 replies\./.test(band.lede),
+    check(band.rail.slice(0, 2).join("|") === "Replies0|Scenarios0",
+      "2c and the rail counts nothing in it yet: " + JSON.stringify(band.rail.slice(0, 2)));
+    check(/^0 replies in 0 categories\./.test(band.lede),
       "2d with the same count under the table: " + JSON.stringify(band.lede));
     check(!/since the last publish/.test(band.lede),
       "2d2 and it does not speak of a last publish on a project never published (item 29)");

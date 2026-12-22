@@ -10835,6 +10835,9 @@
      project.json never do. */
   const unlistedSaid = () => T("The list of changes is incomplete. Every change is saved, but those missing from the list cannot be undone from there.");
   const listMissed = {};
+  /* A DAMAGED DRAFT REPLACED WITHOUT THE LATEST CHANGES (src/catalog-travel.cjs): the kept file, by catalog, on the status line until Close,
+     which the project file remembers (lostRead). */
+  const lostIn = {};
   /** An answer whose change could not be written to the list of changes: said at once, and on the status line, by catalog, until its list is
    *  whole again (a publish, or the list read with nothing missing). Only a write's own answer speaks there: a draft from another computer
    *  is missing from the list too, which its note in the Publish window says. */
@@ -16716,6 +16719,13 @@
       + '<span class="sb-st" data-state="' + st + '">' + esc(SAVE_SAID[st]()) + "</span></span></span>"
       + '<button type="button" class="stx-go" data-act="' + (retry ? "stx-retry" : "stx-close") + '">' + esc(retry ? T("Try again") : T("Close")) + "</button>";
   }
+  const lostSaid = (dir) => T("{CATALOG} · the damaged file was replaced without the latest changes. The damaged one is kept as {FILE}.",
+    { CATALOG: stxName(), FILE: String(lostIn[dir]).split(/[\\/]/).pop() });
+  function stxLostHtml(dir) {
+    return '<span class="bad sb-p">' + I("warning") + '<span class="sb-st" data-state="lost">' + esc(lostSaid(dir)) + "</span></span>"
+      + '<button type="button" class="stx-go" data-act="lost-show">' + esc(T("Show in folder")) + "</button>"
+      + '<button type="button" class="stx-go" data-act="lost-close">' + esc(T("Close")) + "</button>";
+  }
   /** A damaged file's line, for as long as the file does not read whole, with the Archive as its act. */
   function stxDamagedHtml() {
     return '<span class="bad sb-p">' + I("warning") + '<span class="sb-st" data-state="damaged">'
@@ -16866,8 +16876,13 @@
     }
     /* THE PROBLEM stays while it is true; a refusal can be put away, and comes again with the next one. */
     if (st !== "refused") stxClosed = false;
+    if (inProject && S.open.lostIn) {
+      const told = lostIn[dir] === S.open.lostIn;
+      lostIn[dir] = S.open.lostIn; delete S.open.lostIn;
+      if (!told) tell(lostSaid(dir));
+    }
     const prob = inProject && (st === "held" || (st === "refused" && !stxClosed)) ? stxProblemHtml(st)
-      : inProject && damagedNow() ? stxDamagedHtml() : inProject && faultOf() ? stxFaultHtml() : inProject && listMissed[S.open.dir] ? stxUnlistedHtml() : "";
+      : inProject && lostIn[dir] ? stxLostHtml(dir) : inProject && damagedNow() ? stxDamagedHtml() : inProject && faultOf() ? stxFaultHtml() : inProject && listMissed[S.open.dir] ? stxUnlistedHtml() : "";
     if (problem && prob !== stxProb) {
       const was = !!stxProb;
       stxProb = prob;
@@ -18770,6 +18785,14 @@
     paint();
     await sendAll();
     return all;
+  }
+  /* The catalogs' travel wrote over a damaged draft (shell/main.js leadStoreCatalogs): what is on screen of that catalog is read again. */
+  async function catalogMended(dir) {
+    if (S.screen === "unopened" && S.unopened && samePath(S.unopened.dir, dir)) await openDir(S.unopened.dir);
+    else if (S.screen === "project" && S.open && samePath(S.open.dir, dir)) {
+      if (S.cover === "pr-damaged") { S.cover = null; paintCover(); }
+      await readAgain();
+    } else if (S.screen === "projects" && !S.cover) { S.err = null; await loadProjects(); paint(); }
   }
   /* `r` is the refusal the shell met taking the folder, where another Studio has it: an open catalog is put out of reach as one that will
      not open is (its tab kept, the sentence on it, what was typed still kept to be sent), not left editable until a save is refused. */
@@ -21922,6 +21945,18 @@
     /* The status text's two buttons: the held changes sent again, as every way out of a screen sends them; a refusal put away. */
     "stx-retry": async () => { await flush(); await flushTag(); await flushProject(); await flushFacts(); await flushVars(); paintStatus(); },
     "stx-close": () => { stxClosed = true; paintStatus(); },
+    "lost-show": async () => {
+      const r = S.open && lostIn[S.open.dir] && API.show ? await API.show(lostIn[S.open.dir]) : null;
+      if (r && r.error) tell(errOf(r));
+    },
+    "lost-close": async () => {
+      const dir = S.open && S.open.dir;
+      if (!dir) return;
+      delete lostIn[dir];
+      paintStatus();
+      const r = API.lostRead ? await API.lostRead(dir) : null;
+      if (r && r.error) tell(errOf(r));
+    },
     /* The choice is stored as it is made and takes effect at once: there is no Apply on this
        screen and no Cancel, which is the engine's arrangement for the same control. `system` is
        a value here rather than the absence of one, because Studio's store holds the choice
@@ -23140,6 +23175,7 @@
     });
     /* THE TEAM WATCH SAYS A FOLDER MOVED (board 885, S2): the screen showing it reads it again, the rail's count otherwise. */
     if (API.onTeamMoved) API.onTeamMoved(teamMoved);
+    if (API.onCatalogMended) API.onCatalogMended(catalogMended);
     if (h.backdrop) document.body.classList.add("s-backdrop");
     applyTheme(S.theme);
     window.matchMedia("(prefers-color-scheme: dark)")

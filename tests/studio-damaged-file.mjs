@@ -44,6 +44,10 @@
  *   df22 Studio's own edits through the page's acts (a category and a scenario renamed and deleted, a category a reply's role uses
  *        renamed, a variable a reply's text uses made, renamed and deleted, a reply retired) leave the engine's lint with no line
  *        of the file's frame, damage or Studio's own
+ *   df24 a damaged draft written over by the catalogs' travel while the catalog is open: told so, the page reads it again, the
+ *        damaged state goes and the status text names the kept file, with Show in folder and Close; not closed, the next start says it
+ *        again; closed, it does not return
+ *   df25 the same for a catalog that would not open: the page told, it opens and names the kept file
  *   df0  every leg ran; the plants (tests/plant-copy.mjs, --plants) each turn their leg red in a scratch copy
  *
  * STUDIO_DAMAGED_ONLY=<leg> runs the one group holding that leg (the plants' children); STUDIO_DAMAGED_PLANT=<mark> runs one plant.
@@ -70,7 +74,8 @@ const SELF = fileURLToPath(import.meta.url);
 const SCRATCH = path.join(ROOT, "scratch", "studio-damaged-file");
 /* Each group's checks, so one group run alone (STUDIO_DAMAGED_ONLY) is counted whole; the plants add one check each and one more. */
 const GROUPS = { verbs: ["df1", "df2", "df3", "df14", "df15", "df16"], stale: ["df4"], property: ["df22"],
-  damaged: ["df5", "df6", "df7", "df8", "df9", "df10", "df11", "df12", "df13"], fault: ["df17", "df18", "df19", "df20", "df21", "df23"] };
+  damaged: ["df5", "df6", "df7", "df8", "df9", "df10", "df11", "df12", "df13"], fault: ["df17", "df18", "df19", "df20", "df21", "df23"],
+  mended: ["df24", "df25"] };
 const ONLY = process.env.STUDIO_DAMAGED_ONLY || "";
 const ONE_PLANT = process.env.STUDIO_DAMAGED_PLANT || "";
 const groupOf = (leg) => (leg === "df0" ? "stale" : Object.keys(GROUPS).find((g) => GROUPS[g].indexOf(leg) >= 0) || "");
@@ -280,6 +285,8 @@ async function boot(browser, root, dir, lang) {
     window.__published = [];
     window.__copied = [];
     window.__publishOk = false;
+    window.__shown = [];
+    window.__mended = null;
     const real = (name) => async (...args) => { window.__inflight++; try { return await window.__real(name, args); } finally { window.__inflight--; } };
     const base = {
       host: async () => ({ version: "0.1.0", uiLang: lang, tour: { offered: true, taken: true, at: 0 }, lang: lang === "en" ? "" : lang }),
@@ -294,6 +301,8 @@ async function boot(browser, root, dir, lang) {
       copy: async (t) => { window.__copied.push(String(t)); return { copied: true }; },
       onMaximized: () => {}, onTrayGo: () => {}, onOpenDir: () => {}, onTask: () => {},
       onTeamMoved: () => {}, onRelayLapse: () => {}, onRelaySyncNote: () => {},
+      onCatalogMended: (fn) => { window.__mended = fn; },
+      show: async (p) => { window.__shown.push(String(p)); return { shown: p }; }, lostRead: real("lostRead"),
     };
     window.STUDIO = new Proxy(base, {
       get(t, k) {
@@ -618,6 +627,70 @@ async function property(root) {
     { after: Object.keys(after).filter((k) => after[k].length || !landed[k]).map((k) => [k, after[k], landed[k]]), lint: l.threw || { damaged: l.damaged, fault: l.studioFault } });
 }
 
+/* ---- df24 and df25: the catalogs' travel wrote over a damaged draft ---- */
+const KEPT = "draft.earlier-2026-01-08T09-00-00-000Z.json";
+const keptLine = (name) => name + " \u00b7 the damaged file was replaced without the latest changes. The damaged one is kept as " + KEPT + ". [Show in folder] [Close]";
+/* The disk as a mend leaves it (src/catalog-travel.cjs): the draft whole, project.json naming the kept file; then the shell's word. */
+async function mendOnDisk(page, c, whole) {
+  fs.writeFileSync(c.draftAt, whole);
+  const at = path.join(c.dir, "project.json");
+  fs.writeFileSync(at, JSON.stringify(Object.assign(JSON.parse(fs.readFileSync(at, "utf8")), { lost: KEPT }), null, 1) + "\n");
+  await page.evaluate((dir) => { if (window.__mended) window.__mended(dir); }, c.dir);
+  await pause(300);
+  await idle(page);
+}
+async function mends(browser, root) {
+  const rootE = path.join(root, "e"), rootF = path.join(root, "f2");
+  [rootE, rootF].forEach((r) => fs.mkdirSync(r, { recursive: true }));
+  const c = await catalog(rootE, true), whole = fs.readFileSync(c.draftAt);
+  let page = await boot(browser, rootE, c.dir, "en");
+  await openIt(page);
+  damage(c, GREW);
+  await press(page, "#discPublish");
+  await press(page, '#dlg [data-act="cover-close"]');
+  const before = await look(page);
+  await mendOnDisk(page, c, whole);
+  const after = await look(page);
+  await press(page, '#sbProblem [data-act="lost-show"]');
+  const shown = await page.evaluate(() => window.__shown.slice());
+  /* Studio closed before the line was: the next start says it again. */
+  await page.close();
+  page = await boot(browser, rootE, c.dir, "en");
+  await openIt(page);
+  const again = await look(page);
+  await page.evaluate(() => { const b = document.querySelector('#sbProblem [data-act="lost-close"]'); if (b) b.click(); });
+  await idle(page);
+  const closed = await look(page);
+  await press(page, '#rail a[data-v="archive"]');
+  await press(page, '#rail a[data-v="cards"]');
+  const later = await look(page);
+  await page.close();
+  page = await boot(browser, rootE, c.dir, "en");
+  await openIt(page);
+  const next = await look(page);
+  check(before.status.indexOf(WORDS.en.line) >= 0 && after.status === keptLine(c.name) && shown.join() === path.join(c.dir, KEPT)
+      && again.status === keptLine(c.name) && closed.status === "" && later.status === "" && next.status === "",
+    "df24 en: a damaged draft written over while open: the page reads the catalog again and names the kept file, with Show in folder"
+    + " and Close, again at the next start until it is closed",
+    { before: before.status, after: after.status, shown, again: again.status, closed: closed.status, later: later.status, next: next.status });
+  await page.close();
+
+  const d = await catalog(rootF, true), good = fs.readFileSync(d.draftAt);
+  page = await boot(browser, rootF, d.dir, "en");
+  await openIt(page);
+  await press(page, '[data-act="to-projects"]');
+  await press(page, '[data-act="home"][data-v="library"]');
+  fs.writeFileSync(d.draftAt, good.subarray(0, 40));
+  await press(page, '[data-act="to-project"]');
+  const shut = await page.evaluate(() => document.querySelector("#main").textContent);
+  await mendOnDisk(page, d, good);
+  const open = await look(page);
+  check(/is damaged and cannot be read/.test(shut) && open.status === keptLine(d.name),
+    "df25 en: a catalog that would not open for a damaged draft opens once it is written over, and names the kept file",
+    { shut: shut.slice(0, 120), status: open.status });
+  await page.close();
+}
+
 /* ---- the plants: each line replaced in a scratch copy turns its leg red (tests/plant-copy.mjs) ---- */
 const NOTHING = '  "(?!)",';
 const PLANTS = [
@@ -642,7 +715,7 @@ async function main() {
   const root = path.join(SCRATCH, "projects");
   fs.mkdirSync(root, { recursive: true });
   let browser = null;
-  const windowed = ["damaged", "fault"].filter(runs);
+  const windowed = ["damaged", "fault", "mended"].filter(runs);
   try {
     if (runs("verbs")) await verbs(path.join(SCRATCH, "verbs"));
     if (runs("stale")) await stale(path.join(SCRATCH, "stale"));
@@ -654,6 +727,7 @@ async function main() {
       browser = await puppeteer.launch({ executablePath, headless: true, args: ["--hide-scrollbars", "--no-sandbox", "--allow-file-access-from-files"] });
       if (runs("damaged")) await windows(browser, root);
       if (runs("fault")) await faults(browser, path.join(root, "f"));
+      if (runs("mended")) await mends(browser, path.join(root, "m"));
     }
   } catch (e) {
     asserted++; failed++;

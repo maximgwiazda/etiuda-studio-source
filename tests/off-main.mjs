@@ -356,19 +356,23 @@ async function main(argv) {
       const second = rows()[4];
       second.click();
       await new Promise(r => setTimeout(r, 300));
+      const marked = rows().filter(r => r.classList.contains("sel")).map(r => r.getAttribute("data-id"));
+      /* a press only chooses the row; its edit glyph opens the card's window */
+      second.querySelector('[data-act="card-edit"]').click();
+      await new Promise(r => setTimeout(r, 300));
       /* each entry opens its own window (#edw-card, #edw-card-2, ...); the title is the head of the one holding the pick */
       const cell = second.querySelector(".t-title").textContent;
       const heads = Array.from(document.querySelectorAll('[id^="edw-card"] .ce-name'))
         .map(n => n.textContent || "");
       const title = heads.find(t => t.indexOf(cell) === 0) || heads.join(" | ");
       return { same: document.querySelector("#main table") === table, tables: window.__tables,
-               sel: rows().filter(r => r.classList.contains("sel")).map(r => r.getAttribute("data-id")),
+               sel: marked,
                want: second.getAttribute("data-id"),
                title, cell: second.querySelector(".t-title").textContent };
     });
     check(picked.same && picked.tables === 0 && picked.sel.length === 1
       && picked.sel[0] === picked.want && picked.title.indexOf(picked.cell) === 0,
-      "3e a pick from one card to another leaves the table as it was, moves the mark and opens"
+      "3e a pick from one card to another leaves the table as it was and moves the mark, and its glyph opens"
       + " the card: " + JSON.stringify(picked));
   } finally {
     await studio.shut();

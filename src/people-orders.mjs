@@ -1,8 +1,9 @@
 /* AN ADMINISTRATOR'S ORDERS ON THE PEOPLE OF THIS LEADER'S TEAMS, AS THIS STUDIO CARRIES THEM OUT. The licence service writes each order and names it in
  * the answer to the lead's list (person/list, `orders`, each {order, kind: "on" | "off", team, person, name, by, at, quiet?, move?, invited?, to?}); the shell
  * does them with nobody pressing, every "off" before any "on", and says so to the service (people/done). Here is what it holds beside its settings
- * (ORDERS_FILE): {order id: {kind: "on" | "off" | "seat", team, person, name, by, pass, done?, seen?, invited?, to?}}, `invited` where the
- * person joined another leader's team, `to`, on that leader's invitation, `by` then that leader, `done` when the service took it as done
+ * (ORDERS_FILE): {order id: {kind: "on" | "off" | "seat", team, person, name, by, pass, done?, seen?, invited?, to?, moved?}}, `invited` where the
+ * person joined another leader's team, `to`, on that leader's invitation, `by` then that leader, `moved` where they moved to another team and the service
+ * says no more, `done` when the service took it as done
  * (or, of a "seat", when this Studio first found no seat free), `pass` the pass that did it, `seen` once the leader closed its notice. An order
  * marked quiet is never kept here, so nothing is ever said of it. Pure, but for reading the file. */
 import fs from "node:fs";
@@ -65,7 +66,7 @@ function noteSent(book, rows, pass) {
   const out = Object.assign({}, book);
   for (const o of rows) {
     if (o.quiet) { for (const id of Object.keys(out)) if (out[id].team === o.team && out[id].person === o.person) delete out[id]; continue; }
-    out[o.order] = { kind: o.kind, team: o.team, person: o.person, name: o.name || "", by: o.by || "", pass, ...(o.invited && o.kind === "off" ? { invited: true, to: o.to || "" } : {}) };
+    out[o.order] = { kind: o.kind, team: o.team, person: o.person, name: o.name || "", by: o.by || "", pass, ...(o.invited && o.kind === "off" ? { invited: true, to: o.to || "" } : o.moved && o.kind === "off" ? { moved: true } : {}) };
   }
   return out;
 }
@@ -96,7 +97,7 @@ function noteList(book, ids, more, now) {
 }
 
 /** The notices still to be closed, oldest first: one for what one pass did to a team, {id, team, asked: [{by, on: [names], off: [names]}], moved?: [{name, to,
- *  by}]}, a group for each administrator who asked and one of `moved` for each person who joined another team on an invitation; and one for each
+ *  by} or {name, moved}]}, a group for each administrator who asked and one of `moved` for each person who joined another team, on an invitation or not; and one for each
  *  person no seat is free for, {id, team, seat: {name, by}}. */
 function dueOf(book) {
   const by = new Map();
@@ -104,6 +105,7 @@ function dueOf(book) {
     if (e.kind === "seat") { by.set(id, { id, team: e.team, seat: { name: e.name, by: e.by } }); continue; }
     const key = e.team + ":" + e.pass, n = by.get(key) || { id: key, team: e.team, asked: [] };
     by.set(key, n);
+    if (e.moved) { (n.moved = n.moved || []).push({ name: e.name, moved: true }); continue; }
     if (e.invited) { (n.moved = n.moved || []).push({ name: e.name, to: e.to || "", by: e.by }); continue; }
     let g = n.asked.find((x) => x.by === e.by);
     if (!g) n.asked.push(g = { by: e.by, on: [], off: [] });
@@ -118,7 +120,7 @@ function noteSeen(book, id) {
   return out;
 }
 
-/** What the Team page of team `team` says at `now`: for each person their newest entry, {person, name, kind, by, at, notice, open, invited?, to?}, `notice` the id of the
+/** What the Team page of team `team` says at `now`: for each person their newest entry, {person, name, kind, by, at, notice, open, invited?, to?, moved?}, `notice` the id of the
  *  notice that tells it and `open` while that is not closed. An entry `people` (the team's own of team-people.json) no longer bears out,
  *  someone taken off and let in again since or the reverse, is not said. */
 function rowsOf(book, team, people, now) {
@@ -128,7 +130,7 @@ function rowsOf(book, team, people, now) {
     const was = by.get(e.person);
     if (was && was.at > e.done) continue;
     by.set(e.person, { person: e.person, name: e.name, kind: e.kind, by: e.by, at: e.done, notice: e.kind === "seat" ? id : e.team + ":" + e.pass, open: e.seen !== true,
-      ...(e.invited ? { invited: true, to: e.to || "" } : {}) });
+      ...(e.invited ? { invited: true, to: e.to || "" } : e.moved ? { moved: true } : {}) });
   }
   return Array.from(by.values()).filter((r) => {
     const e = plain(people) && plain(people[r.person]) ? people[r.person] : null, off = !!e && Number.isFinite(e.removed);

@@ -1855,8 +1855,10 @@
     /* A new team whose leader has no name on record, and one with neither. */
     "{PERSON} moved to {NEW} by invitation.": "{PERSON}: przejście na zaproszenie do zespołu {NEW}.",
     "{PERSON} moved to another team by invitation.": "{PERSON}: przejście na zaproszenie do innego zespołu.",
+    "{PERSON} moved to another team.": "{PERSON}: przejście do innego zespołu.",
     "Moved {DATE}": "Przeniesiono {DATE}",
     "to {NEW}": "do zespołu {NEW}",
+    "to another team": "do innego zespołu",
     "to {NEWLEAD}'s team": "do zespołu, który prowadzi {NEWLEAD}",
     "Admitted {DATE}": "Przyjęto {DATE}",
     "added by {ADMIN}": "dodano (zmiana: {ADMIN})",
@@ -3502,6 +3504,8 @@
     "Open the Archive": "Otwórz Archiwum",
     "Open the file again": "Otwórz plik ponownie",
     "{CATALOG} · the file is damaged": "{CATALOG} · plik jest uszkodzony",
+    "{CATALOG} · the damaged file was replaced without the latest changes. The damaged one is kept as {FILE}.":
+      "{CATALOG} · uszkodzony plik zastąpiono wersją bez ostatnich zmian. Uszkodzony zachowano jako {FILE}.",
     "file damaged": "plik uszkodzony",
     /* Studio's own fault, which stops the publish, in place of the publish window and in the status text: the designer's. */
     "Studio made a mistake in this catalog's draft, so it cannot be published. Nothing was changed. Copy the details to report the fault, or restore a revision from the Archive.":

@@ -96,7 +96,7 @@ import { clearScratch, dropScratch } from "./scratch.mjs";
 const SELF = fileURLToPath(import.meta.url);
 const ROOT = path.resolve(path.dirname(SELF), "..");
 const SCRATCH = path.join(ROOT, "scratch", "desk-seats");
-const EXPECTED = 222; /* a removal keeps the service's time of its press: 221 + ds33; a person taken off is held to it on every computer: 219 + ds32 and the plant off-person; someone removed is let in again only where they were put on the team since: 215 + ds29, ds30, ds31 and the plant back-since; a computer taken off judged by its request: 213 + ds28 and its plant back-asked; a computer taken off that asks again: 208 + ds27 and its 4 plants (back-named, old-request-left, refused-not-waiting, ad-asked-again); 207 + ds26, the members' full names; the watch's writes meeting another writer: 207 + ds25 and its plant team-write-again; a certificate past the size: 206 + the plant cert-size; the shared vectors: 204 + ds2h and its plant seat-cert-more; a further field ignored and signed, a must honoured: 200 + ds2g and 3 plants (more-bytes, more-ignored, must-understood); a move the list no longer names, asked of the service: 189 + mv28, mv29 and 9 plants (mv-ask-named, mv-ask-age,
+const EXPECTED = 226; /* 224 + ds35, the leader's own computer taken off, and its plant own-back; 222 + ds34, the leader's own computer, and its plant own-known; a removal keeps the service's time of its press: 221 + ds33; a person taken off is held to it on every computer: 219 + ds32 and the plant off-person; someone removed is let in again only where they were put on the team since: 215 + ds29, ds30, ds31 and the plant back-since; a computer taken off judged by its request: 213 + ds28 and its plant back-asked; a computer taken off that asks again: 208 + ds27 and its 4 plants (back-named, old-request-left, refused-not-waiting, ad-asked-again); 207 + ds26, the members' full names; the watch's writes meeting another writer: 207 + ds25 and its plant team-write-again; a certificate past the size: 206 + the plant cert-size; the shared vectors: 204 + ds2h and its plant seat-cert-more; a further field ignored and signed, a must honoured: 200 + ds2g and 3 plants (more-bytes, more-ignored, must-understood); a move the list no longer names, asked of the service: 189 + mv28, mv29 and 9 plants (mv-ask-named, mv-ask-age,
    mv-ask-max, mv-state-ended, mv-state-settled, mv-client-move-state, mv-client-state-ended, mv-shell-ask-read, mv-shell-states); the copy a catalog of its own, its line dismissed or gone with its file: 179 + mv27 and 9 plants (mv-copy-new-id, mv-newer-gone,
    mv-kept-stale, mv-shell-gone-drop, mv-shell-prune, mv-shell-dismiss, mv-shell-landed, mv-line-dismiss, mv-dismiss-act); a newer revision left out, said with its copy: 171 + mv26 and 7 plants (mv-shell-closed, mv-shell-copy, mv-keep-newer, mv-view-newer,
    mv-line-newer, mv-line-published, mv-copy-act); the higher revision of two hand-ups: 159 + mv23 to mv25 and 9 plants (mv-handup-rev, mv-hands-open, mv-tell-due, mv-replace-higher,
@@ -1117,6 +1117,27 @@ async function main() {
     return Object.values(parts).every(Boolean) || (console.error("ds33 " + JSON.stringify({ parts, S, got })), false);
   });
 
+  await leg("ds35 the leader's own computer they took off the team is let in again by a request made since, by the service's clock whichever of their computers took it off, which their press alone makes; never by one from before, though this Studio sees it only now, nor where it does not know them, nor somebody else's; one never taken off is not held to the others' removals", async () => {
+    const OLAF = personOf("olaf"), M = 60000, now = Date.now(), parts = {};
+    /* One asking computer in a team of its own: its certificate `issued`, taken off at `at` by the clock of the computer that did it and `service` by the service's; `other`, the record is another computer's of the same person. */
+    const lets = async (tag, o) => {
+      const S = await twoStudios("ds35" + tag), who = o.who || "olaf", x = doorDesk(S.w, "Theirs", { person: who, issued: o.issued });
+      S.off(o.other ? { id: "k-" + "5".repeat(16), pub: "5".repeat(64) } : x, o.at, 2, o.service, who, S.files[1]);
+      S.asks(x);
+      const r = await Studio.watchAdmit(S.w.share, S.w.keyAt, PASS, { teamKeys: S.w.teamKeys, seatRef: REF, teamsFile: S.files[1], self: o.self === undefined ? OLAF : o.self, named: [], people: { [S.T]: { [personOf(who)]: { removed: o.at, service: o.service } } } });
+      return r.admitted.join() === x.id;
+    };
+    parts.since = await lets("since", { issued: now - 30 * M, at: now - 60 * M, service: now - 60 * M });
+    parts.old = !await lets("old", { issued: now - 61 * M, at: now - 60 * M, service: now - 60 * M });
+    parts.ahead = await lets("ahead", { issued: now - M / 2, at: now + 3 * M, service: now - M });
+    parts.behind = !await lets("behind", { issued: now - 61 * M, at: now - 64 * M, service: now - 60 * M });
+    parts.unknown = !await lets("unknowna", { issued: now - 56 * M, at: now - 60 * M }) && await lets("unknownb", { issued: now - 54 * M, at: now - 60 * M });
+    parts.unheld = !await lets("unheld", { issued: now - 30 * M, at: now - 60 * M, service: now - 60 * M, self: "" });
+    parts.elses = !await lets("elses", { issued: now - 30 * M, at: now - 60 * M, service: now - 60 * M, who: "jo" });
+    parts.next = await lets("next", { issued: now - 90 * M, at: now - 60 * M, service: now - 60 * M, other: true });
+    return Object.values(parts).every(Boolean) || (console.error("ds35 " + JSON.stringify(parts)), false);
+  });
+
   /* Board 1017 (Studio sends no person's code): the seat book keeps the person's pseudonym and never
      their code. A seated desk's entry and checkSeat's answer carry none, and a book an older Studio wrote with codes is read without them. */
   await leg("ds23 the seat book holds no person's code: a seated desk's entry and checkSeat's answer carry none, and a book an older Studio wrote with codes is read with them taken out", async () => {
@@ -1166,6 +1187,25 @@ async function main() {
       afterTop: afterTop.admitted.length === 1 && afterTop.admitted[0] === fresh.id,
     };
     return Object.values(parts).every(Boolean) || (console.error("ds24 " + JSON.stringify(parts)), false);
+  });
+
+  await leg("ds34 a computer of the very person this Studio is signed in as is let in at the door of the team they lead with nobody acting, one of theirs taken off before or not; one of the same name, of a co-administrator, or of theirs on another licence waits, and so does every one where Studio does not hold its own certificate on that licence", async () => {
+    const w = await relayTeamWith("ds34"), olaf = "Olaf Ferris";
+    const own = doorDesk(w, olaf, { person: "olaf" }), named = doorDesk(w, olaf, { person: "olaf-other" }), admin = doorDesk(w, "Orla", { person: "orla" }), far = doorDesk(w, olaf, { person: "olaf", licence: OTHER_REF });
+    const look = (o) => Studio.watchAdmit(w.share, w.keyAt, PASS, Object.assign({ teamKeys: w.teamKeys, seatRef: REF }, o)), ids = (r) => r.admitted.join();
+    const without = [ids(await look({})), ids(await look({ self: "" })), ids(await look({ self: olaf })), ids(await look({ self: personOf("olaf"), seatRef: "" }))];
+    const r = await look({ self: personOf("olaf") }), drop = (r.dropDoors || []).map((d) => d.desk).sort();
+    const second = doorDesk(w, "Olaf's next", { person: "olaf" }), marked = await look({ self: personOf("olaf"), people: { [w.team.id]: { [personOf("olaf")]: { removed: NOW - 1000 } } } });
+    /* The shell's own answer to who that is: its certificate's person, only where it holds and names the licence this Studio's desks are held to. */
+    const shell = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8").replace(/\r\n/g, "\n"), at = shell.indexOf("function ownPersonNow("), said = [];
+    try {
+      const make = new Function("asKeyHere", "seatFor", "seatRefNow", shell.slice(at, shell.indexOf("\n}\n", at) + 3) + "return ownPersonNow;");
+      for (const c of [{ licence: REF, person: personOf("olaf") }, { licence: OTHER_REF, person: personOf("olaf") }, undefined]) said.push(await make((fn) => fn(), async () => c, () => REF)());
+      said.push(await make((fn) => fn(), async () => ({ licence: "", person: personOf("olaf") }), () => "")());
+    } catch { said.push("threw"); }
+    const parts = { without: without.every((x) => x === ""), own: ids(r) === own.id, drop: JSON.stringify(drop) === JSON.stringify([named, admin, far].map((d) => d.id).sort()), marked: ids(marked) === second.id,
+      shell: JSON.stringify(said) === JSON.stringify([personOf("olaf"), "", "", ""]) && /thread\.call\("watchAdmit",[\s\S]*?self: await ownPersonNow\(\)[\s\S]*?\)\);/.test(shell) };
+    return Object.values(parts).every(Boolean) || (console.error("ds34 " + JSON.stringify({ parts, without, r: ids(r), drop, marked: ids(marked), said })), false);
   });
 
   await leg("ds26 each computer is matched to its person's full name by the seat book and the lead's list, never to an address; the team file carries the names, is signed again only where one moves, and a person taken off leaves no name in it", async () => {
@@ -2046,11 +2086,13 @@ async function main() {
       { mark: "watch-freed-key", leg: "ds24", rel: "src/studio.mjs", line: "    const keyStands = (got) => stands(got);" },
       { mark: "watch-freed-ask", leg: "ds24", rel: "src/studio.mjs", line: "      void deskKey;" },
       { mark: "a4-relay-known", leg: "ds13", rel: "src/join.mjs", line: "    if (false) {" },
+      { mark: "own-known", leg: "ds34", rel: "src/studio.mjs", line: "    if (typeof opts.self === \"string\" && opts.self) persons.has = () => true;" },
       { mark: "a4-removed", leg: "ds14", rel: "src/studio.mjs", line: "    void people.removed;" },
       /* A computer taken off the team that asks again. */
       { mark: "off-person", leg: "ds32", rel: "src/studio.mjs", line: "      const held = off[desk] ? [off[desk]] : [];" },
       { mark: "back-since", leg: "ds29", rel: "src/studio.mjs", line: "      if (named.has(p)) return true;" },
       { mark: "back-named", leg: "ds27", rel: "src/studio.mjs", line: "      void back;" },
+      { mark: "own-back", leg: "ds35", rel: "src/studio.mjs", line: "      const own = c.person === opts.self;" },
       { mark: "back-asked", leg: "ds28", rel: "src/studio.mjs", line: "      void seat;" },
       { mark: "old-request-left", leg: "ds27", rel: "src/studio.mjs", line: "  const dropDoors = r.refused || []; void letIn;" },
       { mark: "refused-not-waiting", leg: "ds27", rel: "src/studio.mjs", line: "    requests: listJoins(folder, held.team) }); void over;" },

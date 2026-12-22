@@ -184,14 +184,15 @@ async function main(argv) {
       screen: window.STUDIO_READY.screen,
       cover: !document.querySelector("#scrim").hidden,
       tabs: Array.from(document.querySelectorAll("#tabs .tab")).map(e => e.textContent),
-      rows: document.querySelectorAll("#main tr[data-id]").length,
+      rows: document.querySelectorAll("#main tr.pick[data-id]").length,
+      cats: document.querySelectorAll("#main tr.cat[data-id]").length,
       rail: Array.from(document.querySelectorAll("#rail a")).map(e => e.textContent),
     }`);
     check(!landed.cover && landed.screen === "cards" && landed.rows === 3,
       "3a landing opens the upgraded catalog on its cards (" + landed.rows + " row(s), screen "
       + landed.screen + ")");
-    check(landed.rail.slice(0, 3).join("|") === "Replies3|Scenarios2|Categories2",
-      "3b with the rail counting what the file held: " + JSON.stringify(landed.rail.slice(0, 3)));
+    check(landed.rail.slice(0, 2).join("|") === "Replies3|Scenarios2" && landed.cats === 2, /* categories are rows of Replies */
+      "3b with the rail and the list counting what the file held: " + JSON.stringify(landed.rail.slice(0, 2)) + " and " + landed.cats + " category row(s)");
     check(landed.tabs.join("|").indexOf("ondrave-plasule") >= 0,
       "3c and a tab under its folder's name, which is the catalog's id: " + JSON.stringify(landed.tabs));
 

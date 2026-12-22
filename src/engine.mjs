@@ -45,6 +45,11 @@ async function format() {
   return import("file:///" + p.split(path.sep).join("/"));
 }
 
+/** The same module, for a caller that cannot wait. */
+function formatNow() {
+  return require(at("tools", "catalog-v2", "format.mjs"));
+}
+
 /** The one-off converter's oracle: format 1 forward, format 2 back, and the differences
  *  classified. `roundTrip` is what `node tools/catalog-v2/convert.mjs` calls, and calling it
  *  here is what lets a screen's upgrade be held to the command line's bytes. */
@@ -1039,7 +1044,7 @@ function flagRules() {
   return FLAG;
 }
 
-export { format, lint, converter, readCatalogV1, cardTokens, builtInLangs, langSupport, bodyRules, flagRules,
+export { format, formatNow, lint, converter, readCatalogV1, cardTokens, builtInLangs, langSupport, bodyRules, flagRules,
   langSupportFrom, langEndonyms,
          editionRules, sigRules, sigRulesFrom, ringRules, ringRulesFrom, wordRules, fileStem,
          deskRules, deskRulesFrom, countRules, shellSlicesFrom, SHELL_SLICES, installerHooksFrom, INSTALLER_HOOKS, teamRules, teamNameRules, hpkeRules, hpkeRulesFrom, sealRules, sealRulesFrom, joinRules, joinRulesFrom, inviteRules, inviteRulesFrom, statsRules, statsRulesFrom, answerLeadRules, answerLeadRulesFrom, branchLeadRules, branchLeadRulesFrom, namedFields, engineVersion,

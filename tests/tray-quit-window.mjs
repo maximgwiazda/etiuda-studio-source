@@ -5,20 +5,19 @@
  * gate-kind: window
  *
  * tests/tray-studio.mjs ts1k and ts1l hold the shell's half of this from its text, and tests/editors-save.mjs es11, es16 and es17 the
- * page's half in a browser. This leg is the two together through shell/main.js as it runs: the tray's Quit resets `quitting` when the
- * page holds the close (will-prevent-unload), so Confirm must quit whatever that reset; and a close that would hide to the tray asks
- * the page first while an editor holds changes.
+ * page's half in a browser. This leg is the two together through shell/main.js as it runs: A HIDE TO THE TRAY IS NOT A CLOSE, so the X
+ * asks nothing and the editors stay as they were; a quit asks, showing the hidden window so the question is seen, and Confirm must quit
+ * whatever the held quit reset.
  *
  * THE TRAY'S QUIT IS PRESSED THROUGH STUDIO_TEST_TRAY_QUIT, the shell's one test hook for it (read by testOnly, so never in a packaged
  * Studio): each new write to the file it names is one press of the tray menu's Quit (trayQuit). The X is the page's own #winClose.
  *
  *   tqw0 stay-in-tray is on: the shell answers the close policy with quitOnClose false (a desk that shows no tray cannot hold it)
- *   tqw1 X with a reply's window holding typing: the page asks (Studio's close question) and the window is not hidden
- *   tqw2 Cancel on that question: the window stays, the typing still in the reply's window, nothing written
- *   tqw3 the tray's Quit with the typing held: the close question shows and Studio is still running
- *   tqw4 Cancel on it: Studio stays, the typing still in the window, nothing written
- *   tqw5 the next X asks again
- *   tqw6 the tray's Quit again, then Confirm: the Studio process exits, and the typing given up was never written
+ *   tqw1 X with a reply's window holding typing: the window hides, nothing is asked, the typing is still in the reply's window, unwritten
+ *   tqw2 the tray's Quit with the window hidden: the window is shown with the close question and Studio is still running
+ *   tqw3 Cancel on it: Studio stays, the typing still in the window, nothing written
+ *   tqw4 the next X hides again, asking nothing, the typing still held
+ *   tqw5 the tray's Quit again, then Confirm: the Studio process exits, and the typing given up was never written
  *
  * Every word typed is invented. Exit 0 when every check holds, 1 when any fails, 2 when the leg could not run.
  */
@@ -88,6 +87,8 @@ async function main(argv) {
     const press = async (sel) => { await pressWhen(page, sel, { who: WHO }); await sleep(400); };
     const asking = () => page.evaluate(() => { const b = document.querySelector("#scStay"); return !!b && b.getClientRects().length > 0; });
     const askUp = async () => { try { await settleOn(page, '(() => { const b = document.querySelector("#scStay"); return !!b && b.getClientRects().length > 0; })()', { bound: 8000 }); } catch (e) { /* read below */ } return asking(); };
+    const hidden = () => settleOn(page, 'document.visibilityState === "hidden"', { bound: 8000 });
+    const shown = () => settleOn(page, 'document.visibilityState === "visible"', { bound: 8000 });
     const state = () => page.evaluate((sel) => {
       const f = document.querySelector(sel), w = document.querySelector("#edw-card");
       return { field: f ? f.value : null, shown: !!w && w.getClientRects().length > 0, seen: document.visibilityState };
@@ -108,37 +109,42 @@ async function main(argv) {
     await page.evaluate((sel, v) => { const e = document.querySelector(sel); e.value = v; e.dispatchEvent(new Event("input", { bubbles: true })); }, TITLE, TYPED);
     await sleep(800);
 
-    /* tqw1, tqw2: the X */
+    /* tqw1: the X hides, and a hide asks nothing. The question is given its time to come up before it is said not to have. */
     await press("#winClose");
-    const x1 = { asking: await askUp(), ...(await state()) };
-    check(x1.asking && x1.seen === "visible" && running(),
-      "tqw1 X with a reply's window holding typing: the page asks, and the window is not hidden: " + JSON.stringify(x1));
-    await press("#scStay");
-    const x2 = { asking: await asking(), ...(await state()), written: diskTitle() };
-    check(!x2.asking && x2.seen === "visible" && x2.shown && x2.field === TYPED && x2.written === 0,
-      "tqw2 Cancel: the window stays, the typing still in the reply's window, nothing written: " + JSON.stringify(x2));
+    await hidden();
+    await sleep(1500);
+    const x1 = { asking: await asking(), running: running(), ...(await state()), written: diskTitle() };
+    check(!x1.asking && x1.running && x1.seen === "hidden" && x1.field === TYPED && x1.written === 0,
+      "tqw1 X with a reply's window holding typing: the window hides, nothing asked, the typing still held: " + JSON.stringify(x1));
 
-    /* tqw3 to tqw5: the tray's Quit, Cancel, and the next X */
+    /* tqw2, tqw3: the tray's Quit over the hidden window, and Cancel */
     trayQuit();
-    const q1 = { asking: await askUp(), running: running() };
-    check(q1.asking && q1.running, "tqw3 the tray's Quit with the typing held: the close question shows and Studio still runs: " + JSON.stringify(q1));
+    const q1 = { asking: await askUp() };
+    await shown();
+    Object.assign(q1, { running: running(), ...(await state()) });
+    check(q1.asking && q1.running && q1.seen === "visible" && q1.shown && q1.field === TYPED,
+      "tqw2 the tray's Quit with the window hidden: the window is shown with the close question and Studio still runs: " + JSON.stringify(q1));
     await press("#scStay");
     await sleep(800);
     const q2 = { running: running(), asking: await asking(), ...(await state()), written: diskTitle() };
-    check(q2.running && !q2.asking && q2.shown && q2.field === TYPED && q2.written === 0,
-      "tqw4 Cancel: Studio stays, the typing still in the window, nothing written: " + JSON.stringify(q2));
-    await press("#winClose");
-    const x3 = { asking: await askUp(), ...(await state()) };
-    check(x3.asking && x3.seen === "visible", "tqw5 the next X asks again before it hides: " + JSON.stringify(x3));
-    await press("#scStay");
+    check(q2.running && !q2.asking && q2.seen === "visible" && q2.shown && q2.field === TYPED && q2.written === 0,
+      "tqw3 Cancel: Studio stays, the typing still in the window, nothing written: " + JSON.stringify(q2));
 
-    /* tqw6: the tray's Quit, then Confirm */
+    /* tqw4: the next X */
+    await press("#winClose");
+    await hidden();
+    await sleep(1500);
+    const x2 = { asking: await asking(), running: running(), ...(await state()), written: diskTitle() };
+    check(!x2.asking && x2.running && x2.seen === "hidden" && x2.field === TYPED && x2.written === 0,
+      "tqw4 the next X hides again, asking nothing, the typing still held: " + JSON.stringify(x2));
+
+    /* tqw5: the tray's Quit, then Confirm */
     trayQuit();
     const q3 = await askUp();
     await page.evaluate(() => { const b = document.querySelector('[data-act="studio-close-go"]'); if (b) b.click(); }).catch(() => {});
     const gone = await Promise.race([exited, sleep(15000).then(() => false)]);
     check(q3 && gone && diskTitle() === 0,
-      "tqw6 the tray's Quit again, then Confirm: the Studio process exits, and the typing given up was never written: "
+      "tqw5 the tray's Quit again, then Confirm: the Studio process exits, and the typing given up was never written: "
       + JSON.stringify({ asked: q3, exited: gone, written: diskTitle() }));
   } finally {
     await studio.shut();
@@ -146,7 +152,7 @@ async function main(argv) {
 
   if (!keep) dropScratch(SCRATCH, "tray-quit-window");
   process.stdout.write("tray-quit-window  " + asserted + " assertion(s), " + failed + " failure(s)\n");
-  process.exit(failed || asserted !== 7 ? 1 : 0);
+  process.exit(failed || asserted !== 6 ? 1 : 0);
 }
 
 main(process.argv.slice(2)).catch(e => {

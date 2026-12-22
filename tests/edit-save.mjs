@@ -178,11 +178,10 @@ async function main(argv) {
     }
     check(landed, "1b the edit reached the file on disk within the debounce");
 
-    /* moved: was the chosen row's last cell; the edit glyph opens the window without choosing the row, and the row's last cell is
-       its edit glyph now, so the row is the window's card's and the cell its edited one */
+    /* the edit glyph opens the window without choosing the row, so the row is the window's card's and the cell its edited one */
     const editedId = await page.evaluate(() => (document.querySelector("#edw-card") || { getAttribute: () => "" }).getAttribute("data-card") || "");
     const shown = await page.evaluate((id) =>
-      (document.querySelector('#main tr[data-id="' + id + '"] td.mono') || {}).textContent || "", editedId);
+      (document.querySelector('#main tr.pick[data-id="' + id + '"] td.c-ed') || {}).textContent || "", editedId);
     check(/^\d{1,2}\s[^\s\d]{3}(\s\d{4})?$/.test(shown.trim()),
       '1c the row says when it was edited, in the canvas\'s own words: "' + shown.trim() + '"');
 
