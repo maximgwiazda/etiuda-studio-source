@@ -53,6 +53,12 @@ async function plant(root) {
   return dir;
 }
 
+/** The draft of a catalog Studio made: an import's is named after its folder, and project.json says which it is. */
+function draftOf(dir) {
+  const read = (name) => JSON.parse(fs.readFileSync(path.join(dir, name), "utf8"));
+  return read(read(PROJECT_FILE).draft);
+}
+
 const READY = '!!document.querySelector(\'#main [data-act="im-send"]:not([disabled])\')';
 
 /** The paste as the clipboard gives it, both types, and the text set in the box as the browser would set it. */
@@ -118,7 +124,7 @@ async function main(argv) {
     await press('#main [data-act="im-send"]', 800);
     await settleOn(page, '(window.STUDIO_READY || {}).screen === "cards"', { bound: 30000 });
     const made = fs.readdirSync(projects).filter((n) => before.indexOf(n) < 0);
-    const draft = made.length === 1 ? JSON.parse(fs.readFileSync(path.join(projects, made[0], DRAFT_FILE), "utf8")) : { cards: [] };
+    const draft = made.length === 1 ? draftOf(path.join(projects, made[0])) : { cards: [] };
     check(made.length === 1 && draft.cards.length === 1,
       "2 as a new catalog it makes one catalog holding that reply: " + JSON.stringify([made, draft.cards.length]));
   } finally { await studio.shut(); }

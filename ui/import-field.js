@@ -37,7 +37,7 @@
     if (kids.length !== lines.length) return;
     const p = im.open === "" ? null : Cut.pieceAt(w, im.doc.at), on = new Set(w.starts), last = p ? lastLine(w, p) : -1;
     for (let i = 0, n = m.firstElementChild; n; i++, n = n.nextElementSibling) {
-      const k = "tf-l" + (on.has(i) ? " on" : "") + (i === w.first ? " first" : "") + (p && i >= p.at - 1 && i <= last ? " hand" : "");
+      const k = "tf-l" + (on.has(i) ? " starts" : "") + (i === w.first ? " first" : "") + (p && i >= p.at - 1 && i <= last ? " hand" : "");
       if (n.className !== k) n.className = k;
     }
   }

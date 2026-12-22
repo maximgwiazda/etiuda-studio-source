@@ -787,8 +787,9 @@ async function main(argv) {
      the table, read out of the files that write them, so that an exemption here is never a string nothing
      looked at. */
   /* `key` is the Import page's mix(), which puts markup into a sentence: 5b reads the sentences at its calls. */
+  /* `c.label` names a column made of a document's headings or lines: src/source.mjs writes the names, and 5b reads them there. */
   const INDIRECT = ["FIELD_WORD[field]",
-    "key", "e.frame", "v.one", "v.many", "p.person.statement", "l",
+    "key", "c.label", "e.frame", "v.one", "v.many", "p.person.statement", "l",
     "m.title", "m.body",
     /* "M.SAID[level]", the backup cover's passphrase strength, left the list with the cover (B1b). */
     /* the offline line is said at three places of ui/team-page.js (the two doors of an epoch move and the person's removal); 5b holds its words */
@@ -985,12 +986,16 @@ async function main(argv) {
   const MIXED = literalsOf(fs.readFileSync(path.join(ROOT, "ui", "import-page.js"), "utf8")
     .replace("function mix(", "function mixed(").replace(/([^A-Za-z0-9_$.])mix[(]/g, "$1T(")).strings;
   if (MIXED.length < 30) throw new Error("tests/polish.mjs 5b: ui/import-page.js yields " + MIXED.length + " sentences, too few to be the page's");
+  /* The names src/source.mjs gives such columns, which 4a's `c.label` carries. */
+  const COLUMN_WORDS = Array.from((constText(fs.readFileSync(path.join(ROOT, "src", "source.mjs"), "utf8"), "called") || "")
+    .matchAll(/"(?:[^"\\]|\\.)*"/g)).map(m => JSON.parse(m[0]));
+  if (COLUMN_WORDS.length !== 5) throw new Error("tests/polish.mjs 5b: src/source.mjs yields " + COLUMN_WORDS.length + " column names, not its five");
   const LISTS = ["full", "empty", "Title", "Text", "Categories", "Scenarios", "Who"]
-    .concat([ACCOUNT_STATEMENT]).concat(LIMITS).concat(SAID_WORDS).concat(KEY_WORDS).concat(MIXED);
+    .concat([ACCOUNT_STATEMENT]).concat(LIMITS).concat(SAID_WORDS).concat(KEY_WORDS).concat(MIXED).concat(COLUMN_WORDS);
   const missedList = LISTS.filter(s => !declared.has(s));
   check(missedList.length === 0 && SAID_WORDS.length === 9, "5b every word the indirect keys can take - the two states"
     + " of a text cell, the mapping select's field words, the Import page's"
-    + " sentences with markup in them, the audit pack's account statement and three limits, the passphrase meter's three"
+    + " sentences with markup in them and its names for a document's columns, the audit pack's account statement and three limits, the passphrase meter's three"
     + " lines, the shortcut registry's labels and hints, the four refusals of a key handover, the line that asks for the old key and the offline line - is declared"
     + " as well, " + LISTS.length + " checked"
     + (missedList.length ? ", missing " + missedList.map(x => JSON.stringify(x.slice(0, 40)))

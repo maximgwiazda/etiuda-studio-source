@@ -36,6 +36,8 @@ function check(cond, line) {
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const sha = p => crypto.createHash("sha256").update(fs.readFileSync(p)).digest("hex");
 const readJson = p => JSON.parse(fs.readFileSync(p, "utf8"));
+/* The draft of a catalog Studio made: an import's is named after its folder, and project.json says which it is. */
+const draftOf = dir => readJson(path.join(dir, readJson(path.join(dir, PROJECT_FILE)).draft));
 
 /* The pile: placeholders the engine has a field for and two it has not, near duplicates, and a category nobody stands on. */
 function pile(name, seed) {
@@ -118,7 +120,7 @@ async function main(argv) {
     await w.press('[data-act="im-send"]', 1000);
     await settleOn(w.page, '(window.STUDIO_READY || {}).screen === "cards"', { bound: 30000 });
     const made = fs.readdirSync(projects).filter((n) => before.indexOf(n) < 0);
-    const draft = made.length === 1 ? readJson(path.join(projects, made[0], DRAFT_FILE)) : { cards: [] };
+    const draft = made.length === 1 ? draftOf(path.join(projects, made[0])) : { cards: [] };
     check(made.length === 1 && draft.cards.length === oracle.replies.length,
       "1c sending as a new catalog makes one catalog holding every reply the page counted: " + JSON.stringify([made, draft.cards.length]));
   } finally { await w.shut(); }

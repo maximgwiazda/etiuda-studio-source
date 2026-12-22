@@ -2090,10 +2090,10 @@ button.ve-rl:hover{background:color-mix(in srgb,var(--edp-in) 4%,transparent)}
 .tf-m>div{position:relative;padding:0 11px 0 calc(var(--tf-m) + 9px);white-space:pre-wrap;overflow-wrap:break-word;color:transparent}
 #main #imText{position:absolute;left:var(--tf-m);top:0;width:calc(100% - var(--tf-m));height:100%;min-height:0;margin:0;padding:9px 11px 9px 9px;border:0;border-radius:0;outline:0;resize:none;overflow:hidden;background:transparent;box-shadow:none;color:var(--ink);font:inherit;letter-spacing:inherit;white-space:pre-wrap;overflow-wrap:break-word}
 #imText::placeholder{color:var(--dim);opacity:1}
-.tf-l.on{background:color-mix(in srgb,var(--mark) 8%,transparent);box-shadow:0 -1px 0 0 color-mix(in srgb,var(--mark) 42%,transparent)}
-.tf-l.first.on{box-shadow:none}
+.tf-l.starts{background:color-mix(in srgb,var(--mark) 8%,transparent);box-shadow:0 -1px 0 0 color-mix(in srgb,var(--mark) 42%,transparent)}
+.tf-l.first.starts{box-shadow:none}
 .tf-l::before{content:"";position:absolute;left:calc(var(--tf-m)/2 - 6px);top:calc(.8em - 5.5px);width:12px;height:11px;clip-path:polygon(0 0,55% 0,100% 50%,55% 100%,0 100%);background:var(--mark);opacity:0;transition:opacity .12s}
-.tf-l.on::before{opacity:1}
+.tf-l.starts::before{opacity:1}
 .tf-l.would::before{opacity:.38}
 .tf-l.gone::before{opacity:.32}
 .tf-l.hand::after{content:"";position:absolute;left:calc(var(--tf-m) - 3px);top:0;bottom:0;width:3px;background:var(--mark)}
