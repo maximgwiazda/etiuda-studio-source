@@ -21,8 +21,8 @@
  * THE FOUR STATES A CARD CAN BE IN, and the third is the one that needs the walk.
  *   accepted      it changed in this edition and an acceptance in this edition's record stands
  *                 behind it, with the account that decided, when, and which proposal file.
- *   written here  it changed in this edition and no decision stands behind it: the owner typed
- *                 it, or an import landed it. This is not a fault and it is not an approval, and
+ *   written or    it changed in this edition and no decision stands behind it: somebody typed
+ *   imported      it, or an import landed it. This is not a fault and it is not an approval, and
  *                 a pack that quietly counted it as one would be the false evidence an audit
  *                 pack exists to prevent.
  *   unchanged     it did not change in this edition; it has stood since an earlier edition whose
@@ -108,7 +108,7 @@ function titleOf(catalog, card) {
  * first edition of the catalog and false when everything before it was pruned. The record itself
  * says which: `previous` is null in the first, and names an edition that is not in the archive in
  * the second. In the second case a card with no acceptance at that edition is unaccounted for
- * rather than written here, because the archive genuinely cannot tell the two apart.
+ * rather than written or imported, because the archive genuinely cannot tell the two apart.
  */
 async function walkArchive(home, upTo) {
   const F = await Engine.format();
@@ -398,10 +398,10 @@ function packFolder(pack) {
    them, and "unchanged" alone would let a column of them read as approved. */
 function howWord(c) {
   return c.how === HOW.accepted ? "accepted"
-       : c.how === HOW.written ? "written here"
+       : c.how === HOW.written ? "written or imported"
        : c.how === HOW.unchanged
          ? "unchanged since " + (c.sinceRev == null ? c.since : "rev " + c.sinceRev + " (" + c.since + ")")
-           + (c.origin === HOW.accepted ? ", accepted there" : ", written there")
+           + (c.origin === HOW.accepted ? ", accepted there" : ", written or imported there")
        : "unaccounted for";
 }
 
@@ -446,16 +446,17 @@ function readme(pack, names, files) {
   rule("");
   rule("WHAT THIS PACK SHOWS");
   rule(wrap("Every reply in this revision of the catalog, and how it came to be there: accepted"
-    + " from a proposal that somebody reviewed, written in the authoring program with no"
+    + " from a proposal that somebody reviewed, written or imported in Etiuda Studio with no"
     + " proposal behind it, unchanged since an earlier revision, or unaccounted for, which means"
     + " this archive does not say.", 92));
   rule("");
   rule("  " + pack.counts.cards + " replies in this revision");
   rule("  " + pack.counts.accepted + " accepted from a proposal");
-  rule("  " + pack.counts.written + " written here by the owner");
+  rule("  " + pack.counts.written + " written or imported, with no proposal behind "
+    + (pack.counts.written === 1 ? "it" : "them"));
   rule("  " + pack.counts.unchanged + " unchanged since an earlier revision");
   rule("      of those, " + pack.counts.unchangedAccepted + " accepted in the revision they"
-    + " arrived in and " + pack.counts.unchangedWritten + " written there");
+    + " arrived in and " + pack.counts.unchangedWritten + " written or imported there");
   rule("  " + pack.counts.unaccounted + " unaccounted for");
   rule("");
   rule("WHAT THIS PACK DOES NOT SHOW");

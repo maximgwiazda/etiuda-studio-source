@@ -15,7 +15,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SELF = fileURLToPath(import.meta.url);
 const SCRATCH = path.join(ROOT, "scratch", "bulk-page");
-const EXPECTED = 73;
+const EXPECTED = 75;
 const NB = String.fromCharCode(160);
 
 let asserted = 0, skipped = 0, failed = 0;
@@ -594,6 +594,36 @@ async function main(argv) {
   check(askedMany.cover === "editors-many" && askedMany.open === 0 && /^Open 11 editors\? Each selected reply opens in an editor of its own\. Three show at a time, and the rest are minimised\. Cancel Open$/.test(q)
         && cancelled.cover === null && cancelled.open === 0 && gone.cover === null && gone.open === 11,
     "bp10b on eleven it asks first and opens none, Cancel opens none, and Open opens all eleven: " + JSON.stringify({ askedMany, q, cancelled, gone }));
+
+  /* The same for scenarios: ten open at once, eleven ask, and the ticks stand through Cancel. */
+  const scen = [];
+  for (let i = 0; i < 11; i++) {
+    const n = "ABCDEFGHIJK"[i];
+    scen.push((await S.addTag(dir, "request", { en: "Scenario " + n, pl: "Sytuacja " + n })).tag.id);
+  }
+  const scenPage = async (n) => {
+    const P11 = await manyPage(0), E = P11.E;
+    E.S.section = "intents";
+    E.paint();
+    scen.slice(0, n).forEach(id => E.ACTS.tick(el({ "data-id": id, "data-of": "request" })));
+    return Object.assign(P11, { ticked: () => Array.from(E.__get("chosenOf")("request").ids) });
+  };
+  const tenS = await scenPage(10);
+  tenS.E.ACTS["tag-bulk-edit"]();
+  check(tenS.opened() === 10 && tenS.E.S.cover !== "editors-many", "bp10c Edit on ten ticked scenarios opens ten editors with no question: " + tenS.opened());
+  const s1 = await scenPage(11);
+  s1.E.ACTS["tag-bulk-edit"]();
+  const askedScen = { cover: s1.E.S.cover, open: s1.opened() };
+  const sq = text(s1.H.node("#dlg").innerHTML);
+  s1.E.ACTS["cover-close"]();
+  const scenShut = { cover: s1.E.S.cover, open: s1.opened(), ticked: s1.ticked().join() === scen.join() };
+  const s2 = await scenPage(11);
+  s2.E.ACTS["tag-bulk-edit"]();
+  s2.E.ACTS["editors-many-go"]();
+  const scenGone = { cover: s2.E.S.cover, open: s2.opened() };
+  check(askedScen.cover === "editors-many" && askedScen.open === 0 && /^Open 11 editors\? Each selected scenario opens in an editor of its own\. Three show at a time, and the rest are minimised\. Cancel Open$/.test(sq)
+        && scenShut.cover === null && scenShut.open === 0 && scenShut.ticked && scenGone.cover === null && scenGone.open === 11,
+    "bp10d on eleven scenarios it asks first and opens none, Cancel opens none and keeps the ticks, and Open opens all eleven: " + JSON.stringify({ askedScen, sq, scenShut, scenGone }));
 
   /* The deciding lines of Add every row as a new card, each made void in a scratch copy of the tree: its leg turns red. */
   copyPlants({

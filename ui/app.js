@@ -7387,8 +7387,10 @@
   }
   function editorsManyCoverHtml() {
     onScreen("cards");
+    const scenarios = !!(S.editMany && S.editMany.scenarios);
     return "<h2>" + esc(T("Open {N} editors?", { N: S.editMany ? S.editMany.ids.length : 0 })) + "</h2>"
-      + '<div class="body"><p class="lede">' + esc(T("Each selected reply opens in an editor of its own. Three show at a time, and the rest are minimised.")) + "</p></div>"
+      + '<div class="body"><p class="lede">' + esc(scenarios ? T("Each selected scenario opens in an editor of its own. Three show at a time, and the rest are minimised.")
+        : T("Each selected reply opens in an editor of its own. Three show at a time, and the rest are minimised.")) + "</p></div>"
       + '<div class="foot"><span class="spacer"></span>'
       + '<button class="btn solid" data-act="cover-close">' + esc(T("Cancel")) + "</button>"
       + '<button class="btn" data-act="editors-many-go">' + esc(T("Open")) + "</button></div>";
@@ -7866,9 +7868,12 @@
 
   /** The kind the page on screen lists, or "". */
   const tagKindHere = () => (S.screen !== "project" || !S.open ? "" : S.section === "intents" ? "request" : "");
-  /** Each entry named opened in its own editor, as a double click on its row opens one. */
+  const tagEdit = (id) => { const w = tagWinOpen(id); if (w) edOpenTag(w); };
+  /** Each scenario named opened in its own editor, as a double click on its row opens one; more than ten ask first. */
   function tagEditMany(ids) {
-    ids.forEach((id) => { const w = tagWinOpen(id); if (w) edOpenTag(w); });
+    const open = ids.filter((id) => tags().some((t) => t.id === id));
+    if (open.length > EDITORS_ASK) { S.editMany = { ids: open, scenarios: true }; S.cover = "editors-many"; paintCover(); return; }
+    open.forEach(tagEdit);
   }
   /* THE ENTRIES NAMED GO AS ONE CHANGE, one or several, with no question and one Undo (src/studio.mjs deleteTags). Those replies still
      use stay, selected, and are named; one alone in use says so as it always did, with the replies that hold it. */
@@ -9618,7 +9623,7 @@
      this file cannot see, and three of these four would have gone into the table unchecked. */
   function auditHow(c) {
     if (c.how === "accepted") return '<span class="chip">' + esc(T("accepted")) + "</span>";
-    if (c.how === "written") return '<span class="chip note">' + esc(T("written here"))
+    if (c.how === "written") return '<span class="chip note">' + esc(T("written or imported"))
       + "</span>";
     if (c.how === "unchanged") return '<span class="miss">'
       + esc(hasRev(c.sinceRev) ? T("unchanged since rev {R}", { R: revText(c.sinceRev, c.since) }) /* plant:txrd-rd10-3 */
@@ -15912,7 +15917,10 @@
      over a scrim that dims nothing and takes no press. A kind named here is such a question; every other cover stays a cover. */
   const cssq = (v) => JSON.stringify(String(v == null ? "" : v));
   const COVER_FROM = {
-    "editors-many": () => (document.querySelector('[data-act="bulk-edit"]') ? '[data-act="bulk-edit"]' : ""),
+    "editors-many": () => {
+      const from = S.editMany && S.editMany.scenarios ? '[data-act="tag-bulk-edit"]' : '[data-act="bulk-edit"]';
+      return document.querySelector(from) ? from : "";
+    },
     "vr-discard": () => (S.vr && S.vr.askNew ? '[data-act="vr-new"]' : '[data-act="vr-open"][data-v=' + cssq(S.vr && S.vr.askOpen) + "]"),
     "restore-edition": () => '[data-act="arch-restore"][data-e=' + cssq(S.restoreEd) + "]",
     "team-leave": () => '[data-act="team-catalog-leave"][data-team=' + cssq(S.teamLeave && S.teamLeave.teamId)
@@ -21962,10 +21970,11 @@
       S.err = null; S.sent = r.file; paintMain();
     },
     "editors-many-go": () => {
-      const ids = S.editMany ? S.editMany.ids : [];
+      const asked = S.editMany || { ids: [] };
       S.editMany = null; S.cover = null;
       paintCover();
-      ids.filter((id) => cardById(id)).forEach((id) => cardOpen(id));
+      if (asked.scenarios) asked.ids.forEach(tagEdit);
+      else asked.ids.filter((id) => cardById(id)).forEach((id) => cardOpen(id));
     },
     "cover-close": () => {
       if (prBusy) { prSkip(); prShut(); return; }

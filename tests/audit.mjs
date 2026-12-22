@@ -11,7 +11,7 @@
  * changed by the owner typing in the authoring program; in the second project the identical
  * change arrives as an agent's export and is accepted in the review queue. The two catalogs are
  * asserted byte for byte identical, so nothing in the file itself can tell them apart, and the
- * pack is required to say "written here" of the first and "accepted, by <account>, at <time>,
+ * pack is required to say "written or imported" of the first and "accepted, by <account>, at <time>,
  * from <proposal>" of the second. A pack that read the catalog rather than the archive passes
  * neither arm; a pack that called every changed card approved passes the second and fails the
  * first; one that called every changed card unapproved does the reverse.
@@ -362,6 +362,19 @@ async function main(argv) {
         === readJson(keyAt).public,
     "3f and the public half of the signing key is in it, so the signature can be checked by"
     + " somebody who has never seen this machine");
+  /* The pack claims no author: a reply with no proposal behind it may have been written or imported. */
+  const outA = (await writePack(typed.dir, secondA.edition, path.join(SCRATCH, "the-typed-pack"), { keyFile: keyAt })).folder;
+  const flatOf = (dir) => fs.readFileSync(path.join(dir, README_IN_PACK), "utf8").replace(/\s+/g, " ");
+  const textA = flatOf(outA), textB = flatOf(out);
+  check(textA.includes(" 1 written or imported, with no proposal behind it ")
+        && textB.includes(" 0 written or imported, with no proposal behind them ")
+        && textA.includes("written or imported in Etiuda Studio with no proposal behind it,")
+        && textA.includes(" and 13 written or imported there ") && !/by the owner|written here|written there/.test(textA + textB),
+    "3g the README claims no author, the count of one in the singular");
+  const rowsA = table(fs.readFileSync(path.join(outA, RECORD_CSV), "utf8")).rows;
+  const howA = (id) => String((rowsA.find(r => r.reply === id) || {})["how it got here"]);
+  check(howA(MOVED) === "written or imported" && /^unchanged since .+, written or imported there$/.test(howA(STILL)),
+    "3h and so does the approval record: " + JSON.stringify([howA(MOVED), howA(STILL)]));
 
   /* ---- 4. THE STRANGER'S REPETITION, AND THE PACK THAT WAS ALTERED -------------------------- */
 

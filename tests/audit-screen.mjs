@@ -248,7 +248,7 @@ async function main(argv) {
 
   const rowFor = id => (shown.rows || []).find(c => flat(c[0]) === id) || [];
   const typed = rowFor(TYPED), dec = rowFor(DECIDED);
-  check(flat(typed[2]) === "written here" && flat(typed[3]) === "",
+  check(flat(typed[2]) === "written or imported" && flat(typed[3]) === "",
     "2a the card typed in the authoring program reads " + JSON.stringify(flat(typed[2]))
     + " and the column that says who decided is empty rather than filled with a word");
   const decidedAt = MOMENT.exec(cli.find((l) => l.indexOf(DECIDED + " ") === 0) || "");
@@ -294,7 +294,7 @@ async function main(argv) {
   /* ---- 5. THE OTHER EDITION, AND THE ARCHIVE AFTERWARDS ---------------------------------------- */
 
   check((picked || []).length === 10
-        && (picked || []).every(c => flat(c[2]) === "written here"),
+        && (picked || []).every(c => flat(c[2]) === "written or imported"),
     "5a picking the first edition reads the archive again and shows its own account: every one"
     + " of its " + (picked || []).length + " cards arrived with the import and none of them by"
     + " a decision");

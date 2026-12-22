@@ -87,9 +87,9 @@ async function main(argv) {
     ? pack.signature.alg + ", key " + pack.signature.keyId + ", " + pack.signature.state
     : "none: published unsigned"));
   say(pack.counts.cards + " card(s): " + pack.counts.accepted + " accepted, "
-    + pack.counts.written + " written here, " + pack.counts.unchanged + " unchanged ("
+    + pack.counts.written + " written or imported, " + pack.counts.unchanged + " unchanged ("
     + pack.counts.unchangedAccepted + " accepted there, " + pack.counts.unchangedWritten
-    + " written there), " + pack.counts.unaccounted + " unaccounted for");
+    + " written or imported there), " + pack.counts.unaccounted + " unaccounted for");
   pack.editions.filter(e => !e.record).forEach(e =>
     say("note   edition " + e.edition + " has no acceptance record, so nothing that came in"
       + " with it can be accounted for"));
