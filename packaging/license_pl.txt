@@ -59,19 +59,20 @@ także, jak często które urządzenie zapisuje. Podpisana przepustka, która
 wraz z licencją otwiera zespołowi te serwery, niesie część tych danych i nie
 zawiera nazwy, adresu e-mail ani danych płatności. Nasza usługa licencyjna
 przechowuje imię i nazwisko oraz adres e-mail każdej osoby, która się
-loguje, aby móc ją wpuścić, a także zapis, kto prowadzi każdy zespół i kto
-do niego należy, oraz zapis zmian wprowadzanych przez administratorów
-licencji i tego, kto je wprowadził. Przechowuje też, w postaci
-zaszyfrowanej, klucze do plików każdego zespołu, do zsynchronizowanych
-plików każdej osoby i do klucza podpisującego każdego lidera zespołu. Klucze
-zespołu przekazuje tylko osobom z tego zespołu, a klucze danej osoby tylko
-tej osobie, gdy się zalogują; mamy więc to, co to wszystko otwiera.
-Przechowuje też, w postaci zaszyfrowanej, nazwę, którą lider nadał
-zespołowi, i pokazuje ją właścicielowi i administratorom licencji, liderowi,
-który oddaje lub przejmuje ten zespół albo część jego członków, członkom
-tego zespołu, liderowi innego zespołu, z którego ktoś przechodzi do tego na
-zaproszenie, oraz osobom zaproszonym do tego zespołu, proszącym o przyjęcie
-lub wybierającym zespół, do którego chcą dołączyć, a także tym, które
+loguje, aby móc ją wpuścić, a także zapis, kto prowadzi każdy zespół oraz
+kto i od kiedy do niego należy, dostępny dla lidera tego zespołu, oraz zapis
+zmian wprowadzanych przez administratorów licencji i tego, kto je
+wprowadził. Przechowuje też, w postaci zaszyfrowanej, klucze do plików
+każdego zespołu, do zsynchronizowanych plików każdej osoby i do klucza
+podpisującego każdego lidera zespołu. Klucze zespołu przekazuje tylko osobom
+z tego zespołu, a klucze danej osoby tylko tej osobie, gdy się zalogują;
+mamy więc to, co to wszystko otwiera. Przechowuje też, w postaci
+zaszyfrowanej, nazwę, którą lider nadał zespołowi, i pokazuje ją
+właścicielowi i administratorom licencji, liderowi, który oddaje lub
+przejmuje ten zespół albo część jego członków, członkom tego zespołu,
+liderowi innego zespołu, z którego ktoś przechodzi do tego na zaproszenie,
+oraz osobom zaproszonym do tego zespołu, proszącym o przyjęcie lub
+wybierającym zespół, do którego chcą dołączyć, a także tym, które
 administrator licencji do niego dodaje lub przenosi albo z niego usuwa. Nie
 otrzymuje żadnego katalogu. Gdy włączona jest synchronizacja między
 komputerami, własne katalogi danej osoby, jej zmiany w katalogach i jej

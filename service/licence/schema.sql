@@ -119,6 +119,8 @@ CREATE TABLE IF NOT EXISTS admitted_by (
   -- The team the admission placed the person on, a door's team id (migrations/0022_one_act.sql; core.mjs placeStatements); NULL for one
   -- made before it or by code with none named.
   team TEXT,
+  -- When they were last put on that team, by the service's clock (migrations/0068_placed_at.sql); 0 where no time is kept.
+  placed_at INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (licence, person, lead)
 );
 CREATE INDEX IF NOT EXISTS admitted_by_lead ON admitted_by (licence, lead, person);
@@ -704,7 +706,9 @@ CREATE TABLE IF NOT EXISTS move_kept (
   person TEXT,
   lead TEXT,
   team TEXT,
-  data TEXT
+  data TEXT,
+  -- An admission's own (migrations/0068_placed_at.sql).
+  placed_at INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS move_kept_by_id ON move_kept (id);
 CREATE INDEX IF NOT EXISTS move_kept_by_person ON move_kept (person);

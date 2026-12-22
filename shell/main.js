@@ -3311,9 +3311,9 @@ async function deskStillOn(project, named, desk, reply) {
 /* A removal being made: the pass after each sync does not apply removals meanwhile (keysAndRemovals), so it never makes this one
    underneath it. */
 let removingNow = 0;
-async function removeDeskNow(dir, named, who, ordered) {
+async function removeDeskNow(dir, named, who, ordered, offAt) {
   removingNow += 1;
-  try { return await removeDeskOnce(dir, named, who, false, ordered); }
+  try { return await removeDeskOnce(dir, named, who, false, ordered, offAt); }
   finally { removingNow -= 1; }
 }
 /** The name the team's roster gives desk `who` of the team at `dir`, or "". */
@@ -3325,8 +3325,9 @@ async function deskNameOf(dir, who) {
 }
 /** Takes desk `who` off team `named`, or every desk of `who` where it is a list: one key, one team file, all or none. `again` is a
  *  removal kept earlier and applied by keysAndRemovals. `ordered` is the team's own folder, where an administrator's order asks it (ordersPass): no
- *  catalog's place is read, and no intent is kept, since the order itself is read again and may have been withdrawn by then. */
-async function removeDeskOnce(dir, named, who, again, ordered) {
+ *  catalog's place is read, and no intent is kept, since the order itself is read again and may have been withdrawn by then. `offAt` is then when each
+ *  person was ordered off, by the service's clock: put on the team again since, they are not shut out by a removal carried out later. */
+async function removeDeskOnce(dir, named, who, again, ordered, offAt) {
     const home = () => ordered || projectDir(dir), here = (o) => withHere(ordered ? Object.assign({ atFolder: ordered }, o) : o);
     const waits = () => (ordered ? { removed: null, pending: who } : removalWaits(dir, named, who));
     const many = Array.isArray(who), ids = many ? who : [who];
@@ -3336,7 +3337,7 @@ async function removeDeskOnce(dir, named, who, again, ordered) {
     let before = null;
     try { before = await thread.call("teamFacts", home(), here({ key: keyFile })); } catch { before = null; }
     /* The person each desk is: as the press that waits found it, or as the seat book names it now. */
-    const books = readSeatBooks(), kept = new Map(again ? K.removalsOf(at, named).map((w) => [w.desk, w.person]) : []);
+    const books = readSeatBooks(), waited = again ? K.removalsOf(at, named) : [], kept = new Map(waited.map((w) => [w.desk, w.person]));
     const rows = ids.map((id) => {
       const row = before && before.team && Array.isArray(before.team.roster) ? before.team.roster.find((m) => m && m.id === id) : null;
       return { id, name: row && typeof row.name === "string" ? row.name : "", key: row && typeof row.key === "string" ? row.key : "",
@@ -3346,8 +3347,8 @@ async function removeDeskOnce(dir, named, who, again, ordered) {
        epoch moves only where this Studio then holds the relay's current team file: offline, or behind, no key is made, and the
        removal waits, said on the Desks screen, until keysAndRemovals applies it on top of the newest file by itself. */
     if (onRelay && !again && !ordered) {
-      const stood = await rosterAsked(K, at, named);
-      K.addRemovals(at, named, rows.map((d) => ({ desk: d.id, name: d.name, key: d.key, person: d.person, epoch: stood.epoch, asked: stood.asked.get(d.id) || "" })), Date.now()); /* plant:rmo-intent */
+      const stood = await rosterAsked(K, at, named), pressed = Date.now();
+      K.addRemovals(at, named, rows.map((d) => ({ desk: d.id, name: d.name, key: d.key, person: d.person, epoch: stood.epoch, asked: stood.asked.get(d.id) || "" })), pressed, wire.serviceTime(pressed)); /* plant:rmo-intent */
     }
     let catchUpSaid = "";
     if (onRelay) {
@@ -3416,6 +3417,13 @@ async function removeDeskOnce(dir, named, who, again, ordered) {
       };
     }
     if (r && r.written && r.team) K.clearKeyPending(at, r.team.id, Number(r.team.epoch)); /* plant:rs920-clear */
+    /* When each was taken off, by the service's clock, which says when their person was put on the team: when an administrator ordered it, when
+       it was pressed, as kept with one that waited, or else now that it landed. And who stays on the team by another computer, whom this removal does not take off it. */
+    for (const d of rows) {
+      const orderedAt = offAt && offAt.get(d.person), pressed = (waited.find((w) => w.desk === d.id) || {}).service;
+      d.service = Number.isFinite(orderedAt) ? orderedAt : Number.isFinite(pressed) ? pressed : wire.serviceTime(r && r.removedAt); /* plant:off-pressed */
+    }
+    const stay = new Set((read ? facts.team.roster : []).map((m) => m && m.id).filter((id) => going.indexOf(id) < 0).map((id) => personOfDesk(named, id, books)).filter(Boolean));
     /* Remove undoes an admission by code (the handoff's section 6): the removed desk's person is let in by the watch no more, and
        the service's admission by name is withdrawn, not awaited (decision 22). */
     let told = null;
@@ -3433,7 +3441,8 @@ async function removeDeskOnce(dir, named, who, again, ordered) {
        its key, the time, the new key number and the files its folder held, kept beside the team; nothing it sends after
        counts (src/removed.mjs). */
     for (const d of r && r.team ? r.removedDesks || (r.removedDesk ? [Object.assign({ files: r.removedFiles }, r.removedDesk)] : []) : []) {
-      try { (await teamStore()).markRemoved(at, r.team.id, d, r.removedAt, r.team.epoch, d.files); }
+      const row = rows.find((x) => x.id === d.id) || {};
+      try { (await teamStore()).markRemoved(at, r.team.id, d, r.removedAt, r.team.epoch, d.files, { service: row.service, person: stay.has(row.person) ? "" : row.person }); } /* plant:off-person-shell */
       catch (err) { process.stderr.write("studio  the removal of " + String(d.id) + " could not be recorded: " + err.message + "\n"); }
     }
     if (r) { delete r.removedDesk; delete r.removedDesks; delete r.removedFiles; delete r.removedAt; }
@@ -3481,7 +3490,7 @@ async function removalsLetGo(teamId, desks, on) {
     try { if (secret) await seatPass(t, secret); } catch { /* the book stands as it was */ }
     const books = readSeatBooks(), people = readTeamPeople()[teamId] || {};
     const here = new Set(on.map((d) => personOfDesk(teamId, d, books)).filter(Boolean));
-    const owed = left.map((w) => ({ id: w.desk, name: w.name, person: w.person || personOfDesk(teamId, w.desk, books), pressed: w.pressed })).filter((d) => {
+    const owed = left.map((w) => ({ id: w.desk, name: w.name, person: w.person || personOfDesk(teamId, w.desk, books), pressed: w.pressed, service: w.service === null ? wire.serviceTime(Date.now()) : w.service })).filter((d) => {
       const e = d.person && people[d.person];
       if (!d.person || on.indexOf(d.id) >= 0 || here.has(d.person)) return false;
       return !e || (Number.isFinite(e.removed) ? e.removed < d.pressed : e.via === "join" || !(e.at > d.pressed));
@@ -7865,8 +7874,8 @@ async function leadStays(teamId, deskId) {
 /** The person a removed desk's certificate named, as the seat book last heard it, marked removed for team `teamId`: no desk of
  *  theirs is let in by its certificate, whatever another of their desks holds, until the lead admits them again (person-admit
  *  writes the entry afresh). The relay refuses a removed key at its door but cannot see that person's next desk, so Studio does
- *  not let it in by itself. `gone` is every desk of one removal, {id, name, person}: each book is written once for all of them, and `person`,
- *  where given, stands before the book, which may have let the desk go. */
+ *  not let it in by itself. `gone` is every desk of one removal, {id, name, person, service}: each book is written once for all of them, `person`,
+ *  where given, stands before the book, which may have let the desk go, and `service` is when, by the service's clock, where known. */
 async function forgetAdmitted(teamId, gone) {
   const held = await heldTeamIds();
   /* STILL IN ANOTHER TEAM, ON A RELAY TEAM (board 1017's B; the test architect's read of ec990251): the service is still asked to take them off
@@ -7877,7 +7886,7 @@ async function forgetAdmitted(teamId, gone) {
   const unplace = !!(await relayIdOf(teamId)); /* plant:jd-shell-unplace */
   /* Nothing is awaited from here to the write: a mark an administrator's order puts in the file meanwhile would be written over. */
   const all = readTeamPeople(), books = readSeatBooks();
-  const left = gone.map((d) => ({ who: d.person || personOfDesk(teamId, d.id, books), name: d.name })).filter((d) => d.who);
+  const left = gone.map((d) => ({ who: d.person || personOfDesk(teamId, d.id, books), name: d.name, service: d.service })).filter((d) => d.who);
   /* The desk is off the roster now, so its book holds it no longer: the next seat pass would drop it, and until then it would
      still count its person as in this team (inOtherTeams, when the lead next removes them from another). */
   const book = books[teamId];
@@ -7888,7 +7897,7 @@ async function forgetAdmitted(teamId, gone) {
   }
   if (!left.length) return;
   const mine = Object.assign({}, all[teamId] || {});
-  for (const { who, name } of left) {
+  for (const { who, name, service } of left) {
     const prior = mine[who] && typeof mine[who] === "object" ? mine[who] : {};
     /* Taken off by an administrator's order: the service ended their place itself, and their seat is not this lead's to withdraw. */
     if (typeof prior.order === "string" && Number.isFinite(prior.removed)) continue;
@@ -7899,6 +7908,8 @@ async function forgetAdmitted(teamId, gone) {
     const fresh = Object.assign({}, prior, { removed: Date.now() }, owed ? { withdraw: true } : {}, owed && name ? { name: String(name).slice(0, 120) } : {},
       unplace ? { unplace: true } : {});
     delete fresh.ackAt;
+    /* When, by the service's clock, which the withdrawal owed names (withdrawPass). */
+    if (Number.isFinite(service)) fresh.service = service; else delete fresh.service;
     mine[who] = fresh;
   }
   fs.mkdirSync(path.dirname(teamPeopleAt()), { recursive: true });
@@ -8001,7 +8012,9 @@ async function withdrawPass() {
   if (!owed.size && !unplaced.length) return;
   const open = await leadOpen();
   if (!open) return;
-  const C = await licenceClient();
+  const C = await licenceClient(), K = await teamStore();
+  /* When the removal owed was made: the service leaves the person where they were put on the team again since, by whomever, and the answer settles it. */
+  const offWhen = (list) => Math.max(...list.map((e) => K.offTime({ at: e.removed, service: e.service })));
   /* Each answered removal marks when the service took it (`ackAt`, this computer's clock): a list asked after that shows the person on the team
      only through a place made since (src/desk-seat.mjs joinedPeople). Read again before each write, so an entry the lead admitted afresh meanwhile
      is left as the admission wrote it. */
@@ -8037,8 +8050,9 @@ async function withdrawPass() {
   try {
     for (const p of owed) {
       /* Let go of by an administrator's order read since this pass began. */
-      if (!Object.values(readTeamPeople()).some((m) => m && owedOf(m[p]))) continue;
-      const a = await C.withdrawPerson(wire.licenceRequest, open, p, Date.now());
+      const due = Object.values(readTeamPeople()).map((m) => m && m[p]).filter(owedOf);
+      if (!due.length) continue;
+      const a = await C.withdrawPerson(wire.licenceRequest, open, p, Date.now(), undefined, offWhen(due)); /* plant:withdraw-when */
       if (!settled(a)) { if (held(a)) return; continue; }
       took = took || a.ok === true;
       /* A co-administrator's withdrawal refused (MU5): settled, and the lead told on the Desks screen, by the name kept with it. Their unplaces
@@ -8049,8 +8063,9 @@ async function withdrawPass() {
     }
     for (const [id, p] of unplaced) {
       if (above.has(p)) continue; /* plant:withdraw-admin-unplace */
-      if (!unplaceOf((readTeamPeople()[id] || {})[p])) continue;
-      const a = await C.withdrawPerson(wire.licenceRequest, open, p, Date.now(), id); /* plant:jd-shell-unplace-send */
+      const due = (readTeamPeople()[id] || {})[p];
+      if (!unplaceOf(due)) continue;
+      const a = await C.withdrawPerson(wire.licenceRequest, open, p, Date.now(), id, offWhen([due])); /* plant:jd-shell-unplace-send */
       if (!settled(a)) { if (held(a)) return; continue; }
       took = took || a.ok === true;
       settle((tid, q, e) => tid === id && q === p && unplaceOf(e), "unplace");
@@ -8265,9 +8280,9 @@ async function teamCaughtUp(team) {
   const up = await (await relayLib()).catchUpBeforeMove(relayRunner, team);
   return RELAY_CAUGHT_UP_TEST || (!!up && up.ok === true && teamInStepNow(team));
 }
-/** EVERY "OFF" OF ONE TEAM, IN ONE REMOVAL UNDER ONE NEW KEY: every computer of each of `persons`, by Studio's own removal. True only where the relay
- *  holds a team file with none of them on it, and the seat book holds every computer on it: one it does not hold may be theirs, so nothing is taken
- *  off or said done until it does. A stop anywhere leaves the order named by the list, and this again finishes it. */
+/** EVERY "OFF" OF ONE TEAM, IN ONE REMOVAL UNDER ONE NEW KEY: every computer of each of `persons` (person to when they were ordered off), by Studio's
+ *  own removal. True only where the relay holds a team file with none of them on it, and the seat book holds every computer on it: one it does not hold
+ *  may be theirs, so nothing is taken off or said done until it does. A stop anywhere leaves the order named by the list, and this again finishes it. */
 async function ordersOff(t, persons) {
   const secret = await keySecret();
   if (!secret || !(await teamCaughtUp(t.team))) return false;
@@ -8281,7 +8296,7 @@ async function ordersOff(t, persons) {
   const desks = await left();
   if (!desks) return false;
   if (!desks.length) return true;
-  await removeDeskNow("", t.team, desks, t.folder);
+  await removeDeskNow("", t.team, desks, t.folder, persons);
   const still = await left();
   return !!still && !still.length && await teamWriteSettled(t.team);
 }
@@ -8317,7 +8332,7 @@ async function ordersPass() {
       if (own.every((o) => ordersDid.has(o.order)) || await tried(id, () => fn(teams.get(id), own))) own.forEach((o) => { ordersDid.add(o.order); did.push(o); });
     }
   };
-  await each(rows.filter((o) => o.kind === "off" && teams.has(o.team)), (t, own) => teamAct(t.team, () => ordersOff(t, new Set(own.map((o) => o.person)))));
+  await each(rows.filter((o) => o.kind === "off" && teams.has(o.team)), (t, own) => teamAct(t.team, () => ordersOff(t, new Map(own.slice().sort((a, b) => a.at - b.at).map((o) => [o.person, o.at])))));
   const open = rows.filter((o) => o.kind === "off" && !did.includes(o));
   const ons = rows.filter((x) => x.kind === "on" && teams.has(x.team) && !open.some((y) => y.team === x.team || y.person === x.person));
   const not = ons.filter((o) => ordersNow.waiting.has(o.person));
@@ -8614,8 +8629,10 @@ answer("studio:people-list", async (e, dir) => guard(async () => {
   const noSeat = (Array.isArray(a.left) ? a.left : []).filter((x) => x.why === "no-seat" && typeof x.name === "string" && x.name.trim()) /* plant:no-seat-shell */
     .map((x) => x.name.trim());
   /* The addresses of the people on THIS team, admitted or seated and not marked removed, which the list above leaves out: the page tells from them
-     who is on the team already. */
-  const members = a.people.filter((p) => p.address && (inTeam(p.person) || (seated.has(p.person) && !(admitted[p.person] && Number.isFinite(admitted[p.person].removed))))).map((p) => p.address);
+     who is on the team already. Someone only being put on it again would let back is not among them, so the leader can invite them. */
+  const K = await teamStore(), D = await deskSeatLib(), offs = Object.values(K.removedOf(await teamsAt(), teamId));
+  const lastOff = (p) => Math.max(0, ...offs.filter((r) => !r.person || r.person === p).map(K.offTime));
+  const members = a.people.filter((p) => p.address && ((inTeam(p.person) && (seated.has(p.person) || !D.offSince(p, teamId, admitted[p.person], lastOff(p.person)))) /* plant:members-off */ || (seated.has(p.person) && !(admitted[p.person] && Number.isFinite(admitted[p.person].removed))))).map((p) => p.address);
   return Object.assign({ people: rows, members, invites, confirms, relay: !!relayId }, red ? { reduction: red } : {}, staysKept.length ? { staysKept } : {}, /* plant:seat-team-shell-list */
     left.length ? { left } : {}, noSeat.length ? { noSeat } : {});
 }));
@@ -8639,7 +8656,9 @@ answer("studio:person-admit", async (e, dir, person, from) => guard(async () => 
       if (e && typeof e === "object" && e.withdraw === true) { const kept = Object.assign({}, e); delete kept.withdraw; all[id] = Object.assign({}, all[id], { [got.person]: kept }); }
     }
     const mine = Object.assign({}, all[teamId] || {});
-    mine[got.person] = { via: "admit", at: Date.now() }; /* plant:cr-shell-kept */
+    /* By the service's clock, and after every removal this Studio holds a record of. */
+    const K = await teamStore(), gone = Object.values(K.removedOf(await teamsAt(), teamId)).map((r) => K.offTime(r) + 1), now = Date.now();
+    mine[got.person] = { via: "admit", at: now, placed: Math.max(wire.serviceTime(now) || 0, ...gone) }; /* plant:cr-shell-kept */
     fs.mkdirSync(path.dirname(teamPeopleAt()), { recursive: true });
     writeWhole(teamPeopleAt(), JSON.stringify(Object.assign(all, { [teamId]: mine }), null, 1) + "\n");
     return got;

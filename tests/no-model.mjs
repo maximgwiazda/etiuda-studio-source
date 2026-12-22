@@ -309,9 +309,9 @@ const WIRE_STATEMENTS = [
   'return bounded("the AI service", "POST", String(endpoint) + String(route), headers, body, AI_WAIT_MS, AI_MAX_BYTES);',
   "function relayAdmitted(url, origin) { const raw = String(url); let parsed = null; try { parsed = new URL(raw); } catch (err) { return false; } if (parsed.username !== \"\" || parsed.password !== \"\" || parsed.port !== \"\" || parsed.search !== \"\" || parsed.hash !== \"\") return false; const built = parsed.protocol + \"//\" + parsed.hostname + parsed.pathname; if (built.indexOf(origin) !== 0) return false; const given = raw.split(\"#\", 1)[0].split(\"?\", 1)[0]; const segments = []; let piece = \"\"; for (let i = 0; i < given.length; i++) { const ch = given[i]; if (ch === \"/\" || ch === \"\\\\\") { segments.push(piece); piece = \"\"; } else piece += ch; } segments.push(piece); for (let j = 0; j < segments.length; j++) { const decoded = segments[j].replace(/%2e/gi, \".\"); if (decoded === \".\" || decoded === \"..\") return false; } return true; }",
   'async function relayRequest(method, url, headers, body) { if (!relayAdmitted(url, RELAY_ORIGIN) && !(RELAY_TEST && relayAdmitted(url, RELAY_TEST))) throw new Error(',
-  'return bounded("the server", method, url, headers, body);',
+  'return dated(Date.now(), bounded("the server", method, url, headers, body));',
   'async function licenceRequest(route, body) { if (!LICENCE_ROUTE.test(String(route))) throw new Error(',
-  'return bounded("the licence service", "POST", LICENCE_AT + String(route), { "content-type": "application/json" }, body);',
+  'return dated(Date.now(), bounded("the licence service", "POST", LICENCE_AT + String(route), { "content-type": "application/json" }, body));',
   'const NOTE_MAX = 1024;',
   'async function licenceNote() { return bounded("the licence service", "GET", LICENCE_AT + "note/studio", {}, null, 0, NOTE_MAX); }',
   'async function bounded(what, method, url, headers, body, wait, cap) {',
@@ -364,7 +364,7 @@ const WIRE_STATEMENTS = [
   'return bounded("the picture\'s service", "GET", google ? String(given) : plain === true ? PICTURE_GRAPH_PLAIN : PICTURE_GRAPH, google ? {} : { authorization: "Bearer " + String(given) }, null, 0, PICTURE_MAX);',
   'const ONWARD_MAX = 3;',
   'if (!taken || landed || sent >= ONWARD_MAX || !identityAdmitted(url, true)) return null;',
-  'module.exports = { relayRequest, relayConnect, licenceRequest, licenceNote, customerAiRequest, identityAuthorize, identityRequest, identityListen, identityPicture, proxyAsking, LICENCE_ORIGIN, RELAY_ORIGIN, RELAY_TEST, NOTE_MAX, IDENTITY_HOSTS, PICTURE_MAX };',
+  'module.exports = { relayRequest, relayConnect, licenceRequest, serviceTime, licenceNote, customerAiRequest, identityAuthorize, identityRequest, identityListen, identityPicture, proxyAsking, LICENCE_ORIGIN, RELAY_ORIGIN, RELAY_TEST, NOTE_MAX, IDENTITY_HOSTS, PICTURE_MAX };',
 ];
 /* THE FOURTH EXCEPTION (claim 12), held the same way: the statements below each exactly once, and nothing left beside them
    that starts a program, asks the registry another read, or uses another verb. */

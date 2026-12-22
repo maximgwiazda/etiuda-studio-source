@@ -206,8 +206,10 @@ const signinDeskBytes = ({ provider, tokenHash, desk, t, seed, mark }) => lines(
 const personAdmitBytes = ({ code, lead, t, licence }) => lines(DOMAINS.personAdmit, ([code, lead, t]).concat(licenceLine(licence)));
 /** A lead withdrawing a person's admission by name from its licence (decision 22): the person as the service named them to
  *  this lead (person/admit's and a seat certificate's per-licence pseudonym), the lead, t. Signed by the lead. */
-/* With `team` (board 1017's B: off that one team only), the team's line after the person's; without it, the bytes as they always were. */
-const personWithdrawBytes = ({ person, team, lead, t }) => lines(DOMAINS.personWithdraw, team === undefined ? [person, lead, t] : [person, team, lead, t]);
+/* With `team` (board 1017's B: off that one team only), the team's line after the person's; with `removed`, when the lead took them off, its line
+   last; without either, the bytes as they always were. */
+const personWithdrawBytes = ({ person, team, lead, t, removed }) => lines(DOMAINS.personWithdraw, (team === undefined ? [person, lead, t] : [person, team, lead, t])
+  .concat(removed === undefined ? [] : ["removed:" + removed]));
 /** A directory administrator taking a person off one team, or with no team out of the whole licence under a line of its own (person/withdraw
  *  with the administrator's tokens; core.mjs adminByToken): the person, the team where one is named, the Studio key that signs, t, the
  *  provider, the ID token's hash, the access token's hash, and the seed where the ID token is a first sign-in's. Signed by that key. */

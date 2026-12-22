@@ -336,6 +336,13 @@ function joinedPeople(all, teamId, listed, listAt) {
   return moved ? Object.assign({}, book, { [teamId]: mine }) : null;
 }
 
+/** Whether `row` of the lead's list, a person on team `teamId` with no computer there, was put on it before the last removal that was or may have been
+ *  of them, at `off` (src/team-store.mjs offTime, 0 for never), `e` being their entry in team-people.json: only being put on the team again then lets
+ *  them in. Where Studio did not know whose the computer was, someone who has yet to come reads the same. */
+function offSince(row, teamId, e, off) {
+  return off > 0 && plain(row) && row.team === teamId && !(row.placed > off) && !(plain(e) && e.via !== "join" && e.placed > off);
+}
+
 /** `all` with every kept Join that is not marked removed taken out: what the watch's first pass at a door admits by, so no desk is let in on a
  *  Join the service has not confirmed at this look. A removed mark stays, so a removed person stays out. */
 function withoutJoins(all) {
@@ -360,7 +367,7 @@ function withoutJoins(all) {
  * refuses is dropped at the relay. Where no read may be made now (its spacing or hourly budget) nothing is dropped and a later look is asked for;
  * where no list is to be had at all (not signed in, not a relay team, never answered) the first pass's refusals are dropped, as before Joins were
  * read. The second pass admits by the Joins this read itself confirms, never by older kept ones, and is handed whom the read names on the team,
- * on whose word alone a computer once taken off it comes back. `o`: {team, lookAt, people() -> team-people
+ * and since when ({person, placed}), on whose word alone a computer taken off it before that comes back. `o`: {team, lookAt, people() -> team-people
  * as kept, admit(people, named) -> the watch's answer, fresh(since) -> {at, people} | null | false, keep(people, at), drop(refused), relook()}.
  * Answers {passes, read: "none" | "fresh" | "wait" | "no-list", dropped}.
  */
@@ -373,12 +380,12 @@ async function doorLook(o) {
   if (!got) { o.relook(); return { passes: 1, read: "wait", dropped: [] }; } /* plant:jd-wait */
   await o.keep(got.people, got.at);
   const bare = withoutJoins(o.people());
-  const named = (Array.isArray(got.people) ? got.people : []).filter((row) => onTeamRow(row, o.team)).map((row) => row.person);
+  const named = (Array.isArray(got.people) ? got.people : []).filter((row) => onTeamRow(row, o.team)).map((row) => ({ person: row.person, placed: row.placed }));
   const second = (await o.admit(joinedPeople(bare, o.team, got.people, got.at) || bare, named)) || {}; /* plant:jd-second */
   const still = Array.isArray(second.dropDoors) ? second.dropDoors : [];
   if (still.length) await o.drop(still); /* plant:jd-drop-after */
   return { passes: 2, read: "fresh", dropped: still };
 }
 
-export { hintFor, hintOf, orgOf, readSeat, checkSeat, checkOwnSeat, certBytes, seatBook, seatFreed, claimsOf, joinedPeople, withoutJoins, doorLook,
+export { hintFor, hintOf, orgOf, readSeat, checkSeat, checkOwnSeat, certBytes, seatBook, seatFreed, claimsOf, joinedPeople, withoutJoins, offSince, doorLook,
   DESKS_PER_PERSON, PROOF_MS, SEAT_FILE, SEAT_FORMAT, CERT_KIND, CERT_FORMAT, CERT_LINE };
