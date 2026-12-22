@@ -1416,8 +1416,6 @@
       "Niczego nie zamieniono, ponieważ od czasu wyszukania część tekstu się zmieniła. Lista pokazuje teraz aktualny tekst. Należy sprawdzić, co jest zaznaczone, i ponownie wybrać Zamień zaznaczone.",
     "Editors with unsaved changes: {N}. Those changes are not published.": "Edytory z niezapisanymi zmianami: {N}. Te zmiany nie zostaną opublikowane.",
     "Show the editors": "Pokaż edytory",
-    "Review decisions not yet applied: {N}. They are not published.": "Niezastosowane decyzje w części Do przejrzenia: {N}. Nie zostaną opublikowane.",
-    "Open Review": "Otwórz Do przejrzenia",
     "“{TITLE}” was deleted elsewhere, so its editor was closed. ##reply": "Odpowiedź „{TITLE}” usunięto gdzie indziej, więc jej edytor został zamknięty.",
     "“{TITLE}” was deleted elsewhere, so its title was not changed.": "Odpowiedź „{TITLE}” usunięto gdzie indziej, więc jej tytułu nie zmieniono.",
     "“{TITLE}” was deleted elsewhere, so its editor was closed. ##scenario": "Sytuację „{TITLE}” usunięto gdzie indziej, więc jej edytor został zamknięty.",
@@ -1598,8 +1596,8 @@
       "Wszystko, co czeka na decyzję: zmiany proponowane przez członków zespołu, odpowiedzi z importu, szkice modelu, zgłoszone odpowiedzi oraz usterki, czyli to, co Studio radzi poprawić. Proszę kliknąć <b>Do przejrzenia</b>.",
     "A decision":
       "Decyzja",
-    "This reply promises the customer something. Marked as a commitment, it shows the team that it binds the firm. Click <b>Mark as a commitment</b>. Nothing is written until <b>Apply decided</b>.":
-      "Ta odpowiedź coś klientowi obiecuje. Oznaczenie jej jako zobowiązania pokazuje zespołowi, że wiąże ona firmę. Proszę kliknąć <b>Oznacz jako zobowiązanie</b>. Zapis następuje dopiero po kliknięciu <b>Zastosuj decyzje</b>.",
+    "This reply promises the customer something. Marked as a commitment, it shows the team that it binds the firm. Click <b>Mark as a commitment</b>.":
+      "Ta odpowiedź coś klientowi obiecuje. Oznaczenie jej jako zobowiązania pokazuje zespołowi, że wiąże ona firmę. Proszę kliknąć <b>Oznacz jako zobowiązanie</b>.",
     "Publish ##tour":
       "Publikacja",
     "Everything so far is a draft that only this Studio sees. Publishing sends it to a team. Click <b>Publish</b> to look; nothing goes out.":
@@ -2964,6 +2962,8 @@
       "plik zmienił się od czasu podglądu, więc nic z niego nie trafiło; wybrany jeszcze raz pokaże, co zawiera teraz",
     "the catalog has changed since the sheet was shown, so nothing from the sheet has gone into the draft; chosen again, the sheet is compared with the catalog as it is now":
       "katalog zmienił się od czasu podglądu arkusza, więc nic z arkusza nie trafiło do szkicu; arkusz wybrany jeszcze raz zostanie porównany z katalogiem w obecnej postaci",
+    /* An Undo whose proposal file is gone from the catalog. Words: placeholder. */
+    "{P} is no longer there, so this change cannot be undone": "Nie ma już pliku {P}, więc tej zmiany nie można cofnąć",
     "Studio no longer remembers this change, so it cannot be undone":
       "Studio nie pamięta już tej zmiany, więc nie da się jej cofnąć",
     "the catalog has changed since, so this change can no longer be undone":
@@ -3224,10 +3224,7 @@
     "recognised by: {RULE}": "rozpoznano po: {RULE}",
     "Suggestion": "Podpowiedź",
     "Number changed elsewhere": "Liczba zmieniona gdzie indziej",
-    "Possible commitment": "Możliwe zobowiązanie",
     "{NUMBER} was changed in “{FROM}”. This reply still has it.": "Liczbę {NUMBER} zmieniono w odpowiedzi „{FROM}”. Ta odpowiedź nadal ją zawiera.",
-    "Recognised by: {RULE}. Once marked, desks show the reply with a stamp.": "Rozpoznano po: {RULE}. Po oznaczeniu stanowiska pokazują tę odpowiedź z pieczątką.",
-    "A commitment": "Zobowiązanie",
     "{N} other change": "inne zmiany:\u00a0{N}",
     "{N} other changes": "inne zmiany:\u00a0{N}",
     "In the draft": "W szkicu",
@@ -3394,9 +3391,7 @@
     /* board 1016 item 7: the proposal's table is a view, and this line opens the stack. The copywriter's words. */
     "Decide the waiting rows in Review": "Rozstrzygnij oczekujące wiersze w części Do przejrzenia",
     /* The stack, board 1016 item 7 (the test architect's F6 and F7). The copywriter's words. */
-    "You changed this row after answering it, so the earlier answer was dropped.": "Ten wiersz zmieniono po rozstrzygnięciu, więc wcześniejsza decyzja przestała obowiązywać.",
-    "Accept clear rows: {N}; to check: {M}": "Przyjmij wiersze bez uwag: {N}; do sprawdzenia: {M}",
-    /* Apply's refusal of an accept given before the row was held (the test architect's P5). Words: placeholder. */
+    /* The refusal of an accept given to a row that has been held since it was shown (the test architect's P5). Words: placeholder. */
     "it now needs checking first": "wiersz trzeba teraz najpierw sprawdzić",
     /* A file in the inbox too large to read. Words: placeholder. */
     "{FILE} is larger than {N} MB, so Etiuda does not read it": "Plik {FILE} ma ponad {N} MB, więc Etiuda go nie odczytuje",
@@ -3426,14 +3421,20 @@
     /* ---- THE STACK, the Review door's screen: the copywriter's, as
      * written. A key ending " ##door", " ##card" or " ##tag" is her word where the same English already says another
      * Polish elsewhere. */
-    "Waiting on you: {N}. Nothing is written until you apply it.": "Czeka na decyzję: {N}. Nic nie zostanie zapisane przed zastosowaniem.",
-    "From team members": "Od zespołu",
-    "Imported": "Zaimportowane",
-    "Flagged by team members": "Zgłoszenia od członków zespołu",
+    /* What an answer saved or Undo took back, said in the Undo line. */
+    "Saved to the draft: {TITLE}": "Zapisano w szkicu: {TITLE}",
+    "Replies saved to the draft: {N}": "Odpowiedzi zapisane w szkicu: {N}",
+    "Rejected: {TITLE}": "Odrzucono: {TITLE}",
+    "Left as it is: {TITLE}": "Bez zmian: {TITLE}",
+    "Marked as a commitment: {TITLE}": "Oznaczono jako zobowiązanie: {TITLE}",
+    "Not a commitment: {TITLE}": "To nie zobowiązanie: {TITLE}",
+    "Undone: {TITLE}": "Cofnięto: {TITLE}",
+    /* Said where an Undo of several is refused in part. Words: placeholder. */
+    "Replies that could not be undone: {N}.": "Odpowiedzi, których nie udało się cofnąć: {N}.",
+    /* A close, a sign-out or a restart past its 10 s wait for Review's answers. Words: placeholder. */
+    "Your answers in Review are still being saved. Pressing again goes on without waiting.": "Odpowiedzi z części Do przejrzenia wciąż się zapisują. Ponowne naciśnięcie pominie czekanie.",
     "Changed ##card": "Zmieniona",
     "Removed ##card": "Usunięta",
-    "Finding ##card": "Usterka",
-    "Flagged by a team member": "Zgłoszone przez członka zespołu",
     "Check first ##card": "Najpierw sprawdzić",
     "Later ##tag": "Na później",
     "from {DESK}": "od: {DESK}",
@@ -3442,8 +3443,6 @@
     /* A flagged reply edited since the desk saw it. */
     "This reply has changed since it was flagged.": "Odpowiedź zmieniono po zgłoszeniu.",
     "Accept ##door": "Akceptuj",
-    "Accepted": "Zaakceptowano",
-    "Rejected": "Odrzucono",
     "Mend the reply": "Popraw odpowiedź",
     /* A finding's first act, by what it mends (the designer's words). */
     "Mend the scenario": "Popraw sytuację",
@@ -3452,9 +3451,7 @@
     "Mend in Catalog details": "Popraw w Szczegółach katalogu",
     "Add a category": "Dodaj kategorię",
     "Mend in Quick facts": "Popraw w Szybkich faktach",
-    "To mend": "Do poprawy",
     "Leave as it is": "Zostaw bez zmian",
-    "Left as it is": "Bez zmian",
     /* A damaged catalog file, the catalog's state in place of the publish window, the status text and the Library's Checks: the designer's. */
     "This catalog's file is damaged, so it cannot be published. Restore a revision from the Archive, or open the file again.":
     "Plik tego katalogu jest uszkodzony, więc nie można go opublikować. Należy przywrócić wydanie z Archiwum albo ponownie otworzyć plik.",
@@ -3476,43 +3473,55 @@
     /* A Keep refused because the flag settlement store cannot be read: the designer's. */
     "{FILE} could not be read, so this answer was not saved. Publishing still works, only without the answers to proposals. Check that the catalog's folder can be reached and that no other program has the file open, then press {KEEP} again.":
     "Nie udało się odczytać pliku {FILE}, więc tej odpowiedzi nie zapisano. Publikowanie nadal działa, tylko bez odpowiedzi na propozycje. Należy sprawdzić, czy folder katalogu jest dostępny i czy żaden inny program nie ma otwartego tego pliku, a potem ponownie kliknąć {KEEP}.",
-    "Accept the rest from {DESK}: {N}": "Akceptuj pozostałe od: {DESK} ({N})",
-    "Decided: {N}": "Zdecydowano: {N}",
-    "Not written yet. Any of them can be taken back.": "Jeszcze niezapisane. Każdą decyzję można cofnąć.",
-    "Take back": "Cofnij",
-    "Apply decided: {N}": "Zastosuj decyzje: {N}",
-    "Applying: {N}…": "Zastosowywanie: {N}…",
-    "Take everything back": "Cofnij wszystko",
-    "{FILE}: applied in full and removed from the inbox.": "{FILE}: zastosowano w całości i usunięto ze skrzynki.",
-    "Up, Down or the wheel to move · A yes · R no · S later · Ctrl+Z takes the last one back":
-      "Góra, Dół lub kółko: przejście · A tak · R nie · S później · Ctrl+Z cofa ostatnią decyzję",
-    "More below: {N}": "Niżej jeszcze: {N}",
-    "Nothing left to decide.": "Nie ma już nic do decyzji.",
-    "Decided and not written yet: {N}. Apply them, or take any back.":
-      "Zdecydowano, ale jeszcze nie zapisano: {N}. Można je zastosować albo cofnąć dowolną decyzję.",
-    "Nothing waits on you.": "Nic nie czeka na decyzję.",
-    "AI drafts": "Szkice AI",
-    "AI draft: new reply": "Szkic AI: nowa odpowiedź",
-    "AI draft: {LANG} text": "Szkic AI: tekst w języku {LANG}",
     "found by Studio": "wykryło Studio",
-    "New changes, drafts, findings and requests will show here.": "Tu pojawią się nowe zmiany, szkice, usterki i prośby.",
-    "Applied: {N}. New changes, drafts, findings and requests will show here.": "Zastosowano: {N}. Tu pojawią się nowe zmiany, szkice, usterki i prośby.",
-    "Nothing waits under {KIND}.": "Nic nie czeka w kategorii {KIND}.",
-    "Waiting elsewhere: {N}.": "Czeka gdzie indziej: {N}.",
-    "Show everything": "Pokaż wszystko",
+    /* ---- REVIEW AS ONE PAGE: the product designer's drawing, its sentences completed by the designer. */
+    "Why it is here": "Dlaczego tu jest",
+    "The marked words promise the customer something. Once marked as a commitment, the reply carries a stamp on every desk.": "Zaznaczone słowa coś klientowi obiecują. Odpowiedź oznaczona jako zobowiązanie ma na każdym stanowisku pieczątkę.",
+    "{LANG}, unchanged": "{LANG}, bez zmian",
+    "{N} decision waits": "Decyzje do podjęcia: {N}",
+    "{N} decisions wait": "Decyzje do podjęcia: {N}",
+    "{N} from {WHO}": "{WHO}: {N}",
+    "{N} from {M} team members": "propozycje członków zespołu: {N}",
+    "{N} imported from {WHO}": "odpowiedzi z importu {WHO}: {N}",
+    "{N} imported": "odpowiedzi z importu: {N}",
+    "{N} found by Studio": "znalezione przez Studio: {N}",
+    "{N} flagged by the team": "zgłoszone przez zespół: {N}",
+    "{N} drafted by AI": "szkice AI: {N}",
+    "in the draft: {N}": "w szkicu: {N}",
+    "rejected: {N}": "odrzucone: {N}",
+    "left as they are: {N}": "bez zmian: {N}",
+    "Nothing waits for you.": "Nic nie czeka na decyzję.",
+    "Changes the team suggests, replies it says are wrong, imported replies and what Studio finds are shown here.": "Tu pojawiają się zmiany proponowane przez zespół, zgłoszone odpowiedzi, odpowiedzi z importu i to, co znajdzie Studio.",
+    "Everything is decided.": "Wszystko rozstrzygnięte.",
+    "Left for later": "Na później",
+    "{NAME} brings {N} new replies": "{NAME} wnosi nowe odpowiedzi: {N}",
+    "{NAME} suggests {N} changes": "{NAME} proponuje zmiany: {N}",
+    "{NAME} found a promise that is not marked": "{NAME} znalazło nieoznaczoną obietnicę",
+    "{NAME} found {N} promises that are not marked": "{NAME} znalazło nieoznaczone obietnice: {N}",
+    "{NAME} found a place to check": "{NAME} znalazło miejsce do sprawdzenia",
+    "{NAME} found {N} places to check": "{NAME} znalazło miejsca do sprawdzenia: {N}",
+    "{NAME} says {N} replies are wrong": "{NAME} zgłasza błędne odpowiedzi: {N}",
+    "{NAME} drafted a text": "{NAME}: 1",
+    "{NAME} drafted {N} texts": "{NAME}: {N}",
+    "AI ##head": "Szkice AI",
+    "A commitment": "Zobowiązanie",
+    "Left as it is": "Bez zmian",
+    "Rejected ##state": "Odrzucono",
+    "Decided: {N}": "Rozstrzygnięte: {N}",
+    "Accept all {N}": "Zaakceptuj wszystkie: {N}",
+    "Accept {N}, leave {M} to check": "Zaakceptuj: {N}, do sprawdzenia: {M}",
+    "Not saved.": "Nie zapisano.",
+    "The decision can be made again.": "Decyzję można podjąć ponownie.",
+    /* placeholder: the designer's words wanted, for the pasted import's name and three singular forms. */
+    "Pasted text": "Wklejony tekst",
+    "{NAME} brings a new reply": "{NAME} wnosi nową odpowiedź",
+    "{NAME} suggests a change": "{NAME} proponuje zmianę",
+    "{NAME} says one reply is wrong": "{NAME} zgłasza błędną odpowiedź",
     "Changed since you saw it": "Zmienione od ostatniego wyświetlenia",
     "{DESK} sent this again at {TIME}.": "Przesłano ponownie o {TIME}: {DESK}.",
-    "{DESK} sent this again at {TIME}, so the earlier answer was dropped.":
-      "Przesłano ponownie o {TIME}: {DESK}. Wcześniejsza decyzja przestała obowiązywać.",
-    "Not applied: {REASON}.": "Nie zastosowano: {REASON}.",
-    "the licence is paused": "licencja jest wstrzymana",
-    "the team already has as many members as the licence allows": "zespół ma już tylu członków, ilu pozwala licencja",
-    "signing is restored at the next sign-in": "podpisywanie zostanie przywrócone przy następnym logowaniu",
     "it changed after it was opened": "wiersz zmienił się po otwarciu",
     "{ANSWER}: {TITLE}. Waiting: {N}.": "{ANSWER}: {TITLE}. Czeka: {N}.",
-    "{ANSWER}: {TITLE}. Nothing left to decide.": "{ANSWER}: {TITLE}. Nie ma już nic do decyzji.",
     "Moved to the end": "Przeniesiono na koniec",
-    "Taken back": "Cofnięto",
     /* ---- THE VISION IDEAS OF THE DESIGNER (board 862): the copywriter's
      * landed as written. */
     "Moved “{TITLE}” to “{CATEGORY}”.": "Przeniesiono odpowiedź „{TITLE}” do kategorii „{CATEGORY}”.",
@@ -3746,8 +3755,8 @@
     "The team's licence could not be renewed yet. Studio retries each time it opens. Until then nothing new reaches the team, and Studio cannot publish.":
       "Nie udało się jeszcze odnowić licencji zespołu. Studio ponawia próbę przy każdym uruchomieniu. Do tego czasu nic nowego nie dociera do zespołu, a Studio nie może publikować.",
     /* After the deletion, what a renewal does (the ruling, option (b)): the copywriter's words. */
-    "Renewing the licence brings the team back: at the next sync Studio puts it on Etiuda's servers again with its latest revision, and the team members on the team's list rejoin by themselves. To renew: Menu, then Settings, then Licence.":
-      "Po odnowieniu licencji zespół wróci sam: przy następnej synchronizacji Studio ponownie umieści go na serwerach Etiudy z najnowszym wydaniem, a członkowie z listy zespołu dołączą sami. Licencję można odnowić z menu, w Ustawieniach, w części Licencja.",
+    "Renewing the licence brings the team back: at the next sync Studio puts it on Etiuda's servers again with its latest revision, and the team members on the team's list rejoin by themselves. To renew: Menu, then Settings, then Account.":
+      "Po odnowieniu licencji zespół wróci sam: przy następnej synchronizacji Studio ponownie umieści go na serwerach Etiudy z najnowszym wydaniem, a członkowie z listy zespołu dołączą sami. Licencję można odnowić z menu, w Ustawieniach, w części Konto.",
     "Unnamed team": "Zespół bez nazwy",
     /* Handing a team to the new signing key (board 931 (7)); the copywriter's words. */
     "Hand the team to the new signing key": "Przekaż zespół nowemu kluczowi podpisu",

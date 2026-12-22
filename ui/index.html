@@ -484,8 +484,6 @@ input.field.naming{height:28px;padding:0 7px;font-weight:inherit}
 .sbar .stx.sig .sb-t,.sbar .stx.sig b{color:color-mix(in srgb,var(--ink) 78%,transparent)}
 .sbar .stx-go{pointer-events:auto;border:0;background:none;padding:0;font:600 12.5px var(--sans);color:var(--ink);text-decoration:underline;
   text-underline-offset:3px}
-/* On Review the words take the keys' line while they show. */
-body:has(#sbar .stx:not([hidden])) .stk-hint{visibility:hidden}
 /* The list of pages and the page end 28px lower than their last row, so what lies under a lasting problem can be scrolled clear. */
 .rail{padding-bottom:28px}
 .va .main{padding-bottom:12px} /* with the page's own 16px: 28px below the last row */
@@ -667,7 +665,7 @@ body.s-backdrop .band *:focus-visible{outline-color:var(--band-ink)}
 :root[data-theme=dark]{--glyph-accent:var(--mark);--glyph-gold:#e0b84a}
 .ic-a{color:var(--glyph-accent)}
 .ic-g{--glyph-accent:var(--glyph-gold)}
-:is(.btn.go,.seg span.on,.pw-seg span.on,.stk-k.yes,.stk-st,.bub,.band) .ic-a{color:inherit}
+:is(.btn.go,.seg span.on,.pw-seg span.on,.stk-k.yes,.bub,.band) .ic-a{color:inherit}
 /* A RAIL ROW'S GLYPH AND NAME TRAVEL TOGETHER, so the count stays at the far end: the row is a
    flex with its two ends pushed apart, and the name is the end that may be cut. */
 .rail a .rl{display:inline-flex;align-items:center;gap:8px;min-width:0;overflow:hidden;
@@ -2065,153 +2063,125 @@ input.vr-big{width:15em}
 .veil p{margin:0;color:var(--dim);font-size:13.5px}
 #foot .btn .key,#main .btn .key{font:11.5px var(--mono);border:1px solid currentColor;border-radius:4px;padding:0 5px;
   opacity:.7;margin-left:2px}
-/* THE STACK, the Review door's screen: the product designer's variant A (its handoff's measures, and its prototype's sheet
-   where the handoff is silent). A kind's colour is its stripe, its chip's words and, at 11 per cent over the panel, the
-   chip's ground; the drafts take the neutral slate so the four loud kinds stay loud. Cards are placed by transform only. */
-.stk{--stk-team:#5729a6;--stk-import:#0b6b85;--stk-check:#a34a08;--stk-join:#1d4ed8;--stk-model:#475569;--stk-flag:#a61b56;
-  height:100%;display:grid;grid-template-rows:auto minmax(0,1fr);padding-bottom:0;container:stk / inline-size}
-:root[data-theme=dark] .stk{--stk-team:#a78bfa;--stk-import:#22b8cf;--stk-check:#f59f00;--stk-join:#74a7ff;--stk-model:#9aa4b2;--stk-flag:#f472a6}
+/* REVIEW, the Review door's screen (the product designer's drawing): one page read from top to bottom, its words on the dotted
+   ground; only the reply in hand is a card. A kind's colour is its line under its part of the sentence and its chips' words. */
+.stk,.ba-card{--stk-team:#5729a6;--stk-import:#0b6b85;--stk-check:#a34a08;--stk-join:#1d4ed8;--stk-model:#475569;--stk-flag:#a61b56}
+:root[data-theme=dark] .stk,:root[data-theme=dark] .ba-card{--stk-team:#a78bfa;--stk-import:#22b8cf;--stk-check:#f59f00;--stk-join:#74a7ff;--stk-model:#9aa4b2;--stk-flag:#f472a6}
 .stk-team{--k:var(--stk-team)}.stk-import{--k:var(--stk-import)}.stk-check{--k:var(--stk-check)}
 .stk-join{--k:var(--stk-join)}.stk-model{--k:var(--stk-model)}.stk-flag{--k:var(--stk-flag)}
-.stk-head{display:flex;align-items:flex-end;gap:18px;margin-bottom:10px}
-.stk-head h1{margin:0}
-#main .stk-head .lede{margin:4px 0 0}
-.stk-kinds{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
-/* THE LEDE ON ONE LINE WHERE THERE IS ROOM: from a content width of 1116. Measured with every count the widest two digits (and the lede's number the widest three), in English and Polish, the chips wrap and sit as they do without this rule from 1114 up and differ at 1112 and below (English alone from 982); 1116 is that and a few px (the designer's one number for both languages). The head then loses the lede's second line. */
-@container stk (min-width:1116px){
-.stk-ttl{flex-shrink:0} /* plant:stk-lede-one-line */
-}
-.stk-kc{display:inline-flex;align-items:center;gap:7px;padding:3px 10px 3px 8px;border-radius:999px;background:var(--panel);
-  border:1px solid var(--line);font:12.5px var(--sans);color:var(--dim)}
-.stk-kc i{width:9px;height:9px;border-radius:3px;background:var(--k)}
-.stk-kc b{color:var(--ink);font-weight:600}
-.stk-kc.zero{opacity:.45}
-.stk-kc.on{border-color:var(--k);box-shadow:inset 0 0 0 1px var(--k);color:var(--ink)}
-.stk-cols{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:22px;min-height:0}
-.stk-stage{position:relative;min-height:0;overflow:hidden;outline:none}
-.stk-card{position:absolute;left:0;top:0;width:100%;background:var(--panel);border:1px solid var(--line);border-radius:12px;
-  box-shadow:0 1px 2px rgba(15,23,42,.05),0 6px 16px -8px rgba(15,23,42,.18);transform-origin:50% 0;overflow:hidden;
-  will-change:transform}
-.stk-card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--k)}
-.stk-card.hand{box-shadow:0 2px 4px rgba(15,23,42,.06),0 18px 40px -14px rgba(15,23,42,.32);border-color:var(--line-strong)}
-.stk-strip{height:44px;display:flex;align-items:center;gap:10px;padding:0 16px 0 20px;white-space:nowrap}
-.stk-card.hand .stk-strip{height:52px}
-.stk-t{font-weight:600;white-space:nowrap;overflow:hidden;min-width:0}
-.stk-card.hand .stk-t{font-size:19px}
-.stk-src{margin-left:auto;flex:0 0 auto;padding:0;border:0;background:none;color:var(--dim);font:12.5px var(--sans)}
-.stk-strip > .stk-cat{margin-left:auto}
-.stk-strip > .stk-src + .stk-cat{margin-left:0}
-button.stk-src:hover,button.stk-src:focus-visible{color:var(--ink);text-decoration:underline}
-.stk .chip.stk-tag,.stk .chip.stk-q,.stk .chip.stk-warn{flex:0 0 auto;height:22px;padding:0 9px;border:0;border-radius:7px;
-  font:600 12px var(--sans);background:color-mix(in srgb,var(--k) 11%,var(--panel));color:var(--k)}
-.stk .chip.stk-q{--k:var(--dim);font-weight:400}
-.stk .chip.stk-warn{--k:var(--stk-check)}
-.stk-body{display:none;padding:2px 22px 0}
-.stk-card.hand .stk-body{display:block}
-.stk-scroll{overflow:auto}
-/* A body with more below fades its last two lines, and only then: never an ellipsis. */
-.stk-scroll.is-fading,.stk-done.is-fading{-webkit-mask-image:linear-gradient(#000 calc(100% - 2lh),transparent);mask-image:linear-gradient(#000 calc(100% - 2lh),transparent)}
-.stk-body p{margin:4px 0 12px;font-size:15.5px;line-height:1.6;max-width:74ch}
-.stk-body del{color:var(--dim)}
-.stk-body ins{text-decoration:underline 2px var(--mark);text-underline-offset:3px;background:color-mix(in srgb,var(--mark) 9%,transparent)}
-.stk-body .stk-was{color:var(--dim);font-size:13px;margin:-6px 0 12px}
-.stk-body .stk-flag-note{margin:0 0 10px;padding:8px 12px;border-left:3px solid var(--k);background:color-mix(in srgb,var(--k) 7%,transparent);border-radius:0 8px 8px 0;font-size:14.5px;max-width:74ch}
+/* The page ends above the round buttons, so the last heading's button can be scrolled clear of them. */
+.pad.stk{container:stk / inline-size;padding-bottom:calc(var(--disc) + var(--disc-inset) + 14px)} /* plant:stk-foot */
+.rvw-page{padding:0 18px;outline:none}
+#main .rvw-h{font:600 12px var(--sans);letter-spacing:.7px;text-transform:uppercase;color:var(--dim);margin:0}
+/* The archive question stays in view over the page. */
+.rvw-ask{position:sticky;top:8px;z-index:600;width:min(460px,100%);margin:0 auto}
+.rvw-ask:empty{display:none}
+#main .rvw-lede{font:300 34px/1.25 var(--sans-display);color:var(--ink);margin:4px 0 26px}
+.rvw-lede b{font-weight:600}
+.rvw-tail{color:var(--dim);font-size:19px}
+.rvw-sub{display:block;font:400 14px/1.6 var(--sans);color:var(--dim);margin-top:4px}
+.rvw-pub{vertical-align:middle;margin-left:10px;padding:0 16px}
+.rvw-parts{font-size:21px}
+.rvw-part{border:0;background:none;padding:0 1px;font:inherit;color:inherit;text-align:left;text-decoration:underline 2px var(--k);text-underline-offset:5px;border-radius:4px;isolation:isolate}
+/* a part's ground keeps to its sides: the comma beside it stands below every control's layer */
+.rvw-lede .rvw-part::after{inset:-3px 0}
+.rvw-part:hover,.rvw-part.on{background:color-mix(in srgb,var(--k) 13%,var(--bg))}
+.rvw-part:hover::after,.rvw-part.on::after{background:inherit}
+.rvw-link{border:0;background:none;color:var(--mark);font:600 13px var(--sans);padding:2px 6px;border-radius:6px}
+.rvw-link:hover{text-decoration:underline}
+.rvw-g{margin:0 0 30px}
+.rvw-g>header{display:flex;align-items:center;flex-wrap:wrap;gap:12px;border-bottom:1px solid var(--line-strong);padding:0 0 9px;margin-bottom:6px;min-height:36px}
+#main .rvw-g h2{font:400 17px/1.3 var(--sans);margin:0;color:var(--dim)}
+.rvw-g h2 b,.rvw-who{font:600 17px/1.3 var(--sans);color:var(--ink)}
+.rvw-who{border:0;background:none;padding:0;text-align:left}
+.rvw-who:hover{text-decoration:underline}
+.rvw-gone{color:var(--dim);font-size:13px}
+.stk-k.rvw-many{height:30px} /* plant:stk-many-place */
+.rvw-more{padding-top:10px}
+/* A layer of its own for every row: the words' patch (.dg-hug) stands below, and would else be painted over by the row's ground. */
+.rvw-row{position:relative;isolation:isolate;display:grid;grid-template-columns:240px minmax(0,1fr) auto;gap:4px 24px;padding:11px 12px;margin:0 -12px;align-items:baseline;border-radius:8px;outline:none} /* plant:stk-under */
+.rvw-row[data-act]:not(.hand)::before{content:"";position:absolute;inset:0;border-radius:8px;z-index:-1;pointer-events:none}
+.rvw-row[data-act]:not(.hand):hover::before,.rvw-row[data-act]:not(.hand):focus-visible::before{background:color-mix(in srgb,var(--mark) 7%,var(--bg))} /* plant:stk-tint */
+.rvw-row[data-act]:not(.hand):hover :is(.dg-hug,.dg-ic),.rvw-row[data-act]:not(.hand):focus-visible :is(.dg-hug,.dg-ic){background:none;box-shadow:none}
+.rvw-row:focus-visible{outline:2px solid var(--mark);outline-offset:-2px}
+.rvw-t{font-weight:600;font-size:14px;overflow-wrap:anywhere}
+.rvw-t .chip{margin-left:8px}
+.rvw-w{font-size:14.5px;line-height:1.5;color:var(--ink);max-height:3em;overflow:hidden;overflow-wrap:anywhere}
+.rvw-w i{font-style:normal;color:var(--dim);margin-left:6px}
+.rvw-w del,.ba-words del{color:var(--dim)}
+.rvw-w ins,.ba-words ins{text-decoration:none;background:color-mix(in srgb,var(--mark) 14%,transparent);border-radius:3px;padding:1px 3px}
+.ba-cut{display:inline-block;-webkit-mask-image:linear-gradient(to right,transparent,#000 3em);mask-image:linear-gradient(to right,transparent,#000 3em)}
+/* The two answers have a width of their own, held while they are out of sight, so they never stand on the words. */
+.rvw-quick{display:flex;gap:6px;justify-content:flex-end;align-self:center;visibility:hidden} /* plant:stk-quick */
+.rvw-row:hover .rvw-quick,.rvw-row:focus-within .rvw-quick{visibility:visible}
+.rvw-quick .stk-k{height:30px;padding:0 12px}
+.rvw-row.done{color:var(--dim)}
+.rvw-row.done .rvw-t{font-weight:400}
+.rvw-row.done .rvw-link{justify-self:end}
+.rvw-said::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#2e9e6a;margin-right:8px}
+.rvw-row.no .rvw-said::before{background:none;box-shadow:inset 0 0 0 1.5px var(--dim)}
+.rvw-row.hand{display:block;margin:14px -18px;padding:16px 18px 14px;border:1px solid var(--mark);border-radius:12px;background:var(--panel);box-shadow:0 14px 34px -18px rgba(15,23,42,.35);scroll-margin:12px 0 calc(var(--disc) + var(--disc-inset) + 14px)} /* plant:stk-one-card */
+
+/* ONE REPLY, BEFORE AND AFTER (replyCardHtml): its head, its words beside what they rest on, its keys. */
+.ba-top{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}
+.ba-t{font-weight:600;font-size:19px;min-width:0;overflow-wrap:anywhere}
+.ba-src{padding:0;border:0;background:none;color:var(--dim);font:12.5px var(--sans)}
+button.ba-src:hover,button.ba-src:focus-visible{color:var(--ink);text-decoration:underline}
+.ba-cat{margin-left:auto;color:var(--dim);font-size:13px}
+.ba-body{display:grid;grid-template-columns:minmax(0,74ch) minmax(220px,1fr);gap:0 36px;align-items:start;padding-top:4px}
+.ba-body.lone{grid-template-columns:minmax(0,74ch)}
+.ba-words,.ba-side{min-width:0;overflow-wrap:anywhere}
+.ba-words>p{margin:4px 0 12px;font-size:16.5px;line-height:1.6}
+.ba-side{border-left:1px solid var(--line);padding:2px 0 2px 20px;margin:4px 0 12px}
+.ba-side h4{margin:0 0 4px;font:600 11.5px var(--sans);letter-spacing:.6px;text-transform:uppercase;color:var(--dim)}
+.ba-side h4+p{margin-top:0}
+.ba-side p{margin:0 0 10px;font-size:14px;line-height:1.55;color:var(--dim);max-width:60ch}
+.ba-side p.ba-said{color:var(--ink);font-size:15px}
+.ba-keys{display:flex;flex-wrap:wrap;gap:8px;padding-top:10px}
+.ba-words>p.stk-was{color:var(--dim);font-size:13px;margin:-6px 0 12px;text-wrap:balance}
+.ba-words>p.stk-flag-note{margin:0 0 10px;padding:8px 12px;border-left:3px solid var(--k);background:color-mix(in srgb,var(--k) 7%,transparent);border-radius:0 8px 8px 0;font-size:14.5px}
+.ba-words>p.ba-refused{margin:2px 0 12px;padding:9px 13px;font-size:14px;line-height:1.5;border:1px solid color-mix(in srgb,var(--stk-check) 45%,var(--line));border-radius:9px;background:color-mix(in srgb,var(--stk-check) 8%,var(--panel))}
 /* A likely commitment's promise and a changed number, marked in the reply's own words; the other reply's change under it (the designer's values). */
 .stk-mk{background:color-mix(in srgb,var(--k) 13%,transparent);color:inherit;border-radius:3px;padding:1px 2px;margin:0 -2px;text-decoration:underline 2px var(--k);text-underline-offset:4px}
-.stk-body .stk-was{text-wrap:balance}
 .stk-flag-note b{font-weight:600}
 .stk-flag-note del{color:var(--dim)}
 .stk-flag-note ins{text-decoration:underline 2px var(--k);text-underline-offset:3px;background:none}
-.stk-keys{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:12px 0 14px;border-top:1px solid var(--line);margin-top:6px}
-.stk-sp{flex:1}
+.stk .chip.stk-tag,.stk .chip.stk-q,.stk .chip.stk-warn{height:22px;padding:0 9px;border:0;border-radius:7px;vertical-align:1px;
+  font:600 12px var(--sans);letter-spacing:0;background:color-mix(in srgb,var(--k,var(--dim)) 11%,var(--panel));color:var(--k,var(--dim))}
+.stk .chip.stk-q{--k:var(--dim);font-weight:400}
+.stk .chip.stk-warn{--k:var(--stk-check)}
 .stk-k{display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 13px 0 8px;border:1px solid var(--line-strong);
   border-radius:9px;background:var(--panel);color:var(--ink);font:600 14px var(--sans)}
-.stk-k kbd,.stk-hint kbd{font:11.5px var(--mono);padding:2px 6px;border:1px solid var(--line-strong);border-radius:5px;color:var(--dim);background:var(--bg)}
+.stk-k kbd{font:11.5px var(--mono);padding:2px 6px;border:1px solid var(--line-strong);border-radius:5px;color:var(--dim);background:var(--bg)}
 .stk-k.yes{background:var(--mark-fill);border-color:var(--mark-fill);color:#fff}
 .stk-k.yes kbd{background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.4);color:#fff}
 .stk-k.q{border-color:transparent;font-weight:400;color:var(--dim)}
-.stk-pile{position:absolute;left:0;top:0;width:100%;height:0;z-index:1;transform-origin:50% 0;border:1px solid var(--line);
-  border-top:0;border-radius:0 0 12px 12px;background:repeating-linear-gradient(to bottom,var(--line-strong) 0 1px,var(--panel) 1px 2.5px)}
-.stk-more{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);z-index:500;padding:2px 10px;font-size:12px;color:var(--dim)}
-.stk-hint{position:absolute;left:6px;bottom:10px;z-index:500;font-size:12px;color:var(--dim)}
-/* The hint stands on the dotted ground, so its cleared ground is the dots pass's hug, as wide as its words (dots-hug dh2);
-   the three below keep a block of the page's colour: More below lies over the pile's lines, the others are whole lines. */
-.stk-more{background:var(--bg);box-shadow:0 0 0 5px var(--bg);border-radius:4px}
-/* The heading and the note stand on the dotted ground with the hug's own 3 px (2026-11-16). */
-.stk-th h3,.stk-note{background:var(--bg);box-shadow:0 0 0 3px var(--bg);border-radius:4px}
-.stk-more[hidden],.stk-hint[hidden]{display:none}
-.stk-empty{position:absolute;left:0;right:0;top:0;bottom:110px;display:flex;flex-direction:column;align-items:center;
-  justify-content:center;gap:8px;text-align:center}
-#main .stk-empty h2{font:350 26px/1.2 var(--sans-display);margin:0}
-#main .stk-empty .lede{margin:0}
-.stk-empty.stk-none{display:block;top:0;bottom:auto;padding-top:14px;text-align:left}
-.stk-tray{display:flex;flex-direction:column;min-height:0;padding-bottom:70px}
-.stk-th{display:flex;align-items:center;gap:10px;margin-bottom:8px}
-.stk-th h3{margin:0;font:600 11px var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
-.stk-apply{margin-left:auto;height:36px;padding:0 14px;border:0;border-radius:9px;background:var(--solid);color:#fff;font:600 14px var(--sans)}
-.stk-apply[disabled]{opacity:.4}
-.stk-note{align-self:flex-start;font-size:12px;color:var(--dim);margin:0 0 10px}
-.stk-done{display:flex;flex-direction:column;gap:6px;overflow:auto;min-height:0;padding:2px}
-.stk-d{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:2px 9px;align-items:center;
-  padding:7px 10px 7px 14px;background:var(--panel);border:1px solid var(--line);border-radius:10px}
-.stk-d::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;border-radius:10px 0 0 10px;background:var(--k)}
-.stk-st{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;background:var(--mark-fill);color:#fff}
-.stk-st svg{width:12px;height:12px}
-.stk-d.no .stk-st{background:transparent;border:1.5px solid var(--dim);color:var(--dim)}
-.stk-dt{font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden}
-.stk-d.no .stk-dt{color:var(--dim);font-weight:400}
-.stk-dw{grid-column:2;font-size:11.5px;color:var(--dim)}
-.stk-refused{grid-column:2;font-size:11.5px;color:var(--stk-check);line-height:1.35}
-.stk-note.stk-refused{margin:0 0 10px;padding:7px 10px;border:1px solid color-mix(in srgb,var(--stk-check) 35%,var(--line));border-radius:8px;background:color-mix(in srgb,var(--stk-check) 9%,var(--panel))}
-.stk-from-group{margin:0 0 10px}
-.stk-from-head{margin:0 0 6px}
-.stk-from-row{display:flex;flex-direction:column;align-items:stretch;gap:3px;margin:0 0 8px;width:100%}
-.stk-from-file{font-size:12px;color:var(--dim);overflow-wrap:anywhere}
+.stk-from-row{display:flex;flex-direction:column;align-items:stretch;gap:3px;margin:0 0 12px;max-width:360px}
+.stk-from-file{font-size:12px;color:var(--dim)}
 .stk-from{min-width:0;height:28px;font-size:12.5px}
-.stk-rv-above{margin:0 0 10px;padding:10px 12px;border:1px solid var(--line-strong);border-radius:10px;background:var(--panel);font-size:13px}
+.stk-rv-above{padding:10px 12px;border:1px solid var(--line-strong);border-radius:10px;background:var(--panel);font-size:13px;box-shadow:0 18px 40px -14px rgba(15,23,42,.32)}
 .stk-rv-above p{margin:0 0 10px;line-height:1.45}
 .stk-rv-above .row2{display:flex;align-items:center;gap:8px}
 .stk-rv-above .spacer{flex:1 1 auto}
 /* the question a confirmation's Confirm answers, above its lines */
 .stk-rv-above h3{margin:0 0 6px;font:600 13.5px var(--sans);color:var(--ink)}
-.stk-back{grid-row:1/3;grid-column:3;padding:4px;border:0;background:none;color:var(--mark);font:12px var(--sans)}
-.stk-d.busy{opacity:.55}
-.stk-apply.busy[disabled]{opacity:.75}
-.stk-quiet{align-self:flex-start;margin-top:8px;padding:4px 0;border:0;background:none;color:var(--dim);font:12px var(--sans)}
-.stk-quiet:hover,.stk-quiet:focus-visible{color:var(--ink)}
-/* A NARROW WINDOW FOLDS DECIDED UNDER THE STACK, its rows kept clear of the corner's discs. */
-@container stk (max-width:700px){
-  .stk-cols{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;gap:12px}
-  .stk-tray{max-height:32vh;padding:0 var(--disc-room,78px) 12px 0}
+/* Narrower, the two answers stand under the words, their height held, and the card's side under its words. */
+@container stk (max-width:900px){
+.rvw-row{grid-template-columns:220px minmax(0,1fr)}
+.rvw-quick{grid-column:2;justify-content:flex-start}
+.rvw-row.done{grid-template-columns:220px minmax(0,1fr) auto}
 }
-/* THE STACK'S MOTION, the product designer's table: a move slides every card to its new place and scale and
-   fades the hand's body in, 260 ms (STK.move and STK.ease in ui/app.js keep the same for the cards it glides in and lets go). */
-.stk{--stk-move:260ms}
-.stk{--stk-ease:cubic-bezier(.2,.8,.2,1)} /* plant:stk-ease */
-.stk-card,.stk-pile{transition:transform var(--stk-move) var(--stk-ease),opacity var(--stk-move) var(--stk-ease)}
-.stk-card.hand .stk-body{animation:stk-body-in var(--stk-move) var(--stk-ease)}
-/* from half strength, so the new hand is never a blank panel over the edges for its first frames (2026-11-15) */
-@keyframes stk-body-in{from{opacity:.5}to{opacity:1}}
-.stk-card.stk-leave{pointer-events:none}
-/* An answer's card keeps the hand's look while it shrinks to a third and flies to Decided, 340 ms, its fade ease-in; its row
-   drops in from the left as the card reaches its slot, 130 ms in, so arriving becomes the row and the whole is over by 470 ms
-   (2026-11-15: "Start the row's drop when the card reaches the slot"). STK.flight in ui/app.js keeps 340. */
-.stk{--stk-fly:340ms}
-.stk{--stk-land:130ms} /* plant:stk-land */
-.stk-card.stk-fly{transition:transform var(--stk-fly) var(--stk-ease),opacity var(--stk-fly) ease-in;pointer-events:none;
-  box-shadow:0 2px 4px rgba(15,23,42,.06),0 18px 40px -14px rgba(15,23,42,.32);border-color:var(--line-strong)}
-.stk-card.stk-fly .stk-strip{height:52px}
-.stk-card.stk-fly .stk-t{font-size:19px}
-.stk-card.stk-fly .stk-body{display:block}
-.stk-d.stk-in{animation:stk-drop var(--stk-fly) var(--stk-ease) var(--stk-land) backwards}
-@keyframes stk-drop{from{opacity:0;transform:translateX(-40px) scale(.9)}to{opacity:1;transform:none}}
-/* A row taken back leaves as a copy lifted where it stood, fading there in 100 ms (STK.fade in ui/app.js). */
-.stk-d.stk-out{position:absolute;pointer-events:none}
-/* Nothing moves with Studio's motion off or the system's reduced motion, nor on a stage just painted: the cards are simply in
-   their new places, and Decided's row is simply there (ui/app.js skips the flights by the same test, motionOff). */
-:root.e-still .stk{--stk-move:0s;--stk-fly:0s;--stk-land:0s} /* plant:stk-still */
-@media (prefers-reduced-motion:reduce){ .stk{--stk-move:0s;--stk-fly:0s;--stk-land:0s} .stk-card.hand .stk-body{animation:none} }
-.stk-stage.stk-fresh .stk-card,.stk-stage.stk-fresh .stk-pile{transition:none}
+@container stk (max-width:820px){
+.ba-body{grid-template-columns:minmax(0,1fr)}
+.ba-side{border-left:0;border-top:1px solid var(--line);padding:10px 0 0}
+#main .rvw-lede{font-size:27px}
+.rvw-parts{font-size:18px}
+.rvw-row{grid-template-columns:minmax(0,1fr)}
+.rvw-quick{grid-column:1}
+.rvw-row.done{grid-template-columns:minmax(0,1fr) auto auto}
+}
+/* A narrow window: the page's own scroller ends above the round buttons, so they never stand on its words. */
+@media (max-width:940px){.pad.stk{height:calc(100% - 74px);overflow:auto;padding-bottom:16px}} /* plant:stk-narrow */
 .roll{display:inline-grid;overflow:hidden;vertical-align:bottom}
 .roll>span{grid-area:1/1}
 /* ---- REVIEW IN PLACE (board 862): the blue bubble for a desk's file and the review beside its list. ---- */
@@ -4313,6 +4283,7 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 <script src="row-walk.js"></script>
 <script src="proxy-ask.js"></script>
 <script src="editor-stack.js"></script>
+<script src="typing-kept.js"></script>
 <script src="tour.js"></script>
 <script src="repertoire-home.js"></script>
 <script src="settings-and-signin.js"></script>

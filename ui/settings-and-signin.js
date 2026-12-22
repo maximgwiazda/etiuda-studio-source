@@ -1863,7 +1863,7 @@ let doorButtonsWere = false;
     if (x.step === "lapsed") return said(T("This team's licence or trial ended on {UNTIL}, and Etiuda's servers no longer carry its revisions.", v),
       swept, T("Nothing on the team's computers or in Studio is ever deleted. For the team to go on, this Studio needs a licence: signing in, from the Menu, under Settings, then Account, brings one."));
     return said(x.swept ? T("This team's copy was deleted from Etiuda's servers on {SWEPT}, after its licence ended.", v) : "", T("Nothing on the team's computers or in Studio was deleted."),
-      T("Renewing the licence brings the team back: at the next sync Studio puts it on Etiuda's servers again with its latest revision, and the team members on the team's list rejoin by themselves. To renew: Menu, then Settings, then Licence.")); /* plant:rr-page-back */
+      T("Renewing the licence brings the team back: at the next sync Studio puts it on Etiuda's servers again with its latest revision, and the team members on the team's list rejoin by themselves. To renew: Menu, then Settings, then Account.")); /* plant:rr-page-back */
   }
   const lapseName = (x) => (x.names && x.names.length ? x.names.join(", ") : T("Unnamed team"));
   const lapseRowHtml = (x) => '<div class="kv" data-lapse="' + esc(x.step) + '"><span class="k">' + esc(lapseName(x)) + "</span>"

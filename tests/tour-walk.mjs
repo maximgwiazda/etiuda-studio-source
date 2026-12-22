@@ -8,9 +8,9 @@
  *
  *   1  all 31 steps can be walked to the end, in order
  *   2  the tour saves, publishes and sends nothing by itself, and leaves the person's own catalog untouched. The one thing it has a
- *      person write is step 8's Save in the practice catalog, and step 22's Undo takes that change out again: the draft changes after
- *      step 8's Next and after step 22's and after no other; the bridge was asked to write twice (a save, an undo) and never to publish,
- *      send or change a team; the person's own catalog is byte for byte as it was; the practice catalog's draft is as it was, the
+ *      person write is step 8's Save in the practice catalog, and step 22's Undo takes that change out again. Step 20's answer in Review is
+ *      written and given back within the step, so the draft is seen to change after steps 8 and 22 alone; the bridge was asked to write
+ *      four times (a save, an answer, its undo, an undo) and never to publish, send or change a team; the person's own catalog is byte for byte as it was; the practice catalog's draft is as it was, the
  *      checksum it landed with included, its project.json is as it was (no `edited`), and the only other file that differs is its edit journal
  *
  * and, beyond the walk by Next: 3 and 4, another reply open beside the tour; 5, the tour closed after step 8's Save and shown again, whose
@@ -66,7 +66,8 @@ try {
   const wrote = wroteAt.filter((x) => x[1]).map((x) => x[0]);
   check(same(wrote, ["save", "changes"]), "2a the draft changes after step 8 and step 22 and after no other step", wrote);
   const writes = names.filter((n) => WRITES.indexOf(n) >= 0);
-  check(same(writes, ["saveCard", "undoChange"]), "2b the bridge was asked to write twice, a save and an undo, and nothing else", writes);
+  check(same(writes, ["saveCard", "commitCards", "answerUndo", "undoChange"]),
+    "2b the bridge was asked to write four times, a save, step 20's answer and its taking back, and an undo, and nothing else", writes);
   const out = names.filter((n) => OUTWARD.indexOf(n) >= 0);
   check(out.length === 0, "2c nothing was published, sent, or put on a team", out);
   check(under(before, OWN).size > 0 && differing(under(before, OWN), under(after, OWN)).length === 0,

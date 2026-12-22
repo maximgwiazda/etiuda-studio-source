@@ -8,9 +8,9 @@
  *   lf2  a cell with none says "none" ("brak") in the dim ink and is no link; a count says "{N} findings" ("Usterki: {N}"), "1 finding"
  *        at one, in the warning colour; a damaged file says "file damaged" ("plik uszkodzony")
  *   lf3  a count is a button, reached by Tab, and a cell with none holds nothing to press
- *   lf4  a click on a count opens that catalog's Review with its Findings category chosen, and the row's own Open is not what ran
+ *   lf4  a click on a count opens that catalog's Review with what Studio finds chosen, and the row's own Open is not what ran
  *   lf5  the same by Enter on the focused count
- *   lf6  Review's category is called Findings
+ *   lf6  Review's part of the sentence for them says found by Studio
  *   lf8  on a catalog with real findings (the engine's own rows), Review's finding cards say them whole in the desk's language: no
  *        card id in the words, and no second line that restates the sentence
  *   lf9  the publish window's first row counts in the same word: "{N} findings" ("Usterki: {N}") as many as Review holds, or "No
@@ -18,7 +18,7 @@
  *   lf11 every finding is a sentence with a capital and a full stop, the reply named by its title and the language by its name: on the
  *        card, and in the publish window's list of errors ("Same title, English: ...", "Same title, angielski: ...")
  *   lf10 the Library's count is the findings Review holds: the row facts do not add a language still awaiting
- *   lf7  the table's Polish: Findings is Usterki in the column and the category, the card's tag Usterka, the publish window's heading
+ *   lf7  the table's Polish: Findings is Usterki in the column, the publish window's heading
  *        (what must hold before a publish) "Przed publikacją", and the counted noun in the replies' line usterka, usterki, usterek;
  *        the old pairs (Checks, Checks ##door, all clear, to look at) are gone, and ui/app.js heads the publish window's gates
  *        "Before publishing"
@@ -163,8 +163,8 @@ async function main() {
     const where = (page) => page.evaluate(() => ({
       screen: window.STUDIO_READY && window.STUDIO_READY.screen,
       tab: (document.querySelector("#tabs .tab.on[data-dir]") || { getAttribute: () => "" }).getAttribute("data-dir"),
-      kinds: Array.from(document.querySelectorAll("#stkKinds button")).map((b) => (b.classList.contains("on") ? "*" : "") + b.textContent.replace(/\s+/g, " ").trim()),
-      on: Array.from(document.querySelectorAll("#stkKinds button.on")).map((b) => b.getAttribute("data-k")),
+      kinds: Array.from(document.querySelectorAll("#stkLede .rvw-part")).map((b) => (b.classList.contains("on") ? "*" : "") + b.textContent.replace(/\s+/g, " ").trim()),
+      on: Array.from(document.querySelectorAll("#stkLede .rvw-part.on")).map((b) => b.getAttribute("data-k")),
     }));
     for (const how of ["mouse", "Enter"]) {
       const page = await boot(browser, "", o);
@@ -175,10 +175,10 @@ async function main() {
       await sleep(600);
       const w = await where(page);
       check(w.screen === "proposals" && w.tab === A.dir && w.on.length === 1 && w.on[0] === "check",
-        "lf" + (how === "mouse" ? "4" : "5") + " " + (how === "mouse" ? "a click" : "Enter") + " on the count opens that catalog's Review with the Findings category chosen", w);
+        "lf" + (how === "mouse" ? "4" : "5") + " " + (how === "mouse" ? "a click" : "Enter") + " on the count opens that catalog's Review with what Studio finds chosen", w);
       if (how === "mouse") {
-        check(w.kinds.some((k) => /^\*Findings\s+\d+$/.test(k)) && !w.kinds.some((k) => /Checks/.test(k)),
-          "lf6 Review's category is called Findings", w.kinds);
+        check(w.kinds.some((k) => /^\*\d+\s+found by Studio$/.test(k)) && !w.kinds.some((k) => /Checks/.test(k)),
+          "lf6 Review's part of the sentence for them says found by Studio", w.kinds);
       }
       await page.close();
     }
@@ -186,14 +186,14 @@ async function main() {
     const cardsRead = async (lang) => {
       const page = await boot(browser, lang, o);
       await page.click('#main .lib-pane tr[data-dir="' + D.dir.replace(/\\/g, "\\\\") + '"] [data-col="checks"] button');
-      await page.waitForFunction(() => document.querySelector("#stk .stk-card.hand"), { timeout: 10000 });
+      await page.waitForFunction(() => document.querySelector("#stk .rvw-row.hand"), { timeout: 10000 });
       await sleep(700);
       await page.evaluate(() => document.querySelector("#stkStage").focus());
       const seen = new Map();
       for (let i = 0; i < 6; i++) {
         const c = await page.evaluate(() => {
-          const el = document.querySelector("#stk .stk-card.hand");
-          const p = el && el.querySelector(".stk-scroll p");
+          const el = document.querySelector("#stk .rvw-row.hand");
+          const p = el && el.querySelector(".ba-words p");
           return el ? { key: el.getAttribute("data-key"), text: el.innerText.replace(/\s+/g, " ").trim(), was: el.querySelectorAll(".stk-was").length,
             body: p ? p.textContent.replace(/\u00a0/g, " ").trim() : "" } : null;
         });
@@ -269,14 +269,14 @@ async function main() {
     const few = lang.slice(lang.indexOf("const PL_FEW = {"));
     const app = fs.readFileSync(path.join(ROOT, "ui", "app.js"), "utf8");
     const home = fs.readFileSync(path.join(ROOT, "ui", "repertoire-home.js"), "utf8");
-    const got = ["Findings", "Finding ##card", "Before publishing", "{N} finding", "{N} findings", "{COUNT} findings ##cell", "{COUNT} finding ##cell", "none"]
+    const got = ["Findings", "Before publishing", "{N} finding", "{N} findings", "{COUNT} findings ##cell", "{COUNT} finding ##cell", "none"]
       .map((k) => pairs.get(k));
-    check(got.join("|") === "Usterki|Usterka|Przed publikacją|{N} usterka|{N} usterek|Usterki: {COUNT}|Usterki: {COUNT}|brak"
+    check(got.join("|") === "Usterki|Przed publikacją|{N} usterka|{N} usterek|Usterki: {COUNT}|Usterki: {COUNT}|brak"
       && /"\{N\} findings": "\{N\} usterki"/.test(few)
       && ["Checks", "Checks ##door", "all clear", "to look at: {N}"].every((k) => !pairs.has(k))
       && /esc\(T\("Before publishing"\)\)/.test(app) && !/T\("Checks/.test(app.replace(/T\("Checks: /g, ""))
-      && /T\("Findings"\)/.test(home) && /T\("Findings ##door"\)|T\("Findings"\)/.test(app),
-      "lf7 the table and the source carry Findings, Finding and Before publishing with their Polish, and the old Checks pairs are gone", got);
+      && /T\("Findings"\)/.test(home),
+      "lf7 the table and the source carry Findings and Before publishing with their Polish, and the old Checks pairs are gone", got);
   } finally {
     await browser.close();
     dropScratch(SCRATCH, "library-findings");

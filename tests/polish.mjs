@@ -245,9 +245,9 @@ async function walkEverything(page, projectDir) {
        nothing about the four lines a person actually reads before deciding anything. The
        foreign file first, then this project's own one press later, which is the control: if
        only the note somebody happened to fix were Polish, the second screen would show it. */
-    /* THE SECTION OPENS ON THE STACK since the review door's stage 3 (ed62ab8d, 2026-11-15), not on the list of files, so a
-       file is opened from a card's source, the name of the file it came from (ui/app.js stk-src, which opens it as the list's
-       Open did), and Back comes back to the stack. */
+    /* THE SECTION OPENS ON REVIEW since the review door's stage 3 (ed62ab8d, 2026-11-15), not on the list of files, so a
+       file is opened from its heading's name (ui/app.js stk-src, which opens it as the list's
+       Open did), and Back comes back to Review. */
     if (s === "proposals") {
       await press('[data-act="stk-src"][data-file*="stranger"]', 800);
       await settleOn(page, '!!document.querySelector("#main [data-act=\\"rv-back\\"]")', { bound: 30000 });

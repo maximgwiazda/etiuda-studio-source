@@ -153,10 +153,10 @@ async function main(argv) {
       "1 Next goes on to the file's first cover (h1=" + JSON.stringify(h1) + ")");
 
     await press('[data-act="wiz-land"][data-v="one"]', 400);
-    /* THE SOURCE IS THE PROPOSAL'S FACTS. Go through them opens the Review stack, which draws no
+    /* THE SOURCE IS THE PROPOSAL'S FACTS. Go through them opens Review, which draws no
        facts pane; a card's source button (stk-src) opens the file's own table and its facts.
        pasteFileIn (2da91dde) names the landed file pasted-<time>-<seq>.ec, not pasted.ec. */
-    // MOVED (Review stack): press '[data-act="section"][data-v="proposals"]' then '[data-act="rv-open"][data-file*="pasted.ec"]'
+    // MOVED (Review): press '[data-act="section"][data-v="proposals"]' then '[data-act="rv-open"][data-file*="pasted.ec"]'
     await press('[data-act="stk-src"][data-file*="pasted-"][data-file$=".ec"]', 400);
     const opened = await settleOn(page, 'document.querySelector("#main .facts .kv")');
     const facts = await page.evaluate(() => Array.from(document.querySelectorAll("#main .facts .kv"))

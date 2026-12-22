@@ -5,7 +5,7 @@
  * Headless Chrome on ui/index.html with window.STUDIO stubbed, no Electron window.
  * What the eye sees:
  *   sb1  every scroll container in Studio (at least .sx-page, .dlg .body, .va .main, .pm-panel, #tourBody,
- *        .vr-menu, .stk-scroll, .stk-done) shows a thin scrollbar whose width is at most what the
+ *        .vr-menu) shows a thin scrollbar whose width is at most what the
  *        desk's own rule gives in the same Chrome and strictly narrower than the platform's wide bar, with
  *        scrollbarWidth "thin" and scrollbarColor matching --scroll-thumb in both light and dark themes;
  *        containers that hide their bar on purpose (.tabs-bar) stay hidden
@@ -52,8 +52,6 @@ const CONTAINERS = [
   ".pm-panel",
   "#tourBody",
   ".vr-menu",
-  ".stk-scroll",
-  ".stk-done",
 ];
 
 function no(id, why) {
@@ -136,8 +134,6 @@ const CHECKS = {
           '<div class="pm-frame" style="height:140px;min-height:140px"><div class="pm-panel" data-sb=".pm-panel" style="max-height:110px"><div style="height:400px">pm</div></div></div>',
           '<div class="tour-card" style="height:160px"><div id="tourBody" data-sb="#tourBody" style="max-height:110px"><div style="height:400px">tour</div></div></div>',
           '<div style="position:relative;height:140px"><div class="vr-menu" data-sb=".vr-menu" style="position:static;max-height:110px"><div style="height:400px">vr</div></div></div>',
-          '<div class="stk-card hand" style="height:140px"><div class="stk-scroll" data-sb=".stk-scroll" style="height:110px"><div style="height:400px">stks</div></div></div>',
-          '<div class="stk-tray" style="height:140px"><div class="stk-done" data-sb=".stk-done" style="height:110px"><div style="height:400px;flex:0 0 auto">stkd</div></div></div>',
           '<div class="tabs" style="width:200px"><div class="tabs-bar" id="__sbTabs" style="width:200px;height:36px"><span style="flex:0 0 600px;height:20px">tabs</span></div></div>',
           '<div id="__sbThumbProbe" style="color:var(--scroll-thumb)"></div>',
         ].join("");

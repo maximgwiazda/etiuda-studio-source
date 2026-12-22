@@ -809,6 +809,10 @@ function acceptanceRecord(o) {
     (d[w] || []).forEach(c => { if (c && c.id != null) changed.add(String(c.id)); }));
   const without = Array.from(changed).filter(id => !cards.has(id)).sort();
 
+  /* A decision taken back after an edition had counted it, so this one says it no longer stands. */
+  const withdrawn = [];
+  (o.acceptances.reviews || []).forEach(r => (r.withdrawn || []).forEach(key =>
+    withdrawn.push({ key, by: r.by == null ? null : String(r.by), at: r.at || null, of: r.of || null })));
   const byCard = Array.from(cards.keys()).sort().map(id => ({
     id, accepted: cards.get(id).sort((a, b) => a.key.localeCompare(b.key)) }));
   const decisions = byCard.reduce((n, c) => n + c.accepted.length, 0) + other.length;
@@ -822,6 +826,7 @@ function acceptanceRecord(o) {
               reviews: (o.acceptances.reviews || []).length },
     cards: byCard,
     other: other.sort((a, b) => String(a.key).localeCompare(String(b.key))),
+    ...(withdrawn.length ? { withdrawn } : {}),
     changedCards: Array.from(changed).sort(),
     changedWithoutAcceptance: without,
     counts: {

@@ -270,23 +270,23 @@ async function run() {
     return at < 0 || end < 0 ? "" : mainText.slice(at + 'hear("studio:window", '.length, end + 2).replace(/\)\s*;?\s*$/, "");
   })();
   const actsRun = (() => {
-    const out = { quitting: false, quit: 0, goes: 0 };
+    const out = { quitting: false, quit: 0, goes: 0, dropped: [] };
     const app = { quit() { out.quit++; } };
     const fw = { isDestroyed: () => false, close() {}, minimize() {}, maximize() {}, isMaximized: () => false, unmaximize() {} };
     let fn = null;
     try {
-      fn = new Function("BrowserWindow", "app", "out", "switchGoes", "let quitting = false; const f = " + winActs
+      fn = new Function("BrowserWindow", "app", "out", "switchGoes", "typingKept", "let quitting = false; const f = " + winActs
         + "; return (act) => { f({ sender: null }, act); out.quitting = quitting; };")(
-        { fromWebContents: () => fw }, app, out, () => { out.goes++; });
+        { fromWebContents: () => fw }, app, out, () => { out.goes++; }, { put: (list) => out.dropped.push(list) });
     } catch (e) { return { error: e.message }; }
     fn("unsaved"); const unsaved = fw.etiudaEditorsUnsaved, early = out.goes;
-    fn("saved"); const saved = fw.etiudaEditorsUnsaved, goes = early === 0 && out.goes === 1;
+    fn("saved"); const saved = fw.etiudaEditorsUnsaved, goes = early === 0 && out.goes === 1, keeps = out.dropped.length === 0;
     fn("close-quit");
-    return { unsaved, saved, goes, quitting: out.quitting, quit: out.quit, closeOk: !!fw.etiudaCloseOk };
+    return { unsaved, saved, goes, quitting: out.quitting, quit: out.quit, closeOk: !!fw.etiudaCloseOk, drops: keeps && JSON.stringify(out.dropped) === "[[]]" };
   })();
-  check(actsRun.unsaved === true && actsRun.saved === false && actsRun.goes && actsRun.quitting && actsRun.quit === 1 && actsRun.closeOk,
-    "ts1l the page's close question confirmed: close-quit quits and lets the close through, and the editors' state"
-    + " is kept on the window, a waiting switch of account told once they are saved: " + JSON.stringify(actsRun));
+  check(actsRun.unsaved === true && actsRun.saved === false && actsRun.goes && actsRun.quitting && actsRun.quit === 1 && actsRun.closeOk && actsRun.drops,
+    "ts1l the page's close question confirmed: close-quit quits, lets the close through and drops the typing kept of the editors, whose state"
+    + " is kept on the window until then, a waiting switch of account told once they are saved: " + JSON.stringify(actsRun));
 
   /* Leg 1m: THE MENU'S QUIT (ui/app.js, the quit act) sends close-quit, the act the close question's Confirm sends, so it goes the one way
      Studio quits: with the tray setting on or off the window that is then closed is not hidden, and the program quits. The X, with the
@@ -296,13 +296,13 @@ async function run() {
     const win = { isDestroyed: () => false, close() {}, minimize() {}, maximize() {}, isMaximized: () => false, unmaximize() {},
       hide() { out.hidden++; } };
     const api = new Function("BrowserWindow", "app", "decideClose", "createTray", "Tray", "Menu", "trayIcon", "trayWords", "trayMenuItems",
-      "showStudio", "theWindow", "trayQuit", "readQuitOnClose", "maybeFirstClose", "console", "askPage", "HIDE_WAIT_MS", "firstCloseNote", "goAway",
+      "showStudio", "theWindow", "trayQuit", "readQuitOnClose", "maybeFirstClose", "console", "askPage", "HIDE_WAIT_MS", "firstCloseNote", "goAway", "typingKept",
       ["let quitting = false;", "let studioTray = null;", "function trayHostShown() { return true; }", ensureTraySrc, closeHeldSrc, hideSrc || "",
         "const f = " + winActs + ";",
         "return { act: (a) => f({ sender: null }, a), close: (w, e) => closeHeld(w, e) };"].join("\n")
     )({ fromWebContents: () => win }, { quit() { out.quit++; } }, decideClose, createTray, fakeElec.Tray, fakeElec.Menu,
       () => ({ isEmpty: () => false }), () => ({ trayOpen: "Open", trayTip: "Tip", trayQuit: "Quit" }), () => [], () => {}, {}, () => {},
-      () => !stay, () => {}, { error() {}, log() {}, warn() {} }, () => Promise.resolve("none"), 15000, () => {}, () => {});
+      () => !stay, () => {}, { error() {}, log() {}, warn() {} }, () => Promise.resolve("none"), 15000, () => {}, () => {}, { put() {} });
     const ev = { preventDefault() { out.prevented++; } };
     const before = api.close(win, ev), hidBefore = out.hidden;
     out.hidden = 0; out.prevented = 0;

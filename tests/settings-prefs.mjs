@@ -436,10 +436,16 @@ async function main(argv) {
         fresh(true);
         await lab.ask("studio:reset-defaults");
         const changed = A._login.calls, still = startsAtSignIn(A);
+        await lab.ask("studio:reset-defaults-undo");
+        const back = startsAtSignIn(A);
+        fresh(false);
+        await lab.ask("studio:reset-defaults"); await lab.ask("studio:reset-defaults-undo");
+        const offStays = !startsAtSignIn(A);
         A.isPackaged = false; fresh(false);
         check(unpackaged === 0 && same === 0 && changed === 1 && still === false,
           "sp2f an unpackaged Studio's reset writes no login item, nor a packaged one already off; a packaged one that is on is switched off once: "
           + JSON.stringify({ unpackaged, same, changed, still }));
+        check(back === true && offStays, "sp2h Undo after Reset defaults starts Studio with the system again where it did before, and only there: " + JSON.stringify({ back, offStays }));
       }
       check(res.notifications && res.notifications.trayNotes === true && res.notifications.notifyProposals === true,
         "sp2e res.notifications reset to defaults (all true)");

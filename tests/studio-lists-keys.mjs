@@ -18,7 +18,7 @@
  *     d  a double click on a row's body does the main act once and removes nothing
  *   lists: rp Replies, sc Scenarios, ct the categories in Replies, lb the Library, ar the Archive, pa Paths, va Variables, lg a catalog's languages,
  *          tm the Team page's members, tw its waiting invitations, pq the Proposals table
- *          rv Review's stack (which keeps its own keys for the arrows), ch the publish window's list of changes
+ *          rv Review (which keeps its own keys for the arrows), ch the publish window's list of changes
  *   sw a switch offered by a list is a checkable menu item (role menuitemcheckbox, aria-checked), and nothing else is
  *
  * LEFT AS THEY WERE, by the owner's word on lists: the read-only tables (Statistics, Audit, the diffs, Find results, the bulk and import
@@ -103,7 +103,7 @@ await publishFull({ project: hm.dir, notes: "Second", now: "2026-10-02T10:00:00.
 await S.saveCard(hm.dir, HC[3], { title: { en: "New pontoon, wider" } });
 await publishFull({ project: hm.dir, notes: "Third", now: "2026-10-03T10:00:00.000Z" });
 await S.newProject(root, "Lanternside", [{ code: "en", name: "English" }]);
-/* Chandlery: three promises (a card each in Review's stack), published once and then changed three ways (the publish window's list). */
+/* Chandlery: three promises (a row each in Review), published once and then changed three ways (the publish window's list). */
 const cd = (await S.newProject(root, "Chandlery", [{ code: "en", name: "English" }, { code: "pl", name: "Polish" }])).dir;
 const cdShelf = (await S.addTag(cd, "shelf", { en: "Repairs", pl: "Naprawy" })).tag.id;
 const CDC = [];
@@ -520,10 +520,10 @@ try {
     } finally { PROPOSALS = false; }
   });
 
-  /* ---- Review's stack: three promises, a card each; the arrows are the stack's own, Enter and a click bring a card to the hand ---- */
+  /* ---- Review: three promises, a row each; the arrows are Review's own, Enter and a click bring a card to the hand ---- */
   await leg("rv", async () => {
-    const cards = "#stkStage .stk-card";
-    const handKey = (p) => p.evaluate(() => { const h = document.querySelector("#stkStage .stk-card.hand"); return h ? h.getAttribute("data-key") : null; });
+    const cards = "#stkStage .rvw-row[data-act]";
+    const handKey = (p) => p.evaluate(() => { const h = document.querySelector("#stkStage .rvw-row.hand"); return h ? h.getAttribute("data-key") : null; });
     const keyOfNth = (p, i) => p.evaluate((s, i) => document.querySelectorAll(s)[i].getAttribute("data-key"), cards, i);
     /* a point on card i that no other card covers */
     const cardMouse = async (p, i, o) => {
@@ -531,7 +531,7 @@ try {
         const c = document.querySelectorAll(s)[i], r = c.getBoundingClientRect();
         for (let y = r.top + 4; y < r.bottom - 2; y += 3) for (let x = r.left + 8; x < r.right; x += 40) {
           const e = document.elementFromPoint(x, y);
-          if (e && e.closest(".stk-card") === c && !e.closest("button")) return { x, y };
+          if (e && e.closest(".rvw-row") === c && !e.closest("button")) return { x, y };
         }
         return null;
       }, cards, i);
@@ -544,24 +544,24 @@ try {
     await page.waitForFunction((s) => document.querySelectorAll(s).length >= 3, { timeout: 8000 }, cards).catch(() => {});
     const n = (await rowsAt(page, cards)).length;
     const f = { many: n >= 3, oneStop: (await rowsAt(page, cards)).filter((r) => r.tab === 0).length === 1,
-      stopIsHand: await page.evaluate(() => document.querySelector("#stkStage .stk-card.hand").tabIndex === 0) };
+      stopIsHand: await page.evaluate(() => document.querySelector("#stkStage .rvw-row.hand").tabIndex === 0) };
     const h0 = await handKey(page);
-    await page.evaluate(() => document.querySelector("#stkStage .stk-card.hand").focus());
+    await page.evaluate(() => document.querySelector("#stkStage .rvw-row.hand").focus());
     await page.keyboard.press("ArrowDown"); await sleep(500);
     const h1 = await handKey(page);
     await page.keyboard.press("ArrowUp"); await sleep(500);
     const h2 = await handKey(page);
     f.ownKeys = !!h0 && h1 !== h0 && h2 === h0;
-    check("rv.a", held(f), "Review: the cards are one Tab stop, on the hand, and the stack's own Up and Down still move it", { f, h0, h1, h2 });
+    check("rv.a", held(f), "Review: the cards are one Tab stop, on the hand, and Review's own Up and Down still move it", { f, h0, h1, h2 });
     /* Enter on a focused card that is not the hand brings it to the hand and answers nothing */
     CALLS.length = 0;
-    const other = await page.evaluate(() => { const c = Array.from(document.querySelectorAll("#stkStage .stk-card")).find((x) => !x.classList.contains("hand")); c.focus(); return c.getAttribute("data-key"); });
+    const other = await page.evaluate(() => { const c = Array.from(document.querySelectorAll("#stkStage .rvw-row[data-act]")).find((x) => !x.classList.contains("hand")); c.focus(); return c.getAttribute("data-key"); });
     await page.keyboard.press("Enter"); await sleep(500);
     const h3 = await handKey(page);
     check("rv.e", h3 === other && (await rowsAt(page, cards)).length === n && calls("leaveFinding").length === 0, "Review: Enter on a card brings it to the hand, as a click does, and answers nothing", { h3, other });
     /* the menu of the hand: its own buttons, the one that declines last under a line */
     await sleep(400);
-    const handIdx = await page.evaluate(() => Array.from(document.querySelectorAll("#stkStage .stk-card")).findIndex((c) => c.classList.contains("hand")));
+    const handIdx = await page.evaluate(() => Array.from(document.querySelectorAll("#stkStage .rvw-row[data-act]")).findIndex((c) => c.classList.contains("hand")));
     const m = await menus(page, cards, handIdx, "Not a commitment", "Mark as a commitment");
     const w = m.seen.mouse ? m.seen.mouse.words : [];
     const mf = Object.assign({}, m.f, { acts: w.indexOf("Later") >= 0 && w.indexOf("Mark as a commitment") >= 0 });
@@ -571,7 +571,7 @@ try {
     page = await mk();
     await page.waitForFunction((s) => document.querySelectorAll(s).length >= 3, { timeout: 8000 }, cards).catch(() => {});
     CALLS.length = 0;
-    const idx = await page.evaluate(() => Array.from(document.querySelectorAll("#stkStage .stk-card")).findIndex((c) => !c.classList.contains("hand")));
+    const idx = await page.evaluate(() => Array.from(document.querySelectorAll("#stkStage .rvw-row[data-act]")).findIndex((c) => !c.classList.contains("hand")));
     const want = await keyOfNth(page, idx);
     await cardMouse(page, idx, { count: 2 });
     const h4 = await handKey(page);

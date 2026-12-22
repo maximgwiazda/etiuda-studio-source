@@ -66,7 +66,7 @@
  *        what only this computer held are both there after it; a teams file that does not read, or is damaged while being read (le62); another account's folder with no store; a team
  *        that will not land; two keys on one account (le28), and an older key
  *        replaced by the account's (le31); an administrator with no seat; work with no account recorded
- *   le32 a return cut short, and a sign-in over it, writes no place without the teams; le33 a switch of account takes the open editors' typing aside with the person, a page that does not hand it over holding it, le36 is made once, le37 and never brings back a window closed to the tray; le34 a
+ *   le32 a return cut short, and a sign-in over it, writes no place without the teams; le33 a switch of account takes the open editors' typing aside with the person, a page that does not hand it over holding it, le33k typing kept while it is typed outlives Studio ended with no close and no Sign out; le36 is made once, le37 and never brings back a window closed to the tray; le34 a
  *        set-aside key that no longer opens lets its owner in; le35 work with no account known is set aside under no account's name; le38 a
  *        computer taken off the account's list and signed in again sends its whole place again; le39 one newly on the list tells the relay its
  *        whole place is there only once it is
@@ -159,7 +159,7 @@ const SELF = fileURLToPath(import.meta.url);
 const nodeRequire = createRequire(import.meta.url);
 const NL = "\n";
 const ONLY = process.env.LEAD_STORE_ONLY || "";
-const EXPECTED = 211; /* 58 (lp12 among them), plus the catalogs' eleven checks (lc1 to lc16 but lc4 and lc10 to lc13), the travel's own twenty-two (lt1 to lt22) and their twenty-eight plants, what a sign-out sets aside (le20 to le30, kw1 to kw3), and their plants, a teams file damaged while read (le62), a return to the account's list (le38) with its two plants, and the word that the whole place is there (le39) with its three, and every place taken from (le40) with its two, and the plants of what an account switch sets aside (sw-aside-holds, sw-aside-kept, sw-aside-due) in place of sw-saved */
+const EXPECTED = 212; /* 58 (lp12 among them), plus the catalogs' eleven checks (lc1 to lc16 but lc4 and lc10 to lc13), the travel's own twenty-two (lt1 to lt22) and their twenty-eight plants, what a sign-out sets aside (le20 to le30, kw1 to kw3), and their plants, a teams file damaged while read (le62), a return to the account's list (le38) with its two plants, and the word that the whole place is there (le39) with its three, and every place taken from (le40) with its two, and the plants of what an account switch sets aside (sw-aside-holds, sw-aside-kept, sw-aside-due) in place of sw-saved, and typing kept while it is typed (le33k) */
 /* This computer's system, as a sign-in names it to the service. */
 const SYSTEM_HERE = { win32: "windows", darwin: "mac", linux: "linux" }[process.platform] || "";
 const HOUR = 3600000, DAY = 24 * HOUR;
@@ -532,14 +532,14 @@ function shellOf(world, svc, lab, name, ud, keyAt, relayT, policy, opts) {
 }
 /* What a sign-out must leave nothing of, in a profile: the person's key and every key set aside, the teams and their mirrors, the store, the books. */
 const personLeftNames = ["teams.json", "relay", "relay-grant.json", "member-key.json", "computer-key.json", LS.STATE_NAME, LS.OWN_NAME, LS.MIRROR_DIR, LS.LEAD_STATE_NAME, LS.LEAD_MIRROR_DIR, "team-revs.json",
-  "desk-seats.json", "team-people.json", "typed-addresses.json", "catalog-landed.json", "account-picture.json", "handup-kept", "moves.json", "people-orders.json"];
+  "desk-seats.json", "team-people.json", "typed-addresses.json", "catalog-landed.json", "account-picture.json", "editors-typing.json", "handup-kept", "moves.json", "people-orders.json"];
 function personLeft(ud) {
   let names = [];
   try { names = fs.readdirSync(ud); } catch { names = []; }
   return names.filter((n) => /^signing-key.*\.json$/.test(n) || personLeftNames.indexOf(n) >= 0 || n === Kept.OWNER_NAME);
 }
 /* Every file of those, by its path and the sha256 of its bytes, and the account's rows of studio.json. */
-const ROWS = ["keyMade", "oldSigningKeys", "handover", "handoverEnded", "handoverDone", "freshBox", "keyBackup", "erasedLeft", "adminRefused", "tabs", "placed", "editorsAside"];
+const ROWS = ["keyMade", "oldSigningKeys", "handover", "handoverEnded", "handoverDone", "freshBox", "keyBackup", "erasedLeft", "adminRefused", "tabs", "placed"];
 function workAll(dir) {
   const left = personLeft(dir), out = {};
   for (const [k, v] of Object.entries(filesOf(dir))) if (left.indexOf(k.split("/")[0]) >= 0) out[k] = v;
@@ -2239,15 +2239,15 @@ async function switchAndRepair() {
     editing(true); pageAnswers(true, "no answer");
     const said = await signs("quill-other");
     await wait(1900);
-    const waits = A.shell.exits === 0 && pending() && mine() && !!said && !said.error && !fileTyped(at("studio.json"));
+    const waits = A.shell.exits === 0 && pending() && mine() && !!said && !said.error && !fileTyped(at("editors-typing.json"));
     const rests = ranBefore && !A.shell.mod.leadStoreOf().running() && (await A.shell.mod.leadStoreLook(true)) === null;
     const stayed = await A.shell.ask("studio:account-switch", "stay"), left = !fs.existsSync(path.join(other, "licence-service.json")) && !fs.existsSync(path.join(other, "signin-token.json"));
     const stays = !!stayed && !pending() && left && mine() && A.shell.exits === 0 && (await lookUntil(A, heldNow(A), 20));
     pageAnswers(true, TYPED);
     await signs("quill-other");
-    const went = await until(async () => A.shell.exits === 1, 5000), stored = fileTyped(at("studio.json"));
+    const went = await until(async () => A.shell.exits === 1, 5000), stored = fileTyped(at("editors-typing.json")) && !fileTyped(at("studio.json"));
     await w.again(A, "a");
-    const forB = await handed(), aside = fileTyped(path.join(home, "studio-fields.json")) && !fileTyped(at("studio.json")), inB = svcState(A).signinPerson === labPerson("quill-other");
+    const forB = await handed(), aside = fileTyped(path.join(home, "editors-typing.json")) && !fileTyped(at("editors-typing.json")), inB = svcState(A).signinPerson === labPerson("quill-other");
     await w.again(A, "a");
     const forB2 = await handed();
     await signs("quill-lead");
@@ -2255,12 +2255,30 @@ async function switchAndRepair() {
     await w.again(A, "a");
     let forA = null;
     await lookUntil(A, async () => { forA = forA || (await handed()); return !!forA; }, 20);
-    /* handed at each start until the page says what it gave back: nothing left, the row goes */
+    /* handed at each start until the page says what it gave back: nothing left, the file goes */
     const kept = typedIn(await handed()), told = await A.shell.ask("studio:editors-aside", []), once = kept && !!told && told.kept === 0 && !typedIn(await handed());
     check(waits && rests && stays && went && stored && !typedIn(forB) && aside && inB && !typedIn(forB2) && back && typedIn(forA) && once && mine(),
-      "le33 another account signs in while an editor holds unsaved changes: the page's typing goes to the store and Studio starts again; it goes aside with this person's work, "
+      "le33 another account signs in while an editor holds unsaved changes: the page's typing goes to its file and Studio starts again; it goes aside with this person's work, "
       + "the next account is handed none of it, before or after a quit, and this person back is handed it until their page says it was given back; a page that does not hand it over holds the switch, neither store asked, "
       + "and left alone it changes nothing: " + short({ waits, rests, stays, went, stored, forB: typedIn(forB), aside, inB, forB2: typedIn(forB2), back, forA: typedIn(forA), once, mine: mine() }));
+    /* The same while it is typed: a Studio ended with no close and started again hands it over, and so is one put by with it; a Sign out,
+       whose question said that it is lost, leaves none of it, here or in the person's folder. */
+    const sentKept = await A.shell.ask("studio:editors-kept", TYPED), kept33 = !!sentKept && sentKept.kept === true && fileTyped(at("editors-typing.json"));
+    fs.writeFileSync(at("editors-typing.unread.json"), "Berth typed aside, cut sho");
+    await w.again(A, "a");
+    let killed = null;
+    await lookUntil(A, async () => { killed = killed || (await handed()); return !!killed; }, 20);
+    const inEditors = await A.shell.ask("studio:editors-aside", [], TYPED), stillKept = !!inEditors && inEditors.kept === 0 && fileTyped(at("editors-typing.json"));
+    await A.shell.ask("studio:licence-signout");
+    const outGone = !fileTyped(at("editors-typing.json"));
+    await w.again(A, "a");
+    const awayToo = !fs.existsSync(at("editors-typing.unread.json")) && fileTyped(path.join(home, "editors-typing.unread.json")), noneAside = !fileTyped(path.join(home, "editors-typing.json"));
+    await signs("quill-lead");
+    await w.again(A, "a");
+    const backIn = await lookUntil(A, async () => mine() && (await heldNow(A)()), 20), noneBack = !typedIn(await handed());
+    check(kept33 && typedIn(killed) && stillKept && outGone && awayToo && noneAside && backIn && noneBack,
+      "le33k typing kept while it is typed is handed over by a Studio ended with no close, and stays kept while the editors hold it; Sign out leaves none of it, and a record put by goes aside with its person: "
+      + short({ kept33, killed: typedIn(killed), stillKept, outGone, awayToo, noneAside, backIn, noneBack }));
     if (ONLY === "le33") return;
 
     /* le36: a switch held by a save the page could not make, and the page's Restart: Studio starts again once, the typing handed over. */
@@ -2273,7 +2291,7 @@ async function switchAndRepair() {
     await goes;
     const one = await until(async () => A.shell.exits > 0, 5000);
     await wait(400);
-    check(heldBack && one && A.shell.exits === 1 && fileTyped(at("studio.json")), "le36 Restart over a switch a refused save held starts Studio again once, the editors' typing kept: " + short({ heldBack, one, exits: A.shell.exits }));
+    check(heldBack && one && A.shell.exits === 1 && fileTyped(at("editors-typing.json")), "le36 Restart over a switch a refused save held starts Studio again once, the editors' typing kept: " + short({ heldBack, one, exits: A.shell.exits }));
     await w.again(A, "a");
     await signs("quill-lead");
     await until(async () => A.shell.exits === 1, 5000);
@@ -3139,7 +3157,7 @@ async function main() {
       { mark: "sw-go", leg: "le36", rel: SH, line: "" },
       { mark: "sw-aside-holds", leg: "le33", rel: SH, line: "  if (!Array.isArray(list)) return true;" },
       { mark: "sw-aside-kept", leg: "le33", rel: SH, line: "" },
-      { mark: "sw-aside-due", leg: "le33", rel: SH, line: "" },
+      { mark: "sw-aside-due", leg: "le33", rel: "src/typing-kept.cjs", line: "" },
       { mark: "sw-stay", leg: "le33", rel: SH, line: "" },
       { mark: "kw-settle", leg: "le20", rel: SH, line: "" },
       { mark: "kw-own-key", leg: "le21", rel: LC, line: "    if (false) {" },

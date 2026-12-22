@@ -10,10 +10,11 @@
  * has to be the same sha256 on both sides. The review log is compared too, with the clock
  * normalised: the log records WHEN a decision was taken and the two doors are minutes apart,
  * so every `at` is replaced by a fixed string before the two are held against each other and
- * nothing else in either file is touched.
+ * nothing else in either file is touched. The stack writes one answer at a time, so the logs are compared by what they
+ * decided, under whose name, and not entry by entry.
  *
  * THE REFUSAL WAS THE OTHER HALF, and it went with the table's Land (board 1016 item 7): the
- * stack attributes a file's rows to its desk or its import unless a name is typed under Apply
+ * stack attributes a file's rows to its desk or its import, asking on the card only where the file does not say whose it is
  * (stkFrom), so the screen can no longer ask for a decision with nobody's name on it. The
  * module's refusal is tests/review.mjs's (the nameless command line).
  *
@@ -77,37 +78,36 @@ function fingerprint(dir) {
   return out.join("\n");
 }
 
-/* THE STACK DECIDES (board 1016 item 7). From a proposal's view its one line opens the stack on that file's first row; each
+/* REVIEW DECIDES (board 1016 item 7). From a proposal's view its one line opens Review on that file's first row; each
    of the file's rows in hand is answered by its key, A where `want` says accept and R where it says reject, and any other
-   card is put Later (S); then the name typed under Apply for that file, and Apply. Each answer waits out the 340 ms the
-   keys rest after one. Returns how many of `want` were answered. */
+   card is put Later (S); a card that asks whose proposal it is has `who` typed first. Each answer is written as it is given.
+   Returns how many of `want` were answered. */
 async function stackDecide(page, press, base, want, who) {
   await press('[data-act="rv-stack"]', 900);
-  await settleOn(page, '!!document.querySelector("#stk .stk-card.hand")', { bound: 30000 });
+  await settleOn(page, '!!document.querySelector("#stk .rvw-row.hand")', { bound: 30000 });
   const keys = Object.keys(want);
   let answered = 0;
   for (let i = 0; i < 120 && answered < keys.length; i++) {
     const hand = await page.evaluate(() => {
-      const h = document.querySelector("#stk .stk-card.hand");
+      const h = document.querySelector("#stk .rvw-row.hand");
       if (!h) return null;
-      const src = h.querySelector(".stk-src");
+      /* the file is its group heading's name, or, put Later, the card's own source */
+      const src = h.querySelector(".ba-src") || h.closest(".rvw-g").querySelector(".rvw-who");
       return { key: h.getAttribute("data-key") || "", file: src ? src.getAttribute("data-file") || "" : "" };
     });
     if (!hand) break;
     const k = hand.file.indexOf(base) >= 0 ? keys.find((x) => hand.key.endsWith(":" + x)) : null;
     const v = k ? want[k] : null;
-    await page.evaluate(() => { const st = document.querySelector("#stkStage"); if (st) st.focus(); });
+    await page.evaluate((a) => {
+      const f = document.querySelector("#stk .rvw-row.hand .stk-from");
+      if (f) { f.value = a; f.dispatchEvent(new Event("input", { bubbles: true })); }
+      const st = document.querySelector("#stkStage"); if (st) st.focus();
+    }, who);
     await page.keyboard.press(v === "accept" ? "a" : v === "reject" ? "r" : "s");
     if (v) answered++;
     await sleep(420);
   }
-  await page.evaluate((a) => {
-    const f = Array.from(document.querySelectorAll("#stkTray .stk-from")).find((e) => (e.getAttribute("data-file") || "").indexOf(a.base) >= 0);
-    if (f) { f.value = a.who; f.dispatchEvent(new Event("input", { bubbles: true })); }
-  }, { base, who });
-  await sleep(150);
-  await press("#stkApply", 1800);
-  await settleOn(page, '!document.querySelector("#stkApply.busy")', { bound: 60000 });
+  await sleep(1800);   /* the writes are in turn behind the presses */
   return answered;
 }
 
@@ -234,7 +234,7 @@ async function main(argv) {
     await sleep(700);
 
     /* THE SECTION OPENS ON THE STACK since the review door's stage 3 (ed62ab8d, 2026-11-15), not on the list of files this
-       section read until then: every card says the file it came from (stk-src), which opens that file as the list's Open did,
+       section read until then: every file's heading names it (stk-src), which opens that file as the list's Open did,
        and an open file's aside lists the inbox's files and names the folder. What the list's row said of each file, its kind
        and what it proposes, the open file's head pane says (rvFacts). So section 1 reads the stack, then opens each file from
        it and reads its pane and aside, and comes back. Nothing is decided or written. */
@@ -303,8 +303,8 @@ async function main(argv) {
      * meeting cards here are held and its two new cards are not. MOVED WITH BOARD 1016 ITEM 7,
      * old: "12a Accept all ticks the two cards coming in and leaves the three held rows, each
      * marked, with the reason at the head"; new: the table has no Accept all, the held rows are
-     * still marked with the reason at the head, and the stack's Shift A never takes one
-     * (tests/review-door.mjs rd18). */
+     * still marked with the reason at the head, and Review's Shift A never takes one
+     * (tests/review-page.mjs rp12). */
     const beforeHeld = fingerprint(screenDir);
     await press('[data-act="stk-src"][data-file*="stranger"]', 900);
     await settleOn(page, 'document.querySelectorAll("#main table.rvq tr").length > 1', { bound: 30000 });
@@ -373,7 +373,7 @@ async function main(argv) {
      * table has no Land, and the stack attributes a file to its desk unless a name is typed
      * (stkFrom); the module's refusal stays held at the command line (tests/review.mjs).
      * MOVED, old: "3c with a name it lands and the screen goes back to the folder"; new: the
-     * same rows answered in the stack, the name typed under Apply, and Apply writes. */
+     * same rows answered in the stack, each answer written at once. */
     const before = fingerprint(screenDir);
     const want3 = {};
     ACCEPT.forEach((k) => { want3[k] = "accept"; });
@@ -384,7 +384,7 @@ async function main(argv) {
       text: document.querySelector("#main").textContent,
     })`));
     check(answered3 === 3 && after.screen === "proposals" && fingerprint(screenDir) !== before,
-      "3c with a name typed under Apply the stack's answers land, and the screen stays in the section: " + answered3 + " answered");
+      "3c the stack's answers are written as they are given, and the screen stays in the section: " + answered3 + " answered");
 
     /* ---- 9. THE DISCS IN THE CORNER (board 616) ----------------------------------------------
      *
@@ -481,8 +481,8 @@ async function main(argv) {
     /* RETIRED WITH BOARD 1016 ITEM 7: "5b Accept all ticks every WAITING row ... and the doors give
        way to what the screen says after it", "5c and the button that writes still counts what was
        actually ticked" and "5d Undo puts every tick back and the doors with them" - the table has
-       no Accept all and no Land. The stack's own answers, Take back and Apply are
-       tests/review-door.mjs rd16 to rd24. The import is decided row by row in the stack: every
+       no Accept all and no Land. Review's own answers and Undo are
+       tests/review-page.mjs rp9 to rp15. The import is decided row by row in Review: every
        row still waiting, as the command line's twin accepts every pending key below. */
     const strangerOpen = await openProposal(screenDir, path.join(screenDir, INBOX, "stranger.ec"));
     const want5 = {};
@@ -495,8 +495,11 @@ async function main(argv) {
 
   /* ---- 2. THE SAME DECISIONS AT THE COMMAND LINE -------------------------------------------- */
 
+  /* The name the screen attributes a file to: its own, or the one typed where it does not say. */
+  const whose = async (name) => { const o = await openProposal(cliDir, path.join(cliDir, INBOX, name));
+    return o.importedFrom || o.deskName || (o.desk ? "" : o.name) || WHO; };
   const args = [path.join(ROOT, "tools", "review.mjs"), cliDir,
-    path.join(cliDir, INBOX, "desk-four.ec"), "--from", WHO];
+    path.join(cliDir, INBOX, "desk-four.ec"), "--from", await whose("desk-four.ec")];
   ACCEPT.forEach(k => args.push("--accept", k));
   REJECT.forEach(k => args.push("--reject", k));
   const cli = spawnSync(process.execPath, args, { cwd: ROOT, encoding: "utf8" });
@@ -510,7 +513,7 @@ async function main(argv) {
   const strangerAt = path.join(cliDir, INBOX, "stranger.ec");
   const inQueue = await reviewProposal({ project: cliDir, file: strangerAt, rules: [],
                                           write: false });
-  const args2 = [path.join(ROOT, "tools", "review.mjs"), cliDir, strangerAt, "--from", WHO];
+  const args2 = [path.join(ROOT, "tools", "review.mjs"), cliDir, strangerAt, "--from", await whose("stranger.ec")];
   inQueue.pending.forEach(c => args2.push("--accept", c.key));
   const cli2 = spawnSync(process.execPath, args2, { cwd: ROOT, encoding: "utf8" });
   check((cli2.status === 0 || cli2.status === 1) && inQueue.pending.length > 0,
@@ -534,12 +537,16 @@ async function main(argv) {
     "4h and the two doors leave the same files in the same folders, the settled ones put away"
     + " in " + DECIDED + "/: " + folders(screenDir));
 
-  /* The log, with the clock taken out of it: the two doors were minutes apart and nothing else
-     in the record is allowed to differ. */
-  const flat = (p) => JSON.stringify(readJson(p), (k, v) => k === "at" ? "<when>" : v, 1);
+  /* What the log decided, with the clock taken out of it: the stack writes an entry an answer and the command line one a
+     file, so the keys, the names they are under and the decisions remembered are what is held against each other. */
+  const flat = (p) => {
+    const log = readJson(p), all = (k) => [].concat(...log.reviews.map((r) => r[k] || [])).sort();
+    return JSON.stringify([all("accepted"), all("rejected"), Array.from(new Set(log.reviews.map((r) => r.from))).sort(),
+      (log.decided || []).map((d) => JSON.stringify(d, (k, v) => k === "at" ? "<when>" : v)).sort()]);
+  };
   check(flat(path.join(screenDir, REVIEW_LOG)) === flat(path.join(cliDir, REVIEW_LOG)),
     "4d and the review log matches once the clock is normalised, so the attribution, the"
-    + " accepted keys, the rejected ones and the file's own hash all agree");
+    + " accepted keys, the rejected ones and the decisions remembered all agree");
 
   const landed = readJson(a);
   const card = (cat, id) => cat.cards.find(c => c.id === id);

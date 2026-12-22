@@ -4845,8 +4845,8 @@ await leg("si97", async () => {
   const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
   const planted = PLANTS_OFF ? { off: "skipped" } : {};
   const plants = [
-    ["seat-team-shell-list", "return Object.assign({ people: rows, invites, confirms, relay: !!relayId }, red ? { reduction: red } : {}, staysKept.length ? { staysKept } : {}, /* plant:seat-team-shell-list */\n    left.length ? { left } : {}, noSeat.length ? { noSeat } : {});", "return { people: rows, invites, confirms };", "listRed"],
-    ["seat-team-shell-stay", "if (!a || a.ok !== true) throw R.refuse(licenceSaid(a && (C.STAY_REFUSED[a.reason] || a.reason))); /* plant:seat-team-shell-stay */", "if (!a || a.ok !== true) throw R.refuse(licenceSaid(\"unreached\"));", "refusals"],
+    ["seat-team-shell-list", "return Object.assign({ people: rows, members, away, unnamed, invites, confirms, relay: !!relayId }, red ? { reduction: red } : {}, staysKept.length ? { staysKept } : {}, /* plant:seat-team-shell-list */\n    left.length ? { left } : {}, noSeat.length ? { noSeat } : {});", "return { people: rows, invites, confirms };", "listRed"],
+    ["seat-team-shell-stay", "if (!a || a.ok !== true) throw R.refuse(licenceSaidElse(a && (C.STAY_REFUSED[a.reason] || a.reason))); /* plant:seat-team-shell-stay */", "if (!a || a.ok !== true) throw R.refuse(licenceSaid(\"unreached\"));", "refusals"],
     /* One seat: seat/stay takes no kind, so the shell sends the chosen persons as the client's second argument. */
     ["stay-shell-persons", "const a = await C.seatStay(wire.licenceRequest, open, persons, Date.now()); /* plant:stay-shell-persons */",
       "const a = await C.seatStay(wire.licenceRequest, open, \"desk\", persons, Date.now());", "staySent"],

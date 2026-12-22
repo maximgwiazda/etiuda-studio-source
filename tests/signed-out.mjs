@@ -117,7 +117,7 @@ const STOPPED = Object.assign({}, IN, { works: false, licence: { status: "trial-
 const wire = (p) => Promise.resolve(p).then((v) => JSON.parse(J(Object.assign({ error: null }, v))))
   .catch((e) => ({ error: e && e.message ? e.message : String(e), said: (e && e.said) || null, disk: !!(e && e.disk) }));
 /* what a leg sets: the licence read, what a sign-out answers, the language, a disk that refuses a card, an answer held back */
-let LIC = IN, INS = () => IN, OUTS = () => OUT, LANG = "en", REFUSED = false, NOFACTS = false, HELD = null, LISTED = [], ASIDE = null;
+let LIC = IN, INS = () => IN, OUTS = () => OUT, LANG = "en", REFUSED = false, NOFACTS = false, HELD = null, LISTED = [], ASIDE = null, HANDED = null;
 const NO_SAVE = "This reply was refused by the program.";
 const CALLS = [];
 const called = (v) => CALLS.filter((c) => c.split(":")[0] === v);
@@ -131,12 +131,13 @@ const handlers = {
   },
   tabs: async () => [],
   host: async () => ({ version: "0.1.0", theme: "light", lang: LANG, signIn: OFFER, providers: OFFER, tour: { offered: true, taken: true },
-    langs: { builtIn: ["en", "pl"], endonyms: { en: "English", pl: "Polski" } }, tabs: { open: [{ dir, name: "Harbour" }], on: dir }, editorsAside: ASIDE }),
+    langs: { builtIn: ["en", "pl"], endonyms: { en: "English", pl: "Polski" } }, tabs: { open: [{ dir, name: "Harbour" }], on: dir }, editorsAside: (HANDED = ASIDE) }),
   licence: async () => LIC,
   licenceSignIn: async () => { LIC = INS(); return LIC; },
   accountSwitch: async (how) => { if (how === "stay") LIC = Object.assign({}, LIC, { switching: null, restarts: undefined }); return how === "go" || how === "now" ? Object.assign({}, LIC, { went: !!LIC.switching }) : LIC; },
   /* the shell keeps of what it handed only the places the page says are still due (shell/main.js studio:editors-aside) */
-  editorsAside: async (due) => { if (Array.isArray(due) && ASIDE) { ASIDE = ASIDE.filter((_x, i) => due.indexOf(i) >= 0); if (!ASIDE.length) ASIDE = null; } return { kept: ASIDE ? ASIDE.length : 0 }; },
+  editorsAside: async (due) => { if (Array.isArray(due) && HANDED) { ASIDE = HANDED.filter((_x, i) => due.indexOf(i) >= 0); if (!ASIDE.length) ASIDE = null; } return { kept: ASIDE ? ASIDE.length : 0 }; },
+  editorsKept: async () => ({ kept: true }),
   licenceSignOut: async (how) => { const r = OUTS(how); LIC = Object.assign({}, r); delete LIC.signOut; return r; },
   teams: async () => ({ ok: true, teams: [] }), proposals: async () => [], aiDrafts: async () => [], aiSettings: async () => ({}),
   tour: async () => ({ offered: true, taken: true }), seatNames: async () => [], lintProject: async () => [], shortcuts: async () => ({}),
@@ -650,15 +651,14 @@ leg("so27", async (id) => {
   const asked = (page) => page.evaluate(() => { const d = document.querySelector("#scrim:not([hidden]) #dlg"); return d ? { h: (d.querySelector("h2") || {}).textContent, said: (d.querySelector("[data-err]") || {}).textContent || "" } : null; });
   const restart = async (page) => { await tap(page, '#dlg [data-act="studio-close-go"]'); await settle(page, 600); };
   const SLOW = "Some changes are still being saved, and Studio restarts by itself once they are. Clicking Restart does not wait, and changes not yet saved will be lost.";
-  /* The shell's switch over a page: `out.unsaved` is the page's word that an editor holds changes, `out.store` the store the shell writes. */
+  /* The shell's switch over a page: `out.unsaved` is the page's word that an editor holds changes, `out.kept` the editors' typing the shell writes. */
   const shellOver = (run, out, ms) => {
     const win = { isDestroyed: () => false, get etiudaEditorsUnsaved() { return !!out.unsaved; }, webContents: { executeJavaScript: run } };
-    out.store = out.store || {};
-    return new Function("theWindow", "relaunchAfterReset", "licenceSignal", "HIDE_WAIT_MS", "readStore", "writeStore", "let verbsRunning = 0;\n" + part("async function askPage(", "const HIDE_WAIT_MS") + part("async function pageFlushed(", "function goAway(")
+    return new Function("theWindow", "relaunchAfterReset", "licenceSignal", "HIDE_WAIT_MS", "typingKept", "let verbsRunning = 0;\n" + part("async function askPage(", "const HIDE_WAIT_MS") + part("async function pageFlushed(", "function goAway(")
       + part("let accountSwitch = null;", "/* A switch not made is dropped") + "accountSwitch = { home: \"\", landed: true }; return { goes: switchGoes, held: switchHeld };")(win, () => { out.exits++; }, () => { out.signals++; }, ms,
-      () => JSON.parse(J(out.store)), (v) => { out.store = JSON.parse(J(v)); return true; });
+      { put: (list) => { out.kept = JSON.parse(J(list)); return true; } });
   };
-  const typedKept = (out) => J(out.store.editorsAside || null).indexOf("Berth held") >= 0;
+  const typedKept = (out) => J(out.kept || null).indexOf("Berth held") >= 0;
   {
     const page = await boot(browser), out = { exits: 0, signals: 0 }, shell = shellOver((src) => page.evaluate(src), out, 15000);
     await factsTyped(page);
@@ -706,7 +706,7 @@ leg("so27", async (id) => {
     const told = called("accountSwitch"), left = await asked(page), unsaved = called("editorsUnsaved").pop();
     await shell.goes(true);
     if (first.exits !== 0 || first.signals !== 1 || !first.switching || !ask || ask.said !== words || early !== 0 || J(told) !== J(['accountSwitch:"' + (press ? "now" : "go") + '"'])
-      || left || out.exits !== 1 || typedKept(out) !== typed || (typed && unsaved === "editorsUnsaved:false")) bad[how] = { first, ask, early, told, left, unsaved, exits: out.exits, store: J(out.store).slice(0, 160) };
+      || left || out.exits !== 1 || typedKept(out) !== typed || (typed && unsaved === "editorsUnsaved:false")) bad[how] = { first, ask, early, told, left, unsaved, exits: out.exits, kept: J(out.kept || null).slice(0, 160) };
     await page.close(); lands();
   }
   /* A page that does not hand its editors' typing over holds the switch, as a refused save does. */
@@ -762,7 +762,7 @@ const PLANTS = [
   { mark: "sw-stay-told", leg: "so27", rel: "ui/app.js", line: "" },
   { mark: "sw-names-none", leg: "so27", rel: "ui/app.js", line: "    const list = edUnsavedAll();" },
   { mark: "es-aside", leg: "so23", rel: "ui/app.js", line: "" },
-  { mark: "es-back", leg: "so23", rel: "ui/app.js", line: "              void edOpenTag;" },
+  { mark: "es-back", leg: "so23", rel: "ui/app.js", line: "    void edOpenTag;" },
   { mark: "es-back-due", leg: "so28", rel: "ui/app.js", line: "" },
   { mark: "sw-refused", leg: "so27", rel: "shell/main.js", line: "" },
   { mark: "sw-sends-first", leg: "so27", rel: "ui/app.js", line: "" },

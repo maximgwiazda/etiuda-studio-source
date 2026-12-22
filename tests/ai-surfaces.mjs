@@ -1044,7 +1044,7 @@ await block(async () => {
 
   /* Changing it changes the language the proposal's text goes into when accepted (board 1016). The table does not decide acceptance
      (it was the row's Accept and the table's Land): the picker writes the proposal at once, and the acceptance is the
-     verb the stack's Apply calls (stkApply, proposalDecide) on the file as the picker left it. */
+     verb the stack's answer calls (stkWrite, proposalDecide) on the file as the picker left it. */
   await ACTS["rv-lang"]({ getAttribute: (k) => ({ "data-act": "rv-lang", "data-k": c.key })[k] || null, value: "pl" });
   await Studio.decideProposal(dir, modelOpen.file, { [c.key]: "accept" }, "The lead", null);
   const cardAfter = cardIn(dir, c.id) || {};

@@ -29,7 +29,7 @@ export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /* The bridge's names that write a catalog, and those that would leave the computer or change a team. */
 export const WRITES = ["saveCard", "addCard", "duplicateCard", "deleteCard", "retireCard", "restoreCard", "undoDelete", "addTag", "renameTag", "saveTag",
-  "moveTag", "deleteTags", "addLang", "moveLang", "removeLang", "setCommentLang", "saveFacts", "saveVariables", "retireCards", "moveCards", "deleteCards",
+  "moveTag", "deleteTags", "answerUndo", "addLang", "moveLang", "removeLang", "setCommentLang", "saveFacts", "saveVariables", "retireCards", "moveCards", "deleteCards",
   "undoBulk", "commitCards", "dismissMany", "dismissLikely", "dismissPair", "leaveFinding", "dismissChangedNumber", "undoChange", "restoreText",
   "replacePlaces", "importLand", "importPaste", "importDropped", "sheetLand", "upgradeLand", "renameProject", "changeFileName", "proposalDecide",
   "proposalRevert", "flagKeep", "restoreEdition", "draftsSave", "linkedCopy", "bringUp", "baseTake", "newProject", "discardUntouched", "practiceAdd"];
@@ -121,9 +121,9 @@ export async function tourWorld(o) {
   };
   ["addTag", "saveTag", "deleteTag", "deleteTags", "moveTag", "addCard", "saveCard", "deleteCard", "deleteCards", "retireCard", "retireCards",
     "restoreCard", "duplicateCard", "undoBulk", "undoDelete", "cardHistory", "renameTag", "diffEditions", "restoreEdition", "addLang", "moveLang", "publishPlan",
-    "changesSince", "undoChange", "leaveFinding", "dismissLikely", "commitCards", "dismissMany", "findPlaces", "replacePlaces", "saveFacts", "saveVariables",
+    "changesSince", "undoChange", "answerUndo", "leaveFinding", "dismissLikely", "commitCards", "dismissMany", "findPlaces", "replacePlaces", "saveFacts", "saveVariables",
     "stats", "diffCardEditions", "reviewCount"].forEach((k) => {
-    const fn = k === "stats" ? Studio.statsFor : k === "reviewCount" ? Studio.reviewCounts : Studio[k];
+    const fn = k === "stats" ? Studio.statsFor : k === "reviewCount" ? Studio.reviewCounts : k === "answerUndo" ? Studio.undoAnswer : Studio[k];
     handlers[k] = (...a) => wire(fn ? fn(...a) : {});
   });
 

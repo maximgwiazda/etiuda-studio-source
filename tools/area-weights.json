@@ -4,7 +4,7 @@
  "seconds": {
   "tests/gate-run.mjs": 933,
   "tests/relay-studio.mjs": 756,
-  "tests/review-door.mjs": 410,
+  "tests/review-page.mjs": 120,
   "tests/engine-build.mjs": 261,
   "tests/dots-hug.mjs": 209,
   "tests/dots-ground-only.mjs": 150,

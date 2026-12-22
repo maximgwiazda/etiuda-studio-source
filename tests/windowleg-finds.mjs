@@ -14,8 +14,8 @@
  *   wlf2 every T() of ui/app.js whose argument is no literal is one polish.mjs 4a names (its INDIRECT list, read out of that
  *        file), and every literal is a pair of the table (5a): the band's first tab says Team, Library or Overview by a T() at
  *        each word, so the scan reads the words, and the same tab says Biblioteka in Polish
- *   wlf3 the line a stack card gives for a request sent again is whole sentences handed to T(), the two forms of it, in Polish
- *        too, with who and when
+ *   wlf3 the line a Review card gives for a request sent again is a whole sentence handed to T(), in Polish too, with who and
+ *        when, and is never said of the person's own edit
  *   wlf4 Settings' Keyboard shortcuts rows and the registry's labels say Ctrl+Up and Delete in Polish as the table gives them
  *        ("Ctrl+strzalka w gore", "Usun"), and every other chord as its own text, in English as it was
  *   wlf5 every refusal frame the node half builds is a pair of the table or a declared NO_TWIN (polish.mjs 7a), which asks
@@ -24,7 +24,7 @@
  *        string. The reading is polish.mjs's own scanner (framesIn), taken out of that file's text so there is one of it.
  *
  * THE PLANTS (tests/plant-copy.mjs), each in a scratch copy of the tree and each turning its own leg red alone: the cell without
- * its date (wlf1), the chosen-word T() (wlf2), the sent line's T() over a chosen constant (wlf2), the same line without its dropped form (wlf3), the chord's plain text (wlf4),
+ * its date (wlf1), the chosen-word T() (wlf2), the sent line's T() over a chosen constant (wlf2), the card without its sent-again line (wlf3), the chord's plain text (wlf4),
  * a frame's tail back in a variable (wlf5), a column override note back in single quotes (wlf5) and the licence refusal's local
  * wrapper back under the name refuse (wlf5).
  *
@@ -132,19 +132,18 @@ if (want("wlf2")) {
     { indirectNow: lit.indirect.filter((x) => INDIRECT.indexOf(x) < 0), listedNotFound: INDIRECT.filter((x) => lit.indirect.indexOf(x) < 0), undeclared: undeclared.slice(0, 3), saysEn, saysPl });
 }
 
-/* ---- wlf3: the stack card's sent-again line -------------------------------------------------------------------------------- */
+/* ---- wlf3: the card's sent-again line -------------------------------------------------------------------------------- */
 if (want("wlf3")) {
   const card = (lang, changed) => {
     const h = loadPage({ api: {}, uiLang: lang });
-    return textOf(h.page.stkCardHtml({ kind: "team", tag: "Tag", title: "Title", body: "<p>Body</p>", changed }));
+    h.page.S.stack = { refused: {} };
+    return textOf(h.page.stkCardHtml({ kind: "team", tag: "", title: "Title", body: "<p>Body</p>", changed }));
   };
   const when = "2026-11-20T10:05:00";
-  const enW = card("en", { who: "Pier desk", at: when }), enD = card("en", { who: "Pier desk", at: when, dropped: true });
-  const plW = card("pl", { who: "Pier desk", at: when }), plD = card("pl", { who: "Pier desk", at: when, dropped: true });
-  check(/Pier desk sent this again at 10:05\./.test(enW) && !/dropped/.test(enW)
-    && /Pier desk sent this again at 10:05, so the earlier answer was dropped\./.test(enD)
-    && /Przesłano ponownie o 10:05: Pier desk\./.test(plW) && !/cześniejsza/.test(plW) && /Przesłano ponownie o 10:05: Pier desk\. Wcześniejsza decyzja przestała obowiązywać\./.test(plD),
-    "wlf3 a stack card's sent-again line is the sentence of its two forms, said in English and in Polish with who and when", { enW, enD, plW, plD });
+  const en = card("en", { who: "Pier desk", at: when }), pl = card("pl", { who: "Pier desk", at: when });
+  const own = card("en", { who: "Pier desk", at: when, own: true });
+  check(/Pier desk sent this again at 10:05\./.test(en) && /Przesłano ponownie o 10:05: Pier desk\./.test(pl) && !/sent this again/.test(own),
+    "wlf3 a Review card's sent-again line is said in English and in Polish with who and when, and never of the person's own edit", { en, pl, own });
 }
 
 /* ---- wlf4: two chords in Polish -------------------------------------------------------------------------------------------- */
@@ -182,7 +181,7 @@ copyPlants({
     { mark: "wf-dated", leg: "wlf1", rel: "ui/app.js", line: '      + "<td>" + esc(publishedWords(p)) + "</td>"' },
     { mark: "wf-home", leg: "wlf2", rel: "ui/app.js", line: '      + \' data-act="to-projects" tabindex="0">\' + I("home") + esc(T(S.home === "team" ? "Team" : S.home === "library" ? "Library" : "Overview")) + "</span>");' },
     { mark: "stk-sent", leg: "wlf2", rel: "ui/app.js", line: '    const sent = changed ? T(changed.dropped ? sentDrop : sentWhen, sentVars) : "";' },
-    { mark: "stk-sent", leg: "wlf3", rel: "ui/app.js", line: '    const sent = changed ? T("{DESK} sent this again at {TIME}.", sentVars) : "";' },
+    { mark: "stk-sent", leg: "wlf3", rel: "ui/app.js", line: '    const sent = "";' },
     { mark: "wf-chord", leg: "wlf4", rel: "ui/app.js", line: "  const chordSaid = (text) => text;" },
     { mark: "wf-tail", leg: "wlf5", rel: "src/import.mjs", line: "          + tailLine," },
     { mark: "wf-override", leg: "wlf5", rel: "src/mapping.mjs", line: "      errorNotes.push(noteOf('the column override names a column the file does not have: \"{H}\"'," },

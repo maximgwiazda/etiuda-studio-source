@@ -17,8 +17,8 @@
  *   rp2a "a decided row folds to one line saying what was decided, with Undo" and rp2b "Undo takes it back to undecided" - a
  *        row decides nothing, so nothing folds; tests/triage.mjs wy2b holds that no control on the table decides.
  *   rp6a "Land in place writes what was accepted and says it over the list" and rp6b "the file with nothing left reads
- *        Decided" - the table has no Land; the stack's Apply writes, tests/triage.mjs wy4 and tests/review-door.mjs rd24, and
- *        a file applied whole says so there, rd47.
+ *        Decided" - the table has no Land; each answer in Review is written as it is given, tests/triage.mjs wy4 and
+ *        tests/review-page.mjs rp15.
  *
  * WHAT IT CANNOT SEE: the timer that reads the inbox (the stand-in's timers are the leg's own), the bubble's placement (the
  * engine's placer is not imported into the vm), and every motion. The vendor's eye on the preview is the oracle for those.

@@ -367,8 +367,8 @@ const CHECKS = {
     w.P.S.section = "proposals";
     w.P.S.stack = Object.assign(w.P.S.stack || {}, { items: [{ key: "check:x", kind: "check", finding, title: "Wharf lantern" }] });
     const mend = node("button", { type: "button", class: "stk-k yes", "data-act": "stk-a", "data-a": "yes" }, [], "Mend the reply");
-    const cardEl = node("div", { class: "stk-card stk-check", "data-act": "stk-go", "data-key": "check:x", "data-ctx": "finding", "data-id": w.card.id }, [
-      node("div", { class: "stk-keys" }, [mend])]);
+    const cardEl = node("div", { class: "rvw-row stk-check hand ba-card", "data-act": "stk-go", "data-key": "check:x", "data-ctx": "finding", "data-id": w.card.id }, [
+      node("div", { class: "ba-keys" }, [mend])]);
     w.fire("contextmenu", ev("contextmenu", cardEl.children[0]));
     const f = w.saids();
     if (f[0] !== "Mend the reply" || f.indexOf("Copy the finding") < 0 || f.indexOf("Copy the reply's title") < 0 || f.indexOf("Mend the reply") < 0) return no("om9", "the finding's card: rows " + JSON.stringify(f));

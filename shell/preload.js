@@ -57,8 +57,10 @@ contextBridge.exposeInMainWorld("STUDIO", {
   tour: (v) => ipcRenderer.invoke("studio:tour", v),
   /* The projects open in the band and the one on screen, sent whole at every change. */
   tabs: (v) => ipcRenderer.invoke("studio:tabs", v),
-  /* The places, in the list of editors' typing the start handed over, still not given back. */
-  editorsAside: (due) => ipcRenderer.invoke("studio:editors-aside", due),
+  /* The places, in the list of editors' typing the start handed over, still not given back, and what the editors hold now. */
+  editorsAside: (due, open) => ipcRenderer.invoke("studio:editors-aside", due, open),
+  /* What the editors hold unsaved now, kept on this computer's disk in place of what was kept before. */
+  editorsKept: (open) => ipcRenderer.invoke("studio:editors-kept", open),
   newProject: (name, langs, opts) => ipcRenderer.invoke("studio:new", name, langs, opts),
   newFolder: (name, numbered) => ipcRenderer.invoke("studio:new-folder", name, numbered),
   practiceAdd: () => ipcRenderer.invoke("studio:practice-add"),
@@ -206,6 +208,7 @@ contextBridge.exposeInMainWorld("STUDIO", {
   onRelaySyncNote: (fn) => ipcRenderer.on("studio:relay-sync-note", (_e, v) => fn(v)),
   proposalOpen: (dir, file, lang) => ipcRenderer.invoke("studio:proposal-open", dir, file, lang),
   proposalDecide: (dir, file, decisions, from, note, seen) => ipcRenderer.invoke("studio:proposal-decide", dir, file, decisions, from, note, seen),
+  answerUndo: (dir, id) => ipcRenderer.invoke("studio:answer-undo", dir, id),
   /* THE SIBLING OF proposalDecide (604): the marked passages a person pressed, put back into
      the proposal before the ticks land. A list of {card, lang, marks}. */
   proposalRevert: (dir, file, reverts) => ipcRenderer.invoke("studio:proposal-revert", dir, file, reverts),

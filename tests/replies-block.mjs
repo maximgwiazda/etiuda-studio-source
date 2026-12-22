@@ -118,9 +118,9 @@ async function markerLines(LAB, P) {
   const two = other("New.\n[step]\nMore."); two.cards.find((c) => c.id === id).body.pl = "Nowe.";
   const inbox2 = write(path.join(dir, "inbox", "sent-two.ec"), two);
   roads.proposals = await tried(() => S.decideProposal(dir, inbox2, { ["card:" + id + ":body.en"]: "accept", ["card:" + id + ":body.pl"]: "accept" }, "Desk"));
-  /* Review puts "Not applied:" before it, so there the sentence goes on in lower case. */
+  /* Review puts "Not saved." before it, so there the sentence opens with a capital and says the decision can be made again. */
   const inReview = ["proposal", "proposals"].map((k) => P.__get("stkRefusedLine")({ said: { frame: (roads[k] || {}).frame || "", vars: { TITLE: title, LINE: "[step]" } } }).replace(/\u00a0/g, " "));
-  const lower = ["The proposal is", "The proposals are"].every((s, i) => inReview[i] === "Not applied: in the reply “" + title + "”, the line [step] would mark a step or an alternative, but that reply is a single text. " + s + " still waiting.");
+  const said = ["The proposal is", "The proposals are"].every((s, i) => inReview[i] === "Not saved. In the reply “" + title + "”, the line [step] would mark a step or an alternative, but that reply is a single text. " + s + " still waiting. The decision can be made again.");
   /* Refused, each waits as it did. */
   const queue = (await S.reviewCounts(dir)).files;
   const csv = path.join(LAB, "pile.csv");
@@ -143,7 +143,7 @@ async function markerLines(LAB, P) {
   const cover = P.__get("upgradeCoverHtml")().replace(/\u00a0/g, " ");
   const noted = !P.S.up.problems.length && cover.includes("In the reply “" + title + " two”, the line [stpe] is in square brackets but does not mark a step or an alternative, so it will be shown as text. Other such lines: 1.");
   P.S.up = null;
-  check(refused && lower && back === true && finding === 1 && titled === "Held.\n[step]\nText." && here(typed, "[step]") && noted,
+  check(refused && said && back === true && finding === 1 && titled === "Held.\n[step]\nText." && here(typed, "[step]") && noted,
     "rb11 Replace, a restored text, a proposal and an import refuse it too, naming the reply; one already held opens, Checks names it and its title still saves; a catalog file's cover names a line in brackets that divides nothing: "
     + JSON.stringify({ roads, queue, refused, inReview, back, finding, titled, typed, noted }));
 }

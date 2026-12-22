@@ -83,7 +83,8 @@ function renamePatiently(from, to, tries = TRIES, pauseMs = PAUSE_MS) {
  *  `at` rather than the sibling, because that is the file the person knows. `o.mode` is the sibling's mode, which the rename
  *  carries to `at` (OWNER_ONLY for a signing key and its copies); none leaves the system's default. `o.was` is the Buffer the
  *  caller read `at` as: the file is then replaced only while it still holds exactly those bytes (see the lock above), or the
- *  write throws `stale` (changed under it) or `locked` (another Studio's lock would not let go), leaving the file as it was. */
+ *  write throws `stale` (changed under it) or `locked` (another Studio's lock would not let go), leaving the file as it was. `o.tries` is
+ *  how often the rename is asked for, where the caller writes again soon and must not wait. */
 function writeWhole(at, text, o) {
   const tmp = tempName(at); /* plant:write-unique-temp */
   const mode = o && Number.isInteger(o.mode) ? o.mode : undefined;
@@ -107,7 +108,7 @@ function writeWhole(at, text, o) {
         if (!(now && now.equals(o.was))) { const e = new Error("changed since it was read: " + at); e.stale = true; throw e; } /* plant:esv-stale */
         renamePatiently(tmp, at);
       } finally { unlock(); }
-    } else renamePatiently(tmp, at);
+    } else renamePatiently(tmp, at, o && o.tries);
   } catch (e) {
     if (fd !== null) { try { fs.closeSync(fd); } catch { /* ignore */ } }
     try { fs.unlinkSync(tmp); } catch { /* never made, or already gone */ } /* plant:write-clean-temp */

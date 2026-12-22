@@ -563,16 +563,16 @@ async function main(argv) {
       "6c and the second step and the foot of the first cover follow the answer rather than promising"
       + " a draft: " + JSON.stringify(step1.steps[1]) + ", " + JSON.stringify(foot2));
     await w.press('[data-act="wiz-land"][data-v="one"]', 2200);
-    await settleOn(w.page, '!!document.querySelector("#stk .stk-card.hand")', { bound: 30000 });
+    await settleOn(w.page, '!!document.querySelector("#stk .rvw-row.hand")', { bound: 30000 });
     const queue = JSON.parse(await w.page.evaluate(`JSON.stringify({
       screen: window.STUDIO_READY.screen,
       h1: (document.querySelector("#main h1") || {}).textContent || "",
-      src: ((document.querySelector("#stk .stk-card.hand .stk-src") || {}).textContent || "").trim(),
+      src: ((document.querySelector("#stk .rvw-who") || {}).textContent || "").trim(),
     })`));
-    /* The file is named by the one the person chose a moment ago, now on the stack's card. Moved, old: "it opens
-       on its rows one at a time, naming the file the person chose" in the walk's lede; new: the stack, its card's source. */
+    /* The file is named by the one the person chose a moment ago, now in Review's heading for that file. Moved, old: "it opens
+       on its rows one at a time, naming the file the person chose" in the walk's lede; new: Review, the file's heading. */
     check(queue.screen === "proposals" && queue.h1 === "Review" && queue.src === "macros.csv",
-      "6d Land sends it to the review queue rather than to a landing cover, and the stack opens on its rows,"
+      "6d Land sends it to the review queue rather than to a landing cover, and Review opens on its rows,"
       + " naming the file the person chose: " + JSON.stringify(queue.src));
 
     landedAt = path.join(axleScreen, INBOX, "macros.ec");
@@ -581,32 +581,31 @@ async function main(argv) {
       + " it: " + path.basename(landedAt) + ", " + fs.readdirSync(projects).length
       + " project folder(s) before and after");
 
-    /* NOTHING IS TYPED INTO THE ATTRIBUTION FIELD: the stack attributes an import's rows to
-       the file they came from unless a name is typed under Apply (stkFrom), and Apply is pressed on what the screen offers.
-       Every imported row is answered yes in the stack (its chip filters out anything else waiting), one key at a time with
-       the 340 ms the keys rest after an answer, and then Apply. MOVED with board 1016 item 7, old: "one at a time an import
-       asks for no attribution, and Land logs the imported file's name"; new: the stack's A and Apply, the same log. */
-    await w.page.evaluate(() => { const b = document.querySelector('#stkKinds [data-k="import"]'); if (b) b.click(); });
+    /* NO NAME IS ASKED FOR AN IMPORT: its file says whose it is (stkFrom), so no card holds the field, and each answer is
+       written as it is given. Every imported row is answered yes in Review (its part of the sentence filters out anything else waiting),
+       one key at a time. MOVED with board 1016 item 7, old: "one at a time an
+       import asks for no attribution, and Land logs the imported file's name"; new: Review's A, the same log. */
+    await w.page.evaluate(() => { const b = document.querySelector('#stkLede [data-k="import"]'); if (b) b.click(); });
     await sleep(120);
+    let asked = 0;
     for (let i = 0; i < 200; i++) {
-      const more = await w.page.evaluate(() => !!document.querySelector("#stk .stk-card.hand"));
+      const more = await w.page.evaluate(() => !!document.querySelector("#stk .rvw-row.hand"));
       if (!more) break;
+      asked += await w.page.evaluate(() => document.querySelectorAll("#stk .stk-from").length);
       await w.page.evaluate(() => { const s = document.querySelector("#stkStage"); if (s) s.focus(); });
       await w.page.keyboard.press("a");
       await sleep(380);
     }
-    const typedFrom = await w.page.evaluate(() => Array.from(document.querySelectorAll("#stkTray .stk-from")).map((f) => f.value).join("|"));
     const logAt = path.join(axleScreen, "review-log.json");
-    await w.press("#stkApply", 2000);
-    await settleOn(w.page, '((document.querySelector("#stkApply") || {}).textContent || "").replace(/\\s+/g, " ").trim() === "Apply decided: 0"', { bound: 60000 });
+    await sleep(2000);
     const landErr = await w.page.evaluate(() =>
-      Array.from(document.querySelectorAll("#main .dashed, #stkTray .stk-refused")).map(e => e.textContent).join(" | "));
+      Array.from(document.querySelectorAll("#main .dashed, #stk .ba-refused")).map(e => e.textContent).join(" | "));
     const logged = fs.existsSync(logAt) ? JSON.parse(fs.readFileSync(logAt, "utf8")) : null;
     const lastFrom = logged && logged.reviews && logged.reviews.length
       ? logged.reviews[logged.reviews.length - 1].from : null;
-    check(typedFrom === "" && lastFrom === "macros.csv" && !/attributable/.test(landErr),
-      "6k the stack asks no attribution typed for an import, and Apply logs the imported file's name as where the rows"
-      + " came from: typed " + JSON.stringify(typedFrom) + ", logged from "
+    check(asked === 0 && lastFrom === "macros.csv" && !/attributable/.test(landErr),
+      "6k Review asks no name for an import, and an answer logs the imported file's name as where the rows"
+      + " came from: asked " + asked + ", logged from "
       + JSON.stringify(lastFrom) + (landErr ? ", said " + JSON.stringify(landErr.slice(0, 80)) : ""));
     /* AND WITH NOTHING IN IT LEFT TO DECIDE IT LEAVES THE INBOX (sense pass item 19), so the
        bytes the legs below compare are where it went. */

@@ -9,15 +9,12 @@
  *   pb3  Start over on a file is still the file picker
  *   pb4  Cancel on a paste says what it drops, on the box, after the split and on the first cover; on a file it says nothing
  *   pb5  in the stack, where a paste's rows are decided, its card names it in words and names no .csv or .ec file
- *   pb6  applied whole from the stack, the line where Decided was says the paste in words; an import into a project with no
- *        cards lands directly and its landing text says the same
+ *   pb6  an import into a project with no cards lands directly and its landing text says the paste in words
  *   pb7  a second paste waits beside the first as its own file, and its row is the one in hand
  *   pb8  in Polish
  *
  * MOVED WITH BOARD 1016 ITEM 7 (the stack is the one way to decide; the walk and the table's Land are gone), old and then new:
  *   pb5b "one at a time, the landing text says pasted text" - "in the stack, a paste's card names it in words".
- *   pb6a "from the list, the landing text and the banner over it say pasted text" - "applied whole from the stack, the line
- *        where Decided was says pasted text".
  *   pb7a "... and is the one opened" - "... and its row is the one in hand".
  *   pb8b "in Polish the landing text says wklejonego tekstu" - "in Polish the stack's card says wklejonego tekstu".
  *   pb9  the paste screen's language list holds the project's declared languages beside built-in ones
@@ -39,7 +36,7 @@ import { loadPage } from "./page-stand-in.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "paste-back");
-const EXPECTED = 16;
+const EXPECTED = 15;
 const source = process.env.PASTE_BACK_APP ? fs.readFileSync(path.resolve(process.env.PASTE_BACK_APP), "utf8") : undefined;
 
 let asserted = 0, failed = 0;
@@ -136,15 +133,8 @@ async function main(argv) {
   };
   const next = async () => { await P.ACTS["wiz-paste-next"](el({ "data-act": "wiz-paste-next" })); await sleep(30); };
   const landed = async (door) => { await P.ACTS["wiz-land"](el({ "data-act": "wiz-land", "data-v": door || "" })); await sleep(30); };
-  /* The stack's card in hand, and every card of one file answered yes and applied, through the closure's own names. */
+  /* The stack's card in hand, through the closure's own names. */
   const handOf = (pg) => { const st = pg.S.stack, pile = pg.__get("stkPile"); return st && pile ? pile()[st.at] || null : null; };
-  const applyAll = async (pg, file) => {
-    const st = pg.S.stack, left = pg.__get("stkLeft")().filter((x) => x.file === file);
-    left.forEach((x, i) => { st.answers[x.key] = pg.__get("stkRecord")(x, "yes", ++st.seq, ""); });
-    await pg.__get("stkApply")();
-    await sleep(30);
-    return st;
-  };
 
   const a = await S.newProject(root, "North shop", L);
   await carded(a.dir);
@@ -224,19 +214,6 @@ async function main(argv) {
     "pb5b in the stack, a paste's card names it in words: " + JSON.stringify(s5));
 
   /* ---- 6. THE LIST, AND A PROJECT WITH NO CARDS ----------------------------------------------------------------------- */
-
-  const c = await S.newProject(root, "East shop", L);
-  await carded(c.dir);
-  await into(c.dir);
-  await split(TWO);
-  await next();
-  await landed("");
-  const h6 = handOf(P);
-  const st6 = h6 ? await applyAll(P, h6.file) : null;
-  const s6 = plain(st6 && st6.wholes.length ? st6.wholes[st6.wholes.length - 1] : "");
-  const left6 = ((await wire(S.listProposals(c.dir))).proposals || []).filter((p) => p.ok && p.pending > 0).length;
-  check(s6 === IN_WORDS && !NAMES_A_FILE.test(s6) && left6 === 0,
-    "pb6a applied whole from the stack, the line where Decided was says pasted text: " + JSON.stringify(s6));
 
   const bare = await S.newProject(root, "Bare shop", L);
   await into(bare.dir);

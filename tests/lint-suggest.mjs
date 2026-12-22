@@ -253,20 +253,29 @@ async function main(argv) {
 
     /* The shell's door and the page's way to it. */
     const main6 = read("shell", "main.js"), preload6 = read("shell", "preload.js");
-    /* The page's call, as Apply will make it: on a copy of the project with no entries, D's finding is left through the
-       bridge. */
+    /* The page's call, as the stack's Leave as it is makes it: on a copy of the project with no entries, D's finding is left
+       through the bridge. */
     const pageDir6 = path.join(root, "bare-page");
     fs.cpSync(dir6, pageDir6, { recursive: true });
     const pj6 = JSON.parse(fs.readFileSync(path.join(pageDir6, "project.json"), "utf8"));
     delete pj6.findingsLeft;
     fs.writeFileSync(path.join(pageDir6, "project.json"), JSON.stringify(pj6, null, 1) + NL);
     const sent6 = [];
-    const pageHome6 = loadPage({ api: { leaveFinding: (...a) => { sent6.push(a); return wire(S.leaveFinding(...a)); } }, uiLang: "en" });
+    const pageHome6 = loadPage({ api: { leaveFinding: (...a) => { sent6.push(a); return wire(S.leaveFinding(...a)); },
+      open: (d) => wire(S.openProject(d)), proposals: async () => ({ error: null, ok: true, proposals: [] }) }, uiLang: "en" });
     const PP6 = pageHome6.page, pageOpen6 = await wire(S.openProject(pageDir6));
-    Object.assign(PP6.S, { open: pageOpen6, screen: "project", section: "cards", lang: "en" });
+    Object.assign(PP6.S, { open: pageOpen6, screen: "project", section: "proposals", lang: "en" });
     const dPage = rowOf6(pageOpen6.lint, id.d6);
     let pageKept = null;
-    try { pageKept = await PP6.__get("reviewLeave")(dPage); } catch (e) { pageKept = String(e && e.message || e); }
+    try {
+      await PP6.__get("stkLoad")();
+      const at6 = PP6.__get("stkPile")().findIndex((x) => x.finding && x.finding.card === id.d6);
+      PP6.S.stack.at = at6;
+      if (at6 >= 0) PP6.ACTS["stk-a"]({ getAttribute: (k) => (k === "data-a" ? "no" : null), closest: () => null });
+      await PP6.__get("stkWritten")();
+      await new Promise((done) => setTimeout(done, 60));
+      pageKept = at6 >= 0;
+    } catch (e) { pageKept = String(e && e.message || e); }
     check(pageKept === true && sent6.length === 1 && sent6[0][1] === id.d6 && sent6[0][2] === (dPage && dPage.why)
           && !rowOf6(PP6.S.open.lint, id.d6) && Array.isArray((JSON.parse(fs.readFileSync(path.join(pageDir6, "project.json"), "utf8")).findingsLeft || {})[id.d6]),
       "ls6e2 the page leaves a finding through the bridge with the card and the row's own line, and takes the answer's lint: "

@@ -545,10 +545,15 @@ async function main() {
       await type(page, "quay"); seen.libFound = await pills();
       await type(page, ""); seen.libBack = await pills();
       f.library = seen.libAll.all === 3 && seen.libFound.all === 1 && seen.libBack.all === 3;
-      /* REVIEW: the kinds' counts and the lede count what the words leave, and the whole again once they go */
-      const rv = () => page.evaluate(() => ({ lede: +((/\d+/.exec((document.querySelector("#stkLede") || {}).textContent || "") || [-1])[0]),
-        kinds: Array.from(document.querySelectorAll("#stkKinds .stk-kc b")).reduce((n, b) => n + (+b.textContent || 0), 0),
-        check: +((document.querySelector("#stkKinds .stk-check b") || {}).textContent || -1) }));
+      /* REVIEW: the sentence and its parts count what the words leave, and the whole again once they go */
+      /* the sentence's count and its parts'; with one kind waiting there are no parts, and the count is that kind's */
+      const rv = () => page.evaluate(() => {
+        const num = (el) => +((/\d+/.exec((el || {}).textContent || "") || [-1])[0]);
+        const lede = num(document.querySelector("#stkLede")), parts = Array.from(document.querySelectorAll("#stkLede .rvw-part"));
+        const rows = Array.from(document.querySelectorAll("#stkList .rvw-row[data-act]"));
+        return { lede, kinds: parts.length ? parts.reduce((n, b) => n + num(b), 0) : lede,
+          check: parts.length ? num(document.querySelector("#stkLede .rvw-part.stk-check")) : rows.length && rows.every((r) => r.classList.contains("stk-check")) ? lede : -1 };
+      });
       await act(page, "to-project", { "data-dir": S.dir }); await act(page, "section", { "data-v": "proposals" }); await sleep(600);
       seen.rvAll = await rv();
       await type(page, "availability"); await sleep(400); seen.rvFound = await rv();
@@ -628,7 +633,7 @@ async function main() {
       await type(page, "zzqqxx"); await sleep(400);
       const rvNone = await page.evaluate(() => ({ n: +((/\d+/.exec((document.querySelector("#stkLede") || {}).textContent || "") || [-1])[0]),
         line: ((document.querySelector("#stkStage [data-none]") || {}).textContent || "").trim() })); /* MOVED: the line was the stack's large h2 */
-      f.review = rvAll >= 3 && rvFound >= 1 && rvFound < rvAll && rvNone.n === 0 && rvNone.line === SAYS.en.none.proposals;
+      f.review = rvAll >= 3 && rvFound >= 1 && rvFound < rvAll && rvNone.n === -1 && rvNone.line === SAYS.en.none.proposals;
       seen.review = { rvAll, rvFound, rvNone };
       /* the catalog's tab keeps its words while another tab is in front, on Archive */
       await act(page, "section", { "data-v": "archive" }); await type(page, "wicks");

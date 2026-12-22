@@ -11,15 +11,15 @@
  * The page's own code runs on tests/page-stand-in.mjs over the real verbs of src/studio.mjs on a scratch catalog: markup, state and
  * files. The focus, the keys and the note kept across an Undo need a real document: headless Chrome on ui/index.html with a stand-in
  * window.STUDIO answering from the same catalog (no Electron window).
- *   rv1  a likely commitment is a card of its own in Findings: its tag, the reply's words in the finding's language with the promise
- *        marked to its sentence's end, that language named first and then what recognised it; A Mark as a commitment, R Not a
+ *   rv1  a likely commitment is a card of its own, found by Studio: the reply's words in the finding's language with the promise
+ *        marked to its sentence's end, why it is here beside them; A Mark as a commitment, R Not a
  *        commitment, E Mend the reply, S Later, and no press that answers the other commitments
  *   rv2  a number changed in another reply is a card of its own: the number marked, the reply it was changed in named, and that
  *        change read as one from the list of changes; A Mend the reply, R Leave as it is, S Later, no E
  *   rv3  one reply holding a commitment and a changed number is two cards, keyed apart
- *   rv4  A and R are records: Decided says "A commitment", "Not a commitment" and "Left as it is", and nothing is written
- *   rv5  Apply writes them: the reply marked commits the firm, as one listed change; the promise turned down and the number left as
- *        it is are no longer found, and their cards are gone
+ *   rv4  A and R are written at once, each said in the Undo line in its own words
+ *   rv5  what they wrote: the reply marked commits the firm, as one listed change; the promise turned down and the number left as
+ *        it is are no longer found, and their cards are gone. Ctrl Z walks all three back, one press an answer (rv5u)
  *   rv6  E on a commitment, and A on a number, open the reply's editor at the words in their language and leave the card waiting;
  *        the key E does what the button does
  *   rv7  a path's end is no longer a finding: no lint row, no count, no line in the editor, no mark or press on the Paths map
@@ -30,15 +30,16 @@
  *        and a fresh open name the same ones, and Review's number on the rail is every finding waiting, the commitments among them
  *   rv11 nothing of the old arrangements is left: no act lint-as, lint-sug or lint-dismiss, no state lintAs or lsugOpen, none of
  *        their words
- *   rv12 the mark Apply wrote is a row of the publish window's list, and its Undo there takes the mark back and the finding returns
- *   rv13 in Polish the two new cards are Polish whole: their tags, lines and answers, no English left
+ *   rv12 the mark the answer wrote is a row of the publish window's list, and its Undo there takes the mark back and the finding returns
+ *   rv13 in Polish the two new cards are Polish whole: their chips, lines and answers, no English left
  *   rv15 Not a commitment and Mark as a commitment from the editor's bubble are held by the card window: nothing is written before
  *        its Save, read from a fresh open, and its Save writes each
- *   rv16 answers given in a catalog's Review and not applied outlast another catalog's Review and a rename; the one whose finding is gone goes
+ *   rv16 the answers of a catalog's Review can be undone after another catalog's Review and a rename; an answer whose reply has
+ *        changed since stays, and Undo says why
  *   rv17 a finding no note publishes over, a marker line or a former scenario token, is never offered Leave as it is: not on its card (whose
  *        buttons are its menu), not by R, nor by A where nothing can be opened; the findings beside it are left all the same, and one sent
  *        through anyway is refused as before
- *   rv18 a finding that belongs to no reply, a scenario's, cannot be left: sent through it is refused at Apply, so it is not offered either
+ *   rv18 a finding that belongs to no reply, a scenario's, cannot be left: sent through it is refused at the write, so it is not offered either
  *   pw1  the publish window's counts are buttons that say whether their list is open; a count of nought and "as in rev" are plain;
  *        "1 other change" counts a category renamed
  *   pw2  a count pressed opens its changes in place under the counts, one row a change: the reply, the language, before and after,
@@ -73,8 +74,8 @@ const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "review-publish");
 const SOURCE = process.env.REVIEW_PUBLISH_APP ? fs.readFileSync(process.env.REVIEW_PUBLISH_APP, "utf8") : undefined;
 const KEEP = process.argv.includes("--keep");
-/* rv1 to rv13, rv5b, rv10 read at two more steps, rv14, rv15, rv16, rv17, rv18, pw1 to pw7, and eight plants */
-const EXPECTED = 14 + 1 + 2 + 1 + 1 + 2 + 7 + 8;
+/* rv1 to rv13, rv5b, rv5u, rv10 read at two more steps, rv14, rv15, rv16, rv17, rv18, pw1 to pw7, and eight plants */
+const EXPECTED = 14 + 1 + 2 + 1 + 1 + 2 + 7 + 7 + 1;
 const NB = String.fromCharCode(160);
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -145,7 +146,9 @@ function pageOn(root, uiLang, extra, src) {
     tabs: () => Promise.resolve({ error: null }),
     publishPlan: (d) => wire(S.publishPlan(d)),
   };
+  /* The page's verbs as the shell serves them: an answer's writes go through the named exports, and its Undo through answerUndo. */
   for (const k of VERBS) api[k] = (...a) => wire(S[k](...a));
+  api.answerUndo = (d, id) => wire(S.undoAnswer(d, id));
   Object.assign(api, extra || {});
   const R = loadPage({ api, uiLang, source: src === undefined ? SOURCE : src });
   R.page.S.host = { tour: { offered: true }, langs: S.builtLangs() };
@@ -178,18 +181,17 @@ async function review(root) {
   const cm = findingCards(P, "commitment"), parcel = cm.find((x) => x.finding.card === id["Parcel delayed"]);
   const h1 = parcel && card ? card(parcel) : "";
   const mark1 = (/<mark class="stk-mk">([^<]*)<\/mark>/.exec(h1) || [])[1] || "";
-  const was1 = said((/<p class="stk-was">([\s\S]*?)<\/p>/.exec(h1) || [])[1]);
+  const side1 = said((/<div class="ba-side">([\s\S]*?)<\/div>/.exec(h1) || [])[1]);
   const found1 = (await S.openProject(dir)).lint.rows.filter((r) => r.kind === "commitment").map((r) => r.card + "|" + r.phrase).sort();
-  const rule1 = parcel ? get(P, "ruleSaid")(parcel.finding.ruleKind) : "";
   check(JSON.stringify(cm.map((x) => x.finding.card + "|" + x.finding.phrase).sort()) === JSON.stringify(found1) && found1.length >= 2
-      && !!parcel && parcel.tag === "Possible commitment" && /Findings/.test(said(get(P, "stkKindsHtml")()))
-      && mark1 === "We will refund the delivery cost if it does not arrive by Friday." && /^The parcel is still with the courier\./.test(said((/<div class="stk-scroll">([\s\S]*)/.exec(h1) || [])[1]))
-      && !!rule1 && was1 === "English. Recognised by: " + rule1 + ". Once marked, desks show the reply with a stamp."
+      && !!parcel && /^Studio found \d+ /.test(said(get(P, "stkHeadHtml")([...get(P, "stkView")().groups.values()].find((g) => g.rows.some((x) => x.key === parcel.key)))))
+      && mark1 === "We will refund the delivery cost if it does not arrive by Friday." && /^The parcel is still with the courier\./.test(said((/<div class="ba-words">([\s\S]*)/.exec(h1) || [])[1]))
+      && /Why it is here/.test(side1) && /carries a stamp on every desk\.$/.test(side1.trim())
       && keysOf(h1).join("|") === "A Mark as a commitment|R Not a commitment|E Mend the reply|S Later"
       && !/Shift R|rest are not/i.test(h1),
-    "rv1 a likely commitment is a Review card of its own in Findings, the promise marked to its sentence's end, its language named first,"
-    + " and A, R, E and S its four answers; every commitment the catalog holds is a card, and the rule is named by its short name",
-    { n: cm.length, found: found1.length, tag: parcel && parcel.tag, mark1, was1, rule1, keys: keysOf(h1) });
+    "rv1 a likely commitment is a Review card of its own found by Studio, the promise marked to its sentence's end, why it is here beside it,"
+    + " and A, R, E and S its four answers; every commitment the catalog holds is a card",
+    { n: cm.length, found: found1.length, mark1, side1, keys: keysOf(h1) });
 
   /* ---- rv2 ---- */
   const nm = findingCards(P, "changed-number"), label = nm.find((x) => x.finding.card === id["Return label"]);
@@ -211,30 +213,25 @@ async function review(root) {
   check(both.length === 2 && both[0].key !== both[1].key && both.map((x) => x.finding.kind).sort().join() === "changed-number,commitment",
     "rv3 a reply holding a likely commitment and a changed number is two cards, keyed apart", both.map((x) => x.key));
 
-  /* ---- rv4: A, R and R are records, nothing written ---- */
+  /* ---- rv4: A, R and R are written at once ---- */
   const answer = get(P, "stkAnswer");
   const shade = findingCards(P, "commitment").find((x) => x.finding.card === id["Broken shade"]);
   const parcel2 = findingCards(P, "commitment").find((x) => x.finding.card === id["Parcel delayed"]);
   const label2 = findingCards(P, "changed-number").find((x) => x.finding.card === id["Return label"]);
-  if (shade) { inHand(P, shade.key); answer("yes"); }
-  if (parcel2) { inHand(P, parcel2.key); answer("no"); }
-  if (label2) { inHand(P, label2.key); answer("no"); }
-  const recs = Object.values((P.S.stack && P.S.stack.answers) || {});
-  const saidOf = (x) => { const r = x && P.S.stack.answers[x.key]; return r ? get(P, "stkSaid")(r) : ""; };
-  const disk = await S.openProject(dir), shadeCard = disk.draft.cards.find((c) => c.id === id["Broken shade"]);
-  check(recs.length === 3 && saidOf(shade) === "A commitment" && saidOf(parcel2) === "Not a commitment" && saidOf(label2) === "Left as it is"
-      && !shadeCard.commits && disk.lint.rows.some((r) => r.kind === "commitment" && r.card === id["Parcel delayed"])
-      && disk.lint.rows.some((r) => r.kind === "changed-number" && r.card === id["Return label"]),
-    "rv4 A and R are records Decided names in their own words, and nothing is written before Apply",
-    { n: recs.length, said: [saidOf(shade), saidOf(parcel2), saidOf(label2)], commits: !!(shadeCard && shadeCard.commits) });
-
-  /* ---- rv5: Apply writes them ---- */
   const listBefore = (await S.changesSince(dir)).list.length;
-  if (get(P, "stkApply")) await get(P, "stkApply")();
-  await sleep(30);
-  const after = await S.openProject(dir), listed = await S.changesSince(dir);
-  const shadeNow = after.draft.cards.find((c) => c.id === id["Broken shade"]);
-  const gone = [shade, parcel2, label2].filter(Boolean).every((x) => !items(P).some((y) => y.key === x.key));
+  const written = async () => { await get(P, "stkWritten")(); await sleep(30); };
+  const lineNow = () => String((P.S.undo && P.S.undo.review && P.S.undo.said) || "").split(NB).join(" ");
+  const answers = [[shade, "yes"], [parcel2, "no"], [label2, "no"]], lines = [];
+  for (const [x, a] of answers) if (x) { inHand(P, x.key); answer(a); await written(); lines.push(lineNow()); }
+  const disk = await S.openProject(dir), shadeCard = disk.draft.cards.find((c) => c.id === id["Broken shade"]);
+  check(!!shade && !!parcel2 && !!label2 && JSON.stringify(lines) === JSON.stringify(["Marked as a commitment: Broken shade",
+      "Not a commitment: Parcel delayed", "Left as it is: Return label"]) && !!shadeCard && shadeCard.commits === true,
+    "rv4 A and R are written at once, each said in the Undo line in its own words", { lines, commits: !!(shadeCard && shadeCard.commits) });
+
+  /* ---- rv5: what they wrote ---- */
+  const after = disk, listed = await S.changesSince(dir);
+  const shadeNow = shadeCard;
+  const gone = [shade, parcel2, label2].filter(Boolean).every((x) => !get(P, "stkPile")().some((y) => y.key === x.key));
   const notes5 = JSON.parse(fs.readFileSync(path.join(dir, "project.json"), "utf8")).notPromises || {};
   const likely5 = get(P, "likelyFor");
   const bubbles = [id["Parcel delayed"], id["Broken shade"]].filter((c) => !!likely5(P.cardById(c)));
@@ -244,13 +241,27 @@ async function review(root) {
     + " nor the one marked offers the editor's commitment bubble any more", { sent, notes5, bubbles });
   check(!!shadeNow && shadeNow.commits === true && listed.list.length === listBefore + 1
       && !after.lint.rows.some((r) => r.kind === "commitment" && (r.card === id["Parcel delayed"] || r.card === id["Broken shade"]))
-      && !after.lint.rows.some((r) => r.kind === "changed-number" && r.card === id["Return label"]) && gone
-      && Object.keys(P.S.stack.answers).length === 0,
-    "rv5 Apply marks the reply as one listed change, the promise turned down and the number left are no longer found, and their"
-    + " cards are gone", { commits: shadeNow && shadeNow.commits, listed: [listBefore, listed.list.length], gone,
-      left: Object.keys(P.S.stack.answers) });
+      && !after.lint.rows.some((r) => r.kind === "changed-number" && r.card === id["Return label"]) && gone,
+    "rv5 the reply is marked as one listed change, the promise turned down and the number left are no longer found, and their"
+    + " cards are gone", { commits: shadeNow && shadeNow.commits, listed: [listBefore, listed.list.length], gone });
 
-  /* ---- rv12: the mark Apply wrote, in the publish window's list, and its Undo there ---- */
+  /* ---- rv5u: Ctrl Z walks them back, one press an answer ---- */
+  const walk = [];
+  for (let i = 0; i < 3; i++) { get(P, "stkUndo")(); await written(); walk.push(lineNow()); }
+  const undone = await S.openProject(dir), shadeBack = undone.draft.cards.find((c) => c.id === id["Broken shade"]);
+  const kept5 = JSON.parse(fs.readFileSync(path.join(dir, "project.json"), "utf8"));
+  const pile5 = get(P, "stkPile")();
+  check(JSON.stringify(walk) === JSON.stringify(["Undone: Return label", "Undone: Parcel delayed", "Undone: Broken shade"])
+      && !!shadeBack && !shadeBack.commits && !(kept5.notPromises || {})[id["Parcel delayed"]] && !kept5.findingsLeft
+      && undone.lint.rows.some((r) => r.kind === "commitment" && r.card === id["Parcel delayed"])
+      && undone.lint.rows.some((r) => r.kind === "changed-number" && r.card === id["Return label"])
+      && (await S.changesSince(dir)).list.length === listBefore
+      && [shade, parcel2, label2].every((x) => x && pile5.some((y) => y.key === x.key)),
+    "rv5u Ctrl Z walks the three back, one press an answer: the mark off, the findings found again, the cards in the pile",
+    { walk, commits: shadeBack && shadeBack.commits, left: kept5.findingsLeft, err: P.errText && P.errText() });
+  for (const [x, a] of answers) if (x) { inHand(P, x.key); answer(a); await written(); }
+
+  /* ---- rv12: the mark the answer wrote, in the publish window's list, and its Undo there ---- */
   const opened12 = await wire(S.openProject(dir));
   opened12.project.sealedTeam = "t-0123456789abcdef";
   Object.assign(P.S, { open: opened12, screen: "project", section: "cards", sel: null, cover: null, tabs: [{ dir, name: "Harbour lamps", rev: 1 }] });
@@ -265,7 +276,7 @@ async function review(root) {
   const back12 = await S.openProject(dir), shade12 = back12.draft.cards.find((c) => c.id === id["Broken shade"]);
   check(!!mark12 && k12 === "c" && /This reply commits the firm/.test(said(row12)) && row12.indexOf('data-act="pr-undo" data-n="' + mark12.n + '"') >= 0
       && !!shade12 && !shade12.commits && back12.lint.rows.some((r) => r.kind === "commitment" && r.card === id["Broken shade"]),
-    "rv12 the mark Apply wrote is a row of the publish window's list under the replies changed, and its Undo there takes the mark"
+    "rv12 the mark the answer wrote is a row of the publish window's list under the replies changed, and its Undo there takes the mark"
     + " back, the commitment found again", { n: mark12 && mark12.n, k12, row: said(row12), commits: shade12 && shade12.commits });
   P.S.cover = null; P.S.prList = null;
 
@@ -468,15 +479,15 @@ async function polish(root) {
   const nm = findingCards(P, "changed-number").find((x) => x.finding.card === id["Return label"]);
   const h = (cm ? card(cm) : "") + (nm ? card(nm) : "");
   /* the words of the page, not the reply's: the strip, the lines under the words and the answers */
-  const page = h.replace(/<div class="stk-scroll"><p>[\s\S]*?<\/p>/g, "").replace(/<mark[^>]*>[\s\S]*?<\/mark>/g, "");
+  const page = h.replace(/<div class="ba-words"><p>[\s\S]*?<\/p>/g, "").replace(/<mark[^>]*>[\s\S]*?<\/mark>/g, "");
   const ui = said(page);
-  const EN = ["Possible commitment", "Number changed elsewhere", "found by Studio", "Mark as a commitment", "Not a commitment",
-    "Mend the reply", "Leave as it is", "Later", "Recognised by", "Once marked", "was changed in", "still has it", "English"];
+  const EN = ["Why it is here", "Number changed elsewhere", "found by Studio", "Mark as a commitment", "Not a commitment",
+    "Mend the reply", "Leave as it is", "Later", "carries a stamp", "was changed in", "still has it", "English"];
   const english = EN.filter((w) => ui.indexOf(w) >= 0);
-  const T = P.T, PL = ["Possible commitment", "Number changed elsewhere", "Mark as a commitment", "Not a commitment", "Mend the reply",
+  const T = P.T, PL = ["Why it is here", "Number changed elsewhere", "Mark as a commitment", "Not a commitment", "Mend the reply",
     "Leave as it is", "Later"].map((w) => T(w));
   const polishMissing = PL.filter((w) => ui.indexOf(w) < 0);
-  check(!!cm && !!nm && !english.length && !polishMissing.length && PL[0] !== "Possible commitment",
+  check(!!cm && !!nm && !english.length && !polishMissing.length && PL[0] !== "Why it is here",
     "rv13 in Polish the commitment's card and the changed number's card are Polish whole: their tags, lines and answers, no"
     + " English left", { english, polishMissing, ui: ui.slice(0, 300) });
   R.page.S.open = null;
@@ -500,7 +511,7 @@ async function noteless(root, src) {
   const marker = about(/bodyShape is plain/), token = about(/\{INTENT\} is no longer/), free = [about(/\{LINEX\}/), about(/\{LINEY\}/)];
   if (!marker || !token || !free[0] || !free[1]) return { ok: false, found: items(P).map((x) => x.finding && x.finding.why) };
   const shown = [marker, token, free[0]].map((x) => keysOf(card(x)).join("|"));
-  for (const x of [marker, token]) for (const a of ["no", "rest", "clean"]) { inHand(P, x.key); answer(a); }
+  for (const x of [marker, token]) for (const a of ["no", "rest"]) { inHand(P, x.key); answer(a); }
   const byKey = given();
   /* Nothing in Studio opens it: Later alone, and neither A nor R answers. */
   const shut = Object.assign({}, marker, { key: "check:rv17", finding: Object.assign({}, marker.finding, { go: null }) }), was = st.items;
@@ -509,14 +520,15 @@ async function noteless(root, src) {
   st.items = was;
   const byShut = given();
   for (const x of free) { inHand(P, x.key); answer("no"); }
-  st.answers[marker.key] = get(P, "stkRecord")(marker, "no", ++st.seq);
-  await get(P, "stkApply")(); await sleep(30);
+  await get(P, "stkWritten")();
+  const act17 = { dir, seq: ++st.seq, ids: [], recs: [get(P, "stkRecord")(st, marker, "no")] };
+  await get(P, "stkWrite")(st, act17); await sleep(30);
   const left = Object.keys(JSON.parse(fs.readFileSync(path.join(dir, "project.json"), "utf8")).findingsLeft || {}).sort();
-  const rec = P.S.stack.answers[marker.key], line = rec && rec.refused ? get(P, "stkRefusedLine")(rec.refused) : "";
-  const only = Object.keys(P.S.stack.answers).join() === marker.key;
+  const ref = P.S.stack.refused[marker.key], line = ref ? get(P, "stkRefusedLine")(ref) : "";
+  const only = Object.keys(P.S.stack.refused).join() === marker.key;
   const ok = shown[0] === "A Mend the reply|S Later" && shown[1] === shown[0] && shown[2] === "A Mend the reply|R Leave as it is|S Later" && byKey === 0
     && alone === "S Later" && byShut === 0 && JSON.stringify(left) === JSON.stringify(free.map((x) => x.finding.card).sort())
-    && only && said(line) === "Not applied: it changed after it was opened.";
+    && only && said(line) === "Not saved. It changed after it was opened. The decision can be made again.";
   return { ok, shown, byKey, alone, byShut, left, line, only };
 }
 
@@ -533,12 +545,12 @@ async function unplaced(root) {
   const keys = keysOf(get(P, "stkCardHtml")(x)).join("|");
   inHand(P, x.key); get(P, "stkAnswer")("no");
   const byKey = Object.keys(st.answers).length;
-  st.answers[x.key] = get(P, "stkRecord")(x, "no", ++st.seq);
-  await get(P, "stkApply")(); await sleep(30);
-  const rec = P.S.stack.answers[x.key], line = rec && rec.refused ? said(get(P, "stkRefusedLine")(rec.refused)) : "";
+  const act18 = { dir, seq: ++st.seq, ids: [], recs: [get(P, "stkRecord")(st, x, "no")] };
+  await get(P, "stkWrite")(st, act18); await sleep(30);
+  const ref = P.S.stack.refused[x.key], line = ref ? said(get(P, "stkRefusedLine")(ref)) : "";
   const kept = JSON.parse(fs.readFileSync(path.join(dir, "project.json"), "utf8")).findingsLeft || {};
   const waits = (await S.openProject(dir)).lint.rows.some((r) => r.why === x.finding.why);
-  const refused = /^Not applied: /.test(line) && !Object.keys(kept).length && waits;
+  const refused = /^Not saved\. /.test(line) && !Object.keys(kept).length && waits;
   return { ok: refused && keys === "A Mend the scenario|S Later" && byKey === 0, refused, why: x.finding.why, card: x.finding.card, line, kept, waits, keys, byKey };
 }
 
@@ -766,29 +778,30 @@ async function afterRestore(root) {
     { held, buttons: btns.map((b) => b.k + ":" + b.said), undo });
 }
 
-/* ---- rv16: the answers given in a catalog's Review and not applied, while another catalog is looked at ---- */
+/* ---- rv16: the answers of a catalog's Review, undone after another catalog was looked at ---- */
 async function away(root) {
   const a = await catalog(root), b = await catalog(root, { publish: false, change: false });
   const R = pageOn(root, "en"), P = await onReview(R, a.dir), answer = get(P, "stkAnswer");
   const of = (title) => findingCards(P, "commitment").find((x) => x.finding.card === a.id[title]);
   const parcel = of("Parcel delayed"), shade = of("Broken shade");
-  for (const x of [parcel, shade]) if (x) { inHand(P, x.key); answer("no"); }
-  const kept = () => Object.keys((P.S.stack && P.S.stack.answers) || {});
-  const before = kept();
+  for (const x of [shade, parcel]) if (x) { inHand(P, x.key); answer("no"); }
+  await get(P, "stkWritten")();
   await onReview(R, b.dir);
-  const there = { dir: P.S.stack.dir === b.dir, answers: kept().length };
-  /* meanwhile one promise is taken out of its reply, and the catalog is renamed */
+  const there = { dir: P.S.stack.dir === b.dir, acts: P.S.stack.acts.length };
+  /* meanwhile one reply is changed, and the catalog is renamed */
   await S.saveCard(a.dir, a.id["Broken shade"], { body: two("The shade is in stock.|Klosz jest w magazynie.") });
   const now = (await S.renameProject(a.dir, "Harbour lamps renamed")).dir;
   get(P, "moveProject")(a.dir, now);
   await onReview(R, now);
-  const after = kept();
-  await get(P, "stkApply")(); await sleep(30);
-  const notes = JSON.parse(fs.readFileSync(path.join(now, "project.json"), "utf8")).notPromises || {};
-  check(!!parcel && !!shade && before.length === 2 && there.dir && there.answers === 0 && now !== a.dir && JSON.stringify(after) === JSON.stringify([parcel.key])
-      && notes[a.id["Parcel delayed"]] === parcel.finding.phrase && !notes[a.id["Broken shade"]] && kept().length === 0,
-    "rv16 answers not yet applied are there again after another catalog's Review, through a rename, the one whose finding is gone dropped alone, and Apply writes them",
-    { before, there, moved: now !== a.dir, after, notes });
+  const notes = () => JSON.parse(fs.readFileSync(path.join(now, "project.json"), "utf8")).notPromises || {};
+  const before = Object.keys(notes()).length;
+  get(P, "stkUndo")(); await get(P, "stkWritten")(); await sleep(30);
+  const first = { left: Object.keys(notes()), line: String((P.S.undo && P.S.undo.said) || "").split(NB).join(" ") };
+  check(!!parcel && !!shade && there.dir && there.acts === 0 && now !== a.dir && before === 2
+      && JSON.stringify(first.left) === JSON.stringify([a.id["Broken shade"]]) && first.line === "Undone: Parcel delayed"
+      && items(P).some((x) => x.key === parcel.key),
+    "rv16 after another catalog's Review and a rename, Ctrl Z takes the answer back in the renamed catalog, the card in the pile again",
+    { there, moved: now !== a.dir, before, first, err: P.errText && P.errText() });
 }
 
 async function main() {
@@ -821,24 +834,20 @@ async function main() {
       + " where nothing can be opened the card offers only Later, and A answers nothing", r14.bad);
     const r17 = await noteless(root);
     check(r17.ok, "rv17 a marker line and a former scenario token are offered Mend the reply and Later, never Leave as it is, and R answers neither;"
-      + " the findings beside them are left at Apply all the same, and one sent through anyway is refused as before", r17);
+      + " the findings beside them are left all the same, and one sent through anyway is refused as before", r17);
     const r18 = await unplaced(root);
-    check(r18.ok, "rv18 a scenario's finding, which belongs to no reply, is refused at Apply when it is sent through, and is offered Mend the scenario and Later, never Leave as it is", r18);
+    check(r18.ok, "rv18 a scenario's finding, which belongs to no reply, is refused at the write when it is sent through, and is offered Mend the scenario and Later, never Leave as it is", r18);
     /* THE PLANTS: each marked line of ui/app.js replaced, its leg run on that copy, which must turn red. */
     const PLANTS = [
       { mark: "cmr-walk", leg: "rv10", line: "    void rows;", run: async (src) => (await routes(root, src)).ok },
       { mark: "es-not-held", leg: "rv15", line: "      void hw;", run: async (src) => (await routes(root, src)).heldOk },
       { mark: "es-not-save", leg: "rv15", line: "      const ok = true;", run: async (src) => (await routes(root, src)).heldOk },
-      { mark: "stk-rule", leg: "rv1", line: "        + T(\"Recognised by: {RULE}. Once marked, desks show the reply with a stamp.\", { RULE: r.ruleKind || \"\" })) + \"</p>\";",
-        run: async (src) => { const { dir, id } = await catalog(root); const P = await onReview(pageOn(root, "en", null, src), dir);
-          const x = findingCards(P, "commitment").find((y) => y.finding.card === id["Parcel delayed"]);
-          return !!x && said(get(P, "stkCardHtml")(x)).indexOf("Recognised by: " + get(P, "ruleSaid")(x.finding.ruleKind) + ".") >= 0; } },
-      { mark: "stk-not-many", leg: "rv5b", line: "      const r = await call(() => API.dismissMany(dir, nots.map((x) => ({ id: x.finding.card }))));",
+      { mark: "stk-not-many", leg: "rv5b", line: "      const r = await call(() => (commit ? (x.verdict === \"yes\" ? API.commitCards(dir, [f.card]) : API.dismissMany(dir, [{ id: f.card }]))",
         run: async (src) => { const { dir, id } = await catalog(root); const sent = [];
           const P = await onReview(pageOn(root, "en", { dismissMany: (d, l) => { sent.push(l); return wire(S.dismissMany(d, l)); } }, src), dir);
           const x = findingCards(P, "commitment").find((y) => y.finding.card === id["Parcel delayed"]);
           if (!x) return false;
-          inHand(P, x.key); get(P, "stkAnswer")("no"); await get(P, "stkApply")(); await sleep(30);
+          inHand(P, x.key); get(P, "stkAnswer")("no"); await get(P, "stkWritten")(); await sleep(30);
           return JSON.stringify(sent) === JSON.stringify([[{ id: x.finding.card, phrase: x.finding.phrase }]]); } },
       { mark: "stk-mend-find", leg: "rv6", line: "    const at = r.kind === \"commitment\" ? { \"data-sec\": \"cards\", \"data-id\": r.card, \"data-fld\": \"body\", \"data-l\": r.lang || go.lang }",
         run: async (src) => { const { dir } = await catalog(root); const P = await onReview(pageOn(root, "en", null, src), dir);

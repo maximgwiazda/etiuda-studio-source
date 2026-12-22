@@ -80,6 +80,7 @@ const { writeWhole, renamePatiently, OWNER_ONLY } = require(path.join(ROOT, "src
 const RootHold = require(path.join(ROOT, "src", "root-hold.cjs"));
 const Saved = require(path.join(ROOT, "src", "saved-format.cjs"));
 const Kept = require(path.join(ROOT, "src", "kept-work.cjs"));
+const Typing = require(path.join(ROOT, "src", "typing-kept.cjs"));
 const leadStoreLib = require(path.join(ROOT, "src", "lead-store.cjs"));
 /* The signing key's file name (src/studio.mjs defaultKeyFile), here and in an account's folder of work set aside. */
 const KEY_NAME = "signing-key.json";
@@ -1200,6 +1201,8 @@ const OPEN_STOPPED = new Set([
   /* The page's start and its settings: no project in them, for host's tabs are empty while Studio does not work (tabsNow). */
   "studio:host", "studio:ui-lang", "studio:theme", "studio:prefs", "studio:shortcuts", "studio:tour", "studio:reset-defaults",
   "studio:agreement", "studio:maker", "studio:window", "studio:zoom", "studio:size",
+  /* The person's own typing, not yet in any project, kept for them on this computer. */
+  "studio:editors-kept",
   /* THE WAY OUT: whatever a person made is theirs to save, so every export stays open and a Studio that does not work still hands
      each project's cards out as a sheet, an edition out as a file, the audit pack and the statistics workbook, each with its
      picker, the archive's list the editions are named from, and the library's list the projects are named from (a way out that
@@ -1256,7 +1259,7 @@ const CLOSED_STOPPED = new Set([
   /* The archive's diff and rollback, the audit, publishing and statistics. */
   "studio:diff", "studio:edition-restore", "studio:audit", "studio:publish-plan", "studio:publish", "studio:stats-span", "studio:stats",
   /* Proposals and flags. */
-  "studio:proposals", "studio:review-count", "studio:proposal-open", "studio:proposal-decide", "studio:proposal-revert", "studio:flag-keep",
+  "studio:proposals", "studio:review-count", "studio:proposal-open", "studio:proposal-decide", "studio:proposal-revert", "studio:flag-keep", "studio:answer-undo",
   /* A project's team, its desks, people and seats, and the relay licence's lapse notice, which names projects. */
   "studio:desks",
   "studio:policy-save", "studio:policy-copy", "studio:catalog-import", "studio:copy-import",
@@ -2034,7 +2037,7 @@ hear("studio:window", (e, act) => {
     if (act === "saved") switchGoes(); /* plant:sw-saved */
   }
   /* The page's close question confirmed: the app quits, whatever reset `quitting` while it asked. */
-  else if (act === "close-quit") { win.etiudaCloseOk = true; quitting = true; try { app.quit(); } catch { /* already leaving */ } } /* plant:es-close-quit */
+  else if (act === "close-quit") { typingKept.put([]); win.etiudaCloseOk = true; quitting = true; try { app.quit(); } catch { /* already leaving */ } } /* plant:es-close-quit */
 });
 
 /* THE SIZE OF EVERYTHING, which the application menu's zoom roles carried and this window has no menu for (sense pass 3, item
@@ -2511,6 +2514,7 @@ answer("studio:maintenance", async () => guard(async () => {
 /* RESET DEFAULTS (folded with Clear local memory, with Undo): puts every setting back as it ships and clears tabs,
    tour, key nudge and Opened recently. Catalogs, the signing key, the licence and AI service stay. */
 let lastResetStore = null;
+let lastResetLogin = false;
 async function resetDefaults() {
   const cur = readStore();
   const was = {};
@@ -2525,6 +2529,8 @@ async function resetDefaults() {
   lastResetStore = was;
   nativeTheme.themeSource = "system";
   setQuitOnClose(false);
+  /* Starting with the system is the system's own record, not the settings file's: Undo puts it back as it was. */
+  lastResetLogin = !!loginItemStateNow().openAtLogin;
   try { loginItemTo(false); } catch {}
   rebuildTrayMenu();
   sizeApplyAll(null); /* plant:size-reset */
@@ -2555,9 +2561,11 @@ async function undoResetDefaults() {
     nativeTheme.themeSource = "system";
   }
   setQuitOnClose(!!restored.quitOnClose);
+  if (lastResetLogin) try { loginItemTo(true); } catch {} /* plant:reset-undo-login */
+  lastResetLogin = false;
   rebuildTrayMenu();
   sizeApplyAll(null);
-  return { undone: true, store: restored };
+  return { undone: true, store: restored, loginItem: loginItemStateNow() };
 }
 
 answer("studio:reset-defaults", async () => guard(async () => resetDefaults()));
@@ -2603,26 +2611,20 @@ answer("studio:shortcuts", async (e, raw) => guard(async () => {
   return ok({ shortcuts: shortcutsNow() });
 }));
 
-/* The editors' typing kept for the person whose work this is (editorsAsideKept), handed to their page at each start and kept until the page
-   says what it gave back (studio:editors-aside), so a reload or a quit before then loses none of it. While the work here is nobody's to use,
-   it is not handed. */
+/* THE EDITORS' TYPING, KEPT IN A FILE OF ITS OWN beside studio.json (src/typing-kept.cjs), an account's work as every name in WORK_NAMES is.
+   The page sends what its editors hold after each pause in the typing and as each one closes (studio:editors-kept), so Windows ending, or
+   Studio ended, loses none of it. A write asks the rename few times: it runs while a person types, and the next pause tries again. */
+const typingKept = Typing.typingKept({ dir: () => app.getPath("userData"), write: (at, text) => writeWhole(at, text, { mode: OWNER_ONLY, tries: 3 }) });
+answer("studio:editors-kept", async (e, open) => ok({ kept: Array.isArray(open) && typingKept.put(open) }));
+/* What is kept for the person whose work this is, handed to their page at each start and kept until the page says what it gave back
+   (studio:editors-aside), so a reload or a quit before then loses none of it. While the work here is nobody's to use, it is not handed. */
 async function editorsAsideTaken() {
-  if (!(await worksNow())) return null;
-  const list = readStore().editorsAside;
-  return Array.isArray(list) && list.length ? list : null;
+  typingKept.pageStarts();
+  return (await worksNow()) ? typingKept.handed() : null;
 }
-/* What the page could not give back of the typing it was handed (ui/app.js editorsBack), by its places in the list handed: kept as
-   `editorsAside` for a later start, the row gone once nothing is left. Only places in the list kept here are taken, so nothing the page
-   sends is written into the store this way. */
-answer("studio:editors-aside", async (e, due) => {
-  if (!Array.isArray(due)) return ok({ kept: null });
-  const s = readStore(), list = Array.isArray(s.editorsAside) ? s.editorsAside : [];
-  const at = new Set(due.filter((i) => Number.isInteger(i) && i >= 0 && i < list.length));
-  const left = list.filter((_x, i) => at.has(i)); /* plant:sw-aside-due */
-  if (left.length) s.editorsAside = left; else delete s.editorsAside;
-  if (writeStore(s) !== true) return ok({ kept: null });
-  return ok({ kept: left.length });
-});
+/* What the page could not give back of the typing it was handed (ui/app.js editorsBack), by its places in the list handed, kept for a later
+   start; and what its editors hold now, those given back among it, in the same write. */
+answer("studio:editors-aside", async (e, due, open) => ok({ kept: Array.isArray(due) ? typingKept.given(due, Array.isArray(open) ? open : []) : null }));
 async function tabsNow() {
   if (!(await worksNow())) return { open: [], away: [], on: "" }; /* plant:s1b-host */
   try { return await thread.call("openTabs", confinedTabs(readStore().tabs || null)); }
@@ -2967,6 +2969,13 @@ answer("studio:proposal-decide", async (e, dir, file, decisions, from, note, see
     return thread.call("decideProposal", home, proposalFile(home, file, true), decisions || {},
       String(from || ""), note == null ? null : String(note), { teamKeys: (await teamsNow()).teamKeys, key: await keyFileNow(), by: accountFullName(), seen: shownFingerprints(seen) }); /* plant:decide-seen-wall */
   }));
+
+/* One answer of Review taken back, named by what its write answered (src/studio.mjs undoAnswer). */
+answer("studio:answer-undo", async (e, dir, id) => guard(async () => {
+  await signInWaits(PROPOSALS_WAIT);
+  await notPaused();
+  return thread.call("undoAnswer", projectDir(dir), String(id || ""), { by: accountFullName() });
+}));
 
 answer("studio:flag-keep", async (e, dir, id) => guard(async () => {
   await signInWaits(FLAGS_WAIT);
@@ -6420,6 +6429,7 @@ async function signOutHere() {
   await settleWithin(Promise.all([leadStoreOf().leave(), workStoreOf().leave(), visitsStop()]), SIGNOUT_LOOK_MS); /* plant:kw-store-leaves */
   if (mine && mine.computer) await signedOutThere(mine);
   else if (st.by === "signin" && !shared) await signedOutThere(mine); /* plant:so-key-end */
+  typingKept.put([]); /* the page's question said what its editors hold is lost */
   setAsideAtNextStart(who); /* plant:kw-sign-out */
   return licenceNow();
 }
@@ -6432,7 +6442,7 @@ function setAsideAtNextStart(who) {
 }
 function workMoverOf(userDataDir) {
   const ud = path.resolve(userDataDir), at = path.join(ud, "studio.json");
-  return Kept.workMover({ ud, names: (n) => WORK_NAMES.indexOf(n) >= 0 || /^signing-key.*\.json$/i.test(n), fields: WORK_FIELDS, /* plant:kw-keys */
+  return Kept.workMover({ ud, names: (n) => WORK_NAMES.indexOf(n) >= 0 || Typing.isTyping(n) || /^signing-key.*\.json$/i.test(n), fields: WORK_FIELDS, /* plant:kw-keys */
     state: [path.basename(serviceStateAt()), TOKEN_FILE],
     read: () => Saved.readWhole(at),
     write: (next) => { Saved.writeSaved(at, next, (f, t) => fs.writeFileSync(f, t, "utf8"), app.getVersion() || Saved.studioVersion()); } });
@@ -6485,18 +6495,15 @@ const editorsUnsaved = () => { const w = theWindow; return !!w && !(typeof w.isD
 /* What the switch waits for: "refused" for an edit refused or not known to be saved, or editors' typing not handed over; null where none waits. */
 const switchHeld = () => (!accountSwitch ? null : accountSwitch.refused ? "refused" : null);
 const windowAway = () => { const w = theWindow; return !!w && (w.etiudaGoing === true || w.etiudaAway === true); }; /* plant:sw-away */
-/* THE EDITORS' TYPING GOES ASIDE WITH THEIR PERSON: what the page's editors hold unsaved (ui/app.js STUDIO_HOLD.aside) is kept in the store's
-   `editorsAside`, an account's row (WORK_FIELDS), so the next start sets it aside with the rest of this person's work and their own start
-   hands it back (editorsAsideTaken). False where an editor holds changes and the page handed nothing over, or the store did not take it. */
+/* THE EDITORS' TYPING GOES ASIDE WITH THEIR PERSON: what the page's editors hold unsaved (ui/app.js STUDIO_HOLD.aside) is written to its file
+   (typingKept), so the next start sets it aside with the rest of this person's work and their own start hands it back (editorsAsideTaken).
+   False where an editor holds changes and the page handed nothing over, or the disk did not take it. */
 async function editorsAsideKept() {
   const w = theWindow;
   if (!w || (typeof w.isDestroyed === "function" && w.isDestroyed())) return true;
   const list = await askPage(w, "aside", HIDE_WAIT_MS);
   if (!Array.isArray(list)) return !editorsUnsaved(); /* plant:sw-aside-holds */
-  if (!list.length) return true;
-  const s = readStore();
-  s.editorsAside = (Array.isArray(s.editorsAside) ? s.editorsAside : []).concat(list); /* plant:sw-aside-kept */
-  return writeStore(s) === true;
+  return typingKept.put(list) || !list.length; /* plant:sw-aside-kept */
 }
 async function switchGoes(letGo) {
   const mine = accountSwitch, held = () => accountSwitch !== mine || windowAway(); /* plant:sw-held */
@@ -6531,14 +6538,14 @@ answer("studio:account-switch", async (e, act) => guard(async () => {
 /* WHAT IS THE ACCOUNT'S: what Studio made here for the person signed in, beside their signing key and every key set aside with it: the relay
    grant, the teams and their keys, the relay mirrors and the statistics the desks sent into them, the member key, the person's store (its
    state, this computer's key at it and its mirror), the books of people and seats, the addresses typed, what desks landed, the
-   catalogs' moves, and the person's rows in studio.json, their open tabs, the folders they pointed at and where they are in the tour among them. A file or field Studio comes to keep for an account is named here. Not the
+   catalogs' moves, the editors' typing, and the person's rows in studio.json, their open tabs, the folders they pointed at and where they are in the tour among them. A file or field Studio comes to keep for an account is named here. Not the
    account's: the catalogs folder, Studio's own settings, the AI service, a key's end still owed, and the record of the accounts whose catalogs
    this computer held (src/lead-store.cjs SEEN_NAME). */
 const WORK_NAMES = ["relay-grant.json", "teams.json", "team-revs.json", "member-key.json", "computer-key.json", "relay", "desk-seats.json",
-  "team-people.json", "typed-addresses.json", "catalog-landed.json", "account-picture.json", "handup-kept", "moves.json" /* plant:mv-clear */, "people-orders.json",
+  "team-people.json", "typed-addresses.json", "catalog-landed.json", "account-picture.json", "editors-typing.json", "handup-kept", "moves.json" /* plant:mv-clear */, "people-orders.json",
   leadStoreLib.STATE_NAME, leadStoreLib.OWN_NAME, leadStoreLib.MIRROR_DIR, leadStoreLib.LEAD_STATE_NAME, leadStoreLib.LEAD_MIRROR_DIR, Replace.NEXT_DIR, Replace.FORMER_DIR,
   ...leadStoreLib.WORK_KINDS.flatMap((k) => Object.values(leadStoreLib.visitNames(k)))];
-const WORK_FIELDS = ["keyMade", "oldSigningKeys", "replacing", "formerKeys", "keyAgain", "copiesLeft", "replaceMissed", "handover", "handoverEnded", "handoverDone", "freshBox", "keyBackup", "erasedLeft", "adminRefused", "tabs", "placed", "tour", "editorsAside"]; /* plant:kw-fields */
+const WORK_FIELDS = ["keyMade", "oldSigningKeys", "replacing", "formerKeys", "keyAgain", "copiesLeft", "replaceMissed", "handover", "handoverEnded", "handoverDone", "freshBox", "keyBackup", "erasedLeft", "adminRefused", "tabs", "placed", "tour"]; /* plant:kw-fields */
 /* A KEY'S END OWED: a Sign out the service did not take keeps a copy of the key file, under a name that is not the account's work, until keys/end
    for that key is answered; each check asks again first (licenceStep), signed under the kept key. Gone once taken. */
 const KEY_END_OWED_RE = /^key-end-owed-[0-9a-f]{16}\.json$/;

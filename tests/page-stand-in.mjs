@@ -26,8 +26,11 @@ function element(sel, doc) {
     getAttribute(k) { return Object.prototype.hasOwnProperty.call(this.attrs, k) ? this.attrs[k] : null; },
     removeAttribute(k) { delete this.attrs[k]; },
     hasAttribute(k) { return Object.prototype.hasOwnProperty.call(this.attrs, k); },
-    addEventListener() {}, removeEventListener() {}, focus() {}, blur() {}, remove() {},
-    appendChild(c) { this.children.push(c); return c; },
+    addEventListener() {}, removeEventListener() {}, focus() {}, blur() {},
+    /* children are kept in order, so a page patched in place reads back as it was built */
+    appendChild(c) { return this.insertBefore(c, null); },
+    insertBefore(c, ref) { if (c.remove) c.remove(); const i = ref ? this.children.indexOf(ref) : -1; this.children.splice(i < 0 ? this.children.length : i, 0, c); c.parentNode = this; return c; },
+    remove() { const p = this.parentNode, i = p && p.children ? p.children.indexOf(this) : -1; if (i >= 0) p.children.splice(i, 1); this.parentNode = null; },
     insertAdjacentHTML(pos, h) { (this.inserts = this.inserts || []).push([pos, h]); this._html = pos === "afterbegin" ? h + this._html : this._html + h; },
     querySelector(sel) { return element(sel, doc); }, querySelectorAll() { return []; },
     closest() { return null; }, matches() { return false; }, contains() { return false; },

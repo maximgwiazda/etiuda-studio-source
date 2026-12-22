@@ -125,9 +125,9 @@
   };
   const noticeOpen = () => S.cover === "pr-noteam" || S.cover === "publish";
   const undoButton = () => { const e = changeOf(); return e ? first('#dlg [data-act="pr-undo"][data-n="' + e.n + '"]') : null; };
-  /** The Mark as a commitment button of Review's first card, where that card is a possible commitment. */
+  /** The Mark as a commitment button of Review's card in hand, where that card is a possible commitment. */
   const decisionButton = () => {
-    const c = first(".stk-card");
+    const c = first(".rvw-row.hand");
     return c && /^check:[^:]*:comm/.test(c.getAttribute("data-key") || "") ? first('[data-act="stk-a"][data-a="yes"]', c) : null;
   };
   const REAL_WELCOME = "Studio is where one person keeps the replies a whole team sends. This tour shows it on the practice catalog, and changes and publishes nothing there.";
@@ -254,12 +254,14 @@
       stand: () => showSection("settings"),
       ring: () => { const b = first('#main [data-act="link-copy"]'); return b ? b.closest(".kv") || b.closest(".row2, .row") || b.parentElement : null; } },
     { id: "review", title: "Review", body: "Everything that waits for a decision: changes team members propose, imported replies, a model's drafts, flagged replies, and findings, which are what Studio's own checks would put right. Click <b>Review</b>.", at: "practice", ask: "click", pad: 4, prefer: "right", ring: () => rail("proposals"), landed: () => S.section === "proposals" },
-    { id: "decision", title: "A decision", body: "This reply promises the customer something. Marked as a commitment, it shows the team that it binds the firm. Click <b>Mark as a commitment</b>. Nothing is written until <b>Apply decided</b>.", at: "practice", ask: "click",
+    { id: "decision", title: "A decision", body: "This reply promises the customer something. Marked as a commitment, it shows the team that it binds the firm. Click <b>Mark as a commitment</b>.", at: "practice", ask: "click",
       on: () => !!decisionButton() && !real(),
       stand: () => showSection("proposals"),
       ring: () => decisionButton(),
       /* The decision this step makes is the tour's own, and is the only one it takes back (giveDecision). */
-      click: (el) => { const c = el.closest(".stk-card"); run.decided = c ? c.getAttribute("data-key") || "" : ""; } },
+      click: (el) => { const c = el.closest(".rvw-row"); run.decided = c ? c.getAttribute("data-key") || "" : ""; },
+      /* Given back at once: the answer is written, and Publish after this shows the person's one change. */
+      after: () => giveDecision() },
     { id: "publish", title: "Publish ##tour", body: "Everything so far is a draft that only this Studio sees. Publishing sends it to a team. Click <b>Publish</b> to look; nothing goes out.", at: "practice", ask: "click", prefer: "left",
       ring: () => first("#discPublish"),
       landed: () => noticeOpen() },
@@ -278,8 +280,7 @@
       on: () => noticeOpen(),
       words: () => (S.cover === "publish" ? { title: "With a team", body: "With a team it shows the checks, and <b>Confirm</b> sends the revision to every team member. The first one asks before it loads; later ones load by themselves, between conversations. Click <b>Cancel</b>." } : null),
       ring: () => first('#dlg [data-act="cover-close"]'),
-      landed: () => !S.cover,
-      after: () => giveDecision() },
+      landed: () => !S.cover },
     { id: "archive", title: "Archive", body: "Keeps every published revision, to compare two or bring one back to the draft. It is empty until the first publish. Click <b>Archive</b>.", at: "practice", ask: "click", pad: 4, prefer: "right", ring: () => rail("archive"), landed: () => S.section === "archive" },
     { id: "stats", title: "Statistics", body: "Once a team uses the catalog: which replies are sent, which never are, and who has the newest revision. Click <b>Statistics</b>.", at: "practice", ask: "click", pad: 4, prefer: "right", ring: () => rail("stats"), landed: () => S.section === "stats" },
     { id: "overview", title: "Overview", body: "Shows open catalogs on the left, teams on the right, and a line from each catalog to the team it is published to. A dashed line means edits not yet published. Click <b>Repertoire</b>.", ask: "click", prefer: "below",
@@ -320,11 +321,11 @@
       ring: () => first("#tabs .tab.add") },
   ];
 
-  /** The decision step 20's click made, taken back through Review's own take-back; never one the person staged before or beside it. */
+  /** The decision step 20's click made, taken back through Review's own Undo; never one the person gave before or beside it. */
   function giveDecision() {
     const key = run.decided;
     run.decided = "";
-    if (key) { try { act("stk-back", { "data-key": key }); } catch (_) { /* Review holds it no longer */ } }
+    return key ? Promise.resolve(act("stk-unanswer", { "data-key": key })).catch(() => { /* Review holds it no longer */ }) : null;
   }
   /** Settings, closed again where the tour is what opened it. */
   async function closeSettings() {

@@ -114,6 +114,11 @@ export function draftKeep(dir, draft) {
 }
 /** The draft `id`, or null. */
 export function draftFind(dir, id) { return draftsRead(dir).find((d) => d.id === String(id)) || null; }
+/** Puts a draft taken away back as it was, unless one of its id waits. */
+export function draftRestore(dir, draft) {
+  const all = draftsRead(dir);
+  if (!all.some((d) => d.id === draft.id)) draftsWrite(dir, all.concat([draft]));
+}
 /** Takes the draft `id` away; true where there was one. */
 export function draftDrop(dir, id) {
   const all = draftsRead(dir), rest = all.filter((d) => d.id !== String(id));

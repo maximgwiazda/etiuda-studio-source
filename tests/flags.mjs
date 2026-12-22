@@ -97,7 +97,6 @@ const PLANTS = [
     line: "  void keepRefused; /* plant:flag-keep-refused */" },
   { mark: "publish-answers-unread", leg: "vx3p", rel: "src/studio.mjs",
     line: "    ...({}), /* plant:publish-answers-unread */" },
-  { mark: "stk-keep-count", leg: "vx3k", rel: "ui/app.js", line: "" },
   { mark: "flag-unknown-card", leg: "fl3u", rel: "src/flags.mjs", line: "" },
   { mark: "stk-flag-changed", leg: "fl5c", rel: "ui/app.js", line: '    const edited = "";' },
   { mark: "flag-publish-none", leg: "vx3", rel: "src/flags.mjs",
@@ -305,7 +304,7 @@ async function main(argv) {
     page.S.screen = "project";
     page.S.section = "proposals";
     page.S.rv = page.rvState(clone(listedOn));
-    page.S.stack = { dir: p.dir, files: {}, fresh: new Set(), answers: {}, changed: {}, seen: {}, later: {} };
+    page.S.stack = { dir: p.dir, files: {}, fresh: new Set(), answers: {}, refused: {}, back: {}, acts: [], changed: {}, seen: {}, later: {} };
     page.paintRail();
     page.paintDiscs();
     page.paintProposalList();
@@ -470,7 +469,7 @@ async function main(argv) {
     page.S.open = await S.openProject(p.dir);
     page.S.open.lint = { errors: 0, warnings: 0, rows: [] };
     page.S.rv = page.rvState(clone(listedOn));
-    page.S.stack = { dir: p.dir, files: {}, fresh: new Set(), answers: {}, changed: {}, seen: {}, later: {} };
+    page.S.stack = { dir: p.dir, files: {}, fresh: new Set(), answers: {}, refused: {}, back: {}, acts: [], changed: {}, seen: {}, later: {} };
     const rcOn = page.__get("reviewCount")();
     const gathered = page.__get("stkGather")();
 
@@ -738,7 +737,7 @@ async function main(argv) {
   /* ---- 12. A FLAG REPLACED BETWEEN THE ANSWER AND APPLY --------------------------------------- */
   /* The lead keeps what the pile showed. A desk that replaces its flag on that card before Apply has raised a flag the lead has
      not read, so Apply settles only the flags the lead saw; the untouched flag on the other card is the leg's proof Apply ran. */
-  await leg("fl12 a flag replaced on its card after the lead kept it is not settled by Apply and waits for a fresh review", async () => {
+  await leg("fl12 a flag replaced on its card after it was shown is not settled by the answer and waits for a fresh review", async () => {
     if (!Flags) return false;
     const p = await makeCatalog("fl12");
     const draft = readJson(path.join(p.dir, DRAFT_FILE));
@@ -761,21 +760,21 @@ async function main(argv) {
     page.S.screen = "project";
     page.S.section = "cards";
     page.S.rv = page.rvState(clone(listed));
-    page.S.stack = { dir: p.dir, files: {}, fresh: new Set(), answers: {}, changed: {}, seen: {}, later: {}, from: {}, applied: 0, wholes: [], seq: 0 };
+    page.S.stack = { dir: p.dir, files: {}, fresh: new Set(), answers: {}, refused: {}, back: {}, acts: [], changed: {}, seen: {}, later: {}, from: {}, seq: 0 };
     const items = page.__get("stkGather")();
     page.S.stack.items = items;
     const record = page.__get("stkRecord");
     const one = items.find((x) => x.kind === "flag" && x.cardId === p.c1);
     const two = items.find((x) => x.kind === "flag" && x.cardId === p.c2);
     if (!one || !two) { process.stderr.write("       fl12 the pile gathered no flag item for each card\n"); return false; }
-    page.S.stack.answers[one.key] = record(one, "no", 1);
-    page.S.stack.answers[two.key] = record(two, "no", 2);
+    const act = { dir: p.dir, seq: 1, ids: [], recs: [record(page.S.stack, one, "no"), record(page.S.stack, two, "no")] };
+    act.recs.forEach((r) => { page.S.stack.answers[r.key] = r; });
 
     writeDeskFile(p.share, ala, deskFile(F, V, E, ala, p.ed1, { rev: 2, flags: [
       { card: p.c1, lang: "en", seen: seen1, r: rNew, note: "A different problem altogether" },
       { card: p.c2, lang: "en", seen: seen2, r: rOther, note: "Second step unclear" },
     ] }), path.basename(at));
-    await page.__get("stkApply")();
+    await page.__get("stkWrite")(page.S.stack, act);
 
     const settled = new Set(Flags.readFlagStore(p.dir).answered.map((e) => e.f));
     const waiting = Flags.flagsWaiting(p.dir);
@@ -785,7 +784,7 @@ async function main(argv) {
       replacementWaits: waiting.length === 1 && waiting[0].card === p.c1 && waiting[0].notes.some((n) => n.note === "A different problem altogether"),
     };
     const bad = Object.keys(checks).filter((k) => !checks[k]);
-    if (bad.length) process.stderr.write("       fl12 failed: " + bad.join(", ") + " (Apply asked flagKeep for " + JSON.stringify(asked) + ")\n");
+    if (bad.length) process.stderr.write("       fl12 failed: " + bad.join(", ") + " (the write asked flagKeep for " + JSON.stringify(asked) + ")\n");
     return bad.length === 0;
   });
 
@@ -970,7 +969,7 @@ async function main(argv) {
     const said = kthrew && kthrew.said;
     const bad = [];
     if (threw || !Array.isArray(w) || w.length !== 1) bad.push("the pile did not list the flag" + (threw ? " (threw " + (threw.code || threw.message) + ")" : ""));
-    if (kept || !said || said.vars.FILE !== storeAt || !said.vars.KEEP || said.vars.KEEP.frame !== "Apply decided: {N}") bad.push("the Keep was not refused naming the file and the press: " + JSON.stringify(kthrew ? (said || kthrew.message) : kept));
+    if (kept || !said || said.vars.FILE !== storeAt || !said.vars.KEEP || said.vars.KEEP.frame !== "Leave as it is") bad.push("the Keep was not refused naming the file and the press: " + JSON.stringify(kthrew ? (said || kthrew.message) : kept));
     if (pthrew || !ed2 || (Array.isArray(ed2.answered) && ed2.answered.length)) bad.push("the publish did not go ahead with no answers" + (pthrew ? " (threw " + (pthrew.code || pthrew.message) + ")" : ""));
     if (!fs.statSync(storeAt).isDirectory()) bad.push("the store was touched");
     if (bad.length) process.stderr.write("       vx3 failed: " + bad.join(", ") + "\n");
@@ -1008,7 +1007,7 @@ async function main(argv) {
     page.S.open.lint = { errors: 0, warnings: 0, rows: [] };
     page.S.screen = "project";
     page.S.rv = page.rvState(clone(listed));
-    page.S.stack = { dir: p.dir, files: {}, fresh: new Set(), answers: {}, changed: {}, seen: {}, later: {}, from: {}, applied: 0, wholes: [], seq: 0 };
+    page.S.stack = { dir: p.dir, files: {}, fresh: new Set(), answers: {}, refused: {}, back: {}, acts: [], changed: {}, seen: {}, later: {}, from: {}, seq: 0 };
     const items = page.__get("stkGather")();
     const SAID = "This reply has changed since it was flagged.";
     const one = items.find((x) => x.kind === "flag" && x.cardId === p.c1), two = items.find((x) => x.kind === "flag" && x.cardId === p.c2);
@@ -1020,7 +1019,7 @@ async function main(argv) {
     return ok;
   });
 
-  await leg("vx3k a Keep refused for an unreadable store names the Apply press with the count it showed when pressed", async () => {
+  await leg("vx3k a Keep refused for an unreadable store says why on the card and names the press that keeps", async () => {
     if (!Flags) return false;
     const p = await makeCatalog("vx3k");
     const draft = readJson(path.join(p.dir, DRAFT_FILE));
@@ -1040,15 +1039,16 @@ async function main(argv) {
     page.S.screen = "project";
     page.S.section = "cards";
     page.S.rv = page.rvState(clone(listed));
-    page.S.stack = { dir: p.dir, files: {}, fresh: new Set(), answers: {}, changed: {}, seen: {}, later: {}, from: {}, applied: 0, wholes: [], seq: 0 };
+    page.S.stack = { dir: p.dir, files: {}, fresh: new Set(), answers: {}, refused: {}, back: {}, acts: [], changed: {}, seen: {}, later: {}, from: {}, seq: 0 };
     const items = page.__get("stkGather")();
     page.S.stack.items = items;
     const record = page.__get("stkRecord");
     const flags = items.filter((x) => x.kind === "flag");
-    flags.forEach((x, i) => { page.S.stack.answers[x.key] = record(x, "no", i + 1); });
-    await page.__get("stkApply")();
-    const words = page.__get("saidText")(page.S.err);
-    const ok = flags.length === 2 && /press Apply decided:\s2 again\.$/.test(String(words)) && !/\{N\}/.test(String(words));
+    const act = { dir: p.dir, seq: 1, ids: [], recs: flags.map((x) => record(page.S.stack, x, "no")) };
+    act.recs.forEach((r) => { page.S.stack.answers[r.key] = r; });
+    await page.__get("stkWrite")(page.S.stack, act);
+    const words = flags.map((x) => String(page.__get("stkRefusedLine")(page.S.stack.refused[x.key])).replace(/\u00a0/g, " "));
+    const ok = flags.length === 2 && words.every((w) => /^(?!Not saved).+, so this answer was not saved\..+ then press Leave as it is again\.$/.test(w) && !/\{\w+\}/.test(w));
     if (!ok) process.stderr.write("       vx3k failed: " + JSON.stringify({ flags: flags.length, words, err: page.S.err }) + "\n");
     return ok;
   });

@@ -414,6 +414,7 @@ async function main() {
 
       const deletedFiles = {
         "catalog-landed.json": JSON.stringify({ landed: ["c1"] }),
+        "editors-typing.json": JSON.stringify({ format: 1, due: [], open: [{ dir: "C:\\Catalogs\\Quay", w: { kind: "card" } }] }),
         [path.join("Dictionaries", "pl-PL.dic")]: "dictionary words\n",
         [path.join("Cache", "data_0")]: "cached binary data",
         [path.join("Local Storage", "leveldb", "000001.log")]: "storage log",

@@ -67,7 +67,7 @@
  *   es33 Insert variable pressed in the second of two open replies goes into that reply's text and no other's, its menu in that window
  *   es34 no act on a whole catalog goes past an editor of it holding changes: a language's removal, a linked copy, Export replies
  *        and the ask to restore a revision each bring the window forward with the sentence, and nothing is asked of the module
- *   es38 Publish opens over an editor holding changes and an unapplied decision in Review, counts each and stops for neither; the editor
+ *   es38 Publish opens over an editor holding changes, after an answer in Review, counts the editor and does not stop for it; the editor
  *        keeps its words through the window's Undo, the publish and the re-read, and saves after it; an Undo that would end it waits
  *   es39 an Undo that brings back another reply is no Undo for this one: a held reply deleted elsewhere, met while a delete of one's own
  *        offers its Undo, is said to have lost its changes, and that Undo does not open its window
@@ -85,6 +85,17 @@
  *   es41 a steps reply holding typing keeps showing it after Find and replace changes its text elsewhere, with the line about that
  *        change, and the file keeps the replacement until Save
  *   es42 typing in a steps reply set aside as another account takes Studio comes back shown, still unsaved, and Save writes it
+ *   es47 Studio killed a pause after typing in a reply, a new reply, a scenario, a category and a new variable, no close passing through
+ *        the page: the next start has each open again with its text, still unsaved, and Save writes it
+ *   es48 the typing is written once after a pause and never on every key, and is gone from the disk at Save, at Cancel and at the X; the
+ *        window's close confirmed over an editor writes nothing more
+ *   es49 a write the disk refuses says nothing and is tried again at the next pause
+ *   es50 a reply saved elsewhere while its typing waited comes back with the typing and the line about that change
+ *   es51 typing that cannot be put back stays kept and keeps no other from coming back; a record that does not read is put by, and the
+ *        start goes on
+ *   es52 of two new replies kept, the second stays kept while the first has the window
+ *   es53 while a catalog is slow to answer at the start, what is typed is kept beside what is still to be given back
+ *   es54 a record put by, and a write cut short, go after 30 days
  *   esE  no page error
  *   es0  every leg ran
  *
@@ -177,6 +188,10 @@ let PUB = "", CHANGES = [];
 let BOOT = [{ dir, name: "Harbour" }];
 /* the editors' typing the shell kept for this person, handed to the page at its start */
 let ASIDE = null;
+/* where set, the shell's own record of the editors' typing (src/typing-kept.cjs) over a scratch folder, and every list the page sent to it */
+let KEPT = null, KEPT_SENT = [];
+/* where set, the catalog whose folder answers only once `until` has settled */
+let OPEN_HELD = null;
 /* how long a reply's save takes, where a block types while one is under way */
 let SLOW = 0;
 /* the proposals waiting, where a block gives the corner its Review button */
@@ -185,14 +200,16 @@ const handlers = {
   prefs: async () => ({ theme: "light", lang: LANG, tourSeen: true }),
   projects: async () => ({ root, made: true, projects: BOOT }),
   open: async (d) => {
+    if (OPEN_HELD && OPEN_HELD.dir === d) await OPEN_HELD.until;
     const o = await wire(S.openProject(d));
     if (d === PUB) o.project.sealedTeam = "t-0123456789abcdef";
     return Object.assign({}, o, { lint: Object.assign({ errors: 0, warnings: 0, rows: [] }, o.lint || {}), awaiting: o.awaiting || [] });
   },
   tabs: async () => [],
   host: async () => ({ version: "0.1.0", theme: "light", lang: LANG, signIn: [], providers: [], tour: { offered: true, taken: true },
-    langs: { builtIn: ["en", "pl"], endonyms: { en: "English", pl: "Polski" } }, tabs: { open: BOOT, on: BOOT[0].dir }, editorsAside: ASIDE }),
-  editorsAside: async () => ({ kept: 0 }),
+    langs: { builtIn: ["en", "pl"], endonyms: { en: "English", pl: "Polski" } }, tabs: { open: BOOT, on: BOOT[0].dir }, editorsAside: KEPT ? KEPT.handed() : ASIDE }),
+  editorsAside: async (due, open) => (KEPT ? { kept: KEPT.given(due, open) } : { kept: 0 }),
+  editorsKept: async (open) => { if (!KEPT) return { kept: true }; KEPT_SENT.push(open); return { kept: KEPT.put(open) }; },
   findPlaces: (d, o) => wire(S.findPlaces(d, o)), replacePlaces: (d, o, keys) => wire(S.replacePlaces(d, o, keys)),
   licence: async () => ({ ok: true, by: "signin", provider: "google", email: "alex@example.invalid", name: "Alex" }),
   teams: async () => ({ ok: true, teams: [] }),
@@ -450,12 +467,11 @@ try {
       Object.keys(m).forEach((k) => b.setAttribute(k, m[k])); b.hidden = true; document.body.appendChild(b); b.click(); b.remove(); }, name, attrs || {}); await settle(page, ms || 700); };
     const lines = () => page.evaluate(() => ({ up: !!document.querySelector("#dlg #prGo"), text: (document.querySelector("#dlg") || {}).textContent || "" }));
     const eds1 = await T(page, "Editors with unsaved changes: {N}. Those changes are not published.", { N: 1 });
-    const dec1 = await T(page, "Review decisions not yet applied: {N}. They are not published.", { N: 1 });
     const sorry = await T(page, "An editor of this catalog has unsaved changes. Save or cancel them first.");
     await press("publish");
     const none = await lines();
     await tap(page, '#dlg [data-act="cover-close"]'); await settle(page);
-    /* one finding decided in Review and not applied */
+    /* one finding answered in Review, written at once */
     await press("disc-review", {}, 900);
     await press("stk-a", { "data-a": "no" });
     await toSection(page, "cards");
@@ -487,12 +503,12 @@ try {
     const saved = { disk: (replyIn(q.dir, q.a) || { body: {} }).body.en, dirty: await dirty(page, w), note: await noteIn(page, w),
       said: await page.evaluate((x) => { const e = document.querySelector(x + " [data-err]"); return e ? e.textContent : ""; }, w) };
     const has = (x, s) => x.text.indexOf(s) >= 0;
-    check("es38", none.up && !has(none, "unsaved changes") && !has(none, "not yet applied") && opened.up && has(opened, eds1) && has(opened, dec1)
-      && back === "A spare rope is in the shed." && has(after, eds1) && !has(after, "not yet applied")
+    check("es38", none.up && !has(none, "unsaved changes") && opened.up && has(opened, eds1)
+      && back === "A spare rope is in the shed." && has(after, eds1)
       && held.on && held.said && held.value === words && landed.rev === 1 && landed.value === words && landed.dirty && landed.disk === "The lamp is lit at dusk."
       && has(again, eds1) && shownNow.up && !shownNow.cover && saved.disk === words && !saved.dirty && !saved.note && !saved.said,
-      "Publish opens over an unsaved editor and an unapplied decision and counts each; the editor keeps its words through an Undo, the publish and the re-read, and saves after it",
-      { none: none.up, opened: { up: opened.up, eds: has(opened, eds1), dec: has(opened, dec1) }, edit: edit && edit.n, add: add && add.n, back, after: { eds: has(after, eds1), dec: has(after, "not yet applied") }, held, landed, again: has(again, eds1), shownNow, saved });
+      "Publish opens over an unsaved editor after an answer in Review and counts the editor; the editor keeps its words through an Undo, the publish and the re-read, and saves after it",
+      { none: none.up, opened: { up: opened.up, eds: has(opened, eds1) }, edit: edit && edit.n, add: add && add.n, back, after: { eds: has(after, eds1) }, held, landed, again: has(again, eds1), shownNow, saved });
     errs.push(...page.__errs); await page.close(); BOOT = HOME; PUB = "";
   }
 
@@ -538,6 +554,198 @@ try {
     }
     check("es37", stays.every((x) => x.lost && x.edited && x.listed === 0 && x.note === "unlisted" && x.text === "A changed line."),
       "a practice catalog whose draft holds a change missing from its list stays edited once every listed change is undone, the missing one made last or first", stays);
+  }
+
+  /* ---- es47 to es51: the typing kept on this computer's disk ------------------------------------------------------------------------ */
+  const PAUSE = 1700, KEPT_DIR = path.join(SCRATCH, "kept"), KEPT_FILE = path.join(KEPT_DIR, "editors-typing.json");
+  let WRITE_REFUSED = false;
+  const keptText = () => { try { return fs.readFileSync(KEPT_FILE, "utf8"); } catch (e) { return ""; } };
+  /* the shell's side as a Studio just started has it: nothing in memory, the file as it was left */
+  const keptAnew = async (none) => {
+    if (none) fs.rmSync(KEPT_FILE, { force: true });
+    const lib = await import("../src/typing-kept.cjs").then((m) => m.default, () => null);
+    fs.mkdirSync(KEPT_DIR, { recursive: true });
+    KEPT_SENT = [];
+    KEPT = lib && lib.typingKept({ dir: () => KEPT_DIR, write: (at, text) => { if (WRITE_REFUSED) throw Object.assign(new Error("held"), { code: "EBUSY" }); fs.writeFileSync(at, text); } });
+  };
+  const TITLE = ' input[data-f="title"][data-l="en"]', BODY = ' textarea[data-f="body"][data-l="en"]';
+  const launch = () => puppeteer.launch({ executablePath, headless: true, args: ["--no-first-run", "--no-default-browser-check", "--disable-gpu"] });
+  if (reach("es47")) {
+    const q = await quay("Quay killed"), sc = (await S.addTag(q.dir, "request", { en: "with a lamp", pl: "z lampą" }, { en: "a lamp", pl: "lampa" })).tag.id;
+    const sh = (await S.openProject(q.dir)).draft.tags.find((t) => t.kind === "shelf").id;
+    BOOT = [{ dir: q.dir, name: q.name }];
+    await keptAnew(true);
+    const doomed = await launch();
+    let page = await boot(doomed, "en");
+    await typeIn(page, (await openReply(page, q.a)) + BODY, "Typed in a reply.");
+    await act(page, "card-new"); await settle(page, 300);
+    await typeIn(page, "#newCard", "Typed in a new reply");
+    await typeIn(page, (await openTag(page, "intents", sc)) + ' input[data-tw="text"][data-l="en"]', "typed in a scenario");
+    await typeIn(page, (await openTag(page, "categories", sh)) + ' input[data-tw="text"][data-l="en"]', "Typed in a category");
+    await act(page, "eds-rest"); await settle(page, 300);
+    await toSection(page, "variables"); await page.waitForFunction(() => !!document.querySelector('#main [data-act="vr-new"]'), { timeout: 8000 });
+    await tap(page, '#main [data-act="vr-new"]'); await settle(page, 300);
+    await typeIn(page, '#main [data-vr="about"]', "Typed in a variable");
+    await sleep(PAUSE);
+    errs.push(...page.__errs);
+    /* ended as Windows ends it: the process gone, no close, no unload */
+    const gone = new Promise((r) => doomed.process().once("exit", r));
+    doomed.process().kill("SIGKILL"); await gone; await doomed.close().catch(() => {});
+    await keptAnew();
+    page = await boot(browser, "en"); await settle(page, 900);
+    const all = await page.evaluate(() => JSON.stringify(window.STUDIO_HOLD.aside()));
+    const back = Object.fromEntries(["Typed in a reply.", "Typed in a new reply", "typed in a scenario", "Typed in a category", "Typed in a variable"].map((x) => [x, all.indexOf(x) >= 0]));
+    const asks = await closeAsks(page);
+    /* four windows do not all fit, so the reply's stands aside until it is asked for */
+    await toSection(page, "cards"); const w = await openReply(page, q.a), field = await valueOf(page, w + BODY), marked = await dirty(page, w);
+    await page.evaluate((x) => { document.querySelector(x + ' [data-act="ce-save"]').click(); }, w); await settle(page, 900);
+    check("es47", Object.values(back).every(Boolean) && field === "Typed in a reply." && marked && asks && replyIn(q.dir, q.a).body.en === "Typed in a reply.",
+      "Studio killed a pause after typing: every editor is back at the next start with its text, unsaved, and Save writes it", { back, field, marked, asks });
+    errs.push(...page.__errs); await page.close(); BOOT = HOME; KEPT = null;
+  }
+
+  if (reach("es48")) {
+    const q = await quay("Quay kept");
+    BOOT = [{ dir: q.dir, name: q.name }];
+    await keptAnew(true);
+    const page = await boot(browser, "en"), held = (x) => keptText().indexOf(x) >= 0;
+    const w = await openReply(page, q.a);
+    KEPT_SENT.length = 0;
+    await page.evaluate((s) => { const f = document.querySelector(s); f.focus(); f.select(); }, w + BODY);
+    await page.keyboard.type("Forty keys pressed and one write after all", { delay: 25 });
+    const during = KEPT_SENT.length;
+    await sleep(PAUSE);
+    const after = KEPT_SENT.length, typed = held("one write after all");
+    await sleep(PAUSE);
+    const idle = KEPT_SENT.length;
+    await tap(page, w + ' [data-act="ce-save"]'); await settle(page, 900);
+    const saved = replyIn(q.dir, q.a).body.en, afterSave = fs.existsSync(KEPT_FILE);
+    const ends = {};
+    for (const how of ["ce-cancel", "ed-x"]) {
+      const v = (await winOf(page, q.b)) || (await openReply(page, q.b));
+      await typeIn(page, v + TITLE, "Held for " + how); await sleep(PAUSE);
+      const on = held("Held for " + how);
+      await tap(page, v + ' [data-act="' + how + '"]'); await settle(page, 300);
+      ends[how] = on && !fs.existsSync(KEPT_FILE);
+    }
+    /* a new reply cancelled within the pause was never written, and nothing is written for it afterwards */
+    const v = await openReply(page, q.b);
+    await typeIn(page, v + TITLE, "For a moment"); const n = KEPT_SENT.length;
+    await tap(page, v + ' [data-act="ce-cancel"]'); await sleep(PAUSE);
+    const brief = KEPT_SENT.length === n && !fs.existsSync(KEPT_FILE);
+    /* the close confirmed: the shell drops the file as it quits, and the page writes nothing after it */
+    const u = await openReply(page, q.b);
+    await typeIn(page, u + TITLE, "Lost by choice"); await sleep(PAUSE);
+    await page.evaluate(() => { window.dispatchEvent(new Event("beforeunload", { cancelable: true })); }); await settle(page, 300);
+    const m = KEPT_SENT.length;
+    await tap(page, '#dlg [data-act="studio-close-go"]'); KEPT.put([]); await sleep(PAUSE);
+    const confirmed = KEPT_SENT.length === m && !fs.existsSync(KEPT_FILE);
+    check("es48", during === 0 && after === 1 && idle === 1 && typed && saved === "Forty keys pressed and one write after all" && !afterSave && ends["ce-cancel"] && ends["ed-x"] && brief && confirmed,
+      "typing is written once after a pause and never on every key, and is gone from the disk at Save, Cancel and the X, and by a close confirmed", { during, after, idle, typed, saved, afterSave, ends, brief, confirmed });
+    errs.push(...page.__errs); await page.close(); BOOT = HOME; KEPT = null; QUIT = 0;
+  }
+  if (reach("es49")) {
+    const q = await quay("Quay refused");
+    BOOT = [{ dir: q.dir, name: q.name }];
+    await keptAnew(true);
+    const page = await boot(browser, "en"), w = await openReply(page, q.a);
+    WRITE_REFUSED = true;
+    await typeIn(page, w + TITLE, "First words"); await sleep(PAUSE);
+    const tried = KEPT_SENT.length, none = keptText() === "";
+    const quiet = await page.evaluate(() => !document.querySelector("#dlg [data-act]") && !/could not|cannot|not written/i.test((document.querySelector("#eds") || {}).textContent || ""));
+    WRITE_REFUSED = false;
+    await page.keyboard.type(" and more", { delay: 5 }); await sleep(PAUSE);
+    const then = keptText().indexOf("First words and more") >= 0;
+    check("es49", tried === 1 && none && quiet && then, "a write the disk refuses says nothing and is tried again at the next pause", { tried, none, quiet, then });
+    errs.push(...page.__errs); await page.close(); BOOT = HOME; KEPT = null;
+  }
+  if (reach("es50")) {
+    const q = await quay("Quay meanwhile");
+    BOOT = [{ dir: q.dir, name: q.name }];
+    await keptAnew(true);
+    let page = await boot(browser, "en");
+    await typeIn(page, (await openReply(page, q.a)) + BODY, "Typed here."); await sleep(PAUSE);
+    errs.push(...page.__errs); await page.close();
+    await S.saveCard(q.dir, q.a, { body: { en: "Saved on another computer." }, title: { en: "Lamp burning" } });
+    await keptAnew();
+    page = await boot(browser, "en"); await settle(page, 700);
+    const w = await winOf(page, q.a), got = w ? { body: await valueOf(page, w + BODY), title: await valueOf(page, w + TITLE), note: await noteIn(page, w) } : null;
+    const line = await T(page, "This reply changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there.");
+    check("es50", !!got && got.body === "Typed here." && got.title === "Lamp burning" && got.note === line && replyIn(q.dir, q.a).body.en === "Saved on another computer.",
+      "a reply saved elsewhere while its typing waited comes back with the typing, the other fields as saved, and the line about the change", got);
+    errs.push(...page.__errs); await page.close(); BOOT = HOME; KEPT = null;
+  }
+  if (reach("es51")) {
+    const q = await quay("Quay damaged");
+    BOOT = [{ dir: q.dir, name: q.name }];
+    await keptAnew(true);
+    let page = await boot(browser, "en");
+    await typeIn(page, (await openReply(page, q.b)) + TITLE, "Good words"); await sleep(PAUSE);
+    errs.push(...page.__errs); await page.close();
+    /* an entry that reads and is no editor stands before the good one */
+    const good = JSON.parse(keptText()), bad = { dir: q.dir, w: { kind: "card", id: q.a, hold: { card: null, base: null, patch: null } } };
+    fs.writeFileSync(KEPT_FILE, JSON.stringify(Object.assign({}, good, { due: [bad] })));
+    await keptAnew();
+    page = await boot(browser, "en"); await settle(page, 700);
+    const w = await winOf(page, q.b), one = { title: w ? await valueOf(page, w + TITLE) : null, bad: await winOf(page, q.a), due: (JSON.parse(keptText() || "{}").due || []).length, errs: page.__errs.length };
+    await page.close();
+    fs.writeFileSync(KEPT_FILE, '{"format":1,"due":[],"open":[{"dir":"x","w":{"kind":"ca');
+    await keptAnew();
+    page = await boot(browser, "en"); await settle(page, 500);
+    const put = path.join(KEPT_DIR, "editors-typing.unread.json");
+    const two = { starts: await page.evaluate(() => document.querySelectorAll("#main tr.pick").length >= 2), aside: fs.existsSync(put) && !fs.existsSync(KEPT_FILE), none: !(await winOf(page, q.b)) };
+    await typeIn(page, (await openReply(page, q.b)) + TITLE, "Kept again"); await sleep(PAUSE);
+    two.again = keptText().indexOf("Kept again") >= 0;
+    check("es51", one.title === "Good words" && !one.bad && one.due === 1 && !one.errs && two.starts && two.aside && two.none && two.again,
+      "typing that cannot be put back stays kept and holds back no other; a record that does not read is put by, the start goes on and typing is kept again", { one, two });
+    errs.push(...page.__errs); await page.close(); BOOT = HOME; KEPT = null;
+  }
+
+  if (reach("es52")) {
+    const q = await quay("Quay twice new");
+    BOOT = [{ dir: q.dir, name: q.name }];
+    await keptAnew(true);
+    let page = await boot(browser, "en");
+    await act(page, "card-new"); await settle(page, 300);
+    await typeIn(page, "#newCard", "New reply one"); await sleep(PAUSE);
+    errs.push(...page.__errs); await page.close();
+    const first = JSON.parse(keptText()), again = JSON.parse(keptText().split("New reply one").join("New reply two"));
+    fs.writeFileSync(KEPT_FILE, JSON.stringify({ format: 1, due: first.open, open: again.open }));
+    await keptAnew();
+    page = await boot(browser, "en"); await settle(page, 700);
+    const stood = await page.evaluate(() => JSON.stringify(window.STUDIO_HOLD.aside())), left = JSON.parse(keptText());
+    const got = { entries: first.open.length, one: stood.indexOf("New reply one") >= 0, two: stood.indexOf("New reply two") >= 0, due: JSON.stringify(left.due).indexOf("New reply two") >= 0 && left.due.length === 1 };
+    check("es52", got.entries === 1 && got.one && !got.two && got.due, "of two new replies kept, the one whose window is taken stays kept for a later start", got);
+    errs.push(...page.__errs); await page.close(); BOOT = HOME; KEPT = null;
+  }
+  if (reach("es53")) {
+    const q = await quay("Quay quick"), far = await quay("Quay far");
+    BOOT = [{ dir: far.dir, name: far.name }];
+    await keptAnew(true);
+    let page = await boot(browser, "en");
+    await typeIn(page, (await openReply(page, far.a)) + TITLE, "Kept from before"); await sleep(PAUSE);
+    errs.push(...page.__errs); await page.close();
+    let answers; OPEN_HELD = { dir: far.dir, until: new Promise((r) => { answers = r; }) };
+    BOOT = [{ dir: q.dir, name: q.name }];
+    await keptAnew();
+    page = await boot(browser, "en");
+    await typeIn(page, (await openReply(page, q.a)) + TITLE, "Typed while it waits"); await sleep(PAUSE);
+    const wait = { now: keptText().indexOf("Typed while it waits") >= 0, before: keptText().indexOf("Kept from before") >= 0 };
+    answers(); OPEN_HELD = null; await settle(page, 1200); await sleep(PAUSE);
+    const d = JSON.parse(keptText() || '{"due":[],"open":[]}'), all = JSON.stringify(d.open);
+    const then = { due: d.due.length, open: d.open.length, both: all.indexOf("Typed while it waits") >= 0 && all.indexOf("Kept from before") >= 0 };
+    check("es53", wait.now && wait.before && then.due === 0 && then.open === 2 && then.both,
+      "while a catalog is slow to answer at the start, what is typed is kept beside what is still to be given back, each once", { wait, then });
+    errs.push(...page.__errs); await page.close(); BOOT = HOME; KEPT = null;
+  }
+  if (reach("es54")) {
+    await keptAnew(true);
+    const put = (n, days) => { const at = path.join(KEPT_DIR, n), when = Date.now() / 1000 - days * 86400; fs.writeFileSync(at, "x"); fs.utimesSync(at, when, when); return at; };
+    const old = [put("editors-typing.unread.json", 31), put("editors-typing.json.1.0.ab.tmp", 31)], other = put("studio.json", 90), young = put("editors-typing.json.2.0.cd.tmp", 2);
+    KEPT.pageStarts();
+    const got = { old: old.map((x) => fs.existsSync(x)), young: fs.existsSync(young), other: fs.existsSync(other) };
+    check("es54", got.old.every((x) => !x) && got.young && got.other, "a record put by, and a write cut short, go after 30 days, and nothing else does", got);
+    fs.rmSync(other); fs.rmSync(young); KEPT = null;
   }
 
   /* ---- es1: the foot, in English and in Polish -------------------------------------------------------------------------------- */
@@ -1635,7 +1843,7 @@ const PLANTS = [
   { mark: "es-own-quiet", leg: "es19", line: "      void own;" },
 ].map((p) => Object.assign({ rel: "ui/app.js" }, p));
 if (!ONLY) copyPlants({ root: ROOT, self: SELF, label: "editors-save", onlyVar: "EDITORS_SAVE_ONLY", check, skip, timeout: 240000, plants: PLANTS });
-const EXPECTED = 58 + PLANTS.length + 1;
+const EXPECTED = 66 + PLANTS.length + 1;
 check("es0", checks + skipped === EXPECTED, "every leg ran: " + (checks + skipped) + " of " + EXPECTED + (skipped ? ", " + skipped + " skipped" : ""));
 if (!process.argv.includes("--keep")) dropScratch(SCRATCH, "editors-save");
 process.stdout.write("#counts checks=" + checks + " skipped=" + skipped + " failed=" + fails + " expected=" + (EXPECTED + 1) + "\n");

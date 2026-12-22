@@ -8,9 +8,8 @@
  * row's last button that stands inside the page and inside every box that scrolls it reaches that button, never a disc, and is drawn
  * whole, its right edge inside every box that clips it. Rows that
  * have scrolled out at the top, or under the column names and the category's row that stand while the list passes, are not pressed:
- * they stand wherever the scroll puts them. Review's stack has nothing decided in the
- * stub, so its Decided list is given rows in stkDoneHtml's markup first; Variables is given three rules by its own Add a rule.
- *   cr1 the Archive's revisions, Replies, Variables' rules, Catalog details' languages and Review's Decided, at 900x640: each page
+ * they stand wherever the scroll puts them. Variables is given three rules by its own Add a rule.
+ *   cr1 the Archive's revisions, Replies, Variables' rules and Catalog details' languages, at 900x640: each page
  *       has a row, no press lands off its button or on a cut one, and in the Archive and Replies the last row's button is one pressed
  *   cr2 the same at 1440x640
  *   cr3 every page had at least one button pressed and drawn whole, at one width or the other (at 900 Variables' rules and the
@@ -62,12 +61,9 @@ const MORE = () => {
     primary: "en", reads: "EN, PL", of: { cards: 2, intents: 2, cats: 1 } } });
   window.STUDIO = new Proxy({}, { get: (_t, k) => (k === "archive" ? async () => ({ editions }) : k === "open" ? open : base[k]) });
 };
-/* A row of Decided as stkDoneHtml writes it, for the stub's empty stack. */
-const DECIDED = '<div class="stk-d stk-import" data-key="k"><span class="stk-st" aria-hidden="true"></span><span class="stk-dt">A decided reply</span>'
-  + '<button type="button" class="stk-back" data-act="stk-back" data-key="k">Take back</button><span class="stk-dw">accepted</span></div>';
 /* Each page by its rail row, and what a row is there. */
 const PAGES = [["archive", "Archive", "#main tr.pick"], ["cards", "Replies", "#main tbody tr.pick"], ["variables", "Variables", "#main .vr-rule:not(.vr-other)"],
-  ["settings", "Catalog details", '#main [data-ctx="lang"]'], ["proposals", "Review", "#stkDone .stk-d"]];
+  ["settings", "Catalog details", '#main [data-ctx="lang"]']];
 
 async function boot(browser, w, h) {
   const page = await browser.newPage();
@@ -89,10 +85,8 @@ async function boot(browser, w, h) {
 }
 
 /* One page: its last row copied forty times, every scroller at its end, and each row's last button that can be seen pressed at its centre. */
-const pressRows = (page, sel, seed) => page.evaluate((sel, seed) => {
+const pressRows = (page, sel) => page.evaluate((sel) => {
   const main = document.querySelector("#main");
-  const done = seed && main.querySelector("#stkDone");
-  if (done && !done.children.length) done.innerHTML = seed;
   const shown = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== "hidden"; };
   const found = Array.from(document.querySelectorAll(sel)).filter(shown);
   if (!found.length) return { found: 0, rows: 0, pressed: 0, whole: 0, foot: false, misses: [] };
@@ -134,7 +128,7 @@ const pressRows = (page, sel, seed) => page.evaluate((sel, seed) => {
     if (misses.length === was) whole++;
   }
   return { found: found.length, rows: rows.length, pressed, whole, foot, misses };
-}, sel, seed || "");
+}, sel);
 
 async function main() {
   const browser = await puppeteer.launch({ executablePath, headless: true, args: ["--hide-scrollbars", "--no-sandbox", "--allow-file-access-from-files"] });
@@ -147,14 +141,14 @@ async function main() {
         await page.click('a[data-act="section"][data-v="' + v + '"]');
         await sleep(v === "variables" ? 1500 : 700);
         if (v === "variables") for (let i = 0; i < 3; i++) { await page.evaluate(() => { const a = document.querySelector('#main [data-act="vr-rule-add"]'); if (a) a.click(); }); await sleep(300); }
-        seen[name] = await pressRows(page, sel, v === "proposals" ? DECIDED : "");
+        seen[name] = await pressRows(page, sel);
       }
       /* every page showed a row of its own before any was copied, and no press missed */
       const bad = Object.entries(seen).filter(([k, s]) => s.found < 1 || s.misses.length || (!s.foot && (k === "Archive" || k === "Replies")));
       Object.entries(seen).forEach(([k, s]) => { whole[k] = (whole[k] || 0) + s.whole; });
       check(!bad.length && !page.__errs.length,
         id + " at " + w + "x" + h + ", each page has a row, and scrolled to its end a press at the centre of every row's last button reaches that button, never a disc, and the button is drawn whole"
-        + " (the Archive's revisions, Replies, Variables' rules, Catalog details' languages, Review's Decided)",
+        + " (the Archive's revisions, Replies, Variables' rules, Catalog details' languages)",
         { bad: Object.fromEntries(bad), pressed: Object.fromEntries(Object.entries(seen).map(([k, s]) => [k, s.pressed])), errors: page.__errs.slice(0, 3) });
       await page.close();
     }

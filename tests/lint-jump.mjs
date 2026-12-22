@@ -375,7 +375,7 @@ async function main(argv) {
         const line = (e) => (e.textContent || "").replace(/\u00a0/g, " ").trim();
         return Array.from(document.querySelectorAll('#main [data-act="stk-go"]'))
           .filter((c) => c.getAttribute("data-key") === k)
-          .map((c) => ({ key: c.getAttribute("data-key"), says: Array.from(c.querySelectorAll(".stk-scroll p")).map(line) }));
+          .map((c) => ({ key: c.getAttribute("data-key"), says: Array.from(c.querySelectorAll(".ba-words p, .rvw-w")).map(line) }));
       }, k);
       const found = await cardsOf(wantKey);
       const mine = found.map((c) => c.key);
@@ -383,7 +383,9 @@ async function main(argv) {
       if (!found[0].says.some((t) => /^[\p{Lu}\p{N}{“"„]/u.test(t) && /[.!?…]["”)]?$/.test(t) && !/\bc-[0-9a-f]{12,}/.test(t)))
         throw new Error(w.key + ": the finding's card does not say it as a sentence: " + JSON.stringify(found[0].says));
       const key = mine[0];
-      /* A finding that names nothing Studio opens has no Mend: its card's keys, as the card shows them. */
+      /* The row is brought to the hand, where its card shows every key. A finding that names nothing Studio opens has no Mend. */
+      await page.evaluate((k) => { const c = Array.from(document.querySelectorAll('#main [data-act="stk-go"]')).find((x) => x.getAttribute("data-key") === k); if (c) c.click(); }, key);
+      await sleep(700);
       if (!w.focus) {
         landed[w.key] = { keys: await page.evaluate((k) => {
           const c = Array.from(document.querySelectorAll('#main [data-act="stk-go"]')).find((x) => x.getAttribute("data-key") === k);
@@ -559,8 +561,8 @@ async function main(argv) {
         const r = e.getBoundingClientRect();
         return { text: e.textContent, shown: r.width > 0 && r.height > 0 };
       };
-      return { what: cell(".stk-scroll p:not(.stk-was)"), why: cell(".stk-scroll p.stk-was"), title: cell(".stk-t").text,
-        lines: c.querySelectorAll(".stk-scroll p").length };
+      return { what: cell(".ba-words p:not(.stk-was)"), why: cell(".ba-words p.stk-was"), title: cell(".ba-t").text,
+        lines: c.querySelectorAll(".ba-words p").length };
     }, String(pick));
   } finally {
     await plStudio.shut();

@@ -227,7 +227,7 @@
  *   g2s17 nothing on the desks or in Studio is deleted at any step of the cycle: every file under Studio's user data folder and each
  *        desk's mirror is still there, and both team keys are kept
  *   g2s18 the page says after the deletion, in the copywriter's words, in English and in Polish, that a renewal brings the team back, and the
- *        earlier steps say where a licence is renewed as she corrected it (Menu, then Settings, then Licence)
+ *        earlier steps say where a licence is renewed as she corrected it (Menu, then Settings, then Account)
  *   g2s48 hourly checks post a grant only once its end has moved twelve hours past the relay's, or where the relay's ends within twelve
  *   g2s19 the test architect's H1: a create that makes the space again, its answer lost after the relay made it, is finished at the next
  *        sync: the roster enrolled, the kept desk back
@@ -5668,11 +5668,11 @@ LEGS.g2s6 = async () => {
     en: { grace: "This team's licence ended on {UNTIL}. Its team members work as before until {READONLY}; after that they can only read what is on Etiuda's servers, and on {SWEPT} the team's copy is deleted from them. Nothing on the team's computers or in Studio is ever deleted. A licence is bought or renewed by the person who orders for the organisation: from the Menu, under Settings, then Account.",
       "read-only": "This team's licence ended on {UNTIL}, and since {READONLY} the team can only read what is on Etiuda's servers: nothing new passes through them, from Studio or from a team member, so publishing waits for the renewal. On {SWEPT} the team's copy is deleted from Etiuda's servers. Nothing on the team's computers or in Studio is ever deleted. A licence is bought or renewed by the person who orders for the organisation: from the Menu, under Settings, then Account.",
       lapsed: "This team's licence or trial ended on {UNTIL}, and Etiuda's servers no longer carry its revisions. On {SWEPT} the team's copy is deleted from Etiuda's servers. Nothing on the team's computers or in Studio is ever deleted. For the team to go on, this Studio needs a licence: signing in, from the Menu, under Settings, then Account, brings one.",
-      gone: "This team's copy was deleted from Etiuda's servers on {SWEPT}, after its licence ended. Nothing on the team's computers or in Studio was deleted. Renewing the licence brings the team back: at the next sync Studio puts it on Etiuda's servers again with its latest revision, and the team members on the team's list rejoin by themselves. To renew: Menu, then Settings, then Licence." },
+      gone: "This team's copy was deleted from Etiuda's servers on {SWEPT}, after its licence ended. Nothing on the team's computers or in Studio was deleted. Renewing the licence brings the team back: at the next sync Studio puts it on Etiuda's servers again with its latest revision, and the team members on the team's list rejoin by themselves. To renew: Menu, then Settings, then Account." },
     pl: { grace: "Licencja tego zespołu wygasła dnia {UNTIL}. Do dnia {READONLY} zespół działa jak dotąd; potem może tylko odczytywać to, co jest na serwerach Etiudy, a dnia {SWEPT} jego kopia zostanie z nich usunięta. Z komputerów zespołu i ze Studia nic nie zostanie usunięte. Licencję kupuje lub przedłuża osoba, która składa zamówienia w organizacji: z menu, w Ustawieniach, w części Konto.",
       "read-only": "Licencja tego zespołu wygasła dnia {UNTIL}, a od dnia {READONLY} zespół może tylko odczytywać to, co jest na serwerach Etiudy: nic nowego przez nie nie przechodzi, ani ze Studia, ani od członków zespołu, więc publikacja czeka na odnowienie. Dnia {SWEPT} kopia zespołu zostanie usunięta z serwerów Etiudy. Z komputerów zespołu i ze Studia nic nie zostanie usunięte. Licencję kupuje lub przedłuża osoba, która składa zamówienia w organizacji: z menu, w Ustawieniach, w części Konto.",
       lapsed: "Licencja albo okres próbny tego zespołu skończyły się dnia {UNTIL} i serwery Etiudy nie przenoszą już jego wydań. Dnia {SWEPT} kopia zespołu zostanie usunięta z serwerów Etiudy. Z komputerów zespołu i ze Studia nic nie zostanie usunięte. Aby zespół mógł działać dalej, to Studio potrzebuje licencji: daje ją zalogowanie się z menu, w Ustawieniach, w części Konto.",
-      gone: "Kopia zespołu została usunięta z serwerów Etiudy dnia {SWEPT}, po wygaśnięciu licencji. Z komputerów zespołu i ze Studia nic nie zostało usunięte. Po odnowieniu licencji zespół wróci sam: przy następnej synchronizacji Studio ponownie umieści go na serwerach Etiudy z najnowszym wydaniem, a członkowie z listy zespołu dołączą sami. Licencję można odnowić z menu, w Ustawieniach, w części Licencja." },
+      gone: "Kopia zespołu została usunięta z serwerów Etiudy dnia {SWEPT}, po wygaśnięciu licencji. Z komputerów zespołu i ze Studia nic nie zostało usunięte. Po odnowieniu licencji zespół wróci sam: przy następnej synchronizacji Studio ponownie umieści go na serwerach Etiudy z najnowszym wydaniem, a członkowie z listy zespołu dołączą sami. Licencję można odnowić z menu, w Ustawieniach, w części Konto." },
   };
   /* Where the relay told no sweep date, the sentence that holds it alone is left out, and nothing else changes. */
   const SWEPT_ALONE = { en: ["On {SWEPT} the team's copy is deleted from Etiuda's servers. ", "This team's copy was deleted from Etiuda's servers on {SWEPT}, after its licence ended. "],
@@ -6106,9 +6106,9 @@ LEGS.g2s17 = async () => {
 LEGS.g2s18 = async () => {
   const { loadPage } = await import("./page-stand-in.mjs");
   const want = {
-    en: { gone: "Renewing the licence brings the team back: at the next sync Studio puts it on Etiuda's servers again with its latest revision, and the team members on the team's list rejoin by themselves. To renew: Menu, then Settings, then Licence.",
+    en: { gone: "Renewing the licence brings the team back: at the next sync Studio puts it on Etiuda's servers again with its latest revision, and the team members on the team's list rejoin by themselves. To renew: Menu, then Settings, then Account.",
       renew: "A licence is bought or renewed by the person who orders for the organisation: from the Menu, under Settings, then Account." },
-    pl: { gone: "Po odnowieniu licencji zespół wróci sam: przy następnej synchronizacji Studio ponownie umieści go na serwerach Etiudy z najnowszym wydaniem, a członkowie z listy zespołu dołączą sami. Licencję można odnowić z menu, w Ustawieniach, w części Licencja.",
+    pl: { gone: "Po odnowieniu licencji zespół wróci sam: przy następnej synchronizacji Studio ponownie umieści go na serwerach Etiudy z najnowszym wydaniem, a członkowie z listy zespołu dołączą sami. Licencję można odnowić z menu, w Ustawieniach, w części Konto.",
       renew: "Licencję kupuje lub przedłuża osoba, która składa zamówienia w organizacji: z menu, w Ustawieniach, w części Konto." } };
   const bad = [];
   for (const lang of ["en", "pl"]) {

@@ -1013,7 +1013,7 @@ const ASKS_PL = "Ta propozycja wymaga Etiudy Desk";
 const HOLDS = "This proposal holds things this Studio cannot show";
 const HOLDS_PL = "Ta propozycja zawiera coś, czego to Studio nie potrafi pokazać";
 /* THE ONE SENTENCE BEFORE AN ARCHIVE (rvAboveText), read on the page stand-in in either language. Since board 1016 item 7 the
-   question is asked by the stack's Apply alone, once per file it would archive, and tests/review-door.mjs rd48 holds the asking:
+   question is asked at Review's Accept alone, once per file it would archive, and tests/review-page.mjs rp22 holds the asking:
    once, Cancel keeping the rows, Archive anyway going on. What is left here is what the sentence says. */
 function aboveSaid(open, uiLang) {
   const home = loadPage({ api: {}, uiLang: uiLang || "en" });

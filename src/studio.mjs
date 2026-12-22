@@ -28,7 +28,7 @@ import { newCardId, findRows, replaceRows, unknownIds, retireMany, moveMany, del
 import { patchFromSheet, sheetDiff } from "./sheet.mjs";
 import { exportCsv } from "./export-csv.mjs";
 import { personName } from "./full-name.mjs";
-import { reviewProposal, putAway, unknownHeadKeys, readLog, besideOf, deskOf, openedDeskFile, deskLabel, deskFilesIn, DECIDED, DESKS, REVIEW_LOG, teamKeyOf, recordAccepted } from "./review.mjs";
+import { reviewProposal, putAway, unknownHeadKeys, readLog, besideOf, deskOf, openedDeskFile, deskLabel, deskFilesIn, DECIDED, DESKS, REVIEW_LOG, teamKeyOf, recordAccepted, writeLog, whoDecides, sha256 } from "./review.mjs";
 import * as Drafts from "./model-drafts.mjs";
 /* THE MARKS ARE src/import-text.mjs's AND SO IS THE ARITHMETIC ON THEM. This module cuts a
    body at them and puts one back; neither operation is written twice. */
@@ -50,7 +50,7 @@ import { markRemoved, removedOf, offTime, removalsOn, clearKeyPending, teamsFile
 import { hintOf, readSeat, checkSeat } from "./desk-seat.mjs";
 import { removedHeld, deskSnapshot } from "./removed.mjs";
 import { FLAGS_FILE, validateDeskFlags, deskAllowedForFlags, readFlagStore, settledSetOf, unsettledDeskFlags, aggregateWaitingFlags,
-  flagsInReviewCount, flagsWaiting, flagKeep, flagsAnswered } from "./flags.mjs";
+  writeFlagStore, flagsInReviewCount, flagsWaiting, flagKeep, flagsAnswered } from "./flags.mjs";
 import { defaultLicenceFile, readLicenceFile, licenceState, localDay } from "./licence.mjs";
 import { seatHolds, draftPrint, nothingNew, owedLast } from "./publish.mjs";
 import { readStatsAll, readSpan, writeSpan, rowOf, HEAD, refusalLines, viewsOf,
@@ -2555,6 +2555,261 @@ async function decideProposal(dir, file, decisions, from, note, o) {
            pending: r.pending.map(c => c.key), wrote: r.wrote, decidedTo, unlisted: !listed };
 }
 
+/* ---- an answer in Review, written at once and taken back on its own ---------------------------------------------------------
+ * Every verb an answer is written by notes what it changed: the draft, the changes list, the review log, the project's memory of
+ * findings, the settled flags, a model's draft and the proposal's file. Held here for the run; `undoAnswer` puts back what one
+ * answer changed and nothing else, so what was done to the same reply since is never lost. */
+const ANSWERS = new Map();
+let answersMade = 0;
+
+function answerSnap(home) {
+  const read = (f, none) => { try { return f(); } catch { return none; } };
+  const found = read(() => projectAt(home), null);
+  const draft = found && read(() => readOrRefuse(path.join(home, found.draftName)), null);
+  if (!draft) return null;
+  const flags = read(() => readFlagStore(home), null);
+  return { draft, project: found.project, journal: changesOf(home), log: read(() => readLog(home), null),
+    kept: flags ? flags.answered.filter((e) => e.o === "kept").map((e) => e.f) : null, drafts: read(() => Drafts.draftsRead(home), []) };
+}
+/* The items of two keyed lists that differ, each as it was and as it became (undefined where a side lacks it). */
+function movedByKey(was, now) {
+  const out = [];
+  new Set([...was.keys(), ...now.keys()]).forEach((key) => {
+    if (JSON.stringify(was.get(key)) !== JSON.stringify(now.get(key))) out.push({ key, was: was.get(key), now: now.get(key) });
+  });
+  return out;
+}
+const decidedMap = (log) => new Map((log.decided || []).map((d) => [(d.desk || "") + " " + d.key, d]));
+const objectMap = (o) => new Map(Object.entries(o || {}));
+const watchMap = (list) => new Map((Array.isArray(list) ? list : []).map((w) => [JSON.stringify([w && w.key, w && w.from]), w]));
+
+/* Notes what one answer changed and names it; null where it changed nothing. */
+function answerKeep(home, was, out, file) {
+  const now = was && answerSnap(home);
+  if (!now) return null;
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const wasN = was.journal.n | 0;
+  const byN = new Map(was.journal.list.map((e) => [e.n, e]));
+  /* Named by the catalog's id and paths inside its folder, so a renamed catalog is still the one. */
+  const within = (f) => path.relative(home, path.resolve(f));
+  const rec = { project: was.project.id,
+    change: changeOf(was.draft, now.draft, same),
+    added: now.journal.list.filter((e) => e.n > wasN).map((e) => e.n),
+    joined: now.journal.list.filter((e) => byN.has(e.n) && !same(byN.get(e.n), e)).map((e) => ({ n: e.n, was: byN.get(e.n), now: e })),
+    reviews: was.log && now.log ? now.log.reviews.slice(was.log.reviews.length) : [],
+    decided: was.log && now.log ? movedByKey(decidedMap(was.log), decidedMap(now.log)) : [],
+    promises: movedByKey(objectMap(was.project.notPromises), objectMap(now.project.notPromises)),
+    left: movedByKey(objectMap(was.project.findingsLeft), objectMap(now.project.findingsLeft)),
+    watches: movedByKey(watchMap(was.project.changedNumbers), watchMap(now.project.changedNumbers)),
+    kept: was.kept && now.kept ? now.kept.filter((f) => was.kept.indexOf(f) < 0) : [],
+    drafts: was.drafts.filter((d) => !now.drafts.some((x) => x.id === d.id)),
+    move: out && out.decidedTo && file ? { from: within(file), to: within(out.decidedTo) } : null };
+  /* The proposal the answer was given to, known by its bytes: a later answer may archive it. */
+  const last = rec.reviews[rec.reviews.length - 1];
+  rec.sha = last && last.sourceSha256 && typeof file === "string" ? last.sourceSha256 : "";
+  rec.source = rec.sha ? within(file) : "";
+  if (!rec.change && !rec.reviews.length && !rec.decided.length && !rec.promises.length && !rec.left.length && !rec.watches.length
+    && !rec.kept.length && !rec.drafts.length && !rec.move) return null;
+  const id = "a" + (++answersMade);
+  ANSWERS.set(id, rec);
+  return id;
+}
+/* `act` as it was, its answer carrying the name of what it wrote (`answer`) where it wrote anything. */
+function answering(act) {
+  return (dir, ...args) => {
+    const home = path.resolve(String(dir || ""));
+    const was = answerSnap(home);
+    const done = (out) => { const id = answerKeep(home, was, out, args[0]); return id ? Object.assign(out, { answer: id }) : out; };
+    const out = act(dir, ...args);
+    return out && typeof out.then === "function" ? out.then(done) : done(out);
+  };
+}
+
+/* The draft with `change` taken out again, refused where what it changed has changed since; a part already back as it was is left. */
+function revertAnswer(draft, change, same) {
+  const SINCE = "the reply has changed since, so this change can no longer be undone on its own";
+  const ELSEWHERE = "the catalog has changed there since, so this change can no longer be undone on its own";
+  const cards = draft.cards || (draft.cards = []);
+  const place = (id) => cards.findIndex((x) => x.id === id);
+  /* A link to a reply that is not there, dropped or left by the Undo of another row of the same press, is no change to this one. */
+  const here = new Set(cards.map((x) => x.id));
+  const bare = (card) => {
+    const next = Array.isArray(card.next) ? card.next.filter((n) => n && here.has(n.to)) : [];
+    const out = Object.assign({}, card, { next });
+    if (!next.length) delete out.next;
+    return out;
+  };
+  const back = change.cards.filter((c) => {
+    const i = place(c.id);
+    if (c.now === null) { if (i < 0) return true; if (same(cards[i], c.was)) return false; throw refuse(SINCE); }
+    if (c.was === null) { if (i < 0) return false; if (same(bare(cards[i]), bare(c.now))) return true; throw refuse(SINCE); }
+    if (i < 0) throw refuse(SINCE);
+    const moved = fieldsMoved(c.was, c.now, same);
+    if (moved.every((k) => same(cards[i][k], c.was[k]))) return false;
+    if (moved.some((k) => !same(cards[i][k], c.now[k]))) throw refuse(SINCE); /* plant:answer-since */
+    return true;
+  });
+  const is = (held, side) => Object.keys(held).every((k) => same(draft[k], side[k]));
+  const facts = change.facts && !same(draft.facts, change.facts.was) ? change.facts : null;
+  if (facts && !same(draft.facts, facts.now)) throw refuse("the quick facts have changed since, so this change can no longer be undone on its own");
+  const keyed = (keys) => keys.reduce((m, k) => { m[k] = 1; return m; }, {});
+  const other = change.other && !is(keyed(change.other.keys), change.other.was) ? change.other : null;
+  if (other && !is(keyed(other.keys), other.now)) throw refuse(ELSEWHERE);
+  const made = new Set();
+  back.slice().sort((a, b) => a.at - b.at).forEach((c) => {
+    const i = place(c.id);
+    if (c.now === null) cards.splice(Math.min(c.at, cards.length), 0, copyOf(c.was));
+    else if (c.was === null) { cards.splice(i, 1); made.add(c.id); }
+    else fieldsMoved(c.was, c.now, same).forEach((k) => { if (c.was[k] === undefined) delete cards[i][k]; else cards[i][k] = copyOf(c.was[k]); });
+  });
+  if (made.size) dropLinksTo(draft, made);
+  if (change.order) orderBack(cards, change.order);
+  if (facts) { if (facts.was == null) delete draft.facts; else draft.facts = copyOf(facts.was); }
+  const tagsWere = draft.tags || [];
+  if (other) other.keys.forEach((k) => { if (k in other.was) draft[k] = copyOf(other.was[k]); else delete draft[k]; });
+  const kept = new Set((draft.tags || []).map((t) => t && t.id));
+  if (tagsWere.some((t) => t && !kept.has(t.id) && cardsUsing(draft, t).length))
+    throw refuse("a reply is in a category this change made, so the change can no longer be undone on its own");
+}
+/* A free name beside `at`, where another file has taken it since. */
+function freeBeside(at) {
+  const ext = path.extname(at), stem = at.slice(0, -ext.length);
+  let to = at, n = 2;
+  while (fs.existsSync(to)) to = stem + "-" + n++ + ext;
+  return to;
+}
+function moveWithReport(from, to) {
+  renamePatiently(from, to);
+  if (fs.existsSync(besideOf(from))) renamePatiently(besideOf(from), besideOf(to));
+}
+/* Where the proposal stands and where it goes back to, or null where nothing is to move. An answer given before the one that
+   archived the file records no move, so the file is found in decided/ by its bytes. */
+function fileBack(home, rec) {
+  const to = rec.move ? path.resolve(home, rec.move.from) : rec.source ? path.resolve(home, rec.source) : "";
+  if (!to || path.dirname(to) !== path.join(home, INBOX)) return null;
+  const is = (f) => { try { return !rec.sha || sha256(f) === rec.sha; } catch { return false; } };
+  const filesIn = (dir) => { try { return fs.readdirSync(dir).filter((f) => path.extname(f) === path.extname(to) && !f.endsWith(".lint.json")).map((f) => path.join(dir, f)); } catch { return []; } };
+  /* Already back in the inbox, under its own name or the one it took beside a newer file. */
+  if (fs.existsSync(to) && is(to) || rec.sha && filesIn(path.dirname(to)).some(is)) return null;
+  const archived = rec.move ? path.resolve(home, rec.move.to) : "";
+  const at = [archived].concat(filesIn(path.join(home, DECIDED))).find((f) => f && fs.existsSync(f) && is(f));
+  if (at) return { at, to };
+  /* Another file under its name is a later proposal, and the answer is taken back beside it. */
+  if (fs.existsSync(to)) return null;
+  if (!fs.existsSync(path.dirname(to)))
+    throw refuse("Could not reach {P}, perhaps because the drive or share it is on is not connected. Once it is, try again.", { P: archived || to });
+  throw undoOver(refuse("{P} is no longer there, so this change cannot be undone", { P: archived || to }));
+}
+/* The log with an answer's own entries and decisions taken out. An entry an edition has already counted stays, as the published
+   mark is a count of entries, and an entry after it says it was taken back. A decision made again since is left as it is. */
+function logWithout(home, rec, account) {
+  if (!rec.reviews.length && !rec.decided.length) return null;
+  const at = path.join(home, REVIEW_LOG);
+  const before = fs.readFileSync(at, "utf8");
+  const log = readLog(home);
+  const marks = Array.isArray(log.published) ? log.published : [];
+  const through = marks.length ? Number(marks[marks.length - 1].through) || 0 : 0;
+  rec.reviews.forEach((entry) => {
+    const said = JSON.stringify(entry), i = log.reviews.findIndex((r) => JSON.stringify(r) === said);
+    if (i >= through) { log.reviews.splice(i, 1); return; }
+    if (i < 0) return;
+    const { flagKept, ...held } = entry;
+    log.reviews.push(Object.assign(held, { at: new Date().toISOString(), by: whoDecides(account), note: null, notes: [],
+      accepted: [], rejected: [], pending: [], applied: [], skipped: [], proved: {},
+      withdrawn: (entry.accepted || []).concat(entry.rejected || []), of: entry.at }, flagKept ? { flagTakenBack: flagKept } : {}));
+  });
+  const decided = decidedMap(log);
+  rec.decided.forEach(({ key, was, now }) => {
+    if (JSON.stringify(decided.get(key)) !== JSON.stringify(now)) return;
+    if (was) decided.set(key, was); else decided.delete(key);
+  });
+  log.decided = Array.from(decided.values())
+    .sort((a, b) => a.key.localeCompare(b.key) || String(a.desk || "").localeCompare(String(b.desk || "")));
+  writeLog(home, log);
+  return () => writeWhole(at, before);
+}
+/* The project's memory of findings, each item put back only while it still is what the answer left. */
+function projectWithout(home, rec) {
+  if (!rec.promises.length && !rec.left.length && !rec.watches.length) return;
+  const back = (held, moved) => {
+    const out = new Map(held);
+    moved.forEach(({ key, was, now }) => {
+      if (JSON.stringify(out.get(key)) !== JSON.stringify(now)) return;
+      if (was === undefined) out.delete(key); else out.set(key, was);
+    });
+    return out;
+  };
+  const found = projectAt(home);
+  stampProject(home, found.project, (cur) => {
+    const p = Object.assign({}, cur);
+    const set = (name, value, empty) => { if (empty) delete p[name]; else p[name] = value; };
+    if (rec.promises.length) { const m = back(objectMap(p.notPromises), rec.promises); set("notPromises", Object.fromEntries(m), !m.size); }
+    if (rec.left.length) { const m = back(objectMap(p.findingsLeft), rec.left); set("findingsLeft", Object.fromEntries(m), !m.size); }
+    if (rec.watches.length) { const m = back(watchMap(p.changedNumbers), rec.watches); set("changedNumbers", Array.from(m.values()), !m.size); }
+    return p;
+  });
+}
+/** One answer taken back: the file back in the inbox, the record, then the draft, so that a stop between them never loses the
+ *  proposal. Refused, with nothing written, where what the answer changed has changed since. */
+async function undoAnswer(dir, id, o) {
+  const home = path.resolve(dir);
+  const rec = ANSWERS.get(String(id));
+  const F = await Engine.format(), same = sameOf(F);
+  const found = projectAt(home);
+  if (!found) throw refuse("no catalog in {DIR}", { DIR: home });
+  if (!rec || found.project.id !== rec.project) throw undoOver(refuse("Studio no longer remembers this change, so it cannot be undone"));
+  const back = fileBack(home, rec);
+  if (rec.change) {
+    try { revertAnswer(readOrRefuse(path.join(home, found.draftName)), rec.change, same); }
+    catch (e) { if (!e || !e.said) throw e; ANSWERS.delete(String(id)); throw undoOver(e); }
+  }
+  let moved = "", logBack = null, hashWas = "", out = null;
+  try {
+    if (back) { moved = freeBeside(back.to); moveWithReport(back.at, moved); }
+    logBack = logWithout(home, rec, o && o.by);
+    if (rec.change) {
+      out = await withDraft(home, (draft, F2) => { hashWas = hashNow(draft, F2); revertAnswer(draft, rec.change, same); return {}; },
+        { journal: false, undo: true });
+    }
+  } catch (e) {
+    if (logBack) logBack();
+    if (moved) moveWithReport(moved, back.at);
+    throw e;
+  }
+  ANSWERS.delete(String(id));
+  const listed = !(rec.added.length || rec.joined.length || out) || changesEdit(home, (j) => {
+    const follows = !!out && j.draft === hashWas;
+    rec.added.forEach((n) => {
+      const k = j.list.findIndex((x) => x.n === n);
+      if (k < 0) return;
+      const [gone] = j.list.splice(k, 1);
+      if (gone.gap && j.list[k]) j.list[k].gap = true;
+    });
+    rec.joined.forEach(({ n, was, now }) => {
+      const k = j.list.findIndex((x) => x.n === n);
+      if (k >= 0 && JSON.stringify(j.list[k]) === JSON.stringify(now)) j.list[k] = was;
+    });
+    if (follows) j.draft = out.hash;
+  });
+  projectWithout(home, rec);
+  if (rec.kept.length) {
+    const store = readFlagStore(home);
+    writeFlagStore(home, { answered: store.answered.filter((e) => !(e.o === "kept" && rec.kept.indexOf(e.f) >= 0)) });
+  }
+  rec.drafts.forEach((d) => Drafts.draftRestore(home, d));
+  /* The practice catalog's one edit taken back: it is untouched again, as undoChange leaves it. */
+  if (out) {
+    const now = projectAt(home);
+    if (now.project.editedFirst && !now.project.editedOther && now.project.edited && !editionsIn(home).length
+      && await changesCount(home) === 0 && !unlistedIn(changesOf(home), out.hash))
+      stampProject(home, now.project, (cur) => { const p = Object.assign({}, cur); delete p.edited; delete p.editedFirst; delete p.editedOther; return p; });
+  }
+  return Object.assign({ undone: true, file: moved || null }, listed ? {} : { unlisted: true });
+}
+const answeredDecide = answering(decideProposal), answeredFlagKeep = answering(flagKeep), answeredCommit = answering(commitCards),
+  answeredNotPromises = answering(dismissMany), answeredNumber = answering(dismissChangedNumber), answeredLeave = answering(leaveFinding),
+  answeredDraftAccept = answering(modelDraftAccept), answeredDraftDiscard = answering(modelDraftDiscard);
+
 /* ---- a linked copy, and the one press that brings it up to its original (src/link.mjs) ------------------------------- */
 
 /** A linked copy of the catalog at `dir`, beside it in its root, opened as New project opens one. */
@@ -3430,8 +3685,9 @@ function orderBack(cards, order) {
 }
 /* `when`, where given, is the entry's time: an acceptance's is the review log's, so the publish dates its cards by the acceptance. False
    where the change is not on the list because the list could not be written. */
-function journal(home, did, before, after, F, at, when) {
-  const same = sameOf(F);
+/* What moved between two states of the draft: the cards as they were and became, the quick facts, the rest and the order; null where
+   nothing did. `at`, where given, is the changed card's place. */
+function changeOf(before, after, same, at) {
   const was = new Map((before.cards || []).map((c, i) => [c && c.id, { c, i }]));
   const now = new Map((after.cards || []).map((c, i) => [c && c.id, { c, i }]));
   const cards = [];
@@ -3442,7 +3698,13 @@ function journal(home, did, before, after, F, at, when) {
   const facts = same(before.facts, after.facts) ? null : { was: copyOf(before.facts), now: copyOf(after.facts) };
   const other = otherMoved(before, after, same);
   const order = orderMoved(before.cards, after.cards);
-  if (!cards.length && !facts && !other && !order) return true;
+  return cards.length || facts || other || order ? { cards, facts, other, order } : null;
+}
+function journal(home, did, before, after, F, at, when) {
+  const same = sameOf(F);
+  const change = changeOf(before, after, same, at);
+  if (!change) return true;
+  const { cards, facts, other, order } = change;
   return changesEdit(home, (j) => {
     const gap = !!(j.draft && before.hash && j.draft !== before.hash);
     const last = j.list[j.list.length - 1], stamp = when || new Date().toISOString();
@@ -7834,12 +8096,12 @@ export { listProjects, openProject, lostRead, newProject, catalogFolder, discard
          keptTabs, openTabs, signingKey, defaultKeyFile, defaultLicenceFile,
          publishPlan, publishProject, countsOf, draftReads, findings, whereTo, unplacedKind, importPlan, importLand, writePaste, landCatalog,
          setStatsSpan, statsFor, exportStatsBook,
-         listProposals, reviewCounts, openProposal, decideProposal, revertProposalMarks,
-         flagsWaiting, flagKeep, flagsAnswered,
+         listProposals, reviewCounts, openProposal, answeredDecide as decideProposal, revertProposalMarks, undoAnswer,
+         flagsWaiting, answeredFlagKeep as flagKeep, flagsAnswered,
          marksShown, INBOX, DECIDED, proposalName,
          addTag, renameTag, saveTag, moveTag, deleteTag, deleteTags, cardsUsing,
          addCard, duplicateCard, deleteCard, undoDelete, retireCard, restoreCard,
-         findPlaces, replacePlaces, renameVariable, retireCards, moveCards, deleteCards, undoBulk, exportCards, commitCards, dismissMany, changesCount, changesSince, changedSince, undoChange,
+         findPlaces, replacePlaces, renameVariable, retireCards, moveCards, deleteCards, undoBulk, exportCards, answeredCommit as commitCards, answeredNotPromises as dismissMany, changesCount, changesSince, changedSince, undoChange,
          sheetPlan, sheetLand,
          cardHistory, restoreText, diffCardEditions,
          upgradePlan, upgradeLand, landKept, saveFacts, saveVariables,
@@ -7850,6 +8112,6 @@ export { listProjects, openProject, lostRead, newProject, catalogFolder, discard
          desksFor, removeMember, moveEpoch, moveEpoch as moveTeamKey, resealBehind, resealAside, setTeamExports, setTeamSharing, setTeamName, teamKeyBack, teamKeyFromFile,
          inviteTarget, watchAdmit, takeUpHandUps, seatProofs, keepNames, signTeamAgain, savePolicy, policyValues,
          storeCopy, storeOpen,
-         dismissLikely, dismissPair, leaveFinding, dismissChangedNumber, alsoOf,
+         dismissLikely, dismissPair, answeredLeave as leaveFinding, answeredNumber as dismissChangedNumber, alsoOf,
          readAllTeams, makeLinkedCopy, linkedState, bringUpToOriginal, takeBase, endLedTeam,
-         modelJobParts, modelDrafts, modelDraftKeep, modelDraftDiscard, modelDraftAccept, modelImportKeep };
+         modelJobParts, modelDrafts, modelDraftKeep, answeredDraftDiscard as modelDraftDiscard, answeredDraftAccept as modelDraftAccept, modelImportKeep };

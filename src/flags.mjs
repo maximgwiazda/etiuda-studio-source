@@ -307,11 +307,10 @@ function flagKeep(project, pick, opts) {
   const card = shown ? pick.card : pick;
   const id = String(card == null ? "" : card);
   const { home, store, refused, entries } = collectDeskFlags(project, opts);
-  /* The designer's words. KEEP is the press that wrote: a flag's Keep only waits in the stack until Apply decided, whose label the
-     page completes with the count it showed. */
+  /* The designer's words. KEEP is the press that wrote. */
   const keepRefused = refused ? refuse("{FILE} could not be read, so this answer was not saved. Publishing still works, only without the"
     + " answers to proposals. Check that the catalog's folder can be reached and that no other program has the file open, then press {KEEP} again.",
-  { FILE: path.join(home, FLAGS_FILE), KEEP: { frame: "Apply decided: {N}", vars: {} } }) : null;
+  { FILE: path.join(home, FLAGS_FILE), KEEP: { frame: "Leave as it is", vars: {} } }) : null;
   if (keepRefused) throw keepRefused; /* plant:flag-keep-refused */
   const settled = settledSetOf(store);
   const keptF = [];
