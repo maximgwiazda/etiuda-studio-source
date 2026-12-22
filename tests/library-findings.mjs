@@ -106,6 +106,8 @@ async function main() {
   try {
     const A = await Studio.newProject(root, "Harbour lamps", [{ code: "en", name: "English" }]);
     const B = await Studio.newProject(root, "Quay ropes", [{ code: "en", name: "English" }]);
+    /* a count's press is followed into this one, so it holds a finding: an empty catalog has none */
+    await Studio.addCard(A.dir, (await Studio.addTag(A.dir, "shelf", { en: "Harbour" })).tag.id, "Moorings", "");
     const opens = { [A.dir]: await wire(Studio.openProject(A.dir)), [B.dir]: await wire(Studio.openProject(B.dir)) };
     const mk = (i, name, dir, checks, extra) => Object.assign({ id: "c" + i, name, dir, rev: 1, editions: 1, counts: { cards: 10 }, langs: ["en"], changes: 0, checks,
       opened: "2026-11-1" + i + "T10:00:00.000Z", edited: EDITED, edition: "2026-11-1" + i }, extra || {});

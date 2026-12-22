@@ -152,7 +152,7 @@ LEGS.ps2 = async () => {
   const noRailRow = />Review</.test(rail) && />Archive</.test(rail) && !/data-act="to-team"/.test(rail) && !/no team yet/.test(rail);
   check(noRailRow, "ps2a a catalog with no team has no row in its left menu leading to Team; Publish's step (ps2) is its way to one");
   check(says && offers && readsDraft && stays,
-    "ps2 Publish on a catalog with no team stays the publish step: it names the catalog, says publishing sends a catalog to a team, offers Make a team,"
+    "ps2 Publish on a catalog with no team stays the publish step: it names the catalog, says publishing sends a catalog to a team, offers New team,"
     + " reads the draft's changes but no team's roster, and leaves the screen: says=" + says + " offers=" + offers + " readsDraft=" + readsDraft + " stays=" + stays);
 
   const pl = pageOf(makeApi([]), "pl");
@@ -160,7 +160,7 @@ LEGS.ps2 = async () => {
   pl.page.S.teams = [];
   await pl.page.ACTS.publish();
   const plHtml = dlgOf(pl);
-  check(plHtml.indexOf("Katalog Test Project nie jest przypisany do żadnego zespołu") >= 0 && /Utwórz zespół/.test(plHtml) && plHtml.indexOf("folder") < 0,
+  check(plHtml.indexOf("Katalog Test Project nie jest przypisany do żadnego zespołu") >= 0 && /Nowy zespół…/.test(plHtml) && plHtml.indexOf("folder") < 0,
     "ps2 the step is Polish, and offers no folder");
 };
 
@@ -227,7 +227,7 @@ LEGS.ps9 = async () => {
   out.back = P.S.cover === "publish" && called(calls, "publishPlan");
   out.said = dlgOf(loaded).indexOf("Test Project is assigned to Day shift and ready to publish.") >= 0;
   const ok = Object.values(out).every((v) => v === true);
-  check(ok, "ps9 Make a team from the step asks for its name, makes the team, puts the catalog on it, and publishing comes back to its step, saying so: " + JSON.stringify(out));
+  check(ok, "ps9 New team from the step asks for its name, makes the team, puts the catalog on it, and publishing comes back to its step, saying so: " + JSON.stringify(out));
 };
 
 /* ps5. The tour's Publish step has its target once the main button is Publish: the action button, #discPublish. */
@@ -259,14 +259,14 @@ LEGS.nf1 = async () => {
     P.paintProjects();
     const html = node("#main").innerHTML;
     seen[lang] = {
-      make: html.indexOf('data-act="team-new"') >= 0 && html.indexOf(P.T("Make a team")) >= 0,
+      make: html.indexOf('data-act="team-new"') >= 0 && html.indexOf(P.T("New team…")) >= 0,
       noFolderWords: html.indexOf(P.T("A shared folder")) < 0 && html.indexOf(P.T("teammates share one folder")) < 0,
     };
   }
   const bad = [];
   for (const l of Object.keys(seen)) for (const k of Object.keys(seen[l])) if (seen[l][k] !== true) bad.push(l + " " + k);
   check(bad.length === 0,
-    "nf1 Overview's empty state offers Make a team and no other way, in both languages: "
+    "nf1 Overview's empty state offers New team and no other way, in both languages: "
     + (bad.length ? "failing " + JSON.stringify(bad) : "every part holds"));
 };
 
@@ -283,7 +283,7 @@ const PLANTS = [
   { mark: "pr-rows-at-once", leg: "ps8", line: "    const rowsShown = \"\";" },
   { mark: "pr-pick-back", leg: "ps8", line: "      S.cover = null; paint();" },
   { mark: "pr-make-back", leg: "ps9", line: "        if (c && !c.error) { await openHomeTeam(); return; }" },
-  { mark: "pr-noteam-make", leg: "ps2", line: "      + '<button class=\"btn\" data-act=\"team-new\">' + esc(T(\"Make a team\")) + \"</button></div>\";" },
+  { mark: "pr-noteam-make", leg: "ps2", line: "      + '<button class=\"btn\" data-act=\"team-new\">' + esc(T(\"New team…\")) + \"</button></div>\";" },
   /* RE-AIMED 2026-11-29 with the map: the empty state's Make a team taken away (was: the folder channel put back into the map's chans). */
   { mark: "nf-chans", leg: "nf1", line: '      const make = "";' },
 ];

@@ -856,14 +856,6 @@ let doorButtonsWere = false;
   const acctWho = (said) => (acctName() ? [acctName(), said] : [said, ""]); /* plant:st-account-name-card */
   /** Whether text has an email address's shape, as the service reads one (core.mjs addressOf). */
   const addressShaped = (v) => { const a = String(v || "").trim(); return a.length <= 254 && /^[^\s@\x00-\x1f\x7f]{1,64}@[^\s@\x00-\x1f\x7f]+\.[^\s@\x00-\x1f\x7f.]+$/.test(a); };
-  /** What the provider says of a person who asked to join on an address nobody vouched: the copywriter's short line, then who the account
-   *  says they are, a work account's verified domain beside the name (the Team page's Waiting; the address invited heads the row). */
-  function confirmSub(c) {
-    const prov = SIGN_IN_NAMES[c.provider] || "";
-    const who = [c.name || "", c.account === "work" && c.domain ? c.domain : ""].filter((x) => !!x);
-    return '<span class="si-said">' + esc(prov ? T("Address not verified by {PROVIDER}. Account details:", { PROVIDER: prov }) : T("Address not verified. Account details:")) + "</span>" /* plant:tp-unverified */
-      + (who.length ? '<span class="si-facts" data-confirm-facts>' + who.map((x) => "<span>" + esc(x) + "</span>").join("") + "</span>" : "");
-  }
   /** The door's one state from S.lic, S.host and whether someone is signed in: "none" (works or no provider offered),
    *  "first", "trial-over", "admin", or "stopped-other", with the facts the door, the Seat row and the Licence cover read. */
   function studioDoorState(st = S) {
@@ -2376,7 +2368,7 @@ let doorButtonsWere = false;
 
   return {
     COPIED_MS, SETTINGS_ACTS, SX_SECTIONS, aboutLang, acctAvHtml, acctPopHtml, acctPopShow, acctReaskHtml,
-    acctRowsHtml, acctTopHtml, acctWhen, addressShaped, adminIn, adminTopHtml, confirmSub, doorFocus, doorHtml,
+    acctRowsHtml, acctTopHtml, acctWhen, addressShaped, adminIn, adminTopHtml, doorFocus, doorHtml,
     doorProvs, doorShown, followChanged, followedRowHtml, keysReplaceCoverHtml, lapseBubbleHtml, lapseRowHtml, lapseRows, lapseSaid, lapseTitle, licenceChanged, licenceCoverHtml, licenceTook,
     loadMaintenance, makerHtml, newComputerHtml, leftBubbleHtml, leftOffer, ownerOn, paintScreenTab, proxyAskWords, relayLapseAsk,
     copiedOn, leadSeatsLoad, relayLapseSeen, unsentTold, saveShortcuts, settingsPageHtml, signDay, signInBeside, signInButtons, signInCopyBtn, signInFact,

@@ -1990,7 +1990,8 @@ function commandOf(g) {
    or plants. shell/main.js joins a packaging path whose last piece is chosen at run
    time, so following it takes the whole packaging tree. plants-tree walks the tree
    to checksum a copy. electron-builder.js globs the pack. src/engine.mjs names the
-   pinned shell in text, which is not this tree's shell/main.js. The file itself
+   pinned shell in text, which is not this tree's shell/main.js. src/audit.mjs reads
+   the page's words for the audit pack, which no such leg looks at. The file itself
    stays an edge, so a diff to it still selects the leg. */
 const STOP_INTERIOR = new Set([
   "tests/relay-e2e.mjs",
@@ -2000,6 +2001,7 @@ const STOP_AT = new Set([
   "tests/plants-tree.mjs",
   "electron-builder.js",
   "src/engine.mjs",
+  "src/audit.mjs",
 ]);
 
 export function analyzeTree(root) {

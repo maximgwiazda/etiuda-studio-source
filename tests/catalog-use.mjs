@@ -1438,7 +1438,7 @@ async function check962c3h() {
   const mainHtml = home.node("#main").innerHTML;
   P.S.tpOpen = "";
   const buttonGone = mainHtml.indexOf('data-act="desk-import"') === -1;
-  const noteShown = /Copy 1 ?personal catalog · working copy · imported/.test(textOf(mainHtml));
+  const noteShown = /Copy 1 ?personal catalog · draft · imported/.test(textOf(mainHtml));
 
   if (!landedOk || !reloadedOk || !buttonGone || !noteShown) {
     return no("962c3h", JSON.stringify({ landedOk, reloadedOk, buttonGone, noteShown }));

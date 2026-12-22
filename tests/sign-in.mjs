@@ -1235,6 +1235,19 @@ async function teamOn(held, o = {}) {
   await s.P.desksLoad();
   return s;
 }
+/* Add people: the bubble's markup as it opens; then what is typed or ticked in it, confirmed. */
+const addBubble = async (s) => { await s.press("team-add"); await tick(); const d = s.home.node("#dlg").innerHTML; await s.press("cover-close"); return d; };
+const addPeople = async (s, picks, text) => { await s.press("team-add"); s.P.S.tmAdd.picks = picks; s.P.S.tmAdd.text = text || ""; await s.press("tm-add-go"); await tick(); };
+/* A people list that moves those admitted out of the colleagues and onto the team, as the service's next answer does. */
+const movingPeople = () => {
+  const on = new Set();
+  return { peopleList: () => Promise.resolve({ error: null, people: JSON.parse(JSON.stringify(PEOPLE.filter((p) => !on.has(p.person)))),
+    away: PEOPLE.filter((p) => on.has(p.person)).map((p) => ({ person: p.person, name: p.name || "", address: p.address || "", removal: { computers: 0, scope: "team", lead: false, admin: false } })) }),
+    personAdmit: (d, k) => { on.add(k); return Promise.resolve({ error: null, admitted: k }); } };
+};
+const picksIn = (h) => Array.from(h.matchAll(/data-tm-pick="([^"]+)"/g), (m) => m[1]);
+/* A member's row on the Team page, or "". */
+const memberRow = (h, person) => { const i = h.indexOf('data-v="p:' + person + '"'); return i < 0 ? "" : h.slice(h.lastIndexOf('<div class="prow', i), h.indexOf('<span class="tm-go">', i)); };
 const UNSIGNED = Object.assign({}, HELD0), RELAY_AT = "C:\\studio-data\\relay\\" + "0f".repeat(16);
 
 /* ---- si22, with no client ids configured no sign-in control is drawn (the condition 5, decision 18) ------- */
@@ -1716,49 +1729,35 @@ await leg("si32", async () => {
     + Object.entries(parts).map(([k, v]) => k + "=" + v).join(" "));
 });
 
-/* ---- si33, the lead's list: shown only to a signed-in lead with someone to show, between Asking to join and Members ---------- */
+/* ---- si33, the colleagues who signed in: offered in Add people to a signed-in lead, and nowhere else on the page ---------- */
 await leg("si33", async () => {
   const s = await teamOn(SIGNED);
-  const h = s.main(), t = plainText(h);
-  /* MOVED 2026-12-02 (the Team page redrawn; the colleague search's page, where the list goes once the search lands): the list is one row that
-     opens under the invitation field, at the head of Team members; was "between Asking to join and Members", each row a .si-prow. */
-  const list = h.indexOf("data-people"), byCode = h.indexOf("data-person-invite-row"), members = h.indexOf('data-act="tp-row"');
-  const rows = Array.from(h.matchAll(/<div class="wrow" data-person="([^"]+)"/g), (m) => m[1]);
+  const h = s.main(), d = await addBubble(s), t = plainText(d);
   const empty = await teamOn(SIGNED, { people: [] });
+  const none = await addBubble(empty);
   const unsigned = await teamOn(UNSIGNED);
   const relay = await teamOn(SIGNED, { facts: teamFacts({ folder: RELAY_AT }) });
-  const relayHtml = relay.main(), onRelayPage = relay.get("onRelay") ? relay.get("onRelay")(RELAY_AT) : null;
-  const relayRows = Array.from(relayHtml.matchAll(/<div class="wrow" data-person="([^"]+)"/g), (m) => m[1]);
-  const relayIn = await teamOn(SIGNED, { facts: teamFacts({ folder: RELAY_AT }),
-    api: { personAdmit: (...a) => Promise.resolve({ error: null, admitted: a[1] }) } });
-  await relayIn.press("person-admit", { "data-v": PERSON_ADA });
+  const relayPicks = picksIn(await addBubble(relay)), onRelayPage = relay.get("onRelay") ? relay.get("onRelay")(RELAY_AT) : null;
+  const relayIn = await teamOn(SIGNED, { facts: teamFacts({ folder: RELAY_AT }), api: movingPeople() });
+  await addPeople(relayIn, [PERSON_ADA]);
   const relayGot = plainText(relayIn.main());
   const pl = await teamOn(SIGNED, { lang: "pl" });
-  const plText = plainText(pl.main());
+  const plText = plainText(await addBubble(pl));
   const parts = {
-    placed: byCode > 0 && list > byCode && members > list && !/Asking to join/.test(t),
-    rows: JSON.stringify(rows) === JSON.stringify([PERSON_ADA, PERSON_DORA]),
-    eachRow: !codeIn(h) && new RegExp('data-person="' + PERSON_ADA + '">[\\s\\S]*?<b>Ada</b><small class="ad">ada@example\\.com</small><small>signed\\sin\\s11\\sNov</small>[\\s\\S]*?<button class="btn sm go" data-act="person-admit" data-v="' + PERSON_ADA + '">[\\s\\S]*?Admit').test(h)
-      && new RegExp('data-person="' + PERSON_DORA + '">[\\s\\S]*?signed\\sin\\s9\\sNov</small><span class="tag" data-person-not-added>not added yet</span>[\\s\\S]*?<button class="btn sm" data-act="person-admit" data-v="' + PERSON_DORA + '">[\\s\\S]*?Admit').test(h),
-    label: t.indexOf("People of your organisation who signed in") >= 0 && /data-person-invite[^-]/.test(h) && t.indexOf("Admit by sign-in code") < 0,
+    placed: /data-act="team-add"/.test(h) && !/data-people\b|data-tm-pick/.test(h),
+    rows: JSON.stringify(picksIn(d)) === JSON.stringify([PERSON_ADA, PERSON_DORA]),
+    eachRow: !codeIn(d) && new RegExp('<label data-person="' + PERSON_ADA + '"><input type="checkbox" data-tm-pick="' + PERSON_ADA + '"><span><b>Ada</b> ada@example\\.com</span></label>').test(d),
+    label: t.indexOf("Colleagues who have already signed in need no invitation:") >= 0 && /<textarea id="tmAddText"/.test(d) && t.indexOf("Admit by sign-in code") < 0,
     askedOnce: s.calls.filter((c) => /^peopleList/.test(c)).length === 1 && s.calls.indexOf("peopleList:" + TEAM_DIR) >= 0,
-    emptyNoList: !/data-people/.test(empty.main()) && /data-person-invite-row/.test(empty.main()),
-    unsignedNone: !/data-people|data-person-invite-row|data-act="person-admit/.test(unsigned.main()) && !unsigned.calls.some((c) => /^peopleList/.test(c)),
-    relayShown: onRelayPage === true && /data-people/.test(relayHtml) && /data-person-invite-row/.test(relayHtml)
-      && JSON.stringify(relayRows) === JSON.stringify([PERSON_ADA, PERSON_DORA]) && relay.calls.filter((c) => /^peopleList/.test(c)).length === 1,
-    /* MOVED 2026-12-02 (the complication sweep's A): was the admitted row's "Admitted to the licence. On the relay, each new computer Ada uses
-       still joins by an invitation."; a colleague admitted joins by their own press on their desk (src/join.mjs lets their certified desk in),
-       so the row says only that the person is admitted. */
-    relayAdmitted: /data-person-admitted/.test(relayIn.main()) && /\badmitted\b/.test(relayGot) && relayGot.indexOf("still joins by an invitation") < 0
-      && relayGot.indexOf("Admitted. The catalog reaches every computer") < 0,
-    polish: plText.indexOf("Osoby z organizacji, które się zalogowały") >= 0 && /placeholder="Imię i nazwisko lub adres e-mail"/.test(pl.main())
-      && new RegExp('data-act="person-admit" data-v="' + PERSON_ADA + '">[\\s\\S]*?Przyjmij<').test(pl.main()) && plText.indexOf("logowanie 11 lis") >= 0,
+    emptyNoList: !/data-people\b/.test(none) && /id="tmAddText"/.test(none),
+    unsignedNone: !/data-people\b|data-tm-pick/.test(unsigned.main()) && !unsigned.calls.some((c) => /^peopleList/.test(c)),
+    relayShown: onRelayPage === true && JSON.stringify(relayPicks) === JSON.stringify([PERSON_ADA, PERSON_DORA]) && relay.calls.filter((c) => /^peopleList/.test(c)).length === 1,
+    relayAdmitted: /Admitted, no computer yet/.test(plainText(memberRow(relayIn.main(), PERSON_ADA))) && /Admitted:\s1\./.test(relayGot) && relayGot.indexOf("still joins by an invitation") < 0,
+    polish: plText.indexOf("Osoby z organizacji, które już się zalogowały, nie potrzebują zaproszenia:") >= 0 && plText.indexOf("Adresy e-mail, jeden lub cała lista, albo imię i nazwisko") >= 0,
   };
   check(Object.values(parts).every(Boolean),
-    "si33 the lead's list of people who signed in is drawn as one row that opens under the invitation field, at the head of Team members, for a signed-in lead with"
-    + " someone to show, in the order the shell gave (newest first, its Admit the solid one), each row (moved for board 1017: old \"the code in fours, a"
-    + " name field kept on this computer\") the name and address the service gave, the day and Admit, never a code; with nobody to show only Invite by"
-    + " email address (old: Admit by sign-in code); unsigned nothing, and nothing asked; on a relay team the same, its admitted row the copywriter's relay case: "
+    "si33 the colleagues who signed in are offered in Add people, in the order the shell gave, by the name and address the service gave, never a code; with"
+    + " nobody to show only the field; unsigned nothing, and nothing asked; on a relay team the same, and one admitted has a member's row: "
     + Object.entries(parts).map(([k, v]) => k + "=" + v).join(" "));
 });
 
@@ -1767,40 +1766,38 @@ await leg("si34", async () => {
   const REFUSED = "Admitting people needs this Studio signed in and this catalog shared with a team, so nobody was admitted.";
   const UNREACHED = "The licence service could not be reached, so nothing was changed. Try again later.";
   let answerNext = null;
-  const s = await teamOn(SIGNED, { api: {
-    personAdmit: (...a) => Promise.resolve(answerNext ? answerNext(...a) : { error: null, admitted: a[1] }) } });
-  await s.press("person-admit", { "data-v": PERSON_ADA });
-  const admitted = s.main();
+  const moving = movingPeople();
+  const s = await teamOn(SIGNED, { api: Object.assign({}, moving, {
+    personAdmit: (...a) => (answerNext ? Promise.resolve(answerNext(...a)) : moving.personAdmit(...a)) }) });
+  await addPeople(s, [PERSON_ADA]);
+  const admitted = s.main(), covered = !!s.P.S.cover, offeredThen = picksIn(await addBubble(s));
   answerNext = () => ({ error: "x", said: { frame: REFUSED, vars: {}, why: "person-lead" } });
-  await s.press("person-admit", { "data-v": PERSON_DORA });
-  const refused = s.main();
+  await addPeople(s, [PERSON_DORA]);
+  const refused = s.main(), offeredRefused = picksIn(await addBubble(s));
   answerNext = () => ({ error: "x", said: { frame: UNREACHED, vars: {}, why: "unreached" } });
-  await s.press("person-admit", { "data-v": PERSON_DORA });
+  await addPeople(s, [PERSON_DORA]);
   const unreached = s.main();
   /* Moved for board 1017: no name is typed beside a code any more; a field left sends nothing. */
   const target = { value: "Dora", getAttribute: (k) => (k === "data-seat-name" ? DORA : null), closest: () => null };
   for (const hd of s.home.doc.heard.filter((x) => x.type === "change")) { try { hd.fn({ target }); } catch { /* another listener's own reading */ } }
   await tick();
   const named = s.calls.filter((c) => /Dora|Ada\b/.test(c));
-  const unnamed = await teamOn(SIGNED, { api: { personAdmit: (...a) => Promise.resolve({ error: null, admitted: a[1] }) } });
-  await unnamed.press("person-admit", { "data-v": PERSON_DORA });
-  const rowOf = (h, code) => { const i = h.indexOf('data-person="' + code + '"'); return i < 0 ? "" : h.slice(i, h.indexOf('data-person="', i + 20) > 0 ? h.indexOf('data-person="', i + 20) : h.indexOf("data-person-invite-row", i)); };
+  const unnamed = await teamOn(SIGNED, { api: movingPeople() });
+  await addPeople(unnamed, [PERSON_DORA]);
+  const notAdded = (h) => (/data-invite-row="\d+"[\s\S]*?<\/small>/.exec(h) || [""])[0];
   const parts = {
     sent: s.calls.filter((c) => /^personAdmit/.test(c))[0] === "personAdmit:" + TEAM_DIR + "," + PERSON_ADA + ",list",
-    noConfirm: !s.P.S.cover && !/role="dialog"/.test(admitted),
-    /* MOVED 2026-12-02 (the sweep's A): was the sentence "Admitted to the licence. On the relay, each new computer Ada uses (or this account
-       uses) still joins by an invitation."; the admitted row keeps the person and says admitted, with no Admit. */
-    admittedRow: /data-person-admitted/.test(rowOf(admitted, PERSON_ADA)) && /Ada[\s\S]*admitted/.test(plainText(rowOf(admitted, PERSON_ADA)))
-      && !new RegExp('data-act="person-admit" data-v="' + PERSON_ADA + '"').test(admitted) && plainText(admitted).indexOf("still joins by an invitation") < 0,
-    thisAccount: /data-person-admitted/.test(rowOf(unnamed.main(), PERSON_DORA)) && !new RegExp('data-act="person-admit" data-v="' + PERSON_DORA + '"').test(unnamed.main()),
-    refusedRow: new RegExp('data-act="person-admit" data-v="' + PERSON_DORA + '"').test(rowOf(refused, PERSON_DORA)) && plainText(rowOf(refused, PERSON_DORA)).indexOf(REFUSED) >= 0,
-    unreachedRow: new RegExp('data-act="person-admit" data-v="' + PERSON_DORA + '"').test(rowOf(unreached, PERSON_DORA)) && plainText(rowOf(unreached, PERSON_DORA)).indexOf(UNREACHED) >= 0
-      && plainText(rowOf(unreached, PERSON_DORA)).indexOf(REFUSED) < 0,
+    noConfirm: !covered,
+    admittedRow: /Admitted, no computer yet/.test(plainText(memberRow(admitted, PERSON_ADA))) && offeredThen.indexOf(PERSON_ADA) < 0
+      && /Admitted:\s1\./.test(plainText(admitted)) && plainText(admitted).indexOf("still joins by an invitation") < 0,
+    thisAccount: /Admitted, no computer yet/.test(plainText(memberRow(unnamed.main(), PERSON_DORA))),
+    refusedRow: plainText(notAdded(refused)).indexOf(REFUSED) >= 0 && offeredRefused.indexOf(PERSON_DORA) >= 0,
+    unreachedRow: plainText(notAdded(unreached)).indexOf(UNREACHED) >= 0 && plainText(notAdded(unreached)).indexOf(REFUSED) < 0,
     nothingNamed: named.length === 0,
   };
   check(Object.values(parts).every(Boolean),
-    "si34 Admit sends the row's pseudonym alone (moved for board 1017; old: its code) and acts at once with no confirmation; the row then says admitted by"
-    + " the name the service gave (or \"this account\"), or keeps its Admit and says the refusal or that the service was not reached; nothing is written"
+    "si34 admitting a colleague in Add people sends their pseudonym alone and closes the bubble; a member's row then stands for them, or what did not go"
+    + " through is listed with the refusal or that the service was not reached and they are still offered; nothing is written"
     + " beside a code any more (old: a name reached the seat names' channel): "
     + Object.entries(parts).map(([k, v]) => k + "=" + v).join(" "));
 });
@@ -1934,19 +1931,17 @@ await leg("si37", async () => {
      admitted, the field empties and says so; refused, the code stays; her placeholder, in Polish too". New: there is no Admit by sign-in code; Invite
      by email address stands in its place, the copywriter's placeholder and heading in both languages, and no code field or act is drawn. */
   const s = await teamOn(SIGNED, { people: [] });
-  const h = s.main();
+  const h = s.main() + await addBubble(s);
   const pl = await teamOn(SIGNED, { lang: "pl", people: [] });
-  const plH = pl.main();
+  const plH = await addBubble(pl);
   const parts = {
     gone: !/data-person-code|person-admit-code|Admit by sign-in code|the code the person gives/.test(h) && typeof s.P.ACTS["person-admit-code"] === "undefined",
-    /* MOVED 2026-12-02 (the design of record's invitation field, the copywriter's words): was the placeholder "a colleague's email address" and the
-       heading "Invite by email address" / "Zaproś adresem e-mail". */
-    inPlace: /data-person-invite-row/.test(h) && /data-person-invite [^>]*placeholder="Name or email address"/.test(h),
-    polish: /placeholder="Imię i nazwisko lub adres e-mail"/.test(plH) && plainText(plH).indexOf("Przyjmij po kodzie logowania") < 0,
+    inPlace: /data-act="team-add"/.test(h) && /<textarea id="tmAddText"/.test(h),
+    polish: plainText(plH).indexOf("Adresy e-mail, jeden lub cała lista") >= 0 && plainText(plH).indexOf("Przyjmij po kodzie logowania") < 0,
   };
   check(Object.values(parts).every(Boolean),
-    "si37 (moved for board 1017) Admit by sign-in code is gone, field, act and words; Invite by email address stands in its place with the copywriter's"
-    + " placeholder, in Polish too: " + Object.entries(parts).map(([k, v]) => k + "=" + v).join(" "));
+    "si37 (moved for board 1017) Admit by sign-in code is gone, field, act and words; Add people's one field stands in its place, in Polish too: "
+    + Object.entries(parts).map(([k, v]) => k + "=" + v).join(" "));
 });
 
 /* ---- si38, nothing from the provider and no box, on the new places ------------------------------------------------------------ */
@@ -1955,15 +1950,16 @@ await leg("si38", async () => {
   const states = [];
   const s = await teamOn(SIGNED, { api: { personAdmit: (...a) => Promise.resolve(a[1] === PERSON_ADA ? { error: null, admitted: a[1] }
     : { error: "x", said: { frame: "Admitting people needs this Studio signed in and this catalog shared with a team, so nobody was admitted.", vars: {}, why: "person-lead" } }) } });
-  states.push(["list", s.main(), s.P.S.cover]);
-  await s.press("person-admit", { "data-v": PERSON_ADA });
+  /* The Add people bubble is asked for; the states it leaves behind draw none. */
+  states.push(["list", s.main() + await addBubble(s), null]);
+  await addPeople(s, [PERSON_ADA]);
   states.push(["admitted", s.main(), s.P.S.cover]);
-  await s.press("person-admit", { "data-v": PERSON_DORA });
+  await addPeople(s, [PERSON_DORA]);
   states.push(["refused", s.main(), s.P.S.cover]);
-  /* Moved for board 1017: the typed state is Invite by email address's, with what is not an address. */
-  s.home.node("#main input[data-person-invite]").value = KIT;
-  await s.press("person-invite");
-  states.push(["typed refused", s.main(), s.P.S.cover]);
+  /* What was typed and is neither an address nor a ticked name. */
+  await addPeople(s, [], KIT);
+  states.push(["typed refused", s.main() + s.home.node("#dlg").innerHTML, null]);
+  await s.press("cover-close");
   const un = await teamOn(HAND);
   un.get("paintTeams")();
   states.push(["paid team", un.main(), un.P.S.cover]);
@@ -5034,17 +5030,17 @@ await leg("si101", async () => {
     { person: PERSON_DORA, signedIn: "2026-11-10", waiting: true, added: false },
     { person: PERSON_KIT, signedIn: "2026-11-09", waiting: true },
   ];
-  const rowOf = (h, code) => { const i = h.indexOf('data-person="' + code + '"'); return i < 0 ? "" : h.slice(i, h.indexOf('data-person="', i + 20) > 0 ? h.indexOf('data-person="', i + 20) : h.indexOf("data-person-invite-row", i)); };
+  const rowOf = (h, code) => { const i = h.indexOf('data-person="' + code + '"'); return i < 0 ? "" : h.slice(i, h.indexOf('data-person="', i + 20) > 0 ? h.indexOf('data-person="', i + 20) : h.indexOf("</label>", i)); };
   const scenario = async (source) => {
     const none = await teamOn(OWNER, { source });
-    const noneH = none.main();
+    const noneH = await addBubble(none);
     const wait = await teamOn(OWNER, { source, people: WAIT_PEOPLE });
-    const waitH = wait.main();
+    const waitH = await addBubble(wait);
     const adaR = rowOf(waitH, PERSON_ADA), doraR = rowOf(waitH, PERSON_DORA), kitR = rowOf(waitH, PERSON_KIT);
     return {
       noneNothingNew: !/data-person-waiting|data-seat-add-placeholder|seat-add-placeholder/.test(noneH),
       nonWaitingRowQuiet: !/data-person-waiting/.test(adaR) && !/data-seat-add-placeholder/.test(adaR),
-      bothTags: /data-person-not-added/.test(doraR) && /data-person-waiting/.test(doraR) && plainText(doraR).indexOf("waiting for a free seat") >= 0,
+      waitingTag: /data-person-waiting/.test(doraR) && plainText(doraR).indexOf("waiting for a free seat") >= 0,
       secondRowTagOnly: /data-person-waiting/.test(kitR) && plainText(kitR).indexOf("waiting for a free seat") >= 0,
       noAddWhileNowhere: !/data-seat-add-placeholder|seat-add-placeholder|Add a seat/.test(waitH) && typeof wait.P.ACTS["seat-add-placeholder"] !== "function",
     };
@@ -5053,8 +5049,7 @@ await leg("si101", async () => {
   const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
   const planted = PLANTS_OFF ? { off: "skipped" } : {};
   const plants = [
-    ["seat-wait-ui-tag", "const waitTag = p.waiting === true ? '<span class=\"tag\" data-person-waiting>' + esc(T(\"waiting for a free seat\")) + \"</span>\" : \"\"; /* plant:seat-wait-ui-tag */", "const waitTag = \"\";", "bothTags"],
-    ["seat-wait-ui-add", "const addSeatCtrl = \"\"; /* plant:seat-wait-ui-add */", "const addSeatCtrl = '<button class=\"btn sm\" data-seat-add-placeholder>Add a seat…</button>';", "noAddWhileNowhere"],
+    ["seat-wait-ui-tag", "+ (p.waiting === true ? ' · <span data-person-waiting>' + esc(T(\"waiting for a free seat\")) + \"</span>\" : \"\") /* plant:seat-wait-ui-tag */", "+ \"\"", "waitingTag"],
   ];
   for (const [name, from, to, part] of PLANTS_OFF ? [] : plants) {
     const t = plantedTree(name, [[path.join("ui", "app.js"), from, to]]);
@@ -5064,7 +5059,7 @@ await leg("si101", async () => {
   }
   const parts = Object.assign({}, real, { plants: PLANTS_OFF || Object.values(planted).every((v) => v === "red") });
   check(Object.values(parts).every(Boolean),
-    "si101 Team screen shows waiting tag per waiting row, both tags when also not added, and keeps Add a seat undrawn while it leads nowhere: "
+    "si101 Add people marks each colleague who waits for a free seat, and Add a seat stays undrawn while it leads nowhere: "
     + Object.entries(parts).map(([k, v]) => k + "=" + v).join(" ") + " " + JSON.stringify(planted));
 });
 
@@ -5222,7 +5217,7 @@ await leg("si103", async () => {
     const none = await teamOn(OWNER, { lang, source });
     const noneH = none.main(), noneNoT = plainText(noneH);
     const wait = await teamOn(OWNER, { lang, source, people: WAIT_PEOPLE });
-    const waitH = wait.main();
+    const waitH = await addBubble(wait);
     const lineM = ownT.match(withDate(W.line)), restM = ownT.match(withDate(W.rest));
     return {
       line: !!lineM,
@@ -5296,30 +5291,24 @@ async function run1017(source) {
   const r = await teamOn(Object.assign({}, SIGNED, { signinCode: CODE3 }), { source, api: { peopleList: () => Promise.resolve(JSON.parse(JSON.stringify(peopleAnswer))),
     licenceTeam: () => Promise.resolve({ error: null, team: 2, owner: true, desks: { held: 5, of: 5 } }),
     personInvite: ok, personInviteWithdraw: ok, personConfirm: ok, personDecline: ok } });
-  const h = r.main(), ht = plainText(h);
+  await tick();
+  const h = r.main(), ht = plainText(h), bub = await addBubble(r);
   /* MOVED 2026-12-02 (the Team page redrawn as the design of record draws it, its words the copywriter's register pass): the invitation field
      heads Team members, with "Add people" over its field, Add and Enter inviting; the invitation and the Join to confirm stand in Waiting, beside
      the members, as "invited {DATE} · awaiting acceptance" with Withdraw and "accepted {DATE} · awaiting confirmation" with Admit (filled)
      and Decline. Was: the Roster's "Invite by email address" with its Invite button and "Someone with no address to type?", the waiting rows
      under it ("invited today, ...", "No mail is sent, ...", "Confirm and admit"). */
-  const pAt = h.indexOf("data-people"), invAt = h.indexOf("data-person-invite-row"), waitAt = h.indexOf("data-tp-waiting"), memAt = h.indexOf("data-tp-members");
-  const conf = (/<div class="wrow" data-person-confirm="4d4d[^"]*"[^>]*>[\s\S]*?<\/div><\/div><\/div>/.exec(h) || [""])[0];
-  out.si106a = memAt > 0 && invAt > memAt && pAt > invAt && waitAt > 0 && !/data-person-code-row|Admit by sign-in code|data-seat-name/.test(h)
-    && /placeholder="Name or email address"/.test(h) && /data-act="person-invite"[^>]*>Add</.test(h) && />Add people</.test(h) && !/data-act="invite-new"|Invite a team member…/.test(h)
-    && /<b>Ola Nowicka<\/b><small class="ad">ola@example\.com<\/small>/.test(h) && /data-person="e4e4[^"]*"/.test(h);
-  out.si106b = /class="wrow" data-person-invited="3c3c/.test(h) && /marek\.nowicki@example\.com invited [^·]+ · awaiting acceptance/.test(ht)
-    /* MOVED (the copywriter's short line): was "Microsoft does not vouch for this address, so their desk joins only once you confirm
-       this is the person you invited. What Microsoft says of the account:" with Name, Signed in with and Account lines. */
-    && plainText(conf).indexOf("Address not verified by Microsoft. Account details:") >= 0 && !/does not vouch|Signed in with|What [A-Za-z]* says/.test(plainText(conf))
-    && /data-act="person-confirm" data-v="4d4d[^"]*">[\s\S]*?Admit<\/button><button class="btn sm" data-act="person-decline" data-v="4d4d[^"]*">[\s\S]*?Decline</.test(conf)
-    && /awaiting confirmation/.test(plainText(conf))
-    && ht.indexOf("Every desk seat on this licence is taken, so a person's Join waits until one is free or a seat is added.") >= 0;
-  const box = r.home.node("#main input[data-person-invite]");
-  box.value = "nonsense";
-  await r.P.ACTS["person-invite"]();
-  const hinted = plainText(r.main()).indexOf('"nonsense" is not an email address yet') >= 0;
-  box.value = " new.member@example.com ";
-  await r.P.ACTS["person-invite"]();
+  const conf = (/data-person-confirm="4d4d[^"]*">[\s\S]*?<div class="a">[\s\S]*?<\/div><\/div>/.exec(h) || [""])[0];
+  out.si106a = /data-act="team-add"/.test(h) && !/data-person-code-row|Admit by sign-in code|data-seat-name|data-act="invite-new"/.test(h + bub)
+    && /<textarea id="tmAddText"/.test(bub) && /<b>Ola Nowicka<\/b> ola@example\.com/.test(bub) && /data-person="e4e4[^"]*"/.test(bub);
+  out.si106b = /data-person-invited="3c3c/.test(h) && /marek\.nowicki@example\.com\s+invited /.test(ht)
+    && plainText(conf).indexOf("Microsoft account: Piotr Zielinski") >= 0 && !/does not vouch|Signed in with|What [A-Za-z]* says/.test(plainText(conf))
+    && /data-act="person-confirm" data-v="4d4d[^"]*">[\s\S]*?data-act="person-decline" data-v="4d4d[^"]*"/.test(conf)
+    && /No seat is free: all\s5\son the licence are taken\. Only people who already have a seat/.test(ht);
+  await addPeople(r, [], "nonsense");
+  const hinted = plainText(r.home.node("#dlg [data-tm-count]").innerHTML).indexOf("“nonsense” is neither an email address nor a ticked name.") >= 0;
+  await r.press("cover-close");
+  await addPeople(r, [], " new.member@example.com ");
   await r.press("person-invite-withdraw", { "data-v": H_MAREK });
   await r.press("person-confirm", { "data-v": ASK_PIOTR });
   await r.press("person-decline", { "data-v": ASK_PIOTR });
@@ -5330,14 +5319,14 @@ async function run1017(source) {
      "waiting for their next sign-in" is nowhere, on the page or in the words (2026-11-22, was "waiting for their next sign-in"). */
   const rPl = await teamOn(Object.assign({}, SIGNED, { signinCode: CODE3 }), { source, lang: "pl", api: { peopleList: () => Promise.resolve(JSON.parse(JSON.stringify(peopleAnswer))),
     licenceTeam: () => Promise.resolve({ error: null, team: 2, owner: true, desks: { held: 5, of: 5 } }), personInvite: ok, personInviteWithdraw: ok, personConfirm: ok, personDecline: ok } });
-  /* MOVED (the copywriter's register pass 21:4x: "waiting for their Join" is "awaiting acceptance"). */
-  const joinRow = (x) => (/<div class="wrow" data-person-invited="3c3c[^"]*"[^>]*>[\s\S]*?<small>[^<]*<\/small>/.exec(x) || [""])[0];
+  await tick();
+  const joinRow = (x) => (/data-person-invited="3c3c[^"]*">[\s\S]*?<small>[^<]*<\/small>/.exec(x) || [""])[0];
   const langSrc = fs.readFileSync(path.join(ROOT, "ui", "lang.js"), "utf8");
-  out.si106d = /awaiting acceptance</.test(joinRow(h)) && /oczekuje na przyjęcie zaproszenia</.test(joinRow(rPl.main()))
+  out.si106d = /invited\s/.test(joinRow(h)) && /zaproszenie:\s/.test(joinRow(rPl.main()))
     && ht.indexOf("waiting for their next sign-in") < 0 && plainText(rPl.main()).indexOf("czeka na najbliższe logowanie tej osoby") < 0
     && pageOf(source).indexOf("waiting for their next sign-in") < 0 && langSrc.indexOf("waiting for their next sign-in") < 0
-    /* And the unverified Join's line in Polish, its provider named (the copywriter's short line). */
-    && plainText(rPl.main()).indexOf("Adres niepotwierdzony przez Microsoft. Dane konta:") >= 0;
+    /* And the unverified Join's account in Polish, its provider named. */
+    && plainText(rPl.main()).indexOf("konto Microsoft: Piotr Zielinski") >= 0;
   /* si107: an older shell's code handed to every place, and none drawn */
   const OLD = Object.assign({}, OWNER_1017, { signinCode: CODE1, signinAskOwner: false });
   const o = await owner1017(source, Object.assign(seats1017(), { seats: seats1017().seats.map((x, i) => Object.assign({ code: [CODE2, CODE3][i] }, x)) }));
@@ -5356,7 +5345,7 @@ async function run1017(source) {
   memberAnswer.confirms[0] = Object.assign(memberAnswer.confirms[0], { account: "work", domain: "harbour.example", claimants: 2 });
   const mt = await teamOn(Object.assign({}, SIGNED, { signinCode: CODE3 }), { source, api: { peopleList: () => Promise.resolve(JSON.parse(JSON.stringify(memberAnswer))) } });
   const mh = mt.main();
-  out.si110 = /<span>harbour\.example<\/span>/.test(mh) && /data-person-several/.test(mh)
+  out.si110 = /account: [^<]*harbour\.example/.test(mh) && /data-person-several/.test(mh)
     && plainText(mh).indexOf("More than one person accepted this invitation, so confirm only the person you invited.") >= 0
     && !/data-person-several/.test(h);
   return out;
@@ -5366,9 +5355,8 @@ await leg("si104", async () => {
   const real = await run1017(APP);
   const has = (k) => real[k] === true;
   check(["si106a", "si106b", "si106c", "si106d"].every(has),
-    "si106 the Team page: the invitation field where Admit by sign-in code stood, Invite a teammate in it, the invitation and the unvouched Join in Waiting"
-    + " under it in the sheet's order with Withdraw, Decline and Confirm and admit, the desk seats taken said; Invite sends the address alone, trimmed, a"
-    + " non-address said and nothing sent; the people by name and address: " + JSON.stringify(["a", "b", "c", "d"].map((x) => real["si106" + x])));
+    "si106 the Team page: Add people with the colleagues by name and address, the invitation and the unvouched Join under the team's sentences with"
+    + " Withdraw, Admit and Decline, no seat free said and Admit waiting; an address is sent alone, trimmed, and what is not one is said and not sent: " + JSON.stringify(["a", "b", "c", "d"].map((x) => real["si106" + x])));
   /* si107's source half: no place for a code in the page, preload or words. */
   const preload = fs.readFileSync(path.join(ROOT, "shell", "preload.js"), "utf8"), lang = fs.readFileSync(path.join(ROOT, "ui", "lang.js"), "utf8");
   const mainText = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
@@ -5389,10 +5377,10 @@ await leg("si104", async () => {
        nba-several) went with it; nba-domain now plants the Team page's own domain line. */
     { name: "nba-domain", reds: ["si110"], from: 'const who = [c.name || "", c.account === "work" && c.domain ? c.domain : ""]', to: 'const who = [c.name || ""]' },
     { name: "nba-claimants", reds: ["si110"], from: "(Number(c.claimants) > 1 ?", to: "(false ?" },
-    { name: "nba-invite-address", reds: ["si106c"], from: "if (!addressShaped(typed)) { S.piSaid = { dir, hint: typed.trim() }; paint(); return; }", to: "" },
+    { name: "nba-invite-address", reds: ["si106c"], from: 'if (t.names.length) { A.err = T("“{NAME}” is neither an email address nor a ticked name.", { NAME: t.names[0] }); tmAddTold(false); return; }', to: "" },
     { name: "nba-invite-rows", reds: ["si106b"], from: "    S.people.confirms = whole && Array.isArray(r.confirms) ? r.confirms : [];\n", to: "" },
     /* RE-AIMED (the copywriter's register pass: "waiting for their Join" is "awaiting acceptance", in Waiting's row). */
-    { name: "nba-join-word", reds: ["si106d"], from: 'T("awaiting acceptance")', to: 'T("waiting for their next sign-in")' },
+    { name: "nba-join-word", reds: ["si106d"], from: 'T("invited {DATE}", { DATE: tpDay(x.at) })', to: 'T("waiting for their next sign-in")' },
     { name: "nba-ask-line", reds: ["si107a"], from: 'T("The licence\'s owner names it by this account\'s email address,', to: 'T("The licence\'s owner names it by this account\'s sign-in code,' },
   ];
   for (const p of PLANTS_1017) {
@@ -5471,9 +5459,7 @@ await leg("si108", async () => {
     /* MOVED (board 1017, Studio sends no person's code): the client drops the code now (src/licence-client.mjs seatList), so the plant keeps it there. Was: the shell's strip,
        `const seats = a.seats.filter((x) => x.person).map(...delete y.code...)` made `const seats = a.seats;`. */
     ["nba-shell-code", "    .map((x) => Object.assign({ seen: day(x.seen),", "    .map((x) => Object.assign({ code: x.code, seen: day(x.seen),", "list", path.join("src", "licence-client.mjs")],
-    /* One seat: the naming's plants (nba-shell-typed, nba-shell-confirm, nba-shell-wait) went with the naming acts. MOVED: Release seat is a part
-       of studio:licence-people-act, which takes a pseudonym alone; the mutant takes anything. */
-    ["people-act-shape", "persons.map((p) => PERSON_ARG(typeof p === \"string\" ? p : \"\"))", "persons.map((p) => String(p))", "freeShape"],
+    /* Release seat's shape (freeShape) has no plant: the client's own test (src/licence-client.mjs peopleAct) refuses what is no pseudonym too. */
   ]) {
     const t = plantedTree(name, [[file || path.join("shell", "main.js"), from, to]]);
     planted[name] = !t ? "anchor" : !(await run108(t))[part] ? "red" : "held";
@@ -5483,7 +5469,7 @@ await leg("si108", async () => {
   check(Object.values(out).every(Boolean),
     "si108 the shell, the owner's side: the licence handed to the page carries no code; the seat list reaches the page with pseudonyms, names,"
     + " addresses, who leads and the one count, and no code (nor the people list the naming field read); Release seat is sent by the pseudonym with no kind on the licence shown,"
-    + " a code sending nothing (mutant people-act-shape); anyone but the owner is shown no seat and sends nothing (one seat: the naming acts are gone): " + Object.entries(out).map(([k, v]) => k + "=" + v).join(" "));
+    + " a code sending nothing; anyone but the owner is shown no seat and sends nothing (one seat: the naming acts are gone): " + Object.entries(out).map(([k, v]) => k + "=" + v).join(" "));
 });
 
 /* The service's own lifetime of an ask, read from its source, so a shell that shows an ask's date against another one fails here (board 1017, D1). */
@@ -5563,7 +5549,7 @@ await leg("si109", async () => {
        Was: the code looked up for the pseudonym made the pseudonym itself, which is now the right act. */
     ["nba-shell-admit", "C.admitPerson(wire.licenceRequest, open, String(person == null ? \"\" : person), Date.now())", "C.admitPerson(wire.licenceRequest, open, \"7K3MQ9TV2XRBHN4W\", Date.now())", "admit"],
     ["cr-shell-kept", "mine[got.person] = { via: \"admit\", at: now, placed: Math.max(wire.serviceTime(now) || 0, ...gone) }; /* plant:cr-shell-kept */", "mine[got.person] = { at: now };", "kept"],
-    ["nba-shell-relay", "  const a = await C.invitePerson(wire.licenceRequest, open, typed, relayId, Date.now());", "  const a = await C.invitePerson(wire.licenceRequest, open, typed, undefined, Date.now());", "invited"],
+    ["nba-shell-relay", "C.invitePerson(wire.licenceRequest, open, typed, relayId, Date.now()", "C.invitePerson(wire.licenceRequest, open, typed, undefined, Date.now()", "invited"],
   ]) {
     const t = plantedTree(name, [[path.join("shell", "main.js"), from, to]]);
     planted[name] = !t ? "anchor" : !(await run109(t))[part] ? "red" : "held";
@@ -5719,7 +5705,7 @@ await leg("si134", async () => {
     const p = await teamOn(Object.assign({}, SIGNED, { signinCode: CODE3 }), { lang, source, api: { peopleList: () => Promise.resolve(JSON.parse(JSON.stringify(peopleAnswer))),
       personConfirm: fullAnswer, personAdmit: fullAnswer } });
     await p.press("person-confirm", { "data-v": ASK_PIOTR });
-    await p.press("person-admit", { "data-v": P_OLA });
+    await addPeople(p, [P_OLA]);
     const t = plainText(p.main());
     o[lang] = lang === "en"
       ? t.indexOf("Every seat on the licence is taken, so Piotr Zielinski was not invited.") >= 0 && t.indexOf("Every seat on the licence is taken, so Ola Nowicka was not invited.") >= 0
@@ -5737,7 +5723,7 @@ await leg("si134", async () => {
   /* The page's two, on its source: the row's refusal said without the name. */
   if (!planted.off) {
     for (const [name, from, to] of [["full-named-row", "{ [key]: fullNamed(errOf(r), personShown(key)) }); paint(); return; } /* plant:full-named-row */", "{ [key]: errOf(r) }); paint(); return; }"],
-      ["full-named-list", "{ said: fullNamed(errOf(r), personShown(key)) } }); /* plant:full-named-list */", "{ said: errOf(r) } });"]]) {
+      ["full-named-list", "said: fullNamed(errOf(r), personShown(p.person)) } }); /* plant:full-named-list */", "said: errOf(r) } });"]]) {
       const pl = pagePlanted(from, to);
       planted[name] = !pl ? "anchor" : !(await pageRun(pl)).en ? "red" : "held";
     }
@@ -5816,8 +5802,8 @@ const run114 = async (root) => {
 await leg("si114", async () => {
   const out = await run114(ROOT);
   const planted = process.env.ETIUDA_PLANTS === "off" ? { off: "skipped" } : {};
-  /* RETIRED (board 1017, Studio sends no person's code): the shell holds no code map now; the plants that send a code in a pseudonym's place are
-     si108's people-act-shape and si109's nba-shell-admit. Was: two plants taking the clearing of the code maps out of the sign-out
+  /* RETIRED (board 1017, Studio sends no person's code): the shell holds no code map now; what sends a code in a pseudonym's place is held by
+     si109's nba-shell-admit and si108's freeShape. Was: two plants taking the clearing of the code maps out of the sign-out
      (nba-signout-leadcodes, nba-signout-codeofperson, on the line marked signout-maps). */
   if (!planted.off) for (const [name, from, to, part] of [
   ]) {
@@ -6223,7 +6209,7 @@ await leg("si125", async () => {
   const planted = process.env.ETIUDA_PLANTS === "off" ? { off: "skipped" } : {};
   if (!planted.off) {
     /* The deciding line is the call before the removal: put back where it was, the person is unplaced although the removal did not land. */
-    const t = plantedTree("jd-shell-landed", [[path.join("shell", "main.js"), "    let r;\n    try {\n      r = await thread.call(\"removeMember\"", "    await forgetAdmitted(named, who);\n    await withdrawOwed();\n    let r;\n    try {\n      r = await thread.call(\"removeMember\""]]);
+    const t = plantedTree("jd-shell-landed", [[path.join("shell", "main.js"), "    let r;\n    try {\n      r = await thread.call(\"removeMember\"", "    await forgetAdmitted(named, rows.filter((d) => going.indexOf(d.id) >= 0));\n    await withdrawOwed();\n    let r;\n    try {\n      r = await thread.call(\"removeMember\""]]);
     planted["jd-shell-landed"] = !t ? "anchor" : !(await run125(t)).nothingSent ? "red" : "held";
   }
   out.plants = !!planted.off || Object.values(planted).every((v) => v === "red");
@@ -6756,13 +6742,13 @@ await leg("si138", async () => {
   const scenario = async (source) => {
     const bad = await teamOn(SIGNED, Object.assign({ source }, rows("untrusted"))), good = await teamOn(SIGNED, Object.assign({ source }, rows("")));
     const pl = await teamOn(SIGNED, Object.assign({ source, lang: "pl" }, rows("untrusted")));
-    const h = bad.main(), g = good.main();
-    const drawn = /data-person="[0-9a-f]{64}"|data-person-invited|data-person-confirm|data-act="person-admit/;
+    const h = bad.main(), g = good.main(), hb = await addBubble(bad), gb = await addBubble(good);
+    const drawn = /data-person="[0-9a-f]{64}"|data-person-invited|data-person-confirm/;
     return {
-      said: /<p class="n" data-people-unread>The list of team members could not be loaded in full\.<\/p>/.test(h),
-      nothingStale: !/data-people[^-]/.test(h) && !drawn.test(h),
-      wholeAsBefore: !/data-people-unread/.test(g) && /data-people[^-]/.test(g) && /data-person-invited="b2b2/.test(g) && /data-person-confirm="c3c3/.test(g) && /data-person="[0-9a-f]{64}"/.test(g),
-      polish: plainText(pl.main()).indexOf("Nie udało się wczytać pełnej listy członków zespołu.") >= 0,
+      said: /data-people-unread><p class="tm-say">Who is waiting could not be read just now.<\/p>/.test(h),
+      nothingStale: !/data-people\b(?!-)/.test(h + hb) && !drawn.test(h + hb),
+      wholeAsBefore: !/data-people-unread/.test(g) && /data-person-invited="b2b2/.test(g) && /data-person-confirm="c3c3/.test(g) && /data-person="[0-9a-f]{64}"/.test(gb),
+      polish: plainText(pl.main()).indexOf("Nie udało się teraz odczytać, kto czeka.") >= 0,
       once: (h.match(/data-people-unread/g) || []).length === 1 && />Try again</.test(h) && plainText(pl.main()).indexOf("Spróbuj ponownie") >= 0,
       again: await again(source),
     };
@@ -6771,8 +6757,8 @@ await leg("si138", async () => {
   const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
   const planted = PLANTS_OFF ? { off: "skipped" } : {};
   const plants = [
-    ["tp-people-unread", 'S.people.unread = !r || !!r.error || (typeof r.reason === "string" && r.reason !== ""); /* plant:tp-people-unread */', "S.people.unread = false;", "said"],
-    ["tp-people-unread-rows", 'S.people.unread = !r || !!r.error || (typeof r.reason === "string" && r.reason !== ""); /* plant:tp-people-unread */', "S.people.unread = false;", "nothingStale"],
+    ["tp-people-unread", 'const unread = !r || !!r.error || (typeof r.reason === "string" && r.reason !== ""); /* plant:tp-people-unread */', "const unread = false;", "said"],
+    ["tp-people-unread-rows", 'const unread = !r || !!r.error || (typeof r.reason === "string" && r.reason !== ""); /* plant:tp-people-unread */', "const unread = false;", "nothingStale"],
   ];
   for (const [name, from, to, part] of PLANTS_OFF ? [] : plants) {
     const pl = pagePlanted(from, to);
@@ -6809,7 +6795,7 @@ await leg("si139", async () => {
   const real = await scenario(C);
   const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
   const planted = PLANTS_OFF ? { off: "skipped" } : {};
-  const plants = [["invite-pick-sent", "pk ? { person: pk } : {}, namedLicence(open));", "namedLicence(open));", "sent"]];
+  const plants = [["invite-pick-sent", "pk ? { person: pk } : {}, ", "", "sent"]];
   for (const [name, from, to, part] of PLANTS_OFF ? [] : plants) {
     const t = plantedTree(name, [[path.join("src", "licence-client.mjs"), from, to]]);
     if (!t) { planted[name] = "anchor"; continue; }
@@ -6854,20 +6840,20 @@ await leg("si141", async () => {
   const INV = [{ invite: "a1".repeat(16), address: "kit@example.com", at: NOW - 3600000, until: NOW + 86400000, claimed: 0 }];
   const list = (reason) => () => Promise.resolve(Object.assign({ people: JSON.parse(JSON.stringify(PEOPLE)), invites: JSON.parse(JSON.stringify(INV)), confirms: [] },
     reason ? { reason } : { error: null }));
-  const card = (h) => { const at = h.indexOf("data-tp-waiting"); return at < 0 ? "" : h.slice(at, h.indexOf('<div class="gcard', at + 1) < 0 ? undefined : h.indexOf('<div class="gcard', at + 1)); };
+  const WAITS = /data-person-invited|data-person-confirm|data-tm="(seats|confirms|invites)"/;
   const scenario = async (source) => {
-    const bad = card((await teamOn(SIGNED, { source, api: { peopleList: list("untrusted") } })).main());
-    const good = card((await teamOn(SIGNED, { source, api: { peopleList: list("") } })).main());
+    const bad = (await teamOn(SIGNED, { source, api: { peopleList: list("untrusted") } })).main();
+    const good = (await teamOn(SIGNED, { source, api: { peopleList: list("") } })).main();
     return {
-      said: /data-people-unread>The list of team members could not be loaded in full\./.test(bad),
-      nothingCurrent: !!bad && !/class="count"|data-person-invited|data-desk-full/.test(bad),
-      wholeAsBefore: /class="count">1</.test(good) && /data-person-invited="a1a1/.test(good) && !/data-people-unread/.test(good),
+      said: /data-people-unread><p class="tm-say">Who is waiting could not be read just now./.test(bad),
+      nothingCurrent: !WAITS.test(bad),
+      wholeAsBefore: /1<\/b> invitation has not been accepted yet\./.test(good) && /data-person-invited="a1a1/.test(good) && !/data-people-unread/.test(good),
     };
   };
   const real = await scenario(undefined);
   const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
   const planted = PLANTS_OFF ? { off: "skipped" } : {};
-  const plants = [["tp-waiting-unread", "const unread = !!(P && P.unread); /* plant:tp-waiting-unread */", "const unread = false;", "said"]];
+  const plants = [["tp-waiting-unread", "if (P.unread) return tmRow(", "if (false) return tmRow(", "said"]];
   for (const [name, from, to, part] of PLANTS_OFF ? [] : plants) {
     const pl = pagePlanted(from, to);
     if (!pl) { planted[name] = "anchor"; continue; }
@@ -6875,8 +6861,8 @@ await leg("si141", async () => {
     planted[name] = r[part] === false ? "red" : "held";
   }
   const parts = Object.assign({}, real, { plants: PLANTS_OFF || Object.values(planted).every((v) => v === "red") });
-  check(Object.values(parts).every(Boolean), "si141 on a people list not read whole the Waiting card says so, with no row, count or seat line drawn as current,"
-    + " and a whole list's card is as before: " + Object.entries(parts).map(([k, v]) => k + "=" + v).join(" ") + " " + JSON.stringify(planted));
+  check(Object.values(parts).every(Boolean), "si141 on a people list not read whole the team's sentences say so, with no invitation, Join or seat line drawn as current,"
+    + " and a whole list is as before: " + Object.entries(parts).map(([k, v]) => k + "=" + v).join(" ") + " " + JSON.stringify(planted));
 });
 
 /* ---- si142 retired with one seat: the owner's naming field and the matches it read from the people list went with the naming, and the
@@ -6925,13 +6911,12 @@ await leg("si144", async () => {
   /* What an older shell might still hand the page: an invitation link and a tied request. Neither is drawn. */
   const facts = teamFacts({ invites: [{ id: "i-0c1d2e3f4a5b6c7d", person: "Kit", made: NOW - 7200000, expires: NOW + 86400000 }],
     requests: [{ id: "r-9a8b7c6d5e4f3a2b", name: "Lee", asked: "2026-11-30T10:00:00Z", tied: true }] });
-  const card = (h) => { const at = h.indexOf("data-tp-waiting"); return at < 0 ? "" : h.slice(at, h.indexOf('<div class="gcard', at + 1) < 0 ? undefined : h.indexOf('<div class="gcard', at + 1)); };
   const scenario = async (source) => {
-    const bad = card((await teamOn(SIGNED, { source, facts, api: { peopleList: list("untrusted") } })).main());
+    const bad = (await teamOn(SIGNED, { source, facts, api: { peopleList: list("untrusted") } })).main();
     return {
-      said: /data-people-unread>The list of team members could not be loaded in full\./.test(bad),
+      said: /data-people-unread><p class="tm-say">Who is waiting could not be read just now./.test(bad),
       noTeamRows: !/data-invite=|data-act="invite-copy"|data-act="desk-refuse"/.test(bad),
-      listRowsDropped: !!bad && !/class="count"|data-person-invited|data-person-confirm|data-desk-full/.test(bad),
+      listRowsDropped: !/data-person-invited|data-person-confirm|data-tm="(seats|confirms|invites)"/.test(bad),
     };
   };
   const real = await scenario(undefined);
@@ -6945,8 +6930,8 @@ await leg("si144", async () => {
     planted[name] = r[part] === false ? "red" : "held";
   }
   const parts = Object.assign({}, real, { plants: PLANTS_OFF || Object.values(planted).every((v) => v === "red") });
-  check(Object.values(parts).every(Boolean), "si144 on a people list not read whole the Waiting card says so and draws no invitation link or request, and no"
-    + " confirm, invitation from the list, count or seat line: " + Object.entries(parts).map(([k, v]) => k + "=" + v).join(" ") + " " + JSON.stringify(planted));
+  check(Object.values(parts).every(Boolean), "si144 on a people list not read whole the page says so and draws no invitation link or request, and no"
+    + " Join, invitation from the list or seat line: " + Object.entries(parts).map(([k, v]) => k + "=" + v).join(" ") + " " + JSON.stringify(planted));
 });
 
 /* ---- si145, a seat freed or an admission withdrawn asks for the grant at once ------------------------------------------------- */
@@ -7517,10 +7502,10 @@ await leg("si160", async () => {
       fs.writeFileSync(mainAt, mainText);
       planted["signin-seatless-taken"] = p.st.by === undefined ? "red" : "held";
     }
-    const landFrom = '    land(v && (v.by === "admin" || readServiceState().signinSeatless === true) ? "back" /* plant:signin-seatless-land */';
+    const landFrom = '    land(v && (st.by === "admin" || st.signinSeatless === true) ? "back" /* plant:signin-seatless-land */';
     if (mainText.split(landFrom).length !== 2) planted["signin-seatless-land"] = "anchor";
     else {
-      fs.writeFileSync(mainAt, mainText.replace(landFrom, () => '    land(v && v.by === "admin" ? "back"'));
+      fs.writeFileSync(mainAt, mainText.replace(landFrom, () => '    land(v && st.by === "admin" ? "back"'));
       const p = await run160(tree, SIGNIN);
       fs.writeFileSync(mainAt, mainText);
       planted["signin-seatless-land"] = landIs(p.landed, "back", "en") ? "held" : "red";
@@ -7594,21 +7579,22 @@ await leg("os2", async () => {
     const page = async (counts) => {
       const s = await teamOn(OWNER, { source, api: { peopleList: () => Promise.resolve(JSON.parse(JSON.stringify(INVITED))),
         licenceSeats: () => Promise.resolve({ error: null, seats: [{ person: "f1".repeat(32), you: true, leader: true, owner: true, proved: "2026-11-10" }], counts }) } });
+      await tick();
       return s.main();
     };
     const full = await page({ held: 5, of: 5 }), room = await page({ held: 3, of: 5 });
-    return { full: /data-desk-full/.test(full), room: !/data-desk-full/.test(room) };
+    return { full: /data-tm="seats"/.test(full), room: !/data-tm="seats"/.test(room) };
   };
   const real = await run(APP);
   const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
   const planted = PLANTS_OFF ? { off: "skipped" } : {};
   if (!PLANTS_OFF) {
-    const pl = pagePlanted("const seatsNow = S.licSeatsCounts && Number.isFinite(Number(S.licSeatsCounts.of)) ? S.licSeatsCounts : null; /* plant:tp-pool-one */",
-      "const seatsNow = S.licSeatsCounts && S.licSeatsCounts.desk;");
+    const pl = pagePlanted("const tmPool = () => (S.licSeatsCounts && Number.isFinite(Number(S.licSeatsCounts.of)) ? S.licSeatsCounts : (S.licTeam && S.licTeam.desks) || null); /* plant:tp-pool-one */",
+      "const tmPool = () => S.licSeatsCounts && S.licSeatsCounts.desk;");
     planted["tp-pool-one"] = !pl ? "anchor" : (await run(pl)).full === false ? "red" : "held";
   }
   const parts = Object.assign({}, real, { plants: PLANTS_OFF || Object.values(planted).every((v) => v === "red") });
-  check(Object.values(parts).every(Boolean), "os2 the Team page says every seat is taken while an invitation waits from the licence's one count, and not where one is free: "
+  check(Object.values(parts).every(Boolean), "os2 the Team page says no seat is free from the licence's one count, and not where one is free: "
     + Object.entries(parts).map(([k, v]) => k + "=" + v).join(" ") + " " + JSON.stringify(planted));
 });
 
@@ -7685,7 +7671,7 @@ await leg("lf2", async () => {
       /* The team named in the Desks answer, as a team the teams list has not named yet is drawn from it. */
       const facts = teamFacts(); facts.team.name = "Harbour north";
       const s = await teamOn(OWNER, { lang, source, facts, api: { peopleList: list([{ person: PERSON_KIT, name: "Kit", at: 1793610001000 }]) } });
-      const h = s.main(), lines = Array.from(h.matchAll(/<p class="n" data-person-left>([^<]*)<\/p>/g), (m) => plainText(m[1]).trim());
+      const h = s.main(), lines = Array.from(h.matchAll(/<p class="lede" data-person-left>([^<]*)<\/p>/g), (m) => plainText(m[1]).trim());
       const b = await teamOn(OWNER, { lang, source, facts, api: { peopleList: list(null) } });
       out[lang + ".line"] = lines.length === 1 && lines[0] === LEFT_WORDS[lang].lead;
       out[lang + ".none"] = !/data-person-left/.test(b.main());
@@ -7702,7 +7688,7 @@ await leg("lf2", async () => {
     planted[name] = !pl ? "anchor" : (await run(pl))[part] === false ? "red" : "held";
   }
   const parts = Object.assign({}, real, { plants: PLANTS_OFF || Object.values(planted).every((v) => v === "red") });
-  check(Object.values(parts).every(Boolean), "lf2 the team's leader reads, under the members, that a person left the team for a licence of their own, by name and the team's"
+  check(Object.values(parts).every(Boolean), "lf2 the team's leader reads, among the team's sentences, that a person left the team for a licence of their own, by name and the team's"
     + " name, in the designer's words in English and in Polish, and nothing where nobody left: " + Object.entries(parts).map(([k, v]) => k + "=" + v).join(" ") + " " + JSON.stringify(planted));
 });
 /* The client keeps the service's `left` beside the sign-in and reads it off the lead's list; the shell hands the page the person's entries
@@ -7943,10 +7929,11 @@ const run163b = async (root) => {
 await leg("si163b", async () => {
   const out = await run163b(ROOT);
   const planted = process.env.ETIUDA_PLANTS === "off" ? { off: "skipped" } : {};
+  /* adminOnce has no plant: a refused administrator's unplaces are settled with the withdrawal, and the unplace pass skips that person too, so
+     either of the two lines alone holds it. */
   if (!planted.off) for (const [name, from, to, part] of [
     ["admit-ends-owed", 'if (e && typeof e === "object" && e.withdraw === true) { const kept = Object.assign({}, e); delete kept.withdraw; all[id] = Object.assign({}, all[id], { [got.person]: kept }); }',
       "void e;", "noWithdrawAfter"],
-    ["withdraw-admin-unplace", 'if (above.has(p)) continue; /* plant:withdraw-admin-unplace */', "", "adminOnce"],
   ]) {
     const t = plantedTree(name, [[path.join("shell", "main.js"), from, to]]);
     planted[name] = !t ? "anchor" : (await run163b(t))[part] === false ? "red" : "held";

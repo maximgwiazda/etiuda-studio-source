@@ -203,7 +203,6 @@ function uncommented(src) {
 const KEPT = {
   "ui/app.js": {
     "Drafting…": "the drafting job's row while the organisation's model works: in progress, not cut (board 992)",
-    "Applying: {N}…": "the review door's Apply button while the decided answers are being written: in progress, not cut (the copywriter's words for the door)",
     "Testing…": "the AI service's connection test while it runs: in progress, not cut (board 992)",
     "Splitting…": "the import's row while the organisation's model splits the replies: in progress, not cut (board 992)",
     "Splitting… part {N} of {TOTAL}": "the import's row while the organisation's model splits a part: in progress, not cut (board 992)",
@@ -249,7 +248,6 @@ const KEPT = {
   },
   "ui/lang.js": {
     "Let go of the team…": "the key of the English above", "Odłącz zespół…": "its Polish",
-    "Applying: {N}…": "the key of the English above (the review door)", "Zastosowywanie: {N}…": "its Polish",
     "Testing…": "the key of the English above (board 992)",
     "Sprawdzanie…": "its Polish (board 992)",
     "Drafting…": "the key of the English above (board 992)",

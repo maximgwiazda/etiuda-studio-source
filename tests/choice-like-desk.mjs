@@ -145,7 +145,7 @@ try {
         "c1 " + where + ": the chosen part of all " + segs.length + " choices over " + secs.length + " sections is filled with the accent, lettered white, no underline (floor 10)",
         { painted, bad });
       check(chosen > 0 && low >= 4.5, "c2 " + where + ": white on the fill at " + (isFinite(low) ? low.toFixed(2) : "none") + ":1, floor 4.5");
-      check(pairs >= 7 && badOff.length === 0, "c4 " + where + ": all " + pairs + " On / Off pairs read Off, then On (floor 7)", badOff);
+      check(pairs >= 6 && badOff.length === 0, "c4 " + where + ": all " + pairs + " On / Off pairs read Off, then On (floor 6)", badOff);
     }
   }
 

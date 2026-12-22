@@ -741,7 +741,7 @@ async function main(argv) {
   });
 
   // --- Claim 6: Overview HTML at nothing connected ---
-  await leg("6 the Overview with no catalog and no team shows the start block and Make a team", async () => {
+  await leg("6 the Overview with no catalog and no team shows the start block and New team", async () => {
     const P = loadPage({ api: { teams: () => Promise.resolve({ teams: [] }), projects: () => Promise.resolve({ root: "C:\\Projects", projects: [] }) } });
     P.page.S.screen = "projects";
     P.page.S.projects = [];
@@ -1372,7 +1372,7 @@ async function main(argv) {
   /* MOVED 2026-12-02 (21:10: the Team page no longer adds a catalog, so its list of catalogs to add, and its two sentences for an empty one, are
      gone): was "Finding 11: empty Library says There is no catalog in the Library yet., while Library with teams says Every catalog in the
      Library has a team already." A team with no catalog offers one press, to the Library; one with catalogs shows them. */
-  await leg("Finding 11: a team with no catalog offers Assign a catalog in the Library, which opens the Library, whatever the Library holds, and says neither old sentence", async () => {
+  await leg("Finding 11: a team with no catalog offers Choose one under Catalogs, which opens the Library, whatever the Library holds, and says neither old sentence", async () => {
     const TID = "t-00000000000000a1";
     const team = { id: TID, connection: "relay", folder: "", relay: { rt: "0123456789abcdef0123456789abcdef", url: "https://etiuda.dev" }, sealed: true, led: true, leadPrint: "aaaa111122223333", catalogs: ["c-harbour"],
       project: { id: "c-harbour", name: "Harbourlight Insurance", dir: "C:\\Harbour", rev: 14 },
@@ -1384,7 +1384,7 @@ async function main(argv) {
     P.page.S.teams = [none];
     P.page.paintTeams();
     const emptyLibHtml = P.node("#main").innerHTML;
-    const emptyLibSaid = /data-act="tp-lib" data-dir=""/.test(emptyLibHtml) && /Assign a catalog under Catalogs/.test(emptyLibHtml)
+    const emptyLibSaid = /data-act="tp-lib" data-dir=""/.test(emptyLibHtml) && /No catalog reaches this team yet\./.test(emptyLibHtml) && /Choose one under Catalogs/.test(emptyLibHtml)
       && !/There is no catalog in the Library yet|Every catalog in the Library has a team already/.test(emptyLibHtml);
     await P.page.ACTS["tp-lib"]({ getAttribute: (k) => (k === "data-dir" ? "" : null) });
     const toLibrary = P.page.S.home === "library";
@@ -1720,7 +1720,7 @@ async function main(argv) {
     const orphanNoTitle = /catalog c-orphan-notitle, not among this Studio(&#39;|')s catalogs/.test(rowTwoEn)
       && /data-act="team-catalog-leave"[^>]*data-team="t-00000000000000a1"[^>]*data-cat="c-orphan-notitle"/.test(rowTwoEn);
 
-    const emptyTeamSaid = /data-act="tp-lib" data-dir=""/.test(rowEmptyEn) && /Assign a catalog under Catalogs/.test(rowEmptyEn); /* MOVED: was "This team holds no catalog." */
+    const emptyTeamSaid = /data-act="tp-lib" data-dir=""/.test(rowEmptyEn) && /Choose one under Catalogs/.test(rowEmptyEn); /* MOVED: was "This team holds no catalog." */
     const plainOffersNone = !/team-catalog-leave/.test(rowPlainEn) && !/team-catalog-move/.test(rowPlainEn);
 
     // Press Take off on orphan through the cover
@@ -1782,7 +1782,7 @@ async function main(argv) {
     const pressesPl = /data-act="tp-lib" data-dir="C:\\Second"/.test(rowTwoPl) && !/Przenieś do innego zespołu…/.test(rowTwoPl); /* MOVED: was the two presses' Polish */
     const orphanTitlePl = /Orphan Book, poza katalogami tego Studia/.test(rowTwoPl);
     const orphanNoTitlePl = /katalog c-orphan-notitle, poza katalogami tego Studia/.test(rowTwoPl);
-    const emptyTeamPl = /Przypisz katalog w.części Katalogi/.test(rowEmptyPl); /* MOVED: was "Ten zespół nie ma żadnego katalogu." */
+    const emptyTeamPl = /Wybierz w.części Katalogi/.test(rowEmptyPl); /* MOVED: was "Ten zespół nie ma żadnego katalogu." */
 
     await P_PL.page.ACTS["team-catalog-move"]({
       getAttribute: (k) => (k === "data-dir" ? "C:\\Second" : k === "data-team" ? TID1 : k === "data-cat" ? "c-second" : null)
@@ -2087,7 +2087,7 @@ async function main(argv) {
     /* Old sentence beside new: the empty team's card said "Invite a teammate is offered here once the team holds a catalog, so an empty team starts with
        Add a catalog to this team."; it says nothing of the kind now, on the empty team's card or the plain one's. */
     const said = rowE.length > 0 && !/Invite a teammate is offered here/.test(rowE) && !/Invite a teammate is offered here/.test(rowP);
-    const btn = new RegExp('data-act="team-end" data-team="' + TID + '"').test(rowE) && !/data-act="team-end"/.test(rowP);
+    const btn = new RegExp('data-act="team-end" data-team="' + TID + '">').test(rowE) && !/data-act="team-end" data-team="[^"]*">/.test(rowP);
     const act = P.page.ACTS["team-end"];
     if (typeof act === "function") await act({ getAttribute: (k) => (k === "data-team" ? TID : null) });
     /* MOVED (the head's asks): End team… asks in a bubble first, and its Confirm (do-team-end) ends the team; was: the press ended it. */
@@ -2116,7 +2116,7 @@ async function main(argv) {
     const slot = before === 2 && !!endedHere && endedHere.ended === team1Id && endedHere.teamsCount === 1
       && Store.studioTeammates(teamsJsonPath).teamsCount === 1
       && fs.readFileSync(shareFile).equals(shareBefore);
-    /* A team with a teammate, and a team with a catalog, are sealed and led, so they take a catalog. End is not drawn. */
+    /* A team with a teammate, and a team with a catalog, are sealed and led, so they take a catalog. End cannot be pressed. */
     const MID = "t-00000000000000e6", CID = "t-00000000000000e7";
     const mate = { id: MID, connection: "relay", folder: "", relay: { rt: "0123456789abcdef0123456789abcdef", url: "https://etiuda.dev" }, sealed: true, led: true, leadPrint: "aaaa111122223333",
       catalogs: [], project: null, projects: [], teammates: [{ id: "k-1111111111111111", name: "Ada", kind: "desk", admitted: true }], count: 1 };
@@ -2132,8 +2132,8 @@ async function main(argv) {
     const mateRow = drawOf([mate, catTeam], 0);
     const catRow = drawOf([mate, catTeam], 1);
     /* MOVED 2026-12-02 (21:10): was "and Add a catalog stands" (team-add-catalog); the page links to the Library instead. */
-    const noMate = mateRow.length > 0 && !/data-act="team-end"/.test(mateRow) && /data-act="tp-lib" data-dir=""/.test(mateRow);
-    const noCat = catRow.length > 0 && !/data-act="team-end"/.test(catRow) && /data-act="tp-lib" data-dir="C:\\One"/.test(catRow);
+    const noMate = mateRow.length > 0 && !/data-act="team-end" data-team="[^"]*">/.test(mateRow) && /data-act="tp-lib" data-dir=""/.test(mateRow);
+    const noCat = catRow.length > 0 && !/data-act="team-end" data-team="[^"]*">/.test(catRow) && /data-act="tp-lib" data-dir="C:\\One"/.test(catRow);
     /* An empty team this key leads: ending frees the slot, and the store's copy made from the rows the shell sends still holds the key. */
     const { makeVault } = await import("./relay-lab.mjs");
     const vault = makeVault();

@@ -410,13 +410,14 @@ const CHECKS = {
     P.paintProposalList();
     const props = w.pg.node("#main").innerHTML;
     const vr = P.__get("vrRow")("NAME_VOCATIVE", true);
-    /* Review's finding cards, placed by the stack itself, and the publish window's rows of changes */
+    /* Review's finding rows, as the page builds them, and the publish window's rows of changes */
     await Studio.saveCard(w.lamps.dir, w.card.id, { body: { en: "We will refund the lantern by Friday." } });
     await P.openDir(w.lamps.dir);
     P.S.section = "proposals";
     try { await P.__get("stkLoad")(); } catch (e) { /* read below as unmarked */ }
-    const placed = P.S.stack && P.S.stack.els ? Array.from(P.S.stack.els.values()) : [];
-    const checks = placed.filter((e) => String(e.className || "").indexOf("stk-check") >= 0);
+    const view = P.S.stack ? P.__get("stkView")() : null;
+    const rows = view ? [...view.groups.values()].flatMap((g) => P.__get("stkGroupPart")(g, view).kids) : [];
+    const checks = rows.filter((k) => String(k.cls || "").indexOf("stk-check") >= 0);
     P.S.section = "cards";
     P.S.chg = Object.assign({}, await Studio.changesSince(w.lamps.dir), { dir: w.lamps.dir });
     P.S.prList = "n";
@@ -436,7 +437,7 @@ const CHECKS = {
       "proposals": /data-ctx="proposal" data-file="/.test(props),
       "the inbox path": /data-ctx="path" data-path="/.test(props),
       "variables": /data-ctx="variable"/.test(vr),
-      "Review's finding cards": checks.length > 0 && checks.every((e) => e.getAttribute("data-ctx") === "finding" && e.getAttribute("data-id") === w.card.id),
+      "Review's finding cards": checks.length > 0 && checks.every((k) => k.attrs && k.attrs["data-ctx"] === "finding" && k.attrs["data-id"] === w.card.id),
       "the publish window's changes": /<div class="pwc-chg[^"]*" data-ctx="change" data-n="\d+"/.test(listHtml),
       "the catalog's path": (() => {
         const menu = P.ctxItems({

@@ -325,7 +325,7 @@ await leg("tn6", async () => {
   out.polish = /Nazwa zespołu/.test(plRename) && /Zmiana nazwy zespołu/.test(plRename) && !/Rename|Team name/.test(plRename);
   const ok = Object.values(out).every((v) => v === true);
   if (!ok) process.stderr.write("tn6 " + said(out) + " cover=" + said(textOf(cover).replace(/\s+/g, " ").slice(0, 200)) + " pl=" + said(plCover.replace(/\s+/g, " ").slice(0, 200)) + NL);
-  check(ok, "tn6 the page names a team by its name on the Team screen and the Overview, by its catalogs where it has none; Make a team asks with the default name written, and sends only a name that was changed; Polish has every new word");
+  check(ok, "tn6 the page names a team by its name on the Team screen and the Overview, by its catalogs where it has none; New team asks with the default name written, and sends only a name that was changed; Polish has every new word");
 });
 
 await leg("tn7", async () => {

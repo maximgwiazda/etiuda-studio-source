@@ -813,6 +813,8 @@ async function travelChecks() {
   }
   /* lt10 to lt17: A DRAFT THAT DOES NOT READ AS A CATALOG is never sent and never landed; the good copy the store holds is put back, the damaged
      bytes kept beside it. `bad` are the ways a file is left unreadable: cut short, zeros, empty, other bytes, and a JSON that is no catalog. */
+  /* Damage of the sound file's own length, written within one tick of the clock, looks the same by size and time: it is dated a second on. */
+  const spoil = (file, bytes) => { fs.writeFileSync(file, bytes); const at = new Date(fs.statSync(file).mtimeMs + 1000); fs.utimesSync(file, at, at); };
   const bad = (good) => ({ cut: Buffer.from(good.slice(0, Math.floor(good.length / 2)), "utf8"), zeros: Buffer.alloc(good.length), empty: Buffer.alloc(0),
     noise: Buffer.from([0xff, 0xfe, 0x00, 0x9c, 0x7b, 0x01]), hollow: Buffer.from("{}" + NL, "utf8") });
   const draftAt = (dir) => path.join(dir, "draft.json");
@@ -837,7 +839,7 @@ async function travelChecks() {
     let n = 0;
     for (const kind of Object.keys(bad("x"))) {
       const { A, B, a, b } = await pair("10" + kind, "lt-cat-q" + (10 + n++)), good = read(a), broken = bad(good)[kind];
-      fs.writeFileSync(draftAt(a), broken);
+      spoil(draftAt(a), broken);
       await both(A, B, 3);
       r[kind] = read(a) === good && read(b) === good && asides(a).length === 1 && asideIs(a, broken) && !asides(b).length && !names(B.bin).length
         && !names(A.bin).length && storeSound() && names(A.root).length === 1 && names(B.root).length === 1;
@@ -852,7 +854,7 @@ async function travelChecks() {
       fs.writeFileSync(draftAt(b), draftText(id, ["Cat", "newer on B"]));
       await B.t.tend(io, keys, true);
       const broken = bad(good).cut;
-      fs.writeFileSync(draftAt(a), broken);
+      spoil(draftAt(a), broken);
       await both(A, B, 3);
       return read(a) === read(b) && read(b).indexOf("newer on B") >= 0 && asideIs(a, broken) && !asides(b).length && names(A.root).length === 1 && names(B.root).length === 1;
     })();
@@ -861,7 +863,7 @@ async function travelChecks() {
       fs.writeFileSync(draftAt(a), draftText(id, ["Cat", "A's newer, sent"]));
       await A.t.tend(io, keys, true);
       const sent = read(a), broken = bad(sent).zeros;
-      fs.writeFileSync(draftAt(a), broken);
+      spoil(draftAt(a), broken);
       await both(A, B, 3);
       return read(a) === sent && read(b) === sent && asideIs(a, broken) && names(A.root).length === 1 && names(B.root).length === 1;
     })();
@@ -879,7 +881,7 @@ async function travelChecks() {
     /* Removed on the other computer: the damaged folder goes to the recycle bin, its file with it. */
     const gone = await (async () => {
       const id = "lt-cat-r14", { A, B, a, b } = await pair("11r", id), broken = bad(read(a)).zeros;
-      fs.writeFileSync(draftAt(a), broken);
+      spoil(draftAt(a), broken);
       fs.renameSync(b, path.join(B.bin, "Cat"));
       B.t.removed(id);
       await both(B, A, 3);
@@ -910,7 +912,7 @@ async function travelChecks() {
   {
     const held = await (async () => {
       const id = "lt-cat-t13", { A, B, a, b } = await pair("13", id), good = read(a), broken = bad(good).cut;
-      fs.writeFileSync(draftAt(a), broken);
+      spoil(draftAt(a), broken);
       A.busy = [a];
       await both(A, B, 3);
       const stood = fs.readFileSync(draftAt(a)).equals(broken) && !asides(a).length && read(b) === good && storeSound();
@@ -922,7 +924,7 @@ async function travelChecks() {
       const id = "lt-cat-t14", { A, B, a, b } = await pair("14", id), good = read(a), broken = bad(good).empty;
       store.delete(Travel.ledgerRel(ids.A));
       const again = computer("A14");
-      fs.writeFileSync(draftAt(a), broken);
+      spoil(draftAt(a), broken);
       await both(again, B, 3);
       return read(a) === good && read(b) === good && asideIs(a, broken) && names(again.root).length === 1 && !names(again.bin).length;
     })();
@@ -932,7 +934,7 @@ async function travelChecks() {
   /* lt14: a draft written while the merge is landing into it stands: nothing is put over bytes that changed since the merge read them. */
   {
     const id = "lt-cat-u14", { A, B, a, b } = await pair("15", id), good = read(a), broken = bad(good).cut, saved = draftText(id, ["Cat", "written meanwhile"]);
-    fs.writeFileSync(draftAt(a), broken);
+    spoil(draftAt(a), broken);
     let raced = false;
     A.write = (at, text, was) => {
       if (!raced && at === draftAt(a)) { raced = true; fs.writeFileSync(at, saved); }
@@ -993,7 +995,7 @@ async function travelChecks() {
       const id = "lt-cat-y18", { A, B, a, b } = await pair("19", id), good = read(b);
       published(a, id, "rev-6", "six");
       const six = read(a), broken = bad(six).cut;
-      fs.writeFileSync(draftAt(a), broken);
+      spoil(draftAt(a), broken);
       await both(A, B, 3);
       const held = fs.readFileSync(draftAt(a)).equals(broken) && read(b) === good && projectHere(b).rev === undefined && storeSound();
       fs.writeFileSync(draftAt(b), draftText(id, ["Cat", "newer on B"]));
@@ -1011,7 +1013,7 @@ async function travelChecks() {
       const broken = bad(read(a)).cut;
       store.delete(Travel.ledgerRel(ids.A));
       const again = computer("A20");
-      fs.writeFileSync(draftAt(a), broken);
+      spoil(draftAt(a), broken);
       await both(again, B, 3);
       return fs.readFileSync(draftAt(a)).equals(broken) && projectHere(a).rev === 6;
     })();
@@ -1030,7 +1032,7 @@ async function travelChecks() {
       const id = "lt-cat-z19", { A, B, a } = await pair("21", id), good = read(a);
       edit(a, id, "not yet sent");
       const broken = bad(read(a)).cut;
-      fs.writeFileSync(draftAt(a), broken);
+      spoil(draftAt(a), broken);
       await both(A, B, 3);
       const said = projectHere(a).lost, copy = projectsKept(a);
       const first = await Studio.openProject(a), second = await Studio.openProject(a);
@@ -1046,7 +1048,7 @@ async function travelChecks() {
       const broken = bad(read(a)).cut;
       fs.writeFileSync(draftAt(b), draftText(id, ["Cat", "newer on B"]));
       await B.t.tend(io, keys, true);
-      fs.writeFileSync(draftAt(a), broken);
+      spoil(draftAt(a), broken);
       await both(A, B, 3);
       return read(a) === read(b) && projectHere(a).lost === asides(a)[0] && projectsKept(a).length === 1 && A.mended.length === 1 && projectHere(b).lost === undefined;
     })();
@@ -1065,7 +1067,7 @@ async function travelChecks() {
     fs.writeFileSync(draftAt(a), draftText(id, ["Cat", "A's newer, sent"]));
     await A.t.tend(io, keys, true);
     const sent = read(a), broken = bad(sent).cut, mine = Travel.fileRel(ids.A, Travel.itemOf(id)), placed = store.get(mine);
-    fs.writeFileSync(draftAt(a), broken);
+    spoil(draftAt(a), broken);
     await A.t.tend(Object.assign({}, io, { read: (r) => (r === mine ? null : io.read(r)) }), keys, true);
     const held = fs.readFileSync(draftAt(a)).equals(broken) && store.get(mine) === placed;
     await both(A, B, 3);
@@ -1089,7 +1091,7 @@ async function travelChecks() {
       published(a, id, "rev-6", "six");
       await both(A, B, 3);
       const good = ec(a), broken = bad(good.toString("utf8"))[kind];
-      fs.writeFileSync(ecAt(a), broken);
+      spoil(ecAt(a), broken);
       const first = await sends(A, B, 3), later = await sends(A, B, 4);
       agreed[kind] = later === 0 && !!ec(a) && ec(a).equals(good) && ec(b).equals(good) && soundEds()
         && keptEc(a).length === 1 && fs.readFileSync(path.join(a, keptEc(a)[0])).equals(broken) && !keptEc(b).length && first <= 2;
@@ -1097,7 +1099,7 @@ async function travelChecks() {
     const never = await (async () => {
       const id = "lt-cat-e29", { A, B, a, b } = await pair("26", id);
       published(a, id, "rev-6", "six");
-      fs.writeFileSync(ecAt(a), bad(ec(a).toString("utf8")).zeros);
+      spoil(ecAt(a), bad(ec(a).toString("utf8")).zeros);
       await sends(A, B, 3);
       const later = await sends(A, B, 4);
       return later === 0 && ec(b) === null && read(b) === read(a) && soundEds();

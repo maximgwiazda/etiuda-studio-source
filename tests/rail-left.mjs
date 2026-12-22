@@ -25,8 +25,7 @@
  *       900 put Statistics past its pane's edge; the product designer)
  * And on Teams at MIN_W, two the product designer saw there:
  *   rl8 Back to Overview stands once (it stood in the chrome row and again at the page's head)
- *   rl9 the team's open button names its catalog, from the Library where the team's own entry carries no name (it read
- *       "Open the team in", its last words missing)
+ *   rl9 what the team receives names its catalog as a link that opens it, by the Library's name where the team's entry carries none
  * SCREENS: the Overview, the Library, Teams, a catalog's cards, its Variables (the list of variables beside the one
  * open), the import's paste step, and Settings. Maintenance has no side panel.
  * With --shots, a PNG per screen at MIN_W and at 1099, light and dark, goes into the folder named (the product
@@ -102,11 +101,8 @@ const SCREENS = [
   { key: "overview", go: `document.querySelector('#rail [data-act="home"][data-v="overview"]').click()`,
     ready: `/Overview/.test((document.querySelector("#main h1") || {}).textContent || "")`, panel: "#rail", content: "#main" },
   { key: "teams", go: `document.querySelector('#rail [data-act="home"][data-v="team"]').click()`,
-    ready: `!!document.querySelector('#rail a[data-act="home"][data-v="team"][aria-current="page"]') && !!document.querySelector("#main [data-team-page] .tp-recv")`,
-    /* MOVED 2026-12-02 (the Team page redrawn, the team's name its heading): ready waits for the line of the team's catalogs under the name;
-       was the "Team" heading and What the team receives. */
-    /* MOVED 2026-12-01 (one page shape): ready read the summary panel's table, "#main .teams-screen table", which is gone; the team's page now
-       stands once What the team receives is drawn. */
+    ready: `!!document.querySelector('#rail a[data-act="home"][data-v="team"][aria-current="page"]') && !!document.querySelector('#main [data-team-page] [data-tm="catalogs"]')`,
+    /* The team's page stands once the sentence saying what the team receives is drawn. */
     panel: "#rail", content: "#main" },
   { key: "library", go: `document.querySelector('#rail [data-act="home"][data-v="library"]').click()`,
     ready: `/Catalogs/.test((document.querySelector("#main h1") || {}).textContent || "")`, panel: "#rail", content: "#main" },
@@ -227,8 +223,8 @@ async function main() {
           teamCurrent: !!document.querySelector('#rail a[data-act="home"][data-v="team"][aria-current="page"]'),
           backs: Array.from(document.querySelectorAll("#screen button, #screen a"))
             .filter((e) => e.getClientRects().length && /Back to Overview/.test(e.textContent)).length,
-          receives: Array.from(document.querySelectorAll('#main .tp-recv .cchip > span')).map((e) => e.textContent.trim()),
-          openBtns: Array.from(document.querySelectorAll('#main .tp-recv [data-act="tp-lib"]')).map((e) => e.getAttribute("data-dir") ? "Open" : ""),
+          receives: Array.from(document.querySelectorAll('#main [data-tm="catalogs"] .tm-link')).map((e) => e.textContent.trim()),
+          openBtns: Array.from(document.querySelectorAll('#main [data-tm="catalogs"] [data-act="tp-lib"]')).map((e) => e.getAttribute("data-dir") ? "Open" : ""),
         }));
         seen.push({ key: sc.key, ok: shown && left && beside && inside && reach && flat, shown, left, beside, inside, reach, flat, m });
         if (SHOTS && (w === MIN_W || w === 1099)) {
@@ -256,7 +252,7 @@ async function main() {
   check(!!teamsAt && teamsAt.teamCurrent && teamsAt.backs === 0, "rl8 on Team the home rail highlights Team and has no Back to Overview", teamsAt);
   check(!!teamsAt && teamsAt.receives.length === 1 && teamsAt.receives[0] === "Harbour lamps"
     && teamsAt.openBtns.length === 1 && teamsAt.openBtns[0] === "Open",
-    "rl9 on Team the line under the team's name names the team's catalog as a chip that opens it in the Library, from the Library where the team's entry has no name (MOVED 2026-12-02: was What the team receives with its Open)", teamsAt);
+    "rl9 on Team what the team receives names its catalog as a link that opens it under Catalogs, by the Library's name where the team's entry has none", teamsAt);
   /* THE PLANT, in a scratch copy: the work area's one column put back below 1100 turns rl2 red (the rail above the page). The second,
      the Teams table's 8px cells taken out turning rl7 red, retired with that table (see the head). */
   const alone = !!(process.env.RAIL_LEFT_ONLY || process.env.RAIL_LEFT_HTML);

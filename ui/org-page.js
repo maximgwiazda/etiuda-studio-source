@@ -1393,7 +1393,7 @@
       const t = m && m.byTeam.get(v);
       if (!t) return;
       goTeam(t.team);
-      if (!t.w && leaderWhy(m, t) === "") leaderAsk(t.team, $('#ogPane [data-act="og-leader"]'));
+      if (!t.w && leaderWhy(m, t) === "") leaderAsk(t.team, $('#ogPane [data-act-name="leader"]')); /* plant:og-need-anchor */
     },
     "og-close": () => { st().scope = null; st().full = false; redraw(); },
     "og-full": () => { const g = st(); g.full = !g.full; lay(); drawBoard(); paintPane(); },

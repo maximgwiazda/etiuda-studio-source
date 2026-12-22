@@ -543,8 +543,8 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
     })();
 
     if (!hasProjects) {
-      /* THE START BLOCK AND NOTHING ELSE, as the Library's; Make a team stays the way in while this Studio leads none. */
-      const make = led.length ? "" : '<div class="row2 ov-make"><button class="btn" data-act="team-new">' + I("add") + esc(T("Make a team")) + "</button></div>"; /* plant:ton-overview */ /* plant:nf-chans */
+      /* THE START BLOCK AND NOTHING ELSE, as the Library's; New team… stays the way in while this Studio leads none. */
+      const make = led.length ? "" : '<div class="row2 ov-make"><button class="btn" data-act="team-new">' + I("add") + esc(T("New team…")) + "</button></div>"; /* plant:ton-overview */ /* plant:nf-chans */
       $("#main").innerHTML = '<div class="pad projects ov">' + head + updateStripHtml() + emptyBlockHtml() + make + (S.follow ? ovZoneHtml(S.follow) : "") + fileToastHtml()
         + errBoxHtml() + "</div>";
       ovFill++;
@@ -573,7 +573,7 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
         + I("add") + esc(T("Make a catalog")) + "</button></div>");
     const rightHtml = led.length
       ? teamsShown.map((t) => ovTeamHtml(t, led.indexOf(t), all.filter((p) => ovTeamOf(p) === t))).join("")
-      : '<div class="cv team vacant" data-ov-vacant="teams"><p>' + esc(T("This Studio leads no team yet.")) + '</p><button class="btn sm" data-act="team-new">' + I("add") + esc(T("Make a team")) + "</button></div>";
+      : '<div class="cv team vacant" data-ov-vacant="teams"><p>' + esc(T("This Studio leads no team yet.")) + '</p><button class="btn sm" data-act="team-new">' + I("add") + esc(T("New team…")) + "</button></div>";
     const keys = '<div class="ckeys"><span><i class="k"></i>' + esc(T("published as the draft stands")) + '</span><span><i class="k dt"></i>' + esc(T("edits not published"))
       + '</span><span><i class="dk"><i></i></i>' + esc(T("desk has the new revision")) + '</span><span><i class="dk old"><i></i></i>' + esc(T("desk has an older one")) + "</span></div>";
     /* THE ROW FOR NEEDS OUT OF VIEW (section 5): one pill per catalog with a need and a card on the page, its card's own amber chips. */

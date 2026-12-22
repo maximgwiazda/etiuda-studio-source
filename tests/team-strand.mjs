@@ -127,8 +127,8 @@ async function main() {
     });
     P.paintProjects();
     const library = mainHtml();
-    check(/data-act="team-new"/.test(library) && /Make a team/.test(library),
-      "974c11 the Library's team card offers Make a team");
+    check(/data-act="team-new"/.test(library) && /New team…/.test(library),
+      "974c11 the Library's team card offers New team");
     await P.ACTS["team-new"]();
     const asks = P.S.cover === "team" && made.length === 0 && !/Lantern/.test(textOf(P.teamCoverHtml()));
     await P.ACTS["do-team-new"]();
@@ -356,10 +356,10 @@ async function main() {
     home.page.paintDesks();
     const html = home.node("#main").innerHTML;
     /* MOVED 2026-12-02 (the Team page does nothing to a catalog, the owner's ruling; publishing is the catalog's own act):
-       was "the Team section names the first publish" (FIRST_PUBLISH and data-first-publish) and "offers the publish press". The team's chip for
-       the catalog says it is not published yet, and links to the Library, where Publish stands. */
-    check(/data-act="tp-lib"[^>]*>[\s\S]*?<em>not published yet<\/em>/.test(html) && html.indexOf(FIRST_PUBLISH) < 0,
-      "974c12 the Team page's chip for the catalog says it is not published yet");
+       was "the Team section names the first publish" (FIRST_PUBLISH and data-first-publish) and "offers the publish press". The sentence of
+       what the team receives links the catalog to the Library, where Publish stands, and says it is not published yet. */
+    check(/data-act="tp-lib"[^>]*>[^<]*<\/button>, not published yet/.test(html) && html.indexOf(FIRST_PUBLISH) < 0,
+      "974c12 the Team page says beside the catalog's link that it is not published yet");
     check(!/data-act="publish"/.test(html),
       "974c12 the Team page offers no publish press (a catalog act, in the Library)");
   });

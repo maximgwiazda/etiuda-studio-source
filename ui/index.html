@@ -2101,6 +2101,9 @@ input.vr-big{width:15em}
 /* A layer of its own for every row: the words' patch (.dg-hug) stands below, and would else be painted over by the row's ground. */
 .rvw-row{position:relative;isolation:isolate;display:grid;grid-template-columns:240px minmax(0,1fr) auto;gap:4px 24px;padding:11px 12px;margin:0 -12px;align-items:baseline;border-radius:8px;outline:none} /* plant:stk-under */
 .rvw-row[data-act]:not(.hand)::before{content:"";position:absolute;inset:0;border-radius:8px;z-index:-1;pointer-events:none}
+/* the row walk's own see-through hover would let the dots through a row and through the card in hand: the tint below is opaque */
+.rvw-row[data-rw]:not(.hand):hover{background-color:transparent}
+.rvw-row.hand[data-rw]:hover{background-color:var(--panel)}
 .rvw-row[data-act]:not(.hand):hover::before,.rvw-row[data-act]:not(.hand):focus-visible::before{background:color-mix(in srgb,var(--mark) 7%,var(--bg))} /* plant:stk-tint */
 .rvw-row[data-act]:not(.hand):hover :is(.dg-hug,.dg-ic),.rvw-row[data-act]:not(.hand):focus-visible :is(.dg-hug,.dg-ic){background:none;box-shadow:none}
 .rvw-row:focus-visible{outline:2px solid var(--mark);outline-offset:-2px}
@@ -2109,7 +2112,9 @@ input.vr-big{width:15em}
 .rvw-w{font-size:14.5px;line-height:1.5;color:var(--ink);max-height:3em;overflow:hidden;overflow-wrap:anywhere}
 .rvw-w i{font-style:normal;color:var(--dim);margin-left:6px}
 .rvw-w del,.ba-words del{color:var(--dim)}
-.rvw-w ins,.ba-words ins{text-decoration:none;background:color-mix(in srgb,var(--mark) 14%,transparent);border-radius:3px;padding:1px 3px}
+/* a mark reaches no further than 1 px past its words, so the dots give way only where the words are */
+.rvw-w ins,.ba-words ins{text-decoration:none;background:color-mix(in srgb,var(--mark) 14%,transparent);border-radius:3px;padding:1px}
+.rvw-w .stk-mk,.ba-words .stk-mk{padding:1px;margin:0 -1px}
 .ba-cut{display:inline-block;-webkit-mask-image:linear-gradient(to right,transparent,#000 3em);mask-image:linear-gradient(to right,transparent,#000 3em)}
 /* The two answers have a width of their own, held while they are out of sight, so they never stand on the words. */
 .rvw-quick{display:flex;gap:6px;justify-content:flex-end;align-self:center;visibility:hidden} /* plant:stk-quick */
@@ -3437,10 +3442,6 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 .sx-row.si-wait,.si-prow.si-wait{background:color-mix(in srgb,var(--line) 32%,var(--panel))}
 .sx-row.si-confirm,.si-prow.si-confirm{background:color-mix(in srgb,var(--mark-fill) 9%,var(--panel))}
 .si-confirm>.ic{color:var(--mark)}
-.si-facts{display:flex;flex-wrap:wrap;gap:6px 8px;margin-top:6px}
-.si-facts span{font-size:12.5px;color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:1px 9px;background:var(--panel)}
-.si-said{display:block;color:var(--dim);font-size:12.5px;line-height:1.45}
-.si-said.si-several{color:var(--ink);margin-bottom:4px}
 .si-state{font-size:12.5px;color:var(--ink)}
 .si-name-t{position:relative}
 .si-sug-at{position:relative;width:100%}
@@ -3661,23 +3662,14 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 .lab{font:600 11px var(--sans);letter-spacing:.7px;text-transform:uppercase;color:var(--dim);margin:0 0 8px}
 .hint{display:flex;gap:10px;align-items:flex-start;padding:9px 12px;border-radius:10px;font-size:12.5px;line-height:1.45;background:color-mix(in srgb,var(--state-look) 14%,var(--panel))}
 .hint .ic{width:15px;height:15px;color:var(--state-look);flex:none;margin-top:2px}
-/* THE STATUS BAR: one bar of the people, three parts 2 px apart; and each counted line, which is a filter: lit while it filters. */
-.tbar{display:flex;gap:2px;height:8px;border-radius:999px;overflow:hidden;margin:2px 0 10px}
-.tbar b{background:var(--state-ok)}.tbar i{background:var(--state-look)}.tbar u{background:var(--line-strong)}
-.tline{display:flex;align-items:center;gap:10px;padding:6px 10px;margin:0 -10px;border-radius:8px;font-size:13.5px;
-  transition:background-color var(--m-tone) ease}
-.tline:hover{background:var(--quiet)}
-.tline b{margin-left:auto;font:400 13px var(--mono);color:var(--dim)}
-.tline.lit{background:var(--sel-tint)}
-.tline.lit b{color:var(--ink)}
 /* A WAITING PERSON: the hollow face, the name, the address and one quiet line, then the acts. */
 .wrow{display:flex;gap:10px;align-items:flex-start;min-height:var(--row-h);padding:var(--row-py) 16px;border-top:1px solid var(--line)}
 /* selected reads over open, waiting and under the pointer */
-#main .prow.sel,#main .wrow.sel{background:var(--sel-tint)}
+#main .prow.sel{background:var(--sel-tint)}
 .wrow>.cbx{flex:none;margin-top:7px}
 /* Who a removal of several names: one under another, scrolling past six. */
 .rm-names{list-style:none;margin:2px 0 12px;padding:6px 12px;max-height:164px;overflow-y:auto;scrollbar-width:thin;border:1px solid var(--line);border-radius:10px}
-.rm-names>li{line-height:24px;font-size:13.5px;font-weight:600;color:var(--ink);overflow:hidden;white-space:nowrap;text-overflow:clip}
+.rm-names>li{line-height:24px;font-size:13.5px;font-weight:600;color:var(--ink);overflow-wrap:anywhere}
 /* What became of each person after an act on several, over the rows of Waiting. */
 .wdone{display:flex;flex-direction:column;gap:5px;padding:10px 16px 12px;border-top:1px solid var(--line);font-size:13.5px}
 .wdone p{margin:0}
@@ -3687,7 +3679,6 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 .wrow .t{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:3px;font-size:13.5px;overflow-wrap:anywhere}
 .wrow .t small{font-size:12.5px;color:var(--dim)}
 .wrow .a{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
-.wfull{margin:0;padding:10px 16px 14px;border-top:1px solid var(--line)}
 /* ROWS THAT OPEN: a row and the part under it share the open ground; the chevron turns half a circle; the part grows from the row on a grid
    row animated from 0fr to 1fr, clipped while it grows, the rows below pushed; what is inside arrives a beat later, fading in and rising
    6 px. Closing is shorter and the inside goes first. Every length is a motion tier, so html.e-still makes it instant. */
@@ -3701,37 +3692,76 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 .opart>div{overflow:hidden;min-height:0;background:color-mix(in srgb,var(--mark) 7%,var(--panel))}
 .opart .oin{opacity:0;transform:translateY(6px);transition:opacity var(--m-dismiss) linear,transform 0s linear var(--m-dismiss)}
 .opart.shown .oin{opacity:1;transform:none;transition:opacity var(--m-surface) var(--m-ease) calc(var(--m-surface) / 3),transform var(--m-surface) var(--m-ease) calc(var(--m-surface) / 3)}
-@media (prefers-reduced-motion:reduce){ .orow,.orow .chev .ic,.opart,.opart .oin,.tline{transition:none!important} }
+@media (prefers-reduced-motion:reduce){ .orow,.orow .chev .ic,.opart,.opart .oin{transition:none!important} }
 /* ---- THE TEAM PAGE'S OWN LAYOUT ---- */
+/* The page ends above the round buttons in the corner, so they never stand on its last words. */
+#main > .pad.desks-screen{padding-bottom:84px}
 .tp{display:flex;flex-direction:column;gap:var(--group-gap)}
 .tp-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-width:0}
 .tp-head h1{margin:0;min-width:0;overflow-wrap:anywhere}
-.tp-head .spacer{flex:1 1 auto}
-.tp-recv{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:-6px}
-.tp-recv .cchip{max-width:340px}
-.tp-two{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:var(--group-gap);align-items:start}
-.tp-col{display:flex;flex-direction:column;gap:var(--group-gap);min-width:0}
-/* The column beside stays in place while the list scrolls; where it is taller than the page it scrolls inside itself, so Team settings
-   is never out of reach. */
-.tp-side{position:sticky;top:16px;max-height:calc(100vh - var(--band-h) - 104px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;border-radius:16px}
-.tp-find{display:flex;align-items:center;gap:8px;height:36px;padding:0 4px 0 12px;border:1px solid var(--field-line);border-radius:10px;background:var(--field);color:var(--dim)}
-.tp-find:focus-within{border-color:var(--mark)}
-.tp-find>.ic{width:16px;height:16px;flex:none}
-.gcard .cb>.tp-add{display:block;margin:0 2px 6px}
-.tp-field{flex:1 1 auto;min-width:0;height:100%;border:0;background:none;color:var(--ink);font:13.5px var(--sans);outline:none}
-.tp-field::placeholder{color:var(--dim)}
-.tp .n{font-size:12.5px;color:var(--dim)}
-.gcard .cb>.n{margin:8px 2px 0}
+.tm{gap:14px}
+.tm .tp-head{gap:8px 10px}
+.tm-acts{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.tm .n{font-size:12.5px;color:var(--dim)}
+.tm .gcard{border-radius:12px}
 .ofoot>.n{font-size:13px}
 .tp-hits{margin-top:10px;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .tp-hits>.wrow:first-child{border-top:0}
-/* THE RESULT OF A LIST OF INVITATIONS: counts, a row an address, the acts; a row still waiting is dimmed. */
-.tp-il{display:flex;flex-direction:column;gap:8px;margin-top:10px}
-.tp-il>.n{margin:0 2px}
-.tp-il .tp-hits{margin-top:0}
-.tp-il .wrow.wait{opacity:.55}
-.tp-il>.a{display:flex;flex-wrap:wrap;gap:6px}
-.prow{display:grid;grid-template-columns:15px 30px minmax(184px,1fr) 160px minmax(0,310px) 18px;gap:12px;align-items:center;padding:9px 16px;border-top:1px solid var(--line);min-width:0}
+/* THE STATE: a sentence a row, what it rests on beside it. */
+.tm-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px 44px;padding:16px 20px;align-items:start}
+.tm-row+.tm-row,.tm-lines{border-top:1px solid var(--line)}
+.tm-row:has(>.tm-ev:empty){grid-template-columns:minmax(0,1fr)}
+.tm-say{margin:0;font:350 17px/1.5 var(--sans-display);color:var(--ink);text-wrap:pretty}
+.tm-say b{font-weight:600}
+.tm-row.look{box-shadow:inset 3px 0 0 var(--state-look);border-radius:12px 12px 0 0}
+.tm-ev{min-width:0;display:grid;gap:8px;justify-items:start}
+.tm-ev>*{justify-self:stretch}
+.tm-ev>.btn{justify-self:start}
+.tm-dim{margin:0;font-size:13.5px;line-height:1.5;color:var(--dim)}
+.tm-dim b{color:var(--ink);font-weight:600}
+.tm-look{color:var(--state-look);font-style:normal}
+.tm-link{border:0;background:none;padding:0;font:inherit;font-weight:400;color:inherit;text-decoration:underline 2px var(--mark);text-underline-offset:5px;border-radius:3px}
+.tm-link:hover{background:color-mix(in srgb,var(--mark) 12%,transparent)}
+.tm-bar{display:flex;gap:2px;height:12px;border-radius:6px;overflow:hidden;margin-top:7px}
+.tm-bar i{display:block;min-width:5px}
+.tm-bar .ok,.tm-key .ok{background:var(--state-ok)}
+.tm-bar .old,.tm-key .old{background:color-mix(in srgb,var(--state-look) 45%,var(--panel))}
+.tm-bar .look,.tm-key .look{background:var(--state-look)}
+.tm-bar .off,.tm-key .off{background:var(--line-strong)}
+.tm-key{display:flex;flex-wrap:wrap;gap:2px 6px;margin-left:-7px}
+.tm-key button{display:inline-flex;align-items:center;gap:7px;border:0;background:none;padding:3px 7px;border-radius:7px;font:13px var(--sans);color:var(--dim)}
+.tm-key button:hover{background:var(--quiet)}
+.tm-key button.on{background:var(--sel-tint);color:var(--ink)}
+.tm-key i{width:10px;height:10px;border-radius:3px;flex:none}
+.tm-key b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+.tm-w{display:flex;align-items:center;gap:12px;padding:4px 8px;margin:0 -8px;border-radius:8px;min-width:0}
+.tm-w+.tm-w{margin-top:-8px}
+.tm-w:hover{background:var(--quiet)}
+#main .tm-w.sel{background:var(--sel-tint)}
+.tm-w.plain:hover{background:none}
+.tm-w>.cbx{flex:none}
+.tm-w .t{flex:1 1 auto;min-width:0;display:grid;gap:1px;overflow-wrap:anywhere;font-size:13.5px}
+[data-tm=invites] .tm-w .t{display:flex;flex-wrap:wrap;gap:0 10px;align-items:baseline}
+.tm-w .t b{font-weight:600}
+.tm-w small{font-size:12.5px;color:var(--dim)}
+.tm-w small.tm-no{color:var(--state-look)}
+.tm-w .a{flex:none;display:flex;gap:6px}
+.tm-more{display:flex;gap:6px;flex-wrap:wrap}
+.tm-ev .wdone{border:0;padding:0}
+.tm-lines{padding:12px 20px}
+.tm-lines .lede{margin:0;padding:3px 0;font-size:13.5px;color:var(--ink)}
+.tm-note{display:flex;align-items:center;gap:7px;margin-top:6px;font:600 13.5px/1.4 var(--sans);color:var(--ok);min-width:0}
+.tm-note .ic{width:16px;height:16px;flex:none}
+:root[data-theme=dark] .tm-note{color:#4ec98a}
+.tm-note.wait,:root[data-theme=dark] .tm-note.wait{color:var(--ink)}
+.tm-note.look,:root[data-theme=dark] .tm-note.look{color:var(--ink)}
+.tm-note.look .ic,.tm-note.wait .ic{color:var(--state-look)}
+/* THE MEMBERS: one row a person; a name is always whole. */
+.tm-members>.ch{padding:12px 16px 10px;gap:12px;flex-wrap:wrap}
+.tm-members>.ch .count{font-weight:400;color:var(--dim)}
+.tm-members>.ch>span:first-child:empty{width:15px}
+.prow{display:grid;gap:12px;align-items:center;padding:9px 16px;border-top:1px solid var(--line);min-width:0}
+.prow.tm-p{grid-template-columns:15px 30px minmax(150px,1.1fr) minmax(0,1.2fr) minmax(0,1.3fr) 150px 18px;padding:6px 16px;min-height:43px}
 /* A row an administrator's change made, on a light violet ground until its bubble is closed or, after Show, its page is left; its state takes the catalog's column as well (the designer's values). */
 .po-row .po-state{grid-column:span 2;white-space:normal;overflow-wrap:anywhere;color:var(--dim)}
 .po-row .po-state b{font-weight:600;color:var(--ink)}
@@ -3739,35 +3769,83 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 .po-row .po-seat b{color:var(--state-look)}
 #main .prow[data-order]{scroll-margin:56px 0}
 #main .prow.po-new{background:color-mix(in srgb,var(--bub) 10%,var(--panel))}
-.prow .pn{font-weight:600;font-size:14px;overflow:hidden;white-space:nowrap;min-width:0}
+.prow .pn{font-weight:600;font-size:14px;min-width:0;overflow-wrap:anywhere}
 .prow>span{min-width:0;display:flex}
 .prow.open{border-top-color:transparent}
-.prow+.opart .oin{display:flex;flex-direction:column;gap:14px;padding:6px 16px 18px 85px}
+.tm-p .tm-s,.tm-p .pstate{white-space:normal}
+.tm-p .pstate.look{color:var(--ink)}
+.tm-p .pface:not(.look):not(.off)::after{display:none}
+.tm-p .cchip:not(.old):not(.own){background:none;padding-left:0}
+.tm-p .tm-go{opacity:0;justify-self:end}
+.tm-p:hover .tm-go,.tm-p:focus-within .tm-go,.tm-p:focus .tm-go,.tm-p.open .tm-go,.tm-p.going .tm-go{opacity:1}
+.prow+.opart .oin{display:flex;flex-direction:column;gap:14px;padding:6px 16px 18px 73px}
 .ofoot{display:flex;gap:8px;align-items:center;justify-content:flex-end;border-top:1px solid var(--line);padding-top:12px;min-width:0}
 .ofoot>.n{margin-right:auto;overflow:hidden;white-space:nowrap;min-width:0}
-.gcard[data-tp-members]{padding-bottom:6px}
-.gcard .srow{display:flex;align-items:center;gap:10px;padding:10px 16px;border-top:1px solid var(--line);font-size:13.5px}
-.gcard .srow>.ic{width:17px;height:17px;color:var(--dim);flex:none}
-.gcard .srow .t{flex:1 1 auto;min-width:0;font-weight:600}
-.gcard .sdet{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:2px 16px 14px 43px}
-.gcard .sdet .row2{flex-wrap:wrap}
-.gcard[data-tp-settings]{overflow:hidden}
+.tm-foot{margin:0;padding:10px 16px;border-top:1px solid var(--line)}
+.gcard.tm-members{padding-bottom:0;overflow:hidden}
+.tm-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 44px;padding:0 20px 8px}
+.tm-sets{overflow:hidden}
+.tm-sets>.ch{padding:14px 20px 4px}
+.tm-set{display:flex;align-items:center;gap:12px;padding:10px 0;min-width:0;border-top:1px solid var(--line)}
+.tm-set:nth-child(-n+2){border-top:0}
+.tm-set>.ic{width:17px;height:17px;color:var(--dim);flex:none}
+.tm-set>div:nth-child(2){flex:1 1 auto;min-width:0;display:grid;gap:1px;font-size:13.5px}
+.tm-set b{font-weight:600}
+.tm-set small{font-size:12.5px;color:var(--dim)}
+.tm-set .c{flex:none;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.tm .btn[disabled]{opacity:.45}
 .tp-flt{margin-left:4px;font-weight:400;gap:6px}
 .tp-flt .ic{width:13px;height:13px;color:var(--dim);order:2}
 .tp-menu{display:block}
 .tp-menu .mi{width:100%}
 .tp-menu .mi[aria-current]{font-weight:600}
 .tp-menu .mi .ic{color:var(--dim)}
-.tp-orphan{display:inline-flex;align-items:center;gap:8px}
-/* UNDER 1160 PX THE COLUMNS STACK: Waiting, Team status, Team members, Team settings. */
-@media not all and (min-width:1366px){ /* plant:tp-stack */
-  .tp-two{display:flex;flex-direction:column;align-items:stretch}
-  .tp-two>.tp-col{display:contents}
-  .tp-side{position:static}
-  .tp-two .gcard{order:3}
-  .tp-two .gcard.o1{order:1}
-  .tp-two .gcard.o4{order:4}
-  .prow{grid-template-columns:15px 30px minmax(184px,1fr) 160px minmax(0,270px) 18px;gap:10px}
+.tm-menu{min-width:300px;max-width:min(460px,calc(100vw - 40px))}
+.tm-menu .tm-teams{max-height:min(420px,60vh);overflow-y:auto;scrollbar-width:thin;display:flex;flex-direction:column;padding:4px;margin:-4px} /* room for a row's focus ring */
+.tm-menu .mi{flex:none}
+.tm-menu .mi[hidden]{display:none}
+.tm-menu .mi>span:nth-child(2){flex:1 1 auto;min-width:0}
+.tm-menu .mi .tm-look{font-size:12.5px;margin-left:14px;white-space:nowrap}
+.tm-menu .mi small{font-family:var(--sans);font-variant-numeric:tabular-nums;min-width:38px;text-align:right}
+.tm-menu #tmFind{margin:2px 2px 6px;width:calc(100% - 4px);flex:none}
+/* ADD PEOPLE, in its bubble. */
+.dlg.bub:has(.tm-add){width:min(480px,calc(100vw - 24px))}
+.dlg.bub .tm-add textarea{width:100%;resize:none;min-height:66px;margin:4px 0 10px;field-sizing:content;max-height:170px}
+.dlg.bub .tm-add .tm-lab{margin:0 0 5px;color:var(--bub-ink)}
+.tm-pick{max-height:172px;overflow-y:auto;scrollbar-width:thin;margin:0 0 10px;border-radius:8px;background:rgba(0,0,0,.14);padding:4px}
+.tm-pick label{display:flex;gap:9px;align-items:center;padding:4px 7px;border-radius:6px;font-size:13px}
+.tm-pick label:hover{background:rgba(255,255,255,.1)}
+.tm-pick b{font-weight:600}
+.dlg.bub .tm-pick p{margin:4px 7px}
+.tm-pick input{accent-color:#fff;flex:none;margin:0;width:15px;height:15px}
+.tm-pick span{min-width:0;overflow-wrap:anywhere}
+.dlg.bub .tm-add b{color:var(--bub-ink)}
+.dlg.bub .tm-add p{text-wrap:pretty}
+.dlg.bub .rm-names{border-color:transparent;background:rgba(0,0,0,.14)}
+.dlg.bub .rm-names>li{color:var(--bub-ink)}
+.dlg.bub .btn[disabled]{opacity:.45}
+.dashed.empty[data-no-team]{margin-top:14px;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+.dashed.empty[data-no-team] p{margin:0;color:var(--dim)}
+.tp-orphan{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+@media (max-width:1280px){.tm-grid{grid-template-columns:minmax(0,1fr)}.tm-set:nth-child(2){border-top:1px solid var(--line)}}
+@media (max-width:1100px){
+  .tm-row{gap:10px 28px}
+  .prow.tm-p{grid-template-columns:15px 30px minmax(130px,1fr) minmax(0,1fr) minmax(0,1fr) auto 18px}
+  .tm-p .tm-go{display:none}
+  :is(.tm-p:hover,.tm-p:focus-within,.tm-p.open,.tm-p.going) .tm-go{display:flex}
+}
+@media (max-width:1000px){
+  .tm-row{grid-template-columns:minmax(0,1fr);padding:14px 18px}
+  .tm-say{font-size:16px}
+  .tm-grid{grid-template-columns:minmax(0,1fr);padding:0 18px 8px}
+  .tm-set:nth-child(2){border-top:1px solid var(--line)}
+  .tm-acts .btn:not(.go)>.ic{display:none}
+  .prow.tm-p{grid-template-columns:15px 30px minmax(0,1fr) minmax(0,1.5fr) 18px;grid-auto-flow:column}
+  .tm-p .tm-s,.tm-p .tm-c,.tm-p .po-state{grid-column:4;grid-row:1}
+  .tm-p:has(.tm-s:not(:empty)) .tm-c{display:none}
+  .tm-p .tm-go{grid-column:4;grid-row:1;justify-self:end}
+  .tm-p .chev{grid-column:5;grid-row:1}
+  :is(.tm-p:hover,.tm-p:focus-within,.tm-p.open,.tm-p.going) :is(.tm-c,.tm-s){padding-right:150px}
   .prow+.opart .oin{padding-left:16px}
 }
 /* THE ADMINISTRATION PAGE'S BUBBLE (ui/org-page.js): Studio's built violet .bub, compact, its title and lines balanced. */

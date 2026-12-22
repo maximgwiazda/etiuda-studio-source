@@ -1013,9 +1013,13 @@ async function main(argv) {
     const one = items.find((x) => x.kind === "flag" && x.cardId === p.c1), two = items.find((x) => x.kind === "flag" && x.cardId === p.c2);
     /* The designer's Polish for it. */
     const plSaid = loadPage({ api: {}, uiLang: "pl" }).page.__get("T")(SAID);
-    const ok = !!one && !!two && one.body.indexOf(SAID) >= 0 && two.body.indexOf(SAID) < 0 && plSaid === "Odpowiedź zmieniono po zgłoszeniu."
-      && one.tag === "Flagged by a team member" && !/\bdesks?\b/i.test(one.tag + " " + one.src + " " + one.body.replace(/<[^>]+>/g, " "));
-    if (!ok) process.stderr.write("       fl5c failed: " + JSON.stringify({ flags: listed.flags, one: one && one.body, two: two && two.body }) + "\n");
+    /* read on the card the page draws for each, in hand */
+    page.S.stack.items = items;
+    const card = (x) => (x ? String(page.__get("stkCardHtml")(x)).replace(/\u00a0/g, " ") : "");
+    const c1 = card(one), c2 = card(two);
+    const ok = !!one && !!two && c1.indexOf(SAID) >= 0 && c2.indexOf(SAID) < 0 && plSaid === "Odpowiedź zmieniono po zgłoszeniu."
+      && !/\bdesks?\b/i.test(c1.replace(/<[^>]+>/g, " "));
+    if (!ok) process.stderr.write("       fl5c failed: " + JSON.stringify({ flags: listed.flags, one: c1, two: c2 }) + "\n");
     return ok;
   });
 

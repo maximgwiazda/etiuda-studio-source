@@ -104,7 +104,7 @@
     return T(e.frame, vars);
   }
   const errText = () => saidText(S.err);
-  /* A refusal on the page itself, where Make a team stands: not the one its own bubble says (teamCoverHtml), so that is said once. */
+  /* A refusal on the page itself, where New team… stands: not the one its own bubble says (teamCoverHtml), so that is said once. */
   const errBoxHtml = () => S.err && !(S.cover === "team" && S.teamWant === "new") ? '<div class="dashed" style="margin-top:14px">' + esc(errText()) + "</div>" : "";
   /* A finding of the importer's, said in the interface's language where it carries its frame
      (item 21) and as the English it is where it does not yet. */
@@ -155,8 +155,8 @@
     + ".pwc-labels>span,.pw-path,.pwd-team,.pwd-lead,.pwd-via,.stk-dt," /* plant:stk-cut */
     + "#main .projects .desk .wt-f,#main .projects .wt-in,#main .projects .pn,#main .projects .lib-pane .lib-sub,.sx-val,#main .projects .lib-pane th,#main .projects .lib-pane td,.edw-name,.ce-fold-v,"
     + ".ov .cvh b,.ov .tr .tn,.ov .dk .dn,.ov .cp>span,"
-    + ".pd-box,.rm-names>li,"
-    + ".prow .pn,.cchip>span,.ofoot>.n," /* the Team page: a person's name, a catalog chip's name, an opened row's address */
+    + ".pd-box,"
+    + ".cchip>span,.ofoot>.n," /* the Team page: a catalog chip's name, an opened row's address; a person's name wraps whole */
     + ".reg .cat-n,.reg .st .tx,.reg .st .sh .p,.reg td.cf,#ogTitle .og-tt"; /* Replies and Categories: a name, a chip's words, a cell; the Administration page's heading, beside its licence control */
   const CUT_FOOT = ".pm-node .tt,.ov .cv.open .cvn b,.ov .cv.team .cvn b,.rvw-w";
   const CUT_EPS = 0.01;
@@ -1686,6 +1686,14 @@
     || (t && t.led === true ? teamDefaultName(S.lic && S.lic.accountName) : ""); /* plant:ui-team-default */
   const teamName = (t) => teamOwnName(t) /* plant:ui-team-name */
     || teamProjects(t).map((x) => String((x && x.name) || "")).filter((n) => n).join(", ") || (t && t.id) || T("Team");
+  /** A new team's default name, numbered where a team here already has it. */
+  const teamNameFree = (name) => {
+    const has = (x) => (S.teams || []).some((t) => teamName(t) === x);
+    if (!has(name)) return name;
+    let k = 2;
+    while (has(name + " " + k)) k++;
+    return name + " " + k;
+  };
   function teamCarries(t, p) {
     if (!t) return false;
     const ps = teamProjects(t);
@@ -1726,7 +1734,7 @@
       && !(t && t.closest && t.closest("input, textarea, select, [contenteditable]")) && ovBack()) e.preventDefault();
   });
   /* ESCAPE SHUTS WHAT IS OPEN: the list of teams, back to its arrow; an open person's row, from the row or from inside what it shows,
-     with the hand back on the row. Enter in the invitation field invites, as its own act, never the row's other button. */
+     with the hand back on the row. */
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape" || S.cover || S.tour != null || !(S.screen === "projects" && S.home === "team")) return;
     if (S.tpMenu) { e.preventDefault(); S.tpMenu = false; paint(); const b = $('#main [data-act="tp-team-menu"]'); if (b) b.focus(); return; }
@@ -1735,21 +1743,6 @@
     const inRow = t.closest('[data-act="tp-row"]'), inPart = t.closest("[data-tp-part]");
     if ((inRow && inRow.getAttribute("data-v") === key) || (inPart && inPart.getAttribute("data-tp-part") === key)) { e.preventDefault(); tpToggle(key, true); } /* plant:tp-escape */
   });
-  document.addEventListener("keydown", (e) => {
-    const t = e.target;
-    if (e.key !== "Enter" || e.isComposing || !t || !t.matches || !t.matches("#main input[data-person-invite]")) return;
-    e.preventDefault(); e.stopImmediatePropagation();
-    if (ACTS["person-invite"]) ACTS["person-invite"]();
-  }, true);
-  /* The people found by the invitation field follow what is typed, in place, so the field keeps the hand. */
-  document.addEventListener("input", (e) => {
-    const t = e.target;
-    if (!t || !t.matches || !t.matches("#main input[data-person-invite]")) return;
-    S.piTyped = t.value;
-    const at = document.querySelector("#main [data-tp-hits-at]");
-    if (at && S.desks) at.innerHTML = tpSignedInHtml(S.desks, teamTargetDir());
-  });
-
   /* ---- THE OPENING (board 957) AND THE EMPTY PROJECTS SCREEN'S MARK ------------------------------
    * Studio opens with first-round A: turning icon phiIcon 90 degrees (c-open) in violet #8b5cf6 over the window's
    * own ground, landing in Studio's corner mark (.brand svg, 25 x 25 at 14, 6.5) with no jump, then the window arriving;
@@ -12891,7 +12884,7 @@
   /* ---- THE LEAD'S LIST OF PEOPLE WHO SIGNED IN (board 980; decision 20 (c)) -------------------------------------------------
    * Read once a visit of the Team page for a signed-in team leader (peopleLoad): the people of the licence's organisations whose desk
    * signed in, by pseudonym, with the invitations by email address and the Joins to confirm. The Team page draws the Joins and the
-   * invitations in Waiting (tpWaitRows), the people found by the invitation field with Admit (tpSignedInHtml), and a person's name and
+   * invitations beside their sentences (tmWaiting), the colleagues who signed in in Add people (tmPickHtml), and a person's name and
    * address on their row where the list names them. No code is shown, typed or copied (board 1017). */
   /* THE FULL LICENCE AT ADMISSION (the shell's fullSaid): the sentence names the person the row shows, by name, else by address. */
   const fullNamed = (said, name) => (said && typeof said === "object" && said.why === "seat-full"
@@ -14416,7 +14409,7 @@
       + "</div>"
       + '<div class="foot"><span class="spacer"></span>'
       + '<button class="btn" data-act="cover-close">' + esc(T("Cancel")) + "</button>"
-      + '<button class="btn' + (mine.length ? "" : " solid") + '" data-act="pr-team-new">' + I("add") + esc(T("Make a team")) + "</button></div>"; /* plant:pr-noteam-make */
+      + '<button class="btn' + (mine.length ? "" : " solid") + '" data-act="pr-team-new">' + I("add") + esc(T("New team…")) + "</button></div>"; /* plant:pr-noteam-make */
   }
   /** IN THE DRAFT: a catalog on no team still reaches its changes, under the same counts as the publish window's, opening the same
    *  rows with the same Undo (the designer's values). Nothing while the plan is not this catalog's or nothing has changed. */
@@ -15374,11 +15367,14 @@
     "team-letgo": () => '[data-act="team-letgo-ask"]',
     "team-move": () => '[data-act="team-catalog-move"][data-team=' + cssq(S.teamMove && S.teamMove.fromTeamId)
       + "][data-cat=" + cssq(S.teamMove && S.teamMove.catId) + "]",
-    /* The team head's three asks; the team's other covers stay covers, and so does New team from the publish
+    /* The team head's asks and a removal; the team's other covers stay covers, and so does New team from the publish
        step, whose button the cover took away. */
     "team": () => S.teamWant === "rename" ? '[data-act="team-rename"]'
       : S.teamWant === "end" ? '[data-act="team-end"][data-team=' + cssq(S.teamEnding) + "]"
-      : S.teamWant === "new" && !S.prMake ? '[data-act="team-new"]' : "",
+      : S.teamWant === "new" && !S.prMake ? '[data-act="team-new"]'
+      : S.teamWant === "add" ? '[data-act="team-add"]'
+      /* A removal asks at what was pressed: the row's own button, or the bar's for several. */
+      : S.teamWant === "remove" ? (S.membersGoing ? '#bulk [data-act="sel-act"]' : '#main [data-act="member-remove"][data-id=' + cssq(S.memberGoing) + "]") : "",
     "follow-leave": () => '[data-act="follow-leave-ask"]',
     "reset-studio": () => '[data-act="reset-studio-ask"]',
     /* Save's question hangs from that window's Save; the close's from the band's close button, or from the Sign out, the sign-in or the reset
@@ -15512,8 +15508,11 @@
     if (!bubAsked) bubAsked = import("../engine/pinned/src/modules/bubble.js").then((m) => (bubMod = m), (e) => { bubAsked = null; throw e; });
     return bubAsked;
   }
-  /** The caret in a new team's name, the name as it was written chosen whole, so what is typed takes its place. A bubble not hung yet takes no caret. */
+  /** The caret in a new team's name, the name as it was written chosen whole, so what is typed takes its place; in Add people, in its field.
+   *  A bubble not hung yet takes no caret. */
   function nameInHand() {
+    const a = $("#tmAddText");
+    if (a && a.focus && !(document.activeElement && document.activeElement.closest && document.activeElement.closest("#dlg"))) a.focus();
     const f = $("#teamNewName");
     if (!f || !f.focus) return;
     f.focus();
@@ -19017,7 +19016,7 @@
     const was = homePlace;
     S.screen = "projects"; S.home = "team"; S.err = null; S.unopened = null;
     S.q = ""; S.wiz = null;
-    S.dkNote = null; S.people = null; S.piSaid = null; S.piTyped = "";
+    S.dkNote = null; S.people = null; S.tmSeatsFor = ""; S.tmAll = {};
     if (!o.keepPick) S.teamPickDir = "";
     await loadProjects();
     if (targetDir) {
@@ -19471,7 +19470,7 @@
     "to-teams": async () => openHomeTeam(),
     /* MAKE A TEAM, WITH NO CATALOG OPEN (findings 29 and 31): the press makes the team on the relay at once, asking nothing, and the team
        carries no name, so it shows the default until it is renamed; a catalog is put on it afterwards. */
-    "team-new": async () => { S.tpMenu = false; S.teamWant = "new"; S.teamNameTyped = teamNewName(); S.err = null; S.cover = "team"; paint(); }, /* plant:ton-open */
+    "team-new": async () => { S.tpMenu = false; S.teamWant = "new"; S.teamNameTyped = teamNameFree(teamNewName()); S.err = null; S.cover = "team"; paint(); }, /* plant:ton-open */
     section: (el) => {
       nameDrop();
       rvLeave(); /* plant:wy-rail */
@@ -21227,7 +21226,7 @@
       S.plan = r; S.planDesks = desks; S.cover = "publish"; S.leadOn = ""; S.prBack = back;
       S.err = null; prLandedHide(); paint();
     },
-    /* The no-team step's two ways on: the teams this Studio leads, listed at once, each with its press; or Make a team, whose own cover
+    /* The no-team step's two ways on: the teams this Studio leads, listed at once, each with its press; or New team…, whose own cover
        comes back here once the team is made (do-team-new reads S.prMake). */
     "pr-team-pick": async (el) => {
       const x = S.prNoTeam, team = el.getAttribute("data-team") || "";
@@ -22111,29 +22110,27 @@
     { rows: '#main .ls > [data-ctx="lang"]', box: rowIn(".ls"),
       spec: { name: "languages", rows: '#main .ls > [data-ctx="lang"]', key: (r) => r.getAttribute("data-v"), main: () => null } },
     { rows: "#main [data-tp-members] .prow", box: rowIn("[data-tp-members]"),
-      spec: { name: "team-members", rows: "#main [data-tp-members] .prow", key: (r) => r.getAttribute("data-v"), opens: () => true,
-        main: (r) => () => tpToggle(r.getAttribute("data-v") || "", true), many: true, walks: false, choose: rowWalked("members"),
+      spec: { name: "team-members", rows: "#main [data-tp-members] .prow", key: (r) => r.getAttribute("data-v"), opens: (r) => !!r.getAttribute("data-act"),
+        /* Someone with no computer has nothing to open. */
+        main: (r) => (r.getAttribute("data-act") ? () => tpToggle(r.getAttribute("data-v") || "", true) : null), many: true, walks: false, choose: rowWalked("members"),
         /* What the row's chevron opens, in its words: the row's own open and shut, the address, and the removal from the team under the line. */
         menu: (r) => {
           const some = r.getAttribute("data-list") ? chosenFor("members", r.getAttribute("data-id")) : [];
           if (some.length > 1) return { head: SELECTS.members.head(some.length), copy: [], acts: SELECTS.members.acts(some) };
           const desk = r.getAttribute("data-desk"), shut = r.getAttribute("aria-expanded") === "true";
-          const acts = [{ label: shut ? T("Close") : T("Open"), glyph: shut ? I("close") : I("open-project"), run: () => run(r), main: true }];
+          const acts = r.getAttribute("data-act") ? [{ label: shut ? T("Close") : T("Open"), glyph: shut ? I("close") : I("open-project"), run: () => run(r), main: true }] : [];
           if (desk) acts.push({ label: T("Remove from team"), glyph: I("remove"), run: () => ACTS["member-remove"](ctxStub({ "data-id": desk })), danger: true, calm: true });
           return { copy: [[T("Copy the name"), r.getAttribute("data-name") || ""], [T("Copy the email address"), r.getAttribute("data-address") || ""]], acts };
         } } },
-    { rows: "#main [data-tp-waiting] .wrow", box: rowIn("[data-tp-waiting]"),
-      spec: { name: "team-waiting", rows: "#main [data-tp-waiting] .wrow",
-        key: (r) => r.getAttribute("data-person-confirm") || r.getAttribute("data-person-invited") || r.getAttribute("data-person"), main: () => null, many: true, choose: rowWalked("waiting"),
+    { rows: "#main .tm-state .tm-w[data-id]", box: rowIn(".tm-state"),
+      spec: { name: "team-waiting", rows: "#main .tm-state .tm-w[data-id]",
+        key: (r) => r.getAttribute("data-id"), main: () => null, many: true, choose: rowWalked("waiting"),
         menu: (r) => {
           const some = chosenFor("waiting", r.getAttribute("data-id"));
           if (some.length > 1) return { head: SELECTS.waiting.head(some.length), copy: [], acts: SELECTS.waiting.acts(some) };
           const b = r.querySelector(".t > b"), at = b && b.textContent.indexOf("@") > 0 ? b.textContent.trim() : "";
           return { copy: [[T("Copy the email address"), at]], acts: window.StudioRows.buttons(r, WAITING_REMOVALS) };
         } } },
-    { rows: "#main [data-people] .wrow", box: rowIn(".oin"),
-      spec: { name: "team-people", rows: "#main [data-people] .wrow", key: (r) => r.getAttribute("data-person"), main: () => null,
-        menu: (r) => ({ acts: window.StudioRows.buttons(r) }) } },
     /* Review keeps its own keys for the arrows; a click brings a row to the hand, so Enter does, and the row's buttons are its menu. */
     { rows: "#stkStage .rvw-row[data-act]", box: rowIn("#stkStage"),
       spec: { name: "stack", rows: "#stkStage .rvw-row[data-act]", key: (r) => r.getAttribute("data-key"), arrows: false, opens: () => true, main: rowRun,
@@ -22843,7 +22840,7 @@
   Object.assign(ACTS, HOME_ACTS);
   const {
     COPIED_MS, SETTINGS_ACTS, SX_SECTIONS, aboutLang, acctAvHtml, acctPopHtml, acctPopShow, acctReaskHtml,
-    acctRowsHtml, acctTopHtml, acctWhen, addressShaped, adminIn, adminTopHtml, confirmSub, doorFocus, doorHtml,
+    acctRowsHtml, acctTopHtml, acctWhen, addressShaped, adminIn, adminTopHtml, doorFocus, doorHtml,
     doorProvs, doorShown, followChanged, followedRowHtml, keysReplaceCoverHtml, lapseBubbleHtml, lapseRowHtml, lapseRows, lapseSaid, lapseTitle, licenceChanged, licenceCoverHtml, licenceTook,
     loadMaintenance, makerHtml, leftBubbleHtml, leftOffer, ownerOn, paintScreenTab, proxyAskWords, relayLapseAsk,
     copiedOn, relayLapseSeen, unsentTold, saveShortcuts, settingsPageHtml, signDay, signInBeside, signInButtons, signInCopyBtn, signInFact,
@@ -22853,7 +22850,7 @@
   Object.assign(ACTS, SETTINGS_ACTS);
   const {
     TEAM_ACTS, desksBodyHtml, desksLoad, keyMade, ordersAsk, ordersPaint, paintDesks, paintTeams, teamCoverHtml, teamLeaveCoverHtml, teamLetGoCoverHtml,
-    teamMoveCoverHtml, teamProjectInfo, teamTargetDir, tpSignedInHtml, tpToggle
+    teamMoveCoverHtml, teamProjectInfo, teamTargetDir, tpToggle
   } = Object.assign(CORE, window.STUDIO_SCREENS.team(CORE));
   Object.assign(ACTS, TEAM_ACTS);
   const { adminOn } = Object.assign(CORE, window.STUDIO_SCREENS.admin(CORE));

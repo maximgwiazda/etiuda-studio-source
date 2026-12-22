@@ -1,5 +1,5 @@
-/* THE TEAM PAGE, ROWS THAT OPEN (the design of record approved on 2026-12-01, with its amendments): one row a person, Team status and its
- * filter, the opened row's catalogs, and the rows' motion, in headless Chrome.
+/* THE TEAM PAGE: sentences about the team with the bar that filters it, who waits, one row a person, the settings in sight and the
+ * list of teams, in headless Chrome.
  *
  *     node tests/team-page.mjs            TEAM_PAGE_ONLY=<id> runs one check (the plants use it)
  *
@@ -9,46 +9,43 @@
  * element's own click(), a key a KeyboardEvent dispatched in the page. The team is invented: seven people on nine computers.
  *
  *   tp1 one row a person: two computers whose seat certificates name one person are one row, with "Computers with Desk: 2 of 3" and a numbered
- *       line for each, its version said and no update asked for; a computer with no certificate is its own row; Team status counts
- *       people, not computers
- *   tp2 a person is on an older edition when any one of their computers that uses the catalog holds an older one: the row's chip is the
- *       older edition's, Team status counts them on an older edition, and the opened row's catalog line names the older revision
- *   tp3 a Team status line pressed filters the members list to those people, the heading reads "K of N" with a chip naming the filter;
+ *       line for each; a computer with no certificate is its own row; the bar and its key count people, not computers
+ *   tp2 a person is on an older revision when any one of their computers that uses the catalog holds an older one: the row's chip is the
+ *       older one's, the key counts them on an older revision, and the opened row's catalog line names the older revision
+ *   tp3 a key of the bar pressed filters the members list to those people, the heading reads "K of N" with a chip naming the filter;
  *       pressed again, or the chip's cross pressed, the list is whole again
  *   tp4 one person open at a time: opening another shuts the first; Enter on a focused row opens it, Escape closes it from inside the
  *       opened part with the focus back on the row, and Space selects the row and opens nothing
  *   tp5 the opened row shows only what Studio holds: every name in the desk's Library list with the loaded one marked in use, a personal
  *       catalog loaded with Import (the ask), a working copy with Import (the copy), an ask that waits with Withdraw, a lapsed ask as "not
  *       imported" with Import, and a person not signed in with no catalogs
- *   tp6 the motion: the opened part grows over the motion tiers (a frame mid-way is part of its height, and the rows below are pushed, never
- *       jumped), and with reduced motion (html.e-still) the change is instant: the part whole and its inside opaque at the first frame
- *   tp7 at Studio's smallest window, 900 by 560, the groups stack (Waiting, Team status, Team members, Team settings), nothing scrolls
- *       sideways, and a long name and a long catalog name fade at their end inside their cells (never an ellipsis)
- *   tp8 a seat released, no seat free and a refused sign-in are one state, "Cannot sign in": Team status has one line
- *       for it, counting people (three people over four computers), no line for any of the four, and each person's opened row gives the
- *       reason once, in the copywriter's words (a person on two computers with two reasons gives both, each once)
- *   tp9 the bar searches the team's members (the designer's notes of 15 December): it says so, the words narrow the rows by name and the
- *       heading counts those shown, the words are kept across the tab strip and cleared by choosing Team on the left, nothing found is one
- *       line, and the add-a-person field stays where it was; English and Polish
+ *   tp6 the motion: the opened part grows over the motion tiers, and with reduced motion (html.e-still) the change is instant
+ *   tp7 at Studio's smallest window, 900 by 560, nothing scrolls sideways, a member's name is whole and a long catalog name fades at its end
+ *   tp8 a seat released, no seat free and a refused sign-in are one state, "Cannot sign in": one key counts people (three over four
+ *       computers), each row says why beside it, and each person's opened row gives the reason once, in the copywriter's words
+ *   tp9 the search bar searches the team's members: the words narrow the rows by name, the heading counts those shown, who was found comes
+ *       first, the words are kept across the tab strip and cleared by choosing Team on the left, nothing found is one line; English and Polish
  *  tp10 several members removed as one: the box, Ctrl and Shift select and open nothing; those a filter hides are neither named nor sent;
  *       the question counts what will happen, follows a read of the team that lands under it, and one call carries all their computers
  *  tp11 Admit on several, one after another: the first that gets no answer ends it, and Try again sends it and those after it alone
  *  tp12 one selection on the page: Members or Waiting, Esc lets go, and another team starts with none
- *  tp13 several admitted, the first answer lost and the second never sent: the list read after the run settles the first, so the count
- *       says only the one still waiting was not admitted
- *  tp14 an administrator's changes shown: Show marks every changed row with what was done, someone signed in among them, and stays so until the page is
- *       left; then someone signed in is back to their state and catalog, and someone added with no computer signed in or taken off is still said
- *  tp15 someone who joined another team on an invitation, said to the leader of the team left in the bubble and on their row, the new team named, by
- *       its leader alone, and by neither; and an invitation to someone on another team says only that; English and Polish
- *  tp16 a person signed in on one computer is signed in, whatever an old computer of theirs says: the old one is marked on its own numbered line
- *       alone, and what it held is neither their catalog nor an older revision; a person signed in on none is not signed in
- *  tp17 a team with no catalog offers Remove as any other, for one and for several, sent by the team's own id; End team stands only once nobody is left
- *  tp18 someone admitted stands under Team members at once as admitted with no computer yet, and so does someone the service names on the team who has none:
- *       counted, found, selected with others and removed by their pseudonym, and gone from the list with it; a list asked before the press does not drop them
- *  tp20 where the person of a computer on the team is not known, the row of someone with none says the computer is not known, and what a removal says names it;
- *       one that waits is one row, pending, and is never said done
- *  tp19 the field that adds a person says Add people, with a plus and an Add button, whose press invites the address typed as Enter does; with nothing typed
- *       it takes the caret to the field
+ *  tp13 several admitted, the first answer lost and the second never sent: the list read after the run settles the first
+ *  tp14 an administrator's changes shown: Show marks every changed row with what was done until the page is left
+ *  tp15 someone who joined another team on an invitation, said to the leader of the team left in the bubble and on their row; English and Polish
+ *  tp16 a person signed in on one computer is signed in, whatever an old computer of theirs says
+ *  tp17 a team with no catalog offers Remove as any other; End team can be pressed only once nobody is left
+ *  tp18 someone admitted has a member's row at once with no computer yet, and so does someone the service names: counted, removed alone
+ *       or with others by their pseudonym, and then offered again in Add people
+ *  tp19 Add people is one button and one field: an address is invited, a pasted list leaves only those not invited, a colleague's name is
+ *       picked and admitted, and no free seat is said before anything is confirmed
+ *  tp20 where the person of a computer on the team is not known, the row of someone with none says the computer is not known
+ *  tp21 each sentence about the team stands only while it is true
+ *  tp22 New team asks for the name first, with the usual one written; nothing is made before Confirm
+ *  tp23 whoever needs a look comes first, and nothing is written beside a person in order
+ *  tp24 Remove from team asks at the button pressed, for one and for several
+ *  tp25 every setting stands open with its control in sight
+ *  tp26 the list of teams says which one needs something and is searched above eight; a team with no leader says so first and leads an
+ *       administrator to the choice
  *
  * WHAT IT CANNOT SEE: how the motion looks to the eye (a frame series is rendered for that, outside this leg) and the real window.
  */
@@ -120,6 +117,13 @@ function world(o) {
     add(15, "Lou Penn", { person: person("4"), ago: 3, seat: "expired", cat: old, use: onCat(13) });
     add(16, "Lou Penn", { person: person("4"), ago: 4, seat: "expired", cat: old, use: onCat(13) });
   }
+  /* Two on the current revision and one on an older, and Mia, whose computer has reported nothing unless `heard`. */
+  if (o && o.silent) {
+    rows.length = 0; uses.length = 0; mates.length = 0;
+    add(0, "Ada Lark", { person: person("a"), ago: 1, cat: cur, use: onCat(14) });
+    add(1, "Ben Moss", { person: person("b"), ago: 2, cat: old, use: onCat(13) });
+    add(17, "Mia Stone", { person: person("7"), ago: 3, cat: o.heard ? cur : null, use: o.heard ? onCat(14) : null });
+  }
   /* what a removal will do, as the shell says it for each computer: Ben keeps a seat, Dan's lead seat is freed */
   const removal = {};
   if (o && o.removal) rows.forEach((r) => { const p = seats[r.id].person; if (p) removal[r.id] = { computers: rows.filter((x) => seats[x.id].person === p).length, scope: p === person("b") ? "team" : "licence", lead: p === person("d"), admin: false }; });
@@ -130,18 +134,25 @@ function world(o) {
   const facts = { orders: (o && o.orders) || [], folder: "C:/ud/relay/0123456789abcdef0123456789abcdef", file: "ours", signing: "studio-aaaa111122223333", keyHeld: true, lead: "aaaa111122223333", relayLicence: "holds",
     team: { id: team.id, name: team.name, epoch: 2, catalogs: 1, sealed: true, lists: true, exportsSealed: true, relay: true, roster: rows }, requests: [], tried: [], invites: [],
     uses, seats: { signedIn: true, desks: seats, removal } };
-  const confirms = o && o.waiting ? [1, 2, 3, 4, 5].map((n) => ({ ask: "c" + n, address: "caller" + n + "@example.test", at: NOW - n * H, claimants: 1 })) : [];
+  const confirms = o && o.waiting && !o.quiet ? [1, 2, 3, 4, 5].map((n) => ({ ask: "c" + n, address: "caller" + n + "@example.test", at: NOW - n * H, claimants: 1 })) : [];
   if (o && o.bare) Object.assign(team, { catalogs: [], project: null, projects: [] });
   const quay = Object.assign({}, proj, { id: "quay", name: CAT2, dir: "C:/studio/quay" });
   const teams = o && o.two ? [team, Object.assign({}, team, { id: "t-00000000000000a2", name: "Quay desk", catalogs: ["quay"], project: quay, projects: [quay] })] : [team];
+  if (o && o.gap) team.move = { ended: { old: null, kind: "lapsed" } };
+  for (let i = 2; o && o.many && i < o.many; i++) teams.push(Object.assign({}, team, { id: "t-" + i.toString(16).padStart(16, "0"), name: "Desk " + i, teammates: [], move: null }));
   /* Nela signed in and on no team; Omar named on this team by the service, with no computer on it */
   const list = o && o.away ? [{ person: person("5"), name: "Nela Baran", address: "nela@example.test", signedIn: "2026-12-01" }] : [];
   const away = o && o.away ? [{ person: person("6"), name: "Omar Vance", address: "omar@example.test", removal: { computers: 0, scope: "team", lead: false, admin: false } }] : [];
-  return { catalogs, teams, facts, people: { people: list, away, invites: [Object.assign({ invite: "i1", address: "new.person@example.test", at: NOW - 8 * H }, o && o.elsewhere ? { elsewhere: true } : {})], confirms } };
+  /* Ada's second computer sent back a copy Studio could not open; Ben's catalog file does not open. */
+  if (o && o.shut) {
+    Object.assign(uses.find((u) => u.id === desk(1)), { unopened: true, why: { frame: "Stopped at line {N}.", vars: { N: 7 } } });
+    Object.assign(uses.find((u) => u.id === desk(2)), { unread: true, kind: "" });
+  }
+  return { catalogs, teams, facts, people: { people: list, away, invites: o && o.quiet ? [] : [Object.assign({ invite: "i1", address: "new.person@example.test", at: NOW - 8 * H }, o && o.elsewhere ? { elsewhere: true } : {})], confirms } };
 }
 
 async function boot(browser, o) {
-  const w = Object.assign(world(o), { pl: !!o.pl, due: o.due || [] }), [vw, vh] = o.size || [1280, 800];
+  const w = Object.assign(world(o), { pl: !!o.pl, due: o.due || [], full: !!o.full }), [vw, vh] = o.size || [1280, 800];
   const page = await browser.newPage();
   await page.setViewport({ width: vw, height: vh });
   /* A leg that measures motion pins the system's reduced-motion setting both ways, since Studio mirrors it (e-system-still) and a
@@ -150,6 +161,7 @@ async function boot(browser, o) {
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e).slice(0, 300)));
   const lic = { error: null, licence: { status: "active" }, by: "signin", provider: "microsoft", signIn: ["microsoft", "google"], signinOwner: true, checkedAt: NOW };
+  if (o.account) lic.accountName = o.account;
   await page.evaluateOnNewDocument((w, lic) => {
     const no = () => {};
     window.__asked = []; window.__on = {}; window.__slow = 0; window.STUDIO_FACTS = w.facts; window.STUDIO_PEOPLE = w.people;
@@ -159,6 +171,7 @@ async function boot(browser, o) {
       desks: async (dir) => (window.__slow && await new Promise((r) => setTimeout(r, window.__slow)), JSON.parse(JSON.stringify(w.teams[1] && (dir === w.teams[1].id || /quay$/.test(dir)) ? Object.assign({}, w.facts, { team: Object.assign({}, w.facts.team, { id: w.teams[1].id, name: w.teams[1].name }) }) : w.facts))), peopleList: async () => JSON.parse(JSON.stringify(w.people)),
       peopleOrders: async () => ({ due: w.due }), peopleOrdersSeen: async (id) => { w.due = w.due.filter((x) => x.id !== id); return {}; },
       archive: async () => ({ editions: ["2026-11-30"] }), licence: async () => lic, licenceCheck: async () => lic,
+      licenceSeats: async () => (w.full ? { error: null, counts: { held: 5, of: 5 } } : { error: null }),
     }, { get: (t, k) => (k in t ? t[k] : typeof k !== "string" || k === "then" ? undefined : /^on[A-Z]/.test(k) ? (fn) => { window.__on[k] = fn; } : async (...a) => { window.__asked.push(k); return { error: null }; }) });
   }, w, lic);
   await page.goto("file:///" + HTML_FILE.replace(/\\/g, "/"), { waitUntil: "load" });
@@ -166,15 +179,26 @@ async function boot(browser, o) {
   await page.evaluate(() => { document.body.classList.remove("e-launch", "e-launch-out"); });
   if (o.still) await page.evaluate(() => document.documentElement.classList.add("e-still"));
   await page.evaluate(() => { const a = document.querySelector('#rail [data-act="home"][data-v="team"]'); if (a) a.click(); });
-  await page.waitForFunction(() => document.querySelectorAll('#main [data-act="tp-row"]').length > 0, { timeout: 8000 }).catch(() => {});
+  await page.waitForFunction(() => document.querySelectorAll("#main .tm-members .prow").length > 0, { timeout: 8000 }).catch(() => {});
   await W(200);
   return { page, errors };
 }
-const rows = (page) => page.evaluate(() => Array.from(document.querySelectorAll('#main [data-act="tp-row"]')).map((r) => ({ key: r.getAttribute("data-v"),
-  text: r.innerText.replace(/\s+/g, " ").trim(), open: r.classList.contains("open"), chip: (r.querySelector(".cchip") || {}).className || "" })));
-const statusOf = (page) => page.evaluate(() => Object.fromEntries(Array.from(document.querySelectorAll('#main [data-act="tp-filter"][data-v]'))
-  .filter((l) => l.getAttribute("data-v")).map((l) => [l.getAttribute("data-v"), +((l.querySelector("b") || {}).textContent || 0)])));
+const rows = (page) => page.evaluate(() => Array.from(document.querySelectorAll("#main .tm-members .prow[data-v]")).map((r) => ({ key: r.getAttribute("data-v"),
+  text: r.innerText.replace(/\s+/g, " ").trim(), open: r.classList.contains("open"), chip: (r.querySelector(".cchip") || {}).className || "",
+  state: ((r.querySelector(".tm-s") || {}).textContent || "").trim(), address: r.getAttribute("data-address") || "" })));
+const statusOf = (page) => page.evaluate(() => Object.fromEntries(Array.from(document.querySelectorAll('#main .tm-key [data-act="tp-filter"]'))
+  .map((l) => [l.getAttribute("data-v"), +((l.querySelector("b") || {}).textContent || 0)])));
 const pressRow = (page, name) => page.evaluate((name) => { const r = Array.from(document.querySelectorAll('#main [data-act="tp-row"]')).find((x) => x.innerText.indexOf(name) >= 0); if (r) r.click(); return !!r; }, name);
+/* Remove from team on a member's own row. */
+const pressRemove = (page, name) => page.evaluate((name) => { const b = Array.from(document.querySelectorAll('#main .tm-members .prow [data-act="member-remove"]')).find((x) => x.getAttribute("data-name") === name); if (b) b.click(); return !!b; }, name);
+const click = (page, sel) => page.evaluate((sel) => { const b = document.querySelector(sel); if (b) b.click(); return !!b && !b.disabled; }, sel);
+/* What the sentences say, by their row's name. */
+const said = (page) => page.evaluate(() => Object.fromEntries(Array.from(document.querySelectorAll("#main .tm-state [data-tm]")).map((r) => [r.getAttribute("data-tm"), r.querySelector(".tm-say").textContent.replace(/\u00a0/g, " ").trim()])));
+const note = (page) => page.evaluate(() => Array.from(document.querySelectorAll("#main .tm-note")).map((x) => x.textContent.replace(/\u00a0/g, " ")).join(" "));
+const bubble = (page) => page.evaluate(() => { const d = document.querySelector("#dlg"); return d && d.getClientRects().length ? d.innerText.replace(/\s+/g, " ") : ""; });
+/* Typed into the open Add people bubble as a paste is. */
+const addType = (page, text) => page.evaluate((v) => { const t = document.querySelector("#dlg #tmAddText"); t.value = v; t.dispatchEvent(new Event("input", { bubbles: true })); }, text);
+const pick = (page, person) => click(page, '#dlg [data-tm-pick="' + person + '"]');
 const partText = (page) => page.evaluate(() => { const p = document.querySelector("#main .opart.shown .oin"); return p ? p.innerText.replace(/\s+/g, " ").trim() : ""; });
 const partHtml = (page) => page.evaluate(() => { const p = document.querySelector("#main .opart.shown .oin"); return p ? p.innerHTML : ""; });
 
@@ -185,11 +209,11 @@ const LEGS = {
     await pressRow(page, "Ada Lark"); await W(450);
     const t = await partText(page);
     const ada = r.filter((x) => /Ada Lark/.test(x.text)), cleo = r.filter((x) => /Cleo Ng/.test(x.text)), gus = r.filter((x) => /Gustavo/.test(x.text));
-    const f = { rows: r.length === 7, ada: ada.length === 1 && ada[0].key === "p:" + "a".repeat(64), cleo: cleo.length === 1 && cleo[0].key === "d:" + desk(3) && /Not signed in/.test(cleo[0].text),
-      gus: gus.length === 1, counted: st.ok === 5 && st.nosign === 1 && !("old" in st) && st.waitrm === 1 && Object.values(st).filter((v, i) => Object.keys(st)[i] !== "older").reduce((a, b) => a + b, 0) === 7,
+    const f = { rows: r.length === 7, ada: ada.length === 1 && ada[0].key === "p:" + "a".repeat(64), cleo: cleo.length === 1 && cleo[0].key === "d:" + desk(3) && /Not signed in/.test(cleo[0].state),
+      gus: gus.length === 1, counted: st.ok === 4 && st.older === 1 && st.nosign === 1 && st.waitrm === 1 && Object.values(st).reduce((a, b) => a + b, 0) === 7,
       computers: /Computers with Desk: 2 of 3/.test(t) && /1 Last seen .* Etiuda Desk 2\.1\.0/.test(t) && /2 Last seen .* Etiuda Desk 2\.0\.3/.test(t) && !/Update required/.test(t), errors: errors.length === 0 };
     await page.close();
-    check(Object.values(f).every(Boolean), "tp1 one row a person: two computers naming one person are one row, with Computers with Desk: 2 of 3 and a numbered line each; a computer with no certificate is its own row; Team status counts people", { f, r: r.map((x) => x.key), st, t: t.slice(0, 400), errors });
+    check(Object.values(f).every(Boolean), "tp1 one row a person: two computers naming one person are one row, with Computers with Desk: 2 of 3 and a numbered line each; a computer with no certificate is its own row; the bar counts people", { f, r: r.map((x) => x.key), st, t: t.slice(0, 400), errors });
   },
   async tp2(browser) {
     const { page } = await boot(browser, {});
@@ -201,24 +225,24 @@ const LEGS = {
       /* MOVED 2026-12-02 (the owner's ruling: revision, never edition; the copywriter's "rev {N}"): was "edition 14", "edition 13 · older edition". */
       lines: /Harbour replies ?rev 14 1 in use/.test(t) && /Harbour replies ?rev 13 · older revision 2 in use/.test(t) && /Quay rules/.test(t) && (t.match(/Quay rules/g) || []).length === 1 };
     await page.close();
-    check(Object.values(f).every(Boolean), "tp2 a person with one computer on an older edition is on an older edition: the row's chip, Team status's count, and the opened row's catalog line", { f, st, t: t.slice(0, 500) });
+    check(Object.values(f).every(Boolean), "tp2 a person with one computer on an older revision is on an older revision: the row's chip, the bar's count, and the opened row's catalog line", { f, st, t: t.slice(0, 500) });
   },
   async tp3(browser) {
     const { page } = await boot(browser, {});
     const all = (await rows(page)).length;
     await page.evaluate(() => document.querySelector('#main [data-act="tp-filter"][data-v="ok"]').click()); await W(150);
     const on = await rows(page), head = await page.evaluate(() => (document.querySelector("#main [data-tp-members] .ch") || {}).innerText || "");
-    const lit = await page.evaluate(() => document.querySelector('#main [data-act="tp-filter"][data-v="ok"]').classList.contains("lit"));
+    const lit = await page.evaluate(() => document.querySelector('#main [data-act="tp-filter"][data-v="ok"]').getAttribute("aria-pressed") === "true");
     await page.evaluate(() => document.querySelector('#main [data-act="tp-filter"][data-v="ok"]').click()); await W(150);
     const back = (await rows(page)).length;
     await page.evaluate(() => document.querySelector('#main [data-act="tp-filter"][data-v="older"]').click()); await W(150);
     const older = await rows(page);
     await page.evaluate(() => document.querySelector('#main .tp-flt[data-act="tp-filter"]').click()); await W(150);
     const cleared = (await rows(page)).length;
-    const f = { all: all === 7, on: on.length === 5 && on.every((x) => /Signed in/.test(x.text)), head: /5\s+of\s+7/.test(head) && /Signed in/.test(head), lit, back: back === 7,
+    const f = { all: all === 7, on: on.length === 4 && on.every((x) => !x.state), head: /4\s+of\s+7/.test(head) && /Signed in/.test(head) && !/Up to date/.test(head), lit, back: back === 7,
       older: older.length === 1 && /Ada Lark/.test(older[0].text), cleared: cleared === 7 };
     await page.close();
-    check(Object.values(f).every(Boolean), "tp3 a Team status line pressed filters the list to those people with K of N and the filter's chip; pressed again, or the chip's cross, the list is whole", { f, head });
+    check(Object.values(f).every(Boolean), "tp3 a key of the bar pressed filters the list to those people with K of N and the filter's chip; pressed again, or the chip's cross, the list is whole", { f, head });
   },
   async tp4(browser) {
     const { page } = await boot(browser, {});
@@ -250,12 +274,12 @@ const LEGS = {
     for (const n of ["Ben Moss", "Dan Roe", "Eve Pike", "Cleo Ng"]) { await pressRow(page, n); await W(400); seen[n] = { t: await partText(page), h: await partHtml(page) }; }
     const b = seen["Ben Moss"], d = seen["Dan Roe"], e = seen["Eve Pike"], c = seen["Cleo Ng"];
     const f = {
-      benList: /catalogs on this desk/i.test(b.t) && /Harbour replies/.test(b.t) && /Night notes ?personal catalog in use Import/.test(b.t) && /Spare words ?personal catalog · working copy Import/.test(b.t),
+      benList: /catalogs on this desk/i.test(b.t) && /Harbour replies/.test(b.t) && /Night notes ?personal catalog in use Import/.test(b.t) && /Spare words ?personal catalog · draft Import/.test(b.t),
       benActs: /data-act="desk-import" data-id="k-00000000000a0002">/.test(b.h) && /data-act="desk-import" data-id="k-00000000000a0002" data-ref="c1"/.test(b.h)
         && (b.h.match(/data-act="desk-import"/g) || []).length === 2 && (b.t.match(/in use/g) || []).length === 1,
       danWait: /Late list ?requested.* · arrives.when.their.desk.next.starts in use Withdraw/.test(d.t) && /data-act="catalog-withdraw"/.test(d.h) && !/desk-import/.test(d.h),
       eveNot: /Old list ?personal catalog · not imported in use Import/.test(e.t) && /data-act="desk-import"/.test(e.h),
-      cleo: !/catalogs on/i.test(c.t) && !/data-tp-line/.test(c.h) && /Remove from team/.test(c.t),
+      cleo: !/catalogs on/i.test(c.t) && !/data-tp-line/.test(c.h),
     };
     await page.close();
     check(Object.values(f).every(Boolean), "tp5 the opened row shows only what Studio holds: the desk's Library list with the loaded one in use, one act a line (Import the ask, Import the copy, Withdraw), a lapsed ask as not imported with Import, and no catalogs for a person not signed in", { f, b: b.t.slice(0, 300), d: d.t.slice(0, 200), e: e.t.slice(0, 200) });
@@ -291,19 +315,18 @@ const LEGS = {
   async tp7(browser) {
     const { page } = await boot(browser, { size: [900, 560] });
     const out = await page.evaluate(() => {
-      const main = document.querySelector("#main"), order = Array.from(document.querySelectorAll("#main .gcard")).filter((g) => g.offsetParent).sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)
-        .map((g) => g.getAttribute("data-tp-waiting") != null ? "waiting" : g.getAttribute("data-tp-status") != null ? "status" : g.getAttribute("data-tp-members") != null ? "members" : g.getAttribute("data-tp-settings") != null ? "settings" : "?");
-      const row = Array.from(document.querySelectorAll('#main [data-act="tp-row"]')).find((x) => /Gustavo/.test(x.innerText));
+      const main = document.querySelector("#main"), row = Array.from(document.querySelectorAll('#main [data-act="tp-row"]')).find((x) => /Gustavo/.test(x.innerText));
+      row.scrollIntoView({ block: "center" });
       const name = row.querySelector(".pn"), chip = row.querySelector(".cchip>span");
-      /* Studio cuts no line with an ellipsis: a line that runs out fades at its end (the owner's word; ui/app.js CUT_SEL). */
+      /* Studio cuts no line with an ellipsis: a line that runs out fades at its end (ui/app.js CUT_SEL); a person's name is never cut. */
       const cut = (el) => el.scrollWidth > el.clientWidth + 1 && el.classList.contains("is-cut") && getComputedStyle(el).textOverflow !== "ellipsis";
       const rr = row.getBoundingClientRect();
-      const inside = Array.from(row.children).every((c) => { const b = c.getBoundingClientRect(); return b.left >= rr.left - 1 && b.right <= rr.right + 1; });
-      return { order, sideways: main.scrollWidth > main.clientWidth, nameCut: cut(name), chipCut: cut(chip), inside };
+      const inside = Array.from(row.children).every((c) => { const b = c.getBoundingClientRect(); return !b.width || (b.left >= rr.left - 1 && b.right <= rr.right + 1); });
+      return { sideways: main.scrollWidth > main.clientWidth, whole: name.scrollWidth <= name.clientWidth + 1 && name.scrollHeight <= name.clientHeight + 1, chipCut: cut(chip), inside };
     });
     await page.close();
-    const f = { order: out.order.join(",") === "waiting,status,members,settings", noSideways: !out.sideways, name: out.nameCut, chip: out.chipCut, inside: out.inside };
-    check(Object.values(f).every(Boolean), "tp7 at 900 by 560 the groups stack Waiting, Team status, Team members, Team settings, nothing scrolls sideways, and a long name and catalog fade at their end inside the row", { f, out });
+    const f = { noSideways: !out.sideways, name: out.whole, chip: out.chipCut, inside: out.inside };
+    check(Object.values(f).every(Boolean), "tp7 at 900 by 560 nothing scrolls sideways, a long member's name stands whole and a long catalog name fades at its end inside the row", { f, out });
   },
   async tp8(browser) {
     const { page } = await boot(browser, { cannot: true });
@@ -315,10 +338,10 @@ const LEGS = {
     const FREED = "Their seat was released. Signing in again takes a seat while one is free.", FULL = "Every desk seat on the licence is taken.", REFUSED = "The sign-in was refused.";
     const once = (t, s) => t.split(s).length - 1 === 1;
     const f = { rows: r.length === 10, oneLine: st.cannot === 3 && ["freed", "full", "refused"].every((k) => !(k in st)),
-      words: ["Hal Dorn", "Ivy Lund", "Jo Kerr"].every((n) => /Cannot sign in/.test(word(n))) && !/Seat freed|No seat available|Desk limit reached|Sign-in refused/.test(r.map((x) => x.text).join(" ")),
+      words: /Cannot sign in: seat released/.test(word("Hal Dorn")) && /Cannot sign in: no seat free/.test(word("Ivy Lund")) && /Cannot sign in: sign-in refused/.test(word("Jo Kerr")),
       hal: once(opened["Hal Dorn"], FREED) && once(opened["Hal Dorn"], FULL) && !opened["Hal Dorn"].includes(REFUSED),
       ivy: once(opened["Ivy Lund"], FULL) && !opened["Ivy Lund"].includes(FREED), jo: once(opened["Jo Kerr"], REFUSED) && !opened["Jo Kerr"].includes(FULL) };
-    check(Object.values(f).every(Boolean), "tp8 a seat released, no seat free and a refused sign-in are one state, Cannot sign in, counted by person in one Team status line, its reason given once in the opened row", { f, st, opened });
+    check(Object.values(f).every(Boolean), "tp8 a seat released, no seat free and a refused sign-in are one state, Cannot sign in, counted by person on one key of the bar, said beside each, its reason given once in the opened row", { f, st, opened });
   },
   async tp9(browser) {
     const f = {}, seen = {};
@@ -326,7 +349,7 @@ const LEGS = {
       const L = pl ? "pl" : "en";
       const { page, errors } = await boot(browser, { pl });
       const typeBar = async (w) => { await page.evaluate((w) => { const q = document.querySelector("#chrome #q"); q.focus(); q.value = w; q.dispatchEvent(new Event("input", { bubbles: true })); }, w); await W(500); };
-      const read = () => page.evaluate(() => ({ ph: (document.querySelector("#chrome #q") || {}).placeholder, value: (document.querySelector("#chrome #q") || {}).value, invite: document.querySelectorAll("#main [data-person-invite]").length,
+      const read = () => page.evaluate(() => ({ ph: (document.querySelector("#chrome #q") || {}).placeholder, value: (document.querySelector("#chrome #q") || {}).value, invite: document.querySelectorAll('#main [data-act="team-add"]').length,
         head: (document.querySelector("#main [data-tp-members] .ch") || {}).innerText || "", count: ((document.querySelector("#main [data-tp-count]") || {}).textContent || "").trim(),
         none: ((document.querySelector("#main [data-tp-none]") || {}).textContent || "").trim() }));
       const all = await rows(page), idle = await read();
@@ -347,7 +370,7 @@ const LEGS = {
       await page.close();
       f[L + "Says"] = idle.ph === (pl ? "Szukaj członków zespołu" : "Search team members") && idle.invite === 1 && !idle.none;
       /* the control: everyone but Ada is gone, and the heading counts the one shown, never the seven */
-      f[L + "Narrows"] = all.length === 7 && ada.length === 1 && /Ada Lark/.test(ada[0].text) && narrowed.count === "1" && !/7/.test(narrowed.head) && narrowed.invite === 1;
+      f[L + "Narrows"] = all.length === 7 && ada.length === 1 && /Ada Lark/.test(ada[0].text) && narrowed.count === (pl ? "1\u00a0z\u00a07" : "1\u00a0of\u00a07") && narrowed.invite === 1;
       f[L + "KeptByTabs"] = back.value === "lark" && backRows.length === 1;
       f[L + "ClearedByPlace"] = chosen.value === "" && chosenRows.length === 7;
       f[L + "None"] = nobody.length === 0 && empty.none === (pl ? "Żaden członek zespołu nie pasuje do tego wyszukiwania." : "No team member matches this search.") && empty.invite === 1;
@@ -355,7 +378,7 @@ const LEGS = {
       seen[L] = { idle, narrowed, back, chosen, empty, n: [all.length, ada.length, backRows.length, chosenRows.length, nobody.length], errors };
     }
     check(Object.values(f).every((v) => v === true), "tp9 the bar searches the team's members, saying so: the words narrow the rows and the heading counts those shown, the words"
-      + " are kept across the tab strip and cleared by choosing Team on the left, nothing found is one line, the add-a-person field stays; English and Polish", { f, seen });
+      + " are kept across the tab strip and cleared by choosing Team on the left, nothing found is one line, Add people stays; English and Polish", { f, seen });
   },
   async tp10(browser) {
     const { page, errors } = await boot(browser, { pl: true, removal: true }), f = {}, seen = {};
@@ -423,6 +446,7 @@ const LEGS = {
     await page.evaluate(() => { window.__one = []; window.__busy = 0; window.__most = 0; window.__silent = "c2";
       window.STUDIO.personConfirm = async (d, k) => { window.__one.push(k); window.__busy++; window.__most = Math.max(window.__most, window.__busy); await new Promise((r) => setTimeout(r, 60)); window.__busy--;
         return k === window.__silent ? { error: "x", said: { frame: "Not sent.", why: "unreached" } } : k === "c4" ? { error: "x", said: { frame: "Not sent.", why: "seat-full" } } : (window.STUDIO_PEOPLE.confirms = window.STUDIO_PEOPLE.confirms.filter((c) => c.ask !== k), { error: null, confirmed: true }); }; });
+    await click(page, '#main [data-act="tm-all"][data-v="confirms"]'); await W(200);
     await pressKey(page, "c1", "", "waiting"); await pressKey(page, "c2", "Control", "waiting"); await pressKey(page, "c3", "Control", "waiting");
     await tick(page, "i1", "waiting"); seen.mixed = await barSaid(page);
     f.mixed = !/Przyjmij|Odrzuć|Wycofaj/.test(seen.mixed) && /Zaznaczone: 4/.test(seen.mixed);
@@ -436,8 +460,8 @@ const LEGS = {
     f.said = /^Przyjęto: 1\. Nie przyjęto: 2\./.test(seen.done.text) && seen.done.states.join() === "unanswered 2,done" && (seen.done.text.match(/nie odpowiedziały/g) || []).length === 1 && seen.done.again;
     await shot(page, "team-waiting-outcome");
     await page.evaluate(() => { window.__one = []; window.__silent = ""; document.querySelector('#main [data-act="waiting-again"]').click(); }); await W(800);
-    seen.second = await page.evaluate(() => window.__one.slice()); seen.done2 = await waited(page);
-    f.again = seen.second.join() === "c2,c3" && seen.done2.states.join() === "done,done,done" && !seen.done2.again;
+    seen.second = await page.evaluate(() => window.__one.slice()); seen.done2 = await waited(page); seen.note = await note(page);
+    f.again = seen.second.join() === "c2,c3" && !seen.done2.states.length && /Przyjęto: 3\./.test(seen.note);
     /* a refusal that did answer does not stop the rest and offers no Try again */
     await page.evaluate(() => { window.__one = []; });
     await pressKey(page, "c4", "", "waiting"); await pressKey(page, "c5", "Shift", "waiting"); await barPress(page, "Przyjmij"); await W(500);
@@ -515,7 +539,7 @@ const LEGS = {
     await page.close();
     const f = { offered, gone, marked: Object.keys(shown).length === 3 && Object.values(shown).every((r) => r.marked), added: said(shown["Ben Moss"], /Admitted/) && said(shown["Ola Finch"], /Admitted/), off: said(shown["Rob Tarn"], /Taken off/),
       dots: !!shown["Ola Finch"] && shown["Ola Finch"].off && !shown["Ben Moss"].off, unmarked: Object.keys(later).length === 3 && Object.values(later).every((r) => !r.marked),
-      back: said(later["Ben Moss"], /Signed in/) && !said(later["Ben Moss"], /Admitted/), stands: said(later["Ola Finch"], /Admitted/) && said(later["Rob Tarn"], /Taken off/), errors: errors.length === 0 };
+      back: !!later["Ben Moss"] && !said(later["Ben Moss"], /Admitted|Taken off|Signed in/), stands: said(later["Ola Finch"], /Admitted/) && said(later["Rob Tarn"], /Taken off/), errors: errors.length === 0 };
     check(Object.values(f).every(Boolean), "tp14 an administrator's changes: Show marks every changed row and says what was done, someone signed in among them, until the page is left; then someone signed in is back to their state, and someone added with no computer signed in or taken off is still said", { f, shown, later });
   },
   async tp15(browser) {
@@ -525,7 +549,7 @@ const LEGS = {
     const O = await import("../src/people-orders.mjs"), own = "0".repeat(31) + "5", WHO = { person: person("5"), name: "Piers Holt" };
     const book = O.noteAnswer(O.noteSent({}, [Object.assign({ order: own, kind: "off", team: T1, by: "", at, moved: true }, WHO)], 5), own, "done", at);
     const self = { due: O.dueOf(book), rows: O.rowsOf(book, T1, { [WHO.person]: { removed: at } }, at) };
-    const said = {};
+    const seenBy = {};
     for (const pl of [false, true]) {
       const row = (c, name, to, by) => ({ person: person(c), name, kind: "off", by, at, notice, open: true, invited: true, to });
       const { page, errors } = await boot(browser, { pl, elsewhere: true, orders: [row("7", "Ola Finch", "Quay desk", "Nia Urban"), row("8", "Rob Tarn", "", "Nia Urban"), row("9", "Uma Reed", "", ""), row("6", "Iva Moss", "Quay desk", "")].concat(self.rows),
@@ -539,16 +563,16 @@ const LEGS = {
       Object.assign(got, await page.evaluate(() => { const t = (e) => e.textContent.replace(/\u00a0/g, " ");
         return { rows: Array.from(document.querySelectorAll("#main [data-order] .po-state")).map(t), waits: Array.from(document.querySelectorAll('[data-person-invited="i1"] .t small')).map(t) }; }));
       await page.close();
-      said[pl ? "pl" : "en"] = Object.assign(got, { errors: errors.length });
+      seenBy[pl ? "pl" : "en"] = Object.assign(got, { errors: errors.length });
     }
-    const en = said.en, pl = said.pl, dE = (en.rows[0] || "").match(/^Moved (.+?) \u00b7/), dP = (pl.rows[0] || "").match(/^Przeniesiono (.+?) \u00b7/);
+    const en = seenBy.en, pl = seenBy.pl, dE = (en.rows[0] || "").match(/^Moved (.+?) \u00b7/), dP = (pl.rows[0] || "").match(/^Przeniesiono (.+?) \u00b7/);
     const f = { bubble: JSON.stringify(en.bubble) === JSON.stringify(["Ola Finch moved to Quay desk, invited by Nia Urban.", "Rob Tarn moved to Nia Urban's team by invitation.", "Uma Reed moved to another team by invitation.", "Iva Moss moved to Quay desk by invitation.", "Piers Holt moved to another team."]),
       bubblePl: JSON.stringify(pl.bubble) === JSON.stringify(["Ola Finch: przejście do zespołu Quay desk na zaproszenie (prowadzi: Nia Urban).", "Rob Tarn: przejście na zaproszenie do zespołu, który prowadzi Nia Urban.", "Uma Reed: przejście na zaproszenie do innego zespołu.", "Iva Moss: przejście na zaproszenie do zespołu Quay desk.", "Piers Holt: przejście do innego zespołu."]),
       own: self.due.length === 1 && self.due[0].id === notice && self.rows.length === 1 && Object.keys(self.due[0].moved[0]).sort().join() === "moved,name",
       rows: !!dE && JSON.stringify(en.rows) === JSON.stringify(["Moved " + dE[1] + " \u00b7 to Quay desk", "Moved " + dE[1] + " \u00b7 to Nia Urban's team", "Moved " + dE[1] + " \u00b7 to Quay desk", "Moved " + dE[1] + " \u00b7 to another team", "Moved " + dE[1]]),
       rowsPl: !!dP && JSON.stringify(pl.rows) === JSON.stringify(["Przeniesiono " + dP[1] + " \u00b7 do zespołu Quay desk", "Przeniesiono " + dP[1] + " \u00b7 do zespołu, który prowadzi Nia Urban", "Przeniesiono " + dP[1] + " \u00b7 do zespołu Quay desk", "Przeniesiono " + dP[1] + " \u00b7 do innego zespołu", "Przeniesiono " + dP[1]]),
-      waits: en.waits.length === 2 && en.waits[1] === "On another team until they join." && pl.waits[1] === "Do czasu dołączenia w innym zespole.", errors: en.errors + pl.errors === 0 };
-    check(Object.values(f).every(Boolean), "tp15 someone who joined another team on an invitation is said to the leader of the team left, in the bubble and on their row, with the new team, its leader, or neither; someone who moved with no invitation, only that they moved to another team; and an invitation to someone on another team says only that, on a line of its own", { f, said });
+      waits: en.waits.length === 1 && /· On another team until they join\.$/.test(en.waits[0]) && /· Do czasu dołączenia w innym zespole\.$/.test(pl.waits[0]), errors: en.errors + pl.errors === 0 };
+    check(Object.values(f).every(Boolean), "tp15 someone who joined another team on an invitation is said to the leader of the team left, in the bubble and on their row, with the new team, its leader, or neither; someone who moved with no invitation, only that they moved to another team; and an invitation to someone on another team says only that, after the day it was sent", { f, said });
   },
   async tp16(browser) {
     const { page, errors } = await boot(browser, { lapsed: true });
@@ -556,18 +580,18 @@ const LEGS = {
     await pressRow(page, "Kim Vale"); await W(450);
     const t = await partText(page);
     await page.close();
-    const f = { kim: /Signed in/.test(of("Kim Vale").text) && !/Not signed in/.test(of("Kim Vale").text), chip: !/\bold\b/.test(of("Kim Vale").chip), lou: /Not signed in/.test(of("Lou Penn").text),
-      counted: st.ok === 6 && st.nosign === 2 && st.older === 2, old: /1 Last seen [^·]* · Etiuda Desk 2\.0\.3 · Not signed in/.test(t), now: /2 Last seen [^·]* · Etiuda Desk 2\.1\.0(?! ·)/.test(t),
+    const f = { kim: !!of("Kim Vale").key && !of("Kim Vale").state, chip: !/\bold\b/.test(of("Kim Vale").chip), lou: /Not signed in/.test(of("Lou Penn").state),
+      counted: st.ok === 5 && st.nosign === 2 && st.older === 1, old: /1 Last seen [^·]* · Etiuda Desk 2\.0\.3 · Not signed in/.test(t), now: /2 Last seen [^·]* · Etiuda Desk 2\.1\.0(?! ·)/.test(t),
       held: /rev 14/.test(t) && !/rev 13/.test(t), errors: errors.length === 0 };
-    check(Object.values(f).every(Boolean), "tp16 a person signed in on any computer is signed in, in the row and in Team status; an old computer is marked on its own line, and its older revision is not theirs", { f, st, kim: of("Kim Vale"), t: t.slice(0, 500), errors });
+    check(Object.values(f).every(Boolean), "tp16 a person signed in on any computer is signed in, in the row and on the bar; an old computer is marked on its own line, and its older revision is not theirs", { f, st, kim: of("Kim Vale"), t: t.slice(0, 500), errors });
   },
   async tp17(browser) {
     const { page, errors } = await boot(browser, { bare: true, removal: true }), f = {}, seen = {}, K = (c) => "p:" + person(c), team = "t-00000000000000a1";
-    const ends = () => page.evaluate(() => !!document.querySelector('#main [data-act="team-end"]'));
+    const ends = () => page.evaluate(() => { const b = document.querySelector('#main [data-act="team-end"]'); return !!b && !b.disabled; });
     await page.evaluate(() => { window.__rm = []; window.STUDIO.memberRemove = async (...a) => { window.__rm.push(JSON.parse(JSON.stringify(a)));
       const s = JSON.parse(JSON.stringify(window.STUDIO_FACTS)), off = [].concat(a[2]); s.team.roster = s.team.roster.filter((r) => off.indexOf(r.id) < 0); window.STUDIO_FACTS.team.roster = s.team.roster; return Object.assign({ error: null, removed: a[2] }, s); }; });
-    await pressRow(page, "Ben Moss"); await W(450); seen.ben = await partText(page);
-    await page.evaluate(() => document.querySelector('#main .opart.shown [data-act="member-remove"]').click()); await W(200);
+    seen.ben = (await rows(page)).find((r) => /Ben Moss/.test(r.text)).text;
+    await pressRemove(page, "Ben Moss"); await W(200);
     await coverPress(page); await W(400);
     await tick(page, K("a")); await tick(page, K("d")); await barPress(page, "Remove from team"); await W(200); await coverPress(page); await W(400);
     seen.sent = await page.evaluate(() => window.__rm); seen.left = (await rows(page)).map((r) => r.key); seen.held = await ends();
@@ -580,7 +604,7 @@ const LEGS = {
     f.left = seen.left.length === 4 && [K("a"), K("b"), K("d")].every((k) => seen.left.indexOf(k) < 0);
     f.end = !seen.held && seen.end;
     f.errors = errors.length === 0;
-    check(Object.values(f).every(Boolean), "tp17 on a team with no catalog Remove is offered and sent as on any other, for one person and for several; End team stands only once nobody is left", { f, seen, errors });
+    check(Object.values(f).every(Boolean), "tp17 on a team with no catalog Remove is offered and sent as on any other, for one person and for several; End team can be pressed only once nobody is left", { f, seen, errors });
   },
   async tp18(browser) {
     const { page, errors } = await boot(browser, { away: true, removal: true }), f = {}, seen = {}, K = (c) => "p:" + person(c), N = person("5"), O = person("6");
@@ -592,27 +616,28 @@ const LEGS = {
         F.team.roster = F.team.roster.filter((r) => off.indexOf(r.id) < 0); return Object.assign({ error: null, removed: a[2] }, JSON.parse(JSON.stringify(F))); }; }, N);
     const row = async (n) => (await rows(page)).find((x) => x.text.indexOf(n) >= 0) || { text: "", key: "" };
     seen.omar = await row("Omar Vance");
-    f.named = seen.omar.key === K("6") && /Admitted, no computer yet/.test(seen.omar.text) && !(await row("Nela Baran")).key;
+    f.named = seen.omar.key === K("6") && /Admitted, no computer yet/.test(seen.omar.state) && !(await row("Nela Baran")).key;
     /* a read is on its way as she is admitted, and answers after the press with the list as it was */
-    await page.evaluate(() => { const s = document.querySelector('#main [data-act="tp-set"][data-v="people"]'); if (s && s.getAttribute("aria-expanded") !== "true") s.click(); }); await W(400);
     await page.evaluate(() => { window.__late = 600; document.querySelector('#main [data-act="person-invite-withdraw"]').click(); }); await W(150);
-    seen.pressed = await page.evaluate(() => { const b = document.querySelector('#main [data-act="person-admit"]'); if (b) b.click(); window.__late = 0; return !!b; }); await W(150);
+    await click(page, '#main [data-act="team-add"]'); await W(200);
+    await pick(page, N); await W(100);
+    seen.pressed = await click(page, '#dlg [data-act="tm-add-go"]'); await page.evaluate(() => { window.__late = 0; }); await W(150);
     seen.atOnce = await row("Nela Baran"); await W(900);
     seen.nela = await row("Nela Baran"); seen.st = await statusOf(page);
     f.atOnce = seen.pressed && /Admitted, no computer yet/.test(seen.atOnce.text) && /Admitted, no computer yet/.test(seen.nela.text) && seen.st.away === 2;
-    await pressRow(page, "Nela Baran"); await W(450); seen.part = await partText(page);
-    f.part = /nela@example\.test/.test(seen.part) && /Remove from team/.test(seen.part) && !/Computers with Desk|Last seen|Catalogs on/i.test(seen.part);
-    await page.evaluate(() => document.querySelector('#main .opart.shown [data-act="member-remove"]').click()); await W(200);
+    f.row = seen.nela.address === "nela@example.test" && /Remove from team/.test(seen.nela.text) && await pressRemove(page, "Nela Baran"); await W(200);
     seen.asked = await cover(page); await coverPress(page); await W(400);
     seen.one = await page.evaluate(() => window.__rm.slice()); seen.after = await row("Nela Baran");
-    seen.offered = await page.evaluate(() => Array.from(document.querySelectorAll('#main [data-person] [data-act="person-admit"]')).map((b) => b.getAttribute("data-v")));
+    await click(page, '#main [data-act="team-add"]'); await W(200);
+    seen.offered = await page.evaluate(() => Array.from(document.querySelectorAll("#dlg [data-tm-pick]")).map((b) => b.getAttribute("data-tm-pick")));
+    await click(page, '#dlg [data-act="cover-close"]'); await W(200);
     f.one = /Remove from the team: Nela Baran/.test(seen.asked.title) && /their place in their other team stays/.test(seen.asked.body) && seen.one.length === 1 && seen.one[0][2] === N && !seen.after.key && seen.offered.indexOf(N) >= 0;
     await tick(page, K("6")); await tick(page, K("b")); await barPress(page, "Remove from team"); await W(200); seen.several = await cover(page); await coverPress(page); await W(400);
     seen.two = await page.evaluate(() => window.__rm[1]);
     f.several = !/Computers leaving/.test(seen.several.body) && !!seen.two && seen.two[2].slice().sort().join() === [O, desk(2)].sort().join() && !(await row("Omar Vance")).key && !(await row("Ben Moss")).key;
     f.errors = errors.length === 0;
     await page.close();
-    check(Object.values(f).every(Boolean), "tp18 someone on the team with no computer on it is a member's row: at once on Admit, or as the service names them, counted, asked about and removed by their pseudonym alone or with others, and then offered again", { f, seen, errors });
+    check(Object.values(f).every(Boolean), "tp18 someone on the team with no computer on it is a member's row: at once on admitting, or as the service names them, counted, asked about and removed by their pseudonym alone or with others, and then offered again", { f, seen, errors });
   },
   async tp20(browser) {
     const { page, errors } = await boot(browser, { away: true, removal: true }), f = {}, seen = {}, D = desk(2);
@@ -623,8 +648,8 @@ const LEGS = {
     const again = () => page.evaluate(async () => { document.querySelector('#main [data-act="person-invite-withdraw"]').click(); }), row = async () => (await rows(page)).filter((x) => x.text.indexOf("Omar Vance") >= 0);
     await again(); await W(500);
     seen.row = await row(); seen.st = await statusOf(page);
-    f.row = seen.row.length === 1 && /Admitted, computer not known/.test(seen.row[0].text) && !/no computer yet/.test(seen.row[0].text) && seen.st.unsure === 1 && !seen.st.away;
-    const remove = async () => { await pressRow(page, "Omar Vance"); await W(450); await page.evaluate(() => document.querySelector('#main .opart.shown [data-act="member-remove"]').click()); await W(200); await coverPress(page); await W(500); return page.evaluate(() => document.querySelector("#main").innerText.replace(/\s+/g, " ")); };
+    f.row = seen.row.length === 1 && /Admitted, computer not known/.test(seen.row[0].state) && !/no computer yet/.test(seen.row[0].text) && seen.st.unsure === 1 && !seen.st.away;
+    const remove = async () => { await pressRemove(page, "Omar Vance"); await W(200); await coverPress(page); await W(500); return page.evaluate(() => document.querySelector("#main").innerText.replace(/\s+/g, " ")); };
     const kept = await page.evaluate(() => JSON.parse(JSON.stringify(window.STUDIO_PEOPLE.away)));
     seen.done = await remove(); seen.gone = await row();
     f.done = !seen.gone.length && /No longer admitted to the team: Omar Vance\. ?Studio does not know whose these computers are: Till computer/.test(seen.done) && !/is no longer on the team/.test(seen.done);
@@ -637,26 +662,154 @@ const LEGS = {
     check(Object.values(f).every(Boolean), "tp20 where a computer's person is not known, the row of someone with none says the computer is not known, and a removal of them names it; one that waits is one row, pending, and never said done", { f, seen, errors });
   },
   async tp19(browser) {
-    const { page, errors } = await boot(browser, {}), f = {}, seen = {};
-    await page.evaluate(() => { window.__inv = []; window.STUDIO.personInvite = async (d, a) => { window.__inv.push(a); return { error: null }; }; });
-    const read = () => page.evaluate(() => { const row = document.querySelector("#main [data-person-invite-row]"), b = row.querySelector('[data-act="person-invite"]'), l = document.querySelector('#main label[for="tpAddPeople"]'), i = row.querySelector("input"), r = row.getBoundingClientRect(), q = b.getBoundingClientRect();
-      return { label: l && l.textContent, button: b.textContent.trim(), glyph: row.querySelector("svg").outerHTML, search: (document.querySelector("#chrome svg") || {}).outerHTML, inside: q.right <= r.right + 0.5 && q.top >= r.top && q.bottom <= r.bottom && i.getBoundingClientRect().right <= q.left, tied: l && l.control === i, focus: document.activeElement === i }; });
-    const press = () => page.evaluate(() => document.querySelector('#main [data-person-invite-row] [data-act="person-invite"]').click());
-    for (const w of [1440, 900]) { await page.setViewport({ width: w, height: 800 }); await W(200); seen[w] = await read(); }
-    await press(); await W(150); seen.empty = await read();
-    await page.keyboard.type("kit@example.test"); await press(); await W(300); seen.sent = await page.evaluate(() => window.__inv.slice());
-    if (process.env.TP_SHOT) await page.screenshot({ path: process.env.TP_SHOT });
-    f.said = [seen[1440], seen[900]].every((x) => x.label === "Add people" && x.button === "Add" && x.tied && x.inside);
-    f.empty = seen.empty.focus; f.sent = seen.sent.join() === "kit@example.test"; f.errors = errors.length === 0;
+    const { page, errors } = await boot(browser, { away: true }), f = {}, seen = {}, N = person("5");
+    await page.evaluate((N) => { window.__inv = []; window.__adm = []; const P = window.STUDIO_PEOPLE;
+      window.STUDIO.personInvite = async (d, a) => { window.__inv.push(a); return /full/.test(a) ? { error: "x", said: { frame: "Not invited.", why: "seat-full" } } : { error: null }; };
+      window.STUDIO.personAdmit = async (d, k) => { window.__adm.push(k); P.people = P.people.filter((x) => x.person !== k); return { error: null, admitted: k }; }; }, N);
+    const open = async () => { await click(page, '#main [data-act="team-add"]'); await W(250); };
+    seen.buttons = await page.evaluate(() => Array.from(document.querySelectorAll("#main button")).filter((b) => /Add people|Invite|Admit/.test(b.textContent)).map((b) => b.getAttribute("data-act")));
+    await open(); seen.empty = await bubble(page);
+    f.one = seen.buttons.filter((a) => a === "team-add").length === 1 && /Add people to/.test(seen.empty) && !(await click(page, '#dlg [data-act="tm-add-go"]'));
+    await addType(page, "kit@example.test"); await click(page, '#dlg [data-act="tm-add-go"]'); await W(500);
+    seen.single = { sent: await page.evaluate(() => window.__inv.slice()), note: await note(page), left: await page.evaluate(() => !!document.querySelector("#main [data-invite-list]")) };
+    f.single = seen.single.sent.join() === "kit@example.test" && /Invited: 1\./.test(seen.single.note) && !seen.single.left;
+    await open(); await addType(page, "ann@example.test\nfull@example.test\nbo@example.test"); seen.count = await bubble(page);
+    await page.evaluate(() => { window.__inv = []; }); await click(page, '#dlg [data-act="tm-add-go"]'); await W(700);
+    seen.list = { sent: await page.evaluate(() => window.__inv.slice()), rows: await page.evaluate(() => Array.from(document.querySelectorAll("#main [data-invite-row] b")).map((x) => x.textContent)), note: await note(page) };
+    f.list = /To be added: 3/.test(seen.count) && seen.list.sent.length === 3 && seen.list.rows.join() === "full@example.test" && /Invited: 2\./.test(seen.list.note);
+    await open(); await addType(page, "nel"); await W(100); await pick(page, N); await W(100);
+    await click(page, '#dlg [data-act="tm-add-go"]'); await W(600);
+    seen.named = { admitted: await page.evaluate(() => window.__adm.slice()), note: await note(page) };
+    f.named = seen.named.admitted.join() === N && /Admitted: 1\./.test(seen.named.note);
+    /* the seats taken since the page was read: the bubble reads them as it opens */
+    await page.evaluate(() => { window.STUDIO.licenceSeats = async () => ({ error: null, counts: { held: 5, of: 5 } }); });
+    await open(); await addType(page, "new@example.test"); seen.none = await bubble(page);
+    f.none = /No seat is free, so anyone added now who has no seat joins once one is\./.test(seen.none);
+    f.errors = errors.length === 0;
     await page.close();
-    check(Object.values(f).every(Boolean), "tp19 the field that adds a person is labelled Add people and has an Add button inside it, which invites the address typed and with nothing typed takes the caret to the field", { f, seen });
+    check(Object.values(f).every(Boolean), "tp19 Add people is one button: one address is invited, a pasted list leaves only those not invited, a colleague's name is picked and admitted, and no free seat is said before confirming", { f, seen, errors });
+  },
+  async tp21(browser) {
+    const { page, errors } = await boot(browser, { waiting: true }), f = {}, seen = {};
+    seen.before = await said(page);
+    await page.close();
+    const after = await boot(browser, { waiting: true, quiet: true });
+    seen.after = await said(after.page);
+    await after.page.close();
+    const b = seen.before, a = seen.after;
+    f.people = /of 7 people/.test(b.people || "") && b.people === a.people;
+    f.confirms = /^5 people have accepted/.test(b.confirms || "") && !("confirms" in a);
+    f.invites = /^1 invitation has not been accepted/.test(b.invites || "") && !("invites" in a);
+    f.catalogs = /^The team receives Harbour replies/.test(a.catalogs || "");
+    f.seats = !("seats" in b) && !("seats" in a) && !("leader" in b);
+    f.errors = errors.length === 0 && after.errors.length === 0;
+    check(Object.values(f).every(Boolean), "tp21 the sentences say who is signed in and up to date, who waits, who has not accepted and what the team receives, each only while it is true", { f, seen });
+  },
+  async tp22(browser) {
+    const { page, errors } = await boot(browser, { account: "Iga Maj" }), f = {}, seen = {};
+    await page.evaluate(() => { window.__made = 0; window.STUDIO.teamNew = async () => { window.__made++; return { error: null }; }; });
+    await click(page, '#main .tp-head [data-act="team-new"]'); await W(300);
+    seen.asked = await page.evaluate(() => ({ value: (document.querySelector("#dlg [data-team-name]") || {}).value || "", made: window.__made }));
+    f.asked = /Iga Maj/.test(seen.asked.value) && seen.asked.made === 0;
+    await click(page, '#dlg [data-act="do-team-new"]'); await W(400);
+    f.made = await page.evaluate(() => window.__made) === 1;
+    f.errors = errors.length === 0;
+    await page.close();
+    check(Object.values(f).every(Boolean), "tp22 New team asks for the name first with the usual one written, and makes nothing before Confirm", { f, seen });
+  },
+  async tp23(browser) {
+    const { page, errors } = await boot(browser, { cannot: true }), f = {};
+    const r = await rows(page), at = (n) => r.findIndex((x) => x.text.indexOf(n) >= 0);
+    f.order = at("Hal Dorn") === 0 && at("Ivy Lund") === 1 && at("Jo Kerr") === 2 && at("Fay Hart") === 3 && at("Cleo Ng") === 4 && at("Ada Lark") === 5 && at("Ben Moss") === 6;
+    f.quiet = r.slice(5).every((x) => !x.state && !/Signed in|Up to date/.test(x.text));
+    f.errors = errors.length === 0;
+    await page.close();
+    check(Object.values(f).every(Boolean), "tp23 whoever needs a look comes first, and nothing is written beside a person in order", { f, r: r.map((x) => x.text.slice(0, 40)) });
+  },
+  async tp24(browser) {
+    const { page, errors } = await boot(browser, { removal: true }), f = {}, seen = {}, K = (c) => "p:" + person(c);
+    /* the question and the button that opened it, side by side: the question starts within 40 px of the button */
+    const near = (sel) => page.evaluate((sel) => { const b = document.querySelector(sel).getBoundingClientRect(), d = document.querySelector("#dlg").getBoundingClientRect();
+      const dy = d.top >= b.bottom ? d.top - b.bottom : b.top - d.bottom, over = Math.min(b.right, d.right) - Math.max(b.left, d.left);
+      return { dy: Math.round(dy), over: Math.round(over), b: [Math.round(b.left), Math.round(b.top)], d: [Math.round(d.left), Math.round(d.top)] }; }, sel);
+    const mine = '#main .tm-members [data-act="member-remove"][data-name="Ben Moss"]';
+    await pressRemove(page, "Ben Moss"); await W(400); seen.one = await near(mine);
+    await click(page, '#dlg [data-act="cover-close"]'); await W(300);
+    await tick(page, K("a")); await tick(page, K("b")); await barPress(page, "Remove from team"); await W(400); seen.two = await near('#bulk [data-act="sel-act"]');
+    f.one = seen.one.dy >= 0 && seen.one.dy < 40 && seen.one.over > 0;
+    f.several = seen.two.dy >= 0 && seen.two.dy < 40 && seen.two.over > 0;
+    f.errors = errors.length === 0;
+    await page.close();
+    check(Object.values(f).every(Boolean), "tp24 Remove from team asks at the button pressed, for one and for several", { f, seen });
+  },
+  async tp25(browser) {
+    const { page, errors } = await boot(browser, {}), f = {};
+    const sets = await page.evaluate(() => Array.from(document.querySelectorAll("#main [data-tp-settings] .tm-set")).map((x) => ({ name: x.querySelector("b").textContent,
+      controls: Array.from(x.querySelectorAll(".c button, .c [role=radio]")).filter((b) => b.getClientRects().length).length, fold: !!x.closest("[aria-expanded=false]") })));
+    f.all = sets.length >= 4 && sets.every((x) => x.controls > 0 && !x.fold);
+    f.errors = errors.length === 0;
+    await page.close();
+    check(Object.values(f).every(Boolean), "tp25 every setting of the team stands open with its control in sight", { f, sets });
+  },
+  async tp26(browser) {
+    const { page, errors } = await boot(browser, { many: 10, gap: true }), f = {}, seen = {};
+    seen.first = await page.evaluate(() => (document.querySelector("#main .tm-state [data-tm]") || {}).getAttribute("data-tm"));
+    f.first = seen.first === "leader";
+    await click(page, '#main [data-act="tp-team-menu"]'); await W(200);
+    const items = () => page.evaluate(() => Array.from(document.querySelectorAll('#main [data-tp-menu] [data-act="team-tab"]')).filter((b) => b.getClientRects().length).map((b) => b.innerText.replace(/\s+/g, " ")));
+    seen.all = await items();
+    seen.search = await page.evaluate(() => { const q = document.querySelector("#tmFind"); if (!q) return false; q.value = "desk 7"; q.dispatchEvent(new Event("input", { bubbles: true })); return true; }); await W(100);
+    seen.found = await items();
+    f.needs = seen.all.length === 9 && /no team leader/.test(seen.all[0]);
+    f.search = seen.search && seen.found.length === 1 && /Desk 7/.test(seen.found[0]);
+    await click(page, '#main [data-act="tp-team-menu"]'); await W(100);
+    f.leads = await click(page, '#main [data-act="tm-leader"]'); await W(400);
+    seen.on = await page.evaluate(() => !!document.querySelector('#main [data-act="tm-leader"]'));
+    f.leads = f.leads && !seen.on;
+    f.errors = errors.length === 0;
+    await page.close();
+    check(Object.values(f).every(Boolean), "tp26 the list of teams says which one needs something and is searched above eight, and a team with no leader says so first and leads an administrator to the choice", { f, seen, errors });
+  },
+  async tp27(browser) {
+    const { page, errors } = await boot(browser, { shut: true }), f = {}, seen = {};
+    const shut = () => page.evaluate(() => Array.from(document.querySelectorAll("#main .opart.shown [data-tp-shut]")).map((x) => ({ id: x.getAttribute("data-tp-shut"),
+      pc: (x.querySelector(".pcn") || {}).textContent || "", text: x.textContent.replace(/\u00a0/g, " ") })));
+    await pressRow(page, "Ada Lark"); await W(300); seen.ada = await shut();
+    await pressRow(page, "Ben Moss"); await W(300); seen.ben = await shut();
+    await pressRow(page, "Eve Pike"); await W(300); seen.eve = await shut();
+    f.came = seen.ada.length === 1 && seen.ada[0].id === desk(1) && seen.ada[0].pc === "2" && /Stopped at line 7\./.test(seen.ada[0].text);
+    f.file = seen.ben.length === 1 && seen.ben[0].id === desk(2) && seen.ben[0].pc === "" && seen.ben[0].text.length > 20;
+    f.other = seen.eve.length === 0;
+    f.errors = errors.length === 0;
+    await page.close();
+    check(Object.values(f).every(Boolean), "tp27 a computer whose catalog Studio could not open says so on that person's row, with its number where there are several and what stopped it", { f, seen, errors });
+  },
+  async tp28(browser) {
+    const seen = {}, key = (page) => page.evaluate(() => ((document.querySelector('#main .tm-key [data-v="ok"]') || {}).textContent || "").replace(/\d+$/, "").trim());
+    for (const heard of [false, true]) {
+      const { page } = await boot(browser, { silent: true, heard });
+      seen[heard ? "heard" : "silent"] = { say: (await said(page)).people || "", key: await key(page) };
+      await page.close();
+    }
+    const f = { silent: seen.silent.say === "3 of 3 people are signed in." || seen.silent.say === "All 3 people are signed in.", word: seen.silent.key === "Signed in",
+      heard: seen.heard.say === "2 of 3 people are signed in and up to date.", heardWord: seen.heard.key === "Up to date" };
+    check(Object.values(f).every(Boolean), "tp28 someone whose computer has reported nothing is not called up to date, in the sentence or on the bar; CONTROL: once it reports the newest revision, both say up to date", { f, seen });
+  },
+  async tp29(browser) {
+    const { page, errors } = await boot(browser, { waiting: true, full: true });
+    const seats = (await said(page)).seats || "";
+    const pressed = await click(page, '#main [data-act="person-confirm"]'); await W(300);
+    const asked = await page.evaluate(() => window.__asked.filter((k) => /confirm|admit/i.test(k)));
+    await page.close();
+    const f = { full: /^No seat is free: all 5 on the licence are taken\. Only people who already have a seat can join until one is free or added\./.test(seats), pressed, asked: asked.length === 1, errors: errors.length === 0 };
+    check(Object.values(f).every(Boolean), "tp29 with no seat free Admit can still be pressed: someone with a seat needs no other", { f, seats, asked });
   },
 };
 /* ---- the selection, as a person makes and reads it ---- */
 const rowQ = (key, list) => '#main [data-list="' + (list || "members") + '"][data-id="' + key + '"]';
 async function tick(page, key, list) { const b = await page.$(rowQ(key, list) + " .cbx"); if (!b) throw new Error("no box on " + key); await b.click(); await W(80); }
 async function pressKey(page, key, mod, list) {
-  const at = await page.evaluate((v) => { const r = Array.from(document.querySelectorAll("#main .prow, #main .wrow")).find((x) => (x.getAttribute("data-id") || x.getAttribute("data-v")) === v); r.scrollIntoView({ block: "center" });
+  const at = await page.evaluate((v) => { const r = Array.from(document.querySelectorAll("#main .prow, #main .tm-w")).find((x) => (x.getAttribute("data-id") || x.getAttribute("data-v")) === v); r.scrollIntoView({ block: "center" });
     const n = (r.querySelector(".pn") || r.querySelector(".t small:last-of-type") || r).getBoundingClientRect(); return { x: n.left + 6, y: n.top + n.height / 2 }; }, key);
   if (mod) await page.keyboard.down(mod);
   await page.mouse.click(at.x, at.y);
@@ -691,12 +844,14 @@ const PLANTS = [
   { mark: "tp-escape", leg: "tp4", rel: "ui/app.js", line: "    if (false) { e.preventDefault(); tpToggle(key, true); }" },
   { mark: "tp-imp-not", leg: "tp5", rel: "ui/app.js", line: "      const st = u.waiting ? \"wait\" : u.landed ? \"in\" : \"\";" },
   { mark: "tp-tiers", leg: "tp6", rel: "ui/index.html", line: ".opart{display:grid;grid-template-rows:0fr;transition:grid-template-rows 180ms var(--m-ease)} /* the tier written out */" },
-  { mark: "tp-stack", leg: "tp7", rel: "ui/index.html", line: "@media not all and (min-width:1px){" },
   { mark: "tp-one-cannot", leg: "tp8", rel: "ui/app.js", line: "  const TP_CANNOT = {};" },
+  { mark: "tp-shut", leg: "tp27", rel: "ui/team-page.js", line: "    const shut = [];" },
+  { mark: "tm-newest", leg: "tp28", rel: "ui/team-page.js", line: "      p.current = true;" },
+  { mark: "tm-order", leg: "tp23", rel: "ui/team-page.js", line: "    const rank = (p) => TM_ORDER[p.state];" },
 ];
 
 async function main() {
-  const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, args: ["--hide-scrollbars", "--no-sandbox"] });
+  const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, args: ["--hide-scrollbars", "--no-sandbox", "--allow-file-access-from-files"] });
   try {
     for (const id of Object.keys(LEGS)) {
       if (ONLY && ONLY !== id) continue;

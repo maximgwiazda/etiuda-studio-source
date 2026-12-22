@@ -505,7 +505,7 @@ async function main() {
   /* MOVED 2026-12-02 (the Team page redrawn, one state word a member; a desk's Free seat removed, the owner's ruling): was
      "ds8 the Desks screen says each member's seat to a signed-in lead, in both languages, and Free seat frees by the shell's channel; a lead not
      signed in sees neither" (the words "has a seat", "the person's fourth desk, so no seat" and a Free seat on A's row). */
-  await leg("ds8 the Team page says each member's seat state to a signed-in lead as its one state word, in both languages, with no Free seat; a lead not signed in sees no seat state", async () => {
+  await leg("ds8 the Team page says beside a member why they cannot sign in, to a signed-in lead, in both languages, and nothing beside one in order, with no Free seat; a lead not signed in sees no seat state", async () => {
     const { loadPage } = await import("./page-stand-in.mjs");
     const A = "k-a11ce0a11ce0a111", B = "k-b22df0b22df0b222", C = "k-c33ef0c33ef0c333";
     const member = (id, name) => ({ id, name, own: "", rosterName: null, said: name, invite: "", key: id.slice(2), admitted: true, kind: "desk", door: "auto", version: "", below: false });
@@ -528,17 +528,18 @@ async function main() {
       signedIn = true;
       await P.desksLoad();
       const h = home.node("#main").innerHTML;
-      const rowText = (h, name) => { const i = h.indexOf(">" + name + "<"); return i < 0 ? "" : h.slice(i, h.indexOf('data-act="tp-row"', i) > 0 ? h.indexOf('data-act="tp-row"', i) : h.length).replace(/<[^>]*>/g, " ").replace(/\s+/g, " "); };
+      const rowText = (h, name) => { const i = h.indexOf(">" + name + "<"), j = h.indexOf('class="tm-go"', i); return i < 0 || j < 0 ? "?" : h.slice(i, j).replace(/<[^>]*>/g, " ").replace(/\s+/g, " "); };
+      const inOrder = (h, name) => { const s = rowText(h, name); return s !== "?" && !s.includes(T("Signed in")) && !s.includes(T("Cannot sign in")); };
       /* MOVED (the copywriter's one state): a desk with no seat free reads "Cannot sign in"; was "Desk limit reached". */
-      seen[lang] = rowText(h, "Harbour one").includes(T("Signed in")) && rowText(h, "Harbour two").includes(T("Cannot sign in"))
-        && rowText(h, "Harbour three").includes(T("Signed in")) && !/data-act="seat-free"|Release seat|Zwolnij miejsce/.test(h)
+      seen[lang] = inOrder(h, "Harbour one") && rowText(h, "Harbour two").includes(T("Cannot sign in"))
+        && inOrder(h, "Harbour three") && !/data-act="seat-free"|Release seat|Zwolnij miejsce/.test(h)
         && (lang === "en" || T("Cannot sign in") !== "Cannot sign in");
       if (lang === "en") {
         signedIn = false;
         await P.desksLoad();
         const off = home.node("#main").innerHTML;
         seen.press = freed.length === 0 && typeof P.__get("ACTS")["seat-free"] === "undefined";
-        seen.off = !/data-act="seat-free"/.test(off) && !off.includes("Cannot sign in") && rowText(off, "Harbour two").includes("Signed in") && !off.includes("data-seat=");
+        seen.off = !/data-act="seat-free"/.test(off) && !off.includes("Cannot sign in") && inOrder(off, "Harbour two") && !off.includes("data-seat=");
       }
     }
     return Object.values(seen).every((v) => v === true) || (console.error("ds8 " + JSON.stringify(seen)), false);
@@ -1696,8 +1697,8 @@ async function main() {
     const parts = {
       back: n(seen.enback, W) === 1 && n(seen.enback, "Ada Lead stays team leader.") === 1 && seen.enback.indexOf(W) < seen.enback.indexOf("Ada Lead stays team leader.") && n(seen.enback, L) === 0,
       lapse: n(seen.enlapse, L) === 1 && n(seen.enlapse, "Ada Lead stays team leader.") === 1 && n(seen.enlapse, W) === 0,
-      none: n(seen.ennone, L) === 1 && n(seen.ennone, "The team still has no team leader.") === 1 && n(seen.ennone, "stays team leader") === 0,
-      polish: n(seen.plback, WP) === 1 && n(seen.plback, "Lider zespołu bez zmian: Ada Lead.") === 1 && n(seen.pllapse, LP) === 1 && n(seen.plnone, "Zespół nadal nie ma lidera.") === 1,
+      none: n(seen.ennone, L) === 1 && n(seen.ennone, "This team has no team leader.") === 1 && n(seen.ennone, "stays team leader") === 0,
+      polish: n(seen.plback, WP) === 1 && n(seen.plback, "Lider zespołu bez zmian: Ada Lead.") === 1 && n(seen.pllapse, LP) === 1 && n(seen.plnone, "Ten zespół nie ma lidera.") === 1,
       newLeader: !/has a new team leader|has led Quay team|ma nowego lidera/.test(Object.values(seen).join("\n")),
       noCount: !/\d+ days|\d+ dni/.test(Object.values(seen).join("\n")),
     };

@@ -21,14 +21,14 @@
  * ton16 past three, a fourth and a fifth press make a fourth and a fifth team: no count of teams refuses (the owner's ruling:
  *       "three teams per Studio go"). MOVED from ton3, whose last clause was "past three the limit's sentence refuses".
  * ton4  through the shell: a Studio with no signing key refuses in the key's sentence and writes nothing
- * ton5  Team with no team and no catalog in the Library offers Make a team (team-new), and says nothing of a catalog
+ * ton5  Team with no team and no catalog in the Library offers New team (team-new), and nothing else to press
  * ton6  Team with no team and one catalog offers the same press, and not that catalog's own page (no Publishing row, no folder)
  * ton7  Team with no team and two catalogs asks no question about a catalog: no list of catalogs, no team-start-at
  * ton8  Team with a team offers Make another team with no catalog in the Library, and with every catalog on a team
  * ton9  Make a team asks for the name in its bubble; with no catalog open its Confirm makes the team through teamNew, no name sent for the default, and lands on that
  *       team; a refusal opens the team bubble saying it, with Close and no field
  * ton10 the Overview with no catalog says no catalog comes first, and offers Make a team
- * ton11 Polish: the same screens say Utwórz zespół and carry no English
+ * ton11 Polish: the same screens say Nowy zespół and carry no English
  *
  * Publishing in the clear to a plain folder is retired (findings 26, 28 and 32):
  * ton14 a catalog's own page with no team: Make a team makes one and the page stays the catalog's, listing the new team with a press to put it on
@@ -263,7 +263,7 @@ await leg("ton13", async () => {
     "The edition is in the team's folder.", "This catalog has a team already, so no other was started."];
   const standing = RETIRED.filter((s) => text.indexOf(s) >= 0);
   /* The control: a sentence that stands is found by the same search. */
-  const control = text.indexOf("This studio leads no team yet.".replace("studio", "Studio")) >= 0 && text.indexOf("Make a team") >= 0;
+  const control = text.indexOf("This studio leads no team yet.".replace("studio", "Studio")) >= 0 && text.indexOf("New team…") >= 0;
   const { loadPage } = await import("./page-stand-in.mjs");
   const facts = { error: null, folder: "C:/ud/relay/" + "a".repeat(32), file: "ours", signing: "studio-aaaa111122223333", inside: false, keyHeld: true, canKeep: true,
     team: { id: "t-0123456789abcdef", epoch: 1, sealed: true, exportsSealed: true, relay: true, leadPrint: "aaaa111122223333", roster: [] }, requests: [], invites: [] };
@@ -314,9 +314,9 @@ async function homeTeam(projects, teams, more) {
 await leg("ton5", async () => {
   const h = await homeTeam([], []);
   const html = h.main(), acts = actsIn(html), text = textOf(html);
-  const ok = acts.indexOf("team-new") >= 0 && /Make a team/.test(text) && !/catalog/i.test(text.replace(/Library/g, ""));
+  const ok = acts.join() === "team-new" && /New team/.test(text);
   if (!ok) process.stderr.write("ton5 " + said({ acts, text: text.replace(/\s+/g, " ").slice(0, 300) }) + NL);
-  check(ok, "ton5 Team with no team and no catalog offers Make a team, and says nothing of a catalog");
+  check(ok, "ton5 Team with no team and no catalog offers New team, and nothing else to press");
 });
 
 await leg("ton6", async () => {
@@ -325,7 +325,7 @@ await leg("ton6", async () => {
   const ok = acts.indexOf("team-new") >= 0 && acts.indexOf("team-make") < 0 && acts.indexOf("team-seal") < 0 && acts.indexOf("settings-folder") < 0
     && !/Publishing|plain folder|folder/i.test(text) && h.P.S.teamPickDir === "";
   if (!ok) process.stderr.write("ton6 " + said({ acts, text: text.replace(/\s+/g, " ").slice(0, 300) }) + NL);
-  check(ok, "ton6 Team with no team and one catalog offers Make a team on its own, not that catalog's page with a Publishing row and a folder");
+  check(ok, "ton6 Team with no team and one catalog offers New team on its own, not that catalog's page with a Publishing row and a folder");
 });
 
 await leg("ton7", async () => {
@@ -380,16 +380,16 @@ await leg("ton9", async () => {
     && /data-team-page/.test(h.main()) && (h.P.S.desks && h.P.S.desks.team ? h.P.S.desks.team.id : "t-0123456789abcdef") === "t-0123456789abcdef"
     && /data-act="tp-lib" data-dir=""/.test(h.main()) && actsIn(h.main()).indexOf("team-add-catalog") < 0;
   if (!(shown && landed && once && signs)) process.stderr.write("ton9 " + said({ shown, landed, boxes, offered, asked, refused: text.replace(/\s+/g, " ").slice(0, 200), acts, cover: h.P.S.cover, calls: h.calls, args: h.args, main: actsIn(h.main()) }) + NL);
-  check(shown && landed && once && signs, "ton9 Make a team asks in its bubble, and its Confirm makes the team through teamNew, sending no name where the default stands, and lands on that team, which offers Assign a catalog in the Library; a refusal is said in the bubble, which stays, and the page behind does not say it again; one that a sign-in mends offers it");
+  check(shown && landed && once && signs, "ton9 New team asks in its bubble, and its Confirm makes the team through teamNew, sending no name where the default stands, and lands on that team, which offers Assign a catalog in the Library; a refusal is said in the bubble, which stays, and the page behind does not say it again; one that a sign-in mends offers it");
 });
 
 await leg("ton10", async () => {
   const h = await homeTeam([], []);
   h.P.S.home = "overview"; h.P.paintProjects();
   const text = textOf(h.main()), acts = actsIn(h.main());
-  const ok = !/a catalog comes first/i.test(text) && (acts.indexOf("to-teams") >= 0 || acts.indexOf("team-new") >= 0) && /Make a team/.test(text);
+  const ok = !/a catalog comes first/i.test(text) && (acts.indexOf("to-teams") >= 0 || acts.indexOf("team-new") >= 0) && /New team…/.test(text);
   if (!ok) process.stderr.write("ton10 " + said({ acts, text: text.replace(/\s+/g, " ").slice(0, 400) }) + NL);
-  check(ok, "ton10 the Overview with no catalog does not say a catalog comes first and offers Make a team");
+  check(ok, "ton10 the Overview with no catalog does not say a catalog comes first and offers New team");
 });
 
 await leg("ton11", async () => {
@@ -397,9 +397,9 @@ await leg("ton11", async () => {
   const text = textOf(h.main()), acts = actsIn(h.main());
   await h.P.ACTS["team-new"](); await wait();
   const cover = textOf(h.P.teamCoverHtml());
-  const ok = acts.indexOf("team-new") >= 0 && /Utwórz zespół/.test(text) && !/Make a team/.test(text) && h.calls.length === 0 && /Utwórz zespół/.test(cover) && /Nazwa zespołu/.test(cover) && /Potwierdź/.test(cover) && !/Make a team|Team name|Confirm/.test(cover);
+  const ok = acts.indexOf("team-new") >= 0 && /Nowy zespół/.test(text) && !/New team/.test(text) && h.calls.length === 0 && /Nowy zespół/.test(cover) && /Nazwa zespołu/.test(cover) && /Potwierdź/.test(cover) && !/New team|Team name|Confirm/.test(cover);
   if (!ok) process.stderr.write("ton11 " + said({ acts, text: text.replace(/\s+/g, " ").slice(0, 300), cover: cover.replace(/\s+/g, " ").slice(0, 300) }) + NL);
-  check(ok, "ton11 Polish: Team says Utwórz zespół and carries no English, and its press asks for the team's name in Polish");
+  check(ok, "ton11 Polish: Team says Nowy zespół and carries no English, and its press asks for the team's name in Polish");
 });
 
 await leg("ton14", async () => {
@@ -413,7 +413,7 @@ await leg("ton14", async () => {
   const ok = /data-no-team/.test(before) && !/team-add-pick/.test(before) && /data-no-team/.test(after) && /data-act="team-add-pick"[^>]*data-team="t-0123456789abcdef"/.test(after)
     && h.P.S.cover === null && h.calls.length === 1;
   if (!ok) process.stderr.write("ton14 " + said({ before: textOf(before).slice(0, 200), after: textOf(after).slice(0, 300), cover: h.P.S.cover, calls: h.calls }) + NL);
-  check(ok, "ton14 a catalog's own page with no team: Make a team makes one, and the page stays the catalog's, listing the new team with a press to put it on");
+  check(ok, "ton14 a catalog's own page with no team: New team makes one, and the page stays the catalog's, listing the new team with a press to put it on");
 });
 
 await leg("ton15", async () => {
@@ -501,6 +501,8 @@ async function bareHome(more, lang) {
   const h = await homeTeam([], [teamNamed(TIB_TEAM)], { api, uiLang: lang || "en" });
   return Object.assign(h, { facts, callsIn: calls });
 }
+/* Add people: the bubble opened, the text typed or pasted into it, Confirm pressed. */
+const addPeople = async (h, text) => { h.P.ACTS["team-add"]({ getAttribute: () => null }); h.P.S.tmAdd.text = text; return h.P.ACTS["tm-add-go"](); };
 await leg("tib3", async () => {
   const h = await bareHome();
   const html = h.main(), acts = actsIn(html), text = textOf(html);
@@ -509,18 +511,18 @@ await leg("tib3", async () => {
   /* Old sentence beside new: the empty team said "Invite a teammate is offered here once the team holds a catalog, so an empty team starts with
      Add a catalog to this team."; it now offers the invitation by address itself, with no catalog and no sentence of one first.
      MOVED (the hand-carried link removed): was the press Invite a team member, which made a link; the field is the invitation now. */
-  out.offered = /data-person-invite/.test(html) && acts.indexOf("invite-new") < 0 && !/offered here once the team holds a catalog/.test(text);
+  out.offered = /data-act="team-add"/.test(html) && acts.indexOf("invite-new") < 0 && !/offered here once the team holds a catalog/.test(text);
   /* MOVED 2026-12-02 (21:10): was "out.catalogStillOffered", Add a catalog on the page; the page offers Assign a catalog in the Library. */
   out.catalogStillOffered = acts.indexOf("team-add-catalog") < 0 && /data-act="tp-lib" data-dir=""/.test(html);
   out.noCatalogBound = acts.indexOf("publish") < 0 && acts.indexOf("arch-export") < 0 && acts.indexOf("policy-save") < 0 && acts.indexOf("team-sharing") < 0;
   /* MOVED 2026-12-01 (one page shape): was "Invite a teammate before Add a catalog" (out.firstAsked, the invitation's press drawn first). The
      team's page now has the established order, What the team receives above the roster, so both are offered and the order is the page's. */
-  const first = html.indexOf("data-person-invite"), second = html.indexOf('data-act="tp-lib"');
+  const first = html.indexOf('data-act="team-add"'), second = html.indexOf('data-act="tp-lib"');
   out.bothAsked = first >= 0 && second >= 0;
   out.noLink = typeof h.P.ACTS["invite-new"] !== "function" && typeof h.P.ACTS["do-invite"] !== "function";
   const ok = Object.values(out).every((v) => v === true);
   if (!ok) process.stderr.write("tib3 " + said(out) + " acts=" + said(acts) + " text=" + text.replace(/\s+/g, " ").slice(0, 300) + NL);
-  check(ok, "tib3 a team with no catalog offers the invitation by address itself, beside Assign a catalog in the Library and with no sentence of a catalog"
+  check(ok, "tib3 a team with no catalog offers Add people itself, beside Assign a catalog in the Library and with no sentence of a catalog"
     + " first; no press makes an invitation link and no act is left to make one");
 });
 
@@ -530,23 +532,24 @@ await leg("tib4", async () => {
   h.P.S.desks = null; h.P.S.desksLoadedFor = ""; h.P.S.people = null;
   await h.P.desksLoad(); await wait(); await wait();
   const html = h.main(), out = {};
-  out.row = /data-person-invite-row/.test(html) && /data-person-invited="b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2"/.test(html);
+  out.row = /data-act="team-add"/.test(html) && /data-person-invited="b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2"/.test(html);
   out.listed = h.callsIn.some((c) => c[0] === "peopleList" && c[1] === TIB_TEAM);
-  h.home.node("#main input[data-person-invite]").value = "ada@example.com";
-  await h.P.ACTS["person-invite"](); await wait(); await wait();
+  await addPeople(h, "ada@example.com"); await wait(); await wait();
   const sent = h.callsIn.find((c) => c[0] === "personInvite");
   out.sent = !!sent && sent[1] === TIB_TEAM && sent[2] === "ada@example.com";
   const ok = Object.values(out).every((v) => v === true);
   if (!ok) process.stderr.write("tib4 " + said(out) + NL);
-  check(ok, "tib4 signed in, a team with no catalog invites by email address: the field is drawn, the list is read for the team's id and the press sends the address for it");
+  check(ok, "tib4 signed in, a team with no catalog invites by email address: Add people is offered, the list is read for the team's id and Confirm sends the address for it");
 });
 
 await leg("tib5", async () => {
   const h = await bareHome({}, "pl");
   const html = h.main(), text = textOf(html), acts = actsIn(html);
-  const ok = acts.indexOf("invite-new") < 0 && /data-person-invite [^>]*placeholder="Imię i nazwisko lub adres e-mail"/.test(html) && !/Invite a teammate|Invitations|Each invitation/.test(text);
+  h.P.ACTS["team-add"]({ getAttribute: () => null });
+  const bub = textOf(h.home.node("#dlg").innerHTML);
+  const ok = acts.indexOf("invite-new") < 0 && /Dodaj osoby do zespołu/.test(bub) && /Adresy e-mail, jeden lub cała lista/.test(bub) && !/Add people|Email address|Invite a teammate|Invitations|Each invitation/.test(text + bub);
   if (!ok) process.stderr.write("tib5 " + said({ acts, text: text.replace(/\s+/g, " ").slice(0, 400) }) + NL);
-  check(ok, "tib5 Polish: a team with no catalog draws the invitation field with its Polish placeholder and carries none of the English");
+  check(ok, "tib5 Polish: a team with no catalog offers Add people with its bubble in Polish and carries none of the English");
 });
 
 /* A team with no catalog moves to a new key by its id, as a used invitation's cancel does (the thread's moveEpoch, which reads its team at the mirror). */
@@ -596,16 +599,16 @@ await leg("tib8", async () => {
   const html = h.main(), text = textOf(html), out = {};
   /* MOVED 2026-12-02 (the redrawn page, rows that open): was the Roster pane with Asking to join, "No teammate is on the roster yet." and Who
      can read what you publish; the page's groups are Team members with the invitation field, and Team settings, and the team's name heads it. */
-  out.roster = /data-tp-members/.test(html) && /Team members/.test(text) && /data-person-invite/.test(html) && !/No teammate is on the roster yet/.test(text);
+  out.roster = /Nobody is on this team yet\./.test(text) && /data-act="team-add"/.test(html) && !/No teammate is on the roster yet/.test(text);
   out.invite = actsIn(html).indexOf("invite-new") < 0;
   /* Team settings' rows each name a catalog's folder in the shell, so a team with none draws no settings (never a dead control). */
-  out.who = !/data-tp-settings/.test(html) && /<h1>[^<]+<\/h1>/.test(html) && !/<h1>t-0123456789abcdef<\/h1>/.test(html);
+  out.who = !/data-act="(team-exports|team-sharing|arch-export|policy-save)"/.test(html) && /<h1>[^<]+<\/h1>/.test(html) && !/<h1>t-0123456789abcdef<\/h1>/.test(html);
   out.noSummary = !/sec-box/.test(html) && !/teams-screen/.test(html) && !/\/ 30\)/.test(text) && !/No teammates connected yet/.test(text);
   out.noInternals = text.indexOf("0123456789abcdef0123456789abcdef") < 0 && !/Relay: /.test(text) && !/print/i.test(text)
     && text.indexOf("aaaa111122223333") < 0 && text.indexOf("aaaa 1111 2222 3333") < 0;
   const ok = Object.values(out).every((v) => v === true);
   if (!ok) process.stderr.write("tib8 " + said(out) + " text=" + text.replace(/\s+/g, " ").slice(0, 400) + NL);
-  check(ok, "tib8 a team with no catalog draws the established page: Team members with the invitation field, headed by the team's name, never its id, and no Team settings, which each need a catalog; no summary panel, no relay team id and no signing key's print");
+  check(ok, "tib8 a team with no catalog draws the established page: nobody on it yet and Add people, headed by the team's name, never its id, and no setting that needs a catalog; no summary panel, no relay team id and no signing key's print");
 });
 
 await leg("tib9", async () => {
@@ -664,7 +667,7 @@ await leg("tib11", async () => {
   await h.P.desksLoad("C:\\catalogs\\Lantern"); await wait();
   const page = h.main(), tables = [page];
   h.P.S.tpOpen = "";
-  out.both = /Ada Harbour/.test(page) && !/data-tp-waiting/.test(page) && !/Ola/.test(page) && !/<table class="desks">/.test(page);
+  out.both = /Ada Harbour/.test(page) && !/data-list="waiting"/.test(page) && !/Ola/.test(page) && !/<table class="desks">/.test(page);
   out.noKey = tables.every((x) => !/class="ksig"|kcell|<th>Key<\/th>|data-key=/.test(x) && x.indexOf("cdcd cdcd") < 0 && x.indexOf("9b12 e004") < 0 && x.indexOf("cdcdcdcd") < 0);
   const ok = Object.values(out).every((v) => v === true);
   if (!ok) process.stderr.write("tib11 " + said(out) + " tables=" + said(tables).slice(0, 400) + NL);
@@ -723,62 +726,56 @@ await leg("tib13", async () => {
   Object.assign(h.P.S, { lic: { by: "signin", provider: "microsoft", signIn: ["microsoft"] } });
   h.P.S.desks = null; h.P.S.desksLoadedFor = ""; h.P.S.people = null;
   await h.P.desksLoad(); await wait(); await wait();
-  const field = () => h.home.node("#main input[data-person-invite]");
+  h.P.S.tmAll = { not: true }; /* the rows past the first few, shown */
+  const add = (text) => addPeople(h, text);
   const rows = () => [...h.main().matchAll(/data-invite-row="\d+" data-outcome="([a-z]*)"/g)].map((m) => m[1]);
   const words = () => textOf(h.main()).replace(/\s+/g, " ");
   const T = (k, v) => h.P.T(k, v).replace(/\s+/g, " ");
   gate = new Promise((r) => { release = r; });
-  field().value = "Ada <ada@example.com>\nADA@example.com; nobody@, mira@example.com kit@example.com silent@example.com late@example.com";
-  const running = h.P.ACTS["person-invite"]();
+  const running = add("Ada <ada@example.com>\nADA@example.com; nobody@, mira@example.com kit@example.com silent@example.com late@example.com");
   await wait();
-  out.busy = /data-invite-list aria-busy="true"/.test(h.main()) && /data-person-invite [^>]*disabled/.test(h.main());
-  await h.P.ACTS["person-invite"](); /* a second press while it runs sends nothing */
-  field().value = "again@example.com"; await h.P.ACTS["person-invite"](); out.once = sent.length === 1;
+  out.busy = /data-tm="sending"/.test(h.main()) && !/data-invite-list/.test(h.main());
+  await add("again@example.com"); out.once = sent.length === 1; /* Confirm while it runs sends nothing */
   release(); await running; await wait();
   out.asked = sent.join() === "ada@example.com,silent@example.com";
-  out.outcomes = rows().join() === "invited,dup,bad,team,mine,unsent,unsent";
-  out.said = [T("Invited"), T("More than once in the list, counted once"), T("Not an email address"), T("Already invited, waiting for an answer"), T("Already on the team"),
-    T("Not sent: Etiuda's servers did not answer")].every((w) => words().indexOf(w) >= 0) && words().indexOf(T("Invited: {N}. Not invited: {M}.", { N: 1, M: 5 })) >= 0;
-  /* The press that lets the list go is named for what it does: Clear the list while an address is still unsent, else Close. */
+  out.outcomes = rows().join() === "bad,team,mine,unsent,unsent";
+  out.said = [T("Not an email address"), T("Already invited, waiting for an answer"), T("Already on the team"), T("Not sent: Etiuda's servers did not answer"),
+    T("Invited: {N}.", { N: 1 })].every((w) => words().indexOf(w) >= 0) && words().indexOf("5 of 7 people were not added.") >= 0;
   const goesBy = (act, word) => h.main().indexOf('data-act="' + act + '">' + h.P.__get("I")("close") + h.P.T(word) + "</button>") >= 0;
   out.clearWord = goesBy("invite-list-dismiss", "Clear the list");
-  out.retryOffered = actsIn(h.main()).indexOf("invite-list-retry") >= 0 && !/aria-busy/.test(h.main());
-  out.fieldFree = !/data-person-invite [^>]*disabled/.test(h.main());
+  out.retryOffered = actsIn(h.main()).indexOf("invite-list-retry") >= 0 && !/data-tm="sending"/.test(h.main());
   /* A repaint keeps the list. */
-  h.P.paint(); out.kept = rows().length === 7;
+  h.P.paint(); out.kept = rows().length === 5;
   up = true;
   await h.P.ACTS["invite-list-retry"](); await wait(); await wait();
-  out.retry = sent.slice(2).join() === "silent@example.com,late@example.com" && rows().join() === "invited,dup,bad,team,mine,invited,invited"
-    && actsIn(h.main()).indexOf("invite-list-retry") < 0 && words().indexOf(T("Invited: {N}. Not invited: {M}.", { N: 3, M: 3 })) >= 0;
-  out.closeWord = goesBy("invite-list-dismiss", "Close");
-  /* The result under the waiting requests only closes. */
-  h.P.S.waitDone = { dir: h.P.teamTargetDir ? h.P.teamTargetDir() : h.P.__get("teamTargetDir")(), act: "person-decline", rows: [{ key: "k1", name: "Kit", state: "done" }] }; h.P.paint();
+  out.retry = sent.slice(2).join() === "silent@example.com,late@example.com" && rows().join() === "bad,team,mine"
+    && actsIn(h.main()).indexOf("invite-list-retry") < 0 && words().indexOf("3 of 7 people were not added.") >= 0;
+  out.clearStill = goesBy("invite-list-dismiss", "Clear the list");
+  /* The result of answering several only closes. */
+  h.P.S.waitDone = { dir: h.P.teamTargetDir ? h.P.teamTargetDir() : h.P.__get("teamTargetDir")(), act: "person-decline", rows: [{ key: "k1", name: "Kit", state: "no", why: "odd" }] }; h.P.paint();
   out.waitWord = goesBy("waiting-dismiss", "Close"); h.P.S.waitDone = null; h.P.paint();
   /* The team's own member goes as "on the team" when the roster names the address, and another leader's invitation is said by name. */
-  field().value = "mira@example.com, held@example.com; newer@example.com";
-  await h.P.ACTS["person-invite"](); await wait(); await wait();
-  out.team = rows().join() === "team,held,invited";
+  await add("mira@example.com, held@example.com; newer@example.com"); await wait(); await wait();
+  out.team = rows().join() === "team,held";
   out.named = words().indexOf(T("Already invited by {NAME}", { NAME: "Ada Lead" })) >= 0 && sent.slice(4).join() === "held@example.com,newer@example.com";
   await h.P.ACTS["invite-list-dismiss"](); out.dismissed = rows().length === 0 && !/data-invite-list/.test(h.main());
   /* The hourly limit is true of every address after it: the rest are not asked, each row says so, nothing is said once above the rows, and Try again
      sends exactly those. */
   limited = true;
-  field().value = "a1@example.com, a2@example.com, a3@example.com, a4@example.com";
-  await h.P.ACTS["person-invite"](); await wait(); await wait();
+  await add("a1@example.com, a2@example.com, a3@example.com, a4@example.com"); await wait(); await wait();
   out.limitAsked = sent.slice(6).join() === "a1@example.com,a2@example.com";
-  out.limitRows = rows().join() === "invited,limit,limit,limit" && !/data-invite-stop/.test(h.main())
+  out.limitRows = rows().join() === "limit,limit,limit" && !/data-invite-stop/.test(h.main())
     && words().split(T("Not sent: the limit for one hour has been reached")).length === 4 && actsIn(h.main()).indexOf("invite-list-retry") >= 0;
   limited = false;
   await h.P.ACTS["invite-list-retry"](); await wait(); await wait();
-  out.limitRetry = sent.slice(8).join() === "a2@example.com,a3@example.com,a4@example.com" && rows().join() === "invited,invited,invited,invited";
+  out.limitRetry = sent.slice(8).join() === "a2@example.com,a3@example.com,a4@example.com" && rows().length === 0 && !/data-invite-list/.test(h.main());
   /* A name written before <address> is not an address: an address used as a name, or a contact written with its own address, is asked once. */
-  field().value = "ewa@old.example.com <ewa@new.example.com>, zed@example.com <zed@example.com>";
-  await h.P.ACTS["person-invite"](); await wait(); await wait();
-  out.names = sent.slice(11).join() === "ewa@new.example.com,zed@example.com" && rows().join() === "invited,invited";
+  await add("ewa@old.example.com <ewa@new.example.com>, zed@example.com <zed@example.com>"); await wait(); await wait();
+  out.names = sent.slice(11).join() === "ewa@new.example.com,zed@example.com" && rows().length === 0;
   const ok = Object.values(out).every((v) => v === true);
   if (!ok) process.stderr.write("tib13 " + said(out) + " sent=" + sent.length + " rows=" + rows().join() + NL);
-  check(ok, "tib13 a pasted list asks once for each address that needs it, one after another, says every outcome, stops asking once the servers are silent and"
-    + " sends only those again; the page is busy meanwhile, the list survives a repaint and goes on its press, Clear the list while one is unsent and Close once none is, as the waiting requests' result closes");
+  check(ok, "tib13 a pasted list asks once for each address that needs it, one after another, lists only those not invited, stops asking once the servers are silent and"
+    + " sends only those again; nothing more is sent meanwhile, the list survives a repaint and goes on its press, as the result of answering several closes");
 });
 
 /* Each plant is the line carrying its mark, replaced in a scratch copy; the copy's own run of the one leg must go red (tests/plant-copy.mjs). */
@@ -815,7 +812,7 @@ const PLANTS = [
      key-col-members and tp-no-relay-line are retired with the code they planted: nothing draws a print, a key column or the relay's line, and
      tib9, tib11 and tib12 still hold that none is drawn. */
   { mark: "tib-bare-page", leg: "tib8", rel: "ui/app.js", line: "      const d = null;" },
-  { mark: "tib-bare-body", leg: "tib3", rel: "ui/app.js", line: "    const t = d.team, rows = [], asBare = false, open = S.tpSet || {};" },
+  { mark: "tib-bare-body", leg: "tib3", rel: "ui/app.js", line: "    const t = d && d.team, rows = [], asBare = false, led = team.led !== false;" },
   { mark: "tech-row", leg: "tib10", rel: "ui/app.js", line: "      return sxRow(\"tech-\" + i, \"sync\", teamName(t), \"\", \"\", \"\");" },
   { mark: "tech-copy", leg: "tib10", rel: "ui/app.js", line: "      const r = API && API.copy ? await API.copy(\"\") : null;" },
 ];

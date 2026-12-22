@@ -287,7 +287,7 @@
       stand: () => { S.home = "overview"; },
       ring: () => first('#tabs .tab[data-act="to-projects"]'),
       landed: () => S.screen === "projects" },
-    { id: "team", title: "Team", body: "The people who receive a catalog. <b>Make a team</b> starts one; a name or an email address then invites a person, and <b>Admit</b> lets them in once they accept. Click <b>Team</b>.", ask: "click", pad: 4, prefer: "right",
+    { id: "team", title: "Team", body: "The people who receive a catalog. <b>New team…</b> starts one; <b>Add people…</b> then invites by email address, and admits a colleague who has signed in. Click <b>Team</b>.", ask: "click", pad: 4, prefer: "right",
       stand: async () => {
         if (S.screen !== "projects") { S.home = "overview"; await act("to-projects"); await waitFor(() => S.screen === "projects", 3000); }
       },

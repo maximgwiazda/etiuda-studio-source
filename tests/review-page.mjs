@@ -537,7 +537,7 @@ async function main() {
         await page.close();
       }
       const words = seen.filter((s) => s.what !== "mark"), marks = seen.filter((s) => s.what === "mark");
-      check(words.every((s) => s.was > 20 && s.now > s.was * 0.6) && marks.length === 8 && marks.every((s) => s.ink > 1),
+      check(words.every((s) => s.was > 20 && s.now > s.was * 0.6) && marks.length === 8 && marks.every((s) => s.ink > 0), /* a full stop in a thin face is a pixel; a covered one none */
         "rp4 the words of a row, and of the sentence's parts with the marks between them, stay in view, under the pointer too, light and dark", seen);
     });
     await leg("rp5", async () => {

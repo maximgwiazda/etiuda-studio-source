@@ -707,7 +707,7 @@ async function main() {
       const after = await page.evaluate(() => ({ scrim: !document.querySelector("#scrim").hidden, made: (window.__made || []).join(), name: window.__madeName }));
       await page.close();
       check(hit.button && hit.onIt && asked.bub && asked.field && asked.chosen && asked.value === "Stanislaw Nowak's team" && asked.made === 0 && !after.scrim && after.made === "1" && after.name === "Night shift",
-        "oc20 the pointer on Make a team, beside the line that this Studio leads no team, lands on the button; its bubble hangs from it with the team's name in hand, and Enter makes the team by the name typed", { hit, asked, after });
+        "oc20 the pointer on New team, beside the line that this Studio leads no team, lands on the button; its bubble hangs from it with the team's name in hand, and Enter makes the team by the name typed", { hit, asked, after });
     }
     if (on("oc21")) {
       const read = (page) => page.evaluate(() => {

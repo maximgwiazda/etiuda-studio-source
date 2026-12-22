@@ -480,8 +480,8 @@ try {
     TEAM = true;
     try {
       const page = await boot(browser, { dir, name: "Quayside" }, (p) => home(p, "team"));
-      await page.waitForFunction(() => document.querySelectorAll("#main [data-tp-waiting] .wrow").length >= 3, { timeout: 8000 }).catch(() => {});
-      const rows = "#main [data-tp-waiting] .wrow";
+      await page.waitForFunction(() => document.querySelectorAll("#main .tm-state .tm-w").length >= 3, { timeout: 8000 }).catch(() => {});
+      const rows = "#main .tm-state .tm-w";
       const a = await walk(page, rows);
       check("tw.a", held(a), "Waiting: the invitations are one Tab stop and the arrows, Home and End walk them", a);
       CALLS.length = 0;

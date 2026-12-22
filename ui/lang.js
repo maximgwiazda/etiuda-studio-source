@@ -96,7 +96,6 @@
     "The change of team leader was withdrawn.": "Zmianę lidera zespołu wycofano.",
     "The change of team leader lapsed: the new team leader's Studio did not take the team over in time.": "Zmiana lidera zespołu wygasła: Studio nowego lidera zespołu nie przejęło zespołu na czas.",
     "{OLD} stays team leader.": "Lider zespołu bez zmian: {OLD}.",
-    "The team still has no team leader.": "Zespół nadal nie ma lidera.",
 
     /* copywriter */
     "Team members are waiting to join, and this Studio cannot let them in while its licence is paused. Signing in with an account that holds a licence, from the Menu, under Settings, then Account, ends the pause, and they are let in by themselves.": "Członkowie zespołu czekają na dołączenie, ale to Studio nie może ich wpuścić, dopóki jego licencja jest wstrzymana. Zalogowanie się kontem z licencją, z menu, w Ustawieniach, w części Konto, kończy wstrzymanie, a oni dołączą sami.",
@@ -1616,8 +1615,8 @@
       "Gdy zespół korzysta już z katalogu, widać tu, które odpowiedzi są wysyłane, których nie wysyła nikt i kto ma najnowsze wydanie. Proszę kliknąć <b>Statystyki</b>.",
     "Shows open catalogs on the left, teams on the right, and a line from each catalog to the team it is published to. A dashed line means edits not yet published. Click <b>Repertoire</b>.":
       "Po lewej są otwarte katalogi, po prawej zespoły, a linia prowadzi od katalogu do zespołu, dla którego go opublikowano. Linia przerywana oznacza nieopublikowane zmiany. Proszę kliknąć <b>Repertuar</b>.",
-    "The people who receive a catalog. <b>Make a team</b> starts one; a name or an email address then invites a person, and <b>Admit</b> lets them in once they accept. Click <b>Team</b>.":
-      "Osoby, które otrzymują katalog. <b>Utwórz zespół</b> tworzy nowy; potem wystarczy wpisać imię i nazwisko albo adres e-mail, aby zaprosić osobę, a <b>Przyjmij</b> dodaje ją, gdy przyjmie zaproszenie. Proszę kliknąć <b>Zespół</b>.",
+    "The people who receive a catalog. <b>New team…</b> starts one; <b>Add people…</b> then invites by email address, and admits a colleague who has signed in. Click <b>Team</b>.":
+      "Osoby, które otrzymują katalog. <b>Nowy zespół…</b> tworzy zespół; potem <b>Dodaj osoby…</b> zaprasza adresem e-mail i przyjmuje osoby z organizacji, które już się zalogowały. Proszę kliknąć <b>Zespół</b>.",
     "The language, the look, keyboard shortcuts, notifications, teams and licence. It opens in a tab of its own. Click <b>Settings</b>.":
       "Język, wygląd, skróty klawiszowe, powiadomienia, zespoły i licencja. Otwierają się w osobnej karcie. Proszę kliknąć <b>Ustawienia</b>.",
     "The organisation's own AI model":
@@ -2744,6 +2743,10 @@
     "rev {R}, published here": "wersja {R}, opublikowana tutaj",
     "changed at the desk, from rev {N}": "zmieniony na stanowisku, na podstawie wersji {N}",
     /* Board 899, a copy that came back and does not open as a catalog, and why. Drafts, the copywriter's to replace. */
+    /* The Team page's row for a computer whose catalog Studio could not open. */
+    "This team member's copy came back, but Studio could not open it as a catalog file, so nothing was imported.":
+      "Kopia od tego członka zespołu wróciła, ale Studio nie mogło otworzyć jej jako pliku katalogu, więc nic nie zaimportowano.",
+    "Studio could not open this team member's catalog file, so which catalog it uses is not known.": "Studio nie mogło otworzyć pliku katalogu tego członka zespołu, więc nie wiadomo, którego katalogu używa.",
     "What stopped it: {WHY}": "Powód: {WHY}",
     "it holds no reply": "nie ma w niej żadnej odpowiedzi",
     "The catalog was imported as a new one.": "Katalog zaimportowano jako nowy.",
@@ -2995,7 +2998,6 @@
        engineer seat's Polish, written with the screen, for the copywriter to replace. */
     "Key": "Klucz",
     "Status": "Stan",
-    "admitted": "przyjęte",
     "The team file in this folder is not this Studio's own, so it is left as it is.": "Plik zespołu w tym folderze nie pochodzi z tego Studia, więc zostaje bez zmian.",
     "The team file in this folder does not read whole, so it is left as it is.": "Pliku zespołu w tym folderze nie da się odczytać w całości, więc zostaje bez zmian.",
     "The team file in this folder is older than one this Studio has already seen, so it is left as it is.": "Plik zespołu w tym folderze jest starszy od tego, który to Studio już widziało, więc zostaje bez zmian.",
@@ -3099,7 +3101,6 @@
     "This Studio holds no licence yet, so it cannot work with the team. Once it is signed in with an account that holds the licence, from the Menu, under Settings, then Account, this computer works with the team as the first one does.":
       "To Studio nie ma jeszcze licencji, więc nie może pracować z zespołem. Gdy zostanie tu zalogowane kontem z licencją (z menu, w Ustawieniach, w części Konto), ten komputer będzie pracować z zespołem tak samo jak pierwszy.",
     /* Draft for the copywriter. */
-    "Make a team": "Utwórz zespół",
     "Etiuda's servers": "serwery Etiudy",
     "Published revisions reach every team member through Etiuda's servers.": "Opublikowane wydania docierają do każdego członka zespołu przez serwery Etiudy.",
     "This Studio has no licence. Sign in under Account to use a licence or start a trial.":
@@ -4144,8 +4145,6 @@
     "Answering flags waits for sign-in.": "Odpowiadanie na zgłoszenia czeka na logowanie.",
     "Studio works once you are signed in under a trial or a licence, so nothing was done.":
       "Studio działa, gdy jesteś zalogowany z okresem próbnym lub licencją, więc nic nie zostało zrobione.",
-    "People of your organisation who signed in": "Osoby z organizacji, które się zalogowały",
-    "The list of team members could not be loaded in full.": "Nie udało się wczytać pełnej listy członków zespołu.",
     "Admit ##person": "Przyjmij",
     /* The admitted row on a relay team, the copywriter's relay case (words-studio-placeholders-7c17a75d): true while a new computer
        still finds a relay team by an invitation, the way it learns the team's door being still to be ruled. */
@@ -4165,7 +4164,6 @@
       "Do przyjmowania osób potrzeba, by to Studio było zalogowane, a ten katalog udostępniony zespołowi, więc nikogo nie przyjęto.",
     /* The sign-in's code and the owner's lead seats (decision 15 (b) and (c)): the copywriter's words. A seat is "miejsce w licencji"
        throughout, since "stanowisko" is the desk. */
-    "signed in {DATE}": "logowanie {DATE}",
     "released": "zwolnione",
     /* A team is its lead's own (decision 47, held for a ruling): the copywriter's,
        2026-11-13. */
@@ -4244,10 +4242,7 @@
       "Miejsca w tej licencji wynikają z ról przydzielonych przez dział IT organizacji, więc nic tu nie zmieniono.",
     /* Board 1017, a lead named and a member invited by email address: the copywriter's words
     and the lead engineer's placeholders where marked, for her. */
-    "\"{TYPED}\" is not an email address yet": "„{TYPED}” nie jest jeszcze adresem e-mail",
     "Withdraw": "Wycofaj",
-    "Address not verified by {PROVIDER}. Account details:": "Adres niepotwierdzony przez {PROVIDER}. Dane konta:",
-    "Address not verified. Account details:": "Adres niepotwierdzony. Dane konta:",
     "Decline": "Odrzuć",
     "The licence's owner names it by this account's email address, and this Studio then asks before moving to the organisation's licence. Until then it sees no team but its own.":
       "Osoba, do której należy licencja, wskazuje je po adresie e-mail tego konta, a to Studio pyta wtedy, zanim przejdzie na licencję organizacji. Do tego czasu nie widzi żadnego zespołu poza własnym.",
@@ -4256,8 +4251,6 @@
     /* The copywriter's last section of the same file: the builder's placeholders worded, and the named person waiting. */
     "More than one person accepted this invitation, so confirm only the person you invited.":
       "Zaproszenie zostało przyjęte przez więcej niż jedną osobę, więc należy potwierdzić tylko tę, którą zaproszono.",
-    "Every desk seat on this licence is taken, so a person's Join waits until one is free or a seat is added.":
-      "Wszystkie miejsca dla stanowisk w tej licencji są zajęte, więc dołączenie czeka, aż któreś się zwolni albo dojdzie nowe miejsce.",
     "That is not an email address, so nobody was named.": "To nie jest adres e-mail, więc nikt nie został wskazany.",
     "Another team leader on this licence has already invited this address, so this invitation was not made.":
       "Inny lider zespołu tej licencji już zaprosił ten adres, więc to zaproszenie nie zostało utworzone.",
@@ -4291,7 +4284,6 @@
     "Who may take a seat":
       "Kto może zająć miejsce",
     "Keep this choice": "Zachowaj ten wybór",
-    "not added yet": "jeszcze nie dodano",
     "Only the licence's owner can change who may take a desk seat, so nothing was changed.": "Tylko osoba, do której należy licencja, może zmienić, kto zajmuje miejsca dla stanowisk, więc nic nie zmieniono.",
     "That seat is no longer on this licence, or this Studio does not own the licence, so nothing was changed.":
       "To miejsce nie należy już do tej licencji albo to Studio nie jest właścicielem licencji, więc nic nie zmieniono.",
@@ -4313,22 +4305,78 @@
        (state/queue's copywriter-team-page file, sections "Treatment A", "team member, whole", "The register", "Breaks, and the
        words of sheet 7" and "An import that did not happen"), the single-letter words tied as the design's words file ties them. */
     "Team members": "Członkowie zespołu",
-    "Team status": "Stan zespołu",
     "Team settings": "Ustawienia zespołu",
-    "Waiting ##team": "W\u00a0oczekiwaniu",
     "Rename…": "Zmień nazwę…",
     "New team…": "Nowy zespół…",
+    /* The Team page's sentences, its Add people bubble and what an answer says. */
+    "{PROVIDER} account: {WHO}": "konto {PROVIDER}: {WHO}",
+    "Account: {WHO}": "Konto: {WHO}",
+    "Who is waiting could not be read just now.": "Nie udało się teraz odczytać, kto czeka.",
+    "No seat is free: the <b>{K}</b> seat on the licence is taken. Only people who already have a seat can join until one is free or added.": "Brak wolnych miejsc: jedyne (<b>{K}</b>) miejsce w licencji jest zajęte. Dopóki się nie zwolni lub nie dojdzie kolejne, dołączyć mogą tylko osoby, które mają już miejsce.",
+    "No seat is free: all <b>{K}</b> on the licence are taken. Only people who already have a seat can join until one is free or added.": "Brak wolnych miejsc: zajęte są wszystkie (<b>{K}</b>) w licencji. Dopóki któreś się nie zwolni lub nie dojdzie kolejne, dołączyć mogą tylko osoby, które mają już miejsce.",
+    "The licence's owner can add seats.": "Miejsca może dodać osoba, do której należy licencja.",
+    "<b>{K}</b> person has accepted an invitation, but the address is not verified. Admit the person if you know them.": "Zaproszenie z niepotwierdzonego adresu przyjęła <b>{K}</b> osoba. Należy ją przyjąć, jeśli jest znana.",
+    "<b>{K}</b> people have accepted an invitation, but the address is not verified. Admit each person you know. ##few": "Zaproszenie z niepotwierdzonego adresu przyjęły <b>{K}</b> osoby. Należy przyjąć te, które są znane.",
+    "<b>{K}</b> people have accepted an invitation, but the address is not verified. Admit each person you know.": "Zaproszenie z niepotwierdzonego adresu przyjęło <b>{K}</b> osób. Należy przyjąć te, które są znane.",
+    "<b>{K}</b> invitation has not been accepted yet.": "Jeszcze nieprzyjęte zaproszenie: <b>{K}</b>.",
+    "<b>{K}</b> invitations have not been accepted yet.": "Jeszcze nieprzyjęte zaproszenia: <b>{K}</b>.",
+    "Admitted: {N}.": "Przyjęto: {N}.",
+    "Admitted: {NAME}.": "Przyjęto: {NAME}.",
+    "Invited: {N}.": "Zaproszono: {N}.",
+    "Invitations withdrawn: {N}.": "Wycofane zaproszenia: {N}.",
+    "Show fewer": "Pokaż mniej",
+    "Ending the team": "Rozwiązanie zespołu",
+    "Nobody is on it and no catalog reaches it.": "Nikt do niego nie należy i nie trafia do niego żaden katalog.",
+    "Possible once nobody is on it and no catalog reaches it.": "Możliwe, gdy nikt do niego nie należy i nie trafia do niego żaden katalog.",
+    "to admit: {N}": "do przyjęcia: {N}",
+    "Search teams": "Szukaj zespołów",
+    "Add people…": "Dodaj osoby…",
+    "Nobody is on this team yet.": "Nikt jeszcze nie należy do tego zespołu.",
+    "All <b>{N}</b> people are signed in, with an older revision.": "Wszystkie osoby w zespole (<b>{N}</b>) są zalogowane, ze starszą wersją.",
+    "<b>1</b> person, signed in and up to date.": "<b>1</b> osoba, zalogowana, z aktualnym katalogiem.",
+    "<b>1</b> person, signed in.": "<b>1</b> osoba, zalogowana.",
+    "All <b>{N}</b> people are signed in and up to date.": "Wszystkie osoby w zespole (<b>{N}</b>) są zalogowane i mają aktualny katalog.",
+    "All <b>{N}</b> people are signed in.": "Wszystkie osoby w zespole (<b>{N}</b>) są zalogowane.",
+    "<b>{K}</b> of 1 person is signed in and up to date.": "Zalogowane i z aktualnym katalogiem: <b>{K}</b> z 1 osoby.",
+    "<b>{K}</b> of 1 person is signed in.": "Zalogowane: <b>{K}</b> z 1 osoby.",
+    "<b>{K}</b> of {N} people is signed in and up to date.": "Zalogowane i z aktualnym katalogiem: <b>{K}</b> z {N} osób.",
+    "<b>{K}</b> of {N} people is signed in.": "Zalogowane: <b>{K}</b> z {N} osób.",
+    "<b>{K}</b> of {N} people are signed in and up to date.": "Zalogowane i z aktualnym katalogiem: <b>{K}</b> z {N} osób.",
+    "<b>{K}</b> of {N} people are signed in.": "Zalogowane: <b>{K}</b> z {N} osób.",
+    "Up to date": "Z aktualnym katalogiem",
+    "Not everyone could be answered.": "Nie udało się odpowiedzieć wszystkim.",
+    "Inviting: <b>{K}</b> of {N}.": "Zapraszanie: <b>{K}</b> z {N}.",
+    "<b>{K}</b> of 1 person was not added.": "Nie dodano: <b>{K}</b> z 1.",
+    "<b>{K}</b> of {N} people were not added.": "Nie dodano: <b>{K}</b> z {N}.",
+    "No catalog reaches this team yet.": "Do tego zespołu nie trafia jeszcze żaden katalog.",
+    "Choose one under Catalogs": "Wybierz w części Katalogi",
+    "The team receives {LIST} and {LAST}.": "Zespół otrzymuje katalogi {LIST} i {LAST}.",
+    "The team receives {LIST}.": "Zespół otrzymuje katalog {LIST}.",
+    "This team has no team leader. Its people keep the catalogs they have, but nobody can be added or removed.": "Ten zespół nie ma lidera. Członkowie zachowują swoje katalogi, ale nikogo nie można dodać ani usunąć.",
+    "Choose a team leader…": "Wybierz lidera zespołu…",
+    "An administrator of the licence chooses one.": "Wybiera go administrator licencji.",
+    "seat released": "miejsce zwolnione",
+    "sign-in refused": "logowanie odrzucone",
+    "no seat free": "brak wolnego miejsca",
+    "Colleagues who have already signed in need no invitation:": "Osoby z organizacji, które już się zalogowały, nie potrzebują zaproszenia:",
+    "Nobody by that name has signed in.": "Nikt o tym imieniu i nazwisku się nie zalogował.",
+    "Not an email address: {LIST}": "To nie jest adres e-mail: {LIST}",
+    "To be added: <b>{N}</b>": "Do dodania: <b>{N}</b>",
+    "Seats free on the licence: <b>{N}</b>. Beyond that, people who have no seat join as seats are freed or added.": "Wolne miejsca w licencji: <b>{N}</b>. Ponad tę liczbę osoby bez miejsca dołączą, gdy miejsca się zwolnią lub zostaną dodane.",
+    "No seat is free, so anyone added now who has no seat joins once one is.": "Brak wolnych miejsc: jeśli ktoś dodany teraz nie ma miejsca, dołączy, gdy któreś się zwolni.",
+    "Add people to {TEAM}": "Dodaj osoby do zespołu {TEAM}",
+    "Email addresses, one or a whole list, or a colleague's name": "Adresy e-mail, jeden lub cała lista, albo imię i nazwisko",
+    "No email is sent. The invitation appears in Etiuda Desk when the person signs in with that address.": "Żadna wiadomość nie jest wysyłana. Zaproszenie pojawia się w Etiudzie Desk po zalogowaniu na ten adres.",
+    "“{NAME}” is neither an email address nor a ticked name.": "„{NAME}” nie jest adresem e-mail ani zaznaczoną osobą.",
+    "A catalog is published to a team and reaches everyone on it.": "Katalog publikuje się zespołowi i trafia on do każdego, kto do niego należy.",
+    "New team": "Nowy zespół",
     "End team…": "Rozwiąż zespół…",
     /* The head's three asks as bubbles: "Confirm" is the desk's pair; the End question is a placeholder for the copywriter. */
     "Confirm": "Potwierdź",
     "End the team?": "Rozwiązać zespół?",
     "End {TEAM}?": "Rozwiązać zespół {TEAM}?",
     "This cannot be undone. ##team": "Tej operacji nie można cofnąć.",
-    "Assign a catalog under Catalogs": "Przypisz katalog w\u00a0części Katalogi",
-    "Name or email address": "Imię i nazwisko lub adres e-mail",
-    "Add people": "Dodaj osoby",
     /* A list of invitations pasted into the field: the designer's words; the one marked placeholder awaits hers. */
-    "Email addresses, one a line or separated by commas": "Adresy e-mail, po jednym w wierszu albo oddzielone przecinkami",
     "Invited": "Zaproszono",
     "Removed from the licence earlier, so not invited. To add this person back, invite this address on its own.": "Tę osobę usunięto wcześniej z licencji, więc jej nie zaproszono. Aby ją przywrócić, należy zaprosić ten adres osobno.",
     "Already invited by {NAME}": "Zaproszono już przez: {NAME}",
@@ -4343,7 +4391,6 @@
     "No recent sign-in to Etiuda with this address": "Brak niedawnego logowania do Etiudy z tym adresem",
     "Can no longer be invited": "Tej osoby nie można już zaprosić",
     "Not sent: Etiuda's servers did not answer": "Nie wysłano: serwery Etiudy nie odpowiedziały",
-    "Invited: {N}. Not invited: {M}.": "Zaproszono: {N}. Nie zaproszono: {M}.",
     "Signed in": "Zalogowano",
     "Not signed in ##team": "Nie zalogowano",
     "Admitted, no computer yet": "Przyjęto, jeszcze bez komputera",
@@ -4357,15 +4404,15 @@
     "Their seat was released. Signing in again takes a seat while one is free.": "Miejsce zostało zwolnione. Ponowne logowanie zajmie miejsce, jeśli któreś będzie wolne.",
     "Every desk seat on the licence is taken.": "Wszystkie miejsca stanowisk w licencji są zajęte.",
     "The sign-in was refused.": "Logowanie zostało odrzucone.",
-    "On an older revision": "Ze starszym wydaniem",
+    "On an older revision": "Ze starszą wersją",
     "{K} of {N}": "{K} z\u00a0{N}",
     "unknown": "nieznany",
-    "older revision": "starsze wydanie",
+    "older revision": "starsza wersja",
     "changed copy": "zmieniona kopia",
     "personal": "osobisty",
     "rev {N} ##short": "wer. {N}",
     "personal catalog": "katalog osobisty",
-    "working copy": "kopia robocza",
+    "draft": "szkic",
     "in use": "w\u00a0użyciu",
     "imported": "zaimportowany",
     "not imported": "nie zaimportowano",
@@ -4384,17 +4431,14 @@
     "Takes effect once this computer is online and up to date with the team.":
       "Nastąpi, gdy ten komputer połączy się z\u00a0siecią i\u00a0pobierze aktualną listę członków.",
     "Remove from team": "Usuń z\u00a0zespołu",
-    "accepted {DATE}": "przyjęcie zaproszenia: {DATE}",
-    "awaiting confirmation": "oczekuje na potwierdzenie",
     "invited {DATE}": "zaproszenie: {DATE}",
-    "awaiting acceptance": "oczekuje na przyjęcie zaproszenia",
     "On another team until they join.": "Do czasu dołączenia w\u00a0innym zespole.",
     "Files a team member exports": "Pliki eksportowane przez członków zespołu",
     "Sealed files open only inside the team.": "Zapieczętowane pliki otwierają się tylko w\u00a0zespole.",
     "Plain ##team": "Zwykłe",
     "Sharing replies between team members": "Udostępnianie odpowiedzi między członkami zespołu",
     "Team members can send individual replies to named colleagues.": "Członkowie zespołu mogą wysyłać pojedyncze odpowiedzi wybranym osobom.",
-    "Plain copy of the latest revision": "Zwykła kopia najnowszego wydania",
+    "Plain copy of the latest revision": "Zwykła kopia najnowszej wersji",
     "Export…": "Eksportuj…",
     "A policy template that ties every desk to this team leader.": "Szablon zasad, który wiąże każde stanowisko z\u00a0tym liderem zespołu.",
     "Removal waiting: {NAME}. It happens as soon as this computer is in step with the team: connected, and holding the latest member list. Until then, they can still read the team's catalog.":

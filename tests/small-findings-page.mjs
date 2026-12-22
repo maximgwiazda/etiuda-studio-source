@@ -245,12 +245,10 @@ async function main() {
       await P.ACTS.home({ getAttribute: (k) => (k === "data-v" ? "team" : null) });
       await sleep(60);
       const html = h.node("#main").innerHTML;
-      /* MOVED 2026-12-02 (the Team page redrawn; its Catalogs group removed, the owner's ruling): was "What the team receives
-         stands above the roster and above Who can read what you publish"; what the team receives is the line of catalog chips under its name,
-         above Team members and Team settings. */
-      const at = { recv: html.indexOf('class="tp-recv"'), who: html.indexOf("data-tp-settings"), roster: html.indexOf("data-tp-members") };
+      /* What the team receives is a sentence among the team's sentences, above Team members and Team settings. */
+      const at = { recv: html.indexOf('data-tm="catalogs"'), who: html.indexOf("data-tp-settings"), roster: html.indexOf("data-tp-members") };
       check("sm25", at.recv > 0 && at.who > 0 && at.recv < at.who && at.recv < at.roster && /data-act="tp-lib" data-dir="C:\/Projects\/harbour"/.test(html),
-        "on the Team page the catalogs the team receives stand under its name, above Team members and Team settings", at);
+        "on the Team page the catalogs the team receives stand above Team members and Team settings, each a link", at);
     }
   } finally {
     await Promise.race([browser.close(), new Promise((r) => setTimeout(r, 10000))]);
@@ -265,7 +263,7 @@ async function main() {
           { mark: "sm16-cols", leg: "sm16", rel: "ui/index.html", line: ".sx-all{display:flex;flex-direction:column;gap:26px}" },
           { mark: "sm18-panel", leg: "sm18", rel: "ui/index.html", line: ".sp{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:12px 18px 10px;margin:12px 0 0;" },
           { mark: "sm23-both", leg: "sm23", rel: "ui/app.js", line: "      ? seg(\"lang\", all.map((c) => [c, c.toUpperCase()]).concat([[\"both\", T(\"Both\")]]), S.lang, \"langs\")" },
-          { mark: "sm25-receives", leg: "sm25", rel: "ui/app.js", line: '          + ""' },
+          { mark: "sm25-receives", leg: "sm25", rel: "ui/app.js", line: '        links.push(""' },
           { mark: "sm30-name", leg: "sm30", rel: "ui/app.js", line: "      + ' data-act=\"to-projects\" tabindex=\"0\">' + I(\"home\") + esc(S.home === \"team\" ? T(\"Team\") : T(\"Overview\")) + \"</span>\");" },
         ],
       });

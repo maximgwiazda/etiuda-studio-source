@@ -411,7 +411,7 @@ async function windowHalf() {
     check(noFolderOffer && chooseBtn.trim() !== "" && !(await page.$(NOTE_BOX))
           && editionsIn(dir).length === edsBefore
           && readJson(path.join(dir, PROJECT_FILE)).folder == null,
-      "3a Publish with no place chosen opens the step that puts the catalog on a team, offering Make a team and no folder"
+      "3a Publish with no place chosen opens the step that puts the catalog on a team, offering New team and no folder"
       + " (was: the place choice offering the relay, and before it the folder's own choose button, until 2026-11-20), writes no"
       + " edition, records no folder, and asks for no notes yet: " + JSON.stringify(chooseBtn));
     await press('[data-act="cover-close"]', 500);

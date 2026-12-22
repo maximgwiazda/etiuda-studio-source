@@ -169,7 +169,7 @@ async function fd9() {
   const bad = [];
   for (const l of Object.keys(seen)) for (const k of Object.keys(seen[l])) if (seen[l][k] !== true) bad.push(l + " " + k);
   check(bad.length === 0,
-    "fd9 a catalog with no team leads its Team page with Make a team as the main button, in English and Polish, and offers no folder (was: the plain folder below it as the"
+    "fd9 a catalog with no team leads its Team page with New team as the main button, in English and Polish, and offers no folder (was: the plain folder below it as the"
     + " secondary way); a team file this Studio does not lead keeps its own row: "
     + (bad.length ? "failing " + JSON.stringify(bad) : "every part holds"));
 }
@@ -177,7 +177,7 @@ const FD9_PLANTS = [
   { mark: "ton-teamless", leg: "fd9", rel: "ui/app.js", line: "    return \"\"" },
   { mark: "td-plain-two", leg: "962s5c", rel: "src/studio.mjs", line: "  if (false) {" },
   { mark: "team-home-move", leg: "teamHome", rel: "ui/app.js", line: "        + \"\"" },
-  { mark: "team-strip-one", leg: "teamHome", rel: "ui/app.js", line: "    const many = teams.length > 0;" },
+  { mark: "team-strip-one", leg: "teamHome", rel: "ui/app.js", line: "    const many = teams.length > 0, led = !!cur && cur.led !== false;" },
   { mark: "team-strip-two", leg: "teamHome", rel: "ui/app.js", line: "    const switcher = \"\";" },
   { mark: "team-leads-to", leg: "teamHome", rel: "ui/app.js", line: "    \"to-team\": async () => openHomeTeam()," },
   { mark: "team-another-btn", leg: "teamAnother", rel: "ui/app.js", line: "          + \"\"" },
@@ -314,7 +314,7 @@ async function teamAnother() {
 
   await show(); const one = another();
   teams = [t1, t2]; projects = [p1, p2]; await show(); const several = another();
-  teams = []; projects = [p3]; await show(); const none = !another() && /data-no-team/.test(main()) && /data-act="team-new"/.test(main());
+  teams = []; projects = [p3]; await show(); const none = /data-no-team/.test(main()) && /data-act="team-new"/.test(main());
   teams = [t1]; projects = [p1]; await show(); await press();
   const allHave = opened();
   teams = [t1]; projects = []; await show(); await press();
@@ -324,7 +324,7 @@ async function teamAnother() {
 
   const f = { one, several, none, allHave, noCatalog, listed };
   check(Object.keys(f).every((k) => f[k]),
-    "teamAnother Make another team... shows on Team with one team and with several and not with none, where the empty state offers Make a team; pressed, with every catalog on a team, with no catalog and with several free, it makes the team at once and sends nothing of a catalog or a name: "
+    "teamAnother New team shows on Team with one team, with several and with none, where the empty state offers it; pressed, with every catalog on a team, with no catalog and with several free, it makes the team at once and sends nothing of a catalog or a name: "
     + JSON.stringify(f));
 }
 
@@ -1254,13 +1254,13 @@ async function main(argv) {
      "td4b the screen names the folder, lists the roster by the names the lead gave with each desk's own beneath and no key (no Key
      column), and no Publishing switch (a team is sealed), a plain copy of the newest edition and the team key's epoch". The page is
      the team's, headed by its name; a desk's own name and the Team key row have no place in it (the sweep's B; 2026-12-01 14:00). */
-  await leg("td4b the Team page lists the roster one row a person by the names the lead gave, each with its state word and no key, no"
+  await leg("td4b the Team page lists the roster one row a person by the names the lead gave, each with a state word only where one needs a look, and no key, no"
     + " Publishing switch (a team is sealed), the plain copy of the newest edition in Team settings, and no Team key row or epoch", async () => {
     answer = facts();
     await P.desksLoad();
     const h = mainHtml(), t = text(h);
     return !/<h1>Team<\/h1>/.test(h) && /data-team-page/.test(h)
-      && /Ewa's desk Signed in/.test(t) && /Anna \(evenings\) Not signed in/.test(t) && !/its own name|Anna K\./.test(t) && !/e5c8 0a17|7d03 55e1|e5c80a17b2e4d856/.test(t)
+      && /Ewa's desk Remove from team/.test(t) && /Anna \(evenings\) Not signed in/.test(t) && !/its own name|Anna K\./.test(t) && !/e5c8 0a17|7d03 55e1|e5c80a17b2e4d856/.test(t)
       && !/data-key=/.test(h) && !/data-act="team-seal"/.test(h)
       && h.indexOf('data-act="arch-export" data-e="' + lastEd + '"') >= 0
       && !/Team key/.test(t) && !/epoch/i.test(t);
@@ -1282,32 +1282,33 @@ async function main(argv) {
   });
   /* MOVED 2026-12-02 (a new team, as the design of record draws it; and no sentence that only says nothing is there, the owner's word):
      was "td4d a sealed team with nobody admitted says that no desk can open what is published until one is". */
-  await leg("td4d a sealed team with nobody on it shows the invitation field and no row, with no hint under it, and says nothing of an empty roster", async () => {
+  await leg("td4d a sealed team with nobody on it offers Add people and no row, and says only that nobody is on it yet", async () => {
     answer = facts({ team: Object.assign({}, facts().team, { roster: [] }) });
     await P.desksLoad();
     const h = mainHtml(), t = text(h);
-    const ok = /data-person-invite/.test(h) && !/Three letters of a name/.test(t) && !/data-act="tp-row"/.test(h)
+    const ok = /data-act="team-add"/.test(h) && /Nobody is on this team yet\./.test(t) && !/data-act="tp-row"/.test(h)
       && !/No teammate can open what is published here until one is admitted|No teammate is on the roster yet/.test(t);
     answer = facts();
     await P.desksLoad();
     return ok;
   });
-  /* The invitation field filters the signed-in people by name and adds a full address, and its placeholder and label say both, in both
-     languages; plant:invite-words puts the address-only words back in a copy of the page and turns the leg red. */
+  /* Add people's field takes addresses, a list of them or a colleague's name, and its label says so in both languages;
+     plant:invite-words puts the address-only words back in a copy of the page and turns the leg red. */
   const inviteWords = async (src, lang) => {
     const pg = loadPage({ api, uiLang: lang, source: src }), Q = pg.page;
     Object.assign(Q.S, { open, screen: "projects", home: "team", teamDir: open.dir, lang: "en" });
     await Q.desksLoad();
-    const h = pg.node("#main").innerHTML, field = /<input class="tp-field" data-person-invite [^>]*>/.exec(h);
-    const want = lang === "pl" ? "Imię i nazwisko lub adres e-mail" : "Name or email address", add = lang === "pl" ? "Dodaj osoby" : "Add people";
-    return !!field && field[0].indexOf('placeholder="' + want + '"') >= 0 && field[0].indexOf('aria-label="' + add + ": " + want + '"') >= 0 && h.indexOf(">" + add + "</label>") >= 0;
+    await Q.ACTS["team-add"]({ getAttribute: () => null });
+    const h = pg.node("#dlg").innerHTML;
+    const want = lang === "pl" ? "Adresy e-mail, jeden lub cała lista, albo imię i nazwisko" : "Email addresses, one or a whole list, or a colleague&#39;s name";
+    return /<textarea id="tmAddText"/.test(h) && text(h).indexOf(text(want)) >= 0;
   };
-  await leg("td4d2 the invitation field says it takes a name or an email address: placeholder and spoken name, under the label Add people, in English and in Polish", async () =>
+  await leg("td4d2 the field of Add people says it takes addresses, a list or a colleague's name, in English and in Polish", async () =>
     (await inviteWords(undefined, "en")) && (await inviteWords(undefined, "pl")));
   if (PLANTS_OFF) skip("td4d3 plant:invite-words puts the address-only words back, and td4d2 turns red (ETIUDA_PLANTS=off)");
   else await leg("td4d3 plant:invite-words puts the address-only words back, and td4d2 turns red", async () => {
     let old = null;
-    try { old = pageLine(ROOT, "invite-words", '    const inviteWord = T("Email address"); /* plant:invite-words */'); } catch { old = null; }
+    try { old = pageLine(ROOT, "invite-words", '    const label = T("Email address"); /* plant:invite-words */'); } catch { old = null; }
     return !!old && !(await inviteWords(old, "en"));
   });
   /* td4e and td4f retired 2026-11-26 with the Publishing Sealed / Plain switch (retired; finding 32: it does not actually switch): pressing
@@ -1319,7 +1320,7 @@ async function main(argv) {
     const t = text(pl.node("#main").innerHTML);
     /* MOVED 2026-12-02 (the redrawn page): was the Roster's and the Team key row's Polish ("Lista członków zespołu", "Klucz zespołu jest
        w tym Studiu; wymieniony po usunięciu członka zespołu"); the page's own groups and words now. */
-    return /Członkowie zespołu/.test(t) && /Ustawienia zespołu/.test(t) && /Zapieczętowane/.test(t) && /Zalogowano/.test(t) && /Nie zalogowano/.test(t) && !/epok/i.test(t)
+    return /Członkowie zespołu/.test(t) && /Ustawienia zespołu/.test(t) && /Zapieczętowane/.test(t) && /[Zz]alogowane/.test(t) && !/z aktualnym katalogiem|mają aktualny/.test(t) && /Nie zalogowano/.test(t) && !/epok/i.test(t)
       && !/Sealed|Roster|Team key|Team members|Team settings|Signed in|its own name/.test(t);
   });
 
@@ -1344,7 +1345,7 @@ async function main(argv) {
     answer = facts({ requests: [TIED, READY, FAILS] });
     await P.desksLoad();
     const h = mainHtml(), t = text(h);
-    const one = !/data-act="desk-refuse"/.test(h) && !/data-tp-waiting/.test(h) && !/Ola requested|Its invitation has already/.test(t)
+    const one = !/data-act="desk-refuse"/.test(h) && !/data-list="waiting"/.test(h) && !/Ola requested|Its invitation has already/.test(t)
       && !/9b12 e004 0c71 b2e4|9b12e004/.test(t)
       && !/desk-open|desk-admit|data-code|Open the request|Admit all|code the agent reads out/.test(h);
     answer = facts();
@@ -1420,8 +1421,8 @@ async function main(argv) {
        anywhere. Sealed, it opens only inside the team." */
     return /aria-checked="true" data-act="team-exports" data-v="sealed"/.test(sealedExp)
       && /aria-checked="true" data-act="team-exports" data-v="plain"/.test(plainExp)
-      && /Files a team member exports Sealed .*Sealed files open only inside the team\. Plain Sealed/.test(text(sealedExp))
-      && /Files a team member exports Plain /.test(text(plainExp))
+      && /Files a team member exports Sealed files open only inside the team\. Plain Sealed/.test(text(sealedExp))
+      && /Files a team member exports Sealed files open only inside the team\. Plain Sealed/.test(text(plainExp))
       && !/team-exports/.test(plainTeam) && !/team-exports/.test(theirs);
   });
   await leg("td4p pressing Plain sends Plain alone at once and shows what came back, with no cover; pressing what is chosen sends nothing;"
@@ -1464,7 +1465,7 @@ async function main(argv) {
     answer = facts();
     await P.desksLoad();
     return /aria-checked="true" data-act="team-sharing" data-v="on"/.test(on) && /aria-checked="true" data-act="team-sharing" data-v="off"/.test(off)
-      && /Sharing replies between team members On .*Off On/.test(text(on)) && /Sharing replies between team members Off /.test(text(off)) && text(on).indexOf(LINE_EN) > 0
+      && /Sharing replies between team members Team members can send individual replies to named colleagues\. Off On/.test(text(off)) && text(on).indexOf(LINE_EN) > 0
       && !/team-sharing/.test(folder) && !/team-sharing/.test(theirs);
   });
   await leg("1013sw3 pressing Off sends the one word off and nothing else, shows what came back, and pressing what is chosen sends nothing", async () => {
@@ -1519,18 +1520,12 @@ async function main(argv) {
     P.S.tpOpen = "";
     await P.desksLoad();
     const shut = mainHtml();
-    P.S.tpOpen = "d:" + EWA; P.paintDesks();
-    const hE = mainHtml();
-    P.S.tpOpen = "d:" + ANNA; P.paintDesks();
-    const hA = mainHtml();
-    P.S.tpOpen = "";
     const before = asked.filter(a => a[0] === "memberRemove").length;
-    P.ACTS["member-remove"]({ getAttribute: () => EWA });
+    P.ACTS["member-remove"]({ getAttribute: (k) => (k === "data-name" ? "Ewa's desk" : EWA) });
     const dlg = home.node("#dlg").innerHTML;
-    return !/data-act="member-remove"/.test(shut)
-      && (hE.match(/data-act="member-remove"/g) || []).length === 1 && hE.indexOf('data-act="member-remove" data-id="' + EWA + '"') > 0
-      && (hA.match(/data-act="member-remove"/g) || []).length === 1 && hA.indexOf('data-act="member-remove" data-id="' + ANNA + '"') > 0
-      && (shut + hE + hA).indexOf('data-act="member-remove" data-id="' + ASKS.id + '"') < 0
+    return (shut.match(/data-act="member-remove"/g) || []).length === 2
+      && shut.indexOf('data-act="member-remove" data-id="' + EWA + '"') > 0 && shut.indexOf('data-act="member-remove" data-id="' + ANNA + '"') > 0
+      && shut.indexOf('data-act="member-remove" data-id="' + ASKS.id + '"') < 0
       && asked.filter(a => a[0] === "memberRemove").length === before
       && text(dlg).includes(tableSaid("Remove from the team: {NAME}?", { NAME: "Ewa's desk" }).en) && text(dlg).includes(tableSaid("Confirm").en) && /Cancel/.test(text(dlg))
       && !/Removal works only from now on/.test(text(dlg))
@@ -1608,25 +1603,25 @@ async function main(argv) {
   });
 
   /* td4w: a visible button "Make a team" when there is no team (make-team-entry). */
-  await leg("td4w a catalog with no team: its Team page says it publishes nowhere yet and offers a visible Make a team, which makes the team at once with no catalog or name sent; on a Polish desk it says Utwórz zespół; with a team the page offers none (was: the Desks screen's Make a team beside the Publishing switch)", async () => {
+  await leg("td4w a catalog with no team: its Team page says it publishes nowhere yet and offers a visible New team, which makes the team at once with no catalog or name sent; on a Polish desk it says Utwórz zespół; with a team the page offers none (was: the Desks screen's Make a team beside the Publishing switch)", async () => {
     P.S.cover = null; P.S.teamWant = ""; P.S.err = null;
     answer = facts({ file: "none", team: null });
     await P.desksLoad();
     const hNoTeam = mainHtml(), tNoTeam = text(hNoTeam);
-    const hasBtn = /data-act="team-new"/.test(hNoTeam) && /Make a team/.test(tNoTeam) && /data-no-team/.test(hNoTeam)
+    const hasBtn = /data-act="team-new"/.test(hNoTeam) && /New team…/.test(tNoTeam) && /data-no-team/.test(hNoTeam)
       && !/data-act="team-seal"/.test(hNoTeam) && !/data-act="settings-folder"/.test(hNoTeam);
     answer = facts();
     await P.desksLoad();
     const hTeam = mainHtml();
     /* MOVED 2026-12-02 (the design of record's head): was "with a team the page offers none"; with a team the head offers New team... and the
        empty state is not drawn. */
-    const noBtnWithTeam = !/data-no-team/.test(hTeam) && !/Make a team/.test(text(hTeam)) && /data-act="team-new"[^>]*>.*?New team…/.test(hTeam);
+    const noBtnWithTeam = !/data-no-team/.test(hTeam) && /data-act="team-new"[^>]*>.*?New team…/.test(hTeam);
     const pl = loadPage({ api, uiLang: "pl" }), Q = pl.page;
     Object.assign(Q.S, { open, screen: "projects", home: "team", teamDir: open.dir, lang: "en" });
     answer = facts({ file: "none", team: null });
     await Q.desksLoad();
     const plHtml = pl.node("#main").innerHTML, plText = text(plHtml);
-    const plOk = /data-act="team-new"/.test(plHtml) && /Utwórz zespół/.test(plText) && !/Make a team/.test(plText);
+    const plOk = /data-act="team-new"/.test(plHtml) && /Nowy zespół…/.test(plText) && !/New team…/.test(plText);
     P.S.cover = null; P.S.teamWant = ""; P.S.err = null;
     answer = facts({ file: "none", team: null });
     await P.desksLoad();

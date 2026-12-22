@@ -1,6 +1,6 @@
 /* The Desks row for a teammate's working copies (board 962, stage 3). The page runs on the stand-in.
  * Moved (the Team page redrawn as rows that open): a member's opened row lists each working copy as
- * one catalog line, "personal catalog · working copy", with Import for that desk and that ref; a locked box says its line and lists no copy;
+ * one catalog line, "personal catalog · draft", with Import for that desk and that ref; a locked box says its line and lists no copy;
  * a row that carries neither field shows neither. Was: a heading, one line a copy with its rev and the mark "not proposed", and "Import as a
  * new catalog" with its tooltip, under the roster's row. Import calls copyImport with that desk and that ref.
  *
@@ -115,7 +115,7 @@ function paint(lang, uses) {
 }
 const el = (attrs) => ({ getAttribute: (k) => (attrs[k] == null ? null : attrs[k]) });
 
-const LINE = { en: "personal catalog · working copy", pl: "katalog osobisty · kopia robocza" };
+const LINE = { en: "personal catalog · draft", pl: "katalog osobisty · szkic" };
 const IMPORT = { en: "Import", pl: "Importuj" };
 function shown(lang) {
   const page = paint(lang, roster());
@@ -126,7 +126,7 @@ function shown(lang) {
   check(!page.text.includes(HEAD.en) && !page.text.includes(HEAD.pl) && !page.text.includes(MARK.en) && !page.text.includes(MARK.pl),
     "962s3a " + lang + " no heading and no mark: each copy is a catalog line of the member's opened row (MOVED: was the heading on each row with copies)");
   check(flat(quay).includes("North quay " + LINE[lang]) && flat(quay).includes("South shed " + LINE[lang]) && times(flat(quay), LINE[lang]) === 2,
-    "962s3a " + lang + " each copy is one line, named, marked a working copy");
+    "962s3a " + lang + " each copy is one line, named, marked a draft");
   check(times(quay, 'data-act="desk-import"') === 2
     && quay.includes('data-act="desk-import" data-id="' + COPIES + '" data-ref="north-a1b2c3d4"')
     && quay.includes('data-act="desk-import" data-id="' + COPIES + '" data-ref="south-b2c3d4e5"')
