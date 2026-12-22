@@ -55,7 +55,6 @@ const CASES = [
   ["today, no mark", signed(), { studioDesk: "ok", studioOwn: "ok", desk: true, relay: null }],
   ["today, pooled", signed({ pooled: true }, null, 12 * HOUR), { studioDesk: "ok", studioOwn: "ok", desk: true, relay: null }],
   ["today, desk-only", signed({ deskOnly: true }), { studioDesk: "ok", studioOwn: "ok", desk: true, relay: "shape" }],
-  ["today, member", signed({ member: true }), { studioDesk: "shape", studioOwn: "shape", desk: false, relay: null }],
   ["today, lead", signed({ lead: true }), { studioDesk: "shape", studioOwn: "ok", desk: false, relay: null }],
   ["a further field", signed(MORE), { studioDesk: "ok", studioOwn: "ok", desk: true, relay: null }],
   ["a further field beside the lead mark", signed(Object.assign({ lead: true }, MORE)), { studioDesk: "shape", studioOwn: "ok", desk: false, relay: null }],

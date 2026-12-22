@@ -1003,8 +1003,7 @@ function polishRules() {
 /* THE CHECKS THE DESK JUDGES A TEAM'S FILES WITH (board 945 stage 3 (b)), the desk's own, cut from its shell/main.js with node's
  * crypto as the desk file's rule is: a team file whole under its lead (teamWhole), a catalog's signature under one key
  * (catalogSigValid, asked with the key), a lead handed on one genuine step at a time (handedTo, handedPath) and a lead key
- * shown in two hands (forkIn). So a team file Studio follows is one a desk follows, by the same lines (src/member.mjs). Nothing
- * of the engine's folder directory is fetched, required or shipped. */
+ * shown in two hands (forkIn). Nothing of the engine's folder directory is fetched, required or shipped. */
 function folderRulesFrom(src, where) {
   return rulesFrom(src, FOLDER_TRUST_DECLS, { where, file: "shell/main.js", inject: NODE(),
     names: ["teamWhole", "catalogSigValid", "handedTo", "handedPath", "forkIn"] });

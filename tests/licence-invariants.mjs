@@ -55,6 +55,15 @@ const NAMED = []
      the name goes with the latest list, the one held included), so a team whose key is held has its name by its leader's next start. */
   .concat([{ route: "team/key", status: 409, reason: "older", tables: ["team_names"],
     why: "the name a leader's Studio sends with the key and list it holds already is kept, though the key and list are not replaced" }])
+  /* A proved token of an owner's is their latest sign-in, and one refused a seat is told what came of a request, whatever the call answers
+     (core.mjs requestsSeen, toldOf): those two columns are watched by themselves, so any other write to their rows is still caught. */
+  .concat(["signin", "signin/renew", "signin/desk", "keys/end", "licence/admin"].map(route => ({ route, tables: ["persons.owner_seen"],
+    why: "an owner who signs in is seen to be there even where the call is refused, so nobody takes the licence as an absent owner's" })))
+  .concat([{ route: "signin", status: 403, tables: ["owner_notes.handle"],
+    why: "a refused sign-in binds no key, so each line it tells keeps its handle, by which the Studio told it can close it" }])
+  /* What lapses unanswered goes before the route reads it, at any act on the licence's ownership (core.mjs pendingLapse). */
+  .concat([{ route: "owner/request", status: 409, reason: "present", tables: ["owner_notes"],
+    why: "a line shown for its days is cleared before the request is judged" }])
   /* Several people in one request, a batch each: a fault at one leaves those before it done (licence-service.mjs ORG3, TP3), and the repeat finishes. */
   .concat([{ route: "person/remove", status: 500, reason: "fault", tables: ["bindings", "freed_desks", "admits", "admitted_by", "seats", "removals", "team_ties", "admin_acts", "licence_exclusions"],
     why: "a removal of several stopped by a fault leaves each person before it wholly removed and the rest untouched" },
@@ -218,7 +227,11 @@ function installHook() {
   store.snap = (db) => {
     const o = {};
     for (const { name } of db.raw.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").all()) {
-      o[name] = crypto.createHash("sha256").update(JSON.stringify(db.raw.prepare("SELECT * FROM \"" + name + "\"").all())).digest("hex");
+      const rows = db.raw.prepare("SELECT * FROM \"" + name + "\"").all(), hash = (x) => crypto.createHash("sha256").update(JSON.stringify(x)).digest("hex");
+      /* A column a refusal may write is watched by itself, under "table.column", and the table without it. */
+      const apart = { persons: "owner_seen", owner_notes: "handle" }[name];
+      if (apart) { o[name + "." + apart] = hash(rows.map((r) => r[apart]).filter(Boolean)); for (const r of rows) delete r[apart]; }
+      o[name] = hash(rows);
     }
     return o;
   };
@@ -242,7 +255,7 @@ function installHook() {
      held there before the call. Anything else such a row says is named.
      AND A RELEASE NAMES WHAT IT FREES: a wait that releases a person's seat on a licence of their own from before
      the turn (releaseBefore: proved before the call, unproved after, on a licence not following Entra) may write freed_desks rows on that
-     licence for what that seat frees: the person's desk keys there, their Studio keys bound there and their member keys; nothing else. Only the waiting person's own seats: the person whose desk the request names and whose row for it the wait
+     licence for what that seat frees: the person's desk keys there, their Studio keys bound there; nothing else. Only the waiting person's own seats: the person whose desk the request names and whose row for it the wait
      stamped latest (person_desks); a seat of anyone else unproved in a wait is named. */
   /* A table or column a base tree (E6's) has not yet reads as empty: nothing of it can change there. */
   const rowsOr = (db, sql) => { try { return db.raw.prepare(sql).all(); } catch { return []; } };
@@ -254,7 +267,6 @@ function installHook() {
     freed: rowsOr(db, "SELECT * FROM freed_desks"),
     proved: rowsOr(db, "SELECT s.person, s.licence, s.proved_at, l.seat_source AS source FROM seats s JOIN licences l ON l.id = s.licence"),
     binds: rowsOr(db, "SELECT licence, person, lead FROM bindings WHERE person IS NOT NULL"),
-    members: rowsOr(db, "SELECT person, member AS key FROM member_keys UNION SELECT person, was_member FROM member_keys WHERE was_member IS NOT NULL"),
     desks: rowsOr(db, "SELECT person, desk_key, signed_at FROM person_desks"),
   });
   store.left = (pre, post, body) => {
@@ -275,8 +287,7 @@ function installHook() {
     for (const r of unproved) if (r.person !== waiter) off.push("an unproved seat " + r.licence + " of another person");
     const released = unproved.filter((r) => r.person === waiter && r.source !== "entra");
     const releasedKey = (r) => released.some((x) => String(x.licence) === String(r.licence) && (pre.keys.some((k) => k.person === x.person && k.licence === x.licence && k.desk_key === r.desk_key)
-      || (pre.binds || []).some((b) => b.person === x.person && b.licence === x.licence && b.lead === r.desk_key)
-        || (pre.members || []).some((m) => m.person === x.person && m.key === r.desk_key)));
+      || (pre.binds || []).some((b) => b.person === x.person && b.licence === x.licence && b.lead === r.desk_key)));
     for (const r of changed(pre.freed, post.freed, (x) => x.licence + "|" + x.desk_key))
       if (!pre.keys.some((k) => k.licence === r.licence && k.desk_key === r.desk_key && gone.has(k.licence + "|" + k.person)) && !releasedKey(r)) off.push("freed_desks " + r.licence);
     return off;
@@ -362,7 +373,7 @@ async function parent() {
 
   /* i1 */
   let notJudgedW = 0;
-  const allowed = (r) => r.tables.filter((t) => ALWAYS.indexOf(t) < 0 && !NAMED.some((n) => n.route === r.route && n.status === r.status
+  const allowed = (r) => r.tables.filter((t) => ALWAYS.indexOf(t) < 0 && !NAMED.some((n) => n.route === r.route && (n.status === undefined || n.status === r.status)
     && (n.reason === undefined || n.reason === r.reason) && n.tables.indexOf(t) > -1));
   const judged = got.rows.filter((r) => !r.overlapped && !r.wait);
   const bad = judged.filter((r) => allowed(r).length);
@@ -382,7 +393,7 @@ async function parent() {
      a wait on their own licence by a person the company no longer assigns comes after their
      removal from the company's licence, which writes removals, freed_desks and stores, as a no-role does (tests/licence-service.mjs Q13b):
      admitted only where they serve that removal (store.left). */
-  const WAIT_ROWS = ["persons", "person_desks", "person_terms", "seen", "hits", "seats", "desk_keys", "removals", "freed_desks", "stores"];
+  const WAIT_ROWS = ["persons", "persons.owner_seen", "person_desks", "person_terms", "seen", "hits", "seats", "desk_keys", "removals", "freed_desks", "stores"];
   /* By ruling ("Join is the only way (board 1017). Nobody is put on a team or a licence at sign-in by another
      person's act alone") no sign-in takes an invitation, so a wait never writes admits, admitted_by or invites: the earlier allowance
      for a wait that took one (R12) is gone, and the control below now holds that none did (store.taken still reads the call's rows). */

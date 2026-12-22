@@ -24,11 +24,14 @@
  *         what goes back; an administrator stops the catalog on every team in Settings
  *   cp16  that leader makes a copy of their own from the row, no catalog open, and it opens; the row then opens that copy; there is none to make
  *         before a revision has come or once the offer is over, and the author and the leader are each told of it before they answer
+ *   cp17  a leader invited to another team reads it once in a bubble under the menu and in Settings: who, to which team, until when, that the desk stays,
+ *         what the other leader can do instead and who can remove the role; Close leaves the row, Decline takes both away, and one found to be over says so
  * CATALOG_TEAMS_SHOTS=<folder> writes the states, and adds no check.
  */
 import "./licensed-env.mjs";
 import { licensedOpts } from "./licensed.mjs";
 import fs from "node:fs";
+import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import puppeteer from "puppeteer-core";
@@ -88,6 +91,14 @@ function world(on, led, more) {
 
 const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, args: ["--hide-scrollbars", "--no-sandbox"] });
 const errors = [];
+/* The tree over a local port, for the legs whose bubble is hung by the engine's own module: a page from a file imports none. */
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml", ".woff2": "font/woff2" };
+const server = http.createServer((req, res) => {
+  const file = path.resolve(ROOT, decodeURIComponent(String(req.url || "/").split("?")[0]).replace(/^\/+/, ""));
+  if (!file.startsWith(ROOT + path.sep) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.statusCode = 404; res.end(); return; }
+  res.setHeader("content-type", TYPES[path.extname(file)] || "application/octet-stream"); res.end(fs.readFileSync(file));
+});
+await new Promise((r) => server.listen(0, "127.0.0.1", r));
 async function open(w, o) {
   const at = o || {}, page = await browser.newPage();
   await page.setViewport({ width: at.width || 1440, height: at.height || 900 });
@@ -126,10 +137,14 @@ async function open(w, o) {
         if (k !== "offers" && w.next) { Object.assign(w.offers, w.next.offers || {}); if (w.next.others) w.projects[0].others = w.opened.project.others = w.next.others; }
         return Object.assign({ error: null }, copy(w.offers));
       }])) : {}),
+      inviteSeen: async (id) => { window.CALLS.push(["inviteSeen", id]); return { error: null }; },
+      inviteDecline: async (id) => { window.CALLS.push(["inviteDecline", id]);
+        if (w.inviteNo) { if (w.inviteOver) w.offers.waiting = []; return { error: w.inviteNo }; }
+        Object.assign(w.offers, (w.next || {}).offers || {}); return Object.assign({ error: null }, copy(w.offers)); },
       onPublishSent: (fn) => { window.SENT = (v) => { const t = find(v.team); if (t && v.sent !== false) { t.owed = false; t.why = ""; t.rev = w.plan.next; } fn(v); }; },
     }, { get: (t, k) => (k in t ? t[k] : typeof k !== "string" || k === "then" ? undefined : /^on[A-Z]/.test(k) ? () => {} : async () => ({ error: null })) });
   }, w, at.lang || "en");
-  await page.goto("file:///" + path.join(ROOT, "ui", "index.html").replace(/\\/g, "/"), { waitUntil: "load" });
+  await page.goto(at.served ? "http://127.0.0.1:" + server.address().port + "/ui/index.html" : "file:///" + path.join(ROOT, "ui", "index.html").replace(/\\/g, "/"), { waitUntil: "load" });
   await page.waitForSelector("#rail a", { timeout: 15000 });
   await page.waitForFunction(() => !document.querySelector(".e-launch-veil"), { timeout: 15000 });
   if (at.overview) return page;
@@ -447,6 +462,47 @@ await leg("cp16", async () => {
   check(!some.length, "cp16 nothing is cut", some);
 });
 
+await leg("cp17", async () => {
+  const W = { id: "f".repeat(32), name: "Marta Quill", label: "Lighthouse team", until: Date.UTC(2027, 0, 12, 12), owner: false, same: true, closed: false };
+  const base = { heard: true, made: [], got: [], led: [], teams: [] }, on = (more, extra) => world([row(0)], 1, Object.assign({ offers: Object.assign({}, base, { waiting: [Object.assign({}, W, more)] }) }, extra));
+  const some = [], cutIn = (p) => p.evaluate(() => Array.from(document.querySelectorAll("#invBub *, [data-row^=invite] *")).filter((e) => e.clientWidth && e.scrollWidth > e.clientWidth + 1).map((e) => e.className + ":" + e.textContent.slice(0, 50)));
+  const settings = async (p) => { await p.evaluate(() => { document.querySelector("#btnMenu").click(); }); await settle(p); await press(p, '[data-act="settings"]'); await waitFor(p, '#main [data-row="licence"]'); await settle(p); };
+  for (const lang of ["en", "pl"]) {
+    const en = lang === "en", p = await open(on(), { overview: true, lang, served: true });
+    await waitFor(p, "#invBub"); await settle(p); await shoot(p, "invited-bubble-" + lang);
+    const bub = await said(p, "#invBub"), focus = await p.evaluate(() => !!document.activeElement.closest("#invBub")), at = await p.evaluate(() => { const b = document.querySelector("#invBub"), q = b.getBoundingClientRect(), m = document.querySelector("#btnMenu").getBoundingClientRect();
+      return { shown: getComputedStyle(b).visibility === "visible" && getComputedStyle(b).opacity === "1", under: q.top >= m.bottom - 1 && q.top < m.bottom + 24, inside: q.left >= 0 && q.right <= innerWidth && q.bottom <= innerHeight }; });
+    check(at.shown && at.under && at.inside, "cp17 the bubble hangs under the menu button, whole and in view", at);
+    if (en) check(bub === "Invitation to Lighthouse team From Marta Quill. Open until 12 Jan 2027. A team leader cannot join another team, so your desk stays on its present team. "
+      + "The inviting leader can offer your team a catalog instead. An administrator can remove the team leader role. Decline Close" && !focus, "cp17 the bubble says the whole of it, and takes no focus", bub);
+    else check(/^Zaproszenie do zespołu Lighthouse team Od: Marta Quill\. Zaproszenie ważne do/.test(bub) && /Odrzuć/.test(bub), "cp17 and in Polish", bub);
+    const gaps = await p.evaluate(() => { const q = (e) => e.getBoundingClientRect(), b = document.querySelector("#invBub"), t = [...b.querySelectorAll("h3,.vb-out")].map(q), a = b.querySelector(".tour-actions"), k = q(a.querySelector(".btn"));
+      return { between: t.slice(1).map((r, i) => Math.round(r.top - t[i].bottom)), above: Math.round(q(a).top - t[t.length - 1].bottom), below: Math.round(k.top - q(a).top - 1) }; });
+    check(new Set(gaps.between).size === 1 && gaps.above === gaps.below, "cp17 one gap from title to last line, and the line above the buttons has the same space on both sides", gaps);
+    some.push(...await cutIn(p));
+    await press(p, '#invBub [data-act="invite-close"]'); await settle(p);
+    const gone = !(await p.$("#invBub")); await settings(p); await shoot(p, "invited-row-" + lang);
+    const line = await said(p, '[data-row="invite-0"]'); const inks = await p.evaluate(() => [...document.querySelectorAll('[data-row="invite-0"] :is(small,.sx-sub .n)')].map((e) => getComputedStyle(e).color));
+    check(inks.length === 3 && new Set(inks).size === 1, "cp17 the row's three lines are all the grey of a row's small text", inks); some.push(...await cutIn(p));
+    if (en) check(gone && /^Invitation to Lighthouse team Decline From Marta Quill|^Invitation to Lighthouse team From Marta Quill/.test(line) && /Decline/.test(line) && (await calls(p)).some((c) => c[0] === "inviteSeen" && c[1] === W.id), "cp17 closed, it is not said again and its row stands in Settings", line);
+    await p.evaluate(() => { window.W.next = { offers: { waiting: [] } }; }); await press(p, '[data-row="invite-0"] [data-act="invite-decline"]'); await settle(p);
+    if (en) check(!(await p.$('[data-row="invite-0"]')) && (await calls(p)).filter((c) => c[0] === "inviteDecline" && c[1] === W.id).length === 1, "cp17 one press declines, and the row goes");
+    await p.close();
+  }
+  const over = await open(on(null, { inviteNo: "This invitation is no longer open. The leader who sent it can send a new one.", inviteOver: true }), { overview: true });
+  await waitFor(over, "#invBub"); await press(over, '#invBub [data-act="invite-decline"]'); await settle(over);
+  check(await said(over, "#invBub") === "Invitation to Lighthouse team This invitation is no longer open. The leader who sent it can send a new one. Close", "cp17 one found to be over says so with Close alone", await said(over, "#invBub"));
+  await press(over, '#invBub [data-act="invite-close"]'); await settle(over); check(!(await over.$("#invBub")), "cp17 and Close takes it away");
+  const no = await open(on(null, { inviteNo: "Etiuda's servers did not answer." }), { overview: true });
+  await waitFor(no, "#invBub"); await press(no, '#invBub [data-act="invite-decline"]'); await settle(no);
+  check(/stays on its present team/.test(await said(no, "#invBub")) && /did not answer\. Decline Close$/.test(await said(no, "#invBub")), "cp17 one that could not be sent keeps its words and its press", await said(no, "#invBub"));
+  const far = await open(on({ same: false, owner: true, name: null, label: null }), { overview: true }); await waitFor(far, "#invBub");
+  check(await said(far, "#invBub") === "Invitation to another team Open until 12 Jan 2027. A team leader cannot join another team, so your desk stays on its present team. Decline Close",
+    "cp17 with no name, from another licence, to an owner: nothing that would not be true", await said(far, "#invBub"));
+  const shut = await open(on({ closed: true }), { overview: true }); await settle(shut); check(!(await shut.$("#invBub")), "cp17 one closed before is not said at the next start");
+  check(!some.length, "cp17 nothing is cut", some);
+});
+
 await leg("cp12", async () => {
   const day = (back) => new Date(Date.now() - back * 86400000).toISOString().slice(0, 10), days = { from: day(29), to: day(0) };
   const answer = (name, n) => ({ name, data: { format: 1, kind: "etiuda-desk-stats", desk: name, period: days, sync: day(0) + " 09:00", cards: [{ id: first, n, at: day(1) }], intents: [], misses: 1, langs: { en: n }, since: day(29), pairs: [], catalog: { id: CAT, rev: REV }, hash: "h" } });
@@ -460,9 +516,9 @@ await leg("cp12", async () => {
   await p.close();
 });
 
-await browser.close();
+await browser.close(); server.close();
 if (errors.length) check(false, "the page threw nothing", errors.slice(0, 3)); else check(true, "the page threw nothing");
-const EXPECTED = 42;
+const EXPECTED = 58;
 if (!ONLY && asserted !== EXPECTED) { failed++; process.stderr.write("  FAIL expected " + EXPECTED + " checks and made " + asserted + "\n"); }
 process.stdout.write(asserted + " checks, " + failed + " failed\n");
 process.exitCode = failed ? 1 : 0;

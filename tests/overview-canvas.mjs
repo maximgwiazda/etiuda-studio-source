@@ -21,16 +21,9 @@
  *       #main's box less the row's 46 px (twenty catalogs, the top of the page: shown, its pills and its "more" counting exactly
  *       those catalogs), and the control with every chip in view (five catalogs at 1440x900) does not show it
  *
- * THE SECOND ZONE (handoff, section 6), a team this Studio follows (studio:follow-state's view, stubbed):
- *   oc6 following a team one of whose catalogs was taken as a base: the zone stands beside the canvas at 1440 with no port, wire or
- *       arrow of its own (the wires are the led team's only), its cards in order (the one taken, then the one not taken), the
- *       catalog made of it carries the outlined chip; the control, a Studio following no team, has no zone and no heading
- *   oc7 the follow's six states, told by the shell one after another: the state line (dot, words, and "you are a member" only on
- *       joining, following and the first cause of not reached), the cards (none while joining, removed or refused; kept while not
- *       reached and moved) and the standing line (not on removed, refused or moved)
- *   oc8 the zone's links and the copy's chips lead where they say: whose team and the copy's outlined chip to Settings at Teams and
- *       keys with the followed team's row in view
- *   oc9 a follow that changes while the Overview shows repaints it at once: the zone appears with no visit elsewhere and back
+ * A CATALOG MADE FROM ANOTHER TEAM'S:
+ *   oc6 a catalog taken as a base from another team's says whose copy it is in a stated chip on its own card, with no act of its own, and is
+ *       no need of its own
  *   oc10 a header too narrow for its name and the words beside it (900x560, Polish, long names): the name takes at most two lines,
  *       the port's words and a team's desk count drop to a second line at the right, the port's dot stays on the card's edge and
  *       its wire starts there, and the page does not scroll sideways
@@ -192,11 +185,7 @@ async function boot(browser, w, h, o) {
       licence: async () => ({ error: null, licence: { status: "active" }, signIn: [], accountName: o.account }),
       teamNew: async (...a) => { window.__madeName = a[0]; (window.__made = window.__made || []).push(a.length); return { error: null, created: true, relay: true, team: { id: "t-0123456789abcdef" } }; },
     };
-    /* the followed team, and the shell's signal that it changed (oc9 sets a new one and calls the signal) */
     if (o.gated) window.__hold = new Promise((r) => { window.__open = r; });
-    window.__follow = o.follow || null;
-    base.followState = async () => ({ error: null, follow: window.__follow });
-    base.onFollowChanged = (fn) => { window.__followChanged = fn; };
     base.onLicenceChanged = (fn) => { window.__licChanged = fn; };
     window.STUDIO = new Proxy(base, { get(t, k) {
       if (k in t) return t[k];
@@ -265,30 +254,11 @@ async function rowCase(browser, o) {
   return r;
 }
 
-/* ---- oc6 to oc10: the second zone ---- */
-const SENT = [{ catalog: "qa-handbook", title: "QA handbook", rev: 10, date: "2026-11-28" }, { catalog: "escalation", title: "Escalation wording", rev: 3, date: "2026-11-26" }];
-const following = (state, sent, more) => Object.assign({ team: "t-halina", channel: "relay", leadName: "Halina", state, catalogs: sent, pending: [] }, more || {});
-/** One catalog, taken as a base from the followed team's first catalog at rev 9, open on a team of its own. */
-function zoneCase(follow, extra) {
+/* ---- oc6, oc10, oc12: a catalog taken as a base from another team's, open on a team of its own ---- */
+function copyCase(extra) {
   const c = cat(0, { base: { from: "qa-handbook", team: "t-halina", rev: 9 } });
-  return Object.assign({ catalogs: [c], tabs: [c.dir], teams: [team("t1", [c])], follow }, extra || {});
+  return Object.assign({ catalogs: [c], tabs: [c.dir], teams: [team("t1", [c])] }, extra || {});
 }
-const zoneRead = (page) => page.evaluate(() => {
-  const said = (el) => String((el && el.textContent) || "").replace(/ /g, " ");
-  const z = document.querySelector("#main [data-zone=member]"), c = document.querySelector("#main .canvas");
-  const zr = z && z.getBoundingClientRect(), cr = c && c.getBoundingClientRect();
-  const st = z && z.querySelector(".zst");
-  return {
-    zone: !!z, heading: document.querySelectorAll("#main .zh").length, beside: !!(zr && cr) && zr.left >= cr.right,
-    tied: z ? z.querySelectorAll(".port, [data-port-in], [data-port-out], svg.wires").length : 0, wires: document.querySelectorAll("#main .wires > path").length,
-    order: z ? Array.from(z.querySelectorAll(".zc[data-zone-catalog]")).map((x) => x.getAttribute("data-zone-catalog")) : [],
-    make: z ? z.querySelectorAll('.zc a[data-act="ov-follow"]').length : 0,
-    chips: Array.from(document.querySelectorAll("#main .canvas .cc.out, #main .canvas .cc.look")).map(said),
-    head: said(document.querySelector("#main .ov-sum .hn")),
-    amber: !!(st && st.querySelector(".st-dot.look")), state: said(st),
-    cards: z ? z.querySelectorAll(".zc").length : 0, none: z ? z.querySelectorAll(".zc.none").length : 0, standing: z ? z.querySelectorAll(".zstand").length : 0,
-  };
-});
 
 async function main() {
   clearScratch(SCRATCH);
@@ -383,88 +353,17 @@ async function main() {
         "oc5 the row shows exactly while a need's first amber chip is out of view, its pills and its count those catalogs, and a page with every chip in view does not show it", { many, control });
     }
     if (on("oc6")) {
-      const page = await boot(browser, 1440, 900, zoneCase(following("following", SENT)));
-      const r = await zoneRead(page);
-      await page.close();
-      const control = await boot(browser, 1440, 900, zoneCase(null));
-      const c = await zoneRead(control);
-      await control.close();
-      check(r.zone && r.heading === 2 && r.beside && r.tied === 0 && r.wires === 1 && r.order.join() === "qa-handbook,escalation" && r.make === 0
-        && r.chips.indexOf("your own catalog, a copy of QA handbook from Halina's team") >= 0
-        && r.head === c.head && !c.zone && c.heading === 0,
-        "oc6 a followed team stands in a zone of its own beside the canvas, tied to nothing, its cards in order, and the catalog taken as a base says whose copy it is on its own card and is no need of its own; with no team followed there is no zone", { r, c });
-    }
-    if (on("oc7")) {
-      const page = await boot(browser, 1440, 900, zoneCase(following("joining", [])));
-      const seen = {};
-      const want = {
-        joining: { amber: true, tail: true, cards: 0, none: 0, standing: 1, words: tableSaid("waiting for the team leader to accept this Studio").en },
-        following: { amber: false, tail: true, cards: 2, none: 0, standing: 1, words: "revisions arrive" },
-        unverified: { amber: true, tail: true, cards: 2, none: 0, standing: 1, words: tableSaid("not verified: not signed by the team leader known here").en },
-        unread: { amber: true, tail: false, cards: 0, none: 0, standing: 1, words: "membership not readable here: leave, and join again with a new invitation" },
-        removed: { amber: true, tail: false, cards: 0, none: 0, standing: 0, words: "taken off the team; a new invitation brings this Studio back" },
-        refused: { amber: true, tail: false, cards: 0, none: 0, standing: 0, words: "not admitted; a new invitation can be asked for" },
-      };
-      const views = { joining: following("joining", []), following: following("following", SENT), unverified: following("not-reached", SENT, { cause: "unverified" }),
-        unread: following("not-reached", [], { cause: "unread" }), removed: following("removed", SENT), refused: following("refused", SENT) };
-      for (const k of Object.keys(views)) {
-        await page.evaluate((v) => { window.__follow = v; return window.__followChanged && window.__followChanged(); }, views[k]);
-        await sleep(400);
-        const r = await zoneRead(page), w = want[k];
-        const tail = /you are a team member/.test(r.state);
-        seen[k] = { ok: r.zone && r.amber === w.amber && tail === w.tail && r.state.indexOf(w.words) === 0 && r.cards === w.cards && r.none === w.none && r.standing === w.standing, state: r.state, cards: r.cards, standing: r.standing, amber: r.amber };
-      }
-      await page.close();
-      check(Object.values(seen).every((x) => x.ok), "oc7 the six states (not reached by either cause) each say their own line, the member tail only on joining, following and not verified, and keep or drop the cards and the standing line as the rules say", seen);
-    }
-    if (on("oc8")) {
-      const root8 = path.join(SCRATCH, "projects8");
-      fs.mkdirSync(root8, { recursive: true });
-      const A = await Studio.newProject(root8, "Harbour lamps", [{ code: "en", name: "English" }]);
-      const opens = { [A.dir]: await wire(Studio.openProject(A.dir)) };
-      const o = zoneCase(following("following", SENT));
-      o.catalogs[0].dir = A.dir; o.tabs = [A.dir]; o.teams = [team("t1", o.catalogs)]; o.opens = opens;
-      const page = await boot(browser, 900, 360, o);
-      const settled = () => page.evaluate(() => {
-        const row = document.querySelector('#main .sx-row[data-row="follow"]'), m = document.querySelector("#main").getBoundingClientRect();
-        const q = row && row.getBoundingClientRect();
-        /* the box that scrolls the row, and how far it must scroll to bring the row to its top (as far as it can) */
-        let sc = row && row.parentElement;
-        while (sc && !(sc.scrollHeight > sc.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(sc).overflowY))) sc = sc.parentElement;
-        const want = sc ? Math.min(Math.round(q.top - sc.getBoundingClientRect().top + sc.scrollTop), sc.scrollHeight - sc.clientHeight) : 0;
-        const brought = !!sc && want > 0 && Math.abs(sc.scrollTop - want) <= 2;
-        /* in view, and its scroller moved to bring it as near the top as the page allows (scrollIntoView's start) */
-        return { screen: window.STUDIO_READY && window.STUDIO_READY.screen, row: !!row, rowTop: q ? Math.round(q.top - m.top) : null, scrolled: sc ? sc.scrollTop : null, want, inView: brought && q.top >= m.top - 1 && q.top < m.bottom - 20,
-          tab: (document.querySelector("#tabs .tab.on[data-dir]") || { getAttribute: () => "" }).getAttribute("data-dir") };
+      const page = await boot(browser, 1440, 900, copyCase());
+      const r = await page.evaluate(() => {
+        const c = document.querySelector("#main .canvas .cc.out");
+        return { said: c && String(c.textContent).replace(/\u00a0/g, " ").trim(), act: c && c.getAttribute("data-act"), head: String((document.querySelector("#main .ov-sum .hn") || {}).textContent || "") };
       });
-      const back = async () => { await press(page, '#tabs .tab[data-act="to-projects"]'); await sleep(700); await press(page, '#rail [data-act="home"][data-v="overview"]'); await sleep(900); };
-      const seen = {};
-      for (const [k, sel] of [["whose team", "#main [data-zone=member] .zwho"], ["the copy's outlined chip", "#main .canvas .cc.out"]]) {
-        await back();
-        const pressed = await press(page, sel);
-        await sleep(1500);
-        const r = await settled();
-        seen[k] = Object.assign({ pressed, ok: pressed && /settings/.test(String(r.screen)) && r.row && r.inView }, r);
-        await page.evaluate(() => { const x = document.querySelector('#tabs .tab[data-band^="screen:"] [data-act="close-screen"]'); if (x) x.click(); });
-        await sleep(500);
-      }
       await page.close();
-      check(Object.values(seen).every((x) => x.ok), "oc8 whose team and the copy's chip open Settings at Teams and keys with the followed team's row in view", seen);
-    }
-    if (on("oc9")) {
-      const page = await boot(browser, 1440, 900, zoneCase(null));
-      const before = await zoneRead(page);
-      await page.evaluate((v) => { window.__follow = v; return window.__followChanged && window.__followChanged(); }, following("following", SENT));
-      await sleep(600);
-      const after = await zoneRead(page);
-      const where = await page.evaluate(() => window.STUDIO_READY && window.STUDIO_READY.screen);
-      await page.close();
-      check(!before.zone && after.zone && after.order.length === 2 && where === "projects",
-        "oc9 a follow told while the Overview shows is painted at once, with no visit elsewhere and back", { before: before.zone, after: after.zone, order: after.order, where });
+      check(!!r.said && r.act === null && r.head === "", "oc6 a catalog taken as a base from another team's says whose copy it is on its own card, with no act, and is no need of its own", r);
     }
     if (on("oc10")) {
       const longName = "Harbour lamps and the winter lighting schedule for the eastern breakwater and both piers";
-      const o = zoneCase(following("following", SENT));
+      const o = copyCase();
       o.catalogs[0].name = longName;
       o.teams = [Object.assign(team("t1", o.catalogs), { name: "North quay and the long winter shift with weekend cover" })];
       const page = await boot(browser, 900, 560, o);
@@ -523,7 +422,7 @@ async function main() {
       check(ok, "oc11 a catalog whose only waiting thing is a teammate's row, a flagged card, an AI draft (service set) or a finding shows \"Review: 1\" with its Review never opened, and counts in the head; with nothing waiting, or a draft and no service, it shows no chip and does not count", got);
     }
     if (on("oc12")) {
-      const o = zoneCase(following("following", SENT), { facts: {}, reviews: {} });
+      const o = copyCase({ facts: {}, reviews: {} });
       const dir = o.catalogs[0].dir;
       o.facts[dir] = { changes: 3 }; o.reviews[dir] = { files: 2 };
       const page = await boot(browser, 1440, 900, o);
@@ -628,7 +527,8 @@ async function main() {
       const once = await boot(browser, 1440, 900, { catalogs: three, tabs: [], teams: [team("rv", three)], failOnce: [three[0].dir], reviews: { [three[0].dir]: { files: 2 } } });
       const before = await rvRead(once);
       const chipBefore = await rvChipsOf(once, three[0].dir);
-      await once.evaluate(() => window.__followChanged && window.__followChanged());
+      await press(once, '#rail [data-act="home"][data-v="library"]'); await sleep(300);
+      await press(once, '#rail [data-act="home"][data-v="overview"]');
       await sleep(900);
       const next = await rvRead(once);
       await once.close();
@@ -994,11 +894,10 @@ async function main() {
         "oc29 team cards whose wires meet in height take their lanes together, wide and narrow; one card, and cards whose wires do not meet, draw byte for byte as each does alone", seen);
     }
     if (on("oc26") || on("oc27")) {
-      /* c0 open; c1 closed, a copy of the followed team's catalog (its chip leads to Settings); c2 closed, a copy of a team no longer followed
-         (its chip is stated); c3 closed with edits not published. All four on one team, so every one is drawn. */
-      const cs = [cat(0), cat(1, { base: { from: "qa-handbook", team: "t-halina", rev: 10 } }), cat(2, { base: { from: "x", team: "t-gone", rev: 1 } }), cat(3)];
-      const page = await boot(browser, 1440, 900, { catalogs: cs, tabs: [cs[0].dir], teams: [team("t1", cs)], facts: { [cs[3].dir]: { changes: 2 } },
-        follow: following("following", [SENT[0]]) });
+      /* c0 open; c1 closed; c2 closed, a copy of another team's catalog (its chip is stated); c3 closed with edits not
+         published (its chip has an act). All four on one team, so every one is drawn. */
+      const cs = [cat(0), cat(1), cat(2, { base: { from: "x", team: "t-gone", rev: 1 } }), cat(3)];
+      const page = await boot(browser, 1440, 900, { catalogs: cs, tabs: [cs[0].dir], teams: [team("t1", cs)], facts: { [cs[3].dir]: { changes: 2 } } });
       const cardAt = (i) => '#main .cv[data-dir="' + cs[i].dir + '"]';
       /* The middle of `sel` inside the card, or the card's empty ground: the midpoint between its rev and its chips. */
       const spot = (i, sel) => page.evaluate((c, s) => {
@@ -1021,11 +920,11 @@ async function main() {
         for (const theme of ["light", "dark"]) {
           await page.evaluate((t) => document.documentElement.setAttribute("data-theme", t), theme);
           await away();
-          const rest = await look(2), rest1 = await look(1);
+          const rest = await look(2), rest1 = await look(3);
           const at = {};
           for (const [k, sel] of [["ground", ""], ["name", ".nm b"], ["rev", ".cvh > .mono"], ["stated chip", ".cc"]]) { await over(await spot(2, sel)); at[k] = await look(2); }
-          await over(await spot(1, ".cc[data-act]"));
-          const chip = await look(1);
+          await over(await spot(3, ".cc[data-act]"));
+          const chip = await look(3);
           await away();
           seen[theme] = { rest: [rest.ground, rest.border], at: Object.fromEntries(Object.entries(at).map(([k, v]) => [k, { look: [v.ground, v.border], cursor: v.cursor, still: v.place === rest.place }])),
             chip: chip.ground === rest1.ground && chip.border === rest1.border, chipCursor: chip.cursor };
@@ -1049,7 +948,7 @@ async function main() {
         const click = (q, o) => page.mouse.click(q.x, q.y, o);
         const drag = async (a, b) => { await page.mouse.move(a.x, a.y); await page.mouse.down(); await page.mouse.move((a.x + b.x) / 2, (a.y + b.y) / 2); await page.mouse.move(b.x, b.y); await page.mouse.up(); };
         const select = async () => { await drag({ x: rev.l + 1, y: rev.y }, { x: g2.x, y: g2.y }); selected = await page.evaluate(() => String(getSelection() || "")); };
-        const g2 = await spot(2), g1 = await spot(1), rev = await spot(2, ".cvh > .mono"), port = await spot(2, ".port.edge"), chip1 = await spot(1, ".cc[data-act]"), g0 = await spot(0, ".cvh");
+        const g2 = await spot(2), g1 = await spot(3), rev = await spot(2, ".cvh > .mono"), port = await spot(2, ".port.edge"), chip1 = await spot(3, ".cc[data-act]"), g0 = await spot(0, ".cvh");
         const got = {
           name: await opened(async () => click(await spot(2, ".nm b"))), ground: await opened(() => click(g2)), rev: await opened(() => click(rev)),
           stated: await opened(async () => click(await spot(2, ".cc"))), portIn: await opened(() => click({ x: port.l + 3, y: port.y })),
@@ -1069,11 +968,10 @@ async function main() {
         };
         const said = await page.evaluate((c) => { const e = document.querySelector(c); return { role: e.getAttribute("role"), act: e.getAttribute("data-act"), links: e.querySelectorAll('[data-act="open"]').length,
           stops: e.querySelectorAll('[tabindex="0"]').length }; }, cardAt(2));
-        /* last, since it leaves the Overview */
         const chipOpened = await opened(() => click(chip1));
         const at = await page.evaluate(() => window.STUDIO_READY && window.STUDIO_READY.screen);
         const one = (v) => v.length === 1 && v[0] === cs[2].dir;
-        check(Object.values(got).every(one) && Object.values(none).every((v) => v.length === 0) && chipOpened.length === 0 && at === "settings-tab" && selected.length > 0
+        check(Object.values(got).every(one) && Object.values(none).every((v) => v.length === 0) && chipOpened.length === 1 && chipOpened[0] === cs[3].dir && at === "projects" && selected.length > 0
           && said.role === "group" && said.act === null && said.links === 1 && said.stops === 1,
           "oc27 a press anywhere on a closed card opens its catalog once, as its name does; its chips keep their own act, and a drag, a press that ends elsewhere, a right press, the port's outer half and an open card's ground open nothing", { got, none, selected, said, chipOpened, at });
       }
@@ -1108,14 +1006,6 @@ function plantPhase() {
       /* the row shown whether or not a chip is out of view */
       { mark: "ov-row-in-view", leg: "oc5", rel: "ui/app.js",
         line: "      const inView = false; /* plant:ov-row-in-view */" },
-      /* the second zone not painted */
-      { mark: "cz-zone", leg: "oc6", rel: "ui/app.js", line: "      + (S.follow ? \"</div></div>\" : \"\")" },
-      /* the member tail on every state */
-      { mark: "cz-tail", leg: "oc7", rel: "ui/app.js", line: "    const tail = true;" },
-      /* Settings opened without the followed team's row brought into view */
-      { mark: "cz-follow-row", leg: "oc8", rel: "ui/app.js", line: "      const row = null;" },
-      /* the home tab not repainted on a follow change */
-      { mark: "cz-repaint", leg: "oc9", rel: "ui/app.js", line: "    home = false;" },
       /* the headers not wrapping */
       { mark: "cz-wrap", leg: "oc10", rel: "ui/index.html", line: ".ov .cv.open .cvh,.ov .cv.team .cvh{flex-wrap:nowrap;row-gap:4px}" },
       /* a catalog's Review count never read: only a Review opened this session says its number */

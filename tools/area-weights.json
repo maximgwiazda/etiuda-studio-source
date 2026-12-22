@@ -18,7 +18,6 @@
   "tests/sign-check.mjs": 66,
   "tests/licence-service.mjs": 64,
   "tests/import.mjs": 62,
-  "tests/follow.mjs": 60,
   "tests/machine-lock.mjs": 60,
   "tests/team-leave.mjs": 60,
   "tests/team-desks.mjs": 59,

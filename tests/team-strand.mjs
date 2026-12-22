@@ -44,7 +44,6 @@ const ONLY = process.env.TEAM_STRAND_ONLY || "";
 const RELAY_FOLDER = "C:\\Users\\lead\\AppData\\Etiuda\\relay\\0123456789abcdef0123456789abcdef";
 const FOLDER_SENTENCE = "This catalog is on no team, so it publishes nowhere yet. Put it on a team, or make one first."; /* was "this catalog has no folder yet: choose the folder the team reads from first" until 2026-11-26 (no folder is chosen now) */
 const FIRST_PUBLISH = "Teammates receive this catalog once it is first published.";
-const WAITING = tableSaid("Waiting for the team leader to publish the first revision.").en;
 
 let asserted = 0, failed = 0;
 function check(cond, line) {
@@ -320,38 +319,6 @@ async function main() {
       "974c12 the Team page says beside the catalog's link that it is not published yet");
     check(!/data-act="publish"/.test(html),
       "974c12 the Team page offers no publish press (a catalog act, in the Library)");
-  });
-
-  await leg("974c12d", async () => {
-    clearScratch(SCRATCH);
-    fs.mkdirSync(SCRATCH, { recursive: true });
-    const Store = await import("../src/team-store.mjs");
-    const Member = await import("../src/member.mjs");
-    const Relay = await import("../src/relay.mjs");
-    const ud = path.join(SCRATCH, "desk");
-    fs.mkdirSync(ud, { recursive: true });
-    const teamId = "t-" + crypto.randomBytes(8).toString("hex");
-    const tf = Store.teamsFile(ud);
-    const lead = { keyId: "studio-lantern", public: "ab".repeat(32) };
-    Store.keepFollowing(tf, vault, teamId, {
-      relay: { rt: "ab".repeat(16), url: Relay.RELAY_URL }, member: "k-" + crypto.randomBytes(8).toString("hex"),
-      leadName: "Lantern lead",
-    }, { lead, chain: [], keys: {} });
-    Store.markFollowing(tf, teamId, "following");
-    const mirror = Member.followMirror(tf, teamId);
-    fs.mkdirSync(mirror, { recursive: true });
-    fs.writeFileSync(path.join(mirror, "etiuda-team.json"), JSON.stringify({ id: teamId, catalogs: ["c-wick"], channel: { kind: "relay", rt: "ab".repeat(16), url: Relay.RELAY_URL } }) + NL);
-    const view = Member.followView(tf, vault);
-    check(!!view && view.state === "following" && Array.isArray(view.catalogs) && view.catalogs.length === 0
-      && Array.isArray(view.pending) && view.pending.length === 1 && view.pending[0] === "c-wick",
-      "974c12d a catalog the team lists and has not published is pending, and catalogs stays the editions");
-    const home = loadPage({ api: {}, uiLang: "en" });
-    home.page.S.follow = {
-      state: "following", leadName: "Lantern lead", catalogs: [], pending: ["c-wick"],
-    };
-    const html = home.page.followedRowHtml();
-    check(textOf(html).indexOf(WAITING) >= 0 && /data-waiting-edition/.test(html),
-      "974c12d an admitted desk says it waits for the lead's first edition");
   });
 
   process.stdout.write("team-strand: " + asserted + " assertions, " + failed + " failed" + NL);

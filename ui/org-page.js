@@ -103,6 +103,7 @@
   function needs(m) {
     const a = [];
     if (!managed() && m.org.noOwner === true) a.push({ go: "admins", label: T("Ownership"), why: T("no owner"), say: T("This licence has no owner") });
+    if (m.org.away && !m.org.request) a.push({ go: "admins", label: T("Ownership"), why: T("owner away"), say: T("The owner has not signed in for {N} days", { N: N(m.org.away.days) }) });
     if (asking()) a.push({ go: "people", label: T("Seats"), why: T("choose"), say: T("Who may take a seat") });
     if (!managed() && over(m)) a.push({ go: "people", label: T("Seats"), why: T("over"), say: T("More seats are in use than bought") });
     if (!teamsKnown()) return a;
@@ -185,7 +186,7 @@
   /** What waits on a team's people, on its line: how many, amber past 14 days. A change of its team leader stands there alone. */
   const pendHtml = (t, dot) => (t.o && t.lead && !t.w ? '<span class="pw ' + (t.o.lapsed ? "amber" : "violet") + '">' + dot + esc(T("{N} waiting", { N: N(t.o.n) })) + "</span>" : "");
   const avHtml = (m, p, cls, x, y, size, idx) => '<span class="bav' + cls + (p && p === m.owner ? " own" : "") + '" data-a="' + idx + '" aria-hidden="true" style="left:' + (x - size / 2) + "px;top:" + (y - size / 2)
-    + "px;width:" + size + "px;height:" + size + 'px">' + esc(initials(nameOf(m, p))) + "</span>";
+    + "px;width:" + size + "px;height:" + size + 'px">' + window.STUDIO_FACES.in("org", p, esc(initials(nameOf(m, p)))) + "</span>";
   function drawBoard() {
     const bd = $("#ogBoard"), inn = $("#ogBoardIn"), m = model();
     if (!bd || !inn || !B) return;
@@ -226,7 +227,7 @@
       } else if (x.k === "xref") {
         const ln = nameOf(m, x.t.lead);
         html += '<div class="bi xref act" data-i="' + x.idx + '" data-t="' + esc(x.t.team) + '" ' + st1 + tree(1) + ' title="' + esc(T("{TEAM} stands with {LEADER}'s other teams", { TEAM: x.t.name, LEADER: ln })) + '"><div class="l1">'
-          + cut + esc(x.t.name) + '</span><span class="xa" aria-hidden="true">' + esc(initials(ln)) + "</span></div></div>";
+          + cut + esc(x.t.name) + '</span><span class="xa" aria-hidden="true">' + window.STUDIO_FACES.in("org", x.t.lead, esc(initials(ln))) + "</span></div></div>";
       } else if (x.k === "free") {
         dot("free", 3.6);
         html += '<div class="bi free act" data-i="' + x.idx + '" data-p="' + esc(x.p) + '" ' + st1 + tree(1) + ' title="' + esc(nameOf(m, x.p)) + '"><div class="l1">' + cut + esc(nameOf(m, x.p)) + "</span></div></div>";
@@ -375,10 +376,10 @@
         : t.lead ? "<small>" + esc(l ? l.shown : T("Team leader")) + (t.o ? " " + pendHtml(t, "\u00b7 ") : "") + "</small>" : '<small class="amber">' + esc(T("No team leader")) + "</small>";
       const people = (t.lead ? [t.lead] : []).concat(t.members.filter((p) => p !== t.lead), t.off);
       html += '<div class="tcard" data-t="' + esc(t.team) + '" style="width:' + cw + 'px"><div class="th act" data-t="' + esc(t.team) + '" role="treeitem" aria-level="1" aria-selected="false" aria-expanded="true">'
-        + (t.lead ? '<span class="si-av' + (t.lead === m.owner ? " own" : "") + '" aria-hidden="true">' + esc(initials(l ? l.shown : "")) + "</span>" : '<span class="ring big" aria-hidden="true"></span>')
+        + (t.lead ? '<span class="si-av' + (t.lead === m.owner ? " own" : "") + '" aria-hidden="true">' + window.STUDIO_FACES.in("org", t.lead, esc(initials(l ? l.shown : ""))) + "</span>" : '<span class="ring big" aria-hidden="true"></span>')
         + '<span class="tt"><b>' + esc(t.name) + "</b>" + sub + '</span><span class="n">' + esc(T("people: {N}", { N: N(t.size) })) + '</span></div><div class="chips" role="group">'
         + people.map((p) => '<div class="pchip act" data-t="' + esc(t.team) + '" data-p="' + esc(p) + '" role="treeitem" aria-level="2" aria-selected="false"><span class="si-av s" aria-hidden="true">'
-          + esc(initials(nameOf(m, p))) + '</span><span class="cut">' + esc(nameOf(m, p)) + "</span></div>").join("") + "</div></div>";
+          + window.STUDIO_FACES.in("org", p, esc(initials(nameOf(m, p)))) + '</span><span class="cut">' + esc(nameOf(m, p)) + "</span></div>").join("") + "</div></div>";
     });
     inn.style.cssText = "width:" + W + "px";
     inn.innerHTML = html;
@@ -553,6 +554,23 @@
       + esc(T("Choose above, or keep the choice as it stands. It can be changed at any time.")) + '</small></span><button type="button" class="btn sm go" data-act="switch-ask">' + esc(T("Keep this choice")) + "</button></div>";
     return h;
   }
+  /* AN OWNER WHO DOES NOT SIGN IN, as the service tells a co-administrator alone: the button to ask for the ownership, or the request that stands,
+     whose it is, when it passes and how its email went. */
+  function awayHtml(o) {
+    const q = o.request, day = (d) => ADM.dayOf(d).replace(/ /g, "\u00a0");
+    if (!o.away || asOf() !== "coadmin") return "";
+    const row = (b, small, act) => '<div class="ph-fact amber" data-og-away><span class="ring" aria-hidden="true"></span><span class="tt"><b>' + esc(b) + "</b><small>" + esc(small) + "</small></span>" + act + "</div>";
+    const head = T("The owner has not signed in for {N} days", { N: N(o.away.days) });
+    if (!q) return row(head, T("A co-administrator can ask for ownership. The owner then has 7 days to sign in and keep it."),
+      '<button type="button" class="btn sm" data-act="og-act" data-v="request" data-og-anchor="request"' + (st().busy ? " disabled" : "") + ">" + esc(T("Request ownership")) + "</button>");
+    const v = { PERSON: q.name || q.address || T("Co-administrator"), ASKED: day(q.asked), ENDS: day(q.ends) };
+    /* An email still to go: no day to name, since the owner's days start once it does. */
+    if (q.mail !== "sent") return row(head, (q.you ? T("This account asked for ownership on {ASKED}.", v) : T("{PERSON} asked for ownership on {ASKED}.", v)) + " "
+      + T("The email to the owner may not have been sent, so the 7 days have not started. Etiuda tries again each day."), "");
+    return row(head, (q.you ? T("This account asked for ownership on {ASKED}. It passes to this account after {ENDS}, unless the owner signs in first.", v)
+      : T("{PERSON} asked for ownership on {ASKED}. It passes to them after {ENDS}, unless the owner signs in first.", v)) + " "
+      + T("The owner was emailed."), "");
+  }
   /* ADMINISTRATORS, over their list: a licence with no owner, what was taken over or lapsed, then Add a co-administrator. */
   function adminsHead(m) {
     const A1 = ADM, o = m.org;
@@ -569,7 +587,7 @@
     const take = o.noOwner === true && asOf() === "coadmin" ? '<div class="ph-fact amber" data-og-take><span class="ring" aria-hidden="true"></span><span class="tt"><b>' + esc(T("This licence has no owner")) + "</b><small>"
       + esc(T("The owner's account was deleted. Any co-administrator can take ownership.")) + '</small></span><button type="button" class="btn sm go" data-act="og-act" data-v="take" data-og-anchor="take"' + (st().busy ? " disabled" : "") + ">" + esc(T("Take ownership")) + "</button></div>" : "";
     const add = adminAs() ? '<div class="og-admin-btns"><button type="button" class="btn sm" data-act="og-act" data-v="co-add" data-og-anchor="co-add" aria-expanded="false">' + I("add") + esc(T("Add a co-administrator")) + "</button></div>" : "";
-    return take + notes + lapsed + add;
+    return take + awayHtml(o) + notes + lapsed + add;
   }
   /** What the list is asked to show, by the brief's join: scope is null for everyone, "admins", a team id, "none" or a leader. */
   function listScope() {
@@ -609,7 +627,7 @@
     const el = $("#ogList"), m = model(), g = st(), L = listNow();
     if (!el || !m || !L) return;
     const scope = listScope();
-    const slots = L.draw(el, { org: m.org, people: m.ppl, unread: !!g.peopleSaid, scope, q: g.q, asked: g.asked, busy: !!g.busy, byDay: ADM.saidByDay, ownerName: isOwnerAs() && S.lic && typeof S.lic.accountName === "string" ? S.lic.accountName.trim() : "", act: listAct, open: listOpen, said: listSaid, place: g.view !== "org", listed: (n) => { const b = $('#main [data-act="og-export"]'); if (b && st().view !== "org") b.disabled = !n; }, save: API && API.orgExport ? listSave : undefined }) || {};
+    const slots = L.draw(el, { org: m.org, people: m.ppl, unread: !!g.peopleSaid, scope, q: g.q, asked: g.asked, busy: !!g.busy, byDay: ADM.saidByDay, ownerName: isOwnerAs() && S.lic && typeof S.lic.accountName === "string" ? S.lic.accountName.trim() : "", act: listAct, open: listOpen, said: listSaid, place: g.view !== "org", face: (p, inner) => window.STUDIO_FACES.in("org", p, inner), faceVer: window.STUDIO_FACES.ver, listed: (n) => { const b = $('#main [data-act="og-export"]'); if (b && st().view !== "org") b.disabled = !n; }, save: API && API.orgExport ? listSave : undefined }) || {};
     /* Team leaders is everyone, filtered to them, through the list's own filter. */
     const want = g.view === "leaders" ? "leaders" : "all";
     if (L.model && (L.model.filter === "leaders") !== (want === "leaders")) L.filter(want);
@@ -768,6 +786,8 @@
     if (g.q) FOUND = find(g.q);
     g.peopleMs = performance.now() - t0;
     redraw();
+    /* Drawn whichever read is newest by then: what is kept is what the last list named. */
+    window.STUDIO_FACES.load("org").then((changed) => { if (changed) redraw(); }); /* plant:faces-org-load */
     /* The list is indexed in the first idle moment where it is not shown yet, so the first search or People opens without it. */
     if (!$("#ogList") && !g.peopleSaid) (window.requestIdleCallback || setTimeout)(() => { const L = listNow(), m = model(); if (L && L.prepare && m && m.ppl && !$("#ogList")) L.prepare({ org: m.org, people: m.ppl }); });
   }
@@ -924,9 +944,11 @@
       case "stop": return T("Remove {PERSON} as team leader", { PERSON: nameIs(a.persons[0]) });
       case "transfer": return T("Transfer ownership of {ORG}", { ORG: orgName() });
       case "take": return T("Take ownership of {ORG}", { ORG: orgName() });
+      case "request": return T("Request ownership of {ORG}", { ORG: orgName() });
       default: { const t = model().byTeam.get(a.team); if (!t) return ""; return t.lead || t.w ? T("Change the team leader of {TEAM}", { TEAM: t.label }) : T("Give {TEAM} a team leader", { TEAM: t.label }); }
     }
   }
+  const ownerSaid = (m) => nameIs(m.owner) || T("Owner");
   function actSub(a) {
     const m = model();
     if (a.run) return T("{N} of {M} done", { N: N(a.run.done), M: N(a.run.of) });
@@ -936,6 +958,7 @@
     if (a.kind === "co-remove") { const c = coOf(a.persons[0]); return c && c.since ? T("co-administrator since {DATE}", { DATE: typeof c.since === "number" ? dayMs(c.since) : ADM.dayOf(c.since) }) : ""; }
     if (a.kind === "leader") { const t = m.byTeam.get(a.team); return t ? T("people: {N}", { N: N(t.size) }) : ""; }
     if (a.kind === "make" || a.kind === "stop") return (pOf(a.persons[0]) || {}).address || "";
+    if (a.kind === "request" && m.org.away) return T("{OWNER} · last signed in {DATE}", { OWNER: ownerSaid(m), DATE: ADM.dayOf(m.org.away.since) });
     return "";
   }
   /* CHANGE TEAM LEADER: team leaders who lead no team first, then the team's own people; anyone with a seat is found by name, team leaders
@@ -991,7 +1014,7 @@
   const rowsOf = (a) => (a.kind === "leader" ? leaderRows(a) : picksTeam(a) ? teamRows(a) : coRows(a));
   function rowsHtml(a) {
     return rowsOf(a).map((r) => { const on = a.pick === r.v;
-      return "<li" + saidOn("option", on) + (r.no ? ' class="no" aria-disabled="true"' : ' tabindex="0" data-act="og-act-pick" data-v="' + esc(r.v) + '"') + '><span class="vb-av' + (r.team ? " sq" : "") + '" aria-hidden="true">' + (r.team ? TEAM_ICON : esc(r.v.charAt(0) === "@" ? "@" : initials(r.name)))
+      return "<li" + saidOn("option", on) + (r.no ? ' class="no" aria-disabled="true"' : ' tabindex="0" data-act="og-act-pick" data-v="' + esc(r.v) + '"') + '><span class="vb-av' + (r.team ? " sq" : "") + '" aria-hidden="true">' + (r.team ? TEAM_ICON : window.STUDIO_FACES.in("org", r.v, esc(r.v.charAt(0) === "@" ? "@" : initials(r.name))))
         + '</span><span class="ax-tt"><b>' + esc(r.name) + "</b>" + (r.sub ? "<small>" + esc(r.sub) + "</small>" : "") + "</span>" + (on ? I("accept").replace('class="ic"', 'class="ic tick"') : "") + "</li>"; }).join("");
   }
   function outHtml(a) {
@@ -1052,6 +1075,7 @@
     }
     if (a.kind === "co-remove") return p + esc(youAre(a.persons[0]) ? T("You lose access to this tab at once. Your teams and work are unchanged.") : T("{PERSON} loses access to this tab at once. Their teams and work are unchanged.", { PERSON: nameIs(a.persons[0]) })) + "</p>";
     if (a.kind === "take") return p + esc(m.coadmins.filter((c) => c.person).length > 1 ? T("This account becomes the licence's owner at once. The other co-administrators keep their role and see the change in Administration.") : T("This account becomes the licence's owner at once.")) + "</p>";
+    if (a.kind === "request") return p + esc(T("{OWNER} is emailed now. Unless they sign in within 7 days, ownership transfers to you.", { OWNER: ownerSaid(m) })) + "</p>";
     return "";
   }
   const mostOrders = () => T("Up to 50 people can be changed at a time with a work account.");
@@ -1320,6 +1344,7 @@
     if (a.kind === "stop" && API.licenceLeadStop) return adminRun(() => API.licenceLeadStop(a.persons[0], readFor()), a);
     if (a.kind === "transfer" && a.pick) return adminRun(() => API.licenceTransfer(a.pick, shown), a);
     if (a.kind === "take") return adminRun(() => API.licenceTake(shown), a);
+    if (a.kind === "request" && API.licenceOwnerRequest) return adminRun(() => API.licenceOwnerRequest(shown), a);
     return null;
   }
 

@@ -36,11 +36,6 @@
  *        (data-total="editions") since the canvas, from its tile before
  *   pr19 the Library's and Overview's search fold accents as the desk's library search does: a Polish name typed without
  *        its marks finds the catalog (the read's note at its foot)
- *   pr20 the Settings row says the lapse step, for grace, read-only, lapsed and gone, in both languages (moved 2026-11-29: the
- *        Overview's map is gone, and a team's licence step on its card is a later build of the canvas; was: "Overview's channel
- *        line says the same lapse step the Settings row says, for grace, read-only, lapsed and gone, in both languages, and a
- *        team in good standing still says "the relay"; after the notice is closed the map still says the step", the read
- *        finding 7)
  *   pr21 the Library's and Overview's search folds Polish "ł" and "Ł" to "l" on both sides (board 1005)
  *
  * PROVED BY MAKING IT FAIL, as tests/object-menus.mjs is: each check's plant is written over its file, a child runs that
@@ -85,7 +80,7 @@ const UI = path.join(ROOT, "ui", "index.html");
 const SCRATCH = path.join(ROOT, "scratch", "project-rows");
 const ONLY = process.env.PROJECT_ROWS_ONLY || "";
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const IDS = ["pr22", "pr23", "pr1", "pr2", "pr3", "pr4", "pr5", "pr6", "pr7", "pr8", "pr9", "pr10", "pr11", "pr12", "pr13", "pr14", "pr15", "pr16", "pr17", "pr18", "pr19", "pr20", "pr21"];
+const IDS = ["pr22", "pr23", "pr1", "pr2", "pr3", "pr4", "pr5", "pr6", "pr7", "pr8", "pr9", "pr10", "pr11", "pr12", "pr13", "pr14", "pr15", "pr16", "pr17", "pr18", "pr19", "pr21"];
 const require = createRequire(import.meta.url);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 function no(id, why) { console.error(id + " " + why); return false; }
@@ -757,84 +752,6 @@ const CHECKS = {
     w.P.S.q = ""; w.P.S.tabs = [];
     return true;
   },
-  /* The map's channel and the Settings row for a team this Studio joined. The row's first line is the step; the dates
-     are further lines, and the channel is one line, so the step is what the two must share. */
-  async pr20() {
-    const STEPS = ["grace", "read-only", "lapsed", "gone"];
-    const GOOD = { en: "the relay", pl: "przekaźnik" };
-    /* The map says the copywriter's short phrase per step; the Settings row's sentence is the fold's hover. */
-    const PHRASE = {
-      "grace": { en: "the relay, licence ended", pl: "przekaźnik, licencja wygasła" },
-      "read-only": { en: "the relay, read-only", pl: "przekaźnik, tylko do odczytu" },
-      "lapsed": { en: "the relay, stopped", pl: "przekaźnik wstrzymany" },
-      "gone": { en: "the relay's copy deleted", pl: "kopia na przekaźniku usunięta" },
-    };
-    const tipOf = (html) => {
-      const found = Array.from(String(html).matchAll(/<div class="dm-fold[^"]*"(?: title="([^"]*)")? style=/g));
-      return found.length >= 2 && found[1][1] != null ? unesc(found[1][1]) : "";
-    };
-    let standReply = { teams: [], due: [] };
-    const open = (lang) => loadPage({
-      uiLang: lang,
-      api: {
-        relayLapse: () => Promise.resolve(standReply),
-        projects: async () => ({ projects: [], root: "C:/P", made: true }),
-        teams: async () => ({ teams: [] }),
-      },
-    });
-    const teamOf = (lapse) => ({
-      id: "t-0011223344556677",
-      connection: "relay",
-      folder: "",
-      projects: [{ id: "harbour", name: "Harbour lamps", dir: "C:/lib/H" }],
-      teammates: [{ id: "d1", name: "Ada", admitted: true }],
-      ...(lapse ? { lapse: { step: lapse, until: null, readOnly: null, swept: null } } : {}),
-    });
-    const followOf = (step) => ({
-      state: "following", channel: "relay", leadName: "Ada", catalogs: [],
-      lapse: { step, until: null, readOnly: null, swept: null },
-    });
-    const firstLine = (html) => {
-      const m = String(html).match(/<div class="sx-line">([^<]*)<\/div>/);
-      return m ? unesc(m[1]) : "";
-    };
-    const channelOf = (html) => {
-      const found = Array.from(String(html).matchAll(/<span class="nm">([^<]*)<\/span><span class="sub"><span class="v">([^<]*)<\/span>/g));
-      return found.length >= 2 ? unesc(found[1][2]) : "";
-    };
-    for (const lang of ["en", "pl"]) {
-      const pg = open(lang);
-      const P = pg.page;
-      P.S.projects = [];
-      P.S.q = "";
-      P.S.err = null;
-      P.S.cover = null;
-      P.S.home = "overview";
-      P.S.screen = "projects";
-      P.S.relayStand = [];
-      const say = (step) => {
-        P.S.follow = followOf(step);
-        P.S.sx = { sec: "teams", q: "" };
-        return firstLine(P.settingsPageHtml());
-      };
-      const channel = (lapse) => {
-        P.S.teams = [teamOf(lapse)];
-        P.S.home = "overview";
-        P.S.screen = "projects";
-        P.S.relayStand = [];
-        P.paintProjects();
-        return channelOf(pg.node("#main").innerHTML);
-      };
-      /* RETIRED 2026-11-29 with the map: the channel's phrase (PHRASE), its hover and the good standing's "the relay" on the
-         Overview. The row's sentence stays held. */
-      for (const step of STEPS) {
-        const row = say(step);
-        if (!row) return no("pr20", lang + " " + step + " settings " + JSON.stringify(row));
-      }
-    }
-    void tipOf; void channelOf; void GOOD; void PHRASE;
-    return true;
-  },
   async pr21() {
     const w = await page("pr21");
     w.P.S.projects = [
@@ -875,10 +792,8 @@ const PLANTS = [
     "const searchFold = (s) => String(s || \"\").toLowerCase().trim();"],
   ["pr21", "ui/app.js", "const searchFold = (s) => String(s || \"\").replace(/[\\u0141\\u0142]/g, \"l\").toLocaleLowerCase().normalize(\"NFD\").replace(/[\\u0300-\\u036f]/g, \"\").trim();",
     "const searchFold = (s) => String(s || \"\").toLocaleLowerCase().normalize(\"NFD\").replace(/[\\u0300-\\u036f]/g, \"\").trim();"],
-  /* moved 2026-11-29 with the map: the Settings row's sentence for grace, not the channel's phrase */
   ["pr22", "ui/app.js", "        if (r && r.dir && S.tour == null) await core.openDir(r.dir);\n", ""],
   ["pr23", "ui/app.js", "(list.length ? '<div class=\"pane lib-pane\">", "(kept.length ? '<div class=\"pane lib-pane\">"],
-  ["pr20", "ui/app.js", "if (step === \"grace\") return T(" + JSON.stringify(tableSaid("The team's licence has ended. Only the team leader").en) + ");", "if (step === \"grace\") return \"\";"],
   ["pr16", "ui/app.js", "      + pill(\"published\", T(\"Published\"), kept.filter(isPublished).length, S.pfilter === \"published\")", ""],
   ["pr9", "shell/main.js", "  try { await shell.trashItem(gone); }", "  try { await shell.trashItem(path.dirname(gone)); }"],
   ["pr10", "shell/main.js", "  if (team) return pathsSame(team.dir, gone) ? projectStays(PROJECT_HOLDS_TEAM, gone)\n    : projectStays(PROJECT_HOLDS_OTHERS, gone, { OTHER: team.name });\n", ""],

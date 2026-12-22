@@ -52,8 +52,12 @@
  *        leaves the rest as it stood
  *   m33  0070 ends an offer whose author's key is freed, who leads no more, or whose team changes leader, tells the relay of an accepted one
  *        alone, and is undone
+ *   m35  0074 says every invitation is open, takes the member keys away with nothing left that reads them, and is undone
  *   m32  0071 dates the act that put each admission there, kept ones too, as it was placed, says none came from another leader, and its undo
  *        leaves the rest as it stood
+ *   m34  0072 says nothing of an email for a move from before and calls each line told before a taking; its undo voids an open request and
+ *        leaves the rest as it stood
+ *   m36  0073 keeps a picture while a name or an address is kept, drops it when both are cleared, and its undo leaves the rest as it stood
  */
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -78,8 +82,9 @@ const DAY = 24 * 3600000;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 /* The last terms: m23, the record of a team, and its plant; m24, each computer's own key; m25 and m26, the keys kept with each account and team; m27, each
    team's sealed name; m28, an administrator's orders on a team's members; m29, a move by a leader's invitation; m30, when a
-   person was put on a team; m31, the invitation's email; m32, a removal heard of late; m33, a catalog offered to another leader's team. */
-const EXPECTED = 12 + 19 + 6 + 6 + 2 + 2 + 2 + 2 + 2 + 2 + 2 + 2 + 2 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1;
+   person was put on a team; m31, the invitation's email; m32, a removal heard of late; m33, a catalog offered to another leader's team; m34, an owner
+   who does not sign in; m35, an invitation declined; m36, a person's picture. */
+const EXPECTED = 1 + 1 + 12 + 19 + 6 + 6 + 2 + 2 + 2 + 2 + 2 + 2 + 2 + 2 + 2 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1;
 /* The last migration applied on the test service (0010 to 0020 were, 2026-11-17): what m12 calls yesterday's database. */
 const APPLIED = "0020";
 /* The one-seat fold, which changes rows by design: m15 holds what it changes, and the legs before it run up to it. */
@@ -311,6 +316,9 @@ async function runLegs(migDir, checkFn, mods) {
   await mailLegs(migDir, checkFn, migs);
   await offerLegs(migDir, checkFn, migs);
   await removalLegs(migDir, checkFn, migs);
+  await absentLegs(migDir, checkFn, migs);
+  await declinedLegs(migDir, checkFn, migs);
+  await pictureLegs(migDir, checkFn, migs);
 
   /* ---- Main 0009 -> 0020 database ---- */
   const db = standInD1("");
@@ -822,9 +830,9 @@ async function notesLegs(migDir, checkFn, migs, now) {
   const idx = db.raw.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'owner_notes' AND name NOT LIKE 'sqlite_%' ORDER BY name").all().map(r => r.name).join();
   db.raw.exec(fs.readFileSync(path.join(SERVICE, "undo", "0058_owner_notes.sql"), "utf8"));
   const gone = db.raw.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE name LIKE 'owner_notes%'").get().n === 0;
-  checkFn(migs.includes("0058_owner_notes.sql") && kept && one && idx === "owner_notes_by_licence,owner_notes_by_person,owner_notes_by_taker" && gone && rows() === before,
+  checkFn(migs.includes("0058_owner_notes.sql") && kept && one && idx === "owner_notes_by_handle,owner_notes_by_licence,owner_notes_by_person,owner_notes_by_taker" && gone && rows() === before,
     "m21 0058 keeps every co-administrator's row whole and makes the table of lines telling who took an erased owner's licence, with its three"
-    + " indexes; its undo drops them and keeps every row: " + JSON.stringify({ kept, one, idx, gone }));
+    + " indexes (0072 adds the one by handle); its undo drops them and keeps every row: " + JSON.stringify({ kept, one, idx, gone }));
   /* Applied twice, as a deploy run again applies it: the second changes nothing and keeps every line. */
   const db2 = standInD1("");
   for (const f of migs.filter(x => x < "0059")) db2.raw.exec(fs.readFileSync(path.join(migDir, f), "utf8"));
@@ -1122,6 +1130,29 @@ async function offerLegs(migDir, checkFn, migs) {
   checkFn(has && JSON.stringify(got) === JSON.stringify({ twice: "refused", by: "o1 key,o2 key,o3 team,o5 role", told: "o1,o3,o5", undone: true }),
     "m33 0070 holds one standing offer a team and catalog, ends one whose author's key is freed or who leads no more, or whose team changes leader, tells the relay of an accepted one alone, and its undo leaves the rest as it stood: " + JSON.stringify({ has, got }));
 }
+/* m35: AN INVITATION DECLINED, AND THE MEMBER KEYS GONE (0074_declined_invites.sql) over a database just before it: one from before is open, a freed key is
+   told to its relay team with no member key's table to read, and its undo leaves the rest as it stood. */
+async function declinedLegs(migDir, checkFn, migs) {
+  const db = standInD1(""), file = "0074_declined_invites.sql", has = migs.includes(file);
+  for (const f of migs.filter(x => x < "0074")) db.raw.exec(fs.readFileSync(path.join(migDir, f), "utf8"));
+  const shape = () => JSON.stringify(db.raw.prepare("SELECT name, sql FROM sqlite_master ORDER BY name").all()), was = shape();
+  db.raw.exec("INSERT INTO licences (key_hash, email_hash, org, seats, updates_until, paid_until) VALUES ('k', 'e', 'Acme Tools', 2, '2027-11-02', 9)");
+  db.raw.exec("INSERT INTO invites (licence, address, lead, team, at) VALUES (1, 'a1', 'p2', 't1', 5)");
+  db.raw.exec("INSERT INTO bindings (lead, licence, bound_at, seen_at, person) VALUES ('k1', 1, 1, 1, 'p1')");
+  db.raw.exec("INSERT INTO doors (licence, lead, team, rt, url, key_id, box, at) VALUES (1, 'k1', 't1', 'r1', 'u', 'i', 'b', 1)");
+  let got = null;
+  if (has) {
+    db.raw.exec(fs.readFileSync(path.join(migDir, file), "utf8"));
+    db.raw.exec("INSERT INTO freed_desks (licence, desk_key, at, until) VALUES (1, 'd1', 5, 9)");
+    db.raw.exec("UPDATE freed_desks SET at = 6");
+    got = { open: db.raw.prepare("SELECT declined_at AS d FROM invites").get().d, table: db.raw.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE sql LIKE '%member_keys%'").get().n,
+      told: db.raw.prepare("SELECT rt || ' ' || desk_key || ' ' || at AS t FROM freed_notices").all().map(r => r.t).join() };
+    db.raw.exec(fs.readFileSync(path.join(SERVICE, "undo", file), "utf8"));
+    got.undone = shape() === was;
+  }
+  checkFn(has && JSON.stringify(got) === JSON.stringify({ open: 0, table: 0, told: "r1 d1 6", undone: true }),
+    "m35 0074 says every invitation from before is open, takes the member keys' table away with nothing left that reads it, a freed key told to its relay team as before, and its undo leaves the rest as it stood: " + JSON.stringify({ has, got }));
+}
 /* m32: A REMOVAL HEARD OF LATE (0071_removals.sql) over a database just before it, an admission and one an order kept in it. */
 async function removalLegs(migDir, checkFn, migs) {
   const db = standInD1(""), file = "0071_removals.sql", has = migs.includes(file), tables = ["admitted_by", "move_kept"];
@@ -1141,6 +1172,54 @@ async function removalLegs(migDir, checkFn, migs) {
   }
   checkFn(has && JSON.stringify(got) === JSON.stringify({ put: '{"put_at":5,"came_from":null},{"put_at":7,"came_from":null}', kept: true, undone: true }),
     "m32 0071 dates the act that put each admission there, kept ones too, as it was placed, says none came from another leader, and its undo leaves the rest as it stood: " + JSON.stringify({ has, got }));
+}
+/* m36: A PERSON'S PICTURE (0073_pictures.sql) over a database just before it, one person in it. */
+async function pictureLegs(migDir, checkFn, migs) {
+  const db = standInD1(""), file = "0073_pictures.sql", has = migs.includes(file);
+  for (const f of migs.filter(x => x < "0073")) db.raw.exec(fs.readFileSync(path.join(migDir, f), "utf8"));
+  const shape = () => JSON.stringify(db.raw.prepare("SELECT name, sql FROM sqlite_master ORDER BY name").all()), was = shape();
+  const row = () => JSON.stringify(db.raw.prepare("SELECT name, address FROM persons WHERE person = 'p1'").get());
+  db.raw.exec("INSERT INTO persons (person, provider, code, made, name, address) VALUES ('p1', 'microsoft', 'c1', 1, 'Cora Vane', 'cora@example.com')");
+  const held = row();
+  let got = null;
+  if (has) {
+    db.raw.exec(fs.readFileSync(path.join(migDir, file), "utf8"));
+    const put = () => db.raw.exec("UPDATE persons SET name = 'Cora Vane', picture = 'aGk=', picture_hash = 'h', picture_at = 1 WHERE person = 'p1'");
+    const pic = () => db.raw.prepare("SELECT picture, picture_hash, picture_at FROM persons WHERE person = 'p1'").get();
+    put();
+    db.raw.exec("UPDATE persons SET name = NULL WHERE person = 'p1'");
+    const one = !!pic().picture;
+    db.raw.exec("UPDATE persons SET address = NULL WHERE person = 'p1'");
+    got = { whileNamed: one, gone: pic().picture === null && pic().picture_hash === null && pic().picture_at === null };
+    put();
+    db.raw.exec("UPDATE persons SET address = 'cora@example.com' WHERE person = 'p1'");
+    db.raw.exec(fs.readFileSync(path.join(SERVICE, "undo", file), "utf8"));
+    got.undone = shape() === was && row() === held;
+  }
+  checkFn(has && JSON.stringify(got) === JSON.stringify({ whileNamed: true, gone: true, undone: true }),
+    "m36 0073 keeps a picture while a name or an address is kept, drops it when both are cleared, and its undo leaves the rest as it stood: " + JSON.stringify({ has, got }));
+}
+
+/* m34: AN OWNER WHO DOES NOT SIGN IN (0072_absent_owner.sql) over a database just before it, holding a transfer and a line telling who took a licence. */
+async function absentLegs(migDir, checkFn, migs) {
+  const db = standInD1(""), file = "0072_absent_owner.sql", has = migs.includes(file);
+  for (const f of migs.filter(x => x < "0072")) db.raw.exec(fs.readFileSync(path.join(migDir, f), "utf8"));
+  const shape = () => JSON.stringify(db.raw.prepare("SELECT name, sql FROM sqlite_master ORDER BY name").all()), was = shape();
+  const rows = () => JSON.stringify([db.raw.prepare("SELECT licence, kind, to_person, void_at FROM ownership_moves WHERE kind = 'transfer'").all(), db.raw.prepare("SELECT licence, person, taker, at FROM owner_notes").all()]);
+  db.raw.exec("INSERT INTO ownership_moves (licence, kind, from_person, to_person, asked_at) VALUES (1, 'transfer', 'p1', 'p2', 5)");
+  db.raw.exec("INSERT INTO owner_notes (licence, person, taker, at) VALUES (1, 'p3', 'p2', 5)");
+  const held = rows();
+  let got = null;
+  if (has) {
+    db.raw.exec(fs.readFileSync(path.join(migDir, file), "utf8"));
+    got = { mail: db.raw.prepare("SELECT mail, lang, week_at FROM ownership_moves").get(), kind: db.raw.prepare("SELECT kind FROM owner_notes").get().kind, kept: rows() === held };
+    db.raw.exec("INSERT INTO ownership_moves (licence, kind, from_person, to_person, asked_at, week_at, mail, lang) VALUES (2, 'request', 'p1', 'p2', 7, 7, 'sent', 'en')");
+    db.raw.exec("INSERT INTO owner_notes (licence, person, taker, at, kind) VALUES (2, 'p1', 'p2', 7, 'passed')");
+    db.raw.exec(fs.readFileSync(path.join(SERVICE, "undo", file), "utf8"));
+    got.undone = shape() === was && rows() === held && db.raw.prepare("SELECT void_at AS v FROM ownership_moves WHERE licence = 2").get().v === 7;
+  }
+  checkFn(has && JSON.stringify(got) === JSON.stringify({ mail: { mail: null, lang: null, week_at: null }, kind: "take", kept: true, undone: true }),
+    "m34 0072 says nothing of an email for a move from before and calls a line told before a taking; its undo voids an open request, forgets its lines and leaves the rest as it stood: " + JSON.stringify({ has, got }));
 }
 
 const PLANTS = [

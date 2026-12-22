@@ -11609,7 +11609,7 @@
     };
   }
 
-  /** The catalog this Studio took as a base from catalog `from` of the followed team `team`, or null. */
+  /** The catalog this Studio took as a base from catalog `from` of the team `team`, or null. */
   const heldBase = (from, team) => (S.projects || []).find((p) => p && p.base && !!from && String(p.base.from) === String(from) && String(p.base.team) === String(team)) || null;
   /** The host an address names, or "": the shell answers only https addresses of the door's shape (src/customer-ai.mjs
    *  endpointShape), so what stands between "https://" and the first "/" is the host it reaches. */
@@ -13552,15 +13552,6 @@
       + '<button class="btn solid" data-act="reset-unfinished-stop">' + esc(T("Stop the reset")) + "</button></div>";
   }
 
-  function followLeaveCoverHtml() {
-    onScreen("followLeave");
-    return "<h2>" + esc(T("Leave the team?")) + "</h2>"
-      + (S.err ? '<div class="body"><div class="kv" data-err><span class="n">' + esc(errText()) + signInBeside() + "</span></div></div>" : "")
-      + '<div class="foot"><span class="spacer"></span>'
-      + '<button class="btn solid" data-act="cover-close">' + esc(T("Cancel")) + "</button>"
-      + '<button class="btn" data-act="do-follow-leave">' + esc(T("Confirm")) + "</button></div>";
-  }
-
   async function statsLoad() {
     /* WHAT THE LAST PRESS SAID IS THIS VISIT'S, not the project's: the screen is read again on
        the way in, and the file's own two lines then come back from the folder rather than from
@@ -15165,7 +15156,6 @@
       : S.teamWant === "add" ? '[data-act="team-add"]'
       /* A removal asks at what was pressed: the row's own button, or the bar's for several. */
       : S.teamWant === "remove" ? (S.membersGoing ? '#bulk [data-act="sel-act"]' : '#main [data-act="member-remove"][data-id=' + cssq(S.memberGoing) + "]") : "",
-    "follow-leave": () => '[data-act="follow-leave-ask"]',
     "reset-studio": () => '[data-act="reset-studio-ask"]',
     /* Save's question hangs from that window's Save; the close's from the band's close button, or from the Sign out, the sign-in or the reset
        that asked. */
@@ -15358,7 +15348,6 @@
       : S.cover === "saved-newer" ? savedNewerCoverHtml()
       : S.cover === "reset-studio" ? resetStudioCoverHtml()
       : S.cover === "reset-unfinished" ? resetUnfinishedCoverHtml()
-      : S.cover === "follow-leave" ? followLeaveCoverHtml()
       : S.cover === "keys-replace" ? keysReplaceCoverHtml()
       : S.cover === "editors-many" ? editorsManyCoverHtml()
       : S.cover === "studio-close" ? studioCloseCoverHtml()
@@ -18018,6 +18007,7 @@
     paintStatus();
     leftOffer();
     ordersPaint();
+    invitePaint();
     /* THE INVITE IS PART OF EVERY PAINT, and so is a standing tour. The invite hangs off a band button whose position a paint can
        move, and the page under a tour stays usable, so a paint can move what a step points at. */
     if (S.tour == null) tourInvitePaint();
@@ -18984,10 +18974,6 @@
       if (API && API.teams) {
         const tr = await API.teams();
         if (tr && !tr.error && Array.isArray(tr.teams)) { S.teams = tr.teams; pdRefill(); }
-      }
-      if (API && API.followState) {
-        const ans = await API.followState();
-        if (ans && !ans.error) S.follow = ans.follow;
       }
     } catch {}
   }
@@ -20538,23 +20524,6 @@
         paintCover();
       }
     },
-    "do-follow-leave": async () => {
-      const r = await API.followLeave();
-      if (r && r.error) {
-        S.err = errOf(r);
-        paintCover();
-        return;
-      }
-      S.follow = null;
-      S.cover = null;
-      coverHeld = null;
-      paintCover();
-      paintMain();
-      /* The kept line only where the shell says the mirror stayed. No mirror answers trashed true. */
-      tell(r && r.trashed === false
-        ? T("This Studio left the team, but its copy of the team's files could not be moved to the Recycle Bin, so it stays in Studio's own folder on this computer.")
-        : T("This Studio left the team, and its copy of the team's files went to the Recycle Bin."));
-    },
     /* A 1.x CATALOG OPENS AS A PROJECT (spec 3.2, engine section 6). The pick and the plan are
        one press because the plan writes nothing: what the person is shown is the conversion
        already run, its counts and the changes it declared, and the button under them is the
@@ -21050,12 +21019,6 @@
       if (S.cover) { S.cover = null; coverHeld = null; paint(); }
       const r = API && API.signing ? await API.signing() : null;
       if (r && !r.error && S.host) S.host.signing = r.signing;
-      if (API && API.followState) {
-        try {
-          const ans = await API.followState();
-          if (ans && !ans.error) S.follow = ans.follow;
-        } catch {}
-      }
       /* the AI service read again on the way in, as the key is: a policy pushed meanwhile is shown as it stands */
       try { await aiLoad(); } catch {}
       if (S.screen === "settings" && !S.cover) paintMain();
@@ -22374,7 +22337,6 @@
     if (API.onPublishSent) API.onPublishSent(pressSent);
     if (API.onOffersHeard) { API.onOffersHeard(() => { offersRead(); }); offersRead(); }
     if (API.onRelaySyncNote) API.onRelaySyncNote(() => { if (S.screen === "projects" && S.home === "team" && !S.cover) desksLoad(); });
-    if (API.onFollowChanged) API.onFollowChanged(followChanged); /* plant:974c1d-heard */
     if (API.onLicenceChanged) API.onLicenceChanged(licenceChanged); /* plant:licence-heard */
     relayLapseAsk();
     ordersAsk();
@@ -22422,7 +22384,7 @@
   const {
     COPIED_MS, SETTINGS_ACTS, SX_SECTIONS, aboutLang, acctAvHtml, acctPopHtml, acctPopShow, acctReaskHtml,
     acctRowsHtml, acctTopHtml, acctWhen, addressShaped, adminIn, adminTopHtml, doorFocus, doorHtml,
-    doorProvs, doorShown, followChanged, followedRowHtml, keysReplaceCoverHtml, lapseBubbleHtml, lapseRowHtml, lapseRows, lapseSaid, lapseTitle, licenceChanged, licenceCoverHtml, licenceTook,
+    doorProvs, doorShown, keysReplaceCoverHtml, lapseBubbleHtml, lapseRowHtml, lapseRows, lapseSaid, lapseTitle, licenceChanged, licenceCoverHtml, licenceTook,
     loadMaintenance, makerHtml, leftBubbleHtml, leftOffer, ownerOn, paintScreenTab, proxyAskWords, relayLapseAsk,
     copiedOn, relayLapseSeen, unsentTold, saveShortcuts, settingsPageHtml, signDay, signInBeside, signInButtons, signInCopyBtn, signInFact,
     signInFootHtml, signInLinkHtml, signInLinkTook, signInLoad, signOutAsk, signedIn, signedOut, studioDoorState, switchAsking,
@@ -22435,7 +22397,7 @@
   } = Object.assign(CORE, window.STUDIO_SCREENS.team(CORE));
   Object.assign(ACTS, TEAM_ACTS);
   const {
-    CT_ACTS, ctAfterSaid, ctAll, ctAsked, ctBeaten, ctBesides, ctDetailsHtml, ctFrom, ctGoesHtml, ctHeard, ctLeftSaid, ctOnSaid, ctOthers, ctOwedTitle, ctRead, ctRows, ctWent, ctWentHtml, offersRead, prSeveral, teamAddCoverHtml, teamLeaveCoverHtml
+    CT_ACTS, ctAfterSaid, ctAll, ctAsked, ctBeaten, ctBesides, ctDetailsHtml, ctFrom, ctGoesHtml, ctHeard, ctLeftSaid, ctOnSaid, ctOthers, ctOwedTitle, ctRead, ctRows, ctWent, ctWentHtml, invitePaint, offersRead, prSeveral, teamAddCoverHtml, teamLeaveCoverHtml
   } = Object.assign(CORE, window.STUDIO_SCREENS.catalogTeams(CORE));
   Object.assign(ACTS, CT_ACTS);
   const { adminOn } = Object.assign(CORE, window.STUDIO_SCREENS.admin(CORE));

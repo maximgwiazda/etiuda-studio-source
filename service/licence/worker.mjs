@@ -43,7 +43,7 @@ export function serviceWith(o) {
     fetch: opts.fetch, trialOncePer: opts.trialOncePer });
   return {
     fetch: (request, env) => service.fetch(request, env),
-    scheduled: async (controller, env) => { await purgeRetention(env.DB, clock(env)); await service.storeEnds(env); await service.freedEnds(env); },
+    scheduled: async (controller, env) => { await purgeRetention(env.DB, clock(env)); await service.storeEnds(env); await service.freedEnds(env); await service.requestMails(env); },
   };
 }
 

@@ -10,7 +10,7 @@
  *   rs3  press is disabled until "RESET" is typed (case-insensitive), enabled once typed
  *   rs4  confirming calls API.resetStudio, cover shows restart lede
  *   rs5  shell reset keeps licence files, signing key with backups, teams.json, team-revs.json,
- *        member-key.json, Local State and relay/, removes caches and any folder it does not know,
+ *        Local State and relay/, removes caches and any folder it does not know,
  *        never touches sibling project folder
  *   rs6  shell reset refuses if path falls outside userData, changing nothing
  *   rs7  after reset, studio.json is rewritten keeping only root, other settings removed, a first-run day an older Studio wrote included
@@ -398,7 +398,6 @@ async function main() {
         "signing-key.made-at-activation-prev.json": JSON.stringify({ keyId: "act-key-prev", public: "pub-prev" }),
         "teams.json": JSON.stringify({ teams: [{ id: "t1", name: "Team 1" }] }),
         "team-revs.json": JSON.stringify({ format: 1, kind: "etiuda-studio-team-revs", teams: { t1: { rev: 42 } } }),
-        "member-key.json": JSON.stringify({ memberId: "m1" }),
         "computer-key.json": JSON.stringify({ kind: "etiuda-studio-computer-key", key: "c1" }),
         "lead-copy.json": JSON.stringify({ keys: "sealed" }),
         "Local State": JSON.stringify({ os_crypt: { encrypted_key: "stand-in" } }),

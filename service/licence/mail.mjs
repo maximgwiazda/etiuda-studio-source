@@ -1,5 +1,5 @@
-/* THE INVITATION EMAIL: what it says, what may go into it, who may be written to and how often. core.mjs sends it through the
- * Worker's MAIL binding (send_email). The address is used for the one call and is neither stored, logged nor put in an error.
+/* THE SERVICE'S EMAILS, an invitation to a team and an owner told that their licence is asked for: what each says, what may go
+ * into it, who may be written to and how often. core.mjs sends it through the Worker's MAIL binding (send_email). The address is used for the one call and is neither stored, logged nor put in an error.
  *
  * SETTINGS, never in this file or in wrangler.toml's published text:
  *   MAIL_ONLY_TO  the addresses that may be written to at all, separated by commas or spaces; empty or missing means nobody.
@@ -64,6 +64,16 @@ const WORDS = Object.freeze({
     button: "Get Etiuda Desk",
     small: "Not expecting this? You can ignore it. Nobody joins unless they sign in with this address and press Join.",
     privacy: "Privacy", privacyAt: SITE + "/en/privacy/",
+    asked: {
+      subject: ORG => (ORG ? "Request for ownership of the Etiuda licence: “" + ORG + "”" : "Request for ownership of your Etiuda licence"),
+      heading: "Request for ownership of your Etiuda licence",
+      asks: (NAME, ORG) => (NAME ? "“" + NAME + "”, a co-administrator" : "A co-administrator") + " of the licence" + (ORG ? " “" + ORG + "”" : "") + ", asks to become its owner, because you have not signed in for {N} days.",
+      from: FROM => "The co-administrator's sign-in address: " + FROM,
+      chose: "The co-administrator's name was chosen by them, not by Etiuda.",
+      keep: (ADDRESS, DATE) => "To stay the owner, sign in to Etiuda Studio or Etiuda Desk by " + DATE + " with this address: " + ADDRESS + ". Signing in ends the request.",
+      passes: "If you do not, the co-administrator becomes the owner and you become a co-administrator.",
+      where: "Both programs are on the website:",
+    },
   },
   pl: {
     subject: TEAM => "Zaproszenie do zespołu w Etiudzie: „" + TEAM + "”",
@@ -78,6 +88,16 @@ const WORDS = Object.freeze({
     button: "Pobierz Etiudę Desk",
     small: "Zaproszenie przyszło przez pomyłkę? Można je zignorować. Do zespołu dołącza tylko ten, kto zaloguje się na ten adres i naciśnie „Dołącz”.",
     privacy: "Prywatność", privacyAt: SITE + "/pl/prywatnosc/",
+    asked: {
+      subject: ORG => (ORG ? "Prośba o przeniesienie własności licencji Etiudy: „" + ORG + "”" : "Prośba o przeniesienie własności licencji Etiudy"),
+      heading: "Prośba o przeniesienie własności licencji Etiudy",
+      asks: (NAME, ORG) => (NAME ? "„" + NAME + "”, współadministrator" : "Współadministrator") + " licencji" + (ORG ? " „" + ORG + "”" : "") + ", prosi o przeniesienie na siebie jej własności, ponieważ właściciel nie loguje się od {N} dni.",
+      from: FROM => "Adres logowania współadministratora: " + FROM,
+      chose: "Imię i nazwisko podał współadministrator, a nie Etiuda.",
+      keep: (ADDRESS, DATE) => "Aby zachować własność licencji, należy do " + DATE + " zalogować się do Etiudy Studio albo Etiudy Desk na ten adres: " + ADDRESS + ". Zalogowanie kończy prośbę.",
+      passes: "Bez tego własność przejdzie na współadministratora, a to konto zostanie współadministratorem.",
+      where: "Oba programy są na stronie:",
+    },
   },
 });
 export const LANGS = Object.freeze(Object.keys(WORDS));
@@ -95,26 +115,44 @@ export function invitationMail({ name, team, from, address, lang, firm }) {
   const W = WORDS[lang] || WORDS.en, subject = W.subject(quotable(team)), invites = W.invites(quotable(name), quotable(team)), steps = W.steps(address);
   const said = [invites].concat(from && sendable(from) ? [W.from(from)] : [], [W.chose]);
   const text = [W.heading, "", ...said, "", W.text, "", ...steps.map((x, i) => (i + 1) + ". " + x), "", SITE, "", W.small, "", ...firm, W.privacy + ": " + W.privacyAt, ""].join("\n");
-  const p = (s, extra) => "<p style=\"margin:0 0 16px;font-size:16px;line-height:1.5;" + (extra || "") + "\">" + s + "</p>";
-  const html = "<!doctype html><html lang=\"" + (WORDS[lang] ? lang : "en") + "\"><head><meta charset=\"utf-8\">"
-    + "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
-    + "<meta name=\"format-detection\" content=\"telephone=no,date=no,address=no,email=no,url=no\">"
-    + "<title>" + esc(W.heading) + "</title></head><body style=\"margin:0;padding:0;background:#ffffff;color:#1a1a1a;" + FONT + "\">"
-    + "<div style=\"display:none;max-height:0;overflow:hidden;\">" + esc(W.preview) + "</div>"
-    + "<div style=\"max-width:560px;padding:32px 24px;text-align:left;\">"
-    + p("Etiuda", "font-weight:600;")
-    + "<h1 style=\"margin:0 0 16px;font-size:24px;line-height:1.3;font-weight:300;\">" + esc(W.heading) + "</h1>"
-    + p(said.map(esc).join("<br>"))
-    + p(esc(W.text))
+  const html = laid(W, W.heading, W.preview, W.small, firm, para(said.map(esc).join("<br>"))
+    + para(esc(W.text))
     + "<ol style=\"margin:0 0 24px;padding-left:22px;font-size:16px;line-height:1.5;\">" + steps.map(x => "<li>" + esc(x) + "</li>").join("") + "</ol>"
     + "<p style=\"margin:0 0 32px;\"><a href=\"" + SITE + "\" style=\"display:inline-block;background:#2563eb;color:#ffffff;text-decoration:none;"
-    + "font-size:16px;padding:12px 20px;border-radius:8px;\">" + esc(W.button) + "</a></p>"
+    + "font-size:16px;padding:12px 20px;border-radius:8px;\">" + esc(W.button) + "</a></p>");
+  return { subject, html, text };
+}
+
+/* {subject, html, text} to an owner who has not signed in for `days`: `name` who asks and `org` whose licence, each as plainName left it or null, `from`
+   the asker's confirmed sign-in address or null, `ends` when the time to keep it ends. The one date is the day before, in time wherever the owner is. */
+export function ownerAskedMail({ name, org, from, address, days, ends, lang, firm }) {
+  const W = WORDS[lang] || WORDS.en, A = W.asked;
+  const date = new Intl.DateTimeFormat(W === WORDS.pl ? "pl-PL" : "en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(ends - 86400000);
+  const said = [A.asks(name ? quotable(name) : "", org ? quotable(org) : "").replace("{N}", () => String(days))].concat(from && sendable(from) ? [A.from(from)] : [], name ? [A.chose] : []);
+  const rest = [A.keep(address, date), A.passes], subject = A.subject(org ? quotable(org) : "");
+  const text = [A.heading, "", ...said, "", rest[0], "", rest[1], "", A.where, SITE, "", ...firm, W.privacy + ": " + W.privacyAt, ""].join("\n");
+  const html = laid(W, A.heading, rest[0], "", firm, para(said.map(esc).join("<br>")) + rest.map(x => para(esc(x))).join("")
+    + para(esc(A.where) + " <a href=\"" + SITE + "\" style=\"color:#2563eb;\">" + SITE + "</a>"));
+  return { subject, html, text };
+}
+
+const para = (s, extra) => "<p style=\"margin:0 0 16px;font-size:16px;line-height:1.5;" + (extra || "") + "\">" + s + "</p>";
+/* The page every email is laid in: one column, left-aligned, nothing fetched; `small`, where there is one, above the firm's lines. */
+function laid(W, heading, preview, small, firm, middle) {
+  return "<!doctype html><html lang=\"" + (W === WORDS.pl ? "pl" : "en") + "\"><head><meta charset=\"utf-8\">"
+    + "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
+    + "<meta name=\"format-detection\" content=\"telephone=no,date=no,address=no,email=no,url=no\">"
+    + "<title>" + esc(heading) + "</title></head><body style=\"margin:0;padding:0;background:#ffffff;color:#1a1a1a;" + FONT + "\">"
+    + "<div style=\"display:none;max-height:0;overflow:hidden;\">" + esc(preview) + "</div>"
+    + "<div style=\"max-width:560px;padding:32px 24px;text-align:left;\">"
+    + para("Etiuda", "font-weight:600;")
+    + "<h1 style=\"margin:0 0 16px;font-size:24px;line-height:1.3;font-weight:300;\">" + esc(heading) + "</h1>"
+    + middle
     + "<div style=\"border-top:1px solid #dddddd;padding-top:16px;font-size:13px;line-height:1.5;color:#6b6b6b;\">"
-    + "<p style=\"margin:0 0 12px;\">" + esc(W.small) + "</p>"
+    + (small ? "<p style=\"margin:0 0 12px;\">" + esc(small) + "</p>" : "")
     + "<p style=\"margin:0 0 12px;\">" + firm.map(esc).join("<br>") + "</p>"
     + "<p style=\"margin:0;\"><a href=\"" + W.privacyAt + "\" style=\"color:#6b6b6b;\">" + esc(W.privacy) + "</a></p>"
     + "</div></div></body></html>";
-  return { subject, html, text };
 }
 
 /* WHO MAY BE WRITTEN TO. A public mail service is never the organisation's own domain. */

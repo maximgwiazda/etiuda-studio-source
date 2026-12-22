@@ -45,6 +45,10 @@
  *   ad76 Make co-administrator, Transfer ownership to them and Remove as co-administrator, each from a person's row, send that person alone
  *        on the licence shown
  *   ad77 Enter on a person's row releases, removes, signs out and changes no one, and opens no act's bubble
+ *   ad96 the client signs the request for an absent owner's ownership (owner/request), and keeps seat/list's away and
+ *        request and what came of a request only whole
+ *   ad97 an owner who does not sign in is shown to a co-administrator alone, with Request ownership, through the real shell; Cancel sends
+ *        nothing, a refusal is said, the request stands with its day; what came of it is said once at the start and closed by Done
  *   ad88 a list of 10,000 people takes its row height from Settings' Density, Comfortable and Compact: at the top, the middle and the end the
  *        rows in sight stand one under another with none missing, End and Page Up keep the row in hand in sight, and an opened row pushes
  *        the next below its card
@@ -83,7 +87,7 @@ function check(ok, line, detail) {
 }
 const W = (ms) => new Promise((r) => setTimeout(r, ms));
 /* The legs that run in node alone, with no browser. */
-const NODE_LEGS = new Set(["ad84", "ad19", "ad20", "ad30", "ad31", "ad32", "ad41", "ad43", "ad44", "ad46", "ad49", "ad60", "ad61"]);
+const NODE_LEGS = new Set(["ad84", "ad19", "ad20", "ad30", "ad31", "ad32", "ad41", "ad43", "ad44", "ad46", "ad49", "ad96", "ad60", "ad61"]);
 
 /* THE LICENCE: Olga owns it and leads a team herself; Ada and Ben lead teams; Cleo and Dan lead none; Eve's seat is not proved and Finn was
    not named by the owner, so neither may be given a team. Each seat in the shape src/licence-client.mjs seatList hands the page. */
@@ -327,7 +331,7 @@ Object.assign(LEGS, {
       remove: v(5, "person/remove", (b) => Q.personRemoveBytes(b)) && sent[5].body.person === ida.person && !!removed && removed.ok === true,
       nothing: n === 6 && sent.length === n && bad.length === 4 && bad.every((x) => x.ok === false),
       shell: ["coadmin-add", "coadmin-remove", "transfer"].every((k) => shell.includes('answer("studio:licence-' + k + '"') && pre.includes('"studio:licence-' + k + '"'))
-        && /keepTyped\("coadmin", a\.coadmin, \{ address, at: Date\.now\(\) \}\)/.test(shell) };
+        && /keepTyped\("coadmin", a\.coadmin, \{ address, at: Date\.now\(\) \}, R\)/.test(shell) };
     check(Object.values(f).every(Boolean), "ad32 the client signs the search, a co-administrator added by address and by pseudonym, one removed, the transfer and a removal from the"
       + " licence, each over requests.mjs's bytes with the licence named, reads each answer as the service recorded it, keeps no code, and sends nothing malformed;"
       + " the shell answers the co-administrator's and the transfer's, keeping an address it added for its handle", f);
@@ -593,7 +597,7 @@ const pid = (i) => i.toString(16).padStart(4, "0").repeat(16);
 function orgMemory(n) {
   const T1 = team(0x70), T2 = team(0x71), owner = P("a0"), people = [{ person: owner, name: "Owner Ash", address: "owner@example.test", seat: "held", proved: "2026-12-18", teams: [T1] }];
   for (let i = 1; i <= n; i++) people.push({ person: pid(i), name: "Person " + String(i).padStart(3, "0"), address: "p" + i + "@example.test", seat: "held", proved: "2026-12-18", teams: [i % 2 ? T1 : T2] });
-  const M = { owner, people, sent: [], refuse: null, led: false, coadmins: [], admin: [],
+  const M = { owner, people, sent: [], refuse: null, led: false, coadmins: [], admin: [], requests: [], dismissed: [],
     lapsed: [], lead2: pid(2), teams: () => [{ team: T1, name: "North", lead: owner, since: 1, size: people.filter((p) => p.teams.includes(T1)).length },
       { team: T2, name: "South", lead: people.some((p) => p.person === pid(2)) ? pid(2) : null, since: 1, size: people.filter((p) => p.teams.includes(T2)).length }] };
   const res = (status, body) => ({ status, bytes: Buffer.from(JSON.stringify(body)) });
@@ -603,7 +607,7 @@ function orgMemory(n) {
     if (M.hold && (route === "org/teams" || route === "org/people")) await new Promise((r) => { M.release = r; });
     if (route === "org/teams") { M.sent.push(route); const t = M.teams();
       return res(200, { ok: true, as: "owner", you: owner, owner, counts: { held: people.filter((p) => p.seat === "held").length, of: n + 5 }, window: 30,
-        leaders: t.map((x) => x.lead).filter(Boolean), orgDesks: false, coadmins: M.coadmins, lapsed: M.lapsed, transfer: null, notes: [], teams: t,
+        leaders: t.map((x) => x.lead).filter(Boolean), orgDesks: false, coadmins: M.coadmins, lapsed: M.lapsed, transfer: null, notes: [], teams: t, ...(M.frame || {}),
         ...(M.domains ? { inviteDomains: M.domains } : {}) }); }
     if (route === "licence/set" && b.inviteDomains) { (M.set = M.set || []).push([b.inviteDomains, b.licence, typeof b.sig]); M.domains = b.inviteDomains; return res(200, { ok: true, inviteDomains: M.domains }); }
     if (route === "org/people") { M.sent.push(route); return res(200, { ok: true, people: JSON.parse(JSON.stringify(people)) }); }
@@ -616,6 +620,9 @@ function orgMemory(n) {
       if (route === "coadmin/remove") M.coadmins = M.coadmins.filter((c) => c.person !== b.person);
       return res(200, { ok: true });
     }
+    /* The ownership asked for: M.requestNo refuses it, else M.request stands; what came of one, closed. */
+    if (route === "owner/request") { M.requests.push(b); if (M.requestNo) return res(409, { ok: false, reason: M.requestNo }); M.frame.request = M.request; return res(200, { ok: true, request: { asked: 1, ends: 2, mail: "sent" } }); }
+    if (route === "lapse/dismiss") { M.dismissed.push([b.lapse, b.licence]); return res(200, { ok: true }); }
     if (route === "seat/list") return res(200, { ok: true, seats: [], counts: { held: people.filter((p) => p.seat === "held").length, of: n + 5 } });
     /* The orders on a team's people, each request kept in M.orders as it was signed. M.keep says who is kept and why; M.teamNo refuses the whole
        request; M.cut drops that many answers. */
@@ -651,9 +658,9 @@ function orgMemory(n) {
 }
 /** The page with the organisation through the real preload and shell: `run(page, M)` is handed the page with People open; `prep(M)`, where
  *  given, sets the service in memory before the page first reads it. */
-async function orgPage(browser, n, run, prep) {
+async function orgPage(browser, n, run, prep, state) {
   return orgShell(async (ask, O, put) => {
-    put({});
+    put(state || {});
     const M = orgMemory(n);
     if (prep) prep(M);
     O.ask = M.ask;
@@ -662,7 +669,7 @@ async function orgPage(browser, n, run, prep) {
       ipcRenderer: { invoke: (ch, ...a) => ask(ch, ...a), on() {}, send() {}, removeListener() {}, removeAllListeners() {} }, webUtils: {} } : null);
     new Function("require", fs.readFileSync(path.join(ROOT, "shell", "preload.js"), "utf8"))(fake);
     const via = ["licenceOrg", "licencePeople", "licencePeopleAct", "orgExport", "licenceOrgLeader", "licenceLeadMake", "licenceLeadStop", "licenceTeamLapseDismiss",
-      "licenceCoadminAdd", "licenceCoadminRemove", "licenceTransfer", "licenceLapseDismiss", "licenceTeamPeople", "licenceCoadminWithdraw", "licenceTransferCancel", "licenceInviteDomains"];
+      "licenceCoadminAdd", "licenceCoadminRemove", "licenceTransfer", "licenceLapseDismiss", "licenceTeamPeople", "licenceCoadminWithdraw", "licenceTransferCancel", "licenceInviteDomains", "licenceOwnerRequest", "peoplePictures"];
     const { page, errors } = await boot(browser, { administers: OWNED, via, size: [1440, 900],
       before: async (pg) => { await pg.exposeFunction("__viaShell", (k, ...a) => api[k](...a.map((x) => (x && Array.isArray(x.u8) ? Uint8Array.from(x.u8) : x)))); } });
     try {
@@ -753,6 +760,51 @@ const rowDay = (page, id) => page.evaluate((id) => { window.orgPeople.show(id); 
   const el = document.querySelector('#ogList [data-op-row][data-id="' + id + '"] .op-d'); r(el ? el.textContent : null); }))); }, id);
 Object.assign(LEGS, {
   /* Release seats on three chosen people and the owner: exactly the three are sent, in one part, and their rows then say the seat is released. */
+  /* The people's pictures on the page's lists, through the real preload and shell with the service in memory. */
+  async ad96(browser) {
+    const shots = process.env.PICTURE_SHOTS || "";
+    /* Two faces the browser itself encodes, as Studio's own are: 96 by 96 JPEG. */
+    const drawer = await browser.newPage();
+    const drawn = await drawer.evaluate(() => [["#c85a3c", "#f2e4c9"], ["#3d6b8f", "#e8d8c0"]].map(([ground, figure]) => { const c = document.createElement("canvas"); c.width = c.height = 96; const g = c.getContext("2d");
+      g.fillStyle = ground; g.fillRect(0, 0, 96, 96); g.fillStyle = figure; g.beginPath(); g.arc(48, 40, 22, 0, 7); g.fill(); g.fillRect(20, 66, 56, 30); return c.toDataURL("image/jpeg", 0.85).split(",")[1]; }));
+    await drawer.close();
+    /* As a program sends them: normalised, without what the canvas writes beside the picture. */
+    const Q = await import(pathToFileURL(path.join(ROOT, "service", "licence", "requests.mjs")).href);
+    const made = {}, sha = (b) => crypto.createHash("sha256").update(b).digest("hex");
+    const out = await orgPage(browser, 8, async (page, M, errors) => {
+      await page.waitForFunction(() => !!document.querySelector("#ogList .op-n .si-av img"), { timeout: 8000 }).catch(() => {});
+      const face = (id) => page.evaluate((id) => { const row = document.querySelector('#ogList [data-op-row][data-id="' + id + '"]'), round = row && row.querySelector(".si-av"), img = round && round.querySelector("img");
+        const r = round && round.getBoundingClientRect(), i = img && img.getBoundingClientRect();
+        return round ? { src: img ? img.getAttribute("src") : "", said: round.textContent.trim(), size: r.width + "x" + r.height, fills: !!img && i.width === r.width && i.height === r.height && img.naturalWidth === 96 } : null; }, id);
+      const list = { one: await face(pid(1)), two: await face(pid(2)), none: await face(pid(3)) };
+      if (shots) await page.screenshot({ path: path.join(shots, "administration-people.png") });
+      await press(page, '#rail [data-act="og-view"][data-v="org"]');
+      await page.waitForFunction(() => !!document.querySelector("#ogBoard .bav img"), { timeout: 8000 }).catch(() => {});
+      const board = await page.evaluate(() => Array.from(document.querySelectorAll("#ogBoard img")).map((x) => x.getAttribute("src").slice(0, 23)));
+      const chips = await page.evaluate((ids) => ids.map((id) => !!document.querySelector('#ogBoard .pchip[data-p="' + id + '"] img')), [pid(1), pid(2), pid(3)]);
+      if (shots) await page.screenshot({ path: path.join(shots, "administration-teams.png") });
+      return { list, board, chips, asked: M.askedPictures, errors };
+    }, (M) => {
+      const under = M.ask, draw = (p) => { made[p] = made[p] || Buffer.from(Q.pictureNormalise(Buffer.from(drawn[p === pid(1) ? 0 : 1], "base64"))); return made[p]; };
+      M.askedPictures = [];
+      M.ask = async (route, bytes) => {
+        const b = JSON.parse(Buffer.from(bytes).toString("utf8"));
+        if (route === "person/pictures") { M.askedPictures.push([b.view, b.people.length]); return { status: 200, bytes: Buffer.from(JSON.stringify({ ok: true,
+          pictures: b.people.map((p) => ({ person: p, hash: sha(draw(p)), picture: draw(p).toString("base64") })) })) }; }
+        const r = await under(route, bytes);
+        if (route !== "org/people") return r;
+        const j = JSON.parse(String(r.bytes));
+        for (const p of j.people) if (p.person === pid(1) || p.person === pid(2)) p.picture = sha(draw(p.person));
+        return { status: r.status, bytes: Buffer.from(JSON.stringify(j)) };
+      };
+    }, { signinPerson: "c".repeat(32) });
+    const url = (p) => "data:image/jpeg;base64," + made[p].toString("base64");
+    const shown = (f, p) => !!f && f.src === url(p) && f.fills;
+    const f = { one: shown(out.list.one, pid(1)), two: shown(out.list.two, pid(2)), none: !!out.list.none && out.list.none.src === "" && out.list.none.said.length > 0,
+      size: !!out.list.one && out.list.one.size === out.list.none.size, board: out.board.length > 0 && out.board.every((s) => s === "data:image/jpeg;base64,"),
+      chips: out.chips.join() === "true,true,false", asked: JSON.stringify(out.asked) === '[["org",2]]', clean: out.errors.length === 0 };
+    check(Object.values(f).every(Boolean), "ad96 the Administration page shows each listed person's picture in their round, the size the initials have, in the list and on the board, fetched once for the two who have one; the rest keep their initials", { f, list: JSON.stringify(out.list).slice(0, 400), board: out.board.length, asked: out.asked });
+  },
   async ad70(browser) {
     const out = await orgPage(browser, 8, async (page, M, errors) => {
       const chosen = [pid(3), pid(5), pid(6)];
@@ -1210,6 +1262,113 @@ Object.assign(LEGS, {
   /* Remove from licence on a team leader, one other and the owner: exactly the two are sent; the answer says a team leader went, so both lists are
      read again, and neither is listed after. */
   /* Enter on a person's row opens the person and acts on no one. */
+  async ad96() {
+    const C = await import(pathToFileURL(path.join(ROOT, "src", "licence-client.mjs")).href);
+    const Q = await import(pathToFileURL(path.join(ROOT, "service", "licence", "requests.mjs")).href);
+    const keys = crypto.generateKeyPairSync("ed25519"), REF1 = "ab".repeat(16);
+    const open = { privateKey: keys.privateKey, public: keys.publicKey.export({ format: "der", type: "spki" }).subarray(-32).toString("hex"), licence: REF1 };
+    const sent = [];
+    let reply = { ok: true, request: { asked: 1, ends: 2, mail: "sent" } };
+    const ask = async (route, bytes) => { sent.push({ route, body: JSON.parse(Buffer.from(bytes).toString("utf8")) });
+      return { status: reply.ok ? 200 : 409, bytes: Buffer.from(JSON.stringify(reply)) }; };
+    const asked = C.requestOwnership ? await C.requestOwnership(ask, open, "pl", 1_800_000_000_000) : null;
+    const b = sent[0] ? sent[0].body : {};
+    /* seat/list's away and request, each kept only whole. */
+    const listed = async (more) => { reply = Object.assign({ ok: true, seats: [], counts: { held: 1, of: 5 }, as: "coadmin", coadmins: [], lapsed: [] }, more); return C.seatList(ask, open, 1_800_000_000_002); };
+    const AWAY = { since: "2026-10-01", days: 60 }, REQ = { by: ADA, name: "Ada Lark", address: "ada@example.test", you: true, asked: "2026-12-01", ends: "2026-12-08", mail: "sent" };
+    const whole = await listed({ away: AWAY, request: REQ }), bad = await listed({ away: { since: "x", days: 60 }, request: Object.assign({}, REQ, { ends: "soon" }) });
+    /* What came of a request, kept with the sign-in and forgotten by an answer that names none. */
+    const T1 = { note: REF("8a"), licence: REF1, org: "Harbour Ltd", kind: "passed", name: "Ada Lark", address: "ada@example.test", at: "2026-12-08", pays: true };
+    const kept = C.keepWho({}, { ok: true, told: [T1, Object.assign({}, T1, { note: "short" }), Object.assign({}, T1, { kind: "other" }), Object.assign({}, T1, { at: 5 })] }).signinTold;
+    const gone = C.keepWho({ signinTold: [T1] }, { ok: true });
+    reply = { ok: false, reason: "removed", told: [T1] };
+    const refusedTold = C.toldKept ? C.toldKept((await C.signIn(ask, open, "microsoft", "a.b.c", 1_800_000_000_003, "5a".repeat(32))).told) : null;
+    const f = {
+      sent: !!sent[0] && sent[0].route === "owner/request" && JSON.stringify(Object.keys(b).sort()) === '["lang","lead","licence","sig","t"]' && b.licence === REF1 && b.lang === "pl"
+        && crypto.verify(null, Buffer.from(Q.ownerRequestBytes(b)), keys.publicKey, Buffer.from(String(b.sig), "hex")),
+      answered: !!asked && asked.ok === true && asked.request.mail === "sent",
+      whole: JSON.stringify([whole.away, whole.request]) === JSON.stringify([AWAY, REQ]),
+      bad: bad.ok === true && !("away" in bad) && !("request" in bad),
+      told: JSON.stringify(kept) === JSON.stringify([T1]) && !("signinTold" in gone) && JSON.stringify(refusedTold) === JSON.stringify([T1]),
+    };
+    check(Object.values(f).every(Boolean), "ad96 the client signs the request for an absent owner's ownership over requests.mjs's bytes with the licence named"
+      + " and the email's language, and keeps seat/list's away and request and what came of a request only whole", { f, b, whole, bad, kept });
+  },
+  async ad97(browser) {
+    const L = OWNED[0].licence, ME = pid(3), AWAY = { since: "2026-10-01", days: 60 }, NOTE = REF("8a");
+    const REQ = { by: ME, name: "Person 003", address: "p3@example.test", you: true, asked: "2026-12-01", ends: "2026-12-08", mail: "sent" };
+    const prep = (frame) => (M) => { M.coadmins = [{ person: ME, name: "Person 003", address: "p3@example.test", since: "2026-11-01" }]; M.frame = Object.assign({ as: "coadmin", you: ME }, frame); };
+    const head = (page) => page.evaluate(() => { const b = document.querySelector("[data-og-away]"); return b ? b.innerText.replace(/\s+/g, " ").trim() : ""; });
+    const admins = async (page) => { await press(page, '#rail [data-act="og-view"][data-v="admins"]'); await W(250); };
+    const bubble = (page) => page.evaluate(() => { const b = document.querySelector("#ogActBub"); return b ? b.innerText.replace(/\s+/g, " ").trim() : ""; });
+    const out = await orgPage(browser, 6, async (page, M, errors, api) => {
+      const need = await page.evaluate(() => Array.from(document.querySelectorAll('#rail [data-act="og-need"]')).map((x) => x.innerText.replace(/\s+/g, " ").trim()));
+      await admins(page);
+      const away = await head(page);
+      await press(page, '[data-og-away] [data-act="og-act"]'); await W(200);
+      const said = await bubble(page);
+      await press(page, '#ogActBub .tour-skip'); await W(150);
+      const stopped = { bub: await bubble(page), sent: M.requests.length };
+      M.requestNo = "asked";
+      await press(page, '[data-og-away] [data-act="og-act"]'); await W(150); await confirmAct(page);
+      const refused = await bubble(page);
+      await press(page, '#ogActBub [data-act="og-act-close"]'); M.requestNo = "transfer";
+      await press(page, '[data-og-away] [data-act="og-act"]'); await W(150); await confirmAct(page);
+      const moving = await bubble(page);
+      await press(page, '#ogActBub [data-act="og-act-close"]'); M.requestNo = "";
+      await press(page, '[data-og-away] [data-act="og-act"]'); await W(150); await confirmAct(page);
+      const after = await head(page), bubAfter = await bubble(page), button = await page.evaluate(() => !!document.querySelector('[data-og-away] [data-act="og-act"]'));
+      /* The same through the shell: what came of a request, by its licence's name, and closed by Done at the service. */
+      const told = (await api.licence()).told, closed = await api.licenceToldClose(NOTE), left = (await api.licence()).told;
+      return { need, away, said, stopped, refused, moving, after, bubAfter, button, requests: M.requests, told, closed: !!closed && !closed.error, left, dismissed: M.dismissed, errors };
+    }, (M) => { prep({ away: AWAY })(M); M.request = REQ; }, { signinTold: [{ note: NOTE, licence: L, org: "Harbour Ltd", kind: "passed", name: "Ada Lark", address: null, at: "2026-12-08" }, { note: REF("8c"), licence: REF("9d"), org: "Quay Ltd", kind: "passed", name: "Bo", address: null, at: "2026-12-08", pays: true }] });
+    const other = await orgPage(browser, 6, async (page) => { await admins(page); return { head: await head(page), button: await page.evaluate(() => !!document.querySelector('[data-og-away] [data-act="og-act"]')) }; },
+      prep({ away: AWAY, request: Object.assign({}, REQ, { by: pid(4), name: "Person 004", you: false, mail: "sent" }) }));
+    /* While the email is still to go no day is named. */
+    const unsent = await orgPage(browser, 6, async (page) => { await admins(page); return head(page); }, prep({ away: AWAY, request: Object.assign({}, REQ, { mail: "failed" }) }));
+    const owner = await orgPage(browser, 6, async (page) => { await admins(page); return head(page); });
+    /* What came of it, said once at the start until Done, which closes it at the service. */
+    const start = {};
+    for (const kind of ["asked", "ended", "passed", "became"]) for (const pl of [false, true]) {
+      const asked = [], note = REF((pl ? "b" : "a") + kind.length + kind.charCodeAt(0).toString(16)).slice(0, 32), b = await boot(browser, { pl, lic: { told: [{ note, licence: L, kind, name: "Ada Lark", address: null, at: "2026-12-08", org: "Harbour Ltd", admin: true }] }, via: ["licenceToldClose"],
+        before: async (pg) => { await pg.exposeFunction("__viaShell", (k, ...a) => { asked.push([k, ...a]); return { told: [] }; }); } });
+      const said = await b.page.evaluate(() => { const e = document.querySelector("#sLeft"); return e ? e.querySelector("p").textContent : ""; });
+      await press(b.page, '#sLeft [data-act="left-done"]'); await W(200);
+      start[kind + (pl ? ".pl" : "")] = { note, said, gone: await b.page.evaluate(() => !document.querySelector("#sLeft")), asked, errors: b.errors };
+      await b.page.close();
+    }
+    /* To one who no longer administers the licence and still pays for it, also where a refused sign-in's answer told it. */
+    for (const by of ["signin", "key"]) {
+      const b = await boot(browser, { lic: Object.assign({ by, told: [{ note: REF("8d"), licence: L, kind: "passed", name: "Ada Lark", address: null, at: "2026-12-08", org: "Harbour Ltd", pays: true }] }, by === "key" ? { licence: { status: "none" }, provider: null } : {}) });
+      start["left." + by] = await b.page.evaluate(() => { const e = document.querySelector("#sLeft"); return e ? e.querySelector("p").textContent : ""; }); await b.page.close();
+    }
+    const S = (k, ...w) => w.every((x) => start[k].said.replace(/\u00a0/g, " ").includes(x)) && start[k].gone && JSON.stringify(start[k].asked) === JSON.stringify([["licenceToldClose", start[k].note]]) && !start[k].errors.length;
+    const f = {
+      need: out.need.length === 1 && /^Ownership owner away$/.test(out.need[0]),
+      away: /The owner has not signed in for 60 days/.test(out.away) && /Request ownership/.test(out.away),
+      said: /Request ownership of Harbour Ltd/.test(out.said) && /Owner Ash . last signed in 1/.test(out.said) && /Owner Ash is emailed now\. Unless they sign in within 7 days, ownership transfers to you\./.test(out.said)
+        && /7 days, ownership transfers to you\. Cancel Confirm$/.test(out.said),
+      stopped: out.stopped.bub === "" && out.stopped.sent === 0,
+      refused: /Another co-administrator has already asked for ownership, so nothing was requested\./.test(out.refused),
+      moving: /A transfer of ownership is already open, so nothing was requested\./.test(out.moving),
+      unsent: /asked for ownership on 1/.test(unsent) && /may not have been sent, so the 7 days have not started/.test(unsent) && !/passes to/.test(unsent),
+      startLeft: ["signin", "key"].every((by) => /passed to Ada Lark/.test(start["left." + by]) && /still pays for the licence/.test(start["left." + by]) && !/now a co-administrator/.test(start["left." + by])),
+      sent: out.requests.length === 3 && out.requests.every((r) => r.licence === L && r.lang === "en" && !("idToken" in r)),
+      after: /This account asked for ownership on 1/.test(out.after) && /The owner was emailed\./.test(out.after) && out.bubAfter === "" && out.button === false,
+      told: JSON.stringify(out.told) === JSON.stringify([{ note: NOTE, licence: L, org: "Harbour Ltd", kind: "passed", name: "Ada Lark", address: null, at: "2026-12-08", admin: true }, { note: REF("8c"), licence: REF("9d"), org: "Quay Ltd", kind: "passed", name: "Bo", address: null, at: "2026-12-08", pays: true }])
+        && out.closed && out.left.length === 1
+        && JSON.stringify(out.dismissed) === JSON.stringify([[NOTE, L]]),
+      other: /Person 004 asked for ownership on 1/.test(other.head) && /The owner was emailed/.test(other.head) && !other.button,
+      owner: owner === "",
+      startAsked: S("asked", "Ada Lark", "Harbour Ltd", "the request has ended") && S("asked.pl", "Od: Ada Lark.", "Harbour Ltd", "prośba wygasła"),
+      startEnded: S("ended", "The owner has signed in", "Harbour Ltd") && S("ended.pl", "Właściciel się zalogował", "Harbour Ltd"),
+      startPassed: S("passed", "passed to Ada Lark", "now a co-administrator") && S("passed.pl", "Ada Lark ma własność licencji Harbour Ltd od", "współadministratorem"),
+      startBecame: S("became", "This account has owned", "Harbour Ltd") && S("became.pl", "To konto ma własność", "Harbour Ltd"),
+      clean: out.errors.length === 0,
+    };
+    check(Object.values(f).every(Boolean), "ad97 an owner who does not sign in is shown to a co-administrator alone, with Request ownership: Cancel sends nothing, a refusal has its own"
+      + " sentence, the request stands with its day and its email and takes no second press; what came of it is said at the start once, and Done closes it at the service; English and Polish", { f, start: f.startAsked && f.startPassed && f.startLeft ? null : start, out, other, unsent });
+  },
   async ad88(browser) {
     const { page, errors } = await boot(browser, {});
     const N = 10000, f = {}, seen = {};
@@ -1346,9 +1505,10 @@ function stubbedTree() {
     'import * as R from "./licence-client-real.mjs";', "const O = () => globalThis.__adOrg;",
     "export const orgTeams = (ask, ...a) => R.orgTeams(O() ? O().ask : ask, ...a);", "export const setInviteDomains = (ask, ...a) => R.setInviteDomains(O() ? O().ask : ask, ...a);",
     "export const orgPeople = (ask, ...a) => R.orgPeople(O() ? O().ask : ask, ...a);",
+    "export const fetchPictures = (ask, ...a) => R.fetchPictures(O() ? O().ask : ask, ...a);",
     "export const peopleAct = (ask, ...a) => R.peopleAct(O() ? O().ask : ask, ...a);",
     "export const seatList = (ask, ...a) => (D().seatList ? D().seatList(ask, ...a) : R.seatList(O() ? O().ask : ask, ...a));",
-    ...["teamLeader", "teamLeaderMaking", "makeLead", "stopLead", "dismissTeamLapse", "dismissLapse", "addCoadmin", "removeCoadmin", "transferOwner", "teamPeople", "withdrawCoadmin", "cancelTransfer"].map((f) => "export const " + f + " = (ask, ...a) => R." + f + "(O() ? O().ask : ask, ...a);"), ""].join("\n"));
+    ...["teamLeader", "teamLeaderMaking", "makeLead", "stopLead", "dismissTeamLapse", "dismissLapse", "addCoadmin", "removeCoadmin", "transferOwner", "teamPeople", "withdrawCoadmin", "cancelTransfer", "requestOwnership"].map((f) => "export const " + f + " = (ask, ...a) => R." + f + "(O() ? O().ask : ask, ...a);"), ""].join("\n"));
   return tree;
 }
 /** Every outcome the shell answers the page for Sign out everywhere, each {answer, calls, kept, seal, licText}: the shell's answer as the page
@@ -1573,6 +1733,10 @@ const PLANTS = [
   { mark: "client-owned-name", leg: "ad49", rel: "src/licence-client.mjs", line: "  void 0;" },
   { mark: "seat-list-client-notes", leg: "ad49", rel: "src/licence-client.mjs", line: "      address: null }));" },
   { mark: "take-owned-said", leg: "ad49", rel: "shell/main.js", line: "    void by;" },
+  /* An owner who does not sign in (ad96): the request's body, and what the client keeps of it. */
+  { mark: "owner-request-body", leg: "ad96", rel: "src/licence-client.mjs", line: "  return call(ask, \"owner/request\", Object.assign({}, b, { sig: signHex(open, Q.ownerRequestBytes(b)) }, namedLicence(open)));" },
+  { mark: "seat-list-client-away", leg: "ad96", rel: "src/licence-client.mjs", line: "    address: null, you: q.you === true, asked: q.asked, ends: q.ends, mail: String(q.mail) } } : {};" },
+  { mark: "told-client-keep", leg: "ad96", rel: "src/licence-client.mjs", line: "  if (told.length) next.signinTold = told;" },
 ];
 
 async function main() {

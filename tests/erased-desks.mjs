@@ -87,7 +87,9 @@ const EXPECTED = 4 + 7;
    WAS: ecdb229e197903cca9e6606c0767ae7b32d8d236476fc1df2158859c103ad4a6 */
 /* Moved again: a removal out of step on a team that is another leader's by now is let go of there and then. Nothing of erasing reaches the block.
    WAS: b9144d814864fe348c7b52098cd7898def0f39299f62218b9dd8c36585969140 */
-const REMOVE_SHA = "21ea99ad45f21439a58a79d70a7badf178755ab538f0039b42b0a087070b83fb";
+/* Moved again: a removal asks for the teams file first, and stops where it cannot be read. Nothing of erasing reaches the block.
+   WAS: 21ea99ad45f21439a58a79d70a7badf178755ab538f0039b42b0a087070b83fb */
+const REMOVE_SHA = "8f34eab2643ef1c9c729d62c4893f72e7c50c5538f1cadbc8e594a837086a6fc";
 
 let asserted = 0, failed = 0, skipped = 0;
 function check(cond, line) {

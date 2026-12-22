@@ -60,21 +60,27 @@ these, and holds no name, no email address and no payment details. Our
 licence service keeps the name and email address of each person who signs
 in, so that it can admit them, and a record of who leads each team, of who
 is on it and since when, which that team's leader can see, and of what the
-licence's administrators change and who changed it. It also keeps,
-encrypted, the keys that open each team's files, each person's synced files
-and each team leader's signing key. It gives a team's keys only to the
-people on that team, and a person's keys only to that person, when they sign
-in; so we hold what opens all of these. It also keeps, encrypted, the name a
-team leader gives a team, and shows it to the licence's owner and
-administrators, to its other team leaders, to a leader giving up or taking
-over the team or some of its people, to the people on it, to the leader of
-another team that a person leaves to join it by invitation, and to those
-invited to it, asking to join it or choosing a team to join, and to those a
-licence's administrator adds to it, moves to it or takes off it. When a team
-leader offers a catalog to a team led by somebody else, the service keeps
-that catalog's name, encrypted, and shows it to the catalog's author, to
-that team's leader and to the licence's owner and administrators. It
-receives no catalog. With sync across computers turned on, a person's own
+licence's administrators change and who changed it. Our licence service also
+keeps a small copy of the sign-in account's picture, where there is one, as
+part of the account's identifying data, and deletes it when it deletes the
+account's name. It also keeps, encrypted, the keys that open each team's
+files, each person's synced files and each team leader's signing key. It
+gives a team's keys only to the people on that team, and a person's keys
+only to that person, when they sign in; so we hold what opens all of these.
+It also keeps, encrypted, the name a team leader gives a team, and shows it
+to the licence's owner and administrators, to its other team leaders, to a
+leader giving up or taking over the team or some of its people, to the
+people on it, to the leader of another team that a person leaves to join it
+by invitation, and to those invited to it, asking to join it or choosing a
+team to join, and to those a licence's administrator adds to it, moves to it
+or takes off it. When a team leader offers a catalog to a team led by
+somebody else, the service keeps that catalog's name, encrypted, and shows
+it to the catalog's author, to that team's leader and to the licence's owner
+and administrators. It receives no catalog. If the owner of an
+organisation's licence has not signed in for 45 days, a co-administrator of
+that licence may ask to become its owner. Our licence service then emails
+the owner, and ownership passes to the co-administrator unless the owner
+signs in within 7 days. With sync across computers turned on, a person's own
 catalogs, their changes to catalogs and their settings travel between that
 person's computers through our servers, sealed on the computer that sends
 them. A team leader's signing key, teams and lists of people travel in the

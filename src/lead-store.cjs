@@ -118,12 +118,12 @@ function bareRead(text, by) {
   try { j = typeof text === "string" && text.length <= PLACE_MAX ? JSON.parse(text) : null; } catch { j = null; }
   return plain(j) && j.kind === PLACE_KIND && j.format === BARE_FORMAT && j.by === by ? { by, host: HOST_RE.test(String(j.host || "")) ? String(j.host) : "" } : null;
 }
-/* Whether the copy `now` holds every item of the copy `was`: the same key, each team at its place on the relay, each team key, the member key
+/* Whether the copy `now` holds every item of the copy `was`: the same key, each team at its place on the relay, each team key
    and each person and computer the books name. */
 function carriesAll(now, was) {
   const list = (c, k) => (Array.isArray(c[k]) ? c[k] : []), part = (c, k) => (plain(c.people) && plain(c.people[k]) ? c.people[k] : {});
   const names = (a, b) => Object.keys(plain(b) ? b : {}).every((k) => plain(a) && Object.prototype.hasOwnProperty.call(a, k));
-  return now.public === was.public && (!was.member || !!now.member)
+  return now.public === was.public
     && list(was, "relays").every((r) => list(now, "relays").some((x) => x.team === r.team && x.rt === r.rt))
     && list(was, "epochs").every((r) => list(now, "epochs").some((x) => x.team === r.team && x.epoch === r.epoch && x.key === r.key)) /* plant:lk-every-item */
     && Object.keys(part(was, "people")).every((id) => names(part(now, "people")[id], part(was, "people")[id]))

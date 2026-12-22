@@ -370,10 +370,6 @@ async function heldStores() {
       Authored.writeBook(teamsFile, T1, { catalog: "lamps", kept: had ? had.kept : [] });
     });
 
-    const Member = await import("../src/member.mjs"), memberFile = at("member-key.json");
-    Member.ensureMember(memberFile, TEST_VAULT);
-    await kept("hs15 the member key", memberFile, undefined, () => Member.ensureMember(memberFile, TEST_VAULT));
-
     const computerFile = at("computer-key.json");
     const computer = async () => { const got = await M.computerFor(ud); if (got.made) await M.computerKeep(ud, got.doc); };
     await computer();

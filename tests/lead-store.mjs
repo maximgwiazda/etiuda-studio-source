@@ -532,7 +532,7 @@ function shellOf(world, svc, lab, name, ud, keyAt, relayT, policy, opts) {
     STUDIO_RELAY_ROOT: GRANT_ROOT_PUB, STUDIO_VENDOR_KEY: GRANT_ROOT_PUB, ...(opts && opts.env) }, policy, opts);
 }
 /* What a sign-out must leave nothing of, in a profile: the person's key and every key set aside, the teams and their mirrors, the store, the books. */
-const personLeftNames = ["teams.json", "relay", "relay-grant.json", "member-key.json", "computer-key.json", LS.STATE_NAME, LS.OWN_NAME, LS.MIRROR_DIR, LS.LEAD_STATE_NAME, LS.LEAD_MIRROR_DIR, "team-revs.json",
+const personLeftNames = ["teams.json", "relay", "relay-grant.json", "computer-key.json", LS.STATE_NAME, LS.OWN_NAME, LS.MIRROR_DIR, LS.LEAD_STATE_NAME, LS.LEAD_MIRROR_DIR, "team-revs.json",
   "desk-seats.json", "team-people.json", "typed-addresses.json", "catalog-landed.json", "account-picture.json", "editors-typing.json", "handup-kept", "moves.json", "people-orders.json", "authored"];
 function personLeft(ud) {
   let names = [];
@@ -2070,15 +2070,15 @@ async function heldAndShort() {
       + "and it counts this computer as holding the key again: " + short({ gIn, before, marked, flushed, sentAtPress, gHeld, back24, both, epochs: epochsOf(A), holdsAgain }));
     if (ONLY === "le24") return;
 
-    /* le62: the teams file damaged while the place's rows are being read: the rows' reader of this computer's member key, between the first
+    /* le62: the teams file damaged while the place's rows are being read: the reader of the names kept for its people, between the first
        asking and the digest, is where the file is spoilt. */
     {
       const ls = A.shell.mod.leadStoreOf(), placeAt = () => path.join(A.ud, LS.LEAD_MIRROR_DIR, ls.keys().rt, LS.placeRel(ls.me().id));
       await ls.tend().catch(() => {});
-      const good = fs.readFileSync(A.teamsFile), place = fileSha(placeAt()), member = path.join(A.ud, "member-key.json"), real = fs.readFileSync;
+      const good = fs.readFileSync(A.teamsFile), place = fileSha(placeAt()), names = path.join(A.ud, "team-people.json"), real = fs.readFileSync;
       let hit = false;
       fs.readFileSync = function (at, ...rest) {
-        if (!hit && String(at) === member && / bookRead /.test(new Error().stack)) { hit = true; fs.writeFileSync(A.teamsFile, "{ not a teams file"); }
+        if (!hit && String(at) === names && / leadStoreRowsNow /.test(new Error().stack)) { hit = true; fs.writeFileSync(A.teamsFile, "{ not a teams file"); }
         return real.call(this, at, ...rest);
       };
       try { for (let i = 0; i < 5 && !hit; i++) await ls.tend().catch(() => {}); } finally { fs.readFileSync = real; }

@@ -3024,6 +3024,17 @@
     "Catalogs on teams of other leaders": "Katalogi w zespołach innych liderów",
     "Each reaches a team only once its team leader has accepted it.": "Każdy trafia do zespołu dopiero wtedy, gdy przyjmie go lider zespołu.",
     "Offering a catalog to a team waits for sign-in.": "Proponowanie katalogu zespołowi czeka na logowanie.",
+    /* An invitation to another team, told to a team leader who cannot take it: the designer's words. */
+    "Declining an invitation waits for sign-in.": "Odrzucenie zaproszenia czeka na logowanie.",
+    "Invitation to {TEAM}": "Zaproszenie do zespołu {TEAM}",
+    "Invitation to another team": "Zaproszenie do innego zespołu",
+    "From {LEAD}. Open until {DATE}.": "Od: {LEAD}. Zaproszenie ważne do {DATE}.",
+    "Open until {DATE}.": "Zaproszenie ważne do {DATE}.",
+    "A team leader cannot join another team, so your desk stays on its present team.": "Lider zespołu nie może dołączyć do innego zespołu, więc stanowisko zostaje w obecnym zespole.",
+    "The inviting leader can offer your team a catalog instead.": "Zamiast tego lider, który zaprasza, może zaproponować swój katalog prowadzonemu tu zespołowi.",
+    "An administrator can remove the team leader role.": "Rolę lidera zespołu może odebrać administrator.",
+    "This invitation is no longer open. The leader who sent it can send a new one.": "To zaproszenie jest już nieaktualne. Lider, od którego przyszło, może wysłać nowe.",
+    "declined ##invitation": "odrzucone",
     "Etiuda's servers did not answer, so Studio does not know whether this was done. The page shows it once they answer again.": "Serwery Etiudy nie odpowiedziały, więc nie wiadomo, czy zmiana została wprowadzona. Strona pokaże to, gdy znów odpowiedzą.",
     "This account can no longer do this on the licence. Nothing was changed.": "To konto nie ma już w licencji prawa do tej czynności. Nic nie zostało zmienione.",
     "This revision is too large for a team. Make the catalog smaller, then publish again.": "Ta wersja jest za duża dla zespołu. Po zmniejszeniu katalogu należy opublikować go ponownie.",
@@ -3089,7 +3100,6 @@
     /* The publishing refusal opens with its outcome, as Studio's refusals do; the page's own line above keeps the state's wording. */
     "Assign this catalog to a team before publishing.": "Przed publikacją należy przypisać katalog do zespołu.",
     "Part way off {TEAM}": "W trakcie odłączania od zespołu {TEAM}",
-    "Waiting for the team leader to publish the first revision.": "Oczekiwanie na pierwszą wersję od lidera zespołu.",
     "Finish taking off": "Dokończ odłączanie",
     "The team file in {FOLDER} does not read whole, so it is left as it is.": "Pliku zespołu w folderze {FOLDER} nie da się odczytać w całości, więc zostaje bez zmian.",
     "The team file in {FOLDER} is not this Studio's own, so it is left as it is.": "Plik zespołu w folderze {FOLDER} nie pochodzi z tego Studia, więc zostaje bez zmian.",
@@ -3110,7 +3120,6 @@
     "This Studio holds no licence yet, so it cannot work with the team. Once it is signed in with an account that holds the licence, from the Menu, under Settings, then Account, this computer works with the team as the first one does.":
       "To Studio nie ma jeszcze licencji, więc nie może pracować z zespołem. Gdy zostanie tu zalogowane kontem z licencją (z menu, w Ustawieniach, w części Konto), ten komputer będzie pracować z zespołem tak samo jak pierwszy.",
     /* Draft for the copywriter. */
-    "Etiuda's servers": "serwery Etiudy",
     "Published revisions reach every team member through Etiuda's servers.": "Opublikowane wersje docierają do każdego członka zespołu przez serwery Etiudy.",
     "This Studio has no licence. Sign in under Account to use a licence or start a trial.":
       "To Studio nie ma licencji. Aby korzystać z licencji albo rozpocząć okres próbny, należy zalogować się w części Konto.", /* plant:g3-pl */
@@ -3932,7 +3941,7 @@
     "What signing in does": "Co daje logowanie",
     "Show less": "Zwiń",
     "The sign-in is checked at etiuda.dev.": "Logowanie jest sprawdzane na etiuda.dev.",
-    "The licence's owner and administrators see the account's name and email address. Other team leaders and the people on your teams see the name only.": "Imię, nazwisko i adres e-mail z tego konta widzą właściciel i administratorzy licencji. Pozostali liderzy i osoby z prowadzonych zespołów widzą tylko imię i nazwisko.",
+    "The licence's owner and administrators see the account's name, email address and picture. Other team leaders and the people on your teams see the name only.": "Imię, nazwisko, adres e-mail i zdjęcie z tego konta widzą właściciel i administratorzy licencji. Pozostali liderzy i osoby z prowadzonych zespołów widzą tylko imię i nazwisko.",
     "If the account has no licence, signing in starts a 14-day trial.":
       "Jeśli konto nie ma licencji, logowanie rozpoczyna 14-dniowy okres próbny.",
     "A work, school or personal account.": "Konto służbowe, szkolne lub osobiste.",
@@ -3953,8 +3962,8 @@
       "Należy zalogować się służbowym kontem Microsoft. O tym, kto korzysta z Etiudy, decyduje dział IT organizacji.",
     "One person, up to three computers. Shared computers count as one.":
       "Jedna osoba, najwyżej trzy komputery. Komputery współdzielone liczą się jako jeden.",
-    "The organisation's Etiuda administrator and the leader of a team you join or ask to join see your name and work address. Other team leaders and people on your team see the name only. Without a role or team, both are deleted 30 days after the last sign-in.":
-      "Imię, nazwisko i adres służbowy widzą administrator Etiudy w organizacji i lider zespołu, do którego konto należy lub prosi o przyjęcie. Pozostali liderzy i osoby z tego samego zespołu widzą tylko imię i nazwisko. Bez roli i zespołu dane są usuwane 30 dni po ostatnim logowaniu.",
+    "The organisation's Etiuda administrator and the leader of a team you join or ask to join see your name, work address and picture. Other team leaders and people on your team see the name only. Without a role or team, all three are deleted 30 days after the last sign-in.":
+      "Imię, nazwisko, adres służbowy i zdjęcie widzą administrator Etiudy w organizacji i lider zespołu, do którego konto należy lub prosi o przyjęcie. Pozostali liderzy i osoby z tego samego zespołu widzą tylko imię i nazwisko. Bez roli i zespołu dane są usuwane 30 dni po ostatnim logowaniu.",
     "The organisation holds the licence. Its IT department gives access by assigning an Etiuda role.":
       "Licencja należy do organizacji. Dostęp nadaje jej dział IT, przypisując kontu rolę Etiudy.",
     "Your organisation has not assigned this account an Etiuda role, so it cannot sign in here. Your IT department can assign one.":
@@ -4167,8 +4176,6 @@
       "Logowanie nie jest zachowywane: system Windows nie mógł go zapieczętować dla tego konta, więc każde odnowienie wymaga ponownego logowania.",
     "The sign-in is not kept: Windows could not seal it for this account, so each renewal asks for it again. Signing out of Windows and back in, then reopening Etiuda Studio, may clear this.":
       "Logowanie nie jest zachowywane: system Windows nie mógł go zapieczętować dla tego konta, więc każde odnowienie wymaga ponownego logowania. Pomóc może wylogowanie z systemu Windows, ponowne zalogowanie i ponowne otwarcie programu.",
-    "This Studio's team member key could not be opened, so no request to join was sent.":
-      "Nie udało się otworzyć klucza członka zespołu w tym Studiu, więc nie wysłano prośby o dołączenie.",
     "No keyring is open on this computer, so the sign-in is not kept and each renewal asks for it again.":
       "Na tym komputerze nie jest otwarty żaden magazyn kluczy, więc logowanie nie jest zachowywane i każde odnowienie wymaga ponownego logowania.",
     "Sign in": "Zaloguj się",
@@ -4253,6 +4260,9 @@
     "This account already pays for its licence, so this opens its subscription at {PROVIDER} instead of a second order; seats are added there.":
       "To konto już płaci za licencję, więc ten przycisk otwiera jego subskrypcję w serwisie {PROVIDER} zamiast drugiego zamówienia; tam dodaje się miejsca.",
     "Add seats…": "Dodaj miejsca…",
+    "This account pays for a licence it no longer owns. The subscription goes on until it is ended at {PROVIDER}.":
+      "To konto płaci za licencję, której nie jest już właścicielem. Subskrypcja trwa, dopóki nie zostanie zakończona w serwisie {PROVIDER}.",
+    "Open subscription": "Otwórz subskrypcję",
     "This account already pays for its licence, and a licence holds one subscription, so no second order is taken.":
       "To konto już płaci za licencję, a jedna licencja ma jedną subskrypcję, więc drugiego zamówienia nie ma.",
     "A second payment from this account, of {DATE}, is held: the licence it already pays for takes more seats at {PROVIDER} instead, and the second payment is refunded.":
@@ -4679,6 +4689,40 @@
     "This account becomes the licence's owner at once. The other co-administrators keep their role and see the change in Administration.":
       "To konto od razu stanie się właścicielem licencji. Pozostali współadministratorzy zachowają swoją rolę i zobaczą zmianę w Administracji.",
     "This account becomes the licence's owner at once.": "To konto od razu stanie się właścicielem licencji.",
+    /* An owner who does not sign in, and the ownership asked for: the designer's words where they gave them. */
+    "owner away": "właściciel nieobecny",
+    "The owner has not signed in for {N} days": "Właściciel nie loguje się od {N} dni",
+    "A co-administrator can ask for ownership. The owner then has 7 days to sign in and keep it.":
+      "O własność może poprosić współadministrator. Właściciel ma wtedy 7 dni, żeby się zalogować i ją zachować.",
+    "Request ownership": "Poproś o własność",
+    "Request ownership of {ORG}": "Prośba o przeniesienie własności licencji: {ORG}",
+    "{OWNER} · last signed in {DATE}": "{OWNER} · ostatnie logowanie: {DATE}",
+    "{OWNER} is emailed now. Unless they sign in within 7 days, ownership transfers to you.":
+      "{OWNER} dostaje teraz e-mail. Jeśli ta osoba nie zaloguje się w ciągu 7 dni, własność licencji przejdzie na to konto.",
+    "This account asked for ownership on {ASKED}. It passes to this account after {ENDS}, unless the owner signs in first.":
+      "To konto poprosiło o własność {ASKED}. Własność przejdzie na nie po {ENDS}, chyba że właściciel zaloguje się wcześniej.",
+    "{PERSON} asked for ownership on {ASKED}. It passes to them after {ENDS}, unless the owner signs in first.":
+      "O własność prosi {PERSON} (od {ASKED}). Własność przejdzie na tę osobę po {ENDS}, chyba że właściciel zaloguje się wcześniej.",
+    "The owner was emailed.": "Do właściciela wysłano e-mail.",
+    "This account asked for ownership on {ASKED}.": "To konto poprosiło o własność {ASKED}.",
+    "{PERSON} asked for ownership on {ASKED}.": "O własność prosi {PERSON} (od {ASKED}).",
+    "The email to the owner may not have been sent, so the 7 days have not started. Etiuda tries again each day.":
+      "E-mail do właściciela mógł nie zostać wysłany, więc 7 dni jeszcze nie biegnie. Etiuda codziennie ponawia próbę.",
+    "The owner has signed in, so nothing was requested.": "Właściciel już się zalogował, więc prośby nie wysłano.",
+    "Another co-administrator has already asked for ownership, so nothing was requested.":
+      "O własność poprosił już inny współadministrator, więc kolejnej prośby nie wysłano.",
+    "A transfer of ownership is already open, so nothing was requested.": "Przeniesienie własności jest już w toku, więc prośby nie wysłano.",
+    "The owner cannot be emailed, so nothing was requested.": "Do właściciela nie można wysłać e-maila, więc prośby nie wysłano.",
+    /* What came of it, said once at the start to the owner who came back, to the one who asked and to the owner it passed from. */
+    "{PERSON} asked to become the owner of the licence: {ORG}. This account has signed in, so the request has ended and nothing changed.":
+      "Prośba o własność licencji: {ORG}. Od: {PERSON}. To konto się zalogowało, więc prośba wygasła i nic się nie zmieniło.",
+    "The owner has signed in, so the request for ownership of {ORG} has ended.": "Właściciel się zalogował, więc prośba o własność licencji wygasła: {ORG}.",
+    "Ownership of {ORG} passed to {PERSON} on {DATE}, because this account had not signed in for 45 days, nor within 7 days of the request.":
+      "{PERSON} ma własność licencji {ORG} od {DATE}, ponieważ to konto nie logowało się przez 45 dni ani w ciągu 7 dni od prośby.",
+    "This account is now a co-administrator.": "To konto jest teraz współadministratorem.",
+    "This account still pays for the licence, and the subscription goes on until it is ended.":
+      "To konto nadal płaci za licencję, a subskrypcja trwa, dopóki nie zostanie zakończona.",
+    "This account has owned the licence since {DATE}: {ORG}.": "To konto ma własność licencji od {DATE}: {ORG}.",
     "{PERSON} took ownership of the licence on {DATE}, because the previous owner's account was deleted.":
       "{PERSON} ma własność licencji od {DATE}, ponieważ konto poprzedniego właściciela zostało usunięte.",
     "{PERSON} has already taken ownership, so nothing was changed.":
@@ -4893,30 +4937,8 @@
     /* A change of team leader the team still waits on: the tile's mark, the bubble's line and its one act; the copywriter's. */
     "Waiting for {NEW} to take the team over.": "Zespół czeka na przejęcie. Nowy lider zespołu: {NEW}.",
     "Withdraw the change": "Wycofaj zmianę",
-    /* THE SECOND ZONE AND A COPY'S CHIPS: the copywriter's words (the same file, strings 12 to 14 and 26 to 48, as her
-       addendum replaces them: the follow's six states, and Settings' "Teams and keys").
-       "{LEAD}'s team ##zone" is her heading for the zone, whose Polish puts the name after a colon; the same English stands
-       inside Settings' sentences with its own Polish. */
-    "your own catalog, a copy of {ORIGINAL} from {LEAD}'s team": "własny katalog, kopia katalogu {ORIGINAL} z zespołu, który prowadzi {LEAD}",
+    /* A COPY'S CHIP, the Library and the Overview: the copywriter's words. */
     "your own copy": "własna kopia",
-    "Yours: what you publish, and to which teams": "Własne: co publikuje to Studio i dla jakich zespołów",
-    "A team you are a member of": "Zespół, do którego należy to Studio",
-    "{LEAD}'s team ##zone": "Zespół: {LEAD}",
-    "waiting for the team leader to accept this Studio": "oczekuje na przyjęcie przez lidera zespołu",
-    "revisions arrive": "wersje docierają",
-    "not verified: not signed by the team leader known here": "bez potwierdzenia: brak podpisu znanego tu lidera zespołu",
-    "membership not readable here: leave, and join again with a new invitation": "członkostwa nie da się tu odczytać: należy odejść i dołączyć ponownie z nowym zaproszeniem",
-    "taken off the team; a new invitation brings this Studio back": "usunięte z zespołu; nowe zaproszenie przywraca to Studio",
-    "not admitted; a new invitation can be asked for": "nieprzyjęte do zespołu; można poprosić o nowe zaproszenie",
-    "· you are a team member": "· członek zespołu",
-    "published {DATE}": "opublikowano {DATE}",
-    "Copied at its rev {K} into {NAME}, your own catalog (now rev {M}).": "Skopiowano w wersji {K} jako {NAME}, własny katalog tego Studia (teraz wersja {M}).",
-    "Your desks receive {NAME}, not this one.": "Na stanowiska trafia {NAME}, a nie ten katalog.",
-    "Not copied here.": "Brak kopii w tym Studiu.",
-    "More in Settings, Teams and licence: {N}": "Więcej w Ustawieniach, w części Zespoły i licencja: {N}",
-    "What this team sends reaches this Studio only, never your desks.": "To, co wysyła ten zespół, trafia tylko do tego Studia, nigdy na stanowiska.",
-    "{LEAD}'s team, {STATE}. Opens Settings, Teams and licence.": "Zespół, który prowadzi {LEAD}, {STATE}. Otwiera Ustawienia, część Zespoły i licencja.",
-    "{TITLE}, rev {N}, published {DATE}. {COPY_LINE}": "{TITLE}, wersja {N}, opublikowano {DATE}. {COPY_LINE}",
     "Every catalog this Studio holds.": "Wszystkie katalogi tego Studia.",
     "With changes to publish": "Ze zmianami do publikacji",
     "Draft": "Szkic",
@@ -4946,59 +4968,11 @@
     "A team's name has at most two accents on one letter, and none standing alone. Nothing was changed.": "Nazwa zespołu ma najwyżej dwa znaki diakrytyczne na jednej literze i żadnego osobno. Nic nie zostało zmienione.",
     "A team's name needs at least one letter or digit. Nothing was changed.": "Nazwa zespołu musi mieć co najmniej jedną literę lub cyfrę. Nic nie zostało zmienione.",
     "What the team receives": "Co otrzymuje zespół",
-    "Asking to join a team needs a keyring, and none is open on this computer, so no request was sent. Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Studio, makes it available.":
-      "Prośba o dołączenie do zespołu wymaga magazynu kluczy, a na tym komputerze żaden nie jest otwarty, więc jej nie wysłano. Po zainstalowaniu lub odblokowaniu GNOME Keyring albo Portfela KDE i ponownym otwarciu programu będzie to możliwe.",
-    "No request to join was sent: Windows could not seal a key for this account. Signing out of Windows and back in, then reopening Etiuda Studio, may clear this.":
-      "Nie wysłano prośby o dołączenie: system Windows nie mógł zapieczętować klucza dla tego konta. Pomóc może wylogowanie z systemu Windows, ponowne zalogowanie i ponowne otwarcie programu.",
-    "This Studio's team member key is the same as its signing key, so no request to join was sent.":
-      "Klucz członka zespołu jest w tym Studiu taki sam jak klucz podpisu, więc nie wysłano prośby o dołączenie.",
-    "This Studio is not a team member on any team.":
-      "To Studio nie jest członkiem żadnego zespołu.",
-    "A team member writes only its request to join and the catalog it has in use, so nothing else was written.":
-      "Członek zespołu zapisuje tylko swoją prośbę o dołączenie i katalog, którego używa, więc nic więcej nie zostało zapisane.",
     "This team's revision was signed with the author's earlier key, so no copy was made. A copy can be made once the author publishes a new revision.":
       "Wersja w tym zespole jest podpisana poprzednim kluczem autora, więc nie utworzono kopii. Będzie to możliwe, gdy autor opublikuje nową wersję.",
     "the team has no revision of that catalog that opens on this computer, so no copy was made":
       "zespół nie ma wersji tego katalogu, którą można otworzyć na tym komputerze, więc nie utworzono kopii",
-    /* A request to join a team as a teammate, by the team leader's name or address, in place of a pasted invitation: placeholders for
-       the copywriter, both languages. */
-    "The team this Studio belongs to": "Zespół, którego członkiem jest to Studio",
-    "Led by {NAME}": "Prowadzi: {NAME}",
-    "Waiting for the team leader to accept this Studio": "Oczekiwanie na przyjęcie przez lidera zespołu",
-    "Waiting for the team leader to renew the team's licence.":
-      "Oczekiwanie na odnowienie licencji zespołu przez lidera zespołu.",
-    "The team's licence has ended. Only the team leader can renew it.":
-      "Licencja zespołu wygasła. Odnowić ją może tylko lider zespołu.",
-    "The team's licence has ended. Updates are paused until the team leader renews it.":
-      "Licencja zespołu wygasła. Aktualizacje są wstrzymane, dopóki lider zespołu jej nie odnowi.",
-    "Etiuda's service no longer holds the team's copy. Only the team leader can renew the licence.":
-      "Usługa Etiudy nie przechowuje już kopii zespołu. Licencję może odnowić tylko lider zespołu.",
-    "No new revision reaches this Studio until the team leader renews the licence.":
-      "Do tego Studia nie dotrze nowa wersja, dopóki lider zespołu nie odnowi licencji.",
-    "On this network the team's updates arrive about once a minute, not live.":
-      "W tej sieci aktualizacje zespołu docierają mniej więcej co minutę, a nie na bieżąco.",
-    "This network blocks the live connection. Studio checks for updates about once a minute instead.":
-      "Ta sieć blokuje połączenie na żywo. Studio sprawdza aktualizacje mniej więcej co minutę.",
     "The licence ended on {DATE}.": "Licencja wygasła dnia {DATE}.",
-    "The team works until {DATE}.": "Zespół działa do {DATE}.",
-    "The team's copy is kept until {DATE}.": "Kopia zespołu jest przechowywana do {DATE}.",
-    "This team has ended. Its members were moved to another team leader.":
-      "Ten zespół został rozwiązany. Jego członków przeniesiono do innego lidera zespołu.",
-    "Out of reach from here": "Poza zasięgiem",
-    "This Studio is no longer on the team.": "To Studio nie jest już członkiem zespołu.",
-    "The team leader declined this Studio's request to join.": "Prośba tego Studia o dołączenie została odrzucona przez lidera zespołu.",
-    /* Its second sentence is a placeholder awaiting the copywriter's final words. */
-    "This team uses a service this Etiuda Studio does not support, so this Studio no longer receives its updates. Leave the team.":
-      "Ten zespół korzysta z usługi, której to Etiuda Studio nie obsługuje, więc Studio nie otrzymuje już aktualizacji zespołu. Należy opuścić zespół.",
-    "{TEAM} uses a service this Etiuda Studio does not support, so this Studio no longer receives its updates. Leave the team.":
-      "Zespół {TEAM} korzysta z usługi, której to Etiuda Studio nie obsługuje, więc Studio nie otrzymuje już aktualizacji zespołu. Należy opuścić zespół.",
-    "{TITLE}, rev {R}": "{TITLE}, wer.\u00a0{R}",
-    "Leave the team": "Opuść zespół",
-    "Leave the team?": "Opuścić zespół?",
-    "This Studio left the team, and its copy of the team's files went to the Recycle Bin.":
-      "To Studio opuściło zespół, a kopia plików zespołu trafiła do Kosza.",
-    "This Studio left the team, but its copy of the team's files could not be moved to the Recycle Bin, so it stays in Studio's own folder on this computer.":
-      "To Studio opuściło zespół, ale kopii plików zespołu nie udało się przenieść do Kosza, więc zostaje w folderze Studia na tym komputerze.",
     /* Seat reduction and the person waiting on a full licence, Team screen (pieces c and d): the copywriter's words, section 7. */
     "From {DATE}, seats on this licence: {COUNT}. Seated now: {SEATED}.":
       "Od {DATE} miejsca w tej licencji: {COUNT}. Zajęte teraz: {SEATED}.",
@@ -5582,9 +5556,6 @@
     /* The project list. */
     projects: [],
     teams: [],
-
-    /* Following another Studio's team (board 962 stage 7, V4): the leave. */
-    followLeave: [],
 
     /* The Administration tab. */
     admin: [],

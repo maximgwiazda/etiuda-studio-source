@@ -13,7 +13,7 @@
  *   as3  in English and Polish, nothing stands above a single section's title nor above a search's (MOVED with finding 25 of
  *        16 December: a section's crumb "All settings" linked back, a search's said "Settings"); the side list's All settings row,
  *        there beside every section, returns to S.sx.sec = "all" via ACTS["sx-all"]
- *   as4  ACTS["sx-sec"] refuses unknown ids and accepts "all"; followChanged() repaints live on "all"
+ *   as4  ACTS["sx-sec"] refuses unknown ids and accepts "all"; licenceChanged() repaints live on "all"
  *
  * Proved by making each claim fail on a scratch copy of the tree (ETIUDA_PLANTS=off skips).
  */
@@ -49,7 +49,7 @@ function makePage(lang) {
   const ctx = loadPage({
     api: {
       aiSettings: async () => ({ provider: "", endpoint: "", address: "", model: "", hasKey: false, managed: {}, providers: [], said: [] }),
-      followState: async () => ({ follow: { state: "following", channel: "relay", leadName: "Ada", catalogs: [] } }),
+      licence: async () => ({ error: null, licence: { status: "active" }, by: "signin", provider: "google", signIn: ["google"], accountName: "Ada Quillmoor", account: "ada@example.invalid" }),
     },
     uiLang: lang,
   });
@@ -190,11 +190,11 @@ const CHECKS = {
     page.S.sx.sec = "all";
     page.S.sx.q = "";
     page.S.cover = null;
-    await page.followChanged();
+    await page.licenceChanged();
     const sxPage = node("#sxPage");
     const painted = sxPage ? sxPage.innerHTML : "";
-    if (!painted.includes("Led by Ada")) {
-      return no("as4", "followChanged did not repaint teams inside the all-settings page");
+    if (!painted.includes("Ada Quillmoor")) {
+      return no("as4", "licenceChanged did not repaint the account inside the all-settings page");
     }
     return true;
   },

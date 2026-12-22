@@ -280,7 +280,7 @@ async function homeTeam(teams, more) {
   const api = {
     teams: async () => ({ teams: current }), projects: async () => ({ root: "C:\\Projects", projects: [] }),
     desks: async () => ({ error: null, folder: null, mark: null, signing: "", file: "none", reason: "", inside: false, keyHeld: false, canKeep: true, restorable: null, requests: [], team: null }),
-    licence: async () => ({}), followState: async () => ({ follow: null }),
+    licence: async () => ({}),
     teamNew: async (...a) => { calls.push(["teamNew"].concat(a)); return { created: true, relay: true, team: { id: TID } }; },
     teamRename: async (dir, name) => { calls.push(["teamRename", dir, name]); current = current.map((t) => Object.assign({}, t, { name })); return { error: null, team: null, requests: [] }; },
     teamEnd: async (id) => {

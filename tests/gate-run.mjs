@@ -1561,7 +1561,7 @@ async function pinPlanLegs() {
   const c3 = commit({ "src/a.js": "a2\n" }, "fetched and read");
   const c4 = commit({ "src/b.js": "b2\n" }, "fetched and unread");
 
-  for (const rel of ["tools/engine-fetch.mjs", "src/engine.mjs", "src/plain-json.mjs", "src/refusal.mjs", "src/sync-roots.cjs"]) {
+  for (const rel of ["tools/engine-fetch.mjs", "src/engine.mjs", "src/plain-json.mjs", "src/refusal.mjs", "src/sync-roots.cjs", "src/whole-write.cjs"]) {
     put(l.lab, rel, fs.readFileSync(path.join(ROOT, rel)));
   }
   const head = 'import fs from "node:fs";\nimport path from "node:path";\nimport { fileURLToPath } from "node:url";\n'

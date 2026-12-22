@@ -87,7 +87,7 @@ CREATE TABLE IF NOT EXISTS entra_keys (
   released INTEGER NOT NULL DEFAULT 0
 );
 -- A key whose place the service ended (migrations/0018_freed_desks.sql): a desk freed, signed out, taken over or removed, or a lead's Studio
--- or member key, named in that licence's grants while a certificate from before could run, so the relay refuses it outright.
+-- key, named in that licence's grants while a certificate from before could run, so the relay refuses it outright.
 -- until (migrations/0033_freed_until.sql) is that end where known, 0 where not.
 CREATE TABLE IF NOT EXISTS freed_desks (
   licence INTEGER NOT NULL REFERENCES licences (id),
@@ -252,8 +252,21 @@ CREATE TABLE IF NOT EXISTS persons (
   search_address TEXT,
   -- The app roles the person's latest proved sign-in on a licence whose seats follow Entra carried (migrations/0037_managed_joining.sql;
   -- core.mjs keepRoles), as bits: 1 Etiuda.Agent, 2 Etiuda.Lead, 4 Etiuda.Admin; NULL where none was proved, read as no role.
-  roles INTEGER CHECK (roles BETWEEN 0 AND 7)
+  roles INTEGER CHECK (roles BETWEEN 0 AND 7),
+  -- When the service last judged a token of an owner's good, whatever the call was then answered (migrations/0072_absent_owner.sql; core.mjs
+  -- requestsSeen).
+  owner_seen INTEGER NOT NULL DEFAULT 0,
+  -- The person's own picture as their program sent it, a JPEG 96 by 96 of at most 8 KB in base64, and the SHA-256 of its bytes
+  -- (migrations/0073_pictures.sql; core.mjs person/picture): kept while a name or an address is, and no longer (persons_picture_goes).
+  picture TEXT CHECK (length(picture) <= 10924),
+  picture_hash TEXT,
+  -- When the provider was looked at for what is kept, a removal's too: an older look changes nothing.
+  picture_at INTEGER
 );
+-- A PICTURE GOES WITH THE NAME: as soon as neither a name nor an address is kept of a person, at erasure or by the purge, so that no act
+-- has to remember it.
+CREATE TRIGGER IF NOT EXISTS persons_picture_goes AFTER UPDATE OF name, address ON persons WHEN NEW.name IS NULL AND NEW.address IS NULL AND (NEW.picture IS NOT NULL OR NEW.picture_at IS NOT NULL)
+BEGIN UPDATE persons SET picture = NULL, picture_hash = NULL, picture_at = NULL WHERE person = NEW.person; END;
 
 -- Normalised prefix terms per organisation and person for colleague search (migrations/0031_colleague_search.sql; core.mjs person/find):
 -- every word of search_name and every part of search_address, keyed by the organisation as admits keeps it (never personal accounts).
@@ -507,6 +520,8 @@ CREATE TABLE IF NOT EXISTS invites (
   -- Whether the invitation's email went, and when (migrations/0069_invite_mail.sql): "sent", or why not; NULL where none was tried.
   mail TEXT CHECK (mail IN ('sent', 'held', 'listed', 'off', 'limit', 'failed', 'unsure')),
   mail_at INTEGER NOT NULL DEFAULT 0,
+  -- When the person it is to declined it (migrations/0074_declined_invites.sql); 0 where they have not.
+  declined_at INTEGER NOT NULL DEFAULT 0,
   -- One per inviting lead (migrations/0040_invites_per_lead.sql): where the seats follow Entra each lead's invitation stands beside another's;
   -- elsewhere the invite route keeps one live per address, the first standing.
   PRIMARY KEY (licence, address, lead)
@@ -514,20 +529,6 @@ CREATE TABLE IF NOT EXISTS invites (
 CREATE INDEX IF NOT EXISTS invites_by_address ON invites (address, at);
 CREATE INDEX IF NOT EXISTS invites_by_lead ON invites (licence, lead, at);
 CREATE INDEX IF NOT EXISTS invites_by_person ON invites (person, at);
-
--- A STUDIO'S MEMBER KEY (migrations/0024_member_keys.sql, whose header says what each holds; core.mjs memberCertificate). was_member
--- (migrations/0032_member_was.sql) is the key the standing one replaced, named freed while its certificate runs.
-CREATE TABLE IF NOT EXISTS member_keys (
-  lead TEXT NOT NULL,
-  person TEXT NOT NULL,
-  member TEXT NOT NULL,
-  set_at INTEGER NOT NULL,
-  until INTEGER NOT NULL,
-  was_until INTEGER NOT NULL DEFAULT 0,
-  was_member TEXT,
-  PRIMARY KEY (lead, person)
-);
-CREATE INDEX IF NOT EXISTS member_keys_by_person ON member_keys (person, until);
 
 -- WHO STAYS WHEN SEATS IN FORCE FALL BELOW THE SEATED (migrations/0025_seat_stays.sql; core.mjs stayingPersons).
 CREATE TABLE IF NOT EXISTS seat_stays (
@@ -605,17 +606,17 @@ CREATE TABLE IF NOT EXISTS freed_notices (
 CREATE INDEX IF NOT EXISTS freed_notices_by_next ON freed_notices (next_at);
 CREATE TRIGGER IF NOT EXISTS freed_notices_named AFTER INSERT ON freed_desks
 BEGIN INSERT INTO freed_notices (rt, url, lead, licence, desk_key, at) SELECT d.rt, d.url, d.lead, d.licence, NEW.desk_key, NEW.at FROM doors d JOIN licences l ON l.id = d.licence LEFT JOIN bindings b ON b.lead = d.lead AND b.licence = d.licence
-WHERE d.licence = NEW.licence AND (d.lead = NEW.desk_key OR b.person IS NULL OR b.person = l.owner OR NOT EXISTS (SELECT person FROM desk_keys WHERE licence = NEW.licence AND desk_key = NEW.desk_key UNION SELECT person FROM bindings WHERE lead = NEW.desk_key AND person IS NOT NULL UNION SELECT person FROM member_keys WHERE member = NEW.desk_key OR was_member = NEW.desk_key)
-OR b.person IN (SELECT person FROM desk_keys WHERE licence = NEW.licence AND desk_key = NEW.desk_key UNION SELECT person FROM bindings WHERE lead = NEW.desk_key AND person IS NOT NULL UNION SELECT person FROM member_keys WHERE member = NEW.desk_key OR was_member = NEW.desk_key)
-OR EXISTS (SELECT 1 FROM team_ties t WHERE t.licence = NEW.licence AND t.lead = b.person AND t.person IN (SELECT person FROM desk_keys WHERE licence = NEW.licence AND desk_key = NEW.desk_key UNION SELECT person FROM bindings WHERE lead = NEW.desk_key AND person IS NOT NULL UNION SELECT person FROM member_keys WHERE member = NEW.desk_key OR was_member = NEW.desk_key))
-OR (l.seat_source = 'entra' AND NOT EXISTS (SELECT 1 FROM admitted_by a WHERE a.licence = NEW.licence AND a.person IN (SELECT person FROM desk_keys WHERE licence = NEW.licence AND desk_key = NEW.desk_key UNION SELECT person FROM bindings WHERE lead = NEW.desk_key AND person IS NOT NULL UNION SELECT person FROM member_keys WHERE member = NEW.desk_key OR was_member = NEW.desk_key))))
+WHERE d.licence = NEW.licence AND (d.lead = NEW.desk_key OR b.person IS NULL OR b.person = l.owner OR NOT EXISTS (SELECT person FROM desk_keys WHERE licence = NEW.licence AND desk_key = NEW.desk_key UNION SELECT person FROM bindings WHERE lead = NEW.desk_key AND person IS NOT NULL)
+OR b.person IN (SELECT person FROM desk_keys WHERE licence = NEW.licence AND desk_key = NEW.desk_key UNION SELECT person FROM bindings WHERE lead = NEW.desk_key AND person IS NOT NULL)
+OR EXISTS (SELECT 1 FROM team_ties t WHERE t.licence = NEW.licence AND t.lead = b.person AND t.person IN (SELECT person FROM desk_keys WHERE licence = NEW.licence AND desk_key = NEW.desk_key UNION SELECT person FROM bindings WHERE lead = NEW.desk_key AND person IS NOT NULL))
+OR (l.seat_source = 'entra' AND NOT EXISTS (SELECT 1 FROM admitted_by a WHERE a.licence = NEW.licence AND a.person IN (SELECT person FROM desk_keys WHERE licence = NEW.licence AND desk_key = NEW.desk_key UNION SELECT person FROM bindings WHERE lead = NEW.desk_key AND person IS NOT NULL))))
 ON CONFLICT (rt, desk_key) DO UPDATE SET at = MAX(at, excluded.at), url = excluded.url, lead = excluded.lead, licence = excluded.licence, tries = 0, next_at = 0; END;
 CREATE TRIGGER IF NOT EXISTS freed_notices_later AFTER UPDATE OF at ON freed_desks WHEN NEW.at > OLD.at
 BEGIN INSERT INTO freed_notices (rt, url, lead, licence, desk_key, at) SELECT d.rt, d.url, d.lead, d.licence, NEW.desk_key, NEW.at FROM doors d JOIN licences l ON l.id = d.licence LEFT JOIN bindings b ON b.lead = d.lead AND b.licence = d.licence
-WHERE d.licence = NEW.licence AND (d.lead = NEW.desk_key OR b.person IS NULL OR b.person = l.owner OR NOT EXISTS (SELECT person FROM desk_keys WHERE licence = NEW.licence AND desk_key = NEW.desk_key UNION SELECT person FROM bindings WHERE lead = NEW.desk_key AND person IS NOT NULL UNION SELECT person FROM member_keys WHERE member = NEW.desk_key OR was_member = NEW.desk_key)
-OR b.person IN (SELECT person FROM desk_keys WHERE licence = NEW.licence AND desk_key = NEW.desk_key UNION SELECT person FROM bindings WHERE lead = NEW.desk_key AND person IS NOT NULL UNION SELECT person FROM member_keys WHERE member = NEW.desk_key OR was_member = NEW.desk_key)
-OR EXISTS (SELECT 1 FROM team_ties t WHERE t.licence = NEW.licence AND t.lead = b.person AND t.person IN (SELECT person FROM desk_keys WHERE licence = NEW.licence AND desk_key = NEW.desk_key UNION SELECT person FROM bindings WHERE lead = NEW.desk_key AND person IS NOT NULL UNION SELECT person FROM member_keys WHERE member = NEW.desk_key OR was_member = NEW.desk_key))
-OR (l.seat_source = 'entra' AND NOT EXISTS (SELECT 1 FROM admitted_by a WHERE a.licence = NEW.licence AND a.person IN (SELECT person FROM desk_keys WHERE licence = NEW.licence AND desk_key = NEW.desk_key UNION SELECT person FROM bindings WHERE lead = NEW.desk_key AND person IS NOT NULL UNION SELECT person FROM member_keys WHERE member = NEW.desk_key OR was_member = NEW.desk_key))))
+WHERE d.licence = NEW.licence AND (d.lead = NEW.desk_key OR b.person IS NULL OR b.person = l.owner OR NOT EXISTS (SELECT person FROM desk_keys WHERE licence = NEW.licence AND desk_key = NEW.desk_key UNION SELECT person FROM bindings WHERE lead = NEW.desk_key AND person IS NOT NULL)
+OR b.person IN (SELECT person FROM desk_keys WHERE licence = NEW.licence AND desk_key = NEW.desk_key UNION SELECT person FROM bindings WHERE lead = NEW.desk_key AND person IS NOT NULL)
+OR EXISTS (SELECT 1 FROM team_ties t WHERE t.licence = NEW.licence AND t.lead = b.person AND t.person IN (SELECT person FROM desk_keys WHERE licence = NEW.licence AND desk_key = NEW.desk_key UNION SELECT person FROM bindings WHERE lead = NEW.desk_key AND person IS NOT NULL))
+OR (l.seat_source = 'entra' AND NOT EXISTS (SELECT 1 FROM admitted_by a WHERE a.licence = NEW.licence AND a.person IN (SELECT person FROM desk_keys WHERE licence = NEW.licence AND desk_key = NEW.desk_key UNION SELECT person FROM bindings WHERE lead = NEW.desk_key AND person IS NOT NULL))))
 ON CONFLICT (rt, desk_key) DO UPDATE SET at = MAX(at, excluded.at), url = excluded.url, lead = excluded.lead, licence = excluded.licence, tries = 0, next_at = 0; END;
 -- THE MOVE OF THE MEMBERS (migrations/0045_moves.sql, whose header says what each holds; core.mjs team/move, team/leader, move/team, the
 -- move door in signin/desk's answer and teamEnds).
@@ -783,10 +784,14 @@ CREATE TABLE IF NOT EXISTS ownership_moves (
   asked_at INTEGER NOT NULL,
   done_at INTEGER,
   refused_at INTEGER,
-  void_at INTEGER
+  void_at INTEGER,
+  mail TEXT,
+  lang TEXT,
+  week_at INTEGER
 );
 CREATE UNIQUE INDEX IF NOT EXISTS ownership_moves_open ON ownership_moves (licence) WHERE done_at IS NULL AND refused_at IS NULL AND void_at IS NULL;
 CREATE INDEX IF NOT EXISTS ownership_moves_by_to ON ownership_moves (to_person);
+CREATE INDEX IF NOT EXISTS ownership_moves_by_from ON ownership_moves (from_person);
 CREATE TABLE IF NOT EXISTS admin_lapses (
   id INTEGER PRIMARY KEY,
   licence INTEGER NOT NULL,
@@ -837,17 +842,20 @@ CREATE TABLE IF NOT EXISTS directory_cards (
 CREATE INDEX IF NOT EXISTS directory_cards_by_person ON directory_cards (person);
 CREATE INDEX IF NOT EXISTS directory_cards_by_licence ON directory_cards (licence);
 -- The lines telling co-administrators who took the ownership of a licence whose owner was erased (migrations/0058_owner_notes.sql, whose
--- header says what each row holds).
+-- header says what each row holds; `kind`, and what ownership_moves says of a request's email and week, migrations/0072_absent_owner.sql).
 CREATE TABLE IF NOT EXISTS owner_notes (
   id INTEGER PRIMARY KEY,
   licence INTEGER NOT NULL,
   person TEXT NOT NULL,
   taker TEXT NOT NULL,
-  at INTEGER NOT NULL
+  at INTEGER NOT NULL,
+  kind TEXT NOT NULL DEFAULT 'take',
+  handle TEXT
 );
 CREATE INDEX IF NOT EXISTS owner_notes_by_licence ON owner_notes (licence, person);
 CREATE INDEX IF NOT EXISTS owner_notes_by_person ON owner_notes (person);
 CREATE INDEX IF NOT EXISTS owner_notes_by_taker ON owner_notes (taker);
+CREATE INDEX IF NOT EXISTS owner_notes_by_handle ON owner_notes (handle);
 -- A Studio computer's own key (migrations/0061_computers.sql, whose header says what each row holds; core.mjs computerNo and freshWithin): a row is
 -- made only by a sign-in in the browser, and an ended one never stands again.
 CREATE TABLE IF NOT EXISTS computers (

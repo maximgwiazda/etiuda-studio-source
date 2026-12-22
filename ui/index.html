@@ -3156,43 +3156,6 @@ body.s-test-service .scrim.press{top:calc(var(--s-tb-h) + var(--band-h))}
 .ov-row .np[hidden]{display:none}.ov-row .np.more{color:var(--dim)}
 .ov-row .cc{padding:3px 8px 3px 9px}
 @media (prefers-reduced-motion:reduce){ .ov-row,.ov-row.on{transition:none} }
-/* THE TWO ZONES (section 6): only while this Studio follows a team. The second stands on the canvas's dotted ground with no ground,
-   border or rule of its own, beside the canvas or under it (section 7), and nothing ties it to the canvas. */
-.ov .zh{font:600 11.5px/14px var(--sans);letter-spacing:.6px;text-transform:uppercase;color:var(--dim);margin:0 0 10px}
-.ov .zone-y,.ov .zone-m{min-width:0}
-.ov .zone-m{margin-top:20px}
-.ov .zwho{display:flex;align-items:center;gap:10px;margin:2px 0 12px;min-width:0}
-.ov .zdisc{width:32px;height:32px;border-radius:50%;flex:none;display:grid;place-items:center;font:600 14px var(--sans);color:var(--mark);
-  background:color-mix(in srgb,var(--mark) 14%,var(--panel))}
-.ov .zt{display:grid;gap:2px;min-width:0}
-.ov .zt>b{font:400 17px/22px var(--sans-display);overflow-wrap:anywhere}
-.ov .zst{display:flex;align-items:baseline;font-size:12.5px;color:var(--dim);line-height:1.4}
-.ov .zst .st-dot{position:relative;top:-1px}
-.ov .zwho>.arr{margin-left:auto}
-.ov .zcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px;align-items:start}
-.ov .zc{display:grid;gap:5px;padding:10px 18px;font:13px/19px var(--sans);background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);min-width:0}
-.ov .zt1{display:flex;align-items:center;gap:8px;min-width:0}
-.ov .zt1>.ic{width:16px;height:16px;color:var(--dim);flex:none}
-.ov .zt1>b{font:400 17px/22px var(--sans-display);overflow-wrap:anywhere}
-.ov .zc .mono{font:13px/19px var(--sans);font-variant-numeric:tabular-nums;color:var(--dim)}
-.ov .zt1>.mono{white-space:nowrap}
-.ov .zin{padding-left:24px}
-.ov .zcopy{display:flex;gap:8px;line-height:1.45}.ov .zcopy>.ic{width:16px;height:16px;color:var(--dim);flex:none;margin-top:2px}
-.ov .zcopy b{font-weight:600}
-.ov .zdim{color:var(--dim)}
-.ov a.zc.more{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--dim)}
-.ov .zstand{margin:12px 0 0;font:13px/19px var(--sans);color:var(--dim)}
-.ov a.zwho:focus-visible,.ov a.zc.more:focus-visible{outline:2px solid var(--mark);outline-offset:3px;border-radius:8px}
-/* beside the canvas: few catalogs (two at most, one led team) from 1280, more from 1440 with a slimmer team column */
-@media (min-width:1280px){
-  .ov .zones.few{display:grid;grid-template-columns:minmax(0,1fr) 324px;column-gap:30px;align-items:start}
-  .ov .zones.few>.zone-m{margin-top:0}.ov .zones.few .zcards{grid-template-columns:minmax(0,1fr)}
-}
-@media (min-width:1440px){
-  .ov .zones:not(.few){display:grid;grid-template-columns:minmax(0,1fr) 300px;column-gap:24px;align-items:start}
-  .ov .zones:not(.few)>.zone-m{margin-top:0}.ov .zones:not(.few) .zcards{grid-template-columns:minmax(0,1fr)}
-  .ov .zones:not(.few) .canvas{grid-template-columns:minmax(0,1fr) 84px 300px}
-}
 /* the window's widths (section 7) */
 @media (min-width:1700px){ .ov .canvas{grid-template-columns:minmax(0,1fr) 160px 460px} }
 @media (max-width:1340px){ .ov .canvas{grid-template-columns:minmax(0,1fr) 84px 340px} }
@@ -3615,6 +3578,10 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 .si-av.s{font-size:10px}
 .si-av.pic{background:none}
 .si-av.pic img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block}
+/* A listed person's picture fills their round, the size the initials have; the owner keeps their colour as a ring. */
+.si-av>img,.pface>img,.bav>img,.xa>img,.vb-av>img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block}
+#main.org .bav.own:has(>img){box-shadow:0 0 0 2px var(--mark-fill)}
+.tm-w .pface::after{display:none}
 .si-av.off::after{content:"";position:absolute;right:-2px;bottom:-2px;width:8px;height:8px;border-radius:50%;border:2px solid var(--dim);background:var(--panel)}
 .si-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--si-warn);margin-right:8px;vertical-align:middle}
 /* The administrator's view (decision 49): who decides, in the identity's label weight under its name, and the locked mark at a
@@ -4145,6 +4112,7 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 /* THE ADMINISTRATION PAGE'S BUBBLE (ui/org-page.js): Studio's built violet .bub, compact, its title and lines balanced. */
 .adm-bub h3{text-wrap:balance}
 .adm-bub .vb-out{text-wrap:pretty}
+#invBub :is(h3,.vb-out){margin-bottom:8px}#invBub .tour-actions{margin-top:10px}
 /* The chosen row the bubble's violet lifted with white, a white ring, a white disc and a
    tick, and the search field alone white (in the dark theme the shared rule above gives it the theme's own field). */
 .adm-bub{z-index:20;width:340px;padding:14px 14px 12px;color:var(--bub-ink)}
@@ -4663,6 +4631,7 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 <script src="tour.js"></script>
 <script src="repertoire-home.js"></script>
 <script src="settings-and-signin.js"></script>
+<script src="faces.js"></script>
 <script src="team-page.js"></script>
 <script src="catalog-teams.js"></script>
 <script src="administration.js"></script>

@@ -18,6 +18,8 @@
  *   again     stopped by the leader and offered again: the same revision is sent under the new offer
  *   two       a leader with two computers: accepted on one and stopped on the other, it stays stopped, and the service knows at the press
  *   ownkey    the leader replaces their own key on a computer that did not accept the catalog: the permission is signed again, and the author goes on
+ *   invited   a leader who invites another leader: the invited one's Studio says so and the desk's way in stays shut, one press declines it, and the
+ *             inviter reads declined; a new invitation is said again, and one withdrawn meanwhile cannot be declined
  *   behind    the author's last revision is on the desks and not yet on the leader's computer when the leader presses: what the leader saw stands
  *   lost      the answer to the leader's yes is lost on the way: the catalog comes all the same, and a yes that never arrived signs nothing
  *   offline   Stop pressed with no network: the row stays and says so, and the stop is made once the leader's Studio is online
@@ -326,6 +328,33 @@ legs.offline = async () => {
   boris.offline = false;
   const done = await w.until(async () => !(await led(boris, c)) && (await offers(anna)).made[0].by === "leader");
   check(done.ok, "and online again it is made, with no second press", [await led(boris, c), (await offers(anna)).made[0]]);
+  return c;
+};
+legs.invited = async () => {
+  const c = await company("invited"), { w, anna, boris, olga, A } = c, waits = async () => (await offers(boris)).waiting;
+  const page = async () => good(await anna.ask("studio:people-list", A.dir), "the people").invites;
+  await anna.invites(A, "boris");
+  const first = await waits(), x = first[0] || {};
+  check(first.length === 1 && !!x.name && x.label === "Lodz Claims" && x.same === true && !x.closed && !x.owner && x.until > w.clock(), "the invited leader's Studio says who invites and to which team", first);
+  good(await boris.ask("studio:invite-seen", x.id), "the bubble's Close");
+  check((await waits())[0].closed === true, "closed, it stays in the list and is not said again", await waits());
+  /* The read after the Decline lost, the notice goes all the same. */
+  w.down.answer = /catalog\/offers$/;
+  const no = good(await boris.ask("studio:invite-decline", x.id), "the Decline");
+  w.down.answer = null;
+  const told = await page();
+  check(!no.waiting.length && !(await waits()).length && told.length === 1 && told[0].declined === true && !("elsewhere" in told[0]), "declined with one press, it is gone here and the inviter reads declined and nothing more", { no: no.waiting, told });
+  await w.pass(HOUR); await anna.invites(A, "boris");
+  const again = await waits();
+  check(again.length === 1 && again[0].id !== x.id && !again[0].closed && !(await page())[0].declined, "invited again, it is said again, and the inviter's row is open", { again, page: await page() });
+  good(await anna.ask("studio:person-invite-withdraw", A.dir, (await page())[0].invite), "the withdrawal");
+  const late = await boris.ask("studio:invite-decline", again[0].id);
+  check(!!late.error && /no longer open/.test(JSON.stringify(late)) && !(await offers(boris, false)).waiting.length, "one withdrawn meanwhile says it is no longer open, and its row goes", late);
+  await w.pass(HOUR); await anna.invites(A, "boris");
+  const third = await waits(), admin = await olga.adminPage();
+  good(await olga.ask("studio:licence-lead-stop", admin.handles.boris, admin.licence), "the role taken away");
+  const lost = await boris.ask("studio:offers", true);
+  check(third.length === 1 && !(lost.waiting || []).length, "a team leader no more, the notice is gone at the next read", { third, lost });
   return c;
 };
 legs.alone = async () => {

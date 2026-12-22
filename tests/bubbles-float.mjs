@@ -24,13 +24,13 @@
  *        same gap from it
  *   bf10 the answer and F8 as they were: Not a commitment leaves the quiet line in the slot, and F8 brings the next card's bubble, placed
  *   bf11 every leg ran
- *   bf12 a press outside a confirmation hung from a control (Reset Studio?, Leave the team?) leaves what its Cancel leaves: the same page,
+ *   bf12 a press outside a confirmation hung from a control (Reset Studio?, Let go of the team?) leaves what its Cancel leaves: the same page,
  *        the same asks of the shell, the bubble gone
  *   bf13 a press inside it keeps it and changes nothing
  *   bf14 a change of view puts it away; Reset Studio? holding typed text stays through a press elsewhere
  *   bf15 the press that closes it does nothing else: a press on the theme button outside closes the bubble, and the theme is unchanged
  *        and not sent to the shell
- *   bf16 while its own Confirm's act is in flight (Leave the team, awaiting the shell) a press elsewhere leaves it standing
+ *   bf16 while its own Confirm's act is in flight (Let go of the team?, awaiting the shell) a press elsewhere leaves it standing
  *   WHAT IS CHECKED: a bubble with a Cancel of the cover's own (cover-close). The undo-restore question is no bubble: it is asked under
  *   its row in the publish window's list. What was typed is read from inputs and textareas; a choice in a select or a radio is not text and is not held.
  *   The account's panel, the proxy's question and the administration's bubble are not here: the first two close by the handlers that were
@@ -133,8 +133,8 @@ const wire = (p) => Promise.resolve(p).then((v) => JSON.parse(JSON.stringify(Obj
   .catch((e) => ({ error: e && e.message ? e.message : String(e), said: (e && e.said) || null, disk: !!(e && e.disk) }));
 /* Set for the one scene that needs an account button: the host then offers Google and the licence is held by a sign-in. */
 let signedOn = false;
-/* While set, the Confirm of Leave the team waits for it: a confirmed act in flight. */
-let holdLeave = null;
+/* While set, the Confirm of Let go of the team? waits for it: a confirmed act in flight. */
+let holdLetGo = null;
 const handlers = {
   prefs: async () => ({ theme: "light", lang: "en", tourSeen: true }),
   projects: async () => ({ root, made: true, projects: [{ dir, name: "Harbour" }] }),
@@ -148,8 +148,9 @@ const handlers = {
   host: async () => ({ version: "0.1.0", theme: "light", lang: "en", signIn: signedOn ? ["google"] : [], providers: [], tour: { offered: true, taken: true },
     langs: { builtIn: ["en", "pl"], endonyms: { en: "English", pl: "Polski" } }, tabs: { open: [{ dir, name: "Harbour" }], on: dir } }),
   licence: async () => ({ ok: true, error: null, licence: { status: "active" }, by: "signin", provider: "google", signIn: ["google"], email: "alex@example.invalid", name: "Alex" }),
-  followState: async () => ({ follow: { state: "following", channel: "relay", leadName: "Ada", catalogs: [] } }),
-  followLeave: async () => (holdLeave ? await holdLeave.promise : 0, { error: "no" }),
+  /* The catalog names a team whose keys are not in this Studio, so its Team page offers to let go of it. */
+  desks: async () => ({ error: null, file: "none", letGo: true, team: null }),
+  teamLetGo: async () => (holdLetGo ? await holdLetGo.promise : 0, { error: "no" }),
   teams: async () => ({ ok: true, teams: [] }),
   proposals: async () => [], aiDrafts: async () => [], aiSettings: async () => ({}),
   tour: async () => ({ offered: true, taken: true }), seatNames: async () => [], lintProject: async () => [], shortcuts: async () => ({}),
@@ -445,7 +446,7 @@ const SCENES = {
         slot: (slot || "").replace(/<[^>]+>/g, "").slice(0, 90), bubbleLeft: left, f8: p };
     } finally { await page.close(); }
   },
-  /* bf12 to bf14: the confirmations Studio hangs from a control (Reset Studio?, and Leave the team?) go as their Cancel does. */
+  /* bf12 to bf14: the confirmations Studio hangs from a control (Reset Studio?, and Let go of the team?) go as their Cancel does. */
   async covers(browser, out) {
     signedOn = true;
     try {
@@ -459,11 +460,11 @@ const SCENES = {
         await tap(page, '.sx-nav a[data-act="mt-page"][data-v="storage"]'); await sleep(300);
         await tap(page, '[data-act="reset-studio-ask"]');
       },
-      leave: async (page) => {
-        await tap(page, "#btnMenu"); await sleep(300);
-        await tap(page, '[data-act="settings"]'); await sleep(500);
-        await tap(page, '.sx-nav [data-sx="teams"], .sx-nav a[data-v="teams"]'); await sleep(400);
-        await tap(page, '[data-act="follow-leave-ask"]');
+      letgo: async (page) => {
+        await tap(page, '#tabs .tab[data-act="to-projects"]'); await sleep(500);
+        await tap(page, '#rail [data-act="home"][data-v="overview"]'); await sleep(500);
+        await tap(page, '#main [data-act="ov-team-pick"]'); await sleep(500);
+        await tap(page, '[data-act="team-letgo-ask"]');
       },
     };
     const up = (page) => page.evaluate(() => { const d = document.getElementById("dlg"), s = document.getElementById("scrim"); return !!d && !!s && !s.hidden && d.classList.contains("bub") && d.textContent.trim().length > 0; });
@@ -479,7 +480,7 @@ const SCENES = {
     };
     const outside = (page) => page.mouse.click(640, 845);
     const res = { same: {}, inside: {}, view: {} };
-    for (const kind of ["reset", "leave"]) {
+    for (const kind of ["reset", "letgo"]) {
       const a = await startAsk(kind);
       try {
         const was = await up(a);
@@ -511,7 +512,7 @@ const SCENES = {
     }
     /* The press that closes it does nothing else: the real theme button, pressed with the pointer outside the bubble. */
     const acts = {};
-    for (const kind of ["reset", "leave"]) {
+    for (const kind of ["reset", "letgo"]) {
       const g = await startAsk(kind);
       try {
         const theme = () => g.evaluate(() => document.documentElement.getAttribute("data-theme"));
@@ -522,18 +523,18 @@ const SCENES = {
         acts[kind] = { ok: was && !(await up(g)) && t0 === t1 && !sent.includes("theme"), was, up: await up(g), t0, t1, sent };
       } finally { await g.close(); }
     }
-    /* Leave the team's Confirm in flight: the press elsewhere waits for the shell's answer. */
-    const f = await startAsk("leave");
+    /* Let go of the team's Confirm in flight: the press elsewhere waits for the shell's answer. */
+    const f = await startAsk("letgo");
     let flight;
     try {
-      let release; holdLeave = { promise: new Promise((r) => { release = r; }) };
-      await f.evaluate(() => document.querySelector('#dlg [data-act="do-follow-leave"]').click()); await sleep(300);
+      let release; holdLetGo = { promise: new Promise((r) => { release = r; }) };
+      await f.evaluate(() => document.querySelector('#dlg [data-act="do-team-letgo"]').click()); await sleep(300);
       const held = await up(f);
       await outside(f); await settle(f);
       const stood = await up(f);
-      release(); holdLeave = null; await settle(f);
+      release(); holdLetGo = null; await settle(f);
       flight = { ok: held && stood, held, stood };
-    } finally { holdLeave = null; await f.close(); }
+    } finally { holdLetGo = null; await f.close(); }
     /* What the person typed is not lost to a press elsewhere. */
     const t = await startAsk("reset");
     let typed;
@@ -559,11 +560,11 @@ const LEGS = {
   bf7: ["scroll", "the box and its phrase scrolled out of the body's view hide the bubble at every such step, and scrolled back the bubble is placed again"],
   bf8: ["states", "the bubble is hidden while its window is behind another in the stack, shown placed with its window in front, gone with its window minimised, and hidden in the showcase"],
   bf9: ["grow", "in a short window the bubble stands above the box; the box made 60 px taller and the window moved by a wider page, it stays above, clear of the box, in view, the same gap from it"],
-  bf12: ["covers", "a press outside a hung confirmation (Reset Studio?, Leave the team?) leaves what its Cancel leaves: the same page, nothing asked of the shell, the bubble gone"],
+  bf12: ["covers", "a press outside a hung confirmation (Reset Studio?, Let go of the team?) leaves what its Cancel leaves: the same page, nothing asked of the shell, the bubble gone"],
   bf13: ["covers", "a press inside the confirmation, on its own words, keeps it standing and changes nothing"],
   bf14: ["covers", "a change of view puts the confirmation away, and a Reset Studio? holding typed text stays through a press elsewhere"],
   bf15: ["covers", "the press that puts a confirmation away does nothing else: a press on a real act outside it (the theme button) closes the bubble and the act does not run"],
-  bf16: ["covers", "while a confirmed act is in flight (Leave the team's Confirm, awaiting the shell) a press elsewhere leaves the bubble standing"],
+  bf16: ["covers", "while a confirmed act is in flight (Let go of the team?'s Confirm, awaiting the shell) a press elsewhere leaves the bubble standing"],
   bf10: ["answer", "Not a commitment leaves no bubble and the quiet line in the slot with what is left, and F8 brings the next card's bubble, placed"],
 };
 

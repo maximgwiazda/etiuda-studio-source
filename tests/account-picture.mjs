@@ -43,6 +43,9 @@
  *        it and seats the person with the initial; refused again, the sign-in ends with its own reason; the person turning the whole sign-in
  *        down (access_denied with no consent or approval code, with words or without) is asked nothing more: one page, cancelled
  *   ap15 an account switch: A's picture waits with A's work when B signs in, whether B has a picture or not
+ *   ap16 the person's own picture at the licence service: cut square, small, signed, once; taken off or unreadable, taken off; sent again
+ *        where the service did not keep it
+ *   ap17 the lists' pictures: fetched by pseudonym, checked, kept under the account, pruned with the list, gone at a refusal and a sign-out
  *   ap12 the page: the band's button, its panel and Settings' Account draw the picture where there is one, else the initial of the full
  *        name, else the person mark; the card is headed by the full name with "Signed in with ..." under it, or by that line alone; no
  *        provider's mark; Polish the same
@@ -56,6 +59,7 @@
 import "./reg-stand-on.mjs";
 import fs from "node:fs";
 import http from "node:http";
+import { jpeg } from "./picture-bytes.mjs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { createRequire } from "node:module";
@@ -70,7 +74,7 @@ const SELF = fileURLToPath(import.meta.url);
 const ROOT = path.resolve(path.dirname(SELF), "..");
 const SCRATCH = path.join(ROOT, "scratch", "account-picture");
 const ONLY = process.env.ACCOUNT_PICTURE_ONLY || "";
-const EXPECTED = 15 + 41 + 1;
+const EXPECTED = 20 + 41 + 1;
 const require = createRequire(import.meta.url);
 
 let asserted = 0, failed = 0;
@@ -95,6 +99,16 @@ async function leg(id, line, fn) {
 /* ---- the stand-ins -------------------------------------------------------------------------------------------------- */
 const asked = [];
 let answer = () => ({ status: 404, body: "{}" });
+/* Electron's nativeImage, which reads PNG and JPEG alone: what it makes of a picture is a JPEG that differs with the picture's length,
+   one naming BUSY too long at any quality above 55. */
+const made = [], sentPictures = [], askedPictures = [];
+const nativeImage = { createFromBuffer: (buf) => {
+  const reads = buf[0] === 0x89 || (buf[0] === 0xff && buf[1] === 0xd8);
+  const img = (size) => ({ isEmpty: () => !reads, getSize: () => size, crop: (r) => { made.push({ crop: r }); return img({ width: r.width, height: r.height }); },
+    resize: (r) => { made.push({ resize: r }); return img({ width: r.width, height: r.height }); },
+    toJPEG: (q) => jpeg({ tail: buf.includes("BUSY") && q > 55 ? 9000 : 1 + buf.length % 40, extras: [[0xe2, Buffer.from("ICC_PROFILE\0stand-in")]] }) });
+  return img({ width: 120, height: 100 });
+} };
 /* Electron's net: each request recorded; an answer's body is bytes or text, sent in `chunk`-sized pieces, each pulled as the reader
    asks, and `pulled` counts what was handed out. */
 let pulled = 0;
@@ -114,6 +128,7 @@ Module._load = function (request) { return request === "electron" ? electron : l
 const wire = require(path.join(ROOT, "src", "wire.cjs"));
 Module._load = load0;
 const C = await import(pathToFileURL(path.join(ROOT, "src", "licence-client.mjs")).href);
+const Q = await import(pathToFileURL(path.join(ROOT, "service", "licence", "requests.mjs")).href);
 globalThis.fetch = async () => { throw new Error("the runtime's fetch was called"); };
 
 const b64url = (s) => Buffer.from(s).toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -140,7 +155,7 @@ const vaultOn = { available: () => true, seal: (t) => Buffer.from("SEALED:" + St
    scope Microsoft's token answer names; `o.claims` adds to the token's. */
 function standIn(provider, o = {}) {
   let nonce = "";
-  answer = (url, init) => {
+  answer = async (url, init) => {
     if (url === provider.token) {
       const form = new URLSearchParams(Buffer.from(init.body).toString("utf8"));
       const claims = Object.assign({ iss: provider.id === "microsoft" ? "https://login.microsoftonline.com/" + TID + "/v2.0" : "https://accounts.google.com",
@@ -153,6 +168,9 @@ function standIn(provider, o = {}) {
     if (url === GRAPH) return o.graph || { status: 200, body: PNG };
     if (url === GRAPH_PLAIN) return o.plain || { status: 404, body: "" };
     if (/^https:\/\/lh3\.googleusercontent\.com\//.test(url)) return o.google || { status: 200, body: JPEG };
+    if (/\/licence\/v1\/person\/picture$/.test(url)) { sentPictures.push(JSON.parse(Buffer.from(init.body).toString("utf8"))); return { status: 200, body: JSON.stringify(o.sharing || { ok: true, kept: true }) }; }
+    if (/\/licence\/v1\/org\/people$/.test(url) && o.net) return { status: 200, body: JSON.stringify(o.net.people()) };
+    if (/\/licence\/v1\/person\/pictures$/.test(url) && o.net) { const body = JSON.parse(Buffer.from(init.body).toString("utf8")); askedPictures.push(body); return { status: 200, body: JSON.stringify(await o.net.pictures(body)) }; }
     if (/\/licence\/v1\/signin\/renew$/.test(url)) return { status: 200, body: JSON.stringify(o.renew || { ok: true }) };
     if (/\/licence\/v1\/signin$/.test(url)) return { status: 200, body: JSON.stringify(o.service || { ok: true }) };
     if (/\/licence\/v1\/licence\/admin$/.test(url)) return { status: 200, body: JSON.stringify(o.admin || { ok: false, reason: "no-role" }) };
@@ -365,7 +383,7 @@ await leg("ap6", "Microsoft's picture: Graph asked once with the sign-in's User.
 /* ---- ap7, Google's picture ---------------------------------------------------------------------------------------------- */
 await leg("ap7", "Google's picture: the address its token names, asked once with no header; another host asks nothing", async () => {
   const run = async (picture) => {
-    const setNonce = standIn(GG, { service: { ok: true }, claims: picture ? { picture, name: NAME } : { name: NAME } });
+    const setNonce = standIn(GG, { service: { ok: true }, claims: picture ? { picture, name: NAME } : picture === "" ? { name: NAME } : {} });
     asked.length = 0;
     const b = browser(setNonce, (q) => ok(q.get("state")));
     const r = await C.signInFlow(ioOf(b), GG, open, () => Date.now());
@@ -374,11 +392,11 @@ await leg("ap7", "Google's picture: the address its token names, asked once with
     const got = typeof r.picture === "function" ? await r.picture() : "no-picture-asked";
     return { got, scopes, asks: asked.map((x) => x.url + " " + JSON.stringify(x.init.headers)) };
   };
-  const named = await run(GPIC), elsewhere = await run("https://evil.test/a/picture.jpg"), none = await run("");
+  const named = await run(GPIC), elsewhere = await run("https://evil.test/a/picture.jpg"), none = await run(""), bare = await run(null);
   const parts = {
     named: !!named.got && /^data:image\/jpeg;base64,/.test(named.got.url) && named.got.source === GPIC && JSON.stringify(named.asks) === JSON.stringify([GPIC + " {}"])
       && JSON.stringify(named.scopes) === JSON.stringify(["openid email profile"]),
-    elsewhere: elsewhere.got === null && elsewhere.asks.length === 0, none: none.got === "no-picture-asked" && none.asks.length === 0 };
+    elsewhere: elsewhere.got === null && elsewhere.asks.length === 0, none: !!none.got && none.got.none === true && none.asks.length === 0, bare: bare.got === "no-picture-asked" && bare.asks.length === 0 };
   return { ok: Object.values(parts).every(Boolean), said: Object.entries(parts).map(([k, v]) => k + "=" + v).join(" ") + " " + JSON.stringify(named.asks) };
 });
 
@@ -428,7 +446,7 @@ async function shellOn(o = {}) {
     Menu: { setApplicationMenu() {}, buildFromTemplate: () => ({ popup() {} }) }, dialog: {},
     nativeTheme: { themeSource: "system", shouldUseDarkColors: false }, clipboard: { writeText() {} },
     safeStorage: { isEncryptionAvailable: () => true, encryptString: (s) => Buffer.from(s), decryptString: (b) => String(b) },
-    screen: { getAllDisplays: () => [display], getPrimaryDisplay: () => display, on() {}, removeListener() {} }, session: { defaultSession: {} },
+    screen: { getAllDisplays: () => [display], getPrimaryDisplay: () => display, on() {}, removeListener() {} }, session: { defaultSession: {} }, nativeImage,
     shell: { openExternal: async (u) => { opened.push(String(u)); }, openPath: async () => "", trashItem: async () => {} },
     ipcMain: { handle: (ch, fn) => { handlers[ch] = fn; }, on() {} },
   });
@@ -664,6 +682,207 @@ async function pageWith(held, lang) {
   const card = get("settingsPageHtml")();
   return { button, panel, card };
 }
+/* ---- the picture at the licence service ------------------------------------------------------------------------------- */
+const sha = (v) => crypto.createHash("sha256").update(v).digest("hex");
+const verified = (body) => crypto.verify(null, Buffer.from(Q.personPictureBytes({ from: body.from, hash: body.picture ? sha(Buffer.from(body.picture, "base64")) : "-", key: body.key, at: body.at, t: body.t })),
+  crypto.createPublicKey({ key: Buffer.concat([Buffer.from("302a300506032b6570032100", "hex"), Buffer.from(body.key, "hex")]), format: "der", type: "spki" }), Buffer.from(body.sig, "hex"));
+const until = async (when) => { for (let i = 0; i < 300 && !when(); i++) await new Promise((r) => setTimeout(r, 10)); return when(); };
+const png = (tail) => Buffer.concat([PNG, Buffer.from(tail)]);
+/* One administrator's sign-in with Microsoft's photo answered `graph`, and the share it starts waited out. */
+async function signedWith(sh, graph, o = {}) {
+  const setNonce = standIn(MS, Object.assign({ scope: "openid profile email offline_access User.Read", claims: { name: NAME, email: EMAIL }, graph }, ADMIN, o));
+  const { said } = await pressSignIn(sh, "microsoft", setNonce, (q) => ok(q.get("state")));
+  await new Promise((r) => setTimeout(r, 100));
+  await sh.mod.pictureShared();
+  return said;
+}
+const lastSent = () => sentPictures[sentPictures.length - 1] || {};
+const stateOf = (sh) => readJson(sh.file("licence-service.json")) || {};
+
+await leg("ap16", "what a look has just found goes to the service normalised, cut square and small, timed and signed; a failed look sends nothing; taken off the account or unreadable it is taken off; what was answered is not sent again, a refusal waits a day, and what did not arrive is looked for again", async () => {
+  const sh = await shellOn({ root: SHELL });
+  try {
+    await sh.mod.makeKey();
+    sentPictures.length = 0; made.length = 0;
+    await signedWith(sh, { status: 200, body: PNG });
+    const first = lastSent(), clean = jpeg({ tail: 1 + PNG.length % 40 });
+    const sent = sentPictures.length === 1 && first.from === "studio" && first.picture === clean.toString("base64") && first.at > 0 && first.at <= first.t && verified(first);
+    const cut = JSON.stringify(made.slice(0, 2)) === JSON.stringify([{ crop: { x: 10, y: 0, width: 100, height: 100 } }, { resize: { width: 96, height: 96, quality: "best" } }]);
+    const noted = stateOf(sh).pictureSent === first.key + ":" + sha(clean);
+    await signedWith(sh, { status: 503, body: "" });
+    const failed = sentPictures.length === 1 && stateOf(sh).pictureSent === undefined && !!readJson(sh.file("account-picture.json"));
+    await signedWith(sh, { status: 404, body: "" });
+    const gone = sentPictures.length === 2 && lastSent().picture === "" && verified(lastSent()) && stateOf(sh).pictureSent === first.key + ":none" && readJson(sh.file("account-picture.json")) === null;
+    await signedWith(sh, { status: 200, body: Buffer.from("GIF89a-harbour-lamp") });
+    const unreadable = sentPictures.length === 3 && lastSent().picture === "";
+    await signedWith(sh, { status: 200, body: png("BUSY") });
+    const smaller = sentPictures.length === 4 && Buffer.from(lastSent().picture, "base64").length <= 8192 && Buffer.from(lastSent().picture, "base64").length > 0;
+    await signedWith(sh, { status: 200, body: png("x") }, { sharing: { ok: true, kept: false } });
+    const settled = sentPictures.length === 5 && stateOf(sh).pictureSent === first.key + ":" + sha(Buffer.from(lastSent().picture, "base64"));
+    const source = () => (readJson(sh.file("account-picture.json")) || {}).source;
+    await signedWith(sh, { status: 200, body: png("xy") }, { sharing: { ok: false, reason: "signin" } });
+    const waits = sentPictures.length === 6 && !!stateOf(sh).pictureWait && stateOf(sh).pictureWait.until > Date.now() + 23 * 3600000 && stateOf(sh).pictureSent === undefined && source() !== "";
+    await signedWith(sh, { status: 200, body: png("xy") }, { sharing: { ok: false, reason: "unavailable" } });
+    const again = sentPictures.length === 7 && stateOf(sh).pictureWait === undefined && stateOf(sh).pictureSent === undefined && source() === "";
+    await sh.ask("studio:licence-signout");
+    const out = stateOf(sh).pictureSent === undefined && stateOf(sh).pictureWait === undefined;
+    const parts = { sent, cut, noted, failed, gone, unreadable, smaller, settled, waits, again, out };
+    return { ok: Object.values(parts).every(Boolean), said: Object.entries(parts).map(([k, v]) => k + "=" + v).join(" ") };
+  } finally { sh.done(); }
+});
+
+/* ---- ap18, Google's account with no picture -------------------------------------------------------------------------------- */
+await leg("ap18", "Google's token at a sign-in naming the account and no picture takes the picture off; one naming neither takes nothing off, and a renewal's never does", async () => {
+  const sh = await shellOn({ root: SHELL });
+  try {
+    await sh.mod.makeKey();
+    sentPictures.length = 0;
+    const signed = async (claims) => {
+      const setNonce = standIn(GG, Object.assign({ claims }, ADMIN));
+      await pressSignIn(sh, "google", setNonce, (q) => ok(q.get("state")));
+      await new Promise((r) => setTimeout(r, 100));
+      await sh.mod.pictureShared();
+    };
+    await signed({ name: NAME, picture: GPIC });
+    const had = sentPictures.length === 1 && !!lastSent().picture && !!readJson(sh.file("account-picture.json"));
+    await signed({});
+    const silent = sentPictures.length === 1 && !!readJson(sh.file("account-picture.json"));
+    const st = stateOf(sh);
+    fs.writeFileSync(sh.file("licence-service.json"), JSON.stringify(Object.assign(st, { by: "signin", checked: 1, tried: 1 })));
+    standIn(GG, { claims: { name: NAME }, check: { ok: true, proof: "due" }, renew: { ok: true } });
+    try { await sh.ask("studio:licence-check"); } catch { /* what the check takes after is not this leg's */ }
+    await sh.mod.pictureShared();
+    const renewal = sentPictures.length === 1 && !!readJson(sh.file("account-picture.json"));
+    await signed({ name: NAME });
+    const off = sentPictures.length === 2 && lastSent().picture === "" && verified(lastSent()) && readJson(sh.file("account-picture.json")) === null;
+    const parts = { had, silent, renewal, off };
+    return { ok: Object.values(parts).every(Boolean), said: Object.entries(parts).map(([k, v]) => k + "=" + v).join(" ") };
+  } finally { sh.done(); }
+});
+
+/* ---- ap19, a picture another program holds ---------------------------------------------------------------------------------- */
+await leg("ap19", "a picture's delete refused: the sign-out goes on, the key's end asked and the work set aside, and the next start removes what stayed", async () => {
+  const sh = await shellOn({ root: SHELL });
+  const real = fs.rmSync;
+  try {
+    await sh.mod.makeKey();
+    await signedWith(sh, { status: 200, body: PNG });
+    const st = stateOf(sh), at = path.join(sh.file("people-pictures"), st.signinPerson, "org", "a".repeat(64) + "-" + "b".repeat(64) + ".jpg");
+    fs.mkdirSync(path.dirname(at), { recursive: true });
+    fs.writeFileSync(at, "held");
+    fs.writeFileSync(sh.file("licence-service.json"), JSON.stringify(Object.assign(st, { by: "signin", signinOwner: true })));
+    /* A state file another program holds says nothing of who is signed in: a sweep then takes nothing. */
+    const read = fs.readFileSync;
+    fs.readFileSync = (p, ...a) => { if (/licence-service\.json$/.test(String(p))) throw Object.assign(new Error("EBUSY: held"), { code: "EBUSY" }); return read(p, ...a); };
+    try { sh.mod.pictureSweep(); } finally { fs.readFileSync = read; }
+    const unread = fs.existsSync(at) && fs.existsSync(sh.file("account-picture.json"));
+    const refused = [];
+    fs.rmSync = (p, o) => { if (/\.jpg$|account-picture\.json$/.test(String(p))) { refused.push(String(p)); throw Object.assign(new Error("EPERM: held"), { code: "EPERM" }); } return real(p, o); };
+    asked.length = 0;
+    let threw = "";
+    try { await sh.ask("studio:licence-signout"); } catch (e) { threw = String(e.message); }
+    const ended = asked.some((x) => /\/keys\/end$/.test(x.url)), aside = fs.existsSync(sh.file(".work-pending")), out = !stateOf(sh).by;
+    const stayed = fs.existsSync(at) && refused.length >= 2;
+    fs.rmSync = real;
+    sh.mod.pictureSweep();
+    const swept = !fs.existsSync(at) && !fs.existsSync(sh.file("account-picture.json"));
+    const parts = { unread, went: threw === "", ended, aside, out, stayed, swept };
+    return { ok: Object.values(parts).every(Boolean), said: Object.entries(parts).map(([k, v]) => k + "=" + v).join(" ") + " " + threw };
+  } finally { fs.rmSync = real; sh.done(); }
+});
+
+/* ---- ap20, another account's picture at the switch --------------------------------------------------------------------------- */
+await leg("ap20", "another account signing in has its picture sent under its own key, whatever the work waits for", async () => {
+  const sh = await shellOn({ root: SHELL });
+  try {
+    await sh.mod.makeKey();
+    sentPictures.length = 0;
+    await signedWith(sh, { status: 200, body: PNG });
+    const a = lastSent();
+    const setNonce = standIn(MS, Object.assign({ scope: "openid profile email offline_access User.Read", claims: { name: "Bea Harbourlamp", sub: "another-person" }, graph: { status: 200, body: png("second") } }, ADMIN));
+    const b = await pressSignIn(sh, "microsoft", setNonce, (q) => ok(q.get("state")));
+    await new Promise((r) => setTimeout(r, 200));
+    const last = lastSent();
+    const parts = { switched: !!b.said && b.said.restarts === true, sent: sentPictures.length === 2 && last.picture !== a.picture && !!last.picture, own: last.key !== a.key && verified(last) };
+    return { ok: Object.values(parts).every(Boolean), said: Object.entries(parts).map(([k, v]) => k + "=" + v).join(" ") };
+  } finally { sh.done(); }
+});
+
+await leg("ap17", "a list's pictures are fetched by pseudonym, checked, kept in the profile under the account, and go with the person, the list and the sign-out", async () => {
+  const sh = await shellOn({ root: SHELL });
+  try {
+    await sh.mod.makeKey();
+    const A = "a".repeat(64), B = "b".repeat(64), one = jpeg(), two = jpeg({ tail: 9 });
+    const person = (p, name, pic) => Object.assign({ person: p, name, address: null, seat: "held", proved: "2026-11-16", teams: [] }, pic ? { picture: sha(pic) } : {});
+    let people = [person(A, "Ada Lamp", one), person(B, "Bo Lamp")], served = { [A]: one }, refused = false;
+    const net = { people: () => (refused ? { ok: false, reason: "refused" } : { ok: true, people }),
+      pictures: async (body) => { if (during) { const then = during; during = null; await then(); } return { ok: true, pictures: body.people.filter((p) => served[p]).map((p) => ({ person: p, hash: sha(people.find((x) => x.person === p) && served[p]), picture: served[p].toString("base64") })) }; } };
+    let during = null;
+    askedPictures.length = 0;
+    await signedWith(sh, { status: 404, body: "" }, { net });
+    const root = sh.file("people-pictures"), account = stateOf(sh).signinPerson;
+    const files = () => (fs.existsSync(path.join(root, account, "org")) ? fs.readdirSync(path.join(root, account, "org")) : []);
+    const stale = path.join(root, "f".repeat(32), "org");
+    fs.mkdirSync(stale, { recursive: true });
+    /* The Administration page is an owner's or a co-administrator's; the stand-in can seat neither, so the seat is written as one. */
+    fs.writeFileSync(sh.file("licence-service.json"), JSON.stringify(Object.assign(stateOf(sh), { by: "signin", signinOwner: true })));
+    const listed = await sh.ask("studio:licence-people");
+    const carried = listed.people && listed.people[0].picture === sha(one) && !("picture" in listed.people[1]) && !fs.existsSync(path.dirname(stale));
+    const got = await sh.ask("studio:people-pictures", "org");
+    const fetched = JSON.stringify(got.pictures) === JSON.stringify({ [A]: "data:image/jpeg;base64," + one.toString("base64") })
+      && askedPictures.length === 1 && askedPictures[0].view === "org" && askedPictures[0].people.join() === A && files().join() === A + "-" + sha(one) + ".jpg";
+    const kept = await sh.ask("studio:people-pictures", "org");
+    const cached = askedPictures.length === 1 && Object.keys(kept.pictures).join() === A;
+    let reads = 0;
+    const read = fs.readFileSync;
+    fs.readFileSync = (p, ...a) => { if (/\.jpg$/.test(String(p))) reads++; return read(p, ...a); };
+    let same = null;
+    try { same = await sh.ask("studio:people-pictures", "org", got.digest); } finally { fs.readFileSync = read; }
+    const once = !!same && same.same === true && same.pictures === undefined && reads === 1;
+    const other = await sh.ask("studio:people-pictures", "team");
+    const apart = JSON.stringify(other.pictures) === "{}";
+    people = [person(A, "Ada Lamp", two)]; served = { [A]: Buffer.from(PNG) };
+    await sh.ask("studio:licence-people");
+    const changed = files().length === 0;
+    const bad = await sh.ask("studio:people-pictures", "org");
+    const judged = JSON.stringify(bad.pictures) === "{}" && files().length === 0;
+    served = { [A]: two };
+    during = () => sh.ask("studio:licence-people");
+    const late = await sh.ask("studio:people-pictures", "org");
+    const superseded = late.pictures === null;
+    await sh.ask("studio:people-pictures", "org");
+    const renewed = files().join() === A + "-" + sha(two) + ".jpg";
+    people = [person(B, "Bo Lamp")];
+    await sh.ask("studio:licence-people");
+    const left = files().length === 0 && JSON.stringify((await sh.ask("studio:people-pictures", "org")).pictures) === "{}";
+    people = [person(A, "Ada Lamp", two)];
+    await sh.ask("studio:licence-people");
+    await sh.ask("studio:people-pictures", "org");
+    refused = true;
+    await sh.ask("studio:licence-people");
+    const barred = files().length === 0;
+    refused = false;
+    await sh.ask("studio:licence-people");
+    await sh.ask("studio:people-pictures", "org");
+    const there = files().length === 1;
+    /* An account that no longer administers keeps none of the organisation's pictures. */
+    fs.writeFileSync(sh.file("licence-service.json"), JSON.stringify(Object.assign(stateOf(sh), { signinOwner: false, signinAdministers: [] })));
+    const unheldState = stateOf(sh);
+    delete unheldState.adminCard;
+    fs.writeFileSync(sh.file("licence-service.json"), JSON.stringify(unheldState));
+    const no = await sh.ask("studio:licence-people");
+    const unheld = no.reason === "refused" && files().length === 0;
+    fs.writeFileSync(sh.file("licence-service.json"), JSON.stringify(Object.assign(stateOf(sh), { signinOwner: true })));
+    await sh.ask("studio:licence-signout");
+    const out = !fs.existsSync(root) && JSON.stringify((await sh.ask("studio:people-pictures", "org")).pictures || {}) === "{}";
+    const lead = await C.listPeople(async () => ({ status: 200, bytes: Buffer.from(JSON.stringify({ ok: true, people: [{ person: A, signedIn: "2026-11-16", name: "Ada Lamp", picture: sha(one) }],
+      asks: [{ ask: "0".repeat(32), person: B, name: "Bo Lamp", picture: sha(two) }] })) }), open, NOW);
+    const rows = lead.ok === true && lead.people[0].picture === sha(one) && lead.asks[0].picture === sha(two);
+    const parts = { carried, fetched, cached, once, apart, changed, judged, superseded, renewed, left, barred, there, unheld, out, rows };
+    return { ok: Object.values(parts).every(Boolean), said: Object.entries(parts).map(([k, v]) => k + "=" + v).join(" ") };
+  } finally { sh.done(); }
+});
+
 await leg("ap12", "the button, the panel and Account draw the picture, else the initial, else the person mark; the card is headed by the full name over Signed in with; no provider's mark; Polish too", async () => {
   const PIC = "data:image/png;base64," + PNG.toString("base64");
   const withPic = await pageWith(Object.assign({}, HELD, { accountName: NAME, picture: PIC }));

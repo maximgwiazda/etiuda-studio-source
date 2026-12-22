@@ -35,8 +35,6 @@
  *   sr8  the shell's own check runs afterCheck before it takes anything (the renewal logic is the client's, driven above)
  *   sr9  the root's revoked keys' list a check carries is kept through a renewed proof "due" and through a "signin" the provider
  *        will not renew
- *   sr10c Studio's client keeps a member-slot certificate only where it carries the member mark: a desk's certificate answered as a
- *        member's is dropped, alone or beside a lead certificate (the addendum on the member certificate, point 1)
  *   sr12b the lead's certificate goes with its devices, invites, door and lead calls, and a refusal for it is said, final and asks a
  *        renewal; on the pinned relay a lead past its certificate is refused and its next sign-in's certificate is taken
  *   sr12c an administrator's Studio holds no lead seat and sends none; the grant and the create carry the lead's certificate, a door
@@ -70,7 +68,7 @@ const ROOT = path.resolve(path.dirname(SELF), "..");
 const SERVICE = path.join(ROOT, "service", "licence");
 const SCRATCH = path.join(ROOT, "scratch", "signin-renewal");
 const ONLY = process.env.SIGNIN_RENEWAL_ONLY || "";
-const EXPECTED = 86; /* + sr18 and its seven plants (a sign-in ended from elsewhere); + sr16d and its two plants (the account button's dot for the sign-in); + sr16c and its plant (the daily check tells the page too); + sr16b and its three plants (the page told at once); + sr16 and its five plants (sign out everywhere, live); + 2 (the plants handover-call-extra, handover-ho-assigned); + sr12e (a lead not freed moves to its own new key); 41 before sr12b and its five plants, sr12's lead-seat-studio, sr12c and its two plants, then sr12d and its three */
+const EXPECTED = 83; /* no member key: 86 less sr10c and two plants; + sr18 and its seven plants (a sign-in ended from elsewhere); + sr16d and its two plants (the account button's dot for the sign-in); + sr16c and its plant (the daily check tells the page too); + sr16b and its three plants (the page told at once); + sr16 and its five plants (sign out everywhere, live); + 2 (the plants handover-call-extra, handover-ho-assigned); + sr12e (a lead not freed moves to its own new key); 41 before sr12b and its five plants, sr12's lead-seat-studio, sr12c and its two plants, then sr12d and its three */
 
 /* The pin's catalog-v2.js is an ES module in a folder whose package.json says CommonJS; read by its syntax, as
    tests/licence-service.mjs reads it. */
@@ -430,8 +428,8 @@ await leg("sr9", "the root's revoked keys' list a check answers is kept through 
 
 /* ---- A STUDIO JUDGED AS A DESK IS, BY ITS PERSON (the ruling on C1) ------------------------------------------
    An Entra licence (its seats follow the tenant's app roles) for a second tenant: a lead with Etiuda.Lead signs in through Studio's client
-   naming its member key, keeps both certificates, and opens its team's relay session (src/relay.mjs leadChannel, and the states session)
-   on the pinned relay with the lead one; the member key's opens as an enrolled teammate's; the role removed, the renewal answers no-role,
+   keeps its lead seat's certificate, and opens its team's relay session (src/relay.mjs leadChannel, and the states session) on the pinned
+   relay with it; the role removed, the renewal answers no-role,
    which the client keeps, and once a colleague has proved past the lead's certificate its sessions are refused; Account's words are the
    desk's, in both languages. */
 const TENANT2 = "bbbbcccc-1111-dddd-2222-eeee3333ffff";
@@ -439,24 +437,13 @@ const ORG2 = crypto.createHmac("sha256", Buffer.from(env.HASH_KEY, "hex")).updat
 const ENTRA_ID = Number(db.raw.prepare("INSERT INTO licences (key_hash, email_hash, org, seats, updates_until, paid_until, lead_seats, seat_source) VALUES (?, ?, ?, ?, ?, ?, ?, 'entra')")
   .run(crypto.randomBytes(32).toString("hex"), "unused", "Entra Tools", 5, "2027-11-12", T0 + 365 * DAY, 2).lastInsertRowid);
 db.raw.prepare("INSERT INTO admits (licence, provider, org) VALUES (?, ?, ?)").run(ENTRA_ID, "microsoft", ORG2);
-const ELEAD = keyOf(crypto.generateKeyPairSync("ed25519").privateKey), EMEMBER = keyOf(crypto.generateKeyPairSync("ed25519").privateKey);
+const ELEAD = keyOf(crypto.generateKeyPairSync("ed25519").privateKey), EDESK = keyOf(crypto.generateKeyPairSync("ed25519").privateKey);
 const branchId = (pub) => "k-" + sha(Buffer.from(pub, "hex")).slice(0, 16);
 const R2 = (() => {
   const req = module.createRequire(import.meta.url);
   return { stand: req(path.join(ROOT, "engine", "pinned", "relay", "test", "stand-ins.cjs")), core: req(path.join(ROOT, "engine", "pinned", "relay", "core.cjs")) };
 })();
 const RW = await import(pathToFileURL(path.join(ROOT, "engine", "pinned", "relay", "worker.mjs")).href);
-/* Whether the pinned relay knows the member mark the service now signs on a Studio's member certificate (its certBytes signs the line
-   "member", the engine's relay part C). Before it, a relay that checks seats refuses a marked certificate as shape, which is why the
-   service's mark lands with the pin that carries it; the member sessions below say which they met. */
-const PIN_MEMBER = (() => { try { const c = { format: 1, licence: "a", desk: "b", person: "c", code: "d", issued: 1, until: 2, sig: { keyId: "k" } };
-  return Buffer.compare(Buffer.from(R2.core.certBytes(Object.assign({ member: true }, c))), Buffer.from(R2.core.certBytes(c))) !== 0; } catch { return false; } })();
-/* A member certificate as the service signs one: marked, for `pub`, its signature holding over requests.mjs seatCertBytes under the delegated key. */
-const markedFor = (c, pub) => { try { return !!c && c.member === true && c.desk === pub && crypto.verify(null, Buffer.from(Q.seatCertBytes(c)),
-  crypto.createPublicKey({ key: Buffer.concat([Buffer.from("302a300506032b6570032100", "hex"), Buffer.from(c.via.key.pub, "hex")]), format: "der", type: "spki" }),
-  Buffer.from(String(c.sig.value), "hex")); } catch { return false; } };
-/* A member session at the pinned relay: opened where the pin knows the mark, refused where it does not. */
-const memberSessionAsPinned = (status) => (PIN_MEMBER ? status === 200 : status !== 200);
 const Rl = await import(pathToFileURL(path.join(ROOT, "src", "relay.mjs")).href);
 const relay = R2.stand.relayEnv({ roots: [ROOTK.public] });
 const relayW = RW.routeWith([ROOTK.public], (e) => e.NOW());
@@ -471,55 +458,42 @@ const eopen = { keyId: keyId(ELEAD), public: ELEAD.public, privateKey: ELEAD.pri
 const postRelay = (rel, json) => relayReq("POST", RELAY_URL + rel, { "content-type": "application/json" }, Buffer.from(JSON.stringify(json)));
 let est = null, egrant = null;
 /* Studio's client asks no access token yet (section 11.11 is the service's half), so this stands in for its managed sign-in: the body
-   C.signIn sends, with the service's access token and the managed bytes the service then verifies, the member key on both. */
+   C.signIn sends, with the service's access token and the managed bytes the service then verifies. */
 const managedAsk = (key, sub, roles) => async (route, bytes) => {
   const b = JSON.parse(Buffer.from(bytes).toString("utf8"));
   if (route !== "signin" && route !== "signin/renew") return ask(route, bytes);
   b.accessToken = accessToken({ sub, tid: TENANT2, roles });
-  const f = { provider: b.provider, tokenHash: await Q.tokenHash(b.idToken), accessHash: await Q.tokenHash(b.accessToken), lead: b.lead, t: b.t, member: b.member, platform: b.platform };
+  const f = { provider: b.provider, tokenHash: await Q.tokenHash(b.idToken), accessHash: await Q.tokenHash(b.accessToken), lead: b.lead, t: b.t, platform: b.platform };
   b.sig = crypto.sign(null, Buffer.from(route === "signin" ? Q.signinManagedBytes(f) : Q.signinRenewManagedBytes(f)), key.privateKey).toString("hex");
   return ask(route, Buffer.from(JSON.stringify(b)));
 };
 const eSignIn = async (roles) => {
   const seed = crypto.randomBytes(32).toString("hex");
-  return C.signIn(managedAsk(ELEAD, "entra-lead", roles), ELEAD, "microsoft", idToken({ sub: "entra-lead", tid: TENANT2, nonce: await Q.signinNonce(ELEAD.public, seed) }), clock.now, seed, EMEMBER.public);
+  return C.signIn(managedAsk(ELEAD, "entra-lead", roles), ELEAD, "microsoft", idToken({ sub: "entra-lead", tid: TENANT2, nonce: await Q.signinNonce(ELEAD.public, seed) }), clock.now, seed);
 };
-/* What C.signIn itself sends: the member key in the body and as the last line its signature covers. */
-const signInSent = async () => {
-  let sent = null;
-  const seed = crypto.randomBytes(32).toString("hex"), tok = idToken({ sub: "entra-lead", tid: TENANT2, nonce: await Q.signinNonce(ELEAD.public, seed) });
-  await C.signIn(async (route, bytes) => { sent = JSON.parse(Buffer.from(bytes).toString("utf8")); return { status: 403, bytes: Buffer.from('{"ok":false,"reason":"token"}') }; }, ELEAD, "microsoft", tok, clock.now, seed, EMEMBER.public);
-  const signed = !!sent && crypto.verify(null, Buffer.from(Q.signinBytes({ provider: "microsoft", tokenHash: await Q.tokenHash(tok), lead: ELEAD.public, t: sent.t, member: EMEMBER.public, seed, platform: C.PLATFORM })),
-    crypto.createPublicKey({ key: Buffer.concat([Buffer.from("302a300506032b6570032100", "hex"), Buffer.from(ELEAD.public, "hex")]), format: "der", type: "spki" }), Buffer.from(sent.sig, "hex"));
-  return !!sent && sent.member === EMEMBER.public && signed;
-};
-await leg("sr10", "an Entra lead signs in naming its member key: the client keeps its lead seat's certificates for its signing key, which the pinned relay's certWhy takes, and for its member key, marked member and signed so, and a check's answer leaves them", async () => {
+await leg("sr10", "an Entra lead signs in: the client keeps its lead seat's certificate for its signing key, which the pinned relay's certWhy takes, and a check's answer leaves it", async () => {
   clock.now = T0 + 40 * DAY;
   const a = await eSignIn(["Etiuda.Lead"]);
-  const sentMember = await signInSent();
   est = Object.assign({ by: "signin", provider: "microsoft" }, C.keepWho({}, a));
   egrant = a.grant;
   const ref = est.seatCerts && est.seatCerts.lead ? est.seatCerts.lead.licence : "";
   const holds = (c, pub) => !!c && R2.core.certWhy(c, pub, [ref], clock.now, [ROOTK.public]) === null;
-  return { ok: a.ok === true && holds(est.seatCerts.lead, ELEAD.public) && est.seatCerts.lead.member === undefined && markedFor(est.seatCerts.member, EMEMBER.public) && !!egrant && !!egrant.seats && !!C.keepWho(est, { ok: true, me: est.signinCode }).seatCerts && sentMember,
+  return { ok: a.ok === true && holds(est.seatCerts.lead, ELEAD.public) && Object.keys(est.seatCerts).join() === "lead,studio" && !!egrant && !!egrant.seats && !!C.keepWho(est, { ok: true, me: est.signinCode }).seatCerts,
     said: [a.ok ? "ok" : a.reason, est.seatCerts ? Object.keys(est.seatCerts).join("+") : "none", "grant seats:" + !!(egrant && egrant.seats)].join(" ") };
 });
-/* A MEMBER CERTIFICATE ANSWERED ALONE (design note C-0, point 2; C-1): on an ordinary licence or a trial the service answers the member
-   key's certificate and none for the signing key. The client keeps it, replacing an older licence's pair whole, so no lead certificate
-   of a licence left behind is presented after it; an answer carrying none leaves what is held. On that holding the shell's seatCertNow
-   (restated here, held to the shell's text) gives the member channel that certificate and the lead's channel none, and the lead's
-   states session then sends no seat and does not throw. */
-await leg("sr10b", "a lead on an ordinary trial signs in naming its member key: the client keeps the member certificate answered alone, which replaces an older licence's pair whole, and an answer naming none leaves it; on that holding the member channel's seat is that certificate, the lead's is none, and the lead's session sends no seat", async () => {
-  const OL = keyOf(crypto.generateKeyPairSync("ed25519").privateKey), OM = keyOf(crypto.generateKeyPairSync("ed25519").privateKey);
+/* THE STUDIO'S OWN CERTIFICATE ANSWERED ALONE: on an ordinary licence or a trial the service answers one for the signing key and no lead
+   seat. The client keeps it, replacing an older licence's whole, so no lead certificate of a licence left behind is presented after it; an
+   answer carrying none leaves what is held. On that holding the shell's seatCertNow (restated here, held to the shell's text) gives no lead
+   certificate, and the lead's states session then sends no seat and does not throw. */
+await leg("sr10b", "a lead on an ordinary trial signs in: the client keeps the Studio's own certificate answered alone, which replaces an older licence's whole, and an answer naming none leaves it; the lead's states session then sends no seat", async () => {
+  const OL = keyOf(crypto.generateKeyPairSync("ed25519").privateKey);
   const seed = crypto.randomBytes(32).toString("hex"), tid = "ddddeeee-4444-ffff-5555-aaaa6666bbbb";
-  const a = await C.signIn(ask, OL, "microsoft", idToken({ sub: "ordinary-lead", tid, nonce: await Q.signinNonce(OL.public, seed) }), clock.now, seed, OM.public);
-  const m = a.certificates && a.certificates.member;
-  /* Beside the member certificate the Studio's own for its signing key since review xi; it was the member's alone. */
-  const answered = a.ok === true && !!a.trial && !!m && Object.keys(a.certificates).sort().join() === "member,studio" && markedFor(m, OM.public)
-    && a.certificates.studio.desk === OL.public;
-  const before = { by: "signin", provider: "microsoft", seatCerts: { lead: est.seatCerts.lead, member: est.seatCerts.member } };
+  const a = await C.signIn(ask, OL, "microsoft", idToken({ sub: "ordinary-lead", tid, nonce: await Q.signinNonce(OL.public, seed) }), clock.now, seed);
+  const m = a.certificates && a.certificates.studio;
+  const answered = a.ok === true && !!a.trial && !!m && Object.keys(a.certificates).join() === "studio" && m.desk === OL.public;
+  const before = { by: "signin", provider: "microsoft", seatCerts: { lead: est.seatCerts.lead } };
   const held = C.keepWho(before, a);
-  const whole = !!held.seatCerts && Object.keys(held.seatCerts).sort().join() === "member,studio" && JSON.stringify(held.seatCerts.member) === JSON.stringify(m);
+  const whole = !!held.seatCerts && Object.keys(held.seatCerts).join() === "studio" && JSON.stringify(held.seatCerts.studio) === JSON.stringify(m);
   const left = JSON.stringify(C.keepWho(held, { ok: true, me: a.me }).seatCerts) === JSON.stringify(held.seatCerts)
     && JSON.stringify(C.keepWho(before, { ok: true, me: a.me }).seatCerts) === JSON.stringify(before.seatCerts);
   /* The shell's reader, as shell/main.js states it: the same three lines, or this restatement proves nothing. */
@@ -534,27 +508,15 @@ await leg("sr10b", "a lead on an ordinary trial signs in naming its member key: 
   };
   const session = await Rl.leadSession({ request: fakeRelay, url: RELAY_URL, rt: RT, open: eopen, seat: () => seatCertNow("lead") });
   const leadBare = session === "cd".repeat(32) && bodies.length === 1 && !("seat" in bodies[0]);
-  return { ok: answered && whole && left && shellSays && seatCertNow("member") === held.seatCerts.member && seatCertNow("lead") === null && leadBare,
+  return { ok: answered && whole && left && shellSays && seatCertNow("lead") === null && leadBare,
     said: [a.ok ? "ok" : a.reason, a.certificates ? Object.keys(a.certificates).join("+") : "none", "held " + (held.seatCerts ? Object.keys(held.seatCerts).join("+") : "none"),
       "left " + left, "shell " + shellSays, "lead session " + (leadBare ? "no seat" : JSON.stringify(bodies[0] && Object.keys(bodies[0])))].join(" ") };
 });
-/* THE MEMBER SLOT TAKES ONLY A MARKED CERTIFICATE (the addendum on the member certificate, point 1; the test architect's check 3): a plain
-   seat certificate, as a desk's is, answered as a member's is not kept, alone or beside a lead certificate; a marked one is. */
-await leg("sr10c", "Studio's client keeps a member-slot certificate only where it carries the member mark: a desk's certificate answered as a member's is dropped, alone or beside a lead one; the marked one is kept", async () => {
-  const marked = est.seatCerts.member, plain = Object.assign({}, marked);
-  delete plain.member;
-  const alone = C.keepWho({ by: "signin", provider: "microsoft" }, { ok: true, me: est.signinCode, certificates: { member: plain } });
-  const beside = C.keepWho({ by: "signin", provider: "microsoft" }, { ok: true, me: est.signinCode, certificates: { lead: est.seatCerts.lead, member: plain } });
-  const kept = C.keepWho({ by: "signin", provider: "microsoft" }, { ok: true, me: est.signinCode, certificates: { member: marked } });
-  const keys = (s) => (s.seatCerts ? Object.keys(s.seatCerts).join("+") : "none");
-  return { ok: markedFor(marked, EMEMBER.public) && alone.seatCerts === undefined && keys(beside) === "lead" && keys(kept) === "member" && kept.seatCerts.member === marked,
-    said: ["alone " + keys(alone), "beside " + keys(beside), "marked " + keys(kept)].join(" ") };
-});
-await leg("sr11", "its team on the pinned relay: Studio's lead channel and its states session open with the lead certificate and are refused without, and the member key's session, its certificate marked, opens as a teammate's where the pin knows the mark (a following Studio's key taken at a hello like a desk's: the known limit until the enrolment can name Studios' keys) and is refused where it does not", async () => {
+await leg("sr11", "its team on the pinned relay: Studio's lead channel and its states session open with the lead certificate and are refused without", async () => {
   const t = clock.now;
   const made = await postRelay("/teams", { rt: RT, lead: { keyId: eopen.keyId, pub: ELEAD.public }, t, grant: egrant,
     sig: crypto.sign(null, R2.core.create2Bytes(RT, eopen.keyId, t, egrant), ELEAD.privateKey).toString("hex") });
-  const keys = [{ id: branchId(EMEMBER.public), pub: EMEMBER.public, desk: branchId(EMEMBER.public) }];
+  const keys = [{ id: branchId(EDESK.public), pub: EDESK.public, desk: branchId(EDESK.public) }];
   const enrol = await postRelay("/t/" + RT + "/devices", { keys, rev: 1, t, seat: est.seatCerts.lead, sig: crypto.sign(null, R2.core.devicesBytes(RT, 1, t, keys), ELEAD.privateKey).toString("hex") });
   const mirror = path.join(SCRATCH, "entra-lead");
   fs.mkdirSync(mirror, { recursive: true });
@@ -567,42 +529,35 @@ await leg("sr11", "its team on the pinned relay: Studio's lead channel and its s
   without.start(); await without.idle(); const bare = without.online(); await without.stop();
   const states = await Rl.leadSession({ request: relayReq, url: RELAY_URL, rt: RT, open: eopen, seat: () => est.seatCerts.lead });
   const statesBare = await Rl.leadSession({ request: relayReq, url: RELAY_URL, rt: RT, open: eopen });
-  const ch = await postRelay("/t/" + RT + "/hello", {});
-  const challenge = JSON.parse(ch.bytes.toString("utf8")).challenge;
-  const mid = branchId(EMEMBER.public);
-  const member = await postRelay("/t/" + RT + "/session", { challenge, key: mid, pub: EMEMBER.public, seat: est.seatCerts.member,
-    sig: crypto.sign(null, R2.core.helloBytes(RT, challenge, mid), EMEMBER.privateKey).toString("hex") });
-  return { ok: made.status === 200 && enrol.status === 200 && opened && !bare && told.indexOf("refused") >= 0 && /^[0-9a-f]{64}$/.test(states) && statesBare === "" && memberSessionAsPinned(member.status),
-    said: ["made " + made.status, "lead channel " + opened + "/" + bare, "states " + (states ? "session" : "none") + "/" + (statesBare ? "session" : "none"), "member " + member.status, "pin knows the mark " + PIN_MEMBER].join(" ") };
+  return { ok: made.status === 200 && enrol.status === 200 && opened && !bare && told.indexOf("refused") >= 0 && /^[0-9a-f]{64}$/.test(states) && statesBare === "",
+    said: ["made " + made.status, "lead channel " + opened + "/" + bare, "states " + (states ? "session" : "none") + "/" + (statesBare ? "session" : "none")].join(" ") };
 });
 await leg("sr12", "the role removed: the renewal answers no-role, which the client keeps, and one holding the Agent role alone is taken; once a colleague proved past the lead's certificate, its sessions are refused; Account says it in the desk's words, Polish too", async () => {
   /* The provider renews the refresh token with a token that no longer carries the role. */
 
 
-  const after2 = await C.afterCheck(Object.assign({}, io, { ask: managedAsk(ELEAD, "entra-lead", undefined), member: () => EMEMBER.public, tokenAsk: async (url, form) => {
+  const after2 = await C.afterCheck(Object.assign({}, io, { ask: managedAsk(ELEAD, "entra-lead", undefined), tokenAsk: async (url, form) => {
     const fm = new URLSearchParams(Buffer.from(form).toString("utf8"));
     if (fm.get("grant_type") !== "refresh_token") return tokenAsk(url, form);
     return { status: 200, bytes: Buffer.from(JSON.stringify({ token_type: "Bearer", id_token: idToken({ sub: "entra-lead", tid: TENANT2 }), refresh_token: "rt-entra-2" })) };
   } }), MS, { ok: true, proof: "due" }, Object.assign({}, est, { refreshSealed: C.sealRefresh(vault, "rt-entra") }), ELEAD, () => clock.now);
   const lost = after2.state;
-  const seed = crypto.randomBytes(32).toString("hex"), CO = keyOf(crypto.generateKeyPairSync("ed25519").privateKey), COM = keyOf(crypto.generateKeyPairSync("ed25519").privateKey);
-  /* The colleague's proof reaches the relay through a session of theirs: their member key's, its certificate marked, where the pin knows the
-     mark; where it does not, their Studio key's with its unmarked lead certificate, which moves the same evidence. Their key is enrolled
+  const seed = crypto.randomBytes(32).toString("hex"), CO = keyOf(crypto.generateKeyPairSync("ed25519").privateKey);
+  /* The colleague's proof reaches the relay through a session of theirs, their Studio key's with its lead certificate. Their key is enrolled
      while the lead's certificate runs, since a relay that bounds a lead by its certificate takes no new key from one past its end. */
-  const CK = PIN_MEMBER ? COM : CO;
-  const cm = branchId(CK.public), t2 = clock.now;
-  const keys2 = [{ id: branchId(EMEMBER.public), pub: EMEMBER.public, desk: branchId(EMEMBER.public) }, { id: cm, pub: CK.public, desk: cm }];
+  const cm = branchId(CO.public), t2 = clock.now;
+  const keys2 = [{ id: branchId(EDESK.public), pub: EDESK.public, desk: branchId(EDESK.public) }, { id: cm, pub: CO.public, desk: cm }];
   await postRelay("/t/" + RT + "/devices", { keys: keys2, rev: 2, t: t2, seat: est.seatCerts.lead, sig: crypto.sign(null, R2.core.devicesBytes(RT, 2, t2, keys2), ELEAD.privateKey).toString("hex") });
   clock.now = est.seatCerts.lead.until + 61 * MIN;
-  const co = await C.signIn(managedAsk(CO, "entra-colleague", ["Etiuda.Lead"]), CO, "microsoft", idToken({ sub: "entra-colleague", tid: TENANT2, nonce: await Q.signinNonce(CO.public, seed) }), clock.now, seed, COM.public);
-  const coCert = PIN_MEMBER ? co.certificates && co.certificates.member : co.certificates && co.certificates.lead;
+  const co = await C.signIn(managedAsk(CO, "entra-colleague", ["Etiuda.Lead"]), CO, "microsoft", idToken({ sub: "entra-colleague", tid: TENANT2, nonce: await Q.signinNonce(CO.public, seed) }), clock.now, seed);
+  const coCert = co.certificates && co.certificates.lead;
   const hc = JSON.parse((await postRelay("/t/" + RT + "/hello", {})).bytes.toString("utf8")).challenge;
-  const ch = await postRelay("/t/" + RT + "/session", { challenge: hc, key: cm, pub: CK.public, seat: coCert, sig: crypto.sign(null, R2.core.helloBytes(RT, hc, cm), CK.privateKey).toString("hex") });
+  const ch = await postRelay("/t/" + RT + "/session", { challenge: hc, key: cm, pub: CO.public, seat: coCert, sig: crypto.sign(null, R2.core.helloBytes(RT, hc, cm), CO.privateKey).toString("hex") });
   const refused = await Rl.leadSession({ request: relayReq, url: RELAY_URL, rt: RT, open: eopen, seat: () => est.seatCerts.lead });
   /* The same renewal where the token holds the Agent role and not the Lead's: one seat per person, so Etiuda.Agent seats a Studio as it
      seats a desk, and the renewal is taken with no removal kept. */
   const back = await eSignIn(["Etiuda.Lead"]);
-  const afterAgent = await C.afterCheck(Object.assign({}, io, { ask: managedAsk(ELEAD, "entra-lead", ["Etiuda.Agent"]), member: () => EMEMBER.public, tokenAsk: async (url, form) => {
+  const afterAgent = await C.afterCheck(Object.assign({}, io, { ask: managedAsk(ELEAD, "entra-lead", ["Etiuda.Agent"]), tokenAsk: async (url, form) => {
     const fm = new URLSearchParams(Buffer.from(form).toString("utf8"));
     if (fm.get("grant_type") !== "refresh_token") return tokenAsk(url, form);
     return { status: 200, bytes: Buffer.from(JSON.stringify({ token_type: "Bearer", id_token: idToken({ sub: "entra-lead", tid: TENANT2 }), refresh_token: "rt-entra-3" })) };
@@ -611,8 +566,8 @@ await leg("sr12", "the role removed: the renewal answers no-role, which the clie
   const appText = uiCode(ROOT, { except: [UI_TABLE] }), lang = fs.readFileSync(path.join(ROOT, "ui", "lang.js"), "utf8");
   const words = ["Your organisation no longer gives this account access to Etiuda.", "This account's sign-in needs renewing."];
   const pl = ["Organizacja nie przyznaje już temu kontu dostępu do Etiudy.", "Logowanie tego konta wymaga odnowienia."];
-  const shell = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8"), mem = fs.readFileSync(path.join(ROOT, "src", "member.mjs"), "utf8");
-  const wired = /seat: \(\) => leadSeatNow\(\)/.test(shell) && /return seatCertNow\("lead"\) \|\| seatCertNow\("studio"\)/.test(shell) && /seat: \(\) => seatCertNow\("member"\)/.test(shell) && /seat: x\.seat, seatRenew: x\.seatRenew/.test(mem)
+  const shell = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
+  const wired = /seat: \(\) => leadSeatNow\(\)/.test(shell) && /return seatCertNow\("lead"\) \|\| seatCertNow\("studio"\)/.test(shell)
     && /relaySeat: st\.by === "signin" && relaySeatRefused\.size \? \(st\.signinNoRole === true \? "removed" : "renew"\)/.test(shell);
   return { ok: lost.signinNoRole === true && agentKept && co.ok === true && ch.status === 200 && refused === "" && words.every((w) => appText.indexOf(w) > 0 && lang.indexOf(w) > 0) && pl.every((w) => lang.indexOf(w) > 0) && wired,
     said: ["renewal " + (after2.answer.ok ? "ok" : after2.answer.reason), "noRole " + lost.signinNoRole, "agent " + back.ok + " " + (afterAgent.answer.ok ? "ok" : afterAgent.answer.reason) + " " + afterAgent.state.signinNoRole, "colleague " + (co.ok ? "ok" : co.reason), "colleague session " + ch.status,
@@ -763,16 +718,16 @@ await leg("sr12e", "a lead not freed moves its team to its own new key through S
   const signIns = {
     ordinary: async (k, sub) => { const seed = crypto.randomBytes(32).toString("hex");
       return C.signIn(ask, k, "microsoft", idToken({ sub, tid: "eeee5555-ffff-6666-aaaa-7777bbbb8888", nonce: await Q.signinNonce(k.public, seed) }), clock.now, seed); },
-    entra: async (k, sub) => { const seed = crypto.randomBytes(32).toString("hex"), mk = fresh();
+    entra: async (k, sub) => { const seed = crypto.randomBytes(32).toString("hex");
       const managed = async (route, bytes) => {
         const b = JSON.parse(Buffer.from(bytes).toString("utf8"));
         if (route !== "signin" && route !== "signin/renew") return ask(route, bytes);
         b.accessToken = accessToken({ sub, tid: TENANT3, roles: ["Etiuda.Lead"] });
-        const f = { provider: b.provider, tokenHash: await Q.tokenHash(b.idToken), accessHash: await Q.tokenHash(b.accessToken), lead: b.lead, t: b.t, member: b.member, platform: b.platform };
+        const f = { provider: b.provider, tokenHash: await Q.tokenHash(b.idToken), accessHash: await Q.tokenHash(b.accessToken), lead: b.lead, t: b.t, platform: b.platform };
         b.sig = crypto.sign(null, Buffer.from(Q.signinManagedBytes(f)), k.privateKey).toString("hex");
         return ask(route, Buffer.from(JSON.stringify(b)));
       };
-      return C.signIn(managed, k, "microsoft", idToken({ sub, tid: TENANT3, nonce: await Q.signinNonce(k.public, seed) }), clock.now, seed, mk.public); },
+      return C.signIn(managed, k, "microsoft", idToken({ sub, tid: TENANT3, nonce: await Q.signinNonce(k.public, seed) }), clock.now, seed); },
   };
   /* The shell's runHandover makes these calls in this order with these values, or this leg proves nothing of it: the team goes to the
      current key, its grant is the one held beside that key, the states session under it comes first, and the handover carries the old
@@ -939,7 +894,7 @@ const mainLine = (head) => { const at = MAIN_TEXT.indexOf("\n" + head); return a
 function seatShell(box) {
   const stands = { Date: { now: () => clock.now }, readServiceState: () => box.st, writeServiceState: (s) => { box.st = s; },
     licenceClient: async () => Object.assign({}, C, { providerOf: () => MS }), leadOpen: async () => box.key, signInIo: async () => io,
-    accountRenewed: async () => {}, replacingNext: () => "", followSignal: () => {}, licenceSignal: () => { box.signals = (box.signals || 0) + 1; } };
+    accountRenewed: async () => {}, replacingNext: () => "", licenceSignal: () => { box.signals = (box.signals || 0) + 1; } };
   const names = Object.keys(stands);
   const text = [mainLine("const SEAT_RENEW_MS"), mainLine("const SEAT_TAKEN_FRESH_MS"), "let seatRenewAt = 0, seatTakenAt = 0;", "const relaySeatRefused = new Set();"]
     .concat(["seatCertNow", "sameSignIn", "seatRenewStep", "seatRenewNow", "relaySeatTold", "seatTaken"].map(mainFn)).join("\n")
@@ -958,7 +913,7 @@ const personOut = (id, person) => crypto.createHmac("sha256", Buffer.from(env.HA
 /** Until `done()` or a second of the process's own time: the shell's renewal runs on its own, as the channel's onSeat leaves it. */
 const settled = async (done) => { for (let i = 0; i < 200 && !done(); i++) await new Promise((r) => setTimeout(r, 5)); return done(); };
 
-await leg("sr16", "sign out everywhere, live: a Studio online on a team it leads, a renewal asked ten minutes before, whose relay refuses its certificate thirty seconds after its owner signs it out everywhere, renews at once past the hour, and the service's signin asks it to sign in (the seal forgotten) and tells the page, once; signed in again and signed out everywhere again five minutes later, on a team it follows, the same; every other refusal keeps the hour (one met just after a renewal asks none, and of two after reopened sessions only the first asks)", async () => {
+await leg("sr16", "sign out everywhere, live: a Studio online on a team it leads, a renewal asked ten minutes before, whose relay refuses its certificate thirty seconds after its owner signs it out everywhere, renews at once past the hour, and the service's signin asks it to sign in (the seal forgotten) and tells the page, once for the refusal and once for the ask; signed in again and signed out everywhere again five minutes later, on another team it leads, the same; every other refusal keeps the hour (one met just after a renewal asks none, and of two after reopened sessions only the first asks)", async () => {
   clock.now = T0 + 200 * DAY;
   const tid = "ffff1111-2222-aaaa-3333-bbbb44445555", sub = "so-live", { key, st: st0 } = await trialLead(sub, tid);
   clock.now += DAY;
@@ -986,7 +941,7 @@ await leg("sr16", "sign out everywhere, live: a Studio online on a team it leads
   box.st = Object.assign({ by: "signin", provider: "microsoft", lead: key.public, checked: clock.now, tried: clock.now, refreshSealed: C.sealRefresh(vault, "rt-" + sub + "-2") }, C.keepWho({}, again));
   sh.relaySeatTold("t-led", "open");
   const signedIn = again.ok === true && seatedOn(box.st, key);
-  const followed = await round("t-followed", 5 * MIN);
+  const second = await round("t-led-2", 5 * MIN);
   /* Every other refusal keeps the hour: signed in again two hours on, a refusal met five seconds after a renewal asks none; one after a
      reopened session asks one, which the service answers with a certificate; another after the next reopened session asks none. */
   clock.now += 2 * 60 * MIN;
@@ -994,7 +949,7 @@ await leg("sr16", "sign out everywhere, live: a Studio online on a team it leads
   const third = await C.signIn(ask, key, "microsoft", idToken({ sub, tid, nonce: await Q.signinNonce(key.public, seed3) }), clock.now, seed3);
   provider.refresh.set("rt-" + sub + "-3", sub);
   box.st = Object.assign({ by: "signin", provider: "microsoft", lead: key.public, checked: clock.now, tried: clock.now, refreshSealed: C.sealRefresh(vault, "rt-" + sub + "-3") }, C.keepWho({}, third));
-  sh.relaySeatTold("t-followed", "open");
+  sh.relaySeatTold("t-led-2", "open");
   const refusedAgain = async (gap) => {
     clock.now += gap;
     provider.asked.length = 0;
@@ -1006,10 +961,11 @@ await leg("sr16", "sign out everywhere, live: a Studio online on a team it leads
   };
   await sh.seatRenewNow();
   const others = { fresh: await refusedAgain(5000), first: await refusedAgain(2 * MIN), next: await refusedAgain(2 * MIN), sealed: !!box.st.refreshSealed, ask: box.st.signinAsk === true, told: box.signals || 0 };
-  const ok = !!lic && seatedFirst && led.out === 200 && led.renewed === "refresh_token" && led.asked && !led.sealed && led.told === 1
-    && signedIn && followed.out === 200 && followed.renewed === "refresh_token" && followed.asked && !followed.sealed && followed.told === 2
-    && others.told === 2 && third.ok === true && others.fresh === "" && others.first === "refresh_token" && others.next === "" && others.sealed && !others.ask;
-  return { ok, said: JSON.stringify({ licence: !!lic, seatedFirst, led, signedIn, followed, others }) };
+  /* The page is told each time the relay's own answer turns (relaySeat of the licence it reads), and once more for the ask: 2, 1 and 2, then 1 and 3 times 2. */
+  const ok = !!lic && seatedFirst && led.out === 200 && led.renewed === "refresh_token" && led.asked && !led.sealed && led.told === 2
+    && signedIn && second.out === 200 && second.renewed === "refresh_token" && second.asked && !second.sealed && second.told === 5
+    && others.told === 12 && third.ok === true && others.fresh === "" && others.first === "refresh_token" && others.next === "" && others.sealed && !others.ask;
+  return { ok, said: JSON.stringify({ licence: !!lic, seatedFirst, led, signedIn, second, others }) };
 });
 
 /** The shell's own licenceStep over `box` {st, key, signals}, the service asked through `door` (else ask). */
@@ -1248,8 +1204,6 @@ if (!ONLY) {
       { mark: "shell-trial-full", leg: "sr17", rel: "shell/main.js", line: "    signinTrialFull: false," },
       { mark: "h-renew-body", leg: "sr3", rel: "src/licence-client.mjs", line: '  const a = await call(ask, "signin", Object.assign({ provider: String(provider), idToken: String(idToken), lead, t,' },
       { mark: "c1-keep-certs", leg: "sr10", rel: "src/licence-client.mjs", line: "  void certs;" },
-      { mark: "c1-member-alone", leg: "sr10b", rel: "src/licence-client.mjs", line: "  if (!lead) return null;" },
-      { mark: "c1-member-mark", leg: "sr10c", rel: "src/licence-client.mjs", line: "  const lead = one(c.lead), member = one(c.member);" },
       { mark: "c1-certs-whole", leg: "sr10b", rel: "src/licence-client.mjs", line: "  const certs = seatCertsOf(a.certificates) && Object.assign({}, st.seatCerts, seatCertsOf(a.certificates));" },
       { mark: "c1-lead-seat", leg: "sr11", rel: "src/relay.mjs", line: "    });" },
       { mark: "c1-states-seat", leg: "sr11", rel: "src/relay.mjs", line: "      { challenge, key, pub: o.open.public, sig: signHex(o.open, C.helloBytes(o.rt, challenge, key)) });" },

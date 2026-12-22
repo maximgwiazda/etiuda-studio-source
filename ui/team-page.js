@@ -193,8 +193,8 @@
   const tpInitials = (name) => String(name || "").trim().split(/\s+/).filter(Boolean).slice(0, 2).map((w) => Array.from(w)[0]).join("").toUpperCase();
   /** A member as a list names them: the name, else that it is not known, with the day they joined. */
   const tpNamed = (p) => p.name || (joinedSaid(p.joined) ? T("Name not known, joined {DATE}", { DATE: joinedSaid(p.joined) }) : T("Name not known"));
-  /** THE FACE, Studio's own: a round with the person's initials (a person's glyph where no name is known yet), and its state dot. */
-  const tpFace = (name, k) => '<span class="pface' + tpTone(k) + '" aria-hidden="true">' + (esc(tpInitials(name)) || I("user")) + "</span>";
+  /** THE FACE, Studio's own: a round with the person's picture, else their initials (a person's glyph where no name is known yet), and its state dot. */
+  const tpFace = (name, k, person) => '<span class="pface' + tpTone(k) + '" aria-hidden="true">' + window.STUDIO_FACES.in("team", person, esc(tpInitials(name)) || I("user")) + "</span>";
   /** THE STATE, Studio's own: a 7 px dot and one word, in ink when it is good. */
   const tpState = (k, word) => '<span class="pstate' + tpTone(k) + '"><i></i>' + esc(word || tpStateWord(k)) + "</span>";
   /** THE BADGE, Studio's own: a pill with its dot; `off` hollow. */
@@ -307,16 +307,16 @@
   }
   /* WHO WAITS, a sentence for each kind and a row a person beside it: an address nobody vouched for asks Admit or Decline, an invitation
      not yet accepted offers Withdraw. Rows are selected, several at once; a desk's request joins by itself and shows nothing. */
-  function tmWaitRow(key, line, acts, attrs, sub, name) {
+  function tmWaitRow(key, line, acts, attrs, sub, name, face) {
     const on = chosenOf("waiting").ids.has(key);
     return '<div class="tm-w' + (on ? " sel" : "") + '" data-act="row-pick" data-list="waiting" data-id="' + esc(key) + '"' + attrs + ">"
-      + tickCell(on, name, "tick", ' data-of="waiting" data-id="' + esc(key) + '"')
+      + tickCell(on, name, "tick", ' data-of="waiting" data-id="' + esc(key) + '"') + (face || "")
       + '<div class="t"><b>' + esc(name) + "</b><small>" + line + "</small>" + (sub || "") + '</div><div class="a">' + acts + "</div></div>";
   }
   /* WHERE AN INVITATION STANDS, in one place: its row's line and what the row offers. Its email went, or did not, or the service says
      nothing of one. */
   /* "off" is a service that emails nobody; "unsure" may still arrive, so neither is offered again. */
-  const tmUnsent = (x) => !!x.mail && x.mail !== "sent" && x.mail !== "off" && x.mail !== "unsure";
+  const tmUnsent = (x) => !x.declined && !!x.mail && x.mail !== "sent" && x.mail !== "off" && x.mail !== "unsure";
   const TM_MAIL_WHY = { held: () => T("Etiuda does not email this address yet."), listed: () => T("Etiuda does not email this address. Copy the message and send it.") };
   function tmInviteState(x, off) {
     const unsent = tmUnsent(x), why = TM_MAIL_WHY[x.mail] ? TM_MAIL_WHY[x.mail]() : "", at = ' data-v="' + esc(x.invite) + '"';
@@ -325,6 +325,9 @@
         : Number.isFinite(x.at) ? esc(T("invited {DATE}", { DATE: tpDay(x.at) })) : "";
     const again = !unsent || x.mail === "listed" ? "" : x.mail === "limit" ? '<small class="tm-lim">' + esc(T("Today's limit is reached. It can be sent tomorrow.")) + "</small>"
       : tpBtn("sync", T("Send again"), "person-invite-again", at + (off || (S.tmSending === x.invite ? " disabled" : "")));
+    /* One turned down says the word and never why, and no email is offered again. */
+    if (x.declined) return { line: esc([Number.isFinite(x.at) ? T("invited {DATE}", { DATE: tpDay(x.at) }) : "", T("declined ##invitation")].filter(Boolean).join(" \u00b7 ")),
+      acts: tpBtn("undo", T("Withdraw"), "person-invite-withdraw", at + off, "quiet") };
     return { line: [first, x.elsewhere ? esc(T("On another team until they join.")) : ""].filter(Boolean).join(" · "),
       acts: again + (unsent ? tpBtn("copy", T("Copy message"), "person-invite-copy", at, "quiet") : "")
         + tpBtn("undo", T("Withdraw"), "person-invite-withdraw", at + off, "quiet") };
@@ -390,7 +393,7 @@
         esc([Number.isFinite(c.at) ? tpDay(c.at) : "", tmAccount(c)].filter(Boolean).join(" · ")), /* plant:tp-unverified */
         tpBtn("accept", T("Admit ##person"), "person-confirm", ' data-v="' + esc(c.ask) + '"' + off) + tpBtn("close", T("Decline"), "person-decline", ' data-v="' + esc(c.ask) + '"' + off, "quiet"),
         ' data-person-confirm="' + esc(c.ask) + '"', (Number(c.claimants) > 1 ? '<small class="tm-no" data-person-several>' + esc(T("More than one person accepted this invitation, so confirm only the person you invited.")) + "</small>" : "") + said(c.ask),
-        c.address || c.name || ""), FEW)));
+        c.address || c.name || "", c.name ? tpFace(c.name, "nosign", c.person) : ""), FEW))); /* plant:faces-join-named */
     }
     if (invites.length) {
       const n = invites.length, v = { K: num(n) };
@@ -763,7 +766,7 @@
   /** The rows a list starts with: what needs no request is decided here, what is left waits (`o` null) to be sent. */
   function piRowsOf(tokens) {
     const P = S.people, seen = new Set();
-    const mine = new Set(P && !P.unread && Array.isArray(P.invites) ? P.invites.map((x) => String(x && x.address || "").toLowerCase()).filter(Boolean) : []);
+    const mine = new Set(P && !P.unread && Array.isArray(P.invites) ? P.invites.filter((x) => x && !x.declined).map((x) => String(x && x.address || "").toLowerCase()).filter(Boolean) : []);
     const there = new Set(P && Array.isArray(P.members) ? P.members.map((a) => String(a).toLowerCase()) : []); /* not the roster's: there a person removed still has a computer */
     return tokens.map((address) => {
       const low = address.toLowerCase();
@@ -868,7 +871,7 @@
   /** The changed people with no computer on the team: taken off, let in and not here yet, or waiting for a seat. A row of these opens nothing. */
   function ordRowsHtml(d, people, want) {
     return Array.from(ordRows(d).values()).filter((r) => !people.some((p) => p.person === r.person) && (!want || searchFold(r.name || "").indexOf(want) >= 0)).sort((a, b) => b.at - a.at)
-      .map((r) => '<div class="prow tm-p po-row' + (ordNew(r) ? " po-new" : "") + '"' + ordMark(r) + "><span></span>" + tpFace(r.name, r.kind === "seat" ? "cannot" : "nosign")
+      .map((r) => '<div class="prow tm-p po-row' + (ordNew(r) ? " po-new" : "") + '"' + ordMark(r) + "><span></span>" + tpFace(r.name, r.kind === "seat" ? "cannot" : "nosign", r.person)
         + '<b class="pn">' + esc(ordName(r)) + "</b>" + ordState(r) + "<span></span><span></span></div>").join("");
   }
   /** What the shell has done and the leader has not closed; asked as the page starts and at each nudge. */
@@ -921,12 +924,12 @@
     return Object.assign(ordHang, { width: seen ? Math.round(r.width) : 340, prefer: seen ? "below" : "right" }), row;
   }
   /* Anything a person is in the middle of holds it back: a window, the tour, a menu, another bubble, an open editor, the Import page. */
-  const ordHeld = () => !!(S.cover || S.tour != null || S.places || (S.screen === "project" ? S.section : S.home) === "import" || S.naming || S.menu || S.acctPop || S.tabList || S.ctx || edsUp())
-    || Array.from(document.querySelectorAll(".bub")).some((b) => b.id !== "ordBub" && b.getClientRects().length > 0);
+  const bubHeld = (own) => !!(S.cover || S.tour != null || S.places || (S.screen === "project" ? S.section : S.home) === "import" || S.naming || S.menu || S.acctPop || S.tabList || S.ctx || edsUp())
+    || Array.from(document.querySelectorAll(".bub")).some((b) => b.id !== own && b.getClientRects().length > 0);
   let ordShown = null, ordEl = null, ordUnhang = null, ordWired = false, ordGoing = false;
   function ordersPaint() {
     if (S.ordTint && !ordGoing) S.ordTint = S.ordTint.filter((x) => ordHere(x.team));
-    const due = (S.ordDue || []).find((x) => ordTeam(x) >= 0) || null, n = due && signedIn() && !ordHeld() ? due : null;
+    const due = (S.ordDue || []).find((x) => ordTeam(x) >= 0) || null, n = due && signedIn() && !bubHeld("ordBub") ? due : null;
     if (due && !ordWired) {
       ordWired = true;
       ["pointerup", "keyup"].forEach((t) => document.addEventListener(t, () => { if ((S.ordDue || []).length) setTimeout(ordersPaint, 0); })); /* what held it back may close with no paint */
@@ -1062,7 +1065,7 @@
         + (opens ? ' data-act="tp-row" role="button" aria-expanded="' + open + '"' : "") + ' tabindex="0" data-v="' + esc(p.key) + '"'
         + ' data-ctx="desk" data-name="' + esc(p.name) + '" data-address="' + esc(p.address || "") + '"'
         + (goes(p) ? ' data-desk="' + esc(tpId(p)) + '" data-list="members" data-id="' + esc(p.key) + '"' : "") + ">"
-        + (goes(p) ? tickCell(chosen.has(p.key), tpNamed(p), "tick", ' data-of="members" data-id="' + esc(p.key) + '"') : "<span></span>") + tpFace(p.name, p.state)
+        + (goes(p) ? tickCell(chosen.has(p.key), tpNamed(p), "tick", ' data-of="members" data-id="' + esc(p.key) + '"') : "<span></span>") + tpFace(p.name, p.state, p.person)
         + '<b class="pn">' + esc(p.name || T("Name not known")) + (!p.name && joinedSaid(p.joined) ? ' <span class="n">' + esc(T("joined {DATE}", { DATE: joinedSaid(p.joined) })) + "</span>" : "") + "</b>"
         + (told(p) ? ordState(told(p)) : '<span class="tm-c">' + tpChip(p.chip) + '</span><span class="tm-s">' + tmState(p) + "</span>")
         + '<span class="tm-go">' + (led && p.state !== "waitrm" ? tpBtn("remove", T("Remove from team"), "member-remove", ' data-id="' + esc(tpId(p)) + '" data-name="' + esc(p.name) + '"') : "") + "</span>"
@@ -1160,7 +1163,7 @@
     const stayOrder = Array.isArray(P.stayOrder) ? P.stayOrder : list.filter((p) => p.stays === true && !isOwner(p)).map((p) => p.person);
     const staying = (p) => isOwner(p) || stayOrder.indexOf(p.person) >= 0;
     const choosesStays = !!(S.lic && S.lic.signinOwner === true); /* plant:seat-team-ui-colead */
-    const rows = list.map((p) => '<div class="wrow" data-person="' + esc(p.person) + '">' + tpFace(p.name, "nosign") + '<div class="t"><b>' + esc(p.name || p.address || "") + "</b>"
+    const rows = list.map((p) => '<div class="wrow" data-person="' + esc(p.person) + '">' + tpFace(p.name, "nosign", p.person) + '<div class="t"><b>' + esc(p.name || p.address || "") + "</b>"
       + (p.name && p.address ? "<small>" + esc(p.address) + "</small>" : "") + "</div>"
       + (staying(p) ? '<span class="tag" data-person-stays>' + esc(T("stays")) + "</span>" : "")
       + (!isOwner(p) && choosesStays ? '<label class="row2">' + tickCell(staying(p), T("Keeps a seat"), "person-stay", ' data-v="' + esc(p.person) + '"') + "<span>" + esc(T("Keeps a seat")) + "</span></label>" : "") + "</div>").join("");
@@ -1462,6 +1465,7 @@
     S.people.members = whole && Array.isArray(r.members) ? r.members.filter((x) => typeof x === "string" && x) : [];
     S.people.noSeat = whole && Array.isArray(r.noSeat) ? r.noSeat.filter((x) => typeof x === "string" && x) : [];
     S.people.relay = r && !r.error && typeof r.relay === "boolean" ? r.relay : null;
+    window.STUDIO_FACES.load("team").then((changed) => { if (changed && S.screen === "projects" && S.home === "team") paint(); }); /* plant:faces-team-load */
     /* Who stays, chosen and not yet saved, is kept. */
     if (!S.people.stayTouched || !S.people.reduction) S.people.stayOrder = S.people.reduction ? S.people.list.filter((p) => p.stays === true && p.owner !== true).map((p) => p.person) : null;
     if (S.screen === "projects" && S.home === "team") paint();
@@ -2224,7 +2228,7 @@
   }
 
   return {
-    TEAM_ACTS, desksBodyHtml, desksLoad, keyMade, ordersAsk, ordersPaint, paintDesks, paintTeams, teamCoverHtml, teamLetGoCoverHtml,
+    TEAM_ACTS, bubHeld, desksBodyHtml, desksLoad, keyMade, ordersAsk, ordersPaint, paintDesks, paintTeams, teamCoverHtml, teamLetGoCoverHtml,
     teamProjectInfo, teamTargetDir, tpToggle
   };
 };

@@ -454,8 +454,8 @@ async function pageLegsMore(browser) {
     await w.click('#main .newcat [data-act="do-new"]');
     await w.settle(() => !!document.querySelector("#imText"));
     await w.page.evaluate(() => { const t = document.querySelector("#imText"); t.focus(); t.value = "some replies"; t.dispatchEvent(new Event("input", { bubbles: true })); });
-    await w.settle(() => document.body.innerText.indexOf("the import could not be read") >= 0);
-    const said = await w.page.evaluate(() => document.body.innerText.indexOf("the import could not be read") >= 0);
+    await w.settle(() => document.body.innerText.toLowerCase().indexOf("the import could not be read") >= 0);
+    const said = await w.page.evaluate(() => document.body.innerText.toLowerCase().indexOf("the import could not be read") >= 0);
     const c = { on: await tabOn(w.page), cards: (jread(path.join(w.root, "Gamma"), "draft.json") || { cards: [1] }).cards.length, there: fs.existsSync(path.join(w.root, "Gamma")) };
     delete w.override.importPaste;
     check(said && /^Gamma/.test(c.on) && c.cards === 0 && c.there,

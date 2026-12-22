@@ -11,7 +11,7 @@
  * nothing else, so the leads' Studios take them off their relay teams); the people they admitted handed to the licence's owner, as
  * an owner's unnaming hands a lead's team (core.mjs unnamed), so nobody else's seat moves, or where the seats follow Entra kept on their team admitted by nobody; their admissions, their name as a lead and
  * the owner's mark on another's name; their place as a co-administrator, a pending one for their address, their administrator's proofs and any
- * move of ownership naming them (a co-administrator they added staying, its adder 'erased'), and a line telling of an ownership taken, to them or by them; their Studio keys' doors, proofs, ended member keys and bindings; their desks' places, their seats, their
+ * move of ownership naming them (a co-administrator they added staying, its adder 'erased'), and a line telling of an ownership taken, to them or by them; their Studio keys' doors, proofs and bindings; their desks' places, their seats, their
  * staying choices (seat_stays: who stays when seats in force fall below the seated, the review's D5 of 2026-11-22), their
  * removal stamps and their held desks; the administrative acts that touched them (admin_acts), and their name on those they took; a team of theirs that still has members kept by its relay team alone (teams_left), its name with it while anyone is on it (NAMES_LEFT), and their name on a move order (move_orders, move_desks), what an order nobody took kept of them (move_kept) and such an order's end (move_ended); an administrator's orders on them (people_orders), and their name on those they ordered or that keep it; their seat's departures for a licence of their own (departures); their Studio keys on an Entra licence (entra_keys) and their desks and their bound Studio keys named as freed (freed_desks, public keys alone); their ownership of a licence, the licence staying live and counted with no owner until the
  * vendor names one; a payment binding of theirs that never paid, and the name typed on one that pays; their name on a held payment's
@@ -19,15 +19,21 @@
  * their address (the one act); and their own row last, since the hand script finds the person
  * through it. WHAT STAYS, and why: a licence's trial_unit (a trial is once per person), and the person's row and payment binding
  * while a subscription they pay stands in pay_subs, since its renewals are matched to them (pay.mjs knownSubscription); each ends
- * by purgeRetention's own rule; and a member key (member_keys) whose certificate, replaced key or seven-day change span has not ended, since it counts the
- * person's live member keys and the change's span, kept keyed and nameless until all three ends pass (purgeRetention) and named in the
- * erase answer's stays (core.mjs person/erase). The row that stays holds the keyed person, the provider, the code and the dates, never their name,
+ * by purgeRetention's own rule. The row that stays holds the keyed person, the provider, the code and the dates, never their name,
  * address or vouched mark, which go in the same batch whether the row stays or not.
  */
 import { statement } from "./attach.mjs";
 
+/* WHERE INVITATIONS PASS TO ANOTHER LEADER and two of them stand for one address, one stays: the open one before one declined, then the new leader's
+   own. Two deletions for before the move, each over SQL: `moves(i)`, whether row i passes; `to(i)`, whose it becomes. */
+const PAIR = "i.licence = invites.licence AND i.address = invites.address AND i.lead <> invites.lead";
+const oneInvite = [
+  (moves, to) => "DELETE FROM invites WHERE lead = " + to("invites") + " AND declined_at > 0 AND EXISTS (SELECT 1 FROM invites i WHERE " + PAIR + " AND i.declined_at = 0 AND " + moves("i") + ")", /* plant:one-invite-open */
+  (moves, to) => "DELETE FROM invites WHERE " + moves("invites") + " AND lead <> " + to("invites") + " AND EXISTS (SELECT 1 FROM invites i WHERE " + PAIR + " AND (i.lead = " + to("i") + " OR (" + moves("i")
+    + " AND ((i.declined_at = 0 AND invites.declined_at > 0) OR ((i.declined_at = 0) = (invites.declined_at = 0) AND i.lead > invites.lead)))))", /* plant:one-invite */
+];
+
 const PERSON_PREFIX = "person:";
-const MEMBER_CHANGE_DAYS = 7, MEMBER_CHANGE_MS = MEMBER_CHANGE_DAYS * 86400000;
 
 /* A freed row's end merged on conflict: 0, an end not known, wins; else the later. The one rule for every writer of freed_desks. */
 const FREED_UNTIL_MERGED = "until = CASE WHEN freed_desks.until = 0 OR excluded.until = 0 THEN 0 ELSE MAX(freed_desks.until, excluded.until) END";
@@ -155,7 +161,6 @@ function eraseStatements(o) {
     statement(q => "DELETE FROM store_key_uses WHERE person = " + P(q)),
     /* Off every team's list; a team's own key stays for the others on it, the erased person its leader or not. */
     statement(q => "DELETE FROM team_key_people WHERE person = " + P(q)),
-    statement(q => "DELETE FROM member_keys WHERE person = " + P(q) + " AND until <= " + q(o.now) + " AND was_until <= " + q(o.now) + " AND set_at + " + q(MEMBER_CHANGE_MS) + " <= " + q(o.now)), /* plant:erase-member-keys */
     statement(q => "DELETE FROM bindings WHERE person = " + P(q)),
     statement(q => "DELETE FROM computers WHERE person = " + P(q)),
     statement(q => "DELETE FROM desk_keys WHERE person = " + P(q)),
@@ -193,6 +198,8 @@ function eraseStatements(o) {
        service's admin/address under the root to remove those to it, which answers a count alone. Without that, an invitation
        to the person's address waits out its INVITE_DAYS, and holds no name or address meanwhile. */
     statement(q => "DELETE FROM invites WHERE address = " + (o.addressKey ? q(o.addressKey) : "(SELECT lower(address) FROM persons WHERE person = " + P(q) + ")")), /* plant:erase-invited */
+    ...oneInvite.map(sql => statement(q => sql(i => i + ".lead = " + P(q) + " AND EXISTS (SELECT 1 FROM licences l WHERE l.id = " + i + ".licence AND l.seat_source <> 'entra' AND l.owner <> " + P(q) + ")",
+      i => "(SELECT owner FROM licences WHERE id = " + i + ".licence)"))), /* plant:erase-one-invite */
     statement(q => "UPDATE invites SET lead = (SELECT owner FROM licences WHERE id = invites.licence) WHERE lead = " + P(q)
       + " AND EXISTS (SELECT 1 FROM licences WHERE id = invites.licence AND seat_source <> 'entra')" /* plant:erase-invites-entra */
       + " AND EXISTS (SELECT 1 FROM licences WHERE id = invites.licence AND owner IS NOT NULL AND owner <> " + P(q) + ")"),
@@ -216,4 +223,4 @@ function eraseStatements(o) {
   ];
 }
 
-export { eraseStatements, NAMES_LEFT, FREED_UNTIL_MERGED, MEMBER_CHANGE_DAYS, MEMBER_CHANGE_MS };
+export { eraseStatements, oneInvite, NAMES_LEFT, FREED_UNTIL_MERGED };

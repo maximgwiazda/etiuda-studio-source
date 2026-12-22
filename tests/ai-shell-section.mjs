@@ -29,7 +29,7 @@ export function aiShellSection({ root, scratch, chosen, Studio, policyFn, mainOv
     require: (p) => (/ai-policy\.cjs$/.test(String(p)) ? { aiPolicyText: () => (typeof policyFn === "function" ? policyFn() : "") } : requireHere(p)),
     lazy: (file) => { let m = null; return async () => m || (m = await import(pathToFileURL(path.join(ROOT, "src", file)).href)); },
     app: { getPath: () => userData },
-    writeWhole: requireHere(path.join(ROOT, "src", "whole-write.cjs")).writeWhole,
+    ...requireHere(path.join(ROOT, "src", "whole-write.cjs")), /* whole: the section names its readers as well as its writer */
     vault: { available: () => true, seal: (t) => Buffer.from(String(t), "utf8").reverse(), open: (b) => Buffer.from(b).reverse().toString("utf8") },
     answer: (channel, fn) => { handlers[channel] = fn; },
     guard: async (fn) => { try { return Object.assign({ error: null }, await fn()); } catch (e) { return { error: e && e.message ? e.message : String(e), said: (e && e.said) || null }; } },

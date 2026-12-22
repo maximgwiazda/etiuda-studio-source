@@ -47,7 +47,7 @@ const CERT_FIELDS = ["kind", "format", "licence", "desk", "person", "mark", "iss
 /* THE MARKS signed as a bare word after the key id, in this order, each present only as true. Closed: a field added after these is
    signed in the tail (certBytes). Builds from this change on verify a further field; older builds refuse it, so none may be issued
    until they are gone. */
-const MARK_FIELDS = ["pooled", "deskOnly", "member", "lead"];
+const MARK_FIELDS = ["pooled", "deskOnly", "lead"];
 /* A FURTHER FIELD, one this build does not know, is ignored, and the signature still covers it. The trap: a field that RESTRICTS what
    the holder may do must never be ignored by an older build, so the service names any such field in `must`, signed like any other,
    and a build refuses a certificate whose `must` names a field it does not understand. No `must` requires nothing. */
@@ -148,17 +148,15 @@ function hintFor(provider, org) {
 /* ---- the certificate ------------------------------------------------------------------------------------------------ */
 
 /** The bytes a seat certificate's signature covers: CERT_LINE, then the format, the licence's reference, the desk key, the
- *  person's pseudonym, the mark, issued, until and the signing key's id, one a line, then "pooled", "desk-only", "member" and "lead"
+ *  person's pseudonym, the mark, issued, until and the signing key's id, one a line, then "pooled", "desk-only" and "lead"
  *  where each field is true (requests.mjs seatCertBytes); then THE TAIL, each further field (moreOf) as its name, "=" and its value's
  *  canonical JSON, one a line in name order, so no field escapes the signature. A certificate with none has the bytes it always had.
- *  A Studio's member certificate (member: true) and a lead seat's (lead: true) are no desk's seat, so checkSeat refuses them;
- *  checkOwnSeat takes the lead seat's. */
+ *  A lead seat's (lead: true) is no desk's seat, so checkSeat refuses it; checkOwnSeat takes it. */
 function certBytes(c) {
   const x = plain(c) ? c : {};
   const fields = [x.format, x.licence, x.desk, x.person, x.mark, x.issued, x.until, plain(x.sig) ? x.sig.keyId : undefined]
     .concat(x.pooled === true ? ["pooled"] : []) /* plant:a1-pooled-bytes */
     .concat(x.deskOnly === true ? ["desk-only"] : []) /* plant:a1-desk-only-bytes */
-    .concat(x.member === true ? ["member"] : []) /* plant:a1-member-bytes */
     .concat(x.lead === true ? ["lead"] : []) /* plant:a1-lead-bytes */
     .concat(moreOf(x).map((k) => k + "=" + canonJson(x[k]))); /* plant:more-bytes */
   return Buffer.from(CERT_LINE + "\n" + fields.map(String).join("\n"), "utf8");
@@ -183,7 +181,6 @@ function checkSeat(doc, o) {
   if (!certWithin(c)) return { ok: false, why: "shape" }; /* plant:cert-size */
   const has = (k) => Object.hasOwn(c, k);
   const marksOk = MARK_FIELDS.every((k) => !has(k) || c[k] === true) /* plant:a1-desk-only-field */
-    && !has("member") /* plant:a1-member-field */
     && (x.own === true || !has("lead")); /* plant:own-seat-lead-field */
   const more = moreOf(c);
   const moreOk = more.every((k) => MORE_NAME.test(k)); /* plant:more-ignored */

@@ -220,7 +220,7 @@
  *        desk goes to the relay without waiting twelve hours; a Free answered while a check is out is followed by one more after it
  *        (three plants)
  *   (si148's request to join a team as a teammate, and si149, its page's half, retired with the hand-carried link: Studio sends no request
- *        to join and its lead's Team screen offers none; tests/follow.mjs jr1 holds every way in gone)
+ *        to join and its lead's Team screen offers none; tests/shell-guards.mjs 18a holds every way in gone)
  *   si129 a sign-in answered that the paid licence has ended is taken: the sign-in, the person's code and the end kept, the cover reading the
  *        licence as ended, Buy to the order page with the person's own code; a refusal keeps nothing (the sign-in bug hunt, finding 3)
  *
@@ -7502,7 +7502,7 @@ await leg("si160", async () => {
     const uiText = fs.readFileSync(path.join(ROOT, UI), "utf8");
     for (const [mark, from, to] of [
       ["seatless-state", "    const seatless = isSignedIn && !works && status === \"none\" && !(l && l.unusable) && !(l && l.unseated) && adminsHeld > 0; /* plant:seatless-state */", "    const seatless = false;"],
-      ["seatless-buy", "    return !!b && !seatlessOn() && (!!b.pays || (b.offer === true && ds.status !== \"active\")); /* plant:seatless-buy */", "    return !!b && (!!b.pays || (b.offer === true && ds.status !== \"active\"));"],
+      ["seatless-buy", "    return !!b && (seatlessOn() ? !!(b.pays && b.pays.formerOwner) : !!b.pays || (b.offer === true && ds.status !== \"active\")); /* plant:seatless-buy */", "    return !!b && (!!b.pays || (b.offer === true && ds.status !== \"active\"));"],
       ["seatless-door-tab", "      const tab = ds.seatless ? '<button class=\"btn sm solid\" data-act=\"to-admin\">' + esc(T(\"Open Administration\")) + \"</button>\" : \"\"; /* plant:seatless-door-tab */", "      const tab = \"\";"],
       ["seatless-drafts", "    const saveShown = !ds.seatless || (S.projects || []).length > 0; /* plant:seatless-drafts */", "    const saveShown = true;"],
     ]) {

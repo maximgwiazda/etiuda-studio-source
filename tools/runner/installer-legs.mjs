@@ -1561,7 +1561,7 @@ async function perUserAtSignIn(rec) {
    shipped Studio's folder (etiuda-studio) beside it, which must come through both passes byte for byte: a test build never removes a shipped
    Studio's data. It refuses where either folder already stands: a runner has neither. */
 const UD_FILES = ["Cache\\data_0", "GPUCache\\index", "Code Cache\\js\\a.bin", "session-note.txt", "Network\\Cookies", "etiuda-studio-license.js", "licence-service.json",
-  "teams.json", "studio.json", "signing-key.json", "signing-key.old-a.json", "etiuda-studio-key-a.json", "member-key.json", "Local State", "relay\\grant.json",
+  "teams.json", "studio.json", "signing-key.json", "signing-key.old-a.json", "etiuda-studio-key-a.json", "Local State", "relay\\grant.json",
   "kept-work\\" + "a".repeat(32) + "\\signing-key.json"];
 async function uninstallData(rec) {
   const wall = windowWallRefusal(WHO);

@@ -68,8 +68,8 @@ let doorButtonsWere = false;
         { head: T("Tell me when"), rows: [sxNotifyProposalsRow(), sxNotifyRequestsRow()] },
       ] },
     { id: "teams", glyph: "sync", name: () => T("Teams and licence"),
-      lede: () => T("This Studio's teams and its licence."), rows: () => [sxLicenceRow(), followedRowHtml(), sxOffersRow()].filter(Boolean).concat(sxTechRows()),
-      groups: () => [{ rows: [sxLicenceRow(), followedRowHtml(), sxOffersRow()].filter(Boolean) }].concat(sxTechRows().length ? [sxTechGroup()] : []),
+      lede: () => T("This Studio's teams and its licence."), rows: () => [sxLicenceRow()].concat(sxInviteRows(), sxOffersRow()).filter(Boolean).concat(sxTechRows()),
+      groups: () => [{ rows: [sxLicenceRow()].concat(sxInviteRows(), sxOffersRow()).filter(Boolean) }].concat(sxTechRows().length ? [sxTechGroup()] : []),
       note: () => T("A catalog's name, folder and languages are in its Catalog details.") },
     { id: "ai", glyph: "external-link", name: () => T("AI service"),
       lede: () => T("Studio can use an AI service chosen by the organisation to import old replies, draft a reply's other language, or draft a new reply from a short description. Nothing is sent until the team leader starts a job and selects Send, and then only to the address below."),
@@ -230,50 +230,6 @@ let doorButtonsWere = false;
       sxBtn("reset-defaults", T("Reset defaults")));
   }
   function sxLicenceRow() { return sxRow("licence", "licence", T("Licence"), "", sxBtn("licence", T("Licence…"))); }
-  /* The step the Settings row says. (The Overview's map said it too, until the canvas: a team's licence step on its card is a later build.) */
-  function lapseStepLine(step) {
-    if (step === "grace") return T("The team's licence has ended. Only the team leader can renew it."); /* plant:txpr-pr20 */
-    if (step === "read-only") return T("The team's licence has ended. Updates are paused until the team leader renews it.");
-    if (step === "gone") return T("Etiuda's service no longer holds the team's copy. Only the team leader can renew the licence.");
-    if (step === "lapsed") return T("No new revision reaches this Studio until the team leader renews the licence.");
-    return "";
-  }
-  /* The team's lapse, as a desk is told it: the step, the dates where the channel has them, and that renewal is
-     the team's lead's. A Studio still joining is told it waits for that renewal. */
-  function followLapseHtml(f) {
-    const l = f && f.lapse;
-    if (!l || typeof l.step !== "string" || !l.step) return "";
-    /* A team the service ended, its members moved to another team leader: that line alone, with no licence dates and no renewal. */
-    if (l.step === "ended") return '<div class="sx-line" data-lapse="ended">' + esc(T("This team has ended. Its members were moved to another team leader.")) + "</div>"; /* plant:follow-ended */
-    const day = (ms) => Number.isSafeInteger(ms) ? window.STUDIO_T.D(ms) : "";
-    const lines = [];
-    if (f.state === "joining") {
-      lines.push(T("Waiting for the team leader to renew the team's licence."));
-    } else {
-      const stepLine = lapseStepLine(l.step);
-      if (stepLine) lines.push(stepLine);
-    }
-    const due = day(l.until), openUntil = day(l.readOnly), kept = day(l.swept);
-    if (due) lines.push(T("The licence ended on {DATE}.", { DATE: due }));
-    if (openUntil) lines.push(T("The team works until {DATE}.", { DATE: openUntil }));
-    if (kept) lines.push(T("The team's copy is kept until {DATE}.", { DATE: kept }));
-    return lines.map((line) => '<div class="sx-line">' + esc(line) + "</div>").join("");
-  }
-  /* THE FOLLOWED TEAM'S STATE MOVED (board 974, C1 (c)): the shell says so when its run's state changes, an admission above
-     all. The state is read again, and a Settings page showing the team's row, its section or a search, says it at once, with
-     no visit elsewhere and back; on any other screen the next visit shows it. */
-  async function followChanged() {
-    if (!API || !API.followState) return;
-    let ans = null;
-    try { ans = await API.followState(); } catch { ans = null; }
-    if (!ans || ans.error) return;
-    S.follow = ans.follow;
-    if (S.screen === "settings" && !S.cover && (S.sx.sec === "teams" || S.sx.sec === "all" || String(S.sx.q || "").trim())) sxPagePaint();
-    /* The Overview's second zone and a copy's chips read it too, so the home tab repaints where it shows the Overview. */
-    let home = false;
-    home = S.screen === "projects" && S.home === "overview" && !S.cover; /* plant:cz-repaint */
-    if (home) { if (S.places) S.places.repaint = true; else paintOverview(true); }
-  }
   /* A QUIET RENEWAL ASKED FOR THE SIGN-IN (shell/main.js licenceSignal): the licence is read again, and Account, the Licence cover and
      the band's account button and panel say it at once; on any other screen the next paint shows it. */
   async function licenceChanged() {
@@ -290,72 +246,17 @@ let doorButtonsWere = false;
     else if (S.cover === "licence") paintCover();
     paintAcctPop();
   }
+  /** The invitations to other teams that a team leader cannot take, each with its one press. */
+  function sxInviteRows() {
+    return (core.invites ? core.invites() : []).map((w, i) => sxRow("invite-" + i, "request", core.invTitle(w), core.invLines(w)[0],
+      '<button class="btn sm" data-act="invite-decline" data-v="' + esc(w.id) + '">' + esc(T("Decline")) + "</button>",
+      core.invLines(w).slice(1).map((x) => '<span class="n">' + esc(x) + "</span>").join("")
+        + (S.invSaid && S.invSaid.id === w.id ? '<div class="sx-line alert" data-refused role="alert">' + esc(saidText(S.invSaid.said)) + "</div>" : "")));
+  }
   /** An administrator's: every catalog offered to a team led by somebody else than its author. */
   function sxOffersRow() {
     const rows = core.ctAdminRows ? core.ctAdminRows() : "";
     return rows ? sxRow("offers", "catalog", T("Catalogs on teams of other leaders"), T("Each reaches a team only once its team leader has accepted it."), "", '<div class="ct-list">' + rows + "</div>") : "";
-  }
-  function followedRowHtml() {
-    const f = S.follow;
-    if (!f) return "";
-    const lead = T("Led by {NAME}", { NAME: f.leadName || "" });
-    const conn = T("Etiuda's servers");
-    /* {TEAM} is filled as the desk fills it, by the leader's name; "this team" where that is not known. */
-    const teamName = teamDefaultName(f.leadName);
-    /* The team's relay refused this Studio's seat (the shell's seatAsk, src/member.mjs seatAskOf): the row asks for the sign-in and says
-       why, in place of the wait for the lead or a quiet row. */
-    let seatAsk = "";
-    seatAsk = (f.state === "joining" || f.state === "following") ? String(f.seatAsk || "") : ""; /* plant:c6-row */
-    const seatAskLine = seatAsk === "signin" ? T("This Studio has no licence. Sign in under Account to use a licence or start a trial.")
-      : seatAsk === "renew" ? T("This account's sign-in needs renewing.")
-      : seatAsk === "removed" ? T("Your organisation no longer gives this account access to Etiuda.") : "";
-    let stateHtml = "";
-    if (seatAskLine) {
-      stateHtml = '<div class="sx-line" data-seat-ask>' + esc(seatAskLine) + "</div>";
-    } else if (f.state === "joining" && f.lapse && f.lapse.step) {
-      stateHtml = followLapseHtml(f);
-    } else if (f.state === "joining") {
-      stateHtml = '<div class="sx-line">' + esc(T("Waiting for the team leader to accept this Studio")) + "</div>";
-    } else if (f.state === "not-reached") {
-      stateHtml = '<div class="sx-line">' + esc(T("Out of reach from here")) + "</div>";
-    } else if (f.state === "removed") {
-      stateHtml = '<div class="sx-line">' + esc(T("This Studio is no longer on the team.")) + "</div>";
-    } else if (f.state === "refused") {
-      stateHtml = '<div class="sx-line">' + esc(T("The team leader declined this Studio's request to join.")) + "</div>";
-    } else if (f.lapse && f.lapse.step) {
-      stateHtml = followLapseHtml(f);
-    }
-    /* The team names a relay this build does not know (src/member.mjs fileElsewhere): one line, the copywriter's, the address never
-       shown; the state and the catalogs stay as they were, and the line goes once the team names a known relay again. */
-    let elsewhere = "";
-    elsewhere = f.elsewhere === true ? '<div class="sx-line" data-elsewhere>' + esc(teamName ? T("{TEAM} uses a service this Etiuda Studio does not support, so this Studio no longer receives its updates. Leave the team.", { TEAM: teamName })
-      : T("This team uses a service this Etiuda Studio does not support, so this Studio no longer receives its updates. Leave the team.")) + "</div>" : ""; /* plant:skr-row */
-    /* The relay's socket does not get through on this network while the asking does (board 989): one line, its hover saying
-       why and that nothing needs doing. Gone once the socket opens. */
-    const notLive = !seatAskLine && f.notLive === true && (f.state === "following" || f.state === "joining")
-      ? '<div class="sx-line" data-not-live title="' + esc(T("This network blocks the live connection. Studio checks for updates about once a minute instead."))
-        + '">' + esc(T("On this network the team's updates arrive about once a minute, not live.")) + "</div>"
-      : "";
-    const waiting = !seatAskLine && f.state === "following" && Array.isArray(f.pending) && f.pending.length
-      ? '<div class="sx-line" data-waiting-edition>' + esc(T("Waiting for the team leader to publish the first revision.")) + "</div>"
-      : "";
-    const catsHtml = (f.catalogs || []).map((c) => {
-      const title = c.title || c.name || c.catalog || "";
-      const rev = c.rev != null ? c.rev : "";
-      const text = T("{TITLE}, rev {R}", { TITLE: title, R: String(rev) });
-      return '<div class="sx-cat-row"><span>' + esc(text) + "</span></div>";
-    }).join("");
-    const sub = '<div class="sx-sub-body">'
-      + '<div class="sx-meta">' + esc(lead) + " · " + esc(conn) + "</div>"
-      + stateHtml
-      + elsewhere
-      + notLive
-      + waiting
-      + (catsHtml ? '<div class="sx-cats">' + catsHtml + "</div>" : "")
-      + "</div>";
-    return sxRow("follow", "sync", T("The team this Studio belongs to"), "",
-      '<button class="btn sm" data-act="follow-leave-ask">' + esc(T("Leave the team")) + "</button>",
-      sub);
   }
   /* ---- THE AI SERVICE (board 992, stage 3) ------------------------------------------------------------------------
    * The copywriter's words on the fields the shell's studio:ai-settings
@@ -1072,10 +973,10 @@ let doorButtonsWere = false;
    *  fourth, on its computers, is the rule line here). The Polish ties "z działu IT" and "okresu próbnego" with no-break spaces (lang.js). */
   function doorPoints(managed) {
     if (managed) return [T("The sign-in is checked at etiuda.dev."), /* plant:door-managed-points */
-      T("The organisation's Etiuda administrator and the leader of a team you join or ask to join see your name and work address. Other team leaders and people on your team see the name only. Without a role or team, both are deleted 30 days after the last sign-in."),
+      T("The organisation's Etiuda administrator and the leader of a team you join or ask to join see your name, work address and picture. Other team leaders and people on your team see the name only. Without a role or team, all three are deleted 30 days after the last sign-in."),
       T("The organisation holds the licence. Its IT department gives access by assigning an Etiuda role.")];
     return [T("The sign-in is checked at etiuda.dev."),
-      T("The licence's owner and administrators see the account's name and email address. Other team leaders and the people on your teams see the name only."),
+      T("The licence's owner and administrators see the account's name, email address and picture. Other team leaders and the people on your teams see the name only."),
       T("If the account has no licence, signing in starts a 14-day trial.")];
   }
   /** The left column: the heading (`head`, else Sign in to Etiuda Studio), `line` in ink, and in a first-run moment the rule and the press
@@ -1347,6 +1248,8 @@ let doorButtonsWere = false;
     if (!b) return null;
     /* An owner who is not the subscription's payer: the date it is paid to, on the previous owner's account, the one line, with no button. */
     if (b.pays && b.pays.previousOwner) return { line: T("The licence is paid until {DATE}, on the previous owner's account.", { DATE: payDay(b.pays.until) }), btn: "" }; /* plant:buy-previous-owner-line */
+    /* The payer whose licence passed to another owner: still charged, and the portal is where it ends. */
+    if (b.pays && b.pays.formerOwner) return { line: T("This account pays for a licence it no longer owns. The subscription goes on until it is ended at {PROVIDER}.", { PROVIDER: payName(b.pays.provider) }), btn: T("Open subscription") }; /* plant:buy-former-owner-line */
     if (b.pays) return b.pays.portal /* plant:buy-pays-first */
       ? { line: T("This account already pays for its licence, so this opens its subscription at {PROVIDER} instead of a second order; seats are added there.", { PROVIDER: payName(b.pays.provider) }), btn: T("Add seats…") } /* plant:buy-portal-btn */
       : { line: T("This account already pays for its licence, and a licence holds one subscription, so no second order is taken."), btn: "" };
@@ -1359,10 +1262,11 @@ let doorButtonsWere = false;
     return null;
   }
   /** Account's Buy row stands for an owner who already pays, and for anyone whose seat no paid licence holds (a trial, its end, none);
-   *  a lead seated on a licence another pays for is not offered one of their own here. */
+   *  a lead seated on a licence another pays for is not offered one of their own here. One with no seat is offered none, but a payer whose licence passed on
+   *  keeps the way to their subscription. */
   function buyRowShown(ds) {
     const b = buyNow();
-    return !!b && !seatlessOn() && (!!b.pays || (b.offer === true && ds.status !== "active")); /* plant:seatless-buy */
+    return !!b && (seatlessOn() ? !!(b.pays && b.pays.formerOwner) : !!b.pays || (b.offer === true && ds.status !== "active")); /* plant:seatless-buy */
   }
   /** At the door: Buy or Add seats where there is one, and the line under it; where Buy goes nowhere (a build with no order page), one
    *  plain sentence in its place, as the desk's door says it (by ruling); "" otherwise. */
@@ -1667,9 +1571,21 @@ let doorButtonsWere = false;
     const n = t ? teamName(t) : "";
     return n && n !== t.id ? n : "";
   };
+  /* And what came of a request for a licence's ownership (S.lic.told), each line by its handle, for the owner who came back, the one who asked and
+     the owner it passed from; Done closes it at the service too, so no other computer says it again. */
+  const leftList = () => (S.lic && Array.isArray(S.lic.left) ? S.lic.left : []).concat((S.lic && Array.isArray(S.lic.told) ? S.lic.told : []).map((x) => ({ key: x.note, told: x })));
+  function toldWords(x) {
+    const v = { PERSON: x.name || x.address || T("Co-administrator"), ORG: x.org || T("Organisation not named"), DATE: licenceDay(x.at) };
+    return x.kind === "asked" ? T("{PERSON} asked to become the owner of the licence: {ORG}. This account has signed in, so the request has ended and nothing changed.", v)
+      : x.kind === "ended" ? T("The owner has signed in, so the request for ownership of {ORG} has ended.", v)
+        : x.kind === "passed" ? T("Ownership of {ORG} passed to {PERSON} on {DATE}, because this account had not signed in for 45 days, nor within 7 days of the request.", v)
+          + (x.admin ? " " + T("This account is now a co-administrator.") : "") + (x.pays ? " " + T("This account still pays for the licence, and the subscription goes on until it is ended.") : "")
+          : T("This account has owned the licence since {DATE}: {ORG}.", v);
+  }
   function leftBubbleHtml() {
-    const e = S.leftShown && S.lic && Array.isArray(S.lic.left) ? S.lic.left.find((x) => x && x.key === S.leftShown) : null;
+    const e = S.leftShown ? leftList().find((x) => x && x.key === S.leftShown) : null;
     if (!e) return "";
+    if (e.told) return "<p>" + esc(toldWords(e.told)) + '</p><div class="s-proxy-acts"><button type="button" class="btn solid" data-act="left-done">' + esc(T("Done")) + "</button></div>";
     /* A trial this account was on, whose paid licence had no seat for it ("no-seat"): the designer's words, nothing to name. */
     if (e.why === "no-seat") return "<p>" + esc(T("The trial this account had a seat on has ended, and the licence bought after it has no free seat for this account.") + " " + T("The licence's owner or an administrator can add seats or admit you again.") + " " + T("Your work stays on this computer.")) + "</p>" /* plant:left-ui-no-seat */
       + '<div class="s-proxy-acts"><button type="button" class="btn solid" data-act="left-done">' + esc(T("Done")) + "</button></div>";
@@ -1685,6 +1601,7 @@ let doorButtonsWere = false;
   }
   function leftDone() {
     if (!S.leftShown) return;
+    if (API && API.licenceToldClose && leftList().some((x) => x.told && x.key === S.leftShown)) Promise.resolve(API.licenceToldClose(S.leftShown)).catch(() => null);
     S.leftSeen = (Array.isArray(S.leftSeen) ? S.leftSeen : []).concat([S.leftShown]).slice(-20);
     try { window.localStorage.setItem("studio.leftSeen", JSON.stringify(S.leftSeen)); } catch (_) { /* not kept: said again next time */ }
     S.leftShown = null;
@@ -1710,8 +1627,8 @@ let doorButtonsWere = false;
   }
   /* Offered at each paint: the first entry not yet dismissed, kept open across paints and drawn again where the team's name has come since. */
   function leftOffer() {
-    if (signedOut()) { if (S.leftShown) { S.leftShown = null; leftUnmount(); } return; }
-    const list = S.lic && Array.isArray(S.lic.left) ? S.lic.left : [];
+    /* Signed out, only what a refused sign-in's answer told of an ownership. */
+    const list = signedOut() ? leftList().filter((x) => x.told) : leftList();
     if (S.leftShown && !list.some((x) => x && x.key === S.leftShown)) { S.leftShown = null; leftUnmount(); } /* plant:left-ui-gone */
     if (S.leftShown) { if (!leftEl || leftEl.__said !== leftBubbleHtml()) leftMount(); return; }
     let seen = S.leftSeen;
@@ -2089,11 +2006,6 @@ let doorButtonsWere = false;
       }
       paint();
     },
-    "follow-leave-ask": () => {
-      S.cover = "follow-leave";
-      S.err = null;
-      paint();
-    },
     "copy-report": async () => {
       const txt = maintenanceReportText(S.mt || {});
       if (API && API.copy) await API.copy(txt);
@@ -2150,8 +2062,8 @@ let doorButtonsWere = false;
         const said = errOf(r);
         const why = said && typeof said === "object" && typeof said.why === "string" ? said.why : "";
         S.signFail = why === "signin-cancelled" ? null : { where, provider, why, said };
-        /* A refusal "no-licence" leaves the shell its code for Buy (board 1020): the view is read again so Buy can stand under it. */
-        if (why === "signin-no-licence" && API.licence) { try { const l = await API.licence(); if (l && !l.error) S.lic = l; } catch { /* the fact stands alone */ } } /* plant:buy-refused-reload */
+        /* A refusal "no-licence" leaves the shell its code for Buy (board 1020), and it or another what came of a request for an ownership: the view is read again. */
+        if (/^signin-(no-licence|removed|full|trial-full)$/.test(why) && API.licence) { try { const l = await API.licence(); if (l && !l.error) S.lic = l; } catch { /* the fact stands alone */ } } /* plant:buy-refused-reload */
       }
       paint();
       switchAsk();
@@ -2376,7 +2288,7 @@ let doorButtonsWere = false;
   return {
     COPIED_MS, SETTINGS_ACTS, SX_SECTIONS, aboutLang, acctAvHtml, acctPopHtml, acctPopShow, acctReaskHtml,
     acctRowsHtml, acctTopHtml, acctWhen, addressShaped, adminIn, adminTopHtml, doorFocus, doorHtml,
-    doorProvs, doorShown, followChanged, followedRowHtml, keysReplaceCoverHtml, lapseBubbleHtml, lapseRowHtml, lapseRows, lapseSaid, lapseTitle, licenceChanged, licenceCoverHtml, licenceTook,
+    doorProvs, doorShown, keysReplaceCoverHtml, lapseBubbleHtml, lapseRowHtml, lapseRows, lapseSaid, lapseTitle, licenceChanged, licenceCoverHtml, licenceTook,
     loadMaintenance, makerHtml, newComputerHtml, leftBubbleHtml, leftOffer, ownerOn, paintScreenTab, proxyAskWords, relayLapseAsk,
     copiedOn, leadSeatsLoad, relayLapseSeen, unsentTold, saveShortcuts, settingsPageHtml, signDay, signInBeside, signInButtons, signInCopyBtn, signInFact,
     signInFootHtml, signInLinkHtml, signInLinkTook, signInLoad, signOutAsk, signedIn, signedOut, studioDoorState, switchAsking,

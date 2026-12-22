@@ -110,6 +110,10 @@ const WORDS = {
   addSeats: { en: "Add seats…", pl: "Dodaj miejsca…" },
   /* The designer's line for an owner who is not the subscription's payer. */
   previous: { en: "The licence is paid until {DATE}, on the previous owner's account.", pl: "Licencja jest opłacona do {DATE} z konta poprzedniego właściciela." },
+  /* The payer whose licence passed to another owner. */
+  former: { en: "This account pays for a licence it no longer owns. The subscription goes on until it is ended at {PROVIDER}.",
+    pl: "To konto płaci za licencję, której nie jest już właścicielem. Subskrypcja trwa, dopóki nie zostanie zakończona w serwisie {PROVIDER}." },
+  open: { en: "Open subscription", pl: "Otwórz subskrypcję" },
   /* The copywriter's line for an ended paid licence (the sign-in bug hunt, finding 3). */
   ended: said("The licence for this account has ended"),
   /* The trial-over door where the organisation holds the licence (second addendum). */
@@ -145,6 +149,7 @@ const ANS = {
   deskOnly: { ok: true, pays: { deskOnly: { provider: "stripe", portal: PORTAL } } },
   none: { ok: true },
   previous: { ok: true, pays: { team: { provider: "stripe", previousOwner: true, until: AT, portal: PORTAL } } },
+  former: { ok: true, pays: { team: { provider: "stripe", formerOwner: true, portal: PORTAL } } },
   badPortal: { ok: true, pays: { team: { provider: "stripe", portal: "https://evil.example/p/login/test_8wM5kE3xQ9rT" } } },
   held: (kind, provider) => ({ ok: true, held: [{ kind: "nonsense", provider: "stripe", at: AT + 1 }, { kind, provider: provider || "stripe", at: AT }] }),
 };
@@ -219,6 +224,7 @@ const VIEW = {
   order: { offer: true, pays: null, held: null },
   build: { offer: false, pays: null, held: null },
   previous: { offer: false, pays: { provider: "stripe", portal: false, previousOwner: true, until: AT }, held: null },
+  former: { offer: true, pays: { provider: "stripe", portal: true, formerOwner: true }, held: null },
   held: (kind, provider) => ({ offer: false, pays: null, held: { kind, provider: provider || "stripe", at: AT } }),
 };
 const sub = (s, v) => Object.keys(v).reduce((a, k) => a.split("{" + k + "}").join(v[k]), s);
@@ -460,7 +466,7 @@ async function runSuite(o, ck) {
     const m = o.main;
     const facts = {
       check: [s1, s2, s3].every((s) => s && s.signinNoLicence === undefined) && s3.by === "signin",
-      refusal: /if \(!a \|\| a\.ok !== true\) \{\n {4}if \(way === "signin"\) keepRefused\(a\);/.test(m)
+      refusal: /if \(!a \|\| a\.ok !== true\) \{\n {4}if \(way === "signin"\) keepRefused\(a, C\);/.test(m)
         && /const st = readServiceState\(\), kept = BUY\.noLicenceKept\(a\);/.test(m)
         && /if \(kept\) next\.signinNoLicence = kept; else delete next\.signinNoLicence;/.test(m),
       success: /\n {2}delete next\.signinNoLicence;\n(?: {2}delete next\.\w+;\n)* {2}if \(way === "signin"\) \{/.test(m),
@@ -577,6 +583,24 @@ async function runSuite(o, ck) {
       + " even one the answer carries; Buy goes nowhere; Account's Buy row and the door tell the date on the previous owner's account with no button, EN and PL: "
       + JSON.stringify(parts));
   });
+
+  await leg("sbuy17", async () => {
+    const st = { by: "signin", me: CODE }, kept = C.keepWho(Object.assign({}, st), ANS.former).signinBuy, now = Object.assign({}, st, { signinBuy: kept });
+    const parts = { kept: JSON.stringify(kept) === JSON.stringify({ pays: { provider: "stripe", portal: PORTAL, formerOwner: true } }), at: !!kept && B.buyAddress(now, ORIGIN, false, "en") === PORTAL,
+      view: JSON.stringify(B.buyView(now, ORIGIN, false)) === JSON.stringify(VIEW.former),
+      none: C.keepWho(Object.assign({}, st), { ok: true, pays: { team: { provider: "stripe", formerOwner: true } } }).signinBuy === undefined };
+    for (const lang of ["en", "pl"]) {
+      const row = rowOf(pageFor(LIC_PAID, VIEW.former, { lang, source: o.app }).rows(), "buy");
+      parts[lang] = plain(row).indexOf(sub(WORDS.former[lang], { PROVIDER: "Stripe" })) >= 0 && buyBtn(row) && plain(row).indexOf(WORDS.open[lang]) >= 0 && plain(row).indexOf(WORDS.addSeats[lang]) < 0;
+      if (!parts[lang]) parts[lang + "Seen"] = plain(row);
+    }
+    /* An administrator with no seat, the state such a payer is often left in: the row stands, and no other paying one does. */
+    const bare = Object.assign({}, LIC_PAID, { licence: { status: "none" }, works: false, administers: [{ licence: "ab".repeat(16), name: "Harbour Ltd", role: "coadmin", held: 1, of: 2 }] });
+    const rowsOf = (v) => plain(rowOf(pageFor(bare, v, { lang: "en", source: o.app }).rows(), "buy"));
+    parts.seatless = rowsOf(VIEW.former).indexOf(WORDS.open.en) >= 0 && rowsOf(VIEW.portal) === "";
+    ck(["kept", "at", "view", "none", "en", "pl", "seatless"].every((k) => parts[k] === true), "sbuy17 the payer whose licence passed to another owner keeps the way to the subscription, in Account and"
+      + " wherever Buy goes, told that it goes on, and with no portal keeps Buy, EN and PL: " + JSON.stringify(parts));
+  });
 }
 
 /* Each plant: the file it changes, the text and its replacement, and the legs it must turn red. */
@@ -632,7 +656,7 @@ const PLANTS = [
     to: "  if (kept) next.signinNoLicence = kept; /* plant:buy-refused-keep */", reds: ["sbuy12"] },
   { mark: "buy-refused-door", file: "app", from: "    if (!f || f.why !== \"signin-no-licence\" || !b || b.refused !== true || managedOn() || signedIn()) return \"\"; /* plant:buy-refused-door */",
     to: "    if (!f || !b || b.refused !== true || managedOn() || signedIn()) return \"\"; /* plant:buy-refused-door */", reds: ["sbuy13"] },
-  { mark: "buy-refused-reload", file: "app", from: "if (why === \"signin-no-licence\" && API.licence) {",
+  { mark: "buy-refused-reload", file: "app", from: "if (/^signin-(no-licence|removed|full|trial-full)$/.test(why) && API.licence) {",
     to: "if (false) {", reds: ["sbuy13"] },
   { mark: "buy-managed-line", file: "app", from: "    if (v && (managedOn() || v.barred === true)) return",
     to: "    if (false) return", reds: ["sbuy13"] },
@@ -722,7 +746,7 @@ async function main() {
   dropScratch(SCRATCH, "studio-buy-path");
   const skipped = off ? 1 : 0;
   /* EXPECTED: the fifteen legs, one check per plant and the unchanged files. */
-  const EXPECTED = 15 + PLANTS.length + 1;
+  const EXPECTED = 16 + PLANTS.length + 1;
   if (asserted + skipped !== EXPECTED) check(false, "the count: " + (asserted + skipped) + " checks, " + EXPECTED + " expected");
   process.stdout.write("#counts checks=" + asserted + " skipped=" + skipped + " failed=" + failed + "\n");
   process.stdout.write("studio-buy-path  " + asserted + " assertion(s), " + skipped + " skipped, " + failed + " failure(s)\n");

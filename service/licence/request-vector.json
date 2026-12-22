@@ -435,6 +435,13 @@
    "sig": "2e2ad466d861256874c8b5bce0c6038bf2449be1aa88e6a152ba36096bd3b448991ce4d636fe5bfde2a1cc019413c5d32beb86b2c6447294a5a614c8bfb37101"
   },
   {
+   "route": "invite/decline",
+   "domain": "etiuda-licence-invite-decline",
+   "signer": "lead",
+   "text": "etiuda-licence-invite-decline\n6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\nt-9b9b9b9b9b9b9b9b\n1796202000000\nd04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737\n1793610000000",
+   "sig": "5dbff274cec00acf005ccc150a5ece947adf3580d488bbeaf79d95e25c2c9d8d9768df060f3a13a03aa7b99303c25d09d6f9e48c10b1a889bac6ecc4e0634b0f"
+  },
+  {
    "route": "catalog/stop",
    "domain": "etiuda-licence-catalog-stop",
    "signer": "lead",
@@ -524,6 +531,13 @@
    "signer": "lead",
    "text": "etiuda-licence-lapse-dismiss\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\nd04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737\n1793610000000",
    "sig": "f21ae0df8dc3cd8c79116b52f5772177e34d8c3f562085a021e62779402f3f26d385fce15badb7407ec2af6f0dcc2d109d51222dec25e9c8107e6c296d83a50b"
+  },
+  {
+   "route": "owner/request",
+   "domain": "etiuda-licence-owner-request",
+   "signer": "lead",
+   "text": "etiuda-licence-owner-request\nen\nd04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737\n1793610000000",
+   "sig": "999ff1be12bf9334bf2bdfeee512b5f250a3fc7de7190561ebd754e1d17f6d49bb8442bccad4801766dc9f33d0e41448fb92bdd3f07448df14889b24b072a803"
   },
   {
    "route": "seat/list",
@@ -699,6 +713,20 @@
    "signer": "root",
    "text": "etiuda-licence-admin-keep\n0:200\n1793610000000",
    "sig": "a52447af7a8269212b35f05f544a3c8d8d051c09bcdf1d43a8811ed578410363254421636924f685bbb24c765e1ea784c1528a1a0d5225c2b1bcb8726c584e0e"
+  },
+  {
+   "route": "person/picture",
+   "domain": "etiuda-licence-person-picture",
+   "signer": "desk",
+   "text": "etiuda-licence-person-picture\ndesk\n7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f\nc6822637c7d310ec57627be00ba259d253749f4aaf644470cffbe53a35f73242\n1793610000000\n1793610000000",
+   "sig": "b3f26765d09886ae1cf66db34f4683859c47aea11753fb091c49338fc834d253378d849447196d4d9f52c30182b35d1d7354313d5fe66d3110044e21301ed504"
+  },
+  {
+   "route": "person/pictures",
+   "domain": "etiuda-licence-person-pictures",
+   "signer": "lead",
+   "text": "etiuda-licence-person-pictures\norg\n5555555555555555555555555555555555555555555555555555555555555555,3333333333333333333333333333333333333333333333333333333333333333\nd04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737\n1793610000000\nlicence:6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f",
+   "sig": "5f299925150de24e23743915abeae6475953d585b6e1c1fe7b76521ca5d79dd83b237e7b4def3c49e073c8b20190583d75b91e64a7057af85617cb6a8429da02"
   }
  ]
 }

@@ -55,45 +55,14 @@ export function placeGrant(keyFile, leadPub, now, o) {
 }
 export const grantKit = GRANT_KIT;
 
-/* A FOLLOWING STUDIO HOLDS A MEMBER CERTIFICATE (the relay's design note C-6). The pinned relay refuses a hello that opens a session for
-   a member key without a current seat certificate, the invitation's token hello included (relay/core.cjs byToken and byKey, through
-   anySeat and seatCertWhy). In the product the licence service mints one for the member key on every sign-in and renewal
-   (service/licence/core.mjs memberCertificate, which signs certificateFor with `member` set: the mark signed as its line, its life at
-   most MEMBER_DAYS); Studio keeps it with its sign-in (shell/main.js seatCertNow("member")) and its follow run hands it to the channel
-   (shell/main.js followStart, src/member.mjs armRelay's `seat`). The lab's stand-in is the pinned kit's certFor in that shape, signed
-   under a delegation of the lab's root that may sign "licence": test keys that sign nothing real. */
-export const MEMBER_CERT_MS = 7 * GRANT_KIT.DAY;
 export const LAB_LICENCE = sha(Buffer.from("lab licence")).slice(0, 32);
-/** A member certificate for the member key whose public half is `memberPub`, issued at `now` (the clock now unless given); `o.licence`,
- *  `o.span` and `o.cert` (the kit's certFor options) change it. */
-export function memberCert(memberPub, now, o) {
-  const x = o || {};
-  return GRANT_KIT.certFor(memberPub, x.licence || LAB_LICENCE, now == null ? Date.now() : now, x.span || MEMBER_CERT_MS,
-    Object.assign({ member: true }, x.cert || {}));
-}
-/** The `seat` a following Studio's shell hands startFollow: the member certificate for the member key in `memberFile`, minted at the first
- *  ask once the key exists and kept while it runs by `o.clock` (the clock now unless given), as Studio keeps the one its sign-in brought;
- *  minted again at that clock once it has run out or for a new member key, as the next renewal would; null while there is no member key. */
-export function memberSeat(memberFile, o) {
-  const x = o || {}, clock = typeof x.clock === "function" ? x.clock : Date.now;
-  let held = null;
-  return () => {
-    const now = clock();
-    let key = "";
-    try { key = String(JSON.parse(fs.readFileSync(memberFile, "utf8").replace(/^\uFEFF/, "")).key || ""); } catch { key = ""; }
-    if (!/^[0-9a-f]{64}$/.test(key)) return null;
-    if (held && held.desk === key && held.until > now && held.issued <= now) return held;
-    held = memberCert(key, now, x);
-    return held;
-  };
-}
 
-/* A DESK HOLDS ITS OWN SEAT CERTIFICATE the same way (the relay's design note C-4): its sign-in brings one for its own key, thirty days
+/* A DESK HOLDS ITS OWN SEAT CERTIFICATE (the relay's design note C-4): its sign-in brings one for its own key, thirty days
    at most (service/licence/core.mjs certificateFor, PROOF_MS), and its channel sends it from the first hello on every team
    (shell/relay/channel.cjs seatHello, `seat`). deskProgram hands every lab desk one unless the leg's `channel` names its own `seat`. */
 export const DESK_CERT_MS = 30 * GRANT_KIT.DAY;
-/** A desk's seat certificate for the desk key whose public half is `deskPub`, issued at `now` (the clock now unless given); `o` as
- *  memberCert's. */
+/** A desk's seat certificate for the desk key whose public half is `deskPub`, issued at `now` (the clock now unless given); `o.licence`,
+ *  `o.span` and `o.cert` (the kit's certFor options) change it. */
 export function deskCert(deskPub, now, o) {
   const x = o || {};
   return GRANT_KIT.certFor(deskPub, x.licence || LAB_LICENCE, now == null ? Date.now() : now, x.span || DESK_CERT_MS, x.cert || {});

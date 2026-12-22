@@ -85,6 +85,8 @@ async function call(ask, route, body, max) {
   /* signin's "no-role" says beside it whether the token held the Administrator's role, which sends Studio to licence/admin, and the Agent's. */
   if (json.admin === true) no.admin = true;
   if (json.agent === true) no.agent = true; /* plant:client-agent-carry */
+  /* What came of a request for an ownership, said beside a refused sign-in too. */
+  if (json.told !== undefined) no.told = json.told;
   /* invite's "already-invited" names the lead whose invitation stands, said in Studio's sentence. */
   if (no.reason === "already-invited" && typeof json.name === "string" && json.name.trim()) no.name = textOr(json.name.trim(), 128); /* plant:client-invite-held */
   /* invite's "domain" names the domain it may not email, `public` where it is a public mail service; licence/set's "public-domain" the one
@@ -324,10 +326,10 @@ function whoOf(jwt) {
 
 /* ---- THE ACCOUNT'S PICTURE AND NAME ------------------------------------------------------------------------------------------
  * Where Studio stands for the person signed in (the band's account button, its panel, Settings' Account) it draws that account's
- * picture where there is one, else its initial, and on the card its full name, as the desk does. Both come from the provider alone and
- * stay on this computer: the name from the ID token's own claims, kept in licence-service.json as signinName beside a hash standing for
- * the account (signinPerson); the picture fetched by the shell's one door (src/wire.cjs identityPicture), its bytes kept in
- * account-picture.json for that account. Neither is sent anywhere, and a sign-out forgets both.
+ * picture where there is one, else its initial, and on the card its full name, as the desk does. Both come from the provider alone: the name
+ * from the ID token's own claims, kept in licence-service.json as signinName beside a hash standing for the account (signinPerson); the
+ * picture fetched by the shell's one door (src/wire.cjs identityPicture), its bytes kept in account-picture.json for that account. A small
+ * copy of what a look has just fetched goes to the licence service (sendPicture), and a sign-out forgets both here.
  * - GOOGLE's picture is the `picture` claim its token already carries under the profile scope; it is fetched at the sign-in, and at a
  *   renewal only when the token names an address other than the one kept.
  * - MICROSOFT's comes from Graph with an access token for PICTURE_SCOPE, asked in the first sign-in's own request off the managed
@@ -349,7 +351,9 @@ function accountOf(jwt) {
   const given = plain(c.given_name), family = plain(c.family_name);
   const name = (plain(c.name) || (given + " " + family).trim()).slice(0, NAME_MAX); /* plant:st-account-name */
   const picture = typeof c.picture === "string" && c.picture.length <= 2048 ? c.picture : "";
-  return { person: whoOf(jwt).slice(0, 32), name, picture };
+  /* Google's token naming the account and no picture says there is none; read at a sign-in alone. */
+  const noPicture = c.picture === undefined && ["name", "given_name", "family_name", "profile", "locale"].some((k) => typeof c[k] === "string" && !!c[k]); /* plant:st-picture-claims */
+  return Object.assign({ person: whoOf(jwt).slice(0, 32), name, picture }, noPicture ? { noPicture: true } : {});
 }
 /** The state `st` with the account `account` (accountOf's) kept: its name and the hash standing for it; none given leaves it as it was. */
 function accountKept(st, account) {
@@ -402,6 +406,28 @@ async function pictureFetch(io, provider, given) {
   const type = bytes ? pictureType(bytes) : ""; /* plant:st-picture-type */
   if (!type) return null;
   return { url: "data:image/" + type + ";base64," + bytes.toString("base64"), source: provider === "google" ? String(given) : "graph" };
+}
+
+/* THE PICTURES AT THE LICENCE SERVICE (core.mjs person/picture, person/pictures). The person's own goes as the bytes the shell made of it,
+   null to take it off, with the time the provider was looked at; other people's are asked by pseudonym for one list ("team" or "org") and handed on only where the bytes are a JPEG of
+   the service's shape that hashes to what is said of it. */
+const PICTURES_AT_ONCE = 50, { pictureShape, pictureNormalise, PICTURE_BYTES, PICTURE_SIDE } = Q;
+const pictureSaid = (x) => (typeof x.picture === "string" && /^[0-9a-f]{64}$/.test(x.picture) ? { picture: x.picture } : {});
+async function sendPicture(ask, open, bytes, fetched, now) {
+  const key = open.public, t = Math.floor(now), at = Math.min(Math.floor(fetched), t), b = bytes ? Buffer.from(bytes) : null;
+  const hash = b ? crypto.createHash("sha256").update(b).digest("hex") : "-";
+  return call(ask, "person/picture", { from: "studio", key, picture: b ? b.toString("base64") : "", at, t, sig: signHex(open, Q.personPictureBytes({ from: "studio", hash, key, at, t })) });
+}
+async function fetchPictures(ask, open, view, persons, now) {
+  const lead = open.public, t = Math.floor(now), people = persons.slice(0, PICTURES_AT_ONCE);
+  const a = await call(ask, "person/pictures", Object.assign({ view, people, lead, t, sig: signHex(open, Q.personPicturesBytes(Object.assign({ view, people, lead, t }, namedLicence(open)))) }, namedLicence(open)), LIST_ANSWER_MAX);
+  if (a.ok !== true) return a;
+  const asked = new Set(people), pictures = [];
+  for (const x of Array.isArray(a.pictures) ? a.pictures : []) {
+    const bytes = x && asked.has(x.person) && typeof x.picture === "string" && x.picture.length <= 2 * Q.PICTURE_BYTES ? Buffer.from(x.picture, "base64") : null;
+    if (bytes && Q.pictureShape(bytes) && x.hash === crypto.createHash("sha256").update(bytes).digest("hex")) pictures.push({ person: x.person, hash: x.hash, bytes }); /* plant:client-picture-checked */
+  }
+  return { ok: true, pictures };
 }
 
 /* THE PROVIDERS THIS STUDIO OFFERS: the two above, with no client id as shipped; in a development Studio started with
@@ -612,21 +638,20 @@ function tokensOf(res, provider, pending, now, withAccess) {
 /** The `signin` route (stage 1's interface, the join's seed beside it): the ID token, the seed its nonce was made from, the
  *  lead's public half, t, and the lead's signature over requests.mjs signinBytes({provider, tokenHash, lead, t}), tokenHash
  *  the SHA-256 of the token. With `accessToken` (the managed path), the body carries it too and the signature is over
- *  signinManagedBytes, which add its hash (accessHash); without, the body and the bytes are today's. `member`, where given, names
- *  the member key for its seat's certificate on either path. The seed is signed too, the bytes' last line (requests.mjs seedLine;
+ *  signinManagedBytes, which add its hash (accessHash); without, the body and the bytes are today's. The seed is signed too, the bytes' last line (requests.mjs seedLine;
  *  review 2's finding 12), so a copy with it taken out or swapped fails the signature. */
-async function signIn(ask, open, provider, idToken, now, seed, member, accessToken) {
-  const tokenHash = await Q.tokenHash(String(idToken)), lead = open.public, t = Math.floor(now), m = memberOf(member, lead);
+async function signIn(ask, open, provider, idToken, now, seed, accessToken) {
+  const tokenHash = await Q.tokenHash(String(idToken)), lead = open.public, t = Math.floor(now);
   const signedSeed = seed ? String(seed) : undefined; /* plant:signin-seed-signed */
   const os = PLATFORM ? { platform: PLATFORM } : {};
   if (accessToken) {
     const accessHash = await Q.tokenHash(String(accessToken));
     const g = await call(ask, "signin", Object.assign({ provider: String(provider), idToken: String(idToken), lead, t, seed: String(seed || ""), accessToken: String(accessToken),
-      sig: signHex(open, Q.signinManagedBytes({ provider: String(provider), tokenHash, accessHash, lead, t, member: m, seed: signedSeed, platform: PLATFORM })) }, m ? { member: m } : {}, os)); /* plant:ma-signed */
+      sig: signHex(open, Q.signinManagedBytes({ provider: String(provider), tokenHash, accessHash, lead, t, seed: signedSeed, platform: PLATFORM })) }, os)); /* plant:ma-signed */
     return g.ok === true ? g : Object.assign({}, g, { reason: signinRefusal(g) });
   }
   const a = await call(ask, "signin", Object.assign({ provider: String(provider), idToken: String(idToken), lead, t, seed: String(seed || ""),
-    sig: signHex(open, Q.signinBytes({ provider: String(provider), tokenHash, lead, t, member: m, seed: signedSeed, platform: PLATFORM })) }, m ? { member: m } : {}, os));
+    sig: signHex(open, Q.signinBytes({ provider: String(provider), tokenHash, lead, t, seed: signedSeed, platform: PLATFORM })) }, os));
   /* The route's own refusals are its own: its "full" is a lead seat. */
   return a.ok === true ? a : Object.assign({}, a, { reason: signinRefusal(a) });
 }
@@ -675,13 +700,6 @@ async function licenceAdmin(ask, open, provider, idToken, now, seed, accessToken
   const card = a.admin === true ? adminCard(a) : null; /* plant:admin-said */
   return card ? { ok: true, admin: true, card } : { ok: false, reason: "untrusted" };
 }
-/* The member key (src/member.mjs) a sign-in names for its seat's certificate, as 64 hex, where `member` gives one apart from the lead's. */
-function memberOf(member, lead) {
-  let m = typeof member === "function" ? member() : member;
-  m = typeof m === "string" ? m : "";
-  return /^[0-9a-f]{64}$/.test(m) && m !== lead ? m : undefined;
-}
-
 /* THE SILENT REDEMPTION (section 11.11): the refresh token this sign-in already holds, exchanged at the same token address for the
    service's scope, with no browser and no prompt. Microsoft's AADSTS50105 here is the organisation not having assigned the account
    to the service: its refusal, "signin-org"; a pin's refusal stays its own; anything else is the sign-in not finishing. */
@@ -888,7 +906,7 @@ async function signInFlow(io, provider, open, clock, same, remembered, post) {
       trace(io, provider.id, "service", card.ok === true ? "ok" : card.reason, traceAnswer(card), hide);
       return { answer: card, refreshSealed: "" };
     }
-    let answer = await signIn(io.ask, open, provider.id, got.idToken, clock(), pending.seed, io.member, got.accessToken || "");
+    let answer = await signIn(io.ask, open, provider.id, got.idToken, clock(), pending.seed, got.accessToken || "");
     /* The service's "access-token" leaves the ID token unspent: the refresh token redeemed for the service's scope, silently, and the
        same ID token and seed sent once more with the access token (section 11.11). The refresh token Microsoft rotates in is kept. */
     let refreshToken = got.refreshToken, answered = false, access = got.accessToken || "";
@@ -900,7 +918,7 @@ async function signInFlow(io, provider, open, clock, same, remembered, post) {
       else {
         if (red.refreshToken) refreshToken = red.refreshToken; /* plant:ma-seal */
         access = red.accessToken;
-        answer = await signIn(io.ask, open, provider.id, got.idToken, clock(), pending.seed, io.member, red.accessToken);
+        answer = await signIn(io.ask, open, provider.id, got.idToken, clock(), pending.seed, red.accessToken);
       }
     }
     answer = accessLeft(answer);
@@ -936,6 +954,7 @@ async function signInFlow(io, provider, open, clock, same, remembered, post) {
       out.account = { person: account.person, name: account.name };
       const given = provider.id === "google" ? account.picture : provider.id === "microsoft" ? token : "";
       if (given) out.picture = () => pictureFetch(io, provider.id, given);
+      else if (provider.id === "google" && accountOf(got.idToken).noPicture) out.picture = () => Promise.resolve({ none: true }); /* plant:st-picture-google-none */
     }
     if (answer.ok === true && !card && (answered || (remembered === true && !!got.accessToken))) out.access = true;
     return out;
@@ -946,18 +965,18 @@ async function signInFlow(io, provider, open, clock, same, remembered, post) {
 
 /** The `signin/renew` route (decision 15 item 1): a refreshed ID token, which carries no nonce, signed by the lead's key over
  *  requests.mjs signinRenewBytes; the service binds it by that key, the token's person, a fresh iat and its first use. */
-async function signInRenew(ask, open, provider, idToken, now, member, accessToken) {
-  const tokenHash = await Q.tokenHash(String(idToken)), lead = open.public, t = Math.floor(now), m = memberOf(member, lead);
-  /* The managed path's renewal: the access token beside, signed over signinRenewManagedBytes (section 11.11); the member key on either. */
+async function signInRenew(ask, open, provider, idToken, now, accessToken) {
+  const tokenHash = await Q.tokenHash(String(idToken)), lead = open.public, t = Math.floor(now);
+  /* The managed path's renewal: the access token beside, signed over signinRenewManagedBytes (section 11.11). */
   const os = PLATFORM ? { platform: PLATFORM } : {};
   if (accessToken) {
     const accessHash = await Q.tokenHash(String(accessToken));
     const g = await call(ask, "signin/renew", Object.assign({ provider: String(provider), idToken: String(idToken), lead, t, accessToken: String(accessToken),
-      sig: signHex(open, Q.signinRenewManagedBytes({ provider: String(provider), tokenHash, accessHash, lead, t, member: m, platform: PLATFORM })) }, m ? { member: m } : {}, os)); /* plant:ma-renew-signed */
+      sig: signHex(open, Q.signinRenewManagedBytes({ provider: String(provider), tokenHash, accessHash, lead, t, platform: PLATFORM })) }, os)); /* plant:ma-renew-signed */
     return g.ok === true ? g : Object.assign({}, g, { reason: signinRefusal(g) });
   }
   const a = await call(ask, "signin/renew", Object.assign({ provider: String(provider), idToken: String(idToken), lead, t, /* plant:h-renew-body */
-    sig: signHex(open, Q.signinRenewBytes({ provider: String(provider), tokenHash, lead, t, member: m, platform: PLATFORM })) }, m ? { member: m } : {}, os));
+    sig: signHex(open, Q.signinRenewBytes({ provider: String(provider), tokenHash, lead, t, platform: PLATFORM })) }, os));
   return a.ok === true ? a : Object.assign({}, a, { reason: signinRefusal(a) });
 }
 
@@ -990,7 +1009,7 @@ async function renewSignIn(io, provider, open, sealed, clock, remembered, post =
     trace(io, provider.id, "service", card.ok === true ? "ok" : card.reason, traceAnswer(card), hide);
     return { answer: card, refreshSealed: got.refreshToken ? io.seal(got.refreshToken) || sealed : sealed };
   }
-  let answer = await signInRenew(io.ask, open, provider.id, got.idToken, clock(), io.member, got.accessToken || "");
+  let answer = await signInRenew(io.ask, open, provider.id, got.idToken, clock(), got.accessToken || "");
   let refreshToken = got.refreshToken, answered = false;
   if (answer.ok !== true && answer.reason === "access-token" && !got.accessToken) {
     answered = true;
@@ -999,7 +1018,7 @@ async function renewSignIn(io, provider, open, sealed, clock, remembered, post =
     if (!red.ok) answer = { ok: false, reason: red.reason };
     else {
       if (red.refreshToken) refreshToken = red.refreshToken;
-      answer = await signInRenew(io.ask, open, provider.id, red.idToken, clock(), io.member, red.accessToken);
+      answer = await signInRenew(io.ask, open, provider.id, red.idToken, clock(), red.accessToken);
     }
   }
   answer = accessLeft(answer);
@@ -1089,9 +1108,7 @@ function keepWho(st, a) {
   if (a.licence === null && a.grant === null && a.ended === undefined && adm.length) next.signinSeatless = true; else delete next.signinSeatless; /* plant:keep-seatless */
   /* One seat: no naming is kept (the service sends none), and one an older Studio kept is forgotten. */
   delete next.signinNaming;
-  /* The lead seat's certificates its relay sessions carry, from a sign-in or a renewal: on a licence whose seats follow Entra for the
-     signing key and the member key (the ruling on C1), on any other licence or trial for the member key alone, which a team
-     this Studio follows asks of it (design note C-0, point 2). An answer that carries any replaces what was held, whole, so a lead
+  /* The lead seat's certificate its relay sessions carry on a licence whose seats follow Entra, and the Studio's own, from a sign-in or a renewal. An answer that carries any replaces what was held, whole, so a lead
      certificate of a licence left behind is not presented after it; a check's answer names none and leaves them. A sign-in forgets them. */
   /* WHAT THE SERVICE SAID OF THE LICENCE, for the cover alone (the lead engineer's pass: the cover reads the organisation, seats and
      updates from the service's answer and the certificate, never the file): a licence's organisation, seats, updates and paid end, or a
@@ -1126,8 +1143,17 @@ function keepWho(st, a) {
      their admission there named or null, and when; each answer says it afresh, and one that names none forgets it. */
   const left = leftKept(a.left);
   if (left.length) next.signinLeft = left; else delete next.signinLeft; /* plant:left-client-keep */
+  /* WHAT CAME OF A REQUEST FOR A LICENCE'S OWNERSHIP (the service's `told`), each line whole; an answer that names none forgets them. */
+  const told = toldKept(a.told);
+  if (told.length) next.signinTold = told; else delete next.signinTold; /* plant:told-client-keep */
   return next;
 }
+/** The service's `told` as kept: at most TOLD_MAX lines {note, licence, org, kind, name, address, at, pays?}, `pays` where the subscription is still the person's: to the owner who came back ("asked"), the one who
+ *  asked ("ended", "became") and the owner it passed from ("passed"). */
+const TOLD_MAX = 20, TOLD_KINDS = new Set(["asked", "ended", "passed", "became"]);
+const toldKept = (list) => (Array.isArray(list) ? list : []).filter((x) => x && HANDLE_RE.test(String(x.note)) && HANDLE_RE.test(String(x.licence)) && TOLD_KINDS.has(x.kind) && orgDay(x.at))
+  .slice(0, TOLD_MAX).map((x) => Object.assign({ note: x.note, licence: x.licence, org: typeof x.org === "string" ? textOr(x.org, 128) : null, kind: x.kind, name: typeof x.name === "string" ? textOr(x.name, 128) : null,
+    address: typeof x.address === "string" ? textOr(x.address, 254) : null, at: x.at }, x.pays === true ? { pays: true } : {}));
 /** The service's `left` as kept: at most LEFT_MAX entries {licence, team, why, at}, each well formed, "own-licence" or "no-seat" (a trial this
  *  account was on whose paid licence had no seat for it). */
 const LEFT_MAX = 5;
@@ -1158,13 +1184,9 @@ function licenceShownOf(a) {
 function seatCertsOf(c) {
   const one = (x) => (x && typeof x === "object" && !Array.isArray(x) && x.kind === "etiuda-seat-certificate" && /^[0-9a-f]{64}$/.test(String(x.desk)) ? x : null);
   if (!c || typeof c !== "object") return null;
-  /* A member certificate is kept only where it carries the mark the service signs on it, so no desk's is ever held as one. */
-  const lead = one(c.lead), member = one(c.member) && c.member.member === true ? c.member : null; /* plant:c1-member-mark */
-  /* The Studio's own certificate, which its gate rests on (review xi): unmarked, never a member's. */
-  const studio = one(c.studio) && c.studio.member !== true ? c.studio : null; /* plant:studio-keep */
-  /* Whichever is well formed is kept: the member certificate alone where the answer carries no lead one (an ordinary licence's). */
-  if (!lead && !member && !studio) return null; /* plant:c1-member-alone */
-  return Object.assign({}, lead ? { lead } : {}, member ? { member } : {}, studio ? { studio } : {});
+  const lead = one(c.lead), studio = one(c.studio); /* plant:studio-keep */
+  if (!lead && !studio) return null;
+  return Object.assign({}, lead ? { lead } : {}, studio ? { studio } : {});
 }
 /* What a check leaves: afterCheckOf's, and a refused sign-in's code for Buy (signinNoLicence) never past this next answer, ok or
    refused (board 1020). */
@@ -1357,7 +1379,11 @@ function adminsOf(a, day) {
   const notes = (Array.isArray(a.notes) ? a.notes : []).slice(0, 50).filter((x) => x && HANDLE_RE.test(String(x.note)) && PERSON_RE.test(String(x.by)) && day(x.at))
     .map((x) => ({ note: x.note, by: x.by, at: x.at, name: typeof x.name === "string" ? textOr(x.name, 128) : null,
       address: typeof x.address === "string" ? textOr(x.address, 254) : null })); /* plant:seat-list-client-notes */
-  return Object.assign({ as: a.as, coadmins: co, lapsed }, notes.length ? { notes } : {}, a.noOwner === true ? { noOwner: true } : {}, tr);
+  /* An owner who does not sign in, told to a co-administrator alone: since when, how many days, and who asked. */
+  const w = a.away, q = a.request, away = w && day(w.since) && count(w.days) !== null ? { away: { since: w.since, days: w.days } } : {};
+  const request = q && PERSON_RE.test(String(q.by)) && day(q.asked) && day(q.ends) ? { request: { by: q.by, name: typeof q.name === "string" ? textOr(q.name, 128) : null,
+    address: typeof q.address === "string" ? textOr(q.address, 254) : null, you: q.you === true, asked: q.asked, ends: q.ends, mail: String(q.mail) } } : {}; /* plant:seat-list-client-away */
+  return Object.assign({ as: a.as, coadmins: co, lapsed }, notes.length ? { notes } : {}, a.noOwner === true ? { noOwner: true } : {}, away, request, tr);
 }
 
 /** The owner's cancel of the open transfer (owner/transfer/cancel), signed by the lead's key, naming whom the transfer shown is to (seat/list's
@@ -1420,6 +1446,12 @@ async function transferOwner(ask, open, to, now) {
 async function takeOwnership(ask, open, now) {
   const lead = open.public, t = Math.floor(now);
   return call(ask, "owner/take", Object.assign({ lead, t, sig: signHex(open, Q.ownerTakeBytes(Object.assign({ lead, t }, namedLicence(open)))) }, namedLicence(open)));
+}
+/** The ownership of a licence whose owner does not sign in, asked for by a co-administrator (owner/request); `lang` is the language of the email to the
+ *  owner. {ok, request: {asked, ends, mail}}, or a refusal ("present", "asked", "transfer", "unreachable"). */
+async function requestOwnership(ask, open, lang, now) {
+  const b = { lang: lang === "pl" ? "pl" : "en", lead: open.public, t: Math.floor(now) };
+  return call(ask, "owner/request", Object.assign({}, b, { sig: signHex(open, Q.ownerRequestBytes(Object.assign({}, b, namedLicence(open)))) }, namedLicence(open))); /* plant:owner-request-body */
 }
 /** A person removed from the licence (person/remove), by the pseudonym seat/list gave. */
 async function removePerson(ask, open, person, now) {
@@ -1611,7 +1643,7 @@ const orgDay = (v) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? 
 const orgPerson = (v) => (PERSON_RE.test(String(v)) ? String(v) : null);
 const orgTime = (v) => (Number.isSafeInteger(v) && v > 0 ? v : null);
 /** The organisation's teams and its frame (org/teams): {ok, org: {as, you, owner, counts, window, leaders, orgDesks, coadmins, lapsed,
- *  transfer, notes, noOwner, teams: [{team, name, lead, since, size, waiting?, lapsed?, orders?: {n, at, lapsed?}}]}} or a refusal. What is not of its shape is dropped
+ *  transfer, notes, noOwner, away, request, teams: [{team, name, lead, since, size, waiting?, lapsed?, orders?: {n, at, lapsed?}}]}} or a refusal. What is not of its shape is dropped
  *  or none; a waiting change is kept only whole. */
 async function orgTeams(ask, open, now) {
   const r = await orgPages(ask, open, "org/teams", now);
@@ -1632,7 +1664,7 @@ async function orgTeams(ask, open, now) {
   const counts = a.counts && Number.isSafeInteger(a.counts.held) && Number.isSafeInteger(a.counts.of) ? { held: a.counts.held, of: a.counts.of } : null;
   return { ok: true, org: { as: a.as, you: orgPerson(a.you), owner: orgPerson(a.owner), counts, window: Number.isSafeInteger(a.window) && a.window > 0 ? a.window : null,
     leaders: (Array.isArray(a.leaders) ? a.leaders : []).filter((p) => PERSON_RE.test(String(p))), orgDesks: a.orgDesks === true,
-    coadmins: admins.coadmins || [], lapsed: admins.lapsed || [], transfer: admins.transfer || null, notes: admins.notes || [], noOwner: admins.noOwner === true, teams,
+    coadmins: admins.coadmins || [], lapsed: admins.lapsed || [], transfer: admins.transfer || null, notes: admins.notes || [], noOwner: admins.noOwner === true, away: admins.away || null, request: admins.request || null, teams,
     inviteDomains: Array.isArray(a.inviteDomains) ? a.inviteDomains.filter((d) => typeof d === "string" && d.length <= 253).slice(0, 50) : null } };
 }
 /** A person's orders that wait, as org/people gives them: the team, "joining" or "leaving", since when, when it lapsed, a move's other team, the
@@ -1649,7 +1681,7 @@ async function orgPeople(ask, open, now) {
     if (!x || !PERSON_RE.test(String(x.person)) || seen.has(x.person) || !ORG_SEATS.has(x.seat)) continue;
     seen.add(x.person);
     const orders = orgOrders(x.orders);
-    people.push(Object.assign({ person: x.person, name: textOr(x.name, 128), address: textOr(x.address, 254), seat: x.seat, proved: orgDay(x.proved),
+    people.push(Object.assign({ person: x.person, name: textOr(x.name, 128), address: textOr(x.address, 254), seat: x.seat, proved: orgDay(x.proved), ...pictureSaid(x),
       teams: [...new Set((Array.isArray(x.teams) ? x.teams : []).filter((t) => TEAM_RE.test(String(t))))] }, orders.length ? { orders } : {}));
   }
   return { ok: true, people };
@@ -1659,7 +1691,7 @@ async function orgPeople(ask, open, now) {
  * named by email address or from the licence's teams, the person's own Accept, and no code on any screen). The routes are the service's
  * (core.mjs lead/invite, lead/pick, lead/withdraw, lead/confirm, invite, invite/withdraw, person/admit by ask, ask/refuse);
  * the address typed goes only in the one request that names or invites it, and the service keeps a keyed hash of it (rule 5). */
-const PERSON_RE = /^[0-9a-f]{64}$/, HANDLE_RE = /^[0-9a-f]{32}$/, TEAM_RE = /^t-[0-9a-f]{16}$/;
+const WAITING_MAX = 50, PERSON_RE = /^[0-9a-f]{64}$/, HANDLE_RE = /^[0-9a-f]{32}$/, TEAM_RE = /^t-[0-9a-f]{16}$/;
 const ADDRESS_RE = /^[^\s@\x00-\x1f\x7f]{1,64}@[^\s@\x00-\x1f\x7f]+\.[^\s@\x00-\x1f\x7f.]+$/;
 /** An address as the service takes it (core.mjs addressOf): trimmed, at most 254 characters, of the address's shape; else "". */
 const addressForm = (v) => { const a = String(v == null ? "" : v).trim(); return a.length <= 254 && ADDRESS_RE.test(a) ? a : ""; };
@@ -1876,7 +1908,7 @@ async function listPeople(ask, open, now) {
       /* Board 1017's B: the asker's own team the person is on, and beside it whether their seat is held now and when they were last put on it, by the
          service's clock (core.mjs person/list). */
       TEAM_RE.test(String(x.team)) ? { team: x.team, seated: x.seated === true } : {} /* plant:jd-client-team */,
-      TEAM_RE.test(String(x.team)) && Number.isSafeInteger(x.placed) && x.placed > 0 ? { placed: x.placed } : {}));
+      TEAM_RE.test(String(x.team)) && Number.isSafeInteger(x.placed) && x.placed > 0 ? { placed: x.placed } : {}, pictureSaid(x)));
   /* Newest first whatever order came: the newest's Admit is the solid one. */
   people.sort((x, y) => (x.signedIn < y.signedIn ? 1 : x.signedIn > y.signedIn ? -1 : 0));
   const reduction = parseReduction(a.reduction);
@@ -1887,12 +1919,12 @@ async function listPeople(ask, open, now) {
   const asks = (Array.isArray(a.asks) ? a.asks : []).filter((x) => x && HANDLE_RE.test(String(x.ask)) && PERSON_RE.test(String(x.person))).slice(0, 100)
     .map((x) => Object.assign(candidateOf(x), { ask: x.ask, address: textOr(x.address, 254), vouched: x.vouched === true,
       source: typeof x.source === "string" ? x.source.slice(0, 20) : null,
-      team: TEAM_RE.test(String(x.team)) ? x.team : null, until: Number.isSafeInteger(x.until) ? x.until : null },
+      team: TEAM_RE.test(String(x.team)) ? x.team : null, until: Number.isSafeInteger(x.until) ? x.until : null }, pictureSaid(x),
       x.source === "unconfirmed" ? { claimants: count(x.claimants) } : {}));
   /* Every invitation a paged list gave, with no cap of its own (the service caps each page). */
   const invites = (Array.isArray(a.invites) ? a.invites : []).filter((x) => x && HANDLE_RE.test(String(x.invite)))
     .map((x) => Object.assign({ invite: x.invite, team: TEAM_RE.test(String(x.team)) ? x.team : null, until: Number.isSafeInteger(x.until) ? x.until : null, claimed: count(x.claimed) },
-      mailOf(x), x.elsewhere === true ? { elsewhere: true } : {}));
+      mailOf(x), x.elsewhere === true ? { elsewhere: true } : {}, x.declined === true ? { declined: true } : {}));
   const moves = parseMoves(a.moves); /* plant:mv-client-moves */
   const movesEnded = parseEnded(a.movesEnded), orders = parseOrders(a.orders);
   /* Who left the asker's teams for a licence of their own (core.mjs person/list's `left`): the person, the team or null, and when; and, for the
@@ -1967,7 +1999,15 @@ async function catalogOffers(ask, open, now) {
     made: rows(a.made, (x) => Object.assign(x.via === "admin" ? { again: textOr(x.again, 128) } : {}, OFFER_ID_RE.test(String(x.rt)) && typeof x.url === "string" ? { rt: x.rt, url: x.url, leads: (Array.isArray(x.leads) ? x.leads : []).filter((k) => OFFER_KEY_RE.test(String(k))) } : {})),
     got: rows(list(a.got).filter((x) => OFFER_KEY_RE.test(String(x.key)) && OFFER_KEY_RE.test(String(x.box))), (x) => ({ key: x.key, box: x.box })), /* plant:au-client-got */
     teams: list(a.teams).filter((x) => TEAM_RE.test(String(x.team))).map((x) => ({ team: x.team, label: textOr(x.label, 128), leader: textOr(x.leader, 128) })),
+    waiting: list(a.waiting).filter((x) => HANDLE_RE.test(String(x.licence)) && PERSON_RE.test(String(x.from)) && Number.isSafeInteger(x.until)).slice(0, WAITING_MAX)
+      .map((x) => Object.assign({ licence: x.licence, from: x.from, name: textOr(x.name, 128), team: TEAM_RE.test(String(x.team)) ? x.team : null, label: textOr(x.label, 128), until: x.until }, x.owner === true ? { owner: true } : {})),
     ...(Array.isArray(a.all) ? { all: rows(a.all) } : {}) };
+}
+/** One of `waiting`, an invitation this Studio's person cannot take while they lead a team, turned down (invite/decline). {ok: true}, or a refusal: "invite" where it
+ *  no longer stands. */
+async function inviteDecline(ask, open, w, now) {
+  const body = { licence: String(w.licence), from: String(w.from), team: w.team === null ? null : String(w.team), until: w.until, lead: open.public, t: Math.floor(now) };
+  return call(ask, "invite/decline", Object.assign(body, { sig: signHex(open, Q.inviteDeclineBytes(body)) }));
 }
 /** A catalog of this Studio's offered to a team of another leader (catalog/offer): `o` {catalog, name, team, box}, `box` the public half this key's
  *  revisions are sealed with. {ok: true, offer}, or a refusal: "team" where it is no such team, "offered" where another author's stands there. */
@@ -2136,10 +2176,10 @@ const keyEndFlow = (io, provider, open, key, clock) => signInFlow(io, provider, 
 export { signinTurned, quietCheck, take, planFor, grantHeld, CHECK_MS, RETRY_MS, ENDED, PAID_ENDED, BEFORE_SIGNIN,
   SIGN_IN_PROVIDERS, PROVIDERS_NOW, signInProviders, signInPreview, providerOf, authorizeRequest, loopbackAnswer, loopbackEnds, codeForm, refreshForm,
   tokensOf, signIn, signInRenew, sealRefresh, signInFlow, renewSignIn, keepWho, afterCheck, renewsUnseated, seatList, seatListPage, teamLeader, makeLead, stopLead,
-  invitePerson, withdrawInvite, admitAsk, refuseAsk, searchPeople, addressForm, setOrgDesks, setInviteDomains, freeSeat, SEAT_REFUSED, STAY_REFUSED, seatStay, SEAT_CODE,
+  invitePerson, withdrawInvite, inviteDecline, admitAsk, refuseAsk, searchPeople, addressForm, setOrgDesks, setInviteDomains, freeSeat, SEAT_REFUSED, STAY_REFUSED, seatStay, SEAT_CODE,
   listPeople, LIST_PAGES, admitPerson, withdrawPerson, setDoors, moveTeam, moveTaken, moveState, endTeam, myTeams, catalogOffers, catalogOffer, catalogOfferAlso, catalogAnswer, catalogStop, takeTeam, storeStudio, storeKeys, teamKey, licenceAdmin, adminCard, adminCheck, SIGNIN_SECRET_FILE, SIGNIN_SECRET_SHAPE, signinSecretRead, setSigninPacked, signinSecretPart, traceLine,
   setSigninPolicy, pinnedProviders, pinRefuses, whoOf, serviceScopeOf, ACCESS_MAX,
   PICTURE_SCOPE, PICTURE_OFF_MS, PICTURE_MAX, accountOf, accountKept, pictureRefused, pictureTokenOf, pictureType, pictureFetch,
-  PLATFORM, keysList, keyEnd, keysEndOthers, keyEndFlow, administersOf, cancelTransfer, dismissLapse, withdrawCoadmin,
-  seatFind, addCoadmin, removeCoadmin, transferOwner, takeOwnership, removePerson, signOutPerson, signOutPersonByToken, signOutDirectory, signOutDirectoryFlow,
-  orgTeams, orgPeople, peopleAct, teamLeaderMaking, teamLeaderByToken, dismissTeamLapse, teamPeople, peopleDone };
+  PLATFORM, keysList, keyEnd, keysEndOthers, keyEndFlow, administersOf, toldKept, cancelTransfer, dismissLapse, withdrawCoadmin,
+  seatFind, addCoadmin, removeCoadmin, transferOwner, takeOwnership, requestOwnership, removePerson, signOutPerson, signOutPersonByToken, signOutDirectory, signOutDirectoryFlow,
+  orgTeams, orgPeople, sendPicture, fetchPictures, PICTURES_AT_ONCE, pictureNormalise, pictureShape, PICTURE_BYTES, PICTURE_SIDE, peopleAct, teamLeaderMaking, teamLeaderByToken, dismissTeamLapse, teamPeople, peopleDone };

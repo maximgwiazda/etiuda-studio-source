@@ -150,6 +150,9 @@ contextBridge.exposeInMainWorld("STUDIO", {
   licenceTransferCancel: (to, shown) => ipcRenderer.invoke("studio:licence-transfer-cancel", to, shown),
   licenceLapseDismiss: (lapse, shown) => ipcRenderer.invoke("studio:licence-lapse-dismiss", lapse, shown),
   licenceTake: (shown) => ipcRenderer.invoke("studio:licence-take", shown),
+  /* The ownership asked for of an owner who does not sign in; and a line of what came of one, closed. */
+  licenceOwnerRequest: (shown) => ipcRenderer.invoke("studio:licence-owner-request", shown),
+  licenceToldClose: (note) => ipcRenderer.invoke("studio:licence-told-close", note),
   licenceCoadminWithdraw: (coadmin, shown) => ipcRenderer.invoke("studio:licence-coadmin-withdraw", coadmin, shown),
   /* The acts on one person: a co-administrator added ({person} or {address}) or removed; ownership transferred. Each administrative act
      carries `shown`, the licence the page showed, which the shell refuses where it no longer acts on it. */
@@ -182,6 +185,7 @@ contextBridge.exposeInMainWorld("STUDIO", {
   licenceInviteDomains: (typed, shown) => ipcRenderer.invoke("studio:licence-invite-domains", typed, shown),
   /* The lead's list of people who signed in, on a team's screen, each by pseudonym, and one admitted from the list (board 980, 1017). */
   peopleList: (dir) => ipcRenderer.invoke("studio:people-list", dir),
+  peoplePictures: (view, had) => ipcRenderer.invoke("studio:people-pictures", view, had),
   personAdmit: (dir, person, from) => ipcRenderer.invoke("studio:person-admit", dir, person, from),
   /* Board 1017's member invitation: an address invited, withdrawn, and an unvouched Join confirmed or declined. */
   personInvite: (dir, address, list) => ipcRenderer.invoke("studio:person-invite", dir, address, list),
@@ -215,6 +219,9 @@ contextBridge.exposeInMainWorld("STUDIO", {
   offerStop: (offer) => ipcRenderer.invoke("studio:offer-stop", offer),
   offerStopAll: (offer) => ipcRenderer.invoke("studio:offer-stop-all", offer),
   authorStop: (team, catalog, how) => ipcRenderer.invoke("studio:author-stop", team, catalog, how),
+  /* An invitation this leader's role keeps them from taking: turned down, or its bubble closed. */
+  inviteDecline: (id) => ipcRenderer.invoke("studio:invite-decline", id),
+  inviteSeen: (id) => ipcRenderer.invoke("studio:invite-seen", id),
   onOffersHeard: (fn) => ipcRenderer.on("studio:offers-heard", (_e, v) => fn(v)),
   onRelaySyncNote: (fn) => ipcRenderer.on("studio:relay-sync-note", (_e, v) => fn(v)),
   proposalOpen: (dir, file, lang) => ipcRenderer.invoke("studio:proposal-open", dir, file, lang),
@@ -279,11 +286,6 @@ contextBridge.exposeInMainWorld("STUDIO", {
 
   renameProject: (dir, name) => ipcRenderer.invoke("studio:rename", dir, name),
   changeFileName: (dir, name) => ipcRenderer.invoke("studio:file-name", dir, name),
-  /* Board 962 stage 7: a Studio on another Studio's team. */
-  followLeave: () => ipcRenderer.invoke("studio:follow-leave"),
-  followState: () => ipcRenderer.invoke("studio:follow-state"),
-  /* The followed team's state moved (an admission, a refusal, a removal, a move): the page reads followState again. */
-  onFollowChanged: (fn) => ipcRenderer.on("studio:follow-changed", (_e, v) => fn(v)),
   onLicenceChanged: (fn) => ipcRenderer.on("studio:licence-changed", (_e, v) => fn(v)),
   baseTake: (team, catalog) => ipcRenderer.invoke("studio:base-take", team, catalog),
   archive: (dir) => ipcRenderer.invoke("studio:archive", dir),

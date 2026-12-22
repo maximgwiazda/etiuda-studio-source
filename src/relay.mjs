@@ -65,7 +65,7 @@ function relayReached(url) {
 /* A door's address as the licence service judges it (service/licence/core.mjs doorRelayOk): the string itself, one trailing slash
    taken off, against the relay this build reaches, nothing resolved; the service refuses a whole set for one address it does not
    hold, so a record that only resolves to the relay (a dot segment, the default port) is never sent. The judgement is
-   src/relay-known.mjs relayKnown, the one a followed team is held to as well. */
+   src/relay-known.mjs relayKnown. */
 function doorRelayExact(url) {
   return relayKnown(url); /* plant:rts-door-exact */
 }

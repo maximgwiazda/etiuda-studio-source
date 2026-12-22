@@ -116,7 +116,6 @@ function check(cond, line) {
     ["undo a restore from its offer", "undoAskHtml", "undo-ask-go", () => ({ undoAsk: { later: 2 } })],
     ["undo a restore", "undoRestoreCoverHtml", "undo-restore-go", () => ({ prRoll: { n: 1, later: 2 } })],
     ["reset Studio", "resetStudioCoverHtml", "do-reset-studio", () => ({ resetWord: "", resetBusy: false })],
-    ["leave the team", "followLeaveCoverHtml", "do-follow-leave", () => ({})],
     ["stop publishing to a team", "teamLetGoCoverHtml", "do-team-letgo", () => ({})],
     ["take a catalog off a team", "teamLeaveCoverHtml", "do-team-catalog-leave", () => ({ teamLeave: { catTitle: "Alpha", teamName: "Night shift" } })],
     ["remove a team member", "teamCoverHtml", "do-member-remove", () => ({ teamWant: "remove", memberGoing: "m-1", desks: { team: { roster: [{ id: "m-1", name: "Ola" }] } } })],
@@ -162,7 +161,7 @@ function check(cond, line) {
   }
   const asked = sourced.filter((a) => NOT_ASKED.indexOf(a) < 0).sort().join(" ");
   const listed = [...new Set(BUBBLES.map((b) => b[2]))].sort().join(" ");
-  check(BUBBLES.length === 13 && asked === listed,
+  check(BUBBLES.length === 12 && asked === listed,
     "wd6b the page's sources hold a Confirm for exactly the entries' acts, " + BUBBLES.length + " bubbles: " + JSON.stringify({ asked, listed }));
 }
 

@@ -315,7 +315,7 @@ import { makeKeyFile, makePair, osFile, passphraseFile, readKeyFile, unlockKey, 
 import { newTeam, withName, withChannel, withDesk, withoutDesk, writeTeam, heldTeam, newEpoch, readTeam, teamPath, withRecovery, recoveryOf, withCatalog } from "../src/team.mjs";
 import { readStats } from "../src/stats.mjs";
 import { relayWorld, makeVault, keyPair, boxPair, agreeWith, deskProgram, settle, until, labDir, put, read, hex, sha, wait,
-  placeGrant, GRANT_ROOTS, GRANT_ROOT_PUB, grantKit, deskCert, deskSeat, memberCert, LAB_LICENCE } from "./relay-lab.mjs";
+  placeGrant, GRANT_ROOTS, GRANT_ROOT_PUB, grantKit, deskCert, deskSeat, LAB_LICENCE } from "./relay-lab.mjs";
 import { dropPlantsTree } from "./plants-tree.mjs";
 import { processStart as lockProcessStart } from "../tools/machine-lock.mjs";
 import { seatEnv, keyConfirmed } from "./seated.mjs";
@@ -10564,54 +10564,33 @@ async function seatHellosScene(reissue) {
   }
   let reads = 0;
   const reissued = (c) => grantKit.certFor(c.desk, c.licence, c.issued + (++reads), c.until - c.issued,
-    { person: c.person, member: c.member === true, lead: c.lead === true });
+    { person: c.person, lead: c.lead === true });
   const world = await relayWorld(), lab = labDir("relay-seat-hellos"), now = Date.now();
   world.R.clock.now = now;
   const stateAt = path.join(lab, "service-state.json");
   /* asLead: no act under a former key is under way. */
-  const P = new Function("readServiceState", "reissued", "asLead", src + "return { seatCertNow, leadSeatNow };")(
+  const P = new Function("readServiceState", "reissued", "asLead", src + "return { leadSeatNow };")(
     () => { try { return JSON.parse(fs.readFileSync(stateAt, "utf8")); } catch { return {}; } }, reissued, { getStore: () => null });
-  const M = await import("../src/member.mjs");
-  const office = { ud: path.join(lab, "office"), vault: makeVault() };
-  fs.mkdirSync(office.ud, { recursive: true });
-  office.tf = K.teamsFile(office.ud);
-  office.memberFile = path.join(office.ud, "member-key.json");
-  const signing = await makePair();
-  const me = M.ensureMember(office.memberFile, office.vault, { signingPublic: signing.public });
-  const mate = { keyId: me.id, pub: me.key, box: { pub: me.box } };
-  const s = await studioLead(world, lab, { roster: [mate], wraps: true, runner: { seat: () => P.leadSeatNow(), seatRenew: async () => {} } });
-  fs.writeFileSync(stateAt, JSON.stringify({ by: "signin", seatCerts: { lead: deskCert(s.lead.public, now, { cert: { lead: true } }), member: memberCert(me.key, now) } }));
-  const out = { lead: -1, member: -1, leadRead: false, memberRead: false };
-  let f = null;
+  const s = await studioLead(world, lab, { wraps: true, runner: { seat: () => P.leadSeatNow(), seatRenew: async () => {} } });
+  fs.writeFileSync(stateAt, JSON.stringify({ by: "signin", seatCerts: { lead: deskCert(s.lead.public, now, { cert: { lead: true } }) } }));
+  const out = { lead: -1, leadRead: false };
   try {
     const hellos = (t) => t.log.filter((l) => l === "POST hello").length;
     for (let i = 0; i < 5; i++) { await s.runner.sync(); await s.runner.idle(); }
     out.lead = hellos(s.t);
     out.leadRead = s.t.log.some((l) => /^GET since\//.test(l));
-    K.keepFollowing(office.tf, office.vault, s.teamId, { relay: { rt: s.rt, url: Relay.RELAY_URL }, member: me.id, leadName: "Harbour lead" },
-      { lead: { keyId: s.lead.keyId, public: s.lead.public }, chain: [], keys: { 1: s.teamKey.toString("hex") } });
-    K.markFollowing(office.tf, s.teamId, "following");
-    const t = world.transport("office");
-    f = M.startFollow({ teamsFile: office.tf, vault: office.vault, memberFile: office.memberFile, seat: () => P.seatCertNow("member"), seatRenew: async () => {},
-      signingPublic: signing.public, request: t.request, connect: t.connect, pollMs: 1e9, watch: false });
-    for (let i = 0; i < 5; i++) { f.kick(); await f.idle(); }
-    out.member = hellos(t);
-    out.memberRead = t.log.some((l) => /^GET since\//.test(l));
   } finally {
-    if (f) { try { await f.stop(); } catch { /* already stopped */ } }
     try { await s.runner.stop(); } catch { /* already stopped */ }
   }
   return out;
 }
 LEGS.rsseat5 = async () => {
   const o = await seatHellosScene(false);
-  check(o.lead === 1 && o.member === 1 && o.leadRead && o.memberRead, "rsseat5 a Studio's sessions stand across five calls under one certificate:"
-    + " the lead's runner (leadSeatNow) says hello " + o.lead + " time(s) and the followed team's member channel (seatCertNow(\"member\")) "
-    + o.member + ", one each, both reading the team");
+  check(o.lead === 1 && o.leadRead, "rsseat5 a Studio's session stands across five calls under one certificate: the lead's runner (leadSeatNow) says hello "
+    + o.lead + " time(s), one, and reads the team");
   if (process.env.ETIUDA_PLANTS === "off") { liftsSkipped++; return; }
   const p = await seatHellosScene(true);
-  check(p.lead > 1 && p.member > 1, "rsseat5 lift: seatCertNow reissuing the certificate at every read says hello again at every call, on the lead's"
-    + " runner " + p.lead + " time(s) and on the member channel " + p.member);
+  check(p.lead > 1, "rsseat5 lift: seatCertNow reissuing the certificate at every read says hello again at every call: " + p.lead + " time(s)");
 };
 
 /* ---- the plants ------------------------------------------------------------------------------------------------------ */

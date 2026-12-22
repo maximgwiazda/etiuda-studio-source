@@ -53,6 +53,7 @@
  *  tp31 Add people says an email goes; refused domains stay at the field with why, and the other addresses go through
  */
 import fs from "node:fs";
+import * as Q from "../service/licence/requests.mjs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import puppeteer from "puppeteer-core";
@@ -152,8 +153,10 @@ function world(o) {
     Object.assign(uses.find((u) => u.id === desk(2)), { unread: true, kind: "" });
   }
   /* Invitations as the service says their email went: sent, held back, the day's ceiling, failed. */
-  const mailed = [["sent", "sent"], ["held", "held"], ["listed", "listed"], ["limit", "limit"], ["failed", "failed"], ["off", "off"], ["unsure", "unsure"]].map(([id, mail]) => ({ invite: id, address: id + "@example.test", at: NOW - 8 * H, mail, mailAt: NOW - 8 * H }));
-  return { catalogs, teams, facts, people: { people: list, away, mailing: !!(o && o.mailing), mailFrom: o && o.from, invites: o && o.quiet ? [] : o && o.mail ? mailed : [Object.assign({ invite: "i1", address: "new.person@example.test", at: NOW - 8 * H }, o && o.elsewhere ? { elsewhere: true } : {})], confirms } };
+  const mailed = [["sent", "sent"], ["held", "held"], ["listed", "listed"], ["limit", "limit"], ["failed", "failed"], ["off", "off"], ["unsure", "unsure"]].map(([id, mail]) => ({ invite: id, address: id + "@example.test", at: NOW - 8 * H, mail, mailAt: NOW - 8 * H }))
+    .concat({ invite: "declined", address: "declined@example.test", at: NOW - 8 * H, mail: "failed", mailAt: NOW - 8 * H, declined: true });
+  if (o && o.pictures) Object.assign(confirms[0], { name: "Cara Voss", person: person("7") });
+  return { pictures: (o && o.pictures) || null, catalogs, teams, facts, people: { people: list, away, mailing: !!(o && o.mailing), mailFrom: o && o.from, invites: o && o.quiet ? [] : o && o.mail ? mailed : [Object.assign({ invite: "i1", address: "new.person@example.test", at: NOW - 8 * H }, o && o.elsewhere ? { elsewhere: true } : {})], confirms } };
 }
 
 async function boot(browser, o) {
@@ -170,7 +173,11 @@ async function boot(browser, o) {
   await page.evaluateOnNewDocument((w, lic) => {
     const no = () => {};
     window.__asked = []; window.__on = {}; window.__slow = 0; window.STUDIO_FACTS = w.facts; window.STUDIO_PEOPLE = w.people;
+    /* A picture "made" is a 96 by 96 JPEG the page's own engine encodes, as Studio's does. */
+    if (w.pictures) for (const k of Object.keys(w.pictures)) if (w.pictures[k] === "made") { const c = document.createElement("canvas"); c.width = c.height = 96; const g = c.getContext("2d");
+      g.fillStyle = "#c85a3c"; g.fillRect(0, 0, 96, 96); g.fillStyle = "#f2e4c9"; g.beginPath(); g.arc(48, 40, 22, 0, 7); g.fill(); g.fillRect(20, 66, 56, 30); window.__made = w.pictures[k] = c.toDataURL("image/jpeg", 0.85); }
     window.STUDIO = new Proxy({
+      peoplePictures: async (view) => { window.__asked.push("peoplePictures:" + view); return { error: null, pictures: view === "team" ? w.pictures || {} : {} }; },
       host: async () => Object.assign({ version: "0.1.0", tour: { offered: true, taken: true, at: 0 }, signIn: ["microsoft", "google"] }, w.pl ? { lang: "pl" } : {}),
       projects: async () => ({ root: "C:/studio", projects: w.catalogs, sample: "" }), teams: async () => ({ teams: w.teams }),
       desks: async (dir) => (window.__slow && await new Promise((r) => setTimeout(r, window.__slow)), JSON.parse(JSON.stringify(w.teams[1] && (dir === w.teams[1].id || /quay$/.test(dir)) ? Object.assign({}, w.facts, { team: Object.assign({}, w.facts.team, { id: w.teams[1].id, name: w.teams[1].name }) }) : w.facts))), peopleList: async () => JSON.parse(JSON.stringify(w.people)),
@@ -819,7 +826,9 @@ const LEGS = {
     await page.evaluate(() => { const r = document.querySelector("#main [data-person-invited]"); if (r) r.scrollIntoView({ block: "center" }); });
     await shot(page, "tp30-invited");
     const by = (id) => seen.rows.find((r) => r.id === id) || { text: "", acts: [], why: "", lim: "" };
-    f.order = seen.rows.map((r) => r.id).join() === "held,listed,limit,failed,sent,off,unsure";
+    f.order = seen.rows.map((r) => r.id).join() === "held,listed,limit,failed,sent,off,unsure,declined";
+    /* One the person turned down says so and never why, and nothing is sent again. */
+    f.declined = /^invited \d[^·]* · declined$/.test(by("declined").text) && by("declined").acts.join() === "person-invite-withdraw";
     /* Where the service emails nobody a row says only when the invitation was made. */
     f.off = /^invited \d/.test(by("off").text) && by("off").acts.join() === "person-invite-withdraw";
     f.unsure = by("unsure").text === by("off").text && by("unsure").acts.join() === "person-invite-withdraw";
@@ -913,6 +922,24 @@ const LEGS = {
     f.errors = errors.length === 0;
     await page.close();
     check(Object.values(f).every(Boolean), "tp32 a pasted address whose email met the day's limit is not counted as invited: its row on the list says the email was not sent and why", { f, seen, errors });
+  },
+  async tp33(browser) {
+    const pictures = { [person("a")]: "made", [person("6")]: "made", [person("7")]: "made", [person("b")]: "https://pictures.test/ben.jpg" };
+    const { page, errors } = await boot(browser, { away: true, removal: true, waiting: true, pictures });
+    await page.waitForFunction(() => !!document.querySelector("#main .tm-members .pface img"), { timeout: 4000 }).catch(() => {});
+    const made = await page.evaluate(() => window.__made || "");
+    const faces = await page.evaluate(() => { const face = (el) => { const f = el && el.querySelector(".pface"), img = f && f.querySelector("img"), r = f && f.getBoundingClientRect(), i = img && img.getBoundingClientRect();
+      return f ? { src: img ? img.getAttribute("src") : "", said: f.textContent.trim(), size: r.width + "x" + r.height, fills: !!img && i.width === r.width && i.height === r.height && img.naturalWidth === 96, round: !!img && getComputedStyle(img).borderRadius === "50%" } : null; };
+      const row = (p) => Array.from(document.querySelectorAll("#main .tm-members .prow[data-v]")).find((r) => r.getAttribute("data-v") === "p:" + p);
+      return { ada: face(row("a".repeat(64))), ben: face(row("b".repeat(64))), omar: face(row("6".repeat(64))), join: face(document.querySelector('#main [data-person-confirm="c1"]')),
+        nameless: face(document.querySelector('#main [data-person-confirm="c2"]')), img: Array.from(document.querySelectorAll("#main img")).every((x) => /^data:image\/jpeg;base64,/.test(x.getAttribute("src"))) }; });
+    /* The shape is the service's, judged as a program sends it: normalised, without what the canvas writes beside the picture. */
+    const shaped = !!Q.pictureShape(Q.pictureNormalise(Buffer.from(made.slice(made.indexOf(",") + 1), "base64")) || new Uint8Array(0));
+    const shown = (f) => !!f && f.src === made && f.size === "30x30" && f.fills && f.round;
+    const f = { shaped, ada: shown(faces.ada), omar: shown(faces.omar), join: shown(faces.join), ben: !!faces.ben && faces.ben.src === "" && faces.ben.said.length > 0 && faces.ben.size === "30x30",
+      nameless: faces.nameless === null, data: faces.img, errors: errors.length === 0 };
+    await page.close();
+    check(Object.values(f).every(Boolean), "tp33 a person the shell hands a picture for shows it, round and the size the initials have, in their row and on a pending join that names them; anyone else, and an address handed in its place, keeps the initials; and a JPEG the page's engine encodes at 96 by 96 is one the service takes", { f, faces: JSON.stringify(faces).slice(0, 600), errors });
   },
 };
 /* ---- the selection, as a person makes and reads it ---- */

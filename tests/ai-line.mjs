@@ -71,7 +71,8 @@ await S.addCard(dir, storms, "Storm warning", Array.from({ length: 60 }, (_, i) 
 
 const sh = aiShellSection({ root, scratch: SCRATCH, chosen: { file: "" }, Studio: S });
 const ask = (channel, ...a) => sh.handlers[channel]({}, ...a.map((x) => (x === null ? undefined : x)));
-await ask("studio:ai-save", "compatible", "https://gateway.example.test/v1/", "harbour-1", "k-1", false);
+const SAVED = await ask("studio:ai-save", "compatible", "https://gateway.example.test/v1/", "harbour-1", "k-1", false);
+if (SAVED && SAVED.error) throw new Error("the lab could not save its service: " + JSON.stringify(SAVED));
 sh.answer(() => ({ status: 500, bytes: Buffer.from("{}") }));   /* every send fails after the door has its bytes, so the page stays where it is */
 const wire = (p) => Promise.resolve(p).then((v) => JSON.parse(JSON.stringify(Object.assign({ error: null }, v)))).catch((e) => ({ error: String((e && e.message) || e), said: (e && e.said) || null }));
 let THEME = "light";

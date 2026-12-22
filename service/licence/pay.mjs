@@ -764,8 +764,10 @@ function makePayRoute(o) {
  *          LICENCE: such a person buys more seats as a change of quantity
  *          on that subscription, which the route applies to the same licence as a renewal's seats (knownSubscription, a rise), never by
  *          a second checkout, which it holds "second-subscription". `portal` is where that change is made, the provider's own customer
- *          portal as the deployment configures it (pay-stripe.mjs stripePortal), absent where none is and for an owner who took the licence
- *          (owner/take) and is not the subscription's payer, who is told `previousOwner: true` and `until`, the licence's paid date (ms), instead.
+ *          portal as the deployment configures it (pay-stripe.mjs stripePortal), absent where none is and for an owner the ownership passed to
+ *          (owner/take, a request, a transfer) who is not the subscription's payer, who is told `previousOwner: true` and `until`, the licence's
+ *          paid date (ms), instead. The payer it passed from, owning no paying licence now, is told {provider, portal, formerOwner: true} while the
+ *          subscription goes on and the portal, the one way to end it, is there.
  *   held   [{kind, provider, at}], newest first, at most BUYER_HELD_MAX: a payment the route holds naming this person (its row's person,
  *          eventStatement), newest per subscription, within HELD_SHOWN_DAYS and not yet settled, settled meaning a later refund of that
  *          subscription or a later payment of it applied (a cancel moves no money, so it settles nothing held), or an operator attach that records
@@ -784,18 +786,22 @@ const BUYER_KINDS = Object.freeze({ "second-subscription": "already-pays", manag
 async function buyerFacts(db, person, now, portals) {
   if (!db || typeof person !== "string" || !person || !Number.isSafeInteger(now)) return {};
   const paying = (await db.prepare("SELECT s.provider AS provider, s.person AS payer, l.paid_until AS until, "
-    + "EXISTS (SELECT 1 FROM admin_acts a WHERE a.licence = l.id AND a.act = 'owner/take' AND a.actor = ?1) AS took " /* plant:buyer-took */
+    + "EXISTS (SELECT 1 FROM admin_acts a WHERE a.licence = l.id AND a.act IN ('owner/take', 'owner/request:done', 'owner/transfer:done') AND a.actor = ?1) AS took " /* plant:buyer-took */
     + "FROM pay_subs s JOIN licences l ON l.id = s.licence WHERE "
     + ownedPayingWhere("s", "l", "?1") + " ORDER BY l.paid_until DESC, l.id DESC LIMIT 8").bind(person).all()).results || []; /* plant:buyer-pays */
   const pays = {};
   for (const r of paying) {
     if (pays.team) continue;
-    /* An owner who took the licence (owner/take) and did not buy its subscription is told the date it is paid to, on the previous owner's
+    /* An owner the licence passed to (owner/take, a request, a transfer) who did not buy its subscription is told the date it is paid to, on the previous owner's
        account, and pointed at no portal; any other owner, one the operator attached included, keeps the portal. */
     const own = r.payer === person || !r.took; /* plant:buyer-payer-portal */
     const portal = own && portals && typeof portals[r.provider] === "string" ? portals[r.provider] : null;
     pays.team = Object.assign({ provider: r.provider }, portal ? { portal } : {}, own ? {} : { previousOwner: true, until: r.until }); /* plant:buyer-previous-owner */
   }
+  /* The payer the ownership passed from, still charged: the portal is theirs until they end the subscription, a refund of the licence or not. */
+  if (!pays.team) for (const r of (await db.prepare("SELECT s.provider AS provider FROM pay_subs s JOIN licences l ON l.id = s.licence WHERE s.person = ?1 AND l.owner IS NOT ?1 AND " + payingWhere("s")
+    + " AND EXISTS (SELECT 1 FROM ownership_moves m WHERE m.licence = l.id AND m.from_person = ?1 AND m.done_at IS NOT NULL) ORDER BY s.updated_at DESC, s.sub LIMIT 8").bind(person).all()).results || []) /* plant:buyer-former-owner */
+    if (!pays.team && portals && typeof portals[r.provider] === "string") pays.team = { provider: r.provider, portal: portals[r.provider], formerOwner: true };
   const holds = (await db.prepare("SELECT e.provider AS provider, e.sub AS sub, e.outcome AS outcome, e.at AS at FROM pay_events e "
     + "WHERE e.person = ?1 AND e.act = 'payment' AND e.outcome LIKE 'held:%' AND e.at > ?2 " /* plant:buyer-held */
     + "AND NOT EXISTS (SELECT 1 FROM pay_events f WHERE f.provider = e.provider AND f.sub = e.sub AND f.at >= e.at AND f.event_id <> e.event_id "
@@ -818,4 +824,4 @@ async function buyerFacts(db, person, now, portals) {
 }
 
 export { makePayRoute, inForceCol, inForceOf, providersOn, hmacHolds, joined, SIGNATURE_WINDOW_S, PAY_BODY_MAX, GRACE_DAYS, PAY_TIMEOUT_MS, PAY_KINDS, ORG_DEFAULT,
-  PAY_LISTED, buyerFacts, HELD_SHOWN_DAYS, PENDING_MS };
+  PAY_LISTED, buyerFacts, payingWhere, HELD_SHOWN_DAYS, PENDING_MS };

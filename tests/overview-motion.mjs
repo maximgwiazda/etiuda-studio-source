@@ -28,7 +28,7 @@
  *        window, and no catalog's window is flown in its place (st6 of tests/screen-tabs.mjs, retired with the places, said the
  *        places listed the catalogs' tabs only)
  *   ovm10 Esc pressed while a window travels out ends the travel and goes back into that catalog
- *   ovm11 a relay change and a follow change told while a window travels out repaint the Overview after it, and the card it landed
+ *   ovm11 a relay change told while a window travels out repaints the Overview after it, and the card it landed
  *        in keeps the focus
  *   ovm12 a card's face shows the catalog's window as it was left, its list scrolled where it stood, and the window it opens too
  *   ovm13 into a catalog whose open is slow (3 s): the grown window goes soon after the travel (by 1.1 s), so the Overview is not
@@ -97,8 +97,6 @@ async function boot(browser, o, opts) {
       changesSince: async () => ({ error: null, rev: 0, list: [] }),
       desks: async () => ({ error: null }),
       licence: async () => ({ error: null, licence: { status: "active" }, signIn: [] }),
-      followState: async () => ({ error: null, follow: window.__follow || null }),
-      onFollowChanged: (fn) => { window.__followFn = fn; },
       relayLapse: async () => ({ error: null, teams: window.__relay || [], due: [] }),
       onRelayLapse: (fn) => { window.__relayFn = fn; },
     };
@@ -384,15 +382,15 @@ async function main() {
       await press(page, '#tabs .tab[data-act="to-projects"]');
       const go = await started(page);
       const mid0 = await cardHas(page);
-      await page.evaluate(() => { window.__relay = [{ team: "t1", step: "still" }]; if (window.__relayFn) window.__relayFn(); if (window.__followFn) window.__followFn(); });
+      await page.evaluate(() => { window.__relay = [{ team: "t1", step: "still" }]; if (window.__relayFn) window.__relayFn(); });
       await sleep(500);
       const mid = await cardHas(page);
       await release(page, 900);
       const after = await cardHas(page);
-      const asked = await page.evaluate(() => !!window.__relayFn && !!window.__followFn);
+      const asked = await page.evaluate(() => !!window.__relayFn);
       await page.close();
       check(go && asked && mid0 && mid && after,
-        "ovm11 a relay change and a follow change told while a window travels out wait for its end, and the card it lands in keeps the focus", { go, asked, mid0, mid, after });
+        "ovm11 a relay change told while a window travels out waits for its end, and the card it lands in keeps the focus", { go, asked, mid0, mid, after });
     }
 
     if (on("ovm12")) {

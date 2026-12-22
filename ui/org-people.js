@@ -321,6 +321,8 @@
   function build() {
     const M = Model(), I = (n) => (window.STUDIO_ICONS ? window.STUDIO_ICONS.html(n) : "");
     const S = { el: null, root: null, scroller: null, inner: null, opts: {}, pool: new Map(), tops: null, topsKey: "", openH: 0, said: "", raf: 0, sb: -1, lastHead: "", lastCols: "", lastBar: "" };
+    /* A person's round: what the page hands for them (their picture, else the initials), initials where it hands nothing. */
+    const faceOf = (id, name) => (S.opts.face ? S.opts.face(id, esc(ini(name))) : esc(ini(name)));
 
     /* declared screen: the words of this list are the Administration tab's */
     const withScreen = (fn) => { const has = !!(window.STUDIO_T && window.STUDIO_T.screen), was = has ? window.STUDIO_T.screen("admin") : null; try { return fn(); } finally { if (has && was != null) window.STUDIO_T.screen(was); } };
@@ -368,7 +370,7 @@
       else if (sc && sc !== "admins") {
         const r = M.by.get(sc);
         title = esc(r ? r.name : ""); path = "<span>" + esc((r && r.owner ? T("Owner") + " · " : T("Team leader") + " · ") + T("Teams led: {N}", { N: r ? r.led.length : 0 })) + "</span>";
-        if (r) fact = "<div class=\"op-fact\"><span class=\"si-av s\" aria-hidden=\"true\">" + esc(ini(r.name)) + "</span><span class=\"op-tt\"><b>" + esc(r.name) + "</b><small>" + esc(r.p.address || "") + "</small></span></div>";
+        if (r) fact = "<div class=\"op-fact\"><span class=\"si-av s\" aria-hidden=\"true\">" + faceOf(r.id, r.name) + "</span><span class=\"op-tt\"><b>" + esc(r.name) + "</b><small>" + esc(r.p.address || "") + "</small></span></div>";
       } else if (q) { title = "\u201c" + esc(q) + "\u201d"; path = "<span>" + esc(T("people: {N}", { N: n })) + "</span>"; }
       let lic = "";
       if (sc == null && !q) lic = licenceLine(v);
@@ -418,7 +420,7 @@
       const lapsed = !t.lapsed ? "" : T("The change to {PERSON} lapsed {WHEN}: their Studio did not take the team over.", { PERSON: t.lapsed.name || (M.by.get(t.lapsed.to) || {}).name || "", WHEN: sinceDay(t.lapsed.at) });
       if (!lead) return "<div class=\"op-fact amber\"><span class=\"op-ring\" aria-hidden=\"true\"></span><span class=\"op-tt\"><b>" + esc(T("No team leader")) + "</b>" + (lapsed ? "<small>" + esc(lapsed) + "</small>" : "") + "</span>"
         + (can ? btn("leader", T("Choose a team leader"), "go") : "") + "</div>" + (why ? "<p class=\"op-note\">" + esc(why) + "</p>" : "");
-      return "<div class=\"op-fact" + (lapsed ? " amber" : "") + "\"><span class=\"si-av s\" aria-hidden=\"true\">" + esc(ini(lead.name)) + "</span><span class=\"op-tt\"><b>" + esc(lead.name) + "</b><small>"
+      return "<div class=\"op-fact" + (lapsed ? " amber" : "") + "\"><span class=\"si-av s\" aria-hidden=\"true\">" + faceOf(lead.id, lead.name) + "</span><span class=\"op-tt\"><b>" + esc(lead.name) + "</b><small>"
         + esc(lapsed || T("Team leader") + (lead.owner ? ", " + T("Owner").toLowerCase() : "")) + "</small></span>"
         + (lapsed && can ? btn("dismiss-lapse", T("Close"), "quiet") : "") + btn("leader", T("Change team leader"), "", swap).replace("<button ", "<button " + (can ? "" : "disabled ")) + "</div>"
         + (why ? "<p class=\"op-note\">" + esc(why) + "</p>" : "");
@@ -436,7 +438,7 @@
     /* ---- one row, and the card of the opened one */
     function rowSig(r, i) {
       const o = M.openId === r.id;
-      return [M.ticks.has(r.id) ? 1 : 0, o ? 1 : 0, M.asked && M.asked.has(r.id) ? 1 : 0, M.q.trim(), M.ver, S.opts.busy ? 1 : 0].join("|"); /* M.ver: the data or the language read anew */
+      return [M.ticks.has(r.id) ? 1 : 0, o ? 1 : 0, M.asked && M.asked.has(r.id) ? 1 : 0, M.q.trim(), M.ver, S.opts.busy ? 1 : 0, S.opts.faceVer || 0].join("|"); /* M.ver: the data or the language read anew */
     }
     /* A list in a cell: each item whole, and those that do not fit counted in a dim "+N" (fitCells), at least `min` of them shown, one unless
        a role stands before them or there are several teams; where no team's name fits, the count of teams stands in their place, as `none`
@@ -510,7 +512,7 @@
       const coNo = r.co && (p.seat === "none" || (r.ext && !M.unread && !M.loading)), teamsSaid = waits || said(names.join(", "));
       const roles = coNo ? [T("Co-administrator · uses no seat")] : [M.roleOf(r), (r.owner || r.co) && r.lead ? T("team leader") : ""].filter(Boolean), roleSaid = roles.join(", ");
       return "<div class=\"op-r1\" role=\"presentation\"><span role=\"gridcell\" class=\"op-x\">" + (r.ext ? "" : "<span class=\"cbx" + (tick ? " on" : "") + "\" data-op=\"tick\" role=\"checkbox\" aria-checked=\"" + tick + "\" aria-label=\"" + esc(r.name) + "\"></span>") + "</span>"
-        + "<span role=\"gridcell\" class=\"op-n\"><span class=\"si-av s\" aria-hidden=\"true\">" + esc(ini(r.name)) + "</span><b class=\"op-cut\" title=\"" + esc(r.name) + "\">" + hi(r.name, f) + "</b>" + (r.self ? "<span class=\"op-tag\">" + esc(T("This account")) + "</span>" : "") + "</span>"
+        + "<span role=\"gridcell\" class=\"op-n\"><span class=\"si-av s\" aria-hidden=\"true\">" + faceOf(r.id, r.name) + "</span><b class=\"op-cut\" title=\"" + esc(r.name) + "\">" + hi(r.name, f) + "</b>" + (r.self ? "<span class=\"op-tag\">" + esc(T("This account")) + "</span>" : "") + "</span>"
         + "<span role=\"gridcell\" class=\"op-e op-cut\" title=\"" + esc(p.address || "") + "\">" + hi(p.address || "", f) + "</span>"
         + (heir ? "<span role=\"gridcell\" class=\"op-tm op-span op-waits\">" + esc(byDay((DATE) => T("Becomes the owner on opening Studio before {DATE}", { DATE }), tr.lapses)) + "</span>"
           : "<span role=\"gridcell\" class=\"op-tm op-cut\" " + (names.length || waits ? "title=\"" + esc(teamsSaid) + "\" aria-label=\"" + esc(teamsSaid) + "\"" : "") + "><span class=\"op-tn\">" + (waits ? waitHtml : narrow) + "</span><span class=\"op-tw\">" + (waits ? waitHtml : wide) + "</span></span>"

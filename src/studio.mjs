@@ -7272,17 +7272,6 @@ function epochRowsCarried(rows) {
   }
   return out;
 }
-/* THE MEMBER KEY AND THE TEAM THIS STUDIO FOLLOWS (board 962, stage 7, V2): {key: {key, box, sign, boxSecret}, follow: the row
-   src/team-store.mjs followBackupRow makes}. Without it a lost member key leaves this Studio's old entry on the other team's roster,
-   holding a place, and it rejoins. */
-function memberRowCarried(m) {
-  const k = m && m.key;
-  if (!k || !/^[0-9a-f]{64}$/.test(String(k.key)) || !/^[0-9a-f]{64}$/.test(String(k.box)) || !/^[0-9a-f]+$/.test(String(k.sign))
-    || !/^[0-9a-f]+$/.test(String(k.boxSecret))) return null;
-  const out = { key: { key: k.key, box: k.box, sign: k.sign, boxSecret: k.boxSecret } };
-  if (m.follow && typeof m.follow === "object") out.follow = JSON.parse(JSON.stringify(m.follow));
-  return out;
-}
 /* THE TEAM LEADER'S BOOKS OF PEOPLE AND SEATS (the review of 2026-11-12, finding 4 (b)): {people: the shell's
    team-people.json, seats: its desk-seats.json}, each by team id: whom this team leader admitted by code, whom it removed and which
    person each desk's certificate named, by the service's pseudonyms, codes and times, never a token or a name. Without them a team
@@ -7312,8 +7301,8 @@ function peopleRowCarried(p) {
 function boxOpens(opened, box) {
   try { return !!openLeadBox({ doc: { box } }, opened); } catch { return false; }
 }
-/** THE COPY THE PERSON'S STORE CARRIES: the key in `keyFile`, opened by `secret`, with the shell's rows `o.relays`, `o.epochs`,
- *  `o.member` and `o.people`. {copy, public}. */
+/** THE COPY THE PERSON'S STORE CARRIES: the key in `keyFile`, opened by `secret`, with the shell's rows `o.relays`, `o.epochs`
+ *  and `o.people`. {copy, public}. */
 function storeCopy(keyFile, secret, o) {
   const pair = openedPair(keyFile, secret);
   const copy = { kind: CARRIED_KIND, format: 1, keyId: pair.keyId, public: pair.public, der: pair.der };
@@ -7322,8 +7311,6 @@ function storeCopy(keyFile, secret, o) {
   if (relays.length) copy.relays = relays;
   const epochs = epochRowsCarried(o && o.epochs);
   if (epochs.length) copy.epochs = epochs;
-  const member = memberRowCarried(o && o.member);
-  if (member) copy.member = member; /* plant:962s7n-backup */
   const people = peopleRowCarried(o && o.people);
   if (people) copy.people = people;
   /* The former keys that still lead a team travel with the new one, so whichever computer is left can finish handing those teams over. */
@@ -7339,7 +7326,7 @@ function storeCopy(keyFile, secret, o) {
   return { copy, public: pair.public };
 }
 /** The key a carried copy holds, as the shell keeps it again for this computer: {keyId, public, der, box}, with `relays` (each with
- *  its team key, from the epochs' row of its epoch), `epochs`, `member` and `people` where it carries them. A copy whose private half
+ *  its team key, from the epochs' row of its epoch), `epochs` and `people` where it carries them. A copy whose private half
  *  is not its public half's is refused; a box that does not open under the key is left off (`boxDropped`). */
 function storeOpen(copy) {
   const c = plainObject(copy) ? copy : {};
@@ -7366,8 +7353,6 @@ function storeOpen(copy) {
   }
   if (relays.length) pair.relays = relays;
   if (epochs.length) pair.epochs = epochs;
-  const member = memberRowCarried(c.member);
-  if (member) pair.member = member;
   const people = peopleRowCarried(plainObject(c.people) ? plainCopy(c.people) : null);
   if (people) pair.people = people;
   const formers = (Array.isArray(c.formers) ? c.formers : []).filter((f) => plainObject(f) && f.public !== c.public).map((f) => {

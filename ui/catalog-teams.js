@@ -3,7 +3,7 @@
    list of teams before the press and after it (the designer's values). One function of the names of ui/app.js it reads, as the
    other screens are; CT_ACTS joins the act table. */
 (window.STUDIO_SCREENS = window.STUDIO_SCREENS || {}).catalogTeams = function (core) {
-  const { $, API, I, S, T, chooseTeams, errOf, errText, esc, heldBase, landOn, loadProjects, onScreen, openHomeTeam, paint, paintCover, paintMain, refreshHeld, samePath, signInBeside, teamDefaultName, teamName, tell } = core;
+  const { $, API, I, S, T, bubbleModule, chooseTeams, errOf, errText, esc, heldBase, landOn, loadProjects, onScreen, openHomeTeam, paint, paintCover, paintMain, refreshHeld, samePath, saidText, signInBeside, signedIn, teamDefaultName, teamName, tell } = core;
   const C = window.STUDIO_T.C;
 
   /* A line of names holds six and Show all; a team that has not got the revision always stands among them. */
@@ -261,6 +261,28 @@
     "offer-again": (el) => ctOfferGo(el, () => API.offerMake(el.getAttribute("data-dir") || "", el.getAttribute("data-team") || "")),
     "offer-accept": (el) => ctOfferGo(el, () => API.offerAnswer(el.getAttribute("data-offer") || "", "accept")),
     "offer-decline": (el) => ctOfferGo(el, () => API.offerAnswer(el.getAttribute("data-offer") || "", "decline")),
+    /* One press turns the invitation down. One found to be over is said in the bubble it was pressed in, else in passing, and its row goes. */
+    "invite-decline": async (el) => {
+      const id = el.getAttribute("data-v") || "", w = invites().find((x) => x.id === id), inBub = !!el.closest("#invBub");
+      if (!w || el.disabled || !API || !API.inviteDecline) return;
+      el.disabled = true; el.setAttribute("aria-busy", "true"); S.invSaid = null;
+      let r = null;
+      try { r = await API.inviteDecline(id); } catch { r = null; }
+      if (r && !r.error) S.offers = r;
+      else {
+        await offersRead();
+        const over = !invites().some((x) => x.id === id), said = errOf(r) || { frame: "Etiuda's servers did not answer, so Studio does not know whether this was done. The page shows it once they answer again.", vars: {} };
+        if (over && !inBub) tell(saidText(said)); else S.invSaid = { id, w, over, said };
+      }
+      paint();
+    },
+    "invite-close": async (el) => {
+      const id = el.getAttribute("data-v") || "";
+      S.invSaid = null;
+      invites().forEach((w) => { if (w.id === id) w.closed = true; });
+      paint();
+      if (API && API.inviteSeen) await API.inviteSeen(id);
+    },
     "offer-stop-all": (el) => ctOfferGo(el, () => API.offerStopAll(el.getAttribute("data-offer") || "")),
     "offer-also-ask": (el) => {
       const o = ((S.offers && S.offers.all) || []).find((x) => x.offer === el.getAttribute("data-offer"));
@@ -308,9 +330,46 @@
     if (!r || r.error) return;
     const was = JSON.stringify(S.offers); S.offers = r;
     if (JSON.stringify(r) === was) return;
+    invitePaint();
     if (S.open) await ctHeard(S.open.dir);
     if (!S.cover && S.screen === "projects" && (S.home === "team" || S.home === "overview")) paint();
     else if (!S.cover && S.screen === "settings") paintMain();
+  }
+  /* AN INVITATION TO ANOTHER TEAM, told to a team leader whose role keeps them from taking it: a row in Settings, Teams and licence while it stands, and one
+     bubble until its Close or the Decline. The bubble takes no focus and stands only while nothing else is on screen. */
+  const invites = () => ((S.offers && S.offers.waiting) || []).filter((w) => w.until > Date.now());
+  const invTitle = (w) => (w.label ? T("Invitation to {TEAM}", { TEAM: w.label }) : T("Invitation to another team"));
+  function invLines(w) {
+    const DATE = window.STUDIO_T.D(w.until), can = w.same && (S.teams || []).some(Boolean);
+    return [w.name ? T("From {LEAD}. Open until {DATE}.", { LEAD: w.name, DATE }) : T("Open until {DATE}.", { DATE }),
+      T("A team leader cannot join another team, so your desk stays on its present team.") + (can ? " " + T("The inviting leader can offer your team a catalog instead.") : ""),
+      w.owner ? "" : T("An administrator can remove the team leader role.")].filter(Boolean);
+  }
+  function inviteBubbleHtml(w) {
+    const said = S.invSaid && S.invSaid.id === w.id ? S.invSaid : null, over = !!(said && said.over), at = ' data-v="' + esc(w.id) + '"';
+    return '<h3 id="invH">' + esc(invTitle(w)) + "</h3>" + (over ? [] : invLines(w)).map((x) => '<p class="vb-out">' + esc(x) + "</p>").join("")
+      + (said ? '<p class="' + (over ? "vb-out" : "vb-said") + '" data-invite-said role="alert">' + esc(saidText(said.said)) + "</p>" : "")
+      + '<div class="tour-actions">' + (over ? "" : '<button type="button" class="btn sm" data-act="invite-decline"' + at + ">" + esc(T("Decline")) + "</button>")
+      + '<button type="button" class="btn sm primary" data-act="invite-close"' + at + ">" + esc(T("Close")) + "</button></div>";
+  }
+  let invEl = null, invUnhang = null, invWired = false;
+  function invitePaint() {
+    const due = (S.invSaid && S.invSaid.over && S.invSaid.w) || invites().find((w) => !w.closed) || null, w = due && signedIn() && !core.bubHeld("invBub") ? due : null;
+    if (due && !invWired) {
+      invWired = true;
+      ["pointerup", "keyup"].forEach((t) => document.addEventListener(t, () => { if (invites().length) setTimeout(invitePaint, 0); })); /* what held it back may close with no paint */
+    }
+    if (!w) { if (invUnhang) { invUnhang(); invUnhang = null; } if (invEl) { invEl.remove(); invEl = null; } return; }
+    const html = window.STUDIO_T.bound(() => inviteBubbleHtml(w));
+    let el = invEl;
+    if (!el) {
+      el = invEl = document.createElement("div");
+      el.id = "invBub"; el.className = "bub adm-bub";
+      el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "false"); el.setAttribute("aria-labelledby", "invH"); el.setAttribute("data-side", "none");
+      document.body.appendChild(el);
+    }
+    if (el.__said !== html) { el.innerHTML = html; el.__said = html; if (invUnhang) { invUnhang(); invUnhang = null; } }
+    if (!invUnhang) bubbleModule().then((m) => { if (el.isConnected && !invUnhang) invUnhang = m.hangBubble(el, () => $("#btnMenu"), { width: 340, prefer: "below" }); }, () => {});
   }
   /** Every team on the licence an administrator can offer a catalog to, by name with its leader. */
   const ctEvery = () => ((S.offers && S.offers.teams) || []).map((t) => ({ id: t.team, other: true, name: ctElseName({ name: t.label, leader: t.leader }), leader: t.leader || "" }))
@@ -363,5 +422,5 @@
         + esc(on.map((x) => ctElseName({ name: x.label, leader: x.leader }) + (x.accepted ? "" : " (" + T("not accepted yet") + ")")).join(", ") + ". " + T("After a stop each team keeps its revision until its team leader puts an earlier one back.")) + "</span></div>";
     }).join("");
   }
-  return { CT_ACTS, ctAdminRows, ctAfterSaid, ctAll, ctAsked, ctAskedHtml, ctAuthorRows, ctBeaten, ctBesides, ctDetailsHtml, ctFrom, ctGoesHtml, ctHeard, ctLed, ctLeftSaid, ctOnSaid, ctOthers, ctOwedTitle, ctRead, ctRows, ctWent, ctWentHtml, ctWrites, offersRead, prSeveral, teamAddCoverHtml, teamLeaveCoverHtml };
+  return { CT_ACTS, invLines, invTitle, invitePaint, invites, ctAdminRows, ctAfterSaid, ctAll, ctAsked, ctAskedHtml, ctAuthorRows, ctBeaten, ctBesides, ctDetailsHtml, ctFrom, ctGoesHtml, ctHeard, ctLed, ctLeftSaid, ctOnSaid, ctOthers, ctOwedTitle, ctRead, ctRows, ctWent, ctWentHtml, ctWrites, offersRead, prSeveral, teamAddCoverHtml, teamLeaveCoverHtml };
 };

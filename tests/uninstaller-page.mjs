@@ -624,8 +624,8 @@ const sectionLines = nsh => {
 };
 const S20 = "A\\etiuda-studio", LIB = "$DOCUMENTS\\Etiuda Studio", P1 = "a".repeat(32), P2 = "b".repeat(32);
 const OWN_KEYS = ["signing-key.json", "signing-key.old.json", "signing-key.old-studio-1.json", "signing-key.old-studio-1-1.json", "signing-key.replaced-studio-2.json",
-  "signing-key.unopened-1.json", "etiuda-studio-key-2026.json", "key-end-owed-0123456789abcdef.json", "member-key.json", "lead-store-key.json", "ai-key.json", "Local State"]
-  .concat([P1, P2, "unowned"].flatMap(p => ["signing-key.json", "signing-key.old-studio-3.json", "member-key.json", "lead-store-key.json"].map(n => "kept-work\\" + p + "\\" + n)));
+  "signing-key.unopened-1.json", "etiuda-studio-key-2026.json", "key-end-owed-0123456789abcdef.json", "lead-store-key.json", "ai-key.json", "Local State"]
+  .concat([P1, P2, "unowned"].flatMap(p => ["signing-key.json", "signing-key.old-studio-3.json", "lead-store-key.json"].map(n => "kept-work\\" + p + "\\" + n)));
 const OWN_REST = ["studio.json", "teams.json", "team-revs.json", "relay-grant.json", "work-owner.json", "etiuda-studio-license.js", "licence-service.json", "signin-token.json",
   "key-in-store.ini", "lead-store\\place\\one.json", "relay\\room\\team.json", "Local Storage\\leveldb\\a.log", "kept-work\\last-account"];
 const ELSEWHERE = ["D:\\Safe\\etiuda-studio-key-2026.json", "D:\\Catalogs\\One\\project.json", "A\\etiuda\\signing-key.json", "A\\etiuda-studio-qa\\signing-key.json", "A\\Another program\\settings.json",

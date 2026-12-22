@@ -626,8 +626,8 @@ async function main() {
     s.box.close();
     const n = ask(pl.gone, [pl.restart, pl.close], null, { tmpdir: () => path.join(SCRATCH, "no-such-folder") });
     await settle();
-    check(made.length === 0 && JSON.stringify(n.value()) === '{"response":0}',
-      "1q where its page cannot be written no window opens and the first choice is taken at once");
+    check(made.length === 0 && JSON.stringify(n.value()) === '{"response":0,"undrawn":true}',
+      "1q where its page cannot be written no window opens, the first choice is taken at once and the answer says nobody was asked");
   }
 
   /* The wiring: the window shell/main.js makes carries the watch, speaks the page's language, and
@@ -3165,7 +3165,8 @@ async function main() {
     const tid = sealed.team.id;
     keepPerson(ud, tid);
     /* 18a, a leg of the link's removal: red where any of these handlers stands. */
-    const linkActs = ["studio:invite-make", "studio:invite-copy", "studio:invite-cancel", "studio:invite-withdraw", "studio:team-auto", "studio:follow-join"];
+    const linkActs = ["studio:invite-make", "studio:invite-copy", "studio:invite-cancel", "studio:invite-withdraw", "studio:team-auto", "studio:follow-join", "studio:follow-state", "studio:follow-leave",
+      "studio:join-find", "studio:join-accept"];
     const linkLeft = linkActs.filter((c) => !!s.handlers[c]);
     check(linkLeft.length === 0, "18a the shell answers no channel that makes, copies, cancels or withdraws an invitation link, follows another"
       + " Studio's team by one: " + JSON.stringify(linkLeft));
@@ -3971,7 +3972,7 @@ async function main() {
     /* MOVED 2026-12-02: a desk's Free seat left Studio (the owner's ruling), its channel with it; the four that remain. */
     /* MOVED (the hand-carried link removed): studio:invite-cancel is no longer a channel, so it left this list. */
     /* MOVED (the page's last press of it gone with the hand-carried link): studio:team-key-move is no longer a channel, so it left this list. */
-    const TAKES_AWAY = ["studio:member-remove", "studio:follow-leave"];
+    const TAKES_AWAY = ["studio:member-remove"];
     const sideOf = (text, list) => {
       const op = tableOf(text, "OPEN_STOPPED"), cl = tableOf(text, "CLOSED_STOPPED");
       return { op, cl, wrong: list.filter((c) => !op.includes(c) || cl.includes(c)) };
@@ -3981,7 +3982,7 @@ async function main() {
       "22a the way out's ten channels (the library's list the projects are named from, an edition, a sheet of cards, the archive's"
       + " list, an audit pack and the statistics workbook, with their pickers) are on the open side of the table and on no other: wrong " + JSON.stringify(side.wrong));
     check(sideAway.wrong.length === 0 && sideAway.op.length > 0,
-      "22a2 the acts that only take away (removing a member, leaving a followed team) are on the open side of the table and on no other: wrong " + JSON.stringify(sideAway.wrong));
+      "22a2 the act that only takes away (removing a member) is on the open side of the table and on no other: wrong " + JSON.stringify(sideAway.wrong));
 
     const stoppedShape = (r) => !!(r && r.error && r.said && r.said.why === "stopped");
     const treeHash = (dir) => {
@@ -4041,7 +4042,7 @@ async function main() {
     check(!!stopped && !stopped.threw && stopped.served.length === 0 && stopped.refused.length === SAMPLE_N && stopped.calls === 0
       && stopped.wire === 0 && !stopped.changed,
       "22b a Studio that does not work refuses " + SAMPLE_N + " closed channels (the teams, open, new, a card's save, a tag, a card,"
-      + " a row's facts, publish, its plan, statistics, proposals, the review count, the desks, a team's exports, following, the AI's settings, tabs, a"
+      + " a row's facts, publish, its plan, statistics, proposals, the review count, the desks, a team's exports, the AI's settings, tabs, a"
       + " signing key, the folder pick, the people, the audit, the changes, an import, a diff, a rename) in the sentence marked as a stop,"
       + " reaching the thread and the wire for none, and the library, the keys and the team record are the same bytes after: "
       + JSON.stringify(stopped && (stopped.threw || { refused: stopped.refused.length, served: stopped.served, calls: stopped.calls, wire: stopped.wire, changed: stopped.changed })));
@@ -4132,7 +4133,7 @@ async function main() {
       const s = await loadShell("gate-away-" + tag, { works: false, main, thread: realThread, env: { STUDIO_PROJECTS: lib.root } });
       try {
         const shut = [];
-        for (const [ch, ...a] of [["studio:member-remove", lib.a, "", "nobody", true], ["studio:follow-leave"]]) {
+        for (const [ch, ...a] of [["studio:member-remove", lib.a, "", "nobody", true]]) {
           /* MOVED 2026-12-02 (Free seat leaves Studio, the ruling): studio:seat-free is no longer a channel, so it left this list. */
           let r = null;
           try { r = await s.ask(ch, ...a); } catch (e) { r = { error: "threw" }; }
@@ -4144,14 +4145,14 @@ async function main() {
     let away = null;
     try { away = await awayProbe(MAIN, "real"); } catch (e) { away = ["threw " + String(e && e.stack || e).slice(0, 300)]; }
     check(away.length === 0,
-      "22e the acts that only take away (removing a member, leaving a followed team) are answered while Studio does not work, as themselves and never as a stop: " + JSON.stringify(away));
+      "22e the act that only takes away (removing a member) is answered while Studio does not work, as itself and never as a stop: " + JSON.stringify(away));
 
-    /* 22f: the background acts. At launch and at each look Studio starts the team watch (it admits desks), the followed team, the
+    /* 22f: the background acts. At launch and at each look Studio starts the team watch (it admits desks), the
        catalog watches, the relay's sync and the waiting check; each reads the team record or asks the thread. Run on a Studio that
        does not work, with a key, a library and a team record in its profile, none of them does either, the reads attributed by the
-       main.js function in the call stack, three of the five asked again by hand; a Studio that works does read it (22f2). */
-    const FIVE = ["followStart", "armCatalogWatches", "watchOnce", "relayOnce", "runWaitingCheck"];
-    const rangesOf = (text) => FIVE.map((n) => {
+       main.js function in the call stack, three of the four asked again by hand; a Studio that works does read it (22f2). */
+    const ACTS_AT_LAUNCH = ["armCatalogWatches", "watchOnce", "relayOnce", "runWaitingCheck"];
+    const rangesOf = (text) => ACTS_AT_LAUNCH.map((n) => {
       const at = text.search(new RegExp("\\n(?:async )?function " + n + "\\(")), end = at < 0 ? -1 : text.indexOf("\n}\n", at);
       const line = (i) => text.slice(0, i).split("\n").length;
       return at < 0 ? null : [line(at + 1), line(end + 1), n];
@@ -4191,11 +4192,11 @@ async function main() {
     let ls = null, lw = null;
     try { ls = await launchProbe(MAIN, "real", false); } catch (e) { ls = { threw: String(e && e.stack || e).slice(0, 300) }; }
     check(!!ls && !ls.threw && ls.hits.length === 0 && ls.calls === 0,
-      "22f at launch and at each look, a Studio that does not work starts no team watch, follows no team, arms no catalog watch, syncs"
+      "22f at launch and at each look, a Studio that does not work starts no team watch, arms no catalog watch, syncs"
       + " no relay and runs no waiting check: none reads the team record, and the thread is asked nothing: " + JSON.stringify(ls));
     try { lw = await launchProbe(MAIN, "real", true); } catch (e) { lw = { threw: String(e && e.stack || e).slice(0, 300) }; }
-    check(!!lw && !lw.threw && FIVE.every((n) => lw.hits.includes(n)),
-      "22f2 CONTROL: the same five acts do read the team record on a Studio that works: " + JSON.stringify(lw));
+    check(!!lw && !lw.threw && ACTS_AT_LAUNCH.every((n) => lw.hits.includes(n)),
+      "22f2 CONTROL: the same four acts do read the team record on a Studio that works: " + JSON.stringify(lw));
 
     /* 22g: the page's start names no open project while Studio does not work, and names them while it does. */
     const hostProbe = async (main, tag, works) => {
@@ -4234,7 +4235,6 @@ async function main() {
         async () => { const r = await sampleProbe(copyMain, "p1", false); return !(r.served.length === 0 && r.calls === 0 && !r.changed); }, "22b");
       const launchRed = async (tag) => { const r = await launchProbe(copyMain, tag, false); return !(r.hits.length === 0 && r.calls === 0); };
       await planted(2, "the team watch's gate line (plant:s1b-watch) taken out", lineOut("s1b-watch"), () => launchRed("p2"), "22f");
-      await planted(3, "the followed team's gate line (plant:s1b-follow) taken out", lineOut("s1b-follow"), () => launchRed("p3"), "22f");
       await planted(4, "the catalog watches' gate line (plant:s1b-catalog) taken out", lineOut("s1b-catalog"), () => launchRed("p4"), "22f");
       await planted(5, "the relay sync's gate line (plant:s1b-relay) taken out", lineOut("s1b-relay"), () => launchRed("p5"), "22f");
       await planted(6, "the waiting check's gate line (plant:s1b-waiting) taken out", lineOut("s1b-waiting"), () => launchRed("p6"), "22f");
@@ -4242,7 +4242,7 @@ async function main() {
         async () => (await hostProbe(copyMain, "p7", false)) !== 0, "22g");
       await planted(8, "export-edition off the open side of the table", textOut('"studio:export-pick", "studio:export-edition",', '"studio:export-pick",'),
         async () => (await outProbe(copyMain, "p8")).length > 0, "22d");
-      await planted(9, "follow-leave off the open side of the table", textOut('"studio:member-remove", "studio:follow-leave",\n', '"studio:member-remove",\n'),
+      await planted(9, "member-remove off the open side of the table", textOut('"studio:member-remove",\n', "\n"),
         async () => (await awayProbe(copyMain, "p9")).length > 0, "22e");
       await planted(10, "the refused licence file name left off the answer (plant:lr-file-name)", textOut("file: lic.unusable.file ? path.basename(lic.unusable.file) : null", "file: null"),
         async () => (await LR_PROBE(copyMain, "p10")) !== "etiuda-studio-license.js", "21b");

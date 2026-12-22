@@ -5,16 +5,12 @@
  * relayKnown(url) is true only for the relay this build reaches (src/wire.cjs RELAY_ORIGIN, which a development tree alone may
  * move with ETIUDA_RELAY_ORIGIN, the way a leg points its own relay) and, in a test service build, staging's (RELAY_TEST); the
  * address as given, one trailing slash taken off, nothing resolved. It is the licence service's judgement of a door
- * (service/licence/core.mjs doorRelayOk), and src/relay.mjs doorRelayExact asks it. A followed team is held to it everywhere
- * an address reaches Studio from outside (by ruling, mirroring the desk's rule): the
- * store's every write of a followed record (src/team-store.mjs keepFollowing and retargetFollowing, the backup copy's
- * restore included), a followed team's file (src/member.mjs heed), and a record already
- * on disk (src/member.mjs armRelay). An address that only resolves to the relay (a dot segment, the default port, a host
+ * (service/licence/core.mjs doorRelayOk), and src/relay.mjs doorRelayExact asks it, as do a request to
+ * join (src/join.mjs) and the catalogs offered to other teams (shell/main.js). An address that only resolves to the relay (a dot segment, the default port, a host
  * in capitals) is not known: the door (src/wire.cjs relayAdmitted) refuses a dot segment outright, so a record holding one
  * would point at a relay nothing can reach, and the string's own form is the one no reading can widen.
  *
- * Pure but for the two constants src/wire.cjs fixes as it loads; no file, no network. Its own module so that the store,
- * which src/relay.mjs imports, asks it without importing src/relay.mjs back. */
+ * Pure but for the two constants src/wire.cjs fixes as it loads; no file, no network. */
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);

@@ -300,7 +300,7 @@ async function homeTeam(projects, teams, more) {
   const api = Object.assign({
     teams: async () => ({ teams: current }), projects: async () => ({ root: "C:\\Projects", projects }),
     desks: async () => ({ error: null, folder: null, mark: null, signing: "", file: "none", reason: "", inside: false, keyHeld: false, canKeep: true, restorable: null, requests: [], team: null }),
-    licence: async () => ({}), followState: async () => ({ follow: null }),
+    licence: async () => ({}),
     teamNew: async (...a) => { calls.push("teamNew"); args.push(a.length); const t = teamNamed("t-0123456789abcdef"); current = current.concat([t]); return { created: true, relay: true, team: { id: t.id } }; },
   }, (more && more.api) || {});
   const home = loadPage({ uiLang: (more && more.uiLang) || "en", api });
@@ -632,7 +632,7 @@ await leg("tib10", async () => {
   const two = [teamNamed(TIB_TEAM), Object.assign(teamNamed("t-fedcba9876543210"), { name: "Refunds", relay: { url: "https://relay.etiuda.test/relay/v1", rt: "fe".repeat(16) } })];
   const copied = [];
   const home = loadPage({ uiLang: "en", api: { teams: async () => ({ teams: two }), projects: async () => ({ root: "C:\\Projects", projects: [] }),
-    followState: async () => ({ follow: null }), copy: async (s) => { copied.push(s); return { copied: true }; } } });
+    copy: async (s) => { copied.push(s); return { copied: true }; } } });
   const P = home.page;
   Object.assign(P.S, { screen: "settings", sx: { sec: "teams", q: "" }, teams: two, host: { tour: { offered: true } } });
   const html = P.settingsPageHtml(), text = textOf(html), out = {};

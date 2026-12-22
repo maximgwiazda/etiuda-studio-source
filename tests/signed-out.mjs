@@ -434,7 +434,7 @@ leg("so13", async (id) => {
   await outside(page);
   go(); HELD = null;
   await settle(page, 600);
-  await heard(page, "onFollowChanged"); await heard(page, "onRelayLapse"); await settle(page, 300);
+  await heard(page, "onRelayLapse"); await settle(page, 300);
   const b = await beside(page), r = await ready(page);
   check(id, !b.length && r.screen === "projects" && !r.cover && !errs.length, "an answer still on its way when the sign-out came paints nothing over the door, and faults nothing", { b, r, errs });
   await page.close();
@@ -541,7 +541,7 @@ leg("so21", async (id) => {
   const page = await boot(browser);
   await act(page, "to-projects"); await settle(page, 300);
   LIC = STOPPED; await heard(page, "onLicenceChanged"); await act(page, "to-projects"); await atDoor(page); await settle(page);
-  await heard(page, "onFollowChanged"); await settle(page, 400);
+  await heard(page, "onRelayLapse"); await settle(page, 400);
   const door = await page.evaluate(() => !!document.querySelector("#main > .si-door"));
   LIC = IN; await heard(page, "onLicenceChanged"); await settle(page, 400);
   const back = await page.evaluate(() => !document.querySelector("#main > .si-door") && !!document.querySelector("#main .pad.ov"));

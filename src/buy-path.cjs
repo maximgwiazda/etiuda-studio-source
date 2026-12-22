@@ -1,7 +1,7 @@
 /* STUDIO'S BUY (board 1020): where the trial-over door's Buy and Account's Buy row send the signed-in person, read from what the
  * licence service said of their payments beside each sign-in and check answer (service/licence/pay.mjs buyerFacts):
  *
- *   - an owner who already pays for a team licence (`pays.team`) is sent to the provider's portal, where seats are added as a change of
+ *   - an owner who already pays for a team licence (`pays.team`), and a payer whose licence passed to another owner (`formerOwner`), is sent to the provider's portal, where seats are added as a change of
  *     quantity on the one subscription; with no portal there is no address at all, so Buy offers no second checkout (one subscription per
  *     licence);
  *   - anyone else is sent to the team's order page in Studio's language, with their own sign-in code after its #, as the desk does
@@ -37,11 +37,14 @@ const CODE = /^[0-9A-HJKMNP-TV-Z]{16}$/;
 const plain = (o) => !!o && typeof o === "object" && !Array.isArray(o);
 
 /** `pays.team` as kept: {provider, portal?}, the portal only where it is Stripe's own login link; for an owner who is not the
- *  subscription's payer {provider, previousOwner, until}, the date the licence is paid to and never a portal; else null. */
+ *  subscription's payer {provider, previousOwner, until}, the date the licence is paid to and never a portal; for the payer it passed from
+ *  {provider, portal, formerOwner}, and null with no portal, so Buy stays theirs; else null. */
 function paysOf(p) {
   if (!plain(p) || PAY_PROVIDERS.indexOf(p.provider) < 0) return null;
   if (p.previousOwner === true) return Object.assign({ provider: p.provider }, Number.isSafeInteger(p.until) && p.until > 0 ? { previousOwner: true, until: p.until } : {}); /* plant:buy-previous-owner */
-  return Object.assign({ provider: p.provider }, typeof p.portal === "string" && PORTAL.test(p.portal) ? { portal: p.portal } : {});
+  const portal = typeof p.portal === "string" && PORTAL.test(p.portal);
+  if (p.formerOwner === true) return portal ? { provider: p.provider, portal: p.portal, formerOwner: true } : null;
+  return Object.assign({ provider: p.provider }, portal ? { portal: p.portal } : {});
 }
 /** One `held` entry as kept: {kind, provider, at}; else null. */
 function heldOf(e) {
@@ -103,6 +106,7 @@ function buyView(st, origin, managed) {
     barred ? { barred: true } : {}, who && who.refused ? { refused: true } : {});
   /* An owner who is not the subscription's payer: the date the licence is paid to, for the previous owner's line. */
   if (view.pays && pays.previousOwner) Object.assign(view.pays, { previousOwner: true, until: pays.until }); /* plant:buy-view-previous */
+  if (view.pays && pays.formerOwner) view.pays.formerOwner = true;
   return view;
 }
 
