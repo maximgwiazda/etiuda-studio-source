@@ -43,7 +43,7 @@ function apiOver(dir) {
   const calls = [];
   const api = {};
   for (const k of ["retireCard", "restoreCard", "undoDelete", "cardHistory", "restoreText",
-    "diffCardEditions", "deleteCard", "duplicateCard", "addCard", "saveCard", "diffEditions",
+    "deleteCard", "duplicateCard", "addCard", "saveCard", "diffEditions",
     "restoreEdition", "undoBulk", "retireCards", "deleteCards", "openProject"]) {
     api[k] = (...a) => { calls.push(k); return wire(S[k](...a)); };
   }

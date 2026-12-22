@@ -1,0 +1,320 @@
+/* THE ARCHIVE IN THE FORM OF REPLIES (ui/archive-page.js over ui/page-table.js), in a real page over a scratch catalog of fourteen
+ * revisions, every word invented: node tests/archive-page.mjs [--keep]
+ *
+ * gate-kind: node
+ *
+ *   ap1  a revision is a row with its number, note, what it changed, who published it and its day, the newest open; its changes stand under
+ *        it word by word; one with an error, one not sent and one from another computer say so; its acts are in the bar
+ *   ap2  a whole revision restored at once, its Undo byte for byte; with a later change the Undo asks, Cancel keeps everything and the yes
+ *        puts the draft back
+ *   ap3  an editor holding unsaved text stops both restores of what it holds and is shown; another reply's text is restored all the same
+ *   ap4  a draft another Studio wrote meanwhile is not replaced: nothing is written, the page takes that draft, and a second press restores
+ *   ap5  a deleted reply's text comes back as the same reply from Replies, one Undo; a wording the draft holds offers no restore
+ *   ap6  a missing file and a damaged one are said on their rows; a failed read says so and Try again reads
+ *   ap7  two revisions compared from the older to the newer whichever was chosen first, one with the draft; Escape goes back to the list
+ *   ap8  Replies finds a reply by words it no longer has; a wording read whole steps to the one before; Escape shuts it
+ *   ap9  one revision, and none
+ *   ap10 a restored text and its Undo stand in the reply's open editor, the same from Replies and from the editor's own History
+ *   ap11 the editor's History and Replies name the same revisions, one reworded while retired and one new to the Archive with them
+ *
+ * AP_ONLY=<leg> runs one leg. What it cannot see is the real window, which is the window legs'.
+ */
+import "./licensed-env.mjs";
+import fs from "node:fs";
+import http from "node:http";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import puppeteer from "puppeteer-core";
+import { clearScratch, dropScratch } from "./scratch.mjs";
+import { buildProject } from "./card-life-fixture.mjs";
+import { publishFull } from "../src/publish.mjs";
+
+const SELF = fileURLToPath(import.meta.url);
+const ROOT = path.resolve(path.dirname(SELF), "..");
+const SCRATCH = path.join(ROOT, "scratch", "archive-page");
+const ONLY = process.env.AP_ONLY || "", KEEP = process.argv.includes("--keep");
+const executablePath = [process.env.ETIUDA_CHROME, "C:/Program Files/Google/Chrome/Application/chrome.exe",
+  "C:/Program Files (x86)/Google/Chrome/Application/chrome.exe", "/usr/bin/google-chrome", "/usr/bin/chromium",
+  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"].filter(Boolean).find((p) => fs.existsSync(p));
+if (!executablePath) { process.stderr.write("No Chrome browser found to drive\n"); process.exit(1); }
+
+const LEGS = ["ap1", "ap2", "ap3", "ap4", "ap5", "ap6", "ap7", "ap8", "ap9", "ap10", "ap11"];
+let checks = 0, fails = 0;
+function check(id, ok, line, detail) {
+  checks++;
+  if (!ok) fails++;
+  process.stdout.write((ok ? "  ok   " : "  FAIL ") + id + " " + line + (ok || detail === undefined ? "" : ": " + JSON.stringify(detail).slice(0, 3000)) + "\n");
+}
+const held = (f) => Object.keys(f).length > 0 && Object.values(f).every((v) => v === true);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/* ---- the tree served read-only ----------------------------------------------------------------------------------------------- */
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css", ".svg": "image/svg+xml",
+  ".json": "application/json", ".png": "image/png", ".woff2": "font/woff2" };
+const server = http.createServer((req, res) => {
+  const rel = decodeURIComponent(String(req.url || "/").split("?")[0]).replace(/^\/+/, "");
+  const file = path.resolve(ROOT, rel);
+  if (!file.startsWith(ROOT + path.sep) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.statusCode = 404; res.end(); return; }
+  res.setHeader("content-type", TYPES[path.extname(file)] || "application/octet-stream");
+  res.setHeader("cache-control", "no-store");
+  res.end(fs.readFileSync(file));
+});
+await new Promise((r) => server.listen(0, "127.0.0.1", r));
+const URL_PAGE = "http://127.0.0.1:" + server.address().port + "/ui/index.html";
+
+/* ---- the catalog ---------------------------------------------------------------------------------------------------------------- */
+clearScratch(SCRATCH);
+const S = await import("../src/studio.mjs");
+const wire = (p) => Promise.resolve(p).then((v) => JSON.parse(JSON.stringify(Object.assign({ error: null }, v))))
+  .catch((e) => ({ error: e && e.message ? e.message : String(e), said: (e && e.said) || null }));
+const built = await buildProject(path.join(SCRATCH, "first"), "Quayside"), { ids, published } = built;
+let made = 0, C = null;
+/** A leg's catalog: the fourteen revisions in a folder of their own, or `few` of them with nothing published since. */
+async function catalog(few) {
+  const root = path.join(SCRATCH, "p" + (++made)), dir = path.join(root, path.basename(built.dir));
+  fs.cpSync(built.dir, dir, { recursive: true });
+  if (few === 0) { fs.renameSync(path.join(dir, "archive"), path.join(SCRATCH, "none" + made)); const at = path.join(dir, "project.json"), p = JSON.parse(fs.readFileSync(at, "utf8")); delete p.edition; delete p.rev; fs.writeFileSync(at, JSON.stringify(p)); }
+  if (few === 1) for (let r = 2; r <= 14; r++) fs.renameSync(path.join(dir, "archive", published[r]), path.join(SCRATCH, "few" + r));
+  const file = path.join(dir, "draft.json"), catalogOf = (rev) => path.join(dir, "archive", published[rev], "catalog.ec");
+  C = { dir, root, file, catalogOf, bytes: () => fs.readFileSync(file), draft: () => JSON.parse(fs.readFileSync(file, "utf8")), body: (k) => (C.draft().cards.find((c) => c.id === ids[k]) || { body: {} }).body.en };
+  SENT = []; FAIL = 0;
+  return C;
+}
+/** The words of a revision, without what a restore keeps as the catalog's own. */
+const words = (doc) => { const o = Object.assign({}, doc); ["id", "rev", "date", "notes", "hash", "sig", "evaluation", "edited"].forEach((k) => delete o[k]); return JSON.stringify(o); };
+let SENT = [], FAIL = 0;
+const ON = () => ({ dir: C.dir, name: "Quayside" });
+const handlers = {
+  prefs: async () => ({ theme: "light", lang: "en", tourSeen: true }), projects: async () => ({ root: C.root, made: true, projects: [ON()] }),
+  open: async (d) => { const o = await wire(S.openProject(d)); return Object.assign({}, o, { lint: Object.assign({ errors: 0, warnings: 0, rows: [] }, o.lint || {}), awaiting: o.awaiting || [] }); },
+  tabs: async () => [], host: async () => ({ version: "0.1.0", theme: "light", lang: "en", prefs: {}, signIn: [], providers: [], tour: { offered: true, taken: true },
+    langs: { builtIn: ["en", "pl"], endonyms: { en: "English", pl: "Polski" } }, tabs: { open: [ON()], on: C.dir } }),
+  licence: async () => ({ ok: true, by: "signin", provider: "google", email: "alex@example.invalid", name: "Alex" }), teams: async () => ({ ok: true, teams: [] }),
+  proposals: async () => [], aiDrafts: async () => [], aiSettings: async () => ({}), tour: async () => ({ offered: true, taken: true }), seatNames: async () => [],
+  lintProject: async () => [], shortcuts: async () => ({}),
+};
+handlers.archive = async (d) => {
+  if (FAIL) { FAIL--; return { error: "the folder cannot be opened" }; }
+  const r = await wire(S.archiveTimeline(d));
+  const row = (rev) => (r.editions || []).find((e) => e.edition === published[rev]) || {};
+  Object.assign(row(14), { by: "Iga Nowak" }); Object.assign(row(12), { override: "sent as it is" }); Object.assign(row(10), { unsent: true }); Object.assign(row(8), { elsewhere: true, by: "Hania Wrona" });
+  return r;
+};
+["archiveStory", "diffEditions", "restoreEdition", "restoreText", "undoChange", "undoBulk", "changesSince", "changedSince", "cardHistory", "saveCard", "deleteCard", "addCard"]
+  .forEach((k) => { handlers[k] = (...a) => { SENT.push(k); return wire(S[k](...a)); }; });
+
+
+async function boot(browser) {
+  const page = await browser.newPage();
+  const errs = [];
+  page.on("pageerror", (e) => errs.push(e.message));
+  await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]);
+  await page.setViewport({ width: 1440, height: 900, deviceScaleFactor: 1 });
+  await page.exposeFunction("__studio", async (k, args) => {
+    const fn = handlers[k];
+    if (!fn) return { ok: true };
+    try { return await fn(...(args || [])); } catch (e) { return { error: String((e && e.message) || e) }; }
+  });
+  await page.evaluateOnNewDocument(() => {
+    window.STUDIO = new Proxy({}, { get(_t, k) {
+      if (typeof k !== "string") return undefined;
+      if (/^on[A-Z]/.test(k)) return () => {};
+      return (...a) => window.__studio(k, JSON.parse(JSON.stringify(a.map((x) => (x === undefined ? null : x)))));
+    } });
+  });
+  await page.goto(URL_PAGE, { waitUntil: "load" });
+  await page.waitForFunction(() => document.querySelectorAll("#main tr.pick").length >= 1, { timeout: 20000 });
+  await page.waitForFunction(() => !document.querySelector(".e-launch-veil") && !document.body.classList.contains("e-launch")
+    && !document.body.classList.contains("e-launch-out"), { timeout: 20000 }).catch(() => {});
+  await sleep(300);
+  page.__errs = errs;
+  return page;
+}
+const frames = (page) => page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))));
+const settle = async (page) => { await sleep(500); await frames(page); };
+/** A point in a row: `dx` from its left, `fy` of its height down (a half by default). */
+async function at(page, sel, dx, fy) {
+  const p = await page.evaluate((q, dx, fy) => {
+    const e = document.querySelector(q);
+    if (!e) return null;
+    e.scrollIntoView({ block: "nearest" });
+    const r = e.getBoundingClientRect();
+    return { x: r.left + dx, y: r.top + r.height * fy };
+  }, sel, dx == null ? 120 : dx, fy == null ? 0.5 : fy);
+  if (!p) throw new Error("nothing shown for " + sel);
+  return p;
+}
+const rowOf = (id) => '#main .reg tr[data-id="' + id + '"]';
+const pressUndo = async (page) => { await page.evaluate(() => { const b = document.querySelector('#undo [data-act="card-undo"]'); if (b) b.click(); }); await settle(page); };
+const focusRow = async (page, id) => { await page.evaluate((q) => { const r = document.querySelector(q); r.focus(); }, rowOf(id)); await sleep(100); };
+const act = async (page, name, v) => {
+  await page.evaluate((n, v) => { const b = document.createElement("button"); b.setAttribute("data-act", n); if (v != null) b.setAttribute("data-v", v);
+    b.style.cssText = "position:fixed;left:-99px;top:-99px"; document.body.appendChild(b); b.click(); b.remove(); }, name, v);
+  await settle(page);
+};
+
+
+/** A leg's page: its catalog open on the Archive, every revision told, and how it reads what stands there. */
+async function open(few) {
+  await catalog(few);
+  const page = await boot(browser);
+  page.go = async (v) => { await page.evaluate((v) => document.querySelector('#rail [data-act="section"][data-v="' + v + '"]').click(), v); await settle(page); await settle(page); };
+  page.text = (q) => page.evaluate((q) => { const e = document.querySelector(q); return e && !e.closest("[hidden]") ? e.textContent.replace(/\s+/g, " ").trim() : ""; }, q);
+  page.tap = async (q) => { await page.evaluate((q) => { const e = document.querySelector(q); if (!e) throw new Error("nothing at " + q); e.click(); }, q); await settle(page); };
+  page.told = () => page.waitForFunction(() => !/Being read/.test((document.querySelector("#main") || {}).textContent || ""), { timeout: 20000 });
+  /* a click on a row's name chooses it, Control beside another */
+  page.choose = async (id, more) => { const p = await at(page, rev(id) + " .cat-n", 6); if (more) await page.keyboard.down("Control"); await page.mouse.click(p.x, p.y); if (more) await page.keyboard.up("Control"); await settle(page); };
+  page.bar = async (said) => { await page.evaluate((said) => { const b = Array.from(document.querySelectorAll("#bulk button")).find((b) => b.textContent.trim() === said); if (!b) throw new Error("no " + said + " in the bar: " + document.querySelector("#bulk").textContent); b.click(); }, said); await settle(page); };
+  page.find = async (t) => { await page.evaluate((t) => { const q = document.querySelector("#q"); q.focus(); q.value = t; q.dispatchEvent(new InputEvent("input", { bubbles: true })); }, t); await settle(page); };
+  page.key = async (k) => { await page.keyboard.press(k); await settle(page); };
+  if (few !== 0) { await page.go("archive"); await page.told(); }
+  return page;
+}
+const rev = (n) => '#main .reg tr.cat[data-id="' + (published[n] || n) + '"]';
+const typeInto = async (page, id, words) => {
+  await page.go("cards"); await focusRow(page, id); await page.keyboard.press("Enter"); await settle(page);
+  await page.evaluate((w) => { const e = document.querySelector('.edw [data-f="body"][data-l="en"]'); e.focus(); e.value = w; e.dispatchEvent(new Event("input", { bubbles: true })); }, words); await settle(page);
+};
+const edText = (page) => page.evaluate(() => { const e = document.querySelector('.edw [data-f="body"][data-l="en"]'), w = e && e.closest(".edw"); return e ? { said: e.value, up: w.getBoundingClientRect().height > 60 && getComputedStyle(w).visibility !== "hidden" } : null; });
+const same = (a, b) => Buffer.compare(a, b) === 0;
+
+const browser = await puppeteer.launch({ executablePath, headless: true, args: ["--hide-scrollbars", "--no-sandbox"] });
+async function leg(id, line, fn, few) {
+  if (ONLY && ONLY !== id) return;
+  const f = {}, seen = {};
+  try { const page = await open(few); await fn(page, f, seen); seen.errs = page.__errs; f.clean = page.__errs.length === 0; await page.close(); }
+  catch (e) { f.threw = false; seen.threw = String((e && e.message) || e).slice(0, 400); }
+  check(id, held(f), line, { f, seen });
+}
+try {
+  await leg("ap1", "a revision is a row with its number, note, changes, publisher and day, the newest open; what is wrong with one is said on it; its acts are in the bar", async (page, f, seen) => {
+    seen.top = await page.text(rev(14)); f.top = /^Rev 14 ?1 changed ?Iga Nowak ?24 Sep/.test(seen.top);
+    seen.open = await page.evaluate(() => Array.from(document.querySelectorAll('#main .reg tr.cat[aria-expanded="true"]')).map((r) => r.getAttribute("data-id"))); f.open = seen.open.join() === published[14];
+    seen.under = await page.text("#main .reg tbody"); f.words = /Note for revision 14\.[^]*The delta answer, revision ?13\. ?14\./.test(seen.under);
+    seen.four = await page.text(rev(4)); f.four = /^Rev 4 ?Note for revision 4\..* ?2 changed ?14 Sep/.test(seen.four);
+    seen.said = [await page.text(rev(12)), await page.text(rev(10)), await page.text(rev(8))];
+    f.said = /Published with errors/.test(seen.said[0]) && /Not sent to the team/.test(seen.said[1]) && /Published from another computer.*Hania Wrona/.test(seen.said[2]);
+    await page.choose(4); seen.bar = await page.text("#bulk"); f.bar = /1 revision selected/.test(seen.bar) && /Compare with the draft ?Audit ?Export ?Restore to the draft/.test(seen.bar);
+    f.quiet = !(await page.text("#main")).includes("placeholder:") && SENT.every((k) => ["archiveStory", "changesSince", "changedSince"].includes(k)); seen.sent = SENT.slice();
+  });
+  await leg("ap2", "a revision is restored at once and its Undo puts the draft back byte for byte; with a later change the Undo asks first", async (page, f, seen) => {
+    const was = C.bytes();
+    await page.tap(rev(4) + ' [data-act="ar-restore"]');
+    seen.undo = await page.text("#undo"); f.said = /Restored rev 4 \(14 Sep\) to the draft\./.test(seen.undo) && !(await page.text("#dlg"));
+    f.restored = words(C.draft()) === words(JSON.parse(fs.readFileSync(C.catalogOf(4), "utf8"))); f.mark = /In the draft/.test(await page.text(rev(4)));
+    await pressUndo(page); f.back = same(was, C.bytes()) && !/In the draft/.test(await page.text(rev(4)));
+    await page.tap(rev(4) + ' [data-act="ar-restore"]');
+    await wire(S.saveCard(C.dir, ids.alpha, { body: { en: "Written after the restore." } }));
+    const later = C.bytes();
+    await pressUndo(page); seen.asks = await page.text("#dlg"); f.asks = /Undo this restore\? ?The changes made after it are dropped too: 1\. ?Cancel ?Confirm/.test(seen.asks) && same(later, C.bytes());
+    await page.tap('#dlg [data-act="cover-close"]'); f.kept = same(later, C.bytes()) && /Undo/.test(await page.text("#undo"));
+    await pressUndo(page); await page.tap('#dlg [data-act="undo-ask-go"]');
+    f.yes = same(was, C.bytes()) && !(await page.text("#undo"));
+  });
+  await leg("ap3", "an editor holding unsaved text stops the restores of what it holds and is shown; another reply's text is restored all the same", async (page, f, seen) => {
+    await typeInto(page, ids.bravo, "Typed and not saved.");
+    const was = C.bytes();
+    await page.go("archive"); await page.told();
+    await page.tap(rev(4) + ' [data-act="ar-restore"]');
+    seen.whole = await edText(page); f.whole = same(was, C.bytes()) && SENT.indexOf("restoreEdition") < 0 && !!seen.whole && seen.whole.up && seen.whole.said === "Typed and not saved.";
+    await act(page, "ed-min", null).catch(() => {});
+    await page.tap('#main [data-act="ar-view"][data-v="reps"]');
+    await page.tap(rev(ids.bravo) + " .tw-b");
+    await page.tap('#main .reg tr.pick:has(~ *) [data-act="ar-text"]');
+    seen.one = await edText(page); f.one = same(was, C.bytes()) && SENT.indexOf("restoreText") < 0 && !!seen.one && seen.one.said === "Typed and not saved.";
+    await page.tap(rev(ids.bravo) + " .tw-b"); await page.tap(rev(ids.delta) + " .tw-b");
+    await page.tap('#main .reg tr.pick [data-act="ar-text"]');
+    f.other = C.body("delta") === "The delta answer, revision 13." && C.body("bravo") === "The bravo answer, now with a price."; seen.other = [C.body("delta"), C.body("bravo")];
+    seen.still = await edText(page); f.still = !!seen.still && seen.still.said === "Typed and not saved.";
+    await pressUndo(page); f.back = same(was, C.bytes());
+  });
+  await leg("ap4", "a draft another Studio wrote meanwhile is not replaced: the page takes it as it is, and a second press restores", async (page, f, seen) => {
+    await wire(S.saveCard(C.dir, ids.alpha, { body: { en: "Written in the other Studio." } }));
+    const theirs = C.bytes();
+    await page.tap(rev(4) + ' [data-act="ar-restore"]');
+    seen.said = await page.text("#main .pt-err"); f.said = /^Nothing was restored, because the catalog was changed in another Studio\./.test(seen.said);
+    f.kept = same(theirs, C.bytes()) && !(await page.text("#undo"));
+    await page.tap(rev(4) + ' [data-act="ar-restore"]'); f.second = C.body("alpha") === "The alpha answer, in full." && !(await page.text("#main .pt-err"));
+    await pressUndo(page); f.back = same(theirs, C.bytes());
+  });
+  await leg("ap5", "a deleted reply's text comes back as the same reply, one Undo; a wording the draft holds offers no restore", async (page, f, seen) => {
+    await page.go("cards");
+    { const d = C.draft(); d.cards = d.cards.filter((c) => c.id !== ids.bravo); fs.writeFileSync(C.file, JSON.stringify(d, null, 2)); } await page.reload({ waitUntil: "load" }); await page.waitForFunction(() => document.querySelectorAll("#main tr.pick").length >= 1, { timeout: 20000 }); await sleep(600);
+    const was = words(C.draft());
+    await page.go("archive"); await page.told(); await page.tap('#main [data-act="ar-view"][data-v="reps"]');
+    seen.row = await page.text(rev(ids.bravo)); f.row = /3 wordings ?Not in the draft/.test(seen.row);
+    await page.tap(rev(ids.bravo) + " .tw-b"); await page.tap('#main .reg tr.pick [data-act="ar-text"]');
+    const card = C.draft().cards.find((c) => c.id === ids.bravo), then = JSON.parse(fs.readFileSync(C.catalogOf(14), "utf8")).cards.find((c) => c.id === ids.bravo);
+    f.same = !!card && JSON.stringify([card.shelf, card.title, card.body]) === JSON.stringify([then.shelf, then.title, then.body]);
+    seen.undo = await page.text("#undo"); f.said = /The text of “Bravo, shorter” from rev 14 is in the draft\./.test(seen.undo);
+    seen.first = await page.text("#main .reg tr.pick"); f.held = /in the draft/.test(seen.first) && await page.evaluate(() => !document.querySelector("#main .reg tr.pick").querySelector('[data-act="ar-text"]'));
+    await pressUndo(page); f.back = was === words(C.draft()) && /Not in the draft/.test(await page.text(rev(ids.bravo)));
+  });
+  await leg("ap6", "a missing file and a damaged one are said on their rows, and a failed read says so with Try again", async (page, f, seen) => {
+    await page.go("cards");
+    fs.renameSync(C.catalogOf(7), path.join(C.root, "gone.ec")); fs.writeFileSync(C.catalogOf(5), "{ not a catalog");
+    FAIL = 1; await page.go("archive");
+    seen.failed = await page.text("#main .rc-pane"); f.failed = /The archive cannot be read ?the folder cannot be opened ?Try again/.test(seen.failed) && !/Nothing published/.test(seen.failed);
+    await page.tap('#main [data-act="ar-again"]'); await page.told();
+    seen.rows = [await page.text(rev(7)), await page.text(rev(5)), await page.text(rev(6))];
+    f.rows = /File missing/.test(seen.rows[0]) && /File damaged/.test(seen.rows[1]) && /2 changed|1 retired/.test(seen.rows[2]);
+    f.none = await page.evaluate((a, b) => [a, b].every((q) => !document.querySelector(q + ' [data-act="ar-restore"]')), rev(7), rev(5));
+    await page.tap(rev(7) + " .tw-b"); f.said = /The file of this revision is missing from the archive\./.test(await page.text("#main .reg"));
+    /* where the heading has room for the numbers alone, each filter still says what it is */
+    seen.least = await page.evaluate(() => { const h = document.querySelector("#main .rc-head"); document.querySelector("#main").style.maxWidth = "480px";
+      return new Promise((r) => setTimeout(() => r({ least: h.classList.contains("least"), names: Array.from(h.querySelectorAll(".fchip")).map((b) => (b.getAttribute("aria-label") + "|" + b.title).replace(/\u00a0/g, " ")) }), 300)); });
+    f.named = seen.least.least && seen.least.names.length === 3 && ["Not sent to the team 1", "File missing 1", "File damaged 1"].every((n) => seen.least.names.indexOf(n + "|" + n) >= 0);
+  });
+  await leg("ap7", "two revisions are compared from the older to the newer, one with the draft, in the same table; Escape goes back to the list", async (page, f, seen) => {
+    await page.choose(9); await page.choose(4, true); await page.bar("Compare"); await page.told();
+    seen.pair = await page.text("#main .reg"); f.pair = /Rev 4 to rev 9 ?2 changed, 1 retired/.test(seen.pair) && /The bravo answer, in full\. ?now with a price\./.test(seen.pair);
+    await page.key("Escape"); f.list = !/Rev 4 to rev 9/.test(await page.text("#main")) && /Rev 14/.test(await page.text("#main .reg"));
+    await page.key("Escape"); await page.choose(9); await page.bar("Compare with the draft"); await page.told();
+    seen.draft = await page.text("#main .reg"); f.draft = /Rev 9 to the draft ?1 changed, 1 restored, 1 retired/.test(seen.draft);
+    await page.tap('#main [data-act="ar-unpair"]'); f.chip = /Rev 14/.test(await page.text("#main .reg"));
+  });
+  await leg("ap8", "Replies finds a reply by words it no longer has; a wording read whole steps to the one before, and Escape shuts it", async (page, f, seen) => {
+    await page.tap('#main [data-act="ar-view"][data-v="reps"]'); await page.find("bravo in full");
+    seen.found = await page.text("#main .reg"); f.found = /Bravo, shorter ?3 wordings/.test(seen.found) && !/Alpha|Delta/.test(seen.found) && /The bravo answer, in full\./.test(seen.found);
+    await page.find(""); await page.tap(rev(ids.bravo) + " .tw-b"); await page.tap('#main .reg tr.pick [data-act="ar-see"]');
+    seen.whole = await page.text("#arBub"); f.whole = /3 of 3/.test(seen.whole) && /now with a price\./.test(seen.whole) && /Polish ?Odpowiedz bravo, w calosci\./.test(seen.whole);
+    await page.tap('#arBub [data-act="ar-step"]'); seen.before = await page.text("#arBub"); f.before = /2 of 3/.test(seen.before) && /The bravo answer, in full\./.test(seen.before);
+    await page.key("Escape"); f.shut = !(await page.text("#arBub")) && await page.evaluate(() => !!document.activeElement && document.activeElement.matches("#main .reg tr.pick"));
+  });
+  await leg("ap10", "a restored text stands in the reply's open editor, the same from the Archive's Replies and from the editor's own History, and so does its Undo", async (page, f, seen) => {
+    const was = C.bytes(), now = "The bravo answer, now with a price.", then = "The bravo answer, in full.", inEditor = async () => { const e = await edText(page); return e && e.up ? e.said : e; };
+    await page.go("cards"); await focusRow(page, ids.bravo); await page.keyboard.press("Enter"); await settle(page);
+    seen.open = await inEditor(); f.open = seen.open === now;
+    await page.go("archive"); await page.told(); await page.tap('#main [data-act="ar-view"][data-v="reps"]'); await page.tap(rev(ids.bravo) + " .tw-b");
+    await page.evaluate(() => { const b = document.querySelectorAll('#main .reg tr.pick [data-act="ar-text"]'); b[b.length - 1].click(); }); await settle(page);
+    await page.go("cards"); seen.view = await inEditor(); const first = C.draft().cards.find((c) => c.id === ids.bravo); f.view = seen.view === then;
+    await pressUndo(page); seen.viewBack = await inEditor(); f.viewBack = seen.viewBack === now && same(was, C.bytes());
+    await page.evaluate(() => { const b = document.querySelectorAll('.edw #cardHist [data-act="hist-restore"]'); b[b.length - 1].click(); }); await settle(page);
+    seen.own = await inEditor(); const second = C.draft().cards.find((c) => c.id === ids.bravo); f.own = seen.own === then && JSON.stringify([first.title, first.body]) === JSON.stringify([second.title, second.body]);
+    await pressUndo(page); seen.ownBack = await inEditor(); f.ownBack = seen.ownBack === now && same(was, C.bytes());
+  });
+  await leg("ap11", "the editor's History and the Archive's Replies name the same revisions for a reply, one reworded while retired and one new to the Archive with them", async (page, f, seen) => {
+    const history = async (k) => { await page.go("cards"); await page.evaluate(() => { const b = document.querySelector('#main [data-act="card-view"][data-v="all"]'); if (b) b.click(); }); await settle(page); await focusRow(page, ids[k]); await page.keyboard.press("Enter"); await settle(page);
+      return page.evaluate(() => Array.from(document.querySelectorAll(".edw #cardHist .hrow")).filter((r) => /added|restored|title|text/.test(Array.from(r.querySelectorAll(".chip")).map((c) => c.textContent).join())).map((r) => (/rev\s(\d+)/.exec(r.querySelector("span").textContent) || [])[1])); };
+    const view = async (k) => { await page.go("archive"); await page.told(); await page.evaluate(() => { const b = document.querySelector('#main [data-act="ar-view"][data-v="reps"][aria-checked="false"]'); if (b) b.click(); }); await settle(page);
+      if (!(await page.evaluate((q) => document.querySelector(q).getAttribute("aria-expanded") === "true", rev(ids[k])))) await page.tap(rev(ids[k]) + " .tw-b");
+      return page.evaluate((id) => Array.from(document.querySelectorAll("#main .reg tr.pick")).filter((r) => r.getAttribute("data-id").includes(id)).map((r) => (/Revs? ?(\d+)/.exec(r.textContent.replace(/\u00a0/g, " ")) || [])[1]), ids[k]); };
+    seen.before = await history("charlie"); f.before = seen.before.join() === "1"; await page.key("Escape");
+    await S.saveCard(C.dir, ids.charlie, { body: { en: "Reworded while retired." } });
+    await publishFull({ project: C.dir, notes: "Fifteen.", now: "2026-09-25T10:00:00.000Z" });
+    for (const k of ["charlie", "bravo", "alpha"]) { const v = await view(k), h = await history(k); seen[k] = [v, h]; f[k] = v.length > 0 && v.join() === h.join(); await page.key("Escape"); }
+    f.reworded = seen.charlie[0].join() === "15,1";
+  });
+  await leg("ap9", "one revision: its replies are counted, its note stands and nothing is compared", async (page, f, seen) => {
+    seen.one = await page.text("#main .reg"); f.one = /Rev 1 ?First revision, 4 replies/.test(seen.one) && /Its texts are under Replies\./.test(seen.one);
+    await catalog(0); await page.reload({ waitUntil: "load" }); await page.waitForFunction(() => document.querySelectorAll("#main tr.pick").length >= 1, { timeout: 20000 }); await sleep(600);
+    await page.go("archive"); seen.none = await page.text("#main"); f.none = /Nothing published yet ?Every published revision is kept here/.test(seen.none) && await page.evaluate(() => !document.querySelector("#main .th.on") && document.querySelector("#q").disabled);
+  }, 1);
+} finally {
+  await browser.close(); server.close();
+  if (!KEEP) dropScratch(SCRATCH, "archive-page");
+}
+const ran = ONLY ? 1 : LEGS.length;
+if (checks !== ran) { process.stdout.write("  FAIL every leg ran: " + checks + " of " + ran + "\n"); fails++; }
+process.stdout.write("\narchive-page: " + (checks - fails) + " of " + checks + " held\n");
+process.exit(fails ? 1 : 0);

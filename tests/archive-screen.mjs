@@ -2,11 +2,10 @@
  *
  *     node tests/archive-screen.mjs [--keep]
  *
- * THE CLAIM IS THAT THE DIFF ON THE SCREEN IS THE DIFF `node tools/diff.mjs` PRINTS, so the
- * measurement is both of them: a project is published three times with a known change between
- * each, two editions are picked in a real window, and the lines the pane shows are held against
- * the lines the command line writes to its own stdout - not against src/diff.mjs, which is what
- * both of them call and would therefore agree with either.
+ * THE CLAIM IS THAT THE COMPARISON ON THE SCREEN TELLS OF WHAT `node tools/diff.mjs` PRINTS: a
+ * project is published three times with a known change between each, two revisions are compared in
+ * a real window, and the replies and the rest the table shows are held against those the command
+ * line names on its own stdout.
  *
  * THE EXPORT IS THE ROLLBACK PATH (spec 3.2: any rev exportable, the engine handles the rollback)
  * and a rollback that hands a desk nearly the right file is worse than none, so the exported
@@ -29,7 +28,6 @@ import { windowWall } from "./window-wall.mjs";
 import * as Engine from "../src/engine.mjs";
 import { publishFull, json, editionsIn, PROJECT_FILE, DRAFT_FILE, ARCHIVE,
          CATALOG_IN_ARCHIVE } from "../src/publish.mjs";
-import { parseDiffLine } from "../src/diff.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { dayWords } from "./date-words.mjs";
 import { pressWhen, settleOn } from "./press.mjs";
@@ -85,31 +83,6 @@ function catalogOf(F, n) {
 function writeDraft(dir, catalog) {
   fs.writeFileSync(path.join(dir, DRAFT_FILE), json(catalog), "utf8");
 }
-
-/* COUNTS:PREDICATES
-   Members that must be there, in order where the order is the claim.
-   One more member still passes. A missing member is named. A floor stays
-   where a scanner that saw nothing would otherwise pass. */
-function missingMembers(seen, required, ordered) {
-  const have = (seen || []).map(s => String(s));
-  if (!ordered) return required.filter(name => have.indexOf(String(name)) < 0);
-  let from = 0;
-  const missing = [];
-  for (const name of required) {
-    const at = have.indexOf(String(name), from);
-    if (at < 0) missing.push(name);
-    else from = at + 1;
-  }
-  return missing;
-}
-
-const ARCHIVE_HEADS = ["What changes", "Was", "Becomes"];
-function archiveHeadsHeld(heads) {
-  const missing = missingMembers(heads, ARCHIVE_HEADS, true);
-  if ((heads || []).length < ARCHIVE_HEADS.length) missing.push("columns under " + ARCHIVE_HEADS.length);
-  return { ok: missing.length === 0, missing };
-}
-/* COUNTS:END */
 
 /* UNDOING A RESTORE ASKS FIRST WHEN A LATER EDIT WOULD GO.
    The count is the journal entries after the rollback. Yes drops them. No leaves the edit and
@@ -225,7 +198,7 @@ async function s5UndoHold() {
     const nb = (t) => String(t).replace(/\u00a0/g, " ");
     const plSentence = nb(Tbl.T("The changes made after it are dropped too: {N}.", { N: 1 }));
     const plYes = Tbl.T("Confirm"), plNo = Tbl.T("Cancel"), plAsks = Tbl.T("Undo this restore?");
-    P.S.rollLater = 1;
+    P.S.prRoll = { n: 1, later: 1 };
     const plBubble = String(P.__get("undoRestoreCoverHtml")());
     Tbl.force("en");
     const plPresses = Array.from(plBubble.matchAll(/<button[^>]*>([^]*?)<\/button>/g), (m) => plain(m[1]));
@@ -324,7 +297,8 @@ async function main(argv) {
     renameTag: (...a) => { wayCalls.push("renameTag"); return wayWire(S.renameTag(...a)); },
     saveCard: (...a) => { wayCalls.push("saveCard"); return wayWire(S.saveCard(...a)); },
     changesSince: (...a) => wayWire(S.changesSince(...a)),
-    archiveTimeline: (...a) => wayWire(S.archiveTimeline(...a)),
+    archive: (...a) => wayWire(S.archiveTimeline(...a)),
+    archiveStory: (...a) => wayWire(S.archiveStory(...a)),
   };
   const wayHome = loadPage({ api: wayApi, uiLang: "en" });
   const wayP = wayHome.page;
@@ -332,28 +306,18 @@ async function main(argv) {
   const wayArch = await S.archiveTimeline(wayDir);
   Object.assign(wayP.S, {
     open: wayOpen, screen: "project", section: "archive", lang: "en", arch: wayArch,
-    diff: null, pair: [], err: null, undo: null, cover: null, sent: "",
+    err: null, undo: null, cover: null, sent: "",
   });
-  await (wayP.ACTS["arch-restore"] || (() => null))({ getAttribute: (k) => k === "data-e" ? wayEds[0] : null });
-  const wayDlg = String(wayHome.node("#dlg").innerHTML).replace(/<[^>]*>/g, " ")
-    .replace(/&#39;/g, "'").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
-  checkS5(wayDlg.indexOf("exactly") < 0
-        // MOVED (wording): && wayDlg.indexOf("The catalog's id, rev, date and the lead's note stay as they are, and so does a category rename not yet published.") >= 0
-        && wayDlg.indexOf("Its revision number, date and note are kept.") >= 0 && wayDlg.indexOf("category rename") < 0
-        && wayDlg.indexOf("even after a later edit") >= 0,
-    // MOVED (wording): "s5a the cover promises only what stays true: id, rev, date and the lead's note stay as they are, and"
-    "s5a the cover promises only what stays true: the revision number, date and note are kept, and no category rename is promised, and"
-    + " Changes reaches the pre-restore draft after a later edit: " + wayDlg.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim());
   wayP.queueTagSave(wayShelf, "en", "Renamed shelf");
-  await (wayP.ACTS["arch-restore-go"] || (() => null))();
+  await (wayP.ACTS["ar-restore"] || (() => null))({ getAttribute: (k) => k === "data-id" ? wayEds[0] : null });
   const wayRestored = JSON.parse(fs.readFileSync(wayAt, "utf8"));
   const wayEdition = JSON.parse(fs.readFileSync(path.join(wayDir, ARCHIVE, wayEds[0], CATALOG_IN_ARCHIVE), "utf8"));
   checkS5(wayCalls.indexOf("renameTag") >= 0 && wayCalls.indexOf("renameTag") < wayCalls.indexOf("restoreEdition")
         && wayBare(wayRestored) === wayBare(wayEdition)
         && wayOwn(wayRestored) === wayOwn(wayPre)
         && ((wayRestored.tags[0].label || {}).en) === "Shelf"
-        && wayP.S.undo != null,
-    "s5b the pending rename is sent first and does not land on the restored draft; id, rev, date"
+        && wayP.S.undo != null && wayP.S.cover === null,
+    "s5b no question is asked, the pending rename is sent first and does not land on the restored draft; id, rev, date"
     + " and the note stay, and the undo bar is up until a later edit: " + wayCalls.join(","));
   wayP.queueSave(wayCard.card.id, { body: { en: "Body typed after the restore." } });
   const wayFlushed = await wayP.flush();
@@ -388,7 +352,7 @@ async function main(argv) {
     env: { STUDIO_TEST_SAVE: sent },
   });
 
-  let timeline = null, onScreen = null, exported = null, summaryLine = "";
+  let timeline = null, onScreen = null, exported = null;
   try {
     const page = studio.page;
     const press = async (sel, ms) => {
@@ -402,52 +366,38 @@ async function main(argv) {
     await press('[data-act="section"][data-v="archive"]', 800);
     await settleOn(page, '(window.STUDIO_READY || {}).screen === "archive"', { bound: 30000 });
 
-    timeline = await state(`Array.from(document.querySelectorAll('#main tr[data-act="arch-pick"]'))
-      .map(tr => Array.from(tr.querySelectorAll("td:not(.tk)")).slice(0, 4).map(td => td.textContent))`);
-    /* The three went out on one day, so a row says its rev and that day, and its own folder's name is the row's data-e. */
-    const order = await state(`Array.from(document.querySelectorAll('#main tr[data-act="arch-pick"]')).map(tr => tr.getAttribute("data-e"))`);
-    check(timeline.length === 3 && order.join() === eds.slice().reverse().join()
-      && timeline.every((r, i) => r[0].replace(/\s+/g, " ") === "rev " + (3 - i) && r[1].replace(/\s+/g, " ") === dayWords(order[i]))
-      && timeline[0][2] === "3"
-      && timeline[2][3] === "The first one.",
-      "1a the timeline lists every edition newest first, its rev before its dated edition (board 902), what it held and the"
-      + " note written at the time: " + JSON.stringify(timeline) + " for " + JSON.stringify(order));
+    const list = "#main .reg tr.cat[data-list]", bar = async (said) => {
+      await settleOn(page, 'Array.from(document.querySelectorAll("#bulk button")).some((b) => b.textContent.trim() === ' + JSON.stringify(said) + ")", { bound: 30000 });
+      await page.evaluate("Array.from(document.querySelectorAll('#bulk button')).find((b) => b.textContent.trim() === " + JSON.stringify(said) + ").setAttribute('data-press', '1')");
+      await press('#bulk [data-press="1"]', 900);
+    };
+    await settleOn(page, 'document.querySelectorAll("' + list + '").length === 3 && !/Being read/.test(document.querySelector("#main").textContent)', { bound: 30000 });
+    timeline = await state(`Array.from(document.querySelectorAll('${list}')).map((r) => [r.getAttribute("data-id"), r.querySelector(".cat-n").textContent, r.textContent.replace(/\\s+/g, " ")])`);
+    const order = eds.slice().reverse();
+    check(timeline.length === 3 && timeline.map((r) => r[0]).join() === order.join()
+      && timeline.every((r, i) => r[1].replace(/\s+/g, " ") === "Rev " + (3 - i) && r[2].indexOf(dayWords(order[i]).replace(/\s+/g, " ")) >= 0) && timeline[2][2].indexOf("The first one.") >= 0,
+      "1a the list holds every revision newest first, each with its number, its day and the note written at the time: " + JSON.stringify(timeline));
 
-    /* Two picked, in the wrong order on purpose: a diff reads from the older to the newer. */
-    await press('tr[data-act="arch-pick"][data-e="' + eds[2] + '"]', 350);
-    await press('tr[data-act="arch-pick"][data-e="' + eds[1] + '"]', 900);
-    await settleOn(page, 'document.querySelectorAll("#main .pane:last-of-type tr td").length > 0', { bound: 30000 });
-    const shown = await state(`{
-      rows: Array.from(document.querySelectorAll("#main .pane:last-of-type tr"))
-        .filter(tr => tr.querySelector("td"))
-        /* a cut end fades on screen (.fo-l, .fo-r) where the command line prints three dots: read back as the dots */
-        .map(tr => ({ cells: Array.from(tr.querySelectorAll("td")).map(td => (td.querySelector(":scope > .fo-l") ? "..." : "")
-                        + td.textContent + (td.querySelector(":scope > .fo-r") ? "..." : "")),
-                      title: tr.getAttribute("title") || "" })),
-      heads: Array.from(document.querySelectorAll("#main .pane:last-of-type th"))
-        .map(e => e.textContent),
-      head: (document.querySelector("#main .pane:last-of-type h3") || {}).textContent || "",
-      summary: (document.querySelector("#main .pad > .lede") || {}).textContent || "",
-      sel: Array.from(document.querySelectorAll("#main tr.sel")).map(tr => tr.getAttribute("data-e")),
-    }`);
-    onScreen = shown.rows; summaryLine = shown.summary;
-    check(shown.sel.length === 2 && shown.head === "What changes",
-      "1b two rows picked and the pane is there without a button between: "
-      + JSON.stringify(shown.sel));
-    /* BOARD 479: the diff is shown in the Proposals renderer's three columns. The headings are
-       that renderer's own words, and they are read off the screen rather than assumed. */
-    const heads1 = archiveHeadsHeld(shown.heads);
-    check(heads1.ok,
-      "1c in the Proposals renderer's columns"
-      + (heads1.missing.length ? ", missing " + heads1.missing.join(", ") : "")
-      + ": " + JSON.stringify(shown.heads));
+    /* Two selected, the newer first on purpose: a comparison reads from the older to the newer. */
+    await press(list + '[data-id="' + eds[2] + '"] .cbx', 350);
+    await press(list + '[data-id="' + eds[1] + '"] .cbx', 350);
+    const picked = await state(`Array.from(document.querySelectorAll("${list}.sel")).map((r) => r.getAttribute("data-id"))`);
+    check(picked.length === 2, "1b two revisions are selected by their boxes: " + JSON.stringify(picked));
+    await bar("Compare");
+    await settleOn(page, 'document.querySelectorAll("#main .reg tr.pick").length > 0', { bound: 30000 });
+    onScreen = await state(`Array.from(document.querySelectorAll("#main .reg tr.pick")).map((r) => ({ id: String(r.getAttribute("data-id")).split("|")[1], said: r.textContent.replace(/\\s+/g, " ").trim(), title: r.getAttribute("title") || "" }))`);
+    const head = await state(`(document.querySelector("${list} .cat-n") || {}).textContent || ""`);
+    check(head.replace(/\s+/g, " ") === "Rev 2 to rev 3", "1c the comparison stands in the same table, from the older to the newer: " + JSON.stringify(head));
+    await page.keyboard.press("Escape"); await sleep(400);
+    check(await state(`document.querySelectorAll('${list}').length`) === 3, "1d Escape goes back to the list");
 
     /* ---- the export -------------------------------------------------------------------------- */
-    await press('[data-act="arch-export"][data-e="' + eds[0] + '"]', 900);
-    /* The export names a chip (board 976, item 11). The eye reads the last two steps; the whole
-       path, which this holds to the file on disk, is the chip's data-path. */
-    await settleOn(page, '((document.querySelector("#main .pad > .lede:last-of-type [data-ctx=path]") || {}).getAttribute("data-path") || "").trim() !== ""', { bound: 30000 });
-    exported = await state(`(document.querySelector("#main .pad > .lede:last-of-type [data-ctx=path]") || {}).getAttribute("data-path") || ""`);
+    await page.keyboard.press("Escape"); await sleep(300);
+    await press(list + '[data-id="' + eds[0] + '"] .cbx', 350);
+    await bar("Export");
+    /* The eye reads the path's last two steps; the whole path, held to the file on disk, is the chip's data-path. */
+    await settleOn(page, '!!document.querySelector("#main .reg [data-ctx=path][data-path]")', { bound: 30000 });
+    exported = await state(`(document.querySelector("#main .reg [data-ctx=path]") || {}).getAttribute("data-path") || ""`);
   } finally {
     await studio.shut();
   }
@@ -464,58 +414,18 @@ async function main(argv) {
   check(r.status === 1 && cli.length > 0,
     "2a node tools/diff.mjs printed " + cli.length + " line(s) and exited " + r.status
     + ", which is its code for \"they differ\"");
-  /* THE ROWS ARE HELD TO THE LINES THEY WERE MADE FROM: the pane words each row in the interface's language, by title and by
-     field, so what it shows is no longer the command line's text; what stays one is the lines, which the host makes the rows
-     from and keeps on each row. */
-  const flat = (v) => String(v).replace(/\s+/g, " ").trim();
-  const want = cli.map(flat);
-  const host = await S.diffEditions(dir, eds[1], eds[2]);
-  const off = host.lines.findIndex((l, i) => flat(l) !== want[i]);
-  const dropped = cli.filter(l => /^header +(rev|date)\b/.test(l)).length;
-  check(host.lines.length === cli.length && off < 0 && host.rows.length === cli.length - dropped && onScreen.length === host.rows.length
-        && host.rows.every(r => want.indexOf(flat(r.line)) >= 0),
-    "2b the host's lines are the command line's lines, in that order (" + host.lines.length + " against " + cli.length + "), and the pane has a row"
-    + " for each of them but the revision number's and the date's (" + onScreen.length + " rows)"
-    + (off < 0 ? "" : "\n       host: " + JSON.stringify(flat(host.lines[off])) + "\n       cli:  " + JSON.stringify(want[off])));
-  /* AND NO ROW SHOWS AN ID, A FILE'S FIELD NAME OR THE LINE ITSELF: the first column is the interface's own phrase, the thing's
-     title and the field's word. */
-  const raw = onScreen.findIndex(r => r.title !== "" || /\bc-\d|body|shelf|requests|\.pl|\.en/.test(r.cells[0]));
-  check(raw < 0, "2c with no id, no field's file name and no tooltip of the line on any row"
-    + (raw < 0 ? "" : ": " + JSON.stringify(onScreen[raw])));
-  /* THE PARSER, DRIVEN DIRECTLY OVER THE SAME LINES, so that what the screen showed and what
-     the module does cannot be two different things: one parser, and this is it. */
-  const parsed = cli.map(parseDiffLine);
-  const mismatched = parsed.filter((p, i) => flat(p.line) !== want[i]
-    || (p.was === null ? flat(p.what) !== want[i]
-        : flat(p.what + " " + p.was + " -> " + p.becomes) !== want[i]));
-  check(mismatched.length === 0 && parsed.some(p => p.was !== null)
-        && parsed.some(p => p.was === null),
-    "2d src/diff.mjs's own parser reads all " + parsed.length + " of the command line's lines"
-    + " back into themselves, " + parsed.filter(p => p.was !== null).length + " of them carrying"
-    + " values and " + parsed.filter(p => p.was === null).length + " not"
-    + (mismatched.length ? ": " + JSON.stringify(mismatched[0]) : ""));
-
-  const n = host.counts;
-  const wantSummary = [
-    n.added || n.removed || n.changed ? "Replies: " + n.added + " added, " + n.removed + " removed, " + n.changed + " changed (" + n.moved + " moved to another category)." : "",
-    n.tags ? "Changes to categories and scenarios: " + n.tags + "." : "",
-    n.header ? "Changes to catalog details: " + n.header + "." : "",
-  ].filter(Boolean).join(" ");
-  check(wantSummary !== "" && summaryLine === wantSummary,
-    "2e and the summary under it is said in the interface's words from the same counts the command line's summary line holds: " + JSON.stringify(summaryLine));
-  /* The two rows the fixture was built to produce, read off the SCREEN's own columns: the card
-     that moved shelf, whose two sides are two category names, and the body that changed, whose two
-     sides are two excerpts of the text. */
-  const moved = onScreen.filter(r => /^Reply moved/.test(flat(r.cells[0])));
-  const changed = onScreen.filter(r => /^Reply changedCard 1text PL/.test(flat(r.cells[0])));
-  check(moved.length === 1 && changed.length === 1
-        && !!flat(moved[0].cells[1]) && !!flat(moved[0].cells[2])
-        && !!flat(changed[0].cells[1]) && !!flat(changed[0].cells[2]),
-    "2f including the card that moved shelf, from " + JSON.stringify(flat(moved[0].cells[1]))
-    + " to " + JSON.stringify(flat(moved[0].cells[2])) + ", and the body that changed, with was"
-    + " and becomes in their own columns: "
-    + JSON.stringify(flat(changed[0].cells[1]).slice(0, 40)) + " -> "
-    + JSON.stringify(flat(changed[0].cells[2]).slice(0, 40)));
+  /* The command line prints a line a field, the table a row a reply: what is held is that each names the same replies, and every other
+     thing the command line names (the revision number and the date aside) has its row. */
+  const named = [...new Set(cli.map((l) => (/^(?:added|removed|changed|moved) +reply (\S+)/.exec(l) || [])[1]).filter(Boolean))].sort();
+  const others = cli.filter((l) => !/ reply /.test(l) && !/^header +(rev|date)\b/.test(l)).length;
+  const replies = onScreen.filter((r) => named.indexOf(r.id) >= 0);
+  check(named.length === 2 && replies.map((r) => r.id).sort().join() === named.join() && onScreen.length - replies.length <= others && (others === 0) === (onScreen.length === replies.length),
+    "2b the table names the replies the command line names, once each, and the rest beside them: " + JSON.stringify({ named, others, onScreen }));
+  check(onScreen.every((r) => r.title === "" && !/\bc-\d|body|shelf|requests|\.pl|\.en/.test(r.said)),
+    "2c with no id, no field's file name and no tooltip on any row");
+  const one = onScreen.find((r) => r.id === "c-1"), three = onScreen.find((r) => r.id === "c-3");
+  check(!!one && /jeden, i jeszcze jedno zdanie\./.test(one.said) && !!three && /Greeting/.test(three.said) && /Refunds/.test(three.said),
+    "2d including the reply that moved category, by both names, and the text that grew: " + JSON.stringify([one, three]));
 
   /* ---- the exported edition -------------------------------------------------------------------- */
 

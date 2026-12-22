@@ -450,8 +450,6 @@ input.field.naming{height:28px;padding:0 7px;font-weight:inherit}
    #9aa4b2 is 2.52:1 on white, and louder than --dim on the dark panel. */
 :root{--miss:#646e7e}
 .miss{color:var(--miss)}
-/* A date or a count that must not break across a line (ui/app.js unbroken). */
-.nw{white-space:nowrap}
 /* Read by a screen reader and drawn nowhere: #said, the status line (ui/app.js announce). */
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);
   white-space:nowrap}
@@ -679,8 +677,6 @@ tr.tag-row .row2 .btn.sm:hover,#main td.r-acts .btn.sm:hover{border-color:var(--
 #main td.r-acts,#main th.r-acts{width:1%;white-space:nowrap;text-align:right;padding-top:2px;padding-bottom:2px}
 /* A category's look as the table shows it: the icon drawn beside its name, the colour's dot beside its name, and a supporting
    category's blue tick (the desk's own blue, its first category hue); another's cell is empty. */
-.tg-look{display:flex;align-items:center;gap:8px}
-.tg-ic{width:18px;height:18px;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .tg-dot{display:block;width:14px;height:14px;border-radius:50%;background:var(--ecat);flex:0 0 auto}
 /* THE PANE THAT HOLDS THE CARDS TABLE SCROLLS SIDEWAYS (polish 02, fault 8): in Polish with a card open the table was wider than its
    half of the row, and .pane clips, so the last column was cut with no way to reach it. The table keeps the whole width since the
@@ -759,7 +755,6 @@ tr.tag-row .row2 .btn.sm:hover,#main td.r-acts .btn.sm:hover{border-color:var(--
    wording, which is the half a reviewer opened the screen for - is off the screen with no
    scrollbar to reach it. Wrapped it is 1038px over two lines, 35px tall becoming 49px. This is
    the only place in Studio that paints a line of arbitrary length. */
-#main td.diff{white-space:pre-wrap;word-break:break-word}
 /* A PATH IN A COVER WRAPS, and this is the same fault as the line above in a different room. A
    cover's body is 518px wide and does not grow; the file a person picked for an upgrade is shown
    under its name, and a 145-character path wants 1062px, so its right edge landed at x=1472
@@ -1451,6 +1446,7 @@ section.sp{background:var(--panel);border:1px solid var(--line);border-radius:va
 .reg .th{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 6px;margin-left:-6px;border-radius:6px;
   font:600 11.5px/14px var(--sans);letter-spacing:.6px;text-transform:uppercase;color:var(--dim);white-space:nowrap}
 .reg .th:hover{color:var(--ink);background:color-mix(in srgb,var(--ink) 5%,transparent)}
+.reg .th.still{pointer-events:none}
 .reg .th .ar{width:8px;height:8px;opacity:0;flex:0 0 auto}
 .reg .th:hover .ar{opacity:.4}
 .reg .th.on{color:var(--ink)} .reg .th.on .ar{opacity:1;color:var(--mark)} .reg .th.on.desc .ar{transform:rotate(180deg)}
@@ -1537,6 +1533,40 @@ section.sp{background:var(--panel);border:1px solid var(--line);border-radius:va
 @container reg (max-width:760px){ .reg.pt-variables col.k-sc{width:0} .reg.pt-variables .c-sc{visibility:hidden;padding-right:0} .reg.pt-variables col.k-t,.reg.pt-request col.k-t{width:37%} }
 /* too narrow for every chip: new is the row's dot, No replies the dash in its column, and the last chip stands whole */
 @container reg (max-width:760px){ .reg.pt-request .w-c .st.new:not(:only-child),.reg.pt-variables .w-c .st.new:not(:only-child),.reg.pt-request .w-c .st.miss:has(+ .st.miss){display:none} }
+/* The Archive, on the same table: a revision's note beside its number, what moved in a text word by word, and one wording read whole */
+@container reg (min-width:801px){ .reg.pt-archive .cfx{grid-template-columns:minmax(120px,auto)} }
+@container reg (min-width:1090px){ .reg.pt-archive .cfx{grid-template-columns:minmax(196px,max-content)} }
+.pt-archive .cn .cbx{flex:none}
+.pt-archive tr.cat[data-list] .cat-n{flex:none}
+.pt-archive td.cf>span{display:block;overflow:hidden}
+.ar-n{flex:1 1 auto;min-width:0;margin-left:10px;overflow:hidden;white-space:nowrap;font-size:13px;color:var(--dim);
+  -webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 22px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 22px),transparent)}
+.pt-archive tr.ar-note td{color:var(--ink)}
+.ar-l{font-style:normal;color:var(--dim)}
+.pt-archive .w-b ins,.ar-bub ins{text-decoration:none;border-radius:3px;padding:1px 3px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.pt-archive .w-b ins{background:color-mix(in srgb,var(--mark) 14%,transparent);color:var(--ink)}
+.pt-archive .w-b del{color:var(--dim)}
+.ar-bub{z-index:46;box-sizing:border-box;padding:13px 16px 12px;font-size:14px;line-height:1.55}
+#main .ar-bub p{margin:0;color:var(--bub-ink);max-width:none;font-size:14px;line-height:1.55}
+#main .ar-bub .ar-bt p{white-space:pre-wrap;overflow-wrap:anywhere}
+.ar-bh{display:flex;align-items:flex-start;gap:12px;margin-bottom:8px}
+.ar-bh p{flex:1 1 auto;min-width:0}
+.ar-bh p b{display:block;font-weight:600}
+.ar-bh p span{opacity:.82;font-size:13px}
+.ar-steps{flex:none;display:flex;align-items:center;gap:4px;font-size:13px;white-space:nowrap}
+.ar-steps span{padding:0 4px;font-variant-numeric:tabular-nums}
+.ar-st{width:28px;height:28px;display:grid;place-items:center;padding:0;border:0;border-radius:7px;background:rgba(0,0,0,.14);color:#fff}
+.ar-st:hover{background:rgba(0,0,0,.26)}
+.ar-st[disabled]{opacity:.4;pointer-events:none}
+.ar-st .ic{width:15px;height:15px}
+.ar-bt{max-height:min(300px,40vh);overflow:auto;margin:0 -4px;padding:0 4px}
+.ar-bt p+p,.ar-bt h4+p{margin-top:2px}
+#main .ar-bub h4{margin:12px 0 0;font:600 12.5px var(--sans);color:var(--bub-ink);opacity:.82;text-transform:none;letter-spacing:0}
+.ar-bub ins{background:rgba(255,255,255,.22);color:#fff}
+.ar-bub del{opacity:.66}
+.ar-bacts{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:12px}
+.ar-bacts .ar-now{margin-right:auto;font-size:13px;opacity:.85}
+.ar-bub :is(button,.ar-bt):focus-visible{outline:2px solid #fff;outline-offset:1px}
 #linkFind{margin-top:10px}
 .lk-list{max-height:min(46vh,420px);overflow:auto;margin-top:10px}
 .lk-r{display:flex;align-items:center;gap:10px;min-height:var(--row-h);padding:0 4px;content-visibility:auto;contain-intrinsic-height:var(--row-h)}
@@ -1585,13 +1615,6 @@ section.sp{background:var(--panel);border:1px solid var(--line);border-radius:va
 .hist .hrow.now i{background:var(--solid);border-color:var(--solid)}
 .hist .hrow .hnote{color:var(--ink);font-size:13.5px;min-width:0;overflow-wrap:anywhere}
 .hist .hacts{display:flex;gap:8px;padding:4px 0 0 21px}
-.hstrip{display:flex;align-items:center;gap:0;padding:14px}
-.hstrip .hline{flex:1 1 20px;height:1px;background:var(--line-strong);min-width:12px}
-.hstrip .hnode{display:grid;gap:2px;justify-items:center;padding:6px 14px;border:1px solid var(--line-strong);
-  border-radius:var(--radius-sm);background:var(--panel);flex:0 0 auto}
-.hstrip .hnode.on{border:2px solid var(--solid);padding:5px 13px}
-.hstrip .hnode b{font-size:13.5px}
-.hist-h1 .nw{font-weight:700}
 .undo{flex:0 0 auto;position:relative;z-index:2;background:var(--chrome);border-top:1px solid var(--line);
   padding:9px var(--app-pad);display:flex;align-items:center;gap:12px;font-size:13.5px}
 /* The ticked cards' bar's words start where the page does, beside the rail at every width. */
@@ -2700,8 +2723,6 @@ body[data-discs="6"]{--disc-room:348px}
 #main > .pad.projects{padding-right:max(var(--app-pad),var(--disc-room,0px))} body[data-discs] #main .newcat{padding-right:var(--disc-room)} body[data-discs] #main .sx-page{padding-right:max(var(--app-pad),var(--disc-room,0px))} /* plant:ce-gutter */
 /* The Archive's revisions end in their buttons, under the corner at a narrow window: its page ends the corner's height lower, so
    the last row scrolls clear of it and nothing is made narrower. */
-body[data-discs] #main > .pad.arch-page{padding-bottom:calc(var(--disc-inset) + var(--disc))}
-#main .arch-page tr.pick .n{margin-left:6px;font-size:12.5px;color:var(--dim)}
 /* ---- THE PUBLISHING WINDOW: the press (the designer's sheet, ui/app.js coverHtml). A mode of the whole window under the band,
    carried by the cover's host: violet is the edition, every neutral the sheet's, every length a tier. ---- */
 .scrim.press{top:var(--band-h);padding:0;display:block;background:var(--bg)}
@@ -3694,9 +3715,9 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 .dlg.bub .lp+.lp{border-top:1px solid rgba(255,255,255,.28);padding-top:9px}
 .dlg.bub .foot{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;align-items:center;background:none;
   margin-top:4px;padding:0;border-top:0}
-.dlg.bub .btn{background:rgba(0,0,0,.14);color:#fff;border-color:transparent;font-weight:600}
-.dlg.bub .btn:not([disabled]):hover,.dlg.bub .btn:not([disabled]):focus-visible{background:rgba(0,0,0,.26);color:#fff;border-color:transparent}
-.dlg.bub .btn.solid,.dlg.bub .btn.solid:not([disabled]):hover,.dlg.bub .btn.solid:not([disabled]):focus-visible{background:var(--bub-main,#fff);border-color:var(--bub-main,#fff);color:var(--bub-main-ink,var(--bub))}
+:is(.dlg.bub,.ar-bub) .btn{background:rgba(0,0,0,.14);color:#fff;border-color:transparent;font-weight:600}
+:is(.dlg.bub,.ar-bub) .btn:not([disabled]):is(:hover,:focus-visible){background:rgba(0,0,0,.26);color:#fff;border-color:transparent}
+:is(.dlg.bub,.ar-bub) .btn.solid,:is(.dlg.bub,.ar-bub) .btn.solid:not([disabled]):is(:hover,:focus-visible){background:var(--bub-main,#fff);border-color:var(--bub-main,#fff);color:var(--bub-main-ink,var(--bub))}
 .dlg.bub input:not([type=checkbox]):not([type=radio]),.dlg.bub textarea{box-sizing:border-box;margin:4px 0 0;padding:7px 9px;
   border:1px solid transparent;border-radius:8px;background:#fff;color:#0f172a;font:13.5px var(--sans)}
 .dlg.bub input:not([type=checkbox]):not([type=radio]){height:auto}
@@ -4584,5 +4605,6 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 <script src="org-people.js"></script>
 <script src="import-page.js"></script>
 <script src="page-table.js"></script>
+<script src="archive-page.js"></script>
 <script src="app.js"></script>
 </body></html>

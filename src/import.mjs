@@ -1041,6 +1041,6 @@ function writeImport(outDir, catalog, report, stem) {
   return { draftAt, lintAt };
 }
 
-export { NO_CATEGORY, idOf, noCategoryNote, engineFindings, importCsv, writeImport, NO_PRIMARY, REPORT_KIND, splitClauses, absentLanguages, awaitingOver, awaitingCards,
+export { idOf, NO_CATEGORY, noCategoryNote, engineFindings, importCsv, writeImport, NO_PRIMARY, REPORT_KIND, splitClauses, absentLanguages, awaitingOver, awaitingCards,
          lintBlock, bagOnly,
          SCHEMA };

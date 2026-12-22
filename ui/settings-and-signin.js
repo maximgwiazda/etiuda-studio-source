@@ -1966,6 +1966,7 @@ let doorButtonsWere = false;
     Object.assign(S.open.project, { rev: x.sent.rev, edition: x.sent.edition });
     Object.assign(S.open, { editions: x.sent.editions, kept: x.sent.kept, next: x.next });
     S.hist = null; S.arch = null;
+    if (S.undo && S.undo.n) S.undo = null; /* the list of changes began again with that publish, and its numbers with it */
   }
   /** The Publish window has said it, so the notice of that catalog's revision is not given after it. */
   function unsentTold() {

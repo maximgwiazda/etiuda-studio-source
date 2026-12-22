@@ -1260,12 +1260,12 @@ const CLOSED_STOPPED = new Set([
   "studio:variable-put", "studio:variable-delete", "studio:variable-mend", "studio:tag-link",
   "studio:card-add", "studio:card-duplicate", "studio:card-delete", "studio:card-retire", "studio:card-restore", "studio:card-undo",
   "studio:card-not-promise", "studio:pair-not-path", "studio:finding-left", "studio:number-dismiss",
-  "studio:card-history", "studio:card-restore-text", "studio:card-diff", "studio:find-places", "studio:replace-places",
+  "studio:card-history", "studio:card-restore-text", "studio:find-places", "studio:replace-places",
   "studio:cards-retire", "studio:cards-move", "studio:cards-delete", "studio:cards-undo", "studio:cards-commit", "studio:changes", "studio:changed-since",
   "studio:change-undo", "studio:cards-not-promise", "studio:rename", "studio:file-name",
   "studio:base-take",
   /* The archive's diff and rollback, the audit, publishing and statistics. */
-  "studio:diff", "studio:edition-restore", "studio:audit", "studio:publish-plan", "studio:publish", "studio:stats-span", "studio:stats",
+  "studio:archive-story", "studio:diff", "studio:edition-restore", "studio:audit", "studio:publish-plan", "studio:publish", "studio:stats-span", "studio:stats",
   /* Proposals and flags. */
   "studio:proposals", "studio:review-count", "studio:proposal-open", "studio:proposal-decide", "studio:proposal-revert", "studio:flag-keep", "studio:answer-undo",
   /* A project's team, its desks, people and seats, and the relay licence's lapse notice, which names projects. */
@@ -9583,8 +9583,8 @@ answer("studio:variable-rename", async (e, dir, from, to) => guard(async () => {
 
 /* A scenario linked to replies and taken off others, one change (src/studio.mjs linkTag). */
 answer("studio:tag-link", async (e, dir, id, what) => guard(async () => {
-  const ids = (l) => (Array.isArray(l) ? l.map(String) : []);
-  return thread.call("linkTag", projectDir(dir), String(id || ""), { add: ids(what && what.add), drop: ids(what && what.drop) });
+  const ids = (l) => (Array.isArray(l) ? l.map(String) : []), asked = what && typeof what === "object" ? what : {};
+  return thread.call("linkTag", projectDir(dir), String(id || ""), { add: ids(asked.add), drop: ids(asked.drop) });
 }));
 /* What Save writes for one variable, one deleted, and a name nothing fills given another variable's, each one change (src/studio.mjs
    putVariable, deleteVariable, mendVariableName). */
@@ -9685,13 +9685,9 @@ answer("studio:card-history", async (e, dir, id) => guard(async () => {
   return thread.call("cardHistory", projectDir(dir), String(id || ""));
 }));
 
-answer("studio:card-restore-text", async (e, dir, id, edition) => guard(async () => {
-  return thread.call("restoreText", projectDir(dir), String(id || ""), String(edition || ""));
-}));
-
-answer("studio:card-diff", async (e, dir, id, a, b) => guard(async () => {
-  return thread.call("diffCardEditions", projectDir(dir), String(id || ""), String(a || ""),
-    String(b || ""));
+/* `shown` is the reply as the page holds it, null where it holds none. One another Studio changed since is not replaced. */
+answer("studio:card-restore-text", async (e, dir, id, edition, shown) => guard(async () => {
+  return thread.call("restoreText", projectDir(dir), String(id || ""), String(edition || ""), ...(shown === undefined ? [] : [typeof shown === "object" ? shown : null]));
 }));
 
 /* FIND AND REPLACE, THE ACTS ON SEVERAL CARDS, AND THE SHEET ROUND TRIP (board 834, step 10, C09). The page names
@@ -9753,7 +9749,8 @@ answer("studio:changed-since", async (e, dir) => guard(async () => {
 }));
 
 answer("studio:change-undo", async (e, dir, n, spot, sure) => guard(async () => {
-  return thread.call("undoChange", projectDir(dir), Number(n) | 0, spot == null ? null : spot === "order" ? "order" : Number(spot) | 0, ...(sure === true ? [true] : []));
+  return thread.call("undoChange", projectDir(dir), Number(n) | 0, spot == null ? null : spot === "order" ? "order" : Number(spot) | 0,
+    ...(sure && typeof sure === "object" ? [{ later: Number(sure.later) | 0, unlisted: sure.unlisted === true }] : []));
 }));
 
 answer("studio:cards-not-promise", async (e, dir, pairs) => guard(async () => {
@@ -9802,12 +9799,24 @@ answer("studio:base-take", async (e, catalog) => guard(async () => {
   return inUseUp(r);
 }));
 
-/* THE ARCHIVE. Two reads and one copy, and the copy is the rollback path: the engine rolls a
-   desk back by being handed an earlier catalog, so Studio's whole part in it is handing over the
-   bytes it kept. */
+/* WHO SIGNED WHAT ANOTHER COMPUTER PUBLISHED, {key id: full name}: this Studio's own key is the signed-in person's, and the key of a
+   followed team's lead is theirs by the name the team keeps. A key no one is known for is left out. */
+async function signersNow() {
+  const out = {}, own = accountFullName();
+  try { const k = own ? (await signLib()).readKeyFile(await keyFileNow()) : null; if (k && k.keyId) out[k.keyId] = own; } catch { /* no key, or not one that reads */ }
+  try { const f = (await teamStore()).followingOf(await teamsAt(), vault), name = f && f.lead ? fullName(f.leadName) : ""; if (name && !out[f.lead.keyId]) out[f.lead.keyId] = name; } catch { /* no team followed here */ }
+  return out;
+}
+/* THE ARCHIVE: its list, what each revision changed, a comparison, a copy taken out as a file, and a revision restored to the draft. */
 answer("studio:archive", async (e, dir) => guard(async () => {
   /* The keys go with it only so a newer revision the team holds is taken in as the list is read. */
-  return thread.call("archiveTimeline", projectDir(dir), withHere({ leadKey: await keyFileNow(), teamKeys: (await teamsNow()).teamKeys }));
+  return thread.call("archiveTimeline", projectDir(dir), withHere({ leadKey: await keyFileNow(), teamKeys: (await teamsNow()).teamKeys, signers: await signersNow() }));
+}));
+
+/* What the revisions changed: what is kept beside them, or, for one named, that one read from the catalogs. One revision a call, so a save
+   made meanwhile waits for no more than one. */
+answer("studio:archive-story", async (e, dir, edition) => guard(async () => {
+  return thread.call("archiveStory", projectDir(dir), String(edition || ""));
 }));
 
 answer("studio:diff", async (e, dir, a, b) => guard(async () => {
@@ -9826,9 +9835,10 @@ answer("studio:export-pick", async (e, title, name, kind) => guard(async () => {
   return { file: chosen.keep("save", (r.canceled || !r.filePath) ? null : r.filePath) };
 }));
 
-/* A WHOLE EDITION BACK INTO THE DRAFT, from the Archive: the edition by its name, read from the project's own archive. */
-answer("studio:edition-restore", async (e, dir, edition) => guard(async () => {
-  return thread.call("restoreEdition", projectDir(dir), String(edition || ""));
+/* A WHOLE EDITION BACK INTO THE DRAFT, from the Archive: the edition by its name, read from the project's own archive. `shown` is the draft
+   as the page holds it: one another Studio wrote since is not replaced. */
+answer("studio:edition-restore", async (e, dir, edition, shown) => guard(async () => {
+  return thread.call("restoreEdition", projectDir(dir), String(edition || ""), ...(shown && typeof shown === "object" ? [shown] : []));
 }));
 
 answer("studio:export-edition", async (e, dir, edition, file) => !chosen.took("save", file, true)
@@ -9999,6 +10009,8 @@ answer("studio:publish", async (e, dir, o) => guard(async () => {
   const r = await underTeams(on.length ? on : [await teamKeyFor(projectDir(dir))], async () => { /* plant:publish-team-act */
     const out = await thread.call("publishProject", projectDir(dir), {
       notes: asked.notes, leadNotes: asked.leadNotes, override: asked.override, fileName: asked.fileName,
+      /* Who publishes, kept in the revision's report for the Archive; nothing the desks receive says it. */
+      by: accountFullName(),
       /* The draft's print the cover was painted from (publishPlan's `print`): a draft changed since is refused as "changed". */
       coverShowed: typeof asked.coverShowed === "string" ? asked.coverShowed : undefined,
       /* The place the cover showed (publishPlan's `folder`): a catalog bound elsewhere since is refused as "changed" too. */

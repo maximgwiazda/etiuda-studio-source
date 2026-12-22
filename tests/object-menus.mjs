@@ -340,14 +340,8 @@ const CHECKS = {
     const w = await world("om8");
     w.fire("contextmenu", ev("contextmenu", w.rowOf(w.ropes.dir).children[0]));
     await w.press("Show in folder");
-    await w.P.openDir(w.lamps.dir);
-    const file = path.join(w.lamps.dir, "archive", "2026-10-15-quay", "catalog.ec");
-    w.P.S.arch = { editions: [{ edition: "2026-10-15-quay", file }] };
-    const ed = node("tr", { "data-ctx": "edition", "data-act": "arch-pick", "data-e": "2026-10-15-quay" });
-    w.fire("contextmenu", ev("contextmenu", ed));
-    await w.press("Show in folder");
     const shown = w.calls.filter((c) => c[0] === "show").map((c) => c[1]);
-    if (JSON.stringify(shown) !== JSON.stringify([w.ropes.dir, file])) return no("om8", "shown " + JSON.stringify(shown));
+    if (JSON.stringify(shown) !== JSON.stringify([w.ropes.dir])) return no("om8", "shown " + JSON.stringify(shown));
     return true;
   },
   async om9() {
@@ -430,7 +424,6 @@ const CHECKS = {
          (ui/row-walk.js; tests/tables-select.mjs and tests/studio-lists-keys.mjs read them). Moved: were data-ctx="card" and data-ctx="tag". */
       "card rows": /data-ctx="row" data-where="card"/.test(row),
       "map nodes": /data-ctx="card" data-where="node"/.test(nodeHtml),
-      "editions": /data-ctx="edition" data-act="arch-pick"/.test(arch),
       "categories": /<tr class="cat[^"]*"[^>]* data-ctx="row" data-act="cat-pick" data-k="c" data-id="/.test(tagsHtml),
       "languages": /data-ctx="lang" data-v="pl"/.test(langRow),
       "proposals": /data-ctx="proposal" data-file="/.test(props),

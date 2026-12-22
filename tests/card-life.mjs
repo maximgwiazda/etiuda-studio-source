@@ -16,7 +16,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SELF = fileURLToPath(import.meta.url);
 const SCRATCH = path.join(ROOT, "scratch", "card-life");
-const EXPECTED = 66;
+const EXPECTED = 62;
 
 let asserted = 0, failed = 0, skipped = 0;
 const skip = (line) => { skipped++; process.stdout.write("  skip " + line + "\n"); };
@@ -206,9 +206,9 @@ async function main(argv) {
   const was4 = editionCard(4, ids.bravo), now = draftOf(dir).cards.find(c => c.id === ids.bravo);
   check(F.canonical(now.title) === F.canonical(was4.title) && F.canonical(now.body) === F.canonical(was4.body),
     "cl5a Restore this text from rev 4 makes the draft's card equal rev 4's for title and bodies");
-  check(rest.card.id === ids.bravo && rest.restored === published[4]
-        && F.canonical(rest.card.title) === F.canonical(was4.title),
-    "cl5b the answer is the card as written, for the page to take");
+  check(rest.restored === published[4] && rest.n > 0 && rest.did.kind === "text" && rest.did.rev === 4
+        && F.canonical(rest.draft.cards.find(c => c.id === ids.bravo).title) === F.canonical(was4.title),
+    "cl5b the answer is the draft as written, for the page to take, with the change's own number for its Undo");
   check(F.canonical(now.note) === F.canonical(noteBefore) && now.shelf === was4.shelf,
     "cl5c nothing but the title and the bodies moved: the card's note and category stand");
   check(now.bodyShape === was4.bodyShape && was4.bodyShape === "plain",
@@ -223,30 +223,17 @@ async function main(argv) {
   check(lintCatalog(draftOf(dir)).errors.length === 0, "cl5f the draft after it is a catalog the pinned lint reads");
 
   await S.retireCard(dir, ids.charlie);
+  await S.saveCard(dir, ids.charlie, { body: { en: "Written while it is retired." } });
   await S.restoreText(dir, ids.charlie, published[1]);
-  check(draftOf(dir).cards.find(c => c.id === ids.charlie).retired === true,
-    "cl5g Restore this text on a retired card leaves it retired: only the title and bodies come from the edition");
-  await S.restoreCard(dir, ids.charlie);
+  const charlie = draftOf(dir).cards.find(c => c.id === ids.charlie);
+  check(charlie.retired === true && charlie.body.en === editionCard(1, ids.charlie).body.en,
+    "cl5g Restore this text on a retired card restores the text and leaves it retired");
 
-  /* ---- 6. COMPARE, FILTERED TO THE CARD ------------------------------------------------------ */
+  /* ---- 6. THE ARCHIVE AFTER ALL OF IT ---------------------------------------------------------- */
 
-  const cmp = await S.diffCardEditions(dir, ids.bravo, published[4], published[9]);
-  const whole = await S.diffEditions(dir, published[4], published[9]);
-  check(!cmp.same && cmp.rows.length >= 1
-        && cmp.rows.every(r => r.what.indexOf(ids.bravo) >= 0) && cmp.rows.some(r => /text\.en/.test(r.what)),
-    "cl6a the comparison of rev 4 and rev 9 for a card has rows for that card alone, the body among them: "
-    + JSON.stringify(cmp.rows.map(r => r.what)));
-  check(whole.rows.length > cmp.rows.length && whole.rows.some(r => r.what.indexOf(ids.delta) >= 0),
-    "cl6b CONTROL: the Archive's own comparison of the same two editions also holds the other cards ("
-    + whole.rows.length + " rows against " + cmp.rows.length + ")");
-  const same = await S.diffCardEditions(dir, ids.bravo, published[10], published[12]);
-  check(same.same === true && same.rows.length === 0,
-    "cl6c two editions that differ for other cards and not for this one compare as the same");
-  check(cmp.heads.a.rev === 4 && cmp.heads.b.rev === 9 && cmp.heads.b.note === "Note for revision 9.",
-    "cl6d the answer names each edition's revision and the first line of its note, for the heading");
   const ar = treeHash(path.join(dir, ARCHIVE)).split("\n");
   check(archiveBefore.split("\n").every(l => ar.indexOf(l) >= 0),
-    "cl6e every file of the fourteen editions is still there with the hash it had at the start");
+    "cl6a every file of the fourteen editions is still there with the hash it had at the start");
 
   /* ---- 7. A WHOLE EDITION TAKEN BACK INTO THE DRAFT, FROM THE ARCHIVE ------------------------- */
 
@@ -365,9 +352,10 @@ async function main(argv) {
   const reordered = await S.publishProject(dir, { notes: "The intents swapped.", now: "2026-09-29T10:00:00.000Z" });
   const swapped = archivedCatalog(dir, reordered.edition).tags.filter(t => t.kind === "request").map(t => t.id);
   const cmp8 = await S.diffEditions(dir, ordered.edition, reordered.edition);
-  check(swapped.indexOf(r2) < swapped.indexOf(r1) && cmp8.lines.some(l => !/^header +(date|rev) /.test(l)),
-    "cl8d two editions whose only difference is the order of two intents show a line for it beside their rev and date: "
-    + JSON.stringify({ order: swapped.filter(id => id === r1 || id === r2), same: cmp8.same, lines: cmp8.lines }));
+  check(swapped.indexOf(r2) < swapped.indexOf(r1) && cmp8.items.length === 1 && cmp8.items[0].how === "order"
+        && cmp8.names[r1][lang8] === "Where is my order",
+    "cl8d two editions whose only difference is the order of two intents are told apart by it, and by nothing else: "
+    + JSON.stringify({ order: swapped.filter(id => id === r1 || id === r2), items: cmp8.items }));
 
   /* ---- 10. RESTORE THIS TEXT OVER LATER LANGUAGES ------------------------------------------------ */
 
@@ -421,8 +409,8 @@ async function main(argv) {
   const missed11 = await S.saveCard(dir10, one10, { body: { en: "Written after the restore." } });
   fs.rmdirSync(file11); fs.renameSync(file11 + ".aside", file11);
   const roll11 = (await S.changesSince(dir10)).list.find(e => e.did && e.did.kind === "rollback"), held11 = bytes11();
-  const no11 = await S.undoChange(dir10, roll11.n).then(() => null, e => String(e && e.message || e)), same11 = bytes11() === held11;
-  const yes11 = same11 && await S.undoChange(dir10, roll11.n, null, true).then(r => r.undone === roll11.n, () => false);
+  const no11 = await S.undoChange(dir10, roll11.n).then(r => (r.refused === "later" && r.unlisted === true ? "later" : null), () => null), same11 = bytes11() === held11;
+  const yes11 = same11 && await S.undoChange(dir10, roll11.n, null, { later: 0, unlisted: true }).then(r => r.undone === roll11.n, () => false);
   check(missed11.unlisted === true && roll11.unlisted === true && roll11.later === 0 && !!no11 && same11 && held11.includes("Written after the restore.") && yes11,
     "cl10a a restore's Undo is refused, the draft unchanged, while the draft holds a later change its list could not take, and goes on the yes: "
     + JSON.stringify({ missed: missed11.unlisted, row: [roll11.later, roll11.unlisted], refused: no11, same: same11, yes: yes11 }));
@@ -466,7 +454,7 @@ async function main(argv) {
       { mark: "cl-accept-journal", leg: "cl8a", rel: "src/studio.mjs", line: "  void 0;" },
       { mark: "cl-restore-later", leg: "cl9a", rel: "src/studio.mjs", line: "      if (was[f]) card[f] = JSON.parse(JSON.stringify(was[f]));" },
       { mark: "cl-first-alt", leg: "cl9c", rel: "src/studio.mjs", line: "    one = texts.join(\"\\n\\n\");" },
-      { mark: "cl-undo-unlisted", leg: "cl10a", rel: "src/studio.mjs", line: "      if (!rawRoll)" },
+      { mark: "cl-undo-unlisted", leg: "cl10a", rel: "src/studio.mjs", line: "      void 0;" },
       { mark: "cl-restore-off", leg: "cl9b", rel: "src/studio.mjs", line: "    const on = () => true;" },
       { mark: "not-other-notes", leg: "cl8c", rel: "src/studio.mjs",
         line: 'const NOT_OTHER = new Set(["cards", "facts", "hash", "sig", "rev", "date", "evaluation"]);' },

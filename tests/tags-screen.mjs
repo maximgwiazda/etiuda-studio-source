@@ -247,9 +247,9 @@ async function main(argv) {
     /* A refused name stays in its field to be corrected (sense pass item 14). */
     await type("#tw-text-en", "?");
     await press('[data-act="tw-create"]', 600);
-    await settleOn(page, '((document.querySelector("#edw-intent .kv .n") || {}).textContent || "").length > 0', { bound: 30000 });
+    await settleOn(page, '((document.querySelector("#edw-intent [data-err]") || {}).textContent || "").length > 0', { bound: 30000 });
     const kept = await state(`{ v: (document.querySelector("#tw-text-en") || {}).value,
-      said: (document.querySelector("#edw-intent .kv .n") || {}).textContent || "" }`);
+      said: (document.querySelector("#edw-intent [data-err]") || {}).textContent || "" }`);
     check(kept.v === "?" && kept.said.length > 0,
       "3z a refused name is still in its field beside the refusal: " + JSON.stringify(kept));
     await type("#tw-text-en", NEW_INTENT);

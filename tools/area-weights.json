@@ -122,6 +122,8 @@
   "tests/signin-renewal.mjs": 3,
   "tests/studio-key.mjs": 3,
   "tests/card-life-page.mjs": 2,
+  "tests/archive-story.mjs": 5,
+  "tests/archive-page.mjs": 75,
   "tests/card-next.mjs": 2,
   "tests/cards-sel-hover.mjs": 2,
   "tests/catalog-doors.mjs": 2,

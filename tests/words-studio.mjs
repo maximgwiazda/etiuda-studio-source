@@ -21,7 +21,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadPage } from "./page-stand-in.mjs";
 
-const EXPECTED = 9;
+const EXPECTED = 8;
 
 let asserted = 0, failed = 0;
 function check(cond, line) {
@@ -69,7 +69,6 @@ function check(cond, line) {
 
   // An edition in Archive offers Audit action, and pressing it opens the Audit screen on that edition
   P.S.section = "archive";
-  P.S.pair = [];
   const ED = "2026-11-08-01";
   P.S.arch = {
     editions: [
@@ -84,23 +83,14 @@ function check(cond, line) {
     auditLoadedWith = edition;
     return { edition, all: [edition], cards: [], counts: {} };
   };
-  const hasAuditBtn = archHtml.includes('data-act="arch-audit"') && archHtml.includes(P.T("Audit"));
   let actSuccess = false;
   if (P.ACTS && typeof P.ACTS["arch-audit"] === "function") {
     P.ACTS["arch-audit"]({ getAttribute: (attr) => (attr === "data-e" ? ED : "") });
     actSuccess = P.S.section === "audit";
   }
-  check(hasAuditBtn && actSuccess,
-    "b966 an edition's Audit action opens the screen for that edition");
+  check(actSuccess,
+    "b966 a revision's Audit opens the screen for that revision (the bar that offers it is tests/archive-page.mjs's)");
 
-  // A draft with no published editions offers none
-  P.S.section = "archive";
-  P.S.arch = { editions: [] };
-  P.paintArchive();
-  const draftHtml = (home.doc.querySelector("#main") || {}).innerHTML || "";
-  const draftOffersAudit = draftHtml.includes('data-act="arch-audit"');
-  check(!draftOffersAudit && draftHtml.includes(P.T("never published")),
-    "b966 a draft offers none");
 }
 
 /* ---- Part 3, wd6: a confirmation is a question that Confirm answers ------------------------------------------------------
@@ -124,8 +114,8 @@ function check(cond, line) {
      without a team name to hand. */
   const BUBBLES = [
     ["discard a new variable", "vrDiscardCoverHtml", "vr-discard-go", () => ({})],
-    ["restore to the draft", "restoreCoverHtml", "arch-restore-go", () => ({ restoreEd: "e-1", arch: { editions: [{ edition: "e-1", rev: 3 }] }, open: { dir: "C:/x", project: { rev: 3 } } })],
-    ["undo a restore", "undoRestoreCoverHtml", "undo-restore-go", () => ({ rollLater: 2 })],
+    ["undo a restore from its offer", "undoAskHtml", "undo-ask-go", () => ({ undoAsk: { later: 2 } })],
+    ["undo a restore", "undoRestoreCoverHtml", "undo-restore-go", () => ({ prRoll: { n: 1, later: 2 } })],
     ["reset Studio", "resetStudioCoverHtml", "do-reset-studio", () => ({ resetWord: "", resetBusy: false })],
     ["leave the team", "followLeaveCoverHtml", "do-follow-leave", () => ({})],
     ["stop publishing to a team", "teamLetGoCoverHtml", "do-team-letgo", () => ({})],
@@ -177,11 +167,15 @@ function check(cond, line) {
     "wd6b the page's sources hold a Confirm for exactly the entries' acts, " + BUBBLES.length + " bubbles: " + JSON.stringify({ asked, listed }));
 }
 
-/* Every Polish string of the table, comments aside: "wydanie" in any case but the one sentence about the program. */
+/* Every Polish string of the table, comments aside, and the text of the page, the shell and the packaged files: "wydanie" in any case but
+   the one sentence about the program. */
 {
   const table = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "ui", "lang.js"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
   const said = (table.match(/"(?:[^"\\\n]|\\.)*"/g) || []).filter((x) => /wydani|wydań/i.test(x) && x !== '"Otwiera stronę tego wydania"');
-  check(said.length === 0, "wd7 no Polish sentence calls a revision a wydanie: " + (said.length ? said.join(" ") : "none"));
+  const root = path.join(path.dirname(fileURLToPath(import.meta.url)), ".."), mostly = (dir, ends) => fs.readdirSync(path.join(root, dir)).filter((n) => ends.test(n) && n !== "lang.js").map((n) => dir + "/" + n);
+  const files = mostly("ui", /\.(js|html)$/).concat(mostly("shell", /\.(js|cjs|mjs|html)$/), mostly("packaging", /\.(txt|nsh)$/));
+  for (const f of files) for (const m of fs.readFileSync(path.join(root, f), "utf8").replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/[^\n]{0,60}(?:wydani|wydań)[^\n]{0,40}/gi)) said.push(f + ": " + m[0].trim());
+  check(files.length > 10 && said.length === 0, "wd7 no Polish sentence calls a revision a wydanie: " + (said.length ? said.join(" ") : "none"));
 }
 
 process.stdout.write("\nwords-studio  " + asserted + " assertion(s), " + failed + " failure(s)\n");

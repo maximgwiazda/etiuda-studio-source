@@ -377,8 +377,6 @@ async function pages(root) {
 
   /* The designer's words for where an undo now lives; only the reference to Changes changed. */
   const NEW = [
-    ["The restore can be undone from the list of changes in the Publish window, even after a later edit: the draft comes back as it was just before the restore, its unpublished changes included.",
-      "Przywrócenie można cofnąć na liście zmian w oknie publikacji, także po późniejszej edycji: szkic wróci do stanu sprzed przywrócenia, razem z nieopublikowanymi zmianami."],
     ["The removal can be undone from the list of changes in the Publish window.", "Usunięcie można cofnąć na liście zmian w oknie publikacji."],
     ["removing {CODE} discards its text from the draft: {CARDS}, {INTENTS}, {CATS}. Replies pinned to it: {PINS}. A published revision keeps a copy, and the removal can be undone from the list of changes in the Publish window. Ask again to remove it.",
       "usunięcie {CODE} usuwa jego tekst ze szkicu: {CARDS}, {INTENTS}, {CATS}. Odpowiedzi przypięte do niego: {PINS}. Kopia zostaje w opublikowanej wersji, a usunięcie można cofnąć na liście zmian w oknie publikacji. Ponowne kliknięcie usunie ten język."],
@@ -387,9 +385,9 @@ async function pages(root) {
   const unpaired = NEW.filter(([en, pl]) => Ppl.T(en) !== pl).map(([en]) => en.slice(0, 40));
   const texts = ["ui/app.js", "ui/lang.js", "src/studio.mjs"].map((f) => fs.readFileSync(path.join(ROOT, f), "utf8")).join("\n");
   const stale = (texts.match(/undone from Changes|na liście Zmiany/g) || []).length;
-  const framed = fs.readFileSync(path.join(ROOT, "src", "studio.mjs"), "utf8").indexOf(JSON.stringify(NEW[2][0])) >= 0;
+  const framed = fs.readFileSync(path.join(ROOT, "src", "studio.mjs"), "utf8").indexOf(JSON.stringify(NEW[1][0])) >= 0;
   check(!unpaired.length && !stale && framed,
-    "rv9 the restore's, the removal's and a language removal's sentences send the person to the list of changes in the Publish"
+    "rv9 the removal's and a language removal's sentences send the person to the list of changes in the Publish"
     + " window, in English and in Polish, and nothing names the Changes page", { unpaired, stale, framed });
 }
 

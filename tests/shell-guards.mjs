@@ -831,7 +831,7 @@ async function main() {
     const s = await loadShell("publish-pass", { env: { STUDIO_PROJECTS: root } });
     const said = { notes: "archive words", leadNotes: { en: "x", pl: "y" }, override: "an override", fileName: "first.ec",
                    licence: { state: "licensed" }, trustedKey: "page-key", released: "2099-01-01", licenceFile: "C:/page/own.js",
-                   trialFrom: "1999-01-01" };
+                   trialFrom: "1999-01-01", by: "Page Person" };
     await s.ask("studio:publish", "d", said);
     s.done();
     const got = s.calls.filter((c) => c[0] === "publishProject");
@@ -841,10 +841,10 @@ async function main() {
       "2i the publish channel hands the thread the lead's note for the edition as sent, beside the notes, the override and the file name: "
       + JSON.stringify([o.notes, o.leadNotes, o.override, o.fileName]));
     /* seat and seen joined (review xi): this Studio's own seat certificate and what it has seen, both the process's, never the page's. */
-    check(got.length === 1 && Object.keys(o).filter((k) => o[k] !== undefined).sort().join() === "fileName,leadKey,leadNotes,licenceFile,notes,override,pendingKeys,seen,teamKeys,unsealed,userData"
+    check(got.length === 1 && Object.keys(o).filter((k) => o[k] !== undefined).sort().join() === "by,fileName,leadKey,leadNotes,licenceFile,notes,override,pendingKeys,seen,teamKeys,unsealed,userData"
           && o.licenceFile !== "C:/page/own.js" && !("licence" in o) && !("trustedKey" in o) && !("released" in o)
-          && !("trialFrom" in o),
-      "2j the same publish hands it no licence, no key to trust, no release date and no first-run day from the page, and the licence file is the process's own: "
+          && !("trialFrom" in o) && o.by !== "Page Person",
+      "2j the same publish hands it no licence, no key to trust, no release date no first-run day and no name of who publishes from the page, and the licence file is the process's own: "
       + JSON.stringify(Object.keys(o).sort()) + " " + JSON.stringify(o.licenceFile));
   }
 

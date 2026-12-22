@@ -44,7 +44,7 @@ const WIRES = [
   ["undoDelete", "studio:card-undo", "undoDelete"],
   ["cardHistory", "studio:card-history", "cardHistory"],
   ["restoreText", "studio:card-restore-text", "restoreText"],
-  ["diffCardEditions", "studio:card-diff", "diffCardEditions"],
+  ["archiveStory", "studio:archive-story", "archiveStory"],
   /* and a whole edition back into the draft, from the Archive */
   ["restoreEdition", "studio:edition-restore", "restoreEdition"],
 ];
@@ -56,21 +56,15 @@ const PAGE_WORDS = ["Active {N}", "Retired {N}", "All {N}", "retired", "Retire",
   "Retired in this draft. Once the draft is published, the desks keep it out of sight, together with its stars, own edits and counts, until it is restored.",
   "History", "From the published revisions in the archive, as far back as the first.",
   "added", "title", "text", "restored", "details", "“{NOTE}”", "Compare", "Restore this text",
-  "Deleted the reply “{TITLE}”.", "Reply history: {TITLE}", "Pick any two revs to compare them in the Archive's table.",
-  "Restore the text of rev {N}",
-  "It comes back as a new change in the draft. Nothing in the archive changes.",
-  "Restore to the draft…", tableSaid("Restore rev {R} to the draft?").en, tableSaid("Restore this revision to the draft?").en,
-  tableSaid("The draft takes this revision's").en,
-  "The next Publish sends it out as revision {N}.",
-  "Nothing in the archive changes, and every revision already published stays as it is.",
-  "The restore can be undone from the list of changes in the Publish window, even after a later edit: the draft comes back as it was just before the restore, its unpublished changes included.",
+  "Deleted the reply “{TITLE}”.",
+  "Restore to the draft", "The text of “{TITLE}” from rev {N} is in the draft.",
   "Restored rev {R} ({EDITION}) to the draft.", "Restored revision {EDITION} to the draft.",
-  "The draft already holds this revision's content."];
+  "The draft already holds rev {N}."];
 const REFUSALS = ["Studio no longer remembers the deleted reply, so the deletion cannot be undone",
   "the catalog has changed since the reply was deleted, so the deletion can no longer be undone",
   "revision {E} holds no reply {ID}, so there is no text in it to restore"];
 const ACTS_NEW = ["card-view", "card-retire", "card-restore", "card-undo", "hist-compare", "hist-restore",
-  "hist-pick", "hist-back", "arch-restore", "arch-restore-go"];
+  "ar-restore", "ar-text", "undo-ask-go"];
 
 /** The Polish of an English key as ui/lang.js writes it, or null. The key is found as a JSON string
  *  followed by a colon, which is how every pair in the table is written. */
@@ -97,8 +91,8 @@ check(wireFaults.length === 0,
   + " through the worker, offered by the preload on that channel, and called by the page: " + JSON.stringify(wireFaults));
 
 const page = loadPage({ api: {}, uiLang: "en" }).page;
-/* an act is written either as a literal attribute or through seg(), the chrome's segmented control */
-const writtenActs = ACTS_NEW.filter(a => app.indexOf('data-act="' + a + '"') >= 0 || app.indexOf('seg("' + a + '"') >= 0);
+/* an act is written either as a literal attribute or through seg(), the chrome's segmented control, or ptAct(), a table row's button */
+const writtenActs = ACTS_NEW.filter(a => app.indexOf('data-act="' + a + '"') >= 0 || app.indexOf('seg("' + a + '"') >= 0 || app.indexOf('ptAct("' + a + '"') >= 0);
 check(ACTS_NEW.every(a => typeof page.ACTS[a] === "function") && writtenActs.length === ACTS_NEW.length,
   "cw2 each of the " + ACTS_NEW.length + " acts the new markup writes is a function in the page's act table, and each is"
   + " written into markup by something: " + writtenActs.length + " written");

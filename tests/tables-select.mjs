@@ -773,32 +773,31 @@ try {
       await S.addCard(pm.dir, shelf, "Wall " + n, "The wall " + n + " line.");
       await publishFull({ project: pm.dir, notes: "Number " + n, now: "2026-10-0" + n + "T10:00:00.000Z" });
     }
-    const was = { projects: handlers.projects, archive: handlers.archive, diff: handlers.diffEditions };
+    const was = { projects: handlers.projects, archive: handlers.archive, diff: handlers.diffEditions, story: handlers.archiveStory };
     const two = [{ dir, name: "Quayside", edited: 2 }, { dir: pm.dir, name: "Breakwater", edited: 1 }];
     handlers.projects = async () => ({ root, made: true, projects: two });
     handlers.archive = (d) => wire(S.archiveTimeline(d));
-    handlers.diffEditions = (...a) => wire(S.diffEditions(...a));
+    handlers.diffEditions = (...a) => wire(S.diffEditions(...a)); handlers.archiveStory = (...a) => wire(S.archiveStory(...a));
     ON = { dir: pm.dir, name: "Breakwater" };
     const lib = (page) => page.evaluate(() => ({ sel: Array.from(document.querySelectorAll('#main tr.sel[data-list="library"]')).map((r) => r.getAttribute("data-id")),
       on: Array.from(document.querySelectorAll('#main tr[data-list="library"] .cbx.on')).length, bar: (document.querySelector("#bulk:not([hidden])") || {}).textContent || "",
       tabs: Array.from(document.querySelectorAll('.tab[data-act="to-project"]')).length, here: !!document.querySelector("#main .lib-pane") }));
     const esc = (d) => String(d).replace(/\\/g, "\\\\");
     const row = (d) => '#main tr[data-list="library"][data-id="' + esc(d) + '"] td.t-title';
-    const arch = (page) => page.evaluate(() => ({ sel: Array.from(document.querySelectorAll('#main tr.sel[data-act="arch-pick"]')).map((r) => r.getAttribute("data-e")),
-      on: Array.from(document.querySelectorAll('#main tr[data-act="arch-pick"] .cbx.on')).map((r) => r.getAttribute("data-e")),
-      all: Array.from(document.querySelectorAll('#main tr[data-act="arch-pick"]')).map((r) => r.getAttribute("data-e")), panes: document.querySelectorAll("#main .arch-page .pane").length }));
+    const arch = (page) => page.evaluate(() => { const at = (q) => Array.from(document.querySelectorAll(q)).map((r) => (r.closest("tr") || r).getAttribute("data-id"));
+      return { sel: at("#main .reg tr.cat.sel[data-list]"), on: at("#main .reg tr.cat[data-list] .cbx.on"), all: at("#main .reg tr.cat[data-list]"), bar: (document.querySelector("#bulk:not([hidden])") || {}).textContent || "" }; });
     try {
       const page = await boot(browser);
       await section(page, "archive"); await sleep(400);
       const eds = (await arch(page)).all;
-      const ed = (e) => '#main tr[data-act="arch-pick"][data-e="' + e + '"] td.mono';
-      for (const e of eds) { await click(page, ed(e)); await sleep(200); }
+      const ed = (e) => '#main .reg tr.cat[data-id="' + e + '"] .cat-n';
+      await click(page, ed(eds[0])); await click(page, ed(eds[1])); await click(page, ed(eds[2]), { mod: "Control" }); await sleep(200);
       seen.third = await arch(page);
-      f.third = eds.length === 3 && seen.third.sel.join() === [eds[1], eds[2]].join() && seen.third.on.join() === seen.third.sel.join() && seen.third.panes === 2;
+      f.third = eds.length === 3 && seen.third.sel.join() === [eds[1], eds[2]].join() && seen.third.on.join() === seen.third.sel.join() && /Compare/.test(seen.third.bar);
       await shot(page, "archive-selected");
       await page.keyboard.press("Escape"); await sleep(200);
       seen.esc = await arch(page);
-      f.archEsc = seen.esc.sel.length === 0 && seen.esc.panes === 1;
+      f.archEsc = seen.esc.sel.length === 0 && seen.esc.bar === "";
       await act(page, "to-projects"); await act(page, "home", "library"); await sleep(300);
       await click(page, row(dir)); seen.one = await lib(page);
       f.one = seen.one.sel.join() === dir && seen.one.on === 1 && seen.one.here;
@@ -810,7 +809,7 @@ try {
       f.dbl = await page.evaluate(() => !document.querySelector("#main .lib-pane") && document.querySelectorAll('#main tr[data-list="cards"]').length > 1);
       f.clean = page.__errs.length === 0; seen.errs = page.__errs;
       await page.close();
-    } finally { ON = { dir, name: "Quayside" }; Object.assign(handlers, { projects: was.projects, archive: was.archive, diffEditions: was.diff }); if (!was.archive) delete handlers.archive; if (!was.diff) delete handlers.diffEditions; }
+    } finally { ON = { dir, name: "Quayside" }; Object.assign(handlers, { projects: was.projects, archive: was.archive, diffEditions: was.diff }); if (!was.archive) delete handlers.archive; if (!was.diff) delete handlers.diffEditions; if (!was.story) delete handlers.archiveStory; }
     check("ts18", held(f), "Catalogs: a click selects, Ctrl adds, Esc lets go and a double click opens; the Archive holds two rows, a third lets go of the older, Esc lets go", { f, seen });
   });
   await leg("ts19", async () => {

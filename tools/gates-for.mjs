@@ -174,6 +174,7 @@ export const SCANS = {
   "tests/page-names.mjs": ["ui/app.js"],
   "tests/import-page.mjs": ["ui/app.js", "ui/import-page.js", "src/reading.mjs", "src/studio.mjs", "src/typing-kept.cjs"],
   "tests/call-shape.mjs": ["tests/polish.mjs", "ui/app.js", "ui/lang.js"],
+  "tests/archive-page.mjs": ["ui/app.js", "ui/archive-page.js", "ui/page-table.js", "ui/row-walk.js", "src/revision-story.mjs", "src/studio.mjs"],
   "tests/card-life-wiring.mjs": ["shell/main.js", "shell/preload.js", "ui/app.js", "ui/lang.js", "src/studio.mjs"],
   "tests/tick-label.mjs": ["ui/index.html", "ui/app.js"],
   "tests/licence.mjs": ["packaging/license_en.txt", "packaging/license_pl.txt", "ui/lang.js", "packaging/*"],

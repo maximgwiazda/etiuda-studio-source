@@ -1,5 +1,5 @@
 "use strict";
-/* THE TABLE OF STUDIO'S CATALOG PAGES (Replies, Scenarios, Variables), one part that takes its rows, columns, groups, filters, acts,
+/* THE TABLE OF STUDIO'S CATALOG PAGES (Replies, Scenarios, Variables, the Archive), one part that takes its rows, columns, groups, filters, acts,
    keys and menu from the page. One function of the names of ui/app.js it reads, called once by ui/app.js before boot; its styles are
    .rc-head, .fchip and table.reg in ui/index.html.
 
@@ -9,6 +9,7 @@
        o.cols           the column names, ptCols({ act, sort, cols, order }), each a sort where it has a key
        o.rows           in their order: ptGroup(...), ptRow(...), ptLine(...), ptFoot(...), ptNone(...), or any {key, html}
        o.under, o.foot  html between the heading and the list, and beneath the list (a page's own bar)
+       o.still          true where the page paints itself while nobody acts: what is around the list is left alone where its html is the same
      ptWire(table, name, o)  the presses and the keys (ui/row-walk.js): main, choose, menu, and open/fold where groups fold
      ptMoves(name, o)   Alt and an arrow, and the row carried by the pointer: step, lift, aim, drop
 
@@ -22,11 +23,12 @@
 
   /* ---- THE HEADING LINE ---------------------------------------------------------------------------------------------- */
 
-  /** A filter chip: `full`, its whole label, and `short`, the one shown where the line runs out of room, each holding N1 for the number `n`. */
+  /** A filter chip: `full`, its whole label, and `short`, the one shown where the line runs out of room, each holding N1 for the number `n`.
+   *  `dot`, where given, is its colour. */
   function ptChip(o) {
     const num = (said) => esc(said).split(N1).join("<b>" + o.n + "</b>");
     return '<button type="button" class="fchip" data-act="' + o.act + '"' + (o.v ? ' data-v="' + esc(o.v) + '"' : "") + ' aria-pressed="' + !!o.on + '"'
-      + ' data-full="' + esc(o.full.replace(N1, o.n)) + '"' + (o.tip ? ' data-tip="' + esc(o.tip) + '" title="' + esc(o.tip) + '"' : "") + '><i class="dot ' + o.dot + '"></i>'
+      + ' data-full="' + esc(o.full.replace(N1, o.n)) + '"' + (o.tip ? ' data-tip="' + esc(o.tip) + '" title="' + esc(o.tip) + '"' : "") + ">" + (o.dot ? '<i class="dot ' + o.dot + '"></i>' : "")
       + '<span class="fl">' + num(o.full) + "</span>" + (o.short ? '<span class="fs">' + num(o.short) + "</span>" : "") + "</button>";
   }
   /** The heading: the page's name, `lead` (its views), `chips`, `shown` {n, of} while the list is narrowed, `fold` {act, folded}, and `acts`. */
@@ -52,9 +54,9 @@
     if (over() && h.querySelector(".fchip .fs")) h.classList.add("short");
     if (over()) h.classList.add("tight");
     if (over()) h.classList.add("least");
-    const short = h.classList.contains("short");
+    const short = h.classList.contains("short"), least = h.classList.contains("least");
     h.querySelectorAll(".fchip[data-full]").forEach((b) => {
-      const cut = short && !!b.querySelector(".fs"), tip = b.getAttribute("data-tip");
+      const cut = least || (short && !!b.querySelector(".fs")), tip = b.getAttribute("data-tip");
       if (cut) { b.title = b.getAttribute("data-full"); b.setAttribute("aria-label", b.getAttribute("data-full")); }
       else { if (tip) b.title = tip; else b.removeAttribute("title"); b.removeAttribute("aria-label"); }
     });
@@ -73,7 +75,7 @@
       const on = !!c.k && s.key === c.k, order = first ? (s.key && o.order ? '<button type="button" class="h-order" data-act="' + o.order.act + '"'
         + (o.order.tip ? ' title="' + esc(o.order.tip) + '"' : "") + ">" + esc(o.order.said) + "</button>" : "") : null;
       return "<th" + (c.attrs || "") + (on ? ' aria-sort="' + (s.dir > 0 ? "ascending" : "descending") + '"' : "") + ">" + (order == null ? "" : '<span class="h-in">')
-        + (!c.k ? esc(c.said || "") : '<button type="button" class="th' + (on ? " on" + (s.dir < 0 ? " desc" : "") : "")
+        + (!c.k ? (c.said ? '<span class="th still">' + esc(c.said) + "</span>" : "") : '<button type="button" class="th' + (on ? " on" + (s.dir < 0 ? " desc" : "") : "")
           + '" data-act="' + o.act + '" data-v="' + c.k + '"' + (o.tip ? ' title="' + esc(o.tip(on && s.dir < 0)) + '"' : "")
           + ">" + esc(c.said) + '<svg class="ar" viewBox="0 0 8 8" aria-hidden="true"><path d="M4 1.2L7.2 6.4H.8z" fill="currentColor"/></svg></button>')
         + (order == null ? "" : order + "</span>") + "</th>";
@@ -115,10 +117,11 @@
   const ptRow = (o) => ({ key: o.key || o.id, html: () => ptRowHtml(o), bare: rowTag(o) + '<td colspan="7" class="rw-bare"></td></tr>' });
 
   /** A group's row, the parent: `act` a press on it, `foldAct` its chevron, its name with `lead` before it and `after` behind it, its facts in
-   *  its rows' own columns (`count`, `facts`, `side`, `end`) and its buttons. */
+   *  its rows' own columns (`count`, `facts`, `side`, `end`) and its buttons. `attrs` begins with a space. */
+  const groupTag = (o) => '<tr class="cat' + (o.open ? "" : " folded") + (o.on ? " sel" : "") + '" aria-level="1" aria-expanded="' + (o.open ? "true" : "false")
+      + '" aria-selected="' + (o.on ? "true" : "false") + '" data-ctx="row" data-act="' + o.act + '" data-k="c" data-id="' + esc(o.id) + '"' + (o.attrs || "") + ' tabindex="-1">';
   function ptGroupHtml(o) {
-    return '<tr class="cat' + (o.open ? "" : " folded") + (o.on ? " sel" : "") + '" aria-level="1" aria-expanded="' + (o.open ? "true" : "false")
-      + '" aria-selected="' + (o.on ? "true" : "false") + '" data-ctx="row" data-act="' + o.act + '" data-k="c" data-id="' + esc(o.id) + '" tabindex="-1">'
+    return groupTag(o)
       + '<td class="tk"><button type="button" class="tw-b" data-act="' + o.foldAct + '" data-id="' + esc(o.id) + '" title="' + esc(o.open ? T("Collapse") : T("Expand"))
       + '" aria-label="' + esc((o.open ? T("Collapse") : T("Expand")) + " " + o.name) + '"><span class="tw-chev" aria-hidden="true"></span></button></td>'
       + '<td class="cn-c" colspan="2"><span class="cn">' + (o.lead || "") + '<span class="cat-n">' + (o.nameHtml || esc(o.name)) + "</span>" + (o.after || "") + "</span></td>"
@@ -126,7 +129,9 @@
       + (o.facts || []).map((f) => '<span class="cf-s">' + (f || "") + "</span>").join("") + "</span></td>"
       + '<td class="c-sc cf">' + (o.side || "") + '</td><td class="c-ed cf">' + (o.end || "") + '</td><td class="r-acts">' + (o.acts || "") + "</td></tr>";
   }
-  const ptGroup = (o) => ({ key: N1 + "c\n" + o.id, html: ptGroupHtml(o) });
+  /** One group for ptPaint; `many` where a list may hold thousands of them, each then drawn as it comes near the view. */
+  const ptGroup = (o) => Object.assign({ key: N1 + "c\n" + o.id, html: o.many ? () => ptGroupHtml(o) : ptGroupHtml(o) },
+    o.many ? { bare: groupTag(o) + '<td colspan="7" class="rw-bare"></td></tr>' } : {});
   /** A line across every column, under a group (`group`) or for the whole list. */
   const ptLineHtml = (cls, group, inner) => '<tr class="' + cls + '"' + (group ? ' data-cat="' + esc(group) + '"' : "") + '><td colspan="7">' + inner + "</td></tr>";
   const ptLine = (key, cls, group, inner) => ({ key: N1 + key, html: ptLineHtml(cls, group, inner) });
@@ -158,7 +163,7 @@
   }
   /** One kept list. `cols` is the column names it was drawn with: a list drawn with others is built whole. */
   function ptList() {
-    const L = { table: null, cols: "", rows: new Map(), of: new WeakMap(), seen: null };
+    const L = { table: null, cols: "", around: "", rows: new Map(), of: new WeakMap(), seen: null };
     const drawn = (p, i) => (p.bare == null || i < DRAWN_FIRST || typeof IntersectionObserver !== "function" ? { html: typeof p.html === "function" ? p.html() : p.html, full: true } : { html: p.bare, full: false });
     const keep = (r) => { L.rows.set(r.key, r); L.of.set(r.tr, r); return r; };
     let mem = null;
@@ -234,19 +239,21 @@
   function ptPaint(name, o) {
     const main = $("#main"), a = document.activeElement, row = a && a.closest ? a.closest("#main tr[data-k][data-id]") : null;
     const hand = row && a === row ? row.getAttribute("data-k") + ":" + row.getAttribute("data-id") : "";
+    const around = o.head + (o.under || "") + N1 + (o.foot || "");
     let L = LISTS.get(name);
     /* The class first: a pane read without it does not scroll, so its place would be lost. */
     if (main && main.classList) main.classList.add("rc-on");
     const at = (($("#main .rc-pane") || {}).scrollTop) || 0, stands = !!L && !!L.table && L.table.isConnected;
     if (stands && L.cols === o.cols) {
       L.patch(o.rows);
-      ptMount(L.table, o.head + (o.under || ""), o.foot || "");
+      if (!o.still || L.around !== around) ptMount(L.table, o.head + (o.under || ""), o.foot || "");
     } else {
       LISTS.set(name, L = ptList());
       main.innerHTML = '<div class="pad rc">' + o.head + (o.under || "") + '<div class="pane rc-pane">' + L.whole("pt-" + name, o.label, o.cols, o.rows) + "</div>" + (o.foot || "") + "</div>";
       L.take($("#main .reg"), o.cols, o.rows);
       if (stands) $("#main .rc-pane").scrollTop = at;
     }
+    L.around = around;
     ptSettle(L.table);
     L.watch();
     if (hand && document.activeElement !== a) {

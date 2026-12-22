@@ -9,6 +9,7 @@ import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 import * as S from "../src/studio.mjs";
 import { DRAFT_FILE, ARCHIVE, CATALOG_IN_ARCHIVE, publishFull, editionsIn } from "../src/publish.mjs";
+import { SUMMARY_FILE } from "../src/revision-story.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { buildProject } from "./card-life-fixture.mjs";
 import { loadPage } from "./page-stand-in.mjs";
@@ -29,7 +30,7 @@ const tableSaid = (start, vars) => {
   return { en: fill(k[0]), pl: fill(TABLE.get(k[0])) };
 };
 const SCRATCH = path.join(ROOT, "scratch", "card-life-page");
-const EXPECTED = 61;
+const EXPECTED = 46;
 const NB = String.fromCharCode(160);
 /* An edition's date as the page says it: day, month and, in another year, the year, joined by no-break spaces; dayT reads it as text() does. */
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -46,11 +47,12 @@ function check(cond, line) {
 const sha = (p) => crypto.createHash("sha256").update(fs.readFileSync(p)).digest("hex");
 const draftAt = (dir) => path.join(dir, DRAFT_FILE);
 const draftOf = (dir) => JSON.parse(fs.readFileSync(draftAt(dir), "utf8"));
+/** Every file of the archive by its hash, but for what is kept beside a revision of what it changed. */
 function treeHash(dir) {
   const out = [];
   const walk = (d) => fs.readdirSync(d).sort().forEach(n => {
     const p = path.join(d, n);
-    if (fs.statSync(p).isDirectory()) walk(p); else out.push(path.relative(dir, p) + " " + sha(p));
+    if (fs.statSync(p).isDirectory()) walk(p); else if (n !== SUMMARY_FILE) out.push(path.relative(dir, p) + " " + sha(p));
   });
   walk(dir);
   return out.join("\n");
@@ -67,9 +69,10 @@ function apiOver(dir) {
   const calls = [];
   const api = {};
   for (const k of ["retireCard", "restoreCard", "undoDelete", "cardHistory", "restoreText",
-    "diffCardEditions", "deleteCard", "duplicateCard", "addCard", "saveCard", "diffEditions", "restoreEdition", "undoBulk"]) {
+    "deleteCard", "duplicateCard", "addCard", "saveCard", "diffEditions", "restoreEdition", "undoBulk", "undoChange", "changesSince", "archiveStory"]) {
     api[k] = (...a) => { calls.push(k); return wire(S[k](...a)); };
   }
+  api.archive = (d) => wire(S.archiveTimeline(d));
   api.calls = calls;
   return api;
 }
@@ -254,82 +257,19 @@ async function main(argv) {
   check(treeHash(path.join(dir, ARCHIVE)) === archive6 && treeHash(path.join(dir, ARCHIVE)) === archiveBefore,
     "pg6b the archive is the same by hash, file for file, after it");
 
-  /* ---- 7. THE PAGE OF ITS OWN ---------------------------------------------------------------- */
+  /* ---- 7. COMPARE, FROM THE HISTORY ---------------------------------------------------------------- */
 
   P.S.sel = ids.bravo;
-  await P.ACTS["hist-compare"]({ getAttribute: (k) => k === "data-e" ? published[4] : null });
-  check(P.S.section === "cardhist" && P.S.cardPage.pair.join() === [published[4], published[9]].join()
-        && P.S.cardPage.diff && P.S.cardPage.diff.rows.length >= 1,
-    "pg7a Compare on rev 4's row opens the page of its own with rev 4 and the newest row's rev 9 picked, and the"
-    + " card's comparison loaded");
-  P.paint();
-  const pg = home.node("#main").innerHTML;
-  check(/<h1 class="hist-h1">Reply history:&nbsp;<span class="nw">Bravo, shorter<\/span><\/h1>/.test(pg) &&/Pick any two revs to compare them in the Archive&#39;s table\./.test(pg),
-    "pg7b markup: the page is headed Card history with the card's title and says to pick two revisions");
-  const nodesPg = [...pg.matchAll(/<span class="hnode( on)?" role="radio" aria-checked="(\w+)" data-act="hist-pick" data-e="([^"]+)"[^>]*><b>rev (\d+)</g)];
-  check(nodesPg.map(m => m[4]).join() === "1,4,9,14" && nodesPg.filter(m => m[2] === "true").map(m => m[4]).join() === "4,9",
-    "pg7c markup: the strip holds the card's editions oldest first, rev 1, 4, 9 and the newest edition 14, with 4 and"
-    + " 9 picked: " + JSON.stringify(nodesPg.map(m => [m[4], m[2]])));
-  check(pg.includes("<h3>What changes · rev" + NB + "4 (" + DAY(published[4]) + ") → rev" + NB + "9 (" + DAY(published[9]) + ") “Note for revision 9.”</h3>")
-        && /<th>What changes<\/th><th>Was<\/th><th>Becomes<\/th>/.test(pg) && /<tr><td class="diff"><b>Reply changed<\/b><br>[^<]+<br><span class="n">text EN<\/span><\/td>/.test(pg)
-        && !pg.includes(ids.delta) && !pg.includes(ids.bravo + " ") && !/text\.en|placeholder:/.test(pg.slice(pg.indexOf("<h3>What changes"))),
-    "pg7d markup: the Archive's own table, headed with the two revisions and the note, over this card's change alone, the row worded by the interface with the reply's title and the field, and no id");
-  check(new RegExp('data-act="hist-restore" data-e="' + published[4] + '" title="rev' + NB + '4 \\(' + DAY(published[4]) + '\\)">[^]*?Restore the text of rev 4').test(pg)
-        && /It comes back as a new change in the draft\. Nothing in the archive changes\./.test(pg),
-    "pg7e markup: one button restores the older text of the pair, and the page says what it does");
-  P.paintRail();
-  check(/<a class="on" role="link" aria-current="page" data-act="section" data-v="archive"/.test(home.node("#rail").innerHTML),
-    "pg7f markup: the rail keeps the Archive lit while the card's page is up");
-  await P.ACTS["hist-pick"]({ getAttribute: (k) => k === "data-e" ? published[14] : null });
-  check(P.S.cardPage.pair.join() === [published[9], published[14]].join() && P.S.cardPage.diff && P.S.cardPage.diff.same === true,
-    "pg7g picking a third edition drops the oldest pick and compares the two left (rev 9 and 14, the same for this card)");
-  await P.ACTS["hist-pick"]({ getAttribute: (k) => k === "data-e" ? published[14] : null });
-  P.paint();
-  check(P.S.cardPage.pair.join() === published[9] && P.S.cardPage.diff === null
-        && !home.node("#main").innerHTML.includes("Restore the text of rev"),
-    "pg7h picking a picked edition again lets it go, and one pick has no table and no restore button to show");
-  await P.ACTS["hist-pick"]({ getAttribute: (k) => k === "data-e" ? published[4] : null });
-  await P.ACTS["hist-restore"]({ getAttribute: (k) => k === "data-e" ? published[4] : null });
-  /* MOVED (board 1018, piece H): the editor is the card's window. Was: "restoring from the page returns to the card's editor" in
-     the work area. */
-  check(P.S.section === "cards" && P.S.cardPage === null && /id="cardEditor"/.test(home.node("#edw-card").innerHTML)
-        && !/id="cardEditor"/.test(home.node("#main").innerHTML),
-    "pg7i restoring from the page returns to the card's editor, its window over the table, which shows the card as it now stands");
+  await P.ACTS["hist-compare"]({ getAttribute: (k) => k === "data-e" ? published[4] : null }); await sleep(60);
+  const at7 = P.S.ar || {};
+  check(P.S.section === "archive" && [at7.want && at7.want.id, at7.bub && at7.bub.id].some((x) => String(x || "").indexOf(ids.bravo) >= 0),
+    "pg7 Compare on rev 4's row opens the Archive at that reply's wording (tests/archive-page.mjs reads it drawn): " + JSON.stringify([P.S.section, at7.want, at7.bub]));
   check(treeHash(path.join(dir, ARCHIVE)) === archiveBefore,
-    "pg7j the archive is the same by hash after the page's comparisons and restores");
+    "pg7b the revisions are the same by hash after the page's restores and its visit to the Archive, what is kept beside them aside");
 
-  /* ---- 8. THE ARCHIVE'S OWN TABLE, UNCHANGED ------------------------------------------------- */
-
-  const d = await wire(S.diffEditions(dir, published[4], published[9]));
-  const dSame = await wire(S.diffEditions(dir, published[4], published[4]));
-  /* a fifteenth edition that adds a card, so the table has a row with nothing on one side */
+  /* a fifteenth edition that adds a card */
   await wire(S.addCard(dir, open.draft.tags[0].id, "Echo", "An echo."));
   await publishFull({ project: dir, notes: "Added a card.", now: "2026-09-25T10:00:00.000Z" });
-  const dAdded = await wire(S.diffEditions(dir, published[14], editionsIn(dir).slice(-1)[0]));
-  const arch = await wire(S.archiveTimeline(dir));
-  const archiveMarkup = (pageOf, diff) => {
-    Object.assign(pageOf.page.S, { open, screen: "project", section: "archive", lang: "en", arch, diff,
-      pair: [published[4], published[9]] });
-    pageOf.page.paintArchive();
-    return pageOf.node("#main").innerHTML;
-  };
-  const aNow = archiveMarkup(home, d);
-  /* A cut end fades where the line prints three dots (tests/fade-off.mjs): the control puts the dots back,
-     so it still holds every other byte of the screen to what it was. */
-  /* AND SINCE BOARD 901 AN EDITION'S ROW IS AN OBJECT, marked data-ctx: the control takes the mark out with the fade. */
-  check(aNow.includes("<th>What changes</th><th>Was</th><th>Becomes</th>") && count(aNow, '<tr><td class="diff"><b>') === d.rows.length && !aNow.includes('<tr title="') && !aNow.includes(ids.bravo),
-    "pg8a markup: the Archive's table has its three columns and a row for each of the " + d.rows.length + " lines, none carrying an id");
-
-  /* The comparison's words and values: the revision number and the date are no rows and no count, a side that is not there is empty, a
-     yes/no field says yes or no, and Polish heads the third column Jest. */
-  const dWide = await wire(S.diffEditions(dir, published[1], published[14]));
-  const plHome = loadPage({ api: apiOver(dir), uiLang: "pl" });
-  const aPl = archiveMarkup(plHome, dWide), aEn = archiveMarkup(home, dWide);
-  check(dWide.rows.length > 0 && !dWide.rows.some(r => r.item && r.item.kind === "header" && (r.item.field === "rev" || r.item.field === "date")) && dWide.counts.header === 0
-        && !aEn.includes("(absent)") && /<td class="mono diff">no<\/td><td class="mono diff">yes<\/td>/.test(aEn),
-    "pg8b the revision number and date are not rows, nothing says (absent), and a flag reads no then yes: " + dWide.rows.length + " rows");
-  check(aPl.includes("<th>Jest</th>") && !aPl.includes("placeholder:") && /<td class="mono diff">nie<\/td><td class="mono diff">tak<\/td>/.test(aPl),
-    "pg8c in Polish the third column is headed Jest and the flag reads nie then tak");
 
   /* ---- 10. THE HISTORY UNDER THE TEXT, AND A REFUSED UNDO ------------------------------------------------------ */
 
@@ -402,7 +342,7 @@ async function main(argv) {
     Object.assign(P.S, { screen: "project", section: "cards", lang: "en", cardView: "all", sel: fresh10del.card.id });
     await P.ACTS["card-del"]();
     const up11 = P.S.undo !== null && home.node("#undo").hidden === false;
-    P.S.sel = ids.delta; P.S.cardPage = null;
+    P.S.sel = ids.delta;
     if (name === "Restore") {
       await P.ACTS["card-retire"]();
       const fresh11 = await wire(S.addCard(dir, open.draft.tags[0].id, "Temp", "Temp"));
@@ -412,7 +352,8 @@ async function main(argv) {
       P.S.sel = ids.delta;
     }
     await press();
-    check(up11 && P.S.undo === null && home.node("#undo").hidden === true,
+    const own11 = name === "Restore this text"; /* it makes an offer of its own in the bar's place */
+    check(up11 && (own11 ? !!P.S.undo && P.S.undo.reply === ids.delta : P.S.undo === null && home.node("#undo").hidden === true),
       "pg11" + (name === "Retire" ? "a" : name === "Restore" ? "b" : "c") + " the bar goes at the next change that is not typing too: " + name + " on another card closes it");
   }
   fs.writeFileSync(draftAt(dir), bytes10);
@@ -433,28 +374,10 @@ async function main(argv) {
   await wire(S.saveCard(dir, ids.delta, { note: { en: "typed since the last edition" } }));
   P.S.open = await wire(S.openProject(dir));
   const arch13 = await wire(S.archiveTimeline(dir));
-  Object.assign(P.S, { screen: "project", section: "archive", lang: "en", arch: arch13, diff: null, pair: [], err: null,
+  Object.assign(P.S, { screen: "project", section: "archive", lang: "en", arch: arch13, err: null,
     undo: null, cover: null, sent: "" });
-  P.paintArchive();
-  const a13 = home.node("#main").innerHTML;
-  check(count(a13, 'data-act="arch-restore"') === arch13.editions.length && arch13.editions.length === 15
-        && new RegExp('data-act="arch-export" data-e="' + published[4] + '">[^]*?</button><button class="btn sm" data-act="arch-restore" data-e="'
-          + published[4] + '"><svg [^]*?</svg>Restore to the draft…</button></td>').test(a13),
-    "pg13a markup: every edition's row offers Restore to the draft… beside Export, " + count(a13, 'data-act="arch-restore"') + " rows");
   const bytes13 = fs.readFileSync(draftAt(dir)), archive13 = treeHash(path.join(dir, ARCHIVE));
-  const next13 = Math.max(...arch13.editions.map(e => e.rev)) + 1;
-  await (P.ACTS["arch-restore"] || (() => null))({ getAttribute: (k) => k === "data-e" ? published[4] : null });
-  const dlg13 = text(home.node("#dlg").innerHTML);
-  check(P.S.cover === "restore-edition" && Buffer.compare(fs.readFileSync(draftAt(dir)), bytes13) === 0
-        /* the question and its lines, read from the table, then Cancel and Confirm */
-        && dlg13 === [tableSaid("Restore rev {R} to the draft?", { R: 4 }), tableSaid("The draft takes this revision's"),
-          tableSaid("The next Publish sends it out", { N: next13 }), tableSaid("Nothing in the archive changes, and every"),
-          tableSaid("The restore can be undone from the list of changes"), tableSaid("Cancel"), tableSaid("Confirm")]
-          .map((t) => t.en.replace(/&/g, "&amp;").replace(/'/g, "&#39;")).join(" ")
-        && /data-act="cover-close"/.test(home.node("#dlg").innerHTML) && /class="btn solid" data-act="cover-close"[^]*class="btn" data-act="arch-restore-go"/.test(home.node("#dlg").innerHTML),
-    "pg13b markup: pressing it opens a cover saying what happens, the rev first and its edition after, and nothing is written"
-    + " yet: " + JSON.stringify(dlg13));
-  await (P.ACTS["arch-restore-go"] || (() => null))();
+  await P.ACTS["ar-restore"]({ getAttribute: (k) => k === "data-id" ? published[4] : null });
   const content = (c) => { const o = Object.assign({}, c); ["id", "rev", "date", "notes", "hash", "sig", "evaluation"].forEach(k => delete o[k]);
     return JSON.stringify(o); };
   const cat13 = JSON.parse(fs.readFileSync(path.join(dir, ARCHIVE, published[4], CATALOG_IN_ARCHIVE), "utf8"));
@@ -462,7 +385,7 @@ async function main(argv) {
   check(content(draftOf(dir)) === content(cat13) && api.calls.indexOf("restoreEdition") >= 0 && P.S.cover === null
         && P.S.open.draft.cards.length === cat13.cards.length && P.S.undo && P.S.undo.bulk === true
         && home.node("#undo").hidden === false && bar13 === "Restored rev 4 (" + dayT(published[4]) + ") to the draft. Undo Ctrl+Z",
-    "pg13c confirming makes the draft rev 4's content on disk and on the page, closes the cover, and the undo bar says what"
+    "pg13c Restore to the draft makes the draft rev 4's content on disk and on the page at once, with no question, and the undo bar says what"
     + " was done: " + JSON.stringify(bar13));
   check(treeHash(path.join(dir, ARCHIVE)) === archive13 && P.S.section === "archive",
     "pg13d the archive is the same by hash after it, and the screen stays on the Archive");
@@ -496,26 +419,6 @@ async function main(argv) {
     const src = pageLine(ROOT, "chg-accept-many", "    void 0;");
     const planted = src ? accLines(loadPage({ api, uiLang: "en", source: src }).page) : null;
     check(!!planted && !accOk(planted, accPl), "pg14p plant:chg-accept-many made void turns pg14 red: " + JSON.stringify(planted));
-  }
-
-  /* A reply's restored text is read by the restored shape in the page at once, in both directions. */
-  const shapeTook = (src) => {
-    const p = loadPage(Object.assign({ api, uiLang: "en" }, src ? { source: src } : {})).page, St = p.__get("S");
-    const go = (from, to) => {
-      const c = { id: "x", shelf: "s", title: { en: "A" }, body: { en: "One." } };
-      St.open = { dir, draft: { cards: [Object.assign(c, from ? { bodyShape: from } : {})], tags: [], langs: [{ code: "en" }] }, counts: {}, lint: { rows: [] }, awaiting: [] };
-      try { p.__get("tookCard")({ restored: "e", card: Object.assign({ id: "x", title: { en: "B" }, body: { en: "Two." } }, to ? { bodyShape: to } : {}) }); } catch (e) { /* what is drawn after the card is taken is not this check's */ }
-      const now = St.open.draft.cards[0];
-      return [now.body.en, now.bodyShape || ""].join("|");
-    };
-    return [go("steps", ""), go("", "steps"), go("alts", "plain")].join();
-  };
-  const shapes = shapeTook(), SHAPES = "Two.|,Two.|steps,Two.|plain";
-  check(shapes === SHAPES, "pg15 a restored text's shape is the page's at once, with steps put back, taken off or made one text: " + shapes);
-  if (process.env.ETIUDA_PLANTS === "off") { skipped++; process.stdout.write("  skip pg15p plant:restore-shape (ETIUDA_PLANTS=off)\n"); }
-  else {
-    const src = pageLine(ROOT, "restore-shape", "          void 0;"), off = src ? shapeTook(src) : SHAPES;
-    check(off !== SHAPES, "pg15p plant:restore-shape made void turns pg15 red: " + off);
   }
 
   process.stdout.write("\ncard-life-page  " + asserted + " assertion(s), " + skipped + " skipped, " + failed + " failure(s)\n");

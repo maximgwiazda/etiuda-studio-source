@@ -48,8 +48,8 @@ function element(sel, doc) {
 /* The closure's own names a leg may ask for. A name the source does not have is simply absent, which is
    what lets the same hook read the tree before a change as well as after it. */
 const NAMES = ["S", "ACTS", "T", "C", "rowHtml", "viewBar", "editorHtml", "cardActs", "retBox", "histHtml",
-  "histRow", "histFor", "histPaint", "paintUndo", "paintCardHist", "paintCards", "paintArchive",
-  "paintRail", "paint", "paintMain", "tookCard", "stripOf", "inView", "errText", "noteText", "saidText", "cardById", "flush",
+  "histRow", "histFor", "histPaint", "paintUndo", "paintCards", "paintArchive",
+  "paintRail", "paint", "paintMain", "tookCard", "inView", "errText", "noteText", "saidText", "cardById", "flush",
   "queueSave", "unUndo", "retChip", "tableHtml",
   /* bulk upkeep (board 834, step 10, C09) */
   "tickCell", "tickFrom", "visibleCards", "paintBulk", "bulkSaid", "tookBulk", "findCounts", "findSaid", "findStrip", "findTable",

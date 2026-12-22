@@ -17,7 +17,7 @@ import fs from "node:fs";
 import path from "node:path";
 import * as Engine from "./engine.mjs";
 import { readImport, buildImport } from "./reading.mjs";
-import { importCsv, writeImport, awaitingCards, NO_PRIMARY, REPORT_KIND as IMPORT_REPORT } from "./import.mjs";
+import { importCsv, writeImport, awaitingCards, NO_PRIMARY, NO_CATEGORY, REPORT_KIND as IMPORT_REPORT } from "./import.mjs";
 import { pasteCsv, PASTE_NAME, pasteAccount, isPasteFile, pasteFileIn } from "./paste.mjs";
 import { attempt, looksLikeZip } from "./source.mjs";
 import { FIELDS, mapHeaders } from "./mapping.mjs";
@@ -34,8 +34,8 @@ import * as Drafts from "./model-drafts.mjs";
    body at them and puts one back; neither operation is written twice. */
 import { markSegments, revertMark, writeTextImport, knownFiling, importPieceCount } from "./import-text.mjs";
 import { decode, cellText } from "./csv.mjs";
-import { diffCatalogs, diffLines, diffRows, diffCounts, DIFFERS_EVERY_TIME, summary,
-         readCatalogDocument, catalogFromText } from "./diff.mjs";
+import { comparedOf, storiesIn, storyOf, tellNow } from "./revision-story.mjs";
+import { diffCatalogs, readCatalogDocument, catalogFromText } from "./diff.mjs";
 import { auditFor, writePack } from "./audit.mjs";
 import { readKeyFile, defaultKeyFile, keyIdFor, unlockKey, pairOf, openLeadBox, statsKeysOf, signCatalog, signatureHolds, ensureLeadBox, keepLeadBox, recoverySecret } from "./sign.mjs";
 import { handUpsDue, KEPT_DIR } from "./move.mjs";
@@ -2971,17 +2971,9 @@ async function takeBase(catalog, o) {
 
 /* ---- the archive, and what changed between two editions ----------------------------------------
  *
- * THE ARCHIVE IS THE RETENTION FEATURE (spec 3.2) and until now the screen could only count it.
- * Three acts make it worth keeping: read the timeline, see what changed between any two of its
- * editions, and take one out as a file. The third is the rollback path the spec names - the
- * engine handles a rollback by being handed an earlier catalog, so Studio's whole part in it is
- * to hand over bytes it has kept.
- *
- * NOTHING HERE RE-READS A CATALOG ITS OWN WAY. The editions are `editionsIn`, the catalog of one
- * is `archivedCatalog`, and the comparison is `diffCatalogs` with the pinned engine's canonical
- * form - the same three the command line uses, in the same order, which is what lets
- * tests/archive-screen.mjs hold the diff on the screen and the diff at the command line to the
- * same lines. src/diff.mjs says at length why a textual diff of two format 2 files is useless.
+ * The timeline, what each revision changed, any two compared, one taken out as a file, and one restored to the draft. The editions are
+ * `editionsIn`, the catalog of one is `archivedCatalog`, and a comparison is `diffCatalogs` with the pinned engine's canonical form, as the
+ * command line's is; src/diff.mjs says why a textual diff of two format 2 files is useless.
  *
  * AN EXPORT IS A COPY AND NOT A RE-SERIALISATION. The archived catalog.ec is written out byte
  * for byte, because it is the file that was published: a catalog rebuilt from its own parse
@@ -2996,17 +2988,23 @@ function editionNotes(at) {
 }
 
 /** The Archive's revisions, oldest first, one another computer published marked `elsewhere`, or `fromOther` once it has landed in the archive
- *  itself, and one of this computer's that never reached the team `unsent`. With `o` naming this computer's teams file,
- *  team keys and lead key, a newer one the team holds is taken in first. */
+ *  itself, one of this computer's that never reached the team `unsent`, and one whose catalog file is not there `lost`. With `o` naming this
+ *  computer's teams file, team keys and lead key, a newer one the team holds is taken in first. `by` is who published it: the name its report
+ *  keeps, or, for another computer's, the one `o.signers` {key id: name} gives for the key that signed it. No catalog is opened for a revision
+ *  whose report reads; what each one changed is archiveStory's. */
 function archiveTimeline(dir, o) {
-  const home = path.resolve(dir);
+  const home = path.resolve(dir), signers = (o && o.signers) || {};
   if (o && o.leadKey) try { newerFor(home, readProject(home), o); } catch { /* a draft that does not read has its own screen; the archive is still listed */ }
   const kept = keptIn(home), others = new Set(kept.filter(e => !e.landed).map(e => e.key)), unsent = new Set(unsentIn(home));
   const landed = new Set(kept.filter(e => e.landed).map(e => e.key));
+  const reportIn = (at) => { try { return readJson(path.join(at, REPORT_IN_ARCHIVE)); } catch { return null; } };
+  const signed = new Map(kept.map((e) => { const r = reportIn(e.at); return [e.key, String((r && r.signer) || "")]; }));
+  /* A folder that cannot be read is said, and so is one that is gone: neither is a catalog that was never published. */
+  let there = true;
+  try { fs.readdirSync(path.join(home, ARCHIVE)); } catch (e) { if (!e || e.code !== "ENOENT") throw refuse("The catalog's “archive” folder cannot be opened at the moment."); there = false; } /* plant:ar-unread */
+  if (!there && !kept.length && ((projectNow(home) || {}).rev | 0) > 0) throw refuse("This catalog has been published, but the folder {DIR} with its revisions is not there.", { DIR: path.join(home, ARCHIVE) });
   const editions = revisionsIn(home).map(edition => {
-    const at = revisionAt(home, edition), notes = editionNotes(at);
-    let report = null;
-    try { report = readJson(path.join(at, REPORT_IN_ARCHIVE)); } catch { report = null; }
+    const at = revisionAt(home, edition), notes = editionNotes(at), report = reportIn(at), file = path.join(at, CATALOG_IN_ARCHIVE);
     /* An archive written before the report existed, or one somebody copied in by hand, still
        has its catalog: the counts come off that rather than being left blank. */
     let counts = report && report.counts ? report.counts : null;
@@ -3018,6 +3016,7 @@ function archiveTimeline(dir, o) {
         if (rev == null) rev = Number.isFinite(+cat.rev) ? +cat.rev : null;
       } catch { /* an edition folder with no catalog in it is listed and says nothing */ }
     }
+    const by = String((report && report.by) || signers[signed.get(edition) || ""] || "");
     return {
       edition, rev, counts: counts || null,
       hash: report ? report.hash : null,
@@ -3025,75 +3024,30 @@ function archiveTimeline(dir, o) {
       override: report ? report.override : null,
       notes: notes || "",
       ...(notes === "" || (notes === null && others.has(edition)) ? { noNote: true } : {}),
-      at, file: path.join(at, CATALOG_IN_ARCHIVE),
+      at, file,
+      ...(by ? { by } : {}), ...(fs.existsSync(file) ? {} : { lost: true }),
       ...(others.has(edition) ? { elsewhere: true } : unsent.has(edition) ? { unsent: true } : landed.has(edition) ? { fromOther: true } : {}),
     };
   });
   return { dir: home, editions };
 }
 
-/* THE ROWS OF A COMPARISON FOR A SCREEN THAT NAMES THINGS BY THEIR TITLES: each row's item (src/diff.mjs) keeps its verb, kind, field
-   and the title of the reply, category or scenario it is about, in the first language of the newer revision, else the older one; the
-   ids a row's two sides hold (a reply's category, its scenarios and next replies, the order of scenarios) and the codes of the
-   languages become titles and codes, and no id is left in the item. A side that is not there is empty, a yes/no field says "true" or "false"
-   (an absent one "false"), and the rows of the catalog details that differ every time are left out. The line a row came from stays as it was. */
-function titledRows(rows, cats) {
-  const nameOf = (kind, id) => {
-    for (const cat of [cats[1], cats[0]]) {
-      const lang = primaryOf(cat);
-      const x = ((kind === "reply" ? cat.cards : cat.tags) || []).find(t => t && t.id === id);
-      if (!x) continue;
-      const field = kind === "reply" ? x.title : x.kind === "shelf" ? x.label : x.clause;
-      const text = field && typeof field === "object"
-        ? String(field[lang] || "").trim() || Object.values(field).map(v => String(v || "").trim()).find(Boolean) || "" : "";
-      if (text) return text;
-    }
-    return "";
-  };
-  const names = (kind, ids) => (Array.isArray(ids) ? ids : []).map(id => nameOf(kind, String(id))).filter(Boolean).join(", ");
-  return rows.filter(r => !(r.item && r.item.kind === "header" && DIFFERS_EVERY_TIME.has(r.item.field))).map(r => {
-    const it = r.item;
-    if (!it) return r;
-    const out = Object.assign({}, r, { cut: null });
-    const item = { verb: it.verb, kind: it.kind, field: it.field || "", rest: it.rest || "", title: it.id ? nameOf(it.kind, it.id) : "" };
-    if (it.verb === "moved") { out.was = nameOf("category", String(it.from)); out.becomes = nameOf("category", String(it.to)); }
-    else if (it.verb === "order") { out.was = names("scenario", it.from); out.becomes = names("scenario", it.to); }
-    else if (it.verb === "changed" && !it.rest && (it.field === "requests" || it.field === "next")) {
-      const kind = it.field === "requests" ? "scenario" : "reply";
-      const ids = (v) => (Array.isArray(v) ? v : []).map(x => (x && typeof x === "object" ? x.to : x));
-      out.was = names(kind, ids(it.from)); out.becomes = names(kind, ids(it.to));
-    } else if (it.kind === "header" && it.field === "langs") {
-      const codes = (v) => (Array.isArray(v) ? v : []).map(l => String((l && l.code) || "").toUpperCase()).filter(Boolean).join(", ");
-      out.was = codes(it.from); out.becomes = codes(it.to);
-    } else out.cut = r.cut;
-    if (it.verb === "changed" && [it.from, it.to].some(v => typeof v === "boolean")) {
-      out.was = it.from === true ? "true" : "false"; out.becomes = it.to === true ? "true" : "false"; out.cut = null; item.bool = true;
-    } else {
-      if (it.from == null && it.verb === "changed") out.was = "";
-      if (it.to == null && it.verb === "changed") out.becomes = "";
-    }
-    out.item = item;
-    return out;
-  });
+/** What each revision changed, for the Archive's list: with no revision named, what is kept beside them and which are still to be read
+ *  (src/revision-story.mjs storiesIn); with one named, that one read from the catalogs and kept. */
+async function archiveStory(dir, edition) {
+  const home = path.resolve(dir);
+  return edition ? storyOf(home, String(edition)) : storiesIn(home);
 }
 
-/** Two archived editions, compared over the format's own structure. */
+/** Two of the Archive's revisions compared, or one with the draft where `b` is "draft": {a, b, items, names}, as src/revision-story.mjs
+ *  comparedOf words them. */
 async function diffEditions(dir, a, b) {
   const home = path.resolve(dir);
   const have = revisionsIn(home);
-  for (const e of [a, b]) if (have.indexOf(e) < 0)
+  for (const e of [a, b]) if (have.indexOf(e) < 0 && !(e === b && e === "draft"))
     throw refuse("the archive at {P} has no revision {E}; it has {LIST}",
       { P: path.join(home, ARCHIVE), E: e, LIST: have.join(", ") || "none" });
-  const F = await Engine.format();
-  const [catA, catB] = [archivedCatalog(home, a), archivedCatalog(home, b)];
-  const d = diffCatalogs(catA, catB, F.canonical, { values: true });
-  const cuts = [], items = [];
-  const lines = diffLines(d, { values: true, width: 70, cuts, items });
-  /* The lines AND the same lines in three columns (board 479). Both, because the columns are
-     parsed from the lines and a reader of either has to be able to check one against the other -
-     which is what tests/archive-screen.mjs does against `node tools/diff.mjs`. */
-  const rows = titledRows(diffRows(lines, cuts, items), [catA, catB]);
-  return { a, b, same: d.same || !rows.length, summary: summary(d), counts: diffCounts(d), lines, rows };
+  return Object.assign({ a, b }, await comparedOf(archivedCatalog(home, a), b === "draft" ? draftOn(home) : archivedCatalog(home, b)));
 }
 
 /** The folders of the teams this catalog goes to sealed. */
@@ -3195,7 +3149,18 @@ async function saveDrafts(root, into, o) {
  */
 const OWN_ON_ROLLBACK = ["id", "rev", "date", "notes"];
 
-async function restoreEdition(dir, edition) {
+/* THE DRAFT THE PERSON WAS LOOKING AT (`shown`, the page's own) is what a restore may replace. One another Studio has written since is not
+   replaced: the answer is refused as "changed" with the draft as it now is, and nothing is written. */
+const notShown = (draft, shown, F) => !!shown && !!changeOf(shown, draft, sameOf(F)); /* plant:ar-shown */
+
+/** That refusal with the draft as it is on the disk, for the page to take. */
+async function changedSinceShown(home, out) {
+  const draft = draftOn(home), project = projectNow(home) || {}, awaits = await awaitingFor(draft);
+  return Object.assign({}, out, { draft, tags: draft.tags || [], looks: looksOf(draft), ...(await changesAndEdits(home, draft, project)), counts: countsOf(draft), langs: langState(draft, home),
+    lint: findings(draft, awaits.classed, awaits.rows, project.notPromises, project.findingsLeft, project.changedNumbers), awaiting: awaits.rows, likely: likelyAll(draft, project.notPromises) });
+}
+
+async function restoreEdition(dir, edition, shown) {
   const home = path.resolve(dir);
   const have = revisionsIn(home), want = String(edition == null ? "" : edition);
   if (have.indexOf(want) < 0)
@@ -3205,6 +3170,7 @@ async function restoreEdition(dir, edition) {
   const rev = editionHead(home, want, kept).rev;
   const other = keptIn(home).find((e) => e.key === want), from = other ? other.rev : 0, was = (projectNow(home) || {}).draftFrom | 0;
   const out = await changeMany(dir, (draft, F) => {
+    if (notShown(draft, shown, F)) return { refused: "changed" };
     const own = {};
     OWN_ON_ROLLBACK.forEach((k) => { if (k in draft) own[k] = draft[k]; });
     const next = JSON.parse(JSON.stringify(kept));
@@ -3217,6 +3183,7 @@ async function restoreEdition(dir, edition) {
     Object.assign(draft, next);
     return { did: Object.assign({ kind: "rollback", edition: want, rev }, was || from ? { from: was } : {}), restored: want, rev };
   }, { from, was });
+  if (out.refused === "changed") return changedSinceShown(home, out);
   /* The draft already held that content: it is made from it all the same. */
   if (out.refused === "no changes" && was !== from) stampProject(home, projectAt(home).project, (cur) => madeFrom(Object.assign({}, cur), from));
   return out;
@@ -3961,7 +3928,8 @@ function changesNote(home) {
 /** The catalog's project.json as it stands now, or null where the folder holds none. */
 function projectNow(home) { const f = projectAt(home); return f ? f.project : null; }
 /** One change undone on its own, one place of a replace, or ("order") the change's order of replies alone: refused where what it changed has changed since. `sure` is the person's yes to
- *  a rollback's Undo dropping later changes the list does not hold; without it such an Undo is refused and nothing is written. */
+ *  a rollback's Undo dropping the changes made after it, {later, unlisted} as they were counted for them: with more there than that, or none
+ *  given, the answer is refused as "later" with the count, and nothing is written. */
 async function undoChange(dir, n, spot, sure) {
   const home = path.resolve(dir);
   const listed = await changesSince(home);
@@ -3973,13 +3941,13 @@ async function undoChange(dir, n, spot, sure) {
   /* The rollback keeps the whole pre-restore draft. A later edit does not close this way back:
      the field diff would refuse, and the draft comes back as it was, later edits included in
      that return only as what is left behind. Entries from before the rollback stand again.
-     The Changes screen asks first when journal entries sit after this one. This drop is the yes. What the list does not hold
-     is in no count the person was shown, so the drop of that is refused here without its own yes. */
+     What sits after this one is counted here, under the draft's own compare, so a change another Studio made since is never dropped
+     unsaid. */
   const rawRoll = changesOf(home).list.find(x => x.n === e.n);
   if (!one && !orderOnly && rawRoll && rawRoll.snap && rawRoll.did && rawRoll.did.kind === "rollback") {
     const out = await withDraft(home, (draft, F) => {
-      if (sure !== true && unlistedIn(changesOf(home), hashNow(draft, F), rawRoll.n)) /* plant:cl-undo-unlisted */
-        throw refuse("the draft holds later changes that would be dropped too, so the restore was not undone");
+      const j = changesOf(home), later = j.list.filter((x) => x.n > rawRoll.n).length, unlisted = unlistedIn(j, hashNow(draft, F), rawRoll.n), yes = sure || {};
+      if (later > (yes.later | 0) || (unlisted && !yes.unlisted)) return { refused: "later", later, unlisted }; /* plant:cl-undo-unlisted */
       Object.keys(draft).forEach((k) => { delete draft[k]; });
       Object.assign(draft, copyOf(rawRoll.snap));
       return { undone: e.n };
@@ -4342,7 +4310,8 @@ function namesKeep(home, key) {
 
 /** Every reply, scenario and category a draft holds, by id. */
 const entriesOf = (draft) => (draft.cards || []).concat(draft.tags || []).map((x) => x.id);
-/* `restores` is what this change took out, by id, read from the draft on disk: the entries its Undo brings back. */
+/* `restores` is what this change took out, by id, read from the draft on disk: the entries its Undo brings back. `n` is the change's own
+   number on the list of changes (undoChange), left out where the list could not be written. */
 async function changeMany(dir, act, o) {
   const home = path.resolve(dir);
   const found = projectAt(home);
@@ -4354,7 +4323,8 @@ async function changeMany(dir, act, o) {
   }, { seen: was, from: o ? o.from : undefined });
   if (out.refused) return out;
   UNDO.set(home, { raw: was.raw, file: found.draftName, hash: out.hash, from: o ? o.was : undefined });
-  const now = new Set(entriesOf(kept));
+  const now = new Set(entriesOf(kept)), last = changesOf(home).list.slice(-1)[0];
+  if (last && last.hash === out.hash && last.did) out.n = last.n;
   return Object.assign(out, { draft: kept, undoable: true, restores: had.filter((id) => !now.has(id)), likely: likelyAll(kept, found.project.notPromises) });
 }
 
@@ -4646,9 +4616,11 @@ function reshaped(value, shape) {
   if (shape !== "steps" && shape !== "alts") return one;
   return (shape === "steps" ? "[step]" : "[alt]") + "\n" + one.replace(/\r\n?/g, "\n").replace(/\n\s*\n/g, "\n").trim();
 }
-/** An older edition's title and bodies written into the draft's card, as one new change: each language the edition held a text in and the
- *  catalog still has. A translation written since in any other language stays, and the shape is the edition's. */
-async function restoreText(dir, id, edition) {
+/** An older revision's title and bodies written into the draft's reply, as one change with its own Undo: each language the revision held a
+ *  text in and the catalog still has. A translation written since in any other language stays, and the shape is the revision's. A retired
+ *  reply stays retired. One the draft no longer holds comes back as itself: its own id, its category where that stands, else No category,
+ *  and of its scenarios and next replies those that stand. `shown` is the reply the page holds, null where it holds none (notShown). */
+async function restoreText(dir, id, edition, shown) {
   const home = path.resolve(dir);
   const have = revisionsIn(home);
   if (have.indexOf(edition) < 0)
@@ -4661,11 +4633,13 @@ async function restoreText(dir, id, edition) {
     { R: keptRev + " (" + edition + ")", ID: JSON.stringify(id) });
   if (!was) throw refuse("revision {E} holds no reply {ID}, so there is no text in it to restore",
     { E: edition, ID: JSON.stringify(id) });
-  return withDraft(dir, (draft) => {
-    const card = (draft.cards || []).find(c => c.id === id);
-    if (!card) throw refuse("no reply {ID} in this catalog", { ID: JSON.stringify(id) });
-    const langs = draft.langs || [], shapeOf = (c) => (c.bodyShape === "steps" || c.bodyShape === "alts" ? c.bodyShape : "plain");
-    const on = (l) => !langs.length || langs.some(x => x && x.code === l); /* plant:cl-restore-off */
+  const out = await changeMany(dir, (draft, F) => {
+    const cards = draft.cards || (draft.cards = []), same = sameOf(F), before = cards.find(c => c.id === id) || null;
+    if (shown !== undefined && (!shown !== !before || (before && fieldsMoved(shown, before, same).length))) return { refused: "changed" }; /* plant:ar-shown-reply */
+    const did = { kind: "text", id, edition, rev: keptRev };
+    const langs = draft.langs || [], on = (l) => !langs.length || langs.some(x => x && x.code === l); /* plant:cl-restore-off */
+    if (!before) { cards.splice(placeBack(cards, kept.cards, id), 0, broughtBack(draft, was, on, F)); return { did, restored: edition }; }
+    const card = before, held0 = copyOf(card), shapeOf = (c) => (c.bodyShape === "steps" || c.bodyShape === "alts" ? c.bodyShape : "plain");
     const from = shapeOf(card), to = shapeOf(was);
     for (const f of ["title", "body"]) {
       const held = Object.keys(was[f] || {}).filter(l => on(l) && String(was[f][l] || "").trim());
@@ -4675,29 +4649,37 @@ async function restoreText(dir, id, edition) {
     }
     if (was.bodyShape !== undefined) card.bodyShape = was.bodyShape;
     else delete card.bodyShape;
-    return { card, restored: edition };
+    return fieldsMoved(held0, card, same).length ? { did, restored: edition } : { refused: "no changes" };
   });
+  return out.refused === "changed" ? changedSinceShown(home, out) : out;
 }
-
-/** Two editions compared over one card: the Archive's own diff over a catalog holding only that card. */
-async function diffCardEditions(dir, id, a, b) {
-  const home = path.resolve(dir);
-  const have = revisionsIn(home);
-  for (const e of [a, b]) if (have.indexOf(e) < 0)
-    throw refuse("the archive at {P} has no revision {E}; it has {LIST}",
-      { P: path.join(home, ARCHIVE), E: e, LIST: have.join(", ") || "none" });
-  const F = await Engine.format();
-  const only = (edition) => {
-    const cat = archivedCatalog(home, edition);
-    const card = (cat.cards || []).find(c => c && c.id === id);
-    return { cat, doc: { cards: card ? [card] : [] } };
-  };
-  const [x, y] = [only(a), only(b)];
-  const d = diffCatalogs(x.doc, y.doc, F.canonical, { values: true });
-  const cuts = [], items = [];
-  const lines = diffLines(d, { values: true, width: 70, cuts, items });
-  return { id, a, b, heads: { a: editionHead(home, a, x.cat), b: editionHead(home, b, y.cat) },
-           same: d.same, summary: summary(d), counts: diffCounts(d), lines, rows: titledRows(diffRows(lines, cuts, items), [x.cat, y.cat]) };
+/** The reply `was` of a revision as the draft takes it back. */
+function broughtBack(draft, was, on, F) {
+  const card = copyOf(was), tags = draft.tags || (draft.tags = []), stands = (kind, id) => tags.some(t => t && t.kind === kind && t.id === id);
+  Object.keys(card).forEach((k) => { const v = card[k];
+    if (v && typeof v === "object" && !Array.isArray(v) && ["title", "body", "note"].includes(k)) Object.keys(v).filter(l => !on(l)).forEach((l) => { delete v[l]; }); });
+  const asked = (card.requests || []).filter(id => stands("request", id)), next = (card.next || []).filter(n => n && (draft.cards || []).some(c => c.id === n.to));
+  if (Array.isArray(card.requests)) card.requests = asked;
+  if (next.length) card.next = next; else delete card.next;
+  if (stands("shelf", card.shelf)) return card;
+  const none = F.tagId(NO_CATEGORY.key);
+  let shelf = tags.find(t => t && t.kind === "shelf" && t.id === none);
+  if (!shelf) {
+    const codes = (draft.langs || []).map(l => l.code), label = {};
+    (codes.length ? codes : ["en"]).forEach((l, i) => { if (NO_CATEGORY.label[l] || !i) label[l] = NO_CATEGORY.label[l] || NO_CATEGORY.label.en; });
+    shelf = { id: freeId(draft, none), kind: "shelf", label };
+    tags.push(shelf);
+  }
+  card.shelf = shelf.id;
+  return card;
+}
+/** Where a reply comes back among `cards`: after the nearest of the replies that stood before it in its revision, else first. */
+function placeBack(cards, then, id) {
+  for (let i = then.findIndex(c => c && c.id === id) - 1; i >= 0; i--) {
+    const at = then[i] ? cards.findIndex(c => c.id === then[i].id) : -1;
+    if (at >= 0) return at + 1;
+  }
+  return 0;
 }
 
 /* ---- a catalog file opened as a project -------------------------------------------------------
@@ -6790,6 +6772,7 @@ async function publishPlan(dir, opts) {
     places.map((x) => x.folder).filter(Boolean), String(p.draft.id));
   /* The rev the publish will stamp, by the publisher's own count: past the record, the archive and the file it would replace. */
   const { ahead, newer } = newerFor(home, p, opts, suggested);
+  await tellNow(home);
   const edition = nextEdition(rules, p.project.edition || p.draft.date || "", home, taken);
   const after = nextEdition(rules, edition, home, taken.concat([edition])), record = sentRecord(home, p.project);
   const stands = standsFor(home, p, opts, suggested), id = String(p.draft.id || p.project.id || "");
@@ -6989,6 +6972,7 @@ async function publishNow(home, opts) {
       notes: typeof opts.notes === "string" ? opts.notes : null,
       leadNotes: opts.leadNotes && typeof opts.leadNotes === "object" ? opts.leadNotes : null,
       override: typeof opts.override === "string" ? opts.override : null,
+      by: typeof opts.by === "string" ? opts.by : "",
       now: typeof opts.now === "string" ? opts.now : null,
       fileName: typeof opts.fileName === "string" ? opts.fileName : undefined,
       licenceFile: opts.licenceFile,
@@ -7027,6 +7011,7 @@ async function publishNow(home, opts) {
     listed = journalFrom(home, done.rev);
   } catch (e) { recordFault = recordFault || String(e && e.message || e); }
   if (done.draftHash) undoFollows(home, done.draftHash);
+  await tellNow(home, [done.edition]); await tellNow(home);
   return {
     refused: null, rev: done.rev, edition: done.edition, unlisted: !listed,
     ec: done.ec, archive: done.archive,
@@ -8419,9 +8404,9 @@ export { listProjects, openProject, lostRead, newProject, catalogFolder, discard
          addTag, renameTag, saveTag, moveTag, deleteTag, deleteTags, cardsUsing,
          addCard, duplicateCard, deleteCard, undoDelete, retireCard, restoreCard,
          findPlaces, replacePlaces, renameVariable, putVariable, deleteVariable, mendVariableName, linkTag, variablePlaces, retireCards, moveCards, deleteCards, undoBulk, exportCards, answeredCommit as commitCards, answeredNotPromises as dismissMany, changesCount, changesSince, changedSince, rowFacts, undoChange,
-         cardHistory, restoreText, diffCardEditions,
+         cardHistory, restoreText,
          upgradePlan, upgradeLand, landKept, saveFacts, saveVariables,
-         archiveTimeline, unsentRevision, publishSent, owedSent, diffEditions, exportEdition, exportCatalogFile, saveDrafts, restoreEdition, renameProject, changeFileName,
+         archiveTimeline, archiveStory, unsentRevision, publishSent, owedSent, diffEditions, exportEdition, exportCatalogFile, saveDrafts, restoreEdition, renameProject, changeFileName,
          addLang, moveLang, removeLang, setCommentLang, langState, langUses,
          builtLangs, agreementText, MIN_ENGINE,
          auditEdition, exportAuditPack,

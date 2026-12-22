@@ -131,7 +131,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SELF = fileURLToPath(import.meta.url);
 const SCRATCH = path.join(ROOT, "scratch", "card-window");
-const EXPECTED = 3 + 80 + 3 + 2 + 17 + 2 + 18 + 12 + 17 + 5 + 7 + 5 + 4 + 11 + 12 + 5 + 5 + 5 + 7 + 4 + 1 + 1 + 1 + 2 + 4 + 1 + 9; /* and ckw31d, ckw80 to 85d */
+const EXPECTED = 3 + 79 + 3 + 2 + 17 + 2 + 18 + 12 + 17 + 5 + 7 + 5 + 4 + 11 + 12 + 5 + 5 + 5 + 7 + 4 + 1 + 1 + 1 + 2 + 4 + 1 + 9; /* and ckw31d, ckw80 to 85d */
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const source = process.env.CARD_WINDOW_APP ? fs.readFileSync(path.resolve(process.env.CARD_WINDOW_APP), "utf8") : undefined;
 
@@ -1422,7 +1422,9 @@ async function main(argv) {
   LP.S.sel = LV.c1;
   const w57 = lwinOf(LV.c1), c57 = LP.cardById(LV.c1);
   Object.assign(lcall("mlOf", w57), { at: { kind: "lang", l: "pl", bl: "en", i: null }, spoken: { "lang|en|pl": true }, told: "x" });
-  known.restoreText = async () => ({ restored: true, card: { id: LV.c1, title: c57.title, body: { en: "Restored {PXZ}.", pl: LV_PL } }, edited: "restored" });
+  const text57 = JSON.parse(JSON.stringify(LP.S.open.draft));
+  Object.assign(text57.cards.find((c) => c.id === LV.c1), { title: c57.title, body: { en: "Restored {PXZ}.", pl: LV_PL } });
+  known.restoreText = async () => ({ draft: text57, did: { kind: "text", id: LV.c1, edition: "1", rev: 1 }, n: 1, restored: "1" });
   await lpress("hist-restore", { "data-e": "1" });
   const res57 = { base: (lwinOf(LV.c1).mlBase || {}).en, ml: lcall("mlOf", lwinOf(LV.c1)), now: LP.cardById(LV.c1).body.en };
   check(res57.now === "Restored {PXZ}." && res57.base === "Restored {PXZ}." && res57.ml.at === null && J(res57.ml.spoken) === "{}",
@@ -2031,7 +2033,6 @@ async function main(argv) {
       { mark: "ml-wire-remove", leg: "ckw56a", rel: "ui/app.js", line: "      void 0;" },
       { mark: "ml-wire-move", leg: "ckw56b", rel: "ui/app.js", line: "      void 0;" },
       { mark: "ml-wire-shape", leg: "ckw56c", rel: "ui/app.js", line: "      if (blocksChanged) void 0;" },
-      { mark: "ml-wire-restore", leg: "ckw57a", rel: "ui/app.js", line: "      void 0;" },
       { mark: "ml-wire-bulk", leg: "ckw57b", rel: "ui/app.js", line: "    void 0;" },
       { mark: "ml-double", leg: "ckw58a", rel: "ui/app.js", line: "      void 0;" },
       { mark: "ml-crlf", leg: "ckw58b", rel: "ui/app.js", line: "    return raw;" },

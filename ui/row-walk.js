@@ -5,8 +5,8 @@
  *     name     the list's name, kept across paints so the row walked last is walked again
  *     rows     the selector of its rows, inside `list`
  *     key(row)        what tells a row from the next paint's same row
- *     menu(row)       {head, copy: [[label, text]], acts: [{label, run, danger, main, glyph, checked, off}], rename} for the right-click list, or
- *                     null; `head`, where given, heads the list (the count of several rows);
+ *     menu(row)       {head, copy: [[label, text]], place, acts: [{label, run, danger, main, glyph, checked, off}], rename} for the right-click
+ *                     list, or null; `head`, where given, heads the list (the count of several rows); `place`, the file or folder to show;
  *                     `rename`, where given, is what F2 does on the row; `checked` (a boolean) makes an act a switch, shown as a checkable
  *                     item; `off`, a reason, greys the act and says why. Left out, the rows keep the object menu they already carry
  *                     (data-ctx) and Delete is theirs
@@ -214,7 +214,7 @@
     const copy = (m.copy || []).filter((c) => c && String(c[1] || "").trim());
     const acts = (m.acts || []).filter(Boolean).map((a) => ({ label: a.label, run: a.run, key: a.main ? "Enter" : a.key || "", glyph: a.glyph || "",
       checked: typeof a.checked === "boolean" ? a.checked : undefined, danger: !!a.danger, off: a.off || "", line: !!a.line, copies: !!a.copies }));
-    return copy.length || acts.length ? { head: m.head || "", copy, acts, rename: typeof m.rename === "function" ? m.rename : null } : null;
+    return copy.length || acts.length ? { head: m.head || "", copy, place: m.place || "", acts, rename: typeof m.rename === "function" ? m.rename : null } : null;
   }
 
   /** A row's own buttons as its acts, each in its own words (label, else title, else text), in the order they stand; a button the

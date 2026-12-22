@@ -557,17 +557,18 @@ async function main() {
       await sleep(700);
       more[v] = await page.evaluate(() => {
         const m = document.querySelector("#main");
-        let best = null;
-        for (const p of m.querySelectorAll("tbody, .pad")) { const k = [...p.children].filter((c) => c.getBoundingClientRect().height > 20); if (k.length >= 1 && (!best || k.length > best.k.length)) best = { p, k }; }
-        if (!best) return { rows: 0, gap: 0 };
-        const last = best.k[best.k.length - 1];
-        for (let i = 0; i < 40; i++) best.p.appendChild(last.cloneNode(true));
-        m.scrollTop = m.scrollHeight;
-        const rows = [...best.p.children];
-        return { rows: rows.length, gap: Math.round(m.getBoundingClientRect().bottom - rows[rows.length - 1].getBoundingClientRect().bottom) };
+        const body = m.querySelector("tbody"), row = body && body.querySelector("tr");
+        if (!row) return { rows: 0, gap: 0 };
+        /* the table of rows scrolls in its own pane under the heading, as Replies does */
+        const s = body.closest(".rc-pane") || m;
+        for (let i = 0; i < 40; i++) body.appendChild(row.cloneNode(true));
+        s.scrollTop = s.scrollHeight;
+        const rows = [...body.children];
+        return { rows: rows.length, scrolls: s.scrollHeight > s.clientHeight,
+          gap: Math.round(s.getBoundingClientRect().bottom - rows[rows.length - 1].getBoundingClientRect().bottom) };
       });
     }
-    check("st9", Object.values(more).every((x) => x.rows > 10 && x.gap >= 28), "so does the scenarios list", more);
+    check("st9", Object.values(more).every((x) => x.rows > 10 && x.scrolls && x.gap >= 28), "so does the scenarios list", more);
     await page.close();
 
     const p2 = await boot(browser, { w: 800, h: 600, dir: "C:/synth/" + "a-long-folder-name/".repeat(7) + "sample-cat" });

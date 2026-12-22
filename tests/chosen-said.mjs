@@ -153,7 +153,9 @@ const DOORS = { saidOn: /SAID_ON\[kind\]/, saidOnIn: /SAID_ON\[kind\][\s\S]*setA
                 /* the tour put away: "on" goes with aria-hidden="true" in the same line, as tourClose */
                 tourAway: /classList\.remove\("on"\);[^\n]*setAttribute\("aria-hidden", "true"\)/,
                 /* the publish field's dots: "on" fills a dot inside a role="img" whose aria-label says the count, set beside it */
-                fieldHtml: /role="img" aria-label="/ };
+                fieldHtml: /role="img" aria-label="/,
+                /* a sorted column: its button's "on" goes with aria-sort on the column's own header cell, by the same condition */
+                ptCols: /return "<th"[^\n]*\(on \? ' aria-sort="'[\s\S]*?class="th' \+ \(on \? " on"/ };
 /* A .cbx written inline carries ticked(), the checkbox's own door, in the same statement. */
 /* A row written with its own role's state beside the class (role="radio" or "checkbox" and aria-checked in the same statement, as
    section 9's switch rows are, role="option" and aria-selected, as a listbox's rows are, or a button's aria-expanded) says it as well. */

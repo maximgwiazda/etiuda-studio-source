@@ -34,6 +34,8 @@ const path = require("node:path");
 const LEDGER_NAME = "catalogs.json", PLACE_DIR = "catalogs";
 const BUNDLE_KIND = "etiuda-studio-catalog", BUNDLE_FORMAT = 1;
 const PROJECT_FILE = "project.json", DRAFT_FILE = "draft.json", ARCHIVE = "archive";
+/* What a revision changed, kept beside it (src/revision-story.mjs): each computer makes its own, so it never travels. */
+const SUMMARY_FILE = "summary.json";
 /* The fields of project.json that are this computer's own (the open's stamp, the account, the folder it publishes to, that folder's
    place, `publishing`, the publish it has not finished, and `lost`, the kept file a mend has still to say), so they neither travel nor are taken. */
 const LOCAL_FIELDS = ["opened", "account", "folder", "place", "lost", "publishing"]; /* plant:ct-local-fields */
@@ -158,7 +160,7 @@ function bundleOf(dir, o) {
   if (last) {
     const at = path.join(home, ARCHIVE, last), files = {};
     let names = [];
-    try { names = fs.readdirSync(at, { withFileTypes: true }).filter((d) => d.isFile()).map((d) => d.name).filter(plainName).sort(); } catch { names = []; }
+    try { names = fs.readdirSync(at, { withFileTypes: true }).filter((d) => d.isFile() && d.name !== SUMMARY_FILE).map((d) => d.name).filter(plainName).sort(); } catch { names = []; } /* plant:ct-summary */
     if (names.length > EDITION_FILES_MAX) whole = false;
     for (const n of names.slice(0, EDITION_FILES_MAX)) { const t = textAt(path.join(at, n)); if (t === null) whole = false; else files[n] = t; }
     edition = { name: last, files };
@@ -643,5 +645,5 @@ function createCatalogTravel(o) {
   return { tend, holding, removed, counted, bigNames, here: hereNow };
 }
 
-module.exports = { teamsLanded, travellingOf, LEDGER_NAME, PLACE_DIR, BUNDLE_KIND, LOCAL_FIELDS, ACCOUNT_FIELD, STAGE, accountMark, itemOf, idOfItem, idsHeld, ledgerRel, fileRel, bundleOf, bundleRead,
+module.exports = { SUMMARY_FILE, teamsLanded, travellingOf, LEDGER_NAME, PLACE_DIR, BUNDLE_KIND, LOCAL_FIELDS, ACCOUNT_FIELD, STAGE, accountMark, itemOf, idOfItem, idsHeld, ledgerRel, fileRel, bundleOf, bundleRead,
   landBundle, keptBundle, holdsTeam, catalogsHere, createCatalogTravel };

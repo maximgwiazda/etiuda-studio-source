@@ -294,8 +294,7 @@ async function checkRd12() {
   return true;
 }
 
-/* rd13: Project Settings' Last published says the rev with its date (condition 2), and the Archive table puts its Rev
-   column before its Edition column (condition 3) */
+/* rd13: Project Settings' Last published says the rev with its date (the Archive's rows are tests/archive-page.mjs's) */
 async function checkRd13() {
   const { home, P } = page("en");
   const dir = "C:\\harbour";
@@ -305,16 +304,8 @@ async function checkRd13() {
   P.S.screen = "project"; P.S.section = "settings";
   let settings = "";
   try { P.paintProjectSettings(); settings = textOf(home.node("#main").innerHTML); } catch (e) { settings = "threw " + (e && e.message); }
-  P.S.section = "archive";
-  P.S.arch = { editions: [{ edition: "2026-10-14a", rev: 14, counts: { cards: 2 }, notes: "" }, { edition: "2026-10-15a", rev: 15, counts: { cards: 3 }, notes: "" }] };
-  P.S.pair = []; P.S.diff = null;
-  P.paintArchive();
-  const arch = flat(home.node("#main").innerHTML);
-  /* the tick column comes first; Rev is the first column after it, then the edition, mono inside a cell that may add a note */
-  const head = /<tr><th class="tk"><\/th><th>Rev<\/th><th>Revision<\/th>/.test(arch);
-  const first = new RegExp('data-e="2026-10-15a" tabindex="0">(?:<!--[^>]*-->)?<td class="tk">(?:(?!<\\/?td\\b)[\\s\\S])*<\\/td><td class="mono">rev 15<\\/td><td><span class="mono">' + ed("2026-10-15a") + "<\\/span>").test(arch);
-  const ok = settings.includes("Last published rev 15 (" + ed("2026-10-15a") + ")") && head && first;
-  if (!ok) return no("rd13", JSON.stringify({ settings: settings.slice(settings.indexOf("Last published"), settings.indexOf("Last published") + 60), head, first }));
+  const ok = settings.includes("Last published rev 15 (" + ed("2026-10-15a") + ")");
+  if (!ok) return no("rd13", JSON.stringify({ settings: settings.slice(settings.indexOf("Last published"), settings.indexOf("Last published") + 60) }));
   return true;
 }
 
@@ -353,8 +344,6 @@ const PLANTS = [
   ["rd11", "tools/publish.mjs", "\", after \" + (prevRev == null ? prev :", "\", after \" + (true ? prev :"],
   ["rd12", "ui/app.js", "const was = big ? revText(p.rev, p.was) : p.rev, next = big ? revText(p.next, p.edition) : p.next;", "const was = p.rev, next = p.next;"],
   ["rd13", "ui/app.js", "'<span class=\"mono\">' + esc(edPlain(p.project.rev, last)) + \"</span>\"", "'<span class=\"mono\">' + esc(last) + \"</span>\""],
-  ["rd13", "ui/app.js", "'<div class=\"pane\"><table><tr><th class=\"tk\"></th><th>' + esc(T(\"Rev\")) + \"</th><th>\" /* plant:txrd-rd13-2 */\n          + esc(T(\"Revision\"))",
-    "'<div class=\"pane\"><table><tr><th class=\"tk\"></th><th>' + esc(T(\"Revision\")) + \"</th><th>\" /* plant:txrd-rd13-2 */\n          + esc(T(\"Rev\"))"],
 ];
 
 function plantOnce(id, rel, from, to) {

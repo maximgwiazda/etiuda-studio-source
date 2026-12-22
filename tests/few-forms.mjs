@@ -405,12 +405,14 @@ function main() {
      hand, which C() never sees and which therefore has no few form on screen. A ratio "{N} of
      {TOTAL} ..." counts nothing by N: its noun follows the total, and the copywriter's Polish says it
      without agreement ("części: {N} z {TOTAL}"), so it needs no few form. "{N} of them ..." is the same: its noun is the one said
-     before it, and its Polish ("w tym niewidoczne: {N}") agrees with nothing. */
+     before it, and its Polish ("w tym niewidoczne: {N}") agrees with nothing. A frame written whole for each form ("{N} changed ##one",
+     "##few", "##many", chosen by STUDIO_T.form) has its few form beside it. */
+  const eachForm = (k) => { const m = / ##(?:one|few|many)$/.exec(k); return !!m && ["one", "few", "many"].every((x) => Object.prototype.hasOwnProperty.call(PLT, k.slice(0, m.index) + " ##" + x)); };
   const forms = new Set(); nouns.forEach(x => { forms.add(x.one); forms.add(x.many); });
   /* A Polish that puts the number after a colon ("miejsca już zwolnione: {N}") has no word to agree with it, so the pair needs no few form;
      one that opens or goes on with the number ("{N} komputery") is still found. */
   const colonForm = (pl) => /:[ \u00a0]\{N\}/.test(String(pl)) && !/^\{N\}[ \u00a0]/.test(String(pl));
-  const byHand = Object.keys(PLT).filter(k => /^\{N\} \S/.test(k) && !/^\{N\} of (\{TOTAL\}|them)( |$)/.test(k) && !forms.has(k) && !colonForm(PLT[k]));
+  const byHand = Object.keys(PLT).filter(k => /^\{N\} \S/.test(k) && !/^\{N\} of (\{TOTAL\}|them)( |$)/.test(k) && !forms.has(k) && !colonForm(PLT[k]) && !eachForm(k));
   check(colonForm("czeka: {N}") && colonForm("Zapisano w pliku {FILE}, osoby:\u00a0{N}") && !colonForm("{N} komputery") && !colonForm("{N} osób: {M}") && !colonForm("w pliku {N} osoby"),
     "1d0 a Polish with the number after a colon needs no few form; one that opens with the number, or puts it mid-sentence, does");
   check(byHand.length === 0,

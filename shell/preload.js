@@ -252,8 +252,7 @@ contextBridge.exposeInMainWorld("STUDIO", {
   leaveFinding: (dir, id, why, reason) => ipcRenderer.invoke("studio:finding-left", dir, id, why, reason),
   dismissChangedNumber: (dir, id, key, from) => ipcRenderer.invoke("studio:number-dismiss", dir, id, key, from),
   cardHistory: (dir, id) => ipcRenderer.invoke("studio:card-history", dir, id),
-  restoreText: (dir, id, edition) => ipcRenderer.invoke("studio:card-restore-text", dir, id, edition),
-  diffCardEditions: (dir, id, a, b) => ipcRenderer.invoke("studio:card-diff", dir, id, a, b),
+  restoreText: (dir, id, edition, shown) => ipcRenderer.invoke("studio:card-restore-text", dir, id, edition, shown),
 
   findPlaces: (dir, o) => ipcRenderer.invoke("studio:find-places", dir, o),
   replacePlaces: (dir, o, keys) => ipcRenderer.invoke("studio:replace-places", dir, o, keys),
@@ -280,13 +279,14 @@ contextBridge.exposeInMainWorld("STUDIO", {
   onLicenceChanged: (fn) => ipcRenderer.on("studio:licence-changed", (_e, v) => fn(v)),
   baseTake: (catalog) => ipcRenderer.invoke("studio:base-take", catalog),
   archive: (dir) => ipcRenderer.invoke("studio:archive", dir),
+  archiveStory: (dir, edition) => ipcRenderer.invoke("studio:archive-story", dir, edition),
   diffEditions: (dir, a, b) => ipcRenderer.invoke("studio:diff", dir, a, b),
   /* `kind` is the file type's name in the dialog's list, in the interface's language, as
      importPick's `kinds` are: the shell has no table of its own. */
   exportPick: (title, name, kind) => ipcRenderer.invoke("studio:export-pick", title, name, kind),
   exportEdition: (dir, edition, file) => ipcRenderer.invoke("studio:export-edition", dir, edition, file),
   exportCatalogFile: (dir, file) => ipcRenderer.invoke("studio:export-catalog-file", dir, file),
-  restoreEdition: (dir, edition) => ipcRenderer.invoke("studio:edition-restore", dir, edition),
+  restoreEdition: (dir, edition, shown) => ipcRenderer.invoke("studio:edition-restore", dir, edition, shown),
 
   audit: (dir, edition) => ipcRenderer.invoke("studio:audit", dir, edition),
   auditPackPick: (title) => ipcRenderer.invoke("studio:audit-pack-pick", title),

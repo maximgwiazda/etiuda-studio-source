@@ -441,7 +441,7 @@ try {
     await typeIn(page, w + ' textarea[data-f="body"][data-l="en"]', "Held over it all.");
     const went = {};
     for (const [name, verb, attr] of [["lang-go", "removeLang", { "data-v": "pl" }], ["export-cards", "csvPick", {}],
-      ["arch-restore", "", { "data-e": "2026-01" }]]) {
+      ["ar-restore", "restoreEdition", { "data-id": "2026-01" }]]) {
       await minimise(page, w); SENT.length = 0;
       await page.evaluate((a, m) => { const b = document.createElement("button"); b.setAttribute("data-act", a); Object.keys(m).forEach((k) => b.setAttribute(k, m[k])); b.hidden = true; document.body.appendChild(b); b.click(); b.remove(); }, name, attr);
       await settle(page, 600);
@@ -1823,7 +1823,7 @@ const PLANTS = [
   { mark: "es-tag-look", leg: "es12", line: "    if (w.id) await tagLook(w.id, patch); else Object.assign(w.staged, patch);" },
   { mark: "es-tag-save", leg: "es13", line: "    void ch2;" },
   { mark: "es-tag-cancel", leg: "es12", line: "      void k;" },
-  { mark: "es-tag-gone-said", leg: "es15", line: "        : \"x\";" },
+  { mark: "es-tag-gone-said", leg: "es15", line: "    S.err = \"x\";" },
   { mark: "es-rebase-same", leg: "es19b", line: "          void 0;" },
   { mark: "es-rebase-same", leg: "es19c", line: "          void 0;" },
   { mark: "es-save-refused", leg: "es19", line: "      if (!(await flush())) { h.card = ceCopy(savedCard(w.id)); h.patch = {}; edDraw(key, true); edPlace(); return; }" },

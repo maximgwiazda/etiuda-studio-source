@@ -226,6 +226,13 @@ function leadPubOf(file) {
   try { const read = file ? readKeyFile(file) : null; return read ? String(read.public || "") : ""; } catch { return ""; }
 }
 
+/** A revision's rev and hash as its report says them, read from the catalog itself only where the report does not. */
+function headIn(home, e) {
+  let r = null;
+  try { r = readJson(path.join(home, ARCHIVE, e, REPORT_IN_ARCHIVE)); } catch { /* none, or damaged */ }
+  if (r && Number.isSafeInteger(r.rev) && typeof r.hash === "string" && r.hash) return { rev: r.rev, hash: r.hash };
+  try { const c = archivedCatalog(home, e); return { rev: Number(c.rev), hash: c.hash }; } catch { return { rev: NaN, hash: null }; }
+}
 /* THE REVISIONS ANOTHER COMPUTER PUBLISHED, shown in the Archive and kept beside it, never in it. Everything that counts, dates or
    compares against the last edition reads `archive` (editionsIn), which stays what this computer's line of the catalog published; the
    Archive's screen and a reply's history read both (revisionsIn). One folder a revision: the catalog's text as published, and its
@@ -244,7 +251,8 @@ function keptIn(home) {
     try { r = readJson(path.join(at, REPORT_IN_ARCHIVE)); } catch { continue; }
     if (!r || !Number.isSafeInteger(r.rev) || typeof r.edition !== "string" || !r.edition) continue;
     let same = false;
-    if (own.has(r.edition)) try { same = archivedCatalog(home, r.edition).hash === r.hash; } catch { same = false; }
+    /* one whose file is gone from the archive is not here, so the copy another computer published is shown */
+    if (own.has(r.edition) && fs.existsSync(path.join(home, ARCHIVE, r.edition, CATALOG_IN_ARCHIVE))) { const h = headIn(home, r.edition).hash; same = !!h && h === r.hash; }
     let key = r.edition;
     if (!same && (own.has(key) || out.some((e) => e.key === key))) key = r.edition + " (" + r.rev + ")";
     if (!same && out.some((e) => e.key === key)) key = r.edition + " (" + name + ")";
@@ -308,7 +316,7 @@ function sentRecord(home, project) {
 function revisionsIn(home) {
   const out = editionsIn(home), others = elsewhereIn(home);
   if (!others.length) return out;
-  const revs = new Map(out.map((e) => { try { return [e, Number(archivedCatalog(home, e).rev)]; } catch { return [e, NaN]; } }));
+  const revs = new Map(out.map((e) => [e, headIn(home, e).rev]));
   for (const o of others) {
     const i = out.findIndex((e) => revs.get(e) > o.rev);
     out.splice(i < 0 ? out.length : i, 0, o.key);
@@ -338,7 +346,7 @@ function keepElsewhere(home, doc, text, instead) {
     fs.writeFileSync(path.join(staging, CATALOG_IN_ARCHIVE), text, "utf8");
     if (note) fs.writeFileSync(path.join(staging, NOTES_IN_ARCHIVE), note + "\n", "utf8");
     fs.writeFileSync(path.join(staging, REPORT_IN_ARCHIVE), json({ kind: "etiuda-studio-elsewhere", schema: 1, id: doc.id, rev: doc.rev, edition: doc.date,
-      hash: doc.hash, ...(instead.length ? { instead } : {}), counts: { ...replyCounts(doc), macros: desk.macros, intents: desk.intents, cats: desk.cats } }), "utf8");
+      hash: doc.hash, ...(signedDoc(doc) && doc.sig.keyId ? { signer: String(doc.sig.keyId) } : {}), ...(instead.length ? { instead } : {}), counts: { ...replyCounts(doc), macros: desk.macros, intents: desk.intents, cats: desk.cats } }), "utf8");
     fs.mkdirSync(path.join(home, ELSEWHERE), { recursive: true });
     renamePatiently(staging, at);
   } finally { fs.rmSync(staging, { recursive: true, force: true }); }
@@ -1365,6 +1373,8 @@ async function publishFull(o) {
   const report = {
     kind: "etiuda-studio-publish-report", schema: 1,
     id: catalog.id, rev, edition, hash: catalog.hash, file: ecName,
+    /* The person who published it, by the name of the account signed in here; the desks' file says nothing of them. */
+    ...(typeof opts.by === "string" && opts.by.trim() ? { by: opts.by.trim() } : {}),
     /* The teams and epochs its copies are sealed for, and null where it went out in the clear. */
     sealed: places.some((p) => p.sealing) ? places.filter((p) => p.sealing).map((p) => ({ team: p.sealing.team, epoch: p.sealing.epoch })) : null,
     /* What a desk will be told to trust, and null where the file went out unsigned. The

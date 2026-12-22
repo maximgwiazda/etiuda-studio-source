@@ -234,7 +234,6 @@ const KEPT = {
     "Let go of the team…": "an act that opens its question (the Team screen, a team this Studio holds no keys for)",
     "Licence…": "a button in Settings that opens the Licence cover (licence service S6)",
     "Save the template…": "a button that opens the folder dialog for the IT department's template (sense pass finding 17)",
-    "Restore to the draft…": "a button on each Archive row that opens the rollback's cover (Studio 1, the edition rollback)",
     /* Forget my other computers… left this list with its Account row button (B1b). */
     /* The key's backup presses and their lines (Restore it from a backup copy…, Restore a backup…, Make a backup copy…, Make another…,
        Save the copy…, Choose…, Choose the backup copy…, Open the folder…) left this list with the key's backup copy (B1b). */
@@ -250,10 +249,8 @@ const KEPT = {
     "Sending rev {N}…": "a team's line while the revision is on its way to it: in progress, not cut",
     "Add to a team…": "a button in Catalog details that opens the choice of teams",
     "Create and import…": "the New catalog page's button that makes the catalog and opens the file picker for its import",
-    "...": "the dots src/diff.mjs and src/commitment.mjs put in their text, which the screen takes off and fades (diffSide, phraseHtml)",
     "{GENDER:…|…|…}": "the inline form's places, as the copywriter writes the token on the Variables page (board 845, A14), not a cut",
     "{DAYPART:…|…}": "the same, A15",
-    "{…}": "a variable not yet named, its places as above",
     "…": "one place per rule in the inline form a card may write, under In a card (board 845, A101)",
     "…\\\\": "the mark before the last two steps of a folder chip, where the earlier steps are cut (board 976, item 11)",
   },
@@ -305,13 +302,12 @@ const KEPT = {
        English and Polish, left this list with their keys in ui/lang.js (B1b mends: lang-reached lr1). */
     "Licence…": "the key", "Licencja…": "its Polish",
     "Save the template…": "the key", "Zapisz szablon…": "its Polish",
-    "Restore to the draft…": "the key", "Przywróć do szkicu…": "its Polish",
     /* Accept… and Przyjmij… left with the naming, as above. */
     // Moved (wording): "Aby przywrócić klucz podpisu, wystarczy wybrać plik zapisany przez Studio przyciskiem Utwórz kopię zapasową…; jeśli nie zmieniono mu nazwy, zaczyna się od etiuda-studio-key-. Plik {FILE} nie jest taką kopią.": "its Polish, naming Utwórz kopię zapasową…",
   },
   /* src/studio.mjs's one, readBackup's refusal naming Make a backup copy…, went with readBackup (B1b). */
   "src/diff.mjs": {
-    "...": "the lines a person reads as plain text, outside Studio too (tools/diff.mjs, the release notes, the audit's export), where no fade exists; on screen the cut end fades (diffSide)",
+    "...": "the lines a person reads as plain text, outside Studio too (tools/diff.mjs, the release notes, the audit's export), where no fade exists",
   },
   "src/commitment.mjs": {
     "...": "the quoted clause is the key a dismissal is kept under, so its text stays as it was; on screen the cut end fades (phraseHtml)",
@@ -450,7 +446,7 @@ check(st(lines[0]) === 'title=""', "3g a line that fits again loses its fade, an
 /* ---- 4. the words a page's own code cuts --------------------------------------------------------- */
 
 const H = loadPage({ api: null, uiLang: "en", source: APP.replace("  boot();\n})();",
-  "  window.__cutw = { cutHtml, phraseHtml, diffSide };\n  boot();\n})();") }).sandbox.__cutw;
+  "  window.__cutw = { cutHtml, phraseHtml };\n  boot();\n})();") }).sandbox.__cutw;
 check(H.cutHtml("abcdefgh", false, true) === 'abcde<span class="fo-r">fgh</span>'
   && H.cutHtml("abcdefgh", true, false) === '<span class="fo-l">abc</span>defgh'
   && H.cutHtml("a<b>c", false, false) === "a&lt;b&gt;c",
@@ -458,35 +454,21 @@ check(H.cutHtml("abcdefgh", false, true) === 'abcde<span class="fo-r">fgh</span>
 check(H.phraseHtml("We will refund every penny within thirty days of the parcel...") === 'We will refund every penny within thirty days of the par<span class="fo-r">cel</span>'
   && H.phraseHtml("The postage is on us") === "The postage is on us",
   "4c a quoted clause the commitment rule cut loses its dots and fades; one it did not cut is as it was");
-const row = { was: "...abc def ghi...", becomes: "...abc dXf ghi", cut: { was: { l: true, r: true }, becomes: { l: true, r: false } } };
-check(H.diffSide(row, "was") === '<span class="fo-l">abc</span> def <span class="fo-r">ghi</span>'
-  && H.diffSide(row, "becomes") === '<span class="fo-l">abc</span> dXf ghi'
-  && H.diffSide({ was: "...as written...", cut: null }, "was") === "...as written...",
-  "4d a diff's side cut by its window loses the line's dots and fades at the cut end; a side the window did not cut keeps dots that are its own words");
-
 const D = await import(new URL("../src/diff.mjs", import.meta.url));
 const B = await import(new URL("../src/bulk.mjs", import.meta.url));
 const canon = (v) => JSON.stringify(v);
 const before = { cards: [{ id: "a", shelf: "s", title: { en: "x" }, body: { en: "0123456789".repeat(12) } }] };
 const after = { cards: [{ id: "a", shelf: "s", title: { en: "x" }, body: { en: "0123456789".repeat(6) + "Z" + "0123456789".repeat(6) } }] };
 const dd = D.diffCatalogs(before, after, canon, { values: true });
-const cuts = [];
-const withCuts = D.diffLines(dd, { values: true, width: 70, cuts });
-check(JSON.stringify(withCuts) === JSON.stringify(D.diffLines(dd, { values: true, width: 70 }))
-  && /^changed reply a text\.en {2}\.\.\..*\.\.\. {2}-> {2}\.\.\..*\.\.\.$/.test(withCuts[0])
-  && JSON.stringify(cuts) === JSON.stringify([{ was: { l: true, r: true }, becomes: { l: true, r: true } }]),
-  "4e the diff's lines are the lines they were, dots and all, and beside them each side's cut ends: " + JSON.stringify(cuts));
-const rows = D.diffRows(withCuts, cuts);
-check(rows.length === 1 && rows[0].cut === cuts[0] && rows[0].was.startsWith("...") && !/\.\.\./.test(H.diffSide(rows[0], "was")),
-  "4f a row carries its line's cut, and the screen's side has no dots");
+const withCuts = D.diffLines(dd, { values: true, width: 70 });
+check(/^changed reply a text\.en {2}\.\.\..*\.\.\. {2}-> {2}\.\.\..*\.\.\.$/.test(withCuts[0]),
+  "4e a line of the comparison marks each cut end with its dots: " + JSON.stringify(withCuts));
 const one = { id: "one", kind: "request" }, two = { id: "two", kind: "request" };
 const tagDiff = D.diffCatalogs({ tags: [one, two, { id: "gone", kind: "request" }] },
   { tags: [two, one, { id: "new", kind: "shelf" }] }, canon, { values: true });
-const tagLines = D.diffLines(tagDiff);
-const tagRows = D.diffRows(tagLines);
-check(tagLines[0] === "added   category new" && tagLines[1] === "removed scenario gone"
-  && tagRows[2].what === "moved scenarios" && tagRows[2].was === "one, two" && tagRows[2].becomes === "two, one",
-  "4fa diff kinds and scenario ordering use renamed words in the same three columns");
+const tagLines = D.diffLines(tagDiff, { values: true });
+check(tagLines[0] === "added   category new" && tagLines[1] === "removed scenario gone" && tagLines[2] === "moved   scenarios  one, two  ->  two, one",
+  "4fa a comparison's lines name categories and scenarios by the renamed words, their order included: " + JSON.stringify(tagLines));
 const ctxOf = (text) => {
   const draft = { langs: [{ code: "en" }], cards: [{ id: "c", title: { en: "t" }, body: { en: text } }] };
   const r = B.findRows(draft, { find: "needle" });

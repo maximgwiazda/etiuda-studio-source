@@ -163,7 +163,9 @@ async function main(argv) {
        the legs below, in their own words. */
     await press('[data-act="section"][data-v="archive"]', 1);
     await settleOn(page, '(window.STUDIO_READY || {}).screen === "archive"');
-    await press('[data-act="arch-audit"]', 1);
+    /* the newest revision selected, its acts are in the bar: Compare with the draft, then Audit */
+    await press('#main .reg tr.cat[data-list] .cbx', 350);
+    await press('#bulk [data-act="sel-act"][data-i="1"]', 1);
     await settleOn(page, `(window.STUDIO_READY || {}).screen === "audit"
       && document.querySelectorAll('#main [data-act="audit-pick"]').length > 0`);
 

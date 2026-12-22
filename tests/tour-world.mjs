@@ -122,7 +122,7 @@ export async function tourWorld(o) {
   ["addTag", "saveTag", "deleteTag", "deleteTags", "moveTag", "addCard", "saveCard", "deleteCard", "deleteCards", "retireCard", "retireCards",
     "restoreCard", "duplicateCard", "undoBulk", "undoDelete", "cardHistory", "renameTag", "diffEditions", "restoreEdition", "addLang", "moveLang", "publishPlan",
     "changesSince", "undoChange", "answerUndo", "leaveFinding", "dismissLikely", "commitCards", "dismissMany", "findPlaces", "replacePlaces", "saveFacts", "saveVariables",
-    "stats", "diffCardEditions", "reviewCount"].forEach((k) => {
+    "stats", "archiveStory", "reviewCount"].forEach((k) => {
     const fn = k === "stats" ? Studio.statsFor : k === "reviewCount" ? Studio.reviewCounts : k === "answerUndo" ? Studio.undoAnswer : Studio[k];
     handlers[k] = (...a) => wire(fn ? fn(...a) : {});
   });

@@ -8,11 +8,11 @@
  * row's last button that stands inside the page and inside every box that scrolls it reaches that button, never a disc, and is drawn
  * whole, its right edge inside every box that clips it. Rows that
  * have scrolled out at the top, or under the column names and the category's row that stand while the list passes, are not pressed:
- * they stand wherever the scroll puts them. Variables is given three rules by its own Add a rule.
- *   cr1 the Archive's revisions, Replies, Variables' rules and Catalog details' languages, at 900x640: each page
+ * they stand wherever the scroll puts them.
+ *   cr1 the Archive's revisions, Replies, Variables and Catalog details' languages, at 900x640: each page
  *       has a row, no press lands off its button or on a cut one, and in the Archive and Replies the last row's button is one pressed
  *   cr2 the same at 1440x640
- *   cr3 every page had at least one button pressed and drawn whole, at one width or the other (at 900 Variables' rules and the
+ *   cr3 every page had at least one button pressed and drawn whole, at one width or the other (at 900 Variables and the
  *       languages have scrolled out at the top by the end of the scroll), so a page that shows no button cannot pass
  * The plant cr-archive-rows empties the Archive's rows in a scratch copy and turns cr1 red (tests/plant-copy.mjs).
  *     CORNER_ROOM_ONLY=<id> reports one check (the plants use it)
@@ -62,7 +62,7 @@ const MORE = () => {
   window.STUDIO = new Proxy({}, { get: (_t, k) => (k === "archive" ? async () => ({ editions }) : k === "open" ? open : base[k]) });
 };
 /* Each page by its rail row, and what a row is there. */
-const PAGES = [["archive", "Archive", "#main tr.pick"], ["cards", "Replies", "#main tbody tr.pick"], ["variables", "Variables", "#main .vr-rule:not(.vr-other)"],
+const PAGES = [["archive", "Archive", "#main .reg tr.cat[data-list]"], ["cards", "Replies", "#main tbody tr.pick"], ["variables", "Variables", "#main .reg tr.pick"],
   ["settings", "Catalog details", '#main [data-ctx="lang"]']];
 
 async function boot(browser, w, h) {
@@ -140,7 +140,6 @@ async function main() {
       for (const [v, name, sel] of PAGES) {
         await page.click('a[data-act="section"][data-v="' + v + '"]');
         await sleep(v === "variables" ? 1500 : 700);
-        if (v === "variables") for (let i = 0; i < 3; i++) { await page.evaluate(() => { const a = document.querySelector('#main [data-act="vr-rule-add"]'); if (a) a.click(); }); await sleep(300); }
         seen[name] = await pressRows(page, sel);
       }
       /* every page showed a row of its own before any was copied, and no press missed */
@@ -148,7 +147,7 @@ async function main() {
       Object.entries(seen).forEach(([k, s]) => { whole[k] = (whole[k] || 0) + s.whole; });
       check(!bad.length && !page.__errs.length,
         id + " at " + w + "x" + h + ", each page has a row, and scrolled to its end a press at the centre of every row's last button reaches that button, never a disc, and the button is drawn whole"
-        + " (the Archive's revisions, Replies, Variables' rules, Catalog details' languages)",
+        + " (the Archive's revisions, Replies, Variables, Catalog details' languages)",
         { bad: Object.fromEntries(bad), pressed: Object.fromEntries(Object.entries(seen).map(([k, s]) => [k, s.pressed])), errors: page.__errs.slice(0, 3) });
       await page.close();
     }
@@ -164,7 +163,7 @@ function plantPhase() {
   if (ONLY) return;
   copyPlants({
     root: ROOT, self: SELF, label: "corner-room", onlyVar: "CORNER_ROOM_ONLY", check, skip, timeout: 240000,
-    plants: [{ mark: "cr-archive-rows", leg: "cr1", rel: "ui/app.js", line: "    const eds = [];" }],
+    plants: [{ mark: "cr-archive-rows", leg: "cr1", rel: "ui/app.js", line: "  const newestFirst = () => [];" }],
   });
 }
 

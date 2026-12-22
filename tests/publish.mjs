@@ -1065,7 +1065,7 @@ async function main(argv) {
      from this cover, one a review brought in, and the cover shows no such note. A publish with no note sends none. */
   const olderNote = (name) => {
     const d = lead(name), at = path.join(d, DRAFT_FILE), draft = read(at);
-    draft.notes = { en: "An older note nobody wrote for this edition.", pl: "Starsza notka, nie do tego wydania." };
+    draft.notes = { en: "An older note nobody wrote for this edition.", pl: "Starsza notka, nie do tej wersji." };
     fs.writeFileSync(at, JSON.stringify(draft, null, 1) + "\n");
     return d;
   };

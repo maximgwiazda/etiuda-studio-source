@@ -87,14 +87,14 @@ const wire = (p) => Promise.resolve(p).then((v) => JSON.parse(JSON.stringify(Obj
 const SAYS = {
   en: { catalogs: "Search catalogs", team: "Search team members", settings: "Search settings", maintenance: "Search maintenance", admin: "Search people and teams",
     cards: "Search replies and categories", intents: "Search scenarios", paths: "Search replies by title",
-    variables: "Search variables", proposals: "Search what waits", archive: "Search revisions",
-    none: { variables: "No variable matches “zzqqxx”", archive: "No revision matches this search.",
+    variables: "Search variables", proposals: "Search what waits", archive: "Search replies and revisions",
+    none: { variables: "No variable matches “zzqqxx”", archive: "No revision matches “zzqqxx”",
       proposals: "Nothing that waits matches this search." }, off: "No search on this page", noSetting: "No setting matches this search.",
     noMaint: "Nothing in Maintenance matches this search.", settingsTab: "Settings", maintTab: "Maintenance" },
   pl: { catalogs: "Szukaj katalogów", team: "Szukaj członków zespołu", settings: "Szukaj w ustawieniach", maintenance: "Szukaj w Konserwacji", admin: "Szukaj osób i zespołów",
     cards: "Szukaj odpowiedzi i kategorii", intents: "Szukaj sytuacji", paths: "Szukaj odpowiedzi po tytule",
-    variables: "Szukaj zmiennych", proposals: "Szukaj wśród oczekujących", archive: "Szukaj wersji",
-    none: { variables: "Żadna zmienna nie pasuje do „zzqqxx”", archive: "Żadna wersja nie pasuje do tego wyszukiwania.",
+    variables: "Szukaj zmiennych", proposals: "Szukaj wśród oczekujących", archive: "Szukaj odpowiedzi i wersji",
+    none: { variables: "Żadna zmienna nie pasuje do „zzqqxx”", archive: "Żadna wersja nie pasuje do „zzqqxx”",
       proposals: "Nic z\u00a0oczekujących nie pasuje do tego wyszukiwania." },
     off: "Na tej stronie nie ma wyszukiwania", noSetting: "Żadne ustawienie nie pasuje do tego wyszukiwania.",
     noMaint: "Nic w Konserwacji nie pasuje do tego wyszukiwania.", settingsTab: "Ustawienia", maintTab: "Konserwacja" },
@@ -139,6 +139,7 @@ async function boot(browser, o) {
       rowFacts: async () => ({ error: null, changes: 0, checks: 0, findings: 0 }),
       open: async (dir) => o.opens[dir] || { error: "no such catalog" },
       archive: async () => JSON.parse(JSON.stringify({ error: null, editions: A.editions })),
+      archiveStory: async () => ({ error: null, story: Object.fromEntries(A.editions.map((e) => [e.edition, { first: false, items: [], names: {} }])), left: [], lost: [] }),
       stats: async () => ({ error: null, folder: "S:/team", head: [], rows: [], refused: [], views: null }),
       changesSince: async () => ({ error: null, rev: 0, list: [] }),
       licence: async () => lic, licenceCheck: async () => lic,
@@ -275,7 +276,7 @@ async function main() {
     await leg("sb2", async () => {
       const f = {}, seen = {};
       const LIVE = ["cards", "intents", "paths", "variables", "proposals", "archive"], OFF = ["facts", "stats", "settings"];
-      const LANG_LIVE = ["cards", "intents", "paths", "variables", "proposals"], LANG_OFF = ["facts", "archive", "stats", "settings"];
+      const LANG_LIVE = ["cards", "intents", "paths", "variables", "proposals", "archive"], LANG_OFF = ["facts", "stats", "settings"];
       for (const lang of ["en", "pl"]) {
         const w = SAYS[lang], { page, errors } = await boot(browser, Object.assign({ pl: lang === "pl" }, O));
         await act(page, "to-project", { "data-dir": A.dir });
@@ -591,14 +592,14 @@ async function main() {
         said.none = none;
         /* Archive's revision and date, in the language on screen */
         await act(page, "section", { "data-v": "archive" });
-        said.arch = await page.evaluate(() => Array.from(document.querySelectorAll('#main tr[data-ctx="edition"]')).map((r) =>
-          Array.from(r.querySelectorAll("td:not(.tk)")).slice(0, 2).map((d) => d.textContent.replace(/\u00a0/g, " ").trim()))); /* the tick column is not read */
+        said.arch = await page.evaluate(() => Array.from(document.querySelectorAll("#main .reg tr.cat[data-list]")).map((r) =>
+          [r.querySelector(".cat-n"), r.querySelector("td:nth-last-child(2)")].map((d) => (d ? d.textContent : "").replace(/\u00a0/g, " ").trim())));
         await page.close();
         f[lang + "Says"] = PAGES.every((sec) => said[sec] === w[sec]) && new Set(PAGES.map((sec) => said[sec])).size === PAGES.length;
         f[lang + "None"] = Object.keys(none).every((sec) => none[sec] === w.none[sec]);
         const rl = said.rvLine;
         f[lang + "ReviewLine"] = !!rl && rl.size <= 15 && rl.align !== "center" && rl.left < 40 && rl.top < 120 && rl.color === rl.ledeColor;
-        f[lang + "Archive"] = said.arch.length === 3 && said.arch.every((r) => (lang === "pl" ? /^wer\. \d$/ : /^rev \d$/).test(r[0]))
+        f[lang + "Archive"] = said.arch.length === 3 && said.arch.every((r) => (lang === "pl" ? /^Wersja \d$/ : /^Rev \d$/).test(r[0]))
           && JSON.stringify(said.arch.map((r) => r[1])) === JSON.stringify(EDITIONS.map((e) => dayWords(e.edition, lang === "pl")).reverse());
         f[lang + "Clean"] = errors.length === 0;
         seen[lang] = { said, errors };
@@ -606,7 +607,7 @@ async function main() {
       /* each new page narrowed by a word from its own rows, and emptied by words that match nothing */
       const { page, errors } = await boot(browser, O);
       await act(page, "to-project", { "data-dir": S.dir });
-      const COUNT = { variables: "#main .reg tr.pick", archive: '#main tr[data-ctx="edition"]' };
+      const COUNT = { variables: "#main .reg tr.pick", archive: "#main .reg tr.cat[data-list]" };
       const NARROW = { variables: "greet", archive: "wicks" };
       const count = (sel) => page.evaluate((sel) => document.querySelectorAll(sel).length, sel);
       for (const sec of Object.keys(COUNT)) {
@@ -617,7 +618,7 @@ async function main() {
         const narrowed = await count(COUNT[sec]);
         await type(page, "zzqqxx"); await sleep(400);
         const nothing = await count(COUNT[sec]);
-        const unpublished = await page.evaluate(() => /never published/.test(document.querySelector("#main").textContent));
+        const unpublished = await page.evaluate(() => /never published|Nothing published/.test(document.querySelector("#main").textContent));
         const line = await page.evaluate(() => Array.from(document.querySelectorAll("#main [data-none], #main .rc-none h2")).map((e) => e.textContent.trim()));
         await type(page, ""); await sleep(300);
         const lineGone = await page.evaluate(() => document.querySelectorAll("#main [data-none], #main .rc-none").length === 0);

@@ -930,9 +930,11 @@ async function behaviour() {
     keep("open null", await openGot(null), "NONE");
     keep("open nul", await openGot(nul), "NONE");
     await ask("studio:card-add", "d", "sh", "t", "b", obj);
-    keep("card-add object", last("addCard").slice(1), [placed("d"), "sh", "t", "b", "[object Object]"]);
+    keep("card-add object", last("addCard").slice(1), [placed("d"), "sh", "t", "b", "[object Object]", null]);
+    await ask("studio:card-add", "d", "sh", "t", "b", "", { requests: ["s1", 7], other: 1 });
+    keep("card-add scenarios", last("addCard")[6], { requests: ["s1", "7"] });
     await ask("studio:card-add", "d", "sh", "t", "b");
-    keep("card-add omitted", last("addCard").slice(1), [placed("d"), "sh", "t", "b", ""]);
+    keep("card-add omitted", last("addCard").slice(1), [placed("d"), "sh", "t", "b", "", null]);
     await ask("studio:card-add", "d", "sh", "t", "b", null);
     keep("card-add null", last("addCard")[5], "");
     await ask("studio:card-add", "d", "sh", "t", "b", num);
@@ -972,6 +974,10 @@ async function behaviour() {
     keep("undo array", last("undoChange").slice(1), [placed("d"), 3, null]);
     await ask("studio:change-undo", "d", 3, "order");
     keep("undo the order alone", last("undoChange").slice(1), [placed("d"), 3, "order"]);
+    await ask("studio:change-undo", "d", 3, null, { later: "2", unlisted: "yes" });
+    keep("undo a counted yes", last("undoChange").slice(1), [placed("d"), 3, null, { later: 2, unlisted: false }]);
+    await ask("studio:card-restore-text", "d", "c", obj, "x");
+    keep("restore text over no reply", last("restoreText").slice(1), [placed("d"), "c", "[object Object]", null]);
     const en = await ask("studio:agreement", "en");
     const pl = await ask("studio:agreement", "pl");
     const others = [];

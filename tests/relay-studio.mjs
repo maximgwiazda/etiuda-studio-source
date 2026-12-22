@@ -9051,7 +9051,7 @@ LEGS.rnw1 = async () => {
     const afterUndo = await sh.ask("studio:publish-plan", R.proj);
     if (row) await sh.ask("studio:edition-restore", R.proj, row.edition);
     const rolled = (await S.changesSince(R.proj)).list.find((e) => e.did && e.did.kind === "rollback");
-    if (rolled) await S.undoChange(R.proj, rolled.n, null, true);
+    if (rolled) await S.undoChange(R.proj, rolled.n, null, { later: rolled.later, unlisted: rolled.unlisted });
     const afterList = await sh.ask("studio:publish-plan", R.proj);
     if (row) await sh.ask("studio:edition-restore", R.proj, row.edition);
     const a3 = await published(sh, R.proj, { coverNewer: 2 });

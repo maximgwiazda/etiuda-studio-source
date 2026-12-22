@@ -205,8 +205,9 @@ function cardsGoneActsHeld(s) {
   const filt = filterHeld(s.view);
   return { ok: missing.length === 0 && filt.ok, missing: missing.concat(filt.missing) };
 }
-/* The new card's window heads its title Title, the card window's own word (board 1018, H; was "Reply" on the cover). */
-const NEW_CARD_HEADS = ["Title", "Category", "Text"];
+/* The new card's window heads its title Title, the card window's own word (board 1018, H; was "Reply" on the cover). Its sections
+   stand in a panel, so the title and the text are in the first and the category heads the second. */
+const NEW_CARD_HEADS = ["Title", "Text", "Category"];
 function newCardHeadsHeld(heads) {
   const missing = missingMembers(heads, NEW_CARD_HEADS, true);
   if ((heads || []).length < NEW_CARD_HEADS.length) missing.push("rows under " + NEW_CARD_HEADS.length);
@@ -256,13 +257,14 @@ async function main(argv) {
        a class says only that this file and that one agree about a word. The mark's own ink is
        measured the same way, off a scratch element, so nothing here writes a colour down. */
     const CORNER = `Array.from(document.querySelectorAll("#discs .disc")).map(e => ({
-      act: e.getAttribute("data-act"), live: e.classList.contains("live"),
+      act: e.getAttribute("data-act"), id: e.id, live: e.classList.contains("live"),
       vis: getComputedStyle(e).visibility, tab: e.tabIndex,
       edge: getComputedStyle(e).borderTopStyle, ink: getComputedStyle(e).borderTopColor }))`;
     const MARK_INK = `(function () { const p = document.createElement("span");
       p.style.color = "var(--mark)"; document.body.appendChild(p);
       const v = getComputedStyle(p).color; p.remove(); return v; })()`;
-    const newDisc = (s) => s.corner.find(d => d.act === "card-new") || {};
+    /* by its place: the disc's act follows what the section holds (New scenario on Scenarios) */
+    const newDisc = (s) => s.corner.find(d => d.id === "discNew") || {};
     /* THE THREE THINGS PUT ON THIS SCREEN, read as painted. The filter sits in the Card column's heading
        (Active, Retired, All, each with its count, the first one on) and is not there while
        no card is retired; the acts are the card window's foot, which holds the picked, unpublished card's two: Delete reply,
@@ -320,14 +322,14 @@ async function main(argv) {
     /* MOVED (board 1018, H): New card is the card's window in new mode, in the editors' host. Was: the cover, #scrim and #dlg. */
     await settleOn(page, '!document.querySelector("#eds").hidden && !!(document.querySelector(\'' + NEWWIN + ' h2\') || {}).textContent', { bound: 30000 });
     const cover = await state(`{
-      cats: Array.from(document.querySelectorAll("#newCardCat option")).map(e => e.textContent),
-      heads: Array.from(document.querySelectorAll('${NEWWIN} .kv .k')).map(e => e.textContent),
+      cats: Array.from(document.querySelectorAll('${NEWWIN} .ed-cat > span')).map(e => e.textContent),
+      heads: Array.from(document.querySelectorAll('${NEWWIN} .ed-f > .ce-k, ${NEWWIN} .edp-head h3')).map(e => e.textContent),
       h2: (document.querySelector('${NEWWIN} h2') || {}).textContent || "",
     }`);
     const heads1 = newCardHeadsHeld(cover.heads);
     check(cover.h2 === "New reply" && heads1.ok
       && cover.cats.join("|") === "Greeting|Refunds",
-      "1b the cover asks for the title, the category and the text, and offers the catalog's own"
+      "1b the new reply's window asks for the title, the text and the category, and offers the catalog's own"
       + " two categories"
       + (heads1.missing.length ? ", missing " + heads1.missing.join(", ") : "")
       + ": " + JSON.stringify(cover.cats));
@@ -462,7 +464,8 @@ async function main(argv) {
     await press(win(newId) + ' [data-act="ce-tab"][data-v="pl"]', 450);   /* the window's own tab (board 1018, H; was the toolbar's) */
     await type(win(newId) + ' [data-f="title"][data-l="pl"]', NEW_PL);
     await type(win(newId) + ' [data-f="body"][data-l="pl"]', NEW_BODY_PL);
-    await sleep(900);
+    /* the reply just made holds its window's typing until Save, as any saved one */
+    await press(win(newId) + ' [data-act="ce-save"]', 900);
 
     /* ---- one copied -------------------------------------------------------------------------- */
     await press('#main [data-act="card-edit"][data-id="c-two"]', 500);

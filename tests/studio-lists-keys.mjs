@@ -174,6 +174,7 @@ const handlers = {
 };
 VERBS.forEach((k) => { handlers[k] = (...a) => wire(S[k] ? S[k](...a) : {}); });
 handlers.archive = (d) => wire(S.archiveTimeline(d));
+handlers.archiveStory = (...a) => wire(S.archiveStory(...a));
 handlers.removeLang = (d, c, ok) => wire(S.removeLang(d, c, { confirm: !!ok }));
 
 /** A page on the catalog `on`, its first screen waited for. */
@@ -370,26 +371,26 @@ try {
     check("lb.d", opened === 1 && !gone && after === n, "Library: a double click on a row opens that catalog once and removes nothing", { opened, gone, after, n });
   });
 
-  /* ---- the Archive: one row a revision; a click picks it for the comparison, so Enter and a double click pick it once ---- */
+  /* ---- the Archive: a row a revision, folded; Enter unfolds it, a click chooses it for the acts in the bar ---- */
   await leg("ar", async () => {
     const page = await boot(browser, { dir: hm.dir, name: "Harbourmaster" }, (p) => section(p, "archive"));
-    const rows = '#main tr.pick[data-act="arch-pick"]';
+    const rows = "#main .reg tr.cat[data-list]", folded = async (p) => { await sleep(500); await act(p, "ar-fold-all"); await sleep(200); };
+    await folded(page);
     const a = await walk(page, rows);
     check("ar.a", held(a), "Archive: the rows are one Tab stop and the arrows, Home and End walk them", a);
     await focusRow(page, rows, 1);
     await page.keyboard.press("Enter"); await sleep(400);
-    const picked = await page.evaluate((s) => Array.from(document.querySelectorAll(s)).map((r) => r.classList.contains("sel")), rows);
-    check("ar.e", picked.join() === "false,true,false", "Archive: Enter picks the revision for the comparison, as a click does", { picked });
-    const m = await menus(page, rows, 0, "Restore to the draft…", "Pick for comparing");
-    const mf = Object.assign({}, m.f, { restoreLast: m.seen.mouse.words[m.seen.mouse.words.length - 1] === "Restore to the draft…" && m.seen.mouse.words[m.seen.mouse.words.length - 2] === "-" });
-    check("ar.m", held(mf), "Archive: a right click, the Menu key and Shift+F10 offer the same acts, Restore to the draft… last under a line", mf);
+    const picked = await page.evaluate((s) => Array.from(document.querySelectorAll(s)).map((r) => r.getAttribute("aria-expanded")), rows);
+    check("ar.e", picked.join() === "false,true,false", "Archive: Enter unfolds the revision, as its arrow does", { picked });
+    const m = await menus(page, rows, 0, "", "Expand");
+    const mf = Object.assign({}, m.f, { restore: m.seen.mouse.words.indexOf("Restore to the draft") > 0 });
+    check("ar.m", held(mf), "Archive: a right click, the Menu key and Shift+F10 offer the same acts, Expand first and Restore to the draft among them", mf);
     await page.close();
     const p2 = await boot(browser, { dir: hm.dir, name: "Harbourmaster" }, (p) => section(p, "archive"));
     await rowMouse(p2, rows, 2, { count: 2, dx: 6 });
     const after = await p2.evaluate((s) => Array.from(document.querySelectorAll(s)).map((r) => r.classList.contains("sel")), rows);
-    const cover = await p2.evaluate(() => !!document.querySelector('[data-act="arch-restore-go"]'));
     await p2.close();
-    check("ar.d", after.join() === "false,false,true" && !cover && calls("restoreEdition").length === 0, "Archive: a double click on a row picks that revision once and restores nothing", { after, cover });
+    check("ar.d", after.length === 3 && calls("restoreEdition").length === 0, "Archive: a double click on a row restores nothing", { after });
   });
 
   /* ---- Paths: one row a path; a click shows its map ---- */
@@ -636,7 +637,7 @@ try {
     fs.mkdirSync(SHOTS, { recursive: true });
     const scenes = [
       ["library", { dir, name: "Quayside" }, (p) => home(p, "library"), "#main .lib-pane tr.pick", 1, {}],
-      ["archive", { dir: hm.dir, name: "Harbourmaster" }, (p) => section(p, "archive"), '#main tr.pick[data-act="arch-pick"]', 1, {}],
+      ["archive", { dir: hm.dir, name: "Harbourmaster" }, (p) => section(p, "archive"), "#main .reg tr.cat[data-list]", 1, {}],
       ["team-members", { dir, name: "Quayside" }, (p) => home(p, "team"), '#main [data-act="tp-row"]', 1, { team: true }],
       ["proposals", { dir, name: "Quayside" }, (p) => act(p, "arrive-review", null, "offer-1.json"), '#main tr[data-ctx="proposal"]', 1, { proposals: true }],
     ];
