@@ -31,7 +31,7 @@ export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export const WRITES = ["saveCard", "addCard", "duplicateCard", "deleteCard", "retireCard", "restoreCard", "undoDelete", "addTag", "renameTag", "saveTag",
   "moveTag", "deleteTags", "answerUndo", "addLang", "moveLang", "removeLang", "setCommentLang", "saveFacts", "saveVariables", "retireCards", "moveCards", "deleteCards",
   "undoBulk", "commitCards", "dismissMany", "dismissLikely", "dismissPair", "leaveFinding", "dismissChangedNumber", "undoChange", "restoreText",
-  "replacePlaces", "importLand", "importPaste", "importDropped", "sheetLand", "upgradeLand", "renameProject", "changeFileName", "proposalDecide",
+  "replacePlaces", "importSend", "importUnsend", "importPaste", "importDropped", "upgradeLand", "renameProject", "changeFileName", "proposalDecide",
   "proposalRevert", "flagKeep", "restoreEdition", "draftsSave", "baseTake", "newProject", "discardUntouched", "practiceAdd"];
 export const OUTWARD = ["publish", "teamNew", "teamChoose", "teamEnd", "teamLeave", "teamLetGo", "teamHandover", "memberRemove",
   "teamExports", "teamSharing", "teamRename", "licenceSignIn", "licenceSignOut", "licenceCheck", "licenceTake", "personInvite", "personAdmit",

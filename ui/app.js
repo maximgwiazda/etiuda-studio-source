@@ -151,12 +151,13 @@
    * (.cut-b). A NEW BOX THAT CAN BE NARROWER THAN ITS LINE IS NAMED HERE, or it is clipped with no
    * fade: tests/fade-off.mjs holds every one-line overflow:hidden rule in index.html to this list. */
   const CUT_SEL = ".tab .nm,.tab-list .nm,.rail a .rl,.sbar .sb-dir,.cn-row .tt,.cn-hit .tt,.pm-node .n,.pm-team .tt,.pm-trail .cr,.st-bars .tt,.sm-twin .nd,.st-names .tt,"
-    + "table.cyc td>span,.band .quiet,.tri-row .grow,.rv-file .nm,.tray-chip .nm,.tray-li .nm,"
+    + ".band .quiet,.tri-row .grow,.rv-file .nm,.tray-chip .nm,.tray-li .nm,"
     + ".pwc-labels>span,.pw-path,.pwd-team,.pwd-lead,.pwd-via,.stk-dt," /* plant:stk-cut */
     + "#main .projects .desk .wt-f,#main .projects .wt-in,#main .projects .pn,#main .projects .lib-pane .lib-sub,.sx-val,#main .projects .lib-pane th,#main .projects .lib-pane td,.edw-name,.ce-fold-v,"
     + ".ov .cvh b,.ov .tr .tn,.ov .dk .dn,.ov .cp>span,"
     + ".pd-box,"
     + ".cchip>span,.ofoot>.n," /* the Team page: a catalog chip's name, an opened row's address. A person's name wraps whole */
+    + ".im-t,.im-r:not(.open) .im-tb,.im-cat,.im-col small,.im-ob,"
     + ".reg .cat-n,.reg .st .tx,.reg .st .sh .p,.reg td.cf,#ogTitle .og-tt"; /* Replies and Categories: a name, a chip's words, a cell; the Administration page's heading, beside its licence control */
   const CUT_FOOT = ".pm-node .tt,.ov .cv.open .cvn b,.ov .cv.team .cvn b,.rvw-w";
   const CUT_EPS = 0.01;
@@ -453,7 +454,7 @@
     prefs: Object.assign({}, PREF_DEFAULTS),
     recentCleared: null, clearedMemory: false,
     trayNotes: true, trayBubble: true, notifyProposals: true, notifyRequests: true,
-    saving: 0, err: null, wiz: null, rv: null,
+    saving: 0, err: null, rv: null,
     coverKind: "shelf", tagWin: null, eds: null, tagUse: null, arch: null, pair: [], diff: null, sent: "",
     up: null, asked: null, stats: null, statsAll: {}, desks: null, teamWant: "",
     teams: [], teamTab: 0, teamDir: "", teamPickDir: "", teamArch: {}, desksLoadedFor: "",
@@ -477,7 +478,7 @@
     undo: null,
     /* BULK UPKEEP (board 834, step 10, C09): the replies selected and the one selected last (the end a Shift+click
        reaches from), the find-and-replace strip when it is open ({whole, matchCase, to, rows, places, off, asked}),
-       the sheet read on the Import screen ({dir, file, plan}) and the folder the last export went to. */
+       and the folder the last export went to. */
     ticks: new Set(), tickAt: null, find: null, bulkSent: "",
     /* The rows selected in every other list (chosenOf), and the list showing its selection alone ({list, ids, key}, onlyOf). */
     chosen: {}, only: null,
@@ -1371,17 +1372,17 @@
      tab it stands in. Each tab keeps its own words (a catalog's and the Repertoire's in their place, Settings', Maintenance's and
      Administration's in their own state); Escape clears them, a second Escape leaves the bar. Where it would find nothing it is
      greyed, takes no press and no focus, and says so; it is never removed. */
-  const BAR_ON = ["cards", "intents", "paths", "variables", "proposals", "archive"];
+  const BAR_ON = ["cards", "intents", "paths", "variables", "proposals", "archive", "import"];
   /* WHAT THE BAR SAYS ON EACH CATALOG PAGE: what that page's search reads, and nothing it does not (the designer's words). */
   const BAR_SAYS = { cards: () => T("Search replies and categories"), intents: () => T("Search scenarios"),
     paths: () => T("Search replies by title"), variables: () => T("Search variables"), proposals: () => T("Search what waits"),
-    archive: () => T("Search revisions") };
+    archive: () => T("Search revisions"), import: () => T("Search these replies") };
   /** Whether a text holds the bar's words, folded as Settings folds them; no words hold everywhere. */
   const barHit = (said) => { const w = searchFold(S.q); return !w || searchFold(said).indexOf(w) >= 0; };
   /** What a piece of markup says, for the bar to read: its tags gone and its spaces whole. */
   const htmlSaid = (h) => String(h || "").replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&#39;/g, "'").replace(/&quot;/g, '"');
   /* EN | PL does something only where the page draws a language: elsewhere in a catalog it is greyed, never removed. */
-  const LANG_ON = ["cards", "intents", "paths", "proposals"];
+  const LANG_ON = ["cards", "intents", "paths", "proposals", "import"];
   /** The words in the bar of the tab in front. */
   function barWords() {
     if (S.screen === "settings") return S.sx.q || "";
@@ -1396,10 +1397,14 @@
     if (S.screen === "maintenance") return T("Search maintenance");
     if (S.screen === "admin") return T("Search people and teams");
     if (S.screen === "new") return null;
+    if (S.screen === "projects" && S.home === "import") return importBar();
     if (S.screen === "projects") return S.home === "team" ? T("Search team members") : T("Search catalogs");
     if (BAR_ON.indexOf(S.section) < 0) return null;
+    if (S.section === "import") return importBar();
     return S.find && S.find.scope ? T("Find in the selected replies") : BAR_SAYS[S.section]();
   }
+  /* The import's search reads its replies, once there are any. */
+  const importBar = () => { const im = imHere(); return im && im.R && im.R.replies.length ? BAR_SAYS.import() : null; };
   function barHtml() {
     const said = barPlaceholder(), off = said == null, words = off ? "" : barWords(), shown = off ? T("No search on this page") : said;
     return '<div class="qbar' + (off ? " off" : "") + (words ? " has" : "") + '" data-bar><input class="field grow" id="q" type="text" autocomplete="off" spellcheck="false" placeholder="'
@@ -1430,7 +1435,6 @@
        index.html and says so. */
     bar.hidden = false;
     if (onScreenTab() || S.screen === "admin") { bar.innerHTML = barHtml(); return; }
-    if (S.wiz) return wizChrome();
     /* A TAB THAT WOULD NOT OPEN HAS NO CONTROLS: every one of them would act on a project that is not on screen. */
     if (S.screen === "unopened") { $("#chrome").innerHTML = ""; bar.hidden = true; return; }
     if (doorShown()) { $("#chrome").innerHTML = ""; bar.hidden = true; return; }
@@ -1552,14 +1556,13 @@
     if (sc && sc.classList) sc.classList.toggle("org-on", S.screen === "admin");
     if (S.screen === "admin") return orgRail();
     if (onScreenTab()) { $("#rail").innerHTML = ""; return; }
-    if (S.wiz) return wizRail();
     if (S.screen === "unopened") { $("#rail").innerHTML = ""; return; }
     if (doorShown()) { $("#rail").innerHTML = ""; return; }
     if (S.screen === "projects") {
       const kept = listedProjects();
       const reqN = teamsWaiting() || "";
       $("#rail").innerHTML = ""
-        + homeRow("overview", T("Overview"), "", S.home !== "library" && S.home !== "team")
+        + homeRow("overview", T("Overview"), "", S.home !== "library" && S.home !== "team" && S.home !== "import")
         + homeRow("team", T("Team"), reqN, S.home === "team") /* plant:team-home-move */
         + '<div class="grp">' + esc(T("catalogs")) + "</div>"
         + homeRow("library", T("Catalogs"), kept.length, S.home === "library")
@@ -5784,7 +5787,7 @@
    *  go by a door outside the windows closes that card's, and a card gone from the draft takes its window with it. The key of a
    *  window opened, else "". */
   function ceSync() {
-    if (!EDS || S.screen !== "project" || !S.open || S.wiz) return "";
+    if (!EDS || S.screen !== "project" || !S.open) return "";
     /* A REPLY DELETED ELSEWHERE takes its window, and a line says so: nothing it held can be saved. */
     ceKeys().forEach((k) => {
       const w = edsHere().win[k];
@@ -5958,8 +5961,8 @@
   /** Everything a job's request is made of, as the page holds it now: the words, the category or the file, the catalog's replies and names
    *  as saved, what is typed in the reply being translated, and the service, its address and its model. */
   function aiMade(job, card) {
-    const wiz = S.wiz || {}, d = (S.open && S.open.draft) || {}, a = S.ai || {}, held = job === "language" ? ceHeld(card) : null;
-    return JSON.stringify([job === "import" ? [wiz.intoDir, card ? wiz.file : wiz.pasteText] : [S.open && S.open.dir, job === "situation" ? [S.aiSituation || "", ncCatNow()] : held && [held.title, held.body]],
+    const im = imHere() || {}, d = (S.open && S.open.draft) || {}, a = S.ai || {}, held = job === "language" ? ceHeld(card) : null;
+    return JSON.stringify([job === "import" ? [im.key, card || im.text] : [S.open && S.open.dir, job === "situation" ? [S.aiSituation || "", ncCatNow()] : held && [held.title, held.body]],
       a.provider, a.address, a.model, (d.langs || []).map((l) => [l.code, l.label]), (d.tags || []).map((t) => [t.id, t.kind, t.label, t.clause, t.topic]),
       job === "import" ? [] : (d.cards || []).map((c) => [c.id, c.shelf, c.title, c.body, c.bodyShape, !!c.retired])]);
   }
@@ -5977,7 +5980,7 @@
     });
   }
   /** The box a job's words are typed in and the category picked beside it, where they are on screen. */
-  const aiBox = (job, card) => { const b = job === "situation" ? $("#newCardSituation") : job === "import" && !card ? $("#wizPaste") : null; return b && b.id ? b : null; };
+  const aiBox = (job, card) => { const b = job === "situation" ? $("#newCardSituation") : job === "import" && !card ? $("#imText") : null; return b && b.id ? b : null; };
   const aiCat = (job) => { const b = job === "situation" ? $("#newCardCat") : null; return b && b.id ? b : null; };
   const aiManaged = () => { const m = (S.ai && S.ai.managed) || {}; return !!(m.provider || m.endpoint || m.model || m.key); };
   /** A failure in the button's place: one sentence of what happened and what state things are in, then one action; the
@@ -5997,7 +6000,7 @@
       unusable: [T("The answer could not be used. Nothing was added."), again],
       changed: [T("What would be sent changed after the line was shown, so nothing was sent. Ask for a new line before sending."), again],
       cancelled: [T("{N} of {TOTAL} parts were sent before Cancel; the rest were not. Their replies are in the review queue.", { N: String(f.sent || 0), TOTAL: String(f.total || 0) }), ""],
-      ceiling: [T("This text is {CHARS}, and one import carries at most {MAX}, so nothing was sent. A shorter part of it can be brought in instead, or the whole of it split with Split into replies, which sends nothing.", { CHARS: C(f.chars, "{N} character", "{N} characters"), MAX: C(f.max || AI_IMPORT_MAX, "{N} character", "{N} characters") }), ""],
+      ceiling: [T("This text is {CHARS}, and one import carries at most {MAX}, so nothing was sent. A shorter part of it can be brought in instead, or the whole of it pasted on the Import page, which splits it and sends nothing.", { CHARS: C(f.chars, "{N} character", "{N} characters"), MAX: C(f.max || AI_IMPORT_MAX, "{N} character", "{N} characters") }), ""],
     };
     const own = f.said ? saidText(f.said) : String(f.code || "");
     /* An answer that could not be used says why where the refusal carries it, in the line itself and not only in its title. */
@@ -6033,7 +6036,7 @@
   function aiJobPaint(job, card, lang) {
     const sel = '[data-ai-job="' + CSS.escape(aiKey(job, card, lang)) + '"]', el = document.querySelector(sel);
     if (el) el.outerHTML = aiJobHtml(job, { card, lang, hidden: job === "situation" && !String(S.aiSituation || "").trim() });
-    if (job === "import" && !card) { const box = $("#wizPaste"); if (box) box.readOnly = (S.aiJob[aiKey(job, card, lang)] || {}).state === "drafting"; }
+    if (job === "import" && !card) { const box = $("#imText"); if (box) box.readOnly = (S.aiJob[aiKey(job, card, lang)] || {}).state === "drafting"; }
     const send = document.querySelector(sel + " [data-ai-send]")
       || ((S.aiJob[aiKey(job, card, lang)] || {}).state === "drafting" ? document.querySelector(sel + ' [data-act="ai-cancel"]') : null);
     if (send && send.focus) send.focus();
@@ -6332,7 +6335,7 @@
     const keySpan = (uKey ? '<span class="key">' + esc(uKey) + "</span>" : "")
       + '<button class="btn sm undo-x" data-act="undo-close" title="' + esc(T("Close")) + '" aria-label="' + esc(T("Close")) + '">' + I("close") + "</button>";
     /* A PROJECT REMOVED FROM THE LIST, while its folder has not gone yet (board 901). */
-    if (S.screen === "projects" && S.removing && !S.wiz) {
+    if (S.screen === "projects" && S.removing) {
       bar.innerHTML = I("delete") + "<span>" + esc(T("Removed “{NAME}”. Its folder goes to the Recycle Bin.", { NAME: S.removing.name }))
         + "</span>" + '<button class="btn sm" data-act="project-undo">' + esc(T("Undo")) + "</button>"
         + keySpan;
@@ -6340,7 +6343,7 @@
       undoLift();
       return;
     }
-    if ((S.screen === "projects" || onScreenTab()) && S.clearedMemory && !S.wiz) {
+    if ((S.screen === "projects" || onScreenTab()) && S.clearedMemory) {
       bar.innerHTML = I("delete") + "<span>" + esc(T("Defaults restored"))
         + "</span>" + '<button class="btn sm" data-act="defaults-undo">' + esc(T("Undo")) + "</button>"
         + keySpan;
@@ -6349,7 +6352,9 @@
       return;
     }
     /* On Review each answer's row says it and holds its Undo, so no line stands at the foot; elsewhere the line does. */
-    if (!S.undo || S.screen !== "project" || S.wiz || !S.open || S.undo.dir !== S.open.dir || (S.undo.review && stkShown())) { /* plant:stk-no-line */
+    /* An import closed on the list of catalogs has its line there (ui/import-page.js). */
+    const here = S.screen === "project" && S.open ? S.open.dir : S.screen === "projects" ? "" : null;
+    if (!S.undo || S.undo.dir !== here || (here === "" && !S.undo.im) || (S.undo.review && stkShown())) { /* plant:stk-no-line */
       bar.hidden = true; bar.innerHTML = ""; return;
     }
     const said = S.undo.bulk || S.undo.vars || S.undo.eds ? S.undo.said : T("Deleted the reply “{TITLE}”.", { TITLE: S.undo.title });
@@ -6365,9 +6370,9 @@
   function undoDismiss() {
     const bar = $("#undo");
     if (!bar || bar.hidden) return false;
-    if (S.screen === "projects" && S.removing && !S.wiz) { removeCommit(); return true; }
-    if ((S.screen === "projects" || onScreenTab()) && S.clearedMemory && !S.wiz) { S.clearedMemory = false; paintUndo(); return true; }
-    if (S.undo && S.screen === "project" && !S.wiz && S.open && S.undo.dir === S.open.dir) { S.undo = null; paintUndo(); return true; }
+    if (S.screen === "projects" && S.removing) { removeCommit(); return true; }
+    if ((S.screen === "projects" || onScreenTab()) && S.clearedMemory) { S.clearedMemory = false; paintUndo(); return true; }
+    if (S.undo && (S.screen === "project" && S.open ? S.undo.dir === S.open.dir : S.screen === "projects" && !!S.undo.im)) { S.undo = null; paintUndo(); return true; }
     return false;
   }
   const unUndo = () => { if (S.undo) { S.undo = null; paintUndo(); } if (S.clearedMemory) { S.clearedMemory = false; paintUndo(); } };
@@ -6380,7 +6385,7 @@
   function pickInPlace(id) {
     const c = cardById(id);
     const pad = $("#main .pad"), held = pad && pad.querySelector(":scope > .pane");
-    if (!c || S.screen !== "project" || S.section !== "cards" || S.wiz || S.cover || S.find || !held)
+    if (!c || S.screen !== "project" || S.section !== "cards" || S.cover || S.find || !held)
       return false;
     onScreen("cards");
     while (held.nextSibling) held.nextSibling.remove();
@@ -6504,7 +6509,7 @@
    *  again, so whoever types on keeps the caret. A name being typed in a row is left alone, and its end puts text where the field stood
    *  and paints nothing, so after Escape the list stays as it was until the next save or paint. */
   function regFresh() {
-    const table = S.screen === "project" && S.section === "cards" && !S.wiz && !S.find ? $("#main .reg") : null;
+    const table = S.screen === "project" && S.section === "cards" && !S.find ? $("#main .reg") : null;
     const head = table && grid && grid.table === table ? $("#main .rc-head") : null;
     if (!head || document.querySelector("#main .reg [data-naming]")) return;
     const was = onScreen("cards"), hand = handHeld([head, table]), x = rowCtx(), list = visibleCards(x), groups = regNow = regGroups(list);
@@ -6892,12 +6897,12 @@
     return out + esc(str.slice(at));
   }
 
-  /* ---- bulk upkeep: ticks, find and replace, and the sheet round trip (board 834, step 10, C09) ----
+  /* ---- bulk upkeep: ticks, find and replace, and the export (board 834, step 10, C09) ----
    * THE CARDS TABLE HAS A TICK COLUMN, and with any ticked a bar at the foot acts on them as ONE change each
    * (Retire, Move, Delete) or exports them. FIND AND REPLACE takes the table over as its preview (9a): the search
    * box holds the word, a strip holds the replacement, and the verb in src/studio.mjs finds the places and replaces the
-   * ticked rows, the page counting nothing itself. Every change here leaves the undo bar, one press back. A SHEET comes
-   * back on the Import screen, matched by its id column, and is laid over the draft in the Archive's own table first. */
+   * ticked rows, the page counting nothing itself. Every change here leaves the undo bar, one press back. An
+   * exported sheet comes back through the Import page like any file. */
   function visibleCards(ctx) {
     const only = onlyOf("cards");
     if (only) return regOrder(cards().filter((c) => only.has(c.id)));
@@ -7151,7 +7156,7 @@
   const SELECTING = ["row-pick", "tick", "tick-all", "bulk-untick", "sel-show", "sel-more"];
   /** The list the page on screen shows, whose selection the bar, Ctrl+A and Esc mean, or "". */
   function selectsHere() {
-    if (S.wiz || S.find) return "";
+    if (S.find) return "";
     if (S.screen === "project" && S.open) return S.section === "cards" ? "cards" : tagKindHere();
     if (S.screen === "projects" && S.home === "library") return "library";
     if (S.screen === "projects" && S.home === "team" && !doorShown()) return chosenOf("waiting").ids.size ? "waiting" : "members";
@@ -7221,11 +7226,11 @@
       const t = tags().find((x) => x.id === d.tag);
       return T("Moved the category “{CATEGORY}”.", { CATEGORY: t ? label(t) : d.tag });
     }
-    return T("Taken from the sheet: {CARDS}.", { CARDS: cards2(d.cards) });
+    return "";
   }
 
   /* the changes whose Undo may take replies away or put a whole revision's back, not only fields of them */
-  const WHOLE_DID = ["rollback", "sheet"];
+  const WHOLE_DID = ["rollback"];
   /** What every bulk verb hands back: the whole draft, the counts and the lint, and the undo bar's line. */
   function tookBulk(r) {
     const snap = mlSnap();
@@ -7405,48 +7410,6 @@
     $("#main").innerHTML = '<div class="pad">' + findStrip() + '<div id="findBody">' + findTable() + "</div>"
       + (S.err ? '<div class="dashed" style="margin-top:14px">' + esc(errText()) + "</div>" : "") + "</div>";
     if (S.find.asked !== findKey()) findRun(findKey());
-  }
-
-  /* ---- spreadsheet preview and export ---- */
-
-  /** The three columns of the Archive's table over what a sheet would do; the new cards and the missing ones have rows
-   *  of their own, since an id nobody chose is no help to read. */
-  function sheetTable(p) {
-    const row = (what, was, becomes, line) => '<tr' + (line ? ' title="' + esc(line) + '"' : "") + '><td class="mono diff">' + what
-      + '</td><td class="mono diff">' + was + '</td><td class="mono diff">' + becomes + "</td></tr>";
-    const rows = (p.diff.rows || []).map((r) => row(esc(r.what), diffSide(r, "was"), diffSide(r, "becomes"), r.line))
-      .concat(p.added.map((a) => row(esc(T("new reply, row {ROW}", { ROW: a.row })), "", esc(a.title))))
-      .concat(p.missing.map((m) => row(esc(T("{ID} · not in the sheet", { ID: m.id })), esc(m.title),
-        "<i>" + esc(T("stays as it is")) + "</i>")));
-    return '<table><tr><th>' + esc(T("What changes")) + "</th><th>" + esc(T("Was")) + "</th><th>" + esc(T("Becomes"))
-      + "</th></tr>" + (rows.length ? rows.join("") : '<tr><td class="miss">' + esc(T("nothing")) + "</td></tr>") + "</table>";
-  }
-
-  /** What a sheet could not be read as, one line each. */
-  function sheetNotes(p) {
-    const out = p.notes.map((n) => n.kind === "title"
-      ? T("Row {ROW} waits for a title in the primary language, so it stays out of the draft.", { ROW: n.row })
-      : n.kind === "category" ? T("Row {ROW} waits for a category, so it stays out of the draft.", { ROW: n.row })
-      : T("Row {ROW} stays out of the draft: its id {ID} already belongs to an earlier row.", { ROW: n.row, ID: n.id }));
-    if (p.notRead) out.push(T("Scenarios and roles are edited in Studio itself, so the sheet's columns for them are passed over."));
-    if (p.skippedLangs.length) out.push(T("Text in languages outside this catalog is passed over: {LANGS}. Languages are added in Catalog details.",
-      { LANGS: p.skippedLangs.join(", ") }));
-    return out.map((l) => '<p class="n" style="margin:6px 0 0">' + esc(l) + "</p>").join("");
-  }
-
-  function sheetPane(p, going) {
-    const n = p.counts.changed + p.counts.added;
-    return '<div class="pane" id="sheetIn"><h3>' + esc(T("Update matching replies and add the rest")) + "</h3>"
-      + '<div style="padding:12px 14px"><div class="mono">'
-      + esc(T("{FILE} · {ROWS} · matched by the id column", { FILE: p.file, ROWS: C(p.rows, "{N} row", "{N} rows") })) + "</div>"
-      + '<div style="font-weight:600;margin-top:6px">' + esc([T("Changed {N}", { N: p.counts.changed }), T("New {N}", { N: p.counts.added }),
-        T("Unchanged {N}", { N: p.counts.unchanged }), T("Not in the sheet {N}", { N: p.counts.missing })].join(" · ")) + "</div>"
-      + '<div class="n" style="margin-top:4px">' + esc(T("A reply missing from the sheet is left alone: the sheet is a patch, not the whole catalog.")) + "</div>"
-      + sheetNotes(p) + "</div>" + sheetTable(p)
-       + '<div class="row2" style="justify-content:flex-end;padding:12px 14px"><button class="btn" data-act="wiz-cancel"'
-       + (going ? " disabled" : "") + ">" + esc(T("Cancel")) + "</button>"
-       + '<button class="btn solid" data-act="wiz-patch-land"' + (n && !going ? "" : " disabled") + ">" + I("accept")
-      + esc(T("Put into the draft ({CARDS})", { CARDS: C(n, "{N} reply", "{N} replies") })) + "</button></div></div>";
   }
 
   /* ---- the other sections ------------------------------------------------------------------- */
@@ -8146,10 +8109,10 @@
     delete e.win[key];
     if (w && S.tagWin === w) S.tagWin = null;
   }
-  /** Whether editors stand over the table now: a project on screen, at least one window, no wizard. */
+  /** Whether editors stand over the table now: a project on screen, at least one window. */
   function edsUp() {
     const e = edsHere();
-    return !!e && S.screen === "project" && !S.wiz && e.st.wins.length > 0;
+    return !!e && S.screen === "project" && e.st.wins.length > 0;
   }
   /** The one button on the tab whose editors it counts: one minimised editor comes straight back, two or more open the showcase. */
   function edsFabPress() {
@@ -8309,7 +8272,7 @@
    *  All of Studio's (`dir` null): one question over every catalog's, whose Confirm goes on (studio-close-go). */
   function edsClear(dir, how, from) {
     if (dir == null) {
-      if (!edUnsavedAll().length) return true;
+      if (!edUnsavedAll().length && !(from === "signout" && imKept().length)) return true; /* a sign-out loses a waiting paste too */
       edAskClose(how, from);
       return false;
     }
@@ -10196,6 +10159,7 @@
       : T("Close Etiuda Studio?")) + "</h2>"
       + '<div class="body">' + (!list.length ? "" : '<p class="lede">' + esc(list.length === 1 ? T("Unsaved changes in “{TITLE}” will be lost.", { TITLE: list[0].title })
         : T("Editors with unsaved changes that will be lost: {N}.", { N: list.length })) + "</p>")
+      + (edCloseFrom === "signout" && imKept().length ? '<p class="lede">' + esc(T("Pasted text waiting on the Import page will be lost.")) + "</p>" : "")
       /* the switch's question is where a refused save is said, as at the sign-in screen nothing else shows it */
       + (edCloseFrom === "switch" && (switchSlow || S.err) ? '<p class="lede" data-err>' + esc(switchSlow
         ? T("Some changes are still being saved, and Studio restarts by itself once they are. Clicking Restart does not wait, and changes not yet saved will be lost.") : errText()) + "</p>" : "") + "</div>"
@@ -10694,7 +10658,6 @@
     if (d && d.kind === "commit") return { line: T("Marked as commitments: {N}.", { N: d.cards }), size: "" };
     if (d && d.kind === "retire") return { line: T("Retired: {CARDS}.", { CARDS: cards(d.cards) }), size: "" };
     if (d && d.kind === "delete") return { line: T("Deleted: {CARDS}.", { CARDS: cards(d.cards) }), size: "" };
-    if (d && d.kind === "sheet") return { line: T("Taken from the sheet: {CARDS}.", { CARDS: cards(d.cards) }), size: "" };
     /* An acceptance from Proposals of one card is said as that card's own change, below. */
     if (d && d.kind === "accept" && cs.length > 1) return { line: T("Accepted replies from Review: {N}", { N: cs.length }), size: "" }; /* plant:chg-accept-many */
     if (d && d.kind === "rollback") return { line: rollSaid(d), size: cs.length ? cards(cs.length) : "" };
@@ -10904,7 +10867,7 @@
   function prUndoWords(e) {
     const d = e.did || {}, n = (e.cards || []).length;
     if (d.kind === "tags-delete" && d.tags > 1) return d.of === "request" ? T("Restore {N} scenarios", { N: d.tags }) : T("Restore {N} categories", { N: d.tags });
-    if (d.kind === "replace" || d.kind === "sheet" || d.kind === "rollback") return T("Undo the whole change");
+    if (d.kind === "replace" || d.kind === "rollback") return T("Undo the whole change");
     return n > 1 ? T("Undo for all {N} replies", { N: n }) : T("Undo");
   }
   /** The open count's changes, in place under the counts: a row a change, its reply named once, before and after, the time and one
@@ -11424,7 +11387,7 @@
     if (signedOut()) signedOutHome();
     bubbleLeft();
     /* A visit to the Overview ends when anything else paints in its place (ovVisitOpen). */
-    if (onScreenTab() || S.wiz || S.screen !== "projects" || doorShown() || S.home === "library" || S.home === "team") ovVisitOpen = false;
+    if (onScreenTab() || S.screen !== "projects" || doorShown() || S.home === "library" || S.home === "team" || S.home === "import") ovVisitOpen = false;
     libLeave(); /* the Library's width watch; its own paint sets it again */
     /* THE PANEL IS DROPPED BEFORE THE ELEMENT IT POINTS AT IS REPLACED. It is the one thing on
        this screen that lives outside #main, so nothing else here would take it down with the
@@ -11434,11 +11397,11 @@
     const main = $("#main");
     if (main && main.classList) main.classList.toggle("org", S.screen === "admin");
     /* a catalog's own pages, whose titles stand 14px over what follows (ui/index.html, #main.in-cat) */
-    if (main && main.classList) main.classList.toggle("in-cat", S.screen === "project" && !S.wiz);
+    if (main && main.classList) main.classList.toggle("in-cat", S.screen === "project");
     if (S.screen === "admin") return orgPaint();
     if (onScreenTab()) return paintScreenTab();
     if (S.screen === "unopened") return paintUnopened();
-    if (S.wiz) { $("#main").innerHTML = wizMain(); return; }
+    if (imOn()) return imPaint(false);
     /* The sign-in's door stands in place of Overview while it shows (board 980). */
     if (doorShown()) { $("#main").innerHTML = newerOut(doorHtml()); doorFocus(); return; }
     if (S.screen === "projects") return paintProjects();
@@ -11488,7 +11451,7 @@
      no longer the only thing a row says: above it are the kind of change and the card's own
      title with the field that moves. A key is an address and an address is not a reason.
 
-     THE FIELD WORD IS THE WIZARD'S OWN, and deliberately: the import wizard already calls
+     THE FIELD WORD IS THE IMPORT PAGE'S OWN, and deliberately: the import already calls
      `body` Text and `shelf` Categories on the screen where a column is mapped to one, so a
      person who has imported a file has already met these five words. A field the table has no
      word for is printed as the format names it, which is the same rule fieldWord follows. */
@@ -12060,7 +12023,7 @@
     if (!come.length && !flagsChanged) return [];
     if (S.rv) { S.rv.list = r.proposals || []; S.rv.flags = r.flags || []; S.rv.flagsCounted = !!r.flagsCounted; S.rv.inbox = r.inbox || S.rv.inbox; } else S.rv = rvState(r);
     if (!come.length) {
-      if (S.section === "proposals" && !S.wiz) { if (S.rv.open) rvAsidePaint(); else paintMain(); }
+      if (S.section === "proposals") { if (S.rv.open) rvAsidePaint(); else paintMain(); }
       onScreen("chrome");
       const num = $('#rail a[data-v="proposals"] .num');
       if (num) rollTo(num, String(reviewCount()));
@@ -12069,7 +12032,7 @@
     }
     S.rvNew = come.map((p) => p.file);
     S.arrived = true;
-    if (S.section === "proposals" && !S.wiz) {
+    if (S.section === "proposals") {
       if (S.rv.open) rvAsidePaint(); else paintMain();
       come.forEach((p) => {
         const b = document.querySelector('#main [data-file="' + CSS.escape(p.file) + '"]');
@@ -13162,65 +13125,8 @@
       : T("This proposal holds things this Studio cannot show. Archiving keeps it whole.");
   }
 
-  /** What a Land says it landed from: the file's name, or for a paste the words, never pasted.csv or the inbox name the
-   *  paste was given (follow 7 of the paste triage). */
-  function landedSaid(o, what, file) {
-    /* A DRAFT SENTENCE, the copywriter's to replace. */
-    return o && o.paste ? T("Landed in the draft from pasted text: {WHAT}.", { WHAT: what })
-      : T("Landed in the draft from {FILE}: {WHAT}.", { FILE: file, WHAT: what });
-  }
-
-  /* ---- the import wizard, the canvas's covers ---------------------------------------------------
-   *
-   * THE IMPORT HAS ONE COVER BEFORE ITS LANDING (the owner's ruling). It had a middle one, "Languages and
-   * duplicates", which said "Nothing is decided yet. This is what would happen if you continued." and held no control: the
-   * languages the reader guessed, the placeholders and a table of duplicates, all of it already in the report the first
-   * cover is drawn from. It is gone, and what a person needs of it closes the first cover as two short lines in its foot (wizClosing), so
-   * Next lands the catalog and the landing is the second step.
-   *
-   * THE COVERS ARE A VIEW OVER `node tools/import.mjs` AND NOT A SECOND IMPORTER. Every number,
-   * every verdict and every finding on these screens comes out of the same report the
-   * command line prints, and Land calls the same import through the same writer, so the two
-   * doors cannot produce two drafts. That is what tests/import-screen.mjs holds them to, byte
-   * for byte on both files.
-   *
-   * SO THE SCREEN OFFERS NO DECISION THE IMPORTER HAS NOT GOT. The canvas drew a select in the
-   * duplicates table offering Keep both or Merge; this importer keeps both and flags, and has no
-   * merge at all, so the duplicates are a count in the closing line, which says they are kept, rather
-   * than a choice pretended to. A control that does nothing is worse than a sentence, and inventing a
-   * merge in an afternoon is worse than either.
-   *
-   * THE WORDS ARE THE CANVAS'S WHERE THE DATA MEANS WHAT HER NUMBER MEANT, and the importer's own
-   * report line where it does not - her Languages pane counts rows by the language they READ as,
-   * and this importer reads a whole column at once and says so. A report line is wording that is
-   * already in the product and read every time anybody runs the importer; the alternative was to
-   * invent a sentence at a keyboard, which is the thing the rule forbids. Each such place is
-   * listed in the queue item beside this run.
-   *
-   */
-  /* THE FIRST STEP IS A COVER ABOUT THE FILE SINCE BOARD 642, with the mapping table as one
-     pane of it, so its name is the question it asks rather than the one control it holds. */
-  const STEPS = ["What is in this file", "Land it as a draft"]; /* plant:oc-steps */
-  /* TWO STEPS AND NOT ONE, because a new catalog still has a landing cover of its own (the draft, what the checks found,
-     the first cards), and a person who has pressed Next should see where they are. */
-  /* THE SECOND STEP IS NAMED BY THE ANSWER TO THE FIRST (board 539). An import into this project
-     writes no draft and never reaches a landing cover: it leaves a file in Proposals. Naming the
-     step "Land it as a draft" while the block above says the opposite is the kind of small lie
-     a person notices and then stops trusting the rest of the screen for. */
-  const toProposals = () => !!(S.wiz && !wizDirect() && S.wiz.into && S.wiz.intoDir);
-  const steps = () => S.wiz.patch && !S.wiz.sheetChoice ? ["Update matching replies and add the rest"]
-    : S.wiz.patch || S.wiz.readingSheet ? [STEPS[0]]
-    : toProposals() ? [STEPS[0], "Send it to Review"] : STEPS;
-
-  /* The canvas named five of these on its mapping screen - Title, Text English, Text Polish,
-     Categories, Do not import - and two more elsewhere in the same canvas: Intents in the rail
-     and Who in the cards table. The two fields it named nowhere are shown by the name the FORMAT
-     gives them, in no prettier form, because a field key is honest and an invented word is not.
-     Both are in the queue. */
-  /* EVERY FIELD HAS A WORD SINCE THE SENSE PASS OF 2026-09-22 (item 21): three were shown by
-     their format keys - id, keys and note - which a Polish select then showed as "id", "keys"
-     and "note, Angielski". Keywords is the card editor's own word; Identifier and Note are this
-     seat's draft, and the copywriter's to confirm. */
+  /* ---- THE IMPORT (ui/import-page.js): the field words, the organisation's model and a dropped file ------------- */
+  /* A field a finding or a draft names, in the interface's language. Those with no word of their own keep the format's name. */
   const FIELD_WORD = { title: "Title", body: "Text", shelf: "Categories",
                        requests: "Scenarios", role: "Who", id: "Identifier", keys: "Keywords",
                        k: "Keywords", note: "Note" };
@@ -13234,539 +13140,11 @@
     const lName = (isPl && (lang === "en" || lang === "pl")) ? name.toLocaleLowerCase("pl") : name;
     return head + " (" + lName + ")";
   }
-  const colValue = (c) => (!c.field ? "" : (c.lang ? c.field + "." + c.lang : (c.field === "note" ? c.field + "." + ((S.wiz && S.wiz.plan && (S.wiz.plan.primary || (S.wiz.plan.langs && S.wiz.plan.langs[0]))) || "en") : c.field)));
-
-  /* EVERY LANGUAGE THE ENGINE READS IS A CHOICE, not only the ones the plan already found
-     (sense pass 2026-09-22, item 3). The selects offered the plan's own languages, so a Polish
-     file under bare headings, filed under English, had no "Text, Polish" to be put right with;
-     spec 3.1 promises the manual override and the importer always had it. The plan's own come
-     first, in its order, and the rest of the pinned engine's built-in set after them. */
-  function wizOptions(plan) {
-    const langs = [];
-    const add = (l) => { if (l && langs.indexOf(l) < 0) langs.push(l); };
-    (plan.langs || []).forEach(add);
-    (plan.columns || []).forEach((c) => add(c.lang));
-    ((S.host && S.host.langs && S.host.langs.builtIn) || []).forEach(add);
-    const out = [{ value: "", label: T("Do not import") }];
-    Object.keys(plan.fields || {}).forEach((f) => {
-      /* A choice that cannot work is not offered: a bare Note has no language key and
-         would fail with a raw override error (board 783). */
-      if (f !== "note") out.push({ value: f, label: f === "requests" ? T("Scenarios, separated by ;") : fieldWord(f, null) });
-      if (plan.fields[f].lang) langs.forEach(l =>
-        out.push({ value: f + "." + l, label: fieldWord(f, l) }));
-    });
-    return out;
-  }
-
-  function wizChrome() {
-    onScreen("wizard");
-    /* THE PASTE DOOR HAS NO STEPS. Start over is the file pick, and the door already has
-       Choose a file, so the chrome row stays empty until a plan exists. A paste sitting in
-       the area is not cleared by Start over, because Start over is not on this screen. */
-    if (S.wiz && S.wiz.pasteDoor && !S.wiz.plan) {
-      $("#chrome").innerHTML = '<span class="spacer"></span>';
-      return;
-    }
-    $("#chrome").innerHTML = '<div class="steps">' + steps().map((step, i) =>
-      "<a" + saidOn("step", i === S.wiz.step, "step" + (i < S.wiz.step ? " done" : ""))
-      + '><b>' + (i + 1) + "</b>"
-      + esc(T(step)) + "</a>").join("") + "</div>"
-      + '<span class="spacer"></span>'
-       + '<button class="btn" data-act="' + (S.wiz.pasteKept ? "wiz-paste-over" : "wiz-pick") + '"'
-       + (S.wiz.patchGoing ? " disabled" : "") + ">" + esc(T("Start over")) + "</button>";
-  }
-
-  function wizRail() {
-    onScreen("wizard");
-    /* THE FACTS LINE TAKES THE REFUSED READING TOO (642). A file no plan can be made from is
-       not a file nothing is known about - planRead carries the same four facts either way - and
-       a rail that went blank on exactly the file a person most needs told about was the old
-       behaviour rather than a decision. */
-    if (S.wiz && S.wiz.pasteDoor && !S.wiz.plan) {
-      const n = S.wiz.pasteReplies | 0;
-      $("#rail").innerHTML = '<div class="grp">' + esc(T("Import")) + "</div>"
-        + "<a" + saidOn("step", true) + ' tabindex="0">' + esc(T("Paste text")) + "</a>"
-        + (S.wiz.pasteRead
-          ? '<div class="num" style="padding:0 10px">' + esc(T("Replies found: {N}", { N: n })) + "</div>"
-          : "");
-      return;
-    }
-    const p = S.wiz.plan || S.wiz.no;
-    $("#rail").innerHTML = '<div class="grp">' + esc(T("Import")) + "</div>"
-      + steps().map((step, i) => "<a" + saidOn("step", i === S.wiz.step)
-        + ">" + (i + 1) + ". "
-        + esc(T(step)) + "</a>").join("")
-      + '<div class="grp">' + esc(T("The file")) + "</div>"
-      + '<a style="display:block"><span class="mono">' + esc(S.wiz.base) + "</span></a>"
-      /* THE SHAPE THE READER FOUND AND NOT THE SHAPE OF THE TABLE IT DERIVED. A column that
-         comes round in a cycle becomes a table of twelve rows and three columns downstream, and
-         a rail saying so beside a cover saying "36 cells" is one screen holding two numbers
-         that contradict each other. wizCells is the one reading of it. */
-      + '<div class="num" style="padding:0 10px">' + (p
-        /* An encoding the reader never reached is left out, not joined as an empty part. */
-        ? esc(wizCells(p.read) == null
-          ? (p.encoding ? T("{ROWS}, {COLS}, {ENC}", {
-              ROWS: C(p.rows, "{N} row", "{N} rows"),
-              COLS: C(p.cols, "{N} column", "{N} columns"),
-              ENC: String(p.encoding || "").toUpperCase() })
-            : T("{ROWS}, {COLS}", { ROWS: C(p.rows, "{N} row", "{N} rows"), COLS: C(p.cols, "{N} column", "{N} columns") })) /* plant:rail-no-enc */
-          : (p.encoding ? T("{CELLS}, {ENC}", {
-              CELLS: C(wizCells(p.read), "{N} cell", "{N} cells"),
-              ENC: String(p.encoding || "").toUpperCase() }) : C(wizCells(p.read), "{N} cell", "{N} cells")))
-        : "") + "</div>";
-  }
-
-  /* ---- 1. what is in this file (642, variant B) --------------------
-   *
-   * THE FILE IS SHOWN AND NOT DESCRIBED. Variant B was ruled for a table and for a column
-   * alike: the top of the person's own file is drawn beside the reading, so the reader's guess
-   * is checkable in one glance rather than trusted. A cycle is the case that needs it most -
-   * one column of thirty-five cells becomes twelve cards, and nothing on this screen used to
-   * admit that had happened - and a table is the case where it costs least, because the cells
-   * are there anyway and the header row is the whole of the guess.
-   *
-   * THE CELLS ARE THE FILE'S OWN, from `read.sample`, which src/source.mjs builds where the
-   * bytes are. Nothing here reads a file, cuts a row or decides a shape; a screen that did any
-   * of those would be the second reader board 641 was about, and the cover would be able to
-   * draw something the import never saw.
-   *
-   * TWO THINGS OF THE DESIGNER'S ARE NOT HERE, and both are questions the vendor has not answered rather
-   * than omissions. The quiet link "This is not what is in my file", which opens the fork where
-   * structure WAS found, is her open question two. And the role colours: her frames tint each
-   * position of a cycle by the field it was given, and this canvas has no hue for anything but
-   * the band and the desk's cobalt - a first hue is his eye, as it was for the warnings in 579.
-   * The role is carried by its own label over the cell instead, which is where her frames put
-   * it as well.
-   */
-
-  /** THE CELLS A ONE-COLUMN FILE HOLDS, or null where the file is a table and the question does
-   *  not arise. A cycle carries the count on the reading; a pile carries it as the six cells its
-   *  sample shows plus the ones it does not. Read in ONE place because two screens ask it - the
-   *  rail and the cover - and a rail saying "12 rows, 3 columns" beside a cover saying "36
-   *  cells" is two true numbers contradicting each other on one screen, which is what a person
-   *  reads as the program not knowing what it did. */
-  function wizCells(r) {
-    const read = r || {};
-    if (read.periodic) return read.periodic.rowsRead | 0;
-    const s = read.sample;
-    if (s && s.kind === "pile") return s.cells.length + (s.more | 0);
-    return null;
-  }
-
-  /** A cell of the file, cut for the eye at 118 characters and faded there, as markup. A character
-   *  cut, NOT -webkit-line-clamp: that computes `display` to flow-root in this Chrome and lets the
-   *  next line's ascenders bleed under the cut, which a 2x crop showed (measured
-   *  2026-09-21). The module cut at 400 for the wire; this is the second cut, for the width. */
-  function wizCellHtml(v) {
-    const s = String(v == null ? "" : v);
-    return s.length > 118 ? cutHtml(s.slice(0, 118), false, true) : esc(s);
-  }
-
-  /** The top of a spreadsheet, as the file has it: the heading row and the two rows under it,
-   *  numbered with the file's own row numbers so a person can go and look. */
-  function wizTopOfFile(s) {
-    const row = (cells, n, head) => "<tr>"
-      + '<td class="mono cyc-n">' + n + "</td>"
-      + cells.map(c => "<td" + (head ? ' class="t-title"' : "") + "><span>"
-        + wizCellHtml(c) + "</span></td>").join("")
-      + "</tr>";
-    return '<div class="pane filepane"><h3>' + esc(T("The top of the file")) + "</h3>"
-      + '<div class="sc" style="overflow:auto"><table class="cyc">'
-      + row(s.head, 1, true)
-      + s.rows.map((r, i) => row(r, i + 2, false)).join("")
-      + "</table>"
-      + '<p class="lede" style="margin:8px 0 10px">'
-      + esc(T("Under the heading row: {ROWS}.", {
-          ROWS: C(s.under, "{N} row", "{N} rows") })) + "</p></div></div>";
-  }
-
-  /** A column that comes round in a cycle, drawn as the file has it: three repeats, each cell
-   *  under the name of the field its position was given. The role is a LABEL and not a colour -
-   *  see the block above - and the positions nothing claimed say so in the interface's own word
-   *  for a column that stays out. */
-  function wizRepeats(s, per, cols) {
-    const roles = (per && per.roles) || [];
-    const fieldOf = (i) => {
-      const c = cols && cols[i];
-      if (c) return c.field ? fieldWord(c.field, c.lang) : T("Do not import");
-      const r = roles[i];
-      return r && r.field ? fieldWord(r.field, null) : T("Do not import");
-    };
-    const block = (cells, n) => '<div class="cyc-r"><span class="mono cyc-n">' + n + "</span>"
-      + '<div class="cyc-c">' + cells.map((c, i) => '<span class="cyc-k">' + esc(fieldOf(i))
-        + '</span><span class="cyc-v">' + wizCellHtml(c) + "</span>").join("")
-      + "</div></div>";
-    return '<div class="pane filepane"><h3>' + esc(T("The file itself")) + "</h3>"
-      + '<div class="sc">'
-      + s.repeats.map((r, i) => block(r, i + 1)).join("")
-      + '<p class="lede" style="margin:8px 0 10px">'
-      + esc(T("and so on. In all: {TIMES}.", {
-          TIMES: C(s.times, "{N} time", "{N} times") })) + "</p></div></div>";
-  }
-
-  /** What the reading found, in the reading's own terms, with the counts as bare quantities
-   *  behind a label: a counted noun in a sentence inflects in Polish and a frame cannot. */
-  function wizHowRead() {
-    const p = S.wiz.plan, r = p.read || {};
-    const per = r.periodic;
-    const kv = (k, v, n) => '<div class="kv"><span class="k">' + esc(k) + "</span>"
-      + '<span class="v">' + v + "</span>"
-      + (n ? '<span class="n">' + esc(n) + "</span>" : "") + "</div>";
-    const cells = wizCells(r);
-    const what = cells == null
-      ? esc(T("{ROWS}, {COLS}.", {
-          ROWS: C(p.rows, "{N} row", "{N} rows"),
-          COLS: C(p.cols, "{N} column", "{N} columns") }))
-      : esc(T("{CELLS}, no heading row.", {
-          CELLS: C(cells, "{N} cell", "{N} cells") }));
-    return '<div class="pane"><h3>' + esc(T("How it was read")) + "</h3>"
-      + '<div class="sc">'
-      + kv(T("The file"), '<span class="mono">' + esc(p.base) + "  "
-          + esc(String(p.encoding || "").toUpperCase()) + "</span>")
-      + kv(T("What is in it"), what)
-      + (per ? kv(T("The pattern"),
-          esc(T("{CELLS} over and over, {TIMES}.", {
-            CELLS: C(per.period | 0, "{N} cell", "{N} cells"),
-            TIMES: C(per.cycles | 0, "{N} time", "{N} times") })),
-          /* The ragged last repeat said where it is noticed rather than found later in the
-             lint, which is the whole of why the reading is on this cover at all. */
-          per.ragged ? T("The last repeat is short, which is what an export that stopped where"
-            + " its content stopped looks like; the missing cells were read as empty.") : "")
-        : "")
-      /* NO "WHERE IT WAS READ" BLOCK (the owner's rule: interface text never announces the absence of something).
-         It said "Here, on this computer. Nothing was sent anywhere." on every import, a promise about content the fork had
-         already kept; the pane states what was read, and a sentence about what did not happen is not that. */
-      + "</div></div>"; /* plant:oc-readwhere */
-  }
-
-  function wizMap() {
-    const p = S.wiz.plan;
-    const opts = wizOptions(p);
-    const out = p.columns.filter(c => !c.field).length;
-    const r = p.read || {};
-    const rows = p.columns.map((c) => {
-      const now = colValue(c);
-      return "<tr>"
-        + '<td class="mono">' + esc(c.header) + "</td>"
-        + '<td><select class="field" data-col="' + esc(c.header) + '">'
-        + opts.map(o => '<option value="' + esc(o.value) + '"'
-          + (o.value === now ? " selected" : "") + ">" + esc(o.label) + "</option>").join("")
-        + "</select></td>"
-        + '<td class="miss">' + esc(c.first) + "</td>"
-        + "</tr>";
-    }).join("");
-    /* THE MAPPING TABLE IS UNCHANGED AND STAYS THE WORKING CONTROL of this cover: variant B put
-       the file beside the reading, it did not take the selects away. Its own heading says which
-       question it is answering, because on a cycle the left column holds a name the reader
-       derived rather than a name anybody wrote in the file. */
-    const mapping = '<div class="pane"><h3>'
-      + esc(r.shape === "periodic" ? T("Each position, and what it becomes")
-                                   : T("The headings, and what each becomes")) + "</h3>"
-      + '<div class="sc" style="padding:0"><table class="map"><tr><th>'
-      + esc(T("Column in the file")) + "</th><th>"
-      + esc(T("Becomes")) + "</th><th>" + esc(T("First row reads")) + "</th></tr>"
-      + rows + "</table></div>"
-      + '<p class="lede" style="margin:8px 14px 10px">'
-      + esc(T("Columns that stay out, because they are not catalog content: {OUT}.",
-          { OUT: out }))
-      + "</p></div>";
-
-    const s = r.sample;
-    const shown = s && s.kind === "table" ? wizTopOfFile(s)
-      : (s && s.kind === "cycle" ? wizRepeats(s, r.periodic, p.columns) : "");
-    const lede = r.shape === "periodic"
-      ? T("One column that comes round in a cycle. Studio read the repeat and gave each"
-          + " position in it a field.")
-      : (r.shape === "table"
-        ? T("A spreadsheet with a heading row. Studio read the headings and matched each one to"
-            + " a field of its own.")
-        : T("Studio read this file as one column."));
-
-    /* A REFUSAL THE TABLE CAN ANSWER STANDS ABOVE IT, where it is read before the table it
-       names; below it, it was under the fold at every size (polish 04, item 7). */
-    const refusedFirst = p.refusal ? wizErrors() : "";
-    return '<div class="pad"><h1>' + esc(T("What is in this file")) + "</h1>"
-      + '<p class="lede">' + esc(lede) + "</p>"
-      + wizTarget() + refusedFirst
-      /* WHERE THERE IS NOTHING TO SHOW THE COVER DOES NOT PRETEND THERE IS. A sample is null
-         only where the reader found no cells it could show, and a one-column layout is then the
-         honest frame rather than an empty pane beside a full one. */
-      + (shown
-        ? '<div class="cols">' + shown
-          + '<div class="colstack">' + wizHowRead() + mapping + "</div></div>"
-        : wizHowRead() + '<div style="margin-top:14px">' + mapping + "</div>")
-      + (p.refusal ? "" : wizMakes()) + (p.refusal ? "" : wizErrors()) + "</div>";
-  }
-  /* WHAT THE MAPPING WILL MAKE, said as it is chosen (import-no-preview-of-structure): the counts, then the categories and
-     the intents by name with their cards, the first few of each; and where intent cells hold commas or slashes and no ";",
-     that each such cell becomes one intent. */
-  function wizMakes() {
-    const rep = (S.wiz && S.wiz.plan && S.wiz.plan.report) || null;
-    if (!rep || !rep.counts) return "";
-    const n = rep.counts, few = (list, word) => {
-      const shown = list.slice(0, 8).map((x) => esc(word(x)) + NB + '<span class="n">' + (x.cards | 0) + "</span>").join(", ");
-      return shown + (list.length > 8 ? " " + esc(T("and {N} more", { N: list.length - 8 })) : "");
-    };
-    return '<div class="pane wiz-makes" style="margin-top:14px"><h3>' + esc(T("This will make {CARDS}, {CATS} and {INTENTS}.", {
-        CARDS: C(n.cards, "{N} reply", "{N} replies"), CATS: C(n.cats, "{N} category", "{N} categories"),
-        INTENTS: C(n.intents, "{N} scenario", "{N} scenarios") })) + "</h3>"
-      + '<div class="sc" style="padding:8px 14px 12px">'
-      + ((rep.categories || []).length ? '<p><span class="k">' + esc(T("Categories")) + "</span> " + few(rep.categories, (x) => x.label) + "</p>" : "")
-      + ((rep.intents || []).length ? '<p><span class="k">' + esc(T("Scenarios")) + "</span> " + few(rep.intents, (x) => x.clause) + "</p>" : "")
-      + (rep.joinedIntentRows ? '<p class="n">' + esc(T("{ROWS} have commas or slashes in the scenarios column; each such cell stays one scenario. To make separate scenarios, put a semicolon between them.", { ROWS: C(rep.joinedIntentRows, "{N} row", "{N} rows") }))
-        + "</p>" : "")
-      + "</div></div>";
-  }
-
-  /* WHERE IT LANDS, ASKED ON THE STEP WHERE THE WORK STARTS (board 539, frame G).
-     The wizard has always made a NEW project and never said so until the
-     third screen; the other answer is the open project, and the pile then arrives in Proposals
-     rather than in the catalog, which is the whole of the common axle. The block is absent
-     where the plan has no `into` - the wizard opened from the projects screen, where there is
-     no "this project" to import into - rather than shown with one door greyed out, because a
-     control that cannot be used teaches a person a question they cannot answer.
-
-     THE SENTENCE UNDER IT FOLLOWS THE CHOICE, which is the cost the frame names: two sentences
-     to write instead of one. They are written rather than generated because each says a
-     different thing, and a frame with a variable in it would have said the same thing twice. */
-  /* Where a landing would write. "into" uses the project the wizard was opened on; a new project
-     uses none. An older wizard with no target still lands by `into`, which is what it stored. */
-  function wizLandDir(wiz) {
-    const w = wiz || S.wiz;
-    if (!w) return "";
-    if (w.target === "new") return "";
-    if (w.into && w.intoDir) return w.intoDir;
-    return "";
-  }
-  function wizTarget() {
-    const p = S.wiz.plan;
-    if (!p || !p.into) return "";
-    const target = S.wiz.target || (S.wiz.into !== false && p.into ? "into" : "new");
-    const items = [];
-    if (p.into && S.wiz.intoDir) items.push(["into", T("Into this catalog")]);
-    items.push(["new", T("As a new catalog")]);
-    const shown = target === "into" && p.into ? p.into.name : (p.name || p.base);
-    /* THE DESTINATION HAS A LABEL: the bare name above the switch ("dups", a file's name) read as nothing. The copywriter's lines,
-       parallel in both choices; the switch under it says which choice it is. */
-    const landed = target === "into" && p.into ? T("Catalog: {CATALOG}", { CATALOG: shown }) : T("New catalog: {NAME}", { NAME: shown });
-    const under = target === "into" && wizDirect()
-        ? T("This catalog has no replies yet, so the import comes into it rather than making a new catalog, and its rows go straight in rather than waiting in Review.")
-      : target === "into"
-        ? T("Nothing lands in the catalog. Every row arrives in Review, where it is accepted"
-            + " or rejected one at a time or all at once.")
-        : T("A new catalog of its own, beside the others. The open one is not touched.");
-    return '<div class="pane" style="margin:0 0 14px"><div class="sc">'
-      + '<div class="kv"><span class="k">' + esc(T("Where it lands")) + "</span>"
-      + '<span class="v">' + esc(landed) + "</span>" /* plant:oc-dest */
-      /* THE SWITCH IN A ROW OF ITS OWN, as the other .kv rows that hold one do (.row2): a bare .seg is a grid item of .kv, and a
-         grid item stretches, so its track ran to the card's right edge and read as something other than a switch. */
-      + '<div class="row2">' + seg("wiz-into", items, target) + "</div>"
-      + '<span class="n">' + esc(under) + "</span></div></div></div>";
-  }
-
-  /* WHAT THE READER FOUND, SAID ON THE SCREEN AND NOT ONLY IN THE FILE BESIDE THE IMPORT (642).
-     This showed the findings the importer calls ERRORS and nothing else, and three rounds of
-     work on src/source.mjs turned what used to be silent loss into WARNINGS: a wall of prose
-     demoted from a table to one column, a header whose empty name swallowed every cell under
-     it, fields past the header, a cycle position no field claimed, a workbook sheet nobody
-     read. Every one of those changes what lands in somebody's catalog, and every one of them
-     reached the `.lint.json` and no screen. So a warning is said here too - a person who is not
-     told their file was read differently than they wrote it cannot argue with the reading.
-
-     SEVERITY IS WEIGHT AND NOT A HUE, which is this canvas's own rule: it has no colour for
-     severity anywhere, and the cards table's awaiting row carries its state the same way. What
-     stops the import is bold and comes first; what changed the reading follows it. */
-  function wizErrors() {
-    /* A PLAN THE MAPPING TABLE CAN STILL RESCUE (item 4) has no report yet: the refusal keeps
-       its own box, first and alone, as it does on the no-plan screen, and what the reader found
-       follows it in a second, so the two screens say a refusal the same way. */
-    if (S.wiz.plan.refusal) {
-      const said = (S.wiz.plan.notes || []).map(n => esc(noteText(n))).join("<br>");
-      return '<div class="dashed" style="margin:0 0 14px">' + esc(errText()) + "</div>"
-        + (said ? '<div class="dashed" style="margin:0 0 14px">' + said + "</div>" : "");
-    }
-    const found = S.wiz.plan.report.findings || [];
-    const bad = found.filter(f => f.severity === "error");
-    const warn = found.filter(f => f.severity === "warning");
-    if (!bad.length && !warn.length && !S.err) return "";
-    return '<div class="dashed" style="margin-top:14px">'
-      + (S.err ? esc(errText()) + "<br>" : "")
-      + bad.map(f => "<b>" + esc(noteText(f)) + "</b>").join("<br>")
-      + (bad.length && warn.length ? "<br>" : "")
-      + warn.map(f => esc(noteText(f))).join("<br>") + "</div>";
-  }
-
-  /* ---- the lines that close the first cover, in its foot (the owner's ruling) ----------------------------
-   *
-   * IN THE FOOT BESIDE NEXT AND NOT AT THE END OF THE COVER (the Head of Core's decision): the cover scrolls
-   * with any real file, and a line at its end was read by nobody who pressed Next. The foot is always in sight, so the line wraps
-   * there (index.html, .wiz-close) and the buttons never do, down to the window's smallest size.
-   *
-   * TWO SENTENCES FROM THE REPORT THE COVER IS ALREADY DRAWN FROM: the languages the file's headings name, or that none could be
-   * read and which one is used instead, and the duplicates the importer found. It replaces a whole cover that did nothing
-   * but show this, and the placeholders pane with it: a token with no equivalent is counted on the landing cover, and what
-   * the person may do about it is in the Variables page, not here. The duplicates rule (no merge, every row kept) stands: nothing is
-   * merged, every row is kept and flagged, and the line is that statement as a count. Where there are none the line says
-   * nothing of them.
-   *
-   * A LANGUAGE COUNTS AS READ where a heading names it, or the person chose it for a column, or the text said it; the
-   * importer then has a column and rows for it. One it could not read is the case where no heading names a language, none was
-   * chosen and the text said nothing sure: the importer files the text under its primary, and the line says so. */
-  /** A language's name inside a line, by fieldWord's rule: Polish writes English and Polish in lower case there. (Not shared with
-   *  fieldWord, which tests/note-phrases.mjs lifts out of the page by its own name.) */
-  function langInLine(lang) {
-    const isPl = T("Polish") === "Polski";
-    const name = langName(lang);
-    return (isPl && (lang === "en" || lang === "pl")) ? name.toLocaleLowerCase("pl") : name;
-  }
-  function wizClosing() {
-    const p = S.wiz.plan, r = p && p.report;
-    if (!r || p.refusal) return "";
-    const langs = r.languages || [];
-    const read = langs.filter((l) => l.column && l.rows > 0);
-    const first = langs[0] || {};
-    const assumed = !first.override && first.detected == null
-      && !(p.columns || []).some((c) => c.field === "body" && c.lang);
-    const same = (r.duplicates.exact || []).length, close = (r.duplicates.near || []).length;
-    /* THE COPYWRITER'S WORDS: two sentences, each on its own line, and the
-       duplicates one in three forms, only its non-zero part, none where there are none. Literal T() calls in every arm. */
-    const langsLine = assumed
-      ? T("No language could be read, so {LANG} is used.", { LANG: langInLine(r.primary) })
-      : T("Languages read: {LANGS}.", { LANGS: read.map((l) => langInLine(l.code)).join(", ") });
-    const dupsLine = same && close ? T("Duplicates: {SAME} identical, {CLOSE} similar.", { SAME: same, CLOSE: close }) : same ? T("Identical duplicates: {SAME}.", { SAME: same }) : close ? T("Similar duplicates: {CLOSE}.", { CLOSE: close }) : ""; /* plant:oc-dups */
-    return '<span class="why wiz-close"><span>' + esc(langsLine) + "</span>" + (dupsLine ? "<span>" + esc(dupsLine) + "</span>" : "") + "</span>";
-  }
-
-  /* ---- 3. landed as a draft ---------------------------------------------------------------- */
-
-  /* A THIRD CHIP BESIDE THE TWO THE PANE ALREADY HAS (board 544, frame B). It counts CARDS
-     where the other two count findings, and that is deliberate rather than an oversight: the
-     engine reports this state once per language however many cards wait, so a chip agreeing with
-     the other two would read "1 awaiting", which is true and tells a person nothing. What
-     somebody comes to this pane for is how many cards the file left without a Polish text.
-
-     THE POLISH PUTS THE LANGUAGE AT THE HEAD AND THE COUNT AFTER IT as a bare quantity, which is
-     The copywriter's rule for this frame (board 538): `langCode()` hands the language over as two
-     capitals that cannot inflect, and a counted noun in Polish takes no finite verb after it -
-     "3 karty czeka" is wrong where "31 kart czeka" is right - so the frame carries none. */
-  function wizWaits(r) {
-    return (r.findings || []).filter((x) => x.severity === "awaiting").map((x) =>
-      ' <span class="chip await">' + esc(x.cards == null
-        ? T("awaiting {LANG}", { LANG: langCode(x.lang) })
-        : T("{CARDS} awaiting {LANG}", { LANG: langCode(x.lang),
-            CARDS: C(x.cards, "{N} reply", "{N} replies") })) + "</span>").join("");
-  }
-
-  function wizLanded() {
-    const r = S.wiz.landed.report, c = r.counts;
-    const unclaimed = r.columns.filter(x => !x.field).length;
-    const flagged = r.placeholders.flagged.reduce((t, x) => t + x.n, 0);
-    const cards = (S.open && S.open.draft.cards) || [];
-    return '<div class="pad"><h1>' + esc(T("Landed as a draft")) + "</h1>"
-      + '<p class="lede">'
-      + esc(T("{CARDS}, {CATS}, {INTENTS}. Nothing is published, and no desk can see it yet.", {
-          CARDS: C(c.cards, "{N} reply", "{N} replies"),
-          CATS: C(c.cats, "{N} category", "{N} categories"),
-          INTENTS: C(c.intents, "{N} scenario", "{N} scenarios") })) + "</p>"
-      + '<div class="cols three">'
-      + '<div class="pane"><h3>' + esc(T("What came in")) + '</h3><div style="padding:14px">'
-      + '<p style="margin:0 0 6px">' + esc(C(c.cards, "{N} reply", "{N} replies")) + "</p>"
-      + '<p style="margin:0 0 6px">' + esc(C(c.cats, "{N} category", "{N} categories")) + "</p>"
-      + '<p style="margin:0">' + esc(C(c.intents, "{N} scenario", "{N} scenarios")) + "</p>"
-      + "</div></div>"
-      + '<div class="pane"><h3>' + esc(T("What the checks found")) + '</h3><div style="padding:14px">'
-      + '<p style="margin:0 0 8px"><span class="chip err">'
-      + esc(C(r.engineLint.errors, "{N} error", "{N} errors")) + '</span> <span class="chip warn">'
-      + esc(C(r.engineLint.warnings, "{N} warning", "{N} warnings")) + "</span>"
-      + wizWaits(r) + "</p>"
-      + '<p class="lede" style="margin:0">'
-      + esc(T("Publishing with them needs a note saying why, and the note is kept in the"
-              + " archive.")) + "</p>"
-      + ((r.findings || []).some((x) => x.severity === "awaiting")
-        ? '<p class="lede" style="margin:8px 0 0">'
-          + esc(T("The catalog can be published without it.")) + "</p>"
-        : "")
-      + "</div></div>"
-      + '<div class="pane"><h3>' + esc(T("What is left out")) + '</h3><div style="padding:14px">'
-      + '<p style="margin:0 0 6px">'
-      + esc(T("{COLS} nothing claimed, so they were not imported.", {
-          COLS: C(unclaimed, "{N} column", "{N} columns") })) + "</p>"
-      + '<p style="margin:0">'
-      + esc(T("{USES} of a platform placeholder this catalog has no field for.", {
-          USES: C(flagged, "{N} use", "{N} uses") })) + "</p>"
-      + "</div></div></div>"
-      + '<div class="pane" style="margin-top:14px"><h3>'
-      + esc(T("The first of the {CARDS}, as they landed", {
-          CARDS: C(c.cards, "{N} reply", "{N} replies") })) + "</h3>"
-      + tableHtml(cards.slice(0, 9)) + "</div>"
-      + '<div class="dashed" style="margin-top:14px">'
-      + esc(T("The draft lives in Studio only. It becomes a revision the desks can read"
-              + " when you publish it.")) + "</div></div>";
-  }
-
-  /* THE PAGE IS NOT A MODULE, so this is pasteHasReply (src/paste.mjs) written again. tests/paste.mjs
-     holds that function to the same lines: empty and whitespace are not a reply. */
-  function pasteBlank(text) {
-    const lines = String(text || "").replace(/\r\n/g, "\n").replace(/\r/g, "\n").split("\n");
-    return !lines.some((line) => !/^[\s\u00a0]*$/.test(line));
-  }
-  /* The interface language when the pinned engine lists it, otherwise the first built-in.
-     The same list the column select is built from (wizOptions, S.host.langs.builtIn). */
-  function pasteLangDefault() {
-    const built = ((S.host && S.host.langs && S.host.langs.builtIn) || ["en"]).slice();
-    const cur = window.STUDIO_T.lang() || "";
-    if (built.indexOf(cur) >= 0) return cur;
-    return built[0] || "en";
-  }
-  /* The press and its waiting line, updated in place so a keystroke does not rebuild the area. */
-  function pastePressSync() {
-    const go = document.querySelector('[data-act="wiz-paste-go"]');
-    const why = document.querySelector("#wizPasteWhy");
-    const box = document.querySelector("#wizPaste");
-    if (!go || !box) return;
-    const empty = pasteBlank(box.value);
-    go.disabled = empty;
-    const model = document.querySelector('[data-act="ai-ask"][data-job="import"][data-card=""]');
-    if (model) model.disabled = empty;
-    if (!why) return;
-    why.hidden = !empty;
-    why.textContent = empty ? T("Split into replies opens once text is pasted above.") : "";
-  }
-
-  /* THE DOOR IN FRONT OF THE FILE. A paste is handed to the importer as text; Choose a file is
-     the pick the covers already had. The dashed "Import a file" under this is the refusal cover,
-     for a file no plan could be made from, and it stays that. The hint names a heading because
-     this area reads the clipboard's HTML (the paste listener below, and src/paste.mjs headingsOf). */
-  function wizDoor() {
-    const err = errText();
-    const splitting = (S.aiJob[aiKey("import", "", "")] || {}).state === "drafting";
-    return '<div class="pad"><h1>' + esc(T("Import")) + "</h1>"
-      + '<p class="lede">' + esc(T("Paste replies from OneNote, Word, Google Docs or any text file. Each heading starts a new reply, and blank lines stay inside it; in text with no headings, a blank line starts a new reply. Each reply's first line becomes its title.")) + "</p>"
-      + (err ? '<div class="dashed" style="margin-top:14px">' + esc(err) + "</div>" : "")
-      + '<label for="wizPaste">' + esc(T("Replies to bring in")) + "</label>"
-      + '<textarea class="ta" id="wizPaste" rows="14"' + (splitting ? " readonly" : "") + ">" + esc(S.wiz.pasteText || "") + "</textarea>"
-      + '<div style="margin-top:14px">' + (aiImportHere() ? aiJobHtml("import", { card: "", lang: "" }) : wizDoorRow(false))
-      + "</div></div>";
-  }
-  /* The step's row: Choose a file, Split into cards, and, where the organisation's model can split, its button after them,
-     disabled while the box is empty as Split into cards is. Split into cards stays the solid one: Studio's own split sends
-     nothing and is the first way (the product designer's surfaces.md 1a). */
-  function wizDoorRow(withModel) {
-    const empty = pasteBlank(S.wiz.pasteText || "");
-    return '<button class="btn" data-act="wiz-pick">' + esc(T("Choose a file")) + "</button>"
-      + '<button class="btn solid" data-act="wiz-paste-go"' + (empty ? " disabled" : "") + ">"
-      + esc(T("Split into replies")) + "</button>"
-      + (withModel ? aiImportBtn("", empty) : "")
-      + '<span class="why" id="wizPasteWhy"' + (empty ? "" : " hidden") + ">"
-      + (empty ? esc(T("Split into replies opens once text is pasted above.")) : "") + "</span>";
-  }
-  /* BRINGING IN OLD REPLIES WITH THE ORGANISATION'S MODEL (board 992, job 1; first version of
-     those three jobs). Offered while a service is set and the import lands in a project, whose inbox takes the proposal:
-     on the Import step for what was pasted, and on the cover of a file no plan could be made from, for that file's text. */
-  const aiImportHere = () => aiSet() && !!(S.wiz && S.wiz.intoDir);
-  const aiImportBtn = (file, off) => '<button class="btn" data-act="ai-ask" data-job="import" data-card="' + esc(file || "") + '" data-lang=""'
+  /* BRINGING IN OLD REPLIES WITH THE ORGANISATION'S MODEL. Offered while a service is set and the import lands in a catalog, whose
+     inbox takes the proposal: on the Import page for pasted text, and for the text of a file nothing could be made of. */
+  const aiImportBtn = (file, off) => '<button class="btn sm" data-act="ai-ask" data-job="import" data-card="' + esc(file || "") + '" data-lang=""'
     + (off ? " disabled" : "") + ">" + esc(T("Split with the organisation's model")) + "</button>";
-  function aiImportIdle(data) { return data.card ? aiImportBtn(data.card, false) : wizDoorRow(true); }
+  function aiImportIdle(data) { const im = imHere(); return aiImportBtn(data.card, !data.card && !(im && im.text.trim())); }
   function aiFoundWords(n, byLang) {
     if (!byLang || typeof byLang !== "object") return T("Replies found: {N}", { N: n });
     const entries = Object.entries(byLang).filter(([_, count]) => count > 0);
@@ -13780,214 +13158,48 @@
     }).join(", ");
     return T("Replies found: {N} ({LANGS})", { N: n, LANGS: langsStr });
   }
-  /** The model's proposal is in the inbox: the wizard closes and the queue opens on it, as an import into this project ends
-   *  (wiz-land); where the lead has left the wizard meanwhile, it waits in Proposals. */
-  async function aiImportLanded(wiz, dir, p) {
-    const found = aiFoundWords(p.cards, p.byLang);
-    if (S.wiz !== wiz || !onDir(dir)) { sayOnly(found); return; }
-    dropWiz(wiz);
+  /** The model's proposal is in the inbox: the import closes and Review opens on it; where the lead has left it meanwhile, it
+   *  waits in Proposals. */
+  async function aiImportLanded(im, dir, p) {
+    const said = aiFoundWords(p.cards, p.byLang);
+    if (imHere() !== im || !onDir(dir)) { sayOnly(said); return; }
+    imForget(dir);
     S.section = "proposals"; S.err = null;
     if (!(await rvLoad())) return;
     const open = await API.proposalOpen(dir, p.file, rvLang());
     if (!onDir(dir)) return;
     if (open && !open.error && open.ok) rvOpened(open); else S.err = errOf(open);
     paint();
-    sayOnly(found);
+    sayOnly(said);
   }
 
-  /* AFTER THE SPLIT, BEFORE WHERE IT LANDS. The count, the one-block notice where it applies,
-     and the language, which a paste does not have a column for. The list is the project's
-     declared languages beside the built-in languages, named the same way (langName).
-     Next sends that choice as the override. */
-  function wizPasteRead() {
-    const w = S.wiz;
-    const n = w.pasteReplies | 0;
-    const built = ((S.host && S.host.langs && S.host.langs.builtIn) || ["en"]).slice();
-    const list = [];
-    const add = (c) => { if (c && list.indexOf(c) < 0) list.push(c); };
-    langs().forEach(add);
-    built.forEach(add);
-    if (!w.pasteLang || list.indexOf(w.pasteLang) < 0) w.pasteLang = pasteLangDefault();
-    const opts = list.map((c) => '<option value="' + esc(c) + '"'
-      + (c === w.pasteLang ? " selected" : "") + ">" + esc(langName(c)) + "</option>").join("");
-    return '<div class="pad"><h1>' + esc(T("Import")) + "</h1>"
-      + '<p class="lede">' + esc(T("Replies found: {N}", { N: n })) + "</p>"
-      + (w.pasteOne
-        ? '<p class="lede">' + esc(T("Studio found one reply only, as the text has no blank line or heading to split on. If it holds several, a blank line between them splits it.")) + "</p>"
-        : "")
-      + '<label for="wizPasteLang">' + esc(T("Which language are these replies in?")) + "</label>"
-      + '<select class="field" id="wizPasteLang">' + opts + "</select>"
-      + "</div>";
-  }
-
-  function wizMain() {
-    onScreen("wizard");
-    if (S.wiz.pasteDoor && !S.wiz.plan) return S.wiz.pasteRead ? wizPasteRead() : wizDoor();
-    if (S.wiz.sheetChoice) return '<div class="pad"><h1>' + esc(T("How should this spreadsheet be imported?")) + '</h1><div class="row2">'
-      + '<button class="btn" data-act="wiz-sheet-route" data-v="patch">' + esc(T("Update matching replies and add the rest")) + "</button>"
-      + '<button class="btn" data-act="wiz-sheet-route" data-v="new">' + esc(T("Add every row as a new reply")) + "</button></div></div>";
-    if (S.wiz.patch) return '<div class="pad">' + sheetPane(S.wiz.patch, S.wiz.patchGoing)
-      + (S.err ? '<div class="dashed" style="margin-top:14px">' + esc(errText()) + "</div>" : "") + "</div>";
-    if (S.wiz.readingSheet) return '<div class="pad"></div>';
-    /* THE FILE THE WHOLE OF 642 IS ABOUT gets no plan at all, so this is the one cover where
-       the reader's own notes are the only account of the file there will ever be: the person
-       brought a pile with no structure in it, and until the fork is drawn what they get is the
-       refusal. The refusal keeps its own box, first and alone, because tests/import-screen.mjs
-       holds it to the sentence the importer throws, character for character. */
-    if (!S.wiz.plan) {
-      const no = S.wiz.no;
-      const said = (no && no.notes ? no.notes : []).map(n => esc(noteText(n))).join("<br>");
-      /* The case the organisation's model is for: text with nothing to split on. Offered beside the sentence that says why, for
-         a file of text; a workbook is not text. */
-      const textFile = !(no && no.read && no.read.source === "workbook");
-      return '<div class="pad"><div class="dashed wiz-refusal">'
-        + esc(errText() || T("Import a file")) + "</div>"
-        + (aiImportHere() && S.wiz.file && textFile ? '<div style="margin-top:14px">' + aiJobHtml("import", { card: S.wiz.file, lang: "" }) + "</div>" : "")
-        + (said ? '<div class="dashed" style="margin-top:14px">' + said + "</div>" : "")
-        + "</div>";
-    }
-    return S.wiz.step === 1 ? wizLanded() : wizMap();
-  }
-
-  /* THE FOOT IS THE CANVAS'S, AND IT IS THE WIZARD'S ALONE. No other screen in variant A has one;
-     it is hidden everywhere else, and `hidden` alone does not hide it - the canvas gives .foot
-     display:flex, which beats the user agent at any specificity, exactly as its .scrim does. The
-     one rule that fixes it is below the marked line in index.html and says so. */
-  /* AN IMPORT INTO THIS PROJECT ENDS AT ONE DOOR (board 862, Drop then triage), from the first cover on: the rows go to
-     Proposals and Review opens on them (Enter). Its Accept all went with board 1016 item 7: Review is the one way to
-     decide. Nothing reaches the catalog before Apply. */
-  function wizDoors() {
-    return '<button class="btn solid" data-act="wiz-land" data-v="one">' + I("review")
-      + esc(T("Go through them")) + '<span class="key">Enter</span></button>';
-  }
-  function paintFoot() {
-    onScreen("wizard");
-    const foot = $("#foot");
-    if (!S.wiz || (S.wiz.patch && !S.wiz.sheetChoice)) { foot.hidden = true; foot.innerHTML = ""; return; }
-    /* The word arrives finished rather than as a key, so that every literal on this screen
-       sits inside a T() where the scan in tests/polish.mjs can see it. */
-    const btn = (act, word, solid, glyph, tip) => '<button class="btn' + (solid ? " solid" : "")
-      + '" data-act="' + act + '"' + (tip ? ' title="' + esc(tip) + '" aria-label="' + esc(tip) + '"' : "") + '>' + (glyph || "") + esc(word) + "</button>";
-    /* CANCEL ON A PASTE SAYS WHAT IT DROPS (follow 5 of the paste triage). A DRAFT SENTENCE, the copywriter's to replace. */
-    const dropsText = (S.wiz.pasteDoor || S.wiz.pasteKept) ? T("Closes the import and drops the pasted text. Nothing is written.") : "";
-    const cancel = () => btn("wiz-cancel", T("Cancel"), 0, "", dropsText);
-    let bits = "";
-    if (!S.wiz.plan && S.wiz.pasteDoor && S.wiz.pasteRead)
-      bits = cancel()
-        + btn("wiz-paste-back", T("Back"), 0, I("back"))
-        + btn("wiz-paste-next", T("Next: where it lands"), 1, I("forward"));
-    else if (!S.wiz.plan) bits = cancel();
-    /* A REFUSAL THE TABLE CAN ANSWER KEEPS NEXT IN ITS PLACE, held, with the reason beside it:
-       dropping it said nothing about what would bring it back (polish 04, item 7). */
-    else if (S.wiz.plan.refusal)
-      bits = cancel()
-        + '<span class="why">' + esc(T("Next opens once a column holds the text.")) + "</span>"
-        + (toProposals() ? btn("wiz-land", T("Go through them"), 1, I("review")) : btn("wiz-land", T("Next: land it as a draft"), 1, I("forward")))
-          .replace("<button ", "<button disabled ");
-    /* ONE COVER BEFORE THE LANDING, so the foot has no Back and no Next that only turns a page: Next lands, or Go through
-       them sends the rows to Proposals. */
-    else if (S.wiz.step === 0 && toProposals()) /* plant:fd5-foot */
-      bits = cancel() + wizDoors();
-    else if (S.wiz.step === 0) /* plant:oc-land */
-      bits = cancel()
-        + btn("wiz-land", T("Next: land it as a draft"), 1, I("forward"));
-    else bits = btn("wiz-cards", T("Go to the replies"), 0, I("cards"))
-      + btn("wiz-review", T("Review"), 1, I("review"));
-    foot.innerHTML = (S.wiz.plan && S.wiz.step === 0 ? wizClosing() : "") + '<span class="spacer"></span>' + bits; /* plant:oc-line */
-    foot.hidden = false;
-  }
-
-  /* ---- A FILE DROPPED ANYWHERE ON A PROJECT'S WINDOW (board 862, Drop then triage) ----------------
-   * The veil rings the window while a file is held over it, and the file let go is the wizard's, into
-   * the project on screen, exactly as if the picker had answered it: the shell keeps its path as the
-   * import's choice (studio:import-dropped), and the page never names a path of its own. */
-  const dropOpen = () => S.screen === "project" && !!S.open && !S.cover && S.tour == null && !S.places && !S.wiz;
+  /* ---- A FILE DROPPED ON A CATALOG'S WINDOW ----------------------------------------------------------------------
+   * The veil rings the window while a file is held over it, and the file let go goes to the Import page of the catalog
+   * in front, exactly as if the picker had answered it: the shell keeps its path as the import's choice
+   * (studio:import-dropped), and the page never names a path of its own. */
+  const dropOpen = () => !S.cover && S.tour == null && !S.places
+    && ((S.screen === "project" && !!S.open) || (S.screen === "projects" && S.home === "import"));
   const holdsFiles = (e) => !!(e.dataTransfer && Array.from(e.dataTransfer.types || []).indexOf("Files") >= 0);
   function veilShow(on) {
     const v = $("#veil");
     if (!v || (on && !v.hidden)) return;
     if (!on) { v.hidden = true; v.classList.remove("closed"); return; }
-    onScreen("wizard");
+    onScreen("cards");
     $("#veilIc").innerHTML = I("import");
-    $("#veilHead").textContent = T("Import into {PROJECT}", { PROJECT: S.open.name });
-    $("#veilLine").textContent = T("Read first. Nothing is written until you land it.");
+    $("#veilHead").textContent = S.screen === "project" ? T("Import into {PROJECT}", { PROJECT: S.open.name }) : T("Import replies");
+    $("#veilLine").textContent = T("The replies in it are shown before the catalog changes.");
     v.hidden = false;
     glide(v, [{ opacity: 0 }, { opacity: 1 }], "reveal");
   }
-  /** A file taken, by the picker or a drop: the wizard opens on it. THE TARGET IS CAPTURED HERE, not
-   *  read off S.open at Land, so the project under a three-screen wizard cannot change beneath it;
-   *  empty from the projects screen, where `into` has nothing to choose between. */
-  function wizAim(intoDir) {
-    const openedOn = intoDir ? String(intoDir) : ""; /* plant:fd5-aim */
-    /* A PROJECT WITH NO CARDS TAKES THE IMPORT DIRECTLY: there is nothing in it for a row to be weighed against, so the rows land in
-       its draft at the wizard's Land, with no stop in Proposals. Read from the project on screen when the wizard opens. */
-    const bare = !!openedOn && !!S.open && samePath(S.open.dir, openedOn) && !!S.open.counts && (S.open.counts.cards | 0) + (S.open.counts.retired | 0) === 0;
-    return { intoDir: openedOn, target: openedOn ? "into" : "new", into: !!openedOn, direct: bare }; /* plant:fd5-direct */
-  }
-  /* Whether the wizard on screen lands its rows straight into the project it was opened on (wizAim). */
-  const wizDirect = (wiz) => { const w = wiz || S.wiz; return !!(w && w.direct && w.target === "into" && w.into && w.intoDir); };
-  /** The paste door, empty, or with the text a paste wizard was holding when Start over reopened it (`keep`). */
-  function openPasteDoor(keep) {
-    const intoDir = (S.screen === "project" && S.open) ? S.open.dir : "";
-    const fromSection = (keep && keep.fromSection !== undefined)
-      ? keep.fromSection
-      : (S.screen === "project" ? S.section : "import");
-    S.wiz = Object.assign({
-      pasteDoor: true, file: "", base: "", plan: null, step: 0, no: null,
-      fromSection,
-      override: {}, landed: null,
-      pasteText: "", pastePlain: null, pasteHtml: "",
-    }, wizAim(intoDir), keep || {});
-    S.section = "import";
-    S.err = null;
-    paint();
-  }
-  async function wizStart(file, intoDir, extra) {
-    const more = extra || {};
-    const fromSection = more.fromSection !== undefined
-      ? more.fromSection
-      : (S.screen === "project" ? S.section : "import");
-    const wiz = S.wiz = Object.assign({ file, base: String(file).split(/[\\/]/).pop(), plan: null, step: 0,
-              /* `no` is the reading a refusal carried, held so the no-plan cover and the rail
-                 can say what was in a file no plan could be made from (642). */
-              no: null,
-              fromSection,
-              /* A WIZARD OPENED FROM A PASTE holds what the paste door held, so that Start over reopens the paste box
-                 with the text still in it rather than the file picker (follow 5 of the paste triage). */
-              pasteKept: more.pasteKept || null,
-              override: more.override || {}, landed: null }, wizAim(intoDir), more);
-    wiz.readingSheet = !!(wiz.intoDir && !wiz.pasteKept && API.sheetPlan);
-    S.err = null; paint();
-    if (wiz.readingSheet) {
-      await flush();
-      const p = await API.sheetPlan(wiz.intoDir, file);
-      wiz.readingSheet = false;
-      /* A SHEET STUDIO REFUSES IS SAID, AND THE WIZARD STOPS. Read on as an ordinary import, two columns under one heading would
-         keep only the last, and an edit in the first would go into Proposals lost. A file with no id column is no sheet, and goes on. */
-      if (p && p.refused === "headings") { wiz.plan = null; wiz.no = null; if (S.wiz === wiz) { S.err = errOf(p); paint(); } else wiz.said = errOf(p); return; } /* plant:sheet-refused-stop */
-      if (p && !p.error && p.counts && (p.counts.changed || p.counts.unchanged)) {
-        wiz.patch = p;
-        wiz.sheetChoice = p.ambiguous;
-        if (S.wiz === wiz) paint();
-        return;
-      }
-    }
-    return wizPlan(false, wiz);
-  }
   async function dropTake(f) {
-    const v = $("#veil"), dir = S.open.dir;
+    const v = $("#veil"), dir = S.screen === "project" ? S.open.dir : "";
     if (v) v.classList.add("closed");
     const r = await API.importDropped(f);
     await glide(v, [{ opacity: 1 }, { opacity: 0 }], "scrim");
     veilShow(false);
-    if (!onDir(dir) || !dropOpen()) return;
+    if (!dropOpen() || (dir ? !onDir(dir) : S.screen !== "projects")) return;
     if (!r || r.error || !r.file) { S.err = errOf(r); paint(); return; }
-    const from = S.screen === "project" ? S.section : "import";
-    S.section = "import";
-    await wizStart(r.file, dir, { fromSection: from });
-    const w = S.wiz;
-    if (w && w.plan && !w.plan.refusal)
-      sayOnly(T("Read {FILE}: {ROWS}.", { FILE: w.base, ROWS: C(w.plan.rows | 0, "{N} row", "{N} rows") }));
+    await imFrom(r.file);
   }
   document.addEventListener("dragover", (e) => {
     if (!holdsFiles(e)) return;
@@ -14003,50 +13215,6 @@
     const f = e.dataTransfer.files && e.dataTransfer.files[0];
     if (!f || !dropOpen() || !API || !API.importDropped) { veilShow(false); return; }
     dropTake(f);
-  });
-
-  /* A PASTE INTO THE DOOR'S AREA. The plain text is what is inserted. The HTML is kept only
-     when that plain text is the whole of the area, because a heading has to be a whole line of
-     the text the importer will split. Typing after a paste drops the HTML. */
-  document.addEventListener("paste", (e) => {
-    const box = $("#wizPaste");
-    if (!box || e.target !== box || !S.wiz || !S.wiz.pasteDoor) return;
-    const dt = e.clipboardData;
-    if (!dt) return;
-    const plain = dt.getData("text/plain") || "";
-    const html = dt.getData("text/html") || "";
-    e.preventDefault();
-    const start = box.selectionStart == null ? box.value.length : box.selectionStart;
-    const end = box.selectionEnd == null ? start : box.selectionEnd;
-    const next = box.value.slice(0, start) + plain + box.value.slice(end);
-    box.value = next;
-    const caret = start + plain.length;
-    if (box.setSelectionRange) box.setSelectionRange(caret, caret);
-    S.wiz.pasteText = next;
-    aiLinesCheck();
-    if (next === plain) { S.wiz.pastePlain = plain; S.wiz.pasteHtml = html; }
-    else { S.wiz.pastePlain = null; S.wiz.pasteHtml = ""; }
-    pastePressSync();
-  });
-  document.addEventListener("input", (e) => {
-    const box = $("#wizPaste");
-    if (!box || e.target !== box || !S.wiz || !S.wiz.pasteDoor) return;
-    S.wiz.pasteText = box.value;
-    if (S.wiz.pastePlain != null && box.value !== S.wiz.pastePlain) {
-      S.wiz.pastePlain = null;
-      S.wiz.pasteHtml = "";
-    }
-    pastePressSync();
-  });
-
-  document.addEventListener("keydown", (e) => {
-    const w = S.wiz, t = e.target;
-    if (!w || w.step > 0 || !w.into || !w.intoDir || wizDirect(w) || !w.plan || w.plan.refusal || S.cover || S.tour != null
-        || e.ctrlKey || e.altKey || e.metaKey || (t && t.closest && t.closest("input, textarea, select, button, [data-act]"))) return;
-    const door = e.key === "Enter" && !e.shiftKey ? "one" : "";
-    if (!door) return;
-    e.preventDefault();
-    ACTS["wiz-land"]({ getAttribute: (k) => (k === "data-v" ? door : null) });
   });
 
   /* ---- the publish cover ---------------------------------------------------------------------- */
@@ -16216,6 +15384,7 @@
     S.removing = null;
     const r = API && API.removeProject ? await API.removeProject(was.dir) : null;
     const gone = !!(r && !r.error && r.removed === true);
+    if (gone) imForget(was.dir);
     const listed = await API.projects();
     if (listed && !listed.error) {
       S.projects = listed.projects || [];
@@ -16538,11 +15707,13 @@
     checks.forEach((r) => out.push({ kind: "check", key: doorKey(r), row: r, n: 1 })); /* plant:door-check */
     return out;
   }
+  /* How many cards a file's waiting rows make: one a reply in an import, else one a row. */
+  const rowUnits = (x) => (x.kind === "import" ? new Set(x.rows.map((r) => (r.scope === "card" ? "card " + r.id : r.key))).size : x.rows.length);
   /** How many things wait, every kind together: a file read row by row counts its rows still waiting. */
   function reviewCount(list) {
     const on = !!(S.rv && S.rv.flagsCounted);
     const flagByFile = on ? new Map(((S.rv && S.rv.list) || []).map((p) => [p.file, p.flags | 0])) : null;
-    const rows = (list || reviewWaiting()).reduce((n, x) => n + (Array.isArray(x.rows) ? x.rows.length : Math.max(0, x.n - (on && x.file ? flagByFile.get(x.file) || 0 : 0))), 0);
+    const rows = (list || reviewWaiting()).reduce((n, x) => n + (Array.isArray(x.rows) ? rowUnits(x) : Math.max(0, x.n - (on && x.file ? flagByFile.get(x.file) || 0 : 0))), 0);
     return rows + (on && S.rv && Array.isArray(S.rv.flags) ? S.rv.flags.length : 0); /* plant:flag-review-count */
   }
   /** Each kind's count, for the kinds read on this tab so far: the inbox's two once it is read, the drafts once read (or
@@ -16557,7 +15728,7 @@
     Object.keys(known).forEach((k) => { if (known[k]) by[k] = 0; });
     list.forEach((x) => {
       if (by[x.kind] != null) {
-        by[x.kind] += Array.isArray(x.rows) ? x.rows.length
+        by[x.kind] += Array.isArray(x.rows) ? rowUnits(x)
           : Math.max(0, x.n - (on && x.file ? flagByFile.get(x.file) || 0 : 0));
       }
     });
@@ -16688,6 +15859,17 @@
   /* A signature without what the draft held: what the file itself proposes. */
   const stkSide = (sig) => { const one = (v) => (typeof v === "string" ? stkSide(v) : v); const a = JSON.parse(sig);
     return JSON.stringify(typeof a[0] === "string" && a[0].charAt(0) === "[" ? a.map(one) : [a[0], a[1], a[3], a[4]]); };
+  /** The category and scenarios a row's reply brings: a new reply's own, or those its change adds. */
+  function stkNames(c) {
+    if (c.scope !== "card" || c.op === "remove" || !c.to) return [];
+    const one = (kind, id, moved) => ({ kind, id: String(id), moved: !!moved });
+    if (c.op === "add") return (c.to.shelf ? [one("shelf", c.to.shelf)] : []).concat((c.to.requests || []).map((r) => one("request", r)));
+    if (c.path === "shelf") return [one("shelf", c.to, true)];
+    if (c.path !== "requests") return [];
+    let had = [];
+    try { had = JSON.parse(c.was || "[]") || []; } catch { had = []; }
+    return (c.to || []).filter((r) => had.indexOf(r) < 0).map((r) => one("request", r));
+  }
   /** Every thing behind the door as a card, in the kinds' order; a card changed since the last read comes first. */
   /** A KEPT SHARED CARD'S `from` (board 1013): a teammate's added card that names the desk it was shared from and its id in that
    *  desk's catalog, both words; anything else is an ordinary proposal. */
@@ -16696,6 +15878,34 @@
     const ok = f && typeof f === "object" && typeof f.desk === "string" && f.desk !== "" && typeof f.card === "string" && f.card !== ""; /* plant:stk-kept-valid */
     return ok ? f : null;
   };
+  /* AN IMPORTED REPLY IS ONE CARD in all its languages: the rows of one reply are its members and are answered together,
+     and what the reading wants looked at first holds it out of the press for many. */
+  function stkJoin(out, file) {
+    const by = new Map();
+    out.forEach((y) => {
+      if (y.file !== file || !y.change || y.change.scope !== "card") return;
+      const id = y.change.id;
+      if (!by.has(id)) by.set(id, []);
+      by.get(id).push(y);
+    });
+    const P = langs()[0];
+    by.forEach((cs, id) => {
+      const first = cs.find((y) => y.change.path === "body." + P) || cs.find((y) => /^body\./.test(y.change.path || "")) || cs[0];
+      const why = (first.change.checks || []).map((k) => ({ head: "", html: '<p class="im-w">' + esc(imWhy(k)) + "</p>" }));
+      const also = cs.filter((y) => y !== first && y.change.op === "change").map((y) => {
+        const c = y.change, m = /^(title|body|note)\.(.+)$/.exec(c.path || ""), lang = m ? m[2] : "";
+        return { head: m && m[1] === "body" ? T("{LANG}, changed too", { LANG: langName(lang) }) : fieldWord(m ? m[1] : c.path, lang || null),
+          html: "<p>" + editHtml(String(c.was == null ? "" : c.was), String(c.becomes == null ? "" : c.becomes)) + "</p>" };
+      });
+      const still = first.beside.filter((b) => !cs.some((y) => y !== first && b.head === T("{LANG}, unchanged", { LANG: langName(String(y.change.path || "").slice(5)) })));
+      Object.assign(first, { reply: true, key: "reply:" + file + ":" + id, beside: why.concat(also, still), names: cs.flatMap((y) => y.names),
+        held: cs.some((y) => y.held) || why.length > 0, clash: cs.some((y) => y.clash) });
+      if (cs.length < 2) return;
+      Object.assign(first, { members: cs.map((y) => ({ key: y.key, file, row: y.row, sig: y.sig, fp: y.fp, who: first.who })),
+        sig: JSON.stringify(cs.map((y) => y.sig)) });
+      cs.forEach((y) => { if (y !== first) out.splice(out.indexOf(y), 1); });
+    });
+  }
   function stkGather() {
     const st = S.stack, out = [], kept = new Map();
     reviewWaiting().forEach((x) => {
@@ -16715,8 +15925,8 @@
               ? T("A proposal from a person whose name is not known, joined {DATE}", { DATE: joinedOf(x.desk.id) }) : T("from {DESK}", { DESK: who }), x.team),
             nameless: x.kind === "team" && !!x.desk && who === nameless && !!joinedOf(x.desk.id), team: x.kind === "team" ? ctFrom("", x.team) : "", /* plant:ct-row-team */
             where: stkWhere(c), /* plant:stk-where */
-            body: stkRowBody(c),
-            sig: stkSig(c), fp: typeof c.fingerprint === "string" ? c.fingerprint : "" };
+            body: stkRowBody(c), names: stkNames(c),
+            sig: stkSig(c), fp: typeof c.fingerprint === "string" ? c.fingerprint : "", change: c, clash: !!c.conflict };
           const kf = x.kind === "team" && x.desk ? stkKeptFrom(c) : null;
           if (kf) {
             const body = Object.assign({}, c.to); delete body.id; delete body.from;
@@ -16727,6 +15937,7 @@
           }
           out.push(card);
         });
+        if (x.kind === "import") stkJoin(out, x.file);
       } else if (x.kind === "model") {
         const d = x.draft, c = d.job === "language" ? cardById(d.card) : null, l = d.lang || langs()[0];
         const text = aiHeld(d, "body", l);
@@ -16757,8 +15968,8 @@
     kept.forEach((cs, g) => {
       if (cs.length < 2) return;
       const names = cs.map((c) => (c.team ? c.who + " (" + c.team + ")" : c.who)).join(", "), first = cs[0];
-      Object.assign(first, { key: "kept:" + g, members: cs.map((c) => c.member), who: names, src: T("from {DESK}", { DESK: names }),
-        held: cs.some((c) => c.held), sig: JSON.stringify(cs.map((c) => c.sig)) });
+      Object.assign(first, { key: "kept:" + g, members: cs.map((c) => c.member), who: names, src: T("from {DESK}", { DESK: names }), names: cs.flatMap((c) => c.names),
+        held: cs.some((c) => c.held), clash: cs.some((c) => c.clash), sig: JSON.stringify(cs.map((c) => c.sig)) });
       cs.slice(1).forEach((c) => out.splice(out.indexOf(c), 1)); /* plant:stk-kept-group */
     });
     if (S.rv && S.rv.flagsCounted && Array.isArray(S.rv.flags)) { /* plant:stk-flag-item */
@@ -16804,7 +16015,7 @@
       if (was != null && was !== x.sig && !(st.own && stkSide(was) === stkSide(x.sig))) {
         st.changed[x.key] = { who: x.who, at: x.at, own: !!(S.stkOwn && S.stkOwn.has(x.file)) }; /* plant:wy-own */
         delete st.later[x.key];
-        st.hand = null; st.at = 0;
+        if (stkOver) st.jump = true; else { st.hand = null; st.at = 0; }
       } else delete st.changed[x.key];
       st.seen[x.key] = x.sig;
     });
@@ -16848,6 +16059,8 @@
     const sit = { items: [], at: 0, hand: null, filter: "", seen: {}, changed: {}, answers: {}, refused: {}, back: {}, acts: [], later: {}, laterN: 0,
       seq: 0, own: false, from: {}, order: [], open: new Set() };
     if (was) Object.keys(sit).forEach((k) => { sit[k] = was[k]; });
+    stkOver = false;
+    stkNoteOff();
     S.stack = Object.assign(sit, { dir, files: {}, fresh: new Set(), stale: false, reading: true, asking: false });
     if (S.stkPick) { S.stack.filter = S.stkPick; S.stack.at = 0; S.stack.hand = null; }
     S.stkPick = "";
@@ -16921,11 +16134,11 @@
    *  publishes over (src/studio.mjs leaveFinding refuses both). */
   const stkLeaves = (x) => !(x.kind === "check" && x.finding && (!x.finding.card || x.finding.severity === "error" && PR_NOTELESS.test(String(x.finding.why || "")))); /* plant:stk-noteless */
   /* ONE REPLY, BEFORE AND AFTER: its head, its words beside what they rest on, and its keys. It draws what it is given and knows
-     nothing of Review, so another page can show a reply with it. `c`: title, where and each side's head are plain text; chips, src,
-     words, keys and each side's html are markup already escaped. The caller gives the card its frame (.ba-card). */
+     nothing of Review, so another page can show a reply with it. `c`: title, where and each side's head are plain text; titleHtml
+     (in place of title), chips, src, words, keys and each side's html are markup already escaped. The caller gives the card its frame (.ba-card). */
   function replyCardHtml(c) {
     const side = (c.side || []).map((s) => (s.head ? "<h4>" + esc(s.head) + "</h4>" : "") + s.html).join("");
-    return '<div class="ba-top"><span class="ba-t">' + esc(c.title) + "</span>" + (c.chips || "") + (c.src || "")
+    return '<div class="ba-top"><span class="ba-t">' + (c.titleHtml || esc(c.title)) + "</span>" + (c.chips || "") + (c.src || "")
       + (c.where ? '<span class="ba-cat">' + esc(c.where) + "</span>" : "") + "</div>"
       + '<div class="ba-body' + (side ? "" : " lone") + '"><div class="ba-words">' + c.words + "</div>" + (side ? '<div class="ba-side">' + side + "</div>" : "") + "</div>"
       + (c.keys ? '<div class="ba-keys">' + c.keys + "</div>" : "");
@@ -16962,11 +16175,11 @@
       : x.op === "add" ? "<p>" + esc(x.becomes) + "</p>" : x.body;
     const side = cmt ? [{ head: T("Why it is here"), html: "<p>" + esc(T("The marked words promise the customer something. Once marked as a commitment, the reply carries a stamp on every desk.")) + "</p>" }]
       : x.kind === "flag" ? (x.notes || []).map((n) => ({ head: n.name, html: '<p class="ba-said">' + esc(n.note) + "</p>" }))
-        : (x.beside || []).map((b) => ({ head: b.head, html: "<p>" + esc(b.text) + "</p>" }));
+        : (x.beside || []).map((b) => ({ head: b.head, html: b.html || "<p>" + esc(b.text) + "</p>" }));
     return {
       title: x.title, where: x.where,
       chips: stkChips(x) + (x.later ? '<span class="chip stk-q">' + esc(T("Later ##tag")) + "</span>" : ""),
-      src: x.later || x.members || x.nameless || x.fromTeam ? stkSrc(x) : "",
+      src: x.later || (x.members && !x.reply) || x.nameless || x.fromTeam ? stkSrc(x) : "",
       words: words
         + (sent ? '<p class="stk-was">' + esc(sent) + "</p>" : "")
         + stkWhoseHtml(x)
@@ -17007,7 +16220,7 @@
 
   /** How many of a group show before Show all, and the group a card stands in: its file, its finding's kind, or Later. */
   const STK_FEW = 6;
-  const stkGroup = (x) => (x.later ? "later" : x.kind === "check" ? (stkCmt(x) ? "promise" : "check") : x.members ? "kept:" + x.who : x.file || x.kind);
+  const stkGroup = (x) => (x.later ? "later" : x.kind === "check" ? (stkCmt(x) ? "promise" : "check") : x.members && !x.reply ? "kept:" + x.who : x.file || x.kind);
   /** What the sitting has answered, by card key: the card as answered and, where it can still be taken back, its act. */
   function stkGiven(st) {
     const out = new Map();
@@ -17059,7 +16272,7 @@
   /** A group's cards that one press takes: an import's or a teammate's, never a row held for checking first or a shared card
    *  kept by several desks. */
   const stkMany = (g) => stkSeen().filter((y) => (!S.stack.filter || y.kind === S.stack.filter) && stkGroup(y) === g
-    && (y.kind === "team" || y.kind === "import") && !y.held && !y.members); /* plant:stk-held */
+    && (y.kind === "team" || y.kind === "import") && !y.held && (!y.members || y.reply)); /* plant:stk-held */
 
   /* A figure in a sentence is bold and keeps to the word after it (smFig). */
   const stkBold = (said) => esc(said).split(SM_A).join("<b>").split(SM_B + " ").join("</b>" + NB).split(SM_B).join("</b>");
@@ -17078,8 +16291,8 @@
     let done = 0, turned = 0, left = 0;
     v.all.forEach((x) => {
       if (v.waits(x.key)) return;
-      const yes = v.given.get(x.key).rec.verdict === "yes", own = (x.kind === "check" || x.kind === "flag") && !stkCmt(x);
-      if (own || (!yes && stkCmt(x))) left++; else if (yes) done++; else turned++;
+      const r = v.given.get(x.key).rec, yes = r.verdict === "yes", own = (x.kind === "check" || x.kind === "flag") && !stkCmt(x);
+      if (own || r.stayed || (!yes && stkCmt(x))) left++; else if (yes) done++; else turned++;
     });
     const tally = [done ? T("in the draft: {N}", { N: smFig(done) }) : "", turned ? T("rejected: {N}", { N: smFig(turned) }) : "",
       left ? T("left as they are: {N}", { N: smFig(left) }) : ""].filter(Boolean).join(", ");
@@ -17096,11 +16309,18 @@
     }
     return esc(T("Everything is decided.")) + tail + (done ? ' <button type="button" class="stk-k yes rvw-pub" data-act="stk-publish">' + esc(T("Publish")) + "</button>" : "");
   }
+  /* What an imported file does to the replies: `n` new, `c` changed, in the file's own name. */
+  function stkBrings(n, c, vars) {
+    const v = Object.assign({}, vars, { N: String(n), C: String(c) });
+    if (!c) return n === 1 ? T("{NAME} brings a new reply", v) : T("{NAME} brings {N} new replies", v);
+    if (!n) return c === 1 ? T("{NAME} changes a reply", v) : T("{NAME} changes {C} replies", v);
+    return n === 1 ? T("{NAME} brings a new reply and changes {C}", v) : T("{NAME} brings {N} new replies and changes {C}", v);
+  }
   /** A group's heading: who, and what they ask. */
   function stkHeadHtml(gr) {
     const x = gr.rows[0], n = gr.rows.length, SLOT = String.fromCharCode(4);
     if (gr.id === "later") return "<b>" + esc(T("Left for later")) + "</b>";
-    if (x.members) return "<b>" + esc(x.src.charAt(0).toUpperCase() + x.src.slice(1)) + "</b>";
+    if (x.members && !x.reply) return "<b>" + esc(x.src.charAt(0).toUpperCase() + x.src.slice(1)) + "</b>";
     const say = (said, name) => esc(said).split(SLOT).join(name);
     const bold = (name) => "<b>" + esc(name) + "</b>";
     const vars = { NAME: SLOT, N: String(n) };
@@ -17109,10 +16329,10 @@
       /* The name opens the whole file, while a row of it still waits there. */
       const name = gr.rows.some((y) => S.stack.files[y.file] && S.stack.files[y.file].ok && !Object.prototype.hasOwnProperty.call(S.stack.answers, y.key))
         ? '<button type="button" class="rvw-who" data-act="stk-src" data-file="' + esc(x.file) + '">' + esc(who) + "</button>" : bold(who);
-      const added = x.kind === "import" && gr.rows.every((y) => y.op === "add");
-      return say(added ? (n === 1 ? T("{NAME} brings a new reply", vars) : T("{NAME} brings {N} new replies", vars))
-        : n === 1 ? T("{NAME} suggests a change", vars) : T("{NAME} suggests {N} changes", vars), name)
-        + (x.team ? '<span class="rvw-team">' + esc(x.team) + "</span>" : "");
+      const replies = x.kind === "import" ? gr.rows.filter((y) => y.reply) : [];
+      const said = replies.length ? stkBrings(replies.filter((y) => y.op === "add").length, replies.filter((y) => y.op !== "add").length, vars)
+        : n === 1 ? T("{NAME} suggests a change", vars) : T("{NAME} suggests {N} changes", vars);
+      return say(said, name) + (x.team ? '<span class="rvw-team">' + esc(x.team) + "</span>" : "");
     }
     if (gr.id === "promise") return say(n === 1 ? T("{NAME} found a promise that is not marked", vars) : T("{NAME} found {N} promises that are not marked", vars), bold("Studio"));
     if (gr.id === "check") return say(n === 1 ? T("{NAME} found a place to check", vars) : T("{NAME} found {N} places to check", vars), bold("Studio"));
@@ -17124,17 +16344,18 @@
     const attrs = { "data-key": x.key };
     if (!v.waits(x.key)) {
       const g = v.given.get(x.key), r = g.rec, own = (x.kind === "check" || x.kind === "flag") && !stkCmt(x), yes = r.verdict === "yes";
-      const said = stkCmt(x) ? (yes ? T("A commitment") : T("Not a commitment")) : own ? T("Left as it is") : yes ? T("In the draft") : T("Rejected ##state");
-      return { k: x.key, cls: "rvw-row done" + (stkCmt(x) ? (yes ? "" : " no") : !own && yes ? "" : " no"), attrs,
+      const said = stkCmt(x) ? (yes ? T("A commitment") : T("Not a commitment")) : own ? T("Left as it is") : !yes ? T("Rejected ##state")
+        : r.stayed ? T("Stayed where it was") : T("In the draft");
+      return { k: x.key, cls: "rvw-row done" + (stkCmt(x) ? (yes ? "" : " no") : !own && yes && !r.stayed ? "" : " no"), attrs,
         html: '<span class="rvw-t">' + esc(x.title) + '</span><span class="rvw-said">' + esc(said) + "</span>"
-          + (g.act ? '<button type="button" class="rvw-link" data-act="stk-unanswer" data-key="' + esc(x.key) + '">' + esc(T("Undo")) + "</button>" : "") };
+          + (g.act && !r.brought ? '<button type="button" class="rvw-link" data-act="stk-unanswer" data-key="' + esc(x.key) + '">' + esc(T("Undo")) + "</button>" : "") };
     }
     attrs["data-act"] = "stk-go";
     if (x.kind === "check" && x.finding) Object.assign(attrs, { "data-ctx": "finding", "data-id": x.finding.card || "" });
-    const hand = x.key === S.stack.hand;
+    const hand = x.key === S.stack.hand, refused = S.stack.refused[x.key];
     return { k: x.key, cls: "rvw-row stk-" + x.kind + (hand ? " hand ba-card" : ""), attrs,
       html: hand ? stkCardHtml(x)
-        : '<span class="rvw-t">' + esc(x.title) + stkChips(x) + (x.fromTeam ? '<span class="rvw-team">' + esc(x.fromTeam) + "</span>" : "") + '</span><span class="rvw-w">' + stkShort(x) + '</span><span class="rvw-quick">'
+        : '<span class="rvw-t">' + esc(x.title) + stkChips(x) + (x.fromTeam ? '<span class="rvw-team">' + esc(x.fromTeam) + "</span>" : "") + '</span><span class="rvw-w">' + (refused ? stkRefusedHtml(refused) : stkShort(x)) + '</span><span class="rvw-quick">'
           + stkAnswers(x).map((a) => stkKey(x, a[0], a[1])).join("") + "</span>" };
   }
   /** A group: its heading with what is decided and its one press for many, its rows, and Show all. */
@@ -17155,6 +16376,120 @@
     }
     return { k: gr.id, tag: "section", cls: "rvw-g", kids };
   }
+  /* THE ROWS DO NOT MOVE UNDER THE POINTER. While it rests over the list, a redraw keeps the rows, their order, their heights and
+     the hand; what would move them waits until the pointer leaves, a key is used or the page is left. */
+  let stkOver = false;
+  /** The list as it lies, read before a redraw; null where nothing holds it. */
+  function stkLay() {
+    const list = $("#stkList");
+    if (!stkOver || !list || !list.children.length) return null;
+    return { top: list.getBoundingClientRect().top, pad: parseFloat(list.style.paddingBottom) || 0,
+      groups: Array.from(list.children).map((g) => ({ k: g.__k, kids: Array.from(g.children).map((el) => ({ k: el.__k, part: el.__part,
+        h: el.getBoundingClientRect().height, hand: el.classList.contains("hand") })) })) };
+  }
+  /** `parts` laid as `lay` had them: the same groups and rows, each at its height, one the page would fold away drawn by `part`
+   *  or, gone altogether, left as it was. The hand's card changes only where the hand moves, and a row it goes on to comes in. */
+  function stkHold(parts, lay, hand, part) {
+    const rows = new Map(), shown = new Set();
+    parts.forEach((g) => g.kids.forEach((p) => { if (p.k.charAt(0) !== "#") rows.set(p.k, p); }));
+    lay.groups.forEach((g) => g.kids.forEach((o) => shown.add(o.k)));
+    return lay.groups.map((g) => {
+      const now = parts.find((p) => p.k === g.k);
+      const kids = g.kids.map((o) => {
+        const fresh = o.k.charAt(0) === "#" ? now && now.kids.find((p) => p.k === o.k) : rows.get(o.k) || part(o.k);
+        if (fresh && o.hand !== (o.k === hand)) return fresh;
+        return Object.assign({}, !fresh || o.hand ? o.part : fresh, { hold: o.h });
+      });
+      const i = now && hand && !shown.has(hand) ? now.kids.findIndex((p) => p.k === hand) : -1;
+      if (i >= 0) {
+        const at = kids.findIndex((p) => p.k === now.kids[i - 1].k);
+        kids.splice(at >= 0 ? at + 1 : kids.length, 0, now.kids[i]);
+      }
+      return { k: g.k, tag: "section", cls: "rvw-g", kids };
+    });
+  }
+  /** Each held row and heading at its height; a row whose words no longer fit fades. */
+  function stkHeights(list) {
+    list.querySelectorAll(":scope > * > *").forEach((el) => {
+      const h = el.__part && el.__part.hold;
+      el.style.height = h ? h + "px" : "";
+      el.classList.toggle("held", !!h);
+      el.classList.toggle("cut", !!h && el.scrollHeight > el.clientHeight + 1);
+    });
+  }
+  /** The list put back where it stood, whatever has grown or shrunk above it. */
+  function stkLevel(lay) {
+    const list = $("#stkList");
+    if (!list) return;
+    if (!lay) { list.style.marginTop = list.style.paddingBottom = ""; return; }
+    const off = () => (parseFloat(list.style.marginTop) || 0) + lay.top - list.getBoundingClientRect().top;
+    let by = off();
+    if (by < 0) {
+      /* grown above: the page scrolls by as much, with room made for it */
+      list.style.marginTop = "";
+      const box = $("#stk"), main = $("#main"), up = Math.ceil(-off());
+      list.style.paddingBottom = (parseFloat(list.style.paddingBottom) || 0) + up + "px";
+      (box && /auto|scroll/.test(getComputedStyle(box).overflowY) ? box : main).scrollTop += up;
+      by = off(); /* a scroll is whole pixels: the rest is the margin's */
+    }
+    list.style.marginTop = by > 0 ? by + "px" : "";
+  }
+  /** The pointer over the list, or gone from it: what waited is drawn. A key lets the rows fold but leaves the hand where it is
+   *  seen, since the key answers it. */
+  function stkPointer(over, key) {
+    if (over) { stkOver = true; return; }
+    if (!stkOver) return;
+    stkOver = false;
+    const st = S.stack;
+    if (!st) return;
+    if (!key) {
+      if (st.jump) { st.hand = null; st.at = 0; } else if (st.jumpTo) st.hand = st.jumpTo;
+    }
+    st.jump = false; st.jumpTo = null; st.unhand = false;
+    stkRefresh();
+  }
+  document.addEventListener("pointermove", (e) => stkPointer(!!(e.target && e.target.closest && e.target.closest("#stkList"))));
+  document.addEventListener("pointerout", (e) => { if (!e.relatedTarget) stkPointer(false); }); /* out of the window */
+  document.addEventListener("keydown", () => { stkNoteOff(); stkPointer(false, true); }, true);
+  document.addEventListener("pointerdown", () => stkNoteOff(), true);
+
+  /* WHAT A REPLY CAME IN WITHOUT, said in the bubble at its row until the next press or key. */
+  let stkNoteEl = null, stkNoteUnhang = null;
+  function stkNoteOff() {
+    if (stkNoteUnhang) stkNoteUnhang();
+    if (stkNoteEl) stkNoteEl.remove();
+    stkNoteUnhang = stkNoteEl = null;
+  }
+  function stkNote(key, said) {
+    stkNoteOff();
+    const el = stkNoteEl = document.createElement("div");
+    el.className = "bub stk-note";
+    el.setAttribute("role", "status");
+    el.innerHTML = '<span class="bub-tip"></span><p>' + esc(said) + "</p>";
+    document.body.appendChild(el);
+    const at = () => {
+      const row = Array.from(document.querySelectorAll("#stkList .rvw-row")).find((r) => r.__k === key);
+      return row ? row.querySelector('[data-act="stk-unanswer"]') || row : null;
+    };
+    const hang = (m) => { if (el.isConnected) { stkNoteUnhang = m.hangBubble(el, at, { width: 300, prefer: "below", leave: stkNoteOff }); el.style.visibility = ""; } };
+    if (bubMod) { hang(bubMod); return; }
+    el.style.visibility = "hidden";
+    bubbleModule().then(hang, () => { el.style.visibility = ""; });
+  }
+  /** The sentences for what the replies of one press could not bring: `left` is [{key, kind, moved}]. */
+  function stkLeftSaid(left) {
+    const of = (test) => new Set(left.filter(test).map((l) => l.key)).size;
+    const none = of((l) => l.kind === "shelf" && !l.moved), stayed = of((l) => l.moved), bare = of((l) => l.kind === "request");
+    if (new Set(left.map((l) => l.key)).size === 1) {
+      return [none ? T("Its category is not in the catalog, so this reply is in “No category”.") : "",
+        stayed ? T("That category is not in the catalog, so this reply stays where it was.") : "",
+        bare ? T("Its scenario is not in the catalog, so this reply is saved without it.") : ""].filter(Boolean).join(" ");
+    }
+    return [none ? T("Replies in “No category”: {N}.", { N: none }) : "",
+      stayed ? T("Replies left in their category: {N}.", { N: stayed }) : "",
+      bare ? T("Replies saved without a scenario: {N}.", { N: bare }) : ""].filter(Boolean).join(" ");
+  }
+
   /** `box`'s children made to be `parts` in order. A child whose markup is unchanged is left as it stands, and one that changed
    *  keeps its element, so what the person is typing in, has focused or scrolled to stays. */
   function stkPatch(box, parts) {
@@ -17165,6 +16500,7 @@
       have.delete(p.k);
       if (!el) { el = document.createElement(p.tag || "div"); el.__k = p.k; el.__attrs = []; }
       if (box.children[i] !== el) box.insertBefore(el, box.children[i] || null);
+      el.__part = p;
       const sig = p.cls + SM_A + (p.kids ? "" : p.html) + SM_A + JSON.stringify(p.attrs || {});
       if (el.__sig !== sig && !(el.contains(document.activeElement) && document.activeElement.tagName === "INPUT")) {
         el.__sig = sig;
@@ -17198,20 +16534,24 @@
     if (to) to.focus({ preventScroll: true });
   }
   /** The page drawn: the sentence and the groups, the hand brought into view where it moved, each refusal said once. */
-  function stkDraw(held) {
+  function stkDraw(held, was) {
     const st = S.stack, list = $("#stkList"), lede = $("#stkLede");
     if (!st || !list || !lede || st.reading) return;
-    const focus = held || stkHeld(), screen = onScreen("queue");
+    const focus = held || stkHeld(), lay = was === undefined ? stkLay() : was, screen = onScreen("queue");
     try {
       let walk = stkPile();
       /* the hand is a row, not a place: rows that come in above it move its place */
       const held = walk.findIndex((x) => x.key === st.hand);
       if (held >= 0) st.at = held;
       st.at = Math.max(0, Math.min(st.at, walk.length - 1));
-      st.hand = walk.length ? walk[st.at].key : null;
+      st.hand = walk.length && !(stkOver && st.unhand) ? walk[st.at].key : null;
       const v = stkView(), said = stkLedeHtml(v);
       if (lede.__sig !== said) { lede.__sig = said; lede.innerHTML = said; }
-      stkPatch(list, [...v.groups.values()].map((gr) => stkGroupPart(gr, v)));
+      const parts = [...v.groups.values()].map((gr) => stkGroupPart(gr, v));
+      const folded = (k) => { const x = v.all.find((y) => y.key === k); return x && stkRowPart(x, v); };
+      stkPatch(list, lay ? stkHold(parts, lay, st.hand, folded) : parts);
+      stkHeights(list);
+      if (was === undefined) stkLevel(lay);
       const hand = list.querySelector(".rvw-row.hand");
       if (hand) {
         if (window.StudioRows && window.StudioRows.stop) window.StudioRows.stop(hand);
@@ -17229,16 +16569,20 @@
     const st = S.stack;
     if (!st.reading) stkRegather();
     const main = $("#main"), was = $("#stk"), held = stkHeld(), top = main.scrollTop, inner = was ? was.scrollTop : 0;
+    if (!was) stkOver = false; /* come to from elsewhere */
+    const lay = stkLay();
     main.innerHTML = '<div class="pad stk" id="stk"><div class="rvw-page" id="stkStage" tabindex="-1"><h1 class="rvw-h">' + esc(T("Review")) + "</h1>"
       + '<div class="rvw-ask" id="stkAsk">' + stkAskHtml() + "</div>"
       + '<p class="rvw-lede" id="stkLede"></p>'
       + (S.err ? '<div class="dashed rvw-err">' + esc(errText()) + "</div>" : "")
       + '<div id="stkList"></div></div></div>';
     st.seenHand = undefined;
-    stkDraw(held);
+    if (lay) $("#stkList").style.paddingBottom = lay.pad ? lay.pad + "px" : "";
+    stkDraw(held, lay);
     main.scrollTop = top;
     const box = $("#stk");
     if (box && inner) box.scrollTop = inner;
+    if (lay) stkLevel(lay);
     if (!st.reading) stkReadFiles(st.dir).then((more) => { if (more && S.stack === st && stkShown()) paintMain(); });
   }
   /** AN ANSWER'S RECORD, one a card: `key`, `kind`, `card` (the card as gathered, so it can come back), `verdict` "yes" or "no",
@@ -17281,7 +16625,7 @@
   };
   /** Whose proposal it is, asked on the card only where the file does not say. What is typed holds for the file's other cards. */
   function stkWhoseHtml(x) {
-    const files = (x.members ? x.members.map((m) => m.file) : x.file ? [x.file] : [])
+    const files = Array.from(new Set(x.members ? x.members.map((m) => m.file) : x.file ? [x.file] : []))
       .filter((f) => { const o = S.stack.files[f]; return !!(o && o.ok && !stkWho(o)); }); /* plant:stk-from */
     return files.map((f) => '<label class="stk-from-row"><span class="stk-from-file">' + esc(T("Whose proposal this is")) + "</span>" /* plant:stk-from-head */
       + '<input class="field stk-from" type="text" autocomplete="off" data-file="' + esc(f) + '" value="' + esc(S.stack.from[f] || "") + '"></label>').join("");
@@ -17335,11 +16679,14 @@
     }
     tell(said);
   }
-  function stkSavedLine(recs) {
-    const x = recs[0], title = x.card.title, yes = x.verdict === "yes";
+  function stkSavedLine(all) {
+    const recs = all.filter((r) => !r.stayed), x = recs[0] || all[0], title = x.card.title, yes = x.verdict === "yes";
     const was = onScreen("queue");
     try {
-      if (recs.length > 1) return T("Replies saved to the draft: {N}", { N: recs.length });
+      if (!recs.length) return all.length > 1 ? T("Replies left in their category: {N}.", { N: all.length }) : T("Stayed where it was: {TITLE}", { TITLE: title });
+      const own = recs.filter((r) => !r.brought);
+      if (own.length > 1) return T("Replies saved to the draft: {N}", { N: own.length });
+      if (recs.length > 1) return T("Saved to the draft: {TITLE}", { TITLE: recs.map((r) => r.card.title).join(", ") });
       if (stkCmt(x.card)) return yes ? T("Marked as a commitment: {TITLE}", { TITLE: title }) : T("Not a commitment: {TITLE}", { TITLE: title });
       if (x.kind === "check" || x.kind === "flag") return T("Left as it is: {TITLE}", { TITLE: title });
       return yes ? T("Saved to the draft: {TITLE}", { TITLE: title }) : T("Rejected: {TITLE}", { TITLE: title });
@@ -17389,10 +16736,12 @@
   /* AN ANSWER IS WRITTEN AT ONCE: A and R on the card in hand, Later to the page's foot, Shift A the rest of the group never taking a
      row held for checking first; a finding's yes opens its reply and leaves it waiting. The row says the answer on the press and its
      write takes its turn, so the hand stands on the next card. */
-  function stkAnswer(a) {
-    const st = S.stack, x = st && !stkAsking ? stkPile()[st.at] : null;
+  function stkAnswer(a, where) {
+    /* `where`, a row answered where it stands, the hand staying on its own */
+    const st = S.stack, x = !st || stkAsking ? null : where ? st.items.find((y) => y.key === where && !Object.prototype.hasOwnProperty.call(st.answers, y.key)) : stkPile()[st.at];
     if (!x) return;
     if (a === "later") {
+      stkOver = false;
       st.later[x.key] = ++st.laterN;
       st.items.forEach((y) => { y.later = st.later[y.key] || 0; });
       st.items = stkOrder(st.items);
@@ -17413,22 +16762,47 @@
       took = stkMany(g);
       if (took.length < 2) return;
     }
-    const act = stkGive(st, took, a === "no" ? "no" : "yes");
-    st.hand = null;
+    const given = stkTake(st, took, a === "no" ? "no" : "yes");
+    if (!where) st.hand = null;
     stkRefresh();
-    act.next = st.hand;
+    given.act.next = st.hand;
+    given.say();
+  }
+  const stkFiles = (y) => (y.members ? y.members.map((m) => m.file) : [y.file]);
+  const stkNeeds = (y, tag) => !y.brought && y.verdict === "yes" && (y.card.names || []).some((n) => n.id === String(tag.card.change.id));
+  /** The press's cards and the new categories and scenarios its replies bring with them (src/review.mjs bringTags), and `left`,
+   *  what a reply comes without. */
+  function stkBring(st, took) {
+    const waits = (y) => !Object.prototype.hasOwnProperty.call(st.answers, y.key);
+    const offered = st.items.filter((y) => y.change && y.change.scope === "tag" && y.change.op === "add");
+    const have = new Set(tags().map((t) => String(t.id)));
+    Object.values(st.answers).forEach((r) => { const c = r.card.change; if (c && c.scope === "tag" && c.op === "add" && r.verdict === "yes") have.add(String(c.id)); });
+    const all = took.slice(), brought = new Set(), left = [];
+    took.forEach((y) => (y.names || []).forEach((n) => {
+      if (have.has(n.id)) return;
+      const rows = offered.filter((r) => String(r.change.id) === n.id && stkFiles(y).indexOf(r.file) >= 0 && waits(r));
+      if (!rows.length) left.push({ key: y.key, kind: n.kind, moved: n.moved });
+      rows.forEach((r) => { brought.add(r.key); if (!all.includes(r)) all.push(r); });
+    }));
+    return { all, brought, left };
+  }
+  /** A press's answer given, with what its replies bring; `say` puts up the bubble once the rows are drawn. */
+  function stkTake(st, took, verdict) {
+    const b = verdict === "yes" ? stkBring(st, took) : { all: took, brought: new Set(), left: [] };
+    const act = stkGive(st, b.all, verdict, b.brought, new Set(b.left.filter((l) => l.moved).map((l) => l.key)));
+    return { act, say: () => { if (b.left.length) stkNote(b.left[0].key, stkLeftSaid(b.left)); } };
   }
   /** One answer to `took` (cards as stkGather makes them), "yes" or "no": taken into the sitting at once and written in its
    *  turn (stkWrite). stkUndo takes back the last one. Nothing of the page is moved here. */
-  function stkGive(st, took, verdict) {
-    const act = { dir: st.dir, seq: ++st.seq, ids: [], recs: took.map((x) => stkRecord(st, x, verdict)), undoing: false };
+  function stkGive(st, took, verdict, brought, stayed) {
+    const act = { dir: st.dir, seq: ++st.seq, ids: [], recs: took.map((x) => Object.assign(stkRecord(st, x, verdict), { brought: !!brought && brought.has(x.key), stayed: !!stayed && stayed.has(x.key) })), undoing: false };
     act.recs.forEach((r) => { st.answers[r.key] = r; delete st.later[r.key]; delete st.refused[r.key]; delete st.back[r.key]; delete st.changed[r.key]; });
     st.acts.push(act);
     stkQueue(act.dir, () => stkWrite(st, act));
     return act;
   }
   /** One card's answer taken back. Of several given in one press, it alone: the act is parted, once its write is done. */
-  async function stkUndoRow(key) {
+  async function stkUndoRow(key, keep) {
     const st = S.stack;
     const of = () => (st ? st.acts.slice().reverse().find((a) => a.recs.some((r) => r.key === key && !r.refused)) : null);
     let act = of();
@@ -17436,24 +16810,34 @@
       await stkWritten();
       act = of();
       if (!act || S.stack !== st) return;
-      if (act.recs.length > 1) {
-        const rec = act.recs.find((r) => r.key === key);
-        const one = { dir: act.dir, seq: act.seq, ids: act.ids.filter((it) => it.rec === rec), recs: [rec], undoing: false };
-        act.recs = act.recs.filter((r) => r !== rec);
-        act.ids = act.ids.filter((it) => it.rec !== rec);
+      const rec = act.recs.find((r) => r.key === key);
+      /* what this reply brought goes back with it, unless another reply of the press needs it too */
+      const own = act.recs.filter((r) => r === rec || r.brought && stkNeeds(rec, r)
+        && !act.recs.some((y) => y !== rec && stkNeeds(y, r)));
+      if (own.length < act.recs.length) {
+        const one = { dir: act.dir, seq: act.seq, ids: act.ids.filter((it) => own.includes(it.rec)), recs: own, undoing: false };
+        act.recs = act.recs.filter((r) => !own.includes(r));
+        act.ids = act.ids.filter((it) => !own.includes(it.rec));
         st.acts.splice(st.acts.indexOf(act) + 1, 0, one);
         act = one;
       }
     }
-    if (act) stkUndo(st.dir, act);
+    if (act) stkUndo(st.dir, act, keep);
+  }
+  /** A category or scenario another standing reply needs stays answered, with that reply's press. */
+  function stkHandOn(st, act) {
+    act.recs.filter((r) => r.brought).forEach((r) => {
+      const other = st.acts.find((a) => a !== act && a.recs.some((y) => !y.refused && stkNeeds(y, r)));
+      if (other) { act.recs = act.recs.filter((y) => y !== r); other.recs.push(r); }
+    });
   }
   /** The last answer given under one heading taken back. */
-  function stkUndoGroup(g) {
+  function stkUndoGroup(g, keep) {
     const gr = S.stack ? stkView().groups.get(g) : null;
     if (!gr) return;
     const keys = new Set(gr.rows.map((x) => x.key));
     const act = S.stack.acts.slice().reverse().find((a) => a.recs.some((r) => keys.has(r.key) && !r.refused));
-    if (act) stkUndo(S.stack.dir, act);
+    if (act) stkUndo(S.stack.dir, act, keep);
   }
   /** A finding's or flag's yes, "Mend the reply": its card opens at the finding's field (or body), and it stays waiting. */
   function stkMend(x) {
@@ -17496,8 +16880,8 @@
    *  keeper's file. Each part carries the group's held flag (the test architect's P5): an accept given knowingly to a card held
    *  for checking first is that, and not a row changed since. */
   function stkParts(recs) {
-    const parts = recs.filter((r) => r.file && !r.members);
-    recs.forEach((r) => (r.members || []).forEach((m) => parts.push(Object.assign({}, r, { key: r.key + "|" + m.file, file: m.file, row: m.row, card: { sig: m.sig, fp: m.fp, held: !!(r.card && r.card.held) }, group: r })))); /* plant:stk-kept-apply */ /* plant:wy-held-part */
+    const parts = recs.filter((r) => r.file && !r.members && !r.brought); /* what a reply brings is written by the reply's own row */
+    recs.forEach((r) => (r.members || []).forEach((m) => parts.push(Object.assign({}, r, { key: r.key + "|" + m.file + "|" + m.row, file: m.file, row: m.row, card: { sig: m.sig, fp: m.fp, clash: !!(r.card && r.card.clash) }, group: r })))); /* plant:stk-kept-apply */ /* plant:wy-held-part */
     return parts;
   }
   /* ONE PRESS, WRITTEN: each file's rows in one landing with their attribution, a finding, a flag or a draft by its own verb. Each
@@ -17527,12 +16911,12 @@
         else if (c.decided) refuse(x, null, "decided");
         /* A ROW HELD SINCE IT WAS SHOWN IS NOT ACCEPTED: an earlier answer for the same reply, or another computer's change to the
            draft, can hold it, and an accept given to a clear row is no accept of a held one. */
-        else if (x.verdict === "yes" && c.conflict && !(x.card && x.card.held)) refuse(x, null, "held");
+        else if (x.verdict === "yes" && c.conflict && !(x.card && x.card.clash)) refuse(x, null, "held");
         else if (x.card && x.card.sig && stkSig(c) !== x.card.sig) refuse(x, null, "changed");
         else todo.push(x);
       });
       if (!todo.length) continue;
-      const todoKeys = new Set(todo.map((x) => x.row));
+      const todoKeys = new Set(todo.map((x) => x.row).concat(act.recs.filter((r) => r.brought && r.file === file).map((r) => r.row)));
       const willArchive = list.filter((c) => !c.decided && !todoKeys.has(c.key)).length === 0;
       if (willArchive && (o.aboveEngine || o.unknownHead) && todo.some((x) => x.verdict === "yes") && !(await stkAsk(dir, o))) { /* plant:stk-above */
         const why = o.aboveEngine ? "aboveEngine" : "unknownHead";
@@ -17558,6 +16942,12 @@
       if (bad) { g.refused = bad.refused; g.members.forEach((m) => { st.refused[m.key] = bad.refused; }); }
       else if (mine.every((p) => written.has(p.key))) written.add(g.key);
       mine.forEach((p) => written.delete(p.key));
+    });
+    /* A category or scenario is saved where a reply that brings it is, and waits again where none was. */
+    act.recs.filter((r) => r.brought).forEach((t) => {
+      const by = act.recs.filter((y) => stkNeeds(y, t));
+      if (by.some((y) => written.has(y.key))) written.add(t.key);
+      else t.refused = (by.find((y) => y.refused) || {}).refused || { why: "changed", said: null };
     });
     for (const x of act.recs.filter((r) => r.kind === "check")) {
       const f = x.finding, commit = f && f.kind === "commitment";
@@ -17598,17 +16988,18 @@
     else if (saved.length && !act.undoing) stkLine(dir, stkSavedLine(saved), false, act);
     const back = act.recs.find((x) => x.refused);
     /* A refused row comes back into the hand, unless the person has moved on meanwhile. */
-    if (back && act.seq === now.seq && (act.next === undefined || now.hand === act.next)) now.hand = back.key;
+    if (back && act.seq === now.seq && (act.next === undefined || now.hand === act.next)) { if (stkOver && now === S.stack) now.jumpTo = back.key; else now.hand = back.key; }
     stkRefresh();
     stkRedraw();
   }
   /* UNDO, one press an answer, through the whole sitting: the card is back in hand at once and its write is taken back in turn. */
   /** The last answer of the sitting taken back, or `named`, the one a line names, where it still stands. */
-  function stkUndo(dir, named) {
+  function stkUndo(dir, named, keep) {
     const st = dir ? stkOf(dir) : S.stack;
     const i = !st || stkAsking ? -1 : named ? st.acts.indexOf(named) : st.acts.length - 1;
     const act = i >= 0 ? st.acts.splice(i, 1)[0] : null;
     if (!act) return;
+    stkHandOn(st, act);
     act.undoing = true;
     if (S.undo && S.undo.review) {
       S.undo = null;
@@ -17624,9 +17015,13 @@
     if (S.stack === st) {
       if (st.filter && st.filter !== act.recs[0].kind) st.filter = "";
       if (stkShown()) stkRegather();
-      st.hand = act.recs[0].key;
-      const at = stkPile().findIndex((x) => x.key === st.hand);
-      if (at >= 0) st.at = at;
+      /* under the pointer the card comes back where its row stands, and the hand stays */
+      if (keep) st.unhand = !st.hand;
+      else {
+        st.hand = act.recs[0].key;
+        const at = stkPile().findIndex((x) => x.key === st.hand);
+        if (at >= 0) st.at = at;
+      }
       stkRefresh();
     }
     stkQueue(act.dir, () => stkUnwrite(st, act));
@@ -17642,6 +17037,7 @@
       else if (r.unlisted === true && onDir(dir)) { listedTook(r); paintStatus(); }
     }
     const done = ++stkTick, stuck = new Set(failed.map((f) => f.it.rec));
+    act.recs.filter((r) => r.brought).forEach((t) => { if (Array.from(stuck).some((y) => stkNeeds(y, t))) stuck.add(t); });
     (stkOf(dir) || st).own = true;
     act.recs.forEach((x) => {
       if (stuck.has(x)) { delete st.back[x.key]; x.done = done; st.answers[x.key] = x; }
@@ -17652,7 +17048,8 @@
       /* Refused for good leaves the walk; a disk's fault leaves the answer to be taken back again, in its own place. */
       const again = failed.filter((f) => !(f.r.said && f.r.said.why === "undo-over")).map((f) => f.it).reverse();
       if (again.length) {
-        const left = Object.assign({}, act, { ids: again, recs: act.recs.filter((x) => again.some((it) => it.rec === x)), undoing: false });
+        const left = Object.assign({}, act, { ids: again, undoing: false,
+          recs: act.recs.filter((x) => again.some((it) => it.rec === x || x.brought && stkNeeds(it.rec, x))) });
         const at = st.acts.findIndex((other) => other.seq > left.seq);
         st.acts.splice(at < 0 ? st.acts.length : at, 0, left);
       }
@@ -17660,7 +17057,7 @@
         const why = errOf(failed[0].r);
         /* The reason follows a full stop here, so it opens with a capital. */
         const next = saidText(why);
-        S.err = many ? T("Replies that could not be undone: {N}.", { N: stuck.size }) + " " + next.charAt(0).toUpperCase() + next.slice(1) : why;
+        S.err = many ? T("Replies that could not be undone: {N}.", { N: Array.from(stuck).filter((x) => !x.brought).length }) + " " + next.charAt(0).toUpperCase() + next.slice(1) : why;
       }
       paint();
     }
@@ -17709,7 +17106,7 @@
     if (act === "down" || act === "up") stkMove(act === "down" ? 1 : -1);
     else if (act === "leave") stkLeave();
     else if (e.repeat) return; /* plant:stk-guard */
-    else if (act === "undo") stkUndo();
+    else if (act === "undo") { if (S.undo && S.undo.im && !S.undo.left) ACTS["card-undo"](); else stkUndo(); }   /* a send just made goes back first */
     else stkAnswer(act);
   });
   /* THE ATTRIBUTION FIELD (.stk-from) keeps what is typed for its file, on every card of that file. */
@@ -17743,7 +17140,7 @@
     if (!box) return;
     /* AN ACTION STANDS ON EVERY TAB WHERE IT IS OF USE. New card, Import and Publish act on the catalog on screen, so they stand
        on a catalog's tab alone. The editors' button stands on every tab while any catalog holds a minimised editor, and Home's
-       Review counts what waits across the catalogs. The wizard and the sign-in door own the whole window while they are up. */
+       Review counts what waits across the catalogs. The sign-in door owns the whole window while it is up. */
     const cat = S.screen === "project" && !!S.open;
     const home = S.screen === "projects" && !doorShown();
     const ed = edsUp() ? EDS.marks(edsHere().st) : (() => { const t = edsAway()[0]; return t ? EDS.marks(t.e.st) : null; })()
@@ -17755,9 +17152,9 @@
     const counting = home && S.home === "overview" && homeCounting();
     const wait = counting ? !!S.homeWait : n > 0;
     if (home && !counting) S.homeWait = n > 0;
-    box.hidden = !!S.wiz || doorShown() || !(cat || ed.visible || n > 0); /* plant:ce-every-tab */
+    box.hidden = doorShown() || !(cat || ed.visible || n > 0); /* plant:ce-every-tab */
     if (box.hidden) {
-      const held = !S.wiz && !doorShown() && counting && wait ? 1 : 0;
+      const held = !doorShown() && counting && wait ? 1 : 0;
       if (held) document.body.setAttribute("data-discs", "1"); else document.body.removeAttribute("data-discs");
       edRoomAgain();
       return;
@@ -17769,6 +17166,7 @@
        Import into this catalog names where the file goes (board 539, frame B: this door lands the pile in THIS project as a
        proposal; the projects screen keeps "Import catalog" for the file that becomes a new one), and Publish says the rev it makes. */
     discBtn($("#discImport"), I("import"), T("Import into this catalog"), true);
+    imDisc();
     const nextRev = nextRevHere();
     discBtn($("#discPublish"), I("publish"), T("Publish") + ", " + T("rev {REV}", { REV: nextRev }), true); /* plant:u1-publish-btn */
     /* A3: THE AUTHORING SPACE IS A CARD OPEN IN THE EDITOR, which is the cards section with one
@@ -17861,7 +17259,7 @@
       leave(); /* plant:so-door-keeps */
       if (a && a !== document.body && a.blur && !(a.closest && a.closest("#dlg, #menuList, #sProxyAsk"))) a.blur(); /* a hand in what is now covered */
       S.open = null; S.screen = "projects"; S.home = "door"; S.unopened = null; /* plant:so-door-home */
-      S.wiz = null; S.find = null; S.q = "";
+      S.find = null; S.q = "";
     }
     if (S.places) { S.places.repaint = false; travelStop(); }
     if (S.ctx) ctxShow(false);
@@ -17893,14 +17291,15 @@
     /* Administration's tab goes with the right to it. */
     if (!adminOn() && S.screens.indexOf("admin") >= 0) { S.screens.splice(S.screens.indexOf("admin"), 1); delete S.screenAt.admin; delete S.screenFrom.admin; }
     if (S.screen === "admin" && !adminOn()) S.screen = "projects";
-    /* "import" is only the wizard's holding place, and the pages that went (Checks, Changes) are no place: outside the wizard they are
-       the replies. */
-    if (!S.wiz && (S.section === "import" || S.section === "lint" || S.section === "changes")) S.section = "cards";
+    if (S.screen === "projects" && S.home === "import" && !S.imps[""]) S.home = "overview";
+    /* "import" stands only while the catalog has one, and the pages that went (Checks, Changes) are no place: they are the replies. */
+    if (S.screen === "project" && S.open && ((S.section === "import" && !S.imps[S.open.dir]) || S.section === "lint" || S.section === "changes"))
+      S.section = "cards";
     /* THE BAND'S TWO WORDS ARE PAINTED HERE AND NOT AT BOOT. They used to be written once, in
        boot(), before the language was decided; a word that is written once cannot follow a
        table that is read later, and these two are as much of the interface as any other. */
     paintBand();
-    paintTabs(); paintChrome(); paintRail(); paintMain(); paintCover(); paintEds(); paintFoot();
+    paintTabs(); paintChrome(); paintRail(); paintMain(); paintCover(); paintEds();
     paintUndo(); paintBulk();
     paintDiscs();
     paintStatus();
@@ -17916,8 +17315,7 @@
        the screen that happened to be painted last. */
     onScreen("chrome");
     window.STUDIO_READY = {
-      screen: S.wiz ? "import" + (S.wiz.plan ? S.wiz.step + 1 : 0)
-        : S.screen === "admin" ? "admin" : onScreenTab() ? S.screen + "-tab"
+      screen: S.screen === "admin" ? "admin" : onScreenTab() ? S.screen + "-tab"
         : (S.screen === "projects" || S.screen === "unopened" ? S.screen : S.section),
       rows: document.querySelectorAll("#main tr").length,
       /* The projects screen's block for a folder with no project, which paints in place of a table. */
@@ -18251,7 +17649,7 @@
       outForced = false;
       /* an editor changed since the question was confirmed is asked about again */
       if (edUnsavedAll().length && edUnsavedMark() !== edAsked) { edAskClose("signout", "signout"); return; } /* plant:so-changed-asks */
-      await signOutAsk();
+      await signOutAsk(imClear);
     } finally { outGoing = false; }
   }
 
@@ -18259,6 +17657,7 @@
    *  nothing is left unsaved. A close sends them so, and so does the shell before it lets the window hide to the tray. */
   async function sendAll() {
     vrNameTake();
+    edKept.now();
     clearTimeout(timer); clearTimeout(factsTimer); clearTimeout(tagTimer); clearTimeout(projTimer); clearTimeout(varsTimer);
     /* A SAVE ALREADY ON ITS WAY HAS LEFT ITS SLOT, and the disk may yet refuse it, after asking again for a few seconds:
        its answer is waited for, bounded, so a refusal comes back to be kept and sent below rather than to no window. */
@@ -18292,6 +17691,7 @@
         const v = S.open && S.open.dir === t.dir ? S.vr : t.place && t.place.vr;
         if (v && v.fresh && vrDraftHasText(v)) out.push({ dir: t.dir, v: plain({ fresh: v.fresh, typedName: v.typedName || null }) });
       });
+      imKept().forEach((x) => out.push(plain(x)));   /* a pasted text waiting on the Import page is typing too */
       return out;
     } catch { return null; }
   }
@@ -18325,19 +17725,20 @@
      answer or a stop part way, is told to the shell by its place in the list, which keeps it for a later start. The person ends where the start put them. */
   async function editorsBack(list) {
     const handed = Array.isArray(list) ? list : [];
-    let due = handed.filter((x) => x && typeof x.dir === "string" && ((x.w && typeof x.w === "object") || (x.v && x.v.fresh)));
+    let due = handed.filter((x) => x && typeof x.dir === "string" && ((x.w && typeof x.w === "object") || (x.v && x.v.fresh) || (x.im && typeof x.im.text === "string")));
     if (!handed.length) { edDuePlaces = null; edKept.go([]); return; }
     edDuePlaces = () => due.map((x) => handed.indexOf(x));
     edKept.go([]);
     const was = S.screen === "project" && S.open ? S.open.dir : "";
     try {
+      for (const x of due.filter((y) => !y.dir && y.im)) { if (imGiveBack(x)) due = due.filter((y) => y !== x); }   /* for a new catalog: no tab */
       for (const dir of [...new Set(due.map((x) => x.dir))]) {
         if (!S.tabs.some((t) => t.dir === dir)) { const r = await API.open(dir); if (r && !r.error) landOn(r); }
         else if (!onDir(dir)) await openDir(dir);
         if (!onDir(dir)) continue;
         for (const x of due.filter((y) => y.dir === dir)) {
           /* one that does not come back stays kept and holds back no other */
-          try { if (edGiveBack(x)) due = due.filter((y) => y !== x); }
+          try { if (x.im ? imGiveBack(x) : edGiveBack(x)) due = due.filter((y) => y !== x); }
           catch { const e = edsHere(), k = edKeyOfWin(e, x.w); if (k) edDrop(e, k); }
         }
       }
@@ -18598,6 +17999,7 @@
        the walks below (nameEnd, openDir) go round the two names for ever and the window stops answering. */
     movedDirs.delete(to);
     movedDirs.set(from, to);
+    imMoved(from, to);
     if (listMissed[from]) { delete listMissed[from]; listMissed[to] = true; }
     S.projects.forEach((x) => { if (x.dir === from) x.dir = to; });
     S.tabs.forEach((x) => { if (x.dir === from) x.dir = to; });
@@ -18855,51 +18257,6 @@
 
   /* ---- events ---------------------------------------------------------------------------------- */
 
-  /* One call, and the answer is the import that Land would run. Kept out of the act table
-     because three acts reach it and because it is the one place S.wiz.plan is set. */
-  /* THE ANSWER IS THE WIZARD'S IT WAS ASKED FOR, wherever that wizard is now (the read of 6412866, W2): a wizard
-     belongs to its tab, the band can move while a file is read, and the wizard on screen when the answer lands may be
-     another tab's. So it is held from before the call, and only a wizard still on screen paints or says anything; one
-     in a tab away keeps its sentence in `said`, which landOn puts on screen when the tab comes back. */
-  async function wizPlan(pane, wiz = S.wiz) {
-    if (!wiz) return;
-    /* The plan, and the duplicates in it, are asked of the project this choice would write into. */
-    const against = wiz.intoDir;
-    const r = await API.importPlan(wiz.file, wiz.override, against);
-    if (wiz.intoDir !== against) return;
-    const here = S.wiz === wiz;
-    /* pane is a column change: the plan and the foot move, and the window around them is
-       already painted. Opening a file leaves pane unset and still paints the whole window. */
-    const show = (said) => {
-      if (!here) { wiz.said = said; return; }
-      S.err = said;
-      if (pane) { paintMain(); paintFoot(); }
-      else paint();
-    };
-    if (!r || r.error) { wiz.plan = null; show(errOf(r)); return; }
-    /* A PLAN THAT COULD NOT BE MADE ANSWERS INSTEAD OF THROWING SINCE 642, and carries what the
-       reader found with it. The cover that shows the reading and offers the fork is the designer's
-       and is not drawn yet, so until it is the screen says exactly what it said when this
-       arrived as a throw: errOf already reads `refusal` and `said`, and the wizard stays on
-       the step it was on. */
-    /* EXCEPT A REFUSAL THE MAPPING TABLE CAN ANSWER (sense pass 2026-09-22, item 4), which
-       arrives carrying its columns and is painted as the mapping cover with the refusal as its
-       error, because the one thing that fixes it is on that cover. Next stays away until a
-       choice in the table makes a plan. */
-    if (r.refusal && r.columns) {
-      wiz.plan = r; wiz.no = null; wiz.step = 0; show(errOf(r)); return;
-    }
-    if (r.refusal) { wiz.plan = null; wiz.no = r; show(errOf(r)); return; }
-    wiz.plan = r; wiz.no = null; wiz.said = null;
-    show(null);
-  }
-
-  /** Takes a wizard out of wherever it is held: on screen, in a tab's kept place, or in the list's. */
-  function dropWiz(wiz) {
-    if (S.wiz === wiz) S.wiz = null;
-    if (homePlace && homePlace.wiz === wiz) homePlace.wiz = null;
-    S.tabs.forEach((t) => { if (t.place && t.place.wiz === wiz) t.place.wiz = null; });
-  }
 
   /* At either end the module answers a refusal and writes nothing, and the screen does nothing
      in turn: a button that stops working at the end of a list is what a list looks like. */
@@ -18998,7 +18355,7 @@
     }
     const was = homePlace;
     S.screen = "projects"; S.home = "team"; S.err = null; S.unopened = null;
-    S.q = ""; S.wiz = null;
+    S.q = "";
     S.dkNote = null; S.people = null; S.tmSeatsFor = ""; S.tmAll = {};
     if (!o.keepPick) S.teamPickDir = "";
     await loadProjects();
@@ -19047,7 +18404,7 @@
     if (S.screen === "project" && TAB_COVERS.indexOf(S.cover) >= 0) { S.cover = null; coverHeld = null; }
     if (S.cover === "team") S.cover = null;
     S.open = null; S.screen = "projects"; S.unopened = null;
-    S.wiz = null; S.err = null; S.q = "";
+    S.err = null; S.q = "";
     paint();
     putScroll(null);
     keepTabs();
@@ -19061,7 +18418,7 @@
     if (S.screen === "project" && TAB_COVERS.indexOf(S.cover) >= 0) { S.cover = null; coverHeld = null; }
     if (S.cover === "team") S.cover = null;
     S.open = null; S.screen = "unopened"; S.unopened = { dir: tab.dir, name: tab.name, err };
-    S.wiz = null; S.err = null; S.q = "";
+    S.err = null; S.q = "";
     paint();
     putScroll(null);
     keepTabs();
@@ -19069,8 +18426,8 @@
 
   /* A PROJECT COMES ON SCREEN ONE WAY, whether its tab was pressed or it was made a moment ago:
      the place of the one before is kept in its tab, and this one's tab is found by folder, where
-     it takes up the place it kept, or added, on its cards. `wiz` is a wizard that lands with it. */
-  function landOn(r, wiz) {
+     it takes up the place it kept, or added, on its cards. */
+  function landOn(r) {
     if (signedOut()) return; /* signed out while it was opening: the door stands, and the Overview lists it after the sign-in */ /* plant:so-door-late */
     nameDrop();
     /* A COVER ASKED FOR ONE PROJECT IS NEVER ANSWERED FOR ANOTHER: a slow open or an import's landing can arrive under
@@ -19096,15 +18453,14 @@
     CATALOG_LISTS.forEach((k) => { const c = chosenOf(k), w = was && was.chosen && was.chosen[k]; c.ids = new Set(w ? w.ids : []); c.at = w ? w.at : null; });
     /* another tab's Show never lists its ids here; a list outside the catalog keeps its own */
     if (!S.only || CATALOG_LISTS.indexOf(S.only.list) >= 0) S.only = (was && was.only) || null;
-    S.lang = (langs()[0] || "en"); S.wiz = wiz || null;
+    S.lang = (langs()[0] || "en");
     S.fileNameEditing = false; S.fileNameTyped = null; S.langGoing = null;
     if (!here) { S.vr = (was && was.vr) || vrPage(); S.vrIns = null; S.aiSituation = (was && was.situation) || ""; }
     if (was) {
       S.section = was.section === "desks" ? "cards" : was.section; S.sel = was.sel && cardById(was.sel) ? was.sel : null; S.q = was.q;
       if (langs().indexOf(was.lang) >= 0) S.lang = was.lang;
-      S.wiz = was.wiz; S.undo = was.undo; S.rv = was.rv; S.desks = was.desks;
+      S.undo = was.undo; S.rv = was.rv; S.desks = was.desks;
       if (was.fileNameEdit) { S.fileNameEditing = was.fileNameEdit.editing; S.fileNameTyped = was.fileNameEdit.typed; }
-      if (S.wiz && S.wiz.said) { S.err = S.wiz.said; S.wiz.said = null; }   /* answered while away (wizPlan) */
       if (was.cover && !here && !S.cover) {   /* its own cover, with what was typed in it and any refusal said while away */
         S.cover = was.cover.kind; S.coverKind = was.cover.coverKind; coverBack = was.cover.typed;
         if (was.cover.err) S.err = was.cover.err;
@@ -19128,7 +18484,7 @@
     if (at < 0) S.tabs.push(tab);
     else S.tabs[at] = tab;
     paint();
-    const reading = was && !S.wiz && !(S.section === "proposals" && S.rv) ? readOnEntry(S.section) : null;
+    const reading = was && !(S.section === "proposals" && S.rv) ? readOnEntry(S.section) : null;
     if (reading) { reading.then((landed) => { if (landed) putScroll(was.scroll); }); }
     else putScroll(was && was.scroll);
     rvPeek();
@@ -19171,7 +18527,7 @@
     CATALOG_LISTS.forEach((k) => { const c = chosenOf(k); chosen[k] = { ids: Array.from(c.ids), at: c.at }; });
     /* Show is its list's, and a catalog's lists are its tab's: it goes with them */
     const only = S.only && CATALOG_LISTS.indexOf(S.only.list) >= 0 ? S.only : null;
-    return { section: S.section, sel: S.sel, q: S.q, lang: S.lang, wiz: S.wiz, undo: S.undo, chosen, only,
+    return { section: S.section, sel: S.sel, q: S.q, lang: S.lang, undo: S.undo, chosen, only,
       rv: S.rv && S.rv.open ? S.rv : null, scroll: scrollOf(), cover: coverKept(),
       /* the editors' records and their windows' own state (board 1018, G) */
       eds: S.screen === "project" ? edsHere() : null, /* plant:edh-tab */ /* plant:ckw-tab-keep */
@@ -19339,7 +18695,7 @@
       if (S.screen === "project" && TAB_COVERS.indexOf(S.cover) >= 0) { S.cover = null; coverHeld = null; }
       if (S.screens.indexOf(id) < 0) { S.screens.push(id); delete S.screenAt[id]; }
       S.screenFrom[id] = from;
-      S.screen = id; S.unopened = null; S.wiz = null; S.find = null; S.err = null;
+      S.screen = id; S.unopened = null; S.find = null; S.err = null;
     }
     if (id === "maintenance") loadMaintenance();
     paint();
@@ -19417,7 +18773,7 @@
       if (S.screen === "project" && TAB_COVERS.indexOf(S.cover) >= 0) { S.cover = null; coverHeld = null; }
       const was = homePlace;
       S.screen = "projects"; S.err = null; S.unopened = null;
-      S.q = was ? was.q : ""; S.wiz = was ? was.wiz : null;
+      S.q = was ? was.q : "";
       await loadProjects();
       if (S.home === "team") {
         const dir = teamTargetDir();
@@ -19910,6 +19266,7 @@
     "card-undo": async () => {
       const u = S.undo;
       if (!u || u.out) return; /* plant:es-undo-once */
+      if (u.im) return imUndo();   /* an import sent or closed: back on its page as it was left */
       if (u.review) { stkUndo(u.dir, u.act); return; }   /* a Review answer: the one the line names */
       if (u.vars) { S.undo = null; vrPut(u.vars); paint(); return; }
       if (u.eds) { edUndo(); return; }   /* editors closed with typing in them come back as they were */
@@ -19978,7 +19335,7 @@
       S.err = null; S.sent = r.folder; paintMain();
     },
     "find-open": () => {
-      if (S.screen !== "project" || S.section !== "cards" || S.wiz || S.cover) return;
+      if (S.screen !== "project" || S.section !== "cards" || S.cover) return;
       if (!S.find) S.find = { whole: true, matchCase: false, to: "", rows: null, places: 0, off: new Set(), asked: null };
       S.err = null; paint();
       const q = $("#q");
@@ -20238,7 +19595,8 @@
       /* what the editors hold goes only with a reset the shell has answered */
       if (how === "reset") { paint(); return resetDefaultsGo(); }
       if (how === "reset-studio") { resetStudioShow(); return; }
-      edCloseOk = true; edKept.hold(); /* the shell drops what was kept as it closes */ paint();
+      if (imKept().length) edKept.now(); /* a pasted import outlives this quit */
+      edCloseOk = true; edKept.hold(); /* the shell drops what the editors held as it closes */ paint();
       if (API.closeQuit) API.closeQuit(); else API.close(); /* plant:es-confirm-quits */
     },
     "ce-tab": (el) => {
@@ -20659,17 +20017,18 @@
        already run, its counts and the changes it declared, and the button under them is the
        only thing that puts a folder on the disk. */
     bring: async () => {
+      if (imBack()) return;
       const r = await API.bringPick(T("Import replies"), T("All files"));
       if (!r || r.error || !r.file) { if (r && r.error) { S.err = errOf(r); paint(); } return; }
       if (r.kind === "catalog") {
         await openUpgradePlan(r.file);
         return;
       }
-      await wizStart(r.file, "", { fromSection: "projects" });
+      await imFrom(r.file);
     },
     /* OPEN A CATALOG FILE: a dialog over catalog files alone, whose pick goes straight to the landing road "Bring in your
        replies" gives a catalog (openUpgradePlan, then do-upgrade). A file that is no catalog is refused there in a sentence
-       and never reaches the import wizard, which is the other door's. */
+       and never reaches the import, which is the other door's. */
     "open-catalog": async () => {
       const r = await API.upgradePick(T("Open a catalog file"), T("Etiuda catalog file")); /* plant:oc-pick */
       if (!r || r.error || !r.file) { if (r && r.error) { S.err = errOf(r); paint(); } return; }
@@ -20711,207 +20070,6 @@
     /* THE BAND'S "+" OPENS THE NEW CATALOG TAB, as New catalog does (board 1019 (12); it made a project named "New catalog"
        at once before, and a tab "New catalog rev 0" with no page). */
     "new-tab": () => newOpen(), /* plant:nco-plus */
-    import: () => {
-      const from = S.screen === "project" ? S.section : "import";
-      S.section = "import";
-      if (!S.wiz) openPasteDoor({ fromSection: from });
-      else paint();
-    },
-    /* Split hands the paste to the importer and stays on this step until Next. The HTML
-       rides with the plain text only while the area still holds exactly that paste.
-       Nothing pasted is not a refusal: the press stays disabled and this returns. */
-    "wiz-paste-go": async () => {
-      const wiz = S.wiz;
-      if (!wiz || !wiz.pasteDoor || wiz.pasteRead) return;
-      const box = $("#wizPaste");
-      const text = box ? box.value : (wiz.pasteText || "");
-      wiz.pasteText = text;
-      if (pasteBlank(text)) { pastePressSync(); return; }
-      const same = wiz.pastePlain != null && text === wiz.pastePlain;
-      const r = await API.importPaste(same ? wiz.pastePlain : text, same ? (wiz.pasteHtml || "") : "");
-      if (!S.wiz || S.wiz !== wiz) return;
-      if (!r || r.error || !r.file) { S.err = errOf(r); paint(); return; }
-      wiz.file = r.file;
-      wiz.base = String(r.file).split(/[\\/]/).pop();
-      wiz.pasteReplies = r.replies | 0;
-      wiz.pasteOne = !!r.oneBlock;
-      wiz.pasteRead = true;
-      if (!wiz.pasteLang) wiz.pasteLang = pasteLangDefault();
-      S.err = null;
-      paint();
-    },
-    /* The language the person names, sent as the column override a file's select would send. */
-    "wiz-paste-next": async () => {
-      const wiz = S.wiz;
-      if (!wiz || !wiz.pasteRead || !wiz.file) return;
-      const sel = $("#wizPasteLang");
-      const lang = (sel && sel.value) || wiz.pasteLang || pasteLangDefault();
-      wiz.pasteLang = lang;
-      await wizStart(wiz.file, wiz.intoDir || "", {
-        fromSection: wiz.fromSection,
-        override: { Title: "title." + lang, Text: "body." + lang },
-        pasteKept: { pasteText: wiz.pasteText || "", pastePlain: wiz.pastePlain == null ? null : wiz.pastePlain,
-          pasteHtml: wiz.pasteHtml || "", pasteLang: lang, fromSection: wiz.fromSection },
-      });
-    },
-    /* BACK TO THE TEXT, after Split into cards: the paste box again with what was pasted in it, nothing yet written. */
-    "wiz-paste-back": () => {
-      const wiz = S.wiz;
-      if (!wiz || !wiz.pasteDoor || !wiz.pasteRead || wiz.plan) return;
-      const sel = $("#wizPasteLang");
-      if (sel && sel.value) wiz.pasteLang = sel.value;
-      wiz.pasteRead = false; S.err = null;
-      paint();
-    },
-    /* START OVER ON A PASTE reopens the paste box, the text kept: the file picker is for a file (wiz-pick). */
-    "wiz-paste-over": () => {
-      const wiz = S.wiz;
-      if (!wiz || !wiz.pasteKept) return;
-      openPasteDoor(wiz.pasteKept);
-    },
-    "wiz-pick": async () => {
-      const current = S.wiz, screen = S.screen;
-      if (current && current.patchGoing) return;
-      const dir = current ? current.intoDir : (screen === "project" && S.open ? S.open.dir : "");
-      const from = (current && current.fromSection !== undefined)
-        ? current.fromSection : (screen === "project" ? S.section : "import");
-      const r = await API.importPick(T("Import a file"),
-        { files: T("Spreadsheets, text and exports"), all: T("All files") });
-      if (S.wiz !== current || S.screen !== screen || (dir && !onDir(dir))) return;
-      if (!r || r.error || !r.file) {
-        if (!S.wiz) { S.section = "import"; S.err = errOf(r); paint(); }
-        return;
-      }
-      await wizStart(r.file, dir, { fromSection: from });
-    },
-    "wiz-sheet-route": (el) => {
-      const wiz = S.wiz;
-      if (!wiz || !wiz.sheetChoice) return;
-      wiz.sheetChoice = false;
-      if (el.getAttribute("data-v") === "patch") { paint(); return; }
-      wiz.patch = null;
-      wiz.asNew = true; /* plant:bp-route-new */
-      wiz.target = "into";
-      wiz.into = !!wiz.intoDir;
-      paint();
-      return wizPlan();
-    },
-    "wiz-patch-land": async () => {
-      const wiz = S.wiz;
-      if (!wiz || !wiz.patch || wiz.sheetChoice || wiz.patchGoing) return;
-      if (!wiz.patch.counts.changed && !wiz.patch.counts.added) return;
-      wiz.patchGoing = true;
-      paintMain();
-      paintChrome();
-      await flush();
-      const r = await API.sheetLand(wiz.intoDir, wiz.file, wiz.patch.fingerprint);
-      wiz.patchGoing = false;
-      const here = S.wiz === wiz;
-      if (!r || r.error) {
-        if (here) { S.err = errOf(r); paint(); }
-        else wiz.said = errOf(r);
-        return;
-      }
-      if (!here) {
-        const kept = S.tabs.find(t => t.place && t.place.wiz === wiz);
-        if (kept) {
-          kept.place.section = wiz.fromSection || "import";
-          if (r.did) kept.place.undo = { dir: wiz.intoDir, bulk: true, whole: true, said: bulkSaid(r.did) };
-        }
-        dropWiz(wiz);
-        return;
-      }
-      if (!r.refused) tookBulk(r);
-      ACTS["wiz-cancel"]();
-    },
-    "wiz-into": (el) => {
-      const v = el.getAttribute("data-v");
-      if (v === "into" && S.wiz.intoDir) { S.wiz.target = "into"; S.wiz.into = true; }
-      else { S.wiz.target = "new"; S.wiz.into = false; }
-      /* The chrome row and the rail too: the second step is named by this answer (steps()), and left unpainted it
-         went on saying "Send it to Review" over an import as a new project until a later paint. */
-      paintChrome(); paintRail(); paintMain(); paintFoot(); /* plant:oc-wizrail */
-    },
-    "wiz-cancel": () => {
-      if (S.wiz && S.wiz.patchGoing) return;
-      const from = S.wiz && S.wiz.fromSection;
-      S.wiz = null;
-      if (from === "projects") {
-        S.screen = "projects";
-      } else {
-        S.section = from || "import";
-      }
-      S.err = null;
-      paint();
-    },
-    /* LAND FINISHES IN THE TAB IT WAS PRESSED IN (the read of 6412866, W1): the wizard is held from before the call,
-       as wizPlan holds it. Where it writes is the choice: the project the wizard was opened on, or a new project,
-       never whichever project happens to be on screen. */
-    "wiz-land": async (el) => {
-      const wiz = S.wiz;
-      if (!wiz) return;
-      const into = wizLandDir(wiz);
-      /* Add every row as a new card (wiz-sheet-route) lands each row as a new card, one carrying an existing card's id too. */
-      const r = await API.importLand(wiz.file, wiz.override, into, wiz.plan && wiz.plan.fingerprint, wiz.asNew === true);
-      if (!r || r.error) { if (S.wiz === wiz) { S.err = errOf(r); paint(); } else wiz.said = errOf(r); return; }
-      /* INTO THIS PROJECT ENDS AT THE QUEUE AND NOT AT A LANDING COVER. The wizard's second step
-         reports a draft that was written, and an import into this project writes no draft: it
-         leaves a file waiting in the inbox, and the screen that says what is waiting is
-         Proposals. So the wizard closes and the queue opens on the file it just wrote, which
-         is the aftermath the ruling asks for. */
-      /* EXCEPT INTO A PROJECT WITH NO CARDS, which takes the rows directly: the file the import
-         left is opened, every row accepted and landed through the queue's own verb, as Accept all and Land would, and the
-         cards are shown. Where that is refused the rows wait in Proposals, as they would for a project with cards, and the
-         queue says why. */
-      let directSaid = null;
-      if (r.into && wizDirect(wiz)) {
-        const dir = into, here = S.wiz === wiz;
-        const open = await API.proposalOpen(dir, r.file, rvLang());
-        const decided = {};
-        if (open && !open.error && open.ok) open.changes.forEach((c) => { if (!c.decided && !c.conflict) decided[c.key] = "accept"; });
-        const took = Object.keys(decided).length;
-        const from = (open && (open.importedFrom || open.name)) || wiz.base || "";
-        const done = took ? await API.proposalDecide(dir, r.file, decided, from, null) : null; /* plant:fd5-land */
-        if (done && !done.error && done.ok) {
-          const kept = S.tabs.find((t) => t.dir === dir && t.place && t.place.wiz === wiz);
-          if (kept) { kept.place.section = "cards"; kept.place.rv = null; }
-          dropWiz(wiz);
-          if (!here || !onDir(dir)) return;
-          const again = await API.open(dir);
-          if (!onDir(dir)) return;
-          if (again && !again.error) S.open = again;
-          rvLeave();
-          S.section = "cards"; S.err = null; S.rv = null;
-          paint();
-          sayOnly(landedSaid(open, C(took, "{N} change", "{N} changes"), from));
-          return;
-        }
-        directSaid = took ? errOf(done) : (open && (open.error || !open.ok) ? errOf(open) : null);
-      }
-      if (r.into) {
-        let dir = into;
-        const here = S.wiz === wiz;
-        /* Its tab away, the queue is where it comes back to, read on the way in like any section. */
-        const kept = S.tabs.find((t) => t.dir === dir && t.place && t.place.wiz === wiz);
-        if (kept) { kept.place.section = "proposals"; kept.place.rv = null; }
-        dropWiz(wiz);
-        if (!here) return;
-        /* REVIEW OPENS ON THE ROWS IT SENT (board 1016, item 7), the file's first row in hand: the one way to decide them. */
-        S.section = "proposals"; S.err = null;
-        S.stkWant = r.file;
-        await stkLoad(); /* plant:wy-door */
-        if (directSaid && onDir(dir)) { S.err = directSaid; paint(); }
-        return;
-      }
-      /* THE WIZARD LANDS WITH ITS PROJECT, in that project's new tab, and leaves the place it was
-         opened from without it, wherever that place is kept now. Dropped before landOn, whose
-         leave() would otherwise put it back into the tab on screen. */
-      wiz.landed = r; wiz.step = 1;
-      dropWiz(wiz);
-      await loadProjects();
-      landOn(r, wiz);
-    },
-    "wiz-cards": () => { S.wiz = null; S.section = "cards"; paint(); },
     /* THE REVIEW DISC IS THE REVIEW SECTION'S OWN DOOR (board 616), and it reads the folder
        on the way in for the reason the rail's row does: an agent drops a file in while Studio
        is open, and a list that was right when the project was opened is the failure this
@@ -20933,13 +20091,14 @@
     "stk-only": (el) => {
       if (!S.stack) return;
       const k = el.getAttribute("data-k");
+      stkOver = false;
       S.stack.filter = S.stack.filter === k ? "" : k; S.stack.at = 0; S.stack.hand = null;
       stkRefresh();
     },
-    "stk-all": () => { if (S.stack) { S.stack.filter = ""; S.stack.at = 0; S.stack.hand = null; stkRefresh(); } },
+    "stk-all": () => { if (S.stack) { stkOver = false; S.stack.filter = ""; S.stack.at = 0; S.stack.hand = null; stkRefresh(); } },
     "stk-go": (el) => {
       const st = S.stack, i = st ? stkPile().findIndex((x) => x.key === el.getAttribute("data-key")) : -1;
-      if (i >= 0 && i !== st.at) { st.at = i; st.hand = el.getAttribute("data-key"); stkRefresh(); }
+      if (i >= 0 && (i !== st.at || st.unhand)) { st.unhand = false; st.at = i; st.hand = el.getAttribute("data-key"); stkRefresh(); }
     },
     "stk-a": (el) => {
       const st = S.stack;
@@ -20947,9 +20106,10 @@
       const g = el.getAttribute("data-g"), k = el.getAttribute("data-key");
       if (g) {
         const took = stkAsking ? [] : stkMany(g);
-        if (took.length > 1) { stkGive(st, took, "yes"); stkRefresh(); }
+        if (took.length > 1) { const given = stkTake(st, took, "yes"); stkRefresh(); given.say(); }
         return;
       }
+      if (k && stkOver && k !== st.hand) { stkAnswer(el.getAttribute("data-a"), k); return; }
       if (k) {
         const i = stkPile().findIndex((x) => x.key === k);
         if (i < 0) return;
@@ -20958,9 +20118,9 @@
       stkAnswer(el.getAttribute("data-a"));
     },
     /* One card's answer taken back: its row's Undo, and the tour's own decision. */
-    "stk-unanswer": (el) => stkUndoRow(el.getAttribute("data-key")).then(stkWritten),
-    "stk-undo-group": (el) => stkUndoGroup(el.getAttribute("data-g")),
-    "stk-more": (el) => { if (S.stack) { S.stack.open.add(el.getAttribute("data-g")); stkRefresh(); } },
+    "stk-unanswer": (el) => stkUndoRow(el.getAttribute("data-key"), stkOver).then(stkWritten),
+    "stk-undo-group": (el) => stkUndoGroup(el.getAttribute("data-g"), stkOver),
+    "stk-more": (el) => { if (S.stack) { stkOver = false; S.stack.open.add(el.getAttribute("data-g")); stkRefresh(); } },
     "stk-publish": () => { const b = $("#discPublish"); if (b) b.click(); },
     "stk-above-yes": () => stkAskDone(true),
     "stk-above-no": () => stkAskDone(false),
@@ -21056,7 +20216,6 @@
       if (S.stack) S.stack.stale = true;
       await stkLoad();
     },
-    "wiz-review": () => { S.wiz = null; return openToSection(S.open && S.open.dir, "proposals"); },
     publish: async () => {
       if (S.screen === "projects" && S.home === "team") {
         const dir = teamTargetDir();
@@ -21421,19 +20580,19 @@
     "ai-ask": async (el) => {
       const job = el.getAttribute("data-job"), card = el.getAttribute("data-card") || "", lang = el.getAttribute("data-lang") || "";
       if (!API || !API.aiJobLine || !S.open || (job !== "language" && job !== "situation" && job !== "import")) return;
-      /* An import's project is the one its wizard was opened on, and its words are the Import box's, or the chosen file's (card). */
-      const wiz = job === "import" ? S.wiz : null;
-      if (job === "import" && !(wiz && wiz.intoDir)) return;
-      const dir = wiz ? wiz.intoDir : S.open.dir, key = aiKey(job, card, lang);
+      /* An import's catalog is its page's, and its words are the pasted text's, or the chosen file's (card). */
+      const im = job === "import" ? imHere() : null;
+      if (job === "import" && !(im && im.key)) return;
+      const dir = im ? im.key : S.open.dir, key = aiKey(job, card, lang);
       const box = aiBox(job, card), cat = aiCat(job);
       const words = job === "situation" ? String((box && box.value) || S.aiSituation || "")
-        : job === "import" && !card ? String((box && box.value) || wiz.pasteText || "") : "";
+        : job === "import" && !card ? String((box && box.value) || im.text || "") : "";
       const shelf = job === "situation" ? String((cat && cat.value) || (cat ? "" : ncCatNow())) : "";
       if (job === "situation") { S.aiSituation = words; if (cat) ceStage(ceNew(), "newCardCat", shelf); }
-      if (job === "import" && !card) wiz.pasteText = words;
+      if (job === "import" && !card) im.text = words;
       const made = aiMade(job, card);   /* as it stands at the press: what changes while the line is read takes the line away */
       const r = await API.aiJobLine(dir, job, card, lang, words, shelf);
-      if (wiz ? S.wiz !== wiz : (!S.open || S.open.dir !== dir)) return;
+      if (im ? imHere() !== im : (!S.open || S.open.dir !== dir)) return;
       S.aiJob[key] = !r || r.error ? { state: "failed", failed: { why: "unset", said: errOf(r) } }
         : !r.line ? { state: "failed", failed: { why: r.refused || "unusable", said: null, chars: r.chars || words.length, max: r.max || AI_IMPORT_MAX } }
         : r.line.refusal ? { state: "failed", failed: { why: "unset", said: r.line.refusal.said, host: r.line.host } }
@@ -21444,12 +20603,12 @@
       const job = el.getAttribute("data-job"), card = el.getAttribute("data-card") || "", lang = el.getAttribute("data-lang") || "";
       const key = aiKey(job, card, lang), st = S.aiJob[key];
       if (!API || !API.aiJobSend || !S.open || !st || st.state !== "line") return;
-      const wiz = job === "import" ? S.wiz : null;
-      if (job === "import" && !(wiz && wiz.intoDir)) return;
-      const dir = wiz ? wiz.intoDir : S.open.dir;
+      const im = job === "import" ? imHere() : null;
+      if (job === "import" && !(im && im.key)) return;
+      const dir = im ? im.key : S.open.dir;
       /* A box or a picker filled with no typing is read here: nothing goes but what the line shows. */
       const box = aiBox(job, card), cat = aiCat(job);
-      if (box && job === "situation") S.aiSituation = box.value; else if (box) wiz.pasteText = box.value;
+      if (box && job === "situation") S.aiSituation = box.value; else if (box) im.text = box.value;
       if (cat) ceStage(ceNew(), "newCardCat", cat.value);
       if (!aiStands(job, card, st)) { delete S.aiJob[key]; aiJobPaint(job, card, lang); return; }
       const totalParts = (st.line && st.line.parts) || 1;
@@ -21470,7 +20629,7 @@
           return;
         }
         delete S.aiJob[key];
-        await aiImportLanded(wiz, dir, r.proposal);
+        await aiImportLanded(im, dir, r.proposal);
         return;
       }
       if (r && !r.error && r.draft) {
@@ -21490,8 +20649,8 @@
     "ai-cancel": (el) => {
       const job = el.getAttribute("data-job"), card = el.getAttribute("data-card") || "", lang = el.getAttribute("data-lang") || "";
       const key = aiKey(job, card, lang), st = S.aiJob[key];
-      const wiz = job === "import" ? S.wiz : null;
-      const dir = wiz ? wiz.intoDir : (S.open ? S.open.dir : "");
+      const im = job === "import" ? imHere() : null;
+      const dir = im ? im.key : (S.open ? S.open.dir : "");
       if (job === "import" && st && st.state === "drafting") {
         const sent = st.answered || (st.part ? st.part - 1 : 0);
         const total = st.total || (st.line && st.line.parts) || 1;
@@ -22060,7 +21219,7 @@
   }
   function mgKey(e) {
     const isMg = mgIsKey(e);
-    if (!isMg || S.screen !== "project" || S.cover || S.tour != null || S.wiz || S.places) return;
+    if (!isMg || S.screen !== "project" || S.cover || S.tour != null || S.places) return;
     e.preventDefault();
     told = "";
     mgNext();
@@ -22175,7 +21334,7 @@
     } else if (e.key === "Escape" && S.cover) ACTS["cover-close"]();
     else if (e.key === "Escape" && S.find && S.tour == null) ACTS["find-close"]();
     /* Last: a standing Undo is put away only where nothing above, and nothing else that took this press, wanted it. */
-    else if (e.key === "Escape" && !e.defaultPrevented && S.tour == null && !S.wiz && !S.menu && !S.ctx && !S.acctPop && !S.mkOn
+    else if (e.key === "Escape" && !e.defaultPrevented && S.tour == null && !S.menu && !S.ctx && !S.acctPop && !S.mkOn
       && !(e.target && e.target.closest && e.target.closest("input, textarea, select, [contenteditable]"))) {
       /* A selection is let go before a standing Undo is put away. */
       const list = selectsHere();
@@ -22199,7 +21358,7 @@
     const isSelectAll = e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey && String(e.key).toLowerCase() === "a";
     if (!isFind && !isSelectAll) return;
     const t = e.target;
-    if (S.cover || S.tour != null || S.wiz) return;
+    if (S.cover || S.tour != null) return;
     if (isFind) { if (S.screen === "project" && S.section === "cards") { e.preventDefault(); ACTS["find-open"](); } return; }
     if (S.find || !t || !t.closest || t.closest("input, textarea, select, [contenteditable]")) return;
     const row = t.closest("#main [data-list][data-id]"), list = row ? row.getAttribute("data-list") : t.closest("#main table") ? selectsHere() : "";
@@ -22493,14 +21652,6 @@
        screen showing yesterday's duplicates beside today's columns is worse than a slow one.
        An import of a few thousand rows costs a second or two, on the worker thread. The worker
        still runs; the answer repaints the plan, not the window. */
-    /* The paste's language, kept off data-col so a change does not plan the import again. */
-    if (el.id === "wizPasteLang" && S.wiz) { S.wiz.pasteLang = el.value; return; }
-    const col = el.getAttribute && el.getAttribute("data-col");
-    if (col != null && S.wiz) {
-      S.wiz.override[col] = el.value === "" ? null : el.value;
-      wizPlan(true);
-      return;
-    }
     const proj = el.getAttribute && el.getAttribute("data-proj");
     /* A project that will not read keeps its name field, and that field is read-only: a keystroke
        there is not a rename. */
@@ -22694,6 +21845,8 @@
     motionOff, nameField, namesKept, naming, newerNote, newerOut, newerStands, onRelay, onScreen, onTeamDir, openHomeTeam,
     openToSection, openUpgradePlan, paint, paintAcctPop, paintCover, paintDiscs, paintMain, paintNewPage, personShown, prBackTo, projectsMark, proxyAskHang,
     fieldCount, fieldHtml, refreshHeld, revTitle, saidOn, saidOnIn, saidText, samePath, saveTeamTyped, sayOnly, screenOpen, searchFold, seg, sentLine,
+    aiJobHtml, cards, edsClear, editHtml, flush, label, langName, langSaid, langs, paintUndo, shelves, stkLoad, tookBulk,
+    onDir, typingSoon: () => edKept.soon(), replyCardHtml,
     signOutGo, sizeAsk, stateHtml, switchAsk, teamCarries, teamDefaultName, teamName, teamNewName, teamOwnName, teamProjects, teamTakes, tell, tickCell, tierMs, tourPlace: (el, target, opts) => tourPlace(el, target, opts), travelIn, updateOffer,
     updateSeeHtml
   };
@@ -22731,6 +21884,11 @@
     ORG_ACTS, orgBarInput, orgBarWords, orgPaint, orgRail
   } = Object.assign(CORE, window.STUDIO_SCREENS.org(CORE));
   Object.assign(ACTS, ORG_ACTS);
+  /* The Import page (ui/import-page.js). */
+  const {
+    IM_ACTS, imBack, imClear, imDisc, imForget, imFrom, imGiveBack, imHere, imKept, imMoved, imOn, imPaint, imUndo, imWhy
+  } = Object.assign(CORE, window.STUDIO_SCREENS.importing(CORE));
+  Object.assign(ACTS, IM_ACTS);
   /* Last of the page's listeners, so each has kept what was typed before a job's line is held to it. */
   ["input", "change"].forEach((type) => document.addEventListener(type, aiLinesCheck));
 

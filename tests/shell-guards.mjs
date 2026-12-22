@@ -703,14 +703,14 @@ async function main() {
       "2b an audit pack goes only into the folder its picker answered, once: " + pack);
     /* 2c retired 2026-11-26 with the folder a person chose for a team to read from (retired): the folder the desks read from was only one its
        picker answered, and clearing it needed no pick; studio:set-folder and studio:pick-folder are gone. */
-    const imp = await run([["studio:import-plan", Q, {}, ""], ["studio:import-pick", "t", {}],
-      ["studio:import-plan", P("rows.csv"), {}, ""], ["studio:import-plan", P("rows.csv"), {}, ""],
-      ["studio:import-pick", "t", {}], ["studio:import-land", P("rows.csv"), {}, ""],
-      ["studio:import-land", Q, {}, ""]]);
-    check(imp === "null,ok,ok,ok,ok,ok,null " + JSON.stringify(["importPlan:" + P("rows.csv"),
-      "importPlan:" + P("rows.csv"), "importLand:" + P("rows.csv")]),
-      "2d an import plans and lands only the file its picker answered, as often as the wizard asks,"
-      + " and a pick cancelled mid-wizard leaves that file standing: " + imp);
+    const imp = await run([["studio:import-read", Q, {}, ""], ["studio:import-pick", "t", {}],
+      ["studio:import-read", P("rows.csv"), {}, ""], ["studio:import-read", P("rows.csv"), {}, ""],
+      ["studio:import-pick", "t", {}], ["studio:import-send", P("rows.csv"), {}, ""],
+      ["studio:import-send", Q, {}, ""]]);
+    check(imp === "null,ok,ok,ok,ok,ok,null " + JSON.stringify(["importRead:" + P("rows.csv"),
+      "importRead:" + P("rows.csv"), "importSend:" + P("rows.csv")]),
+      "2d an import reads and sends only a file its picker answered, as often as the page asks,"
+      + " and a pick cancelled meanwhile leaves that file standing: " + imp);
     const v1 = await run([["studio:v1-plan", Q], ["studio:v1-pick", "t"], ["studio:v1-plan", "relative-v1.js"],
       ["studio:v1-land", path.resolve("relative-v1.js"), "n"], ["studio:v1-land", Q, "n"]]);
     check(v1 === "null,ok,ok,ok,null " + JSON.stringify(["upgradePlan:relative-v1.js", "upgradeLand:" + path.resolve("relative-v1.js")]),
@@ -730,29 +730,23 @@ async function main() {
       "2g the harness's answer to a picker counts as the pick: " + JSON.stringify([picked && picked.file, r]));
   }
 
-  /* 2h THE THREE CHANNELS OF C09, at run time and not by the text of their guards (the test architect's M16 and M16b): the CSV
-     export writes only into the folder its own picker answered, once; the sheet is planned, as often as asked, and landed only from the
-     file the import picker answered. A guard inverted with its words kept answers the stranger and refuses the pick. */
+  /* 2h THE CSV EXPORT'S CHANNEL, at run time and not by the text of its guard: it writes only into the folder its own
+     picker answered, once. A guard inverted with its words kept answers the stranger and refuses the pick. */
   {
-    const P = (n) => path.join(SCRATCH, "picked", n), Q = path.join(SCRATCH, "elsewhere", "sheet.csv");
-    const s = await loadShell("paths-sheet", { picks: [{ canceled: false, filePaths: [P("csv-out")] }, { canceled: false, filePaths: [P("sheet.csv")] }] });
+    const P = (n) => path.join(SCRATCH, "picked", n), Q = path.join(SCRATCH, "elsewhere", "out");
+    const s = await loadShell("paths-csv", { picks: [{ canceled: false, filePaths: [P("csv-out")] }] });
     const run = async (steps) => { s.calls.length = 0; const out = [];
       for (const [ch, ...a] of steps) { const r = await s.ask(ch, ...a); out.push(r === null ? "null" : "ok"); }
       return out.join(",") + " " + JSON.stringify(s.calls.map(c => c[0] + ":" + c[c[0] === "exportCards" ? 3 : 2])); };
     const csv = await run([["studio:csv-export", "d", null, Q], ["studio:csv-pick", "t"], ["studio:csv-export", "d", ["c-1"], P("csv-out")],
       ["studio:csv-export", "d", null, P("csv-out")]]);
-    const sheet = await run([["studio:sheet-plan", "d", Q], ["studio:sheet-land", "d", Q, "fp"], ["studio:import-pick", "t", {}],
-      ["studio:sheet-plan", "d", P("sheet.csv")], ["studio:sheet-plan", "d", P("sheet.csv")], ["studio:sheet-land", "d", P("sheet.csv"), "fp"],
-      ["studio:sheet-land", "d", Q, "fp"]]);
     s.done();
-    check(csv === "null,ok,ok,null " + JSON.stringify(["exportCards:" + P("csv-out")])
-          && sheet === "null,null,ok,ok,ok,ok,null " + JSON.stringify(["sheetPlan:" + P("sheet.csv"), "sheetPlan:" + P("sheet.csv"), "sheetLand:" + P("sheet.csv")]),
-      "2h the CSV export goes only into the folder its picker answered, once, and a sheet is planned and landed only from the file the import picker answered: "
-      + csv + " / " + sheet);
+    check(csv === "null,ok,ok,null " + JSON.stringify(["exportCards:" + P("csv-out")]),
+      "2h the CSV export goes only into the folder its picker answered, once: " + csv);
   }
 
   /* 2r A FILE DROPPED ON THE WINDOW (board 862): the path the preload read off the File is kept as the import's pick, so the
-     plan takes it; a folder, a relative path, a path to nothing and no path at all are no pick, and the plan refuses them. */
+     reading takes it; a folder, a relative path, a path to nothing and no path at all are no pick, and the reading refuses them. */
   {
     const dir = path.join(SCRATCH, "dropped"), dropped = path.join(dir, "rows.csv");
     fs.mkdirSync(dir, { recursive: true });
@@ -763,15 +757,15 @@ async function main() {
       const r = await s.ask("studio:import-dropped", p);
       none.push(r && r.file === null ? "none" : JSON.stringify(r));
     }
-    const refused = await s.ask("studio:import-plan", dir, {}, "");
+    const refused = await s.ask("studio:import-read", dir, {}, "");
     const took = await s.ask("studio:import-dropped", dropped);
-    const plan = await s.ask("studio:import-plan", dropped, {}, "");
+    const plan = await s.ask("studio:import-read", dropped, {}, "");
     s.done();
     check(none.join() === "none,none,none,none" && refused === null && took && took.file === dropped && plan !== null
-          && s.calls.filter((c) => c[0] === "importPlan").length === 1,
-      "2r a dropped file is kept as the import's pick and planned, and a folder, a relative path, a path to nothing and none"
+          && s.calls.filter((c) => c[0] === "importRead").length === 1,
+      "2r a dropped file is kept as the import's pick and read, and a folder, a relative path, a path to nothing and none"
       + " are no pick: " + none.join() + ", plan of the folder " + (refused === null ? "refused" : "TAKEN") + ", dropped "
-      + JSON.stringify(took && took.file === dropped) + ", planned " + (plan !== null));
+      + JSON.stringify(took && took.file === dropped) + ", read " + (plan !== null));
   }
 
   /* 2s THE PRELOAD'S HALF OF THE DROP (the test architect's read): 2r holds the shell's half, and the guard
@@ -836,11 +830,11 @@ async function main() {
         thread: (verb) => Promise.resolve(verb === "bringKind" ? { kind } : { verb }) });
       const picked = await s.ask("studio:bring-pick", "t", "All files");
       await s.ask("studio:v1-plan", f);
-      await s.ask("studio:import-plan", f, {}, "");
+      await s.ask("studio:import-read", f, {}, "");
       s.done();
       const verbs = s.calls.map((c) => c[0]);
       return { kind: picked && picked.kind, file: picked && picked.file, asked: verbs.filter((v) => v === "bringKind").length,
-               up: verbs.indexOf("upgradePlan") >= 0, imp: verbs.indexOf("importPlan") >= 0 };
+               up: verbs.indexOf("upgradePlan") >= 0, imp: verbs.indexOf("importRead") >= 0 };
     };
     const c = await door("catalog"), i = await door("import");
     check(c.kind === "catalog" && c.asked === 1 && c.up && !c.imp && path.resolve(c.file) === path.resolve(f)

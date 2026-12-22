@@ -3,9 +3,9 @@
  * screen with its name, so a failure names the screen it was on.
  *
  * THE SECTIONS ARE READ OFF THE RAIL, NOT LISTED HERE, so a section added tomorrow is walked
- * tomorrow with nobody editing this file. Import is left to the end, because pressing it opens
- * the wizard, which owns the window until it is landed or cancelled. The covers are opened by
- * their own buttons on the screen that carries them.
+ * tomorrow with nobody editing this file. Import is left to the end, because a file taken on it
+ * stays there until it is sent or cancelled. The covers are opened by their own buttons on the
+ * screen that carries them.
  *
  * The fixture: a project imported from a generated pile, published once from the command line
  * so that the archive and the publish cover have a revision to show, and one proposal in the
@@ -33,7 +33,7 @@ function pile(scratch, name, seed, rows) {
 }
 
 /** One project, published once, with one proposal waiting: returns its folder, the projects
- *  root, and a second pile the wizard can be pointed at. */
+ *  root, and a second pile the Import page can be pointed at. */
 export async function plantWalkable(scratch) {
   const projects = path.join(scratch, "projects");
   const dir = path.join(projects, "retail");
@@ -146,14 +146,12 @@ export async function walkScreens(page, dir, visit) {
   await press('[data-act="cover-close"]', 300);
 
   if (sections.indexOf("import") >= 0) {
-    /* The chrome row opens the paste door. Choose a file is the pick, answered by STUDIO_TEST_FILE. */
+    /* The chrome row opens the Import page. Choose a file is the pick, answered by STUDIO_TEST_FILE. */
     await press('[data-act="import"]', 400);
-    await press('[data-act="wiz-pick"]', 1800);
-    await at("wizard-columns");
-    /* AS A NEW CATALOG the first cover's foot is Next, which lands, so the walk stops here and does not press it: the wizard
-       owns the window until it is cancelled. (The middle cover, "wizard-look", is gone, and with it a Next that turned a page.) */
-    await press('[data-act="wiz-into"][data-v="new"]', 500);
-    await at("wizard-new");
+    await press('[data-act="im-pick"]', 1800);
+    await at("import-file");
+    await press('[data-act="im-to"][data-v="new"]', 800);
+    await at("import-new");
   }
   return { names, sections };
 }

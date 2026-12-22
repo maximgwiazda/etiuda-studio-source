@@ -20,7 +20,7 @@ const entries = (v) => (Array.isArray(v) ? v.filter((x) => x && typeof x === "ob
 
 function typingKept(o) {
   /* What is still due, null until the file is read for the page there now; and the list that page was handed, null where it was handed none. */
-  let due = null, list = null;
+  let due = null, list = null, last = [];
   const at = (name) => path.join(o.dir(), name);
   /** Everything the file holds, in order; null where it cannot be read just now. One that is no such record is put by under its own name,
    *  the one put by before it replaced, and reads as empty. */
@@ -42,6 +42,7 @@ function typingKept(o) {
     if (due === null) due = all();
     if (due === null) return false;
     const now = entries(open);
+    last = now;
     try {
       if (due.length || now.length) o.write(at(FILE_NAME), JSON.stringify({ format: FORMAT, due, open: now }));
       else fs.rmSync(at(FILE_NAME), { force: true, maxRetries: 4, retryDelay: 50 }); /* another program can hold it for a moment */
@@ -55,6 +56,8 @@ function typingKept(o) {
   }
   return {
     put,
+    /** The window closes with the person's leave to lose what the editors hold: a paste waiting to be imported is no editor's, and stays. */
+    closing: () => put(last.filter((x) => x.im)),
     /** A page starts: what an earlier one held is due from here, read again from the file. */
     pageStarts: () => { due = null; list = null; sweep(); },
     /** The list to give back, or null; it stays kept until `given`. */

@@ -38,6 +38,11 @@
  *   rp28  Shift A answers nothing among the rows left for later
  *   rp29  a held Enter on an answer's button answers once
  *   rp30  a double click on an answer answers that row alone
+ *   rp31  under a resting pointer a row's quick answers move no other row and keep the hand; the fold comes when the pointer leaves
+ *   rp32  Undo under the pointer gives the row back where it stands; a key, or the window losing the pointer, lets the page fold
+ *   rp33  a proposal that arrives, and a refused answer, move nothing while the pointer is over the list
+ *   rp34  a reply brings its new category and scenario: both are answered in one press and taken back by one Undo
+ *   rp35  where the category was rejected the reply comes in without it, said in the bubble at its row
  * THE PLANTS (tests/plant-copy.mjs), each in a scratch copy, named below.
  * REVIEW_PAGE_SHOTS=<folder> writes the states light, dark, narrow and in both languages, and adds no check.
  * Not here: whether it reads well, which is the designer's eye; a window leg.
@@ -76,14 +81,14 @@ const PLANTS = [
   { mark: "stk-foot", leg: "rp6", rel: "ui/index.html", line: ".pad.stk{container:stk / inline-size;padding-bottom:0}" },
   { mark: "stk-one-card", leg: "rp7", rel: "ui/index.html", line: ".rvw-row{background:var(--panel)}.rvw-row.hand{display:block;margin:14px -18px;padding:16px 18px 14px;border:1px solid var(--mark);border-radius:12px;box-shadow:0 14px 34px -18px rgba(15,23,42,.35)}" },
   { mark: "stk-field", leg: "rp8", rel: "ui/app.js", line: "" },
-  { mark: "stk-no-line", leg: "rp9", rel: "ui/app.js", line: "    if (!S.undo || S.screen !== \"project\" || S.wiz || !S.open || S.undo.dir !== S.open.dir) {" },
+  { mark: "stk-no-line", leg: "rp9", rel: "ui/app.js", line: "    if (!S.undo || S.undo.dir !== here || (here === \"\" && !S.undo.im)) {" },
   { mark: "stk-held", leg: "rp12", rel: "ui/app.js", line: "    && (y.kind === \"team\" || y.kind === \"import\") && !y.members);" },
   { mark: "stk-guard", leg: "rp14", rel: "ui/app.js", line: "" },
   { mark: "stk-refused", leg: "rp16", rel: "ui/app.js", line: "        + \"\"," },
   { mark: "stk-sent", leg: "rp17", rel: "ui/app.js", line: "    const sent = \"\";" },
   { mark: "stk-back-after-mend", leg: "rp20", rel: "ui/app.js", line: "" },
 ];
-const LEGS = ["rp1", "rp2", "rp3", "rp4", "rp5", "rp6", "rp7", "rp8", "rp9", "rp10", "rp11", "rp12", "rp13", "rp14", "rp15", "rp16", "rp17", "rp18", "rp19", "rp20", "rp21", "rp22", "rp23", "rp24", "rp25", "rp26", "rp27", "rp28", "rp29", "rp30"];
+const LEGS = ["rp1", "rp2", "rp3", "rp4", "rp5", "rp6", "rp7", "rp8", "rp9", "rp10", "rp11", "rp12", "rp13", "rp14", "rp15", "rp16", "rp17", "rp18", "rp19", "rp20", "rp21", "rp22", "rp23", "rp24", "rp25", "rp26", "rp27", "rp28", "rp29", "rp30", "rp31", "rp32", "rp33", "rp34", "rp35"];
 /* one a leg, one a plant, the checkout unchanged and rp0 */
 const EXPECTED = LEGS.length + PLANTS.length + 1 + 1;
 
@@ -242,10 +247,15 @@ async function boot(browser, data, opened, catalogs, width, lang) {
         if (window.__failDecide) return { error: null, ok: false, refusal: "refused here", said: null };
         const f = window.__door.files[file];
         if (!f) return { error: null, ok: false, refusal: "Could not reach " + file, said: { frame: "Could not reach {P}, perhaps because the drive or share it is on is not connected. Once it is, try again.", vars: { P: file } } };
+        /* a reply accepted takes its new category and scenario with it, as src/review.mjs does */
+        const all = Object.assign({}, d);
+        Object.keys(d).forEach((k) => { const c = f.changes.find((x) => x.key === k), to = c && c.op === "add" && c.scope === "card" && c.to;
+          if (d[k] === "accept" && to) [to.shelf].concat(to.requests || []).forEach((t) => {
+            if (f.changes.some((x) => x.key === "tag+:" + t && !x.decided)) all["tag+:" + t] = "accept"; }); });
         const acc = [], rej = [];
-        Object.keys(d).forEach((k) => { const c = f.changes.find((x) => x.key === k);
+        Object.keys(all).forEach((k) => { const c = f.changes.find((x) => x.key === k);
           if (window.__seenStrict && c && seen && seen[k] !== c.fingerprint) return;
-          if (c && !c.decided) { c.decided = true; (d[k] === "accept" ? acc : rej).push(k); } });
+          if (c && !c.decided) { c.decided = true; (all[k] === "accept" ? acc : rej).push(k); } });
         const p = window.__door.list.proposals.find((x) => x.file === file);
         const count = () => { const pending = f.changes.filter((c) => !c.decided).map((c) => c.key); f.pending = pending.length; if (p) p.pending = pending.length; return pending; };
         const pending = count();
@@ -394,6 +404,56 @@ const answer = async (page, k) => { await key(page, k); await idle(page); };
 const chord = async (page, mod, k) => { await page.keyboard.down(mod); await page.keyboard.press(k); await page.keyboard.up(mod); };
 const click = async (page, sel) => { await page.evaluate((sel) => document.querySelector(sel).click(), sel); await idle(page); };
 
+/** Every row and group heading as it lies: [key, top, height]. */
+const lies = (page) => page.evaluate(() => Array.from(document.querySelectorAll("#stkList .rvw-g")).flatMap((g) =>
+  Array.from(g.querySelectorAll(":scope > header, :scope > .rvw-row")).map((el) => {
+    const b = el.getBoundingClientRect();
+    return [el.getAttribute("data-key") || "head:" + g.querySelector("h2").textContent.slice(0, 12), b.top, b.height];
+  })));
+/** The rows of `was` that no longer lie where they did, and the rows that have come in. */
+const movedSince = (was, now) => ({
+  moved: was.filter((w) => { const n = now.find((x) => x[0] === w[0]); return !n || Math.abs(n[1] - w[1]) >= 1; }).map((w) => w[0] + " " + w[1] + " > " + ((now.find((x) => x[0] === w[0]) || [])[1])),
+  came: now.filter((n) => !was.some((w) => w[0] === n[0])).map((n) => n[0]) });
+const still = (m) => !m.moved.length && !m.came.length;
+/** The pointer over a row, then on the button `sel` of it, pressed with the mouse as a hand presses it. */
+async function press(page, rowKey, sel) {
+  const at = async (q) => page.evaluate((k, q) => {
+    const row = Array.from(document.querySelectorAll("#stkList .rvw-row")).find((r) => r.getAttribute("data-key") === k);
+    const el = row && row.querySelector(q || ".rvw-t, .ba-t");
+    return el ? el.getBoundingClientRect().toJSON() : null; }, rowKey, q || "");
+  const t = await at("");
+  if (t) await page.mouse.move(t.x + 8, t.y + 8);
+  const b = await at(sel);
+  if (!b) return; /* no such button: the check that follows says what is wrong */
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+  await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+  await idle(page);
+}
+const leaves = async (page) => { await page.mouse.move(4, 4); await idle(page); };
+/** The waiting rows that are not in hand, by key, in the page's order. */
+const lower = (page) => page.evaluate(() => Array.from(document.querySelectorAll("#stkList .rvw-row:not(.hand):not(.done)")).map((r) => r.getAttribute("data-key")));
+const handKey = (page) => page.evaluate(() => (document.querySelector("#stkList .rvw-row.hand") || { getAttribute: () => null }).getAttribute("data-key"));
+const rowOf = (page, k) => page.evaluate((k) => {
+  const r = Array.from(document.querySelectorAll("#stkList .rvw-row")).find((x) => x.getAttribute("data-key") === k);
+  return r ? { done: r.classList.contains("done"), hand: r.classList.contains("hand"), undo: !!r.querySelector('[data-act="stk-unanswer"]'),
+    text: r.textContent.split(String.fromCharCode(160)).join(" ") } : null; }, k);
+/** A teammate's file whose new reply needs a category and a scenario the catalog has not. */
+function bringing() {
+  const tag = (id, kind, title) => ({ key: "tag+:" + id, op: "add", scope: "tag", kind, id, path: null, title, was: null, becomes: title,
+    decided: false, conflict: false, also: null, to: { id, kind } });
+  const reply = (id, title, to) => ({ key: "card+:" + id, op: "add", scope: "card", kind: "card", id, path: null, title, was: null,
+    becomes: title + " words.", decided: false, conflict: false, also: null, to: Object.assign({ id }, to) });
+  const changes = [reply("c-x", "Bulb", { shelf: "t-lamps", requests: ["t-bulb"] }), reply("c-y", "Shade", { shelf: "t-lamps" }),
+    tag("t-bulb", "request", "a bulb"), tag("t-lamps", "shelf", "Lamps")];
+  const file = "S:\\inbox\\desk-four.ec";
+  return { list: { inbox: "S:\\inbox", proposals: [{ name: "desk-four.ec", file, ok: true, pending: changes.length, desk: { id: "k-4", name: "Desk four" } }] },
+    files: { [file]: { ok: true, file, name: "desk-four.ec", deskName: "Desk four", desk: { id: "k-4", name: "Desk four" },
+      edition: "2026-11-15T11:42:00.000Z", changes, notes: [], proposes: {}, waiting: {}, pending: changes.length, decidedBefore: 0 } },
+    lint: { errors: 0, warnings: 0, rows: [] }, requests: [], drafts: [] };
+}
+const rowNamed = (page, title) => page.evaluate((t) => Array.from(document.querySelectorAll("#stkList .rvw-row"))
+  .find((r) => (r.querySelector(".rvw-t, .ba-t") || {}).textContent.indexOf(t) === 0).getAttribute("data-key"), title);
+
 /** How much dark or light ink stands in a box of the page: the pixels that differ from the box's own ground. */
 async function inkIn(page, clip) {
   const shot = await page.screenshot({ clip, encoding: "base64" });
@@ -484,7 +544,7 @@ async function main() {
       await enter(page, "rail");
       const b = await look(page);
       check(a.h1 === "Review" && a.lede === "7 decisions wait: 3 from Desk four, 2 imported from winter-prices.csv, 1 drafted by AI, 1 found by Studio."
-        && a.heads.join("|") === "Desk four suggests 3 changes|winter-prices.csv suggests 2 changes|AI drafted a text|Studio found a place to check"
+        && a.heads.join("|") === "Desk four suggests 3 changes|winter-prices.csv brings a new reply and changes 1|AI drafted a text|Studio found a place to check"
         && gone && b.hand && b.hand.title === HELD && b.section === "proposals",
         "rp1 the Review disc and the rail's row open the page: its heading, one sentence of how many wait and whose, and a heading a sender",
         { h1: a.h1, lede: a.lede, heads: a.heads, gone, hand: b.hand && b.hand.title });
@@ -969,7 +1029,7 @@ async function main() {
       await answer(page, "a");
       const t = await tray(page), a = await look(page);
       check(l.lede === "Decyzje do podjęcia: 7: Desk four: 3, odpowiedzi z importu winter-prices.csv: 2, szkice AI: 1, znalezione przez Studio: 1."
-        && l.heads.join("|") === "Desk four proponuje zmiany: 3|winter-prices.csv proponuje zmiany: 2|Szkice AI: 1|Studio znalazło miejsce do sprawdzenia"
+        && l.heads.join("|") === "Desk four proponuje zmiany: 3|winter-prices.csv wnosi nową odpowiedź i zmienia istniejące: 1|Szkice AI: 1|Studio znalazło miejsce do sprawdzenia"
         && a.rows[0].said === "W szkicu" && t.said === "Zapisano w szkicu: " + HELD,
         "rp26 the page says itself in Polish: the sentence, the headings, a decided row and the live line", { lede: l.lede, heads: l.heads, said: t.said });
     });
@@ -1051,6 +1111,113 @@ async function main() {
       await idle(page);
       const twice = (await callsOf(page)).length;
       check(found.every(Boolean) && second === 0 && twice === 1, "rp30 a double click on an answer answers that row alone", { found, second, twice });
+    });
+    await leg("rp31", async () => {
+      page = await fresh(many);
+      const [, , a, b] = await lower(page);
+      const hand = await handKey(page), was = await lies(page);
+      await press(page, a, '.rvw-quick [data-a="yes"]');
+      const one = movedSince(was, await lies(page)), h1 = await handKey(page);
+      await press(page, b, '.rvw-quick [data-a="no"]');
+      const two = movedSince(was, await lies(page)), h2 = await handKey(page);
+      const ra = await rowOf(page, a), rb = await rowOf(page, b), l = await look(page), calls = await callsOf(page);
+      await leaves(page);
+      const after = await lies(page), folded = movedSince(was, after);
+      check(ra.done && rb.done && ra.undo && still(one) && still(two) && h1 === hand && h2 === hand && calls.length === 2
+        && /In the draft: 1, rejected: 1\./.test(l.lede) && folded.came.length > 0 && !still(folded)
+        && after.find((r) => r[0] === a) === undefined,
+        "rp31 two quick answers under a resting pointer move no row and keep the hand, the sentence counts them at once, and the fold comes when the pointer leaves",
+        { one, two, hand, h1, h2, lede: l.lede, folded, ra, rb });
+    });
+    await leg("rp32", async () => {
+      page = await fresh(many);
+      const [, , a, b, c] = await lower(page);
+      const hand = await handKey(page), was = await lies(page);
+      await press(page, a, '.rvw-quick [data-a="yes"]');
+      await press(page, a, '[data-act="stk-unanswer"]');
+      const back = movedSince(was, await lies(page)), h1 = await handKey(page), ra = await rowOf(page, a);
+      /* a key lets the page fold, and answers the card in hand as before */
+      await press(page, b, '.rvw-quick [data-a="yes"]');
+      await answer(page, "j");
+      const byKey = movedSince(was, await lies(page));
+      /* and so does the window losing the pointer */
+      await press(page, c, '.rvw-quick [data-a="yes"]');
+      const held = (await lies(page)).map((r) => r[0]);
+      await page.evaluate(() => document.dispatchEvent(new PointerEvent("pointerout", { bubbles: true, relatedTarget: null })));
+      await idle(page);
+      const lost = (await lies(page)).map((r) => r[0]);
+      check(!ra.done && still(back) && h1 === hand && !still(byKey) && held.indexOf(c) >= 0 && lost.indexOf(c) < 0,
+        "rp32 Undo under the pointer gives the row back where it stands; a key, or the window losing the pointer, lets the page fold",
+        { ra, back, h1, hand, byKey, held, lost });
+    });
+    await leg("rp33", async () => {
+      page = await fresh();
+      const quick = await lower(page), was = await lies(page), hand = await handKey(page);
+      await page.evaluate(() => {
+        const file = "S:\\inbox\\late.ec";
+        window.__door.list.proposals.push({ name: "late.ec", file, ok: true, pending: 1, desk: { id: "k-9", name: "Desk nine" } });
+        window.__door.files[file] = { ok: true, file, name: "late.ec", deskName: "Desk nine", desk: { id: "k-9", name: "Desk nine" },
+          edition: "2026-11-16T09:00:00.000Z", notes: [], proposes: {}, waiting: {}, pending: 1, decidedBefore: 0,
+          changes: [{ key: "r900", op: "edit", scope: "card", kind: null, id: "c-900", path: "body.en", title: "Late row", was: "Old.",
+            becomes: "New.", decided: false, conflict: false, also: null }] };
+      });
+      await press(page, quick[0], '.rvw-quick [data-a="yes"]');
+      const come = movedSince(was, await lies(page)), l = await look(page);
+      await leaves(page);
+      const later = (await look(page)).rows.some((r) => r.title === "Late row");
+      const lies2 = await lies(page), hand2 = await handKey(page);
+      await page.evaluate(() => { window.__failDecide = true; });
+      const next = (await lower(page))[0];
+      await press(page, next, '.rvw-quick [data-a="yes"]');
+      const refused = movedSince(lies2, await lies(page)), h3 = await handKey(page), rn = await rowOf(page, next);
+      await leaves(page);
+      const h4 = await handKey(page), t = await tray(page);
+      check(still(come) && /^7 decisions wait: /.test(l.lede) && later && still(refused) && h3 === hand2 && !rn.done && /Not saved\./.test(rn.text)
+        && h4 === next && /Not saved\./.test(t.ref),
+        "rp33 a proposal that arrives and a refused answer move nothing while the pointer is over the list, and both show once it leaves",
+        { come, lede: l.lede, later, refused, h3, hand2, hand, rn, h4, ref: t.ref });
+    });
+    await leg("rp34", async () => {
+      page = await fresh(bringing());
+      const bulb = await rowNamed(page, "Bulb"), lamps = await rowNamed(page, "Lamps"), scen = await rowNamed(page, "a bulb");
+      await answer(page, "j");
+      await press(page, bulb, '.rvw-quick [data-a="yes"]');
+      const r = [await rowOf(page, bulb), await rowOf(page, lamps), await rowOf(page, scen)], calls = await callsOf(page);
+      const note = await page.evaluate(() => !!document.querySelector(".stk-note"));
+      await press(page, bulb, '[data-act="stk-unanswer"]');
+      const back = [await rowOf(page, bulb), await rowOf(page, lamps), await rowOf(page, scen)], u = await undone(page);
+      check(r.every((x) => x.done) && r[0].undo && !r[1].undo && !r[2].undo && !note && calls.length === 1
+        && JSON.stringify(calls[0][2]) === JSON.stringify({ "card+:c-x": "accept" }) && back.every((x) => !x.done) && u.length === 1,
+        "rp34 a reply brings its new category and scenario: one press answers the three, one Undo takes the three back",
+        { r: r.map((x) => [x.done, x.undo]), calls: calls.map((c) => c[2]), back: back.map((x) => x.done), u, note });
+    });
+    await leg("rp35", async () => {
+      const data = bringing(), theirs = data.files["S:\\inbox\\desk-four.ec"];
+      theirs.changes.push({ key: "card:c-z:shelf", op: "change", scope: "card", kind: "card", id: "c-z", path: "shelf", title: "Courier",
+        was: JSON.stringify("t-old"), becomes: "Lamps", decided: false, conflict: false, also: null, to: "t-lamps" });
+      theirs.pending = data.list.proposals[0].pending = theirs.changes.length;
+      page = await fresh(data);
+      const note = () => page.evaluate(() => { const n = document.querySelector(".stk-note"); if (!n) return null;
+        const b = n.getBoundingClientRect(); return { text: n.textContent.split(String.fromCharCode(160)).join(" "), top: b.top, shown: b.width > 0 }; });
+      const bulb = await rowNamed(page, "Bulb"), lamps = await rowNamed(page, "Lamps"), scen = await rowNamed(page, "a bulb"), shade = await rowNamed(page, "Shade");
+      await press(page, lamps, '.rvw-quick [data-a="no"]');
+      await press(page, scen, '.rvw-quick [data-a="no"]');
+      await press(page, shade, '.rvw-quick [data-a="yes"]');
+      const one = await note();
+      const at = await page.evaluate((k) => document.querySelector('#stkList .rvw-row[data-key="' + CSS.escape(k) + '"]').getBoundingClientRect().toJSON(), shade);
+      await answer(page, "a");
+      const both = await note();
+      const moved = await rowNamed(page, "Courier");
+      await press(page, moved, '[data-a="yes"]');
+      const stayed = await rowOf(page, moved), lede = (await look(page)).lede;
+      await press(page, moved, '[data-act="stk-unanswer"]');
+      const open = await rowOf(page, moved);
+      check(one && one.shown && one.text === "Its category is not in the catalog, so this reply is in \u201cNo category\u201d."
+        && Math.abs(one.top - at.bottom) < 40 && both && /Its scenario is not in the catalog, so this reply is saved without it\./.test(both.text)
+        && stayed.done && stayed.undo && /Stayed where it was/.test(stayed.text) && !/In the draft/.test(stayed.text)
+        && /In the draft: 2, rejected: 2, left as they are: 1\./.test(lede) && !open.done,
+        "rp35 where the category or scenario was rejected the reply comes in without it, said in the bubble; a move into it says in its row that the reply stayed, and Undo reopens it",
+        { one, both, at, stayed, lede, open: open.done });
     });
     if (SHOTS) await shots(browser, { seven, many, none, opened, catalogs, cardIds });
   } finally {

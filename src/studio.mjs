@@ -16,7 +16,8 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import * as Engine from "./engine.mjs";
-import { importCsv, writeImport, awaitingCards, NO_PRIMARY } from "./import.mjs";
+import { readImport, buildImport } from "./reading.mjs";
+import { importCsv, writeImport, awaitingCards, NO_PRIMARY, REPORT_KIND as IMPORT_REPORT } from "./import.mjs";
 import { pasteCsv, PASTE_NAME, pasteAccount, isPasteFile, pasteFileIn } from "./paste.mjs";
 import { attempt, looksLikeZip } from "./source.mjs";
 import { FIELDS, mapHeaders } from "./mapping.mjs";
@@ -25,7 +26,6 @@ import { lintSaid, displayLintSaid, importLintSaid } from "./lint-said.mjs";
 import { likelyCommitment } from "./commitment.mjs";
 import { cardNumbers, syncChangedWatches, changedNumberRows, dismissWatches } from "./numbers.mjs";
 import { newCardId, findRows, replaceRows, unknownIds, retireMany, moveMany, deleteMany, renameVariableIn } from "./bulk.mjs";
-import { patchFromSheet, sheetDiff } from "./sheet.mjs";
 import { exportCsv } from "./export-csv.mjs";
 import { personName } from "./full-name.mjs";
 import { reviewProposal, putAway, unknownHeadKeys, readLog, besideOf, deskOf, openedDeskFile, deskLabel, deskFilesIn, DECIDED, DESKS, REVIEW_LOG, teamKeyOf, recordAccepted, writeLog, whoDecides, sha256 } from "./review.mjs";
@@ -1562,17 +1562,7 @@ async function importPlan(root, file, override, into) {
     if (f && f.to) to[x.token] = f.to;
   });
 
-  let dir = newProjectDir(root, stem);
-  if ((isPasteFile(at) || !!report.paste) && !target) {
-    for (let n = 1; n < 1000; n++) {
-      const candidateName = n === 1 ? stem : stem + " " + n;
-      const candidateDir = newProjectDir(root, candidateName);
-      if (!fs.existsSync(candidateDir)) {
-        dir = candidateDir;
-        break;
-      }
-    }
-  }
+  const dir = freeProjectDir(root, stem);
   /* Object.assign RATHER THAN A LITERAL, and the four facts in the middle of it: the keys come
      out in the order they went in, so a plan that succeeds keeps the order it had before the
      refusal shared this reading with it. fingerprint is the last key, the sha256 of the bytes
@@ -1623,66 +1613,58 @@ async function landImport(root, file, override, into, fingerprint, asNew) {
      offer to remove every card the pile happens not to have. The lint report goes beside it
      under the same stem, exactly as writeImport puts it beside a draft. */
   const isPaste = isPasteFile(at) || !!report.paste;
-  if (target) {
-    const inbox = path.join(target.dir, INBOX);
-    let proposalAt = path.join(inbox, proposalName(at));
-    if (fs.existsSync(proposalAt)) {
-      /* A FILE OF THE SAME NAME WITH NOTHING LEFT TO DECIDE IS PUT AWAY, NOT A REASON TO REFUSE
-         (sense pass 2026-09-22, item 19). Importing an updated sheet a second time was refused
-         "a proposal is already waiting" with nothing waiting at all, because nothing ever left
-         the inbox. One with rows still waiting is refused as before, and now says how many. */
-      const was = await reviewProposal({ project: target.dir, file: proposalAt, rules: [],
-                                         write: false });
-      if (was.ok && !was.pending.length) {
-        putAway(target.dir, proposalAt);
-      } else if (isPaste) {
-        const ext = path.extname(proposalAt);
-        const pstem = path.basename(proposalAt, ext);
-        let n = 2;
-        while (fs.existsSync(path.join(inbox, `${pstem}-${n}${ext}`))) n++;
-        proposalAt = path.join(inbox, `${pstem}-${n}${ext}`);
-      } else {
-        throw refuse("there is already a file at {DIR} with {ROWS} still waiting; an import"
-          + " never writes over a proposal that is waiting", { DIR: proposalAt,
-            ROWS: counted(was.ok ? was.pending.length : 0, "{N} row", "{N} rows") });
-      }
-    }
-    fs.mkdirSync(inbox, { recursive: true });
-    /* THE PROPOSAL LANDS WITH ITS REPORT OR NOT AT ALL: one left without it would wait in the inbox and refuse the same
-       import's next try. Only what this call wrote goes; a report already standing beside the name is left. */
-    const lintAt = proposalAt.replace(/\.ec$/, ".lint.json");
-    let wrote = false;
-    try {
-      fs.writeFileSync(proposalAt, json(catalog), "utf8");
-      wrote = true;
-      fs.writeFileSync(lintAt, json(report), "utf8");
-    } catch (e) {
-      try { fs.rmSync(proposalAt, { force: true }); if (wrote) fs.rmSync(lintAt, { force: true }); } /* plant:import-proposal-whole */
-      catch { /* the first fault is the one the person is told */ }
-      throw e;
-    }
-    return { into: true, dir: target.dir, name: target.name, file: proposalAt,
-             proposal: path.basename(proposalAt), id: catalog.id, report };
-  }
+  if (target) return writeProposal(target, at, catalog, report, isPaste);
 
   /* Into a catalog the review refuses such a reply by itself; a new catalog would be one no desk opens. */
   const marked = plainMarkerAmong(Engine.bodyRules(), null, catalog.cards);
   if (marked) throw refuse(isPaste ? MARKER_THERE.paste : MARKER_THERE.file, { TITLE: replyName(catalog, marked.card), LINE: marked.line }); /* plant:marker-import */
+  return writeNewCatalog(root, freeProjectDir(root, stem), catalog, report);
+}
 
-  let dir = newProjectDir(root, stem);
-  if (isPaste) {
-    for (let n = 1; n < 1000; n++) {
-      const candidateName = n === 1 ? stem : stem + " " + n;
-      const candidateDir = newProjectDir(root, candidateName);
-      if (!fs.existsSync(candidateDir)) {
-        dir = candidateDir;
-        break;
-      }
+/* The import waiting in the catalog's inbox, for Review. */
+async function writeProposal(target, at, catalog, report, isPaste) {
+  const inbox = path.join(target.dir, INBOX);
+  let proposalAt = path.join(inbox, proposalName(at));
+  if (fs.existsSync(proposalAt)) {
+    /* A FILE OF THE SAME NAME WITH NOTHING LEFT TO DECIDE IS PUT AWAY, NOT A REASON TO REFUSE
+       (sense pass 2026-09-22, item 19). Importing an updated sheet a second time was refused
+       "a proposal is already waiting" with nothing waiting at all, because nothing ever left
+       the inbox. One with rows still waiting is refused as before, and now says how many. */
+    const was = await reviewProposal({ project: target.dir, file: proposalAt, rules: [],
+                                       write: false });
+    if (was.ok && !was.pending.length) {
+      putAway(target.dir, proposalAt);
+    } else if (isPaste) {
+      const ext = path.extname(proposalAt);
+      const pstem = path.basename(proposalAt, ext);
+      let n = 2;
+      while (fs.existsSync(path.join(inbox, `${pstem}-${n}${ext}`))) n++;
+      proposalAt = path.join(inbox, `${pstem}-${n}${ext}`);
+    } else {
+      throw refuse("there is already a file at {DIR} with {ROWS} still waiting; an import"
+        + " never writes over a proposal that is waiting", { DIR: proposalAt,
+          ROWS: counted(was.ok ? was.pending.length : 0, "{N} row", "{N} rows") });
     }
-  } else {
-    if (fs.existsSync(dir)) throw refuse("there is already a folder at {DIR}; an import never writes"
-      + " over a catalog that is already there", { DIR: dir });
   }
+  fs.mkdirSync(inbox, { recursive: true });
+  /* THE PROPOSAL LANDS WITH ITS REPORT OR NOT AT ALL: one left without it would wait in the inbox and refuse the same
+     import's next try. Only what this call wrote goes; a report already standing beside the name is left. */
+  const lintAt = proposalAt.replace(/\.ec$/, ".lint.json");
+  let wrote = false;
+  try {
+    fs.writeFileSync(proposalAt, json(catalog), "utf8");
+    wrote = true;
+    fs.writeFileSync(lintAt, json(report), "utf8");
+  } catch (e) {
+    try { fs.rmSync(proposalAt, { force: true }); if (wrote) fs.rmSync(lintAt, { force: true }); } /* plant:import-proposal-whole */
+    catch { /* the first fault is the one the person is told */ }
+    throw e;
+  }
+  return { into: true, dir: target.dir, name: target.name, file: proposalAt,
+           proposal: path.basename(proposalAt), id: catalog.id, report };
+}
+
+async function writeNewCatalog(root, dir, catalog, report) {
   /* A NEW CATALOG LANDS WHOLE OR NOT AT ALL, as the sample does (seedSample): it is made in a folder beside where it will
      stand and moved into place at the end, so a write that fails half way leaves no folder to refuse the next try. */
   fs.mkdirSync(root, { recursive: true });
@@ -1700,15 +1682,140 @@ async function landImport(root, file, override, into, fingerprint, asNew) {
   return Object.assign(await openProject(dir), { report });
 }
 
+/* WHERE A NEW CATALOG OF THIS NAME GOES: the name, or the name and the first number that no catalog's folder holds, so that
+   importing a corrected file makes a second catalog rather than being refused. */
+function freeProjectDir(root, name) {
+  for (let n = 1; ; n++) {
+    const dir = newProjectDir(root, n === 1 ? name : name + " " + n);
+    if (!fs.existsSync(dir)) return dir;
+  }
+}
+
+/* THE IMPORT PAGE'S TWO CALLS. The reading is of the file or written paste as chosen, against the catalog it would go into;
+   nothing is written. */
+async function importRead(root, file, choices, into) {
+  const { reading, at, fingerprint, target } = await readFor(file, choices, into);
+  const { doc, report, catalog, ...facts } = reading;
+  const stem = String((report && report.source) || path.basename(at)).replace(/\.[^.]+$/, "");
+  const paste = isPasteFile(at);
+  /* A paste has no name of its own to offer a new catalog. */
+  return Object.assign(facts, { file: at, base: path.basename(at), paste, fingerprint,
+    into: landsIn(target, at), name: target ? target.name : paste ? "" : path.basename(freeProjectDir(root, stem)) });
+}
+
+async function readFor(file, choices, into) {
+  const at = path.resolve(String(file || ""));
+  if (!fs.existsSync(at)) throw refuse(FILE_GONE, { P: at });
+  const target = intoProject(into);
+  const seen = shaOf(fs.readFileSync(at));
+  const F = await Engine.format();
+  const catalog = target ? target.draft : {};
+  const reading = await readImport({ file: at, choices: choices || {}, catalog, paste: isPasteFile(at), id: newCatalogId(F) });
+  if (shaOf(fs.readFileSync(at)) !== seen) throw refuse(FILE_CHANGED);
+  return { reading, at, seen, fingerprint: seen + "." + sha256Text(asRead(choices || {}, reading)), target };
+}
+
+/* What a reading answers to besides the file's bytes: the choices, and the catalog as it stands for the replies it would change. */
+function asRead(choices, reading) {
+  const sorted = (v) => (Array.isArray(v) ? v.map(sorted) : v && typeof v === "object"
+    ? Object.keys(v).sort().reduce((o, k) => { o[k] = sorted(v[k]); return o; }, {}) : v);
+  return JSON.stringify(sorted([choices, reading.take, reading.same.map((s) => s.id),
+    reading.replies.map((r) => [r.id, r.op, r.shelf, r.shelfNew, r.was || null])]));
+}
+
+/* The second call: the chosen replies (`ids`, all where null) of the reading that was shown. Into a catalog that holds replies
+   they wait in Review; into an empty one they go to the draft as one change; without `into`, a new catalog called `name`.
+   Refused, with nothing written, where the file, the choices or the replies it would change are not as they were read. */
+async function importSend(root, file, choices, into, fingerprint, ids, name) {
+  const shown = String(fingerprint == null ? "" : fingerprint);
+  const { reading, at, seen, fingerprint: now, target } = await readFor(file, choices, into);
+  if (shown && shown.split(".")[0] !== seen) throw refuse(FILE_CHANGED);
+  if (reading.refused) throw refuse(reading.refused.said.frame, reading.refused.said.vars);
+  const known = new Set(reading.replies.map((r) => r.id));
+  if ((shown && shown !== now) || (ids || []).some((i) => !known.has(i))) throw refuse(READ_AGAIN);
+  const doc = await buildImport(reading, ids);
+  if (!doc.cards.length) throw refuse("No reply is chosen to import.");
+  const isPaste = isPasteFile(at), n = doc.cards.length;
+  /* What to check first stays beside the file in the inbox, for Review's cards. */
+  const chosen = new Set(doc.cards.map((c) => c.id));
+  reading.report.checks = Object.fromEntries(reading.replies.filter((r) => chosen.has(r.id) && r.checks.length).map((r) => [r.id, r.checks]));
+  /* And the catalog as it was read, its changed replies alone, so that Review holds a change only where the reply has moved since. */
+  if (target) reading.report.readFrom = Object.assign({}, reading.catalog,
+    { cards: reading.replies.filter((r) => r.op === "change" && chosen.has(r.id)).map((r) => r.was) });
+  let done;
+  if (target && (target.draft.cards || []).length) {
+    /* A decision on this file made from now on keeps the send from being taken back. */
+    reading.report.sentAt = new Date().toISOString();
+    done = await writeProposal(target, at, doc, reading.report, isPaste);
+    Object.assign(done, await whatWaits(target.dir, done.file));
+  } else {
+    const marked = plainMarkerAmong(Engine.bodyRules(), null, doc.cards);
+    if (marked) throw refuse(isPaste ? MARKER_THERE.paste : MARKER_THERE.file, { TITLE: replyName(doc, marked.card), LINE: marked.line });
+    if (target) done = Object.assign(await changeMany(target.dir, (draft) => {
+      const have = new Set((draft.tags || []).map((t) => t.id)), langs = new Set((draft.langs || []).map((l) => l.code));
+      draft.tags = (draft.tags || []).concat(doc.tags.filter((t) => !have.has(t.id)));
+      draft.cards = (draft.cards || []).concat(doc.cards);
+      draft.langs = (draft.langs || []).concat(doc.langs.filter((l) => !langs.has(l.code)));
+      return { did: { kind: "import", cards: n } };
+    }), { straight: true, n });
+    else {
+      const stem = String(name || "").trim() || String(reading.report.source).replace(/\.[^.]+$/, "");
+      done = Object.assign(await writeNewCatalog(root, freeProjectDir(root, stem), doc, reading.report), { n });
+    }
+  }
+  if (isPaste) fs.rmSync(at, { force: true });
+  return done;
+}
+
+/* How many replies of a file just sent wait in Review, and how many were decided there before, which do not come back. Where
+   none would wait, the file goes again and the send is refused. */
+async function whatWaits(dir, file) {
+  const gone = () => { fs.rmSync(file, { force: true }); fs.rmSync(file.replace(/\.ec$/, ".lint.json"), { force: true }); };
+  let sent;
+  try { sent = await reviewProposal({ project: dir, file, rules: [], write: false }); } catch (e) { gone(); throw e; }
+  const ids = (rows) => new Set(rows.filter((c) => c.scope === "card").map((c) => String(c.id)));
+  const waits = ids(sent.pending);
+  const decided = (how) => ids(sent.known.filter((k) => k.was.decision === how).map((k) => k.c));
+  const rejected = Array.from(decided("reject")).filter((id) => !waits.has(id));
+  const accepted = Array.from(decided("accept")).filter((id) => !waits.has(id) && !rejected.includes(id));
+  if (!waits.size && (rejected.length || accepted.length)) {
+    gone();
+    const vars = { N: rejected.length, A: accepted.length };
+    if (!accepted.length) throw refuse("Nothing was sent. Replies rejected before: {N}.", vars);
+    if (!rejected.length) throw refuse("Nothing was sent. Replies accepted before: {A}.", vars);
+    throw refuse("Nothing was sent. Replies rejected before: {N}, accepted before: {A}.", vars);
+  }
+  return { n: waits.size, rejected: rejected.length, accepted: accepted.length };
+}
+
+/* THE SEND TO REVIEW TAKEN BACK: the file Studio wrote into the inbox and its report go, while none of its rows is decided.
+ * Only a file the importer's own report stands beside is taken. */
+async function importUnsend(dir, file) {
+  const home = path.resolve(String(dir || "")), at = path.resolve(String(file || ""));
+  if (path.dirname(at) !== path.join(home, INBOX) || path.extname(at) !== ".ec") throw refuse("This import is no longer waiting in Review.");
+  const lintAt = at.replace(/\.ec$/, ".lint.json");
+  let report = null;
+  try { report = JSON.parse(fs.readFileSync(lintAt, "utf8")); } catch { report = null; }
+  if (!fs.existsSync(at) || !report || report.kind !== IMPORT_REPORT) throw refuse("This import is no longer waiting in Review.");
+  const decided = (readLog(home).reviews || []).some((r) => r.source === path.basename(at) && r.at >= String(report.sentAt || "")
+    && (r.accepted.length || r.rejected.length));
+  if (decided) throw refuse("Part of this import has already been decided, so it stays in Review.");
+  fs.rmSync(at, { force: true });
+  fs.rmSync(lintAt, { force: true });
+  return { undone: true };
+}
+
 /* A PASTE BECOMES THE FILE THE WIZARD ALREADY PLANS. The plain text and the HTML are split by
    src/paste.mjs and written as their own file under `base` (Studio's own work folder; the
    temporary directory where none is given), and that path is what importPlan and importLand
    then read. A second paste is a second file, so the first one's bytes stay until it lands.
    No model, and no second writer: the CSV is the importer's. An empty paste is refused before
    a file is written, so a header with no rows never reaches the importer. */
-function writePaste(plain, html, base) {
+function writePaste(plain, html, base, replaces) {
   const account = pasteAccount(String(plain || ""), String(html || ""));
   if (!account.replies) throw refuse("the paste has no reply in it");
+  /* A text typed on is written anew; the file it replaces goes with it. */
+  if (replaces && isPasteFile(path.resolve(String(replaces)))) fs.rmSync(path.resolve(String(replaces)), { force: true });
   const at = pasteFileIn(base);
   fs.mkdirSync(path.dirname(at), { recursive: true });
   fs.writeFileSync(at, pasteCsv(account.pieces), "utf8");
@@ -2306,7 +2413,7 @@ async function openProposal(dir, file, o) {
                   below takes. */
                segs: mine ? segsOf(becomes, mine) : null,
                marks: mine ? mine.map(m => ({ at: m.at, len: m.len, kind: m.kind })) : null,
-               spliced: c.spliced || null, unread: c.unread || null };
+               spliced: c.spliced || null, unread: c.unread || null, checks: c.checks || null };
     }),
     pending: r.pending.length, decidedBefore: r.known.length,
     /* A NEWER DESK'S minEngine, AND A FIELD THIS STUDIO DOES NOT KNOW, SAID ONCE BEFORE THE
@@ -2512,7 +2619,7 @@ async function decideProposal(dir, file, decisions, from, note, o) {
     && fs.existsSync(at) ? putAway(home, at) : null;
   return { ok: true, applied: r.applied, skipped: r.skipped,
            accepted: r.accepted.map(c => c.key), rejected: r.rejected.map(c => c.key),
-           pending: r.pending.map(c => c.key), wrote: r.wrote, decidedTo, unlisted: !listed };
+           pending: r.pending.map(c => c.key), wrote: r.wrote, decidedTo, unlisted: !listed, brought: r.brought };
 }
 
 /* ---- an answer in Review, written at once and taken back on its own ---------------------------------------------------------
@@ -2521,6 +2628,9 @@ async function decideProposal(dir, file, decisions, from, note, o) {
  * answer changed and nothing else, so what was done to the same reply since is never lost. */
 const ANSWERS = new Map();
 let answersMade = 0;
+/* The categories and scenarios a reply brought in during this run, by catalog: an Undo takes one back once nothing uses it. */
+const BROUGHT = new Map();
+const broughtBy = (project) => BROUGHT.get(project) || new Set();
 
 function answerSnap(home) {
   const read = (f, none) => { try { return f(); } catch { return none; } };
@@ -2570,6 +2680,12 @@ function answerKeep(home, was, out, file) {
   rec.source = rec.sha ? within(file) : "";
   if (!rec.change && !rec.reviews.length && !rec.decided.length && !rec.promises.length && !rec.left.length && !rec.watches.length
     && !rec.kept.length && !rec.drafts.length && !rec.move) return null;
+  const brought = (out && out.brought) || [];
+  /* One accepted on its own row is the lead's own: no later reply's Undo takes it. */
+  const alone = (out && Array.isArray(out.accepted) ? out.accepted : []).map(String)
+    .filter((k) => k.indexOf("tag+:") === 0).map((k) => k.slice(5)).filter((t) => brought.indexOf(t) < 0);
+  if (brought.length || alone.length)
+    BROUGHT.set(rec.project, new Set([...broughtBy(rec.project), ...brought].filter((t) => alone.indexOf(t) < 0)));
   const id = "a" + (++answersMade);
   ANSWERS.set(id, rec);
   return id;
@@ -2585,8 +2701,17 @@ function answering(act) {
   };
 }
 
-/* The draft with `change` taken out again, refused where what it changed has changed since; a part already back as it was is left. */
-function revertAnswer(draft, change, same) {
+/* The tags a change only added, or none where it did anything else to the list. */
+function tagsAdded(change, same) {
+  const other = change.other;
+  if (!other || other.keys.indexOf("tags") < 0) return [];
+  const was = other.was.tags || [], now = other.now.tags || [], had = new Set(was.map((t) => t.id));
+  return same(now.filter((t) => had.has(t.id)), was) ? now.filter((t) => !had.has(t.id)) : [];
+}
+
+/* The draft with `change` taken out again, refused where what it changed has changed since; a part already back as it was is left.
+   A category or scenario it added, or `brought` names among its replies, goes only where nothing else uses it. */
+function revertAnswer(draft, change, same, brought, taken) {
   const SINCE = "the reply has changed since, so this change can no longer be undone on its own";
   const ELSEWHERE = "the catalog has changed there since, so this change can no longer be undone on its own";
   const cards = draft.cards || (draft.cards = []);
@@ -2613,7 +2738,9 @@ function revertAnswer(draft, change, same) {
   const facts = change.facts && !same(draft.facts, change.facts.was) ? change.facts : null;
   if (facts && !same(draft.facts, facts.now)) throw refuse("the quick facts have changed since, so this change can no longer be undone on its own");
   const keyed = (keys) => keys.reduce((m, k) => { m[k] = 1; return m; }, {});
-  const other = change.other && !is(keyed(change.other.keys), change.other.was) ? change.other : null;
+  const added = tagsAdded(change, same);
+  const rest = change.other && added.length ? Object.assign({}, change.other, { keys: change.other.keys.filter((k) => k !== "tags") }) : change.other;
+  const other = rest && !is(keyed(rest.keys), rest.was) ? rest : null;
   if (other && !is(keyed(other.keys), other.now)) throw refuse(ELSEWHERE);
   const made = new Set();
   back.slice().sort((a, b) => a.at - b.at).forEach((c) => {
@@ -2627,6 +2754,28 @@ function revertAnswer(draft, change, same) {
   if (facts) { if (facts.was == null) delete draft.facts; else draft.facts = copyOf(facts.was); }
   const tagsWere = draft.tags || [];
   if (other) other.keys.forEach((k) => { if (k in other.was) draft[k] = copyOf(other.was[k]); else delete draft[k]; });
+  /* A language another reply has come to speak stays declared. */
+  if (other && other.keys.includes("langs")) (other.now.langs || []).forEach((l) => {
+    if (!(draft.langs || []).some((h) => h.code === l.code) && cards.some((c) => ["title", "body", "note"].some((f) => c[f] && c[f][l.code])))
+      draft.langs = (draft.langs || []).concat([copyOf(l)]);
+  });
+  const named = new Set();
+  change.cards.forEach((c) => { if (c.now) [c.now.shelf].concat(c.now.requests || []).forEach((t) => named.add(t)); });
+  const ours = added.map((t) => t.id).concat(Array.from(brought || []).filter((id) => named.has(id) && !added.some((t) => t.id === id)));
+  let stayed = null;
+  ours.forEach((id) => {
+    const held = (draft.tags || []).find((t) => t && t.id === id), made = added.find((t) => t.id === id);
+    if (!held) return;
+    const used = cardsUsing(draft, held).length || variablesUsing(draft, held).length;
+    if (used || (made && !same(held, made))) { stayed = used ? "used" : "changed"; return; }
+    draft.tags = draft.tags.filter((t) => t !== held);
+    if (taken) taken.push(id);
+  });
+  /* The answer that only added a tag has nothing else to take back. */
+  if (stayed && !change.cards.length && added.length === 1) {
+    if (stayed === "changed") throw refuse(ELSEWHERE);
+    throw refuse("a reply is in a category this change made, so the change can no longer be undone on its own");
+  }
   const kept = new Set((draft.tags || []).map((t) => t && t.id));
   if (tagsWere.some((t) => t && !kept.has(t.id) && cardsUsing(draft, t).length))
     throw refuse("a reply is in a category this change made, so the change can no longer be undone on its own");
@@ -2720,15 +2869,16 @@ async function undoAnswer(dir, id, o) {
   if (!rec || found.project.id !== rec.project) throw undoOver(refuse("Studio no longer remembers this change, so it cannot be undone"));
   const back = fileBack(home, rec);
   if (rec.change) {
-    try { revertAnswer(readOrRefuse(path.join(home, found.draftName)), rec.change, same); }
+    try { revertAnswer(readOrRefuse(path.join(home, found.draftName)), rec.change, same, broughtBy(rec.project)); }
     catch (e) { if (!e || !e.said) throw e; ANSWERS.delete(String(id)); throw undoOver(e); }
   }
   let moved = "", logBack = null, hashWas = "", out = null;
+  const taken = [];
   try {
     if (back) { moved = freeBeside(back.to); moveWithReport(back.at, moved); }
     logBack = logWithout(home, rec, o && o.by);
     if (rec.change) {
-      out = await withDraft(home, (draft, F2) => { hashWas = hashNow(draft, F2); revertAnswer(draft, rec.change, same); return {}; },
+      out = await withDraft(home, (draft, F2) => { hashWas = hashNow(draft, F2); revertAnswer(draft, rec.change, same, broughtBy(rec.project), taken); return {}; },
         { journal: false, undo: true });
     }
   } catch (e) {
@@ -2737,6 +2887,7 @@ async function undoAnswer(dir, id, o) {
     throw e;
   }
   ANSWERS.delete(String(id));
+  if (taken.length) BROUGHT.set(rec.project, new Set([...broughtBy(rec.project)].filter((t) => taken.indexOf(t) < 0)));
   const listed = !(rec.added.length || rec.joined.length || out) || changesEdit(home, (j) => {
     const follows = !!out && j.draft === hashWas;
     rec.added.forEach((n) => {
@@ -3193,7 +3344,7 @@ async function withDraftOnce(dir, act, o) {
   const marked = before && plainMarkerAmong(Engine.bodyRules(), before.cards, draft.cards);
   const kind = out.did && out.did.kind;
   if (marked) throw out.made ? refuse(MARKER_HERE, { LINE: marked.line })
-    : refuse(out.restored ? MARKER_THERE.restore : kind === "replace" ? MARKER_THERE.replace : kind === "sheet" ? MARKER_THERE.sheet : MARKER_THERE.other,
+    : refuse(out.restored ? MARKER_THERE.restore : kind === "replace" ? MARKER_THERE.replace : MARKER_THERE.other,
       { TITLE: replyName(draft, marked.card), LINE: marked.line }); /* plant:marker-acts */
   delete draft.hash; delete draft.sig;
   draft.hash = F.contentHash(draft);
@@ -4030,11 +4181,11 @@ async function flagCard(dir, id, on) {
 const retireCard = (dir, id) => flagCard(dir, id, true);
 const restoreCard = (dir, id) => flagCard(dir, id, false);
 
-/* ---- find and replace, the acts on several cards, and the sheet round trip (board 834, step 10, C09) ----
+/* ---- find and replace, the acts on several cards, and the export (board 834, step 10, C09) ----
  * Every act here is ONE change to the draft, and the answer carries the whole draft so the page takes it as it
  * stands. Undo is a snapshot: the draft as it was and the hash this change left, honoured only while the draft
  * still has that hash (the same guard as undoDelete's), so one press puts back everything the act did.
- * The text and the rules of a place are src/bulk.mjs's, a sheet's are src/sheet.mjs's. */
+ * The text and the rules of a place are src/bulk.mjs's. */
 const UNDO = new Map();
 
 /* THE OLD NAME OF THE ADDRESS. The pinned desk fills a bare {PAX} exactly as {NAME_VOCATIVE}, under a catalog variable of either
@@ -4366,82 +4517,11 @@ async function exportCards(dir, ids, folder) {
   return { folder: path.resolve(folder), cards: r.cards, files: [r.macros, r.categories, path.join(path.resolve(folder), "intents.csv")] };
 }
 
-const SHEET_NO_ID = "Rows are matched to replies by an id column, and this sheet has none; every sheet exported from Studio has one, headed id";
-/* A heading two columns carry: on a sheet the first column's edits would be dropped unseen, so the sheet is refused. */
-const SHEET_TWICE_HEADED = "More than one column is headed \"{NAME}\", so the sheet was not imported. Give each its own name in the file,"
-  + " then import again.";
-const SHEET_SHOWN = 20;
-const SHEET_CHANGED = "the sheet has changed since it was shown, so nothing from it has gone into the draft; chosen again, it shows"
-  + " what it holds now";
-/* A file chosen and gone before it was read: the designer's words, said by every road that reads a chosen file. */
 const FILE_GONE = "The file is no longer at {P}, so nothing was imported.";
 const FILE_CHANGED = "the file has changed since it was shown, so nothing from it has gone in; chosen again, it shows"
   + " what it holds now";
-const CATALOG_CHANGED = "the catalog has changed since the sheet was shown, so nothing from the sheet has gone into the draft; chosen"
-  + " again, the sheet is compared with the catalog as it is now";
-/* A catalog id the sheet's own name cannot refuse: the importer takes one from the file's name, a two-character name is no id,
-   and the sheet's catalog is thrown away (only its cards are read). */
-const SHEET_CATALOG_ID = "sheet-import";
-
+const READ_AGAIN = "The catalog or the file has changed, so nothing was imported. The replies have been read again.";
 const shaOf = (buf) => crypto.createHash("sha256").update(buf).digest("hex");
-
-/** The sheet read and laid over the draft, in memory. `fingerprint` is the sha256 of the sheet's bytes, a colon and the draft's
- *  hash: what was shown is what lands only while both are as they were (the test architect's P5 and P6). */
-async function sheetOver(dir, file) {
-  const draft = draftOn(dir);
-  const F = await Engine.format();
-  const minted = new Set();
-  const mint = () => { const id = newCardId(); minted.add(id); return id; };
-  if (!fs.existsSync(file)) throw refuse(FILE_GONE, { P: path.resolve(String(file)) });
-  const sheet = shaOf(fs.readFileSync(file));
-  const inc = await importCsv({ file, primary: primaryOf(draft), mintId: mint, id: SHEET_CATALOG_ID });
-  /* a sheet saved again while it was being read is not the one this answers for */
-  if (shaOf(fs.readFileSync(file)) !== sheet) throw refuse(SHEET_CHANGED);
-  if (!inc.report.columns.some(c => c.field === "id")) throw refuse(SHEET_NO_ID);
-  if (inc.twiceHeaded.length) throw refuse(SHEET_TWICE_HEADED, { NAME: inc.twiceHeaded[0] }); /* plant:sheet-twice-headed */
-  const r = patchFromSheet(draft, inc, { minted, mint });
-  return { draft, F, inc, r, minted, fingerprint: sheet + ":" + draft.hash, sheet };
-}
-
-/** What a sheet would do to the open project: nothing is written. A sheet refused for a heading two columns carry answers
- *  `refused: "headings"` with the refusal, rather than throwing, so the page can tell it from a file that is no sheet at all
- *  (no id column), which goes on to the ordinary import. */
-async function sheetPlan(dir, file) {
-  let over;
-  try { over = await sheetOver(dir, file); }
-  catch (e) {
-    if (e && e.said && e.said.frame === SHEET_TWICE_HEADED) return { file: path.basename(String(file)), refused: "headings", error: e.message, said: e.said };
-    throw e;
-  }
-  const { draft, F, inc, r, fingerprint } = over;
-  const d = sheetDiff(draft, r.patched, F);
-  const known = new Set((draft.cards || []).map(c => c.id));
-  const ambiguous = r.changed.length + r.unchanged.length > 0
-    && inc.ownIds.some(id => id && !known.has(id.replace(/_/g, "-")));
-  return { file: path.basename(String(file)), fingerprint, rows: inc.catalog.cards.length,
-    counts: { changed: r.changed.length, added: r.added.length, unchanged: r.unchanged.length,
-      missing: r.missing.length },
-    same: d.same && !r.added.length, diff: { same: d.same, rows: d.rows }, added: r.added,
-    notRead: inc.report.columns.some(c => c.field === "requests" || c.field === "role"),
-     missing: r.missing.slice(0, SHEET_SHOWN), notes: r.notes, skippedLangs: r.skippedLangs, ambiguous };
-}
-
-/** The same, put into the draft as one change, and only if the sheet and the catalog are those the fingerprint was made of. */
-async function sheetLand(dir, file, fingerprint) {
-  const { r, sheet, draft } = await sheetOver(dir, file);
-  const shown = String(fingerprint == null ? "" : fingerprint);
-  if (shown.slice(0, 65) !== sheet + ":") throw refuse(SHEET_CHANGED);
-  if (shown.slice(65) !== String(draft.hash)) throw refuse(CATALOG_CHANGED);
-  if (!r.changed.length && !r.added.length) return { refused: "no changes", dir: path.resolve(dir) };
-  const read = String(draft.hash);
-  return changeMany(dir, (draft) => {
-    /* The sheet is laid over the whole draft as it was read: a draft another Studio saved since is refused rather than put back. */
-    if (String(draft.hash) !== read) throw refuse(CATALOG_CHANGED); /* plant:esv-sheet-hash */
-    Object.keys(draft).forEach(k => { delete draft[k]; });
-    Object.assign(draft, r.patched);
-    return { did: { kind: "sheet", cards: r.changed.length + r.added.length } };
-  });
-}
 
 /* ---- what a card has been: its history, read from the editions already kept ----
  * One row per archived edition in which the card changed, kinds added, retired, restored, title,
@@ -8193,7 +8273,7 @@ async function modelDraftAccept(dir, id, edit, o) {
 
 export { listProjects, openProject, lostRead, newProject, catalogFolder, discardUntouched, saveCard, setPublishFolder, bringKind, seedSample, addSample, sampleId, SAMPLE_REVIEW, folderCheck, cloudOf, teamFacts, setTeamSealed, startRelayTeam, chooseTeam, leaveTeam, undoRelayTeam, letGoTeam, handoverTeam, lintProject, faultLines, rootFor, pointCheck,
          keptTabs, openTabs, signingKey, defaultKeyFile, defaultLicenceFile,
-         publishPlan, publishProject, countsOf, draftReads, findings, whereTo, unplacedKind, importPlan, importLand, writePaste, landCatalog,
+         publishPlan, publishProject, countsOf, draftReads, findings, whereTo, unplacedKind, importPlan, importLand, importRead, importSend, importUnsend, writePaste, landCatalog,
          setStatsSpan, statsFor, exportStatsBook,
          listProposals, reviewCounts, openProposal, answeredDecide as decideProposal, revertProposalMarks, undoAnswer,
          flagsWaiting, answeredFlagKeep as flagKeep, flagsAnswered,
@@ -8201,7 +8281,6 @@ export { listProjects, openProject, lostRead, newProject, catalogFolder, discard
          addTag, renameTag, saveTag, moveTag, deleteTag, deleteTags, cardsUsing,
          addCard, duplicateCard, deleteCard, undoDelete, retireCard, restoreCard,
          findPlaces, replacePlaces, renameVariable, retireCards, moveCards, deleteCards, undoBulk, exportCards, answeredCommit as commitCards, answeredNotPromises as dismissMany, changesCount, changesSince, changedSince, rowFacts, undoChange,
-         sheetPlan, sheetLand,
          cardHistory, restoreText, diffCardEditions,
          upgradePlan, upgradeLand, landKept, saveFacts, saveVariables,
          archiveTimeline, unsentRevision, publishSent, owedSent, diffEditions, exportEdition, exportCatalogFile, saveDrafts, restoreEdition, renameProject, changeFileName,

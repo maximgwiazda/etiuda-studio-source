@@ -40,7 +40,8 @@ export function aiShellSection({ root, scratch, chosen, Studio, policyFn, mainOv
     } },
     thread: { call: async (verb, ...a) => Studio[verb](...a) },
     /* the import's picker (src/chosen.cjs): only the file a leg says was chosen */
-    chosen: { took: (kind, f) => kind === "import" && !!chosen.file && f === chosen.file },
+    chosen: { took: (kind, f) => kind === "import" && !!chosen.file && f === chosen.file,
+      every: (kind, f) => kind === "import" && !!chosen.file && f === chosen.file },
     /* shell/main.js's own guard for a catalog's folder (the second wall, review 26), defined before the section: a direct child of
        the projects root, which here is the leg's `root`. The wall's own leg is tests/ipc-wall.mjs. */
     projectDir: (d) => {

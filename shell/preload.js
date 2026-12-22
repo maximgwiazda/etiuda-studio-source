@@ -76,12 +76,13 @@ contextBridge.exposeInMainWorld("STUDIO", {
   lostRead: (dir) => ipcRenderer.invoke("studio:lost-read", dir),
   saveCard: (dir, id, patch) => ipcRenderer.invoke("studio:save-card", dir, id, patch),
   importPick: (title, kinds) => ipcRenderer.invoke("studio:import-pick", title, kinds),
-  importPlan: (file, override, into) => ipcRenderer.invoke("studio:import-plan", file, override, into),
-  importLand: (file, override, into, fingerprint, asNew) => ipcRenderer.invoke("studio:import-land", file, override, into, fingerprint, asNew),
   /* The paste's plain text and its HTML, as the clipboard offered them. The shell writes the
      CSV. Neither argument is turned into a string here, so a value keeps its shape until the
      shell reads it (tests/ipc-coerce.mjs). */
-  importPaste: (plain, html) => ipcRenderer.invoke("studio:import-paste", plain, html),
+  importPaste: (plain, html, old) => ipcRenderer.invoke("studio:import-paste", plain, html, old),
+  importRead: (file, choices, into) => ipcRenderer.invoke("studio:import-read", file, choices, into),
+  importSend: (file, choices, into, fingerprint, ids, name) => ipcRenderer.invoke("studio:import-send", file, choices, into, fingerprint, ids, name),
+  importUnsend: (dir, file) => ipcRenderer.invoke("studio:import-unsend", dir, file),
   /* A file dropped on the window (board 862). Its path is read here off the File the drop carried,
      because webUtils answers a File only in this process, and the shell keeps that path as the import's choice. */
   importDropped: (file) => {
@@ -264,8 +265,6 @@ contextBridge.exposeInMainWorld("STUDIO", {
   csvPick: (title) => ipcRenderer.invoke("studio:csv-pick", title),
   exportCards: (dir, ids, folder) => ipcRenderer.invoke("studio:csv-export", dir, ids, folder),
   draftsSave: (folder) => ipcRenderer.invoke("studio:drafts-save", folder),
-  sheetPlan: (dir, file) => ipcRenderer.invoke("studio:sheet-plan", dir, file),
-  sheetLand: (dir, file, fingerprint) => ipcRenderer.invoke("studio:sheet-land", dir, file, fingerprint),
 
   renameProject: (dir, name) => ipcRenderer.invoke("studio:rename", dir, name),
   changeFileName: (dir, name) => ipcRenderer.invoke("studio:file-name", dir, name),

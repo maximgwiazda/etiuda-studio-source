@@ -76,8 +76,8 @@ const SINK_LAST = new Set(["bringBack", "desksNow", "openPath", "openExternal", 
    leg lets the three hostile values through for these parameters alone, and the audit refuses
    an entry naming a parameter no handler has, so the list cannot outlive its handlers. */
 const SENT = [
-  ["studio:import-plan", "override", "the column map; the importer reads it header by header (src/import.mjs mapHeaders)"],
-  ["studio:import-land", "override", "the same column map, when the import lands"],
+  ["studio:import-read", "choices", "what the person chose on the Import page; importRead takes only the fields it knows (src/reading.mjs)"],
+  ["studio:import-send", "choices", "the same choices, when the replies are sent"],
   ["studio:save-card", "patch", "the card's edited fields; saveCard reads only the fields it knows, each by its type"],
   ["studio:proposal-decide", "decisions", "the verdicts by pattern; decideProposal keeps only the values accept and reject"],
   ["studio:proposal-revert", "reverts", "the marks to put back, once seen to be an array; revertProposalMarks keeps only entries whose marks are an array"],
@@ -1071,10 +1071,8 @@ async function behaviour() {
        refusal included, and never reject the invoke. */
     const hostile = [["object", {}], ["array", ["C:\\x"]], ["toString", { toString: "x" }]];
     const gated = {
-      "studio:import-plan": ["file", "studio:import-pick", ["t"]],
-      "studio:import-land": ["file", "studio:import-pick", ["t"]],
-      "studio:sheet-plan": ["file", "studio:import-pick", ["t"]],
-      "studio:sheet-land": ["file", "studio:import-pick", ["t"]],
+      "studio:import-read": ["file", "studio:import-pick", ["t"]],
+      "studio:import-send": ["file", "studio:import-pick", ["t"]],
       "studio:csv-export": ["folder", "studio:csv-pick", ["t"]],
       "studio:drafts-save": ["folder", "studio:csv-pick", ["t"]],
       "studio:export-edition": ["file", "studio:export-pick", ["t", "n"]],

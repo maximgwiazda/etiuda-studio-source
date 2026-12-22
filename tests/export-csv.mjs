@@ -387,10 +387,28 @@ async function main(argv) {
   await exportCsv({ catalog: oneLanguage(), out: oneOut });
   const differ = Object.keys(ONE_LANGUAGE_FILES).filter(n =>
     !fs.existsSync(path.join(oneOut, n))
-    || fs.readFileSync(path.join(oneOut, n), "utf8") !== ONE_LANGUAGE_FILES[n].join("\r\n") + "\r\n");
+    || fs.readFileSync(path.join(oneOut, n), "utf8") !== "\uFEFF" + ONE_LANGUAGE_FILES[n].join("\r\n") + "\r\n");
   check(!differ.length,
-    "6a a catalog in one language exports the three files it did before board 897, byte for byte"
+    "6a a catalog in one language exports its three files byte for byte, each led by the mark Excel reads as UTF-8"
     + (differ.length ? " [differ: " + differ.join(" ") + "]" : ""));
+
+  /* ---- 8. EXCEL OPENS THE LETTERS WHOLE, AND THE FILE COMES BACK --------------------------- */
+
+  const plOut = path.join(SCRATCH, "csv-polish");
+  const polish = oneLanguage();
+  polish.langs = [{ code: "pl", label: "PL" }];
+  polish.commentLang = "pl";
+  polish.tags = [{ id: "t-ogolne", kind: "shelf", label: { pl: "Ogólne" } }];
+  polish.cards = [{ id: "c-zazolc", shelf: "t-ogolne", bodyShape: "plain", title: { pl: "Zażółć" },
+    body: { pl: "Zażółć gęślą jaźń." } }];
+  polish.hash = F.contentHash(polish);
+  await exportCsv({ catalog: polish, out: plOut });
+  const marks = ["macros.csv", "categories.csv", "intents.csv"].map(n => fs.readFileSync(path.join(plOut, n)).subarray(0, 3).toString("hex"));
+  const plBack = await importCsv({ file: path.join(plOut, "macros.csv"), id: "salt-store" });
+  const card = plBack.catalog.cards[0] || {};
+  check(marks.every(m => m === "efbbbf") && plBack.report.columns[0].field === "id" && (card.body || {}).pl === "Zażółć gęślą jaźń."
+    && ((plBack.catalog.tags.find(t => t.id === card.shelf) || {}).label || {}).pl === "Ogólne",
+    "8a a Polish export is marked as UTF-8 and imports back with its letters and its categories whole [" + marks.join(" ") + "]");
 
   await formsLeg(F);
   plants();

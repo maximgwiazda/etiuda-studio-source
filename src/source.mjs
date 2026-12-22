@@ -32,10 +32,12 @@
  */
 import fs from "node:fs";
 import { decode, rows as csvRows, table as csvTable, agreedWidth, delimiterOf } from "./csv.mjs";
-import { readWorkbook, sheetGrid, trimGrid, firstSheetWithCells } from "./workbook.mjs";
+import { readWorkbook, sheetGrid, trimGrid, firstSheetWithCells, colNumber } from "./workbook.mjs";
 import { detectPeriod, proposePeriodic } from "./periodic.mjs";
 import { adapt, shapeOf, COLUMNS as EXPORT_COLUMNS } from "./adapt.mjs";
 import { refuse, noteOf, counted } from "./refusal.mjs";
+import { mapColumn, mapHeaders, languageNamed, knownLanguage, guessColumns, fuller } from "./mapping.mjs";
+import { splitPaste } from "./paste.mjs";
 
 /* Score bands for periodic cycle clarity (adjustable). */
 const CYCLE_BANDS = {
@@ -67,20 +69,151 @@ function headerNamesPresent(raw, width) {
 
 /** Three ways csvTable drops a body cell: past the header, under an empty
  *  name, or under a name a later column repeats. Counted apart so one kind
- *  of loss cannot hide another. */
-function lossesFrom(raw, head) {
+ *  of loss cannot hide another, with the file's rows the first two were in. */
+function lossesFrom(raw, head, numbers) {
   const lastAt = new Map();
   head.forEach((h, j) => { if (h) lastAt.set(h, j); });
   let extra = 0, unnamed = 0, overwritten = 0;
+  const extraRows = new Set(), unnamedRows = new Set();
   for (let i = 1; i < raw.length; i++) {
     raw[i].forEach((c, j) => {
       if (!String(c == null ? "" : c).trim()) return;
-      if (j >= head.length) extra++;
-      else if (!String(head[j] || "").trim()) unnamed++;
+      if (j >= head.length) { extra++; extraRows.add(numbers[i]); }
+      else if (!String(head[j] || "").trim()) { unnamed++; unnamedRows.add(numbers[i]); }
       else if (lastAt.get(head[j]) !== j) overwritten++;
     });
   }
-  return { extra, unnamed, overwritten };
+  return { extra, unnamed, overwritten, extraRows: [...extraRows], unnamedRows: [...unnamedRows] };
+}
+
+/* ---- where the headings are ----------------------------------------------------------------
+ * A file may open on a title, on empty rows, or head its columns in two rows, one of them naming languages. */
+const TITLE_ROWS = 20, NEAR_ROWS = 5;
+const filled = (r) => r.filter(v => String(v == null ? "" : v).trim()).length;
+const languageCode = (v) => {
+  const s = String(v == null ? "" : v).trim();
+  return s ? (knownLanguage(s.toLowerCase()) || languageNamed(s)) : null;
+};
+const languageRow = (r) => !!r && filled(r) > 0 && r.every(v => !String(v == null ? "" : v).trim() || languageCode(v));
+const takesLanguage = (name) => { const c = mapColumn(name); return ["title", "body", "note"].includes(c.field) && !c.lang; };
+/* Headings nobody knows pass over the rows above them only where they read as labels, never as lines of prose. */
+const labels = (r) => r.every(v => { const s = String(v == null ? "" : v).trim(); return s.length <= 30 && s.split(/\s+/).length <= 4; });
+
+/** `{ at, next, names }`: the row of `rows` that heads the columns, the first row of content after it, and the names. Rows of
+ *  one cell and rows naming only languages are passed over; a row near the top with a name some field claims, else the first
+ *  row left where it reads as labels, else the first row. */
+function headingRows(rows) {
+  const heads = [];
+  for (let i = 0; i < Math.min(rows.length, TITLE_ROWS); i++)
+    if (!languageRow(rows[i]) && filled(rows[i]) >= 2) heads.push(i);
+  const named = heads.slice(0, NEAR_ROWS).find(i => rows[i].some(v => String(v).trim() && mapColumn(v).field));
+  const at = named != null ? named : heads.length && (heads[0] === 0 || labels(rows[heads[0]])) ? heads[0] : 0;
+  let names = (rows[at] || []).map(h => String(h).trim()), next = at + 1;
+  const above = at > 0 && languageRow(rows[at - 1]) ? rows[at - 1] : null;
+  /* The row under the headings names languages only where the heading above each is blank, repeated or could take one. */
+  const under = rows[at + 1];
+  const twice = (n) => n && names.indexOf(n) !== names.lastIndexOf(n);
+  const below = !above && languageRow(under) && under.some((v, j) => String(v).trim() && (!names[j] || twice(names[j])))
+    ? under : null;
+  const langs = above || below;
+  if (langs) {
+    let lang = null, name = "";
+    names = names.map((n, j) => {
+      const code = languageCode(langs[j]);
+      if (code) lang = code;
+      if (n) name = n;
+      const own = above ? lang : code;
+      const base = n || (below && code ? name : "");
+      return own && base && takesLanguage(base) ? base + " (" + own + ")" : n;
+    });
+    if (below) next = at + 2;
+  }
+  return { at, next, names };
+}
+
+/* A heading that reads as a reply is one. */
+const aReply = (h) => { const s = String(h).trim(); return s.length > 30 && s.split(/\s+/).length >= 5; };
+const lettered = (j) => (j < 26 ? "" : String.fromCharCode(64 + Math.floor(j / 26))) + String.fromCharCode(65 + (j % 26));
+
+/** Where no heading names a field and the heading over the guessed text is itself a reply, the file has none: its first row is
+ *  content, and the columns are lettered. */
+function unheaded(grid, head) {
+  if (head.names.some(n => mapColumn(n).field)) return head;
+  const body = grid.slice(head.next);
+  const guess = guessColumns(head.names, h => body.map(r => r[head.names.indexOf(h)]));
+  const text = guess && Object.keys(guess).find(h => guess[h] === "body");
+  return text && aReply(text) ? { at: head.at, next: head.at, names: head.names.map((n, j) => lettered(j)) } : head;
+}
+const headed = (grid) => unheaded(grid, headingRows(grid));
+
+/** Several sheets as one table. A column goes to the one standing for its field and language, else to the one of its name; a
+ *  column naming no language takes the main one. On one sheet a field takes one column, the fuller, and a second keeps its own.
+ *  Each row keeps its sheet, and on a sheet with no category column the sheet's name is its category. */
+function sheetsTable(chosen, named, primary) {
+  const mapped = chosen.map(t => mapHeaders(t.head.names, {}).columns);
+  const main = primary || (mapped.flat().find(c => c.field === "body" && c.lang) || {}).lang || "";
+  const speaks = ["title", "body", "note"];
+  const names = new Map();
+  const keys = chosen.map((t, s) => {
+    const own = [], used = new Set();
+    const values = (j) => t.body.map(r => r[j]);
+    t.head.names.map((n, j) => j).sort((a, b) => fuller(values(a), values(b)) || a - b).forEach((j) => {
+      const n = t.head.names[j], c = mapped[s][j];
+      if (!n || t.head.names.indexOf(n) !== j) return;
+      let key = c.field ? c.field + " " + (speaks.includes(c.field) ? c.lang || main : "") : " " + n;
+      if (used.has(key)) key = " " + n;
+      used.add(key);
+      own[j] = key;
+    });
+    own.forEach((key, j) => {
+      if (!key) return;
+      const had = names.get(key);
+      if (!had || (!mapColumn(had).lang && mapColumn(t.head.names[j]).lang)) names.set(key, t.head.names[j]);
+    });
+    return own;
+  });
+  const head = [], at = new Map(), rows = [], dup = new Set(), unnamed = [];
+  keys.forEach(own => own.forEach((key) => {
+    if (!key || at.has(key)) return;
+    let h = names.get(key);
+    for (let k = 2; head.includes(h); k++) h = names.get(key) + " " + k;
+    head.push(h);
+    at.set(key, h);
+  }));
+  chosen.forEach((t, s) => {
+    const to = t.head.names.map((n, j) => {
+      if (!n) return null;
+      const first = t.head.names.indexOf(n);
+      if (first !== j) dup.add(n);
+      return at.get(keys[s][first]);
+    });
+    const sheetIsShelf = named && !mapped[s].some(c => c.field === "shelf");
+    t.body.forEach((r, k) => {
+      if (!filled(r)) return;
+      const o = { __row: t.top + t.head.next + k + 1 };
+      if (named) o.__sheet = t.sheet.name;
+      if (sheetIsShelf) o.__shelf = t.sheet.name;
+      if (t.down.has(o.__row)) o.__merged = true;
+      to.forEach((h, j) => { if (h) o[h] = r[j] == null ? "" : r[j]; });
+      r.forEach((v, j) => { if (!t.head.names[j] && String(v == null ? "" : v).trim()) unnamed.push(o.__row); });
+      rows.push(o);
+    });
+  });
+  return { head, rows, duplicateHeaders: Array.from(dup), unnamed };
+}
+
+/** A region merged down the rows carries its value to each row it covers that holds anything else, below the headings. */
+function fillDown(grid, merges, top, left, first, filledRow) {
+  const out = grid.map(r => r.slice());
+  (merges || []).forEach((ref) => {
+    const m = /^([A-Z]+)(\d+):[A-Z]+(\d+)$/.exec(ref);
+    if (!m) return;
+    const col = colNumber(m[1]) - 1 - left, from = +m[2] - 1 - top, to = +m[3] - 1 - top;
+    if (col < 0 || from < first || from >= grid.length || !String(grid[from][col] || "").trim()) return;
+    for (let r = from + 1; r <= Math.min(to, grid.length - 1); r++)
+      if (filled(grid[r]) && !String(out[r][col] || "").trim()) { out[r][col] = grid[from][col]; if (filledRow) filledRow(r); }
+  });
+  return out;
 }
 
 /** The file as lines, not as CSV fields. Used only when commas are present and the
@@ -253,10 +386,11 @@ function examine(o) {
   const notes = [];
   /* A sentence, or a frame built by noteOf() with its English as `what` and the frame beside it
      as `said`, so the wizard can say it in Polish (item 21); see the same helper in import.mjs. */
-  const note = (severity, what) => notes.push(what && typeof what === "object"
-    ? { severity, what: what.message, said: what.said } : { severity, what });
+  const note = (severity, what, more) => notes.push(Object.assign(what && typeof what === "object"
+    ? { severity, what: what.message, said: what.said } : { severity, what }, more));
 
   let source, table, column, workbook = null, encoding = "utf-8", replaced = 0, offsets = [];
+  let sheetsRead = null, sure = true, samples = null;
   /* The file's own rows where there are any, kept for the sample alone: the CSV path's `raw`
      is declared below the workbook branch, so done() cannot close over it on both paths. */
   let rows0 = null;
@@ -267,17 +401,13 @@ function examine(o) {
   if (looksLikeZip(buf)) {
     source = "workbook";
     workbook = readWorkbook(buf);
-    const sheet = firstSheetWithCells(workbook);
-    if (!sheet) {
+    const withCells = workbook.sheets.filter(s => s.cells.length);
+    const first = firstSheetWithCells(workbook);
+    if (!first) {
       note("error", noteOf("every sheet in this workbook is empty"));
       return done([], null);
     }
-    reportHidden(sheet, note); /* plant:hidden-read */
-    const other = workbook.sheets.filter(s => s !== sheet && s.cells.length);
-    if (other.length)
-      note("warning", noteOf("sheets with content in this workbook: {N}. Only \"{SHEET}\" was"
-        + " read; import the others separately", { N: other.length + 1, SHEET: sheet.name }));
-    workbook.unread.forEach(u => note("warning", noteOf("not read on a sheet: {WHAT} (parts: {N}). Such content cannot become replies", { WHAT: { frame: u.what }, N: u.parts })));
+    workbook.unread.forEach(u => note("warning", noteOf("not read on a sheet: {WHAT} (parts: {N}). Such content cannot become replies", { WHAT: { frame: u.what }, N: u.parts }), { loss: true }));
     workbook.notes.forEach(n => {
       if (n.what === "date-not-converted")
         note("warning", noteOf("the cell {REF} is formatted as a date and was read as the number"
@@ -291,28 +421,56 @@ function examine(o) {
           + " stored number \"{STORED}\" was kept", { REF: n.ref, STORED: n.stored }));
       if (n.what === "formula-without-value")
         note("warning", noteOf("the cell {REF} holds a formula and no saved result, so it was read"
-          + " as empty. Open the workbook, let it calculate, save it and import again", { REF: n.ref }));
+          + " as empty. Open the workbook, let it calculate, save it and import again", { REF: n.ref }), { loss: true });
       if (n.what === "error-value")
         note("warning", noteOf("the cell {REF} holds a spreadsheet error and was read as that"
           + " error's own text", { REF: n.ref }));
       if (n.what === "shared-string-missing")
         note("error", noteOf("the cell {REF} points at text this workbook does not hold",
-          { REF: n.ref }));
+          { REF: n.ref }), { loss: true });
     });
-    if (sheet.merges.length)
-      note("warning", noteOf("merged regions on the sheet: {N}. The value of each is in its"
-        + " top-left cell and the rest of the region is empty in the file, so a merged heading"
-        + " reads as one cell and blanks", { N: sheet.merges.length }));
-    const trimmed = trimGrid(sheetGrid(sheet));
-    const grid = trimmed.rows;
-    if (!grid.length) { note("error", noteOf("the sheet has no cell with anything in it")); return done([], null); }
-    if (grid[0].length > 1) {
-      table = gridTable(grid, trimmed.top);
-      rows0 = grid;
-      return done(grid.map(r => r[0]), "table");
+    /* EVERY SHEET THAT HOLDS REPLIES IS READ: one heading a column of text, or holding long text under unfamiliar ones.
+       A hidden sheet is read only where no other holds anything, or where it is named. */
+    const tables = withCells.map(sheet => {
+      const trimmed = trimGrid(sheetGrid(sheet));
+      const grid = trimmed.rows;
+      if (!grid.length || grid[0].length < 2) return { sheet, grid, has: false };
+      const head = headed(grid), down = new Set();
+      const body = fillDown(grid, sheet.merges, trimmed.top, trimmed.left, head.next,
+        r => down.add(trimmed.top + r + 1)).slice(head.next);
+      const has = head.names.some(n => mapColumn(n).field === "body")
+        || !!guessColumns(head.names, h => body.map(r => r[head.names.indexOf(h)]));
+      return { sheet, grid, head, body, top: trimmed.top, down, has };
+    });
+    const wanted = (t) => t.has && (opts.sheets ? opts.sheets.includes(t.sheet.name) : t.sheet.state === "visible" || t.sheet === first);
+    let chosen = tables.filter(wanted);
+    if (!chosen.length) chosen = tables.filter(t => t.sheet === first);
+    sheetsRead = tables.map(t => ({ name: t.sheet.name, rows: t.body ? t.body.filter(filled).length : 0, has: t.has,
+      on: chosen.includes(t) }));
+    chosen.forEach(t => reportHidden(t.sheet, note)); /* plant:hidden-read */
+    const other = tables.filter(t => !chosen.includes(t));
+    if (other.length)
+      note("warning", noteOf("Sheets not read: {NAMES}.", { NAMES: other.map(t => t.sheet.name).join(", ") }),
+        { loss: true });
+    const one = chosen.length === 1 ? chosen[0] : null;
+    if (one && !one.head) {
+      if (!one.grid.length) { note("error", noteOf("the sheet has no cell with anything in it")); return done([], null); }
+      column = one.grid.map(r => String(r[0] == null ? "" : r[0]));
+      return periodicOrColumn();
     }
-    column = grid.map(r => String(r[0] == null ? "" : r[0]));
-    return periodicOrColumn();
+    if (one && withCells.length === 1) {
+      rows0 = [one.head.names].concat(one.body);
+      table = gridTable(rows0, one.top + one.head.next - 1);
+      table.rows.forEach((o) => { if (one.down.has(o.__row)) o.__merged = true; });
+      return done(rows0.map(r => r[0]), "table");
+    }
+    table = sheetsTable(chosen.filter(t => t.head), withCells.length > 1, opts.primary);
+    if (table.unnamed.length)
+      note("warning", noteOf("Some fields have no heading, so they were not imported: {FIELDS}. Add a heading in the file and "
+        + "import again.", { FIELDS: counted(table.unnamed.length, "{N} field", "{N} fields") }),
+        { loss: true, rows: Array.from(new Set(table.unnamed)) });
+    rows0 = [table.head].concat(table.rows.map(r => table.head.map(h => r[h] == null ? "" : r[h])));
+    return done(rows0.map(r => r[0]), "table");
   }
 
   /* A SUPPORT PLATFORM'S JSON EXPORT, read by the same rules
@@ -332,46 +490,65 @@ function examine(o) {
   }
 
   source = "csv";
-  const dec = decode(buf);
+  const dec = decode(buf, opts.encoding);
   encoding = dec.encoding;
   replaced = dec.replaced;
   offsets = dec.offsets || [];
+  sure = dec.sure;
+  samples = dec.samples;
   /* The separator the rows agree on, comma, semicolon or tab;
      a comma where none of the three makes a table, which is what this read before. */
-  const delim = delimiterOf(dec.text);
-  const raw = csvRows(dec.text, delim).filter(r => r.some(v => String(v).trim()));
+  const delim = delimiterOf(dec.text, r => headingRows(r).at);
+  const numbered = csvRows(dec.text, delim).map((r, i) => ({ r, row: i + 1 })).filter(x => x.r.some(v => String(v).trim()));
+  const raw = numbered.map(x => x.r);
   /* A TABLE IS ROWS THAT AGREE, with a header of present names. Max width made a
      comma in one sentence into a spreadsheet; row agreement alone still accepts a
      first line whose second cell is empty, and csvTable then drops every cell
      under that empty name with no note, because spare counts fields past head.length. */
-  const agreed = agreedWidth(raw);
-  if (agreed >= 2 && headerNamesPresent(raw, agreed)) {
-    rows0 = raw;
-    table = csvTable(dec.text, delim);
-    const spare = raw.reduce((a, r) => a + Math.max(0, r.length - table.head.length), 0);
-    const lost = lossesFrom(raw, table.head);
-    if (spare) {
-      const rowsOver = raw.filter(r => r.length > table.head.length).length;
+  const head = headingRows(raw);
+  let grid = raw.length ? [head.names].concat(raw.slice(head.next)) : [];
+  let lines = raw.length ? [numbered[head.at].row].concat(numbered.slice(head.next).map(x => x.row)) : [];
+  const agreed = agreedWidth(grid);
+  /* A text file of replies is not a table for the commas in its lines: unless a heading names a field, its blocks are read where
+     most hold a title and its text. A file of single lines has no replies to tell apart. */
+  if (/\.(txt|text|md)$/i.test(String(opts.name || opts.file || "")) && !head.names.some(n => mapColumn(n).field)) {
+    const blocks = blocksOf(dec.text);
+    if (blocks.length >= 2 && blocks.filter(b => b.length > 1).length * 2 >= blocks.length) return asReplies();
+  }
+  if (agreed >= 2 && headerNamesPresent(grid, agreed)) {
+    /* Only what reads as a table is relabelled, so prose keeps the reading it had. */
+    const bare = unheaded(raw, head);
+    if (bare !== head) {
+      grid = [bare.names].concat(raw.slice(bare.next));
+      lines = [numbered[bare.at].row].concat(numbered.slice(bare.next).map(x => x.row));
+    }
+    rows0 = grid;
+    /* The reader's own table refuses a quote left open; the columns are read from the headings found above. */
+    csvTable(dec.text, delim);
+    table = gridTable(grid, 0);
+    table.rows.forEach((o) => { o.__row = lines[o.__row - 1]; });
+    const lost = lossesFrom(grid, table.head, lines);
+    if (lost.extra) {
       note("warning", noteOf("Some rows have more fields than the heading row, and fields with"
         + " no heading were not imported: {FIELDS} left out, from {ROWS}.", {
-          ROWS: counted(rowsOver, "{N} row", "{N} rows"),
-          FIELDS: counted(spare, "{N} field", "{N} fields"),
-        }));
+          ROWS: counted(lost.extraRows.length, "{N} row", "{N} rows"),
+          FIELDS: counted(lost.extra, "{N} field", "{N} fields"),
+        }), { loss: true, rows: lost.extraRows });
     }
     if (lost.unnamed) {
       note("warning", noteOf("Some fields have no heading, so they were not imported: {FIELDS}. Add a heading in the file and "
         + "import again.", {
           FIELDS: counted(lost.unnamed, "{N} field", "{N} fields"),
-        }));
+        }), { loss: true, rows: lost.unnamedRows });
     }
     if (table.duplicateHeaders.length) {
       note("warning", noteOf("Some names appear more than once in the heading row, and of the"
         + " columns sharing a name only the last was read: {NAMES} repeated, {FIELDS} left out.", {
           NAMES: counted(table.duplicateHeaders.length, "{N} name", "{N} names"),
           FIELDS: counted(lost.overwritten, "{N} field", "{N} fields"),
-        }));
+        }), { loss: true });
     }
-    return done(raw.map(r => r[0]), "table");
+    return done(grid.map(r => r[0]), "table");
   }
   const blankRow = csvRows(dec.text, delim).some(r => !r.some(v => String(v).trim()));
   const blocks = blankRow ? blocksOf(dec.text) : [];
@@ -387,9 +564,7 @@ function examine(o) {
       }
     }
     column = blocks.map(b => b.join("\n"));
-    /* NO CYCLE IS LOOKED FOR AMONG BLOCKS. Blocks that alternate a short reply and a long one
-       come round in a cycle of two by every feature the detector measures, and cutting them
-       into pairs is the confident wrong cut this reading exists to stop. */
+    /* NO CYCLE IS LOOKED FOR AMONG BLOCKS. */
     return periodicOrColumn("its " + blocks.length + " blocks of text have blank lines between"
       + " them and differ in length, so each block was read as one cell and no cycle was looked"
       + " for; nothing in a block was dropped");
@@ -408,6 +583,20 @@ function examine(o) {
   }
   column = raw.map(r => String(r[0] == null ? "" : r[0]));
   return periodicOrColumn();
+
+  /* BLOCKS WITH MORE THAN ONE LINE ARE REPLIES AS A PASTE IS ONE: each block's first line its title. No cycle is looked for
+     among blocks, which would cut a short and a long reply into pairs. */
+  function asReplies() {
+    source = "text";
+    const starts = [];
+    dec.text.split(/\r\n|\n|\r/).forEach((line, i, all) => {
+      if (line.trim() && (i === 0 || !all[i - 1].trim())) starts.push(i + 1);
+    });
+    rows0 = [["Title", "Text"]].concat(splitPaste(dec.text, "").map(x => [x.title, x.body]));
+    table = gridTable(rows0, 0);
+    table.rows.forEach((o) => { o.__row = starts[o.__row - 2]; });
+    return done(rows0.map(r => r[0]), "table");
+  }
 
   /* ---- the two one-column endings, which is where the whole of 641 lives ------------------- */
 
@@ -464,7 +653,7 @@ function examine(o) {
     return {
       source, shape: shape || "empty",
       table: table || { head: [], rows: [], duplicateHeaders: [] },
-      encoding, replaced, offsets,
+      encoding, replaced, offsets, sure, samples, sheets: sheetsRead,
       workbook: workbook
         ? { sheets: workbook.sheets.map(s => ({ name: s.name, state: s.state,
               cells: s.cells.length, rows: s.rows, columns: s.columns,
@@ -529,7 +718,9 @@ function unread(buf) {
 function attempt(o) {
   const opts = o || {};
   const buf = bufOf(opts);
-  try { return { src: examine({ buf, provider: opts.provider || null }), refusal: null }; }
+  try {
+    return { src: examine({ buf, name: opts.file, provider: opts.provider || null, sheets: opts.sheets, encoding: opts.encoding }), refusal: null };
+  }
   catch (e) {
     /* A FAULT IN THE PROGRAM IS NOT A READING THAT FAILED. Only the refusal class - a sentence
        built for a person, carrying its frame (src/refusal.mjs) - becomes a value here. Anything

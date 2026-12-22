@@ -56,6 +56,13 @@ const HTML_NAMED = {
   Zacute: "\u0179", zacute: "\u017a", Zdot: "\u017b", zdot: "\u017c",
 };
 
+/* Only what HTML, or Word writing it, calls a tag is taken out: "<customer name>" and "< 5 kg" are the reply's own words. */
+const MARKUP_TAG = new RegExp("<!--[\\s\\S]*?-->|<![^>]*>|<\\?[^>]*>|<\\s*\\/?\\s*(?:p|div|span|b|strong|i|em|u|s|strike|a|ul|ol|li|h[1-6]|"
+  + "table|thead|tbody|tfoot|tr|td|th|caption|colgroup|col|font|body|html|head|meta|title|link|base|blockquote|pre|code|sup|sub|br|hr|img|"
+  + "del|ins|small|big|center|mark|article|section|header|footer|nav|main|aside|figure|figcaption|label|form|input|button|select|option|"
+  + "textarea|iframe|object|embed|video|audio|source|picture|svg|path|dl|dt|dd|abbr|cite|q|time|kbd|var|samp|address|details|summary|wbr|"
+  + "xml|[a-z][a-z0-9]{0,4}:[a-z][a-z0-9]*)(?=[\\s/>])[^<>]*>", "gi");
+
 function htmlFaithful(html) {
   let s = String(html == null ? "" : html);
   s = s.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
@@ -63,13 +70,29 @@ function htmlFaithful(html) {
   s = dropHtmlBlock(s, "style");
   s = keepLinkAddresses(s);
   s = s.replace(/<\s*br\s*\/?\s*>/gi, "\n");
-  s = s.replace(/<\s*\/\s*(p|div|h[1-6]|li|tr)\s*>/gi, "\n\n");
-  s = s.replace(/<\s*(p|div|h[1-6]|li|tr)(?:\s[^>]*)?>/gi, "");
-  s = s.replace(/<[^>]+>/g, "");
+  s = listLines(s);
+  s = s.replace(/<\s*\/\s*(p|div|h[1-6]|ul|ol|tr)\s*>/gi, "\n\n");
+  s = s.replace(/<\s*(p|div|h[1-6]|tr)(?:\s[^>]*)?>/gi, "");
+  s = s.replace(MARKUP_TAG, "");
   s = decodeHtmlRefs(s);
   s = s.replace(/[ \t]+\n/g, "\n").replace(/\n[ \t]+/g, "\n");
   s = s.replace(/\n{3,}/g, "\n\n");
   return s;
+}
+
+/* A list is shown as its lines, each under a bullet or, in a numbered list, its number. */
+function listLines(s) {
+  const counts = [];
+  return s.replace(/[ \t\n]*<\s*(\/?)\s*(ul|ol|li)(?:\s[^>]*)?>[ \t\n]*/gi, (m, close, tag) => {
+    const t = tag.toLowerCase();
+    if (t !== "li") {
+      if (close) counts.pop(); else counts.push(t === "ol" ? 0 : null);
+      return "\n\n";
+    }
+    if (close) return "";
+    const at = counts.length - 1;
+    return "\n" + (at >= 0 && counts[at] !== null ? ++counts[at] + ". " : "\u2022 ");
+  });
 }
 
 /* A closed block goes, contents and all. A self-closing tag goes and the text after it stays.

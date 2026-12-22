@@ -659,31 +659,37 @@ function importPage(ai, api, uiLang, source) {
   S.ai = ai;
   S.open = { dir: "D", draft: { langs: [{ code: "en" }], tags: [], cards: [] }, lint: { errors: 0, warnings: 0 }, editions: [], project: {}, counts: { cards: 3 } };
   S.screen = "project"; S.section = "import";
-  S.wiz = { pasteDoor: true, file: "", plan: null, step: 0, no: null, pasteText: "", intoDir: "D", into: true, target: "into", override: {} };
+  S.section = "cards";
+  const ACTS = P.page.__get("ACTS");
+  ACTS.import();
+  const im = () => P.page.__get("imHere()");
+  /* A paste already read into one reply, so the page draws its choices and the model's button with no reading stood in. */
+  const paste = (words) => Object.assign(im(), { text: words, R: { replies: [], out: [], same: [], foreign: [], take: ["en"], shelves: [], columns: [],
+    doubled: [], notes: [], sheets: null, encodings: null, changed: {}, primary: "en", unsure: "", matched: 0, byId: false, paste: true, fingerprint: "" } });
   const said = [];
   P.page.__set("sayOnly", (x) => { said.push(x); });
-  return { P, S, asked, said, door: () => P.page.__get("wizDoor")(), main: () => P.page.__get("wizMain")(), ACTS: P.page.__get("ACTS") };
+  const door = () => { P.page.__get("paint")(); return P.page.__get('document.querySelector("#main")').innerHTML; };
+  return { P, S, asked, said, door, im, paste, ACTS };
 }
 await block(async () => {
   const on = importPage(SET), off = importPage(NONE_SET);
   const empty = on.door();
-  on.S.wiz.pasteText = "Some replies";
+  on.paste("Some replies");
   const full = on.door();
-  on.S.wiz = { file: "C:/x/replies.txt", plan: null, no: { read: { source: "csv" } }, intoDir: "D", into: true, target: "into", override: {} };
-  const cover = on.main();
-  on.S.wiz.no = { read: { source: "workbook" } };
-  const book = on.main();
-  const row = full.slice(full.indexOf('data-act="wiz-pick"'));
-  check(/data-act="ai-ask" data-job="import" data-card="" data-lang="" disabled>Split with the organisation&#39;s model</.test(empty)
+  off.paste("Some replies");
+  const none = off.door();
+  const cover = importPage(SET), book = importPage(SET);
+  Object.assign(cover.im(), { bad: "replies.txt", badFile: "C:/x/replies.txt" });
+  Object.assign(book.im(), { bad: "replies.xlsx", badFile: "" });
+  check(/id="imText"/.test(empty) && !/data-job="import"/.test(empty)
     && /data-act="ai-ask" data-job="import" data-card="" data-lang="">Split with the organisation&#39;s model</.test(full)
-    && row.indexOf('data-act="wiz-paste-go"') < row.indexOf('data-job="import"') && /class="btn solid" data-act="wiz-paste-go"/.test(full)
-    && !/data-job="import"/.test(off.door()) && /data-job="import" data-card="C:\/x\/replies\.txt"/.test(cover) && !/data-job="import"/.test(book),
-  "as33 the Import step offers Split with the organisation's model after Split into cards, which stays the solid one, disabled while"
-    + " the box is empty, only while a service is set; the cover of a text file no plan could be made from offers it, a workbook's does not");
+    && !/data-job="import"/.test(none) && /data-job="import" data-card="C:\/x\/replies\.txt"/.test(cover.door()) && !/data-job="import"/.test(book.door()),
+  "as33 the Import page offers Split with the organisation's model once pasted text stands as replies, and only while a service is set;"
+    + " a text file nothing could be made of offers it, a workbook does not");
 });
 await block(async () => {
-  const { S, asked, said, door, ACTS } = importPage(SET);
-  S.wiz.pasteText = "Some replies";
+  const { S, asked, said, door, paste, ACTS } = importPage(SET);
+  paste("Some replies");
   const b = btn("import", "", "");
   await ACTS["ai-ask"](b);
   const line = textOf(door()).replace(/ ([,.)])/g, "$1");
@@ -691,20 +697,19 @@ await block(async () => {
   await ACTS["ai-cancel"](b);
   const back = door();
   await ACTS["ai-ask"](b);
-  const wiz = S.wiz;
   await ACTS["ai-send"](b);
   check(asked[0].slice(0, 6).join("|") === "line|D|import|||Some replies" && sends0 === 0
     && /Sends this text \(18,?400[\s\u00a0]characters\) and the names of the categories and scenarios to gateway\.example\.test, model m-7\./.test(line)
-    && /data-act="wiz-paste-go"/.test(back) && !/data-act="ai-send"/.test(back)
+    && /data-act="ai-ask" data-job="import"/.test(back) && !/data-act="ai-send"/.test(back)
     && asked.filter((a) => a[0] === "send").length === 1 && asked.find((a) => a[0] === "send").slice(1, 3).join("|") === "D|import"
-    && S.wiz === null && S.section === "proposals" && asked.some((a) => a[0] === "open" && a[2] === "D/inbox/model-import.ec")
-    && /^Replies found:[s ]12$/.test(said.join()) && wiz !== null,
+    && !S.imps.D && S.section === "proposals" && asked.some((a) => a[0] === "open" && a[2] === "D/inbox/model-import.ec")
+    && /^Replies found:\s12$/.test(said.join().replace(/\u00a0/g, " ")),
   "as34 the press shows the import's line and sends nothing; Cancel gives the row back; Send sends once through the job's own"
     + " channel, and the proposal opens in Proposals with the count found: " + JSON.stringify(said));
 });
 await block(async () => {
-  const { S, door, ACTS } = importPage(SET, { aiJobSend: async () => ({ error: null, draft: null, proposal: null, failed: { why: "unusable", said: null, sent: true, host: "gateway.example.test" } }) });
-  S.wiz.pasteText = "Some replies";
+  const { S, door, paste, ACTS } = importPage(SET, { aiJobSend: async () => ({ error: null, draft: null, proposal: null, failed: { why: "unusable", said: null, sent: true, host: "gateway.example.test" } }) });
+  paste("Some replies");
   const b = btn("import", "", "");
   await ACTS["ai-ask"](b);
   S.aiJob[P_KEY] = { state: "drafting", line: {} };
@@ -713,18 +718,18 @@ await block(async () => {
   await ACTS["ai-ask"](b);
   await ACTS["ai-send"](b);
   const failed = door();
-  check(/Splitting…/.test(splitting) && /data-act="ai-cancel"/.test(splitting) && /<textarea class="ta" id="wizPaste" rows="14" readonly>/.test(splitting)
-    && /The answer could not be used\. Nothing was added\./.test(textOf(failed)) && /data-act="wiz-paste-go"/.test(failed) && !/readonly/.test(failed),
-  "as35 while it splits the row says Splitting… with Cancel and the box is read-only; after a failure the sentence stands with the"
-    + " row, Split into cards still there");
+  check(/Splitting…/.test(splitting) && /data-act="ai-cancel"/.test(splitting)
+    && /The answer could not be used\. Nothing was added\./.test(textOf(failed)) && /data-act="ai-ask" data-job="import"/.test(failed) && /id="imText"/.test(failed),
+  "as35 while it splits the place says Splitting… with Cancel; after a failure the sentence stands with the model's button again, the"
+    + " text where it was");
 });
 /* as35b: an answer every proposal of which was refused says why in the failure's line itself, not only in its title. */
 const NONE_KEPT_SAID = { frame: "None of the proposed replies reached Review. Refused: {N}. The first was refused because {WHY}{LANGPART}.",
   vars: { N: 1, WHY: { frame: "it has two texts in the same language" }, LANGPART: " (en)" } };
 async function as35bRun(source, uiLang) {
-  const { S, door, ACTS } = importPage(SET, { aiJobSend: async () => ({ error: null, draft: null, proposal: null,
+  const { S, door, paste, ACTS } = importPage(SET, { aiJobSend: async () => ({ error: null, draft: null, proposal: null,
     failed: { why: "unusable", said: NONE_KEPT_SAID, sent: true, host: "gateway.example.test" } }) }, uiLang, source);
-  S.wiz.pasteText = "Some replies";
+  paste("Some replies");
   const b = btn("import", "", "");
   await ACTS["ai-ask"](b);
   delete S.aiJob[P_KEY];
@@ -808,7 +813,7 @@ const JOB1 = [
   ["Splitting… part {N} of {TOTAL}", "Dzielenie… część {N} z {TOTAL}"],
   /* the Polish was "… są w kolejce do przeglądu." before Review became „Do przejrzenia” in Studio's Polish */
   ["{N} of {TOTAL} parts were sent before Cancel; the rest were not. Their replies are in the review queue.", "Przed anulowaniem wysłano części: {N} z {TOTAL}; pozostałych nie wysłano. Odpowiedzi z nich czekają w części Do przejrzenia."],
-  ["This text is {CHARS}, and one import carries at most {MAX}, so nothing was sent. A shorter part of it can be brought in instead, or the whole of it split with Split into replies, which sends nothing.", "Ten tekst ma {CHARS}, a jeden import obejmuje najwyżej {MAX}, więc nic nie zostało wysłane. Zamiast tego można wczytać jego krótszą część albo podzielić całość przyciskiem Podziel na odpowiedzi, który niczego nie wysyła."],
+  ["This text is {CHARS}, and one import carries at most {MAX}, so nothing was sent. A shorter part of it can be brought in instead, or the whole of it pasted on the Import page, which splits it and sends nothing.", "Ten tekst ma {CHARS}, a jeden import obejmuje najwyżej {MAX}, więc nic nie zostało wysłane. Zamiast tego można wczytać jego krótszą część albo wkleić całość na stronie importu, która podzieli ją, niczego nie wysyłając."],
 ];
 await block(async () => {
   const off = rowsOff(JOB1);
@@ -929,10 +934,10 @@ await block(async () => {
   const was = inboxNames();
   const r = await press(sh, dir, "import", "", "", T61300, "");
   const asks = askedCount;
-  const { S, door, ACTS } = importPage(SET, {
+  const { door, paste, ACTS } = importPage(SET, {
     aiJobSend: async () => r
   });
-  S.wiz.pasteText = T61300;
+  paste(T61300);
   const b = btn("import", "", "");
   await ACTS["ai-ask"](b);
   await ACTS["ai-send"](b);
@@ -972,11 +977,11 @@ await block(async () => {
   const was = sh.sent.length;
   const line = await call(sh, "studio:ai-job-line", dir, "import", "", "", T200001, "");
   const send = await press(sh, dir, "import", "", "", T200001, "");
-  const { S, door, ACTS } = importPage(SET, {
+  const { door, paste, ACTS } = importPage(SET, {
     aiJobLine: async () => line,
     aiJobSend: async () => send,
   });
-  S.wiz.pasteText = T200001;
+  paste(T200001);
   const b = btn("import", "", "");
   await ACTS["ai-ask"](b);
   const ceilingText = textOf(door()).replace(/ ([,.)])/g, "$1");
@@ -990,36 +995,23 @@ await block(async () => {
   const enPage = importPage(SET, {
     aiJobSend: async () => ({ error: null, draft: null, proposal: { file: "D/inbox/model-import.ec", name: "model-import.ec", cards: 17, byLang: p14pl3en }, failed: null }),
   }, "en");
-  enPage.S.wiz.pasteText = "17 replies";
+  enPage.paste("17 replies");
   await enPage.ACTS["ai-ask"](btn("import", "", ""));
   await enPage.ACTS["ai-send"](btn("import", "", ""));
 
   const plPage = importPage(SET, {
     aiJobSend: async () => ({ error: null, draft: null, proposal: { file: "D/inbox/model-import.ec", name: "model-import.ec", cards: 17, byLang: p14pl3en }, failed: null }),
   }, "pl");
-  plPage.S.wiz.pasteText = "17 odpowiedzi";
+  plPage.paste("17 odpowiedzi");
   await plPage.ACTS["ai-ask"](btn("import", "", ""));
   await plPage.ACTS["ai-send"](btn("import", "", ""));
-
-  /* Local split keeps today's bare line */
-  const localEn = importPage(SET, {}, "en");
-  localEn.S.wiz.pasteReplies = 17;
-  localEn.S.wiz.pasteRead = true;
-  const localEnMain = textOf(localEn.main());
-
-  const localPl = importPage(SET, {}, "pl");
-  localPl.S.wiz.pasteReplies = 17;
-  localPl.S.wiz.pasteRead = true;
-  const localPlMain = textOf(localPl.main());
 
   /* T() binds a count to the word before it with a no-break space, as everywhere in Studio: the words compare with it read
      as a plain space, so the product keeps its typography. */
   const plain = (said) => said.join().replace(/ /g, " ");
   check(plain(enPage.said) === "Replies found: 17 (Polish: 14, English: 3)"
-    && plain(plPage.said) === "Znalezione odpowiedzi: 17 (polski: 14, angielski: 3)"
-    && /Replies found:\s*17/.test(localEnMain) && !/Replies found:\s*17\s*\(/.test(localEnMain)
-    && /Znalezione odpowiedzi:\s*17/.test(localPlMain) && !/Znalezione odpowiedzi:\s*17\s*\(/.test(localPlMain),
-  "as45 after a model split Studio names the languages found and their reply counts in English (Polish: 14, English: 3) and Polish with lower-case names (polski: 14, angielski: 3); a local split keeps the bare line");
+    && plain(plPage.said) === "Znalezione odpowiedzi: 17 (polski: 14, angielski: 3)",
+  "as45 after a model split Studio names the languages found and their reply counts in English (Polish: 14, English: 3) and Polish with lower-case names (polski: 14, angielski: 3)");
 });
 
 await block(async () => {
@@ -1455,12 +1447,12 @@ async function droppedRun(source) {
     const still = !!S.aiJob["language|c1|pl"];
     await ACTS["ai-send"](btn("language", "c1", "pl"));
     if (still || asked.some((a) => a[0] === "send")) left.push("the reply a translation is asked from: line " + still); }
-  for (const [name, change] of [["the paste box", (S) => { S.wiz.pasteText = "Other replies"; }], ["another catalog's import", (S) => { S.wiz = Object.assign({}, S.wiz, { intoDir: "E" }); }]]) {
-    const { S, ACTS, asked, door } = importPage(SET, {}, "en", source);
-    S.wiz.pasteText = "Some replies";
+  for (const [name, change] of [["the paste box", (im) => { im.text = "Other replies"; }], ["another catalog's import", (im) => { im.key = "E"; }]]) {
+    const { ACTS, asked, door, im, paste } = importPage(SET, {}, "en", source);
+    paste("Some replies");
     await ACTS["ai-ask"](btn("import", "", ""));
     const was = /data-act="ai-send"/.test(door());
-    change(S);
+    change(im());
     const seen = /data-act="ai-send"/.test(door());
     await ACTS["ai-send"](btn("import", "", ""));
     if (!was || seen || asked.some((a) => a[0] === "send")) left.push(name + ": Send drawn " + seen);

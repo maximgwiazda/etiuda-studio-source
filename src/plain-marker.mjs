@@ -31,7 +31,6 @@ export const MARKER_HERE = "The line {LINE} marks a step or an alternative, and 
 export const MARKER_THERE = {
   replace: "Nothing was replaced. In the reply “{TITLE}”, the line {LINE} would mark a step or an alternative, but that reply is a single text. Change the replacement text, or leave that reply out.",
   restore: "Nothing was restored. In the reply “{TITLE}”, the line {LINE} would mark a step or an alternative, but that reply is a single text.",
-  sheet: "Nothing was imported. In the reply “{TITLE}”, the line {LINE} would mark a step or an alternative, but that reply is a single text. Change or remove that line in the spreadsheet, then import it again.",
   file: "The catalog was not created. In the reply “{TITLE}”, the line {LINE} would mark a step or an alternative, but that reply is a single text. Change or remove that line in the file, then import it again.",
   catalog: "The catalog was not created. In the reply “{TITLE}”, the line {LINE} would mark a step or an alternative, but that reply is a single text.",
   paste: "The catalog was not created. In the reply “{TITLE}”, the line {LINE} would mark a step or an alternative, but that reply is a single text. Change or remove that line in the text, then import it again.",

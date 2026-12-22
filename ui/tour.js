@@ -82,7 +82,7 @@
   }
 
   /* ---- what the tour has opened, and gives back ------------------------------------------------------------------------------- */
-  const run = { loans: [], reply: "", win: "", before: null, had: false, clickedAt: 0, saved: false, editFrom: 0, inserted: false, change: 0, settingsMine: false, busy: false, settling: false, moving: false, away: false, adding: false, decided: "", resumePending: false, noteOff: null };
+  const run = { loans: [], reply: "", win: "", before: null, had: false, clickedAt: 0, saved: false, editFrom: 0, inserted: false, change: 0, settingsMine: false, busy: false, settling: false, moving: false, away: false, adding: false, decided: "", resumePending: false };
   const lend = (undo) => run.loans.push(undo);
   function giveBack() {
     const loans = run.loans.splice(0).reverse();
@@ -131,7 +131,6 @@
     return c && /^check:[^:]*:comm/.test(c.getAttribute("data-key") || "") ? first('[data-act="stk-a"][data-a="yes"]', c) : null;
   };
   const REAL_WELCOME = "Studio is where one person keeps the replies a whole team sends. This tour shows it on the practice catalog, and changes and publishes nothing there.";
-  const NOTE_IMPORT = "The tour would close the open import. Finish or cancel the import first, then start the tour.";
   const INVITE = "How one person keeps the wording the whole team sends. About\u00a030\u00a0short steps, and the tour can be left at any point.";
   const BACK = { title: "The practice catalog", body: "The next steps are about this catalog. Click its tab to carry on." };
 
@@ -218,13 +217,13 @@
     { id: "newreply", title: "A new reply", body: "<b>+</b> opens the same kind of window, empty. A title, a category and a text are enough, and nothing is written until <b>Create</b>.", at: "practice", ask: "next", prefer: "left", ring: () => first("#discNew") },
     { id: "import", title: "Import", body: "Brings in many replies at once, pasted from OneNote, Word or Google Docs, or from a file. Studio splits the text into replies, and they wait in Review.", at: "practice", ask: "next", padTop: 2,
       stand: async () => {
-        /* An import of the person's own, begun since the tour started, is rung and left as it is. */
-        const mine = !S.wiz;
-        if (mine) ACTS.import();
-        await waitFor(() => first("#wizPaste"), 2500);
-        if (mine) lend(() => { if (S.wiz) ACTS["wiz-cancel"](); });
+        /* An import of the person's own that waits is rung and left as it is. */
+        const waits = () => !!(S.open && S.imps[S.open.dir]), mine = !waits();
+        ACTS.import();
+        await waitFor(() => first("#imText") || first("#imSay"), 2500);
+        if (mine) lend(() => { if (waits() && S.section === "import") ACTS["im-cancel"](); });
       },
-      ring: () => first("#wizPaste") },
+      ring: () => first("#imText") || first("#imSay") },
     { id: "find", title: "Find and replace", body: "Changes a word across reply titles, texts and Quick facts. Every match starts ticked, and any can be unticked first.", at: "practice", ask: "next",
       stand: async () => {
         /* A find strip of the person's own is rung and left, with its search. */
@@ -559,7 +558,6 @@
     giveBack();
     giveDecision();
     closeSettings();
-    if (run.noteOff) run.noteOff();
     const root = $("#tourRoot");
     root.hidden = true; root.classList.remove("on"); root.classList.remove("over"); root.classList.remove("in-editor"); root.setAttribute("aria-hidden", "true");
     /* Nothing of it is written (the shell is not asked while nobody is signed in): what the shell keeps is as it was, so a tour a sign-out
@@ -584,12 +582,10 @@
   }
 
   /** Starts or resumes the tour on the step it stood at, or the next one that is on. */
-  async function tourRun(from) {
+  async function tourRun() {
     if (run.moving) return;
     /* Nor with nobody signed in, nor while an account switch holds the page. */
     if (core.studioDoorState(S).state !== "none" || S.soBusy) return;
-    /* The tour does not start over an import that is open: landing on a step would drop it. Asked for, it says why, at what was pressed. */
-    if (S.wiz) { if (from) tourNote(from); return; }
     if (S.cover) { S.cover = null; S.plan = null; paint(); }
     const st = tourState();
     run.settingsMine = false; run.win = ""; run.before = null; run.had = false;
@@ -613,27 +609,6 @@
     return tourRun();
   }
 
-  /* ---- the note a start asked over an open import gets, hung from what was pressed ------------------------------------------------- */
-  function tourNote(from) {
-    const box = $("#tourNote");
-    if (!box) return;
-    /* The Menu closes on the press and takes its rows with it: the note hangs from the button that opened it. */
-    const at = from && (!from.isConnected || (from.closest && from.closest("#menuList"))) ? $("#btnMenu") : from;
-    if (!at || !at.getBoundingClientRect) return;
-    onScreen("tour");
-    $("#tourNoteBody").textContent = T("The tour would close the open import. Finish or cancel the import first, then start the tour.");
-    onScreen("chrome");
-    box.hidden = false;
-    const b = at.getBoundingClientRect();
-    tourPlace(box, { top: b.top, left: b.left, width: b.width, height: b.height }, { width: 320 });
-    if (run.noteOff) run.noteOff();
-    /* It goes as Studio's other bubbles go: on a press elsewhere, or Escape. */
-    const off = () => { box.hidden = true; document.removeEventListener("click", away, true); document.removeEventListener("keydown", key, true); run.noteOff = null; };
-    const away = (e) => { if (!box.contains(e.target)) off(); };
-    const key = (e) => { if (e.key === "Escape") off(); };
-    run.noteOff = off;
-    setTimeout(() => { document.addEventListener("click", away, true); document.addEventListener("keydown", key, true); }, 0);
-  }
 
   /* ---- the invite: offered only where the tour can run ---------------------------------------------------------------------------- */
   function tourInvitePaint() {
@@ -659,9 +634,9 @@
     "tour-next": () => { tourNext(); },
     "tour-prev": () => { tourPrev(); },
     "tour-skip": () => { tourClose(false); },
-    "tour-start": (el) => { tourRun(el); },
+    "tour-start": () => { tourRun(); },
     "tour-not-now": async () => { await tourSet({ offered: true }); tourInvitePaint(); },
-    "tour-show": (el) => { tourRun(el); },
+    "tour-show": () => { tourRun(); },
     /* Step 31's second button: the tour ends, and the practice catalog's tab closes. */
     "tour-close-practice": async () => {
       const p = practice();
@@ -688,7 +663,7 @@
     count: STEPS.length,
     keys: STEPS.map((s) => s.id),
     asks: STEPS.map((s) => s.ask),
-    strings: STEPS.map((s) => s.title).concat(STEPS.map((s) => s.body), [BACK.title, BACK.body, REAL_WELCOME, NOTE_IMPORT, INVITE, "Catalogs", "Every catalog this Studio holds, with the state of its draft and its findings. The tour needs the practice catalog. Click <b>Add the practice catalog</b>.", "With a team", "With a team it shows the checks, and <b>Confirm</b> sends the revision to every team member. The first one asks before it loads; later ones load by themselves, between conversations. Click <b>Cancel</b>.", "Add the practice catalog", "Close the practice catalog"]),
+    strings: STEPS.map((s) => s.title).concat(STEPS.map((s) => s.body), [BACK.title, BACK.body, REAL_WELCOME, INVITE, "Catalogs", "Every catalog this Studio holds, with the state of its draft and its findings. The tour needs the practice catalog. Click <b>Add the practice catalog</b>.", "With a team", "With a team it shows the checks, and <b>Confirm</b> sends the revision to every team member. The first one asks before it loads; later ones load by themselves, between conversations. Click <b>Cancel</b>.", "Add the practice catalog", "Close the practice catalog"]),
   };
 
   return { TOUR: STEPS, TOUR_ACTS, tourState, tourAway, tourClose, tourInvitePaint, tourRepaint, tourResume, tourRun, tourSet };

@@ -118,15 +118,17 @@ async function exportCsv(opts) {
   const macrosAt = path.join(outDir, "macros.csv");
   const catsAt = path.join(outDir, "categories.csv");
   const intentsAt = path.join(outDir, "intents.csv");
-  fs.writeFileSync(macrosAt, csv([head].concat(rows)));
-  fs.writeFileSync(catsAt, csv([["key", "label"].concat(others.map(code => "label_" + code))].concat(shelves.map(t => {
+  /* The mark Excel reads as UTF-8; without it a Polish Excel opens the letters broken and saves them so. */
+  const write = (at, table) => fs.writeFileSync(at, "\uFEFF" + csv(table));
+  write(macrosAt, [head].concat(rows));
+  write(catsAt, [["key", "label"].concat(others.map(code => "label_" + code))].concat(shelves.map(t => {
     const k = keyOf(F, t.id);
     const label = ((t.label || {})[primary]) || k;
     return [k, String(label || "")].concat(others.map(code => String(((t.label || {})[code]) || "")));
-  }))));
+  })));
   const topicCols = topics ? codes : [];
-  fs.writeFileSync(intentsAt, csv([["clause_" + primary].concat(others.map(code => "clause_" + code), topicCols.map(code => "topic_" + code))].concat(
-    requests.map(t => [formOf(t, "clause", primary)].concat(others.map(code => formOf(t, "clause", code)), topicCols.map(code => formOf(t, "topic", code)))))));
+  write(intentsAt, [["clause_" + primary].concat(others.map(code => "clause_" + code), topicCols.map(code => "topic_" + code))].concat(
+    requests.map(t => [formOf(t, "clause", primary)].concat(others.map(code => formOf(t, "clause", code)), topicCols.map(code => formOf(t, "topic", code))))));
   return {
     macros: macrosAt, categories: catsAt, intents: intentsAt,
     cards: cards.length, cats: shelves.length, intents: requests.length, primary,

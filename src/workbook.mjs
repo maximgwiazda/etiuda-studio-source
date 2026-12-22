@@ -250,7 +250,14 @@ function textOf(fragment) {
   const xml = dropElement(String(fragment), "rPh");
   let out = "";
   scanTags(xml, "t", (_attr, inner) => { out += unescapeXml(inner); });
-  return out;
+  return escaped(out);
+}
+
+/* A workbook writes a character XML cannot hold as _xHHHH_, a carriage return the commonest; an underscore that would read
+   so is written _x005F_. One pass reads both. */
+function escaped(s) {
+  return s.indexOf("_x") < 0 ? s
+    : s.replace(/_x([0-9A-Fa-f]{4})_/g, (m, h) => String.fromCharCode(parseInt(h, 16))).replace(/\r\n?/g, "\n");
 }
 
 /** The shared string table, in index order. */
@@ -432,7 +439,7 @@ function readCell(a, content, strings, styles, notes, row, col) {
     return v === "" ? null : Object.assign(base, { kind: "text", value: v });
   }
   if (type === "str") {
-    return raw === "" ? null : Object.assign(base, { kind: "text", value: raw });
+    return raw === "" ? null : Object.assign(base, { kind: "text", value: escaped(raw) });
   }
   if (type === "b") {
     return Object.assign(base, { kind: "boolean", value: raw === "1" ? "TRUE" : "FALSE" });

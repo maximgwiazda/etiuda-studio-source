@@ -11,7 +11,7 @@
  *   iw1  studio:open confines the directory to a direct child of the projects root
  *   iw3  studio:proposal-open, proposal-decide and proposal-revert take a file only in that
  *        catalog's inbox, and open and decide also a file in its desks folder
- *   iw4  studio:import-plan and import-land take an empty into, or a listed catalog
+ *   iw4  studio:import-read and import-send take an empty into, or a listed catalog
  *   iw5  studio:show and studio:reveal take a listed catalog, a pick, a file inside one of
  *        those, or a file in that catalog's stored team folder; run again as iw5j with the projects
  *        folder behind a junction, so its spelling is not its real path
@@ -435,7 +435,7 @@ async function iw3(mainPath) {
   }
 }
 
-const IMPORT_VERBS = new Set(["importPlan", "importLand"]);
+const IMPORT_VERBS = new Set(["importRead", "importSend"]);
 
 function importQuiet(got, needle) {
   const text = JSON.stringify(got.r || {});
@@ -468,18 +468,18 @@ async function iw4(mainPath) {
     const pick = await shell.ask("studio:import-pick", "t", {});
     const hostile = hostileOf(shell.projects);
     watch.push(hostile.away, path.resolve(hostile.dotdot), hostile.unc);
-    const outside = await askImport(shell, "studio:import-plan", file, hostile.away);
-    const dot = await askImport(shell, "studio:import-land", file, hostile.dotdot);
-    const unc = await askImport(shell, "studio:import-plan", file, hostile.unc);
-    const dotName = await askImport(shell, "studio:import-plan", file, ".");
-    const blank = await askImport(shell, "studio:import-land", file, "   ");
-    const emptyPlan = await askImport(shell, "studio:import-plan", file, "");
-    const emptyLand = await askImport(shell, "studio:import-land", file, null);
+    const outside = await askImport(shell, "studio:import-read", file, hostile.away);
+    const dot = await askImport(shell, "studio:import-send", file, hostile.dotdot);
+    const unc = await askImport(shell, "studio:import-read", file, hostile.unc);
+    const dotName = await askImport(shell, "studio:import-read", file, ".");
+    const blank = await askImport(shell, "studio:import-send", file, "   ");
+    const emptyPlan = await askImport(shell, "studio:import-read", file, "");
+    const emptyLand = await askImport(shell, "studio:import-send", file, null);
     const listed = path.join(shell.projects, "Harbour lamps");
     fs.mkdirSync(listed, { recursive: true });
-    const named = await askImport(shell, "studio:import-land", file, "Harbour lamps");
+    const named = await askImport(shell, "studio:import-send", file, "Harbour lamps");
     const stranger = path.join(shell.ud, "other.csv");
-    const unpicked = await askImport(shell, "studio:import-plan", stranger, hostile.away);
+    const unpicked = await askImport(shell, "studio:import-read", stranger, hostile.away);
     return {
       pick, outside, dot, unc, dotName, blank, emptyPlan, emptyLand, named, unpicked,
       file, away: hostile.away, listed: path.resolve(listed),
@@ -508,7 +508,7 @@ async function plantIw4() {
     fs.writeFileSync(plantedPath, plantText(checkout, IMPORT_MARK, IMPORT_LIFTED, "shell/main.js"));
     const got = await iw4(plantedPath);
     const arg = got.outside.calls.length === 1 ? String(got.outside.calls[0][4]) : "";
-    const letThrough = got.outside.calls.length === 1 && got.outside.calls[0][0] === "importPlan"
+    const letThrough = got.outside.calls.length === 1 && got.outside.calls[0][0] === "importRead"
       && path.resolve(arg) === path.resolve(got.away);
     if (!letThrough) fail("iw4 plant", "lifting the target check still refused the page's folder: " + JSON.stringify({
       error: got.outside.r && got.outside.r.error, arg,
@@ -1393,14 +1393,14 @@ async function main() {
         fs: gotOne.touched.map((h) => h.name).slice(0, 6),
       }));
     }
-    const emptyPlanOk = importTook(got.emptyPlan, "importPlan", "");
-    const emptyLandOk = importTook(got.emptyLand, "importLand", "");
-    const namedOk = importTook(got.named, "importLand", got.listed);
+    const emptyPlanOk = importTook(got.emptyPlan, "importRead", "");
+    const emptyLandOk = importTook(got.emptyLand, "importSend", "");
+    const namedOk = importTook(got.named, "importSend", got.listed);
     const unpickedOk = got.unpicked.r == null && got.unpicked.calls.length === 0
       && got.unpicked.touched.length === 0;
     const pickOk = !!(got.pick && got.pick.file && path.resolve(String(got.pick.file)) === path.resolve(got.file));
-    if (pickOk && emptyPlanOk && emptyLandOk) keep("iw4 an empty target still plans and lands the file the pick answered");
-    else fail("iw4 an empty target still plans and lands the file the pick answered", JSON.stringify({
+    if (pickOk && emptyPlanOk && emptyLandOk) keep("iw4 an empty target still reads and sends the file the pick answered");
+    else fail("iw4 an empty target still reads and sends the file the pick answered", JSON.stringify({
       pick: got.pick && got.pick.file,
       plan: got.emptyPlan.calls.map((c) => c[4]),
       land: got.emptyLand.calls.map((c) => [c[0], c[4]]),

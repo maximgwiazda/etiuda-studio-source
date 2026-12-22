@@ -680,8 +680,8 @@ const CHECKS = {
     if (!(await w.press("Import replies"))) return no("ir1", "no Import replies row");
     await sleep(300);
     const S = w.P.S;
-    if (S.screen !== "project" || !S.open || S.open.dir !== w.lamps.dir || S.section !== "import" || !S.wiz)
-      return no("ir1", "the import did not open in the catalog: " + JSON.stringify({ screen: S.screen, dir: S.open && S.open.dir, section: S.section, wiz: !!S.wiz }));
+    if (S.screen !== "project" || !S.open || S.open.dir !== w.lamps.dir || S.section !== "import" || !S.imps[w.lamps.dir])
+      return no("ir1", "the import did not open in the catalog: " + JSON.stringify({ screen: S.screen, dir: S.open && S.open.dir, section: S.section, imp: !!S.imps[w.lamps.dir] }));
     return true;
   },
   async cf2() {

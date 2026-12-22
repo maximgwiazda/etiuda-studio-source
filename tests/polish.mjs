@@ -278,14 +278,9 @@ async function walkEverything(page, projectDir) {
   return seen;
 }
 
-/* THE WIZARD'S THREE COVERS, WALKED IN A WINDOW OF THEIR OWN. The copywriter's pass put 44 of
-   its 66 new pairs on this one screen and no walk painted it before 2026-09-18, so the words
-   were declared and never read. It cannot join the walk above: the Import rail row IS the
-   picker, so a window that answers the picker never paints the affordance the walk grabs as
-   `import`, and the rail is the wizard's while the wizard is up, which leaves the loop's next
-   press with nothing to click. Hence a second window per language, each with its own pile and
-   its own project to land in - a landing writes a NEW project folder and refuses one already
-   there, so the Polish walk and the English control may not share either. */
+/* THE IMPORT PAGE, WALKED IN A WINDOW OF ITS OWN, so that its words are painted and read as well as declared. It cannot join
+   the walk above: the Import rail row is the picker there, and a send as a new catalog writes a new project folder and refuses
+   one already there, so the Polish walk and the English control each take their own pile and project. */
 async function walkWizard(page, projectDir) {
   const seen = {};
   const press = async (sel, ms) => {
@@ -296,23 +291,18 @@ async function walkWizard(page, projectDir) {
 
   await openFromLibrary(page, projectDir);
   await sleep(700);
-  /* The chrome row opens the paste door. Choose a file is the pick the window answers. */
+  /* The chrome row opens the Import page. Choose a file is the pick the window answers. */
   await press('[data-act="import"]', 400);
-  await press('[data-act="wiz-pick"]', 1800);
-  await settleOn(page, '!!document.querySelector(\'[data-act="wiz-into"]\')', { bound: 30000 });
-  await grab("wizard-columns");
-  /* AS A NEW PROJECT, SAID OUT LOUD (board 539). Since the first step offers the choice and
-     opens on "into this project", the walk has to answer it to reach a third cover at all: the
-     other answer ends at the review queue and writes no draft. Pressing it also puts both words
-     of the new control through the language walk, which is what this gate is for. */
-  await press('[data-act="wiz-into"][data-v="new"]', 500);
-  await settleOn(page, '!!document.querySelector(\'#foot [data-act="wiz-land"]:not([data-v])\')', { bound: 30000 });
-  await grab("wizard-columns");
-  /* THERE IS NO MIDDLE COVER: Next on a new catalog's first cover is the landing (step 1, screen "import2"), so the
-     walk's "wizard-look" stop is gone, old: columns, look, landed; new: columns, landed. */
-  await press('#foot [data-act="wiz-land"]', 2000);
-  await settleOn(page, '(window.STUDIO_READY || {}).screen === "import2"', { bound: 30000 });
-  await grab("wizard-landed");
+  await press('[data-act="im-pick"]', 1800);
+  await settleOn(page, '!!document.querySelector(\'[data-act="im-send"]:not([disabled])\')', { bound: 30000 });
+  await grab("import-file");
+  /* AS A NEW CATALOG, so that both words of the control go through the language walk and the send writes a catalog. */
+  await press('[data-act="im-to"][data-v="new"]', 800);
+  await settleOn(page, '!!document.querySelector(\'[data-act="im-send"]:not([disabled])\')', { bound: 30000 });
+  await grab("import-new");
+  await press('[data-act="im-send"]', 2000);
+  await settleOn(page, '(window.STUDIO_READY || {}).screen === "cards"', { bound: 30000 });
+  await grab("import-landed");
   return seen;
 }
 
@@ -503,7 +493,7 @@ function missingMembers(seen, required, ordered) {
   return missing;
 }
 
-const SCREEN_KEYS = ["chrome","projects","paths","cards","tags","lint","facts","import","archive","stats","queue","wizard","publish","new","tag","card","upgrade","settings","about","audit","langs","tour","desks","team","key","variables","changes"];
+const SCREEN_KEYS = ["chrome","projects","paths","cards","tags","lint","facts","import","archive","stats","queue","publish","new","tag","card","upgrade","settings","about","audit","langs","tour","desks","team","key","variables","changes"];
 function screensHeld(plScreens, enScreens) {
   const missing = missingMembers(plScreens, SCREEN_KEYS, true);
   const untranslated = (enScreens || []).map(s => String(s));
@@ -511,7 +501,7 @@ function screensHeld(plScreens, enScreens) {
   return { ok: missing.length === 0 && untranslated.length === 0, missing, untranslated };
 }
 /* No date is said as so long ago, so no count of days stands here (tests/date-style.mjs ds7). */
-const FEW_KEYS = ["{N} alternatives","{N} steps","{N} parts","{N} other changes","{N} scenarios selected","Select its {N} replies","{N} revs","{N} replies","{N} places","{N} replies selected","{N} findings","{N} errors","{N} warnings","{N} rows","{N} columns","{N} uses","{N} categories","{N} scenarios","{N} changes","{N} problems","{N} unexpected differences","{N} pairs","{N} cells","{N} times","{N} more replies","{N} asks","{N} characters","{N} revisions kept","{N} new replies","{N} labels","{N} removals","{N} catalog fields","{N} fields","{N} names","{N} more paths on the map","{N} findings","{N} words","{N} replies changed","{N} replies retired","{N} replies as in rev {REV}","{N} replies go out in rev {REV}","{N} replies, every one new","{N} computers that have reported","{N} more are named and not admitted yet."];
+const FEW_KEYS = ["{N} alternatives","{N} steps","{N} parts","{N} other changes","{N} scenarios selected","Select its {N} replies","{N} revs","{N} replies","{N} places","{N} replies selected","{N} findings","{N} errors","{N} warnings","{N} rows","{N} columns","{N} uses","{N} categories","{N} scenarios","{N} changes","{N} problems","{N} unexpected differences","{N} pairs","{N} cells","{N} times","{N} more replies","{N} asks","{N} characters","{N} revisions kept","{N} new replies","{N} labels","{N} removals","{N} catalog fields","{N} fields","{N} names","{N} more paths on the map","{N} findings","{N} words","{N} replies changed","{N} replies retired","{N} replies as in rev {REV}","{N} replies go out in rev {REV}","{N} replies, every one new","{N} more are named and not admitted yet."];
 function fewFormsHeld(few, plainLen) {
   const missing = missingMembers(few, FEW_KEYS, false);
   if ((few || []).length < FEW_KEYS.length) missing.push("few-forms under " + FEW_KEYS.length);
@@ -524,12 +514,12 @@ function walkHeld(names) {
   if ((names || []).length < WALK_SCREENS.length) missing.push("screens under " + WALK_SCREENS.length);
   return { ok: missing.length === 0, missing };
 }
-const WIZARD_KEYS = ["wizard-columns","wizard-landed"];
+const WIZARD_KEYS = ["import-file","import-new","import-landed"];
 function wizardWalkHeld(plKeys, enKeys, plNodes, enNodes) {
   const missing = missingMembers(plKeys, WIZARD_KEYS, true)
     .concat(missingMembers(enKeys, WIZARD_KEYS, true).map(k => "en " + k));
-  if ((plNodes || []).indexOf("Zapisane jako szkic") < 0) missing.push("Zapisane jako szkic");
-  if ((enNodes || []).indexOf("Landed as a draft") < 0) missing.push("Landed as a draft");
+  if (!(plNodes || []).some((n) => n.indexOf("Utworzono katalog") === 0)) missing.push("Utworzono katalog");
+  if (!(enNodes || []).some((n) => n.indexOf("Catalog created") === 0)) missing.push("Catalog created");
   if ((plKeys || []).length < WIZARD_KEYS.length) missing.push("pl covers under " + WIZARD_KEYS.length);
   if ((enKeys || []).length < WIZARD_KEYS.length) missing.push("en covers under " + WIZARD_KEYS.length);
   return { ok: missing.length === 0, missing };
@@ -747,7 +737,7 @@ async function main(argv) {
     enSeen = await walkEverything(w2.page, clean);
   } finally { await w2.shut(); }
 
-  /* ---- 2b AND 3b. THE WIZARD, IN BOTH LANGUAGES ------------------------------------------- */
+  /* ---- 2b AND 3b. THE IMPORT PAGE, IN BOTH LANGUAGES ------------------------------------------- */
 
   const w4 = await open(projects, "pl", pilePl, "wiz-pl");
   let plWiz = null;
@@ -760,13 +750,13 @@ async function main(argv) {
   /* THE SENTENCE THIS LEG PRINTS IS THE MEASURE. The third cover's opening line carries three
      counted nouns at once, so a reader of the record sees the Polish forms the rule produced
      beside the English the same import wrote, on a real screen rather than in the table. */
-  const landedLine = (w, re) => (((w["wizard-landed"] || {}).nodes) || []).find(n => re.test(n)) || "";
-  const plLine = landedLine(plWiz, /^\d+ odpowied/), enLine = landedLine(enWiz, /^\d+ replies/);
+  const countLine = (w, re) => (((w["import-new"] || {}).runs) || []).find(n => re.test(n)) || "";
+  const plLine = countLine(plWiz, /^\d+[\s\u00a0]odpowied/), enLine = countLine(enWiz, /^\d+[\s\u00a0]replies/);
   const wiz = wizardWalkHeld(Object.keys(plWiz || {}), Object.keys(enWiz || {}),
-    ((plWiz || {})["wizard-landed"] || {}).nodes, ((enWiz || {})["wizard-landed"] || {}).nodes);
+    ((plWiz || {})["import-landed"] || {}).nodes, ((enWiz || {})["import-landed"] || {}).nodes);
   check(wiz.ok && plLine && enLine,
-    "2b the wizard's covers were walked in each language and the third landed a draft in"
-    + " both, its counts inflected on the screen"
+    "2b the Import page was walked in each language and made a catalog in both, its counts"
+    + " inflected on the screen"
     + (wiz.missing.length ? ", missing " + wiz.missing.join(", ") : "")
     + ": pl " + JSON.stringify((plLine || "").split(".")[0])
     + ", en " + JSON.stringify((enLine || "").split(".")[0]));
@@ -860,7 +850,7 @@ async function main(argv) {
   /* THE FILE'S OWN COLUMN NAMES are the customer's words, which the wizard shows as the file has them: one that is also a key of the
      table ("category", "role") is not a label left in English. The mapping select's field words are held to the table by 5b. */
   const fileHeads = fs.readFileSync(pilePl, "utf8").split(/\r?\n/)[0].split(",");
-  const plLabels = plFlat.filter(([screen, v]) => !(screen.indexOf("wizard") === 0 && fileHeads.indexOf(v) >= 0));
+  const plLabels = plFlat.filter(([screen, v]) => !(screen.indexOf("import") === 0 && fileHeads.indexOf(v) >= 0));
   const leftEnglish = hits(plLabels, differing.filter(k => ENDONYMS.indexOf(k) < 0));
   check(leftEnglish.length === 0, "4d no English label survives anywhere on the Polish screens"
     + (leftEnglish.length ? ": " + leftEnglish.slice(0, 6).join(" | ") : ""));

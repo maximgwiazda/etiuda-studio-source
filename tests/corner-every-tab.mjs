@@ -276,7 +276,7 @@ function plantPhase() {
     root: ROOT, self: SELF, label: "corner-every-tab", onlyVar: "CORNER_EVERY_TAB_ONLY", check, skip, timeout: 240000,
     plants: [
       /* the corner on a catalog's tab alone, as it was */
-      { mark: "ce-every-tab", leg: "ce1", rel: "ui/app.js", line: "    box.hidden = !(cat && !S.wiz);" },
+      { mark: "ce-every-tab", leg: "ce1", rel: "ui/app.js", line: "    box.hidden = !cat;" },
       /* the button pressed away from the editors' catalog going nowhere */
       { mark: "ce-away-open", leg: "ce2", rel: "ui/app.js", line: "    if (false) await openDir(t.dir);" },
       /* closing a window taking the person to Home */

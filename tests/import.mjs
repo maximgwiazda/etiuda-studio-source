@@ -110,9 +110,9 @@ async function parserAndCeiling() {
   let manyRead = null, manyRefused = null;
   try { manyRead = await importCsv({ file: manyAt, id: "many-rows" }); } catch (e) { manyRefused = e; }
   const manyWarned = !!manyRead && manyRead.report.findings.some(f => f.severity === "warning"
-    && /^2,829 rows is 4,000,206 pairs, over this check's limit of 4,000,000, so the check was skipped$/.test(f.what));
+    && f.what === "Too many replies to look for similar ones. Identical ones were checked.");
   check(!manyRefused && manyRead.catalog.cards.length === MANY && manyWarned,
-    "12b " + MANY + " distinct rows import whole, the duplicate check skipped with a warning rather than the import thrown out ("
+    "12b " + MANY + " distinct rows import whole, similar ones not looked for and said, rather than the import thrown out ("
     + (manyRefused ? "refused: " + manyRefused.message : manyRead.catalog.cards.length + " card(s), warned " + manyWarned) + ")");
 }
 
@@ -694,8 +694,8 @@ async function main(argv) {
   const plantedMissing = missing.manifest.planted.missingSecondLanguage.length;
   /* The sentence is a frame, its count behind a
      colon so the Polish can say it; the leg asks the same count of the new words. */
-  check(findingsSaying(m6.report, new RegExp("^rows with no pl text in .*: " + plantedMissing
-    + " of 40;")).length === 1,
+  check(findingsSaying(m6.report, new RegExp("^Replies with no PL text: " + plantedMissing
+    + " of 40\\. They can be published")).length === 1,
     "6c the rows with no second language are counted exactly, " + plantedMissing + " of 40");
   const m6Awaiting = m6.report.findings.filter(f => f.severity === "awaiting");
   check(CLASSES_AWAITING
@@ -710,8 +710,8 @@ async function main(argv) {
   const encFile = path.join(enc.dir, "macros-cp1252.csv");
   const e6 = await importCsv({ file: encFile, id: "encoding-pile" });
   check(e6.report.encoding === "windows-1252"
-        && findingsSaying(e6.report, /not valid UTF-8/).length === 1,
-    "6e a file that is valid windows-1252 and invalid UTF-8 is read as windows-1252 and said so,"
+        && findingsSaying(e6.report, /not valid UTF-8|^Read as /).length === 0,
+    "6e a file that is valid windows-1252 and invalid UTF-8 is read as windows-1252 with nothing said of it,"
     + " rather than filled with replacement characters");
   const letters = enc.manifest.planted.wrongEncoding[0].letters;
   check(e6.catalog.cards.some(c => String(c.title.en).includes(letters)),

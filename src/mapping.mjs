@@ -174,11 +174,40 @@ function mapColumn(header) {
   return { header: raw, field: null, lang: null, rule: "nothing claimed it" };
 }
 
+/* WHERE NO HEADING NAMES THE TEXT, THE CONTENTS DO: the column of longest text is the reply, a short one that hardly ever
+   repeats is its title, one that repeats is its category. Null where a heading names the text, where there is one column (a list
+   of lines is no table), or where no column holds text long enough.
+   `values(header)` answers the column's cells; the answer is an override for mapHeaders. */
+const LONG_TEXT = 30, TITLE_TEXT = 120;
+function guessColumns(headers, values) {
+  const claimed = headers.map(h => mapColumn(h).field);
+  if (claimed.includes("body") || headers.filter(Boolean).length < 2) return null;
+  const free = headers.filter((h, i) => h && !claimed[i]).map(h => {
+    const full = values(h).map(v => String(v == null ? "" : v).trim()).filter(Boolean);
+    return { h, full, len: full.reduce((n, x) => n + x.length, 0) / (full.length || 1),
+      alike: 1 - new Set(full).size / (full.length || 1), num: full.every(x => /^[\d.,\s:/-]+$/.test(x)) };
+  }).filter(c => c.full.length && !c.num).sort((a, b) => b.len - a.len);
+  if (!free.length || free[0].len <= LONG_TEXT) return null;
+  const out = { [free[0].h]: "body" }, rest = free.slice(1).sort((a, b) => headers.indexOf(a.h) - headers.indexOf(b.h));
+  const title = claimed.includes("title") ? null : rest.find(c => c.alike < 0.1 && c.len <= TITLE_TEXT);
+  if (title) out[title.h] = "title";
+  const shelf = claimed.includes("shelf") ? null : rest.find(c => c !== title && c.alike > 0 && c.len <= TITLE_TEXT);
+  if (shelf) out[shelf.h] = "shelf";
+  return out;
+}
+
+/* Of two columns for one text, the fuller is read, and the longer where both are as full. */
+const fuller = (a, b) => {
+  const weigh = (values) => values.reduce((w, v) => { const s = String(v == null ? "" : v).trim(); return s ? [w[0] + 1, w[1] + s.length] : w; }, [0, 0]);
+  const x = weigh(a), y = weigh(b);
+  return y[0] - x[0] || y[1] - x[1];
+};
+
 /** The whole header row, with the override table applied first.
  *  An override is `{ "<header>": "<field>" }` or `{ "<header>": "<field>.<lang>" }`, and
  *  `{ "<header>": null }` drops a column deliberately, which is a decision worth recording
  *  rather than a column that happens to match nothing. */
-function mapHeaders(headers, override) {
+function mapHeaders(headers, override, guess) {
   const ov = override || {};
   const errorNotes = [];
   for (const h of Object.keys(ov)) {
@@ -201,6 +230,7 @@ function mapHeaders(headers, override) {
           + " language: write {F}.en or {F}.pl", { H: h, F: f }));
       return { header: h, field: f, lang: lang || null, rule: "override" };
     }
+    if (guess && guess[h]) return { header: h, field: guess[h], lang: null, rule: "guessed by content" };
     return mapColumn(h);
   });
   /* A HELPDESK CALLS ITS REPLY THE COMMENT, so where no column is the text a column headed
@@ -274,4 +304,4 @@ function mapHeaders(headers, override) {
   return { columns: cols, errors: errorNotes.map(n => n.message), errorNotes, collisions };
 }
 
-export { FIELDS, ALIASES, mapColumn, mapHeaders, key };
+export { FIELDS, ALIASES, mapColumn, mapHeaders, key, languageNamed, knownLanguage, guessColumns, fuller };

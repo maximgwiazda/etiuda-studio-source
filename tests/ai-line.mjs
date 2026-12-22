@@ -115,14 +115,16 @@ const JOB = (job) => '.ai-job[data-ai-job^="' + job + '|"]';
 const press = async (page, job, a) => { await page.evaluate((q) => document.querySelector(q).click(), JOB(job) + ' [data-act="' + a + '"]'); };
 const sendThere = (page, job) => page.evaluate((q) => !!document.querySelector(q), JOB(job) + " [data-ai-send]");
 async function askLine(page, job) {
+  /* A pasted import offers the model once its text has been read. */
+  await page.waitForSelector(JOB(job) + ' [data-act="ai-ask"]', { timeout: 8000 });
   await press(page, job, "ai-ask");
   await page.waitForFunction((q) => !!document.querySelector(q), { timeout: 8000 }, JOB(job) + " [data-ai-send]").catch(async (e) => {
     /* where it stopped, said: the leg's step, and what stands in the job's place and in its box */
-    throw new Error(String(page.__step || job) + ", no line came: " + JSON.stringify(await page.evaluate((q) => { const j = document.querySelector(q), b = document.querySelector("#wizPaste, #newCardSituation");
+    throw new Error(String(page.__step || job) + ", no line came: " + JSON.stringify(await page.evaluate((q) => { const j = document.querySelector(q), b = document.querySelector("#imText, #newCardSituation");
       return { place: j ? j.textContent.slice(0, 160) : "no job", off: j ? Array.from(j.querySelectorAll("[disabled]")).map((x) => x.textContent) : [], box: b ? b.value.slice(0, 60) : "no box" }; }, JOB(job))) + " " + e.message);
   });
   /* the message and the instruction as the person reads them: a pasted import's message is the box's own text, which the line does not draw again */
-  return page.evaluate((q, boxed) => { const box = document.querySelector("#wizPaste"), drawn = Array.from(document.querySelectorAll(q)).map((e) => e.textContent);
+  return page.evaluate((q, boxed) => { const box = document.querySelector("#imText"), drawn = Array.from(document.querySelectorAll(q)).map((e) => e.textContent);
     return boxed && box && drawn.length === 1 ? [box.value].concat(drawn) : drawn; }, JOB(job) + " .ai-shown", job === "import");
 }
 async function sendLine(page, job) {
@@ -133,7 +135,7 @@ async function sendLine(page, job) {
 }
 const fill = async (page, sel, words) => { await page.evaluate((q) => { const f = document.querySelector(q); f.focus(); f.select(); }, sel); await page.keyboard.press("Delete"); await page.evaluate((w) => document.execCommand("insertText", false, w), words); };
 async function situation(page) { await act(page, "card-new"); await page.waitForSelector("#newCardSituation", { visible: true, timeout: 8000 }); }
-async function importDoor(page) { await act(page, "import"); await page.waitForSelector("#wizPaste", { visible: true, timeout: 8000 }); }
+async function importDoor(page) { await act(page, "import"); await page.waitForSelector("#imText", { visible: true, timeout: 8000 }); }
 async function shot(page, name) { if (SHOTS) { await frame(page); await page.screenshot({ path: path.join(SHOTS, name + ".png") }); } }
 const SHORT = "The berth was taken when the boat came in. \"We\" move it & say <sorry>.";
 const LONG = Array.from({ length: 90 }, (_, i) => "Reply " + i + "\nThe boat at berth " + i + " is moved to the north quay before noon, and the office tells its owner.").join("\n\n") + "\n\nLAST LINE";
@@ -206,7 +208,7 @@ try {
   if (reach("al3")) await block("al3", async (page) => {
     await importDoor(page);
     for (const [name, words, many] of [["one part", SHORT, false], ["several parts", LONG + "\n\n" + LONG.replace(/berth/g, "mooring") + "\n\n" + LONG.replace(/boat/g, "ship"), true]]) {
-      await fill(page, "#wizPaste", words);
+      await fill(page, "#imText", words);
       const drawn = await askLine(page, "import");
       if (many) await shot(page, "import-long-" + THEME);
       const went = await sendLine(page, "import");
@@ -227,7 +229,7 @@ try {
   });
   if (reach("al5")) await block("al5", async (page) => {
     await importDoor(page);
-    const off = await edits(page, "import", "#wizPaste");
+    const off = await edits(page, "import", "#imText");
     check("al5", off.length === 0, "every change to the import's box takes Send away until Ask is pressed again, and the next line shows what stands then", off);
   });
   if (reach("al7")) await block("al7", async (page) => {
@@ -247,7 +249,7 @@ try {
     THEME = "dark";
     await block("shots", async (page) => { await situation(page); await fill(page, "#newCardSituation", SHORT); await askLine(page, "situation"); await shot(page, "situation-short-dark");
       await page.evaluate((q) => { document.querySelector(q + " details").open = true; }, JOB("situation")); await shot(page, "situation-instruction-dark"); });
-    await block("shots", async (page) => { await importDoor(page); await fill(page, "#wizPaste", LONG); await askLine(page, "import"); await shot(page, "import-long-dark");
+    await block("shots", async (page) => { await importDoor(page); await fill(page, "#imText", LONG); await askLine(page, "import"); await shot(page, "import-long-dark");
       await page.evaluate((q) => { document.querySelector(q + " details").open = true; }, JOB("import")); await shot(page, "import-instruction-dark"); });
     THEME = "light";
     await block("shots", async (page) => { await situation(page); await fill(page, "#newCardSituation", SHORT); await askLine(page, "situation");

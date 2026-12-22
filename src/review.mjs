@@ -211,6 +211,95 @@ function pasteBeside(file) {
   return !!(doc && doc.paste === true);
 }
 
+/* WHAT AN IMPORT'S READING FOUND TO CHECK FIRST, by card id, from the report beside the file. */
+function checksBeside(file) {
+  let doc = null;
+  try { doc = readJson(besideOf(file), { plain: true }); } catch { return {}; }
+  return doc && doc.kind === IMPORT_KIND && doc.checks && typeof doc.checks === "object" ? doc.checks : {};
+}
+
+/* THE CATALOG AN IMPORT WAS READ AGAINST, from the report beside the file: its own base, so a reply changed since is held. */
+function readFromBeside(file) {
+  let doc = null;
+  try { doc = readJson(besideOf(file), { plain: true }); } catch { return null; }
+  return doc && doc.kind === IMPORT_KIND && doc.readFrom && Array.isArray(doc.readFrom.cards)
+    ? { primary: doc.readFrom, others: [], seen: [] } : null;
+}
+
+/* The categories and scenarios the draft lacks that an import's still waiting replies name: all a new one names, and of a
+   changed one what the import set. */
+function lostTags(read, proposal, draft, decided) {
+  const held = byId(draft.tags), there = byId(draft.cards), was = byId(read.cards), lost = new Set();
+  (Array.isArray(proposal.cards) ? proposal.cards : []).forEach((card) => {
+    const id = String(card.id), old = was.get(id);
+    if (!old && (there.has(id) || decided.has("card+:" + id))) return;
+    const named = [];
+    if (!old || (old.shelf !== card.shelf && !decided.has("card:" + id + ":shelf"))) named.push(card.shelf);
+    if (!old || !decided.has("card:" + id + ":requests"))
+      named.push(...(card.requests || []).filter(r => !old || (old.requests || []).indexOf(r) < 0));
+    named.forEach((t) => { if (t && !held.has(String(t))) lost.add(String(t)); });
+  });
+  return lost;
+}
+
+/* The categories and scenarios one card row brings into its reply: a new reply's own, or those its change adds. */
+function namedBy(c) {
+  if (c.scope !== "card" || c.op === "remove") return [];
+  const named = c.op === "add" ? [c.to && c.to.shelf].concat((c.to && c.to.requests) || [])
+    : c.path === "shelf" ? [c.to]
+    : c.path === "requests" ? (c.to || []).filter(r => (c.from || []).indexOf(r) < 0) : [];
+  return named.filter(Boolean).map(String);
+}
+
+/* A REPLY BRINGS ITS CATEGORY AND SCENARIOS. One the catalog lacks and the file still offers is accepted with the reply, into
+   `verdicts`; one it cannot bring is in `without`, by the reply's row, for leftOff. */
+function bringTags(draft, fresh, verdicts) {
+  const have = new Set((draft.tags || []).map(t => String(t.id)));
+  const adds = fresh.filter(c => c.scope === "tag" && c.op === "add");
+  adds.forEach(c => { if (verdicts.get(c.key) === "accept") have.add(String(c.id)); });
+  const offered = new Map(adds.filter(c => !verdicts.has(c.key)).map(c => [String(c.id), c]));
+  const named = new Set(), without = new Map();
+  fresh.filter(c => c.scope === "card" && verdicts.get(c.key) === "accept").forEach(c => {
+    namedBy(c).forEach(t => {
+      named.add(t);
+      if (have.has(t)) return;
+      const row = offered.get(t);
+      if (row) { verdicts.set(row.key, "accept"); have.add(t); return; }
+      if (!without.has(c.key)) without.set(c.key, new Set());
+      without.get(c.key).add(t);
+    });
+  });
+  const brought = adds.filter(c => verdicts.get(c.key) === "accept" && named.has(String(c.id))).map(c => String(c.id));
+  return { brought, without };
+}
+
+/* The catalog's category for a reply that has none, as the importer names it: the one it holds, or one to add. */
+function noCategory(F, NO, catalog) {
+  const id = F.tagId(NO.key), tags = catalog.tags || [];
+  const held = tags.find(t => t.kind === "shelf" && (t.id === id || Object.keys(NO.label).some(l => (t.label || {})[l] === NO.label[l])));
+  if (held) return { id: held.id, add: null };
+  const free = tags.some(t => t.id === id) ? id + "-2" : id;
+  const codes = (catalog.langs || []).map(l => l.code), primary = codes[0] || "en", label = {};
+  label[primary] = NO.label[primary] || NO.label.en;
+  codes.forEach(l => { if (NO.label[l]) label[l] = NO.label[l]; });
+  return { id: free, add: { id: free, kind: "shelf", label } };
+}
+
+/* An accepted row without what it cannot bring: a new reply goes to "No category", a move is not made (null), and a
+   scenario is not linked. */
+function leftOff(c, gone, shelf) {
+  if (c.op === "add") {
+    const to = clone(c.to);
+    if (gone.has(String(to.shelf))) to.shelf = shelf;
+    if (to.requests) to.requests = to.requests.filter(r => !gone.has(String(r)));
+    if (to.requests && !to.requests.length) delete to.requests;
+    return Object.assign({}, c, { to });
+  }
+  if (c.path === "shelf") return null;
+  const left = c.to.filter(r => !gone.has(String(r)));
+  return Object.assign({}, c, { to: left.length ? left : undefined });
+}
+
 /**
  * The file's marks put onto the rows they belong to, and `marks` set to null on every other
  * row so that a caller never has to ask whether the field is there.
@@ -821,6 +910,17 @@ function applyChanges(head, proposal, changes, accepted) {
   return { catalog: out, applied, skipped };
 }
 
+/* An import offers no change to the catalog's languages, so the first reply accepted in one it does not declare declares it. */
+function declareSpoken(catalog, proposal, applied) {
+  const declared = new Set((catalog.langs || []).map(l => l.code)), spoken = new Set();
+  applied.map(parseKey).filter(k => k.scope === "card" && k.op !== "remove").forEach((k) => {
+    const card = (catalog.cards || []).find(c => c && String(c.id) === String(k.id));
+    ["title", "body", "note"].forEach(f => Object.keys((card && card[f]) || {}).forEach(l => spoken.add(l)));
+  });
+  const more = (proposal.langs || []).filter(l => l && spoken.has(l.code) && !declared.has(l.code));
+  if (more.length) catalog.langs = (catalog.langs || []).concat(clone(more));
+}
+
 /* ---- the log ------------------------------------------------------------------------------- */
 
 function readLog(dir) {
@@ -1045,7 +1145,14 @@ async function reviewProposal(o) {
   if (!origin.ok)
     return { ok: false, refusal: origin.refusal, said: origin.said, changes: [], notes: [] };
 
-  const base = baseOf(dir, proposal, origin, imported, F, Publish, D);
+  const deskId = origin.desk ? origin.desk.id : null;
+  const before = decidedBefore(opts.log || readLog(dir), deskId);
+  const read = imported && opts.file && opts.beside !== false ? readFromBeside(opts.file) : null;
+  /* A category or scenario a waiting reply names and the catalog has lost since the read is offered again: it leaves the base,
+     and an earlier yes to it does not stand. */
+  const lost = read ? lostTags(read.primary, proposal, draft, before) : new Set();
+  if (lost.size) read.primary = Object.assign({}, read.primary, { tags: (read.primary.tags || []).filter(t => !lost.has(String(t.id))) });
+  const base = read || baseOf(dir, proposal, origin, imported, F, Publish, D);
   const changes = proposalChanges(draft, proposal, F, { foreign: origin.foreign, base,
                                                         desk: !!origin.desk });
   const held = changes.filter(c => c.conflict).length;
@@ -1060,13 +1167,18 @@ async function reviewProposal(o) {
      comparison between it and the working copy. */
   const marks = opts.beside === false ? null : marksBeside(opts.file);
   const reworded = attachMarks(changes, marks);
-  const deskId = origin.desk ? origin.desk.id : null;
-  const before = decidedBefore(opts.log || readLog(dir), deskId);
-
+  const toCheck = opts.beside === false ? {} : checksBeside(opts.file);
+  changes.forEach(c => { c.checks = c.scope === "card" && Object.prototype.hasOwnProperty.call(toCheck, c.id) ? toCheck[c.id] : null; });
+  /* The same for any file: one accepted before, gone since and named by a row still waiting is offered again. */
+  const wanted = new Set();
+  changes.filter(c => !before.has(c.key) || before.get(c.key).fingerprint !== c.fingerprint)
+    .forEach(c => namedBy(c).forEach(t => wanted.add(t)));
   const known = [], fresh = [];
   changes.forEach(c => {
     const was = before.get(c.key);
-    if (!opts.again && was && was.fingerprint === c.fingerprint) known.push({ c, was });
+    const back = !!was && was.decision === "accept" && c.scope === "tag" && c.op === "add"
+      && (lost.has(String(c.id)) || wanted.has(String(c.id)));
+    if (!opts.again && !back && was && was.fingerprint === c.fingerprint) known.push({ c, was });
     else fresh.push(c);
   });
 
@@ -1077,6 +1189,7 @@ async function reviewProposal(o) {
   const seen = opts.seen && typeof opts.seen === "object" && !Array.isArray(opts.seen) ? opts.seen : null;
   const moved = seen ? new Set(fresh.filter(c => verdicts.has(c.key) && !(Object.prototype.hasOwnProperty.call(seen, c.key) && seen[c.key] === c.fingerprint)).map(c => c.key)) : new Set(); /* plant:rv-seen-moved */
   moved.forEach(k => verdicts.delete(k));
+  const { brought, without } = bringTags(draft, fresh, verdicts);
   const accepted = fresh.filter(c => verdicts.get(c.key) === "accept");
   const rejected = fresh.filter(c => verdicts.get(c.key) === "reject");
   const pending = fresh.filter(c => !verdicts.has(c.key));
@@ -1093,8 +1206,29 @@ async function reviewProposal(o) {
       { changes, known, pending, notes: origin.notes });
 
   const acceptedKeys = new Set(accepted.map(c => c.key));
-  const landed = accepted.length ? applyChanges(draft, proposal, changes, acceptedKeys)
+  /* What the accepts put into the draft: a row that cannot bring its category or scenario lands without it. */
+  let toApply = changes, none = null;
+  const notMade = [], cameWithout = [];
+  if (without.size) {
+    none = noCategory(F, (await import("./import.mjs")).NO_CATEGORY, draft);
+    toApply = changes.map((c) => {
+      const gone = without.get(c.key);
+      if (!gone) return c;
+      const as = leftOff(c, gone, none.id);
+      if (!as) notMade.push(c.key);
+      else cameWithout.push({ key: c.key, category: c.op === "add" && gone.has(String(c.to.shelf)),
+        scenario: c.op !== "add" || (c.to.requests || []).some(r => gone.has(String(r))) });
+      return as || c;
+    });
+  }
+  const landed = accepted.length ? applyChanges(draft, proposal, toApply, new Set(Array.from(acceptedKeys).filter(k => notMade.indexOf(k) < 0)))
     : { catalog: draft, applied: [], skipped: [] };
+  notMade.forEach(key => landed.skipped.push({ key, why: "its new category is not in this catalog" }));
+  if (none && none.add && landed.catalog.cards.some(c => c && c.shelf === none.id)) {
+    landed.catalog.tags = (landed.catalog.tags || []).concat([none.add]);
+    brought.push(none.id);
+  }
+  if (imported && landed.applied.length) declareSpoken(landed.catalog, proposal, landed.applied);
   const marked = plainMarkerAmong(Engine.bodyRules(), draft.cards, landed.catalog.cards);
   if (marked) return Object.assign(noted(accepted.length > 1 ? MARKER_THERE.proposals : MARKER_THERE.proposal, /* plant:marker-review */
     { TITLE: replyName(draft, marked.card), LINE: marked.line }), { changes, known, pending, notes: origin.notes });
@@ -1110,7 +1244,7 @@ async function reviewProposal(o) {
 
   const result = { ok: true, importedFrom: imported, ...(paste ? { paste: true } : {}),
                    notes: origin.notes, changes, known,
-                   accepted, rejected, pending,
+                   accepted, rejected, pending, brought, cameWithout,
                    applied: landed.applied, skipped: landed.skipped, draftAt: p.draftAt,
                    wrote: [], project: p.project, proposal,
                    foreign: !!origin.foreign, foreignId: origin.foreignId || null,
@@ -1169,6 +1303,14 @@ async function reviewProposal(o) {
     key: c.key, decision: acceptedKeys.has(c.key) ? "accept" : "reject",
     fingerprint: c.fingerprint, from, by, at, source: entry.source,
   }, deskId ? { desk: deskId } : {})));
+  /* A reply landed without its category or scenario still differs from the file there: that is settled with its acceptance. */
+  if (without.size) {
+    const cards = new Set(changes.filter(c => without.has(c.key)).map(c => String(c.id)));
+    proposalChanges(landed.catalog, proposal, F, { foreign: origin.foreign, base, desk: !!origin.desk })
+      .filter(c => c.scope === "card" && cards.has(String(c.id)) && (c.path === "shelf" || c.path === "requests"))
+      .forEach(c => decided.set((deskId || "") + " " + c.key, Object.assign({ key: c.key, decision: "accept",
+        fingerprint: c.fingerprint, from, by, at, source: entry.source }, deskId ? { desk: deskId } : {})));
+  }
   log.decided = Array.from(decided.values())
     .sort((a, b) => a.key.localeCompare(b.key) || String(a.desk || "").localeCompare(String(b.desk || "")));
   writeLog(dir, log);

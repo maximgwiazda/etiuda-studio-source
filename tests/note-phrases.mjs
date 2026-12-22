@@ -7,8 +7,7 @@
  * under ("Tekst, Polski") and the columns joined ("A" i "B", or "A", "B" i "C") are frames of
  * their own, built at run time out of a field's word and a language's name, so no scan of the
  * source can know their keys, and until this file a wrong or missing Polish value for any of
- * them passed every node gate. The one screen leg that paints them (tests/import-screen.mjs 9f)
- * paints one field in one language with two columns.
+ * them passed every node gate.
  *
  * HOW THE PHRASES ARE FOUND, AND WHY NOT BY EITHER SHORTER ROAD. Exporting the builders from
  * src/import.mjs would test a function the note might stop calling; a list of the field names

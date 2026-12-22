@@ -231,7 +231,6 @@ tr.sel td{background:var(--sel-tint)}
 .arch{display:flex;align-items:flex-end;gap:3px;height:34px}
 .arch i{flex:0 1 34px;background:var(--quiet);border-radius:2px}
 .arch i.now{background:var(--solid)}
-.dashed.wiz-refusal{text-wrap:balance}
 .dashed{border:1px dashed var(--line-strong);border-radius:var(--radius-sm);
   padding:14px;color:var(--dim);font-size:13px;background:transparent}
 /* EVERY DASHED OR DOTTED AREA IS TRANSPARENT, showing the dots behind it: .dashed, .dashed.empty, .strip and the Overview's vacant
@@ -248,18 +247,6 @@ tr.sel td{background:var(--sel-tint)}
 .dashed.empty .empty-t::first-letter{text-transform:uppercase}
 .dashed.empty .empty-s{font-size:13px;color:var(--dim);max-width:520px;text-wrap:balance}
 .dashed.empty .btn{margin-top:4px}
-
-/* Steps, shared by both wizards; each variant places them differently. */
-.steps{display:flex;align-items:center;gap:10px;min-width:0}
-.step{display:inline-flex;align-items:center;gap:8px;font-size:13.5px;color:var(--dim);
-  white-space:nowrap}
-.step b{width:22px;height:22px;border-radius:999px;background:var(--quiet);
-  border:1px solid var(--line-strong);display:inline-flex;align-items:center;
-  justify-content:center;font:600 12px var(--mono)}
-.step.on{color:var(--ink);font-weight:600}
-.step.on b{background:var(--solid);border-color:var(--solid);color:#fff}
-.step.done b{background:var(--panel)}
-.step i{width:26px;height:1px;background:var(--line-strong);display:block}
 
 .foot{flex:0 0 auto;position:relative;z-index:2;background:var(--chrome);
   border-top:1px solid var(--line);padding:11px var(--app-pad);display:flex;
@@ -313,43 +300,6 @@ label.row2:has(>.cbx):active{
 
 /* ---- Widths. The base is the stacked layout nobody will see; every grid is declared
    inside a min-width query so 1280 is a decision and not a leftover. ---- */
-/* ---- THE FILE ITSELF, DRAWN BESIDE THE READING (642, variant B). ----
-   B was chosen for a table and for a column alike: the top of the person's
-   own file goes beside the reading so the guess is checkable rather than trusted. Everything
-   here is the canvas's own - a pane, a table, a kv - except the two shapes below, which are the
-   file's cells and have no counterpart on it.
-
-   THE ROLE OF A POSITION IS A LABEL AND NOT A COLOUR. The designer's frames tint each position of a
-   cycle by the field it was given; this canvas has no hue for anything but the band and the
-   desk's cobalt, and a first hue is the vendor's eye, as it was for the warnings of 579. The edge is
-   --line-strong, which is the only weight this sheet already spends on grouping.
-
-   A colstack is the right-hand column of .cols when it holds two panes rather than one: the
-   grid's own gap, and align-content start so a short pane does not stretch to the tall one's
-   height. */
-.colstack{display:grid;gap:var(--group-gap);align-content:start;min-width:0}
-/* And the file's own pane does not stretch to the height of the column beside it: a spreadsheet
-   of three rows drawn as tall as a mapping table of nine leaves a hand's width of empty panel
-   under the last cell, which reads as content that failed to arrive. */
-.cols>.filepane{align-self:start}
-/* THE TOP OF A SPREADSHEET READS ACROSS AND NOT DOWN. A cell of a hundred characters in a
-   column of nine wraps into a tower and the two rows under the heading become half a screen,
-   which is a picture of nothing: what a person checks here is the HEADING ROW against the first
-   values under it. So a cell is one line, cut at the column's own width, and the table overflows
-   sideways inside its pane rather than growing downwards. */
-table.cyc{width:max-content}
-table.cyc td{vertical-align:top;font-size:13px}
-table.cyc td>span{display:block;max-width:190px;overflow:hidden;
-  white-space:nowrap}
-td.cyc-n{color:#9aa4b2;width:1%;white-space:nowrap;text-align:right}
-.cyc-r{display:grid;grid-template-columns:22px 1fr;gap:0 8px;align-items:start;
-  padding:10px 0;border-top:1px solid var(--line)}
-.cyc-r:first-of-type{border-top:0}
-span.cyc-n{color:#9aa4b2;font-size:12px;padding-top:2px}
-.cyc-c{display:grid;gap:2px;min-width:0}
-.cyc-k{font:600 10px var(--sans);letter-spacing:.7px;text-transform:uppercase;color:#9aa4b2}
-.cyc-v{font-size:13.5px;overflow-wrap:anywhere;border-left:2px solid var(--line-strong);
-  padding:1px 0 5px 9px;margin-bottom:3px}
 .cols{display:grid;gap:var(--group-gap);grid-template-columns:1fr}
 @media (min-width:1100px){
   .cols{grid-template-columns:1fr 1fr}
@@ -1323,17 +1273,7 @@ section.sp{background:var(--panel);border:1px solid var(--line);border-radius:va
 /* A LANGUAGE'S ROW WRAPS ITS CONTROLS RATHER THAN RUNNING PAST ITS PANE: the primary's row
    carries a chip more than the others and put Remove 37px outside the pane at 1280. */
 .ls>div>.row2:first-child{flex-wrap:wrap;row-gap:6px;justify-content:flex-end}
-/* THE MAPPING'S SELECTS ARE AS WIDE AS THEIR WORDS. At width:100% of a cell the first-row text
-   squeezed, each read "Titl" and "Do", and the Polish "Nie importuj" read "Nie". */
-table.map select.field{width:auto}
-table.map td.miss{overflow-wrap:anywhere}
-/* WHY NEXT IS HELD, said beside it in the foot in the canvas's dim note. */
-.foot .why{font-size:12.5px;color:var(--dim)}
-/* THE IMPORT'S CLOSING LINES sit in the foot beside Next: two short lines that wrap, and the buttons after them never do, so they hold
-   on one line at the window's smallest size. */
-.foot .wiz-close{flex:0 1 auto;min-width:0;display:flex;flex-direction:column;gap:1px;line-height:1.35}
-.foot .wiz-close ~ .btn{flex:0 0 auto;white-space:nowrap}
-/* The held Next wears the engine's own disabled weight (.tab-add:disabled, .field-clear). */
+/* A held button wears the engine's own disabled weight (.tab-add:disabled, .field-clear). */
 .foot .btn[disabled],#bulk .btn[disabled],#findStrip .btn[disabled]{opacity:.35;cursor:default}
 /* A REFUSED ANSWER'S LIST OF KEYS AND THE STATISTICS FOLDER'S PATH BREAK where they must,
    because neither has a space to break at and each pushed #main sideways. */
@@ -1929,8 +1869,6 @@ button.pm-end{font:inherit;background:transparent;cursor:default;grid-auto-flow:
 #tourInvite{top:0;left:0;z-index:241;width:min(300px,calc(100vw - 28px))}
 #tourInvite h3{margin:0 0 6px;font-size:15px;font-weight:700;letter-spacing:-.2px;
   font-family:var(--sans-display)}
-#tourNote{top:0;left:0;z-index:241;width:min(320px,calc(100vw - 28px))}
-#tourNote p{margin:0;font-size:13px;line-height:1.45;color:var(--bub-ink);text-wrap:balance}
 /* STUDIO'S OWN MARGIN BUBBLE IS HELD BACK while the tour stands in the editor, and shows as usual once it has left it or was skipped there. */
 :root:has(#tourRoot.in-editor) .mg-bub{display:none}
 #tourInvite p{margin:0 0 12px;font-size:13px;line-height:1.45;color:var(--bub-dim);
@@ -1941,7 +1879,7 @@ button.pm-end{font:inherit;background:transparent;cursor:default;grid-auto-flow:
    own two covers. IT IS #scrim AND NOT #dlg: `#dlg` is always in the document and always
    painted, and the cover is up exactly when its scrim is not hidden (ui/app.js: `scrim.hidden =
    true` and `$("#dlg").innerHTML = ""`). The tour stands down the same way, as the desk's goes behind its windows. */
-:root:has(#scrim:not([hidden])) #tourInvite,:root:has(#scrim:not([hidden])) #tourNote,:root:has(#scrim:not([hidden])) #arrive,
+:root:has(#scrim:not([hidden])) #tourInvite,:root:has(#scrim:not([hidden])) #arrive,
 :root:has(#scrim:not([hidden])) #tourRoot:not(.over){visibility:hidden}
 @media (prefers-reduced-motion:reduce){
   .tour-hole,.tour-card{transition:none}
@@ -2061,8 +1999,124 @@ input.vr-big{width:15em}
 .veil .ic{width:40px;height:40px;color:var(--mark);margin-bottom:6px;display:block}
 .veil h2{font:350 26px/1.2 var(--sans-display);margin:0;color:var(--ink)}
 .veil p{margin:0;color:var(--dim);font-size:13.5px}
-#foot .btn .key,#main .btn .key{font:11.5px var(--mono);border:1px solid currentColor;border-radius:4px;padding:0 5px;
+#main .btn .key{font:11.5px var(--mono);border:1px solid currentColor;border-radius:4px;padding:0 5px;
   opacity:.7;margin-left:2px}
+/* THE IMPORT PAGE (the designer's drawing): the words stand on the dots, as in Review; only the reply in hand is a card. */
+:root{--im-fill:#5729a6}
+:root[data-theme=dark]{--im-fill:#6d3fc4}
+.pad.im{container:im / inline-size;padding:30px calc(var(--app-pad) + 18px) calc(var(--disc) + var(--disc-inset) + 14px)}
+.im-head{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
+#main .im-head h1{font:600 12px var(--sans);letter-spacing:.7px;text-transform:uppercase;color:var(--dim);margin:0}
+.im-to{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.im-to #imName{width:230px}
+.im-say{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 32px;align-items:start;margin:4px 0 26px}
+#main .im-lede{grid-area:1/1;margin:0;max-width:none;font:300 32px/1.28 var(--sans-display);color:var(--ink);text-wrap:pretty}
+.im-lede b{font-weight:600}
+.im-f{overflow-wrap:anywhere}
+.im-parts{display:block;font-size:19.5px;line-height:1.65;margin-top:6px}
+.im-parts .rvw-link{font-size:15px}
+.im-acts{grid-area:1/2;display:flex;gap:8px;padding-top:6px}
+.im-acts .btn.solid{background:var(--im-fill);border-color:var(--im-fill);color:#fff}
+.pad.im .btn[disabled]{opacity:.42;cursor:default}
+#main .im-bad{grid-column:1/-1;margin:4px 0 0;font-size:15px;line-height:1.55;max-width:none;color:var(--warn)}
+.im-bad b{font-weight:600}
+.im-ai-file{grid-column:1/-1}
+.im-k-new{--k:#0e8ba0}
+.im-k-change{--k:var(--mark)}
+.im-k-check{--k:var(--state-look)}
+.im-k-out,.im-k-bare{--k:var(--line-strong)}
+.im-grid{display:grid;gap:26px 44px;align-items:start}
+.im-grid.door{grid-template-columns:minmax(0,1fr) minmax(260px,340px);align-items:stretch}
+.im-grid.paste{grid-template-columns:minmax(0,5fr) minmax(0,8fr)}
+.im-grid.file,.im-grid.going{grid-template-columns:minmax(280px,340px) minmax(0,1fr)}
+.im-src,.im-res{min-width:0}
+.im-res{display:grid;gap:30px;align-content:start}
+.im-hd{border-bottom:1px solid var(--line-strong);padding:0 0 9px;margin-bottom:8px}
+#main .im-hd h2{margin:0;font:600 17px/1.35 var(--sans);color:var(--ink)}
+.im-src h4{margin:20px 0 4px;font:600 11.5px var(--sans);letter-spacing:.6px;text-transform:uppercase;color:var(--dim)}
+.im-again{display:flex;flex-wrap:wrap;gap:8px;padding-top:4px}
+.pad.im .btn:not(.solid){background:var(--panel)}
+#main #imText{width:100%;min-height:min(44vh,410px);resize:vertical;margin:6px 0 0;font:14.5px/1.6 var(--sans)}
+.im-foot{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:12px}
+.im-kv{display:inline-flex;gap:8px;align-items:center;font-size:13px;color:var(--dim);margin:0}
+.im-kv .field{width:auto;max-width:190px;color:var(--ink)}
+.im-foot .ai-job{flex:1 1 100%}
+#main .im-m{margin:6px 0 0;font-size:13px;line-height:1.55;color:var(--dim)}
+#main .im-foot .im-m{margin:0}
+#main .im-cl{margin-top:14px}
+.im-sh{display:flex;gap:9px;align-items:center;padding:5px 0;font-size:13.5px;margin:0}
+.im-sh b{font-weight:600}
+.im-sh small,.im-col small{font-size:12.5px;color:var(--dim)}
+.im-sh.no{color:var(--dim)}
+.im-sh.no b{font-weight:400}
+.im-sh input{accent-color:var(--im-fill);width:15px;height:15px;margin:0}
+.im-col{display:grid;grid-template-columns:minmax(0,1fr) 150px;gap:14px;align-items:center;padding:7px 0}
+.im-col>div{min-width:0;display:grid}
+.im-col b{font-weight:600;font-size:13.5px;overflow-wrap:anywhere}
+.im-col small{display:block;white-space:nowrap;overflow:hidden}
+.im-col .field{width:100%;min-width:0;height:30px;padding-top:0;padding-bottom:0;font-size:13px}
+.im-col.no b,.im-col.no .field{color:var(--dim);font-weight:400}
+.im-door{padding:20px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:6px;border:1.5px dashed var(--line-strong);border-radius:14px}
+.im-ic .ic{width:30px;height:30px;color:var(--mark)}
+#main .im-door h3{margin:0;font:350 21px var(--sans-display)}
+#main .im-door>p{margin:0 0 10px;font-size:13.5px;line-height:1.6;color:var(--dim);max-width:30ch;text-wrap:balance}
+.im-asks .im-hd h2::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--state-look);margin-right:9px;vertical-align:1px}
+.im-q{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;justify-content:space-between;padding:7px 0}
+#main .im-q p{margin:0;font-size:14.5px;line-height:1.55;flex:1 1 260px;text-wrap:pretty;max-width:none}
+.im-q b{font-weight:600}
+.im-q .field{width:auto;min-width:170px}
+.im-q.wide{display:grid;justify-content:stretch}
+.im-q .seg{flex:none}
+.im-os{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px}
+.im-o{display:grid;gap:4px;text-align:left;font:14px/1.5 var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line-strong);border-radius:10px;padding:10px 14px;overflow-wrap:anywhere}
+.im-o[aria-checked=true]{border-color:var(--mark);box-shadow:inset 0 0 0 1px var(--mark)}
+/* A layer of its own for every row, as Review's: the words' patch stands below, and would else be painted over by the row's ground. */
+.im-r{position:relative;isolation:isolate;margin:0 -12px;border-radius:9px}
+.im-h{display:grid;grid-template-columns:minmax(0,250px) minmax(0,1fr) 116px;gap:4px 22px;align-items:baseline;padding:9px 12px;font-size:14px;line-height:1.5}
+.im-tb{border:0;background:none;padding:0 3px;margin:0 -3px;font:600 14px/1.5 var(--sans);color:var(--ink);text-align:left;min-width:0}
+.im-tb:focus-visible{outline:2px solid var(--mark);outline-offset:3px;border-radius:3px}
+.im-tt{display:flex;gap:3px 9px;align-items:center;min-width:0}
+.im-r:not(.open) .im-tb{white-space:nowrap;overflow:hidden}
+.im-tt .chip{flex:none;white-space:nowrap}
+.im-t,.im-ob{min-width:0;white-space:nowrap;overflow:hidden;padding:0 3px;margin:0 -3px}
+.im-cat{color:var(--dim);font-size:13px;text-align:right;white-space:nowrap;overflow:hidden}
+.im-r:not(.open):hover{background:color-mix(in srgb,var(--mark) 7%,var(--bg))}
+.im-r:not(.open):hover :is(.dg-hug,.dg-ic){background:none;box-shadow:none}
+.im-r:not(.open):hover .dg-ctrl::after{background:none}
+.im-c.change{color:var(--mark);background:color-mix(in srgb,var(--mark) 12%,var(--panel));border-color:transparent}
+.im-c.check{color:#a4500a;background:color-mix(in srgb,var(--state-look) 16%,var(--panel));border-color:transparent}
+:root[data-theme=dark] .im-c.check{color:var(--state-look)}
+.im-r.open{margin:10px -18px;background:var(--panel);border:1px solid var(--mark);border-radius:12px;box-shadow:0 14px 34px -18px rgba(15,23,42,.35);padding:14px 18px 2px}
+.im-r.open .ba-t .im-tb{font-size:inherit;font-weight:inherit;line-height:inherit;overflow-wrap:anywhere}
+.im-r.open .ba-words>p,.im-r.open .ba-side p{white-space:pre-line}
+#main .im-r.open .ba-words>p.im-m{margin:-4px 0 12px}
+.im-dim{color:var(--dim)}
+.im-w{margin:12px 0 0;padding:7px 12px;border-radius:8px;font-size:13.5px;line-height:1.5;background:color-mix(in srgb,var(--state-look) 12%,var(--panel))}
+.im-out{display:grid;grid-template-columns:150px minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:baseline;padding:9px 0;font-size:14px}
+.im-out b{font-weight:600}
+.im-out span{color:var(--dim)}
+.im-more{margin-top:10px;padding:2px 4px;border:0;background:none;font:600 13.5px var(--sans);color:var(--mark)}
+.im-more:hover{text-decoration:underline}
+.im-ghost div{display:flex;gap:22px;padding:13px 0}
+.im-ghost i{height:12px;border-radius:6px;background:var(--line);flex:0 0 230px}
+.im-ghost i+i{flex:1}
+.im-spin{display:inline-block;width:20px;height:20px;margin-right:14px;vertical-align:-1px;border:2px solid var(--line-strong);border-top-color:var(--mark);border-radius:50%;animation:imspin .8s linear infinite}
+@keyframes imspin{to{transform:rotate(1turn)}}
+@media (prefers-reduced-motion:reduce){.im-spin{animation:none}}
+.disc.im-held{position:relative;border-style:solid;border-color:var(--state-look)}
+.disc.im-held::before{content:"";position:absolute;top:1px;right:1px;width:10px;height:10px;border-radius:50%;background:var(--state-look);box-shadow:0 0 0 2px var(--panel)}
+@container im (max-width:860px){
+  #main .im-lede{font-size:25px}
+  .im-parts{font-size:17px}
+  .im-say{grid-template-columns:minmax(0,1fr)}
+  .im-acts{grid-area:auto;justify-self:end}
+  .im-grid.paste,.im-grid.file,.im-grid.going{grid-template-columns:minmax(0,1fr)}
+  .im-grid.file .im-res,.im-grid.going .im-res{order:-1}
+  #main .im-grid.paste #imText{min-height:150px;height:220px}
+  .im-grid.door{grid-template-columns:minmax(0,1fr) 230px;gap:26px}
+  .im-col{grid-template-columns:minmax(0,1fr) 210px}
+  .im-h{grid-template-columns:minmax(0,196px) minmax(0,1fr) 92px;gap:4px 16px}
+}
 /* REVIEW, the Review door's screen (the product designer's drawing): one page read from top to bottom, its words on the dotted
    ground; only the reply in hand is a card. A kind's colour is its line under its part of the sentence and its chips' words. */
 .stk,.ba-card{--stk-team:#5729a6;--stk-import:#0b6b85;--stk-check:#a34a08;--stk-join:#1d4ed8;--stk-model:#475569;--stk-flag:#a61b56}
@@ -2084,7 +2138,7 @@ input.vr-big{width:15em}
 .rvw-parts{font-size:21px}
 .rvw-part{border:0;background:none;padding:0 1px;font:inherit;color:inherit;text-align:left;text-decoration:underline 2px var(--k);text-underline-offset:5px;border-radius:4px;isolation:isolate}
 /* a part's ground keeps to its sides: the comma beside it stands below every control's layer */
-.rvw-lede .rvw-part::after{inset:-3px 0}
+.rvw-lede .rvw-part::after,.im-lede .rvw-part::after{inset:-3px 0}
 .rvw-part:hover,.rvw-part.on{background:color-mix(in srgb,var(--k) 13%,var(--bg))}
 .rvw-part:hover::after,.rvw-part.on::after{background:inherit}
 .rvw-link{border:0;background:none;color:var(--mark);font:600 13px var(--sans);padding:2px 6px;border-radius:6px}
@@ -2108,6 +2162,13 @@ input.vr-big{width:15em}
 .rvw-row[data-act]:not(.hand):hover::before,.rvw-row[data-act]:not(.hand):focus-visible::before{background:color-mix(in srgb,var(--mark) 7%,var(--bg))} /* plant:stk-tint */
 .rvw-row[data-act]:not(.hand):hover :is(.dg-hug,.dg-ic),.rvw-row[data-act]:not(.hand):focus-visible :is(.dg-hug,.dg-ic){background:none;box-shadow:none}
 .rvw-row:focus-visible{outline:2px solid var(--mark);outline-offset:-2px}
+/* held under the pointer (ui/app.js stkLay): a row or heading keeps its height, and words that no longer fit fade */
+#stkList>*>.held{box-sizing:border-box}
+#stkList .rvw-row.held{overflow:hidden}
+#stkList .rvw-row.held.cut{-webkit-mask-image:linear-gradient(#000 calc(100% - 14px),transparent);mask-image:linear-gradient(#000 calc(100% - 14px),transparent)}
+/* what a reply came in without: nothing in it to press, so the pointer passes through to the row */
+.bub.stk-note{z-index:650;pointer-events:none}
+.bub.stk-note p{margin:0;font-size:13.5px;line-height:1.45;max-width:300px}
 .rvw-t{font-weight:600;font-size:14px;overflow-wrap:anywhere}
 .rvw-t .chip{margin-left:8px}
 .rvw-w{font-size:14.5px;line-height:1.5;color:var(--ink);max-height:3em;overflow:hidden;overflow-wrap:anywhere}
@@ -4259,7 +4320,6 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
        it. It hangs off the Menu button, as the desk's hangs off its settings button, and it sits
        straight after the band so that Tab reaches it after the band and before the work area
        (sense pass 3, item 34). Fixed, so its place here moves nothing on the screen. -->
-  <div id="tourNote" class="bub" hidden role="status"><p id="tourNoteBody"></p></div>
   <div id="tourInvite" class="bub" hidden role="dialog" aria-labelledby="tourInviteTitle">
     <h3 id="tourInviteTitle"></h3>
     <p id="tourInviteBody"></p>
@@ -4333,7 +4393,6 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
     <button type="button" class="mkput" id="mkTipPut" data-act="rv-mark" tabindex="-1"></button>
     <i aria-hidden="true"></i>
   </div>
-  <div class="foot" id="foot" hidden></div>
   <!-- THE STATUS TEXT (board 1081), words over the page and no bar. Static, like the discs: ui/app.js paintStatus() fills
        the event's line and the problem's, and says only the save states that need a person into its own polite region,
        so a keystroke's traffic is never spoken. Neither line is a live region: what a reader hears is that region and #said. -->
@@ -4417,5 +4476,6 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 <script src="administration.js"></script>
 <script src="org-page.js"></script>
 <script src="org-people.js"></script>
+<script src="import-page.js"></script>
 <script src="app.js"></script>
 </body></html>

@@ -516,8 +516,7 @@ async function main(argv) {
 
      THE POLISH IS FROZEN HERE, BESIDE THE ENGLISH, and not read out of ui/lang.js (board 801 a).
      Taken from the table, an oracle agrees with whatever the table says: a one-word mis-edit of
-     the pair (odróżnić to rozróżnić) left this leg 31 of 31 green previously, the trap
-     tests/import-screen.mjs 9a met first. These are the copywriter's words, copied from
+     the pair (odróżnić to rozróżnić) left this leg 31 of 31 green previously. These are the copywriter's words, copied from
      her draft, so a change to them is a change here too, made on purpose. The table is still
      read, only to say in a red line what it holds. */
   const SAME_PL = "ten sam tytuł ma odpowiedź {N} z tej kategorii, więc na stanowisku trudno je od siebie odróżnić; można zmienić tytuł jednej z nich albo połączyć obie w jedną odpowiedź";

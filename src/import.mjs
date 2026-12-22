@@ -51,14 +51,16 @@
  * rule written at the top of it.
  */
 import fs from "node:fs";
+import crypto from "node:crypto";
 import path from "node:path";
 import * as Engine from "./engine.mjs";
 import { decode, rows, table, delimiterOf, cellText } from "./csv.mjs";
 import { examine } from "./source.mjs";
-import { mapHeaders, FIELDS } from "./mapping.mjs";
+import { mapHeaders, FIELDS, guessColumns, fuller } from "./mapping.mjs";
 import { detect } from "./lang.mjs";
 import { translate, verify as verifyPlaceholders, tokensMet, untold } from "./placeholders.mjs";
 import { findDuplicates } from "./dedupe.mjs";
+import { htmlToText } from "./adapt.mjs";
 /* THE REFUSALS A PERSON MEETS AT A SCREEN GO THROUGH refuse(), which keeps the English as
    the Error's message and carries the frame and its variables beside it so the page can say
    the same thing in Polish (board 523, src/refusal.mjs). A plain `throw new Error` below
@@ -68,6 +70,7 @@ import { lintSaid, importLintSaid } from "./lint-said.mjs";
 import { isPasteFile } from "./paste.mjs";
 
 const SCHEMA = 1;
+const noCategoryNote = (n) => noteOf("Replies with no category in the file: {N}. They are in \"No category\".", { N: n });
 /* What the report beside an import says it is. src/review.mjs reads it to know that a file in
    the inbox is the person's own import rather than a document from somewhere else. */
 const REPORT_KIND = "etiuda-studio-import-report";
@@ -422,6 +425,23 @@ function lintBlock(engineLint, awaits) {
   };
 }
 
+
+/* HTML IN A CELL IS SHOWN AS A REPLY SHOWS IT. A column is HTML where any of its cells holds a tag written as markup; a tag a
+   reply speaks of as text is escaped there, and stays. */
+const MARKUP = /<\/(?:p|div|span|b|strong|i|em|u|a|ul|ol|li|h[1-6]|table|tbody|tr|td|th|font|body|html|blockquote|pre|code|sup|sub)\s*>|<br\s*\/?>|<(?:p|div|span|a|img|table|td|font|body|html)\s+[a-z-]+\s*=[^<>]*>|&nbsp;/i;
+const ENTITY = /&(?:#\d+|#x[0-9a-f]+|[a-z][a-z0-9]*);/i;
+/* Excel's code for a carriage return, as a CSV made from a workbook carries it. */
+const excelBreaks = (s) => (s.indexOf("_x000D_") < 0 ? s : s.replace(/_x000D_(\r?\n)?/g, "\n").replace(/\r\n?/g, "\n").trim());
+/* Studio's own export (src/export-csv.mjs) holds a reply's text as written, so nothing in it is read as markup. */
+const ownExport = (head) => ["id", "category", "keywords", "intents", "role"].every(h => head.includes(h));
+
+/* A name with no Latin letter or figure slugs to nothing, and takes an id from its own bytes. */
+const idOf = (F, make, prefix, text) => (F.slug(text) ? make(text)
+  : prefix + crypto.createHash("sha256").update(String(text)).digest("hex").slice(0, 12));
+
+/* A reply with no category goes to one that says so, labelled in the catalog's languages. */
+const NO_CATEGORY = { key: "no-category", label: { en: "No category", pl: "Bez kategorii" } };
+
 const FIELD_WORD = {
   title: "Title", body: "Text", shelf: "Categories", requests: "Scenarios",
   role: "Who", id: "Identifier", keys: "Keywords", k: "Keywords", note: "Note",
@@ -445,6 +465,35 @@ function colsJoinFrame(cols) {
   return { frame: "{HEAD} and {LAST}", vars: { HEAD: head, LAST: JSON.stringify(cols[cols.length - 1]) } };
 }
 
+/* WHAT THE PINNED ENGINE SAYS OF A DRAFT, as findings tagged `engine`, so that a reading can ask again over only the replies
+ * that would land (src/reading.mjs). `twins` are the cards that repeat another. */
+function engineFindings(F, lintCatalog, catalog, twins) {
+  const { cards } = catalog;
+  const found = [];
+  const say = (severity, what) => found.push(Object.assign(typeof what === "object"
+    ? { severity, what: what.message, said: what.said } : { severity, what }, { engine: true }));
+  const engineLint = lintCatalog(catalog);
+  const awaits = awaitingOver(catalog, engineLint, lintCatalog, Engine.builtInLangs(), F.contentHash);
+  const classed = awaits.classed;
+  /* THE ENGINE'S LINE INSIDE, as its own frame where src/lint-said.mjs has one. */
+  const engineNote = (line) => noteOf("Etiuda's checks: {LINE}", { LINE: importLintSaid(line) || line });
+  /* The engine's line about a title met twice says again what the duplicate's own line said. */
+  const saidTwice = (line) => {
+    const said = importLintSaid(line), vars = said && said.vars;
+    const at = vars && vars.WHAT && /^same title as /.test(String(vars.WHAT.frame)) ? cards[+vars.N - 1] : null;
+    return !!at && twins.has(at.id);
+  };
+  engineLint.errors.forEach(e => { if (!classed.has(e) && !saidTwice(e)) say("error", engineNote(e)); });
+  /* A helpdesk token flagged above is not said again by the engine's warning about its inside. */
+  untold(engineLint.warnings, tokensMet(catalog, Engine.cardTokens().tokens, engineLint.errors)
+    .filter(t => t.platform)).forEach(w => { if (!saidTwice(w)) say("warning", engineNote(w)); });
+  awaits.notes.forEach(n => say("note", n));
+  /* Pushed rather than noted, because this finding carries the language it is about: a screen
+     offering "draft the missing language" (spec 3.6) needs the code, not the sentence. */
+  awaits.rows.forEach(f => found.push(Object.assign(f, { engine: true })));
+  return { engineLint, awaits, found };
+}
+
 async function importCsv(opts) {
   const o = opts || {};
   const file = o.file ? path.resolve(o.file) : null;
@@ -459,11 +508,11 @@ async function importCsv(opts) {
      frame beside it as `said`, which the wizard says in the interface's language. The notes a
      person meets on the wizard's covers are framed; the rest are still English sentences, and
      the list of those is in the report of the run that framed these. */
-  const note = (severity, what, where) => {
+  const note = (severity, what, where, more) => {
     const f = what && typeof what === "object"
       ? { severity, what: what.message, said: what.said } : { severity, what };
     if (where != null) f.where = where;
-    findings.push(f);
+    findings.push(Object.assign(f, more));
   };
 
   /* The mapping table's engine half against the engine's own vocabulary, before a single
@@ -480,14 +529,15 @@ async function importCsv(opts) {
      a column that comes round in a cycle, or a pile with no structure in it. What comes back is
      the table src/csv.mjs would have returned either way, so every verdict below - the column
      rules, the language guess, the engine's own lint - is the one a real CSV would have got. */
-  const src = examine({ buf, provider: o.provider || null });
-  const dec = { encoding: src.encoding, replaced: src.replaced, offsets: src.offsets || [] };
-  if (dec.encoding !== "utf-8")
-    note("warning", noteOf("the file is not valid UTF-8 and was read as {ENC}; byte sequences a UTF-8 reader would have replaced: {N}. Check the letters of any reply that looked wrong before this catalog goes out", { ENC: dec.encoding,
-        N: dec.offsets.length ? dec.offsets.join(", ") : dec.replaced }));
+  const src = examine({ buf, name: file, provider: o.provider || null, sheets: o.sheets || null, encoding: o.encoding || null,
+    primary: o.primary || null });
+  const dec = { encoding: src.encoding };
+  if (!src.sure)
+    note("warning", noteOf("Read as {ENC}. Check that the Polish letters are right.", { ENC: src.encoding.toUpperCase() }));
   const isTableTwice = n => (n.said && n.said.frame && n.said.frame.startsWith("Some names appear more than once in the heading row"))
     || (typeof n.what === "string" && n.what.startsWith("Some names appear more than once in the heading row"));
-  src.notes.filter(n => !isTableTwice(n)).forEach(n => note(n.severity, n.said ? { message: n.what, said: n.said } : n.what));
+  src.notes.filter(n => !isTableTwice(n)).forEach(n => note(n.severity, n.said ? { message: n.what, said: n.said } : n.what,
+    null, Object.assign({}, n.loss && { loss: true }, n.rows && { rows: n.rows })));
   const t = src.table;
   if (!t.rows.length) throw refuse("the CSV has a header and no rows");
   t.duplicateHeaders.forEach(h =>
@@ -497,7 +547,18 @@ async function importCsv(opts) {
 
   /* ---- columns to fields ----------------------------------------------------------------- */
 
-  const mapped = mapHeaders(t.head, o.override);
+  const chosenColumns = o.override || {};
+  const guess = guessColumns(t.head, h => t.rows.map(r => r[h]));
+  const mapped = mapHeaders(t.head, chosenColumns, guess);
+  /* Two columns for one text are the person's question; until it is answered the likelier is read. */
+  const valuesOf = h => t.rows.map(r => r[h]);
+  const likelier = (a, b) => fuller(valuesOf(a), valuesOf(b));
+  const doubled = [];
+  (mapped.collisions || []).filter(c => ["title", "body", "note"].includes(c.field)).forEach(c => {
+    const [chosen, ...others] = c.columns.slice().sort(likelier);
+    c.first = chosen;
+    doubled.push({ field: c.field, lang: c.lang || "", chosen, others });
+  });
   /* The two-claim note replaces the raw English '2 columns claim ...' error and points only
      at actions the screen really offers (board 780). */
   (mapped.errorNotes || mapped.errors)
@@ -515,7 +576,7 @@ async function importCsv(opts) {
   mapped.columns.filter(c => !c.field && c.rule !== "override, dropped").forEach(c =>
     note("warning", noteOf("Column {NAME} was not imported, as its field could not be recognised. If it holds catalog "
       + "content, choose its field on its row in \"What is in this file\".",
-      { NAME: JSON.stringify(c.header) })));
+      { NAME: JSON.stringify(c.header) }), null, { loss: "column" }));
 
   /* When a column took its language from neighbouring headings and text does not confirm it,
      say so (board 779). Where text confirms it, or reads as the other of pl and en (where
@@ -536,7 +597,8 @@ async function importCsv(opts) {
   });
 
   const colsFor = (field, lang) => mapped.columns.filter(c =>
-    c.field === field && (FIELDS[field].lang ? (c.lang || null) === (lang || null) : true));
+    c.field === field && (FIELDS[field].lang ? (c.lang || null) === (lang || null) : true))
+    .sort((a, b) => (FIELDS[field].lang ? likelier(a.header, b.header) : 0));
   const one = (field, lang) => (colsFor(field, lang)[0] || {}).header || null;
 
   /* ---- which languages, and what the text says about them -------------------------------- */
@@ -574,10 +636,10 @@ async function importCsv(opts) {
       note("error", noteOf("the column {NAME} is headed {CODE} and reads as {READS}; the header"
         + " was kept, so either the heading or the content is wrong and only a person can say"
         + " which", { NAME: JSON.stringify(header), CODE: code, READS: said.verdict }));
-    if (header && filled < t.rows.length)
-      note("warning", noteOf("rows with no {CODE} text in {NAME}: {MISSING} of {TOTAL}; the engine refuses a reply with no text in a language the catalog declares, so those replies will fail the checks until they are filled or {CODE} is dropped",
-        { CODE: code, NAME: JSON.stringify(header), MISSING: t.rows.length - filled,
-          TOTAL: t.rows.length }), code);
+    /* A reply with no primary text is the engine's own error, said by its checks; any other language is optional. */
+    if (header && filled && filled < t.rows.length && code !== primary)
+      note("warning", noteOf("Replies with no {LANG} text: {N} of {TOTAL}. They can be published as they are.",
+        { LANG: code.toUpperCase(), N: t.rows.length - filled, TOTAL: t.rows.length }), code);
     return { code, column: header, rows: filled, detected: said.verdict,
              why: said.why, override: o.primary && code === primary ? "primary given by hand"
                : (readAs && code === primary ? "primary read from the text" : null) };
@@ -591,7 +653,6 @@ async function importCsv(opts) {
 
   const idCol = one("id"), shelfCol = one("shelf"), reqCol = one("requests"), roleCol = one("role");
   const keysCol = one("keys");
-  if (!shelfCol) note("warning", noteOf("no column names a category, so every reply lands on one shelf"));
 
   const catLabels = sibling(dir, "categories.csv", "key", "label");
   const declaredClauses = sibling(dir, "intents.csv", "clause_" + primary, "clause_" + primary);
@@ -625,21 +686,30 @@ async function importCsv(opts) {
 
   /* Shelves first, so a card can name one; only the keys at least one row uses. */
   const shelfOrder = [];
+  let blank = 0;
+  /* The row's category: its own cell, or the sheet's name where its sheet has no category column. */
+  const written = (r) => cellText((shelfCol ? r[shelfCol] : "") || "") || r.__shelf || "";
   t.rows.forEach(r => {
-    const k = cellText((shelfCol ? r[shelfCol] : "") || "");
-    if (k && !shelfOrder.includes(k)) shelfOrder.push(k);
+    const k = written(r);
+    if (!k) blank++;
+    else if (!shelfOrder.includes(k)) shelfOrder.push(k);
   });
-  if (!shelfOrder.length) shelfOrder.push(o.fallbackShelf || "imported");
+  /* A category the file itself names so takes them in, rather than a second one of the same id. */
+  const none = blank ? (shelfOrder.find(k => F.tagId(k) === F.tagId(NO_CATEGORY.key)) || o.fallbackShelf || NO_CATEGORY.key) : null;
+  if (none && !shelfOrder.includes(none)) shelfOrder.push(none);
+  if (none) note("warning", noCategoryNote(blank));
   const shelfOf = {};
   const tags = [];
   shelfOrder.forEach(k => {
-    const c = claim(F.tagId(k), "shelf " + k);
+    const c = claim(idOf(F, F.tagId, "t-", k), "shelf " + k);
     shelfOf[k] = c.id;
     if (c.collided) note("warning", noteOf("two category keys slug to one id; {KEY} was given {ID}"
       + " so that {TAKEN} stays with the first", { KEY: JSON.stringify(k), ID: c.id,
         TAKEN: c.taken }));
     const label = {};
-    label[primary] = (catLabels && catLabels.get(k)) || k;
+    const unnamed = k === none && !(catLabels && catLabels.get(k));
+    label[primary] = (catLabels && catLabels.get(k)) || (unnamed ? NO_CATEGORY.label[primary] || NO_CATEGORY.label.en : k);
+    if (unnamed) others.forEach(code => { if (NO_CATEGORY.label[code]) label[code] = NO_CATEGORY.label[code]; });
     otherLabels.forEach(([code, m]) => { if (m.get(k)) label[code] = m.get(k); });
     tags.push({ id: c.id, kind: "shelf", label });
   });
@@ -651,7 +721,7 @@ async function importCsv(opts) {
        then reads on the pill. Minting it anyway is deliberate: dropping the row instead would
        lose a card, and a shelf labelled with its key is visibly wrong rather than invisibly
        absent. */
-    const orphan = shelfOrder.filter(k => !catLabels.has(k));
+    const orphan = shelfOrder.filter(k => !catLabels.has(k) && k !== none);
     orphan.forEach(k => note("warning", noteOf("replies are filed under the category key {KEY}, which categories.csv does not declare. The category was created and named {KEY}, which it shows until it is renamed",
       { KEY: JSON.stringify(k) })));
     const unused = Array.from(catLabels.keys()).filter(k => !shelfOrder.includes(k));
@@ -666,7 +736,7 @@ async function importCsv(opts) {
   }));
   const requestOf = {};
   clauseOrder.forEach(cl => {
-    const c = claim(F.tagId(cl), "request " + cl);
+    const c = claim(idOf(F, F.tagId, "t-", cl), "request " + cl);
     requestOf[cl] = c.id;
     const both = formsOf && formsOf.get(cl);
     if (both) {
@@ -692,9 +762,26 @@ async function importCsv(opts) {
   const placeholders = [];
   const roles = [];
   const lostIds = [];
+  /* The text columns that hold HTML, and the rows it was taken out of. */
+  const markup = new Set(src.source === "export" || src.source === "text" || ownExport(t.head) || (file && isPasteFile(file)) ? []
+    : mapped.columns.filter(c => ["title", "body", "note"].includes(c.field) && t.rows.some(r => MARKUP.test(String(r[c.header] || ""))))
+      .map(c => c.header));
+  const cleaned = new Set(), recoded = new Set();
+  /* Studio's own export writes a reply as it is, an Excel code spelled out in it included. */
+  const own = ownExport(t.head);
+  const textIn = (r, h) => {
+    const written = cellText(r[h] == null ? "" : r[h]), s = own ? written : excelBreaks(written);
+    if (s !== written) recoded.add(r);
+    if (!markup.has(h) || !(MARKUP.test(s) || ENTITY.test(s))) return s;
+    cleaned.add(r);
+    return htmlToText(s);
+  };
+  const idRows = [];
+
   const cards = t.rows.map(r => {
-    const shelfKey = cellText((shelfCol ? r[shelfCol] : "") || "") || shelfOrder[0];
-    const titleRaw = cellText(r[one("title", primary)] || r[one("title", null)] || "");
+    const shelfKey = written(r) || none;
+    const titleHead = r[one("title", primary)] ? one("title", primary) : one("title", null);
+    const titleRaw = titleHead ? textIn(r, titleHead) : "";
     const own = String(idCol ? (r[idCol] || "") : "").trim();
     /* THE ROW'S OWN IDENTITY IS KEPT WHEREVER ONE CHARACTER STANDS IN THE WAY.
        An export's ids are commonly written with underscores, which the
@@ -709,21 +796,19 @@ async function importCsv(opts) {
     /* A ROW WHOSE ID, ITS OWN OR THE ONE MINTED FOR IT, IS A CARD THE CATALOG IT LANDS IN ALREADY HOLDS (o.taken) takes a fresh id
        (o.fresh) where the caller means every row as a new card: kept, the id would make the row a change to that card. */
     const asked = F.idOk(ownOk) ? ownOk
-      : (typeof o.mintId === "function" ? o.mintId() : F.cardId((shelfCol ? shelfKey + "-" : "") + titleRaw));
+      : (typeof o.mintId === "function" ? o.mintId() : idOf(F, F.cardId, "c-", (shelfCol || r.__shelf ? shelfKey + "-" : "") + titleRaw));
     const wanted = o.taken && o.taken.has(asked) && typeof o.fresh === "function" ? o.fresh() : asked;
     const c = claim(wanted, "card at row " + r.__row);
-    if (c.collided) note("error", noteOf("row {ROW} claims the id {TAKEN}, which is taken; it was"
-      + " given {ID} so the file still loads, but two rows asking for one identity is a merge"
-      + " somebody has to make", { ROW: r.__row, TAKEN: c.taken, ID: c.id }), r.__row);
+    if (c.collided) idRows.push({ id: c.id, row: r.__row, taken: c.taken });
     if (own && !F.idOk(ownOk)) lostIds.push({ row: r.__row, own, id: c.id });
 
-    const card = { id: c.id, shelf: shelfOf[shelfKey] || shelfOf[shelfOrder[0]] };
+    const card = { id: c.id, shelf: shelfOf[shelfKey] };
     ["title", "body", "note"].forEach(field => {
       const map = {};
       codes.forEach(code => {
         const h = one(field, code) || (code === primary ? one(field, null) : null);
         if (!h) return;
-        const raw = cellText(r[h] == null ? "" : r[h]);
+        const raw = textIn(r, h);
         if (!raw) return;
         const tr = translate(raw);
         tr.found.forEach(f => placeholders.push({ card: c.id, row: r.__row, field, lang: code,
@@ -765,21 +850,32 @@ async function importCsv(opts) {
       FIRST: lostIds.slice(0, 3).map(x => x.row + " " + JSON.stringify(x.own) + " -> " + x.id)
         .join(", ") }));
 
+  if (cleaned.size) note("warning", noteOf("Replies turned from HTML into plain text: {N}.", { N: cleaned.size }));
+
   /* ---- duplicates ------------------------------------------------------------------------ */
 
+  const words = (m) => Object.keys(m || {}).sort().map(l => l + " " + String(m[l]).trim()).join("\n");
   const dups = findDuplicates(cards.map((c, i) => ({
     ref: c.id, shelf: c.shelf,
     title: (c.title || {})[primary] || "", body: (c.body || {})[primary] || "",
+    whole: c.body ? JSON.stringify([c.shelf, words(c.title), words(c.body)]) : "",
   })), F.slug);
+  /* ONE REPLY LISTED TWICE IS SAID ONCE: by the rows that hold it, and nothing else of the second row speaks of the first. */
+  const rowOf = new Map(cards.map((c, i) => [c.id, t.rows[i].__row]));
+  const twins = new Set(dups.exact.map(d => d.twin));
+  const same = new Set(dups.exact.filter(d => d.identical).map(d => d.twin));
+  idRows.filter(x => !same.has(x.id)).forEach(x => note("error", noteOf("row {ROW} claims the id {TAKEN}, which is taken; it was"
+    + " given {ID} so the file still loads, but two rows asking for one identity is a merge"
+    + " somebody has to make", { ROW: x.row, TAKEN: x.taken, ID: x.id }), x.row));
   if (dups.skipped) note("warning", dups.skipped);
-  dups.exact.forEach(d => note("error", d.on === "body"
+  dups.exact.forEach(d => note("error", d.identical
+    ? noteOf("Rows {A} and {B} hold the same reply.", { A: rowOf.get(d.of), B: rowOf.get(d.twin) })
+    : d.on === "body"
     ? noteOf("reply {TWIN} has the same text as {OF}, ignoring letter case, accents and punctuation. Both are imported as separate replies. If they are one reply, they can be merged", { TWIN: d.twin, OF: d.of })
     : noteOf("replies {TWIN} and {OF} share one title in one category, ignoring letter case, accents and punctuation. Both are imported as separate replies and look alike at the desk until one is retitled or the two are merged",
       { TWIN: d.twin, OF: d.of })));
-  dups.near.forEach(d => note("warning", noteOf("near duplicate: {TWIN} and {OF} score title"
-    + " {TITLE}, body {BODY} against thresholds {T1} and {T2} ({ON})", { TWIN: d.twin, OF: d.of,
-      TITLE: d.title, BODY: d.body, T1: dups.thresholds.title, T2: dups.thresholds.body,
-      ON: d.on })));
+  dups.near = dups.near.filter(d => !twins.has(d.of) && !twins.has(d.twin));
+  if (dups.near.length) note("note", noteOf("Similar replies: {N}.", { N: dups.near.length }));
 
   /* ---- placeholders ---------------------------------------------------------------------- */
 
@@ -839,20 +935,8 @@ async function importCsv(opts) {
 
   /* ---- the engine's own lint over the draft ---------------------------------------------- */
 
-  const engineLint = lintCatalog(catalog);
-  const awaits = awaitingOver(catalog, engineLint, lintCatalog,
-    Engine.builtInLangs(), F.contentHash);
-  const classed = awaits.classed;
-  /* THE ENGINE'S LINE INSIDE, as its own frame where src/lint-said.mjs has one. */
-  const engineNote = (line) => noteOf("Etiuda's checks: {LINE}", { LINE: importLintSaid(line) || line });
-  engineLint.errors.forEach(e => { if (!classed.has(e)) note("error", engineNote(e)); });
-  /* A helpdesk token flagged above is not said again by the engine's warning about its inside. */
-  untold(engineLint.warnings, tokensMet(catalog, Engine.cardTokens().tokens, engineLint.errors)
-    .filter(t => t.platform)).forEach(w => note("warning", engineNote(w)));
-  awaits.notes.forEach(n => note("note", n));
-  /* Pushed rather than noted, because this finding carries the language it is about: a screen
-     offering "draft the missing language" (spec 3.6) needs the code, not the sentence. */
-  awaits.rows.forEach(f => findings.push(f));
+  const { engineLint, awaits, found } = engineFindings(F, lintCatalog, catalog, twins);
+  found.forEach((f) => findings.push(f));
 
   const counts = {
     cards: cards.length,
@@ -919,7 +1003,18 @@ async function importCsv(opts) {
   /* `rowNumbers` are the sheet's own row numbers, `ownIds` the ids it wrote and `ownShelves` the category
      keys it wrote (blank where it wrote none), one per card in the draft's order; `twiceHeaded` the headings
      more than one column carries, of which only the last column was read. */
-  return { catalog, report, stem, rowNumbers: t.rows.map(r => r.__row), twiceHeaded: t.duplicateHeaders.slice(),
+  /* What was changed on the way in, each by the cards (by place) it happened to. What was left out is report.findings with
+     `loss`. */
+  const at = (test) => t.rows.map((r, i) => (test(r) ? i : -1)).filter(i => i >= 0);
+  const changed = {
+    html: at(r => cleaned.has(r)), lineBreaks: at(r => recoded.has(r)),
+    noCategory: none ? at(r => !written(r)) : [], merged: at(r => r.__merged),
+  };
+  return { catalog, report, stem, changed, doubled, rowNumbers: t.rows.map(r => r.__row),
+           rowSheets: t.rows.map(r => r.__sheet || ""), source: src.source, sheets: src.sheets, samples: src.samples,
+           first: Object.fromEntries(t.head.map(h => [h, cellText((t.rows.find(r => String(r[h] || "").trim()) || {})[h] || "")])),
+           /* Platform tokens the engine has nothing for, by the card that carries them. */
+           unfilled: placeholders.filter(p => !p.to).map(p => ({ card: p.card, token: p.token })), twiceHeaded: t.duplicateHeaders.slice(),
            ownIds: t.rows.map(r => String(idCol ? (r[idCol] || "") : "").trim()),
            ownShelves: t.rows.map(r => String(shelfCol ? (r[shelfCol] || "") : "").trim()) };
 }
@@ -946,6 +1041,6 @@ function writeImport(outDir, catalog, report, stem) {
   return { draftAt, lintAt };
 }
 
-export { importCsv, writeImport, NO_PRIMARY, REPORT_KIND, splitClauses, absentLanguages, awaitingOver, awaitingCards,
+export { NO_CATEGORY, idOf, noCategoryNote, engineFindings, importCsv, writeImport, NO_PRIMARY, REPORT_KIND, splitClauses, absentLanguages, awaitingOver, awaitingCards,
          lintBlock, bagOnly,
          SCHEMA };

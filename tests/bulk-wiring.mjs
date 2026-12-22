@@ -35,12 +35,10 @@ const WIRES = [
   ["undoBulk", "studio:cards-undo", "undoBulk"],
   ["deleteTags", "studio:tags-delete", "deleteTags"],
   ["exportCards", "studio:csv-export", "exportCards"],
-  ["sheetPlan", "studio:sheet-plan", "sheetPlan"],
-  ["sheetLand", "studio:sheet-land", "sheetLand"],
 ];
 
 const ACTS_NEW = ["tick", "tick-all", "bulk-untick", "bulk-retire", "bulk-delete", "bulk-restore", "sel-show", "sel-more", "find-open", "find-close", "find-whole",
-  "find-case", "find-tick", "find-tick-all", "find-do", "wiz-sheet-route", "wiz-cancel", "wiz-patch-land"];
+  "find-case", "find-tick", "find-tick-all", "find-do"];
 
 const wireFaults = [];
 for (const [verb, channel, api] of WIRES) {
@@ -59,10 +57,10 @@ const pick = count(main, 'answer("studio:csv-pick"') === 1 && /csvPick:\s*\(titl
   && app.indexOf("API.csvPick(") >= 0;
 check(pick, "bw2 the folder the export writes to is picked through a picker of its own, offered by the preload and asked for by the page");
 
-const gated = [["studio:csv-export", 'chosen.took("csv"'], ["studio:sheet-plan", 'chosen.took("import"'], ["studio:sheet-land", 'chosen.took("import"']]
+const gated = [["studio:csv-export", 'chosen.took("csv"']]
   .filter(([ch, g]) => { const at = main.indexOf('answer("' + ch + '"'); return at < 0 || main.slice(at, at + 220).indexOf(g) < 0; });
 check(gated.length === 0,
-  "bw3 a path the page names is acted on only when a picker answered it: the export's folder and both sheet verbs' file are gated by the shell: "
+  "bw3 a path the page names is acted on only when a picker answered it: the export's folder is gated by the shell: "
   + JSON.stringify(gated));
 
 const page = loadPage({ api: {}, uiLang: "en" }).page;

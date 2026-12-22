@@ -32,8 +32,7 @@
  *   r3  Nothing is lost: note count, severities and order match base fixtures.
  *   r4  Completeness scan of src/ finds no unframed joined note() call, proved with a planted line.
  *   r5  Unframed engine lines stay verbatim inside "Etiuda's checks: {LINE}" in EN and PL.
- *   r6  The duplicate check's ceiling note groups its numbers as each language does: "4,000,206", "4 000 206".
- *   r7  The wizard's rail leaves out an encoding the reader never reached, rather than joining an empty part.
+ *   r6  Past the duplicate check's ceiling the note says identical replies were still checked, in EN and PL.
  *   r8  Every reason the model import's check can refuse a proposal for has a sentence in the table, in EN and PL.
  *
  * Rule 4 blind spots (named rather than silent):
@@ -99,8 +98,8 @@ const WORDS_LIST1 = {
     pl: "wszystkie arkusze w tym skoroszycie są puste",
   },
   "3": {
-    en: 'sheets with content in this workbook: {N}. Only "{SHEET}" was read; import the others separately',
-    pl: "arkusze z zawartością w tym skoroszycie: {N}. Odczytano tylko \u201E{SHEET}\u201D; pozostałe należy zaimportować osobno",
+    en: "Sheets not read: {NAMES}.",
+    pl: "Nieodczytane arkusze: {NAMES}.",
   },
   "4": {
     en: "not read on a sheet: {WHAT} (parts: {N}). Such content cannot become replies",
@@ -121,10 +120,6 @@ const WORDS_LIST1 = {
   "8": {
     en: "the cell {REF} points at text this workbook does not hold",
     pl: "komórka {REF} wskazuje tekst, którego ten skoroszyt nie zawiera",
-  },
-  "9": {
-    en: "merged regions on the sheet: {N}. The value of each is in its top-left cell and the rest of the region is empty in the file, so a merged heading reads as one cell and blanks",
-    pl: "scalone obszary w arkuszu: {N}. Wartość każdego jest w jego lewej górnej komórce, a reszta obszaru jest w pliku pusta, więc scalony nagłówek zostanie odczytany jako jedna komórka i puste pola",
   },
   "10": {
     en: "the sheet has no cell with anything in it",
@@ -160,8 +155,8 @@ const WORDS_LIST1 = {
   "31": { en: "a pivot table", pl: "tabela przestawna" },
   "32": { en: "an embedded object", pl: "osadzony obiekt" },
   "34": {
-    en: "the file is not valid UTF-8 and was read as {ENC}; byte sequences a UTF-8 reader would have replaced: {N}. Check the letters of any reply that looked wrong before this catalog goes out",
-    pl: "plik nie jest poprawnym UTF-8 i odczytano go jako {ENC}; sekwencje bajtów, które czytnik UTF-8 by zastąpił: {N}. Przed wysłaniem katalogu należy sprawdzić litery w odpowiedziach, które wyglądały źle",
+    en: "Read as {ENC}. Check that the Polish letters are right.",
+    pl: "Odczytano jako {ENC}. Sprawdź, czy polskie litery są poprawne.",
   },
   "35": {
     en: "joins proposed by the joining pass and refused, because their pieces are not one unbroken stretch of the file: {N}. Those replies are in the queue as the first pass proposed them",
@@ -599,14 +594,14 @@ async function rule1(enPage, plPage) {
   });
   const byEn = (list, re) => list.find(n => re.test(enPage.noteText(n)));
   assertPair("41", byEn(richWb.notes, /^hidden rows read/), put(WORDS_LIST1["41"].en, { SHEET: "Primary", N: 1 }), put(WORDS_LIST1["41"].pl, { SHEET: "Primary", N: 1 }));
-  assertPair("3", byEn(richWb.notes, /^sheets with content/), put(WORDS_LIST1["3"].en, { N: 2, SHEET: "Primary" }), put(WORDS_LIST1["3"].pl, { N: 2, SHEET: "Primary" }));
+  assertPair("3", byEn(richWb.notes, /Sheets not read/), put(WORDS_LIST1["3"].en, { NAMES: "ExtraSheet" }), put(WORDS_LIST1["3"].pl, { NAMES: "ExtraSheet" }));
   assertPair("5", byEn(richWb.notes, /^the cell A2 is formatted/), put(WORDS_LIST1["5"].en, { REF: "A2" }), put(WORDS_LIST1["5"].pl, { REF: "A2" }));
   assertPair("6", byEn(richWb.notes, /^the cell B2 holds a formula/), put(WORDS_LIST1["6"].en, { REF: "B2" }), put(WORDS_LIST1["6"].pl, { REF: "B2" }));
   assertPair("7", byEn(richWb.notes, /^the cell C2 holds a spreadsheet error/), put(WORDS_LIST1["7"].en, { REF: "C2" }), put(WORDS_LIST1["7"].pl, { REF: "C2" }));
   assertPair("8", byEn(richWb.notes, /^the cell B1 points at text/), put(WORDS_LIST1["8"].en, { REF: "B1" }), put(WORDS_LIST1["8"].pl, { REF: "B1" }));
   assertPair("43", byEn(richWb.notes, /^the cell D2 shows/), put(WORDS_LIST1["43"].en, { REF: "D2", SHOWN: "50%", STORED: "0.5" }), put(WORDS_LIST1["43"].pl, { REF: "D2", SHOWN: "50%", STORED: "0.5" }));
   assertPair("44", byEn(richWb.notes, /^the cell E2 has a number/), put(WORDS_LIST1["44"].en, { REF: "E2", STORED: "1234" }), put(WORDS_LIST1["44"].pl, { REF: "E2", STORED: "1234" }));
-  assertPair("9", byEn(richWb.notes, /^merged regions/), put(WORDS_LIST1["9"].en, { N: 1 }), put(WORDS_LIST1["9"].pl, { N: 1 }));
+  check(!byEn(richWb.notes, /^merged regions/), "r1.9 a merged region carries its value over its rows, so nothing is said of it");
 
   for (const [id, idx] of [["25", "25"], ["26", "26"], ["27", "27"], ["28", "28"], ["29", "29"], ["30", "30"], ["32", "32"]]) {
     const u = byEn(richWb.notes, new RegExp("^not read on a sheet: " + WORDS_LIST1[idx].en.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
@@ -683,13 +678,14 @@ async function rule1(enPage, plPage) {
     put(WORDS_LIST1["12-count"].en, { LANG: "Polish", LANGS: "en", N: 2, TOTAL: 2 }),
     put(WORDS_LIST1["12-count"].pl, { LANG: "Polski", LANGS: "en", N: 2, TOTAL: 2 }));
 
-  const encHead = Buffer.from("Title,Body\r\nSee,caf", "utf8");
-  const encFile = path.join(SCRATCH, "cp1252.csv");
-  fs.writeFileSync(encFile, Buffer.concat([encHead, Buffer.from([0xE0]), Buffer.from("\r\n")]));
+  /* Two pages in one file, which no reading takes clean: "Z\u00e1" in 852 and in 1250. */
+  const encFile = path.join(SCRATCH, "mixed.csv");
+  fs.writeFileSync(encFile, Buffer.concat([Buffer.from("Title,Body\r\nA,za", "utf8"), Buffer.from([0x88, 0xA9]),
+    Buffer.from("\r\nB,za", "utf8"), Buffer.from([0xB3, 0xEA]), Buffer.from("\r\n", "utf8")]));
   const encRes = await importCsv({ file: encFile, id: "frames-enc" });
-  assertPair("34", byEn(encRes.report.findings, /^the file is not valid UTF-8/),
-    put(WORDS_LIST1["34"].en, { ENC: "windows-1252", N: encHead.length }),
-    put(WORDS_LIST1["34"].pl, { ENC: "windows-1252", N: encHead.length }));
+  const enc = encRes.report.encoding.toUpperCase();
+  assertPair("34", byEn(encRes.report.findings, /^Read as /),
+    put(WORDS_LIST1["34"].en, { ENC: enc }), put(WORDS_LIST1["34"].pl, { ENC: enc }));
 
   const stubCat = { langs: [{ code: "en" }, { code: "pl" }], cards: [{ id: "c-1", title: { en: "Hi" }, body: { en: "Body" } }] };
   const stubUnk = awaitingOver(stubCat, { errors: [], warnings: [], awaiting: ["zz: 1 card(s) lacking text"] }, () => ({ errors: [], warnings: [] }), ["en", "pl"], () => "h");
@@ -868,15 +864,12 @@ async function rule1(enPage, plPage) {
 function rule2(enPage, plPage) {
   const skeleton = (s, n) => norm(s).replace(new RegExp("\\b" + n + "\\b", "g"), "{COUNT}");
   const cases = [
-    ["3", (n) => noteOf(WORDS_LIST1["3"].en, { N: n, SHEET: "S" })],
     ["4", (n) => noteOf(WORDS_LIST1["4"].en, { WHAT: { frame: "a chart" }, N: n })],
-    ["9", (n) => noteOf(WORDS_LIST1["9"].en, { N: n })],
     ["12", (n) => noteOf(WORDS_LIST1["12-count"].en, { LANG: { frame: "Polish" }, LANGS: "en", N: n, TOTAL: 9 })],
     ["14", (n) => noteOf(WORDS_LIST1["14"].en, { N: n, LIST: "a" })],
     ["15", (n) => noteOf(WORDS_LIST1["15"].en, { N: n, LIST: "a", MORE: "" })],
     ["15-more", (n) => noteOf(WORDS_LIST1["15"].en, { N: 10, LIST: "a", MORE: { frame: ", and the rest: {M}", vars: { M: n } } })],
     ["17", (n) => noteOf(WORDS_LIST1["17-repeats"].en, { K: n, C: 9, W: n, O: n, R: n })],
-    ["34", (n) => noteOf(WORDS_LIST1["34"].en, { ENC: "windows-1252", N: n })],
     ["35", (n) => noteOf(WORDS_LIST1["35"].en, { N: n })],
     ["40", (n) => noteOf(WORDS_LIST1["40"].en, { N: n })],
     ["41", (n) => noteOf(WORDS_LIST1["41"].en, { SHEET: "S", N: n })],
@@ -917,7 +910,7 @@ async function rule3() {
     dupid: ["warning", "error"],
     orphan: ["warning", "warning"],
     missing: ["warning", "warning", "awaiting"],
-    encoding: ["warning", "warning", "note"],
+    encoding: ["warning", "note"],
     oneLang: ["warning", "awaiting"],
     f10a: ["warning", "warning", "note", "awaiting"],
     model: ["awaiting", "error"],
@@ -1007,32 +1000,14 @@ function rule5(enPage, plPage) {
   }
 }
 
-/* ---- Rule 6: the ceiling's numbers grouped, Rule 7: the rail's facts with no empty part -------- */
+/* ---- Rule 6: the ceiling's note -------- */
 
 function rule6(enPage, plPage) {
-  const f = findDuplicates(new Array(2829).fill({}), (x) => x).skipped;
-  const sp = (x) => String(x).replace(/[\s\u00a0\u202f]/g, " ");
-  const en = sp(enPage.noteText(f)), pl = sp(plPage.noteText(f));
-  check(!!f && en === "2,829 rows is 4,000,206 pairs, over this check's limit of 4,000,000, so the check was skipped"
-        && pl === "2829 wierszy daje 4 000 206 par, ponad limit tego sprawdzenia: 4 000 000. Sprawdzenie pominięto."
-        && sp(f.message) === en,
-    "r6 the ceiling note groups its numbers in EN and PL, and the command line's English as EN: " + JSON.stringify([en, pl, f && f.message]));
-}
-
-function rule7() {
-  const rail = (uiLang) => {
-    const h = loadPage({ api: {}, uiLang }), P = h.page;
-    P.S.screen = "import"; P.S.section = "import";
-    P.S.wiz = { file: "C:/x/macros.csv", base: "macros.csv", plan: null, step: 0, override: {},
-      no: { rows: 0, cols: 0, encoding: "", read: { source: "csv" } } };
-    P.__get("wizRail")();
-    const all = String(h.node("#rail").innerHTML);
-    const at = all.indexOf('<div class="num"');
-    return all.slice(at).replace(/<[^>]*>/g, "").replace(/[\s\u00a0]+/g, " ").trim();
-  };
-  const en = rail("en"), pl = rail("pl");
-  check(en === "0 rows, 0 columns" && pl === "0 wierszy, 0 kolumn",
-    "r7 the rail's facts leave out an encoding never read, with no trailing separator, in EN and PL: " + JSON.stringify([en, pl]));
+  const f = findDuplicates(Array.from({ length: 2829 }, (_, i) => ({ ref: "r" + i, title: "t" + i, body: "b" + i })), (x) => x).skipped;
+  const en = enPage.noteText(f), pl = plPage.noteText(f);
+  check(!!f && en === "Too many replies to look for similar ones. Identical ones were checked."
+        && pl === "Odpowiedzi jest zbyt wiele, by szukać podobnych. Identyczne sprawdzono." && f.message === en,
+    "r6 past the ceiling the check says similar ones were not looked for, in EN and PL: " + JSON.stringify([en, pl, f && f.message]));
 }
 
 /* ---- Rule 8: every refusal reason the check can emit is said from the table --------------------- */
@@ -1065,8 +1040,6 @@ const PLANTS = [
   { mark: "frames-unframed", leg: "r5", rel: "src/lint-said.mjs", line: '  if (!said) return { frame: "other", vars: {} };' },
   { mark: "why-anchor-short", leg: "r8", rel: "src/import-text.mjs", line: "" },
   { mark: "said-grouped", leg: "r6", rel: "ui/app.js", line: "        ? C(v.n, v.one, v.many)" },
-  { mark: "rail-no-enc", leg: "r7", rel: "ui/app.js",
-    line: '            : T("{ROWS}, {COLS}, {ENC}", { ROWS: C(p.rows, "{N} row", "{N} rows"), COLS: C(p.cols, "{N} column", "{N} columns"), ENC: "" }))' },
 ];
 
 async function main() {
@@ -1080,7 +1053,6 @@ async function main() {
   if (want("r4")) rule4();
   if (want("r5")) rule5(enPage, plPage);
   if (want("r6")) rule6(enPage, plPage);
-  if (want("r7")) rule7();
   if (want("r8")) rule8(enPage, plPage);
   if (!ONLY) {
     copyPlants({ root: ROOT, self: SELF, label: "import-frames", onlyVar: "IMPORT_FRAMES_ONLY", plants: PLANTS, check, skip });

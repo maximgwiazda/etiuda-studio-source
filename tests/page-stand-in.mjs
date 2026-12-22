@@ -93,8 +93,8 @@ const NAMES = ["S", "ACTS", "T", "C", "rowHtml", "viewBar", "editorHtml", "cardA
   "vrMoveRule", "leaveWindow", "flushVars", "vrPut", "vrDef", "vrCat", "vrTest", "vrNameSaid", "vrNameLeave", "VR_OWN", "VR_TEST",
   /* a window kept as a still, and the travel to its card that replaced the places (board 862, tests/places.mjs) */
   "faceOf", "faceBlank", "travelOut", "travelIn", "travelStop",
-  /* a file dropped on the window (board 862, tests/drop.mjs) */
-  "dropTake", "veilShow", "dropOpen", "wizStart", "wizDoors", "paintFoot",
+  /* a file dropped on the window (board 862, tests/import-page.mjs) */
+  "dropTake", "veilShow", "dropOpen",
   /* an edit read as one (board 862; the rows one at a time went with board 1016 item 7, tests/triage.mjs) */
   "editHtml",
   /* review in place (board 862, tests/review-in-place.mjs) */

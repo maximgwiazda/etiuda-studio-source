@@ -79,7 +79,6 @@ async function markerLines(LAB, P) {
   const would = "In the reply “{TITLE}”, the line {LINE} would mark a step or an alternative, but that reply is a single text.";
   const THERE = { replace: "Nothing was replaced. " + would + " Change the replacement text, or leave that reply out.",
     restore: "Nothing was restored. " + would, edition: "Nothing was restored. " + would,
-    sheet: "Nothing was imported. " + would + " Change or remove that line in the spreadsheet, then import it again.",
     import: "The catalog was not created. " + would + " Change or remove that line in the file, then import it again.", paste: "The catalog was not created. " + would + " Change or remove that line in the text, then import it again.", file: "The catalog was not created. " + would,
     proposal: would + " The proposal is still waiting.", proposals: would + " The proposals are still waiting." };
   const here = (r, line) => !!r && r.frame === HERE && r.line === line && r.same;
@@ -109,10 +108,6 @@ async function markerLines(LAB, P) {
   write(path.join(dir, "archive", "2020-01-01", "catalog.ec"), other("[step]\nOld."));
   roads.restore = await tried(() => S.restoreText(dir, id, "2020-01-01"));
   roads.edition = await tried(() => S.restoreEdition(dir, "2020-01-01"));
-  const sheet = path.join(LAB, "sheet.csv");
-  fs.writeFileSync(sheet, "id,title_en,body_en,category\n" + id + ',Widuma tosork,"Hello.\n[step]\nBye.",General\n');
-  const planned = await S.sheetPlan(dir, sheet);
-  roads.sheet = await tried(() => S.sheetLand(dir, sheet, planned.fingerprint));
   const inbox = write(path.join(dir, "inbox", "sent.ec"), other("New.\n[step]\nMore."));
   roads.proposal = await tried(() => S.decideProposal(dir, inbox, { ["card:" + id + ":body.en"]: "accept" }, "Desk"));
   const two = other("New.\n[step]\nMore."); two.cards.find((c) => c.id === id).body.pl = "Nowe.";

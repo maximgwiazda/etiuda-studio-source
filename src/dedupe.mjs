@@ -45,7 +45,7 @@
 /* THE NOTE A PERSON MEETS AT A SCREEN IS BUILT BY noteOf(), which keeps the English and carries
    the frame and its variables beside it so the page can say the same thing in Polish (board 523,
    src/refusal.mjs). */
-import { noteOf, counted, grouped } from "./refusal.mjs";
+import { noteOf } from "./refusal.mjs";
 
 const TITLE_NEAR = 0.85;
 const BODY_NEAR = 0.85;
@@ -124,37 +124,46 @@ function candidates(pr, group, t, n, out) {
   return out;
 }
 
-/** `items` are `{ ref, shelf, title, body }`; `slug` is the engine's, handed in rather than
+/** `items` are `{ ref, shelf, title, body, whole }`, `whole` the reply as written where the identical are asked for; `slug` is the engine's, handed in rather than
  *  imported so this file has no opinion about where the engine lives. Past the ceiling nothing is
  *  checked and `skipped` carries the note saying so: the rows still import, every one of them. */
 function findDuplicates(items, slug) {
   const n = items.length;
-  if ((n * (n - 1)) / 2 > PAIR_CEILING) return overCeiling(n); /* plant:dup-ceiling-skip */
   const norm = items.map(it => ({
     ref: it.ref, shelf: String(it.shelf || ""),
     title: slug(String(it.title || ""), 200),
     body: slug(String(it.body || ""), 4000),
+    whole: String(it.whole || ""),
   }));
 
   /* Exact first, so a pair reported as near is never also a pair that is simply the same: the
      author is shown one finding per pair, and the stronger one. */
   const exact = [];
+  /* The same reply listed twice: the same words, title and category, never a slug of them. */
+  const byReply = new Map(), again = new Set();
+  norm.forEach((x, i) => {
+    const k = x.whole;
+    if (!k) return;
+    if (byReply.has(k)) { exact.push({ of: items[byReply.get(k)].ref, twin: x.ref, on: "body", identical: true }); again.add(i); }
+    else byReply.set(k, i);
+  });
   const byKey = new Map();
   norm.forEach((x, i) => {
     const k = x.shelf + "\u241F" + x.title;
-    if (!x.title) return;
+    if (!x.title || again.has(i)) return;
     if (byKey.has(k)) exact.push({ of: items[byKey.get(k)].ref, twin: x.ref, on: "shelf+title" });
     else byKey.set(k, i);
   });
   const byBody = new Map();
   norm.forEach((x, i) => {
-    if (!x.body) return;
+    if (!x.body || again.has(i)) return;
     if (byBody.has(x.body)) {
       const of = items[byBody.get(x.body)].ref;
       if (!exact.some(e => e.twin === x.ref && e.of === of))
         exact.push({ of: of, twin: x.ref, on: "body" });
     } else byBody.set(x.body, i);
   });
+  if ((n * (n - 1)) / 2 > PAIR_CEILING) return overCeiling(exact); /* plant:dup-ceiling-skip */
   const settled = new Set(exact.map(e => e.twin + "\u241F" + e.of));
 
   const near = [];
@@ -180,12 +189,10 @@ function findDuplicates(items, slug) {
   return { exact, near, thresholds: { title: TITLE_NEAR, body: BODY_NEAR } };
 }
 
-function overCeiling(n) {
-  return { exact: [], near: [], thresholds: { title: TITLE_NEAR, body: BODY_NEAR },
-    skipped: noteOf("{ROWS} is {PAIRS}, over this check's limit of {N}, so the check was skipped", {
-      ROWS: grouped(counted(n, "{N} row", "{N} rows")),
-      PAIRS: grouped(counted(Math.round((n * (n - 1)) / 2), "{N} pair", "{N} pairs")),
-      N: grouped(PAIR_CEILING) }) };
+/* Past the ceiling the identical ones are still found, one pass over the rows, and similar ones are not looked for. */
+function overCeiling(exact) {
+  return { exact, near: [], thresholds: { title: TITLE_NEAR, body: BODY_NEAR },
+    skipped: noteOf("Too many replies to look for similar ones. Identical ones were checked.") };
 }
 
 export { findDuplicates, dice, bigrams, candidates, profile, TITLE_NEAR, BODY_NEAR,

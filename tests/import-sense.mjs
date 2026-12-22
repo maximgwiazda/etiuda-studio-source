@@ -257,12 +257,11 @@ async function main(argv) {
 
   const ODD = ["Snippet", "Wording", "Bucket"];
   const h1 = await plan("odd.csv", csv([ODD, ...EN], ","));
-  check(!!h1.refusal && Array.isArray(h1.columns)
-    && h1.columns.map(c => c.header).join("|") === ODD.join("|")
+  check(!h1.refusal && h1.columns.map(c => c.header).join("|") === ODD.join("|")
+    && h1.columns.map(c => c.field).join() === "title,body,"
     && h1.columns[1].first === EN[0][1] && !!h1.fields && !!h1.fields.body,
-    "4b headings no alias knows are refused WITH the mapping table: " + (h1.columns
-      ? h1.columns.length + " column(s), each with its first row beside it"
-      : "no columns, so the screen has nothing to offer but Cancel"));
+    "4b headings no alias knows are told by what their columns hold, in the mapping table: " + (h1.columns
+      ? h1.columns.map(c => c.header + "=" + c.field).join(", ") : "NOTHING, refused: " + h1.refusal));
 
   const h2 = await plan("odd.csv", csv([ODD, ...EN], ","), { Wording: "body", Snippet: "title" });
   check(!h2.refusal && h2.report.counts.cards === EN.length && h2.langs.join(",") === "en",
@@ -270,13 +269,10 @@ async function main(argv) {
     + (h2.report ? h2.report.counts.cards + " card(s)" : "refused: " + h2.refusal));
 
   const blocksPlan = await plan("replies.txt", blocksText(six));
-  const blocksPicked = blocksPlan.columns ? await plan("replies.txt", blocksText(six),
-    { blocks: "body" }) : null;
-  check(!!blocksPlan.refusal && !!blocksPlan.columns && !!blocksPicked && !blocksPicked.refusal
-    && blocksPicked.report.counts.cards === six.length,
-    "4d a text file of replies ends at the mapping table too, and Text for its blocks makes "
-    + (blocksPicked && blocksPicked.report ? blocksPicked.report.counts.cards : 0)
-    + " card(s) of " + six.length + " replies");
+  check(!blocksPlan.refusal && blocksPlan.report.counts.cards === six.length,
+    "4d a text file of replies is read as replies, with no table to fill: "
+    + (blocksPlan.report ? blocksPlan.report.counts.cards + " card(s) of " + six.length
+      : "refused: " + blocksPlan.refusal));
 
   const k6 = await plan("empty-body.csv", "Title,Body" + CR);
   check(!!k6.refusal && k6.columns === undefined,
@@ -303,8 +299,8 @@ async function main(argv) {
   const noted = await plan("body-and-comment.csv", csv([["Title", "Body", "Comment"],
     ...EN.map(r => [r[0], r[1], "internal"])], ","));
   check(!noted.refusal && becameOf(noted) === "Title=title, Body=body, Comment=note"
-    && becameOf(await plan("body-engineering.csv", csv([["Title", "Body (Engineering)"],
-      ...EN.map(r => [r[0], r[1]])], ","))) === "Title=title, Body (Engineering)=null",
+    && becameOf(await plan("body-engineering.csv", csv([["Title", "Body", "Body (Engineering)"],
+      ...EN.map(r => [r[0], r[1], "x"])], ","))) === "Title=title, Body=body, Body (Engineering)=null",
     "4h CONTROL: beside a Body the Comment is still the card's note, and a word in brackets that"
     + " is no language names none: " + becameOf(noted));
 

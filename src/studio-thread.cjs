@@ -14,7 +14,7 @@ const CARRIED = ["name", "said", "disk", "code", "path", "errno", "syscall", "re
   "written", "teamKey", "team", "folder", "epoch"];
 
 /* The verbs that look and never write, which run beside the writes (src/studio-thread-body.mjs). */
-const READS = new Set(["listProposals", "reviewCounts", "statsFor", "readAllTeams", "catalogFolder"]);
+const READS = new Set(["importRead", "listProposals", "reviewCounts", "statsFor", "readAllTeams", "catalogFolder"]);
 
 let worker = null, next = 0;
 const waiting = new Map();

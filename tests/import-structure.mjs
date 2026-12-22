@@ -5,13 +5,11 @@
  *   is1  the plan's report names each intent with the cards that carry it, and counts the rows whose intents cell holds a
  *        comma or a slash and no ";", which each became one intent
  *   is2  bringKind sends a format 2 catalog and a format 1 one to the upgrade, a format 1 one renamed .txt and an undeclared
- *        one as .js included, and a sheet, a sheet renamed .ec and a vendor's JSON export that parses to the wizard
+ *        one as .js included, and a sheet, a sheet renamed .ec and a vendor's JSON export that parses to the Import page
  *   is7  the sheet landed for real makes the project the preview said: its cards, its categories, its intents and each
  *        intent's cards
- *   is3  the wizard's mapping step says what the mapping will make, by count and by name, says what a comma cell does, and
- *        names the separator in the intents field
  *   is4  Projects has one door, "Import replies", in its chrome over the empty state too (whose block keeps no button,
- *        tests/launch-mark.mjs 1b), and Import catalog is gone from the chrome; the door sends a catalog to the upgrade and anything else to the wizard as a new project
+ *        tests/launch-mark.mjs 1b), and Import catalog is gone from the chrome; the door sends a catalog to the upgrade and anything else to the Import page as a new catalog
  *   is6  every leg ran (is5, the Spreadsheet row, went with the page; tests/review-publish.mjs rv8 holds it gone)
  *
  * Invented words throughout. Node only, no window; how it looks is checked by eye.
@@ -23,7 +21,7 @@ import * as S from "../src/studio.mjs";
 import * as Engine from "../src/engine.mjs";
 import { loadPage } from "./page-stand-in.mjs";
 
-const EXPECTED = 7;
+const EXPECTED = 6;
 let asserted = 0, failed = 0;
 function check(cond, line) {
   asserted++;
@@ -89,17 +87,7 @@ async function main() {
   for (const f of [v2At, v1At, v1Txt, v1Bare, sheet, sheetEc, vendor]) kinds.push((await S.bringKind(f)).kind);
   check(kinds.join(",") === "catalog,catalog,catalog,catalog,import,import,import" && fs.readFileSync(v1Bare, "utf8").indexOf("format:1") < 0,
     "is2 a format 2 and a format 1 catalog go to the upgrade, a format 1 one renamed .txt and an undeclared one too, and a"
-    + " sheet, a sheet renamed .ec and a vendor's JSON export to the wizard: " + kinds.join(","));
-
-  const { page: P, node } = loadPage({ uiLang: "en" });
-  P.S.wiz = { file: sheet, base: "replies.csv", plan, step: 0, no: null, override: {}, landed: null, intoDir: "", into: false };
-  P.S.screen = "projects";
-  const map = String(P.__get("wizMap")()).replace(/ /g, " ");
-  const opts = P.__get("wizOptions")(plan).map((o) => o.label);
-  check(/This will make 4 replies, 2 categories and 3 scenarios\./.test(map) && /Asked twice <span class="n">2<\/span>/.test(map)
-        && /Greeting <span class="n">2<\/span>/.test(map) && /1 row have commas or slashes in the scenarios column/.test(map)
-        && opts.indexOf("Scenarios, separated by ;") >= 0,
-    "is3 the mapping step says what it will make by count and by name, what a comma cell does, and the intents field names ;");
+    + " sheet, a sheet renamed .ec and a vendor's JSON export to the Import page: " + kinds.join(","));
 
   /* is7: the same sheet landed for real, counted from the draft it made rather than from the report it returns */
   const landed = await S.importLand(projects, sheet, {}, "");
@@ -112,10 +100,9 @@ async function main() {
     "is7 the sheet landed for real makes the project the preview said: " + JSON.stringify([cards.length, shelves.length,
       requests.length, madeIntents]) + " against " + JSON.stringify([rep.counts.cards, rep.counts.cats, rep.counts.intents, saidIntents]));
 
-  P.S.wiz = null;
   const asked = [];
   const api = { bringPick: async () => asked.shift(), upgradePlan: async (f) => { said.push("upgrade " + path.basename(f)); return JSON.parse(JSON.stringify(await S.upgradePlan(projects, f))); },
-    importPlan: async (f, o, into) => { said.push("wizard " + path.basename(f) + " into " + JSON.stringify(into)); return plan; } };
+    importRead: async (f, ch, into) => { said.push("read " + path.basename(f) + " into " + JSON.stringify(into)); return JSON.parse(JSON.stringify(await S.importRead(projects, f, ch, into))); } };
   const said = [];
   const pg = loadPage({ api, uiLang: "en" });
   Object.assign(pg.page.S, { screen: "projects", projects: [], root: LAB, rootMissing: false, q: "", pfilter: "all" });
@@ -128,11 +115,12 @@ async function main() {
   const toUpgrade = pg.page.S.cover === "upgrade";
   pg.page.S.cover = null;
   await pg.page.ACTS.bring();
+  for (let i = 0; i < 500 && said.length < 2; i++) await new Promise((r) => setTimeout(r, 10));
   check(/data-act="bring"[^>]*>[^]*?Import replies/.test(pRail) && !/data-act="bring"/.test(chrome) && !/data-act="v1-pick"/.test(chrome) && !/data-act="open-catalog"/.test(chrome)
-        && toUpgrade && said.join(" | ") === "upgrade older.js | wizard replies.csv into \"\""
-        && !!pg.page.S.wiz && pg.page.S.wiz.into === false,
+        && toUpgrade && said.join(" | ") === "upgrade older.js | read replies.csv into \"\""
+        && pg.page.S.home === "import" && !!pg.page.S.imps[""],
     "is4 Projects has one door for any file, in its panel, and it sends a catalog to the upgrade and a"
-    + " sheet to the wizard as a new project: " + JSON.stringify(said));
+    + " sheet to the Import page as a new catalog: " + JSON.stringify(said));
 
   check(asserted === EXPECTED - 1, "is6 every leg ran: " + (asserted + 1) + " of " + EXPECTED);
 }

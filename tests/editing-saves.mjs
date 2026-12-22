@@ -30,7 +30,6 @@
  *   esv5b a draft name that is not one plain segment refuses every verb and writes nothing outside the folder
  *   esv10 a write the disk takes only half of leaves the file as it was, or lands it whole
  *   esv11 a card another Studio saves while a publish writes the edition's dates into the draft survives the publish
- *   esv12 a card another Studio saves while a sheet lands is not put back by the sheet
  *   esv13 a title typed after a replace survives undoing one place of the replace and then the whole replace
  *   esv14 Publish pressed while a card's save stands refused opens no cover, and the refusal stays said
  *   esv15 a sentence typed into the replaced field after a replace survives undoing one place and then the whole replace,
@@ -69,7 +68,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SELF = fileURLToPath(import.meta.url);
 const SCRATCH = path.join(ROOT, "scratch", "editing-saves");
-const EXPECTED = 61;
+const EXPECTED = 59;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 /* The one key of the language table that starts with `start`: the sentence as the table holds it. */
 const langKey = (start) => {
@@ -645,22 +644,6 @@ async function main(argv) {
   }
 
   {
-    /* The other Studio saves a card while a sheet is being laid over the draft it read. */
-    const pr = await mk("Sheet over a save");
-    const out = path.join(SCRATCH, "sheet-over");
-    await S.exportCards(pr.dir, null, out);
-    const edited = path.join(out, "edited.csv");
-    fs.writeFileSync(edited, fs.readFileSync(path.join(out, "macros.csv"), "utf8").replace("First body.", "First body from the sheet."));
-    const plan = await S.sheetPlan(pr.dir, edited);
-    const landing = wire(S.sheetLand(pr.dir, edited, plan.fingerprint));
-    execFileSync(process.execPath, [SELF, "--save", pr.dir, pr.card2, "B SAVED BY THE OTHER STUDIO"], { stdio: "ignore", windowsHide: true });
-    const landed = await landing;
-    check(plan.counts.changed === 1 && cardText(pr.dir, pr.card2) === "B SAVED BY THE OTHER STUDIO",
-      "esv12 a card another Studio saves while a sheet lands is not put back by the sheet (the sheet lands beside it, or is refused): "
-      + J({ changed: plan.counts.changed, error: landed.error, refused: landed.refused, card: cardText(pr.dir, pr.card2), first: cardText(pr.dir, pr.card) }));
-  }
-
-  {
     /* One place of a replace undone, then the whole replace: a title typed between them stays. */
     const pr = await mk("Two undos");
     const id = (await S.addCard(pr.dir, pr.shelf, "Title before", "the cat and the cat")).card.id;
@@ -809,7 +792,6 @@ async function main(argv) {
       { mark: "esv-hold-shown", leg: "esv8c", rel: "ui/app.js", line: "    shown: async () => {}," },
       { mark: "esv-short-write", leg: "esv10", rel: "src/whole-write.cjs", line: "      fs.writeSync(fd, bytes);" },
       { mark: "esv-dates-compare", leg: "esv11", rel: "src/publish.mjs", line: "        writeWhole(draftAt, json(next));" },
-      { mark: "esv-sheet-hash", leg: "esv12", rel: "src/studio.mjs", line: "    void 0;" },
       { mark: "esv-spot-field", leg: "esv13", rel: "src/studio.mjs", line: "      if (c) c.now = copyOf(after);" },
       { mark: "esv-spot-splice", leg: "esv15", rel: "src/studio.mjs", line: "      if (left) Object.assign(left, after[one.field]);" },
       { mark: "esv-own-page", leg: "esv18", rel: "ui/app.js", line: "      const keep = job.patch;" },

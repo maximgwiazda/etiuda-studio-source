@@ -149,18 +149,31 @@
     "This folder is inside a synced cloud folder, and its syncing can lose what Studio writes here. The catalog is safer on this computer's own disk.":
       "Ten folder leży w folderze synchronizowanym z chmurą, a synchronizacja może zgubić to, co Studio tu zapisuje. Katalog jest bezpieczniejszy na dysku tego komputera.",
     /* A draft, the copywriter's to replace. */
-    "Choose a file": "Wybierz plik",
     /* The copywriter's words, board 956. The hint names a heading because the paste
        area reads the clipboard's HTML (src/paste.mjs headingsOf). */
     "Paste text": "Wklej tekst",
-    "Replies to bring in": "Odpowiedzi do zaimportowania",
     /* S2: paste splitter rule */
     "Paste replies from OneNote, Word, Google Docs or any text file. Each heading starts a new reply, and blank lines stay inside it; in text with no headings, a blank line starts a new reply. Each reply's first line becomes its title.": "Można tu wkleić odpowiedzi z OneNote, Worda, Dokumentów Google albo dowolnego pliku tekstowego. Każdy nagłówek zaczyna nową odpowiedź, a puste linie zostają w jej treści; w tekście bez nagłówków nową odpowiedź zaczyna pusta linia. Pierwsza linia każdej odpowiedzi staje się jej tytułem.",
-    "Split into replies": "Podziel na odpowiedzi",
-    "Split into replies opens once text is pasted above.": "Podział na odpowiedzi będzie możliwy, gdy powyżej pojawi się wklejony tekst.",
+    "Read as {ENC}. Check that the Polish letters are right.": "Odczytano jako {ENC}. Sprawdź, czy polskie litery są poprawne.",
+    "Nothing was sent. Replies rejected before: {N}.": "Nic nie wysłano. Odpowiedzi odrzucone wcześniej:\u00a0{N}.",
+    "Nothing was sent. Replies accepted before: {A}.": "Nic nie wysłano. Odpowiedzi przyjęte wcześniej:\u00a0{A}.",
+    "Nothing was sent. Replies rejected before: {N}, accepted before: {A}.": "Nic nie wysłano. Odpowiedzi odrzucone wcześniej:\u00a0{N}, przyjęte wcześniej:\u00a0{A}.",
+    ". Rejected before: {N}": ". Odrzucone wcześniej:\u00a0{N}",
+    ". Accepted before: {N}": ". Przyjęte wcześniej:\u00a0{N}",
+    "Pasted text waiting on the Import page will be lost.": "Wklejony tekst czekający na stronie importu zostanie utracony.",
+    "No reply is chosen to import.": "Nie wybrano żadnej odpowiedzi do importu.",
+    "Sheets not read: {NAMES}.": "Nieodczytane arkusze: {NAMES}.",
+    "Replies turned from HTML into plain text: {N}.": "Odpowiedzi zamienione z HTML na zwykły tekst:\u00a0{N}.",
+    "Replies with no category in the file: {N}. They are in \"No category\".":
+      "Odpowiedzi bez kategorii w pliku:\u00a0{N}. Są w kategorii „Bez kategorii”.",
+    "Replies with no {LANG} text: {N} of {TOTAL}. They can be published as they are.":
+      "Odpowiedzi bez tekstu w języku {LANG}:\u00a0{N}\u00a0z\u00a0{TOTAL}. Można je opublikować w tej postaci.",
+    "Rows {A} and {B} hold the same reply.": "Wiersze\u00a0{A}\u00a0i\u00a0{B}\u00a0zawierają tę samą odpowiedź.",
+    "Similar replies: {N}.": "Podobne odpowiedzi:\u00a0{N}.",
+    "Too many replies to look for similar ones. Identical ones were checked.":
+      "Odpowiedzi jest zbyt wiele, by szukać podobnych. Identyczne sprawdzono.",
     "Replies found: {N}": "Znalezione odpowiedzi: {N}",
     "Replies found: {N} ({LANGS})": "Znalezione odpowiedzi: {N} ({LANGS})",
-    "Next: where it lands": "Dalej: gdzie trafia",
     "Studio found one reply only, as the text has no blank line or heading to split on. If it holds several, a blank line between them splits it.": "Studio znalazło tylko jedną odpowiedź, bo w tekście nie ma pustej linii ani nagłówka. Jeśli to kilka odpowiedzi, można oddzielić je pustą linią.",
     "Which language are these replies in?": "W jakim języku są te odpowiedzi?",
     "Publish": "Publikuj",
@@ -293,10 +306,6 @@
     "Every desk on the team loads this revision by itself, between conversations. Any other desk that reads the folder asks first.":
       "Każde stanowisko w zespole samo wczyta to wydanie, między rozmowami. Inne stanowiska, które czytają ten folder, najpierw o to zapytają.",
     "Cancel": "Anuluj",
-    "{N} error": "{N} błąd",
-    "{N} errors": "{N} błędów",
-    "{N} warning": "{N} ostrzeżenie",
-    "{N} warnings": "{N} ostrzeżeń",
 
     /* THE PRESS, the Publishing window: its words are the designer's placeholders and
        the Polish is the engineer's, written from what each line is for; both are the copywriter's to replace. */
@@ -387,21 +396,14 @@
        now and the mapping table is one pane of it, so the name is the question the cover asks.
        Przypisz kolumny is kept nowhere: a step name nothing says is a pair nothing can check. */
     "What is in this file": "Co jest w tym pliku",
-    "Land it as a draft": "Zapisz jako szkic",
-    "Start over": "Zacznij od nowa",
     "The file": "Plik",
     /* Kept as a pair though the two sides are the same string, so a language wanting another
        order has somewhere to say so. */
-    "{ROWS}, {COLS}, {ENC}": "{ROWS}, {COLS}, {ENC}",
-    "{ROWS}, {COLS}": "{ROWS}, {COLS}",
     /* And the same for a file the reader found one column in: the rail says what the READER
        found, not the shape of the table derived from it (642). */
-    "{CELLS}, {ENC}": "{CELLS}, {ENC}",
     /* Placeholder, polish 04 item 7: the copywriter's to replace. */
     "Next opens once a column holds the text.":
       "Przejście dalej będzie możliwe, gdy któraś kolumna będzie zawierać tekst.",
-    "Next: land it as a draft": "Dalej: zapisz jako szkic",
-    "Go to the replies": "Przejdź do odpowiedzi",
 
     /* The wizard's first cover, the columns. */
     /* NO FINITE VERB AFTER THE COUNT: 3 kolumny nie należą against 5 kolumn nie należy, and
@@ -410,12 +412,7 @@
     /* THE COLUMN COUNT MOVED TO THE READING (642), where it sits behind a label with the row
        count, so this line says only what stays out. A head and a colon, and the quantity last,
        which is the one shape a count can take in a Polish frame. */
-    "Columns that stay out, because they are not catalog content: {OUT}.":
-      "Kolumny pominięte, bo nie zawierają treści katalogu: {OUT}.",
-    "Column in the file": "Kolumna w pliku",
-    "Becomes": "Staje się",
     /* Reads is dropped: the cell under this heading is the value itself. */
-    "First row reads": "Pierwszy wiersz",
     "Do not import": "Nie importuj",
 
     /* THE COVER THAT SHOWS THE FILE (642, variant B). Every count here
@@ -423,51 +420,19 @@
        cannot inflect, and "3 komórki w kółko" reads for two to four exactly as
        "5 komórek w kółko" reads for five. The two pane names are questions about
        the file rather than labels on a thing, which is why they are nominal in both languages. */
-    "The top of the file": "Początek pliku",
-    "Under the heading row: {ROWS}.": "Pod wierszem nagłówków: {ROWS}.",
-    "The file itself": "Sam plik",
-    "and so on. In all: {TIMES}.": "i tak dalej. W sumie: {TIMES}.",
-    "How it was read": "Jak to odczytano",
     "What is in it": "Co w nim jest",
-    "{ROWS}, {COLS}.": "{ROWS}, {COLS}.",
-    "{CELLS}, no heading row.": "{CELLS}, bez wiersza nagłówków.",
-    "The pattern": "Wzorzec",
-    "{CELLS} over and over, {TIMES}.": "Powtarza się: {CELLS}, {TIMES}.",
-    "The last repeat is short, which is what an export that stopped where its content stopped looks like; the missing cells were read as empty.":
-      "Ostatnie powtórzenie jest krótsze, jak w eksporcie, który kończy się razem z treścią;"
-      + " brakujące komórki odczytano jako puste.",
-    "The headings, and what each becomes": "Nagłówki i pola, do których trafiają",
-    "Each position, and what it becomes": "Pozycje w cyklu i pola, do których trafiają",
-    "A spreadsheet with a heading row. Studio read the headings and matched each one to a field of its own.":
-      "Arkusz z wierszem nagłówków. Studio odczytało nagłówki i"
-      + " dopasowało każdy do osobnego pola.",
-    "One column that comes round in a cycle. Studio read the repeat and gave each position in it a field.":
-      "Jedna kolumna, w której treść powtarza się w stałym cyklu. Studio rozpoznało ten cykl i"
-      + " każdej pozycji przypisało pole.",
-    "Studio read this file as one column.":
-      "Studio odczytało ten plik jako jedną kolumnę.",
     "Title": "Tytuł",
     "Text": "Treść",
 
     /* THE LINES THAT CLOSE THE FIRST COVER, in its foot (the middle cover went; the owner's ruling). The copywriter's
        words: the languages read, or that none could be read, and the
        duplicates in three forms, each Polish count after a colon. */
-    "Languages read: {LANGS}.": "Odczytane języki: {LANGS}.",
-    "No language could be read, so {LANG} is used.": "Nie udało się odczytać języka, więc przyjęto język: {LANG}.",
-    "Duplicates: {SAME} identical, {CLOSE} similar.": "Duplikaty identyczne: {SAME}, podobne: {CLOSE}.",
-    "Identical duplicates: {SAME}.": "Duplikaty identyczne: {SAME}.",
-    "Similar duplicates: {CLOSE}.": "Duplikaty podobne: {CLOSE}.",
     "Languages": "Języki",
     "nothing": "brak",
 
     /* The wizard's landing cover, what landed. */
-    "Landed as a draft": "Zapisane jako szkic",
-    "{CARDS}, {CATS}, {INTENTS}. Nothing is published, and no desk can see it yet.":
-      "{CARDS}, {CATS}, {INTENTS}. Stanowiska zobaczą to dopiero po publikacji.",
     "What came in": "Co trafiło do katalogu",
     "What is left out": "Co zostało poza katalogiem",
-    "{COLS} nothing claimed, so they were not imported.":
-      "{COLS} bez przypisania, poza importem.",
     "{USES} of a platform placeholder this catalog has no field for.":
       "{USES} tokena platformy, dla którego ten katalog nie ma pola.",
     /* THE THIRD CHIP ON THE PANE THAT COUNTS THE LINT (board 544). Polish puts the language at
@@ -476,12 +441,8 @@
        cover's awaiting sentence in: `C()`'s nominative is right at every number there, and a
        finite verb after it would not be - "3 karty czeka" is wrong where "31 kart czeka" is
        right, so this frame carries no verb at all. */
-    "{CARDS} awaiting {LANG}": "{LANG} do uzupełnienia: {CARDS}",
     /* The count is dropped: Polish wants the genitive after pierwsze z and C() gives the
        nominative. It costs nothing, because {CARDS} is already at the head of this cover. */
-    "The first of the {CARDS}, as they landed": "Pierwsze odpowiedzi, tak jak zostały zapisane",
-    "The draft lives in Studio only. It becomes a revision the desks can read when you publish it.":
-      "Szkic istnieje tylko w Studiu. Stanowiska mogą go czytać dopiero po publikacji.",
 
     /* The wizard's counted nouns. */
     /* A cell and a repeat, for the cover that shows a column coming round in a cycle (642).
@@ -493,8 +454,6 @@
     "{N} times": "{N} razy",
     "{N} row": "{N} wiersz",
     "{N} rows": "{N} wierszy",
-    "{N} column": "{N} kolumna",
-    "{N} columns": "{N} kolumn",
     "{N} use": "{N} użycie",
     "{N} uses": "{N} użyć",
     "{N} category": "{N} kategoria",
@@ -510,17 +469,7 @@
        and odrzucany rather than a past participle: the sentence is about what happens to
        every row, not about one row that has already been decided, and the imperfective
        agrees with wiersz without picking a sex for the reader. */
-    "Where it lands": "Gdzie trafia",
-    "New catalog: {NAME}": "Nowy katalog: {NAME}",
-    "Catalog: {CATALOG}": "Katalog: {CATALOG}",
-    "Into this catalog": "Do tego katalogu",
     "As a new catalog": "Jako nowy katalog",
-    "Nothing lands in the catalog. Every row arrives in Review, where it is accepted or rejected one at a time or all at once.":
-      "Każdy wiersz trafia najpierw do części Do przejrzenia, a do katalogu dopiero po przyjęciu; wiersze"
-      + " przyjmuje się pojedynczo albo wszystkie naraz.",
-    "A new catalog of its own, beside the others. The open one is not touched.":
-      "Osobny nowy katalog, obok pozostałych. Otwarty katalog zostaje bez zmian.",
-    "Send it to Review": "Wyślij do przejrzenia",
 
     /* The review queue's screen. */
     "A file an agent exported, dropped into this folder. Nothing is decided until you decide it.":
@@ -715,9 +664,6 @@
        Polish; the copywriter read it and rewrote three of the notes (board 744). */
     "Identifier": "Identyfikator",
     "Note": "Notatka",
-    "More than one column is headed \"{NAME}\", so the sheet was not imported. Give each its own name in the file, then import again.":
-      "Więcej niż jedna kolumna ma nagłówek \u201E{NAME}\u201D, więc arkusza nie zaimportowano. Po nadaniu każdej z nich własnej nazwy w"
-      + " pliku można zaimportować go ponownie.",
     "More than one column is headed {NAME}, and only the last of them was read. Once each has a name of its own in the file, a second import reads them all.":
       "Więcej niż jedna kolumna ma nagłówek {NAME}, a wczytano tylko ostatnią z nich. Gdy każda dostanie w pliku własną nazwę, ponowny import wczyta je wszystkie.",
     "Column {NAME} was not imported, as its field could not be recognised. If it holds catalog content, choose its field on its row in \"What is in this file\".":
@@ -726,8 +672,6 @@
       "nagłówek kolumny {NAME} wskazuje język {CODE}, ale tekst w niej odczytano jako {READS};"
       + " nagłówek zostaje, więc błędny jest albo on, albo treść, i rozstrzygnąć może tylko"
       + " człowiek",
-    "rows with no {CODE} text in {NAME}: {MISSING} of {TOTAL}; the engine refuses a reply with no text in a language the catalog declares, so those replies will fail the checks until they are filled or {CODE} is dropped":
-      "wiersze bez treści w języku {CODE} w kolumnie {NAME}: {MISSING} z {TOTAL}; Etiuda nie przyjmuje odpowiedzi bez treści w języku, który katalog deklaruje, więc te odpowiedzi nie przejdą kontroli, dopóki nie zostaną uzupełnione albo język {CODE} nie zostanie usunięty z katalogu",
     /* Boards 779 and 780: import wizard notes (section W-import). Reworded for boards 784 and 785. */
     "Column {COLUMN} was matched to \"{FIELD}\" from the headings beside it, not from its text. If the language is wrong, choose the right one, or \"Do not import\", on its row in \"What is in this file\".":
       "Kolumnę {COLUMN} przypisano do pola \"{FIELD}\" na podstawie sąsiednich nagłówków, a nie jej tekstu. Jeśli język się nie zgadza, właściwy język albo \"Nie importuj\" można wybrać w jej wierszu na ekranie \"Co jest w tym pliku\".",
@@ -797,8 +741,6 @@
       "poproś model o znalezienie odpowiedzi w tekście",
     "every sheet in this workbook is empty":
       "wszystkie arkusze w tym skoroszycie są puste",
-    "sheets with content in this workbook: {N}. Only \"{SHEET}\" was read; import the others separately":
-      "arkusze z zawartością w tym skoroszycie: {N}. Odczytano tylko \u201E{SHEET}\u201D; pozostałe należy zaimportować osobno",
     "not read on a sheet: {WHAT} (parts: {N}). Such content cannot become replies":
       "nie odczytano z arkusza: {WHAT} (części: {N}). Z takiej zawartości nie da się utworzyć odpowiedzi",
     "a drawing or a floating image":
@@ -823,8 +765,6 @@
       "komórka {REF} zawiera błąd arkusza i odczytano ją jako tekst tego błędu",
     "the cell {REF} points at text this workbook does not hold":
       "komórka {REF} wskazuje tekst, którego ten skoroszyt nie zawiera",
-    "merged regions on the sheet: {N}. The value of each is in its top-left cell and the rest of the region is empty in the file, so a merged heading reads as one cell and blanks":
-      "scalone obszary w arkuszu: {N}. Wartość każdego jest w jego lewej górnej komórce, a reszta obszaru jest w pliku pusta, więc scalony nagłówek zostanie odczytany jako jedna komórka i puste pola",
     "the sheet has no cell with anything in it":
       "w arkuszu nie ma żadnej komórki z zawartością",
     "hidden rows read on the sheet \"{SHEET}\": {N}. They are in the import":
@@ -837,8 +777,6 @@
       "komórka {REF} ma format liczby, którego ten import nie odtwarza, więc zachowano zapisaną liczbę \u201E{STORED}\u201D",
     /* Placeholders, polish 04 item 9: the import's notes and the lint's lines as frames
        (src/lint-said.mjs). The copywriter's to replace. */
-    "the file is not valid UTF-8 and was read as {ENC}; byte sequences a UTF-8 reader would have replaced: {N}. Check the letters of any reply that looked wrong before this catalog goes out":
-      "plik nie jest poprawnym UTF-8 i odczytano go jako {ENC}; sekwencje bajtów, które czytnik UTF-8 by zastąpił: {N}. Przed wysłaniem katalogu należy sprawdzić litery w odpowiedziach, które wyglądały źle",
     "{A}, {B}":
       "{A}, {B}",
     "\"{FROM}\" as \"{TO}\"":
@@ -923,8 +861,6 @@
       "odpowiedzi {TWIN} i {OF} mają w jednej kategorii ten sam tytuł, jeśli nie liczyć wielkości liter, znaków diakrytycznych i interpunkcji. Obie zostaną zaimportowane jako osobne odpowiedzi i na stanowisku będą wyglądać podobnie, dopóki jedna nie otrzyma innego tytułu albo obie nie zostaną połączone",
     "reply {TWIN} has the same text as {OF}, ignoring letter case, accents and punctuation. Both are imported as separate replies. If they are one reply, they can be merged":
       "odpowiedź {TWIN} ma ten sam tekst co {OF}, jeśli nie liczyć wielkości liter, znaków diakrytycznych i interpunkcji. Obie zostaną zaimportowane jako osobne odpowiedzi. Jeśli to ta sama odpowiedź, można je połączyć",
-    "near duplicate: {TWIN} and {OF} score title {TITLE}, body {BODY} against thresholds {T1} and {T2} ({ON})":
-      "prawie duplikat: {TWIN} i {OF}, tytuł {TITLE}, treść {BODY}, przy progach {T1} i {T2} ({ON})",
     "the platform placeholder {TOKEN} has no engine equivalent and was left in the text exactly as it stands, {USES}; a reply carrying it shows it to the customer":
       "token platformy {TOKEN} nie ma odpowiednika w Etiudzie i został w tekście bez zmian, {USES}; odpowiedź, która go zawiera, pokaże go klientowi",
     "Etiuda's checks: {LINE}":
@@ -1107,8 +1043,6 @@
       "lista zespołu zawiera ten sam wpis dwa razy: \u201E{W}\u201D",
     "the scenarios' fields {K} and {PRIMARY} hold different numbers of entries ({A} against {N}). Entries are matched by place, so a slipped row pairs the wrong ones":
       "pola {K} i {PRIMARY} w sytuacjach mają różną liczbę pozycji ({A} wobec {N}). Pozycje są dopasowywane według kolejności, więc przesunięty wiersz łączy niewłaściwe pary",
-    "no column names a category, so every reply lands on one shelf":
-      "żadna kolumna nie wskazuje kategorii, więc wszystkie odpowiedzi trafią do jednej kategorii",
     "this file is blocks of text of different lengths with blank lines between them, so each block was read as one cell":
       "ten plik to bloki tekstu różnej długości rozdzielone pustymi wierszami, więc każdy blok odczytano jako jedną komórkę",
     "this file is one column with no repeating pattern in it, so it was read as one column: {CELLS}":
@@ -1127,7 +1061,6 @@
     /* The two doors. Przyjmij wszystkie takes the count after a colon as a bare quantity,
        which is this file's second shape for a counted line: wszystkie would have to agree
        with a noun that is not on the button. */
-    "Go through them": "Przejrzyj po kolei",
     /* The aftermath bar. Both counts are labels behind a colon, so neither inflects, and the
        sentence after them carries no counted noun at all. */
     "Undo": "Cofnij",
@@ -1536,8 +1469,6 @@
       "Jak jedna osoba dba o tre\u015b\u0107, kt\u00f3r\u0105 wysy\u0142a ca\u0142y zesp\u00f3\u0142. Oko\u0142o\u00a030\u00a0kr\u00f3tkich krok\u00f3w; przewodnik mo\u017cna przerwa\u0107 w dowolnej chwili.",
     "Studio is where one person keeps the replies a whole team sends. This tour shows it on the practice catalog, and changes and publishes nothing there.":
       "W Studiu jedna osoba dba o odpowiedzi, kt\u00f3re wysy\u0142a ca\u0142y zesp\u00f3\u0142. Przewodnik pokazuje to na katalogu do \u0107wicze\u0144, niczego w nim nie zmienia i niczego nie publikuje.",
-    "The tour would close the open import. Finish or cancel the import first, then start the tour.":
-      "Przewodnik zamkn\u0105\u0142by otwarty import. Najpierw nale\u017cy doko\u0144czy\u0107 lub anulowa\u0107 import, a potem uruchomi\u0107 przewodnik.",
     "Welcome to Etiuda Studio":
       "Witamy w Etiuda Studio",
     "Studio is where one person keeps the replies a whole team sends. This tour works on a practice catalog, so nothing here reaches a team.":
@@ -2143,8 +2074,6 @@
     /* Moved 2026-11-26 with the folder a person chose: the sentence loses its tail, which sent the reader to a folder control that is gone and promised the rename after it. A placeholder for the copywriter. */
     "The team reads this catalog from {DIR}, which is inside the catalog's own folder, so renaming it would move that folder out of its reach.":
       "Zespół czyta ten katalog z folderu {DIR}, który leży w folderze samego katalogu, więc zmiana nazwy przeniosłaby go poza jego zasięg.",
-    "there is already a folder at {DIR}; an import never writes over a catalog that is already there":
-      "pod ścieżką {DIR} jest już folder; import nigdy nie nadpisuje katalogu, który już tam jest",
     "there is already a folder at {DIR}, and Studio never writes over a catalog that is already there":
       "w miejscu {DIR} jest już folder, a Studio nigdy nie zapisuje niczego na istniejącym katalogu",
     "This catalog is already in Studio at {DIR}, so it comes in as a second copy under the name above.":
@@ -2394,8 +2323,6 @@
     "No column holds text in the primary language, {CODE}. Choose the column that holds it, or give a column that language, in the table of headings":
       "Żadna kolumna nie zawiera tekstu w języku głównym ({CODE}). W tabeli nagłówków można"
       + " wskazać kolumnę z tym tekstem albo nadać kolumnie ten język",
-    "{ROWS} is {PAIRS}, over this check's limit of {N}, so the check was skipped":
-      "{ROWS} daje {PAIRS}, ponad limit tego sprawdzenia: {N}. Sprawdzenie pominięto.",
 
     /* The proposals. The engine becomes Etiuda: silnik is our word for it, and the person at the
        desk knows the program by its name. */
@@ -2577,8 +2504,8 @@
     "Splitting… part {N} of {TOTAL}": "Dzielenie… część {N} z {TOTAL}",
     "{N} of {TOTAL} parts were sent before Cancel; the rest were not. Their replies are in the review queue.":
       "Przed anulowaniem wysłano części: {N} z {TOTAL}; pozostałych nie wysłano. Odpowiedzi z nich czekają w części Do przejrzenia.",
-    "This text is {CHARS}, and one import carries at most {MAX}, so nothing was sent. A shorter part of it can be brought in instead, or the whole of it split with Split into replies, which sends nothing.":
-      "Ten tekst ma {CHARS}, a jeden import obejmuje najwyżej {MAX}, więc nic nie zostało wysłane. Zamiast tego można wczytać jego krótszą część albo podzielić całość przyciskiem Podziel na odpowiedzi, który niczego nie wysyła.",
+    "This text is {CHARS}, and one import carries at most {MAX}, so nothing was sent. A shorter part of it can be brought in instead, or the whole of it pasted on the Import page, which splits it and sends nothing.":
+      "Ten tekst ma\u00a0{CHARS}, a jeden import obejmuje najwyżej\u00a0{MAX}, więc nic nie zostało wysłane. Zamiast tego można wczytać jego krótszą część albo wkleić całość na stronie importu, która podzieli ją, niczego nie wysyłając.",
     "the draft is no longer waiting, so nothing was accepted": "szkic już nie czeka na przyjęcie, więc niczego nie przyjęto",
     "the reply now has a text in this language, so nothing was accepted; the draft can replace it in the reply's window": "odpowiedź ma już treść w tym języku, więc niczego nie przyjęto; szkic może ją zastąpić w oknie odpowiedzi",
     "Replace with this draft": "Zastąp tym szkicem",
@@ -2610,8 +2537,6 @@
     "{N} problems": "{N} problemów",
     "{N} unexpected difference": "{N} nieoczekiwana różnica",
     "{N} unexpected differences": "{N} nieoczekiwanych różnic",
-    "{N} pair": "{N} para",
-    "{N} pairs": "{N} par",
     "{N} ask": "{N} zapytanie",
     "{N} asks": "{N} zapytań",
     "{N} character": "{N} znak",
@@ -2881,29 +2806,6 @@
       "Eksportuj odpowiedzi",
     "Shift+click selects a range":
       "Shift+klik zaznacza zakres",
-    "How should this spreadsheet be imported?": "Jak zaimportować ten arkusz?",
-    "Update matching replies and add the rest": "Zaktualizuj pasujące odpowiedzi i dodaj pozostałe",
-    "Add every row as a new reply": "Dodaj każdy wiersz jako nową odpowiedź",
-    "{FILE} · {ROWS} · matched by the id column":
-      "{FILE} · {ROWS} · dopasowanie po kolumnie id",
-    "Changed {N}":
-      "Zmienione: {N}",
-    "New {N}":
-      "Nowe: {N}",
-    "Unchanged {N}":
-      "Bez zmian: {N}",
-    "Not in the sheet {N}":
-      "Brak w arkuszu: {N}",
-    "A reply missing from the sheet is left alone: the sheet is a patch, not the whole catalog.":
-      "Odpowiedzi, której nie ma w arkuszu, import nie rusza: arkusz to poprawka, nie cały katalog.",
-    "new reply, row {ROW}":
-      "nowa odpowiedź, wiersz {ROW}",
-    "{ID} · not in the sheet":
-      "{ID} · nie ma w arkuszu",
-    "stays as it is":
-      "zostaje bez zmian",
-    "Put into the draft ({CARDS})":
-      "Wprowadź do szkicu ({CARDS})",
     "Replaced: {PLACES} ({WHERE}).":
       "Zamieniono: {PLACES} ({WHERE}).",
     "Retired: {CARDS}.":
@@ -2912,29 +2814,13 @@
       "Usunięto: {CARDS}.",
     "Moved to “{CATEGORY}”: {CARDS}.":
       "Przeniesiono do kategorii „{CATEGORY}”: {CARDS}.",
-    "Taken from the sheet: {CARDS}.":
-      "Wprowadzono z arkusza: {CARDS}.",
     "Accepted replies from Review: {N}":
       "Przyjęto odpowiedzi z części Do przejrzenia: {N}",
-    "Row {ROW} waits for a title in the primary language, so it stays out of the draft.":
-      "Wiersz {ROW} czeka na tytuł w języku głównym, więc nie wejdzie do szkicu.",
-    "Row {ROW} waits for a category, so it stays out of the draft.":
-      "Wiersz {ROW} czeka na kategorię, więc nie wejdzie do szkicu.",
-    "Row {ROW} stays out of the draft: its id {ID} already belongs to an earlier row.":
-      "Wiersz {ROW} nie wejdzie do szkicu: identyfikator {ID} ma już wcześniejszy wiersz.",
-    "Text in languages outside this catalog is passed over: {LANGS}. Languages are added in Catalog details.":
-      "Pominięto tekst w językach spoza katalogu: {LANGS}. Języki dodaje się w Szczegółach katalogu.",
-    /* The three refusals src/studio.mjs raises for the sheet and the undo. */
-    "Rows are matched to replies by an id column, and this sheet has none; every sheet exported from Studio has one, headed id":
-      "Wiersze arkusza dopasowuje się do odpowiedzi po kolumnie id, a ten arkusz jej nie ma; ma ją każdy arkusz wyeksportowany ze Studia, pod nagłówkiem id",
-    "Scenarios and roles are edited in Studio itself, so the sheet's columns for them are passed over.":
-      "Sytuacje i role zmienia się w samym Studiu, więc ich kolumny w arkuszu są pomijane.",
-    "the sheet has changed since it was shown, so nothing from it has gone into the draft; chosen again, it shows what it holds now":
-      "arkusz zmienił się od czasu podglądu, więc nic z niego nie trafiło do szkicu; wybrany jeszcze raz pokaże, co zawiera teraz",
+    /* Refusals src/studio.mjs raises for an import, a changed file and an undo. */
+    "The catalog or the file has changed, so nothing was imported. The replies have been read again.":
+      "Katalog lub plik się zmienił, więc nic nie zaimportowano. Odpowiedzi odczytano ponownie.",
     "the file has changed since it was shown, so nothing from it has gone in; chosen again, it shows what it holds now":
       "plik zmienił się od czasu podglądu, więc nic z niego nie trafiło; wybrany jeszcze raz pokaże, co zawiera teraz",
-    "the catalog has changed since the sheet was shown, so nothing from the sheet has gone into the draft; chosen again, the sheet is compared with the catalog as it is now":
-      "katalog zmienił się od czasu podglądu arkusza, więc nic z arkusza nie trafiło do szkicu; arkusz wybrany jeszcze raz zostanie porównany z katalogiem w obecnej postaci",
     /* An Undo whose proposal file is gone from the catalog. Words: placeholder. */
     "{P} is no longer there, so this change cannot be undone": "Nie ma już pliku {P}, więc tej zmiany nie można cofnąć",
     "Studio no longer remembers this change, so it cannot be undone":
@@ -3170,10 +3056,7 @@
     "Import replies…": "Importuj odpowiedzi…",
     /* Where Export replies from a catalog's menu wrote the sheet: the designer's words. */
     "Replies exported to {FOLDER}.": "Odpowiedzi wyeksportowano do folderu {FOLDER}.",
-    "Scenarios, separated by ;": "Sytuacje, rozdzielone średnikiem",
-    "This will make {CARDS}, {CATS} and {INTENTS}.": "Powstanie: {CARDS}, {CATS} i {INTENTS}.",
     "and {N} more": "i jeszcze {N}",
-    "{ROWS} have commas or slashes in the scenarios column; each such cell stays one scenario. To make separate scenarios, put a semicolon between them.": "Przecinki lub ukośniki w kolumnie sytuacji: {ROWS}. Taka komórka zostaje jedną sytuacją; osobne sytuacje rozdziela się średnikiem.",
     "One text": "Jeden tekst",
     "Alternatives": "Warianty",
     "Steps": "Kroki",
@@ -3385,8 +3268,6 @@
     "Ctrl+Up": "Ctrl+strzałka w górę",
     /* ---- DROP, THEN TRIAGE (board 862), rows T1, T2 and T34 of the same draft. */
     "Import into {PROJECT}": "Import do katalogu {PROJECT}",
-    "Read first. Nothing is written until you land it.": "Najpierw tylko odczyt. Nic nie trafia do katalogu przed zapisaniem.",
-    "Read {FILE}: {ROWS}.": "Odczytano plik {FILE}: {ROWS}.",
     "Review": "Do przejrzenia",
     /* board 1016 item 7: the proposal's table is a view, and this line opens the stack. The copywriter's words. */
     "Decide the waiting rows in Review": "Rozstrzygnij oczekujące wiersze w części Do przejrzenia",
@@ -3401,7 +3282,6 @@
     /* A press in a view the file has moved on from, refused (the test architect's R2). The copywriter's words. */
     "Nothing was put back: this passage changed in another window after it was shown here. It now shows as it stands, and pressing it again puts that back.":
       "Niczego nie przywrócono: ten fragment zmienił się w innym oknie po tym, jak go tu pokazano. Teraz widać go takim, jaki jest, a ponowne naciśnięcie przywróci go w tej postaci.",
-    "Landed in the draft from {FILE}: {WHAT}.": "Zapisano w szkicu z pliku {FILE}: {WHAT}.",
     /* The copywriter's words, ea86b9ee. A paste named in words; since board 1016 item 7, the stack's card for its rows. */
     "Imported from pasted text": "Import z wklejonego tekstu",
     /* The copywriter's words, follows 5 and 7 of the paste triage: what a Land says it
@@ -3424,6 +3304,15 @@
     /* What an answer saved or Undo took back, said in the Undo line. */
     "Saved to the draft: {TITLE}": "Zapisano w szkicu: {TITLE}",
     "Replies saved to the draft: {N}": "Odpowiedzi zapisane w szkicu: {N}",
+    /* The bubble at a row, where a reply came in without its category or scenario. */
+    "Its category is not in the catalog, so this reply is in “No category”.": "Tej kategorii nie ma w katalogu, więc odpowiedź trafiła do „Bez kategorii”.",
+    "That category is not in the catalog, so this reply stays where it was.": "Tej kategorii nie ma w katalogu, więc odpowiedź zostaje tam, gdzie była.",
+    "Its scenario is not in the catalog, so this reply is saved without it.": "Tego scenariusza nie ma w katalogu, więc odpowiedź zapisano bez niego.",
+    "Replies in “No category”: {N}.": "Odpowiedzi w „Bez kategorii”:\u00a0{N}.",
+    "Replies left in their category: {N}.": "Odpowiedzi, które zostały w swojej kategorii:\u00a0{N}.",
+    "Stayed where it was": "Została tam, gdzie była",
+    "Stayed where it was: {TITLE}": "Została tam, gdzie była: {TITLE}",
+    "Replies saved without a scenario: {N}.": "Odpowiedzi zapisane bez scenariusza:\u00a0{N}.",
     "Rejected: {TITLE}": "Odrzucono: {TITLE}",
     "Left as it is: {TITLE}": "Bez zmian: {TITLE}",
     "Marked as a commitment: {TITLE}": "Oznaczono jako zobowiązanie: {TITLE}",
@@ -5078,6 +4967,110 @@
     "Expand": "Rozwiń",
     "Supporting category, relevant regardless of the scenario": "Kategoria wspierająca, przydatna niezależnie od wybranej sytuacji",
     "Add a reply to {CATEGORY}": "Dodaj odpowiedź do kategorii {CATEGORY}",
+    /* The Import page. */
+    "{NAME} changes a reply": "{NAME} zmienia istniejącą odpowiedź",
+    "{NAME} changes {C} replies": "{NAME} zmienia istniejące:\u00a0{C}",
+    "{NAME} brings a new reply and changes {C}": "{NAME} wnosi nową odpowiedź i zmienia istniejące:\u00a0{C}",
+    "{NAME} brings {N} new replies and changes {C}": "{NAME} wnosi nowe odpowiedzi:\u00a0{N}, zmienia istniejące:\u00a0{C}",
+    "{LANG}, changed too": "{LANG}, też zmieniony",
+    "Reading {FILE}…": "Trwa odczyt pliku {FILE}…",
+    "Paste the replies, or choose their file. They are shown here before the catalog changes.": "Odpowiedzi można wkleić albo wskazać plik. Zanim katalog się zmieni, widać je tutaj.",
+    "No column is chosen as the text of the replies.": "Nie wskazano kolumny z treścią odpowiedzi.",
+    "from {FILE}": "z pliku {FILE}",
+    "from the pasted text": "z wklejonego tekstu",
+    "No replies were found in {FILE}.": "Nie znaleziono odpowiedzi w pliku {FILE}.",
+    "No replies were found in the pasted text.": "Nie znaleziono odpowiedzi we wklejonym tekście.",
+    "Nothing {FROM} is new: {N} reply is the same as in the catalog.": "Nic nowego {FROM}. Odpowiedzi takie same jak w katalogu:\u00a0{N}.",
+    "Nothing {FROM} is new: {N} replies are the same as in the catalog.": "Nic nowego {FROM}. Odpowiedzi takie same jak w katalogu:\u00a0{N}.",
+    "{N} reply {FROM}.": "Odpowiedzi {FROM}:\u00a0{N}.",
+    "{N} replies {FROM}.": "Odpowiedzi {FROM}:\u00a0{N}.",
+    "{N} replies {FROM}, in {C} categories.": "Odpowiedzi {FROM}:\u00a0{N}, kategorie:\u00a0{C}.",
+    "{N} new reply {FROM}.": "Nowe odpowiedzi {FROM}:\u00a0{N}.",
+    "{N} new replies {FROM}.": "Nowe odpowiedzi {FROM}:\u00a0{N}.",
+    "{N} new replies {FROM}, in {C} categories.": "Nowe odpowiedzi {FROM}:\u00a0{N}, kategorie:\u00a0{C}.",
+    "{N} new": "nowe:\u00a0{N}",
+    "{N} that changes a reply in the catalog": "zmieniające odpowiedzi z katalogu:\u00a0{N}",
+    "{N} that change replies in the catalog": "zmieniające odpowiedzi z katalogu:\u00a0{N}",
+    "{NEW} and {CHANGE}.": "W tym {NEW} i\u00a0{CHANGE}.",
+    "It changes one in the catalog": "Zmienia odpowiedź z katalogu",
+    "They change those in the catalog": "Zmieniają odpowiedzi z katalogu",
+    "The other {N} is the same as in the catalog.": "Takie same jak w katalogu:\u00a0{N}.",
+    "The other {N} are the same as in the catalog.": "Takie same jak w katalogu:\u00a0{N}.",
+    "New category: {NAMES}.": "Nowa kategoria: {NAMES}.",
+    "New categories: {NAMES}.": "Nowe kategorie: {NAMES}.",
+    "New categories: {N}.": "Nowe kategorie:\u00a0{N}.",
+    "{N} has no text in {LANGUAGE}": "Bez tekstu w głównym języku ({LANGUAGE}):\u00a0{N}",
+    "{N} have no text in {LANGUAGE}": "Bez tekstu w głównym języku ({LANGUAGE}):\u00a0{N}",
+    "{N} to check first": "Najpierw do sprawdzenia:\u00a0{N}",
+    "{N} row is left out": "Pominięte wiersze:\u00a0{N}",
+    "{N} rows are left out": "Pominięte wiersze:\u00a0{N}",
+    "{FILE} could not be read.": "Nie udało się odczytać pliku {FILE}.",
+    "Studio reads Excel, CSV, text and JSON files. The replies can be copied from it and pasted.": "Studio czyta pliki Excel, CSV, tekstowe i JSON. Odpowiedzi można z niego skopiować i wkleić.",
+    "Create the catalog": "Utwórz katalog",
+    "Add to the draft": "Dodaj do szkicu",
+    "Send to Review": "Wyślij do przejrzenia",
+    "To decide": "Do rozstrzygnięcia",
+    "Which of these reads correctly?": "Który z tych zapisów jest czytelny?",
+    "This was read as one reply. If there are several, a blank line between them separates them.": "Tekst odczytano jako jedną odpowiedź. Jeśli jest ich więcej, rozdzieli je pusty wiersz.",
+    "{LIST} and {LAST}": "{LIST} i\u00a0{LAST}",
+    "There is also text in {LANGUAGES}. The catalog does not have this language.": "Są też teksty w języku, którego katalog nie ma: {LANGUAGES}.",
+    "There is also text in {LANGUAGES}. The catalog does not have these languages.": "Są też teksty w językach, których katalog nie ma: {LANGUAGES}.",
+    "Add to the catalog": "Dodaj do katalogu",
+    "Leave out": "Pomiń",
+    "{N} has the title of a reply already in the catalog.": "Tytuł taki jak w katalogu:\u00a0{N}.",
+    "{N} have the titles of replies already in the catalog.": "Tytuł taki jak w katalogu:\u00a0{N}.",
+    "Change those": "Zmień istniejące",
+    "Add as new": "Dodaj jako nowe",
+    "More than one column holds {WHAT}. Which one should be used?": "{WHAT} jest w więcej niż jednej kolumnie. Z której skorzystać?",
+    "{N} has no category in the file.": "Bez kategorii w pliku:\u00a0{N}.",
+    "{N} have no category in the file.": "Bez kategorii w pliku:\u00a0{N}.",
+    "No category": "Bez kategorii",
+    "Etiuda does not fill in {TOKEN}, so the customer would see it as written.": "Etiuda nie wypełnia {TOKEN}, więc klient zobaczy ten zapis.",
+    "A line standing alone was taken as the end of this reply.": "Wiersz stojący osobno uznano za koniec tej odpowiedzi.",
+    "Some letters could not be read.": "Części liter nie udało się odczytać.",
+    "The text is a spreadsheet error: {VALUE}.": "Zamiast treści jest błąd arkusza: {VALUE}.",
+    "The catalog already has a reply with this title.": "W katalogu jest już odpowiedź o tym tytule.",
+    ", new ##category": ", nowa",
+    ", unchanged": ", bez zmian",
+    "No text": "Brak tekstu",
+    "Row {ROW}": "Wiersz\u00a0{ROW}",
+    "The title is its first words": "Tytułem są pierwsze słowa",
+    "No text in this row": "Brak tekstu w tym wierszu",
+    "The same reply as in row {ROW}": "Ta sama odpowiedź co w wierszu\u00a0{ROW}",
+    "The text is only in a language left out.": "Tekst jest tylko w pominiętym języku.",
+    "Left out": "Pominięte",
+    "No reply matches this search.": "Żadna odpowiedź nie pasuje do wyszukiwania.",
+    "Search these replies": "Szukaj w tych odpowiedziach",
+    "Another file…": "Inny plik…",
+    "Paste text instead": "Wklej tekst",
+    "Sheets": "Arkusze",
+    "{N} row ##sheet": "wiersze:\u00a0{N}",
+    "{N} rows ##sheet": "wiersze:\u00a0{N}",
+    "no replies in it": "bez odpowiedzi",
+    "Columns": "Kolumny",
+    "no heading": "bez nagłówka",
+    "The headings are unfamiliar, so the columns were recognised by what they hold.": "Nagłówki są nietypowe, więc kolumny rozpoznano po zawartości.",
+    "Replies cleaned of HTML tags: {N}.": "Odpowiedzi oczyszczone ze znaczników HTML:\u00a0{N}.",
+    "A heading or a blank line starts a new reply. The first line of each is its title.": "Nagłówek lub pusty wiersz zaczyna nową odpowiedź. Pierwszy wiersz każdej jest jej tytułem.",
+    "Choose a file instead…": "Wybierz plik…",
+    "A file": "Plik",
+    "Excel, CSV, text or JSON. It can also be dropped anywhere on this window.": "Excel, CSV, tekst lub JSON. Można go też upuścić w dowolnym miejscu okna.",
+    "Choose a file…": "Wybierz plik…",
+    "Paste replies here": "Tu można wkleić odpowiedzi",
+    "Name of the new catalog": "Nazwa nowego katalogu",
+    "Into {CATALOG}": "Do katalogu {CATALOG}",
+    "Where the replies are added": "Dokąd trafią odpowiedzi",
+    "Pasted replies": "Wklejone odpowiedzi",
+    "Back to the import: {FILE}": "Wróć do importu: {FILE}",
+    "pasted text": "wklejony tekst",
+    "Catalog created: {NAME}": "Utworzono katalog: {NAME}",
+    "Sent to Review: {N}": "Wysłano do przejrzenia:\u00a0{N}",
+    ". To check first: {N}": ". Najpierw do sprawdzenia:\u00a0{N}",
+    "Import closed: {FILE}": "Zamknięto import: {FILE}",
+    "Undone: {SAID}": "Cofnięto: {SAID}",
+    "The replies in it are shown before the catalog changes.": "Zanim katalog się zmieni, widać odpowiedzi z pliku.",
+    "This import is no longer waiting in Review.": "Tego importu nie ma już w części Do przejrzenia.",
+    "Part of this import has already been decided, so it stays in Review.": "Część tego importu jest już rozstrzygnięta, więc zostaje on w części Do przejrzenia.",
   };
 
   /* THE FEW FORM, for 2 to 4 and not 12 to 14, keyed by the English plural it belongs to. A noun
@@ -5097,20 +5090,16 @@
     "{N} replies selected": "{N} zaznaczone odpowiedzi",
     /* The designer's words for Scenarios and Categories: the same in every form, the count last. */
     "{N} scenarios selected": "Zaznaczone sytuacje:\u00a0{N}",
-    "{N} errors": "{N} błędy",
-    "{N} warnings": "{N} ostrzeżenia",
     /* The copywriter's pass. Kategorii and intencji are the same word in the genitive plural
        as in the singular genitive, which is correct and looks like a mistake; the few forms are
        kategorie and intencje, so both are written down and nothing is tidied away later. */
     "{N} rows": "{N} wiersze",
-    "{N} columns": "{N} kolumny",
     "{N} uses": "{N} użycia",
     "{N} categories": "{N} kategorie",
     "{N} scenarios": "{N} sytuacje",
     "{N} changes": "{N} zmiany",
     "{N} problems": "{N} problemy",
     "{N} unexpected differences": "{N} nieoczekiwane różnice",
-    "{N} pairs": "{N} pary",
     "{N} cells": "{N} komórki",
     "{N} times": "{N} razy",
     "{N} more replies": "{N} kolejne odpowiedzi",
@@ -5168,7 +5157,7 @@
    * ui/app.js declares against these keys.
    */
   const NO_TWIN = {
-    /* The band, the tabs, the chrome row, the rail and the wizard's foot. THE RAIL NAMES EVERY
+    /* The band, the tabs, the chrome row and the rail. THE RAIL NAMES EVERY
        SECTION, so a section whose own name has no twin would keep the chrome English and every
        screen's frame with it; Statistics was that name until 2026-09-18 and is a pair now, so
        the rule stands and nothing is standing on it. */
@@ -5213,8 +5202,6 @@
     /* The review queue's screen, every word of it the copywriter's pass. */
     queue: [],
 
-    /* The import wizard: its rail, its steps, its foot and its covers. */
-    wizard: [],
 
     /* The publish cover. Its last words - the awaiting sentence in both shapes, and the span's
        two labels, which went to the Statistics section with the row that holds them (board 560)

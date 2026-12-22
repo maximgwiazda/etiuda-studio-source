@@ -1240,11 +1240,11 @@ const CLOSED_STOPPED = new Set([
   "studio:tabs", "studio:editors-aside", "studio:teams", "studio:team-end", "studio:pick-root", "studio:point-catalog",
   "studio:open", "studio:lost-read", "studio:new", "studio:new-folder", "studio:practice-add", "studio:discard-untouched", "studio:row-facts", "studio:project-remove", "studio:reveal", "studio:show",
   /* Importing. */
-  "studio:import-pick", "studio:bring-pick", "studio:import-dropped", "studio:import-paste", "studio:import-plan", "studio:import-land",
+  "studio:import-pick", "studio:bring-pick", "studio:import-dropped", "studio:import-paste",
+  "studio:import-read", "studio:import-send", "studio:import-unsend",
   "studio:v1-pick", "studio:v1-plan", "studio:v1-land",
   /* A move's newer hand-up, kept: landed as a separate catalog by the road above, or its line dismissed from the team's row. */
   "studio:move-copy", "studio:move-dismiss",
-  "studio:sheet-plan", "studio:sheet-land",
   /* Editing a draft. */
   "studio:save-card", "studio:tag-add", "studio:tag-rename", "studio:tag-save", "studio:tag-move", "studio:tags-delete",
   "studio:lang-add", "studio:lang-move", "studio:lang-remove", "studio:comment-lang", "studio:facts", "studio:variables", "studio:variable-rename",
@@ -2040,7 +2040,7 @@ hear("studio:window", (e, act) => {
     if (act === "saved") switchGoes(); /* plant:sw-saved */
   }
   /* The page's close question confirmed: the app quits, whatever reset `quitting` while it asked. */
-  else if (act === "close-quit") { typingKept.put([]); win.etiudaCloseOk = true; quitting = true; try { app.quit(); } catch { /* already leaving */ } } /* plant:es-close-quit */
+  else if (act === "close-quit") { typingKept.closing(); win.etiudaCloseOk = true; quitting = true; try { app.quit(); } catch { /* already leaving */ } } /* plant:es-close-quit */
 });
 
 /* THE SIZE OF EVERYTHING, which the application menu's zoom roles carried and this window has no menu for (sense pass 3, item
@@ -2893,29 +2893,31 @@ answer("studio:import-dropped", async (e, file) => guard(async () => {
    clipboard offered. The shell writes the CSV the importer already reads and keeps that file
    as the choice, the same way a picked file is kept. Nothing here splits the text. The count
    of replies and whether the one-block notice applies come back with the file. */
-answer("studio:import-paste", async (e, plain, html) => guard(async () => {
-  const wrote = await thread.call("writePaste", String(plain || ""), String(html || ""), workDir());
+answer("studio:import-paste", async (e, plain, html, old) => guard(async () => {
+  const wrote = await thread.call("writePaste", String(plain || ""), String(html || ""), workDir(), chosen.every("import", old) ? String(old) : "");
   const file = wrote && typeof wrote === "object" ? wrote.file : wrote;
   return { file: chosen.keep("import", file),
     replies: wrote && wrote.replies ? (wrote.replies | 0) : 0,
     oneBlock: !!(wrote && wrote.oneBlock) };
 }));
 
-/* THE IMPORT'S TARGET RIDES WITH IT (539). `into` is empty, or the open project's folder.
-   Empty stays empty. Any other target is a catalog this Studio lists, and the importer is
-   given that absolute path. */
-answer("studio:import-plan", async (e, file, override, into) => !chosen.took("import", file)
-  ? unchosen("studio:import-plan", file) : guard(async () => {
+/* THE IMPORT PAGE'S CALLS: the reading of a chosen file or written paste, the replies sent, and a send taken back. A file is one
+   the person chose in this run (chosen.every), since an import is kept while another file is chosen. Nothing is written by a read.
+   The target `into` is empty, for a new catalog, or a catalog this Studio lists, given to the importer as its absolute path. */
+answer("studio:import-read", async (e, file, choices, into) => !chosen.every("import", file)
+  ? unchosen("studio:import-read", file) : guard(async () => {
   holdCheck(projectsRoot());
-  return thread.call("importPlan", projectsRoot(), String(file || ""), override || {},
-    importInto(into));
+  return thread.call("importRead", projectsRoot(), String(file || ""), choices && typeof choices === "object" ? choices : {}, importInto(into));
 }));
-
-answer("studio:import-land", async (e, file, override, into, fingerprint, asNew) => !chosen.took("import", file)
-  ? unchosen("studio:import-land", file) : guard(async () => {
+answer("studio:import-send", async (e, file, choices, into, fingerprint, ids, name) => !chosen.every("import", file)
+  ? unchosen("studio:import-send", file) : guard(async () => {
   holdCheck(projectsRoot());
-  return thread.call("importLand", projectsRoot(), String(file || ""), override || {},
-    importInto(into), fingerprint == null ? "" : String(fingerprint), asNew === true);
+  return thread.call("importSend", projectsRoot(), String(file || ""), choices && typeof choices === "object" ? choices : {},
+    importInto(into), String(fingerprint || ""), Array.isArray(ids) ? ids.map(String) : null, String(name || ""));
+}));
+answer("studio:import-unsend", async (e, dir, file) => guard(async () => {
+  const home = projectDir(dir);
+  return thread.call("importUnsend", home, proposalFile(home, file, false));
 }));
 
 answer("studio:save-card", async (e, dir, id, patch) => guard(async () => {
@@ -9095,7 +9097,7 @@ async function aiShownOf(job, p) {
 /** What a job would send, for the line: the parts as jobParts read them, what is shown of them and aiSendsNow's account of where they go. */
 async function aiJobLine(dir, job, card, lang, text, shelf) {
   /* An import's file is the one the person chose in the picker or dropped (chosen.cjs), never a path the page names. */
-  if (job === "import" && card && !chosen.took("import", card)) return { parts: null, line: null, refused: "file" };
+  if (job === "import" && card && !chosen.every("import", card)) return { parts: null, line: null, refused: "file" };
   const p = await thread.call("modelJobParts", dir, job, { card, lang, text, shelf });
   if (!p || p.refused) return { parts: null, line: null, refused: p ? p.refused : "job" };
   const shown = await aiShownOf(job, p), now = await aiNow();
@@ -9733,16 +9735,6 @@ answer("studio:csv-pick", async (e, title) => guard(async () => {
 answer("studio:csv-export", async (e, dir, ids, folder) => !chosen.took("csv", folder, true)
   ? unchosen("studio:csv-export", folder) : guard(async () => {
   return thread.call("exportCards", projectDir(dir), ids == null ? null : LIST(ids), String(folder || ""));
-}));
-
-answer("studio:sheet-plan", async (e, dir, file) => !chosen.took("import", file)
-  ? unchosen("studio:sheet-plan", file) : guard(async () => {
-  return thread.call("sheetPlan", projectDir(dir), String(file || ""));
-}));
-
-answer("studio:sheet-land", async (e, dir, file, fingerprint) => !chosen.took("import", file)
-  ? unchosen("studio:sheet-land", file) : guard(async () => {
-  return thread.call("sheetLand", projectDir(dir), String(file || ""), String(fingerprint || ""));
 }));
 
 answer("studio:rename", async (e, dir, name) => guard(async () => {

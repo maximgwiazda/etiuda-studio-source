@@ -89,8 +89,8 @@
  * RETIRED WITH IT, two files taken out of the tree:
  *   tests/triage-source-screen.mjs (a window leg): "triage for an imported file proposal shows 'Imported from items.csv' with
  *        no attribution field", the same for a paste, and "triage for a desk proposal shows 'Whose proposal this is' with the
- *        attribution field" - Review names an import's file (wy5b here), a paste in words (tests/paste-back.mjs
- *        pb5b), and its attribution field is on the card in hand (tests/review-page.mjs rp21).
+ *        attribution field" - Review names an import's file (wy5b here), a paste in words (tests/import-page.mjs
+ *        ip17), and its attribution field is on the card in hand (tests/review-page.mjs rp21).
  *   tests/corner-room.mjs: "the rows one at a time end with room for the corner" and "paintTriage writes its screen inside
  *        the pad the rule names" - the screen is gone; Review ends above the round buttons, tests/review-page.mjs rp6.
  *
@@ -180,8 +180,8 @@ function pageOver(root, uiLang, file, reverts) {
     },
     answerUndo: (d, id) => wire(S.undoAnswer(d, id)),
     tabs: () => Promise.resolve({ error: null }),
-    importPlan: (f, o, i) => wire(S.importPlan(root, f, o || {}, i || "")),
-    importLand: (f, o, i, fingerprint) => wire(S.importLand(root, f, o || {}, i || "", fingerprint)),
+    importRead: (f, ch, i) => wire(S.importRead(root, f, ch || {}, i || "")),
+    importSend: (f, ch, i, fp, ids, name) => wire(S.importSend(root, f, ch || {}, i || "", fp, ids, name)),
     /* The file the shell says was dropped: `file`, or the one a leg names in DROPPED.at. */
     importDropped: () => Promise.resolve({ error: null, file: DROPPED.at || file }),
     cardHistory: (d, i) => wire(S.cardHistory(d, i)),
@@ -195,11 +195,15 @@ function pageOver(root, uiLang, file, reverts) {
   return { P: home.page, home };
 }
 
-async function imported(P, dir, door) {
+async function imported(P, dir) {
   await P.ACTS.open(el({ "data-act": "open", "data-dir": dir }));
   await sleep(30);
-  await P.dropTake({ name: "rows.csv" });
-  await P.ACTS["wiz-land"](el({ "data-act": "wiz-land", "data-v": door || "" }));
+  await dropIn(P, "rows.csv");
+}
+/* A file dropped, read, and its replies sent from the Import page. */
+async function dropIn(P, name) {
+  await P.dropTake({ name });
+  await P.ACTS["im-send"]();
   await sleep(60);
 }
 
@@ -216,7 +220,7 @@ async function main(argv) {
   fs.writeFileSync(csv, ["Title,Body EN,Body PL,Category", "Row 0,Text 0,Tekst 0,Delivery", "Row 1,Text 1,Tekst 1,Delivery",
     "Row 2,Text 2,Tekst 2,Delivery", "Row 3,Text 3,Tekst 3,Delivery"].join("\n") + "\n");
   /* A card of its own in each project, so the rows wait in Proposals: a project with no cards takes an import directly
-     (first-day review, F5; tests/drop.mjs fd5b). */
+     (first-day review, F5; tests/import-page.mjs ip16). */
   const HELD = "Opening hours";
   const carded = async (dir) => S.addCard(dir, (await S.addTag(dir, "shelf", { en: "Delivery", pl: "Dostawa" })).tag.id, HELD, "We open at nine.");
   const a = await S.newProject(root, "North shop", L);
@@ -239,15 +243,14 @@ async function main(argv) {
   await P.ACTS.open(el({ "data-act": "open", "data-dir": a.dir }));
   await sleep(30);
   await P.dropTake({ name: "rows.csv" });
-  const foot = typeof P.paintFoot === "function" ? (P.paintFoot(), home.node("#foot").innerHTML) : "";
-  const doors = (foot.match(/data-act="wiz-land"/g) || []).length;
-  check(doors === 1 && foot.indexOf('data-v="all"') < 0 && textOf(foot).indexOf("Accept all") < 0,
-    "wy5a the import's end offers one door and never Accept all: " + JSON.stringify(textOf(foot)));
-  await P.ACTS["wiz-land"](el({ "data-act": "wiz-land", "data-v": "one" }));
+  const acts5 = page();
+  check((acts5.match(/data-act="im-send"/g) || []).length === 1 && textOf(acts5).indexOf("Accept all") < 0,
+    "wy5a the Import page offers one door and never Accept all");
+  await P.ACTS["im-send"]();
   await sleep(60);
   const sent = ((P.S.rv && P.S.rv.list) || []).find((p) => p.ok && p.pending > 0);
   const h5 = hand(P);
-  check(!P.S.wiz && P.S.section === "proposals" && !!P.S.rv && !P.S.rv.open && !P.S.rv.table && !!P.S.stack
+  check(!P.S.imps[a.dir] && P.S.section === "proposals" && !!P.S.rv && !P.S.rv.open && !P.S.rv.table && !!P.S.stack
         && !!sent && !!h5 && h5.file === sent.file && h5.src === "rows.csv" && /id="stk"/.test(page()),
     "wy5b and it opens Review, a row of the file it sent in hand, naming its source: " + JSON.stringify({ section: P.S.section, file: sent && sent.file,
       hand: h5 && h5.file, src: h5 && h5.src, open: !!(P.S.rv && P.S.rv.open) }));
@@ -257,9 +260,7 @@ async function main(argv) {
   const early = path.join(SCRATCH, "aaa.csv");
   fs.writeFileSync(early, ["Title,Body EN,Body PL,Category", "Row A0,Text A0,Tekst A0,Delivery", "Row A1,Text A1,Tekst A1,Delivery"].join("\n") + "\n");
   DROPPED.at = early;
-  await P.dropTake({ name: "aaa.csv" });
-  await P.ACTS["wiz-land"](el({ "data-act": "wiz-land", "data-v": "one" }));
-  await sleep(60);
+  await dropIn(P, "aaa.csv");
   DROPPED.at = "";
 
   /* ---- 2. THE TABLE IS A VIEW --------------------------------------------------------------------- */
@@ -428,9 +429,7 @@ async function main(argv) {
   fs.writeFileSync(late, ["Title,Body EN,Body PL,Category", "Row L0,Text L0,Tekst L0,Delivery", "Row L1,Text L1,Tekst L1,Delivery",
     "Row L2,Text L2,Tekst L2,Delivery", "Row L3,Text L3,Tekst L3,Delivery"].join("\n") + "\n");
   DROPPED.at = late;
-  await P.dropTake({ name: "late.csv" });
-  await P.ACTS["wiz-land"](el({ "data-act": "wiz-land", "data-v": "one" }));
-  await sleep(60);
+  await dropIn(P, "late.csv");
   DROPPED.at = "";
   check(wrote(m8i), "wy8i by a file dropped into the same project: " + JSON.stringify({ sent: reverts.length - m8i.sent }));
 
@@ -601,15 +600,15 @@ async function main(argv) {
     + JSON.stringify({ penNow, open: !!(P.S.rv && P.S.rv.open), err: P.S.err && (P.S.err.error || P.S.err), lang: cPen ? cPen.lang || "-" : "-",
       segs: cPen && cPen.segs ? cPen.segs.length : 0 }));
 
-  /* ---- 14. A SHARED CARD'S PARTS CARRY ITS HELD FLAG ------------------------------------------------------------ */
+  /* ---- 14. A SHARED CARD'S PARTS CARRY ITS CLASH ------------------------------------------------------------ */
 
   const stkParts = get(P, "stkParts");
-  const group = { key: "kept:g", kind: "team", verdict: "yes", card: { title: "Shared", held: true, sig: "s" },
+  const group = { key: "kept:g", kind: "team", verdict: "yes", card: { title: "Shared", clash: true, sig: "s" },
     members: [{ file: "a.ec", row: "r1", sig: "s1" }, { file: "b.ec", row: "r2", sig: "s2" }] };
   if (!P.S.stack) P.S.stack = { files: {}, answers: {}, items: [] };
   const parts14 = typeof stkParts === "function" ? stkParts([group]) : [];
-  check(parts14.length === 2 && parts14.every((x) => x.card && x.card.held === true && x.group === group),
-    "wy14 every keeper's part of a held shared card carries the held flag: " + JSON.stringify(parts14.map((x) => x.card)));
+  check(parts14.length === 2 && parts14.every((x) => x.card && x.card.clash === true && x.group === group),
+    "wy14 every keeper's part of a shared card changed since carries that, so a yes lands over it: " + JSON.stringify(parts14.map((x) => x.card)));
 
   /* ---- 15. A PRESS MADE WHILE BACK'S WRITE IS OUT IS WRITTEN TOO ------------------------------------------------ */
 
@@ -835,7 +834,7 @@ async function main(argv) {
   await S.saveCard(many22.dir, made.id, { body: { en: "Words changed since." } });
   await back22(Q);
   const now26 = ((read(many22.dir, DRAFT_FILE) || {}).cards || []).find((c) => c.id === made.id);
-  check(!!now26 && now26.body.en === "Words changed since." && !left22(Q).some((x) => x.key === h26.key)
+  check(!!now26 && now26.body.en === "Words changed since." && !left22(Q).some((x) => x.row === h26.row)
         && /changed since/.test(Q.errText()),
     "an7 a reply changed since its answer keeps the change, and Undo is refused and says so: "
     + JSON.stringify({ body: now26 && now26.body.en, err: Q.errText() }));

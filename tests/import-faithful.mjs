@@ -10,6 +10,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { decode } from "../src/csv.mjs";
+import { exportCsv } from "../src/export-csv.mjs";
+import * as Studio from "../src/studio.mjs";
+import { readImport } from "../src/reading.mjs";
 import { examine } from "../src/source.mjs";
 import { importCsv } from "../src/import.mjs";
 import { readWorkbook } from "../src/workbook.mjs";
@@ -79,10 +82,9 @@ async function leg8Cover(kept, bad, badAt) {
   const file = path.join(SCRATCH, "west.csv");
   fs.writeFileSync(file, bad);
   const west = await importCsv({ file, dir: SCRATCH, id: "f8west" });
-  const hit = (west.report.findings || []).filter(f => /not valid UTF-8/.test(String(f.what)));
-  const said = hit.map(f => String(f.what)).join(" ");
-  check(west.report.encoding === "windows-1252" && hit.length === 1 && said.indexOf(String(badAt)) >= 0,
-    "f8 the cover names the illegal byte offset " + badAt + " in " + JSON.stringify(said.slice(0, 180)));
+  const said = (west.report.findings || []).map(f => String(f.what)).join(" ");
+  check(west.report.encoding === "windows-1252" && !/not valid UTF-8|^Read as /.test(said) && said.indexOf(String(badAt)) < 0,
+    "f8 a western file is read as windows-1252 and the cover names no byte offset: " + JSON.stringify(said.slice(0, 180)));
 
   const seen = examine({ buf: kept });
   check(seen.encoding === "utf-8" && seen.replaced === 0,
@@ -274,7 +276,7 @@ function leg6() {
   const mixSaid = mix.notes.map(n => String(n.what)).join(" | ");
   check(mix.workbook && mix.workbook.sheets[0].name === "Open"
     && !/is hidden/.test(mixSaid)
-    && /Only "Open" was read/.test(mixSaid)
+    && /Sheets not read: Tucked\./.test(mixSaid)
     && !/hidden row/.test(mixSaid),
     "f6 a hidden sheet that was not chosen is not given its own line: " + mixSaid.slice(0, 260));
 }
@@ -356,6 +358,486 @@ function leg5() {
     + said.slice(0, 240));
 }
 
+/* ---- AN IMPORT LANDS RIGHT OR SAYS SO -------------------------------------------------------------
+ * Small files made here. A workbook is a real .xlsx by tools/fixtures/workbook.mjs; the byte pages
+ * are written by hand from their own tables, never by the reader under test. */
+const dirFor = (name) => { const d = path.join(SCRATCH, name); fs.mkdirSync(d, { recursive: true }); return d; };
+const put = (name, file, bytes) => { const at = path.join(dirFor(name), file); fs.writeFileSync(at, bytes); return at; };
+/* A sheet of inline strings from rows of values; null leaves a cell out. */
+const sheetOf = (name, rows, merges) => ({ name, merges, rows: rows.map((r, i) => ({ r: i + 1,
+  cells: r.map((v, j) => (v == null ? null : { ref: "ABCDEFGH"[j] + (i + 1), inline: v })).filter(Boolean) })) });
+const csvOfRows = (rows, sep) => rows.map(r => r.map(v => (/[",;\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v))
+  .join(sep || ",")).join("\r\n") + "\r\n";
+const saidOf = (got) => (got.report.findings || []).map(f => String(f.what));
+const read = (file, override, more) => importCsv(Object.assign({ file, id: "lands-test", override }, more));
+const shelfOf = (got, i) => { const c = got.catalog.cards[i];
+  return (got.catalog.tags.find(t => t.id === c.shelf) || {}).label || {}; };
+let minted = 0;
+const EMPTY = { langs: [], cards: [], tags: [] };
+const reading = (file, choices, catalog, more) => readImport(Object.assign({ file, choices, catalog: catalog || EMPTY,
+  newId: () => "c-fresh-" + (++minted) }, more));
+const PL = ["Proszę wypełnić formularz.", "Zażółć gęślą jaźń i wyślij.", "Łódź: paczka już czeka.", "Śniadanie o ósmej."];
+const PAGE_852 = { "ą": 0xA5, "ć": 0x86, "ę": 0xA9, "ł": 0x88, "ń": 0xE4, "ó": 0xA2, "ś": 0x98, "ź": 0xAB, "ż": 0xBE,
+  "Ą": 0xA4, "Ć": 0x8F, "Ę": 0xA8, "Ł": 0x9D, "Ń": 0xE3, "Ó": 0xE0, "Ś": 0x97, "Ź": 0x8D, "Ż": 0xBD };
+const enc852 = (s) => Buffer.from(Array.from(s, ch => (ch < "\u0080" ? ch.charCodeAt(0) : PAGE_852[ch])));
+const encPage = (page, s) => {
+  const table = new Map();
+  for (let b = 128; b < 256; b++) table.set(new TextDecoder(page).decode(Buffer.from([b])), b);
+  return Buffer.from(Array.from(s, ch => (ch < "\u0080" ? ch.charCodeAt(0) : table.get(ch))));
+};
+const plRows = [["Category", "Title", "Text"]].concat(PL.map((t, i) => ["Pytania", "Odpowiedź " + (i + 1), t]));
+
+async function legCategory() {
+  const merged = put("i2", "merged.xlsx", book([sheetOf("Replies", [["Category", "Title", "Text"],
+    ["Seats", "Window", "A window seat."], [null, "Aisle", "An aisle seat."], [null, "Loose", "No category here."],
+    ["Baggage", "Bag", "One bag."]], ["A2:A3"])], []));
+  const got = await read(merged);
+  check(shelfOf(got, 1).en === "Seats" && shelfOf(got, 2).en === "No category" && got.catalog.cards.length === 4
+    && saidOf(got).includes('Replies with no category in the file: 1. They are in "No category".'),
+    "i2 a merged category covers its rows, and a blank one goes to No category, said once: "
+    + JSON.stringify([0, 1, 2, 3].map(i => shelfOf(got, i).en)));
+  const polish = put("i2", "pl.csv", csvOfRows([["Kategoria", "Tytuł", "Treść"], ["Loty", "Raz", PL[0]], ["", "Dwa", PL[1]]]));
+  const gotPl = await read(polish);
+  check(shelfOf(gotPl, 1).pl === "Bez kategorii", "i2 in a Polish file that category is Bez kategorii: " + shelfOf(gotPl, 1).pl);
+  const none = await read(put("i2", "nocat.csv", csvOfRows([["Title", "Text"], ["One", "First."], ["Two", "Second."]])));
+  check(none.catalog.tags.length === 1 && shelfOf(none, 0).en === "No category",
+    "i14 a file with no category column puts its replies in No category: " + JSON.stringify(none.catalog.tags.map(t => t.label)));
+  const gap = await Studio.importRead(dirFor("i2-gap"), put("i2", "gap.csv", csvOfRows([["Title", "Text"], ["One", "First."], ["Two", ""]])), {}, "");
+  const said = gap.notes.filter(n => n.what.startsWith("Replies with no category")).map(n => n.what);
+  check(gap.changed.noCategory.length === 1 && said.length === 1 && said[0].includes(": 1."),
+    "i2 the replies said to have no category are the ones that land: " + JSON.stringify([gap.changed.noCategory, said]));
+}
+
+async function legExport() {
+  const first = await read(put("i3", "start.csv", csvOfRows([["Category", "Title_pl", "Body_pl"]].concat(PL.map((t, i) =>
+    ["Ogólne", "Nr " + i, t])))));
+  const out = dirFor("i3-out");
+  await exportCsv({ catalog: first.catalog, out });
+  const marks = ["macros.csv", "categories.csv", "intents.csv"].map(f => fs.readFileSync(path.join(out, f)).subarray(0, 3).toString("hex"));
+  check(marks.every(m => m === "efbbbf"), "i3 the three files begin with the mark Excel reads as UTF-8: " + marks);
+  const back = await read(path.join(out, "macros.csv"));
+  check(back.report.encoding === "utf-8" && back.report.columns[0].field === "id"
+    && back.catalog.cards.map(c => c.body.pl).join("|") === PL.join("|") && shelfOf(back, 0).pl === "Ogólne",
+    "i3 the marked file comes back unharmed: " + back.report.columns[0].header + ", " + shelfOf(back, 0).pl);
+}
+
+async function legHtml() {
+  const html = "<p>Hello,</p><p>We have&nbsp;your <b>bag</b>.</p><ul><li>one</li><li>two</li></ul>";
+  const tag = "<p>Type &lt;b&gt; for bold. <a href=\"https://help.example/x\">Guide</a></p>";
+  const got = await read(put("i4", "html.csv", csvOfRows([["Title", "Text"], ["A", html], ["B", tag], ["C", "Five &amp; six."]])));
+  const bodies = got.catalog.cards.map(c => c.body.en);
+  check(bodies[0] === "Hello,\n\nWe have your bag.\n\n• one\n• two" && bodies[1] === "Type <b> for bold. Guide (https://help.example/x)"
+    && bodies[2] === "Five & six." && saidOf(got).some(x => x === "Replies turned from HTML into plain text: 3."),
+    "i4 HTML becomes plain text, a tag spoken of stays, and the page says so: " + JSON.stringify(bodies));
+  const plain = await read(put("i4", "plain.csv", csvOfRows([["Title", "Text"], ["A", "Keep 3 < 4 and <name> &copy;"]])));
+  check(plain.catalog.cards[0].body.en === "Keep 3 < 4 and <name> &copy;",
+    "i4 CONTROL: a column with no markup is left as written: " + plain.catalog.cards[0].body.en);
+  const coded = await read(put("i4", "x000d.xlsx", book([sheetOf("S", [["Title", "Text"], ["A", "Hello_x000D_\nthere_x000D_bye"]])], [])));
+  const fromCsv = await read(put("i4", "x000d.csv", csvOfRows([["Title", "Text"], ["A", "Hello_x000D_\nthere"]])));
+  check(coded.catalog.cards[0].body.en === "Hello\nthere\nbye" && fromCsv.catalog.cards[0].body.en === "Hello\nthere",
+    "i4 Excel's _x000D_ is a line break, from a workbook and from a CSV: "
+    + JSON.stringify([coded.catalog.cards[0].body.en, fromCsv.catalog.cards[0].body.en]));
+}
+
+async function legEncoding() {
+  const csv = csvOfRows(plRows);
+  const bytes = { ibm852: enc852(csv), "windows-1250": encPage("windows-1250", csv), "iso-8859-2": encPage("iso-8859-2", csv),
+    "utf-16le": Buffer.concat([Buffer.from([0xFF, 0xFE]), Buffer.from(csv, "utf16le")]) };
+  for (const code of Object.keys(bytes)) {
+    const got = await read(put("i5", code + ".csv", bytes[code]));
+    const ok = got.report.encoding === code && got.catalog.cards.map(c => Object.values(c.body)[0]).join("|") === PL.join("|")
+      && !saidOf(got).some(x => /^Read as |not valid UTF-8/.test(x)) && got.report.primary === "pl";
+    check(ok, "i5 " + code + " is read with its Polish letters whole and nothing said of it: " + got.report.encoding + ", "
+      + JSON.stringify(Object.values(got.catalog.cards[0].body)[0]));
+  }
+  /* A file of two pages at once, which no reading takes clean. */
+  const mixed = put("i5", "mixed.csv", Buffer.concat([enc852("Title,Text\r\nA," + PL[1] + "\r\n"),
+    encPage("windows-1250", "B," + PL[1] + "\r\n")]));
+  const unsure = examine({ file: mixed });
+  const got = await read(mixed);
+  check(unsure.sure === false && unsure.samples.length >= 2 && unsure.samples.every(x => x.sample)
+    && saidOf(got).some(x => /^Read as .+\. Check that the Polish letters are right\.$/.test(x)),
+    "i5 where no page reads clean the page is told, with a line as each reads it: "
+    + JSON.stringify((unsure.samples || []).map(x => x.encoding + " " + x.sample)));
+  const chosen = await read(mixed, undefined, { encoding: "windows-1250" });
+  check(chosen.report.encoding === "windows-1250" && chosen.catalog.cards[1].body[chosen.report.primary] === PL[1],
+    "i5 and the leader's choice is the reading: " + chosen.report.encoding);
+}
+
+async function legHeadings() {
+  const want = (got) => got.catalog.cards.length === 2 && got.catalog.cards[0].body.en === "First.";
+  const titled = await read(put("i6", "title.csv", "Replies 2026\r\n\r\nCategory;Title;Text\r\nSeats;One;First.\r\nSeats;Two;Second.\r\n"));
+  check(want(titled) && titled.report.columns.map(c => c.field).join() === "shelf,title,body" && titled.rowNumbers[0] === 4,
+    "i6 a title and an empty row above the headings are passed over: " + titled.report.columns.map(c => c.header) + " " + titled.rowNumbers);
+  const sheet = await read(put("i6", "title.xlsx", book([sheetOf("S", [["Replies 2026"], [null], ["Category", "Title", "Text"],
+    ["Seats", "One", "First."], ["Seats", "Two", "Second."]])], [])));
+  check(want(sheet) && shelfOf(sheet, 0).en === "Seats" && sheet.rowNumbers[0] === 4,
+    "i6 and in a workbook: " + sheet.report.columns.map(c => c.header) + " " + sheet.rowNumbers);
+  const both = (got) => got.catalog.cards.length === 1 && got.catalog.cards[0].body.en === "Hello." && got.catalog.cards[0].body.pl === "Cześć."
+    && got.catalog.cards[0].title.pl === "Powitanie";
+  const under = await read(put("i6", "under.xlsx", book([sheetOf("S", [["Category", "Title", null, "Text", null],
+    [null, "English", "Polish", "English", "Polish"], ["Seats", "Greeting", "Powitanie", "Hello.", "Cześć."]],
+    ["B1:C1", "D1:E1", "A1:A2"])], [])));
+  check(both(under) && shelfOf(under, 0).en === "Seats", "i6 a second heading row naming the languages: "
+    + JSON.stringify(under.report.columns.map(c => c.header)));
+  const over = await read(put("i6", "over.csv", csvOfRows([["", "English", "", "Polish", ""],
+    ["Category", "Title", "Text", "Title", "Text"], ["Seats", "Greeting", "Hello.", "Powitanie", "Cześć."]])));
+  check(both(over), "i6 and one naming them above: " + JSON.stringify(over.report.columns.map(c => c.header)));
+}
+
+async function legSheets() {
+  const two = put("i7", "two.xlsx", book([sheetOf("Winter", [["Title", "Text"], ["One", "First."]]),
+    sheetOf("Summer", [["Title", "Text"], ["Two", "Second."], ["Three", "Third."]]),
+    sheetOf("Prices", [["Item", "Price"], ["Lamp", "40"], ["Wick", "2"]])], []));
+  const r = await reading(two);
+  check(r.counts.replies === 3 && r.replies.map(x => x.sheet + " " + x.row + " " + x.shelfNew).join() === "Winter 2 Winter,Summer 2 Summer,Summer 3 Summer"
+    && r.sheets.map(x => x.name + ":" + x.has + ":" + x.on).join() === "Winter:true:true,Summer:true:true,Prices:false:false"
+    && r.notes.some(n => n.loss && n.what === "Sheets not read: Prices."),
+    "i7 every sheet that holds replies is read, its name the category where no column gives one, and the rest are said: "
+    + JSON.stringify(r.replies.map(x => [x.sheet, x.row, x.shelfNew])) + " " + JSON.stringify(r.sheets));
+  const one = await reading(two, { sheets: ["Summer"] });
+  check(one.counts.replies === 2 && one.replies.every(x => x.sheet === "Summer"), "i7 and a sheet can be left out: " + one.counts.replies);
+  const bare = await reading(put("i7", "bare.xlsx", book([sheetOf("A", [["Title", "Text"], ["One", "First.", "kept nowhere"]]),
+    sheetOf("B", [["Title", "Text"], ["Two", "Second."]])], [])));
+  check(bare.counts.replies === 2 && bare.notes.filter(n => n.loss && /no heading/.test(n.what) && n.rows.join() === "2").length === 1,
+    "i7 a cell under no heading is said, with its row: " + JSON.stringify(bare.notes.filter(n => n.loss).map(n => n.what)));
+  const cut = await reading(put("i7", "comma.csv", "Title,Text\r\nHi,Hello, world\r\nBye,Goodbye.\r\nOk,Fine.\r\nSo,So long, then\r\n"
+    + "Yes,Sure.\r\nNo,Sorry.\r\n"));
+  const lost = cut.notes.filter(f => f.loss);
+  check(lost.length === 1 && JSON.stringify(lost[0].rows) === "[2,5]",
+    "i7 text cut at a comma is a loss with its rows: " + JSON.stringify(lost.map(f => f.rows)));
+}
+
+/* The contents tell the columns where the headings are unfamiliar. */
+async function legGuess() {
+  const rows = [["Raport"], ["Nr", "Hasło", "Co piszemy", "Dział sklepu"]];
+  const texts = ["Kurier zostawił paczkę u sąsiada, nazwisko jest na kartce.", "Godzinę dostawy można zmienić do północy w wiadomości.",
+    "Zwrot pieniędzy robimy w ciągu trzech dni od odbioru paczki.", "Fakturę wysyłamy na adres podany przy zamówieniu w sklepie."];
+  texts.forEach((t, i) => rows.push([String(i + 1), "Hasło " + i, t, i < 2 ? "Dostawa" : "Płatności"]));
+  const r = await reading(put("guess", "g.csv", csvOfRows(rows)));
+  check(r.guessed && r.counts.replies === 4 && r.replies[0].row === 3 && r.replies[0].title.pl === "Hasło 0" && r.replies[0].body.pl === texts[0]
+    && r.replies[0].shelfNew === "Dostawa" && r.columns.filter(c => c.field).map(c => c.header + "=" + c.field).join() === "Hasło=title,Co piszemy=body,Dział sklepu=shelf",
+    "guess a title above unfamiliar headings is passed over and the columns are told by what they hold: "
+    + JSON.stringify(r.columns.map(c => c.header + "=" + c.field)) + " " + (r.replies[0] || {}).row);
+}
+
+const CATALOG = { langs: [{ code: "en" }, { code: "pl" }], tags: [{ id: "seats", kind: "shelf", label: { en: "Seats", pl: "Miejsca" } }],
+  cards: [{ id: "c-window", shelf: "seats", bodyShape: "plain", k: "okno", title: { en: "Window", pl: "Okno" },
+    body: { en: "A window seat.", pl: "Miejsce przy oknie." } },
+  { id: "c-aisle", shelf: "seats", bodyShape: "plain", title: { en: "Aisle" }, body: { en: "An aisle seat." } }] };
+
+async function legAgainst() {
+  const file = put("against", "a.csv", csvOfRows([["Category", "Title_en", "Text_en", "Text_de"],
+    ["Seats", "Window", "A window seat, kept for you.", "Fensterplatz."], ["miejsca", "Aisle", "An aisle seat.", ""],
+    ["Bags", "Bag", "One bag.", "Ein Koffer."]]));
+  const r = await reading(file, {}, CATALOG);
+  const [w, bag] = r.replies;
+  check(r.counts.new === 1 && r.counts.change === 1 && r.counts.same === 1 && w.op === "change" && w.id === "c-window"
+    && JSON.stringify(w.changes) === '[{"field":"body","lang":"en"}]' && w.was.body.en === "A window seat." && bag.op === "new"
+    && bag.shelfNew === "Bags" && JSON.stringify(r.shelves) === '["Bags"]' && r.same[0].id === "c-aisle",
+    "against a reply of the catalog by its title is a change, the same text is the same, another is new in a category named before "
+    + "it is made: " + JSON.stringify(r.counts) + " " + JSON.stringify(w.changes));
+  check(r.foreign.length === 1 && r.foreign[0].lang === "de" && r.foreign[0].on === false && r.take.join() === "en,pl" && !("de" in bag.body),
+    "against a language the catalog lacks is asked about and left out: " + JSON.stringify(r.foreign));
+  const added = await reading(file, { add: { de: true }, match: "new" }, CATALOG);
+  check(added.take.join() === "en,pl,de" && added.counts.change === 0 && added.counts.new === 3 && added.replies[0].body.de === "Fensterplatz."
+    && added.replies[0].id !== "c-window", "against added, with its text; and the same titles can be added as new: "
+    + JSON.stringify(added.counts) + " " + added.take);
+  const byId = await reading(put("against", "id.csv", csvOfRows([["id", "title_en", "body_en"], ["c-aisle", "Aisle seat", "An aisle seat."]])), {}, CATALOG);
+  check(byId.byId === true && byId.counts.change === 1 && JSON.stringify(byId.replies[0].changes) === '[{"field":"title","lang":"en"}]'
+    && byId.replies[0].shelf === "seats", "against a row with a reply's own id changes that reply, and keeps its category: "
+    + JSON.stringify(byId.replies[0] && byId.replies[0].changes));
+}
+
+/* The second call writes the chosen ones, and Review reads of them what the reading said. */
+async function legSend() {
+  const root = dirFor("send-projects");
+  const start = put("send", "Start.csv", csvOfRows([["Category", "Title_en", "Text_en"], ["Seats", "Window", "A window seat."],
+    ["Seats", "Aisle", "An aisle seat."]]));
+  const made = await Studio.importSend(root, start, {}, "", "", null, "Start");
+  const home = path.join(root, "Start");
+  check(made.n === 2 && fs.existsSync(path.join(home, "Start.draft.json")), "send without a catalog a new one is made with its replies: " + made.n);
+  const file = put("send", "More.csv", csvOfRows([["Category", "Title_en", "Text_en"], ["Seats", "Window", "A window seat, kept."],
+    ["Bags", "Bag", "One bag."], ["Bags", "Sack", "One sack."]]));
+  const shown = await Studio.importRead(root, file, {}, home);
+  const before = fs.readFileSync(path.join(home, "Start.draft.json"), "utf8");
+  const chosen = shown.replies.filter(x => x.title.en !== "Sack").map(x => x.id);
+  const sent = await Studio.importSend(root, file, {}, home, shown.fingerprint, chosen);
+  const doc = JSON.parse(fs.readFileSync(sent.file, "utf8"));
+  const queue = await Studio.openProposal(home, sent.file);
+  check(sent.into && sent.n === 2 && doc.cards.length === 2 && fs.readFileSync(path.join(home, "Start.draft.json"), "utf8") === before
+    && queue.changes.filter(c => c.op === "add" && c.scope === "card").length === 1
+    && queue.changes.filter(c => c.scope === "card" && c.op !== "add").map(c => c.path).join() === "body.en",
+    "send into a catalog the chosen ones wait in Review, one new and one change, and the draft stands: "
+    + JSON.stringify((queue.changes || []).map(c => c.scope + " " + c.op + " " + (c.path || ""))) + " " + String(queue.error || ""));
+  fs.appendFileSync(file, "Bags,Late,Late.\r\n");
+  const stale = await Studio.importSend(root, file, {}, home, shown.fingerprint, null).then(() => "sent", e => e.message);
+  check(stale !== "sent", "send a file changed since it was read is refused: " + stale.slice(0, 60));
+  const empty = await Studio.newProject(root, "Empty", ["en"]);
+  const into = empty.dir;
+  const straight = await Studio.importSend(root, start, {}, into, "", null);
+  const draft = (await Studio.openProject(into)).draft;
+  check(straight.straight === true && straight.did.cards === 2 && straight.undoable === true && draft.cards.length === 2
+    && draft.tags.some(t => t.id === draft.cards[0].shelf), "send into an empty catalog they go to the draft as one change that Undo takes back: "
+    + draft.cards.length + " " + JSON.stringify(straight.did));
+}
+
+async function legBig() {
+  const rows = [["Category", "Title_en", "Title_pl", "Text_en", "Text_pl"]];
+  for (let i = 0; i < 3000; i++) rows.push(["Orders " + (i % 12), "Question " + i, "Pytanie " + i,
+    "Answer number " + i + " about parcel " + (i * 7) + " and the day it leaves.", "Odpowiedź numer " + i + " o paczce " + (i * 7) + " i dniu wysyłki."]);
+  const file = put("big", "big.csv", csvOfRows(rows));
+  const from = Date.now();
+  const r = await reading(file);
+  const took = Date.now() - from;
+  check(r.counts.replies === 3000 && r.take.join() === "en,pl" && took < 30000, "size 3,000 replies in two languages are read in " + took + " ms");
+}
+
+async function legQuiet() {
+  const many = [["Title", "Text"]];
+  for (let i = 0; i < 300; i++) many.push(["Odpowiedź " + i, "Dzień dobry, paczka numer " + i + " jest już w drodze. Pozdrawiam."]);
+  const got = await read(put("i8", "excel.csv", encPage("windows-1250", csvOfRows(many, ";"))));
+  const said = saidOf(got);
+  const size = said.join("").length;
+  check(!said.some(x => /not valid UTF-8|near duplicate/.test(x)) && said.filter(x => /^Similar replies: \d+\.$/.test(x)).length === 1
+    && size < 2000, "i8 an ordinary Polish Excel file is read with no byte numbers and one line for the similar replies: " + size + " characters");
+  const gap = await read(put("i9", "gap.csv", csvOfRows([["Title", "Text_en", "Text_pl"], ["A", "One.", "Jeden."],
+    ["B", "Two.", ""], ["C", "Three.", "Trzy."]])));
+  const g = saidOf(gap);
+  check(g.includes("Replies with no PL text: 1 of 3. They can be published as they are.") && !g.some(x => /refuses/.test(x)),
+    "i9 a reply without the second language is said as publishable: " + JSON.stringify(g.filter(x => /text/i.test(x)).map(x => x.slice(0, 60))));
+}
+
+async function legTwice() {
+  const got = await read(put("i13", "dup.csv", csvOfRows([["id", "Category", "Title", "Text"],
+    ["a-1", "Seats", "Window", "A window seat."], ["a-2", "Seats", "Aisle", "An aisle seat."],
+    ["a-1", "Seats", "Window", "A window seat."]])));
+  const said = saidOf(got);
+  check(said.filter(x => x === "Rows 2 and 4 hold the same reply.").length === 1
+    && !said.some(x => /claims the id|same title|share one title|same text as|near duplicate|^Similar/.test(x)),
+    "i13 one reply listed twice is said once: " + JSON.stringify(said));
+  const rows = [["Title", "Text"]];
+  for (let i = 0; i < 5000; i++) rows.push(["Question " + i, "Answer number " + i + " about parcel " + (i * 7) + "."]);
+  rows.push(["Question 7", "Answer number 7 about parcel 49."]);
+  const big = put("i13", "big.xlsx", book([sheetOf("S", rows)], []));
+  const from = Date.now();
+  const all = await reading(big);
+  const took = Date.now() - from;
+  check(all.counts.replies === 5000 && all.out.length === 1 && all.out[0].why === "twice" && all.out[0].row === 5002 && all.out[0].of.row === 9
+    && saidOf({ report: { findings: all.notes } }).includes("Too many replies to look for similar ones. Identical ones were checked.") && took < 30000,
+    "i13 and found in 5,001 rows, where similar ones are not looked for, and left out with the row it repeats: " + took + " ms");
+  const few = await reading(put("i13", "few.csv", csvOfRows([["Title", "Text"], ["A", "Same words."], ["B", "Other words."], ["A", "Same words."]])));
+  check(few.counts.replies === 2 && few.out[0].why === "twice" && few.out[0].row === 4 && few.out[0].of.row === 2,
+    "i13 the second time is left out of the reading: " + JSON.stringify(few.out));
+}
+
+async function legNames() {
+  const root = dirFor("i11-projects");
+  const file = put("i11", "replies.csv", csvOfRows([["Title", "Text"], ["A", "One."]]));
+  await Studio.importLand(root, file, {}, "");
+  const shown = await Studio.importRead(root, file, {}, "");
+  const second = await Studio.importSend(root, file, {}, "", shown.fingerprint, null).catch(e => e);
+  check(shown.name === "replies 2" && !(second instanceof Error) && fs.existsSync(path.join(root, "replies 2", "replies 2.draft.json")),
+    "i11 a second import of one name lands as a catalog of its own, named before it lands: " + shown.name
+    + " " + (second instanceof Error ? second.message.slice(0, 90) : ""));
+}
+
+async function legText() {
+  const blocks = "Shop, closed for a day\r\nThe shop is closed on Friday.\r\nOrders leave as usual.\r\n\r\nRefund, sent\r\n"
+    + "Done today.\r\n\r\nKind regards from all of us.\r\n\r\nDelivery\r\nTomorrow, after noon.\r\n";
+  const r = await reading(put("i12", "notes.txt", blocks));
+  check(r.counts.replies === 3 && r.replies[0].title.en === "Shop, closed for a day"
+    && r.replies[0].body.en === "The shop is closed on Friday.\nOrders leave as usual." && r.replies.map(x => x.row).join() === "1,5,10"
+    && r.replies[1].body.en === "Done today.\n\nKind regards from all of us." && r.replies[1].checks.map(c => c.kind).join() === "joined",
+    "i12 a text file of replies is read as pasted text is, commas and all, a line standing alone ending the reply above: "
+    + JSON.stringify(r.replies.map(x => [x.row, x.title.en, x.body.en])));
+  const root = dirFor("i12-projects");
+  const wrote = Studio.writePaste(blocks, "", dirFor("i12-work"));
+  const shown = await Studio.importRead(root, wrote.file, { lang: "pl" }, "");
+  check(shown.paste === true && shown.counts.replies === 3 && Object.keys(shown.replies[0].body).join() === "pl",
+    "i12 a paste is read the same, in the language chosen: " + JSON.stringify(shown.counts));
+}
+
+/* One sheet, two columns that could be the text: one is chosen, the other named, and neither is written over. */
+async function legDoubled() {
+  const r = await reading(put("doubled", "d.xlsx", book([sheetOf("Replies", [["Title", "Text", "Reply"], ["Bag", "The real reply text.", "checked"]]),
+    sheetOf("Info", [["just a note"]])], [])));
+  check(r.counts.replies === 1 && r.replies[0].body.en === "The real reply text."
+    && JSON.stringify(r.doubled) === '[{"field":"body","lang":"","chosen":"Text","others":["Reply"]}]',
+    "doubled two text columns in one sheet of a workbook: the likelier is read and the other named: "
+    + JSON.stringify([r.replies.map(x => x.body), r.doubled]));
+  const fuller = await reading(put("doubled", "e.csv", csvOfRows([["Title", "Answer", "Text"], ["Bag", "The real reply text.", ""],
+    ["Seat", "Another real reply text.", ""], ["Meal", "A third reply.", "old"]])));
+  check(fuller.counts.replies === 3 && fuller.doubled[0].chosen === "Answer" && fuller.replies[0].body.en === "The real reply text.",
+    "doubled the likelier is the fuller column, not the first named: " + JSON.stringify(fuller.doubled));
+}
+
+async function legHeadless() {
+  const rows = [["Lost luggage", "We are very sorry that your suitcase has not arrived with your flight today."],
+    ["Seat change", "You can change your seat online up to one day before departure."],
+    ["Refund", "Your refund has been requested and will reach you within seven days."]];
+  const r = await reading(put("headless", "h.csv", csvOfRows(rows)));
+  check(r.counts.replies === 3 && r.replies[0].row === 1 && r.replies[0].title.en === "Lost luggage" && r.replies[0].body.en === rows[0][1]
+    && !r.notes.some(n => /override/.test(n.what)),
+    "headless a file with no headings keeps its first reply, and nothing is said of an override: "
+    + JSON.stringify([r.replies.map(x => x.row), r.notes.map(n => n.what.slice(0, 40))]));
+  const w = await reading(put("headless", "h.xlsx", book([sheetOf("S", rows)], [])));
+  check(w.counts.replies === 3 && w.replies[0].body.en === rows[0][1], "headless and in a workbook: " + w.counts.replies);
+}
+
+const SHOP = [["Title", "Category", "Text", "Keywords"], ["Delay", "Luggage", "Your bag is late today.", "bag"],
+  ["Delay", "Seats", "Your seat is late today.", "seat"], ["Refund", "Money", "Your money is coming back.", ""]];
+async function shop(name) {
+  const root = dirFor(name);
+  await Studio.importSend(root, put(name, "base.csv", csvOfRows(SHOP)), {}, "", "", null, "Base");
+  return { root, home: path.join(root, "Base") };
+}
+const draftOf = async (home) => (await Studio.openProject(home)).draft;
+const inboxOf = (home) => { try { return fs.readdirSync(path.join(home, "inbox")).filter(f => f.endsWith(".ec")); } catch { return []; } };
+const refusedBy = (p) => p.then(() => "", e => e.message);
+
+async function legIds() {
+  const { root, home } = await shop("ids");
+  const file = put("ids", "nw.csv", csvOfRows([["Title", "Category", "Text"], ["Refund", "Money", "A wholly different refund text."],
+    ["Привет", "Money", "Здравствуйте."]]));
+  const a = await Studio.importRead(root, file, { match: "new" }, home), b = await Studio.importRead(root, file, { match: "new" }, home);
+  check(a.replies.map(x => x.id).join() === b.replies.map(x => x.id).join() && a.replies.every(x => /^[a-z0-9-]{3,64}$/.test(x.id))
+    && a.fingerprint === b.fingerprint, "ids two readings of one file give each row one id: " + a.replies.map(x => x.id) + " | "
+    + b.replies.map(x => x.id));
+  const unknown = await refusedBy(Studio.importSend(root, file, { match: "new" }, home, a.fingerprint, [a.replies[0].id, "c-nobody"]));
+  check(unknown !== "" && inboxOf(home).length === 0, "ids an id the reading does not hold refuses the whole send, and nothing is written: "
+    + unknown.slice(0, 80) + " " + inboxOf(home));
+  const sent = await Studio.importSend(root, file, { match: "new" }, home, a.fingerprint, a.replies.map(x => x.id));
+  check(sent.n === 2, "ids and the page's choice is what is sent: " + sent.n);
+}
+
+async function legIdentical() {
+  const r = await reading(put("identical", "p.csv", csvOfRows([["Title", "Text"], ["Fee", "The fee is 10%"], ["Fee", "The fee is 10"],
+    ["Fee", "The fee is €10"], ["Fee", " The fee is 10 "]])));
+  check(r.counts.replies === 3 && r.out.length === 1 && r.out[0].row === 5 && r.out[0].of.row === 3
+    && !r.notes.some(n => /hold the same reply/.test(n.what) && !/3 and 5/.test(n.what)),
+    "identical only the same words are one reply: " + JSON.stringify([r.counts.replies, r.out.map(o => [o.row, o.of && o.of.row])]));
+  const c = await reading(put("identical", "c.csv", csvOfRows([["Title", "Category", "Text"], ["Привет", "Места", "Здравствуйте, как дела"],
+    ["Пока", "Багаж", "До свидания и хорошего дня"], ["Привет", "Багаж", "Здравствуйте, как дела"]])));
+  check(c.counts.replies === 3 && c.shelves.join() === "Места,Багаж" && c.replies.every(x => /^[a-z0-9-]{3,64}$/.test(x.id)),
+    "identical Cyrillic replies and categories are each their own: " + JSON.stringify([c.counts.replies, c.shelves, c.replies.map(x => x.id)]));
+}
+
+async function legMatch() {
+  const { root, home } = await shop("match");
+  const file = put("match", "up.csv", csvOfRows([["Title", "Category", "Text"], ["Delay", "Seats", "A new seat delay text here."],
+    ["Delay", "Meals", "A meal delay text."], ["Refund", "Fees", "Your money is coming back."]]));
+  const r = await Studio.importRead(root, file, {}, home);
+  const [seat, meal, refund] = r.replies;
+  check(r.replies.length === 3 && seat.op === "change" && seat.was.body.en === "Your seat is late today." && meal.op === "new"
+    && meal.checks.some(k => k.kind === "title") && refund.op === "change" && refund.was.body.en === "Your money is coming back."
+    && JSON.stringify(refund.changes) === '[{"field":"shelf","lang":""}]',
+    "match by title and category, by title alone only where one reply has it, and otherwise new and to be checked: "
+    + JSON.stringify(r.replies.map(x => [x.op, x.was && x.was.body.en, x.checks.map(k => k.kind), x.changes])));
+  const two = await Studio.importRead(root, put("match", "two.csv", csvOfRows([["Title", "Text"], ["Refund", "One."], ["Refund", "Two."]])), {}, home);
+  check(two.replies.every(x => x.op === "new" && x.checks.some(k => k.kind === "title")),
+    "match a title the file holds twice is no one reply of the catalog: " + JSON.stringify(two.replies.map(x => x.op)));
+}
+
+async function legLanguage() {
+  const root = dirFor("lang");
+  await Studio.importSend(root, put("lang", "base.csv", csvOfRows([["Title_en", "Text_en"], ["Delay", "Your bag is late today."]])), {}, "",
+    "", null, "Base");
+  const home = path.join(root, "Base");
+  const file = put("lang", "pl.csv", csvOfRows([["title_en", "text_en", "text_pl"],
+    ["Seat", "Pick a seat online please.", "Proszę wybrać miejsce w samolocie."]]));
+  const shown = await Studio.importRead(root, file, { add: { pl: true } }, home);
+  const sent = await Studio.importSend(root, file, { add: { pl: true } }, home, shown.fingerprint, null);
+  const queue = await Studio.openProposal(home, sent.file);
+  const add = queue.changes.filter(c => c.scope === "card" && c.op === "add");
+  const before = (await draftOf(home)).langs.map(l => l.code).join();
+  const done = await Studio.decideProposal(home, sent.file, { [add[0].key]: "accept" }, "Tester");
+  const after = (await draftOf(home)).langs.map(l => l.code).join();
+  await Studio.undoAnswer(home, done.answer);
+  const back = await draftOf(home);
+  check(before === "en" && after === "en,pl" && back.langs.map(l => l.code).join() === "en" && back.cards.length === 1,
+    "lang accepting a reply in a language the catalog lacks declares it, and Undo takes it back: " + [before, after, back.langs.map(l => l.code)].join(" | "));
+}
+
+async function legWide() {
+  const u = Buffer.from("title,text\r\nBag,Proszę czekać na bagaż\r\nSeat,Zmień miejsce\r\n", "utf16le");
+  const r = await reading(put("wide", "u.csv", u));
+  check(r.encoding === "utf-16le" && r.counts.replies === 2 && r.replies[0].body.pl === "Proszę czekać na bagaż",
+    "wide UTF-16 with no mark is read as such: " + r.encoding + " " + JSON.stringify(r.replies.map(x => x.body)));
+}
+
+async function legTags() {
+  const r = await reading(put("tags", "t.csv", csvOfRows([["Title", "Text"], ["A", "<p>Hello <customer name>,</p><p>bag</p>"],
+    ["B", "Keep it under < 5 kg and > 1 kg<br>thanks"], ["C", "<p>Hello &lt;customer name&gt;,</p>"],
+    ["D", "<p>&lt; 5 kg and &gt; 1 kg</p>"], ["E", "<o:p></o:p><!-- x --><p>Word <span style=\"a\">text</span></p>"]])));
+  const got = r.replies.map(x => x.body.en);
+  check(JSON.stringify(got) === JSON.stringify(["Hello <customer name>,\n\nbag", "Keep it under < 5 kg and > 1 kg\nthanks",
+    "Hello <customer name>,", "< 5 kg and > 1 kg", "Word text"]),
+    "tags only known tags are removed, and what is written as text stays: " + JSON.stringify(got));
+}
+
+async function legSheetLang() {
+  const r = await reading(put("sheetlang", "m.xlsx", book([sheetOf("A", [["Title", "Text"], ["Bag", "The real reply text."]]),
+    sheetOf("B", [["Title", "Text EN"], ["Seat", "Another real reply."]])], [])));
+  check(r.counts.replies === 2 && r.out.length === 0 && r.replies.map(x => x.body.en).join() === "The real reply text.,Another real reply.",
+    "sheetlang a column with no language takes the main one, so both sheets are read: " + JSON.stringify([r.replies.map(x => x.body), r.out]));
+}
+
+async function legKeys() {
+  const { root, home } = await shop("keys");
+  const file = put("keys", "k.csv", csvOfRows([["Title", "Category", "Text", "Keywords"], ["Refund", "Fees", "Your money is coming back.", "money"]]));
+  const r = await Studio.importRead(root, file, {}, home);
+  check(r.counts.change === 1 && r.counts.same === 0 && r.replies[0].changes.map(c => c.field).join() === "shelf,k",
+    "keys a row that changes only the category or the keywords is a change, shown as such: " + JSON.stringify([r.counts, r.replies.map(x => x.changes)]));
+  const sent = await Studio.importSend(root, file, {}, home, r.fingerprint, null);
+  const queue = await Studio.openProposal(home, sent.file);
+  const paths = queue.changes.filter(c => c.scope === "card").map(c => c.path).sort().join();
+  check(paths === "k,shelf", "keys and Review shows the two changes: " + paths);
+}
+
+async function legRound() {
+  const root = dirFor("round");
+  await Studio.importSend(root, put("round", "base.csv", csvOfRows([["Title", "Category", "Text", "Note", "Keywords"],
+    ["Delay", "Luggage", "Your bag is late today.", "n1", "k"], ["Seat", "Seats", "Pick a seat online.", "", ""],
+    ["Refund", "Money", "Money is coming back.", "", ""]])), {}, "", "", null, "Base");
+  const home = path.join(root, "Base");
+  const draft = await draftOf(home);
+  draft.cards[0].body.en = "Code 007\n\n• item\nPrice < 5 &lt; <br> end";
+  draft.cards[1].body.en = " Leading space kept\nand trailing ";
+  draft.cards[2].body.en = "=SUM(1) and 'quoted', \"double\"; _x000D_ here <p>x</p>";
+  draft.cards[2].title.en = " Refund ";
+  const out = dirFor("round/out");
+  await exportCsv({ catalog: draft, out });
+  const r = await reading(path.join(out, "macros.csv"), {}, draft);
+  check(r.counts.same === 3 && r.counts.replies === 0 && r.counts.out === 0,
+    "round an export read back in is the same for every reply: " + JSON.stringify([r.counts, r.replies.map(x => [x.op, x.changes, x.body])]));
+}
+
+async function legStale() {
+  const { root, home } = await shop("stale");
+  const file = put("stale", "s.csv", csvOfRows([["Title", "Category", "Text"], ["Refund", "Money", "A new refund text."]]));
+  const shown = await Studio.importRead(root, file, {}, home);
+  const card = (await draftOf(home)).cards.find(c => c.title.en === "Refund");
+  await Studio.saveCard(home, card.id, { body: { en: "Edited meanwhile." } });
+  const stale = await refusedBy(Studio.importSend(root, file, {}, home, shown.fingerprint, null));
+  check(stale !== "" && inboxOf(home).length === 0, "stale a catalog changed since the reading is refused, and read again: " + stale.slice(0, 80));
+  const again = await Studio.importRead(root, file, {}, home);
+  const sent = await Studio.importSend(root, file, {}, home, again.fingerprint, null);
+  check(again.fingerprint !== shown.fingerprint && sent.n === 1, "stale and the new reading sends: " + sent.n);
+}
+
+async function legsLand() {
+  clearScratch(SCRATCH);
+  fs.mkdirSync(SCRATCH, { recursive: true });
+  /* A leg that throws is its own failure, and the legs after it still run. */
+  for (const fn of [legCategory, legExport, legHtml, legEncoding, legHeadings, legSheets, legGuess, legQuiet, legTwice, legNames,
+    legText, legAgainst, legSend, legDoubled, legHeadless, legIds, legIdentical, legMatch, legLanguage, legWide,
+    legTags, legSheetLang, legKeys, legRound, legStale, legBig]) {
+    try { await fn(); }
+    catch (e) { check(false, fn.name + " threw: " + String((e && e.message) || e).slice(0, 200)); }
+  }
+}
+
 const PLANTS = [
   { mark: "utf8-fatal", leg: "f8", rel: "src/csv.mjs",
     line: "  if (false) return { text: \"\", encoding: \"utf-8\", replaced: 0, offsets: [] };" },
@@ -386,6 +868,7 @@ async function main() {
   if (want("f11")) await leg11();
   if (want("f6")) leg6();
   if (want("f10")) await leg10();
+  if (want("lands")) await legsLand();
   if (!ONLY) {
     copyPlants({
       root: ROOT, self: SELF, label: "import-faithful", onlyVar: "IMPORT_FAITHFUL_ONLY",

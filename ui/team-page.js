@@ -910,8 +910,8 @@
     const seen = ordSeen(ordShown);
     return Object.assign(ordHang, { width: seen ? Math.round(r.width) : 340, prefer: seen ? "below" : "right" }), row;
   }
-  /* Anything a person is in the middle of holds it back: a window, the tour, a menu, another bubble, an open editor, the wizard. */
-  const ordHeld = () => !!(S.cover || S.tour != null || S.places || S.wiz || S.naming || S.menu || S.acctPop || S.tabList || S.ctx || edsUp())
+  /* Anything a person is in the middle of holds it back: a window, the tour, a menu, another bubble, an open editor, the Import page. */
+  const ordHeld = () => !!(S.cover || S.tour != null || S.places || (S.screen === "project" ? S.section : S.home) === "import" || S.naming || S.menu || S.acctPop || S.tabList || S.ctx || edsUp())
     || Array.from(document.querySelectorAll(".bub")).some((b) => b.id !== "ordBub" && b.getClientRects().length > 0);
   let ordShown = null, ordEl = null, ordUnhang = null, ordWired = false, ordGoing = false;
   function ordersPaint() {

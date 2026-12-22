@@ -905,7 +905,7 @@ let doorButtonsWere = false;
   /** Whether the door stands: over everything while signed out, else in place of Overview whenever Studio does not work. */
   function doorShown() {
     if (signedOut()) return true;
-    if (S.screen !== "projects" || S.wiz) return false;
+    if (S.screen !== "projects" || S.home === "import") return false;
     return studioDoorState(S).state !== "none"; /* plant:s3-no-later */
   }
   /* Where a sign-in stopped, by the shell's reason: the step that carries the amber ring. Anything not named stopped at the last. */
@@ -1278,12 +1278,13 @@ let doorButtonsWere = false;
     return window.STUDIO_T.D(ms, { time: true });
   }
   /* A sign-out asked of the shell, which signs out whatever the account has or has not got and starts Studio again. */
-  async function signOutAsk() {
+  async function signOutAsk(dropped) {
     if (!API || !API.licenceSignOut) return;
     S.soBusy = true; S.err = null; paint();
     const r = await API.licenceSignOut();
     S.soBusy = false;
     if (!r || r.error) { S.err = errOf(r); paint(); return; }
+    if (dropped) dropped(); /* first, so that nothing below writes a waiting paste back */
     edDropUnsaved(); /* plant:so-drop-confirmed */
     S.lic = r; S.err = null; S.signFail = null; S.acctPop = false; S.acctUnreached = false; S.acctCheckSaid = null;
     S.licSeats = null; S.licSeatsCounts = null; S.licFreed = null; S.licSeatErr = null; S.og = null; S.cover = null;

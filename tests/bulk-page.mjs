@@ -15,7 +15,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SELF = fileURLToPath(import.meta.url);
 const SCRATCH = path.join(ROOT, "scratch", "bulk-page");
-const EXPECTED = 76;
+const EXPECTED = 56;
 const NB = String.fromCharCode(160);
 
 let asserted = 0, skipped = 0, failed = 0;
@@ -66,14 +66,9 @@ async function main(argv) {
   const api = { calls };
   const lastArgs = {};
   for (const k of ["findPlaces", "replacePlaces", "retireCards", "moveCards", "deleteCards", "undoBulk", "undoDelete", "exportCards",
-    "sheetPlan", "sheetLand", "cardHistory", "saveCard"]) api[k] = (...a) => { calls.push(k); lastArgs[k] = a; return wire(S[k](...a)); };
-  api.importPick = () => { calls.push("importPick"); return Promise.resolve({ error: null, file: pickedSheet }); };
-  api.importDropped = () => Promise.resolve({ error: null, file: SHEET });
-  api.importPlan = (...a) => { calls.push("importPlan"); lastArgs.importPlan = a; return wire(S.importPlan(root, ...a)); };
+    "cardHistory", "saveCard"]) api[k] = (...a) => { calls.push(k); lastArgs[k] = a; return wire(S[k](...a)); };
   let pickTo = path.join(SCRATCH, "out");
   api.csvPick = () => { calls.push("csvPick"); return Promise.resolve({ error: null, folder: pickTo }); };
-  const SHEET = path.join(SCRATCH, "sheet.csv");
-  let pickedSheet = SHEET;
 
   const home = loadPage({ api, uiLang: "en" });
   const P = home.page;
@@ -282,86 +277,6 @@ async function main(argv) {
   plp.S.find = { whole: true, matchCase: false, to: "Pozycja", rows: (await S.findPlaces(dir, { find: "Card" })).rows, places: 0, off: new Set(), asked: null };
   check(count(plp.findTable(), '<span class="chip">tytuł</span>') === 6, "bp5l in Polish the mark is tytuł");
 
-  /* ---- 6. A SHEET BROUGHT IN ------------------------------------------------------------------ */
-  /* The Spreadsheet page's export door (bp6a, bp6b) went with the page; its door is "Export replies" in the catalog's menu, held by
-     that menu's own leg. This leg keeps the act itself (bp9). */
-
-  P.S.section = "cards";
-  const ui = ["app.js", "team-page.js", "index.html"].map(f => fs.readFileSync(path.join(ROOT, "ui", f), "utf8")).join("\n");
-  check(!/\b(?:sheet-pick|sheet-cancel|sheet-land|catalog-import|copy-import)\b/.test(ui),
-    "bp6a2 the old spreadsheet and desk import acts are gone from the UI");
-
-  await S.exportCards(dir, null, path.join(SCRATCH, "x"));
-  const grid = csvRows(fs.readFileSync(path.join(SCRATCH, "x", "macros.csv"), "utf8"), ",");
-  const head = grid[0], col = (n) => head.indexOf(n);
-  const edit = grid.map(r => r.slice());
-  edit[2][col("title_en")] = "Retitled in the sheet";
-  edit[3][col("body_pl")] = edit[3][col("body_pl")] + " Dziękujemy.";
-  const fresh = new Array(head.length).fill("");
-  fresh[col("category")] = edit[1][col("category")];
-  fresh[col("title_en")] = "Fresh card"; fresh[col("body_en")] = "Fresh body.";
-  fresh[col("title_pl")] = "Nowa karta"; fresh[col("body_pl")] = "Nowa treść.";
-  edit.push(fresh);
-  edit.splice(5, 1);
-  fs.writeFileSync(SHEET, csvOf(edit));
-  const pickSheet = async () => { await P.ACTS.import(); await P.ACTS["wiz-pick"](); };
-  await pickSheet();
-  const NOTREAD = "Scenarios and roles are edited in Studio itself, so the sheet's columns for them are passed over.";
-  const sheet = P.S.wiz && P.S.wiz.patch;
-  check(calls.includes("importPick") && calls.includes("sheetPlan") && !calls.includes("importPlan") && sheet?.counts.changed === 2,
-    "bp6c Import routes a sheet with matching ids to the patch preview");
-  const pane = mainHtml();
-  check(/Changed 2 · New 1 · Unchanged 3 · Not in the sheet 1/.test(text(pane)) && /matched by the id column/.test(text(pane))
-        && /<th>What changes<\/th><th>Was<\/th><th>Becomes<\/th>/.test(pane) && /new reply, row 7/.test(text(pane))
-        && /not in the sheet/.test(text(pane)) && /stays as it is/.test(text(pane)) && /Put into the draft \(3 replies\)/.test(text(pane)),
-    "bp6d markup: the counts, the Archive's three columns, the new card with its row, the missing one left alone, and the button: " + text(pane).slice(0, 220));
-  check(sheet?.notRead === true && text(pane).includes(NOTREAD),
-    "bp6d2 a sheet with an intents or a role column carries the one line saying they are not read");
-  if (sheet) P.S.wiz.patch = { ...sheet, notRead: false };
-  P.paintMain();
-  check(!!sheet && !text(mainHtml()).includes(NOTREAD), "bp6d3 CONTROL: a sheet with neither column does not");
-  if (sheet) P.S.wiz.patch = sheet;
-  check(Buffer.compare(bytes(dir), before) === 0, "bp6e reading the sheet wrote nothing");
-  await P.ACTS["wiz-patch-land"]?.();
-  const d2 = draftOf(dir);
-  check(d2.cards.length === 7 && d2.cards[6].title.en === "Fresh card" && /^c-[0-9a-f]{32}$/.test(d2.cards[6].id) && !P.S.wiz
-        && d2.cards.find(c => c.id === edit[2][col("id")])?.title.en === edit[2][col("title_en")]
-        && d2.cards.find(c => c.id === edit[3][col("id")])?.body.pl === edit[3][col("body_pl")]
-        && /Taken from the sheet: 3/.test(text(P.S.undo?.said)),
-    "bp6f Put into the draft lands the 3 cards as one change and says so in the undo bar");
-  await P.ACTS["card-undo"]();
-  check(Buffer.compare(bytes(dir), before) === 0 && P.S.open.draft.cards.length === 6, "bp6g and one Undo takes the whole sheet back, byte for byte");
-
-  /* ---- 6b. A SHEET REFUSED FOR A HEADING TWO COLUMNS CARRY STOPS THE WIZARD ----------------------------- */
-
-  /* Read on as an ordinary import it would keep only the last of the two columns, so the refusal is said and nothing is read on. */
-  const TWO = path.join(SCRATCH, "two-headed.csv");
-  const twoGrid = [head.concat(["body_en"])].concat(grid.slice(1).map(r => r.concat([r[col("body_en")]])));
-  twoGrid[2][col("body_en")] = "Edited in the first of two body columns.";
-  fs.writeFileSync(TWO, csvOf(twoGrid));
-  const inboxNames = () => { try { return fs.readdirSync(path.join(dir, "inbox")).sort().join(); } catch { return ""; } };
-  async function headingsRun(source, uiLang) {
-    const h = loadPage({ api, uiLang: uiLang || "en", source }), Pg = h.page;
-    Object.assign(Pg.S, { open: await wire(S.openProject(dir)), screen: "project", section: "cards", lang: "en" });
-    const was = bytes(dir), box = inboxNames(), from = calls.length;
-    pickedSheet = TWO;
-    try { Pg.ACTS.import(); await Pg.ACTS["wiz-pick"](); } finally { pickedSheet = SHEET; }
-    const shown = text(h.node("#main").innerHTML).replace(/&quot;/g, '"');
-    const stopped = !calls.slice(from).includes("importPlan") && !!Pg.S.wiz && !Pg.S.wiz.plan && !Pg.S.wiz.patch;
-    const said = uiLang === "pl" ? /Więcej niż jedna kolumna ma nagłówek \u201Ebody_en\u201D, więc arkusza nie zaimportowano/.test(shown)
-      : /More than one column is headed "body_en", so the sheet was not imported/.test(shown);
-    return { ok: said && stopped && Buffer.compare(bytes(dir), was) === 0 && inboxNames() === box, said, stopped, shown: shown.slice(0, 200) };
-  }
-  const hr = await headingsRun(), hrPl = await headingsRun(undefined, "pl");
-  check(hr.ok && hrPl.ok, "bp6h a sheet with two columns under one heading is refused on the page in its words, naming the heading, in"
-    + " English and Polish; the ordinary import is not asked and nothing lands: " + JSON.stringify([hr, hrPl]));
-  if (process.env.ETIUDA_PLANTS === "off") { skipped++; process.stdout.write("  SKIP  bp6hp plant:sheet-refused-stop (ETIUDA_PLANTS=off)\n"); }
-  else {
-    const src = pageLine(ROOT, "sheet-refused-stop", "      void 0;");
-    const r = src ? await headingsRun(src) : null;
-    check(!!r && !r.ok && !r.stopped, "bp6hp plant:sheet-refused-stop made void turns bp6h red, the wizard reading on into the ordinary import: " + JSON.stringify(r));
-  }
-
   /* ---- 7. IN POLISH -------------------------------------------------------------------------- */
 
   const pl = loadPage({ api, uiLang: "pl" });
@@ -382,64 +297,8 @@ async function main(argv) {
         && /Zamień zaznaczone \(8\)/.test(ps) && /Zamknij/.test(ps) && /Podgląd/.test(text(Q.findTable())),
     "bp7b the strip and the preview in Polish, with the sheet's own count line: " + ps);
   Q.S.find = null;
-  Q.ACTS.import();
-  await Q.ACTS["wiz-pick"]();
-  const pp = text(pl.node("#main").innerHTML);
-  check(/dopasowanie po kolumnie id/.test(pp) && /Zmienione: 2 · Nowe: 1 · Bez zmian: 3 · Brak w arkuszu: 1/.test(pp) && /nowa odpowiedź, wiersz 7/.test(pp)
-        && /nie ma w arkuszu/.test(pp) && /zostaje bez zmian/.test(pp) && /Wprowadź do szkicu \(3 odpowiedzi\)/.test(pp),
-    "bp7c the sheet's pane in Polish: " + pp.slice(0, 200));
   Q.S.undo = { dir, bulk: true, said: Q.bulkSaid({ kind: "retire", cards: 3 }) };
   check(/^Wycofano:\s3\sodpowiedzi\.$/.test(Q.S.undo.said), "bp7d the undo bar's line after a Retire is the copywriter's Polish: " + Q.S.undo.said);
-
-  P.ACTS["wiz-cancel"]();
-  calls.length = 0;
-  await P.dropTake({ path: SHEET });
-  check(P.S.wiz?.patch?.counts.changed === 2 && !calls.includes("importPlan") && Buffer.compare(bytes(dir), before) === 0,
-    "bp7e dropping the patch sheet takes the same route and writes nothing");
-  P.ACTS["wiz-cancel"]();
-
-  pickedSheet = path.join(SCRATCH, "neutral.csv");
-  const other = edit[1].slice();
-  other[col("id")] = "c-external";
-  fs.writeFileSync(pickedSheet, csvOf([head, other]));
-  calls.length = 0;
-  await pickSheet();
-  check(!P.S.wiz?.patch && P.S.wiz?.plan?.columns && calls.includes("importPlan") && !calls.includes("sheetLand"),
-    "bp7f a new-cards sheet with an id column still opens the mapping wizard");
-  /* Land, held by the leg before anything is written: what the page asks importLand for (bp7l). */
-  const landAsked = async () => {
-    delete lastArgs.importLand;
-    const A = P.__get("API"), was = A.importLand;
-    A.importLand = (...a) => { lastArgs.importLand = a; return Promise.resolve({ error: "held by the leg" }); };
-    try { await P.ACTS["wiz-land"](); } finally { A.importLand = was; }
-    return lastArgs.importLand || null;
-  };
-  const plainLand = await landAsked();
-  P.ACTS["wiz-cancel"]();
-
-  fs.writeFileSync(pickedSheet, csvOf([head, edit[2], other]));
-  calls.length = 0;
-  await pickSheet();
-  const choice = 'data-act="wiz-sheet-route"';
-  const asked = count(mainHtml(), choice) === 2 && !calls.includes("importPlan") && !calls.includes("sheetLand");
-  const add = el({ "data-v": "new" });
-  await P.ACTS["wiz-sheet-route"]?.(add);
-  await P.ACTS["wiz-sheet-route"]?.(add);
-  const newLand = await landAsked();
-  check(!!plainLand && plainLand[4] !== true && !!newLand && newLand[4] === true,
-    "bp7l Land after Add every row as a new card asks importLand for new cards only, and Land from the plain wizard does not: "
-    + JSON.stringify({ plain: plainLand ? String(plainLand[4]) : "not asked", asNew: newLand ? String(newLand[4]) : "not asked" }));
-  const asNew = !mainHtml().includes(choice) && P.S.wiz?.plan?.columns && P.S.wiz.target === "into" && P.S.wiz.into === true
-    && P.S.wiz.intoDir === dir && lastArgs.importPlan?.[2] === dir && calls.filter(k => k === "importPlan").length === 1
-    && /Catalog: Bulk page/.test(text(mainHtml())) && !/is not touched/.test(text(mainHtml()));
-  P.ACTS["wiz-cancel"]();
-  calls.length = 0;
-  await pickSheet();
-  await P.ACTS["wiz-sheet-route"]?.(el({ "data-v": "patch" }));
-  P.paint();
-  check(asked && asNew && !mainHtml().includes(choice) && P.S.wiz?.patch?.counts.changed === 1 && !calls.includes("importPlan"),
-    "bp7g a sheet with matching and foreign ids asks once; Add every row as a new card maps the rows into the open catalog, and the other choice shows the patch preview");
-  P.ACTS["wiz-cancel"]();
 
   /* Add every row as a new card, landed and accepted in the queue: a row whose id is a card's makes a new card too, and that card stays. */
   {
@@ -462,36 +321,6 @@ async function main(argv) {
       "bp7h every row of a sheet added as new cards and accepted is a new card, and the card whose id a row carried is as it was: "
       + JSON.stringify({ titles, kept: (after.find(c => c.id === kept) || {}).title }));
   }
-
-  /* Cancel on the choice screen leaves the draft, the page and the calls as they were. */
-  fs.writeFileSync(pickedSheet, csvOf([head, edit[2], other]));
-  calls.length = 0;
-  await pickSheet();
-  const atChoice = count(mainHtml(), choice) === 2 && P.S.wiz?.sheetChoice === true;
-  P.ACTS["wiz-cancel"]();
-  check(atChoice && !P.S.wiz && P.S.section === "cards" && !calls.includes("importPlan") && !calls.includes("sheetLand")
-        && Buffer.compare(bytes(dir), before) === 0 && !mainHtml().includes(choice),
-    "bp7h Cancel on the choice screen closes the wizard and leaves the draft and the page unchanged");
-
-  /* An empty sheet and a sheet with no id column each open the mapping wizard, not the patch preview. */
-  const leaves = async (rows) => {
-    fs.writeFileSync(pickedSheet, rows);
-    calls.length = 0;
-    await pickSheet();
-    const w = P.S.wiz, shown = text(mainHtml());
-    const f = { patch: !!w?.patch, choice: !!w?.sheetChoice, plan: !!w?.plan, planned: calls.includes("importPlan"),
-      landed: calls.includes("sheetLand"), preview: /Put into the draft|matched by the id column/.test(shown), shown };
-    P.ACTS["wiz-cancel"]();
-    return f;
-  };
-  const e0 = await leaves(csvOf([head]));
-  check(!e0.patch && !e0.choice && e0.planned && !e0.landed && !e0.preview && /header and no rows/.test(e0.shown),
-    "bp7i a sheet with a header and no rows goes to the importer's reading, which says so, and not to the patch preview: " + e0.shown.slice(0, 80));
-  const noId = head.map((h, i) => i === col("id") ? "internal_ref" : h);
-  const e1 = await leaves(csvOf([noId, edit[2]]));
-  check(!e1.patch && !e1.choice && e1.plan && e1.planned && !e1.landed && !e1.preview,
-    "bp7j a sheet with no id column opens the mapping wizard, not the patch preview");
-  check(Buffer.compare(bytes(dir), before) === 0, "bp7k and neither wrote anything");
 
   /* ---- 8. THE CARDS TABLE IS WHAT IT WAS -------------------------------------------------- */
 
@@ -639,7 +468,6 @@ async function main(argv) {
     root: ROOT, self: SELF, label: "bulk-page", onlyVar: "BULK_PAGE_ONLY", timeout: 240000, check,
     skip: (line) => { skipped++; process.stdout.write("  SKIP  " + line + "\n"); },
     plants: [
-      { mark: "bp-route-new", leg: "bp7l", rel: "ui/app.js", line: "      void 0;" },
       { mark: "bp-as-new", leg: "bp7h every row", rel: "src/studio.mjs",
         line: "  const { catalog, report, stem } = await importCsv({ file: at, override: override || {}," },
     ],

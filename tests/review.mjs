@@ -97,8 +97,146 @@ const cardOf = (cat, id) => (cat.cards || []).find(c => c.id === id);
 const cli = (args) => spawnSync(process.execPath, ["tools/review.mjs"].concat(args),
                                 { cwd: ROOT, encoding: "utf8" });
 
+/* ---- 20. A REPLY BRINGS ITS CATEGORY AND SCENARIOS ----
+   A new reply accepted while its category or scenario is new and undecided takes them in with it; where they were rejected it
+   comes in without them, a category's reply going to "No category"; the same whatever the order, and Undo takes a category back
+   only where nothing else uses it. */
+async function bringsItsCategory() {
+  const Studio = await import("../src/studio.mjs");
+  const F = await Engine.format();
+  const root = path.join(SCRATCH, "brings");
+  fs.mkdirSync(root, { recursive: true });
+  let made = 0;
+  /* A catalog with one reply, and another catalog's file beside it: a new category, a new scenario, two new replies in them,
+     and one of the catalog's own replies moved into the new category. */
+  async function world() {
+    const p = await Studio.newProject(root, "Brings " + (++made), [{ code: "en", name: "English" }, { code: "pl", name: "Polish" }]);
+    const dir = p.dir;
+    const own = (await Studio.addTag(dir, "shelf", { en: "Delivery", pl: "Dostawa" })).tag.id;
+    const mine = (await Studio.addCard(dir, own, "Courier", "The courier comes.")).card.id;
+    const draft = readJson(path.join(dir, DRAFT_FILE));
+    const file = path.join(dir, "inbox", "other.ec");
+    const doc = JSON.parse(JSON.stringify(draft));
+    doc.id = "another-catalog"; delete doc.hash; delete doc.sig;
+    doc.tags.push({ id: "t-lamps", kind: "shelf", label: { en: "Lamps", pl: "Lampy" } });
+    doc.tags.push({ id: "t-bulb", kind: "request", topic: { en: "a bulb", pl: "żarówka" }, clause: { en: "about a bulb", pl: "o żarówce" } });
+    doc.cards.push({ id: "c-one", shelf: "t-lamps", requests: ["t-bulb"], title: { en: "Bulb" }, bodyShape: "plain", body: { en: "Change the bulb." } });
+    doc.cards.push({ id: "c-two", shelf: "t-lamps", title: { en: "Shade" }, bodyShape: "plain", body: { en: "The shade is opal." } });
+    doc.cards.find((c) => c.id === mine).shelf = "t-lamps";
+    doc.hash = F.contentHash(doc);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify(doc, null, 1) + "\n");
+    const look = () => reviewProposal({ project: dir, file, rules: [], write: false });
+    const rows = (await look()).changes.map((c) => c.key);
+    const decide = (d) => Studio.decideProposal(dir, file, d, "Desk four");
+    const now = () => readJson(path.join(dir, DRAFT_FILE));
+    return { dir, file, own, mine, rows, look, decide, now };
+  }
+  const shelfOf = (d, id) => (cardOf(d, id) || {}).shelf;
+  const tagOf = (d, id) => (d.tags || []).find((t) => t.id === id);
+  /* every category and scenario a reply names is one the catalog has */
+  const whole = (d) => (d.cards || []).every((c) => tagOf(d, c.shelf) && (c.requests || []).every((r) => tagOf(d, r)));
+  const A = (...keys) => Object.fromEntries(keys.map((k) => [k, "accept"]));
+  const R = (...keys) => Object.fromEntries(keys.map((k) => [k, "reject"]));
+
+  const u = await world();
+  const u1 = await u.decide(A("card+:c-one"));
+  const ud = u.now();
+  check(u.rows.includes("tag+:t-lamps") && u.rows.includes("tag+:t-bulb") && u1.ok && u1.accepted.includes("tag+:t-lamps")
+    && u1.accepted.includes("tag+:t-bulb") && whole(ud) && shelfOf(ud, "c-one") === "t-lamps" && !!tagOf(ud, "t-bulb")
+    && !u1.pending.includes("tag+:t-lamps"),
+    "20a a reply accepted while its category and scenario are new and undecided takes them in with it: "
+    + JSON.stringify({ accepted: u1.accepted, shelf: shelfOf(ud, "c-one") }));
+
+  const u2 = await u.decide(A("card:" + u.mine + ":shelf"));
+  check(u2.ok && shelfOf(u.now(), u.mine) === "t-lamps" && whole(u.now()), "20b a reply moved into a category already brought needs nothing more");
+
+  const r = await world();
+  await r.decide(R("tag+:t-lamps", "tag+:t-bulb"));
+  const r1 = await r.decide(A("card+:c-one"));
+  const rd = r.now(), none = tagOf(rd, shelfOf(rd, "c-one")) || {};
+  check(r1.ok && whole(rd) && !tagOf(rd, "t-lamps") && !tagOf(rd, "t-bulb") && !(cardOf(rd, "c-one") || {}).requests
+    && none.kind === "shelf" && none.label.en === "No category" && none.label.pl === "Bez kategorii",
+    "20c a rejected category and scenario are left off: the reply goes to No category and names no scenario: "
+    + JSON.stringify({ card: cardOf(rd, "c-one"), none }));
+  const again = (await r.look()).pending.map((c) => c.key);
+  check(!again.some((k) => k.indexOf(":c-one") >= 0), "20d and the file offers nothing more of that reply: " + JSON.stringify(again));
+  const r2 = await r.decide(A("card:" + r.mine + ":shelf"));
+  check(r2.ok && shelfOf(r.now(), r.mine) === r.own && whole(r.now()) && !(await r.look()).pending.some((c) => c.id === r.mine),
+    "20e a move into a rejected category leaves the reply where it was: " + shelfOf(r.now(), r.mine));
+
+  const c = await world();
+  await c.decide(R("tag+:t-lamps", "tag+:t-bulb"));
+  const out = cli([c.dir, c.file, "--from", "Desk four", "--accept", "card+:c-one"]).stdout;
+  check(/card\+:c-one: .*No category/.test(out) && /card\+:c-one: .*without its scenario/.test(out),
+    "20k the command line says a reply came in without its category and its scenario: " + JSON.stringify(out));
+
+  const g = await world();
+  await g.decide(A("card+:c-one"));
+  const g2 = await g.decide(A("card+:c-two"));
+  await Studio.moveCards(g.dir, ["c-one"], g.own);
+  await Studio.undoAnswer(g.dir, g2.answer);
+  const gone = !tagOf(g.now(), "t-lamps");
+  await g.decide(A("card+:c-two"));
+  check(gone && shelfOf(g.now(), "c-two") === "t-lamps" && whole(g.now()),
+    "20l a category accepted before and gone since comes back with the reply that names it: "
+    + JSON.stringify({ gone, shelf: shelfOf(g.now(), "c-two") }));
+
+  /* every row at once, replies first one by one, categories first one by one */
+  const shape = (d) => JSON.stringify({ tags: (d.tags || []).map((t) => t.id).sort(),
+    cards: (d.cards || []).map((c) => [c.id === d.cards[0].id ? "mine" : c.id, c.shelf === (d.tags || [])[0].id ? "own" : c.shelf, c.requests || []]) });
+  const orders = [];
+  for (const order of ["all", "replies", "tags"]) {
+    const w = await world();
+    const tagKeys = w.rows.filter((k) => k.startsWith("tag")), cardKeys = w.rows.filter((k) => k.startsWith("card"));
+    let held = true;
+    if (order === "all") await w.decide(A(...w.rows));
+    else for (const k of order === "replies" ? cardKeys.concat(tagKeys) : tagKeys.concat(cardKeys)) {
+      /* a row a reply has brought is settled with it, and a file with nothing left waiting has left the inbox */
+      if (fs.existsSync(w.file) && (await w.look()).pending.some((c) => c.key === k)) await w.decide(A(k));
+      held = held && whole(w.now());
+    }
+    orders.push({ order, whole: held && whole(w.now()), shape: shape(w.now()) });
+  }
+  check(orders.every((o) => o.whole && o.shape === orders[0].shape), "20f accepting every row gives the same catalog in any order, whole after each step: "
+    + JSON.stringify(orders.map((o) => [o.order, o.whole, o.shape === orders[0].shape])));
+
+  const z = await world();
+  const before = JSON.stringify(z.now().tags);
+  const z1 = await z.decide(A("card+:c-one"));
+  await Studio.undoAnswer(z.dir, z1.answer);
+  check(JSON.stringify(z.now().tags) === before && !cardOf(z.now(), "c-one") && (await z.look()).pending.some((c) => c.key === "tag+:t-lamps"),
+    "20g the reply's Undo takes back the category and scenario it brought, which wait again");
+
+  const two = await world();
+  const t1 = await two.decide(A("card+:c-one"));
+  const t2 = await two.decide(A("card+:c-two"));
+  await Studio.undoAnswer(two.dir, t1.answer);
+  const mid = two.now();
+  check(!cardOf(mid, "c-one") && !!tagOf(mid, "t-lamps") && !tagOf(mid, "t-bulb") && whole(mid),
+    "20h Undo keeps a category another reply uses and takes back the scenario none does: " + JSON.stringify(mid.tags.map((t) => t.id)));
+  await Studio.undoAnswer(two.dir, t2.answer);
+  check(!tagOf(two.now(), "t-lamps") && whole(two.now()) && !cardOf(two.now(), "c-two"),
+    "20i and the last reply's Undo takes that category with it: " + JSON.stringify(two.now().tags.map((t) => t.id)));
+
+  const n = await world();
+  await n.decide(R("tag+:t-lamps", "tag+:t-bulb"));
+  const n1 = await n.decide(A("card+:c-two"));
+  await Studio.undoAnswer(n.dir, n1.answer);
+  check(!cardOf(n.now(), "c-two") && !(n.now().tags || []).some((t) => (t.label || {}).en === "No category"),
+    "20j a No category made for one reply goes with its Undo");
+}
+
 async function main(argv) {
   const only = process.env.REVIEW_LEG || "";
+  if (only === "20") {
+    clearScratch(SCRATCH);
+    fs.mkdirSync(SCRATCH, { recursive: true });
+    await bringsItsCategory();
+    process.stdout.write("\nreview  " + asserted + " assertion(s), " + failed + " failure(s)\n");
+    if (!argv.includes("--keep")) dropScratch(SCRATCH, "review");
+    process.exit(failed ? 1 : 0);
+  }
   if (only === "17a" || only === "17b" || only === "17c") {
     clearScratch(SCRATCH);
     fs.mkdirSync(SCRATCH, { recursive: true });
@@ -471,6 +609,7 @@ async function main(argv) {
   await warnedUnknownHead();
   await acceptMeetsASave();
   await acceptOverSameField();
+  await bringsItsCategory();
   copyPlants({
     root: ROOT, self: fileURLToPath(import.meta.url), label: "review", onlyVar: "REVIEW_LEG",
     plants: [

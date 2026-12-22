@@ -384,7 +384,7 @@ async function pageLegsIn(browser) {
     await w.start("file");
     await w.click('#main .newcat [data-act="do-new"]');
     const e2 = await w.errText();
-    const door = await w.page.evaluate(() => !!document.querySelector("#wizPaste"));
+    const door = await w.page.evaluate(() => !!document.querySelector("#imText"));
     check(/already a folder/.test(e2) && w.names().join() === was.join() && !door && w.calls.filter((c) => c[0] === "newProject").length === seen.length + 2,
       "nc11c and for one from a file: refused, nothing made, no import opened: " + JSON.stringify([e2.slice(0, 60), door]));
     await w.close();
@@ -422,7 +422,7 @@ async function pageLegsMore(browser) {
     await w.click('#main .newcat [data-act="do-new"]');
     await w.settle(() => /^Alpha/.test((document.querySelector("#tabs .tab.on") || {}).textContent || ""));
     const a = { calls: w.calls.filter((c) => c[0] === "newProject"), dir: path.join(w.root, "Alpha"),
-      tabs: await tabsOf(w.page), door: await w.page.evaluate(() => !!document.querySelector("#wizPaste")) };
+      tabs: await tabsOf(w.page), door: await w.page.evaluate(() => !!document.querySelector("#imText")) };
     const ad = jread(a.dir, "draft.json") || {};
     check(say0 === "Create" && a.calls.length === 1 && a.calls[0][0] === "newProject" && a.calls[0][1] === "Alpha"
           && (ad.langs || []).map((l) => l.code).join() === "en,pl" && (ad.cards || []).length === 0
@@ -437,10 +437,10 @@ async function pageLegsMore(browser) {
     const line1 = await w.page.evaluate(() => (document.querySelector("#main .newcat .nc-line") || {}).textContent);
     w.calls.length = 0;
     await w.click('#main .newcat [data-act="do-new"]');
-    await w.settle(() => !!document.querySelector("#wizPaste"));
+    await w.settle(() => !!document.querySelector("#imText"));
     const b1 = { calls: w.calls.filter((c) => c[0] === "newProject").length, on: await tabOn(w.page), cards: (jread(path.join(w.root, "Beta"), "draft.json") || { cards: [1] }).cards.length };
-    await w.click('[data-act="wiz-cancel"]');
-    const b2 = { door: await w.page.evaluate(() => !!document.querySelector("#wizPaste")), on: await tabOn(w.page), tabs: await tabsOf(w.page),
+    await w.click('[data-act="im-cancel"]');
+    const b2 = { door: await w.page.evaluate(() => !!document.querySelector("#imText")), on: await tabOn(w.page), tabs: await tabsOf(w.page),
       cards: (jread(path.join(w.root, "Beta"), "draft.json") || { cards: [1] }).cards.length, made: w.calls.filter((c) => c[0] === "newProject").length };
     check(say1 === "Create and import…" && line1 === "Create opens the import next." && b1.calls === 1 && /^Beta/.test(b1.on) && b1.cards === 0
           && !b2.door && /^Beta/.test(b2.on) && b2.cards === 0 && b2.made === 1 && !b2.tabs.some((t) => t === "New catalog"),
@@ -452,10 +452,9 @@ async function pageLegsMore(browser) {
     await w.start("file");
     w.override.importPaste = () => ({ error: "the import could not be read" });
     await w.click('#main .newcat [data-act="do-new"]');
-    await w.settle(() => !!document.querySelector("#wizPaste"));
-    await w.page.evaluate(() => { const t = document.querySelector("#wizPaste"); t.focus(); t.value = "some replies"; t.dispatchEvent(new Event("input", { bubbles: true })); });
-    await sleep(100);
-    await w.click('[data-act="wiz-paste-go"]');
+    await w.settle(() => !!document.querySelector("#imText"));
+    await w.page.evaluate(() => { const t = document.querySelector("#imText"); t.focus(); t.value = "some replies"; t.dispatchEvent(new Event("input", { bubbles: true })); });
+    await w.settle(() => document.body.innerText.indexOf("the import could not be read") >= 0);
     const said = await w.page.evaluate(() => document.body.innerText.indexOf("the import could not be read") >= 0);
     const c = { on: await tabOn(w.page), cards: (jread(path.join(w.root, "Gamma"), "draft.json") || { cards: [1] }).cards.length, there: fs.existsSync(path.join(w.root, "Gamma")) };
     delete w.override.importPaste;

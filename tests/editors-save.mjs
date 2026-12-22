@@ -637,7 +637,7 @@ try {
     await typeIn(page, u + TITLE, "Lost by choice"); await sleep(PAUSE);
     await page.evaluate(() => { window.dispatchEvent(new Event("beforeunload", { cancelable: true })); }); await settle(page, 300);
     const m = KEPT_SENT.length;
-    await tap(page, '#dlg [data-act="studio-close-go"]'); KEPT.put([]); await sleep(PAUSE);
+    await tap(page, '#dlg [data-act="studio-close-go"]'); KEPT.closing(); await sleep(PAUSE);
     const confirmed = KEPT_SENT.length === m && !fs.existsSync(KEPT_FILE);
     check("es48", during === 0 && after === 1 && idle === 1 && typed && saved === "Forty keys pressed and one write after all" && !afterSave && ends["ce-cancel"] && ends["ed-x"] && brief && confirmed,
       "typing is written once after a pause and never on every key, and is gone from the disk at Save, Cancel and the X, and by a close confirmed", { during, after, idle, typed, saved, afterSave, ends, brief, confirmed });

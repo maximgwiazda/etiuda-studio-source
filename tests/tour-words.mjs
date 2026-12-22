@@ -4,8 +4,8 @@
  *
  * gate-kind: node
  *
- *   tw4  every string the tour can show (each step's title and body, the variants step 1, 2 and 23 take, the step back, the note over an
- *        open import, the invitation and the two buttons it adds) is published by the tour and has a Polish pair in ui/lang.js
+ *   tw4  every string the tour can show (each step's title and body, the variants step 1, 2 and 23 take, the step back,
+ *        the invitation and the two buttons it adds) is published by the tour and has a Polish pair in ui/lang.js
  *   tw3  the shell refuses a stored step past the last one, so its ceiling is the number of steps.
  *
  * Plants run in a scratch copy (tests/plant-copy.mjs), each child running one leg (TOUR_WORDS_ONLY).

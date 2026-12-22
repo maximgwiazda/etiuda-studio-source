@@ -8,11 +8,14 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 function chooser() {
-  const kept = new Map();
+  const kept = new Map(), past = new Map();
   return {
     /** Records what a pick of `kind` answered, and answers it unchanged. */
     keep(kind, p) {
-      if (p) kept.set(kind, path.resolve(String(p)));
+      if (p) {
+        kept.set(kind, path.resolve(String(p)));
+        past.set(kind, (past.get(kind) || new Set()).add(path.resolve(String(p))));
+      }
       return p;
     },
     /** Whether `p` is what the last pick of `kind` answered. `once` spends the choice either way,
@@ -23,6 +26,10 @@ function chooser() {
       if (once) kept.delete(kind);
       if (typeof p !== "string") return false;
       return !!want && String(p) !== "" && path.resolve(String(p)) === want;
+    },
+    /** Whether any pick of `kind` in this run answered `p`: an import kept while another is chosen reads its own file again. */
+    every(kind, p) {
+      return typeof p === "string" && p !== "" && !!past.get(kind) && past.get(kind).has(path.resolve(p));
     },
     /** Whether `p` is a path a pick answered, or a file inside a folder one answered. Nothing is spent. */
     covers(p) {

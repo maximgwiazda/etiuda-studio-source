@@ -172,7 +172,7 @@ export const SCANS = {
   "tests/no-crash-dialog.mjs": ["tests/crash-guard.cjs", "tests/shell-door.mjs"],
   "tests/icons.mjs": ["ui/icons.js", "tools/icons/index.md", "ui/app.js", "ui/index.html", "tests/fixtures/studio-two-tone-parts.json"],
   "tests/page-names.mjs": ["ui/app.js"],
-  "tests/plan-pane.mjs": ["ui/app.js"],
+  "tests/import-page.mjs": ["ui/app.js", "ui/import-page.js", "src/reading.mjs", "src/studio.mjs", "src/typing-kept.cjs"],
   "tests/call-shape.mjs": ["tests/polish.mjs", "ui/app.js", "ui/lang.js"],
   "tests/card-life-wiring.mjs": ["shell/main.js", "shell/preload.js", "ui/app.js", "ui/lang.js", "src/studio.mjs"],
   "tests/tick-label.mjs": ["ui/index.html", "ui/app.js"],

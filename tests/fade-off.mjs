@@ -209,6 +209,10 @@ const KEPT = {
     "Change folder…": "a button that opens the folder picker",
     "Open a catalog file…": "a rail row and a Library button that open the catalog-file dialog",
     "Import replies…": "a rail row, a Library button and the empty block's button that open the file picker",
+    "Choose a file…": "the Import page's button that opens the file picker",
+    "Choose a file instead…": "the same button under the pasted text",
+    "Another file…": "the same button beside a file already read",
+    "Reading {FILE}…": "the Import page while the shell reads the file: in progress, not cut",
     "Change catalogs folder…": "the button of a moved catalog's page that opens the folder picker (the old Open a folder)",
     "Point to this catalog's folder…": "the button of a tab that will not open, which opens the folder picker for that one catalog",
     "Settings…": "a Menu row that opens the Settings cover",
@@ -254,6 +258,10 @@ const KEPT = {
     "…\\\\": "the mark before the last two steps of a folder chip, where the earlier steps are cut (board 976, item 11)",
   },
   "ui/lang.js": {
+    "Choose a file…": "the key of the English above", "Wybierz plik…": "its Polish",
+    "Choose a file instead…": "the key of the English above",
+    "Another file…": "the key of the English above", "Inny plik…": "its Polish",
+    "Reading {FILE}…": "the key of the English above", "Trwa odczyt pliku {FILE}…": "its Polish",
     "Let go of the team…": "the key of the English above", "Odłącz zespół…": "its Polish",
     "Testing…": "the key of the English above (board 992)",
     "Sprawdzanie…": "its Polish (board 992)",
@@ -442,14 +450,11 @@ check(st(lines[0]) === 'title=""', "3g a line that fits again loses its fade, an
 /* ---- 4. the words a page's own code cuts --------------------------------------------------------- */
 
 const H = loadPage({ api: null, uiLang: "en", source: APP.replace("  boot();\n})();",
-  "  window.__cutw = { cutHtml, phraseHtml, diffSide, wizCellHtml };\n  boot();\n})();") }).sandbox.__cutw;
+  "  window.__cutw = { cutHtml, phraseHtml, diffSide };\n  boot();\n})();") }).sandbox.__cutw;
 check(H.cutHtml("abcdefgh", false, true) === 'abcde<span class="fo-r">fgh</span>'
   && H.cutHtml("abcdefgh", true, false) === '<span class="fo-l">abc</span>defgh'
   && H.cutHtml("a<b>c", false, false) === "a&lt;b&gt;c",
   "4a a cut end fades over its last or first three characters, and words not cut are written as they are");
-const cell = H.wizCellHtml("x".repeat(146));
-check(cell === "x".repeat(115) + '<span class="fo-r">xxx</span>' && H.wizCellHtml("short") === "short",
-  "4b a cell of the file longer than 118 characters is cut there and fades, with no ellipsis: " + JSON.stringify(cell.slice(110)));
 check(H.phraseHtml("We will refund every penny within thirty days of the parcel...") === 'We will refund every penny within thirty days of the par<span class="fo-r">cel</span>'
   && H.phraseHtml("The postage is on us") === "The postage is on us",
   "4c a quoted clause the commitment rule cut loses its dots and fades; one it did not cut is as it was");

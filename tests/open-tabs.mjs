@@ -5,7 +5,7 @@
  *
  *   ot1  each tab keeps its place while another is on screen (section, card, search, language, scroll), the list keeps
  *        its own, a new tab opens on its cards, and what a table narrows by is cleared as at an open
- *   ot2  a wizard under way belongs to the tab it was opened in, and the list's to the list
+ *   ot2  an import under way belongs to the tab it was opened in, and the list's to the list
  *   ot3  each project's tab carries a cross that closes it, after its edits are on disk; the one on screen gives way to
  *        the tab on its left, and left of the first is the list; a refused save keeps the tab; the folder stays
  *   ot4  Ctrl+Tab and Ctrl+Shift+Tab walk the band round, Ctrl+W and Ctrl+F4 close the project on screen, and nothing
@@ -251,30 +251,31 @@ async function main(argv) {
     + JSON.stringify(awayOffer ? { eds: awayOffer.eds ? awayOffer.eds.length : null } : null));
   if (awayTab) awayTab.place = keptPlace;
 
-  /* ---- 2. A WIZARD BELONGS TO ITS TAB -------------------------------------------------------- */
+  /* ---- 2. AN IMPORT BELONGS TO ITS TAB ------------------------------------------------------- */
 
+  const here = () => P.__get("imHere()");
   await press("to-project", A.dir);
-  const wizA = { file: path.join(SCRATCH, "a.csv"), base: "a.csv", plan: null, step: 0, no: null, override: { 1: "title" },
-    landed: null, intoDir: A.dir, into: true };
-  P.S.wiz = wizA;
+  await press("import");
+  const imA = here();
+  if (imA) imA.ch = { lang: "pl" };
   await press("to-project", B.dir);
-  check(P.S.open.dir === B.dir && P.S.wiz === null && home.sandbox.STUDIO_READY && home.sandbox.STUDIO_READY.screen === "cards",
-    "ot2a a wizard opened in one project does not paint over another's tab: " + JSON.stringify(home.sandbox.STUDIO_READY && home.sandbox.STUDIO_READY.screen));
+  check(!!imA && P.S.open.dir === B.dir && here() === null && P.S.section !== "import",
+    "ot2a an import opened in one project does not paint over another's tab: " + JSON.stringify(P.S.section));
   await press("to-project", A.dir);
-  check(P.S.wiz === wizA && P.S.wiz.override[1] === "title",
+  check(!!imA && here() === imA && here().ch.lang === "pl",
     "ot2b and is there, as it was left, on its own project's tab again");
   await press("to-projects");
-  const wizList = { file: path.join(SCRATCH, "b.csv"), base: "b.csv", plan: null, step: 0, no: null, override: {},
-    landed: null, intoDir: "", into: false };
-  P.S.wiz = wizList;
+  const imList = Object.assign({}, imA, { key: "", ch: {} });
+  P.S.imps[""] = imList; P.S.home = "import";
   await press("to-project", B.dir);
-  const onB = P.S.wiz;
+  const onB = here();
   await press("to-projects");
-  check(onB === null && P.S.wiz === wizList,
-    "ot2c a wizard opened on the list stays with the list");
-  P.S.wiz = null;
+  check(onB === null && here() === imList,
+    "ot2c an import opened on the list stays with the list");
+  delete P.S.imps[""]; P.S.home = "overview";
   await press("to-project", A.dir);
-  P.S.wiz = null;
+  await press("im-cancel");
+  P.S.q = "parcels"; /* A as the legs below find it */
 
   /* ---- 3. THE CROSS ----------------------------------------------------------------------------- */
 
@@ -488,7 +489,7 @@ async function main(argv) {
   const F = fresh.P.S;
   check(F.screen === "project" && F.open.dir === C.dir && F.section === "cards" && F.sel === null && F.q === ""
         && F.awaitOnly === false && F.cardView === "active" && F.ticks.size === 0 && F.find === null && F.undo === null
-        && F.wiz === null && F.lang === "en" && F.tabs.length === 1,
+        && Object.keys(F.imps).length === 0 && F.lang === "en" && F.tabs.length === 1,
     "ot6b CONTROL: a project opened from the list lands on its cards, as before: " + JSON.stringify({ section: F.section, tabs: F.tabs.length }));
   await fresh.press("to-project", C.dir);
   check(F.tabs.length === 1 && F.open.dir === C.dir && fresh.calls.filter((c) => c === "newProject").length === 0,
@@ -503,7 +504,7 @@ async function main(argv) {
     .concat(Array.from({ length: n }, (_, i) => "Row " + i + ",Text " + i + ",shelf " + (i % 3))).join(NL) + NL); return f; };
   const D = await S.newProject(root, "Delta project", L), E = await S.newProject(root, "Epsilon project", L);
   /* Delta holds a card, so an import into it waits in Proposals (d): a project with no cards takes one directly (the
-     first-day review, F5; tests/drop.mjs fd5b). */
+     first-day review, F5; tests/import-page.mjs ip16). */
   await S.addCard(D.dir, (await S.addTag(D.dir, "shelf", { en: "Held", pl: "Trzymane" })).tag.id, "Held card", "Kept here.");
   const hold = () => { let open; const shut = new Promise((r) => (open = r)); return { shut, open }; };
   const seven = pageOver(root, "en");
@@ -511,98 +512,105 @@ async function main(argv) {
   await seven.boot(null);
   let pick = "", planGate = null, landGate = null, planFor = "";
   wapi.importPick = async () => ({ error: null, file: pick });
-  wapi.importPlan = async (f, o, i) => { if (planGate && f === planFor) await planGate.shut; return wire(S.importPlan(root, f, o || {}, i || "")); };
-  wapi.importLand = async (f, o, i, fingerprint) => { if (landGate) await landGate.shut; return wire(S.importLand(root, f, o || {}, i || "", fingerprint)); };
+  wapi.importRead = async (f, ch, i) => { if (planGate && f === planFor) await planGate.shut; return wire(S.importRead(root, f, ch || {}, i || "")); };
+  wapi.importSend = async (f, ch, i, fp, ids, name) => { if (landGate) await landGate.shut; return wire(S.importSend(root, f, ch || {}, i || "", fp, ids, name)); };
   wapi.proposalOpen = (d, f, l) => wire(S.openProposal(d, f, { lang: l || "" }));
   const at = () => (W.S.screen === "project" ? path.basename(W.S.open.dir) : "list");
+  const mainOf = (o) => o.main.innerHTML;
+  const imOf = () => W.__get("imHere()");
+  const pickIn = async (name, n) => { pick = csv(name, n); await seven.press("import"); await seven.press("im-pick"); return imOf(); };
+  const taken = (im) => until(() => !!im && !!im.R && !im.reading && !im.going, "the file was never read");
 
   /* a: a new project landed while another tab is on screen */
   W.__threw = null;
   await seven.press("open", D.dir);
-  pick = csv("landed while away.csv", 5);
-  await seven.press("wiz-pick");
-  const wizD = W.S.wiz;
-  if (wizD) wizD.into = false;
+  const imD = await pickIn("landed while away.csv", 5);
+  await taken(imD);
+  await seven.press("im-to", "new");
+  await taken(imD);
   landGate = hold();
-  const landing = seven.press("wiz-land");
+  const landing = seven.press("im-send");
   await sleep(30);
   await seven.press("open", E.dir);
   landGate.open(); await landing; landGate = null; await sleep(80);
   const keptD = (W.S.tabs.find((t) => t.dir === D.dir) || {}).place;
-  check(!W.__threw && W.S.tabs.length === 3 && W.S.wiz === wizD && wizD && wizD.step === 1 && !!wizD.landed
-        && W.S.open.dir === wizD.landed.dir && !(keptD && keptD.wiz),
+  check(!W.__threw && W.S.tabs.length === 3 && !W.S.imps[D.dir] && W.S.open.dir !== D.dir && W.S.open.dir !== E.dir
+        && (W.S.open.draft.cards || []).length === 5 && !!keptD && keptD.section !== "import",
     "ot7a a draft landed while another tab is on screen lands in its own new tab, and the tab it was opened in keeps"
-    + " no wizard: " + JSON.stringify({ threw: W.__threw && W.__threw.message, on: at(), tabs: W.S.tabs.length,
-      step: wizD && wizD.step, keptWizard: !!(keptD && keptD.wiz) }));
+    + " no import: " + JSON.stringify({ threw: W.__threw && W.__threw.message, on: at(), tabs: W.S.tabs.length,
+      keptSection: keptD && keptD.section }));
   W.__threw = null;
 
-  /* b: a plan arriving after the band moved to a tab with its own wizard */
+  /* b: a reading that arrives after the band moved to a tab with its own import */
   await seven.press("to-project", E.dir);
-  pick = csv("seven rows.csv", 7);
-  await seven.press("wiz-pick");
-  const wizE = W.S.wiz, planE = wizE && wizE.plan;
+  const imE = await pickIn("seven rows.csv", 7);
+  await taken(imE);
+  const readE = imE && imE.R;
   await seven.press("to-project", D.dir);
   pick = csv("four rows.csv", 4); planFor = pick; planGate = hold();
-  const picking = seven.press("wiz-pick");
+  await seven.press("import");
+  const picking = seven.press("im-pick");
   await sleep(30);
-  const wizD2 = W.S.wiz;
+  const imD2 = imOf();
   await seven.press("to-project", E.dir);
   planGate.open(); await picking; planGate = null; await sleep(80);
-  check(W.S.wiz === wizE && !!planE && wizE.plan === planE && wizD2 && wizD2 !== wizE && !!wizD2.plan && !W.S.err,
-    "ot7b a plan that arrives after the band moved is its own wizard's, and the wizard on screen keeps its plan: "
-    + JSON.stringify({ on: at(), ownPlanKept: !!planE && wizE.plan === planE, otherGotPlan: !!(wizD2 && wizD2.plan) }));
+  check(imOf() === imE && !!readE && imE.R === readE && imD2 && imD2 !== imE && !!imD2.R && !W.S.err,
+    "ot7b a reading that arrives after the band moved is its own import's, and the import on screen keeps its own: "
+    + JSON.stringify({ on: at(), ownKept: !!readE && imE.R === readE, otherRead: !!(imD2 && imD2.R) }));
   await seven.press("to-project", D.dir);
-  check(W.S.wiz === wizD2 && wizD2.plan && wizD2.base === "four rows.csv",
-    "ot7c and the tab it was asked in has it on return: " + JSON.stringify(W.S.wiz && W.S.wiz.base));
-  await seven.press("wiz-cancel");
+  check(imOf() === imD2 && !!imD2.R && imD2.base === "four rows.csv",
+    "ot7c and the tab it was asked in has it on return: " + JSON.stringify(imOf() && imOf().base));
+  await seven.press("im-cancel");
+  await seven.press("to-project", E.dir);
+  await seven.press("im-cancel");
 
-  /* d: an import into this project, landed while another tab is on screen */
-  pick = csv("into while away.csv", 3);
-  await seven.press("wiz-pick");
-  const wizInto = W.S.wiz;
+  /* d: an import into this project, sent while another tab is on screen */
+  await seven.press("to-project", D.dir);
+  const imInto = await pickIn("into while away.csv", 3);
+  await taken(imInto);
   landGate = hold();
-  const into = seven.press("wiz-land");
+  const into = seven.press("im-send");
   await sleep(30);
   await seven.press("to-project", E.dir);
   /* Epsilon's quiet inbox read (rvPeek) fills its rv when it lands: take the snapshot after it, not 40 ms after the press */
   await until(() => at() === "Epsilon project" && !!W.S.rv, "Epsilon's inbox read never landed on its tab");
   const eSection = W.S.section, eRv = W.S.rv;
   landGate.open(); await into; landGate = null;
-  /* the press returns once the land has handed the file to Delta's tab and left: nothing else is pending on Epsilon's */
+  /* the press returns once the send has written the file into Delta's inbox and left: nothing else is pending on Epsilon's */
   const inboxD = (await S.listProposals(D.dir)).proposals || [];
-  const onE = { on: at(), section: W.S.section, rvSame: W.S.rv === eRv, wiz: W.S.wiz === wizE };
+  const onE = { on: at(), section: W.S.section, rvSame: W.S.rv === eRv };
   await seven.press("to-project", D.dir);
   /* Delta's tab comes back on Proposals and reads its inbox on the way in: wait for the read, not for 40 ms */
   await until(() => at() === "Delta project" && W.S.section === "proposals" && !!W.S.rv && W.S.rv.list.length === 1,
     "Delta's Proposals never showed its one waiting file after its tab came back");
-  check(!W.__threw && wizInto && wizInto.intoDir === D.dir && inboxD.length === 1 && onE.on === "Epsilon project"
-        && onE.section === eSection && onE.rvSame && onE.wiz && W.S.section === "proposals" && !W.S.wiz
-        && W.S.rv && W.S.rv.list.length === 1,
-    "ot7d an import into this project landed while another tab is on screen leaves its file in that project's inbox,"
+  check(!W.__threw && inboxD.length === 1 && onE.on === "Epsilon project" && onE.section === eSection && onE.rvSame
+        && W.S.section === "proposals" && !W.S.imps[D.dir] && W.S.rv && W.S.rv.list.length === 1,
+    "ot7d an import into this project sent while another tab is on screen leaves its file in that project's inbox,"
     + " touches nothing on the tab on screen, and its tab comes back on Proposals: " + JSON.stringify({ inbox: inboxD.length,
-      onE, back: W.S.section, wiz: !!W.S.wiz, threw: W.__threw && W.__threw.message }));
+      onE, back: W.S.section, threw: W.__threw && W.__threw.message }));
   W.__threw = null;
 
   slowOpen = Number(process.env.OT7D_SLOW_OPEN || 0);
-  /* e: a plan refused while its tab is away comes back with its sentence, and says nothing on the tab on screen */
-  const plan0 = wapi.importPlan;
+  /* e: a reading refused while its tab is away comes back with its sentence, and says nothing on the tab on screen */
+  const read0 = wapi.importRead;
   pick = csv("refused while away.csv", 2); planFor = pick; planGate = hold();
-  wapi.importPlan = async (f) => { if (f === planFor) { await planGate.shut; return { error: "the share refused the file", said: null, disk: true }; } return plan0(f); };
-  const refusing = seven.press("wiz-pick");
-  await until(() => !!W.S.wiz, "the wizard for the refused plan never came on screen");
-  const wizR = W.S.wiz;
+  wapi.importRead = async (f) => { if (f === planFor) { await planGate.shut; return { error: "the share refused the file", said: null, disk: true }; } return read0(f); };
+  await seven.press("import");
+  const refusing = seven.press("im-pick");
+  await until(() => !!imOf() && !!imOf().going, "the refused file never came on screen");
+  const imR = imOf();
   await seven.press("to-project", E.dir);
   await until(() => at() === "Epsilon project", "Epsilon's tab never came on screen");
   planGate.open(); await refusing; planGate = null;
-  await until(() => /share refused/.test(String(wizR && wizR.said)), "the refusal was never kept for its own tab");
-  const errOnE = W.S.err;
+  await until(() => imR.bad === "refused while away.csv", "the refusal was never kept for its own tab");
+  const errOnE = W.S.err, pageE = mainOf(seven);
   await seven.press("to-project", D.dir);
-  await until(() => at() === "Delta project" && /share refused/.test(String(W.S.err)), "Delta's tab never came back with the refusal's sentence");
-  check(!errOnE && W.S.wiz && W.S.wiz.base === "refused while away.csv" && /share refused/.test(String(W.S.err)),
-    "ot7e a plan refused while its tab is away puts no sentence on the tab on screen, and its own tab says it on return: "
-    + JSON.stringify({ onE: errOnE, back: W.S.err }));
-  wapi.importPlan = plan0;
-  await seven.press("wiz-cancel"); W.S.err = null;
+  await until(() => at() === "Delta project" && /share refused/.test(mainOf(seven)), "Delta's tab never came back with the refusal's sentence");
+  check(!errOnE && !/share refused/.test(pageE) && imOf() === imR && /share refused/.test(mainOf(seven)),
+    "ot7e a reading refused while its tab is away puts no sentence on the tab on screen, and its own tab says it on return: "
+    + JSON.stringify({ onE: errOnE, bad: imR.bad }));
+  wapi.importRead = read0;
+  await seven.press("im-cancel"); W.S.err = null;
 
   /* f: a section read that lands after the band moved on; both tabs left on Proposals, the first one's read slower */
   const prop0 = wapi.proposals; let slow = null, held = 0, delivered = 0;
