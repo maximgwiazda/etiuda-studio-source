@@ -9,8 +9,6 @@
  * alone where there is no rev, never a blank. Studio says it the same way wherever it names a catalog's edition.
  *
  *   rd1  the page's own naming: plain, rev alone, date alone, in English and in Polish
- *   rd2  a desk's catalog in use: an edition published here by its rev and date, a copy changed at a desk by the rev it
- *        grew from and that rev's date, and an edition with no rev by its date
  *   rd3  a card's history row puts its rev first and its date after in the dim small type, and a retired card's box says
  *        the rev it was retired in with its date
  *   rd4  short labels carry the rev alone and the date in their title: the tab's chip, the open-projects list, the
@@ -83,41 +81,6 @@ async function checkRd1() {
   return true;
 }
 
-async function desksText(lang, uses) {
-  const { home, P } = page(lang);
-  P.S.open = { dir: "C:\\harbour", editions: [], name: "Harbour tide" };
-  P.S.screen = "projects"; P.S.home = "team"; P.S.teamDir = "C:\\harbour"; P.S.lang = "en";
-  P.S.desks = {
-    folder: "C:\\share", file: "ours", signing: "lead-key", inside: false, keyHeld: true, canKeep: true,
-    requests: [], invites: [], keyOpens: true, autoAdmit: false,
-    team: { id: "t-0f1e2d3c4b5a6978", relay: true, epoch: 1, sealed: true, lists: true, exportsSealed: false, /* relay: the share stands for the relay mirror (the held-folder line otherwise) */
-      roster: uses.map((u) => ({ id: u.id, name: u.name, own: "", key: u.id.slice(2), admitted: true, kind: "desk", door: "code" })) },
-    uses,
-  };
-  P.paintMain();
-  /* MOVED 2026-12-02 (the Team page redrawn): the sayings read here stand on the statistics block's list of what each desk uses. */
-  P.S.screen = "project"; P.S.section = "stats";
-  P.S.stats = { folder: "C:\\share", uses, head: [], rows: [], refused: [] };
-  P.paintStats();
-  return textOf(home.node("#main").innerHTML);
-}
-async function checkRd2() {
-  const uses = [
-    { id: "k-0a1b2c3d4e5f6071", name: "Pier desk", kind: "edition", n: "2026-04-02b", rev: 7 },
-    { id: "k-1b2c3d4e5f607182", name: "Dock desk", kind: "own", n: "6", dated: "2026-04-01a", importable: true },
-    { id: "k-2c3d4e5f60718293", name: "Lock desk", kind: "edition", n: "2026-03-30a" },
-  ];
-  /* Through forPage, the fields the page may see, as the shell hands them. */
-  const Use = await import("../src/catalog-use.mjs");
-  const shown = Use.forPage(uses);
-  const en = await desksText("en", shown), pl = await desksText("pl", shown);
-  const ok = en.includes("rev 7 (" + ed("2026-04-02b") + "), published here") && en.includes("changed at the desk, from rev 6 (" + ed("2026-04-01a") + ")")
-    && en.includes("revision " + ed("2026-03-30a") + ", published here")
-    && pl.includes("wersja 7 (" + ed("2026-04-02b", true) + "), opublikowana tutaj") && pl.includes("na podstawie wersji 6 (" + ed("2026-04-01a", true) + ")");
-  if (!ok) return no("rd2", JSON.stringify({ en: en.slice(en.indexOf("Pier desk"), en.indexOf("Pier desk") + 300) }));
-  return true;
-}
-
 async function checkRd3() {
   const { home, P } = page("en");
   const rows = [{ edition: "2026-09-13a", rev: 3, kinds: ["retired"], note: "" }, { edition: "2026-09-12a", rev: 2, kinds: ["text"], note: "" }];
@@ -149,12 +112,10 @@ async function checkRd4() {
 async function checkRd5() {
   const src = uiCode(ROOT, { except: [UI_TABLE] });
   const { P } = page("en");
-  /* The adoption's why is a sentence of the figures view; its frame is read from the source, said through the page's T. */
-  const said = flat(P.T("The newest revision is {EDITION}.", { EDITION: P.T("rev {REV}", { REV: "15 (" + ed("2026-10-15a") + ")" }) }));
-  const wired = /T\("The newest revision is \{EDITION\}\.", \{ EDITION: edPlain\(rel\.rev, rel\.edition\) \}\)/.test(src)
-    && /smFig\(T\("rev \{REV\}", \{ REV: rel\.rev \}\)\) \+ \(rel\.edition \? " \(" \+ edDay\(rel\.edition\) \+ "\)" : ""\)/.test(src)
-    && /EDITION: edPlain\(rel\.rev, rel\.edition\) \}\)\)/.test(src) && !/The newest revision is \{E\}, rev \{R\}\./.test(src);
-  const ok = wired && said === "The newest revision is rev 15 (" + ed("2026-10-15a") + ").";
+  /* The sentence of the page takes its revision from this; its frame is read from the source. */
+  const said = flat(P.T("Every computer holds the newest revision, {EDITION}.", { EDITION: P.T("rev {REV}", { REV: 15 }) + " (" + ed("2026-10-15a") + ")" }));
+  const wired = /smFig\(T\("rev \{REV\}", \{ REV: rel\.rev \}\)\) \+ \(rel\.edition \? " \(" \+ edDay\(rel\.edition\) \+ "\)" : ""\)/.test(src);
+  const ok = wired && said === "Every computer holds the newest revision, rev 15 (" + ed("2026-10-15a") + ").";
   if (!ok) return no("rd5", JSON.stringify({ wired, said }));
   return true;
 }
@@ -356,19 +317,16 @@ async function checkRd13() {
   return true;
 }
 
-const CHECKS = { rd1: checkRd1, rd2: checkRd2, rd3: checkRd3, rd4: checkRd4, rd5: checkRd5, rd6: checkRd6, rd7: checkRd7,
+const CHECKS = { rd1: checkRd1, rd3: checkRd3, rd4: checkRd4, rd5: checkRd5, rd6: checkRd6, rd7: checkRd7,
   rd8: checkRd8, rd9: checkRd9, rd10: checkRd10, rd11: checkRd11, rd12: checkRd12, rd13: checkRd13 };
 
 /* Each plant puts one old naming back. */
 const PLANTS = [
   ["rd1", "ui/app.js", "const revText = (rev, dated) => String(rev) + (dated ? \" (\" + edDay(dated) + \")\" : \"\");", "const revText = (rev, dated) => String(rev);"],
-  ["rd2", "ui/app.js", "if (u.kind === \"edition\") return hasRev(u.rev) ?", "if (u.kind === \"edition\") return false ?"],
-  ["rd2", "src/catalog-use.mjs", "\"unread\", \"refused\", \"lapsed\", \"unopened\", \"why\", \"rev\", \"dated\"];", "\"unread\", \"refused\", \"lapsed\", \"unopened\", \"why\"];"],
   ["rd3", "ui/app.js", "<i></i>' + (hasRev(r.rev) ?", "<i></i>' + (false ?"],
   ["rd3", "ui/app.js", "const said = !h ? \"\" : h.retiredIn && hasRev(h.retiredRev)", "const said = !h ? \"\" : h.retiredIn && false"],
   ["rd4", "ui/app.js", "const revTitle = (rev, dated) => (dated ?", "const revTitle = (rev, dated) => (false ?"],
-  ["rd5", "ui/app.js", "esc(T(\"The newest revision is {EDITION}.\", { EDITION: edPlain(rel.rev, rel.edition) }))",
-    "esc(T(\"The newest edition is {E}, rev {R}.\", { E: rel.edition, R: rel.rev }))"],
+  ["rd5", "ui/app.js", 'smFig(T("rev {REV}", { REV: rel.rev })) + (rel.edition ? " (" + edDay(rel.edition) + ")" : "")', 'smFig(T("rev {REV}", { REV: rel.rev }))'],
   ["rd6", "ui/app.js", "\"{N} replies go out in rev {REV}\"), revText(p.next, p.edition)));", "\"{N} replies go out in rev {REV}\"), p.next));"],
   ["rd7", "src/studio.mjs", "if (!was && keptRev !== null) throw", "if (false) throw"],
   ["rd7", "src/audit.mjs", "      sinceRev: how === HOW.unchanged ? revAt(steps, origin.edition) : null,\n", ""],

@@ -1014,10 +1014,12 @@ async function legPeriodTotalMatchesScreen() {
     const facts = await Studio.statsFor(made.dir, { key: keyAt, passphrase: pass, now });
     const home = loadPage({ api: {}, uiLang: "en" });
     Object.assign(home.page.S, { open: await Studio.openProject(made.dir), stats: facts, screen: "project", section: "stats", err: null });
-    home.page.__get("statsViewOf").set(home.page.S.open.dir, "figures");
     home.page.paintStats();
-    const tile = /data-tile="uses"><span class="v"><span data-count="(\d+)"/.exec(home.node("#main").innerHTML);
-    const screen = tile ? Number(tile[1]) : NaN;
+    /* The first figure of the first sentence; in English one to ten are spelt. */
+    const figure = /data-row="use"[\s\S]*?<b class="sm-n"[^>]*>([^<]*)<\/b>/.exec(home.node("#main").innerHTML);
+    const WORDS = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
+    const said = figure ? figure[1].toLowerCase() : "";
+    const screen = WORDS.indexOf(said) >= 0 ? WORDS.indexOf(said) + 1 : Number(said.replace(/,/g, "") || NaN);
 
     const out = path.join(base, "inventory.xlsx");
     await Studio.exportStatsBook(made.dir, out, words, { key: keyAt, passphrase: pass, now });

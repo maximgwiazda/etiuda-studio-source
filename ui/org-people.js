@@ -395,12 +395,13 @@
         + (rel ? link("released", T("{N} released", { N: nf(rel) })) : "") + (lap ? link("lapsed", T("{N} lapsed", { N: nf(lap) })) : "") + "</span></div>";
     }
     const firstName = (name) => String(name || "").trim().split(/\s+/)[0] || "";
-    /** What waits for the team leader's Studio to do about its people, and Withdraw them for those that still can be. */
+    /** What waits for the team leader's Studio to do about its people, and Withdraw them for those that still can be. Nothing asked for ends by waiting:
+     *  `lapsed` on an order is the service's 14-day mark, past which the team also needs a decision; `at` is the day it was asked for. */
     function waitFact(t, v) {
       const o = t.orders, lead = t.lead ? M.by.get(t.lead) : null;
-      if (!o || !(o.n > 0) || !lead || (o.lapsed && !t.waiting)) return "";
+      if (!o || !(o.n > 0) || !lead) return "";
       const mine = v.base.some((r) => M.canWithdraw(r, t.team));
-      const words = o.n === 1 ? T("1 change to its people waits for {LEADER}'s Studio. Asked {DATE}.", { LEADER: firstName(lead.name), DATE: sinceDay(o.at) })
+      const words = o.lapsed && !t.waiting ? T("Still waiting since {DATE}. {LEADER}'s Studio makes the changes when it next opens.", { DATE: sinceDay(o.at), LEADER: firstName(lead.name) }) : o.n === 1 ? T("1 change to its people waits for {LEADER}'s Studio. Asked {DATE}.", { LEADER: firstName(lead.name), DATE: sinceDay(o.at) })
         : T("{N} changes to its people wait for {LEADER}'s Studio. Asked {DATE}.", { N: nf(o.n), LEADER: firstName(lead.name), DATE: sinceDay(o.at) });
       return "<p class=\"op-wait\" data-op-wait><span>" + esc(words) + "</span>" + (mine ? "<button type=\"button\" class=\"op-link strong\" data-op=\"team-withdraw-all\">" + esc(T("Withdraw them")) + "</button>" : "") + "</p>";
     }
@@ -415,13 +416,12 @@
           + esc(T(lead ? "Asked {WHEN}. {LEADER} leads the team until their Studio takes it over." : "Asked {WHEN}. The team has no team leader until their Studio takes it over.", { WHEN: sinceDay(t.waiting.at), LEADER: lead ? lead.name : "" })) + "</small></span>"
           + (can ? btn("withdraw", T("Withdraw")) : "") + "</div>";
       }
-      const late = lead && t.orders && t.orders.lapsed ? T("Changes to its people lapsed on {DATE}: {LEADER}'s Studio did not open within 14 days. A new team leader's Studio completes them.", { DATE: sinceDay(t.orders.lapsed), LEADER: firstName(lead.name) }) : "";
-      const lapsed = late || !t.lapsed ? late : T("The change to {PERSON} lapsed {WHEN}: their Studio did not take the team over.", { PERSON: t.lapsed.name || (M.by.get(t.lapsed.to) || {}).name || "", WHEN: sinceDay(t.lapsed.at) });
+      const lapsed = !t.lapsed ? "" : T("The change to {PERSON} lapsed {WHEN}: their Studio did not take the team over.", { PERSON: t.lapsed.name || (M.by.get(t.lapsed.to) || {}).name || "", WHEN: sinceDay(t.lapsed.at) });
       if (!lead) return "<div class=\"op-fact amber\"><span class=\"op-ring\" aria-hidden=\"true\"></span><span class=\"op-tt\"><b>" + esc(T("No team leader")) + "</b>" + (lapsed ? "<small>" + esc(lapsed) + "</small>" : "") + "</span>"
         + (can ? btn("leader", T("Choose a team leader"), "go") : "") + "</div>" + (why ? "<p class=\"op-note\">" + esc(why) + "</p>" : "");
       return "<div class=\"op-fact" + (lapsed ? " amber" : "") + "\"><span class=\"si-av s\" aria-hidden=\"true\">" + esc(ini(lead.name)) + "</span><span class=\"op-tt\"><b>" + esc(lead.name) + "</b><small>"
         + esc(lapsed || T("Team leader") + (lead.owner ? ", " + T("Owner").toLowerCase() : "")) + "</small></span>"
-        + (lapsed && !late && can ? btn("dismiss-lapse", T("Close"), "quiet") : "") + btn("leader", T("Change team leader"), "", swap).replace("<button ", "<button " + (can ? "" : "disabled ")) + "</div>"
+        + (lapsed && can ? btn("dismiss-lapse", T("Close"), "quiet") : "") + btn("leader", T("Change team leader"), "", swap).replace("<button ", "<button " + (can ? "" : "disabled ")) + "</div>"
         + (why ? "<p class=\"op-note\">" + esc(why) + "</p>" : "");
     }
     /* The administrators are known with the teams, so they stand while the people are not read. */
@@ -487,7 +487,6 @@
     /** What waits for a person on one team, in full: the opened person's line and the row's tooltip. The row itself says joining or leaving. */
     function waitWords(o, t) {
       const x = M.teams.get(t) || {}, lead = x.lead ? M.by.get(x.lead) : null, on = o.kind === "joining";
-      if (o.lapsed) return on ? T("joining \u00b7 lapsed on {DATE}", { DATE: sinceDay(o.lapsed) }) : T("leaving \u00b7 lapsed on {DATE}", { DATE: sinceDay(o.lapsed) });
       if (!lead) return on ? T("joining \u00b7 waiting for a team leader") : T("leaving \u00b7 waiting for a team leader");
       return on ? T("joining \u00b7 waiting for {LEADER}'s Studio", { LEADER: lead.name }) : T("leaving \u00b7 waiting for {LEADER}'s Studio", { LEADER: lead.name });
     }
@@ -503,7 +502,7 @@
       const narrow = (tag ? "<span class=\"op-role\">" + esc(tag) + "</span>" + (names.length ? "<span class=\"op-also\"> \u00b7 </span>" : "") : "")
         + (names.length ? also + fitHtml(names, f, tag || names.length > 1 ? 0 : 1, count) : tag ? "" : none);
       const wide = names.length ? also + fitHtml(names, f, names.length > 1 ? 0 : 1, count) : none;
-      const order = here ? M.orderAt(r, here) : null, waits = order ? waitWords(order, here) : "", waitHtml = "<span class=\"op-waits" + (order && order.lapsed ? " late" : "") + "\">" + esc(!order || order.lapsed ? waits : order.kind === "joining" ? T("joining") : T("leaving")) + "</span>";
+      const order = here ? M.orderAt(r, here) : null, waits = order ? waitWords(order, here) : "", waitHtml = "<span class=\"op-waits" + (order && order.lapsed ? " late" : "") + "\">" + esc(!order ? waits : order.kind === "joining" ? T("joining") : T("leaving")) + "</span>";
       const act = (name, words) => "<button type=\"button\" class=\"op-link strong\" data-op=\"admin-act\" data-act-name=\"" + name + "\"" + (S.opts.busy ? " disabled" : "") + ">" + esc(words) + "</button>";
       const byDay = S.opts.byDay, tr = M.scope === "admins" && M.org ? M.org.transfer : null, heir = !!tr && tr.to === r.id;
       if (r.invited) return "<div class=\"op-r1\" role=\"presentation\"><span role=\"gridcell\" class=\"op-x\"></span><span role=\"gridcell\" class=\"op-n op-both\"><span class=\"si-av s op-at\" aria-hidden=\"true\">@</span><b class=\"op-cut" + (p.address ? " op-mono" : "") + "\" title=\"" + esc(p.address) + "\">"
@@ -528,7 +527,7 @@
       /* A team they are leaving is no longer among theirs, so it follows them. */
       const tl = r.teams.concat(r.orders.filter((o) => o.kind === "leaving" && r.teams.indexOf(o.team) < 0).map((o) => o.team)).map((t) => {
         const tm = M.teams.get(t) || {}, leads = tm.lead === r.id, lead = tm.lead && M.by.get(tm.lead), o = M.orderAt(r, t);
-        const waits = !o ? "" : lead && !o.lapsed && o.kind === "joining" && o.why === "no-seat" ? T("Not admitted: no seat is free") : waitWords(o, t);
+        const waits = !o ? "" : lead && o.kind === "joining" && o.why === "no-seat" ? T("Not admitted: no seat is free") : waitWords(o, t);
         return "<div class=\"op-tline\"><button type=\"button\" class=\"op-link strong\" data-op=\"show-team\" data-team=\"" + esc(t) + "\">" + esc(M.label(t)) + "</button><small" + (o ? " class=\"op-waits" + (o.lapsed ? " late" : "") + "\"" : "") + ">"
           + esc(waits || (leads ? T("team leader") : lead ? T("under {LEADER}", { LEADER: lead.name }) : T("no team leader"))) + "</small>"
           + (o ? (o.fixed || !M.canWithdraw(r, t) ? "" : "<span class=\"op-tacts on\">" + link("withdraw", t, T("Withdraw")) + "</span>")

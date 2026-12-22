@@ -336,21 +336,16 @@ async function readStatsAll(folder, o) { return readLive(folder, o); }
    used one card twice are four uses. */
 function teamOf(rows, win) {
   const w = win || windowOf(rows);
-  const wf = w && w.from, wt = w && w.to;
   let uses = 0, misses = 0, desks = 0;
   const intents = new Map(), langs = new Map(), pairs = new Map();
   for (const r of rows || []) {
-    if (r && r.removed) {
-      const d = dataOf(r);
-      const p = d.period || {};
-      const rf = ymd(p.from), rt = ymd(p.to);
-      if (!wf || !wt || !rf || !rt || rf > wt || rt < wf) continue;
-    }
+    if (!counts(r, w)) continue;
     desks += 1;
     const d = dataOf(r);
     (Array.isArray(d.cards) ? d.cards : []).forEach(c => { uses += (c && c.n) | 0; }); /* plant:txsl-891sj */
     (Array.isArray(d.intents) ? d.intents : []).forEach(i => {
-      const id = i && i.id != null ? String(i.id) : "";
+      /* A desk names a catalog's scenario "t:" and then its tag id. */
+      const id = i && i.id != null ? String(i.id).replace(/^t:/, "") : "";
       if (id) intents.set(id, (intents.get(id) || 0) + ((i && i.n) | 0));
     });
     (Array.isArray(d.pairs) ? d.pairs : []).forEach(p => {
@@ -485,6 +480,15 @@ function windowOf(rows) {
            lifetime, late, since: since || null };
 }
 
+/* Whether an answer is counted over the window: a live one always, a removed desk's only where its own period meets it. */
+function counts(r, win) {
+  if (!(r && r.removed)) return true;
+  const wf = win && win.from, wt = win && win.to;
+  const p = dataOf(r).period || {};
+  const f = ymd(p.from), t = ymd(p.to);
+  return !!(wf && wt && f && t && f <= wt && t >= wf);
+}
+
 /* WHICH CARDS AN ANSWER PLACES INSIDE ITS OWN PERIOD. An answer with `since` holds only the
    span's counts, so each card it carries with n >= 1 is `used`. An answer without it holds
    lifetime counts, and only `at`, the last copy, can place one: inside [from, to] is `used`,
@@ -494,12 +498,7 @@ function periodUse(rows, win) {
   const wf = w && w.from, wt = w && w.to;
   const used = new Set(), unknown = new Set();
   (rows || []).forEach(r => {
-    if (r && r.removed) {
-      const d = dataOf(r);
-      const p = d.period || {};
-      const rf = ymd(p.from), rt = ymd(p.to);
-      if (!wf || !wt || !rf || !rt || rf > wt || rt < wf) return;
-    }
+    if (!counts(r, w)) return;
     const d = dataOf(r);
     const p = d.period || {};
     const f = ymd(p.from), t = ymd(p.to), byDay = !!ymd(d.since);
@@ -539,20 +538,34 @@ function firstPublished(editions) {
     const date = ymd(e && e.edition) || ymd(e && e.date);
     (Array.isArray(e && e.ids) ? e.ids : []).forEach(id => {
       const k = String(id);
-      if (!at.has(k)) at.set(k, { edition: String((e && e.edition) || ""), date });
+      if (!at.has(k)) at.set(k, { edition: String((e && e.edition) || ""), date, rev: +(e && e.rev) || 0 });
     });
   });
   return at;
 }
 
+/* The days an answer covers: from the later of its period's first day and the day counting began, to the earlier of its
+   period's last day and the day it was sent. */
+function coveredBy(r) {
+  const d = dataOf(r), p = d.period || {};
+  const f = ymd(p.from), s = ymd(d.since), t = ymd(p.to), sent = ymd(d.sync);
+  return { from: f && s && s > f ? s : f, to: t && sent && sent < t ? sent : t };
+}
+
 /* THE FOUR VIEWS.
  *
  *   rows      the accepted answers, as readStats returns them
- *   o.cards   the cards of the project's current draft, [{id, title}], or null when no project
+ *   o.cards   the cards of the project's current draft, [{id, title, retired}], or null when no project
  *             was named; the title is the primary language's and is shown, never counted
  *   o.editions the archive, oldest first, [{edition, rev, ids}], or [] when nothing is published
  *   o.catalogId the project's catalog id, so a desk answering about another catalog is told
  *             apart from a desk that is behind
+ *   o.days    the period asked about, {from, to}; without it, the span this catalog's answers declare
+ *   o.today   the day it is: a period that reaches it is covered by an answer that reaches the day before
+ *
+ * THE COUNTED are the answers of this catalog. `answers` says how many (`own`), when the newest of them was sent (`asOf`),
+ * which of them cover only part of the period (`part`), and which live answers are not counted for naming another catalog
+ * or none (`away`).
  *
  * 1. MOST USED. Every card id an answer COUNTED BY DAY (one carrying `since`) reports with
  *    n >= 1, by uses descending and then by id ascending, which is a total order so the table is
@@ -561,16 +574,17 @@ function firstPublished(editions) {
  *    TOP_N are shown and how many there are in all travels with them. It counts nothing but
  *    cards: intents are a different question and misses are not a card.
  *
- * 2. NOBODY USED (the specification's rotting). A card of the project's CURRENT DRAFT that no
- *    accepted answer places a use of inside that answer's period (periodUse), AND that was first
- *    published on or before the window's first day. Everything else unused is `notJudged`: a card
- *    a lifetime answer copied at a day it cannot place in the period, a card first published
- *    after that day, a card never published at all, and every unused card when there is no window
- *    or no archive to judge against. No grace period is applied beyond that day.
+ * 2. NOBODY USED (the specification's rotting). A card of the project's CURRENT DRAFT, not retired,
+ *    that no accepted answer places a use of inside that answer's period (periodUse), AND that was
+ *    first published on or before the window's first day, and held by the revision of a counted
+ *    answer that covers the whole period. Everything else unused is `notJudged`: a card a lifetime
+ *    answer copied at a day it cannot place in the period, a card first published after that day, a
+ *    card never published at all, every unused card when there is no window or no archive to judge
+ *    against, and a card no counted computer had for the whole period. No grace period is applied.
  *
- * 3. COVERAGE. Over the cards of the current draft: `used` in the period by any answering desk,
- *    `rotting` by the rule above, `notJudged` the rest. The three add up to the number of cards
- *    exactly, which is the check a reader can run on the tiles. `outside` is beside them rather
+ * 3. COVERAGE. Over the cards of the current draft, a retired one only where the period used it:
+ *    `used` in the period by any answering desk, `rotting` by the rule above, `notJudged` the rest.
+ *    The three add up to the number of cards exactly, which is the check a reader can run. `outside` is beside them rather
  *    than inside: card ids the answers report that this draft does not carry, which is a desk on
  *    an older edition or a card since removed, and belongs in no share of anything. `misses` is
  *    every answer's own misses added up, a count and never a rate.
@@ -589,15 +603,29 @@ function viewsOf(rows, o) {
   const cards = Array.isArray(opts.cards) ? opts.cards : null;
   const editions = Array.isArray(opts.editions) ? opts.editions : [];
   const catalogId = opts.catalogId == null ? null : String(opts.catalogId);
-  /* A desk on another catalog's copy keeps that catalog's card ids, so only answers naming this catalog, or none, credit a card
-     (flags-stats 2), and so do the path map's pairs and the judging of the unused; every other figure still counts them. */
-  const ours = (r) => { const c = dataOf(r).catalog; const id = c && c.id != null ? String(c.id) : ""; return catalogId == null || !id || id === catalogId; };
+  /* A desk keeps its counts per catalog, so an answer naming another, or none, holds nothing of this one: it credits no card,
+     adds to no total and draws no path. Only who holds which revision is read from every answer. */
+  const ours = (r) => { const c = dataOf(r).catalog; const id = c && c.id != null ? String(c.id) : ""; return catalogId == null || id === catalogId; };
   const credit = list.filter(ours);
   const use = usesByCard(credit);
   const win = windowOf(list);
   /* What is judged unused is judged over this catalog's answers alone: with none, no card is called unused. */
   const judge = windowOf(credit);
   const inPeriod = periodUse(credit, judge);
+  const counted = credit.filter((r) => counts(r, win));
+  const span = opts.days && opts.days.from && opts.days.to ? opts.days : judge;
+  const part = [], witnesses = [];
+  /* The day an answer has to reach to cover the period: today isn't over. */
+  const today = ymd(opts.today), due = today && span.to && span.to >= today ? shiftYmd(today, -1) : span.to;
+  counted.forEach((r) => {
+    const c = coveredBy(r);
+    const whole = !!(c.from && c.to && span.from && span.to && c.from <= span.from && c.to >= due);
+    if (whole) witnesses.push(+((dataOf(r).catalog || {}).rev) || 0);
+    else if (!(r && r.removed) && c.from && c.to && span.from && span.to)
+      part.push({ name: r.name, from: c.from > span.from ? c.from : span.from, to: c.to < span.to ? c.to : span.to });
+  });
+  const away = list.filter((r) => !ours(r) && !(r && r.removed)).map((r) => r.name);
+  const asOf = counted.reduce((n, r) => { const s = String(dataOf(r).sync || ""); return ymd(s) && s > n ? s : n; }, "");
   const sync = syncsOf(list);
   const first = firstPublished(editions);
   const last = editions.length ? editions[editions.length - 1] : null;
@@ -619,7 +647,7 @@ function viewsOf(rows, o) {
     /* Every row, for the screen's Show all; the command line prints the first TOP_N. */
     every: ranked.map(topRow),
     all: ranked.length,
-    left: list.length - speaks.length,
+    left: credit.length - speaks.filter(ours).length,
   };
 
   let used = 0, notJudged = 0;
@@ -627,9 +655,10 @@ function viewsOf(rows, o) {
   (cards || []).forEach(c => {
     const id = String(c.id);
     if (inPeriod.used.has(id)) { used += 1; return; }
+    if (c.retired) return;
     if (inPeriod.unknown.has(id)) { notJudged += 1; return; }
     const f = first.get(id);
-    if (!judge.from || !f || !f.date || f.date > judge.from) { notJudged += 1; return; }
+    if (!span.from || !f || !f.date || f.date > span.from || !witnesses.some((rev) => rev >= f.rev)) { notJudged += 1; return; }
     /* THE EDITION AND NOT THE DATE AS WELL. An edition is stamped as a day and then letters,
        so the two were the same ten characters on every row of the first screen built from this
        and differed only where two editions went out in one day; one column carries both. */
@@ -648,16 +677,16 @@ function viewsOf(rows, o) {
     every: rot,
     all: rot.length,
     why,
-    /* the day the unused are judged from: this catalog's answers' span, which may begin later than the whole team's (window.from) */
-    from: judge.from || "",
+    /* the day the unused are judged from: the period's first, or this catalog's answers', which may be later than the whole team's (window.from) */
+    from: span.from || "",
   };
 
   const outside = cards
     ? Array.from(use.keys()).filter(id => !title.has(id)).length : null;
   let misses = 0;
-  list.forEach(r => { misses += dataOf(r).misses | 0; });
+  credit.forEach(r => { misses += dataOf(r).misses | 0; });
   const coverage = cards
-    ? { cards: cards.length, used, rotting: rot.length, notJudged, outside, misses, why }
+    ? { cards: used + rot.length + notJudged, used, rotting: rot.length, notJudged, outside, misses, why }
     : { cards: null, used: null, rotting: null, notJudged: null, outside: null, misses,
         why: "no project named" };
 
@@ -705,9 +734,9 @@ function viewsOf(rows, o) {
   });
 
   return {
-    answers: { desks: list.length, oldest: sync.oldest, newest: sync.newest },
-    team: Object.assign(teamOf(list, win), { pairs: teamOf(credit, win).pairs }),
-    periodTeam: Object.assign(teamOf(speaks, win), { pairs: teamOf(speaks.filter(ours), win).pairs }),
+    answers: { desks: list.length, own: counted.length, asOf, part, away, oldest: sync.oldest, newest: sync.newest },
+    team: teamOf(credit, win),
+    periodTeam: teamOf(speaks.filter(ours), win),
     window: win,
     top, rotting, coverage, adoption, cardLangs,
   };

@@ -200,7 +200,7 @@ LEGS.ps8 = async () => {
     + " publishing comes back to its step, saying the catalog is on that team now: " + JSON.stringify(out));
 };
 
-/* ps9. Make a team from the step: the press makes the team at once (MOVED, Make a team asks nothing: was "the team cover makes the team"),
+/* ps9. Make a team from the step: the press asks for the team's name, and its Confirm makes the team,
    the catalog goes on it, and publishing comes back to its step. */
 LEGS.ps9 = async () => {
   const calls = [];
@@ -218,14 +218,16 @@ LEGS.ps9 = async () => {
   P.S.teams = [];
   await P.ACTS.publish();
   await P.ACTS["pr-team-new"]();
-  const out = {};
+  const asked = P.S.cover === "team" && P.S.teamWant === "new" && calls.every((c) => c[0] !== "teamNew");
+  await P.ACTS["do-team-new"]();
+  const out = { asked };
   out.cover = P.S.cover !== "team";
   out.made = calls.some((c) => c[0] === "teamNew" && c.length === 1);
   out.chose = calls.some((c) => c[0] === "teamChoose" && c[1] === "C:/Projects/test-project" && c[2] === NEW);
   out.back = P.S.cover === "publish" && called(calls, "publishPlan");
   out.said = dlgOf(loaded).indexOf("Test Project is assigned to Day shift and ready to publish.") >= 0;
   const ok = Object.values(out).every((v) => v === true);
-  check(ok, "ps9 Make a team from the step makes the team, puts the catalog on it, and publishing comes back to its step, saying so: " + JSON.stringify(out));
+  check(ok, "ps9 Make a team from the step asks for its name, makes the team, puts the catalog on it, and publishing comes back to its step, saying so: " + JSON.stringify(out));
 };
 
 /* ps5. The tour's Publish step has its target once the main button is Publish: the action button, #discPublish. */

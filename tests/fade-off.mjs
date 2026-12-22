@@ -244,7 +244,7 @@ const KEPT = {
     "{GENDER:…|…|…}": "the inline form's places, as the copywriter writes the token on the Variables page (board 845, A14), not a cut",
     "{DAYPART:…|…}": "the same, A15",
     "{…}": "a variable not yet named, its places as above",
-    "…": "one place per rule in the inline form a card may write, under In a card (board 845, A101), and the short card id on the statistics lists, the first six and the last four with this between them (board 976, item 9)",
+    "…": "one place per rule in the inline form a card may write, under In a card (board 845, A101)",
     "…\\\\": "the mark before the last two steps of a folder chip, where the earlier steps are cut (board 976, item 11)",
   },
   "ui/lang.js": {
@@ -321,7 +321,7 @@ const SOURCES = ["ui/app.js"].concat(OWN_UI)
   .concat(fs.readdirSync(path.join(ROOT, "src")).filter((f) => /\.(mjs|cjs|js)$/.test(f)).map((f) => "src/" + f))
   .concat(fs.readdirSync(path.join(ROOT, "shell")).filter((f) => /\.(js|cjs|mjs|html)$/.test(f)).map((f) => "shell/" + f));
 /* Three dots kept for the screen's own handling of them are counted, so a new pair of dots is still found. */
-const TIMES = { "src/studio.mjs": { "\\u2026": 2 }, "ui/app.js": { "...": 2, "…": 2, "\\u2026": 1 }, "src/diff.mjs": { "...": 3 }, "src/commitment.mjs": { "...": 1 } };
+const TIMES = { "src/studio.mjs": { "\\u2026": 2 }, "ui/app.js": { "...": 2, "…": 1, "\\u2026": 1 }, "src/diff.mjs": { "...": 3 }, "src/commitment.mjs": { "...": 1 } };
 function codeFaults(file, src) {
   const kept = KEPT[file] || {}, times = TIMES[file] || {}, seen = {};
   const code = uncommented(src);

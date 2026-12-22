@@ -95,8 +95,8 @@
   const inTurn = (frame, vals) => { let i = 0; return String(frame).replace(/([\p{L}:]) \{N\}|\{N\}/gu, (all, w) => { const v = String(vals[i++]); return w ? w + (/^\d/.test(v) ? "\u00a0" : " ") + v : v; }); };
 
   /* ---- WHAT WAITS FOR A DECISION --------------------------------------------------------------------------------------------------
-     A licence with no owner, Who may take a seat asked once, more seats in use than bought, then each team with no leader and each
-     whose change of leader lapsed. The IT administrator decides about team leaders, so sees the teams among these. */
+     A licence with no owner, Who may take a seat asked once, more seats in use than bought, then each team with no leader, each whose
+     change of leader lapsed and each with changes to its people waiting past 14 days, since the day they were asked for. The IT administrator decides about team leaders, so sees the teams among these. */
   const whoOn = () => !!(S.lic && S.lic.signinOwner === true && typeof S.lic.orgDesks === "boolean") && !managed() && (!shownLic() || shownLic().role === "owner");
   const asking = () => whoOn() && switchAsking();
   const over = (m) => Number.isFinite(m.held) && Number.isFinite(m.of) && m.held > m.of && !st().peopleSaid;
@@ -107,7 +107,8 @@
     if (!managed() && over(m)) a.push({ go: "people", label: T("Seats"), why: T("over"), say: T("More seats are in use than bought") });
     if (!teamsKnown()) return a;
     return a.concat(m.teams.filter((t) => !t.lead && !t.w).map((t) => ({ t, label: t.name, why: T("no leader") })),
-      m.teams.filter((t) => (t.x || (t.o && t.o.lapsed)) && t.lead && !t.w).map((t) => ({ t, label: t.name, why: T("lapsed"), say: t.o && t.o.lapsed ? T("{TEAM}: changes to its people lapsed", { TEAM: t.name }) : "" })));
+      m.teams.filter((t) => (t.x || (t.o && t.o.lapsed)) && t.lead && !t.w).map((t) => (t.x ? { t, label: t.name, why: T("lapsed") }
+        : { t, label: t.name, why: T("{N} waiting", { N: N(t.o.n) }), say: T("Still waiting since {DATE}. {LEADER}'s Studio makes the changes when it next opens.", { DATE: dayMs(t.o.at), LEADER: nameOf(m, t.lead).trim().split(/\s+/)[0] }) })));
   }
 
   /* ---- THE BOARD ----------------------------------------------------------------------------------------------------------------------
@@ -181,8 +182,8 @@
     const a = Math.floor((bd.scrollLeft - PAD) / B.colW) - 1, b = Math.ceil((bd.scrollLeft + bd.clientWidth) / B.colW) + 1;
     return [Math.max(0, a), Math.min(B.cols - 1, b)];
   }
-  /** What waits on a team's people, on its line: how many, or that they lapsed. A change of its team leader stands there alone. */
-  const pendHtml = (t, dot) => (t.o && t.lead && !t.w ? '<span class="pw ' + (t.o.lapsed ? "amber" : "violet") + '">' + dot + esc(t.o.lapsed ? T("lapsed") : T("{N} waiting", { N: N(t.o.n) })) + "</span>" : "");
+  /** What waits on a team's people, on its line: how many, amber past 14 days. A change of its team leader stands there alone. */
+  const pendHtml = (t, dot) => (t.o && t.lead && !t.w ? '<span class="pw ' + (t.o.lapsed ? "amber" : "violet") + '">' + dot + esc(T("{N} waiting", { N: N(t.o.n) })) + "</span>" : "");
   const avHtml = (m, p, cls, x, y, size, idx) => '<span class="bav' + cls + (p && p === m.owner ? " own" : "") + '" data-a="' + idx + '" aria-hidden="true" style="left:' + (x - size / 2) + "px;top:" + (y - size / 2)
     + "px;width:" + size + "px;height:" + size + 'px">' + esc(initials(nameOf(m, p))) + "</span>";
   function drawBoard() {
@@ -532,7 +533,7 @@
     const lapsed = (Array.isArray(o.lapsed) ? o.lapsed : []).map((x) => {
       const said = x.to ? T("The transfer to {PERSON} lapsed: they did not open Studio within 30 days.", { PERSON: x.name || x.address || T("Co-administrator") })
         : x.address ? T("{ADDRESS} was not added: nobody signed in with it within 30 days.", { ADDRESS: x.address })
-          : x.coadmin && x.at ? T("A co-administrator address added on {DATE} lapsed: nobody signed in with it within 30 days.", { DATE: A1.dayOf(x.at, -A1.PENDING_DAYS) }) : "";
+          : x.coadmin && x.at ? T("A co-administrator address added on {DATE} lapsed: nobody signed in with it within 30 days.", { DATE: A1.dayOf(x.at, -A1.ADDRESS_DAYS) }) : "";
       return said ? '<p class="ph-note og-box" data-og-lapsed="' + esc(x.lapse) + '"><span>' + esc(said) + '</span><button type="button" class="linkb" data-act="og-dismiss" data-v="' + esc(x.lapse) + '"' + (st().busy ? " disabled" : "") + ">" + esc(T("Close")) + "</button></p>" : "";
     }).join("");
     const notes = (Array.isArray(o.notes) ? o.notes : []).map((x) => '<p class="ph-note og-box" data-og-note="' + esc(x.note) + '"><span>'
@@ -659,10 +660,16 @@
     if (was !== !frame(B && B.roomy)) { lay(); drawBoard(); } else paintSel();
     paintPane(); paintRail();
   }
-  function goTeam(id) {
+  /** Organisation in front, its heading, panel and board drawn together, before a row on the board is shown. */
+  function toBoard() {
     const g = st();
     if (g.q) findClear(true);
-    g.view = "org"; g.full = false;
+    if (g.view === "org" && !g.full) return;
+    g.view = "org"; g.full = false; g.scope = null; g.open = null;
+    redraw(); /* plant:og-board-whole */
+  }
+  function goTeam(id) {
+    toBoard();
     const it = itemOfTeam(id);
     if (it) reveal(it);
     setScope({ k: "team", t: id });
@@ -670,9 +677,7 @@
     if (row && rowsApi()) rowsApi().stop(row);
   }
   function goLead(p) {
-    const g = st();
-    if (g.q) findClear(true);
-    g.view = "org"; g.full = false;
+    toBoard();
     const it = itemOfPerson(p);
     if (it) reveal(it);
     setScope({ k: "lead", p });

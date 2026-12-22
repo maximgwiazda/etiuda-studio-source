@@ -560,6 +560,7 @@ function viewInput(dir) {
   const cards = (p.draft.cards || []).map(c => ({
     id: String(c.id),
     title: String(((c.title || {})[primary]) || ""),
+    ...(c.retired ? { retired: true } : {}),
   }));
   const editions = sentIn(p.dir).map(ed => {
     const cat = archivedCatalog(p.dir, ed);

@@ -246,7 +246,9 @@ function pinnedReader(file) {
     /* an administrator's orders on the person (signinOrdersOf), from the pin that carries them out */
     "signinOrdersOf",
     /* the team's key a sign-in in the browser hands beside its door (signinTeamKeyOf), from the pin that reads it */
-    "signinTeamKeyOf"])
+    "signinTeamKeyOf",
+    /* the teams the person leads, offered on their own desk (signinOwnOf), from the pin that offers them */
+    "signinOwnOf"])
     if (new RegExp("^function " + fn + "\\(", "m").test(text)) parts.push(sliceFunction(text, fn));
   parts.push("({ signinAnswerBody })");
   const ctx = { Buffer, JSON, String, Array, Object,

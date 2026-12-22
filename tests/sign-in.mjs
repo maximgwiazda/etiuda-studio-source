@@ -2002,7 +2002,7 @@ await leg("si39", async () => {
   const keyWhole = true;
   const SANS = 0.6, MONO = 0.62, PAD = 28;
   const runW = (text, size, k) => text.length * size * k;
-  const seatStates = ["seated", "freed", "full", "desks", "no-licence", "none"];
+  const seatStates = ["seated", "freed", "full", "no-licence", "none"];
   const doors = ["invitation", "auto", "code", "folder", ""];
   const roster = [];
   doors.forEach((door, i) => roster.push({ id: "k-" + String(i).repeat(16), name: ["Anna (evenings)", "Grzegorz Brzęczyszczykiewicz", "Ewa", "Ola", "Jan"][i],
@@ -5371,14 +5371,14 @@ async function run1017(source) {
     personInvite: ok, personInviteWithdraw: ok, personConfirm: ok, personDecline: ok } });
   const h = r.main(), ht = plainText(h);
   /* MOVED 2026-12-02 (the Team page redrawn as the design of record draws it, its words the copywriter's register pass): the invitation field
-     heads Team members, with "Invite a teammate..." in it and Enter inviting; the invitation and the Join to confirm stand in Waiting, beside
+     heads Team members, with "Add people" over its field, Add and Enter inviting; the invitation and the Join to confirm stand in Waiting, beside
      the members, as "invited {DATE} · awaiting acceptance" with Withdraw and "accepted {DATE} · awaiting confirmation" with Admit (filled)
      and Decline. Was: the Roster's "Invite by email address" with its Invite button and "Someone with no address to type?", the waiting rows
      under it ("invited today, ...", "No mail is sent, ...", "Confirm and admit"). */
   const pAt = h.indexOf("data-people"), invAt = h.indexOf("data-person-invite-row"), waitAt = h.indexOf("data-tp-waiting"), memAt = h.indexOf("data-tp-members");
   const conf = (/<div class="wrow" data-person-confirm="4d4d[^"]*"[^>]*>[\s\S]*?<\/div><\/div><\/div>/.exec(h) || [""])[0];
   out.si106a = memAt > 0 && invAt > memAt && pAt > invAt && waitAt > 0 && !/data-person-code-row|Admit by sign-in code|data-seat-name/.test(h)
-    && /placeholder="Name or email address"/.test(h) && !/data-act="person-invite"/.test(h) && !/data-act="invite-new"|Invite a team member…/.test(h)
+    && /placeholder="Name or email address"/.test(h) && /data-act="person-invite"[^>]*>Add</.test(h) && />Add people</.test(h) && !/data-act="invite-new"|Invite a team member…/.test(h)
     && /<b>Ola Nowicka<\/b><small class="ad">ola@example\.com<\/small>/.test(h) && /data-person="e4e4[^"]*"/.test(h);
   out.si106b = /class="wrow" data-person-invited="3c3c/.test(h) && /marek\.nowicki@example\.com invited [^·]+ · awaiting acceptance/.test(ht)
     /* MOVED (the copywriter's short line): was "Microsoft does not vouch for this address, so their desk joins only once you confirm
@@ -6815,6 +6815,17 @@ await leg("si138", async () => {
     invites: [{ invite: "b2".repeat(16), address: "kit@example.com", at: NOW - 3600000, until: NOW + 86400000, claimed: 0 }],
     confirms: [{ ask: "c3".repeat(16), person: "4d".repeat(32), name: "Kit Confirm", address: "kit.confirm@example.com", provider: "microsoft", account: "personal", at: NOW - 3600000 }] },
     reason ? { reason } : { error: null })) } });
+  /* Read again on Try again, and with the page's own data once what is held has aged, where a failure nobody asked for leaves what was read. */
+  const again = async (source) => {
+    const whole = rows("").api.peopleList, no = rows("untrusted").api.peopleList; let give = no, n = 0;
+    const s = await teamOn(SIGNED, { source, api: { peopleList: () => { n++; return give(); } } }), drawn = () => /data-person-invited="b2b2/.test(s.main()) && !/data-people-unread/.test(s.main());
+    const out = [n === 1 && !drawn()];
+    await s.P.desksLoad(); await tick(); out.push(n === 1);
+    give = whole; await s.press("people-again"); await tick(); out.push(n === 2 && drawn());
+    give = no; s.P.S.people.at = 1; await s.P.desksLoad(); await tick(); out.push(n === 3 && drawn());
+    s.P.S.people.at = 1; s.P.S.people.unread = true; give = whole; await s.P.desksLoad(); await tick(); out.push(n === 4 && drawn());
+    return out.every(Boolean) || out;
+  };
   const scenario = async (source) => {
     const bad = await teamOn(SIGNED, Object.assign({ source }, rows("untrusted"))), good = await teamOn(SIGNED, Object.assign({ source }, rows("")));
     const pl = await teamOn(SIGNED, Object.assign({ source, lang: "pl" }, rows("untrusted")));
@@ -6825,6 +6836,8 @@ await leg("si138", async () => {
       nothingStale: !/data-people[^-]/.test(h) && !drawn.test(h),
       wholeAsBefore: !/data-people-unread/.test(g) && /data-people[^-]/.test(g) && /data-person-invited="b2b2/.test(g) && /data-person-confirm="c3c3/.test(g) && /data-person="[0-9a-f]{64}"/.test(g),
       polish: plainText(pl.main()).indexOf("Nie udało się wczytać pełnej listy członków zespołu.") >= 0,
+      once: (h.match(/data-people-unread/g) || []).length === 1 && />Try again</.test(h) && plainText(pl.main()).indexOf("Spróbuj ponownie") >= 0,
+      again: await again(source),
     };
   };
   const real = await scenario(undefined);
@@ -6841,7 +6854,7 @@ await leg("si138", async () => {
     planted[name] = r[part] === false ? "red" : "held";
   }
   const parts = Object.assign({}, real, { plants: PLANTS_OFF || Object.values(planted).every((v) => v === "red") });
-  check(Object.values(parts).every(Boolean),
+  check(Object.values(parts).every((x) => x === true),
     "si138 a people list the shell could not read whole is said on the Team screen in English and Polish, with no row, invitation or Join drawn"
     + " as current, and a whole list is drawn as before: " + Object.entries(parts).map(([k, v]) => k + "=" + v).join(" ") + " " + JSON.stringify(planted));
 });
@@ -7101,6 +7114,20 @@ await leg("si152", async () => {
   await no.press("key-end", { "data-v": H3 });
   await no.press("key-end-go", { "data-v": H3 });
   const refused = no.sx();
+  /* The wait is Account's own card, with Cancel and the page's link in it; what came back is said on the row, a cancel not at all. */
+  const waitFor = async (reply, lang) => {
+    let give = null;
+    const s = await studio(SIGNED, { lang: lang || "en", api: { licenceKeys: () => Promise.resolve(listed), licenceSignInStop: () => Promise.resolve({ stopped: true }), licenceKeyEnd: () => new Promise((r) => { give = r; }) } });
+    await s.press("key-end", { "data-v": H3 });
+    const going = s.press("key-end-go", { "data-v": H3 });
+    await new Promise((r) => setTimeout(r, 0));
+    const waits = s.sx(); give(reply); await going;
+    return { waits, then: s.sx() };
+  };
+  const SENT = { frame: "The licence service did not confirm that the computer was signed out. Try again.", vars: {}, why: "unreached" };
+  const lost = await waitFor({ error: null, keys: KEYS, ended: false, endReason: "unreached", endSaid: SENT }), lostPl = await waitFor({ error: null, keys: KEYS, ended: false, endReason: "unreached", endSaid: SENT }, "pl");
+  const stopped = await waitFor({ error: null, keys: KEYS, ended: false, endReason: "signin-cancelled", endSaid: null });
+  const away = await waitFor({ error: null, keys: KEYS.slice(0, 2), ended: false, endReason: "unreached", endSaid: SENT });
   const pl = await studio(SIGNED, { lang: "pl", api: { licenceKeys: () => Promise.resolve(listed) } });
   const plText = plainText(pl.sx());
   const unsigned = await studio(UNSIGNED, { api: { licenceKeys: () => Promise.resolve(listed) } });
@@ -7113,13 +7140,14 @@ await leg("si152", async () => {
     sent.push({ route, body: init && init.body ? JSON.parse(Buffer.from(init.body).toString("utf8")) : null });
     return route === "keys/list" ? { status: 200, body: JSON.stringify({ ok: true, keys: KEYS.map((k) => Object.assign({}, k, { you: k.you || undefined })) }) } : { status: 404, body: "{}" };
   };
-  let shellList = null, shellBad = null, pub = "";
+  let shellList = null, shellBad = null, shellSaid = {}, pub = "";
   try {
     await sh.mod.makeKey();
     pub = JSON.parse(fs.readFileSync(sh.file("signing-key.json"), "utf8")).public || "";
     fs.writeFileSync(sh.file("licence-service.json"), JSON.stringify({ by: "signin", provider: "microsoft", licenceRef: "5e".repeat(16) }));
     shellList = await sh.ask("studio:licence-keys");
     shellBad = await sh.ask("studio:licence-key-end", "not-a-handle");
+    for (const r of ["signin-timeout", "token", "unreached", "fault", "signin-cancelled", "fresh"]) { const x = await sh.mod.keyEndSaid(r); shellSaid[r] = x && x.frame; }
   } finally { answer = was; sh.done(); }
   const keyOf = (hex) => crypto.createPublicKey({ key: Buffer.concat([Buffer.from("302a300506032b6570032100", "hex"), Buffer.from(String(hex), "hex")]), format: "der", type: "spki" });
   const lb = (sent.find((x) => x.route === "keys/list") || {}).body;
@@ -7144,6 +7172,10 @@ await leg("si152", async () => {
       && plainText(rowOf(before, H3)).indexOf("Computer") >= 0,
     noName: [os.hostname(), "DESKTOP-"].every((n) => beforeText.indexOf(n) < 0),
     ended: ok.calls.includes("licenceKeyEnd:" + H2) && (after.match(/data-key-row="/g) || []).length === 2 && plainText(after).indexOf("That computer is signed out.") >= 0,
+    waits: /data-signin-account/.test(lost.waits) && plainText(lost.waits).indexOf("Finish signing in in the browser") >= 0 && /data-act="signin-stop"/.test(lost.waits),
+    said: plainText(rowOf(lost.then, H3)).indexOf(SENT.frame) >= 0 && !/data-act="signin-stop"/.test(lost.then) && plainText(rowOf(lostPl.then, H3)).indexOf("Usługa licencji nie potwierdziła wylogowania komputera.") >= 0,
+    cancelled: !/data-key-refused|data-key-ended/.test(stopped.then), gone: /data-key-ended/.test(away.then) && !/data-key-refused/.test(away.then),
+    reasons: /within five minutes/.test(shellSaid["signin-timeout"]) && /was not accepted/.test(shellSaid.token) && shellSaid.unreached === SENT.frame && shellSaid.fault === SENT.frame && shellSaid["signin-cancelled"] === null && shellSaid.fresh === null,
     refused: /data-key-refused/.test(rowOf(refused, H3)) && plainText(refused).indexOf("Signing it out needs a fresh sign-in in the browser.") >= 0,
     polish: plText.indexOf("Komputery, na których to konto jest zalogowane w Etiudzie Studio.") >= 0 && plText.indexOf("Ten komputer") >= 0,
     notSignedIn: !/data-computers/.test(unsigned.sx()),

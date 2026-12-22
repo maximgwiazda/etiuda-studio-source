@@ -272,17 +272,12 @@ async function paint(uses, roster, team, folder, lang, extra) {
     uses,
   }, extra || {});
   /* Moved (the Team page's rows open): what a member's row says of its catalog is in its opened part, one member open at a time,
-     so the members' page is read with each row opened in turn. The statistics block keeps its sayings. */
+     so the members' page is read with each row opened in turn. */
   const opened = [];
   for (const r of roster) { P.S.tpOpen = "d:" + r.id; P.paintDesks(); opened.push(home.node("#main").innerHTML); }
   P.S.tpOpen = "";
   const membersHtml = opened.join("\n");
-  P.S.screen = "project";
-  P.S.section = "stats";
-  P.S.stats = { folder, uses, head: [], rows: [], refused: [] };
-  P.paintStats();
-  const statsHtml = home.node("#main").innerHTML;
-  return { members: textOf(membersHtml), stats: textOf(statsHtml), membersHtml, statsHtml };
+  return { members: textOf(membersHtml), membersHtml };
 }
 /* Said in a plant's child as well, where plantOnce shows it only when a plant does not bite, and where a person
    running one check by CATALOG_USE_ONLY can see what went red. */
@@ -298,16 +293,13 @@ async function checkSa() {
   const row = rowOf(listed(w.share, w.project, w.team, [w.desk]), w.desk.id);
   if (!row || row.kind !== "edition" || row.n !== "2026-04-02" || row.importable) return no("890sa", "row " + JSON.stringify(row && { kind: row.kind, n: row.n, importable: row.importable }));
   const page = await paint(Use.forPage([row]), [w.desk], w.team, w.share);
-  /* Board 902: the rev first and the dated edition in parentheses after it. */
-  const said = "rev 3 (" + dayWords("2026-04-02", false) + "), published here";
   /* Moved (the members' row): the members' side names the catalog by its name, its edition and in use,
-     and the time as Last seen; the statistics block keeps "rev 3, published here" and "as of". */
-  /* Moved (a ruling: revision, never edition): was "edition 3". */
-  const both = /Harbour tide ?rev 3 in use/.test(page.members) && page.stats.includes(said) && page.members.includes("Last seen") && page.stats.includes("as of");
-  const noBtn = !page.membersHtml.includes("desk-import") && !page.statsHtml.includes("desk-import");
+     and the time as Last seen. */
+  const both = /Harbour tide ?rev 3 in use/.test(page.members) && page.members.includes("Last seen");
+  const noBtn = !page.membersHtml.includes("desk-import");
   const dumped = JSON.stringify(Use.forPage([row]));
-  const hidden = !page.members.includes(TITLE) && !page.stats.includes(BODY) && !dumped.includes(TITLE) && !dumped.includes(BODY) && !dumped.includes("sha256");
-  if (!(both && noBtn && hidden)) return no("890sa", JSON.stringify({ both, noBtn, hidden, members: page.members.slice(0, 240), stats: page.stats.slice(0, 400) }));
+  const hidden = !page.members.includes(TITLE) && !page.members.includes(BODY) && !dumped.includes(TITLE) && !dumped.includes(BODY) && !dumped.includes("sha256");
+  if (!(both && noBtn && hidden)) return no("890sa", JSON.stringify({ both, noBtn, hidden, members: page.members.slice(0, 240) }));
   return true;
 }
 async function checkSb() {
@@ -319,10 +311,9 @@ async function checkSb() {
   const row = rowOf(listed(w.share, w.project, w.team, [w.desk]), w.desk.id);
   if (!row || row.kind !== "own" || row.n !== "4" || !row.importable) return no("890sb", "row " + JSON.stringify(row && { kind: row.kind, n: row.n, importable: row.importable }));
   const page = await paint(Use.forPage([row]), [w.desk], w.team, w.share);
-  const said = "changed at the desk, from rev 4";
-  const both = /changed copy in use Import/.test(page.members) && page.stats.includes(said); /* Moved: the members' side says "changed copy" */
-  const btn = page.membersHtml.includes('data-act="desk-import"') && page.statsHtml.includes('data-act="desk-import"');
-  const hidden = !page.members.includes(OWN_BODY) && !page.stats.includes(OWN_BODY);
+  const both = /changed copy in use Import/.test(page.members); /* Moved: the members' side says "changed copy" */
+  const btn = page.membersHtml.includes('data-act="desk-import"');
+  const hidden = !page.members.includes(OWN_BODY);
   if (!(both && btn && hidden)) return no("890sb", JSON.stringify({ both, btn, hidden, members: page.members.slice(0, 240) }));
   return true;
 }
@@ -334,10 +325,9 @@ async function checkSc() {
   const row = rowOf(listed(w.share, w.project, w.team, [w.desk]), w.desk.id);
   if (!row || row.kind !== "other" || row.title !== OTHER_TITLE || !row.importable) return no("890sc", "row " + JSON.stringify(row && { kind: row.kind, title: row.title }));
   const page = await paint(Use.forPage([row]), [w.desk], w.team, w.share);
-  const said = "another catalog: " + OTHER_TITLE;
-  const both = new RegExp(OTHER_TITLE + " ?personal catalog in use Import").test(page.members) && page.stats.includes(said); /* Moved: "personal catalog" on the members' side */
-  const btn = page.membersHtml.includes('data-act="desk-import"') && page.statsHtml.includes('data-act="desk-import"');
-  const hidden = !page.members.includes(OTHER_BODY) && !page.stats.includes(TITLE);
+  const both = new RegExp(OTHER_TITLE + " ?personal catalog in use Import").test(page.members); /* Moved: "personal catalog" on the members' side */
+  const btn = page.membersHtml.includes('data-act="desk-import"');
+  const hidden = !page.members.includes(OTHER_BODY) && !page.members.includes(TITLE);
   if (!(both && btn && hidden)) return no("890sc", JSON.stringify({ both, btn, hidden, members: page.members.slice(0, 280) }));
   return true;
 }
@@ -423,9 +413,9 @@ async function checkSh() {
   if (!row || !row.waiting || !row.askedAt || row.importable) return no("890sh", "row " + JSON.stringify(row && { waiting: row.waiting, askedAt: row.askedAt, importable: row.importable }));
   const page = await paint(Use.forPage([row]), [w.desk], w.team, w.share);
   /* Moved (the copywriter's awaited import's line): the members' side reads "requested {DATE} · arrives when their desk next starts". */
-  const wait = /requested.*arrives.when.their.desk.next.starts/.test(page.members) && page.stats.includes("Waiting for this team member since");
-  const withdraw = page.membersHtml.includes('data-act="catalog-withdraw"') && page.stats.includes("Withdraw the request");
-  const noImport = !page.membersHtml.includes("desk-import") && !page.statsHtml.includes("desk-import");
+  const wait = /requested.*arrives.when.their.desk.next.starts/.test(page.members);
+  const withdraw = page.membersHtml.includes('data-act="catalog-withdraw"');
+  const noImport = !page.membersHtml.includes("desk-import");
   if (!(wait && withdraw && noImport)) return no("890sh", JSON.stringify({ wait, withdraw, noImport, members: page.members.slice(0, 280) }));
   return true;
 }
@@ -484,7 +474,7 @@ async function checkSk() {
     && !dumped.includes("teamKey") && !dumped.includes(hex) && !dumped.includes("TEAMKEYMARKER")
     && !dumped.includes(TITLE) && !dumped.includes("sha256");
   const page = await paint(pageRows, [desk], team, path.join(SCRATCH, "890sk"));
-  const html = page.membersHtml + page.statsHtml;
+  const html = page.membersHtml;
   const pageClean = !html.includes("teamKey") && !html.includes(hex) && !html.includes("TEAMKEYMARKER") && !html.includes(BODY);
   if (!(clean && pageClean)) return no("890sk", JSON.stringify({ clean, pageClean, dumped: dumped.slice(0, 300) }));
   return true;
@@ -508,9 +498,8 @@ async function checkSl() {
   }), w.desk.id);
   if (!item || item.movedOn !== true || item.sha256 !== got || !row || row.movedOn !== true) return no("890sl", JSON.stringify({ item: item && { movedOn: item.movedOn, sha256: item.sha256 }, row: row && row.movedOn }));
   const page = await paint(Use.forPage([row]), [w.desk], w.team, w.share);
-  /* Moved: where the member moved on, the members' side shows nothing of the old ask, only the catalog the
-     desk now uses; the statistics block keeps its sentence. */
-  const said = !page.members.includes("This team member now uses a different catalog.") && !/not imported/.test(page.members) && page.stats.includes("This team member now uses a different catalog.");
+  /* Moved: where the member moved on, the members' side shows nothing of the old ask, only the catalog the desk now uses. */
+  const said = !/not imported/.test(page.members) && page.members.includes(OTHER_TITLE);
   if (!said) return no("890sl", page.members.slice(0, 240));
   return true;
 }
@@ -596,22 +585,20 @@ async function checkSo() {
     const rows = [{ id: desk.id, name: desk.name, kind: "other", n: "", title: OTHER_TITLE, asOf: "2026-04-02T08:15:00.000Z",
       importable: false, waiting: true, askedAt: "2026-04-03T09:30:00.000Z" }];
     const page = await paint(Use.forPage(rows), [desk], teamOf(), path.join(SCRATCH, "890so"));
-    const both = (t) => page.members.includes(t) && page.stats.includes(t);
     /* Moved: the members' side says the moment as Last seen, in this machine's clock, and the ask's day. */
     /* Moved (the copywriter's written date): was "Last seen"; the year shows only when it is not this year. */
-    const local = /Last seen 2.Apr(.2026)?, 14:00/.test(page.members) && /as of 2.Apr(.2026)?, 14:00/.test(page.stats)
-      && /requested.3.Apr/.test(page.members) && /since 3.Apr(.2026)?, 15:15/.test(page.stats);
-    const sliced = /08:15|09:30/.test(page.members + page.stats);
+    const local = /Last seen 2.Apr(.2026)?, 14:00/.test(page.members) && /requested.3.Apr/.test(page.members);
+    const sliced = /08:15|09:30/.test(page.members);
     if (!local || sliced) return no("890so", JSON.stringify({ local, sliced, members: page.members.slice(0, 240) }));
     return true;
   } finally { process.env.TZ = zone; }
 }
 
-/* HOW AN ASK ENDS WHEN NOTHING LANDS, AND A FILE THAT DOES NOT OPEN, in the copywriter's sentences (board 890):
-   a roster desk whose in-use file does not open has a row saying so; a copy held back by answerRefusal is said in place of
-   Waiting, the file left where it is and Import offered again; an ask past its seven days is said with Import offered
+/* HOW AN ASK ENDS WHEN NOTHING LANDS, AND A FILE THAT DOES NOT OPEN:
+   a roster desk whose in-use file does not open has a row saying so; a copy held back by answerRefusal is marked in place of
+   Waiting, the file left where it is and Import offered again; an ask past its seven days is marked with Import offered
    again, and not once it was landed; an answer older than the ask is not an answer to it, so that row still waits. In
-   English and in Polish, word for word. */
+   English and in Polish. */
 async function checkSp() {
   const w = world("890sp");
   const lead = leadPair();
@@ -655,23 +642,14 @@ async function checkSp() {
     landed: !r(done).lapsed,
     "answered, then lapsed": r(both).refused === true && !r(both).lapsed && r(both).importable === true,
   };
-  const SAID = {
-    en: ["Studio could not open this team member's catalog file, so which catalog it uses is not known.",
-      "The copy that came back is not this team member's, so it was not imported. Import can be asked for again.",
-      "This team member did not answer within 7 days, so the request lapsed. Import can be asked for again."],
-    pl: ["Studio nie mogło otworzyć pliku katalogu tego członka zespołu, więc nie wiadomo, którego katalogu używa.",
-      "Kopia, która wróciła, nie pochodzi od tego członka zespołu, więc nie została zaimportowana. Można poprosić o nią ponownie.",
-      "Ten członek zespołu nie odpowiedział w ciągu 7 dni, więc prośba wygasła. Można poprosić o kopię ponownie."],
-  };
   const shown = [shut, held, late];
   const pages = {};
   for (const lang of ["en", "pl"]) pages[lang] = await paint(Use.forPage(shown.map(r)), shown, w.team, w.share, lang);
   /* Moved: the members' side folds the refused and the lapsed ask into one line, "not imported" with Import, and an unread
-     file shows no catalog line; the statistics block keeps each sentence. */
+     file shows no catalog line. */
   const NOT = { en: /not imported/, pl: /nie zaimportowano/ };
-  const said = ["en", "pl"].every((l) => SAID[l].every((t) => pages[l].stats.includes(t)) && (pages[l].members.match(new RegExp(NOT[l].source, "g")) || []).length === 2
-    && !SAID[l].some((t) => pages[l].members.includes(t)));
-  const noWait = !pages.en.members.includes("Waiting for this team member since") && !pages.en.stats.includes("Waiting for this team member since");
+  const said = ["en", "pl"].every((l) => (pages[l].members.match(new RegExp(NOT[l].source, "g")) || []).length === 2);
+  const noWait = !pages.en.members.includes("Waiting for this team member since");
   const presses = [held, late].every((d) => pages.en.membersHtml.includes('data-act="desk-import" data-id="' + d.id + '"'))
     && !pages.en.membersHtml.includes('data-act="desk-import" data-id="' + shut.id + '"');
   const wrong = Object.keys(states).filter((k) => !states[k]);
@@ -1675,7 +1653,6 @@ const PLANTS = [
   ["890sp", "src/catalog-use.mjs", "if (!(answered >= asked)) return false;", ""],
   ["890sp", "src/catalog-use.mjs", "const lapsed = !ask.waiting && ", "const lapsed = false && "],
   ["890sp", "src/catalog-use.mjs", "&& !done[ask.lapsedId];", ";"],
-  ["890so", "ui/app.js", "return localMinute(iso);", 'return String(iso || "").slice(0, 16).replace("T", " ");'],
   ["890sm", "src/team-watch.mjs", 'id + ":use=" + statOf(path.join(desks, id, "in-use.ec"))', 'id + ":use=" + "same"'],
   ["945f9a", "src/catalog-use.mjs", 'doc.sig.value = crypto.sign(null, askSignedBytes(doc), lead.privateKey).toString("hex"); /* plant:f9-pause-sign */', 'doc.sig.value = "";'],
   ["945f9b", "ui/app.js", "d.admitPaused && asks.length ?", "false && d.admitPaused && asks.length ?"],

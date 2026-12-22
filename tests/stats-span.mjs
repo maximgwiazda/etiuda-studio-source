@@ -2,7 +2,7 @@
  * on one clock. Each preset and a dragged range is written under the lead's key and read back as
  * that token. The band paints the six presets, tints the one in force, greys one that reaches
  * back before counting began, and a key moves a handle by a day or a week. An answer is left out
- * only when it counts a different period, and the note says that. A rolling period that ends on
+ * only when it counts a different period, and it is listed as missing for that reason. A rolling period that ends on
  * an earlier day still counts. A press that does not move an end writes nothing.
  *
  *     node tests/stats-span.mjs
@@ -57,6 +57,14 @@ function skip(line) {
 const said = (h) => String(h).replace(/<[^>]+>/g, " ").replace(/&quot;/g, '"').replace(/&amp;/g, "&")
   .replace(/&#39;/g, "'").replace(/\s+/g, " ").trim();
 
+/* The rows of what the figures leave out, each "name reason", in name order. */
+const missing = (h) => {
+  const m = /<section class="pane st-miss">[\s\S]*?<ul>([\s\S]*?)<\/ul>/.exec(h);
+  return m ? [...m[1].matchAll(/<li>([\s\S]*?)<\/li>/g)].map((x) => said(x[1])).sort().join(" | ") : "";
+};
+const otherPeriod = (names) => names.map((n) => n + " Counted for a different period.").sort().join(" | ");
+const otherPeriodPl = (names) => names.map((n) => n + " Dane liczone za inny okres.").sort().join(" | ");
+
 function sliceAt(src, marker) {
   const i = src.indexOf(marker);
   if (i < 0) throw new Error("the pinned shell has no " + marker);
@@ -108,6 +116,11 @@ async function led(name) {
   fs.mkdirSync(share, { recursive: true });
   const made = await Studio.newProject(root, "Span lamps", [{ code: "en", name: "English" }, { code: "pl", name: "Polish" }]);
   await Studio.setPublishFolder(made.dir, share);
+  /* The answers below name this catalog, so the project carries the id they name. */
+  for (const file of ["project.json", "draft.json"]) {
+    const at = path.join(made.dir, file);
+    fs.writeFileSync(at, jsonText(Object.assign(JSON.parse(fs.readFileSync(at, "utf8")), { id: "span-lamps" })));
+  }
   const keyAt = path.join(base, "lead-key.json");
   const lead = await makeKeyFile({ passphrase: PASS });
   fs.writeFileSync(keyAt, JSON.stringify(lead, null, 1) + "\n");
@@ -249,20 +262,14 @@ async function omitLeg() {
     screen: "project", section: "stats", stats: got,
   });
   home.page.paintStats();
-  const en = said(home.node("#main").innerHTML);
+  const en = missing(home.node("#main").innerHTML);
   const pl = loadPage({ api: {}, uiLang: "pl" });
   Object.assign(pl.page.S, home.page.S);
   pl.page.paintStats();
-  const po = said(pl.node("#main").innerHTML);
-  const named = names.join(", ");
-  check(uses === 4 && names.length === 2
-    && en.indexOf("These team members answered for a different period, so their figures are left out of this one:") >= 0
-    && en.indexOf("older Etiuda") < 0
-    && en.indexOf(named) >= 0 && en.indexOf("Lamp match") < 0
-    && po.indexOf("Dane tych członków zespołu dotyczą innego okresu, więc ich liczby nie są uwzględniane w tym okresie:") >= 0
-    && po.indexOf("starsza Etiuda") < 0 && po.indexOf(named) >= 0,
-    "559o a mismatched answer is left out and both teammates are named, in English and in Polish: uses "
-    + uses + " names " + JSON.stringify(names) + " en " + (en.indexOf("different period") >= 0));
+  const po = missing(pl.node("#main").innerHTML);
+  check(uses === 4 && names.length === 2 && en === otherPeriod(["Lamp old", "Wick old"]) && po === otherPeriodPl(["Lamp old", "Wick old"]),
+    "559o a mismatched answer is left out and both teammates are listed with the reason, in English and in Polish: uses "
+    + uses + " names " + JSON.stringify(names) + " " + JSON.stringify([en, po]));
   const one = await led("omit-one");
   const stay = pair(0x51), gone = pair(0x52);
   let oneTeam = withDesk(one.team, { id: stay.id, key: stay.key, box: crypto.randomBytes(32).toString("hex") }, "Lamp stay");
@@ -280,18 +287,15 @@ async function omitLeg() {
     screen: "project", section: "stats", stats: oneGot,
   });
   oneHome.page.paintStats();
-  const oneEn = said(oneHome.node("#main").innerHTML);
+  const oneEn = missing(oneHome.node("#main").innerHTML);
   const onePl = loadPage({ api: {}, uiLang: "pl" });
   Object.assign(onePl.page.S, oneHome.page.S);
   onePl.page.paintStats();
-  const onePo = said(onePl.node("#main").innerHTML);
+  const onePo = missing(onePl.node("#main").innerHTML);
   check(oneUses === 4 && oneNames.length === 1 && oneNames[0] === "Lamp gone"
-    && oneEn.indexOf("Lamp gone answered for a different period, so its figures are left out of this one.") >= 0
-    && oneEn.indexOf("older Etiuda") < 0
-    && onePo.indexOf("Dane członka zespołu Lamp gone dotyczą innego okresu, więc jego liczby nie są uwzględniane w tym okresie.") >= 0
-    && onePo.indexOf("starsza Etiuda") < 0
+    && oneEn === otherPeriod(["Lamp gone"]) && onePo === otherPeriodPl(["Lamp gone"])
     && (oneGot.rows || []).length === 2,
-    "559m a matched answer counts, the other period is named once, and its row stays in the table: uses "
+    "559m a matched answer counts, the other period is listed once, and the answer is still a row the reader holds: uses "
     + oneUses + " " + JSON.stringify(oneNames));
 }
 
@@ -359,21 +363,16 @@ async function staleLeg() {
     screen: "project", section: "stats", stats: got,
   });
   home.page.paintStats();
-  const en = said(home.node("#main").innerHTML);
+  const en = missing(home.node("#main").innerHTML);
   const pl = loadPage({ api: {}, uiLang: "pl" });
   Object.assign(pl.page.S, home.page.S);
   pl.page.paintStats();
-  const po = said(pl.node("#main").innerHTML);
+  const po = missing(pl.node("#main").innerHTML);
   const counted = uses === 9 && names.length === 1 && names[0] === "Lamp week"
     && (got.rows || []).length === 3;
-  const note = en.indexOf("Lamp week answered for a different period, so its figures are left out of this one.") >= 0
-    && en.indexOf("older Etiuda") < 0 && en.indexOf("Lamp yesterday") < 0 && en.indexOf("Lamp fresh") < 0
-    && po.indexOf("Dane członka zespołu Lamp week dotyczą innego okresu, więc jego liczby nie są uwzględniane w tym okresie.") >= 0
-    && po.indexOf("starsza Etiuda") < 0;
-  check(counted && note,
-    "559p a rolling-30 that ends yesterday counts, and a rolling-7 is left out with the period named: uses "
-    + uses + " names " + JSON.stringify(names) + " en " + (en.indexOf("different period") >= 0)
-    + " pl " + (po.indexOf("innego okresu") >= 0));
+  check(counted && en === otherPeriod(["Lamp week"]) && po === otherPeriodPl(["Lamp week"]),
+    "559p a rolling-30 that ends yesterday counts and covers the period, and a rolling-7 is left out and listed with the"
+    + " reason: uses " + uses + " names " + JSON.stringify(names) + " " + JSON.stringify([en, po]));
 }
 
 function fire(doc, type, ev) {

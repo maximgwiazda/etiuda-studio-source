@@ -23,8 +23,8 @@ const TEAM = "t-" + "14".repeat(8);
 const KEY_ID = "lead-harbour";
 const A = "k-a11ce0a11ce0a111";
 const B = "k-b22df0b22df0b222";
-const QUIET = "No new figures from Harbour since -.";
-const QUIET_PL = "Brak nowych danych od -: Harbour.";
+const QUIET = "Harbour No figures yet.";
+const QUIET_PL = "Harbour Jeszcze bez danych.";
 
 let asserted = 0, failed = 0;
 function check(cond, line) {
@@ -130,7 +130,7 @@ async function main() {
     const where = "C:\\harbour";
     const stats = {
       folder: "C:\\share", head: ["desk"], rows: [{ name: A, cells: ["Harbour lamp"] }],
-      refused: [], quiet: [{ desk: "Harbour", since: "-" }],
+      refused: [], quiet: [{ desk: "Harbour", since: "-" }], views: { answers: { desks: 0 } },
       live: { n: 1, time: "2026-10-07" }, span: "rolling-30",
       days: { from: "2026-09-17", to: "2026-10-15" },
     };
@@ -138,30 +138,25 @@ async function main() {
     P.S.screen = "project";
     P.S.section = "stats";
     P.S.stats = stats;
-    const views = ["words", "figures", "every"].map((v) => {
-      P.statsViewOf.set(where, v);
-      P.paintStats();
-      return home.node("#main").innerHTML;
-    });
+    P.paintStats();
+    const shown = home.node("#main").innerHTML;
     const pl = loadPage({ api: {}, uiLang: "pl" });
     pl.page.S.open = { dir: where, editions: [] };
     pl.page.S.screen = "project";
     pl.page.S.section = "stats";
     pl.page.S.stats = stats;
-    pl.page.statsViewOf.set(where, "figures");
     pl.page.paintStats();
     const polish = textOf(pl.node("#main").innerHTML);
     const empty = loadPage({ api: {}, uiLang: "en" });
     empty.page.S.open = { dir: where, editions: [] };
     empty.page.S.screen = "project";
     empty.page.S.section = "stats";
-    empty.page.S.stats = { folder: "C:\\share", head: [], rows: [], refused: [], quiet: [], live: { n: 0, time: "-" } };
-    empty.page.statsViewOf.set(where, "figures");
+    empty.page.S.stats = { folder: "C:\\share", head: [], rows: [], refused: [], quiet: [], views: { answers: { desks: 0 } }, live: { n: 0, time: "-" } };
     empty.page.paintStats();
     const bare = empty.node("#main").innerHTML;
-    return views.every(t => textOf(t).indexOf(QUIET) >= 0 && t.indexOf("ask-desks") < 0 && t.indexOf("sealed for epoch") < 0)
+    return textOf(shown).indexOf(QUIET) >= 0 && shown.indexOf("ask-desks") < 0 && shown.indexOf("sealed for epoch") < 0
       && polish.indexOf(QUIET_PL) >= 0 && polish.indexOf("sealed for epoch") < 0
-      && textOf(bare).indexOf("No new figures") < 0 && bare.indexOf("ask-desks") < 0
+      && textOf(bare).indexOf("Missing from these figures") < 0 && bare.indexOf("ask-desks") < 0
       && textOf(bare).indexOf("sealed for epoch") < 0 && textOf(bare).indexOf("unopened") < 0;
   });
 

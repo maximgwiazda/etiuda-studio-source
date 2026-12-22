@@ -11,8 +11,6 @@
  *
  *   rw3  the Desks screen says what the team key means for the lead, in English and in Polish, and no epoch: held, made
  *        new when a member was removed, or not held by this Studio
- *   rw4  a desk's catalog in use reads as a rev where it is the lead's catalog changed at the desk, and as its dated
- *        edition where it is one published here, in both languages
  *
  * Each check is planted red first: the child runs that one check against the planted source and must print PLANT-RED,
  * and the source is put back by its sha256 before the next plant. The green run is this process.
@@ -64,13 +62,7 @@ async function desksText(lang, o) {
     uses: [],
   }, o || {});
   P.paintMain();
-  const team = textOf(home.node("#main").innerHTML);
-  /* MOVED 2026-12-02 (the Team page redrawn): what a desk's catalog in use reads as stands on the statistics block's list, where the sayings
-     these checks read are kept; the Team page's opened row names the catalog and its edition (tests/team-page.mjs). */
-  P.S.screen = "project"; P.S.section = "stats";
-  P.S.stats = { folder: "C:\\share", uses: P.S.desks.uses, head: [], rows: [], refused: [] };
-  P.paintStats();
-  return team + " " + textOf(home.node("#main").innerHTML);
+  return textOf(home.node("#main").innerHTML);
 }
 
 async function checkRw3() {
@@ -92,29 +84,12 @@ async function checkRw3() {
   return true;
 }
 
-async function checkRw4() {
-  const rows = [
-    { id: "k-0a1b2c3d4e5f6071", name: "Pier desk", kind: "own", n: "4", asOf: "2026-04-02T08:15:00.000Z", importable: true },
-    { id: "k-1b2c3d4e5f607182", name: "Dock desk", kind: "edition", n: "2026-04-02b", asOf: "2026-04-02T08:15:00.000Z" },
-  ];
-  const roster = rows.map((r) => ({ id: r.id, name: r.name, own: "", key: r.id.slice(2), admitted: true, kind: "desk", door: "code" }));
-  const o = { uses: rows, team: { id: "t-0f1e2d3c4b5a6978", epoch: 1, sealed: true, lists: true, exportsSealed: false, relay: true, roster } };
-  const en = await desksText("en", o), pl = await desksText("pl", o);
-  const ok = en.includes("changed at the desk, from rev 4") && en.includes("revision " + ed("2026-04-02b") + ", published here")
-    && pl.includes("zmieniony na stanowisku, na podstawie wersji 4") && pl.includes("wydanie " + ed("2026-04-02b", true) + ", opublikowane tutaj")
-    && !/edition 4|wydanie 4/.test(en + pl);
-  if (!ok) return no("rw4", JSON.stringify({ en: en.slice(en.indexOf("Pier desk"), en.indexOf("Pier desk") + 160),
-    pl: pl.slice(pl.indexOf("Pier desk"), pl.indexOf("Pier desk") + 160) }));
-  return true;
-}
-
-const CHECKS = { rw3: checkRw3, rw4: checkRw4 };
+const CHECKS = { rw3: checkRw3 };
 
 /* Each plant puts one old wording back. */
 const PLANTS = [
   /* RE-AIMED 2026-12-02: the Team key row's words are gone, so rw3's plant now lifts the line for a key not held. */
   ["rw3", "ui/app.js", ': t && t.sealed && !d.keyHeld ? T("This Studio does not hold the team\'s current key, so a sealed publish waits for it.")', ': false ? ""'],
-  ["rw4", "ui/app.js", 'T("changed at the desk, from rev {N}", { N: revText(u.n || "", u.dated) })', 'T("edition {N}, changed at the desk", { N: u.n || "" })'],
 ];
 
 function plantOnce(id, rel, from, to) {

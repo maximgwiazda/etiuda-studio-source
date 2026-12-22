@@ -263,11 +263,9 @@ const withField = {
   lang: painted(covers.lang),
   /* MOVED (B1b): key and keyRestore, the key's backup and restore covers, went with the key's backup copy. */
   publish: pubWarn,
+  teamNew: painted(cover("team", { teamWant: "new" })),
 };
-const kindOf = {};
-/* Moved: the team's covers that asked where a team meets, Seal and Start the new team over another lead's, are
-   gone; the team made on its own is the one cover with a press and no field. */
-const started = painted(cover("team", { teamWant: "new" }));
+const kindOf = { teamNew: "team" };
 const went = {}, wrong = [];
 for (const [name, box] of Object.entries(withField)) {
   pressed.length = 0;
@@ -276,12 +274,8 @@ for (const [name, box] of Object.entries(withField)) {
   if (!box.typed || !box.act || r.act !== box.act || pressed.join() !== box.act) wrong.push(name);
 }
 pressed.length = 0;
-/* MOVED (Make a team asks nothing): Start a team on the Etiuda relay and its Team name field are gone; the team bubble for teamWant "new"
-   opens only to say a refusal, so it has no field. It said: "ce17 from nothing, each cover with a field presses its own solid button,
-   Start a team on the Etiuda relay among them with its Team name field (ce20 holds its Enter)". */
-pressed.length = 0;
-check(wrong.length === 0 && !started.typed && started.act === "cover-close",
-  "ce17 from nothing, each cover with a field presses its own solid button, and Make a team's refusal bubble has no field, only Close"
+check(wrong.length === 0 && withField.teamNew.act === "do-team-new",
+  "ce17 from nothing, each cover with a field presses its own solid button, Make a team among them with its Team name field"
   + " (ce20 holds its Enter): " + JSON.stringify(went) + (wrong.length ? "; wrong " + wrong.join() : ""));
 
 /* ---- AN IME'S ENTER -----------------------------------------------------------------------------------------------------
@@ -324,25 +318,23 @@ check(pressed.join() === "cover-close" && escErrs.length === 0,
   "ce19 Escape in Add a language's code, through every keydown listener, presses only Cancel's act: " + pressed.join()
   + (escErrs.length ? "; threw " + escErrs.join(" | ") : ""));
 
-/* ENTER ON A COVER WITH NO TEXT FIELD.
-   Start a team on the Etiuda relay: a team made for the first time, with no field unless
-   the trial is offered, and Enter starts it (ce20). Every other cover with no field is a confirmation, and an Enter
+/* ENTER IN A NEW TEAM'S NAME makes the team (ce20).
+   ENTER ON A COVER WITH NO TEXT FIELD. A cover with no field is a confirmation, and an Enter
    still held from the last field must not press it: Remove, Cancel an opened invitation, Hand over, Move the team,
    Discard, and the team's Seal, Start the new team and automatic joining (ce21). Enter in Add a
    language's code still adds it (in New project's name until New catalog became a page, board 1019 (12)). */
 const relayStart = painted(cover("team", { teamWant: "new" }));
 pressed.length = 0;
-const rs = nowhere("team", relayStart);
+P.S.cover = "team";
+const rs = key(field("INPUT", "teamNewName", { closest: (sel) => (sel === "#dlg" ? relayStart : null) }));
 
 const rsPressed = pressed.join();
 pressed.length = 0;
 P.S.cover = "lang";
 const named = key(field("INPUT", "newLang", { closest: (sel) => (sel === "#dlg" ? withField.lang : null) }));
 const kept = named.act === "do-lang-new" && named.prevented && pressed.join() === "do-lang-new";
-/* MOVED (Make a team asks nothing): the cover that started a team is gone, so no cover is marked data-enter. It said: "ce20 Enter on
-   Start a team on the Etiuda relay, its Team name field and all, starts it, and Enter in a text field still presses". */
-check(!relayStart.typed && !relayStart.enter && rs.act === "" && rsPressed === "" && kept,
-  "ce20 Enter on Make a team's refusal bubble, which has no field and no marked press, presses nothing, and Enter in a text field still"
+check(relayStart.typed && !relayStart.enter && rs.act === "do-team-new" && rsPressed === "do-team-new" && kept,
+  "ce20 Enter in a new team's name presses its Confirm, as Enter in a text field"
   + " presses: " + JSON.stringify({ act: relayStart.act, marked: relayStart.enter, pressed: rsPressed })
   + (kept ? "" : "; name " + named.act));
 
@@ -384,8 +376,7 @@ copyPlants({
   root: ROOT, self: SELF, label: "cover-enter", onlyVar: "COVER_ENTER_ONLY", check, skip,
   plants: [
     { mark: "f11-enter", leg: "ce21", rel: "ui/app.js", line: "" },
-    /* RE-AIMED (Make a team asks nothing): was the cover's foot taken away; now its Close marked data-enter, which Enter would press. */
-    { mark: "ton-cover", leg: "ce20", rel: "ui/app.js", line: "        + '<button class=\"btn solid\" data-act=\"cover-close\" data-enter>' + esc(T(\"Close\")) + \"</button></div>\";" },
+    { mark: "ton-cover", leg: "ce20", rel: "ui/app.js", line: "        + \"</div>\";" },
     { mark: "reset-word-enter", leg: "ce22", rel: "ui/app.js", line: "" },
     /* the empty note's Enter taken away: the note box is a textarea like any other again */
     { mark: "pn-empty-enter", leg: "ce10", rel: "ui/app.js", line: "      && false;" },

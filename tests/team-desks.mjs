@@ -275,7 +275,7 @@ async function teamHome() {
    - it shows with one team and with several, and not with none (the empty state offers Make a team instead)
    - MOVED 2026-11-26 (findings 29 and 31: a team is made on its own). Was: pressed with no catalog free of a team it said so; with one
      it went straight to that catalog's Make a team; with several it listed them. Then the press opened the team cover at once; now
-     (Make a team asks nothing) it makes the team at once, whatever the Library holds, sending nothing of a catalog or a name. */
+     it asks for the team's name alone, whatever the Library holds, and sends nothing of a catalog. */
 async function teamAnother() {
   const { loadPage } = await import("./page-stand-in.mjs");
   const mk = (id, name, dir) => ({ id, name, dir, rev: 1, counts: { cards: 1 } });
@@ -308,7 +308,7 @@ async function teamAnother() {
   const show = async () => { Object.assign(P.S, { open: null, screen: "projects", home: "overview", projects, teams, teamTab: 0, teamPickDir: "", teamDir: "",
     desks: null, desksLoadedFor: "", cover: null, teamWant: "", host: { tour: { offered: true } } });
     await P.ACTS.home({ getAttribute: (k) => (k === "data-v" ? "team" : null) }); await wait(); };
-  const press = async () => { made.length = 0; await P.ACTS["team-new"](); await wait(); };
+  const press = async () => { made.length = 0; await P.ACTS["team-new"](); await P.ACTS["do-team-new"](); await wait(); };
   const opened = () => P.S.cover !== "team" && made.join() === "0" && P.S.teamPickDir === "" && !/data-act="team-start-at"/.test(main())
     && !/Every catalog in the Library has a team already|There is no catalog in the Library yet|Which catalog/.test(main());
 
@@ -1299,10 +1299,10 @@ async function main(argv) {
     Object.assign(Q.S, { open, screen: "projects", home: "team", teamDir: open.dir, lang: "en" });
     await Q.desksLoad();
     const h = pg.node("#main").innerHTML, field = /<input class="tp-field" data-person-invite [^>]*>/.exec(h);
-    const want = lang === "pl" ? "Imię i nazwisko lub adres e-mail" : "Name or email address";
-    return !!field && field[0].indexOf('placeholder="' + want + '"') >= 0 && field[0].indexOf('aria-label="' + want + '"') >= 0;
+    const want = lang === "pl" ? "Imię i nazwisko lub adres e-mail" : "Name or email address", add = lang === "pl" ? "Dodaj osoby" : "Add people";
+    return !!field && field[0].indexOf('placeholder="' + want + '"') >= 0 && field[0].indexOf('aria-label="' + add + ": " + want + '"') >= 0 && h.indexOf(">" + add + "</label>") >= 0;
   };
-  await leg("td4d2 the invitation field says it takes a name or an email address: placeholder and label, in English and in Polish", async () =>
+  await leg("td4d2 the invitation field says it takes a name or an email address: placeholder and spoken name, under the label Add people, in English and in Polish", async () =>
     (await inviteWords(undefined, "en")) && (await inviteWords(undefined, "pl")));
   if (PLANTS_OFF) skip("td4d3 plant:invite-words puts the address-only words back, and td4d2 turns red (ETIUDA_PLANTS=off)");
   else await leg("td4d3 plant:invite-words puts the address-only words back, and td4d2 turns red", async () => {
@@ -1630,8 +1630,7 @@ async function main(argv) {
     P.S.cover = null; P.S.teamWant = ""; P.S.err = null;
     answer = facts({ file: "none", team: null });
     await P.desksLoad();
-    /* MOVED (Make a team asks nothing): was "which opens the team cover" (Revisions travel through the Etiuda relay sealed, do-team-new);
-       the press asks the shell to make the team at once, sending nothing of a catalog or a name. */
+    /* The press asks for the team's name, and its Confirm has the shell make the team, sending nothing of a catalog, nor a name where the default stands. */
     /* On a page of its own, so the team it makes is no other leg's. */
     const made = [];
     const mk = loadPage({ api: Object.assign({}, api, { teamNew: async (...a) => { made.push(a.length); return { created: true, relay: true, team: { id: "t-0123456789abcdef" } }; } }), uiLang: "en" });
@@ -1639,7 +1638,9 @@ async function main(argv) {
     answer = facts({ file: "none", team: null });
     await mk.page.desksLoad();
     await mk.page.ACTS["team-new"]();
-    const coverOpened = mk.page.S.cover !== "team" && made.join() === "0";
+    const askedFirst = mk.page.S.cover === "team" && made.length === 0;
+    await mk.page.ACTS["do-team-new"]();
+    const coverOpened = askedFirst && mk.page.S.cover !== "team" && made.join() === "0";
     const dlgOk = true;
     P.S.cover = null; P.S.teamWant = ""; P.S.err = null;
     answer = facts();
@@ -2024,9 +2025,8 @@ async function main(argv) {
      reaches one anyway asks the shell for nothing and is answered in the sentence. */
   /* team-new and do-team-new replace team-make, team-fresh, team-seal and do-team-seal, which went with the Publishing switch and the cover that
      asked where a team meets (2026-11-26). */
-  /* MOVED (B1b): key-aside, key-restore and do-key-restore left the list with their screens. MOVED (Make a team asks nothing): do-team-new
-     is drawn on no button now, Make a team's press being team-new itself; its press below still asks the shell for nothing. */
-  const HELD_ACTS = ["team-new", "team-handover",
+  /* MOVED (B1b): key-aside, key-restore and do-key-restore left the list with their screens. */
+  const HELD_ACTS = ["team-new", "do-team-new", "team-handover",
     "do-team-handover"];
   const LINE = "This Studio's saved data were written by Etiuda Studio 2.3.0 or newer, so this version leaves them untouched."
     + " Installing Etiuda Studio 2.3.0 or newer opens them as they were.";

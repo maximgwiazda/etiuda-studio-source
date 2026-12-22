@@ -4,19 +4,19 @@
  *
  * An answer answerRefusal finds nothing wrong with, but which the pinned loader refuses, kept its row at "Waiting for this
  * desk" and, once the ask lapsed, said the desk did not answer, which is false. Now the landing says such a copy is not a
- * catalog it can open, the shell records that against the ask and the copy, and the row says the copy came back and could
- * not be opened as a catalog, with the loader's reason where it carries no card's words; the same copy is not landed again.
+ * catalog it can open, the shell records that against the ask and the copy, and the desk's line says not imported; the
+ * row keeps the loader's reason where it carries no card's words, and the same copy is not landed again.
  *
  *   un1  a live ask answered with a copy the loader refuses: nothing is written to the projects folder, the refusal is
- *        recorded, and the row says the copy came back and why, in English and in Polish, with Import offered again, and
- *        neither Waiting nor "did not answer"
- *   un2  the same once the ask has lapsed: still said as answered, never as "did not answer"; and a copy written since the
+ *        recorded with its reason, and the line says not imported, in English and in Polish, with Import offered again,
+ *        and neither Waiting nor "did not answer"
+ *   un2  the same once the ask has lapsed: still held as answered, never as lapsed; and a copy written since the
  *        ask that has not landed yet is no lapse either
  *   un3  the copy recorded is not handed to the landing again, and another copy from the desk is
- *   un4  a copy written since the ask that no key this Studio holds opens is said as come back and not opened, with no
- *        reason, and never as "did not answer"
- *   un5  CONTROLS: an ask that lapsed with no copy written since still says the desk did not answer, and a copy older than
- *        a live ask still waits
+ *   un4  a copy written since the ask that no key this Studio holds opens is marked unopened, with no reason, and
+ *        never as lapsed
+ *   un5  CONTROLS: an ask that lapsed with no copy written since is marked lapsed, and a copy older than a live ask
+ *        still waits
  *   un6  the shell records the refusal through noteUnopened and its ledger keeps it
  *   un7  a copy refused for a line that carries card words keeps those words out of the Error's message, which the
  *        shell writes to its log, as well as off the row
@@ -50,9 +50,9 @@ const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const D = Engine.deskRules();
 const SEAL = Engine.sealRules();
 
-const CAME_BACK = "This team member's copy came back, but Studio could not open it as a catalog file, so nothing was imported.";
-const WHY = "What stopped it: reply c-lantern-shift: no title in en, the primary language";
-const CAME_BACK_PL = "Kopia od tego członka zespołu wróciła, ale Studio nie mogło otworzyć jej jako pliku katalogu, więc nic nie zaimportowano.";
+/* The Team page's one line for an ask that landed nothing. */
+const NOT = "not imported";
+const NOT_PL = "nie zaimportowano";
 const NO_ANSWER = "did not answer";
 const WAITING = "Waiting for this desk";
 
@@ -155,18 +155,11 @@ async function paint(rows, desk, lang) {
       roster: [{ id: desk.id, name: desk.name, own: "", key: desk.id.slice(2), admitted: true, kind: "desk", door: "code" }] },
     uses: Use.forPage(rows),
   };
-  /* Moved: the Team page's opened row folds a refused, lapsed or unopened ask into one line, "not imported"
-     with Import, so each sentence these checks read stands on the statistics block's list of what each desk uses, which keeps them; the member's
-     opened row is read beside it. */
+  /* The Team page's opened row folds a refused, lapsed or unopened ask into one line, "not imported" with Import. */
   P.S.tpOpen = "d:" + desk.id;
   P.paintMain();
-  const members = home.node("#main").innerHTML;
-  P.S.tpOpen = "";
-  P.S.screen = "project"; P.S.section = "stats";
-  P.S.stats = { folder: "C:\\share", uses: Use.forPage(rows), head: [], rows: [], refused: [] };
-  P.paintStats();
-  const html = home.node("#main").innerHTML + "\n" + members;
-  return { text: textOf(html), html, members: textOf(members) };
+  const html = home.node("#main").innerHTML;
+  return { text: textOf(html), html };
 }
 function no(id, why) {
   console.error(id + " " + why);
@@ -197,13 +190,14 @@ async function checkUn1() {
     due: got.length, noted: one.noted === true, frame: one.err && one.err.unopened && one.err.unopened.why && one.err.unopened.why.frame,
     written: written.length,
     row: { unopened: row.unopened, waiting: row.waiting, lapsed: row.lapsed, refused: row.refused, importable: row.importable },
-    en: en.text.includes(CAME_BACK) && en.text.includes(WHY) && !en.text.includes(WAITING) && !en.text.includes(NO_ANSWER),
-    pl: pl.text.includes(CAME_BACK_PL) && /Powód: odpowiedź c-lantern-shift/.test(pl.text),
+    why: !!row.why,
+    en: en.text.includes(NOT) && !en.text.includes(WAITING) && !en.text.includes(NO_ANSWER),
+    pl: pl.text.includes(NOT_PL),
     press: en.html.includes('data-act="desk-import" data-id="' + w.desk.id + '"'),
   };
   const ok = facts.due === 1 && facts.noted && facts.frame === "reply {ID}: no title in {LANG}, the primary language" && facts.written === 0
     && row.unopened === true && !row.waiting && !row.lapsed && !row.refused && row.importable === true
-    && facts.en && facts.pl && facts.press;
+    && facts.why && facts.en && facts.pl && facts.press;
   if (!ok) return no("un1", JSON.stringify(Object.assign(facts, { enText: en.text.slice(en.text.indexOf("Quay desk"), en.text.indexOf("Quay desk") + 260),
     plText: pl.text.slice(pl.text.indexOf("Quay desk"), pl.text.indexOf("Quay desk") + 260) })));
   return true;
@@ -245,8 +239,7 @@ async function checkUn4() {
   w.order(false);
   const row = w.row();
   const en = await paint([row], w.desk, "en");
-  const ok = row.unopened === true && !row.lapsed && !row.why && en.text.includes(CAME_BACK) && !en.text.includes("What stopped it")
-    && !en.text.includes(NO_ANSWER);
+  const ok = row.unopened === true && !row.lapsed && !row.why && en.text.includes(NOT) && !en.text.includes(NO_ANSWER);
   if (!ok) return no("un4", JSON.stringify({ row: { unopened: row.unopened, lapsed: row.lapsed, why: row.why }, en: en.text.slice(-260) }));
   return true;
 }
@@ -258,7 +251,7 @@ async function checkUn5() {
   late.answer(goodDoc());
   late.order(true);
   const l = late.row();
-  const ok = s.lapsed === true && !s.unopened && sp.text.includes("This team member did not answer within 7 days")
+  const ok = s.lapsed === true && !s.unopened && sp.text.includes(NOT)
     && l.waiting === true && !l.unopened && !l.lapsed;
   if (!ok) return no("un5", JSON.stringify({ silent: { lapsed: s.lapsed, unopened: s.unopened }, late: { waiting: l.waiting, unopened: l.unopened } }));
   return true;
@@ -290,7 +283,7 @@ async function checkUn7() {
   const en = await paint([row], w.desk, "en");
   const leaked = words.split(" ").filter((x) => message.includes(x) || en.text.includes(x) || JSON.stringify(w.ledger).includes(x));
   const ok = got.length === 1 && one.noted === true && /does not open as a catalog$/.test(message) && !leaked.length
-    && row.unopened === true && !row.why && en.text.includes(CAME_BACK) && !en.text.includes("What stopped it");
+    && row.unopened === true && !row.why && en.text.includes(NOT);
   if (!ok) return no("un7", JSON.stringify({ due: got.length, noted: one.noted, message, leaked, unopened: row.unopened }));
   return true;
 }
@@ -301,7 +294,7 @@ const PLANTS = [
   ["un7", "src/studio.mjs", '(line && clean ? ": " + line : "")', '(line ? ": " + line : "")', "txau-clean"],
   ["un1", "src/studio.mjs", "  if (why) throw unopenedCopy(why);\n", "", "txau-throw"],
   ["un1", "src/catalog-use.mjs", "const unopened = answered && !refused && (!ans || !!record);", "const unopened = false;", "txau-unopened"],
-  ["un1", "ui/app.js", "if (u.unopened) html +=", "if (false) html +=", "txau-row"],
+  ["un1", "ui/team-page.js", 'u.lapsed || u.unopened) ? "not"', 'u.lapsed) ? "not"', "tp-imp-not"],
   ["un2", "src/catalog-use.mjs", "if (!(Number.isFinite(until) && until > Date.now())) return \"an ask past its seven days\";", "", "s0b-st-live"],
   ["un3", "src/catalog-use.mjs", "    if (unopenedOf(ledger, String(ask.id || \"\"), ans)) return;\n", "", "txau-skip"],
   ["un4", "src/catalog-use.mjs", "(!ans || !!record)", "(false || !!record)", "txau-unopened"],

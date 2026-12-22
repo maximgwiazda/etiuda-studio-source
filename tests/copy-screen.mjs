@@ -111,11 +111,7 @@ function paint(lang, uses) {
     opened[u.name] = at < 0 ? "" : h.slice(at, nx < 0 ? h.length : nx);
   }
   P.S.tpOpen = "";
-  P.S.screen = "project";
-  P.S.section = "stats";
-  P.S.stats = { folder: "C:/share", uses, head: [], rows: [], refused: [] };
-  P.paintStats();
-  return { html, text: flat(Object.values(opened).join(" ")), opened, stats: home.node("#main").innerHTML, page: P };
+  return { html, text: flat(Object.values(opened).join(" ")), opened, page: P };
 }
 const el = (attrs) => ({ getAttribute: (k) => (attrs[k] == null ? null : attrs[k]) });
 
@@ -142,9 +138,6 @@ function shown(lang) {
     "962s3b " + lang + " a locked box shows the locked line and no copy");
   check(!quiet.includes(LOCKED_LINE[lang]) && !quiet.includes("desk-import") && !flat(quiet).includes(LINE[lang]),
     "962s3c " + lang + " a row that carries no copies and no locked mark shows neither the copies nor the locked line");
-  check(!page.stats.includes(HEAD[lang]) && !page.stats.includes(MARK[lang]) && !page.stats.includes("desk-import")
-    && !page.stats.includes(LOCKED_LINE[lang]),
-    "962s3c " + lang + " the statistics block shows none of the copy lines");
   return page;
 }
 

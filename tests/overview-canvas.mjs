@@ -58,9 +58,8 @@
  *   oc19 a catalog listed while the reads run is read by the same pass, and so is one listed after they ended
  *
  * WHILE THIS STUDIO LEADS NO TEAM:
- *   oc20 the pointer pressed on Make a team, beside "This Studio leads no team yet.", makes the team at once: the press lands on the
- *        button itself (the topmost element at its centre), the shell is asked once with no name, and no cover opens (MOVED, Make a
- *        team asks nothing: was "opens the team cover, and the cover's Start the new team stands")
+ *   oc20 the pointer pressed on Make a team, beside "This Studio leads no team yet.", asks for its name: the press lands on the
+ *        button itself (the topmost element at its centre), the bubble hangs from it with the name in hand, and Enter has the shell asked once
  *
  * NO NEW CATALOG CARD (the + tab makes one):
  *   oc21 with no catalog open, the catalogs' column holds no New catalog card and, beside the teams' vacant area, a vacant area of its
@@ -100,6 +99,9 @@
  *        name does; its chip with an act does that act and opens nothing; the port's outer half, a right press, a press begun on the card
  *        and ended off it, one begun on the chip and ended on the card, and a drag that selects the rev open nothing, while a plain press with the rev still selected opens; Enter on the card
  *        and on its name opens once each; the card stays one group holding one link of its name; an open card's empty ground opens nothing
+ *
+ *   oc30 a long name on a team's card is cut with the fade at the card's width at 1440 and at 900 wide, its revision beside it and the whole
+ *        name in its tooltip
  *
  * Each plant below turns its check red in a scratch copy of the tree (tests/plant-copy.mjs). ETIUDA_PLANTS=off (a merge's area
  * run) skips them and counts each as skipped.
@@ -187,14 +189,15 @@ async function boot(browser, w, h, o) {
         lint: { errors: 0, warnings: 0, awaiting: 0, suggestions: 0, rows: [] } }),
       changesSince: async () => ({ error: null, rev: 0, list: [] }),
       desks: async (dir) => { (window.__desks = window.__desks || []).push(String(dir)); return { error: null }; },
-      licence: async () => ({ error: null, licence: { status: "active" }, signIn: [] }),
-      teamNew: async (...a) => { (window.__made = window.__made || []).push(a.length); return { error: null, created: true, relay: true, team: { id: "t-0123456789abcdef" } }; },
+      licence: async () => ({ error: null, licence: { status: "active" }, signIn: [], accountName: o.account }),
+      teamNew: async (...a) => { window.__madeName = a[0]; (window.__made = window.__made || []).push(a.length); return { error: null, created: true, relay: true, team: { id: "t-0123456789abcdef" } }; },
     };
     /* the followed team, and the shell's signal that it changed (oc9 sets a new one and calls the signal) */
     if (o.gated) window.__hold = new Promise((r) => { window.__open = r; });
     window.__follow = o.follow || null;
     base.followState = async () => ({ error: null, follow: window.__follow });
     base.onFollowChanged = (fn) => { window.__followChanged = fn; };
+    base.onLicenceChanged = (fn) => { window.__licChanged = fn; };
     window.STUDIO = new Proxy(base, { get(t, k) {
       if (k in t) return t[k];
       if (typeof k !== "string" || k === "then") return undefined;
@@ -685,7 +688,8 @@ async function main() {
     }
     if (on("oc20")) {
       /* one catalog, closed, and no team led: the canvas's team column offers Make a team */
-      const page = await boot(browser, 1440, 900, { catalogs: [cat(0)], tabs: [], teams: [] });
+      const page = await boot(browser, 1440, 900, { catalogs: [cat(0)], tabs: [], teams: [], account: "Stanislaw Nowak" });
+      await page.evaluate(() => window.__licChanged && window.__licChanged()); await sleep(200);
       const sel = '#main .tcol [data-act="team-new"]';
       const hit = await page.evaluate((s) => {
         const b = document.querySelector(s);
@@ -696,10 +700,14 @@ async function main() {
       }, sel);
       if (hit.button) await page.click(sel);
       await sleep(300);
-      const after = await page.evaluate(() => ({ scrim: !document.querySelector("#scrim").hidden, made: (window.__made || []).join() }));
+      /* its bubble hangs from the button with the name's field in hand, the whole of it chosen, and Enter confirms */
+      const asked = await page.evaluate(() => { const f = document.querySelector("#dlg #teamNewName"); return { bub: document.querySelector("#dlg").classList.contains("bub"), field: !!f && document.activeElement === f, chosen: !!f && f.selectionStart === 0 && f.selectionEnd === f.value.length, value: f && f.value, made: (window.__made || []).length }; });
+      await page.keyboard.type("Night shift");
+      await page.keyboard.press("Enter"); await sleep(300);
+      const after = await page.evaluate(() => ({ scrim: !document.querySelector("#scrim").hidden, made: (window.__made || []).join(), name: window.__madeName }));
       await page.close();
-      check(hit.button && hit.onIt && !after.scrim && after.made === "0",
-        "oc20 the pointer on Make a team, beside the line that this Studio leads no team, lands on the button and makes the team at once, asking nothing", { hit, after });
+      check(hit.button && hit.onIt && asked.bub && asked.field && asked.chosen && asked.value === "Stanislaw Nowak's team" && asked.made === 0 && !after.scrim && after.made === "1" && after.name === "Night shift",
+        "oc20 the pointer on Make a team, beside the line that this Studio leads no team, lands on the button; its bubble hangs from it with the team's name in hand, and Enter makes the team by the name typed", { hit, asked, after });
     }
     if (on("oc21")) {
       const read = (page) => page.evaluate(() => {
@@ -917,6 +925,22 @@ async function main() {
       await page.close();
       check(Object.values(seen).every((r) => r.bad.length === 0 && r.curved >= 2) && seen.many.n === 10 && seen.down.falls === 3 && seen.narrow.room < 64,
         "oc28 the wires into one team card turn at lanes of their own: joined at the half-way height with equal tangents, evenly spaced, centred, in the order that does not cross, with room for their bends, for ten catalogs, three pushed down, and a narrow window", seen);
+    }
+    if (on("oc30")) {
+      /* A LONG NAME STAYS IN ITS TEAM'S CARD: cut at the card's width with the fade, its revision beside it, the others' whole */
+      const long = "Bartholomew-Maximilian Featherstonehaugh-Cholmondeley-Warrington von Hohenzollern-Sigmaringen the Younger of Upper Heyford";
+      const seen = {};
+      for (const w of [1440, 900]) {
+        const page = await boot(browser, w, 900, { catalogs: [cat(0)], tabs: [cat(0).dir], teams: [team("t1", [cat(0)], [mate(long, 2, 1), mate("Jan", 1, 0)])] });
+        seen[w] = await page.evaluate(() => {
+          const card = document.querySelector("#main .cv.team"), c = card.getBoundingClientRect(), dks = Array.from(card.querySelectorAll(".dk"));
+          return { out: dks.map((d) => Math.round(d.getBoundingClientRect().right - c.right)), names: dks.map((d) => { const n = d.querySelector(".dn"); return n.scrollWidth > n.clientWidth + 1 ? (n.classList.contains("is-cut") ? "fades" : "cut") : "whole"; }),
+            rev: dks.map((d) => { const m = d.querySelector(".mono").getBoundingClientRect(), r = d.getBoundingClientRect(); return m.width > 0 && m.right <= r.right; }), title: (dks[0].title || "").length };
+        });
+        await page.close();
+      }
+      check([1440, 900].every((w) => { const s = seen[w]; return s.out.length === 2 && s.out.every((x) => x < 0) && s.names.join() === "fades,whole" && s.rev.every(Boolean) && s.title > long.length; }),
+        "oc30 a long name on a team's card is cut with the fade at the card's width, its revision beside it and the whole name in its tooltip, at 1440 and at 900 wide", seen);
     }
     if (on("oc29")) {
       /* the page's own functions, cut from its source: the reference for what a card laid out alone draws */

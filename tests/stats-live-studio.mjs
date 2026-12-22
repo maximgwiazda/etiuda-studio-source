@@ -288,21 +288,12 @@ async function checkTotals() {
   P.S.screen = "project";
   P.S.section = "stats";
   P.S.stats = got;
-  P.statsViewOf.set(g.dir, "every");
   P.paintStats();
-  const html = home.node("#main").innerHTML;
-  const desk = html.match(/<table class="desks">([\s\S]*?)<\/table>/);
-  const deskHtml = desk ? desk[1] : "";
-  const team = html.match(/<table class="team">([\s\S]*?)<\/table>/);
-  const teamHtml = team ? team[1] : "";
-  const heads = [...deskHtml.matchAll(/<th>([^<]*)<\/th>/g)].map((m) => m[1]);
-  const cells = [...deskHtml.matchAll(/<td class="mono">([^<]*)<\/td>/g)].map((m) => m[1]);
-  const teamCells = [...teamHtml.matchAll(/<td class="mono">([^<]*)<\/td>/g)].map((m) => m[1]);
-  const ok = uses === 4 && (got.rows || []).length === 1 && heads.join("|").indexOf("uses") < 0
-    && cells.length === 5 && cells[0] === "Live lamp" && cells.indexOf("4") < 0 && cells.indexOf("3") < 0
-    && heads.indexOf("Sync") < 0 && !cells.some((c) => /^2026-10-07 09:00/.test(c))
-    && teamCells[0] === "4" && html.indexOf("ask-desks") < 0;
-  if (!ok) return no("891sj", JSON.stringify({ uses, heads, cells, teamCells, rows: (got.rows || []).length, refusal: got.refusal }));
+  /* The page binds a figure to its noun with a space that does not break. */
+  const html = home.node("#main").innerHTML.replace(/&nbsp;|\u00a0/g, " ");
+  const ok = uses === 4 && (got.rows || []).length === 1 && html.indexOf("<table") < 0 && html.indexOf("ask-desks") < 0
+    && html.indexOf(", 1 computer, as of ") >= 0;
+  if (!ok) return no("891sj", JSON.stringify({ uses, rows: (got.rows || []).length, refusal: got.refusal }));
   return true;
 }
 

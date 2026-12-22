@@ -872,7 +872,6 @@ try {
       "changes + button": (x) => '<div class="pwc-chg"><b>' + x + "</b><span>b</span><span>c</span><span>d</span>" + big + "</div>",
       "catalogs on a team": (x) => '<div class="clines"><div class="cline"><span></span>' + x + "<span>c</span></div></div>",
       "catalogs on a team + button": (x) => '<div class="clines"><div class="cline"><span></span>' + x + big + "</div></div>",
-      "quick facts": (x) => '<ul class="fg-list"><li>' + x + "<span>b</span><span>c</span></li></ul>",
       variables: (x) => '<div class="vr-list"><a class="vr-li">' + x + "</a></div>",
       "team people": (x) => '<div class="wrow">' + x + "</div>",
       maintenance: (x) => '<div class="mt-row"><span class="k">' + x + "</span><span>b</span></div>",
@@ -898,7 +897,7 @@ try {
         main.appendChild(host);
         const tall = (el) => Math.round(el.getBoundingClientRect().height * 10) / 10;
         for (const k of Object.keys(html)) {
-          const make = (h) => { host.innerHTML = h; return host.querySelector("tr, .ac-g, .pwc-chg, .cline, .fg-list li, .vr-li, .wrow, .mt-row"); };
+          const make = (h) => { host.innerHTML = h; return host.querySelector("tr, .ac-g, .pwc-chg, .cline, .vr-li, .wrow, .mt-row"); };
           const a = make(html[k].one), h1 = a ? tall(a) : 0;
           const b = make(html[k].two), h2 = b ? tall(b) : 0, cell = b && b.tagName === "TR" ? b.querySelector("td") : b;
           out[k] = { one: h1, two: h2, padTwo: cell ? parseFloat(getComputedStyle(cell).paddingTop) : -1 };

@@ -1556,18 +1556,18 @@ async function teamKeyFor(dir, namedTeam) {
   return "new";
 }
 /* Seal this computer's book into the team file and keep that write where a sealed choice already exists. A relay team
-   is uploaded by the sync that follows. Nothing is returned to the page. A failure is said and the act that asked stands. */
+   is uploaded by the sync that follows. A failure is said and the act that asked stands; true only where the file was written. */
 async function publishLead(teamId, folder) {
   try {
     const secret = await keySecret();
-    if (!secret || !teamId || !folder) return;
+    if (!secret || !teamId || !folder) return false;
     const T = await teamLib(), K = await teamStore(), keyFile = await keyFileNow();
     const at = await teamsAt(), work = folder;
     /* A stale refusal (the file moved on since it was read: board 962 stage 5) reads the team once more and writes the book onto it. */
     let wrote = null, kept = null;
     for (let round = 0; ; round++) {
       const held = await T.heldTeam(work, { key: keyFile });
-      if (!held || !held.team || held.team.id !== teamId) return;
+      if (!held || !held.team || held.team.id !== teamId) return false;
       const keys = K.teamKeysOf(at, vault), epochKey = keys[teamId] && keys[teamId][held.team.epoch];
       kept = K.keptTeam(at, teamId);
       try {
@@ -1582,9 +1582,18 @@ async function publishLead(teamId, folder) {
     if (wrote && wrote.team && kept && typeof kept.sealed === "boolean")
       K.chooseSealed(at, teamId, kept.sealed, kept.folder || folder, wrote.team);
     if (K.relayTeams(at).some((w) => w.team === teamId)) relaySync();
+    return !!(wrote && wrote.team);
   } catch (err) {
     process.stderr.write("studio  the lead's book could not be written: " + String(err && err.message || err) + "\n");
+    return false;
   }
+}
+/** Whether the leader's book in the mirror's team file holds this computer's own record of each of `ids` taken off team `t`. */
+async function bookHolds(t, ids) {
+  const keyFile = await keyFileNow(), secret = await keySecret("open"), T = await teamLib();
+  const held = secret ? (await T.heldTeam(t.folder, { key: keyFile }).catch(() => ({ team: null }))).team : null;
+  const book = held && (await leadBook()).openLeadBook(held, T.recoveryOf(keyFile, secret)), mine = (await teamStore()).removedOf(await teamsAt(), t.team);
+  return !!book && !!book.removed && ids.every((id) => mine[id] && book.removed[id] && book.removed[id].at === mine[id].at);
 }
 /* The team file's rev and lead last absorbed per folder: a watch pass where only a desk's file changed reads the
    file and returns before keySecret and absorbLeadBook, avoiding scrypt opens on the main thread. */
@@ -3249,6 +3258,13 @@ answer("studio:member-remove", async (e, dir, team, member, confirm) => guard(as
        where any is left the reply says how many are still on the team (REMOVAL_PARTIAL), never that the person is off. Otherwise the
        reply is the last removal's, whose reseal also covers a file an earlier one left owed. */
     const project = projectDir(dir), named = String(team || "");
+    /* SOMEONE ON THE TEAM WITH NO COMPUTER ON IT is named by their pseudonym, alone or among several (removeAway). */
+    const rowsNamed = [].concat(member).map((m) => String(m || ""));
+    if (rowsNamed.some((m) => PERSON_ID.test(m))) {
+      if (await leadStays(named, rowsNamed)) throw (await refusal()).refuse(LEAD_STAYS);
+      if (await adminStays(named, rowsNamed)) throw (await refusal()).refuse(licenceSaid("administrator-unnamed"));
+      return await removeAway(project, named, rowsNamed);
+    }
     /* SEVERAL ROWS SELECTED arrive as a list: one removal of all their computers, under one new key, together or not at all. A leader or
        an administrator among them who stays refuses the whole before anything is written. */
     if (Array.isArray(member)) {
@@ -3297,6 +3313,50 @@ answer("studio:member-remove", async (e, dir, team, member, confirm) => guard(as
     return reply;
   });
 }));
+/** Takes `rows` off team `named`: desks, and people by pseudonym who have no computer on it. The team's file and its seats are read first, so a computer that
+ *  joined since the page was drawn goes with its person as any other does; where they cannot be read nothing is changed. A person with none is marked off here
+ *  and in the record the leader's computers share, under an id made of the pseudonym, and the licence service is told, so nothing lets them back in by itself.
+ *  The answer's `removed` is who was taken off, `pending` whose removal waits, and `unnamed` the computers left on the team whose person is not known, which may be
+ *  theirs. */
+async function removeAway(project, named, rows) {
+  const at = await teamsAt(), K = await teamStore(), t = K.relayTeams(at).find((w) => w.team === named), secret = await keySecret();
+  const file = async () => (await (await teamLib()).heldTeam(t.folder, { key: await keyFileNow() })).team;
+  let held = null;
+  if (t && secret && await teamCaughtUp(named)) { await seatPass(t, secret); held = await file(); }
+  const books = readSeatBooks(), on = held ? held.roster.map((e) => e.desk.id) : [], known = (books[named] && books[named].desks) || {};
+  if (!held || on.some((d) => !known[d])) throw (await refusal()).refuse(licenceSaid("unreached")); /* plant:away-read-first */
+  const who = new Set(rows.map((m) => personNamed(named, m, books)).filter(Boolean)), here = on.filter((d) => rows.includes(d) || who.has(personOfDesk(named, d, books)));
+  const away = [...who].filter((p) => rows.includes(p) && !here.some((d) => personOfDesk(named, d, books) === p));
+  let reply = here.length ? await removeDeskNow(project, named, here) : null, stands = true;
+  if (away.length) {
+    removingNow += 1;
+    try { stands = await awayOff(named, t, away); } finally { removingNow -= 1; }
+    if (!stands) relaySync();
+  }
+  if (!reply) reply = await withLapse(await desksNow(project)) || {};
+  else if (!stands) { const facts = await withLapse(await desksNow(project)) || {}; Object.assign(reply, { team: facts.team, removalsWaiting: facts.removalsWaiting }); }
+  const off = [].concat(reply.removed || [], stands ? away : []), pending = [].concat(reply.pending || [], stands ? [] : away);
+  Object.assign(reply, { away, removed: pending.length && !off.length ? null : off }, pending.length ? { pending } : {});
+  const unnamed = away.length ? held.roster.filter((e) => !here.includes(e.desk.id) && !personOfDesk(named, e.desk.id, books)).map((e) => ({ id: e.desk.id, name: String(e.desk.name || "") })) : [];
+  return unnamed.length ? Object.assign(reply, { unnamed }) : reply; /* plant:away-unnamed */
+}
+/** The id a person with no computer on the team is recorded and waits under. */
+const awayId = (person) => "k-" + person.slice(0, 16);
+/** Takes the people `away` off relay team `t`. The removal waits, and is recorded, before anything else says they are off, so one that cannot be written leaves their
+ *  row and a second press. True, and it waits no more, only where the relay holds the leader's record of it; else keysAndRemovals makes it stand. */
+async function awayOff(named, t, away) {
+  const at = await teamsAt(), K = await teamStore(), now = Date.now(), service = wire.serviceTime(now), names = new Map((joinList.people || []).map((p) => [p.person, p.name || ""]));
+  const epoch = (await rosterAsked(K, at, named)).epoch;
+  K.addRemovals(at, named, away.map((p) => ({ desk: awayId(p), name: names.get(p) || "", key: p, person: p })), now, service);
+  for (const p of away) K.markRemoved(at, named, { id: awayId(p), key: p }, now, epoch, {}, { service, person: p }); /* plant:away-record */
+  await forgetAdmitted(named, away.map((p) => ({ id: "", name: names.get(p) || "", person: p, service })));
+  const up = await publishLead(named, t.folder) && await teamWriteSettled(named).catch(() => false); /* plant:away-up-or-waiting */
+  if (up) K.dropRemoval(at, named, away.map(awayId));
+  let stop;
+  await Promise.race([withdrawOwed(), new Promise((res) => { stop = setTimeout(res, UNPLACE_WAIT_MS); })]);
+  clearTimeout(stop);
+  return up;
+}
 /* A Remove that took some of the person's computers off the team and not all; the engineer's words, placeholder: the copywriter. */
 const REMOVAL_PARTIAL = "This team member is still on the team: some of their computers could not be taken off. Still on the team: {N}. Remove tries them again.";
 /** Whether desk `desk` is still on team `named`: by the last removal's roster, or where that reply carries none (a removal whose
@@ -3306,7 +3366,7 @@ async function deskStillOn(project, named, desk, reply) {
   const roster = reply && reply.team && Array.isArray(reply.team.roster) ? reply.team.roster : null;
   if (roster) return roster.some((m) => m && m.id === desk);
   try {
-    const facts = await thread.call("teamFacts", project, withHere({ key: await keyFileNow() }));
+    const at = await placeFor(project), facts = await thread.call("teamFacts", at.thread, at.here({ key: await keyFileNow() }));
     if (!facts || !facts.team || facts.team.id !== named || !Array.isArray(facts.team.roster)) return true; /* plant:si57r-reread-bare */
     return facts.team.roster.some((m) => m && m.id === desk); /* plant:si57r-roster */
   } catch { return true; } /* plant:si57r-reread-fails */
@@ -3322,16 +3382,18 @@ async function removeDeskNow(dir, named, who, ordered, offAt) {
 /** The name the team's roster gives desk `who` of the team at `dir`, or "". */
 async function deskNameOf(dir, who) {
   let facts = null;
-  try { facts = await thread.call("teamFacts", projectDir(dir), withHere({ key: await keyFileNow() })); } catch { facts = null; }
+  try { const at = await placeFor(projectDir(dir)); facts = await thread.call("teamFacts", at.thread, at.here({ key: await keyFileNow() })); } catch { facts = null; }
   const row = facts && facts.team && Array.isArray(facts.team.roster) ? facts.team.roster.find((m) => m && m.id === who) : null;
   return row && typeof row.name === "string" ? row.name : "";
 }
 /** Takes desk `who` off team `named`, or every desk of `who` where it is a list: one key, one team file, all or none. `again` is a
  *  removal kept earlier and applied by keysAndRemovals. `ordered` is the team's own folder, where an administrator's order asks it (ordersPass): no
  *  catalog's place is read, and no intent is kept, since the order itself is read again and may have been withdrawn by then. `offAt` is then when each
- *  person was ordered off, by the service's clock: put on the team again since, they are not shut out by a removal carried out later. */
+ *  person was ordered off, by the service's clock: put on the team again since, they are not shut out by a removal carried out later.
+ *  A team with no catalog, named by its own id, is worked on in its own folder too, and is otherwise removed from as any other. */
 async function removeDeskOnce(dir, named, who, again, ordered, offAt) {
-    const home = () => ordered || projectDir(dir), here = (o) => withHere(ordered ? Object.assign({ atFolder: ordered }, o) : o);
+    const own = ordered || ((await teamPlaceOf(projectDir(dir))) || {}).folder || ""; /* plant:rm-bare-folder */
+    const home = () => own || projectDir(dir), here = (o) => withHere(own ? Object.assign({ atFolder: own }, o) : o);
     const waits = () => (ordered ? { removed: null, pending: who } : removalWaits(dir, named, who));
     const many = Array.isArray(who), ids = many ? who : [who];
     const at = await teamsAt(), K = await teamStore(), keyFile = await keyFileNow();
@@ -3645,11 +3707,19 @@ async function keysAndRemovals() {
       }
       if (!ch.program.teamInStep() || removingNow > 0) return;
       if (await keyMadeAgain(t, ch)) made = true;
-      const waiting = K.removalsOf(at, t.team);
-      if (!waiting.length) return;
+      const every = K.removalsOf(at, t.team), noDesk = every.filter((w) => w.key && w.key === w.person).map((w) => w.desk), waiting = every.filter((w) => noDesk.indexOf(w.desk) < 0);
+      if (!every.length) return;
       const held = (await (await teamLib()).heldTeam(t.folder, { key: await keyFileNow() }).catch(() => ({ team: null }))).team;
       if (!held || !Array.isArray(held.roster)) return;
       const now = askedOn(held);
+      /* Of people with no computer on the team (awayOff): done once the relay holds the leader's record of them, which is written again until it is in the file. */
+      if (noDesk.length) {
+        try {
+          if (!(await bookHolds(t, noDesk))) await publishLead(t.team, t.folder); /* plant:away-again */
+          else if (await relayTeamSent(t.team)) await removalsLetGo(t.team, noDesk, Array.from(now.asked.keys()));
+        } catch (err) { process.stderr.write("studio  a removal of team " + t.team + " is kept until the server holds it: " + String(err && err.message || err) + "\n"); }
+      }
+      if (!waiting.length) return;
       /* Judged on the file as it stands: a desk that left is off it, and one that left and was admitted again since the press (another
          request, under a later key number) is not the one the press named. */
       const stands = (w) => now.asked.has(w.desk) && !(w.epoch > 0 && now.epoch > w.epoch && now.asked.get(w.desk) !== w.asked); /* plant:rmo-rejoined */
@@ -3658,10 +3728,10 @@ async function keysAndRemovals() {
         try { await removalsLetGo(t.team, gone, Array.from(now.asked.keys())); }
         catch (err) { process.stderr.write("studio  a removal of team " + t.team + " is kept until the licence service can be told of it: " + String(err && err.message || err) + "\n"); }
       }
-      const dir = due.length ? await projectOfTeam(t.team, t.folder) : "";
-      if (!dir) return;
-      /* Made inside this sync: no reply waits on it, and the sync's next turn sends it and lets the removals go. */
-      try { await removeDeskOnce(dir, t.team, due.length > 1 ? due : due[0], true); made = true; } /* plant:rmo-again */
+      if (!due.length) return;
+      /* Made inside this sync, from the team's own folder, whether or not a catalog is on it: no reply waits on it, and the sync's next turn
+         sends it and lets the removals go. */
+      try { await removeDeskOnce("", t.team, due.length > 1 ? due : due[0], true, t.folder); made = true; } /* plant:rmo-again */
       catch (err) { process.stderr.write("studio  a removal waiting for team " + t.team + " could not be made: " + String(err && err.message || err) + "\n"); }
     });
     /* SEVERAL REMOVALS WAITING (a person on several computers, several rows, or presses while offline) are applied together, in one move of
@@ -3676,14 +3746,6 @@ async function keysAndRemovals() {
     const retryNow = resealFailed && resealRetry <= REMOVAL_FOLLOW; /* plant:rmo-reseal-retry */
     if (retryNow || (removalFollow > 0 && K.relayTeams(at).some((t) => K.removalsOf(at, t.team).length))) relaySync(); /* plant:rmo-follow */
   } finally { removalsBusy = false; }
-}
-/* The project of this Studio that publishes through team `team`: by the team it is sealed to, or by its folder. */
-async function projectOfTeam(team, folder) {
-  let list = [];
-  try { const l = await thread.call("listProjects", projectsRoot(), listOpts()); list = l && Array.isArray(l.projects) ? l.projects : []; }
-  catch { list = []; }
-  const hit = list.find((p) => p && p.dir && (p.sealedTeam === team || (p.folder && folder && pathsSame(p.folder, folder))));
-  return hit ? hit.dir : "";
 }
 
 /* ---- auto-admit -------------------------------------------------------------------------------------------------------- */
@@ -4413,27 +4475,6 @@ async function withUses(project, facts) {
       folder, roster: facts.team.roster, projectDir: String(project || ""),
       projectId: facts.id, teamCatalogs: around.team, libraryCatalogs: around.library, teamKeys: (await teamsNow()).teamKeys, ledger: readLanded(facts.folder), lead: await leadNow(),
     }, boxJudged(await boxContext(facts.folder, folder))));
-  } catch (err) {
-    process.stderr.write("studio  the catalogs in use could not be read: " + String(err && err.message || err) + "\n");
-  }
-  return Use.attachUses(facts, rows);
-}
-async function withStatsUses(project, facts) {
-  const Use = await catalogUse();
-  let team = null;
-  try { team = await thread.call("teamFacts", String(project || ""), withHere({ key: await keyFileNow() })); }
-  catch { team = null; }
-  if (team && team.folder && team.file === "ours" && team.team) await armUseWatch(team.folder);
-  if (!team || team.file !== "ours" || !team.folder || !team.team) return Use.attachUses(facts || {}, []);
-  let rows = [];
-  try {
-    const folder = team.folder;
-    const around = await teamCatalogsOf(folder, team.id);
-    rows = Use.listUses(Object.assign({
-      folder, roster: team.team.roster, projectDir: String(project || ""),
-      projectId: team.id, teamCatalogs: around.team, libraryCatalogs: around.library,
-      teamKeys: (await teamsNow()).teamKeys, ledger: readLanded(team.folder), lead: await leadNow(),
-    }, boxJudged(await boxContext(team.folder, folder))));
   } catch (err) {
     process.stderr.write("studio  the catalogs in use could not be read: " + String(err && err.message || err) + "\n");
   }
@@ -5456,6 +5497,8 @@ const LICENCE_SAID = {
   unavailable: "The licence service has a fault, so nothing was changed. Try again later.",
   /* A fault, or no answer, after an act was sent: whether it was made is not known (adminNo). */
   unconfirmed: "The licence service did not confirm the change. This page now shows whether it was made.",
+  /* Another computer's sign-out, no answer or none this Studio knows: the row stays as the list gives it. */
+  "end-unconfirmed": "The licence service did not confirm that the computer was signed out. Try again.",
   /* Sign-in (board 980, stage 2): the copywriter's words. */
   "signin-none": "That sign-in provider is not offered by this Studio, so nothing was changed.",
   "signin-cancelled": "The sign-in was cancelled, so nothing was changed.",
@@ -7630,6 +7673,13 @@ answer("studio:licence-keys", async () => guard(async () => leadKeysNow()));
 /* Another computer signed out: a fresh sign-in in the browser with the provider this Studio signed in with, whose token goes to
    keys/end alone (src/licence-client.mjs keyEndFlow), so a key that is still proved cannot sign the person's other computers out
    without the person. This computer's own is Sign out (studio:licence-signout). One sign-in at a time, as signInAsked. */
+/** Why another computer was not signed out, for its row: a sign-in's own reason in its own sentence, no answer or another as not confirmed. Null for a
+ *  cancel, which says nothing, and where a fresh sign-in is what is missing, which the page says ("fresh", "signin", or one under way, "busy"). */
+async function keyEndSaid(reason) {
+  if (!reason || ["signin-cancelled", "fresh", "signin", "busy"].includes(reason)) return null;
+  const own = reason === "token" ? "signin-token" : reason;
+  return Object.assign({}, (await refusal()).refuse(LICENCE_SAID[own.startsWith("signin-") && LICENCE_SAID[own] ? own : "end-unconfirmed"]).said, { why: reason });
+}
 answer("studio:licence-key-end", async (e, key) => guard(async () => {
   const C = await licenceClient(), st = readServiceState();
   const handle = String(key == null ? "" : key);
@@ -7642,7 +7692,8 @@ answer("studio:licence-key-end", async (e, key) => guard(async () => {
   finally { signInRun = null; signInLoop = null; signInOpened = ""; }
   const a = r && r.answer ? r.answer : { ok: false, reason: "signin" };
   if (a.ok === true && a.ended === true && leadStoreMade) leadSystemKept(handle, null);
-  return Object.assign(await leadKeysNow(), { ended: a.ok === true && a.ended === true, endReason: a.ok === true ? "" : String(a.reason || "") });
+  const reason = a.ok === true ? "" : String(a.reason || "unreached");
+  return Object.assign(await leadKeysNow(), { ended: a.ok === true && a.ended === true, endReason: reason, endSaid: await keyEndSaid(reason) });
 }));
 /* A DESK'S SEAT, AS ITS LEAD SEES IT (board 980; src/desk-seat.mjs). The desk signs its person in to the licence service itself
    and writes the seat certificate it is given; this Studio sends nothing for it. Only a lead that signed in reads any of this: its
@@ -7782,6 +7833,9 @@ function personOfDesk(teamId, deskId, books) {
   const who = entry ? entry.seat || (entry.freed && entry.freed.seat) || entry.last || "" : "";
   return /^[0-9a-f]{64}$/.test(who) ? who : "";
 }
+/** The person `id` names on team `teamId`: a desk's, or the pseudonym itself, as a row with no computer is named. */
+const PERSON_ID = /^[0-9a-f]{64}$/;
+function personNamed(teamId, id, books) { return PERSON_ID.test(id) ? id : personOfDesk(teamId, id, books); }
 /** The other desks of team `teamId` the seat book names for desk `deskId`'s person, the person's other computers there. */
 function desksOfPerson(teamId, deskId) {
   const books = readSeatBooks(), who = personOfDesk(teamId, deskId, books), book = books[teamId];
@@ -7816,8 +7870,9 @@ function admittedHere(person, people) {
 /** What Remove of each roster desk of team `teamId` will do, for the confirmation (decision 27; the page's teamCoverHtml): the
  *  computers of the desk's person on this team (`roster`, the ids on it now), whether this lead's admission of them goes
  *  ("licence"), stays as they are in another of this lead's teams ("kept"), or is not this lead's at all ("team"), and whether
- *  they hold a lead seat on the licence, by their pseudonym on it. A desk whose person the book does not know has no entry. */
-async function removalShown(teamId, roster) {
+ *  they hold a lead seat on the licence, by their pseudonym on it. A desk whose person the book does not know has no entry. `persons` are those on the
+ *  team with no computer on it, answered by pseudonym. */
+async function removalShown(teamId, roster, persons) {
   const books = readSeatBooks(), people = readTeamPeople(), held = await heldTeamIds();
   /* On a relay team a person still in another team is taken off this one at the service (forgetAdmitted's `unplace`), and the words say so
      before the press (the condition 2 on person/withdraw's team, 2026-11-22). */
@@ -7825,8 +7880,8 @@ async function removalShown(teamId, roster) {
   const ids = new Set((Array.isArray(roster) ? roster : []).map((m) => m && m.id).filter(Boolean));
   const out = {};
   let leads, admins;
-  for (const d of ids) {
-    const who = personOfDesk(teamId, d, books);
+  for (const d of [...ids, ...(persons || [])]) {
+    const who = personNamed(teamId, d, books);
     if (!who) continue;
     const computers = [...ids].filter((x) => personOfDesk(teamId, x, books) === who).length;
     const mine = admittedHere(who, people);
@@ -7870,7 +7925,7 @@ async function adminPersonsNow(fresh) {
 async function adminStays(teamId, deskId) {
   const st = readServiceState();
   if (st.by !== "signin" || ownerHere(st)) return false;
-  const books = readSeatBooks(), who = [].concat(deskId).map((d) => personOfDesk(teamId, d, books)).filter(Boolean);
+  const books = readSeatBooks(), who = [].concat(deskId).map((d) => personNamed(teamId, d, books)).filter(Boolean);
   const admins = who.length ? await adminPersonsNow(true) : null;
   return !!admins && who.some((p) => admins.has(p));
 }
@@ -7879,7 +7934,7 @@ async function adminStays(teamId, deskId) {
 async function leadStays(teamId, deskId) {
   const st = readServiceState();
   if (st.by !== "signin" || ownerHere(st)) return false;
-  const books = readSeatBooks(), who = [].concat(deskId).map((d) => personOfDesk(teamId, d, books)).filter(Boolean);
+  const books = readSeatBooks(), who = [].concat(deskId).map((d) => personNamed(teamId, d, books)).filter(Boolean);
   const leads = who.length ? await leadPersonsNow(true) : null;
   return !!leads && who.some((p) => leads.has(p));
 }
@@ -8140,7 +8195,7 @@ async function teamKeysPass() {
     await absorbLeadFolder(t.folder);
     const key = (K.teamKeysOf(at, vault)[t.team] || {})[file.epoch], books = readSeatBooks(), known = (books[t.team] && books[t.team].desks) || {}, desks = (file.roster || []).map((e) => e.desk);
     if (!key || desks.some((d) => !known[d.id])) continue;
-    const removed = Object.values(K.removedOf(at, t.team)).sort((a, b) => b.at - a.at).map((r) => r.key).filter((k) => !desks.some((d) => d.key === k));
+    const removed = Object.values(K.removedOf(at, t.team)).filter((r) => r.key !== r.person).sort((a, b) => b.at - a.at).map((r) => r.key) /* plant:away-no-key */.filter((k) => !desks.some((d) => d.key === k));
     const a = await (await licenceClient()).teamKey(wire.licenceRequest, open, { team: t.team, epoch: file.epoch, rev: file.rev, key: Buffer.from(key).toString("hex"),
       people: teamPersons(t.team, desks.map((d) => d.id), books), removed: [...new Set(removed)].slice(0, TEAM_KEY_REMOVED), name }, Date.now());
     if (a.ok !== true && !(a.reason === "older" && Number.isSafeInteger(a.epoch) && Number.isSafeInteger(a.rev))) continue;
@@ -8648,7 +8703,19 @@ answer("studio:people-list", async (e, dir) => guard(async () => {
   const K = await teamStore(), D = await deskSeatLib(), offs = Object.values(K.removedOf(await teamsAt(), teamId));
   const lastOff = (p) => Math.max(0, ...offs.filter((r) => !r.person || r.person === p).map(K.offTime));
   const members = a.people.filter((p) => p.address && ((inTeam(p.person) && (seated.has(p.person) || !D.offSince(p, teamId, admitted[p.person], lastOff(p.person)))) /* plant:members-off */ || (seated.has(p.person) && !(admitted[p.person] && Number.isFinite(admitted[p.person].removed))))).map((p) => p.address);
-  return Object.assign({ people: rows, members, invites, confirms, relay: !!relayId }, red ? { reduction: red } : {}, staysKept.length ? { staysKept } : {}, /* plant:seat-team-shell-list */
+  /* On the team, admitted here or by the service's own word (joinedKept), with no computer on it: a row of their own, and so a Remove. */
+  const relayed = K.relayTeams(await teamsAt()).find((t) => t.team === teamId), bookNow = readSeatBooks();
+  const file = relayed ? (await (await teamLib()).heldTeam(relayed.folder, { key: await keyFileNow() }).catch(() => ({ team: null }))).team : null;
+  const onDesk = new Set((file ? file.roster : []).map((e) => personOfDesk(teamId, e.desk.id, bookNow)).filter(Boolean));
+  /* Not one a removal on record holds off, the leader's other computer's too: by their own record even once the service names them on no team. */
+  const ownOff = (p) => Math.max(0, ...offs.filter((r) => r.person === p).map(K.offTime));
+  const heldOff = (p) => D.offSince(p, teamId, admitted[p.person], lastOff(p.person)) || D.offSince(Object.assign({}, p, { team: teamId }), teamId, admitted[p.person], ownOff(p.person)); /* plant:away-held-off */
+  const awayNow = !file ? [] : a.people.filter((p) => !onDesk.has(p.person) && inTeam(p.person) && !heldOff(p)); /* plant:away-list */
+  /* The computers on the team whose person is not known: one of them may be theirs. */
+  const unnamed = !file ? [] : file.roster.map((e) => e.desk.id).filter((d) => !personOfDesk(teamId, d, bookNow));
+  const facts = awayNow.length ? await removalShown(teamId, [], awayNow.map((p) => p.person)) : {};
+  const away = awayNow.map((p) => Object.assign({ person: p.person, name: p.name || "", address: p.address || "" }, facts[p.person] ? { removal: facts[p.person] } : {}));
+  return Object.assign({ people: rows, members, away, unnamed, invites, confirms, relay: !!relayId }, red ? { reduction: red } : {}, staysKept.length ? { staysKept } : {}, /* plant:seat-team-shell-list */
     left.length ? { left } : {}, noSeat.length ? { noSeat } : {});
 }));
 answer("studio:person-admit", async (e, dir, person, from) => guard(async () => {
@@ -8676,6 +8743,7 @@ answer("studio:person-admit", async (e, dir, person, from) => guard(async () => 
     mine[got.person] = { via: "admit", at: now, placed: Math.max(wire.serviceTime(now) || 0, ...gone) }; /* plant:cr-shell-kept */
     fs.mkdirSync(path.dirname(teamPeopleAt()), { recursive: true });
     writeWhole(teamPeopleAt(), JSON.stringify(Object.assign(all, { [teamId]: mine }), null, 1) + "\n");
+    K.dropRemoval(await teamsAt(), teamId, awayId(got.person)); /* a removal of theirs still waiting is not meant any more */
     return got;
   });
   if (a && a.ok !== true && a.reason === "full") throw fullSaid(R); /* plant:full-admit */
@@ -8683,7 +8751,7 @@ answer("studio:person-admit", async (e, dir, person, from) => guard(async () => 
   /* A desk of that person already asking is let in now, not at the next look; not awaited, the watch says its own failures. */
   const watched = (await teamStore()).watchedTeams(await teamsAt()).find((t) => t.team === teamId);
   if (watched) teamWatch(watched.folder);
-  return { admitted: a.person };
+  return { admitted: a.person, removal: (await removalShown(teamId, [], [a.person]))[a.person] || null };
 }));
 /* BOARD 1017'S MEMBER INVITATION (a lead invites a member by email address from Studio's roster): the address typed
    goes to the service's invite route with the team's relay id where it has one, and is kept here by the handle; Withdraw by the handle; an
@@ -9295,8 +9363,8 @@ async function erasedStep(erased) {
     writeStore(cur);
   } catch (err) { process.stderr.write("studio  an erased person's desks were not taken off: " + String(err && err.message || err) + "\n"); }
 }
-/* The relay teams this Studio leads as the removal reads them: each held under this Studio's key, with its project's folder and its
-   roster's desks by id and public key. */
+/* The relay teams this Studio leads as the removal reads them: each held under this Studio's key, with its project's folder, or its own id where
+   it has no catalog, and its roster's desks by id and public key. */
 async function erasedTeams() {
   const K = await teamStore(), T = await teamLib(), Rl = await relayLib(), at = await teamsAt();
   let projects = [];
@@ -9307,8 +9375,8 @@ async function erasedTeams() {
     try { held = await T.heldTeam(w.folder, { key: await asTeamLead(w.team, keyFileNow) }); } catch { held = null; }
     const team = held && held.team;
     const p = projects.find((x) => x && x.dir && x.folder && pathsSame(x.folder, w.folder));
-    if (!team || team.id !== w.team || !p) continue;
-    out.push({ team: w.team, folder: p.dir, roster: Rl.devicesOf(team).map((d) => ({ deskId: d.desk, public: d.pub })) });
+    if (!team || team.id !== w.team) continue;
+    out.push({ team: w.team, folder: p ? p.dir : w.team, roster: Rl.devicesOf(team).map((d) => ({ deskId: d.desk, public: d.pub })) });
   }
   return out;
 }
@@ -9992,7 +10060,9 @@ answer("studio:stats", async (e, dir) => guard(async () => {
   const facts = await thread.call("statsFor", project, withHere({
     key: await keyFileNow(), passphrase: await keySecret("open"), removed: await removedFor(project),
   }));
-  return withStatsUses(project, facts);
+  /* The folder is watched from here too, so an answer that lands repaints the page. */
+  if (facts && facts.folder && !facts.refusal) await armUseWatch(facts.folder);
+  return facts;
 }));
 
 /* THE STATISTICS WORKBOOK. The save dialog is this channel's own, so an edition's .ec pick is
@@ -11272,7 +11342,7 @@ if (typeof module !== "undefined" && module.exports) {
     relayRunnerNow: () => relayRunner,
     teamWatchNow: () => watchRun,
     waitingBusyNow: () => waitingBusy,
-    withdrawNow: () => withdrawRun,
+    withdrawNow: () => withdrawRun, keyEndSaid, erasedStep, readServiceState,
     adminRefusedShown,
     adminRefusedTell,
     serviceDoorsSet,

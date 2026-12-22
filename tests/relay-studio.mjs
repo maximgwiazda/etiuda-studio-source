@@ -27,9 +27,8 @@
  *        at the channel and never reaches the mirror; Studio says that desk is no longer on the team; what it stored
  *        while trusted stays its record; a file that desk then writes on a folder share lands in the mirror, and statsFor carries
  *        it to the statistics screen, which says it is not counted
- *   rs8s F2 on the statistics screen: the row of a desk since removed says "From a team member since removed", in English and in
- *        Polish, as the review queue's row does; a file of such a desk Studio cannot place before
- *        the removal is said not counted
+ *   rs8s F2 on the statistics page: a file of a desk since removed that Studio cannot place before the removal is listed
+ *        as missing from the figures with its reason, in English and in Polish
  *   rs9  nothing private leaves Studio unsealed: the relay keeps no team id, catalog word, path or name in the clear
  *   rs9k nor any of Studio's keys: its signing key, box secret, team keys, a desk copy's key and the passphrase are found nowhere the relay or the disk holds, and nowhere in what Studio sends
  *        (each call's headers and body, and each socket frame), beside two controls that are found
@@ -94,6 +93,12 @@
  *   rsro14 a key this computer made and the relay never took is set aside though the team has gone past its number;
  *   rsro10 several people removed at once while this computer is offline wait together and come off together, under one new key;
  *        rsro10l, the team changed on the lead's other computer meanwhile: one who left is let go of, one admitted again stays
+ *   rsro18 a removal of someone with no computer waits, and is said to wait, where the leader's record is not written or the relay does not take it; it is made by itself
+ *        at the next sync, and the leader's other computer then holds the record and lists the person no more
+ *   rsro19 where a computer on the team has no known person, the list and the removal's answer name it, and the answer names only who was taken off
+ *   rsro17 an erased person's computers, taken off by the licence check with nobody pressing, are marked done by the removal's own answer and the leader is told once how many
+ *   rsro16 someone on the team with no computer on it is listed and removed by their pseudonym, alone or beside a computer, and does not come back
+ *   rsro15 a removal from a team with no catalog, online and later by itself, is any other team's, and End follows once nobody is left
  *   rsrt1 the licence service is told of every removal: of a desk off the file already, of one Studio stopped in before its note, and never twice
  *   rsro9 an edition sent under the computer's own key, set aside after a fork, goes again under the key that stands; rsro9f,
  *        its first reseal refused, ends the same, and a later removal on that team goes through
@@ -893,20 +898,19 @@ LEGS.rs8r = async () => {
     const home = loadPage({ api: {}, uiLang: lang });
     const P = home.page;
     Object.assign(P.S, { open: opened, screen: "project", section: "stats", lang, sel: null, err: null, stats: got });
-    P.__get("statsViewOf").set(proj, "every");
     P.__get("paintStats")();
     return home.node("#main").innerHTML;
   };
   const enLeft = paintLeft("en"), plLeft = paintLeft("pl");
-  const LEFT_EN = "is not counted: it came from a team member since removed, and this Studio cannot show it was stored before the removal.";
-  const LEFT_PL = "nie jest liczony: pochodzi od członka zespołu, którego już w nim nie ma";
+  const LEFT_EN = "From a person removed from the team. When it was sent cannot be confirmed.";
+  const LEFT_PL = "Od osoby usuniętej z zespołu. Nie można potwierdzić, kiedy wysłano plik.";
   const painted = carried && enLeft.indexOf(rel) >= 0 && enLeft.indexOf(LEFT_EN) >= 0 && plLeft.indexOf(rel) >= 0 && plLeft.indexOf(LEFT_PL) >= 0;
   check(landed && rec0.counter + 1 < at && record && stayed2 && said2 >= 1 && stayed3 && said3 >= 2 && still && painted && reachedNew,
     "rs8r a removed desk's file is refused at the channel and Studio says so: stored while trusted is the record "
     + (landed && record) + " (counter below the removal " + (rec0.counter + 1 < at) + "); a blob sealed after, under a counter below the removal, stays out of the mirror "
     + stayed2 + " and Studio says the desk is no longer on the team " + (said2 >= 1) + " (" + said2 + "); the same under a counter past the removal stays out "
     + stayed3 + " and is said again " + (said3 >= 2) + " (" + said3 + "); the copy taken before the removal is still the record " + still + "; a new path sealed before the removal reaches the lead " + reachedNew
-    + "; a file it then writes on a folder share is carried by statsFor to the statistics screen, which says it is not counted " + painted);
+    + "; a file it then writes on a folder share is carried by statsFor to the statistics screen, which lists it as missing " + painted);
   await s.runner.stop();
 };
 
@@ -957,10 +961,9 @@ LEGS.rs8q = async () => {
     + !after);
 };
 
-/* F2 on the statistics screen (the test architect's condition 3; the chief of staff's choice, the statistics
-   row too): statsFor marks a desk since removed `removed: true`, and the Every answer table says so on that row, in English
-   and in Polish, in the words the review queue's row uses; a roster desk's row says nothing of the kind. ui/app.js is painted
-   on tests/page-stand-in.mjs, markup only. */
+/* F2 on the statistics page: a file of a desk since removed that Studio cannot place before the removal is listed once among
+   what the figures leave out, with its reason, in English and in Polish. ui/app.js is painted on tests/page-stand-in.mjs,
+   markup only. */
 LEGS.rs8s = async () => {
   const { loadPage } = await import("./page-stand-in.mjs");
   const dir = path.join(ROOT, "scratch", "relay-rs8s-unwritten");
@@ -968,27 +971,18 @@ LEGS.rs8s = async () => {
     const home = loadPage({ api: {}, uiLang: lang });
     const P = home.page;
     Object.assign(P.S, { open: { dir }, screen: "project", section: "stats", lang, sel: null, err: null, stats: { folder: dir,
-      head: ["desk", "catalog", "rev", "period (declared, not computed)", "since"],
-      rows: [{ name: "k-nine", person: "Desk Nine", cells: ["Desk Nine", "harbour-lamps", "3", "30", "2026-10-17"] },
-        { name: "k-ten", person: "Desk Ten", cells: ["Desk Ten", "harbour-lamps", "2", "30", "2026-10-10"], removed: true }],
-      refused: [], quiet: [], live: { n: 1 }, span: "rolling-30", days: 30, removedLeft: [{ name: "desks/k-0123456789abcdef/stats.estat" }] } });
-    P.__get("statsViewOf").set(dir, "every");
+      head: [], rows: [], refused: [], quiet: [], live: { n: 1, time: "-" }, span: "rolling-30", days: null,
+      views: { answers: { desks: 0 } }, removedLeft: [{ name: "desks/k-0123456789abcdef/stats.estat" }] } });
     P.__get("paintStats")();
     const h = home.node("#main").innerHTML;
-    const rowOf = (name) => (h.split("<tr>").find((r) => r.indexOf(">" + name) >= 0) || "");
-    const leftSaid = h.split("desks/k-0123456789abcdef/stats.estat").length - 1;
-    return { nine: rowOf("Desk Nine"), ten: rowOf("Desk Ten"), h, leftSaid };
+    return { h, leftSaid: h.split("desks/k-0123456789abcdef/stats.estat").length - 1 };
   };
-  const EN = "From a team member since removed", PL = "Od członka zespołu, którego już w nim nie ma";
   const en = paintIn("en"), pl = paintIn("pl");
-  const LEFT_EN = "is not counted: it came from a team member since removed, and this Studio cannot show it was stored before the removal.";
-  const LEFT_PL = "nie jest liczony: pochodzi od członka zespołu, którego już w nim nie ma";
+  const LEFT_EN = "From a person removed from the team. When it was sent cannot be confirmed.";
+  const LEFT_PL = "Od osoby usuniętej z zespołu. Nie można potwierdzić, kiedy wysłano plik.";
   const leftOk = en.leftSaid === 1 && en.h.indexOf(LEFT_EN) >= 0 && pl.leftSaid === 1 && pl.h.indexOf(LEFT_PL) >= 0 && pl.h.indexOf(LEFT_EN) < 0;
-  check(en.ten.indexOf(EN) >= 0 && en.nine.indexOf(EN) < 0 && en.nine.length > 0 && pl.ten.indexOf(PL) >= 0 && pl.ten.indexOf(EN) < 0
-    && pl.nine.indexOf(PL) < 0 && leftOk,
-    "rs8s F2 on the statistics screen: the row of a desk since removed says \"" + EN + "\" " + (en.ten.indexOf(EN) >= 0) + ", in Polish \""
-    + PL + "\" " + (pl.ten.indexOf(PL) >= 0) + "; a roster desk's row says neither " + (en.nine.length > 0 && en.nine.indexOf(EN) < 0
-    && pl.nine.indexOf(PL) < 0) + "; a file of such a desk Studio cannot place before the removal is said not counted, in both languages " + leftOk);
+  check(leftOk, "rs8s F2 on the statistics page: a file of a desk since removed that Studio cannot place before the removal is listed as"
+    + " missing with its reason, in both languages " + leftOk);
 };
 
 LEGS.rs9 = async () => {
@@ -4066,8 +4060,7 @@ LEGS.rs962t5 = async () => {
   const f = {
     noPlace: cover.indexOf('data-act="team-where"') < 0 && cover.indexOf('data-v="folder"') < 0 && cover.indexOf('data-v="team"') < 0,
     noChoose: cover.indexOf("do-team-choose") < 0 && cover.indexOf("Lantern Quay") < 0 && typeof P.ACTS["do-team-choose"] !== "function",
-    /* MOVED (Make a team asks nothing): was the cover's own press, do-team-new; the bubble now only says a refusal, with Close. */
-    press: cover.indexOf('data-act="do-team-new"') < 0 && cover.indexOf('data-act="cover-close"') >= 0,
+    press: cover.indexOf('data-act="do-team-new"') >= 0 && cover.indexOf('data-act="cover-close"') >= 0,
     hidden: [kept.relay.rt, Relay.RELAY_URL, "etiuda.dev"].every((x) => cover.indexOf(x) < 0),
     nothing: calls.length === 0,
   };
@@ -4102,10 +4095,9 @@ LEGS.rs926d = async () => {
     state(P, { desks: { folder: null, file: "none", signing: "studio-0123456789abcdef", requests: [], canKeep: true, team: null }, cover: null });
     P.paintMain();
     const teamless = home.node("#main").innerHTML;
-    /* MOVED (Make a team asks nothing): was the cover the press opened, naming the relay with do-team-new; the press now asks teamNew
-       at once with nothing, and no cover opens. */
+    /* The press asks for the name; its Confirm asks teamNew with nothing where the default stands, and the bubble goes. */
     calls.length = 0;
-    try { await P.ACTS["team-new"](); } catch { /* a repaint the stand-in cannot finish; the calls are what is read */ }
+    try { await P.ACTS["team-new"](); await P.ACTS["do-team-new"](); } catch { /* a repaint the stand-in cannot finish; the calls are what is read */ }
     const firstCalls = calls.slice(), firstCover = P.S.cover;
     calls.length = 0;
     state(P, { teamWant: "new", desks: { folder: share, file: "ours", signing: "studio-0123456789abcdef", requests: [], canKeep: true,
@@ -7631,7 +7623,7 @@ LEGS.h2d = async () => {
 /* The removals a Studio keeps waiting, or none where it keeps none (the red base). */
 const removalsOfAny = (file, team) => (typeof K.removalsOf === "function" ? K.removalsOf(file, team) : []);
 async function rsroWorld(tag, o) {
-  const third = !(o && o.third === false);
+  const third = !(o && o.third === false), bare = !!(o && o.bare);
   const world = await relayWorld(), lab = labDir("relay-" + tag);
   const R = await leadAtRest(path.join(lab, "a"), "Lantern Quay");
   signedIn(R.ud);
@@ -7648,12 +7640,13 @@ async function rsroWorld(tag, o) {
   let shellA = await loadStudioShell(R.ud, { relay: tA, env: R.env, thread: threadOf });
   let rec = null;
   try {
-    await madeWithCatalog(shellA, R.proj);
+    await (bare ? shellA.ask("studio:team-new") : madeWithCatalog(shellA, R.proj));
     rec = K.relayTeams(R.teamsFile)[0] || null;
     if (rec) await until(() => !!world.store(rec.rt) && !!world.store(rec.rt).get("team"), 20000);
     await shellSettled(shellA);
   } finally { shellA.done(); }
   if (!rec) throw new Error("profile A did not make the relay team");
+  const place = bare ? rec.team : R.proj; /* a team with no catalog is named by its own id */
   const mirrorA = rec.folder, k1 = Buffer.from(K.teamKeysOf(R.teamsFile, R.vault)[rec.team][1]);
   const D1 = deskKeys(), D2 = deskKeys(), D3 = deskKeys();
   /* The roster: D1, D2 and D3, each with a wrap of key 1, the recovery copy kept, signed by the lead as a team write is. */
@@ -7666,7 +7659,7 @@ async function rsroWorld(tag, o) {
   team = withRecovery(team, k1, recoveryOf(R.keyAt, labSecret(R.keyAt)));
   await writeTeam(mirrorA, team, { key: R.keyAt, passphrase: labSecret(R.keyAt) });
   shellA = await loadStudioShell(R.ud, { relay: tA, env: R.env, thread: threadOf });
-  try { await shellA.ask("studio:desks", R.proj); await shellSettled(shellA); } finally { shellA.done(); }
+  try { await shellA.ask("studio:desks", place); await shellSettled(shellA); } finally { shellA.done(); }
   const udB = path.join(lab, "b", "ud");
   fs.mkdirSync(udB, { recursive: true });
   const keyAtB = path.join(udB, "signing-key.json");
@@ -7707,7 +7700,7 @@ async function rsroWorld(tag, o) {
     try { return await fn(sh); } finally { sh.done(); if (mb) back(mb); } };
   const onB = async (fn) => { away(mirrorA); const sh = await loadStudioShell(udB, { relay: tB, env: envB, thread: threadOf });
     try { return await fn(sh); } finally { sh.done(); back(mirrorA); } };
-  return { failed, world, lab, R, rec, s, D1, D2, D3, k1, mirrorA, mirrorB, mirrorBNow, onAWith, teamsFileB, keyAtB, udB, tA, tB, epochIn, keysA, keysB, relayEpoch, seqNow, uploadsAfter, onA, onB };
+  return { failed, world, lab, R, rec, place, s, D1, D2, D3, k1, mirrorA, mirrorB, mirrorBNow, onAWith, teamsFileB, keyAtB, udB, tA, tB, epochIn, keysA, keysB, relayEpoch, seqNow, uploadsAfter, onA, onB };
 }
 /* The ordinary online removal: A removes D2; B, online, holding only key 1, reaches the epoch-2 file by D1's copy, takes key 2 from its
    recovery copy by itself, and publishes at epoch 2. */
@@ -7925,6 +7918,165 @@ async function rsroPerson(tag, offline) {
       : " (the control) the same press online takes both of the person's computers off at once, the relay's file names D3 alone and the licence service is told: ")
     + JSON.stringify({ ok, pressed, later, file, relay: w.relayEpoch(), told: L.told.length, entry: L.entry(seat) }));
 }
+/* A REMOVAL FROM A TEAM WITH NO CATALOG IS ANY OTHER TEAM'S. Ada is on D1 and D2, Cy on D3. Pressed online, then offline and made at the next
+   start with nobody pressing, on a team with a catalog and on one with none: the relay's file, the leader's record of each computer and its person,
+   what the licence service is told, and what is kept of each person come out the same. A computer of Ada's never seen before is held by the record.
+   End is refused while someone is left and goes through once nobody is. */
+LEGS.rsro15 = async () => {
+  const Ada = "a1".repeat(32), Cy = "c3".repeat(32), next = "k-" + "9e".repeat(8), out = {}, more = {};
+  for (const bare of [false, true]) {
+    const tag = bare ? "rsro15b" : "rsro15";
+    let w = null;
+    try { w = await rsroWorld(tag, { bare }); } catch (e) { check(false, tag + " the lab did not stand: " + (e && e.stack || e)); return; }
+    const team = w.rec.team, name = new Map([[w.D1.keyId, "D1"], [w.D2.keyId, "D2"], [w.D3.keyId, "D3"]]), L = serviceTold(w);
+    L.seats({ [w.D1.keyId]: Ada, [w.D2.keyId]: Ada, [w.D3.keyId]: Cy });
+    fs.writeFileSync(path.join(w.R.ud, "team-people.json"), JSON.stringify({ [team]: { [Ada]: { via: "admit", at: 1 }, [Cy]: { via: "admit", at: 1 } } }) + "\n");
+    const kept = (p) => { const e = L.entry(p) || {}; return { via: e.via || "", removed: Number.isFinite(e.removed), told: Number.isFinite(e.ackAt) || Object.keys(e).sort().join() }; };
+    const record = () => Object.entries(K.removedOf(w.R.teamsFile, team)).map(([d, r]) => [name.get(d), r.person || "", Number.isFinite(r.epoch), Number.isFinite(r.service), r.key === d.slice(2) || !!r.key]).sort();
+    const file = async () => { const f = await w.epochIn(w.mirrorA, w.R.keyAt); return f && { epoch: f.epoch, ids: f.ids.map((d) => name.get(d)) }; };
+    const s = {}, ends = [];
+    w.tA.answer = async (method, url) => (/\/team\/end$/.test(url) ? (ends.push(1), { status: 200, bytes: Buffer.from('{"ok":true}'), header: () => null }) : null);
+    s.online = await L.on(async (sh) => {
+      if (bare) more.held = String((await sh.ask("studio:team-end", team) || {}).error || "");
+      const r = await sh.ask("studio:member-remove", w.place, team, w.D1.keyId, true); await shellSettled(sh); await serviceSettled(sh);
+      return { error: (r && r.error) || null, removed: name.get(r && r.removed) || null, gone: ((r && r.gone) || []).map((d) => name.get(d)), roster: ((r && r.team && r.team.roster) || []).map((m) => name.get(m.id)) }; });
+    s.file = await file(); s.relay = w.relayEpoch(); s.told = L.told.slice(); s.ada = kept(Ada); s.record = record();
+    s.next = K.removalsOn(K.removedOf(w.R.teamsFile, team), next, Ada).length;
+    L.told.length = 0; w.tA.down = L.down = true;
+    s.offline = await L.on(async (sh) => { const r = await sh.ask("studio:member-remove", w.place, team, [w.D3.keyId], true); await shellSettled(sh).catch(() => {});
+      return { error: (r && r.error) || null, removed: r && r.removed, waits: removalsOfAny(w.R.teamsFile, team).map((x) => name.get(x.desk)), timed: removalsOfAny(w.R.teamsFile, team).every((x) => Number.isFinite(x.service)), marked: ((r && r.team && r.team.roster) || []).filter((m) => m.waiting).map((m) => name.get(m.id)) }; });
+    w.tA.down = L.down = false;
+    s.later = await L.on(async (sh) => { const stood = await until(() => w.relayEpoch() > s.relay && !removalsOfAny(w.R.teamsFile, team).length, 30000).catch(() => false);
+      await shellSettled(sh).catch(() => {}); await serviceSettled(sh);
+      const r = { stood: !!stood, file: await file(), told: L.told.slice(), cy: kept(Cy), record: record() };
+      if (bare) more.end = await sh.ask("studio:team-end", team).then((x) => (x && x.ended === team ? "ended" : x && x.error));
+      if (bare) await until(() => ends.length > 0, 5000).catch(() => false);
+      return r; });
+    out[bare ? "bare" : "catalog"] = s;
+  }
+  const b = out.bare, ok = { same: JSON.stringify(out.bare) === JSON.stringify(out.catalog),
+    online: !b.online.error && b.online.gone.sort().join() === "D1,D2" && b.file.ids.join() === "D3" && b.relay === b.file.epoch && b.told.length > 0 && b.told.every((p) => p === Ada) && b.ada.removed && b.record.map((r) => r[0] + r[1]).join() === "D1,D2" + Ada, /* the first of her two went while she was still on by the other */
+    held: b.next > 0, waits: b.offline.removed === null && b.offline.waits.join() === "D3" && b.offline.marked.join() === "D3",
+    later: b.later.stood && b.later.file.ids.length === 0 && b.later.told.length > 0 && b.later.told.every((p) => p === Cy) && b.later.cy.removed && b.later.record.length === 3,
+    refused: more.held.startsWith("The team was not ended. It has members"), ended: more.end === "ended" };
+  check(Object.values(ok).every(Boolean), "rsro15 a removal from a team with no catalog, pressed online or made later by itself, is any other team's: the person off the relay's file, on the leader's record and off the service alike, their next computer"
+    + " held by the record; and the team can be ended once nobody is left, not before: " + JSON.stringify({ ok, more, out: ok.same ? b : out }).replace(/([0-9a-f]{2})\1{31}/g, "$1"));
+};
+/* SOMEONE ON THE TEAM WITH NO COMPUTER ON IT. Cy was admitted here, Eve is named on the team by the service alone, Ada is on D1 and Dan on D3. Offline
+   nothing changes. Cy is taken off alone, then Eve beside D1, then Dan, whose computer the page had not seen, by pseudonym. Each is off the service and on the
+   record the leader's two computers share, which holds a computer of theirs never seen before; the list then only offers them again. */
+LEGS.rsro16 = async () => {
+  let w = null;
+  try { w = await rsroWorld("rsro16"); } catch (e) { check(false, "rsro16 the lab did not stand: " + (e && e.stack || e)); return; }
+  const Ada = "a1".repeat(32), Cy = "c3".repeat(32), Dan = "d4".repeat(32), Eve = "e5".repeat(32), who = { [Ada]: "Ada", [Cy]: "Cy", [Dan]: "Dan", [Eve]: "Eve" };
+  const team = w.rec.team, next = "k-" + "9e".repeat(8), L = serviceTold(w), sent = [], S = {};
+  L.seats({ [w.D1.keyId]: Ada, [w.D2.keyId]: "b2".repeat(32), [w.D3.keyId]: Dan });
+  fs.writeFileSync(path.join(w.R.ud, "team-people.json"), JSON.stringify({ [team]: { [Ada]: { via: "admit", at: 1 }, [Cy]: { via: "admit", at: 1 }, [Dan]: { via: "admit", at: 1 } } }) + "\n");
+  const listed = Object.entries(who).map(([person, name]) => Object.assign({ person, signedIn: "2026-11-11", name, address: name.toLowerCase() + "@example.test" }, name === "Eve" ? { team, placed: 5, seated: true } : {}));
+  w.tA.answer = async (method, url, headers, body) => {
+    if (!/\/v1\//.test(String(url))) return null;
+    let b = {};
+    try { b = JSON.parse(Buffer.from(body || "{}").toString("utf8")) || {}; } catch { b = {}; /* a sealed file */ }
+    if (Array.isArray(b.removed)) sent.push(...b.removed);
+    return /\/person\/list$/.test(url) ? { status: 200, bytes: Buffer.from(JSON.stringify({ ok: true, people: listed.map((p) => (eveOff ? Object.assign({}, p, { team: undefined }) : p)), asks: [], invites: [] })), header: () => null } : null;
+  };
+  let eveOff = false;
+  const names = (l) => (l || []).filter(Boolean).map((p) => who[typeof p === "string" ? p : p.person] || p).sort().join();
+  const ids = async () => (await w.epochIn(w.mirrorA, w.R.keyAt)).ids.map((d) => ({ [w.D1.keyId]: "D1", [w.D2.keyId]: "D2", [w.D3.keyId]: "D3" })[d]).join();
+  const off = (p) => K.removalsOn(K.removedOf(w.R.teamsFile, team), next, p).length > 0, gone = (p) => Number.isFinite((L.entry(p) || {}).removed);
+  const act = (sh, row) => sh.ask("studio:member-remove", w.place, team, row, true);
+  S.first = await L.on(async (sh) => { const r = await sh.ask("studio:people-list", w.place); await shellSettled(sh); return { away: names(r.away), facts: ((r.away || [])[0] || {}).removal || null, error: r.error || r.reason || null }; });
+  w.tA.down = L.down = true;
+  S.offline = await L.on(async (sh) => { const r = await act(sh, Cy); await shellSettled(sh).catch(() => {}); return { refused: !!(r && r.error), kept: !gone(Cy) && !off(Cy) }; });
+  w.tA.down = L.down = false;
+  S.one = await L.on(async (sh) => { const r = await act(sh, Cy); await shellSettled(sh); await serviceSettled(sh); return { error: r.error || null, removed: names([].concat(r.removed)), told: names(L.told), ids: await ids(), off: off(Cy), gone: gone(Cy) }; });
+  L.told.length = 0;
+  S.two = await L.on(async (sh) => { await sh.ask("studio:people-list", w.place); const r = await act(sh, [Eve, w.D1.keyId]); await shellSettled(sh); await serviceSettled(sh); return { error: r.error || null, told: names([...new Set(L.told)]), ids: await ids(), off: [Eve, Ada].every(off), gone: [Eve, Ada].every(gone) }; });
+  L.told.length = 0; eveOff = true; /* as the service answers once it has taken her off */
+  S.joined = await L.on(async (sh) => { const r = await act(sh, Dan); await shellSettled(sh); await serviceSettled(sh); return { error: r.error || null, told: names([...new Set(L.told)]), ids: await ids(), off: off(Dan), gone: gone(Dan) }; });
+  S.after = await L.on(async (sh) => { const r = await sh.ask("studio:people-list", w.place); await shellSettled(sh); return { away: names(r.away), offered: names(r.people), gone: [Ada, Cy, Dan, Eve].every(gone) }; });
+  await w.onB(async (sh) => { await sh.ask("studio:desks", w.R.proj); await shellSettled(sh); });
+  S.other = [Ada, Cy, Dan, Eve].every((p) => K.removalsOn(K.removedOf(w.teamsFileB, team), next, p).length > 0);
+  S.sent = sent.filter((x) => who[typeof x === "string" ? x : x && x.key]).length;
+  const ok = { listed: S.first.away === "Cy,Eve" && !!S.first.facts && S.first.facts.computers === 0, offline: S.offline.refused && S.offline.kept,
+    one: !S.one.error && S.one.removed === "Cy" && S.one.told === "Cy" && S.one.ids === "D1,D2,D3" && S.one.off && S.one.gone,
+    beside: !S.two.error && S.two.told === "Ada,Eve" && S.two.ids === "D2,D3" && S.two.off && S.two.gone, joined: !S.joined.error && S.joined.told === "Dan" && S.joined.ids === "D2" && S.joined.off && S.joined.gone,
+    stays: S.after.away === "" && S.after.gone && S.after.offered === "Ada,Cy,Dan,Eve", other: S.other, sent: S.sent === 0 };
+  check(Object.values(ok).every(Boolean), "rsro16 someone on the team with no computer on it, admitted here or named by the service, is listed and taken off by their pseudonym alone or beside a computer, with any computer that joined meanwhile:"
+    + " off the service, on the record both the leader's computers hold, and only offered again after; offline nothing changes: " + JSON.stringify({ ok, S }));
+};
+/* A REMOVAL WITH NO COMPUTER IN IT IS DONE ONLY ONCE THE RELAY HOLDS THE LEADER'S RECORD OF IT. Cy's record is not written at the press; Eve's is written and the relay
+   refuses it. Each is answered and shown as waiting, stands on no other computer, and is made by itself. */
+LEGS.rsro18 = async () => {
+  let w = null;
+  try { w = await rsroWorld("rsro18"); } catch (e) { check(false, "rsro18 the lab did not stand: " + (e && e.stack || e)); return; }
+  const Ada = "a1".repeat(32), Cy = "c3".repeat(32), Eve = "e5".repeat(32), team = w.rec.team, id = (p) => "k-" + p.slice(0, 16), next = "k-" + "9e".repeat(8), S = {};
+  const { landBeforeNextWrite } = await import(pathToFileURL(path.join(ROOT, "src", "team.mjs")).href);
+  const book = JSON.stringify({ [team]: { desks: { [w.D1.keyId]: { seat: Ada }, [w.D2.keyId]: { seat: "b2".repeat(32) }, [w.D3.keyId]: { seat: "d4".repeat(32) } } } }), folk = JSON.stringify({ [team]: { [Cy]: { via: "admit", at: 1 }, [Eve]: { via: "admit", at: 1 } } });
+  for (const ud of [w.R.ud, w.udB]) { fs.writeFileSync(path.join(ud, "desk-seats.json"), book); fs.writeFileSync(path.join(ud, "team-people.json"), folk); }
+  const listed = [[Cy, "Cy"], [Eve, "Eve"]].map(([person, name]) => ({ person, signedIn: "2026-11-11", name, address: name.toLowerCase() + "@example.test" }));
+  w.tA.answer = w.tB.answer = async (method, url) => (/\/person\/list$/.test(url) ? { status: 200, bytes: Buffer.from(JSON.stringify({ ok: true, people: listed, asks: [], invites: [] })), header: () => null }
+    : /\/person\/withdraw$/.test(url) ? { status: 200, bytes: Buffer.from('{"ok":true}'), header: () => null } : null);
+  let hold = false;
+  const t = Object.assign({}, w.tA, { request: async (method, url, headers, body) => (hold && method === "PUT" ? { status: 503, bytes: Buffer.from('{"error":"held by the leg"}'), header: () => null } : w.tA.request(method, url, headers, body)) });
+  const waits = () => K.removalsOf(w.R.teamsFile, team).map((x) => x.desk).join(), onB = (p) => K.removalsOn(K.removedOf(w.teamsFileB, team), next, p).length > 0;
+  const said = (r, p) => ({ error: r.error || null, removed: r.removed, pending: [].concat(r.pending || []).join() === p, row: ((r.team && r.team.roster) || []).filter((m) => m.waiting === true).map((m) => m.id + m.name).join() });
+  const made = () => until(() => !waits(), 30000).then(() => true, () => false);
+  const lookB = (p) => w.onB(async (sh) => { await sh.ask("studio:desks", w.R.proj); await shellSettled(sh); const r = await sh.ask("studio:people-list", w.R.proj); await shellSettled(sh); return { record: onB(p), away: (r.away || []).map((x) => x.name).sort().join() }; });
+  S.before = await lookB(Cy);
+  S.unwritten = await w.onAWith(t, async (sh) => { await sh.ask("studio:people-list", w.place); await shellSettled(sh); landBeforeNextWrite(() => { throw new Error("the disk refused"); });
+    const r = said(await sh.ask("studio:member-remove", w.place, team, Cy, true), Cy); const m = await made(); await shellSettled(sh); return { r, made: m }; });
+  S.cy = await lookB(Cy);
+  hold = true;
+  S.held = await w.onAWith(t, async (sh) => { await sh.ask("studio:people-list", w.place); await shellSettled(sh); const r = said(await sh.ask("studio:member-remove", w.place, team, [Eve], true), Eve); await shellSettled(sh).catch(() => {}); return { r, waits: waits() === id(Eve) }; });
+  S.eveHeld = await lookB(Eve);
+  hold = false;
+  S.later = await w.onAWith(t, async (sh) => { const m = await made(); await shellSettled(sh); const r = await sh.ask("studio:desks", w.place); await shellSettled(sh); return { made: m, rows: r.team.roster.length }; });
+  S.eve = await lookB(Eve);
+  const wait = (r, p, name) => !r.error && r.removed === null && r.pending && r.row === id(p) + name;
+  const ok = { before: S.before.away === "Cy,Eve", unwritten: wait(S.unwritten.r, Cy, "Cy") && S.unwritten.made, cy: S.cy.record && S.cy.away === "Eve", held: wait(S.held.r, Eve, "Eve") && S.held.waits, notYet: !S.eveHeld.record,
+    later: S.later.made && S.later.rows === 3, eve: S.eve.record && S.eve.away === "" };
+  check(Object.values(ok).every(Boolean), "rsro18 a removal of someone with no computer waits, and is shown waiting, where the leader's record is not written or the relay does not take it, and is made by itself later; the other computer then holds it and lists them no more: " + JSON.stringify({ ok, S }));
+};
+/* A COMPUTER WHOSE PERSON IS NOT KNOWN MAY BE THEIRS: D2 has an entry in the seat book and no person. Cy is taken off all the same, the answer names D2, and a
+   row that is nobody's any more is not among those taken off. */
+LEGS.rsro19 = async () => {
+  let w = null;
+  try { w = await rsroWorld("rsro19"); } catch (e) { check(false, "rsro19 the lab did not stand: " + (e && e.stack || e)); return; }
+  const Ada = "a1".repeat(32), Cy = "c3".repeat(32), team = w.rec.team, gone = "k-" + "7e".repeat(8), L = serviceTold(w);
+  fs.writeFileSync(path.join(w.R.ud, "desk-seats.json"), JSON.stringify({ [team]: { desks: { [w.D1.keyId]: { seat: Ada }, [w.D2.keyId]: { state: "expired", seat: "" }, [w.D3.keyId]: { seat: "d4".repeat(32) } } } }));
+  fs.writeFileSync(path.join(w.R.ud, "team-people.json"), JSON.stringify({ [team]: { [Cy]: { via: "admit", at: 1 } } }));
+  w.tA.answer = async (method, url) => (/\/person\/list$/.test(url) ? { status: 200, bytes: Buffer.from(JSON.stringify({ ok: true, people: [{ person: Cy, signedIn: "2026-11-11", name: "Cy" }], asks: [], invites: [] })), header: () => null } : null);
+  const S = await L.on(async (sh) => {
+    const list = await sh.ask("studio:people-list", w.place); await shellSettled(sh);
+    const r = await sh.ask("studio:member-remove", w.place, team, [Cy, gone], true); await shellSettled(sh); await serviceSettled(sh);
+    const both = await sh.ask("studio:member-remove", w.place, team, [Cy, w.D1.keyId], true); await shellSettled(sh); await serviceSettled(sh);
+    return { away: (list.away || []).length, listed: list.unnamed || null, error: r.error || null, removed: r.removed, pending: r.pending || null, unnamed: (r.unnamed || []).map((x) => x.id), both: both.error || both.removed };
+  });
+  const D2 = w.D2.keyId, ok = { list: S.away === 1 && [].concat(S.listed).join() === D2, off: !S.error && !S.pending && L.told.includes(Cy), done: JSON.stringify(S.removed) === JSON.stringify([Cy]), named: S.unnamed.join() === D2,
+    both: [].concat(S.both).sort().join() === [Cy, w.D1.keyId].sort().join() };
+  check(Object.values(ok).every(Boolean), "rsro19 a computer on the team whose person is not known is named by the list and by the removal's answer, the person is taken off all the same, and the answer names only who was taken off: " + JSON.stringify({ ok, S }));
+};
+/* AN ERASED PERSON'S COMPUTERS, by the check's own step over the shell's own removal: both off the relay's file and marked done, the count said once on the
+   Team page, and the next check, which names them still, takes nothing. */
+LEGS.rsro17 = async () => {
+  let w = null;
+  try { w = await rsroWorld("rsro17"); } catch (e) { check(false, "rsro17 the lab did not stand: " + (e && e.stack || e)); return; }
+  const Ada = "a1".repeat(32), Cy = "c3".repeat(32), team = w.rec.team, L = serviceTold(w);
+  L.seats({ [w.D1.keyId]: Ada, [w.D2.keyId]: Ada, [w.D3.keyId]: Cy });
+  const S = await L.on(async (sh) => {
+    const { devicesOf } = await import(pathToFileURL(path.join(ROOT, "src", "relay.mjs")).href);
+    const erased = devicesOf((await heldTeam(w.mirrorA, { key: w.R.keyAt })).team).filter((d) => d.desk !== w.D3.keyId).map((d) => d.pub);
+    await sh.mod.erasedStep(erased);
+    await shellSettled(sh); await serviceSettled(sh);
+    const ids = (await w.epochIn(w.mirrorA, w.R.keyAt)).ids, relay = w.relayEpoch(), done = sh.mod.readServiceState().erasedDone || [];
+    const first = await sh.ask("studio:desks", w.R.proj), second = await sh.ask("studio:desks", w.R.proj);
+    await sh.mod.erasedStep(erased);
+    await shellSettled(sh);
+    return { named: erased.length, ids: ids.join() === w.D3.keyId, done: done.length === 2 && erased.every((k) => done.includes(team + ":" + k)), told: [first.erasedLeft || 0, second.erasedLeft || 0].join(), again: w.relayEpoch() === relay };
+  });
+  check(S.named === 2 && S.ids && S.done && S.told === "2,0" && S.again, "rsro17 an erased person's two computers, taken off by the licence check with nobody pressing, are marked done, the leader is told once that two left, and the next check takes nothing: " + JSON.stringify(S));
+};
 /* SEVERAL PEOPLE REMOVED AT ONCE WHILE OFFLINE: the press names a list, all wait, no key is made, and the next start online takes them off in
    one move of the key number. In rsro10l the lead's other computer meanwhile takes D1 off, and takes D3 off and admits it again: D1 is let
    go of, D3 stays, and only D2 comes off, in one move on top of that file. */
@@ -9765,8 +9917,7 @@ LEGS.rs932c = async () => {
           host: { tour: { offered: true } }, screen: "projects", home: "team", teamDir: "C:/quay", cover: null, err: null, dkNote: null, q: "",
           desks, teamWant: "" });
         /* One press since 2026-11-26: Make a team (team-new), from a Team screen with no team and from one showing another lead's. */
-        /* MOVED (Make a team asks nothing): the press asks the shell itself; was followed by the cover's do-team-new. */
-        try { await P.ACTS["team-new"](); }
+        try { await P.ACTS["team-new"](); await P.ACTS["do-team-new"](); }
         catch { /* a full paint the stand-in does not finish; the dialog is what is read */ }
         const html = home.node("#dlg").innerHTML;
         const words = lang === "pl" ? RS932_COUNT.pl : RS932_COUNT.en;
@@ -10529,8 +10680,7 @@ const PLANTS = [
   { leg: "rs8q", file: "src/studio.mjs", mark: "f2-queue-after", line: "" },
   { leg: "rs8r", file: "src/relay.mjs", mark: "s2-said", line: "      request: d.request, connect: d.connect, say: (l) => say(\"team \" + t.team + \": \" + String(l).replace(\"left out\", \"kept\").replace(\"no longer on the team\", \"still on the team\")), clock, watch: d.watch, pollMs: d.pollMs });" },
   { leg: "rs8r", file: "src/studio.mjs", mark: "rs-left", line: "  const removedLeft = [].filter((l) => l.path === \"desks/\" + l.desk + \"/stats.estat\" && roster.indexOf(l.desk) < 0)" },
-  { leg: "rs8s", file: "ui/app.js", mark: "f2-left-said", line: "    const leftOut = [].map((r) => \"<div><div>\"" },
-  { leg: "rs8s", file: "ui/app.js", mark: "f2-stats-words", line: "      + r.cells.map((c, i) => '<td class=\"mono\">' + esc(c) + (false" },
+  { leg: "rs8s", file: "ui/app.js", mark: "f2-left-said", line: "    [].forEach((r) => out.push(r));" },
   { leg: "rs8q", file: "src/studio.mjs", mark: "f2-queue-mark", line: "" },
   { leg: "rs2u", file: "src/catalog-use.mjs", mark: "s2-use", line: "    const inner = null;" },
   { leg: "rs2a", file: "src/catalog-use.mjs", mark: "s2-answer", line: "    if (true) { return; }" },

@@ -26,6 +26,7 @@ import * as Studio from "../src/studio.mjs";
 import { makeKeyFile, readKeyFile, unlockKey, openLeadBox } from "../src/sign.mjs";
 import { newTeam, withChannel, withDesk, writeTeam } from "../src/team.mjs";
 import { jsonText } from "../src/plain-json.mjs";
+import { viewInput } from "../src/publish.mjs";
 import { emitter, answerFrom } from "./desk-emitter.mjs";
 import { readStats, rowOf, HEAD, viewsOf, viewBlocks, teamOf, writeSpan } from "../src/stats.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
@@ -34,7 +35,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "stats-read-legs");
 const TOOL = path.join(ROOT, "tools", "stats-read.mjs");
-const EXPECTED = 34;
+const EXPECTED = 40;
 const PASS = "Brindle quarvy lantern for the reading door";
 const WRONG = "Not the lantern words";
 /* Every stream a run of the tool wrote, and the passphrase files this leg wrote itself, for 5a. */
@@ -64,6 +65,11 @@ async function led(name, desks, o) {
   fs.mkdirSync(share, { recursive: true });
   const made = await Studio.newProject(root, "Lantern stall", [{ code: "en", name: "English" }]);
   await Studio.setPublishFolder(made.dir, share);
+  /* The answers below name this catalog, so the project carries the id they name. */
+  for (const file of ["project.json", "draft.json"]) {
+    const at = path.join(made.dir, file);
+    fs.writeFileSync(at, jsonText(Object.assign(JSON.parse(fs.readFileSync(at, "utf8")), { id: "lamp-shop" })));
+  }
   const keyAt = path.join(base, "lead-key.json");
   const lead = await makeKeyFile({ passphrase: PASS });
   fs.writeFileSync(keyAt, JSON.stringify(lead, null, 1) + "\n");
@@ -427,9 +433,64 @@ async function bothAnswers() {
     cards: [{ id: "c-five", title: "c-five" }],
     editions: [{ edition: "2026-08-05a", rev: 1, ids: ["c-five"] }],
     catalogId: "lamp-shop" });
-  check(vMixed.window.from === "2026-08-01" && vMixed.rotting.from === "2026-08-10" && vMixed.rotting.every.some((r) => r[0] === "c-five"),
-    "3o the unused are said to be judged from this catalog's own first day, not another catalog's earlier one: "
+  check(vMixed.window.from === "2026-08-01" && vMixed.rotting.from === "2026-08-10" && vMixed.rotting.all === 1,
+    "3o the unused are judged from this catalog's own first day, not another catalog's earlier one: "
     + JSON.stringify({ window: vMixed.window.from, judged: vMixed.rotting.from, listed: vMixed.rotting.every.map((r) => r[0]) }));
+
+  /* A desk keeps its counts per catalog, so a computer now on another one is not counted, and is named. */
+  const sent = (desk, o) => ({ name: desk, data: Object.assign({ format: 1, kind: "etiuda-statistics", desk, since: "2026-08-01",
+    period: { from: "2026-08-01", to: "2026-08-31" }, sync: "2026-08-31 12:00", cards: [], intents: [], misses: 0,
+    catalog: { id: "lamp-shop", rev: 1 } }, o) });
+  const judged = (rows, o) => viewsOf(rows, Object.assign({ cards: ["c-one", "c-two"].map((id) => ({ id, title: id })),
+    editions: [{ edition: "2026-07-01a", rev: 1, ids: CARDS }], catalogId: "lamp-shop",
+    days: { from: "2026-08-01", to: "2026-08-31" } }, o));
+  const mine = sent("d-mine", { cards: [{ id: "c-one", n: 5, at: "2026-08-15" }], misses: 1, intents: [{ id: "t:t-ask", n: 3 }] });
+  const away = sent("d-away", { cards: [{ id: "x-far", n: 350, at: "2026-08-15" }], misses: 40,
+    intents: [{ id: "t:t-far", n: 90 }], catalog: { id: "other-shop", rev: 1 } });
+  const bare = sent("d-bare", { catalog: undefined });
+  const mixed = judged([mine, away, bare]);
+  check(mixed.rotting.all === 1 && mixed.coverage.notJudged === 0 && mixed.answers.own === 1
+        && JSON.stringify(mixed.answers.away) === JSON.stringify(["d-away", "d-bare"]),
+    "3p a computer on another catalog or none is not counted and is named, and the unused are judged by the counted ones: "
+    + JSON.stringify([mixed.rotting.all, mixed.coverage.notJudged, mixed.answers.own, mixed.answers.away]));
+  check(mixed.team.uses === 5 && mixed.team.misses === 1 && mixed.coverage.misses === 1
+        && JSON.stringify(mixed.team.intents) === JSON.stringify([{ id: "t-ask", n: 3 }]) && mixed.adoption.other === 2,
+    "3q the totals are this catalog's answers alone, and a scenario is named by its own id: "
+    + JSON.stringify({ uses: mixed.team.uses, misses: mixed.team.misses, intents: mixed.team.intents }));
+
+  /* Counting since a later day, or last sent before the period ended: counted, named, and no witness of what went unused. */
+  const late = sent("d-late", { since: "2026-08-21", cards: [{ id: "c-one", n: 2, at: "2026-08-25" }] });
+  const early = sent("d-early", { sync: "2026-08-23 09:00" });
+  const part = judged([late, early]), witnessed = judged([late, early, mine]);
+  check(JSON.stringify(part.answers.part) === JSON.stringify([{ name: "d-late", from: "2026-08-21", to: "2026-08-31" },
+          { name: "d-early", from: "2026-08-01", to: "2026-08-23" }])
+        && part.answers.own === 2 && part.team.uses === 2 && part.rotting.all === 0 && part.coverage.notJudged === 1
+        && witnessed.rotting.all === 1 && witnessed.answers.part.length === 2 && witnessed.answers.asOf === "2026-08-31 12:00",
+    "3t an answer for part of the period is counted and named with its days, and a reply is unused only by a computer that"
+    + " counted the whole period: " + JSON.stringify([part.answers.part, part.rotting.all, witnessed.rotting.all]));
+
+  /* c-two is first published in rev 2, which a computer on rev 1 has not seen. */
+  const two = { editions: [{ edition: "2026-07-01a", rev: 1, ids: ["c-one"] }, { edition: "2026-07-15a", rev: 2, ids: ["c-one", "c-two"] }] };
+  const behind = judged([mine], two), seen = judged([mine, sent("d-new", { catalog: { id: "lamp-shop", rev: 2 } })], two);
+  check(behind.rotting.all === 0 && behind.coverage.notJudged === 1 && seen.rotting.all === 1,
+    "3u a reply no counted computer's revision holds is not judged, and is once one of them holds it: "
+    + JSON.stringify([behind.rotting.all, behind.coverage.notJudged, seen.rotting.all]));
+
+  const kept = judged([sent("d-mine", { cards: [{ id: "c-one", n: 1, at: "2026-08-15" }, { id: "c-three", n: 2, at: "2026-08-15" }] })],
+    { cards: [{ id: "c-one" }, { id: "c-two", retired: true }, { id: "c-three", retired: true }, { id: "c-four" }].map((c) => Object.assign({ title: c.id }, c)) });
+  check(kept.rotting.every.map((r) => r[0]).join() === "c-four" && kept.coverage.cards === 3 && kept.coverage.used === 2,
+    "3r a retired reply is in no unused list, and counts in the catalog's size only where the period used it: "
+    + JSON.stringify([kept.rotting.every.map((r) => r[0]), kept.coverage.cards, kept.coverage.used]));
+
+  const retiring = await Studio.newProject(path.join(SCRATCH, "retiring"), "Retiring", [{ code: "en", name: "English" }]);
+  const shelf = (await Studio.addTag(retiring.dir, "shelf", { en: "Goods" })).tag.id;
+  const gone = (await Studio.addCard(retiring.dir, shelf, "Card X", "The text of card X.")).card.id;
+  const draftAt = path.join(retiring.dir, "draft.json"), draft = JSON.parse(fs.readFileSync(draftAt, "utf8"));
+  draft.cards.find((c) => c.id === gone).retired = true;
+  fs.writeFileSync(draftAt, jsonText(draft));
+  const input = viewInput(retiring.dir);
+  check(input.cards.length === 1 && input.cards[0].retired === true,
+    "3s the views are told which of the draft's replies are retired: " + JSON.stringify(input.cards));
 
   pinSpan(g, "range-2026-09-01-2026-09-30");
   const printed = runRead(g);

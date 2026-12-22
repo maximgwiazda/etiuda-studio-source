@@ -514,7 +514,7 @@ async function main() {
       team: { id: "t-0123456789abcdef", epoch: 1, catalogs: 1, sealed: false, lists: true, exportsSealed: false, recovery: true, relay: true, leadPrint: "0123456789abcdef",
         roster: [member(A, "Harbour one"), member(B, "Harbour two"), member(C, "Harbour three")] },
       /* C holds a seat this lead may not free (decision 46): the shell's `free` false, so no Free seat on its row. */
-      seats: { signedIn, desks: { [A]: { state: "seated", held: true, free: true }, [B]: { state: "desks", held: false }, [C]: { state: "seated", held: true, free: false } } } });
+      seats: { signedIn, desks: { [A]: { state: "seated", held: true, free: true }, [B]: { state: "full", held: false }, [C]: { state: "seated", held: true, free: false } } } });
     let signedIn = true;
     const freed = [];
     const api = { desks: async () => facts(signedIn), seatFree: async (dir, id) => { freed.push([dir, id]); return facts(signedIn); } };
@@ -529,7 +529,7 @@ async function main() {
       await P.desksLoad();
       const h = home.node("#main").innerHTML;
       const rowText = (h, name) => { const i = h.indexOf(">" + name + "<"); return i < 0 ? "" : h.slice(i, h.indexOf('data-act="tp-row"', i) > 0 ? h.indexOf('data-act="tp-row"', i) : h.length).replace(/<[^>]*>/g, " ").replace(/\s+/g, " "); };
-      /* MOVED (the copywriter's one state): the desk past the limit reads "Cannot sign in"; was "Desk limit reached". */
+      /* MOVED (the copywriter's one state): a desk with no seat free reads "Cannot sign in"; was "Desk limit reached". */
       seen[lang] = rowText(h, "Harbour one").includes(T("Signed in")) && rowText(h, "Harbour two").includes(T("Cannot sign in"))
         && rowText(h, "Harbour three").includes(T("Signed in")) && !/data-act="seat-free"|Release seat|Zwolnij miejsce/.test(h)
         && (lang === "en" || T("Cannot sign in") !== "Cannot sign in");
@@ -1081,7 +1081,7 @@ async function main() {
       fs.mkdirSync(path.dirname(w.file), { recursive: true });
       w.heard = () => clock.dated(Clock.now(), Promise.resolve({ header: () => new Date(w.now).toUTCString() }));
       const names = { require: () => crypto, Date: Clock, wire: clock, vault: null, relayRunner: null, RELAY_CAUGHT_UP_TEST: false, process: { stderr: { write() {} } }, teamStore: async () => Object.assign({}, Store, { relayTeams: () => [{ team: T, folder: "" }], keepTeamKey() {} }),
-        teamsAt: async () => w.file, projectDir: () => "", withHere: (o) => o, removalWaits: () => ({ waits: true }), keyFileNow: async () => "", keySecret: async () => "", readSeatBooks: () => ({}), personOfDesk: () => P,
+        teamsAt: async () => w.file, projectDir: () => "", teamPlaceOf: nothing, withHere: (o) => o, removalWaits: () => ({ waits: true }), keyFileNow: async () => "", keySecret: async () => "", readSeatBooks: () => ({}), personOfDesk: () => P,
         rosterAsked: async () => ({ epoch: 1, asked: new Map() }), relayOnceLent: nothing, relayLib: async () => ({ catchUpBeforeMove: async () => ({ ok: w.inStep }) }), teamInStepNow: () => w.inStep, teamsNow: async () => ({}),
         thread: { call: async (verb) => (verb === "teamFacts" ? { team: { id: T, epoch: 1, roster: roster() } } : (w.on = [], { removed: D, removedDesk: { id: D, key: "d".repeat(64) }, removedFiles: {}, removedAt: Clock.now(), team: { id: T, epoch: 2, roster: [] } })) },
         forgetAdmitted: async (team, gone) => { w.told.push(...gone.map((d) => d.service)); }, withdrawOwed: nothing, keepWritten: nothing, publishLead: nothing, teamWriteSettled: async () => true, relaySync() {}, withKept: (r) => r, withLapse: (r) => r, desksNow: nothing,

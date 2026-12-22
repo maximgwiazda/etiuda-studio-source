@@ -167,7 +167,6 @@ try {
     const host = document.createElement("div");
     host.innerHTML = '<div class="pane"><div class="row2"><div class="seg" role="radiogroup"><span class="on">A</span><span>B</span></div></div></div>'
       + '<span class="viewbar"><div class="seg" role="radiogroup"><span class="on">A</span><span>B</span></div></span>'
-      + '<div class="st-head"><div class="seg st-views" role="radiogroup"><span class="on">A</span><span>B</span></div></div>'
       + '<div class="pwc-pane"><div class="blk"><div class="top"><span class="pw-seg" role="radiogroup"><span class="on"><i></i>A</span><span><i class="no"></i>B</span></span></div></div></div>';
     main.appendChild(host);
     const out = [...host.querySelectorAll(".seg, .pw-seg")].map((s) => { const on = s.querySelector("span.on"), off = s.querySelector("span:not(.on)");
@@ -177,7 +176,7 @@ try {
     return out;
   });
   const wrongPlaced = placed.filter((p) => p.bg !== FILL || p.ink !== WHITE || /inset/.test(p.sh) || p.offBg !== CLEAR);
-  check(placed.length === 4 && wrongPlaced.length === 0, "c5 a choice in a pane's row, the view bar, the statistics' switch and the edition switch takes the fill (" + placed.length + " placed)", wrongPlaced);
+  check(placed.length === 3 && wrongPlaced.length === 0, "c5 a choice in a pane's row, the view bar and the edition switch takes the fill (" + placed.length + " placed)", wrongPlaced);
 
   check(errors.length === 0, "the page raised no error while driven", errors);
   process.stdout.write("  seen: " + seen.secs + " sections, " + seen.segs + " choices and " + seen.chosen + " chosen parts over four passes, " + seen.pairs + " On / Off pairs\n");

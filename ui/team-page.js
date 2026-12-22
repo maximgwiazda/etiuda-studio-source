@@ -8,7 +8,7 @@
     confirmSub, ctxStub, edsUp, emptyIcon, errOf, errBoxHtml, errText,
     esc, fullNamed, hasRev, joinedSaid, knownName, personLine, lapseSaid, loadProjects, localDay, motionOff, newComputerHtml, newerOut, onRelay, onScreen, onTeamDir, onlyOf,
     openHomeTeam, openUpgradePlan, ownerOn, paint, paintCover, paintMain, personShown, prBackTo, refreshHeld, rowHeld, saidText, samePath,
-    saveTeamTyped, searchFold, seg, selectedSaid, sentLine, signDay, signInBeside, signedIn, teamName, teamOwnName, teamProjects, teamTakes, tell, tickCell,
+    saveTeamTyped, searchFold, seg, selectedSaid, sentLine, signDay, signInBeside, signedIn, teamName, teamNewName, teamOwnName, teamProjects, teamTakes, tell, tickCell,
     tierMs
   } = core;
 
@@ -75,17 +75,19 @@
    * WHAT THE OPENED ROW SHOWS IS ONLY WHAT STUDIO HOLDS: the desk's own list of its Library (in-use.ec's `library`, names only, never a
    * Private one), the catalog in use as the in-use file names it, the working copies the desk sealed to this team leader, when the
    * desk last wrote to the team (the reader's lastHeard), its Etiuda version, and the join Studio kept with a time. */
-  /* A seat released, no seat free, the desk limit and a refused sign-in are one state, the copywriter's "Cannot sign in"; why is said
+  /* A seat released, no seat free and a refused sign-in are one state, the copywriter's "Cannot sign in"; why is said
      once, in the person's opened row (TP_WHY). */
-  const TP_RANK = { waitrm: 7, cannot: 6, nosign: 1, ok: 0 };
-  const TP_CANNOT = { freed: 1, full: 1, fourth: 1, refused: 1 }; /* plant:tp-one-cannot */
+  /* The state that stands for a person: a removal under way, else signed in where any computer of theirs is. A computer that is not says so on
+     its own line in the opened row. */
+  const TP_RANK = { waitrm: 3, ok: 2, cannot: 1, nosign: 0 };
+  const TP_CANNOT = { freed: 1, full: 1, refused: 1 }; /* plant:tp-one-cannot */
   const tpStateWord = (k) => (k === "ok" ? T("Signed in") : k === "waitrm" ? T("Removal pending")
-    : k === "cannot" ? T("Cannot sign in") : T("Not signed in ##team"));
-  /* The copywriter's four reasons, the desk limit's its own (it goes when the newest sign-in takes the oldest computer's place). */
+    : k === "cannot" ? T("Cannot sign in") : k === "away" ? T("Admitted, no computer yet") : k === "unsure" ? T("Admitted, computer not known") : T("Not signed in ##team"));
+  /* The copywriter's three reasons. */
   const TP_WHY = (w) => (w === "freed" ? T("Their seat was released. Signing in again takes a seat while one is free.")
-    : w === "refused" ? T("The sign-in was refused.") : w === "fourth" ? T("Already signed in on three computers.")
+    : w === "refused" ? T("The sign-in was refused.")
     : T("Every desk seat on the licence is taken."));
-  const tpTone = (k) => (k === "ok" ? "" : k === "nosign" ? " off" : " look");
+  const tpTone = (k) => (k === "ok" ? "" : k === "nosign" || k === "away" || k === "unsure" ? " off" : " look");
   /** A day as the opened row says it: "12 Mar", "12 mar"; the year only where it is not this year. */
   function tpDay(ms) {
     if (!Number.isFinite(ms)) return "";
@@ -105,7 +107,6 @@
     const st = seats && seats.desks && seats.desks[r.id] ? String(seats.desks[r.id].state || "") : "";
     if (st === "freed" || st === "stale") return "freed";
     if (st === "full") return "full";
-    if (st === "desks") return "fourth";
     if (st === "no-licence" || st === "token" || st === "bad") return "refused";
     if (seats) return st === "seated" || st === "sending" ? "ok" : "nosign";
     return r.admitted ? "ok" : "nosign";
@@ -146,20 +147,45 @@
       /* each computer's number is its place in the roster, the order the computers joined, as Studio's other screens number it */
       p.desks.forEach((c, k) => { c.n = k + 1; });
       p.desks.sort((a, b) => b.seen - a.seen);
+      /* what a computer nobody is signed in on held last is not what the person uses */
+      const live = p.desks.filter((c) => c.state !== "nosign"), used = live.length ? live : p.desks;
       const top = p.desks[0], said = p.person ? known.find((x) => x && x.person === p.person) : null;
-      p.state = p.desks.reduce((s, c) => (TP_RANK[c.state] > TP_RANK[s] ? c.state : s), "ok");
+      p.state = p.desks.reduce((s, c) => (TP_RANK[c.state] > TP_RANK[s] ? c.state : s), "nosign"); /* plant:tp-any-signed */
       p.why = p.desks.map((c) => c.why).filter((w, k, a) => w && a.indexOf(w) === k);
       p.name = knownName(said && said.name) || (top.r.name === top.r.id ? "" : knownName(top.r.name));
       p.address = (said && said.address) || "";
-      p.older = p.desks.some((c) => c.older); /* plant:tp-every-computer */
-      p.chip = tpInUse(top);
+      p.older = used.some((c) => c.older); /* plant:tp-every-computer */
+      p.chip = tpInUse(used[0]);
       if (p.chip && p.older && p.chip.k === "team") p.chip.k = "old";
       const joins = p.desks.map((c) => c.seat && Number.isFinite(c.seat.joined) ? c.seat.joined : NaN).filter(Number.isFinite);
       p.joined = joins.length ? Math.min.apply(null, joins) : NaN;
       p.door = top.r.door === "invitation" ? "invitation" : top.r.door ? "request" : "";
     });
+    /* Someone on the team with no computer on it yet: a row with nothing on it but who they are and Remove. Where the person of some computer on the team is not
+       known, it may be theirs, and the row says that none is known. */
+    const away = d && d.team && team && d.team.id === team.id ? tpAway() : [];
+    away.filter((x) => !byKey.has("p:" + x.person)).forEach((x) => out.push({ key: "p:" + x.person, person: x.person, desks: [], state: S.people.unnamed ? "unsure" : "away", why: [], name: knownName(x.name), /* plant:tp-away */
+      address: x.address || "", older: false, chip: null, joined: NaN, door: "" }));
     return out;
   }
+  /** The people read as on the team on screen with no computer on it, {person, name, address, removal}. */
+  const tpAway = () => (S.people && Array.isArray(S.people.away) && samePath(S.people.dir, teamTargetDir()) ? S.people.away : []);
+  /** What a removal of person `p` names: a computer of theirs, or the pseudonym of one who has none. */
+  const tpId = (p) => (p.desks.length ? p.desks[0].id : p.person);
+  /** What the shell says a removal of `id` does (removalShown), or null. */
+  function removalFacts(id) {
+    const s = S.desks && S.desks.seats, away = tpAway().find((x) => x.person === id);
+    return s && s.signedIn && s.removal && s.removal[id] ? s.removal[id] : (away && away.removal) || null;
+  }
+  /** `people` are off the team: no row of theirs is drawn from what was read before, and the list is read again. */
+  function awayDrop(people) {
+    if (!S.people || !people.some((x) => x)) return;
+    const rows = Object.assign({}, S.people.rows);
+    people.forEach((x) => { delete rows[x]; });
+    Object.assign(S.people, { rows, away: (S.people.away || []).filter((x) => people.indexOf(x.person) < 0) });
+    peopleLoad(S.people.dir);
+  }
+  const nameOfRow = (id) => { const row = S.desks && S.desks.team && (S.desks.team.roster || []).find((r) => r.id === id) || tpAway().find((x) => x.person === id); return knownName(row && row.name); };
   const tpInitials = (name) => String(name || "").trim().split(/\s+/).filter(Boolean).slice(0, 2).map((w) => Array.from(w)[0]).join("").toUpperCase();
   /** A member as a list names them: the name, else that it is not known, with the day they joined. */
   const tpNamed = (p) => p.name || (joinedSaid(p.joined) ? T("Name not known, joined {DATE}", { DATE: joinedSaid(p.joined) }) : T("Name not known"));
@@ -214,8 +240,8 @@
   }
   /* WHAT IS THE SAME ON EVERY COMPUTER IS LISTED ONCE; what differs carries its computer's number (the order they joined). */
   function tpLines(p, team) {
-    const desks = p.desks.slice().sort((a, b) => a.n - b.n), per = desks.map((c) => tpLinesOf(c, team));
-    if (per.length < 2) return per[0] || [];
+    const desks = p.desks.filter((c) => c.state !== "nosign").sort((a, b) => a.n - b.n), per = desks.map((c) => tpLinesOf(c, team));
+    if (per.length < 2) return p.desks.length < 2 ? per[0] || [] : (per[0] || []).map((l) => Object.assign({}, l, { pc: desks[0].n }));
     const key = (l) => [l.name, l.k, l.rev || "", l.loaded ? 1 : 0, l.wc ? 1 : 0, l.st || ""].join("|");
     const keys = per.map((ls) => ls.map(key));
     const shared = per[0].filter((l) => keys.every((ks) => ks.indexOf(key(l)) >= 0)), sk = shared.map(key);
@@ -241,10 +267,11 @@
   function tpFacts(p) {
     const top = p.desks[0], parts = [];
     if (Number.isFinite(p.joined)) parts.push(["calendar", p.door === "request" ? T("Joined {DATE}, on request", { DATE: tpDay(p.joined) }) : T("Joined {DATE}, by invitation", { DATE: tpDay(p.joined) }), ""]);
-    if (p.state !== "nosign") {
+    if (p.state !== "nosign" && top) {
       if (p.desks.length > 1) {
         parts.push(["desk", T("Computers with Desk: {N} of 3", { N: p.desks.length }), ""]);
-        p.desks.slice().sort((a, b) => a.n - b.n).forEach((c) => parts.push(["#" + c.n, T("Last seen {WHEN} · Etiuda Desk {V}", { WHEN: c.seen ? tpWhen(c.seen) : "", V: c.r.version || "" }), ""]));
+        p.desks.slice().sort((a, b) => a.n - b.n).forEach((c) => parts.push(["#" + c.n, T("Last seen {WHEN} · Etiuda Desk {V}", { WHEN: c.seen ? tpWhen(c.seen) : "", V: c.r.version || "" })
+          + (c.state === p.state ? "" : " · " + tpStateWord(c.state)), ""]));
       } else {
         if (top.seen) parts.push(["clock", T("Last seen {WHEN}", { WHEN: tpWhen(top.seen) }), ""]);
         if (top.r.version) parts.push(["info", /* plant:p5-page-version */ T("Etiuda Desk {V}", { V: top.r.version }), ""]);
@@ -256,7 +283,7 @@
       + (g.charAt(0) === "#" ? '<span class="pcn">' + g.slice(1) + "</span>" : I(g)) + esc(t) + "</span>").join("") + "</div>";
   }
   /** A PERSON OPENED: the label and the catalogs, the strip, the removal's note while it waits, and the foot with the address and Remove. */
-  function tpPartHtml(p, team, asBare) {
+  function tpPartHtml(p, team) {
     const lines = p.state === "nosign" ? [] : tpLines(p, team);
     /* A desk whose copies sealed to this team leader do not open on this computer says so, and shows nothing of them (board 962, stage 3). */
     const locked = p.state === "nosign" ? false : p.desks.some((c) => c.u && c.u.copiesLocked);
@@ -264,11 +291,11 @@
       + (locked ? '<p class="n" data-copies-locked>' + esc(T("This desk keeps copies of unlisted catalogs, but they cannot be opened on this computer, so nothing of them is shown.")) + "</p>" : "")
       + (lines.length ? '<div><p class="lab">' + esc(p.desks.length > 1 ? T("Catalogs on their computers") : T("Catalogs on this desk")) + '</p><div class="clines">'
         + lines.map(tpLineHtml).join("") + "</div></div>" : "")
-      + (p.state === "cannot" && p.why.length ? '<div class="hint" data-tp-why>' + I("info") + "<span>" + esc(window.STUDIO_T.bound(() => p.why.map(TP_WHY).join(" "))) + "</span></div>" : "")
+      + (p.state !== "waitrm" && p.why.length ? '<div class="hint" data-tp-why>' + I("info") + "<span>" + esc(window.STUDIO_T.bound(() => p.why.map(TP_WHY).join(" "))) + "</span></div>" : "")
       + tpFacts(p)
       + (p.state === "waitrm" ? '<div class="hint" data-member-waiting="' + esc(p.desks[0].id) + '">' + I("clock") + "<span>" + esc(window.STUDIO_T.bound(() => T("Takes effect once this computer is online and up to date with the team."))) + "</span></div>" : "") /* plant:rmo-row-page */
       + '<div class="ofoot"><span class="n">' + esc(p.address) + "</span>"
-      + (p.state === "waitrm" || asBare ? "" : tpBtn("remove", T("Remove from team"), "member-remove", ' data-id="' + esc(p.desks[0].id) + '"')) + "</div></div>";
+      + (p.state === "waitrm" ? "" : tpBtn("remove", T("Remove from team"), "member-remove", ' data-id="' + esc(tpId(p)) + '"')) + "</div></div>";
   }
   /* WHO WAITS: a Join to confirm (Admit, filled, and Decline) and an invitation waiting for its Join (Withdraw). A desk's request
      joins by itself at the door, or never can, so it shows nothing. */
@@ -298,8 +325,8 @@
   /* ---- SEVERAL SELECTED on this page, Team members or Waiting, never both at once: selecting in one lets go of the other. The acts take
      only the rows shown (SELECTS' `seen`), and a change of team lets go of everything (teamPageHtml). */
   const tpNow = () => (S.desks && S.desks.team ? tpPeople(S.desks, (S.teams || []).find((t) => t && t.id === S.desks.team.id) || null) : []);
-  /** Whether a person's row can be selected: its one act for several is the removal, so not where a removal already waits or none is offered. */
-  const tpCanGo = (p, asBare) => p.state !== "waitrm" && !asBare && p.desks.length > 0; /* plant:tp-can-go */
+  /** Whether a person's row can be selected: its one act for several is the removal, so not where a removal already waits. */
+  const tpCanGo = (p) => p.state !== "waitrm"; /* plant:tp-can-go */
   function letGoOf(list) {
     if (!chosenOf(list).ids.size) return;
     const whole = !!onlyOf(list);
@@ -411,15 +438,18 @@
   /* REMOVE SEVERAL FROM THE TEAM: asked once, with what will happen to exactly the people it names, and sent as one removal of all of them
      (studio:member-remove with a list: one new key, together or not at all). A person who left, joined on another computer or took a seat
      since the question was drawn makes it be asked again, not sent. */
+  /** What a removal says where a computer left on the team may be one of those removed (the shell's `unnamed`), or null where every computer's person is known. */
+  const unnamedSaid = (r) => (r && Array.isArray(r.unnamed) && r.unnamed.length ? T("Studio does not know whose these computers are: {COMPUTERS}. If one belongs to someone removed, remove it too.",
+    { COMPUTERS: r.unnamed.map((x) => knownName(x.name) || T("Name not known")).filter((x, k, a) => a.indexOf(x) === k).join(", ") }) : null); /* plant:tp-unnamed-said */
   let membersBusy = false;
-  const membersGoing = () => { const bare = !!(S.desks && S.desks.asBare); return tpNow().filter((p) => (S.membersGoing || []).indexOf(p.key) >= 0 && tpCanGo(p, bare)); };
-  const removalOf = (p) => { const s = S.desks && S.desks.seats; return (s && s.signedIn && s.removal && s.removal[p.desks[0].id]) || null; };
+  const membersGoing = () => tpNow().filter((p) => (S.membersGoing || []).indexOf(p.key) >= 0 && tpCanGo(p));
+  const removalOf = (p) => removalFacts(tpId(p));
   const membersSig = (people) => JSON.stringify(people.map((p) => [p.key, p.desks.map((c) => c.id).sort(), removalOf(p), ownerOn()]));
   function membersAsk(keys) {
     if (!S.desks || !S.desks.team) return;
     S.membersGoing = keys.slice();
     const people = membersGoing();
-    if (people.length < 2) { S.membersGoing = null; return people.length ? ACTS["member-remove"](ctxStub({ "data-id": people[0].desks[0].id })) : null; }
+    if (people.length < 2) { S.membersGoing = null; return people.length ? ACTS["member-remove"](ctxStub({ "data-id": tpId(people[0]) })) : null; }
     S.memberGoing = ""; S.memberName = ""; S.teamWant = "remove"; S.cover = "team"; S.err = null;
     paint();
   }
@@ -429,14 +459,14 @@
     const people = membersGoing(), n = people.length, line = (s, attr) => '<p class="lede" ' + (attr || "data-removal") + ">" + s + "</p>";
     S.membersShown = membersSig(people);
     /* Who may not be removed from here (leadStaysOf, adminStaysOf) ends the question: the sentence under each name, and only Cancel. */
-    const stays = people.filter((p) => leadStaysOf(p.desks[0].id) || adminStaysOf(p.desks[0].id));
-    const of = (p) => removalOf(p) || {}, computers = people.reduce((s, p) => s + Math.max(p.desks.length, Number(of(p).computers) || 1), 0);
+    const stays = people.filter((p) => leadStaysOf(tpId(p)) || adminStaysOf(tpId(p)));
+    const of = (p) => removalOf(p) || {}, each = people.map((p) => (p.desks.length ? Math.max(p.desks.length, Number(of(p).computers) || 1) : 0)), computers = each.reduce((s, c) => s + c, 0);
     const kept = people.filter((p) => of(p).scope === "kept" || of(p).scope === "team").length;
     const leads = ownerOn() ? people.filter((p) => of(p).scope === "licence" && of(p).lead === true).length : 0;
-    const body = stays.length ? stays.map((p) => line("<b>" + esc(tpNamed(p)) + "</b><br>" + esc(adminStaysOf(p.desks[0].id)
+    const body = stays.length ? stays.map((p) => line("<b>" + esc(tpNamed(p)) + "</b><br>" + esc(adminStaysOf(tpId(p))
         ? T("{NAME} is a co-administrator of this licence, so nothing was changed. Only the licence's owner or another administrator can do this.", { NAME: p.name || T("This person") })
         : T("This team member holds a team leader seat. Only the licence owner can remove a team leader from the team.")), "data-member-stays")).join("")
-      : (computers > n ? line(esc(T("They leave the team on all their computers in it at once. Computers leaving: {C}.", { C: computers }))) : "")
+      : (each.some((c) => c > 1) ? line(esc(T("They leave the team on all their computers in it at once. Computers leaving: {C}.", { C: computers }))) : "")
         + (kept ? line(esc(T("Keeping their seat on the licence: {K}. They leave this team only, and return to it by joining again or by being admitted.", { K: kept }))) : "")
         + (leads ? line(esc(T("Team leader seats that become available on the licence: {L}.", { L: leads }))) : "");
     const err = S.err ? '<div class="kv" data-err><span class="n">' + esc(errText()) + signInBeside() + "</span></div>" : "";
@@ -449,10 +479,10 @@
   async function membersRemove() {
     const t = S.desks && S.desks.team, dir = teamTargetDir(), people = membersGoing(), n = people.length;
     if (!t || membersBusy) return;
-    if (!n || membersSig(people) !== S.membersShown || people.some((p) => leadStaysOf(p.desks[0].id) || adminStaysOf(p.desks[0].id))) { S.err = null; paintCover(); return; }
+    if (!n || membersSig(people) !== S.membersShown || people.some((p) => leadStaysOf(tpId(p)) || adminStaysOf(tpId(p)))) { S.err = null; paintCover(); return; }
     membersBusy = true;
     let r = null;
-    try { r = await API.memberRemove(dir, t.id, people.reduce((all, p) => all.concat(p.desks.map((c) => c.id)), []), true); }
+    try { r = await API.memberRemove(dir, t.id, people.reduce((all, p) => all.concat(p.desks.length ? p.desks.map((c) => c.id) : [p.person]), []), true); }
     finally { membersBusy = false; }
     if (!onTeamDir(dir)) return;
     if (!(r && r.resealOwed && r.said)) {
@@ -461,20 +491,23 @@
     }
     S.cover = null; S.err = null; S.teamWant = ""; S.membersGoing = null;
     people.forEach((p) => chosenOf("members").ids.delete(p.key));
-    S.dkNote = [r.resealOwed && r.said ? saidText(r.said) : r.pending ? T("The removal ({N}) waits until Studio is connected and up to date, and then applies by itself.", { N: n }) : T("Removed from the team: {N}.", { N: n })];
+    S.dkNote = [r.resealOwed && r.said ? saidText(r.said) : r.pending ? T("The removal ({N}) waits until Studio is connected and up to date, and then applies by itself.", { N: n })
+      : unnamedSaid(r) ? T("No longer admitted to the team: {NAMES}.", { NAMES: people.map(tpNamed).join(", ") }) : T("Removed from the team: {N}.", { N: n })];
+    if (unnamedSaid(r)) S.dkNote.push(unnamedSaid(r));
     if (!r.pending && typeof r.catchUpSaid === "string" && r.catchUpSaid) S.dkNote.push(T(r.catchUpSaid));
     if (r.team && Array.isArray(r.team.roster)) { S.desks = r; S.desksLoadedFor = dir; }
     else if (Array.isArray(r.removed) && Array.isArray(t.roster)) t.roster = t.roster.filter((m) => r.removed.indexOf(m.id) < 0);
+    awayDrop(people.map((p) => p.person));
     paint();
     teamsRead();
   }
   /* TEAM STATUS: one bar of the people (signed in, needing something, not signed in), then a line for each state that has anyone in
      it, its count at the right; "On an older edition" a line of its own after Signed in. Each line is a filter of the list: pressed, it
      is lit and the list shows only those people; pressed again, it clears. No seats here: Settings, Licence shows them. */
-  const TP_LINES = ["ok", "older", "waitrm", "cannot", "nosign"];
+  const TP_LINES = ["ok", "older", "waitrm", "cannot", "nosign", "away", "unsure"];
   const tpIn = (p, f) => (f === "older" ? p.older : p.state === f);
   function tpStatusHtml(people) {
-    const n = (k) => people.filter((p) => tpIn(p, k)).length, ok = n("ok"), off = n("nosign"), look = people.length - ok - off, f = S.tpFilter || "";
+    const n = (k) => people.filter((p) => tpIn(p, k)).length, ok = n("ok"), off = n("nosign") + n("away") + n("unsure"), look = people.length - ok - off, f = S.tpFilter || "";
     const bar = people.length ? '<div class="tbar" aria-hidden="true">' + (ok ? '<b style="flex:' + ok + '"></b>' : "") + (look ? '<i style="flex:' + look + '"></i>' : "") + (off ? '<u style="flex:' + off + '"></u>' : "") + "</div>" : "";
     return '<div class="gcard o1" data-tp-status><div class="ch">' + I("desks") + esc(T("Team status")) + '</div><div class="cb">' + bar
       + TP_LINES.map((k) => { const c = n(k); return c ? '<div class="tline' + (f === k ? " lit" : "") + '" data-act="tp-filter" data-v="' + k + '" tabindex="0" role="button" aria-pressed="' + (f === k) + '">'
@@ -806,10 +839,10 @@
   }
   /** THE PAGE. `d` the Desks answer for the team's place, `team` its row in S.teams; `banners` the lines that stand above the columns. */
   function teamPageHtml(d, dir, team, banners) {
-    const people = d && d.team ? tpPeople(d, team) : [], asBare = !!(d && d.asBare);
+    const people = d && d.team ? tpPeople(d, team) : [];
     /* Another team's page starts with nothing selected: one person may be on both. A row that went, or whose removal now waits, is let go. */
     if (team && S.tpChosenFor !== team.id) { chosenDrop("members"); chosenDrop("waiting"); S.tpChosenFor = team.id; } /* plant:tp-sel-team */
-    if (d && d.team) chosenPrune("members", (k) => people.some((p) => p.key === k && tpCanGo(p, asBare)));
+    if (d && d.team) chosenPrune("members", (k) => people.some((p) => p.key === k && tpCanGo(p)));
     if (S.people && !S.people.reading) chosenPrune("waiting", (k) => !S.people.unread && !!waitListed(k));
     const only = onlyOf("members"), chosen = chosenOf("members").ids;
     if (S.tpOpen && !people.some((p) => p.key === S.tpOpen)) S.tpOpen = "";
@@ -820,15 +853,16 @@
     const want = searchFold(S.q || "");
     const said = (p) => searchFold([p.name, p.address, p.chip && p.chip.name].filter(Boolean).join(" ")).indexOf(want) >= 0;
     const shown = people.filter((p) => (only ? only.has(p.key) : (!f || tpIn(p, f)) && (!want || said(p))));
-    const narrowed = !!only || !!f || !!want, can = shown.filter((p) => tpCanGo(p, asBare)).map((p) => p.key);
+    const narrowed = !!only || !!f || !!want, can = shown.filter(tpCanGo).map((p) => p.key);
     const fWord = f === "older" ? T("On an older revision") : f ? tpStateWord(f) : "";
     const typed = S.piSaid && samePath(S.piSaid.dir, dir) ? S.piSaid : null;
     const inviteWord = T("Name or email address"); /* plant:invite-words */
     const piHint = T("Email addresses, one a line or separated by commas");
-    const invite = '<div class="tp-find" data-person-invite-row>' + I("search")
-      + '<input class="tp-field" data-person-invite autocomplete="off" spellcheck="false" maxlength="20000" placeholder="' + esc(inviteWord)
-      + '" aria-label="' + esc(inviteWord) + '" title="' + esc(piHint) + '" value="' + esc(S.piTyped || "") + '"' + (piBusyAt(dir) ? " disabled" : "") + ">"
-      + "</div>"
+    const invite = '<label class="n tp-add" for="tpAddPeople">' + esc(T("Add people")) + "</label>"
+      + '<div class="tp-find" data-person-invite-row>' + I("add")
+      + '<input class="tp-field" data-person-invite id="tpAddPeople" autocomplete="off" spellcheck="false" maxlength="20000" placeholder="' + esc(inviteWord)
+      + '" aria-label="' + esc(T("Add people") + ": " + inviteWord) + '" title="' + esc(piHint) + '" value="' + esc(S.piTyped || "") + '"' + (piBusyAt(dir) ? " disabled" : "") + ">"
+      + '<button type="button" class="btn sm" data-act="person-invite"' + (piBusyAt(dir) ? " disabled" : "") + ">" + esc(T("Add")) + "</button></div>"
       + '<p class="n" data-invite-hint' + (piParse(S.piTyped).length > 1 ? "" : " hidden") + ">" + esc(piHint) + "</p>"
       + (typed && typed.hint ? '<p class="n" data-invite-not-address>' + esc(T("\"{TYPED}\" is not an email address yet", { TYPED: typed.hint })) + "</p>"
         : typed && typed.said ? '<p class="n" data-person-refused>' + esc(saidText(typed.said)) + "</p>"
@@ -838,14 +872,14 @@
     /* What an administrator changed is said in place of the state while its bubble or its mark stands, and after that only until a computer of
        theirs is signed in, which gives the state and the catalog back. Trouble keeps its own state, on a marked row. */
     const changed = ordRows(d), theirs = (p) => (p.person && changed.get(p.person)) || null, fresh = (p) => !!theirs(p) && ordNew(theirs(p));
-    const told = (p) => ((p.state === "ok" || p.state === "nosign") && (fresh(p) || !p.desks.some((c) => c.state === "ok")) ? theirs(p) : null);
+    const told = (p) => ((p.state === "ok" || p.state === "nosign" || p.state === "away" || p.state === "unsure") && (fresh(p) || !p.desks.some((c) => c.state === "ok")) ? theirs(p) : null);
     /* A press opens the row in place; its box, Ctrl and Shift select it. */
     const rows = (narrowed && !want ? "" : ordRowsHtml(d, people, want)) + shown.map((p) => '<div class="prow orow' + (told(p) ? " po-row" : "") + (fresh(p) ? " po-new" : "") + (S.tpOpen === p.key ? " open" : "") + (chosen.has(p.key) ? " sel" : "") + '"' + (theirs(p) ? ordMark(theirs(p)) : "") + ' data-act="tp-row" data-v="' + esc(p.key) + '" tabindex="0" role="button" aria-expanded="' + (S.tpOpen === p.key) + '"'
         + ' data-ctx="desk" data-name="' + esc(p.name) + '" data-address="' + esc(p.address || "") + '"'
-        + (p.state === "waitrm" || asBare || !p.desks.length ? "" : ' data-desk="' + esc(p.desks[0].id) + '" data-list="members" data-id="' + esc(p.key) + '"') + ">"
+        + (!tpCanGo(p) ? "" : ' data-desk="' + esc(tpId(p)) + '" data-list="members" data-id="' + esc(p.key) + '"') + ">"
         + (can.indexOf(p.key) < 0 ? "<span></span>" : tickCell(chosen.has(p.key), tpNamed(p), "tick", ' data-of="members" data-id="' + esc(p.key) + '"')) + tpFace(p.name, p.state) + '<b class="pn">' + esc(p.name || T("Name not known")) + (!p.name && joinedSaid(p.joined) ? ' <span class="n">' + esc(T("joined {DATE}", { DATE: joinedSaid(p.joined) })) + "</span>" : "") + "</b>" + (told(p) ? ordState(told(p)) : tpState(p.state)
         + "<span>" + tpChip(p.chip) + "</span>") + '<span class="chev">' + I("chevron-down") + "</span></div>"
-        + '<div class="opart' + (S.tpOpen === p.key ? " shown" : "") + '" data-tp-part="' + esc(p.key) + '"><div>' + (S.tpOpen === p.key ? tpPartHtml(p, team, asBare) : "") + "</div></div>").join("");
+        + '<div class="opart' + (S.tpOpen === p.key ? " shown" : "") + '" data-tp-part="' + esc(p.key) + '"><div>' + (S.tpOpen === p.key ? tpPartHtml(p, team) : "") + "</div></div>").join("");
     const waits = d && d.team ? tpWaitRows(d) : [];
     /* Every desk seat taken while an invitation waits: the person's Join waits too, said once under Waiting. */
     /* One seat: the owner's pool is the licence's one count {held, of}; a team leader's, what studio:licence-team gives. */
@@ -863,7 +897,8 @@
       + esc(T("The licence you bought has fewer seats than the trial had people. Left without a seat: {NAMES}. Adding seats or admitting them again brings them back.", { NAMES: P.noSeat.join(", ") })) + "</p>" : ""; /* plant:tp-no-seat */
     const waited = waitDoneHtml(), waitKeys = P ? (P.confirms || []).map((c) => c.ask).concat((P.invites || []).map((x) => x.invite)) : [];
     const side = (unread ? '<div class="gcard o1" data-tp-waiting><div class="ch">' + I("clock") + esc(T("Waiting ##team")) + "</div>" + waited
-        + '<p class="n" data-people-unread>' + esc(T("The list of team members could not be loaded in full.")) + "</p></div>"
+        + '<div class="wdone"><p class="n" data-people-unread>' + esc(T("The list of team members could not be loaded in full.")) + '</p><div class="a">'
+        + tpBtn("sync", T("Try again"), "people-again", P.reading ? " disabled" : "") + "</div></div></div>"
       : waits.length || waited ? '<div class="gcard o1" data-tp-waiting><div class="ch">' + (waits.length ? tickCell(chosenAll("waiting", waitKeys), T("Waiting ##team"), "tick-all", ' data-of="waiting"') : "")
         + I("clock") + esc(T("Waiting ##team")) + (waits.length ? '<span class="count">' + waits.length + "</span>" : "") + "</div>" + waited + waits.join("") + full + "</div>" : "")
       + (people.length ? tpStatusHtml(people) : "") + (d && d.team ? tpSettingsHtml(d, dir, team, d.why || "") : "");
@@ -887,7 +922,7 @@
     if (!d || !d.team || !signedIn()) return "";
     const P = S.people && dir && samePath(S.people.dir, dir) ? S.people : null;
     if (!P) return "";
-    if (P.unread) return '<p class="n" data-people-unread>' + esc(T("The list of team members could not be loaded in full.")) + "</p>";
+    if (P.unread) return ""; /* Waiting says so, once */
     const typed = searchFold(S.piTyped || ""), rows = P.rows || {}, found = typed.length >= 3 && piParse(S.piTyped).length < 2; /* a list is not a name to search for */
     const all = P.list || [];
     const list = found ? all.filter((p) => searchFold(String(p.name || "") + " " + String(p.address || "")).split(/[\s.@_-]+/).some((w) => w.indexOf(typed) === 0)) : all; /* plant:tp-search-local */
@@ -959,7 +994,7 @@
       const r = rowOf(next), part = tpOpenPart(next), p = people.find((x) => x.key === next);
       const team = (S.teams || []).find((t) => t && S.desks.team && t.id === S.desks.team.id) || null;
       if (r && part && p) {
-        part.firstElementChild.innerHTML = tpPartHtml(p, team, teamBare(team));
+        part.firstElementChild.innerHTML = tpPartHtml(p, team);
         r.classList.add("open"); r.setAttribute("aria-expanded", "true");
         if (still) part.classList.add("shown");
         else { void part.offsetHeight; part.classList.add("shown"); }
@@ -1187,19 +1222,40 @@
     const r = await call(dir, key);
     if (!onTeamDir(dir) || !S.people || !samePath(S.people.dir, dir)) return;
     if (!r || r.error) { S.people.said = Object.assign({}, S.people.said, { [key]: fullNamed(errOf(r), personShown(key)) }); paint(); return; } /* plant:full-named-row */
+    S.people.said = {};
     await peopleLoad(dir);
     paint();
   }
-  /** The list read once a visit of the Team screen, for a signed-in lead: each person by pseudonym, the invitations and Joins waiting. */
-  async function peopleLoad(dir) {
+  /** The people of the team, for a signed-in lead: each by pseudonym, the invitations and Joins waiting. What was read before stays drawn until the
+   *  answer comes, and only the latest read's is taken. */
+  let peopleTurns = 0, peopleNow = null;
+  function peopleLoad(dir, quiet) { return (peopleNow = peopleRead(dir, quiet)); }
+  /* THE LIST GROWS OLD AS THE PAGE DOES, so it is read again with the page's own data, but no sooner than this after the last: the service answers one
+     leader's list sixty times an hour, and the watch asks for it too. */
+  const PEOPLE_AGAIN_MS = 120000;
+  const peopleOld = () => !!S.people && !S.people.reading && Date.now() - (S.people.at || 0) >= PEOPLE_AGAIN_MS;
+  /** `quiet`, a read nobody pressed for: one that fails leaves a list already read as it stands. */
+  async function peopleRead(dir, quiet) {
     if (!signedIn() || !API || !API.peopleList || !S.desks || !S.desks.team) return;
-    S.people = { dir, reading: true, list: [], rows: {}, reduction: null, stayOrder: null, staysKept: [], staySaved: false, staySaid: null, invites: [], confirms: [], said: {}, left: [], noSeat: [] };
-    const r = await API.peopleList(dir);
+    const turn = ++peopleTurns, was = S.people && samePath(S.people.dir, dir) ? S.people : null;
+    S.people = was ? Object.assign(was, { reading: true }) : { dir, reading: true, away: [], list: [], rows: {}, reduction: null, stayOrder: null, staysKept: [], staySaved: false, staySaid: null, invites: [], confirms: [], said: {}, left: [], noSeat: [] };
+    let r = null;
+    try { r = await API.peopleList(dir); } catch { r = null; }
+    if (turn !== peopleTurns) return peopleNow;
     if (!onTeamDir(dir) || !S.people || !samePath(S.people.dir, dir)) return;
-    S.people.reading = false;
+    const known = !!was && was.at > 0 && was.unread === false;
+    Object.assign(S.people, { reading: false, at: Date.now() });
     /* A list the shell could not read whole (the service refused a page, or the read failed) is said as such, never drawn as an empty team. */
-    S.people.unread = !r || !!r.error || (typeof r.reason === "string" && r.reason !== ""); /* plant:tp-people-unread */
+    const unread = !r || !!r.error || (typeof r.reason === "string" && r.reason !== ""); /* plant:tp-people-unread */
+    if (unread && quiet && known) return;
+    S.people.unread = unread;
     const whole = !!r && !S.people.unread;
+    /* One not read leaves the rows of people with no computer as last read, so nobody drops off the page with it. */
+    if (whole) {
+      S.people.away = Array.isArray(r.away) ? r.away.filter((p) => p && typeof p.person === "string") : [];
+      S.people.unnamed = Array.isArray(r.unnamed) && r.unnamed.length > 0;
+      S.people.rows = Object.fromEntries(Object.entries(S.people.rows).filter(([, x]) => x && !x.admitted));
+    }
     S.people.list = whole && Array.isArray(r.people) ? r.people.filter((p) => p && typeof p.person === "string") : [];
     S.people.reduction = whole && r.reduction && typeof r.reduction === "object" ? r.reduction : null;
     S.people.staysKept = whole && Array.isArray(r.staysKept) ? r.staysKept.filter((x) => typeof x === "string" && /^[0-9a-f]{64}$/.test(x)) : [];
@@ -1211,7 +1267,8 @@
     S.people.members = whole && Array.isArray(r.members) ? r.members.filter((x) => typeof x === "string" && x) : [];
     S.people.noSeat = whole && Array.isArray(r.noSeat) ? r.noSeat.filter((x) => typeof x === "string" && x) : [];
     S.people.relay = r && !r.error && typeof r.relay === "boolean" ? r.relay : null;
-    S.people.stayOrder = S.people.reduction ? S.people.list.filter((p) => p.stays === true && p.owner !== true).map((p) => p.person) : null;
+    /* Who stays, chosen and not yet saved, is kept. */
+    if (!S.people.stayTouched || !S.people.reduction) S.people.stayOrder = S.people.reduction ? S.people.list.filter((p) => p.stays === true && p.owner !== true).map((p) => p.person) : null;
     if (S.screen === "projects" && S.home === "team") paint();
   }
 
@@ -1273,6 +1330,7 @@
     }
     paint();
     if (!S.people || !samePath(S.people.dir, dir)) await peopleLoad(dir);
+    else if (peopleOld()) peopleLoad(dir, true);
     return true;
   }
 
@@ -1298,7 +1356,7 @@
     const name = knownName(own) || T("This person");
     const seats = (S.desks && S.desks.seats) || null;
     if (!seats || !seats.signedIn) return "";
-    const rm = seats.removal && seats.removal[id] ? seats.removal[id] : null;
+    const rm = removalFacts(id);
     const line = (s) => '<p class="lede" data-removal>' + esc(s) + "</p>";
     if (!rm) return "";
     const n = Number(rm.computers) || 1;
@@ -1323,15 +1381,13 @@
      the licence: the screen says the co-lead stays and that only the licence's owner can take a lead out, and it does nothing
      else"). True where this Studio is not the owner and the shell's seat/list names the desk's person as holding a lead seat. */
   function leadStaysOf(id) {
-    const seats = (S.desks && S.desks.seats) || null;
-    const rm = seats && seats.signedIn && seats.removal ? seats.removal[id] : null;
+    const rm = removalFacts(id);
     return !!rm && rm.lead === true && !ownerOn();
   }
   /* AN ADMINISTRATOR STAYS (MU5: a team leader does not act on an administrator): true where this Studio is not the owner and the shell's
      seat/list marks the desk's person a co-administrator. */
   function adminStaysOf(id) {
-    const seats = (S.desks && S.desks.seats) || null;
-    const rm = seats && seats.signedIn && seats.removal ? seats.removal[id] : null;
+    const rm = removalFacts(id);
     return !!rm && rm.admin === true && !ownerOn(); /* plant:tp-admin-stays */
   }
   function teamCoverHtml() {
@@ -1339,8 +1395,7 @@
     if (S.teamWant === "remove" && S.membersGoing) return membersCoverHtml();
     if (S.teamWant === "remove") {
       const id = S.memberGoing;
-      const row = S.desks && S.desks.team && (S.desks.team.roster || []).find((r) => r.id === id);
-      const name = knownName(row && row.name) || knownName(S.memberName), shown = name || T("This person");
+      const name = nameOfRow(id) || knownName(S.memberName), shown = name || T("This person");
       const stays = "<h2>" + esc(name ? T("Remove {NAME} from the team", { NAME: name }) : T("Remove this person from the team?")) + "</h2>";
       /* The designer's sentence in the confirmation's place, and only Cancel: nothing is sent. */
       if (adminStaysOf(id)) return stays
@@ -1388,21 +1443,26 @@
         + '<button class="btn" data-act="cancel">' + esc(T("Cancel")) + "</button>"
         + '<button class="btn solid" data-act="do-team-handover"' + (why ? "" : " disabled") + ">" + esc(T("Confirm")) + "</button></div>";
     }
-    /* MAKE A TEAM asks nothing: the press makes it at once. This bubble opens only to say why a press made none, hung from that press. */
-    /* "Replace the keys…" takes its place beside Close where the teams are led with another key, and where the servers no longer hold the keys. */
+    /* A NEW TEAM is asked for its name with the default already written; left as it is, no name is sent, so it goes on following the language. A refusal
+       is said here, where the press was. */
+    /* "Replace the keys…" takes its place beside Cancel where the teams are led with another key, and where the servers no longer hold the keys. */
     if (S.teamWant === "new") {
       const again = S.err && S.err.why === "signin-again" && signedIn()
         ? '<button class="btn" data-act="sign-again" data-v="' + esc(S.lic.provider) + '"' + (S.signing ? " disabled" : "") + ">" + esc(T("Sign in again")) + "</button>" : "";
-      return '<div class="body">' + (S.err ? '<div class="kv" data-err><span class="n">' + esc(errText()) + signInBeside() + "</span></div>" : "") + "</div>"
+      return "<h2>" + esc(T("Make a team")) + "</h2>"
+        + '<div class="body"><div class="kv"><span class="k">' + esc(T("Team name")) + "</span>"
+        + '<input class="field" id="teamNewName" data-team-name spellcheck="false" value="' + esc(S.teamNameTyped || "") + '"></div>'
+        + (S.err ? '<div class="kv" data-err><span class="n">' + esc(errText()) + signInBeside() + "</span></div>" : "") + "</div>"
         + '<div class="foot"><span class="spacer"></span>'
-        + again + '<button class="btn solid" data-act="cover-close">' + esc(T("Close")) + "</button></div>"; /* plant:ton-cover */
+        + '<button class="btn" data-act="cover-close">' + esc(T("Cancel")) + "</button>" + again
+        + '<button class="btn solid" data-act="do-team-new"' + (S.teamNewBusy ? " disabled" : "") + ">" + esc(T("Confirm")) + "</button></div>"; /* plant:ton-cover */
     }
     /* END: asked in a bubble from End team…, the only press that ends; the act's refusal is said here, where the press was. The
        order of every Studio confirmation: Cancel first, Confirm last. */
     if (S.teamWant === "end") {
       const ending = (S.teams || []).find((t) => t && t.id === S.teamEnding), endName = ending ? teamName(ending) : "";
       return "<h2>" + esc(endName ? T("End {TEAM}?", { TEAM: endName }) : T("End the team?")) + "</h2>"
-        + '<div class="body"><p class="lede">' + esc(T("Its members stop receiving revisions. This cannot be undone.")) + "</p>"
+        + '<div class="body"><p class="lede">' + esc(T("This cannot be undone. ##team")) + "</p>"
         + (S.err ? '<div class="kv" data-err><span class="n">' + esc(errText()) + signInBeside() + "</span></div>" : "") + "</div>"
         + '<div class="foot"><span class="spacer"></span>'
         + '<button class="btn solid" data-act="cover-close">' + esc(T("Cancel")) + "</button>"
@@ -1505,13 +1565,14 @@
       await loadProjects();
       paint();
     },
-    /* The team is made with no name (the default stands until Rename…); a refusal opens the team bubble saying it. */
+    /* The team is made with the name typed; the default as it was written, or an empty field, sends none (it stands until Rename…). */
     "do-team-new": async () => {
       if (S.teamNewBusy) return;
-      S.teamNewBusy = true; S.teamWant = "new"; S.err = null;
-      if (S.cover === "team") { S.cover = null; paint(); }
+      const typed = $("#teamNewName") ? $("#teamNewName").value : (S.teamNameTyped || ""), name = String(typed || "").trim();
+      S.teamNameTyped = typed;
+      S.teamNewBusy = true; S.teamWant = "new"; S.err = null; paintCover();
       let r = null;
-      try { r = await API.teamNew(); } catch (e) { r = null; } /* plant:ui-new-name-sent */
+      try { r = await (name && name !== teamNewName() ? API.teamNew(name) : API.teamNew()); } catch (e) { r = null; } /* plant:ui-new-name-sent */
       S.teamNewBusy = false;
       if (r && r.signing && S.host) S.host.signing = r.signing;
       if (!r || r.error) { S.err = errOf(r); S.cover = "team"; paint(); return; } /* plant:ton-refused */
@@ -1561,6 +1622,7 @@
        the Library at that catalog. */
     "tp-row": (el) => (rowHeld(el) ? undefined : tpToggle(el.getAttribute("data-v") || "", true)),
     "waiting-again": () => waitAgain(),
+    "people-again": async () => { const dir = teamTargetDir(); if (!S.people || S.people.reading || !samePath(S.people.dir, dir)) return; const p = peopleLoad(dir); paint(); await p; },
     "waiting-dismiss": () => { S.waitDone = null; paint(); },
     "tp-set": (el) => tpSetToggle(el.getAttribute("data-v") || ""),
     "tp-filter": (el) => {
@@ -1847,8 +1909,7 @@
       if (S.membersGoing) return membersRemove();
       const id = S.memberGoing, t = S.desks && S.desks.team;
       if (!t || !id || leadStaysOf(id) || adminStaysOf(id)) return; /* plant:tp-admin-no-send */
-      const row = (t.roster || []).find((r) => r.id === id);
-      const name = knownName(row && row.name) || knownName(S.memberName) || T("This person");
+      const name = nameOfRow(id) || knownName(S.memberName) || T("This person"), who = (tpNow().find((p) => p.person && (p.person === id || p.desks.some((c) => c.id === id))) || {}).person || "";
       const dir = teamTargetDir();
       const r = await API.memberRemove(dir, t.id, id, true);
       if (!onTeamDir(dir)) return;
@@ -1887,16 +1948,18 @@
          is applied; never "no longer on the team" before the relay holds it. */
       if (r.pending) {
         S.cover = null; S.err = null; S.teamWant = ""; S.memberGoing = "";
-        S.dkNote = [];
+        S.dkNote = unnamedSaid(r) ? [unnamedSaid(r)] : [];
         S.desks = r; S.desksLoadedFor = dir;
+        awayDrop([who]); /* drawn from the roster now, waiting */
         paint();
         teamsRead();
         return;
       }
       S.cover = null; S.err = null; S.teamWant = ""; S.memberGoing = "";
-      S.dkNote = [T("{NAME} is no longer on the team.", { NAME: name })];
+      S.dkNote = unnamedSaid(r) ? [T("No longer admitted to the team: {NAMES}.", { NAMES: name }), unnamedSaid(r)] : [T("{NAME} is no longer on the team.", { NAME: name })];
       if (typeof r.catchUpSaid === "string" && r.catchUpSaid) S.dkNote.push(T(r.catchUpSaid)); /* plant:rs-catch-said */
       S.desks = r; S.desksLoadedFor = dir;
+      awayDrop([who]);
       paint();
       teamsRead();
     },
@@ -1908,6 +1971,10 @@
       const r = await API.personAdmit(dir, key, "list");
       if (!onTeamDir(dir) || !S.people || !samePath(S.people.dir, dir)) return;
       S.people.rows = Object.assign({}, S.people.rows, { [key]: r && !r.error ? { admitted: true } : { said: fullNamed(errOf(r), personShown(key)) } }); /* plant:full-named-list */
+      /* On the team from now on: a member's row at once, with Remove, before the list or a computer of theirs says so. */
+      const row = r && !r.error ? (S.people.list || []).find((p) => p && p.person === key) : null;
+      if (row) S.people.away = (S.people.away || []).filter((x) => x.person !== key).concat([{ person: key, name: row.name || "", address: row.address || "", removal: r.removal || null }]); /* plant:tp-admit-row */
+      if (row && S.people.reading) peopleLoad(dir); /* one asked before the press would leave them out */
       paint();
     },
     /* INVITE BY EMAIL ADDRESS (board 1017): the address typed, to this team; then the list again, the invitation waiting under the field.
@@ -1915,6 +1982,7 @@
     "person-invite": async () => {
       const dir = teamTargetDir(), el = document.querySelector ? document.querySelector("#main input[data-person-invite]") : null;
       const typed = el ? String(el.value || "") : String(S.piTyped || "");
+      if (!typed.trim() && el && el.focus) el.focus();
       if (!typed.trim() || !dir || !API || !API.personInvite || piBusyAt(dir)) return;
       S.piTyped = typed;
       /* Several addresses: a list, one row each; one address, or a name, goes as it always did. */
@@ -1959,6 +2027,7 @@
       if (!row || isOwner(row)) return;
       const cur = Array.isArray(S.people.stayOrder) ? S.people.stayOrder.slice()
         : S.people.list.filter((p) => p.stays === true && !isOwner(p)).map((p) => p.person);
+      S.people.stayTouched = true;
       S.people.stayOrder = cur.indexOf(code) >= 0 ? cur.filter((c) => c !== code) : cur.concat([code]);
       S.people.staySaved = false;
       S.people.staySaid = null;
@@ -1977,7 +2046,7 @@
       if (!onTeamDir(dir) || !S.people || !samePath(S.people.dir, dir)) return;
       if (!r || r.error) { S.people.staySaid = errOf(r); S.people.staySaved = false; paint(); return; }
       S.people.staySaid = null;
-      S.people.staySaved = true;
+      S.people.staySaved = true; S.people.stayTouched = false;
       S.people.stayOrder = shown;
       S.people.list = S.people.list.map((p) => Object.assign({}, p, { stays: isOwner(p) || shown.indexOf(p.person) >= 0 }));
       paint();

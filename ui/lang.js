@@ -134,8 +134,6 @@
     "Nothing that waits matches this search.": "Nic z\u00a0oczekujących nie pasuje do tego wyszukiwania.",
     "Search revisions": "Szukaj wydań",
     "No revision matches this search.": "Żadne wydanie nie pasuje do tego wyszukiwania.",
-    "Search statistics": "Szukaj w\u00a0Statystykach",
-    "Nothing in Statistics matches this search.": "Nic w\u00a0Statystykach nie pasuje do tego wyszukiwania.",
     "All": "Wszystkie",
     "Published": "Opublikowane",
     "Read by a team": "Czytane przez zespół",
@@ -207,7 +205,6 @@
     /* The statistics lists head the identifier Id (board 976, item 9). The sheet upper-cases
        every head, so the eye reads ID. The copywriter's brief did not name this word; the
        handoff did, and both languages use the same letters. */
-    "Id": "Id",
     "Category": "Kategoria",
     "English": "Angielski",
     "Polish": "Polski",
@@ -1112,123 +1109,22 @@
     "Last day counted": "Ostatni liczony dzień",
     "This period reaches back before counting began on {DATE}.": "Ten okres sięga wcześniej niż początek liczenia, {DATE}.",
     "This period reaches back before counting began.": "Ten okres sięga wcześniej niż początek liczenia.",
-    "{NAMES} answered for a different period, so its figures are left out of this one.":
-      "Dane członka zespołu {NAMES} dotyczą innego okresu, więc jego liczby nie są uwzględniane w tym okresie.",
-    "These team members answered for a different period, so their figures are left out of this one: {NAMES}.":
-      "Dane tych członków zespołu dotyczą innego okresu, więc ich liczby nie są uwzględniane w tym okresie: {NAMES}.",
     /* {N} sits after a colon, so the noun does not inflect. The English builds the noun with C(). */
-    "Live from {COUNT}, as of {TIME}.": "Na bieżąco ze stanowisk: {N}. Stan na {TIME}.",
-    "No new figures from {DESK} since {TIME}.": "Brak nowych danych od {TIME}: {DESK}.",
     /* The desks' folder that cannot be listed: the designer's. The line says the label through {UNKNOWN}, from the label's own key. */
-    "Unknown ##member": "Brak danych",
-    "The catalog's folder cannot be reached just now, so Studio cannot see which team members have answered. Those it cannot see are marked {UNKNOWN}: their use is not known, which is not the same as none.":
-    "Folder katalogu jest teraz niedostępny, więc Studio nie widzi, którzy członkowie zespołu odpowiedzieli. Osoby, których nie widać, mają oznaczenie {UNKNOWN}: ich użycie jest nieznane, a nie zerowe.",
 
-    /* THE FOUR AGGREGATE VIEWS on the same section (M2, off the deferred shelf 2026-09-16
-       16:08). The engineer seat's, written with the screen rather than after it, as the
-       project's settings were (board 579), so the section keeps its Polish from the first day
-       the views are on it.
-
-       NOTHING HERE INFLECTS AFTER A COUNT. Every figure these views paint is a bare numeral
-       after a colon or a comma, or a tile's number above its label, so no noun agrees with one
-       and none of these frames needs a few-form. The one place a count sits inside a sentence
-       is "Pokazano {N} z {ALL}", where both are bare and `z` takes the genitive of nothing.
-
-       THE TABLES' COLUMN HEADS are the words `node tools/stats-read.mjs` prints, said in Polish
-       through HEAD_WORD in ui/app.js (polish 04, item 9), so tests/stats-screen.mjs compares the
-       two doors as strings in English. */
-    "What the team members have answered": "Co przysłali członkowie zespołu",
-    "Most used replies": "Najczęściej używane odpowiedzi",
-    "Replies nobody used": "Odpowiedzi, których nikt nie użył",
-    "How much of the catalog is used": "Jaka część katalogu jest używana",
-    "Who has the newest revision": "Kto ma najnowsze wydanie",
-    "Every answer": "Wszystkie dane",
-    "Showing {N} of {ALL}.": "Pokazano {N} z {ALL}.",
-    "Only answers counted within the period rank the replies. Left out for holding every copy since that team member began: {N}.":
-      "Kolejność odpowiedzi ustalają tylko dane liczone w tym okresie. Pominięte, bo obejmują wszystkie skopiowania od początku pracy tego członka zespołu: {N}.",
-
-    /* The coverage tiles. Nieocenione rather than nieosądzone: the card is not being judged in
-       the courtroom sense, it is being left out of a verdict for want of a date. */
-    "Replies in the catalog": "Odpowiedzi w katalogu",
-    "Used at least once": "Użyte co najmniej raz",
-    "Used by nobody": "Nieużywane przez nikogo",
+    /* THE STATISTICS PAGE. Nieocenione rather than nieosądzone: the reply is not being judged in the courtroom sense, it is
+       being left out of a verdict. NOTHING HERE INFLECTS AFTER A COUNT the frames do not decline: a bare numeral follows a
+       colon or a comma. */
     "Not judged": "Nieocenione",
-    "Not in this catalog": "Spoza tego katalogu",
     "Searches that found nothing": "Wyszukiwania bez wyniku",
-
-    /* The adoption tiles. Each is a place a desk is at, so each is locative and none of them
-       names the edition again: the sentence above the tiles has just named it. */
-    "On the newest revision": "Na najnowszym wydaniu",
-    "On an older one": "Na starszym",
     "On a newer one": "Na nowszym",
-    "On another catalog": "Na innym katalogu",
-
-    /* WHAT THE NUMBERS DO NOT KNOW, which is the half of this section that matters most and the
-       half a translation is likeliest to soften. Nothing here is softened. */
-    "Computers that have reported: {D}. The newest answer is from {NEW}, the oldest from {OLD}.":
-      "Komputery, które przysłały dane: {D}. Najnowsze są z {NEW}, najstarsze z {OLD}.",
-    "A computer that has not reported is not a computer with no use: nothing below counts it.":
-      "Komputer, który nie przysłał danych, mógł pracować z katalogiem; liczby poniżej go nie obejmują.",
-    "The team members declared the period {FROM} to {TO}, as they declare it and not as Studio computes it.":
-      "Okres podany przez członków zespołu: od {FROM} do {TO}. Studio go nie przelicza.",
-    "No team member declared a period.": "Nikt z zespołu nie zadeklarował okresu.",
-    /* How the answers were counted: from a day after the period began, or since the desk began. */
-    "Answers counted from a day later than {FROM}: {N}, the latest from {SINCE}. For those team members the figures below cover only part of the period.":
-      "Dane liczone od dnia późniejszego niż {FROM}: {N}, najpóźniejsze od {SINCE}. Dla tych członków zespołu liczby poniżej obejmują tylko część okresu.",
-    "Answers holding every copy since that team member began rather than the period's: {N}. A reply counts as used from such an answer only when its last copy falls within the period.":
-      "Dane z liczbami od początku pracy tego członka zespołu, a nie z tego okresu: {N}. Odpowiedź z takich danych liczy się jako użyta tylko wtedy, gdy ostatnio skopiowano ją w tym okresie.",
-    /* Placeholders, polish 04 items 4, 6, 9: the statistics tables' heads, Show all and a
-       refused answer. The copywriter's to replace. */
     "Catalog": "Katalog",
-    "Period (declared, not computed)": "Okres (podany, nie przeliczony)",
-    "Since": "Liczone od",
-    "Uses": "Użycia",
-    "Misses": "Bez wyniku",
-    "Langs": "Języki",
-    "Last used": "Ostatnie użycie",
-    "First published": "Pierwsza publikacja",
-    "Show all {N}": "Pokaż wszystkie: {N}",
-    "Show the first 10": "Pokaż tylko pierwsze 10",
-    "{FILE} is not counted: it carries {EXTRA}, which this Studio does not read.": "{FILE} nie jest liczony: zawiera {EXTRA}, a tego to Studio nie odczytuje.",
-    "Every key it carries: {KEYS}": "Wszystkie klucze w pliku: {KEYS}",
-    /* F2 (board 900, F-kappa1): a file of a desk since removed that Studio cannot place before the removal; provisional, the
-       copywriter's to replace. */
-    "{FILE} is not counted: it came from a team member since removed, and this Studio cannot show it was stored before the removal.":
-      "{FILE} nie jest liczony: pochodzi od członka zespołu, którego już w nim nie ma, a to Studio nie może wykazać, że zapisano go przed usunięciem.",
-    /* Placeholder, polish 04 item 17: the copywriter's to replace. */
-    "Answers Studio could not read, and which no figure below counts: {N}.":
-      "Dane, których Studio nie odczytało i których nie obejmuje żadna liczba poniżej: {N}.",
     "No team member has answered yet.": "Nikt z zespołu nie przysłał jeszcze danych.",
-    "Nothing has been published yet, so no reply has a date to be judged by.":
-      "Po pierwszej publikacji każda odpowiedź dostanie datę, według której można ją ocenić.",
-    "No team member declared a period, so there is no span to judge a reply against.":
-      "Nikt z zespołu nie zadeklarował okresu, więc nie ma zakresu, względem którego można ocenić odpowiedź.",
-    "A reply is here when no team member that answered reports a use of it within the period and it was published before {FROM}. A reply published after that day is not judged.":
-      "Odpowiedź jest tutaj, gdy żaden członek zespołu, który przysłał dane, nie zgłasza jej użycia w tym okresie, a została opublikowana przed {FROM}. Odpowiedź opublikowana po tym dniu nie jest oceniana.",
-    "Not judged: a reply published after the period began, one never published at all, or one a team member last copied on a day that cannot be placed in the period.":
-      "Nieocenione: odpowiedź opublikowana po rozpoczęciu okresu, odpowiedź nigdy nieopublikowana albo taka, której ostatniego skopiowania nie da się umieścić w tym okresie.",
-    "Searches that found nothing are counted; how many searches there were is not a figure a team member sends, so there is no share to give.":
-      "Liczone są wyszukiwania bez wyniku; członkowie zespołu nie wysyłają liczby wszystkich wyszukiwań, więc odsetka nie da się podać.",
-    /* Board 902: the rev first, the dated edition after it ("rev 15 (2026-10-15a)"). A draft, the copywriter's to replace. */
-    "The newest revision is {EDITION}.": "Najnowsze wydanie to {EDITION}.",
-    "A team member with no catalog loaded answers with none, and is counted under another catalog rather than as one revision behind.":
-      "Członek zespołu bez wczytanego katalogu jest liczony w grupie Na innym katalogu, a nie jako spóźniony o jedno wydanie.",
-    "Nothing has been published yet, so there is no release to have been taken up.":
-      "Po pierwszej publikacji będzie tu widać, które stanowiska mają najnowsze wydanie.",
     /* THE MONTH, IN SENTENCES (board 862): the copywriter's M1 to M21 as
        written. Where her English has one sentence and her Polish two (a single use reads perfective), the second English
        key carries " ##once", which the table strips from the English. Her M16 and M17 give one Polish sentence for two
        English ones, so two keys share it. */
-    "In words": "Słowami",
-    "View": "Widok",
 
-    "One computer has reported for {FROM} to {TO}, on {NEWEST}.":
-      "Za okres od {FROM} do {TO} dane przysłał 1 komputer; są z {NEWEST}.",
-    "{D} computers have reported for {FROM} to {TO}, the newest on {NEWEST}.":
-      "Za okres od {FROM} do {TO} dane przysłały komputery: {D}; najnowsze są z {NEWEST}.",
-    "{D} computers have reported for {FROM} to {TO}, the newest on {NEWEST}. ##few":
-      "Za okres od {FROM} do {TO} dane przysłały komputery: {D}; najnowsze są z {NEWEST}.",
-    "answered": "przysłały dane",
     "once": "raz",
     "The catalog was used {TIMES}, and {USED} of its {ALL} replies at least once.":
       "Z katalogu skorzystano {TIMES}; co najmniej raz użyto {USED} z jego {ALL} odpowiedzi.",
@@ -1244,52 +1140,71 @@
       "Po odpowiedzi {A} zespół raz przeszedł dalej do odpowiedzi {B}; od następnego wydania katalog je łączy.",
     "{N} more path on the map": "{N} kolejna ścieżka na mapie",
     "{N} more paths on the map": "{N} kolejnych ścieżek na mapie",
-    "One reply was used by nobody, though it was published before the period began.":
-      "Nieużywana przez nikogo: 1 odpowiedź, opublikowana przed początkiem okresu.",
-    "{COUNT} replies were used by nobody, each published before the period began.":
-      "Nieużywane przez nikogo: {CARDS}, każda opublikowana przed początkiem okresu.",
+    "neither of the two computers counted": "na żadnym z 2 policzonych komputerów",
+    "none of the {N} computers counted": "na żadnym z {N} policzonych komputerów",
+    "One reply was not used by the one computer counted, though it was published before the period began.":
+      "Nieużywana na jedynym policzonym komputerze: 1 odpowiedź, opublikowana przed początkiem okresu.",
+    "{COUNT} replies were not used by the one computer counted, each published before the period began.":
+      "Nieużywane na jedynym policzonym komputerze: {CARDS}, każda opublikowana przed początkiem okresu.",
+    "One reply was used by {WHO}, though it was published before the period began.":
+      "Nieużywana {WHO}: 1 odpowiedź, opublikowana przed początkiem okresu.",
+    "{COUNT} replies were used by {WHO}, each published before the period began.":
+      "Nieużywane {WHO}: {CARDS}, każda opublikowana przed początkiem okresu.",
+    "The catalog was not used.": "Z katalogu nie skorzystano ani razu.",
+    "The catalog was used {TIMES}, and its one reply at least once.":
+      "Z katalogu skorzystano {TIMES}; co najmniej raz użyto jego jedynej odpowiedzi.",
+    "The catalog was used {TIMES}, and its one reply not once.":
+      "Z katalogu skorzystano {TIMES}; jego jedynej odpowiedzi nie użyto ani razu.",
+    "Every search found something.": "Każde wyszukiwanie coś znalazło.",
+    "One search found nothing.": "Wyszukiwania bez wyniku: {MISSES}.",
+    "{MISSES} searches found nothing.": "Wyszukiwania bez wyniku: {MISSES}.",
+    "The one computer that has reported holds the newest revision, {EDITION}.":
+      "Jedyny komputer, który przysłał dane, ma najnowszą wersję, {EDITION}.",
+    "The one computer that has reported does not hold the newest revision, {EDITION}.":
+      "Jedyny komputer, który przysłał dane, nie ma najnowszej wersji, {EDITION}.",
+    "None of the {ALL} computers that have reported holds the newest revision, {EDITION}.":
+      "Najnowszej wersji, {EDITION}, nie ma żaden z {ALL} komputerów, które przysłały dane.",
+    "{ON} of the {ALL} computers that have reported holds the newest revision, {EDITION}.":
+      "Najnowszą wersję, {EDITION}, ma {ON} z {ALL} komputerów, które przysłały dane.",
+    "{ON} of the {ALL} computers that have reported hold the newest revision, {EDITION}. ##few":
+      "Najnowszą wersję, {EDITION}, mają {ON} z {ALL} komputerów, które przysłały dane.",
     "Show it in Replies": "Pokaż ją w Odpowiedziach",
     "Show them in Replies": "Pokaż je w Odpowiedziach",
-    "Every search found something. The team was asked most about {INTENT}, {TIMES}.":
+    "Every search found something. The team was asked most about “{INTENT}”, {TIMES}.":
       "Każde wyszukiwanie coś znalazło. Najczęściej pytano o „{INTENT}”: {TIMES}.",
-    "One search found nothing. The team was asked most about {INTENT}, {TIMES}.":
+    "One search found nothing. The team was asked most about “{INTENT}”, {TIMES}.":
       "Wyszukiwania bez wyniku: {MISSES}. Najczęściej pytano o „{INTENT}”: {TIMES}.",
-    "{MISSES} searches found nothing. The team was asked most about {INTENT}, {TIMES}.":
+    "{MISSES} searches found nothing. The team was asked most about “{INTENT}”, {TIMES}.":
       "Wyszukiwania bez wyniku: {MISSES}. Najczęściej pytano o „{INTENT}”: {TIMES}.",
     "Every computer holds the newest revision, {EDITION}.":
-      "Każdy komputer ma najnowsze wydanie, {EDITION}.",
-    "{ON} of the {ALL} computers that have reported hold the newest revision, {EDITION}; one is still on an older one.":
-      "Najnowsze wydanie, {EDITION}, ma w zespole {ON} z {ALL}; na starszym: {BEHIND}.",
-    "{ON} of the {ALL} computers that have reported hold the newest revision, {EDITION}; {BEHIND} are still on older ones.":
-      "Najnowsze wydanie, {EDITION}, ma w zespole {ON} z {ALL}; na starszym: {BEHIND}.",
+      "Każdy komputer ma najnowszą wersję, {EDITION}.",
+    "{ON} of the {ALL} computers that have reported hold the newest revision, {EDITION}.":
+      "Najnowszą wersję, {EDITION}, ma {ON} z {ALL} komputerów, które przysłały dane.",
     "The one computer holds the newest revision, {EDITION}.":
-      "Jedyny komputer ma najnowsze wydanie, {EDITION}.",
-    "Counted from the answers of {D} computers that have reported. A computer that has not reported is not a computer with no use: nothing above counts it. How each figure is counted is under Every answer.":
-      "Liczone z danych komputerów, które przysłały dane: {D}. Komputer, który nie przysłał danych, mógł pracować z katalogiem; liczby powyżej go nie obejmują. Sposób liczenia każdej liczby jest w widoku „Wszystkie dane”.",
-    "Counted from the answers of the 1 computer that has reported. A computer that has not reported is not a computer with no use: nothing above counts it. How each figure is counted is under Every answer.":
-      "Liczone z danych komputerów, które przysłały dane: {D}. Komputer, który nie przysłał danych, mógł pracować z katalogiem; liczby powyżej go nie obejmują. Sposób liczenia każdej liczby jest w widoku „Wszystkie dane”.",
+      "Jedyny komputer ma najnowszą wersję, {EDITION}.",
+    "{FROM} to {TO}, {N} computers, as of {TIME}": "{FROM} do {TO}, komputery: {N}, stan z {TIME}",
+    "{FROM} to {TO}, 1 computer, as of {TIME}": "{FROM} do {TO}, 1 komputer, stan z {TIME}",
+    "Used": "Użyte",
+    "Not used": "Nieużywane",
+    "On another catalog or none.": "Korzysta z innego katalogu lub z żadnego.",
+    "Counted for part of the period, {FROM} to {TO}.": "Dane za część okresu, od {FROM} do {TO}.",
+    "Newest": "Najnowsza",
+    "Older": "Starsza",
+    "Another catalog or none": "Inny katalog lub żaden",
+    "Show all: {N}": "Pokaż wszystkie: {N}",
+    "Missing from these figures: {N}": "Brakujące dane: {N}",
+    "No new figures since {D}.": "Brak nowych danych od {D}.",
+    "Counted for a different period.": "Dane liczone za inny okres.",
+    "No figures yet.": "Jeszcze bez danych.",
+    "The folder cannot be reached just now.": "Folder jest teraz niedostępny.",
+    "Contains figures this Studio does not read.": "Zawiera dane, których to Studio nie odczytuje.",
+    "From a person removed from the team. When it was sent cannot be confirmed.":
+      "Od osoby usuniętej z zespołu. Nie można potwierdzić, kiedy wysłano plik.",
     "Reading the team members' answers.": "Trwa odczyt danych członków zespołu.",
     "The team members' answers are in.": "Wczytano dane członków zespołu.",
     "Replies, with these {CARDS} selected.": "Odpowiedzi; zaznaczone: {N}.",
-    /* Figures first (board 862): the copywriter's F1 to F20, as written. */
-    "In figures": "Liczbami",
-    "of {ALL}": "z {ALL}",
-    "Computers that have reported":
-      "Komputery, które przysłały dane",
-    /* Board 902: {EDITION} carries its own word now, "wer. 15 (2026-10-15a)". A draft, the copywriter's to replace. */
-    "{ON} of {ALL} on {EDITION}": "{ON} z {ALL} na {EDITION}",
-    "Used: {N}": "Użyte: {N}",
-    "By nobody: {N}": "Nieużywane: {N}",
-    "Not judged: {N}": "Nieocenione: {N}",
-    "The team's paths, not yet links": "Ścieżki zespołu bez połączenia",
-    "How it is counted": "Jak to jest liczone",
-    "Only answers counted within the period rank the replies.": "Kolejność odpowiedzi ustalają tylko dane liczone w tym okresie.",
     "The team's moves from one reply to the next within the period, where the catalog has no link between the two. A link made here goes into the draft, and the team has it from the next revision.":
       "Przejścia zespołu od jednej odpowiedzi do następnej w tym okresie, tam gdzie katalog ich nie łączy. Połączenie dodane tutaj trafia do szkicu, a zespół dostanie je z następnym wydaniem.",
-    "Linked": "Połączono",
-    "In the draft, “{A}” now leads to “{B}”; the team has it from the next revision.":
-      "W szkicu odpowiedź „{A}” prowadzi teraz do odpowiedzi „{B}”; zespół dostanie to z następnym wydaniem.",
-    "Open the Paths map": "Otwórz mapę ścieżek",
 
     /* The cards table's chip, and the reorder arrows' tooltips (board 479). Wyżej and niżej
        rather than w górę and w dół: the intent moves one place in an order, not a distance. */
@@ -2768,32 +2683,16 @@
     /* Board 902, the rev first and the date in parentheses after it. Drafts, the copywriter's to replace. */
     "rev {R}, published here": "wersja {R}, opublikowana tutaj",
     "changed at the desk, from rev {N}": "zmieniony na stanowisku, na podstawie wersji {N}",
-    "another catalog: {TITLE}": "inny katalog: {TITLE}",
     /* Board 899, a copy that came back and does not open as a catalog, and why. Drafts, the copywriter's to replace. */
-    "This team member's copy came back, but Studio could not open it as a catalog file, so nothing was imported.":
-      "Kopia od tego członka zespołu wróciła, ale Studio nie mogło otworzyć jej jako pliku katalogu, więc nic nie zaimportowano.",
     "What stopped it: {WHY}": "Powód: {WHY}",
     "it holds no reply": "nie ma w niej żadnej odpowiedzi",
-    "another catalog": "inny katalog",
-    "as of {WHEN}": "stan na {WHEN}",
-    "Import as a new catalog": "Importuj jako nowy katalog",
-    "Waiting for this team member since {WHEN}; the copy comes once it is running.": "Oczekiwanie na tego członka zespołu od {WHEN}; kopia przyjdzie, gdy jego komputer będzie włączony.",
-    "Withdraw the request": "Wycofaj prośbę",
-    "This team member now uses a different catalog.": "Ten członek zespołu używa już innego katalogu.",
     "The catalog was imported as a new one.": "Katalog zaimportowano jako nowy.",
     /* Working copies of catalogs the team does not list (board 962, stage 3), in the copywriter's words. */
-    "Copies of unlisted catalogs on this desk": "Kopie katalogów spoza listy na tym stanowisku",
-    "{TITLE}, rev {REV} ({EDITION})": "{TITLE}, wer. {REV} ({EDITION})",
-    "{TITLE}, rev {REV}": "{TITLE}, wer. {REV}",
-    "not proposed": "bez propozycji",
-    "Makes a new catalog from this copy. Nothing that is already here changes, and the team member is not told.": "Tworzy z tej kopii nowy katalog. Nic, co już tu jest, się nie zmienia, a członek zespołu nie dostaje powiadomienia.",
     "This desk keeps copies of unlisted catalogs, but they cannot be opened on this computer, so nothing of them is shown.": "To stanowisko przechowuje kopie katalogów spoza listy, ale na tym komputerze nie da się ich otworzyć, więc nic z nich nie jest pokazane.",
     "This copy can no longer be read here, so nothing was imported. The desk may have changed or withdrawn it since.": "Tej kopii nie da się już tutaj odczytać, więc nic nie zaimportowano. Stanowisko mogło ją od tego czasu zmienić albo wycofać.",
     "This Studio's signing key is not open, so no request was made.": "Klucz podpisu tego Studia nie jest otwarty, więc prośby nie wysłano.",
     "This team member is not using a catalog this Studio can ask for.": "Ten członek zespołu nie używa katalogu, o który to Studio może poprosić.",
     "There is no team here led from this Studio, so no request was made.": "Tu nie ma zespołu prowadzonego z tego Studia, więc prośby nie wysłano.",
-    "Studio could not open this team member's catalog file, so which catalog it uses is not known.": "Studio nie mogło otworzyć pliku katalogu tego członka zespołu, więc nie wiadomo, którego katalogu używa.",
-    "The copy that came back is not this team member's, so it was not imported. Import can be asked for again.": "Kopia, która wróciła, nie pochodzi od tego członka zespołu, więc nie została zaimportowana. Można poprosić o nią ponownie.",
     "This team member did not answer within 7 days, so the request lapsed. Import can be asked for again.": "Ten członek zespołu nie odpowiedział w ciągu 7 dni, więc prośba wygasła. Można poprosić o kopię ponownie.",
     "There is no team here led from this Studio, so nobody can be invited.": "Tu nie ma zespołu prowadzonego z tego Studia, więc nie można nikogo zaprosić.",
     "For your IT department": "Dla działu IT",
@@ -3096,8 +2995,6 @@
     "Back to the default": "Przywrócono domyślny skrót",
     "Alternative cleared": "Usunięto skrót alternatywny",
     "none": "brak",
-    "another catalog of this team: {TITLE}, rev {R}": "inny katalog tego zespołu: {TITLE}, wer. {R}",
-    "another catalog of this team: {TITLE}": "inny katalog tego zespołu: {TITLE}",
     /* A catalog taken off its team, or moved to another (board 962 stage 6, U1 and U3). */
     "Remove {TITLE} from {TEAM}?": "Usunąć katalog {TITLE} z zespołu {TEAM}?",
     "Its revisions are withdrawn from the team, so it leaves the Library on every team member's desk and no new revision reaches them.": "Jego wydania zostaną wycofane z zespołu, więc katalog zniknie z Biblioteki na stanowisku każdego członka zespołu i nie dotrze do nich żadne nowe wydanie.",
@@ -3121,8 +3018,6 @@
     "Part way off {TEAM}": "W trakcie odłączania od zespołu {TEAM}",
     "Waiting for the team leader to publish the first revision.": "Oczekiwanie na pierwsze wydanie od lidera zespołu.",
     "Finish taking off": "Dokończ odłączanie",
-    "{CATALOG}, on {TEAM}": "{CATALOG}, w zespole {TEAM}",
-    "{CATALOG}, on no team": "{CATALOG}, poza zespołami",
     "The team file in {FOLDER} does not read whole, so it is left as it is.": "Pliku zespołu w folderze {FOLDER} nie da się odczytać w całości, więc zostaje bez zmian.",
     "The team file in {FOLDER} is not this Studio's own, so it is left as it is.": "Plik zespołu w folderze {FOLDER} nie pochodzi z tego Studia, więc zostaje bez zmian.",
     "The team file in {FOLDER} is older than one this Studio has already seen, so it is left as it is.": "Plik zespołu w folderze {FOLDER} jest starszy od tego, który to Studio już widziało, więc zostaje bez zmian.",
@@ -4357,9 +4252,10 @@
     "Confirm": "Potwierdź",
     "End the team?": "Rozwiązać zespół?",
     "End {TEAM}?": "Rozwiązać zespół {TEAM}?",
-    "Its members stop receiving revisions. This cannot be undone.": "Członkowie zespołu przestaną otrzymywać nowe wydania. Tej operacji nie można cofnąć.",
+    "This cannot be undone. ##team": "Tej operacji nie można cofnąć.",
     "Assign a catalog under Catalogs": "Przypisz katalog w\u00a0części Katalogi",
     "Name or email address": "Imię i nazwisko lub adres e-mail",
+    "Add people": "Dodaj osoby",
     /* A list of invitations pasted into the field: the designer's words; the one marked placeholder awaits hers. */
     "Email addresses, one a line or separated by commas": "Adresy e-mail, po jednym w wierszu albo oddzielone przecinkami",
     "Invited": "Zaproszono",
@@ -4379,12 +4275,16 @@
     "Invited: {N}. Not invited: {M}.": "Zaproszono: {N}. Nie zaproszono: {M}.",
     "Signed in": "Zalogowano",
     "Not signed in ##team": "Nie zalogowano",
+    "Admitted, no computer yet": "Przyjęto, jeszcze bez komputera",
+    "Admitted, computer not known": "Przyjęto, komputer nieustalony",
+    "No longer admitted to the team: {NAMES}.": "Cofnięto przyjęcie do zespołu: {NAMES}.",
+    "Studio does not know whose these computers are: {COMPUTERS}. If one belongs to someone removed, remove it too.":
+      "Studio nie wie, do kogo należą te komputery: {COMPUTERS}. Jeśli któryś należy do usuniętej osoby, należy usunąć go również.",
     "Removal pending": "Usunięcie w\u00a0toku",
     /* The copywriter's words: one state for a person who cannot sign in, its reason in the opened row; revision, never edition. */
     "Cannot sign in": "Nie można się zalogować",
     "Their seat was released. Signing in again takes a seat while one is free.": "Miejsce zostało zwolnione. Ponowne logowanie zajmie miejsce, jeśli któreś będzie wolne.",
     "Every desk seat on the licence is taken.": "Wszystkie miejsca stanowisk w licencji są zajęte.",
-    "Already signed in on three computers.": "Konto jest już zalogowane na trzech komputerach.",
     "The sign-in was refused.": "Logowanie zostało odrzucone.",
     "On an older revision": "Ze starszym wydaniem",
     "{K} of {N}": "{K} z\u00a0{N}",
@@ -4480,8 +4380,6 @@
     "The teams file cannot be read, so no invitation was made.": "Nie udało się odczytać pliku zespołów, więc zaproszenia nie utworzono.",
     "A name and a role. It is kept in the team file and shown to every team member.": "Imię i nazwisko oraz stanowisko służbowe. Zostaje zapisane w pliku zespołu i jest widoczne dla każdego członka zespołu.",
     "no team yet": "jeszcze bez zespołu",
-    "{N} computer that has reported": "komputery, które przysłały dane:\u00a0{N}",
-    "{N} computers that have reported": "komputery, które przysłały dane:\u00a0{N}",
     "Team": "Zespół",
     "catalogs": "katalogi",
     /* ---- THE OVERVIEW AS THE CANVAS: the copywriter's words (strings 1 to 25 and
@@ -4615,6 +4513,7 @@
     "{NEW} becomes team leader once their Studio takes the team over.": "Po przejęciu zespołu w swoim Studiu prowadzi go: {NEW}.",
     "The licence's teams could not be read.": "Nie udało się odczytać zespołów licencji.",
     "Reading the licence's teams.": "Trwa odczyt zespołów licencji.",
+    "The licence service did not confirm that the computer was signed out. Try again.": "Usługa licencji nie potwierdziła wylogowania komputera. Spróbuj ponownie.",
     "The licence service did not confirm the change. The list of administrators shows whether this person was added.":
       "Usługa licencji nie potwierdziła zmiany. Lista administratorów pokazuje, czy tę osobę dodano.",
     "The licence service did not confirm the change. The list shows whether this person still has a seat.":
@@ -4733,12 +4632,9 @@
     "1 change to its people waits for {LEADER}'s Studio. Asked {DATE}.": "Zmiana w składzie zespołu czeka na Studio lidera ({LEADER}). Zlecono {DATE}.",
     "{N} changes to its people wait for {LEADER}'s Studio. Asked {DATE}.": "Zmiany w składzie zespołu czekają na Studio lidera ({LEADER}): {N}. Zlecono {DATE}.",
     "Withdraw them": "Wycofaj je",
-    "Changes to its people lapsed on {DATE}: {LEADER}'s Studio did not open within 14 days. A new team leader's Studio completes them.": "Zmiany w składzie zespołu wygasły {DATE}, bo Studio lidera ({LEADER}) nie zostało otwarte przez 14 dni. Wykona je Studio nowego lidera zespołu.",
-    "{TEAM}: changes to its people lapsed": "{TEAM}: zmiany w składzie zespołu wygasły",
+    "Still waiting since {DATE}. {LEADER}'s Studio makes the changes when it next opens.": "Czeka od {DATE}. Studio lidera ({LEADER}) wprowadzi zmiany, gdy zostanie otwarte.",
     "joining · waiting for {LEADER}'s Studio": "dołącza · oczekiwanie na Studio lidera ({LEADER})",
     "leaving · waiting for {LEADER}'s Studio": "odchodzi · oczekiwanie na Studio lidera ({LEADER})",
-    "joining · lapsed on {DATE}": "dołącza · wygasło {DATE}",
-    "leaving · lapsed on {DATE}": "odchodzi · wygasło {DATE}",
     "joining": "dołącza",
     "leaving": "odchodzi",
     "joining · waiting for a team leader": "dołącza · zespół czeka na lidera",
@@ -5118,7 +5014,6 @@
     "{N} replies as in rev {REV}": "{N} odpowiedzi jak w wer. {REV}",
     "{N} replies go out in rev {REV}": "{N} odpowiedzi wychodzą w wer. {REV}",
     "{N} replies, every one new": "{N} odpowiedzi, wszystkie nowe",
-    "{N} computers that have reported": "komputery, które przysłały dane:\u00a0{N}",
     "{N} more are named and not admitted yet.": "{N} kolejne są nazwane, ale jeszcze nieprzyjęte.",
     "people, on {M} computers": "osoby, komputery: {M}",
     /* the same Polish as the many form: the count is said with no word to agree with it ("z {M} komputerów", "komputery: {N}") */

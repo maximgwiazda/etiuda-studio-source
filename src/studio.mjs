@@ -5912,7 +5912,7 @@ async function statsFor(dir, o) {
   const shown = statsAt ? path.resolve(statsAt) : null;
   const folder = shown || null;
   const bare = { folder: shown, head: [], rows: [], refused: [], quiet: [], unknown: [],
-                 live: { n: 0, time: "-" }, span: "rolling-30", days: null,
+                 live: { n: 0, time: "-" }, span: "rolling-30", days: null, spanOmitDay: [], away: [], part: [],
                  refusal: null,
                  /* the team's arrows the lead turned down on the Paths map (dismissPair), beside the totals they hide */
                  notPaths: notPathsOf(found.project) };
@@ -5969,15 +5969,26 @@ async function statsFor(dir, o) {
   /* AN ANSWER THAT COUNTS A DIFFERENT PERIOD is left out of the figures. One that ends on an
      earlier day of this same span still counts. A desk since removed is left out and not named.
      The row stays in the table either way. */
-  const inSpan = [], omit = [];
+  const inSpan = [], omit = [], omitDay = [];
   for (const r of got.rows || []) {
     if (!periodMatches(r, span)) { /* plant:span-559-omit */
-      if (!r.removed) omit.push(spanDeskName(held.team, r));
+      /* An answer last sent before the period began says when; any other counted another period. */
+      const sent = String((r.data && r.data.sync) || "").slice(0, 10);
+      if (!r.removed) {
+        omit.push(spanDeskName(held.team, r));
+        omitDay.push(ymd(sent) && span.days && span.days.from && sent < span.days.from ? sent : "");
+      }
       continue;
     }
     inSpan.push(r);
   }
-  const views = viewsOf(inSpan, input);
+  /* Today as the counting period reckons it, so the two agree. */
+  const views = viewsOf(inSpan, Object.assign({}, input, { days: span.days, today: spanCounted("rolling-7", opts.now).to }));
+  /* The answers the figures name: who is on another catalog, and who was counted for part of the period only. */
+  const rowNamed = new Map(inSpan.map((r) => [r.name, r]));
+  const nameOf = (id) => spanDeskName(held.team, rowNamed.get(id));
+  const away = views.answers.away.map(nameOf);
+  const part = views.answers.part.map((p) => ({ name: nameOf(p.name), from: p.from, to: p.to }));
   const track = spanTrackOf(got.rows, opts.now);
   const presets = spanPresetRows(opts.now, track.first);
   const quiet = (got.quiet || []).map((q) => ({ desk: rosterName(held.team, q.desk) || q.desk, since: q.since || "-" }));
@@ -5986,12 +5997,12 @@ async function statsFor(dir, o) {
     head: HEAD.split("\t"),
     rows: got.rows.map(r => Object.assign({ name: r.name, person: spanDeskName(held.team, r), cells: rowOf(r.data).split("\t") },
       r.removed ? { removed: true } : {})),
-    refused: got.refused.map(r => ({ name: r.name, lines: refusalLines(r), extra: r.extra,
-                                     keys: r.keys })),
+    refused: got.refused.map(r => ({ name: r.name, person: rosterName(held.team, r.name) || "",
+                                     lines: refusalLines(r), extra: r.extra, keys: r.keys })),
     quiet, unknown, live: got.live, span: span.span, days: span.days, removedLeft,
     views,
     blocks: viewBlocks(views),
-    spanOmit: omit, spanTrack: track, spanPresets: presets,
+    spanOmit: omit, spanOmitDay: omitDay, away, part, spanTrack: track, spanPresets: presets,
   });
 }
 
@@ -6101,9 +6112,11 @@ async function exportStatsBook(dir, file, words, o) {
   })));
   const searches = [[word("count")], [Number(team.misses) || 0]];
   const intentRows = [[word("intent"), word("times")]];
+  /* A scenario this draft does not hold has no words, and an id is never written. */
   for (const item of team.intents || []) {
     const tag = requests.get(item.id);
-    const name = tag ? (tagWords(tag, lang, primary) || item.id) : String(item.id);
+    const name = tag ? tagWords(tag, lang, primary) : "";
+    if (!name) continue;
     const n = Number(item.n);
     intentRows.push([name, Number.isFinite(n) ? n : 0]);
   }

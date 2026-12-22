@@ -4,7 +4,7 @@
  *
  * gate-kind: node
  *
- * 974c11   a lead with one catalog and no team presses Make a team on the Library and the team is made at once, asking nothing
+ * 974c11   a lead with one catalog and no team presses Make a team on the Library and the team is made on Confirm, asking its name alone
  *          and sending nothing of a catalog or a name (was: the team cover opened at once; before that, it landed on Team at that
  *          catalog's own Make a team)
  * 974c11b  with two catalogs and no team, the same press makes the team the same way, with no question about which catalog
@@ -130,9 +130,10 @@ async function main() {
     check(/data-act="team-new"/.test(library) && /Make a team/.test(library),
       "974c11 the Library's team card offers Make a team");
     await P.ACTS["team-new"]();
-    /* MOVED (Make a team asks nothing): was "the press opens the team cover at once" and "the cover names no catalog". */
-    check(!P.S.cover && made.join() === "0",
-      "974c11 the press makes the team at once, sending neither that catalog nor a name");
+    const asks = P.S.cover === "team" && made.length === 0 && !/Lantern/.test(textOf(P.teamCoverHtml()));
+    await P.ACTS["do-team-new"]();
+    check(asks && !P.S.cover && made.join() === "0",
+      "974c11 the press asks for the name and no catalog, and Confirm makes the team, sending neither that catalog nor a name");
     check(P.S.teamPickDir === "" && !/team-start-at|Which catalog/.test(mainHtml()),
       "974c11 no catalog is picked for the team, and nothing asks for one");
   });
@@ -160,9 +161,9 @@ async function main() {
     P.paintProjects();
     await P.ACTS["team-new"]();
     const cover = P.S.cover === "team" ? P.teamCoverHtml() : "";
-    /* MOVED (Make a team asks nothing): was "the cover opens"; the press makes the team. */
-    check(!P.S.cover && made.join() === "0" && actsIn(mainHtml()).indexOf("team-start-at") < 0,
-      "974c11b two catalogs ask no question about which one starts the team: the press makes it");
+    await P.ACTS["do-team-new"]();
+    check(!!cover && !P.S.cover && made.join() === "0" && actsIn(mainHtml()).indexOf("team-start-at") < 0,
+      "974c11b two catalogs ask no question about which one starts the team: Confirm makes it");
     /* Was: "974c11b neither catalog is named", read over the cover and the page behind it. The Overview behind the cover
        now names each catalog on its own card, which is right; the claim is the cover's: it names neither catalog, and
        neither the cover nor the page asks which one. */

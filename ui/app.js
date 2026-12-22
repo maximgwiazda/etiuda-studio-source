@@ -150,7 +150,7 @@
    * its content box (.is-cut in index.html fades it); a box of lines that runs out is cut at its foot
    * (.cut-b). A NEW BOX THAT CAN BE NARROWER THAN ITS LINE IS NAMED HERE, or it is clipped with no
    * fade: tests/fade-off.mjs holds every one-line overflow:hidden rule in index.html to this list. */
-  const CUT_SEL = ".tab .nm,.tab-list .nm,.rail a .rl,.sbar .sb-dir,.cn-row .tt,.cn-hit .tt,.pm-node .n,.pm-team .tt,.pm-trail .cr,.sm-bars .tt,.sm-twin .nd,.fg-list .tt,"
+  const CUT_SEL = ".tab .nm,.tab-list .nm,.rail a .rl,.sbar .sb-dir,.cn-row .tt,.cn-hit .tt,.pm-node .n,.pm-team .tt,.pm-trail .cr,.st-bars .tt,.sm-twin .nd,.st-names .tt,"
     + "table.cyc td>span,.band .quiet,.tri-row .grow,.rv-file .nm,.tray-chip .nm,.tray-li .nm,"
     + ".pwc-labels>span,.pw-path,.pwd-team,.pwd-lead,.pwd-via,.stk-t,.stk-dt," /* plant:stk-cut */
     + "#main .projects .desk .wt-f,#main .projects .wt-in,#main .projects .pn,#main .projects .lib-pane .lib-sub,.sx-val,#main .projects .lib-pane th,#main .projects .lib-pane td,.edw-name,.ce-fold-v,"
@@ -1376,15 +1376,13 @@
      tab it stands in. Each tab keeps its own words (a catalog's and the Repertoire's in their place, Settings', Maintenance's and
      Administration's in their own state); Escape clears them, a second Escape leaves the bar. Where it would find nothing it is
      greyed, takes no press and no focus, and says so; it is never removed. */
-  const BAR_ON = ["cards", "intents", "paths", "variables", "proposals", "archive", "stats"];
+  const BAR_ON = ["cards", "intents", "paths", "variables", "proposals", "archive"];
   /* WHAT THE BAR SAYS ON EACH CATALOG PAGE: what that page's search reads, and nothing it does not (the designer's words). */
   const BAR_SAYS = { cards: () => T("Search replies and categories"), intents: () => T("Search scenarios"),
     paths: () => T("Search replies by title"), variables: () => T("Search variables"), proposals: () => T("Search what waits"),
-    archive: () => T("Search revisions"), stats: () => T("Search statistics") };
+    archive: () => T("Search revisions") };
   /** Whether a text holds the bar's words, folded as Settings folds them; no words hold everywhere. */
   const barHit = (said) => { const w = searchFold(S.q); return !w || searchFold(said).indexOf(w) >= 0; };
-  /** Statistics' one line where the bar's words leave nothing to show. */
-  const statsNoneHtml = () => '<p class="lede" data-none style="margin:12px 14px">' + esc(T("Nothing in Statistics matches this search.")) + "</p>";
   /** What a piece of markup says, for the bar to read: its tags gone and its spaces whole. */
   const htmlSaid = (h) => String(h || "").replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&#39;/g, "'").replace(/&quot;/g, '"');
   /* EN | PL does something only where the page draws a language: elsewhere in a catalog it is greyed, never removed. */
@@ -1606,8 +1604,7 @@
          number is how many desks have answered, and it is empty until the folder has been
          read, exactly as Proposals is: a count on a rail row is a fact about a folder, and a
          rail that guessed at one would be reading the share on every paint. */
-      + railRow("stats", T("Statistics"),
-        S.stats && S.stats.rows ? S.stats.rows.length : "", S.section === "stats", I("statistics"))
+      + railRow("stats", T("Statistics"), "", S.section === "stats", I("statistics"))
       /* NO COUNT ON THIS ROW, and the Archive row above is the reason. Both rows are about the
          same folder and the only number either could show is how many editions are in it; two
          rail rows showing one number under two nouns is the confusion 539's tail took out of the
@@ -1686,6 +1683,8 @@
     window.STUDIO_T.teamDefault(full, who); /* plant:ui-team-zesp-said */
     return full;
   }
+  /** The default name of a team this account makes, written in the field that asks for one. */
+  const teamNewName = () => teamDefaultName(S.lic && S.lic.accountName);
   /* A team's own name: the one its leader typed with Rename…, else, for a team this Studio leads, the default drawn from the signed-in
      account; "" for a team led elsewhere that has none. */
   const teamOwnName = (t) => (t && typeof t.name === "string" && t.name) /* plant:ui-team-own */
@@ -12144,241 +12143,19 @@
       + (del.join("").trim() && ins.join("").trim() ? " " : "")
       + (ins.join("").trim() ? "<ins>" + part(ins) + "</ins>" : part(ins)) + part(a.slice(a.length - j));
   }
-  /* ---- the desks' answers ---------------------------------------------------------------
-   *
-   * THE COMMAND LINE'S OWN TABLE, PAINTED. Every cell here is one src/stats.mjs built - the
-   * header and each desk's row - so the screen cannot show a column the tool has not,
-   * round a number the tool has not, or mean anything by "period" but what the file declares,
-   * which is why the header says declared and not computed: a desk counts, Studio never. The heads
-   * are the command line's words, said in the screen's language (HEAD_WORD below); what else this
-   * screen says in its own words is its name in the rail and the period it is counting.
-   *
-   * WHAT IS NOT HERE MATTERS AS MUCH AS WHAT IS. No graph, no trend, no one desk's use on its
-   * own: the files carry counts and a sync time, and the figures on this screen are the team's.
-   * A file carrying a key outside the ruled nouns is not shown as a row at all. It is named
-   * with its keys, in the tool's own two lines. A roster desk with nothing new is named, and
-   * its figures are not added.
-   */
-  /* ---- THE FOUR AGGREGATE VIEWS (M2; off the deferred shelf) ------
-   *
-   * Most used, nobody used, coverage, and who has taken up the newest edition. EVERY FIGURE
-   * HERE IS ONE src/stats.mjs COMPUTED, arriving as the same blocks `node tools/stats-read.mjs`
-   * prints: this function chooses which of them is a table and which is a row of tiles, and
-   * changes no cell on the way. What each view counts, and what it refuses to count, is written
-   * at viewsOf in that module and nowhere else, so the definition a manager can be told is the
-   * definition that runs.
-   *
-   * A TABLE'S HEAD IS THE COMMAND LINE'S WORD IN ENGLISH AND THE SCREEN'S OWN IN POLISH (polish
-   * 04, item 9: a Polish screen read USES and LANGS), through HEAD_WORD, so the two doors are still
-   * compared as strings by tests/stats-screen.mjs in English. What this screen says in its own
-   * words - the name of each view, the sentence under it and the label under each tile - is a
-   * pair in ui/lang.js like every other word Studio writes.
-   *
-   * THE SENTENCES ARE THE POINT OF THE SCREEN AND NOT ITS DECORATION. A table of counts over an
-   * unknown number of desks is a lie told with true numbers, so each view carries the one thing
-   * it cannot know: how many desks answered and how recent they are, that a silent desk is not
-   * a desk with no use, which period the desks declared, and how many cards were too new to be
-   * judged at all. Each of those is a leg in tests/stats-screen.mjs.
-   */
-  /* THE HEADS OF THE STATISTICS TABLES ARE WORDS OF THE SCREEN, said in its language. Each key is the
-     engine's key, which tools/stats-read.mjs prints as it is; the screen's head differs from it in English
-     too ("desk" reads Team member, "card" Reply), and the sheet upper-cases every head alike. */
-  const HEAD_WORD = () => ({
-    "desk": T("Team member"), "catalog": T("Catalog"),
-    "period (declared, not computed)": T("Period (declared, not computed)"), "since": T("Since"),
-    "uses": T("Uses"), "intents": T("Scenarios"), "misses": T("Misses"), "langs": T("Langs"),
-    "card": T("Reply"), "title": T("Title"), "desks": T("Team members"), "last used": T("Last used"),
-    "first published": T("First published"), "rev": T("Revision"),
-  });
-  const headWord = (h) => HEAD_WORD()[h] || h;
-
-  /* A CUT LIST OPENS WHOLE (polish 04, item 6): the first ten, and a press for the rest. */
-  const moreBtn = (key, all) => all > 10
-    ? '<button class="btn sm" data-act="stats-more" data-v="' + key + '">'
-      + esc(S.statsAll[key] ? T("Show the first 10") : T("Show all {N}", { N: all }))
-      + "</button>" : "";
-
-  const VIEW_TILE = () => ({
-    "cards": T("Replies in the catalog"),
-    "used": T("Used at least once"),
-    "rotting": T("Used by nobody"),
-    "not judged": T("Not judged"),
-    "outside this catalog": T("Not in this catalog"),
-    "searches that found nothing": T("Searches that found nothing"),
-    "on the newest": T("On the newest revision"),
-    "on an older one": T("On an older one"),
-    "on a newer one": T("On a newer one"),
-    "on another catalog": T("On another catalog"),
-  });
-
-  function viewTable(b, rows) {
-    /* THE TITLE LEADS (board 976, item 9). The command line still prints the card id first.
-       This screen moves that column last when the head key is "card", heads it Id, and shows
-       the first six and last four characters of a long card id. The whole identifier is the
-       cell's title. A cell that is not that shape is shown whole, and the column still moves
-       with its head so the rows stay aligned. The title keeps .t-title. The id cell is not
-       .mono: the view rule breaks every monospace cell, which a full id needed and a short
-       one does not. */
-    const src = rows || b.rows;
-    const lead = b.head[0] === "card";
-    const order = b.head.map((_, i) => i);
-    if (lead) order.push(order.shift());
-    const head = order.map((i) => {
-      const quiet = lead && b.head[i] === "card";
-      return "<th" + (quiet ? ' class="id-quiet"' : "") + ">"
-        + esc(quiet ? T("Id") : headWord(b.head[i])) + "</th>";
-    }).join("");
-    const body = src.map((r) => "<tr>" + order.map((i) => {
-      const cell = r[i];
-      if (b.head[i] === "title") return '<td class="t-title">' + esc(cell) + "</td>";
-      if (lead && b.head[i] === "card") {
-        const wholeId = String(cell);
-        const shortId = /^c-[0-9a-f]{20,}$/.test(wholeId)
-          ? wholeId.slice(0, 6) + "…" + wholeId.slice(-4) : wholeId;
-        return '<td class="id-quiet" title="' + esc(wholeId) + '">' + esc(shortId) + "</td>";
-      }
-      return '<td class="mono">' + esc(cell) + "</td>";
-    }).join("") + "</tr>").join("");
-    return '<table class="view"><tr>' + head + "</tr>" + body + "</table>";
-  }
-
-  function viewTiles(b, keys) {
-    const label = VIEW_TILE();
-    const by = {};
-    b.rows.forEach((r) => { by[r[0]] = r[1]; });
-    return '<div class="tiles">' + keys.map((k) =>
-      countTile(k, by[k] == null ? "-" : by[k], label[k] || k)).join("") + "</div>";
-  }
-
-  /* THE TEAM'S FIGURES, the command line's "all desks" block cell for cell. No desk's use is
-     shown on its own, so this is where the counts are. */
-  /* THE INTENTS AND THE LANGUAGES ARE LISTS, one a line (polish 04, item 4): the command line's
-     cells joined every intent by commas into one wall. The figures are the same team's; an
-     intent is named as every list names it, by its topic and then its clause (board 1018, piece C), where this draft has
-     it, and a language by its code. */
-  function teamTable(b, team) {
-    const cells = b.rows[0] || [];
-    if (!team) return '<table class="team"><tr>' + b.head.map((h) => "<th>" + esc(headWord(h))
-      + "</th>").join("") + "</tr><tr>" + cells.map((c) => '<td class="mono">' + esc(c)
-      + "</td>").join("") + "</tr></table>";
-    const code = langs().indexOf(S.uiLang) >= 0 ? S.uiLang : langs()[0];
-    const clause = {};
-    ((S.open && S.open.draft.tags) || []).forEach((t) => {
-      if (t && t.kind === "request") clause[t.id] = intentNameIn(t, code) === t.id ? "" : intentNameIn(t, code);
-    });
-    const line = (word, n, mono) => '<div class="tl"><span' + (mono ? ' class="mono"' : "") + ">"
-      + esc(word) + '</span> <span class="mono">' + esc(n) + "</span></div>";
-    const all = team.intents || [];
-    const shown = S.statsAll.intents ? all : all.slice(0, 10);
-    const intents = shown.length
-      ? shown.map((i) => line(clause[i.id] || i.id, i.n, !clause[i.id])).join("")
-        + moreBtn("intents", all.length)
-      : "-";
-    const spoken = (team.langs || []).length
-      ? team.langs.map((l) => line(langCode(l.code), l.n, true)).join("") : "-";
-    return '<table class="team"><tr>' + b.head.map((h) => "<th>" + esc(headWord(h))
-      + "</th>").join("") + "</tr><tr>"
-      + '<td class="mono">' + esc(String(team.uses)) + "</td>"
-      + "<td>" + intents + "</td>"
-      + '<td class="mono">' + esc(String(team.misses)) + "</td>"
-      + "<td>" + spoken + "</td></tr></table>";
-  }
-
-  function statsViews(t) {
-    const v = t.views;
-    const b = {};
-    (t.blocks || []).forEach((x) => { b[x.key] = x; });
-    if (!v || !b.top) return "";
-    const pane = (title, inside, lede) => '<div class="pane" style="margin-top:14px">'
-      + '<h3 class="t">' + esc(title) + "</h3>"
-      + (lede ? '<div class="sc"><p class="lede" style="margin:10px 0">' + lede + "</p></div>"
-        : "") + inside + "</div>";
-
-    /* WHAT THE NUMBERS DO NOT KNOW, first and in the family's plain voice. The desks are
-       counted, the answers are dated, and the sentence that follows is the one a manager would
-       otherwise supply himself and get wrong. */
-    const knows = esc(T("Computers that have reported: {D}. The newest answer is from {NEW}, the"
-      + " oldest from {OLD}.", { D: v.answers.desks, NEW: v.answers.newest || "-",
-        OLD: v.answers.oldest || "-" }))
-      + " " + esc(T("A computer that has not reported is not a computer with no use:"
-        + " nothing below counts it."))
-      + (v.window.late ? " " + esc(T("Answers counted from a day later than {FROM}: {N}, the"
-        + " latest from {SINCE}. For those team members the figures below"
-        + " cover only part of the period.", { FROM: v.window.from, N: v.window.late, SINCE: v.window.since })) : "")
-      + (v.window.lifetime ? " " + esc(T("Answers holding every copy since that team member began rather than the period's: {N}. A reply counts as used from such an answer only when its last copy falls within the period.", { N: v.window.lifetime })) : "")
-      /* A REFUSED ANSWER IS IN NO FIGURE, and the count says so where the figures are read. */
-      + ((t.refused || []).length ? " " + esc(T("Answers Studio could not read, and which no"
-        + " figure below counts: {N}.", { N: t.refused.length })) : "");
-
-    const declared = v.window.from
-      ? esc(T("The team members declared the period {FROM} to {TO}, as they declare it and"
-        + " not as Studio computes it.", { FROM: v.window.from, TO: v.window.to }))
-      : esc(T("No team member declared a period."));
-
-    const shown = (x, every) => esc(T("Showing {N} of {ALL}.",
-      { N: (every || x.rows).length, ALL: x.all }));
-
-    /* THE RULE THE ROTTING LIST RUNS BY, said where the list is, because it is the one view
-       whose number moves with a choice this build made rather than with what the desks sent. */
-    const rotWhy = v.rotting.why === "nothing published yet"
-      ? esc(T("Nothing has been published yet, so no reply has a date to be judged by."))
-      : v.rotting.why === "no desk declared a period"
-        ? esc(T("No team member declared a period, so there is no span to judge a reply against."))
-        : v.rotting.why === "no desk has answered"
-          ? esc(T("No team member has answered yet."))
-          : esc(T("A reply is here when no team member that answered reports a use of it within the period and it was published before {FROM}. A reply published after that day is not judged.",
-            { FROM: v.rotting.from || v.window.from }));
-
-    const coverWhy = esc(T("Not judged: a reply published after the period began, one never published at all, or one a team member last copied on a day that cannot be placed in the period."))
-      + " " + esc(T("Searches that found nothing are counted; how many searches there were"
-        + " is not a figure a team member sends, so there is no share to give."));
-
-    const rel = v.adoption.release;
-    const adoptWhy = rel
-      ? esc(T("The newest revision is {EDITION}.", { EDITION: edPlain(rel.rev, rel.edition) })) /* plant:txrd-rd5 */
-        + " " + esc(T("A team member with no catalog loaded answers with none, and is counted"
-          + " under another catalog rather than as one revision behind."))
-      : esc(T("Nothing has been published yet, so there is no release to have been taken up."));
-
-    const left = v.top.left ? " " + esc(T("Only answers counted within the period rank the replies. Left out for holding every copy since that team member began: {N}.", { N: v.top.left }))
-      : "";
-
-    const cut = (key, x) => S.statsAll[key] && x.every ? x.every : null;
-    return pane(T("What the team members have answered"), b.team ? teamTable(b.team, v.team) : "", knows)
-      + pane(T("Most used replies"), viewTable(b.top, cut("top", v.top))
-          + moreBtn("top", v.top.all), shown(v.top, cut("top", v.top)) + left)
-      + pane(T("Replies nobody used"), viewTable(b.rotting, cut("rotting", v.rotting))
-          + moreBtn("rotting", v.rotting.all),
-        shown(v.rotting, cut("rotting", v.rotting)) + " " + rotWhy)
-      + pane(T("How much of the catalog is used"),
-        viewTiles(b.coverage, ["cards", "used", "rotting", "not judged",
-          "outside this catalog", "searches that found nothing"]), coverWhy)
-      + pane(T("Who has the newest revision"),
-        viewTiles(b.adoption, ["on the newest", "on an older one", "on a newer one",
-          "on another catalog"]) + useLines(), declared + " " + adoptWhy);
-  }
-
-  /* ---- THE STATISTICS, READ THREE WAYS (board 862; the designer's sheet)
-   * ----------------------------------------------------------------------------------------------------------
-   * One answer, read IN WORDS (The month, in sentences: an account, one sentence a row with its figure beside it, each
-   * finding ending in the act that answers it), IN FIGURES (Figures first) or as EVERY ANSWER, which is the screen as it
-   * was, unchanged, and still where each figure's counting rule is told. Every number on the first two is one the
-   * answer already carries (src/stats.mjs viewsOf, through statsFor); nothing here counts anything of its own except
-   * which of the team's pairs are not links yet, which is the Paths map's own rule (pathsTeam).
-   *
-   * THE VIEW IS THE PROJECT'S FOR THE SESSION: chosen once, kept while its tab is away, In words until then. The words
-   * are the copywriter's (rows M1 to M21), and the view's on-screen name is
-   * her "In words", with "The month" as the fallback she names, a one-line change, if the vendor wants the idea's own name.
-   * English spells one to ten in these sentences, as drawn, and Polish writes digits, so no numeral is declined; numbers
-   * group as en-GB and pl-PL do, and dates are STUDIO_T.D's. */
-  const statsViewOf = new Map();
-  const statsView = () => (S.open && statsViewOf.get(S.open.dir)) || "words";
+  /* ---- THE STATISTICS, ON ONE PAGE ------------------------------------------------------------------------------
+   * Sentences, each with its figure beside it, then what the figures leave out. Every number is one the answer carries
+   * (src/stats.mjs viewsOf, through statsFor); nothing here counts anything of its own except which of the team's pairs
+   * are not links yet, which is the Paths map's own rule (pathsTeam). English spells one to ten in the sentences and Polish
+   * writes digits, so no numeral is declined; numbers group as en-GB and pl-PL do, and dates are STUDIO_T.D's. */
   const statsPl = () => window.STUDIO_T.lang() === "pl" && window.STUDIO_T.ready("stats");
+  /** A count as a figure shows it: grouped. */
+  const stNum = (n) => { try { return new Intl.NumberFormat(statsPl() ? "pl-PL" : "en-GB").format(Number(n) || 0); } catch (_) { return String(n); } };
   /** A count as the sentence shows it: grouped, and in English spelt from one to ten. */
   function smNum(n) {
     const v = Number(n) || 0;
     if (!statsPl() && v >= 1 && v <= 10) return ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"][v - 1];
-    try { return new Intl.NumberFormat(statsPl() ? "pl-PL" : "en-GB").format(v); } catch (_) { return String(v); }
+    return stNum(v);
   }
   /** A declared day as the sentence shows it: 4 Sep, 4 wrz. */
   function smDay(ymd) {
@@ -12394,14 +12171,6 @@
   const smMarked = (said, n) => String(said).replace(new RegExp("(^|[^0-9])" + n + "(?![0-9])"), (w, b) => b + smFig(n));
   /** How many times, as the sentences say it: once, or a counted noun with its figure marked. */
   const smTimes = (n) => (n === 1 ? T("once") : smMarked(C(n, "{N} time", "{N} times"), n));
-  /* M5's verb and noun both turn on the count, with the number inside the sentence, so its frame is chosen by the
-     counted() rule's form (STUDIO_T.form) and not through C(), whose phrase is "{N} noun" (tests/few-forms.mjs 1d, 2b). */
-  const smDesks = (d, vars) => {
-    const f = window.STUDIO_T.form(d);
-    return f === "one" ? T("One computer has reported for {FROM} to {TO}, on {NEWEST}.", vars)
-      : f === "few" ? T("{D} computers have reported for {FROM} to {TO}, the newest on {NEWEST}. ##few", vars)
-      : T("{D} computers have reported for {FROM} to {TO}, the newest on {NEWEST}.", vars);
-  };
   /** A sentence as markup: escaped, its figures bold (counting up as they land, where above ten), its card names doors
    *  to the card, its first letter a capital. */
   function smSay(said, refs) {
@@ -12427,51 +12196,52 @@
     return from.reduce((all, id) => all.concat(team.of(id)), []).sort((a, b) => b.n - a.n
       || (a.from < b.from ? -1 : a.from > b.from ? 1 : 0) || (a.to < b.to ? -1 : a.to > b.to ? 1 : 0));
   }
-  /** Squares for desks or cards: filled are `on`, the rest an outline; at most `cap` of them, the rest a count. */
-  const smSquares = (n, on, cls, cap) => '<span class="' + cls + '" aria-hidden="true">'
-    + Array.from({ length: Math.min(n, cap) }, (x, i) => "<i" + (i < on ? "" : ' class="off"') + "></i>").join("")
-    + "</span>" + (n > cap ? '<span class="mono sm-more">+' + (n - cap) + "</span>" : "");
-  /** Up to `k` rows of a little bar chart: a name, a bar as long as its share of the first, the count. */
-  const smBars = (rows, k) => {
-    const top = rows.slice(0, k), max = Math.max(1, ...top.map((r) => r.n));
-    return '<div class="sm-bars" aria-hidden="true">' + top.map((r) => '<div class="r"><span class="tt">' + esc(r.name)
-      + '</span><i class="b" style="width:' + ((100 * r.n) / max).toFixed(1) + '%"></i><span class="v">' + esc(String(r.n))
-      + "</span></div>").join("") + "</div>";
-  };
+  /** A share as one bar with its key under it; a part of nothing is in neither. */
+  function stShare(parts) {
+    const held = parts.filter((p) => p.n > 0);
+    return '<div class="st-share"><span class="st-bar" aria-hidden="true">'
+      + held.map((p) => '<i class="' + p.c + '" style="flex:' + p.n + ' 0 0"></i>').join("") + '</span><span class="st-key">'
+      + held.map((p) => '<span><i class="' + p.c + '" aria-hidden="true"></i>' + esc(p.t) + " <b>" + esc(stNum(p.n)) + "</b></span>").join("")
+      + "</span></div>";
+  }
+  /* A RANKING AS BARS, the first five and then the whole of it where it stands. A long name fades (CUT_SEL). */
+  const ST_FIRST = 5;
+  function stBars(key, rows) {
+    const shown = S.statsAll[key] ? rows : rows.slice(0, ST_FIRST), max = Math.max(1, ...rows.map((r) => r.n));
+    return '<div class="st-ranked"><div class="st-bars">' + shown.map((r) => '<div class="r"><span class="tt" title="' + esc(r.name) + '">' + esc(r.name)
+      + '</span><span class="tr" aria-hidden="true"><i style="width:' + ((100 * r.n) / max).toFixed(1) + '%"></i></span><span class="v">'
+      + esc(stNum(r.n)) + "</span></div>").join("") + "</div>" + (shown.length < rows.length ? stMore(key, rows.length) : "") + "</div>";
+  }
+  const stMore = (key, all) => '<button class="btn sm st-more" data-act="stats-more" data-v="' + key + '">'
+    + esc(T("Show all: {N}", { N: stNum(all) })) + "</button>";
 
-  /** The rows of In words, each a sentence and its figure, for the answer on screen. */
+  /** The rows of the page, each a sentence and its figure, for the answer on screen. */
   function monthRows(t) {
     const v = t.views, rows = [];
-    const win = v.window || {}, from = smDay(win.from), to = smDay(win.to);
-    const d = v.answers.desks;
-    /* M5: who answered, and how fresh. Without a declared period the count and the dates are said as before. */
-    rows.push({ key: "desks",
-      s: win.from
-        ? smSay(smDesks(d, { D: smFig(d), FROM: from, TO: to, NEWEST: smDay(v.answers.newest) }))
-        : esc(T("Computers that have reported: {D}. The newest answer is from {NEW}, the oldest from {OLD}.",
-          { D: d, NEW: v.answers.newest || "-", OLD: v.answers.oldest || "-" })),
-      f: smSquares(d, d, "sm-desks", 24) + "<span>" + esc(T("answered")) + "</span>" });
     const c = v.coverage, team = v.team;
-    /* M7: how much the catalog carried, and how much of it. */
-    if (c.cards) {
-      const pct = Math.round((100 * c.used) / c.cards);
-      rows.push({ key: "use",
-        s: smSay(T("The catalog was used {TIMES}, and {USED} of its {ALL} replies at least once.",
-          { TIMES: smTimes(team.uses), USED: smFig(c.used), ALL: smNum(c.cards) })),
-        f: '<span class="sm-bar" aria-hidden="true"><i style="width:' + ((100 * c.used) / c.cards).toFixed(2) + '%"></i></span>'
-          + '<span class="mono sm-pct"><span data-count="' + pct + '">' + pct + "</span>%</span>" });
+    /* Every figure below rests on the computers counted: those on this catalog with an answer for this period. */
+    const counted = v.answers.own | 0;
+    if (c.cards && counted > 0) {
+      const vars = { TIMES: smTimes(team.uses), USED: smFig(c.used), ALL: smNum(c.cards) };
+      const said = !team.uses ? T("The catalog was not used.")
+        : c.cards !== 1 ? T("The catalog was used {TIMES}, and {USED} of its {ALL} replies at least once.", vars)
+        : c.used ? T("The catalog was used {TIMES}, and its one reply at least once.", vars)
+        : T("The catalog was used {TIMES}, and its one reply not once.", vars);
+      rows.push({ key: "use", s: smSay(said),
+        f: stShare([{ c: "used", n: c.used, t: T("Used") }, { c: "nobody", n: c.rotting, t: T("Not used") },
+          { c: "open", n: c.notJudged, t: T("Not judged") }]) });
     }
-    /* M8: the two cards the team leans on. */
-    const top = (v.top.rows || []).filter((r) => cardById(r[0]));
+    /* The two cards the team leans on. */
+    const top = (v.top.every || v.top.rows || []).filter((r) => cardById(r[0]));
     if (top.length >= 2) {
       const a = top[0], b = top[1];
       rows.push({ key: "top",
         s: smSay(T("The most used reply was {A}, {TIMES_A}, then {B}, {TIMES_B}.", {
           TIMES_A: smTimes(+a[2]), TIMES_B: smTimes(+b[2]) }),
         { A: smCard(a[0]), B: smCard(b[0]) }),
-        f: smBars(top.map((r) => ({ name: titleShown(cardById(r[0])), n: +r[2] })), 4) });
+        f: stBars("top", top.map((r) => ({ name: titleShown(cardById(r[0])), n: +r[2] }))) });
     }
-    /* M9 to M13: the team's habit the catalog lacks, and the act that answers it, which rewrites its own sentence. */
+    /* The team's habit the catalog lacks, and the act that answers it, which rewrites its own sentence. */
     const linked = S.statsLinked && S.open && S.statsLinked.dir === S.open.dir ? S.statsLinked : null;
     const paths = statsPaths(), pr = linked || paths[0];
     if (pr && cardById(pr.from) && cardById(pr.to)) {
@@ -12495,214 +12265,118 @@
         f: '<span class="sm-twin" aria-hidden="true"><span class="nd">' + esc(titleShown(cardById(pr.from))) + "</span>"
           + '<svg viewBox="0 0 64 26"><path class="dots" d="M4 13H52"></path><path class="solid' + (linked ? " lit" : "")
           + '" d="M4 13H52" pathLength="1"></path><path class="hd' + (linked ? " lit" : "") + '" d="M52 8L61 13L52 18z"></path>'
-          + '<text x="30" y="6">' + esc(pr.n + "×") + "</text></svg>"
+          + '<text x="30" y="6">' + esc(stNum(pr.n) + "×") + "</text></svg>"
           + '<span class="nd">' + esc(titleShown(cardById(pr.to))) + "</span></span>" });
     }
-    /* M14, M15: candidates to retire, or why no card can be judged yet. */
+    /* Candidates to retire. */
     const rot = v.rotting;
-    if (rot.why && rot.why !== "no desk has answered") {
-      rows.push({ key: "rot", s: esc(rot.why === "nothing published yet"
-        ? T("Nothing has been published yet, so no reply has a date to be judged by.")
-        : T("No team member declared a period, so there is no span to judge a reply against.")), f: "" });
-    } else if (rot.all > 0) {
-      const n = rot.all;
+    if (rot.all > 0) {
+      const n = rot.all, first = (rot.rows || []).slice(0, 3);
+      const vars = { COUNT: smFig(n), CARDS: smMarked(C(n, "{N} reply", "{N} replies"), n),
+        WHO: counted === 2 ? T("neither of the two computers counted")
+          : T("none of the {N} computers counted", { N: smNum(counted) }) };
+      const said = counted === 1
+        ? (n === 1 ? T("One reply was not used by the one computer counted, though it was published before the period began.")
+          : T("{COUNT} replies were not used by the one computer counted, each published before the period began.", vars))
+        : (n === 1 ? T("One reply was used by {WHO}, though it was published before the period began.", vars)
+          : T("{COUNT} replies were used by {WHO}, each published before the period began.", vars));
       rows.push({ key: "rot", act: true,
-        s: smSay(n === 1 ? T("One reply was used by nobody, though it was published before the period began.")
-          : T("{COUNT} replies were used by nobody, each published before the period began.",
-            { COUNT: smFig(n), CARDS: smMarked(C(n, "{N} reply", "{N} replies"), n) }))
+        s: smSay(said)
           + '<span class="sm-acts"><button class="btn sm" data-act="stats-show-cards">' + I("cards")
           + esc(n === 1 ? T("Show it in Replies") : T("Show them in Replies")) + "</button></span>",
-        f: smSquares(n, 0, "sm-cards", 52) });
+        f: '<ul class="st-names">' + first.map((r) => '<li class="tt">' + esc(cardById(r[0]) ? titleShown(cardById(r[0])) : r[1]) + "</li>").join("")
+          + (n > first.length ? '<li class="more">' + esc(T("and {N} more", { N: stNum(n - first.length) })) + "</li>" : "") + "</ul>" });
     }
-    /* M16: what the team searched for and could not find, and what it was asked most. */
-    const ints = (team.intents || []);
-    if (ints.length) {
-      const code = langs().indexOf(S.uiLang) >= 0 ? S.uiLang : langs()[0];
-      const clause = {};
-      ((S.open && S.open.draft.tags) || []).forEach((x) => {
-        if (x && x.kind === "request") clause[x.id] = intentNameIn(x, code) === x.id ? "" : intentNameIn(x, code);
-      });
-      const top1 = ints[0], m = team.misses | 0;
-      const vars = { MISSES: smFig(m), INTENT: clause[top1.id] || top1.id, TIMES: smTimes(top1.n) };
-      rows.push({ key: "search",
-        s: smSay(m === 0 ? T("Every search found something. The team was asked most about {INTENT}, {TIMES}.", vars)
-          : m === 1 ? T("One search found nothing. The team was asked most about {INTENT}, {TIMES}.", vars)
-          : T("{MISSES} searches found nothing. The team was asked most about {INTENT}, {TIMES}.", vars)),
-        f: smBars(ints.map((i) => ({ name: clause[i.id] || i.id, n: i.n })), 3) });
+    /* What the team searched for and could not find, and what it was asked most. */
+    const code = langs().indexOf(S.uiLang) >= 0 ? S.uiLang : langs()[0];
+    const clause = {};
+    ((S.open && S.open.draft.tags) || []).forEach((x) => {
+      if (x && x.kind === "request") clause[x.id] = intentNameIn(x, code) === x.id ? "" : intentNameIn(x, code);
+    });
+    /* A scenario the draft does not hold has no words, and an id is never said. The one asked most is named only where it
+       has words and no other was asked as often; the count of searches that found nothing stands without it. */
+    const asked = team.intents || [], ints = asked.filter((i) => clause[i.id]), m = team.misses | 0;
+    if (m > 0 || asked.length) {
+      const most = asked[0] && clause[asked[0].id] && !(asked[1] && asked[1].n === asked[0].n) ? asked[0] : null;
+      const vars = most ? { MISSES: smFig(m), INTENT: clause[most.id], TIMES: smTimes(most.n) } : { MISSES: smFig(m) };
+      const said = most
+        ? (m === 0 ? T("Every search found something. The team was asked most about “{INTENT}”, {TIMES}.", vars)
+          : m === 1 ? T("One search found nothing. The team was asked most about “{INTENT}”, {TIMES}.", vars)
+          : T("{MISSES} searches found nothing. The team was asked most about “{INTENT}”, {TIMES}.", vars))
+        : (m === 0 ? T("Every search found something.")
+          : m === 1 ? T("One search found nothing.", vars)
+          : T("{MISSES} searches found nothing.", vars));
+      rows.push({ key: "search", s: smSay(said),
+        f: ints.length ? stBars("search", ints.map((i) => ({ name: clause[i.id].charAt(0).toUpperCase() + clause[i.id].slice(1), n: i.n }))) : "" });
     }
-    /* M17: who has the newest edition, among the desks reading this catalog. */
-    const ad = v.adoption, rel = ad.release, all = ad.on + ad.behind;
+    /* Who has the newest revision, among every computer that has reported. */
+    const ad = v.adoption, rel = ad.release, all = ad.on + ad.behind + ad.ahead + ad.other;
     if (rel && all > 0) {
       /* The figure is the rev, its date after it in the sentence's own type (board 902). */
       const ed = hasRev(rel.rev) ? smFig(T("rev {REV}", { REV: rel.rev })) + (rel.edition ? " (" + edDay(rel.edition) + ")" : "")
         : smFig(edDay(rel.edition));
-      const said = all === 1 && ad.on === 1 ? T("The one computer holds the newest revision, {EDITION}.", { EDITION: ed })
-        : ad.on === all ? T("Every computer holds the newest revision, {EDITION}.", { EDITION: ed })
-        : ad.behind === 1 ? T("{ON} of the {ALL} computers that have reported hold the newest revision, {EDITION}; one is still on an older one.",
-          { ON: smFig(ad.on), ALL: smNum(all), EDITION: ed, BEHIND: smNum(ad.behind) })
-        : T("{ON} of the {ALL} computers that have reported hold the newest revision, {EDITION}; {BEHIND} are still on older ones.",
-          { ON: smFig(ad.on), ALL: smNum(all), EDITION: ed, BEHIND: smNum(ad.behind) });
-      rows.push({ key: "edition", s: smSay(said), f: smSquares(all, ad.on, "sm-desks", 24) });
+      /* "Every computer" and "the one computer" are said only where nobody is missing from the figures. */
+      const whole = !statsMissingRows(t).length, on = ad.on;
+      const vars = { ON: smFig(on), ALL: smNum(all), EDITION: ed };
+      const said = whole && on === all
+        ? (all === 1 ? T("The one computer holds the newest revision, {EDITION}.", vars)
+          : T("Every computer holds the newest revision, {EDITION}.", vars))
+        : all === 1
+          ? (on ? T("The one computer that has reported holds the newest revision, {EDITION}.", vars)
+            : T("The one computer that has reported does not hold the newest revision, {EDITION}.", vars))
+          : !on ? T("None of the {ALL} computers that have reported holds the newest revision, {EDITION}.", vars)
+          : on === 1 ? T("{ON} of the {ALL} computers that have reported holds the newest revision, {EDITION}.", vars)
+          : window.STUDIO_T.form(on) === "few"
+            ? T("{ON} of the {ALL} computers that have reported hold the newest revision, {EDITION}. ##few", vars)
+            : T("{ON} of the {ALL} computers that have reported hold the newest revision, {EDITION}.", vars);
+      rows.push({ key: "edition", s: smSay(said), f: stShare([{ c: "used", n: ad.on, t: T("Newest") },
+        { c: "older", n: ad.behind, t: T("Older") }, { c: "newer", n: ad.ahead, t: T("On a newer one") },
+        { c: "open", n: ad.other, t: T("Another catalog or none") }]) });
     }
     return rows;
   }
 
-  /** In words: the rows, then the foot that says where the figures come from and where each is counted. */
+  /** What the figures leave out: the person or the file, and why. */
+  function statsMissingRows(t) {
+    const person = (n) => knownName(n) || T("a person whose name is not known ##figures").replace(/^./, (x) => x.toUpperCase());
+    const out = [];
+    const days = t.spanOmitDay || [];
+    (t.spanOmit || []).forEach((n, i) => out.push({ name: person(n), why: days[i]
+      ? T("No new figures since {D}.", { D: smDay(days[i]) }) : T("Counted for a different period.") }));
+    (t.away || []).forEach((n) => out.push({ name: person(n), why: T("On another catalog or none.") }));
+    (t.part || []).forEach((p) => out.push({ name: person(p.name),
+      why: T("Counted for part of the period, {FROM} to {TO}.", { FROM: smDay(p.from), TO: smDay(p.to) }) }));
+    (t.quiet || []).forEach((q) => out.push({ name: person(q.desk), why: T("No figures yet.") }));
+    (t.unknown || []).forEach((q) => out.push({ name: person(q.desk), why: T("The folder cannot be reached just now.") }));
+    (t.refused || []).forEach((r) => out.push({ name: r.person || r.name, file: !r.person, why: T("Contains figures this Studio does not read.") }));
+    const removedSaid = T("From a person removed from the team. When it was sent cannot be confirmed.");
+    (t.removedLeft || []).forEach((r) => out.push({ name: r.name, file: true, why: removedSaid })); /* plant:f2-left-said */
+    return out;
+  }
+  const ST_MISS_FIRST = 6;
+  function statsMissingHtml(t) {
+    const list = statsMissingRows(t);
+    if (!list.length) return "";
+    const shown = S.statsAll.missing ? list : list.slice(0, ST_MISS_FIRST);
+    return '<section class="pane st-miss"><h3 class="t">' + esc(T("Missing from these figures: {N}", { N: stNum(list.length) })) + "</h3><ul>"
+      + shown.map((x) => '<li><span class="' + (x.file ? "mono" : "") + '">' + esc(x.name) + "</span><span>" + esc(x.why) + "</span></li>").join("")
+      + "</ul>" + (shown.length < list.length ? '<div class="st-foot">' + stMore("missing", list.length) + "</div>" : "") + "</section>";
+  }
+
+  /** The page's body: the sentences, or the one line that says nobody has answered, and what is missing. */
   function monthHtml(t) {
     const v = t.views;
-    if (!v.answers.desks) return '<div class="dashed">' + esc(T("No team member has answered yet.")) + "</div>";
-    /* one computer is said in the singular; the Polish is a label, the same for every count, and goes through T() for its binding */
-    const foot = esc(T(v.answers.desks === 1
-      ? "Counted from the answers of the 1 computer that has reported. A computer that has not reported is not a computer with no use: nothing above"
-        + " counts it. How each figure is counted is under Every answer."
-      : "Counted from the answers of {D} computers that have reported. A computer that has not reported is not a computer with no"
-        + " use: nothing above counts it. How each figure is counted is under Every answer.", { D: v.answers.desks }));
-    const every = esc(T("Every answer"));
-    const kept = monthRows(t).filter((r) => barHit(htmlSaid(r.s + " " + r.f)));
-    return '<div class="pane st-month" id="stBody">' + (kept.length || !searchFold(S.q) ? "" : statsNoneHtml()) + kept.map((r) => '<div class="sm-row' + (r.act ? " act" : "")
-      + '" data-row="' + r.key + '"><p class="sm-s">' + r.s + '</p><div class="sm-f">' + r.f + "</div></div>").join("")
-      + '<div class="sm-foot">' + foot.split(every).join('<button class="lnk" data-act="stats-view" data-v="every">' + every
-        + "</button>") + "</div></div>";
+    const rows = v.answers.desks ? monthRows(t) : [];
+    const body = !v.answers.desks ? (statsMissingRows(t).length ? "" : '<div class="dashed">' + esc(T("No team member has answered yet.")) + "</div>")
+      : !rows.length ? ""
+      : '<div class="pane st-month" id="stBody">' + rows.map((r) => '<div class="sm-row' + (r.act ? " act" : "") + '" data-row="' + r.key + '">'
+        + '<p class="sm-s">' + r.s + '</p><div class="sm-f">' + r.f + "</div></div>").join("") + "</div>";
+    return body + statsMissingHtml(t);
   }
-  /* ---- IN FIGURES (Figures first, board 862) ----------------------------------------------------------------------
-   * The answer leads: five figures, one bar for the whole catalog (used, then by nobody, then not judged) with the desks
-   * on the newest edition beside it, then three panes of bars, each with the act its list asks for and its counting rule
-   * one press away under its head (the same sentences Every answer gives). Figures here are digits, grouped. */
-  const fgNum = (n) => { try { return new Intl.NumberFormat(statsPl() ? "pl-PL" : "en-GB").format(Number(n) || 0); } catch (_) { return String(n); } };
-  function fgTile(key, n, label, of) {
-    return '<div class="fg-tile" data-tile="' + key + '"><span class="v"><span data-count="' + (Number(n) || 0) + '">' + esc(fgNum(n))
-      + "</span>" + (of != null ? "<small>" + esc(T("of {ALL}", { ALL: fgNum(of) })) + "</small>" : "") + "</span>"
-      + '<span class="k">' + esc(label) + "</span></div>";
-  }
-  /** A pane's head with its counting rule's door, and the rule itself under it when asked for. */
-  function fgHead(key, title, rule) {
-    const open = !!(S.statsRule && S.statsRule[key]);
-    return '<h3 class="t fg-h"><span>' + esc(title) + '</span><span class="spacer"></span><button class="btn sm icon fg-why"'
-      + ' data-act="stats-rule" data-v="' + key + '" aria-expanded="' + (open ? "true" : "false") + '" title="'
-      + esc(T("How it is counted")) + '" aria-label="' + esc(T("How it is counted")) + '">' + I("info") + "</button></h3>"
-      + (open ? '<p class="fg-rule" data-rule="' + key + '">' + rule + "</p>" : "");
-  }
-  function figuresHtml(t) {
-    const v = t.views, c = v.coverage, team = v.team, ad = v.adoption, rel = ad.release;
-    if (!v.answers.desks) return '<div class="dashed">' + esc(T("No team member has answered yet.")) + "</div>";
-    const all = c.cards || 0, pc = (n) => (all ? ((100 * n) / all).toFixed(2) : "0");
-    const desks = ad.on + ad.behind;
-    const tiles = '<div class="fg-tiles">' + fgTile("uses", team.uses, T("Uses"))
-      + fgTile("used", c.used || 0, T("Used at least once"), all) + fgTile("rotting", c.rotting || 0, T("Used by nobody"))
-      + fgTile("misses", team.misses || 0, T("Searches that found nothing"))
-      + fgTile("desks", v.answers.desks, T("Computers that have reported")) + "</div>";
-    const cover = all ? '<div class="fg-cover"><span class="fg-bar" aria-hidden="true"><i class="used" style="width:' + pc(c.used || 0)
-      + '%"></i><i class="nobody" style="left:' + pc(c.used || 0) + "%;width:" + pc(c.rotting || 0) + '%"></i></span>'
-      + (rel && desks ? '<span class="fg-ed">' + smSquares(desks, ad.on, "sm-desks", 24) + "<span>"
-        + esc(T("{ON} of {ALL} on {EDITION}", { ON: ad.on, ALL: desks, EDITION: edPlain(rel.rev, rel.edition) })) + "</span></span>" : "")
-      + '<div class="fg-legend"><span><i class="used"></i>' + esc(T("Used: {N}", { N: c.used || 0 })) + "</span>"
-      + '<span><i class="nobody"></i>' + esc(T("By nobody: {N}", { N: c.rotting || 0 })) + "</span>"
-      + "<span>" + esc(T("Not judged: {N}", { N: c.notJudged || 0 })) + "</span></div></div>" : "";
-    /* Most used */
-    /* THE BAR'S WORDS narrow each list to the replies whose title holds them, and its count says how many it shows. */
-    const hitCard = (id, said) => barHit(cardById(id) ? titleShown(cardById(id)) : said);
-    const topRows = ((S.statsAll.top && v.top.every) || v.top.rows || []).filter((r) => hitCard(r[0], r[1]));
-    const max = Math.max(1, ...topRows.map((r) => +r[2] || 0));
-    const top = '<div class="pane fg-pane">' + fgHead("top", T("Most used replies"),
-      esc(T("Only answers counted within the period rank the replies.")) + " "
-        + esc(T("Showing {N} of {ALL}.", { N: topRows.length, ALL: v.top.all })))
-      + '<ul class="fg-list">' + topRows.map((r) => '<li><span class="tt">' + esc(cardById(r[0]) ? titleShown(cardById(r[0])) : r[1])
-        + '</span><i class="b" style="width:' + ((100 * (+r[2] || 0)) / max).toFixed(1) + '%"></i><span class="v">' + esc(fgNum(r[2]))
-        + "</span></li>").join("") + "</ul>"
-      + (v.top.all > 10 ? '<div class="fg-foot">' + moreBtn("top", v.top.all) + "</div>" : "") + "</div>";
-    /* The team's paths, not yet links: Link them shows "Linked" for a beat, the row folds away, a note says what
-       happens next with Undo where the row was (F15 to F17). */
-    const beat = S.fgBeat && S.open && S.fgBeat.dir === S.open.dir ? S.fgBeat : null;
-    const note = S.statsAdopted && S.open && S.statsAdopted.dir === S.open.dir && !beat ? S.statsAdopted : null;
-    const list = statsPaths().filter((p) => hitCard(p.from, "") || hitCard(p.to, "")).slice(0, 5);
-    if (beat && !list.some((p) => pmSame(p, beat))) list.splice(Math.min(beat.at, list.length), 0, beat);
-    const pathRow = (p) => {
-      const on = beat && pmSame(p, beat);
-      return '<li class="fg-path' + (on ? " linked" : "") + '" data-from="' + esc(p.from) + '" data-to="' + esc(p.to) + '">'
-        + '<span class="pr"><span class="tt">' + esc(titleShown(cardById(p.from))) + '</span><span class="to">' + I("forward")
-        + '<span class="tt">' + esc(titleShown(cardById(p.to))) + "</span></span></span>"
-        + '<span class="side"><span class="v">' + esc(p.n + "×") + "</span>"
-        + (on ? '<button class="btn sm" disabled>' + I("accept") + esc(T("Linked")) + "</button>"
-          : '<button class="btn sm" data-act="stats-link" data-from="' + esc(p.from) + '" data-to="' + esc(p.to) + '">' + I("accept")
-            + esc(T("Link them")) + "</button>") + "</span></li>";
-    };
-    const noteHtml = note ? '<li class="fg-note">' + I("accept") + '<span class="sp">'
-      + esc(T("In the draft, “{A}” now leads to “{B}”; the team has it from the next revision.",
-        { A: titleShown(cardById(note.from)), B: titleShown(cardById(note.to)) }))
-      + '</span><button class="btn sm" data-act="stats-unlink" data-from="' + esc(note.from) + '" data-to="' + esc(note.to) + '">'
-      + I("undo") + esc(T("Undo")) + "</button></li>" : "";
-    /* the note stands where the row was (F17) */
-    const items = list.map(pathRow);
-    if (noteHtml) items.splice(Math.min(note.at || 0, items.length), 0, noteHtml);
-    const paths = '<div class="pane fg-pane" id="fgPaths">' + fgHead("paths", T("The team's paths, not yet links"),
-      esc(T("The team's moves from one reply to the next within the period, where the catalog has no link between the two. A link made here goes into the draft, and the team has it from the next revision.")))
-      + (items.length ? '<ul class="fg-list paths">' + items.join("") + "</ul>" : "")
-      + '<div class="fg-foot"><button class="btn sm" data-act="' + (list.length ? "paths-show" : "section") + '" data-'
-      + (list.length ? 'id="' + esc(list[0].from) + '"' : 'v="paths"') + ">" + I("paths") + esc(T("Open the Paths map")) + "</button></div></div>";
-    /* Cards nobody used */
-    const rot = v.rotting, rotRows = ((S.statsAll.rotting && rot.every) || rot.rows || []).filter((r) => hitCard(r[0], r[1]));
-    const rotWhy = rot.why === "nothing published yet" ? esc(T("Nothing has been published yet, so no reply has a date to be judged by."))
-      : rot.why === "no desk declared a period" ? esc(T("No team member declared a period, so there is no span to judge a reply against."))
-      : esc(T("A reply is here when no team member that answered reports a use of it within the period and it was published before {FROM}. A reply published after that day is not judged.", { FROM: rot.from || v.window.from }));
-    const rotting = '<div class="pane fg-pane">' + fgHead("rot", T("Replies nobody used"), rotWhy)
-      + (rotRows.length ? '<ul class="fg-list rot">' + rotRows.map((r) => '<li><span class="tt">'
-        + esc(cardById(r[0]) ? titleShown(cardById(r[0])) : r[1]) + '</span><span class="v">' + esc(r[2]) + "</span></li>").join("") + "</ul>" : "")
-      + (rot.all ? '<div class="fg-foot">' + (rot.all > 10 ? moreBtn("rotting", rot.all) : "")
-        + '<button class="btn sm solid" data-act="stats-show-cards">' + I("cards")
-        + esc(rot.all === 1 ? T("Show it in Replies") : T("Show them in Replies")) + "</button></div>" : "") + "</div>";
-    const none = searchFold(S.q) && !topRows.length && !list.length && !rotRows.length ? statsNoneHtml() : "";
-    return '<div id="stBody" class="st-figures"><div class="pane fg-top">' + tiles + cover + "</div>" + none
-      + '<div class="fg-grid">' + top + paths + rotting + "</div></div>";
-  }
-  /** The answer landing In figures: the figures count, the bar fills used and then the unused slide in, the desks light
-   *  in turn, the panes rise and their bars grow in order, longest first. */
-  function figuresLand() {
-    const move = mTier("move");
-    if (!move) return;
-    document.querySelectorAll("#stBody .fg-tile [data-count]").forEach((el, k) => mCount(el, +el.getAttribute("data-count"),
-      mTier("celebrate"), 60 * k));
-    const used = $("#stBody .fg-bar .used"), nobody = $("#stBody .fg-bar .nobody");
-    mPlay(used, [{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }], mTier("wash"), { delay: 120 });
-    mPlay(nobody, [{ opacity: 0, transform: "translateX(-8px)" }, { opacity: 1, transform: "none" }], move, { delay: 120 + mTier("wash") * 0.85 });
-    document.querySelectorAll("#stBody .fg-ed .sm-desks i").forEach((el, k) => mPlay(el, [{ opacity: 0, transform: "scale(.4)" },
-      { opacity: 1, transform: "none" }], mTier("tone"), { delay: 200 + 70 * k }));
-    document.querySelectorAll("#stBody .fg-grid > .pane").forEach((p, k) => mPlay(p, [{ opacity: 0, transform: "translateY(8px)" },
-      { opacity: 1, transform: "none" }], mTier("surface"), { delay: 160 + 60 * k }));
-    document.querySelectorAll("#stBody .fg-list .b").forEach((el, k) => mPlay(el, [{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }],
-      move, { delay: 300 + 35 * k }));
-  }
-  /** Link them In figures: "Linked" for a beat (celebrate), then the row folds away (move) and the note rises (reveal).
-   *  The link is in the draft before any of it; a press meanwhile paints the end state at once. */
-  let fgTimer = 0;
-  function figuresLinked(p, at) {
-    clearTimeout(fgTimer);
-    const dir = S.open.dir;
-    S.fgBeat = { dir, from: p.from, to: p.to, n: p.n, at };
-    S.statsAdopted = { dir, from: p.from, to: p.to, at };
-    const beat = mTier("celebrate");
-    const end = () => {
-      if (!S.fgBeat || S.fgBeat.dir !== dir || !pmSame(S.fgBeat, p)) return;
-      S.fgBeat = null;
-      if (S.section !== "stats" || statsView() !== "figures" || !onDir(dir)) return;
-      paintMain();
-      mPlay($("#fgPaths .fg-note"), [{ opacity: 0, transform: "translateY(-4px)" }, { opacity: 1, transform: "none" }], mTier("reveal"));
-    };
-    if (!beat) { S.fgBeat = null; paintMain(); statsSay(fgNoteSaid(p)); return; }
-    paintMain();
-    statsSay(fgNoteSaid(p));
-    fgTimer = setTimeout(() => {
-      const li = document.querySelector('#fgPaths li.linked');
-      const a = li ? mPlay(li, [{ height: li.offsetHeight + "px", opacity: 1 }, { height: "0px", opacity: 0, paddingTop: "0px",
-        paddingBottom: "0px" }], mTier("move"), { fill: "forwards" }) : null;
-      if (a) a.finished.then(end, end); else end();
-    }, beat);
-  }
-  const fgNoteSaid = (p) => T("In the draft, “{A}” now leads to “{B}”; the team has it from the next revision.",
-    { A: titleShown(cardById(p.from)), B: titleShown(cardById(p.to)) });
 
   /** While the share is read: the head, and each row holding its place as two quiet lines (M19 said once). */
   function statsWaitHtml() {
-    return '<div class="pad">' + statsHead(null) + '<div class="pane st-month st-wait" aria-busy="true">'
+    return '<div class="pad st-pad">' + statsHead(null) + '<div class="pane st-month st-wait" aria-busy="true">'
       + Array.from({ length: 6 }, () => '<div class="sm-row"><div class="sm-hold"><i></i><i></i></div></div>').join("")
       + "</div></div>";
   }
@@ -12781,14 +12455,18 @@
       ? T("This period reaches back before counting began on {DATE}.", { DATE: smDay(first) })
       : T("This period reaches back before counting began.");
   }
-  function spanOmitHtml(names) {
-    const list = (names || []).filter((n) => n).map((n) => personLine(n, n));
-    if (!list.length) return "";
-    const joined = list.join(", ");
-    const line = list.length === 1
-      ? T("{NAMES} answered for a different period, so its figures are left out of this one.", { NAMES: joined })
-      : T("These team members answered for a different period, so their figures are left out of this one: {NAMES}.", { NAMES: joined });
-    return '<p class="sp-note">' + I("info") + "<span>" + esc(line) + "</span></p>";
+  /** A stamp the team's answers carry, "2026-12-17 10:24": the time alone on the day it is, the day with it otherwise. */
+  function spanAsOf(stamp) {
+    const s = String(stamp || "");
+    return s.slice(0, 10) === localDay(new Date().toISOString()) ? s.slice(11, 16) : window.STUDIO_T.D(s.replace(" ", "T"), { time: true });
+  }
+  /** The days counted, how many computers answered for them, and how fresh the newest answer is. */
+  function spanReading(t, from, to) {
+    const answers = (t.views && t.views.answers) || {};
+    const n = answers.own | 0;
+    if (!n || !answers.asOf) return T("Counted from {FROM} to {TO}.", { FROM: smDay(from), TO: smDay(to) });
+    return T(n === 1 ? "{FROM} to {TO}, 1 computer, as of {TIME}" : "{FROM} to {TO}, {N} computers, as of {TIME}",
+      { FROM: smDay(from), TO: smDay(to), N: stNum(n), TIME: spanAsOf(answers.asOf) });
   }
   function statsSpanBand(t) {
     if (!t || !t.folder || t.refusal) return "";
@@ -12817,7 +12495,9 @@
       + '" aria-valuetext="' + esc(smDay(side === "from" ? ends.from : ends.to))
       + '" style="left:' + left.toFixed(3) + '%"><span class="sp-flag">'
       + esc(smDay(side === "from" ? ends.from : ends.to)) + "</span></div>";
-    const reading = has ? T("Counted from {FROM} to {TO}.", { FROM: smDay(ends.from), TO: smDay(ends.to) }) : "";
+    /* A period being dragged has no answer yet, so its days are all that can be said. */
+    const reading = !has ? "" : S.spanHold ? T("Counted from {FROM} to {TO}.", { FROM: smDay(ends.from), TO: smDay(ends.to) })
+      : spanReading(t, ends.from, ends.to);
     return '<section class="sp" id="statsSpan"'
       + (has ? ' data-from="' + esc(ends.from) + '" data-to="' + esc(ends.to) + '"' : "")
       + ' aria-label="' + esc(T("Counting period")) + '">'
@@ -12832,7 +12512,7 @@
         + handle("from", a, T("First day counted"))
         + handle("to", b, T("Last day counted"))
         + "</div>" : "")
-      + spanOmitHtml(t.spanOmit) + "</section>";
+      + "</section>";
   }
   function spanBandSync() {
     const root = document.querySelector("#statsSpan");
@@ -13002,43 +12682,20 @@
     if (!t || !t.folder || t.refusal || !t.views) return "";
     return '<button class="btn" data-act="stats-export">' + I("export") + esc(T("Export to Excel…")) + "</button>";
   }
-  /** The head every view shares: the name, the way of reading it, and the counting period. */
+  /** The head: the name and the export. */
   function statsHead(t) {
-    const view = statsView();
-    const views = [["words", T("In words")], ["figures", T("In figures")], ["every", T("Every answer")]];
-    return '<div class="st-head"><h1>' + esc(T("Statistics")) + "</h1>" + seg("stats-view", views, view, "st-views", T("View"))
-      + '<span class="spacer"></span>'
-      + statsExportButton(t)
-      + "</div>";
-  }
-  /** The folder, the days being counted, and how many desks the live figures come from. */
-  function statsWhere(t) {
-    if (!t.folder) return "";
-    /* The statistics where line had no right-click. The chip carries the path, so Show in folder
-       works here as it does on the other chips. A relay place stays the cobalt dot and the name. */
-    const bits = [onRelay(t.folder) ? '<span class="desk"><i></i><span>' + esc(relayName()) + "</span></span>"
-      : pathChip(t.folder)];
-    if (t.live) {
-      const n = t.live.n | 0;
-      bits.push("<span>" + esc(T("Live from {COUNT}, as of {TIME}.", {
-        COUNT: C(n, "{N} computer that has reported", "{N} computers that have reported"), N: n, TIME: t.live.time || "-",
-      })) + "</span>");
-    }
-    return '<p class="lede where st-where">' + bits.join(" ") + "</p>";
+    return '<div class="st-head"><h1>' + esc(T("Statistics")) + '</h1><span class="spacer"></span>' + statsExportButton(t) + "</div>";
   }
 
-  /* ---- THE MOTION OF THE ANSWER LANDING, AND OF A VIEW CHANGING --------------------------------------------------
-   * When the answers land, the rows rise in turn (move, 110 ms apart), the figures count up (celebrate), the desks light
-   * one by one (tone, 70 ms apart), the catalog's bar fills (wash), and the little bars grow in order (move). A change of
-   * view is navigation, not news: the pill travels (move) and the body only fades in (surface), counting nothing again.
-   * The answer is on screen first and the motion is drawn over it, so no press waits; under the quiet switch or reduced
-   * motion it simply arrives. */
+  /* ---- THE MOTION OF THE ANSWER LANDING --------------------------------------------------------------------------
+   * The rows rise in turn (move, 110 ms apart), the figures count up (celebrate), the shares fill (wash) and the bars
+   * grow in order (move). The answer is on screen first and the motion is drawn over it, so no press waits; under the
+   * quiet switch or reduced motion it simply arrives. */
   let statsArrive = false;
   function mCount(el, to, ms, delay) {
     if (!el || !ms) return;
-    const t0 = performance.now() + (delay || 0), fmt = (x) => smNum(Math.round(x) > 10 ? Math.round(x) : Math.round(x) || 0);
-    const raw = el.hasAttribute("data-pct");
-    const shown = (x) => (raw ? String(Math.round(x)) : (Math.round(x) <= 10 ? String(Math.round(x)) : fmt(x)));
+    const t0 = performance.now() + (delay || 0);
+    const shown = (x) => (Math.round(x) <= 10 ? String(Math.round(x)) : stNum(Math.round(x)));
     const end = el.textContent;
     el.textContent = shown(0);
     const step = (now) => {
@@ -13060,33 +12717,10 @@
       const f = row.querySelector(".sm-f"), fd = d + 90;
       mPlay(f, [{ opacity: 0 }, { opacity: 1 }], mTier("reveal"), { delay: fd });
       if (!f) return;
-      f.querySelectorAll(".sm-desks i").forEach((el, k) => mPlay(el, [{ opacity: 0, transform: "scale(.4)" }, { opacity: 1, transform: "none" }],
-        mTier("tone"), { delay: fd + 70 * k }));
-      f.querySelectorAll(".sm-bar i").forEach((el) => mPlay(el, [{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }], mTier("wash"), { delay: fd }));
-      f.querySelectorAll(".sm-pct [data-count]").forEach((el) => { el.setAttribute("data-pct", ""); mCount(el, +el.getAttribute("data-count"), mTier("wash"), fd); });
-      f.querySelectorAll(".sm-bars .b").forEach((el, k) => mPlay(el, [{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }], move, { delay: fd + 45 * k }));
-      f.querySelectorAll(".sm-cards i").forEach((el, k) => mPlay(el, [{ opacity: 0 }, { opacity: 1 }], mTier("tone"), { delay: fd + 9 * k }));
+      f.querySelectorAll(".st-bar").forEach((el) => mPlay(el, [{ clipPath: "inset(0 100% 0 0)" }, { clipPath: "inset(0 0 0 0)" }], mTier("wash"), { delay: fd }));
+      f.querySelectorAll(".st-bars .tr i").forEach((el, k) => mPlay(el, [{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }], move, { delay: fd + 45 * k }));
       f.querySelectorAll(".sm-twin .dots").forEach((el) => mPlay(el, [{ opacity: 0 }, { opacity: 1 }], move, { delay: fd + 60 }));
     });
-  }
-  /** The pill of the view switch travels from the view left to the one chosen: a copy of its face moves between them. */
-  function statsPill(was) {
-    const on = document.querySelector("#main .st-views .on"), move = mTier("move");
-    if (!on || !was || !move) return;
-    const r = on.getBoundingClientRect();
-    if (Math.abs(r.left - was.left) < 1) return;
-    const seg2 = on.parentNode, s = seg2.getBoundingClientRect();
-    const pill = document.createElement("span");
-    pill.className = "st-pill";
-    pill.setAttribute("aria-hidden", "true");
-    /* placed in the switch's padding box, which starts inside its border */
-    pill.style.cssText = "left:" + (r.left - s.left - seg2.clientLeft) + "px;width:" + r.width + "px";
-    seg2.insertBefore(pill, seg2.firstChild);
-    on.classList.add("pilled");
-    const a = mPlay(pill, [{ transform: "translateX(" + (was.left - r.left) + "px) scaleX(" + (was.width / (r.width || 1)) + ")" },
-      { transform: "none" }], move);
-    const done = () => { pill.remove(); on.classList.remove("pilled"); };
-    if (a) a.finished.then(done, done); else done();
   }
   /** The month's row `key` painted again after its act: the sentence's new tail comes in (reveal), and the little map
    *  beside it draws its link in solid (celebrate) or lets it go back to the team's dots (move). Said once to a reader. */
@@ -13110,74 +12744,23 @@
     box.textContent = line;
   }
 
-  function statsQuietHtml(t) {
-    /* The designer's: a desks' folder that cannot be listed marks each member Unknown, under one line; the line says the label
-       through the label's own key. */
-    const unknown = t.unknown || [];
-    const unseen = unknown.length ? '<div class="dashed quiet unknown" style="margin-top:14px"><div>'
-      + esc(T("The catalog's folder cannot be reached just now, so Studio cannot see which team members have answered. Those it cannot see are marked {UNKNOWN}: their use is not known, which is not the same as none.",
-        { UNKNOWN: T("Unknown ##member") }))
-      + "</div>" + unknown.map((q) => "<div>" + esc(personLine(q.desk, q.desk)) + " <b>" + esc(T("Unknown ##member")) + "</b></div>").join("")
-      + "</div>" : "";
-    return unseen + (t.quiet || []).map((q) => '<div class="dashed quiet" style="margin-top:14px"><div>'
-      + esc(T("No new figures from {DESK} since {TIME}.", { DESK: knownName(q.desk) || T("a person whose name is not known ##figures"), TIME: window.STUDIO_T.D(q.since) || "-" }))
-      + "</div></div>").join("");
-  }
   function paintStats() {
     onScreen("stats");
-    const t = S.stats, view = statsView();
+    const t = S.stats;
     if (!t) {
-      $("#main").innerHTML = view === "every" ? "" : statsWaitHtml();
-      if (view !== "every") statsSay(T("Reading the team members' answers."));
+      $("#main").innerHTML = statsWaitHtml();
+      statsSay(T("Reading the team members' answers."));
       return;
     }
     const arrive = statsArrive;
     statsArrive = false;
-    if (view !== "every") {
-      const body = !t.folder ? statsNoTeamHtml()
-        : t.refusal ? '<div class="dashed">' + esc(t.refusal) + "</div>"
-        : t.views ? (view === "figures" ? figuresHtml(t) : monthHtml(t)) : "";
-      $("#main").innerHTML = '<div class="pad">' + statsHead(t) + statsSpanBand(t) + statsWhere(t) + body
-        + useBlock()
-        + statsQuietHtml(t)
-        + sentLine(S.sent)
-        + (S.err ? '<div class="dashed" style="margin-top:14px">' + esc(errText()) + "</div>" : "") + "</div>";
-      if (arrive) (view === "figures" ? figuresLand : statsLand)();
-      return;
-    }
-    const head = (t.head || []).map((h) => "<th>" + esc(headWord(h)) + "</th>").join("");
-    /* A DESK SINCE REMOVED (board 900, F2): its row is counted as a record of what it said while trusted, and says so beside
-       the desk, in the review queue's own words (the chief of staff's choice: the statistics row too). */
-    /* THE BAR'S WORDS narrow Every answer to the team members' rows that hold them. */
-    const rows = (t.rows || []).map((r) => Object.assign({}, r, { cells: (r.cells || []).map((c, i) => (i ? c : personLine(r.person, r.name))) }))
-      .filter((r) => barHit(r.cells.join(" "))).map((r) => "<tr>"
-      + r.cells.map((c, i) => '<td class="mono">' + esc(c) + (i === 0 && r.removed /* plant:f2-stats-words */
-        ? ' <span class="chip">' + esc(T("From a team member since removed")) + "</span>" : "") + "</td>").join("") + "</tr>").join("");
-    const body = !t.folder
-      ? statsNoTeamHtml()
-      : t.refusal
-        ? '<div class="dashed">' + esc(t.refusal) + "</div>"
-        : '<div class="pane" style="margin-top:14px"><h3 class="t">'
-          + esc(T("Every answer")) + '</h3><table class="desks"><tr>' + head + "</tr>"
-          + rows + "</table>" + (rows || !(t.rows || []).length ? "" : statsNoneHtml()) + "</div>";
-    const refused = (t.refused || []).map((r) => '<div class="dashed refused" style="margin-top:14px">'
-      + (Array.isArray(r.extra)
-        ? "<div>" + esc(T("{FILE} is not counted: it carries {EXTRA}, which this Studio does not"
-            + " read.", { FILE: r.name, EXTRA: r.extra.join(", ") })) + "</div>"
-          + "<div>" + esc(T("Every key it carries: {KEYS}", { KEYS: (r.keys || []).join(", ") }))
-          + "</div>"
-        : r.lines.map((l) => "<div>" + esc(l) + "</div>").join("")) + "</div>").join("");
-    /* A file of a desk since removed that Studio cannot place before the removal is not counted, and said (F-kappa1). */
-    const leftOut = (t.removedLeft || []).map((r) => '<div class="dashed refused" style="margin-top:14px"><div>' /* plant:f2-left-said */
-      + esc(T("{FILE} is not counted: it came from a team member since removed, and this Studio cannot show it was stored before the removal.",
-        { FILE: r.name })) + "</div></div>").join("");
-    $("#main").innerHTML = '<div class="pad">' + statsHead(t)
-      + statsSpanBand(t)
-      + statsWhere(t)
-      + statsViews(t) + (t.views ? "" : useBlock()) + body + refused + leftOut + statsQuietHtml(t)
+    const body = !t.folder ? statsNoTeamHtml()
+      : t.refusal ? '<div class="dashed">' + esc(t.refusal) + "</div>"
+      : t.views ? monthHtml(t) : "";
+    $("#main").innerHTML = '<div class="pad st-pad">' + statsHead(t) + statsSpanBand(t) + body
       + sentLine(S.sent)
-      + (S.err ? '<div class="dashed" style="margin-top:14px">' + esc(errText()) + "</div>" : "")
-      + "</div>";
+      + (S.err ? '<div class="dashed" style="margin-top:14px">' + esc(errText()) + "</div>" : "") + "</div>";
+    if (arrive) statsLand();
   }
 
   /* A SECTION'S READ IS THE TAB'S IT WAS ASKED FOR (the read of 6412866, P1): the band can move while a folder on a
@@ -13217,100 +12800,10 @@
    * ONE ROSTER PER TEAM, so the screen is the team's and not the project's. A new team is sealed. A desk asking to join is a row at the head of the roster, with Refuse: a desk is let
    * in by its invitation or by the lead's press, never by a code read out and typed (board 1017). Every word is a literal at its
    * own T(), as tests/polish.mjs 5a reads them. */
-  /* THE CATALOG A JOINED DESK HAS LOADED (board 890). The saying only: which edition, or whose
-     catalog, and as of when. The cards stay in the file until the lead imports it. */
-  function useRows() {
-    const from = (S.section === "stats" && !(S.screen === "projects" && S.home === "team")) ? (S.stats && S.stats.uses) : (S.desks && S.desks.uses);
-    return Array.isArray(from) ? from : [];
-  }
-  /* A DAY AS THIS MACHINE'S CLOCK READS IT, "2026-12-21": a key to compare days by, never said to a person (STUDIO_T.D says it). A desk
-     writes its moments in UTC, and a slice of that string read 08:15 where the lead's clock said 10:15 (the test architect's C2 on board 890). */
+  /** A moment's day on this computer's clock, "2026-12-03", or "". */
   function localDay(iso) {
     const x = new Date(iso), p2 = (n) => String(n).padStart(2, "0");
     return isNaN(x.getTime()) ? "" : x.getFullYear() + "-" + p2(x.getMonth() + 1) + "-" + p2(x.getDate());
-  }
-  function useWhen(iso) {
-    return window.STUDIO_T.D(iso, { time: true }); /* plant:txcu-890so */
-  }
-  function useSaying(u) {
-    if (!u) return "";
-    if (u.kind === "edition") return hasRev(u.rev) ? T("rev {R}, published here", { R: revText(u.rev, u.n) }) /* plant:txrd-rd2 */
-      : T("revision {E}, published here", { E: edDay(u.n || "") });
-    if (u.kind === "own") return T("changed at the desk, from rev {N}", { N: revText(u.n || "", u.dated) }); /* plant:txrw-rw1 */
-    /* THE TEAM'S OTHER CATALOG (board 962 stage 5, T3's `team` kind): named by this library's project of it, never another catalog. */
-    if (u.kind === "team") return hasRev(u.rev) ? T("another catalog of this team: {TITLE}, rev {R}", { TITLE: u.title || "", R: revText(u.rev, u.dated) })
-      : T("another catalog of this team: {TITLE}", { TITLE: u.title || "" });
-    /* A CATALOG OF THIS LIBRARY NOT LISTED BY THIS TEAM (board 962 stage 6, U1 and U3) */
-    if (u.kind === "library") {
-      const catTitle = u.title || "";
-      const team = (S.teams || []).find((t) => (t.projects || []).some((p) => (p.name || p.title) === catTitle || p.id === u.id || (p.dir && samePath(p.dir, u.id)))
-        || (Array.isArray(t.catalogs) && t.catalogs.some((c) => c === u.id || c === catTitle)));
-      return team
-        ? T("{CATALOG}, on {TEAM}", { CATALOG: catTitle, TEAM: teamName(team) })
-        : T("{CATALOG}, on no team", { CATALOG: catTitle });
-    }
-    if (u.title) return T("another catalog: {TITLE}", { TITLE: u.title });
-    return T("another catalog");
-  }
-  function usePress(u, copy) {
-    if (!u) return "";
-    if (copy && S.copiesImported && S.copiesImported.has(u.id + ":" + copy.ref))
-      return '<span class="n">' + esc(T("The catalog was imported as a new one.")) + "</span>";
-    if (!copy && u.waiting) return '<button class="btn sm" data-act="catalog-withdraw" data-id="' + esc(u.id) + '">'
-      + esc(T("Withdraw the request")) + "</button>";
-    if (!copy && !u.importable) return "";
-    const ref = copy ? ' data-ref="' + esc(copy.ref) + '" title="'
-      + esc(T("Makes a new catalog from this copy. Nothing that is already here changes, and the team member is not told.")) + '"' : "";
-    return '<button class="btn sm" data-act="desk-import" data-id="' + esc(u.id) + '"' + ref + '>'
-      + esc(T("Import as a new catalog")) + "</button>";
-  }
-  /* Working copies of catalogs the team does not list (board 962, stage 3), on the Desks roster only. The statistics
-     block keeps the saying it had. A locked box says so and shows nothing of the copies. A row with no copies
-     carries neither field, and this paints nothing. */
-  function copyBlock(u) {
-    if (!u || !(S.screen === "projects" && S.home === "team")) return "";
-    if (u.copiesLocked) return '<div class="n">' + esc(T("This desk keeps copies of unlisted catalogs, but they cannot be opened on this computer, so nothing of them is shown.")) + "</div>";
-    const copies = Array.isArray(u.copies) ? u.copies : [];
-    if (!copies.length) return "";
-    return '<div class="n">' + esc(T("Copies of unlisted catalogs on this desk")) + "</div>"
-      + copies.map((c) => {
-        const said = c.edition
-          ? T("{TITLE}, rev {REV} ({EDITION})", { TITLE: c.title || "", REV: c.rev, EDITION: edDay(c.edition) })
-          : T("{TITLE}, rev {REV}", { TITLE: c.title || "", REV: c.rev });
-        return '<div class="n">' + esc(said) + ' <span class="chip">' + esc(T("not proposed")) + "</span></div><div>"
-          + usePress(u, c) + "</div>";
-      }).join("");
-  }
-  function useNote(id) {
-    const u = useRows().find((r) => r.id === id);
-    const copies = copyBlock(u);
-    if (u && u.unread) return '<div class="n use">' + esc(T("Studio could not open this team member's catalog file, so which catalog it uses is not known.")) + "</div>" + copies;
-    if (!u || !u.kind) return copies;
-    let html = '<div class="n use">' + esc(useSaying(u))
-      + (u.asOf ? " " + esc(T("as of {WHEN}", { WHEN: useWhen(u.asOf) })) : "") + "</div>";
-    if (u.waiting) html += '<div class="n">' + esc(T("Waiting for this team member since {WHEN}; the copy comes once it is running.", { WHEN: useWhen(u.askedAt) })) + "</div>";
-    if (u.refused) html += '<div class="n">' + esc(T("The copy that came back is not this team member's, so it was not imported. Import can be asked for again.")) + "</div>";
-    if (u.lapsed) html += '<div class="n">' + esc(T("This team member did not answer within 7 days, so the request lapsed. Import can be asked for again.")) + "</div>";
-    /* Board 899: the desk answered, and its copy does not open as a catalog. A draft, the copywriter's to replace. */
-    if (u.unopened) html += '<div class="n">' + esc(T("This team member's copy came back, but Studio could not open it as a catalog file, so nothing was imported.")) /* plant:txau-row */
-      + (u.why ? " " + esc(T("What stopped it: {WHY}", { WHY: saidText(u.why) })) : "") + "</div>";
-    if (u.movedOn) html += '<div class="n">' + esc(T("This team member now uses a different catalog.")) + "</div>";
-    if (u.landed) html += '<div class="n">' + esc(T("The catalog was imported as a new one.")) + "</div>";
-    const press = usePress(u);
-    return html + (press ? "<div>" + press + "</div>" : "") + copies;
-  }
-  /* A row with no catalog in use and only working copies is on the Desks roster (copyBlock). This block is the
-     statistics list, which still skips that row, so it reads as it did. */
-  const useShown = (u) => !!u && (u.unread || !!u.kind);
-  function useLines() {
-    return useRows().filter(useShown).map((u) => '<div class="kv"><span class="k">' + esc(u.name || u.id) + "</span><div>"
-      + useNote(u.id) + "</div></div>").join("");
-  }
-  function useBlock() {
-    const rows = useRows().filter(useShown);
-    if (!rows.length) return "";
-    return '<div class="pane" style="margin-top:14px"><h3 class="t">' + esc(T("Who has the newest revision")) + "</h3>"
-      + useLines() + "</div>";
   }
 
   /* ---- THE LEAD'S LIST OF PEOPLE WHO SIGNED IN (board 980; decision 20 (c)) -------------------------------------------------
@@ -13399,7 +12892,7 @@
        the way in, and the file's own two lines then come back from the folder rather than from
        what this window remembers having written. An export named on the way out of another
        section is that section's file, so this visit starts without it. */
-    S.statsLinked = null; S.statsAdopted = null; S.fgBeat = null; S.statsRule = null; S.sent = ""; S.spanHold = null;
+    S.statsLinked = null; S.sent = ""; S.spanHold = null;
     const dir = S.open.dir;
     const r = await API.stats(dir);
     if (!onDir(dir)) return false;
@@ -13408,11 +12901,11 @@
       S.err = errOf(r); paint(); return true;
     }
     S.stats = r; S.err = null; S.statsAll = {};
-    /* the answer lands: In words and In figures draw it arriving, once (statsLand), and say so once (M20) */
+    /* the answer lands: the page draws it arriving, once (statsLand), and says so once */
     statsArrive = S.section === "stats";
     paint();
     statsArrive = false;
-    if (S.section === "stats" && statsView() !== "every" && r.views) statsSay(T("The team members' answers are in."));
+    if (S.section === "stats" && r.views) statsSay(T("The team members' answers are in."));
     return true;
   }
 
@@ -15708,7 +15201,7 @@
   /* A REPAINT OF THE SAME ASKING COVER KEEPS WHAT WAS TYPED. A language added, a language
      removed or a refusal rebuilds the cover's HTML, and each field would come back empty with
      the press that follows doing nothing; on Publish that was the release notes. */
-  const HOLDS = ["new", "lang", "publish", "upgrade"];
+  const HOLDS = ["new", "lang", "publish", "upgrade", "team"];
   let coverHeld = null;
   /* WHAT WAS TYPED IN THE NEW CARD FORM WAITS BEHIND A SITUATION'S DRAFT (a lead who typed a title and then asked the situation box
      once lost it). In the window it is staged as it is typed
@@ -15903,6 +15396,13 @@
     if (!bubAsked) bubAsked = import("../engine/pinned/src/modules/bubble.js").then((m) => (bubMod = m), (e) => { bubAsked = null; throw e; });
     return bubAsked;
   }
+  /** The caret in a new team's name, the name as it was written chosen whole, so what is typed takes its place. A bubble not hung yet takes no caret. */
+  function nameInHand() {
+    const f = $("#teamNewName");
+    if (!f || !f.focus) return;
+    f.focus();
+    if (f.select && f.value === S.teamNameTyped) f.select();
+  }
   function coverBubble(on) {
     const scrim = $("#scrim"), d = $("#dlg");
     if (coverUnhang) { coverUnhang(); coverUnhang = null; }
@@ -15921,7 +15421,7 @@
     };
     if (bubMod) { hang(bubMod); return; }
     d.style.visibility = "hidden";   /* until it stands at its control, not a frame at the scrim's centre */
-    bubbleModule().then(hang, () => { d.style.visibility = ""; });
+    bubbleModule().then((m) => { hang(m); nameInHand(); }, () => { d.style.visibility = ""; });
   }
   function paintCoverOnly() {
     const scrim = $("#scrim");
@@ -15974,7 +15474,7 @@
       || (S.cover === "pr-damaged" ? $("#dmgClose") : null) /* plant:dmg-close-focus */
       || (S.cover === "pr-fault" ? $("#faultClose") : null)
       || $("#override") || (press ? $("#leadNote-" + prLeadOn()) : null) || $("#inviteName");
-    if (first) first.focus();
+    if (first) first.focus(); else nameInHand();
     /* A REFUSAL IS SAID WHERE THE PRESS WAS: at the foot of a long cover it was painted below
        the fold and the press read as doing nothing. */
     const said = $("#dlg [data-err]");
@@ -19866,7 +19366,7 @@
     "to-teams": async () => openHomeTeam(),
     /* MAKE A TEAM, WITH NO CATALOG OPEN (findings 29 and 31): the press makes the team on the relay at once, asking nothing, and the team
        carries no name, so it shows the default until it is renamed; a catalog is put on it afterwards. */
-    "team-new": async () => ACTS["do-team-new"](), /* plant:ton-open */
+    "team-new": async () => { S.tpMenu = false; S.teamWant = "new"; S.teamNameTyped = teamNewName(); S.err = null; S.cover = "team"; paint(); }, /* plant:ton-open */
     section: (el) => {
       nameDrop();
       rvLeave(); /* plant:wy-rail */
@@ -21000,7 +20500,6 @@
         S.dkNote = [T("The catalog was imported as a new one.")];
       } else {
         if (S.desks) S.desks.uses = r.uses || [];
-        if (S.stats) S.stats.uses = r.uses || [];
       }
       paint();
     },
@@ -21012,7 +20511,6 @@
       if (!onTeamDir(dir)) return;
       if (!r || r.error) { S.err = errOf(r); paint(); return; }
       if (S.desks) S.desks.uses = r.uses || [];
-      if (S.stats) S.stats.uses = r.uses || [];
       S.err = null;
       paint();
     },
@@ -21676,22 +21174,7 @@
     },
     "stats-more": (el) => {
       const k = el.getAttribute("data-v");
-      S.statsAll[k] = !S.statsAll[k]; paint();
-    },
-    /* ---- the statistics read three ways (board 862) ---- */
-    "stats-view": (el) => {
-      const v = el.getAttribute("data-v");
-      if (!S.open || ["words", "figures", "every"].indexOf(v) < 0 || v === statsView()) return;
-      pmFinish();
-      const on = document.querySelector("#main .st-views .on"), was = on ? on.getBoundingClientRect() : null;
-      statsViewOf.set(S.open.dir, v);
-      S.err = null;
-      paint();
-      statsPill(was);
-      document.querySelectorAll("#main .pad > :not(.st-head)").forEach((x) => mPlay(x, [{ opacity: 0, transform: "translateY(6px)" },
-        { opacity: 1, transform: "none" }], mTier("surface")));
-      const now = document.querySelector('#main .st-views [data-v="' + v + '"]');
-      if (now && el && el.getAttribute && el.closest && el.closest(".st-views")) now.focus({ preventScroll: true });
+      S.statsAll[k] = true; paintMain();
     },
     /* A card named in a sentence is a door to it, in the card editor. */
     "stats-card": (el) => {
@@ -21708,7 +21191,6 @@
       if (!c || !pr || !cardById(to) || nextIds(c).indexOf(to) >= 0) return;
       pmFinish();
       setNext(c, nextIds(c).concat([to]));
-      if (statsView() === "figures") { figuresLinked(pr, at); return; }
       S.statsLinked = { dir: S.open.dir, from, to, n: pr.n };
       statsRowAgain("path", true);
     },
@@ -21718,39 +21200,16 @@
       pmFinish();
       const ids = nextIds(c), at = ids.indexOf(to);
       if (at >= 0) { ids.splice(at, 1); setNext(c, ids); }
-      if (statsView() === "figures") {
-        clearTimeout(fgTimer);
-        S.statsAdopted = null; S.fgBeat = null;
-        paintMain();
-        const li = document.querySelector('#fgPaths li[data-from="' + CSS.escape(from) + '"][data-to="' + CSS.escape(to) + '"]');
-        mPlay(li, [{ opacity: 0, transform: "translateX(-8px)" }, { opacity: 1, transform: "none" }], mTier("move"));
-        const b = li && li.querySelector("[data-act]");
-        if (b) b.focus({ preventScroll: true });
-        return;
-      }
       S.statsLinked = null;
       statsRowAgain("path", false);
-    },
-    /* HOW IT IS COUNTED (F10): the pane's rule unfolds under its head (reveal), and folds again at the next press. */
-    "stats-rule": (el) => {
-      const k = el.getAttribute("data-v");
-      S.statsRule = Object.assign({}, S.statsRule || {});
-      S.statsRule[k] = !S.statsRule[k];
-      paintMain();
-      if (S.statsRule[k]) mPlay(document.querySelector('#stBody [data-rule="' + k + '"]'), [{ opacity: 0, transform: "translateY(-4px)" },
-        { opacity: 1, transform: "none" }], mTier("reveal"));
-      const b = document.querySelector('#stBody [data-act="stats-rule"][data-v="' + k + '"]');
-      if (b) b.focus({ preventScroll: true });
     },
     /* SHOW THEM IN CARDS (M15, F19): Cards, with exactly the cards nobody used ticked, and the bar for ticked cards. */
     "stats-show-cards": () => {
       const v = S.stats && S.stats.views;
-      /* In figures the search narrows the list of these replies by title, so only those it leaves are ticked and the search goes with them. */
-      const narrowed = statsView() === "figures" && !!searchFold(S.q);
       const ids = (v && v.rotting && (v.rotting.every || v.rotting.rows) || []).map((r) => r[0])
-        .filter((id) => cardById(id) && !cardById(id).retired && (!narrowed || barHit(titleShown(cardById(id)))));
+        .filter((id) => cardById(id) && !cardById(id).retired);
       if (!ids.length) return;
-      S.section = "cards"; S.ticks = new Set(ids); S.tickAt = null; if (!narrowed) S.q = ""; S.sel = null; S.find = null; S.err = null;
+      S.section = "cards"; S.ticks = new Set(ids); S.tickAt = null; S.q = ""; S.sel = null; S.find = null; S.err = null;
       S.cardView = "active"; onlySet("cards"); /* after the search is settled: the list shown is keyed to it */
       paint();
       statsSay(T("Replies, with these {CARDS} selected.", { CARDS: C(ids.length, "{N} reply", "{N} replies"), N: ids.length }));
@@ -23240,7 +22699,7 @@
     motionOff, nameField, namesKept, naming, newerNote, newerOut, newerStands, onRelay, onScreen, onTeamDir, openHomeTeam,
     openToSection, openUpgradePlan, paint, paintAcctPop, paintCover, paintDiscs, paintMain, paintNewPage, personShown, prBackTo, projectsMark, proxyAskHang,
     fieldCount, fieldHtml, refreshHeld, revTitle, saidOn, saidOnIn, saidText, samePath, saveTeamTyped, sayOnly, screenOpen, searchFold, seg, sentLine,
-    signOutGo, sizeAsk, stateHtml, switchAsk, teamCarries, teamDefaultName, teamName, teamOwnName, teamProjects, teamTakes, tell, tickCell, tierMs, tourPlace: (el, target, opts) => tourPlace(el, target, opts), travelIn, updateOffer,
+    signOutGo, sizeAsk, stateHtml, switchAsk, teamCarries, teamDefaultName, teamName, teamNewName, teamOwnName, teamProjects, teamTakes, tell, tickCell, tierMs, tourPlace: (el, target, opts) => tourPlace(el, target, opts), travelIn, updateOffer,
     updateSeeHtml
   };
   /* LET, so that a leg standing the page in may put its own in place of a name (tests/page-stand-in.mjs). */

@@ -1496,8 +1496,8 @@ let doorButtonsWere = false;
         : T("It is signed out of this account. Until the keys are replaced, it can still open what it already holds, and for up to 30 days it can go on receiving new revisions from your teams. If the computer is lost or stolen, replace the keys too."))
       + " " + esc(T("Change your Google or Microsoft password first."))
       + '</p><div class="tour-actions"><button type="button" class="btn sm tour-skip" data-act="key-end-close">' + esc(T("Cancel")) + "</button>"
-      + '<button type="button" class="btn sm" data-act="keys-replace-ask" data-key-replace' + (S.keyEnding || S.signing ? " disabled" : "") + ">" + esc(T("Sign out and replace the keys")) + "</button>"
-      + '<button type="button" class="btn sm primary" data-act="key-end-go" data-v="' + esc(k.key) + '"' + (S.keyEnding ? " disabled" : "") + ">" + esc(T("Sign out ##computer")) + "</button></div></div>");
+      + '<button type="button" class="btn sm" data-act="keys-replace-ask" data-key-replace' + (S.signing ? " disabled" : "") + ">" + esc(T("Sign out and replace the keys")) + "</button>"
+      + '<button type="button" class="btn sm primary" data-act="key-end-go" data-v="' + esc(k.key) + '"' + (S.signing ? " disabled" : "") + ">" + esc(T("Sign out ##computer")) + "</button></div></div>");
   }
   /* The bubble hung from its row's button after each paint, under the row or over it, never beside: the row it asks about stays readable. Escape is Cancel. */
   let keyUnhang = null, keyEscWired = false;
@@ -1563,8 +1563,8 @@ let doorButtonsWere = false;
       '<div class="ac-g c4 th" aria-hidden="true"><span>' + esc(T("Computer")) + "</span><span>" + esc(T("Signed in")) + "</span><span>" + esc(T("Last used ##computer")) + "</span><span></span></div>"];
     const list = keys.map((k) => {
       const os = computerName(k);
-      const btn = k.you ? "" : '<button class="btn sm" data-act="key-end" data-v="' + esc(k.key) + '"' + (S.keyEnding ? " disabled" : "") + ">" + esc(T("Sign out ##computer")) + "</button>";
-      const said = err && err === k.key ? '<span class="n ac-said" data-key-refused>' + esc(T("That computer is still signed in. Signing it out needs a fresh sign-in in the browser.")) + "</span>" : "";
+      const btn = k.you ? "" : '<button class="btn sm" data-act="key-end" data-v="' + esc(k.key) + '"' + (S.signing ? " disabled" : "") + ">" + esc(T("Sign out ##computer")) + "</button>";
+      const said = err && err.key === k.key ? '<span class="n ac-said" data-key-refused>' + esc(err.said ? saidText(err.said) : T("That computer is still signed in. Signing it out needs a fresh sign-in in the browser.")) + "</span>" : "";
       return '<div class="ac-g c4' + (k.you ? " ac-me" : "") + '" data-key-row="' + esc(k.key) + '"' + (k.you ? " data-key-you" : "") + '><span><b>' + esc(os) + "</b>"
         + (k.you ? '<span class="ac-ok">' + I("accept") + esc(T("This computer")) + "</span>" : "") + '</span><span class="d">' + esc(k.signedIn ? keyWhen(k.signedIn) : "")
         + '</span><span class="d">' + esc(k.seen ? keyWhen(k.seen) : "") + "</span><span>" + btn + "</span>" + said + "</div>";
@@ -2192,19 +2192,23 @@ let doorButtonsWere = false;
     /* Another computer's Sign out: asked in its bubble (keyAskHtml), nothing sent yet. */
     "key-end": (el) => {
       const key = el.getAttribute("data-v");
-      if (!key || S.keyEnding) return;
+      if (!key || S.signing) return;
       S.keyAsk = S.keyAsk === key ? null : key; S.licKeyErr = null; S.licKeyEnded = false; paint();
     },
     "key-end-close": () => { S.keyAsk = null; paint(); },
-    /* Confirmed: after a fresh sign-in in the browser, the list comes back as it now stands, or the row says why not. */
+    /* Confirmed: a sign-in in the browser waits in Account's card as any does, Cancel included; then the list comes back as it now stands, or the row says
+       why not. A cancel says nothing, and a computer the list no longer holds is signed out whatever the answer was. */
     "key-end-go": async (el) => {
-      const key = el.getAttribute("data-v");
-      if (!key || S.keyEnding || !API || !API.licenceKeyEnd) return;
-      S.keyAsk = null; S.keyEnding = true; S.licKeyErr = null; S.licKeyEnded = false; paint();
-      const r = await API.licenceKeyEnd(key);
-      S.keyEnding = false;
-      if (r && !r.error && Array.isArray(r.keys)) S.licKeys = r.keys;
-      if (r && !r.error && r.ended === true) S.licKeyEnded = true; else S.licKeyErr = key;
+      const key = el.getAttribute("data-v"), provider = S.lic && S.lic.provider;
+      if (!key || S.signing || !API || !API.licenceKeyEnd || !SIGN_IN_NAMES[provider]) return;
+      S.keyAsk = null; S.licKeyErr = null; S.licKeyEnded = false;
+      S.signing = { provider, where: "account" }; S.signFail = null; S.acctCheckSaid = null; paint();
+      let r = null;
+      try { r = await API.licenceKeyEnd(key); } finally { S.signing = null; }
+      const read = !!r && !r.error && Array.isArray(r.keys);
+      if (read) S.licKeys = r.keys;
+      if (read && (r.ended === true || (r.keys.length > 0 && !r.keys.some((k) => k.key === key)))) S.licKeyEnded = true;
+      else if (!r || r.endReason !== "signin-cancelled") S.licKeyErr = { key, said: r && r.error ? errOf(r) : (r && r.endSaid) || null };
       paint();
     },
     /* The keys replaced: the window is opened once the teams another computer leads are known, since it has to name them; then the press, which

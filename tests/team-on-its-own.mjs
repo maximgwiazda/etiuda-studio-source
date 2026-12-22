@@ -25,7 +25,7 @@
  * ton6  Team with no team and one catalog offers the same press, and not that catalog's own page (no Publishing row, no folder)
  * ton7  Team with no team and two catalogs asks no question about a catalog: no list of catalogs, no team-start-at
  * ton8  Team with a team offers Make another team with no catalog in the Library, and with every catalog on a team
- * ton9  Make a team asks nothing: with no catalog open its press makes the team through teamNew, sending no name, and lands on that
+ * ton9  Make a team asks for the name in its bubble; with no catalog open its Confirm makes the team through teamNew, no name sent for the default, and lands on that
  *       team; a refusal opens the team bubble saying it, with Close and no field
  * ton10 the Overview with no catalog says no catalog comes first, and offers Make a team
  * ton11 Polish: the same screens say Utwórz zespół and carry no English
@@ -342,24 +342,21 @@ await leg("ton8", async () => {
   const press = async (h) => { await h.P.ACTS["team-new"](); await wait(); return h; };
   const a = actsIn(none.main()), b = actsIn(held.main());
   await press(none);
-  /* MOVED (Make a team asks nothing): was "the press opens the cover" (cover "team", teamWant "new"); the press makes the team. */
-  const opened = none.P.S.cover === null && none.calls.join() === "teamNew";
+  const opened = none.P.S.cover === "team" && none.P.S.teamWant === "new" && none.calls.length === 0;
   const ok = a.indexOf("team-new") >= 0 && b.indexOf("team-new") >= 0 && a.indexOf("team-another") < 0 && b.indexOf("team-another") < 0 && opened
     && !/Every catalog in the Library has a team already|no catalog in the Library/i.test(textOf(none.main()));
   if (!ok) process.stderr.write("ton8 " + said({ a, b, cover: none.P.S.cover, want: none.P.S.teamWant }) + NL);
-  check(ok, "ton8 Team with a team offers Make another team with no catalog in the Library and with every catalog on a team, and the press makes a team at once");
+  check(ok, "ton8 Team with a team offers Make another team with no catalog in the Library and with every catalog on a team, and the press asks before it makes one");
 });
 
 await leg("ton9", async () => {
-  /* MOVED (Make a team asks nothing): was "Make a team opens the team cover (Start a team on the Etiuda relay, do-team-new), and its press
-     makes the team". The press now makes it at once, and the bubble opens only to say a refusal. */
   const REFUSED = "This Studio has no licence. Sign in under Account to use a licence or start a trial.";
   const no = await homeTeam([], [], { api: { teamNew: async (name) => ({ error: REFUSED, said: { frame: REFUSED, vars: {} }, name }) } });
-  await no.P.ACTS["team-new"](); await wait();
+  await no.P.ACTS["team-new"](); await no.P.ACTS["do-team-new"](); await wait();
   const cover = no.P.teamCoverHtml ? no.P.teamCoverHtml() : "";
   const acts = actsIn(cover), text = textOf(cover);
-  const shown = no.P.S.cover === "team" && no.P.S.teamWant === "new" && text.indexOf(REFUSED) >= 0 && acts.join() === "cover-close"
-    && /Close/.test(text) && !/<input/.test(cover) && !/Start a team/.test(text);
+  const shown = no.P.S.cover === "team" && no.P.S.teamWant === "new" && text.indexOf(REFUSED) >= 0 && acts.join() === "cover-close,do-team-new"
+    && /Cancel/.test(text) && /Confirm/.test(text) && !/Start a team/.test(text);
   /* Said once: the box of the page behind keeps every other refusal, on Team and on the Overview alike. */
   const inBox = () => no.main().indexOf(REFUSED) >= 0, boxes = [];
   for (const home of ["team", "overview"]) {
@@ -371,19 +368,19 @@ await leg("ton9", async () => {
   const asked = [], KEPT = { error: REFUSED, said: { frame: REFUSED, vars: {}, why: "signin-again" } };
   const si = await homeTeam([], [], { api: { teamNew: async () => KEPT, licenceSignIn: async (p) => { asked.push(p); return { error: "stopped", said: null }; } } });
   si.P.S.host.signIn = ["microsoft"]; si.P.S.lic = { by: "signin", provider: "microsoft", signIn: ["microsoft"] };
-  await si.P.ACTS["team-new"](); await wait();
+  await si.P.ACTS["team-new"](); await si.P.ACTS["do-team-new"](); await wait();
   const offered = /data-act="sign-again" data-v="microsoft"[^>]*>Sign in again</.test(si.P.teamCoverHtml ? si.P.teamCoverHtml() : "");
   if (si.P.ACTS["sign-again"]) await si.P.ACTS["sign-again"]({ getAttribute: (k) => (k === "data-v" ? "microsoft" : null) });
   const signs = offered && asked.join() === "microsoft" && si.P.S.cover === null && si.P.S.sx.sec === "account";
   const h = await homeTeam([], []);
-  await h.P.ACTS["team-new"](); await wait(); await wait();
+  await h.P.ACTS["team-new"](); await h.P.ACTS["do-team-new"](); await wait(); await wait();
   const landed = h.calls.length === 1 && h.args.join() === "0" && h.calls[0] === "teamNew" && h.P.S.cover === null && (h.P.S.teams || []).length === 1 && h.P.S.teamTab === 0
     /* MOVED 2026-12-02 (the Team page does nothing to a catalog, the owner's ruling): was "which offers Add a catalog"
        (team-add-catalog); a team with no catalog offers Assign a catalog in the Library. */
     && /data-team-page/.test(h.main()) && (h.P.S.desks && h.P.S.desks.team ? h.P.S.desks.team.id : "t-0123456789abcdef") === "t-0123456789abcdef"
     && /data-act="tp-lib" data-dir=""/.test(h.main()) && actsIn(h.main()).indexOf("team-add-catalog") < 0;
   if (!(shown && landed && once && signs)) process.stderr.write("ton9 " + said({ shown, landed, boxes, offered, asked, refused: text.replace(/\s+/g, " ").slice(0, 200), acts, cover: h.P.S.cover, calls: h.calls, args: h.args, main: actsIn(h.main()) }) + NL);
-  check(shown && landed && once && signs, "ton9 Make a team asks nothing: its press makes the team through teamNew with no name and lands on that team, which offers Assign a catalog in the Library; a refusal opens the team bubble saying it, with Close and no field, and the page behind does not say it again; one that a sign-in mends offers it");
+  check(shown && landed && once && signs, "ton9 Make a team asks in its bubble, and its Confirm makes the team through teamNew, sending no name where the default stands, and lands on that team, which offers Assign a catalog in the Library; a refusal is said in the bubble, which stays, and the page behind does not say it again; one that a sign-in mends offers it");
 });
 
 await leg("ton10", async () => {
@@ -400,10 +397,9 @@ await leg("ton11", async () => {
   const text = textOf(h.main()), acts = actsIn(h.main());
   await h.P.ACTS["team-new"](); await wait();
   const cover = textOf(h.P.teamCoverHtml());
-  /* MOVED (Make a team asks nothing): the cover is gone, so the press is read as making a team; was "the cover says zespół". */
-  const ok = acts.indexOf("team-new") >= 0 && /Utwórz zespół/.test(text) && !/Make a team/.test(text) && h.calls.join() === "teamNew" && !h.P.S.cover && !/Start a team/.test(cover);
+  const ok = acts.indexOf("team-new") >= 0 && /Utwórz zespół/.test(text) && !/Make a team/.test(text) && h.calls.length === 0 && /Utwórz zespół/.test(cover) && /Nazwa zespołu/.test(cover) && /Potwierdź/.test(cover) && !/Make a team|Team name|Confirm/.test(cover);
   if (!ok) process.stderr.write("ton11 " + said({ acts, text: text.replace(/\s+/g, " ").slice(0, 300), cover: cover.replace(/\s+/g, " ").slice(0, 300) }) + NL);
-  check(ok, "ton11 Polish: Team says Utwórz zespół and carries no English, and its press makes the team");
+  check(ok, "ton11 Polish: Team says Utwórz zespół and carries no English, and its press asks for the team's name in Polish");
 });
 
 await leg("ton14", async () => {
@@ -412,7 +408,7 @@ await leg("ton14", async () => {
   Object.assign(h.P.S, { teamPickDir: dir, teamDir: dir });
   await h.P.desksLoad(dir); await wait();
   const before = h.main();
-  await h.P.ACTS["team-new"](); await wait(); await wait();
+  await h.P.ACTS["team-new"](); await h.P.ACTS["do-team-new"](); await wait(); await wait();
   const after = h.main();
   const ok = /data-no-team/.test(before) && !/team-add-pick/.test(before) && /data-no-team/.test(after) && /data-act="team-add-pick"[^>]*data-team="t-0123456789abcdef"/.test(after)
     && h.P.S.cover === null && h.calls.length === 1;
@@ -793,8 +789,8 @@ const PLANTS = [
   { mark: "ton-undo-own", leg: "ton15", rel: "src/studio.mjs", line: "  ;" },
   /* ton-shell-own retired 2026-11-26 with studio:team-relay: it lifted the shell's reading of "no catalog" into "a catalog", and the shell reads no catalog now (the line is gone; the mark stays as a comment in shell/main.js). */
   { mark: "ton-empty", leg: "ton5", rel: "ui/app.js", line: "        + \"</div>\";" },
-  /* RE-AIMED (Make a team asks nothing): was "      S.err = null; paint();" in the act that opened the cover; now the press opening the cover. */
-  { mark: "ton-open", leg: "ton8", rel: "ui/app.js", line: "    \"team-new\": async () => { S.teamWant = \"new\"; S.cover = \"team\"; paint(); }," },
+  /* The press making the team with nothing asked. */
+  { mark: "ton-open", leg: "ton8", rel: "ui/app.js", line: "    \"team-new\": async () => ACTS[\"do-team-new\"]()," },
   { mark: "ton-refused", leg: "ton9", rel: "ui/app.js", line: "      if (!r || r.error) { S.err = errOf(r); return; }" },
   { mark: "ton-cover", leg: "ton9", rel: "ui/app.js", line: "        + \"</div>\";" },
   { mark: "ton-pick-stay", leg: "ton14", rel: "ui/app.js", line: "        if (false) await desksLoad(S.teamPickDir);" },

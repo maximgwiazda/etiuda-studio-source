@@ -24,7 +24,7 @@
  *       jumped), and with reduced motion (html.e-still) the change is instant: the part whole and its inside opaque at the first frame
  *   tp7 at Studio's smallest window, 900 by 560, the groups stack (Waiting, Team status, Team members, Team settings), nothing scrolls
  *       sideways, and a long name and a long catalog name fade at their end inside their cells (never an ellipsis)
- *   tp8 a seat released, no seat free, the desk limit and a refused sign-in are one state, "Cannot sign in": Team status has one line
+ *   tp8 a seat released, no seat free and a refused sign-in are one state, "Cannot sign in": Team status has one line
  *       for it, counting people (three people over four computers), no line for any of the four, and each person's opened row gives the
  *       reason once, in the copywriter's words (a person on two computers with two reasons gives both, each once)
  *   tp9 the bar searches the team's members (the designer's notes of 15 December): it says so, the words narrow the rows by name and the
@@ -40,6 +40,15 @@
  *       left; then someone signed in is back to their state and catalog, and someone added with no computer signed in or taken off is still said
  *  tp15 someone who joined another team on an invitation, said to the leader of the team left in the bubble and on their row, the new team named, by
  *       its leader alone, and by neither; and an invitation to someone on another team says only that; English and Polish
+ *  tp16 a person signed in on one computer is signed in, whatever an old computer of theirs says: the old one is marked on its own numbered line
+ *       alone, and what it held is neither their catalog nor an older revision; a person signed in on none is not signed in
+ *  tp17 a team with no catalog offers Remove as any other, for one and for several, sent by the team's own id; End team stands only once nobody is left
+ *  tp18 someone admitted stands under Team members at once as admitted with no computer yet, and so does someone the service names on the team who has none:
+ *       counted, found, selected with others and removed by their pseudonym, and gone from the list with it; a list asked before the press does not drop them
+ *  tp20 where the person of a computer on the team is not known, the row of someone with none says the computer is not known, and what a removal says names it;
+ *       one that waits is one row, pending, and is never said done
+ *  tp19 the field that adds a person says Add people, with a plus and an Add button, whose press invites the address typed as Enter does; with nothing typed
+ *       it takes the caret to the field
  *
  * WHAT IT CANNOT SEE: how the motion looks to the eye (a frame series is rendered for that, outside this leg) and the real window.
  */
@@ -83,9 +92,9 @@ function world(o) {
   };
   const cur = { id: "harbour", title: CAT, rev: 14, current: true, behind: false }, old = { id: "harbour", title: CAT, rev: 13, current: false, behind: true };
   const onCat = (rev) => ({ kind: "edition", title: CAT, rev, n: String(rev), library: [{ name: CAT, loaded: true }, { name: CAT2 }] });
-  add(0, "Ada Lark", { person: person("a"), ago: 1, cat: cur, use: onCat(14) });
+  add(0, "Ada Lark", { person: person("a"), ago: 1, cat: cur, use: onCat(14), seat: o && o.removal ? "full" : undefined });
   /* `below` is the mark an earlier reader gave a desk under the edition's floor: the page reads no such state, so it changes nothing.
-     For a removal (tp10) this computer has no seat free, so a Team status filter of Signed in hides Ada. */
+     For a removal (tp10) neither of her computers has a seat free, so a Team status filter of Signed in hides Ada. */
   add(1, "Ada Lark", { person: person("a"), ago: 30, cat: old, version: "2.0.3", below: true, use: onCat(13), seat: o && o.removal ? "full" : undefined });
   add(2, "Ben Moss", { person: person("b"), ago: 2, cat: { title: "Night notes", rev: 2 }, use: { kind: "other", title: "Night notes", importable: true,
     library: [{ name: CAT }, { name: "Night notes", loaded: true }, { name: "Spare words" }], copies: [{ ref: "c1", title: "Spare words", rev: 1, edition: "" }] } });
@@ -98,11 +107,18 @@ function world(o) {
   add(8, "Gustavo Alessandro Bartholomew-Wiśniewski de la Fontaine", { person: person("9"), ago: 7, cat: { title: "A very long catalog name that never fits in its chip", rev: 3 },
     use: { kind: "other", title: "A very long catalog name that never fits in its chip", importable: true, library: [{ name: "A very long catalog name that never fits in its chip", loaded: true }] } });
   if (o && o.cannot) {
-    /* Hal: one computer's seat released, the other past the desk limit; Ivy: no seat free; Jo: the sign-in refused. */
+    /* Hal: one computer's seat released, the other with no seat free; Ivy: no seat free; Jo: the sign-in refused. */
     add(9, "Hal Dorn", { person: person("c"), ago: 8, seat: "freed" });
-    add(10, "Hal Dorn", { person: person("c"), ago: 9, seat: "desks" });
+    add(10, "Hal Dorn", { person: person("c"), ago: 9, seat: "full" });
     add(11, "Ivy Lund", { person: person("1"), ago: 10, seat: "full" });
     add(12, "Jo Kerr", { person: person("2"), ago: 11, seat: "no-licence" });
+  }
+  if (o && o.lapsed) {
+    /* Kim: signed in on a new computer, the certificate of the old one run out with an older revision on it; Lou: signed in on neither. */
+    add(13, "Kim Vale", { person: person("3"), ago: 1, seat: "expired", cat: old, version: "2.0.3", use: onCat(13) });
+    add(14, "Kim Vale", { person: person("3"), ago: 2, cat: cur, use: onCat(14) });
+    add(15, "Lou Penn", { person: person("4"), ago: 3, seat: "expired", cat: old, use: onCat(13) });
+    add(16, "Lou Penn", { person: person("4"), ago: 4, seat: "expired", cat: old, use: onCat(13) });
   }
   /* what a removal will do, as the shell says it for each computer: Ben keeps a seat, Dan's lead seat is freed */
   const removal = {};
@@ -115,9 +131,13 @@ function world(o) {
     team: { id: team.id, name: team.name, epoch: 2, catalogs: 1, sealed: true, lists: true, exportsSealed: true, relay: true, roster: rows }, requests: [], tried: [], invites: [],
     uses, seats: { signedIn: true, desks: seats, removal } };
   const confirms = o && o.waiting ? [1, 2, 3, 4, 5].map((n) => ({ ask: "c" + n, address: "caller" + n + "@example.test", at: NOW - n * H, claimants: 1 })) : [];
+  if (o && o.bare) Object.assign(team, { catalogs: [], project: null, projects: [] });
   const quay = Object.assign({}, proj, { id: "quay", name: CAT2, dir: "C:/studio/quay" });
   const teams = o && o.two ? [team, Object.assign({}, team, { id: "t-00000000000000a2", name: "Quay desk", catalogs: ["quay"], project: quay, projects: [quay] })] : [team];
-  return { catalogs, teams, facts, people: { people: [], invites: [Object.assign({ invite: "i1", address: "new.person@example.test", at: NOW - 8 * H }, o && o.elsewhere ? { elsewhere: true } : {})], confirms } };
+  /* Nela signed in and on no team; Omar named on this team by the service, with no computer on it */
+  const list = o && o.away ? [{ person: person("5"), name: "Nela Baran", address: "nela@example.test", signedIn: "2026-12-01" }] : [];
+  const away = o && o.away ? [{ person: person("6"), name: "Omar Vance", address: "omar@example.test", removal: { computers: 0, scope: "team", lead: false, admin: false } }] : [];
+  return { catalogs, teams, facts, people: { people: list, away, invites: [Object.assign({ invite: "i1", address: "new.person@example.test", at: NOW - 8 * H }, o && o.elsewhere ? { elsewhere: true } : {})], confirms } };
 }
 
 async function boot(browser, o) {
@@ -292,13 +312,13 @@ const LEGS = {
     const opened = {};
     for (const n of ["Hal Dorn", "Ivy Lund", "Jo Kerr"]) { await pressRow(page, n); await W(450); opened[n] = await partText(page); }
     await page.close();
-    const FREED = "Their seat was released. Signing in again takes a seat while one is free.", FULL = "Every desk seat on the licence is taken.", FOURTH = "Already signed in on three computers.", REFUSED = "The sign-in was refused.";
+    const FREED = "Their seat was released. Signing in again takes a seat while one is free.", FULL = "Every desk seat on the licence is taken.", REFUSED = "The sign-in was refused.";
     const once = (t, s) => t.split(s).length - 1 === 1;
-    const f = { rows: r.length === 10, oneLine: st.cannot === 3 && ["freed", "full", "fourth", "refused"].every((k) => !(k in st)),
+    const f = { rows: r.length === 10, oneLine: st.cannot === 3 && ["freed", "full", "refused"].every((k) => !(k in st)),
       words: ["Hal Dorn", "Ivy Lund", "Jo Kerr"].every((n) => /Cannot sign in/.test(word(n))) && !/Seat freed|No seat available|Desk limit reached|Sign-in refused/.test(r.map((x) => x.text).join(" ")),
-      hal: once(opened["Hal Dorn"], FREED) && once(opened["Hal Dorn"], FOURTH) && !opened["Hal Dorn"].includes(FULL) && !opened["Hal Dorn"].includes(REFUSED),
+      hal: once(opened["Hal Dorn"], FREED) && once(opened["Hal Dorn"], FULL) && !opened["Hal Dorn"].includes(REFUSED),
       ivy: once(opened["Ivy Lund"], FULL) && !opened["Ivy Lund"].includes(FREED), jo: once(opened["Jo Kerr"], REFUSED) && !opened["Jo Kerr"].includes(FULL) };
-    check(Object.values(f).every(Boolean), "tp8 a seat released, no seat free, the desk limit and a refused sign-in are one state, Cannot sign in, counted by person in one Team status line, its reason given once in the opened row", { f, st, opened });
+    check(Object.values(f).every(Boolean), "tp8 a seat released, no seat free and a refused sign-in are one state, Cannot sign in, counted by person in one Team status line, its reason given once in the opened row", { f, st, opened });
   },
   async tp9(browser) {
     const f = {}, seen = {};
@@ -530,6 +550,107 @@ const LEGS = {
       waits: en.waits.length === 2 && en.waits[1] === "On another team until they join." && pl.waits[1] === "Do czasu dołączenia w innym zespole.", errors: en.errors + pl.errors === 0 };
     check(Object.values(f).every(Boolean), "tp15 someone who joined another team on an invitation is said to the leader of the team left, in the bubble and on their row, with the new team, its leader, or neither; someone who moved with no invitation, only that they moved to another team; and an invitation to someone on another team says only that, on a line of its own", { f, said });
   },
+  async tp16(browser) {
+    const { page, errors } = await boot(browser, { lapsed: true });
+    const r = await rows(page), st = await statusOf(page), of = (n) => r.find((x) => x.text.indexOf(n) >= 0) || { text: "" };
+    await pressRow(page, "Kim Vale"); await W(450);
+    const t = await partText(page);
+    await page.close();
+    const f = { kim: /Signed in/.test(of("Kim Vale").text) && !/Not signed in/.test(of("Kim Vale").text), chip: !/\bold\b/.test(of("Kim Vale").chip), lou: /Not signed in/.test(of("Lou Penn").text),
+      counted: st.ok === 6 && st.nosign === 2 && st.older === 2, old: /1 Last seen [^·]* · Etiuda Desk 2\.0\.3 · Not signed in/.test(t), now: /2 Last seen [^·]* · Etiuda Desk 2\.1\.0(?! ·)/.test(t),
+      held: /rev 14/.test(t) && !/rev 13/.test(t), errors: errors.length === 0 };
+    check(Object.values(f).every(Boolean), "tp16 a person signed in on any computer is signed in, in the row and in Team status; an old computer is marked on its own line, and its older revision is not theirs", { f, st, kim: of("Kim Vale"), t: t.slice(0, 500), errors });
+  },
+  async tp17(browser) {
+    const { page, errors } = await boot(browser, { bare: true, removal: true }), f = {}, seen = {}, K = (c) => "p:" + person(c), team = "t-00000000000000a1";
+    const ends = () => page.evaluate(() => !!document.querySelector('#main [data-act="team-end"]'));
+    await page.evaluate(() => { window.__rm = []; window.STUDIO.memberRemove = async (...a) => { window.__rm.push(JSON.parse(JSON.stringify(a)));
+      const s = JSON.parse(JSON.stringify(window.STUDIO_FACTS)), off = [].concat(a[2]); s.team.roster = s.team.roster.filter((r) => off.indexOf(r.id) < 0); window.STUDIO_FACTS.team.roster = s.team.roster; return Object.assign({ error: null, removed: a[2] }, s); }; });
+    await pressRow(page, "Ben Moss"); await W(450); seen.ben = await partText(page);
+    await page.evaluate(() => document.querySelector('#main .opart.shown [data-act="member-remove"]').click()); await W(200);
+    await coverPress(page); await W(400);
+    await tick(page, K("a")); await tick(page, K("d")); await barPress(page, "Remove from team"); await W(200); await coverPress(page); await W(400);
+    seen.sent = await page.evaluate(() => window.__rm); seen.left = (await rows(page)).map((r) => r.key); seen.held = await ends();
+    await page.evaluate(() => { window.STUDIO_FACTS.team.roster = []; });
+    await page.evaluate(() => { window.STUDIO.teams = ((was) => async () => { const r = await was(); r.teams.forEach((t) => { t.teammates = []; }); return r; })(window.STUDIO.teams); document.querySelector('#rail [data-act="home"][data-v="team"]').click(); }); await W(600);
+    seen.end = await ends();
+    await page.close();
+    f.offered = /Remove from team/.test(seen.ben);
+    f.sent = seen.sent.length === 2 && seen.sent.every((a) => a[0] === team && a[1] === team && a[3] === true) && [].concat(seen.sent[0][2]).join() === desk(2) && seen.sent[1][2].slice().sort().join() === [desk(0), desk(1), desk(4)].join();
+    f.left = seen.left.length === 4 && [K("a"), K("b"), K("d")].every((k) => seen.left.indexOf(k) < 0);
+    f.end = !seen.held && seen.end;
+    f.errors = errors.length === 0;
+    check(Object.values(f).every(Boolean), "tp17 on a team with no catalog Remove is offered and sent as on any other, for one person and for several; End team stands only once nobody is left", { f, seen, errors });
+  },
+  async tp18(browser) {
+    const { page, errors } = await boot(browser, { away: true, removal: true }), f = {}, seen = {}, K = (c) => "p:" + person(c), N = person("5"), O = person("6");
+    await page.evaluate((N) => { window.__rm = []; window.__reads = 0; window.__late = 0; const P = window.STUDIO_PEOPLE;
+      window.STUDIO.peopleList = async () => { window.__reads++; const was = JSON.parse(JSON.stringify(P)); if (window.__late) await new Promise((r) => setTimeout(r, window.__late)); return was; };
+      window.STUDIO.personAdmit = async (d, k) => { const p = P.people.find((x) => x.person === k); P.people = P.people.filter((x) => x !== p); const removal = { computers: 0, scope: "kept", unplace: true, lead: false, admin: false }; P.away.push(Object.assign({ removal }, p)); return { error: null, admitted: k, removal }; };
+      window.STUDIO.memberRemove = async (...a) => { window.__rm.push(JSON.parse(JSON.stringify(a))); const off = [].concat(a[2]), F = window.STUDIO_FACTS;
+        P.away.filter((x) => off.indexOf(x.person) >= 0).forEach((x) => { P.people.push(Object.assign({ signedIn: "2026-12-01" }, x)); }); P.away = P.away.filter((x) => off.indexOf(x.person) < 0);
+        F.team.roster = F.team.roster.filter((r) => off.indexOf(r.id) < 0); return Object.assign({ error: null, removed: a[2] }, JSON.parse(JSON.stringify(F))); }; }, N);
+    const row = async (n) => (await rows(page)).find((x) => x.text.indexOf(n) >= 0) || { text: "", key: "" };
+    seen.omar = await row("Omar Vance");
+    f.named = seen.omar.key === K("6") && /Admitted, no computer yet/.test(seen.omar.text) && !(await row("Nela Baran")).key;
+    /* a read is on its way as she is admitted, and answers after the press with the list as it was */
+    await page.evaluate(() => { const s = document.querySelector('#main [data-act="tp-set"][data-v="people"]'); if (s && s.getAttribute("aria-expanded") !== "true") s.click(); }); await W(400);
+    await page.evaluate(() => { window.__late = 600; document.querySelector('#main [data-act="person-invite-withdraw"]').click(); }); await W(150);
+    seen.pressed = await page.evaluate(() => { const b = document.querySelector('#main [data-act="person-admit"]'); if (b) b.click(); window.__late = 0; return !!b; }); await W(150);
+    seen.atOnce = await row("Nela Baran"); await W(900);
+    seen.nela = await row("Nela Baran"); seen.st = await statusOf(page);
+    f.atOnce = seen.pressed && /Admitted, no computer yet/.test(seen.atOnce.text) && /Admitted, no computer yet/.test(seen.nela.text) && seen.st.away === 2;
+    await pressRow(page, "Nela Baran"); await W(450); seen.part = await partText(page);
+    f.part = /nela@example\.test/.test(seen.part) && /Remove from team/.test(seen.part) && !/Computers with Desk|Last seen|Catalogs on/i.test(seen.part);
+    await page.evaluate(() => document.querySelector('#main .opart.shown [data-act="member-remove"]').click()); await W(200);
+    seen.asked = await cover(page); await coverPress(page); await W(400);
+    seen.one = await page.evaluate(() => window.__rm.slice()); seen.after = await row("Nela Baran");
+    seen.offered = await page.evaluate(() => Array.from(document.querySelectorAll('#main [data-person] [data-act="person-admit"]')).map((b) => b.getAttribute("data-v")));
+    f.one = /Remove from the team: Nela Baran/.test(seen.asked.title) && /their place in their other team stays/.test(seen.asked.body) && seen.one.length === 1 && seen.one[0][2] === N && !seen.after.key && seen.offered.indexOf(N) >= 0;
+    await tick(page, K("6")); await tick(page, K("b")); await barPress(page, "Remove from team"); await W(200); seen.several = await cover(page); await coverPress(page); await W(400);
+    seen.two = await page.evaluate(() => window.__rm[1]);
+    f.several = !/Computers leaving/.test(seen.several.body) && !!seen.two && seen.two[2].slice().sort().join() === [O, desk(2)].sort().join() && !(await row("Omar Vance")).key && !(await row("Ben Moss")).key;
+    f.errors = errors.length === 0;
+    await page.close();
+    check(Object.values(f).every(Boolean), "tp18 someone on the team with no computer on it is a member's row: at once on Admit, or as the service names them, counted, asked about and removed by their pseudonym alone or with others, and then offered again", { f, seen, errors });
+  },
+  async tp20(browser) {
+    const { page, errors } = await boot(browser, { away: true, removal: true }), f = {}, seen = {}, D = desk(2);
+    await page.evaluate((D) => { window.__rm = []; const P = window.STUDIO_PEOPLE, F = window.STUDIO_FACTS; P.unnamed = [D]; window.STUDIO.peopleList = async () => JSON.parse(JSON.stringify(P));
+      window.STUDIO.memberRemove = async (d, t, id) => { const off = [].concat(id), wait = window.__wait; window.__rm.push(off); const was = P.away.filter((x) => off.indexOf(x.person) >= 0); P.away = P.away.filter((x) => off.indexOf(x.person) < 0);
+        const team = JSON.parse(JSON.stringify(F.team)); if (wait) was.forEach((x) => team.roster.push({ id: "k-" + x.person.slice(0, 16), name: x.name, key: x.person, admitted: true, waiting: true }));
+        return Object.assign({ error: null }, JSON.parse(JSON.stringify(F)), { team, removed: wait ? null : off, away: off, unnamed: [{ id: D, name: "Till computer" }] }, wait ? { pending: off } : {}); }; }, D);
+    const again = () => page.evaluate(async () => { document.querySelector('#main [data-act="person-invite-withdraw"]').click(); }), row = async () => (await rows(page)).filter((x) => x.text.indexOf("Omar Vance") >= 0);
+    await again(); await W(500);
+    seen.row = await row(); seen.st = await statusOf(page);
+    f.row = seen.row.length === 1 && /Admitted, computer not known/.test(seen.row[0].text) && !/no computer yet/.test(seen.row[0].text) && seen.st.unsure === 1 && !seen.st.away;
+    const remove = async () => { await pressRow(page, "Omar Vance"); await W(450); await page.evaluate(() => document.querySelector('#main .opart.shown [data-act="member-remove"]').click()); await W(200); await coverPress(page); await W(500); return page.evaluate(() => document.querySelector("#main").innerText.replace(/\s+/g, " ")); };
+    const kept = await page.evaluate(() => JSON.parse(JSON.stringify(window.STUDIO_PEOPLE.away)));
+    seen.done = await remove(); seen.gone = await row();
+    f.done = !seen.gone.length && /No longer admitted to the team: Omar Vance\. ?Studio does not know whose these computers are: Till computer/.test(seen.done) && !/is no longer on the team/.test(seen.done);
+    await page.evaluate((k) => { window.__wait = true; window.STUDIO_PEOPLE.away = k; }, kept);
+    await again(); await W(500);
+    seen.waiting = await remove(); seen.pend = await row();
+    f.waiting = seen.pend.length === 1 && /Removal pending/.test(seen.pend[0].text) && !/no longer on the team|No longer admitted/.test(seen.waiting) && /whose these computers are: Till computer/.test(seen.waiting);
+    f.errors = errors.length === 0;
+    await page.close();
+    check(Object.values(f).every(Boolean), "tp20 where a computer's person is not known, the row of someone with none says the computer is not known, and a removal of them names it; one that waits is one row, pending, and never said done", { f, seen, errors });
+  },
+  async tp19(browser) {
+    const { page, errors } = await boot(browser, {}), f = {}, seen = {};
+    await page.evaluate(() => { window.__inv = []; window.STUDIO.personInvite = async (d, a) => { window.__inv.push(a); return { error: null }; }; });
+    const read = () => page.evaluate(() => { const row = document.querySelector("#main [data-person-invite-row]"), b = row.querySelector('[data-act="person-invite"]'), l = document.querySelector('#main label[for="tpAddPeople"]'), i = row.querySelector("input"), r = row.getBoundingClientRect(), q = b.getBoundingClientRect();
+      return { label: l && l.textContent, button: b.textContent.trim(), glyph: row.querySelector("svg").outerHTML, search: (document.querySelector("#chrome svg") || {}).outerHTML, inside: q.right <= r.right + 0.5 && q.top >= r.top && q.bottom <= r.bottom && i.getBoundingClientRect().right <= q.left, tied: l && l.control === i, focus: document.activeElement === i }; });
+    const press = () => page.evaluate(() => document.querySelector('#main [data-person-invite-row] [data-act="person-invite"]').click());
+    for (const w of [1440, 900]) { await page.setViewport({ width: w, height: 800 }); await W(200); seen[w] = await read(); }
+    await press(); await W(150); seen.empty = await read();
+    await page.keyboard.type("kit@example.test"); await press(); await W(300); seen.sent = await page.evaluate(() => window.__inv.slice());
+    if (process.env.TP_SHOT) await page.screenshot({ path: process.env.TP_SHOT });
+    f.said = [seen[1440], seen[900]].every((x) => x.label === "Add people" && x.button === "Add" && x.tied && x.inside);
+    f.empty = seen.empty.focus; f.sent = seen.sent.join() === "kit@example.test"; f.errors = errors.length === 0;
+    await page.close();
+    check(Object.values(f).every(Boolean), "tp19 the field that adds a person is labelled Add people and has an Add button inside it, which invites the address typed and with nothing typed takes the caret to the field", { f, seen });
+  },
 };
 /* ---- the selection, as a person makes and reads it ---- */
 const rowQ = (key, list) => '#main [data-list="' + (list || "members") + '"][data-id="' + key + '"]';
@@ -564,6 +685,7 @@ const PLANTS = [
   { mark: "tp-sel-team", leg: "tp12", rel: "ui/app.js", line: "" },
   { mark: "tp-group", leg: "tp1", rel: "ui/app.js", line: "      const person = \"\";" },
   { mark: "tp-every-computer", leg: "tp2", rel: "ui/app.js", line: "      p.older = !!p.desks[0].older;" },
+  { mark: "tp-any-signed", leg: "tp16", rel: "ui/app.js", line: "      p.state = p.desks[p.desks.length - 1].state;" },
   { mark: "tp-filter-act", leg: "tp3", rel: "ui/app.js", line: "      S.tpFilter = v;" },
   { mark: "tp-escape", leg: "tp4", rel: "ui/app.js", line: "    if (false) { e.preventDefault(); tpToggle(key, true); }" },
   { mark: "tp-imp-not", leg: "tp5", rel: "ui/app.js", line: "      const st = u.waiting ? \"wait\" : u.landed ? \"in\" : \"\";" },

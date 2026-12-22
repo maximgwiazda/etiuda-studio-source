@@ -888,6 +888,47 @@ Object.assign(LEGS, {
       gone: out.after === "under Person 002", own: out.orders.length === 2 && out.orders[1].act === "withdraw" && out.orders[1].team === T2 && out.orders[1].persons.join() === pid(6), clean: out.errors.length === 0 };
     check(Object.values(f).every(Boolean), "ad83 Withdraw them names exactly the people whose order on the team can be withdrawn and says who was not; an opened person's Withdraw names the team of its line, and one that is fixed has none", { f, out });
   },
+  /* Changes to a team's people asked for more than 14 days ago do not end: the team stands under Needs a decision and everywhere says they wait, since
+     the day they were asked for (the service sends that day, and the 14-day mark beside it), with Withdraw them. */
+  async ad89(browser) {
+    const T2 = team(0x71), at = Date.parse("2026-11-20T12:00:00Z"), lapsed = at + 14 * 864e5;
+    const out = await orgPage(browser, 8, async (page, M, errors) => {
+      const need = await page.evaluate(() => { const g = Array.from(document.querySelectorAll('a')).filter((a) => a.querySelector(".ring") && a.querySelector(".why")); return g.map((a) => (a.innerText + "|" + a.title).replace(/\s+/g, " ")); });
+      const line = await page.evaluate(() => Array.from(document.querySelectorAll("#ogBoard .pw"), (x) => x.className + ":" + x.textContent.trim()));
+      await toTeam(page, pid(2), T2);
+      const head = await page.evaluate(() => ((document.querySelector("#ogList [data-op-wait]") || {}).innerText || "").replace(/\s+/g, " ")), fact = await page.evaluate(() => ((document.querySelector("#ogList .op-fact") || {}).innerText || "").replace(/\s+/g, " "));
+      await page.evaluate((id) => window.orgPeople.show(id), pid(4)); await W(200);
+      const own = await page.evaluate(() => Array.from(document.querySelectorAll("#ogList .op-tline"), (l) => l.innerText.replace(/\s+/g, " ")).join());
+      const all = await page.evaluate(() => document.body.innerText + Array.from(document.querySelectorAll("[title]"), (x) => x.title).join(" "));
+      await toTeam(page, pid(2), T2);
+      await press(page, '#ogList [data-op="team-withdraw-all"]'); await noted(page); await W(200);
+      return { need, line, head, fact, own, lapsed: /lapsed/i.test(all), sent: (M.orders || []).map((o) => [o.act, o.team, o.persons.join()].join("|")), errors };
+    }, (M) => { M.people.find((x) => x.person === pid(4)).orders = [{ team: T2, kind: "joining", at, lapsed }];
+      const was = M.teams; M.teams = () => was().map((t) => (t.team === T2 ? Object.assign(t, { orders: { n: 1, at, lapsed } }) : t)); });
+    const f = { need: out.need.length === 1 && /1 waiting\|Still waiting since 20\s.*Person's Studio makes the changes when it next opens\.$/.test(out.need[0]), line: out.line.length === 1 && /amber.*:.*1\swaiting/.test(out.line[0]),
+      head: /^Still waiting since [^.]*20[^.]*\. Person's Studio makes the changes when it next opens\. ?Withdraw them$/.test(out.head), fact: /Team leader/.test(out.fact), own: /joining \u00b7 waiting for Person 002's Studio/.test(out.own) && /Withdraw/.test(out.own),
+      never: !out.lapsed, sent: out.sent.join() === ["withdraw", T2, pid(4)].join("|"), clean: out.errors.length === 0 };
+    check(Object.values(f).every(Boolean), "ad89 changes to a team's people waiting past 14 days are still waiting since the day they were asked for, under Needs a decision, on the team and on the person, and can be withdrawn", { f, out });
+  },
+  /* A team pressed under Needs a decision from another place is drawn as from Organisation: its heading, the place marked in the panel and the board. */
+  async ad90(browser) {
+    const T2 = team(0x71), at = Date.parse("2026-11-20T12:00:00Z");
+    const out = await orgPage(browser, 8, async (page, M, errors) => {
+      const read = () => page.evaluate(() => { const g = (s) => { const e = document.querySelector(s); return e ? e.getBoundingClientRect() : null; }, bd = g("#ogBoard"), pane = document.querySelector("#ogPane");
+        return { head: document.querySelector("#main .og-head").innerText.replace(/\s+/g, " "), rail: Array.from(document.querySelectorAll('#rail [aria-current="page"]'), (a) => a.getAttribute("data-act") + ":" + a.getAttribute("data-v")).join(),
+          board: bd && [bd.left, bd.width].map(Math.round).join(), cards: Array.from(document.querySelectorAll("#ogBoardIn > *"), (e) => { const r = e.getBoundingClientRect(); return Math.round(r.left) + "x" + Math.round(r.top); }).join(" "), pane: !!pane && !pane.hidden }; });
+      const from = {};
+      for (const v of ["org", "people", "leaders", "admins"]) {
+        await press(page, '#rail [data-act="og-view"][data-v="' + v + '"]'); await W(300);
+        await press(page, '#rail [data-act="og-need"][data-v="' + T2 + '"]'); await W(400);
+        from[v] = await read();
+      }
+      return { from, errors };
+    }, (M) => { const was = M.teams; M.teams = () => was().map((t) => (t.team === T2 ? Object.assign(t, { orders: { n: 1, at, lapsed: at + 14 * 864e5 } }) : t)); });
+    const want = JSON.stringify(out.from.org), f = { org: /og-need/.test(out.from.org.rail) && out.from.org.pane, clean: out.errors.length === 0 };
+    for (const v of ["people", "leaders", "admins"]) f[v] = JSON.stringify(out.from[v]) === want;
+    check(Object.values(f).every(Boolean), "ad90 a team pressed under Needs a decision from People, Team leaders or Administrators is drawn as from Organisation, the heading, the panel and the board together", { f, out });
+  },
   /* Administrators: everyone chosen there is the administrators with a seat to act on, never the co-administrator without one or an address;
      Withdraw names the address of its row, and Cancel transfer the person it stands beside. */
   async ad85(browser) {
@@ -971,6 +1012,7 @@ Object.assign(LEGS, {
         return Object.assign({ label, closed: !(await page.$("#ogActBub")) }, said);
       };
       await press(page, '#rail [data-act="og-view"][data-v="admins"]');
+      const added = await page.evaluate((v) => ((document.querySelector('#main [data-og-lapsed="' + v + '"] span') || {}).textContent || "").replace(/\s+/g, " "), "7e".repeat(16));
       const line = await refuse('#main [data-act="og-dismiss"][data-v="' + LAPSE + '"]');
       await press(page, '#rail [data-act="og-view"][data-v="org"]'); await W(300);
       await press(page, '#ogBoardIn .tcard .th[data-t="' + T1 + '"]');
@@ -979,15 +1021,15 @@ Object.assign(LEGS, {
       await page.waitForFunction(() => !!document.querySelector("#ogActRows [data-v]"), { timeout: 8000 }).catch(() => {});
       await press(page, "#ogActRows [data-v]");
       await confirmAct(page);
-      return { line, lapsed, leader: M.leader || [], changed: await saidNow(page), errors };
+      return { added, line, lapsed, leader: M.leader || [], changed: await saidNow(page), errors };
     }, (M) => { const teams = M.teams, ask = M.ask;
-      M.lapsed = [{ lapse: LAPSE, at: "2026-12-10", to: pid(1), name: "Person 001" }];
+      M.lapsed = [{ lapse: LAPSE, at: "2026-12-10", to: pid(1), name: "Person 001" }, { lapse: "7e".repeat(16), at: "2026-12-10", coadmin: REF("5f") }];
       M.teams = () => teams().map((t) => (t.team === T1 ? Object.assign(t, { lapsed: { to: pid(1), name: "Person 001", at: Date.parse("2026-12-10") } }) : t));
       M.ask = async (route, bytes) => (/^(team|lapse)\/dismiss$/.test(route) ? { status: 409, bytes: Buffer.from(JSON.stringify({ ok: false, reason: "stale" })) } : ask(route, bytes)); });
     const told = (x, at) => x.label === "Close" && /^This computer's clock is more than five minutes out/.test(x.note) && x.buttons.join() === "Close" && x.at === at && !x.foot && x.closed;
-    const f = { line: told(out.line, "og-dismiss"), lapsed: told(out.lapsed, "dismiss-lapse"),
+    const f = { added: /address added on 10 Nov/.test(out.added), line: told(out.line, "og-dismiss"), lapsed: told(out.lapsed, "dismiss-lapse"),
       changed: out.leader.length === 1 && !out.changed.bub && !out.changed.foot && out.changed.live === "Waiting for Person 001 to take North over", clean: out.errors.length === 0 };
-    check(Object.values(f).every(Boolean), "ad79 the notice of a lapsed change of leader and the one under Administrators are each closed by Close, and a refusal of it is said in the bubble at that Close; a change of team leader taken says nothing on the page but the live line", { f, out });
+    check(Object.values(f).every(Boolean), "ad79 an address nobody signed in with is said with the day it was added, 30 days before it lapsed; the notice of a lapsed change of leader and the one under Administrators are each closed by Close, and a refusal of it is said in the bubble at that Close; a change of team leader taken says nothing on the page but the live line", { f, out });
   },
   /* What comes in while an act is being sent waits its turn: an export finished during a release of sixty leaves the running bubble with its
      count and Stop, there still after another tab was in front; the release's own refusal is said, and then the export's file. A notice's

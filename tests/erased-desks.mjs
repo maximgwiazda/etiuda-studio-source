@@ -77,7 +77,13 @@ const EXPECTED = 4 + 7;
    the order stands at the service until it is done. Nothing of erasing reaches the block. WAS: 021c41970bbebcd222599ee2012c0e98b91f068f0286a17a1a369ee6cc6a521b */
 /* Moved again: the removal's record also says when it was by the licence service's clock, kept at the press, and whom it took off. Nothing of erasing reaches the block.
    WAS: 9f0dd7a0fbff79307fe21debecd3d949ba36472c34227b70603c8df545ed737a */
-const REMOVE_SHA = "f19cf63777fa7433a08523f45109c2c30173628142298c0e3a3abbe138753683";
+/* Moved again: a team with no catalog is removed from in its own folder, and a waiting removal of any team is made there. Nothing of erasing reaches the block.
+   WAS: f19cf63777fa7433a08523f45109c2c30173628142298c0e3a3abbe138753683 */
+/* Moved again: someone with no computer on the team is taken off by their pseudonym (removeAway). Nothing of erasing reaches the block.
+   WAS: 718825b54820f43b8cd23f20dfe8ba23f694d5ba3e677775700fe76a7bb22971 */
+/* Moved again: a removal of someone with no computer waits until the relay holds the leader's record of it, and answers who was taken off and which computers have
+   no known person. Nothing of erasing reaches the block. WAS: 410663c73fb235f471ecdade5ffc9b8d092991e52872bc1930e6a18a07494750 */
+const REMOVE_SHA = "ecdb229e197903cca9e6606c0767ae7b32d8d236476fc1df2158859c103ad4a6";
 
 let asserted = 0, failed = 0, skipped = 0;
 function check(cond, line) {
@@ -92,10 +98,11 @@ const teamsOf = () => [
   { team: "t-aaaaaaaaaaaaaaaa", folder: "A", roster: [{ deskId: "k-1111111111111111", public: K1 }, { deskId: "k-2222222222222222", public: K2 }] },
   { team: "t-bbbbbbbbbbbbbbbb", folder: "B", roster: [{ deskId: "k-1111111111111111", public: K1 }, { deskId: "k-3333333333333333", public: K3 }] },
 ];
-/** A removal standing in for the shell's: records each call; `fail` names members whose removal does not land. */
-function remover(fail) {
+/** A removal standing in for the shell's, answering as it does (removeDeskNow; rsro17 of tests/relay-studio.mjs drives the real one): the computer's id where
+ *  it is off, no id where it waits, and a throw where it is refused. Records each call; `fail` names members whose removal waits, `refuse` those refused. */
+function remover(fail, refuse) {
   const calls = [];
-  return { calls, remove: async (team, folder, member) => { calls.push(team + "/" + member); return (fail || []).includes(member) ? { error: "offline" } : { removed: true }; } };
+  return { calls, remove: async (team, folder, member) => { calls.push(team + "/" + member); if ((refuse || []).includes(member)) throw new Error("refused"); return (fail || []).includes(member) ? { removed: null, pending: member } : { removed: member }; } };
 }
 /** The shell's text between two anchors, or "" where either is missing. */
 function between(text, from, to) {
@@ -125,7 +132,8 @@ async function legs(E, shellText) {
   }
   /* ed2 */
   {
-    const R = remover(["k-1111111111111111"]);
+    const R = remover(["k-1111111111111111"]), R0 = remover([], ["k-1111111111111111"]);
+    const refused = await E.takeOffErased([K1], { done: [], teams: async () => teamsOf(), remove: R0.remove });
     const first = await E.takeOffErased([K1, K3], { done: [], teams: async () => teamsOf(), remove: R.remove });
     const R2 = remover();
     const second = await E.takeOffErased([K1, K3], { done: first.done, teams: async () => teamsOf(), remove: R2.remove });
@@ -133,7 +141,8 @@ async function legs(E, shellText) {
     const third = await E.takeOffErased([K1, K3], { done: second.done, teams: async () => teamsOf(), remove: R3.remove });
     const held = E.leftAfter(E.leftAfter({}, first.left), second.left);
     const once = E.leftTaken(held, "t-bbbbbbbbbbbbbbbb"), again = E.leftTaken(once.rest, "t-bbbbbbbbbbbbbbbb");
-    out.ed2 = JSON.stringify(first.left) === JSON.stringify({ "t-bbbbbbbbbbbbbbbb": 1 })
+    const owed = await E.takeOffErased([K3], { done: [], teams: async () => teamsOf(), remove: async (team, folder, member) => ({ error: "locked", resealOwed: ["A"], removed: member }) });
+    out.ed2 = owed.done.length === 1 && owed.left["t-bbbbbbbbbbbbbbbb"] === 1 && R0.calls.length === 2 && refused.done.length === 0 && Object.keys(refused.left).length === 0 && JSON.stringify(first.left) === JSON.stringify({ "t-bbbbbbbbbbbbbbbb": 1 })
       && R2.calls.join() === "t-aaaaaaaaaaaaaaaa/k-1111111111111111,t-bbbbbbbbbbbbbbbb/k-1111111111111111" && R3.calls.length === 0
       && once.count === 2 && again.count === 0 && JSON.stringify(once.rest) === JSON.stringify({ "t-aaaaaaaaaaaaaaaa": 1 });
     check(out.ed2, "ed2 once: a removal that did not land is tried at the next check, one that landed is not made again though the desk is listed"
@@ -170,7 +179,7 @@ async function main() {
   const modText = fs.readFileSync(MODULE, "utf8");
   const PLANTS = [
     ["module", "erased-once", "if (want.has(pub) && !was.has(mark))", "if (want.has(pub))", "ed2"],
-    ["module", "erased-landed", "    if (!reply || reply.error || reply.removed !== true) continue; /* plant:erased-landed */\n", "", "ed2"],
+    ["module", "erased-landed", "    if (!reply || reply.removed !== r.member) continue; /* plant:erased-landed */\n", "", "ed2"],
     ["module", "erased-told-once", "  delete rest[team]; /* plant:erased-told-once */\n", "", "ed2"],
     ["shell", "erased-step", "  if (Array.isArray(a.erased)) await erasedStep(a.erased); /* plant:erased-step */\n", "", "ed1"],
     ["shell", "erased-kept", "    cur.erasedLeft = E.leftAfter(cur.erasedLeft, r.left); /* plant:erased-kept */\n", "", "ed1"],

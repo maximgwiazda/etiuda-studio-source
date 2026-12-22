@@ -31,7 +31,8 @@ function erasedRemovals(erased, teams, done) {
 
 /** One check's taking off: `io` {teams: async () => teams as above, remove: async (team, folder, member) => the removal's reply, done:
  *  the marks kept}. Answers {done, left}: the marks to keep (those still named, and the removals that landed now) and, by team, how many
- *  desks left it now. A reply that did not remove (an error, a refusal, a throw) is left for the next check. */
+ *  desks left it now. The reply names the desk that is off, an error beside it too (the team's file landed, a catalog's is owed); one that names
+ *  none (the removal waits) and a throw are left for the next check. */
 async function takeOffErased(erased, io) {
   const named = new Set((Array.isArray(erased) ? erased : []).map(String).filter((k) => KEY.test(k)));
   const kept = (Array.isArray(io.done) ? io.done.map(String) : []).filter((m) => named.has(m.slice(m.indexOf(":") + 1)));
@@ -42,7 +43,7 @@ async function takeOffErased(erased, io) {
   for (const r of erasedRemovals([...named], teams, kept)) {
     let reply = null;
     try { reply = await io.remove(r.team, r.folder, r.member); } catch { reply = null; }
-    if (!reply || reply.error || reply.removed !== true) continue; /* plant:erased-landed */
+    if (!reply || reply.removed !== r.member) continue; /* plant:erased-landed */
     kept.push(r.mark);
     left[r.team] = (left[r.team] || 0) + 1;
   }

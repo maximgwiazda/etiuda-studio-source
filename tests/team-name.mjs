@@ -19,7 +19,7 @@
  * tn5  through the shell: studio:team-new with a name makes the team named, studio:teams names it, studio:team-name renames it at the
  *      team's own place (its id, a team with no catalog), and a refused rename says the bound's sentence and changes nothing
  * tn6  the page names a team by its name wherever it names one (the Team screen's tab, the Overview), else by its catalogs as before;
- *      Make a team asks nothing and its press sends no name; Polish has every new word
+ *      Make a team asks with the default name written, sends none where it stands and the one typed where it does not; Polish has every new word
  * tn7  the Team screen offers Rename this team, whose cover holds the name now and whose press sends what was typed to teamRename
  * tn11 A TEAM NEVER RENAMED SHOWS THE DEFAULT IN THE UI LANGUAGE: a team this Studio leads with no name is "[Full name]'s team" in
  *      English and "Zespół: [full name]" in Polish, on the Team screen's head and the Overview, the name taken from the
@@ -307,19 +307,25 @@ await leg("tn6", async () => {
   named.P.S.projects = [{ dir: "C:/Projects/Buoys", id: "c-buoys", name: "Buoys", counts: { cards: 1 }, rev: 0 }];
   named.P.S.home = "overview"; named.P.paintProjects();
   out.overview = textOf(named.main()).indexOf("Customer care") >= 0;
-  /* MOVED (Make a team asks nothing): was "Make a team carries a Team name field and its press sends what was typed"; the press now
-     makes the team at once and sends no name, so the default stands until Rename. */
-  const fresh = await homeTeam([]);
-  await fresh.P.ACTS["team-new"](); await wait(); await wait();
-  out.field = fresh.P.S.cover === null && !/teamNewName/.test(fresh.main());
-  out.sent = fresh.calls.length === 1 && fresh.calls[0].join() === "teamNew";
+  /* The default is written in the field; left so no name is sent, and the default stands until Rename; changed, what was typed is. */
+  const make = async (typed) => {
+    const h = await homeTeam([], { lic: { accountName: "Stanislaw Nowak" } });
+    await h.P.ACTS["team-new"](); await wait();
+    const cover = h.P.teamCoverHtml(), asked = h.P.S.cover === "team" && h.calls.length === 0 && /id="teamNewName"[^>]*value="Stanislaw Nowak(&#39;|')s team"/.test(cover);
+    h.home.node("#teamNewName").value = typed;
+    await h.P.ACTS["do-team-new"](); await wait(); await wait();
+    return { asked, sent: h.calls.filter((c) => c[0] === "teamNew").map((c) => c.join("|")).join(), shut: h.P.S.cover === null };
+  };
+  const kept = await make("Stanislaw Nowak's team"), typed = await make("Night shift ");
+  out.field = kept.asked && typed.asked && kept.shut && typed.shut;
+  out.sent = kept.sent === "teamNew" && typed.sent === "teamNew|Night shift";
   const pl = await homeTeam([teamRow("Customer care")], { uiLang: "pl" });
   await pl.P.ACTS["team-rename"](); await wait();
   const plRename = textOf(pl.P.teamCoverHtml());
   out.polish = /Nazwa zespołu/.test(plRename) && /Zmiana nazwy zespołu/.test(plRename) && !/Rename|Team name/.test(plRename);
   const ok = Object.values(out).every((v) => v === true);
   if (!ok) process.stderr.write("tn6 " + said(out) + " cover=" + said(textOf(cover).replace(/\s+/g, " ").slice(0, 200)) + " pl=" + said(plCover.replace(/\s+/g, " ").slice(0, 200)) + NL);
-  check(ok, "tn6 the page names a team by its name on the Team screen and the Overview, by its catalogs where it has none; Make a team asks nothing and sends no name; Polish has every new word");
+  check(ok, "tn6 the page names a team by its name on the Team screen and the Overview, by its catalogs where it has none; Make a team asks with the default name written, and sends only a name that was changed; Polish has every new word");
 });
 
 await leg("tn7", async () => {
@@ -355,11 +361,12 @@ await leg("tn8", async () => {
   const r = await homeTeam([bare]);
   await r.P.ACTS["team-rename"](); await wait();
   out.rename = asks(r, "team-rename", "do-team-rename") && /id="teamRenameName"[^>]*value="Customer care"/.test(r.P.teamCoverHtml());
-  /* MOVED (Make a team asks nothing): was "New team opens a confirmation bubble with a Team name field"; its press makes the team. */
   const n = await homeTeam([bare]);
   out.newOffered = actsIn(n.main()).indexOf("team-new") >= 0;
-  await n.P.ACTS["team-new"](); await wait(); await wait();
-  out.newTeam = n.P.S.cover === null && n.calls.filter((c) => c[0] === "teamNew").length === 1;
+  await n.P.ACTS["team-new"](); await wait();
+  out.newTeam = asks(n, "team-new", "do-team-new") && n.calls.every((c) => c[0] !== "teamNew");
+  await n.P.ACTS["cover-close"](); await wait();
+  out.newCancelled = n.P.S.cover === null && n.calls.every((c) => c[0] !== "teamNew");
   const e = await homeTeam([bare]);
   const endBtn = { getAttribute: (k) => (k === "data-team" ? TID : k === "data-act" ? "team-end" : null) };
   out.endOffered = new RegExp('data-act="team-end" data-team="' + TID + '"').test(e.main());
@@ -382,7 +389,7 @@ await leg("tn8", async () => {
   out.polish = pl.P.T("Confirm") !== "Confirm" && asks(pl, "team-end", "do-team-end");
   const ok = Object.values(out).every((v) => v === true);
   if (!ok) process.stderr.write("tn8 " + said(out) + NL);
-  check(ok, "tn8 Rename and End team each open a confirmation bubble hung from the button pressed, with Cancel and Confirm, and New team makes the team with none; End team acts only on Confirm, Cancel does nothing, and a refusal is said in the bubble; Polish has Confirm");
+  check(ok, "tn8 Rename, New team and End team each open a confirmation bubble hung from the button pressed, with Cancel and Confirm; End team acts only on Confirm, Cancel does nothing, and a refusal is said in the bubble; Polish has Confirm");
 });
 
 /* A TEAM BUBBLE GOES WITH ITS CONTEXT: Rename's and End's bubbles are cancelled, as by Cancel, when the screen or the tab changes;
