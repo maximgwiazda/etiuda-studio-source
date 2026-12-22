@@ -297,10 +297,18 @@ const rectOf = (page, sel) => page.evaluate((s) => { const e = document.querySel
 
 /* One browser a leg: a page that is not in front gets no frames, so its presses and its clock would stall beside others. */
 const launch = () => puppeteer.launch({ executablePath, headless: true, protocolTimeout: 30000, args: ["--hide-scrollbars", "--no-sandbox", "--allow-file-access-from-files"].concat(FORCE_REDUCED ? ["--force-prefers-reduced-motion"] : []) });
+/* Two legs at a time: every leg's browser at once is more than a small machine runs, and then a press comes after the event it was for has gone. */
+const AT_ONCE = 2, queue = [];
+let running = 0;
 async function withBrowser(fn) {
-  const browser = await launch();
-  try { return await fn(browser); }
-  finally { await Promise.race([browser.close(), new Promise((r) => setTimeout(r, 10000))]); }
+  if (running >= AT_ONCE) await new Promise((go) => queue.push(go));
+  else running++;
+  let browser = null;
+  try { browser = await launch(); return await fn(browser); }
+  finally {
+    if (browser) await Promise.race([browser.close(), new Promise((r) => setTimeout(r, 10000))]);
+    if (queue.length) queue.shift()(); else running--;
+  }
 }
 
 async function main() {

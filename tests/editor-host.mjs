@@ -688,7 +688,7 @@ async function main(argv) {
   await sleep(10);
   check(J([shows(), langOf()]) === before29 && !inNext.defaultPrevented && !inNext.stopped && !outside.defaultPrevented && !outsideL.defaultPrevented,
     "edh29c the same chords from a list that owns them (the Next cards rows) or from outside every window are not the window's, and"
-    + " the page's own (the Next cards move, the shelf move) hear them: " + J({ inNext: inNext.defaultPrevented, outside: outside.defaultPrevented }));
+    + " the page's own (the Next cards move) hears them: " + J({ inNext: inNext.defaultPrevented, outside: outside.defaultPrevented }));
   const inSelect = { closest: (sel) => (sel === ".edw[data-kind]" ? box29 : sel.split(", ").indexOf("select") >= 0 ? {} : null), getAttribute: () => null };
   const onSelect = alt("ArrowDown", inSelect); await sleep(10);
   check(J([shows(), langOf()]) === before29 && !onSelect.defaultPrevented && !onSelect.stopped,
@@ -714,11 +714,11 @@ async function main(argv) {
   check(rebound === reqs[1] && !old.defaultPrevented && shows() === reqs[1],
     "edh29f a rebound chord walks the entries and the old one no longer does: " + J({ rebound, was: reqs[0] }));
   K29.resetShortcuts();
-  const take1 = K29.scTake("edNextLang", 1, ch("ArrowLeft", "ArrowLeft"));
-  const own = [K29.scChord("shelfMoveLeft"), K29.scChord("nextMoveUp")].map((c) => K29.formatChord(c));
-  check(take1 && take1.id === "edPrevLang" && own[0] === "Alt+Left" && own[1] === "Alt+Up" && K29.scChord("edNextLang").code === "ArrowLeft",
-    "edh29g an editor chord taken for another editor action clashes with its own kind only: the shelf move and the Next cards move keep"
-    + " the same chord on their own ground: " + J(own));
+  const take1 = K29.scTake("edNextLang", 1, ch("ArrowUp", "ArrowUp"));
+  const own = K29.formatChord(K29.scChord("nextMoveUp"));
+  check(take1 && take1.id === "edPrevEntry" && own === "Alt+Up" && K29.scChord("edNextLang").code === "ArrowUp",
+    "edh29g an editor chord taken for another editor action clashes with its own kind only: the Next cards move keeps"
+    + " the same chord on its own ground: " + J(own));
   K29.resetShortcuts();
   const take2 = K29.scTake("find", 1, ch("ArrowUp", "ArrowUp"));
   const gone = ["nextMoveUp", "edPrevEntry"].map((id) => K29.scChord(id).code + "/" + K29.scChord(id).alt);

@@ -471,7 +471,7 @@ async function paneReads(browser, url, theme) {
     const press = (sel) => page.evaluate((s) => { const e = document.querySelector(s); if (e) e.click(); return !!e; }, sel);
     const settle = () => page.evaluate(() => new Promise((r) => setTimeout(r, 700)));
     const seen = [];
-    await press('a[data-act="section"][data-v="cards"]'); await settle(); await press('[data-act="cards-as"][data-v="table"]'); await settle();
+    await press('a[data-act="section"][data-v="cards"]'); await settle();
     const missed = [];
     for (const sec of ["cards", "proposals", "archive", "stats", "settings"]) {
       if (!(await press(`a[data-act="section"][data-v="${sec}"]`))) missed.push(sec);

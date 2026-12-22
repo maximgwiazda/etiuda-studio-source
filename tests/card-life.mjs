@@ -16,7 +16,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SELF = fileURLToPath(import.meta.url);
 const SCRATCH = path.join(ROOT, "scratch", "card-life");
-const EXPECTED = 64;
+const EXPECTED = 66;
 
 let asserted = 0, failed = 0, skipped = 0;
 const skip = (line) => { skipped++; process.stdout.write("  skip " + line + "\n"); };
@@ -426,6 +426,38 @@ async function main(argv) {
   check(missed11.unlisted === true && roll11.unlisted === true && roll11.later === 0 && !!no11 && same11 && held11.includes("Written after the restore.") && yes11,
     "cl10a a restore's Undo is refused, the draft unchanged, while the draft holds a later change its list could not take, and goes on the yes: "
     + JSON.stringify({ missed: missed11.unlisted, row: [roll11.later, roll11.unlisted], refused: no11, same: same11, yes: yes11 }));
+
+  /* ---- 11. AN UNDO THAT WOULD PUT A REPLY UNDER WHAT HAS BEEN DELETED IS REFUSED ------------------------------------ */
+  const dir12 = (await S.newProject(root, "Gone since", [{ code: "en", name: "English" }])).dir;
+  const tag12 = async (kind, name) => (await S.addTag(dir12, kind, { en: name }, kind === "request" ? { en: name } : undefined)).tag.id;
+  const from12 = await tag12("shelf", "Old quay"), to12 = await tag12("shelf", "New quay"), scen12 = await tag12("request", "a berth");
+  const moved12 = (await S.addCard(dir12, from12, "Moved", "One.")).card.id;
+  const dropped12 = (await S.addCard(dir12, to12, "Unlinked", "Two.")).card.id;
+  await S.saveCard(dir12, dropped12, { requests: [scen12] });
+  const last12 = async () => (await S.changesSince(dir12)).list[0];
+  await S.moveCards(dir12, [moved12], to12);
+  const move12 = await last12();
+  await S.saveCard(dir12, dropped12, { requests: [] });
+  const unlink12 = await last12();
+  await S.deleteTag(dir12, from12);
+  await S.deleteTag(dir12, scen12);
+  const bytes12 = () => fs.readFileSync(path.join(dir12, DRAFT_FILE), "utf8"), held12 = bytes12();
+  const said12 = async (n) => S.undoChange(dir12, n).then(() => "", (e) => String((e.said && e.said.frame) || e.message));
+  const moveSaid = await said12(move12.n), unlinkSaid = await said12(unlink12.n);
+  check(moveSaid === "The category these replies were in has been deleted, so this change can no longer be undone on its own."
+    && unlinkSaid === "The scenario taken off this reply has been deleted, so this change can no longer be undone on its own."
+    && bytes12() === held12,
+    "cl11a an undo that would put a reply into a deleted category, or back onto a deleted scenario, is refused with its reason,"
+    + " nothing written: " + JSON.stringify({ moveSaid, unlinkSaid }));
+
+  /* a reply that stood in no category is filed, and the Undo takes it back out */
+  const loose12 = (await S.addCard(dir12, to12, "Loose", "Three.")).card.id, at12 = path.join(dir12, DRAFT_FILE), raw12 = JSON.parse(fs.readFileSync(at12, "utf8"));
+  delete raw12.cards.find((c) => c.id === loose12).shelf;
+  fs.writeFileSync(at12, JSON.stringify(raw12, null, 2), "utf8");
+  await S.moveCards(dir12, [loose12], to12);
+  const filed12 = await said12((await last12()).n), now12 = JSON.parse(fs.readFileSync(at12, "utf8")).cards.find((c) => c.id === loose12);
+  check(filed12 === "" && !!now12 && !now12.shelf,
+    "cl11b the Undo of filing a reply that had no category is not refused: " + JSON.stringify({ filed12, shelf: now12 && now12.shelf }));
 
   /* ---- PLANTS: each deciding line made void in a scratch copy turns its own leg red ------------------------------------- */
   copyPlants({

@@ -151,17 +151,15 @@
    * (.cut-b). A NEW BOX THAT CAN BE NARROWER THAN ITS LINE IS NAMED HERE, or it is clipped with no
    * fade: tests/fade-off.mjs holds every one-line overflow:hidden rule in index.html to this list. */
   const CUT_SEL = ".tab .nm,.tab-list .nm,.rail a .rl,.sbar .sb-dir,.cn-row .tt,.cn-hit .tt,.pm-node .n,.pm-team .tt,.pm-trail .cr,.sm-bars .tt,.sm-twin .nd,.fg-list .tt,"
-    + "table.cyc td>span,.band .quiet,.tri-row .grow,.rv-file .nm,.shelf-n,.tray-chip .nm,.tray-li .nm,"
+    + "table.cyc td>span,.band .quiet,.tri-row .grow,.rv-file .nm,.tray-chip .nm,.tray-li .nm,"
     + ".pwc-labels>span,.pw-path,.pwd-team,.pwd-lead,.pwd-via,.stk-t,.stk-dt," /* plant:stk-cut */
     + "#main .projects .desk .wt-f,#main .projects .wt-in,#main .projects .pn,#main .projects .lib-pane .lib-sub,.sx-val,#main .projects .lib-pane th,#main .projects .lib-pane td,.edw-name,.ce-fold-v,"
     + ".ov .cvh b,.ov .tr .tn,.ov .dk .dn,.ov .cp>span,"
     + ".pd-box,.rm-names>li,"
     + ".prow .pn,.cchip>span,.ofoot>.n," /* the Team page: a person's name, a catalog chip's name, an opened row's address */
     + ".reg .cat-n,.reg .st .tx,.reg .st .sh .p,.reg td.cf,#ogTitle .og-tt"; /* Replies and Categories: a name, a chip's words, a cell; the Administration page's heading, beside its licence control */
-  const CUT_FOOT = ".pm-node .tt,.tile-t,.tile-b,.ov .cv.open .cvn b,.ov .cv.team .cvn b";
+  const CUT_FOOT = ".pm-node .tt,.ov .cv.open .cvn b,.ov .cv.team .cvn b";
   const CUT_EPS = 0.01;
-  /* The desk's margin (cut-text.js): a tile this far outside its list is not on screen. */
-  const CUT_BAND = 400;
   let cutRange = null, cutT = 0;
   function cutSides(el) {
     const cs = getComputedStyle(el), b = el.getBoundingClientRect();
@@ -192,53 +190,21 @@
     el.setAttribute("data-peek", "");
     el.title = cut ? el.textContent.trim() : "";
   }
-  /** A shelf past the horizontal row is not measured. Its own box is one read, and its tiles are none. */
-  function cutShelfOff(el, seen) {
-    if (!el || !el.closest) return false;
-    const shelf = el.closest(".shelf");
-    if (!shelf) return false;
-    if (seen.has(shelf)) return seen.get(shelf);
-    let off = false;
-    const port = shelf.parentElement;
-    if (port && typeof shelf.getBoundingClientRect === "function"
-        && typeof port.getBoundingClientRect === "function") {
-      const sr = shelf.getBoundingClientRect(), vr = port.getBoundingClientRect();
-      if (vr.right > vr.left) off = sr.right <= vr.left || sr.left >= vr.right;
-    }
-    seen.set(shelf, off);
-    return off;
-  }
-  /** A tile outside its list's band is not measured. Its own box is one read; its title and body are none. */
-  function cutTileOff(el) {
-    if (!el || !el.closest) return false;
-    const tile = el.closest(".tile");
-    if (!tile || typeof tile.getBoundingClientRect !== "function") return false;
-    const list = tile.parentElement;
-    if (!list || typeof list.getBoundingClientRect !== "function") return false;
-    const tr = tile.getBoundingClientRect();
-    const lr = list.getBoundingClientRect();
-    if (!(lr.bottom > lr.top)) return false;
-    return tr.bottom < lr.top - CUT_BAND || tr.top > lr.bottom + CUT_BAND;
-  }
   function cutPass() {
     cutT = 0;
     if (!cutRange) return;
     const lines = Array.from(document.querySelectorAll(CUT_SEL));
     const feet = Array.from(document.querySelectorAll(CUT_FOOT));
-    const seen = new Map();
-    const liveLines = [], liveFeet = [];
-    lines.forEach((el) => { if (!(cutShelfOff(el, seen) || cutTileOff(el))) liveLines.push(el); });
-    feet.forEach((el) => { if (!(cutShelfOff(el, seen) || cutTileOff(el))) liveFeet.push(el); });
-    const sides = liveLines.map(cutSides);
-    const over = liveFeet.map((el) => el.scrollHeight - el.clientHeight > 0.5);
-    liveLines.forEach((el, i) => {
+    const sides = lines.map(cutSides);
+    const over = feet.map((el) => el.scrollHeight - el.clientHeight > 0.5);
+    lines.forEach((el, i) => {
       const c = sides[i];
       el.classList.toggle("is-cut", c.l || c.r);
       el.classList.toggle("cut-l", c.l);
       el.classList.toggle("cut-r", c.r);
       cutPeek(el, c.l || c.r);
     });
-    liveFeet.forEach((el, i) => { el.classList.toggle("cut-b", over[i]); cutPeek(el, over[i]); });
+    feet.forEach((el, i) => { el.classList.toggle("cut-b", over[i]); cutPeek(el, over[i]); });
   }
   /** One pass at the next frame however many ask: after the paint that wrote the lines. */
   function cutSoon() {
@@ -253,9 +219,6 @@
     cutRange = r;
     new MutationObserver(cutSoon).observe(document.body, { childList: true, subtree: true, characterData: true });
     addEventListener("resize", cutSoon);
-    /* Scroll does not bubble, so the document hears a shelf or its list in capture. A tile that
-       has arrived is measured then; one in a shelf past the row, or below that shelf's band, is not. */
-    document.addEventListener("scroll", cutSoon, { capture: true, passive: true });
     cutSoon();
   }
 
@@ -507,9 +470,6 @@
     /* WHICH CARDS THE TABLE SHOWS: the active ones, the retired ones or all (board 834, C07).
        A state of the table, so it is active again at every open, as the filter above is off. */
     cardView: "active",
-    /* THE CARDS AS A TABLE OR AS SHELVES (board 862, Shelves): a way of looking rather than a state of one table, so
-       it is kept for the session across projects and is not reset at an open. */
-    cardsAs: "table",
     /* IN THE MARGIN'S LAST ANSWER ({id, lang, marked, said}): the line its bubble folded to, shown under that card's box. */
     mgDone: null,
     mgKept: {},
@@ -1506,9 +1466,6 @@
       + (S.section === "cards" ? '<button class="btn icon" data-act="find-open" title="'
         + esc(T("Find and replace") + (keyLabel("find", "Ctrl+H") ? " (" + keyLabel("find", "Ctrl+H") + ")" : "")) + '" aria-label="' + esc(T("Find and replace")) + '">'
         + I("replace") + "</button>" : "")
-      /* TABLE OR SHELVES (board 862), before the languages, on the cards section while find and replace is not up. */
-      + (S.section === "cards" && !S.find ? seg("cards-as", [["table", T("Table")], ["shelves", T("Shelves")]], S.cardsAs,
-        "views", T("View")) : "")
       + lang
       /* IMPORT AND PUBLISH ARE ACTION BUTTONS, NOT THE ROW'S: two discs in the corner beside New card (paintDiscs), so the row ends in
          the account, theme and menu buttons that every screen keeps (#tbtns). */
@@ -2103,7 +2060,7 @@
   /** The categories in the catalog's order, the replies of each in the catalog's order or sorted, and those of no known category last. */
   function regOrder(list) {
     const at = new Map(shelves().map((t, i) => [t.id, i])), file = new Map(cards().map((c, i) => [c, i]));
-    const cmp = S.cardsAs === "shelves" ? null : regSorter();
+    const cmp = regSorter();
     const g = (c) => (at.has(c.shelf) ? at.get(c.shelf) : at.size);
     return list.slice().sort((a, b) => g(a) - g(b) || (cmp ? cmp(a, b) : 0) || file.get(a) - file.get(b));
   }
@@ -2557,13 +2514,10 @@
   const boxKey = (l, i) => (i == null ? l : "r" + i + "-" + l);
   const boxSel = (l, i) => (i == null ? 'textarea[data-f="body"]' : 'textarea[data-rp="' + i + '"]')
     + '[data-l="' + CSS.escape(l) + '"]';
-  /** The Replies block as the boxes on screen hold it: the one being typed into, while it is this card's in its shape, so
-   *  a keystroke never reads the card's last saved body back over itself; else the card read afresh (repliesOf). */
-  const rpNow = (c) => (S.rp && S.rp.id === c.id && S.rp.shape === (c.bodyShape || "plain") ? S.rp : repliesOf(c));
   /** The box that holds the finding in its language: the body, or on a shaped card the first reply whose text has the
    *  phrase (mgSpan), else the first reply, so the line naming it is never lost to a phrase the mirror cannot find. */
   function mgReply(c, l) {
-    const s = likelyFor(c), r = s && s.lang === l && shaped(c) ? rpNow(c) : null;
+    const s = likelyFor(c), r = s && s.lang === l && shaped(c) ? repliesOf(c) : null;
     if (!r) return null;
     const p = mgPhrase(s.phrase), at = r.blocks.findIndex((b) => !!mgSpan(String(b.text[l] || ""), p));
     return at < 0 ? 0 : at;
@@ -2671,7 +2625,7 @@
   /** The text a box holds: the body in `l`, or reply `i` in `l` as the Replies block holds it, read as the field reads it (a textarea
    *  turns a stored CR LF into LF), so a finding's place in it is its place in the field. */
   function boxText(c, l, i) {
-    const r = i == null ? null : rpNow(c), b = r && r.blocks[i];
+    const r = i == null ? null : repliesOf(c), b = r && r.blocks[i];
     const raw = i == null ? text(c.body, l) : String((b && b.text[l]) || "");
     return raw.replace(MLEOL, "\n"); /* plant:ml-crlf */
   }
@@ -2690,7 +2644,7 @@
   }
   /** The boxes the open card shows in a language: each reply's on a shaped card whose block has loaded, else the body's. */
   function boxesOf(c) {
-    const r = shaped(c) ? rpNow(c) : null;
+    const r = shaped(c) ? repliesOf(c) : null;
     return r ? r.blocks.map((b, i) => i) : [null];
   }
   /** The open card's mirrors and slots brought up to its text and its finding, the fields themselves untouched. */
@@ -4627,17 +4581,19 @@
   }
   const shaped = (c) => !!c && (c.bodyShape === "steps" || c.bodyShape === "alts");
   /** The card's replies as the desks read them: per language, the body cut at each marker line, each reply's label and text. */
-  const rpAside = new Map();
+  /* A block's state belongs to what it was drawn from, a window's own copy (w.hold) else the card object, never to a reply id. */
+  const rpKept = new WeakMap();
   function repliesOf(c) {
     const R = cv2Ready();
     if (!R || !c) return null;
-    /* KEPT WHILE IT IS THE NEWER: until its save has gone and come back, it holds what was typed; after, the body read
-       afresh, which is how a change from elsewhere (the undo bar, a merge) reaches the block. */
-    if (S.rp && S.rp.id === c.id && (S.rp.from === c.body || (pending && pending.id === c.id) || S.saving)) return S.rp;
-    /* TWO CARD WINDOWS EACH KEEP THEIR CARD'S BLOCK: the one put aside is taken back while it is still the newer, as above. */
-    if (S.rp && S.rp.id !== c.id) rpAside.set(S.rp.id, S.rp);
-    const aside = rpAside.get(c.id);
-    if (aside && (aside.from === c.body || (pending && pending.id === c.id) || S.saving)) { S.rp = aside; return aside; }
+    const h = (ceHeld(c.id) === c && ceWinOf(c.id) || {}).hold, own = h || c;
+    /* What a window holds typed is drawn from its own patch, so it is there wherever the window comes back from. */
+    const held = h && h.patch.replies && h.patch.replies.shape !== "plain" ? h.patch.replies : null;
+    /* KEPT WHILE IT IS THE NEWER: until a save has gone and come back it holds what was typed; after, the body read afresh. */
+    const was = rpKept.get(own);
+    if (was && (held ? was.src === held : was.from === c.body || (!h && ((pending && pending.id === c.id) || S.saving)))) return (S.rp = was);
+    const kept = (r) => { r.notes = rpNotes(r); rpKept.set(own, r); return (S.rp = r); };
+    if (held) return kept({ id: c.id, shape: held.shape, blocks: held.blocks, from: c.body, src: held });
     const isMark = (t) => !!t && !R.v2Mark(t + "\nx", "\u0001").startsWith("\u0001");
     const langs = Object.keys(c.body || {}), per = {};
     let n = 1;
@@ -4659,14 +4615,11 @@
       langs.forEach((l) => { const r = per[l][i] || { label: "", text: "" }; b.label[l] = r.label; b.text[l] = r.text; });
       blocks.push(b);
     }
-    S.rp = { id: c.id, shape: c.bodyShape || "plain", blocks, from: c.body };
-    S.rp.notes = rpNotes(S.rp);
-    return S.rp;
+    return kept({ id: c.id, shape: c.bodyShape || "plain", blocks, from: c.body });
   }
-  function repliesSave(c) {
-    const r = S.rp;
-    if (!r || r.id !== c.id) return;
-    queueSave(c.id, { replies: { shape: r.shape, blocks: r.blocks } });
+  function repliesSave(c, r) {
+    r.src = { shape: r.shape, blocks: r.blocks };
+    queueSave(c.id, { replies: r.src });
   }
   /** The three shapes, in the one order the editor's block and the New card cover both offer them. */
   const rpShapes = () => [["plain", T("One text")], ["alts", T("Alternatives")], ["steps", T("Steps")]];
@@ -4788,7 +4741,7 @@
   /** The bubble: its head, the hour and the intent, and the card's replies as the test customer gets them in the language shown. */
   function pvHtml(c, pv) {
     const t = vrTest(), req = vrIntentOf(t), ls = langs(), L = ls.indexOf(pv.l) >= 0 ? pv.l : pv.bl; /* plant:pv-lang-of */
-    const r = shaped(c) ? rpNow(c) : null, set = deskSet(c);
+    const r = shaped(c) ? repliesOf(c) : null, set = deskSet(c);
     const ids = boxesOf(c); /* plant:cwd-each */
     const Lp = set ? set.X.cardLang(set.m, set.ctx.langs, L) : L; /* plant:cwd-lock */
     const reply = (i) => {
@@ -5094,7 +5047,7 @@
   /** The reply of a shaped card a Checks row's Jump lands on, or null where the card is plain or the row names no reply. */
   function ckJumpReply(r) {
     const go = r && r.go, c = go && go.section === "cards" && go.field === "body" ? cardById(go.id) : null;
-    if (!c || !shaped(c) || !rpNow(c)) return null;
+    if (!c || !shaped(c) || !repliesOf(c)) return null;
     const p = ckPlaceOf(r);
     return ckReply(c, p, go.lang || p.ls[0] || "");
   }
@@ -5478,14 +5431,14 @@
 
   /* ---- THE CARD AS A WINDOW (board 1018, piece H) -------------------------------------------------------------------------
    *
-   * The card editor is the third of the editors' windows (the host below), never a pane beside the table: the table and the
-   * shelves keep the work area's whole width, and a card picked opens its window over them, or brings it forward.
+   * The card editor is the third of the editors' windows (the host below), never a pane beside the table: the table keeps
+   * the work area's whole width, and a card picked opens its window over it, or brings it forward.
    *
    * A WINDOW PER CARD, as the stack opens one per entry (the host's ED_SHOWN). Its state is S.eds.win[key], {kind: "card", id, lang,
    * folds, staged}: id is the card it shows, null in new mode, of which there is one. S.sel stays what it has always been, the
    * card in hand, which every act of the editor reads: the window in hand sets it (edBind), a press or a key inside a window
    * sets it to that window's card (ceRebind), the window closing clears it (edCloseWin), and a card chosen on the cards screen by
-   * any door (a row, a tile, a Jump, the map's Open in the editor) opens its own window, or brings it forward (ceSync).
+   * any door (a row, a Jump, the map's Open in the editor) opens its own window, or brings it forward (ceSync).
    *
    * THE BODY IS editorHtml, in the sheet's order; the head is the host's, with the card's title and its marks; the foot carries
    * Delete, Duplicate and Retire, the save line, Cancel and Save. The window is drawn again where the pane was (every paint of the
@@ -5636,6 +5589,8 @@
     Object.keys(h.card).forEach((k) => { if (CE_FIELDS.indexOf(k) < 0 && k !== "id" && !(k in now)) { delete h.card[k]; moved = true; } });
     CE_FIELDS.forEach((f) => {
       if (CE_MAPS.indexOf(f) >= 0) {
+        /* Blocks held are a change to the text: its base stays, so a change made elsewhere is seen (ceClash). */
+        if (f === "body" && h.patch.replies && h.patch.replies.shape !== "plain") return;
         const ls = Object.keys(Object.assign({}, now[f], h.base[f]));
         ls.forEach((l) => {
           /* the window's copy is the file's (its refused text written by another Save): nothing is left to save there */
@@ -5707,7 +5662,11 @@
       const landed = await flush();
       if (!landed) { h.patch = mergePatch(was, h.patch); edDraw(key, true); edPlace(); return; } /* plant:es-save-refused */
       const now = savedCard(w.id);
-      if (now) h.base = ceSnap(now);
+      if (now) {
+        h.base = ceSnap(now);
+        /* blocks typed while this Save was under way leave the window's text behind the file's, which would read as a change to send */
+        if (h.patch.replies && h.patch.replies.shape !== "plain") ["body", "bodyShape"].forEach((f) => { if (now[f] !== undefined) h.card[f] = ceCopy({ v: now[f] }).v; });
+      }
     }
     S.err = null;
     edDirtySync(e);
@@ -6178,7 +6137,7 @@
     const f = S.open.lint;
     const vars = {
       CARDS: regInCats(cards().length, shelves().length),
-      /* THE FINDINGS REVIEW HOLDS, and the Library counts: errors, warnings and suggestions. A language awaiting is a state, said by the strip above. */
+      /* THE FINDINGS REVIEW HOLDS, and the Library counts: errors, warnings and suggestions. A language awaiting is a state, said by the list's heading. */
       FINDINGS: C(f.errors + f.warnings + (f.suggestions | 0), "{N} finding", "{N} findings"),
     };
     return (S.open.editions || []).length
@@ -6222,27 +6181,6 @@
     return S.err ? '<div class="dashed" style="margin-top:14px">' + esc(errText()) + "</div>" : "";
   }
 
-  /* THE FILTER IS A STRIP ABOVE THE TABLE AND IT IS GONE WHEN NOTHING IS AWAITING (board 544,
-     frame D). A control in the chrome row would be on the screen whether or not anything waited,
-     which is what this build's own comment says of Duplicate and Delete: a control that is on
-     the screen and does nothing teaches the person nothing. The strip carries the count, the
-     language and the act in one line, and it costs the table one row of height while it is up.
-
-     THE SENTENCE IS THE PUBLISH COVER'S OWN, word for word. The cover already says what a draft
-     is awaiting and the copywriter wrote the Polish for it (board 538); a second sentence for the
-     same fact would be a second vocabulary for it, and two wordings of one state is how a person
-     learns to distrust both. */
-  function awaitStrip() {
-    const rows = awaitsMarked();
-    if (!rows.length) { S.awaitOnly = false; return ""; }
-    const said = rows.map((a) => T("Awaiting its {LANG} text on {CARDS}.", {
-      LANG: langCode(a.lang), CARDS: C(a.cards, "{N} reply", "{N} replies") })).join(" ");
-    return '<div class="strip">' + I("awaiting") + "<span>" + esc(said) + "</span>"
-      + '<span class="spacer"></span>'
-      + '<button class="btn sm" data-act="await-filter">' + I("filter")
-      + esc(S.awaitOnly ? T("Show all") : T("Show only these")) + "</button></div>";
-  }
-
   /* THE SERVICE AS PEOPLE KNOW IT (1c1fef45): cloudOf's sharepoint is a business OneDrive library, and the folder
      the person sees is OneDrive's. A code with no name here takes the nameless sentence. */
   const CLOUD_NAMES = { onedrive: "OneDrive", sharepoint: "OneDrive", gdrive: "Google Drive", dropbox: "Dropbox" };
@@ -6257,11 +6195,6 @@
     const code = S.open.cloud || (S.open.project && S.open.project.cloud);
     return '<div class="strip cloud-alert" data-cloud-project>' + I("warning")
       + "<span>" + esc(cloudSaid(code)) + "</span></div>"; /* plant:c9-cloud-said */
-  }
-
-  /** What sits under the list: a refusal. The lede is the list's last row, and on the shelves under them; a reply's acts are in its editor. */
-  function cardTail(c) {
-    return (S.cardsAs === "shelves" ? '<p class="lede" data-lede="cards" style="margin-top:12px">' + esc(ledeText()) + "</p>" : "") + cardRefusal();
   }
 
   /* ---- a card's life: retired, taken back, and what it has been (board 834, step 6, C07) ----
@@ -6386,6 +6319,24 @@
     const root = document.documentElement;
     if (root && root.style && root.style.setProperty) root.style.setProperty("--undo-lift", (bulk && !bulk.hidden ? Math.ceil(bulk.getBoundingClientRect().height) : 0) + "px");
     if (!liftWatch && bulk && typeof ResizeObserver === "function") { liftWatch = true; new ResizeObserver(undoLift).observe(bulk); }
+    undoClearOfFeet();
+  }
+  /* NOR IS THE OFFER DRAWN OVER AN EDITOR'S FOOT: where it would be, it stands just above that foot until the window goes. */
+  function undoClearOfFeet() {
+    const bar = $("#undo");
+    if (!bar || !bar.style) return;
+    bar.style.bottom = "";
+    if (bar.hidden) return;
+    const h = bar.offsetHeight, left = bar.offsetLeft, right = left + bar.offsetWidth;
+    let top = bar.offsetTop;
+    edBoxes().map((b) => {
+      const foot = b.el.querySelector && b.el.querySelector(".foot");
+      return foot ? { left: b.left, right: b.right, top: b.top + foot.offsetTop * b.scale, bottom: b.bottom } : null;
+    }).filter(Boolean).sort((a, b) => b.top - a.top).forEach((f) => {
+      if (!(left < f.right && right > f.left && top < f.bottom && top + h > f.top)) return;
+      top = f.top - 8 - h;
+      bar.style.bottom = Math.round(window.innerHeight - top - h) + "px";
+    });
   }
   function paintUndo() {
     onScreen("cards");
@@ -6437,17 +6388,17 @@
   const Q_PAUSE_MS = 120;
   let qPaint = null;
 
-  /** A pick on the cards screen: the row's or the tile's mark moved, the lede under the table said again, and the card's window
+  /** A pick on the cards screen: the row's mark moved, what stands under the table said again, and the card's window
    *  opened or brought forward over the table (board 1018, piece H); false where the screen is not the one this can patch. */
   function pickInPlace(id) {
     const c = cardById(id);
-    const pad = $("#main .pad"), held = pad && pad.querySelector(":scope > .pane, :scope > .shv-row");
+    const pad = $("#main .pad"), held = pad && pad.querySelector(":scope > .pane");
     if (!c || S.screen !== "project" || S.section !== "cards" || S.wiz || S.cover || S.find || !held)
       return false;
     onScreen("cards");
     while (held.nextSibling) held.nextSibling.remove();
-    pad.insertAdjacentHTML("beforeend", cardTail(c));
-    /* a row's and a tile's mark is what is chosen (chosenOf), not the card in hand */
+    pad.insertAdjacentHTML("beforeend", cardRefusal());
+    /* a row's mark is what is chosen (chosenOf), not the card in hand */
     const k = ceInto(id);
     ceSelWas = S.sel;
     edBind();
@@ -6496,9 +6447,17 @@
     }
   }
 
-  /** The two ways in, said while a project holds no card and nothing is searched for. */
-  const emptyLede = () => (cards().length || S.q ? "" : '<p class="lede">'
-    + esc(T("Write the first reply with +, or drop a file anywhere on the window to bring its rows in for review.")) + "</p>");
+  /* A search's answer, said once for the ear as the words change: how many replies it shows, and in how many categories. */
+  let saidQ = "";
+  function tellFound(list, groups) {
+    const q = S.q.trim();
+    if (q && q !== saidQ) {
+      const n = groups.filter((g) => g.rows.length).length, found = C(list.length, "{N} reply", "{N} replies");
+      tell(n === 1 ? T("Found: {CARDS}, in one category.", { CARDS: found })
+        : T("Found: {CARDS}, in {N} categories.", { CARDS: found, N: n }));
+    }
+    saidQ = q;
+  }
   function paintCardsOnce() {
     onScreen("cards");
     /* The last retired card restored with Retired or All chosen: the switch leaves the heading and the view is every card. */
@@ -6510,12 +6469,12 @@
     const list = visibleCards(x);
     const c = S.sel ? cardById(S.sel) : null;
     const main = $("#main");
-    if (main && main.classList) main.classList.toggle("rc-on", S.cardsAs !== "shelves");
-    if (S.cardsAs === "shelves") return paintShelves(list, c, x);
+    if (main && main.classList) main.classList.add("rc-on");
     if (S.catSel && !shelves().some((t) => t.id === S.catSel)) S.catSel = null;
     if (S.regRefused && !shelves().some((t) => t.id === S.regRefused.id)) S.regRefused = null;
     const groups = regNow = regGroups(list);
-    const tail = cardTail(c);
+    tellFound(list, groups);
+    const tail = cardRefusal();
     const strip = regHeadHtml(list, groups) + cloudProjectStrip();
     chosenPrune("cards", (id) => !!cardById(id));
     const table = cardsTable(list, x);
@@ -6543,7 +6502,7 @@
    *  again, so whoever types on keeps the caret. A name being typed in a row is left alone, and its end puts text where the field stood
    *  and paints nothing, so after Escape the list stays as it was until the next save or paint. */
   function regFresh() {
-    const table = S.screen === "project" && S.section === "cards" && !S.wiz && !S.find && S.cardsAs !== "shelves" ? $("#main .reg") : null;
+    const table = S.screen === "project" && S.section === "cards" && !S.wiz && !S.find ? $("#main .reg") : null;
     const head = table && grid && grid.table === table ? $("#main .rc-head") : null;
     if (!head || document.querySelector("#main .reg [data-naming]")) return;
     const was = onScreen("cards"), hand = handHeld([head, table]), x = rowCtx(), list = visibleCards(x), groups = regNow = regGroups(list);
@@ -6742,18 +6701,20 @@
   }
   /** Replies moved into a category stand at its end; those all in it already stay where they are. */
   const regEnd = (ids, shelf) => (ids.some((id) => (cardById(id) || {}).shelf !== shelf) ? "" : undefined);
+  /** A category's replies as the list shows them, in the catalog's order: a step is taken past one it does not show. */
+  const regSiblings = (c) => cards().filter((x) => x.shelf === c.shelf && inView(x));
   /** One reply one place up or down among its category's replies, in the catalog's order. */
   function regStep(id, d) {
     const c = cardById(id);
     if (!c || !regFree()) return;
-    const sib = cards().filter((x) => x.shelf === c.shelf), i = sib.indexOf(c), o = sib[i + d];
+    const sib = regSiblings(c), i = sib.indexOf(c), o = sib[i + d];
     if (!o) return;
     regPlace([id], c.shelf, d < 0 ? o.id : (sib[i + 2] || {}).id || "");
   }
   /** What Move up and Move down say where they cannot act on a reply, or "". */
   function regStepOff(c, d) {
     if (!regFree()) return T("The replies are sorted or narrowed; the catalog's order shows while they are not.");
-    const sib = cards().filter((x) => x.shelf === c.shelf), i = sib.indexOf(c);
+    const sib = regSiblings(c), i = sib.indexOf(c);
     return d < 0 && i === 0 ? T("The first reply of its category") : d > 0 && i === sib.length - 1 ? T("The last reply of its category") : "";
   }
   /** Alt and an arrow on a row of the list: the reply or the category one place up or down. */
@@ -6882,31 +6843,6 @@
     if (still()) return opt.fade === false ? null : el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: tier("reveal", 120) });
     return el.animate(frames, { duration: ms, easing: opt.ease || M_EASE, delay: opt.delay || 0, fill: opt.fill || "none" });
   }
-  const rectsOf = (els) => new Map(Array.from(els).map((e) => [e, e.getBoundingClientRect()]));
-  /* Read every position, then write every transform. A write between the reads lays the row out once a tile. */
-  function flipFrom(before, ms, o) {
-    const moves = [];
-    before.forEach((a, el) => {
-      if (!el.isConnected) return;
-      const b = el.getBoundingClientRect();
-      moves.push({ el, dx: a.left - b.left, dy: a.top - b.top });
-    });
-    let i = 0;
-    moves.forEach(({ el, dx, dy }) => {
-      if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) return;
-      glideAnim(el, [{ transform: "translate(" + dx + "px," + dy + "px)" }, { transform: "none" }], ms,
-        Object.assign({}, o, { delay: ((o && o.stagger) || 0) * i++ }));
-    });
-  }
-  /** A number that changes rolls to its new value, down when it falls and up when it rises. */
-  function roll(el, to) {
-    if (!el) return;
-    const from = el.textContent, now = String(to);
-    if (from === now) return;
-    el.textContent = now;
-    const up = +now > +from ? 1 : -1;
-    glideAnim(el, [{ transform: "translateY(" + 60 * up + "%)", opacity: 0 }, { transform: "none", opacity: 1 }], tier("roll", 300));
-  }
   /** A line for the ear, said once into the status region. */
   function tell(line) {
     const box = $("#said");
@@ -6925,13 +6861,8 @@
   const segOn = (sel) => { const s = $(sel), on = s && s.querySelector && s.querySelector("span.on");
     return on && on.getBoundingClientRect ? on.getBoundingClientRect() : null; };
 
-  /* ---- SHELVES (board 862, the designer's frame): the cards as the desk shows them, a shelf per category ----
-   * In the catalog's order, each card a tile of its title and its first words in the category's dress (src/engine.mjs
-   * catLooks). The same list as the table (visibleCards), so a search, a tick and the view read alike in both; a search
-   * folds the shelves it empties to their spines. A card changes category by being carried to another shelf or by Alt
-   * and an arrow, and the move is moveCards: one change, the undo bar's way back. */
+  /* ---- a category's dot (src/engine.mjs catLooks) and a search's words marked ---- */
   const lookOf = (id) => (S.open && S.open.looks && S.open.looks[id]) || null;
-  const hueOf = (id) => { const k = lookOf(id); return k ? String(k.hue) : ""; };
   /** The desk's category dot: the hue with the category's drawing knocked out in white. */
   const dotOf = (id) => { const k = lookOf(id); return k ? '<svg class="cat-dot" data-ec="' + k.hue
     + '" viewBox="0 0 20 20" aria-hidden="true" focusable="false">' + k.icon + "</svg>" : ""; };
@@ -6958,273 +6889,6 @@
     }
     return out + esc(str.slice(at));
   }
-  /** A tile's words: the opening of the text shown, or, where a search found its words further on, their sentence. */
-  function tileWords(c, q) {
-    const b = String(firstText(c.body, shown().concat(langs())) || "").replace(/\s+/g, " ").trim();
-    const terms = qTerms(q);
-    const i = !q ? -1 : !terms ? b.toLowerCase().indexOf(q)
-      : ((Array.from(b.matchAll(/[\p{L}\p{N}]+/gu)).find((m) => { const w = WORDS.foldDiacritics(m[0].toLowerCase());
-        return terms.some((t) => w.indexOf(t) >= 0 || WORDS.wordMatchesTerm(w, t)); }) || { index: -1 }).index);
-    const dot = i < 70 ? -1 : b.lastIndexOf(". ", i);
-    return hitHtml(dot < 0 ? b : b.slice(dot + 2), q);
-  }
-  function tileHtml(c, q, x) {
-    const t = firstText(c.title, x.langs) || c.id;
-    const on = chosenOf("cards").ids.has(c.id);
-    /* A TILE IS A ROW OF REPLIES (the owner's notes, 2026-12-16): a press chooses it (chosenOf), a double click or Enter opens it. */
-    return '<article class="tile' + (on ? " sel" : "") + (c.retired ? " ret" : "") + '" data-ctx="row" data-where="tile"'
-      + ' data-act="row-pick" data-list="cards" data-id="'
-      + esc(c.id) + '" data-ec="' + hueOf(c.shelf) + '" tabindex="0" aria-label="' + esc(t) + '" title="'
-      + esc(T("Alt+Left or Alt+Right moves it to the next category.")) + '">'
-      + tickCell(on, t, "tick", ' data-id="' + esc(c.id) + '"') + '<b class="tile-t">'
-      + (naming("tile", c.id) ? cardNameField(c) : hitHtml(t, q))
-      + (c.commits ? markOf() : "") + '</b><p class="tile-b">' + tileWords(c, q) + "</p>" + tileWhy(c, q) + "</article>";
-  }
-  /** The line under a tile found by a word its title and text do not show, saying where the word is. */
-  function tileWhy(c, q) {
-    const where = q ? hitElsewhere(c, q) : "";
-    return where ? '<span class="tile-why">' + esc(where === "keys" ? T("Found in its keywords") : T("Found in its note"))
-      + "</span>" : "";
-  }
-  /** The shelves in the catalog's order, then one for cards whose category the catalog does not hold. */
-  function shelfRows(list) {
-    const known = new Set(shelves().map((t) => t.id)), by = new Map();
-    list.forEach((c) => { const k = known.has(c.shelf) ? c.shelf : ""; if (!by.has(k)) by.set(k, []); by.get(k).push(c); });
-    const rows = shelves().map((t) => ({ id: t.id, name: label(t), cards: by.get(t.id) || [] }));
-    if (by.has("")) rows.push({ id: "", name: "", cards: by.get("") });
-    return rows;
-  }
-  function shelvesHtml(list, x) {
-    const q = S.q.trim().toLowerCase();
-    return shelfRows(list).map((r) => '<section class="shelf' + (r.cards.length ? "" : " folded") + (r.id ? "" : " bare")
-      + '" data-shelf="' + esc(r.id) + '" data-ec="' + hueOf(r.id) + '" aria-label="' + esc(r.name || T("Category")) + '">'
-      + '<header class="shelf-h">' + dotOf(r.id) + '<span class="shelf-n">' + esc(r.name) + '</span><span class="num">'
-      + r.cards.length + "</span></header>"
-      + '<div class="shelf-spine" aria-hidden="true">' + dotOf(r.id) + "<span>" + esc(r.name) + "</span></div>"
-      + '<div class="shelf-l">' + r.cards.map((c) => tileHtml(c, q, x)).join("") + "</div></section>").join("");
-  }
-  /** Where the shelves stood before a paint: the scroll, each shelf's box, fold, count and scroll, each tile's box. */
-  function shvKept() {
-    const shv = document.getElementById ? document.getElementById("shv") : null;
-    if (!shv || !shv.querySelectorAll) return null;
-    const lists = new Map(), tiles = new Map();
-    Array.from(shv.querySelectorAll(".shelf")).forEach((s) => {
-      const l = s.querySelector(".shelf-l");
-      lists.set(s.getAttribute("data-shelf"), { w: s.offsetWidth, left: s.getBoundingClientRect().left,
-        folded: s.classList.contains("folded"),
-        top: l ? l.scrollTop : 0, n: (s.querySelector(".num") || {}).textContent });
-    });
-    Array.from(shv.querySelectorAll(".tile")).forEach((t) => tiles.set(t.getAttribute("data-id"), t.getBoundingClientRect()));
-    return { left: shv.scrollLeft, lists, tiles };
-  }
-  /* A shelf's fold glides on scaleX from the left edge, at the resize tier. The width is already the
-     CSS end state, and the words are counter-scaled at each sample: a blend of a scale and of its
-     inverse is not the inverse between them. A width key would lay the row out on every frame. */
-  function shvFoldFrames(dx, fromW, toW) {
-    const scale = toW ? fromW / toW : 1, steps = 16, outer = [], inner = [];
-    for (let i = 0; i <= steps; i++) {
-      const p = i / steps, sc = scale + (1 - scale) * p;
-      outer.push({ transform: "translateX(" + (dx * (1 - p)) + "px) scaleX(" + sc + ")", offset: p });
-      inner.push({ transform: "scaleX(" + (1 / sc) + ")", offset: p });
-    }
-    return { outer, inner };
-  }
-  /* Read every spine, then mark. A class written between the reads lays the row out once a spine. */
-  function shvSpineCut(spans) {
-    const list = Array.from(spans);
-    const over = list.map((e) => !!(e && e.parentElement) && e.scrollHeight > e.parentElement.clientHeight - 44);
-    list.forEach((e, i) => e.classList.toggle("cut", over[i]));
-  }
-  /** The shelves as they were put back, and each change played: a shelf folding or opening, a count rolling, a tile
-   *  travelling from where it stood, a tile arriving. */
-  function shvSettle(was, from) {
-    const shv = document.getElementById ? document.getElementById("shv") : null;
-    if (!shv || !was || !shv.querySelectorAll) return;
-    shv.scrollLeft = was.left;
-    const shelves = Array.from(shv.querySelectorAll(".shelf"));
-    shelves.forEach((s) => {
-      const w = was.lists.get(s.getAttribute("data-shelf")), l = s.querySelector(".shelf-l"), n = s.querySelector(".num");
-      if (!w) return;
-      if (l) l.scrollTop = w.top;
-      if (n && w.n != null && w.n !== n.textContent) { const to = n.textContent; n.textContent = w.n; roll(n, to); }
-    });
-    const shelfNow = shelves.map((s) => ({ s, toW: s.offsetWidth, rect: s.getBoundingClientRect(),
-      was: was.lists.get(s.getAttribute("data-shelf")) }));
-    /* A tile with nowhere to travel from is not measured: the box read would lay out a tile the page has skipped.
-       A tile that travels is read here, before any shelf's transform is written. */
-    const tileNow = Array.from(shv.querySelectorAll(".tile")).map((t) => {
-      const id = t.getAttribute("data-id"), a = (from && from.get(id)) || was.tiles.get(id);
-      return { t, id, a, b: a ? t.getBoundingClientRect() : null };
-    });
-    const shelfDx = new Map();
-    const ms = tier("resize", 200);
-    shelfNow.forEach(({ s, toW, rect, was: w }) => {
-      if (!w || w.left == null) return;
-      const dx = w.left - rect.left, fold = w.folded !== s.classList.contains("folded");
-      if (!fold && Math.abs(dx) < 0.5) return;
-      shelfDx.set(s, dx);
-      if (fold && w.w > 0 && toW > 0 && Math.abs(w.w - toW) > 0.5) {
-        const frames = shvFoldFrames(dx, w.w, toW);
-        const kids = Array.from(s.children);
-        /* A fold keeps the spine's words centred in the frame; an opening keeps the title's start. */
-        const origin = toW < w.w ? "center center" : "left center";
-        kids.forEach((child) => { child.style.transformOrigin = origin; });
-        const played = glideAnim(s, frames.outer, ms, { fade: false });
-        kids.forEach((child) => glideAnim(child, frames.inner, ms, { fade: false }));
-        const clear = () => kids.forEach((child) => { child.style.transformOrigin = ""; });
-        if (played && played.finished) played.finished.then(clear, clear); else clear();
-      } else if (Math.abs(dx) > 0.5)
-        glideAnim(s, [{ transform: "translateX(" + dx + "px)" }, { transform: "none" }], ms, { fade: false });
-    });
-    const travel = tier("travel", 371);
-    let born = 0;
-    tileNow.forEach(({ t, a, b }) => {
-      if (!a) { glideAnim(t, [{ opacity: 0, transform: "translateY(4px)" }, { opacity: 1, transform: "none" }], tier("move", 180),
-        { delay: 40 + 22 * Math.min(born++, 12) }); return; }
-      const shelf = t.closest ? t.closest(".shelf") : null;
-      const along = shelf && shelfDx.has(shelf) ? shelfDx.get(shelf) : 0;
-      const dx = a.left - b.left - along, dy = a.top - b.top;
-      if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5)
-        glideAnim(t, [{ transform: "translate(" + dx + "px," + dy + "px)" }, { transform: "none" }], travel);
-    });
-  }
-  function paintShelves(list, c, x) {
-    const was = shvKept();
-    $("#main").innerHTML = '<div class="pad shv-pad">' + awaitStrip() + cloudProjectStrip() + emptyLede() + '<div class="shv-row">'
-      + '<div class="shv" id="shv">' + shelvesHtml(list, x) + "</div></div>"
-      + cardTail(c) + "</div>";
-    ceRepaint(c);
-    chosenPrune("cards", (id) => !!cardById(id));
-    wireRows($("#shv"), "cards", (id) => cardEditMany([id]), cardRowsMenu);
-    shvSettle(was, null);
-    shvSpineCut(document.querySelectorAll("#shv .shelf-spine span"));
-    const q = S.q.trim();
-    if (q && q !== shvAsked) {
-      const n = shelfRows(list).filter((r) => r.cards.length).length, found = C(list.length, "{N} reply", "{N} replies");
-      tell(n === 1 ? T("Found: {CARDS}, in one category.", { CARDS: found })
-        : T("Found: {CARDS}, in {N} categories.", { CARDS: found, N: n }));
-    }
-    shvAsked = q;
-  }
-  let shvAsked = "";
-
-  /* CARRYING A TILE. Past five pixels the tile lifts out of its shelf and follows the hand; the gap it leaves goes to
-     where the card will stand in the shelf under the hand, which is its place in the file, so nothing jumps after
-     the drop. Released over another shelf it moves there; anywhere else it goes home. */
-  let carry = null;
-  function shvDown(e) {
-    if (e.target && e.target.closest && e.target.closest("[data-naming], .cbx")) return;
-    const tile = e.button === 0 && e.target && e.target.closest ? e.target.closest("#shv .tile") : null;
-    if (!tile || S.cover || S.tour != null) return;
-    carry = { tile, x0: e.clientX, y0: e.clientY, live: false, over: null };
-  }
-  function shvLift() {
-    const t = carry.tile, r = t.getBoundingClientRect();
-    const gap = document.createElement("div");
-    gap.className = "tile-gap"; gap.style.height = r.height + "px";
-    t.before(gap);
-    Object.assign(carry, { live: true, gap, from: t.closest(".shelf"), dx: carry.x0 - r.left, dy: carry.y0 - r.top });
-    t.classList.add("carried");
-    t.style.width = r.width + "px"; t.style.left = r.left + "px"; t.style.top = r.top + "px";
-    document.body.append(t);
-    document.documentElement.classList.add("carrying");
-    requestAnimationFrame(() => { if (carry && carry.tile === t) t.classList.add("lift"); });
-  }
-  /** Where the card would stand among a shelf's tiles: after every tile that comes before it in the file. */
-  function shvSpot(list, id) {
-    const order = new Map(cards().map((c, i) => [c.id, i])), mine = order.get(id);
-    const tiles = Array.from(list.querySelectorAll(".tile"));
-    return tiles.find((t) => order.get(t.getAttribute("data-id")) > mine) || null;
-  }
-  function shvDrag(x, y) {
-    const t = carry.tile;
-    t.style.left = x - carry.dx + "px"; t.style.top = y - carry.dy + "px";
-    const under = document.elementFromPoint(x, y), s = under && under.closest ? under.closest("#shv .shelf:not(.bare)") : null;
-    if (s !== carry.over) {
-      if (carry.over) carry.over.classList.remove("over");
-      carry.over = s;
-      if (s && s !== carry.from) s.classList.add("over");
-      const list = (s || carry.from).querySelector(".shelf-l"), spot = shvSpot(list, t.getAttribute("data-id"));
-      const moving = Array.from(document.querySelectorAll("#shv .tile"));
-      const before = rectsOf(moving);
-      if (s && s.classList.contains("folded")) s.classList.remove("folded");
-      list.insertBefore(carry.gap, spot);
-      flipFrom(before, tier("move", 180));
-    }
-    const shv = $("#shv"), r = shv.getBoundingClientRect();
-    if (x > r.right - 56) shv.scrollLeft += 14; else if (x < r.left + 56) shv.scrollLeft -= 14;
-  }
-  function shvDropFrames(left, top, gapLeft, gapTop) {
-    return [
-      { transform: "translate(0px,0px) rotate(-1.6deg) scale(1.035)" },
-      { transform: "translate(" + (gapLeft - left) + "px," + (gapTop - top) + "px)" }
-    ];
-  }
-  function shvUp(e) {
-    const c = carry;
-    carry = null;
-    if (!c || !c.live) return;
-    if (e && e.type === "pointercancel" && c.over) { c.over.classList.remove("over"); c.over = null; }
-    /* the click this release makes is the carry's, not a pick */
-    const eat = (e) => { e.stopPropagation(); e.preventDefault(); };
-    addEventListener("click", eat, true);
-    setTimeout(() => removeEventListener("click", eat, true), 0);
-    const { tile, gap, from } = c, to = c.over && c.over !== from ? c.over : null;
-    if (c.over) c.over.classList.remove("over");
-    const g = gap.getBoundingClientRect();
-    /* The drop rides on transform. left and top lay the carried tile out; the tilt it held
-       is the first sample, and it ends on the gap. */
-    const fromLeft = parseFloat(tile.style.left), fromTop = parseFloat(tile.style.top);
-    const startLeft = Number.isFinite(fromLeft) ? fromLeft : g.left;
-    const startTop = Number.isFinite(fromTop) ? fromTop : g.top;
-    tile.style.transition = "none";
-    const a = glideAnim(tile, shvDropFrames(startLeft, startTop, g.left, g.top),
-      tier("move", 180) + 60, { fill: "forwards", fade: false });
-    tile.classList.remove("lift");
-    const home = () => {
-      if (a) a.cancel();
-      tile.classList.remove("carried"); tile.removeAttribute("style");
-      gap.replaceWith(tile);
-      document.documentElement.classList.remove("carrying");
-      if (to) shvMoveTo(tile.getAttribute("data-id"), to.getAttribute("data-shelf"));
-      else paintCards();   /* a shelf the hand opened on the way folds again */
-    };
-    if (a) a.finished.then(home, home); else home();
-  }
-  /** The keyboard's carry: Alt and an arrow move the focused tile to the next open shelf that way. */
-  function shvKey(e) {
-    if (e.target && e.target.closest && e.target.closest("[data-naming]")) return;
-    const t = e.target && e.target.closest ? e.target.closest("#shv .tile") : null;
-    const isShelfL = typeof StudioKeys !== "undefined" && StudioKeys.matchKey ? StudioKeys.matchKey(e, "shelfMoveLeft") : (e.altKey && !e.ctrlKey && !e.metaKey && e.key === "ArrowLeft");
-    const isShelfR = typeof StudioKeys !== "undefined" && StudioKeys.matchKey ? StudioKeys.matchKey(e, "shelfMoveRight") : (e.altKey && !e.ctrlKey && !e.metaKey && e.key === "ArrowRight");
-    if (!t || (!isShelfL && !isShelfR)) return;
-    e.preventDefault();
-    const open = Array.from(document.querySelectorAll("#shv .shelf:not(.folded):not(.bare)"));
-    const to = open[open.indexOf(t.closest(".shelf")) + (isShelfR ? 1 : -1)];
-    if (to) shvMoveTo(t.getAttribute("data-id"), to.getAttribute("data-shelf"), true);
-  }
-  /** A card to another shelf: shown there at once, then written as one change with its own line on the undo bar. */
-  async function shvMoveTo(id, shelf, keyed) {
-    const c = savedCard(id), dir = S.open && S.open.dir;
-    if (!c || !dir || c.shelf === shelf) return;
-    const was = c.shelf;
-    c.shelf = shelf;
-    paintCards();
-    const tile = document.querySelector('#shv .tile[data-id="' + CSS.escape(id) + '"]');
-    if (tile && keyed) tile.focus({ preventScroll: false });
-    if (tile) glideAnim(tile, [{ boxShadow: "inset 0 3px 0 var(--ecat),0 14px 30px rgba(15,23,42,.22)" },
-      { boxShadow: "inset 0 3px 0 var(--ecat),0 1px 2px rgba(15,23,42,.06)" }], tier("celebrate", 420), { fade: false });
-    await flush();
-    const r = await API.moveCards(dir, [id], shelf);
-    if (!onDir(dir)) return;
-    if (!r || r.error) { c.shelf = was; S.err = errOf(r); paintMain(); return; }
-    if (r.refused) { c.shelf = was; paintCards(); return; }
-    S.err = null; tookBulk(r);
-    const t = shelves().find((x) => x.id === shelf);
-    if (S.undo) S.undo.said = T("Moved “{TITLE}” to “{CATEGORY}”.", { TITLE: firstText(c.title) || id, CATEGORY: t ? label(t) : shelf });
-    paintUndo(); touchRail();
-    tell(S.undo ? S.undo.said : "");
-  }
 
   /* ---- bulk upkeep: ticks, find and replace, and the sheet round trip (board 834, step 10, C09) ----
    * THE CARDS TABLE HAS A TICK COLUMN, and with any ticked a bar at the foot acts on them as ONE change each
@@ -7238,7 +6902,7 @@
     const x = ctx || rowCtx();
     const q = S.q.trim().toLowerCase();
     const sh = q ? tagHay() : null;
-    /* "Show only these" has no control once nothing waits, so it ends there. */
+    /* The heading's chip for texts missing is gone once nothing waits, so its filter ends there. */
     if (S.awaitOnly && !x.wait.size) S.awaitOnly = false;
     /* Waiting to be published keeps the replies the changed-since read names, retired ones too, whatever the view. */
     const w = S.regWait ? regSinceOf() : null;
@@ -7407,6 +7071,9 @@
     if (all.every((x) => x.retired)) acts.push({ label: T("Restore"), glyph: I("restore"), run: () => (many ? cardsEach(API.restoreCard, ids, true) : cardVerb(API.restoreCard, ids[0])), bar: "bulk-restore" });
     if (all.every((x) => isCardPublished(x) && !x.retired)) acts.push({ label: T("Retire"), run: () => onThese(API.retireCards, ids), danger: true, bar: "bulk-retire" });
     if (all.every((x) => !isCardPublished(x))) acts.push({ label: many ? T("Delete") : T("Delete reply"), glyph: I("delete"), run: () => onThese(API.deleteCards, ids), danger: true, bar: "bulk-delete" });
+    /* a selection of both kinds can be neither retired nor deleted: Retire stands greyed and says why */
+    else if (all.some((x) => !isCardPublished(x))) acts.push({ label: T("Retire"), run: () => {}, danger: true, bar: "bulk-retire",
+      off: T("Published replies are retired and new ones deleted, so select one kind at a time.") });
     return acts;
   }
   /** The menu of a row of Replies: what can be done to every row selected, headed by their count, or to the row alone with its own acts. */
@@ -7418,7 +7085,7 @@
     const l = cardTitleLang(c), rename = () => nameStart("card", id);
     acts.splice(1, 0, { label: T("Rename"), glyph: I("rename"), run: rename, key: keyLabel("rename", "F2") });
     /* a reply's place among its category's replies, in the catalog's order: greyed with the reason where it cannot move */
-    if (S.cardsAs !== "shelves") acts.splice(4, 0, { label: T("Move up"), glyph: I("move-up"), run: () => regStep(id, -1), key: "Alt+Up", off: regStepOff(c, -1) },
+    acts.splice(4, 0, { label: T("Move up"), glyph: I("move-up"), run: () => regStep(id, -1), key: "Alt+Up", off: regStepOff(c, -1) },
       { label: T("Move down"), glyph: I("move-down"), run: () => regStep(id, 1), key: "Alt+Down", off: regStepOff(c, 1) });
     acts.push({ label: T("Show on the Paths map"), glyph: I("paths"), run: () => pathsOpen(id) });
     return { copy: [[T("Copy the title"), text(c.title, l)], [T("Copy the text"), text(c.body, l)], [T("Copy the id"), id]], acts, rename };
@@ -7505,7 +7172,8 @@
       /* THE MOVE IS A SELECT WEARING A BUTTON'S FACE: choosing a category is the whole act; its first option is the button's word. */
       ? '<span class="btn sm sel-move">' + a.glyph + '<select id="bulkMove" aria-label="' + esc(a.label) + '"><option value="">' + esc(a.label) + "</option>"
         + shelves().map((t) => '<option value="' + esc(t.id) + '">' + esc(label(t)) + "</option>").join("") + "</select></span>"
-      : '<button class="btn sm" data-act="' + a.bar + '"' + (a.bar === "sel-act" ? ' data-i="' + acts.indexOf(a) + '"' : "") + ">" + (a.glyph || "") + esc(a.label + took) + "</button>");
+      : '<button class="btn sm" data-act="' + a.bar + '"' + (a.bar === "sel-act" ? ' data-i="' + acts.indexOf(a) + '"' : "")
+        + (a.off ? ' disabled title="' + esc(a.off) + '"' : "") + ">" + (a.glyph || "") + esc(a.label + took) + "</button>");
     bar.classList.add("picked");
     bar.innerHTML = '<b title="' + esc(T("Shift+click selects a range")) + '">' + esc(sel.said(n)) + "</b>"
       + (off || only ? '<button class="sel-off" data-act="sel-show" aria-pressed="' + only + '">' + (off ? esc(T("{N} of them not shown", { N: off })) + " · " : "")
@@ -7572,7 +7240,7 @@
     if (r.langs) S.open.langs = r.langs;
     if (r.changes != null) S.open.changes = r.changes;
     listedTook(r);
-    S.undo = !r.undone && r.did ? { dir: S.open.dir, bulk: true, whole: WHOLE_DID.indexOf(r.did.kind) >= 0, said: bulkSaid(r.did),
+    S.undo = !r.undone && r.did ? { dir: S.open.dir, bulk: true, renamed: r.did.renamed, whole: WHOLE_DID.indexOf(r.did.kind) >= 0, said: bulkSaid(r.did),
       restores: r.restores || [] } : null;
     pruneTicks();
     if (S.sel && !cardById(S.sel)) S.sel = null;
@@ -7616,8 +7284,10 @@
 
   /* ---- find and replace ---- */
 
-  const findOpts = () => ({ find: S.q, whole: S.find.whole, matchCase: S.find.matchCase });
-  const findKey = () => JSON.stringify([S.q, S.find.whole, S.find.matchCase]);
+  /* a replacement holding "]" is no replacement for an alternative's label (src/bulk.mjs), so the rows are found knowing of it */
+  const findSealed = () => String(S.find.to || "").indexOf("]") >= 0;
+  const findOpts = () => Object.assign({ find: S.q, whole: S.find.whole, matchCase: S.find.matchCase }, findSealed() ? { replace: "]" } : {});
+  const findKey = () => JSON.stringify([S.q, S.find.whole, S.find.matchCase, findSealed()]);
   /** Whether the rows on screen are the ones the search as it stands now found; while a new one is on its way, Replace waits. */
   const findReady = () => !!(S.find && S.find.rows) && S.find.got === findKey();
 
@@ -7853,7 +7523,7 @@
   /** The scenarios the table shows under the search bar's words, and the categories the Replies list shows while something narrows it;
    *  every one otherwise. */
   function visibleTags(kind) {
-    if (kind === "shelf" && S.section === "cards" && S.cardsAs !== "shelves" && (regNarrowed() || S.cardView === "retired"))
+    if (kind === "shelf" && S.section === "cards" && (regNarrowed() || S.cardView === "retired"))
       return regGroups(visibleCards()).map((g) => g.t).filter(Boolean);
     const here = kind === "request" && S.section === "intents", q = here ? S.q.trim().toLowerCase() : "";
     const only = here ? onlyOf(kind) : null;
@@ -8814,6 +8484,25 @@
     held.forEach((w) => { delete w.deleting; });
     place.undo = held.length ? { dir, eds: held.map((w) => ({ kind: w.kind, w })), said: held.length === 1 ? T("Editor closed") : T("Editors closed") } : null;
   }
+  /* A VARIABLE RENAMED IS RENAMED IN WHAT THE CATALOG'S OPEN EDITORS HOLD TOO, or their Save would write the old name back. */
+  function edRenameHeld(dir, from, to) {
+    const e = S.eds && S.eds.dir === dir ? S.eds : S.tabs.map((t) => t.place && t.place.eds).find((x) => x && x.dir === dir);
+    if (!e) return;
+    const re = new RegExp("(?<!\\{)\\{" + from + "(?=[:}])", "g");
+    const swap = (o) => (typeof o === "string" ? o.replace(re, "{" + to) : Array.isArray(o) ? o.map(swap)
+      : o && typeof o === "object" ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k, swap(v)])) : o);
+    Object.keys(e.win).forEach((k) => {
+      const w = e.win[k], h = w && w.hold;
+      if (!w) return;
+      if (h) {
+        [h.card, h.base].forEach((c) => ["title", "body"].forEach((f) => { if (c[f] !== undefined) c[f] = swap(c[f]); }));
+        h.patch = swap(h.patch);
+      }
+      if (w.staged) w.staged = swap(w.staged);
+      if (w.base) w.base = swap(w.base);   /* a scenario's or a category's window */
+      edDrawn[k] = null;
+    });
+  }
   /** Undo: the windows come back as they were left, typing and all. */
   function edUndo() {
     const list = S.undo && S.undo.eds ? S.undo.eds : [];
@@ -9073,6 +8762,39 @@
   /* What stood on screen at the last placing, and which windows were minimised then: the flights are read from the difference. */
   let edMinWas = new Set();
 
+  /** Each window standing, where it is placed (not a copy of it in flight). */
+  function edBoxes() {
+    const host = $("#eds");
+    const at = host && !host.hidden && edsUp() && host.getBoundingClientRect ? host.getBoundingClientRect() : null;
+    return (at ? edLast.items : []).map((i) => {
+      const el = edEl(i.key);
+      if (!el || el.hidden) return null;
+      const left = at.left + i.x, top = at.top + i.y;
+      return { el, scale: i.scale, left, top, right: left + edLast.w * i.scale, bottom: top + el.offsetHeight * i.scale };
+    }).filter(Boolean);
+  }
+  /* A ROUND BUTTON IS ALWAYS IN SIGHT AND IN ITS PLACE, AND AN EDITOR GIVES IT ROOM: what each drawn one takes, its count pill too,
+     read from the row's layout, so that one still arriving counts where it will stand. */
+  function discRects() {
+    const box = $("#discs");
+    if (!box || box.hidden || typeof box.querySelectorAll !== "function" || !box.getBoundingClientRect) return [];
+    const at = box.getBoundingClientRect();
+    return [].concat(...Array.from(box.querySelectorAll(".disc"))
+      .filter((d) => d.offsetWidth && (!d.classList.contains("q") || d.classList.contains("on")))
+      .map((d) => {
+        const left = at.left + d.offsetLeft, top = at.top + d.offsetTop, one = { left, top, right: left + d.offsetWidth };
+        const pill = d.querySelector(".ec");
+        return pill && pill.offsetWidth ? [one, { left: left + pill.offsetLeft, right: left + pill.offsetLeft + pill.offsetWidth, top: top + pill.offsetTop }] : [one];
+      }));
+  }
+  /* what the last placing gave room to; a button that has since come or gone places the windows again */
+  let edRoomFor = "[]";
+  function edRoomAgain() {
+    if (edsUp() && edLast.items.length && JSON.stringify(discRects()) !== edRoomFor) edPlace();
+  }
+  /* a window grows as it is typed in, which places nothing again */
+  const edWatch = typeof ResizeObserver === "function" ? new ResizeObserver(() => undoLift()) : null;
+
   /** Where every window stands, by the stack's layout() over the host's measured room. Moves nothing but styles and classes. */
   function edPlace() {
     const host = $("#eds"), e = edsHere();
@@ -9099,6 +8821,8 @@
       if (h > 0) e.heights[r.key] = h;
     });
     const lay = EDS.layout(st, { W, H, w, band, heights: e.heights });
+    const discs = discRects(), hx = hr ? hr.left : 0, hy = hr ? hr.top : 0;
+    edRoomFor = JSON.stringify(discs);
     const floor = band + EDS.EDGE, foot = H - EDS.EDGE;
     const items = lay.items.slice();
     /* Alone: the one showing stands where a dialog stands, centred, from under the band. */
@@ -9109,6 +8833,19 @@
         items.push({ key: one.key, kind: one.kind, x: Math.round((W - w) / 2), y: top, room: foot - top, scale: 1, back: false });
       }
     }
+    /* THE ROOM LEFT: a window that would meet a round button ends above it. Alone or in a row the windows first rise into what is free
+       over them, keeping one top, and are shortened only for the rest. */
+    const lowest = (it) => {
+      const s = it.scale || 1, left = hx + it.x + (st.show ? 0 : w * (1 - s) / 2);
+      return discs.reduce((low, d) => (d.left - EDS.EDGE < left + w * s && d.right + EDS.EDGE > left ? Math.min(low, d.top - hy - EDS.EDGE) : low), foot);
+    };
+    const stood = items.filter((i) => !i.off);
+    if (lay.mode !== "stack" && !st.show && stood.length) {
+      const fits = Math.min(...stood.map((i) => lowest(i) - Math.min(e.heights[i.key] || 0, foot - floor)));
+      const y = Math.max(floor, Math.min(stood[0].y, fits));
+      stood.forEach((i) => { i.room += i.y - y; i.y = y; });
+    }
+    stood.forEach((i) => { i.room = Math.min(i.room, (lowest(i) - i.y) / (i.scale || 1)); });
     const multi = lay.mode === "row" || lay.mode === "stack";
     host.classList.toggle("rest", st.rest && !st.show);
     host.classList.toggle("show", st.show);
@@ -9144,6 +8881,8 @@
     });
     edLast = { mode: st.rest && !st.show ? "rest" : lay.mode, W, H, band, w,
       items: items.filter((i) => !i.off).map((i) => ({ key: i.key, kind: i.kind, x: i.x, y: i.y, scale: i.scale || 1, back: !!i.back, pick: !!i.pick, changed: !!i.changed })) };
+    if (edWatch) edMade.forEach((k) => { const el = edEl(k); if (el) edWatch.observe(el); });
+    undoLift();
     /* THE FLIGHTS: a window minimised since the last placing flies to the button, one brought back flies out of it, and the
        showcase opening brings its windows in. */
     const ghosts = before.filter((x) => { const r = edRec(e, x.key); return r && r.min && !edMinWas.has(x.key); })
@@ -9214,7 +8953,7 @@
     host.classList.toggle("held", up && !!S.cover);
     host.inert = up && !!(S.cover || S.soBusy); /* plant:edh-held */
     document.body.classList.toggle("eds-up", up && !S.cover && !e.st.rest && !e.st.show);
-    if (!up) { edMade.forEach((k) => { const el = edEl(k); if (el) el.hidden = true; }); edLast = { mode: "", items: [] }; return; }
+    if (!up) { edMade.forEach((k) => { const el = edEl(k); if (el) el.hidden = true; }); edLast = { mode: "", items: [] }; undoLift(); return; }
     edDirtySync(e);
     e.st.wins.forEach((r) => { if (e.win[r.key]) edDraw(r.key, false); });
     edSaidInPlace();
@@ -9325,7 +9064,7 @@
       return;
     }
     /* THE EDITOR'S CHORDS, from a window with the keyboard (edChord). Taken before the page's Alt chords below: the Next cards list's
-       and the shelves' own are scoped to where they work, and this is scoped to here. */
+       own is scoped to where it works, and this is scoped to here. */
     const chord = edChordOf(ev);
     if (chord && !st.show && edChord(chord, ev.target)) { take(); return; } /* plant:ech-take */
     if (ev.ctrlKey || ev.altKey || ev.metaKey) return;
@@ -9923,8 +9662,12 @@
     if (Object.keys(next).length) r.draft.variables = next; else delete r.draft.variables;
     job.variables = vrCopy(next); job.base = file;
   }
-  /** Every waiting edit of the variables, one project's after another's, the ones left behind first. True when none is left unsaved. */
   async function flushVars() {
+    if (varRenaming) await varRenaming;
+    return flushVarsNow();
+  }
+  /** Every waiting edit of the variables, one project's after another's, the ones left behind first. True when none is left unsaved. */
+  async function flushVarsNow() {
     if (readingAgain) await readingAgain; /* a whole block is sent only over the file as it was read last */
     const jobs = Array.from(varsKept.values()).concat(varsPending ? [varsPending] : []);
     if (!jobs.length) return true;
@@ -10336,9 +10079,40 @@
       + '<button class="btn" data-act="vr-new">' + I("add") + esc(T("New variable")) + "</button></div>"
       /* over the list, which is longer than the window */
       + (S.err ? '<div class="dashed" style="margin:0 0 14px">' + esc(errText()) + "</div>" : "")
+      + vrUsedHtml()
       + '<div class="vr-work">' + vrListHtml() + vrOpenHtml() + "</div>"
       + "</div>";
     edReportUnsaved(); /* a new variable begun, or let go, by a press here */
+  }
+
+  /** Where the variable's token stands, a doubled brace aside: the replies as {id, title}, then as {title, kind} the quick facts, the
+   *  scenarios' texts and the other variables' words. */
+  function vrUses(n) {
+    const re = new RegExp("(?<!\\{)\\{" + n + "(?=[:}])");
+    const holds = (o) => !!o && Object.values(o).some((v) => typeof v === "string" && re.test(v));
+    const replies = cards().filter((c) => holds(c.title) || holds(c.body)
+      || ((c.replies && c.replies.blocks) || []).some((b) => b && (holds(b.text) || holds(b.label))))
+      .map((c) => ({ id: c.id, title: titleShown(c) || c.id }));
+    const facts = re.test(String((S.open.draft || {}).facts || "")) ? [{ title: T("Quick facts"), kind: "" }] : [];
+    const scenarios = intents().filter((t) => holds(t.clause) || holds(t.topic) || holds(t.action))
+      .map((t) => ({ title: intentLabel(t), kind: T("Scenarios") }));
+    const variables = (vrVars().list || []).filter((d) => d && d.name !== n && (d.rules || []).some((r) => r && holds(r.write)))
+      .map((d) => ({ title: "{" + d.name + "}", kind: T("Variables") }));
+    return replies.concat(facts, scenarios, variables);
+  }
+  /** Why a Delete was refused, with the replies that hold the variable, as a scenario's deletion lists them; gone once none does. */
+  function vrUsedHtml() {
+    const n = S.vr.used, list = n && n === S.vr.name ? vrUses(n) : [];
+    if (!list.length) return "";
+    const VAR = { VAR: "{" + n + "}" };
+    return '<div class="vr-used" style="margin:0 0 14px"><div class="dashed">'
+      + esc(list.some((c) => c.id) ? T("Not deleted, because replies still use {VAR}.", VAR) : T("Not deleted, because the catalog still uses {VAR}.", VAR))
+      + "</div>"
+      + '<div class="pane" style="margin-top:14px"><table>' + (list.every((c) => c.id) ? "<tr><th>" + esc(T("Reply")) + "</th><th></th></tr>" : "")
+      + list.map((c) => '<tr><td class="t-title">' + esc(c.title) + "</td>"
+        + '<td style="text-align:right">' + (c.id ? '<button class="btn sm" data-act="jump" data-id="' + esc(c.id) + '">' + esc(T("Jump to it"))
+          + "</button>" : esc(c.kind)) + "</td></tr>").join("")
+      + "</table></div></div>";
   }
 
   /* ---- the acts ------------------------------------------------------------------------------------ */
@@ -10455,7 +10229,7 @@
         paintCover();
         return;
       }
-      S.vr.name = v; S.vr.menu = null; S.vr.typedName = null; S.vr.hours = null;
+      S.vr.name = v; S.vr.menu = null; S.vr.typedName = null; S.vr.hours = null; S.vr.used = null;
       if (S.vr.name) S.vr.fresh = null;
       paintMain();
     },
@@ -10485,6 +10259,12 @@
     },
     "vr-del": () => {
       const n = S.vr.name, next = vrCopy(vrVars());
+      if (vrUses(n).length) {  /* a variable replies use is kept, and they are listed */
+        S.vr.used = n; paint();
+        const said = document.querySelector("#main .vr-used");
+        if (said && said.scrollIntoView) said.scrollIntoView({ block: "center" });
+        return;
+      }
       next.list = (next.list || []).filter((d) => d && d.name !== n);
       vrPut(next, T("Deleted the variable {VAR}.", { VAR: "{" + n + "}" }));
       S.vr.name = "NAME_VOCATIVE";
@@ -10541,10 +10321,63 @@
     "vr-ins": (el) => vrInsTake(el.getAttribute("data-v")),
   };
 
-  /* Leaving the name field ends that typing: a later refused name puts back the name the variable has now (rename review 12). */
+  /* Leaving the name field ends that typing, and a saved variable's new name is taken up there (vrRename). */
   function vrNameLeave(e) {
     const t = e && e.target;
-    if (t && t.getAttribute && t.getAttribute("data-vr") === "name" && S.vr) S.vr.typing = null; /* plant:vr-name-leave */
+    if (!t || !t.getAttribute || t.getAttribute("data-vr") !== "name" || !S.vr) return;
+    const ty = S.vr.typing, to = S.vr.typedName;
+    S.vr.typing = null; /* plant:vr-name-leave */
+    if (!ty || ty.was == null || !to || to === ty.was || vrNameSaid(to, ty.was) || !S.open) return;
+    const page = S.vr, dir = S.open.dir;
+    varRenaming = (async () => {
+      await 0; /* a repaint that takes the field off and puts it back under the hand is no leaving */
+      const now = document.querySelector('#main input[data-vr="name"]');
+      if (now && now === document.activeElement && S.vr === page) { page.typing = ty; return; }
+      if (S.open && S.open.dir === dir) await vrRename(page, ty.was, to);
+    })().catch((err) => { S.err = errOf({ error: String((err && err.message) || err) }); paint(); })
+      .finally(() => { varRenaming = null; });
+  }
+  let varRenaming = null;
+  /* A NAME TYPED AND STILL IN ITS FIELD IS A WAITING EDIT, as the other fields' are: the window closing or another catalog opening takes it. */
+  function vrNamePending() {
+    const ty = S.vr && S.vr.typing, to = S.vr && S.vr.typedName;
+    return S.open && ty && ty.was != null && to && to !== ty.was && !vrNameSaid(to, ty.was) ? { page: S.vr, from: ty.was, to } : null;
+  }
+  function vrNameTake() {
+    const p = vrNamePending();
+    if (!p) return;
+    p.page.typing = null;
+    varRenaming = vrRename(p.page, p.from, p.to)
+      .catch((err) => { S.err = errOf({ error: String((err && err.message) || err) }); paint(); })
+      .finally(() => { varRenaming = null; });
+  }
+  /* A press under way is let finish before a repaint, or it would take the thing pressed from under the pointer. */
+  let pressing = false;
+  document.addEventListener("pointerdown", () => { pressing = true; }, true);
+  ["pointerup", "pointercancel"].forEach((k) => document.addEventListener(k, () => { pressing = false; }, true));
+  const pressOver = () => (pressing ? new Promise((ok) => document.addEventListener("pointerup", () => setTimeout(ok, 0), { once: true })) : Promise.resolve());
+  /** A saved variable renamed in its definition and every place its token stands, one change the undo bar takes back. The page takes the
+   *  name first, so an edit made before the answer goes under it. */
+  async function vrRename(page, from, to) {
+    const dir = S.open.dir, d = vrListOf().find((x) => x && x.name === from);
+    if (!d) return;
+    const sent = [flush(), flushFacts(), flushVarsNow()]; /* each takes what waits before the first await */
+    d.name = to; page.typedName = null;
+    if (page.name === from) page.name = to;
+    await Promise.all(sent);
+    const r = await API.renameVariable(dir, from, to);
+    if (r && !r.error && !r.refused) edRenameHeld(dir, from, to);
+    await pressOver();
+    if (!onDir(dir)) return;
+    if (!r || r.error || r.refused) {
+      d.name = from;
+      if (page.name === to) page.name = from;
+      if (r && r.error) S.err = errOf(r);
+      paint();
+      return;
+    }
+    vrWaitingOver({ dir, draft: r.draft }); /* an edit made meanwhile stays over the answer */
+    S.err = null; tookBulk(r); paint();
   }
   document.addEventListener("focusout", vrNameLeave);
   /* A field of the open variable typed into: the words and names save without a repaint, so the
@@ -10564,13 +10397,13 @@
       const holder = el.parentNode && el.parentNode.querySelector ? el.parentNode.querySelector(".vr-bad") : null;
       if (holder) holder.textContent = bad;
       else if (bad && el.insertAdjacentHTML) el.insertAdjacentHTML("afterend", '<span class="vr-bad">' + esc(bad) + "</span>");
-      if (bad && ty.now !== (ty.was == null ? "" : ty.was)) { /* plant:vr-name-back */
+      if (bad && ty.was == null && ty.now !== "") { /* plant:vr-name-back */
         const next = vrCopy(vrVars()), d = (next.list || []).find((x) => x && x.name === ty.now);
-        if (ty.was == null) { next.list = (next.list || []).filter((x) => x !== d); S.vr.fresh = Object.assign(vrCopy(d || {}), { name: "" }); S.vr.name = ""; }
-        else { if (d) d.name = ty.was; S.vr.name = ty.was; }
-        ty.now = S.vr.name; S.vr.typedName = s;
+        next.list = (next.list || []).filter((x) => x !== d); S.vr.fresh = Object.assign(vrCopy(d || {}), { name: "" }); S.vr.name = "";
+        ty.now = ""; S.vr.typedName = s;
         vrPut(next); paintRail(); return true;
       }
+      if (ty.was != null) return true; /* a saved variable's name is taken up when the field is left */
       if (bad || !s) return true;
       if (S.vr.fresh) {
         const d = Object.assign(vrCopy(S.vr.fresh), { name: s });
@@ -10580,7 +10413,7 @@
         if (S.vr.heldSaid && S.err === S.vr.heldSaid) { S.err = S.vr.heldSaid = null; const at = document.querySelector("#main .vr > .dashed"); if (at) at.remove(); }
         vrPut(next); paintRail(); return true;
       }
-      const next = vrCopy(vrVars());
+      const next = vrCopy(vrVars());   /* one just made, still being named */
       (next.list || []).forEach((d) => { if (d && d.name === n) d.name = s; });
       S.vr.name = s; ty.now = s; vrPut(next); paintRail(); return true;
     }
@@ -11066,6 +10899,7 @@
       }
     }
     const r = await API.undoChange(dir, n, spot, sure);
+    if (spot == null && e.did && e.did.renamed && r && !r.error && !r.refused) edRenameHeld(dir, e.did.renamed[1], e.did.renamed[0]);
     if (!onDir(dir)) return;
     if (!r || r.error) { S.err = errOf(r); paintCover(); return; }
     if (r.refused) return;
@@ -16271,7 +16105,7 @@
   const ctxAt = (t) => (t && t.closest ? t.closest("[data-ctx]") : null);
   const ctxStub = (attrs) => ({ getAttribute: (k) => (Object.prototype.hasOwnProperty.call(attrs, k) ? attrs[k] : null),
     closest: () => null });
-  /** The language a card's title is shown in on its row, its tile and its node: the language on screen where the card has a title in it, else the first that
+  /** The language a card's title is shown in on its row and its node: the language on screen where the card has a title in it, else the first that
       has one, as firstText over shown() reads; so a rename writes the language the person sees (ux triage U3). */
   const cardTitleLang = (c) => (langs().indexOf(S.lang) >= 0 && text(c.title, S.lang).trim() ? S.lang
     : langs().find((l) => text(c.title, l).trim()) || langs()[0] || "en");
@@ -16303,7 +16137,7 @@
       if (del) acts.push(ctxBad(ctxRow(T("Remove"), I("delete"), del, "Delete")));
       return { copy: [[T("Copy the name"), name], [T("Copy the path"), dir]], place: dir, acts, rename, del, own: false };
     },
-    /* A CARD, on its row, its tile or its node on the Paths map. Its acts are the editor's, done to this card. */
+    /* A CARD, on its row or its node on the Paths map. Its acts are the editor's, done to this card. */
     card(el) {
       const id = el.getAttribute("data-id") || "", c = cardById(id);
       if (!c) return null;
@@ -16558,7 +16392,7 @@
   }
 
   /* ---- A TITLE RENAMED IN PLACE (board 901, the one pattern) -----------------------------------------------------
-   * From its menu or F2, where the name stands: a project's on its row or its tab, a card's on its row, its tile or its
+   * From its menu or F2, where the name stands: a project's on its row or its tab, a card's on its row or its
    * node, each a field over the name with the name chosen. Enter keeps it, Escape leaves it as it was, and leaving the
    * field keeps it, as a project's name always has. A category's, an intent's and a team variable's names are fields
    * already: Rename takes the hand there, and the same two keys hold (fieldNameKey). A project's name goes the way it
@@ -16567,7 +16401,7 @@
   const nameField = (attrs, value, said) => '<input class="field naming" data-naming' + attrs + ' value="' + esc(value)
     + '" aria-label="' + esc(said) + '" title="' + esc(T("Enter keeps the name, Esc leaves it as it was.")) + '">';
   const naming = (where, key) => !!S.naming && S.naming.where === where && S.naming.key === key;
-  /** A card's title as that field, in the language its row, tile or node shows. */
+  /** A card's title as that field, in the language its row or node shows. */
   const cardNameField = (c) => {
     const l = cardTitleLang(c);
     return nameField(' data-rename="card" data-id="' + esc(c.id) + '" data-l="' + esc(l) + '"', text(c.title, l), T("Reply title"));
@@ -16619,7 +16453,7 @@
     if (!c) return "";
     const t = titleShown(c);
     if (was.where === "node") return '<span class="tt">' + esc(pmTitle(c)) + "</span>";
-    return was.where === "tile" ? hitHtml(t, S.q.trim().toLowerCase()) : esc(t);
+    return esc(t);
   }
   /** The rename is over: the name is text again, put where the field stood so that the press which took the hand away
    *  still lands on what it pressed; `keyed` puts the hand back on the object, followed to the folder a project's name
@@ -18346,6 +18180,7 @@
     if (box.hidden) {
       const held = !S.wiz && !doorShown() && counting && wait ? 1 : 0;
       if (held) document.body.setAttribute("data-discs", "1"); else document.body.removeAttribute("data-discs");
+      edRoomAgain();
       return;
     }
     ["#discNew", "#discImport", "#discPublish"].forEach((s) => { if ($(s)) $(s).hidden = !cat; });
@@ -18393,6 +18228,7 @@
     if ($("#discEds")) $("#discEds").classList.toggle("changed", chg > 0);
     /* Off a catalog's tab the three catalog discs are taken out of the row, so the count is the two that come and go. */
     document.body.setAttribute("data-discs", String((cat ? 3 : 0) + (wait ? 1 : 0) + (ed.visible ? 1 : 0)));
+    edRoomAgain();
     stxFit();
   }
   /* THE RING IS THE DESK'S NUDGE (its .fab.nudge, ported in ui/index.html): taken off and put back so it runs again. */
@@ -18539,12 +18375,10 @@
   const unsaved = new Map();
   const jobKey = (job) => job.dir + "\n" + job.id;
 
-  /** One reply's row or tile drawn from what is saved; not while its name is being typed there, or the field would go with its words. */
+  /** One reply's row drawn from what is saved; not while its name is being typed there, or the field would go with its words. */
   function touchRow(c) {
     onScreen("cards");
     c = savedCard(c.id) || c;   /* the table shows the reply as saved, whatever its window holds */
-    const tile = document.querySelector('#shv .tile[data-id="' + CSS.escape(c.id) + '"]');
-    if (tile && tile.outerHTML != null && !(tile.querySelector && tile.querySelector("[data-naming]"))) tile.outerHTML = tileHtml(c, S.q.trim().toLowerCase(), rowCtx());
     const tr = document.querySelector('#main tr[data-id="' + CSS.escape(c.id) + '"]');
     if (!tr || (tr.querySelector && tr.querySelector("[data-naming]"))) return;
     const hand = handHeld([tr]), next = document.createElement("tbody");
@@ -18555,33 +18389,16 @@
     rowDirty(tr);
   }
 
-  /* THE PLACES THE AWAITING STATE SHOWS, refreshed after a save without repainting the
-     editor (board 544). Typing a Polish body is exactly the act that ends the state, so a screen
-     that kept the row marked would be telling somebody their own keystrokes had not landed; and
-     a full paint here is the one thing this path may not do, because it would take the caret out
-     of the textarea being typed into. They are the window's head and, on the shelves, the strip
-     above them, which has to be able to appear and disappear rather than only change, because it
-     is gone at nought. The list says it in its heading and on its rows (regFresh), and has no strip. */
+  /* The awaiting chips in the card window's head (edHead), said again in place after a save: a paint would take the caret out
+     of the textarea being typed into. The list says the state in its heading and on its rows (regFresh). */
   function touchAwait() {
     onScreen("cards");
-    /* the awaiting chips in the card window's head (edHead), said again in place */
     if (S.sel) ceSaidInPlace();
-    const pad = document.querySelector("#main .pad");
-    if (!pad || S.section !== "cards" || S.find || S.cardsAs !== "shelves") return;
-    const was = pad.querySelector(":scope > .strip:not([data-cloud-project])");
-    const now = awaitStrip();
-    if (was && now) was.outerHTML = now;
-    else if (was) was.remove();
-    else if (now) pad.insertAdjacentHTML("afterbegin", now);
   }
 
   function touchRail() {
     onScreen("chrome");
     reviewCountPaint();
-    /* the counts line under the cards table, by its own mark: an empty project's first line (P11) is also a .pad>.lede,
-       and the first match was written over with the counts at the first save (the test architect's read) */
-    const lede = document.querySelector('#main .pad>.lede[data-lede="cards"]');
-    if (lede && S.section === "cards") lede.textContent = ledeText();
     regFresh();
     ckPaint(); /* plant:cwd-live */
     aiLinesCheck();   /* a saved reply, name or category may be what a standing line shows */
@@ -18794,7 +18611,7 @@
       return;
     }
     const presses = !closeSent && rvLeave(); /* plant:wy-close */
-    const waiting = presses || rvSending > 0 || pending || unsaved.size || factsPending || factsKept.size || varsPending || varsKept.size || tagPending || tagsKept.size
+    const waiting = presses || rvSending > 0 || pending || unsaved.size || factsPending || factsKept.size || varsPending || varsKept.size || varRenaming || vrNamePending() || tagPending || tagsKept.size
       || projPending || namesKept.size || S.removing || S.saving > 0;
     /* A SAVE THE PROGRAM REFUSED HOLDS THE CLOSE ONCE TOO: its edit snapped back and is in no slot, so nothing above says so, and
        the sentence was on screen only for as long as the window stayed (the editing review of 2026-11-22). The close after it goes. */
@@ -18855,6 +18672,7 @@
   /** EVERY EDIT WAITING IS SENT, now: the debounces are cut short, a save already on its way is waited for, and each queue is flushed. True when
    *  nothing is left unsaved. A close sends them so, and so does the shell before it lets the window hide to the tray. */
   async function sendAll() {
+    vrNameTake();
     clearTimeout(timer); clearTimeout(factsTimer); clearTimeout(tagTimer); clearTimeout(projTimer); clearTimeout(varsTimer);
     /* A SAVE ALREADY ON ITS WAY HAS LEFT ITS SLOT, and the disk may yet refuse it, after asking again for a few seconds:
        its answer is waited for, bounded, so a refusal comes back to be kept and sent below rather than to no window. */
@@ -19516,6 +19334,7 @@
   }
 
   async function openDir(dir) {
+    vrNameTake();
     movedDirs.clear();
     await flush(); await flushTag(); await flushProject(); await flushFacts(); await flushVars(); /* plant:esv-open-vars */
     while (movedDirs.has(dir)) dir = movedDirs.get(dir);   /* a name sent above may have moved it */
@@ -19827,6 +19646,7 @@
        the middle button, the keys with every editor minimised, Close others, Remove) is refused, the window comes forward with its
        typing and says why. */
     if (!(await edsClear(dir, "close"))) return false; /* plant:edh-close-held */
+    vrNameTake();
     movedDirs.clear();
     const sent = [await flush(), await flushTag(), await flushProject(), await flushFacts(), await flushVars()];
     if (!sent.every(Boolean)) return false;
@@ -20270,14 +20090,14 @@
       const blocksChanged = v === "plain" || r.shape === "plain";
       r.shape = v; c.bodyShape = v;
       if (blocksChanged) mlReindex(c.id, []); /* plant:ml-wire-shape */ /* the replies are other boxes now: what the old ones were is dropped */
-      repliesSave(c);
+      repliesSave(c, r);
       repliesPaint(c, v === "plain" ? null : '[data-rp="0"]');
     },
     "rp-add": (el, save = true, id) => {
       const c = cardById(id || S.sel), r = c ? repliesOf(c) : null;
       if (!r) return;
       r.blocks = r.blocks.concat([{ label: {}, text: {} }]);
-      if (save) repliesSave(c);
+      if (save) repliesSave(c, r);
       repliesPaint(c, '[data-rp="' + (r.blocks.length - 1) + '"]');
     },
     "rp-remove": (el) => {
@@ -20286,7 +20106,7 @@
       const order = r.blocks.map((_, k) => k).filter((k) => k !== i);
       r.blocks = r.blocks.filter((_, k) => k !== i);
       mlReindex(c.id, order); /* plant:ml-wire-remove */
-      repliesSave(c);
+      repliesSave(c, r);
       repliesPaint(c);
     },
     "rp-up": (el) => { ACTS["rp-move"](el, -1); },
@@ -20297,7 +20117,7 @@
       const list = r.blocks.slice(); const t = list[i]; list[i] = list[j]; list[j] = t; r.blocks = list;
       const order = r.blocks.map((_, k) => k); order[i] = j; order[j] = i;
       mlReindex(c.id, order); /* plant:ml-wire-move */
-      repliesSave(c);
+      repliesSave(c, r);
       repliesPaint(c, '[data-act="rp-' + (d < 0 ? "up" : "down") + '"][data-i="' + j + '"]');
     },
     "next-remove": (el) => {
@@ -20448,32 +20268,6 @@
       mgFold(c, false);
       await ACTS["commits-dismiss"]();
     },
-    /* TABLE TO SHELVES: the rows on screen travel to their tiles and the shelves arrive one after another, so the eye
-       sees the same cards rearranged; back to the table, the rows rise into place. */
-    "cards-as": (el) => {
-      const v = el.getAttribute("data-v") === "shelves" ? "shelves" : "table";
-      if (v === S.cardsAs) return;
-      const seg0 = segOn("#chrome .seg.views"), from = new Map(), main = $("#main");
-      const mr = main && main.getBoundingClientRect ? main.getBoundingClientRect() : null;
-      Array.from(document.querySelectorAll("#main tr.pick")).forEach((r) => {
-        const cell = r.querySelector(".t-title"), b = cell && cell.getBoundingClientRect();
-        if (b && mr && b.bottom > mr.top && b.top < mr.bottom) from.set(r.getAttribute("data-id"), b);
-      });
-      S.cardsAs = v; S.err = null;
-      /* The segment moves in place, so the window around the list is not built again. */
-      const views = document.querySelector("#chrome .seg.views");
-      if (views && views.querySelectorAll) Array.from(views.querySelectorAll('[data-act="cards-as"]')).forEach((s) =>
-        saidOnIn(s, "radio", s.getAttribute("data-v") === v));
-      paintMain();
-      segSlide("#chrome .seg.views", seg0);
-      if (v === "shelves") {
-        Array.from(document.querySelectorAll("#shv .shelf")).forEach((s, i) => glideAnim(s,
-          [{ opacity: 0, transform: "translateX(-10px)" }, { opacity: 1, transform: "none" }], 260, { delay: 60 + 28 * Math.min(i, 14) }));
-        shvSettle({ left: 0, lists: new Map(), tiles: new Map() }, from);
-        cutSoon();
-      } else Array.from(document.querySelectorAll("#main tr")).slice(0, 24).forEach((r, i) => glideAnim(r,
-        [{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], 200, { delay: 14 * i }));
-    },
     "card-retire": async () => cardFlag(API.retireCard),
     "card-restore": async () => cardFlag(API.restoreCard),
     /* A ROW OF AN OBJECT'S MENU (board 901): the menu shuts, the hand goes back to where it was, then the row's act runs,
@@ -20509,6 +20303,7 @@
       try {
         await flush();
         const r = u.bulk ? await API.undoBulk(dir) : await API.undoDelete(dir);
+        if (u.renamed && r && !r.error) edRenameHeld(dir, u.renamed[1], u.renamed[0]);
         if (!onDir(dir)) { undoAway(dir, u, r); return; }
         if (r && r.error && r.said && r.said.why === "undo-over" && S.undo === u) S.undo = null; /* plant:es-undo-over */
         if (!r || r.error) { S.err = errOf(r); paint(); return; } /* plant:es-undo-again */
@@ -22365,7 +22160,7 @@
       /* A SHAPED CARD HAS NO BODY FIELD: its replies are the boxes, so a finding on the body lands on the reply it names or holds
          (rp, ckJumpReply), else on the first reply with words in that language, else the first. */
       if (field === "title" || field === "body" || field === "note") {
-        const own = cardById(id), r = field === "body" && shaped(own) ? rpNow(own) : null;
+        const own = cardById(id), r = field === "body" && shaped(own) ? repliesOf(own) : null;
         if (r) {
           const at = rp != null && r.blocks[rp] ? rp : Math.max(0, r.blocks.findIndex((b) => String((b.text || {})[l] || "").trim())); /* plant:cwd-reply-box */
           sel = 'textarea[data-rp="' + at + '"][data-l="' + l + '"]';
@@ -22479,7 +22274,7 @@
   document.addEventListener("click", (e) => {
     let el = e.target.closest("[data-act]");
     if (!el) el = tickFrom(e.target) || ovShutPress(e, pressDown);
-    /* A NAME BEING RENAMED IN PLACE sits inside its row, tab, tile or node, whose act a press there must not run. */
+    /* A NAME BEING RENAMED IN PLACE sits inside its row, tab or node, whose act a press there must not run. */
     if (e.target.closest("[data-naming]")) el = null;
     if (S.ctx && !el && !e.target.closest("#ctxMenu")) ctxShow(false); /* plant:txom-om6 */
     /* A LINK IS AN ACT LIKE ANY OTHER (the maker's): the window itself navigates nowhere. */
@@ -22770,15 +22565,6 @@
   document.addEventListener("pointermove", nextDragMove);
   document.addEventListener("pointerup", nextDragEnd);
   document.addEventListener("pointercancel", nextDragEnd);
-  document.addEventListener("pointerdown", shvDown);
-  document.addEventListener("pointermove", (e) => {
-    if (!carry) return;
-    if (!carry.live) { if (Math.hypot(e.clientX - carry.x0, e.clientY - carry.y0) < 5) return; shvLift(); }
-    shvDrag(e.clientX, e.clientY);
-  });
-  document.addEventListener("pointerup", shvUp);
-  document.addEventListener("pointercancel", shvUp);
-  document.addEventListener("keydown", shvKey);
   document.addEventListener("pointerdown", regDown);
   document.addEventListener("pointermove", (e) => { if (regCarry) regMove(e); });
   document.addEventListener("pointerup", (e) => regUp(e));
@@ -22930,7 +22716,7 @@
     if (S.cover || S.tour != null || S.wiz) return;
     if (isFind) { if (S.screen === "project" && S.section === "cards") { e.preventDefault(); ACTS["find-open"](); } return; }
     if (S.find || !t || !t.closest || t.closest("input, textarea, select, [contenteditable]")) return;
-    const row = t.closest("#main [data-list][data-id]"), list = row ? row.getAttribute("data-list") : t.closest("#main table, #shv") ? selectsHere() : "";
+    const row = t.closest("#main [data-list][data-id]"), list = row ? row.getAttribute("data-list") : t.closest("#main table") ? selectsHere() : "";
     if (!list || !SELECTS[list]) return;
     e.preventDefault();
     rowsAll(list, false);
@@ -23139,11 +22925,12 @@
      notes said and saved through repliesSave. Either way the mirror follows the words. */
   function boxTyped(c, l, i, el) {
     const v = el.value, mirror = el.previousElementSibling;
-    let b = null;
+    let b = null, r = null;
     if (i == null) {
       c.body = Object.assign({}, c.body, { [l]: v });
     } else {
-      b = S.rp && S.rp.id === c.id ? S.rp.blocks[i] : null;
+      r = repliesOf(c);
+      b = r ? r.blocks[i] : null;
       if (!b) return;
       b.text = Object.assign({}, b.text, { [l]: v });
     }
@@ -23151,14 +22938,14 @@
     const sug = mgSug(c, l, i), marks = ckWith(c, l, i, mlTyped(c, l, i)); /* plant:ml-typed-marks */
     if (mirror && mirror.classList && mirror.classList.contains("mg-mirror")) mirrorSoon(mirror, v, sug ? sug.phrase : "", marks, c.id);
     if (!b) { queueSave(c.id, { body: { [l]: v } }); return; }
-    repliesSave(c);
-    rpNoted(c, boxSel(l, i));
+    repliesSave(c, r);
+    rpNoted(c, r, boxSel(l, i));
   }
   /** A reply's notes (rpNotes) that came or went paint the block again, the field typed in focused. Called after the save
    *  is queued, so the paint keeps the block as typed rather than reading the card's last saved body afresh (repliesOf). */
-  function rpNoted(c, focus) {
-    const notes = rpNotes(S.rp);
-    if (notes !== S.rp.notes) { S.rp.notes = notes; repliesPaint(c, focus); }
+  function rpNoted(c, r, focus) {
+    const notes = rpNotes(r);
+    if (notes !== r.notes) { r.notes = notes; repliesPaint(c, focus); }
   }
 
   document.addEventListener("input", (e) => {
@@ -23167,7 +22954,7 @@
     /* THE LIST FOLLOWS A PAUSE IN THE TYPING, NOT EACH KEY (sense pass 3, item 31): a team's
        table took up to a fifth of a second to build, once per key. */
     if (el.id === "q") { barSet(el.value); return; }
-    if (el.id === "findTo" && S.find) { S.find.to = el.value; findBodyPaint(); return; }
+    if (el.id === "findTo" && S.find) { S.find.to = el.value; findBodyPaint(); if (S.find.asked !== findKey()) findRun(findKey()); return; }
     /* The picker's list follows the typing in place; the field itself is never rebuilt under the caret. */
     if (el.id === "pathsNewFind" && S.pathsNew) {
       S.pathsNew.q = el.value; S.pathsNew.at = 0;
@@ -23241,8 +23028,8 @@
       if (!c || !b) return;
       if (el.getAttribute("data-rp") != null) { boxTyped(c, l, i, el); vrBrace(e, l, i); return; }
       b.label = Object.assign({}, b.label, { [l]: el.value });
-      repliesSave(c);
-      rpNoted(c, '[data-rp-label="' + rpAt + '"][data-l="' + l + '"]');
+      repliesSave(c, rpOf);
+      rpNoted(c, rpOf, '[data-rp-label="' + rpAt + '"][data-l="' + l + '"]');
       return;
     }
     const f = el.getAttribute && el.getAttribute("data-f");

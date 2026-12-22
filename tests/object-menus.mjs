@@ -395,7 +395,6 @@ const CHECKS = {
     const c = P.__get("cardById")(w.card.id);
     const tabs = w.pg.node("#tabs").innerHTML;
     const row = P.rowHtml(c);
-    const tile = P.tileHtml(c, "", { langs: ["en", "pl"] });
     let nodeHtml = "";
     try { nodeHtml = P.pathsCanvasHtml(P.pathsModel(w.card.id)); } catch (e) { nodeHtml = "threw " + e.message; }
     P.S.arch = { editions: [{ edition: "2026-10-15-quay", rev: 1, counts: { cards: 1 }, notes: "" }] };
@@ -428,9 +427,8 @@ const CHECKS = {
       "project rows": (projects.match(/<tr[^>]*data-ctx="project"[^>]*data-where="row"[^>]*data-act="row-pick" data-list="library"/g) || []).length === 2,
       "tabs": /data-ctx="project" data-where="tab"/.test(tabs),
       /* a card's row and a category's are rows of their lists since the owner's notes of 16 December, their menus the lists' own
-         (ui/row-walk.js; tests/tables-select.mjs reads them), and so is a tile on Shelves. Moved: were data-ctx="card" and data-ctx="tag". */
+         (ui/row-walk.js; tests/tables-select.mjs reads them). Moved: were data-ctx="card" and data-ctx="tag". */
       "card rows": /data-ctx="row" data-where="card"/.test(row),
-      "tiles": /data-ctx="row" data-where="tile" data-act="row-pick" data-list="cards"/.test(tile),
       "map nodes": /data-ctx="card" data-where="node"/.test(nodeHtml),
       "editions": /data-ctx="edition" data-act="arch-pick"/.test(arch),
       "categories": /<tr class="cat[^"]*"[^>]* data-ctx="row" data-act="cat-pick" data-k="c" data-id="/.test(tagsHtml),

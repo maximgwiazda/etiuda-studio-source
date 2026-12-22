@@ -46,7 +46,7 @@ function element(sel, doc) {
 const NAMES = ["S", "ACTS", "T", "C", "rowHtml", "viewBar", "editorHtml", "cardActs", "retBox", "histHtml",
   "histRow", "histFor", "histPaint", "paintUndo", "paintCardHist", "paintCards", "paintArchive",
   "paintRail", "paint", "paintMain", "tookCard", "stripOf", "inView", "errText", "noteText", "saidText", "cardById", "flush",
-  "queueSave", "unUndo", "retChip", "cardTail", "tableHtml",
+  "queueSave", "unUndo", "retChip", "tableHtml",
   /* bulk upkeep (board 834, step 10, C09) */
   "tickCell", "tickFrom", "visibleCards", "paintBulk", "bulkSaid", "tookBulk", "findCounts", "findSaid", "findStrip", "findTable",
   "findBodyPaint", "paintFind", "sheetPane", "sheetTable", "headHtml",
@@ -87,7 +87,7 @@ const NAMES = ["S", "ACTS", "T", "C", "rowHtml", "viewBar", "editorHtml", "cardA
   "winMaxSay",
   /* the Variables page and a card using variables (board 845, tests/variables-page.mjs) */
   "paintVariables", "vrInput", "vrValue", "vrFacts", "vrWordsOf", "vrWordsHtml", "vrInsHtml", "vrInsTake",
-  "vrMoveRule", "flushVars", "vrPut", "vrDef", "vrCat", "vrTest", "vrNameSaid", "vrNameLeave", "VR_OWN", "VR_TEST",
+  "vrMoveRule", "leaveWindow", "flushVars", "vrPut", "vrDef", "vrCat", "vrTest", "vrNameSaid", "vrNameLeave", "VR_OWN", "VR_TEST",
   /* a window kept as a still, and the travel to its card that replaced the places (board 862, tests/places.mjs) */
   "faceOf", "faceBlank", "travelOut", "travelIn", "travelStop",
   /* a file dropped on the window (board 862, tests/drop.mjs) */
@@ -100,7 +100,7 @@ const NAMES = ["S", "ACTS", "T", "C", "rowHtml", "viewBar", "editorHtml", "cardA
   "paintStats", "statsLoad", "statsView", "statsViewOf", "monthRows", "statsPaths",
   "spanBandKey", "spanBandRelease", "statsSpanBand",
   /* The designer's vision ideas (board 862, tests/vision-gamma.mjs) */
-  "paintChrome", "paintShelves", "shelvesHtml", "shelfRows", "tileHtml", "shvMoveTo", "touchRow",
+  "paintChrome", "touchRow",
   "mgNext", "mgSlot", "mgField", "mgMirror", "mgPaint",
   "onTicked", "trayChip", "chgLine", "chgUndo",
   /* F8 under the places overlay (the night merge of vision-alpha and vision-gamma) */

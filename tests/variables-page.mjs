@@ -50,7 +50,7 @@ import { licensedOpts } from "./licensed.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "variables-page");
-const EXPECTED = 47 + 7 + 10 + 3 + 2 + 4 + 1 + 1 + 1 + 1 + 2 + 3 + 3 + 2 + 3 + 6 + 2 - 3;
+const EXPECTED = 47 + 7 + 10 + 3 + 2 + 4 + 1 + 1 + 1 + 1 + 2 + 3 + 3 + 2 + 3 + 6 + 2 - 3 + 8;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 
 let asserted = 0, failed = 0;
@@ -153,6 +153,9 @@ async function main(argv) {
     saveFacts: (d, t) => wire(S.saveFacts(d, t)),
     undoBulk: (d) => wire(S.undoBulk(d)),
     cardHistory: (d, i) => wire(S.cardHistory(d, i)),
+    renameVariable: (d, from, to) => wire(S.renameVariable(d, from, to)),
+    close: async () => ({ ok: true }),
+    open: (d) => wire(S.openProject(d)), proposals: async () => ({}),
   };
   const pageIn = (uiLang) => {
     const home = loadPage({ api, uiLang, vars: VARS });
@@ -656,6 +659,7 @@ async function main(argv) {
       "13b and the pinned desk writes every card the same, byte for byte, for three customers in both languages (" + wordsBefore.length + " fills): "
       + JSON.stringify(wordsAfter.map((w, i) => w === wordsBefore[i] ? "" : i + ":" + wordsBefore[i] + " => " + w).filter(Boolean)));
     const { home, P } = pageIn("en");
+    P.S.host = { tour: { offered: true, taken: true } };   /* no invitation, which loads a module the stand-in cannot */
     P.landOn(r);
     P.paintUndo();
     const bar = text(home.node("#undo").innerHTML);
@@ -855,6 +859,7 @@ async function main(argv) {
       + " an open that writes nothing renames nothing: "
       + JSON.stringify({ quiet: quiet.renamed, renamed: r.renamed, one: card(one) && [card(one).body, card(one).title], facts: after.facts, two: card(two) && card(two).body, lintOld: lintOld.map((x) => x.why) }));
     const { home, P } = pageIn("en");
+    P.S.host = { tour: { offered: true, taken: true } };   /* no invitation, which loads a module the stand-in cannot */
     P.landOn(r);
     P.paintUndo();
     const bar = text(home.node("#undo").innerHTML);
@@ -954,6 +959,91 @@ async function main(argv) {
     check(JSON.stringify(langsWritten) === '["en"]' && lintAfter.length === 0 && JSON.stringify(left.rules && left.rules[0].write) === '{"en":"the line"}',
       "16a a built-in edited in an English-only catalog is written in English alone, and removing a language takes it off the variables'"
       + " words: " + JSON.stringify({ langsWritten, lintAfter, left }));
+  }
+
+  /* ---- 17. A TEAM'S VARIABLE IS RENAMED AND DELETED IN THE REPLIES TOO ----------------------------------------------------- */
+  {
+    const m = await S.newProject(root, "Renamed", [{ code: "en" }, { code: "pl" }]);
+    const d = m.dir, sh = (await S.addTag(d, "shelf", { en: "Moorings", pl: "Cumowanie" })).tag.id;
+    await S.addTag(d, "request", { en: "with {SHIFT}", pl: "z {SHIFT}" }, { en: "{SHIFT}", pl: "{SHIFT}" });
+    const plain = (await S.addCard(d, sh, "Hours {SHIFT}", "Open {SHIFT}, not {{SHIFT}} nor {SHIFTER}.")).card.id;
+    const steps = (await S.addCard(d, sh, "Steps", "x")).card.id;
+    await S.saveCard(d, steps, { replies: { shape: "steps", blocks: [{ label: {}, text: { en: "First {SHIFT}.", pl: "Najpierw {SHIFT}." } },
+      { label: {}, text: { en: "Then {SHIFT:early|late}.", pl: "Potem {SHIFT}." } }] } });
+    const alts = (await S.addCard(d, sh, "Choices", "x")).card.id;
+    await S.saveCard(d, alts, { replies: { shape: "alts", blocks: [{ label: { en: "{SHIFT} now" }, text: { en: "One.", pl: "Jeden." } },
+      { label: {}, text: { en: "Two {SHIFT}.", pl: "Dwa." } }] } });
+    await S.saveFacts(d, "The {SHIFT} starts at six.");
+    const rule = (write) => [{ when: [], write }];
+    await S.saveVariables(d, { list: [{ name: "SHIFT", rules: rule({ en: "day", pl: "dzień" }) }, { name: "LINE", rules: rule({ en: "the {SHIFT} line", pl: "linia" }) }] });
+    const at = path.join(d, DRAFT_FILE), read = () => JSON.parse(fs.readFileSync(at, "utf8"));
+    const before = read();
+    const { home, P } = pageIn("en");
+    const open = await wire(S.openProject(d));
+    Object.assign(P.S, { open, screen: "project", section: "variables", lang: "both", vr: { name: "SHIFT" } });
+    P.paint();
+    const nameEl = (v) => el({ "data-vr": "name" }, { value: v, parentNode: { querySelector: () => null }, insertAdjacentHTML() {} });
+    const leave = async (v) => { P.vrNameLeave({ target: nameEl(v) }); await P.flushVars(); };
+    ["SHIF", "SHIFT", "SHIFTS"].forEach((v) => P.vrInput(nameEl(v)));
+    await P.flushVars();
+    const typing = JSON.stringify(read()) === JSON.stringify(before);
+    await leave("SHIFTS");
+    const after = read(), all = JSON.stringify(after);
+    const old = (all.match(/\{SHIFT[:}]/g) || []).length;
+    const bar = text(home.node("#undo").innerHTML);
+    check(typing && old === 1 && all.indexOf("not {{SHIFT}} nor {SHIFTER}") >= 0 && after.variables.list[0].name === "SHIFTS"
+      && after.facts === "The {SHIFTS} starts at six." && all.indexOf("{SHIFTS:early|late}") >= 0 && all.indexOf("[alt:{SHIFTS} now]") >= 0
+      && after.variables.list[1].rules[0].write.en === "the {SHIFTS} line" && after.tags.find((t) => t.kind === "request").clause.pl === "z {SHIFTS}"
+      && after.cards.find((c) => c.id === plain).title.en === "Hours {SHIFTS}" && P.S.vr.name === "SHIFTS" && bar.indexOf("Replaced") >= 0,
+      "17a a variable renamed is renamed everywhere its token stands when the name field is left, and not while typing: "
+      + JSON.stringify({ typing, old, bar, name: P.S.vr.name }));
+    await P.ACTS["card-undo"](); await P.flushVars();
+    check(JSON.stringify(read().cards) === JSON.stringify(before.cards) && read().facts === before.facts
+      && JSON.stringify(read().variables) === JSON.stringify(before.variables) && JSON.stringify(read().tags) === JSON.stringify(before.tags),
+      "17b one Undo takes back the name and every replacement");
+    P.S.vr = { name: "SHIFT" }; P.paint();
+    ["LIN", "LINE"].forEach((v) => P.vrInput(nameEl(v)));
+    await leave("LINE");
+    P.vrInput(nameEl("shift")); await leave("shift");
+    check(JSON.stringify(read()) === JSON.stringify(before) && P.S.vr.name === "SHIFT",
+      "17c a name already taken, or not allowed, changes nothing");
+    P.S.vr = { name: "SHIFT" }; P.paint();
+    P.ACTS["vr-del"](); await P.flushVars();
+    const said = text(home.node("#main").innerHTML), rows = (home.node("#main").innerHTML.match(/data-act="jump"/g) || []).length;
+    check(JSON.stringify(read()) === JSON.stringify(before) && said.indexOf("Not deleted, because replies still use {SHIFT}.") >= 0 && rows === 3,
+      "17d Delete is refused while replies use the variable, the replies listed: " + JSON.stringify({ rows }));
+    P.S.vr = { name: "LINE" }; P.paint();
+    P.ACTS["vr-del"](); await P.flushVars();
+    check(!read().variables.list.some((v) => v.name === "LINE"), "17e a variable no reply uses is deleted");
+    /* used where no reply is: quick facts, a scenario's text, another variable's words */
+    await S.saveFacts(d, "Berth at {DOCK}.");
+    await S.addTag(d, "request", { en: "at {TIDE}", pl: "o {TIDE}" }, { en: "Tide", pl: "Pływ" });
+    await S.saveVariables(d, { list: ["DOCK", "TIDE", "HOUR"].map((name) => ({ name, rules: rule({ en: "one", pl: "raz" }) }))
+      .concat([{ name: "OTHER", rules: rule({ en: "after {HOUR}", pl: "po {HOUR}" }) }]) });
+    P.S.open = await wire(S.openProject(d));
+    const kept = {};
+    for (const name of ["DOCK", "TIDE", "HOUR"]) {
+      P.S.vr = { name }; P.paint(); P.ACTS["vr-del"](); await P.flushVars();
+      kept[name] = read().variables.list.some((v) => v.name === name)
+        && text(home.node("#main").innerHTML).indexOf("Not deleted, because the catalog still uses {" + name + "}.") >= 0;
+    }
+    check(kept.DOCK && kept.TIDE && kept.HOUR, "17f Delete is refused while quick facts, a scenario's text or another variable's words use it: "
+      + JSON.stringify(kept));
+    /* a name typed and the window closed with the field still in the hand */
+    P.S.vr = { name: "DOCK" }; P.paint();
+    P.vrInput(nameEl("QUAY"));
+    let held = false;
+    P.leaveWindow({ preventDefault() { held = true; } });
+    for (let i = 0; i < 100 && read().facts.indexOf("{QUAY}") < 0; i++) await new Promise((r) => setTimeout(r, 50));
+    check(held && read().facts === "Berth at {QUAY}." && read().variables.list.some((v) => v.name === "QUAY"),
+      "17g a new name still in its field holds the close and is written: " + JSON.stringify({ held, facts: read().facts }));
+    /* and with another catalog opened over it */
+    P.S.vr = { name: "QUAY" }; P.paint();
+    P.vrInput(nameEl("PIER"));
+    P.S.host = Object.assign({}, P.S.host, { tour: { offered: true, taken: true } });   /* no invitation, which loads a module */
+    await P.openDir(dir);
+    for (let i = 0; i < 100 && read().facts.indexOf("{PIER}") < 0; i++) await new Promise((r) => setTimeout(r, 50));
+    check(read().facts === "Berth at {PIER}.", "17h and another catalog opened over the field writes it too: " + read().facts);
   }
 
   copyPlants({

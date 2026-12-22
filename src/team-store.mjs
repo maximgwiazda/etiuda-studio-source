@@ -627,22 +627,35 @@ function markRelay(file, team, patch) {
   return true;
 }
 
+/** Of a removal's record, what it holds only where it was known: {service, person}, either left out. */
+function offMore(r) {
+  return Object.assign({}, r && Number.isFinite(r.service) ? { service: r.service } : {}, r && /^[0-9a-f]{64}$/.test(String(r.person)) ? { person: String(r.person) } : {});
+}
+
 /** Records desk `desk` ({id, key}) taken off `team` at `at` (ms) by the move to key number `epoch`, with `files`
  *  ({path: sha256 hex}), what its folder held then. A desk recorded already is replaced when the new removal's epoch
- *  is later (or, at an equal epoch, its `at` later); kept otherwise. */
-function markRemoved(file, team, desk, at, epoch, files) {
+ *  is later (or, at an equal epoch, its `at` later); kept otherwise. `more` is added to the same removal recorded without
+ *  it: `service`, that time by the licence service's clock where it is known (offTime), and `person`, the pseudonym on the
+ *  licence of the person the removal took off the team, given only where no computer of theirs stays on it. */
+function markRemoved(file, team, desk, at, epoch, files, more) {
   const d = desk || {};
   if (!/^k-[0-9a-f]{16}$/.test(String(d.id)) || !/^[0-9a-f]{64}$/.test(String(d.key))) throw new Error("a removed desk is named by its id and key");
   const doc = readTeams(file, true), e = entry(doc, String(team));
-  const was = e.removed && typeof e.removed === "object" && !Array.isArray(e.removed) ? e.removed : {};
+  const was = e.removed && typeof e.removed === "object" && !Array.isArray(e.removed) ? e.removed : {}, also = offMore(more);
   if (Object.prototype.hasOwnProperty.call(was, d.id)) {
     const prev = was[d.id] || {};
     const replace = Number(epoch) > Number(prev.epoch) || (Number(epoch) === Number(prev.epoch) && Number(at) > Number(prev.at)); /* plant:rs923-c5 */
-    if (!replace) return false;
+    if (!replace) {
+      const same = Number(epoch) === Number(prev.epoch) && Number(at) === Number(prev.at), next = Object.assign({}, prev, also, offMore(prev));
+      if (!same || JSON.stringify(next) === JSON.stringify(prev)) return false;
+      was[d.id] = next;
+      putTeams(file, doc);
+      return true;
+    }
   }
   const kept = {};
   Object.keys(files || {}).forEach(k => { if (/^[0-9a-f]{64}$/.test(String(files[k]))) kept[k] = String(files[k]); });
-  was[d.id] = { key: String(d.key), at: Number(at), epoch: Number(epoch), files: kept };
+  was[d.id] = Object.assign({ key: String(d.key), at: Number(at), epoch: Number(epoch), files: kept }, also);
   e.removed = was;
   putTeams(file, doc);
   return true;
@@ -653,8 +666,10 @@ function markRemoved(file, team, desk, at, epoch, files) {
    desk, so a removal made offline, behind, or in a fork is applied again on top of the newest file, by itself. {desk id: {name, at}}.
    Several are kept by one write, all or none. `epoch` and `asked` are the team's key number and the desk's own request to join as the
    press found them, by which a desk that left and joined again since is told from the one the press named. `person` is the pseudonym the
-   press found for the desk, kept because the seat book forgets a desk once it is off the file, and the licence service is still owed the word. */
-function addRemovals(file, team, list, at) {
+   press found for the desk, kept because the seat book forgets a desk once it is off the file, and the licence service is still owed the word.
+   `service` is the last press's time by the licence service's clock, worked out then, since this computer's clock may be corrected before the
+   removal lands; left out where that press knew none. */
+function addRemovals(file, team, list, at, service) {
   if (!list.every((d) => DESK_ID.test(String(d.desk)))) throw new Error("a removal is named by the desk's id");
   const doc = readTeams(file, true), e = entry(doc, String(team));
   const was = e.removals && typeof e.removals === "object" && !Array.isArray(e.removals) ? e.removals : {}, before = JSON.stringify(was);
@@ -666,6 +681,7 @@ function addRemovals(file, team, list, at) {
     }
     else if (Number.isSafeInteger(at) && at !== was[id].at) was[id].pressed = at;
     /* pressed again, the removal means the desk as it stands now */
+    if (Number.isFinite(service)) was[id].service = service; else delete was[id].service;
     if (/^[0-9a-f]{64}$/.test(String(d.person || ""))) was[id].person = String(d.person);
     if (Number.isSafeInteger(d.epoch) && d.epoch > 0) { was[id].epoch = d.epoch; was[id].asked = String(d.asked || "").slice(0, 200); }
   }
@@ -674,14 +690,14 @@ function addRemovals(file, team, list, at) {
   putTeams(file, doc);
   return true;
 }
-/** The removals waiting for `team`: [{desk, name, at, pressed, person, key, epoch, asked}], oldest first; `pressed` is the last press's time,
- *  `at` the first's; `key` is the desk's key print and `person` its pseudonym where kept, else ""; `epoch` is 0 where none was kept. */
+/** The removals waiting for `team`: [{desk, name, at, pressed, service, person, key, epoch, asked}], oldest first; `pressed` is the last press's time,
+ *  `at` the first's, `service` the last press's by the licence service's clock, null where it knew none; `key` is the desk's key print and `person` its pseudonym where kept, else ""; `epoch` is 0 where none was kept. */
 function removalsOf(file, team) {
   const doc = readTeams(file, false), e = Object.prototype.hasOwnProperty.call(doc.teams, String(team)) ? doc.teams[String(team)] : null;
   const was = e && e.removals && typeof e.removals === "object" && !Array.isArray(e.removals) ? e.removals : {};
   return Object.keys(was).filter((d) => DESK_ID.test(d) && was[d] && typeof was[d] === "object")
     .map((d) => ({ desk: d, name: typeof was[d].name === "string" ? was[d].name : "", at: Number(was[d].at) || 0,
-      pressed: Number(was[d].pressed) || Number(was[d].at) || 0, person: typeof was[d].person === "string" ? was[d].person : "",
+      pressed: Number(was[d].pressed) || Number(was[d].at) || 0, service: Number.isFinite(was[d].service) ? was[d].service : null, person: typeof was[d].person === "string" ? was[d].person : "",
       key: typeof was[d].key === "string" ? was[d].key : "", epoch: Number(was[d].epoch) || 0, asked: typeof was[d].asked === "string" ? was[d].asked : "" }))
     .sort((a, b) => a.at - b.at);
 }
@@ -742,7 +758,7 @@ function setAsideTeamKey(file, team, epoch) {
   return true;
 }
 
-/** The desks taken off `team`, by id: {key, at, epoch, files}. */
+/** The desks taken off `team`, by id: {key, at, epoch, files}, with `service` and `person` where they are known (markRemoved). */
 function removedOf(file, team, opts) {
   const strict = !!(opts && opts.strict);
   const doc = readTeams(file, strict), e = Object.prototype.hasOwnProperty.call(doc.teams, String(team)) ? doc.teams[String(team)] : null;
@@ -753,9 +769,20 @@ function removedOf(file, team, opts) {
   Object.keys(was).forEach(id => {
     const r = was[id];
     if (/^k-[0-9a-f]{16}$/.test(id) && r && /^[0-9a-f]{64}$/.test(String(r.key)) && Number.isFinite(r.at))
-      out[id] = { key: r.key, at: r.at, epoch: Number(r.epoch) || 0, files: r.files && typeof r.files === "object" ? r.files : {} };
+      out[id] = Object.assign({ key: r.key, at: r.at, epoch: Number(r.epoch) || 0, files: r.files && typeof r.files === "object" ? r.files : {} }, offMore(r));
   });
   return out;
+}
+
+/* How far this computer's clock may stand from the licence service's: it answers no request signed further off. */
+const CLOCKS_APART_MS = 5 * 60000;
+/** When the desk of record `r` (removedOf) was taken off, by the licence service's clock and never before it was. Where only this computer's time
+ *  is known it is the latest it can have been, so nobody comes back by a clock that stands behind. */
+function offTime(r) { return Number.isFinite(r.service) ? r.service : r.at + CLOCKS_APART_MS; }
+/** Those of the records `removed` (removedOf) that hold for a request by desk `desk` of person `person`: that desk's own, and each that took the
+ *  person off, whichever computer it was. */
+function removalsOn(removed, desk, person) {
+  return Object.keys(removed).filter((id) => id === desk || (!!person && removed[id].person === person)).map((id) => removed[id]);
 }
 
 /** Strict reader of `removedOf`: throws when the teams file exists and cannot be read or used. */
@@ -1078,6 +1105,6 @@ function followBackupRow(file, vault) {
 
 export { teamsRead, grantNews, setUnsigned, unsignedOf, dropUnsigned, TEAMS_FILE, teamsFile, teamsNewer, keepTeamKey, markKeyPending, clearKeyPending, unsentOf, markUnsent, editRows, keepEditRows, pendingEpochsOf, epochRowsOf, endedHere, endsOwed, endTold, forgetTeam, endTeam, chooseSealed, teamKeysOf, asideTeamKeysOf, unsealedOf, keptTeam, teamHeldBy, teamForFolder, admittedOf, studioTeammates,
   watchedTeams,
-  relayMirror, folderHere, folderSaid, placeFor, placeForLooked, keepRelay, relayTeams, markRelay, markAsked, markAskedDone, askedOf, askedLetIn, askedDoorDesks, markRemoved, removedOf, removedOfStrict,
+  relayMirror, folderHere, folderSaid, placeFor, placeForLooked, keepRelay, relayTeams, markRelay, markAsked, markAskedDone, askedOf, askedLetIn, askedDoorDesks, markRemoved, removedOf, removedOfStrict, offMore, offTime, removalsOn,
   addRemovals, removalsOf, dropRemoval, setAsideTeamKey,
   keepFollowing, followingOf, markFollowing, retargetFollowing, resealFollowing, keepFollowKey, forgetFollowing, followBackupRow };

@@ -24,7 +24,7 @@ import { translate, unknownTokens, tokensMet, untold, noteless } from "./placeho
 import { lintSaid, displayLintSaid, importLintSaid } from "./lint-said.mjs";
 import { likelyCommitment } from "./commitment.mjs";
 import { cardNumbers, syncChangedWatches, changedNumberRows, dismissWatches } from "./numbers.mjs";
-import { newCardId, findRows, replaceRows, unknownIds, retireMany, moveMany, deleteMany } from "./bulk.mjs";
+import { newCardId, findRows, replaceRows, unknownIds, retireMany, moveMany, deleteMany, renameVariableIn } from "./bulk.mjs";
 import { patchFromSheet, sheetDiff } from "./sheet.mjs";
 import { exportCsv } from "./export-csv.mjs";
 import { personName } from "./full-name.mjs";
@@ -45,7 +45,7 @@ import { readTeam, heldTeam, heldCopy, newTeam, withName, teamNameOf, withSealed
 import { HEAD_NAME, headOf, headGone, editionsLed, readGrant } from "./relay.mjs";
 import { RING_KIND, RING_FORMAT, readRingFile, ringPath, addToRing, entryFor } from "./ring.mjs";
 import { listJoins, admitWaiting, closeRequest, seatAsked } from "./join.mjs";
-import { markRemoved, removedOf, clearKeyPending, teamsFile, folderHere, placeFor, askedOf, askedLetIn, askedDoorDesks,
+import { markRemoved, removedOf, offTime, removalsOn, clearKeyPending, teamsFile, folderHere, placeFor, askedOf, askedLetIn, askedDoorDesks,
   REFUSAL_TEAMS_UNREADABLE, studioTeammates, keptTeam, teamHeldBy, endTeam } from "./team-store.mjs";
 import { hintOf, readSeat, checkSeat } from "./desk-seat.mjs";
 import { removedHeld, deskSnapshot } from "./removed.mjs";
@@ -3582,6 +3582,15 @@ async function undoChange(dir, n, spot, sure) {
     const kept = new Set((draft.tags || []).map(t => t && t.id));
     if (tagsWere.some(t => t && !kept.has(t.id) && cardsUsing(draft, t).length))
       throw refuse("a reply is in a category this change made, so the change can no longer be undone on its own");
+    /* Nor is a reply put back under a category, or onto a scenario, deleted since. */
+    e.cards.forEach((c) => {
+      const back = c.was && cards.find((x) => x.id === c.id), now = c.now || {};
+      if (!back) return;
+      if (back.shelf && back.shelf !== now.shelf && !kept.has(back.shelf))
+        throw refuse("The category these replies were in has been deleted, so this change can no longer be undone on its own.");
+      if ((back.requests || []).some((id) => (now.requests || []).indexOf(id) < 0 && !kept.has(id)))
+        throw refuse("The scenario taken off this reply has been deleted, so this change can no longer be undone on its own.");
+    });
     return { undone: e.n };
   }, { journal: false, undo: true });
   if (out.refused) return out;
@@ -4680,6 +4689,18 @@ async function saveVariables(dir, variables) {
     if (Object.keys(out).length) draft.variables = JSON.parse(JSON.stringify(out));
     else delete draft.variables;
     return { variables: draft.variables || null };
+  });
+}
+
+/** A team variable renamed with every place its token stands, as one change the undo bar takes back; a name that will not do, or is
+ *  taken, is refused and nothing written. */
+function renameVariable(dir, from, to) {
+  return changeMany(dir, (draft) => {
+    const list = variablesOf(draft), names = Engine.variableNames(), name = String(to == null ? "" : to);
+    if (!names.pattern.test(name) || names.taken.indexOf(name) >= 0 || list.some((d) => d && d.name === name)
+        || !list.some((d) => d && d.name === from)) return { refused: "name" };
+    /* `renamed` lets the page rename what its open editors hold, and put it back on Undo */
+    return { did: Object.assign({ kind: "replace", find: "{" + from + "}", to: "{" + name + "}", renamed: [String(from), name] }, renameVariableIn(draft, String(from), name)) };
   });
 }
 
@@ -6878,7 +6899,7 @@ function teamPeople(o, teamId) {
   const rows = mine && typeof mine === "object" && !Array.isArray(mine) ? Object.entries(mine).filter(([p]) => /^[0-9a-f]{64}$/.test(p)) : [];
   const gone = (v) => !!v && typeof v === "object" && Number.isFinite(v.removed);
   return { admitted: rows.filter(([, v]) => !gone(v)).map(([p]) => p), removed: rows.filter(([, v]) => gone(v)).map(([p]) => p),
-    at: new Map(rows.map(([p, v]) => [p, v && Number.isFinite(v.at) ? v.at : 0])) };
+    kept: new Map(rows) };
 }
 function admittedPeople(o, teamId) { return teamPeople(o, teamId).admitted; }
 
@@ -6938,9 +6959,9 @@ async function watchAdmitOnce(folder, keyFile, secret, o) {
   /* A KNOWN PERSON'S DESK, NOBODY ACTING (board 980, the person's own sign-in; A4 at a relay team's standing door): a desk asking to join whose seat certificate stands for this Studio's licence and names a person a
      roster desk's certificate names now, or one the lead admitted by code, is let in as automatic joining would let it in. A person
      marked removed is not, whatever another of their desks holds, until the lead admits them again.
-     A COMPUTER TAKEN OFF THIS TEAM (the removal record, which the leader's computers share) comes back only for a person on the team now, admitted
-     here since the removal, or named on the team by the licence service's list as read at this look (`o.named`): the relay takes its knock on any
-     certificate issued since, and this Studio's own people may be older than a removal made on the leader's other computer. */
+     A COMPUTER TAKEN OFF THIS TEAM, OR ANY OF A PERSON TAKEN OFF IT (the removal record, which the leader's computers share, names the person where
+     Studio knew them), is let in only for a person on the team now, or put on it since the removal: admitted here, or by the licence service's list as read at this look (`o.named`, [{person, placed}]). Being on that list is
+     not enough, since the service may never have heard of the removal; nor is a Join kept here, which is that list as read earlier. */
   const ref = seatRefOf(opts);
   let known = null;
   if (ref) {
@@ -6952,12 +6973,18 @@ async function watchAdmitOnce(folder, keyFile, secret, o) {
     const keyStands = (got, key) => stands(got) && !(key && freedKey[key] !== undefined && got.issued < freedKey[key]); /* plant:watch-freed-key */
     const persons = new Set(Object.values(seatsOfRoster(h.folder, h.team, { ref, now: at, revoked: opts.revoked }))
       .filter((x) => keyStands(x.got, x.key)).map((x) => x.got.person));
-    const onNow = new Set(persons), named = new Set(Array.isArray(opts.named) ? opts.named : []);
+    const onNow = new Set(persons), named = new Map((Array.isArray(opts.named) ? opts.named : []).map((n) => [n.person, n.placed]));
     const off = typeof opts.teamsFile === "string" && opts.teamsFile ? removedOf(opts.teamsFile, h.team.id) : {};
     /* And a person the lead admitted to this team by code (the Team screen's Admit), its first desk included. */
     const people = teamPeople(opts, h.team.id);
     for (const p of people.admitted) persons.add(p); /* plant:nd20-admitted */
     for (const p of people.removed) persons.delete(p); /* plant:a4-removed */
+    /* Whether person `p` was put on the team after desk record `gone`: each time against the removal's by the clock that took it. */
+    const since = (p, gone) => {
+      const e = people.kept.get(p) || {};
+      if (named.get(p) > offTime(gone)) return true; /* plant:back-since */
+      return e.via !== "join" && (Number.isFinite(e.placed) ? e.placed > offTime(gone) : e.at > gone.at);
+    };
     /* The seat beside the request (a folder's seat.json), else the one inside it (the relay's door uploads the request alone). A computer taken
        off is judged by the one inside: the file is what it left behind, and nothing brings it up to date before it is let in. */
     known = (desk, doc) => {
@@ -6966,7 +6993,8 @@ async function watchAdmitOnce(folder, keyFile, secret, o) {
       if (off[desk]) seat = seatAsked(h.folder, desk); /* plant:back-asked */
       const c = seatHeld(seat, { desk, deskKey, ref, now: at, revoked: opts.revoked });
       if (!keyStands(c, deskKey)) return false; /* plant:watch-freed-ask */
-      const back = off[desk] && !onNow.has(c.person) && !named.has(c.person) && !(people.at.get(c.person) > off[desk].at);
+      const held = removalsOn(off, desk, c.person); /* plant:off-person */
+      const back = !onNow.has(c.person) && held.some((gone) => !since(c.person, gone));
       if (back) return false; /* plant:back-named */
       return stands(c) && persons.has(c.person); /* plant:a3-person */
     };
@@ -7745,7 +7773,7 @@ export { listProjects, openProject, newProject, catalogFolder, discardUntouched,
          marksShown, INBOX, DECIDED, proposalName,
          addTag, renameTag, saveTag, moveTag, deleteTag, deleteTags, cardsUsing,
          addCard, duplicateCard, deleteCard, undoDelete, retireCard, restoreCard,
-         findPlaces, replacePlaces, retireCards, moveCards, deleteCards, undoBulk, exportCards, commitCards, dismissMany, changesCount, changesSince, changedSince, undoChange,
+         findPlaces, replacePlaces, renameVariable, retireCards, moveCards, deleteCards, undoBulk, exportCards, commitCards, dismissMany, changesCount, changesSince, changedSince, undoChange,
          sheetPlan, sheetLand,
          cardHistory, restoreText, diffCardEditions,
          upgradePlan, upgradeLand, landKept, saveFacts, saveVariables,

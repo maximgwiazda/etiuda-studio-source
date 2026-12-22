@@ -233,7 +233,6 @@
        The strip's own sentence is the publish cover's, further down this file, rather than a
        second wording of one state. */
     "awaiting {LANG}": "czeka na {LANG}",
-    "Show only these": "Pokaż tylko te",
     "Show all": "Pokaż wszystkie",
 
     /* The lint list. */
@@ -1048,8 +1047,7 @@
     "no column names a category, so every reply lands on one shelf":
       "żadna kolumna nie wskazuje kategorii, więc wszystkie odpowiedzi trafią do jednej kategorii",
     "this file is blocks of text of different lengths with blank lines between them, so each block was read as one cell":
-      "ten plik to bloki tekstu różnej długości rozdzielone pustymi wierszami, więc każdy blok odczytano jako jedną komórkę"
-      + " wczytano jako jedną komórkę i nie szukano wzoru; z żadnego bloku nic nie zostało utracone",
+      "ten plik to bloki tekstu różnej długości rozdzielone pustymi wierszami, więc każdy blok odczytano jako jedną komórkę",
     "this file is one column with no repeating pattern in it, so it was read as one column: {CELLS}":
       "ten plik to jedna kolumna bez powtarzającego się wzoru, więc wczytano go jako jedną"
       + " kolumnę: {CELLS}",
@@ -1097,11 +1095,9 @@
     /* The workbook's row for the copies the total holds beyond the cards ranked by day. */
     "Copies not counted by day (not in the ranking)": "Skopiowania nieliczone według dni (poza rankingiem)",
     "{F} is open in another program. Close it there, then export again.":
-      "Plik {F} jest otwarty w innym programie. Należy go tam zamknąć i ponowić eksport."
-      + " Po zamknięciu go tam można wyeksportować ponownie.",
+      "Plik {F} jest otwarty w innym programie. Należy go tam zamknąć i ponowić eksport.",
     "This computer cannot write in that folder. Choose another, such as Documents, and export again.":
-      "Ten komputer nie może zapisywać w tym folderze. Należy wybrać inny, na przykład Dokumenty, i ponowić eksport."
-      + " Można wybrać inny folder, na przykład Dokumenty, i wyeksportować ponownie.",
+      "Ten komputer nie może zapisywać w tym folderze. Należy wybrać inny, na przykład Dokumenty, i ponowić eksport.",
     /* A label beside a column, capitalised because the English beside it is. */
     "From": "Od",
     "Counting period": "Okres liczenia",
@@ -1754,10 +1750,6 @@
     "Strength: weak": "Hasło: słabe",
     "Strength: fair": "Hasło: średnie",
     "Strength: strong": "Hasło: silne",
-    "Move reply left": "Przenieś odpowiedź w lewo",
-    "Move the focused reply to the nearest open category on the left": "Przenosi zaznaczoną odpowiedź do najbliższej rozwiniętej kategorii po lewej",
-    "Move reply right": "Przenieś odpowiedź w prawo",
-    "Move the focused reply to the nearest open category on the right": "Przenosi zaznaczoną odpowiedź do najbliższej rozwiniętej kategorii po prawej",
     "Editor: previous": "Edytor: poprzedni",
     "In an editor: open the one before it": "W edytorze: otwiera poprzednią pozycję",
     "Editor: next": "Edytor: następny",
@@ -2415,9 +2407,7 @@
        "sheet"; a czytnik is the reader. Each of these is the whole of what a person can do
        about the file, so each ends with what to do rather than with what went wrong. */
     "this file is an old .xls workbook or a password-protected one, and neither can be read. Open it, save a copy as .xlsx without a password, and import that":
-      "ten plik to stary skoroszyt .xls albo skoroszyt chroniony hasłem, a żadnego z nich nie można odczytać. Należy go otworzyć, zapisać kopię jako .xlsx bez hasła i zaimportować ją"
-      + " niż .xlsx; należy otworzyć go, zapisać kopię jako .xlsx bez hasła i zaimportować tę"
-      + " kopię",
+      "ten plik to stary skoroszyt .xls albo skoroszyt chroniony hasłem, a żadnego z nich nie można odczytać. Należy go otworzyć, zapisać kopię jako .xlsx bez hasła i zaimportować ją",
     "this file is not a workbook: a .xlsx is a zip and this does not begin like one":
       "ten plik nie jest skoroszytem: .xlsx to archiwum zip, a ten plik nie zaczyna się jak"
       + " archiwum",
@@ -2435,19 +2425,14 @@
       "wpis {NAME} w tym skoroszycie jest spakowany metodą, której ten czytnik nie odczytuje"
       + " (metoda {METHOD})",
     "this workbook is password-protected. Open it, save a copy without the password, and import that":
-      "ten skoroszyt jest chroniony hasłem. Należy go otworzyć, zapisać kopię bez hasła i zaimportować ją"
-      + " zaimportować tę kopię",
+      "ten skoroszyt jest chroniony hasłem. Należy go otworzyć, zapisać kopię bez hasła i zaimportować ją",
     "this workbook declares no sheet at all": "ten skoroszyt nie deklaruje żadnego arkusza",
     "this sheet's used area exceeds the cell limit: {ROWS} rows by {COLUMNS} columns, {CELLS} cells, limit {BUDGET}. A cell far from the rest stretches the area, so move it nearer and import again":
-      "używany obszar tego arkusza przekracza limit komórek. Wiersze: {ROWS}, kolumny: {COLUMNS}, komórki: {CELLS}, limit: {BUDGET}. Komórka oddalona od pozostałych powiększa obszar, więc należy przenieść ją bliżej i zaimportować ponownie"
-      + " czytnik buduje najwyżej {BUDGET}; komórka daleko od pozostałych rozciąga cały prostokąt,"
-      + " więc należy przysunąć ją bliżej i zaimportować jeszcze raz",
+      "używany obszar tego arkusza przekracza limit komórek. Wiersze: {ROWS}, kolumny: {COLUMNS}, komórki: {CELLS}, limit: {BUDGET}. Komórka oddalona od pozostałych powiększa obszar, więc należy przenieść ją bliżej i zaimportować ponownie",
     "this workbook could not be read, as its file is damaged. Save it again from the spreadsheet program and import that copy":
-      "nie udało się odczytać tego skoroszytu, bo jego plik jest uszkodzony. Należy zapisać go ponownie w arkuszu kalkulacyjnym i zaimportować tę kopię"
-      + " go ponownie w arkuszu kalkulacyjnym i zaimportować tę kopię",
+      "nie udało się odczytać tego skoroszytu, bo jego plik jest uszkodzony. Należy zapisać go ponownie w arkuszu kalkulacyjnym i zaimportować tę kopię",
     "this workbook has more cells in one sheet than can be read: {BUDGET} at most. Split it and import the parts":
-      "ten skoroszyt ma w jednym arkuszu więcej komórek, niż można odczytać. Limit: {BUDGET}. Należy go podzielić i zaimportować części"
-      + " należy podzielić go i zaimportować części",
+      "ten skoroszyt ma w jednym arkuszu więcej komórek, niż można odczytać. Limit: {BUDGET}. Należy go podzielić i zaimportować części",
     "this JSON file is none of the exports Studio reads: a list of macros, of folders of responses, or of templates":
       "ten plik JSON nie jest żadnym z eksportów, które Studio czyta: listą makr, folderów"
       + " odpowiedzi ani szablonów",
@@ -3036,6 +3021,12 @@
       "katalog zmienił się w tym miejscu od tamtej pory, więc tej zmiany nie da się już cofnąć osobno",
     "a reply is in a category this change made, so the change can no longer be undone on its own":
       "w kategorii utworzonej tą zmianą jest już odpowiedź, więc tej zmiany nie da się już cofnąć osobno",
+    "Published replies are retired and new ones deleted, so select one kind at a time.":
+      "Opublikowane odpowiedzi się wycofuje, a nowe usuwa, więc należy zaznaczyć tylko jeden rodzaj.",
+    "The category these replies were in has been deleted, so this change can no longer be undone on its own.":
+      "Kategoria, w której były te odpowiedzi, została usunięta, więc tej zmiany nie można już cofnąć osobno.",
+    "The scenario taken off this reply has been deleted, so this change can no longer be undone on its own.":
+      "Sytuacja odłączona od tej odpowiedzi została usunięta, więc tej zmiany nie można już cofnąć osobno.",
 
     /* The Desks screen and its passphrase cover (board 834, the sealed team), with the refusals behind them: the
        engineer seat's Polish, written with the screen, for the copywriter to replace. */
@@ -3324,6 +3315,9 @@
     "Back to Etiuda's own": "Przywróć ustawienia domyślne",
     "Restored Etiuda's own {VAR}.": "Przywrócono domyślne ustawienia {VAR}.",
     "Deleted the variable {VAR}.": "Usunięto zmienną {VAR}.",
+    "Not deleted, because replies still use {VAR}.": "Nie usunięto, bo odpowiedzi nadal używają {VAR}.",
+    /* placeholder: the designer's words wanted, for a variable used only outside the replies */
+    "Not deleted, because the catalog still uses {VAR}.": "Nie usunięto, bo katalog nadal używa {VAR}.",
     "Discard this new variable?": "Odrzucić nową zmienną?",
     "Choosing another variable discards what was typed for this one.": "Wybór innej zmiennej odrzuca to, co wpisano dla tej.",
     "Discard": "Odrzuć",
@@ -3549,8 +3543,6 @@
     "{DESK} sent this again at {TIME}.": "Przesłano ponownie o {TIME}: {DESK}.",
     "{DESK} sent this again at {TIME}, so the earlier answer was dropped.":
       "Przesłano ponownie o {TIME}: {DESK}. Wcześniejsza decyzja przestała obowiązywać.",
-    "Write the first reply with +, or drop a file anywhere on the window to bring its rows in for review.":
-      "Pierwszą odpowiedź dodaje się przyciskiem +, a plik upuszczony w dowolnym miejscu okna trafia do części Do przejrzenia.",
     "Not applied: {REASON}.": "Nie zastosowano: {REASON}.",
     "the licence is paused": "licencja jest wstrzymana",
     "the team already has as many members as the licence allows": "zespół ma już tylu członków, ilu pozwala licencja",
@@ -3561,10 +3553,7 @@
     "Moved to the end": "Przeniesiono na koniec",
     "Taken back": "Cofnięto",
     /* ---- THE VISION IDEAS OF THE DESIGNER (board 862): the copywriter's
-     * landed as written. Shelves, S1 to S7. */
-    "Table": "Tabela",
-    "Shelves": "Półki",
-    "Alt+Left or Alt+Right moves it to the next category.": "Alt+strzałka w lewo lub w prawo przenosi odpowiedź do sąsiedniej kategorii.",
+     * landed as written. */
     "Moved “{TITLE}” to “{CATEGORY}”.": "Przeniesiono odpowiedź „{TITLE}” do kategorii „{CATEGORY}”.",
     "Found: {CARDS}, in one category.": "Znaleziono: {CARDS}; kategorie: 1.",
     "Found: {CARDS}, in {N} categories.": "Znaleziono: {CARDS}; kategorie: {N}.",

@@ -39,8 +39,8 @@
  *   ts13 Scenarios, and the categories in Replies: the pencil, F2 (the editor with the hand in the name) and Enter on a row walked to
  *   ts14 Up, Home, End and the list's edges; a right click on a row not chosen chooses it alone; Shift over a row a search hides,
  *       and the rows chosen marked again when the search goes; Shift in Scenarios
- *   ts15 on a catalog with an edition: Retire, Restore and Delete only where every row chosen takes them; Retire of two and its Undo
- *   ts16 Shelves: a tile chosen, added, ticked, opened by a double click and Enter, and its menu
+ *   ts15 on a catalog with an edition: Retire, Restore and Delete act only where every row chosen takes them, Retire greyed with its
+ *       reason over published and new together; Retire of two and its Undo
  *   ts18 Catalogs and the Archive: a click selects a catalog and opens nothing, a double click opens it; two selected are opened by the
  *       bar; the Archive's two picked rows are ticked, a third lets go of the older, and Esc lets go
  *   ts19 the keys and what hides a row: Space adds and takes out, Shift and an arrow takes the range, Ctrl and an arrow only walks, Ctrl+A
@@ -74,7 +74,7 @@ const executablePath = [process.env.ETIUDA_CHROME, "C:/Program Files/Google/Chro
   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"].filter(Boolean).find((p) => fs.existsSync(p));
 if (!executablePath) { process.stderr.write("No Chrome browser found to drive\n"); process.exit(1); }
 
-const LEGS = ["ts1", "ts2", "ts3", "ts4", "ts5", "ts6", "ts7", "ts8", "ts9", "ts10", "ts11", "ts12", "ts13", "ts14", "ts15", "ts16", "ts17", "ts18", "ts19"];
+const LEGS = ["ts1", "ts2", "ts3", "ts4", "ts5", "ts6", "ts7", "ts8", "ts9", "ts10", "ts11", "ts12", "ts13", "ts14", "ts15", "ts17", "ts18", "ts19"];
 let checks = 0, fails = 0;
 function check(id, ok, line, detail) {
   checks++;
@@ -202,7 +202,7 @@ const tagTitle = (id) => '#main tr[data-id="' + id + '"] td:nth-child(2)';
 const state = (page) => page.evaluate(() => {
   const shown = (e) => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== "hidden";
   return {
-    chosen: Array.from(document.querySelectorAll("#main tr.sel[data-id], #main .tile.sel[data-id]")).map((r) => r.getAttribute("data-id")),
+    chosen: Array.from(document.querySelectorAll("#main tr.sel[data-id]")).map((r) => r.getAttribute("data-id")),
     ticked: Array.from(document.querySelectorAll("#main [data-list][data-id] .cbx.on")).map((b) => b.closest("[data-id]").getAttribute("data-id")),
     cards: Array.from(document.querySelectorAll(".edw[data-card]")).filter(shown).map((w) => w.getAttribute("data-card")),
     tagWins: Array.from(document.querySelectorAll('.edw[data-kind="intent"], .edw[data-kind="category"]')).filter(shown)
@@ -740,11 +740,18 @@ try {
         const m = (await state(page)).menu;
         return m;
       };
-      seen.retiredAndLive = await menuOf(P[2], P[0]); await page.keyboard.press("Escape"); await sleep(150);
-      seen.pubAndNew = await menuOf(P[0], U); await page.keyboard.press("Escape"); await sleep(150);
+      /* the menu's greyed rows, each with the reason it gives */
+      const greyed = () => page.evaluate(() => Array.from(document.querySelectorAll("#ctxMenu:not([hidden]) > *")).filter((e) => e.disabled)
+        .map((e) => [(e.querySelector("span:not(.ic)") || e).textContent.replace(/\u00a0/g, " ").trim(), e.title.replace(/\u00a0/g, " ")]));
+      seen.retiredAndLive = await menuOf(P[2], P[0]); seen.retiredAndLiveGreyed = await greyed(); await page.keyboard.press("Escape"); await sleep(150);
+      seen.pubAndNew = await menuOf(P[0], U); seen.pubAndNewGreyed = await greyed(); await page.keyboard.press("Escape"); await sleep(150);
       const bad = /^(Retire|Restore|Delete)$/;
+      const why = "Published replies are retired and new ones deleted, so select one kind at a time.";
       f.mixed = seen.retiredAndLive.length > 0 && !seen.retiredAndLive.some((x) => bad.test(x)) && seen.retiredAndLive[1] === "Edit"
-        && seen.pubAndNew.length > 0 && !seen.pubAndNew.some((x) => bad.test(x)) && seen.pubAndNew[1] === "Edit";
+        && seen.retiredAndLiveGreyed.length === 0;
+      /* published and new together: Retire stands last under its line, greyed and saying why, and neither other act stands */
+      f.kinds = seen.pubAndNew.filter((x) => bad.test(x)).join() === "Retire" && seen.pubAndNew.slice(-2).join() === "-,Retire"
+        && seen.pubAndNew[1] === "Edit" && JSON.stringify(seen.pubAndNewGreyed) === JSON.stringify([["Retire", why]]);
       seen.live = await menuOf(P[0], P[1]);
       const ret = seen.live.indexOf("Retire");
       f.offered = ret === seen.live.length - 1 && seen.live[ret - 1] === "-";
@@ -762,38 +769,8 @@ try {
       seen.errs = page.__errs;
       await page.close();
     } finally { ON = { dir, name: "Quayside" }; }
-    check("ts15", held(f), "Replies with several chosen: Retire, Restore and Delete stand only where every row chosen takes them; Retire of two is one"
-      + " change, the rows are let go, and its Undo puts both back", { f, seen });
-  });
-  await leg("ts16", async () => {
-    const f = {}, seen = {};
-    const page = await boot(browser);
-    await act(page, "cards-as", "shelves");
-    const tiles = await painted(page, "#shv .tile[data-id]");
-    const tile = (id) => '#shv .tile[data-id="' + id + '"] .tile-t';
-    await click(page, tile(tiles[0])); seen.one = await state(page);
-    await click(page, tile(tiles[1]), { mod: "Control" }); seen.two = await state(page);
-    await click(page, '#shv .tile[data-id="' + tiles[2] + '"] .cbx'); seen.tick = await state(page);
-    await click(page, tile(tiles[0]), { count: 2 }); seen.dbl = await state(page);
-    await closeAll(page);
-    await click(page, tile(tiles[1]));
-    await page.keyboard.press("Enter"); await sleep(400); await frames(page);
-    seen.enter = await state(page);
-    await closeAll(page);
-    await click(page, tile(tiles[3]), { button: "right" }); await sleep(150);
-    seen.menu = (await state(page)).menu;
-    f.one = tiles.length >= 4 && seen.one.chosen.join() === tiles[0] && seen.one.cards.length === 0;
-    f.two = seen.two.chosen.slice().sort().join() === [tiles[0], tiles[1]].sort().join() && seen.two.cards.length === 0;
-    f.tick = seen.tick.chosen.slice().sort().join() === tiles.slice(0, 3).sort().join() && seen.tick.ticked.slice().sort().join() === tiles.slice(0, 3).sort().join();
-    f.dbl = seen.dbl.cards.indexOf(tiles[0]) >= 0;
-    f.enter = seen.enter.cards.indexOf(tiles[1]) >= 0;
-    f.menu = seen.menu.indexOf("Edit") >= 0 && seen.menu.indexOf("Open") < 0 && seen.menu[0] === "Edit"
-      && seen.menu[seen.menu.length - 1] === "Delete reply" && seen.menu[seen.menu.length - 2] === "-";
-    f.clean = page.__errs.length === 0;
-    seen.errs = page.__errs;
-    await page.close();
-    check("ts16", held(f), "Shelves: a click chooses a tile, Ctrl or its box adds, a double click or Enter opens its editor,"
-      + " and its menu is Replies' own", { f, seen });
+    check("ts15", held(f), "Replies with several chosen: Retire, Restore and Delete act only where every row chosen takes them, and Retire stands greyed"
+      + " with its reason over published and new together; Retire of two is one change, the rows are let go, and its Undo puts both back", { f, seen });
   });
   await leg("ts18", async () => {
     const f = {}, seen = {};
@@ -964,10 +941,6 @@ try {
         if (second) await click(page, '#main tr[data-id="' + second + '"] .cbx');
         await shot(page, sec);
       }
-      await section(page, "cards"); await act(page, "cards-as", "shelves");
-      const tl = await painted(page, "#shv .tile[data-id]");
-      if (tl.length > 2) { await click(page, '#shv .tile[data-id="' + tl[0] + '"] .tile-t'); await click(page, '#shv .tile[data-id="' + tl[2] + '"] .cbx'); }
-      await shot(page, "shelves");
       await page.close();
     }
     THEME = "light"; LANG = "en";

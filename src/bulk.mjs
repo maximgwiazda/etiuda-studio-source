@@ -10,18 +10,19 @@
  * or ends with a letter or a digit: the character before it and the one after it must then be neither
  * (any script, \p{L} and \p{N}). Case is folded unless asked otherwise.
  *
- * A TOKEN IS NEVER CUT: a match that starts or ends inside a {TOKEN} is not a place, and neither is one
- * lying wholly inside the braces, so searching NAME finds nothing in {NAME}. A match that takes a whole
- * token in (typing {NAME} itself, or a phrase round it) is a place.
+ * WHAT A PERSON SEES IS WHAT IS SEARCHED (unseen): a {TOKEN} is never cut, so searching NAME finds nothing in {NAME}, while a
+ * match that takes a whole token in (typing {NAME} itself) is a place. Of a form, {NAME:one|other}, the words are seen and the
+ * name and bars are not; of a shaped reply's marker line only its label is, and no match may take the marker in.
  *
  * THE PAGE'S TICK IS PER ROW, and a row is one card or the facts; a row with several places is replaced
  * whole or not at all.
  */
 import crypto from "node:crypto";
+import * as Engine from "./engine.mjs";
 
 const FIELDS = ["title", "body"];
 const FACTS_KEY = "@facts";
-const TOKEN = /\{[^}\s]{1,40}\}/g;
+const TOKEN = /\{[A-Z][A-Z0-9_]*:[^{}]*\}|\{[^}\s]{1,40}\}/g;
 const CONTEXT = 40;
 
 /** A new card's id: "c-" and 32 lower-case hex digits, random and made once, never derived from a title. */
@@ -41,23 +42,40 @@ function matcherOf(find, o) {
   return new RegExp(pre + body + post, "gu" + (opts.matchCase ? "" : "i"));
 }
 
-function tokenSpans(text) {
+/** The stretches of a text a person does not see, as {from, to, whole}: a match touching one is no place unless it takes in `whole`,
+ *  which a marker has none of. `marker` is the engine's marker line, given for the body of a shaped reply; `sealed` where the
+ *  replacement holds "]", which would end a marker early, so that no label is a place either. */
+function unseen(t, marker, sealed) {
   const out = [];
   TOKEN.lastIndex = 0;
-  for (let m; (m = TOKEN.exec(text));) out.push([m.index, m.index + m[0].length]);
+  for (let m; (m = TOKEN.exec(t));) {
+    const whole = [m.index, m.index + m[0].length], form = /^\{[A-Z][A-Z0-9_]*:/.exec(m[0]);
+    if (!form) { out.push({ from: whole[0], to: whole[1], whole }); continue; }
+    out.push({ from: whole[0], to: whole[0] + form[0].length, whole }, { from: whole[1] - 1, to: whole[1], whole });
+    for (let i = t.indexOf("|", m.index); i >= 0 && i < whole[1]; i = t.indexOf("|", i + 1)) out.push({ from: i, to: i + 1, whole });
+  }
+  if (marker) {
+    let at = 0;
+    t.split("\n").forEach((line) => {
+      const said = line.trim(), found = marker.exec(said), from = at + line.indexOf(said), to = from + said.length;
+      if (found && found[2] && !sealed) out.push({ from, to: from + said.indexOf(":") + 1 }, { from: to - 1, to });
+      else if (found) out.push({ from, to });
+      at += line.length + 1;
+    });
+  }
   return out;
 }
 
-/** Every place in one text: {start, end}, in order, none cutting a token. */
-function placesOf(text, re) {
+/** Every place in one text: {start, end}, in order, none cutting what is not seen. */
+function placesOf(text, re, marker, sealed) {
   const t = String(text == null ? "" : text);
-  const spans = tokenSpans(t);
+  const hidden = unseen(t, marker, sealed);
   const out = [];
   re.lastIndex = 0;
   for (let m; (m = re.exec(t));) {
     if (m[0] === "") { re.lastIndex++; continue; }
     const s = m.index, e = s + m[0].length;
-    const cuts = spans.some(([a, b]) => s < b && e > a && !(s <= a && e >= b));
+    const cuts = hidden.some((h) => s < h.to && e > h.from && !(h.whole && s <= h.whole[0] && e >= h.whole[1]));
     if (!cuts) out.push({ start: s, end: e });
   }
   return out;
@@ -86,11 +104,12 @@ function findRows(draft, o) {
   const primary = (((draft.langs || [])[0] || {}).code) || "en";
   const codes = langOrder(draft);
   const rows = [];
+  const marker = Engine.bodyRules().V2_MARKER_RE, sealed = String((o && o.replace) || "").indexOf("]") >= 0;
   (draft.cards || []).forEach((card) => {
-    const places = [];
+    const places = [], shaped = card.bodyShape === "steps" || card.bodyShape === "alts";
     FIELDS.forEach((field) => codes.forEach((lang) => {
       const text = String(((card[field] || {})[lang]) == null ? "" : card[field][lang]);
-      placesOf(text, re).forEach(p => places.push(Object.assign({ field, lang }, p, context(text, p))));
+      placesOf(text, re, shaped && field === "body" ? marker : null, sealed).forEach(p => places.push(Object.assign({ field, lang }, p, context(text, p))));
     }));
     if (places.length) rows.push({ key: card.id, kind: "card", id: card.id,
       title: String(((card.title || {})[primary]) || card.id), retired: !!card.retired, places });
@@ -135,6 +154,39 @@ function replaceRows(draft, o, keys) {
   return { places, cards, facts };
 }
 
+/** A team variable's token renamed in every place a catalog's text can hold it: replies (markers and labels included), quick facts,
+ *  variables' words, scenarios' forms. A doubled brace, {{NAME}}, is text for another platform and stays. Answers what it touched. */
+function renameVariableIn(draft, from, to) {
+  const re = new RegExp("(?<!\\{)\\{" + from + "(?=[:}])", "g");
+  let places = 0, cards = 0, vars = 0, scenarios = 0, facts = 0;
+  const swap = (o) => {
+    let hit = false;
+    if (o && typeof o === "object") Object.keys(o).forEach((k) => {
+      if (typeof o[k] === "string") o[k] = o[k].replace(re, () => { places++; hit = true; return "{" + to; });
+    });
+    return hit;
+  };
+  const any = (list) => list.map(swap).some(Boolean);
+  (draft.cards || []).forEach((c) => {
+    if (!c) return;
+    const blocks = c.replies && Array.isArray(c.replies.blocks) ? c.replies.blocks : [];
+    if (any([c.title, c.body].concat(blocks.flatMap((b) => (b ? [b.text, b.label] : []))))) cards++;
+  });
+  if (typeof draft.facts === "string") {
+    const holder = { facts: draft.facts };
+    if (swap(holder)) { draft.facts = holder.facts; facts = 1; }
+  }
+  ((draft.variables && draft.variables.list) || []).forEach((d) => {
+    if (!d) return;
+    const wrote = any((Array.isArray(d.rules) ? d.rules : []).map((r) => r && r.write));
+    const named = d.name === from;
+    if (named) { d.name = to; places++; }
+    if (wrote || named) vars++;
+  });
+  (draft.tags || []).forEach((t) => { if (t && t.kind === "request" && any([t.clause, t.topic, t.action])) scenarios++; });
+  return { places, cards, facts, vars, scenarios };
+}
+
 /** Which of `ids` are not cards of this draft. */
 function unknownIds(draft, ids) {
   const have = new Set((draft.cards || []).map(c => c.id));
@@ -165,5 +217,5 @@ function deleteMany(draft, ids) {
   return before - draft.cards.length;
 }
 
-export { FIELDS, FACTS_KEY, newCardId, matcherOf, placesOf, findRows, replaceRows,
+export { FIELDS, FACTS_KEY, newCardId, matcherOf, placesOf, findRows, replaceRows, renameVariableIn,
          unknownIds, retireMany, moveMany, deleteMany };

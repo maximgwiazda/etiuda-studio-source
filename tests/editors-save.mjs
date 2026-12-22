@@ -74,6 +74,17 @@
  *   es35 a new variable begun and not named stays with its catalog: another catalog's page has none, and it is there on the way back
  *   es36 its catalog's tab does not close over it, Studio's close asks, and the shell is told as it is typed
  *   es37 a practice catalog whose draft holds a change missing from its list stays edited once every listed change is undone
+ *   es43 the round buttons stay drawn and in their place while an editor stands, and the editor gives them room: at 900, 930, 960 and
+ *        1600 wide, 900 by 560, 600 high, and with two editors, every round button and every button of an editor's foot answers a press
+ *        at its middle, no button lies on a window, and Save pressed by the pointer saves
+ *   es44 the green Undo bar stands above the foot of an editor's window: every button of the foot answers the pointer, the bar's own
+ *        Undo too, no round button lies under it, and the bar is back at the window's foot once the editor is closed
+ *   es45 typing into a steps reply while its Save is under way is not undone by the Saves after it
+ *   es46 renaming a team's variable renames it in what open editors hold unsaved, a steps reply's too, and its Undo there as well
+ *   es40 typing in a steps reply survives the same reply opened in the tab of a copy of the catalog, and one Save writes all of it
+ *   es41 a steps reply holding typing keeps showing it after Find and replace changes its text elsewhere, with the line about that
+ *        change, and the file keeps the replacement until Save
+ *   es42 typing in a steps reply set aside as another account takes Studio comes back shown, still unsaved, and Save writes it
  *   esE  no page error
  *   es0  every leg ran
  *
@@ -164,6 +175,12 @@ let RESET_REFUSED = false;
 let PUB = "", CHANGES = [];
 /* the catalogs a page finds and opens in tabs, the first in front */
 let BOOT = [{ dir, name: "Harbour" }];
+/* the editors' typing the shell kept for this person, handed to the page at its start */
+let ASIDE = null;
+/* how long a reply's save takes, where a block types while one is under way */
+let SLOW = 0;
+/* the proposals waiting, where a block gives the corner its Review button */
+let PROPOSALS = [];
 const handlers = {
   prefs: async () => ({ theme: "light", lang: LANG, tourSeen: true }),
   projects: async () => ({ root, made: true, projects: BOOT }),
@@ -174,15 +191,19 @@ const handlers = {
   },
   tabs: async () => [],
   host: async () => ({ version: "0.1.0", theme: "light", lang: LANG, signIn: [], providers: [], tour: { offered: true, taken: true },
-    langs: { builtIn: ["en", "pl"], endonyms: { en: "English", pl: "Polski" } }, tabs: { open: BOOT, on: BOOT[0].dir } }),
+    langs: { builtIn: ["en", "pl"], endonyms: { en: "English", pl: "Polski" } }, tabs: { open: BOOT, on: BOOT[0].dir }, editorsAside: ASIDE }),
+  editorsAside: async () => ({ kept: 0 }),
+  findPlaces: (d, o) => wire(S.findPlaces(d, o)), replacePlaces: (d, o, keys) => wire(S.replacePlaces(d, o, keys)),
   licence: async () => ({ ok: true, by: "signin", provider: "google", email: "alex@example.invalid", name: "Alex" }),
   teams: async () => ({ ok: true, teams: [] }),
-  proposals: async () => [], aiDrafts: async () => [], aiSettings: async () => ({}),
+  proposals: async () => (PROPOSALS.length ? { proposals: PROPOSALS } : []), aiDrafts: async () => [], aiSettings: async () => ({}),
   tour: async () => ({ offered: true, taken: true }), seatNames: async () => [], lintProject: async () => [], shortcuts: async () => ({}),
   addTag: (...a) => wire(S.addTag(...a)), addCard: (...a) => wire(S.addCard(...a)), cardHistory: (d, i) => wire(S.cardHistory(d, i)),
   saveCard: (d, id, patch) => { SENT.push({ verb: "saveCard", id, keys: Object.keys(patch || {}).sort() });
     if (CARD_REFUSED_AT) return wire(Promise.reject(diskRefusal(Object.assign(new Error("EPERM: operation not permitted"), { code: "EPERM", path: CARD_REFUSED_AT }))));
-    return wire(S.saveCard(d, id, patch)); },
+    return SLOW ? sleep(SLOW).then(() => wire(S.saveCard(d, id, patch))) : wire(S.saveCard(d, id, patch)); },
+  renameVariable: (d, from, to) => wire(S.renameVariable(d, from, to)),
+  saveVariables: (d, v) => wire(S.saveVariables(d, v)),
   saveTag: (d, id, patch) => { SENT.push({ verb: "saveTag", id, keys: Object.keys(patch || {}).sort() }); return wire(S.saveTag(d, id, patch)); },
   renameTag: (d, id, text) => { SENT.push({ verb: "renameTag", id }); return wire(S.renameTag(d, id, text)); },
   duplicateCard: (d, id) => { SENT.push({ verb: "duplicateCard", id }); return wire(S.duplicateCard(d, id)); },
@@ -1290,6 +1311,278 @@ try {
     errs.push(...page.__errs);
     await page.close();
   }
+  /* ---- es40 to es42: typing in a reply of steps is the window's own ------------------------------------------------------------------ */
+  const stepsQuay = async (name) => {
+    const q = await quay(name);
+    await S.saveCard(q.dir, q.a, { replies: { shape: "steps", blocks: [{ label: {}, text: { en: "Light the lamp.", pl: "Zapal lampę." } },
+      { label: {}, text: { en: "Close the gate.", pl: "Zamknij bramę." } }] } });
+    return q;
+  };
+  const box = (w, i) => w + ' textarea[data-rp="' + i + '"][data-l="en"]';
+  const more = async (page, sel, words) => {
+    await page.evaluate((x) => { const f = document.querySelector(x); f.focus(); f.setSelectionRange(f.value.length, f.value.length); }, sel);
+    await page.keyboard.type(words, { delay: 5 }); await settle(page, 200);
+  };
+  const stepsOn = async (page, id) => {
+    const w = await openReply(page, id);
+    await page.waitForFunction((x) => !!document.querySelector(x + " .rp-row"), { timeout: 8000 }, w);
+    return w;
+  };
+  const saveOn = async (page, w) => { await tap(page, w + ' [data-act="ce-save"]'); await settle(page, 900); };
+  if (reach("es40")) {
+    const q = await stepsQuay("Twin quay");
+    const twin = path.join(root, "Twin copy");
+    fs.cpSync(q.dir, twin, { recursive: true });
+    BOOT = [{ dir: q.dir, name: q.name }, { dir: twin, name: "Twin copy" }];
+    const page = await boot(browser, "en");
+    const tab = (d) => '.tab[data-act="to-project"][data-dir="' + d.replace(/\\/g, "\\\\") + '"]';
+    const turn = async (d) => { await tap(page, tab(d)); await settle(page, 700); };
+    let w = await stepsOn(page, q.a);
+    await more(page, box(w, 0), " Then wait.");
+    await minimise(page, w);
+    await turn(twin);
+    let v = await stepsOn(page, q.a);
+    const other = await valueOf(page, box(v, 0));
+    await tap(page, v + ' [data-act="ed-x"]'); await settle(page, 300);
+    await turn(q.dir);
+    await bringBack(page);
+    w = await winOf(page, q.a);
+    const shownBack = w ? await valueOf(page, box(w, 0)) : null;
+    if (w) { await more(page, box(w, 0), " Twice."); await saveOn(page, w); }
+    const want = "Light the lamp. Then wait. Twice.", saved = ((replyIn(q.dir, q.a) || {}).body || {}).en || "";
+    check("es40", other === "Light the lamp." && shownBack === "Light the lamp. Then wait." && saved.indexOf(want) >= 0
+      && (((replyIn(twin, q.a) || {}).body || {}).en || "").indexOf("Then wait") < 0,
+      "typing in a steps reply survives the same reply opened in the tab of a copy of the catalog, and one Save writes all of it",
+      { other, shownBack, saved });
+    errs.push(...page.__errs);
+    await page.close();
+  }
+  if (reach("es41")) {
+    const q = await stepsQuay("Replace quay");
+    BOOT = [{ dir: q.dir, name: q.name }];
+    const page = await boot(browser, "en");
+    let w = await stepsOn(page, q.a);
+    await more(page, box(w, 0), " Then wait.");
+    await minimise(page, w);
+    await act(page, "find-open"); await settle(page, 300);
+    await typeIn(page, "#q", "gate");
+    await page.waitForFunction(() => { const b = document.querySelector("#findDo"); return !!b && !b.disabled; }, { timeout: 8000 });
+    await typeIn(page, "#findTo", "door");
+    await tap(page, "#findDo"); await settle(page, 900);
+    await bringBack(page);
+    w = await winOf(page, q.a);
+    const after = { field: w ? await valueOf(page, box(w, 0)) : null, note: w ? await noteIn(page, w) : "", disk: ((replyIn(q.dir, q.a) || {}).body || {}).en };
+    check("es41", after.field === "Light the lamp. Then wait." && !!after.note && after.disk.indexOf("door") >= 0 && after.disk.indexOf("Then wait") < 0,
+      "a steps reply holding typing keeps showing it after Find and replace changes its text, with the line about that change", after);
+    errs.push(...page.__errs);
+    await page.close();
+  }
+  if (reach("es42")) {
+    const q = await stepsQuay("Aside quay");
+    BOOT = [{ dir: q.dir, name: q.name }];
+    let page = await boot(browser, "en");
+    let w = await stepsOn(page, q.a);
+    await more(page, box(w, 1), " Latch it.");
+    ASIDE = await page.evaluate(() => window.STUDIO_HOLD.aside());
+    errs.push(...page.__errs);
+    await page.close();
+    page = await boot(browser, "en");
+    ASIDE = null;
+    await page.waitForFunction((x) => !!document.querySelector('.edw[data-card="' + x + '"] .rp-row'), { timeout: 8000 }, q.a).catch(() => {});
+    await settle(page, 500);
+    w = await winOf(page, q.a);
+    const back = { field: w ? await valueOf(page, box(w, 1)) : null, dirty: !!w && (await dirty(page, w)) };
+    if (w) await saveOn(page, w);
+    const saved = ((replyIn(q.dir, q.a) || {}).body || {}).en || "";
+    check("es42", back.field === "Close the gate. Latch it." && back.dirty && saved.indexOf("Close the gate. Latch it.") >= 0,
+      "typing in a steps reply set aside as another account takes Studio comes back shown, and Save writes it", { back, saved });
+    errs.push(...page.__errs);
+    await page.close();
+  }
+  /* ---- es43: the round buttons and an editor's window ---------------------------------------------------------------------------- */
+  if (reach("es43")) {
+    const q = await quay("Corner quay");
+    /* a reply of several steps beside a short one, so that one window takes all the height it may */
+    await S.saveCard(q.dir, q.a, { replies: { shape: "steps", blocks: Array.from({ length: 6 }, (_, i) => ({ label: {}, text: { en: "Light lamp " + (i + 1) + ".", pl: "Lampa." } })) } });
+    BOOT = [{ dir: q.dir, name: q.name }];
+    PROPOSALS = [{ ok: true, file: "waiting.json", name: "A colleague", pending: 2, flags: 0 }];
+    const page = await boot(browser, "en");
+    await page.waitForFunction(() => !!document.querySelector("#discReview.on"), { timeout: 8000 });
+    /* every round button that is wanted and every button of the foot of each window in front: drawn, answering at its middle, and
+       clear of the other kind */
+    const stands = () => page.evaluate(() => {
+      const box = (e) => e.getBoundingClientRect();
+      const answers = (e) => { const r = box(e), at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return getComputedStyle(e).visibility === "visible" && r.width > 0 && !!at && (at === e || e.contains(at)); };
+      const meet = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+      const discs = Array.from(document.querySelectorAll("#discs .disc")).filter((d) => d.offsetWidth && (!d.classList.contains("q") || d.classList.contains("on")));
+      const wins = Array.from(document.querySelectorAll(".edw")).filter((w) => !w.hidden && w.getClientRects().length);
+      const feet = wins.filter((w) => !w.classList.contains("ed-back")).flatMap((w) => Array.from(w.querySelectorAll(".foot button")).filter((b) => b.getClientRects().length));
+      return { windows: wins.length, discs: discs.map((d) => d.id), mute: discs.filter((d) => !answers(d)).map((d) => d.id),
+        under: discs.filter((d) => wins.some((w) => meet(box(d), box(w)))).map((d) => d.id),
+        foot: feet.length, dead: feet.filter((b) => !answers(b)).map((b) => b.getAttribute("data-act")) };
+    });
+    const fine = (r, n) => r.windows === n && r.discs.indexOf("discReview") >= 0 && r.discs.indexOf("discPublish") >= 0
+      && r.foot >= 2 && !r.mute.length && !r.under.length && !r.dead.length;
+    const size = async (width, height) => { await page.setViewport({ width, height, deviceScaleFactor: 1 }); await settle(page, 600); };
+    const seen = {};
+    let n = 0;
+    for (const [width, height] of [[900, 700], [930, 640], [960, 600], [1600, 1000], [900, 600], [930, 600], [1600, 600], [900, 560]]) {
+      for (const id of [q.a, q.b]) {
+        await size(width, height);
+        const w = await openReply(page, id);
+        const title = "Lamp " + (++n);
+        await typeIn(page, w + ' input[data-f="title"][data-l="en"]', title);
+        await settle(page, 300);
+        const r = await stands();
+        const at = await page.evaluate((x) => { const b = document.querySelector(x + ' [data-act="ce-save"]').getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; }, w);
+        await page.mouse.click(at.x, at.y); await settle(page, 900);
+        r.saved = ((replyIn(q.dir, id) || {}).title || {}).en === title;
+        seen[width + "x" + height + (id === q.a ? " long" : " short")] = r;
+        /* a press that fell through to the corner has left the replies: come back before going on */
+        if (!(await shown(page, w))) { await tap(page, '#rail [data-act="section"][data-v="cards"]'); await settle(page, 500); await bringBack(page); }
+        await tap(page, w + ' [data-act="ed-x"]'); await settle(page, 500);
+      }
+    }
+    /* two windows: side by side where there is room, else one over the other */
+    const two = {};
+    await size(1300, 620);
+    const a = await openReply(page, q.a); await openReply(page, q.b); await settle(page, 600);
+    two.row = await stands();
+    for (const [name, width, height, count] of [["stack", 900, 600, 2], ["rowTall", 1300, 900, 2], ["stackTall", 960, 760, 2]]) {
+      await size(width, height);
+      two[name] = Object.assign(await stands(), { count });
+    }
+    /* one of them minimised: the editors' button joins the row, and the window left gives the longer row room */
+    await size(900, 600);
+    await minimise(page, await winOf(page, q.b)); await settle(page, 500);
+    two.oneAway = await stands();
+    PROPOSALS = [];
+    check("es43", Object.values(seen).every((r) => fine(r, 1) && r.saved) && fine(two.row, 2) && fine(two.rowTall, 2) && fine(two.stack, 2)
+        && fine(two.stackTall, 2) && fine(two.oneAway, 1) && two.oneAway.discs.indexOf("discEds") >= 0,
+      "every round button stays drawn and answers while an editor stands, and the editor leaves it room: its foot answers too and Save"
+      + " saves, at 900, 930, 960 and 1600, in a low window, and with two editors", { seen, two });
+    errs.push(...page.__errs);
+    await page.close();
+  }
+  /* ---- es44: the Undo bar and an editor's foot ---------------------------------------------------------------------------------- */
+  if (reach("es44")) {
+    const q = await quay("Toast quay");
+    /* a reply of several steps, so the window takes all the height it may */
+    await S.saveCard(q.dir, q.a, { replies: { shape: "steps", blocks: Array.from({ length: 6 }, (_, i) => ({ label: {}, text: { en: "Light lamp " + (i + 1) + ".", pl: "Lampa." } })) } });
+    BOOT = [{ dir: q.dir, name: q.name }];
+    const page = await boot(browser, "en");
+    await act(page, "find-open"); await settle(page, 300);
+    await typeIn(page, "#q", "shed");
+    await page.waitForFunction(() => { const b = document.querySelector("#findDo"); return !!b && !b.disabled; }, { timeout: 8000 });
+    await typeIn(page, "#findTo", "store");
+    await tap(page, "#findDo"); await settle(page, 900);
+    await act(page, "find-close"); await settle(page, 400);
+    const stands = () => page.evaluate((x) => {
+      const bar = document.querySelector("#undo"), w = x && document.querySelector(x);
+      const at = (e) => { const r = e.getBoundingClientRect(); return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); };
+      const undo = bar.querySelector('[data-act="card-undo"]');
+      return { up: !bar.hidden, undo: !!undo && at(undo) === undo, low: Math.round(innerHeight - bar.getBoundingClientRect().bottom),
+        covered: w ? Array.from(w.querySelectorAll(".foot button")).filter((b) => b.getClientRects().length && !b.contains(at(b)))
+          .map((b) => b.getAttribute("data-act")) : [], buttons: w ? w.querySelectorAll(".foot button").length : 0,
+        /* the round buttons the bar lies on */
+        discs: Array.from(document.querySelectorAll("#discs .disc")).filter((d) => d.offsetWidth && (!d.classList.contains("q") || d.classList.contains("on")))
+          .filter((d) => { const a = d.getBoundingClientRect(), b = bar.getBoundingClientRect(); return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top; })
+          .map((d) => d.id) };
+    }, w || null);
+    let w = null;
+    const seen = {};
+    for (const [width, height] of [[1440, 900], [900, 560], [960, 600]]) {
+      await page.setViewport({ width, height, deviceScaleFactor: 1 }); await settle(page, 500);
+      w = null;
+      const before = await stands();
+      w = await openReply(page, q.a); await settle(page, 500);
+      const open = await stands();
+      await tap(page, w + ' [data-act="ed-x"]'); await settle(page, 500);
+      w = null;
+      seen[width] = { before, open, after: await stands() };
+    }
+    check("es44", Object.values(seen).every((r) => r.open.up && r.open.undo && r.open.buttons >= 3 && !r.open.covered.length
+        && !r.before.discs.length && !r.open.discs.length && r.before.up && r.after.low === r.before.low),
+      "the Undo bar stands above an editor's foot: no button of the foot and no round button is covered, its Undo answers, and it goes"
+      + " back once closed", seen);
+    errs.push(...page.__errs);
+    await page.close();
+  }
+  if (reach("es45")) {
+    const q = await stepsQuay("Slow quay");
+    BOOT = [{ dir: q.dir, name: q.name }];
+    const page = await boot(browser, "en");
+    const w = await stepsOn(page, q.a);
+    const body = () => String(((replyIn(q.dir, q.a) || {}).body || {}).en);
+    await more(page, box(w, 0), " Then wait.");
+    SLOW = 1200;
+    await tap(page, w + ' [data-act="ce-save"]'); await settle(page, 300);
+    await more(page, box(w, 0), " Again.");
+    await settle(page, 1500);
+    SLOW = 0;
+    await saveOn(page, w); await saveOn(page, w);
+    const want = "Light the lamp. Then wait. Again.";
+    const after = { field: await valueOf(page, box(w, 0)), body: body() };
+    check("es45", after.field === want && after.body.indexOf(want) >= 0,
+      "typing into a steps reply while its Save is under way stays on disk through the Saves after it", after);
+    errs.push(...page.__errs);
+    await page.close();
+  }
+  if (reach("es46")) {
+    const q = await quay("Shift quay");
+    await S.saveVariables(q.dir, { list: [{ name: "SHIFT", rules: [{ when: [], write: { en: "day", pl: "dzień" } }] }] });
+    await S.saveCard(q.dir, q.a, { body: { en: "Open {SHIFT}." } });
+    await S.saveCard(q.dir, q.b, { replies: { shape: "steps", blocks: [{ label: {}, text: { en: "First {SHIFT}." } }, { label: {}, text: { en: "Stop." } }] } });
+    BOOT = [{ dir: q.dir, name: q.name }];
+    const page = await boot(browser, "en");
+    let one = await openReply(page, q.a);
+    await more(page, one + ' textarea[data-f="body"][data-l="en"]', " Call us.");
+    await minimise(page, one);
+    let two = await stepsOn(page, q.b);
+    await more(page, box(two, 0), " Wait.");
+    await minimise(page, two);
+    const toSection = async (v) => { await tap(page, '#rail [data-act="section"][data-v="' + v + '"]'); await settle(page, 500); };
+    const rename = async (from, to) => {
+      for (const id of [q.a, q.b]) { const w = await winOf(page, id); if (w && (await shown(page, w))) await minimise(page, w); }
+      await toSection("variables");
+      await page.waitForFunction((x) => !!document.querySelector('[data-act="vr-open"][data-v="' + x + '"]'), { timeout: 8000 }, from);
+      await tap(page, '[data-act="vr-open"][data-v="' + from + '"]'); await settle(page, 300);
+      await typeIn(page, '#main input[data-vr="name"]', to);
+      await page.evaluate(() => document.querySelector('#main input[data-vr="name"]').blur()); await settle(page, 1200);
+    };
+    /* every window back from the button: the showcase takes a digit, one alone comes straight back */
+    const allUp = async () => {
+      for (let i = 0; i < 4; i++) {
+        if (await page.evaluate(() => document.querySelector("#eds").classList.contains("show"))) await page.keyboard.press("1");
+        else if (await page.evaluate(() => !!document.querySelector("#discEds.on"))) await tap(page, "#discEds");
+        else break;
+        await settle(page, 600);
+      }
+    };
+    /* what each window holds */
+    const held = async () => {
+      await toSection("cards"); await allUp();
+      const a = await winOf(page, q.a), b = await winOf(page, q.b);
+      return { one: a ? await valueOf(page, a + ' textarea[data-f="body"][data-l="en"]') : null, two: b ? await valueOf(page, box(b, 0)) : null,
+        oneNote: a ? await noteIn(page, a) : "", twoNote: b ? await noteIn(page, b) : "" };
+    };
+    await rename("SHIFT", "WATCH");
+    const renamed = await held();
+    await tap(page, '#undo [data-act="card-undo"]'); await settle(page, 1200);
+    const undone = await held();
+    await rename("SHIFT", "WATCH");
+    await held();
+    for (const id of [q.a, q.b]) await saveOn(page, await winOf(page, id));
+    const disk = [q.a, q.b].map((id) => String(((replyIn(q.dir, id) || {}).body || {}).en));
+    check("es46", renamed.one === "Open {WATCH}. Call us." && renamed.two === "First {WATCH}. Wait." && !renamed.oneNote && !renamed.twoNote
+        && undone.one === "Open {SHIFT}. Call us." && undone.two === "First {SHIFT}. Wait."
+        && disk[0] === "Open {WATCH}. Call us." && disk[1] === "[step]" + String.fromCharCode(10) + "First {WATCH}. Wait." + String.fromCharCode(10, 10) + "[step]" + String.fromCharCode(10) + "Stop.",
+      "a variable renamed, and its Undo, reach what open editors hold unsaved, so Save writes the name the variable now has",
+      { renamed, undone, disk });
+    errs.push(...page.__errs);
+    await page.close();
+  }
   check("esE", !errs.length, "no page error", errs);
 } catch (e) {
   check("run", false, "crashed: " + String((e && e.stack) || e).split("\n").slice(0, 3).join(" | "));
@@ -1341,7 +1634,7 @@ const PLANTS = [
   { mark: "es-own-quiet", leg: "es19", line: "      void own;" },
 ].map((p) => Object.assign({ rel: "ui/app.js" }, p));
 if (!ONLY) copyPlants({ root: ROOT, self: SELF, label: "editors-save", onlyVar: "EDITORS_SAVE_ONLY", check, skip, timeout: 240000, plants: PLANTS });
-const EXPECTED = 51 + PLANTS.length + 1;
+const EXPECTED = 58 + PLANTS.length + 1;
 check("es0", checks + skipped === EXPECTED, "every leg ran: " + (checks + skipped) + " of " + EXPECTED + (skipped ? ", " + skipped + " skipped" : ""));
 if (!process.argv.includes("--keep")) dropScratch(SCRATCH, "editors-save");
 process.stdout.write("#counts checks=" + checks + " skipped=" + skipped + " failed=" + fails + " expected=" + (EXPECTED + 1) + "\n");

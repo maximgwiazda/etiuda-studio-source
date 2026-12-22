@@ -14,7 +14,7 @@
  *   sw2  Polish letters typed bare find the card that carries them, and a shared stem finds an inflected word
  *   sw3  every word must be found: one word the card does not hold leaves it out
  *   sw4  the keywords are read, and the tile says the word was found there
- *   sw5  the note is read, and the tile says so
+ *   sw5  the note is read, and the row says so
  *   sw6  an intent's name is read word by word too
  *   sw7  each matched word is marked in a tile's title, and nothing else
  *   sw8  CONTROL: with the engine's rule not yet here, the phrase is looked for as before, and sw1's words find nothing
@@ -75,8 +75,8 @@ async function main() {
   P.S.open = { draft, awaiting: [] };
   P.S.screen = "project"; P.S.section = "cards";
   const find = (q) => { P.S.q = q; return P.visibleCards().map((c) => c.id).sort().join(","); };
-  const tile = P.__get("tileHtml"), rowCtx = P.__get("rowCtx");
-  const tileOf = (id, q) => { P.S.q = q; return tile(draft.cards.find((c) => c.id === id), q.trim().toLowerCase(), rowCtx()); };
+  const rowOf = P.__get("rowHtml"), rowCtx = P.__get("rowCtx");
+  const shown = (id, q) => { P.S.q = q; return rowOf(draft.cards.find((c) => c.id === id), rowCtx()); };
 
   /* the control first, before the rule arrives: the phrase as typed, as before */
   const before = [find("lockers parcel"), find("open the parcel")];
@@ -88,17 +88,17 @@ async function main() {
     "sw2 Polish letters typed bare, and a shared stem, find the card: przesylka " + find("przesylka") + "; zmiany " + find("zmiany"));
   check(find("parcel banana") === "",
     "sw3 every word must be found, so a word no card holds leaves them all out: " + (find("parcel banana") || "none"));
-  check(find("abc123") === "c-three" && /class="tile-why">Found in its keywords</.test(tileOf("c-three", "abc123"))
-        && !/tile-why/.test(tileOf("c-one", "parcel")) && !/tile-why/.test(tileOf("c-six", "courier")),
-    "sw4 the keywords are read, and the tile found there says so, while one found by its title does not: " + find("abc123"));
-  check(find("escalate lead") === "c-four" && /class="tile-why">Found in its note</.test(tileOf("c-four", "escalate")),
-    "sw5 the note is read, and the tile says so: " + find("escalate lead"));
+  check(find("abc123") === "c-three" && /<span class="st">Found in its keywords</.test(shown("c-three", "abc123"))
+        && !/Found in its/.test(shown("c-one", "parcel")) && !/Found in its/.test(shown("c-six", "courier")),
+    "sw4 the keywords are read, and the row found there says so, while one found by its title does not: " + find("abc123"));
+  check(find("escalate lead") === "c-four" && /<span class="st">Found in its note</.test(shown("c-four", "escalate")),
+    "sw5 the note is read, and the row says so: " + find("escalate lead"));
   check(find("parcel where") === "c-five" && find("paczka gdzie") === "c-five",
     "sw6 an intent's name is read word by word: parcel where " + find("parcel where") + "; paczka gdzie " + find("paczka gdzie"));
-  const marked = tileOf("c-one", "lockers open");
+  const marked = shown("c-one", "lockers open");
   const marks = [...marked.matchAll(/<mark class="hit">([^<]*)<\/mark>/g)].map((m) => m[1]);
   check(marks.slice(0, 2).join(",") === "Open,lockers" && marks.indexOf("parcel") < 0,
-    "sw7 each word matched is marked in the tile, and no other: " + marks.join(","));
+    "sw7 each word matched is marked in the row, and no other: " + marks.join(","));
   check(before[0] === "" && before[1] === "c-one",
     "sw8 CONTROL: before the engine's rule arrives the phrase is looked for, so lockers parcel finds nothing and the phrase"
     + " finds its card: " + JSON.stringify(before));
@@ -153,11 +153,11 @@ async function main() {
     "sw10 over " + SAME.length + " searches Studio finds the cards the pinned desks' search finds"
     + (differ.length ? ", but not for " + JSON.stringify(differ) : "") + "; it differs only where it means to: "
     + JSON.stringify(MEANT.map((m) => m[1] + " " + m[2] + "/" + (m[3] || "none"))));
-  const lakaTile = (() => { P2.S.q = "laka"; return P2.__get("tileHtml")(ddraft.cards[1], "laka", P2.__get("rowCtx")()); })();
+  const lakaRow = (() => { P2.S.q = "laka"; return P2.__get("rowHtml")(ddraft.cards[1], P2.__get("rowCtx")()); })();
   check(studioFind("laka") === "c-d2" && studioFind("zolw") === "c-d2" && studioFind("gęś") === "c-d2"
-        && /<mark class="hit">Łąka<\/mark>/.test(lakaTile),
+        && /<mark class="hit">Łąka<\/mark>/.test(lakaRow),
     "sw11 a fold the stem cannot mask: laka " + studioFind("laka") + ", zolw " + studioFind("zolw") + ", gęś " + studioFind("gęś")
-    + ", and the tile marks Łąka with its own letters");
+    + ", and the row marks Łąka with its own letters");
   /* Prefix 5 to 4 leaves sw2 green and lets refuse match refund. Stem 4 to 3 stays green everywhere
      but here: sw12 pins the constant, which is what a planted 3 has to redden. */
   check(WORDS.WORD_PREFIX_MIN === 5 && WORDS.WORD_STEM_MIN === 4

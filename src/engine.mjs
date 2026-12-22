@@ -929,6 +929,14 @@ function addressForms() {
   return { en: v.VAR_ADDRESS_EN.filter((k) => k !== "first"), pl: v.VAR_ADDRESS_PL.filter((k) => k !== "first") };
 }
 
+/** What a team's variable may be named: the pinned variables.js's pattern, and Etiuda's own names, which none may take. */
+function variableNames() {
+  const v = rulesFrom(fs.readFileSync(at("src", "modules", "variables.js"), "utf8"),
+    ["const VAR_NAME_RE=", "const VAR_BUILTIN_NAMES=", "const VAR_RETIRED="],
+    { where: "the pinned engine", file: "src/modules/variables.js", names: ["VAR_NAME_RE", "VAR_BUILTIN_NAMES", "VAR_RETIRED"] });
+  return { pattern: v.VAR_NAME_RE, taken: v.VAR_BUILTIN_NAMES.concat(v.VAR_RETIRED, ["PAX"]) };
+}
+
 /** The pin this tree was fetched at, for a release notes file that has to say what it was
  *  built against. The manifest is written by tools/engine-fetch.mjs. */
 function pin() {
@@ -1036,4 +1044,4 @@ export { format, lint, converter, readCatalogV1, cardTokens, builtInLangs, langS
          editionRules, sigRules, sigRulesFrom, ringRules, ringRulesFrom, wordRules, fileStem,
          deskRules, deskRulesFrom, countRules, shellSlicesFrom, SHELL_SLICES, installerHooksFrom, INSTALLER_HOOKS, teamRules, teamNameRules, hpkeRules, hpkeRulesFrom, sealRules, sealRulesFrom, joinRules, joinRulesFrom, inviteRules, inviteRulesFrom, statsRules, statsRulesFrom, answerLeadRules, answerLeadRulesFrom, branchLeadRules, branchLeadRulesFrom, namedFields, engineVersion,
          teamFileRules, teamFileRulesFrom, relayRules, storeRules, relayStatusNames, relayStatusNamesFrom, placeRules, placeRulesFrom, driveLook, driveLookFor, folderRules, folderRulesFrom,
-         pin, policyTemplate, sampleCatalog, PINNED, ROOT, v2BodyTools, polishRules, catLooks, addressForms };
+         pin, policyTemplate, sampleCatalog, PINNED, ROOT, v2BodyTools, polishRules, catLooks, addressForms, variableNames };

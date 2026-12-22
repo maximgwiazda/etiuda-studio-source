@@ -7,7 +7,6 @@
  * computed background read with the pointer on the selected row.
  *   cdh1 dark: a selected row under the pointer is dark (luminance under 0.1), the same as the selected row at rest
  *   cdh2 light: a selected row under the pointer is the accent tint, as at rest: more violet than the panel, and light
- *   cdh3 a selected card on the shelves under the pointer has the same tint, in both themes
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -51,10 +50,6 @@ async function main() {
       t.id = "cdhT"; t.style.cssText = "position:fixed;left:40px;top:120px;z-index:99999;background:inherit";
       t.innerHTML = '<tbody><tr class="pick"><td>One</td></tr><tr class="pick sel" id="cdhSel"><td>Two</td></tr></tbody>';
       document.body.appendChild(t);
-      const s = document.createElement("div");
-      s.setAttribute("data-rows", ""); s.style.cssText = "position:fixed;left:400px;top:420px;width:200px;z-index:99999";
-      s.innerHTML = '<article class="tile sel" data-rw id="cdhTile">Three</article>';
-      document.querySelector("#main").appendChild(s);
     });
     const read = async (theme, hover, at = "#cdhSel td") => {
       await page.evaluate((th) => document.documentElement.setAttribute("data-theme", th), theme);
@@ -70,8 +65,6 @@ async function main() {
     check(lum(dHover) < 0.1 && dHover.join() === dRest.join(), "cdh1 dark: a selected row under the pointer is dark and as at rest", { dRest, dHover });
     const lRest = await read("light", false), lHover = await read("light", true);
     check(lHover.join() === lRest.join() && lum(lHover) > 0.6 && lHover[2] - lHover[1] > 15, "cdh2 light: a selected row under the pointer is the accent tint, as at rest", { lRest, lHover });
-    const tiles = { light: await read("light", true, "#cdhTile"), dark: await read("dark", true, "#cdhTile") };
-    check(tiles.light.join() === lRest.join() && tiles.dark.join() === dRest.join(), "cdh3 a selected card on the shelves under the pointer has the rows' tint, in both themes", { tiles, lRest, dRest });
   } finally {
     await Promise.race([browser.close(), new Promise((r) => setTimeout(r, 10000))]);
   }

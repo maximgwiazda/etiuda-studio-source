@@ -502,14 +502,14 @@ async function main(argv) {
   check(rowsOf().length === 6 && rowsOf().every(r => /^<tr class="pick" data-ctx="row" data-where="card" data-act="row-pick" data-list="cards" data-id="/.test(r) && !/ ret"/.test(r)),
     "bp8a CONTROL: with nothing ticked the table's rows are the same six rows, each still a row of the list");
   check(P.visibleCards().length === 6 && P.S.ticks.size === 0, "bp8b and the page holds no tick it was not given");
-  /* "Show only these" narrows to the replies awaiting a text, and ends by itself when none waits, so no list stays filtered with no control to end it. */
+  /* The heading's chip for texts missing narrows to the replies awaiting one, and ends by itself when none waits, so no list stays filtered with no control to end it. */
   const awaited = P.S.open.awaiting;
   P.S.open.awaiting = [{ lang: "pl", count: 1, ids: [ids[0]] }];
   P.S.awaitOnly = true;
   const narrowed = P.visibleCards().length;
   P.S.open.awaiting = [];
   check(narrowed === 1 && P.visibleCards().length === 6 && P.S.awaitOnly === false,
-    "bp8c 'Show only these' narrows to the waiting replies, and once none waits the list is whole again with the choice off: " + narrowed + ", " + P.S.awaitOnly);
+    "bp8c the missing-texts chip narrows to the waiting replies, and once none waits the list is whole again with the choice off: " + narrowed + ", " + P.S.awaitOnly);
   P.S.open.awaiting = awaited;
 
   /* ---- 9. ONE EXPORT BUTTON ------------------------------------------------------------------ */

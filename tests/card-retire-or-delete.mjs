@@ -211,11 +211,12 @@ async function main(argv = []) {
     "rd6b bulk tray with only unpublished cards ticked shows Delete, no Retire");
 
   /* Mixed ticked */
-  P.S.ticks = new Set([idPub1, idUnpub1]);
+  P.S.ticks = new Set([idPub2, idUnpub1]);
   P.paintBulk();
   const bulkHtmlMixed = home.node("#bulk").innerHTML;
-  check(!bulkHtmlMixed.includes('data-act="bulk-retire"') && !bulkHtmlMixed.includes('data-act="bulk-delete"'),
-    "rd6c bulk tray with mixed published and unpublished cards shows neither removal act");
+  check(bulkHtmlMixed.includes('data-act="bulk-retire" disabled title="Published replies are retired and new ones deleted, so select one kind at a time."')
+      && !bulkHtmlMixed.includes('data-act="bulk-delete"'),
+    "rd6c bulk tray with mixed published and unpublished cards shows Retire greyed with the reason, and no Delete");
 
   /* ---- 7. VIEW SWITCH STILL WORKS ---------------------------------------------------- */
   P.S.ticks = new Set();

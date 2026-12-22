@@ -347,7 +347,7 @@ function identityListen(pageFor, ends, clean) {
  *  any other address. */
 async function relayRequest(method, url, headers, body) {
   if (!relayAdmitted(url, RELAY_ORIGIN) && !(RELAY_TEST && relayAdmitted(url, RELAY_TEST))) throw new Error("Studio reaches the server at " + new URL(RELAY_ORIGIN).host + " and nothing else");
-  return bounded("the server", method, url, headers, body);
+  return dated(Date.now(), bounded("the server", method, url, headers, body));
 }
 
 /** One call to the licence service: the POST of `body` (JSON bytes) to `route`, a route's name such as "check" or
@@ -357,7 +357,7 @@ async function relayRequest(method, url, headers, body) {
  *  the address. */
 async function licenceRequest(route, body) {
   if (!LICENCE_ROUTE.test(String(route))) throw new Error("Studio asks the licence service by a route's name and nothing else");
-  return bounded("the licence service", "POST", LICENCE_AT + String(route), { "content-type": "application/json" }, body);
+  return dated(Date.now(), bounded("the licence service", "POST", LICENCE_AT + String(route), { "content-type": "application/json" }, body));
 }
 
 /* THE VERSION NOTE (by, board 991 ruling, each program reads a small signed version note from etiuda.dev). One
@@ -412,6 +412,19 @@ async function bounded(what, method, url, headers, body, wait, cap) {
   }
 }
 
+/* THE SERVICE'S CLOCK, off the Date every answer of the relay and the licence service carries, nothing asked for it: how far it is ahead of this
+   computer's at most, the second Date leaves out and the time the answer took both counted in, so a time read by it is never too early. An answer
+   slower than DATE_WITHIN_MS says too little and leaves the last. */
+const DATE_WITHIN_MS = 5000;
+let serviceAhead = null;
+async function dated(asked, answer) {
+  const got = await answer, date = Date.parse(String(got.header("date") || "")), now = Date.now();
+  if (Number.isFinite(date) && now >= asked && now - asked <= DATE_WITHIN_MS) serviceAhead = date + 999 - asked;
+  return got;
+}
+/** `at`, a time of this computer's, by the licence service's clock: never earlier than it was, and some seconds later at most; null before any answer. */
+function serviceTime(at) { return serviceAhead === null ? null : at + serviceAhead; }
+
 /** The relay's socket at `url`, the session in `headers`, its messages and its close told to `on`, and its opening where
  *  `on` asks (board 989: a socket that closes without having opened is one this network does not let through); null where
  *  the address is another or the runtime has no socket. The address is judged first, before any proxy is asked about it. */
@@ -438,4 +451,4 @@ function relaySocket(url, headers, on) {
   return { opens: true, send: (text) => { if (ws.readyState === 1) ws.send(text); }, close: () => { try { ws.close(); } catch { /* gone */ } } }; /* plant:wire-opens */
 }
 
-module.exports = { relayRequest, relayConnect, licenceRequest, licenceNote, customerAiRequest, identityAuthorize, identityRequest, identityListen, identityPicture, proxyAsking, LICENCE_ORIGIN, RELAY_ORIGIN, RELAY_TEST, NOTE_MAX, IDENTITY_HOSTS, PICTURE_MAX };
+module.exports = { relayRequest, relayConnect, licenceRequest, serviceTime, licenceNote, customerAiRequest, identityAuthorize, identityRequest, identityListen, identityPicture, proxyAsking, LICENCE_ORIGIN, RELAY_ORIGIN, RELAY_TEST, NOTE_MAX, IDENTITY_HOSTS, PICTURE_MAX };

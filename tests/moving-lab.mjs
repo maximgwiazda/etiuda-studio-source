@@ -647,8 +647,12 @@ function people(w) {
     async press(sel, words) {
       /* The one a person can press: named, and nothing over it. */
       const find = (s, t) => [...document.querySelectorAll(s)].find((b) => { if (!b.getClientRects().length || (t && b.textContent.trim() !== t)) return false; b.scrollIntoView({ block: "nearest" }); const r = b.getBoundingClientRect(), x = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!x && b.contains(x); }) || null;
-      const h = await this.page.waitForFunction(find, { timeout: 10000 }, sel, words || "").catch(() => { throw new Error(this.name + " shows no " + sel + " " + (words || "")); });
-      await h.asElement().click();
+      const over = (s) => { const b = [...document.querySelectorAll(s)].find((x) => x.getClientRects().length); if (!b) return "not drawn"; const r = b.getBoundingClientRect(), x = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return "under " + (x ? x.tagName + "#" + x.id + ": " + ((x.closest(".bub,[role=dialog]") || x).innerText || "").replace(/\s+/g, " ").slice(0, 300) : "nothing"); };
+      for (let go = 1; ; go++) {
+        const h = await this.page.waitForFunction(find, { timeout: 10000 }, sel, words || "").catch(async () => { throw new Error(this.name + " shows no " + sel + " " + (words || "") + " (" + await this.page.evaluate(over, sel).catch(() => "page gone") + ")"); });
+        /* Redrawn between the look and the press, which was then never made: looked for again. */
+        try { await h.asElement().click(); break; } catch (e) { if (go === 4 || !/detached|not clickable/i.test(String(e && e.message))) throw e; }
+      }
       await w.settle();
     }
     async signIn() {
@@ -661,14 +665,28 @@ function people(w) {
     /** The account's rows as they stand: on the sign-in screen where it covers the desk, else in the account's bubble, opened for it. */
     async account() {
       const up = () => this.page.evaluate(() => { const b = [...document.querySelectorAll("[data-signin-act]")].find((x) => x.getClientRects().length); return b ? (b.closest(".bub") || document.body).innerText : ""; });
-      if (!(await up())) { await this.press("#signinBtn"); await sleep(400); }
+      if (!(await up())) {
+        /* A slow computer opens the tour after the sign-in's own look for it, and offers the sample catalog after the tour. */
+        const drawn = (s) => this.page.evaluate((s) => { const b = document.querySelector(s); return !!b && b.getClientRects().length > 0; }, s);
+        if (await drawn("#tourSkip")) { await this.press("#tourSkip"); await sleep(600); }
+        if (await drawn("#ecNo")) await this.press("#ecNo");
+        await this.press("#signinBtn"); await sleep(400);
+      }
       return up();
     }
     /** Join, pressed on the invitation the desk shows; and the question before it, answered yes. */
     async pressesJoin() {
-      await this.account();
-      await this.press('[data-signin-act="check"]'); await sleep(300);
-      await this.account();
+      await w.pass(31000); /* a desk that signed in less than thirty seconds ago asks nothing at Check now */
+      /* Until it stands there: a bubble that opens late closes the account's, which is then opened again. */
+      const there = (act) => this.page.evaluate((a) => [...document.querySelectorAll('[data-signin-act="' + a + '"]')].some((b) => b.getClientRects().length > 0), act);
+      const opens = async (act) => {
+        let said = "";
+        for (let i = 0; i < 20 && !(await there(act)) && !(await there("join")); i++) { said = await this.account(); await sleep(500); }
+        if (!(await there(act)) && !(await there("join"))) throw new Error(this.name + " shows no " + act + "; its account says: " + said.replace(/\s+/g, " ").slice(0, 400));
+      };
+      await opens("check");
+      if (!(await there("join"))) { await this.press('[data-signin-act="check"]'); await sleep(300); } /* else it came by itself */
+      await opens("join");
       await this.press('[data-signin-act="join"]'); await sleep(400);
       await this.press("button", "Confirm");
     }

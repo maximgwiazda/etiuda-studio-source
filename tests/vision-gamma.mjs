@@ -16,7 +16,7 @@ import { publishAt } from "./plain-publish.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "vision-gamma");
-const EXPECTED = 56;
+const EXPECTED = 47;
 
 let asserted = 0, failed = 0;
 function check(cond, line) {
@@ -31,6 +31,10 @@ const bytes = (dir) => fs.readFileSync(path.join(dir, DRAFT_FILE));
 const draftOf = (dir) => JSON.parse(bytes(dir).toString("utf8"));
 const text = (html) => String(html).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").replace(/&#39;/g, "'").trim();
 const count = (html, needle) => String(html).split(needle).length - 1;
+/* the journal read raw from changes.json and not through the list's filter, so a reversal joined into an act's entry
+   (a delete and its undo) shows too: an Undo leaves it so (undoBulk is not journalled) */
+const listOf = async (d) => { try { return JSON.stringify(JSON.parse(fs.readFileSync(path.join(d, "changes.json"), "utf8")).list.map(e => e.n)); }
+  catch (e) { return "none"; } };
 const el = (attrs) => ({ getAttribute: (k) => (attrs[k] == null ? null : attrs[k]), setAttribute() {}, classList: { toggle() {}, add() {}, remove() {} } });
 
 const VERBS = ["moveCards", "undoBulk", "saveCard", "cardHistory", "findPlaces", "replacePlaces", "retireCards", "deleteCards",
@@ -63,7 +67,7 @@ async function main(argv) {
   /* the stand-in answers every selector; the screens these legs paint hold no ".after" line */
   home.doc.absent = new Set(["#main .after, #dlg .after"]);
 
-  /* ---- 1. SHELVES ------------------------------------------------------------------------------ */
+  /* ---- 1. THE CATEGORIES' DRESS AND A SEARCH ----------------------------------------------- */
 
   const cycle = [0, 1, 2, 6, 3, 7, 4];
   const looks = open.looks || {};
@@ -77,59 +81,26 @@ async function main(argv) {
 
   P.paintChrome();
   const chrome = home.node("#chrome").innerHTML;
-  check(/data-act="cards-as" data-v="table"/.test(chrome) && /aria-label="View"/.test(chrome)
-        && /role="radio" aria-checked="true"[^>]*data-act="cards-as" data-v="table"/.test(chrome) && /data-v="shelves" tabindex="0">Shelves</.test(chrome),
-    "g1c the cards' chrome offers Table and Shelves, Table chosen: " + text(chrome).slice(0, 120));
-  P.S.section = "intents"; P.paintChrome();
-  check(!/data-act="cards-as"/.test(home.node("#chrome").innerHTML), "g1d CONTROL: another section's chrome does not");
-  P.S.section = "cards";
+  check(!/data-act="cards-as"/.test(chrome) && !/Shelves|aria-label="View"/.test(chrome),
+    "g1c Replies has one layout, so its chrome offers no switch of view: " + text(chrome).slice(0, 120));
 
-  P.ACTS["cards-as"](el({ "data-v": "shelves" }));
-  const sh = mainHtml();
-  const order = [...sh.matchAll(/<section class="shelf[^"]*" data-shelf="([^"]+)" data-ec="(\d)"/g)].map(m => [m[1], +m[2]]);
-  check(P.S.cardsAs === "shelves" && JSON.stringify(order.map(x => x[0])) === JSON.stringify([shelf.del, shelf.ret, shelf.ws])
-        && order.every(([id, ec]) => ec === looks[id].hue) && count(sh, '<article class="tile') === 4,
-    "g1e Shelves paints a shelf per category in the catalog's order, in each one's hue, with the 4 cards as tiles");
-  check(/<section class="shelf folded" data-shelf="[^"]+" data-ec="\d" aria-label="Workshops">/.test(sh)
-        && /class="cat-dot" data-ec="0"/.test(sh) && /data-act="row-pick" data-list="cards" data-id="[^"]+" data-ec="1"/.test(sh),
-    /* moved: a tile is a row of Replies since the owner's notes of 16 December, chosen by a press (was data-act="pick") */
-    "g1f the empty category is folded to its spine, each head wears the desk's dot, and a tile is a row of Replies in its shelf's hue");
+  /* the list's rows as the table is given them: each category, then its replies */
+  const rowsHtml = () => { const list = P.visibleCards();
+    return P.__get("regRows")(list, P.__get("rowCtx")(), P.__get("regGroups")(list)).map((r) => r.html).join(""); };
+  const sh = rowsHtml();
+  const order = [...sh.matchAll(/data-k="c" data-id="([^"]+)"[^]*?<svg class="cat-dot" data-ec="(\d)"/g)].map(m => [m[1], +m[2]]);
+  check(JSON.stringify(order.map(x => x[0])) === JSON.stringify([shelf.del, shelf.ret, shelf.ws])
+        && order.every(([id, ec]) => ec === looks[id].hue) && count(sh, 'data-k="r"') === 4,
+    "g1e the table has a row per category in the catalog's order, each with its dot in its own hue, and the 4 replies under them");
 
   P.S.q = "refund"; P.paint();
-  const found = mainHtml();
-  check(count(found, '<article class="tile') === 2 && /<section class="shelf folded"[^>]*aria-label="Workshops"/.test(found)
-        && !/<section class="shelf folded"[^>]*aria-label="Returns"/.test(found) && count(found, '<mark class="hit">') >= 3
-        && /<p class="tile-b">A <mark class="hit">refund<\/mark> goes back the way you paid\.<\/p>/.test(found),
-    "g1g a search keeps the tiles it finds, marks its word, and a word found far into a card shows its own sentence");
+  const found = rowsHtml();
+  check(count(found, 'data-k="r"') === 2 && count(found, 'data-k="c"') === 2
+        && /<span class="w-b">A <mark class="hit">refund<\/mark> goes back the way you paid\.<\/span>/.test(found),
+    "g1g a search keeps the replies it finds, marks its word, and a word found far into a reply shows its own sentence");
   check(/^Found:\s2\sreplies, in\s2\scategories\.$/.test(home.node("#said").textContent),
     "g1h and says what is left for the ear: " + home.node("#said").textContent);
   P.S.q = "";
-
-  const before = bytes(dir);
-  /* the journal as it stood before the act, read raw from changes.json and not through the list's filter, so a reversal
-     joined into the act's entry (a delete and its undo) shows too: an Undo leaves it so (undoBulk is not journalled) */
-  const listOf = async (d) => { try { return JSON.stringify(JSON.parse(fs.readFileSync(path.join(d, "changes.json"), "utf8")).list.map(e => e.n)); }
-    catch (e) { return "none"; } };
-  const journalWas = await listOf(dir);
-  await P.shvMoveTo(card.a, shelf.ret);
-  check(draftOf(dir).cards.find(c => c.id === card.a).shelf === shelf.ret && calls.includes("moveCards")
-        && P.S.open.draft.cards.find(c => c.id === card.a).shelf === shelf.ret,
-    "g1i a tile carried to Returns moves the card there, in the file and in the page");
-  P.paintUndo();
-  check(/^Moved “Courier, what it costs” to “Returns”\.$/.test(P.S.undo && P.S.undo.said) && /Undo/.test(home.node("#undo").innerHTML)
-        && home.node("#said").textContent === P.S.undo.said,
-    "g1j the undo bar says which card went where and offers Undo, and the line is said: " + (P.S.undo && P.S.undo.said));
-  await P.ACTS["card-undo"]();
-  const journalNow = await listOf(dir);
-  check(Buffer.compare(bytes(dir), before) === 0 && journalNow === journalWas,
-    "g1k one Undo puts the file back byte for byte, and the Changes list as it was: " + journalWas + " then " + journalNow);
-
-  const Q = loadPage({ api, uiLang: "pl" }).page;
-  Object.assign(Q.S, { open: await wire(S.openProject(dir)), screen: "project", section: "cards", lang: "pl", cardsAs: "shelves" });
-  await Q.shvMoveTo(card.c, shelf.del);
-  check(/^Przeniesiono odpowiedź „Return, one piece” do kategorii „Delivery”\.$/.test(Q.S.undo && Q.S.undo.said),
-    "g1l in Polish the line is the copywriter's: " + (Q.S.undo && Q.S.undo.said));
-  await Q.ACTS["card-undo"]();
 
   /* ---- 2. IN THE MARGIN ------------------------------------------------------------------------ */
 
@@ -139,7 +110,7 @@ async function main(argv) {
   card.e = (await S.addCard(dir2, del2, "Replacement, on its way", "Thank you for waiting. We will send you a replacement today, as promised.")).card.id;
   card.f = (await S.addCard(dir2, del2, "Postage back", "The postage is on its way back.")).card.id;
   await S.saveCard(dir2, card.f, { body: { pl: "Koszt przesyłki zwrócę jeszcze dziś." } });
-  Object.assign(P.S, { open: await wire(S.openProject(dir2)), section: "cards", lang: "en", cardsAs: "table", sel: card.e, q: "" });
+  Object.assign(P.S, { open: await wire(S.openProject(dir2)), section: "cards", lang: "en", sel: card.e, q: "" });
   const sugE = P.S.open.likely[card.e];
   P.paint();
   /* MOVED (board 1018, H): the open card's editor is its window over the table, read there where these legs read #main, and the
@@ -209,7 +180,7 @@ async function main(argv) {
   const dir4 = (await S.newProject(root, "Margin cancelled", [{ code: "en", name: "English" }])).dir;
   const del4 = (await S.addTag(dir4, "shelf", { en: "Delivery" })).tag.id;
   const c4 = (await S.addCard(dir4, del4, "Replacement, today", "We will send you a replacement today.")).card.id;
-  Object.assign(P.S, { open: await wire(S.openProject(dir4)), section: "cards", lang: "en", cardsAs: "table", sel: c4, q: "" });
+  Object.assign(P.S, { open: await wire(S.openProject(dir4)), section: "cards", lang: "en", sel: c4, q: "" });
   P.paint();
   const sug4 = !!P.S.open.likely[c4];
   P.ACTS["mg-mark"]();
@@ -232,6 +203,38 @@ async function main(argv) {
         && /1\sz\s1 · <kbd>F8<\/kbd>: następna/.test(qb),
     "g2g in Polish the bubble is the copywriter's: " + text(qb).slice(0, 90));
 
+  /* Three keys in one frame write the mirror once, with the last text. The lead-dots listener is the other input. */
+  {
+    const one = loadPage({ api: { saveCard() { return Promise.resolve({ error: null }); } }, uiLang: "en" });
+    const frames = [];
+    one.sandbox.requestAnimationFrame = (fn) => { frames.push(fn); return frames.length; };
+    one.page.S.open = { dir: "d", draft: { cards: [{ id: "c1", title: { en: "T" }, body: { en: "" }, shelf: "s" }] } };
+    one.page.S.sel = "c1";
+    let writes = 0, written = "";
+    const mirror = {
+      classList: { contains: (c) => c === "mg-mirror" },
+      isConnected: true,
+      set innerHTML(v) { writes++; written = String(v); },
+      get innerHTML() { return written; },
+    };
+    const field = { value: "", getAttribute: (k) => (k === "data-f" ? "body" : k === "data-l" ? "en" : null), previousElementSibling: mirror };
+    /* the body field's listener writes the mirror through boxTyped, which each reply's box shares */
+    const inputs = one.doc.heard.filter((h) => h.type === "input" && String(h.fn).indexOf("boxTyped(") >= 0);
+    check(inputs.length === 1, "g2k the body field has one listener that writes the mirror: " + inputs.length);
+    let threw = "";
+    try {
+      for (const word of ["one", "two", "three"]) {
+        field.value = word;
+        inputs[0].fn({ target: field, data: "x", inputType: "insertText" });
+      }
+    } catch (e) { threw = String(e && e.message || e); }
+    const queued = frames.length, before = writes;
+    frames.splice(0).forEach((fn) => fn());
+    check(!threw && before === 0 && writes === 1 && queued === 1 && written.indexOf("three") >= 0,
+      "g2l three keys in one frame write the mirror once, after the frame, with the last text: before "
+      + before + ", writes " + writes + ", queued " + queued + ", text " + JSON.stringify(written) + (threw ? ", threw " + threw : ""));
+  }
+
   /* ---- 3. THE TWO VERBS REVIEW'S APPLY CALLS FOR LIKELY COMMITMENTS ------------------------------ */
 
   const wires = [["commitCards", "studio:cards-commit"], ["dismissMany", "studio:cards-not-promise"]];
@@ -242,7 +245,7 @@ async function main(argv) {
 
   /* ---- 4. THE TRAY ----------------------------------------------------------------------------- */
 
-  Object.assign(P.S, { open: await wire(S.openProject(dir)), screen: "project", section: "cards", lang: "en", cardsAs: "table", sel: null,
+  Object.assign(P.S, { open: await wire(S.openProject(dir)), screen: "project", section: "cards", lang: "en", sel: null,
     q: "", find: null, ticks: new Set(), tickAt: null, undo: null });
   P.paint();
   P.ACTS.tick(el({ "data-id": card.d }));
@@ -499,33 +502,6 @@ async function main(argv) {
   check(/Languages/.test(text(otherHtml)) && /<ins>[^<]*pl[^<]*<\/ins>/.test(otherHtml) && /<del>Old<\/del>/.test(tagsHtml) && /<ins>New<\/ins>/.test(tagsHtml)
         && /<ins>Added<\/ins>/.test(tagsHtml),
     "g6c a change beyond the replies shows what moved: the languages, and the categories added or renamed: " + JSON.stringify([text(otherHtml), text(tagsHtml)]));
-
-  /* THE SHELVES TICK CARDS AS THE TABLE DOES, and say the two ways in on a project with no card (board 908, sense pass finding 7). */
-  Object.assign(P.S, { open: await wire(S.openProject(dir)), screen: "project", section: "cards", lang: "en", cardsAs: "shelves", sel: null,
-    q: "", find: null, ticks: new Set(), tickAt: null, undo: null });
-  P.paint();
-  const tileOf = (id) => (new RegExp('<article class="tile[^"]*"[^>]*data-id="' + id + '"[^]*?</article>').exec(home.node("#main").innerHTML) || [""])[0];
-  check(new RegExp('<span class="cbx" [^>]*data-act="tick" data-id="' + card.b + '"').test(tileOf(card.b)) && !/class="tile[^"]* sel/.test(tileOf(card.b)),
-    "g7a a tile on the shelves carries a tick, unticked");
-  P.ACTS.tick(el({ "data-id": card.b })); P.paint();
-  check(P.S.ticks.has(card.b) && /<article class="tile[^"]* sel"/.test(tileOf(card.b)) && /<span class="cbx on"/.test(tileOf(card.b))
-        && /1\sreply selected/.test(text(home.node("#bulk").innerHTML)) && !/class="tile[^"]* sel/.test(tileOf(card.c)),
-    "g7b pressing it ticks that card alone, the tile says so, and the bar counts it");
-  P.S.ticks = new Set(); P.paint();
-  const ctrlA = { key: "a", ctrlKey: true, altKey: false, metaKey: false, shiftKey: false, preventDefault() {},
-    target: { closest: (sel) => (/#shv/.test(sel) ? {} : null) } };
-  home.doc.heard.filter((h) => h.type === "keydown").forEach((h) => h.fn(ctrlA));
-  check(P.S.ticks.size === P.visibleCards().length && P.S.ticks.size >= 4,
-    "g7c Ctrl+A on the shelves ticks every card shown, as in the table: " + P.S.ticks.size);
-  P.S.ticks = new Set();
-  const inField = Object.assign({}, ctrlA, { target: { closest: (sel) => (/#shv|input/.test(sel) ? {} : null) } });
-  home.doc.heard.filter((h) => h.type === "keydown").forEach((h) => h.fn(inField));
-  check(P.S.ticks.size === 0, "g7c2 Ctrl+A with the focus in a field on the shelves, a tile's rename, ticks nothing: " + P.S.ticks.size);
-  const dirE = (await S.newProject(root, "No cards yet", [{ code: "en", name: "English" }])).dir;
-  Object.assign(P.S, { open: await wire(S.openProject(dirE)), ticks: new Set(), tickAt: null });
-  P.paint();
-  check(/<p class="lede">Write the first reply with \+/.test(home.node("#main").innerHTML) && /class="pad shv-pad"/.test(home.node("#main").innerHTML),
-    "g7d a project with no card says the two ways in on the shelves, as the table does");
 
   process.stdout.write("\nvision-gamma  " + asserted + " assertion(s), " + failed + " failure(s)\n");
   if (asserted !== EXPECTED) {

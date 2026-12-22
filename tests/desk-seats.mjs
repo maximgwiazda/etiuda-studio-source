@@ -96,7 +96,7 @@ import { clearScratch, dropScratch } from "./scratch.mjs";
 const SELF = fileURLToPath(import.meta.url);
 const ROOT = path.resolve(path.dirname(SELF), "..");
 const SCRATCH = path.join(ROOT, "scratch", "desk-seats");
-const EXPECTED = 215; /* a computer taken off judged by its request: 213 + ds28 and its plant back-asked; a computer taken off that asks again: 208 + ds27 and its 4 plants (back-named, old-request-left, refused-not-waiting, ad-asked-again); 207 + ds26, the members' full names; the watch's writes meeting another writer: 207 + ds25 and its plant team-write-again; a certificate past the size: 206 + the plant cert-size; the shared vectors: 204 + ds2h and its plant seat-cert-more; a further field ignored and signed, a must honoured: 200 + ds2g and 3 plants (more-bytes, more-ignored, must-understood); a move the list no longer names, asked of the service: 189 + mv28, mv29 and 9 plants (mv-ask-named, mv-ask-age,
+const EXPECTED = 222; /* a removal keeps the service's time of its press: 221 + ds33; a person taken off is held to it on every computer: 219 + ds32 and the plant off-person; someone removed is let in again only where they were put on the team since: 215 + ds29, ds30, ds31 and the plant back-since; a computer taken off judged by its request: 213 + ds28 and its plant back-asked; a computer taken off that asks again: 208 + ds27 and its 4 plants (back-named, old-request-left, refused-not-waiting, ad-asked-again); 207 + ds26, the members' full names; the watch's writes meeting another writer: 207 + ds25 and its plant team-write-again; a certificate past the size: 206 + the plant cert-size; the shared vectors: 204 + ds2h and its plant seat-cert-more; a further field ignored and signed, a must honoured: 200 + ds2g and 3 plants (more-bytes, more-ignored, must-understood); a move the list no longer names, asked of the service: 189 + mv28, mv29 and 9 plants (mv-ask-named, mv-ask-age,
    mv-ask-max, mv-state-ended, mv-state-settled, mv-client-move-state, mv-client-state-ended, mv-shell-ask-read, mv-shell-states); the copy a catalog of its own, its line dismissed or gone with its file: 179 + mv27 and 9 plants (mv-copy-new-id, mv-newer-gone,
    mv-kept-stale, mv-shell-gone-drop, mv-shell-prune, mv-shell-dismiss, mv-shell-landed, mv-line-dismiss, mv-dismiss-act); a newer revision left out, said with its copy: 171 + mv26 and 7 plants (mv-shell-closed, mv-shell-copy, mv-keep-newer, mv-view-newer,
    mv-line-newer, mv-line-published, mv-copy-act); the higher revision of two hand-ups: 159 + mv23 to mv25 and 9 plants (mv-handup-rev, mv-hands-open, mv-tell-due, mv-replace-higher,
@@ -902,7 +902,7 @@ async function main() {
     const stale = await look(was, []), judged = Store.askedDoorDesks(tf, T), waiting = await waits();
     Store.markAskedDone(tf, T, eve.id, eve.door);
     const after = await waits();
-    const back = await look(Object.assign({}, was, { [KIT]: { via: "order", at: T0 - 1000 } }), [JO]);
+    const back = await look(Object.assign({}, was, { [KIT]: { via: "order", at: T0 - 1000 } }), [{ person: JO, placed: T0 - 1000 }]);
     const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     const parts = { old: !old.admitted.length && eq(dropped(old), [eve.id]) && eq(judgedOld, [eve.id]),
       stale: !stale.admitted.length && eq(dropped(stale), [jo.id, kit.id, eve.id].sort()) && eq(judged, [jo.id, kit.id, eve.id].sort()),
@@ -925,10 +925,196 @@ async function main() {
       Store.markRemoved(tf, T, { id: x.id, key: x.pub }, at - 2 * DAY, 2, {});
     }
     const people = { [JO]: { via: "order", at: at - DAY }, [KIT]: { via: "order", at: at - DAY }, [personOf("eve")]: { via: "order", at: at - 9 * DAY } };
-    const got = await Studio.watchAdmit(w.share, w.keyAt, PASS, { teamKeys: w.teamKeys, seatRef: REF, teamsFile: tf, people: { [T]: people }, named: [JO, KIT],
+    const got = await Studio.watchAdmit(w.share, w.keyAt, PASS, { teamKeys: w.teamKeys, seatRef: REF, teamsFile: tf, people: { [T]: people }, named: [JO, KIT].map((person) => ({ person, placed: at - DAY })),
       grant: { freed: [{ key: kit.pub, at: at - 2 * DAY }] } });
     const parts = { ranOut: got.admitted.includes(jo.id), freed: got.admitted.includes(kit.id), other: !got.admitted.includes(eve.id) };
     return Object.values(parts).every(Boolean) || (console.error("ds28 " + JSON.stringify(parts)), false);
+  });
+
+  /* A team of the leader's with two computers, each its own teams file: `off` records a removal on the first, by its clock and, where given, the
+     service's; `share` carries the removal record to the second as the lead book does; `door` is a look at the second's door over the list's `rows`. */
+  const twoStudios = async (tag) => {
+    const w = await relayTeamWith(tag), Store = await import("../src/team-store.mjs"), Book = await import("../src/lead-book.mjs"), T = w.team.id;
+    const files = ["a", "b"].map((x) => { const ud = path.join(SCRATCH, tag + "-userdata-" + x); fs.mkdirSync(ud, { recursive: true }); return Store.teamsFile(ud); });
+    for (const f of files) Store.keepRelay(f, T, "3e".repeat(16), "https://etiuda.dev/relay/v1/");
+    return { w, T, Store, files, off: (x, at, epoch, service, person, file) => Store.markRemoved(file || files[0], T, { id: x.id, key: x.pub }, at, epoch, {}, { service, person: person && personOf(person) }),
+      share: async () => { const held = async () => (await heldTeam(w.share, { key: w.keyAt })).team, book = { folder: w.share, keyFile: w.keyAt, secret: PASS };
+        await Book.publishLeadBook(Object.assign({ team: await held(), teamsFile: files[0], teamKey: (w.teamKeys[T] || {})[1] }, book));
+        const got = await Book.absorbLeadBook(Object.assign({ team: await held(), teamsFile: files[1] }, book));
+        if (!got.book) throw new Error("the lead book did not reach the second computer"); },
+      asks: (x) => { for (const f of files) Store.markAsked(f, T, x.id, { id: crypto.randomBytes(16).toString("hex"), epoch: 1, counter: 1, door: x.door }); },
+      row: (person, placed) => ({ person: personOf(person), signedIn: "2026-11-01", team: T, seated: true, placed }),
+      door: async (rows, kept, file) => { const seen = { admitted: [], dropped: [] }; let book = { [T]: kept || {} };
+        await D.doorLook({ team: T, lookAt: Date.now(), people: () => book, fresh: async () => ({ at: Date.now(), people: rows }), relook: () => {},
+          keep: async (people, at) => { book = D.joinedPeople(book, T, people, at) || book; }, drop: async (r) => { seen.dropped = r.map((x) => x.desk).sort(); },
+          admit: async (people, named) => { const r = await Studio.watchAdmit(w.share, w.keyAt, PASS, { teamKeys: w.teamKeys, seatRef: REF, teamsFile: file || files[1], people, named });
+            seen.admitted = seen.admitted.concat(r.admitted || []); return r; } });
+        return seen; } };
+  };
+
+  await leg("ds29 someone removed on one of the leader's computers, or on a computer whose person nobody knew, is not let in by the other for being on the service's list still: only where they were put on the team since, by an administrator, an invitation joined or a move, by the service's clock whichever way this computer's stands", async () => {
+    const S = await twoStudios("ds29"), now = Date.now(), M = 60000, parts = {}, only = (r, x) => r.admitted.join() === x.id && !r.dropped.length, none = (r, x) => !r.admitted.length && r.dropped.join() === x.id;
+    const ask = (name, person) => { const x = doorDesk(S.w, name, { person }); S.asks(x); return x; };
+    /* The service was never told: it names each as it did. `placed` before the removal, then after it. */
+    const jo = ask("Jo's", "jo");
+    S.off(jo, now - 60 * M, 2, now - 60 * M); await S.share();
+    parts.stillNamed = none(await S.door([S.row("jo", now - 90 * M)]), jo);
+    parts.noTime = none(await S.door([S.row("jo", undefined)]), jo) && none(await S.door([S.row("jo", 0)]), jo);
+    /* The Join kept here at that look, at this computer's own time now, is that list and no word of its own. */
+    parts.keptJoin = none(await S.door([S.row("jo", now - 90 * M)], { [personOf("jo")]: { via: "join", at: now } }), jo);
+    /* A move or an order this computer reads late is from when the service was given it. */
+    parts.late = none(await S.door([S.row("jo", now - 90 * M)], { [personOf("jo")]: { via: "move", at: now, placed: now - 95 * M } }), jo);
+    parts.again = only(await S.door([S.row("jo", now - 59 * M)]), jo);
+    /* A computer whose person this Studio did not know as it took it off, so the service was told nothing: the same at that Studio's own door, the
+       person's Join still kept there. */
+    const una = ask("Una's", "una"), kept = { [personOf("una")]: { via: "join", at: now - 80 * M } };
+    S.off(una, now - 60 * M, 2, now - 60 * M);
+    parts.nobodyKnown = none(await S.door([S.row("una", now - 90 * M)], kept, S.files[0]), una) && only(await S.door([S.row("una", now - 59 * M)], kept, S.files[0]), una);
+    const kit = ask("Kit's", "kit");
+    S.off(kit, now - 60 * M, 2, now - 60 * M); await S.share();
+    parts.order = only(await S.door([S.row("kit", now - 90 * M)], { [personOf("kit")]: { via: "order", at: now, placed: now - 59 * M } }), kit);
+    /* This computer four minutes behind the service: put on a minute before the removal, whose own time reads earlier still; then a minute after. */
+    const eve = ask("Eve's", "eve");
+    S.off(eve, now - 64 * M, 2, now - 60 * M); await S.share();
+    parts.behind = none(await S.door([S.row("eve", now - 61 * M)]), eve) && only(await S.door([S.row("eve", now - 59 * M)]), eve);
+    /* Four minutes ahead of it: added again a minute after, though the removal's own time reads later. */
+    const ola = ask("Ola's", "ola");
+    S.off(ola, now - 56 * M, 2, now - 60 * M); await S.share();
+    parts.ahead = only(await S.door([S.row("ola", now - 59 * M)]), ola);
+    /* The service's time never learnt: the most the clocks may differ is waited out, and nobody slips in. */
+    const jan = ask("Jan's", "jan");
+    S.off(jan, now - 60 * M, 2); await S.share();
+    parts.unknown = none(await S.door([S.row("jan", now - 56 * M)]), jan) && only(await S.door([S.row("jan", now - 54 * M)]), jan);
+    return Object.values(parts).every(Boolean) || (console.error("ds29 " + JSON.stringify(parts)), false);
+  });
+
+  await leg("ds30 the removal record keeps when a computer was taken off by the service's clock, added to the same removal where it was written first without it and shared with the leader's other computers; someone on the team by another computer comes back with the one taken off; and a person a removal may have been of is not said to be on the team already", async () => {
+    const S = await twoStudios("ds30"), now = Date.now(), M = 60000, parts = {}, at = (f, x) => (S.Store.removedOf(S.files[f], S.T)[x.id] || {}).service;
+    const jo = doorDesk(S.w, "Jo's", { person: "jo" });
+    S.off(jo, now - 60 * M, 2);
+    const bare = at(0, jo);
+    const added = S.off(jo, now - 60 * M, 2, now - 61 * M), first = at(0, jo);
+    const second = S.off(jo, now - 60 * M, 2, now), later = S.off(jo, now - 59 * M, 2);
+    parts.kept = bare === undefined && added === true && first === now - 61 * M && second === false && later === true && at(0, jo) === undefined;
+    S.off(jo, now - 58 * M, 3, now - 58 * M);
+    await S.share();
+    parts.shared = at(1, jo) === now - 58 * M;
+    parts.time = S.Store.offTime({ at: 5, service: 3 }) === 3 && S.Store.offTime({ at: 5 }) === 5 + 5 * M;
+    /* Jo's other computer is let in and on the team; the one taken off then comes back with it. */
+    const other = doorDesk(S.w, "Jo's second", { person: "jo" });
+    S.asks(other);
+    const on = await S.door([S.row("jo", now - 90 * M)]);
+    S.asks(jo);
+    const both = await S.door([S.row("jo", now - 90 * M)]);
+    parts.another = on.admitted.join() === other.id && both.admitted.join() === jo.id;
+    const row = (placed, o) => Object.assign({ person: personOf("eve"), team: S.T, seated: true, placed }, o), off = now - 60 * M, join = { via: "join", at: now };
+    parts.offSince = D.offSince(row(off - 1), S.T, join, off) && D.offSince(row(undefined), S.T, join, off) && !D.offSince(row(off + 1), S.T, join, off) && !D.offSince(row(off - 1), S.T, join, 0)
+      && !D.offSince(row(off - 1, { team: "t-" + "0".repeat(16) }), S.T, join, off) && !D.offSince(row(off - 1), S.T, { via: "order", at: now, placed: off + 1 }, off);
+    return Object.values(parts).every(Boolean) || (console.error("ds30 " + JSON.stringify({ parts, bare, added, first, second, later, on, both })), false);
+  });
+
+  await leg("ds31 this Studio reads the service's clock off its answers and hands each removal its time there: an administrator's order by the order's own, one that waited by the press; an Admit is after every removal on record; and the list's time of each person reaches the door and the page", async () => {
+    const text = (rel) => fs.readFileSync(path.join(ROOT, rel), "utf8"), shell = text("shell/main.js"), wire = text("src/wire.cjs"), C = await import("../src/licence-client.mjs"), O = await import("../src/people-orders.mjs"), Move = await import("../src/move.mjs"), T = "t-" + "a".repeat(16), P = "7".repeat(64);
+    const src = wire.slice(wire.indexOf("const DATE_WITHIN_MS"), wire.indexOf("/** The relay's socket at"));
+    const at = (asked, came, date) => { let clock = asked; const got = new Function("Date", src + "\nreturn { dated, serviceTime };")({ now: () => clock, parse: Date.parse });
+      return { before: got.serviceTime(asked), go: async () => { await got.dated(asked, (async () => { clock = came; return { header: (n) => (n === "date" ? date : null) }; })()); return got.serviceTime(asked); } }; };
+    const S = Date.parse("Mon, 02 Nov 2026 09:00:00 GMT"), date = new Date(S).toUTCString(), behind = at(S - 240000, S - 239000, date), slow = at(S, S + 6000, date), none = at(S, S + 10, null);
+    const parts = { clock: behind.before === null && await behind.go() === S + 999 && await slow.go() === null && await none.go() === null,
+      doors: (wire.match(/return dated\(Date\.now\(\), bounded\("the (?:server|licence service)"/g) || []).length === 2,
+      record: /d\.service = Number\.isFinite\(orderedAt\) \? orderedAt : Number\.isFinite\(pressed\) \? pressed : wire\.serviceTime\(r && r\.removedAt\);/.test(shell) && /ordersOff\(t, new Map\(/.test(shell)
+        && /removeDeskNow\("", t\.team, desks, t\.folder, persons\)/.test(shell),
+      page: /!D\.offSince\(p, teamId, admitted\[p\.person\], lastOff\(p\.person\)\)\)\) \/\* plant:members-off \*\//.test(shell),
+      order: O.markOn({}, { team: T, person: P, order: "1".repeat(32), at: 5 }, 9)[T][P].placed === 5,
+      move: Move.notePeople({}, T, [{ kind: "in", into: T, move: "2".repeat(32), at: 6, persons: [P] }], 9)[T][P].placed === 6 };
+    const open = { privateKey: crypto.generateKeyPairSync("ed25519").privateKey, public: "ab".repeat(32) }, people = [{ person: P, signedIn: "2026-11-01", team: T, seated: true, placed: 7 }, { person: "8".repeat(64), signedIn: "2026-11-01", team: null, placed: 7 }];
+    const got = await C.listPeople(async () => ({ status: 200, bytes: Buffer.from(JSON.stringify({ ok: true, people }), "utf8") }), open, S);
+    parts.client = got.ok === true && got.people.find((p) => p.person === P).placed === 7 && !("placed" in got.people.find((p) => p.person !== P));
+    return Object.values(parts).every(Boolean) || (console.error("ds31 " + JSON.stringify({ parts, got })), false);
+  });
+
+  await leg("ds32 a person taken off the team is held to it on every computer of theirs, one never seen before too, at each of the leader's computers: let in only where they were put on the team or admitted since; a removal of a computer whose person nobody knew holds that computer alone, and nobody on the team by another computer is held", async () => {
+    const S = await twoStudios("ds32"), now = Date.now(), M = 60000, parts = {}, only = (r, x) => r.admitted.join() === x.id && !r.dropped.length, none = (r, x) => !r.admitted.length && r.dropped.join() === x.id;
+    /* A computer taken off that does not ask again, by its id and key; and one that asks. */
+    const make = () => ({ id: "k-" + crypto.randomBytes(8).toString("hex"), pub: crypto.randomBytes(32).toString("hex") }), ask = (name, person) => { const x = doorDesk(S.w, name, { person }); S.asks(x); return x; }, kept = (person, e) => ({ [personOf(person)]: e });
+    const rec = (f, x) => S.Store.removedOf(S.files[f], S.T)[x.id] || {};
+    /* The person known: their next computer is refused at both of the leader's computers, whatever this one kept of them from before. */
+    S.off(make(), now - 60 * M, 2, now - 60 * M, "jo"); await S.share();
+    const jo = ask("Jo's next", "jo"), named = [S.row("jo", now - 90 * M)];
+    parts.next = none(await S.door(named), jo) && none(await S.door(named, null, S.files[0]), jo);
+    parts.before = none(await S.door(named, kept("jo", { via: "order", at: now, placed: now - 95 * M })), jo) && none(await S.door(named, kept("jo", { via: "admit", at: now - 70 * M })), jo);
+    parts.placed = only(await S.door([S.row("jo", now - 59 * M)]), jo);
+    S.off(make(), now - 60 * M, 2, now - 60 * M, "kit"); await S.share();
+    const kit = ask("Kit's next", "kit");
+    parts.admitted = only(await S.door([S.row("kit", now - 90 * M)], kept("kit", { via: "admit", at: now, placed: now - 50 * M })), kit);
+    /* The person not known: that computer alone, as the record has nothing else to go by. */
+    const una = make();
+    S.off(una, now - 60 * M, 2, now - 60 * M); await S.share();
+    const una2 = ask("Una's next", "una");
+    parts.unknown = !("person" in rec(1, una)) && only(await S.door([S.row("una", now - 90 * M)]), una2);
+    /* Kasia is on the team by another computer: the record of one of hers does not hold the rest. */
+    S.off(make(), now - 60 * M, 2, now - 60 * M, "kasia"); await S.share();
+    const kasia = ask("Kasia's next", "kasia");
+    parts.another = only(await S.door([S.row("kasia", now - 90 * M)]), kasia);
+    /* The later of two removals holds, whichever of the leader's computers made it and on whichever of the person's; one computer's two records merge to the later. */
+    const eve = make(), eveTwo = make();
+    S.off(eve, now - 90 * M, 2, now - 90 * M, "eve"); S.off(eve, now - 30 * M, 5, now - 30 * M, "eve", S.files[1]); S.off(eveTwo, now - 80 * M, 3, now - 80 * M, "eve"); await S.share();
+    const eveNext = ask("Eve's next", "eve");
+    parts.later = rec(1, eve).epoch === 5 && rec(1, eve).person === personOf("eve") && rec(1, eveTwo).person === personOf("eve")
+      && none(await S.door([S.row("eve", now - 40 * M)]), eveNext) && only(await S.door([S.row("eve", now - 29 * M)]), eveNext);
+    /* Recorded first with neither (a removal whose reseal failed), then filled in, and never emptied. */
+    const ola = make();
+    S.off(ola, now - 60 * M, 2);
+    const filled = S.off(ola, now - 60 * M, 2, now - 60 * M, "ola"), again = S.off(ola, now - 60 * M, 2);
+    parts.filled = filled === true && again === false && rec(0, ola).person === personOf("ola") && rec(0, ola).service === now - 60 * M;
+    return Object.values(parts).every(Boolean) || (console.error("ds32 " + JSON.stringify(parts)), false);
+  });
+
+  await leg("ds33 a removal that waited is dated by the service's clock as its press found it, however this computer's clock was corrected before it landed, and by the landing where the press found none: in the shared record, in what the service is told, and where another computer landed it", async () => {
+    const shell = fs.readFileSync(path.join(ROOT, "shell/main.js"), "utf8"), wire = fs.readFileSync(path.join(ROOT, "src/wire.cjs"), "utf8"), Store = await import("../src/team-store.mjs");
+    const fn = (name) => { const i = shell.indexOf("async function " + name + "("); return shell.slice(i, shell.indexOf("\n}\n", i) + 3); };
+    const src = wire.slice(wire.indexOf("const DATE_WITHIN_MS"), wire.indexOf("/** The relay's socket at"));
+    const T = "t-" + "b".repeat(16), D = "k-" + "c".repeat(16), P = "7".repeat(64), M = 60000, S = Date.parse("Mon, 02 Nov 2026 09:00:00 GMT"), parts = {};
+    /* The shell's own removal over this record and this clock: `now` the service's time, `ahead` how far this computer's clock stands ahead of it. */
+    const studio = (tag) => {
+      const w = { now: S, ahead: 0, inStep: false, on: [D], told: [], file: path.join(SCRATCH, tag, "teams.json") }, Clock = { now: () => w.now + w.ahead, parse: Date.parse };
+      const clock = new Function("Date", src + "\nreturn { dated, serviceTime };")(Clock), nothing = async () => null, roster = () => w.on.map((id) => ({ id, name: "Ada", key: "x" }));
+      fs.mkdirSync(path.dirname(w.file), { recursive: true });
+      w.heard = () => clock.dated(Clock.now(), Promise.resolve({ header: () => new Date(w.now).toUTCString() }));
+      const names = { require: () => crypto, Date: Clock, wire: clock, vault: null, relayRunner: null, RELAY_CAUGHT_UP_TEST: false, process: { stderr: { write() {} } }, teamStore: async () => Object.assign({}, Store, { relayTeams: () => [{ team: T, folder: "" }], keepTeamKey() {} }),
+        teamsAt: async () => w.file, projectDir: () => "", withHere: (o) => o, removalWaits: () => ({ waits: true }), keyFileNow: async () => "", keySecret: async () => "", readSeatBooks: () => ({}), personOfDesk: () => P,
+        rosterAsked: async () => ({ epoch: 1, asked: new Map() }), relayOnceLent: nothing, relayLib: async () => ({ catchUpBeforeMove: async () => ({ ok: w.inStep }) }), teamInStepNow: () => w.inStep, teamsNow: async () => ({}),
+        thread: { call: async (verb) => (verb === "teamFacts" ? { team: { id: T, epoch: 1, roster: roster() } } : (w.on = [], { removed: D, removedDesk: { id: D, key: "d".repeat(64) }, removedFiles: {}, removedAt: Clock.now(), team: { id: T, epoch: 2, roster: [] } })) },
+        forgetAdmitted: async (team, gone) => { w.told.push(...gone.map((d) => d.service)); }, withdrawOwed: nothing, keepWritten: nothing, publishLead: nothing, teamWriteSettled: async () => true, relaySync() {}, withKept: (r) => r, withLapse: (r) => r, desksNow: nothing,
+        readTeamPeople: () => ({}), seatPass: nothing };
+      return Object.assign(w, new Function(...Object.keys(names), fn("removeDeskOnce") + fn("removalsLetGo") + "return { remove: removeDeskOnce, letGo: removalsLetGo };")(...Object.values(names)));
+    };
+    /* Pressed offline at S by a clock `ahead` of the service's, `known` where the service had answered before; the clock is set right, the service answers, and it lands ten minutes on. */
+    const run = async (tag, ahead, known, o) => {
+      const w = studio(tag);
+      w.ahead = ahead;
+      if (known) await w.heard();
+      const first = await w.remove("", T, D);
+      if (o && o.again) { w.now += M; w.ahead = o.again.ahead; await w.remove("", T, D); }
+      w.now = S + 10 * M; w.ahead = 0; w.inStep = true;
+      await w.heard();
+      if (o && o.elsewhere) await w.letGo(T, [D], []); else await w.remove("", T, D, true);
+      const rec = Store.removedOf(w.file, T)[D] || {};
+      return { waited: first.waits === true, told: w.told, rec: rec.service };
+    };
+    const near = (n, at) => n >= at && n <= at + 1000, both = (r, at) => r.waited && r.told.length === 1 && near(r.told[0], at) && near(r.rec, at), got = {};
+    got.slow = await run("ds33slow", -60 * M, true); got.fast = await run("ds33fast", 60 * M, true); got.right = await run("ds33right", 0, true);
+    parts.press = [got.slow, got.fast, got.right].every((r) => both(r, S));
+    /* No answer before the press: the landing's time, never one worked out from a clock since corrected. */
+    got.none = await run("ds33none", -60 * M, false);
+    parts.landing = both(got.none, S + 10 * M);
+    /* Pressed again: the last press is the one meant. */
+    got.again = await run("ds33again", -60 * M, true, { again: { ahead: -60 * M } });
+    parts.again = both(got.again, S + M);
+    /* Off the file already when it could land, taken off by the leader's other computer: what the service is told alone. */
+    const there = (r, at) => r.waited && r.told.length === 1 && near(r.told[0], at) && r.rec === undefined;
+    got.other = await run("ds33other", -60 * M, true, { elsewhere: true }); got.otherNone = await run("ds33othernone", -60 * M, false, { elsewhere: true });
+    parts.elsewhere = there(got.other, S) && there(got.otherNone, S + 10 * M);
+    return Object.values(parts).every(Boolean) || (console.error("ds33 " + JSON.stringify({ parts, S, got })), false);
   });
 
   /* Board 1017 (Studio sends no person's code): the seat book keeps the person's pseudonym and never
@@ -1093,13 +1279,16 @@ async function main() {
     const aside = [M.notePeople({}, w.team.id, rows, NOW), M.notePeople({}, w.team.id, [moveRow({ kind: "out", into: w.team.id, persons: [personOf("pia")] })], NOW)];
     const out = { [w.team.id]: { [personOf("pia")]: { via: "join", at: NOW - 5000, removed: NOW - 1000 } } };
     const older = M.notePeople(out, w.team.id, [moveRow({ into: w.team.id, at: NOW - 2000, persons: [personOf("pia")] })], NOW);
-    const newer = M.notePeople(out, w.team.id, [moveRow({ into: w.team.id, at: NOW, persons: [personOf("pia")] })], NOW);
+    const newer = M.notePeople(out, w.team.id, [moveRow({ into: w.team.id, at: NOW + 6 * 60000, persons: [personOf("pia")] })], NOW);
+    /* The order's time is the service's, so it is held against the removal's by that clock, this computer's an hour behind or ahead of it; where that is not known, by the latest it can have been. */
+    const against = (removed, service, at) => M.notePeople({ [w.team.id]: { [personOf("pia")]: Object.assign({ via: "join", at: 1, removed }, service ? { service } : {}) } }, w.team.id, [moveRow({ into: w.team.id, at, persons: [personOf("pia")] })], NOW) !== null;
+    const HOUR = 3600000, clocks = [against(NOW - HOUR, NOW, NOW - 1000), against(NOW - HOUR, NOW, NOW + 1000), against(NOW + HOUR, NOW, NOW - 1000), against(NOW + HOUR, NOW, NOW + 1000), against(NOW, 0, NOW + 60000)].map(Number).join("");
     const held = M.notePeople({ [w.team.id]: { [personOf("pia")]: { code: codeOf("pia"), at: 1 } } }, w.team.id, [moveRow({ into: w.team.id, persons: [personOf("pia")] })], NOW);
     return JSON.stringify(r.admitted.slice().sort()) === JSON.stringify([pia.id, pol.id].sort())
       && (r.dropDoors || []).map((x) => x.desk).join() === sam.id && (r.doors || []).length === 2
       && bare.admitted.length === 0 && aside.every((x) => x === null)
-      && older === null && !!newer && newer[w.team.id][personOf("pia")].via === "move" && !("removed" in newer[w.team.id][personOf("pia")]) && held === null
-      || (console.error("mv2 " + JSON.stringify({ r: r.admitted, drop: r.dropDoors, bare: bare.admitted, aside, older, newer, held })), false);
+      && clocks === "01010" && older === null && !!newer && newer[w.team.id][personOf("pia")].via === "move" && !("removed" in newer[w.team.id][personOf("pia")]) && held === null
+      || (console.error("mv2 " + JSON.stringify({ r: r.admitted, drop: r.dropDoors, bare: bare.admitted, aside, older, newer, held, clocks })), false);
   });
 
   await leg("mv3 the hand-up becomes a draft named for the team it came from, keeping the catalog's id and revision, and nothing is published: no edition in the team's place, the team file as it was; of two hand-ups for the same move the higher revision's is the one, and a second for a move taken up changes nothing where it is no newer", async () => {
@@ -1859,6 +2048,8 @@ async function main() {
       { mark: "a4-relay-known", leg: "ds13", rel: "src/join.mjs", line: "    if (false) {" },
       { mark: "a4-removed", leg: "ds14", rel: "src/studio.mjs", line: "    void people.removed;" },
       /* A computer taken off the team that asks again. */
+      { mark: "off-person", leg: "ds32", rel: "src/studio.mjs", line: "      const held = off[desk] ? [off[desk]] : [];" },
+      { mark: "back-since", leg: "ds29", rel: "src/studio.mjs", line: "      if (named.has(p)) return true;" },
       { mark: "back-named", leg: "ds27", rel: "src/studio.mjs", line: "      void back;" },
       { mark: "back-asked", leg: "ds28", rel: "src/studio.mjs", line: "      void seat;" },
       { mark: "old-request-left", leg: "ds27", rel: "src/studio.mjs", line: "  const dropDoors = r.refused || []; void letIn;" },

@@ -423,10 +423,10 @@ span.cyc-n{color:#9aa4b2;font-size:12px;padding-top:2px}
 .ctx-menu .mi span:not(.ic){white-space:nowrap}
 .ctx-menu .mi span.ic{display:inline-block}
 .ctx-menu .mi small{font:11.5px var(--sans)}
-/* A NAME RENAMED IN PLACE: the field takes the name's own room, on a row, a tab, a tile or a node. */
+/* A NAME RENAMED IN PLACE: the field takes the name's own room, on a row, a tab or a node. */
 input.field.naming{height:28px;padding:0 7px;font-weight:inherit}
 .tab input.field.naming{height:24px;width:auto;min-width:96px;max-width:200px;font-size:13px}
-.tile-t input.field.naming,.pm-node input.field.naming{height:26px;font-size:13.5px}
+.pm-node input.field.naming{height:26px;font-size:13.5px}
 #main .projects .pn{display:inline-block;max-width:100%;overflow:hidden;white-space:nowrap;vertical-align:bottom}
 #main .projects tr[data-ctx]{cursor:default}
 /* THE ABOUT IS A PAGE OF SETTINGS' ABOUT SECTION, the desk's: the mark and the name, the version large with its lines beside it,
@@ -1395,7 +1395,7 @@ table.map td.miss{overflow-wrap:anywhere}
 .foot .wiz-close{flex:0 1 auto;min-width:0;display:flex;flex-direction:column;gap:1px;line-height:1.35}
 .foot .wiz-close ~ .btn{flex:0 0 auto;white-space:nowrap}
 /* The held Next wears the engine's own disabled weight (.tab-add:disabled, .field-clear). */
-.foot .btn[disabled]{opacity:.35}
+.foot .btn[disabled],#bulk .btn[disabled]{opacity:.35;cursor:default}
 /* A REFUSED ANSWER'S LIST OF KEYS AND THE STATISTICS FOLDER'S PATH BREAK where they must,
    because neither has a space to break at and each pushed #main sideways. */
 #main .dashed.refused{overflow-wrap:anywhere}
@@ -2527,54 +2527,6 @@ mark.hit{background:color-mix(in srgb,var(--mark) 16%,transparent);color:inherit
 :root[data-theme=dark] mark.hit{background:color-mix(in srgb,#b79cf0 26%,transparent)}
 html.carrying,html.carrying *{cursor:default!important;user-select:none!important}
 
-/* SHELVES: a shelf per category beside the next, each card a small tile in the category's dress. The row fills the
-   work area's height and scrolls sideways; each shelf scrolls its own tiles. Below 1100 the shelves keep a height of
-   their own and the card's fields go under them, as the table's do. */
-.pad.shv-pad{height:100%;display:flex;flex-direction:column;padding-bottom:0}
-.shv-row{flex:1 1 auto;min-height:0;display:flex}
-.shv{flex:1 1 auto;min-width:0;min-height:0;display:flex;gap:10px;overflow-x:auto;overflow-y:hidden;padding:0 0 14px;
-  align-items:stretch;scrollbar-width:thin}
-@media (max-width:1099px){
-  .pad.shv-pad{height:auto}
-  .shv-row{display:flex;flex-direction:column;gap:14px}
-  .shv{height:420px;flex:0 0 auto}
-}
-.shelf{flex:0 0 auto;width:236px;display:flex;flex-direction:column;min-height:0;position:relative;overflow:hidden;
-  background:color-mix(in srgb,var(--panel) 55%,transparent);border:1px solid var(--line);border-radius:var(--radius);
-  transform-origin:left center;transition:border-color var(--m-tone) ease,box-shadow var(--m-tone) ease}
-.shelf.over{border-color:var(--mark);box-shadow:0 0 0 1px var(--mark)}
-.shelf.bare{border-style:dashed}
-.shelf-h{display:flex;align-items:center;gap:8px;padding:10px 12px 8px;min-width:0;flex:0 0 auto}
-.shelf-n{font:600 13.5px var(--sans);white-space:nowrap;overflow:hidden;min-width:0;flex:1 1 auto}
-.shelf-h .num{flex:0 0 auto;font:12px var(--mono);color:var(--dim);display:inline-block}
-.shelf-l{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;padding:2px 8px 10px;display:flex;
-  flex-direction:column;gap:6px;scrollbar-width:thin}
-.shelf-spine{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;gap:10px;padding:10px 0;
-  overflow:hidden}
-/* A spine runs top to bottom, which the cut pass does not measure: shvSpineCut() marks one that runs out of room. */
-.shelf-spine span{writing-mode:vertical-rl;transform:rotate(180deg);font:600 12.5px var(--sans);color:var(--dim);
-  white-space:nowrap}
-.shelf-spine span.cut{max-height:calc(100% - 34px);-webkit-mask-image:linear-gradient(to left,#000 calc(100% - 1.5em),transparent);
-  mask-image:linear-gradient(to left,#000 calc(100% - 1.5em),transparent)}
-.shelf.folded{width:40px}
-.shelf.folded .shelf-h,.shelf.folded .shelf-l{visibility:hidden}
-.shelf.folded .shelf-spine{display:flex}
-.tile{position:relative;flex:0 0 auto;background:var(--panel);border:1px solid var(--line);
-  border-radius:var(--radius-sm);padding:9px 10px;box-shadow:inset 0 3px 0 var(--ecat),0 1px 2px rgba(15,23,42,.06);
-  transition:box-shadow var(--m-surface) ease;outline:none;touch-action:none}
-/* Off-screen tiles are not laid out, as the desk's cards are. The length is the first guess; auto keeps the measured height. */
-.tile{content-visibility:auto;contain-intrinsic-size:auto 93px}
-:root[data-theme=dark] .tile{background:#1d1f24;box-shadow:inset 0 3px 0 var(--ecat)}
-.tile:hover{background:var(--field)}
-.tile:focus-visible,.tile.sel{box-shadow:inset 0 3px 0 var(--ecat),0 0 0 2px var(--mark)}
-.tile.ret{border-style:dashed}
-.tile>.cbx{position:absolute;top:9px;right:10px}
-#main .tile.sel{border-color:var(--solid);background:var(--sel-tint)}
-.tile>.cbx+.tile-t{padding-right:22px}
-.tile.ret .tile-t{font-style:italic;color:var(--dim)}
-.tile-t{display:block;font:600 13px/1.35 var(--sans);color:var(--ink);max-height:2.7em;overflow:hidden}
-.tile-t .cn-mark{margin-left:4px}
-.tile-b{margin:3px 0 0;font-size:12.5px;line-height:1.4;color:var(--dim);max-height:2.8em;overflow:hidden}
 .rp-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .rp-list{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:10px}
 .rp-row{border:1px solid var(--line);border-radius:var(--radius-sm);padding:8px 10px}
@@ -2583,15 +2535,6 @@ html.carrying,html.carrying *{cursor:default!important;user-select:none!importan
 .rp-langs{display:grid;gap:10px}
 .rp-lang{display:grid;gap:4px;min-width:0}
 .rp-lang .ta{min-height:5.5em}
-.tile-why{display:block;margin-top:3px;font-size:11.5px;color:var(--dim)}
-.tile.carried{position:fixed;z-index:50;margin:0;pointer-events:none;
-  box-shadow:inset 0 3px 0 var(--ecat),0 14px 32px rgba(15,23,42,.22),0 2px 6px rgba(15,23,42,.12);
-  transition:transform var(--m-move) var(--m-ease),box-shadow var(--m-move) ease}
-:root[data-theme=dark] .tile.carried{box-shadow:inset 0 3px 0 var(--ecat),0 14px 32px rgba(0,0,0,.55)}
-.tile.carried.lift{transform:rotate(-1.6deg) scale(1.035)}
-.tile-gap{flex:0 0 auto;border:1.5px dashed color-mix(in srgb,var(--mark) 55%,transparent);border-radius:var(--radius-sm);
-  background:color-mix(in srgb,var(--mark) 6%,transparent)}
-
 /* IN THE MARGIN: the card's text box over a mirror of its words, so a phrase a finding names can carry a violet wave in
    the field itself; the box keeps the field's ground, the field goes clear, and both reserve the same gutter so the
    two wrap alike. The bubble is Studio's violet one, beside the box. */
@@ -3076,10 +3019,6 @@ body.s-test-service .scrim.press{top:calc(var(--s-tb-h) + var(--band-h))}
   .ov .cv.shut .cvh{flex-wrap:wrap}.ov .cv.shut .cchips{margin-left:0;flex-basis:100%;flex-wrap:wrap}
 }
 .tiles{display:flex;gap:12px;margin:6px 0 12px;padding:0;width:100%}
-.tile{flex:1;padding:10px 14px;border:1px solid var(--line);border-radius:var(--radius);background:var(--panel);display:flex;flex-direction:column;gap:4px}
-.tile b{font-size:22px;font-weight:600;color:var(--ink)}
-.tile span{font-size:12px;color:var(--dim)}
-.tile .ic{width:16px;height:16px;color:var(--dim)}
 .teams-screen .sec-box{border:1px solid var(--line);border-radius:var(--radius);padding:14px 18px;background:var(--panel)}
 /* THE TEAMMATES TABLE SHARES ITS PANE'S WIDTH AND NEVER RUNS SIDEWAYS (the product designer, on the vendor's standing
    word): at 900 its seven columns ran 32px past the pane and cut Statistics. The two-word headings wrap onto two lines, the
@@ -3317,7 +3256,6 @@ body.s-test-service .scrim.press{top:calc(var(--s-tb-h) + var(--band-h))}
 .chrome .seg{border-radius:9px}
 .chrome .seg span{border-radius:7px}
 .count{border-radius:6px}
-.shelf .tile{box-shadow:inset 0 3px 0 var(--ecat),0 1px 2px rgba(15,23,42,.05)}
 /* A MODEL'S DRAFT AND THE JOBS THAT ASK FOR ONE (board 992, stage 4; the product designer's surfaces.md, section 1). The
    queue's tag and the draft's bar are the import marker's colour (--mark, as .mkn): one thing in two views, marked as a
    proposal from an import is. The bar is 3 px down the marked field's left edge. A job's line sits in the button's place and
@@ -3714,8 +3652,8 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 :root:not([data-theme=dark]) .mt-h{box-shadow:0 1px 2px rgba(15,23,42,.05)}
 /* THE SAME RIM ON THE OTHER GROUP SURFACES (dark): the panes wherever one stands (the cards table's frame, Team, Checks, Changes, Archive,
    Statistics, Catalog details), the Statistics counting period, the team screen's box, the list of people who
-   signed in and the publish cover's panes, by the construction above. Each surface is its own selector line. Not here: the cards
-   view's tiles and shelves, the Overview's cards and the stack's cards, which are items; rows, fields and a table's inner lines. */
+   signed in and the publish cover's panes, by the construction above. Each surface is its own selector line. Not here: the
+   Overview's cards and the stack's cards, which are items; rows, fields and a table's inner lines. */
 @supports (background-clip:border-area){
   :root[data-theme=dark] .pane,
   :root[data-theme=dark] section.sp,

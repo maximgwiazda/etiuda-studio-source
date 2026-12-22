@@ -20,7 +20,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SELF = fileURLToPath(import.meta.url);
 const SCRATCH = path.join(ROOT, "scratch", "bulk");
-const EXPECTED = 84;
+const EXPECTED = 87;
 
 let asserted = 0, failed = 0, skipped = 0;
 function check(cond, line) {
@@ -525,6 +525,41 @@ async function main(argv) {
   const minted = await importCsv({ file: idless, mintId: () => "c-" + "a".repeat(32) });
   check(old.catalog.cards[0].id === "c-general-hello-there" && minted.catalog.cards[0].id === "c-" + "a".repeat(32),
     "bk6e CONTROL: the importer still mints from the title where no mint is handed it (the command line, the wizard): " + old.catalog.cards[0].id);
+
+  /* what a person sees of a text: no marker of a step or an alternative, and a form's words but never its variable's name */
+  {
+    const q = await S.newProject(root, "Sight", [{ code: "en" }]);
+    const sh = (await S.addTag(q.dir, "shelf", { en: "Moorings" })).tag.id;
+    const steps = (await S.addCard(q.dir, sh, "Steps", "x")).card.id;
+    await S.saveCard(q.dir, steps, { replies: { shape: "steps", blocks: [{ label: {}, text: { en: "Take one step." } }, { label: {}, text: { en: "Stop." } }] } });
+    const alts = (await S.addCard(q.dir, sh, "Choices", "x")).card.id;
+    await S.saveCard(q.dir, alts, { replies: { shape: "alts", blocks: [{ label: { en: "One step" }, text: { en: "Alt text." } },
+      { label: {}, text: { en: "Two." } }] } });
+    const forms = (await S.addCard(q.dir, sh, "Forms", "Dear {NAME_VOCATIVE:Sir|Madam}, you have {GENDER:been able|been able to} go.")).card.id;
+    const plainMark = (await S.addCard(q.dir, sh, "Plain", "Mind the step.")).card.id;
+    const count = async (find, o) => (await S.findPlaces(q.dir, Object.assign({ find }, o))).places;
+    const seen = { step: await count("step"), alt: await count("alt"), sir: await count("Sir"), able: await count("able"),
+      gender: await count("GENDER"), name: await count("NAME_VOCATIVE", { whole: false }), across: await count("Sir|Madam", { whole: false }),
+      token: await count("{NAME_VOCATIVE:Sir|Madam}", { whole: false }) };
+    check(JSON.stringify(seen) === JSON.stringify({ step: 3, alt: 1, sir: 1, able: 2, gender: 0, name: 0, across: 0, token: 1 }),
+      "bk7a a marker line is no place, its label is; a form's words are, its variable's name and its bars are not: " + JSON.stringify(seen));
+    const found = await S.findPlaces(q.dir, { find: "step" });
+    await S.replacePlaces(q.dir, { find: "step", replace: "stage" }, found.rows.map((r) => r.key));
+    const sir = await S.findPlaces(q.dir, { find: "Sir" });
+    await S.replacePlaces(q.dir, { find: "Sir", replace: "Friend" }, sir.rows.map((r) => r.key));
+    const d = draftOf(q.dir), body = (id) => d.cards.find((c) => c.id === id).body.en;
+    check(body(steps) === "[step]\nTake one stage.\n\n[step]\nStop." && body(alts).indexOf("[alt:One stage]") === 0
+      && body(forms).indexOf("{NAME_VOCATIVE:Friend|Madam}") >= 0 && body(plainMark) === "Mind the stage.",
+      "bk7b and a replace keeps the markers, replacing in the labels and forms: " + JSON.stringify([body(steps), body(alts), body(forms)]));
+    /* a replacement holding "]" would end a marker early: a label is no place for it, the text under it still is */
+    await S.saveCard(q.dir, alts, { replies: { shape: "alts", blocks: [{ label: { en: "One stage" }, text: { en: "The stage." } },
+      { label: {}, text: { en: "Two." } }] } });
+    const tight = await S.findPlaces(q.dir, { find: "stage", replace: "st]age" });
+    await S.replacePlaces(q.dir, { find: "stage", replace: "st]age" }, tight.rows.map((r) => r.key));
+    const cut = draftOf(q.dir).cards.find((c) => c.id === alts).body.en;
+    check(cut.indexOf("[alt:One stage]\nThe st]age.") === 0 && tight.places === (await S.findPlaces(q.dir, { find: "st]age" })).places,
+      "bk7c a replacement holding a closing bracket leaves a label alone, and the rows found count only what will change: " + JSON.stringify([cut, tight.places]));
+  }
 
   copyPlants({
     root: ROOT, self: SELF, label: "bulk", onlyVar: "BULK_ONLY", check, skip,

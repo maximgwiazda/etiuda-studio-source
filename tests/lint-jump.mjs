@@ -406,7 +406,7 @@ async function main(argv) {
 
     /* ---- the third kind on Replies (board 544) ---------------------------------------------
        The state names no card, so what the heading's filter offers is the cards it covers: it narrows
-       the list to them, and on the shelves a strip above them says it. Measured on the table itself - which rows
+       the list to them. Measured on the table itself - which rows
        are there and which carry the mark - rather than on the program's idea of its own state,
        because a filter that switched the section and narrowed nothing looks the same from the
        outside as one that worked. */
@@ -429,13 +429,6 @@ async function main(argv) {
           .map(tr => tr.getAttribute("data-id") + ": " + Array.from(tr.querySelectorAll(".st.miss")).map(e => e.textContent.replace(/\\s+/g, " ")).join("; ")),
       }`);
       shown.before = before;
-      await press('[data-act="cards-as"][data-v="shelves"]', 600);
-      await settleOn(page, 'document.querySelectorAll("#shv .tile[data-id]").length > 0', { bound: 30000 });
-      Object.assign(shown, await state(`{
-        strip: ((document.querySelector("#main .pad > .strip span") || {}).textContent || "").replace(/\\s+/g, " "),
-        tiles: Array.from(document.querySelectorAll("#shv .tile[data-id]")).map(e => e.getAttribute("data-id")),
-      }`));
-      await press('[data-act="cards-as"][data-v="table"]', 400);
     }
 
     /* ---- the override note, on the cover where it is written ---------------------------------- */
@@ -498,9 +491,6 @@ async function main(argv) {
     check(shown.marked.join("|") === "c-farlil: No Polish text" && shown.filter.join("|") === "No Polish text 1, on",
       "4b and the row that is there carries the mark, under a filter naming the language and counting it: "
       + JSON.stringify(shown.marked) + ", filter " + JSON.stringify(shown.filter));
-    check(shown.tiles.join("|") === "c-farlil" && / PL /.test(" " + shown.strip + " "),
-      "4c and on the shelves the same cards stand under a strip naming the language by its code: "
-      + JSON.stringify(shown.tiles) + ", strip reads " + JSON.stringify(shown.strip));
   }
 
   /* ---- the override note ---------------------------------------------------------------------- */

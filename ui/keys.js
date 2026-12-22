@@ -167,24 +167,6 @@
       display: "Ctrl+0"
     },
     {
-      id: "shelfMoveLeft",
-      scope: "shelf",
-      glyph: "back",
-      label: "Move reply left",
-      hint: "Move the focused reply to the nearest open category on the left",
-      def: { code: "ArrowLeft", key: "ArrowLeft", ctrl: 0, alt: 1, shift: 0, meta: 0 },
-      display: "Alt+Left"
-    },
-    {
-      id: "shelfMoveRight",
-      scope: "shelf",
-      glyph: "forward",
-      label: "Move reply right",
-      hint: "Move the focused reply to the nearest open category on the right",
-      def: { code: "ArrowRight", key: "ArrowRight", ctrl: 0, alt: 1, shift: 0, meta: 0 },
-      display: "Alt+Right"
-    },
-    {
       id: "edPrevEntry",
       glyph: "move-up",
       scope: "editor",
@@ -368,8 +350,8 @@
     if (scMap && scMap[id]) scMap2[id] = emptyChord();
   }
 
-  /* A chord has one owner on the ground it works on: a shortcut that names a scope (the editor's windows, the Next cards list,
-     the shelves) shares its chord with another scope's, and clashes only with its own scope's and with those that work everywhere. */
+  /* A chord has one owner on the ground it works on: a shortcut that names a scope (the editor's windows, the Next cards list)
+     shares its chord with another scope's, and clashes only with its own scope's and with those that work everywhere. */
   function sameGround(a, b) {
     return !a.scope || !b.scope || a.scope === b.scope; /* plant:ech-ground */
   }

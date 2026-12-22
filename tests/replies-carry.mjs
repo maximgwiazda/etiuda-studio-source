@@ -23,13 +23,14 @@
  *       published, with no strip over the heading and the field being typed in left as it was; a category renamed waits too
  *   rc8 after a Save that makes a finding, and one that mends it, the line at the list's foot counts the findings Review counts, and
  *       says the same when the list is drawn again
- *   rc9 a Save of a missing text leaves the line about a synced folder standing, alone over the list; on the shelves the strip counts
- *       one reply fewer beside that line
+ *   rc9 a Save of a missing text leaves the line about a synced folder standing, alone over the list
  *   rc10 with a search in the bar, a category's Next goes to the next category the list shows, and is off at the last
  *   rc11 the sorted column says so on its heading cell, up and then down, no other cell and no button does, and the third press ends it
  *   rc12 with a filter on and two replies ticked, a Save that takes one out of the list: the bar says at once that one is not shown
  *   rc13 a Save leaves the keyboard where it stood: on a filter chip, Fold all, New category, or a row's box or pencil
  *   rc14 a title begun in a row before a Save of that reply answers is kept, field and words, and Enter then saves it
+ *   rc15 a retired reply the list does not show is stepped past: Move up and Alt+Down always change what is seen, and the first
+ *       reply shown has Move up greyed
  *
  * RC_ONLY=<leg> runs one leg.
  *
@@ -53,7 +54,7 @@ const executablePath = [process.env.ETIUDA_CHROME, "C:/Program Files/Google/Chro
   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"].filter(Boolean).find((p) => fs.existsSync(p));
 if (!executablePath) { process.stderr.write("No Chrome browser found to drive\n"); process.exit(1); }
 
-const LEGS = ["rc1", "rc2", "rc3", "rc4", "rc5", "rc6", "rc7", "rc8", "rc9", "rc10", "rc11", "rc12", "rc13", "rc14"];
+const LEGS = ["rc1", "rc2", "rc3", "rc4", "rc5", "rc6", "rc7", "rc8", "rc9", "rc10", "rc11", "rc12", "rc13", "rc14", "rc15"];
 let checks = 0, fails = 0;
 function check(id, ok, line, detail) {
   checks++;
@@ -183,11 +184,11 @@ const act = async (page, name, v) => {
   await settle(page);
 };
 
-/** The editor of a reply opened by Enter on its row or its tile, `put` typed into its fields ("title pl": words), and saved. */
+/** The editor of a reply opened by Enter on its row, `put` typed into its fields ("title pl": words), and saved. */
 async function saveReply(page, id, put) {
   await page.evaluate(() => { const x = document.querySelector('.edw [data-act="ed-x"]'); if (x) x.click(); });
   await settle(page);
-  await page.evaluate((id) => document.querySelector('#main tr[data-id="' + id + '"], #shv .tile[data-id="' + id + '"]').focus(), id);
+  await page.evaluate((id) => document.querySelector('#main tr[data-id="' + id + '"]').focus(), id);
   await page.keyboard.press("Enter");
   await settle(page);
   for (const [k, words] of Object.entries(put)) {
@@ -348,16 +349,10 @@ try {
     await saveReply(page, R.m1, { "title pl": "Miejsce gotowe", "body pl": "Miejsce jest gotowe." });
     seen.table = await says(page);
     f.strips = seen.before.strips.length === 0 && seen.table.strips.length === 0 && seen.before.cloud === 1 && seen.table.cloud === 1;
-    await act(page, "cards-as", "shelves");
-    seen.shelvesBefore = await says(page);
-    await saveReply(page, R.f1, { "title pl": "Opłata nocna", "body pl": "Opłata za noc." });
-    seen.shelves = await says(page);
-    f.shelves = /6 replies/.test(seen.shelvesBefore.strips.join()) && seen.shelves.strips.length === 1 && /5 replies/.test(seen.shelves.strips[0]) && seen.shelves.cloud === 1;
     f.clean = page.__errs.length === 0; seen.errs = page.__errs;
-    await act(page, "cards-as", "table");
     await page.close();
     CLOUD = "";
-    check("rc9", held(f), "a Save of a missing text leaves the line about a synced folder standing, alone over the list, and beside the strip on the shelves", { f, seen });
+    check("rc9", held(f), "a Save of a missing text leaves the line about a synced folder standing, alone over the list", { f, seen });
   });
   await leg("rc10", async () => {
     const page = await boot(browser), f = {}, seen = {};
@@ -438,7 +433,7 @@ try {
     await page.close();
     check("rc14", held(f), "a title begun in a row before a Save of that reply answers is kept, field and words, and Enter then saves it", { f, seen });
   });
-  /* last: it gives every reply its Polish and publishes */
+  /* this and the leg after it publish, so they are last */
   await leg("rc7", async () => {
     const f = {}, seen = {};
     /* every reply with its Polish, and a revision out: nothing lacks a text and nothing waits */
@@ -480,6 +475,37 @@ try {
     await page.close();
     check("rc7", held(f), "a reply saved without its Polish is said at once in the heading, on its row and on its category, as lacking a text and waiting to be"
       + " published, with no strip over the heading and the field typed in never drawn again; given its text it lacks nothing; a category renamed waits too", { f, seen });
+  });
+  await leg("rc15", async () => {
+    const f = {}, seen = {};
+    /* only a published reply can be retired */
+    await publishFull({ project: dir, folder: path.join(SCRATCH, "share"), notes: "Out." });
+    const was = bytes();
+    await S.retireCards(dir, [R.m2]);
+    const page = await boot(browser);
+    const list = () => page.evaluate((c) => Array.from(document.querySelectorAll('#main .reg tr.pick[data-cat="' + c + '"]')).map((r) => r.getAttribute("data-id")), moor);
+    const order = async () => (await list()).map(name).join();
+    seen.start = await order();
+    await focusRow(page, R.m3);
+    await alt(page, "ArrowUp");
+    seen.up = await order();
+    f.up = seen.start === "m1,m3" && seen.up === "m3,m1";
+    await focusRow(page, R.m3);
+    await alt(page, "ArrowDown");
+    seen.down = await order();
+    f.down = seen.down === "m1,m3";
+    await page.close();
+    fs.writeFileSync(FILE, was);
+    await S.retireCards(dir, [R.m1]);
+    const second = await boot(browser), held0 = bytes();
+    await focusRow(second, R.m2);
+    await alt(second, "ArrowUp");
+    f.top = Buffer.compare(bytes(), held0) === 0 && !(await second.evaluate(() => document.querySelector("#undo:not([hidden])")));
+    f.clean = second.__errs.length === 0;
+    seen.errs = second.__errs;
+    await second.close();
+    fs.writeFileSync(FILE, was);
+    check("rc15", held(f), "a retired reply the list does not show is stepped past, and the first reply shown cannot move up", { f, seen });
   });
 } finally {
   await browser.close();

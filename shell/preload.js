@@ -223,6 +223,7 @@ contextBridge.exposeInMainWorld("STUDIO", {
 
   saveFacts: (dir, text) => ipcRenderer.invoke("studio:facts", dir, text),
   saveVariables: (dir, variables) => ipcRenderer.invoke("studio:variables", dir, variables),
+  renameVariable: (dir, from, to) => ipcRenderer.invoke("studio:variable-rename", dir, from, to),
 
   upgradePick: (title, kind) => ipcRenderer.invoke("studio:v1-pick", title, kind),
   bringPick: (title, all) => ipcRenderer.invoke("studio:bring-pick", title, all),
