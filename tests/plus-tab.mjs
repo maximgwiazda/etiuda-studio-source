@@ -392,11 +392,10 @@ async function main(argv) {
   fs.mkdirSync(sealAt, { recursive: true });
   S.setPublishFolder(sealedOnly, sealAt);
   await relayTeamAt(sealedOnly, { key: keyAt, passphrase: PASS, teamId: "t-0123456789abcdef" });
-  S.setPublishFolder(sealedOnly, null);
   const sealedJson = read(sealedOnly, "project.json") || {};
   await close(sealedOnly);
   check((read(foldered, "project.json") || {}).folder === path.resolve(folderAt) && fs.existsSync(foldered)
-        && sealedJson.sealedTeam === "t-0123456789abcdef" && sealedJson.folder === null && fs.existsSync(sealedOnly),
+        && (sealedJson.teams || []).map((r) => r.team).join() === "t-0123456789abcdef" && sealedJson.folder === null && fs.existsSync(sealedOnly),
     "pt10h CONTROL: one given only a publish folder stays, and so does one only Sealed, its folder then taken back: "
     + path.basename(foldered) + " exists " + fs.existsSync(foldered) + ", " + path.basename(sealedOnly) + " exists "
     + fs.existsSync(sealedOnly));

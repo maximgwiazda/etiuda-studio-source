@@ -36,6 +36,7 @@ import { enterRow, pressWhen, settleOn } from "./press.mjs";
 import { publishFull, json, editionsIn, PROJECT_FILE, DRAFT_FILE, ARCHIVE,
          CATALOG_IN_ARCHIVE, RELEASE_IN_ARCHIVE } from "../src/publish.mjs";
 import { teamsFile, chooseSealed } from "../src/team-store.mjs";
+import { onTeamRecord } from "./plain-publish.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
@@ -64,7 +65,7 @@ const TEAM = "t-0123456789abcdef";
 function onTeam(dir, userData) {
   const at = path.join(dir, PROJECT_FILE);
   const p = JSON.parse(fs.readFileSync(at, "utf8"));
-  fs.writeFileSync(at, json(Object.assign(p, { sealedTeam: TEAM })), "utf8");
+  fs.writeFileSync(at, json(onTeamRecord(p, TEAM, { plain: true })), "utf8");
   fs.mkdirSync(userData, { recursive: true });
   chooseSealed(teamsFile(userData), TEAM, false, p.folder);
 }
@@ -207,8 +208,7 @@ async function main(argv) {
     }`);
     await press('[data-act="do-publish"]', 1600);
     firstEcs = ecs(share2); firstName = readJson(path.join(dir2, PROJECT_FILE)).fileName;
-    /* The Plain publish left the mark off the record, so it is put back and the catalog opened again for the next cover. */
-    onTeam(dir2, ud);
+    /* The publish keeps the team's row, its folder with it; the catalog is opened again for the next cover. */
     await press('[data-act="to-projects"]', 900);
     await press('#rail [data-act="home"][data-v="library"]', 400);
     /* still open in its tab, so its row offers Close: Enter on the row opens it again, reading the record put back */

@@ -40,7 +40,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SELF = fileURLToPath(import.meta.url);
 const SCRATCH = path.join(ROOT, "scratch", "changed-since");
-const EXPECTED = 17;
+const EXPECTED = 20;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -126,6 +126,9 @@ async function main(argv) {
   check(none.first === false && none.edition !== "" && none.cards.length === 0 && none.intents.length === 0
     && none.categories.length === 0 && J(none.counts) === J({ n: 0, c: 0, r: 0 }),
     "cds2a right after a publish nothing has changed: " + J(none));
+  const noneRow = await S.rowFacts(dir);
+  check(none.total === 0 && noneRow.changes === 0,
+    "cds2c and the count of changes to publish is nought, in the door and in a listed catalog's row: " + J([none.total, noneRow.changes]));
   const kept = fs.readFileSync(file);
   const shifted = readJson(file);
   shifted.cards.forEach((c) => { c.changedAt = "2026-01-02T03:04:05.000Z"; });
@@ -162,6 +165,10 @@ async function main(argv) {
   check(J(got.counts) === J({ n: 2, c: 3, r: 3 }) && got.first === false && got.edition === exp.edition && got.edition !== "",
     "cds3c with the counts of new, changed and gone, and the edition they are read against: " + J(got.counts) + " " + got.edition);
 
+  const row = await S.rowFacts(dir);
+  check(got.total === 8 && row.changes === 8,
+    "cds3d one count of changes to publish, the entries named, said by the door and by a listed catalog's row alike: " + J([got.total, row.changes]));
+
   /* ---- cds4: what was not touched is not named ---- */
   const named = new Set(got.cards.concat(got.intents, got.categories).map((e) => e.id));
   check(!named.has(card.Buoy) && !named.has(card.Davit) && !named.has(fees),
@@ -182,6 +189,17 @@ async function main(argv) {
   const after = await door();
   check(after.cards.length + after.intents.length + after.categories.length === 0 && core(after) === core(want()),
     "cds6 a publish turns every entry back to as it was, and the oracle agrees: " + J(after.counts));
+
+  /* ---- cds9: what no entry names is counted too: the replies' order, and a part beside the replies ---- */
+  const moved = readJson(file);
+  moved.cards.reverse();
+  moved.variables = [{ name: "Berth", label: { en: "Berth" } }];
+  delete moved.hash; moved.hash = F.contentHash(moved);
+  fs.writeFileSync(file, JSON.stringify(moved, null, 1) + "\n", "utf8");
+  const unnamed = await door(), unnamedRow = await S.rowFacts(dir);
+  check(unnamed.cards.length === 0 && unnamed.total === 2 && unnamedRow.changes === 2,
+    "cds9 a new order of replies and a new variable are one change to publish each, so nought means publishing changes nothing: "
+    + J([unnamed.total, unnamedRow.changes]));
 
   /* ---- cds7: no catalog, no answer ---- */
   const bytes = fs.readFileSync(file);

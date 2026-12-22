@@ -268,16 +268,11 @@ async function boot(browser, root, dir, lang) {
   /* Reduced motion, so a landing publish draws no animation to wait out. */
   await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]);
   await page.exposeFunction("__real", async (name, args) => {
-    if (name === "open") return wire(S.openProject(args[0]).then((o) => { o.project.sealedTeam = "t-0123456789abcdef"; return o; }));
+    if (name === "open") return wire(S.openProject(args[0]).then((o) => { o.project.teams = [{ team: "t-0123456789abcdef" }]; return o; }));
     if (name === "projects") return wire(S.listProjects(root));
     /* The Archive of the damaged catalog, as the shell lists it (shell/main.js studio:archive). */
     if (name === "archive") return wire(S.archiveTimeline(args[0]));
     /* The Library's row facts, as the shell answers them (shell/main.js studio:row-facts). */
-    if (name === "rowFacts") return wire((async () => {
-      const lint = await S.lintProject(args[0]);
-      const findings = (lint.errors | 0) + (lint.warnings | 0);
-      return { changes: await S.changesCount(args[0]), checks: findings + (lint.awaiting | 0) + (lint.suggestions | 0), findings, damaged: !!lint.damaged };
-    })());
     return wire(S[name](...args));
   });
   await page.evaluateOnNewDocument((dir, lang) => {

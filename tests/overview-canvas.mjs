@@ -22,15 +22,14 @@
  *       those catalogs), and the control with every chip in view (five catalogs at 1440x900) does not show it
  *
  * THE SECOND ZONE (handoff, section 6), a team this Studio follows (studio:follow-state's view, stubbed):
- *   oc6 following a team whose original has moved on past the copy's last bring-up: the zone stands beside the canvas at 1440 with
- *       no port, wire or arrow of its own (the wires are the led team's only), its cards in the handoff's order (the copy whose
- *       original moved on, then the catalog not copied), the copy's card carries the outlined chip and "original now at rev 10",
- *       and the head counts it as a need; the control, a Studio following no team, has no zone and no heading
+ *   oc6 following a team one of whose catalogs was taken as a base: the zone stands beside the canvas at 1440 with no port, wire or
+ *       arrow of its own (the wires are the led team's only), its cards in order (the one taken, then the one not taken), the
+ *       catalog made of it carries the outlined chip; the control, a Studio following no team, has no zone and no heading
  *   oc7 the follow's six states, told by the shell one after another: the state line (dot, words, and "you are a member" only on
  *       joining, following and the first cause of not reached), the cards (none while joining, removed or refused; kept while not
  *       reached and moved) and the standing line (not on removed, refused or moved)
  *   oc8 the zone's links and the copy's chips lead where they say: whose team and the copy's outlined chip to Settings at Teams and
- *       keys with the followed team's row in view; "original now at rev N" to that catalog's own Settings, where it is brought up
+ *       keys with the followed team's row in view
  *   oc9 a follow that changes while the Overview shows repaints it at once: the zone appears with no visit elsewhere and back
  *   oc10 a header too narrow for its name and the words beside it (900x560, Polish, long names): the name takes at most two lines,
  *       the port's words and a team's desk count drop to a second line at the right, the port's dot stays on the card's edge and
@@ -41,7 +40,7 @@
  *   oc11 a catalog whose only waiting thing is a teammate's row, a flagged card, an AI draft (with a service set) or a finding shows
  *       "Review: 1" with its Review never opened this session, and counts in the head; the controls, the same catalog with nothing
  *       waiting and the same draft with no service set, show no chip and do not count; with nothing waiting anywhere the head says so
- *   oc12 nothing is counted twice: one catalog with edits not published, a copy whose original moved on and a waiting row says each
+ *   oc12 nothing is counted twice: one catalog with edits not published, taken as a base, and a waiting row says each
  *       once, and the head counts that catalog once
  *   oc13 while the counts are being read the head states no number (its dot neither amber nor green) and the cards no Review chip, and
  *       the totals known at paint (catalogs, cards, editions kept, teammates) stay drawn with their numbers; when read, the head says its number
@@ -268,9 +267,9 @@ async function rowCase(browser, o) {
 /* ---- oc6 to oc10: the second zone ---- */
 const SENT = [{ catalog: "qa-handbook", title: "QA handbook", rev: 10, date: "2026-11-28" }, { catalog: "escalation", title: "Escalation wording", rev: 3, date: "2026-11-26" }];
 const following = (state, sent, more) => Object.assign({ team: "t-halina", channel: "relay", leadName: "Halina", state, catalogs: sent, pending: [] }, more || {});
-/** One catalog, a linked copy of the followed team's first catalog made at rev 9, open on a team of its own. */
+/** One catalog, taken as a base from the followed team's first catalog at rev 9, open on a team of its own. */
 function zoneCase(follow, extra) {
-  const c = cat(0, { linked: { from: "qa-handbook", team: "t-halina", brought: 9, madeAt: 9, broughtUp: false } });
+  const c = cat(0, { base: { from: "qa-handbook", team: "t-halina", rev: 9 } });
   return Object.assign({ catalogs: [c], tabs: [c.dir], teams: [team("t1", [c])], follow }, extra || {});
 }
 const zoneRead = (page) => page.evaluate(() => {
@@ -324,7 +323,7 @@ async function main() {
       const opens = { [A.dir]: await wire(Studio.openProject(A.dir)), [B.dir]: await wire(Studio.openProject(B.dir)) };
       const cA = cat(0, { id: opens[A.dir].project && opens[A.dir].project.id || "a", dir: A.dir }), cB = cat(1, { id: opens[B.dir].project && opens[B.dir].project.id || "b", dir: B.dir });
       /* cA is on team t1, and the catalog the press opens says so as a sealed catalog's record does */
-      if (opens[A.dir].project) opens[A.dir].project.sealedTeam = "t1";
+      if (opens[A.dir].project) opens[A.dir].project.teams = [{ team: "t1" }];
       const o = { catalogs: [cA, cB], tabs: [cA.dir, cB.dir], teams: [team("t1", [cA])], opens, facts: { [cA.dir]: { changes: 2 }, [cB.dir]: { changes: 0 } }, reviews: { [cA.dir]: { findings: 1 } } };
       const page = await boot(browser, 1440, 900, o);
       const where = () => page.evaluate(() => ({
@@ -389,19 +388,10 @@ async function main() {
       const control = await boot(browser, 1440, 900, zoneCase(null));
       const c = await zoneRead(control);
       await control.close();
-      /* Two controls: the original at the copy's own rev (9, brought 9), and a team this Studio was removed from: neither shows
-         the amber line, so a ">" turned ">=" or the following-state guard dropped is seen. */
-      const level = await boot(browser, 1440, 900, zoneCase(following("following", [Object.assign({}, SENT[0], { rev: 9 }), SENT[1]])));
-      const lv = await zoneRead(level);
-      await level.close();
-      const gone = await boot(browser, 1440, 900, zoneCase(following("removed", SENT)));
-      const gn = await zoneRead(gone);
-      await gone.close();
-      const noAhead = (x) => !x.chips.some((s) => /^original now at rev/.test(s));
       check(r.zone && r.heading === 2 && r.beside && r.tied === 0 && r.wires === 1 && r.order.join() === "qa-handbook,escalation" && r.make === 1
-        && r.chips.indexOf("your own catalog, a copy of QA handbook from Halina's team") >= 0 && r.chips.indexOf("original now at rev 10") >= 0
-        && r.head === "catalogs needing you: 1" && !c.zone && c.heading === 0 && noAhead(lv) && noAhead(gn),
-        "oc6 a followed team stands in a zone of its own beside the canvas, tied to nothing, its cards in order, and the copy whose original moved on says so on its own card and counts as a need; with no team followed there is no zone; an original at the copy's own rev, or a team this Studio was removed from, shows no amber line", { r, c, lv, gn });
+        && r.chips.indexOf("your own catalog, a copy of QA handbook from Halina's team") >= 0
+        && r.head === c.head && !c.zone && c.heading === 0,
+        "oc6 a followed team stands in a zone of its own beside the canvas, tied to nothing, its cards in order, and the catalog taken as a base says whose copy it is on its own card and is no need of its own; with no team followed there is no zone", { r, c });
     }
     if (on("oc7")) {
       const page = await boot(browser, 1440, 900, zoneCase(following("joining", [])));
@@ -457,13 +447,8 @@ async function main() {
         await page.evaluate(() => { const x = document.querySelector('#tabs .tab[data-band^="screen:"] [data-act="close-screen"]'); if (x) x.click(); });
         await sleep(500);
       }
-      await back();
-      const pressed = await press(page, '#main .canvas [data-act="ov-orig"]');
-      await sleep(1500);
-      const r = await settled();
-      seen["original now at rev N"] = { pressed, screen: r.screen, tab: r.tab, ok: pressed && r.screen === "settings" && r.tab === A.dir };
       await page.close();
-      check(Object.values(seen).every((x) => x.ok), "oc8 whose team and the copy's chip open Settings at Teams and keys with the followed team's row in view, and the original's newer rev opens that catalog's own Settings", seen);
+      check(Object.values(seen).every((x) => x.ok), "oc8 whose team and the copy's chip open Settings at Teams and keys with the followed team's row in view", seen);
     }
     if (on("oc9")) {
       const page = await boot(browser, 1440, 900, zoneCase(null));
@@ -545,8 +530,8 @@ async function main() {
       const chips = await page.evaluate(() => Array.from(document.querySelectorAll('#main [data-cv="cat"] .cc')).map((c) => String(c.textContent).replace(/\u00a0/g, " ").trim()));
       await page.close();
       const n = (re) => chips.filter((t) => re.test(t)).length;
-      check(n(/^Review: 2$/) === 1 && n(/^original now at rev 10$/) === 1 && n(/^edits not published: 3$/) === 1 && r.head === "catalogs needing you: 1",
-        "oc12 nothing is counted twice: one catalog with edits not published, a copy whose original moved on and two waiting rows says each once, and the head counts that catalog once", { chips, head: r.head });
+      check(n(/^Review: 2$/) === 1 && n(/^Changes to publish: 3$/) === 1 && r.head === "catalogs needing you: 1",
+        "oc12 nothing is counted twice: one catalog with edits not published, taken as a base, and two waiting rows says each once, and the head counts that catalog once", { chips, head: r.head });
     }
     if (on("oc13")) {
       const o = Object.assign(kinds(true), { gated: true, settle: 200 });
@@ -1006,7 +991,7 @@ async function main() {
     if (on("oc26") || on("oc27")) {
       /* c0 open; c1 closed, a copy of the followed team's catalog (its chip leads to Settings); c2 closed, a copy of a team no longer followed
          (its chip is stated); c3 closed with edits not published. All four on one team, so every one is drawn. */
-      const cs = [cat(0), cat(1, { linked: { from: "qa-handbook", team: "t-halina", brought: 10, madeAt: 10 } }), cat(2, { linked: { from: "x", team: "t-gone", brought: 1, madeAt: 1 } }), cat(3)];
+      const cs = [cat(0), cat(1, { base: { from: "qa-handbook", team: "t-halina", rev: 10 } }), cat(2, { base: { from: "x", team: "t-gone", rev: 1 } }), cat(3)];
       const page = await boot(browser, 1440, 900, { catalogs: cs, tabs: [cs[0].dir], teams: [team("t1", cs)], facts: { [cs[3].dir]: { changes: 2 } },
         follow: following("following", [SENT[0]]) });
       const cardAt = (i) => '#main .cv[data-dir="' + cs[i].dir + '"]';
@@ -1120,13 +1105,6 @@ function plantPhase() {
         line: "      const inView = false; /* plant:ov-row-in-view */" },
       /* the second zone not painted */
       { mark: "cz-zone", leg: "oc6", rel: "ui/app.js", line: "      + (S.follow ? \"</div></div>\" : \"\")" },
-      /* the original's newer rev never seen */
-      { mark: "cz-ahead", leg: "oc6", rel: "ui/app.js", line: "    ahead = 0;" },
-      /* an original at the copy's own rev read as ahead */
-      { mark: "cz-ahead", leg: "oc6", rel: "ui/app.js",
-        line: "    ahead = f && f.state === \"following\" && orig && base != null && orig.rev >= base ? orig.rev : 0;" },
-      /* the following-state guard dropped */
-      { mark: "cz-ahead", leg: "oc6", rel: "ui/app.js", line: "    ahead = f && orig && base != null && orig.rev > base ? orig.rev : 0;" },
       /* the member tail on every state */
       { mark: "cz-tail", leg: "oc7", rel: "ui/app.js", line: "    const tail = true;" },
       /* Settings opened without the followed team's row brought into view */
@@ -1140,7 +1118,7 @@ function plantPhase() {
       /* the model's drafts counted whether or not a service is set */
       { mark: "rv-draft", leg: "oc11", rel: "ui/app.js", line: "  const ovReviewSum = (r) => (r.files | 0) + (r.flags | 0) + (r.findings | 0) + (r.drafts | 0);" },
       /* the head counting what needs the lead by chips, not by catalogs */
-      { mark: "rv-twice", leg: "oc12", rel: "ui/app.js", line: "      const needN = all.reduce((n, p) => n + (p.unreadable ? 0 : ovChips(p, ovTeamOf(p), tabbed(p)).filter((c) => c.look && (c.port || c.orig || c.ico === \"proposal\" || (c.ico === \"diff\" && ovTeamOf(p)))).length), 0);" },
+      { mark: "rv-twice", leg: "oc12", rel: "ui/app.js", line: "      const needN = all.reduce((n, p) => n + (p.unreadable ? 0 : ovChips(p, ovTeamOf(p), tabbed(p)).filter((c) => c.look && (c.port || c.ico === \"proposal\" || (c.ico === \"diff\" && ovTeamOf(p)))).length), 0);" },
       /* the head giving a number while counts are still being read */
       { mark: "rv-head", leg: "oc13", rel: "ui/app.js", line: "      const counting = false;" },
       /* the totals known at paint dropped while counting */

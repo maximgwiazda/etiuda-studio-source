@@ -16,6 +16,7 @@
  *   sbc8  the table paints the cards visibleCards() returns: ui/app.js builds the table's list in paintCardsOnce, apart from
  *         visibleCards(), so sbc1 to sbc7 alone say nothing about the rows on the screen
  *   sbc9  every leg ran
+ *   sbc10 new words start the list at the top, and clearing them returns it to where it stood
  *
  * WHAT IT CANNOT SEE, said rather than implied: how the table looks while a search is on, which is the vendor's eye. The intents
  * half of the box's promise is tests/search-intent.mjs.
@@ -32,7 +33,7 @@ import { fileURLToPath } from "node:url";
 import { loadPage } from "./page-stand-in.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const EXPECTED = 9;
+const EXPECTED = 10;
 
 let asserted = 0, failed = 0;
 function check(cond, line) {
@@ -98,6 +99,22 @@ function main() {
   check(a !== "" && a === find("shipping") && b !== "" && b === find("warsztaty") && z === "" && painted("") === find(""),
     "sbc8 the table paints the cards visibleCards() lists, found by category alone: shipping " + a + "; warsztaty " + b
     + "; zzz-nowhere " + JSON.stringify(z) + "; empty " + painted("").split(",").length + " rows");
+
+  /* the pane scrolls only while #main is classed for it, and a place read without the class is lost, as in a browser; paintMain
+     takes the class off and the list puts it back */
+  const main = sandbox.document.querySelector("#main"), pane = sandbox.document.querySelector("#main .rc-pane"), seen = [];
+  const classed = new Set();
+  main.classList = { add: (c) => classed.add(c), remove: (c) => classed.delete(c), contains: (c) => classed.has(c),
+    toggle: (c, on) => (on ? classed.add(c) : classed.delete(c)) };
+  let place = 0;
+  Object.defineProperty(pane, "scrollTop", { get: () => (classed.has("rc-on") ? place : (place = 0)), set: (v) => { place = v; } });
+  const shown = (q) => { P.S.q = q; P.paintMain(); };
+  const at = (q) => { shown(q); seen.push(pane.scrollTop); };
+  shown(""); pane.scrollTop = 500;
+  at("parcels"); pane.scrollTop = 40;
+  at("parcels"); at("shipping"); at("");
+  check(seen.join() === "0,40,0,500",
+    "sbc10 new search words show their results from the top, the same words leave the place alone, and clearing returns to the place left: " + seen.join());
 
   check(asserted + 1 === EXPECTED, "sbc9 every leg ran: " + (asserted + 1) + " of " + EXPECTED + " assertion(s)");
   process.stdout.write("search-category: " + asserted + " assertion(s), " + failed + " failure(s)\n");

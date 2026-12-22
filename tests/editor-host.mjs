@@ -60,7 +60,7 @@
  *   edh26  a saved entry's foot says nothing while the window holds its typing (moved: it said Saving while the typing waited to
  *          save), the retry line while the disk has refused its Save, and Saved to the draft once the retry took, each said in place;
  *          another entry's save does not move it
- *   edh27  the button is amber and says "unpublished: N" for the minimised windows whose entry the changed-since read names new or
+ *   edh27  the button is amber and says "Changes to publish: N" for the minimised windows whose entry the changed-since read names new or
  *          changed, and nothing for the ones it does not name; a window still showing is not counted
  *   edh27b a publish (the catalog's rev moving) asks the read again, so the count and the mark go
  *   edh28  two windows of one kind: a second intent opens its own window beside the first, its fields' ids its own (-w2), and a
@@ -622,9 +622,9 @@ async function main(argv) {
   resetChanged(); P.paint(); await sleep(10);
   const cD = fabSay();
   /* Moved: the count follows a colon, as every count on the page does ("changed: N"). Was: "N\u00a0changed" (a counted-noun form few-forms 1d refused). */
-  check(cA.count === "1" && cA.amber && cA.ec === "unpublished:\u00a01" && cA.title === "Bring back the minimised editor. unpublished:\u00a01"
-        && cB.count === "2" && cB.amber && cB.ec === "unpublished:\u00a02" && cB.title === "Choose a minimised editor. unpublished:\u00a02"
-        && cC.count === "2" && cC.amber && cC.ec === "unpublished:\u00a01" && cC.title === "Choose a minimised editor. unpublished:\u00a01"
+  check(cA.count === "1" && cA.amber && cA.ec === "Changes to publish:\u00a01" && cA.title === "Bring back the minimised editor. Changes to publish:\u00a01"
+        && cB.count === "2" && cB.amber && cB.ec === "Changes to publish:\u00a02" && cB.title === "Choose a minimised editor. Changes to publish:\u00a02"
+        && cC.count === "2" && cC.amber && cC.ec === "Changes to publish:\u00a01" && cC.title === "Choose a minimised editor. Changes to publish:\u00a01"
         && cD.count === "2" && !cD.amber && cD.ec === "" && cD.title === "Choose a minimised editor",
     "edh27 the button is amber and says N changed for the minimised windows whose entry the read names new or changed (a window still showing"
     + " is not counted, a removed entry and an entry not named are not): " + J({ cA, cB, cC, cD }));
@@ -637,7 +637,7 @@ async function main(argv) {
   P.S.open.project = Object.assign({}, P.S.open.project, { rev: ((P.S.open.project || {}).rev | 0) + 1 });   /* a publish moves the rev, the draft's tags standing */
   P.paint(); await sleep(10);
   const after27 = { say: fabSay(), asked: askedAt };
-  check(before27.say.amber && before27.say.ec === "unpublished:\u00a01" && !after27.say.amber && after27.say.ec === "" && after27.asked === before27.asked + 1,
+  check(before27.say.amber && before27.say.ec === "Changes to publish:\u00a01" && !after27.say.amber && after27.say.ec === "" && after27.asked === before27.asked + 1,
     "edh27b a publish moves the catalog's rev and the read is asked again, so the count and the amber go with the mark: " + J({ before27, after27 }));
 
   /* ---- edh28: two windows of one kind -------------------------------------------------------------------------------- */

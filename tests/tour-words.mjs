@@ -46,7 +46,7 @@ if (want("tw3")) {
   const shell = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
   const n = /const TOUR_STEPS = (\d+);/.exec(shell);
   const ceiling = n ? Number(n[1]) : null;
-  check(ceiling === tour.length && tour.length === 31,
+  check(ceiling === tour.length && tour.length === 30,
     "tw3 the shell's resume ceiling is the number of steps: TOUR_STEPS " + ceiling + ", steps " + tour.length);
 }
 

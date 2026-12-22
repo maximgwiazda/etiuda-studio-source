@@ -80,7 +80,7 @@ const WORDS = [
   [20, "This Studio's teams and its licence.", "Zespoły i licencja tego Studia."],
   tableRow(21, "Default settings, and what Studio keeps"),
   tableRow(22, "The version and the licence."),
-  [23, "A catalog's own team and invitations are on its Team screen, and its name, folder and languages in its Catalog details.", "Zespół i zaproszenia katalogu są na jego ekranie Zespół, a nazwa, folder i języki w Szczegółach katalogu."],
+  [23, "A catalog's name, folder and languages are in its Catalog details.", "Nazwa, folder i języki katalogu są w Szczegółach katalogu."],
   [80, "Catalogs folder", "Folder katalogów"],
   [81, "Where new catalogs are made.", "Tu powstają nowe katalogi."],
 ];

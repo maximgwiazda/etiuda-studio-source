@@ -458,18 +458,18 @@ try {
     await page.evaluate((q) => { document.querySelector(q).__was = true; }, field);
     await press(ed + ' [data-act="ce-save"]', 1500);
     seen.lacks = await read();
-    f.lacks = seen.lacks.chips.join("|") === "Waiting to be published 1|No Polish text 1" && seen.lacks.strips === 0 && seen.lacks.row === "No Polish text"
-      && seen.lacks.dot === "Changed since rev 1" && /1 waiting to be published/.test(seen.lacks.cat) && /1 without a text/.test(seen.lacks.cat);
+    f.lacks = seen.lacks.chips.join("|") === "Changes to publish: 1|No Polish text 1" && seen.lacks.strips === 0 && seen.lacks.row === "No Polish text"
+      && seen.lacks.dot === "Changed since rev 1" && /Changes to publish: 1/.test(seen.lacks.cat) && /1 without a text/.test(seen.lacks.cat);
     f.field = await page.evaluate((q) => { const e = document.querySelector(q); return !!e && e.__was === true; }, field);
     await type(field, "Zdanie, i drugie.");
     await press(ed + ' [data-act="ce-save"]', 1500);
     seen.has = await read();
-    f.has = seen.has.chips.join("|") === "Waiting to be published 1" && !seen.has.row && !/without a text/.test(seen.has.cat);
+    f.has = seen.has.chips.join("|") === "Changes to publish: 1" && !seen.has.row && !/without a text/.test(seen.has.cat);
     await press(rowOf(tide) + ' [data-act="tw-open"]');
     await type('.edw.ed-front input[data-tw="text"][data-l="en"]', "Tide times");
     await press('.edw.ed-front [data-act="tw-save"]', 1500);
     seen.cat = await read();
-    f.cat = seen.cat.chips.join("|") === "Waiting to be published 2" && seen.cat.catDot;
+    f.cat = seen.cat.chips.join("|") === "Changes to publish: 2" && seen.cat.catDot;
     f.clean = page.__errs.length === 0;
     seen.errs = page.__errs;
     await page.close();

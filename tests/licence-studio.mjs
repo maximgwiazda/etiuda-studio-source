@@ -809,12 +809,14 @@ LEGS.ls15 = async () => {
       "ls15b the trial ended at the service, Check now takes the certificate away, and the cover reads the trial ended, paused, from the service's"
       + " answer, so the door says so and offers the drafts as files (studio-door-words dw4) (the licence file goes as an everyday entitlement: was its licence file stating that end): "
       + JSON.stringify(n && (n.error || n.licence)));
+    /* What the sign-in's own look at the teams asked of the thread while the trial still ran is not of the time after its end. */
+    reached.splice(0);
     const after = await asks(), afterReached = reached.splice(0);
     const stopped = (x) => !!x && !!x.error && !!x.said && x.said.why === "stopped";
     check(Object.values(after).every(stopped) && afterReached.length === 0,
       "ls15c after its end Studio does not work: reading statistics, taking proposals, a proposal's marks turned back and a card's save are each"
       + " refused in the one sentence marked as a stop, and nothing reaches the thread (was: statistics and proposals paused in the trial's"
-      + " sentence, a frame the page says in Polish): " + JSON.stringify(Object.values(after).map((x) => x && x.error)));
+      + " sentence, a frame the page says in Polish): " + JSON.stringify([afterReached, Object.values(after).map((x) => x && x.error)]));
     const picked = await sh.ask("studio:export-pick", "Export", "out.ec", "");
     const exp = await sh.ask("studio:export-edition", sh.catalog, "2026-09-23", picked && picked.file);
     const kept = reached.splice(0);

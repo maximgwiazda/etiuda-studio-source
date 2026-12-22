@@ -289,7 +289,7 @@ import { paddleProvider } from "./pay-paddle.mjs";
 import { stripeProvider, stripePortal } from "./pay-stripe.mjs";
 import { keepOf, keepVersions, sealKeep, openKeep, storeKeysBound, teamKeyBound, teamNameBound } from "./keep.mjs";
 import { eraseStatements, NAMES_LEFT, FREED_UNTIL_MERGED, MEMBER_CHANGE_DAYS, MEMBER_CHANGE_MS } from "./erase.mjs";
-import { mailSetup, mailSends, listed as mailListed, countedAs, plainName, invitationMail, publicDomain, domainList, sendOne, LANGS, PER_DAY, SENDER_NAME } from "./mail.mjs";
+import { mailSetup, mailSends, sendable, listed as mailListed, countedAs, plainName, invitationMail, publicDomain, domainList, sendOne, LANGS, PER_DAY, SENDER_NAME } from "./mail.mjs";
 
 const API = "/licence/v1/";
 /* The Test Service's path, wrangler.toml's API_PREFIX for the staging Worker: onTestService matches it exactly. */
@@ -4607,11 +4607,11 @@ function makeService(o) {
     return res[res.length - 1].meta.changes === 3;
   }
   /* THE INVITATION'S EMAIL, after the invitation is written, which stands whatever comes of this: {mail, mailAt}, kept beside it, "sent" or why
-     not: "off" (this service emails no one), "listed" (mayInvite), "held" (the address is not on the service's list), "limit" (today's
+     not: "off" (this service emails no one), "listed" (mayInvite, or not sendable), "held" (the address is not on the service's list), "limit" (today's
      ceiling), "failed", "unsure" (the sender had not answered in time). The address goes to the sender and nowhere else. */
   async function inviteMail(c, o) {
     const set = mailSetup(c.env);
-    let mail = !mailSends(c.env) ? "off" : o.listed ? "listed" : !mailListed(c.env, o.address) ? "held" : null;
+    let mail = !mailSends(c.env) ? "off" : o.listed || !sendable(o.address) ? "listed" : !mailListed(c.env, o.address) ? "held" : null;
     /* The invitation is already written: a fault from here on is an email not sent, never a failed request. */
     try {
       if (!mail) {

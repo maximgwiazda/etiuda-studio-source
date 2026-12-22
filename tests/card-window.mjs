@@ -60,7 +60,7 @@
  *   ckw27  two card windows stand side by side at 1280 and 1440 (the desk's row: 68 and 652, 148 and 732, one top) and stack at
  *          900, the one in hand in front a head lower, the other's head above it a step smaller
  *   ckw28  minimise and the button per window: each window minimises alone, the button counts 1 then 2, the showcase holds both
- *          and a digit brings one back; "unpublished: N" counts each minimised window whose card the changed-since read names;
+ *          and a digit brings one back; "Changes to publish: N" counts each minimised window whose card the changed-since read names;
  *          only the window holding a new card's typing is marked unsaved, and the button says it is kept
  *   ckw29  the tab's X refuses while any window of it holds a new entry's typing, the new card in a third window: the tab stays,
  *          that window comes forward with its typing, the two saved windows still open
@@ -604,9 +604,9 @@ async function main(argv) {
   P.paint(); await sleep(10); P.paint();
   await press("ed-min", { "data-k": "card-2" });
   const one28 = { count: count(), alone: lay().mode, hidden: node("#edw-card-2").hidden, first: node("#edw-card").hidden === false,
-    chg: /unpublished: 1/.test(fabNode.innerHTML) };
+    chg: /Changes to publish: 1/.test(fabNode.innerHTML) };
   await press("ed-min", { "data-k": "card" });
-  const two28 = { count: count(), rest: E().st.rest, chg: /unpublished: 2/.test(fabNode.innerHTML) };
+  const two28 = { count: count(), rest: E().st.rest, chg: /Changes to publish: 2/.test(fabNode.innerHTML) };
   await press("eds-fab");
   const show28 = { mode: lay().mode, keys: lay().items.map((i) => i.key).sort() };
   key("1");
@@ -620,7 +620,7 @@ async function main(argv) {
   check(one28.count === "1" && one28.alone === "alone" && one28.hidden && one28.first && one28.chg && two28.count === "2" && two28.rest && two28.chg
         && show28.mode === "show" && J(show28.keys) === J(["card", "card-2"]) && !back28.show && back28.active === "card" && J(back28.min) === J(["card-2"])
         && J(dirty28.recs) === J(["card-3"]) && / Its unsaved changes are kept|Unsaved changes in them are kept/.test(dirty28.title),
-    "ckw28 each window minimises alone, the button counts 1 then 2, the showcase holds both and a digit brings one back, unpublished: N"
+    "ckw28 each window minimises alone, the button counts 1 then 2, the showcase holds both and a digit brings one back, Changes to publish: N"
     + " counts the minimised windows' cards, and only the new card's window is unsaved: " + J({ one28, two28, show28, back28, dirty28 }));
 
   /* ---- ckw29: the tab's X with a new card in a third window ---------------------------------------------------------------- */

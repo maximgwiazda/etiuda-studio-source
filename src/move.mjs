@@ -105,6 +105,20 @@ function teamView(book, teamId, now) {
   return gone || ins.length || end.ended ? Object.assign({ gone, ins }, end) : null;
 }
 
+/** The teams of `book` that go to another leader, from the moment this Studio heard of the order: {given: [team ids], final: [team ids]}, `final`
+ *  those the new leader has named a team for, which can no longer be put back. Members moved out one by one leave the team where it is. */
+function teamsGiven(book, now) {
+  const given = new Set(), final = new Set();
+  for (const m of Object.values(plain(book) ? book : {})) {
+    if (!plain(m) || m.kind !== "out" || m.whole === false || !TEAM_RE.test(String(m.team))) continue;
+    const v = teamView(book, m.team, now);
+    if (!v || !v.gone) continue;
+    given.add(m.team); /* plant:ct-given-out */
+    if (TEAM_RE.test(String(m.into))) final.add(m.team);
+  }
+  return { given: [...given].sort(), final: [...final].sort() };
+}
+
 /** THE OWNER'S READING OF A CHANGE OF TEAM LEADER THAT ENDED WITHOUT EFFECT, for team `teamId` in `book` at `now`: the newest whole team's
  *  order nobody took that was put back ("withdrawn") or ran out of time ("lapsed"), as this Studio learned it within LINE_MS, as {kind, old,
  *  at}, `old` the former leader's name where that leader still leads it (empty where the name is not kept), null where the team has no
@@ -387,4 +401,4 @@ function noteTold(book, move) {
   return !m || m.handTold === true ? null : Object.assign({}, book, { [move]: Object.assign({}, m, { handTold: true }) });
 }
 
-export { MOVE_FILE, HANDUP_FILE, LINE_MS, KEPT_DIR, LIST_KEPT, readBook, noteMoves, afterList, asksDue, afterStates, ASK_MAX, endedOf, teamView, notePeople, handUpsDue, noteTakenUp, noteReplaced, noteNewerGone, noteLanding, keptStale, handsOpen, tellsDue, noteTold, rowsOf, afterNaming, namingDue, clearStuck, NAME_TRIES, NAME_WAIT_MS };
+export { MOVE_FILE, HANDUP_FILE, LINE_MS, KEPT_DIR, LIST_KEPT, readBook, noteMoves, afterList, asksDue, afterStates, ASK_MAX, endedOf, teamView, teamsGiven, notePeople, handUpsDue, noteTakenUp, noteReplaced, noteNewerGone, noteLanding, keptStale, handsOpen, tellsDue, noteTold, rowsOf, afterNaming, namingDue, clearStuck, NAME_TRIES, NAME_WAIT_MS };

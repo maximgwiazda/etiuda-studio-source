@@ -8,7 +8,7 @@ import * as Engine from "./engine.mjs";
 import { deskOf, openedDeskFile, deskLabel, deskFilesIn, recordFlagKept } from "./review.mjs";
 import { removedHeld } from "./removed.mjs";
 import { conflictSiblingName, relayOf } from "./team.mjs";
-import { folderHere } from "./team-store.mjs";
+import { folderHere, placesOf } from "./team-store.mjs";
 import { readJson, jsonText as json } from "./plain-json.mjs";
 import { writeWhole } from "./whole-write.cjs";
 import { catalogFromText } from "./diff.mjs";
@@ -175,18 +175,19 @@ function aggregateWaitingFlags(entries, cardsById) {
       const key = rec.card; /* plant:flag-group-card */
       let g = groups.get(key);
       if (!g) {
-        g = { card: rec.card, langs: new Set(), desks: new Map(), changed: false, notes: [], f: new Set() };
+        g = { card: rec.card, langs: new Set(), desks: new Map(), teams: new Map(), changed: false, notes: [], f: new Set() };
         groups.set(key, g);
       }
       g.langs.add(rec.lang);
       g.f.add(flagDigest(rec.r));
       if (!g.desks.has(entry.deskId) || (!g.desks.get(entry.deskId) && deskName)) {
         g.desks.set(entry.deskId, deskName);
+        if (entry.team) g.teams.set(entry.deskId, entry.team);
       }
       const cardObj = cardsById.get(rec.card) || null;
       if (cardObj && flagSeenOfCard(cardObj, rec.lang) !== rec.seen) g.changed = true;
       if (rec.note) {
-        g.notes.push({ desk: entry.deskId, label: entry.deskLabel, name: deskName, lang: rec.lang, note: rec.note });
+        g.notes.push({ desk: entry.deskId, label: entry.deskLabel, name: deskName, lang: rec.lang, note: rec.note, team: entry.team || null });
       }
     }
   }
@@ -205,6 +206,10 @@ function aggregateWaitingFlags(entries, cardsById) {
         changed: g.changed,
         f: Array.from(g.f).sort(),
         desk: deskList.length ? deskList[0].name : "",
+        /* The team of the person `desk` names: {id, name} of the queue, or its id. */
+        team: (deskList.length && g.teams.get(deskList[0].id)) || null, /* plant:ct-flag-team */
+        /* Every team that flagged it, by id. */
+        teams: Array.from(new Set(Array.from(g.teams.values()).map((t) => (t && typeof t === "object" ? String(t.id) : String(t))))).sort(),
         notes: g.notes.sort((a, b) => a.label.localeCompare(b.label)
           || (a.desk < b.desk ? -1 : a.desk > b.desk ? 1 : 0)
           || (a.lang < b.lang ? -1 : a.lang > b.lang ? 1 : 0)),
@@ -237,6 +242,12 @@ function betterFile(a, b, names) {
   return a.name < b.name;
 }
 
+/** Who was taken off the team `team`, of a map by team id; a map by desk id is that of the one place asked about. */
+function removedAt(removed, team) {
+  if (!removed || typeof removed !== "object") return null;
+  return removed.byTeam ? removed.byTeam[team] || {} : removed;
+}
+
 /** Collect validated, unsettled desk flags for `dir`, picking the winning file per `(desk.id, doc.id)` as `readInbox` does. */
 function collectDeskFlags(dir, opts) {
   const o = opts || {};
@@ -244,22 +255,26 @@ function collectDeskFlags(dir, opts) {
   const cardsById = new Map((draft.cards || []).filter((c) => c && c.id).map((c) => [String(c.id), c]));
   const cardIds = new Set(cardsById.keys());
   const ownId = String(draft.id || project.id || "");
-  const folder = o.folder ? path.resolve(String(o.folder)) : (folderHere(project, o) || null);
+  /* The desks of every team the catalog is on, each team's read with its own list of who was taken off it (`o.removed`, by team) and its own
+     roster; `o.places` and `o.folder` name the places instead. */
+  const places = Array.isArray(o.places) ? o.places : o.folder ? [{ team: "", folder: path.resolve(String(o.folder)) }]
+    : placesOf(project, o).length ? placesOf(project, o) : [{ team: "", folder: folderHere(project, o) || "" }];
   /* A STORE THE DISK WILL NOT READ lists the pile as if nothing were settled; `refused` tells a Keep to refuse and a publish to
      carry no answers, so a side store never stops a publication. */
   let store = { kind: FLAGS_KIND, schema: 1, answered: [] }, refused = null;
   try { store = readFlagStore(home); } catch (e) { refused = e; } /* plant:flag-store-pile */
   const settled = settledSetOf(store);
-  if (!folder) return { home, project, draft, cardsById, store, refused, entries: [] };
-  const desks = deskFilesIn(folder);
+  const desks = places.filter((p) => p.folder).flatMap((p) => { /* plant:ct-flags-every */
+    const removed = removedAt(o.removed, p.team), formerly = removed ? removedHeld(p.folder, removed) : {};
+    const teamRoster = o.teamRoster !== undefined ? o.teamRoster : teamRosterSync(p.folder);
+    return deskFilesIn(p.folder).map(([rel, file]) => ({ rel, file, team: p.team, formerly, teamRoster }));
+  });
   if (!desks.length) return { home, project, draft, cardsById, store, refused, entries: [] };
   const D = Engine.deskRules();
   const S = o.teamKeys ? Engine.sealRules() : null;
-  const formerly = o.removed ? removedHeld(folder, o.removed) : {};
-  const teamRoster = o.teamRoster !== undefined ? o.teamRoster : teamRosterSync(folder);
   const byId = new Map();
   for (let i = 0; i < desks.length; i++) {
-    const [rel, file] = desks[i];
+    const { rel, file, team, formerly, teamRoster } = desks[i];
     const goneId = String(rel).split("/")[1] || "";
     const gone = !!goneId && Object.prototype.hasOwnProperty.call(formerly, goneId);
     if (gone && !formerly[goneId][rel]) continue;
@@ -271,7 +286,7 @@ function collectDeskFlags(dir, opts) {
     if (!deskAllowedForFlags(desk.id, gone, teamRoster)) continue;
     const identity = typeof doc.id === "string" && doc.id ? desk.id + "\n" + doc.id : rel;
     const rev = typeof doc.rev === "number" && Number.isFinite(doc.rev) ? doc.rev : -1;
-    const cand = { name: path.basename(file), rev, desk, doc };
+    const cand = { name: path.basename(file), rev, desk, doc, team };
     if (!byId.has(identity)) byId.set(identity, []);
     byId.get(identity).push(cand);
   }
@@ -286,7 +301,7 @@ function collectDeskFlags(dir, opts) {
     const waiting = unsettledDeskFlags(validated.flags, settled);
     if (waiting.length) {
       const name = deskLabel(best.desk);
-      entries.push({ deskId: best.desk.id, deskLabel: name || best.desk.id, deskName: name, flags: waiting });
+      entries.push({ deskId: best.desk.id, deskLabel: name || best.desk.id, deskName: name, team: best.team, flags: waiting });
     }
   }
   return { home, project, draft, cardsById, store, refused, entries };
@@ -416,6 +431,7 @@ export {
   unsettledDeskFlags,
   aggregateWaitingFlags,
   collectDeskFlags,
+  removedAt,
   answeredForCatalog,
   commitPublishedFlags,
   flagsInReviewCount,

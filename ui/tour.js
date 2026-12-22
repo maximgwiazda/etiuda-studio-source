@@ -1,5 +1,5 @@
 "use strict";
-/* THE TOUR: 31 steps over the live page, as the desk's is built (src/modules/tour.js of the engine). A bubble beside what a step points at,
+/* THE TOUR: 30 steps over the live page, as the desk's is built (src/modules/tour.js of the engine). A bubble beside what a step points at,
    nothing dimmed, and a click anywhere else moves nothing. A step asks for one click at most: a "click" step is done by that click on the
    real control, or by Next, which makes that click for the person; the others ask for Next alone. What the tour itself opens for a step
    (a list, the preview, a fold, the import page, the find strip) it opens as a person would, and gives back when the step ends, however it
@@ -61,7 +61,7 @@
     const p = practice();
     if (!p) return false;
     const open = S.open && samePath(S.open.dir, p.dir) ? S.open : null;
-    return !!(p.team || (p.editions | 0) > 0 || p.published || (open && open.project && open.project.sealedTeam));
+    return !!(p.team || (p.editions | 0) > 0 || p.published || (open && open.project && (open.project.teams || []).length));
   };
   const editor = () => { const w = run.win ? document.getElementById(run.win) : null; return w && vis(w) ? w : null; };
   /** Inside the tour's own window. */
@@ -250,9 +250,6 @@
     { id: "facts", title: "Quick facts", body: "One page the whole team has to hand: opening hours, prices, deadlines, who does what. Click <b>Quick facts</b>.", at: "practice", ask: "click", alignBottom: true, pad: 4, prefer: "right", ring: () => rail("facts"), landed: () => S.section === "facts" },
     { id: "ownvars", title: "The team's own variables", body: "Beside Etiuda's own, a team can make its own: a name, and rules that choose its words. Click <b>Variables</b>.", at: "practice", ask: "click", pad: 4, prefer: "right", ring: () => rail("variables"), landed: () => S.section === "variables" },
     { id: "details", title: "Catalog details", body: "The catalog's languages and folder, and its file name and team once it has them. Click <b>Catalog details</b>.", at: "practice", ask: "click", pad: 4, prefer: "right", ring: () => rail("settings"), landed: () => S.section === "settings" },
-    { id: "linked", title: "A linked copy", body: "A copy of this catalog for a second team, with its own edits. It can take the original's published changes when asked, and each is decided in Review.", at: "practice", ask: "next", padTop: 2, prefer: "left",
-      stand: () => showSection("settings"),
-      ring: () => { const b = first('#main [data-act="link-copy"]'); return b ? b.closest(".kv") || b.closest(".row2, .row") || b.parentElement : null; } },
     { id: "review", title: "Review", body: "Everything that waits for a decision: changes team members propose, imported replies, a model's drafts, flagged replies, and findings, which are what Studio's own checks would put right. Click <b>Review</b>.", at: "practice", ask: "click", pad: 4, prefer: "right", ring: () => rail("proposals"), landed: () => S.section === "proposals" },
     { id: "decision", title: "A decision", body: "This reply promises the customer something. Marked as a commitment, it shows the team that it binds the firm. Click <b>Mark as a commitment</b>.", at: "practice", ask: "click",
       on: () => !!decisionButton() && !real(),
@@ -317,7 +314,7 @@
       on: () => S.screen === "settings" && !!first('.sx-nav-link[data-v="maintenance"]'),
       ring: () => first('.sx-nav-link[data-v="maintenance"]'),
       leave: () => closeSettings() },
-    { id: "ready", title: "Ready for the first catalog", body: "<b>+</b> makes one: empty, from a file, or as a linked copy. <b>Open a catalog file…</b> in the Repertoire brings in one made elsewhere. <b>Show tour</b> brings this tour back.", ask: "finish", width: 420, prefer: "below",
+    { id: "ready", title: "Ready for the first catalog", body: "<b>+</b> makes one: empty or from a file. <b>Open a catalog file…</b> in the Repertoire brings in one made elsewhere. <b>Show tour</b> brings this tour back.", ask: "finish", width: 420, prefer: "below",
       ring: () => first("#tabs .tab.add") },
   ];
 

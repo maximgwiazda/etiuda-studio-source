@@ -1,4 +1,4 @@
-/* THE TOUR WALKED, ALL 31 STEPS, BY NEXT: node tests/tour-walk.mjs
+/* THE TOUR WALKED, ALL 30 STEPS, BY NEXT: node tests/tour-walk.mjs
  *
  * gate-kind: node
  *
@@ -6,7 +6,7 @@
  * catalog of the person's own (tests/tour-world.mjs); the bridge is answered by Studio's own verbs and every call is recorded. No window
  * opens and nothing outside the scratch folder is touched. English. Two claims:
  *
- *   1  all 31 steps can be walked to the end, in order
+ *   1  all 30 steps can be walked to the end, in order
  *   2  the tour saves, publishes and sends nothing by itself, and leaves the person's own catalog untouched. The one thing it has a
  *      person write is step 8's Save in the practice catalog, and step 22's Undo takes that change out again. Step 20's answer in Review is
  *      written and given back within the step, so the draft is seen to change after steps 8 and 22 alone; the bridge was asked to write
@@ -25,7 +25,7 @@ import { tourWorld, startTour, pressNext, standsOn, WRITES, OUTWARD } from "./to
 import * as Studio from "../src/studio.mjs";
 
 const IDS = ["welcome", "catalogs", "replies", "language", "variables", "preview", "shape", "save", "newreply", "import", "find", "scenarios", "paths",
-  "path", "facts", "ownvars", "details", "linked", "review", "decision", "publish", "changes", "cancel", "archive", "stats", "overview", "team",
+  "path", "facts", "ownvars", "details", "review", "decision", "publish", "changes", "cancel", "archive", "stats", "overview", "team",
   "settings", "ai", "maintenance", "ready"];
 
 let asserted = 0, failed = 0;
@@ -62,7 +62,7 @@ try {
   }
   const after = W.files(), names = W.callNames().slice(mark);
 
-  check(same(seen, IDS), "1 all 31 steps are walked to the end, in order", seen);
+  check(same(seen, IDS), "1 all 30 steps are walked to the end, in order", seen);
   const wrote = wroteAt.filter((x) => x[1]).map((x) => x[0]);
   check(same(wrote, ["save", "changes"]), "2a the draft changes after step 8 and step 22 and after no other step", wrote);
   const writes = names.filter((n) => WRITES.indexOf(n) >= 0);

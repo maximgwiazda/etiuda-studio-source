@@ -19,7 +19,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "changed-numbers");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 19;
+const EXPECTED = 20;
 const NB = new RegExp(String.fromCharCode(160), "g");
 
 let asserted = 0, skipped = 0, failed = 0;
@@ -168,6 +168,16 @@ async function runStudioAndUiChecks(ck = check) {
   const rowsAfterB = afterB.lint.rows.filter(r => r.kind === "changed-number");
   ck(rowsAfterB.length === 1 && rowsAfterB[0].card === id.c,
     "cn10 updating one listed card removes it from the list while remaining card stays: " + JSON.stringify(rowsAfterB));
+
+  /* A catalog nobody has opened counts what its Review would show: the warnings, a changed number and a likely commitment alike. */
+  await S.saveCard(dir, id.d, { body: { en: "We will refund your fee tomorrow." } });
+  const front = loadPage({ api: {}, uiLang: "en" });
+  front.page.S.open = await S.openProject(dir);
+  front.page.S.screen = "project";
+  const kinds = front.page.__get("reviewWaiting")().map((x) => x.row && x.row.kind);
+  const onPage = front.page.__get("reviewCount")(), unopened = await S.reviewCounts(dir);
+  ck(kinds.includes("commitment") && kinds.includes("changed-number") && unopened.findings === onPage,
+    "cn20 the count read without opening a catalog is the Review's own, its suggestions with it: " + JSON.stringify([unopened.findings, onPage, kinds]));
 
   /* The page words the changed-number suggestion (lintLine, its fold's and its bubble's words) and Dismiss removes the row and
      persists in project.json only. */

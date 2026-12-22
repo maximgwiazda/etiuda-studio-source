@@ -177,7 +177,7 @@ LEGS.ps8 = async () => {
   const api = makeApi(calls, {}, {
     teamChoose: async (d, t) => { calls.push(["teamChoose", d, t]); chosen = true; return { error: null, team: { id: t } }; },
     teams: async () => ({ teams: [TEAM] }), projects: async () => ({ root: "C:/Projects", projects: [] }),
-    open: async (d) => { calls.push(["open", d]); const p = mockProject(null); if (chosen) p.project.sealedTeam = TEAM.id; return p; },
+    open: async (d) => { calls.push(["open", d]); const p = mockProject(null); if (chosen) p.project.teams = [{ team: TEAM.id }]; return p; },
   });
   const loaded = pageOf(api), P = loaded.page;
   P.S.open = mockProject(null);
@@ -211,7 +211,7 @@ LEGS.ps9 = async () => {
     teamChoose: async (d, t) => { calls.push(["teamChoose", d, t]); chosen = true; return { error: null, team: { id: t } }; },
     teams: async () => ({ teams: made ? [{ id: NEW, name: "Day shift", sealed: true, led: true, connection: "relay", relay: { rt: "de".repeat(16), url: "https://etiuda.dev" }, catalogs: [], projects: [], teammates: [] }] : [] }),
     projects: async () => ({ root: "C:/Projects", projects: [] }),
-    open: async () => { const p = mockProject(null); if (chosen) p.project.sealedTeam = NEW; return p; },
+    open: async () => { const p = mockProject(null); if (chosen) p.project.teams = [{ team: NEW }]; return p; },
   });
   const loaded = pageOf(api), P = loaded.page;
   P.S.open = mockProject(null);

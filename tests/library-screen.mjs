@@ -393,8 +393,8 @@ async function main() {
     check(cells.harbour && cells.harbour.Draft === "as published" && cells.harbour.Findings === "none"
       && cells.harbour.Published === "rev 4" && cells.harbour.Reaches === "North quay"
       && cells.harbour.Languages === "EN, PL" && /^\d{1,2}\s[^\s\d]{3}(\s\d{4})?$/.test(cells.harbour["Last edited"] || "")
-      && cells.quay && cells.quay.Draft === "edits not published: 3" && cells.quay.Findings === "2 findings"
-      && cells.pier && cells.pier.Published === "not yet" && cells.pier.Reaches === "nobody yet"
+      && cells.quay && cells.quay.Draft === "Changes to publish: 3" && cells.quay.Findings === "2 findings"
+      && cells.pier && cells.pier.Published === "not yet" && cells.pier.Draft === "" && cells.pier.Reaches === "nobody yet"
       && cells.bollards && cells.bollards.Findings === "5 findings",
       "l6 each cell says what its catalog holds", cells);
 
@@ -673,8 +673,8 @@ async function main() {
       pl: { harbour: "wersja 12 · trafia do: Orders, Returns", quay: "wersja 4 · nie trafia jeszcze do nikogo", pier: "nieopublikowany · nie trafia jeszcze do nikogo",
         bollards: "wersja 2 · trafia do: Orders, Returns, Warranty", lanterns: "wersja 3 · trafia do: Orders, Returns +2", fenders: "wersja 7 · trafia do: Orders, Returns +10" },
     };
-    const WORDS = { en: { d17: "edits not published: 17", d0: "as published", f3: "3 findings", f1: "1 finding", f0: "none" },
-      pl: { d17: "nieopublikowane edycje: 17", d0: "bez zmian", f3: "Usterki: 3", f1: "Usterki: 1", f0: "brak" } };
+    const WORDS = { en: { d17: "Changes to publish: 17", d0: "as published", f3: "3 findings", f1: "1 finding", f0: "none" },
+      pl: { d17: "Zmiany do publikacji: 17", d0: "bez zmian", f3: "Usterki: 3", f1: "Usterki: 1", f0: "brak" } };
     const l17 = [];
     for (const lang of ["en", "pl"]) {
       const lp = await libAt(900, lang);

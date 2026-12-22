@@ -783,7 +783,7 @@ async function main(argv) {
   /* `p.person.statement` and `l` are the audit pack's two (606): the account statement and
      each of board 607's three limits are written in the node half and travel on the pack, so
      ui/app.js holds no literal of either and 5b below is what holds them to the table. */
-  /* `m.title` and `m.body` are the tour's 31 steps and their variants (ui/tour.js). They cannot be literals
+  /* `m.title` and `m.body` are the tour's 30 steps and their variants (ui/tour.js). They cannot be literals
      at their call: one function paints whichever step is showing, out of a table. So the tour
      publishes its own strings on window.STUDIO_TOUR and tests/tour-words.mjs holds every one of them
      against ui/lang.js's text, which is the same check 5a below makes and made the same way -
@@ -878,8 +878,8 @@ async function main(argv) {
      which the Last edit of the reply this walk saves carries; so do the two sentences the Replies list builds. */
   const now = new Date();
   const TODAY = now.getDate() + " " + ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][now.getMonth()];
-  const FRAGMENTS = ["unfixed since the last publish", "edits not published", "findings",
-    " replies.", TODAY, "replies in", "waiting to be published", "never published", "no folder chosen"];
+  const FRAGMENTS = ["unfixed since the last publish", "Changes to publish", "findings",
+    " replies.", TODAY, "replies in", "changes to publish", "never published", "no folder chosen"];
   const frag = [];
   plFlat.forEach(([screen, v]) => FRAGMENTS.forEach(f => {
     if (v.indexOf(f) >= 0) frag.push(screen + ": " + JSON.stringify(v));

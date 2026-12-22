@@ -30,10 +30,10 @@ Etiuda nie aktualizuje się sama.
 Prywatność. Ani Etiuda Desk, ani Etiuda Studio nie wysyłają do nas ani do
 nikogo innego katalogów organizacji, jej odpowiedzi ani rozmów z klientami
 bez wcześniejszego zaszyfrowania na komputerze, z którego są wysyłane, z
-wyjątkiem usługi AI, którą organizacja sama ustawi w ustawieniach programów
-albo w zasadach grupy. Co Etiuda Desk wysyła do tej usługi, wskazują jej
-Ustawienia, a gdy to użycie jest wyłączone, nic do niej nie wysyła. Etiuda
-Studio wysyła do tej usługi treści organizacji tylko wtedy, gdy lider
+wyjątkiem usługi AI, którą organizacja sama ustawi w ustawieniach Etiudy
+Studio albo w zasadach grupy. Co Etiuda Desk wysyła do tej usługi, wskazują
+jej Ustawienia, a gdy to użycie jest wyłączone, nic do niej nie wysyła.
+Etiuda Studio wysyła do tej usługi treści organizacji tylko wtedy, gdy lider
 zespołu rozpocznie zadanie i wybierze Wyślij: dawne odpowiedzi do
 zaimportowania, razem z nazwami kategorii i sytuacji katalogu; odpowiedź do
 przełożenia na drugi język, razem z odpowiedziami tego samego katalogu już

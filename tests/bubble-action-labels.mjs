@@ -72,8 +72,8 @@ const all = [];
 for (const f of fs.readdirSync(UI).filter((n) => n.endsWith(".js"))) all.push(...buttonsOf(f, fs.readFileSync(path.join(UI, f), "utf8")));
 const openers = all.filter((b) => ELLIPSIS.test(b.key)).length, answers = all.filter((b) => /^do-/.test(b.act)).length;
 
-/* nine do- buttons carry their label as a literal key; the new-catalog form's takes its label from a variable, which this scan does not read */
-check(keys.size > 500 && all.length > 100 && openers >= 5 && answers >= 9,
+/* eight do- buttons carry their label as a literal key; the new-catalog form's takes its label from a variable, which this scan does not read */
+check(keys.size > 500 && all.length > 100 && openers >= 5 && answers >= 8,
   "bl1 the scan reads the table and the page's buttons, not nothing: " + JSON.stringify({ keys: keys.size, buttons: all.length, openers, answers }));
 const real = repeats(all).map((r) => r.text);
 check(real.length === 0, "bl2 no button repeats the label of the ellipsis-ended control or the act it answers, English or Polish" + (real.length ? "; OFF: " + real.join("; ") : ""));

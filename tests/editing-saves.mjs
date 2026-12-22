@@ -721,7 +721,7 @@ async function main(argv) {
     P.S.sel = pr.card;
     P.queueSave(pr.card, { body: { en: "Typed and refused by the disk." } });
     P.__get("API").publishPlan = (d) => wire(S.publishPlan(d));
-    P.S.open.project.sealedTeam = "t-stand-in";
+    P.S.open.project.teams = [{ team: "t-stand-in" }];
     await P.ACTS.publish();
     const unsaved = P.__get("unsaved").size;
     check(P.S.cover !== "publish" && !!P.S.err && cardText(pr.dir, pr.card) === "First body.",

@@ -114,12 +114,13 @@ async function main(argv) {
       const TEAM = "t-0123456789abcdef", record = path.join(still, "project.json");
       const report = path.join(still, "archive", fs.readdirSync(path.join(still, "archive")).filter((n) => !n.startsWith("."))[0], "report.json");
       const onTeam = (f, v) => fs.writeFileSync(f, JSON.stringify(Object.assign(JSON.parse(fs.readFileSync(f, "utf8")), v)));
-      onTeam(record, { sealedTeam: TEAM });
-      onTeam(report, { sealed: { team: TEAM, epoch: 1 } });
+      const last = path.basename(path.dirname(report)), row = (team, more) => onTeam(record, { teams: [Object.assign({ team, folder: place }, more)] });
+      row(TEAM, { sent: { rev: 1, edition: last } });
+      onTeam(report, { sealed: [{ team: TEAM, epoch: 1 }] });
       const same = await unchanged();
-      onTeam(record, { owed: [path.basename(path.dirname(report))] });
+      row(TEAM, { owed: [last] });
       const owedPlan = await S.publishPlan(still);
-      onTeam(record, { owed: undefined });
+      row(TEAM, { sent: { rev: 1, edition: last } });
       await S.saveCard(still, x, { title: { en: "One, again" } });
       const edited = await unchanged();
       await S.saveCard(still, x, { title: { en: "One" } });
@@ -128,9 +129,9 @@ async function main(argv) {
       fs.writeFileSync(at, JSON.stringify(Object.assign({}, draft, { cards: draft.cards.slice().reverse() })));
       const reordered = await unchanged();
       fs.writeFileSync(at, JSON.stringify(draft));
-      onTeam(record, { sealedTeam: "t-fedcba9876543210" });
+      row("t-fedcba9876543210", {});
       const moved = await unchanged();
-      onTeam(record, { sealedTeam: TEAM });
+      row(TEAM, { sent: { rev: 1, edition: last } });
       const file = path.join(place, fs.readdirSync(place).find((n) => n.endsWith(".ec")));
       fs.renameSync(file, file + ".away");
       const gone = await unchanged();
@@ -159,7 +160,7 @@ async function main(argv) {
     const P = home.page;
     const opened = await wire(S.openProject(dir));
     /* A team is the only way to publish: the press opens for a catalog the project's record puts on one. */
-    opened.project.sealedTeam = "t-0123456789abcdef";
+    opened.project.teams = [{ team: "t-0123456789abcdef" }];
     Object.assign(P.S, { open: opened, screen: "project", section: "cards", lang: "en", sel: null,
       tabs: [{ dir, name: "Press", rev: 1 }], host: { tour: { offered: true }, langs: S.builtLangs() } });
     await P.ACTS.publish();
@@ -275,9 +276,9 @@ async function main(argv) {
     const reportAt = path.join(later, "archive", lastEd, "report.json"), projectAtLater = path.join(later, "project.json");
     const aim = async (sealed, keyId) => {
       const r = JSON.parse(fs.readFileSync(reportAt, "utf8"));
-      fs.writeFileSync(reportAt, JSON.stringify(Object.assign(r, { sealed, sig: keyId ? { alg: "ed25519", keyId } : null })));
+      fs.writeFileSync(reportAt, JSON.stringify(Object.assign(r, { sealed: sealed ? [sealed] : [], sig: keyId ? { alg: "ed25519", keyId } : null })));
       const pr = JSON.parse(fs.readFileSync(projectAtLater, "utf8"));
-      fs.writeFileSync(projectAtLater, JSON.stringify(Object.assign(pr, { sealedTeam: "t-0123456789abcdef" })));
+      fs.writeFileSync(projectAtLater, JSON.stringify(Object.assign(pr, { teams: [{ team: "t-0123456789abcdef", folder: pr.folder }] })));
       return wire(S.publishPlan(later, licence));
     };
     const THIS = { team: "t-0123456789abcdef", epoch: 1 }, K1 = "k-1111111111111111", K2 = "k-2222222222222222";
@@ -315,8 +316,8 @@ async function main(argv) {
     for (const n of fs.readdirSync(path.join(away, "archive"))) fs.rmSync(path.join(away, "archive", n), { recursive: true, force: true });
     const awayReport = JSON.parse(fs.readFileSync(path.join(awayAt, "report.json"), "utf8"));
     const awayPlan = async (sealed, keyId) => {
-      fs.writeFileSync(path.join(awayAt, "report.json"), JSON.stringify(Object.assign(awayReport, { sealed, sig: keyId ? { alg: "ed25519", keyId } : null })));
-      fs.writeFileSync(path.join(away, "project.json"), JSON.stringify(Object.assign(JSON.parse(fs.readFileSync(path.join(away, "project.json"), "utf8")), { sealedTeam: THIS.team })));
+      fs.writeFileSync(path.join(awayAt, "report.json"), JSON.stringify(Object.assign(awayReport, { sealed: [sealed], sig: keyId ? { alg: "ed25519", keyId } : null })));
+      fs.writeFileSync(path.join(away, "project.json"), JSON.stringify(Object.assign(JSON.parse(fs.readFileSync(path.join(away, "project.json"), "utf8")), { teams: [{ team: THIS.team, folder: relayAt }] })));
       return wire(S.publishPlan(away, licence));
     };
     const kept = await awayPlan(THIS, K1), keptOther = await awayPlan({ team: "t-ffffffffffffffff", epoch: 1 }, K1);
@@ -335,11 +336,11 @@ async function main(argv) {
     fs.cpSync(path.join(owedDir, "archive", sentEd), path.join(owedDir, "archive", owedEd), { recursive: true });
     const owedReport = path.join(owedDir, "archive", owedEd, "report.json"), sentReport = path.join(owedDir, "archive", sentEd, "report.json");
     const sentDoc = JSON.parse(fs.readFileSync(sentReport, "utf8"));
-    fs.writeFileSync(sentReport, JSON.stringify(Object.assign(sentDoc, { sealed: THIS, sig: { alg: "ed25519", keyId: K1 } })));
-    fs.writeFileSync(owedReport, JSON.stringify(Object.assign({}, sentDoc, { rev: (+sentDoc.rev || 1) + 1, edition: owedEd, sealed: THIS, sig: { alg: "ed25519", keyId: K2 } })));
+    fs.writeFileSync(sentReport, JSON.stringify(Object.assign(sentDoc, { sealed: [THIS], sig: { alg: "ed25519", keyId: K1 } })));
+    fs.writeFileSync(owedReport, JSON.stringify(Object.assign({}, sentDoc, { rev: (+sentDoc.rev || 1) + 1, edition: owedEd, sealed: [THIS], sig: { alg: "ed25519", keyId: K2 } })));
     const owedProject = path.join(owedDir, "project.json");
     const owedWith = async (owed) => {
-      fs.writeFileSync(owedProject, JSON.stringify(Object.assign(JSON.parse(fs.readFileSync(owedProject, "utf8")), { sealedTeam: THIS.team }, owed ? { owed: [owedEd] } : { owed: undefined })));
+      fs.writeFileSync(owedProject, JSON.stringify(Object.assign(JSON.parse(fs.readFileSync(owedProject, "utf8")), { teams: [Object.assign({ team: THIS.team, folder: relayAt }, owed ? { owed: [owedEd] } : {})] })));
       return wire(S.publishPlan(owedDir, licence));
     };
     const oweing = await owedWith(true), sent2 = await owedWith(false);
@@ -495,9 +496,9 @@ async function main(argv) {
       const W = TITLE[lang], dir = box.page.S.open.dir, sentNow = (v) => { box.page.__get("pressSent")(v); return bubble(box); };
       const heldAt = titled(box, { held: true }), asked = titled(box, {}), lateHeld = titled(box, { syncPending: true, held: true }), way = titled(box, { syncPending: true });
       const other = sentNow({ dir, edition: "2026-10-21" }), wayThen = sentNow({ dir, edition: "2026-10-22" });
-      box.page.__set("prSent", null);
+      box.page.__set("prTold", []);
       const off = titled(box, { syncFailed: true }), offThen = sentNow({ dir, edition: "2026-10-22" });
-      box.page.__set("prSent", null);
+      box.page.__set("prTold", []);
       const told = (b, w) => b.title === w && b.told.replace(" (" + D22[lang] + ")", "") === w;
       check([heldAt, lateHeld, wayThen, offThen].every((b) => told(b, W.held)) && [asked, way, other].every((b) => told(b, W.way)) && told(off, W.offline)
             && /computer|komputer/i.test(off.body) && !/computer|komputer/i.test(offThen.body) && [way, off].every((b) => !/published|opublikowan/i.test(b.title + " " + b.body)),
@@ -509,7 +510,7 @@ async function main(argv) {
     }
     {
       const dir = home.page.S.open.dir, sentNow = (v) => { home.page.__get("pressSent")(v); return bubble(home); };
-      home.page.__set("prSent", null);
+      home.page.__set("prTold", []);
       titled(home, { syncPending: true });
       const lost = sentNow({ dir, edition: "2026-10-22", sent: false }), found = sentNow({ dir, edition: "2026-10-22" });
       /* the same in the window, still open on its pane */
@@ -532,7 +533,7 @@ async function main(argv) {
       let read = null, reads = 0;
       const re = loadPage({ api: Object.assign({}, api, { publishPlan: (d) => { reads++; read = wire(S.publishPlan(d, licence)); return read; } }), uiLang: "en" }), Z = re.page;
       const reopened = await wire(S.openProject(home.page.S.open.dir));
-      reopened.project.sealedTeam = "t-0123456789abcdef";
+      reopened.project.teams = [{ team: "t-0123456789abcdef" }];
       Object.assign(Z.S, { open: reopened, screen: "project", section: "cards", lang: "en", cover: "publish",
         plan: Object.assign(await wire(S.publishPlan(reopened.dir, licence)), { owed: true }) });
       const end = async (v) => { read = null; Z.__get("pressSent")(Object.assign({ dir: reopened.dir, edition: "2026-10-22" }, v)); await read; await new Promise((r) => setImmediate(r)); };
@@ -686,7 +687,7 @@ async function main(argv) {
       const plain = (h) => nbsp(h).replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
       const first = live ? { state: live.state, have: live.have, html: plain(live.frame.innerHTML) } : null;
       const gone = [], node = (s) => box.node("#dlg " + s);
-      [".pwc-pane.gates", ".pwc-pane.write"].forEach((s) => { node(s).classList = { add: (c) => gone.push(s.split(".").pop() + " " + c), remove() {}, toggle() {}, contains: () => false }; });
+      box.node("#prCols").classList = { add: (c) => gone.push(c), remove() {}, toggle: (c, on) => { if (on) gone.push(c); }, contains: () => false };
       let last = null;
       const realDrop = page.__get("pdDrop");
       page.__set("pdDrop", () => { const l = page.__get("pdLive"); if (l && !last) last = { state: l.state, have: l.have, html: plain(l.frame.innerHTML), button: button() }; realDrop(); });
@@ -727,11 +728,11 @@ async function main(argv) {
       "pr3k a team on a shared folder: the pane names the folder under the team's line; where its computers report nothing it shows no count and no bar, only that the"
       + " revision is in the folder; where a computer has reported, it is counted as on the servers: " + JSON.stringify([rFolder.last && rFolder.last.html.slice(0, 300), rFolderHeard.last && rFolderHeard.last.html.slice(0, 300)]));
     const tops = [rGood, rFolder, rPending, rFailed].map((x) => x.top);
-    check(tops.map((t) => t.title).join("|") === "Published, rev 2|Published, rev 2|Revision 2 is being sent.|Revision 2 is saved, not yet sent."
-          && tops.every((t) => t.line === "hidden" && t.gone.join() === "gates pwc-gone,write pwc-gone" && /^Rev rev.2$/.test(t.facts)
-            && /as in rev.2/.test(t.strip) && !/go(es)? out/.test(t.strip)),
-      "pr3z after the press the window says what happened: its title and one rev, the strip as the new revision's, and neither the checks nor the note: "
-      + JSON.stringify(tops.map((t) => [t.title, t.line, t.gone.length, t.facts, t.strip.slice(0, 60)])));
+    check(tops.map((t) => t.title).join("|") === "Revision 2 is published|Revision 2 is published|Revision 2 is being sent.|Revision 2 is saved, not yet sent."
+          && tops.every((t, i) => t.line === (i < 2 ? "" : "hidden") && ["ct-after", "ct-quiet"].every((c) => t.gone.includes(c)) && /^Rev rev.2$/.test(t.facts)
+            && /went out in rev.2/.test(t.strip) && !/\bgo(es)? out/.test(t.strip)),
+      "pr3z after the press the window says what happened: its title, how each computer takes it once it is out, one rev, the strip as the new revision's, and neither the checks nor the note: "
+      + JSON.stringify(tops.map((t) => [t.title, t.line, t.gone.join(), t.facts, t.strip.slice(0, 60)])));
 
     /* THE WINDOW STAYS AFTER THE PRESS until Close: four and a half seconds on, past any hold it ever had, it is still open on its pane,
        and Close, pressed then, closes it. */
@@ -916,7 +917,7 @@ async function main(argv) {
     await S.setPublishFolder(other.dir, share);
     await S.addCard(other.dir, (await S.addTag(other.dir, "shelf", { en: "General", pl: "Ogólne" })).tag.id, "One", "Hello.");
     const oOpen = await wire(S.openProject(other.dir));
-    oOpen.project.sealedTeam = "t-0123456789abcdef";
+    oOpen.project.teams = [{ team: "t-0123456789abcdef" }];
     Object.assign(P.S, { open: oOpen, tabs: [{ dir: other.dir, name: "Other", rev: 0 }] });
     home.doc.absent = new Set(["#override"]);
     ["en", "pl"].forEach((code) => { home.node("#leadNote-" + code).value = ""; });

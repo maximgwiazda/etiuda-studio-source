@@ -385,6 +385,14 @@ const CHECKS = {
     const shut = Array.from(html.matchAll(/<div class="cv shut[^"]*" data-cv="cat"[^>]*data-dir="([^"]*)"/g)).map((m) => nameOf(m[1]));
     if (JSON.stringify(large) !== JSON.stringify(["Bollard", "Fender"])) return no("pr7", "large cards " + JSON.stringify(large));
     if (shut.length !== 0) return no("pr7", "one-line cards " + JSON.stringify(shut));
+    /* a catalog never published has nothing to publish changes to: its card states none, and shut it is not counted as a need */
+    w.P.S.projects.forEach((p) => { if (p.name === "Bollard") Object.assign(p, { rev: 1, changes: 2 });
+      if (p.name === "Fender" || p.name === "Anchor") p.changes = 3; });
+    const said = w.painted().replace(/\u00a0/g, " ");
+    const chips = (said.match(/Changes to publish: \d+/g) || []).filter((x, i, all) => all.indexOf(x) === i);
+    const head = (said.match(/catalogs needing you: \d+|nothing needs you|catalogs needing you: [a-z ]+/) || [""])[0];
+    if (JSON.stringify(chips) !== JSON.stringify(["Changes to publish: 2"]) || head !== "catalogs needing you: 2")
+      return no("pr7", "a catalog never published: " + JSON.stringify(chips) + ", " + JSON.stringify(head));
     w.P.S.tabs = [];
     return true;
   },
@@ -523,9 +531,9 @@ const CHECKS = {
     const dirF = path.join(w.root, "ProjF");
 
     w.P.S.projects = [
-      { dir: dirA, name: "ProjA", id: "id-a", rev: 2, counts: { cards: 10 }, folder: null, published: at(1), opened: at(1) },
+      { dir: dirA, name: "ProjA", id: "id-a", rev: 2, counts: { cards: 10 }, folder: null, published: at(1), opened: at(1), changes: 2 },
       { dir: dirB, name: "ProjB", id: "id-b", rev: 0, counts: { cards: 5 }, folder: null, published: null, opened: at(2), changes: 2 },
-      { dir: dirC, name: "ProjC", id: "id-c", rev: 1, counts: { cards: 8 }, folder: null, published: at(3), opened: at(3) },
+      { dir: dirC, name: "ProjC", id: "id-c", rev: 1, counts: { cards: 8 }, folder: null, published: at(3), opened: at(3), changes: 1 },
       { dir: dirD, name: "ProjD", id: "id-d", rev: 0, counts: { cards: 3 }, folder: null, published: null, opened: at(4), changes: 1 },
       { dir: dirE, name: "ProjSample", id: "id-e", rev: 0, counts: { cards: 2 }, folder: null, published: null, opened: null },
       { dir: dirF, name: "ProjF", id: "id-f", rev: 4, counts: { cards: 12 }, folder: null, published: at(5), opened: null },
@@ -594,7 +602,9 @@ const CHECKS = {
     w.P.S.pfilter = "changes";
     html = w.painted();
     rows = Array.from(html.matchAll(/<tr class="[^"]*pick[^"]*"[^>]*>/g));
-    if (changeCount !== "2" || rows.length !== 2) return no("pr16", "changes count mismatch: bar=" + changeCount + " rows=" + rows.length);
+    /* the two published catalogs with changes; the never published ProjB and ProjD are not listed, whatever they hold */
+    const listed = Array.from(html.matchAll(/<tr class="[^"]*pick[^"]*"[^>]*data-dir="([^"]*)"/g)).map((m) => path.basename(unesc(m[1])));
+    if (changeCount !== "2" || listed.join() !== "ProjA,ProjC") return no("pr16", "changes count mismatch: bar=" + changeCount + " rows=" + JSON.stringify(listed));
 
     const deskCount = (html.match(/data-v="desks"[^>]*>.*?<span class="num">(\d+)<\/span>/) || [])[1];
     w.P.S.pfilter = "desks";
@@ -602,7 +612,7 @@ const CHECKS = {
     rows = Array.from(html.matchAll(/<tr class="[^"]*pick[^"]*"[^>]*>/g));
     if (deskCount !== "2" || rows.length !== 2) return no("pr16", "desks count mismatch: bar=" + deskCount + " rows=" + rows.length);
 
-    // No project wears a Sample chip under build A. With changes to publish reads the journal.
+    // No project wears a Sample chip under build A.
     w.P.S.pfilter = "all";
     html = w.painted();
     if (html.includes('<span class="chip">Sample</span>')) return no("pr16", "sample chip shown under All");
@@ -658,14 +668,15 @@ const CHECKS = {
     return true;
   },
   async pr17() {
-    const dirA = "C:/lib/Harbour", dirB = "C:/lib/Quay";
-    /* the shell's answer once the table is on screen: Harbour's journal holds three edits, Quay's none */
-    ROW_FACTS = { [dirA]: { error: null, changes: 3, checks: 0 }, [dirB]: { error: null, changes: 0, checks: 0 } };
+    const dirA = "C:/lib/Harbour", dirB = "C:/lib/Quay", dirC = "C:/lib/Mole";
+    /* the shell's answer once the table is on screen: Harbour has three changes to publish, Quay none, and Mole was never published */
+    ROW_FACTS = { [dirA]: { error: null, changes: 3, checks: 0 }, [dirB]: { error: null, changes: 0, checks: 0 }, [dirC]: { error: null, changes: 2, checks: 0 } };
     let w;
     try { w = await page("pr17"); } finally { ROW_FACTS = null; }
     w.P.S.projects = [
       { dir: dirA, name: "Harbour", id: "id-a", rev: 1, counts: { cards: 4 }, folder: null, published: null, opened: null, changes: null, checks: null },
-      { dir: dirB, name: "Quay", id: "id-b", rev: 0, counts: { cards: 2 }, folder: null, published: null, opened: null, changes: null, checks: null },
+      { dir: dirB, name: "Quay", id: "id-b", rev: 2, counts: { cards: 2 }, folder: null, published: null, opened: null, changes: null, checks: null },
+      { dir: dirC, name: "Mole", id: "id-c", rev: 0, counts: { cards: 2 }, folder: null, published: null, opened: null, changes: null, checks: null },
     ];
     w.P.S.home = "library"; w.P.S.screen = "projects"; w.P.S.pfilter = "all"; w.P.S.q = "";
     const html = w.painted();
@@ -683,8 +694,10 @@ const CHECKS = {
     if (again[2] !== "1") return no("pr17", "the next paint's pill: " + JSON.stringify(again.slice(1)));
     /* T() binds a number to its word with a no-break space; the words are what is held here */
     const cell = String(w.P.__get("draftWords")(w.P.S.projects[0])).replace(/ /g, " ");
-    if (cell !== "edits not published: 3") return no("pr17", "the Draft cell: " + JSON.stringify(cell));
-    if (String(w.P.__get("draftWords")(w.P.S.projects[1])) !== "as published") return no("pr17", "an empty journal's cell");
+    if (cell !== "Changes to publish: 3") return no("pr17", "the Draft cell: " + JSON.stringify(cell));
+    if (String(w.P.__get("draftWords")(w.P.S.projects[1])) !== "as published") return no("pr17", "a catalog with nothing to publish");
+    const never = String(w.P.__get("draftWords")(w.P.S.projects[2]));
+    if (never !== "") return no("pr17", "a catalog never published says nothing in Draft: " + JSON.stringify(never));
     return true;
   },
   async pr18() {

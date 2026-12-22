@@ -32,8 +32,8 @@ export const WRITES = ["saveCard", "addCard", "duplicateCard", "deleteCard", "re
   "moveTag", "deleteTags", "answerUndo", "addLang", "moveLang", "removeLang", "setCommentLang", "saveFacts", "saveVariables", "retireCards", "moveCards", "deleteCards",
   "undoBulk", "commitCards", "dismissMany", "dismissLikely", "dismissPair", "leaveFinding", "dismissChangedNumber", "undoChange", "restoreText",
   "replacePlaces", "importLand", "importPaste", "importDropped", "sheetLand", "upgradeLand", "renameProject", "changeFileName", "proposalDecide",
-  "proposalRevert", "flagKeep", "restoreEdition", "draftsSave", "linkedCopy", "bringUp", "baseTake", "newProject", "discardUntouched", "practiceAdd"];
-export const OUTWARD = ["publish", "teamNew", "teamChoose", "teamEnd", "teamLeave", "teamLetGo", "teamMoveCatalog", "teamHandover", "memberRemove",
+  "proposalRevert", "flagKeep", "restoreEdition", "draftsSave", "baseTake", "newProject", "discardUntouched", "practiceAdd"];
+export const OUTWARD = ["publish", "teamNew", "teamChoose", "teamEnd", "teamLeave", "teamLetGo", "teamHandover", "memberRemove",
   "teamExports", "teamSharing", "teamRename", "licenceSignIn", "licenceSignOut", "licenceCheck", "licenceTake", "personInvite", "personAdmit",
   "personConfirm", "personDecline", "buyOpen", "update", "aiJobSend", "aiTest", "aiSave", "exportEdition", "exportCatalogFile", "exportCards",
   "auditPack", "statsExport", "catalogImport", "catalogWithdraw", "relayLapse", "copy", "reveal", "show", "updateOpen"];
@@ -95,7 +95,7 @@ export async function tourWorld(o) {
     projects: async () => Object.assign({ made: true }, Studio.listProjects(root)),
     open: async (d) => {
       const r = await wire(Studio.openProject(d));
-      if (W.team && r.project) r.project.sealedTeam = "t-0123456789abcdef"; /* a leg that puts the catalog on a team (W.team) */
+      if (W.team && r.project) r.project.teams = [{ team: "t-0123456789abcdef" }]; /* a leg that puts the catalog on a team (W.team) */
       return Object.assign({}, r, { lint: Object.assign({ errors: 0, warnings: 0, rows: [] }, r.lint || {}), awaiting: r.awaiting || [] });
     },
     tabs: async (v) => { if (v && typeof v === "object") W.store.tabs = JSON.parse(JSON.stringify(v)); return W.store.tabs; },

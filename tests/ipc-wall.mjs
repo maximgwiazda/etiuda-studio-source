@@ -50,6 +50,7 @@ import * as Store from "../src/team-store.mjs";
 import { seatEnv } from "./seated.mjs";
 import { ON_RELAY } from "./relay-team.mjs";
 import { dropEntry, dropWhere } from "./cache-drop.mjs";
+import { onTeamRecord } from "./plain-publish.mjs";
 
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -1170,12 +1171,12 @@ async function iw8(mainPath) {
     kept.teams[teamId].relay = { rt: ON_RELAY.rt, url: ON_RELAY.url };
     fs.writeFileSync(Store.teamsFile(shell.ud), JSON.stringify(kept, null, 1) + "\n");
     const hostile = hostileOf(shell.projects);
-    fs.writeFileSync(path.join(hostile.away, "project.json"), JSON.stringify({ id: "cat-away", sealedTeam: teamId, folder: share }) + "\n");
-    fs.writeFileSync(path.join(shell.projects, "project.json"), JSON.stringify({ id: "cat-root", sealedTeam: teamId, folder: share }) + "\n");
+    fs.writeFileSync(path.join(hostile.away, "project.json"), JSON.stringify(onTeamRecord({ id: "cat-away", folder: share }, teamId)) + "\n");
+    fs.writeFileSync(path.join(shell.projects, "project.json"), JSON.stringify(onTeamRecord({ id: "cat-root", folder: share }, teamId)) + "\n");
     watch.push(hostile.away, path.resolve(hostile.dotdot), hostile.unc);
     const listed = path.join(shell.projects, "Harbour lamps");
     fs.mkdirSync(listed, { recursive: true });
-    fs.writeFileSync(path.join(listed, "project.json"), JSON.stringify({ id: "cat-listed", sealedTeam: teamId, folder: share }) + "\n");
+    fs.writeFileSync(path.join(listed, "project.json"), JSON.stringify(onTeamRecord({ id: "cat-listed", folder: share }, teamId)) + "\n");
     const outside = await askLeave(shell, hostile.away, teamId, "cat-orphan");
     const dotdot = await askLeave(shell, hostile.dotdot, teamId, "cat-orphan");
     const unc = await askLeave(shell, hostile.unc, teamId, "cat-orphan");

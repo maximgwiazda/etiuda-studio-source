@@ -59,7 +59,7 @@ import { ARCHIVE, CATALOG_IN_ARCHIVE, REPORT_IN_ARCHIVE, ACCEPTANCES_IN_ARCHIVE,
 import { ACCOUNT_STATEMENT, valueHash, valueAt } from "./review.mjs";
 import { readKeyFile } from "./sign.mjs";
 import { ringPath, readRingFile } from "./ring.mjs";
-import { folderHere } from "./team-store.mjs";
+import { folderHere, placesOf } from "./team-store.mjs";
 import { readTeam } from "./team.mjs";
 import { csvOf } from "./csv.mjs";
 import { refuse } from "./refusal.mjs";
@@ -209,7 +209,7 @@ async function keyFromRing(home, catalogId, keyId, opts) {
   if (!home) return null;
   const project = maybeJson(path.join(home, "project.json")) || {};
   const folders = [];
-  for (const f of [folderHere(project, opts), home]) {
+  for (const f of [...placesOf(project, opts).map((p) => p.folder), folderHere(project, opts), home]) {
     if (!f) continue;
     const abs = path.resolve(home, String(f));
     if (!folders.includes(abs)) folders.push(abs);

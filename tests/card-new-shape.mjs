@@ -52,7 +52,7 @@ import { loadPage } from "./page-stand-in.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SCRATCH = path.join(ROOT, "scratch", "card-new-shape");
-const EXPECTED = 15;
+const EXPECTED = 16;
 let asserted = 0, failed = 0;
 function check(cond, line) {
   asserted++;
@@ -477,6 +477,24 @@ async function main() {
     "ns12 a tab that hides the cover and comes back shows it at Steps with what was typed, though another tab's cover was at"
     + " Alternatives meanwhile, and New card makes a step card; the other tab's cover comes back at its own: "
     + JSON.stringify([away.on, away.cover, backAt, askedBack, there]));
+
+  /* ns15: a first category with no name is refused in the window, by words under its box, and nothing is made. */
+  const bareNone = await S.newProject(root, "Sarn", [{ code: "en", name: "English" }]);
+  const hn = page("en", { first: true }), PN = hn.page;
+  Object.assign(PN.S, { open: await wire(S.openProject(bareNone.dir)), screen: "project", section: "cards", lang: "en", sel: null, err: null });
+  await newCard(PN);
+  hn.node("#newCard").value = "Widuma none"; hn.node("#newCardCatName").value = "  ";
+  calls.length = 0;
+  await PN.ACTS["do-card-new"]();
+  const none = hn.node("#edw-card").innerHTML, left = onDisk(bareNone.dir);
+  const box = Object.assign(hn.node("#newCardCatName"), { id: "newCardCatName", value: "S" });
+  hn.doc.heard.filter((v) => v.type === "input").forEach((v) => v.fn({ target: box }));
+  PN.paint();
+  check(calls.length === 0 && /id="newCardCatName"[^>]*aria-invalid="true"[^>]*aria-describedby="ncCatMiss"/.test(none)
+        && /id="ncCatMiss"><span class="bub-tip"><\/span><p>Name the first category</.test(none)
+        && !(left.cards || []).length && !(left.tags || []).some((t) => t.kind === "shelf")
+        && !/ncCatMiss/.test(hn.node("#edw-card").innerHTML),
+    "ns15 Create with the first category unnamed makes nothing and says why under its box, until the box is typed into");
 
   dropScratch(SCRATCH, "tests/card-new-shape.mjs");
   check(asserted === EXPECTED - 1, "ns13 every leg ran: " + (asserted + 1) + " of " + EXPECTED);

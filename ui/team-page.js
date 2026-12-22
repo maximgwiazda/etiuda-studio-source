@@ -40,6 +40,8 @@
     if (teams.length) {
       const idx = Math.max(0, Math.min(S.teamTab || 0, teams.length - 1));
       const t = teams[idx];
+      /* A catalog on several teams names no one of them, so such a team is asked for by its own id. */
+      if (teamTakes(t) && t.relay && teamProjects(t).some((x) => { const p = (S.projects || []).find((y) => y && x && y.dir === x.dir); return p && (p.teams || []).length > 1; })) return t.id; /* plant:ct-team-by-id */
       const ps = teamProjects(t).filter((x) => x && x.dir);
       if (S.teamDir && ps.some((x) => samePath(x.dir, S.teamDir))) return S.teamDir;
       if (S.open && ps.some((x) => samePath(x.dir, S.open.dir))) return S.open.dir;
@@ -1667,32 +1669,6 @@
     return "";   /* no other want has a bubble; the caller sets the text as markup */
   }
 
-  /* MOVING A CATALOG TO ANOTHER TEAM: the team, chosen only where there is more than one other, and one line of what the move
-     does; Confirm is the solid press. */
-  function teamMoveCoverHtml() {
-    onScreen("team");
-    const tm = S.teamMove || {};
-    const fromTeam = (S.teams || []).find((t) => t && t.id === tm.fromTeamId);
-    const otherTeams = chooseTeams().filter((t) => t && t.id !== tm.fromTeamId);
-    const targetId = tm.targetId || (otherTeams[0] ? otherTeams[0].id : "");
-    const toTeam = (S.teams || []).find((t) => t && t.id === targetId);
-    const teamPicker = otherTeams.length > 1 /* plant:move-pick-one */
-      ? '<div class="kv" data-move-team><span class="k">' + esc(T("The team")) + "</span>"
-        + seg("team-move-pick", otherTeams.map((t) => [t.id, teamName(t)]), targetId, "", T("The team")) + "</div>"
-      : "";
-    const outcome = T("Team members on {TO} receive the catalog. Team members on {FROM} keep the revision they have, and changes waiting in Review are withdrawn.",
-      { TO: toTeam ? teamName(toTeam) : "", FROM: fromTeam ? teamName(fromTeam) : "" });
-    return "<h2>" + esc(T("Move {CATALOG} to another team?", { CATALOG: tm.catTitle || "" })) + "</h2>"
-      + '<div class="body">'
-      + teamPicker
-      + '<p class="lede" data-move-said>' + esc(outcome) + "</p>"
-      + (S.err ? '<div class="kv" data-err><span class="n">' + esc(errText()) + signInBeside() + "</span></div>" : "")
-      + "</div>"
-      + '<div class="foot"><span class="spacer"></span>'
-      + '<button class="btn" data-act="cover-close">' + esc(T("Cancel")) + "</button>"
-      + '<button class="btn solid" data-act="do-team-move-catalog">' + esc(T("Confirm")) + "</button></div>"; /* plant:move-solid */
-  }
-
   /* THE QUESTION OF LETTING GO OF A TEAM THIS STUDIO HOLDS NO KEYS FOR (Team screen). The facts it carries are the copywriter's: what the
      team's members keep, what this Studio can no longer do, and that the draft stays. */
   function teamLetGoCoverHtml() {
@@ -1704,25 +1680,6 @@
       + '<div class="foot"><span class="spacer"></span>'
       + '<button class="btn solid" data-act="cover-close">' + esc(T("Cancel")) + "</button>"
       + '<button class="btn" data-act="do-team-letgo">' + esc(T("Confirm")) + "</button></div>";
-  }
-
-  function teamLeaveCoverHtml() {
-    onScreen("team");
-    const tl = S.teamLeave || {};
-    const catTitle = tl.catTitle || "";
-    const team = tl.teamName || "";
-    const heading = T("Remove {TITLE} from {TEAM}?", { TITLE: catTitle, TEAM: team });
-    const line1 = T("Its revisions are withdrawn from the team, so it leaves the Library on every team member's desk and no new revision reaches them.");
-    const line2 = T("Adding it to {TEAM} again and publishing restores it.", { TEAM: team });
-    return "<h2>" + esc(heading) + "</h2>"
-      + '<div class="body">'
-      + '<p class="lede">' + esc(line1) + "</p>"
-      + '<p class="lede">' + esc(line2) + "</p>"
-      + (S.err ? '<div class="kv" data-err><span class="n">' + esc(errText()) + signInBeside() + "</span></div>" : "")
-      + "</div>"
-      + '<div class="foot"><span class="spacer"></span>'
-      + '<button class="btn solid" data-act="cover-close">' + esc(T("Cancel")) + "</button>"
-      + '<button class="btn" data-act="do-team-catalog-leave">' + esc(T("Confirm")) + "</button></div>";
   }
 
   /* THE ACTS THE TEAM PAGE WRITES, joined to ui/app.js's ACTS. Each is looked up by name when pressed. */
@@ -1997,7 +1954,7 @@
     },
     "do-team-catalog-leave": async () => {
       if (!S.teamLeave || S.teamLeaveBusy) return;
-      const { dir, teamId, catId } = S.teamLeave;
+      const { dir, teamId, catId, others, teamName: name } = S.teamLeave;
       if (!teamId || !catId) return;
       S.teamLeaveBusy = true;
       const res = API && API.teamLeave ? await API.teamLeave(dir, teamId, catId) : { error: "No API" };
@@ -2019,7 +1976,7 @@
       S.cover = null;
       S.teamLeave = null;
       S.err = null;
-      S.teamToast = T("The catalog is off the team, and it publishes nowhere until it is given a team.");
+      S.teamToast = core.ctLeftSaid(others, name);
       tell(S.teamToast);
       if (API && API.teams) {
         try {
@@ -2048,7 +2005,7 @@
       const dir = teamTargetDir();
       if (!dir) return;
       S.letGoBusy = true; S.err = null; paintCover();
-      const res = API && API.teamLetGo ? await API.teamLetGo(dir) : { error: "No API" };
+      const res = API && API.teamLetGo ? await API.teamLetGo(dir, (S.desks && S.desks.team && S.desks.team.id) || "") : { error: "No API" };
       S.letGoBusy = false;
       if (!res || res.error) { S.err = errOf(res); paintCover(); return; }
       S.cover = null; S.err = null;
@@ -2057,58 +2014,6 @@
       }
       await refreshHeld(dir);
       paint();
-    },
-    "team-move-pick": (el) => {
-      const tid = el && el.getAttribute && el.getAttribute("data-v");
-      if (S.teamMove && tid) {
-        S.teamMove.targetId = tid;
-        paintCover();
-      }
-    },
-    "do-team-move-catalog": async () => {
-      if (!S.teamMove || S.teamMoveBusy) return;
-      const { dir, targetId } = S.teamMove;
-      if (!dir || !targetId) return;
-      S.teamMoveBusy = true;
-      const res = API && API.teamMoveCatalog ? await API.teamMoveCatalog(dir, targetId) : { error: "No API" };
-      S.teamMoveBusy = false;
-      if (!res || res.error) {
-        S.err = errOf(res);
-        if (API && API.teams) {
-          try {
-            const tr = await API.teams();
-            if (tr && tr.teams) S.teams = tr.teams;
-          } catch {}
-        }
-        await refreshHeld(dir);
-        paintCover();
-        const said = errText();
-        if (said) tell(said);
-        return;
-      }
-      const toTeam = (S.teams || []).find((t) => t && t.id === targetId);
-      const teamLabel = toTeam ? teamName(toTeam) : "";
-      S.cover = null;
-      S.teamMove = null;
-      S.err = null;
-      S.teamToast = T("The catalog is on {TEAM} now.", { TEAM: teamLabel });
-      tell(S.teamToast);
-      if (API && API.teams) {
-        try {
-          const tr = await API.teams();
-          if (tr && tr.teams) S.teams = tr.teams;
-        } catch {}
-      }
-      if (API && API.projects) {
-        try {
-          const pr = await API.projects();
-          if (pr && pr.projects) S.projects = pr.projects;
-        } catch {}
-      }
-      if (S.teamDir && samePath(S.teamDir, dir)) S.teamDir = "";
-      await refreshHeld(dir);
-      if (S.screen === "projects" && S.home === "team") await desksLoad();
-      else paint();
     },
     /* A desk's export, Plain or Sealed: one press writes the team file, no cover, and the segment shows what the team file says. */
     "team-exports": async (el) => {
@@ -2303,7 +2208,7 @@
   }
 
   return {
-    TEAM_ACTS, desksBodyHtml, desksLoad, keyMade, ordersAsk, ordersPaint, paintDesks, paintTeams, teamCoverHtml, teamLeaveCoverHtml, teamLetGoCoverHtml,
-    teamMoveCoverHtml, teamProjectInfo, teamTargetDir, tpToggle
+    TEAM_ACTS, desksBodyHtml, desksLoad, keyMade, ordersAsk, ordersPaint, paintDesks, paintTeams, teamCoverHtml, teamLetGoCoverHtml,
+    teamProjectInfo, teamTargetDir, tpToggle
   };
 };

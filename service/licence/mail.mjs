@@ -20,6 +20,9 @@ export function mailSetup(env) {
 /* THE GATE: only an address listed whole, case aside. No wildcard, so a list that is empty or missing names nobody. */
 export const listed = (env, address) => String((env && env.MAIL_ONLY_TO) || "").toLowerCase().split(/[\s,;]+/).includes(String(address).toLowerCase());
 
+/* An address the email may print as it stands: before the "@" only ASCII letters, digits and . _ % + ' & -, so it holds no link. */
+export const sendable = address => /^[A-Za-z0-9._%+'&-]+@[^@]*$/.test(address);
+
 /* Whether this service emails anyone at all: set up, and its list naming an address. */
 export const mailSends = env => !!mailSetup(env) && /[^\s,;]/.test(String(env.MAIL_ONLY_TO || ""));
 
@@ -68,8 +71,8 @@ const FONT = "font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-s
 
 /* {subject, html, text}; `name` and `team` are as plainName left them. One column, left-aligned, nothing fetched. */
 export function invitationMail({ name, team, address, lang, firm }) {
-  /* The address is the sender's choosing too: shown as plain text, never linked. */
-  const W = WORDS[lang] || WORDS.en, subject = W.subject(name, team), steps = W.steps(plainName(address, 254));
+  /* The address is printed as it stands, to be typed or copied into the sign-in: what could carry a link is never written to (sendable). */
+  const W = WORDS[lang] || WORDS.en, subject = W.subject(name, team), steps = W.steps(address);
   const text = [subject + ".", "", W.text, "", ...steps.map((x, i) => (i + 1) + ". " + x), "", SITE, "", W.small, "", ...firm, W.privacy + ": " + W.privacyAt, ""].join("\n");
   const p = (s, extra) => "<p style=\"margin:0 0 16px;font-size:16px;line-height:1.5;" + (extra || "") + "\">" + s + "</p>";
   const html = "<!doctype html><html lang=\"" + (WORDS[lang] ? lang : "en") + "\"><head><meta charset=\"utf-8\">"

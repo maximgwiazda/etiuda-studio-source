@@ -271,7 +271,7 @@ await leg("ton13", async () => {
   for (const lang of ["en", "pl"]) {
     const home = loadPage({ api: { desks: async () => JSON.parse(JSON.stringify(facts)), teams: async () => ({ teams: [] }) }, uiLang: lang });
     const P = home.page;
-    Object.assign(P.S, { open: { dir: "C:\\h", name: "H", editions: [], project: { sealedTeam: "t-0123456789abcdef", folder: facts.folder } }, screen: "projects", home: "team",
+    Object.assign(P.S, { open: { dir: "C:\\h", name: "H", editions: [], project: { teams: [{ team: "t-0123456789abcdef" }], folder: facts.folder } }, screen: "projects", home: "team",
       teamDir: "C:\\h", desks: JSON.parse(JSON.stringify(facts)), host: { tour: { offered: true } } });
     P.paintMain();
     const h = home.node("#main").innerHTML;

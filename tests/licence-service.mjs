@@ -418,7 +418,7 @@ const SERVICE = path.join(ROOT, "service", "licence");
 const SCRATCH = path.join(ROOT, "scratch", "licence-service-legs");
 const VECTOR = path.join(SERVICE, "request-vector.json");
 const NL = "\n";
-const EXPECTED = 2633; /* every check a whole run makes: the legs' checks, one s27 line per plant, and s27z */
+const EXPECTED = 2634; /* every check a whole run makes: the legs' checks, one s27 line per plant, and s27z */
 
 /* The pin's catalog-v2.js is an ES module in a folder whose package.json says CommonJS; the bundler reads it by its
    syntax, and so does this hook, for that one file. */
@@ -25550,11 +25550,11 @@ async function legs(K, ck) {
   await leg("IM1", async () => {
     const T = await mailWorld("IM1");
     const r = await mailInvite(T, "new.one@contoso.example");
-    const m = T.sent[0] || {}, plain = x => String(x).replace(/\u2060/g, "");
+    const m = T.sent[0] || {};
     ck(r.status === 200 && r.body.mail === "sent" && r.body.mailAt === T.w.clock.now && T.sent.length === 1 && m.to === "new.one@contoso.example"
       && !!m.from && m.from.email === "invitations@etiuda.example" && m.from.name === "Etiuda"
       && m.subject === "Jan Kowal invites you to Support north"
-      && plain(m.text).includes("2. Sign in with this address: new.one@contoso.example.") && m.text.includes("https://etiuda.dev\n")
+      && m.text.includes("2. Sign in with this address: new.one@contoso.example.") && m.text.includes("https://etiuda.dev\n")
       && m.text.includes("Nobody joins unless they sign in with this address and press Join.")
       && m.text.includes("Harbour Lamp sp. z o.o.") && m.text.includes("Privacy: https://etiuda.dev/en/privacy/")
       && m.html.includes('href="https://etiuda.dev"') && m.html.includes("Get Etiuda Desk") && !/<img|<script|src=/i.test(m.html)
@@ -25566,7 +25566,7 @@ async function legs(K, ck) {
       "IM1b the invitation keeps that it was sent and when, and the leader's list says both: " + JSON.stringify([mailRow(T, "new.one@contoso.example"), row]));
     const pl = await mailInvite(T, "two@contoso.example", { lang: "pl" });
     ck(pl.status === 200 && T.sent[1].subject === "Jan Kowal zaprasza do zespołu Support north"
-      && plain(T.sent[1].text).includes("2. Zalogować się na ten adres: two@contoso.example.") && T.sent[1].text.includes("Prywatność: https://etiuda.dev/pl/prywatnosc/")
+      && T.sent[1].text.includes("2. Zalogować się na ten adres: two@contoso.example.") && T.sent[1].text.includes("Prywatność: https://etiuda.dev/pl/prywatnosc/")
       && (await mailInvite(T, "three@contoso.example", { lang: "de" })).status === 400,
       "IM1c the email is in the language the inviting Studio names, Polish or English, and no other: " + (T.sent[1] || {}).subject);
     /* Who cannot: a key with no seat, a signature that does not hold, a team that is not theirs, a copy of an answered request. */
@@ -25733,12 +25733,23 @@ async function legs(K, ck) {
     gateAll(T, ...tagged);
     const said = [];
     for (const a of tagged) said.push((await mailInvite(T, a)).body.mail);
-    const m = T.sent[0] || { text: "", html: "" }, { countedAs } = await import("../service/licence/mail.mjs");
+    const { countedAs } = await import("../service/licence/mail.mjs");
     const one = countedAs && [countedAs("noreply@gmail.com"), countedAs("NoReply@googlemail.com"), countedAs("No.Reply+a@contoso.example")].join();
-    ck(said.join() === "sent,sent,sent,limit" && one === "noreply@gmail.com,noreply@gmail.com,no.reply@contoso.example"
-      && !m.text.includes(tagged[0]) && !m.html.includes(tagged[0]) && m.text.replace(/\u2060/g, "").includes(tagged[0]),
-      "IM8 one inbox is counted once whatever its +tag or Gmail's other domain, and an address the email prints is not made a link: "
+    ck(said.join() === "sent,sent,sent,limit" && one === "noreply@gmail.com,noreply@gmail.com,no.reply@contoso.example",
+      "IM8 one inbox is counted once whatever its +tag or Gmail's other domain: "
       + JSON.stringify([said, one]));
+  });
+
+  await leg("IM11", async () => {
+    const T = await mailWorld("IM11"), plain = "noreply+www.contoso.example@contoso.example";
+    const odd = ["www.contoso.example/offer@contoso.example", "noreply:two@contoso.example", "noreply\u202Etwo@contoso.example"];
+    gateAll(T, plain, ...odd);
+    const first = await mailInvite(T, plain), m = T.sent[0] || { text: "", html: "" }, rest = [];
+    for (const a of odd) { const r = await mailInvite(T, a); rest.push([r.status, r.body.mail, (mailRow(T, a) || {}).mail].join()); }
+    ck(first.body.mail === "sent" && m.text.includes("address: " + plain + ".") && m.html.includes("address: " + plain + ".")
+      && rest.join(";") === "200,listed,listed;200,listed,listed;200,listed,listed" && T.sent.length === 1,
+      "IM11 the email prints the address as it is typed to sign in, and an address whose name part could carry a link is invited and not"
+      + " written to: " + JSON.stringify([first.body.mail, rest, T.sent.length]));
   });
 
   await leg("IM9", async () => {

@@ -28,7 +28,7 @@ does not update itself.
 Privacy. Neither Etiuda Desk nor Etiuda Studio sends an organisation's
 catalogs, its replies or its conversations with customers to us or to anyone
 else unless they are first encrypted on the computer that sends them, except
-to an AI service the organisation itself sets up in the programs' settings
+to an AI service the organisation itself sets up in Etiuda Studio's settings
 or by machine policy. Etiuda Desk's Settings name what it sends to that
 service, and it sends nothing while that use is turned off. Etiuda Studio
 sends that service an organisation's text only when a team leader starts a
