@@ -393,6 +393,16 @@ const same16 = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const part = (await answers())[1], lens = ["yes", "no", "part"].map((w) => Pass.sealAnswer(w, Pass.replyBox(key1, n("1")).public, RT, O, n("1"), "s")), opened = lens.map((x) => Pass.openAnswer(x, key1, RT, O, n("1"), "s"));
   check(!!part && saidOf(n("1")) === "part" && same16(opened, ["yes", "no", "part"]) && new Set(lens.map((x) => x.length)).size === 1, "au17 one accepted and one rejected is said to be accepted in part, in a sealed answer of the same length", [saidOf(n("1")), opened, lens.map((x) => x.length)]);
 
+  /* Both accepted, and one of them undone on the list of changes: that one alone is asked again, and the other counts on. */
+  const oneBack = {};
+  for (const [then, want] of [["reject", "part"], ["accept", "yes"]]) {
+    lay(); await took(n("1"), changes(["c-1", "Hello."], ["c-2", "Good evening."])); await decide(n("1"), { [K("c-1")]: "accept", [K("c-2")]: "accept" });
+    const at = path.join(home, "draft.json"), d = JSON.parse(fs.readFileSync(at, "utf8")); d.cards[0].body.en = "Thank you."; fs.writeFileSync(at, JSON.stringify(d));
+    const early = !!(await answers())[1], asks = (await Studio.openProposal(home, fileAt(n("1")), {})).changes.filter((c) => !c.decided).map((c) => c.key).join();
+    await decide(n("1"), { [K("c-1")]: then }); await answers(); oneBack[then] = !early && asks === K("c-1") && saidOf(n("1")) === want ? "" : [early, asks, saidOf(n("1"))];
+  }
+  check(Object.values(oneBack).every((x) => x === ""), "au18 of two rows accepted, one undone is asked again by itself, and the one that stands still counts", oneBack);
+
   /* Half decided, then taken back and passed on again in the same words. */
   const halves = {};
   for (const [first, then, want] of [["accept", "reject", "part"], ["reject", "accept", "part"], ["accept", "accept", "yes"], ["reject", "reject", "no"]]) {
@@ -490,9 +500,10 @@ const same16 = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   /* THE LOOK AND AN ENDING, as the shell runs them, each server and the thread standing in. */
   const text = fs.readFileSync(new URL("../shell/main.js", import.meta.url), "utf8"), wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const body2 = text.slice(text.indexOf("let passedBusy = null;"), text.indexOf("/* An offer said to be over at the licence service")).replace('await import("../src/relay-known.mjs")', "{ relayKnown: () => true }");
-  const shell = (slow) => {
+  const dueOf = (o) => (o.only || ["A", "B", "C"]).map((x) => ({ dir: "d", offer: x, known: [], answers: o.last ? ["last " + x] : [] }));
+  const shell = (slow, due = dueOf) => {
     const log = [], at = new Map(), env = { process, relayClosed: false, offersFresh: true, offersNow: { made: ["A", "B", "C"].map((x) => ({ offer: x, url: "u", team: x })) }, holdBlocks: () => false, projectsRoot: () => "", listOpts: () => ({}), keyFileNow: async () => "", relaySecret: async () => "", leadSeatNow: () => null, wire: {}, offersTell: () => {},
-      relayLib: async () => ({ leadOpened: () => ({ open: {}, box: {} }) }), thread: { call: async (verb, root, of, o) => { if (verb === "passedKept") { await wait(30); log.push("back " + of.join()); } return verb === "passedDue" ? ((o && o.last) || ["A", "B", "C"]).map((x) => ({ dir: "d", offer: x, known: [], answers: o && o.last ? ["last " + x] : [] })) : false; } },
+      relayLib: async () => ({ leadOpened: () => ({ open: {}, box: {} }) }), thread: { call: async (verb, root, of, o) => { if (verb === "passedKept") { await wait(30); log.push("back " + of.join()); } return verb === "passedDue" ? due(o || {}) : false; } },
       authoredLib: async () => ({ passedLook: async (o) => { at.set(o.offer, (at.get(o.offer) || 0) + 1); if (at.get(o.offer) > 1) log.push("two at once at " + o.offer); await wait(slow(o.offer)); at.set(o.offer, at.get(o.offer) - 1); log.push(o.offer + (o.answers.length ? " " + o.answers.join() : "")); return { ok: true }; } }) };
     return Object.assign(new Function(...Object.keys(env), body2 + "; return { passedGo, passedEnds };")(...Object.values(env)), { log });
   };
@@ -506,6 +517,19 @@ const same16 = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   check(same16(silent.log, ["B last B", "over B"]) && spent < 3000, "au19 another team's silent server holds up no ending", [silent.log, spent]);
   const fails = shell(() => 10), why = await fails.passedEnds(["B"], async () => { throw new Error("no network"); }).then(() => "", (e) => e.message);
   check(why === "no network" && same16(fails.log, ["B last B", "back B"]), "au19 an ending that fails says so, and what was readied for it is put back", [why, fails.log]);
+
+  /* A look begun while an ending is tried, slow at another server: by the time it comes to that offer, its early answer is no answer any more. */
+  let early = false, tell = null; const stale = shell((x) => (x === "A" ? 250 : 20), (o) => { if (o.last) early = true; return dueOf(Object.assign({}, o, { last: false })).map((x) => (x.offer === "B" && early ? Object.assign(x, { answers: ["early"] }) : x)); });
+  const tried = stale.passedEnds(["B"], () => new Promise((r, no) => { tell = () => no(new Error("no network")); })).catch(() => {}); await wait(100);
+  const look2 = stale.passedGo(); await wait(20); early = false; tell(); await tried; await look2;
+  check(stale.log.includes("back B") && same16(stale.log.slice(stale.log.indexOf("back B") + 1).filter((l) => l.startsWith("B")), ["B"]), "au19 a look sends what is decided when it comes to an offer, never what was readied for an ending that failed", stale.log);
+
+  /* Two items that go in two calls: the server's list after the first has only that one. */
+  const both = path.join(lab, "two calls"), pair = [it[0], { id: n("8"), item: Pass.flagItem(CAT, { card: "c-2", lang: "en", seen: "e".repeat(64), note: "Wrong" }), card: "c-2", f: ["3".repeat(64)] }]; fs.mkdirSync(both);
+  const goes = Passed.prepared(both, pair, by, key1, Date.now()).send, rowOf = (x) => ({ id: x.id, offer: O, sha: x.sha, at: 1, until: Date.now() + 30 * day });
+  Passed.heard(both, [rowOf(goes[0])], O, Date.now()); const half = [Passed.sentAll(both, [goes[0].id]), Passed.unheardAny(both, [goes[0].id]), Passed.unheardAny(both, [goes[1].id])];
+  Passed.heard(both, goes.map(rowOf), O, Date.now());
+  check(same16(half, [true, false, true]) && Passed.sentAll(both, pair.map((x) => x.id)) && !Passed.unheardAny(both, pair.map((x) => x.id)), "au19 what goes in two calls has all gone once the server lists both", [half, Passed.sentAll(both, pair.map((x) => x.id))]);
 
   fs.rmSync(lab, { recursive: true, force: true });
 }

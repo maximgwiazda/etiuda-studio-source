@@ -111,15 +111,17 @@ function short(s, n) { return s.length > n ? s.slice(0, n) + "..." : s; }
 /** `a` and `b` are format 2 documents. `canonical` is the engine's. */
 function diffCatalogs(a, b, canonical, opts) {
   const o = opts || {};
-  /* The same text is the same value; only what differs as text is put in the engine's form. */
-  const eq = (x, y) => canonicalish(x) === canonicalish(y) || canonical(x === undefined ? null : x) === canonical(y === undefined ? null : y);
+  /* The same text is the same value; only what differs as text is put in the engine's form. A canonical that keeps what it made (`kept`) is
+     asked at once: it answers a second reading of a card without writing it out. */
+  const eq = (x, y) => (!canonical.kept && canonicalish(x) === canonicalish(y)) || canonical(x === undefined ? null : x) === canonical(y === undefined ? null : y);
 
   const header = HEADER_FIELDS.filter(k => !eq(a[k], b[k]))
     .map(k => ({ field: k, from: a[k], to: b[k] }));
 
+  const bare = canonical.kept || undated;
   const kinds = {};
-  const at = byId(undated(a.tags)), bt = byId(undated(b.tags));
-  const ac = byId(undated(a.cards)), bc = byId(undated(b.cards));
+  const at = byId(bare(a.tags)), bt = byId(bare(b.tags));
+  const ac = byId(bare(a.cards)), bc = byId(bare(b.cards));
   const kindOf = (m, id) => String((m.get(id) || {}).kind || "tag");
 
   const tagAdded = Array.from(bt.keys()).filter(id => !at.has(id))

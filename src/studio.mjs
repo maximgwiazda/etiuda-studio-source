@@ -56,7 +56,7 @@ import { seatHolds, draftPrint, nothingNew, owedLast, finishPublish, sendOwed, t
 import { keepAsks } from "./authored.mjs";
 import { baseHeld as revisionHeld } from "./authored-place.cjs";
 import { authoredHomes } from "./authored-home.mjs";
-import { PASSED_FILE, PASSED_IN, readPassedIn, passedUnread } from "./passed-store.mjs";
+import { PASSED_FILE, PASSED_IN, readPassedIn, passedInItems, passedUnread } from "./passed-store.mjs";
 import * as Passed from "./authored-passed.mjs";
 import * as Pass from "./authored-pass.mjs";
 import { ANSWERS_FILE, answeredElsewhere, answersKey, flagsSent, homesOf, keepFormer, setAsideAnswers } from "./authored-answers.mjs";
@@ -1971,14 +1971,17 @@ function listedFor(home) {
   }
   return k;
 }
-const CANON = new WeakMap();
+const CANON = new WeakMap(), BARE = new WeakMap();
 function canonKept(F) {
-  return (v) => {
+  const canon = (v) => {
     if (v === null || typeof v !== "object") return F.canonical(v);
     let c = CANON.get(v);
     if (c === undefined) { c = F.canonical(v); CANON.set(v, c); }
     return c;
   };
+  /* A dated card is compared by a copy without its date: the same copy each time, or its form would be made again. */
+  canon.kept = (list) => (Array.isArray(list) ? list.map((v) => { if (!v || typeof v !== "object") return v; let c = BARE.get(v); if (!c) { c = undated(v); BARE.set(v, c); } return c; }) : undated(list));
+  return canon;
 }
 /** A file's size and time, or "-" where it is not there: what a kept reading is keyed on. */
 function stampOf(at) {
@@ -2175,7 +2178,7 @@ async function readInbox(home, teamKeys, removed, o) {
   try {
     const head = readProject(home);
     head.draft = held(kept, head.draft);
-    look = { head, log: readLog(home), canon: canonKept(await Engine.format()) };
+    look = { head, log: readLog(home), canon: canonKept(await Engine.format()), passedItems: passedInItems(home) };
     cardsById = new Map((head.draft.cards || []).filter(c => c && c.id).map(c => [String(c.id), c]));
     cardIds = new Set(cardsById.keys());
     /* A store the disk will not read lists every flag as waiting; a Keep says why it cannot settle one (src/flags.mjs). */
@@ -6890,8 +6893,8 @@ function othersSent(dir, offer, edition, why) {
   return true;
 }
 /** WHAT OTHER TEAMS' LEADERS PASSED ON TO THIS AUTHOR (src/authored-passed.mjs), before each of their servers is asked: `made` the offers the licence service
- *  lists of this Studio's. Each catalog's own items of an offer that is over leave its Review; of the others: [{dir, offer, known, answers}]. `opts.last` names
- *  offers that end now: those alone, and what was decided in the last minute with them, since no Undo is left to wait for. */
+ *  lists of this Studio's. Each catalog's own items of an offer that is over leave its Review; of the others: [{dir, offer, known, answers}]. `opts.only` names
+ *  the offers asked for; `opts.last` where they end now: what was decided in the last minute goes with them, since no Undo is left to wait for. */
 async function passedDue(root, made, opts) {
   const out = [];
   for (const x of listProjects(root, opts).projects) {
@@ -6900,15 +6903,15 @@ async function passedDue(root, made, opts) {
     const on = mine.filter((o) => o.accepted && !o.ended && o.rt);
     try {
       const gone = Passed.endedOf(x.dir, on.map((o) => o.offer));
-      const last = opts && opts.last;
-      for (const o of on) if (!last || last.includes(o.offer)) out.push(Object.assign({ dir: x.dir, offer: o.offer, moved: gone }, await Passed.dueTo(x.dir, o.offer, o.rt, Date.now(), !!last))); /* plant:pa-last */
+      const only = opts && opts.only, last = !!(opts && opts.last);
+      for (const o of on) if (!only || only.includes(o.offer)) out.push(Object.assign({ dir: x.dir, offer: o.offer, moved: gone }, await Passed.dueTo(x.dir, o.offer, o.rt, Date.now(), last))); /* plant:pa-last */
     } catch (e) { process.stderr.write("studio  what was passed on to " + x.id + " is left for the next look: " + String(e && e.message || e) + "\n"); }
   }
   return out;
 }
-/** The offers `last` ends after all not: what was readied for them within its minute and not told waits for that minute again, and its Undo with it. */
-function passedKept(root, last, opts) {
-  for (const x of listProjects(root, opts).projects) if (!x.unreadable) try { Passed.unready(x.dir, last); } catch (e) { process.stderr.write("studio  what was passed on to " + x.id + " could not be put back: " + String(e && e.message || e) + "\n"); }
+/** The offers `ended` end after all not: what was readied for them within its minute and not told waits for that minute again, and its Undo with it. */
+function passedKept(root, ended, opts) {
+  for (const x of listProjects(root, opts).projects) if (!x.unreadable) try { Passed.unready(x.dir, ended); } catch (e) { process.stderr.write("studio  what was passed on to " + x.id + " could not be put back: " + String(e && e.message || e) + "\n"); }
 }
 const passedTook = (dir, offer, r, from) => Passed.tookFrom(path.resolve(dir), offer, r, from);
 /** THE TEAMS GOING TO ANOTHER LEADER LEAVE EVERY CATALOG'S LIST (src/move.mjs teamsGiven) the moment the order is heard: nothing is published or

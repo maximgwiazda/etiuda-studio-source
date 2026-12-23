@@ -9,7 +9,7 @@ import * as Engine from "./engine.mjs";
 import * as Pass from "./authored-pass.mjs";
 import { nameOf } from "./authored-answers.mjs";
 import { readPassed, writePassed, readPassedIn, writePassedIn } from "./passed-store.mjs";
-import { reviewProposal, applyChanges, keyFor, namedBy, parseKey, readLog, placeAt, passedAs, clone } from "./review.mjs";
+import { reviewProposal, applyChanges, keyFor, namedBy, parseKey, readLog, writeLog, placeAt, passedAs, clone } from "./review.mjs";
 import { collectDeskFlags, flagDigest, readFlagStore } from "./flags.mjs";
 import { editionsIn, archivedCatalog, readProject } from "./publish.mjs";
 import { writeWhole } from "./whole-write.cjs";
@@ -133,7 +133,7 @@ const SEEN_MS = 28 * DAY;
 const backAs = (x, now) => (!x.unread && now - (Number(x.seen) || Number(x.at) || 0) < SEEN_MS ? true : "late"); /* plant:pa-back-late */
 /** This computer's record of the catalog at `home` brought in line with the server's list of its permission's items; whether it changed. `offer` is the
  *  permission that stands, or "". One sent, not listed and not answered has come back: at its keep's end or with its permission it waits again and says so,
- *  and before that this leader took it back on another computer. Whether its author had an answer on the way when a permission ended is not known here. */
+ *  and before that this leader took it back on another computer. One not heard of yet stays so: it may be on its way. Whether its author had an answer on the way when a permission ended is not known here. */
 function heard(home, said, offer, now) {
   const store = readPassed(home), items = [], ours = new Set(store.list.map((m) => m.id));
   const old = said.filter((m) => (store.spent.find((x) => x.id === m.id) || { shas: [] }).shas.includes(m.sha)), list = said.filter((m) => !old.includes(m)); /* plant:pa-spent */
@@ -150,6 +150,7 @@ function heard(home, said, offer, now) {
       items.push(y);
     } else if (m || x.said || x.back || old.some((y) => y.id === x.id)) items.push(x);
     else if (x.sent && (x.offer !== offer || (x.until && now >= x.until))) { const y = Object.assign({}, x, { sent: false, back: x.offer !== offer ? "late" : backAs(x, now) }); items.push(y); } /* plant:pa-back */
+    else if (!x.sent && x.offer === offer) items.push(x); /* plant:pa-unheard-kept */
   }
   return writePassed(home, { items, spent: store.spent, list: list.filter((m) => m.offer === offer || (m.said && ours.has(m.id))).map(({ id, offer: o, sha: of, lead, author, at, until, said: how }) => Object.assign({ id, offer: o, sha: of, lead, author, at, until }, how ? { said: how } : {})) });
 }
@@ -225,9 +226,9 @@ function stands(doc, key, x, entry, F) {
   const own = x.item.changes.filter((c) => keyFor(c) === key);
   return own.length > 0 && Pass.holds(doc, { changes: own }, F);
 }
-/* What the author answered to one: "yes", "no", "part" where some of its rows were accepted and some not, "" while it waits or can still be undone, or "again"
-   where it was accepted and never landed, or the draft is back at what stood before it, by an Undo of the change: any other later edit is the author's own
-   and leaves the yes as it was. Only decisions on this very item count. */
+/* What the author answered to one: "yes", "no", "part" where some of its rows were accepted and some not, "" while it waits or can still be undone, or
+   the rows to ask again: each accepted one that never landed, or where the draft is back at what stood before it, by an Undo of the change. Any other later edit
+   is the author's own and leaves the yes as it was. Only decisions on this very item count, and none of a row asked again since. */
 function saidTo(home, x, F, now) {
   const old = (at) => { const t = Date.parse(String(at || "")); return !Number.isFinite(t) || now - t >= UNDO_MS || now < t; };
   const log = readLog(home), last = editionsIn(home).pop(), doc = last ? archivedCatalog(home, last) : null;
@@ -237,14 +238,22 @@ function saidTo(home, x, F, now) {
     return !e ? "" : e.o === "changed" ? "yes" : !r || old(r.at) ? "no" : "";
   }
   const of = log.reviews.filter((y) => y.passed === passedAs(x)), row = new Map(); /* plant:pa-own-decisions */
-  for (const y of of) for (const [keys, yes] of [[y.accepted, true], [y.rejected, false]]) for (const k of keys || []) row.set(k, { yes, y });
+  for (const y of of) for (const [keys, yes] of [[y.accepted, true], [y.rejected, false]]) for (const k of keys || []) if ((y.again || []).includes(k)) row.delete(k); else row.set(k, { yes, y });
   if (!of.length) return doc && Pass.holds(doc, x.item, F) ? "yes" : ""; /* plant:pa-by-itself */
-  if (fs.existsSync(path.join(home, INBOX, x.file)) || !old(of[of.length - 1].at)) return ""; /* plant:pa-undo-first */
+  if (fs.existsSync(path.join(home, INBOX, x.file)) || !old(of[of.length - 1].at) || !row.size) return ""; /* plant:pa-undo-first */
   const yes = [...row].filter(([, r]) => r.yes), draft = readProject(home).draft;
   if (!yes.length) return "no";
   const undone = (k, y) => !!draft && y.stood && y.stood[k] === placeAt(F, draft, k) && !(doc && stands(doc, k, x, y, F));
-  if (yes.some(([k, r]) => !(r.y.applied || []).includes(k) || undone(k, r.y))) return "again"; /* plant:pa-stands */
+  const again = yes.filter(([k, r]) => !(r.y.applied || []).includes(k) || undone(k, r.y)).map(([k]) => k); /* plant:pa-stands */
+  if (again.length) return again;
   return yes.length < row.size ? "part" : "yes"; /* plant:pa-part */
+}
+/* The rows `keys` of an item are open again, as if never decided; the others stay as they were answered. */
+function askAgain(home, x, keys) {
+  const log = readLog(home), under = passedAs(x);
+  for (const y of log.reviews) if (y.passed === under) y.again = [...new Set((y.again || []).concat(keys.filter((k) => (y.accepted || []).concat(y.rejected || []).includes(k))))];
+  log.decided = log.decided.filter((d) => d.desk !== under || !keys.includes(d.key));
+  writeLog(home, log);
 }
 /** What the author owes that leader's server about `offer`: {known: [{id, sha}], answers: [{id, sha, answer}]}, each answer sealed once and kept, so it is sent
  *  again as it was. `early`: that permission ends now, so what is within its minute goes too, marked (`unready`). */
@@ -256,9 +265,9 @@ async function dueTo(home, offer, rt, at, early) {
     /* One that cannot be judged now waits, and none of the others waits for it. */
     try {
       said = saidTo(home, x, F, now);
-      if (said === "again") {
+      if (Array.isArray(said)) {
         const base = baseOfItem(home, x.item, F);
-        if (base) { x.at = at; moved = await put(home, x, base) || moved; }
+        if (base && await put(home, x, base)) askAgain(home, x, said); /* plant:pa-row-again */
         said = "";
       }
     } catch (e) { said = ""; process.stderr.write("studio  how one passed-on item stands is left for the next look: " + String(e && e.message || e) + "\n"); }

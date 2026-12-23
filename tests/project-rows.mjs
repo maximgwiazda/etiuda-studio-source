@@ -43,6 +43,7 @@
  *
  * Node only, no window. Exit 0 when every plant bites and every check holds, 1 otherwise.
  *   pr22 the practice catalog added from the page opens
+ *   pr24 what is typed while a removed catalog goes to the Recycle Bin is saved before the window closes
  *   pr23 a Catalogs filter with nothing to show says so, with a way back, and draws no column heads
  */
 import "./reg-stand-on.mjs";
@@ -80,7 +81,7 @@ const UI = path.join(ROOT, "ui", "index.html");
 const SCRATCH = path.join(ROOT, "scratch", "project-rows");
 const ONLY = process.env.PROJECT_ROWS_ONLY || "";
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const IDS = ["pr22", "pr23", "pr1", "pr2", "pr3", "pr4", "pr5", "pr6", "pr7", "pr8", "pr9", "pr10", "pr11", "pr12", "pr13", "pr14", "pr15", "pr16", "pr17", "pr18", "pr19", "pr21"];
+const IDS = ["pr22", "pr23", "pr24", "pr1", "pr2", "pr3", "pr4", "pr5", "pr6", "pr7", "pr8", "pr9", "pr10", "pr11", "pr12", "pr13", "pr14", "pr15", "pr16", "pr17", "pr18", "pr19", "pr21"];
 const require = createRequire(import.meta.url);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 function no(id, why) { console.error(id + " " + why); return false; }
@@ -359,8 +360,14 @@ const CHECKS = {
     const t = await slow(), bin = t.api.removeProject; let go = null; t.api.removeProject = async (d) => { if (d === t.ropes.dir) await new Promise((r) => { go = r; }); return bin(d); };
     await t.P.projectRemove(t.lamps.dir); t.say(); await t.going;
     if (t.listed() !== "" || t.P.S.removing.dir !== t.lamps.dir || !/Removed “Harbour lamps”/.test(t.bar()) || /other leaders/.test(t.bar())) return no("pr4", "the second Remove reads: " + t.listed() + " " + t.bar().slice(0, 300));
+    await t.P.__get("openDir")(t.ropes.dir);
+    if (t.P.S.screen !== "projects" || sent(t.calls, "open").length) return no("pr4", "a catalog on its way to the Recycle Bin was opened");
     go(); await sleep(150); await t.P.__get("removeCommit")(); await sleep(150);
     if (fs.existsSync(t.ropes.dir) || fs.existsSync(t.lamps.dir) || t.listed() !== "") return no("pr4", "of two removed one stayed: " + t.listed());
+    /* The first refused while the second waits: it is back on the list, and why is on screen. */
+    const f = await slow(); let ask = null; f.api.removeProject = () => new Promise((r) => { ask = () => r({ removed: false, error: "It stays where it is." }); });
+    await f.P.projectRemove(f.lamps.dir); f.say(); await f.going; ask(); await sleep(150);
+    if (f.listed() !== "Quay ropes" || !/It stays where it is\./.test(f.pg.node("#main").innerHTML) || !/Quay ropes/.test(f.pg.node("#main").innerHTML)) return no("pr4", "a refused removal behind another says nothing: " + f.listed() + " " + JSON.stringify(f.P.S.err));
     if (sent(w.calls, "removeProject").length || !fs.existsSync(w.ropes.dir)) return no("pr4", "the folder went before its Undo");
     return true;
   },
@@ -701,6 +708,13 @@ const CHECKS = {
       return no("pr22", "the added catalog is not open: " + JSON.stringify([w.P.S.screen, w.P.S.open && w.P.S.open.dir]));
     return true;
   },
+  async pr24() {
+    const w = await page("pr24"), api = w.P.__get("API"), bin = api.removeProject; let go = null; api.removeProject = async (d) => { await new Promise((r) => { go = r; }); return bin(d); };
+    await w.P.projectRemove(w.ropes.dir); const gone = w.P.__get("removeCommit")(); await w.P.__get("openDir")(w.lamps.dir);
+    const left = w.P.__get("leaveSent")(false, ""); await sleep(100); w.P.__get("queueFacts")("Typed during the wait."); go();
+    const all = await left, saved = JSON.parse(fs.readFileSync(path.join(w.lamps.dir, "draft.json"), "utf8")).facts; await gone;
+    return all === true && saved === "Typed during the wait." && !fs.existsSync(w.ropes.dir) ? true : no("pr24", "the window closes over what was typed: " + JSON.stringify([all, saved]));
+  },
   async pr23() {
     const w = await page("pr23");
     w.P.S.home = "library"; w.P.S.pfilter = "published"; w.P.S.q = "";
@@ -818,6 +832,7 @@ const PLANTS = [
   ["pr21", "ui/app.js", "const searchFold = (s) => String(s || \"\").replace(/[\\u0141\\u0142]/g, \"l\").toLocaleLowerCase().normalize(\"NFD\").replace(/[\\u0300-\\u036f]/g, \"\").trim();",
     "const searchFold = (s) => String(s || \"\").toLocaleLowerCase().normalize(\"NFD\").replace(/[\\u0300-\\u036f]/g, \"\").trim();"],
   ["pr22", "ui/app.js", "        if (r && r.dir && S.tour == null) await core.openDir(r.dir);\n", ""],
+  ["pr24", "ui/app.js", "    await Promise.all([...binning.values()]);\n    const sent = await sendAll();", "    const sent = await sendAll();\n    await Promise.all([...binning.values()]);"],
   ["pr23", "ui/app.js", "(list.length ? '<div class=\"pane lib-pane\">", "(kept.length ? '<div class=\"pane lib-pane\">"],
   ["pr16", "ui/app.js", "      + pill(\"published\", T(\"Published\"), kept.filter(isPublished).length, S.pfilter === \"published\")", ""],
   ["pr9", "shell/main.js", "    await shell.trashItem(gone);", "    await shell.trashItem(path.dirname(gone));"],

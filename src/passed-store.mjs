@@ -42,9 +42,13 @@ function stateOf(store, id) {
   if (said) return Object.assign({ id, state: said, at: (there && there.at) || (own && own.at) || 0 }, own && own.saidAt && Date.now() - own.saidAt > SHOWN_MS ? { old: true } : {}); /* plant:ps-shown */
   return (own && own.sent) || (!own && there) ? { id, state: "with", at: (there && there.at) || (own && own.at) || 0 } : null; /* plant:ps-with */
 }
-/** The author's item a file of the inbox was made of, or null. */
-function passedFileIn(dir, file) {
-  try { return readPassedIn(dir).items.find((x) => x.item && x.file && x.file === path.basename(String(file || ""))) || null; } catch { return null; }
+/** The author's items, none where the record does not read. */
+function passedInItems(dir) {
+  try { return readPassedIn(dir).items; } catch { return []; }
+}
+/** The author's item a file of the inbox was made of, or null; `items` where a listing has read them already. */
+function passedFileIn(dir, file, items) {
+  return (items || passedInItems(dir)).find((x) => x.item && x.file && x.file === path.basename(String(file || ""))) || null;
 }
 /** What the author still has to answer of the flags passed on to them, as a desk's own entries: the leader's name and team, and each flag under its item's number. */
 function flagsPassedIn(dir) {
@@ -68,4 +72,4 @@ function passedFlagIds(dir) {
   try { return readPassedIn(dir).items.filter((x) => !x.file).map((x) => x.id); } catch { return []; }
 }
 
-export { passedFlagIds, passedUnread, PASSED_FILE, PASSED_IN, readPassed, writePassed, readPassedIn, writePassedIn, stateOf, passedFileIn, flagsPassedIn };
+export { passedFlagIds, passedUnread, PASSED_FILE, PASSED_IN, readPassed, writePassed, readPassedIn, writePassedIn, stateOf, passedInItems, passedFileIn, flagsPassedIn };

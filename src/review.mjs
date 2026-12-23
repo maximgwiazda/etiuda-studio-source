@@ -1107,9 +1107,9 @@ function unknownHeadKeys(doc, named) {
  * @param o.again      re-offer changes decided in an earlier review
  * @param o.now        a fixed clock for the log entry
  * @param o.write      false to look without touching anything
- * @param o.head, o.proposal, o.log, o.canon   what a listing has already read: the project as
- *                     readProject answers it, the file as readCatalogDocument does, the review
- *                     log, and the engine's canonical form kept per object. For a look only.
+ * @param o.head, o.proposal, o.log, o.canon, o.passedItems   what a listing has already read: the
+ *                     project as readProject answers it, the file as readCatalogDocument does, the review
+ *                     log, the engine's canonical form kept per object, and passedInItems. For a look only.
  * @param o.beside     false where the listing has found no report beside the file
  * @param o.seen       each row's fingerprint as the screen showed it, by key: a decision on a row that has moved since waits
  *
@@ -1164,7 +1164,7 @@ async function reviewProposal(o) {
 
   const deskId = origin.desk ? origin.desk.id : null;
   /* What a leader of another team passed on names its revision, as a desk's file does. */
-  const passedIn = imported || origin.desk || origin.foreign ? null : passedFileIn(dir, opts.file);
+  const passedIn = imported || origin.desk || origin.foreign ? null : passedFileIn(dir, opts.file, opts.passedItems);
   const under = deskId || (passedIn ? passedAs(passedIn) : null); /* plant:pa-under */
   const before = decidedBefore(opts.log || readLog(dir), under);
   const read = imported && opts.file && opts.beside !== false ? readFromBeside(opts.file) : null;
@@ -1258,7 +1258,8 @@ async function reviewProposal(o) {
     brought.push(none.id);
   }
   if (imported && landed.applied.length) declareSpoken(landed.catalog, proposal, landed.applied);
-  const marked = plainMarkerAmong(Engine.bodyRules(), draft.cards, landed.catalog.cards);
+  /* Only an accept can put a marker line in: a look does not read the engine's marker rules. */
+  const marked = accepted.length ? plainMarkerAmong(Engine.bodyRules(), draft.cards, landed.catalog.cards) : null;
   if (marked) return Object.assign(noted(accepted.length > 1 ? MARKER_THERE.proposals : MARKER_THERE.proposal, /* plant:marker-review */
     { TITLE: replyName(draft, marked.card), LINE: marked.line }), { changes, known, pending, notes: origin.notes });
 

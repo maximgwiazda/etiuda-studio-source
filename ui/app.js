@@ -16026,7 +16026,8 @@
       S.projects = listed.projects || [];
     }
     binning.delete(was.dir);
-    if (S.screen === "projects" && !S.removing) {
+    /* A refusal is shown beside another removal's Undo too. */
+    if (S.screen === "projects" && (!gone || !S.removing)) { /* plant:txpr-refused-shown */
       if (!gone) S.err = errOf(r) || { frame: "{NAME} could not be moved to the Recycle Bin, so it stays where it is.",
         vars: { NAME: was.name } };
       paint();
@@ -18467,6 +18468,9 @@
   /** What waits sent, for a window closing or a sign-out: true where all of it is on disk. `late` is what the person is told where the
    *  presses take longer than is waited for; `anyway`, the second press, is told nothing. */
   async function leaveSent(anyway, late) {
+    /* A project removed from the list goes to the Recycle Bin as the window closes, as its bar said it would: first, so what is typed while it goes is sent too. */
+    if (S.removing) removeCommit();
+    await Promise.all([...binning.values()]);
     const sent = await sendAll();
     /* AT MOST 10 S FOR THE PRESSES, as for a save on its way above: a share that stalls never holds the window. Past it the
        window stays open and says the presses are still being saved, the write still on its way, and the next close
@@ -18481,9 +18485,6 @@
       S.err = T("Your answers in Review are still being saved. Pressing again goes on without waiting.");
       paint();
     }
-    /* A project removed from the list goes to the Recycle Bin as the window closes, as its bar said it would. */
-    if (S.removing) removeCommit();
-    await Promise.all([...binning.values()]);
     return !!(sent && marks);
   }
   /* SIGN OUT SENDS WHAT WAITS BEFORE THE SHELL IS ASKED ANYTHING, as a close does: what the disk or the program refused holds the
@@ -19136,6 +19137,7 @@
     movedDirs.clear();
     await flush(); await flushTag(); await flushProject(); await flushFacts();
     while (movedDirs.has(dir)) dir = movedDirs.get(dir);   /* a name sent above may have moved it */
+    if ([...binning.keys()].some((d) => samePath(dir, d))) return; /* plant:txpr-binning-shut */
     if (await stoppedHome(null)) return; /* plant:stop-asked-first */
     const r = await API.open(dir);
     if (!r || r.error) {

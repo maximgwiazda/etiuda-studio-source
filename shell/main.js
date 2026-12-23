@@ -4412,6 +4412,12 @@ async function passedAsk(w) {
     .catch((err) => { process.stderr.write("studio  what waits at team " + o.team + " for this author could not be read: " + String(err && err.message || err) + "\n"); return { ok: false }; });
   return r.ok && !holdBlocks(projectsRoot()) ? await thread.call("passedTook", w.dir, w.offer, r, { team: o.team, label: o.label, leader: o.leader }) === true : false; /* plant:pa-held */
 }
+/* One offer's round, as things stand now: what is decided when its turn comes, never what was read before it. `last` where the offer ends. */
+async function passedOne(id, last) {
+  let moved = false;
+  for (const w of await thread.call("passedDue", projectsRoot(), offersNow.made, Object.assign(listOpts(), { only: [id], last }))) moved = await passedAsk(w) || w.moved || moved;
+  return moved;
+}
 const passedCan = () => !relayClosed && !!offersNow && offersNow.made.length > 0 && !holdBlocks(projectsRoot());
 const offersOf = (is) => ((offersNow && offersNow.made) || []).filter((x) => !x.ended && is(x)).map((x) => x.offer);
 /* `end` ends `offers`, and what this author has decided and not sent goes before it, since nothing goes under them after: each asked by itself, and the ending
@@ -4421,7 +4427,7 @@ async function passedEnds(offers, end) {
   passedEnding.add(offers);
   const each = (act) => Promise.all(offers.map((id) => passedRound(id, () => act(id)).catch((err) => { process.stderr.write("studio  what was decided under an offer that ends could not be sent: " + String(err && err.message || err) + "\n"); return false; })));
   let timer = null, over = false;
-  const last = each(async (id) => { const due = await thread.call("passedDue", projectsRoot(), offersNow.made, Object.assign(listOpts(), { last: [id] })); let moved = false; for (const w of due) moved = await passedAsk(w) || w.moved || moved; return moved; })
+  const last = each((id) => passedOne(id, true))
     .then((l) => { over = true; if (l.some(Boolean)) offersTell(); });
   await Promise.race([last, new Promise((r) => { timer = setTimeout(r, 5000); })]);
   clearTimeout(timer);
@@ -4439,7 +4445,7 @@ function passedGo() {
     const due = await thread.call("passedDue", projectsRoot(), offersNow.made, listOpts());
     let moved = due.some((w) => w.moved);
     /* One that ends meanwhile is asked by its ending alone. */
-    for (const w of due) moved = await passedRound(w.offer, () => ([...passedEnding].some((l) => l.includes(w.offer)) ? false : passedAsk(w))) || moved; /* plant:pa-ending-own */
+    for (const w of due) moved = await passedRound(w.offer, () => ([...passedEnding].some((l) => l.includes(w.offer)) ? false : passedOne(w.offer, false))) || moved; /* plant:pa-ending-own */
     if (moved) offersTell();
   })().catch((err) => { process.stderr.write("studio  what was passed on to this author could not be read: " + String(err && err.message || err) + "\n"); })
     .finally(() => { passedBusy = null; });
