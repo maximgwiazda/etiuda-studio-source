@@ -263,8 +263,8 @@ function unknownTokens(catalog, engineTokens, engineLines) {
 
 /* A LINE NO NOTE PUBLISHES OVER AND NO LEAVE HIDES: a former scenario token, Studio's line or the pinned reader's about a
    variable of that name, which the customer would get as written; or a marker line in a reply of one text, with which no desk opens
-   the catalog (src/plain-marker.mjs heldMarkerSaid). */
-const NOTELESS = /^(?:(?:card \S+ \([a-z]{2,8}(?:-[a-z0-9]{1,8})*\)|tag \S+ (?:clause|topic|action) \([a-z]{2,8}(?:-[a-z0-9]{1,8})*\)|variables [A-Za-z0-9_]+(?: rule \d+ \([a-z]{2,8}(?:-[a-z0-9]{1,8})*\))?): \{[A-Za-z][A-Za-z0-9_]*(?::[^{}]*)?\} is no longer a (?:token|variable)\.|card \S+ \([^()]+\): bodyShape is plain and the body carries \d+ marker\(s\)$)/; /* plant:noteless-code */
+   the catalog (src/plain-marker.mjs heldMarkerSaid); or a next reply that is gone or is the reply itself, which no desk opens either. */
+const NOTELESS = /^(?:(?:card \S+ \([a-z]{2,8}(?:-[a-z0-9]{1,8})*\)|tag \S+ (?:clause|topic|action) \([a-z]{2,8}(?:-[a-z0-9]{1,8})*\)|variables [A-Za-z0-9_]+(?: rule \d+ \([a-z]{2,8}(?:-[a-z0-9]{1,8})*\))?): \{[A-Za-z][A-Za-z0-9_]*(?::[^{}]*)?\} is no longer a (?:token|variable)\.|card \S+ \([^()]+\): bodyShape is plain and the body carries \d+ marker\(s\)$|card .+: next\[\d+\] names (?:the card itself|.+, which is no card)$)/; /* plant:noteless-code */
 const noteless = (line) => NOTELESS.test(String(line)); /* plant:noteless */
 
 /* The engine's line about a token: the card by its place from 1, the language in capitals. */

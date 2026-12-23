@@ -160,6 +160,8 @@
     + ".im-t,.im-r:not(.open) .im-tb,.im-out .im-tb,.im-cat,.im-col small,.im-ob,.tf-q .seg [data-v=lines],"
     + ".reg .cat-n,.reg .vn-code,.reg .st .tx,.reg .st .sh .p,.reg td.cf,#ogTitle .og-tt"; /* Replies and Categories: a name, a chip's words, a cell; the Administration page's heading, beside its licence control */
   const CUT_FOOT = ".nrn-w,.nrn-h .tt,.ov .cv.open .cvn b,.ov .cv.team .cvn b,.rvw-w";
+  /* Of those, the boxes whose fade ends where the last line's own words end, however short that line (--cut-e). */
+  const CUT_ENDS = ".nrn-w,.nrn-h .tt";
   const CUT_EPS = 0.01;
   let cutRange = null, cutT = 0;
   function cutSides(el) {
@@ -183,6 +185,22 @@
     });
     return { left: l, right: r };
   }
+  /** Whether words lie under the box's foot, and how far short of its right side the last line in it ends. A line counts by its middle:
+   *  letters taller than their line reach past the box with nothing cut. The ground may be drawn smaller, so the answer is in the box's own pixels. */
+  function cutFoot(el) {
+    if (el.scrollHeight - el.clientHeight <= 0.5) return { over: false, end: 0 };
+    if (!el.matches || !el.matches(CUT_ENDS)) return { over: true, end: 0 };
+    const b = el.getBoundingClientRect(), k = b.width / el.offsetWidth || 1;
+    let over = false, low = -Infinity, right = b.left;
+    cutRange.selectNodeContents(el);
+    Array.from(cutRange.getClientRects()).forEach((r) => {
+      const mid = (r.top + r.bottom) / 2;
+      if (!(r.width > 0)) return;
+      if (mid > b.bottom) { over = true; return; }
+      if (mid > low + 2 * k) { low = mid; right = r.right; } else if (mid > low - 2 * k) right = Math.max(right, r.right);
+    });
+    return { over, end: Math.max(0, (b.right - right) / k) };
+  }
   /* A faded line's words are its tooltip while faded, where it has none of its own; empty rather than
      absent once set, or the box would fly an ancestor's. */
   function cutPeek(el, cut) {
@@ -197,7 +215,7 @@
     const lines = Array.from(document.querySelectorAll(CUT_SEL));
     const feet = Array.from(document.querySelectorAll(CUT_FOOT));
     const sides = lines.map(cutSides);
-    const over = feet.map((el) => el.scrollHeight - el.clientHeight > 0.5);
+    const foot = feet.map(cutFoot);
     lines.forEach((el, i) => {
       const c = sides[i];
       el.classList.toggle("is-cut", c.l || c.r);
@@ -205,7 +223,12 @@
       el.classList.toggle("cut-r", c.r);
       cutPeek(el, c.l || c.r);
     });
-    feet.forEach((el, i) => { el.classList.toggle("cut-b", over[i]); cutPeek(el, over[i]); });
+    feet.forEach((el, i) => {
+      const { over, end } = foot[i];
+      el.classList.toggle("cut-b", over);
+      if (el.matches && el.matches(CUT_ENDS)) { if (over) el.style.setProperty("--cut-e", Math.round(end) + "px"); else el.style.removeProperty("--cut-e"); }
+      cutPeek(el, over);
+    });
   }
   /** One pass at the next frame however many ask: after the paint that wrote the lines. */
   function cutSoon() {
@@ -3338,7 +3361,7 @@
     /* the door to the diagram, at this reply */
     return '<div class="kv" id="cardNext">' + edHeadHtml(T("Next replies"), T("After this reply, every desk offers these in this order. Drag to reorder."),
       '<button class="btn sm cn-door" data-act="nr-show" data-id="' + esc(c.id) + '">' + I("paths")
-        + esc(T("Show on the map")) + "</button>")
+        + esc(T("Show on the diagram")) + "</button>")
       + (rows ? '<ol class="cn-list">' + rows + "</ol>" : "")
       + teamHtml(c)
       + (p
@@ -4792,15 +4815,23 @@
     const h = w.hold, noted = !!w.clashed;
     const miss = ceMissing(w);
     if (miss.length) { ceShowMissing(key, miss); return; }
-    const patch = cePatch(w), was = h.patch;
     if (h.dismiss) {
       const ok = await likelyDismiss(savedCard(w.id), h.dismiss); /* plant:es-not-save */
       if (!ok) { edDraw(key, true); edPlace(); return; }
       h.dismiss = null;
     }
+    /* What waits, the diagram's write and an accepted suggestion among it, lands before the patch is made: each changes what the window
+       holds (ceRebase), and a patch made earlier would take it back. */
+    if (ceDirty(w)) {
+      const dir = S.open.dir;
+      await flush();
+      if (w.hold !== h || !onDir(dir) || !savedCard(w.id)) return;
+      const late = ceMissing(w);
+      if (late.length) { ceShowMissing(key, late); return; }
+    }
+    const patch = cePatch(w), was = h.patch; /* plant:nr-save-late */
     if (Object.keys(patch).length) {
       h.patch = {};
-      await flush();
       /* what this Save sends is the window's, which holds it and whose Cancel drops it: a refusal gives the page back only its own (saveJob) */
       queueSave(w.id, patch, true, true); /* plant:es-save-writes */
       const landed = await flush();
@@ -6375,7 +6406,7 @@
     /* a reply's place among its category's replies, in the catalog's order: greyed with the reason where it cannot move */
     acts.splice(4, 0, { label: T("Move up"), glyph: I("move-up"), run: () => regStep(id, -1), key: "Alt+Up", off: regStepOff(c, -1) },
       { label: T("Move down"), glyph: I("move-down"), run: () => regStep(id, 1), key: "Alt+Down", off: regStepOff(c, 1) });
-    acts.push({ label: T("Show on the map"), glyph: I("paths"), run: () => nextShow(id) });
+    acts.push({ label: T("Show on the diagram"), glyph: I("paths"), run: () => nextShow(id) });
     return { copy: [[T("Copy the title"), text(c.title, l)], [T("Copy the text"), text(c.body, l)], [T("Copy the id"), id]], acts, rename };
   }
   /** The categories to move the replies to, as a menu in the place of the one whose Move was pressed. */
@@ -10593,7 +10624,7 @@
         : T("{PLACES} in {N} replies", { PLACES: C(d.places, "{N} place", "{N} places"), N: d.cards }) };
     if (d && d.kind === "move") { const t = tags().find((x) => x.id === d.shelf);
       return { line: T("Moved to “{CATEGORY}”: {CARDS}.", { CATEGORY: t ? label(t) : d.shelf, CARDS: cards(d.cards) }), size: "" }; }
-    if (d && d.kind === "links" && cs.length > 1) return { line: T("Changed next replies: {N}.", { N: cs.length }), size: "" };
+    if (d && d.kind === "links" && cs.length > 1) return { line: T("Changed what comes next: {CARDS}.", { CARDS: cards(cs.length) }), size: "" };
     if (d && d.kind === "commit") return { line: T("Marked as commitments: {N}.", { N: d.cards }), size: "" };
     if (d && d.kind === "retire") return { line: T("Retired: {CARDS}.", { CARDS: cards(d.cards) }), size: "" };
     if (d && d.kind === "delete") return { line: T("Deleted: {CARDS}.", { CARDS: cards(d.cards) }), size: "" };
@@ -10918,6 +10949,7 @@
    *  sentence (as text, and as markup where a phrase is drawn in it) and the reason. */
   /* A next reply that is gone is named by the title it had, from the list of changes; the engine's line holds only its id. */
   function goneSaid(said) {
+    if (said && said.frame === "reply {ID}: next[{I}] names the reply itself") return { frame: "A reply cannot come next after itself.", vars: {} };
     if (!said || said.frame !== "reply {ID}: next[{I}] names {TO}, which is no reply") return said;
     const id = said.vars.TO, list = S.chg && S.open && S.chg.dir === S.open.dir ? S.chg.list || [] : [];
     let was = null;
@@ -13306,6 +13338,10 @@
     /* A marker line in a reply of one text has its own sentence, first; former spellings beside it keep theirs. */
     const held = un.find((r) => r.heldSaid);
     if (held) { const rest = notelessSaid(un.filter((r) => !r.heldSaid)); return saidText(held.heldSaid) + (rest ? " " + rest : ""); }
+    /* A next reply no desk would take has its own sentence, as a marker line has. */
+    const link = (r) => /: next\[/.test(String(r.why || "")), rest = un.filter((r) => !link(r));
+    if (rest.length < un.length) return T("A next reply that no longer exists, or that is the same reply, cannot be published: no desk could open the catalog. Remove it in Next replies first.")
+      + (rest.length ? " " + notelessSaid(rest) : "");
     const inScenario = un.every((r) => /^tag /.test(String(r.why || "")));
     const inVariables = un.every((r) => /^variables /.test(String(r.why || ""))); /* plant:noteless-variables */
     /* A variable's own line, naming the rule and the language, is the direction itself; else the variable is named (rename review 15). */
@@ -13354,7 +13390,7 @@
   /** Whether nothing would change for anyone (src/publish.mjs nothingNew), so that nothing is offered to publish: never where a key other
    *  than the team's last would sign the revision. */
   const prNothing = (p) => { const sg = (p && p.signing) || {}; return !!(p && p.unchanged) && !(sg.opens && sg.keyId && sg.keyId !== p.lastKeyId); };
-  const PR_NOTELESS = /^(?:(?:card \S+ \([a-z]{2,8}(?:-[a-z0-9]{1,8})*\)|tag \S+ (?:clause|topic|action) \([a-z]{2,8}(?:-[a-z0-9]{1,8})*\)|variables [A-Za-z0-9_]+(?: rule \d+ \([a-z]{2,8}(?:-[a-z0-9]{1,8})*\))?): \{[A-Za-z][A-Za-z0-9_]*(?::[^{}]*)?\} is no longer a (?:token|variable)\.|card \S+ \([^()]+\): bodyShape is plain and the body carries \d+ marker\(s\)$)/;
+  const PR_NOTELESS = /^(?:(?:card \S+ \([a-z]{2,8}(?:-[a-z0-9]{1,8})*\)|tag \S+ (?:clause|topic|action) \([a-z]{2,8}(?:-[a-z0-9]{1,8})*\)|variables [A-Za-z0-9_]+(?: rule \d+ \([a-z]{2,8}(?:-[a-z0-9]{1,8})*\))?): \{[A-Za-z][A-Za-z0-9_]*(?::[^{}]*)?\} is no longer a (?:token|variable)\.|card \S+ \([^()]+\): bodyShape is plain and the body carries \d+ marker\(s\)$|card .+: next\[\d+\] names (?:the card itself|.+, which is no card)$)/;
 
   /* ---- PUBLISHING, ONE DOT A COMPUTER -----------------------------------------------------------------------------------------
    * The Overview's team card. A computer has its own dot: grey while the servers do not hold the
@@ -14106,7 +14142,7 @@
         if (c.retired) acts.push(ctxRow(T("Restore"), I("restore"), () => cardDo(id, "card-restore")));
         acts.push(ctxBad(ctxRow(T("Delete reply"), I("delete"), () => cardDo(id, "card-del"))));
       }
-      acts.push(ctxRow(T("Show on the map"), I("paths"), () => nextShow(id)));
+      acts.push(ctxRow(T("Show on the diagram"), I("paths"), () => nextShow(id)));
       return { copy: [[T("Copy the title"), text(c.title, l)], [T("Copy the text"), text(c.body, l)], [T("Copy the id"), id]],
         acts, rename, own: false };
     },
@@ -18466,8 +18502,8 @@
     "card-dup": async () => {
       const id = S.sel, dir = S.open && S.open.dir;   /* the press's card, before any await (cardFlag) */
       if (!id || !dir) return;
-      const hw = ceWinOf(id), patch = hw && hw.hold ? cePatch(hw) : null;
       await flush();
+      const hw = ceWinOf(id), patch = hw && hw.hold ? cePatch(hw) : null; /* made once what waits has landed, as Save's is */
       const r = await API.duplicateCard(dir, id);
       if (!r || r.error) { S.err = errOf(r); paintMain(); return; }
       S.err = null;

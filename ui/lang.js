@@ -942,6 +942,7 @@
     "reply {ID}: next[{I}] names the reply itself":
       "odpowiedź {ID}: next[{I}] wskazuje tę samą odpowiedź",
     "A next reply no longer exists: {TITLE}.": "Kolejna odpowiedź już nie istnieje: {TITLE}.",
+    "A reply cannot come next after itself.": "Odpowiedź nie może następować po samej sobie.",
     "A next reply no longer exists.": "Kolejna odpowiedź już nie istnieje.",
     "reply {ID}: next[{I}] names {TO}, which is no reply":
       "odpowiedź {ID}: next[{I}] wskazuje {TO}, a takiej odpowiedzi nie ma",
@@ -978,6 +979,8 @@
       "{NAME} to dawna nazwa zmiennej sytuacji w Etiudzie, więc własna zmienna zespołu nie może jej nosić. Należy wybrać inną nazwę.",
     "{OLD} is no longer a variable. Outside Polish nothing takes its place, so delete it.":
       "{OLD} nie jest już zmienną. Poza polskim nic jej nie zastępuje, więc należy ją usunąć.",
+    "A next reply that no longer exists, or that is the same reply, cannot be published: no desk could open the catalog. Remove it in Next replies first.":
+      "Kolejnej odpowiedzi, która już nie istnieje albo jest tą samą odpowiedzią, nie można opublikować: żadne stanowisko nie otworzyłoby katalogu. Należy ją najpierw usunąć w\u00a0części Kolejne odpowiedzi.",
     "An old variable cannot be published: Etiuda no longer fills it, so the customer would see it as typed. Correct it in its reply first.":
       "Starej zmiennej nie można opublikować: Etiuda już jej nie wypełnia, więc klient zobaczyłby ją dosłownie. Należy ją najpierw poprawić w odpowiedzi.",
     "An old variable cannot be published: Etiuda no longer fills it, so the customer would see it as typed. Correct it in the variable {VAR} first.":
@@ -1147,7 +1150,7 @@
       "Po odpowiedzi {A} zespół przechodził dalej do odpowiedzi {B} {TIMES}; od następnej wersji katalog je łączy.",
     "After {A}, the team went on to {B} {TIMES}, and they are linked from the next revision. ##once":
       "Po odpowiedzi {A} zespół raz przeszedł dalej do odpowiedzi {B}; od następnej wersji katalog je łączy.",
-    "Show {N} more on the diagram": "Pokaż kolejne na diagramie: {N}",
+    "Show {N} more on the diagram": "Pokaż na diagramie jeszcze {N}",
     "neither of the two computers counted": "na żadnym z 2 policzonych komputerów",
     "none of the {N} computers counted": "na żadnym z {N} policzonych komputerów",
     "One reply was not used by the one computer counted, though it was published before the period began.":
@@ -1496,8 +1499,8 @@
       "Pokazują, która odpowiedź zwykle następuje po której. Po wysłaniu jednej Etiuda Desk proponuje kolejne. Proszę kliknąć <b>Kolejne odpowiedzi</b>.",
     "The diagram":
       "Diagram",
-    "A reply stands at the left, and what can follow it at its right. The plus sign on a reply adds the next one. Click this reply.":
-      "Po lewej stoi odpowiedź, a\u00a0po jej prawej to, co może po niej nastąpić. Znak plus przy odpowiedzi dodaje kolejną. Proszę kliknąć tę odpowiedź.",
+    "A reply is on the left, and what can follow it is on the right. The plus sign on a reply adds the next one. Click this reply.":
+      "Po lewej jest odpowiedź, a\u00a0po prawej to, co może po niej nastąpić. Znak plus przy odpowiedzi dodaje kolejną. Proszę kliknąć tę odpowiedź.",
     "One page the whole team has to hand: opening hours, prices, deadlines, who does what. Click <b>Quick facts</b>.":
       "Jedna strona z tym, co cały zespół chce mieć pod ręką: godziny otwarcia, ceny, terminy, kto czym się zajmuje. Proszę kliknąć <b>Szybkie fakty</b>.",
     "The team's own variables":
@@ -1627,20 +1630,20 @@
     "Move the focused one of Next replies down the list": "Przesuwa zaznaczoną odpowiedź niżej na liście kolejnych odpowiedzi",
     "Remove next reply": "Usuń kolejną odpowiedź",
     "Take the focused reply off Next replies; the reply itself stays": "Zdejmuje zaznaczoną odpowiedź z listy kolejnych odpowiedzi; sama odpowiedź zostaje",
-    "Add a next reply after": "Dodaj odpowiedź po wybranej",
-    "In Next replies: choose the reply that comes after the one in hand": "W\u00a0kolejnych odpowiedziach: wybór odpowiedzi, która nastąpi po wybranej",
-    "Add a next reply before": "Dodaj odpowiedź przed wybraną",
-    "In Next replies: choose the reply that comes before the one in hand": "W\u00a0kolejnych odpowiedziach: wybór odpowiedzi, która nastąpi przed wybraną",
-    "Lift a reply": "Podnieś odpowiedź",
-    "In Next replies: take the reply in hand with what follows it": "W\u00a0kolejnych odpowiedziach: podnosi wybraną odpowiedź z\u00a0dalszym ciągiem",
-    "Put the lifted reply": "Wstaw podniesioną odpowiedź",
-    "In Next replies: put it after the reply in hand": "W\u00a0kolejnych odpowiedziach: wstawia ją po wybranej odpowiedzi",
-    "Whole map or full size": "Cała mapa albo pełny rozmiar",
-    "In Next replies: show the whole map, and again to return to full size": "W\u00a0kolejnych odpowiedziach: pokazuje całą mapę, a\u00a0naciśnięty ponownie przywraca pełny rozmiar",
-    "Nearer on the map": "Przybliż mapę",
-    "In Next replies: bring the map nearer": "W\u00a0kolejnych odpowiedziach: przybliża mapę",
-    "Further on the map": "Oddal mapę",
-    "In Next replies: take the map further away": "W\u00a0kolejnych odpowiedziach: oddala mapę",
+    "Add a reply after the selected one": "Dodaj odpowiedź po wybranej",
+    "In Next replies: find the reply that comes after the selected one": "W\u00a0kolejnych odpowiedziach: otwiera wyszukiwanie odpowiedzi, która nastąpi po wybranej",
+    "Add a reply before the selected one": "Dodaj odpowiedź przed wybraną",
+    "In Next replies: find the reply that comes before the selected one": "W\u00a0kolejnych odpowiedziach: otwiera wyszukiwanie odpowiedzi, która nastąpi przed wybraną",
+    "Move the selected reply": "Przenieś wybraną odpowiedź",
+    "In Next replies: pick up the selected reply, with what follows it": "W\u00a0kolejnych odpowiedziach: przygotowuje wybraną odpowiedź do przeniesienia, z\u00a0dalszym ciągiem",
+    "Place the reply being moved": "Wstaw przenoszoną odpowiedź",
+    "In Next replies: place it after the selected reply": "W\u00a0kolejnych odpowiedziach: wstawia ją po wybranej",
+    "Whole diagram or full size": "Cały diagram albo pełny rozmiar",
+    "In Next replies: show the whole diagram, and again to return to full size": "W\u00a0kolejnych odpowiedziach: pokazuje cały diagram, a\u00a0naciśnięty ponownie przywraca pełny rozmiar",
+    "Zoom in on the diagram": "Powiększ diagram",
+    "In Next replies: make the diagram larger": "W\u00a0kolejnych odpowiedziach: powiększa diagram",
+    "Zoom out of the diagram": "Pomniejsz diagram",
+    "In Next replies: make the diagram smaller": "W\u00a0kolejnych odpowiedziach: pomniejsza diagram",
     "Zoom in": "Powiększ",
     "Ctrl with the mouse wheel also changes the size.": "Rozmiar zmienia też Ctrl z kółkiem myszy.",
     "Zoom out": "Pomniejsz",
@@ -2859,6 +2862,8 @@
       "Opublikowane odpowiedzi się wycofuje, a nowe usuwa, więc należy zaznaczyć tylko jeden rodzaj.",
     "The category these replies were in has been deleted, so this change can no longer be undone on its own.":
       "Kategoria, w której były te odpowiedzi, została usunięta, więc tej zmiany nie można już cofnąć osobno.",
+    "The next reply taken off this reply has been deleted, so this change can no longer be undone on its own.":
+      "Kolejna odpowiedź odłączona od tej odpowiedzi została usunięta, więc tej zmiany nie można już cofnąć osobno.",
     "The scenario taken off this reply has been deleted, so this change can no longer be undone on its own.":
       "Sytuacja odłączona od tej odpowiedzi została usunięta, więc tej zmiany nie można już cofnąć osobno.",
 
@@ -3084,7 +3089,7 @@
     "Commitment: the firm is bound by this.": "Zobowiązanie: firma jest do tego zobowiązana wobec klienta.",
     "Next replies": "Kolejne odpowiedzi",
     "After this reply, every desk offers these in this order. Drag to reorder.": "Po tej odpowiedzi każde stanowisko proponuje te odpowiedzi w tej kolejności. Kolejność zmienia się przeciągnięciem.",
-    "Show on the map": "Pokaż na mapie",
+    "Show on the diagram": "Pokaż na diagramie",
     "Take it off this list": "Usuń z tej listy",
     "Add a reply": "Dodaj odpowiedź",
     "Find a reply by its title": "Wyszukiwanie odpowiedzi po tytule",
@@ -3158,15 +3163,15 @@
     "Next match": "Następny wynik",
     "Back to full size": "Przywróć pełny rozmiar",
     "Full size": "Pełny rozmiar",
-    "Show the whole map": "Pokaż całą mapę",
+    "Show the whole diagram": "Pokaż cały diagram",
     "A deleted reply": "Usunięta odpowiedź",
-    "Deleted, so agents do not see it": "Usunięta, więc konsultanci jej nie widzą",
+    "Agents do not see it": "Konsultanci jej nie widzą",
     "Retired, so agents do not see it": "Wycofana, więc konsultanci jej nie widzą",
     "What follows is drawn in full further up. Show it here too.": "Dalszy ciąg jest narysowany w\u00a0całości wyżej. Pokaż go także tutaj.",
     "Show what follows here": "Pokaż tutaj dalszy ciąg",
     "Fold what follows": "Zwiń dalszy ciąg",
     "Add a branch, or drag to a reply": "Dodaj odgałęzienie albo przeciągnij do odpowiedzi",
-    "Add the next reply, or drag to one": "Dodaj następną odpowiedź albo przeciągnij do istniejącej",
+    "Add the next reply, or drag to one": "Dodaj kolejną odpowiedź albo przeciągnij do istniejącej",
     "Add a reply after it": "Dodaj odpowiedź po niej",
     "Add a reply before it": "Dodaj odpowiedź przed nią",
     "Add a reply between": "Dodaj odpowiedź pomiędzy",
@@ -3174,7 +3179,7 @@
     "Move with what follows it": "Przenieś z\u00a0dalszym ciągiem",
     "Move ##reply": "Przenieś",
     "Put “{REPLY}” after it": "Wstaw po niej „{REPLY}”",
-    "“{REPLY}” is lifted. Ctrl+V puts it after the reply in hand.": "„{REPLY}” jest podniesiona. Ctrl+V wstawia ją po wybranej odpowiedzi.",
+    "“{REPLY}” is ready to move. Ctrl+V places it after the selected reply.": "„{REPLY}” czeka na przeniesienie. Ctrl+V wstawia ją po wybranej odpowiedzi.",
     /* What the drop will do, said by the hand and over the search. */
     "Place {N} of {TOTAL} after “{AFTER}”": "Miejsce {N} z\u00a0{TOTAL} po „{AFTER}”",
     "A branch after “{AFTER}”": "Odgałęzienie po „{AFTER}”",
@@ -3203,18 +3208,18 @@
     "“{REPLY}” is no longer suggested after “{AFTER}”.": "„{REPLY}” nie jest już proponowana po „{AFTER}”.",
     /* The search and a line's own bubble. */
     "Find a reply": "Szukaj odpowiedzi",
-    "adds it and goes on to the next": "dodaje ją i\u00a0przechodzi do następnej",
-    "the team copied it next {TIMES}": "zespół skopiował ją jako następną {TIMES}",
+    "adds it and goes on to the next": "dodaje ją i\u00a0przechodzi do kolejnej",
+    "the team copied it next {TIMES}": "zespół skopiował ją jako kolejną {TIMES}",
     "already comes before, so it leads back": "już występuje wcześniej, więc prowadzi z\u00a0powrotem",
     "already on the diagram": "już na diagramie",
     "already on the diagram, {REPLIES} after it": "już na diagramie, po niej {REPLIES}",
     "“{REPLY}” follows “{AFTER}”.": "„{REPLY}” następuje po „{AFTER}”.",
-    "The team copied “{REPLY}” next after “{AFTER}” {TIMES}.": "Zespół skopiował „{REPLY}” jako następną po „{AFTER}” {TIMES}.",
-    "The team copied it next {TIMES}.": "Zespół skopiował ją jako następną {TIMES}.",
+    "The team copied “{REPLY}” next after “{AFTER}” {TIMES}.": "Zespół skopiował „{REPLY}” jako kolejną po „{AFTER}” {TIMES}.",
+    "The team copied it next {TIMES}.": "Zespół skopiował ją jako kolejną {TIMES}.",
     /* A write or an Undo refused whole. */
-    "Nothing was changed, because one of these replies was changed elsewhere in the meantime. The diagram now shows what the draft holds.": "Niczego nie zmieniono, ponieważ jedna z\u00a0tych odpowiedzi została w\u00a0międzyczasie zmieniona gdzie indziej. Diagram pokazuje teraz to, co jest w\u00a0szkicu.",
-    "This was not undone, because one of these replies has changed since.": "Nie cofnięto tego, ponieważ jedna z\u00a0tych odpowiedzi zmieniła się od tamtej pory.",
-    "Changed next replies: {N}.": "Zmieniono kolejne odpowiedzi: {N}.",
+    "Nothing was changed, because one of these replies has changed in the meantime. The diagram now shows the draft as it stands.": "Nic nie zostało zmienione, ponieważ jedna z\u00a0tych odpowiedzi zmieniła się w\u00a0międzyczasie. Diagram pokazuje teraz aktualny szkic.",
+    "This could not be undone, because one of these replies has changed since.": "Nie udało się tego cofnąć, ponieważ jedna z\u00a0tych odpowiedzi od tamtej pory się zmieniła.",
+    "Changed what comes next: {CARDS}.": "Zmieniono dalszy ciąg: {CARDS}.",
     /* The team's suggestions in a reply's editor. */
     "The team also copied": "Zespół kopiował też",
     /* W14 of the copywriter's vision words: one verb for the act wherever

@@ -22,7 +22,7 @@ import { dayWords } from "./date-words.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "publish-press");
-const EXPECTED = 63;
+const EXPECTED = 65;
 
 /* ETIUDA_PLANTS=off (a merge's area run) skips the plant legs and counts them toward EXPECTED; the release profile runs them. */
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
@@ -297,7 +297,9 @@ async function main(argv) {
         pl: "Starej zmiennej nie można opublikować: Etiuda już jej nie wypełnia, więc klient zobaczyłby ją dosłownie. Należy ją najpierw poprawić w odpowiedzi." };
       const SC = { en: "An old variable cannot be published: Etiuda no longer fills it, so the customer would see it as typed. Correct it in the scenario first.",
         pl: "Starej zmiennej nie można opublikować: Etiuda już jej nie wypełnia, więc klient zobaczyłby ją dosłownie. Należy ją najpierw poprawić w sytuacji." };
-      for (const [name, line, why] of [["pr2e2", OLD, "card c-one (en): {INTENT} is no longer a token. Write {SCENARIO_INSTRUMENTAL} in its place."], ["pr2e3", SC, "tag t-late topic (en): {INTENT} is no longer a token. Write {SCENARIO_INSTRUMENTAL} in its place."]]) {
+      const NX = { en: "A next reply that no longer exists, or that is the same reply, cannot be published: no desk could open the catalog. Remove it in Next replies first.",
+        pl: "Kolejnej odpowiedzi, która już nie istnieje albo jest tą samą odpowiedzią, nie można opublikować: żadne stanowisko nie otworzyłoby katalogu. Należy ją najpierw usunąć w części Kolejne odpowiedzi." };
+      for (const [name, line, why] of [["pr2e4", NX, "card c-one: next[0] names c-gone, which is no card"], ["pr2e5", NX, "card c-one: next[1] names the card itself"], ["pr2e2", OLD, "card c-one (en): {INTENT} is no longer a token. Write {SCENARIO_INSTRUMENTAL} in its place."], ["pr2e3", SC, "tag t-late topic (en): {INTENT} is no longer a token. Write {SCENARIO_INSTRUMENTAL} in its place."]]) {
         const got = {};
         calls.length = 0;
         for (const lang of ["en", "pl"]) {
@@ -305,7 +307,7 @@ async function main(argv) {
           await v.P.ACTS["do-publish"]();
           got[lang] = said(v.sec("checks")).indexOf(line[lang]) >= 0 && !/data-pb-over/.test(v.html()) && v.w.sec === "checks";
         }
-        check(got.en && got.pl && calls.length === 0, name + " an old variable among the errors is carried by no reason: none is asked for, nothing goes out, and the sentence says where to correct it, in both languages: " + JSON.stringify([got, calls.length]));
+        check(got.en && got.pl && calls.length === 0, name + " what no desk could take, an old variable or such a next reply, is carried by no reason: none is asked for, nothing goes out, and the sentence says where to mend it, in both languages: " + JSON.stringify([got, calls.length]));
       }
       const shutKey = { keyId: "studio-87ad0879ac3e9ff6", print: "87ad0879ac3e9ff6", opens: false }, openKey = Object.assign({}, shutKey, { opens: true });
       const signed = async (source, signing, before) => { calls.length = 0; const v = await win({ source, plan: { signing, signedBefore: before }, publish: () => ({ error: "nothing is written here" }) }); const t = said(v.sec("checks")); await v.P.ACTS["do-publish"]();

@@ -4204,6 +4204,10 @@ async function undoChange(dir, n, spot, sure) {
         throw refuse("The category these replies were in has been deleted, so this change can no longer be undone on its own.");
       if ((back.requests || []).some((id) => (now.requests || []).indexOf(id) < 0 && !kept.has(id)))
         throw refuse("The scenario taken off this reply has been deleted, so this change can no longer be undone on its own.");
+      /* Nor is a link put back to a reply deleted since; one the list holds now, gone or not, was no part of this. */
+      const held = new Set(linksOf(now).map((x) => x.to)); /* plant:nr-undo-gone */
+      if (!same(linksOf(c.was), linksOf(now)) && linksOf(back).some((x) => !held.has(x.to) && !cards.some((y) => y.id === x.to)))
+        throw refuse("The next reply taken off this reply has been deleted, so this change can no longer be undone on its own.");
     });
     return { undone: e.n };
   }, { journal: false, undo: true });

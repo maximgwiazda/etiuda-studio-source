@@ -795,8 +795,8 @@ async function main(argv) {
     /* the offline line is said at three places of ui/team-page.js (the two doors of an epoch move and the person's removal); 5b holds its words */
     "d.handoverEnded", "r.catchUpSaid", "r.catchUpSaid", "r.catchUpSaid",
     /* The shortcut registry's rows in Settings: each label and hint is written in ui/keys.js, and 5b holds every one of
-       them to the table. */
-    "d.label", "d.hint",
+       them to the table. A row whose keys are fixed is drawn in a branch of its own. */
+    "d.label", "d.hint", "d.label", "d.hint",
     /* The same registry's label again, in the line that says which command a taken combination left. */
     "def.label",
     /* A count the node half marks grouped takes its noun through the same C() as a plain count, in a branch of its own

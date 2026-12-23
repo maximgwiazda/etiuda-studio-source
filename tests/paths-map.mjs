@@ -13,7 +13,8 @@
  *   nr5  Undo gives back lists, order, places and view; over a later change it is refused whole and says so
  *   nr6  an open editor keeps its unsaved words; its Next replies show what the diagram did, joined with what is unsaved there, and say so
  *   nr8  a tree closed into a loop stays one tree under the reply that headed it, and opened anew it is one tree still, headed from the loop
- *   nr7  every act by the keys, the search's Enter and Shift+Enter, the empty page, and Show on the map from Replies
+ *   nr9  Save, or Duplicate, pressed while the diagram's write is on its way sends the list the window holds once it has landed
+ *   nr7  every act by the keys, the search's Enter and Shift+Enter, the empty page, and Show on the diagram from Replies
  *
  * NR_ONLY=<leg> runs one leg.
  */
@@ -126,6 +127,16 @@ await leg("nr2", "the Undo gives back the very links and leaves no line, and is 
   const r3 = await wire(S.saveLinks(C.dir, [{ id: C.id.c, was: [], next: [{ to: "r-gone" }] }]));
   const r4 = await wire(S.saveLinks(C.dir, [{ id: C.id.c, was: [], next: [{ to: "r-gone" }], gone: ["r-gone"] }]));
   f.dangling = r3.refused === "changed" && !r4.refused && !r4.error && C.next("c") === "r-gone" || [r3, r4.refused, r4.error];
+  /* the same from the list of changes: the change's own Undo puts back no link to a reply deleted since, and any other it does */
+  const E = await catalog(["a", "b", "c"], { a: "bc" }), top = async () => (await E.lines())[0].n;
+  await S.saveLinks(E.dir, E.ask({ a: "c" })); const off = await top();
+  await S.deleteCards(E.dir, [E.id.b]);
+  const kept = E.bytes(), r6 = await wire(S.undoChange(E.dir, off));
+  f.goneSince = /next reply taken off/.test(r6.error || "") && same(kept, E.bytes()) || [r6.error, r6.undone, E.all()];
+  E.write((d) => { d.cards.find((c) => c.id === E.id.a).next.push({ to: "r-gone" }); });
+  await S.saveLinks(E.dir, [{ id: E.id.a, was: E.list("a"), next: E.list("a").slice().reverse() }]);
+  const r7 = await wire(S.undoChange(E.dir, await top()));
+  f.goneHeld = !r7.error && E.next("a") === "cr-gone" || [r7.error, E.next("a")];
   await S.dismissPair(C.dir, C.id.a, C.id.b); await S.dismissPair(C.dir, C.id.a, C.id.c);
   const r5 = await wire(S.returnPair(C.dir, C.id.a, C.id.b));
   f.suggested = !r5.error && JSON.stringify(r5.notPaths) === JSON.stringify([{ from: C.id.a, to: C.id.c }]) || r5;
@@ -151,7 +162,7 @@ const browser = await puppeteer.launch({ executablePath, headless: true, args: [
 /** The page over a catalog, on the diagram: `sent` is every write it asked for, `fail` the answer the next saveLinks gets instead. */
 async function open(C, pairs) {
   const page = await browser.newPage(), ON = { dir: C.dir, name: "Harbour" };
-  page.errs = []; page.sent = []; page.fail = null;
+  page.errs = []; page.sent = []; page.fail = null; page.slow = 0;
   page.on("pageerror", (e) => page.errs.push(e.message));
   const H = {
     prefs: async () => ({ theme: "light", lang: "en", tourSeen: true }), projects: async () => ({ root: C.root, made: true, projects: [ON] }),
@@ -163,8 +174,8 @@ async function open(C, pairs) {
     lintProject: async () => [], shortcuts: async () => ({}),
     stats: async () => ({ error: null, notPaths: [], views: { team: { pairs: (pairs || []).map(([a, b, n]) => ({ from: C.id[a], to: C.id[b], n })), uses: 0 } } }),
   };
-  ["archiveStory", "changesSince", "changedSince", "cardHistory", "saveCard", "saveLinks", "dismissPair", "returnPair", "undoBulk", "undoChange"].forEach((k) => {
-    H[k] = async (...a) => { page.sent.push(k); if (k === "saveLinks" && page.fail) { const r = page.fail; page.fail = null; return r; } return wire(S[k](...a)); };
+  ["archiveStory", "changesSince", "changedSince", "cardHistory", "saveCard", "duplicateCard", "saveLinks", "dismissPair", "returnPair", "undoBulk", "undoChange"].forEach((k) => {
+    H[k] = async (...a) => { page.sent.push(k); if (k === "saveLinks" && page.slow) await sleep(page.slow); if (k === "saveLinks" && page.fail) { const r = page.fail; page.fail = null; return r; } return wire(S[k](...a)); };
   });
   await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]);
   await page.setViewport({ width: 1440, height: 900, deviceScaleFactor: 1 });
@@ -236,7 +247,7 @@ await leg("nr4", "a refused act leaves the diagram, its places and the view as t
   C.write((d) => { d.cards.find((c) => c.id === C.id.d).title.en = "Reply D, told anew"; d.cards.find((c) => c.id === C.id.a).next = [{ to: C.id.b }]; });
   const now = C.bytes(), v = (await p.map()).view, c = await p.box("c");
   await p.carry("c", c[0] + 60, c[1] + 300);
-  f.changed = same(now, C.bytes()); f.changedSaid = /changed elsewhere in the meantime/.test((await p.said()).err) || await p.said(); f.view = eq((await p.map()).view, v);
+  f.changed = same(now, C.bytes()); f.changedSaid = /has changed in the meantime/.test((await p.said()).err) || await p.said(); f.view = eq((await p.map()).view, v);
   f.theirs = await p.evaluate((id) => /told anew/.test(document.querySelector('.nrn[data-id="' + id + '"]').textContent), C.id.d);
   f.quietly = eq(p.errs, []);
   await p.close();
@@ -256,11 +267,11 @@ await leg("nr5", "Undo gives back the lists, their order, the places and the vie
   C.write((d) => { d.cards.find((x) => x.id === C.id.a).next.pop(); });
   const now = C.bytes();
   await p.keys("Control+z"); await p.rest();
-  f.over = same(now, C.bytes()); f.overSaid = /not undone/.test((await p.said()).err) || await p.said();
+  f.over = same(now, C.bytes()); f.overSaid = /could not be undone/.test((await p.said()).err) || await p.said();
   await p.keys("Alt+ArrowDown"); f.down = eq(C.next("a"), "bc");
   await S.saveCard(C.dir, C.id.a, { next: [C.id.c] }); const then = C.bytes();
   await p.evaluate(() => document.querySelector('#undo [data-act="card-undo"]').click()); await p.rest(); await p.rest();
-  f.later = same(then, C.bytes()) && /not undone/.test((await p.said()).err) || await p.said();
+  f.later = same(then, C.bytes()) && /could not be undone/.test((await p.said()).err) || await p.said();
   f.quietly = eq(p.errs, []);
   await p.close();
 });
@@ -291,6 +302,30 @@ await leg("nr6", "a reply open in its editor keeps its unsaved words, and its Ne
   await p.close();
 });
 
+await leg("nr9", "an editor's Save and Duplicate, pressed while the diagram still writes, take what it wrote", async (f) => {
+  for (const [how, act] of [["save", "ce-save"], ["dup", "card-dup"]]) {
+    const C = await catalog(["a", "b", "c", "d"], { a: "bc" }), p = await open(C);
+    await p.press("a"); await p.keys("Enter"); await p.rest();
+    await p.evaluate(() => [...document.querySelectorAll("#edw-card .edp-s")].find((x) => /^\s*Next replies/.test(x.textContent)).click()); await p.rest();
+    await p.evaluate(() => { const b = document.querySelector('#eds [data-act="next-pick"]'); if (b) b.click(); }); await p.rest();
+    await p.evaluate(() => { const f = document.querySelector("#eds #nextFind"); f.focus(); f.value = "Reply D"; f.dispatchEvent(new InputEvent("input", { bubbles: true })); }); await p.rest();
+    await p.keys("Enter"); f[how + "Held"] = eq(C.next("a"), "bc");
+    p.slow = 600;
+    const there = await p.evaluate((id, act) => {
+      const e = document.querySelector('#nrWorld .nrn[data-id="' + id + '"]'), b = document.querySelector('#eds [data-act="' + act + '"]');
+      e.dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", code: "Delete", bubbles: true, cancelable: true }));
+      if (b) b.click(); else window.__none = 1;
+      return !!b;
+    }, C.id.b, act);
+    f[how + "There"] = there; await sleep(1900);
+    const copy = C.doc().cards.find((c) => !C.name[c.id]), list = act === "ce-save" ? C.next("a") : copy ? copy.next.map((e) => C.name[e.to]).join("") : "no copy";
+    f[how] = eq(list, "cd");
+    if (act === "ce-save") f.clean = await p.evaluate(() => !/Not saved yet/.test(document.querySelector("#edw-card .edp-foot, #edw-card").textContent)) || await p.evaluate(() => document.querySelector("#edw-card").textContent.slice(-200));
+    f[how + "Quiet"] = eq(p.errs, []);
+    await p.close();
+  }
+});
+
 await leg("nr8", "a tree closed into a loop stays one tree, headed by the reply that headed it", async (f) => {
   /* in the file the replies further down stand first, so the file's order alone would head the tree with one of them */
   const C = await catalog(["a", "b", "c", "d", "e"], { d: "c", c: "ab", a: "e", b: "e" });
@@ -305,7 +340,7 @@ await leg("nr8", "a tree closed into a loop stays one tree, headed by the reply 
   await q.close();
 });
 
-await leg("nr7", "every act has its key, the search adds and goes on, and a reply's Show on the map takes the view to it", async (f) => {
+await leg("nr7", "every act has its key, the search adds and goes on, and a reply's Show on the diagram takes the view to it", async (f) => {
   const C = await catalog(["a", "b", "c", "d", "e", "f"], {}), p = await open(C);
   f.empty = await p.evaluate(() => /No next replies yet/.test(document.querySelector("#nrNone").textContent) && document.querySelectorAll("#nrWorld .slot").length === 1);
   await p.evaluate(() => document.querySelector("#nrWorld .slot").focus()); await p.keys("Enter");
@@ -321,7 +356,7 @@ await leg("nr7", "every act has its key, the search adds and goes on, and a repl
   await p.go("cards");
   f.left = await p.evaluate(() => !document.querySelector("#main").classList.contains("nr-on") && !document.querySelector(".nr-bub"));
   await p.evaluate((id) => { const r = document.querySelector('#main .reg tr[data-id="' + id + '"]'), b = r.getBoundingClientRect(); r.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: b.left + 60, clientY: b.top + 8 })); }, C.id.d); await p.rest();
-  await p.evaluate(() => [...document.querySelectorAll("#ctxMenu .mi")].find((x) => /Show on the map/.test(x.textContent)).click()); await p.rest();
+  await p.evaluate(() => [...document.querySelectorAll("#ctxMenu .mi")].find((x) => /Show on the diagram/.test(x.textContent)).click()); await p.rest();
   const b = await p.box("d"); f.way = (await p.map()).hand === "d" && b[0] > 232 && b[0] + b[2] < 1440 && b[1] > 96 && b[1] + b[3] < 900 || [b, await p.map()];
   f.quietly = eq(p.errs, []);
   await p.close();

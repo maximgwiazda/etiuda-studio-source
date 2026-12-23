@@ -334,9 +334,9 @@ label.row2:has(>.cbx):active{
 .is-cut.cut-l{--cut-l:1.5em}
 .is-cut.cut-r{--cut-r:1.5em}
 /* A box of more than one line that runs out of lines fades the end of its last line. */
-.cut-b{-webkit-mask-image:linear-gradient(#000,#000),linear-gradient(to right,#000 calc(100% - 3em),transparent);
+.cut-b{-webkit-mask-image:linear-gradient(#000,#000),linear-gradient(to right,#000 calc(100% - var(--cut-e,0px) - 3em),transparent calc(100% - var(--cut-e,0px)));
   -webkit-mask-size:100% calc(100% - 1lh),100% 1lh;-webkit-mask-position:0 0,0 100%;-webkit-mask-repeat:no-repeat;
-  mask-image:linear-gradient(#000,#000),linear-gradient(to right,#000 calc(100% - 3em),transparent);
+  mask-image:linear-gradient(#000,#000),linear-gradient(to right,#000 calc(100% - var(--cut-e,0px) - 3em),transparent calc(100% - var(--cut-e,0px)));
   mask-size:100% calc(100% - 1lh),100% 1lh;mask-position:0 0,0 100%;mask-repeat:no-repeat}
 /* WORDING ITS OWN CODE CUT SHORT (a diff's window, a find's context, a quoted clause, a file's cell)
    fades over its last or first three characters, wherever on the line that end lands: a box edge
@@ -1748,6 +1748,7 @@ body.pt-pan,body.pt-pan *{cursor:grabbing!important}
 .nr-top .rc-head{margin:0;padding-right:14px;overflow:visible}
 .nr-top .rc-head>*{pointer-events:auto}
 .nr-top .rc-acts{margin-left:auto;display:flex;align-items:center;gap:8px}
+.nr-top .rc-head.bare [data-act="nr-start"] .lb{display:none}
 .nr-top .rc-acts .btn.sm.icon{padding:0;width:30px;justify-content:center}
 .nr-top .rc-head .nr-err{flex:0 1 auto;min-width:0;font:13.5px/18px var(--sans);color:var(--wait-ink,var(--ink));padding:2px 8px}
 /* A REPLY AS THE DESK DRAWS IT: the title on the ground, the words in a box, the category down its edge */
@@ -1798,7 +1799,7 @@ body.pt-pan,body.pt-pan *{cursor:grabbing!important}
 .nrn:hover>.nrn-add,.nrn.hand>.nrn-add{display:grid}
 .nrn-add:hover{background:var(--mark);color:var(--panel)}
 .nrn-add .ic{width:13px;height:13px}
-.nrn-more{all:unset;box-sizing:border-box;position:absolute;right:-16px;top:43px;min-width:32px;height:23px;padding:0 7px;border-radius:12px;text-align:center;font:600 12px/20px var(--sans);background:var(--panel);border:1.5px solid var(--mark);color:var(--mark);transform:scale(var(--k,1))}
+.nrn-more{all:unset;box-sizing:border-box;position:absolute;z-index:2;right:-16px;top:43px;min-width:32px;height:23px;padding:0 7px;border-radius:12px;text-align:center;font:600 12px/20px var(--sans);background:var(--panel);border:1.5px solid var(--mark);color:var(--mark);transform:scale(var(--k,1));transform-origin:0 50%}
 .nrn-more:hover{background:var(--mark);color:var(--panel)}
 /* FROM FAR: what could not be read is not drawn, and the title takes the room */
 .far .nrn-w,.far .nrn-p,.far .nrk,.far .cat-dot,.far .cn-mark,.far.nrn .nrn-w{visibility:hidden}
@@ -1806,7 +1807,7 @@ body.pt-pan,body.pt-pan *{cursor:grabbing!important}
 .far .nrn-h::before,.nrn.far .nrn-h::before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:7px;background:var(--ecat,var(--line-strong));border-radius:0 3px 3px 0}
 .far .nrn-b,.nrn.far .nrn-b{visibility:hidden;margin-top:29px}
 .far .nrn-h .cat-dot,.far .nrn-h .nrk,.far .nrn-h .cn-mark,.nrn.far .nrn-h>:not(.tt){display:none}
-.far .nrn-h .tt{font-size:27px;line-height:30px;max-height:calc(30px*var(--fl,2));background:none;box-shadow:none;overflow:hidden}
+.far .nrn-h .tt{box-sizing:content-box;padding-bottom:4px;font-size:27px;line-height:30px;max-height:calc(30px*var(--fl,2));background:none;box-shadow:none;overflow:hidden}
 .far .nrn:hover .nrn-h{border-color:var(--mark)}
 .far .nrn.hand .nrn-h{border-color:var(--mark);border-width:4px;padding:4px 12px 2px 16px}
 .far .nrn.loose .nrn-h,.far .nrn.sug .nrn-h{border-style:dashed}

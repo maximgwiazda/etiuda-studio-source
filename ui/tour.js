@@ -257,7 +257,7 @@
       ring: () => first("#findStrip") },
     { id: "scenarios", title: "Scenarios", body: "A scenario is what the customer came about. Team members pick one, and the replies that answer it come forward. <b>Categories</b>, just below, are where replies are filed. Click <b>Scenarios</b>.", at: "practice", ask: "click", pad: 4, prefer: "right", ring: () => rail("intents"), landed: () => S.section === "intents" },
     { id: "paths", title: "Next replies", body: "Which reply usually follows which. Once a reply is sent, the desk offers the next ones. Click <b>Next replies</b>.", at: "practice", ask: "click", pad: 4, prefer: "right", ring: () => rail("paths"), landed: () => S.section === "paths" },
-    { id: "path", title: "The diagram", body: "A reply stands at the left, and what can follow it at its right. The plus sign on a reply adds the next one. Click this reply.", at: "practice", ask: "click", padTop: 2, prefer: "left",
+    { id: "path", title: "The diagram", body: "A reply is on the left, and what can follow it is on the right. The plus sign on a reply adds the next one. Click this reply.", at: "practice", ask: "click", padTop: 2, prefer: "left",
       stand: () => showSection("paths"),
       ring: () => first("#nrWorld .nrn[data-id]") },
     { id: "facts", title: "Quick facts", body: "One page the whole team has to hand: opening hours, prices, deadlines, who does what. Click <b>Quick facts</b>.", at: "practice", ask: "click", alignBottom: true, pad: 4, prefer: "right", ring: () => rail("facts"), landed: () => S.section === "facts" },

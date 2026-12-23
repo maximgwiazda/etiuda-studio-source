@@ -330,7 +330,7 @@
     const cls = ["nrn", on && "hand", (!c || c.retired) && "ret", n.sug && "sug", n.idea && "idea", (loose || (n.idea && root)) && "loose", q && !has(c, words) && "dim",
       P.lift && P.lift.key === n.key && "lift", root && "root"].filter(Boolean).join(" ");
     const look = c ? lookOf(c.shelf) : null, parts = shaped(c) ? ((repliesOf(c) || {}).blocks || []).length : 0;
-    const quiet = !c ? T("Deleted, so agents do not see it") : c.retired ? T("Retired, so agents do not see it") : "";
+    const quiet = !c ? T("Agents do not see it") : c.retired ? T("Retired, so agents do not see it") : "";
     return '<div class="' + cls + '" role="treeitem" aria-level="' + (n.col + 1) + '" aria-selected="' + on + '" tabindex="' + (on ? 0 : -1) + '" data-ctx="nrn" data-where="next" data-k="' + esc(n.key)
       + '" data-id="' + esc(n.id) + '"' + (look ? ' data-ec="' + look.hue + '"' : "") + ">"
       + '<div class="nrn-h"><kbd class="nrk" hidden></kbd>' + (c ? dotOf(c.shelf) : "")
@@ -362,7 +362,7 @@
       + (P.empty ? "" : '<p class="nr-how">' + esc(T("Drag the background to move the view.")) + "</p>") + (S.err ? '<span class="nr-err" role="alert">' + esc(errText()) + "</span>" : "")
       + '<span class="rc-acts"><button type="button" class="btn sm" id="nrSize" data-act="nr-full" hidden></button>'
       + (n ? '<span class="rc-shown">' + esc(T("{N} of {TOTAL}", { N: P.at + 1, TOTAL: n })) + "</span>" + step("nr-prev", "move-up", T("Previous match")) + step("nr-next", "move-down", T("Next match")) : "")
-      + (cards().some((c) => !c.retired) && !P.empty ? '<button type="button" class="btn sm" data-act="nr-start">' + I("add") + esc(T("Add a first reply")) + "</button>" : "") + "</span></div>";
+      + (cards().some((c) => !c.retired) && !P.empty ? '<button type="button" class="btn sm" data-act="nr-start" aria-label="' + esc(T("Add a first reply")) + '">' + I("add") + '<span class="lb">' + esc(T("Add a first reply")) + "</span></button>" : "") + "</span></div>";
   }
 
   /* ---- the page --------------------------------------------------------------------------------------------------------------------- */
@@ -446,10 +446,20 @@
     P.from = null;
     if (back && P.hand && !document.querySelector(".nr-bub input")) { const e = elOf(P.hand); if (e) e.focus({ preventScroll: true }); }
   }
+  /** The heading's own fitting, and where that is not enough, a search at a narrow width drawn small, the button is its plus alone, named by its tooltip. */
+  function headFit() {
+    const h = document.querySelector("#nrTop .rc-head"), b = h && h.querySelector('[data-act="nr-start"]');
+    if (!h) return;
+    h.classList.remove("bare");
+    ptHeadFit();
+    const bare = !!b && h.scrollWidth > h.clientWidth + 1;
+    h.classList.toggle("bare", bare);
+    if (b) { if (bare) b.title = b.getAttribute("aria-label"); else b.removeAttribute("title"); }
+  }
   let saidErr = null;
   function headPaint() {
     $("#nrTop").innerHTML = headHtml(P.m);
-    ptHeadFit();
+    headFit();
     if (S.err !== saidErr) { saidErr = S.err; announce(); }
   }
   /** From where each reply stood to where it stands, its lines with it; what is new comes in when they have settled. A reply put down by hand
@@ -527,7 +537,7 @@
     if (size) {
       const was = size.hidden;
       size.hidden = z === 1; size.textContent = Math.round(z * 100) + "%"; size.title = T("Back to full size");
-      if (size.hidden !== was) ptHeadFit();
+      if (size.hidden !== was) headFit();
     }
     if (soft) { clearTimeout(gliding); gliding = setTimeout(() => { if (view()) view().classList.remove("glide"); bubAt(); }, 400); }
     bubAt();
@@ -659,7 +669,7 @@
     move(true);
     if (e.ch.length) post({ dir, e, undo: true, changes: e.ch.map((c) => ({ id: c.id, was: c.next, next: c.was, gone: c.gone })), before });
   }
-  const notUndone = () => T("This was not undone, because one of these replies has changed since.");
+  const notUndone = () => T("This could not be undone, because one of these replies has changed since.");
 
   /* THE WRITES GO ONE AFTER ANOTHER, each after what the page already had waiting for its replies and after
      a catalog's folder being renamed (nrMoved then names the new one). One refused takes back every act behind it
@@ -706,7 +716,7 @@
   function refused(job, r) {
     if (r && r.refused === "changed") {
       tookTheirs(r);
-      S.err = job.undo ? notUndone() : T("Nothing was changed, because one of these replies was changed elsewhere in the meantime. The diagram now shows what the draft holds.");
+      S.err = job.undo ? notUndone() : T("Nothing was changed, because one of these replies has changed in the meantime. The diagram now shows the draft as it stands.");
     } else S.err = errOf(r) || T("the reply was not saved");
     linksTook(null, nrWaits);
     if (view()) { afterDraw(); const n = inHand(); if (n) take1(n.key, { force: true, see: false, focus: false }); } else paint();
@@ -1020,13 +1030,13 @@
   CTX_KINDS.nrg = () => {
     const xy = pressedAt;
     return cards().some((c) => !c.retired) ? { copy: [], own: false, acts: [ctxRow(T("Add a first reply"), I("add"), () => askStart(xy)),
-      P.z < 1 ? ctxRow(T("Full size"), "", () => fullSize(), "0") : ctxRow(T("Show the whole map"), "", () => showAll(), "0")] } : null;
+      P.z < 1 ? ctxRow(T("Full size"), "", () => fullSize(), "0") : ctxRow(T("Show the whole diagram"), "", () => showAll(), "0")] } : null;
   };
   /* Ctrl+X lifts a reply with what follows it, Ctrl+V puts it after the reply in hand. */
   function lift(n) {
     P.lift = { key: n.key, id: n.id, from: upOf(n), tree: n.tree };
     P.m.nodes.forEach((x) => x.el.classList.toggle("lift", x.key === n.key));
-    tell(T("“{REPLY}” is lifted. Ctrl+V puts it after the reply in hand.", { REPLY: named(n.id) }));
+    tell(T("“{REPLY}” is ready to move. Ctrl+V places it after the selected reply.", { REPLY: named(n.id) }));
   }
   const liftPlan = (n) => (P.lift && !n.sug ? plan(P.lift.id, { kind: "after", from: n.id }, P.lift.from) : null);
   function drop(n) { read(); const p = liftPlan(n); if (!p) return; if (n.fold) P.open.add(n.key); doPlan(p, n.tree); }
@@ -1345,7 +1355,7 @@
     if (n && n.id !== NEW && n.key !== P.hand && !drag) take1(n.key, { focus: false });
   });
   let sized = 0;
-  window.addEventListener("resize", () => { clearTimeout(sized); sized = setTimeout(() => { if (here()) { ptHeadFit(); move(); } }, 60); });
+  window.addEventListener("resize", () => { clearTimeout(sized); sized = setTimeout(() => { if (here()) { headFit(); move(); } }, 60); });
 
   /** A reply saved from an editor or a list while the ground shows: drawn again, unless its name is being typed there or the hand holds one. */
   function nrFollow(still) { if (here() && !drag && !document.querySelector("#nrWorld [data-naming]")) draw({ still: !!still }); }

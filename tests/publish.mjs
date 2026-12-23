@@ -664,6 +664,14 @@ async function main(argv) {
   const oldForm = await project("old-form", plainCsv, "old-form-pile", null, (c) => {
     c.tags.push({ id: "t-late-parcel", kind: "request", clause: { en: "a late parcel" }, topic: { en: "late {INTENT}" } });
   });
+  /* A next reply that is gone and one that is the reply itself: no desk opens the catalog, so no note carries either. */
+  const linkTries = [];
+  for (const [name, to] of [["next-gone", () => "r-gone"], ["next-self", (c) => c.id]]) {
+    const p = await project(name, plainCsv, name + "-pile", null, (c) => { c.cards[0].next = [{ to: to(c.cards[0]) }]; });
+    try { await publishFull({ project: p.dir, folder: path.join(SCRATCH, name + "-out"), override: NOTE, now: CLOCK }); linkTries.push("published"); }
+    catch (e) { linkTries.push([e.refusal, /override note/.test(e.message), editionsIn(p.dir).length].join()); }
+  }
+  check(linkTries.join(" ") === "lint,false,0 lint,false,0", "1d2c a next reply that is gone, and a reply next after itself, are refused with an override note too: " + linkTries.join(" "));
   const formTries = [];
   for (const [over, out] of [[NOTE, "old-form-out"], [null, "old-form-bare"]]) {
     try { await publishFull({ project: oldForm.dir, folder: path.join(SCRATCH, out), override: over, now: CLOCK }); formTries.push(null); }
