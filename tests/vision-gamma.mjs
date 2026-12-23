@@ -496,7 +496,7 @@ async function main(argv) {
   const restHtml = listFor({ n: -4, elsewhere: true, cards: [], other: { keys: ["footnote"], was: { footnote: "old words" }, now: { footnote: "new words" } } }, "o");
   check(/Variables/.test(text(varsHtml)) && /\{SHOP\}/.test(text(varsHtml)) && /<ins>[^<]*Acme[^<]*<\/ins>/.test(varsHtml) && /Catalog/.test(text(restHtml)) && /<del>old<\/del><ins>new<\/ins>/.test(restHtml),
     "g6c2 a variables change and any other key of the catalog show before and after: " + JSON.stringify([text(varsHtml), text(restHtml)]));
-  check(/Languages/.test(text(otherHtml)) && /<ins>[^<]*pl[^<]*<\/ins>/.test(otherHtml) && /<del>Old<\/del>/.test(tagsHtml) && /<ins>New<\/ins>/.test(tagsHtml)
+  check(/Languages/.test(text(otherHtml)) && /<ins>[^<]*Polish[^<]*<\/ins>/.test(otherHtml) && /<del>Old<\/del>/.test(tagsHtml) && /<ins>New<\/ins>/.test(tagsHtml)
         && /<ins>Added<\/ins>/.test(tagsHtml),
     "g6c a change beyond the replies shows what moved: the languages, and the categories added or renamed: " + JSON.stringify([text(otherHtml), text(tagsHtml)]));
 

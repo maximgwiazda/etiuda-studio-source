@@ -1220,14 +1220,14 @@ Object.assign(LEGS, {
       return { make, stop, led, add, off, errors };
     }, (M) => { M.people.find((x) => x.person === pid(8)).teams = []; const ask = M.ask; M.ask = async (route, bytes) => { const r = await ask(route, bytes); if (route !== "org/teams") return r;
       const o = JSON.parse(r.bytes.toString("utf8")); o.leaders.push(pid(6)); return { status: r.status, bytes: Buffer.from(JSON.stringify(o)) }; }; });
-    const ends = "access as team leader ends at once. Until a new team leader is chosen, this leader's catalogs get no new revisions and nobody can join.";
+    const ends = "access as team leader ends at once. Until a new team leader is chosen, nobody can join the team. Members keep the catalogs they have. Without a new team leader, sharing between them may stop in time.";
     const f = { make: out.make.includes("Person 004 can then be given teams to lead."), stop: out.stop.includes("Person 006 leads no team, so no team is affected.") && !out.stop.includes(ends),
       led: out.led.includes("South will have no team leader until one is chosen. Person 002's " + ends) && out.led.includes("They stay on the licence and on the teams they are a member of."),
       add: out.add.includes("Person 008 gets North's catalogs once Owner Ash's Studio lets them in."), off: out.off.includes("Person 004 stays on the licence and keeps the seat.")
         && out.off.includes("once Person 002's Studio takes them off."), clean: out.errors.length === 0 };
     check(Object.values(f).every(Boolean), "ad95 the bubbles that make or remove a team leader, add to a team and remove from one name the person in full", { f, out });
   },
-  /* A removal says where it was pressed which waiting addresses went with it and which co-administrators that person added still stand,
+  /* A removal says where it was pressed, under a heading naming the removed person, which waiting addresses went with it and which co-administrators that person added still stand,
      a line each; one with neither says nothing. */
   async ad99(browser) {
     const out = await orgPage(browser, 6, async (page, M, errors) => {
@@ -1235,7 +1235,7 @@ Object.assign(LEGS, {
         Object.assign(M, { withdrawn, standing });
         await rowMenu(page, id, "Remove as co-administrator"); await W(150);
         await confirmAct(page);
-        const said = await page.evaluate(() => { const b = document.querySelector("#ogActBub"); return b ? [b.getAttribute("data-og-act")].concat(Array.from(b.querySelectorAll("[data-og-act-said]"), (p) => p.textContent)).join("|") : ""; });
+        const said = await page.evaluate(() => { const b = document.querySelector("#ogActBub"); return b ? [b.getAttribute("data-og-act"), (b.querySelector("h3") || {}).textContent || ""].concat(Array.from(b.querySelectorAll("[data-og-act-said]"), (p) => p.textContent)).join("|") : ""; });
         if (said) { await press(page, '#ogActBub [data-act="og-act-close"]'); await W(100); }
         return said;
       };
@@ -1244,7 +1244,7 @@ Object.assign(LEGS, {
     }, (M) => { for (const i of [3, 4, 5]) M.coadmins.push({ person: pid(i), name: "Person 00" + i, since: "2026-12-01" }); });
     const gone = (who) => "Co-administrator addresses added by " + who + " and not yet used to sign in were removed too:\u00a0";
     const still = (who) => "Co-administrators added by " + who + " who still administer the licence:\u00a0";
-    const f = { both: out.both === "note|" + gone("Person 003") + "2.|" + still("Person 003") + "1.", stand: out.stand === "note|" + still("Person 004") + "3.",
+    const f = { both: out.both === "note|Co-administrator removed: Person 003|" + gone("Person 003") + "2.|" + still("Person 003") + "1.", stand: out.stand === "note|Co-administrator removed: Person 004|" + still("Person 004") + "3.",
       none: out.none === "", sent: out.sent === 3, clean: out.errors.length === 0 };
     check(Object.values(f).every(Boolean), "ad99 removing a co-administrator says where it was pressed how many addresses they had added went too and how many co-administrators they added still administer, a line each, and nothing where neither", { f, out });
   },

@@ -22,7 +22,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "numbers-check");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 34;
+const EXPECTED = 35;
 const ONLY = process.env.NUMBERS_ONLY || "";
 const NB = new RegExp(String.fromCharCode(160), "g");
 
@@ -185,16 +185,32 @@ async function runUnitChecks(N, ck = check) {
   const oneLang = N.cardNumbers(mk("Pay £20 within 5 days.", ""), ["en", "pl"]);
   ck(oneLang.differ === false, "nc12 single populated language stays silent: " + JSON.stringify(oneLang));
 
-  /* nc26: A language with no number words known may write a small count in words; an amount or a larger number is reported. */
-  const de = (en, text) => N.cardNumbers({ id: "c1", body: { en, de: text } }, ["en", "de"]);
-  const inWords = de("Choose one of three options, or 5 by post.", "Wählen Sie eine von drei Optionen, per Post fünf.");
-  const told = [de("Reply within 14 days.", "Antwort innerhalb von 30 Tagen."), de("We reply in 3 days.", "Wir antworten in drei Tagen."),
-    de("The fee is 5 EUR.", "Die Gebühr ist fünf Euro."), de("Save 10% today.", "Sparen Sie heute zehn Prozent."),
-    de("It weighs 2 to 3 kg.", "Es wiegt zwei bis drei Kilo."), de("We send 14 parcels.", "Wir senden vierzehn Pakete."),
-    de("Choose a parcel.", "Wählen Sie eines der 3 Pakete.")].map((n) => n.differ);
-  ck(inWords.differ === false && told.every((d) => d === true),
-    "nc26 a small count written in German words is no difference, and an amount, a larger number or another digit is: "
-    + JSON.stringify([inWords, told]));
+  /* nc26: Where a language has no number words known, a number written as a word warns about nothing, and digits are compared. */
+  const other = (code) => (en, text) => N.cardNumbers({ id: "c1", body: { en, [code]: text } }, ["en", code]);
+  const dutch = other("nl"), de = other("de");
+  const quiet = [dutch("Choose one of three options, or 5 by post.", "Kies een van de drie opties, of 5 per post."),
+    dutch("We reply in three days.", "We antwoorden binnen drie dagen."), dutch("We reply in three days.", "We antwoorden binnen 4 dagen."),
+    N.cardNumbers({ id: "c1", body: { de: "Wir antworten in drei Tagen.", nl: "Wij antwoorden." } }, ["de", "nl"])].map((n) => n.differ);
+  const told = [dutch("Reply within 14 days.", "Antwoord binnen 30 dagen."), dutch("We reply in 3 days.", "We antwoorden binnen 4 dagen."),
+    dutch("We reply in 3 days.", "We antwoorden binnen drie dagen."), dutch("We send 14 parcels.", "We sturen veertien pakketten."),
+    dutch("Choose a parcel.", "Kies een van de 3 pakketten."),
+    dutch("We reply in three days.", "We antwoorden binnen 3 dagen en 4 uur.")].map((n) => n.differ);
+  ck(quiet.every((d) => d === false) && told.every((d) => d === true),
+    "nc26 a number in words is not asked of a language whose words are not known, and another digit is reported: "
+    + JSON.stringify([quiet, told]));
+
+  /* nc26: German number words are read, "ein" before a unit may stand for 1 or for the article, and "acht" counts before a noun. */
+  const three = N.cardNumbers({ id: "c1", body: { en: "We reply in three days.", pl: "Odpowiemy w trzy dni.",
+    de: "Wir antworten in drei Tagen." } }, ["en", "pl", "de"]).differ;
+  const same = [de("Reply within 14 days.", "Antwort innerhalb von vierzehn Tagen."), de("Save 10% today.", "Sparen Sie heute zehn Prozent."),
+    de("We keep it 21 days.", "Wir halten es einundzwanzig Tage."), de("Wait one day.", "Warten Sie einen Tag."),
+    de("Wait an hour.", "Warten Sie eine Stunde."), de("Do not ignore it.", "Das darf nicht au\u00dfer Acht gelassen werden."),
+    de("We send eight new parcels.", "Wir senden acht neue Pakete.")].map((n) => n.differ);
+  const unlike = [de("We reply in three days.", "Wir antworten in zwei Tagen."), de("Reply within 14 days.", "Antwort innerhalb von drei\u00dfig Tagen."),
+    de("We reply.", "Wir antworten in drei Tagen."), de("Wait 2 days.", "Warten Sie einen Tag."),
+    de("We send parcels.", "Wir senden acht Pakete."), de("Within 14 days, 2 parcels.", "Innerhalb von vierzehn Tagen.")].map((n) => n.differ);
+  ck(three === false && same.every((d) => d === false) && unlike.every((d) => d === true),
+    "nc26 numbers in German words agree with the same numbers, and differ from others: " + JSON.stringify([three, same, unlike]));
 }
 
 async function runStudioAndUiChecks(N, ck = check) {

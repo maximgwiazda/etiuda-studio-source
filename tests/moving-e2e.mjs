@@ -266,6 +266,8 @@ legs.ownteam = async () => {
   const row = () => his.page.evaluate(() => { const r = document.querySelector('[data-row="own"]'); return r ? r.innerText.replace(/\s+/g, " ").trim() : ""; });
   const said = await row();
   check(said === "Your team " + takes + " Join" && !bubble.includes("Your team") && !says.bubbles.some((x) => x.includes("Your team")), "Settings, Account says that he leads " + B.name + " and what its Join takes this desk off; his account's bubble does not", { said, bubble, says });
+  /* The page's one word on the desk's name lies over the row until it is closed. */
+  await his.page.evaluate(() => { const b = document.querySelector("#eAgentNoteDone"); if (b) b.click(); }); await sleep(600);
   await his.press('[data-signin-act="own"]');
   const after1 = await row(), orders = () => w.db.raw.prepare("SELECT kind, COUNT(*) AS n FROM people_orders WHERE invited = 1 GROUP BY kind ORDER BY kind").all().map((x) => x.kind + x.n).join();
   check(!after1 && orders() === "off1,on1", "pressed once, the offer goes and the service has the one move", { after1, orders: orders() });
@@ -295,7 +297,7 @@ legs.ownteam = async () => {
   await next.closes();
   const offered = (await next.account()).replace(/\s+/g, " ");
   check(!!out.removed && gone.ok && same(await at(), { on: [], waiting: [] }) && offered.includes("Your team " + line + " Join"), "taken off by himself, both stay off through the renewals of five hours, and his account offers the Join", { at: await at(), offered, removed: out.removed, error: out.error });
-  await next.press('[data-signin-act="account"]'); await sleep(800); await next.press('[data-row="own"] [data-signin-act="own"]'); await next.press('.tab.screen[data-sid="settings"] .tab-x');
+  await next.press('[data-signin-act="account"]'); await sleep(800); await next.page.evaluate(() => { const b = document.querySelector("#eAgentNoteDone"); if (b) b.click(); }); await sleep(600); await next.press('[data-row="own"] [data-signin-act="own"]'); await next.press('.tab.screen[data-sid="settings"] .tab-x');
   const again = await w.until(async () => same((await at()).on, ["boris"]));
   await boris.publishes(B, "Words after his return");
   const reach = await w.until(async () => (await next.replies()).includes("Words after his return"));

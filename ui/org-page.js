@@ -1070,7 +1070,7 @@
     if (a.kind === "stop") {
       const x = pOf(a.persons[0]), led = x ? x.leads.map((id) => (m.byTeam.get(id) || {}).label).filter(Boolean) : [];
       return (led.length ? p + "<b>" + esc(T("{TEAMS} will have no team leader until one is chosen.", { TEAMS: led.join(", ") })) + "</b></p>"
-        + p + esc(T("{PERSON}'s access as team leader ends at once. Until a new team leader is chosen, this leader's catalogs get no new revisions and nobody can join. Members keep the catalogs they have and can go on sharing with each other for up to 75 days.", { PERSON: nameIs(a.persons[0]) })) + "</p>"
+        + p + esc(T("{PERSON}'s access as team leader ends at once. Until a new team leader is chosen, nobody can join the team. Members keep the catalogs they have. Without a new team leader, sharing between them may stop in time.", { PERSON: nameIs(a.persons[0]) })) + "</p>"
         : p + esc(T("{PERSON} leads no team, so no team is affected.", { PERSON: nameIs(a.persons[0]) })) + "</p>")
         + d + esc(T("They stay on the licence and on the teams they are a member of.")) + "</p>";
     }
@@ -1093,7 +1093,8 @@
   function actHtml() {
     const a = st().act, m = model();
     if (a && a.kind === "note") return '<div class="bub adm-bub og-bub" id="ogActBub" tabindex="-1" role="dialog" aria-modal="false" aria-labelledby="ogActH" data-side="none" data-og-act="note">'
-      + a.said.map((s, i) => '<p class="vb-out"' + (i ? "" : ' id="ogActH"') + " data-og-act-said>" + esc(saidText(s)) + "</p>").join("") + buttonsHtml(Object.assign({}, a, { said: null }), false) + "</div>";
+      + (a.title ? '<h3 id="ogActH">' + esc(a.title) + "</h3>" : "")
+      + a.said.map((s, i) => '<p class="vb-out"' + (i || a.title ? "" : ' id="ogActH"') + " data-og-act-said>" + esc(saidText(s)) + "</p>").join("") + buttonsHtml(Object.assign({}, a, { said: null }), false) + "</div>";
     if (!a || !m) return "";
     const head = '<div class="bub adm-bub og-bub" id="ogActBub" tabindex="-1" role="dialog" aria-modal="false" aria-labelledby="ogActH" data-side="none" data-og-act="' + esc(a.kind) + '"><h3 id="ogActH">' + esc(actTitle(a)) + "</h3>"
       + (TEAM_ACT[a.kind] && !actSub(a) ? "" : '<p class="vb-sub" data-og-act-sub' + (a.run ? ' role="status"' : "") + ">" + esc(actSub(a)) + "</p>");
@@ -1331,7 +1332,7 @@
     const added = [];
     if (a && r.withdrawn > 0) added.push(T("Co-administrator addresses added by {PERSON} and not yet used to sign in were removed too:\u00a0{N}.", { PERSON: gone, N: N(r.withdrawn) }));
     if (a && r.standing > 0) added.push(T("Co-administrators added by {PERSON} who still administer the licence:\u00a0{N}.", { PERSON: gone, N: N(r.standing) }));
-    if (added.length) note(added, at);
+    if (added.length) note(added, at, gone ? T("Co-administrator removed: {PERSON}", { PERSON: gone }) : "");
   }
   function actGo() {
     const g = st(), a = g.act;
@@ -1362,13 +1363,14 @@
   const press = (at) => { if (at && at.closest && at.closest("#main") && !at.closest("#ogLayer")) pressed = { el: at, elKey: keyOf(at) }; };
   document.addEventListener("click", (e) => press(e.target && e.target.closest ? e.target.closest("button, [data-op], [data-act]") : null), true);
   document.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") press(document.activeElement); }, true);
-  /** `at` is the anchor's key, the act or what was pressed ({el, elKey}); without it, what was last pressed on the page. A note waits while
+  /** `at` is the anchor's key, the act or what was pressed ({el, elKey}); without it, what was last pressed on the page. `words` is one line
+      or several, `title` a heading over them: whom they are about where no row shows it. A note waits while
       another bubble is open or the page is not in front; paintAct shows the next one once none is. */
-  function note(words, at) {
+  function note(words, at, title) {
     const g = st(), w = typeof at === "string" ? { anchor: at } : at || pressed || {};
     if (!words) return;
     const lines = [].concat(words);
-    g.notes.push({ kind: "note", anchor: w.anchor || "", el: w.el || null, elKey: w.elKey || "", persons: [], team: "", said: lines, end: true, run: null });
+    g.notes.push({ kind: "note", anchor: w.anchor || "", el: w.el || null, elKey: w.elKey || "", persons: [], team: "", title: title || "", said: lines, end: true, run: null });
     if (g.act || S.screen !== "admin") return;
     paintAct();
     const q = document.querySelector("#ogActBub .tour-actions .primary");

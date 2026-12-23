@@ -86,8 +86,8 @@ const BODY = {
   zq: "{GREET}, {PAX}. Zq parcel.",
 };
 const SAY = {
-  anna: { en: "Good afternoon, Anna. Your parcel is with her.", pl: "Dzień dobry, Anno. Paczka jest u niej.", zq: "Good afternoon, Anna. Zq parcel." },
-  tomasz: { en: "Good morning, Tomasz. Your parcel is with him.", pl: "Dzień dobry, Tomaszu. Paczka jest u niego.", zq: "Good morning, Tomasz. Zq parcel." },
+  anna: { en: "Good afternoon, Anna. Your parcel is with her.", pl: "Dzień dobry, Anno. Paczka jest u niej.", zq: "Anna. Zq parcel." },
+  tomasz: { en: "Good morning, Tomasz. Your parcel is with him.", pl: "Dzień dobry, Tomaszu. Paczka jest u niego.", zq: "Tomasz. Zq parcel." },
 };
 
 async function main(argv) {

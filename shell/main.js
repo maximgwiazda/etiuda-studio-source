@@ -8003,7 +8003,7 @@ async function formersLetGo(sync) {
       if (open && ids.length) {
         const a = await C.setDoors(wire.licenceRequest, Object.assign({}, open, await computerHere()), [], Date.now(), ids);
         if (!a || (a.ok !== true && ["no-seat", "signin"].indexOf(a.reason) < 0)) { all = false; continue; }
-        /* This computer signs under the key in place again at once, which is what releases the former one. */
+        /* This computer signs under the key in place again at once, which releases a former one it still stood under; one it did not went with its last door. */
         await C.myTeams(wire.licenceRequest, await leadOpen(), Date.now());
       }
       const cur = readStore(), rest = Replace.formersOf(cur).filter((x) => x.pub !== f.pub);

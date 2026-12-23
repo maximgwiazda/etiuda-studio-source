@@ -2987,7 +2987,8 @@ async function handedNotTaken() {
   } finally { await w.done(); }
 }
 /* le55: a team whose door the service does not keep, so its former key is named freed as the last other computer under it is ended, after the new key's certificate
-   was issued. The relay hears of it before the handover, here by the service's own notice, as a grant that names the key would tell it. */
+   was issued. The relay hears of it before the handover by the service's own notice, which waits here until the relay is there to take it. The new key, its
+   team's door kept nowhere either, is named freed by nothing the replacement then does. */
 async function keysFreed() {
   const w = await workWorld(["quill-lead"]);
   try {
@@ -3002,7 +3003,7 @@ async function keysFreed() {
     await w.again(A, "a", null, CUT("others"));
     const said = await pressed(A), cut = await until(async () => A.shell.mod.replaceRunNow().stopped(), 40000), next = (A.shell.mod.replacingNow() || {}).next;
     const freed = db.prepare("SELECT at, licence FROM freed_desks WHERE desk_key = ?").get(was), certWas = (seatBeside(path.join(A.ud, "next-key")) || {}).issued;
-    if (freed) db.prepare("INSERT INTO freed_notices (rt, url, lead, licence, desk_key, at) VALUES (?, ?, ?, ?, ?, ?)").run(A.rt, Relay.RELAY_URL, next, freed.licence, was, freed.at);
+    const due = db.prepare("UPDATE freed_notices SET next_at = 0 WHERE rt = ? AND desk_key = ?").run(A.rt, was).changes === 1;
     const told = [];
     NOTICES.to = async (url, init) => { const r = await A.relayT.request("POST", url, init.headers, Buffer.from(init.body)); told.push(r.status); return new Response(r.bytes, { status: r.status }); };
     await w.svc.ask("keys/list", Buffer.from("{}"));
@@ -3014,9 +3015,10 @@ async function keysFreed() {
     const waited = { step: (A.shell.mod.replacingNow() || {}).step, leads: (await leadsAt(A, A.rt)).join() === was };
     held.on = false;
     const done = await replacedWhole(A), refused = A.shell.said.filter((l) => l.indexOf("could not be handed to the new key") >= 0), certIs = (seatBeside(A.ud) || {}).issued, team = await teamHeld(A, A.teamId), leads = (await leadsAt(A, A.rt)).join();
-    check(bLed && !said.error && cut && next !== was && !!freed && told.length > 0 && told.every((x) => x === 200) && asks && waited.step === "teams" && certWas < freed.at && certIs >= freed.at && done && !refused.length && leads === next && !!team && team.lead.public === next && !storeNow(A).formerKeys,
-      "le55 the former key named freed after the new key's certificate was issued: no team is handed over until the certificate is renewed, and the relay then takes it at once: "
-      + short({ bLed, said: said.error || "", cut, told, asks, waited, gap: freed ? [certWas - freed.at, certIs - freed.at] : "", freed: !!freed, before: !!freed && certWas < freed.at, after: !!freed && certIs >= freed.at, done, refused, leads: leads === next }));
+    const spared = !db.prepare("SELECT 1 AS n FROM freed_desks WHERE desk_key = ?").get(next);
+    check(bLed && !said.error && cut && next !== was && !!freed && due && spared && told.length > 0 && told.every((x) => x === 200) && asks && waited.step === "teams" && certWas < freed.at && certIs >= freed.at && done && !refused.length && leads === next && !!team && team.lead.public === next && !storeNow(A).formerKeys,
+      "le55 the former key named freed after the new key's certificate was issued: no team is handed over until the certificate is renewed, and the relay then takes it at once, the new key freed by nothing after: "
+      + short({ bLed, said: said.error || "", cut, due, spared, told, asks, waited, gap: freed ? [certWas - freed.at, certIs - freed.at] : "", freed: !!freed, before: !!freed && certWas < freed.at, after: !!freed && certIs >= freed.at, done, refused, leads: leads === next }));
   } finally { NOTICES.to = null; await w.done(); }
 }
 /* le51: two computers of one account, each with a signing key of its own and a team under it. */

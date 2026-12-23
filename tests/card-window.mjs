@@ -1053,7 +1053,8 @@ async function main(argv) {
       if (J(a) !== J(b)) { same = false; bad = "tokens " + t; }
       for (const base of bases) for (const sil of [undefined, { fields: { "{NMAE}": 1 }, langs: { pl: "x" } }]) {
         const o = { text: t, base, known, silenced: sil, others: [{ l: "pl", text: "tekst", base: "tekst" }, { l: "tx", text: "t2", base: "t1" }, { l: "de", text: "", base: "" }] };
-        const x = pinned.marginFindings(o), y = same ? lget("mlFindings")(Object.assign({}, o, { known: kn })) : null;
+        /* A box that held no words has no earlier text for another language to be behind: the page says nothing there. */
+        const x = pinned.marginFindings(Object.assign({}, o, { base: base || null })), y = same ? lget("mlFindings")(Object.assign({}, o, { known: kn })) : null;
         n++;
         if (J(x) !== J(y)) { same = false; bad = "findings " + t + " | " + base; }
       }

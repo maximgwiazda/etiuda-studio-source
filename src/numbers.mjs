@@ -113,6 +113,27 @@ const WORD_NUMBERS = Object.assign({}, EN_ONES, EN_TENS, EN_ORDINALS, PL_FORMS, 
 /* A number word counts only in its own language: Polish "ten" (this) is no ten, and a word of one table in the other language's
    text is no number. A language with no table counts digits alone. */
 const WORDS_BY_LANG = { en: Object.assign({}, EN_ONES, EN_TENS, EN_ORDINALS), pl: Object.assign({}, PL_FORMS, PL_TENS, PL_HUNDREDS, PL_ORDINALS) }; /* plant:numbers-ordinals */
+/* German's words from two to ninety-nine. "ein" and "eins" are left out: each is also the article or a pronoun, and is read
+   only as cover for a 1 (germanOnes). */
+const DE_NUMBERS = { null: 0, zwei: 2, zwo: 2, drei: 3, vier: 4, "fünf": 5, fuenf: 5, sechs: 6, sieben: 7, acht: 8, neun: 9,
+  zehn: 10, elf: 11, "zwölf": 12, zwoelf: 12, dreizehn: 13, vierzehn: 14, "fünfzehn": 15, fuenfzehn: 15, sechzehn: 16,
+  siebzehn: 17, achtzehn: 18, neunzehn: 19 };
+const DE_UNIT_DIGITS = { ein: 1, zwei: 2, drei: 3, vier: 4, "fünf": 5, sechs: 6, sieben: 7, acht: 8, neun: 9 };
+for (const [ten, val] of [["zwanzig", 20], ["dreißig", 30], ["dreissig", 30], ["vierzig", 40], ["fünfzig", 50], ["sechzig", 60],
+  ["siebzig", 70], ["achtzig", 80], ["neunzig", 90]]) {
+  DE_NUMBERS[ten] = val;
+  for (const [unit, n] of Object.entries(DE_UNIT_DIGITS)) DE_NUMBERS[unit + "und" + ten] = val + n;
+}
+WORDS_BY_LANG.de = DE_NUMBERS;
+const DE_UNITS = ["tag", "tage", "tages", "tagen", "werktag", "werktage", "werktagen", "arbeitstag", "arbeitstage", "arbeitstagen",
+  "nacht", "nächte", "nächten", "stunde", "stunden", "minute", "minuten", "sekunde", "sekunden", "woche", "wochen", "monat",
+  "monats", "monate", "monaten", "jahr", "jahres", "jahre", "jahren", "prozent", "euro", "franken", "pfund", "dollar", "kilo",
+  "kilogramm", "gramm", "meter", "kilometer", "zentimeter", "liter"];
+const DE_ONE = new RegExp("(?<!\\p{L})(?:(?:ein|eine|einen|einem|einer|eines)\\s+(?:" + DE_UNITS.join("|") + ")|eins)(?!\\p{L})", "giu");
+/* "acht" is also heed, as in "au\u00dfer Acht lassen": it is read as 8 only before a unit or a noun, an adjective between allowed. */
+const DE_HEED = new RegExp("(?<!\\p{L})[Aa]cht(?!\\p{L})(?!\\s+(?:(?:" + DE_UNITS.join("|") + ")(?!\\p{L})|(?:\\p{Ll}+(?:e|en|er|es)\\s+)?\\p{Lu}))", "gu");
+/* One key for each place a German text may be saying 1 in words. It asks for nothing and covers a 1 in another language. */
+const germanOnes = (text, lang) => (langOf(lang) === "de" ? (text.match(DE_ONE) || []).map(() => "num:1") : []);
 const MULTIPLIERS = { en: { hundred: 100, thousand: 1000 },
   pl: { "tysi\u0105c": 1000, "tysi\u0105ca": 1000, "tysi\u0105ce": 1000, "tysi\u0119cy": 1000 } };
 const langOf = (lang) => String(lang || "").toLowerCase().split(/[-_]/)[0];
@@ -143,7 +164,7 @@ const UNIT_WORDS = new Set([...UNITS_KEEP, ...ONE_UNITS.en, ...ONE_UNITS.pl, "%"
   "litre", "litres", "liter", "liters", "mile", "miles",
   "dni", "dób", "godzin", "minut", "sekund", "sekundy", "tygodnie", "tygodni", "miesiące", "miesięcy", "lata", "lat", "noce",
   "roboczy", "robocze", "roboczych", "złote", "złotych", "funty", "funtów", "dolary", "dolarów", "kilogramy", "kilogramów",
-  "gramy", "gramów", "metr", "metry", "metrów", "litr", "litry", "litrów", "tysięcy"]);
+  "gramy", "gramów", "metr", "metry", "metrów", "litr", "litry", "litrów", "tysięcy", ...DE_UNITS]);
 const PREFIX_UNITS = new Set(["€", "£", "$", "pln", "eur", "usd", "gbp", "chf", "czk", "sek", "nok", "dkk", "huf", "ron", "bgn", "cad", "aud"]);
 const RANGE_JOINS = new Set(["to", "or", "and", "do", "lub", "i"]);
 
@@ -165,10 +186,6 @@ const SENTENCE_PUNCT = new Set([".", ",", ";", "!", "?"]);
 
 function pad2(n) {
   return String(n).padStart(2, "0");
-}
-
-function sameList(a, b) {
-  return a.length === b.length && a.every((v, i) => v === b[i]);
 }
 
 function displayKey(key) {
@@ -298,7 +315,8 @@ function extractWordNumbers(text, outKeys, lang) {
   let words = WORD_NUMBERS;
   words = wordsFor(lang); /* plant:numbers-word-lang */
   const mult = MULTIPLIERS[langOf(lang)] || {};
-  const tokens = (text.toLowerCase().match(/[\p{L}]+(?:-[\p{L}]+)*|[.,;!?]/gu) || []);
+  const said = langOf(lang) === "de" ? text.replace(DE_HEED, " ") : text;
+  const tokens = (said.toLowerCase().match(/[\p{L}]+(?:-[\p{L}]+)*|[.,;!?]/gu) || []);
   for (let i = 0; i < tokens.length; i++) {
     const word = tokens[i];
     if (SENTENCE_PUNCT.has(word)) continue;
@@ -354,12 +372,34 @@ function without(all, some) {
   return some.every((k) => { const i = left.indexOf(k); return i >= 0 && left.splice(i, 1).length > 0; }) ? left : null;
 }
 
+/* What of `a` is not in `b`, each as often. */
+function beyond(a, b) {
+  const left = b.slice();
+  return a.filter((k) => { const i = left.indexOf(k); return i < 0 || !left.splice(i, 1).length; });
+}
+
+/* Between a language with number words and one with none: `b` gives digits alone, so what `a` writes in words is not asked of
+   it, and a number of `b` that `a` lacks may be one `a` wrote in words. A digit of `a` is asked of `b` unless it may be forgiven. */
+function wordless(a, b) {
+  const digits = a.digits.slice(), inWords = without(a.keys, a.digits).filter((k) => k.startsWith("num:")), ones = a.ones.slice();
+  let loose = 0;
+  for (const k of b.keys) {
+    const take = [digits, inWords].find((list) => list.includes(k)) || (ones.includes(k) ? ones : null);
+    if (take) take.splice(take.indexOf(k), 1);
+    else if (k.startsWith("num:")) loose++;
+    else return false;
+  }
+  return loose <= inWords.length && !!without(a.spare, digits);
+}
+
 export function cardNumbers(card, langs) {
   const body = card && card.body && typeof card.body === "object" ? card.body : {};
   const list = Array.isArray(langs) && langs.length ? langs : Object.keys(body);
   const byLang = {};
   const keysByLang = {};
-  const spare = {};
+  const ones = {};
+  const digits = {};
+  const spareDigits = {};
   const languages = [];
 
   for (const lang of list) {
@@ -369,15 +409,19 @@ export function cardNumbers(card, langs) {
     languages.push(lang);
     byLang[lang] = got.numbers;
     keysByLang[lang] = got.keys;
-    spare[lang] = extractNumbers(unbound(raw, lang), lang).keys.filter((k) => /^num:(\d|1[0-2])$/.test(k));
+    ones[lang] = germanOnes(raw, lang);
+    digits[lang] = extractNumbers(raw).keys;
+    spareDigits[lang] = extractNumbers(unbound(raw, lang)).keys.filter((k) => /^num:(\d|1[0-2])$/.test(k));
   }
 
-  /* A language with no number words known may write in words a whole number up to twelve that stands beside no unit; every
-     other difference is reported. */
-  const counted = (l) => !!WORDS_BY_LANG[langOf(l)];
-  const stands = (a, b) => { const more = without(keysByLang[a], keysByLang[b]); return !!more && !!without(spare[a], more); };
-  const agree = (a, b) => (counted(a) && counted(b) ? sameList(keysByLang[a], keysByLang[b])
-    : (!counted(b) && stands(a, b)) || (!counted(a) && stands(b, a)));
+  /* Two languages with number words: every difference stands, save a 1 that German may say with "ein". Two with none: a whole
+     number up to twelve that stands beside no unit may be written in words by the other. One of each: see wordless. */
+  const tabled = (l) => !!WORDS_BY_LANG[langOf(l)];
+  const sides = (l) => ({ keys: keysByLang[l], digits: digits[l], spare: spareDigits[l], ones: ones[l] });
+  const stands = (a, b) => { const more = without(keysByLang[a], keysByLang[b]); return !!more && !!without(spareDigits[a], more); };
+  const covered = (a, b) => !!without(ones[b], beyond(keysByLang[a], keysByLang[b]));
+  const agree = (a, b) => (tabled(a) !== tabled(b) ? (tabled(a) ? wordless(sides(a), sides(b)) : wordless(sides(b), sides(a)))
+    : tabled(a) ? covered(a, b) && covered(b, a) : stands(a, b) || stands(b, a));
   const differ = languages.some(a => languages.some(b => !agree(a, b))); /* plant:numbers-differ */
   return { byLang, keysByLang, languages, differ };
 }

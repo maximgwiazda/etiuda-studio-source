@@ -659,6 +659,7 @@ async function keyLegs() {
     /* The owner's act names its licence by its public reference, signed as the bytes' last line. */
     const licence = crypto.createHmac("sha256", Buffer.from(Q2.svc.env.HASH_KEY, "hex")).update("etiuda-licence-ref" + NL + Q2.lic.id).digest("hex").slice(0, 32);
     const sig = crypto.sign(null, Buffer.from(RQ.personSignoutBytes({ persons, lead: open.public, t, licence })), open.privateKey).toString("hex");
+    Q2.svc.env.COMPUTER_KEYS = "off"; /* this ask is written by hand and names no computer */
     const ev = await Q2.svc.ask("person/signout", Buffer.from(JSON.stringify({ persons, lead: open.public, t, licence, sig })));
     const evAfter = keyAtService(Q2.svc, Q2.A.lead.public);
     await Q2.A.shell.mod.leadStoreLook(false);

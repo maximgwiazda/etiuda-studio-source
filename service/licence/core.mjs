@@ -1433,7 +1433,7 @@ function makeService(o) {
     const digest = await keyedHash(cfg.hmac, KEYED.seen, bytes); /* plant:keyed-seen */
     if (later) { later.digest = digest; return null; }
     const once = await seenOnce(db, digest, now);
-    if (!once && own && own.turns) await leadTurned(db, own, now);
+    if (!once && own && own.turns && !own.stays) await leadTurned(db, own, now);
     return once;
   }
   /* THE COMPUTER BEHIND A STUDIO'S REQUEST, judged here alone, once the leader's signature holds, for every route a Studio signs (`own`, set by
@@ -1441,7 +1441,7 @@ function makeService(o) {
      another person than the leader's key is bound through, or unproved since that key's proof was last ended, is asked to sign in, and nothing is
      done for it. A request with no computer is answered, as an earlier Studio's, only where COMPUTER_KEYS is exactly "off", which the tests that
      speak as one set and no deploy does, and the route does not always need one; its check is asked to sign in, so the Studio shows its door. `own.row` is the computer's row for the route, `own.turns`
-     that it signs under another leader's key of its person than it last did (leadTurned). */
+     that it signs under another leader's key of its person than it last did (leadTurned), `own.stays` that this act leaves it under the one it did. */
   async function computerNo(db, own, bytes, now) {
     if (!own.computer) return own.needed ? answer(403, { ok: false, reason: own.route === "check" ? "signin" : "computer" }) : null;
     if (!await verified(own.computer, bytes, own.csig)) return answer(403, { ok: false, reason: "signature" });
@@ -6029,7 +6029,9 @@ function makeService(o) {
        does a later set over an older close, and the others it names are not touched by that. A close leaves no row to compare with, so an older
        set landing after a later close opens that door again. A set that only closes is taken also from a key bound by sign-in whose seat lapsed or was
        freed, as the relay lets a lapsed team close its door, on a licence not refunded, as every other act of a lead. A signed set that
-       names no door, to set or to close, is answered and changes nothing. The doors closed go first, so each frees its place among the DOORS_PER_LEAD one key may hold.
+       names no door, to set or to close, is answered and changes nothing. A set that only closes turns no computer to its key: it is how a former key's
+       last doors go, from a computer under the key in place, which a turn would release where no door of its own stands; the former key is released
+       here once neither a door nor a computer stands under it. The doors closed go first, so each frees its place among the DOORS_PER_LEAD one key may hold.
        THE TEAM'S RECORD (teams) is written first, and a door only under it: a door whose team or relay team is recorded for another is passed
        over by itself, the rest of the set written, and named in the answer (`passed`: the team and why, "held" for another's, "ended" for a
        team that has ended, "moving" for one a whole order took, "full" for one past the DOORS_PER_LEAD, "later" for one to close that a
@@ -6039,6 +6041,7 @@ function makeService(o) {
       const b = c.body;
       if (!exactly(b, ["lead", "t", "doors", "sig"], ["closed"]) || !HEX64.test(String(b.lead)) || !isT(b.t) || !HEX128.test(String(b.sig))
           || !doorsShape(b.doors, await Q.leadKeyId(b.lead), onTestService(c.env)) || !closedShape(b.closed, b.doors)) return malformed();
+      if (c.own && !b.doors.length) c.own.stays = true;
       const no = await signedOk(c.db, c.cfg, Q.doorSetBytes({ lead: b.lead, t: b.t, doors: b.doors, closed: b.closed }), b.lead, b.sig, b.t, c.now);
       if (no) return unsigned(c, no);
       if (await keyOver(c, b.lead)) return slowDown();
@@ -6074,6 +6077,7 @@ function makeService(o) {
           + "WHERE NOT EXISTS (SELECT 1 FROM doors d WHERE d.licence = ?1 AND d.lead = ?2 AND d.team = j.team AND d.at >= ?3) "
           + "UNION ALL SELECT d.team, 'later' FROM doors d WHERE d.licence = ?1 AND d.lead = ?2 AND d.team IN (SELECT value FROM json_each(?6))) ORDER BY team")
           .bind(mine.licence, b.lead, b.t, mine.person || null, JSON.stringify(b.doors.map(d => ({ team: d.team, rt: d.rt }))), JSON.stringify(closed))])); /* plant:door-passed */
+      if (c.own && c.own.turns && c.own.stays) await leadGone(c.db, c.own.row.person, b.lead, c.now);
       const passed = set[set.length - 1].results;
       return answer(200, Object.assign({ ok: true, doors: b.doors.length - passed.filter(r => r.why !== "later").length }, passed.length ? { passed: passed.map(r => ({ team: r.team, why: r.why })) } : {}));
     },
